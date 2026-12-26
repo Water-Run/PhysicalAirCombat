@@ -12,7 +12,7 @@ PhysicalAirCombat 是 GPL-3.0-or-later 原生模拟器项目。物理核心直�
 
 默认机型为 **F-20 Tigershark**，也可驾驶 **MiG-29A**。**F-5A Freedom Fighter** 由 AI 驾驶，保留旧 F-5E 资源供兼容。地景覆盖福建、台湾和台湾海峡，默认起降机场为福州义序，含福州长乐等 15 条跑道。首个城市区域为福州。
 
-程序名与本地存档目录继续使用 `AirCombat`。已完成巡航、碰撞和控制的基础回归。机队参数表还包括待建模机型，实际开放的机型以本版说明为准。
+已交付的 2026.12.27.0 保留程序名与存档目录 `AirCombat`。后续开发版使用 `PhysicalAirCombat`，首次运行会在新目录缺少对应配置时拷贝旧设置。历史录像和截图保留在原目录。[开发进度](docs/HANDOFF.md) · [机体建模与破坏验收](docs/model-verification.md)。已完成巡航、碰撞和控制的基础回归。机队参数表还包括待建模机型，实际开放的机型以本版说明为准。
 
 | 座舱 | 逐挂点配置 |
 | --- | --- |
@@ -34,7 +34,7 @@ PhysicalAirCombat 是 GPL-3.0-or-later 原生模拟器项目。物理核心直�
 
 ## 试飞
 
-在完整构建目录中启动 Windows 的 `AirCombat.exe`、Linux 的 `AirCombat.x86_64` 或 macOS 的 `AirCombat.app`。保留同目录下的动态库、资源包和 `data`。安装 Android 本地测试包后，首次启动会将飞行模型和地景展开至应用私有目录。
+2026.12.27.0 的完整构建目录中，启动 Windows 的 `AirCombat.exe`、Linux 的 `AirCombat.x86_64` 或 macOS 的 `AirCombat.app`。新开发版按平台将主程序前缀改为 `PhysicalAirCombat`。保留同目录下的动态库、资源包和 `data`。安装 Android 本地测试包后，首次启动会将飞行模型和地景展开至应用私有目录。
 
 [飞行速查](docs/quick-flight.md) · [动力学](docs/flight-model.md) · [机队计划](docs/fleet-plan.md) · [几何参照](docs/geometry.md) · [声场](docs/sound.md) · [地景](docs/terrain.md)
 
