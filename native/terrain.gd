@@ -17,6 +17,20 @@ var city:Texture2D
 var district_texture:Texture2D
 var district_surface:Texture2D
 var regions:Array=[]
+var city_glow:Image
+
+func urban_light(at:GEO)->float:
+    if city_glow==null:return 0.
+    var px:=(at.lon-118.25)*.4*city_glow.get_width()-.5
+    var py:=(26.75-at.lat)/1.75*city_glow.get_height()-.5
+    if px<0. or py<0. or px>=city_glow.get_width()-1 or py>=city_glow.get_height()-1:return 0.
+    var x:=floori(px)
+    var y:=floori(py)
+    var upper:=city_glow.get_pixel(x,y).lerp(city_glow.get_pixel(x+1,y),px-x)
+    var lower:=city_glow.get_pixel(x,y+1).lerp(city_glow.get_pixel(x+1,y+1),px-x)
+    var color:=upper.lerp(lower,py-y)
+    return minf(1.,color.r*3.3+color.g*1.7)*exp(-maxf(0.,at.alt)/4300.)
+
 var field:Dictionary
 var compact:=false
 var size_m:=80
@@ -67,6 +81,19 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
     if provider==null or not provider.open(root):return {}
     var array:PackedFloat32Array=provider.overview()
     var result:={"atlas":provider,"coarse":Image.create_from_data(751,601,false,Image.FORMAT_RF,array.to_byte_array())}
+    var night_file:=root+"/city/night.atlas"
+    if FileAccess.file_exists(night_file):
+        var stream:=FileAccess.open(night_file,FileAccess.READ)
+        if stream.get_buffer(4).get_string_from_ascii()=="NL01":
+            var w:=stream.get_32()
+            var h:=stream.get_32()
+            if w==4096 and h==3072:
+                var lit:=stream.get_buffer(stream.get_length()-12).decompress(w*h*2,FileAccess.COMPRESSION_DEFLATE)
+                if lit.size()==w*h*2:
+                    var nights:=Image.create_from_data(w,h,false,Image.FORMAT_RG8,lit)
+                    if low:nights.resize(w/2,h/2,Image.INTERPOLATE_BILINEAR)
+                    nights.generate_mipmaps()
+                    result["lamps"]=nights
     for region in ["fuzhou","towns"]:
         var photo:=load_map(root+"/surface/"+region+".webp")
         if photo==null:return {}
@@ -120,6 +147,10 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     district_surface=ImageTexture.create_from_image(pages.towns_mask)
     regions=JSON.parse_string(FileAccess.get_file_as_string(root+"/city/regions.json"))
     ground_material.shader=GROUND
+    if pages.has("lamps"):
+        ground_material.set_shader_parameter("night_atlas",ImageTexture.create_from_image(pages.lamps))
+        city_glow=pages.lamps.duplicate()
+        city_glow.resize(160,120,Image.INTERPOLATE_TRILINEAR)
     if pages.has("hydrology"):
         ground_material.set_shader_parameter("rivers",ImageTexture.create_from_image(pages.hydrology))
     ground_material.set_shader_parameter("towns",district_texture)

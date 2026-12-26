@@ -10,6 +10,8 @@ const RIG=preload("res://rig.gd")
 const EYE=preload("res://camera.gd")
 const SOUND=preload("res://sound.gd")
 const VFX=preload("res://effects.gd")
+const ESCAPE=preload("res://escape.gd")
+var escapes:Dictionary={}
 var aircraft: Dictionary={}
 var fields: Array=[]
 var airports: Array[Node3D]=[]
@@ -39,6 +41,8 @@ var data_root:=""
 var last_tick:=-1
 var physical:RefCounted
 var fixed_view:=false
+var recorded_fields:Dictionary={}
+var reviewing:=false
 
 func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionary,decoded:Dictionary={})->bool:
     data_root=root
@@ -170,10 +174,19 @@ func _airplane(p:Dictionary,s:Dictionary,time:float) -> RIG:
     rig.visible=int(p.end)!=6
     rig.position=geo.local(p.position)
     rig.basis=RIG.orientation(p.angles)
-    if physical!=null and (int(p.slot)==slot or rig.position.length_squared()<480.*480.):
+    if reviewing:
+        rig.load_field(recorded_fields.get(int(p.slot),PackedFloat32Array()))
+    elif physical!=null and (int(p.slot)==slot or rig.position.length_squared()<480.*480.):
         rig.load_field(physical.skin_field(int(p.slot)))
     elif rig.active_field:rig.load_field(PackedFloat32Array())
     rig.pose(p,time,s)
+    var escape:Dictionary=p.get("escape",{})
+    if escape.get("hoodAway",false) and not escapes.has(rig):
+        var assembly:=ESCAPE.new()
+        add_child(assembly)
+        assembly.open(rig)
+        escapes[rig]=assembly
+    if escapes.has(rig):escapes[rig].present(escape,geo)
     return rig
 
 func switch(view:int)->void:
@@ -224,8 +237,37 @@ func _settle_view(p:Dictionary,s:Dictionary)->void:
     camera.inspect_site(geo,s.agl)
     fixed_view=true
 
+func clear_escapes()->void:
+    for assembly in escapes.values():
+        assembly.hide()
+        assembly.queue_free()
+    escapes.clear()
+
+func _follow_crew(person:ESCAPE)->void:
+    if camera.inside() or fixed_view:
+        reset_camera()
+        switch(1)
+    var tilt:=clampf(-camera.elevation,-1.49,1.49)
+    var arm:=Vector3(sin(camera.azimuth)*cos(tilt),sin(tilt),cos(camera.azimuth)*cos(tilt))
+    camera.look_at_from_position(person.target+arm*maxf(5.4,camera.distance),person.target,Vector3.UP)
+    camera.near=.076
+    camera.fov=clampf(camera.fov_target,26.,95.)
+
+func reset_effects()->void:
+    clear_escapes()
+    fx.hide()
+    fx.queue_free()
+    fx=VFX.new()
+    add_child(fx)
+    fx.open(air.surface,quality,air.volume)
+    for rig in aircraft.values():rig.restore_structure()
+    fixed_view=false
+    last_tick=-1
+
 func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->void:
     if not setup_ok:return
+    reviewing=frame.has("recorded_fields")
+    recorded_fields=frame.get("recorded_fields",{})
     var p:Dictionary=frame.own
     var s:Dictionary=frame.state
     var time:float=frame.tick/120.
@@ -235,7 +277,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
     else:geo.set_origin(p.position)
     var discontinuity:bool=last_tick<0 or frame.tick<last_tick or frame.tick-last_tick>300
     if int(p.end)!=6 and fixed_view:reset_camera()
-    if int(p.end)!=0 and camera.inside():switch(1)
+    if (int(p.end)!=0 or p.get("escape",{}).get("launched",false)) and camera.inside():switch(1)
     ownship.inside(camera.inside())
     _airplane(p,s,time)
     var seen:={}
@@ -248,10 +290,13 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
     if target>=0 and not seen.has(target):target=-1
     if not observer.photo:
         var focus:Node3D=aircraft[target] if target>=0 else observer.focus(self,frame)
-        if int(p.end)==6 and focus==ownship:_settle_view(p,s)
+        if focus==ownship and escapes.has(ownship) and escapes[ownship].tracking and camera.view in [1,2]:
+            _follow_crew(escapes[ownship])
+        elif int(p.end)==6 and focus==ownship:_settle_view(p,s)
         else:camera.place(geo,focus,s,focus.last_pose,dt,discontinuity)
     air.adapt(seconds)
-    air.sync(geo,time)
+    air.urban_glow=ground.urban_light(geo)
+    air.sync(geo,s.get("environmentTime",time))
     ground.sync(geo,time,air.parameters)
     city.sync(geo,air.parameters)
     for airport in airports:airport.sync(geo,air.parameters)

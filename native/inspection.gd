@@ -37,6 +37,9 @@ const PALETTE:=[OK,Color("b8e56a"),Color("f9cc49"),Color("ff8a41"),Color("e654a3
 const CAPTIONS:=["正常","轻损","受损","重损","失效","进水","起火","脱落","解体"]
 const CREW:=1000
 const CHILD:=2000
+const EQUIPMENT:={"radar":"机首雷达","irst":"红外搜索与跟踪","power":"配电母线","battery":"蓄电池",
+    "generator1":"左路发电机","generator2":"右路发电机","tank1":"左翼油箱","tank2":"右翼油箱",
+    "tank3":"中央油箱","hydraulic1":"一号液压管路","hydraulic2":"二号液压管路"}
 const NODES:={"flap":"后缘襟翼","aileron":"副翼","leading edge":"前缘缝翼","tip":"翼尖端板与灯具",
     "flap actuator":"襟翼作动器","rudder":"方向舵","stabilator":"全动平尾","intake ramp":"进气调节板",
     "louvre":"辅助进气门","front fan":"进气风扇","variable nozzle":"可调喷管","hinged door":"支柱舱门",
@@ -252,9 +255,9 @@ func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1)->void:
     if tag=="crew member" or parent_part>=CREW:
         part=CREW
         component=-1
-    elif NODES.has(tag) and inventory.has(part):
+    elif (NODES.has(tag) or EQUIPMENT.has(tag)) and inventory.has(part):
         component=CHILD+components.size()
-        components[component]={"owner":part,"label":NODES[tag],"tag":tag,"node":node}
+        components[component]={"owner":part,"label":NODES.get(tag,EQUIPMENT.get(tag,"")),"tag":tag,"node":node}
     elif part!=parent_part:component=-1
     var inner:bool=inside or bool(node.get_meta("internals",false)) or part>=CREW
     if node is Light3D:
@@ -279,16 +282,23 @@ func select(index:int,component:=-1)->void:
     for item in surfaces:
         var part:int=item.part
         var status:Dictionary=inventory.get(part,{})
+        var tag:String=components.get(item.component,{}).get("tag","")
+        var device:Dictionary=status.get("equipment",{}).get(tag,{})
+        if not device.is_empty() and not status.get("detached",false):status=device
         var color:=tint(status)
         var severity:=code(status)
         var match_part:bool=part==index and (component<0 or item.component==component or
             (components.has(component) and components[component].node.is_ancestor_of(item.node)))
         if severity==0:
             color=Color("8bb3ce") if not item.internal else OK
-            if part>=CREW:color=Color("9e9bff")
+            if tag.begins_with("tank"):color=Color("3c92e7")
+            elif tag.begins_with("hydraulic"):color=Color("917ef3")
+            elif tag in ["power","battery"] or tag.begins_with("generator"):color=Color("a4cb68")
+            elif tag in ["irst","radar"]:color=Color("53e1da")
+            if part>=CREW:color=Color("bc9bff")
             if match_part:color=Color("64d7ff")
         color.a=.87 if match_part else .069 if index>=0 else .60 if item.internal or severity>0 else .22
-        if part>=CREW and index<0:color.a=.92
+        if (part>=CREW or not device.is_empty()) and index<0:color.a=.92
         item.shade.set_shader_parameter("status_tint",color)
     if wreck:
         wreck.multimesh.mesh.material.set_shader_parameter("focus_part",index)

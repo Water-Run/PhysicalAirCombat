@@ -19,7 +19,7 @@ func _initialize() -> void:
     print("Device ",RenderingServer.get_current_rendering_method(),"  ",RenderingServer.get_video_adapter_name())
     models=OS.get_cmdline_user_args()
     if models.is_empty():
-        models=PackedStringArray(["F-20","MiG-29A","F-5E"])
+        models=PackedStringArray(["F-20","MiG-29A","F-5A"])
     stage=SubViewport.new()
     stage.size=Vector2i(1520,924)
     stage.own_world_3d=true
@@ -90,7 +90,7 @@ func shoot() -> void:
     for id in models:
         var model:=id.trim_suffix(".pit")
         var interior:=id.ends_with(".pit")
-        var pilot:=model!="F-5E"
+        var pilot:=model not in ["F-5E","F-5A"]
         var rig:=RIG.new()
         stage.add_child(rig)
         rig.open(model,interior)
@@ -103,6 +103,14 @@ func shoot() -> void:
                 rig.position=-rig.eye
                 rig.asset.visible=false
             rig.pose(sample.own,sample.state.time,sample.state)
+        elif model=="F-5A":
+            var cfg:={"op":"stand","config":{"aircraft":model,"scenario":0,"loadout":0},"steps":1}
+            var aircraft:Dictionary=JSON.parse_string(simulator.exchange(JSON.stringify(cfg)))
+            if not aircraft.get("ok",false) or int(aircraft.own.mounts[2][0])!=10:
+                push_error("Missing early wingtip loadout")
+                quit(2)
+                return
+            rig.pose(aircraft.own,0.,aircraft.state)
         if interior:
             light.directional_shadow_max_distance=3.
             light.rotation_degrees=Vector3(-61,-21,0)

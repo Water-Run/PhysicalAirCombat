@@ -205,6 +205,18 @@ void fragment(){
         rupture=texelFetch(skeleton,cell,0).a;
         if(rupture>.999)discard;
     }
+    if(structure_active && member>=0 && rib_count==0){
+        vec4 origin=texelFetch(skeleton,ivec2(0,member),0);
+        vec3 h=texelFetch(skeleton,ivec2(1,member),0).xyz;
+        vec3 f=clamp(.5+.5*(location-origin.xyz)/max(h,vec3(.001)),vec3(0.),vec3(.99999));
+        vec3 cell=origin.w<.5?f:(origin.w<1.5?f.yzx:f.zxy);
+        ivec3 coord=ivec3(cell*vec3(12.,4.,4.));
+        vec4 bits=texelFetch(skeleton,ivec2(52+coord.x,member),0);
+        int packed_bits=int(coord.y==0?bits.r:(coord.y==1?bits.g:(coord.y==2?bits.b:bits.a)));
+        int damage=(packed_bits>>(coord.z*4))&15;
+        if(damage==15)discard;
+        rupture=float(damage)/15.;
+    }
     vec4 ink=texture(paint,UV);
     vec3 dye=pow(max(COLOR.rgb,vec3(0.0)),vec3(2.2))*pigment;
     float dust=has_grain ? texture(grain,UV).r-0.675 : 0.0;

@@ -71,5 +71,7 @@ void fragment(){
     METALLIC=metal;
     ROUGHNESS=rough;
     SPECULAR=.362*transmission;
-    EMISSION=haze*(1.-transmission)+bulb*transmission;
+    vec3 bounce=mix(vec3(.9,.54,.235),vec3(.37,.563,.925),stains.r);
+    float skyglow=.023+.056*smoothstep(700.,5500.,d);
+    EMISSION=haze*(1.-transmission)+transmission*(1.92*bulb+night*bounce*skyglow*(1.-.46*up));
 }

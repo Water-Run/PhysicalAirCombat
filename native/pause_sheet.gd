@@ -203,13 +203,13 @@ func _telemetry()->void:
     var p:Dictionary=packet.state
     last_update=float(p.time)
     var w:=stats.size.x
-    var minutes:=floori(fposmod(float(mission.hour)*60.+float(p.get("environmentTime",p.time))/60.,1440.))
+    var local:=HISTORY.stamp(fposmod(roundf(float(mission.hour)*3600.)+float(p.get("environmentTime",p.time)),86400.))
     var weather:=str(PLAN.WEATHER[int(mission.weather)])
     var quality:=float(p.get("integrity",packet.own.get("integrity",1.)))
     var damage:="结构完整" if int(p.broken)==0 and quality>.9999 else "%.1f %%  /  %d 断裂"%[quality*100.,int(p.broken)]
     if p.get("water",false):damage=("迫降  " if p.get("ditched",false) else "入水  ")+"%d L"%int(p.floodedLitres)
     if int(packet.own.end)==6:damage="解体  ·  0.0 %"
-    var cells:=[["天气 / 当地时间","%s   %02d:%02d"%[weather,minutes/60,minutes%60]],
+    var cells:=[["天气 / 当地时间","%s  %s"%[weather,local]],
         ["真空速","%d km/h"%roundi(p.tas*3.6)],["气压高度","%d m"%roundi(p.altitude)],["航向  /  最大过载","%03d°   %+.2f g"%[roundi(p.heading),p.get("peakG",p.nz)]],
         ["机体",damage],["燃油","%d kg"%roundi(p.fuel)],["母线电压","%.1f V"%p.volts],["液压  1 / 2","%d / %d %%"%[p.pressure[0]*100,p.pressure[1]*100]]]
     for i in cells.size():
@@ -220,8 +220,8 @@ func _telemetry()->void:
         C.label(stats,cells[i][1],x,y+36.,w*.25-8.,37.,20,C.WARN if i==4 and (p.broken>0 or quality<.9999) else C.INK,2)
 
 func _snapshot()->void:
-    var rows:Array=[]
-    if scene.physical!=null:
+    var rows:Array=packet.get("members",[])
+    if rows.is_empty() and scene.physical!=null and not packet.has("recorded_fields"):
         var result:Variant=JSON.parse_string(scene.physical.exchange(JSON.stringify({"op":"inspection","slot":int(packet.slot)})))
         if result is Dictionary and result.get("ok",false):rows=result.members
     profiles=scene.ownship.asset.get_meta("profiles",[])
@@ -301,7 +301,7 @@ func _overview()->void:
         dot.add_theme_stylebox_override("normal",C.rect(Color.TRANSPARENT,0.))
         C.divider(dot,3.,14.,11.,4.,C.PALE if interest==i else C.RULE)
     var rows:Array=[]
-    var current:=floori(fposmod(float(mission.hour)*60.+float(s.get("environmentTime",s.time))/60.,1440.))
+    var current:=HISTORY.stamp(fposmod(roundf(float(mission.hour)*3600.)+float(s.get("environmentTime",s.time)),86400.))
     if attention==2:
         var part:=alert if alert>=0 and alert<VIEW.CREW else -1
         var btn:=C.button(overview,"",0.,48.,w,h-54.,_jump_to.bind(part),"dark","")
@@ -322,7 +322,7 @@ func _overview()->void:
         return
     if attention==1:
         rows=[["真空速","%d km/h"%roundi(s.tas*3.6)],["剩余燃油","%d kg"%roundi(s.fuel)],
-            ["当地时间","%02d:%02d"%[current/60,current%60]],["飞行时长",HISTORY.stamp(s.time)]]
+            ["当地时间",current],["飞行时长",HISTORY.stamp(s.time)]]
     elif attention==5:
         var air:=model.air
         var wind:=air.shift_wind
@@ -438,7 +438,33 @@ func _select_part(part:int,child:=-1)->void:
         C.field(info,names,choices.find(child),13.,offset-3.,w-26.,39.,func(i):_select_part(part,choices[i]))
         offset+=45.
     var values:Array=[]
-    if part==-1:
+    if VIEW.EQUIPMENT.has(tag):
+        var device:Dictionary=data.get("equipment",{}).get(tag,{})
+        var remaining:=float(device.get("health",data.get("health",0.)))
+        values=[["设备完整度","%.1f %%"%(remaining*100.)],["安装区完整度","%.1f %%"%(100.*data.get("health",0.))]]
+        if tag.begins_with("tank") and s.has("tanks"):
+            var tank:Dictionary=s.tanks[int(tag.right(1))-1]
+            values.append_array([["余油","%.2f kg"%tank.kg],["集油余量","%.2f kg"%tank.collector],
+                ["吸油口浸没","%.0f %%"%(100.*tank.pickup)],["供油压力","%.0f %%"%(100.*tank.pressure)],
+                ["供油通路","可用" if tank.open else "中断"]])
+        elif tag in ["radar","irst"]:
+            var powered:bool=s.get(tag,false) and s.powered and remaining>.2
+            var observed:=0
+            for track in s.get("tracks",[]):
+                if track.get(tag,false) and track.age<.25:observed+=1
+            values.append_array([["接收机","工作" if powered else "离线"],["本机观测","%d 条"%observed],
+                ["母线电压","%.1f V"%s.volts]])
+            if tag=="irst":values.append(["冷却","%.1f %%"%(s.cooling*100.)])
+        elif tag.begins_with("hydraulic"):
+            values.append(["回路压力","%.1f %%"%(100.*s.pressure[int(tag.right(1))-1])])
+        else:
+            values.append_array([["母线电压","%.1f V"%s.volts],["负载电流","%.1f A"%s.get("current",0.)]])
+            if tag.begins_with("generator"):
+                values.append(["发电电流","%.1f A"%s.generated[int(tag.right(1))-1]])
+        if device.has("center"):
+            var a:Array=device.center
+            values.append_array([["横向 / 高度","%+.2f / %+.2f m"%[a[0],a[1]]],["纵向位置","%+.2f m"%a[2]]])
+    elif part==-1:
         var detached:=0
         var impaired:=0
         for idx in parts:
@@ -449,6 +475,7 @@ func _select_part(part:int,child:=-1)->void:
             ["受损 / 脱落","%d / %d"%[impaired,detached]],["结构断裂","%d 处"%int(s.broken)],
             ["实时过载","%+.2f g"%s.nz],["最大 / 最小","%+.2f / %+.2f g"%[s.get("peakG",s.nz),s.get("minG",s.nz)]],
             ["设计正过载","%.1f g"%s.get("maxG",0.)],
+            ["已飞 / 设计","%.1f / %d h"%[s.get("lifeHours",0.),int(s.get("serviceLife",0))]],
             ["寿命消耗","%.1f %%"%(100.*s.get("lifeHours",0.)/maxf(1.,s.get("serviceLife",1.)))],
             ["机组",_crew_summary()]]
         if data.destroyed:
@@ -469,6 +496,8 @@ func _select_part(part:int,child:=-1)->void:
             values.append_array([["脱落质量" if data.detached else "当前质量","%.1f kg"%data.mass],
                 ["连接完整度","%.1f %%"%(data.mount*100.)],["结构疲劳","%.2f %%"%(data.fatigue*100.)],
                 ["外载荷","%.2f kN"%(force*.001)],["峰值载荷","%.2f g"%data.get("peakG",0.)]])
+        if tag=="airframe frames" or (child<0 and detail<3):
+            values.append_array([["循环损伤","%.4f %%"%(data.get("cycles",0.)*100.)],["体积应变","%.2f %%"%(data.get("volumetric",0.)*100.)],["破裂单元","%d"%int(data.get("voids",0))]])
         if data.get("destroyed",false):
             values.append(["在场残片","%d 件"%int(model_view.piece_counts.get(part,0))])
         elif detail in [7,8] or (detail>=16 and detail<24):
@@ -476,7 +505,7 @@ func _select_part(part:int,child:=-1)->void:
             if m<p.motors.size():
                 var motor:Array=p.motors[m]
                 values.append_array([["低压 / 高压","%.1f / %.1f %%"%[motor[0]*100.,motor[3]*100.]],
-                    ["推力","%.2f kN"%(motor[7]*.001)],["耗油率","%.1f kg/h"%motor[5]],
+                    ["推力","%.2f kN"%(motor[7]*.001)],["耗油率","%.1f kg/h"%motor[5]],["供油压力","%.1f %%"%(s.feed[m]*100.)],
                     ["进水影响","%.0f %%"%(100.*data.get("ingestion",0.))]])
         elif detail>=24:
             values.append(["挂载",LABELS.STORES[int(p.mounts[detail-24][0])]])
@@ -517,7 +546,8 @@ func _simulation(x:float,y:float,w:float,h:float)->void:
         if e is InputEventMouseMotion:plot.queue_redraw())
     plot.mouse_exited.connect(plot.queue_redraw)
     C.divider(ui,gx-7.,y,1.,h-7.)
-    C.label(ui,"飞行日志",gx+17.,y,logs_w-32.,36.,20,C.INK,1)
+    C.label(ui,"飞行日志",gx+17.,y,logs_w-140.,36.,20,C.INK,1)
+    if not online:C.button(ui,"回放",gx+logs_w-100.,y,100.,37.,action.emit.bind("replay",1.),"selected","play--filled",15)
     var scroll:=ScrollContainer.new()
     C.place(ui,scroll,gx+14.,y+48.,logs_w-17.,h-58.)
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -528,12 +558,12 @@ func _simulation(x:float,y:float,w:float,h:float)->void:
         var row:=Control.new()
         row.custom_minimum_size.y=40.
         list.add_child(row)
-        C.label(row,HISTORY.event_stamp(event),0.,0.,104.,36.,15,C.PALE,2)
+        C.label(row,HISTORY.event_stamp(event),0.,0.,122.,36.,14,C.PALE,2)
         var text_:String=HISTORY.EVENTS.get(event.key,event.key)
         var idx:=int(event.part)
         if idx>=0 and event.key in ["separation","failure","shedding","impact"]:
             text_+=" · "+VIEW.label(idx,packet.own.id)
-        C.label(row,text_,106.,0.,logs_w-147.,36.,16,C.INK)
+        C.label(row,text_,123.,0.,logs_w-160.,36.,15,C.INK)
         C.divider(row,0.,39.,logs_w-44.)
     if history.logs.is_empty():C.label(list,"尚无事件",0.,0.,logs_w-36.,44.,16,C.MUTED)
 

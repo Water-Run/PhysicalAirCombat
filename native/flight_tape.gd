@@ -1,0 +1,225 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends RefCounted
+## Physical results are immutable. All reads are independent of the live
+## solver. A partial last record can be discarded after an interrupted run.
+const MAGIC:=0x33434150
+const HZ:=120
+const LIMIT:=64*1024*1024
+const CONFIG:=["aircraft","runway","scenario","weather","loadout","stations","fuel","assist","assistLevel",
+    "hour","seed","players","opponent","wingman","temperature","wind_north","wind_east","pressure","pressure_msl",
+    "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date"]
+var file:FileAccess
+var reader:FileAccess
+var log_file:FileAccess
+var path:=""
+var header:Dictionary={}
+var index:=PackedInt64Array()
+var ticks:=PackedInt64Array()
+var error:=""
+var running:=false
+var worker:=Thread.new()
+var mutex:=Mutex.new()
+var ready:=Semaphore.new()
+var done:=Semaphore.new()
+var pending:Array=[]
+var bytes_written:=0
+var last_tick:=-1
+var last_event:=-1
+var last_summary:={}
+var input_count:=0
+var event_count:=0
+var template:=""
+
+func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",build:="")->bool:
+    finish()
+    error=""
+    var safe:={}
+    for key in CONFIG:
+        if config.has(key) and not config[key] is Dictionary:safe[key]=config[key]
+    var stamp:=Time.get_datetime_string_from_system().replace(":","-")
+    var folder:=ProjectSettings.globalize_path(root)
+    if DirAccess.make_dir_recursive_absolute(folder)!=OK:
+        error="无法建立 Dump 目录"
+        return false
+    template=folder.path_join("flight-%s-%d-%d"%[stamp,OS.get_process_id(),Time.get_ticks_usec()])
+    path=template+".acr"
+    file=FileAccess.open(path,FileAccess.WRITE)
+    log_file=FileAccess.open(template+".jsonl",FileAccess.WRITE)
+    if file==null or log_file==null:
+        error="无法写入飞行记录"
+        file=null
+        log_file=null
+        return false
+    header={"format":3,"version":version,"build":build,"hz":HZ,"created":stamp,"config":safe,
+        "stream":"server" if remote else "physics","platform":OS.get_name(),
+        "renderer":RenderingServer.get_current_rendering_method(),"runtime":Engine.get_version_info().string}
+    file.store_32(MAGIC)
+    file.store_pascal_string(JSON.stringify(header))
+    log_file.store_line(JSON.stringify(header))
+    file.flush()
+    log_file.flush()
+    last_tick=-1
+    last_event=-1
+    last_summary={}
+    event_count=0
+    input_count=0
+    bytes_written=0
+    pending.clear()
+    running=true
+    worker=Thread.new()
+    if worker.start(_write_loop)!=OK:
+        running=false
+        error="无法启动记录线程"
+        file=null
+        log_file=null
+        return false
+    return true
+
+func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary)->void:
+    if not running or int(frame.tick)<=last_tick:return
+    last_tick=int(frame.tick)
+    var fields:={}
+    var shards:PackedFloat32Array=frame.get("shards",PackedFloat32Array())
+    if physics!=null:
+        fields[int(frame.slot)]=physics.skin_field(int(frame.slot))
+        for peer in frame.peers:
+            fields[int(peer.slot)]=physics.skin_field(int(peer.slot))
+        if not frame.wreckage.is_empty() and shards.is_empty():shards=physics.fragments(int(frame.slot))
+    var controls:={}
+    for k in ["axes","buttons","steps","op","part","severity","fire"]:
+        if request.has(k):controls[k]=request[k]
+    var result:={"tick":last_tick,"packet":text,"fields":fields,"shards":shards,"input":controls.duplicate(true)}
+    mutex.lock()
+    pending.append(result)
+    var pressure:=pending.size()>=40
+    mutex.unlock()
+    ready.post()
+    # Back pressure preserves the result stream on a stalled disk.
+    if pressure:sync_writer()
+
+func _write_loop()->void:
+    while true:
+        ready.wait()
+        mutex.lock()
+        var row=pending.pop_front()
+        mutex.unlock()
+        if row==null:continue
+        if row is int:
+            file.flush()
+            log_file.flush()
+            if row<0:return
+            done.post()
+            continue
+        if not error.is_empty():continue
+        var body:=var_to_bytes(row)
+        var data:=body.compress(FileAccess.COMPRESSION_ZSTD)
+        if data.is_empty() or body.size()>LIMIT:
+            error="飞行帧过大或压缩失败"
+            continue
+        file.store_32(row.tick)
+        file.store_32(body.size())
+        file.store_32(data.size())
+        file.store_buffer(data)
+        if file.get_error()!=OK:
+            error="无法继续写入飞行记录"
+            continue
+        bytes_written=file.get_position()
+        var frame:Dictionary=JSON.parse_string(row.packet)
+        var s:Dictionary=frame.state
+        var summary:={"tick":row.tick,"timeMs":roundi(float(row.tick)*1000./HZ),"position":frame.own.position,
+            "angles":frame.own.angles,"velocity":frame.own.velocity,"end":frame.own.end,
+            "integrity":s.get("integrity"),"fractures":s.get("broken"),"nz":s.get("nz"),"peakG":s.get("peakG"),
+            "fuel":s.get("fuel"),"hydraulic":s.get("pressure"),"volts":s.get("volts"),"gear":frame.own.get("legs"),
+            "mass":s.get("mass"),"lifeHours":s.get("lifeHours"),"serviceLife":s.get("serviceLife"),"initialHealth":s.get("initialHealth"),"shards":row.shards.size()/16}
+        var events:Array=[]
+        for event in frame.events:
+            var sequence:=int(event.get("seq",-1))
+            if sequence>=0 and sequence<=last_event:continue
+            last_event=maxi(last_event,sequence)
+            events.append(event)
+        event_count+=events.size()
+        if row.input.has("axes"):input_count+=1
+        var changed:bool=summary.fractures!=last_summary.get("fractures",0) or summary.end!=last_summary.get("end",0)
+        if int(row.tick)%HZ==0 or not events.is_empty() or changed:
+            var diag:={"result":summary,"events":events,"input":row.input}
+            if changed or not events.is_empty():
+                diag["previous"]=last_summary
+                diag["damage"]=frame.own.get("damage",[])
+                diag["crew"]=s.get("crew",[])
+                diag["supply"]=s.get("tanks",[])
+            log_file.store_line(JSON.stringify(diag))
+            if changed or int(row.tick)%HZ==0:
+                file.flush()
+                log_file.flush()
+                var directory:=DirAccess.open(template.get_base_dir())
+                if directory!=null:
+                    var free:=directory.get_space_left()
+                    if free>0 and free<268435456:error="磁盘余量不足，飞行记录已停止"
+        last_summary=summary
+
+func sync_writer()->void:
+    if not running:return
+    mutex.lock()
+    pending.append(0)
+    mutex.unlock()
+    ready.post()
+    done.wait()
+
+func finish()->void:
+    reader=null
+    if not running:return
+    running=false
+    mutex.lock()
+    pending.append(-1)
+    mutex.unlock()
+    ready.post()
+    worker.wait_to_finish()
+    log_file.store_line(JSON.stringify({"finished":last_summary,"events":event_count,
+        "inputs":input_count,"bytes":bytes_written,"error":error}))
+    file.close()
+    log_file.close()
+    file=null
+    log_file=null
+
+func load_index(filename:String)->bool:
+    sync_writer()
+    index.clear()
+    ticks.clear()
+    reader=FileAccess.open(filename,FileAccess.READ)
+    if reader==null or reader.get_32()!=MAGIC:return false
+    var header_size:=reader.get_32()
+    if header_size<2 or header_size>65536 or reader.get_length()<header_size+8:return false
+    var data=JSON.parse_string(reader.get_buffer(header_size).get_string_from_utf8())
+    if not data is Dictionary or data.get("format",0)!=3 or data.get("hz",0)!=HZ:return false
+    header=data
+    path=filename
+    var end:=reader.get_length()
+    while reader.get_position()+12<=end:
+        var pos:=reader.get_position()
+        var tick:=reader.get_32()
+        var plain:=reader.get_32()
+        var length:=reader.get_32()
+        if plain<1 or plain>LIMIT or length<1 or length>LIMIT or pos+12+length>end:break
+        if not ticks.is_empty() and tick<=ticks[-1]:break
+        index.append(pos)
+        ticks.append(tick)
+        reader.seek(pos+12+length)
+    return not index.is_empty()
+
+func result(i:int)->Dictionary:
+    if reader==null or i<0 or i>=ticks.size():return {}
+    reader.seek(index[i]+4)
+    var size:=reader.get_32()
+    var compressed:=reader.get_buffer(reader.get_32())
+    var body:=compressed.decompress(size,FileAccess.COMPRESSION_ZSTD)
+    if body.size()!=size:return {}
+    var row=bytes_to_var(body)
+    if not row is Dictionary or row.get("tick",-1)!=ticks[i]:return {}
+    var frame=JSON.parse_string(row.packet)
+    if not frame is Dictionary or frame.get("tick",-1)!=ticks[i]:return {}
+    frame.shards=row.shards
+    frame.recorded_fields=row.fields
+    return {"frame":frame,"input":row.input,"packet":row.packet}
+
+func at_tick(tick:int)->int:
+    return clampi(ticks.bsearch(tick,false)-1,0,ticks.size()-1)

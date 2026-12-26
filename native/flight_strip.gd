@@ -18,7 +18,7 @@ func assign(info:Dictionary,position_:Dictionary,view:int,time_of_day:float,syst
     cam=view
     hour=time_of_day
     unit=system
-    clock_s=float(s.time)
+    clock_s=float(s.get("environmentTime",s.time))
     id=str(pose.id)
     queue_redraw()
 

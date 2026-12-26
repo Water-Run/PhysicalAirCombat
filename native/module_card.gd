@@ -105,9 +105,7 @@ func _draw()->void:
         _text(model,Vector2(32.,h-87.),74,C.INK,1)
         var offset:=C.font(1).get_string_size(model,HORIZONTAL_ALIGNMENT_LEFT,-1,74).x
         _text(title,Vector2(53.+offset,h-90.),33,Color("e0e7f0"),0)
-        var dimensions:="机长 %.2f m      翼展 %.2f m      %d 发"%[chart.get("length_m",0.),chart.get("span_m",0.),int(chart.get("engine_count",1))]
-        _text(dimensions,Vector2(37.,h-43.),18,Color("cbd6e6"),2)
-    _plot(Vector2(width-302.,h-63.),254.,61.)
+    if zone:_plot(Vector2(width-302.,h-63.),254.,61.)
     if expanded:
         _text("机型",Vector2(32.,h+10.),15,C.MUTED,0)
         _text("拖动旋转     滚轮缩放     试舵  Q E  /  W S  /  A D",Vector2(width-394.,h+10.),14,C.MUTED)

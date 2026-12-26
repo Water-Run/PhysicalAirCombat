@@ -26,7 +26,7 @@ func snap(s:String)->void:
 
 func run()->void:
     var keys:=OS.get_cmdline_user_args()
-    if keys.is_empty():keys=PackedStringArray(["F-20","MiG-29A","F-5E"])
+    if keys.is_empty():keys=PackedStringArray(["F-20","MiG-29A","F-5A"])
     for model in keys:
         var config:={"aircraft":model}
         var ok:=stage.inspect(sim,config,model,0,charts[model],"plan")

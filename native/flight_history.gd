@@ -7,7 +7,9 @@ const LABELS:=[["真空速","气压高度","法向过载"],["滚转角","俯仰�
 const UNITS:=[["km/h","m","g"],["°","°","°"],["kg","V","kPa"]]
 const COLORS:=[Color("78a9ff"),Color("42be65"),Color("ffac63")]
 const EVENTS:={"spawn":"任务开始","start":"启动","power":"供电","gear":"起落架","flaps":"襟翼","arm":"总控",
-    "eject":"弹射","scrape":"擦碰","touchdown":"接地","landed":"着陆","ditched":"水上迫降","water":"触水",
+    "irst":"红外搜索跟踪","taxi_lights":"滑行灯","landing_lights":"着陆灯","escape_handle":"弹射拉环","canopy_release":"座舱盖分离","seat_release":"人椅分离","parachute":"主伞张开",
+    "crew_safe":"机组着陆","crew_lost":"机组遇难","seat_failed":"座椅受阻","strut_loss":"支柱脱落",
+    "power_loss":"挂载失电","motor_loss":"动力段未启动","inert_contact":"未爆 · 滞留机体","structure":"建筑接触","bridge":"桥梁接触","eject":"座椅离轨","scrape":"擦碰","touchdown":"接地","landed":"着陆","ditched":"水上迫降","water":"触水",
     "ingestion":"发动机进水","water_breakup":"撞水解体","breakup":"机体解体","liftoff":"离地","gun":"机炮",
     "impact":"撞地","collision":"碰撞","canopy":"舱盖","separation":"部件脱离","shedding":"蒙皮剥落",
     "spill":"燃油泄出受热","part_impact":"残件撞地","water_fragment":"残件入水","failure":"故障","structural_loss":"结构失效","direct":"直接命中","proximity":"近距冲击","surface":"撞击地表",
@@ -18,6 +20,7 @@ var points:Array=[]
 var logs:Array=[]
 var last_sample:=-999.
 var event_tick:=-1
+var sequence:=-1
 
 func record(frame:Dictionary)->void:
     var s:Dictionary=frame.state
@@ -26,6 +29,7 @@ func record(frame:Dictionary)->void:
         logs.clear()
         points.clear()
         event_tick=-1
+        sequence=-1
         last_sample=-999.
     if clock-last_sample>=.24:
         var entry:=[clock]
@@ -37,7 +41,10 @@ func record(frame:Dictionary)->void:
         if points.size()>1201:points.pop_front()
     var latest:=event_tick
     for event in frame.get("events",[]):
-        if int(event.tick)<=event_tick:continue
+        if event.has("seq"):
+            if int(event.seq)<=sequence:continue
+            sequence=int(event.seq)
+        elif int(event.tick)<=event_tick:continue
         latest=maxi(latest,int(event.tick))
         if event.actor!=frame.slot and event.target!=frame.slot:continue
         logs.push_front(event)
@@ -46,11 +53,11 @@ func record(frame:Dictionary)->void:
 
 static func event_stamp(event:Dictionary)->String:
     var ms:=int(event.get("timeMs",roundi(float(event.tick)*1000./120.)))
-    return "%02d:%02d.%03d"%[ms/60000,(ms/1000)%60,ms%1000]
+    return "%02d:%02d:%02d.%03d"%[ms/3600000,(ms/60000)%60,(ms/1000)%60,ms%1000]
 
 static func stamp(seconds:float)->String:
     var t:=int(seconds)
-    return "%02d:%02d"%( [t/60,t%60] )
+    return "%02d:%02d:%02d"%[t/3600,(t/60)%60,t%60]
 
 func graph(surface:Control,group:int,interval:float)->void:
     var w:=surface.size.x

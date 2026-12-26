@@ -4,6 +4,7 @@ extends Node3D
 const EPHEMERIS=preload("res://ephemeris.gd")
 var date:=EPHEMERIS.today()
 var moonlight:=0.
+var urban_glow:=0.
 var phase:=0.
 var sun_direction:=Vector3.UP
 var moon_direction:=Vector3.UP
@@ -201,7 +202,12 @@ func sync(geo:GEO,time:float) -> void:
     sun.basis=Basis.looking_at(-direction,Vector3.UP if absf(direction.y)<.99999 else Vector3.RIGHT)
     sun.light_color=Color(sun_ink.x,sun_ink.y,sun_ink.z).linear_to_srgb() if sy>0. else Color("90b7ff")
     sun.light_energy=1.582*smoothstep(0.,.152,sy)*(1.-.81*muted)+.074*moonlight*(1.-.96*muted)*(1.-day)
-    environment.ambient_light_energy=lerpf(.53+.39*moonlight,.947,day)
+    # Reflected urban skyglow depends on the local footprint density and
+    # cloud deck, independent of the direction of the external camera.
+    var bounce:=urban_glow*(.68+.32*muted)
+    environment.ambient_light_color=Color("404e69").lerp(Color("887965"),bounce)
+    environment.ambient_light_sky_contribution=lerpf(.69-.27*bounce,1.,day)
+    environment.ambient_light_energy=lerpf(.69+.25*moonlight,.947,day)
     environment.tonemap_exposure=lerpf(1.48,.956,day)
     var wind_uv:=geo.phase(65536.)/65536.+time/65536.*shift_wind
     # Sky lighting updates at a lower rate. Do not invalidate the environment

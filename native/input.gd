@@ -229,6 +229,7 @@ func button(key:String) -> void:
                 order(key,float(not s.engines[index].run))
         "level": order("level",float(not s.level))
         "assist": order("assist",float(not s.assist))
+        "irst":order("irst",float(not s.get("irst",false)))
         "radar": order("radar",float(not s.radar))
         "arm": order("arm",float(not s.armed))
         "lock":

@@ -12,6 +12,7 @@ uniform vec4 districts[12];
 uniform vec4 burns[12];
 uniform int burn_count=0;
 uniform sampler2D streets : filter_linear_mipmap_anisotropic,repeat_disable;
+uniform sampler2D night_atlas : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D rivers : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform vec2 water_offset;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic,repeat_enable;
@@ -148,11 +149,14 @@ void fragment(){
     cover*=1.-smoothstep(.484,.5,max(abs(plot.x-.5),abs(plot.y-.5)));
     cover=max(cover,district_cover);
     vec2 river_uv=(real_st+water_offset)*vec2(.4,-.5714285714);
+    vec2 city_energy=texture(night_atlas,river_uv).rg;
+    city_energy*=1.-step(.5,max(abs(river_uv.x-.5),abs(river_uv.y-.5)));
     float basin=texture(rivers,river_uv).r;
     basin*=1.-step(.5,max(abs(river_uv.x-.5),abs(river_uv.y-.5)));
     float river=max(smoothstep(.65,.94,cover.g),smoothstep(.247,.62,basin));
     float grassland=smoothstep(.19,.45,cover.g)*(1.-smoothstep(.52,.702,cover.g));
-    float street=smoothstep(.113,.498,cover.r);
+    float lane=smoothstep(.045,.447,cover.r);
+    float street=max(lane,.185*city_energy.y*smoothstep(1200.,8500.,d));
     albedo=mix(albedo,vec3(.057,.103,.033)*(.77+.48*detail.r),grassland*.6);
     albedo=mix(albedo,vec3(.141,.134,.126)*(.814+.35*grit.r),street*.879);
     float coast=1.-smoothstep(-.8,.3,measured);
@@ -200,6 +204,24 @@ void fragment(){
     METALLIC=.008;
     EMISSION=air*(1.-transmission);
     EMISSION+=vec3(3.26,.44,.024)*embers*transmission;
-    EMISSION+=night*street*vec3(.264,.121,.026)*(.55+grit.a)*transmission;
-    EMISSION+=vec3(1.,.549,.214)*night*step(.74,detail.a)*smoothstep(.156,.262,albedo.r)*.13*transmission;
+    // Integrated window and road flux replaces sub-pixel geometry. Stable
+    // world-locked colour variation keeps clusters visible at altitude.
+    if(night>.001){
+        float land=(1.-sea)*(1.-apron);
+        float range_blend=smoothstep(450.,5500.,d);
+        float blocks=city_energy.x;
+        float line_energy=city_energy.y;
+        float windows=texture(grain,tile/12288.).a;
+        float junction=smoothstep(.17,.92,blocks)*smoothstep(.14,.75,line_energy);
+        vec3 amber=vec3(1.,.478,.157);
+        vec3 cool=vec3(.505,.703,1.);
+        vec3 window=mix(amber,cool,smoothstep(.27,.81,variation.r)*.74);
+        float texture_energy=.58+.71*detail.a+.29*variation.g;
+        float scatter=blocks*(.029+.076*range_blend)*texture_energy;
+        float pinpoints=blocks*pow(clamp(windows,0.,1.),3.)*(.14+range_blend*.44);
+        vec3 light=window*(scatter+pinpoints)+vec3(.87,.67,.404)*.113*junction;
+        light+=amber*(lane*(.061+.129*grit.a)+line_energy*(.016+.126*range_blend));
+        light+=vec3(.005,.007,.012)*(.39+.61*albedo.g);
+        EMISSION+=night*transmission*mix(light*land,vec3(.0018,.0043,.008),sea*.83);
+    }
 }

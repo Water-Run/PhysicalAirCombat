@@ -11,7 +11,7 @@ static var transparent_skin:Shader
 static var components:Dictionary={}
 
 static func component(number:int)->Node3D:
-    if number<2 or number>9:return Node3D.new()
+    if number<2 or number>12:return Node3D.new()
     if not components.has(number):
         components[number]=load("res://generated/store-%d.scn"%number)
     var packed:PackedScene=components[number]
@@ -172,7 +172,7 @@ func _index(node: Node3D) -> void:
     if label=="plume":
         _jet(node,engine)
         return
-    if label in ["gear swing","hinged door","oleo","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","flap","leading edge",
+    if label in ["gear swing","hinged door","oleo","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
             "aileron","stabilator","rudder","airbrake","dorsal brake","intake ramp","louvre",
             "lamp","beacon","store","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose"] or node.get_meta("followsWing",false):
@@ -218,7 +218,7 @@ func inspect(which:int)->void:
     for m in materials:m.set_shader_parameter("inspection",choice)
 
 func _jet(frame: Node3D,index: int) -> void:
-    var r:=.499 if mig else (.435 if id=="F-20" else .313)
+    var r:=.499 if mig else (.435 if id=="F-20" else .282 if id=="F-5A" else .313)
     var depth:=3.81 if mig else 3.52 if id=="F-20" else 2.55
     var plume:=MeshInstance3D.new()
     var hull:=BoxMesh.new()
@@ -328,6 +328,15 @@ func _support(node:Node3D,base:Transform3D) -> void:
     var up:=(Vector3.BACK+dz).cross(lateral).normalized()
     node.transform=Transform3D(Basis(lateral,up,lateral.cross(up))*base.basis,p+front.lerp(back,v))
 
+func restore_structure()->void:
+    for part in broken:
+        if parts[part]!=null:parts[part].visible=not (in_pit and part in [0,1])
+    broken.clear()
+    for surface in surfaces.values():
+        for skin in surface:
+            skin.set_instance_shader_parameter("failure",Vector4.ZERO)
+            for i in 8:skin.set_instance_shader_parameter("c%d"%i,Vector3.ZERO)
+
 func _wear(damage: Array) -> void:
     for state in damage:
         var part:=int(state.id)
@@ -367,7 +376,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     var servos:Array=p.get("servos",[])
     var legs:Array=p.get("legs",[gear,gear,gear])
     var mechanism:Array=p.get("mechanism",[])
-    var escape:int=p.get("escape",{}).get("phase",0)
+    var escape:Dictionary=p.get("escape",{})
     _rails(p.get("rails",[]),servos)
     for action in actuators:
         var node: Node3D=action.node
@@ -414,10 +423,16 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.rotation.y=-a[0]*.52*(1.-lift) if part==13 else float(k[2]) if not k.is_empty() else side*lift*PI*.5 if mig else 0.
             "wheel": node.rotation.x=-p.wheel[leg]
             "canopy hinge":
-                node.visible=escape<2
+                node.visible=not escape.get("hoodAway",false)
                 node.rotation.x=p.canopy*.72
-            "ejection seat":node.visible=escape<3
-            "crew member":node.visible=escape<3
+            "ejection seat":node.visible=not escape.get("launched",false)
+            "crew member":node.visible=not escape.get("launched",false)
+            "antenna":
+                if telemetry.get("radar",false) and telemetry.get("powered",false):
+                    node.rotation.y=-deg_to_rad(telemetry.get("scanAngle",0.))
+            "tracking head":
+                if telemetry.get("irst",false) and telemetry.get("powered",false):
+                    node.rotation.y=-deg_to_rad(telemetry.get("scanAngle",0.))*.7
             "flap","leading edge","aileron":node.transform=base
             "stabilator":
                 node.basis=Basis(action.axis,servo[3] if not servo.is_empty() else 0.)*base.basis

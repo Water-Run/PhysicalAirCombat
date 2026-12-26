@@ -89,5 +89,11 @@ void fragment() {
     METALLIC=mix(metal,.415,pane);
     ROUGHNESS=mix(rough-.22*wet,.19,pane);
     SPECULAR=.36+.22*pane;
-    EMISSION=light*trans+haze*(1.-trans);
+    float distant=smoothstep(310.,3900.,length(VERTEX));
+    float lobby=(1.-smoothstep(.0,6.,metres.y))*float(!roof);
+    vec3 city=mix(vec3(.96,.548,.273),vec3(.53,.695,.94),grime.r);
+    float room=style<1.5?.76:.44;
+    vec3 indirect=city*night*room*(.028+.093*distant+.073*lobby)*(.65+.69*grime.g);
+    if(roof)indirect*=.57;
+    EMISSION=(light*1.81+indirect)*trans+haze*(1.-trans);
 }

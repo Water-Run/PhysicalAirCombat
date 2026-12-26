@@ -70,6 +70,13 @@ func photo(key_:String,point:Array,azimuth:float,pitch:float,forecast:int=1,hour
     print(key_," frames ms ",snappedf(ms,.01)," draws ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 
 func run() -> void:
+    if OS.get_cmdline_user_args().has("lighting"):
+        await photo("night-overhead",[26.044,119.311,9600.],-4.,-81.,0,21.)
+        await photo("night-middle",[26.014,119.311,3100.],-4.,-55.,0,21.)
+        await photo("night-river",[26.03,119.297,760.],10.,-19.,0,21.)
+        await photo("mountain-roads",[25.878,118.933,2350.],18.,-68.,0,10.)
+        quit()
+        return
     if OS.get_cmdline_user_args().has("roads"):
         await photo("viaduct",[26.05186,119.29661,54.],132.,-19.,0,15.2)
         await photo("crossing",[26.04969,119.29728,69.],121.,-18.,1,14.8)

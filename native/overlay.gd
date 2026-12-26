@@ -5,7 +5,7 @@ const DRIVER=preload("res://input.gd")
 const CAMERA=preload("res://camera.gd")
 const WINDOW=Color("10151deb")
 const MODES:=["导航","搜索","垂扫","轴向","头瞄","导引","对地"]
-const WEAPON:=["空","机炮","AIM-9L","AIM-9M","R-60","R-73","AIM-7","R-27","训练吊舱","练习弹"]
+const WEAPON:=["空","机炮","AIM-9L","AIM-9M","R-60","R-73","AIM-7","R-27","训练吊舱","练习弹","AIM-9B","R-3S","PL-2"]
 const STAGES:=["停止","起动","点火","运行","减速","故障"]
 const REASON:=["","检查电源","油门未在慢车","供油中断","发动机损伤","启动超时","等待启动机"]
 const BRIEF:=["","接通电源启动发动机，起飞后收轮","解除驻车，起飞并收轮","进近着陆并减速脱离",
@@ -139,6 +139,7 @@ func _build_panel()->void:
         item.focus_mode=Control.FOCUS_NONE
         nav.append(item)
     _key_button("回中","center",295.,158.,90.,47.)
+    _key_button("弹射 ×3","eject",213.,11.,112.,45.,"danger").tooltip_text="连续三次确认 · Ctrl + E"
     var sections:=[
         ["动力与地面", [["电源","power"],["启动","start"],["停车","stop"],
             ["左发","engine1"],["右发","engine2"],["座舱盖","canopy"],
@@ -357,6 +358,13 @@ func _avionics() -> void:
     if p.end!=0:
         rows=[[["","失去控制","入水","已弹射","超出地景","飞行计算异常","机体解体"][int(p.end)]+"    Esc 返回菜单",C.DANGER]]
     elif objective==1:rows.append(["训练目标已达成",C.GOOD])
+    var e:Dictionary=p.get("escape",{})
+    if int(e.get("presses",0))>0:rows.append(["弹射确认    %d / 3"%e.presses,C.WARN])
+    var phase:=int(e.get("phase",0))
+    if phase>0:
+        var status:String=["","拉环动作","座舱盖分离","座椅离轨","人椅分离 · 开伞中","伞降","安全着水" if e.get("wet",false) else "安全着陆","救生失败","座椅受阻"][phase]
+        if phase in [3,4,5]:status+="    %.1f g"%e.get("load",0.)
+        rows.append([status,C.DANGER if phase>6 else C.GOOD if phase>=5 else C.WARN])
     if not camera.inside() and not strip.visible:
         var left:=Vector2(26.,y)
         draw_rect(Rect2(left,Vector2(306,118)),WINDOW)

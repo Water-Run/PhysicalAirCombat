@@ -14,18 +14,30 @@ var live_weather:=false
 var auto_hour:=true
 const INSTALL=preload("res://installation.gd")
 
-enum State { STARTUP, MENU, OPENING, LOCAL, REMOTE, PAUSE }
+enum State { STARTUP, MENU, OPENING, LOCAL, REMOTE, PAUSE, REPLAY }
+const TAPE=preload("res://flight_tape.gd")
+const REPLAY=preload("res://replay.gd")
+var tape:=TAPE.new()
+var playback:REPLAY
+var play_path:=""
+var offline_playback:=false
+var held_view:=0
+var dump_alert:=false
+var right_start:=-1
+var right_drag:=0.
+var free_look:=false
 var mode:=State.STARTUP
 var last_mode:=State.LOCAL
 var runtime:RefCounted
 var data_root:=""
 var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
-    "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5E","opponent":"MiG-29A"}
+    "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
     "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
     "all_vision":false,"view_strip":0,"palette":0,"units":0,"naming":2,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
-    "feedback":false,"marker_fields":3,"label_view":0,"label_filter":0,"label_objects":true,
+    "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_position":0,"feedback_life":4,
+    "stats_mode":1,"feedback":false,"marker_fields":3,"label_view":0,"label_filter":0,"label_objects":true,
     "label_distance":10,"only_tracks":false,"strip_fields":2047}
 var preferences:Dictionary={}
 var run_config:Dictionary={}
@@ -86,6 +98,10 @@ func _ready()->void:
     arguments=OS.get_cmdline_user_args()
     script_test=arguments.has("--qa")
     quick=arguments.has("--fly")
+    for opt in arguments:
+        if opt.begins_with("--replay="):
+            play_path=opt.substr(9)
+            quick=true
     if not script_test and not OS.has_feature("mobile") and DisplayServer.get_name()!="headless" and not arguments.has("--windowed"):
         get_window().mode=Window.MODE_MAXIMIZED
     get_tree().auto_accept_quit=false
@@ -119,12 +135,15 @@ func _preferences()->void:
         default_options.taa=false
         default_options.touch=false
         default_options.gyro=true
+    default_options.merge(HOME.SIM_DEFAULTS)
     preferences=default_options.duplicate(true)
     var store:=ConfigFile.new()
     if not script_test and store.load("user://display.ini")==OK:
         for key in default_options:
             var v=store.get_value("flight",key,default_options[key])
             if typeof(v)==typeof(default_options[key]):preferences[key]=v
+    for k in HOME.SIM_DEFAULTS:selection[k]=preferences[k]
+    selection.assist=int(selection.assistLevel)>0
     preferences.quality=clampi(preferences.quality,0,3)
     preferences.volume=clampf(preferences.volume,0.,1.)
     preferences.fov=clampf(preferences.fov,43.,90.)
@@ -250,7 +269,7 @@ func _boot()->void:
     selection.runway=clampi(selection.runway,0,fields.size()-1)
     var info:Dictionary=JSON.parse_string(runtime.exchange('{"op":"info"}'))
     for model in info.aircraft:
-        if ResourceLoader.exists("res://generated/"+model.id+".scn"):
+        if model.id!="F-5E" and ResourceLoader.exists("res://generated/"+model.id+".scn"):
             models.append(model.id)
     previous_cap=Engine.max_fps
     bay.high_quality=preferences.quality>=1
@@ -288,7 +307,9 @@ func _boot()->void:
     home.connect_room.connect(_connection)
     home.notice.connect(_notice)
     home.soundtrack.connect(menu_audio.choose)
-    if quick:
+    if not play_path.is_empty():
+        _load_replay(play_path)
+    elif quick:
         _start()
     else:
         cover.advance(5,"正在建立操纵与显示连接")
@@ -355,6 +376,7 @@ func _dispose_controls()->void:
             rig.hide()
             rig.queue_free()
         flight.aircraft.clear()
+        flight.clear_escapes()
         flight.ownship=null
         flight.fx.queue_free()
         flight.fx=FLIGHT.VFX.new()
@@ -362,6 +384,9 @@ func _dispose_controls()->void:
         flight.fx.open(flight.air.surface,flight.quality,flight.air.volume)
 
 func _menu(booting:=false)->void:
+    _unlock_pointer()
+    tape.finish()
+    offline_playback=false
     room.exit_room()
     generation=-1
     network_config.clear()
@@ -416,7 +441,7 @@ func _pick_view()->void:
 func _local_clock()->void:
     var now:=Time.get_unix_time_from_system()+28800.
     selection.day=floori(now/86400.)
-    selection.hour=float(floori(fposmod(now,86400.)/60.))/60.
+    selection.hour=float(floori(fposmod(now,86400.)))/3600.
 
 func _lookup()->void:
     if not live_weather or not is_instance_valid(home):return
@@ -592,11 +617,17 @@ func _normalize(config:Dictionary)->Dictionary:
     for key in ["scenario","weather","runway","seed","players","loadout"]:result[key]=int(result[key])
     return result
 
-func _start()->void:
+func _start(restarting:=false)->void:
     if mode==State.OPENING:return
-    if live_weather and auto_hour:_local_clock()
-    run_config=_normalize(selection)
-    if not _read({"op":"start","config":run_config}):return
+    if not restarting:
+        if live_weather and auto_hour:_local_clock()
+        run_config=_normalize(selection)
+        if not script_test and (run_config.wearMode>0 or run_config.reliability>0):
+            run_config.seed=randi_range(0,10000000)
+    _unlock_pointer()
+    tape.finish()
+    offline_playback=false
+    if not _read({"op":"start","config":run_config,"archive":true}):return
     _fly(false)
 
 func _fly(remote:bool)->void:
@@ -666,6 +697,9 @@ func _fly(remote:bool)->void:
     hud.map=map
     hud.scene=flight
     map.hide()
+    if not offline_playback:
+        _begin_record(remote)
+        tape.capture(frame,packet,null if remote else runtime,{"op":"start"})
     cover.advance(5,"正在校验座舱与控制设备")
     _present(0.)
     if preferences.photo:flight.observer.toggle(flight)
@@ -676,7 +710,9 @@ func _fly(remote:bool)->void:
         await get_tree().process_frame
     if mode!=State.OPENING:return
     await _fade_cover()
-    if mode==State.OPENING:mode=State.REMOTE if remote else State.LOCAL
+    if mode==State.OPENING:
+        mode=State.REMOTE if remote else State.LOCAL
+        if offline_playback:_replay(true)
 
 func _fade_cover()->void:
     var loading:=cover
@@ -697,7 +733,7 @@ func _present(dt:float)->void:
     flight.camera.pan_head=driver.down("pan_head")
     flight.camera.pan(driver.look)
     driver.look=Vector2.ZERO
-    if not frame.get("wreckage",[]).is_empty() and not run_config.has("generation"):
+    if not frame.get("wreckage",[]).is_empty() and not run_config.has("generation") and not frame.has("recorded_fields"):
         frame["shards"]=runtime.fragments(int(frame.slot))
     flight.present(frame,dt,packet)
     hud.sync(frame,dt)
@@ -713,11 +749,125 @@ func _local(dt:float)->void:
     if frame.state.mode==5 and flight.camera.inside() and frame.own.end==0:
         buttons.append(["look_az",rad_to_deg(-flight.camera.azimuth)])
         buttons.append(["look_el",rad_to_deg(flight.camera.elevation)])
-    if not _read({"op":"frame","steps":steps,"axes":axes,"buttons":buttons}):return
+    if not tape.running:
+        if not _read({"op":"frame","steps":steps,"axes":axes,"buttons":buttons}):return
+    else:
+        # Store each solved step with its exact events, even if several
+        # physical steps land between two rendered frames.
+        var crossed:Array=[]
+        for sub in steps:
+            var req:={"op":"frame","steps":1,"archive":true}
+            if sub==0:
+                req["axes"]=axes
+                req["buttons"]=buttons
+            if not _read(req):return
+            tape.capture(frame,packet,runtime,req)
+            crossed.append_array(frame.events)
+        if steps>1 and crossed.size()!=frame.events.size():
+            frame.events=crossed
+            packet=JSON.stringify(frame,"",false,true)
     _present(steps/120.)
+
+func _begin_record(remote:bool)->void:
+    tape.finish()
+    dump_alert=false
+    var version:=str(ProjectSettings.get_setting("application/config/version"))
+    var build:=str(ProjectSettings.get_setting("application/config/build_id","development"))
+    if not tape.begin(run_config,version,remote,"user://dumps",build):
+        _notice(tape.error)
+        dump_alert=true
+    else:print("Dump ",tape.path)
+
+func _load_replay(filename:String)->void:
+    if not tape.load_index(filename):
+        _fail("回放记录无效或文件不完整")
+        return
+    var first:=tape.result(0)
+    if first.is_empty():
+        _fail("回放首帧无法读取")
+        return
+    run_config=_normalize(tape.header.config)
+    if not models.has(run_config.aircraft) or not models.has(first.frame.own.id):
+        _fail("缺少回放机型资源")
+        return
+    offline_playback=true
+    packet=first.packet
+    frame=first.frame
+    _fly(false)
+
+func _replay(from_file:=false)->void:
+    if not from_file:
+        if mode!=State.PAUSE or last_mode!=State.LOCAL:return
+        if not tape.running or not tape.load_index(tape.path):
+            _notice("当前没有可读取的结果记录")
+            return
+    held_view=flight.camera.view
+    _unlock_pointer()
+    mode=State.REPLAY
+    driver.flight_active=false
+    driver.clear_held()
+    hud.hide()
+    map.hide()
+    playback=REPLAY.new()
+    C.full(layer,playback)
+    playback.closed.connect(_end_replay)
+    playback.open(tape,flight,from_file)
+
+func _end_replay()->void:
+    if mode!=State.REPLAY:return
+    playback.set_process(false)
+    playback.hide()
+    playback.queue_free()
+    playback=null
+    tape.reader=null
+    flight.reset_effects()
+    flight.sound.reset()
+    if offline_playback:
+        _menu()
+        return
+    mode=State.PAUSE
+    flight.reset_camera()
+    flight.switch(held_view)
+    flight.present(frame,0.,packet,false)
+    flight.pause(true)
+    hud.show()
+
+func _unlock_pointer()->void:
+    free_look=false
+    right_start=-1
+    driver.head_drag=false
+    if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+
+func _mouse_look(e:InputEvent)->bool:
+    if mode not in [State.LOCAL,State.REMOTE] or map.visible or hud.panel_open or is_instance_valid(flight.observer.menu):return false
+    if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT:
+        if e.pressed:
+            right_start=Time.get_ticks_msec()
+            right_drag=0.
+            driver.head_drag=true
+        elif right_start>=0:
+            var long_hold:=Time.get_ticks_msec()-right_start>=390
+            right_start=-1
+            if long_hold:_unlock_pointer()
+            elif right_drag<6.:
+                free_look=true
+                Input.mouse_mode=Input.MOUSE_MODE_CAPTURED
+            driver.head_drag=free_look
+        return true
+    if e is InputEventMouseMotion and (right_start>=0 or free_look):
+        right_drag+=e.relative.length()
+        driver.look+=e.relative
+        return true
+    return false
 
 func _process(delta:float)->void:
     if frozen:return
+    if right_start>=0 and free_look and Time.get_ticks_msec()-right_start>=390:_unlock_pointer()
+    if free_look and (mode not in [State.LOCAL,State.REMOTE] or map.visible or hud.panel_open or is_instance_valid(flight.observer.menu)):_unlock_pointer()
+    if tape.running and not tape.error.is_empty() and not dump_alert:
+        dump_alert=true
+        _notice(tape.error)
+        tape.finish()
     if is_instance_valid(rate_label):rate_label.text="%3d FPS"%Engine.get_frames_per_second()
     match mode:
         State.MENU:_menu_frame(delta)
@@ -764,6 +914,7 @@ func _remote(dt:float)->void:
         frame=pending
         packet=network_packet
         pending={}
+        tape.capture(frame,packet,null,{"op":"server"})
         _present(dt)
     elif driver.look.length_squared()>.0:
         _present(dt)
@@ -790,6 +941,7 @@ func _expire_notice(id:int)->void:
         banner=null
 
 func _toggle_pause()->void:
+    _unlock_pointer()
     menu_audio.cue("return" if mode==State.PAUSE else "pause")
     if mode==State.PAUSE:
         mode=last_mode
@@ -913,7 +1065,8 @@ func _command(key:String,value:=1.) -> void:
             hud.queue_redraw()
         "capture":_capture()
         "pause":_toggle_pause()
-        "restart":_start()
+        "replay":_replay()
+        "restart":_start(true)
         "exit":_menu()
         "help":_guide()
 
@@ -929,6 +1082,16 @@ func _capture()->void:
     screenshot_requested=false
 
 func _input(e:InputEvent)->void:
+    if mode==State.REPLAY:
+        if playback.control(e):get_viewport().set_input_as_handled()
+        return
+    if e is InputEventKey and e.keycode==KEY_ESCAPE and e.pressed and not e.echo and free_look:
+        _unlock_pointer()
+        get_viewport().set_input_as_handled()
+        return
+    if _mouse_look(e):
+        get_viewport().set_input_as_handled()
+        return
     if is_instance_valid(binding_sheet):
         if binding_sheet.receive(e):get_viewport().set_input_as_handled()
         return
@@ -950,7 +1113,7 @@ func _input(e:InputEvent)->void:
             elif map!=null and map.visible:map.hide()
             elif mode==State.PAUSE:_toggle_pause()
             elif mode in [State.LOCAL,State.REMOTE]:_toggle_pause()
-            elif mode==State.MENU and home.section!=0:home._navigate(0)
+            elif mode==State.MENU and home.section!=0:home._navigate(4 if home.section==8 else 0)
             get_viewport().set_input_as_handled()
             return
         if mode==State.PAUSE and e.keycode==KEY_P and guide==null:
@@ -1003,6 +1166,7 @@ func _notification(what:int)->void:
         _quit()
         return
     if what==NOTIFICATION_APPLICATION_FOCUS_OUT and driver!=null:
+        _unlock_pointer()
         driver.clear_held()
         if mode==State.LOCAL and not script_test and driver.pause_on_focus_loss:_toggle_pause()
     if what==NOTIFICATION_WM_GO_BACK_REQUEST and mode in [State.LOCAL,State.REMOTE,State.PAUSE]:
@@ -1021,6 +1185,7 @@ func _quit(status:int=0)->void:
     get_tree().quit(status)
 
 func _exit_tree()->void:
+    tape.finish()
     if earth_thread!=null and earth_thread.is_started():earth_thread.wait_to_finish()
     if is_instance_valid(decoder):decoder.free()
     if room!=null:room.exit_room()

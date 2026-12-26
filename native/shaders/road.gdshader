@@ -11,23 +11,44 @@ uniform float rain;
 uniform float extinction;
 uniform vec3 haze;
 uniform float range_m=10000.;
+uniform float rim=80.;
+uniform float stride=8.;
+uniform vec2 phase;
 varying float style;
 varying float distance_m;
 varying vec2 planar;
 
+float sample_bed(vec2 p){
+    vec2 geo=vec2(p.x,-p.y)/scales;
+    geo.x*=1.+latitude_factor*geo.y;
+    return max(0.,textureLod(detailed,((patch+geo)*900.+.5)/2701.,0.).r);
+}
+float triangle_height(vec2 p,float width){
+    vec2 f=fract((p+phase)/width);
+    vec2 origin=p-f*width;
+    vec2 lane=vec2(width,0.);
+    float a=sample_bed(origin);
+    float b=sample_bed(origin+lane);
+    float c=sample_bed(origin+lane.yx);
+    float d=sample_bed(origin+vec2(width));
+    return a+(b-a)*f.x+(c-a)*f.y+(a-b-c+d)*max(0.,f.x+f.y-1.);
+}
 void vertex(){
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-    vec2 geo=vec2(world.x,-world.z)/scales;
-    geo.x*=1.+latitude_factor*geo.y;
-    float bed=max(0.,textureLod(detailed,((patch+geo)*900.+.5)/2701.,0.).r);
+    float farthest=max(abs(world.x),abs(world.z));
+    float step_m=stride*exp2(max(0.,ceil(log2(max(.001,farthest/(stride*rim))))));
+    // Use the same grid diagonal and LOD transition as the ground. A
+    // single full-resolution DEM sample clips into coarse mountain cells.
+    float blend=smoothstep(.735,1.,farthest/(step_m*rim));
+    float bed=triangle_height(world.xz,step_m);
+    if(blend>0.)bed=mix(bed,triangle_height(world.xz,step_m*2.),blend);
     float relative=VERTEX.y-UV2.y;
     // At a landing the pavement conforms to each shoulder, not a single
     // centre elevation. Elevated cross sections keep a rigid, level deck.
     float landing=1.-smoothstep(.94,2.74,max(.0,relative));
     distance_m=length(world.xz);
-    float lift=.066+min(.28,distance_m*.000046);
-    float sink=smoothstep(.77*range_m,.97*range_m,distance_m);
-    VERTEX.y+=landing*(bed-UV2.y)+lift-dot(world.xz,world.xz)/12742000.-sink*12.;
+    float lift=.086+min(1.35,distance_m*.000154);
+    VERTEX.y+=landing*(bed-UV2.y)+lift-dot(world.xz,world.xz)/12742000.;
     planar=VERTEX.xz;
     style=UV2.x;
 }
@@ -63,7 +84,8 @@ void fragment(){
         color=mix(color,vec3(.849,.563,.079),.91*center);
         color*=1.-.32*rain;
         rough=.802-.394*rain;
-        bulb=vec3(.397,.173,.036)*night*step(.78,grain_a.a)*.24;
+        float lamps=.55+.45*sin(UV.y*.184);
+        bulb=vec3(.73,.348,.119)*night*(.053+.103*lamps+.081*step(.73,grain_a.a));
     }else{
         // Web, soffit, narrow reflective rail cap and barrier paint.
         float stain=1.-.121*stripe(mod(UV.y,5.42)-2.71,.034,aa.y);

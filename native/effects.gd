@@ -259,6 +259,15 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
         "proximity","direct","surface":
             intensity=1.12 if e.weapon!=1 else .17
             hot=1.25
+        "structure","bridge":
+            intensity=clampf(absf(e.value)*.019,.27,1.67)
+            hot=.093
+        "eject","canopy_release","seat_release":
+            intensity=.113 if e.key=="eject" else .061
+            hot=.286 if e.key=="eject" else .03
+        "inert_contact":
+            intensity=.231
+            hot=.068
         "impact","collision":
             var energy:=float(packet.state.contactEnergy) if e.actor==packet.slot else .0
             intensity=clampf(sqrt(energy*.000000288)+absf(e.value)*.032,.44,2.7)
@@ -346,6 +355,7 @@ func _moving(packet:Dictionary,geo:GEO)->void:
         var item:Node3D=sources[id]
         seen[id]=true
         var velocity:=RIG.vec(entry.velocity)
+        if entry.get("attached",-1)>=0:velocity=RIG.vec(entry.axis)*2.
         item.position=geo.local(entry.position)
         if velocity.length()>1.:
             item.basis=Basis(Quaternion(Vector3.UP if tracer else Vector3.FORWARD,velocity.normalized()))
@@ -353,7 +363,7 @@ func _moving(packet:Dictionary,geo:GEO)->void:
             var power:=float(entry.get("power",0.))
             var smoke:=float(entry.get("smoke",0.))
             var jet:MeshInstance3D=item.get_node("Burn")
-            var length_:float=[0.,0.,1.43,1.43,1.047,1.445,1.83,1.989,.92,1.06][int(entry.type)]
+            var length_:float=[0.,0.,1.43,1.43,1.047,1.445,1.83,1.989,.92,1.06,1.366,1.39,1.412][int(entry.type)]
             var half:=(.514+.25*sin(clock*199.+id))*power
             jet.visible=power>.005
             jet.scale.z=maxf(.01,half/.071)

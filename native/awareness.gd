@@ -9,6 +9,7 @@ var scene:Node
 var elapsed:=0.
 var messages:Array=[]
 var previous:=-1
+var last_sequence:=-1
 var preview:=false
 var occupied:Array=[]
 
@@ -20,22 +21,42 @@ func sync(data:Dictionary,world:Node,settings:Dictionary)->void:
     frame=data
     scene=world
     elapsed=float(data.tick)/120.
-    if int(data.tick)<previous:messages.clear()
+    if int(data.tick)<previous:
+        messages.clear()
+        last_sequence=-1
     if options.get("feedback",false):
         for event in data.events:
-            if int(event.tick)<=previous:continue
+            if event.has("seq"):
+                if int(event.seq)<=last_sequence:continue
+                last_sequence=int(event.seq)
+            elif int(event.tick)<previous:continue
             var hit:bool=event.key in ["direct","proximity"]
             var mine:bool=event.actor==data.slot
+            var threat:bool=hit and event.target==data.slot
+            var critical:bool=event.key in ["separation","fire","impact","structural_loss","breakup","water_breakup","strut_loss","eject","seat_failed","crew_lost","device_failed","fuel_starvation"]
+            if not threat and not (mine and (hit or critical or event.key in ["shedding","failure","ingestion","ditched","water","collision","structure","bridge","mount_lost","inert_contact","power_loss","motor_loss"])):continue
+            var condition:=int(options.get("feedback_condition",0))
+            if condition==1 and not (threat or (mine and not hit)):continue
+            if condition==2 and not (mine and hit):continue
+            if condition==3 and not (mine and critical):continue
             var part:=int(event.part)
-            var body:="" if part<0 else "  "+VIEW.label(part,data.own.id if not mine or not hit else "")
-            if mine and hit:
-                messages.append([elapsed,"命中"+body,C.GOOD])
-            elif hit and event.target==data.slot:
-                messages.append([elapsed,"本机受损"+body,C.DANGER])
-            elif mine and event.key in ["separation","shedding","failure","ingestion","ditched","structural_loss","impact","water"]:
-                var event_name:String=preload("res://flight_history.gd").EVENTS.get(event.key,"损伤")
-                messages.append([elapsed,event_name+(body if not event.key in ["ingestion","ditched"] else ""),C.WARN])
-        while messages.size()>3 or (not messages.is_empty() and elapsed-messages.front()[0]>4.):messages.pop_front()
+            if event.key=="mount_lost":part+=24
+            var own_hit:=hit and mine and not threat
+            var ink:=C.GOOD if own_hit else C.DANGER if threat or critical else C.WARN
+            var note:String=preload("res://flight_history.gd").EVENTS.get(event.key,"机体受损")
+            if hit:note="命中" if own_hit else "本机受损"
+            var level:=int(options.get("feedback_level",1))
+            if level>0 and part>=0 and not event.key in ["ingestion","ditched"]:
+                note+="  "+VIEW.label(part,data.own.id if not own_hit else "")
+            if level>1:
+                if not own_hit:note+="   整机 %.1f %%"%(100.*data.state.get("integrity",1.))
+                note=preload("res://flight_history.gd").event_stamp(event)+"   "+note
+            var key:="%s/%d/%s"%[event.key,part,str(mine)]
+            if not messages.is_empty() and messages[-1][3]==key and elapsed-messages[-1][0]<.5:
+                var amount:=1+int(messages[-1][4])
+                messages[-1]=[elapsed,note+"  ×%d"%amount,ink,key,amount]
+            else:messages.append([elapsed,note,ink,key,1])
+        while messages.size()>3 or (not messages.is_empty() and elapsed-messages.front()[0]>options.get("feedback_life",4)):messages.pop_front()
     else:messages.clear()
     previous=int(data.tick)
     queue_redraw()
@@ -80,25 +101,39 @@ func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,al
     draw_polyline(arrow,Color("06101aa0"),1.5,true)
     if options.edge_detail and not fields.is_empty():_label("   ".join(fields),center-v*58.+Vector2(0.,6),hue,15)
 
+func _feedback_at(i:int)->Vector2:
+    var position_:int=options.get("feedback_position",0)
+    var p:Vector2=[Vector2(size.x*.5,106.),Vector2(240.,106.),Vector2(size.x-240.,106.),Vector2(size.x*.5,size.y-190.)][position_]
+    return p+Vector2(0.,i*27.)
+
 func _draw()->void:
     if options.is_empty():return
     occupied.clear()
     if preview:
         _marker(size*Vector2(.557,.304),Vector2.UP,true,NAMES.title(frame.id,options.naming),1784.,2610.,197.,true,false)
         _marker(Vector2.ZERO,Vector2(1.,-.322),false,"目标 02",5040.,3230.,229.,false,false)
-        if options.feedback:_label("命中  右外翼",size*Vector2(.5,.13),C.GOOD,18)
+        if options.get("own_marker",true):_marker(size*Vector2(.5,.53),Vector2.ZERO,true,"本机  "+frame.id,0.,1780.,142.,true,false)
+        if options.feedback:
+            var sample:String=["本机受损","本机受损  右外翼","03:10.125   本机受损  右外翼   整机 93.5 %"][int(options.get("feedback_level",1))]
+            _label(sample,_feedback_at(0),C.WARN,18)
         return
     if not is_instance_valid(scene) or frame.is_empty() or scene.observer.photo:return
     if options.feedback:
         for i in messages.size():
             var message:Array=messages[i]
-            _label(message[1],Vector2(size.x*.5,106.+27.*i),message[2],18)
+            _label(message[1],_feedback_at(i),message[2],18)
     if not (options.labels or options.edges):return
     var eye:Camera3D=scene.camera
     if (options.label_view==1 and not eye.inside()) or (options.label_view==2 and eye.inside()):return
     var world_size:=eye.get_viewport().get_visible_rect().size
     var visible_rect:=Rect2(Vector2(24.,31.),size-Vector2(48.,101.))
-    for sheet in [frame.peers,frame.objects]:
+    var sheets:=[frame.peers,frame.objects]
+    if options.get("own_marker",true) and int(frame.own.end)!=6:
+        if eye.inside() and scene.target<0:
+            if options.labels and int(options.label_filter)!=1:
+                _label("本机  "+NAMES.title(frame.own.id,options.naming),Vector2(size.x*.5,36.),Color("84dfff"),15)
+        else:sheets.append([frame.own])
+    for sheet in sheets:
         for other in sheet:
             var projectile:bool=not other.has("slot")
             if projectile and (not options.label_objects or other.type<2):continue
@@ -107,12 +142,14 @@ func _draw()->void:
                 for peer in frame.peers:
                     if peer.slot==other.owner:friendly=peer.team==frame.own.team
             if (options.label_filter==1 and friendly) or (options.label_filter==2 and not friendly):continue
-            if not projectile and options.only_tracks and not frame.state.tracks.any(func(track):return track.id==other.slot):continue
+            var own:bool=not projectile and other.slot==frame.slot
+            if not projectile and not own and options.only_tracks and not frame.state.tracks.any(func(track):return track.id==other.slot):continue
             var point:Vector3=scene.geo.local(other.position)
             var d:=eye.position.distance_to(point)
             if d>float(options.label_distance)*1000. or d<2.5:continue
             var dir:=eye.global_transform.affine_inverse()*point
             var pos:=eye.unproject_position(point)*size/world_size if dir.z<-.001 else Vector2.ZERO
             var title:=NAMES.title(NAMES.STORES[int(other.type)] if projectile else other.id,options.naming)
+            if own:title="本机  "+title
             var speed:=Vector3(other.velocity[0],other.velocity[1],other.velocity[2]).length()
             _marker(pos,Vector2(dir.x,-dir.y),dir.z<-.001 and visible_rect.has_point(pos),title,d,other.position[2],speed,friendly,projectile)

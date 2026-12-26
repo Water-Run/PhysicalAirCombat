@@ -70,6 +70,9 @@ func sync(geo:GEO,air:Dictionary) -> void:
             budget-=zone.stream(Vector3.ZERO,budget)
     if not candidates.is_empty():
         road.set_shader_parameter("detailed",terrain.detailed)
+        road.set_shader_parameter("rim",float(terrain.size_m))
+        road.set_shader_parameter("stride",16. if compact else 8.)
+        road.set_shader_parameter("phase",geo.phase(65536.))
         road.set_shader_parameter("patch",Vector2(geo.lon-terrain.origin.x,geo.lat-terrain.origin.y))
         road.set_shader_parameter("scales",Vector2(geo.east_scale,geo.north_scale))
         road.set_shader_parameter("latitude_factor",tan(deg_to_rad(geo.lat))*.5*PI/180.)

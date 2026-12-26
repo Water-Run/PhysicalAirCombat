@@ -39,6 +39,14 @@ func run(subject:Node) -> void:
         app.binding_sheet._finish()
         app.home._navigate(6)
         await grab("config")
+        var value:float=app.selection.fuel
+        app.home._commit_kg("1031.5")
+        ensure(absf(app.selection.fuel*app.home.charts[app.home.model].fuel_capacity_kg-1031.5)<.00001,"fuel mass snapped")
+        app.home._set_fuel(value*app.home.charts[app.home.model].fuel_capacity_kg,true)
+        app.preferences.stats_mode=2
+        app.home.redraw_page()
+        await grab("performance")
+        app.preferences.stats_mode=1
         app.home._select_model("MiG-29A")
         app.home._fit_station(4,4)
         if not ensure(app.selection.stations==[7,7,5,5,4,4],"paired stores"):return
@@ -63,12 +71,22 @@ func run(subject:Node) -> void:
         app.home.plan_changed.emit("hour")
         app.home._navigate(5)
         await grab("scenarios")
+        app.home._navigate(8)
+        await grab("manual-missiles")
         app.home._navigate(2)
+        app.home._select_model("F-5A")
+        await grab("freedom")
         app.home._select_model("MiG-29A")
         app.home._select_view(1)
         await grab("hangar",20)
         app.home._navigate(3)
         await grab("settings")
+        app.home.flight_options=true
+        app.home.redraw_page()
+        await grab("physics")
+        ensure(not app.home.config.has("serviceLife"),"design life leaked to editable settings")
+        ensure(app.home.charts["MiG-29A"].service.hours==2500,"wrong design life")
+        app.home.flight_options=false
         app.preferences.palette=1
         app.home.redraw_page()
         await grab("settings-light")
@@ -169,6 +187,18 @@ func run(subject:Node) -> void:
     await grab("pause-engine")
     plate._change(2)
     await grab("pause-plots")
+    app._command("replay")
+    if not ensure(app.mode==app.State.REPLAY,"result replay did not open"):return
+    var viewer=app.playback
+    viewer.playing=false
+    viewer.seek(viewer.ticks.size()-1)
+    ensure(viewer.frame.tick==tick and viewer.frame.own==app.frame.own,"last recorded aircraft state diverged")
+    ensure(viewer.frame.recorded_fields[0]==app.runtime.skin_field(0),"recorded skin field diverged")
+    viewer.advance(-1)
+    ensure(viewer.frame.tick==tick-1,"missed a physics step")
+    await grab("instant-replay")
+    app._end_replay()
+    ensure(app.mode==app.State.PAUSE and app.frame.tick==tick,"playback moved live solver")
     plate._change(3)
     await grab("pause-weather")
     ensure(plate.display.layer_index==4 and is_instance_valid(plate.display.weather_view),"weather chart")
