@@ -1,14 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
-## One module is selected at a time. Art is a still image. The performance
-## curve is drawn from the actual simulator table in angle-of-attack space.
+## Live aircraft overlay. Icons are projected from the physical rib table.
 const C=preload("res://carbon.gd")
 const AUDIO=preload("res://menu_sound.gd")
 const NAMES:={"F-20":"Tigershark","MiG-29A":"Fulcrum","F-15C":"Eagle","J-7G":"歼-7G","J-10A":"歼-10A",
     "strait":"海峡两岸"}
 const MAKE:={"F-20":"NORTHROP","MiG-29A":"MIKOYAN","F-15C":"McDONNELL DOUGLAS",
     "J-7G":"CHENGDU","J-10A":"CHENGDU","strait":"FUJIAN  /  TAIWAN"}
-var poster:Texture2D
+var catalog:Dictionary={}
 var model:=""
 var chart:Dictionary={}
 var items:Array=[]
@@ -39,43 +38,24 @@ func setup(which:String,data:Dictionary,choices:Array,map_mode:bool,change:Calla
     items=choices
     zone=map_mode
     choice="strait" if zone else model
-    poster=artwork(choice)
+    mouse_filter=Control.MOUSE_FILTER_IGNORE
     muted=level<=.0001
-    shade=gradient(Color("07090c00"),Color("080c13"))
-    upper=gradient(Color("040b18ac"),Color("040b1800"))
-    seam=gradient(C.BLACK,Color("0d101400"))
-    var wp:=size.x
-    var row_h:=108.
-    var margin:=32.
-    var space:=(wp-margin*2.-27.)/(items.size()+1)
-    var xpos:=margin
-    for k in items.size()+1:
-        var map_:bool=k==items.size()
-        if map_:xpos+=21.
-        var key:String="strait" if map_ else items[k]
-        var current:=choice==key
-        var bounds:=Rect2(xpos,size.y-row_h-27.,space-6.,row_h)
-        var target:=TextureButton.new()
-        target.name=key
-        target.texture_normal=artwork(key)
-        target.ignore_texture_size=true
-        target.stretch_mode=TextureButton.STRETCH_KEEP_ASPECT_COVERED
-        target.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
-        target.tooltip_text="海峡两岸" if map_ else key+"   "+NAMES.get(key,"")
-        target.pressed.connect(change.bind(key))
-        C.place(self,target,bounds.position.x,bounds.position.y,bounds.size.x,bounds.size.y)
-        var cover:=TextureRect.new()
-        cover.texture=gradient(Color("0410210a" if current else "11162258"),Color("030c1eca" if current else "080d19f3"))
-        cover.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-        C.full(target,cover)
-        var line:=C.divider(target,0.,row_h-4.,bounds.size.x,4.,C.BLUE if current else C.RULE)
-        target.mouse_entered.connect(func():line.color=C.PALE)
-        target.mouse_exited.connect(func():line.color=C.BLUE if current else C.RULE)
-        target.focus_entered.connect(func():line.color=C.PALE)
-        target.focus_exited.connect(func():line.color=C.BLUE if current else C.RULE)
-        C.label(target,"海峡两岸" if map_ else key,13.,row_h-43.,bounds.size.x-24.,33.,18,C.INK,1 if map_ else 2)
-        if current:C.divider(target,0.,0.,bounds.size.x,2.,C.PALE)
-        xpos+=space
+    shade=gradient(Color("07090c00"),Color("080c13f6"))
+    upper=gradient(Color("040b1893"),Color("040b1800"))
+    var space:=minf(234.,(size.x-64.)/maxi(1,items.size()))
+    for k in items.size():
+        var key:String=items[k]
+        var current:=key==model
+        var x:=32.+k*space
+        var target:=C.button(self,key,x,size.y-120.,space-5.,95.,change.bind(key),"selected" if current else "default","",18)
+        target.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        target.add_theme_font_override("font",C.font(2))
+        var outline:=preload("res://silhouette.gd").new()
+        outline.chart=catalog.get(key,{})
+        outline.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        outline.active=current
+        C.place(target,outline,space*.49,10.,space*.45,75.)
+        if current:C.divider(target,0.,91.,space-5.,4.,C.BLUE)
     var tune:=str(AUDIO.TITLES.get(choice,""))
     var sound:=C.button(self,"静音" if muted else tune,size.x-256.,21.,222.,42.,mute,"dark","headphones",16)
     sound.tooltip_text="开关主页音乐"
@@ -107,16 +87,10 @@ func _plot(base:Vector2,w:float,h:float)->void:
     _text("122° E" if zone else "40°",base+Vector2(w-45,20.),13,C.MUTED,2)
 
 func _draw()->void:
-    if poster==null:return
-    draw_rect(Rect2(Vector2.ZERO,size),C.BLACK)
-    var h:=size.y-158.
+    var h:=size.y-138.
     var width:=size.x
-    var fit:=width*poster.get_height()/float(poster.get_width())
-    var y:=maxf(0.,(h-fit)*.32)
-    draw_texture_rect(poster,Rect2(0,y,width,fit),false)
-    if y>0.:draw_texture_rect(seam,Rect2(0,y,width,53.),false)
-    draw_texture_rect(upper,Rect2(0,0,width,148.),false)
-    var fade_at:=minf(y+fit*.57,h-244.)
+    draw_texture_rect(upper,Rect2(0,0,width,156.),false)
+    var fade_at:=h-214.
     draw_texture_rect(shade,Rect2(0,fade_at,width,h-fade_at),false)
     draw_rect(Rect2(0,h,width,size.y-h),Color("080c13"))
     draw_rect(Rect2(37.,33.,29.,3.),C.PALE)
@@ -134,7 +108,5 @@ func _draw()->void:
         _text(dimensions,Vector2(37.,h-43.),18,Color("cbd6e6"),2)
     _plot(Vector2(width-302.,h-63.),254.,61.)
     _text("机型",Vector2(32.,h+10.),15,C.MUTED,0)
-    var region_x:=width-32.-(width-91.)/(items.size()+1)
-    _text("地图",Vector2(region_x,h+10.),15,C.MUTED)
-    draw_line(Vector2(region_x-15.,h+23.),Vector2(region_x-15.,size.y-28.),C.RULE,1.)
+    _text("拖动旋转     滚轮缩放     试舵  Q E  /  A S  /  W D",Vector2(width-394.,h+10.),14,C.MUTED)
     _text("© OpenStreetMap contributors   /   ESA WorldCover 2021   /   Copernicus Sentinel-2",Vector2(33.,size.y-8.),12,Color("939daa"),2)

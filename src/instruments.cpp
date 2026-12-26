@@ -18,6 +18,11 @@ constexpr unsigned alarm_mask=annunciation(Notice::fire_left)|annunciation(Notic
 }
 
 Equipment::Equipment(const Airframe& a,const FlightState& s,bool hot):spec_(a){
+    align(s,hot);
+}
+
+void Equipment::align(const FlightState& s,bool hot){
+    readings_={};warnings_={};timers_.fill(0.);closure_=0.;test_=false;
     auto& d=readings_;
     d.airspeed=last_speed_=s.cas_mps;
     d.altitude=s.altitude_m;d.radar_height=last_height_=std::max(0.,s.agl_m);

@@ -18,7 +18,7 @@ var data_root:=""
 var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5E","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
-    "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"breakup_kj_kg":2.65}
+    "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"breakup_kj_kg":2.65,"scene_location":0,"scene_weather":0,"scene_hour":0}
 var preferences:Dictionary={}
 var run_config:Dictionary={}
 var fields:Array
@@ -48,9 +48,15 @@ var generation:=-1
 var accumulator:=.0
 var frozen:=false
 var pending_menu:=false
-var preview_angle:=0.
+var bay:=preload("res://bay.gd").new()
+var preview_time:=0.
 var preview_distance:=22.8
-var drag_start:=0.
+var preview_point:Array=[]
+var preview_air:={}
+var preview_choice:=[]
+var preview_model:=""
+var preview_accumulator:=0.
+var previous_cap:=0
 var view_type:=-1
 var script_test:=false
 var quick:=false
@@ -119,6 +125,10 @@ func _save_settings()->void:
     driver.gyro=preferences.gyro
     menu_audio.apply(preferences)
     if flight!=null:flight.settings(preferences)
+    if home!=null and preview_choice!=[preferences.scene_location,preferences.scene_weather,preferences.scene_hour]:
+        _pick_view()
+        home.redraw_page()
+        if home.section==0:_preview(home.model,0)
 
 func _loading(status:String) -> void:
     if cover!=null:
@@ -180,7 +190,12 @@ func _boot()->void:
     for model in info.aircraft:
         if ResourceLoader.exists("res://generated/"+model.id+".scn"):
             models.append(model.id)
+    previous_cap=Engine.max_fps
+    bay.high_quality=preferences.quality>=1
+    add_child(bay)
     home=HOME.new()
+    home.bay=bay
+    _pick_view()
     C.full(layer,home)
     home.hide()
     home.charts=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/fleet.json"))
@@ -261,7 +276,7 @@ func _dispose_controls()->void:
         flight.fx.queue_free()
         flight.fx=FLIGHT.VFX.new()
         flight.add_child(flight.fx)
-        flight.fx.open(flight.air.surface,flight.quality)
+        flight.fx.open(flight.air.surface,flight.quality,flight.air.volume)
 
 func _menu()->void:
     room.exit_room()
@@ -270,6 +285,8 @@ func _menu()->void:
     pending.clear()
     _dispose_controls()
     mode=State.MENU
+    Engine.max_fps=60 if not previous_cap else mini(previous_cap,60)
+    preview_model=""
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
     runtime_speed=1.
     home.map_selected=false
@@ -281,79 +298,119 @@ func _menu()->void:
     _preview(home.model,0)
     _clear_cover()
 
+func _pick_view()->void:
+    var rng:=RandomNumberGenerator.new()
+    if script_test:rng.seed=440
+    else:rng.randomize()
+    var loc:=int(preferences.scene_location)-1
+    if loc<0:loc=rng.randi_range(0,HOME.PLACES.size()-1)
+    loc=clampi(loc,0,HOME.PLACES.size()-1)
+    var site:Array=HOME.PLACES[loc]
+    preview_point=[site[1],site[2],site[3]]
+    var forecast:=int(preferences.scene_weather)-1
+    if forecast<0:forecast=rng.randi_range(0,3)
+    var hours:=[6.5,9.5,12.,15.,17.5,20.]
+    var sun:=int(preferences.scene_hour)-1
+    if sun<0:sun=rng.randi_range(0,4)
+    preview_air={"weather":clampi(forecast,0,3),"hour":hours[clampi(sun,0,5)]}
+    preview_choice=[preferences.scene_location,preferences.scene_weather,preferences.scene_hour]
+    home.location=site[0]
+    home.forecast=HOME.WEATHER[preview_air.weather]
+    home.time_of_day=float(preview_air.hour)
+    home.site_index=loc
+
 func _preview(model:String,view:int) -> void:
     if mode!=State.MENU:return
     menu_audio.choose("strait" if home.map_selected or home.section==1 else model)
-    if home.section not in [2,6]:
-        if flight!=null:
-            flight.hide()
-            flight.camera.current=false
-            flight.air.shell.visible=false
-            flight.sound.reset()
-        return
-    run_config=selection.duplicate(true)
+    if flight!=null:
+        flight.hide()
+        flight.camera.current=false
+        flight.air.shell.visible=false
+        flight.sound.reset()
+    bay.suspend()
+    driver.preview(false)
+    preview_model=""
+    if home.section not in [0,2,6]:return
+    run_config=_normalize(selection)
+    run_config.aircraft=model
     run_config.scenario=0
-    var ai:=not model in HOME.FIGHTERS
-    run_config.aircraft="F-20" if ai else model
-    if not _read({"op":"start","config":run_config}):return
-    if ai:
-        frame.own.id=model
-        frame.own.mounts=[[0,3,0],[0,3,0],[0,3,0],[0,3,0]]
-        frame.own.motors.resize(10)
-        for j in frame.own.motors.size():frame.own.motors[j]=[.77,.4,0.,.8,3,640.,1.,12900.]
+    if home.section!=0:
+        var activity:="hangar" if home.section==2 else "stores"
+        if not bay.inspect(runtime,run_config,model,view,home.charts.get(model,{}),activity):
+            _notice("无法加载机型  "+model)
+            return
+        driver.preview(true,bay.frame.state)
+        preview_model=model
+        return
+    if not _read({"op":"stand","config":run_config,"steps":3}):return
+    _locate_preview()
     if not _world():return
-    flight.ownship=flight._prepare(frame.own,not ai)
+    flight.reset_camera()
+    flight.ownship=flight._prepare(frame.own,true)
     if flight.ownship==null:
         _fail("找不到对应机型资源")
         return
+    for index in flight.aircraft:
+        if int(index)!=0:flight.aircraft[index].hide()
     flight.show()
     flight.camera.current=true
-    flight.air.setup(run_config)
-    preview_distance=21.4
-    var extent:Array=flight.ownship.asset.get_meta("extent",[])
-    if extent.size()==2:
-        preview_distance=maxf(float(extent[1][2])-extent[0][2],float(extent[1][0])-extent[0][0])*1.602
-    view_type=view
-    preview_angle=0.
+    flight.air.setup(preview_air)
+    var chart:Dictionary=home.charts[model]
+    preview_distance=maxf(chart.length_m,chart.span_m)*1.515
     var cam:=flight.camera
-    flight.switch(0 if view==1 else 4 if view==2 else 2)
+    flight.switch(2)
     cam.projection=Camera3D.PROJECTION_PERSPECTIVE
-    cam.elevation=-.27 if not cam.inside() else cam.elevation
-    cam.azimuth=-2.331 if not cam.inside() else 0.
+    cam.elevation=-.298
+    cam.azimuth=-2.088
+    cam.fov_target=39.
     cam.distance=preview_distance
     cam.force_sync=true
+    preview_accumulator=0.
+    preview_model=model
+    driver.preview(true,frame.state)
     _menu_frame(0.)
 
+func _locate_preview()->void:
+    frame.merge({"slot":0,"peers":[],"objects":[],"debris":[],"decoys":[],"events":[],"wreckage":[]},true)
+    frame.own.position=preview_point
+    frame.own.angles=[0.,0.,0.]
+    frame.state.agl=preview_point[2]
+    frame.state.altitude=preview_point[2]
+    frame.state.canopy=frame.own.canopy
+    frame.tick=int(preview_time*120.)
+
 func _menu_frame(delta:float)->void:
-    if home.section not in [2,6] or flight==null or flight.ownship==null:return
+    if preview_model.is_empty() or home.section not in [0,2,6] or not driver.preview_active:return
+    var controls:Dictionary={} if is_instance_valid(binding_sheet) else driver.sample(delta)
+    var events:=driver.drain()
+    var drag:=home.drag_delta+driver.look
+    var wheel:=home.wheel
+    driver.look=Vector2.ZERO
+    home.drag_delta=Vector2.ZERO
+    home.wheel=0.
+    if home.section!=0:
+        bay.tick(delta,controls,events,drag,wheel)
+        driver.state=bay.frame.state
+        driver.state.canopy=bay.frame.own.canopy
+        return
+    if flight==null or flight.ownship==null:return
+    preview_time+=delta
+    preview_accumulator+=minf(.1,delta)*120.
+    var steps:=mini(12,int(preview_accumulator))
+    preview_accumulator-=steps
+    if steps>0 or not events.is_empty():
+        if not _read({"op":"stand","axes":controls,"buttons":events,"steps":steps}):return
+        _locate_preview()
+        driver.state=frame.state
     var cam:=flight.camera
-    if home.drag_delta.length_squared()>.0:
-        cam.pan(home.drag_delta)
-        home.drag_delta=Vector2.ZERO
-    elif not cam.inside() and view_type==0:
-        preview_angle+=delta*.067
-        cam.azimuth=-2.337+.222*sin(preview_angle) if preview_angle<.15 else cam.azimuth+cos(preview_angle)*.0149*delta
-    if home.wheel!=0.:
-        cam.zoom(home.wheel)
-        home.wheel=0.
+    if drag.length_squared()>.0:cam.pan(drag)
+    if wheel!=0.:cam.zoom(wheel)
     var fraction:=home.width_/maxf(1.,layer.size.x)
     var ratio:=layer.size.x/maxf(1.,layer.size.y)
-    if cam.inside():
-        cam.h_offset=.122*fraction
-        cam.v_offset=0.
-    else:
-        cam.h_offset=cam.distance*tan(deg_to_rad(cam.fov_target*.5))*ratio*fraction*.84
-        cam.v_offset=-.35
+    cam.h_offset=cam.distance*tan(deg_to_rad(cam.fov_target*.5))*ratio*(fraction-.058)
+    cam.v_offset=-cam.distance*tan(deg_to_rad(cam.fov_target*.5))*.102
     flight.present(frame,delta,"",false)
-    if view_type>=3:
-        var mid:=flight.ownship.position-flight.ownship.basis.z*1.32
-        var scale_:=cam.distance
-        var dir:=Vector3.UP if view_type==3 else Vector3.LEFT if view_type==4 else Vector3.FORWARD
-        var up:=Vector3.FORWARD if view_type==3 else Vector3.UP
-        cam.look_at_from_position(mid+flight.ownship.basis*dir*scale_,mid,flight.ownship.basis*up)
-        var span:=scale_*(.921 if view_type==3 else .669)
-        cam.set_orthogonal(span,.093,410000.)
-        cam.h_offset=span*ratio*fraction*.5
+    home.preview_axes=driver.desired
 
 func _normalize(config:Dictionary)->Dictionary:
     var result:=selection.duplicate(true)
@@ -370,6 +427,12 @@ func _start()->void:
 
 func _fly(remote:bool)->void:
     mode=State.OPENING
+    driver.preview(false)
+    bay.suspend(true)
+    Engine.max_fps=previous_cap
+    if flight!=null:
+        flight.hide()
+        flight.air.shell.visible=false
     menu_audio.enter_flight()
     _dispose_controls()
     home.hide()
@@ -589,7 +652,10 @@ func _configure_inputs()->void:
         binding_sheet=null)
 
 func _command(key:String,value:=1.) -> void:
-    if flight==null:return
+    if mode==State.MENU and key=="zoom":
+        home.wheel+=value
+        return
+    if flight==null and key!="fullscreen":return
     match key:
         "denied":menu_audio.cue("denied")
         "configure_inputs":_configure_inputs()
@@ -668,6 +734,9 @@ func _input(e:InputEvent)->void:
         if mode==State.PAUSE and e.keycode==KEY_P and guide==null:
             _toggle_pause()
             return
+    if mode==State.MENU and driver.stand_input(e):
+        get_viewport().set_input_as_handled()
+        return
     if mode not in [State.LOCAL,State.REMOTE]:return
     if e is InputEventScreenTouch and e.pressed and e.double_tap:
         if map.visible:map.hide()

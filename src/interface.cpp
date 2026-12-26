@@ -298,12 +298,79 @@ struct Session {
     std::string model_root;
     Terrain terrain;
     std::unique_ptr<World> world;
+    std::unique_ptr<AircraftSlot> stand;
+    int bench_tick=0;
     std::string result;
     explicit Session(const std::string& root):model_root(root+"/fdm"),terrain(root+"/terrain/strait.acd"){}
+
+    json exercise(const json& request){
+        if(request.contains("config")){
+            const auto m=parse_mission(request.at("config"));
+            Start s;
+            s.aircraft=m.aircraft;s.fuel=m.fuel;s.starting_power=0.;
+            Avionics fit;
+            fit.set_loadout(m,airframe(s.aircraft));
+            s.mounts_kg=fit.suspended();
+            s.store_kg=fit.weight()[0]+fit.weight()[1];
+            s.latitude_deg=runways()[m.runway].threshold.lat;
+            s.longitude_deg=runways()[m.runway].threshold.lon;
+            s.ground_m=runways()[m.runway].threshold.alt;
+            s.altitude_m=s.ground_m+3.+airframe(s.aircraft).gear_height_m;s.heading_deg=0.;
+            auto next=std::make_unique<AircraftSlot>(0,0,Control::computer,model_root,s,m);
+            auto& f=next->flight;
+            f.tas_mps=f.mach=f.qbar_pa=f.cas_mps=f.alpha_deg=f.pitch_deg=f.roll_deg=0.;
+            f.north_mps=f.climb_mps=f.east_mps=f.p_rad_s=f.q_rad_s=f.r_rad_s=0.;
+            f.aero_normal_n=f.aero_roll_nm=f.aero_pitch_nm=f.aero_yaw_nm=f.aero_drag_n=0.;
+            f.nz=1.;f.wow=false;
+            next->commands.assist=false;
+            next->equipment.align(f,true);
+            stand=std::move(next);
+            bench_tick=0;
+            world.reset();
+        }
+        if(!stand)throw std::invalid_argument("Open an aircraft on the stand first");
+        auto& a=*stand;
+        if(request.contains("axes"))a.input=parse_input(request.at("axes"),a);
+        if(request.contains("buttons")){
+            const auto& keys=request.at("buttons");
+            if(!keys.is_array() || keys.size()>24)throw std::invalid_argument("Invalid preview controls");
+            for(const auto& b:keys){
+                const std::string k=b.at(0).get<std::string>();
+                if(k=="gear" || k=="airbrake" || k=="flaps" || k=="trim" || k=="roll_trim" ||
+                   k=="yaw_trim" || k=="lamp_test" || k=="silence"){
+                    a.command(k,scalar(b.at(1),-1.,1.));
+                }else if(k=="canopy")a.canopy_target=scalar(b.at(1),0.,1.);
+            }
+        }
+        // A fixed maintenance cradle supplies hydraulic pressure. Use the
+        // actual surface dynamics, while the six rigid-body axes are held.
+        const int steps=optional_index(request,"steps",1,48);
+        for(int i=0;i<steps;++i){
+            a.life=a.flight.time=(++bench_tick)*fixed_dt;
+            if(a.input.center){a.mobile.recenter();a.input.center=false;}
+            if(a.input.pose){
+                auto observation=*a.input.pose;
+                observation.time_s=a.life;
+                a.mobile.observe(observation);
+                a.input.pose.reset();
+            }
+            a.commands.stick=a.mobile.update(a.life,fixed_dt,a.input.touch);
+            a.commands.stick.throttle=0.;
+            a.canopy+=std::clamp(a.canopy_target-a.canopy,-.224*fixed_dt,.224*fixed_dt);
+            auto drive=a.systems.update(a.flight,a.commands,a.structure.effects());
+            drive.mounts_kg=a.avionics.suspended();
+            a.structure.aerodynamics(a.flight,a.systems.state(),a.elastic.state(),drive,0.,a.sweep);
+            a.elastic.step(a.flight,drive,a.structure.wing_integrity());
+            a.structure.update(a.flight,a.systems.state(),a.elastic.state());
+            a.equipment.update(a.flight,a.systems.state(),a.structure,a.commands.gear_down);
+        }
+        return {{"ok",true},{"tick",bench_tick},{"own",pose(a)},{"state",instruments(a)}};
+    }
 
     json process(const json& request) {
         if(!request.is_object())throw std::invalid_argument("Expected request object");
         auto op=request.at("op").get<std::string>();
+        if(op=="stand")return exercise(request);
         if(op=="info"){
             json aircraft=json::array();
             Registry registry;
@@ -315,6 +382,7 @@ struct Session {
         if(op=="start"){
             auto m=parse_mission(request.at("config"));
             world=std::make_unique<World>(model_root,terrain,m);
+            stand.reset();
             return view(*world,0,false,0);
         }
         if(!world) throw std::invalid_argument("Start a mission first");

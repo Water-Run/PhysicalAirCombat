@@ -37,6 +37,10 @@ func run(subject:Node) -> void:
         app.binding_sheet._tab(1)
         await grab("calibration",7)
         app.binding_sheet._finish()
+        app.home._navigate(6)
+        await grab("config")
+        app.home._navigate(5)
+        await grab("scenarios")
         app.home._navigate(2)
         app.home._select_model("MiG-29A")
         app.home._select_view(1)
@@ -79,6 +83,9 @@ func run(subject:Node) -> void:
     await grab("pause-help")
     app._guide()
     app._command("restart")
+    for i in 4000:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
+        await get_tree().process_frame
     await grab("restart",41)
     ensure(app.mode==app.State.LOCAL,"mission restart")
     app._command("exit")

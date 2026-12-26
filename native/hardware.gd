@@ -76,6 +76,10 @@ var routing:Dictionary={}
 var held:Dictionary={}
 var physical:Dictionary={}
 var lookup:Dictionary={}
+var preview_only:=false
+const STAND_ACTIONS:=["right","left","pitch_up","pitch_down","yaw_l","yaw_r",
+    "gear","gear_down","gear_up","flaps","flaps_up","flaps_mid","flaps_down","airbrake","canopy",
+    "roll_trim","trim_up","trim_down","trim_reset","trim_l","trim_r","rudder_l","rudder_r"]
 var previous:Dictionary={}
 var active_inputs:Dictionary={}
 var candidates:Dictionary={}
@@ -233,6 +237,7 @@ func _button(token:String,pressed:bool)->bool:
     if not active or suspended or not lookup.has(token):return false
     if held.has(token):return true
     var action:String=lookup[token]
+    if preview_only and action not in STAND_ACTIONS:return false
     held[token]=action
     if not action in CONTINUOUS:operate.emit(action)
     return true

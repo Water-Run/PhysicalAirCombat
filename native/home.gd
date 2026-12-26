@@ -7,7 +7,16 @@ const STORES:=["混合训练挂载","近程训练挂载","对地训练挂载","�
 const FIGHTERS:=["F-20","MiG-29A","F-15C","J-7G","J-10A"]
 const CARD=preload("res://module_card.gd")
 const ILLUSTRATION=preload("res://scenery_mark.gd")
-const TABS:=["飞行","联机","机库","设置","操纵指南"]
+const TABS:=["开始","联机","组件","设置","手册","场景","配置"]
+const PLACES:=[["福州 · 闽江",26.042,119.302,870.],["长乐 · 海岸",25.942,119.672,1260.],
+    ["永泰 · 大樟溪",25.858,118.93,1460.],["平潭 · 海峡",25.507,119.79,1600.],
+    ["台北 · 盆地",25.08,121.515,1760.],["玉山 · 山脉",23.51,120.91,4720.]]
+var bay:SubViewport
+var location:=""
+var forecast:=""
+var time_of_day:=12.
+var site_index:=0
+var preview_axes:=Vector3.ZERO
 const VIEW:=["外观","座舱","仪表","正上","正侧","正前"]
 signal launch
 signal soundtrack(key:String)
@@ -246,7 +255,7 @@ func _join()->void:
 func _hangar()->void:
     var x:=side+32.
     var w:=width_-64.
-    _title("机库",x,88,w)
+    _title("组件",x,88,w)
     C.label(page,"%02d   /   已装载机型"%catalog.size(),x,158,w,30,16,C.MUTED,2)
     var scroll:=ScrollContainer.new()
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -333,7 +342,13 @@ func _toggle_music()->void:
     redraw_page()
 
 func _hero()->void:
-    if section==2:
+    if section in [2,6]:
+        var display_bay:=TextureRect.new()
+        display_bay.texture=bay.get_texture()
+        display_bay.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        display_bay.mouse_filter=MOUSE_FILTER_IGNORE
+        C.place(page,display_bay,0.,64.,side,size.y-64.)
+        bay.resize_for(Vector2(side,size.y-64.)*get_viewport().get_visible_rect().size.x/size.x)
         if display not in [1,2]:
             _shade(0,size.y-246.,side,246.,Color("060a0f00"),Color("05090ef1"),true)
             C.label(page,model,45.,size.y-147.,side-90.,83.,58,C.INK,1)
@@ -341,9 +356,16 @@ func _hero()->void:
         return
     if section==0:
         var cover:=CARD.new()
+        cover.catalog=charts
         C.place(page,cover,0.,64.,side,size.y-64.)
-        cover.setup(model,charts.get("strait" if map_selected else model,{}),aircraft_options,
-            map_selected,_select_model,_toggle_music,preferences.bgm)
+        cover.setup(model,charts.get(model,{}),aircraft_options,false,_select_model,_toggle_music,preferences.bgm)
+        var choose:=C.button(page,"海峡两岸",32.,139.,164.,49.,func():
+            preferences.scene_location=(site_index+1)%PLACES.size()+1
+            soundtrack.emit("strait")
+            settings_changed.emit(),"dark","map",17)
+        choose.tooltip_text="切换地形预览点"
+        C.label(page,"%s   /   %s   %02d:%02d"%[location,forecast,int(time_of_day),int(fmod(time_of_day,1.)*60.)],
+            34.,194.,470.,35.,16,C.INK)
         return
     C.divider(page,0.,64.,size.x,size.y-64.,Color("101318"))
     if section==4:
@@ -371,6 +393,17 @@ func _hero()->void:
         C.label(page,note_text,61.,size.y-104.,side-92.,46.,17,C.MUTED,2)
         C.label(page,"WEBSOCKET   /   120 HZ" if section==1 else "VULKAN   /   "+RenderingServer.get_current_rendering_method().to_upper(),
             61.,size.y-60.,side-95.,36.,15,C.PALE,2)
+        if section==3:
+            C.button(page,"外设与按键",side-282.,110.,224.,51.,func():configure_inputs.emit(),"primary","settings--adjust",17)
+            var sites:=["随机"]
+            for place in PLACES:sites.append(place[0])
+            _field_title("主页位置",66.,size.y-225.,245.)
+            _field_title("主页天气",342.,size.y-225.,191.)
+            _field_title("主页时刻",548.,size.y-225.,191.)
+            C.field(page,sites,preferences.scene_location,66.,size.y-190.,260.,46.,func(i):preferences.scene_location=i;settings_changed.emit())
+            C.field(page,["随机"]+WEATHER,preferences.scene_weather,342.,size.y-190.,190.,46.,func(i):preferences.scene_weather=i;settings_changed.emit())
+            C.field(page,["随机","06:30","09:30","12:00","15:00","17:30","20:00"],preferences.scene_hour,
+                548.,size.y-190.,180.,46.,func(i):preferences.scene_hour=i;settings_changed.emit())
 
 func redraw_page()->void:
     if not ready_ui or size.x<430. or size.y<320.:return
@@ -398,18 +431,15 @@ func redraw_page()->void:
     C.place(page,brand,26.,14.,38.,38.)
     C.label(page,"AirCombat",78.,7.,163.,48.,26,C.INK,1)
     C.divider(page,243.,18.,1.,27.,Color("515256"))
-    C.button(page,"外设与按键",size.x-600.,0.,177.,63.,func():configure_inputs.emit(),"ghost","settings--adjust",17)
     var dx:=268.
-    for i in TABS.size():
-        var w:=150. if i==4 else 119.
+    for i in [0,6,5,1,2,4,3]:
+        var w:=117.
+        if i==4:dx=size.x-350.
         var b:=C.button(page,TABS[i],dx,0.,w,63.,_navigate.bind(i),"nav" if section==i else "ghost",
-            ["plane","user--multiple","cube","settings","keyboard"][i],18)
+            ["plane","user--multiple","cube","settings","help","map","settings--adjust"][i],18)
         b.name="tab_"+str(i)
         dx+=w
-    var gpu:=RenderingServer.get_video_adapter_name().replace("NVIDIA GeForce ","").replace(" Laptop GPU","")
-    var hardware:=C.label(page,gpu,size.x-454.,14.,361.,36.,15,C.MUTED,2)
-    hardware.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-    var close:=C.button(page,"",size.x-64.,0,64.,63.,func():leave.emit(),"ghost","close",18)
+    var close:=C.button(page,"退出",size.x-116.,0.,116.,63.,func():leave.emit(),"ghost","close",18)
     close.tooltip_text="退出模拟器"
     match section:
         0:_flight()
@@ -417,7 +447,63 @@ func redraw_page()->void:
         2:_hangar()
         3:_settings()
         4:_guide()
+        5:_scenarios()
+        6:_configure()
 
 func clear_connection()->void:
     connection.key=""
     if section==1:redraw_page()
+
+func _configure()->void:
+    var x:=side+32.
+    var w:=width_-64.
+    _title("机型配置",x,94.,w)
+    _field_title("驾驶机型",x,176.,w)
+    C.field(page,aircraft_options,aircraft_options.find(config.aircraft),x,207.,w,48.,func(i):_select_model(aircraft_options[i]))
+    _field_title("挂载预设",x,281.,w)
+    for i in STORES.size():
+        C.button(page,STORES[i],x,317.+i*54.,w,50.,func():config.loadout=i;redraw_page();preview.emit(model,display),
+            "selected" if config.loadout==i else "default","checkmark" if config.loadout==i else "cube",17)
+    _field_title("内油",x,566.,w)
+    C.field(page,["25 %","50 %","75 %","100 %"],roundi(config.fuel*4.)-1,x,600.,w,48.,
+        func(i):config.fuel=.25*(i+1);preview.emit(model,display))
+    C.label(page,"F  襟翼      B  减速板      G  起落架      K  舱盖",x,701.,w,47.,16,C.MUTED)
+    primary=C.button(page,"应用并返回",side,size.y-76.,width_,76.,_navigate.bind(0),"primary","arrow--right",22)
+    _call_to_action(primary)
+
+func _scenarios()->void:
+    var x:=side+32.
+    var w:=width_-64.
+    _title("任务场景",x,94.,w)
+    C.label(page,"任务库",61.,114.,side-106.,73.,42,C.INK,1)
+    var col:=(side-134.)/3.
+    for i in MISSION.size():
+        var px:=58.+(i%3)*(col+6.)
+        var py:=225.+(i/3)*164.
+        var idx:=i
+        var target:=C.button(page,MISSION[i],px,py,col,157.,func():config.scenario=idx;redraw_page(),
+            "selected" if i==int(config.scenario) else "default","plane" if i<4 else "compass",21)
+        C.label(target,"0%d"%(i+1),16.,10.,71.,29.,15,C.PALE,2)
+    C.label(page,MISSION[config.scenario],x,197.,w,45.,26,C.INK,1)
+    C.label(page,config.aircraft+"   /   "+fields[config.runway].name,x,254.,w,41.,19,C.MUTED)
+    _field_title("本地飞行计划",x,334.,w)
+    var saves:=ConfigFile.new()
+    saves.load("user://sorties.ini")
+    for i in 3:
+        var key:="plan"+str(i)
+        var saved:Dictionary=saves.get_value("tasks",key,{})
+        var row:=384.+102.*i
+        var title:="空存档" if saved.is_empty() else str(saved.aircraft)+"   /   "+str(MISSION[int(saved.scenario)])
+        C.label(page,title,x,row,w,27.,17,C.INK)
+        C.button(page,"保存",x,row+32.,128.,41.,func():
+            saves.set_value("tasks",key,config.duplicate(true))
+            if saves.save("user://sorties.ini")==OK:redraw_page()
+            else:notice.emit("无法保存飞行计划"),"secondary","checkmark",16)
+        var read:=C.button(page,"载入",x+135.,row+32.,128.,41.,func():
+            if not saved.is_empty():
+                config.merge(saved,true)
+                _navigate(0),"default","arrow--right",16)
+        read.disabled=saved.is_empty()
+    primary=C.button(page,"使用此场景",side,size.y-76.,width_,76.,_navigate.bind(0),"primary","arrow--right",22)
+    _call_to_action(primary)
+

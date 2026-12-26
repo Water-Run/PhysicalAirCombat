@@ -32,6 +32,7 @@ struct AlertState {
 class Equipment {
 public:
     Equipment(const Airframe&,const FlightState&,bool hot);
+    void align(const FlightState&,bool hot);
     void update(const FlightState&,const SystemsState&,const Structure&,bool gear_command);
     void acknowledge();
     void lamp_test(bool active){test_=active;}

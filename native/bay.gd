@@ -1,0 +1,288 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends SubViewport
+## A dedicated native stage for the flight planner and maintenance stand.
+## Resources and viewpoints are isolated from the active sortie's World3D.
+const RIG=preload("res://rig.gd")
+const EYE=preload("res://camera.gd")
+const GEO=preload("res://geo.gd")
+const DECK=preload("res://shaders/bay.gdshader")
+var camera:=EYE.new()
+var geo:=GEO.new()
+var rig:RIG
+var platform:=MeshInstance3D.new()
+var surroundings:=Node3D.new()
+var floor_mat:=ShaderMaterial.new()
+var engine:RefCounted
+var subject:=""
+var view:=0
+var azimuth:=-1.047
+var elevation:=.306
+var zoom:=1.
+var center:=Vector3.ZERO
+var length_m:=14.
+var span_m:=8.
+var height_m:=1.82
+var major:=14.
+var frame:Dictionary={}
+var accumulator:=0.
+var awake:=false
+var idle:=0.
+var high_quality:=true
+var mode:="plan"
+var _last_values:=Vector3.ZERO
+var _config:Dictionary={}
+var _lights:Array[DirectionalLight3D]=[]
+var _sky:=Environment.new()
+var _last_screen:=Vector2.ZERO
+var _draws:=0
+var _lower:=false
+
+func _ready()->void:
+    own_world_3d=true
+    render_target_update_mode=SubViewport.UPDATE_DISABLED
+    if _last_screen==Vector2.ZERO:size=Vector2i(1250,700)
+    add_child(surroundings)
+    add_child(camera)
+    camera.current=true
+    camera.dynamic=false
+    var studio:=WorldEnvironment.new()
+    var horizon:=ProceduralSkyMaterial.new()
+    horizon.sky_top_color=Color("26344a")
+    horizon.sky_horizon_color=Color("66798e")
+    horizon.ground_horizon_color=Color("576575")
+    horizon.ground_bottom_color=Color("101722")
+    horizon.sky_curve=.363
+    horizon.sun_angle_max=0.
+    var skydome:=Sky.new()
+    skydome.sky_material=horizon
+    _sky.background_mode=Environment.BG_SKY
+    _sky.sky=skydome
+    _sky.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
+    _sky.ambient_light_energy=.646
+    _sky.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
+    _sky.tonemap_mode=Environment.TONE_MAPPER_ACES
+    _sky.tonemap_exposure=.929
+    _sky.ssao_enabled=high_quality
+    _sky.ssao_radius=.794
+    _sky.ssao_intensity=1.7
+    _sky.glow_enabled=high_quality
+    _sky.glow_intensity=.251
+    _sky.glow_hdr_threshold=1.84
+    _sky.fog_enabled=true
+    _sky.fog_light_color=Color("576c83")
+    _sky.fog_light_energy=.218
+    _sky.fog_sky_affect=.86
+    studio.environment=_sky
+    add_child(studio)
+    _source(Vector3(-.49,1.,-.63),Color("fff1df"),1.56,true)
+    _source(Vector3(.46,.85,1.),Color("b9dcff"),1.16,false)
+    _source(Vector3(-1.,-.187,.9),Color("9abfea"),.31,false)
+    var slab:=PlaneMesh.new()
+    slab.size=Vector2(1500.,1500.)
+    platform.mesh=slab
+    floor_mat.shader=DECK
+    platform.material_override=floor_mat
+    platform.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    surroundings.add_child(platform)
+    _build_hall()
+    msaa_3d=Viewport.MSAA_4X if high_quality else Viewport.MSAA_2X
+    screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA
+
+func _source(pos:Vector3,tint:Color,energy:float,shadows:bool)->void:
+    var sun:=DirectionalLight3D.new()
+    sun.light_color=tint
+    sun.light_energy=energy
+    sun.light_specular=.78 if shadows else .328
+    sun.light_angular_distance=1.1
+    sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+    sun.directional_shadow_max_distance=66.
+    sun.shadow_enabled=shadows
+    sun.shadow_bias=.014
+    sun.shadow_normal_bias=.62
+    add_child(sun)
+    sun.look_at_from_position(pos,Vector3.ZERO)
+    _lights.append(sun)
+
+func _build_hall()->void:
+    # The trusses and lamps are batched by material, never one light per strip.
+    var pieces:=[[],[],[],[]]
+    for k in 24:
+        var frame_:Basis=Basis(Vector3.UP,k*TAU/24.)
+        for j in 7:
+            var h:float=-.193+.128*j
+            pieces[0].append(Transform3D(frame_.scaled_local(Vector3(.685,.1281,.042)),
+                frame_*Vector3(0.,h,2.46)))
+        pieces[1].append(Transform3D(frame_.scaled_local(Vector3(.032,1.53,.104)),frame_*Vector3(.321,.44,2.384)))
+        pieces[1].append(Transform3D(frame_.scaled_local(Vector3(.651,.044,.12)),frame_*Vector3(0.,.25,2.388)))
+        pieces[2].append(Transform3D(frame_.scaled_local(Vector3(.584,.012,.078)),frame_*Vector3(0.,.641,2.327)))
+        if k%4!=2:
+            for i in 5:
+                pieces[3].append(Transform3D(frame_.scaled_local(Vector3(.105,.146,.041)),
+                    frame_*Vector3(-.244+.122*i,.394,2.398)))
+        pieces[0].append(Transform3D(frame_.scaled_local(Vector3(.693,.68,.054)),frame_*Vector3(0.,1.,2.461)))
+        for z in [1.42,1.92,2.21]:
+            pieces[1].append(Transform3D(frame_.scaled_local(Vector3(.016,.036,.65)),
+                frame_*Vector3(0.,.984,z)))
+    for i in 4:
+        var inst:=MultiMeshInstance3D.new()
+        var batch:=MultiMesh.new()
+        var box:=BoxMesh.new()
+        box.size=Vector3.ONE
+        var coat:=StandardMaterial3D.new()
+        coat.albedo_color=[Color("28323e"),Color("171d27"),Color("e7f3ff"),Color("849ebd")][i]
+        if i>1:
+            coat.emission_enabled=true
+            coat.emission=coat.albedo_color
+            coat.emission_energy_multiplier=2.9 if i==2 else .48
+        coat.roughness=.54
+        coat.metallic=.23
+        box.material=coat
+        batch.transform_format=MultiMesh.TRANSFORM_3D
+        batch.mesh=box
+        batch.instance_count=pieces[i].size()
+        for j in pieces[i].size():batch.set_instance_transform(j,pieces[i][j])
+        inst.multimesh=batch
+        inst.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        surroundings.add_child(inst)
+
+func resize_for(pixels:Vector2)->void:
+    if pixels.x<16. or pixels.y<16. or _last_screen.is_equal_approx(pixels):return
+    _last_screen=pixels
+    var factor:=minf(1.,(2256. if high_quality else 1232.)/pixels.x)
+    size=Vector2i(maxi(32,roundi(pixels.x*factor)),maxi(32,roundi(pixels.y*factor)))
+    repaint()
+
+func repaint()->void:
+    if awake:
+        _draws=4
+        render_target_update_mode=SubViewport.UPDATE_ALWAYS
+
+func suspend(release:=false)->void:
+    awake=false
+    render_target_update_mode=SubViewport.UPDATE_DISABLED
+    if release and is_instance_valid(rig):
+        rig.queue_free()
+        rig=null
+        subject=""
+        frame={}
+        _config={}
+
+func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,chart:Dictionary,section:String)->bool:
+    engine=runtime
+    var options:=selection.duplicate(true)
+    options.aircraft=model
+    options.scenario=0
+    var pilot:=ResourceLoader.exists("res://generated/"+model+".pit.scn")
+    var new_model:=subject!=model or not is_instance_valid(rig)
+    var reset:=new_model or _config!=options or not awake
+    var new_view:=reset or view!=viewpoint or mode!=section
+    if reset:
+        var result:Variant=JSON.parse_string(engine.exchange(JSON.stringify({"op":"stand","config":options,"steps":4})))
+        if result==null or not result.get("ok",false):return false
+        frame=result
+        _config=options
+        accumulator=0.
+    if new_model:
+        var next:=RIG.new()
+        add_child(next)
+        if not next.open(model,pilot):
+            next.queue_free()
+            return false
+        if is_instance_valid(rig):
+            rig.hide()
+            rig.queue_free()
+        rig=next
+        subject=model
+        length_m=chart.get("length_m",14.)
+        span_m=chart.get("span_m",9.)
+        height_m=float(chart.get("contact_m",[1.74])[0])
+        major=maxf(length_m,span_m)
+        var bounds:Array=rig.asset.get_meta("extent",[])
+        center=Vector3(0.,.011*length_m,float(chart.get("nose_m",-length_m*.6))+length_m*.5)
+        if bounds.size()==2:center.z=(float(bounds[0][2])+float(bounds[1][2]))*.5
+        floor_mat.set_shader_parameter("length_m",length_m)
+        floor_mat.set_shader_parameter("span_m",span_m)
+        _sky.fog_density=.065/major
+        for child in surroundings.get_children():
+            if child==platform:continue
+            child.scale=Vector3.ONE*major
+        platform.position.y=-height_m-.087*major
+        _lights[0].directional_shadow_max_distance=major*4.2
+    mode=section
+    awake=true
+    if new_view:
+        view=viewpoint if pilot or viewpoint not in [1,2] else 0
+        camera.switch(0 if view==1 else 4 if view==2 else 2)
+        camera.projection=Camera3D.PROJECTION_PERSPECTIVE
+        _lights[0].directional_shadow_max_distance=3.38 if camera.inside() else major*4.2
+        azimuth=-1.062
+        elevation=.355 if mode!="stores" else -.31
+        zoom=1.
+        rig.inside(camera.inside())
+    _position(0.)
+    rig.pose(frame.own,float(frame.tick)/120.,frame.state)
+    repaint()
+    return true
+
+func _position(dt:float)->void:
+    if camera.inside():
+        camera.place(geo,rig,frame.state,frame.own,dt)
+        platform.visible=true
+        return
+    var ratio:=float(size.x)/float(size.y)
+    if view>=3:
+        var up:=Vector3.FORWARD if view==3 else Vector3.UP
+        var dir:=Vector3.UP if view==3 else Vector3.LEFT if view==4 else Vector3.FORWARD
+        var fit:=maxf(length_m,span_m/ratio) if view==3 else maxf((length_m if view==4 else span_m)/ratio,height_m*2.63)
+        camera.set_orthogonal(fit*1.237*zoom,.058,1200.)
+        camera.look_at_from_position(center+dir*major*1.81,center,up)
+        platform.visible=true
+        return
+    var horizontal:=Vector3(sin(azimuth),0.,-cos(azimuth))
+    var direction:=horizontal*cos(elevation)+Vector3.UP*sin(elevation)
+    var perspective:=28.
+    var tan_half:=tan(deg_to_rad(perspective*.5))
+    var distance:=maxf(major*(.437+.412*absf(sin(elevation))),major*.643*1.63/ratio)
+    var base:=distance/tan_half*.577
+    var target:=center
+    if mode=="plan":target.y-=major*.007
+    target-=Vector3(-horizontal.z,0.,horizontal.x)*(.061*major*sin(azimuth*2.))
+    camera.set_perspective(perspective,.073,1250.)
+    camera.look_at_from_position(target+direction*base*zoom,target)
+    platform.visible=camera.position.y>platform.position.y+.81
+
+func tick(dt:float,axes:Dictionary,commands:Array,drag:Vector2,wheel:float)->void:
+    if not awake or not is_instance_valid(rig):return
+    var changed:=false
+    if drag.length_squared()>.0001:
+        if camera.inside():camera.pan(drag)
+        elif view==0:
+            azimuth=wrapf(azimuth+drag.x*.0057,-PI,PI)
+            elevation=clampf(elevation+drag.y*.0052,-1.514,1.514)
+        changed=true
+    if wheel!=0.:
+        if camera.inside():camera.zoom(wheel)
+        else:zoom=clampf(zoom*pow(1.102,wheel),.218,1.325)
+        changed=true
+    var values:=Vector3(float(axes.get("roll",0.)),float(axes.get("pitch",0.)),float(axes.get("yaw",0.)))
+    if (_last_values-values).length_squared()>.0000001 or not commands.is_empty() or axes.has("pose"):
+        idle=0.
+        _last_values=values
+    else:idle+=dt
+    accumulator+=minf(dt,.08)*120.
+    var steps:=mini(int(accumulator),12)
+    if steps>0:
+        accumulator-=steps
+        var req:={"op":"stand","axes":axes,"buttons":commands,"steps":steps}
+        var answer:Variant=JSON.parse_string(engine.exchange(JSON.stringify(req)))
+        if answer!=null and answer.get("ok",false):
+            frame=answer
+            rig.pose(frame.own,float(frame.tick)/120.,frame.state)
+    elif not commands.is_empty():
+        var immediate:Variant=JSON.parse_string(engine.exchange(JSON.stringify({"op":"stand","buttons":commands,"steps":0})))
+        if immediate!=null and immediate.get("ok",false):frame=immediate
+    _position(dt)
+    if changed or idle<6.5 or camera.inside():repaint()
+    elif _draws>0:
+        _draws-=1
+        if _draws==0:render_target_update_mode=SubViewport.UPDATE_DISABLED

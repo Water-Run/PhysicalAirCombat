@@ -41,6 +41,7 @@ var vertical_flip:=false
 var deadzone:=.095
 var expo:=.27
 var flight_active:=false
+var preview_active:=false
 var head_drag:=false
 var mouse_steer:=false
 var mouse_stick:=Vector2.ZERO
@@ -72,7 +73,7 @@ func _device_notice(connected:bool,name_:String)->void:
     notice.emit(("接入  " if connected else "断开  ")+name_)
 
 func _process(_dt:float)->void:
-    hotas.active=flight_active
+    hotas.active=flight_active or preview_active
     hotas.poll()
 
 func _controller(device_id:int,connected:bool) -> void:
@@ -105,6 +106,7 @@ func clear_held() -> void:
     capture=-1
 
 func start(s:Dictionary) -> void:
+    preview(false)
     clear_held()
     state=s
     split=s.get("split",.0)
@@ -122,12 +124,36 @@ func start(s:Dictionary) -> void:
     flight_active=true
     lock_request=false
 
+func preview(enable:bool,stand:Dictionary={})->void:
+    if preview_active!=enable or (enable and state.get("id","")!=stand.get("id","")):
+        clear_held()
+        requests.clear()
+        look=Vector2.ZERO
+    preview_active=enable
+    hotas.preview_only=enable
+    hotas.active=enable or flight_active
+    if enable:state=stand
+
+func stand_input(event:InputEvent)->bool:
+    if not preview_active or hotas.suspended:return false
+    if event is InputEventKey:
+        return hotas.handle(event)
+    if event is InputEventJoypadButton:
+        if hotas.handle(event):return true
+        if event.pressed and event.device==device:
+            match event.button_index:
+                JOY_BUTTON_DPAD_LEFT:button("flaps");return true
+                JOY_BUTTON_DPAD_RIGHT:button("gear");return true
+                JOY_BUTTON_LEFT_STICK:button("airbrake");return true
+    return false
+
 func order(key:String,value:float=1.) -> void:
     if requests.size()<24:
         requests.append([key,value])
 
 func button(key:String) -> void:
     if state.is_empty():return
+    if preview_active and key not in HARDWARE.STAND_ACTIONS:return
     var s:=state
     if key.begins_with("mode") and key.length()==5:
         var mode:=int(key.right(1))
