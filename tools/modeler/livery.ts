@@ -3,6 +3,7 @@ import * as T from "three";
 import { canvas, color, randomSource, texture, unlit } from "./geometry";
 
 export type AircraftId="F-20"|"F-5E"|"MiG-29A";
+export type ExteriorId=AircraftId|"F-5A";
 export type PlayerId=Exclude<AircraftId,"F-5E">;
 type Context = CanvasRenderingContext2D;
 type Sheet = "body"|"wing"|"fin"|"tail"|"intake"|"shoulder";
@@ -10,6 +11,7 @@ export type Livery="strait"|"tiger"|"aluminum";
 const swatches={
   fulcrum: ["#93a5a7","#657a80","#aebdbe","#c7d0cc","#b32420","#273437"],
   shark: ["#8b9296","#888f93","#8d9394","#a7acac","#4b545a","#222b2e"],
+  freedom: ["#b6c3c8","#b3bdc1","#c9d0d1","#d2d8d7","#bc3532","#1e3140"],
   tiger: ["#c7cfd0","#778fa1","#a3b2bc","#dbe0dd","#cb451e","#243242"],
   desert: ["#b0a081","#605844","#79684f","#e2d5bb","#cf3d27","#302f28"],
   aluminum: ["#bac2c5","#9ea5a9","#cad1d2","#e1e4e5","#e57523","#24313d"],
@@ -103,7 +105,7 @@ function warning(c:Context,x:number,y:number,s:number) {
   c.restore();
 }
 
-function surfacePaint(type:Sheet,palette:string[],id:AircraftId,side=1) {
+function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1) {
   const mig=id==="MiG-29A", shark=id==="F-20";
   const main=type==="body", fin=type==="fin";
   const w=main ? 3072 : type==="shoulder"?2048:1024,h=main ? 1536 : 1024;
@@ -136,6 +138,7 @@ function surfacePaint(type:Sheet,palette:string[],id:AircraftId,side=1) {
       c.save(); c.translate(x(mig?.23:shark?.206:.228),shark?72:0);c.scale(.75,1);
       if(mig) mark(c,0,0,81,palette[5]);
       else if (shark) lettering(c,"F-20  Tigershark",0,0,47,"#f4f7f7","#3e4449");
+      else if(id==="F-5A")lettering(c,"A  15",0,0,87,"#142632","#e7e8e6");
       else lettering(c,"05",0,0,129,"#192d40","#e8eee8");
       c.restore();
       warning(c,x(.273),-43,.96);
@@ -167,8 +170,8 @@ function surfacePaint(type:Sheet,palette:string[],id:AircraftId,side=1) {
     c.scale(.78,-1);if(!shark)mark(c,0,0,179,palette[5]);c.restore();
     c.save();c.translate(w*.469,h*.5);c.rotate(-Math.PI*.5);c.scale(.82,-1);
     const ink=shark?"#e5eaea":palette[5];
-    lettering(c,mig?"217":shark?"F-20":"085",0,0,shark?139:88,ink);
-    if(!shark)lettering(c,"AC   /   07",0,68,28,ink);c.restore();
+    lettering(c,mig?"217":shark?"F-20":id==="F-5A"?"015":"085",0,0,shark?139:88,ink);
+    if(!shark)lettering(c,id==="F-5A"?"F-5A":"AC   /   07",0,68,28,ink);c.restore();
     seam(c,0,h*.24,w*.7,h*.24,true);
   } else if(type==="wing" || type==="tail") {
     c.fillStyle=palette[0];c.fillRect(w*.966,0,w*.034,h);
@@ -201,7 +204,7 @@ function surfacePaint(type:Sheet,palette:string[],id:AircraftId,side=1) {
   return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.0019,roughness:shark?.389:.605,metalness:shark?.385:.21,side:T.DoubleSide});
 }
 
-export class Paints {
+export class Paints<I extends ExteriorId=AircraftId> {
   readonly body: T.MeshStandardMaterial;
   readonly intake:T.MeshStandardMaterial;
   readonly shoulder:T.MeshStandardMaterial;
@@ -232,15 +235,18 @@ export class Paints {
     metalness:.61,roughness:.08,envMapIntensity:1.47,side:T.FrontSide,depthWrite:false});
   readonly shine=new T.MeshBasicMaterial({color:"#b2e0ea",transparent:true,opacity:.16,
     depthWrite:false,side:T.DoubleSide});
-  constructor(readonly id:AircraftId,style:Livery="strait"){
+  constructor(readonly id:I,style:Livery="strait"){
     const mig=id==="MiG-29A";
-    const p=style==="strait" ? swatches[mig?"fulcrum":id==="F-20"?"shark":"tiger"] : swatches[style==="tiger"?"desert":"aluminum"];
+    const p=style==="strait" ? swatches[mig?"fulcrum":id==="F-20"?"shark":id==="F-5A"?"freedom":"tiger"] : swatches[style==="tiger"?"desert":"aluminum"];
     this.body=surfacePaint("body",p,id);
     this.intake=surfacePaint("intake",p,id);
     this.shoulder=mig?surfacePaint("shoulder",p,id):this.body;
     this.tail=surfacePaint("tail",p,id);
     this.fins=[-1,1].map(s=>surfacePaint("fin",p,id,s));
     this.wings=[-1,1].map(s=>surfacePaint("wing",p,id,s));
+    if(id==="F-5A")for(const sheet of [this.body,this.intake,...this.wings,...this.fins,this.tail]){
+      sheet.roughness=.414;sheet.metalness=.469;
+    }
     this.plain=color(p[0]);
     this.stripe=color(p[4]);
     this.belly=color(p[3]);

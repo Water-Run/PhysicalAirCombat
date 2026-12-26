@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
 import {batch,box,bulb,clamp,color,disc,group,line,mesh,quad,ring,rod,smooth,tau,type V} from "./geometry";
-import type {Paints} from "./livery";
+import type {Paints as Finish,ExteriorId} from "./livery";
+type Paints=Finish<ExteriorId>;
 
 export interface JetPose {
   gear:number;
@@ -168,7 +169,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   if(nose){
     // Mount to the strut below the fuselage, so it retracts with the leg.
     const y=mig?-.615:-.46;
-    rod(main,p.darkMetal,[.01,y,-.012],[.01,y,-.143],.041);
+    rod(main,p.darkMetal,[.01,y,.108],[.01,y,-.143],.041);
     lamp=fixture(main,[.01,y,-.174],mig);
   }
   const door=group(panel,"door plate");
@@ -191,7 +192,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
 
 export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):Animate {
   const shark=p.id==="F-20";
-  const i=side<0?0:1, r=mig?.506:shark?.446:.309, depth=mig?.927:shark?.709:.644;
+  const i=side<0?0:1, r=mig?.506:shark?.446:p.id==="F-5A"?.287:.309, depth=mig?.927:shark?.709:p.id==="F-5A"?.618:.644;
   const base=group(parent,"jet pipe",pos);
   const outside=group(base,"variable nozzle");
   rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.24],r*1.034,r,40,true);

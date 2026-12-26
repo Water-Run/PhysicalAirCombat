@@ -67,7 +67,7 @@ void exercise(const char* id) {
     Structure neg(spec);
     state.nz=-3;
     for(int k=0;k<7*120;++k)neg.update(state,sys,flex);
-    test(neg.pilot().redout>.28 && neg.effects().engine_health[0]==0.,"inverted exposure");
+    test(neg.pilot().redout>.28 && neg.effects().engine_health[0]>.95,"negative g must not destroy the engine on a timer");
     Structure gearFault(spec);
     gearFault.hit(NoseGear,{gearFault.part(NoseGear).center,{0,1,0},1.91});
     for(int k=0;k<32;k++)gearFault.update(cruise(),sys,flex);

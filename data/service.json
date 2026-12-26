@@ -1,0 +1,6 @@
+{
+  "MiG-29A": {"hours": 2500, "estimated": false, "reference": "Baseline MiG-29 assigned life, Take-Off Aero India 2011 p24"},
+  "F-20": {"hours": 4000, "estimated": true, "reference": "F-5E design objective used as a family proxy, prototype life unverified"},
+  "F-5A": {"hours": 4000, "estimated": true, "reference": "F-5E design objective used as a family proxy"},
+  "F-5E": {"hours": 4000, "estimated": false, "reference": "Northrop fatigue program AD-A032-403"}
+}

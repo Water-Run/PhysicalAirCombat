@@ -193,13 +193,18 @@ void ground(Terrain& atlas){
         f.altitude_m=f.ground_m+.8;f.agl_m=.8;
         f.north_mps=f.east_mps=0.;f.climb_mps=-speed;
         f.pitch_deg=0.;f.roll_deg=0.;f.wow=false;
+        const double inbound=f.mass_kg;
         p.enter_wreck(End::wreck);
         w.advance(20);
-        std::cout<<"ground "<<speed<<" end "<<int(p.end)<<" work/kg "<<p.crush_joules/f.mass_kg<<'\n';
+        std::cout<<"ground "<<speed<<" end "<<int(p.end)<<" work/kg "<<p.crush_joules/inbound<<'\n';
         check((p.end==End::shattered)==(speed>90.),"ground breakup threshold");
         if(speed>90.){
             check(!w.wreckage.empty() && w.wreckage[0].shards.size()>100,"missing debris");
             check(p.flight.wow && !p.water_contact,"solid contact misidentified");
+            check(p.structure.integrity()==0 && p.structure.section_health(Keel)==0 &&
+                  p.structure.part(Keel).mount==0 && p.structure.broken_links()>0,"ghost structure after breakup");
+            check(f.mass_kg==0 && f.fuel_kg==0 && p.systems.state().bus_volts==0 &&
+                  p.systems.state().hydraulic[0]==0,"live parent after breakup");
         }
     }
 }

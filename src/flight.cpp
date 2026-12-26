@@ -56,16 +56,35 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     if(pilot!=Control::computer && !modes) throw std::invalid_argument("AI-only seat");
     commands.assist=mission.assist || control==Control::computer;
     avionics.set_loadout(mission,spec);
+    avionics.irst=installation(spec.id,"irst")!=nullptr;
+    avionics.sensor_cooling=avionics.irst&&start.hot?1.:0.;
     commands.stores_kg=avionics.weight();
     auto carried=avionics.suspended();
     for(int i=0;i<max_stations;++i)if(carried[i]>0.)structure.station(i,carried[i]);
+    escape.fitted=model()=="MiG-29A"||model()=="F-20"||model()=="J-7G";
     crew_count=spec.role==Role::liner || model()=="F-14B" || model()=="F-4E" || model()=="JH-7A" || model()=="MiG-31B"?2:1;
     if(model()=="C-130H"||model()=="Tu-154")crew_count=3;
     ambient=mission.temperature;
     tire_temperature.fill(ambient);
+    structure.reliability(mission.seed+static_cast<unsigned>(index)*3221U,mission.reliability);
     structure.pilot_limit(mission.pilot_tolerance);
     for(auto& person:additional_crew)person.tolerance=mission.pilot_tolerance;
-    if(index==0)structure.age(mission.initial_health,mission.life_hours/mission.service_life,mission.seed);
+    if(index==0){
+        condition_at_start=mission.initial_health;
+        hours_at_start=mission.life_hours;
+    }
+    if(mission.wear_mode>0 && spec.service_hours>0.){
+        // The chosen airframe owns the reference life. Random condition and
+        // service hours are resolved once, independent of render timing.
+        unsigned state=mission.seed+5779u*unsigned(index);
+        auto draw=[&](){state=1664525u*state+1013904223u;return double(state>>8)/16777216.;};
+        const bool veteran=mission.wear_mode==2;
+        const double duty=veteran?.922+.205*draw():.025+.95*draw();
+        hours_at_start=std::round(duty*spec.service_hours);
+        const double upkeep=draw();
+        condition_at_start=std::clamp(1.-duty*duty*(veteran?.31+.19*upkeep:.042+.125*upkeep),.22,1.);
+    }
+    structure.age(condition_at_start,spec.service_hours>0.?hours_at_start/spec.service_hours:0.,mission.seed+index);
     leg_travel.fill(start.airborne?0.:1.);
     flight.leg_fraction=leg_travel;
     for(int i=0;i<3;i++)strut_travel[i]=flight.wheels[i].compression_m;
@@ -107,6 +126,7 @@ void AircraftSlot::command(std::string_view key,double value) {
     else if(key=="vent")f.ventilation=on;
     else if(key=="silence")equipment.acknowledge();
     else if(key=="nav_lights")nav_lights=on;
+    else if(key=="irst")v.irst=on && installation(spec.id,"irst")!=nullptr;
     else if(key=="landing_lights"){landing_lights=on;if(on)taxi_lights=false;}
     else if(key=="taxi_lights"){taxi_lights=on;if(on)landing_lights=false;}
     else if(key=="panel_lights")panel_lights=on;
@@ -143,7 +163,6 @@ void AircraftSlot::command(std::string_view key,double value) {
         }
     }
     else if(key=="center") mobile.recenter();
-    else if(key=="eject")enter_wreck(End::ejected);
     else throw std::invalid_argument("Unknown aircraft command");
 }
 
@@ -237,7 +256,7 @@ void AircraftSlot::update_wheels(){
 
 void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     const auto before=flight;
-    if(control!=Control::computer){
+    if(control!=Control::computer && !escape.launched){
         if(input.center){mobile.recenter();input.center=false;}
         if(input.pose) {
             auto orientation=*input.pose;
@@ -263,7 +282,7 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
             a.yaw=0;
         }
     }
-    if(structure.pilot().incapacitated) {
+    if(structure.pilot().incapacitated || escape.launched) {
         commands.stick.roll=commands.stick.pitch=commands.stick.yaw=0.;
         avionics.trigger=avionics.cannon=false;
     }
@@ -293,7 +312,13 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
         axes.pitch=std::clamp(axes.pitch*(axes.pitch>0.?upper:lower)-nose_down+lift_off,-1.,1.);
         axes.roll*=1.-.41*saturate((std::abs(prediction)-3.52)*.6);
     }
+    physical.radar_load=avionics.radar && damage.radar_health>.2;
+    physical.infrared_load=avionics.irst && damage.infrared_health>.2;
+    physical.light_load=panel_lights||nav_lights||((landing_lights||taxi_lights)&&leg_travel[0]>.99);
     auto a=systems.update(before,physical,damage);
+    const double cold=physical.infrared_load&&systems.state().powered?damage.infrared_health:0.;
+    avionics.sensor_cooling+=(cold-avionics.sensor_cooling)*
+        (-std::expm1(-fixed_dt*(cold>avionics.sensor_cooling?.056:.119)));
     a.mounts_kg=avionics.suspended();
     for(int i=0;i<max_stations;++i) {
         if(structure.part(Pylon0+i).active)structure.station(i,a.mounts_kg[i]);
@@ -305,6 +330,7 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
         sweep=move(sweep,target,.111);
     }
     structure.aerodynamics(before,systems.state(),elastic.state(),a,gust.shear,sweep);
+    if(escape.hood_lost)a.aero.drag+=.019;
     update_gear(a);
     a.gust_north=gust.north;a.gust_east=gust.east;a.gust_up=gust.up;
     const double elevation=atlas.surface(flight.latitude_deg,flight.longitude_deg);

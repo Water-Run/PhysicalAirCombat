@@ -109,6 +109,27 @@ struct LiftingSurface {
     Vec offset(const Planform&,Vec) const;
 };
 
+// 12 longitudinal cuts by 4 x 4 transverse samples in each carrier's
+// unstressed material frame. Wing skins use their conformal rib grid.
+struct MaterialGrid {
+    static constexpr int length=12,across=4,size=length*across*across;
+    std::array<float,size> strain{};
+    int lost=0;
+    bool changed=false;
+    static int axis(Vec h){return h.x>h.y && h.x>h.z?0:h.y>h.z?1:2;}
+    static Vec oriented(int axis,double a,double b,double c){
+        return axis==0?Vec{a,b,c}:axis==1?Vec{c,a,b}:Vec{b,c,a};
+    }
+    static int index(int a,int b,int c){return 16*a+4*b+c;}
+    static Vec point(const PartState&,double a,double b,double c);
+    static int at(const PartState&,Vec p);
+};
+
+struct InstalledUnit {
+    const Installation* fit;
+    double health=1.,exposure=0.,threshold=1.;
+};
+
 class Structure {
 public:
     explicit Structure(const Airframe&);
@@ -118,7 +139,13 @@ public:
     void hit(int part, Impact impact);
     void station(int index,double kg);
     void age(double condition,double consumed,unsigned seed);
+    const std::vector<InstalledUnit>& installed()const{return equipment_;}
+    void reliability(unsigned seed,int mode);
     void retire();
+    bool release_equipment(int id,double kg);
+    const MaterialGrid& volume(int id)const{return volumes_.at(id);}
+    double cycle_damage(int id)const;
+    double max_strain(int id)const;
     double integrity() const;
     double section_health(int id) const;
     double detached_mass() const;
@@ -165,6 +192,8 @@ private:
         // Shear strain and plastic offset in the rotating material frame.
         Vec tangent{},set{},shear{};
         double transverse=0.;
+        double reversal=0.,extreme=0.,cycles=0.;
+        int trend=0;
     };
     static constexpr int rings=ring_count;
     static constexpr int cell_nodes=4*rings;
@@ -179,6 +208,14 @@ private:
     std::array<LiftingSurface,2> lifting_{};
     std::array<std::array<double,cell_nodes>,part_count> continuity_{};
     std::array<double,part_count> removed_{};
+    std::array<MaterialGrid,part_count> volumes_{};
+    struct Element { int indices[4]; double rest,compliance,lambda=0.; int part; };
+    std::vector<Element> solids_;
+    void solid_elements(int id);
+    void volume_projection(double inverse_dt2);
+    double crush_solid(int id,Vec hit,double radius,double work);
+    void prune_span(int side);
+    void count_cycle(Link& link,double signed_ratio);
     std::vector<SkinLoss> skin_loss_;
     bool aero_sampled_=false;
     double last_sweep_=0.;
@@ -188,7 +225,13 @@ private:
     DamageEffects effects_;
     int awake_=0;
     bool topology_dirty_=false;
-    double g_wear_=0, negative_time_=0;
+    std::vector<InstalledUnit> equipment_;
+    double hazard_rate_=0.;
+    void outfit();
+    void damage_equipment(int id,Vec hit,double radius,double work);
+    void age_equipment(const FlightState&);
+    void route_equipment();
+    double g_wear_=0;
     void module(int id,int parent,Vec center,Vec half);
     void join(int a,int b,int part,bool joint);
     void remass(int part,double mass);

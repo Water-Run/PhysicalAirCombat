@@ -4,6 +4,7 @@ import {GlobalFonts} from "@napi-rs/canvas";
 import {mkdirSync,writeFileSync,existsSync,readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 import {component} from "./stores";
+import {Freedom} from "./freedom";
 import {Jet} from "./aircraft";
 import {Cockpit} from "./cockpit";
 import {parked} from "./mechanics";
@@ -72,6 +73,8 @@ function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
     const id=nodes.push(c)-1;
     for(const k of ["internals","inside_part","pylon","hinge","optics","extension","followsWing","axis","pointers","slot","motion","engine","side","origin"])
       if(k in o.userData)c.props[k]=o.userData[k];
+    if(o.name==="jet pipe" || (parent>=0 && nodes[parent].props.exhaustAssembly))
+      c.props.exhaustAssembly=true;
     if(parent>=0 && (nodes[parent].props.internals || nodes[parent].props.inside_part))c.props.inside_part=true;
     if(o instanceof T.Mesh) {
       if(part>=3 && part<=6 && parent>=0){
@@ -121,9 +124,15 @@ function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
 }
 
 const entries=process.argv.slice(2);
-for(let id=2;id<=9;id++){
+for(let id=2;id<=12;id++){
   const key="store-"+id;
   if(!entries.length||entries.includes(key))bake(key,component(id),[],[0,0,0]);
+}
+if(!entries.length||entries.includes("F-5A")){
+  const plane=new Freedom();
+  const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
+  plane.pose(pose);
+  bake("F-5A",plane.root,plane.parts,plane.eye);
 }
 for(const id of ["F-20","MiG-29A","F-5E"] as AircraftId[]){
   if(!entries.length || entries.includes(id)){

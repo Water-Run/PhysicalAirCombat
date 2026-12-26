@@ -107,9 +107,9 @@ AircraftSlot& World::at(int id){
     return *slots[id];
 }
 void World::record(std::string name,const AircraftSlot& actor,int target,int part,double value,
-                   Weapon weapon,std::optional<Geo> point){
+                   Weapon weapon,std::optional<Geo> point,double fraction){
     if(history.size()>=1024)history.erase(history.begin(),history.begin()+256);
-    history.push_back({tick,actor.id,target,part,std::move(name),value,point.value_or(actor.geo()),weapon});
+    history.push_back({tick,actor.id,target,part,std::move(name),value,point.value_or(actor.geo()),weapon,++event_sequence,saturate(fraction)});
 }
 
 void World::issue(int id,const InputFrame& input) {
@@ -135,7 +135,8 @@ void World::assign(int id,Intent intent,double seconds){
 }
 void World::command(int id,std::string_view name,double value) {
     auto& a=at(id);
-    if(!a.alive())return;
+    if(name=="eject"){if(value>.5)trigger_escape(a);return;}
+    if(!a.alive()||a.escape.launched)return;
     if(name=="flare" || name=="chaff") {
         auto& v=a.avionics;
         if(time()-v.last_flare<.23 || a.flight.wow)return;
@@ -469,6 +470,7 @@ void World::scatter(AircraftSlot& a){
                             a.impact_normal,work,a.water_contact,mission.seed+serial*917U+tick);
     cloud.owner=a.id;cloud.serial=++serial;
     const auto specific=work/(1000.*std::max(1.,f.mass_kg));
+    a.impact_kj_kg=specific;
     record(a.water_contact?"water_breakup":"breakup",a,-1,a.impact_part,specific,Weapon::none,where);
     wreckage.push_back(std::move(cloud));
     a.enter_wreck(End::shattered);
@@ -481,6 +483,7 @@ void World::scatter(AircraftSlot& a){
     a.avionics.mounts={};a.avionics.rack=-1;
     a.commands.gear_down=false;
     a.rotation.fill(0.);a.leg_travel.fill(0.);a.strut_travel.fill(0.);
+    a.wheel_rate.fill(0.);a.impact_load.fill(0.);f.leg_fraction.fill(0.);
     a.water.contact=false;a.water.displaced=a.water.flooded=0.;
     a.input={};a.task.autopilot=false;
     a.commands.run.fill(false);a.commands.battery=false;
@@ -617,7 +620,7 @@ void World::static_contact(AircraftSlot& a){
         a.absorb(h.id_a,h.arm_a,local,work);
         if(tick-a.last_collision>7) {
             const bool bridge=h.id_b==int(SolidKind::deck) || h.id_b==int(SolidKind::pier) || h.id_b==int(SolidKind::rail);
-            record(bridge?"bridge":"structure",a,-1,h.id_a,closing,Weapon::none,body.basis.world(h.arm_a).added_to(a.geo()));
+            record(bridge?"bridge":"structure",a,-1,h.id_a,closing,Weapon::none,body.basis.world(h.arm_a).added_to(a.geo()),h.fraction);
             a.last_collision=tick;
         }
     }
@@ -628,7 +631,7 @@ void World::static_contact(AircraftSlot& a){
 void World::update_objectives() {
     const auto& p=*slots.front();
     if(objective!=0)return;
-    if(!p.alive()){objective=-1;return;}
+    if(!p.alive()||p.escape.launched){objective=-1;return;}
     switch(mission.scenario){
     case Scenario::cold: case Scenario::runway:
         if(!p.flight.wow && p.flight.agl_m>180. && p.systems.state().controls.gear<.01)objective=1;
@@ -664,6 +667,7 @@ void World::step(){
         for(unsigned j=i+1;j<slots.size();++j)contact(*slots[i],*slots[j]);
     for(auto& actor:slots)static_contact(*actor);
     for(auto& a:slots)advance_actor(*a);
+    for(auto& a:slots)if(a->escape.phase!=EscapePhase::seated || a->escape.presses)advance_escape(*a);
     // A split tank on a grounded but recognisable body makes a local
     // burning spill, not another whole airframe breakup. Remove only the
     // spilled mass, once, and exclude water, empty tanks and missing parts.

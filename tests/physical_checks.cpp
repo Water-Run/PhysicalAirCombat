@@ -1,0 +1,227 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/flight.hpp>
+#include <aircombat/gear.hpp>
+#include <cmath>
+#include <filesystem>
+#include <iostream>
+#include <stdexcept>
+using namespace aircombat;
+namespace {
+void check(bool ok,const char* why){if(!ok)throw std::runtime_error(why);}
+Start mig(){
+    Start start;
+    start.aircraft="MiG-29A";start.hot=start.airborne=true;start.fuel=.45;
+    return start;
+}
+FlightState steady(){
+    FlightState f;
+    f.mass_kg=12800.;f.fuel_kg=1500.;f.tanks_kg={337.5,337.5,825.};
+    f.nz=1.;f.qbar_pa=14000.;f.tas_mps=160.;f.agl_m=1900.;f.altitude_m=2100.;
+    for(int i=0;i<2;++i){f.engines[i].running=true;f.engines[i].n2=91.;}
+    return f;
+}
+double inverted(double flow,double load) {
+    auto start=mig();
+    Systems s(start);
+    auto cmd=Systems::initial(start);
+    auto f=steady();
+    f.roll_deg=180.;f.nz=load;
+    for(int k=0;k<120*60;++k){
+        const auto& output=s.update(f,cmd);
+        if(output.engines[0].cutoff){
+            const double elapsed=k*fixed_dt;
+            check(s.state().engines[0].blocked==Inhibit::fuel,"incorrect fuel failure");
+            check(f.fuel_kg>900.,"uncovered pickup confused with dry tank");
+            f.nz=1.;cmd.stick.throttle=0.;
+            for(int j=0;j<360;++j)s.update(f,cmd);
+            check(s.state().feed[0]>.65 && s.state().tanks[2].wet>.95,"feed pressure did not recover");
+            return elapsed;
+        }
+        for(int i=0;i<2;i++){
+            f.engines[i].fuel_kg_h=flow*3600.;
+            int tank=output.tank_priority[i]>0?i:2;
+            f.tanks_kg[tank]-=flow*fixed_dt;
+            f.fuel_kg-=flow*fixed_dt;
+        }
+    }
+    return 60.;
+}
+void tanks() {
+    const double high=inverted(2.,0.),low=inverted(.42,0.),positive=inverted(2.,1.),negative=inverted(2.,-1.);
+    check(negative==60.,"second boost pump did not take over");
+    std::cout<<"negative-g "<<negative<<" s, zero-g feed, high burn "<<high<<" low burn "<<low<<" positive load "<<positive<<" s\n";
+    check(high>1. && high<low && low<60. && positive==60.,"collector endurance must depend on draw and loading");
+    auto start=mig();auto cmd=Systems::initial(start);
+    auto f=steady();
+    DamageEffects leak;
+    leak.fuel_path={0.,1.,0.};
+    Systems s(start);
+    for(int i=0;i<180;i++)s.update(f,cmd,leak);
+    check(s.state().controls.engines[0].cutoff && !s.state().controls.engines[1].cutoff,"damaged feed crossed sides");
+    leak.generator_health.fill(0.);
+    cmd.battery=false;
+    for(int i=0;i<600;i++)s.update(f,cmd,leak);
+    check(!s.state().powered && !s.state().generator && s.state().bus_volts==0.,"unpowered circuit");
+}
+void joints(){
+    const auto& spec=airframe("MiG-29A");
+    auto position=[&](int i,double k){
+        auto pose=gear_pose(spec,i,k);
+        const auto rest=Vec{i?(i==1?-1.:1.)*spec.main_y_m:0.,-spec.gear_height_m+(i?.406:.276),i?spec.main_x_m:spec.nose_x_m};
+        return pose.point(rest);
+    };
+    for(int i=0;i<3;i++){
+        auto down=position(i,1.),up=position(i,0.);
+        check(up.y>down.y+1.,"gear did not clear its ground station");
+        check(i?up.z<down.z-1.:up.z>down.z+1.,"gear folded in wrong direction");
+        check(gear_pose(spec,i,0.).door==0.,"stowed fairing not closed");
+        auto last=up;
+        for(int n=1;n<=240;n++){
+            const auto next=position(i,n/240.);
+            check((next-last).length()<.042,"discontinuous linkage path");
+            last=next;
+        }
+    }
+    check(std::abs(gear_pose(spec,1,0.).swivel+gear_pose(spec,2,0.).swivel)<1.e-8,"wheel swivel mismatch");
+}
+void volume_cut(){
+    const auto& spec=airframe("F-20");
+    auto f=steady();
+    Structure model(spec),model2(spec);
+    const auto& nose=model.part(Nose);
+    const double mass=nose.mass;
+    const Vec site=nose.center+Vec{0.,.53*nose.half.y,-.49*nose.half.z};
+    const Vec other=nose.center+Vec{0.,-.53*nose.half.y,.43*nose.half.z};
+    const double work=section_material(spec,Nose).specific_work()*mass*.037;
+    model.crush(Nose,site,{12.,-15.,42.},.21,work);
+    model2.crush(Nose,other,{12.,-15.,42.},.21,work);
+    const auto& one=model.volume(Nose);
+    const auto& two=model2.volume(Nose);
+    check(one.lost>0 && two.lost>0 && one.strain!=two.strain,"material fracture snapped to a preset station");
+    check(one.strain[MaterialGrid::at(nose,site)]>=1 && one.strain[MaterialGrid::at(nose,other)]<1,"crack was not local");
+    double sum=nose.mass;
+    for(const auto& loss:model.take_skin())sum+=loss.mass;
+    check(std::abs(sum-mass)<1.e-5 && !nose.detached,"solid loss mass accounting");
+    const auto cells=collision_skin(model,f,0.);
+    int patches=0;
+    for(auto& c:cells)if(c.bounds.part==Nose)++patches;
+    std::cout<<"fracture cells "<<one.lost<<" / "<<two.lost<<" collision patches "<<patches<<'\n';
+    check(patches>0,"intact material vanished from narrow phase");
+    std::array<float,64*64*4> snapshot{};
+    model.field(snapshot.data(),f);
+    for(int i=0;i<192;++i){
+        const int packed=int(snapshot[(Nose*64+52+i/16)*4+(i/4)%4]);
+        check((((packed>>(4*(i%4)))&15)==15)==(one.strain[i]>=1),"renderer/solver fracture disagreement");
+    }
+    for(int i=0;i<64;i++)model.update(f,{},{});
+    check(std::isfinite(model.max_strain(Nose)),"nonfinite elements");
+}
+
+void torn_wing() {
+    const auto& spec=airframe("F-20");
+    auto f=steady();f.alpha_deg=6.;
+    auto solve=[&](bool cut,int side) {
+        Structure frame(spec);
+        if(cut){
+            const auto& plan=spec.plan;
+            const auto& tip=plan.ribs[plan.count-1];
+            const double r=std::lerp(plan.ribs[plan.division].span,tip.span,.57);
+            const auto rib=plan.at(r);
+            for(int j=0;j<12;j++){
+                auto where=rib.point(side,(j+.5)/12.);
+                frame.crush(WingL+side,where,{0.,0.,1.},.114,43000.);
+            }
+            for(int j=0;j<12;j++)check(frame.wing_state(side).hole(49,j),"floating wingtip across a cut");
+            check(frame.missing(WingL+side)>.07,"lost skin did not change mass");
+        }
+        frame.update(f,{},{});
+        Actuators out;out.aero=frame.effects().aero;
+        frame.aerodynamics(f,{},{},out,0.,0.);
+        return out.aero;
+    };
+    const auto healthy=solve(false,0),left=solve(true,0),right=solve(true,1);
+    std::cout<<"wing lift "<<healthy.lift<<" -> "<<right.lift<<" roll "<<left.roll_bias<<" / "<<right.roll_bias<<"\n";
+    check(right.lift<healthy.lift-.01 && right.drag>healthy.drag && left.roll_bias*right.roll_bias<0.,
+          "wing loss did not produce asymmetric lift, roll and drag");
+}
+
+void rudder_cycles(){
+    auto sweep=[](double q, bool reverse) {
+        Structure frame(airframe("F-20"));
+        auto f=steady();f.qbar_pa=q;
+        SystemsState sys;sys.hydraulic={1.,1.};
+        double peak=0.;
+        for(int i=0;i<360 && !frame.part(FinL).detached;++i){
+            Actuators input;
+            input.yaw=reverse && (i/48)%2?-1.:1.;
+            f.beta_deg=6.*input.yaw;
+            f.r_rad_s=-.21*input.yaw;
+            frame.aerodynamics(f,sys,{},input,0.,0.);
+            frame.update(f,sys,{});
+            peak=std::max(peak,std::abs(frame.part(FinL).applied_load.x));
+        }
+        std::cout<<"tail "<<q<<" Pa reverse "<<reverse<<" force "<<peak<<" cycles "<<frame.cycle_damage(FinL)
+                 <<" fatigue "<<frame.part(FinL).fatigue<<" detached "<<frame.part(FinL).detached<<"\n";
+        return std::pair{frame.part(FinL).detached,frame.cycle_damage(FinL)};
+    };
+    const auto gentle=sweep(4900.,true),steady=sweep(28300.,false),cycle=sweep(28300.,true),extreme=sweep(181000.,true);
+    check(!gentle.first && !steady.first,"ordinary pedal load tore off vertical tail");
+    check(cycle.first || cycle.second>steady.second,"no reversal fatigue");
+    check(extreme.first,"exceptional side load did not separate tail");
+}
+void escape_tests(){
+    Terrain ground("data/terrain/strait.acd");
+    for(const auto& model:{"MiG-29A","F-20"}){
+        Mission cfg;cfg.aircraft=model;cfg.weather=Weather::clear;cfg.assist=false;
+        for(int mode:{0,1,2}){
+            cfg.scenario=mode==2?Scenario::runway:Scenario::free;
+            World world("data/fdm",ground,cfg);
+            if(mode==1){
+                auto initial=world.at(0).initial;
+                initial.roll_deg=180.;initial.pitch_deg=0.;initial.tas_mps=80.;
+                initial.ground_m=ground.surface(initial.latitude_deg,initial.longitude_deg);
+                initial.altitude_m=initial.ground_m+15.;initial.climb_mps=-1.;
+                world.slots[0]=std::make_unique<AircraftSlot>(0,0,Control::pilot,"data/fdm",initial,cfg);
+            }
+            auto& p=world.at(0);
+            world.command(0,"eject");world.command(0,"eject");
+            check(p.escape.presses==1 && !p.escape.launched,"duplicate handle or immediate escape");
+            if(mode!=1){
+                world.advance(123);
+                check(p.escape.presses==0,"handle did not reset");
+            }else world.advance(2);
+            for(int i=0;i<3;++i){world.command(0,"eject");world.advance(4);}
+            const double mass=p.flight.mass_kg;
+            world.advance(mode==1?264:700);
+            auto& e=p.escape;
+            std::cout<<model<<" escape case "<<mode<<" phase "<<int(e.phase)<<" peak "<<e.peak
+                     <<" up "<<e.initial_up.y<<" alt "<<e.person.point.alt<<" load "<<e.opening_load<<" exit "<<e.launched<<" impact "<<e.touchdown<<"\n";
+            check(e.launched,"did not launch");
+            if(mode==0)check(e.separated && e.inflation>.98 && p.flight.mass_kg<mass-140.,"escape mass or parachute");
+            if(mode==1)check(e.phase==EscapePhase::lost,"impossible inverted rescue");
+            if(mode==2)check(e.phase!=EscapePhase::seated,"stopped seat did not respond");
+        }
+    }
+}
+
+void components(){
+    const auto& spec=airframe("MiG-29A");
+    check(installation("F-20","irst")==nullptr && installation(spec.id,"irst")!=nullptr,"sensor fitted to wrong model");
+    Structure left(spec),right(spec);
+    auto one=installation(spec.id,"hydraulic1");
+    check(one,"left hydraulic installation missing");
+    left.strike(one->carrier,one->center,{0.,8500.,0.},.09);
+    left.update(steady(),{},{});right.update(steady(),{},{});
+    auto health=[](const Structure& x,std::string_view name){
+        for(auto& u:x.installed())if(u.fit->key==name)return u.health;
+        throw std::runtime_error("unknown system");
+    };
+    check(health(left,"hydraulic1")<health(right,"hydraulic1") && health(left,"hydraulic2")==1.,"cross circuit contamination");
+    std::cout<<"independent circuits "<<health(left,"hydraulic1")<<" / "<<health(left,"hydraulic2")<<"\n";
+}
+}
+int main(int argc,char** argv){
+    if(argc>1)std::filesystem::current_path(argv[1]);
+    try{escape_tests();tanks();joints();components();volume_cut();torn_wing();rudder_cycles();}
+    catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
+}

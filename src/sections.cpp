@@ -366,10 +366,80 @@ std::vector<SkinLoss> Structure::take_skin(){
     return result;
 }
 
+// A local tear can isolate an arbitrary patch on either side of the
+// nominal inner/outer panel split. Only connected material carries load.
+void Structure::prune_span(int side){
+    auto& w=lifting_[side];
+    std::array<bool,patch_count> reachable{};
+    std::array<int,patch_count> queue{};
+    int n=0;
+    auto seed=[&](int i){
+        if(!reachable[i] && w.damage[i]<1.f){reachable[i]=true;queue[n++]=i;}
+    };
+    for(int j=0;j<depth_cells;++j)seed(j);
+    for(int k=0;k<n;++k){
+        const int i=queue[k];
+        if(i>=depth_cells)seed(i-depth_cells);
+        if(i+depth_cells<patch_count)seed(i+depth_cells);
+        if(i%depth_cells>0)seed(i-1);
+        if(i%depth_cells<depth_cells-1)seed(i+1);
+    }
+    const auto& plan=spec_.plan;
+    for(int panel=0;panel<2;panel++){
+        const int part=(panel?WingL:RootL)+side;
+        auto& p=parts_[part];
+        if(p.detached)continue;
+        const int start=panel*span_cells/2,end=start+span_cells/2;
+        const double x0=span_at(plan,panel*split);
+        const double dx=(span_at(plan,(panel+1)*split)-x0)/(end-start);
+        double volume=0.,missing=0.;Vec mid{},lo{1.e9,1.e9,1.e9},hi=-lo;
+        for(int i=start;i<end;i++){
+            const auto r=plan.at(x0+(i-start+.5)*dx);
+            const double size=r.depth*r.chord()*dx/depth_cells;
+            volume+=size*depth_cells;
+            for(int j=0;j<depth_cells;++j){
+                const int index=i*depth_cells+j;
+                if(reachable[index]||w.damage[index]>=1.f)continue;
+                w.damage[index]=1.f;
+                const int section=i/5;
+                w.area_loss[section]=saturate(w.area_loss[section]+1./(5*depth_cells));
+                if(j<2)w.leading_loss[section]=saturate(w.leading_loss[section]+.1);
+                if(j>=9)w.trailing_loss[section]=saturate(w.trailing_loss[section]+1./15.);
+                const Vec at=material_point(part,r.point(side,(j+.5)/depth_cells));
+                missing+=size;mid+=at*size;
+                lo={std::min(lo.x,at.x),std::min(lo.y,at.y),std::min(lo.z,at.z)};
+                hi={std::max(hi.x,at.x),std::max(hi.y,at.y),std::max(hi.z,at.z)};
+            }
+        }
+        if(missing>.000001){
+            const double kg=std::min(.96*p.mass,.634*(p.mass+removed_[part])*missing/volume);
+            removed_[part]+=kg;
+            remass(part,p.mass-kg);
+            const Vec half=(hi-lo)*.5+Vec{.5*dx,.04,.04};
+            skin_loss_.push_back({part,mid/missing,half,kg,0.});
+        }
+    }
+    for(auto& c:links_)if(!c.broken && (c.part==RootL+side || c.part==WingL+side)){
+        const Vec start=nodes_[c.a].base,end=nodes_[c.b].base;
+        // Sever every load path crossing a failed transverse section,
+        // including the longitudinal ties spanning several rib intervals.
+        const int a=std::clamp(int(index_at(plan,std::abs(start.x))*5.),0,span_cells-1);
+        const int b=std::clamp(int(index_at(plan,std::abs(end.x))*5.),0,span_cells-1);
+        for(int i=std::min(a,b);i<=std::max(a,b);i++){
+            bool connected=false;
+            for(int j=0;j<depth_cells;j++)if(!w.hole(i,j)){connected=true;break;}
+            if(!connected){fracture(c);break;}
+        }
+    }
+}
+
 void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,int interval,int panel){
     if(!(work>=0.) || !std::isfinite(work))throw std::invalid_argument("Invalid contact work");
     if(part<RootL || part>WingR || work<12. || parts_.at(part).detached){
-        strike(part,point,impulse,radius);
+        if(part<0 || part>=part_count || !point.finite() || !impulse.finite() ||
+           radius<=0. || !std::isfinite(radius))throw std::invalid_argument("Invalid crush");
+        const double spent=work<12. || parts_[part].detached?0.:crush_solid(part,point,radius,work);
+        strike(part,point,impulse*std::sqrt(saturate(1.-spent/std::max(.01,work))),radius);
         return;
     }
     auto& module=parts_[part];
@@ -471,6 +541,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
             c.fatigue=saturate(c.fatigue+harm*.18);
             if(harm>.99 && (wing.area_loss[row/5]>.64 || (u-v).length()<span*.24))fracture(c);
         }
+        prune_span(side);
         // A narrow cut is also allowed to sever only the lugs above it.
         for(int rack=side;rack<max_stations;rack+=2){
             const int id=Pylon0+rack;
@@ -480,7 +551,10 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
             const int k=std::clamp(int(5.*r),0,span_cells-1);
             int holes=0;
             for(int j=0;j<depth_cells;++j)holes+=wing.hole(k,j);
-            if(holes>=8)for(auto& c:links_)if(c.joint && c.part==id)fracture(c);
+            const auto rib=plan.at(std::abs(center.x));
+            const auto seat=std::clamp(int((center.z-rib.leading)/rib.chord()*depth_cells),1,depth_cells-2);
+            const bool cut_lugs=wing.hole(k,seat-1)&&wing.hole(k,seat)&&wing.hole(k,seat+1);
+            if(holes>=8||cut_lugs)for(auto& c:links_)if(c.joint && c.part==id)fracture(c);
         }
     }
     // The beam network receives the remaining differential impulse. Energy

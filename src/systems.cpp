@@ -24,6 +24,7 @@ void enter(Powerplant& plant, EngineStage next) {
 
 Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     pitch_integral_ = start.elevator_bias;
+    fit_={installation(spec_.id,"tank1"),installation(spec_.id,"tank2"),installation(spec_.id,"tank3")};
     const auto in = initial(start);
     state_.controls.gear = in.gear_down ? 1 : 0;
     state_.controls.flaps = in.flaps;
@@ -36,6 +37,7 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
             state_.engines[i].stage = EngineStage::running;
             state_.controls.engines[i] = {false,false,start.airborne ? start.starting_power : 0};
         }
+        for(auto& tank:state_.tanks){tank.pressure=1.;tank.open=true;}
         state_.bus_volts = 28;
         state_.powered = state_.generator = true;
         state_.hydraulic = {1,1};
@@ -53,6 +55,94 @@ Commands Systems::initial(const Start& start) {
     return c;
 }
 
+namespace {
+// Project a rectangular tank on its local apparent-gravity vector.
+// The CDF is the exact submerged fraction at a test point for a planar
+// free surface. Zero-length axes reduce to the 1D/2D cases.
+double level_at(Vec pull,Vec half,Vec point){
+    const double span[]{std::abs(pull.x*half.x),std::abs(pull.y*half.y),std::abs(pull.z*half.z)};
+    double d[3]{},offset=-pull.dot(point),scale=1.;
+    int n=0;
+    for(double a:span)if(a>.00001){
+        offset+=a;d[n++]=2.*a;scale*=2.*a*n;
+    }
+    if(n==0)return 1.;
+    double sum=0.;
+    for(int mask=0;mask<(1<<n);++mask){
+        double t=offset,s=1.;
+        for(int i=0;i<n;i++)if(mask&(1<<i)){t-=d[i];s=-s;}
+        if(t>0.)sum+=s*t*(n>=2?t:1.)*(n==3?t:1.);
+    }
+    return saturate(sum/scale);
+}
+} // namespace
+
+void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageEffects& damage){
+    const Vec omega{f.q_rad_s,-f.r_rad_s,-f.p_rad_s};
+    const Vec load{f.acceleration.x,gravity*(f.wow?std::max(.65,f.nz):f.nz),f.acceleration.z};
+    const auto& tanks=f.tanks_kg;
+    const bool aggregate_only=f.fuel_kg>0. && tanks[0]+tanks[1]+tanks[2]<1.e-6;
+    auto& supply=state_.feed;
+    const bool agile=spec_.role==Role::fighter || spec_.role==Role::attack;
+    const double flow_scale=std::clamp(spec_.fuel_capacity_kg*.00086,.27,6.);
+    for(int i=0;i<3;++i){
+        auto& tank=state_.tanks[i];
+        const double ratio=i==2?.55:.225,side=i==2?0.:i?1.:-1.;
+        const double capacity=spec_.fuel_capacity_kg*ratio;
+        const double fuel=aggregate_only?ratio*f.fuel_kg:tanks[i];
+        const Vec center=fit_[i]?fit_[i]->center:Vec{side*spec_.span_m*.171,-.024,i==2?-.09:.11};
+        const Vec half=fit_[i]?fit_[i]->half:Vec{i==2?.36:.093*spec_.span_m,i==2?.34:.094,i==2?.086*spec_.length_m:.42*spec_.plan.mean_chord};
+        const Vec pickup{-.53*side*half.x,-.991*half.y,.018*half.z};
+        const Vec local=-(load+f.angular_accel.cross(center)+omega.cross(omega.cross(center)))/gravity;
+        // Baffles delay migration. No change of Euler angle alone can
+        // uncover a port during a coordinated positive-g roll.
+        tank.apparent+=(local-tank.apparent)*(-std::expm1(-fixed_dt*(i==2?3.3:4.6)));
+        const bool dual=spec_.id=="MiG-29A" && i==2;
+        const double threshold=level_at(tank.apparent,half,pickup);
+        const double other=dual?level_at(tank.apparent,half,-pickup):1.;
+        // The two boosts at opposite ends of the MiG feed compartment
+        // drive a common manifold. A pressurised accumulator in the aft
+        // tank bridges a loss of head. The collector is part of, and
+        // preferentially filled within, the lumped fuselage fuel mass.
+        const double fill=std::min(1.,fuel/(capacity*(dual?.42:1.)));
+        const double height=saturate(tank.apparent.length()*3.);
+        tank.ports={height*saturate((fill-threshold)/.031),height*saturate((fill-other)/.031)};
+        tank.wet=std::max(tank.ports[0],tank.ports[1]);
+        const double collector_cap=flow_scale*(agile?(i==2?5.1:1.37):(i==2?.83:.32));
+        // The collector is part of this tank's fuel, never added again to
+        // JSBSim mass. Debits come from the actual last FDM fuel balance.
+        if(tank.last_kg<0.)tank.collector=std::min(fuel,collector_cap);
+        const double drawn=std::max(0.,tank.last_kg-fuel);
+        tank.last_kg=fuel;
+        double driven=0.;
+        for(int e=0;e<spec_.engine_count;++e)
+            if(i==2 || e%2==i || spec_.engine_count==1)
+                driven=std::max(driven,saturate((f.engines[e].n2-9.)/33.));
+        const double electric=state_.powered?1.:0.;
+        const double pump=std::max(electric,driven*.91)*damage.fuel_path[i];
+        const double inflow=flow_scale*(i==2?3.48:2.34)*pump*tank.wet;
+        tank.collector=std::clamp(tank.collector+inflow*fixed_dt-drawn,0.,std::min(collector_cap,fuel));
+        const double charge=tank.collector/std::max(.001,collector_cap);
+        const double buffer=dual?std::sqrt(charge/(1.54-.54*charge)):saturate(charge/.059);
+        const double inlet=std::max(tank.wet,buffer);
+        const double target=fuel>.001?inlet*pump:0.;
+        tank.pressure+=(target-tank.pressure)*(-std::expm1(-fixed_dt*(target>tank.pressure?11.:18.)));
+        const bool flowing=fuel>.001 && tank.pressure>(tank.open?.115:.22) && damage.fuel_path[i]>.04;
+        tank.open=flowing;
+        state_.controls.tank_priority[i]=flowing?(i==2?2:1):0;
+    }
+    for(int i=0;i<spec_.engine_count;i++){
+        const auto& left=state_.tanks[i%2];
+        const auto& common=state_.tanks[2];
+        double pressure=left.open?left.pressure:0.;
+        if(spec_.engine_count==1 && state_.tanks[1].open)pressure=std::max(pressure,state_.tanks[1].pressure);
+        if(common.open)pressure=std::max(pressure,common.pressure);
+        const double flow=std::max(0.,f.engines[i].fuel_kg_h/3600.);
+        supply[i]=saturate(pressure-.026*flow/flow_scale);
+        if(!in.run[i])supply[i]=0.;
+    }
+}
+
 void Systems::engine(int i, const FlightState& flight, const Commands& in,
                      const DamageEffects& damage, bool busy) {
     using enum EngineStage;
@@ -62,7 +152,7 @@ void Systems::engine(int i, const FlightState& flight, const Commands& in,
     const double health = unit(damage.engine_health[i]);
     const double split = spec_.engine_count>1 ? in.split : 0.;
     const double lever = unit(in.stick.throttle) * (1. - unit(i%2==0 ? split : -split));
-    const bool fuel = (spec_.engine_count==1 ? flight.fuel_kg : flight.tanks_kg[i%2]+flight.tanks_kg[2]) > .001;
+    const bool fuel=state_.feed[i]>.083 || (plant.stage==off && !state_.powered && flight.fuel_kg>.001);
     plant.time += fixed_dt;
     plant.blocked = Inhibit::none;
     cmd = {};
@@ -80,7 +170,7 @@ void Systems::engine(int i, const FlightState& flight, const Commands& in,
         const double wet = can_augment ? unit((lever-military_detent)/(1.-military_detent)) : 0;
         plant.augmentation = approach(plant.augmentation, wet, wet>0 ? 1.25 : 5.);
         const double dry = unit(lever/military_detent);
-        cmd.power = (dry + (dry>=.999 ? plant.augmentation : 0)) * std::sqrt(health);
+        cmd.power = (dry + (dry>=.999 ? plant.augmentation : 0)) * std::sqrt(health)*unit(state_.feed[i]/.68);
         return;
     } else if (turbine.running && plant.stage==ignition) {
         enter(plant, running);
@@ -201,28 +291,50 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
 
 const Actuators& Systems::update(const FlightState& f, const Commands& in, const DamageEffects& damage) {
     state_.generator = false;
+    double amps=0.;
+    state_.generator_load.fill(0.);
     std::array<double,2> pumps{};
     int starter=-1;
     for (int i=0;i<spec_.engine_count;++i) {
         const auto& e=f.engines[i];
-        if (e.running && e.n2>43 && damage.engine_health[i]>.36) state_.generator=true;
+        if(e.running && damage.engine_health[i]>.36){
+            const double available=148.*unit((e.n2-40.)/16.)*damage.generator_health[i%2];
+            amps+=available;state_.generator_load[i%2]+=available;
+        }
         pumps[i%2]=std::max(pumps[i%2],unit((e.n2-12.)/34.));
         if (state_.controls.engines[i].starter && in.run[i]) starter=i;
     }
     if(spec_.engine_count==1) pumps[1]=pumps[0];
     for (int i=0; i<2; ++i) {
         const double drive = pumps[i];
-        const double target = drive*unit(damage.hydro_health[i]);
+        const auto& controls=state_.controls;
+        const double demand=std::abs(controls.roll)+std::abs(controls.pitch)+std::abs(controls.yaw);
+        const double cycle=std::abs(controls.gear-double(in.gear_down));
+        const double flow=.017*demand+.061*std::min(1.,8.*cycle)+.025*std::abs(controls.brake-(in.parking?1.:in.brake));
+        const double target = unit(drive*unit(damage.hydro_health[i])-flow);
         double& pressure = state_.hydraulic[i];
         const double rate = target>pressure ? .52 : (.16 + (1.-damage.hydro_health[i])*.91);
         pressure = approach(pressure,target,rate);
     }
     const bool starting = starter>=0;
-    const double drain = in.battery ? (starting ? .0037 : .00025) : 0.;
-    state_.charge = unit(state_.charge + fixed_dt*(state_.generator && in.battery ? .00093 : -drain));
-    state_.bus_volts = damage.bus_short ? 0 : state_.generator ? 28 :
-        in.battery && state_.charge>0 ? 19.2+5.6*state_.charge-(starting ? 1.6 : 0) : 0;
-    state_.powered = state_.bus_volts>=20;
+    // Equivalent DC loads. The generator carries excess load first. A
+    // partially severed feeder raises the voltage drop across the trunk.
+    state_.generator=amps>1.;
+    const double load=7.5+(starting?68.:0.)+(in.light_load?6.5:0.)+(in.ventilation?2.4:0.)
+        +(in.radar_load?17.5:0.)+(in.infrared_load?4.6:0.)+2.4*spec_.engine_count;
+    const double available=in.battery?damage.battery_health*unit(state_.charge*25.):0.;
+    const double battery_draw=std::min(load, std::max(0.,load-amps));
+    const double charging=std::min(std::max(0.,amps-load),21.5)*available;
+    state_.charge=unit(state_.charge+fixed_dt*(charging-battery_draw*available)/(3600.*11.));
+    const double battery_voltage=available*(19.2+5.6*state_.charge-.025*battery_draw);
+    const double generator_voltage=28.*unit(amps/load);
+    const double voltage=std::max(battery_voltage,generator_voltage);
+    const double resistance=(1.-damage.distribution)/std::max(.01,damage.distribution)*.25;
+    state_.bus_volts=damage.bus_short?0.:std::max(0.,voltage-resistance*load);
+    state_.bus_current=state_.bus_volts>.1?load:0.;
+    for(auto& branch:state_.generator_load)branch*=std::min(1.,(state_.bus_current+charging)/std::max(1.,amps));
+    state_.powered=state_.bus_volts>=20;
+    fuel_network(f,in,damage);
     // The active starter keeps ownership if the second switch is changed.
     for(int i=0; i<spec_.engine_count; ++i) {
         engine(i,f,in,damage,starter>=0 && starter!=i);

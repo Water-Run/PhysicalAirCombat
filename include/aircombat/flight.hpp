@@ -17,7 +17,7 @@ enum class Weather { clear, scattered, overcast, squall };
 enum class Control { pilot, computer, remote };
 enum class End { flying, wreck, water, ejected, outside, invalid, shattered };
 enum class Intent { automatic, join, follow, patrol, observe, evade, return_home, land };
-enum class Weapon { none, gun, aim9l, aim9m, r60, r73, aim7, r27, pod, practice };
+enum class Weapon { none, gun, aim9l, aim9m, r60, r73, aim7, r27, pod, practice, aim9b, r3s, pl2 };
 enum class Rack { loaded, opening, departing, empty, damaged };
 enum class Seeker { safe, standby, preparing, searching, acquiring, tracking, lost };
 
@@ -28,10 +28,11 @@ struct Mission {
     double fuel=.75, hour=16.5;
     int runway=0, players=1, loadout=0;
     std::optional<std::array<Weapon,max_stations>> fit;
-    std::string opponent="MiG-29A", wingman="F-5E";
+    std::string opponent="MiG-29A", wingman="F-5A";
     unsigned seed=20;
     bool assist=true;
-    double initial_health=1.,life_hours=0.,service_life=8000.;
+    double initial_health=1.,life_hours=0.;
+    int wear_mode=0;
     int reliability=0,assist_level=2;
     double environment_rate=1.,pilot_tolerance=1.;
     double temperature_at(double seconds)const;
@@ -45,6 +46,8 @@ struct FlightEvent {
     double value=0;
     Geo point{};
     Weapon weapon=Weapon::none;
+    int sequence=0;
+    double fraction=0.;
 };
 
 struct Station {
@@ -62,10 +65,13 @@ struct Contact {
     Vec velocity;
     bool friendly=false, shared=false, visual=false;
     double signal=0, heat=0, age=0;
+    bool infrared=false;
 };
 
 struct Avionics {
     Mode mode=Mode::navigation;
+    bool irst=false;
+    double sensor_cooling=0.;
     bool radar=false, lock_request=false, locked=false, armed=false, trigger=false, cannon=false;
     int selected=-1, track=-1, gun_rounds=300, flares=24, chaff=30, rack=0;
     double scan=0, quality=0, seek_time=0, heat_signal=0, release_wait=0, gun_heat=0;
@@ -130,6 +136,26 @@ struct Immersion {
     int first=-1;
 };
 
+// Only the two flyable seats have an escape fit in the current assets.
+// Phase describes an observed transition. It is never a survival roll.
+enum class EscapePhase { seated, handle, clearing, riding, opening, canopy, landed, lost, jammed };
+struct EscapeBody {
+    Geo point{};
+    Vec velocity{};
+    bool resting=false;
+};
+struct Escape {
+    EscapePhase phase=EscapePhase::seated;
+    int presses=0,last_press=-500;
+    double handle=0.,time=0.,chair_time=0.,line=0.,inflation=0.,stability=0.;
+    double load=0.,peak=0.,touchdown=0.,opening_load=0.,injury=0.;
+    bool fitted=false,hood_lost=false,launched=false,separated=false,wet=false;
+    Vec initial_up{},axis{},right{},angles{};
+    EscapeBody hood{},seat{},person{};
+    Physiology crew{};
+    bool terminal()const{return phase==EscapePhase::landed||phase==EscapePhase::lost||phase==EscapePhase::jammed;}
+};
+
 struct AircraftSlot {
     int id,team;
     Control control;
@@ -152,6 +178,7 @@ struct AircraftSlot {
     double contact_energy=0.;
     std::array<double,part_count> contact_work{};
     std::array<bool,3> tank_torn{};
+    double impact_kj_kg=0.;
     double crush_joules=0.,worst_patch=0.;
     Vec impact_site{},impact_normal{},entry_velocity{};
     int impact_part=-1;
@@ -166,6 +193,8 @@ struct AircraftSlot {
     std::array<Physiology,3> additional_crew{};
     std::array<double,part_count> peak_load{};
     int crew_count=1;
+    Escape escape;
+    double hours_at_start=0.,condition_at_start=1.;
     double ambient=15.,prior_nz=1.,average_rate=0.;
     void update_gear(Actuators& controls);
     void update_wheels();
@@ -215,7 +244,13 @@ struct Effector {
     double grace=0;
     bool distracted=false;
     double motor=0., plume=0.;
+    // Exercise-only condition state. No manufacturer failure-rate table.
+    int fault=0,attached_to=-1,attachment=-1;
+    double reserve=1.,charge=1.;
+    Vec local{},axis{};
 };
+
+int exercise_fault(const Mission&,int serial,Weapon,double condition);
 
 struct Decoy {
     int owner;
@@ -242,7 +277,7 @@ public:
     void advance(unsigned steps);
     Mission mission;
     Terrain& ground;
-    int tick=0,serial=0;
+    int tick=0,serial=0,event_sequence=0;
     std::vector<std::unique_ptr<AircraftSlot>> slots;
     std::vector<FlightEvent> history;
     std::vector<Debris> debris;
@@ -259,7 +294,7 @@ public:
     void set_control(int id,Control mode);
     void fault(int id,int part,double severity,bool fire=false);
     void record(std::string name,const AircraftSlot&,int target=-1,int part=-1,double value=0,
-                Weapon weapon=Weapon::none,std::optional<Geo> point={});
+                Weapon weapon=Weapon::none,std::optional<Geo> point={},double fraction=0.);
     void assign(int id, Intent intent, double duration=20.);
     bool terrain_masked(Geo a,Geo b) const;
 private:
@@ -273,6 +308,8 @@ private:
     void scatter(AircraftSlot&);
     void update_wreckage();
     void separate(AircraftSlot&);
+    void trigger_escape(AircraftSlot&);
+    void advance_escape(AircraftSlot&);
     void sense(AircraftSlot&);
     void decide(AircraftSlot&);
     void avionics(AircraftSlot&);

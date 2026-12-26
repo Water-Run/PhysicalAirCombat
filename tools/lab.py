@@ -140,10 +140,16 @@ class Handler(BaseHTTPRequestHandler):
         self.respond((ROOT / "web" / name).read_bytes(), mime)
 
     def do_POST(self):
-        if not self.local() or self.path != "/frame" or self.headers.get_content_type() != "application/json":
-            return self.send_error(403)
+        allowed = self.local() and self.path == "/frame" and self.headers.get_content_type() == "application/json"
         try:
             length = int(self.headers.get("Content-Length", 0))
+            # WinSock can reset an HTTP connection closed with unread data,
+            # masking the rejection status. Discard a bounded, declared body
+            # without dispatching it. Large or streamed bodies are not read.
+            if not allowed or length > 1024:
+                if 0 < length <= 4096 and not self.headers.get("Transfer-Encoding"):
+                    self.rfile.read(length)
+                return self.send_error(403 if not allowed else 400)
             if not 1 <= length <= 1024:
                 raise ValueError("invalid length")
             frame = self.server.lab.frame(json.loads(self.rfile.read(length)))

@@ -46,6 +46,15 @@ if(NOT contents MATCHES "if .!strutConnected")
     contents "${contents}")
   file(WRITE "${leg_impl}" "${contents}")
 endif()
+# Upstream only clears compression inside its extended-gear branch. A leg
+# lost while carrying load must also lose WOW and cached force immediately.
+file(READ "${leg_impl}" contents)
+if(NOT contents MATCHES "aircombat separated contact")
+  string(REPLACE "if (isRetractable) gearPos = GetGearUnitPos();"
+    "if (isRetractable) gearPos = GetGearUnitPos();\n  if (!strutConnected || gearPos <= .99) { // aircombat separated contact\n    gearPos = 0.; WOW = lastWOW = false;\n    compressLength = compressSpeed = WheelSlip = StrutForce = 0.;\n    LMultiplier[ftRoll].value = LMultiplier[ftSide].value = LMultiplier[ftDynamic].value = 0.;\n  }"
+    contents "${contents}")
+  file(WRITE "${leg_impl}" "${contents}")
+endif()
 file(GLOB_RECURSE models "${base}/*.cpp" "${base}/*.cxx" "${base}/*.c")
 # Use the pinned upstream revision in the version string, not wall clock time.
 set(version_file "${base}/FGJSBBase.cpp")

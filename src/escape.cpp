@@ -1,0 +1,183 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/flight.hpp>
+#include <cmath>
+
+namespace aircombat {
+namespace {
+// Fitted gameplay parameters. The seat trajectory and line filling are
+// integrated, not an altitude success table or an operational escape guide.
+struct Fit {
+    double chair,pack,hood,rail_speed,sustain,stabilizer,canopy,lines;
+};
+Fit fit_for(const Airframe& spec){
+    if(spec.id=="MiG-29A")return {106.,91.,34.,16.1,8.7,1.19,45.,5.9};
+    if(spec.id=="J-7G")return {87.,88.,28.,14.9,7.4,.91,39.,5.2};
+    return {83.,89.,26.,14.4,6.4,.89,41.,5.6};
+}
+}
+void World::trigger_escape(AircraftSlot& a){
+    auto& e=a.escape;
+    if(e.phase!=EscapePhase::seated||!e.fitted||!a.alive()||a.structure.pilot().incapacitated)return;
+    if(tick==e.last_press)return;
+    if(tick-e.last_press>120)e.presses=0;
+    e.last_press=tick;
+    ++e.presses;
+    record("escape_handle",a,-1,Nose,e.presses);
+    if(e.presses>=3){
+        e.presses=0;
+        e.phase=EscapePhase::handle;
+        e.crew=a.structure.pilot();
+    }
+}
+
+void World::advance_escape(AircraftSlot& a){
+    auto& e=a.escape;
+    if(e.phase==EscapePhase::seated){
+        if(tick-e.last_press>120)e.presses=0;
+        return;
+    }
+    const auto fit=fit_for(a.spec);
+    const auto frame=a.frame();
+    const Vec spot=a.spec.eye+Vec{0.,-.37,.045};
+    const Vec omega{a.flight.q_rad_s,-a.flight.r_rad_s,-a.flight.p_rad_s};
+    auto at=[&](Vec point){return frame.world(point).added_to(a.geo());};
+    auto velocity=[&](Vec point){return a.velocity()+frame.world(omega.cross(point));};
+    auto environment=[&](const EscapeBody& b){
+        auto wind=wind_at(mission,b.point,time());
+        return Vec{a.initial.wind_east_mps+wind.east,wind.up,-a.initial.wind_north_mps-wind.north};
+    };
+    auto height=[&](Geo p){return ground.contains(p.lat,p.lon)?ground.surface(p.lat,p.lon):0.;};
+    auto move=[&](EscapeBody& body,double mass,double area,Vec extra,double margin){
+        if(body.resting)return 0.;
+        const auto relative=body.velocity-environment(body);
+        const double rho=1.225*std::exp(-std::max(0.,body.point.alt)/8850.);
+        const double drag=.5*rho*area*relative.length()/mass;
+        // Implicit quadratic drag cannot reverse a fast opening canopy.
+        const Vec acceleration=extra-relative*(drag/(1.+drag*fixed_dt));
+        body.velocity+=(acceleration-Vec{0.,gravity,0.})*fixed_dt;
+        body.point=(body.velocity*fixed_dt).added_to(body.point);
+        const double floor=height(body.point)+margin;
+        if(body.point.alt<=floor){
+            body.point.alt=floor;
+            body.resting=true;
+        }
+        return acceleration.length()/gravity;
+    };
+    auto separate=[&](double mass,Vec where,Vec impulse,Vec half){
+        if(!a.structure.release_equipment(Nose,mass))return false;
+        a.dynamics.shed(mass,where,half);
+        a.dynamics.impulse(where,-impulse*mass);
+        a.flight.mass_kg=std::max(1.,a.flight.mass_kg-mass);
+        return true;
+    };
+    if(e.hood_lost && !e.hood.resting)
+        move(e.hood,fit.hood,.87+.45*std::sin(e.time*6.2),{},.21);
+    if(e.separated && !e.seat.resting)move(e.seat,fit.chair,.77,{},.4);
+    if(e.terminal())return;
+    e.time+=fixed_dt;
+    if(!e.launched && (!a.alive()||a.structure.part(Nose).detached)){
+        e.phase=EscapePhase::lost;
+        record("crew_lost",a,-1,Nose);
+        return;
+    }
+    if(e.phase==EscapePhase::handle){
+        const double quality=a.structure.section_health(Nose);
+        e.handle=saturate(e.handle+fixed_dt*12.);
+        if(e.handle<1.)return;
+        Vec impulse{0.,10.1*std::sqrt(quality),3.03};
+        const Vec pivot=a.spec.eye+Vec{0.,.142,.061};
+        if(quality<.115 || !separate(fit.hood,pivot,impulse,{.397,.183,.942})){
+            e.phase=EscapePhase::jammed;
+            record("seat_failed",a,-1,Nose);
+            return;
+        }
+        e.hood_lost=true;
+        e.angles={a.flight.roll_deg,a.flight.pitch_deg,a.flight.heading_deg};
+        e.hood.point=at(pivot);
+        e.hood.velocity=velocity(pivot)+frame.world(impulse);
+        e.phase=EscapePhase::clearing;
+        record("canopy_release",a,-1,Nose,fit.hood);
+    }else if(e.phase==EscapePhase::clearing){
+        const Vec gap=frame.body(Vec::between(at(spot),e.hood.point));
+        if(gap.y<1.62 && std::abs(gap.z)<1.4 && std::abs(gap.x)<.89){
+            if(e.hood.resting || e.time>1.){
+                e.phase=EscapePhase::jammed;
+                record("seat_failed",a,-1,Nose);
+            }
+            return;
+        }
+        const double quality=a.structure.section_health(Nose);
+        const Vec impulse=Vec{0.,.988,.153}.normalized()*(fit.rail_speed*std::sqrt(quality));
+        if(quality<.21 || !separate(fit.chair+fit.pack,spot,impulse,{.26,.61,.254})){
+            e.phase=EscapePhase::jammed;
+            record("seat_failed",a,-1,Nose);return;
+        }
+        e.axis=e.initial_up=frame.world(impulse).normalized();
+        e.right=frame.right;
+        e.seat.point=at(spot);
+        e.seat.velocity=velocity(spot)+frame.world(impulse);
+        e.person=e.seat;
+        e.launched=true;e.phase=EscapePhase::riding;
+        a.input={};a.task.autopilot=false;
+        a.avionics.power_down();
+        record("eject",a,-1,Nose,fit.chair+fit.pack);
+    }else if(e.launched){
+        e.chair_time+=fixed_dt;
+        const auto air=e.person.velocity-environment(e.person);
+        const double speed=air.length();
+        const double density=1.225*std::exp(-std::max(0.,e.person.point.alt)/8850.);
+        const double q=.5*density*speed*speed;
+        const double clearance=e.person.point.alt-height(e.person.point);
+        if(!e.separated){
+            // Stabilization is continuous, with less authority in thin air.
+            const double alignment=saturate((.6+.009*speed)*density/1.225);
+            Vec righting=Vec{0.,1.,0.}-e.axis*e.axis.y;
+            if(e.axis.y<-.975)righting+=e.right*.18;
+            e.axis=(e.axis+righting*(fixed_dt*alignment*3.2)).normalized();
+            const double lift=fit.sustain*std::max(0.,1.-e.chair_time/.22)*2./.22;
+            e.stability=saturate(e.stability+fixed_dt*(1.71+speed*.006)*(.88+.12*e.axis.y));
+            const double area=.486+fit.stabilizer*e.stability;
+            e.load=move(e.seat,fit.chair+fit.pack,area,e.axis*lift,.58);
+            e.person=e.seat;
+            if(!e.seat.resting && e.stability>.73 && lift<=0. && (q<6400. || clearance<53.) && e.person.point.alt<7200.){
+                e.separated=true;
+                e.person.velocity+=e.axis*1.4;
+                e.seat.velocity-=e.axis*(1.4*fit.pack/fit.chair);
+                e.phase=EscapePhase::opening;
+                record("seat_release",a,-1,Nose,q,Weapon::none,e.person.point);
+            }
+        }else{
+            e.line=std::min(fit.lines,e.line+fixed_dt*(8.3+speed));
+            if(e.line>=fit.lines){
+                // Reefing and the finite line extension limit the area that
+                // can bear load before the suspended mass slows down.
+                const double limit=std::sqrt(8.2*fit.pack*gravity/std::max(1.,q*fit.canopy));
+                const double fill=std::clamp((5.6+speed)*density/1.225,2.,38.);
+                e.inflation=saturate(std::min(limit,e.inflation+fixed_dt*fill/15.));
+                if(e.phase==EscapePhase::opening && e.inflation>=.96){
+                    e.phase=EscapePhase::canopy;
+                    record("parachute",a,-1,Nose,clearance,Weapon::none,e.person.point);
+                }
+            }
+            const double area=.545+fit.canopy*e.inflation*e.inflation;
+            e.load=move(e.person,fit.pack,area,{},.88);
+            e.opening_load=std::max(e.opening_load,e.load);
+        }
+        e.peak=std::max(e.peak,e.load);
+        e.crew.update(e.load);
+        const double excess=std::max(0.,e.load-13.);
+        e.injury+=fixed_dt*excess*excess*.014;
+        if(e.person.resting){
+            const auto v=e.person.velocity;
+            e.touchdown=std::sqrt(v.y*v.y+.19*(v.x*v.x+v.z*v.z));
+            e.wet=height(e.person.point)<=0.;
+            const double impact=.5*fit.pack*e.touchdown*e.touchdown;
+            const double absorption=fit.pack*gravity*(e.wet?7.4:5.2)*std::max(.0,1.-e.injury);
+            const bool survived=e.separated && impact<absorption;
+            e.phase=survived?EscapePhase::landed:EscapePhase::lost;
+            e.person.velocity={};
+            record(survived?"crew_safe":"crew_lost",a,-1,Nose,e.touchdown,Weapon::none,e.person.point);
+        }
+    }
+}
+} // namespace aircombat

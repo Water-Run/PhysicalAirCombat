@@ -28,7 +28,11 @@ void World::sense(AircraftSlot& actor) {
     // A contact persists briefly, with its old position and timestamp. Never
     // refresh a masked track from the game entity's actual movement.
     for(auto& c:v.contacts)c.age+=.1;
-    const bool radar=v.radar && actor.systems.state().powered && actor.structure.part(Nose).integrity()>.28;
+    const auto& equipment=actor.structure.effects();
+    const bool powered=actor.systems.state().powered && actor.structure.section_health(Nose)>.28;
+    const bool radar=v.radar && powered && equipment.radar_health>.16;
+    const auto* window=v.irst?installation(actor.model(),"irst"):nullptr;
+    const bool thermal_eye=window && powered && v.sensor_cooling>.36 && equipment.infrared_health>.2;
     const Geo eye=actor.geo();
     for(const auto& object:slots) {
         const auto& other=*object;
@@ -48,8 +52,8 @@ void World::sense(AircraftSlot& actor) {
         const double profile=other.model()=="F-117A"?.48+.52*std::pow(std::abs(std::sin(3*aspect)),4):breadth;
         const double strength=std::sqrt(size*profile*finish);
         const double envelope=v.mode==Mode::vertical?17.:v.mode==Mode::boresight?12.:65.;
-        const bool detected=radar && offset<envelope && range<47000.*strength;
-        if(!(visual||detected) || terrain_masked(eye,other.geo()))continue;
+        const bool detected=radar && offset<envelope && range<47000.*strength*equipment.radar_health;
+        if(!visual && !detected && !thermal_eye)continue;
         double thermal=.035;
         for(int e=0;e<other.spec.engine_count;++e) {
             const auto& power=other.flight.engines[e];
@@ -58,8 +62,19 @@ void World::sense(AircraftSlot& actor) {
         }
         const double aspectHeat=.35+.65*std::max(0.,std::cos(aspect));
         const double heat=std::min(1.5,thermal)*vis*aspectHeat;
+        // The fitted search window observes scene radiance separately from
+        // the radar and the pilot. These are relative game display units.
+        bool infrared=false;
+        if(thermal_eye){
+            const auto head=actor.frame().world(actor.structure.material_point(Nose,window->center)).added_to(eye);
+            const Vec ray=actor.frame().body(Vec::between(head,other.geo()).normalized());
+            const double radiance=heat*v.sensor_cooling*equipment.infrared_health*size/
+                (1.+std::pow(range/6000.,2.));
+            infrared=ray.z<-.61 && ray.y>-.18 && radiance>.129 && !terrain_masked(head,other.geo());
+        }
+        if(!infrared && (!(visual||detected) || terrain_masked(eye,other.geo())))continue;
         const Contact report{other.id,other.geo(),other.velocity(),actor.team==other.team,false,visual,
-                           detected?strength:0.,heat,0.};
+                           detected?strength:0.,heat,0.,infrared};
         auto track=std::find_if(v.contacts.begin(),v.contacts.end(),[&](const Contact& c){return c.id==other.id;});
         if (track==v.contacts.end())v.contacts.push_back(report);
         else *track=report;
@@ -73,7 +88,7 @@ void World::sense(AircraftSlot& actor) {
             if(c.friendly || c.shared || c.age>.21 || c.id==actor.id)continue;
             auto track=std::find_if(v.contacts.begin(),v.contacts.end(),[&](const Contact& d){return c.id==d.id;});
             if(track!=v.contacts.end() && track->age<.51) continue;
-            c.age+=.5; c.shared=true;c.visual=false;c.heat=0;c.signal=0;
+            c.age+=.5; c.shared=true;c.visual=false;c.infrared=false;c.heat=0;c.signal=0;
             if(track==v.contacts.end())v.contacts.push_back(c);else *track=c;
         }
     }

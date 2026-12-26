@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
-import {batch,box,bulb,foil,group,hoop,lerp,line,loft,quad,rod,station,surface,mesh,
+import {batch,box,bulb,disc,ring,foil,group,hoop,lerp,line,loft,quad,rod,station,surface,mesh,
         type Station,type Rib,type V} from "./geometry";
 import {hull,smoothLoft} from "./sections";
 import {canopy} from "./canopy";
@@ -8,6 +8,7 @@ import fleet from "../../data/fleet.json";
 import plans from "../../data/planforms.json";
 import {Paints, type AircraftId,type Livery} from "./livery";
 import {jetPipe,landingGear,parked,stores,type Animate,type JetPose} from "./mechanics";
+import installations from "../../data/installations.json";
 import profiles from "../../data/aircraft.json";
 
 // Right / up / aft in metres from the reference CG. The exterior and
@@ -426,6 +427,66 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId){
   }
 }
 
+// The same installation coordinates are compiled into the simulation.
+// Dimensions and individual equipment housings are approximations.
+function equipment(parts:T.Group[],p:Paints,id:AircraftId) {
+  const fit=installations[id as keyof typeof installations];
+  if(!fit)return;
+  for(const row of fit) {
+    const [key,carrier,position,size]=row as [string,number,V,V];
+    const [w,h,d]=size;
+    const unit=group(parts[carrier],key,position);
+    unit.userData.internals=true;
+    if(key==="radar"){
+      const r=Math.min(w,h)*.945;
+      const plate=group(unit,"antenna",[0,0,-d*.53]);
+      rod(plate,p.darkMetal,[0,0,0],[0,0,.046],r,r,36);
+      rod(plate,p.heat,[0,0,-.013],[0,0,0],r*.968,r*.968,36);
+      for(let j=-7;j<=7;j++){
+        const y=r*j/8,x=Math.sqrt(r*r*.926-y*y);
+        rod(plate,p.steel,[-x,y,-.016],[x,y,-.016],.004,.004,6);
+      }
+      for(const side of [-1,1]){
+        rod(unit,p.frame,[side*r*.87,0,-d*.45],[side*r*.61,0,d*.4],.029,.046);
+        rod(unit,p.chrome,[0,0,-d*.48],[side*r,0,-d*.48],.029);
+      }
+      box(unit,p.seat,[0,0,.58*d],[1.21*w,1.37*h,.83*d],.032);
+    }else if(key==="irst"){
+      const optic=group(unit,"tracking head");
+      bulb(optic,p.frame,[0,0,0],[w,h,d*.74]);
+      rod(optic,p.black,[0,0,-.047],[0,0,-.172],w*.68,w*.52,24);
+      disc(optic,p.chrome,[0,0,-.173],w*.419).rotation.y=Math.PI;
+      rod(unit,p.steel,[-w,0,0],[w,0,0],.021);
+    }else if(key.startsWith("tank")){
+      box(unit,p.harness,[0,0,0],[w*1.98,h*1.91,d*1.985],Math.min(h*.52,.069));
+      for(let j=-2;j<3;++j)
+        box(unit,p.frame,[0,0,d*j*.393],[2*w,1.98*h,.018],.006);
+      const sign=Math.sign(position[0]);
+      const pickup:V=[-w*.53*sign,-h*.91,d*.018];
+      rod(unit,p.darkMetal,pickup,[pickup[0],0,pickup[2]],.052);
+      line(unit,p.chrome,[pickup,[pickup[0],0,-d*.64],[-sign*w*1.13,0,-d*.7]],.013,6,4);
+    }else if(key.startsWith("hydraulic")){
+      rod(unit,p.steel,[0,0,-d],[0,0,d*.66],h*.86,h*.86);
+      for(const side of [-1,1]){
+        const x=w*.53*side;
+        line(unit,side<0?p.heat:p.chrome,[[x,0,-d],[x,0,d*.83],[0,0,d],[0,0,d*.56]],.011,7,4);
+        for(const z of [-.65,0,.66])rod(unit,p.frame,[-w*.7,0,d*z],[w*.7,0,d*z],.014);
+      }
+    }else if(key.startsWith("generator")){
+      rod(unit,p.frame,[0,0,-d],[0,0,d],h*.8,h*.8,22);
+      for(let j=-2;j<=2;++j)ring(unit,p.chrome,[0,0,d*j*.39],h*.807,.009,18);
+      rod(unit,p.steel,[0,0,d],[0,0,d+.085],.039);
+    }else{
+      box(unit,key==="battery"?p.darkMetal:p.seat,[0,0,0],[2*w,2*h,2*d],.016);
+      for(const side of [-1,1]){
+        const x=w*.57*side;
+        rod(unit,side<0?p.black:p.red,[x,h*.87,-d*.6],[x,h+.029,-d*.6],.027);
+        line(unit,side<0?p.black:p.red,[[x,h+.022,-d*.6],[x,h+.044,d*.67],[x*.41,h*.8,d*1.18]],.009);
+      }
+    }
+  }
+}
+
 export class Jet {
   readonly root=new T.Group();
   readonly parts:T.Group[];
@@ -475,6 +536,7 @@ export class Jet {
       anim.push(s=>{airbrake.rotation.x=side*(.073-s.speedBrake*.935);});
     }
     exposedStructure(parts,p,id);
+    equipment(parts,p,id);
     batch(this.root);
     this.pose(parked());
   }

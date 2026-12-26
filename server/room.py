@@ -18,7 +18,7 @@ ROLES = ("pilot", "agent", "watch", "brain", "director")
 BUTTONS = frozenset(("power", "start", "engine1", "engine2", "parking", "gear", "flaps",
     "trim", "roll_trim", "yaw_trim", "vent", "cursor_x", "cursor_y", "airbrake", "assist", "split", "radar", "arm", "lock", "mode", "next_weapon",
     "next_track", "look_az", "look_el", "level", "extinguish", "center", "eject", "canopy",
-    "flare", "chaff", "home", "waypoint", "jettison", "silence", "lamp_test"))
+    "flare", "chaff", "home", "waypoint", "jettison", "silence", "lamp_test", "irst", "nav_lights", "landing_lights", "taxi_lights", "panel_lights"))
 AXES = frozenset(("throttle","yaw","brake","brake_left","brake_right","split","pose","pitch","roll","trigger","center","runup","cannon","source"))
 INTENTS = ("auto", "join", "follow", "patrol", "observe", "evade", "return", "land")
 

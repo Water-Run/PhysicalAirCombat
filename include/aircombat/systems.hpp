@@ -13,6 +13,9 @@ enum class GearLock { none, wheels, speed, pressure, broken };
 struct DamageEffects {
     AeroCondition aero{};
     std::array<double,max_engines> engine_health{1,1,1,1,1,1,1,1,1,1};
+    std::array<double,3> fuel_path{1,1,1};
+    std::array<double,2> generator_health{1,1};
+    double distribution=1.,battery_health=1.,radar_health=1.,infrared_health=1.;
     std::array<double,2> hydro_health{1,1};
     std::array<double,3> leak_kg_s{};
     bool bus_short = false, gear_fault = false;
@@ -29,6 +32,7 @@ struct Commands {
     std::array<double,2> pedal{};
     bool runup = false;
     bool ventilation = true;
+    bool radar_load=false,light_load=false,infrared_load=false;
     std::array<double,2> stores_kg{};
     // A split throttle reduces one engine without moving the main lever.
     double split = 0;
@@ -41,7 +45,17 @@ struct Powerplant {
     double augmentation = 0;
 };
 
+struct TankFeed {
+    Vec apparent{0.,-1.,0.};
+    double last_kg=-1.,collector=0.,wet=0.,pressure=0.;
+    std::array<double,2> ports{};
+    bool open=false;
+};
 struct SystemsState {
+    std::array<TankFeed,3> tanks{};
+    std::array<double,max_engines> feed{};
+    std::array<double,2> generator_load{};
+    double bus_current=0.;
     Actuators controls{};
     std::array<Powerplant,max_engines> engines{};
     std::array<double,2> hydraulic{};
@@ -65,9 +79,11 @@ public:
     void retire(){state_=SystemsState{};state_.charge=0.;state_.controls.gear=0.;}
 
 private:
+    void fuel_network(const FlightState&,const Commands&,const DamageEffects&);
     void engine(int index, const FlightState&, const Commands&, const DamageEffects&, bool starter_busy);
     void surfaces(const FlightState&, const Commands&, const DamageEffects&);
     const Airframe& spec_;
+    std::array<const Installation*,3> fit_{};
     SystemsState state_;
     double pitch_integral_ = 0;
     double rudder_compensation_ = 0;

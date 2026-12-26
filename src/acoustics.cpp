@@ -411,7 +411,7 @@ struct Scene::Impl {
         const bool hybrid=a.model=="B-36J";
         const bool prop=a.model=="Tu-95MS" || a.model=="C-130H" || a.model=="SH-5";
         const bool heavy=a.model.starts_with("B7") || a.model.starts_with("A3");
-        const double family=a.model=="MiG-29A"?.914:a.model=="F-5E"?1.187:
+        const double family=a.model=="MiG-29A"?.914:a.model=="F-5A"?1.214:a.model=="F-5E"?1.187:
             a.model.starts_with("Su-")?.872:heavy?.756:hybrid?.81:1.;
         for(int i=0;i<s.count;++i){
             const auto& e=s.engine[i];

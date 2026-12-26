@@ -162,6 +162,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
         if(n.inv_mass!=0)n.inv_mass=1./n.mass;
     }
     for(int i=0;i<part_count;++i)baseline_mass_[i]=parts_[i].mass;
+    outfit();
 }
 
 double Structure::section_health(int id) const{
@@ -200,7 +201,16 @@ void Structure::age(double condition,double consumed,unsigned seed){
         link.strength*=std::sqrt(strength_left)*std::max(.12,1.-cycles*scatter*.81);
     }
     awake_=std::max(awake_,4);
+    recover_shape();
     refresh();
+}
+
+bool Structure::release_equipment(int id,double kg){
+    const auto& carrier=parts_.at(id);
+    if(!carrier.active||carrier.detached||kg<=0.||carrier.mass<kg+1.)return false;
+    remass(id,carrier.mass-kg);
+    baseline_mass_[id]=std::max(1.,baseline_mass_[id]-kg);
+    return true;
 }
 
 void Structure::retire(){
@@ -237,7 +247,7 @@ void Structure::station(int index,double kg){
     if(p.detached)return;
     if(!p.active){
         if(kg<=0.)return;
-        const bool tip=(index==2 || index==3) && (spec_.id=="F-20" || spec_.id=="F-5E");
+        const bool tip=(index==2 || index==3) && (spec_.id=="F-20" || spec_.id=="F-5A" || spec_.id=="F-5E");
         const double hardware=tip?13.7:index<2?32.8:21.6;
         const Vec position=spec_.stations[index]+Vec{tip?(index%2?-.086:.086):0.,tip?0.:.157,.011};
         const int base=std::abs(position.x)<spec_.plan.ribs[spec_.plan.division].span?RootL:WingL;
@@ -288,6 +298,7 @@ void Structure::module(int id,int parent,Vec center,Vec half) {
             }
         }
     }
+    solid_elements(id);
     if(parent<0)return;
     // At each inboard attachment, connect three non-collinear neighbours.
     // Their independent plastic elongation permits twisting before release.
@@ -401,6 +412,7 @@ void Structure::strike(int part,Vec point,Vec impulse,double radius) {
        !std::isfinite(radius) || radius<=0.)throw std::invalid_argument("Invalid impact");
     auto& section=parts_[part];
     if (!section.active || section.detached)return;
+    damage_equipment(part,point,radius,.5*impulse.squared()/std::max(1.,section.mass));
     std::array<double,cell_nodes> weights{};
     double sum=0.;
     for(int i=0;i<cell_nodes;++i){
@@ -520,6 +532,29 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
         loads[engine_part(i)]-=rates*unit.mass;
     }
     for(int i=0;i<3;++i)loads[NoseGear+i].y=f.wheels[i].load_n;
+    // Signed lateral aerodynamic reaction at each fin. Flow seen at the
+    // tail includes rotational velocity; reversing the rudder while still
+    // yawing can add to existing sideslip. Feed actual hinge deflection.
+    for(int i=0;i<(spec_.twin_fin?2:1);++i){
+        auto& fin=parts_[FinL+i];
+        if(fin.detached)continue;
+        const auto velocity=omega.cross(fin.center);
+        const double beta=f.beta_deg*radians+std::atan2(velocity.x,std::max(1.,f.tas_mps));
+        const double deflection=lifting_[i].rudder.angle;
+        const double area=spec_.area_m2/(spec_.twin_fin?2.:1.);
+        // Match the small-angle side-force derivatives from aircraft.py.
+        // The local tail sees the rate term in beta already.
+        const double coefficient=.201*std::tanh((.62*beta+.147*deflection/.417)/.201);
+        const double force=-f.qbar_pa*area*coefficient*(1.-missing(FinL+i));
+        loads[FinL+i].x+=force;
+        const double lever=std::max(.1,fin.half.y);
+        const double bending=std::abs(force)*lever;
+        const double design=(spec_.dry_mass+.75*spec_.fuel_capacity_kg)*gravity*
+            std::clamp(.14*spec_.limit_g,.62,1.48)*lever/(spec_.twin_fin?2.:1.);
+        const double excess=std::max(0.,bending/std::max(1.,design)-1.);
+        fatigue_load_[FinL+i]=std::max(fatigue_load_[FinL+i],excess);
+    }
+    for(int id=0;id<part_count;++id)parts_[id].applied_load=loads[id];
     for(auto& n:nodes_) {
         n.force=loads[n.part]/cell_nodes;
         if(pylon(n.part)){
@@ -602,6 +637,7 @@ void Structure::solve() {
             n.pos+=n.velocity*h;
         }
         for(auto& c:links_){c.accumulated=0;c.shear={};}
+        for(auto& solid:solids_)solid.lambda=0.;
         for(int pass=0;pass<iterations;++pass) {
             // Alternate order to avoid a permanent directional solver bias.
             const bool reverse=pass%2!=0;
@@ -627,6 +663,7 @@ void Structure::solve() {
                 a.pos+=correction*a.inv_mass;
                 b.pos-=correction*b.inv_mass;
             }
+            if(pass+1==iterations || (awake_ && pass%3==1))volume_projection(inv_h2);
         }
         for(auto& c:links_) {
             if(c.broken || parts_[c.part].detached)continue;
@@ -637,6 +674,8 @@ void Structure::solve() {
             const double compression=c.accumulated>0?.81:1.;
             const double level=force/(capacity*compression);
             cell.stress=std::max(cell.stress,level);
+            const double sign=c.accumulated+.68*(c.shear.x+c.shear.y+c.shear.z);
+            count_cycle(c,std::copysign(level,-sign));
             const double overload=fatigue_load_[c.part];
             c.fatigue+=h*(overload*overload*(c.joint?1.57:.98)+cell.fire*.098+
                          std::max(0.,level-.624)*.036);
@@ -750,6 +789,21 @@ void Structure::field(float* buffer,const FlightState& f)const{
         if(engine(id))for(int i=0;i<spec_.engine_count;++i)
             if(id==engine_part(i))heat=std::max(heat,saturate((f.engines[i].egt_c-15.)/830.));
         set(2,id,{p.stress,p.fatigue,missing(id)},heat);
+        const auto& grid=volumes_[id];
+        // Four transverse samples packed in four nibbles of an exactly
+        // representable float. Leaves the existing 64x64 stream unchanged.
+        if(grid.changed)for(int slice=0;slice<12;++slice){
+            auto dest=buffer+4*(id*surface_width+52+slice);
+            for(int b=0;b<4;++b){
+                unsigned bits=0;
+                for(int c=0;c<4;++c){
+                    const auto f=grid.strain[MaterialGrid::index(slice,b,c)];
+                    const unsigned damage=f>=1.f?15u:static_cast<unsigned>(14.*f);
+                    bits|=damage<<(4*c);
+                }
+                dest[b]=static_cast<float>(bits);
+            }
+        }
         for(int j=0;j<cell_nodes;++j){
             const auto& n=nodes_[begin_[id]+j];
             set(3+j,id,n.pos-n.base,n.force.length());
@@ -775,7 +829,6 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
     const double g_ratio=f.wow?0.:std::max(f.nz/spec_.limit_g,-f.nz/(spec_.limit_g*.436));
     const double over=std::max(0.,g_ratio-1.);
     g_wear_=saturate(g_wear_+fixed_dt*over*over*.77);
-    negative_time_=f.nz< -1.2?negative_time_+fixed_dt:std::max(0.,negative_time_-fixed_dt*.77);
     for(int i=0;i<spec_.engine_count;++i) {
         auto& motor=parts_[engine_part(i)];
         if(!motor.active || motor.detached)continue;
@@ -787,6 +840,7 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
     }
     load(f,flex);
     solve();
+    age_equipment(f);
     refresh();
 }
 
@@ -803,7 +857,7 @@ void Structure::residual(const FlightState& f,const SystemsState& sys){
 }
 
 void Structure::refresh() {
-    auto health=[this](int i) {return parts_[i].integrity();};
+    auto health=[this](int i) {return section_health(i);};
     const auto wings=wing_integrity();
     const double tail=health(Tail)*(.5*health(StabL)+.5*health(StabR));
     const double fin=health(Tail)*(parts_[FinR].active?.5*(health(FinL)+health(FinR)):health(FinL));
@@ -821,7 +875,6 @@ void Structure::refresh() {
         // Fractional fatigue at the mounting bolts need not reduce engine
         // performance. Flow-path distortion begins after an elastic margin.
         effects_.engine_health[i]=saturate(1.-std::max(0.,1.-health(engine_part(i))-.003)/.997-.38*g_wear_);
-        if(negative_time_>6.)effects_.engine_health[i]=0;
     }
     for(int i=0;i<2;++i) {
         effects_.hydro_health[i]=saturate(1.33*health(RootL+i)-.33-.71*g_wear_);
@@ -830,6 +883,7 @@ void Structure::refresh() {
     effects_.leak_kg_s[2]=5.8*saturate(.79-health(Keel));
     effects_.bus_short=health(Keel)<.32 || health(Nose)<.11;
     effects_.gear_fault=health(NoseGear)<.42 || health(GearL)<.42 || health(GearR)<.42;
+    route_equipment();
     // Actual locks are at the affected bearings in Hinge::drive. Do not
     // introduce a second artificial stick offset on the undamaged side.
 }
@@ -850,7 +904,7 @@ bool Structure::lost() const {
            (parts_[RootL].detached && parts_[RootR].detached);
 }
 std::array<double,2> Structure::wing_integrity() const {
-    return {parts_[RootL].integrity()*(.526+.474*parts_[WingL].integrity()),
-            parts_[RootR].integrity()*(.526+.474*parts_[WingR].integrity())};
+    return {section_health(RootL)*(.526+.474*section_health(WingL)),
+            section_health(RootR)*(.526+.474*section_health(WingR))};
 }
 } // namespace aircombat

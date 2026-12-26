@@ -6,12 +6,15 @@
 
 namespace aircombat {
 namespace {
+bool early(Weapon w){return w==Weapon::aim9b || w==Weapon::r3s || w==Weapon::pl2;}
 bool infrared(Weapon type){
-    return type==Weapon::aim9l || type==Weapon::aim9m || type==Weapon::r60 || type==Weapon::r73;
+    return early(type) || type==Weapon::aim9l || type==Weapon::aim9m || type==Weapon::r60 || type==Weapon::r73;
 }
 bool radio(Weapon type){return type==Weapon::aim7 || type==Weapon::r27;}
 double store_mass(Weapon w){
     switch(w){
+    case Weapon::aim9b:return 70.;
+    case Weapon::r3s:case Weapon::pl2:return 75.;
     case Weapon::aim9l: case Weapon::aim9m:return 86.;
     case Weapon::r60:return 45.;
     case Weapon::r73:return 102.;
@@ -59,12 +62,29 @@ void Avionics::cycle_track(){
     locked=false;quality=0;
 }
 double Avionics::weight_of(Weapon w){return store_mass(w);}
+// Reproducible training lots: condition and the selected reliability mode
+// govern the exercise. Variants have separate sample streams, without an
+// invented country multiplier or an assertion about real production quality.
+int exercise_fault(const Mission& m,int serial,Weapon type,double condition){
+    if(!m.reliability || type==Weapon::none || type==Weapon::gun)return 0;
+    unsigned state=m.seed*1664525u+unsigned(serial)*1103515245u+unsigned(type)*2246822519u;
+    auto draw=[&](){state=state*1664525u+1013904223u;return double(state>>8)/16777216.;};
+    const double lot=.62+draw()*.76;
+    const double mode[]={0.,.022,.145,.57};
+    const double risk=saturate(mode[std::clamp(m.reliability,0,3)]*lot*(early(type)?1.8:.54)*(2.-saturate(condition)));
+    if(draw()>risk)return 0;
+    if(type==Weapon::practice)return 3;
+    return 1+int(3.*draw());
+}
 bool Avionics::accepts(const Airframe& a,int k,Weapon w){
     if(k<0 || k>=max_stations)return false;
     if(w==Weapon::none)return true;
     // Only game components with a matching rail are offered. Index order
     // remains compatible with old four-station scenarios and telemetry.
     const bool mig=a.id=="MiG-29A";
+    if(a.id=="F-5A")return (k==2||k==3)&&w==Weapon::aim9b;
+    if(a.id=="MiG-21bis")return k<2 && w==Weapon::r3s;
+    if(a.id=="J-8I")return k<2 && w==Weapon::pl2;
     const bool tiger=a.id=="F-20" || a.id=="F-5E";
     const bool eagle=a.id=="F-15C";
     if(!mig&&!tiger&&!eagle)return false;
@@ -86,7 +106,10 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
         Weapon w=Weapon::none;
         if(m.fit && a.id==m.aircraft)w=(*m.fit)[k];
         else if(m.loadout!=3){
-            if(k<2){
+            if(a.id=="F-5A")w=Weapon::aim9b;
+            else if(a.id=="MiG-21bis")w=Weapon::r3s;
+            else if(a.id=="J-8I")w=Weapon::pl2;
+            else if(k<2){
                 if(preset_ground)w=k==0?Weapon::practice:Weapon::pod;
                 else if(m.loadout==1 || a.id=="F-5E")w=mig?Weapon::r60:Weapon::aim9l;
                 else w=mig?Weapon::r27:Weapon::aim7;
@@ -177,7 +200,9 @@ void World::avionics(AircraftSlot& a) {
         // Dimensionless contrast curves for the game's thermal display.
         // These are relative play profiles, not measured detector data.
         const double contrast=saturate(contact->heat-background);
-        const double heat=w==Weapon::r60?contrast*.81:w==Weapon::aim9l?contrast*.92:contrast;
+        // First-generation exhibition profiles share a low contrast
+        // sensitivity in the game's synthetic temperature display.
+        const double heat=early(w)?saturate(contrast-.15)*.68:w==Weapon::r60?contrast*.81:w==Weapon::aim9l?contrast*.92:contrast;
         v.heat_signal=towards(v.heat_signal,heat,1.92);
         const double look=v.mode==Mode::boresight?20.:v.mode==Mode::vertical?27.:v.mode==Mode::helmet?63.:58.;
         const double ray=saturate(1.-angle/(look*1.3));
@@ -225,7 +250,11 @@ void World::avionics(AircraftSlot& a) {
                 const Vec separation=type==Weapon::practice?Vec{0,-3.,0.}:Vec{0,-1.4,-6.};
                 const int target=(type==Weapon::practice||type==Weapon::pod)?-1:v.selected;
                 objects.push_back({++serial,a.id,target,type,pos,a.velocity()+frame.world(separation)});
+                auto& token=objects.back();
+                token.fault=exercise_fault(mission,token.serial,type,a.structure.section_health(Pylon0+i));
+                if(token.fault==1){token.target=-1;token.charge=0.;}
                 record("release",a,target,i,0.,type,pos);
+                if(token.fault==1||token.fault==2)record(token.fault==1?"power_loss":"motor_loss",a,target,i,0.,type,pos);
                 if(i==v.rack)v.cycle_weapon();
             }
         } else if(station.state==Rack::departing) {
@@ -268,6 +297,15 @@ void World::update_objects(){
     std::erase_if(decoys,[](const Decoy& d){return d.age>(d.hot?3.1:5.5);});
     for(auto& shot:objects) {
         auto& source=at(shot.owner);
+        if(shot.attached_to>=0){
+            const auto& carrier=at(shot.attached_to);
+            if(carrier.end==End::shattered || carrier.structure.part(shot.attachment).detached){
+                shot.age=-1.;continue;
+            }
+            shot.pos=carrier.frame().world(carrier.structure.material_point(shot.attachment,shot.local)).added_to(carrier.geo());
+            shot.vel=carrier.velocity();
+            continue;
+        }
         const Geo prior=shot.pos;
         const bool seek=infrared(shot.type)||radio(shot.type);
         shot.age+=fixed_dt;
@@ -280,8 +318,14 @@ void World::update_objects(){
             const bool long_body=radio(shot.type);
             const double length=long_body?6.7:shot.type==Weapon::pod?1.12:3.28;
             const double fade=saturate((length-t)/.25);
-            shot.motor=fade*(long_body && t>2.2?.48:1.);
+            shot.motor=shot.fault==2?0.:fade*(long_body && t>2.2?.48:1.);
             shot.plume=shot.motor*(shot.type==Weapon::aim9m?.076:shot.type==Weapon::r73?.48:.87);
+        }
+        if(seek || shot.type==Weapon::pod){
+            shot.reserve=saturate(shot.reserve-fixed_dt*shot.motor/(early(shot.type)?2.89:radio(shot.type)?5.94:3.22));
+            shot.charge=saturate(shot.charge-fixed_dt*(early(shot.type)?.098:.027));
+            if(shot.charge<=0.)shot.target=-1;
+            if(shot.reserve<=0. || shot.fault==2)shot.plume=shot.motor=0.;
         }
         if(seek && shot.age>.19) {
             Vec line=shot.vel.normalized();
@@ -324,7 +368,7 @@ void World::update_objects(){
             shot.vel.y-=fixed_dt*gravity*(1.-shot.motor);
         } else {
             shot.vel.y-=gravity*fixed_dt;
-            if(shot.type==Weapon::pod && shot.age<1.12)shot.vel+=shot.vel.normalized()*(fixed_dt*318.);
+            if(shot.type==Weapon::pod && shot.fault!=2 && shot.age<1.12)shot.vel+=shot.vel.normalized()*(fixed_dt*318.);
         }
         shot.pos=(shot.vel*fixed_dt).added_to(shot.pos);
         bool resolved=false;
@@ -336,7 +380,7 @@ void World::update_objects(){
             const Vec old=frame.body(Vec::between(target->geo(),prior)+target->velocity()*fixed_dt);
             const Vec now=frame.body(to);
             auto direct=sweep_surface(target->structure,old,now,0.);
-            const bool close=direct.part<0 && seek && shot.age>.42;
+            const bool close=direct.part<0 && seek && shot.age>.42 && shot.fault!=3;
             // A swept body collision takes precedence over a nearby game
             // event. The old broad phase removed the object the moment it
             // touched a padded box, one tick before an actual impact.
@@ -348,6 +392,17 @@ void World::update_objects(){
                 direct=near;
             }
             if(direct.part<0)continue;
+            if(shot.fault==3){
+                // An inert game object may remain attached to the struck
+                // material. No area event and no score for a detonation.
+                shot.attached_to=target->id;shot.attachment=direct.part;
+                shot.axis=(now-old).normalized();
+                shot.local=direct.local-shot.axis*.89;
+                shot.vel=target->velocity();shot.plume=shot.motor=0.;
+                target->structure.hit(direct.part,{direct.local,shot.axis,.227,false});
+                record("inert_contact",source,target->id,direct.part,shot.age,shot.type,shot.pos);
+                break;
+            }
             if(close) target->structure.nearby(direct.local,.926);
             else {
                 const double value=shot.type==Weapon::gun?.217:shot.type==Weapon::practice?.42:1.31;
@@ -361,6 +416,7 @@ void World::update_objects(){
             if(!target->alive()){++source.task.defeats;source.task.score+=200;}
             resolved=true;break;
         }
+        if(shot.attached_to>=0)continue;
         if(!resolved && (shot.pos.alt<=ground.surface(shot.pos.lat,shot.pos.lon) || shot.pos.alt<0)){
             const double miss=relative(shot.pos,practice).horizontal();
             record("surface",source,-1,-1,miss,shot.type,shot.pos);

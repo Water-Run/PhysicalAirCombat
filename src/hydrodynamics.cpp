@@ -14,6 +14,7 @@ struct Wetted {
 bool motor(int id){return id==MotorL || id==MotorR || (id>=ExtraMotor && id<Pylon0);}
 Vec mouth(const Airframe& spec,const Structure& hull,int i) {
     if(spec.id=="MiG-29A")return {i?.91:-.91,-.34,-3.4};
+    if(spec.id=="F-5A")return {i?.69:-.69,-.067,-2.218};
     if(spec.id=="F-5E")return {i?.75:-.75,-.052,-2.73};
     if(spec.id=="F-20")return {i?.827:-.827,-.182,-2.35};
     const auto& section=hull.part(engine_part(i));

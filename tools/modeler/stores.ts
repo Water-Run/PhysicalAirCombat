@@ -10,14 +10,14 @@ const alloy=color(0xadb6b7,.43,.69),graphite=color(0x303638,.46,.54);
 const black=color(0x15191d,.47,.25),red=color(0xa23527,.63),amber=color(0xd5a132,.7);
 const sand=color(0x976130,.732),lens=color(0x253834,.19,.66);
 const paint=color(0xb8c2c8,.5,.19),blue=color(0x386c98,.51,.26);
-const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTICE"];
+const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTICE","AIM-9B","R-3S","PL-2"];
 
 type XY=[number,number];
 
 export function component(id:number) {
   const p=new T.Group();
   p.name=ids[id];
-  const r=[0,0,.064,.064,.06,.085,.101,.115,.154,.149][id];
+  const r=[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065][id];
   const radius=(z:number,w:number):Station=>[z,w,-w,w];
   const tube=(m:T.Material,a:number,b:number,w=r)=>rod(p,m,[0,0,a],[0,0,b],w,w,32);
   const shell=(m:T.Material,points:XY[])=>loft(p,m,points.map(a=>radius(...a)),40);
@@ -140,6 +140,32 @@ export function component(id:number) {
       seams([-.822,-.448,.233,.834]);stencils(-.416,.57);
     }
     exhaust(tail);
+  }else if(id>=10){
+    // Early exercise rounds. Display housings, bands and nonfunctional
+    // tail rollers are drawn independently of the later double-delta fit.
+    const finish=[porcelain,alloy,body][id-10];
+    const trim=[amber,blue,red][id-10];
+    const cap=[graphite,pewter,steel][id-10];
+    const aft=[1.366,1.39,1.412][id-10];
+    window(-1.374,.031);
+    shell(cap,[[-1.376,.031],[-1.303,.046],[-1.216,.061],[-1.157,r],[-.94,r]]);
+    tube(finish,-.94,aft-.042);
+    strip(-1.171,.014,alloy);strip(-.929,.039,trim);
+    strip(-.428,.013,trim);strip(.655,.024,trim);
+    if(id!==10)strip(.734,.009,graphite);
+    const edge=[.173,.179,.18][id-10];
+    cruciform([[-1.131,.061],[-.915,edge],[-.886,edge],[-.842,.062]],finish);
+    cruciform([[.672,.062],[1.015,.282],[aft-.049,.282],[aft-.014,.06]],finish,.25,.008);
+    cruciform([[1.166,.237],[1.208,.287],[aft-.042,.285],[aft-.02,.202]],steel,.25,.009);
+    for(let n=0;n<4;n++){
+      const a=(.25+n*.5)*Math.PI,c=Math.cos(a),s=Math.sin(a);
+      const z=aft-.09;
+      rod(p,pewter,[.261*c-.012*s,.261*s+.012*c,z],[.261*c+.012*s,.261*s-.012*c,z],.036,.036,12);
+    }
+    seams([-1.192,-.968,-.755,-.417,.682,aft-.108]);
+    spine(-.644,.957,-Math.PI*.5);
+    stencils(-.267,.714);
+    exhaust(aft);
   }else if(id===2||id===3){
     window(-1.388,.034);
     shell(graphite,[[-1.385,.035],[-1.341,.049],[-1.287,r],[-.842,r]]);

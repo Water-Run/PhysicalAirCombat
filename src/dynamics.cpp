@@ -263,6 +263,7 @@ struct Dynamics::Impl {
         }
         set_stores(a.left_store_kg,a.right_store_kg,a.mounts_kg);
         for (int i=0; i<3; ++i) {
+            exec.GetPropulsion()->GetTank(i)->SetPriority(a.tank_priority[i]);
             if (a.leak_kg_s[i]>0) {
                 auto* tank = exec.GetPropulsion()->GetTank(i);
                 tank->SetContents(std::max(0., tank->GetContents()-a.leak_kg_s[i]*fixed_dt/pound));

@@ -38,6 +38,33 @@ class Contract(unittest.TestCase):
         self.assertEqual([p["id"] for p in report["members"] if p["payload"]>0],[24,25,26,27,28,29])
         self.assertEqual(self.sim.frame(1)["tick"],a["tick"]+1)
 
+    def test_design_life_and_seed(self):
+        for aircraft, hours in (("MiG-29A",2500),("F-20",4000)):
+            old=self.sim.start(aircraft=aircraft,wearMode=2,seed=3,serviceLife=12)["state"]
+            repeat=self.sim.start(aircraft=aircraft,wearMode=2,seed=3)["state"]
+            another=self.sim.start(aircraft=aircraft,wearMode=2,seed=87)["state"]
+            self.assertEqual(old["serviceLife"],hours)
+            self.assertEqual(old,repeat)
+            self.assertNotEqual(old["lifeHours"],another["lifeHours"])
+            self.assertGreater(old["lifeHours"],hours*.9)
+            self.assertLess(old["integrity"],1.)
+        frame=self.sim.start(aircraft="MiG-29A",scenario=4)
+        first=next(a for a in frame["peers"] if a["id"]=="F-5A")
+        self.assertEqual([m[0] for m in first["mounts"]],[0,0,10,10,0,0])
+        self.assertEqual(len(first["motors"]),2)
+
+    def test_clock_and_log(self):
+        self.sim.start(aircraft="F-20",environmentRate=0,pilotTolerance=0)
+        a=self.sim.frame(120,archive=True)
+        self.assertEqual(a["state"]["time"],1)
+        self.assertEqual(a["state"]["environmentTime"],0)
+        self.assertEqual(a["state"]["crew"][0]["tolerance"],0)
+        self.assertIn("equipment",a["members"][1])
+        f=self.sim.frame(1,buttons=[["nav_lights",0],["landing_lights",0]])
+        self.assertEqual(len(f["events"]),2)
+        self.assertEqual(f["events"][0]["timeMs"],1000)
+        self.assertLess(f["events"][0]["seq"],f["events"][1]["seq"])
+
     def test_weather(self):
         a=self.sim.start(weather=0,wind_north=3.8,wind_east=-2.61,temperature=9.,pressure_msl=1014.5)
         self.assertAlmostEqual(a["state"]["wind"][0],3.8,places=2)

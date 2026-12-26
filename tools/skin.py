@@ -102,7 +102,7 @@ def part_map(frames,pos,engine=None):
         piece=node["part"]
         if engine is None:
             if not 0<=piece<13 or node["props"].get("inside_part"):continue
-        elif piece!=engine or not (node["props"].get("inside_part") or node.get("kind") in ("exhaust","hot ring")):
+        elif piece!=engine or not (node["props"].get("inside_part") or node["props"].get("exhaustAssembly")):
             continue
         faces.append(idx+start)
         parts.append(np.full(len(idx),piece+1,np.uint8))
@@ -192,7 +192,7 @@ def bake(key, rays):
 if __name__=="__main__":
     cli=argparse.ArgumentParser()
     cli.add_argument("--rays",type=int,default=56)
-    cli.add_argument("keys",nargs="*",default=["F-20","F-20.pit","MiG-29A","MiG-29A.pit","F-5E", *("store-"+str(i) for i in range(2,10))])
+    cli.add_argument("keys",nargs="*",default=["F-20","F-20.pit","MiG-29A","MiG-29A.pit","F-5A","F-5E", *("store-"+str(i) for i in range(2,13))])
     args=cli.parse_args()
     for k in args.keys:
         bake(k,args.rays)

@@ -90,6 +90,55 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             const int side=(p.parent-RootL)%2;
             load=structure.wing_state(side).offset(plan,p.center);
         }
+        const auto& grid=structure.volume(id);
+        if(grid.lost>0){
+            // Greedy parallelepiped covering of the surviving voxels. The
+            // narrow phase sees the actual gap, not a full parent AABB.
+            std::array<bool,MaterialGrid::size> used{};
+            auto intact=[&](int i,int j,int k){
+                const auto n=MaterialGrid::index(i,j,k);
+                return !used[n] && grid.strain[n]<1.f;
+            };
+            for(int i=0;i<12;i++)for(int j=0;j<4;j++)for(int k=0;k<4;k++){
+                if(!intact(i,j,k))continue;
+                int x=i+1,y=j+1,z=k+1;
+                while(z<4 && intact(i,j,z))++z;
+                auto strip=[&](int u,int v){
+                    for(int a=k;a<z;a++)if(!intact(u,v,a))return false;
+                    return true;
+                };
+                while(y<4 && strip(i,y))++y;
+                auto plane=[&](int u){
+                    for(int a=j;a<y;a++)if(!strip(u,a))return false;
+                    return true;
+                };
+                while(x<12 && plane(x))++x;
+                for(int a=i;a<x;a++)for(int b=j;b<y;b++)for(int c=k;c<z;c++)
+                    used[MaterialGrid::index(a,b,c)]=true;
+                auto& cell=result.emplace_back();
+                const int axis=MaterialGrid::axis(p.half);
+                for(int bit=0;bit<8;bit++){
+                    Vec q=MaterialGrid::point(p,bit&(1<<axis)?x:i,bit&(1<<((axis+1)%3))?y:j,
+                                              bit&(1<<((axis+2)%3))?z:k);
+                    auto location=structure.material_point(id,q)+load;
+                    if(fuselage){
+                        const double t=saturate(.5+.5*(q.z-p.center.z)/p.half.z);
+                        const double scale=id==Nose?.114+.886*std::pow(t,.661):id==Tail?1.-.38*t:1.-.14*std::abs(2.*t-1.);
+                        location.x*=scale;
+                        location.y=p.center.y+(location.y-p.center.y)*scale;
+                    }
+                    if(wheel)location=hinge.point(location,f.wheels[leg].compression_m*saturate(-q.y/spec.gear_height_m));
+                    if(id==StabL||id==StabR)location=p.center+rotate(location-p.center,{1.,0.,0.},structure.wing_state(id-StabL).elevator.angle);
+                    if(id==FinL||id==FinR){
+                        const Vec pin=p.center+Vec{0.,0.,.38*p.half.z};
+                        if(q.z>pin.z)location=pin+rotate(location-pin,{0.,1.,0.},structure.wing_state(id-FinL).rudder.angle);
+                    }
+                    cell.point[bit]=location;
+                }
+                cell.fit(id);
+            }
+            continue;
+        }
         const Shape nominal{p.center,p.half,id};
         for(int j=0;j<count;++j){
             auto& cell=result.emplace_back();

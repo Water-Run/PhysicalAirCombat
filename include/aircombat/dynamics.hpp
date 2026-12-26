@@ -63,10 +63,18 @@ struct Airframe {
     double reference_speed=210, roll_power=.081,sweep_range=0;
     bool twin_fin=false,canard=false,player=false;
     Planform plan{};
+    double service_hours=0.; // uncalibrated models have no assigned life
     bool shafts() const {return units[0].type!=PropulsionType::jet;}
 };
 
 const Airframe& airframe(std::string_view id);
+
+struct Installation {
+    std::string_view model,key;
+    int carrier;
+    Vec center,half;
+};
+const Installation* installation(std::string_view model,std::string_view key);
 
 struct Start {
     std::string aircraft = "F-20";
@@ -107,6 +115,7 @@ struct Actuators {
     double left_store_kg = 0, right_store_kg = 0;
     std::array<double,max_stations> mounts_kg{};
     std::array<double, 3> leak_kg_s{};
+    std::array<int,3> tank_priority{1,1,2};
     std::array<bool,3> strut_connected{true,true,true};
     Vec moving_cg{};
     double gust_north = 0, gust_east = 0, gust_up = 0; // gust relative to steady wind, m/s

@@ -13,7 +13,7 @@ PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A")
 SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45., "B-1B":52.5}
 FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross"}
 NO_TAIL={"mirage","firebird","charger","blackbird","nighthawk"}
-PILOT_EYE={"F-15C":[-4.718,0,1.023],"J-7G":[-2.817,0,.96],"J-10A":[-3.53,0,1.256]}
+PILOT_EYE={"F-5A":[-2.744,0.,.796],"F-15C":[-4.718,0,1.023],"J-7G":[-2.817,0,.96],"J-10A":[-3.53,0,1.256]}
 # Positive lift is up. The negative-alpha and post-stall branches are
 # independent. Curves are continuous beyond 90 degrees for departures.
 PLAYER_AERO={
@@ -177,10 +177,16 @@ def generate(original,power):
             sweep_delta=SWEEP.get(name,0.),body_radius=r["body"],root_chord=r["root"],taper=r["taper"],
             fin_height=r["fin"],pitch_moment=[(-180,0),(-90,.113),(-40,.229),(-17,.116),
             (-8,.066),(0,.008),(8,-.043),(16,-.086),(24,-.136),(36,-.221),(75,-.098),(180,0)])
+        if name=="F-5A":
+            # NASA NTRS 19750004862, three-view of the instrumented test aircraft.
+            profile.update(nose_m=-8.342,contact_m=[1.596,-3.938,.748,1.684],
+                           chord_m=2.356,full_flap_deg=25.)
         profile.update(PLAYER_AERO.get(name,{}))
         original[name]=profile
     stations=json.loads((DATA/"planforms.json").read_text(encoding="utf8"))
+    service=json.loads((DATA/"service.json").read_text(encoding="utf8"))
     for name,a in original.items():
+        if name in service:a["service"]=service[name]
         a["plan"]=stations[name] if name in stations else planform(a)
         wing=a["plan"]
         ribs=wing["ribs"]

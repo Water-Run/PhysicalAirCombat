@@ -57,7 +57,7 @@ Mission parse_mission(const json& j) {
         auto& fit=m.fit.emplace();
         auto& spec=airframe(m.aircraft);
         for(int i=0;i<max_stations;++i){
-            const auto w=Weapon(integer(it->at(i),0,int(Weapon::practice)));
+            const auto w=Weapon(integer(it->at(i),0,int(Weapon::pl2)));
             if(!Avionics::accepts(spec,i,w))
                 throw std::invalid_argument("Store incompatible with selected station");
             fit[i]=w;
@@ -72,7 +72,7 @@ Mission parse_mission(const json& j) {
     m.assist=m.assist && m.assist_level!=0;
     m.initial_health=scalar(j.value("initialHealth",1.),.01,1.);
     m.life_hours=scalar(j.value("lifeHours",0.),0.,300000.);
-    m.service_life=scalar(j.value("serviceLife",8000.),1.,300000.);
+    m.wear_mode=optional_index(j,"wearMode",0,2);
     m.reliability=optional_index(j,"reliability",0,3);
     m.environment_rate=scalar(j.value("environmentRate",1.),0.,200.);
     m.pilot_tolerance=scalar(j.value("pilotTolerance",1.),0.,2.5);
@@ -117,6 +117,31 @@ InputFrame parse_input(const json& frame,const AircraftSlot& a) {
     return result;
 }
 
+json escape_results(const AircraftSlot& a) {
+    const auto& seat=a.escape;
+    json state{{"available",seat.fitted},{"presses",seat.presses},{"phase",int(seat.phase)},
+        {"handle",rounded(seat.handle)},{"hoodAway",seat.hood_lost},{"launched",seat.launched},{"released",seat.separated}};
+    if(seat.hood_lost){
+        state["hood"]=location(seat.hood.point);
+        state["angles"]=vector(seat.angles);
+        state["age"]=rounded(seat.time);
+    }
+    if(seat.launched){
+        state["chair"]=location(seat.seat.point);
+        state["person"]=location(seat.person.point);
+        state["up"]=vector(seat.axis);
+        state["right"]=vector(seat.right);
+        state["speed"]=vector(seat.person.velocity);
+        state["inflation"]=rounded(seat.inflation);
+        state["line"]=rounded(seat.line);
+        state["load"]=rounded(seat.load);
+        state["peak"]=rounded(seat.peak);
+        state["impact"]=rounded(seat.touchdown);
+        state["wet"]=seat.wet;
+        state["chairTime"]=rounded(seat.chair_time);
+    }
+    return state;
+}
 json pose(const AircraftSlot& a,bool detail=true) {
     auto& f=a.flight;
     auto& s=a.systems.state();
@@ -173,8 +198,8 @@ json pose(const AircraftSlot& a,bool detail=true) {
                         rounded(wing.aileron.torque,10.),wing.aileron.jammed});
     }
     return {
-        {"slot",a.id},{"id",a.model()},{"team",a.team},{"end",int(a.end)},
-        {"crush",rounded(a.crush_joules/std::max(1.,f.mass_kg)*.001)},
+        {"slot",a.id},{"id",a.model()},{"escape",escape_results(a)},{"team",a.team},{"end",int(a.end)},
+        {"crush",rounded(a.end==End::shattered?a.impact_kj_kg:a.crush_joules/std::max(1.,f.mass_kg)*.001)},
         {"water",a.water_contact},{"waterline",rounded(a.water.surface)},{"ditched",a.water.ditched},
         {"integrity",rounded(a.structure.integrity(),10000.)},{"impact",vector(a.impact_site)},{"entry",vector(a.entry_velocity)},
         {"rails",std::move(rail)},{"servos",std::move(servos)},{"loads",std::move(forces)},
@@ -205,12 +230,14 @@ json instruments(const AircraftSlot& a) {
     const auto& crew=a.structure.pilot();
     json seats=json::array();
     for(int i=0;i<a.crew_count;i++){
-        const auto& seat=i?a.additional_crew[i-1]:crew;
+        const bool away=!i && a.escape.launched;
+        const bool lost=(!away && a.end==End::shattered) || (!i && a.escape.phase==EscapePhase::lost);
+        const auto& seat=i?a.additional_crew[i-1]:away?a.escape.crew:crew;
         seats.push_back({{"seat",i},{"nz",rounded(seat.current)},{"high",rounded(seat.peak_positive)},
             {"low",rounded(seat.peak_negative)},{"reserve",rounded(seat.reserve)},{"tolerance",seat.tolerance},
             {"blackout",rounded(seat.blackout)},{"redout",rounded(seat.redout)},{"exposure",rounded(seat.exposure)},
-            {"ejected",a.end==End::ejected},{"lost",a.end==End::shattered&&a.crew_count>0},
-            {"incapacitated",seat.incapacitated || a.end==End::shattered}});
+            {"ejected",away},{"lost",lost},
+            {"incapacitated",seat.incapacitated || lost}});
     }
     const auto& d=a.equipment.instruments();
     const auto& warnings=a.equipment.alerts();
@@ -232,10 +259,16 @@ json instruments(const AircraftSlot& a) {
             {"id",t.id},{"bearing",rounded(d.bearing_deg(),100.)},
             {"elevation",rounded(std::atan2(d.up,d.horizontal())/radians,100.)},
             {"distance",rounded(d.distance(),10.)},{"friendly",t.friendly},
-            {"shared",t.shared},{"visual",t.visual},{"age",rounded(t.age,10.)},
+            {"shared",t.shared},{"visual",t.visual},{"irst",t.infrared},{"radar",t.signal>0.},{"age",rounded(t.age,10.)},
             {"selected",v.selected==t.id},{"locked",v.locked && v.selected==t.id}});
     }
     const auto waypoint=relative(a.geo(),task.waypoint);
+    auto fuel_cells=json::array();
+    for(int i=0;i<3;i++){
+        const auto& tank=s.tanks[i];
+        fuel_cells.push_back({{"kg",rounded(f.tanks_kg[i],100.)},{"pickup",rounded(tank.wet)},
+            {"ports",tank.ports},{"collector",rounded(tank.collector)},{"pressure",rounded(tank.pressure)},{"open",tank.open}});
+    }
     return {
         {"id",a.model()},{"time",rounded(a.life)},{"powered",a.alive() && s.powered},{"generator",s.generator},
         {"indicated",{{"cas",rounded(d.airspeed)},{"altitude",rounded(d.altitude)},{"agl",rounded(d.radar_height)},
@@ -255,7 +288,9 @@ json instruments(const AircraftSlot& a) {
         {"pedal",{rounded(s.controls.pedal[0]),rounded(s.controls.pedal[1])}},{"vent",c.ventilation},{"runup",c.runup},{"split",rounded(c.split)},{"parking",c.parking},{"wow",f.wow},{"throttle",rounded(c.stick.throttle)},
         {"rollTrim",rounded(c.aileron_trim)},{"yawTrim",rounded(c.rudder_trim)},{"trim",rounded(s.trim)},{"stalls",s.stall},{"overload",s.over_g},{"lowFuel",s.low_fuel},
         {"mode",int(v.mode)},{"bearing",rounded(waypoint.bearing_deg())},{"range",rounded(waypoint.distance(),10.)},
-        {"cursor",{rounded(v.cursor_x),rounded(v.cursor_y)}},{"radar",v.radar},{"scanAngle",rounded(v.scan,10.)},{"tracks",std::move(contacts)},{"engines",std::move(engines)},
+        {"cursor",{rounded(v.cursor_x),rounded(v.cursor_y)}},{"radar",v.radar},{"irst",v.irst},{"cooling",rounded(v.sensor_cooling)},
+        {"tanks",std::move(fuel_cells)},{"current",rounded(s.bus_current)},{"generated",s.generator_load},
+        {"feed",s.feed},{"scanAngle",rounded(v.scan,10.)},{"tracks",std::move(contacts)},{"engines",std::move(engines)},
         {"navigationLights",a.nav_lights},{"landingLights",a.landing_lights},{"taxiLights",a.taxi_lights},{"backlight",a.panel_lights},
         {"battery",c.battery},{"gearDown",c.gear_down},{"gearLock",int(s.gear_lock)},{"flaps",c.flaps},
         {"airbrake",c.speed_brake},{"assist",c.assist},{"assistActive",a.keyboard_help()},{"source",int(a.input.source)},{"level",task.autopilot},{"armed",v.armed},
@@ -275,8 +310,30 @@ json instruments(const AircraftSlot& a) {
     };
 }
 
+json inspect_components(const AircraftSlot& a){
+    json rows=json::array();
+    for(int i=0;i<part_count;++i){
+        const auto& p=a.structure.part(i);
+        if(!p.active)continue;
+        auto row=json{{"id",i},{"parent",p.parent},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},
+            {"detached",p.detached},{"fire",rounded(p.fire)},{"fatigue",rounded(p.fatigue,10000.)},
+            {"mass",rounded(p.mass,10.)},{"mount",rounded(p.mount)},{"stress",rounded(p.stress,10000.)},
+            {"cycles",rounded(a.structure.cycle_damage(i),1.e7)},{"volumetric",rounded(a.structure.max_strain(i),1.e6)},
+            {"voids",a.structure.volume(i).lost},
+            {"payload",rounded(p.payload)},{"peakG",rounded(a.peak_load[i])},{"water",rounded(a.water.fill[i])},
+            {"load",vector(p.applied_load)},{"center",vector(p.center)},{"half",vector(p.half)}};
+        auto& children=row["equipment"]=json::object();
+        for(const auto& unit:a.structure.installed())if(unit.fit->carrier==i){
+            children[unit.fit->key]={{"health",p.detached?0.:rounded(unit.health,10000.)},
+                {"center",vector(unit.fit->center)},{"half",vector(unit.fit->half)}};
+        }
+        rows.push_back(std::move(row));
+    }
+    return rows;
+}
+
 json event_json(const FlightEvent& e){
-    return {{"tick",e.tick},{"timeMs",std::llround(1000.*e.tick*fixed_dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
+    return {{"tick",e.tick},{"seq",e.sequence},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*fixed_dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
 }
 
@@ -284,9 +341,12 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
     const auto& a=w.at(id);
     json frame{{"ok",true},{"tick",w.tick},{"slot",a.id},{"own",pose(a)},{"state",instruments(a)},
                {"objective",w.objective},{"practice",location(w.practice)},{"hit",w.practice_hit}};
+    frame["state"]["time"]=rounded(w.time(),1000000.);
     frame["state"]["environmentTime"]=rounded(w.time()*w.mission.environment_rate,10000.);
-    frame["state"]["lifeHours"]=rounded(w.mission.life_hours+w.time()/3600.);
-    frame["state"]["serviceLife"]=w.mission.service_life;
+    frame["state"]["lifeHours"]=rounded(a.hours_at_start+w.time()/3600.);
+    frame["state"]["serviceLife"]=a.spec.service_hours;
+    frame["state"]["initialHealth"]=rounded(a.condition_at_start);
+    frame["state"]["wearMode"]=w.mission.wear_mode;
     frame["state"]["assistLevel"]=w.mission.assist_level;
     const auto gust=wind_at(w.mission,a.geo(),w.time());
     frame["state"]["wind"]={rounded(gust.north+a.initial.wind_north_mps),rounded(gust.east+a.initial.wind_east_mps),rounded(gust.up)};
@@ -313,7 +373,9 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
     }
     for(const auto& o:w.objects)if(can_see(o.pos))
         objects.push_back({{"id",o.serial},{"owner",o.owner},{"type",int(o.type)},{"position",location(o.pos)},
-                          {"velocity",vector(o.vel)},{"age",rounded(o.age)},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
+                          {"velocity",vector(o.vel)},{"age",rounded(o.age)},{"fault",o.fault},{"remaining",rounded(o.reserve)},
+                          {"battery",rounded(o.charge)},{"attached",o.attached_to},{"part",o.attachment},
+                          {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):o.vel.normalized())},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
     for(const auto& d:w.decoys)if(can_see(d.pos))
         decoys.push_back({{"hot",d.hot},{"position",location(d.pos)},{"age",rounded(d.age)}});
     int shown=0;
@@ -436,7 +498,7 @@ struct Session {
             Avionics v;
             v.set_loadout(m,spec);
             json options=json::array(),stations=json::array(),weights=json::array();
-            for(int w=0;w<=int(Weapon::practice);++w)
+            for(int w=0;w<=int(Weapon::pl2);++w)
                 weights.push_back(Avionics::weight_of(Weapon(w)));
             for(int i=0;i<max_stations;++i){
                 stations.push_back(int(v.mounts[i].store));
@@ -459,24 +521,16 @@ struct Session {
             auto m=parse_mission(request.at("config"));
             world=std::make_unique<World>(model_root,terrain,m);
             stand.reset();
-            return view(*world,0,false,0);
+            auto result=view(*world,0,false,0);
+            if(request.value("archive",false))result["members"]=inspect_components(world->at(0));
+            return result;
         }
         if(!world) throw std::invalid_argument("Start a mission first");
         auto& w=*world;
         const int id=optional_index(request,"slot",0,int(w.slots.size())-1);
         auto& a=w.at(id);
         if(op=="inspection"){
-            json rows=json::array();
-            for(int i=0;i<part_count;++i){
-                const auto& p=a.structure.part(i);
-                if(!p.active)continue;
-                auto row=json{{"id",i},{"parent",p.parent},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},
-                    {"detached",p.detached},{"fire",rounded(p.fire)},{"fatigue",rounded(p.fatigue,10000.)},
-                    {"mass",rounded(p.mass,10.)},{"mount",rounded(p.mount)},{"stress",rounded(p.stress,10000.)},
-                    {"payload",rounded(p.payload)},{"peakG",rounded(a.peak_load[i])},{"water",rounded(a.water.fill[i])},
-                    {"load",vector(p.applied_load)},{"center",vector(p.center)},{"half",vector(p.half)}};
-                rows.push_back(std::move(row));
-            }
+            auto rows=inspect_components(a);
             return {{"ok",true},{"tick",w.tick},{"members",std::move(rows)}};
         }
         int since=optional_index(request,"since",w.tick,w.tick+1);
@@ -506,7 +560,9 @@ struct Session {
         } else if(op=="control"){
             w.set_control(id,Control(integer(request.at("mode"),0,2)));
         } else if(op!="observe")throw std::invalid_argument("Unsupported operation");
-        return view(w,id,request.value("director",false),since,op=="observe");
+        auto snapshot=view(w,id,request.value("director",false),since,op=="observe");
+        if(op=="frame" && request.value("archive",false))snapshot["members"]=inspect_components(a);
+        return snapshot;
     }
 };
 } // namespace
