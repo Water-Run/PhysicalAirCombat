@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/motion.hpp>
+#include <cmath>
+#include <iostream>
+#include <stdexcept>
+
+using namespace aircombat;
+namespace {
+void check(bool condition,const char* label){
+    if(!condition)throw std::runtime_error(label);
+}
+double energy(const Motion& a) {
+    const Vec t=a.omega;
+    return .5*(a.mass*a.velocity.squared()+a.inertia.dot({t.x*t.x,t.y*t.y,t.z*t.z}));
+}
+Vec momentum(const Motion& a){
+    return a.basis.world({a.inertia.x*a.omega.x,a.inertia.y*a.omega.y,a.inertia.z*a.omega.z});
+}
+void free_rotation(){
+    Motion a;
+    a.pos={26.,119.,1400.};a.mass=435.;
+    a.omega={1.6,-1.15,.87};
+    a.inertia={157.,283.,194.};
+    const auto initial=momentum(a);
+    const auto e=energy(a);
+    for(int k=0;k<2400;++k)a.integrate(fixed_dt);
+    check((momentum(a)-initial).length()<1.e-6,"torque-free drift of angular momentum");
+    check(std::abs(energy(a)/e-1.)<.00004,"excessive rotational energy drift");
+    const auto angles=a.attitude();
+    const Frame basis(-angles.y/radians,angles.x/radians,-angles.z/radians);
+    check((basis.right-a.basis.right).length()<1.e-9,"orientation round trip");
+    for(double spin:{-.3,0.,.3}){
+        a.omega={0.,0.,spin};a.basis=Frame(90.,-.5,0.);
+        a.integrate(.2);
+        check(std::abs(a.attitude().z-.2*spin)<1.e-6,"uncommanded rotation");
+    }
+}
+
+void swept(){
+    Shape tip{{.5,0.,0.},{.2,.053,.13},WingL};
+    Shape tail{{-.4,0.,0.},{.1,.31,.15},FinL};
+    Motion a{{25.,119.,900.},Frame(0,0,0),{0,0,360.},{},{52.,73.,49.},230.};
+    Motion b{Vec{.9,0,2.2}.added_to(a.pos),Frame(0,0,0),{0,0,-345.},{},{63.,80.,52.},245.};
+    const auto hit=intersect(a,tip,b,tail,fixed_dt);
+    check(hit && hit->fraction>.3 && hit->fraction<.4,"high speed contact tunnel");
+    check(hit->id_a==WingL && hit->id_b==FinL,"wrong touching surfaces");
+    auto missed=b;
+    missed.pos.alt+=.37;
+    check(!intersect(a,tip,missed,tail,fixed_dt),"wing gap false positive");
+    const auto e=energy(a)+energy(b);
+    const auto p=a.velocity*a.mass+b.velocity*b.mass;
+    const auto impulse=exchange_impulse(a,b,*hit,.091,.217);
+    check(impulse.z>0 && a.omega.length()>0 && b.omega.length()>0,"lever arm omitted");
+    check((a.velocity*a.mass+b.velocity*b.mass-p).length()<1.e-7,"momentum not conserved");
+    check(energy(a)+energy(b)<e,"collision supplied energy");
+    check(exchange_impulse(a,b,*hit,.091,.217).squared()<1.e-8,"double contact");
+}
+void slide(){
+    Motion body{{25.,119.,4.5},Frame(0,0,0),{39.,-13.,5.},{},{160.,390.,350.},460.};
+    Floor floor{4.,{0,1,0},false};
+    const auto energy_in=energy(body);
+    const auto contact=strike_floor(body,floor,{-1.,-.5,.7},.54,.37,.001);
+    check(contact.impulse.y>0 && contact.impulse.x<0 && body.omega.z<0,"ground contact signs");
+    check(energy(body)<energy_in,"friction did work on the body");
+    auto fluid=body;
+    fluid.velocity={13.,-3.,19.};fluid.omega={};
+    fluid.pos.alt=3.8; floor.water=true;
+    const auto load=strike_floor(fluid,floor,{},2.,.43,.001);
+    check(load.wet && load.impulse.y>0 && fluid.velocity.z<19 && fluid.velocity.y<0,"water treated as ground");
+    const double prior=energy(fluid);
+    airflow(fluid,{1.,0,0},{1.,1.,1.},{},1.225,.2);
+    check(energy(fluid)<prior,"airflow not dissipative");
+}
+}
+int main(){
+    try{free_rotation();swept();slide();}
+    catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+}

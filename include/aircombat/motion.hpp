@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <aircombat/structure.hpp>
+#include <optional>
+
+namespace aircombat {
+
+// A body uses right/up/aft principal axes. Rates are relative to the moving
+// body. Linear velocity and impulses are in east/up/south coordinates.
+struct Motion {
+    Geo pos{};
+    Frame basis{0,0,0};
+    Vec velocity{}, omega{}, inertia{1,1,1};
+    double mass=1;
+    Vec point_velocity(Vec local) const;
+    double inverse_mass(Vec local,Vec world_axis) const;
+    void apply(Vec local,Vec world_impulse);
+    void integrate(double h);
+    Vec attitude() const; // X pitch, Y negative heading, Z negative roll, radians
+    static Motion flight(const FlightState&);
+    static Vec box_tensor(double mass,Vec half);
+};
+
+struct Floor {
+    double elevation=0;
+    Vec normal{0,1,0};
+    bool water=false;
+    static Floor sample(Terrain&,Geo center);
+};
+
+struct Patch {
+    Vec point, impulse;
+    double speed=0,penetration=0;
+    bool wet=false;
+};
+
+// Ground interaction evaluated at a point on the deformed skin. Drag and
+// buoyancy over water use submerged depth rather than an invisible runway.
+Patch strike_floor(Motion&,const Floor&,Vec local,double area,double depth,double h);
+void airflow(Motion&,Vec local,Vec projected,Vec wind,double rho,double h);
+
+struct Shape {
+    Vec center,half;
+    int part=-1;
+    Vec corner(int i) const;
+    static Shape deformed(const Structure&,int id);
+};
+struct Crossing {
+    double fraction=2,depth=0;
+    Vec normal,arm_a,arm_b; // normal from A to B, contact arms in local axes
+    int id_a=-1,id_b=-1;
+};
+
+std::optional<Crossing> intersect(const Motion&,const Shape&,const Motion&,const Shape&,double dt);
+Vec exchange_impulse(Motion&,Motion&,const Crossing&,double restitution,double friction);
+} // namespace aircombat

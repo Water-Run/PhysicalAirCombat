@@ -18,3 +18,7 @@ local.properties
 *.apk
 .gradle/
 *.log
+/native/.godot/
+/native/bin/
+/native/generated/
+/native/export_credentials.cfg

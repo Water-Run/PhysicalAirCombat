@@ -88,6 +88,10 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         }
     }
     record("spawn",*slots[0]);
+    // This exercise begins with the residual energy of a local overload.
+    // Its direction and the surviving load paths determine what fails.
+    if(scenario==Scenario::damage)
+        fault(0,(mission.seed&1)?RootL:RootR,.528+.012*(mission.seed%7));
 }
 
 AircraftSlot& World::at(int id){
@@ -184,10 +188,28 @@ bool World::terrain_masked(Geo a,Geo b) const {
 void World::separate(AircraftSlot& a) {
     const auto frame=a.frame();
     for(const auto& event:a.structure.take_detached()){
-        const auto& f=a.flight;
-        debris.push_back({a.id,event.part,frame.world(event.offset).added_to(a.geo()),
-                         a.velocity()+frame.world(event.impulse),
-                         {f.pitch_deg*radians,-f.heading_deg*radians,-f.roll_deg*radians},event.spin});
+        auto& f=a.flight;
+        const auto& part=a.structure.part(event.part);
+        const int tank=event.part==RootL?0:event.part==RootR?1:-1;
+        const double fuel=tank<0?0.:f.tanks_kg[tank];
+        auto motion=Motion::flight(f);
+        const auto kick=frame.world(event.impulse);
+        const double mass=event.mass+fuel;
+        Debris piece{a.id,event.part,frame.world(event.offset).added_to(a.geo()),
+                     motion.point_velocity(event.offset)+kick,motion.attitude(),event.spin+motion.omega};
+        piece.half=part.half;piece.mass=mass;piece.serial=++serial;
+        debris.push_back(piece);
+        a.dynamics.shed(event.mass,part.center,part.half,tank);
+        if(tank>=0){f.tanks_kg[tank]=0;f.fuel_kg=std::max(0.,f.fuel_kg-fuel);}
+        f.mass_kg=std::max(1.,f.mass_kg-mass);
+        // The relative velocity of a separated shard entails the equal and
+        // opposite impulse on what remains of the connected airframe.
+        const auto recoil=-kick*mass;
+        if(a.alive())a.dynamics.impulse(event.offset,frame.body(recoil));
+        motion.mass=f.mass_kg;
+        motion.apply(event.offset,recoil);
+        f.east_mps=motion.velocity.x;f.climb_mps=motion.velocity.y;f.north_mps=-motion.velocity.z;
+        f.q_rad_s=motion.omega.x;f.r_rad_s=-motion.omega.y;f.p_rad_s=-motion.omega.z;
         if(event.part>=RootL && event.part<=WingR) {
             const int side=(event.part==RootL||event.part==WingL)?0:1;
             for(auto& r:a.avionics.mounts) if(r.side==side &&
@@ -203,59 +225,80 @@ void World::separate(AircraftSlot& a) {
 
 void World::examine_ground(AircraftSlot& a,const FlightState& old){
     auto& f=a.flight;
-    const auto& sys=a.systems.state();
-    if(f.agl_m>std::max(18.,a.spec.span_m*.6)) {
+    if(f.agl_m>std::max({18.,a.spec.span_m*.57,a.spec.length_m*.65})) {
         a.wheels=false;
         return;
     }
-    const double surface=ground.elevation(f.latitude_deg,f.longitude_deg);
+    const auto surface=Floor::sample(ground,a.geo());
     const double sink=std::max(0.,-old.climb_mps);
-    if(f.wow && !a.wheels) {
+    if(f.wow && !a.wheels && !surface.water) {
         a.wheels=true; a.previous_sink=sink;
         record("touchdown",a,-1,-1,sink);
-        if(sink>3.4){
-            for(int i=0;i<3;++i)if(f.wheels[i].down || i>0){
-                const double impulse=(sink-3.4)*.173*(i==0?.71:1.);
-                a.structure.hit(NoseGear+i,{a.structure.part(NoseGear+i).center,{0,1.,.28},impulse});
-            }
-        }
+        // JSBSim computes spring, damping, friction and contact impulses.
+        // The structural solver already receives each actual wheel force.
     }
     if(!f.wow && a.wheels && f.agl_m>a.spec.gear_height_m+.64){
         record("liftoff",a,-1,-1,speed(f));
         a.wheels=false;
     }
-    const bool on_water=surface<=0.;
-    const bool wheels_lost=a.structure.part(GearL).detached||a.structure.part(GearR).detached;
-    const double clearance=a.spec.gear_height_m*.39;
-    if (f.agl_m<clearance+.23 || (on_water && f.agl_m<a.spec.gear_height_m-.03) ||
-        (f.wow && (sink>10. || wheels_lost || sys.controls.gear<.95))){
-        a.enter_wreck(on_water?End::water:End::wreck);
-        const double severity=std::clamp(std::max(sink/8.,speed(f)/150.),.22,1.75);
-        const auto hit=f.roll_deg>0?RootR:RootL;
-        a.structure.hit(hit,{a.structure.part(hit).center,{0,.8,.5},severity});
-        if(!on_water && severity>.57) a.structure.hit(Nose,{a.structure.part(Nose).center,{0,.35,1.},
-                                                           severity*.88});
-        record(on_water?"water":"impact",a,-1,hit,sink);
-        return;
-    }
-    for(int part : {WingL,WingR,StabL,StabR,Nose}) {
+    Motion body=Motion::flight(f);
+    double energy=0.,peak=0.;
+    bool bearing=false;
+    int first=-1;
+    for(int part=0;part<part_count;++part){
         const auto& section=a.structure.part(part);
-        if (!section.active || section.detached)continue;
-        const int sign=section.center.x>0?1:-1;
-        Vec extreme=section.center;
-        if (part!=Nose) extreme.x+=sign*section.half.x;
-        else extreme.z-=section.half.z*.87;
-        const auto tip=a.frame().world(extreme).added_to(a.geo());
-        if(tip.alt<ground.surface(tip.lat,tip.lon)){
-            const double amount=std::clamp(.18+speed(f)*.003+sink*.047,.21,1.71);
-            a.structure.hit(part,{extreme,{0,1.,.52},amount});
-            record("scrape",a,-1,part,amount);
+        if(!section.active || section.detached)continue;
+        if(part>=NoseGear && part<=GearR &&
+           (!surface.water || a.systems.state().controls.gear<.4))continue;
+        Shape shape{section.center,section.half,part};
+        if(f.agl_m>shape.center.length()+shape.half.length()+body.velocity.length()*fixed_dt+1.)
+            continue;
+        for(int k=0;k<8;++k){
+            Vec arm=shape.corner(k)+section.delta[k];
+            if(part>=RootL && part<=WingR){
+                const auto& wing=a.elastic.state().wing[(part==RootL || part==WingL)?0:1];
+                const double t=saturate(std::abs(arm.x)/(a.spec.span_m*.5));
+                arm.y+=t*t*wing.bend_m;
+            }
+            const auto patch=strike_floor(body,surface,arm,.5*section.half.x*section.half.z,
+                                          section.half.y,fixed_dt);
+            const auto force=patch.impulse.length();
+            if(force<1.e-4)continue;
+            const Vec local=body.basis.body(patch.impulse);
+            a.dynamics.impulse(arm,local);
+            a.structure.strike(part,arm,local,.23+.085*section.half.length());
+            energy+=.5*patch.speed*force;
+            if(force>peak){peak=force;first=part;}
+            bearing|=part==Keel || part==Nose || part==Tail || part==MotorL || part==MotorR;
         }
+    }
+    if(first<0)return;
+    f.east_mps=body.velocity.x;f.climb_mps=body.velocity.y;f.north_mps=-body.velocity.z;
+    f.q_rad_s=body.omega.x;f.r_rad_s=-body.omega.y;f.p_rad_s=-body.omega.z;
+    a.contact_energy=energy;
+    if(bearing || surface.water) {
+        // A fuselage supported by skin rather than struts now needs the
+        // multi-contact body integrator. No prescribed pitch, roll or bounce.
+        a.water_contact=surface.water;
+        a.enter_wreck(surface.water?End::water:End::wreck);
+        record(surface.water?"water":"impact",a,-1,first,sink);
+    }else if(tick-a.last_scrape>24) {
+        record("scrape",a,-1,first,energy);a.last_scrape=tick;
     }
 }
 
 void World::advance_actor(AircraftSlot& a){
-    if(!a.alive()){a.move_wreck(ground);return;}
+    if(!a.alive()){
+        const bool on_surface=a.flight.wow;
+        const double sink=-a.flight.climb_mps;
+        a.advance_free_body(ground,mission);
+        if(!on_surface && a.flight.wow && tick-a.last_scrape>32) {
+            record(a.water_contact?"water":"impact",a,-1,-1,std::max(0.,sink));
+            a.last_scrape=tick;
+        }
+        separate(a);
+        return;
+    }
     const FlightState previous=a.flight;
     a.commands.stores_kg=a.avionics.weight();
     try {
@@ -289,35 +332,93 @@ void World::update_debris(){
     for(auto& d:debris){
         d.age+=fixed_dt;
         if(d.stopped)continue;
-        d.vel.y-=gravity*fixed_dt;
-        d.vel*=std::max(0.,1.-fixed_dt*.0023*d.vel.length());
-        d.pos=(d.vel*fixed_dt).added_to(d.pos);
-        d.attitude+=d.spin*fixed_dt;
-        const double altitude=ground.surface(d.pos.lat,d.pos.lon);
-        if(d.pos.alt<altitude+.08) {
-            d.pos.alt=altitude+.08;
-            d.vel*=.55; d.vel.y=std::abs(d.vel.y)*.475;
-            d.spin*=.674;
-            if(d.vel.length()<2. || altitude<=0)d.stopped=true;
+        if(!d.serial)d.serial=++serial;
+        Motion body{d.pos,Frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians),
+                    d.vel,d.spin,Motion::box_tensor(d.mass,d.half),d.mass};
+        const Vec half=d.half;
+        const auto& start=at(d.owner).initial;
+        const auto gust=wind_at(mission,d.pos,time());
+        const Vec wind{start.wind_east_mps+gust.east,gust.up,-start.wind_north_mps-gust.north};
+        const Vec area{half.y*half.z*3.13,half.x*half.z*3.89,half.x*half.y*2.12};
+        const double density=1.225*std::exp(-std::max(0.,d.pos.alt)/9200.);
+        const double z=ground.surface(body.pos.lat,body.pos.lon);
+        const bool close=body.pos.alt-z<half.length()+body.velocity.length()*fixed_dt+.75;
+        const auto floor=close?Floor::sample(ground,body.pos):Floor{z,{0,1,0},false};
+        const int steps=std::clamp(int(std::ceil((body.omega.length()*half.length()+body.velocity.length())
+                                      *fixed_dt/.46)),1,16);
+        const double h=fixed_dt/steps;
+        bool contact=false;
+        for(int sub=0;sub<steps;++sub) {
+            body.velocity.y-=gravity*h;
+            for(int j=0;j<8;++j){
+                const auto local=Shape{{},half,d.part}.corner((j+sub)%8);
+                airflow(body,local,area,wind,density,h/8.);
+                if(close){
+                    auto p=strike_floor(body,floor,local,half.x*half.z*.47,half.y*1.2,h);
+                    contact|=p.impulse.squared()>0.;
+                }
+            }
+            body.integrate(h);
         }
+        d.pos=body.pos;d.vel=body.velocity;d.attitude=body.attitude();d.spin=body.omega;
+        const double speed=d.vel.squared()+d.spin.squared()*half.squared();
+        d.rest_time=contact && speed<.0625?d.rest_time+fixed_dt:0.;
+        d.stopped=d.rest_time>.76 || (floor.water && d.pos.alt<z-12.);
     }
-    std::erase_if(debris,[](const Debris& d){return d.age>42.;});
+    // Bound resident debris on long sessions while retaining nearby wreckage.
+    std::erase_if(debris,[&](const Debris& d){
+        if(d.age<45.)return false;
+        return std::none_of(slots.begin(),slots.end(),[&](const auto& a){
+            return a->control!=Control::computer && Vec::between(a->geo(),d.pos).squared()<9.e6;
+        });
+    });
+    if(debris.size()>384)debris.erase(debris.begin(),debris.begin()+int(debris.size()-384));
 }
 
-void World::contact(AircraftSlot& a,AircraftSlot& b){
-    if(!a.alive() || !b.alive())return;
-    const Vec gap=Vec::between(a.geo(),b.geo());
-    const double limit=(a.spec.span_m+b.spec.span_m)*.42;
+void World::contact(AircraftSlot& a,AircraftSlot& b) {
+    if(!a.alive() && !b.alive())return;
+    const auto gap=Vec::between(a.geo(),b.geo());
+    const auto rate=(a.velocity()-b.velocity()).length();
+    const double limit=std::hypot(a.spec.span_m,a.spec.length_m)*.67+
+                       std::hypot(b.spec.span_m,b.spec.length_m)*.67+rate*fixed_dt;
     if(gap.squared()>limit*limit)return;
-    const double rate=(a.velocity()-b.velocity()).length();
-    for(auto* actor:{&a,&b}){
-        const Vec delta=actor->frame().body(gap*(actor==&a?.5:-.5));
-        const int part=actor->structure.closest(delta);
-        actor->structure.hit(part,{delta,-delta,std::min(1.8,rate*.016+.15)});
-        record("collision",*actor,actor==&a?b.id:a.id,part,rate);
-        if (rate>41.) actor->enter_wreck(End::wreck);
-        separate(*actor);
+    auto body_a=Motion::flight(a.flight),body_b=Motion::flight(b.flight);
+    auto included=[](const AircraftSlot& s,int i) {
+        const auto& p=s.structure.part(i);
+        return p.active && !p.detached &&
+               (i<NoseGear || i>GearR || s.systems.state().controls.gear>.51);
+    };
+    Crossing first;
+    for(int i=0;i<part_count;++i)if(included(a,i)) {
+        const auto x=Shape::deformed(a.structure,i);
+        for(int k=0;k<part_count;++k)if(included(b,k)) {
+            auto pair=intersect(body_a,x,body_b,Shape::deformed(b.structure,k),fixed_dt);
+            if(!pair || pair->fraction>first.fraction)continue;
+            const Vec closing=body_a.point_velocity(pair->arm_a)-body_b.point_velocity(pair->arm_b);
+            if(closing.dot(pair->normal)<=0.)continue;
+            if(pair->fraction<first.fraction || pair->depth>first.depth)first=*pair;
+        }
     }
+    if(first.fraction>1.)return;
+    const Vec impulse=exchange_impulse(body_a,body_b,first,.086,.358);
+    if(impulse.squared()<1.e-7)return;
+    const auto transfer=[&](AircraftSlot& actor,const Motion& body,int other,int id,Vec point,Vec j){
+        const Vec momentum=body.basis.body(j);
+        const auto& cell=actor.structure.part(id);
+        const double relative=saturate(1.-cell.mass*body.inverse_mass(point,j.normalized()));
+        actor.structure.strike(id,point,momentum*relative,.224+.14*cell.half.length());
+        if(actor.alive())actor.dynamics.impulse(point,momentum);
+        auto& f=actor.flight;
+        f.east_mps=body.velocity.x;f.climb_mps=body.velocity.y;f.north_mps=-body.velocity.z;
+        f.p_rad_s=-body.omega.z;f.r_rad_s=-body.omega.y;f.q_rad_s=body.omega.x;
+        if(tick-actor.last_collision>18){
+            record("collision",actor,other,id,rate,Weapon::none,
+                   body.basis.world(point).added_to(actor.geo()));
+            actor.last_collision=tick;
+        }
+    };
+    transfer(a,body_a,b.id,first.id_a,first.arm_a,-impulse);
+    transfer(b,body_b,a.id,first.id_b,first.arm_b,impulse);
 }
 
 void World::update_objectives() {
@@ -352,7 +453,6 @@ void World::step(){
         if(slots[i]->alive())avionics(*slots[i]);
         for(unsigned j=i+1;j<slots.size();++j)contact(*slots[i],*slots[j]);
     }
-    if(tick==8*120 && mission.scenario==Scenario::damage)fault(0,RootR,.548);
     update_objects();
     update_debris();
     update_objectives();

@@ -1,0 +1,58 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <aircombat/math.hpp>
+#include <array>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+
+namespace aircombat::audio {
+inline constexpr int sample_rate=48000;
+
+struct Stereo {
+    float left=0,right=0;
+};
+
+struct Observer {
+    Vec offset, right, velocity; // metres from ownship, world right, world m/s
+    bool inside=false;
+};
+
+struct Path {
+    Vec direction; // source towards receiver
+    double age=0, distance=0, doppler=1, slope=1;
+};
+
+struct Paths {
+    std::array<Path,2> wave{};
+    int count=0;
+};
+
+// Intersect a piecewise-linear source trajectory with the past sound cone.
+// 'origin' is source minus current observer at the youngest segment endpoint.
+// Ages and returned delays are in seconds. Supersonic passes can have two roots.
+Paths propagate(Vec origin,Vec velocity,Vec receiver,double c,double young,double old);
+
+struct Metrics {
+    unsigned booms=0;
+    int voices=0;
+    double closest_m=0,doppler=0,peak=0;
+};
+
+class Scene {
+public:
+    explicit Scene(const std::string& data_root);
+    ~Scene();
+    Scene(const Scene&)=delete;
+    Scene& operator=(const Scene&)=delete;
+    // The same immutable view as the renderer, including multiplayer visibility.
+    void listen(std::string_view snapshot,const Observer&);
+    void mix(std::span<Stereo>);
+    Metrics metrics() const;
+    void clear();
+private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+} // namespace aircombat::audio

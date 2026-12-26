@@ -88,7 +88,10 @@ json pose(const AircraftSlot& a) {
     for(const auto& m:v.mounts)mounts.push_back({int(m.store),int(m.state),rounded(m.phase)});
     for (int i=0;i<a.spec.engine_count;++i){
         engines.push_back({rounded(f.engines[i].n1/100.),rounded(f.engines[i].nozzle),
-                           rounded(f.engines[i].afterburner?s.engines[i].augmentation:0.)});
+                           rounded(f.engines[i].afterburner?s.engines[i].augmentation:0.),
+                           rounded(f.engines[i].n2/100.),int(s.engines[i].stage),
+                           rounded(f.engines[i].fuel_kg_h,10.),rounded(a.structure.effects().engine_health[i]),
+                           rounded(f.engines[i].thrust_n,10.)});
     }
     for (int i=0;i<part_count;++i) {
         const auto& p=a.structure.part(i);
@@ -148,7 +151,7 @@ json instruments(const AircraftSlot& a) {
         {"id",a.model()},{"time",rounded(a.life)},{"powered",a.alive() && s.powered},{"generator",s.generator},
         {"volts",rounded(s.bus_volts,10.)},{"pressure",{rounded(s.hydraulic[0]),rounded(s.hydraulic[1])}},
         {"roll",rounded(f.roll_deg)},{"pitch",rounded(f.pitch_deg)},{"heading",rounded(f.heading_deg)},
-        {"cas",rounded(f.cas_mps)},{"tas",rounded(f.tas_mps)},{"altitude",rounded(f.altitude_m)},
+        {"qbar",rounded(f.qbar_pa,10.)},{"cas",rounded(f.cas_mps)},{"tas",rounded(f.tas_mps)},{"altitude",rounded(f.altitude_m)},
         {"agl",rounded(f.agl_m)},{"mach",rounded(f.mach)},{"alpha",rounded(f.alpha_deg)},
         {"beta",rounded(f.beta_deg)},{"climb",rounded(f.climb_mps)},{"nz",rounded(f.nz)},
         {"fuel",rounded(f.fuel_kg,100.)},{"mass",rounded(f.mass_kg,100.)},{"brake",rounded(s.controls.brake)},
@@ -162,7 +165,7 @@ json instruments(const AircraftSlot& a) {
         {"seeker",int(v.seeker)},{"signal",rounded(v.heat_signal)},{"quality",rounded(v.quality)},{"locked",v.locked},
         {"cue",{rounded(v.seeker_azimuth,100.),rounded(v.seeker_elevation,100.)}},
         {"waypoint",location(task.waypoint)},{"wp",task.waypoint_index},{"score",task.score},{"hits",task.hits},
-        {"sink",rounded(a.previous_sink)},{"blackout",rounded(crew.blackout)},{"redout",rounded(crew.redout)},
+        {"contactEnergy",rounded(a.contact_energy)},{"sink",rounded(a.previous_sink)},{"blackout",rounded(crew.blackout)},{"redout",rounded(crew.redout)},
         {"gLock",crew.incapacitated},{"broken",a.structure.broken_links()},{"behavior",task.behavior},
         {"control",int(a.control)},{"axes",{rounded(c.stick.roll),rounded(c.stick.pitch),rounded(c.stick.yaw)}}
     };
@@ -194,8 +197,8 @@ json view(World& w,int id,bool director,int since) {
         peers.push_back(std::move(entry));
     }
     for(const auto& part:w.debris)if(can_see(part.pos)){
-        debris.push_back({{"owner",part.owner},{"part",part.part},{"position",location(part.pos)},
-                          {"angles",vector(part.attitude)},{"age",rounded(part.age)}});
+        debris.push_back({{"serial",part.serial},{"mass",rounded(part.mass,10.)},{"half",vector(part.half)},{"owner",part.owner},{"part",part.part},{"position",location(part.pos)},
+                          {"angles",vector(part.attitude)},{"velocity",vector(part.vel)},{"age",rounded(part.age)}});
     }
     for(const auto& o:w.objects)if(can_see(o.pos))
         objects.push_back({{"id",o.serial},{"owner",o.owner},{"type",int(o.type)},{"position",location(o.pos)},

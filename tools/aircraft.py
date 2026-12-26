@@ -254,7 +254,9 @@ def generate():
         nums = [a[k] for k in ("engine_count","length_m","span_m","area_m2","fuel_capacity_kg","gear_time_s",
                                 "critical_aoa_deg","limit_g")]
         nums += a["contact_m"]
-        out.append('    {"' + name + '", ' + ", ".join(map(val,nums)) + "},")
+        nums.append(a["mass_empty_equipped_kg"])
+        inertia = ", ".join(map(val,a["inertia_kg_m2"]))
+        out.append('    {"' + name + '", ' + ", ".join(map(val,nums)) + ", {" + inertia + "}},")
     out.append("};")
     yield ROOT / "src/aircraft/specs.inc", "\n".join(out) + "\n"
 

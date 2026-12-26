@@ -3,7 +3,7 @@
 
 #include <aircombat/aircraft.hpp>
 #include <aircombat/airfields.hpp>
-#include <aircombat/structure.hpp>
+#include <aircombat/motion.hpp>
 #include <functional>
 #include <optional>
 
@@ -121,6 +121,9 @@ struct AircraftSlot {
     End end=End::flying;
     double canopy=0,canopy_target=0,life=0,ground_time=0,impact_time=0,previous_sink=0;
     double sweep=0;
+    double contact_energy=0;
+    int last_scrape=-100, last_collision=-100;
+    bool water_contact=false;
     bool wheels=false;
     std::array<double,3> rotation{};
     std::optional<ModePanel> modes;
@@ -133,7 +136,7 @@ struct AircraftSlot {
     bool alive() const {return end==End::flying;}
     void steer(const Mission& mission,Terrain& atlas);
     void enter_wreck(End why);
-    void move_wreck(Terrain&);
+    void advance_free_body(Terrain&,const Mission&);
     void command(std::string_view key,double value);
 };
 
@@ -143,6 +146,9 @@ struct Debris {
     Vec vel, attitude, spin;
     double age=0;
     bool stopped=false;
+    Vec half{.079,.079,1.27};
+    double mass=78,rest_time=0;
+    unsigned serial=0;
 };
 
 struct Effector {

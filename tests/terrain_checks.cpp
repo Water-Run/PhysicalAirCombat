@@ -39,7 +39,9 @@ int main(int argc,char** argv) {
         }
         std::cout<<"runways="<<runways().size()<<" max deviation="<<runway_error
                  <<" seam="<<seam<<" overview="<<coarse_error<<'\n';
-        require(runways().size()==14 && runway_error < .001,"runway level");
+        require(runways().size()==15 && runway_error < .001,"runway level");
+        require(runways().front().airport=="YIXU" && runways().front().length_m==2400,
+                "Fuzhou Yixu is the default");
         require(t.surface(23.47,120.956)>3300, "Yushan high ground");
         require(t.elevation(24.0,119.1)<0, "strait water");
         require(t.elevation(23.57,119.63)>0, "Penghu");

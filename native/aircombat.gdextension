@@ -1,0 +1,11 @@
+[configuration]
+entry_symbol = "aircombat_init"
+compatibility_minimum = "4.5"
+reloadable = false
+
+[libraries]
+windows.x86_64 = "res://bin/aircombat.dll"
+linux.x86_64 = "res://bin/libaircombat.so"
+macos = "res://bin/libaircombat.dylib"
+android.arm64 = "res://bin/libaircombat.arm64.so"
+android.x86_64 = "res://bin/libaircombat.x86_64.so"

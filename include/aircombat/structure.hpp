@@ -23,6 +23,7 @@ constexpr int engine_part(int i) { return i<2 ? MotorL+i : ExtraMotor+i-2; }
 struct PartState {
     Vec center{}, half{};
     int parent=-1;
+    double mass=0;
     double stress=0, fatigue=0, mount=1, fire=0;
     // Fitted sectional displacements of the forward and aft lattice rings.
     std::array<Vec,8> delta{};
@@ -40,6 +41,7 @@ struct Impact {
 struct Separation {
     int part;
     Vec offset, impulse, spin;
+    double mass;
 };
 
 struct Physiology {
@@ -54,6 +56,9 @@ public:
     const std::array<PartState,part_count>& parts() const { return parts_; }
     const PartState& part(int i) const {return parts_.at(i);}
     void hit(int part, Impact impact);
+    // Apply a local change of momentum. Distribution uses the cell geometry
+    // and contact radius, not a damage percentage or an animation timer.
+    void strike(int part, Vec point, Vec impulse, double radius);
     void nearby(Vec point,double severity);
     int closest(Vec point) const;
     void update(const FlightState&, const SystemsState&, const ElasticState&);
@@ -64,38 +69,47 @@ public:
     unsigned node_count() const {return static_cast<unsigned>(nodes_.size());}
     unsigned link_count() const {return static_cast<unsigned>(links_.size());}
     bool lost() const;
+    void residual(const FlightState& f, const SystemsState& sys);
     void suppress(int engine);
     std::array<double,2> wing_integrity() const;
 private:
     struct Node {
-        Vec base, pos, previous, velocity;
+        Vec base, pos, previous, velocity, force;
         int part;
-        double inv_mass;
+        double mass, inv_mass;
     };
     struct Link {
         int a,b,part;
-        double nominal, rest, compliance, accumulated=0, plastic=0;
+        double nominal, rest, compliance, strength;
+        double accumulated=0, plastic=0, fatigue=0;
         bool joint=false,broken=false;
+        // Shear strain and plastic offset in the rotating material frame.
+        Vec tangent{},set{},shear{};
+        double transverse=0.;
     };
-    static constexpr int rings=4;
+    static constexpr int rings=6;
     static constexpr int cell_nodes=4*rings;
     const Airframe& spec_;
     std::array<PartState,part_count> parts_{};
     std::array<int,part_count> begin_{};
     std::array<int,part_count> joints_{};
-    std::array<double,part_count> joint_loss_{};
+    std::array<double,part_count> fatigue_load_{};
     std::vector<Node> nodes_;
     std::vector<Link> links_;
     std::vector<Separation> debris_;
     Physiology pilot_;
     DamageEffects effects_;
     int awake_=0;
+    bool topology_dirty_=false;
     double g_wear_=0, negative_time_=0;
     void module(int id,int parent,Vec center,Vec half);
     void join(int a,int b,int part,bool joint);
     void solve();
-    void detach(int part,Vec velocity={});
-    void accumulate(int part,double damage);
+    void fracture(Link&);
+    void connectivity();
+    void detach(int part);
+    void load(const FlightState&, const ElasticState&);
+    void recover_shape();
     void refresh();
 };
 } // namespace aircombat

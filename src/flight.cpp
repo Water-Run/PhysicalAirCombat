@@ -156,8 +156,8 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     const auto& damage=structure.effects();
     auto a=systems.update(before,commands,damage);
     elastic.couple(a.aero);
-    if(damage.gear_fault && (structure.part(GearL).detached||structure.part(GearR).detached))
-        a.gear=std::min(a.gear,.987);
+    for(int i=0;i<3;++i)
+        a.strut_connected[i]=!structure.part(NoseGear+i).detached;
     const auto gust=wind_at(mission,geo(),life);
     a.gust_north=gust.north;a.gust_east=gust.east;a.gust_up=gust.up;
     const double elevation=atlas.surface(flight.latitude_deg,flight.longitude_deg);
@@ -184,39 +184,96 @@ void AircraftSlot::enter_wreck(End why) {
     commands.battery=false;
     avionics.power_down();
 }
-void AircraftSlot::move_wreck(Terrain& atlas) {
+void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     auto& f=flight;
-    const double floor=atlas.surface(f.latitude_deg,f.longitude_deg);
-    const bool water=floor<=0;
-    const double radius=water?-.42:spec.gear_height_m*.364;
-    const bool grounded=f.altitude_m<=floor+radius+.002;
-    f.time=life+=fixed_dt;
-    if(grounded){
-        if(end==End::ejected || end==End::outside || end==End::invalid) {
-            // Keep the original reason visible in the debrief.
-        } else if(water)end=End::water;
-        if (f.climb_mps<-4.)f.climb_mps*=-.126;
-        else f.climb_mps=0;
-        f.roll_deg=move(f.roll_deg,0.,46.);
-        f.pitch_deg=move(f.pitch_deg,-3.7,59.);
-    } else {
-        f.climb_mps-=gravity*fixed_dt;
-        f.roll_deg=signed_deg(f.roll_deg+fixed_dt*(f.p_rad_s/radians+16.));
-        f.pitch_deg=move(f.pitch_deg,-52.,21.);
+    Motion body=Motion::flight(f);
+    const auto gust=wind_at(mission,geo(),life);
+    const Vec wind{initial.wind_east_mps+gust.east,gust.up,-initial.wind_north_mps-gust.north};
+    const double density=1.225*std::exp(-std::max(0.,f.altitude_m)/9200.);
+    const int steps=std::clamp(int(std::ceil((body.omega.length()*spec.span_m+body.velocity.length())
+                                       *fixed_dt/.44)),2,12);
+    const double h=fixed_dt/steps;
+    const bool near=f.agl_m<spec.length_m+spec.span_m*.6;
+    const Floor floor=near ? Floor::sample(atlas,geo()) : Floor{f.ground_m,{0,1,0},false};
+    const double initial_vy=f.climb_mps;
+    double energy=0.;
+    bool grounded=false;
+    std::array<Vec,part_count> sum{},location{};
+    std::array<double,part_count> weights{};
+    for(int sub=0;sub<steps;++sub){
+        body.velocity.y-=gravity*h;
+        for(int id=0;id<part_count;++id){
+            const auto& p=structure.part(id);
+            if(!p.active || p.detached)continue;
+            const bool gear=id>=NoseGear && id<=GearR;
+            if(gear && systems.state().controls.gear<.43)continue;
+            const bool panel=(id>=RootL && id<=WingR) || (id>=StabL && id<=FinR);
+            const Vec half=p.half;
+            const Vec area{half.y*half.z*3.13,half.x*half.z*(panel?4.12:2.54),
+                           half.x*half.y*(panel?.571:.489)};
+            const auto shape=Shape{p.center,p.half,id};
+            for(int k=0;k<8;++k) {
+                const Vec local=shape.corner(k)+p.delta[k];
+                const Vec v=body.velocity;
+                airflow(body,local,area,wind,density,h/8.);
+                Vec transmitted=(body.velocity-v)*body.mass;
+                if(near) {
+                    const double footprint=.5*half.x*half.z*(panel?.81:.5);
+                    const auto contact=strike_floor(body,floor,local,footprint,
+                                                    half.y*(panel?.81:1.46),h);
+                    const double impulse=contact.impulse.length();
+                    if(impulse>1.e-7){
+                        energy+=.5*contact.speed*impulse;
+                        transmitted+=contact.impulse;
+                        grounded=true;
+                    }
+                }
+                const double magnitude=transmitted.length();
+                sum[id]+=body.basis.body(transmitted);
+                location[id]+=local*magnitude;
+                weights[id]+=magnitude;
+            }
+        }
+        body.integrate(h);
     }
-    const double speed=std::hypot(f.east_mps,f.north_mps);
-    const double loss=grounded?(water?4.8:.407):.025;
-    const double damp=std::max(0.,1.-fixed_dt*(loss+ (grounded?3.75:0.)/std::max(.1,speed)));
-    f.east_mps*=damp; f.north_mps*=damp;
-    const auto next=(velocity()*fixed_dt).added_to(geo());
-    f.latitude_deg=next.lat;f.longitude_deg=next.lon;
-    f.altitude_m=std::max(next.alt,floor+radius);
-    f.agl_m=f.altitude_m-floor;
-    f.tas_mps=velocity().length();f.cas_mps=f.tas_mps;
-    f.wow=grounded;
-    for(auto& e:f.engines){
-        e.n2*=.996;e.n1*=.996;e.fuel_kg_h=e.thrust_n=0;
+    for(int part=0;part<part_count;++part){
+        if(weights[part]>.01 && sum[part].length()>2.){
+            const auto& p=structure.part(part);
+            // The whole-body impulse has already changed translation and
+            // rotation. Supply its local component to the truss for crushing.
+            structure.strike(part,location[part]/weights[part],sum[part],.25+.21*p.half.length());
+        }
+    }
+    contact_energy=energy;
+    water_contact=grounded&&floor.water;
+    if(water_contact && end==End::wreck)end=End::water;
+    const Vec angles=body.attitude();
+    f.time=life+=fixed_dt;
+    f.latitude_deg=body.pos.lat;f.longitude_deg=body.pos.lon;
+    f.ground_m=atlas.surface(body.pos.lat,body.pos.lon);
+    f.altitude_m=body.pos.alt;f.agl_m=f.altitude_m-f.ground_m;
+    f.east_mps=body.velocity.x;f.north_mps=-body.velocity.z;f.climb_mps=body.velocity.y;
+    f.roll_deg=-angles.z/radians;f.pitch_deg=angles.x/radians;f.heading_deg=wrap_deg(-angles.y/radians);
+    f.p_rad_s=-body.omega.z;f.q_rad_s=body.omega.x;f.r_rad_s=-body.omega.y;
+    f.nz=1.+(f.climb_mps-initial_vy)/(gravity*fixed_dt);
+    f.tas_mps=(body.velocity-wind).length();
+    f.cas_mps=f.tas_mps*std::sqrt(density/1.225);
+    f.qbar_pa=.5*density*f.tas_mps*f.tas_mps;
+    f.mach=f.tas_mps/std::sqrt(401.87*std::max(216.65,288.15-.0065*f.altitude_m));
+    f.wow=grounded;f.wheels={};
+    const auto controls=systems.update(f,commands,structure.effects());
+    for(int i=0;i<spec.engine_count;++i) {
+        auto& e=f.engines[i];
+        const double windmill=structure.part(engine_part(i)).detached?0.:std::min(f.tas_mps*.043,19.);
+        e.n1+=(windmill-e.n1)*(1.-std::exp(-fixed_dt*.217));
+        e.n2+=(windmill*.41-e.n2)*(1.-std::exp(-fixed_dt*.331));
+        e.egt_c+=(15.-e.egt_c)*(1.-std::exp(-fixed_dt*.023));
+        e.oil_psi*=std::exp(-fixed_dt*.246);
+        e.fuel_kg_h=e.thrust_n=0.;
         e.running=e.afterburner=false;
     }
+    f.aero_normal_n=f.aero_roll_nm=f.aero_pitch_nm=0;
+    elastic.step(f,controls,structure.wing_integrity(),gust.shear);
+    structure.residual(f,systems.state());
 }
 } // namespace aircombat

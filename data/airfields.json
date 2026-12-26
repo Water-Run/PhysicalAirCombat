@@ -1,4 +1,5 @@
 [
+  {"id":"YIXU","name":"福州义序","end":"08","opposite":"26","lat":26.0020,"lon":119.3010,"heading":80,"length":2400,"width":50,"alt":6},
   {"id":"ZSAM","name":"厦门高崎","end":"05","opposite":"23","lat":24.534599,"lon":118.114998,"heading":51.65,"length":3357,"width":45,"alt":14},
   {"id":"ZSFZ","name":"福州长乐","end":"03","opposite":"21","lat":25.920385,"lon":119.655312,"heading":26.99,"length":3599,"width":45,"alt":10},
   {"id":"ZSFZ","name":"福州长乐","end":"04","opposite":"22","lat":25.911705,"lon":119.671936,"heading":27.0,"length":3599,"width":45,"alt":7},

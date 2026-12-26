@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/motion.hpp>
+#include <algorithm>
+#include <cmath>
+
+namespace aircombat {
+namespace {
+Vec divide(Vec a,Vec b){return {a.x/b.x,a.y/b.y,a.z/b.z};}
+Vec multiply(Vec a,Vec b){return {a.x*b.x,a.y*b.y,a.z*b.z};}
+Vec local_projection(Vec ext,Vec dir) {
+    return {std::clamp(dir.x,-ext.x,ext.x),std::clamp(dir.y,-ext.y,ext.y),
+            std::clamp(dir.z,-ext.z,ext.z)};
+}
+double radius(const Frame& b,Vec half,Vec n){
+    const Vec u=b.body(n);
+    return std::abs(u.x)*half.x+std::abs(u.y)*half.y+std::abs(u.z)*half.z;
+}
+}
+Motion Motion::flight(const FlightState& f){
+    const auto& j=f.inertia_kg_m2;
+    return {{f.latitude_deg,f.longitude_deg,f.altitude_m},{f.heading_deg,f.pitch_deg,f.roll_deg},
+            {f.east_mps,f.climb_mps,-f.north_mps},{f.q_rad_s,-f.r_rad_s,-f.p_rad_s},
+            {std::max(1.,j[1]),std::max(1.,j[2]),std::max(1.,j[0])},std::max(1.,f.mass_kg)};
+}
+Vec Motion::box_tensor(double m,Vec h){
+    const Vec j=multiply(h,h);
+    return Vec{j.y+j.z,j.x+j.z,j.x+j.y}*(m/3.);
+}
+Vec Motion::point_velocity(Vec r) const{return velocity+basis.world(omega.cross(r));}
+double Motion::inverse_mass(Vec r,Vec axis) const{
+    const auto torque=r.cross(basis.body(axis));
+    return 1./mass+torque.dot(divide(torque,inertia));
+}
+void Motion::apply(Vec r,Vec impulse){
+    velocity+=impulse/mass;
+    omega+=divide(r.cross(basis.body(impulse)),inertia);
+}
+Vec Motion::attitude() const{
+    const double pitch=std::asin(std::clamp(-basis.back.y,-1.,1.));
+    const double yaw=std::atan2(basis.back.x,basis.back.z);
+    const double bank=std::atan2(basis.right.y,basis.up.y);
+    return {pitch,yaw,bank};
+}
+void Motion::integrate(double h) {
+    pos=(velocity*h).added_to(pos);
+    const Vec momentum=basis.world(multiply(inertia,omega));
+    const double w=omega.length();
+    if(w<1.e-11)return;
+    // Exponential map, with an implicit midpoint for the gyroscopic term.
+    // Conserve world angular momentum as the principal axes turn.
+    Vec turn=basis.world(omega)*h;
+    const auto rotated=[](Vec v,Vec phi) {
+        const double angle=phi.length();
+        if(angle<1.e-9)return v+phi.cross(v);
+        const Vec axis=phi/angle;
+        const double c=std::cos(angle),s=std::sin(angle);
+        return v*c+axis.cross(v)*s+axis*(axis.dot(v)*(1.-c));
+    };
+    for(int i=0;i<3;++i){
+        const auto mid=rotated(momentum,-turn*.5);
+        turn=rotated(basis.world(divide(basis.body(mid),inertia)),turn*.5)*h;
+    }
+    basis.back=rotated(basis.back,turn).normalized();
+    basis.right=rotated(basis.right,turn).normalized();
+    basis.up=basis.back.cross(basis.right).normalized();
+    basis.right=basis.up.cross(basis.back);
+    omega=divide(basis.body(momentum),inertia);
+}
+Floor Floor::sample(Terrain& ground,Geo p){
+    const auto z=ground.surface(p.lat,p.lon);
+    if(z<=0.)return {0.,{0,1,0},true};
+    const auto height=[&](Vec r){
+        const auto q=r.added_to(p);
+        return ground.surface(q.lat,q.lon);
+    };
+    constexpr double d=4.;
+    const Vec normal{height({-d,0,0})-height({d,0,0}),2*d,
+                     height({0,0,-d})-height({0,0,d})};
+    return {z,normal.normalized(),false};
+}
+
+void airflow(Motion& body,Vec point,Vec area,Vec wind,double rho,double h){
+    const auto rel=body.point_velocity(point)-wind;
+    if(rel.squared()<1.e-9)return;
+    const Vec u=body.basis.body(rel);
+    Vec pressure=multiply({-u.x*std::abs(u.x),-u.y*std::abs(u.y),-u.z*std::abs(u.z)},area);
+    const Vec impulse=body.basis.world(pressure)*(.5*rho*h);
+    if(impulse.squared()<1.e-18)return;
+    const Vec along=impulse.normalized();
+    // A very light shard cannot exchange more momentum than is required
+    // to stop its local motion along the pressure direction in one substep.
+    body.apply(point,along*std::min(impulse.length(),
+                                    std::max(0.,-rel.dot(along))/body.inverse_mass(point,along)));
+}
+
+Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double depth,double h){
+    const Vec n=floor.normal;
+    const Vec r=body.basis.world(local);
+    const Vec v=body.point_velocity(local);
+    const double gap=(body.pos.alt-floor.elevation)*n.y+n.dot(r);
+    const double vn=v.dot(n);
+    Patch patch{local,{},std::max(0.,-vn),std::max(0.,-gap),floor.water};
+    if(gap+std::min(0.,vn*h)>0.)return patch;
+    const double inverse=body.inverse_mass(local,n);
+    if(floor.water) {
+        constexpr double density=1024.;
+        const double immersion=std::clamp(-gap-.5*vn*h,0.,depth);
+        const double lift=area*immersion*density*gravity*h;
+        const auto dir=v.normalized();
+        const double drag=std::min(.5*density*area*std::min(1.,immersion/.18)*v.squared()*h,
+                                   v.length()/body.inverse_mass(local,dir));
+        patch.impulse=n*lift-dir*drag;
+    }else{
+        const double bounce=vn<-.65?-.118*vn:0.;
+        const double bias=gap>0 ? -gap/h : std::min(4.2,.162*std::max(0.,-gap-.001)/h);
+        const double j=std::max(0.,std::max(bounce+(gap>0?bias:0.),bias)-vn)/inverse;
+        if(j<=0)return patch;
+        const Vec tangent=v-n*vn;
+        const Vec axis=tangent.normalized();
+        const double friction=std::min(j*(tangent.squared()<.5?.638:.426),
+                                       tangent.length()/body.inverse_mass(local,axis));
+        patch.impulse=n*j-axis*friction;
+    }
+    body.apply(local,patch.impulse);
+    return patch;
+}
+
+Vec Shape::corner(int i) const {
+    return center+Vec{(i&1)?half.x:-half.x,(i&2)?half.y:-half.y,(i&4)?half.z:-half.z};
+}
+Shape Shape::deformed(const Structure& s,int id) {
+    const auto& p=s.part(id);
+    Shape nominal{p.center,p.half,id};
+    if(!p.bent)return nominal;
+    Vec lo=p.center+p.half;
+    Vec hi=p.center-p.half;
+    for(int i=0;i<8;++i) {
+        const Vec v=nominal.corner(i)+p.delta[i];
+        lo={std::min(lo.x,v.x),std::min(lo.y,v.y),std::min(lo.z,v.z)};
+        hi={std::max(hi.x,v.x),std::max(hi.y,v.y),std::max(hi.z,v.z)};
+    }
+    return {(hi+lo)*.5,(hi-lo)*.5,id};
+}
+
+std::optional<Crossing> intersect(const Motion& a,const Shape& x,const Motion& b,const Shape& y,double dt){
+    // Swept separating-axis test. Use contact point velocities to include
+    // angular motion to first order over this 1/120 second interval.
+    const Vec delta=Vec::between(a.pos,b.pos)+b.basis.world(y.center)-a.basis.world(x.center);
+    const Vec velocity=b.point_velocity(y.center)-a.point_velocity(x.center);
+    const double bound=x.half.length()+y.half.length()+velocity.length()*dt;
+    if(delta.squared()>bound*bound)return {};
+    const std::array<Vec,3> aa{a.basis.right,a.basis.up,a.basis.back};
+    const std::array<Vec,3> bb{b.basis.right,b.basis.up,b.basis.back};
+    double begin=0.,end=dt,depth=1.e16;
+    Vec normal{},enter{};
+    auto separate=[&](Vec axis){
+        if(axis.squared()<1.e-12)return false;
+        axis=axis.normalized();
+        const double width=radius(a.basis,x.half,axis)+radius(b.basis,y.half,axis);
+        const double gap=delta.dot(axis),rate=velocity.dot(axis);
+        const double overlap=width-std::abs(gap);
+        if(overlap<depth){depth=overlap;normal=gap>=0?axis:-axis;}
+        if(std::abs(rate)<1.e-8)return overlap<0.;
+        double t0=(-width-gap)/rate,t1=(width-gap)/rate;
+        if(t0>t1)std::swap(t0,t1);
+        if(t0>begin){begin=t0;enter=rate<0.?axis:-axis;}
+        end=std::min(end,t1);
+        return end<begin;
+    };
+    for(auto u:aa)if(separate(u))return {};
+    for(auto v:bb)if(separate(v))return {};
+    for(auto u:aa)for(auto v:bb)if(separate(u.cross(v)))return {};
+    if(begin>0.)normal=enter;
+    const Vec diff=delta+velocity*begin;
+    // Bring both surface supports into a shared tangent plane.
+    Vec p=a.basis.world(local_projection(x.half,a.basis.body(diff)));
+    Vec q=diff+b.basis.world(local_projection(y.half,b.basis.body(-diff)));
+    const Vec mid=(p+q)*.5;
+    return Crossing{begin/std::max(1.e-8,dt),std::max(0.,depth),normal,
+        x.center+a.basis.body(mid),y.center+b.basis.body(mid-diff),x.part,y.part};
+}
+
+Vec exchange_impulse(Motion& a,Motion& b,const Crossing& pair,double restitution,double friction) {
+    const auto n=pair.normal;
+    const auto rel=b.point_velocity(pair.arm_b)-a.point_velocity(pair.arm_a);
+    const double vn=rel.dot(n);
+    if(vn>=0.)return {};
+    const double inverse=a.inverse_mass(pair.arm_a,n)+b.inverse_mass(pair.arm_b,n);
+    const double j=-(1.+restitution)*vn/inverse;
+    const Vec slide=rel-n*vn;
+    const Vec t=slide.normalized();
+    const double tangent=std::min(j*friction,slide.length()/
+                            (a.inverse_mass(pair.arm_a,t)+b.inverse_mass(pair.arm_b,t)));
+    const Vec impulse=n*j-t*tangent;
+    a.apply(pair.arm_a,-impulse);
+    b.apply(pair.arm_b,impulse);
+    return impulse;
+}
+} // namespace aircombat

@@ -24,7 +24,36 @@ foreach(key IN ITEMS UVWidot PQRidot)
     file(WRITE "${accel}" "${contents}")
   endif()
 endforeach()
+# A separated strut must stop supporting its own contact without retracting
+# the other two. The upstream historical FCS compatibility path overwrites
+# per-wheel gear positions as soon as the pilot moves the common selector.
+set(leg "${base}/models/FGLGear.h")
+file(READ "${leg}" contents)
+if(NOT contents MATCHES "SetStrutConnected")
+  string(REPLACE "double GetGearUnitPos(void) const;"
+    "void SetStrutConnected(bool v) { strutConnected = v; }\n  double GetGearUnitPos(void) const;"
+    contents "${contents}")
+  string(REPLACE "double MaximumStrutForce, StrutForce;"
+    "bool strutConnected = true;\n  double MaximumStrutForce, StrutForce = 0.;"
+    contents "${contents}")
+  file(WRITE "${leg}" "${contents}")
+endif()
+set(leg_impl "${base}/models/FGLGear.cpp")
+file(READ "${leg_impl}" contents)
+if(NOT contents MATCHES "if .!strutConnected")
+  string(REPLACE "if( useFCSGearPos || in.FCSGearPos"
+    "if (!strutConnected) return 0.0;\n  if( useFCSGearPos || in.FCSGearPos"
+    contents "${contents}")
+  file(WRITE "${leg_impl}" "${contents}")
+endif()
 file(GLOB_RECURSE models "${base}/*.cpp" "${base}/*.cxx" "${base}/*.c")
+# Use the pinned upstream revision in the version string, not wall clock time.
+set(version_file "${base}/FGJSBBase.cpp")
+file(READ "${version_file}" version_code)
+if(version_code MATCHES "__DATE__")
+  string(REPLACE "JSBSIM_VERSION \" \" __DATE__ \" \" __TIME__" "JSBSIM_VERSION" version_code "${version_code}")
+  file(WRITE "${version_file}" "${version_code}")
+endif()
 # These are included by xmltok.c.
 list(FILTER models EXCLUDE REGEX "xmltok_(impl|ns)\\.c$")
 add_library(fg_dynamics STATIC ${models})
@@ -54,7 +83,7 @@ if(EMSCRIPTEN)
   target_compile_options(fg_dynamics PUBLIC -fexceptions)
   target_link_options(fg_dynamics PUBLIC -fexceptions)
 endif()
-if(ANDROID OR EMSCRIPTEN)
+if(NOT MSVC)
   set_property(SOURCE "${base}/simgear/xml/easyxml.cxx" APPEND PROPERTY
     COMPILE_OPTIONS "-include" "sstream")
 endif()

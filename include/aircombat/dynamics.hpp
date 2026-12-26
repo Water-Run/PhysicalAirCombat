@@ -7,6 +7,7 @@
 #include <string_view>
 
 namespace aircombat {
+struct Vec;
 
 inline constexpr double fixed_dt = 1.0 / 120.0;
 inline constexpr int max_engines = 10;
@@ -18,6 +19,8 @@ struct Airframe {
     double critical_aoa_deg, limit_g;
     // Coordinates of tyre contact at full strut extension. X aft, Y right.
     double gear_height_m, nose_x_m, main_x_m, main_y_m;
+    double dry_mass;
+    std::array<double,3> inertia;
 };
 
 const Airframe& airframe(std::string_view id);
@@ -52,6 +55,7 @@ struct Actuators {
     AeroCondition aero;
     double left_store_kg = 0, right_store_kg = 0;
     std::array<double, 3> leak_kg_s{};
+    std::array<bool,3> strut_connected{true,true,true};
     double gust_north = 0, gust_east = 0, gust_up = 0; // gust relative to steady wind, m/s
 };
 
@@ -93,6 +97,8 @@ public:
     Dynamics& operator=(const Dynamics&) = delete;
     const FlightState& state() const noexcept;
     const FlightState& step(const Actuators&, double ground_m);
+    void impulse(Vec offset, Vec newton_seconds);
+    void shed(double mass_kg, Vec center_m, Vec extent_m, int tank=-1);
     // Find an attainable steady airborne condition at the requested TAS,
     // height, climb rate, fuel and stores. Never alter a live pilot's state.
     static std::optional<Start> trim(const std::string& model_root, const Start&);

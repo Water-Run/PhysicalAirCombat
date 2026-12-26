@@ -25,7 +25,7 @@ void exercise(const char* id) {
     test(!s.lost() && s.effects().aero.lift==1 && s.broken_links()==0,"spurious damage");
     const auto& panel=s.part(WingL);
     const Vec impact=panel.center+panel.half;
-    s.hit(WingL,{impact,{0,1,.26},.66});
+    s.hit(WingL,{impact,{0,1,.26},.91});
     for(int k=0;k<164;k++)s.update(state,sys,flex);
     double permanent=0;
     for(auto d:panel.delta) {
@@ -34,13 +34,15 @@ void exercise(const char* id) {
     std::cout<<"residual deflection="<<permanent<<" broken="<<s.broken_links()<<'\n';
     test(permanent>.002 && permanent<1 && panel.bent && !panel.detached,"plastic response");
     test(s.effects().aero.roll<1 && s.effects().aero.roll_bias<0,"asymmetric aero coupling");
-    s.hit(RootL,{s.part(RootL).center,{.5,-.3,.1},1.32});
+    s.hit(RootL,{s.part(RootL).center,{.5,-.3,.1},2.});
+    test(!s.part(RootL).detached,"exercise bypassed solver");
+    for(int k=0;k<32;k++)s.update(state,sys,flex);
     test(s.part(RootL).detached && panel.detached && !s.part(RootR).detached,"hierarchical failure");
     test(s.take_detached().size()==2 && s.take_detached().empty(),"single separation notification");
     test(s.effects().leak_kg_s[0]>1 && s.effects().hydro_health[0]<.1,"hydraulics and fuel");
     Structure hot(spec);
     sys.controls.engines[0].cutoff=false;
-    hot.hit(MotorL,{hot.part(MotorL).center,{.22,.2,-.66},.58,true});
+    hot.hit(MotorL,{hot.part(MotorL).center,{.22,.2,-.66},.62,true});
     for(int k=0;k<180;k++)hot.update(state,sys,flex);
     test(hot.effects().engine_health[0]<.62 && hot.part(MotorL).fire>.45,"fire");
     test(hot.effects().engine_health[1]==1,"cross shaft contamination");
@@ -49,6 +51,7 @@ void exercise(const char* id) {
     miss.nearby({100.,-.5,.7},.74);
     test(miss.effects().aero.lift==1.,"distant effect");
     miss.nearby(miss.part(WingL).center+Vec{-.65,.86,-.4},.85);
+    for(int k=0;k<32;k++)miss.update(state,sys,flex);
     test(miss.part(WingL).integrity()<miss.part(WingR).integrity(),"nearby exposure");
     test(!miss.lost(),"near miss total loss");
     Structure wear(spec);
@@ -66,7 +69,8 @@ void exercise(const char* id) {
     for(int k=0;k<7*120;++k)neg.update(state,sys,flex);
     test(neg.pilot().redout>.28 && neg.effects().engine_health[0]==0.,"inverted exposure");
     Structure gearFault(spec);
-    gearFault.hit(NoseGear,{gearFault.part(NoseGear).center,{0,1,0},1.4});
+    gearFault.hit(NoseGear,{gearFault.part(NoseGear).center,{0,1,0},1.91});
+    for(int k=0;k<32;k++)gearFault.update(cruise(),sys,flex);
     test(gearFault.effects().gear_fault && gearFault.effects().aero.roll==1.,"gear isolated");
 }
 }

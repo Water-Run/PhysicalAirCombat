@@ -30,8 +30,12 @@ void scenario_grid(Terrain& terrain) {
         World w("data/fdm",terrain,m);
         auto& f=w.at(0).flight;
         require(std::abs(f.beta_deg)<.05 && std::abs(f.tas_mps-170.)<.05,"wind-aligned spawn");
+        for(const auto& wheel:f.wheels)
+            require(!wheel.down && wheel.load_n==0 && wheel.compression_m==0,"airborne wheel carries load");
         w.advance(1200);
-        require(std::abs(f.roll_deg)<2 && std::abs(f.altitude_m-2424.)<3,"wind regression");
+        require(w.at(0).structure.broken_links()==0,"intact cruise fractured a load path");
+        require(std::abs(f.roll_deg)<2 &&
+                std::abs(f.altitude_m-2410.-runways().front().threshold.alt)<3,"wind regression");
     }
     for (const char* model:{"F-20","MiG-29A"})for (int kind=0;kind<9;++kind) {
         Mission m; m.aircraft=model;m.scenario=Scenario(kind);m.weather=Weather::clear;
@@ -39,7 +43,11 @@ void scenario_grid(Terrain& terrain) {
         require(w.at(0).model()==model,"wrong player");
         auto& p=w.at(0);
         w.advance(240);
-        require(p.alive() && p.flight.agl_m>0 && std::abs(p.flight.roll_deg)<5,"bad spawn");
+        require(p.alive() && p.flight.agl_m>0,"bad spawn");
+        if(kind==7){
+            require(std::abs(p.flight.roll_deg)>1. && std::abs(p.flight.roll_deg)<45. &&
+                    p.structure.part(RootR).integrity()<.996,"damaged-flight exercise initial condition");
+        }else require(std::abs(p.flight.roll_deg)<5,"spontaneous roll");
         if(kind==1 || kind==2) {
             require(p.flight.wow && std::abs(p.flight.ground_m-runways()[0].threshold.alt)<.25,
                     "wrong runway height");
@@ -137,13 +145,20 @@ void impact(Terrain& t){
     require(direct.part==WingL && direct.fraction<.51,"swept crossing");
     const auto a=c-Vec{0.,.75,10.},b=c-Vec{0.,.75,-10.};
     require(sweep_surface(h,a,b,0).part<0 && sweep_surface(h,a,b,1).part>=0,"near and direct");
-    w.fault(0,RootL,1.31);
+    const double initial_mass=w.at(0).flight.mass_kg;
+    const double initial_tensor=w.at(0).flight.inertia_kg_m2[0];
+    w.fault(0,RootL,1.89);
+    require(w.debris.empty(),"separation bypassed structural solver");
+    w.advance(18);
+    require(w.at(0).flight.mass_kg<initial_mass-300. &&
+            w.at(0).flight.inertia_kg_m2[0]<initial_tensor*.87,"lost mass and reduced roll inertia");
     require(w.debris.size()==2,"independent fragments");
     const auto before=w.debris[0].pos;
     w.advance(120);
     require(relative(before,w.debris.front().pos).distance()>50 && std::abs(w.at(0).flight.roll_deg)>1.,
             "moving debris and aerodynamic feedback");
-    w.fault(0,Tail,1.31);
+    w.fault(0,Tail,2.);
+    w.advance(24);
     require(!w.at(0).alive() && w.at(1).alive(),"kill isolation");
     w.advance(120*25);
     require(w.at(0).flight.agl_m>=-1.,"wreck floor");

@@ -10,14 +10,15 @@
     "bundle": "node tools/bundle.mjs",
     "start": "python tools/serve.py"
   },
-  "dependencies": {
-    "@fluentui/svg-icons": "1.1.348",
-    "three": "0.188.0"
-  },
   "devDependencies": {
+    "@carbon/icons": "^11.94.0",
+    "@ibm/plex-mono": "^2.5.0",
+    "@ibm/plex-sans": "^2.0.0",
+    "@napi-rs/canvas": "^1.2.1",
+    "@types/node": "^26.6.12",
     "@types/three": "0.188.0",
     "esbuild": "0.28.2",
-    "playwright-core": "1.61.1",
+    "three": "^0.188.0",
     "typescript": "7.1.2"
   }
 }

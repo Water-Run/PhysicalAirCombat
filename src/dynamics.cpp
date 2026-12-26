@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <cfloat>
 #include <aircombat/dynamics.hpp>
+#include <aircombat/math.hpp>
 
 #include <FGFDMExec.h>
 #include <initialization/FGInitialCondition.h>
@@ -42,9 +44,15 @@ struct Dynamics::Impl {
     std::array<JSBSim::FGTurbine*, max_engines> turbines{};
     int engine_count = 0;
     std::array<double, 2> stores{-1,-1};
+    double dry_mass=0;
+    Vec cg{};
+    std::array<double,3> principal{}, baseline{};
+    std::array<double,3> products{};
 
     void load(const std::string& root, const Start& setup) {
         const auto& spec = airframe(setup.aircraft);
+        dry_mass = spec.dry_mass;
+        baseline = principal = spec.inertia;
         exec.SetDebugLevel(0);
         exec.SetRootDir(SGPath(root));
         exec.SetAircraftPath(SGPath("aircraft"));
@@ -138,6 +146,8 @@ struct Dynamics::Impl {
         fcs->SetRBrake(unit(a.brake));
         fcs->SetGearCmd(unit(a.gear));
         fcs->SetGearPos(unit(a.gear));
+        for(int i=0;i<3;++i)
+            exec.GetGroundReactions()->GetGearUnit(i)->SetStrutConnected(a.strut_connected[i]);
         fcs->SetDfCmd(unit(a.flaps));
         fcs->SetDsbCmd(unit(a.speed_brake));
         for (int i=0; i<engine_count; ++i) {
@@ -202,8 +212,12 @@ struct Dynamics::Impl {
         s.fuel_kg = 0;
         for (int i=0; i<3; ++i) {
             auto wheel = gear->GetGearUnit(i);
-            s.wheels[i] = {wheel->GetCompLen()*foot, wheel->GetWheelRollVel()*foot,
-                           std::abs(wheel->GetCompForce())*force, wheel->GetWOW()};
+            // FGLGear computes StrutForce only for a load-bearing contact.
+            // In free flight it may still contain the previous touchdown's
+            // force, or have no value yet for an airborne initial condition.
+            const bool loaded=wheel->GetWOW() && wheel->GetCompLen()>0.;
+            s.wheels[i] = {loaded ? wheel->GetCompLen()*foot : 0., wheel->GetWheelRollVel()*foot,
+                           loaded ? std::abs(wheel->GetCompForce())*force : 0., loaded};
             s.tanks_kg[i] = prop->GetTank(i)->GetContents()*pound;
             s.fuel_kg += s.tanks_kg[i];
         }
@@ -233,6 +247,55 @@ const FlightState& Dynamics::state() const noexcept { return impl_->s; }
 const FlightState& Dynamics::step(const Actuators& a, double ground) {
     impl_->step(a, ground);
     return state();
+}
+
+void Dynamics::impulse(Vec offset,Vec impulse) {
+    if(!offset.finite() || !impulse.finite())throw std::invalid_argument("Invalid impulse");
+    auto& f=impl_->exec;
+    auto* body=f.GetPropagate();
+    const Vec dv=impulse/std::max(1.,impl_->s.mass_kg);
+    const Vec moment=(offset-impl_->cg).cross(impulse);
+    const JSBSim::FGColumnVector3 arm(-moment.z/(force*foot),moment.x/(force*foot),-moment.y/(force*foot));
+    const auto delta=f.GetMassBalance()->GetJinv()*arm;
+    const auto v=body->GetUVW();
+    const auto omega=body->GetPQR();
+    body->SetUVW(1,v(1)-dv.z/foot);
+    body->SetUVW(2,v(2)+dv.x/foot);
+    body->SetUVW(3,v(3)-dv.y/foot);
+    for(int i=1;i<=3;++i)body->SetPQR(i,omega(i)+delta(i));
+}
+
+void Dynamics::shed(double mass,Vec center,Vec half,int tank) {
+    // Parallel axis theorem, in the current structural reference frame.
+    // Fuel and pylons remain JSBSim point masses and are handled separately.
+    auto& d=*impl_;
+    if (!(mass>0) || !center.finite() || !half.finite() || mass>=d.dry_mass*.98)
+        throw std::invalid_argument("Invalid separated mass");
+    const double remaining=d.dry_mass-mass;
+    const double reduced=d.dry_mass*mass/remaining;
+    const Vec r=center-d.cg;
+    const double x=-r.z,y=r.x,z=-r.y;
+    auto& j=d.principal;
+    auto& p=d.products;
+    j[0]-=reduced*(y*y+z*z)+mass*(half.x*half.x+half.y*half.y)/3.;
+    j[1]-=reduced*(x*x+z*z)+mass*(half.z*half.z+half.y*half.y)/3.;
+    j[2]-=reduced*(x*x+y*y)+mass*(half.z*half.z+half.x*half.x)/3.;
+    p[0]+=reduced*x*y;p[1]+=reduced*x*z;p[2]+=reduced*y*z;
+    d.cg=(d.cg*d.dry_mass-center*mass)/remaining;
+    d.dry_mass=remaining;
+    // A low-order box can overestimate the inertia near a tapered tip.
+    // Keep the calibrated residual tensor strictly positive definite.
+    for(int k=0;k<3;++k) j[k]=std::max(.15*d.baseline[k],j[k]);
+    const auto bound=[](double a,double b,double cross){
+        const double limit=std::sqrt(a*b)*.31;
+        return std::clamp(cross,-limit,limit);
+    };
+    p[0]=bound(j[0],j[1],p[0]);p[1]=bound(j[0],j[2],p[1]);p[2]=bound(j[1],j[2],p[2]);
+    auto* mb=d.exec.GetMassBalance();
+    mb->SetEmptyWeight(remaining/pound);
+    mb->SetBaseCG(JSBSim::FGColumnVector3(d.cg.z,d.cg.x,d.cg.y)*(12./foot));
+    mb->SetAircraftBaseInertias(JSBSim::FGMatrix33(j[0],p[0],p[1],p[0],j[1],p[2],p[1],p[2],j[2])*(1./(force*foot)));
+    if(tank>=0 && tank<3)d.exec.GetPropulsion()->GetTank(tank)->SetContents(0);
 }
 
 std::optional<Start> Dynamics::trim(const std::string& model_root, const Start& start) {
