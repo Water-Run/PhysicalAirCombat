@@ -24,7 +24,7 @@ set_target_properties(aircombat_aircraft PROPERTIES POSITION_INDEPENDENT_CODE ON
 
 if(AIRCOMBAT_SIM)
   add_subdirectory(third_party)
-  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp)
+  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/terrain.cpp)
   set_target_properties(aircombat_sim PROPERTIES POSITION_INDEPENDENT_CODE ON)
   target_link_libraries(aircombat_sim PUBLIC aircombat_aircraft PRIVATE fg_dynamics)
   if(BUILD_TESTING)
@@ -34,6 +34,9 @@ if(AIRCOMBAT_SIM)
     target_link_libraries(flight_checks PRIVATE aircombat_sim)
     add_test(NAME flight COMMAND flight_checks ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(flight PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
+    add_executable(terrain_checks tests/terrain_checks.cpp)
+    target_link_libraries(terrain_checks PRIVATE aircombat_sim)
+    add_test(NAME terrain_atlas COMMAND terrain_checks ${CMAKE_CURRENT_SOURCE_DIR}/data/terrain/strait.acd)
   endif()
 endif()
 

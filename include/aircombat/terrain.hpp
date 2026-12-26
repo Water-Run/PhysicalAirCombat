@@ -1,0 +1,50 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace aircombat {
+
+// The atlas is immutable. Plane and contact queries share a four-page LRU.
+// The owner is the simulation thread; no renderer access to mutable state.
+class Terrain {
+public:
+    explicit Terrain(const std::string& path);
+    explicit Terrain(std::vector<std::uint8_t> atlas);
+    bool contains(double lat_deg, double lon_deg) const noexcept;
+    double elevation(double lat_deg, double lon_deg);
+    double surface(double lat_deg, double lon_deg);
+    double overview(double lat_deg, double lon_deg) const;
+    unsigned resident() const noexcept;
+private:
+    struct Page {
+        int key = -1;
+        std::uint64_t access = 0;
+        std::vector<std::int16_t> height;
+    };
+    std::vector<std::uint8_t> atlas_;
+    std::array<Page,4> pages_;
+    std::vector<std::int16_t> coarse_;
+    std::uint64_t tick_ = 0;
+    const Page& load(int tile);
+};
+
+struct Geo {
+    double lat, lon, alt;
+};
+
+struct Local {
+    double east, north, up;
+    double distance() const;
+    double horizontal() const;
+    double bearing_deg() const;
+};
+
+Local relative(const Geo& origin, const Geo& target);
+Geo offset(const Geo& origin, Local delta);
+double wrap_deg(double angle);
+double signed_deg(double angle);
+
+} // namespace aircombat

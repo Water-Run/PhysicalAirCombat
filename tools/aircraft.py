@@ -256,6 +256,12 @@ def generate():
     out.append("};")
     yield ROOT / "src/aircraft/specs.inc", "\n".join(out) + "\n"
 
+    runways = json.loads((DATA / "airfields.json").read_text("utf-8"))
+    out = ["// SPDX-License-Identifier: GPL-3.0-or-later", "// Generated from data/airfields.json"]
+    for r in runways:
+        out.append('    {"%(id)s", "%(end)s", {%(lat)s, %(lon)s, %(alt)s}, %(heading)s, %(length)s, %(width)s},' % r)
+    yield ROOT / "src/runways.inc", "\n".join(out) + "\n"
+
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)

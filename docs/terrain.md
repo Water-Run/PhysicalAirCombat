@@ -26,7 +26,21 @@ python -B tests/test_plan_terrain.py
 
 例如在东经 120°、北纬 22° 开始的块，首个候选路径为 `Terrain/e120n20/e120n22/4922368.stg`。导入时先匹配实际文件索引，再收集 STG 引用的地形、模型和材质，同时核对 `Objects`、`Models` 与 `Airports` 的依赖。海面块可能没有独立文件，只有经水陆掩膜确认的纯海面才可自动补水。缺失的陆地数据应在制作时标记。其他格式如 VPB 要用对应索引。参见 [FlightGear 地景目录说明](https://wiki.flightgear.org/Installing_Scenery)与 [TerraSync 文件索引](https://wiki.flightgear.org/Terrasync)。
 
-## 移动端制作方案（待实现）
+## 离线高程包
+
+[随仓高程包](../data/terrain/strait.acd)来自 [AWS 的 Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，采用 [Skadi](https://github.com/tilezen/joerd/blob/master/docs/formats.md) 的 80 个 3,601 × 3,601 高程块。[原始数据的校验清单](../data/terrain/source.sha256)记录每个文件的 SHA-256。机场数据按 [OurAirports 的公开数据](https://ourairports.com/data/)整理，14 条跑道分布于 12 座机场。展示采用设计标高与平整后的跑道，花莲两条相邻跑道共享标高。仅用于游戏。
+
+重建时在独立 Python 环境安装 NumPy，执行 `python tools/bake_terrain.py`。工具从公共数据源拉取缺少的原始块并缓存在 `local/cache/`，检验哈希后才重建。若修改[机场数据](../data/airfields.json)，还应执行 `python tools/aircraft.py` 以同步 C++ 跑道定义。
+
+ACD1 存储每度 900 个区间，约 110–123 米间距。对原始样点低通后抽取，相邻块共享边缘，海底深度裁到 −6 米，海面碰撞高度为零。平整跑道和过渡带后保留整米高程。每个点相对前点存储有符号差值，海面与大差值使用三字节编码。另附每度 75 个区间的总览层。C++ 物理端按需解压并最多保留四个细节块。地形数据不会随渲染帧率改变。
+
+回归抽检所有整度边界、玉山、武夷山区、澎湖、兰屿、海峡水面与跑道。每条跑道沿长度取 21 个截面，检查中心线与两侧共 882 个点。校验目标是接触面与设计标高一致。采样间距以下的小礁石、岸堤和构筑物仍需补充精细模型。
+
+### 数据署名
+
+Mapzen Terrain Tiles. Global ETOPO1 terrain data from the U.S. National Oceanic and Atmospheric Administration. Global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. 另见 [Mapzen 各地区的数据来源与署名](https://github.com/tilezen/joerd/blob/master/docs/attribution.md)。机场位置与跑道来自 OurAirports，公有领域。
+
+## 后续增强方案
 
 ### 估算安装体积
 

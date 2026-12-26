@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Build a random-access elevation atlas for the simulator. Requires NumPy."""
+import argparse
+from concurrent.futures import ThreadPoolExecutor
+import gzip
+from hashlib import sha256
+import json
+import math
+from pathlib import Path
+import struct
+from urllib.request import urlopen
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = ROOT/"data"
+CACHE = ROOT/"local/cache"
+DEST = DATA/"terrain"
+R, L = 900, 75
+SEA = -6
+BOUNDS = json.loads((DATA/"strait.json").read_text("utf-8"))["bounds_deg"]
+WEST, SOUTH, EAST, NORTH = (BOUNDS[n] for n in ["west","south","east","north"])
+AIRFIELDS = json.loads((DATA/"airfields.json").read_text("utf-8"))
+
+
+def fetch(block):
+    lon, lat = block
+    key = f"N{lat:02}E{lon:03}.hgt.gz"
+    path = CACHE/key
+    if not path.is_file():
+        with urlopen(f"https://s3.amazonaws.com/elevation-tiles-prod/skadi/{key[:3]}/{key}", timeout=60) as r:
+            zipped = r.read()
+        if len(gzip.decompress(zipped)) != 3601**2 * 2:
+            raise ValueError("Bad height grid " + key)
+        path.write_bytes(zipped)
+    return path, sha256(path.read_bytes()).hexdigest()
+
+
+def flatten(h, lon, lat):
+    # Make the narrow wheel-contact strip coplanar with the rendered tarmac.
+    # The transition is outside the runway, taxiway and graded shoulder.
+    for r in AIRFIELDS:
+        if not (lon-.07<r["lon"]<lon+1.07 and lat-.07<r["lat"]<lat+1.07):
+            continue
+        theta = math.radians(r["heading"])
+        x0, x1 = max(0,int((r["lon"]-lon-.06)*R)), min(R+1,int((r["lon"]-lon+.06)*R)+1)
+        y0, y1 = max(0,int((r["lat"]-lat-.06)*R)), min(R+1,int((r["lat"]-lat+.06)*R)+1)
+        if x1<=x0 or y1<=y0:
+            continue
+        east = (lon + np.arange(x0,x1)/R-r["lon"])*111320*math.cos(math.radians(r["lat"]))
+        north = (lat + np.arange(y0,y1)[:,None]/R-r["lat"])*110780
+        forward = east*math.sin(theta)+north*math.cos(theta)
+        right = east*math.cos(theta)-north*math.sin(theta)
+        distance = np.hypot(np.maximum(0,np.maximum(-forward,forward-r["length"])), right)
+        t = np.clip((distance-320.)/440.,0,1)
+        t = t*t*(3.-2.*t)
+        window = h[y0:y1,x0:x1]
+        window[:] = np.rint(r["alt"]*(1-t)+window*t)
+
+
+def grid(path, lon, lat):
+    h = np.frombuffer(gzip.decompress(path.read_bytes()),">i2").reshape(3601,3601)[::-1,:]
+    if np.any(h==-32768):
+        raise ValueError("Void samples in "+path.name)
+    # A light low-pass kernel before decimation, with shared original edges.
+    core = h[4:-4:4,4:-4:4].astype(np.int32)*4
+    for dx,dy in [(1,0),(-1,0),(0,1),(0,-1)]:
+        core += h[4+dy:3600+dy:4,4+dx:3600+dx:4]
+    height = h[::4,::4].astype("<i2")
+    height[1:-1,1:-1] = np.rint(core*.125)
+    np.maximum(height,SEA,out=height)
+    flatten(height,lon,lat)
+    return height
+
+
+def encode(h):
+    # Delta from the preceding sample. -128 is an ocean run followed by
+    # uint16 length. -127 is a signed 16-bit absolute height escape.
+    raw = h.ravel()
+    delta = np.diff(raw,prepend=np.int16(0))
+    run = raw==SEA
+    start = np.flatnonzero(run & ~np.roll(run,1))
+    if run[0] and run[-1]:
+        start = np.r_[0,start]
+    end = np.flatnonzero(run & ~np.roll(run,-1))+1
+    if run[0] and run[-1]:
+        end = np.r_[end,len(raw)]
+    lengths = end-start
+    idx = np.flatnonzero(lengths>4)
+    start = start[idx]
+    lengths = lengths[idx]
+    while len(lengths) and max(lengths)>65535:
+        long = np.flatnonzero(lengths>65535)
+        start = np.r_[start,start[long]+65535]
+        lengths = np.r_[lengths,lengths[long]-65535]
+        lengths[long] = 65535
+    boundary = np.zeros(len(raw)+1,np.int32)
+    np.add.at(boundary,start,1)
+    np.add.at(boundary,start+lengths,-1)
+    sizes = np.where((delta < -126)|(delta > 127),3,1)
+    sizes[np.cumsum(boundary[:-1])>0] = 0
+    sizes[start] = 3
+    pos = sizes.cumsum()-sizes
+    payload = np.empty(sizes.sum(),np.uint8)
+    normal = sizes==1
+    payload[pos[normal]] = delta[normal].astype(np.uint8)
+    escape = sizes==3
+    payload[pos[escape]] = 129
+    payload[pos[escape]+1] = raw[escape] & 255
+    payload[pos[escape]+2] = (raw[escape] >> 8) & 255
+    payload[pos[start]] = 128
+    payload[pos[start]+1] = lengths & 255
+    payload[pos[start]+2] = lengths >> 8
+    return payload.tobytes()
+
+
+def main():
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--update-hashes",action="store_true",help="record a new upstream revision")
+    args = p.parse_args()
+    CACHE.mkdir(parents=True, exist_ok=True)
+    DEST.mkdir(parents=True, exist_ok=True)
+    pending = [(lon,lat) for lat in range(SOUTH,NORTH) for lon in range(WEST,EAST)]
+    with ThreadPoolExecutor(4) as pool:
+        files = list(pool.map(fetch,pending))
+    manifest = DEST/"source.sha256"
+    hashes = "".join(f"{digest}  {path.name}\n" for path,digest in files)
+    if args.update_hashes:
+        manifest.write_text(hashes,"ascii",newline="\n")
+    if hashes!=manifest.read_text("ascii"):
+        raise ValueError("Upstream elevations changed. Inspect before --update-hashes.")
+    nx,ny = EAST-WEST,NORTH-SOUTH
+    overview = np.empty((L*ny+1,L*nx+1),dtype="<i2")
+    head = struct.pack("<4s6H",b"ACD1",WEST,SOUTH,nx,ny,R,L)
+    offsets = [len(head)+4*(len(pending)+1)+overview.nbytes]
+    pages = []
+    north_edges = {}
+    for (lon,lat),(path,_) in zip(pending,files):
+        h = grid(path,lon,lat)
+        # Some source tile boundaries disagree by one sample. Assign every
+        # boundary a single owner, including the four-way corner.
+        if lon>WEST: h[:,0]=east_edge
+        if lat>SOUTH: h[0,:]=north_edges[lon]
+        east_edge = h[:,-1].copy()
+        north_edges[lon] = h[-1,:].copy()
+        x,y = L*(lon-WEST),L*(lat-SOUTH)
+        overview[y:y+L+1,x:x+L+1]=h[::R//L,::R//L]
+        pages.append(encode(h))
+        offsets.append(offsets[-1]+len(pages[-1]))
+    target = DEST/"strait.acd"
+    with target.open("wb") as output:
+        output.write(head)
+        output.write(np.array(offsets,dtype="<u4").tobytes())
+        output.write(overview.tobytes())
+        output.writelines(pages)
+    print(len(pages), "tiles",target.stat().st_size,"bytes",sha256(target.read_bytes()).hexdigest())
+
+
+if __name__=="__main__":
+    main()
