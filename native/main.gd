@@ -979,7 +979,7 @@ func _guide()->void:
     var x:=layer.size.x*.5-497.
     C.label(guide,"飞行操纵",x,89.,720.,63.,34,C.INK,1)
     var list:=[
-        ["俯仰与滚转","W S  /  Q E"],["偏航与轮刹","A D  /  V"],["增减油门","Shift · Ctrl / PgUp · PgDn"],
+        ["俯仰与滚转","W S  /  Q E"],["偏航与轮刹","A D  /  V"],["增减油门","PgUp / PgDn  ·  Z / X"],
         ["慢车、军推、加力","0   8   9"],["电源与舱盖","Y  /  K"],["启动与关车","Home / End"],
         ["驻车与起落架","H  /  G"],["襟翼与减速板","F  /  B"],["键鼠辅助与平飞","Ctrl+U  /  Shift+A"],
         ["主模式","1 – 7"],["雷达与锁定","R  /  Enter"],["切换挂载与航迹","C  /  Tab"],
@@ -1087,6 +1087,9 @@ func _capture()->void:
     screenshot_requested=false
 
 func _input(e:InputEvent)->void:
+    if e is InputEventKey and DRIVER.HARDWARE.system_key(e):
+        if not e.pressed:driver.hotas.handle(e)
+        return
     if mode==State.REPLAY:
         if playback.control(e):get_viewport().set_input_as_handled()
         return

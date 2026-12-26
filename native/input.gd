@@ -275,6 +275,7 @@ func _take_manual_levers()->void:
     idle_right=false
 
 func key_event(e:InputEventKey) -> bool:
+    if HARDWARE.system_key(e):return hotas.handle(e)
     if e.pressed and not e.echo and e.keycode==KEY_P and not e.ctrl_pressed and not e.alt_pressed and not e.shift_pressed:
         action.emit("pause",1.)
         return true

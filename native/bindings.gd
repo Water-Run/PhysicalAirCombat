@@ -217,7 +217,7 @@ func _restore(wasd:bool)->void:
 
 func _listen_button(action:String)->void:
     target=action
-    _wait("添加绑定    /    "+ROUTER.ACTIONS[action],"按下键盘组合键、鼠标侧键、手柄或飞行外设按钮。")
+    _wait("添加绑定    /    "+ROUTER.ACTIONS[action],"Ctrl、Shift、Alt 请搭配主键。系统键保留。也可使用鼠标侧键、手柄或飞行外设。")
     devices.detecting=true
 
 func _got_button(token:String)->void:
@@ -256,6 +256,7 @@ func _calibrate(id:String)->void:
             show_until=Time.get_ticks_msec()+3600)
 
 func receive(event:InputEvent)->bool:
+    if event is InputEventKey and ROUTER.system_key(event):return false
     if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:
         if waiting!=null:_cancel()
         else:_finish()

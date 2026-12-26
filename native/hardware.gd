@@ -41,7 +41,7 @@ const ACTIONS:={
     "time_down":"仿真减速","time_up":"仿真加速","time_normal":"恢复正常速度","fps":"帧率","camera_follow":"尾随滚转方式",
 }
 const STICK_PRESET:={
-    "increase":["PageUp","Shift","Z","Kp Add"],"decrease":["PageDown","Ctrl","X","Kp Subtract"],
+    "increase":["PageUp","Z","Kp Add"],"decrease":["PageDown","X","Kp Subtract"],
     "pitch_down":["W","Up"],"pitch_up":["S","Down"],"left":["Q","Left"],"right":["E","Right"],"yaw_l":["A"],"yaw_r":["D"],
     "brake":["V"],"runup":["T"],"parking":["Ctrl+P","H"],"idle":["0"],"dry":["8"],"wet":["9"],
     "idle1":["U"],"idle2":["I"],"gear":["G"],"gear_up":["Shift+G","TWCS:B11"],"gear_down":["Ctrl+G","TWCS:B13"],
@@ -82,7 +82,6 @@ var normalized:Dictionary={}
 var routing:Dictionary={}
 var held:Dictionary={}
 var physical:Dictionary={}
-var modifiers:Dictionary={}
 var lookup:Dictionary={}
 var preview_only:=false
 const STAND_ACTIONS:=["nav_lights","landing_lights","taxi_lights","panel_lights","right","left","pitch_up","pitch_down","yaw_l","yaw_r",
@@ -141,10 +140,26 @@ static func family(name_:String)->String:
 static func caption(token:String)->String:
     return token.replace("PageUp","Page Up").replace("PageDown","Page Down").replace("Mouse","鼠标 ").replace("BracketRight","]").replace("BracketLeft","[").replace("Backslash","\\")
 
+# Never claim OS modifiers/toggles or system chords from the game,
+# including when the "add binding" dialog has focus.
+static func system_key(e:InputEventKey)->bool:
+    var c:Key=e.keycode if e.keycode else e.physical_keycode
+    return e.meta_pressed or c in [KEY_META,KEY_CAPSLOCK,KEY_NUMLOCK,KEY_SCROLLLOCK,KEY_PRINT] or (
+        e.alt_pressed and c in [KEY_TAB,KEY_F4,KEY_SPACE,KEY_ESCAPE]) or (e.ctrl_pressed and c==KEY_ESCAPE)
+
+static func bindable(token:String)->bool:
+    if token.is_empty() or ":" in token:return not token.is_empty()
+    var parts:=token.replace(" ","").to_lower().split("+")
+    for k in parts:
+        if k in ["meta","super","win","windows","capslock","numlock","scrolllock","print","printscreen"]:return false
+    if parts[-1] in ["ctrl","shift","alt","control"]:return false
+    if "alt" in parts and parts[-1] in ["tab","f4","space","escape"]:return false
+    return not ("ctrl" in parts and parts[-1]=="escape")
+
 static func _sample_key(e:InputEventKey)->String:
     var code:=e.physical_keycode if e.physical_keycode else e.keycode
-    if code in [KEY_NONE,KEY_ALT,KEY_CTRL,KEY_SHIFT,KEY_META,KEY_CAPSLOCK]:return ""
-    var prefix:=("Ctrl+" if e.ctrl_pressed else "")+("Alt+" if e.alt_pressed else "")+("Shift+" if e.shift_pressed else "")+("Meta+" if e.meta_pressed else "")
+    if system_key(e) or code in [KEY_NONE,KEY_ALT,KEY_CTRL,KEY_SHIFT]:return ""
+    var prefix:=("Ctrl+" if e.ctrl_pressed else "")+("Alt+" if e.alt_pressed else "")+("Shift+" if e.shift_pressed else "")
     var key:=OS.get_keycode_string(code)
     match code:
         KEY_PAGEUP:key="PageUp"
@@ -184,6 +199,7 @@ func open(reset_local:=false)->void:
                     buttons.yaw_l=["A"]
                 if buttons.increase==["PageUp","Z","Kp Add"]:buttons.increase=STICK_PRESET.increase.duplicate()
                 if buttons.decrease==["PageDown","X","Kp Subtract"]:buttons.decrease=STICK_PRESET.decrease.duplicate()
+    migrate_modifiers()
     _index_actions()
     if OS.get_name() in ["Windows","Linux"] and DisplayServer.get_name()!="headless":
         native=ClassDB.instantiate("FlightDevices")
@@ -196,6 +212,15 @@ func open(reset_local:=false)->void:
 
 func _hotplug(_device:int,_connected:bool)->void:
     last_refresh=-refresh_interval
+
+func migrate_modifiers()->void:
+    for action in buttons:
+        var before:Array=buttons[action]
+        var after:=before.filter(func(k):return k is String and bindable(k))
+        if after.size()!=before.size() and after.is_empty() and action in ["increase","decrease"]:
+            for k in STICK_PRESET[action]:
+                if not buttons.values().any(func(keys):return k in keys):after.append(k)
+        buttons[action]=after
 
 func _index_actions()->void:
     lookup.clear()
@@ -210,7 +235,7 @@ func save()->void:
     for action in ACTIONS:cfg.set_value("buttons",action,buttons.get(action,[]))
     cfg.set_value("controls","axes",axes)
     cfg.set_value("controls","preset",selected_mode)
-    cfg.set_value("controls","layout_version",2)
+    cfg.set_value("controls","layout_version",3)
     cfg.save(FILE)
 
 func reset_profile(wasd:=false)->void:
@@ -225,7 +250,7 @@ func reset_profile(wasd:=false)->void:
     save()
 
 func assign(action:String,token:String)->void:
-    if not ACTIONS.has(action) or token.is_empty():return
+    if not ACTIONS.has(action) or not bindable(token):return
     for existing in buttons.values():existing.erase(token)
     if not buttons.has(action):buttons[action]=[]
     buttons[action].append(token)
@@ -240,7 +265,6 @@ func unassign(action:String,token:String)->void:
 
 func release()->void:
     held.clear()
-    modifiers.clear()
     physical.clear()
     previous.clear()
     active_inputs.clear()
@@ -271,28 +295,14 @@ func handle(event:InputEvent) -> bool:
         if event.echo:return false
         var code:Key=event.physical_keycode if event.physical_keycode else event.keycode
         control="K"+str(code)
-        if code in [KEY_SHIFT,KEY_CTRL]:
-            token="Shift" if code==KEY_SHIFT else "Ctrl"
-            if not event.pressed:
-                var pending:=modifiers.has(token)
-                modifiers.erase(token)
-                if detecting and pending:return _button(token,true)
-                return _button(token,false)
-            if detecting or (active and not suspended and not preview_only and lookup.has(token)):
-                modifiers[token]=Time.get_ticks_msec()
-                return true
+        if not event.pressed and physical.has(control):
+            held.erase(physical[control])
+            physical.erase(control)
             return false
         token=_sample_key(event)
         if token.is_empty():return false
-        if event.pressed and (event.shift_pressed or event.ctrl_pressed):
-            var bare:=token.get_slice("+",token.get_slice_count("+")-1)
-            if not detecting and not lookup.has(token) and lookup.get(bare,"") in CONTINUOUS:
-                token=bare
-            else:
-                for modifier in ["Shift","Ctrl"]:
-                    if token.contains(modifier+"+"):
-                        modifiers.erase(modifier)
-                        held.erase(modifier)
+        # Only dispatch the exact chord. An unassigned Ctrl+X cannot
+        # fall through to bare X and momentarily close the throttle.
     elif event is InputEventMouseButton:
         var n:int=event.button_index
         if n in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:return false
@@ -319,12 +329,6 @@ func handle(event:InputEvent) -> bool:
     return _button(token,event.pressed)
 
 func down(action:String)->bool:
-    # Delay a bare modifier just long enough to distinguish it from a
-    # chord (Ctrl+G, Shift+F2, etc.). Releasing a shortcut never moves power.
-    if active and not suspended and not preview_only and not detecting:
-        for key in modifiers:
-            if Time.get_ticks_msec()-int(modifiers[key])>=135 and not held.has(key):
-                _button(key,true)
     return held.values().has(action)
 
 static func curve(v:float,b:Dictionary)->float:

@@ -38,12 +38,35 @@ func _initialize()->void:
     key(r,KEY_F12,false)
     check(events==["view_next_1","view_prev_2","view_list_11"],"entity modifiers "+str(events))
     events.clear()
+    for code in [KEY_SHIFT,KEY_CTRL,KEY_ALT,KEY_META,KEY_CAPSLOCK,KEY_NUMLOCK,KEY_SCROLLLOCK]:
+        var modifier:=InputEventKey.new()
+        modifier.keycode=code
+        modifier.pressed=true
+        check(not r.handle(modifier),"standalone modifier consumed "+str(code))
+        check(not r.down("increase") and not r.down("decrease"),"modifier touched throttle")
+    r.buttons.increase=["Shift","PageUp","Z","VKB:B31"]
+    r.buttons.decrease=["Ctrl","X","Kp Subtract"]
+    r.migrate_modifiers()
+    check(r.buttons.increase==["PageUp","Z","VKB:B31"] and r.buttons.decrease==["X","Kp Subtract"],"profile migration")
+    r.assign("increase","Meta+Q")
+    r.assign("increase","Shift")
+    check(not r.lookup.has("Shift") and not r.lookup.has("Meta+Q"),"system binding accepted")
+    var meta:=InputEventKey.new()
+    meta.keycode=KEY_Q
+    meta.meta_pressed=true
+    meta.pressed=true
+    check(not r.handle(meta) and not r.down("left"),"Win+Q intercepted")
+    key(r,KEY_X,true,true)
+    check(not r.down("decrease"),"Ctrl+X fell through")
+    key(r,KEY_X,false)
+    r.reset_profile()
     key(r,KEY_PAGEUP,true)
     check(r.down("increase"),"Page Up missing")
     key(r,KEY_Z,true)
     key(r,KEY_PAGEUP,false)
     check(r.down("increase"),"alternate throttle released too early")
-    key(r,KEY_Z,false)
+    key(r,KEY_Z,false,true)
+    check(not r.down("increase"),"release after pressing Ctrl left key stuck")
     key(r,KEY_PAGEDOWN,true)
     check(r.down("decrease"),"Page Down missing")
     key(r,KEY_PAGEDOWN,false)
