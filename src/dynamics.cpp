@@ -39,7 +39,7 @@ const Airframe& airframe(std::string_view id) {
 struct Dynamics::Impl {
     JSBSim::FGFDMExec exec;
     FlightState s{};
-    std::array<JSBSim::FGTurbine*, 2> turbines{};
+    std::array<JSBSim::FGTurbine*, max_engines> turbines{};
     int engine_count = 0;
     std::array<double, 2> stores{-1,-1};
 
@@ -56,7 +56,7 @@ struct Dynamics::Impl {
 
         auto prop = exec.GetPropulsion();
         engine_count=spec.engine_count;
-        if (engine_count<1 || engine_count>2 || int(prop->GetNumEngines())!=engine_count ||
+        if (engine_count<1 || engine_count>max_engines || int(prop->GetNumEngines())!=engine_count ||
             prop->GetNumTanks()!=3 ||
             exec.GetGroundReactions()->GetNumGearUnits()!=3)
             throw std::runtime_error("Unexpected powerplant or gear layout");
@@ -76,17 +76,25 @@ struct Dynamics::Impl {
         if (setup.airborne) ic->SetAltitudeASLFtIC(setup.altitude_m / foot);
         else ic->SetAltitudeAGLFtIC((spec.gear_height_m-.105) / foot);
         ic->SetPsiDegIC(setup.heading_deg);
-        ic->SetWindNEDFpsIC(setup.wind_north_mps / foot, setup.wind_east_mps / foot, 0);
         if (setup.airborne) {
+            // Setting wind first at zero groundspeed makes SetVtrueFpsIC
+            // normalize the wind vector instead of the aircraft's heading.
             ic->SetVtrueFpsIC(setup.tas_mps / foot);
             ic->SetClimbRateFpsIC(setup.climb_mps / foot);
             // JSBSim's climb rate setter preserves alpha, so set alpha last.
             const double gamma = std::asin(norm(setup.climb_mps / std::max(setup.tas_mps, 1.)));
             ic->SetAlphaDegIC(setup.pitch_deg - gamma * degrees);
             ic->SetPhiDegIC(setup.roll_deg);
+            if(setup.wind_north_mps!=0 || setup.wind_east_mps!=0) {
+                const double horizontal=std::sqrt(std::max(0.,setup.tas_mps*setup.tas_mps-
+                                                           setup.climb_mps*setup.climb_mps));
+                ic->SetVNorthFpsIC((horizontal*std::cos(setup.heading_deg/degrees)+setup.wind_north_mps)/foot);
+                ic->SetVEastFpsIC((horizontal*std::sin(setup.heading_deg/degrees)+setup.wind_east_mps)/foot);
+            }
         } else {
             ic->SetVgroundFpsIC(0);
         }
+        ic->SetWindNEDFpsIC(setup.wind_north_mps / foot, setup.wind_east_mps / foot, 0);
         auto fcs = exec.GetFCS();
         fcs->SetDeCmd(-setup.elevator_bias);
         fcs->SetGearPos(setup.airborne ? 0 : 1);

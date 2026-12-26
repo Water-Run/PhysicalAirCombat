@@ -43,7 +43,7 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
 Commands Systems::initial(const Start& start) {
     Commands c;
     c.battery = start.hot;
-    c.run = {start.hot, start.hot && airframe(start.aircraft).engine_count>1};
+    std::fill_n(c.run.begin(),airframe(start.aircraft).engine_count,start.hot);
     c.gear_down = c.parking = !start.airborne;
     c.flaps = start.hot && !start.airborne ? .5 : 0;
     c.stick.throttle = start.airborne && start.hot ? start.starting_power * military_detent : 0;
@@ -58,9 +58,9 @@ void Systems::engine(int i, const FlightState& flight, const Commands& in,
     auto& cmd = state_.controls.engines[i];
     const auto& turbine = flight.engines[i];
     const double health = unit(damage.engine_health[i]);
-    const double split = spec_.engine_count==2 ? in.split : 0.;
-    const double lever = unit(in.stick.throttle) * (1. - unit(i==0 ? split : -split));
-    const bool fuel = (spec_.engine_count==1 ? flight.fuel_kg : flight.tanks_kg[i]+flight.tanks_kg[2]) > .001;
+    const double split = spec_.engine_count>1 ? in.split : 0.;
+    const double lever = unit(in.stick.throttle) * (1. - unit(i%2==0 ? split : -split));
+    const bool fuel = (spec_.engine_count==1 ? flight.fuel_kg : flight.tanks_kg[i%2]+flight.tanks_kg[2]) > .001;
     plant.time += fixed_dt;
     plant.blocked = Inhibit::none;
     cmd = {};
@@ -176,26 +176,33 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
 
 const Actuators& Systems::update(const FlightState& f, const Commands& in, const DamageEffects& damage) {
     state_.generator = false;
+    std::array<double,2> pumps{};
+    int starter=-1;
+    for (int i=0;i<spec_.engine_count;++i) {
+        const auto& e=f.engines[i];
+        if (e.running && e.n2>43 && damage.engine_health[i]>.36) state_.generator=true;
+        pumps[i%2]=std::max(pumps[i%2],unit((e.n2-12.)/34.));
+        if (state_.controls.engines[i].starter && in.run[i]) starter=i;
+    }
+    if(spec_.engine_count==1) pumps[1]=pumps[0];
     for (int i=0; i<2; ++i) {
-        const int pump = spec_.engine_count==1 ? 0 : i;
-        const auto& e = f.engines[pump];
-        if (e.running && e.n2>43 && damage.engine_health[pump]>.36) state_.generator = true;
-        const double drive = unit((e.n2-12.)/34.);
+        const double drive = pumps[i];
         const double target = drive*unit(damage.hydro_health[i]);
         double& pressure = state_.hydraulic[i];
         const double rate = target>pressure ? .52 : (.16 + (1.-damage.hydro_health[i])*.91);
         pressure = approach(pressure,target,rate);
     }
-    const bool starting = state_.controls.engines[0].starter || state_.controls.engines[1].starter;
+    const bool starting = starter>=0;
     const double drain = in.battery ? (starting ? .0037 : .00025) : 0.;
     state_.charge = unit(state_.charge + fixed_dt*(state_.generator && in.battery ? .00093 : -drain));
     state_.bus_volts = damage.bus_short ? 0 : state_.generator ? 28 :
         in.battery && state_.charge>0 ? 19.2+5.6*state_.charge-(starting ? 1.6 : 0) : 0;
     state_.powered = state_.bus_volts>=20;
     // The active starter keeps ownership if the second switch is changed.
-    const bool right_busy = state_.controls.engines[1].starter && in.run[1];
-    engine(0,f,in,damage,right_busy);
-    if (spec_.engine_count>1) engine(1,f,in,damage,state_.controls.engines[0].starter);
+    for(int i=0; i<spec_.engine_count; ++i) {
+        engine(i,f,in,damage,starter>=0 && starter!=i);
+        if (state_.controls.engines[i].starter) starter=i;
+    }
     surfaces(f,in,damage);
     state_.stall = !f.wow && f.tas_mps>18 && f.alpha_deg>spec_.critical_aoa_deg-2.5;
     state_.over_g = f.nz>spec_.limit_g || f.nz < -3.3;

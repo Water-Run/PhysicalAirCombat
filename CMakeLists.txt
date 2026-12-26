@@ -24,9 +24,41 @@ set_target_properties(aircombat_aircraft PROPERTIES POSITION_INDEPENDENT_CODE ON
 
 if(AIRCOMBAT_SIM)
   add_subdirectory(third_party)
-  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/terrain.cpp src/flex.cpp)
+  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp src/terrain.cpp src/flex.cpp
+    src/structure.cpp src/flight.cpp src/pilot.cpp src/world.cpp src/stores.cpp)
+  if(MSVC)
+    target_compile_options(aircombat_sim PRIVATE /W4 /permissive-)
+  else()
+    target_compile_options(aircombat_sim PRIVATE -Wall -Wextra -Wpedantic)
+  endif()
   set_target_properties(aircombat_sim PROPERTIES POSITION_INDEPENDENT_CODE ON)
   target_link_libraries(aircombat_sim PUBLIC aircombat_aircraft PRIVATE fg_dynamics)
+  if(EMSCRIPTEN)
+    add_executable(aircombat_host src/interface.cpp)
+    set_target_properties(aircombat_host PROPERTIES OUTPUT_NAME aircombat SUFFIX ".mjs")
+    file(GLOB_RECURSE flight_data CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/data/fdm/*.xml")
+    set_property(TARGET aircombat_host PROPERTY LINK_DEPENDS "${flight_data}")
+    target_compile_options(aircombat_host PRIVATE -fexceptions)
+    target_link_options(aircombat_host PRIVATE
+      --no-entry -fexceptions -sMODULARIZE=1 -sEXPORT_ES6=1 -sENVIRONMENT=web,node
+      -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=67108864 -sSTACK_SIZE=2097152
+      -sEXPORTED_FUNCTIONS=_ac_open,_ac_request,_ac_close
+      -g2
+      -sEXPORTED_RUNTIME_METHODS=cwrap,FS
+      --embed-file "${CMAKE_CURRENT_SOURCE_DIR}/data/fdm@/data/fdm")
+  else()
+    add_library(aircombat_host SHARED src/interface.cpp)
+    if(MINGW)
+      # Ship a standalone simulation DLL. Python 3.8+ no longer searches
+      # the shell PATH to resolve a DLL's compiler runtime dependencies.
+      target_link_options(aircombat_host PRIVATE -static -static-libgcc -static-libstdc++)
+    endif()
+    if(ANDROID)
+      target_link_libraries(aircombat_host PRIVATE log)
+    endif()
+  endif()
+  target_include_directories(aircombat_host SYSTEM PRIVATE third_party/json)
+  target_link_libraries(aircombat_host PRIVATE aircombat_sim)
   if(BUILD_TESTING)
     add_executable(flight_probe tests/flight_probe.cpp)
     target_link_libraries(flight_probe PRIVATE aircombat_sim)
@@ -38,6 +70,13 @@ if(AIRCOMBAT_SIM)
     target_link_libraries(flex_test PRIVATE aircombat_sim)
     add_test(NAME wing_flex COMMAND flex_test ${CMAKE_CURRENT_SOURCE_DIR})
     set_tests_properties(wing_flex PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
+    add_executable(structure_test tests/structure_test.cpp)
+    target_link_libraries(structure_test PRIVATE aircombat_sim)
+    add_test(NAME damage COMMAND structure_test)
+    add_executable(world_checks tests/world_checks.cpp)
+    target_link_libraries(world_checks PRIVATE aircombat_sim)
+    add_test(NAME world COMMAND world_checks ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(world PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
     add_executable(terrain_checks tests/terrain_checks.cpp)
     target_link_libraries(terrain_checks PRIVATE aircombat_sim)
     add_test(NAME terrain_atlas COMMAND terrain_checks ${CMAKE_CURRENT_SOURCE_DIR}/data/terrain/strait.acd)
@@ -67,6 +106,10 @@ if(BUILD_TESTING)
       add_test(NAME lab COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_lab.py $<TARGET_FILE:aircombat-lab>)
       set_tests_properties(lab PROPERTIES TIMEOUT 20)
+    endif()
+    if(TARGET aircombat_host AND NOT CMAKE_CROSSCOMPILING)
+      add_test(NAME interface COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_interface.py $<TARGET_FILE:aircombat_host>)
     endif()
   endif()
   find_program(NODE_EXECUTABLE node)

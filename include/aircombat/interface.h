@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#ifdef __cplusplus
+extern "C" {
+#endif
+#if defined(_WIN32)
+#define AC_API __declspec(dllexport)
+#else
+#define AC_API __attribute__((visibility("default")))
+#endif
+
+// One owner thread per session. UTF-8 strings. Returned data is valid until
+// the next call on the same instance. Network access is delegated to the host.
+AC_API void* ac_open(const char* data_root);
+AC_API const char* ac_request(void* session, const char* json);
+AC_API void ac_close(void* session);
+
+#ifdef __cplusplus
+}
+#endif

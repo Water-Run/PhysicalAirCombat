@@ -12,7 +12,8 @@ enum class GearLock { none, wheels, speed, pressure, broken };
 
 struct DamageEffects {
     AeroCondition aero{};
-    std::array<double,2> engine_health{1,1}, hydro_health{1,1};
+    std::array<double,max_engines> engine_health{1,1,1,1,1,1,1,1,1,1};
+    std::array<double,2> hydro_health{1,1};
     std::array<double,3> leak_kg_s{};
     bool bus_short = false, gear_fault = false;
     double roll_jam = 0, pitch_jam = 0;
@@ -21,7 +22,7 @@ struct DamageEffects {
 struct Commands {
     PilotInput stick{};
     bool battery = false;
-    std::array<bool,2> run{};
+    std::array<bool,max_engines> run{};
     bool parking = true, gear_down = true, assist = true;
     double brake = 0, flaps = 0, speed_brake = 0;
     double elevator_trim = 0;
@@ -39,7 +40,7 @@ struct Powerplant {
 
 struct SystemsState {
     Actuators controls{};
-    std::array<Powerplant,2> engines{};
+    std::array<Powerplant,max_engines> engines{};
     std::array<double,2> hydraulic{};
     double bus_volts = 0;
     double charge = 1;

@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+
+#include <aircombat/aircraft.hpp>
+#include <aircombat/airfields.hpp>
+#include <aircombat/structure.hpp>
+#include <functional>
+#include <optional>
+
+namespace aircombat {
+
+enum class Scenario { free, cold, runway, approach, formation, intercept, range, damage, duel };
+enum class Weather { clear, scattered, overcast, squall };
+enum class Control { pilot, computer, remote };
+enum class End { flying, wreck, water, ejected, outside, invalid };
+enum class Intent { automatic, join, follow, patrol, observe, evade, return_home, land };
+enum class Weapon { none, gun, aim9l, aim9m, r60, r73, aim7, r27, pod, practice };
+enum class Rack { loaded, opening, departing, empty, damaged };
+enum class Seeker { safe, standby, preparing, searching, acquiring, tracking, lost };
+
+struct Mission {
+    std::string aircraft="F-20";
+    Scenario scenario=Scenario::free;
+    Weather weather=Weather::scattered;
+    double fuel=.75, hour=16.5;
+    int runway=0, players=1, loadout=0;
+    std::string opponent="MiG-29A", wingman="F-5E";
+    unsigned seed=20;
+    bool assist=true;
+};
+
+struct FlightEvent {
+    int tick=0, actor=0, target=-1, part=-1;
+    std::string name;
+    double value=0;
+    Geo point{};
+    Weapon weapon=Weapon::none;
+};
+
+struct Station {
+    Weapon store=Weapon::none;
+    Rack state=Rack::empty;
+    int side=0;
+    double phase=0;
+    double weight_kg=0;
+    Vec location;
+};
+
+struct Contact {
+    int id;
+    Geo position;
+    Vec velocity;
+    bool friendly=false, shared=false, visual=false;
+    double signal=0, heat=0, age=0;
+};
+
+struct Avionics {
+    Mode mode=Mode::navigation;
+    bool radar=false, lock_request=false, locked=false, armed=false, trigger=false;
+    int selected=-1, track=-1, gun_rounds=300, flares=24, chaff=30, rack=0;
+    double scan=0, quality=0, seek_time=0, heat_signal=0, release_wait=0, gun_heat=0;
+    double seeker_azimuth=0, seeker_elevation=0, sight_azimuth=0,sight_elevation=0;
+    double last_shot=-100, last_flare=-100, cooling=0;
+    Seeker seeker=Seeker::safe;
+    std::vector<Contact> contacts;
+    std::array<Station,4> mounts;
+    Weapon selected_weapon() const;
+    const Contact* target() const;
+    void cycle_weapon();
+    void cycle_track();
+    void set_loadout(const Mission&, const Airframe&);
+    std::array<double,2> weight() const;
+    void power_down();
+};
+
+struct WeatherSample {
+    double north=0,east=0,up=0,shear=0;
+};
+
+WeatherSample wind_at(const Mission&,Geo,double now);
+double visibility(const Mission&,Geo source,Geo dest);
+
+struct InputFrame {
+    TouchControls touch;
+    std::optional<MotionSample> pose;
+    double brakes=0;
+    bool center=false,trigger=false;
+};
+
+struct TaskState {
+    Geo waypoint{};
+    double hold_height=0, hold_heading=0;
+    bool autopilot=false;
+    std::array<bool,2> bottles{true,true};
+    Intent intent=Intent::automatic;
+    Intent assigned=Intent::automatic;
+    double intent_until=0;
+    std::string behavior="manual";
+    double time_in_state=0;
+    int leader=-1, waypoint_index=0;
+    int hits=0, defeats=0, score=0;
+    bool landed=false, assigned_target=false;
+    double last_ground_speed=0;
+};
+
+struct AircraftSlot {
+    int id,team;
+    Control control;
+    const Airframe& spec;
+    const Start initial;
+    Dynamics dynamics;
+    Systems systems;
+    ElasticAirframe elastic;
+    Structure structure;
+    MobileControls mobile;
+    Commands commands;
+    InputFrame input;
+    FlightState flight;
+    Avionics avionics;
+    TaskState task;
+    End end=End::flying;
+    double canopy=0,canopy_target=0,life=0,ground_time=0,impact_time=0,previous_sink=0;
+    double sweep=0;
+    bool wheels=false;
+    std::array<double,3> rotation{};
+    std::optional<ModePanel> modes;
+
+    AircraftSlot(int id,int team,Control,const std::string& root,const Start&,const Mission&);
+    const std::string& model() const {return initial.aircraft;}
+    Geo geo() const {return {flight.latitude_deg,flight.longitude_deg,flight.altitude_m};}
+    Vec velocity() const {return {flight.east_mps,flight.climb_mps,-flight.north_mps};}
+    Frame frame() const {return {flight.heading_deg,flight.pitch_deg,flight.roll_deg};}
+    bool alive() const {return end==End::flying;}
+    void steer(const Mission& mission,Terrain& atlas);
+    void enter_wreck(End why);
+    void move_wreck(Terrain&);
+    void command(std::string_view key,double value);
+};
+
+struct Debris {
+    int owner,part;
+    Geo pos;
+    Vec vel, attitude, spin;
+    double age=0;
+    bool stopped=false;
+};
+
+struct Effector {
+    int serial,owner,target;
+    Weapon type;
+    Geo pos;
+    Vec vel;
+    double age=0;
+    double grace=0;
+    bool distracted=false;
+};
+
+struct Decoy {
+    int owner;
+    bool hot;
+    Geo pos;
+    Vec vel;
+    double age=0;
+};
+
+struct FlightSurface {
+    int part=-1;
+    double fraction=2.;
+    Vec local{};
+};
+
+// Continuous crossing test in model space against deformable collision cells.
+// Only used by the game scene. It carries no weapon specifications.
+FlightSurface sweep_surface(const Structure&,Vec start, Vec end, double pad);
+
+class World {
+public:
+    World(std::string model_root,Terrain& terrain,const Mission& mission);
+    void step();
+    void advance(unsigned steps);
+    Mission mission;
+    Terrain& ground;
+    int tick=0,serial=0;
+    std::vector<std::unique_ptr<AircraftSlot>> slots;
+    std::vector<FlightEvent> history;
+    std::vector<Debris> debris;
+    std::vector<Effector> objects;
+    std::vector<Decoy> decoys;
+    Geo practice{};
+    bool practice_hit=false;
+    int objective=0;
+    double time() const {return tick*fixed_dt;}
+    AircraftSlot& at(int id);
+    void command(int id,std::string_view key,double value=1);
+    void issue(int id,const InputFrame& frame);
+    void set_control(int id,Control mode);
+    void fault(int id,int part,double severity,bool fire=false);
+    void record(std::string name,const AircraftSlot&,int target=-1,int part=-1,double value=0,
+                Weapon weapon=Weapon::none,std::optional<Geo> point={});
+    void assign(int id, Intent intent, double duration=20.);
+    bool terrain_masked(Geo a,Geo b) const;
+private:
+    const std::string root_;
+    void advance_actor(AircraftSlot&);
+    void examine_ground(AircraftSlot&, const FlightState& before);
+    void update_debris();
+    void separate(AircraftSlot&);
+    void sense(AircraftSlot&);
+    void decide(AircraftSlot&);
+    void avionics(AircraftSlot&);
+    void fire(AircraftSlot&);
+    void update_objects();
+    void update_objectives();
+    void contact(AircraftSlot& a,AircraftSlot& b);
+};
+
+} // namespace aircombat

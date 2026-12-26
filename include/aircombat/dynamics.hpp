@@ -9,6 +9,7 @@
 namespace aircombat {
 
 inline constexpr double fixed_dt = 1.0 / 120.0;
+inline constexpr int max_engines = 10;
 
 struct Airframe {
     std::string_view id;
@@ -43,7 +44,7 @@ struct AeroCondition {
 };
 
 struct Actuators {
-    std::array<EngineCommand, 2> engines{};
+    std::array<EngineCommand, max_engines> engines{};
     // Normalized surface authority. Positive commands roll right, pitch up,
     // yaw right. The JSBSim sign convention is applied in one place only.
     double roll = 0, pitch = 0, yaw = 0, steer = 0, brake = 0;
@@ -76,7 +77,7 @@ struct FlightState {
     double aero_normal_n = 0, aero_roll_nm = 0, aero_pitch_nm = 0;
     double fuel_kg = 0, mass_kg = 0;
     std::array<double,3> inertia_kg_m2{};
-    std::array<EngineState, 2> engines{};
+    std::array<EngineState, max_engines> engines{};
     std::array<Wheel, 3> wheels{}; // nose, left, right
     std::array<double, 3> tanks_kg{};
     bool wow = false;

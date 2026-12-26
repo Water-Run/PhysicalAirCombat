@@ -10,6 +10,20 @@ if(NOT EXISTS "${base}/complete")
   file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${base}")
   file(TOUCH "${base}/complete")
 endif()
+# The upstream 2024.1 snapshot binds the inertial acceleration properties
+# as double getters taking an axis, but only defines vector-returning methods.
+# Backport the scalar overloads (also present in standalone JSBSim 1.3.3).
+# Without them, the cast is undefined on native hosts and traps at Wasm untie.
+set(accel "${base}/models/FGAccelerations.h")
+file(READ "${accel}" contents)
+foreach(key IN ITEMS UVWidot PQRidot)
+  if(NOT contents MATCHES "Get${key}\\(int")
+    string(REPLACE "const FGColumnVector3& Get${key}(void)"
+      "double Get${key}(int axis) const { return v${key}(axis); }\n  const FGColumnVector3& Get${key}(void)"
+      contents "${contents}")
+    file(WRITE "${accel}" "${contents}")
+  endif()
+endforeach()
 file(GLOB_RECURSE models "${base}/*.cpp" "${base}/*.cxx" "${base}/*.c")
 # These are included by xmltok.c.
 list(FILTER models EXCLUDE REGEX "xmltok_(impl|ns)\\.c$")

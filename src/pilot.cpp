@@ -1,0 +1,238 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/flight.hpp>
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace aircombat {
+namespace {
+double clamp_command(double v) {return std::clamp(v,-1.,1.);}
+double exp_range(Geo source,Geo target) {
+    return Vec::between(source,target).length();
+}
+double terrain_ahead(Terrain& ground,const AircraftSlot& a){
+    double peak=a.flight.ground_m;
+    for(double seconds : {2.,5.,9.,15.}) {
+        Geo g=(a.velocity()*seconds).added_to(a.geo());
+        peak=std::max(peak,ground.surface(g.lat,g.lon));
+    }
+    return peak;
+}
+bool airline(std::string_view id){
+    return id.starts_with("B7") || id.starts_with("A3") || id.starts_with("Tu-144");
+}
+} // namespace
+
+void World::sense(AircraftSlot& actor) {
+    auto& v=actor.avionics;
+    // A contact persists briefly, with its old position and timestamp. Never
+    // refresh a masked track from the game entity's actual movement.
+    for(auto& c:v.contacts)c.age+=.1;
+    const bool radar=v.radar && actor.systems.state().powered && actor.structure.part(Nose).integrity()>.28;
+    const Geo eye=actor.geo();
+    for(const auto& object:slots) {
+        const auto& other=*object;
+        if(&actor==&other || !other.alive())continue;
+        const Local delta=relative(eye,other.geo());
+        const double range=delta.distance();
+        if(range>51500.)continue;
+        const double offset=std::abs(signed_deg(delta.bearing_deg()-actor.flight.heading_deg));
+        const double vis=visibility(mission,eye,other.geo());
+        const double size=std::clamp(other.spec.span_m/10.,.51,3.3);
+        const bool visual=range<(.55+.45*size)*vis*8550. && offset<138.;
+        // Relative detection in a fictional training world. Angular response
+        // and finish contribute independently; no absolute RCS signatures.
+        const double aspect=signed_deg(other.flight.heading_deg-delta.bearing_deg())*radians;
+        const double breadth=.44+.56*std::abs(std::sin(aspect));
+        const double finish=other.model()=="F-117A"?.34:other.model()=="SR-71A"?.64:1.;
+        const double profile=other.model()=="F-117A"?.48+.52*std::pow(std::abs(std::sin(3*aspect)),4):breadth;
+        const double strength=std::sqrt(size*profile*finish);
+        const double envelope=v.mode==Mode::vertical?17.:v.mode==Mode::boresight?12.:65.;
+        const bool detected=radar && offset<envelope && range<47000.*strength;
+        if(!(visual||detected) || terrain_masked(eye,other.geo()))continue;
+        double thermal=.035;
+        for(int e=0;e<other.spec.engine_count;++e) {
+            const auto& power=other.flight.engines[e];
+            thermal+=.56*saturate((power.egt_c-30.)/585.)+
+                     (power.afterburner?.61:0)+other.structure.part(engine_part(e)).fire;
+        }
+        const double aspectHeat=.35+.65*std::max(0.,std::cos(aspect));
+        const double heat=std::min(1.5,thermal)*vis*aspectHeat;
+        const Contact report{other.id,other.geo(),other.velocity(),actor.team==other.team,false,visual,
+                           detected?strength:0.,heat,0.};
+        auto track=std::find_if(v.contacts.begin(),v.contacts.end(),[&](const Contact& c){return c.id==other.id;});
+        if (track==v.contacts.end())v.contacts.push_back(report);
+        else *track=report;
+    }
+    // Delayed formation link: only first-hand detections, never an endless
+    // echo of an old shared sighting. No weapon lock on datalink alone.
+    if(tick%60==0 && actor.systems.state().powered) for(const auto& wing:slots) {
+        if(wing->team!=actor.team || wing.get()==&actor || !wing->alive() ||
+           !wing->systems.state().powered || exp_range(eye,wing->geo())>28000.)continue;
+        for(auto c:wing->avionics.contacts) {
+            if(c.friendly || c.shared || c.age>.21 || c.id==actor.id)continue;
+            auto track=std::find_if(v.contacts.begin(),v.contacts.end(),[&](const Contact& d){return c.id==d.id;});
+            if(track!=v.contacts.end() && track->age<.51) continue;
+            c.age+=.5; c.shared=true;c.visual=false;c.heat=0;c.signal=0;
+            if(track==v.contacts.end())v.contacts.push_back(c);else *track=c;
+        }
+    }
+    std::erase_if(v.contacts,[](const Contact& c){return c.age>2.1;});
+    if(!v.target())v.selected=-1;
+}
+
+void World::decide(AircraftSlot& a){
+    auto& f=a.flight;
+    auto& cmd=a.commands;
+    auto& v=a.avionics;
+    auto& task=a.task;
+    const double now=time();
+    const Geo pos=a.geo();
+    const bool civilian=airline(a.model());
+    const Runway& field=runways()[mission.runway];
+    const double dt=.05;
+    task.time_in_state+=dt;
+    if(now>=task.intent_until)task.assigned=Intent::automatic;
+    const bool impaired=a.structure.effects().aero.lift<.87 || a.structure.effects().aero.tail<.81 ||
+                        a.structure.effects().engine_health[0]<.35;
+    const bool needs_home=impaired || a.systems.state().low_fuel;
+    double closest=std::numeric_limits<double>::infinity();
+    const Contact* chosen=nullptr;
+    // Choose only among pilot-observable tracks. Distributed assignments
+    // avoid dogpiling one opponent in a training round.
+    for(const auto& c:v.contacts){
+        if(c.friendly || c.age>1.55)continue;
+        double cost=exp_range(pos,c.position)*(1.+.3*c.age);
+        if(a.task.leader>=0 && c.id%2==0)cost*=1.32;
+        if(c.id==v.selected)cost*=.86;
+        if(cost<closest){closest=cost;chosen=&c;}
+    }
+
+    const double peak=terrain_ahead(ground,a);
+    const bool avoid=peak+std::max(126.,-f.climb_mps*6.)>f.altitude_m && !f.wow;
+    const bool slow=f.cas_mps<85. || f.alpha_deg>a.spec.critical_aoa_deg-3;
+    const bool practice=mission.scenario==Scenario::intercept || mission.scenario==Scenario::duel;
+    Intent next=task.assigned;
+    if(next==Intent::automatic) {
+        if(needs_home) next=Intent::return_home;
+        else if(avoid || slow)next=Intent::evade;
+        else if(practice && !civilian && chosen)next=Intent::observe;
+        else next=task.leader>=0?Intent::follow:Intent::patrol;
+    }
+    if(next!=task.intent) {task.intent=next;task.time_in_state=0;}
+    cmd.battery=true;
+    if(f.wow && a.life<2)cmd.run=Systems::initial(a.initial).run;
+    v.trigger=false;
+    v.armed=false;
+    double desired_height=std::max(peak+460.,a.initial.altitude_m);
+    double desired_heading=a.initial.heading_deg, desired_speed=a.initial.tas_mps;
+    double bank_limit=civilian?23.:44.;
+    cmd.parking=false;
+    cmd.brake=0;
+    cmd.gear_down=false;
+    cmd.flaps=0;
+    cmd.speed_brake=0;
+    if(next==Intent::follow || next==Intent::join) {
+        task.behavior="formation";
+        const Contact* leader=nullptr;
+        for(const auto& c:v.contacts) if(c.friendly && (c.id==task.leader || !leader)) leader=&c;
+        if(leader) {
+            const auto delta=Vec::between(pos,leader->position);
+            Vec forward=leader->velocity;
+            forward.y=0;
+            forward=forward.normalized();
+            Vec right=forward.cross({0,1,0});
+            const Vec error=delta-forward*154.+right*(a.id%2?142.:-142.);
+            const double cross=error.dot(right), along=error.dot(forward);
+            desired_heading=std::atan2(forward.x,-forward.z)/radians+std::clamp(.093*cross,-32.,32.);
+            desired_speed=std::clamp(leader->velocity.length()+along*.109,112.,268.);
+            desired_height=std::max(peak+370.,leader->position.alt+(a.id%2?9.:-9.));
+            task.waypoint=leader->position;
+        } else {
+            task.behavior="rejoin";
+            desired_heading=relative(pos,task.waypoint).bearing_deg();
+        }
+    } else if(next==Intent::observe && chosen && !civilian) {
+        const auto rel=relative(pos,chosen->position);
+        const double range=rel.distance();
+        task.waypoint=chosen->position;
+        task.behavior=chosen->shared?"shared":range>8300.?"bvr":"acm";
+        v.selected=chosen->id;
+        v.mode=range>8300.?Mode::search:Mode::boresight;
+        v.radar=true;v.lock_request=true;
+        desired_heading=rel.bearing_deg();
+        desired_height=std::max(peak+405.,chosen->position.alt);
+        desired_speed=range>8300.?236.:181.;
+        bank_limit=range>8300.?42.:68.;
+        v.armed=practice && !chosen->shared;
+        if(v.armed && v.locked && now-v.last_shot>8. && v.seeker==Seeker::tracking)
+            v.trigger=true;
+        if(!chosen->shared && range<420.){
+            // Minimum game separation. Do not command intersecting positions.
+            task.behavior="separate";
+            desired_heading=f.heading_deg+(a.id%2?64.:-64.);
+            desired_height+=115.;
+            v.trigger=false;
+        }
+    } else if(next==Intent::return_home || next==Intent::land) {
+        task.behavior="return";
+        const Geo gate=field.point(-5780.,0,360.);
+        const auto line=field.position(pos);
+        bool aligned=std::abs(line.east)<660. && line.north<1250. && line.north>-6800.;
+        if (next==Intent::land || aligned || f.wow){
+            task.behavior="approach";
+            desired_heading=field.heading_deg-std::clamp(.043*line.east,-23.,23.);
+            desired_height=field.threshold.alt+std::max(1.,-line.north*.053+8.);
+            desired_speed=97.;
+            cmd.gear_down=true;
+            cmd.flaps=1;
+            bank_limit=22.;
+            if(f.wow){cmd.brake=1;desired_speed=0;task.behavior="rollout";}
+        } else {
+            desired_heading=relative(pos,gate).bearing_deg();
+            desired_speed=150.;
+            desired_height=std::max(peak+305.,gate.alt);
+        }
+        task.waypoint=field.point(0);
+    } else if(next==Intent::evade || avoid || slow) {
+        task.behavior="recover";
+        desired_heading=f.heading_deg;
+        desired_speed=223.;
+        desired_height=std::max(peak+610.,f.altitude_m+(slow?-140.:200.));
+    } else {
+        task.behavior="patrol";
+        if(exp_range(pos,task.waypoint)<2000.) {
+            task.waypoint=field.point(task.waypoint_index%2?30000.:7000.,task.waypoint_index%2?-3000.:4000.,2400.);
+            ++task.waypoint_index;
+        }
+        desired_heading=relative(pos,task.waypoint).bearing_deg();
+    }
+    if (avoid && !cmd.gear_down) {
+        desired_height=std::max(desired_height,peak+500.);
+        desired_speed=std::max(185.,desired_speed);
+        bank_limit=12.;
+    }
+    const double turn=signed_deg(desired_heading-f.heading_deg);
+    const double target_roll=std::clamp(1.26*turn,-bank_limit,bank_limit);
+    const double max_climb=std::max(4.,std::min(civilian?12.:58.,.51*(f.cas_mps-69.)));
+    const double climb=std::clamp((desired_height-f.altitude_m)*.141,-31.,max_climb);
+    const double bank_comp=std::max(0.,1./std::max(.3,std::cos(f.roll_deg*radians))-1.);
+    const double speed_error=desired_speed-f.tas_mps;
+    auto& axes=cmd.stick;
+    axes.roll=std::clamp(.0165*signed_deg(target_roll-f.roll_deg)-.21*f.p_rad_s,-.81,.81);
+    axes.pitch=std::clamp((climb-f.climb_mps)*.0123+bank_comp/(a.spec.limit_g-1.)-.183*f.q_rad_s,-.51,.73);
+    axes.yaw=clamp_command(.007*turn-.57*f.r_rad_s);
+    if(slow && !cmd.gear_down) axes.pitch=std::min(axes.pitch,-.086);
+    if(f.wow) {
+        axes.roll=0;axes.pitch=f.cas_mps>76 && !cmd.gear_down?.42:0;
+        axes.yaw=clamp_command(.043*turn);
+    }
+    const double cruise=a.initial.starting_power*.84;
+    const double demand=std::clamp(cruise+.014*speed_error+climb*.0085,.045,1.);
+    axes.throttle+=std::clamp(demand-axes.throttle,-dt*.71,dt*.71);
+    if(speed_error< -25. && !f.wow)cmd.speed_brake=.72;
+    if(f.wow && cmd.brake>.5)axes.throttle=0;
+    if(a.structure.pilot().incapacitated) v.trigger=false;
+}
+
+} // namespace aircombat
