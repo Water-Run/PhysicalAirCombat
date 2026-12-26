@@ -40,6 +40,7 @@ var overlay_id:=0
 var material_shade:ShaderMaterial
 var blackout:ColorRect
 var cockpit_refresh:=0.
+var strip:=preload("res://flight_strip.gd").new()
 
 func open(driver:DRIVER,config:Dictionary,prefs:Dictionary,cam:CAMERA,remote:bool)->void:
     input=driver
@@ -51,6 +52,9 @@ func open(driver:DRIVER,config:Dictionary,prefs:Dictionary,cam:CAMERA,remote:boo
     axes=settings.axes
     on_glass=settings.touch or OS.has_feature("mobile")
     clean=not bool(settings.touch)
+    add_child(strip)
+    strip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    strip.visible=false
     material_shade=ShaderMaterial.new()
     material_shade.shader=preload("res://shaders/vision.gdshader")
     blackout=ColorRect.new()
@@ -231,9 +235,14 @@ func announce(message:String,seconds:=3.) -> void:
 func sync(packet:Dictionary,dt:float) -> void:
     state=packet.state
     p=packet.own
+    strip.visible=(int(settings.get("view_strip",0)) & (1<<camera.view))!=0 and int(p.end)!=6 and not paused
+    if strip.visible:
+        strip.position=Vector2(0.,size.y-(147. if on_glass and not clean else 70.))
+        strip.size=Vector2(size.x,70.)
+        strip.assign(state,p,camera.view,mission.hour,int(settings.get("units",0)))
     objective=int(packet.objective)
     controls_owned=packet.get("controlled",true)
-    var g:bool=camera.inside() and (state.blackout>.005 or state.redout>.005)
+    var g:bool=(camera.inside() or settings.get("all_vision",false)) and (state.blackout>.005 or state.redout>.005)
     blackout.visible=g
     if g:
         material_shade.set_shader_parameter("black",float(state.blackout))
@@ -348,7 +357,7 @@ func _avionics() -> void:
     if p.end!=0:
         rows=[[["","失去控制","入水","已弹射","超出地景","飞行计算异常","机体解体"][int(p.end)]+"    Esc 返回菜单",C.DANGER]]
     elif objective==1:rows.append(["训练目标已达成",C.GOOD])
-    if not camera.inside():
+    if not camera.inside() and not strip.visible:
         var left:=Vector2(26.,y)
         draw_rect(Rect2(left,Vector2(306,118)),WINDOW)
         _text("%s   /   %s"%[p.id,CAMERA.NAMES[camera.view]],left+Vector2(16,28),17,C.INK,2)
@@ -366,7 +375,7 @@ func _avionics() -> void:
         var w:=C.font(0).get_string_size(last_msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+43.
         draw_rect(Rect2(size.x*.5-w*.5,23.,w,45.),WINDOW)
         _text(last_msg,Vector2(size.x*.5,53.),18,C.WARN if amber else C.INK,0,1)
-    if not camera.inside() or panel_open or on_glass:
+    if (not camera.inside() or panel_open or on_glass) and not strip.visible:
         var mode:String=MODES[int(s.mode)-1]
         var text:="%s    /    %s   %s"%[mode,WEAPON[int(s.weapon)],"ARM" if s.armed else "SAFE"]
         var d:=Vector2(size.x-291.,size.y-61.) if not panel_open else Vector2(size.x-709.,size.y-61.)
@@ -377,7 +386,7 @@ func _avionics() -> void:
 func _draw()->void:
     if state.is_empty():return
     if int(p.end)==6:return
-    if axes and (not on_glass or clean):_gauge(Vector2(25.,size.y-202.))
+    if axes and (not on_glass or clean):_gauge(Vector2(25.,size.y-(275. if strip.visible else 202.)))
     if clean:return
     if on_glass and not panel_open:_touch_controls()
     _avionics()

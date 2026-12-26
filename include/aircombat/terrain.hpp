@@ -16,6 +16,7 @@ public:
     bool contains(double lat_deg, double lon_deg) const noexcept;
     double elevation(double lat_deg, double lon_deg);
     double surface(double lat_deg, double lon_deg);
+    bool river(double lat_deg,double lon_deg) const;
     double overview(double lat_deg, double lon_deg) const;
     // Copy an exact grid for a renderer-owned region. Rows run south to
     // north and adjacent pages share the identical boundary sample.
@@ -31,6 +32,7 @@ private:
     std::vector<std::uint8_t> atlas_;
     std::array<Page,4> pages_;
     std::vector<std::int16_t> coarse_;
+    std::vector<std::uint8_t> inland_;
     std::uint64_t tick_ = 0;
     const Page& load(int tile);
 };

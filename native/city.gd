@@ -11,6 +11,7 @@ var noise_tex:Texture2D
 var compact:=false
 var first:=true
 var terrain:MeshInstance3D
+var decks:=preload("res://bridges.gd").new()
 
 func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
     path=root
@@ -20,10 +21,14 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
     road.shader=ROAD
     road.set_shader_parameter("grain",detail)
     road.set_shader_parameter("range_m",4510. if low else 11660.)
-    var places:=root+"/city/regions.json"
+    add_child(decks)
+    decks.open(root,compact)
+    var places:=root+"/city/districts.json"
     if FileAccess.file_exists(places):
         locations=JSON.parse_string(FileAccess.get_file_as_string(places))
-    locations.push_front({"key":"fuzhou","lat":26.057,"lon":119.31,"width":32000.,"height":24000.})
+    else:
+        locations=JSON.parse_string(FileAccess.get_file_as_string(root+"/city/regions.json"))
+        locations.push_front({"key":"fuzhou","lat":26.057,"lon":119.31,"width":32000.,"height":24000.})
     for entry in locations:
         entry["radius"]=Vector2(entry.width,entry.height).length()*.5
         entry["ready"]=FileAccess.file_exists(root+"/city/"+entry.key+".roads")
@@ -31,6 +36,8 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
 
 func sync(geo:GEO,air:Dictionary) -> void:
     if terrain==null:return
+    decks.sync(geo,air)
+    var batch_budget:=82 if first else (5 if compact else 14)
     var budget:=13 if first else 1 if compact else 3
     var candidates:=[]
     for zone in districts.values():zone.visible=false
@@ -49,7 +56,7 @@ func sync(geo:GEO,air:Dictionary) -> void:
         if not districts.has(key) and birth>0:
             var region:=DISTRICT.new()
             add_child(region)
-            if region.open(path,noise_tex,compact,key,road):
+            if region.open(path,noise_tex,compact,key,road,terrain.provider):
                 districts[key]=region
             else:
                 region.queue_free()
@@ -58,6 +65,7 @@ func sync(geo:GEO,air:Dictionary) -> void:
         if not districts.has(key):continue
         var zone:DISTRICT=districts[key]
         zone.sync(geo,air)
+        batch_budget-=zone.buildings(batch_budget)
         if v[0]<(7700. if compact else 14500.):
             budget-=zone.stream(Vector3.ZERO,budget)
     if not candidates.is_empty():

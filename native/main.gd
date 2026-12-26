@@ -18,7 +18,8 @@ var data_root:=""
 var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5E","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
-    "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"breakup_kj_kg":2.65,"scene_location":0,"scene_weather":0,"scene_hour":0}
+    "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"breakup_kj_kg":2.65,"scene_location":0,"scene_weather":0,"scene_hour":0,
+    "all_vision":false,"view_strip":0,"palette":0,"units":0}
 var preferences:Dictionary={}
 var run_config:Dictionary={}
 var fields:Array
@@ -55,6 +56,8 @@ var preview_point:Array=[]
 var preview_air:={}
 var preview_choice:=[]
 var preview_model:=""
+var touch_pair_time:=-1000
+var touch_pair:Dictionary={}
 var preview_accumulator:=0.
 var previous_cap:=0
 var view_type:=-1
@@ -66,6 +69,10 @@ var error_count:=0
 var binding_sheet:Control
 var runtime_speed:=1.
 var rate_label:Label
+var earth_cache:Dictionary={}
+var earth_thread:Thread
+var decoder:MeshInstance3D
+var captured:Dictionary={}
 
 func _ready()->void:
     print("AirCombat • ",RenderingServer.get_current_rendering_method()," • ",RenderingServer.get_video_adapter_name())
@@ -87,6 +94,8 @@ func _ready()->void:
     room.warning.connect(_notice)
     _preferences()
     _loading("正在加载飞行数据")
+    if script_test and DisplayServer.get_name()!="headless":
+        RenderingServer.frame_post_draw.connect(_loading_capture)
     call_deferred("_boot")
 
 func _preferences()->void:
@@ -109,7 +118,7 @@ func _preferences()->void:
     for item in arguments:
         if item=="--mig":selection.aircraft="MiG-29A"
         elif item=="--mobile":preferences.merge({"quality":0,"touch":true,"gyro":true,"resolution":.8,"taa":false},true)
-        elif item.begins_with("--view="):preferences.view=clampi(item.get_slice("=",1).to_int(),0,4)
+        elif item.begins_with("--view="):preferences.view=clampi(item.get_slice("=",1).to_int(),0,8)
         elif item.begins_with("--mission="):selection.scenario=clampi(item.get_slice("=",1).to_int(),0,8)
         elif item.begins_with("--field="):selection.runway=maxi(0,item.get_slice("=",1).to_int())
         elif item.begins_with("--quality="):preferences.quality=clampi(item.get_slice("=",1).to_int(),0,3)
@@ -147,6 +156,31 @@ func _clear_cover()->void:
         cover.queue_free()
         cover=null
 
+func _loading_capture()->void:
+    if not is_instance_valid(cover) or not cover.visible:return
+    var name_:String="boot" if cover.code=="strait" else "loading"
+    var tag:=name_+"-first" if cover.elapsed<.37 else name_+"-motion"
+    if captured.has(tag):return
+    captured[tag]=true
+    var folder:=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
+    DirAccess.make_dir_recursive_absolute(folder)
+    get_viewport().get_texture().get_image().save_png(folder+"/"+tag+".png")
+    print("QA animation ",tag,"  stage ",cover.stage,"  bearing ",cover.bearing)
+
+func _load_ground(point:Array)->void:
+    if not earth_cache.is_empty():return
+    decoder=FLIGHT.LAND.new()
+    earth_thread=Thread.new()
+    var decode:Callable=decoder.prepare.bind(data_root,point,int(preferences.quality)==0)
+    if earth_thread.start(decode,Thread.PRIORITY_LOW)==OK:
+        while earth_thread.is_alive():
+            await get_tree().process_frame
+        earth_cache=earth_thread.wait_to_finish()
+    else:earth_cache=decode.call()
+    earth_thread=null
+    decoder.free()
+    decoder=null
+
 func _fail(message:String)->void:
     push_error(message)
     error_count+=1
@@ -166,7 +200,8 @@ func _read(request:Dictionary)->bool:
     return true
 
 func _boot()->void:
-    await get_tree().process_frame
+    for i in 3:await get_tree().process_frame
+    cover.advance(1,"正在检查本地飞行数据")
     if OS.has_feature("android"):
         var install_job:=Thread.new()
         if install_job.start(INSTALL.locate)==OK:
@@ -180,6 +215,8 @@ func _boot()->void:
     if data_root.is_empty():
         _fail("地景或飞行数据缺失，请检查安装目录")
         return
+    cover.advance(2,"正在初始化飞行与动力系统")
+    await get_tree().process_frame
     runtime=ClassDB.instantiate("FlightRuntime")
     if runtime==null or not runtime.open(data_root):
         _fail("无法初始化本机飞行核心")
@@ -206,9 +243,14 @@ func _boot()->void:
             ridge.append([i/120.,maxf(0.,atlas.elevation(26.,118.+4.*i/120.))])
         home.charts.strait={"heights":ridge}
     home.setup(selection,preferences,fields,models)
+    cover.advance(3,"正在解码地形高度与卫星图层")
+    if not quick:await _load_ground(preview_point)
+    cover.advance(4,"正在准备三维机体与场景")
+    await get_tree().process_frame
     home.launch.connect(_start)
     home.configure_inputs.connect(_configure_inputs)
     home.preview.connect(_preview)
+    home.center_view.connect(_recenter_display)
     home.settings_changed.connect(_save_settings)
     home.leave.connect(_quit)
     home.connect_room.connect(_connection)
@@ -217,7 +259,14 @@ func _boot()->void:
     if quick:
         _start()
     else:
-        _menu()
+        cover.advance(5,"正在建立操纵与显示连接")
+        _menu(true)
+        if mode!=State.MENU:return
+        cover.advance(6,"飞行计划已就绪")
+        while is_instance_valid(cover) and not cover.can_close(1.68):
+            await get_tree().process_frame
+        if mode!=State.MENU:return
+        await _fade_cover()
     if script_test and ResourceLoader.exists("res://tests/workflow.gd"):
         var probe:Node=load("res://tests/workflow.gd").new()
         add_child(probe)
@@ -233,9 +282,10 @@ func _world(force:=false)->bool:
     if flight==null:
         flight=FLIGHT.new()
         add_child(flight)
-        if not flight.open(data_root,frame,run_config,preferences):
+        if not flight.open(data_root,frame,run_config,preferences,earth_cache):
             _fail("原生场景初始化失败")
             return false
+        earth_cache={}
     else:
         flight.config=run_config.duplicate(true)
         flight.air.setup(run_config)
@@ -278,7 +328,7 @@ func _dispose_controls()->void:
         flight.add_child(flight.fx)
         flight.fx.open(flight.air.surface,flight.quality,flight.air.volume)
 
-func _menu()->void:
+func _menu(booting:=false)->void:
     room.exit_room()
     generation=-1
     network_config.clear()
@@ -290,13 +340,15 @@ func _menu()->void:
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
     runtime_speed=1.
     home.map_selected=false
+    home.expanded_map=false
+    home.expanded_fleet=true
     home.section=0
     home.model=selection.aircraft
     home.display=0
     home.redraw_page()
     home.show()
     _preview(home.model,0)
-    _clear_cover()
+    if not booting:_clear_cover()
 
 func _pick_view()->void:
     var rng:=RandomNumberGenerator.new()
@@ -313,6 +365,13 @@ func _pick_view()->void:
     var sun:=int(preferences.scene_hour)-1
     if sun<0:sun=rng.randi_range(0,4)
     preview_air={"weather":clampi(forecast,0,3),"hour":hours[clampi(sun,0,5)]}
+    # Keep the display aircraft between the terrain and the deck, or
+    # above high summits. No changes to the pilot's sortie weather.
+    var base:float=[7020.,3280.,1150.,626.][int(preview_air.weather)]
+    if loc==5 and forecast>=2:
+        if int(preferences.scene_weather)==0:preview_air.weather=1
+    elif loc!=5:
+        preview_point[2]=minf(float(preview_point[2]),base*.68)
     preview_choice=[preferences.scene_location,preferences.scene_weather,preferences.scene_hour]
     home.location=site[0]
     home.forecast=HOME.WEATHER[preview_air.weather]
@@ -369,6 +428,17 @@ func _preview(model:String,view:int) -> void:
     preview_model=model
     driver.preview(true,frame.state)
     _menu_frame(0.)
+
+func _recenter_display()->void:
+    if mode!=State.MENU:return
+    if home.section==0 and flight!=null:
+        flight.camera.recenter()
+        flight.camera.azimuth=-2.088
+        flight.camera.elevation=-.298
+        flight.camera.fov_target=39.
+        flight.camera.distance=preview_distance
+    elif bay.awake:
+        bay.reset_view()
 
 func _locate_preview()->void:
     frame.merge({"slot":0,"peers":[],"objects":[],"debris":[],"decoys":[],"events":[],"wreckage":[]},true)
@@ -456,6 +526,11 @@ func _fly(remote:bool)->void:
     cover.advance(2,"正在载入地形与气象")
     await get_tree().process_frame
     if mode!=State.OPENING:return
+    if flight==null or flight.quality!=int(preferences.quality) or flight.config.get("runway")!=run_config.runway or flight.slot!=int(frame.slot):
+        await _load_ground(frame.own.position)
+    cover.advance(3,"正在装载机场和地景")
+    await get_tree().process_frame
+    if mode!=State.OPENING:return
     if not _world():return
     cover.advance(4,"地景与环境已就绪")
     await get_tree().process_frame
@@ -475,7 +550,6 @@ func _fly(remote:bool)->void:
     accumulator=0.
     network_delta=0.
     network_clock=0.
-    mode=State.REMOTE if remote else State.LOCAL
     hud=OVERLAY.new()
     C.full(layer,hud)
     hud.open(driver,run_config,preferences,flight.camera,remote)
@@ -489,10 +563,19 @@ func _fly(remote:bool)->void:
     if int(run_config.scenario)>0:
         hud.announce(OVERLAY.BRIEF[run_config.scenario],5.)
     cover.advance(6,"飞行准备完成")
+    while is_instance_valid(cover) and not cover.can_close(.97):
+        await get_tree().process_frame
+    if mode!=State.OPENING:return
+    await _fade_cover()
+    if mode==State.OPENING:mode=State.REMOTE if remote else State.LOCAL
+
+func _fade_cover()->void:
     var loading:=cover
+    if not is_instance_valid(loading):return
     var fade:=loading.create_tween()
-    fade.tween_property(loading,"modulate:a",0.,.38)
+    fade.tween_property(loading,"modulate:a",0.,.34)
     fade.tween_callback(_finish_loading.bind(loading.get_instance_id()))
+    await fade.finished
 
 func _finish_loading(id:int)->void:
     if is_instance_valid(cover) and cover.get_instance_id()==id:
@@ -677,7 +760,8 @@ func _command(key:String,value:=1.) -> void:
             else:
                 rate_label=C.label(layer,"",24,72,168,34,18,C.GOOD,2)
 
-        "camera_next":flight.switch((flight.camera.view+1)%5)
+        "camera_next":flight.switch((flight.camera.view+1)%flight.camera.NAMES.size())
+        "shot_next":flight.camera.next_shot()
         "cycle_target":flight.cycle()
         "zoom":flight.camera.zoom(value)
         "recenter":
@@ -692,6 +776,9 @@ func _command(key:String,value:=1.) -> void:
                 map.offset=Vector2.ZERO
                 map.sync(frame)
         "panel":hud.set_panel(not hud.panel_open)
+        "view_strip":
+            preferences.view_strip=int(preferences.view_strip)^(1<<flight.camera.view)
+            _save_settings()
         "hide_ui":hud.set_aids(hud.clean)
         "axes":
             hud.axes=not hud.axes
@@ -738,11 +825,17 @@ func _input(e:InputEvent)->void:
         get_viewport().set_input_as_handled()
         return
     if mode not in [State.LOCAL,State.REMOTE]:return
-    if e is InputEventScreenTouch and e.pressed and e.double_tap:
-        if map.visible:map.hide()
-        else:hud.set_aids(hud.clean)
-        get_viewport().set_input_as_handled()
-        return
+    if e is InputEventScreenTouch:
+        if e.pressed:
+            var now:=Time.get_ticks_msec()
+            if not touch_pair.is_empty() and now-touch_pair_time<165 and not map.visible and not hud.panel_open:
+                hud.set_aids(hud.clean)
+                touch_pair.clear()
+                get_viewport().set_input_as_handled()
+                return
+            touch_pair[e.index]=now
+            touch_pair_time=now
+        else:touch_pair.erase(e.index)
     if e is InputEventMouseButton and not e.pressed:
         if e.button_index==MOUSE_BUTTON_LEFT:driver.trigger_touch=false
         if e.button_index in [MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_MIDDLE]:driver.head_drag=false
@@ -759,6 +852,10 @@ func _unhandled_input(e:InputEvent)->void:
     if mode==State.MENU and e is InputEventKey and e.pressed and not e.echo:
         if e.keycode==KEY_ENTER and home.section==0:_start()
     elif mode in [State.LOCAL,State.REMOTE] and not map.visible:
+        if (e is InputEventMouseButton and e.pressed and e.double_click and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]) or (e is InputEventScreenTouch and e.pressed and e.double_tap):
+            _command("recenter")
+            get_viewport().set_input_as_handled()
+            return
         if driver.pointer(e):get_viewport().set_input_as_handled()
 
 func _notification(what:int)->void:
@@ -784,5 +881,7 @@ func _quit(status:int=0)->void:
     get_tree().quit(status)
 
 func _exit_tree()->void:
+    if earth_thread!=null and earth_thread.is_started():earth_thread.wait_to_finish()
+    if is_instance_valid(decoder):decoder.free()
     if room!=null:room.exit_room()
     if runtime!=null:runtime.close()

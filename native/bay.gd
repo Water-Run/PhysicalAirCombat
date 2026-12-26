@@ -86,7 +86,9 @@ func _ready()->void:
     surroundings.add_child(platform)
     _build_hall()
     msaa_3d=Viewport.MSAA_4X if high_quality else Viewport.MSAA_2X
-    screen_space_aa=Viewport.SCREEN_SPACE_AA_FXAA
+    screen_space_aa=Viewport.SCREEN_SPACE_AA_DISABLED if high_quality else Viewport.SCREEN_SPACE_AA_FXAA
+    texture_mipmap_bias=-.342 if high_quality else -.12
+    mesh_lod_threshold=.43 if high_quality else .98
 
 func _source(pos:Vector3,tint:Color,energy:float,shadows:bool)->void:
     var sun:=DirectionalLight3D.new()
@@ -148,7 +150,7 @@ func _build_hall()->void:
 func resize_for(pixels:Vector2)->void:
     if pixels.x<16. or pixels.y<16. or _last_screen.is_equal_approx(pixels):return
     _last_screen=pixels
-    var factor:=minf(1.,(2256. if high_quality else 1232.)/pixels.x)
+    var factor:=minf(1.,(3584. if high_quality else 1616.)/pixels.x)
     size=Vector2i(maxi(32,roundi(pixels.x*factor)),maxi(32,roundi(pixels.y*factor)))
     repaint()
 
@@ -224,6 +226,14 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
     repaint()
     return true
 
+func reset_view()->void:
+    camera.recenter()
+    zoom=1.
+    azimuth=-1.062
+    elevation=.355 if mode!="stores" else -.31
+    _position(.0)
+    repaint()
+
 func _position(dt:float)->void:
     if camera.inside():
         camera.place(geo,rig,frame.state,frame.own,dt)
@@ -247,8 +257,10 @@ func _position(dt:float)->void:
     var target:=center
     if mode=="plan":target.y-=major*.007
     target-=Vector3(-horizontal.z,0.,horizontal.x)*(.061*major*sin(azimuth*2.))
-    camera.set_perspective(perspective,.073,1250.)
-    camera.look_at_from_position(target+direction*base*zoom,target)
+    var dolly:=clampf(zoom,.632,1.19)
+    var lens:=rad_to_deg(2.*atan(tan_half*zoom/dolly))
+    camera.set_perspective(lens,.043,1250.)
+    camera.look_at_from_position(target+direction*base*dolly,target)
     platform.visible=camera.position.y>platform.position.y+.81
 
 func tick(dt:float,axes:Dictionary,commands:Array,drag:Vector2,wheel:float)->void:
@@ -262,7 +274,7 @@ func tick(dt:float,axes:Dictionary,commands:Array,drag:Vector2,wheel:float)->voi
         changed=true
     if wheel!=0.:
         if camera.inside():camera.zoom(wheel)
-        else:zoom=clampf(zoom*pow(1.102,wheel),.218,1.325)
+        else:zoom=clampf(zoom*pow(1.148,wheel),.046,5.)
         changed=true
     var values:=Vector3(float(axes.get("roll",0.)),float(axes.get("pitch",0.)),float(axes.get("yaw",0.)))
     if (_last_values-values).length_squared()>.0000001 or not commands.is_empty() or axes.has("pose"):

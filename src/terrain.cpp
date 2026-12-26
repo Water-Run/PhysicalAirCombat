@@ -60,7 +60,27 @@ struct Scale {
 };
 } // namespace
 
-Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {}
+Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
+    const auto sep=path.find_last_of("/\\");
+    if(sep==std::string::npos)return;
+    const auto water=path.substr(0,sep)+"/../city/metro.water";
+    std::ifstream file(water,std::ios::binary|std::ios::ate);
+    if(!file)return;
+    if(file.tellg()!=36+15360*10752/8)throw std::runtime_error("Invalid inland water mask length");
+    file.seekg(0);
+    std::array<char,36> header{};
+    if(!file.read(header.data(),header.size()) || std::memcmp(header.data(),"WT01",4))
+        throw std::runtime_error("Invalid inland water mask");
+    inland_.resize(15360*10752/8);
+    if(!file.read(reinterpret_cast<char*>(inland_.data()),inland_.size()))throw std::runtime_error("Truncated inland water mask");
+}
+
+bool Terrain::river(double lat,double lon)const{
+    if(inland_.empty() || !(lat>25. && lat<=26.75 && lon>=118.25 && lon<120.75))return false;
+    const int x=int((lon-118.25)*6144),z=int((26.75-lat)*6144);
+    const unsigned index=z*15360U+x;
+    return (inland_[index>>3]>>(index&7))&1;
+}
 
 Terrain::Terrain(std::vector<std::uint8_t> atlas): atlas_(std::move(atlas)) {
     const auto* a = atlas_.data();

@@ -16,6 +16,8 @@ var location:=""
 var forecast:=""
 var time_of_day:=12.
 var site_index:=0
+var expanded_map:=false
+var expanded_fleet:=true
 var preview_axes:=Vector3.ZERO
 const VIEW:=["外观","座舱","仪表","正上","正侧","正前"]
 signal launch
@@ -23,6 +25,7 @@ signal soundtrack(key:String)
 var map_selected:=false
 signal connect_room(url:String,key:String,role:String,seat:int,callsign:String)
 signal preview(model:String,view:int)
+signal center_view
 signal settings_changed
 signal configure_inputs
 signal leave
@@ -63,7 +66,13 @@ func setup(mission:Dictionary,options:Dictionary,runways:Array,models:Array)->vo
     section=0
     ready_ui=true
     resized.connect(redraw_page)
+    get_window().size_changed.connect(_resize_preview)
     redraw_page()
+
+func _resize_preview()->void:
+    if not is_instance_valid(bay) or section not in [2,6] or size.x<1. or size.y<1.:return
+    var pixels:=Vector2(get_window().size)
+    bay.resize_for(Vector2(side,size.y-64.)*pixels/size)
 
 func _shade(x:float,y:float,w:float,h:float,front:Color,end:Color,vertical:bool)->void:
     var fade:=GradientTexture2D.new()
@@ -322,6 +331,12 @@ func _guide()->void:
     _call_to_action(primary)
 
 func _view_input(event:InputEvent)->void:
+    if (event is InputEventMouseButton and event.double_click and event.pressed) or (event is InputEventScreenTouch and event.double_tap and event.pressed):
+        drag=false
+        drag_delta=Vector2.ZERO
+        wheel=0.
+        center_view.emit()
+        return
     if event is InputEventMouseButton:
         if event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
             drag=event.pressed
@@ -348,7 +363,7 @@ func _hero()->void:
         display_bay.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         display_bay.mouse_filter=MOUSE_FILTER_IGNORE
         C.place(page,display_bay,0.,64.,side,size.y-64.)
-        bay.resize_for(Vector2(side,size.y-64.)*get_viewport().get_visible_rect().size.x/size.x)
+        _resize_preview()
         if display not in [1,2]:
             _shade(0,size.y-246.,side,246.,Color("060a0f00"),Color("05090ef1"),true)
             C.label(page,model,45.,size.y-147.,side-90.,83.,58,C.INK,1)
@@ -358,14 +373,29 @@ func _hero()->void:
         var cover:=CARD.new()
         cover.catalog=charts
         C.place(page,cover,0.,64.,side,size.y-64.)
+        cover.expanded=expanded_fleet
         cover.setup(model,charts.get(model,{}),aircraft_options,false,_select_model,_toggle_music,preferences.bgm)
-        var choose:=C.button(page,"海峡两岸",32.,139.,164.,49.,func():
-            preferences.scene_location=(site_index+1)%PLACES.size()+1
-            soundtrack.emit("strait")
-            settings_changed.emit(),"dark","map",17)
-        choose.tooltip_text="切换地形预览点"
-        C.label(page,"%s   /   %s   %02d:%02d"%[location,forecast,int(time_of_day),int(fmod(time_of_day,1.)*60.)],
-            34.,194.,470.,35.,16,C.INK)
+        var choose:=C.button(page,"海峡两岸" if expanded_map else "",24.,137.,256. if expanded_map else 54.,52.,func():
+            expanded_map=not expanded_map
+            redraw_page(),"dark","arrow--left" if expanded_map else "map",17)
+        choose.tooltip_text="收起地图" if expanded_map else "展开地图 · 海峡两岸"
+        C.button(page,"收起" if expanded_fleet else "机型",side-129.,size.y-119. if expanded_fleet else size.y-77.,102.,43.,
+            func():expanded_fleet=not expanded_fleet;redraw_page(),"dark","chevron--down" if expanded_fleet else "plane",15)
+        if expanded_map:
+            for i in PLACES.size():
+                var index:=i
+                C.button(page,PLACES[i][0],24.,190.+i*48.,256.,47.,func():
+                    preferences.scene_location=index+1
+                    soundtrack.emit("strait")
+                    settings_changed.emit(),"selected" if i==site_index else "dark","checkmark" if i==site_index else "location",16)
+            C.button(page,"随机地点",24.,190.+PLACES.size()*48.,256.,46.,func():
+                preferences.scene_location=0
+                settings_changed.emit(),"dark","renew",16)
+        else:
+            var summary:=C.label(page,"%s    /    %s   %02d:%02d"%[location,forecast,int(time_of_day),int(fmod(time_of_day,1.)*60.)],
+                93.,144.,484.,36.,16,C.INK)
+            summary.add_theme_color_override("font_shadow_color",Color("000000cf"))
+            summary.add_theme_constant_override("shadow_offset_y",1)
         return
     C.divider(page,0.,64.,size.x,size.y-64.,Color("101318"))
     if section==4:
@@ -374,7 +404,7 @@ func _hero()->void:
             ["选择飞行任务","选择飞机和起降机场。自由飞行直接从空中开始，冷舱启动从断电状态开始。"],
             ["启动与滑行","Home 启动，H 释放驻车，Page Up / Down 或 Z / X 调整油门。"],
             ["空中操纵","Q / E 控制滚转，W / D 控制方向舵，A / S 控制俯仰。可使用方向键。"],
-            ["按需显示界面","飞行内按 F9 切换辅助界面，F12 切换操纵轴，反斜杠打开控制面板。触屏双击显示。"]]
+            ["按需显示界面","飞行内按 F9 切换辅助界面，F12 切换操纵轴，反斜杠打开控制面板。触屏双指轻点切换。"]]
         for i in steps.size():
             var y:=216.+134.*i
             C.label(page,"%02d"%(i+1),64.,y,81.,46.,21,C.PALE,2)
@@ -383,27 +413,53 @@ func _hero()->void:
             brief.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
             C.divider(page,65.,y+118.,side-125.)
         C.button(page,"外设与按键",64.,size.y-103.,231.,57.,func():configure_inputs.emit(),"primary","settings--adjust")
-    elif section in [1,3]:
+    elif section==1:
         var diagram:=ILLUSTRATION.new()
         diagram.tab=section
-        diagram.scale_value=preferences.resolution
         C.place(page,diagram,48.,192.,side-96.,size.y-335.)
-        C.label(page,"联机大厅" if section==1 else "画面与声音",57.,95.,side-124.,77.,37,C.INK,1)
-        var note_text:="房间由服务器同步飞行状态。飞行员可以接管 Agent 驾驶的座位。" if section==1 else RenderingServer.get_video_adapter_name()
-        C.label(page,note_text,61.,size.y-104.,side-92.,46.,17,C.MUTED,2)
-        C.label(page,"WEBSOCKET   /   120 HZ" if section==1 else "VULKAN   /   "+RenderingServer.get_current_rendering_method().to_upper(),
-            61.,size.y-60.,side-95.,36.,15,C.PALE,2)
-        if section==3:
-            C.button(page,"外设与按键",side-282.,110.,224.,51.,func():configure_inputs.emit(),"primary","settings--adjust",17)
-            var sites:=["随机"]
-            for place in PLACES:sites.append(place[0])
-            _field_title("主页位置",66.,size.y-225.,245.)
-            _field_title("主页天气",342.,size.y-225.,191.)
-            _field_title("主页时刻",548.,size.y-225.,191.)
-            C.field(page,sites,preferences.scene_location,66.,size.y-190.,260.,46.,func(i):preferences.scene_location=i;settings_changed.emit())
-            C.field(page,["随机"]+WEATHER,preferences.scene_weather,342.,size.y-190.,190.,46.,func(i):preferences.scene_weather=i;settings_changed.emit())
-            C.field(page,["随机","06:30","09:30","12:00","15:00","17:30","20:00"],preferences.scene_hour,
-                548.,size.y-190.,180.,46.,func(i):preferences.scene_hour=i;settings_changed.emit())
+        C.label(page,"联机大厅",57.,95.,side-124.,77.,37,C.INK,1)
+        C.label(page,"房间由服务器同步飞行状态。飞行员可以接管 Agent 驾驶的座位。",61.,size.y-104.,side-92.,46.,17,C.MUTED)
+        C.label(page,"WEBSOCKET   /   120 HZ",61.,size.y-60.,side-95.,36.,15,C.PALE,2)
+    elif section==3:
+        _view_settings()
+
+func _view_settings()->void:
+    var x:=60.
+    var width:=side-120.
+    var third:=(width-24.)/3.
+    C.label(page,"视角与界面",x,102.,width-266.,58.,34,C.INK,1)
+    C.button(page,"外设与按键",side-284.,104.,224.,52.,func():configure_inputs.emit(),"primary","settings--adjust",17)
+    _field_title("进入飞行时的镜头",x,190.,third)
+    _field_title("飞行信息条单位",x+third+12.,190.,third)
+    _field_title("红视和黑视",x+2.*(third+12.),190.,third)
+    var names:Array=preload("res://camera.gd").NAMES
+    var keys:Array=preload("res://camera.gd").SHORTCUTS
+    C.field(page,names,preferences.view,x,220.,third,46.,func(i):preferences.view=i;settings_changed.emit())
+    C.field(page,["跟随机型","公制","英制"],preferences.units,x+third+12.,220.,third,46.,func(i):preferences.units=i;settings_changed.emit())
+    C.field(page,["仅第一人称","全部视角"],int(preferences.all_vision),x+2.*(third+12.),220.,third,46.,func(i):preferences.all_vision=bool(i);settings_changed.emit())
+    C.label(page,"底部飞行信息条",x,306.,370.,40.,21,C.INK,1)
+    var hint:=C.label(page,"Shift + F9    在当前视角切换",x+width-393.,310.,393.,36.,16,C.MUTED,2)
+    hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    for i in names.size():
+        var active:=bool(int(preferences.view_strip)&(1<<i))
+        var n:=i
+        var label_:String=names[i]+"     "+keys[i]
+        var button:=C.button(page,label_,x+(i%3)*(third+12.),356.+(i/3)*58.,third,52.,func():
+            preferences.view_strip=int(preferences.view_strip)^(1<<n)
+            settings_changed.emit()
+            redraw_page(),"selected" if active else "default","checkmark" if active else "camera",17)
+        button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+    C.divider(page,x,562.,width)
+    C.label(page,"主页预览",x,584.,width,39.,21,C.INK,1)
+    var sites:=["随机"]
+    for place in PLACES:sites.append(place[0])
+    for i in 3:_field_title(["位置","天气","当地时间"][i],x+(third+12.)*i,641.,third)
+    C.field(page,sites,preferences.scene_location,x,672.,third,46.,func(i):preferences.scene_location=i;settings_changed.emit())
+    C.field(page,["随机"]+WEATHER,preferences.scene_weather,x+third+12.,672.,third,46.,func(i):preferences.scene_weather=i;settings_changed.emit())
+    C.field(page,["随机","06:30","09:30","12:00","15:00","17:30","20:00"],preferences.scene_hour,
+        x+2.*(third+12.),672.,third,46.,func(i):preferences.scene_hour=i;settings_changed.emit())
+    C.label(page,"双击画面回中     /     Ctrl + F7 切换电影机位",x,742.,width,33.,16,C.MUTED)
+    C.label(page,RenderingServer.get_video_adapter_name()+"     /     "+str(ProjectSettings.get_setting("application/config/version")),x,size.y-60.,width,32.,15,C.PALE,2)
 
 func redraw_page()->void:
     if not ready_ui or size.x<430. or size.y<320.:return
@@ -506,4 +562,3 @@ func _scenarios()->void:
         read.disabled=saved.is_empty()
     primary=C.button(page,"使用此场景",side,size.y-76.,width_,76.,_navigate.bind(0),"primary","arrow--right",22)
     _call_to_action(primary)
-

@@ -272,6 +272,10 @@ def build(city,catalog,exclude,cell,bounds,output):
                                   (-nn[0],0.,-nn[2]),0,1,s,t,-4.,g0,g1)
                 yaw=-atan2(b[1]-a[1],b[0]-a[0])
                 city.block(x,z,h-.84,t-s+.14,.84,width,yaw,5,.29,2)
+                # Retain both end cross-sections. One set of vertices drives
+                # the distant mesh and swept solid collision including grade.
+                if hasattr(city,"spans"):
+                    city.spans.append([*first[:4],*second[:4],first[4][1]-first[0][1] if rail else 0.])
                 stats['decks']+=1
                 if gap>1.42 and (s-last_support>=36. or (last_support<0 and t>15.)):
                     last_support=s

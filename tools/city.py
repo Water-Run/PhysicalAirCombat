@@ -220,6 +220,7 @@ class District:
         self.ground=Ground()
         self.faces={}
         self.boxes=[]
+        self.spans=[]
         self.stats=Counter()
         self.rand=np.random.default_rng(350100)
     def block(self,x,z,base,w,h,d,yaw,style,seed,mode):
@@ -315,9 +316,13 @@ class District:
                 self.stats["infill"]+=1
         print(self.stats,flush=True)
     def write(self):
-        records=np.asarray(self.boxes,dtype="<f4")
+        records=np.asarray(self.boxes,dtype="<f4").reshape(-1,10)
         assert records.shape[1]==10 and np.all(np.isfinite(records))
         (OUTPUT/(KEY+".blocks")).write_bytes(struct.pack("<4sI4d",b"BL01",len(records),LON,LAT,EAST,NORTH)+records.tobytes())
+        with (OUTPUT/(KEY+".spans")).open("wb") as out:
+            out.write(struct.pack("<4sI",b"SP01",len(self.spans)))
+            for record in self.spans:
+                out.write(struct.pack("<25f",*(c for point in record[:8] for c in point),record[8]))
         with (OUTPUT/(KEY+".walls")).open("wb") as out:
             out.write(struct.pack("<4sI",b"WL01",len(self.faces)))
             for key,(values,indices) in sorted(self.faces.items()):

@@ -33,11 +33,6 @@ void sky(){
     color+=sun_color*(mie+.14*pow(max(mu,0.),4.))*daylight;
     color+=vec3(.6,.179,.046)*exp(-abs(y)*9.3)*dusk*pow(max(0.,.54+.46*mu),3.);
     if(y>.008){
-        vec2 offset=ray.xz*max(.012,(9150.-altitude)/65536.)/max(.001,ray.y);
-        vec2 uv=origin_uv+mat2(vec2(.77,.24),vec2(-.41,1.41))*offset;
-        float high=texture(climate,uv).g*.62+texture(climate,uv*2.846).r*.38;
-        float cloud=smoothstep(.554,.828,high)*smoothstep(.03,.37,y)*(.18+.4*overcast);
-        color=mix(color,sun_color*(.54+.31*daylight),cloud*daylight);
         color+=vec3(.73,.81,1.)*stars(ray)*smoothstep(0.,.29,y)*pow(1.-daylight,4.);
     } else {
         float down=smoothstep(.007,-.431,y);

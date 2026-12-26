@@ -58,42 +58,73 @@ func _mesh(rim:int) -> ArrayMesh:
     maps.custom_aabb=AABB(Vector3(-420000,-49000,-420000),Vector3(840000,94000,840000))
     return maps
 
-func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture2D,low:bool) -> bool:
+func prepare(root:String,point:Array,low:bool)->Dictionary:
+    # This object has not entered the scene tree. Only CPU-side decoding
+    # happens on the worker thread. Textures are uploaded by setup().
+    data_root=root
+    compact=low
+    provider=ClassDB.instantiate("FlightAtlas")
+    if provider==null or not provider.open(root):return {}
+    var array:PackedFloat32Array=provider.overview()
+    var result:={"atlas":provider,"coarse":Image.create_from_data(751,601,false,Image.FORMAT_RF,array.to_byte_array())}
+    for region in ["fuzhou","towns"]:
+        var photo:=load_map(root+"/surface/"+region+".webp")
+        if photo==null:return {}
+        var mask:Image
+        if region=="fuzhou":
+            var source:=FileAccess.open(root+"/city/fuzhou.sfc",FileAccess.READ)
+            if source==null or source.get_buffer(4).get_string_from_ascii()!="SF01":return {}
+            var w:=source.get_32()
+            var h:=source.get_32()
+            if w!=8000 or h!=6000:return {}
+            var blob:=source.get_buffer(source.get_length()-12).decompress(w*h*2,FileAccess.COMPRESSION_DEFLATE)
+            if blob.size()!=w*h*2:return {}
+            mask=Image.create_from_data(w,h,false,Image.FORMAT_RG8,blob)
+        else:
+            var path:=root+"/city/towns.grid"
+            if FileAccess.file_exists(path):
+                var raw:=FileAccess.get_file_as_bytes(path).decompress(5120*3840*2,FileAccess.COMPRESSION_DEFLATE)
+                if raw.size()!=5120*3840*2:return {}
+                mask=Image.create_from_data(5120,3840,false,Image.FORMAT_RG8,raw)
+            else:mask=Image.create_empty(4,3,false,Image.FORMAT_RG8)
+        if compact:
+            photo.resize(2048,2048 if region=="fuzhou" else 1536,Image.INTERPOLATE_BILINEAR)
+            mask.resize(2048,1536,Image.INTERPOLATE_BILINEAR)
+        photo.generate_mipmaps()
+        mask.generate_mipmaps()
+        result[region]=photo
+        result[region+"_mask"]=mask
+    var location:=GEO.new()
+    location.set_origin(point)
+    result["tiles"]=_pages(_key(location))
+    if FileAccess.file_exists(root+"/city/metro.grid"):
+        var water:=FileAccess.get_file_as_bytes(root+"/city/metro.grid").decompress(7680*5376,FileAccess.COMPRESSION_DEFLATE)
+        if water.size()!=7680*5376:return {}
+        var hydrology:=Image.create_from_data(7680,5376,false,Image.FORMAT_R8,water)
+        if compact:hydrology.resize(3840,2688,Image.INTERPOLATE_BILINEAR)
+        hydrology.generate_mipmaps()
+        result["hydrology"]=hydrology
+    return result
+
+func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture2D,low:bool,decoded:Dictionary={}) -> bool:
     data_root=root
     compact=low
     size_m=48 if compact else 80
     field=runway
-    provider=ClassDB.instantiate("FlightAtlas")
-    if provider==null or not provider.open(root):
-        return false
-    var array: PackedFloat32Array=provider.overview()
-    coarse=ImageTexture.create_from_image(Image.create_from_data(751,601,false,Image.FORMAT_RF,array.to_byte_array()))
-    var image:=load_map(root+"/surface/fuzhou.webp")
-    if image==null:
-        return false
-    if compact:
-        image.resize(2048,2048,Image.INTERPOLATE_BILINEAR)
-    image.generate_mipmaps()
-    city=ImageTexture.create_from_image(image)
-    var roads:=FileAccess.open(root+"/city/fuzhou.sfc",FileAccess.READ)
-    if roads==null or roads.get_buffer(4).get_string_from_ascii()!="SF01":
-        return false
-    var w:=roads.get_32()
-    var h:=roads.get_32()
-    if w!=8000 or h!=6000:
-        return false
-    var blob:=roads.get_buffer(roads.get_length()-12).decompress(w*h*2,FileAccess.COMPRESSION_DEFLATE)
-    if blob.size()!=w*h*2:
-        return false
-    var streets:=Image.create_from_data(w,h,false,Image.FORMAT_RG8,blob)
-    if compact:
-        streets.resize(2048,1536,Image.INTERPOLATE_BILINEAR)
-    streets.generate_mipmaps()
-    if not _towns(root):return false
+    var pages:=decoded if not decoded.is_empty() else prepare(root,geo.origin,low)
+    if pages.is_empty():return false
+    provider=pages.atlas
+    coarse=ImageTexture.create_from_image(pages.coarse)
+    city=ImageTexture.create_from_image(pages.fuzhou)
+    district_texture=ImageTexture.create_from_image(pages.towns)
+    district_surface=ImageTexture.create_from_image(pages.towns_mask)
+    regions=JSON.parse_string(FileAccess.get_file_as_string(root+"/city/regions.json"))
     ground_material.shader=GROUND
+    if pages.has("hydrology"):
+        ground_material.set_shader_parameter("rivers",ImageTexture.create_from_image(pages.hydrology))
     ground_material.set_shader_parameter("towns",district_texture)
     ground_material.set_shader_parameter("district_mask",district_surface)
-    ground_material.set_shader_parameter("streets",ImageTexture.create_from_image(streets))
+    ground_material.set_shader_parameter("streets",ImageTexture.create_from_image(pages.fuzhou_mask))
     ground_material.set_shader_parameter("downtown",city)
     ground_material.set_shader_parameter("atlas",coarse)
     ground_material.set_shader_parameter("grain",noise)
@@ -102,28 +133,8 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     mesh=_mesh(size_m)
     cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     material_override=ground_material
-    _commit(_pages(_key(geo)))
+    _commit(pages.tiles)
     return ready_for_draw
-
-func _towns(root:String)->bool:
-    var atlas:=load_map(root+"/surface/towns.webp")
-    if atlas==null:return false
-    var map_path:=root+"/city/towns.grid"
-    var mask:Image
-    if FileAccess.file_exists(map_path):
-        var data:=FileAccess.get_file_as_bytes(map_path).decompress(5120*3840*2,FileAccess.COMPRESSION_DEFLATE)
-        mask=Image.create_from_data(5120,3840,false,Image.FORMAT_RG8,data)
-    else:
-        mask=Image.create_empty(4,3,false,Image.FORMAT_RG8)
-    if compact:
-        atlas.resize(2048,1536,Image.INTERPOLATE_BILINEAR)
-        mask.resize(2048,1536,Image.INTERPOLATE_BILINEAR)
-    atlas.generate_mipmaps()
-    mask.generate_mipmaps()
-    district_texture=ImageTexture.create_from_image(atlas)
-    district_surface=ImageTexture.create_from_image(mask)
-    regions=JSON.parse_string(FileAccess.get_file_as_string(root+"/city/regions.json"))
-    return true
 
 func _key(geo:GEO) -> Vector2i:
     return Vector2i(clampi(floori(geo.lon)-1,114,123),clampi(floori(geo.lat)-1,20,27))
@@ -162,6 +173,7 @@ func _commit(data:Dictionary) -> void:
     ground_material.set_shader_parameter("detailed",detailed)
     ground_material.set_shader_parameter("satellite",far_color)
     ground_material.set_shader_parameter("coarse_offset",Vector2(origin-Vector2i(115,21)))
+    ground_material.set_shader_parameter("water_offset",Vector2(origin)-Vector2(118.25,26.75))
     ground_material.set_shader_parameter("city_origin",Vector2(119.17066666666667-origin.x,25.91466666666667-origin.y))
     var bounds:=PackedVector4Array()
     for place in regions:

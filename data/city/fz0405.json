@@ -1,0 +1,26 @@
+{
+  "extract": "fujian-261225.osm.pbf",
+  "origin": [
+    25.935,
+    119.15
+  ],
+  "scale": [
+    100172.7470445856,
+    110786.9976269866
+  ],
+  "cell_m": 4,
+  "width_m": 20040,
+  "height_m": 18840,
+  "patch_m": 2000,
+  "stats": {
+    "buildings": 168,
+    "bridge_m": 17999,
+    "decks": 1496,
+    "piers": 367,
+    "road_m": 216172,
+    "max_joint_error_mm": 0.0,
+    "max_open_error_mm": 0.0,
+    "bridge_runs": 182,
+    "infill": 68450
+  }
+}

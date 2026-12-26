@@ -72,6 +72,7 @@ void Motion::integrate(double h) {
 Floor Floor::sample(Terrain& ground,Geo p){
     const auto z=ground.surface(p.lat,p.lon);
     if(z<=0.)return {0.,{0,1,0},true};
+    if(ground.river(p.lat,p.lon))return {z,{0,1,0},true};
     const auto height=[&](Vec r){
         const auto q=r.added_to(p);
         return ground.surface(q.lat,q.lon);

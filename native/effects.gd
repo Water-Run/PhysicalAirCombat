@@ -200,7 +200,9 @@ func _stream(geo:GEO,view:Camera3D)->void:
 func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary) -> void:
     var flow:=smoothstep(7.,18.4,absf(s.alpha))*.79+smoothstep(2.23,6.21,absf(s.nz))*.65
     flow*=smoothstep(2200.,8500.,s.qbar)
-    var transonic:float=exp(-pow((s.mach-.977)/.065,2.))*.68
+    var ambient:float=s.get("humidity",.58)
+    var local_cloud:=smoothstep(.55,.98,ambient+.084*flow)
+    flow*=local_cloud
     var origin:=actor.position
     var frame:=actor.basis
     var wing:=5.616 if actor.mig else 4.06
@@ -210,14 +212,14 @@ func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary) -> void:
         var tip:=origin+frame*Vector3(side,-.168+pose_.flex[i][0],2.53 if actor.mig else 1.52)
         if flow>.09 and not s.wow:
             _sample("tip%d"%i,geo.geo(tip),.048,minf(.69,flow*.585),Color(.862,.9,.94),1.168,.012)
-        var wake:=maxf(flow,transonic)
+        var wake:=flow
         if wake>.12 and not s.wow:
             for j in 4:
                 var x:=.24+.138*j
                 var v:=origin+frame*Vector3(side*x,.267-(.21*x)+pose_.flex[i][0]*x*x,
                     (-2.86 if actor.mig else -1.28)+x*3.14)
-                _sample("sheet%d_%d"%[i,j],geo.geo(v),.51+.082*j,minf(.67,wake*.49),
-                    Color(.912,.928,.96),.156,.009)
+                _sample("sheet%d_%d"%[i,j],geo.geo(v),.318+.057*j,minf(.37,wake*.234),
+                    Color(.912,.928,.96),clampf(7.1/maxf(71.,s.tas),.019,.092),.004)
         if s.altitude>7540. and i<s.engines.size() and s.engines[i].flow>1.:
             var tail:=origin+frame*Vector3(sign_*.88 if actor.mig else 0.,-.11,6.6)
             _sample("ice%d"%i,geo.geo(tail),1.24,smoothstep(7540.,9840.,s.altitude)*.85,

@@ -195,7 +195,7 @@ func button(key:String) -> void:
             var next:=posmod(int(s.mode)-1+(1 if key=="mode_next" else -1),7)+1
             if next==5 and s.id not in ["MiG-29A","J-10A"]:next=6 if key=="mode_next" else 4
             button("mode%d"%next)
-        "camera0","camera1","camera2","camera3","camera4":action.emit("camera",int(key.right(1)))
+        "camera0","camera1","camera2","camera3","camera4","camera5","camera6","camera7","camera8":action.emit("camera",int(key.right(1)))
         "cursor":
             cursor_visible=not cursor_visible
             Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if cursor_visible else Input.MOUSE_MODE_HIDDEN

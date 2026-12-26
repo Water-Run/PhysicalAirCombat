@@ -70,7 +70,13 @@ func run()->void:
     check(frozen,"no catastrophic impact")
     if frozen:
         scene.switch(4)
+        var site:=scene.camera.accident_target
         scene.camera.pan(Vector2(220,130))
+        scene.camera.zoom(-1.)
+        scene.camera.inspect_site(scene.geo,f.state.agl)
+        check(not anchor.is_equal_approx(scene.camera.transform),"inspection orbit ignored")
+        check(scene.camera.accident_target.is_equal_approx(site),"inspection moved origin")
+        scene.camera.recenter()
         for k in 173:
             sample(2 if k<48 else 5)
             await RenderingServer.frame_post_draw

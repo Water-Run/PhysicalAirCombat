@@ -38,7 +38,7 @@ var data_root:=""
 var last_tick:=-1
 var fixed_view:=false
 
-func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionary)->bool:
+func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionary,decoded:Dictionary={})->bool:
     data_root=root
     config=options
     quality=int(preferences.get("quality",2))
@@ -57,7 +57,8 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
     if not air.open(root,quality):return false
     air.setup(config)
     var field_index:=int(config.get("runway",0))
-    if not ground.setup(root,geo,fields[field_index],air.surface,air.weather_map,compact):return false
+    if not ground.setup(root,geo,fields[field_index],air.surface,air.weather_map,compact,decoded):return false
+    camera.atlas=ground.provider
     if not city.open(root,air.surface,compact,ground):return false
     if not sound.open(root):return false
     for i in fields.size():
@@ -190,10 +191,13 @@ func cycle() -> void:
 
 func reset_camera()->void:
     fixed_view=false
+    camera.accident=false
     last_tick=-1
 
 func _settle_view(p:Dictionary,s:Dictionary)->void:
-    if fixed_view:return
+    if fixed_view:
+        camera.inspect_site(geo,s.agl)
+        return
     switch(1)
     var path:=RIG.vec(p.entry)
     path.y=0.
@@ -204,9 +208,8 @@ func _settle_view(p:Dictionary,s:Dictionary)->void:
     var wide:=clampf(42.+4.15*sqrt(float(p.crush)),43.,86.)
     var height:=maxf(9.,wide*.286-float(s.agl))
     camera.position=strike+right*wide-path*wide*.46+Vector3.UP*height
-    camera.look_at(strike+path*wide*.236+Vector3.UP*wide*.123,Vector3.UP)
-    camera.receiver_velocity=Vector3.ZERO
-    camera.fov=53.
+    camera.fix_site(camera.position,strike+path*wide*.236+Vector3.UP*wide*.123)
+    camera.inspect_site(geo,s.agl)
     fixed_view=true
 
 func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->void:
@@ -216,10 +219,6 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
     var time:float=frame.tick/120.
     var dt:=maxf(0.,minf(seconds,.1))
     geo.set_origin(p.position)
-    air.sync(geo,time)
-    ground.sync(geo,time,air.parameters)
-    city.sync(geo,air.parameters)
-    for airport in airports:airport.sync(geo,air.parameters)
     var discontinuity:bool=last_tick<0 or frame.tick<last_tick or frame.tick-last_tick>300
     if int(p.end)!=6 and fixed_view:reset_camera()
     if int(p.end)!=0 and camera.inside():switch(1)
@@ -236,6 +235,10 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
     var focus:RIG=aircraft[target] if target>=0 else ownship
     if int(p.end)==6:_settle_view(p,s)
     else:camera.place(geo,focus,s,focus.last_pose,dt,discontinuity)
+    air.sync(geo,time)
+    ground.sync(geo,time,air.parameters)
+    city.sync(geo,air.parameters)
+    for airport in airports:airport.sync(geo,air.parameters)
     if is_instance_valid(mirrors) and camera.inside():mirrors.sync(camera)
     deck_sun.visible=camera.inside()
     deck_fill.visible=camera.inside()

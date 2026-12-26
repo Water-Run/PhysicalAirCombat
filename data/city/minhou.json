@@ -21,6 +21,6 @@
     "max_joint_error_mm": 0.0,
     "max_open_error_mm": 0.0,
     "bridge_runs": 131,
-    "infill": 2215
+    "infill": 48208
   }
 }

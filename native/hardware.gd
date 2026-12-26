@@ -31,6 +31,8 @@ const ACTIONS:={
     "mirrors":"后视镜","visor":"遮光镜","lamp":"座舱手电","vent_on":"打开通风","vent_off":"关闭通风",
     "seat_up":"升高座椅","seat_down":"降低座椅","look_left":"向左看","look_right":"向右看","look_up":"向上看","look_down":"向下看",
     "camera0":"座舱","camera1":"尾随","camera2":"环视","camera3":"飞越","camera4":"仪表","cycle_target":"观察友机",
+    "camera5":"电影镜头","camera6":"翼尖镜头","camera7":"地面长焦","camera8":"伴飞镜头",
+    "shot_next":"切换电影机位","view_strip":"当前视角底部数据条",
     "zoom_in":"放大","zoom_out":"缩小","instrument":"仪表视角切换","center":"视点回中","pan_head":"视点平移",
     "cursor":"显示或隐藏光标","mouse_stick":"鼠标操纵","panel":"控制面板","map":"航图","axes":"显示操纵轴",
     "hide_ui":"辅助界面","suppress1":"左发灭火","suppress2":"右发灭火","silence":"确认告警","jettison":"抛弃外挂",
@@ -38,7 +40,7 @@ const ACTIONS:={
     "time_down":"仿真减速","time_up":"仿真加速","time_normal":"恢复正常速度","fps":"帧率","camera_follow":"尾随滚转方式",
 }
 const STICK_PRESET:={
-    "increase":["PageUp","Z","Kp Add"],"decrease":["PageDown","X","Kp Subtract"],
+    "increase":["PageUp","Shift","Z","Kp Add"],"decrease":["PageDown","Ctrl","X","Kp Subtract"],
     "pitch_down":["A","Up"],"pitch_up":["S","Down"],"left":["Q","Left"],"right":["E","Right"],"yaw_l":["W"],"yaw_r":["D"],
     "brake":["V"],"runup":["T"],"parking":["Ctrl+P","H"],"idle":["0"],"dry":["8"],"wet":["9"],
     "idle1":["U"],"idle2":["I"],"gear":["G"],"gear_up":["Shift+G","TWCS:B11"],"gear_down":["Ctrl+G","TWCS:B13"],
@@ -59,6 +61,8 @@ const STICK_PRESET:={
     "look_right":["VKB:B17"],"look_down":["VKB:B18"],"zoom_in":["VKB:B25","VKB:B23","Equal"],"zoom_out":["VKB:B26","VKB:B24","Minus"],
     "camera0":["F1"],"camera1":["F2"],"camera2":["F3"],"camera3":["F4"],"camera4":["F5"],"cycle_target":["F6"],
     "capture":["F8"],"hide_ui":["F9"],"map":["F10"],"axes":["F12"],"panel":["Backslash"],
+    "camera5":["F7"],"camera6":["Shift+F2"],"camera7":["Shift+F4"],"camera8":["Shift+F3"],
+    "shot_next":["Ctrl+F7"],"view_strip":["Shift+F9"],
     "suppress1":["Ctrl+1"],"suppress2":["Ctrl+2"],"silence":["Insert"],"jettison":["Ctrl+J","VKB:B27"],
     "eject":["Ctrl+E"],"end_flight":["Shift+Escape"],"fps":["Alt+Shift+F"],"time_down":["Ctrl+Alt+Shift+Z"],
     "time_up":["Ctrl+Alt+Shift+X"],"time_normal":["Ctrl+Alt+N"],"camera_follow":["Shift+F2"]
@@ -75,6 +79,7 @@ var normalized:Dictionary={}
 var routing:Dictionary={}
 var held:Dictionary={}
 var physical:Dictionary={}
+var modifiers:Dictionary={}
 var lookup:Dictionary={}
 var preview_only:=false
 const STAND_ACTIONS:=["right","left","pitch_up","pitch_down","yaw_l","yaw_r",
@@ -219,6 +224,7 @@ func unassign(action:String,token:String)->void:
 
 func release()->void:
     held.clear()
+    modifiers.clear()
     physical.clear()
     previous.clear()
     active_inputs.clear()
@@ -247,9 +253,30 @@ func handle(event:InputEvent) -> bool:
     var control:=""
     if event is InputEventKey:
         if event.echo:return false
-        control="K"+str(event.physical_keycode if event.physical_keycode else event.keycode)
+        var code:Key=event.physical_keycode if event.physical_keycode else event.keycode
+        control="K"+str(code)
+        if code in [KEY_SHIFT,KEY_CTRL]:
+            token="Shift" if code==KEY_SHIFT else "Ctrl"
+            if not event.pressed:
+                var pending:=modifiers.has(token)
+                modifiers.erase(token)
+                if detecting and pending:return _button(token,true)
+                return _button(token,false)
+            if detecting or (active and not suspended and not preview_only and lookup.has(token)):
+                modifiers[token]=Time.get_ticks_msec()
+                return true
+            return false
         token=_sample_key(event)
         if token.is_empty():return false
+        if event.pressed and (event.shift_pressed or event.ctrl_pressed):
+            var bare:=token.get_slice("+",token.get_slice_count("+")-1)
+            if not detecting and not lookup.has(token) and lookup.get(bare,"") in CONTINUOUS:
+                token=bare
+            else:
+                for modifier in ["Shift","Ctrl"]:
+                    if token.contains(modifier+"+"):
+                        modifiers.erase(modifier)
+                        held.erase(modifier)
     elif event is InputEventMouseButton:
         var n:int=event.button_index
         if n in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:return false
@@ -269,6 +296,12 @@ func handle(event:InputEvent) -> bool:
     return _button(token,event.pressed)
 
 func down(action:String)->bool:
+    # Delay a bare modifier just long enough to distinguish it from a
+    # chord (Ctrl+G, Shift+F2, etc.). Releasing a shortcut never moves power.
+    if active and not suspended and not preview_only and not detecting:
+        for key in modifiers:
+            if Time.get_ticks_msec()-int(modifiers[key])>=135 and not held.has(key):
+                _button(key,true)
     return held.values().has(action)
 
 static func curve(v:float,b:Dictionary)->float:

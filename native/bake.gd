@@ -69,7 +69,9 @@ func material(d: Dictionary, desc: Dictionary) -> ShaderMaterial:
         return m
     m.shader = SKIN
     m.set_shader_parameter("cockpit",pit)
-    m.set_shader_parameter("reference",pose(desc.absolute))
+    # Godot mat4 parameters require Projection. A Transform3D round-trip
+    # through PackedScene would silently discard the pivot translation.
+    m.set_shader_parameter("reference",Projection(pose(desc.absolute)))
     m.set_shader_parameter("pigment",vector(d.color))
     m.set_shader_parameter("rough",float(d.rough))
     m.set_shader_parameter("metal",float(d.metal))

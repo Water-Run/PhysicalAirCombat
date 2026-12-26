@@ -100,6 +100,7 @@ protected:
         ClassDB::bind_method(D_METHOD("region","west","south","width","height"), &FlightAtlas::region);
         ClassDB::bind_method(D_METHOD("overview"), &FlightAtlas::overview);
         ClassDB::bind_method(D_METHOD("elevation","latitude","longitude"), &FlightAtlas::elevation);
+        ClassDB::bind_method(D_METHOD("city_batch","data","roof_units"), &FlightAtlas::city_batch);
     }
 public:
     bool open(const String& root){
@@ -115,6 +116,45 @@ public:
         return {};
     }
     PackedFloat32Array overview(){return atlas?pack(atlas->coarse()):PackedFloat32Array{};}
+    PackedFloat32Array city_batch(const PackedFloat32Array& rows,bool rooftop) const {
+        // The same ten-float block drives scenery contact and instancing.
+        // Assemble one contiguous buffer instead of thousands of callbacks.
+        PackedFloat32Array out;
+        if(rows.size()%10 || rows.size()>2000000)return out;
+        auto p=rows.ptr();
+        int n=0;
+        for(int i=0;i<rows.size();i+=10){
+            const int type=int(p[i+9]);
+            if(type==1 || type==3)++n;
+            if(rooftop && type==1 && p[i+4]>34.f)++n;
+        }
+        if(n<=0 || out.resize(n*20)!=OK)return out;
+        float* v=out.ptrw();
+        for(int i=0;i<rows.size();i+=10){
+            const auto* item=p+i;
+            const int type=int(item[9]);
+            if(type!=1 && type!=3)continue;
+            const auto x=item[0],z=item[1],h=item[4],w=item[3],d=item[5];
+            const auto c=std::cos(item[6]),s=std::sin(item[6]),r=item[8];
+            const int style=int(item[7]);
+            const float below=type==1?3.2f:0.f;
+            const auto emit=[&](float elevation,float width,float height,float depth,int paint,float red,float green,float blue){
+                const float values[]={c*width,0,s*depth,x,0,height,0,elevation,-s*width,0,c*depth,z,
+                    red,green,blue,1.f,width,height,depth,float(paint)};
+                std::copy_n(values,20,v);v+=20;
+            };
+            const float k=.829f+.267f*r;
+            const float wall=.554f+.238f*r;
+            float red=wall+.043f,green=wall+.008f,blue=wall-.038f;
+            if(style==1){red=.559f*k;green=.653f*k;blue=.723f*k;}
+            if(style==2){red=.486f*k;green=.546f*k;blue=.584f*k;}
+            if(type==3){red=.58f;green=.548f;blue=.494f;}
+            emit(item[2]+.5f*(h-below),w,h+below,d,style,red,green,blue);
+            if(rooftop && type==1 && h>34.f)
+                emit(item[2]+h+1.13f,w*.369f,2.39f,d*.54f,5,.717f,.702f,.663f);
+        }
+        return out;
+    }
     double elevation(double lat,double lon){
         if(!atlas || !std::isfinite(lat) || !std::isfinite(lon))return 0.;
         try{return atlas->elevation(lat,lon);}

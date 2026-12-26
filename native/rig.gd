@@ -80,6 +80,14 @@ func _index(node: Node3D) -> void:
             var channel:=["flap","aileron","leading edge"].find(str(node.get_meta("joint","")))
             if channel>=0:wing_surfaces[0 if side<0 else 1].append([node,channel])
             var coat:ShaderMaterial=node.mesh.surface_get_material(0).duplicate()
+            # Older packed resources lost their origin on import. Read the
+            # unanimated material transform at bind time, before any pose.
+            var rest:=Transform3D.IDENTITY
+            var link:Node3D=node
+            while link!=asset:
+                rest=link.transform*rest
+                link=link.get_parent()
+            coat.set_shader_parameter("reference",Projection(rest))
             coat.set_shader_parameter("rails",field)
             node.set_surface_override_material(0,coat)
         var coating:=str(node.get_meta("surface",""))

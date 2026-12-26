@@ -8,6 +8,7 @@ const NAMES:={"F-20":"Tigershark","MiG-29A":"Fulcrum","F-15C":"Eagle","J-7G":"�
 const MAKE:={"F-20":"NORTHROP","MiG-29A":"MIKOYAN","F-15C":"McDONNELL DOUGLAS",
     "J-7G":"CHENGDU","J-10A":"CHENGDU","strait":"FUJIAN  /  TAIWAN"}
 var catalog:Dictionary={}
+var expanded:=true
 var model:=""
 var chart:Dictionary={}
 var items:Array=[]
@@ -42,8 +43,8 @@ func setup(which:String,data:Dictionary,choices:Array,map_mode:bool,change:Calla
     muted=level<=.0001
     shade=gradient(Color("07090c00"),Color("080c13f6"))
     upper=gradient(Color("040b1893"),Color("040b1800"))
-    var space:=minf(234.,(size.x-64.)/maxi(1,items.size()))
-    for k in items.size():
+    var space:=minf(234.,(size.x-149.)/maxi(1,items.size()))
+    for k in (items.size() if expanded else 0):
         var key:String=items[k]
         var current:=key==model
         var x:=32.+k*space
@@ -87,7 +88,7 @@ func _plot(base:Vector2,w:float,h:float)->void:
     _text("122° E" if zone else "40°",base+Vector2(w-45,20.),13,C.MUTED,2)
 
 func _draw()->void:
-    var h:=size.y-138.
+    var h:=size.y-(138. if expanded else 46.)
     var width:=size.x
     draw_texture_rect(upper,Rect2(0,0,width,156.),false)
     var fade_at:=h-214.
@@ -107,6 +108,7 @@ func _draw()->void:
         var dimensions:="机长 %.2f m      翼展 %.2f m      %d 发"%[chart.get("length_m",0.),chart.get("span_m",0.),int(chart.get("engine_count",1))]
         _text(dimensions,Vector2(37.,h-43.),18,Color("cbd6e6"),2)
     _plot(Vector2(width-302.,h-63.),254.,61.)
-    _text("机型",Vector2(32.,h+10.),15,C.MUTED,0)
-    _text("拖动旋转     滚轮缩放     试舵  Q E  /  A S  /  W D",Vector2(width-394.,h+10.),14,C.MUTED)
+    if expanded:
+        _text("机型",Vector2(32.,h+10.),15,C.MUTED,0)
+        _text("拖动旋转     滚轮缩放     试舵  Q E  /  A S  /  W D",Vector2(width-394.,h+10.),14,C.MUTED)
     _text("© OpenStreetMap contributors   /   ESA WorldCover 2021   /   Copernicus Sentinel-2",Vector2(33.,size.y-8.),12,Color("939daa"),2)

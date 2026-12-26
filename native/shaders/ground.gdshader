@@ -12,6 +12,8 @@ uniform vec4 districts[12];
 uniform vec4 burns[12];
 uniform int burn_count=0;
 uniform sampler2D streets : filter_linear_mipmap_anisotropic,repeat_disable;
+uniform sampler2D rivers : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
+uniform vec2 water_offset;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D climate : filter_linear_mipmap,repeat_enable;
 uniform vec2 patch;
@@ -145,7 +147,10 @@ void fragment(){
     vec2 cover=texture(streets,plot).rg;
     cover*=1.-smoothstep(.484,.5,max(abs(plot.x-.5),abs(plot.y-.5)));
     cover=max(cover,district_cover);
-    float river=smoothstep(.65,.94,cover.g);
+    vec2 river_uv=(real_st+water_offset)*vec2(.4,-.5714285714);
+    float basin=texture(rivers,river_uv).r;
+    basin*=1.-step(.5,max(abs(river_uv.x-.5),abs(river_uv.y-.5)));
+    float river=max(smoothstep(.65,.94,cover.g),smoothstep(.247,.62,basin));
     float grassland=smoothstep(.19,.45,cover.g)*(1.-smoothstep(.52,.702,cover.g));
     float street=smoothstep(.113,.498,cover.r);
     albedo=mix(albedo,vec3(.057,.103,.033)*(.77+.48*detail.r),grassland*.6);
@@ -190,8 +195,8 @@ void fragment(){
         embers=max(embers,burn.w*carbon*max(0.,grit.b-.42)*smoothstep(.52,.7,grit.r));
     }
     ALBEDO=albedo*transmission;
-    SPECULAR=mix(.227,.518,sea)*transmission;
-    ROUGHNESS=mix(.871+.102*grit.r,.238+.066*variation.r,sea);
+    SPECULAR=mix(.227,.404-.119*river,sea)*transmission;
+    ROUGHNESS=mix(.871+.102*grit.r,.314+.082*variation.r+.073*river,sea);
     METALLIC=.008;
     EMISSION=air*(1.-transmission);
     EMISSION+=vec3(3.26,.44,.024)*embers*transmission;

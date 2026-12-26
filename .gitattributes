@@ -10,6 +10,10 @@
 *.ttf binary
 *.webp binary
 *.blocks binary
+*.spans binary
+*.batches binary
+*.cells binary
+*.water binary
 *.sfc binary
 *.walls binary
 *.roads binary

@@ -25,6 +25,14 @@ var road_range:=10600.
 var scanned_at:=Vector3.INF
 var need:Array[Dictionary]=[]
 var supports:=ShaderMaterial.new()
+var lod_materials:Array[ShaderMaterial]=[]
+var block_pages:Array[Dictionary]=[]
+var pending_blocks:Array[Dictionary]=[]
+var block_path:=""
+var bridge:RefCounted
+var unit:=BoxMesh.new()
+var scan_blocks:=Vector2.INF
+var lod_distance:=[6450.,12500.,22700.,14100.]
 
 func _data_block(buffer:PackedByteArray,offset:int,empty,count_:int,bytes:int):
     var header:=var_to_bytes(empty)
@@ -110,61 +118,84 @@ func stream(anchor:Vector3,budget:int)->int:
     return num
 
 func _blocks(path:String) -> bool:
-    var src:=FileAccess.open(path+"/city/"+code+".blocks",FileAccess.READ)
-    if src==null or src.get_buffer(4).get_string_from_ascii()!="BL01":
-        return false
+    block_path=path+"/city/"+code+".blocks"
+    var src:=FileAccess.open(block_path,FileAccess.READ)
+    if src==null or src.get_buffer(4).get_string_from_ascii()!="BL01":return false
     var entries:=src.get_32()
-    if entries>300000 or src.get_length()!=entries*40+40:
-        return false
+    if entries>2000000 or src.get_length()!=entries*40+40:return false
     var lon:=src.get_double()
     var lat:=src.get_double()
     origin=[lat,lon,0.]
     east=src.get_double()
     north=src.get_double()
-    var values:=src.get_buffer(entries*40).to_float32_array()
-    var unit:=BoxMesh.new()
-    for i in entries:
-        var k:=i*10
-        var x:=values[k]
-        var z:=values[k+1]
-        var y:=values[k+2]
-        var w:=values[k+3]
-        var h:=values[k+4]
-        var d:=values[k+5]
-        var yaw:=values[k+6]
-        var style:=values[k+7]
-        var shade:=values[k+8]
-        var mode:=int(values[k+9])
-        if mode in [0,2] or (compact and mode==1 and h<23. and i%3!=0):
-            continue
-        var tile:=Vector3i(floori(x/2520.),int(mode==3),floori(z/2520.))
-        if not cells.has(tile):
-            cells[tile]=TILES.new()
-        var paint:=Color("a69886").lerp(Color("c8c5bb"),shade)
-        var increment:=.0
-        if mode==1:
-            if style==1:
-                paint=Color("a1b7bc")
-            elif style==2:
-                paint=Color("8c9ea7")
-            increment=3.2
-        else:
-            paint=Color("948d81")
-        var basis_:=Basis(Vector3.UP,yaw)
-        var batch:TILES=cells[tile]
-        batch.block(Vector3(x,y+(h-increment)*.5,z),Vector3(w,h+increment,d),paint,style,basis_)
-        count+=1
-        if mode==1 and h>34. and not compact:
-            batch.block(Vector3(x,y+h+1.13,z),Vector3(w*.369,2.39,d*.54),Color("b6b3ad"),5.,basis_)
-    for tile in cells:
-        var batch:TILES=cells[tile]
-        var node:=batch.compile(self,"City_%04d"%chunks,unit,supports if tile.y else box_surface)
-        node.visibility_range_end=(road_range if tile.y else reach)+1450.
-        chunks+=1
-    cells.clear()
+    var directory:=FileAccess.open(path+"/city/"+code+".cells",FileAccess.READ)
+    if directory==null or directory.get_buffer(4).get_string_from_ascii()!="CX01":return false
+    var stride:=float(directory.get_32())
+    var total:=directory.get_32()
+    if directory.get_length()!=12+28*total:return false
+    for j in total:
+        var x:=directory.get_32()
+        var z:=directory.get_32()
+        if x>=2147483648:x-=4294967296
+        if z>=2147483648:z-=4294967296
+        var tier:=directory.get_32()
+        var index:=directory.get_32()
+        var n:=directory.get_32()
+        directory.get_float()
+        directory.get_float()
+        if tier>=4 or index+n>entries:continue
+        var target:float=lod_distance[tier]
+        block_pages.append({"center":Vector2(x+.5,z+.5)*stride,"range":target,
+            "band":tier,"first":index,"n":n,"object":null,"distance":0.})
+        count+=n
     return true
 
-func open(path:String,detail:Texture2D,low:bool,key_:String,surface_:ShaderMaterial) -> bool:
+func buildings(budget:int)->int:
+    var current:=Vector2(-position.x/scale.x,-position.z/scale.z)
+    if not scan_blocks.is_finite() or current.distance_squared_to(scan_blocks)>153.*153.:
+        scan_blocks=current
+        pending_blocks.clear()
+        for page in block_pages:
+            var d:=current.distance_to(page.center)
+            if page.object!=null:
+                if d>float(page.range)+2780.:
+                    page.object.queue_free()
+                    page.object=null
+            elif d<float(page.range)+1460.:
+                page.distance=d+float(page.band)*131.
+                pending_blocks.append(page)
+        pending_blocks.sort_custom(func(a,b):return a.distance>b.distance)
+    if pending_blocks.is_empty() or budget<=0:return 0
+    var src:=FileAccess.open(block_path,FileAccess.READ)
+    var used:=0
+    while not pending_blocks.is_empty() and used<budget:
+        var page:Dictionary=pending_blocks.pop_back()
+        src.seek(40+int(page.first)*40)
+        var values:=src.get_buffer(int(page.n)*40).to_float32_array()
+        var packed:PackedFloat32Array=bridge.city_batch(values,not compact)
+        if packed.is_empty():continue
+        var batch:=MultiMesh.new()
+        batch.transform_format=MultiMesh.TRANSFORM_3D
+        batch.use_colors=true
+        batch.use_custom_data=true
+        batch.mesh=unit
+        batch.instance_count=packed.size()/20
+        batch.buffer=packed
+        var node:=MultiMeshInstance3D.new()
+        node.name="Structures_%d"%chunks
+        node.multimesh=batch
+        node.material_override=lod_materials[int(page.band)]
+        node.visibility_range_end=float(page.range)+1850.
+        node.extra_cull_margin=54.
+        node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if not compact else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        add_child(node)
+        page.object=node
+        chunks+=1
+        used+=1+packed.size()/60000
+    return used
+
+func open(path:String,detail:Texture2D,low:bool,key_:String,surface_:ShaderMaterial,factory:RefCounted) -> bool:
+    bridge=factory
     code=key_
     name="District_"+code
     road=surface_
@@ -182,6 +213,12 @@ func open(path:String,detail:Texture2D,low:bool,key_:String,surface_:ShaderMater
     supports=box_surface.duplicate()
     supports.set_shader_parameter("fade_start",road_range*.77)
     supports.set_shader_parameter("fade_end",road_range*.97)
+    if compact:lod_distance=[3290.,6210.,10500.,5940.]
+    for reach_ in lod_distance:
+        var m:ShaderMaterial=box_surface.duplicate()
+        m.set_shader_parameter("fade_start",float(reach_)*.79)
+        m.set_shader_parameter("fade_end",float(reach_))
+        lod_materials.append(m)
     started=_blocks(path) and _directory(path+"/city/"+code+".walls",false) and _directory(road_path,true)
     return started
 
@@ -197,3 +234,4 @@ func sync(geo:GEO,air:Dictionary) -> void:
         facades.set_shader_parameter(key,air[key])
         box_surface.set_shader_parameter(key,air[key])
         supports.set_shader_parameter(key,air[key])
+        for mat in lod_materials:mat.set_shader_parameter(key,air[key])

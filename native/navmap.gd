@@ -14,6 +14,12 @@ var canvas:Control
 var track:Array=[]
 var last:=-2.
 var offset:=Vector2.ZERO
+var embedded:=false
+var layer_index:=0
+var ground:MeshInstance3D
+var cursor:=Vector2.ZERO
+var pointing:=false
+signal coordinates(text:String)
 
 func open(atlas:Texture2D,airports:Array,origin:GEO) -> void:
     geo=origin
@@ -27,6 +33,38 @@ func open(atlas:Texture2D,airports:Array,origin:GEO) -> void:
     C.full(self,canvas)
     canvas.draw.connect(_paint)
     mouse_filter=Control.MOUSE_FILTER_STOP
+    clip_contents=true
+    mouse_exited.connect(_leave)
+    resized.connect(refresh)
+
+func _leave()->void:
+    pointing=false
+    refresh()
+
+func layer(index:int)->void:
+    layer_index=clampi(index,0,3)
+    chart.set_shader_parameter("mode",layer_index)
+    refresh()
+
+func refresh()->void:
+    if not packet.is_empty() and size.y>.1 and size.x>.1:sync(packet)
+
+func zoom_at(factor:float,pixel:Vector2)->void:
+    var old:=span
+    span=clampf(span*factor,1600.,830000.)
+    var pivot:=pixel-size*.5
+    offset=pivot+(offset-pivot)*(old/span)
+    refresh()
+
+func recenter()->void:
+    offset=Vector2.ZERO
+    pointing=false
+    refresh()
+
+func readout(point:Vector2)->String:
+    var delta:Vector2=(point-center)*span/maxf(1.,size.y)
+    var ll:=geo.geo(Vector3(delta.x,0.,delta.y),false)
+    return "N %.5f°    E %.5f°"%[ll[0],ll[1]]
 
 func sync(frame:Dictionary)->void:
     packet=frame
@@ -34,12 +72,18 @@ func sync(frame:Dictionary)->void:
         last=packet.state.time
         track.append(packet.own.position)
         if track.size()>2400:track.pop_front()
-    if not visible:return
+    if not visible or size.y<1. or size.x<1.:return
     center=size*.5+offset
     var origin:=Vector2((geo.lon-115.)*.1,(geo.lat-21.)*.125)
     var step:=Vector2(size.x/size.y*span/geo.east_scale*.1,-span/geo.north_scale*.125)
     chart.set_shader_parameter("center",origin-step*offset/size)
     chart.set_shader_parameter("extent",step)
+    if is_instance_valid(ground) and layer_index==1:
+        chart.set_shader_parameter("sector",Vector2(ground.origin))
+        chart.set_shader_parameter("aerial",ground.far_color)
+        chart.set_shader_parameter("detail",ground.city)
+        chart.set_shader_parameter("has_image",true)
+    coordinates.emit(readout(cursor if pointing else size*.5))
     canvas.queue_redraw()
 
 func _point(ll:Array)->Vector2:
@@ -93,19 +137,32 @@ func _paint()->void:
     for v in [Vector2(0,-16),Vector2(11,13),Vector2(0,8),Vector2(-11,13)]:
         triangle.append(center+v.rotated(course))
     canvas.draw_colored_polygon(triangle,Color.WHITE)
-    canvas.draw_rect(Rect2(0,0,size.x,64.),Color("10151bed"))
-    _label(Vector2(32,41),"导航地图    /    %s    %03d°    %d m"%[s.id,s.heading,s.altitude],Color.WHITE,21)
-    _label(Vector2(size.x-409.,40.),"滚轮缩放    拖动平移    F10 关闭",C.MUTED)
+    if not embedded:
+        canvas.draw_rect(Rect2(0,0,size.x,64.),Color("10151bed"))
+        _label(Vector2(32,41),"导航地图    /    %s    %03d°    %d m"%[s.id,s.heading,s.altitude],Color.WHITE,21)
+        _label(Vector2(size.x-409.,40.),"滚轮缩放    拖动平移    F10 关闭",C.MUTED)
+    if pointing:
+        for dir in [Vector2.UP,Vector2.LEFT,Vector2.DOWN,Vector2.RIGHT]:
+            canvas.draw_line(cursor+dir*5.,cursor+dir*15.,Color.WHITE,1.3,true)
+    elif embedded:
+        var mid:=size*.5
+        canvas.draw_line(mid-Vector2(8.,0.),mid+Vector2(8.,0.),Color("ffffff99"),1.)
+        canvas.draw_line(mid-Vector2(0.,8.),mid+Vector2(0.,8.),Color("ffffff99"),1.)
     canvas.draw_line(Vector2(41,size.y-61),Vector2(41+d,size.y-61),C.INK,3.)
     _label(Vector2(41,size.y-28.),"%d km"%km,C.INK)
-    _label(Vector2(size.x-285.,size.y-27.),"模拟地景  ·  仅限游戏使用",C.MUTED)
+    if not embedded:_label(Vector2(size.x-355.,size.y-27.),readout(cursor if pointing else size*.5),C.MUTED)
 
 func _gui_input(e:InputEvent)->void:
     if e is InputEventMouseButton and e.pressed:
         if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-            var prior:=span
-            span=clampf(span*(.731 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.367),9000.,830000.)
-            offset*=prior/span
-    if e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_LEFT:offset+=e.relative
-    if e is InputEventScreenDrag:offset+=e.relative
-    if e is InputEventMagnifyGesture:span=clampf(span/e.factor,9000.,830000.)
+            zoom_at(.731 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.731,e.position)
+        if e.double_click:recenter()
+    if e is InputEventMouseMotion:
+        cursor=e.position
+        pointing=true
+        if e.button_mask&MOUSE_BUTTON_MASK_LEFT:offset+=e.relative
+        refresh()
+    if e is InputEventScreenDrag:
+        offset+=e.relative
+        refresh()
+    if e is InputEventMagnifyGesture:zoom_at(1./e.factor,e.position)

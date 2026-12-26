@@ -24,6 +24,17 @@ var base_height:=2010.
 var weather_cover:=.58
 var last_reflection:=-99.
 var frame_id:=0
+var maps:Array[SubViewport]=[]
+var integrators:Array[ShaderMaterial]=[]
+var buf:=0
+var prev:Dictionary={}
+var wave:=1.
+var flow:=Vector2.ZERO
+var envelope:=0.
+var clouds_enabled:=true
+var ceiling:=1.
+var max_range:=65536.
+var world_size:=Vector2i.ZERO
 
 func _load_volume(root:String) -> bool:
     var raw:=FileAccess.get_file_as_bytes(root+"/atmosphere/cumulus.rgba")
@@ -102,13 +113,32 @@ func open(root:String,quality:int) -> bool:
     shell.ignore_occlusion_culling=true
     shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     cloud.shader=CLOUDS
-    cloud.set_shader_parameter("volume",volume)
-    cloud.set_shader_parameter("jitter_map",surface)
-    cloud.set_shader_parameter("climate",weather_map)
-    cloud.set_shader_parameter("ray_steps",[19,39,65,83][fidelity])
-    cloud.set_shader_parameter("scatter_steps",[2,3,5,6][fidelity])
-    cloud.set_shader_parameter("max_range",[35700.,54400.,68800.,81600.][fidelity])
-    cloud.set_shader_parameter("quality",float(fidelity))
+    max_range=[36800.,53900.,67700.,83900.][fidelity]
+    cloud.set_shader_parameter("max_range",max_range)
+    for i in 2:
+        var pass_view:=SubViewport.new()
+        pass_view.name="CloudPass%d"%i
+        pass_view.disable_3d=true
+        pass_view.use_hdr_2d=true
+        pass_view.transparent_bg=true
+        pass_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+        pass_view.size=Vector2i(416,240)
+        add_child(pass_view)
+        var rect:=ColorRect.new()
+        pass_view.add_child(rect)
+        rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        var solver:=ShaderMaterial.new()
+        solver.shader=preload("res://shaders/cloud_march.gdshader")
+        solver.set_shader_parameter("volume",volume)
+        solver.set_shader_parameter("jitter_map",surface)
+        solver.set_shader_parameter("climate",weather_map)
+        solver.set_shader_parameter("ray_steps",[19,29,41,57][fidelity])
+        solver.set_shader_parameter("scatter_steps",[2,3,4,5][fidelity])
+        solver.set_shader_parameter("max_range",max_range)
+        solver.set_shader_parameter("quality",float(fidelity))
+        rect.material=solver
+        maps.append(pass_view)
+        integrators.append(solver)
     cloud.render_priority=-77
     shell.material_override=cloud
     add_child(shell)
@@ -122,9 +152,9 @@ func setup(config:Dictionary) -> void:
     hour=float(config.get("hour",16.5))
     cloud.set_shader_parameter("cloud_floor",base_height)
     cloud.set_shader_parameter("cloud_top",top_height)
-    cloud.set_shader_parameter("cloud_cover",weather_cover)
-    cloud.set_shader_parameter("humidity",[.4,.968,1.31,1.68][preset])
-    shell.visible=preset!=0
+    wave=[.4,.968,1.31,1.68][preset]
+    shell.visible=preset!=0 and clouds_enabled
+    prev={}
     last_reflection=-99.
 
 func sync(geo:GEO,time:float) -> void:
@@ -167,13 +197,62 @@ func sync(geo:GEO,time:float) -> void:
     var attenuation:float=[.0000178,.000025,.000054,.000095][preset]
     environment.volumetric_fog_density=attenuation*.59*exp(-maxf(0.,geo.alt)/5400.)
     cloud.set_shader_parameter("altitude",geo.alt)
-    cloud.set_shader_parameter("clock_s",time)
     cloud.set_shader_parameter("sunlight",sun_dir)
     cloud.set_shader_parameter("sun_color",sun_ink)
-    cloud.set_shader_parameter("weather_uv",wind_uv)
     cloud.set_shader_parameter("daylight",day)
     cloud.set_shader_parameter("extinction",attenuation)
     cloud.set_shader_parameter("haze",horizon)
-    cloud.set_shader_parameter("jitter_frame",fmod(frame_id*.618034,1.) if fidelity>0 else .355)
+    if shell.visible and is_visible_in_tree():_integrate(geo,time,sun_dir,wind_uv)
     parameters={"sunlight":sun_dir,"haze":horizon,"cloud_cover":weather_cover,
         "cloud_floor":base_height,"weather_uv":wind_uv,"night":1.-day,"extinction":attenuation}
+
+func _integrate(geo:GEO,t:float,sun_dir:Vector3,uv:Vector2)->void:
+    var viewport:=get_viewport()
+    var view:=viewport.get_camera_3d()
+    if view==null:return
+    var pixels:=Vector2(viewport.get_texture().get_size())
+    if minf(pixels.x,pixels.y)<8.:return
+    var aspect:=pixels.x/pixels.y
+    var detail:float=[.307,.353,.461,.534][fidelity]
+    var width:=clampi(roundi(pixels.x*detail*ceiling),256,[456,640,896,1224][fidelity])
+    var dims:=Vector2i(width,roundi(width/aspect))
+    if dims!=world_size:
+        world_size=dims
+        for target in maps:target.size=dims
+        prev={}
+    var camera:=view.get_camera_transform()
+    var forward:=-camera.basis.z
+    var tan_half:=tan(deg_to_rad(view.fov*.5))
+    var slope:=Vector2(tan_half*aspect,tan_half)
+    var eye:=camera.origin+Vector3.UP*geo.alt
+    var solver:=integrators[buf]
+    var reuse:bool=not prev.is_empty() and absf(prev.time-t)<.21 and forward.dot(prev.forward)>.887 and slope.distance_to(prev.slope)<.182
+    if reuse:
+        var delta:=uv-Vector2(prev.uv)
+        var shifted:=Vector3(wrapf(delta.x,-.5,.5)*65536.,0.,wrapf(delta.y,-.5,.5)*65536.)+eye-Vector3(prev.eye)
+        reuse=shifted.length()<284.
+        if reuse:
+            solver.set_shader_parameter("prior",maps[1-buf].get_texture())
+            solver.set_shader_parameter("old_forward",prev.forward)
+            solver.set_shader_parameter("old_up",prev.up)
+            solver.set_shader_parameter("old_right",prev.right)
+            solver.set_shader_parameter("old_slope",prev.slope)
+            solver.set_shader_parameter("shift",shifted)
+    solver.set_shader_parameter("reproject",reuse)
+    solver.set_shader_parameter("cloud_floor",base_height)
+    solver.set_shader_parameter("cloud_top",top_height)
+    solver.set_shader_parameter("cloud_cover",weather_cover)
+    solver.set_shader_parameter("humidity",wave)
+    solver.set_shader_parameter("sunlight",sun_dir)
+    solver.set_shader_parameter("weather_uv",uv)
+    solver.set_shader_parameter("clock_s",t)
+    solver.set_shader_parameter("eye",eye)
+    solver.set_shader_parameter("forward",forward)
+    solver.set_shader_parameter("up",camera.basis.y)
+    solver.set_shader_parameter("right",camera.basis.x)
+    solver.set_shader_parameter("slope",slope)
+    solver.set_shader_parameter("jitter_frame",fmod(frame_id*.618034,1.))
+    maps[buf].render_target_update_mode=SubViewport.UPDATE_ONCE
+    cloud.set_shader_parameter("optical",maps[buf].get_texture())
+    prev={"eye":eye,"forward":forward,"right":camera.basis.x,"up":camera.basis.y,"uv":uv,"time":t,"slope":slope}
+    buf=1-buf

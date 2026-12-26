@@ -15,6 +15,10 @@ var elapsed:=0.
 var bearing:=0.
 var closing:=false
 var code:=""
+var visible_frames:=0
+var drawn_seconds:=0.
+var last_tick:=0
+var skip:=false
 
 func open(model:String,where_:String,phase:String,count:int)->void:
     code=model
@@ -25,6 +29,8 @@ func open(model:String,where_:String,phase:String,count:int)->void:
     status=phase
     stages=count
     mouse_filter=Control.MOUSE_FILTER_STOP
+    z_index=2000
+    last_tick=Time.get_ticks_msec()
     queue_redraw()
 
 func advance(step:int,label_:String)->void:
@@ -34,15 +40,28 @@ func advance(step:int,label_:String)->void:
 
 func _process(dt:float)->void:
     if closing or poster==null:return
-    elapsed+=dt
-    bearing=fmod(bearing+dt*1.727,TAU)
+    var now:=Time.get_ticks_msec()
+    var step:=minf(float(now-last_tick)*.001,.068)
+    last_tick=now
+    # A long blocked call doesn't count as an interval of visible motion.
+    elapsed+=step
+    bearing=fmod(bearing+step*3.281,TAU)
     queue_redraw()
+
+func can_close(seconds:float)->bool:
+    return skip or DisplayServer.get_name()=="headless" or (drawn_seconds>=seconds and visible_frames>=10)
+
+func _gui_input(event:InputEvent)->void:
+    if event is InputEventMouseButton and event.pressed:skip=true
+    if event is InputEventScreenTouch and event.pressed:skip=true
 
 func _text(value:String,point:Vector2,px:int,weight:=0,ink:=C.INK)->void:
     draw_string(C.font(weight),point,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ink)
 
 func _draw()->void:
     if poster==null:return
+    visible_frames+=1
+    drawn_seconds=elapsed
     var scale_:=maxf(size.x/poster.get_width(),size.y/poster.get_height())
     var pixels:=Vector2(poster.get_size())*scale_
     draw_rect(Rect2(Vector2.ZERO,size),C.BLACK)
@@ -53,6 +72,10 @@ func _draw()->void:
     _text(title if code=="strait" else code+"   "+title,corner,52,1)
     _text(status,corner+Vector2(0,63),20,0,Color("e4edf4"))
     var centre:=Vector2(size.x-142.,size.y-163.)
+    for k in 18:
+        var angle:=bearing-.054*k
+        var brush:=Vector2(sin(angle),-cos(angle))
+        draw_line(centre+brush*20.,centre+brush*53.,Color(.46,.73,1.,.33*exp(-k*.154)),3.,true)
     for i in 48:
         var angle:=TAU*i/48.
         var v:=Vector2(sin(angle),-cos(angle))

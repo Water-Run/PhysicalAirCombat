@@ -279,7 +279,7 @@ void FragmentSet::advance(Terrain& ground,Vec wind){
         const double radius=std::abs(s.axes.right.y)*h.x+std::abs(s.axes.up.y)*h.y+std::abs(s.axes.back.y)*h.z;
         const double floor=std::max(0.,elevation)-origin.alt;
         if(s.center.y<floor+radius){
-            if(elevation<=0.){
+            if(elevation<=0. || ground.river(pos.lat,pos.lon)){
                 s.heat=0.;
                 s.velocity*=1./(1.+fixed_dt*(9.+.34*s.velocity.length()));
                 if(s.center.y<floor-3.)s.sleeping=true;
