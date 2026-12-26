@@ -1,0 +1,74 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#0a1f2c">
+  <title>AirCombat · 操控验证台</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/panel.css">
+</head>
+<body>
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <canvas id="hud" aria-label="飞行抬头显示"></canvas>
+  <main>
+    <header>
+      <div class="identity">
+        <svg viewBox="0 0 40 36" aria-hidden="true"><path fill="currentColor" d="M20 1 40 31 23 24 20 15 17 24 0 31Z M20 24 24 35 20 33 16 35Z"/></svg>
+        <div><strong>AIRCOMBAT</strong><span id="status" role="status">准备中</span></div>
+      </div>
+      <label class="profile">
+        <select id="profile" aria-label="机型面板"></select>
+        <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg>
+      </label>
+      <div class="tools">
+        <button id="gyro" aria-pressed="false" title="切换陀螺仪">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.5"/><ellipse cx="12" cy="12" rx="11" ry="3" transform="rotate(-30 12 12)"/><path d="M12 1v5m0 12v5"/></svg>
+          <span>陀螺仪</span>
+        </button>
+        <button id="center" aria-label="重新校准" title="以当前握姿回中 (C)">
+          <svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M3 15v6h6m12-6v6h-6"/><circle cx="12" cy="12" r="4"/></svg>
+        </button>
+        <button id="help" aria-label="操控说明" title="操控说明">
+          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 4.7 2.5C12.3 12.5 12 13 12 14m0 3v.1"/></svg>
+        </button>
+        <button id="fullscreen" aria-label="切换全屏" title="切换全屏">
+          <svg viewBox="0 0 24 24"><path d="M8 3H3v5m13-5h5v5M3 16v5h5m13-5v5h-5"/></svg>
+        </button>
+      </div>
+    </header>
+    <div id="toast" role="status"></div>
+    <div id="throttle" class="instrument" role="slider" tabindex="0" aria-label="油门" aria-orientation="vertical" aria-valuemin="0" aria-valuemax="100">
+      <output id="power"></output><small>油门</small>
+      <div class="rail"><div class="track"><i></i></div></div>
+    </div>
+    <div id="stick" class="instrument" aria-label="操纵杆">
+      <div class="ring"><span></span><i></i></div>
+    </div>
+    <footer>
+      <div id="rudder" class="instrument" role="slider" tabindex="0" aria-label="方向舵" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0">
+        <small>左舵</small><div><i></i></div><small>右舵</small>
+      </div>
+      <div class="dock">
+        <nav id="modes" aria-label="主模式"></nav>
+        <button id="toggle" title="显示或收起模式面板 (M)" aria-label="模式面板" aria-controls="modes" aria-expanded="true">
+          <svg viewBox="0 0 24 24"><path d="M3 6h7m5 0h6M3 12h3m5 0h10M3 18h11m5 0h2"/><circle cx="12.5" cy="6" r="2.2"/><circle cx="8.5" cy="12" r="2.2"/><circle cx="16.5" cy="18" r="2.2"/></svg>
+        </button>
+      </div>
+    </footer>
+  </main>
+  <dialog>
+    <form method="dialog">
+      <h2>操控说明</h2>
+      <p id="source"></p>
+      <p><b>触控</b>　左侧推油门，右侧摇杆左右滚转、向下拉杆抬头。底部横条控制方向舵，松手回中。</p>
+      <p><b>姿态</b>　横握手机，屏幕朝上倾斜约 30–60°，打开陀螺仪。压低右侧右滚，上沿向自己带起抬头。点回中键校准，触摸摇杆可临时接管。</p>
+      <p><b>键盘</b>　方向键操纵，A / D 踩舵，W / S 调油门，C 回中，1–7 切模式，M 收起面板。灰色模式在当前机型上不可用。</p>
+      <p>机型仅决定面板布局。模式仅切换显示符号。外景是程序生成的示意图。</p>
+      <button>返回</button>
+    </form>
+  </dialog>
+  <script type="module" src="/panel.mjs"></script>
+</body>
+</html>

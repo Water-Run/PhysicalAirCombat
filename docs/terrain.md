@@ -1,0 +1,45 @@
+# 海峡两岸地景
+
+首批规划覆盖福建全境、台湾本岛和海峡，包含金门、马祖、澎湖、绿岛、兰屿、彭佳屿等离岛。[区域定义](../data/strait.json)采用 WGS84，经度范围为 `[115°E, 125°E)`，纬度为 `[21°N, 29°N)`。西、南边界计入，东、北边界排除。按整度向外留出余量，便于分包，邻近陆地和海面也会进入清单。
+
+范围参考[福建省农业农村厅的地理概况](https://nynct.fj.gov.cn/zjnyt/fjny/)与[国土测绘中心的 WGS84 坐标表，第 2 页](https://ws.moi.gov.tw/Download.ashx?icon=..pdf&n=QlIyMTIyNzYucGRm&u=LzAwMS9VcGxvYWQvT2xkRmlsZV9OTFNDL3VwbG9hZGZpbGUvQlIyMTIyNzYucGRm#page=2)。七星岩和小兰屿都在北纬 22° 以南，裁到 22° 会漏掉南端。
+
+## 生成离线清单
+
+在仓库根目录用 Python 3.7 或更高版本运行，无需安装 FlightGear 或第三方库。
+
+```sh
+python tools/plan_terrain.py
+python tools/plan_terrain.py --output build/strait-manifest.json
+python -B tests/test_plan_terrain.py
+```
+
+第一条命令打印摘要，第二条导出 JSON。工具只计算索引，不下载地景，也不判断哪些瓦片含有陆地。用 `--region` 可指定同格式的整度矩形，当前支持东经 0° 至 180°、北纬 0° 至 62°。
+
+| 层级 | 首批数量 | 用法 |
+| --- | ---: | --- |
+| 10° × 10° 目录 | 2 | `e110n20`、`e120n20`，只选各目录中与区域相交的块 |
+| 1° × 1° 块 | 80 | `chunks_1deg` 按纬度、经度升序排列，`base_path` 为相对目录 |
+| SimGear bucket | 2,880 | `bucket_ids` 给出传统 STG 地景的瓦片编号，块内从西南开始逐行向北 |
+
+每个 bucket 高 1/8°。在本区域，北纬 22° 以南每个 1° 块有 8 列 × 8 行，往北改为 4 列 × 8 行。编号仍为列号保留 3 位，因此在 4 列区相邻两行的编号有空隙。总数为 `10 × 64 + 70 × 32 = 2880`。测试会反解所有编号，逐格验证 5,120 个 1/8° 方格恰好各覆盖一次。算法依据 SimGear 的 [SGBucket 索引定义](https://github.com/FlightGear/simgear/blob/next/simgear/bucket/newbucket.hxx)和[目录、跨度实现](https://github.com/FlightGear/simgear/blob/next/simgear/bucket/newbucket.cxx)。
+
+例如在东经 120°、北纬 22° 开始的块，首个候选路径为 `Terrain/e120n20/e120n22/4922368.stg`。导入时先匹配实际文件索引，再收集 STG 引用的地形、模型和材质，同时核对 `Objects`、`Models` 与 `Airports` 的依赖。海面块可能没有独立文件，只有经水陆掩膜确认的纯海面才可自动补水。缺失的陆地数据应在制作时标记。其他格式如 VPB 要用对应索引。参见 [FlightGear 地景目录说明](https://wiki.flightgear.org/Installing_Scenery)与 [TerraSync 文件索引](https://wiki.flightgear.org/Terrasync)。
+
+## 移动端制作方案（待实现）
+
+### 估算安装体积
+
+若每个 1° 块存 1,201 × 1,201 个 16 位高程样本，全区原始高度层约 220 MiB。提高到 3,601 × 3,601 后约 1.93 GiB。两者均未计纹理、建筑、网格、压缩或海面去重。先分别制作山地、城市海岸、纯海面样块，实测下载、安装与峰值内存，再确定各层预算。
+
+### 分包与离线使用
+
+基础包覆盖全区的低精度地表、海岸线和水陆掩膜。增强包按 1° 块拆分，共享材质和模型按内容去重。记录每批数据的来源、许可、版本、大小和校验值。下载完成后校验并原子替换，断网时保留基础包和已安装增强包。
+
+### 细节层次和地面接触
+
+用视距和屏幕误差选择网格精度，优先预读飞行方向及跑道附近的瓦片。相邻网格共用边界采样，北纬 22° 处验证一对二拼接。地面接触查询使用统一高程及垂直基准，避免随渲染精度切换而跳动。地理坐标保留双精度，提交 GPU 前转换到相机附近的局部坐标。
+
+### 在设备上验收
+
+从闽西山区经沿海、海峡、澎湖到台湾东岸连续飞行，另沿南端跨越北纬 22°，检查裂缝、海岸线、离岛、缓存回收与断网回退。当前自动测试只证明索引覆盖，实景质量和设备性能仍需导入素材后验证。

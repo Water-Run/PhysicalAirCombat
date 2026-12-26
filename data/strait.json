@@ -1,0 +1,10 @@
+{
+  "id": "strait",
+  "crs": "WGS84",
+  "bounds_deg": {
+    "west": 115,
+    "south": 21,
+    "east": 125,
+    "north": 29
+  }
+}

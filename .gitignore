@@ -1,0 +1,11 @@
+/build*/
+/.cache/
+/.idea/
+/.vs/
+/.vscode/
+*.user
+*.py[cod]
+__pycache__/
+/.venv/
+.DS_Store
+/local/
