@@ -1,0 +1,250 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Node3D
+## Single airframe, local origin at the reference mass centre. All dimensions
+## are metres. Every instance may pose and damage its own material surfaces.
+
+const PLUME = preload("res://shaders/plume.gdshader")
+const PILOT_VIEW = preload("res://panel.gd")
+
+var id := ""
+var mig := false
+var eye := Vector3.ZERO
+var asset: Node3D
+var parts: Array = []
+var actuators: Array[Dictionary] = []
+var wing_surfaces := [[],[]]
+var surfaces: Dictionary = {}
+var emitters: Array[Dictionary]=[]
+var nozzles: Array[Dictionary]=[]
+var broken: Dictionary={}
+var flight_deck: Node3D
+var hide_for_pit: Array[Node3D]=[]
+var in_pit := false
+var last_pose: Dictionary={}
+
+static func vec(v: Array) -> Vector3:
+    return Vector3(v[0],v[1],v[2])
+
+static func orientation(v: Array) -> Basis:
+    return Basis.from_euler(Vector3(deg_to_rad(v[1]),-deg_to_rad(v[2]),-deg_to_rad(v[0])))
+
+func open(model: String, pilot := false) -> bool:
+    id=model
+    mig=id=="MiG-29A"
+    var filename:="res://generated/"+id+".scn"
+    if not ResourceLoader.exists(filename):
+        push_error("Missing native aircraft asset "+filename)
+        return false
+    var packed: PackedScene=load(filename)
+    asset=packed.instantiate()
+    add_child(asset)
+    eye=asset.get_meta("eye",Vector3.ZERO)
+    parts.resize(24)
+    for node in asset.get_children():
+        var section:=int(node.get_meta("part",-1))
+        if section>=0:
+            parts[section]=node
+            if section in [0,1]:
+                hide_for_pit.append(node)
+    _index(asset)
+    if pilot:
+        flight_deck=PILOT_VIEW.new()
+        add_child(flight_deck)
+        flight_deck.position=eye
+        flight_deck.open(id)
+        flight_deck.visible=false
+    return true
+
+func _index(node: Node3D) -> void:
+    var label:=str(node.get_meta("label",""))
+    var part:=int(node.get_meta("part",-1))
+    var engine:=int(node.get_meta("engine",1 if part==8 else (2+part-16 if part>=16 else 0)))
+    var side:=int(node.get_meta("side",-1 if part in [3,5,7,9,11,14] else 1))
+    if node is MeshInstance3D:
+        if not surfaces.has(part):
+            surfaces[part]=[]
+        surfaces[part].append(node)
+        if node.get_meta("spar",false):
+            wing_surfaces[0 if side<0 else 1].append(node)
+        var coating:=str(node.get_meta("surface",""))
+        if coating in ["exhaust","hot ring"]:
+            nozzles.append({"node":node,"index":engine,"ring":coating=="hot ring"})
+    if label=="plume":
+        _jet(node,engine)
+        return
+    if label in ["gear swing","hinged door","oleo","wheel","canopy hinge","flap","leading edge",
+            "aileron","stabilator","rudder","airbrake","dorsal brake","intake ramp","louvre",
+            "lamp","beacon","store","variable nozzle","sweep hinge","propeller","front fan","intake cone",
+            "droop nose"] or node.get_meta("followsWing",false):
+        var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
+        actuators.append({"node":node,"label":label,"part":part,"side":side,"axis":axis.normalized(),
+            "engine":engine,"slot":int(node.get_meta("slot",0)),"base":node.transform,
+            "follow":node.get_meta("followsWing",false),"extension":float(node.get_meta("extension",0.))})
+    for child in node.get_children():
+        if child is Node3D:
+            _index(child)
+
+func _jet(frame: Node3D,index: int) -> void:
+    var r:=.499 if mig else (.435 if id=="F-20" else .313)
+    var depth:=3.81 if mig else 3.52 if id=="F-20" else 2.55
+    var plume:=MeshInstance3D.new()
+    var hull:=BoxMesh.new()
+    hull.size=Vector3(r*2.42,r*2.42,depth)
+    var surface:=ShaderMaterial.new()
+    surface.shader=PLUME
+    surface.set_shader_parameter("radius",r)
+    surface.set_shader_parameter("length_m",depth)
+    surface.set_shader_parameter("seed",index*1.748)
+    # Shift the volume front to the nozzle and collapse only its optical
+    # density at idle. Ray marching is confined to the local exhaust box.
+    var geometry:=hull.get_mesh_arrays()
+    var vertices:PackedVector3Array=geometry[Mesh.ARRAY_VERTEX]
+    for i in vertices.size():
+        vertices[i].z+=depth*.5
+    geometry[Mesh.ARRAY_VERTEX]=vertices
+    var box:=ArrayMesh.new()
+    box.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,geometry)
+    box.surface_set_material(0,surface)
+    plume.mesh=box
+    plume.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    frame.basis=Basis.IDENTITY
+    frame.add_child(plume)
+    var glow:=OmniLight3D.new()
+    glow.light_color=Color("ff9a46")
+    glow.omni_range=3.3
+    glow.light_energy=0.
+    glow.position.z=.32
+    glow.shadow_enabled=false
+    frame.add_child(glow)
+    emitters.append({"node":plume,"lamp":glow,"index":index,"frame":frame})
+
+func inside(enable: bool) -> void:
+    if flight_deck==null or in_pit==enable:
+        return
+    in_pit=enable
+    flight_deck.visible=enable
+    if mig:
+        for index in [3,4,7,8]:
+            for mesh in surfaces.get(index,[]):
+                mesh.set_instance_shader_parameter("cabin_cut",Vector4(eye.x,eye.y,eye.z,float(enable)))
+    for p in hide_for_pit:
+        p.visible=not enable and not broken.has(int(p.get_meta("part",-1)))
+
+func _sample_flex(node: Node3D,base: Transform3D,m: Array) -> void:
+    var root_m:=1.72 if mig else .96
+    var length_m:=(5.654 if mig else 4.039 if id=="F-20" else 4.065)-root_m
+    var t:=clampf((absf(base.origin.x)-root_m)/length_m,0.,1.)
+    var axis:=lerpf(-.03,2.21 if mig else 1.42,t)
+    var twist:float=m[2]*t*t
+    var rise:float=m[0]*.5*t*t*(3.-t)+m[1]*t*t*(5.6-6.6*t)-(base.origin.z-axis)*twist
+    var slope:float=signf(base.origin.x)*(m[0]*1.5*t*(2.-t)+m[1]*t*(11.2-19.8*t))/length_m
+    node.position=base.origin+Vector3.UP*rise
+    node.basis=Basis.from_euler(Vector3(twist,0.,atan(slope)),EULER_ORDER_XYZ)*base.basis
+
+func _wear(damage: Array) -> void:
+    for state in damage:
+        var part:=int(state.id)
+        if part<0 or part>=parts.size() or parts[part]==null:
+            continue
+        var section:Node3D=parts[part]
+        if state.detached:
+            if not broken.has(part):
+                broken[part]=true
+                section.visible=false
+            continue
+        if not surfaces.has(part):
+            continue
+        var center:=vec(state.get("center",[0,0,0]))
+        var half:=vec(state.get("half",[1,1,1]))
+        var value:=Vector4(center.x,center.y,center.z,clampf(1.0-state.health+state.fire*.33,.0001,1.0))
+        for mesh in surfaces[part]:
+            mesh.set_instance_shader_parameter("failure",value)
+            mesh.set_instance_shader_parameter("extent",half)
+            if state.has("offsets"):
+                for corner in 8:
+                    mesh.set_instance_shader_parameter("c%d"%corner,vec(state.offsets[corner]))
+
+func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
+    last_pose=p
+    var gear:=float(p.gear)
+    var a:Array=p.surfaces
+    var motors:Array=p.motors
+    var flex:Array=p.flex
+    var lift:=1.-smoothstep(.11,.89,gear)
+    for i in 2:
+        var modal:=vec(flex[i])
+        for wing in wing_surfaces[i]:
+            wing.set_instance_shader_parameter("modal",modal)
+    for action in actuators:
+        var node: Node3D=action.node
+        var side: int=action.side
+        var part: int=action.part
+        var power: Array=motors[mini(action.engine,motors.size()-1)] if motors.size()>0 else [0,1,0]
+        var base: Transform3D=action.base
+        if action.follow:
+            _sample_flex(node,base,flex[0 if side<0 else 1])
+        match action.label:
+            "gear swing":
+                node.visible=gear>.032
+                node.basis=Basis.from_euler(Vector3(lift*((-1.55 if mig else 1.53) if part==13 else .28),0.,
+                    0. if part==13 else -side*lift*1.4),EULER_ORDER_XYZ)
+            "hinged door":
+                node.visible=gear>.02
+                node.rotation.z=(1. if part==13 else -side)*1.33*smoothstep(0.,.25,gear)
+            "oleo":
+                node.position.y=-action.extension+clampf(p.compression[part-13],0.,action.extension*.54)
+                if part==13:
+                    node.rotation.y=-a[0]*.52
+            "wheel": node.rotation.x=-p.wheel[part-13]
+            "canopy hinge": node.rotation.x=p.canopy*.72
+            "flap": node.basis=Basis(action.axis,a[4]*(.436 if mig else .698))
+            "leading edge": node.basis=Basis(action.axis,-.246*a[4])
+            "aileron": node.basis=Basis(action.axis,-side*.391*a[1])
+            "stabilator":
+                node.basis=Basis.from_euler(Vector3(-.406*a[2]-(.084 if mig else 0.)*side*a[1],0.,
+                    p.tailFlex*side/(3.89 if mig else 2.3)),EULER_ORDER_XYZ)
+            "rudder": node.rotation.y=.417*a[3]
+            "airbrake": node.rotation.x=.91*a[5]
+            "dorsal brake": node.rotation.x=signf(base.basis.get_euler().x)*(.073-.935*a[5])
+            "intake ramp": node.rotation.x=.789*(.96 if gear>.95 and power[0]>.39 else .084)
+            "louvre": node.rotation.x=.09+(power[0]*.68 if gear>.95 else 0.)
+            "variable nozzle":
+                var opening:float=.89+.13*clampf(power[1],0.,1.)
+                node.scale=Vector3(opening,opening,1.)
+            "store":
+                var mount: Array=p.mounts[action.slot]
+                node.visible=int(mount[0])>0 and mount[1]<2
+                node.position.z=base.origin.z-(.083*mount[2] if int(mount[1])==1 else 0.)
+            "lamp": node.visible=p.lamps
+            "beacon": node.visible=p.lamps and fmod(time,1.25)<.095
+            "sweep hinge": node.rotation.y=-side*float(p.sweep)*.84
+            "propeller","front fan": node.rotation.z=side*fmod(time*maxf(0.,power[0])*87.,TAU)
+            "droop nose": node.rotation.x=-.196*gear
+    for entry in nozzles:
+        if entry.index>=motors.size():
+            continue
+        var engine:Array=motors[entry.index]
+        var rpm: float=engine[0]
+        var wet: float=engine[2]
+        var burn:=Vector4(.68*rpm*rpm+wet*3.1,.088*rpm+wet*1.22,.016*rpm+wet*.55,0.)
+        entry.node.set_instance_shader_parameter("hot",burn*(.83 if entry.ring else 1.4))
+    for jet in emitters:
+        if jet.index>=motors.size():
+            continue
+        var e:Array=motors[jet.index]
+        jet.node.visible=e[2]>.005
+        if jet.node.visible:
+            jet.node.set_instance_shader_parameter("level",float(e[2]))
+            jet.node.set_instance_shader_parameter("clock_s",time)
+            jet.node.set_instance_shader_parameter("rotor",float(e[0]))
+        jet.lamp.light_energy=e[2]*2.44
+    _wear(p.damage)
+    if in_pit and not telemetry.is_empty():
+        flight_deck.pose(telemetry,p)
+
+func fragment(index: int) -> Node3D:
+    if index<0 or index>=parts.size() or parts[index]==null:
+        return null
+    var clone:Node3D=parts[index].duplicate(0)
+    clone.visible=true
+    return clone

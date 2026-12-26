@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import * as T from "three";
+import {GlobalFonts} from "@napi-rs/canvas";
+import {mkdirSync,writeFileSync,existsSync,readFileSync} from "node:fs";
+import {createHash} from "node:crypto";
+import {Jet} from "./aircraft";
+import {Cockpit} from "./cockpit";
+import {parked} from "./mechanics";
+import {initialPanel} from "./state";
+import type {AircraftId,PlayerId} from "./livery";
+
+const target="local/bake";
+mkdirSync(target,{recursive:true});
+GlobalFonts.registerFromPath("native/fonts/NotoSansSC.ttf","Noto Sans SC");
+const digest=(x:Buffer)=>createHash("sha256").update(x).digest("hex").slice(0,18);
+const compact=(v:number)=>Math.round(v*1.e7)/1.e7;
+const transform=(m:T.Matrix4)=>[...m.elements.slice(0,3),...m.elements.slice(4,7),
+    ...m.elements.slice(8,11),...m.elements.slice(12,15)].map(compact);
+function save(path:string,data:Buffer) {
+  if(!existsSync(path)||!readFileSync(path).equals(data))writeFileSync(path,data);
+}
+
+interface NodeData {
+  name:string;parent:number;part:number;local:number[];absolute:number[];
+  props:Record<string,unknown>;kind?:string;mat?:number;mesh?:number[];binding?:string;
+}
+
+function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
+  const arrays:Buffer[]=[];
+  let bytes=0,verts=0,faces=0;
+  const nodes:NodeData[]=[];
+  const mats:Record<string,unknown>[]=[];
+  const materialIndex=new Map<T.Material,number>();
+  const paintIndex=new Map<T.Texture,string>();
+  const add=(array:Float32Array|Uint32Array)=>{
+    const offset=bytes;
+    const buf=Buffer.from(array.buffer,array.byteOffset,array.byteLength);
+    arrays.push(buf);bytes+=buf.byteLength;
+    return offset;
+  };
+  function paint(map:T.Texture|undefined|null){
+    if(!map)return "";
+    if(paintIndex.has(map))return paintIndex.get(map);
+    const buffer=(map.image as {toBuffer:(type:string)=>Buffer}).toBuffer("image/png") as Buffer;
+    const tag=digest(buffer);
+    save(target+"/"+tag+".png",buffer);
+    paintIndex.set(map,tag);
+    return tag;
+  }
+  function getMaterial(m:T.MeshStandardMaterial) {
+    if(materialIndex.has(m))return materialIndex.get(m)!;
+    const matId=mats.length;
+    const screen=["primary","alerts","powerplant"].includes(m.name);
+    mats.push({label:m.name,color:m.color.toArray().map(compact),rough:m.roughness??.58,
+      metal:m.metalness??.08,alpha:m.transparent?m.opacity:1,glass:m.transparent,
+      light:m.emissive?.toArray().map(compact)??[0,0,0],
+      map:screen?"":paint(m.map),grain:m.bumpMap&&m.bumpMap!==m.map?paint(m.bumpMap):"",
+      flip:m.side===T.BackSide,face:m.side===T.FrontSide,
+      vertex:m.vertexColors,unlit:m instanceof T.MeshBasicMaterial,
+    });
+    materialIndex.set(m,matId);
+    return matId;
+  }
+  function visit(o:T.Object3D,parent:number,part:number){
+    if(o instanceof T.InstancedMesh || o.name==="collimated image")return;
+    if(o instanceof T.Mesh && o.material instanceof T.ShaderMaterial)return;
+    if(parent===0 && parts.length>0) part=parts.indexOf(o as T.Group);
+    const c:NodeData={name:o.name,parent,part,local:transform(o.matrix),
+      absolute:transform(o.matrixWorld),props:{}};
+    const id=nodes.push(c)-1;
+    for(const k of ["extension","followsWing","axis","pointers","slot","motion","engine","side","origin"])
+      if(k in o.userData)c.props[k]=o.userData[k];
+    if(o instanceof T.Mesh) {
+      const geo=o.geometry as T.BufferGeometry;
+      if(!geo.getAttribute("normal"))geo.computeVertexNormals();
+      const {position:p,normal:n,uv,color}=geo.attributes;
+      if(!p||p.count<3)throw Error("Empty mesh "+o.name);
+      if(Array.isArray(o.material))throw Error("Multiple materials on "+o.name);
+      const mat=o.material as T.MeshStandardMaterial;
+      c.mat=getMaterial(mat);
+      if(o.userData.live) c.binding=part===11 || part===12?"beacon":"lamp";
+      if(mat.name)c.kind=mat.name;
+      const stream=new Float32Array(p.count*11);
+      for(let i=0;i<p.count;++i){
+        const row=i*11;
+        stream[row]=p.getX(i);stream[row+1]=p.getY(i);stream[row+2]=p.getZ(i);
+        stream[row+3]=n.getX(i);stream[row+4]=n.getY(i);stream[row+5]=n.getZ(i);
+        stream[row+6]=uv?uv.getX(i):0.;stream[row+7]=uv?1.-uv.getY(i):0.;
+        stream[row+8]=color?color.getX(i):1;stream[row+9]=color?color.getY(i):1;
+        stream[row+10]=color?color.getZ(i):1;
+      }
+      if(!stream.every(Number.isFinite))throw Error("Non-finite "+(o.name||o.parent!.name));
+      const index=geo.index?.array??null;
+      const idx=index?new Uint32Array(index):Uint32Array.from({length:p.count},(_,i)=>i);
+      c.mesh=[add(stream),p.count,add(idx),idx.length];
+      verts+=p.count;faces+=idx.length/3;
+    }
+    for(const child of o.children)visit(child,id,part);
+  }
+  root.updateMatrixWorld(true);
+  visit(root,-1,-1);
+  const info={format:1,key,eye,nodes,materials:mats};
+  writeFileSync(target+"/"+key+".json",JSON.stringify(info));
+  writeFileSync(target+"/"+key+".bin",Buffer.concat(arrays));
+  console.log(key,{nodes:nodes.length,materials:mats.length,paint:paintIndex.size,verts,faces});
+}
+
+const entries=process.argv.slice(2);
+for(const id of ["F-20","MiG-29A","F-5E"] as AircraftId[]){
+  if(!entries.length || entries.includes(id)){
+    const jet=new Jet(id);
+    const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
+    jet.pose(pose);bake(id,jet.root,jet.parts,jet.eye);
+  }
+  if(id!=="F-5E" && (!entries.length || entries.includes(id+".pit"))){
+    const cabin=new Cockpit(id as PlayerId);
+    cabin.update(initialPanel(id));
+    bake(id+".pit",cabin.root,[],[0,0,0]);
+  }
+}

@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Node3D
+## Runway-local axes are right, up, back. Field geometry beyond the runway
+## itself is original scenery for the simulator, not airport survey data.
+const GEO=preload("res://geo.gd")
+const ITEMS=preload("res://instances.gd")
+const PAVEMENT=preload("res://shaders/pavement.gdshader")
+const STRUCTURES=preload("res://shaders/building.gdshader")
+const BULBS=preload("res://shaders/bulb.gdshader")
+var state:Dictionary
+var tarmac:=ShaderMaterial.new()
+var structures:=ShaderMaterial.new()
+var lights:=ShaderMaterial.new()
+var blocks:=ITEMS.new()
+var lamps:=ITEMS.new()
+var centre:Vector3
+var field_signs:Array[Label3D]=[]
+var direction:Vector3
+var active:=false
+var rain:=0.
+var strip:MeshInstance3D
+
+func open(runway:Dictionary,detail:Texture2D,home:bool,weather:int=0) -> void:
+    name="Airport_"+str(runway.id)+"_"+str(runway.end)
+    state=runway
+    active=home
+    direction=GEO.bearing(runway.heading)
+    basis=Basis.looking_at(direction,Vector3.UP)
+    rain=[0.,.05,.33,.92][weather]
+    var ground:=PlaneMesh.new()
+    var l:=float(state.length)
+    ground.size=Vector2(338.,l+104.)
+    ground.subdivide_width=22
+    ground.subdivide_depth=ceili(l/35.)
+    ground.center_offset=Vector3(101.,.022,-l*.5)
+    tarmac.shader=PAVEMENT
+    tarmac.set_shader_parameter("grain",detail)
+    tarmac.set_shader_parameter("rain",rain)
+    tarmac.set_shader_parameter("runway_length",l)
+    tarmac.set_shader_parameter("width",float(state.width))
+    var front:=str(state.end).pad_zeros(2)
+    var back:=str(state.opposite).pad_zeros(2)
+    tarmac.set_shader_parameter("numbers",Vector4(int(front[0]),int(front[1]),int(back[0]),int(back[1])))
+    tarmac.set_shader_parameter("modifiers",Vector2(_designator(front),_designator(back)))
+    strip=MeshInstance3D.new()
+    strip.mesh=ground
+    strip.material_override=tarmac
+    strip.name="Pavement"
+    strip.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    strip.extra_cull_margin=180.
+    add_child(strip)
+    if not active:
+        return
+    structures.shader=STRUCTURES
+    structures.set_shader_parameter("grain",detail)
+    structures.set_shader_parameter("wet",rain)
+    lights.shader=BULBS
+    _edge_lights(l,float(state.width))
+    _hangars(l)
+    _tower(l*.50)
+    _signs(l)
+    blocks.compile(self,"Airport buildings",BoxMesh.new(),structures)
+    lamps.compile(self,"Runway lighting",QuadMesh.new(),lights,false)
+
+func _designator(end:String) -> float:
+    return 1. if end.ends_with("L") else 2. if end.ends_with("R") else 0.
+
+func _edge_lights(l:float,w:float) -> void:
+    var white:=Color("ffecd2")
+    var yellow:=Color("ff930d")
+    var green:=Color("2aff88")
+    var blue:=Color("3580ff")
+    var red:=Color("ff291a")
+    var count:=int(l/52.)
+    for i in count+1:
+        var z:float=-l*i/count
+        for side in [-1.,1.]:
+            var edge:=Vector3(side*(w*.5+1.43),.222,z)
+            lamps.light(edge,.571,white if -z<l-600. else yellow,1.43)
+            blocks.block(edge-Vector3.UP*.121,Vector3(.127,.209,.127),yellow)
+            blocks.block(edge,Vector3(.121,.091,.121),Color("eeeade"))
+            if i>1 and i<count-1:
+                lamps.light(Vector3(133.+side*11.,.23,z),.44,blue,.826)
+        for j in 3:
+            var along:float=-z+j*l/(count*3.)
+            if along<l:
+                var c:=red if along>l-300. or (along>l-900. and j==1) else white
+                lamps.light(Vector3(.251,.048,-along),.264,c,.833)
+    for sign_ in [1.,-1.]:
+        var z:float=0. if sign_>0 else -l
+        for j in range(-9,10):
+            if absi(j)<4:
+                continue
+            lamps.light(Vector3(j*w*.054,.24,z+sign_*1.46),.689,green if sign_>0 else red,1.6)
+        for j in range(1,26):
+            var span:=8 if j in [9,18] else 1
+            for k in range(-span,span+1):
+                lamps.light(Vector3(k*2.17,.65,z+sign_*j*27.),.581,white,1.418)
+        for i in 4:
+            var at:=Vector3(-sign_*(w*.5+17.+i*7.9),.861,z-sign_*326.)
+            blocks.block(at-Vector3.UP*.38,Vector3(1.42,.73,1.28),Color("d3d1bf"))
+            lamps.light(at,1.27,white,3.12,deg_to_rad(2.52+i*.326))
+
+func _tower(along:float) -> void:
+    var pos:=Vector3(220.,0.,-along)
+    var pale:=Color("d4d1bd")
+    var slate:=Color("505963")
+    blocks.block(pos+Vector3(10.,4.,0.),Vector3(23.,8.,46.),pale,0.)
+    blocks.block(pos+Vector3(0.,11.5,0.),Vector3(8.,23.,8.),pale)
+    blocks.block(pos+Vector3(-4.,11.,0.),Vector3(.91,21.,3.3),slate,4.)
+    for k in 4:
+        blocks.block(pos+Vector3(0.,21.85+k*.49,0.),Vector3(9.1+k*1.83,.57,9.1+k*1.83),pale)
+    blocks.block(pos+Vector3(0.,25.42,0.),Vector3(13.25,3.8,13.25),slate,4.)
+    blocks.block(pos+Vector3(0.,27.67,0.),Vector3(16.32,.764,16.32),slate)
+    blocks.block(pos+Vector3(0.,28.55,0.),Vector3(8.17,1.3,7.8),pale)
+    for i in [-1,0,1]:
+        blocks.block(pos+Vector3(i*2.42,31.92,1.),Vector3(.164,8.96,.16),slate)
+        lamps.light(pos+Vector3(i*2.42,36.41,1.),1.32,Color("ff3b21"),2.36)
+
+func _hangars(l:float) -> void:
+    var concrete:=Color("b5b7b0")
+    var zinc:=Color("718293")
+    var blue:=Color("345878")
+    for i in range(-6,7):
+        if abs(i)<=1:continue
+        var row:=Vector3(239.,0.,-(l*.51+i*63.1))
+        blocks.block(row+Vector3(0.,5.47,0.),Vector3(41.,11.,52.),concrete,2.)
+        for s in [-1.,1.]:
+            blocks.block(row+Vector3(.18,12.314,13.15*s),Vector3(44.,.582,27.21),zinc,2.,Basis(Vector3.RIGHT,.112*s))
+            blocks.block(row+Vector3(-20.86,4.65,10.12*s),Vector3(.531,9.32,20.1),blue,3.)
+            blocks.block(row+Vector3(-20.93,5.25,21.3*s),Vector3(.63,10.54,.616),Color("dad6c4"))
+            lamps.light(row+Vector3(-21.11,10.23,18.6*s),.59,Color("ffcf98"),1.05)
+            for j in 4:
+                blocks.block(row+Vector3(-19.+j*11.66,5.,26.01*s),Vector3(.653,10.74,.564),zinc)
+        for k in 3:
+            blocks.block(row+Vector3(-6.+7.*k,13.952,0.),Vector3(3.28,.992,3.12),Color("b7baaf"))
+    for n in range(-5,6):
+        var col:=Color("f8f3e9") if n%2==0 else Color("c12614")
+        blocks.block(Vector3(-62.,.83,43.-n*1.81),Vector3(1.61,1.66,1.81),col)
+    for j in 12:
+        var position_:Vector3=Vector3(153.,0.,-l*(.32+j*.034))
+        blocks.block(position_+Vector3.UP*8.5,Vector3(.22,17.,.22),zinc)
+        blocks.block(position_+Vector3(0.,17.,0.),Vector3(.61,.55,3.),concrete)
+        lamps.light(position_+Vector3(0.,17.,0.),.77,Color("ffe0bb"),1.24)
+
+func _signs(l:float) -> void:
+    var dist:=clampf(l*.035,61.,93.)
+    var spacing:=(l-2.*dist)/4.
+    for i in 5:
+        var z:=-dist-spacing*i+21.2
+        var point:=Vector3(state.width*.5+9.,.94,z)
+        blocks.block(point,Vector3(4.09,1.05,.189),Color("271e1b"))
+        for x in [-1.52,1.52]:
+            blocks.block(point+Vector3(x,-.65,0.),Vector3(.13,.64,.127),Color("787a73"))
+        var letter:=Label3D.new()
+        letter.font=preload("res://fonts/IBMPlexSans-SemiBold.ttf")
+        letter.font_size=104
+        letter.pixel_size=.0061
+        letter.text="A%d   %s–%s"%[i+1,state.end,state.opposite]
+        letter.modulate=Color("ffce33")
+        letter.position=point+Vector3(0.,0.,.114)
+        letter.outline_size=0
+        letter.double_sided=true
+        letter.visibility_range_end=1950.
+        letter.alpha_cut=Label3D.ALPHA_CUT_DISCARD
+        add_child(letter)
+        field_signs.append(letter)
+
+func sync(geo:GEO,atmosphere:Dictionary) -> void:
+    position=geo.delta(state.lat,state.lon,state.alt,false)
+    visible=position.length_squared()<pow(28500.,2)
+    if not visible:return
+    for parameter in ["extinction","haze","night"]:
+        tarmac.set_shader_parameter(parameter,atmosphere[parameter])
+        if active:
+            structures.set_shader_parameter(parameter,atmosphere[parameter])
+    if active:
+        lights.set_shader_parameter("darkness",atmosphere.night)

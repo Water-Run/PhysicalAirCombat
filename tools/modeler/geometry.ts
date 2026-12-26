@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+import {createCanvas} from "@napi-rs/canvas";
 import * as T from "three";
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
@@ -21,12 +22,7 @@ export const unlit = (color: T.ColorRepresentation,opacity=1) => new T.MeshBasic
 });
 
 export function canvas(width:number,height:number) {
-  const element=document.createElement("canvas");
-  element.width=width;
-  element.height=height;
-  const ctx=element.getContext("2d");
-  if (!ctx) throw Error("Missing Canvas 2D");
-  return ctx;
+  return createCanvas(width,height).getContext("2d") as unknown as CanvasRenderingContext2D;
 }
 
 export function texture(ctx: CanvasRenderingContext2D, sharpness=4) {
@@ -101,9 +97,9 @@ export function batch(parent:T.Object3D, recursive=true) {
   for (const child of [...parent.children]) {
     if (recursive && child instanceof T.Group && !child.userData.batched) batch(child);
     if (!(child instanceof T.Mesh) || child instanceof T.InstancedMesh || child.userData.live ||
-        child.material.transparent || Array.isArray(child.material)) continue;
+        child.material instanceof T.ShaderMaterial || Array.isArray(child.material)) continue;
     let key=child.material;
-    if(key instanceof T.MeshStandardMaterial && !key.map && !key.vertexColors &&
+    if(key instanceof T.MeshStandardMaterial && !key.transparent && !key.bumpMap && !key.map && !key.vertexColors &&
         !key.userData.dynamic && !key.emissive.getHex() && !key.normalMap)
       key=key.metalness>.5?metal:flat;
     let list=bins.get(key);

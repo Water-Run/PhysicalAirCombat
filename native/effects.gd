@@ -1,0 +1,298 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Node3D
+
+const GEO=preload("res://geo.gd")
+const RIG=preload("res://rig.gd")
+const WAKE=preload("res://shaders/wake.gdshader")
+const PUFF=preload("res://shaders/puff.gdshader")
+
+var fragments:Dictionary={}
+var sources:Dictionary={}
+var tracks:Dictionary={}
+var clouds:Array=[]
+var wake_material:=ShaderMaterial.new()
+var cloud_material:=ShaderMaterial.new()
+var ribbons:=ImmediateMesh.new()
+var strip_node:=MeshInstance3D.new()
+var clock:=-1.
+var last_event:=-1
+var visual_limit:=112
+var debris_mat:=StandardMaterial3D.new()
+var flare_mat:=StandardMaterial3D.new()
+var bolt_mat:=StandardMaterial3D.new()
+var hazard:=OmniLight3D.new()
+var flash:Dictionary={}
+var quality:=2
+
+func open(noise_:Texture2D,performance:int)->void:
+    quality=performance
+    visual_limit=40 if performance==0 else 164
+    wake_material.shader=WAKE
+    wake_material.set_shader_parameter("noise_tex",noise_)
+    wake_material.render_priority=-37
+    cloud_material.shader=PUFF
+    cloud_material.set_shader_parameter("noise_tex",noise_)
+    cloud_material.render_priority=-38
+    strip_node.mesh=ribbons
+    strip_node.name="Vortex sheets"
+    strip_node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    strip_node.extra_cull_margin=53.
+    add_child(strip_node)
+    debris_mat.albedo_color=Color("88857d")
+    debris_mat.roughness=.651
+    debris_mat.metallic=.42
+    flare_mat.albedo_color=Color("ffd38a")
+    flare_mat.emission_enabled=true
+    flare_mat.emission=Color("ffd797")
+    flare_mat.emission_energy_multiplier=12.
+    bolt_mat.albedo_color=Color("fff7cf")
+    bolt_mat.emission_enabled=true
+    bolt_mat.emission=Color("ff8535")
+    bolt_mat.emission_energy_multiplier=5.9
+    hazard.light_color=Color("ff9235")
+    hazard.omni_range=52.
+    hazard.light_energy=0.
+    add_child(hazard)
+
+func _part(d:Dictionary,aircraft:Dictionary) -> Node3D:
+    var group:=Node3D.new()
+    group.name="Fragment_%d"%int(d.serial)
+    add_child(group)
+    var item:Node3D
+    if aircraft.has(int(d.owner)) and d.part>=0:
+        item=aircraft[int(d.owner)].fragment(int(d.part))
+    if item!=null:
+        item.position-=RIG.vec(d.get("pivot",[0,0,0]))
+    else:
+        item=MeshInstance3D.new()
+        var rock:=BoxMesh.new()
+        rock.size=RIG.vec(d.half)*2.
+        rock.material=debris_mat
+        item.mesh=rock
+    group.add_child(item)
+    return group
+
+func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary) -> void:
+    var seen:={}
+    for d in packet.debris:
+        var key:=int(d.serial)
+        if not fragments.has(key):
+            fragments[key]=_part(d,collection)
+        seen[key]=true
+        var node:Node3D=fragments[key]
+        node.position=geo.local(d.position)
+        node.basis=Basis.from_euler(RIG.vec(d.angles))
+    for key in fragments.keys():
+        if not seen.has(key):
+            fragments[key].queue_free()
+            fragments.erase(key)
+
+func _sample(key:String,start:Array,half:float,strength:float,tint:Color,max_age:float,min_interval:float) -> void:
+    if not tracks.has(key):tracks[key]={"points":[],"life":max_age,"time":-100.}
+    var track:Dictionary=tracks[key]
+    var points:Array=track.points
+    if clock-track.time<min_interval:return
+    points.append([start,clock,half,strength,tint])
+    track.time=clock
+    if points.size()>450:points.pop_front()
+
+func _stream(geo:GEO,view:Camera3D)->void:
+    ribbons.clear_surfaces()
+    wake_material.set_shader_parameter("seconds",clock)
+    for key in tracks.keys():
+        var path:Dictionary=tracks[key]
+        var points:Array=path.points
+        while points.size()>0 and clock-points[0][1]>path.life:
+            points.pop_front()
+        if points.is_empty():
+            tracks.erase(key)
+            continue
+        if points.size()<2:continue
+        ribbons.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP,wake_material)
+        var prior:=Vector3.ZERO
+        var tangent:=Vector3.RIGHT
+        for i in points.size():
+            var point:Array=points[i]
+            var age:float=clock-point[1]
+            var t:float=age/path.life
+            var pos:=geo.local(point[0])
+            pos+=Vector3(-1.8,.568,.91)*age
+            if i==0:prior=pos-(geo.local(points[1][0])-pos)
+            var ray:Vector3=(pos-view.position).normalized()
+            var side:Vector3=(pos-prior).cross(ray).normalized()
+            if side.length_squared()<.69:side=tangent
+            if side.dot(tangent)<0.:side=-side
+            tangent=side
+            prior=pos
+            var radius:float=point[2]*(1.+t*7.43)
+            var color:Color=point[4]
+            color.a=point[3]*(1.-t)*(1.-t)*smoothstep(.006,.092,t+.017)
+            for j in 2:
+                ribbons.surface_set_color(color)
+                ribbons.surface_set_uv(Vector2(j,point[1]*7.5))
+                ribbons.surface_add_vertex(pos+side*(radius*(2.*j-1.)))
+        ribbons.surface_end()
+
+func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary) -> void:
+    var flow:=smoothstep(7.,18.4,absf(s.alpha))*.79+smoothstep(2.23,6.21,absf(s.nz))*.65
+    flow*=smoothstep(2200.,8500.,s.qbar)
+    var transonic:float=exp(-pow((s.mach-.977)/.065,2.))*.68
+    var origin:=actor.position
+    var frame:=actor.basis
+    var wing:=5.616 if actor.mig else 4.06
+    for i in 2:
+        var sign_:float=1. if i else -1.
+        var side:=sign_*wing
+        var tip:=origin+frame*Vector3(side,-.168+pose_.flex[i][0],2.53 if actor.mig else 1.52)
+        if flow>.09 and not s.wow:
+            _sample("tip%d"%i,geo.geo(tip),.048,minf(.69,flow*.585),Color(.862,.9,.94),1.168,.012)
+        var wake:=maxf(flow,transonic)
+        if wake>.12 and not s.wow:
+            for j in 4:
+                var x:=.24+.138*j
+                var v:=origin+frame*Vector3(side*x,.267-(.21*x)+pose_.flex[i][0]*x*x,
+                    (-2.86 if actor.mig else -1.28)+x*3.14)
+                _sample("sheet%d_%d"%[i,j],geo.geo(v),.51+.082*j,minf(.67,wake*.49),
+                    Color(.912,.928,.96),.156,.009)
+        if s.altitude>7540. and i<s.engines.size() and s.engines[i].flow>1.:
+            var tail:=origin+frame*Vector3(sign_*.88 if actor.mig else 0.,-.11,6.6)
+            _sample("ice%d"%i,geo.geo(tail),1.24,smoothstep(7540.,9840.,s.altitude)*.85,
+                Color(.86,.892,.936),12.,.06)
+    if s.wow and s.brake>.18 and s.cas>26.:
+        for side in [-1,1]:
+            var tire:=origin+frame*Vector3(side*(1.55 if actor.mig else 1.855),-.98*s.agl,.8)
+            _sample("brake%d"%side,geo.geo(tire),.256,.47*s.brake,Color(.424,.415,.408),1.95,.024)
+    for hit in pose_.damage:
+        if hit.fire>.05 and not hit.detached:
+            var engine:=Vector3(-.78 if hit.id==7 else .78,-.076,4.69)
+            _sample("oil%d"%hit.id,geo.geo(origin+frame*engine),.69,.83*hit.fire,Color(.046,.036,.031),4.2,.024)
+
+func _cloud(center:Array,velocity:Vector3,diameter:float,duration:float,heat:float,random:float)->void:
+    if clouds.size()>visual_limit:return
+    var mesh:=MeshInstance3D.new()
+    var quad:=QuadMesh.new()
+    quad.size=Vector2.ONE
+    mesh.mesh=quad
+    mesh.material_override=cloud_material
+    mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    mesh.extra_cull_margin=diameter*2.
+    add_child(mesh)
+    clouds.append({"origin":center,"vel":velocity,"diameter":diameter,"age":0.,"life":duration,
+        "heat":heat,"seed":random,"node":mesh})
+
+func _event(e:Dictionary,packet:Dictionary) -> void:
+    var intensity:=0.
+    var hot:=0.
+    match e.key:
+        "proximity","direct","surface":
+            intensity=1.12 if e.weapon!=1 else .17
+            hot=1.25
+        "impact","collision":
+            var energy:=float(packet.state.contactEnergy) if e.actor==packet.slot else .0
+            intensity=clampf(sqrt(energy*.000000288)+absf(e.value)*.032,.44,2.7)
+            hot=.19 if energy<1.3e6 or packet.state.fuel<=1. else 1.28
+        "water":intensity=1.22
+        "touchdown":
+            if e.value<.68:return
+            intensity=clampf(e.value/12.,.14,.48)
+        "scrape","separation":intensity=.37;hot=.58
+        "gun":intensity=.043;hot=1.72
+        "release":intensity=.128;hot=1.28
+        _:return
+    var rng:=RandomNumberGenerator.new()
+    rng.seed=int(e.tick)*71+int(e.actor)+518
+    for i in clampi(int(intensity*18.),3,37):
+        var v:=Vector3(rng.randf_range(-1.,1.),rng.randf_range(-.18,1.),rng.randf_range(-1.,1.))
+        var speed:=rng.randf_range(4.69,21.7)*intensity
+        var life:float=rng.randf_range(1.63,5.2)*sqrt(intensity)
+        if e.key=="gun":life=.091
+        _cloud(e.position,v*speed,rng.randf_range(5.,17.6)*intensity,life,hot,rng.randf()*5.)
+    if hot>.78:
+        flash={"p":e.position,"at":clock,"level":intensity}
+
+func _particles(geo:GEO,dt:float)->void:
+    for i in range(clouds.size()-1,-1,-1):
+        var p:Dictionary=clouds[i]
+        p.age+=dt
+        if p.age>=p.life:
+            p.node.queue_free()
+            clouds.remove_at(i)
+            continue
+        var t:float=p.age/p.life
+        var shift:Vector3=p.vel*(1.-exp(-p.age*1.53))*.66
+        shift.y+=p.age*(1.18+p.heat)*.87
+        p.node.position=geo.local(p.origin)+shift
+        var scale_:float=p.diameter*(.113+.927*sqrt(t)+.43*(1.-exp(-11.*p.age)))
+        p.node.set_instance_shader_parameter("timing",Vector4(t,scale_,p.heat,p.seed))
+    if not flash.is_empty():
+        hazard.position=geo.local(flash.p)
+        hazard.light_energy=flash.level*183.*exp(-maxf(.0,clock-flash.at)*10.32)
+        if clock-flash.at>1.3:
+            flash.clear()
+            hazard.light_energy=0.
+
+func _moving(packet:Dictionary,geo:GEO)->void:
+    var seen:={}
+    for entry in packet.objects:
+        var id:=int(entry.id)
+        var tracer:bool=entry.type==1
+        if not sources.has(id):
+            var node:=MeshInstance3D.new()
+            var mesh:=CapsuleMesh.new()
+            mesh.radius=.031 if tracer else .119
+            mesh.height=5.6 if tracer else 2.79
+            mesh.radial_segments=10
+            mesh.rings=2
+            mesh.material=bolt_mat if tracer else debris_mat
+            node.mesh=mesh
+            sources[id]=node
+            add_child(node)
+        var item:MeshInstance3D=sources[id]
+        seen[id]=true
+        var velocity:=RIG.vec(entry.velocity)
+        item.position=geo.local(entry.position)
+        if velocity.length()>1.:
+            item.basis=Basis(Quaternion(Vector3.UP,velocity.normalized()))
+        if not tracer:
+            _sample("object"+str(id),entry.position,.214,.631,Color(.78,.814,.85),4.76,.029)
+    var i:=0
+    for lure in packet.decoys:
+        var id:=-100-i
+        i+=1
+        if not sources.has(id):
+            var node:=MeshInstance3D.new()
+            var dot:=SphereMesh.new()
+            dot.radius=.138
+            dot.height=.276
+            dot.radial_segments=10
+            dot.rings=4
+            node.mesh=dot
+            add_child(node)
+            sources[id]=node
+        seen[id]=true
+        sources[id].position=geo.local(lure.position)
+        sources[id].material_override=flare_mat if lure.hot else debris_mat
+        if lure.hot:
+            _sample("flare"+str(id),lure.position,.17,.643,Color(.71,.717,.727),2.87,.021)
+    for id in sources.keys():
+        if seen.has(id):continue
+        sources[id].queue_free()
+        sources.erase(id)
+
+func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,dt:float)->void:
+    var next:float=packet.tick/120.
+    if next<clock:
+        last_event=-1
+        tracks.clear()
+    clock=next
+    var newest:=last_event
+    for e in packet.events:
+        if int(e.tick)>last_event:_event(e,packet)
+        newest=maxi(newest,int(e.tick))
+    last_event=newest
+    _pieces(packet,geo,aircraft)
+    _moving(packet,geo)
+    if int(packet.own.end)==0:
+        _air(geo,actor,packet.state,packet.own)
+    _stream(geo,view)
+    _particles(geo,dt)

@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+shader_type spatial;
+render_mode cull_disabled, unshaded, blend_add, depth_draw_never, shadows_disabled;
+uniform float darkness=0.;
+uniform float threshold=0.;
+varying float fade;
+varying vec3 led;
+void vertex(){
+    vec3 centre=MODELVIEW_MATRIX[3].xyz;
+    float d=length(centre);
+    float diameter=INSTANCE_CUSTOM.x;
+    float growth=min(d*.001911,10.);
+    vec3 p=centre+vec3(VERTEX.xy*(diameter+growth*(1.+darkness*.811)),0.);
+    POSITION=PROJECTION_MATRIX*vec4(p,1.);
+    led=COLOR.rgb;
+    if(INSTANCE_CUSTOM.y>0.5) {
+        float glide=atan(CAMERA_POSITION_WORLD.y-MODEL_MATRIX[3].y,d);
+        led=mix(vec3(1.0,.009,.004),vec3(1.,.911,.732),smoothstep(INSTANCE_CUSTOM.z-.00071,INSTANCE_CUSTOM.z+.00071,glide));
+    }
+    fade=(1.-smoothstep(3100.,12100.,d))*(.39+.9*darkness)*INSTANCE_CUSTOM.w;
+}
+void fragment(){
+    float r=length(UV*2.-1.);
+    float radial=exp(-r*r*31.)+.084*exp(-r*r*5.);
+    ALBEDO=led*fade*(4.7*radial+pow(max(.0,1.-r),29.)*3.);
+    ALPHA=1.;
+}

@@ -70,6 +70,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const main=group(parent,"gear swing",pivot);
   const cx=pos[0]-pivot[0], cz=pos[2]-pivot[2], l=height+pivot[1]-r;
   const slider=group(main,"oleo",[cx,-l,cz]);
+  slider.userData.extension=l;
   const discSet=group(slider,"wheel");
   const fat = nose?.056:.072;
   rod(main,p.strut,[0,0,0],[cx*.86,-l*.53,cz],fat*1.19,fat,16);
@@ -172,6 +173,7 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
   }
   ring(outside,p.darkMetal,[0,0,depth*.992],r*.9,.014);
   const core=unlit("#241e17");
+  core.name="exhaust";
   disc(base,core,[0,0,-.001],r*.8);
   const plume=group(base,"plume",[0,0,depth*.84]);
   // Axial optical depth, shock cells and turbulent edges. A soft profile
@@ -212,6 +214,7 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
   mesh(plume,trail,exhaust,[0,0,2.35*depth]);
   const glow=color("#35251a",.51,.7);
   glow.userData.dynamic=true;
+  glow.name="hot ring";
   ring(base,glow,[0,0,depth*.16],.68*r,.018);
   rod(base,p.steel,[0,0,0],[0,0,depth*.224],.13*r,.025*r);
   return s=>{
@@ -232,6 +235,7 @@ export function stores(parent:Parent,p:Paints,side:number,index:number,pos:V,tip
   const main=group(parent,"station",pos);
   main.userData.followsWing=true;
   const part=group(main,"store");
+  part.userData.slot=(side<0?0:1)+index*2;
   if(!tip) {
     box(main,p.plain,[0,.165,0],[.087,.32,1.117],.022);
     box(main,p.darkMetal,[0,.045,.024],[.136,.05,1.62],.016);

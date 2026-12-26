@@ -210,6 +210,7 @@ void World::fire(AircraftSlot& a){
         v.gun_heat+=.036;
         v.release_wait=.085;
         v.last_shot=time();
+        record("gun",a,v.selected,-1,v.gun_heat,type,start);
         return;
     }
     if(v.rack<0 || v.rack>=4 || v.mounts[v.rack].state!=Rack::loaded)return;

@@ -17,6 +17,10 @@ public:
     double elevation(double lat_deg, double lon_deg);
     double surface(double lat_deg, double lon_deg);
     double overview(double lat_deg, double lon_deg) const;
+    // Copy an exact grid for a renderer-owned region. Rows run south to
+    // north and adjacent pages share the identical boundary sample.
+    std::vector<float> region(int left,int bottom,int width,int height);
+    std::vector<float> coarse() const;
     unsigned resident() const noexcept;
 private:
     struct Page {

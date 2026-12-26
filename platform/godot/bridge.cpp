@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/interface.h>
 #include <aircombat/acoustics.hpp>
-#include <godot_cpp/variant/packed_vector2_array.hpp>
+#include <godot_cpp/variant/packed_float32_array.hpp>
+#include <godot_cpp/classes/audio_stream.hpp>
+#include <godot_cpp/classes/audio_stream_playback_resampled.hpp>
+#include <atomic>
+#include <chrono>
 #include <godot_cpp/variant/vector3.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/godot.hpp>
@@ -36,48 +40,144 @@ public:
     ~FlightRuntime() override {close();}
 };
 
-class FlightSound final : public RefCounted {
-    GDCLASS(FlightSound, RefCounted)
-    std::unique_ptr<aircombat::audio::Scene> audio;
-    std::vector<aircombat::audio::Stereo> pcm;
+class FlightAtlas final : public RefCounted {
+    GDCLASS(FlightAtlas, RefCounted)
+    std::unique_ptr<aircombat::Terrain> atlas;
+    static PackedFloat32Array pack(const std::vector<float>& v){
+        PackedFloat32Array a;
+        a.resize(v.size());
+        std::copy(v.begin(),v.end(),a.ptrw());
+        return a;
+    }
+protected:
+    static void _bind_methods() {
+        ClassDB::bind_method(D_METHOD("open","data_root"), &FlightAtlas::open);
+        ClassDB::bind_method(D_METHOD("region","west","south","width","height"), &FlightAtlas::region);
+        ClassDB::bind_method(D_METHOD("overview"), &FlightAtlas::overview);
+        ClassDB::bind_method(D_METHOD("elevation","latitude","longitude"), &FlightAtlas::elevation);
+    }
+public:
+    bool open(const String& root){
+        try{
+            atlas=std::make_unique<aircombat::Terrain>(std::string(root.utf8().get_data())+"/terrain/strait.acd");
+            return true;
+        }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return false;}
+    }
+    PackedFloat32Array region(int left,int bottom,int width,int height){
+        try{
+            if(atlas)return pack(atlas->region(left,bottom,width,height));
+        }catch(const std::exception& e){UtilityFunctions::push_error(e.what());}
+        return {};
+    }
+    PackedFloat32Array overview(){return atlas?pack(atlas->coarse()):PackedFloat32Array{};}
+    double elevation(double lat,double lon){
+        if(!atlas || !std::isfinite(lat) || !std::isfinite(lon))return 0.;
+        try{return atlas->elevation(lat,lon);}
+        catch(const std::exception&){return 0.;}
+    }
+};
+
+struct AudioSession {
+    aircombat::audio::Scene scene;
+    std::atomic<std::uint64_t> samples{0};
+    std::atomic<unsigned> late_blocks{0};
+    explicit AudioSession(const char* path):scene(path){}
+};
+
+class FlightPlayback final : public AudioStreamPlaybackResampled {
+    GDCLASS(FlightPlayback,AudioStreamPlaybackResampled)
+    std::array<aircombat::audio::Stereo,1024> scratch{};
+    std::atomic<bool> active{false};
+protected:
+    static void _bind_methods(){}
+public:
+    std::shared_ptr<AudioSession> engine;
+    void _start(double) override{
+        if(!engine)return;
+        engine->samples=0;engine->late_blocks=0;
+        active.store(true,std::memory_order_release);
+        begin_resample();
+    }
+    void _stop() override{active.store(false,std::memory_order_release);}
+    bool _is_playing() const override{return active.load(std::memory_order_acquire);}
+    float _get_stream_sampling_rate() const override{return float(aircombat::audio::sample_rate);}
+    double _get_playback_position() const override{
+        return engine?double(engine->samples.load())/aircombat::audio::sample_rate:0.;
+    }
+    int32_t _get_loop_count() const override{return 0;}
+    void _seek(double) override{}
+    void _tag_used_streams() override{}
+    int32_t _mix_resampled(AudioFrame* dst,int32_t length) override{
+        if(!active.load(std::memory_order_acquire) || !engine || length<=0)return 0;
+        const auto begin=std::chrono::steady_clock::now();
+        for(int start=0;start<length;){
+            const int n=std::min(length-start,int(scratch.size()));
+            engine->scene.mix(std::span(scratch.data(),std::size_t(n)));
+            for(int i=0;i<n;++i){
+                dst[i+start].left=scratch[i].left;
+                dst[i+start].right=scratch[i].right;
+            }
+            start+=n;
+        }
+        engine->samples.fetch_add(length,std::memory_order_relaxed);
+        const auto elapsed=std::chrono::duration<double>(std::chrono::steady_clock::now()-begin);
+        if(elapsed.count()*aircombat::audio::sample_rate>length)
+            engine->late_blocks.fetch_add(1,std::memory_order_relaxed);
+        return length;
+    }
+};
+
+class FlightSound final : public AudioStream {
+    GDCLASS(FlightSound, AudioStream)
+    std::shared_ptr<AudioSession> engine;
     static aircombat::Vec geometry(const Vector3& v){return {v.x,v.y,v.z};}
 protected:
     static void _bind_methods() {
         ClassDB::bind_method(D_METHOD("open","data_root"), &FlightSound::open);
         ClassDB::bind_method(D_METHOD("submit","frame","offset","right","velocity","inside"), &FlightSound::submit);
-        ClassDB::bind_method(D_METHOD("mix","frames"), &FlightSound::mix);
+        ClassDB::bind_method(D_METHOD("metrics"), &FlightSound::metrics);
         ClassDB::bind_method(D_METHOD("clear"), &FlightSound::clear);
     }
 public:
     bool open(const String& root) {
         try{
-            audio=std::make_unique<aircombat::audio::Scene>(root.utf8().get_data());
+            engine=std::make_shared<AudioSession>(root.utf8().get_data());
             return true;
         }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return false;}
     }
+    Ref<AudioStreamPlayback> _instantiate_playback() const override{
+        Ref<FlightPlayback> playback;
+        playback.instantiate();
+        playback->engine=engine;
+        return playback;
+    }
+    String _get_stream_name() const override {return "AirCombat acoustics";}
+    double _get_length() const override {return 0.;}
+    bool _is_monophonic() const override{return true;}
     bool submit(const String& frame,Vector3 eye,Vector3 right,Vector3 velocity,bool inside) {
-        if(!audio)return false;
+        if(!engine)return false;
         try{
-            audio->listen(frame.utf8().get_data(),{geometry(eye),geometry(right),geometry(velocity),inside});
+            engine->scene.listen(frame.utf8().get_data(),{geometry(eye),geometry(right),geometry(velocity),inside});
             return true;
         }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return false;}
     }
-    PackedVector2Array mix(int32_t frames) {
-        PackedVector2Array out;
-        if(!audio || frames<1 || frames>16384)return out;
-        pcm.resize(frames);
-        audio->mix(pcm);
-        out.resize(frames);
-        auto* dst=out.ptrw();
-        for(int i=0;i<frames;++i)dst[i]=Vector2(pcm[i].left,pcm[i].right);
-        return out;
+    Dictionary metrics() const{
+        Dictionary report;
+        if(!engine)return report;
+        auto s=engine->scene.metrics();
+        report["samples"]=static_cast<int64_t>(engine->samples.load());
+        report["late"]=engine->late_blocks.load();
+        report["peak"]=s.peak;report["voices"]=s.voices;report["booms"]=s.booms;
+        return report;
     }
-    void clear(){if(audio)audio->clear();}
+    void clear(){if(engine)engine->scene.clear();}
 };
 
 static void initialize(ModuleInitializationLevel level) {
     if(level==MODULE_INITIALIZATION_LEVEL_SCENE){
         GDREGISTER_CLASS(FlightRuntime);
+        GDREGISTER_CLASS(FlightAtlas);
+        GDREGISTER_CLASS(FlightPlayback);
         GDREGISTER_CLASS(FlightSound);
     }
 }

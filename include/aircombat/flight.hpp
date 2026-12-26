@@ -149,6 +149,7 @@ struct Debris {
     Vec half{.079,.079,1.27};
     double mass=78,rest_time=0;
     unsigned serial=0;
+    Vec source_center{};
 };
 
 struct Effector {

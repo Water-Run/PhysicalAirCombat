@@ -1,1 +1,1 @@
-{"enabled_classes":["RefCounted","FileAccess","OS","ProjectSettings"]}
+{"enabled_classes":["RefCounted","AudioFrame","AudioStream","AudioStreamPlaybackResampled","FileAccess","OS","ProjectSettings"]}

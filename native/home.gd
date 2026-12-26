@@ -1,0 +1,374 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Control
+const C=preload("res://carbon.gd")
+const MISSION:=["自由飞行","冷舱启动","跑道起飞","进近着陆","编队飞行","空中拦截","对地训练","受损返航","双机对抗"]
+const WEATHER:=["晴空","疏云","阴天","阵雨"]
+const STORES:=["混合训练挂载","近程训练挂载","对地训练挂载","无外挂"]
+const FIGHTERS:=["F-20","MiG-29A"]
+const TABS:=["飞行","联机","机库","设置","操纵指南"]
+const VIEW:=["外观","座舱","仪表","正上","正侧","正前"]
+signal launch
+signal connect_room(url:String,key:String,role:String,seat:int,callsign:String)
+signal preview(model:String,view:int)
+signal settings_changed
+signal leave
+signal notice(text:String)
+var config:Dictionary
+var preferences:Dictionary
+var fields:Array
+var catalog:Array=["F-20","MiG-29A","F-5E"]
+var section:=0
+var display:=0
+var model:="F-20"
+var width_:=488.
+var side:=0.
+var ready_ui:=false
+var connection:={"url":"ws://127.0.0.1:8777","key":"","role":"pilot","slot":0,"name":"Pilot"}
+var page:Control
+var view_area:Control
+var note:Label
+var primary:Button
+var drag:=false
+var drag_delta:=Vector2.ZERO
+var wheel:=0.
+var closing:=false
+
+func setup(mission:Dictionary,options:Dictionary,runways:Array,models:Array)->void:
+    config=mission
+    preferences=options
+    fields=runways
+    catalog=models
+    theme=C.theme()
+    model=config.aircraft
+    section=0
+    ready_ui=true
+    resized.connect(redraw_page)
+    redraw_page()
+
+func _shade(x:float,y:float,w:float,h:float,front:Color,end:Color,vertical:bool)->void:
+    var fade:=GradientTexture2D.new()
+    fade.gradient=Gradient.new()
+    fade.gradient.colors=PackedColorArray([front,end])
+    fade.fill_from=Vector2.ZERO
+    fade.fill_to=Vector2.DOWN if vertical else Vector2.RIGHT
+    fade.width=8 if vertical else 512
+    fade.height=512 if vertical else 8
+    var box:=TextureRect.new()
+    box.texture=fade
+    box.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    box.mouse_filter=MOUSE_FILTER_IGNORE
+    C.place(page,box,x,y,w,h)
+
+func _navigate(index:int)->void:
+    if index==section:return
+    section=index
+    if section!=2:
+        display=0
+        model=config.aircraft
+    redraw_page()
+    preview.emit(model,display)
+
+func _select_model(id:String)->void:
+    model=id
+    if section==0:config.aircraft=id
+    if not id in FIGHTERS:display=0
+    redraw_page()
+    preview.emit(model,display)
+
+func _select_view(index:int)->void:
+    display=index
+    redraw_page()
+    preview.emit(model,display)
+
+func _title(value:String,x:float,y:float,w:float) -> void:
+    C.label(page,value,x,y,w,48,32,C.INK,1)
+
+func _field_title(value:String,x:float,y:float,w:float) -> void:
+    C.label(page,value,x,y,w,25,16,Color("c6cbd2"))
+
+func _settings_line(label_:String,key:String,y:float)->void:
+    var x:=side+34.
+    C.label(page,label_,x,y,width_-165.,51,18)
+    var enabled:=bool(preferences[key])
+    var switch:=C.button(page,"已启用" if enabled else "关闭",size.x-150.,y+6,118.,39.,
+        func():preferences[key]=not bool(preferences[key]);settings_changed.emit();redraw_page(),
+        "active" if enabled else "default","checkmark" if enabled else "",16)
+    switch.tooltip_text=label_
+    C.divider(page,x,y+52.,width_-68.)
+
+func _flight() -> void:
+    var x:=side+32.
+    var w:=width_-64.
+    _title("飞行计划",x,88,w)
+    _field_title("驾驶机型",x,161.,w)
+    for i in 2:
+        var id:String=FIGHTERS[i]
+        var selected:bool=id==config.aircraft
+        var button:=C.button(page,id,x+i*(w*.5+1.),192.,w*.5-1.,54.,
+            _select_model.bind(id),"selected" if selected else "default","checkmark" if selected else "",20)
+        button.add_theme_font_override("font",C.font(2))
+    _field_title("任务",x,268.,w)
+    C.field(page,MISSION,int(config.scenario),x,300.,w,48.,func(i):config.scenario=i;redraw_page())
+    _field_title("起降机场",x,370.,w)
+    var names:=[]
+    for r in fields:
+        names.append("%s     %s   /   %s"%[r.name,r.id,r.end])
+    C.field(page,names,int(config.runway),x,401.,w,48.,func(i):config.runway=i;redraw_page())
+    var half:=(w-14.)*.5
+    _field_title("天气",x,470.,half)
+    _field_title("当地时间",x+half+14.,470.,half)
+    C.field(page,WEATHER,int(config.weather),x,501.,half,48.,func(i):config.weather=i;preview.emit(model,display))
+    var hours:=[]
+    for k in 48:hours.append("%02d:%02d"%[k/2,30*(k%2)])
+    C.field(page,hours,int(config.hour*2),x+half+14.,501.,half,48.,func(i):config.hour=float(i)*.5;preview.emit(model,display))
+    _field_title("挂载",x,571.,w*.667)
+    _field_title("燃油",x+w*.7,571.,w*.3)
+    C.field(page,STORES,int(config.loadout),x,602.,w*.7-13.,48.,func(i):config.loadout=i;preview.emit(model,display))
+    C.field(page,["25 %","50 %","75 %","100 %"],roundi(config.fuel*4.)-1,
+        x+w*.7,602.,w*.3,48.,func(i):config.fuel=.25*(i+1))
+    if int(config.scenario) in [4,5,8]:
+        _field_title("僚机" if int(config.scenario)!=8 else "对手",x,668.,half)
+        _field_title("对手" if int(config.scenario)==5 else "编队二号" if int(config.scenario)==4 else "飞控",x+half+14,668,half)
+        if int(config.scenario)==8:
+            C.field(page,catalog,catalog.find(config.opponent),x,698.,half,46.,func(i):config.opponent=catalog[i])
+            C.field(page,["增稳","直接操纵"],0 if config.assist else 1,x+half+14,698.,half,46.,func(i):config.assist=i==0)
+        else:
+            C.field(page,catalog,catalog.find(config.wingman),x,698.,half,46.,func(i):config.wingman=catalog[i])
+            C.field(page,catalog,catalog.find(config.opponent),x+half+14.,698.,half,46.,func(i):config.opponent=catalog[i])
+    else:
+        C.label(page,"飞行增稳",x,672.,w-152.,44.,17)
+        C.button(page,"已启用" if config.assist else "关闭",x+w-133.,674.,133.,42.,
+            func():config.assist=not config.assist;redraw_page(),"active" if config.assist else "default",
+            "checkmark" if config.assist else "",16)
+    var field:Dictionary=fields[int(config.runway)]
+    C.divider(page,side,size.y-139.,width_)
+    var desc:="RWY %s    %d m    %03d°    ELEV %d m"%[field.end,field.length,field.heading,field.alt]
+    C.label(page,desc,x,size.y-132.,w,47,16,C.MUTED,2)
+    primary=C.button(page,"开始飞行",side,size.y-76.,width_,76.,func():launch.emit(),"primary","arrow--right",23)
+    _call_to_action(primary)
+
+func _call_to_action(b:Button)->void:
+    b.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+    b.add_theme_constant_override("icon_max_width",28)
+    for key in ["normal","hover","pressed"]:
+        var s:StyleBoxFlat=b.get_theme_stylebox(key).duplicate()
+        s.content_margin_left=32.
+        s.content_margin_right=30.
+        b.add_theme_stylebox_override(key,s)
+
+func _settings()->void:
+    var x:=side+32.
+    var w:=width_-64.
+    _title("模拟设置",x,88,w)
+    _field_title("画面质量",x,162.,w)
+    C.field(page,["移动端","性能","高画质","精细体积云"],int(preferences.quality),x,194.,w,48.,
+        func(i):preferences.quality=i;settings_changed.emit())
+    _field_title("三维渲染比例",x,265,w)
+    C.field(page,["67 %","80 %","90 %","100 %","115 %"],[.67,.8,.9,1.,1.15].find(float(preferences.resolution)),x,296,w,48,
+        func(i):preferences.resolution=[.67,.8,.9,1.,1.15][i];settings_changed.emit())
+    _settings_line("时间抗锯齿","taa",365.)
+    _settings_line("显示操纵轴","axes",418.)
+    _settings_line("座舱振动与过载位移","head_motion",471.)
+    _settings_line("陀螺仪操纵","gyro",524.)
+    _settings_line("触屏控制面板","touch",577.)
+    _field_title("座舱垂直视场角",x,652,w*.472)
+    _field_title("主音量",x+w*.52,652,w*.48)
+    C.field(page,["52°","58°","64°","70°","78°"],[52.,58.,64.,70.,78.].find(float(preferences.fov)),
+        x,683.,w*.48,48.,func(i):preferences.fov=[52.,58.,64.,70.,78.][i];settings_changed.emit())
+    C.field(page,["静音","25 %","50 %","75 %","100 %"],roundi(preferences.volume*4.),
+        x+w*.52,683.,w*.48,48.,func(i):preferences.volume=i*.25;settings_changed.emit())
+    C.label(page,"设置将保存在本机，下次进入飞行时生效。",x,750,w,46,16,C.MUTED)
+    primary=C.button(page,"返回飞行计划",side,size.y-76,width_,76,_navigate.bind(0),"primary","arrow--right",22)
+    _call_to_action(primary)
+
+func _network()->void:
+    var x:=side+32.
+    var w:=width_-64.
+    _title("连接服务器",x,88,w)
+    C.label(page,"输入房间地址和对应角色的访问密钥。",x,150,w,30,17,C.MUTED)
+    for i in 3:
+        var y:=213.+112.*i
+        var key:String=["url","name","key"][i]
+        _field_title(["服务器地址","呼号","访问密钥"][i],x,y,w)
+        var field:=LineEdit.new()
+        field.secret=i==2
+        field.placeholder_text=["wss://","Pilot","密钥仅在本次连接使用"][i]
+        field.text=connection[key]
+        field.max_length=192 if i!=1 else 40
+        field.text_changed.connect(func(v):connection[key]=v)
+        C.place(page,field,x,y+33.,w,51.)
+    var half:=(w-16.)*.5
+    _field_title("身份",x,557.,half)
+    _field_title("座位",x+half+16.,557.,half)
+    C.field(page,["飞行员","观察员"],0 if connection.role=="pilot" else 1,x,588.,half,48.,
+        func(i):connection.role=["pilot","watch"][i])
+    C.field(page,["01","02","03","04","05","06","07","08"],int(connection.slot),x+half+16.,588.,half,48.,
+        func(i):connection.slot=i)
+    var hint:=C.label(page,"本机房间可使用 ws://127.0.0.1:8777。连接远程服务器时请使用 wss://。",x,659,w,92,17,C.MUTED)
+    hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    primary=C.button(page,"加入房间",side,size.y-76.,width_,76.,_join,"primary","connection-signal",22)
+    _call_to_action(primary)
+
+func _join()->void:
+    var url:String=connection.url.strip_edges()
+    if connection.key.is_empty():
+        notice.emit("请填写房间访问密钥")
+        return
+    if not url.begins_with("wss://") and url.get_slice("/",2).get_slice(":",0) not in ["127.0.0.1","localhost"]:
+        notice.emit("远程地址需使用 wss://")
+        return
+    connect_room.emit(url,connection.key,connection.role,int(connection.slot),connection.name)
+    connection.key=""
+
+func _hangar()->void:
+    var x:=side+32.
+    var w:=width_-64.
+    _title("机库",x,88,w)
+    C.label(page,"%02d   /   已装载机型"%catalog.size(),x,158,w,30,16,C.MUTED,2)
+    var scroll:=ScrollContainer.new()
+    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    C.place(page,scroll,x,204.,w,size.y-506.)
+    var list:=VBoxContainer.new()
+    list.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    list.add_theme_constant_override("separation",2)
+    scroll.add_child(list)
+    for name_ in catalog:
+        var b:=C.button(list,("%s    %s"%[name_,"  " if name_ in FIGHTERS else "AI"]),0,0,w,51.,
+            _select_model.bind(name_),"selected" if name_==model else "default",
+            "checkmark" if name_==model else "plane",17)
+        b.custom_minimum_size.y=52.
+        b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        b.add_theme_font_override("font",C.font(2))
+    _field_title("查看视角",x,size.y-276.,w)
+    for i in VIEW.size():
+        var btn:=C.button(page,VIEW[i],x+(i%3)*(w+3.)/3.,size.y-241.+(i/3)*51.,
+             (w-6.)/3.,48.,_select_view.bind(i),"active" if i==display else "default","",17)
+        btn.disabled=i in [1,2] and model not in FIGHTERS
+    C.label(page,"在模型区域拖动旋转，滚轮调整距离。",x,size.y-130.,w,37,16,C.MUTED)
+    primary=C.button(page,"选择这架飞机" if model in FIGHTERS else "返回飞行计划",side,size.y-76.,width_,76.,
+        func():
+            if model in FIGHTERS:config.aircraft=model
+            _navigate(0),
+        "primary","arrow--right",22)
+    _call_to_action(primary)
+
+func _guide()->void:
+    var x:=side+32.
+    var w:=width_-64.
+    _title("操纵指南",x,88,w)
+    var details:= [
+        ["机动",""],["俯仰 / 横滚","W S   /   A D"],["方向舵 / 轮刹","Q E   /   V"],
+        ["增减油门","Page Up / Down"],["慢车 / 军推 / 加力","0  /  8  /  9"],
+        ["自动增稳 / 保持平飞","U  /  L"],["俯仰配平","[   ]   Backspace"],
+        ["地面操作",""],["电源 / 座舱盖","Y  /  K"],["自动启动 / 关车","Home  /  End"],
+        ["左发 / 右发","Shift + 1 / 2"],["驻车 / 起落架","H  /  G"],
+        ["襟翼 / 减速板","F  /  B"],["灭火 / 弹射","Ctrl + 1 / 2  /  E"],
+        ["航电与训练",""],["主模式","1  –  7"],["导航点 / 返航","N  /  I"],["雷达 / 锁定","R  /  Enter"],
+        ["切换航迹 / 挂载","Tab  /  C"],["总保险 / 发射","M  /  Space"],["热焰弹 / 箔条","Z  /  X"],
+        ["抛弃外挂","Ctrl + J"],["观察和界面",""],["座舱 / 尾随 / 环视","F1   F2   F3"],
+        ["飞越 / 仪表 / 友机","F4   F5   F6"],["平移视线 / 缩放","右键拖动 / 滚轮"],["控制面板 / 地图","\\  /  F10"],
+        ["全屏 / 操纵轴","F11  /  F12"],["界面显隐 / 截图","F9  /  F8"],["鼠标操纵 / 回中","J  /  T"],
+        ["暂停","Esc  /  P"],["手柄",""],["飞行 / 视线","左摇杆 / 右摇杆"],["方向舵 / 油门","肩键 / 十字键上下"],
+        ["发射 / 轮刹","RT  /  LT"],["锁定 / 热焰弹","A  /  B"],["切换挂载 / 航迹","X  /  Y"],
+        ["起落架 / 襟翼","十字键左右"],["暂停 / 视角","Start / Back"]]
+    var scroll:=ScrollContainer.new()
+    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    C.place(page,scroll,x,155.,w,size.y-257.)
+    var body:=Control.new()
+    body.custom_minimum_size=Vector2(w-18.,details.size()*44.)
+    scroll.add_child(body)
+    var previous:=.0
+    for pair in details:
+        var header:bool=pair[1]==""
+        C.label(body,pair[0],0.,previous,w*.55,43.,17,C.PALE if header else C.INK,1 if header else 0)
+        if not header:
+            var caption:=C.label(body,pair[1],w*.421,previous,w*.525,43.,16,C.INK,2)
+            caption.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+            C.divider(body,0.,previous+43.,w-26.,1.,Color("35373c"))
+        previous+=44.
+    primary=C.button(page,"返回飞行计划",side,size.y-76.,width_,76.,_navigate.bind(0),"primary","arrow--right",22)
+    _call_to_action(primary)
+
+func _view_input(event:InputEvent)->void:
+    if event is InputEventMouseButton:
+        if event.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+            drag=event.pressed
+            if drag:view_area.mouse_default_cursor_shape=Control.CURSOR_DRAG
+            else:view_area.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+        elif event.pressed:
+            if event.button_index==MOUSE_BUTTON_WHEEL_DOWN:wheel+=1.
+            if event.button_index==MOUSE_BUTTON_WHEEL_UP:wheel-=1.
+    if event is InputEventMouseMotion and drag:drag_delta+=event.relative
+    if event is InputEventScreenDrag:drag_delta+=event.relative
+
+func _hero()->void:
+    var title:="Tigershark" if model=="F-20" else "Fulcrum" if model=="MiG-29A" else "Tiger II" if model=="F-5E" else ""
+    var maker:="NORTHROP" if model in ["F-20","F-5E"] else "MIKOYAN" if model.begins_with("MiG") else "AIRCRAFT"
+    if display==1 or display==2:return
+    _shade(0,63,side,196.,Color("080e1889"),Color("080e1800"),true)
+    _shade(0,size.y-339.,side,339.,Color("080c1300"),Color("070b13f3"),true)
+    C.label(page,"%s    /    %s"%[maker,"PLAYER" if model in FIGHTERS else "AI"],48,size.y-222,side-79,28,17,Color("ceddf2"),2)
+    C.label(page,model,44,size.y-198,side*.54,103,79,Color.WHITE,1)
+    var advance:=C.font(1).get_string_size(model,HORIZONTAL_ALIGNMENT_LEFT,-1,79).x
+    C.label(page,title,65+advance,size.y-163,464,56,33,Color("e4e9f0"))
+    var line_:="单发  ·  单座  ·  轻型战斗机" if model=="F-20" else "双发  ·  单座  ·  战斗机" if model=="MiG-29A" else "AI 机组"
+    C.label(page,line_,49,size.y-101,side-118.,36,19,Color("e3e8f0"))
+    C.label(page,"© OpenStreetMap contributors    /    ESA WorldCover 2021    /    Copernicus Sentinel-2",
+        49,size.y-43,side-73,24,14,Color("b4bdca"))
+    var runway:Dictionary=fields[int(config.runway)]
+    var name_:=str(runway.name)
+    C.label(page,"海峡两岸",48,94,side-156.,39,24,C.INK,1)
+    C.label(page,"%s    /    %s     %02d:%02d"%[name_,runway.id,int(config.hour),int(config.hour*2)%2*30],
+        49,137,side-136,28,16,Color("ebf1f8"),2)
+    if section!=2:
+        C.button(page,"查看机库",side-193.,101.,156.,48.,_navigate.bind(2),"dark","cube-view",17)
+
+func redraw_page()->void:
+    if not ready_ui or size.x<430. or size.y<320.:return
+    if page!=null:
+        remove_child(page)
+        page.queue_free()
+    drag=false
+    page=Control.new()
+    C.full(self,page)
+    width_=clampf(size.x*.312,482.,578.)
+    side=size.x-width_
+    view_area=Control.new()
+    view_area.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
+    view_area.gui_input.connect(_view_input)
+    C.place(page,view_area,0.,64.,side,size.y-64.)
+    _hero()
+    C.divider(page,side,62.,width_,size.y-62.,Color("17191dfb"))
+    C.divider(page,side,64.,1.,size.y-64.,Color("ffffff17"))
+    C.divider(page,0.,.0,size.x,64.,C.BASE)
+    C.divider(page,0.,63.,size.x,1.,Color("41454c"))
+    var brand:=TextureRect.new()
+    brand.texture=preload("res://aircombat.svg")
+    brand.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    brand.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+    C.place(page,brand,26.,14.,38.,38.)
+    C.label(page,"AirCombat",78.,7.,163.,48.,26,C.INK,1)
+    C.divider(page,243.,18.,1.,27.,Color("515256"))
+    var dx:=268.
+    for i in TABS.size():
+        var w:=150. if i==4 else 119.
+        var b:=C.button(page,TABS[i],dx,0.,w,63.,_navigate.bind(i),"nav" if section==i else "ghost",
+            ["plane","user--multiple","cube","settings","keyboard"][i],18)
+        b.name="tab_"+str(i)
+        dx+=w
+    var gpu:=RenderingServer.get_video_adapter_name().replace("NVIDIA GeForce ","").replace(" Laptop GPU","")
+    var hardware:=C.label(page,gpu,size.x-461.,14.,368.,36.,15,C.MUTED,2)
+    hardware.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    var close:=C.button(page,"",size.x-64.,0,64.,63.,func():leave.emit(),"ghost","close",18)
+    close.tooltip_text="退出模拟器"
+    match section:
+        0:_flight()
+        1:_network()
+        2:_hangar()
+        3:_settings()
+        4:_guide()
+
+func clear_connection()->void:
+    connection.key=""
+    if section==1:redraw_page()

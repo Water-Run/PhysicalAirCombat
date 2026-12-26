@@ -256,6 +256,8 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     const slat=group(g,"leading edge",front);
     foil(slat,mat,ribs,side,{rear:.113,pivot:front,uvScale:span});
     const slatAxis=new T.Vector3(last[0]-begin[0],side*(last[3]-begin[3]),side*(lerp(last[1],last[2],.115)-front[2])).normalize();
+    hinge.userData.axis=axis.toArray();
+    slat.userData.axis=slatAxis.toArray();
     anim.push(s=>{
       hinge.quaternion.setFromAxisAngle(axis,character==="aileron" ? -side*.391*s.roll : s.flap*(mig?.436:.698));
       slat.quaternion.setFromAxisAngle(slatAxis,-.246*s.flap);

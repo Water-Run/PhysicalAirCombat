@@ -197,7 +197,7 @@ void World::separate(AircraftSlot& a) {
         const double mass=event.mass+fuel;
         Debris piece{a.id,event.part,frame.world(event.offset).added_to(a.geo()),
                      motion.point_velocity(event.offset)+kick,motion.attitude(),event.spin+motion.omega};
-        piece.half=part.half;piece.mass=mass;piece.serial=++serial;
+        piece.half=part.half;piece.mass=mass;piece.serial=++serial;piece.source_center=part.center;
         debris.push_back(piece);
         a.dynamics.shed(event.mass,part.center,part.half,tank);
         if(tank>=0){f.tanks_kg[tank]=0;f.fuel_kg=std::max(0.,f.fuel_kg-fuel);}

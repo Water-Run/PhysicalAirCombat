@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Node3D
+
+const SKY=preload("res://shaders/skydome.gdshader")
+const CLOUDS=preload("res://shaders/clouds.gdshader")
+const GEO=preload("res://geo.gd")
+var sun:=DirectionalLight3D.new()
+var environment:=Environment.new()
+var volume:=ImageTexture3D.new()
+var surface:Texture2D
+var weather_map:Texture2D
+var sky:=ShaderMaterial.new()
+var cloud:=ShaderMaterial.new()
+var shell:=MeshInstance3D.new()
+var parameters:Dictionary={}
+var preset:=1
+var hour:=16.5
+var fidelity:=2
+var current_hour:=-1.
+var day:=1.
+var dusk:=0.
+var top_height:=4360.
+var base_height:=2010.
+var weather_cover:=.58
+var last_reflection:=-99.
+var frame_id:=0
+
+func _load_volume(root:String) -> bool:
+    var raw:=FileAccess.get_file_as_bytes(root+"/atmosphere/cumulus.rgba")
+    var layers:Array[Image]=[]
+    if raw.size()!=128*128*128*4:
+        return false
+    for z in 128:
+        layers.append(Image.create_from_data(128,128,false,Image.FORMAT_RGBA8,raw.slice(z*65536,(z+1)*65536)))
+    return volume.create(Image.FORMAT_RGBA8,128,128,128,false,layers)==OK
+
+static func field(root:String,name_:String,edge:int,format_:int) -> Texture2D:
+    var data:=FileAccess.get_file_as_bytes(root+"/atmosphere/"+name_)
+    var pixels:=Image.create_from_data(edge,edge,false,format_,data)
+    pixels.generate_mipmaps()
+    return ImageTexture.create_from_image(pixels)
+
+func open(root:String,quality:int) -> bool:
+    fidelity=quality
+    if not _load_volume(root):
+        return false
+    weather_map=field(root,"weather.rg",1024,Image.FORMAT_RG8)
+    surface=field(root,"roughness.rgba",512,Image.FORMAT_RGBA8)
+    var world:=WorldEnvironment.new()
+    sky.shader=SKY
+    sky.set_shader_parameter("climate",weather_map)
+    environment.sky=Sky.new()
+    environment.sky.sky_material=sky
+    environment.sky.radiance_size=Sky.RADIANCE_SIZE_128
+    environment.sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
+    environment.background_mode=Environment.BG_SKY
+    environment.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
+    environment.ambient_light_energy=.947
+    environment.reflected_light_source=Environment.REFLECTION_SOURCE_SKY
+    environment.tonemap_mode=Environment.TONE_MAPPER_ACES
+    environment.tonemap_exposure=.956
+    environment.tonemap_white=4.2
+    environment.ssao_enabled=fidelity>0
+    environment.ssao_radius=1.17
+    environment.ssao_intensity=1.48
+    environment.ssao_light_affect=.32
+    environment.ssao_detail=1.3
+    environment.glow_enabled=fidelity>=1
+    environment.glow_intensity=.387
+    environment.glow_bloom=.024
+    environment.glow_hdr_threshold=1.34
+    environment.volumetric_fog_enabled=fidelity>=2
+    environment.volumetric_fog_density=.000017
+    environment.volumetric_fog_length=1850.
+    environment.volumetric_fog_detail_spread=3.4
+    environment.volumetric_fog_albedo=Color("d9e6ef")
+    environment.volumetric_fog_anisotropy=.568
+    environment.volumetric_fog_temporal_reprojection_enabled=true
+    environment.volumetric_fog_temporal_reprojection_amount=.817
+    world.environment=environment
+    add_child(world)
+    sun.name="Sun"
+    sun.shadow_enabled=true
+    sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+    sun.directional_shadow_max_distance=3350. if fidelity>0 else 980.
+    sun.directional_shadow_split_1=.014
+    sun.directional_shadow_split_2=.087
+    sun.directional_shadow_split_3=.372
+    sun.directional_shadow_blend_splits=true
+    sun.shadow_bias=.021
+    sun.shadow_normal_bias=1.18
+    sun.light_angular_distance=.328 if fidelity>=2 else 0.
+    sun.light_cull_mask=0xfffff & ~4
+    add_child(sun)
+    var quad:=QuadMesh.new()
+    quad.size=Vector2(2.,2.)
+    quad.flip_faces=true
+    shell.mesh=quad
+    shell.name="Cumulus"
+    shell.extra_cull_margin=16384.
+    shell.ignore_occlusion_culling=true
+    shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    cloud.shader=CLOUDS
+    cloud.set_shader_parameter("volume",volume)
+    cloud.set_shader_parameter("jitter_map",surface)
+    cloud.set_shader_parameter("climate",weather_map)
+    cloud.set_shader_parameter("ray_steps",[19,39,65,83][fidelity])
+    cloud.set_shader_parameter("scatter_steps",[2,3,5,6][fidelity])
+    cloud.set_shader_parameter("max_range",[35700.,54400.,68800.,81600.][fidelity])
+    cloud.set_shader_parameter("quality",float(fidelity))
+    cloud.render_priority=-77
+    shell.material_override=cloud
+    add_child(shell)
+    return true
+
+func setup(config:Dictionary) -> void:
+    preset=clampi(int(config.get("weather",1)),0,3)
+    base_height=[7020.,3280.,1150.,626.][preset]
+    top_height=[7830.,4860.,2600.,3350.][preset]
+    weather_cover=[0.,.462,.935,1.][preset]
+    hour=float(config.get("hour",16.5))
+    cloud.set_shader_parameter("cloud_floor",base_height)
+    cloud.set_shader_parameter("cloud_top",top_height)
+    cloud.set_shader_parameter("cloud_cover",weather_cover)
+    cloud.set_shader_parameter("humidity",[.4,.968,1.31,1.68][preset])
+    shell.visible=preset!=0
+    last_reflection=-99.
+
+func sync(geo:GEO,time:float) -> void:
+    frame_id+=1
+    current_hour=fposmod(hour+time/3600.,24.)
+    var angle:=deg_to_rad((current_hour-12.)*15.+geo.lon-120.)
+    var latitude:=deg_to_rad(geo.lat)
+    var declination:=deg_to_rad(12.)
+    var sy:=sin(latitude)*sin(declination)+cos(latitude)*cos(declination)*cos(angle)
+    var x:=-cos(declination)*sin(angle)
+    var z:=sin(latitude)*cos(declination)*cos(angle)-cos(latitude)*sin(declination)
+    var sun_dir:=Vector3(x,sy,z).normalized()
+    day=smoothstep(-.136,.066,sy)
+    dusk=day*(1.-smoothstep(.01,.358,sy))
+    var muted:=smoothstep(.588,1.,weather_cover)
+    var sun_ink:=Vector3(1.,.948,.883).lerp(Vector3(1.,.392,.143),dusk)
+    var horizon:=Vector3(.567,.704,.831).lerp(Vector3(.56,.31,.195),dusk*.804)
+    horizon=horizon.lerp(Vector3(.326,.391,.461),muted*.73)
+    horizon=Vector3(.006,.011,.026).lerp(horizon,day)
+    var blue:=Vector3(.054,.183,.41).lerp(Vector3(.083,.125,.21),dusk).lerp(Vector3(.18,.269,.367),muted)
+    blue=Vector3(.001,.003,.011).lerp(blue,day)
+    var sunlight:=sun_dir if sy>.0 else -sun_dir
+    sun.basis=Basis.looking_at(-sunlight,Vector3.UP)
+    sun.light_color=Color(sun_ink.x,sun_ink.y,sun_ink.z).linear_to_srgb() if sy>0. else Color("90b7ff")
+    sun.light_energy=(1.582*smoothstep(-.02,.152,sy)*(1.-.81*muted)) if sy>0. else .028
+    var wind_uv:=geo.phase(65536.)/65536.+time/65536.*Vector2(-6.-preset*1.4,2.85+preset*1.73)
+    # Sky lighting updates at a lower rate. Do not invalidate the environment
+    # radiance map for every metre travelled by the aircraft.
+    if absf(time-last_reflection)>1.61:
+        last_reflection=time
+        sky.set_shader_parameter("sun_dir",sun_dir)
+        sky.set_shader_parameter("sun_color",sun_ink)
+        sky.set_shader_parameter("zenith",blue)
+        sky.set_shader_parameter("horizon",horizon)
+        sky.set_shader_parameter("altitude",geo.alt)
+        sky.set_shader_parameter("daylight",day)
+        sky.set_shader_parameter("dusk",dusk)
+        sky.set_shader_parameter("origin_uv",wind_uv)
+        sky.set_shader_parameter("overcast",muted)
+    var attenuation:float=[.0000178,.000025,.000054,.000095][preset]
+    environment.volumetric_fog_density=attenuation*.59*exp(-maxf(0.,geo.alt)/5400.)
+    cloud.set_shader_parameter("altitude",geo.alt)
+    cloud.set_shader_parameter("clock_s",time)
+    cloud.set_shader_parameter("sunlight",sun_dir)
+    cloud.set_shader_parameter("sun_color",sun_ink)
+    cloud.set_shader_parameter("weather_uv",wind_uv)
+    cloud.set_shader_parameter("daylight",day)
+    cloud.set_shader_parameter("extinction",attenuation)
+    cloud.set_shader_parameter("haze",horizon)
+    cloud.set_shader_parameter("jitter_frame",fmod(frame_id*.618034,1.) if fidelity>0 else .355)
+    parameters={"sunlight":sun_dir,"haze":horizon,"cloud_cover":weather_cover,
+        "cloud_floor":base_height,"weather_uv":wind_uv,"night":1.-day,"extinction":attenuation}

@@ -197,7 +197,7 @@ json view(World& w,int id,bool director,int since) {
         peers.push_back(std::move(entry));
     }
     for(const auto& part:w.debris)if(can_see(part.pos)){
-        debris.push_back({{"serial",part.serial},{"mass",rounded(part.mass,10.)},{"half",vector(part.half)},{"owner",part.owner},{"part",part.part},{"position",location(part.pos)},
+        debris.push_back({{"serial",part.serial},{"pivot",vector(part.source_center)},{"mass",rounded(part.mass,10.)},{"half",vector(part.half)},{"owner",part.owner},{"part",part.part},{"position",location(part.pos)},
                           {"angles",vector(part.attitude)},{"velocity",vector(part.vel)},{"age",rounded(part.age)}});
     }
     for(const auto& o:w.objects)if(can_see(o.pos))

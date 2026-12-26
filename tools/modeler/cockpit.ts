@@ -1,0 +1,618 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import * as T from "three";
+import {batch,box,bulb,canvas,clamp,color,disc,group,line,mesh,quad,randomSource,
+        rect,ring,rod,texture,unlit,type Paint,type V} from "./geometry";
+import type {PlayerId} from "./livery";
+import {Instruments3D,text} from "./instruments";
+import {Sight} from "./sight";
+import type {Instruments} from "./state";
+
+type Indicator=(s:Instruments)=>boolean;
+type FrameUpdate=(s:Instruments)=>void;
+const signs=[-1,1];
+
+class Trim {
+  readonly shell:T.MeshStandardMaterial;
+  readonly rubber=color("#191b1b",.914,.031);
+  readonly panel=color("#303336",.772,.14);
+  readonly black=color("#101419",.77,.096);
+  readonly ink=color("#e1e4d9",.534,.07);
+  readonly alloy=color("#939789",.454,.664);
+  readonly steel=color("#6e777a",.375,.672);
+  readonly blue=color("#446577",.816,.173);
+  readonly leather=color("#463e32",.898,.04);
+  readonly red=color("#c0351b",.52,.2);
+  readonly orange=color("#de702a",.563,.07);
+  readonly yellow=color("#efad2c",.532,.16);
+  readonly stripes:T.MeshStandardMaterial;
+  readonly cable=color("#2d2b29",.651,.276);
+  readonly knob=color("#46494b",.6,.276);
+  readonly words:T.MeshBasicMaterial;
+  private readonly plates=canvas(2048,1024);
+  private next=0;
+  private readonly slots=new Map<string,number>();
+
+  constructor(readonly mig:boolean){
+    this.shell=color(mig?"#75868b":"#a8adb0",.524,.31);
+    const noise=canvas(512,512);
+    const bytes=noise.createImageData(512,512);
+    const rand=randomSource(4644);
+    for(let i=0;i<bytes.data.length;i+=4){
+      const grey=135+rand()*91;
+      bytes.data.set([grey,grey,grey,255],i);
+    }
+    noise.putImageData(bytes,0,0);
+    for (let i=0;i<380;++i) {
+      noise.strokeStyle="#efeaeb8a";
+      const a=rand()*512,b=rand()*512;
+      noise.beginPath();noise.moveTo(a,b);noise.lineTo(a-3+rand()*12,b-1+rand()*3);noise.stroke();
+    }
+    const grit=texture(noise);
+    grit.colorSpace=T.NoColorSpace;
+    for (const m of [this.shell,this.panel,this.black,this.rubber,this.knob,this.leather]){
+      m.bumpMap=grit;
+      m.bumpScale=m===this.leather?.004:.0014;
+      m.roughnessMap=grit;
+      m.userData.dynamic=true;
+    }
+    const strip=canvas(512,64);
+    strip.fillStyle="#efb125";strip.fillRect(0,0,512,64);
+    strip.fillStyle="#1f1b16";
+    for(let i=0;i<9;i++){
+      strip.beginPath();strip.moveTo(i*64-38,0);strip.lineTo(i*64-2,0);
+      strip.lineTo(i*64+34,64);strip.lineTo(i*64-2,64);strip.fill();
+    }
+    this.stripes=new T.MeshStandardMaterial({map:texture(strip),roughness:.7,metalness:.14});
+    this.words=new T.MeshBasicMaterial({map:texture(this.plates,8),toneMapped:false});
+    this.words.name="legend";
+  }
+
+  plate(parent:T.Group,str:string,pos:V,w:number,h:number,fg="#d9ddce",bg="#1b1f22") {
+    const key=str+fg+bg;
+    let slot=this.slots.get(key);
+    if(slot===undefined) {
+      slot=this.next++;
+      if(slot>=128) throw Error("Cockpit placard atlas full");
+      this.slots.set(key,slot);
+      const c=this.plates;
+      c.save();c.translate(slot%8*256,Math.floor(slot/8)*64);
+      c.fillStyle=bg; c.fillRect(0,0,256,64);
+      const size=Math.min(46, Math.round(380/Math.max(3,str.length)));
+      c.save();c.translate(128,32);
+      c.scale(Math.min(4*h/w,245/(.69*size*str.length)),1);
+      text(c,str,0,0,size,fg);c.restore();
+      c.restore();this.words.map!.needsUpdate=true;
+    }
+    const plane=rect(parent,this.words,pos,w,h);
+    const uv=plane.geometry.attributes.uv;
+    for(let i=0;i<4;++i){
+      uv.setXY(i,(slot%8+.007+uv.getX(i)*.986)/8,
+        1-(Math.floor(slot/8)+.973-.946*uv.getY(i))/16);
+    }
+    return plane;
+  }
+}
+
+function screw(g:T.Group,p:Trim,x:number,y:number,z:number,r=.0033) {
+  rod(g,p.steel,[x,y,z-.0025],[x,y,z],r*1.19,r,8);
+  box(g,p.black,[x,y,z+.0003],[r*1.6,r*.294,.0007]).rotation.z=x*70.37-y*89.2;
+}
+
+function moduleBox(g:T.Group,p:Trim,x:number,y:number,z:number,w:number,h:number,m:Paint=p.panel) {
+  box(g,p.black,[x,y,z-.009],[w+.003,h+.003,.013],.003);
+  box(g,m,[x,y,z-.004],[w,h,.008],.0023);
+  for(const a of signs)for(const b of signs)screw(g,p,x+a*(w*.5-.006),y+b*(h*.5-.006),z+.0019,.0029);
+}
+
+function knob(g:T.Group,p:Trim,x:number,y:number,z:number,r=.011,light=false) {
+  const m=light?p.ink:p.knob;
+  rod(g,p.black,[x,y,z],[x,y,z+.004],r*1.21,r*1.21,16);
+  rod(g,p.steel,[x,y,z+.004],[x,y,z+.01],r*1.053,r*.898,12);
+  rod(g,m,[x,y,z+.009],[x,y,z+.024],r,r*.98,14);
+  rod(g,light?p.ink:p.panel,[x,y,z+.024],[x,y,z+.0257],r*.91,r*.783,16);
+  const rot=x*318.1+y*83.39;
+  box(g,light?p.black:p.ink,[x-r*.439*Math.sin(rot),y+r*.439*Math.cos(rot),z+.026],
+    [.0017,r*.932,.0009]).rotation.z=rot;
+}
+
+function toggle(g:T.Group,p:Trim,x:number,y:number,z:number,reversed=false,guard=false) {
+  rod(g,p.black,[x,y,z],[x,y,z+.003],.008,.008,10);
+  rod(g,p.alloy,[x,y,z+.003],[x,y,z+.006],.0061,.0054,6);
+  rod(g,p.steel,[x,y,z+.006],[x,y+(reversed?-.009:.009),z+.023],.0018,.0031,7);
+  bulb(g,p.alloy,[x,y+(reversed?-.009:.009),z+.023],[.0035,.0042,.0041],7);
+  if (guard) {
+    box(g,p.red,[x,y+.012,z+.014],[.016,.007,.033],.002);
+    box(g,p.red,[x,y+.004,z+.029],[.017,.017,.006],.001);
+  }
+}
+
+function keypad(g:T.Group,p:Trim,x:number,y:number,z:number) {
+  const cols=p.mig?4:5,dx=p.mig?.017:.022;
+  const w=p.mig?.178:.153;
+  moduleBox(g,p,x,y,z,w,.135,p.black);
+  const names=["1","2","3","A","4","5","6","B","7","8","9","C","CLR","0","ENT","D"];
+  for(let j=0;j<4;++j) for(let i=0;i<cols;++i){
+    const u=x+(i-1.5)*dx-(p.mig?.045:.016)+(i===4?.008:0);
+    const v=y+.043-j*.022;
+    box(g,p.knob,[u,v,z+.006],[dx*.835,.018,.011],.0025);
+    const str=i===4?["COM","IFF","NAV","RTN"][j]:names[j*4+i];
+    p.plate(g,str,[u,v,z+.0117],str.length===1?.012:.014,.012);
+  }
+  if(p.mig){
+    for(let i=0;i<4;++i){
+      const v=y+.043-i*.022;
+      box(g,p.black,[x+.037,v,z+.004],[.076,.02,.01]);
+      p.plate(g,["КАНАЛ","МАРШР","ВОЗВР","ПОСАД"][i],[x+.037,v,z+.0095],.068,.016,"#bb8f62","#281d17");
+    }
+  }
+  knob(g,p,x-.048,y-.047,z,.009,!p.mig);
+  knob(g,p,x+.048,y-.047,z,.008);
+  p.plate(g,p.mig?"ЯРК  •  СЕТКА":"BRT    SYM",[x,y-.045,z+.002],.065,.017);
+}
+
+function display(g:T.Group,p:Trim,d:Instruments3D,x:number,y:number,w:number,nav=false){
+  d.scope(x,y,w,.007,nav);
+  const r=w*.5+.015;
+  if(!p.mig) {
+    for (const side of signs)for(let i=-2;i<=2;++i){
+      const a=i*w*.18;
+      for(const [xx,yy] of [[a,r*side],[r*side,a]]) {
+        box(g,p.black,[x+xx,y+yy,.062],[.015,.014,.012],.002);
+        box(g,p.ink,[x+xx,y+yy,.069],[.009,.009,.005],.0012);
+      }
+    }
+    for(const side of signs)knob(g,p,x+r*side,y-r,.048,.006);
+  } else {
+    knob(g,p,x,y-w*.5-.018,.038,.009);
+    toggle(g,p,x+w*.3,y-w*.5-.018,.034);
+    p.plate(g,"ЯРК",[x-w*.22,y-w*.5-.018,.048],.029,.011);
+  }
+}
+
+function wiring(root:T.Group,p:Trim,side:number){
+  for(let i=0;i<3;++i) {
+    const offset=.013*i;
+    line(root,i===0?p.rubber:i===1?p.cable:p.knob,[
+      [side*(.19+offset),-.127,-.724],[side*(.243+offset),-.161,-.759],
+      [side*(.335+offset),-.227,-.691],[side*(.352+offset),-.311,-.588],
+      [side*(.347+offset),-.383,-.561],[side*(.33+offset),-.466,-.572],
+    ],.0053,6,4);
+  }
+  for(const [w,y,z] of [[.22,-.136,-.736],[.282,-.18,-.718],[.36,-.298,-.589]] as V[]){
+    box(root,p.steel,[w*side,y,z],[.048,.012,.017],.004).rotation.z=side*-.374;
+  }
+}
+
+// The eyebrow and forward windscreen surround are physical extrusions. Their
+// positions are relative to the eye; the cockpit camera may pan independently.
+function windshield(root:T.Group,p:Trim) {
+  const frame=group(root,"windscreen bow");
+  const r=p.mig?.398:.427, a=p.mig?.315:.279, z=p.mig?-.694:-.652;
+  const path:V[]=[];
+  for(let j=0;j<=54;++j){
+    const t=-1.695+j/54*3.39;
+    path.push([r*Math.sin(t),-.142+a*Math.cos(t),z+.11*(1-Math.cos(t))]);
+  }
+  line(frame,p.shell,path,.034,10,1);
+  line(frame,p.rubber,path.map(([x,y,z])=>[x*.99,y-.009,z+.022]),.025,8,1);
+  line(frame,p.black,path.map(([x,y,z])=>[x*.954,y-.021,z+.013]),.012,8,1);
+  line(frame,p.steel,path.map(([x,y,z])=>[x*1.037,y+.009,z+.029]),.004,6,1);
+  for (let i=1;i<path.length-1;i+=2){
+    const [x,y,b]=path[i];
+    screw(frame,p,x,y,b+.048,.0048);
+  }
+  for(const s of signs) {
+    const j=s<0?0:path.length-1;
+    const foot:V=[.428*s,-.407,-.42];
+    rod(frame,p.shell,path[j],foot,.035,.057);
+    const [x,y,k]=path[j];
+    bulb(frame,p.shell,[x,y,k],[.036,.044,.036],12);
+    rod(frame,p.rubber,[x,y,k+.025],[foot[0],foot[1],foot[2]+.033],.026);
+    bulb(frame,p.rubber,[x,y,k+.024],[.026,.026,.027],12);
+    for(let n=0;n<6;n++) {
+      const u=.13+n*.146;
+      screw(frame,p,x+(foot[0]-x)*u,y+(foot[1]-y)*u,k+(foot[2]-k)*u+.053,.004);
+    }
+    const rail=group(root,"canopy rail");
+    box(rail,p.shell,[s*.427,-.338,.015],[.085,.095,1.421],.018);
+    rod(rail,p.black,[s*.394,-.293,-.579],[s*.394,-.286,.645],.014);
+    box(rail,p.panel,[s*.427,-.385,-.018],[.06,.116,1.267],.01);
+    rod(rail,p.steel,[s*.448,-.279,-.564],[s*.448,-.274,.696],.008);
+    for (let j=0;j<13;++j){
+      const q=-.478+j*.089;
+      rod(rail,p.alloy,[.413*s,-.295,q],[.413*s,-.286,q],.006,.006,6);
+    }
+    // Locking lever, rotating joint and anti-slip ridges.
+    rod(rail,p.steel,[s*.393,-.357,-.271],[s*.349,-.357,-.271],.021);
+    rod(rail,p.red,[s*.336,-.356,-.282],[s*.338,-.327,-.154],.013,.018);
+    for(let k=0;k<6;++k) ring(rail,p.rubber,[s*.338,-.338+.002*k,-.218+k*.009],.017,.0016,10);
+    box(rail,p.yellow,[s*.393,-.357,-.425],[.017,.032,.074],.004);
+    // Flexible gasket along the forward lower edge of the windshield.
+    line(frame,p.black,[[s*.44,-.306,-.46],[s*.377,-.26,-.664],[s*.299,-.226,-.93],
+                        [s*.13,-.208,-1.259],[0,-.197,-1.379]],.017,7,5);
+    line(frame,p.shell,[[s*.44,-.305,-.48],[s*.396,-.27,-.699],[s*.295,-.235,-.955],
+                        [s*.13,-.219,-1.259],[0,-.207,-1.379]],.02,7,5);
+    const brow:V[]=[[0,-.176,-.713],[s*.173,-.173,-.709],[s*.286,-.189,-.705],
+                    [s*.364,-.24,-.68],[s*.41,-.321,-.626]];
+    line(root,p.rubber,brow,.013,9,6);
+    for(let k=0;k<brow.length-1;++k){
+      const a=brow[k],b=brow[k+1];
+      const deeper=(v:V):V=>[v[0]*.731,v[1]-.014,v[2]-.535];
+      quad(root,p.panel,[a,b,deeper(b),deeper(a)]);
+      quad(root,p.black,[a,b,[b[0],-.393,-.731],[a[0],-.393,-.731]]);
+    }
+    if(p.mig)wiring(root,p,s);
+    const hood=group(root,"dash cover",[s*.231,-.186,-.788]);
+    hood.rotation.z=-s*.17;
+    box(hood,p.black,[0,0,0],[.207,.021,.215],.008);
+    for(let j=0;j<9;++j)box(hood,p.panel,[j*.012-.048,.012,0],[.006,.007,.071]);
+  }
+  quad(root,p.panel,[[-.29,-.26,-1.027],[.29,-.26,-1.027],[.162,-.205,-1.351],[-.162,-.205,-1.351]]);
+  for(const sign of signs) {
+    quad(root,p.black,[[0,-.191,-1.328],[sign*.177,-.201,-1.204],
+                        [sign*.314,-.204,-.69],[0,-.192,-.677]]);
+  }
+  // Thin windscreen tint and additive highlights confined to its edges.
+  const glazing=new T.MeshStandardMaterial({color:"#809ead",transparent:true,opacity:.037,
+    roughness:.163,metalness:.55,depthWrite:false,side:T.DoubleSide});
+  for (let i=0;i<path.length-1;++i){
+    const x=(v:V):V=>[v[0]*.28,-.203,-1.292+Math.abs(v[0])*.246];
+    quad(frame,glazing,[path[i],path[i+1],x(path[i+1]),x(path[i])]);
+  }
+}
+
+function leftConsole(parent:T.Group,p:Trim,side:number,updates:FrameUpdate[]) {
+  const g=group(parent,side<0?"throttle console":"systems console",[side*.354,-.603,-.089]);
+  g.rotation.x=-Math.PI/2+.174;
+  g.rotation.y=-side*.196;
+  box(g,p.shell,[0,0,-.054],[.229,.947,.1],.028);
+  const labels=p.mig?
+    (side<0?["ШАССИ","ЗАПУСК","ДВИГАТЕЛЬ","СВЯЗЬ","КРЫЛО"]:["СВЕТ","СЕТЬ","РАДИО","КАБИНА","НАВИГ"]):
+    (side<0?["FLAPS","ENGINE","THROTTLE","FUEL","TRIM"]:["LIGHTS","POWER","RADIO","OXYGEN","INS"]);
+  for(let n=0;n<5;n++) {
+    const y=.347-n*.17;
+    moduleBox(g,p,0,y,0,.206,.161,n%3===0?p.panel:p.black);
+    p.plate(g,labels[n],[0,y+.058,.001],.087,.019);
+    if (n===2 && side<0) {
+      for (let i=0;i<(p.mig?2:1);++i){
+        const x=p.mig?-.023+i*.046:0;
+        box(g,p.rubber,[x,y-.01,.004],[.028,.124,.008],.004);
+        const lever=group(g,"throttle lever",[x,y,-.018]);
+        rod(lever,p.black,[0,0,0],[0,0,.123],.012);
+        box(lever,p.knob,[0,0,.14],[p.mig?.043:.103,.067,.068],.022);
+        rod(lever,p.rubber,[-.016,0,.139],[.019,0,.139],.026);
+        bulb(lever,p.red,[.023,-.015,.151],[.009,.011,.013]);
+        updates.push(s=>{lever.rotation.x=.454-s.throttle*.93;});
+      }
+      for(let k=0;k<10;k++)box(g,p.ink,[-.06,y-.07+k*.012,.002],[k%3===0?.021:.012,.001,.001]);
+    } else {
+      for (let k=-2;k<=2;k++){
+        const x=k*.0356;
+        toggle(g,p,x,y+.015,.002,(n+k)%3===0,n===1 && k===-2);
+        if(k%2)knob(g,p,x,y-.044,.002,.0111,n===2);
+        else p.plate(g,(p.mig?["ВКЛ","ОТКЛ","РЕЗ"]:["ON","OFF","AUX"])[1+k/2],
+          [x,y-.038,.001],.032,.012);
+      }
+    }
+  }
+  if(side>0){
+    const hose:V[]=[[.076,.353,.014],[.083,.293,.076],[.04,.21,.064],[.022,.136,.053],
+                    [.059,.008,.088],[.031,-.187,.106],[-.118,-.264,.073]];
+    line(g,p.leather,hose,.021,9,5);
+    const spline=new T.CatmullRomCurve3(hose.map(v=>new T.Vector3(...v)));
+    for(let i=0;i<37;i++){
+      const t=(i+.5)/37;
+      const band=ring(g,p.cable,spline.getPointAt(t).toArray() as V,.0212,.0028,10);
+      band.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),spline.getTangentAt(t));
+    }
+  }
+}
+
+function controlStick(root:T.Group,p:Trim,updates:FrameUpdate[]) {
+  const base=group(root,"flight stick pedestal",[0,-.79,-.273]);
+  box(base,p.black,[0,-.129,0],[.251,.214,.253],.024);
+  for(let j=0;j<6;++j)ring(base,p.rubber,[0,-.032+.011*j,0],.073-.0074*j,.009,20).rotation.x=Math.PI/2;
+  const g=group(base,"stick pivot");
+  rod(g,p.steel,[0,0,0],[0,.159,-.029],.024,.017,14);
+  rod(g,p.panel,[0,.111,-.022],[0,.175,-.043],.025,.029);
+  line(g,p.rubber,[[0,.152,-.029],[.008,.207,-.054],[.009,.25,-.063],[.003,.295,-.057]],.027,12,7);
+  for(let i=0;i<8;i++){
+    ring(g,p.knob,[.008,.202+i*.008,-.054-i*.001],.027,.002,12).rotation.x=1.4;
+  }
+  box(g,p.black,[0,.293,-.048],[.089,.068,.073],.022);
+  box(g,p.panel,[0,.302,-.031],[.084,.061,.047],.019);
+  knob(g,p,.016,.311,-.009,.01);
+  rod(g,p.red,[-.021,.302,-.009],[-.021,.302,.003],.009);
+  rod(g,p.black,[-.018,.321,-.026],[-.018,.341,-.021],.009);
+  rod(g,p.ink,[-.018,.341,-.021],[-.018,.347,-.019],.01,.012);
+  box(g,p.red,[.013,.263,-.091],[.039,.036,.012],.004);
+  line(g,p.steel,[[-.025,.165,-.033],[-.037,.174,-.017],[-.038,.246,-.012],[-.028,.279,-.036]],.005);
+  updates.push(s=>{g.rotation.x=s.controls.pitch*.266;g.rotation.z=-s.controls.roll*.284;});
+  for (const side of signs) {
+    const lever=group(root,"rudder pedal",[side*.136,-.803,-.524]);
+    box(lever,p.shell,[0,0,0],[.139,.169,.067],.018);
+    for(let i=0;i<7;i++)box(lever,p.rubber,[0,-.057+i*.019,.036],[.116,.012,.007],.002);
+    rod(lever,p.steel,[-.082,-.083,0],[.082,-.083,0],.015);
+    updates.push(s=>{lever.position.z=-.524-.037*s.controls.yaw*side;lever.rotation.x=-.31*s.brake;});
+  }
+}
+
+function alertStrip(g:T.Group,p:Trim,updates:FrameUpdate[],x:number,y:number,z:number,w:number) {
+  const captions:[string,Indicator,string][]=[
+    [p.mig?"ПОЖАР":"FIRE",s=>s.engines.some(e=>e.fire>.05),"#ff371d"],
+    [p.mig?"ГИДР":"HYD",s=>Math.min(...s.pressure)<.37,"#ffac25"],
+    [p.mig?"ГЕН":"GEN",s=>!s.generator,"#ffb83b"],
+    [p.mig?"ТОПЛ":"FUEL",s=>s.lowFuel,"#f69a10"],
+    [p.mig?"ШАССИ":"GEAR",s=>s.controls.gear>.98,"#78ed78"],
+    [p.mig?"ЩИТОК":"FLAP",s=>s.controls.flap>.05,"#8bffac"],
+    [p.mig?"ТОРМ":"BRK",s=>s.parking||s.brake>.23,"#fc9c23"],
+    [p.mig?"УГОЛ":"AOA",s=>s.stalls||s.overload,"#ff4c16"],
+  ];
+  const c=canvas(512,118);
+  const plate=texture(c);plate.generateMipmaps=false;plate.minFilter=T.LinearFilter;
+  const mat=new T.MeshBasicMaterial({map:plate,toneMapped:false});
+  mat.name="alerts";
+  const h=w*118/512;
+  box(g,p.black,[x,y,z],[w+.009,h+.01,.01],.004);
+  rect(g,mat,[x,y,z+.0051],w,h);
+  let last=-1;
+  updates.push(s=>{
+    const mask=captions.reduce((v,item,i)=>v|(s.powered&&item[1](s)?1<<i:0),0);
+    if(mask===last)return;
+    last=mask;
+    c.fillStyle="#080907";c.fillRect(0,0,512,118);
+    captions.forEach(([str,,ink],i)=>{
+      const x=i%4*128, y=Math.floor(i/4)*59, on=mask&(1<<i);
+      c.fillStyle=on?ink:"#282824"; c.fillRect(x+4,y+3,120,52);
+      text(c,str,x+64,y+30,27,on?"#161809":"#584f41");
+      c.fillStyle="#ffffff15";c.fillRect(x+4,y+3,120,20);
+    });
+    plate.needsUpdate=true;
+  });
+}
+
+function readout(g:T.Group,p:Trim,updates:FrameUpdate[],x:number,y:number,z:number,mig:boolean) {
+  const c=canvas(288,256),map=texture(c);
+  map.generateMipmaps=false;map.minFilter=T.LinearFilter;
+  const w=mig?.117:.101,h=w*.89;
+  box(g,p.black,[x,y,z],[w+.011,h+.011,.02],.005);
+  const digits=new T.MeshBasicMaterial({map,toneMapped:false});
+  digits.name="powerplant";
+  rect(g,digits,[x,y,z+.0104],w,h);
+  let t=-1;
+  updates.push(s=>{
+    if (s.time>=t && s.time-t<.133 && s.time>0)return;
+    t=s.time;
+    c.fillStyle="#0c1011";c.fillRect(0,0,288,256);
+    if(s.powered){
+      const a=s.engines[0], b=s.engines[1];
+      const values=mig?[
+        ["ОБ",a.n2,b.n2],["Т °",a.egt,b.egt],["ГД",s.pressure[0]*210,s.pressure[1]*210],
+        ["КГ",s.fuel,-1],["В",s.volts,-1]] as const : [
+        ["RPM",a.n2,-1],["EGT",a.egt,-1],["FF",a.flow*2.205,-1],["OIL",a.oil,-1],
+        ["FUEL",s.fuel*2.20462,-1]] as const;
+      values.forEach(([label,n,n2],i)=>{
+        const row=18+51*i;
+        c.fillStyle="#131c1c";c.fillRect(1,row-15,286,36);
+        text(c,label,8,row+2,22,"#d6dfd5","left");
+        text(c,Math.round(n).toString(),n2<0?267:167,row+2,28,"#f68f44","right");
+        if(n2>=0)text(c,Math.round(n2).toString(),275,row+2,28,"#f68f44","right");
+        c.fillStyle="#96d783";c.fillRect(4,row+24,275*clamp(n/[100,900,mig?210:8500,mig?3400:80,mig?28:4530][i]),5);
+      });
+    }
+    map.needsUpdate=true;
+  });
+}
+
+function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
+  const panel=group(root,"instrument cluster",[0,-.394,-.667]);
+  panel.rotation.x=-.144;
+  const d=new Instruments3D(panel,p.mig);
+  const shape=new T.Shape();
+  shape.moveTo(-.421,-.235);shape.lineTo(-.421,.041);
+  shape.quadraticCurveTo(-.412,.123,-.345,.147);
+  shape.quadraticCurveTo(-.23,.217,-.138,.204);
+  shape.lineTo(.141,.204);
+  shape.quadraticCurveTo(.284,.213,.352,.144);
+  shape.quadraticCurveTo(.422,.122,.422,.036);
+  shape.lineTo(.422,-.235);shape.lineTo(.239,-.235);
+  shape.quadraticCurveTo(.215,-.11,.101,-.201);shape.lineTo(.086,-.32);
+  shape.lineTo(-.086,-.32);shape.lineTo(-.101,-.201);shape.quadraticCurveTo(-.215,-.11,-.239,-.235);shape.closePath();
+  const base=new T.ExtrudeGeometry(shape,{depth:.024,bevelEnabled:true,bevelSegments:2,bevelThickness:.003,
+    bevelSize:.0035,curveSegments:12,steps:1});
+  // A fitted paint and occlusion atlas. Project the same panel definition
+  // used by the instruments so a moved bezel carries its own contact shadow.
+  const coating=canvas(1536,1024);
+  const sx=1536/.912, sy=1024/.61;
+  const col=p.mig?"#748288":"#8e969b";
+  coating.fillStyle=col;coating.fillRect(0,0,1536,1024);
+  const random=randomSource(219);
+  coating.save();
+  coating.translate(768,404);coating.scale(sx,-sy);
+  const recess=(x:number,y:number,w:number,h:number)=>{
+    coating.save();
+    coating.shadowColor="#02070bb8";coating.shadowBlur=19;coating.shadowOffsetY=11;
+    coating.fillStyle="#222829";coating.beginPath();coating.roundRect(x-w/2,y-h/2,w,h,.006);coating.fill();
+    coating.restore();
+  };
+  const seam=(x:number,y:number,z:number,t:number)=>{
+    coating.lineWidth=.0015;coating.strokeStyle="#17222b92";
+    coating.beginPath();coating.moveTo(x,y);coating.lineTo(z,t);coating.stroke();
+    coating.lineWidth=.0008;coating.strokeStyle="#c7cecf99";
+    coating.beginPath();coating.moveTo(x+.001,y-.001);coating.lineTo(z+.001,t-.001);coating.stroke();
+  };
+  for(const sign of signs) {
+    seam(sign*.082,-.315,sign*.082,-.014);
+    seam(sign*.303,-.15,sign*.303,.181);
+    seam(sign*.407,-.149,sign*.094,-.149);
+    seam(sign*.084,-.189,sign*.084,-.318);
+    seam(sign*.409,-.1,sign*.334,-.1);
+    if(!p.mig) recess(sign*.184,.085,.173,.172);
+  }
+  if(p.mig)recess(.205,.074,.193,.195);
+  const shadow=coating.createLinearGradient(0,.24,0,-.24);
+  shadow.addColorStop(0,"#020511e0");shadow.addColorStop(.36,"#050d1c31");
+  shadow.addColorStop(.62,"#050d1c06");shadow.addColorStop(1,"#02040e8e");
+  coating.fillStyle=shadow;coating.fillRect(-.5,-.389,1,.714);
+  const baseUV=base.attributes.uv;
+  for(let i=0;i<baseUV.count;++i){
+    baseUV.setXY(i,.5+base.attributes.position.getX(i)/.912,
+      1-404/1024+base.attributes.position.getY(i)/.61);
+  }
+  const casing=new T.MeshStandardMaterial({map:texture(coating),roughness:.53,metalness:.28,
+    bumpMap:p.shell.bumpMap,bumpScale:.001,side:T.DoubleSide});
+  mesh(panel,base,casing,[0,0,-.032]);
+  for(const side of signs) {
+    for(let i=0;i<5;++i) screw(panel,p,side*.405,.047-.052*i,-.002,.004);
+    const support=group(panel,"support rail",[side*.415,-.179,-.044]);
+    box(support,p.shell,[0,0,0],[.027,.308,.067],.007);
+    for(let k=0;k<8;++k) screw(support,p,0,k*.035-.12,.037,.005);
+  }
+  const dial=(name:string,x:number,y:number,r=.031,z=.005)=>{
+    recess(x,y,r*2.29,r*2.29);
+    d.dial(name,x,y,r,z);
+  };
+  if(!p.mig) {
+    display(panel,p,d,-.184,.085,.128,true);
+    display(panel,p,d,.184,.085,.128);
+    keypad(panel,p,0,.143,.083);
+    box(panel,p.black,[0,.141,.026],[.149,.148,.091],.011);
+    dial("adi",0,.006,.046);
+    dial("hsi",0,-.112,.044);
+    dial("ias",-.224,-.059,.035);
+    dial("alt",-.132,-.059,.034);
+    dial("vsi",-.317,-.059,.031);
+    dial("aoa",-.323,.036,.03);
+    dial("g",-.304,.111,.019);
+    dial("radalt",.131,-.056,.036);
+    dial("hyd0",.353,-.043,.027);
+    dial("volts",.344,.033,.022);
+    dial("oil0",.334,.1,.02);
+    readout(panel,p,updates,.243,-.077,.011,false);
+    alertStrip(panel,p,updates,.344,-.136,.014,.104);
+    for(const side of signs) {
+      if(side>0) continue;
+      box(panel,p.black,[side*.309,-.128,.007],[.058,.031,.014],.003);
+      for(let i=0;i<3;++i)rod(panel,p.steel,[side*.309+(i-1)*.017,-.128,.014],
+        [side*.309+(i-1)*.017,-.128,.018],.0054);
+    }
+    box(panel,p.yellow,[-.123,-.146,.04],[.048,.046,.025],.005);
+    p.plate(panel,"PULL",[-.123,-.146,.053],.04,.013,"#101415","#f2b323");
+  } else {
+    display(panel,p,d,.205,.074,.152);
+    box(panel,p.black,[0,.143,.017],[.228,.142,.097],.009);
+    keypad(panel,p,0,.144,.079);
+    dial("adi",-.046,.004,.047);
+    dial("hsi",-.043,-.111,.045);
+    dial("ias",-.162,.051,.041);
+    dial("alt",-.161,-.06,.039);
+    dial("vsi",.068,-.042,.036);
+    dial("aoa",-.269,.068,.037);
+    dial("radalt",-.262,-.041,.035);
+    dial("mach",-.339,-.036,.026);
+    dial("clock",-.341,.051,.024);
+    dial("g",-.219,.148,.023);
+    dial("rpm0",.176,-.077,.032);
+    dial("rpm1",.263,-.077,.032);
+    dial("fuel",.358,-.065,.032);
+    dial("hyd0",.353,.025,.025);
+    dial("hyd1",.34,.102,.021);
+    dial("egt0",.175,-.16,.03);
+    dial("egt1",.263,-.16,.03);
+    readout(panel,p,updates,.069,-.146,.012,true);
+    alertStrip(panel,p,updates,-.214,-.132,.017,.157);
+    for(const side of signs) {
+      const post=group(panel,"hood wiring");
+      line(post,p.rubber,[[side*.086,.195,.073],[side*.109,.175,.064],[side*.113,.106,.066],
+                          [side*.094,.056,.066],[side*.097,.047,-.019]],.0055,7,6);
+      rod(post,p.red,[side*.102,.102,.071],[side*.102,.102,.121],.007);
+    }
+  }
+  for(const side of signs){
+    const x=side*.248;
+    if(!p.mig || side<0){
+      moduleBox(panel,p,x,-.193,.012,.238,.073);
+      p.plate(panel,p.mig?"УПРАВЛЕНИЕ":side<0?"CAUTION   •   RESET":"DISPLAY   CONTROL",
+              [x,-.169,.013],.126,.014);
+      for(let j=-2;j<=2;j++){
+        if(j===0)knob(panel,p,x,-.196,.016,.016,true);
+        else toggle(panel,p,x+.041*j,-.191,.016,j<0,side<0&&j===-2);
+      }
+    }
+    const pos:V=[.382*side,-.184,.026];
+    knob(panel,p,...pos,.019);
+  }
+  // Gear handle and translucent three-light subpanel.
+  const lever=group(panel,"undercarriage lever",[-.38,-.086,.024]);
+  rod(lever,p.alloy,[0,0,0],[0,-.039,.072],.006,.008);
+  rod(lever,p.rubber,[-.018,-.041,.078],[.018,-.041,.078],.019);
+  rod(lever,p.ink,[-.015,-.041,.078],[.015,-.041,.078],.02);
+  updates.push(s=>{lever.rotation.x=(s.controls.gear-1)*1.06;});
+  const lights=unlit("#0c291a");
+  lights.name="green lights";
+  for(const [x,y] of [[0,.013],[.012,-.011],[-.012,-.011]]){
+    const xx=-.377+x, yy=.015+y;
+    ring(panel,p.knob,[xx,yy,.022],.009,.002,16);
+    disc(panel,lights,[xx,yy,.0223],.0078,18);
+  }
+  updates.push(s=>lights.color.set(!s.powered || s.controls.gear<.02?"#11201a":
+    s.controls.gear>.985?"#32f371":"#fc751f"));
+  moduleBox(panel,p,0,-.222,.008,.125,.081,p.black);
+  for(const sign of signs){
+    toggle(panel,p,sign*.036,-.233,.01,sign>0);
+    p.plate(panel,p.mig?(sign<0?"ПИТ":"ОСВ"):(sign<0?"PWR":"BRT"),[sign*.036,-.204,.009],.041,.014);
+  }
+  knob(panel,p,0,-.226,.012,.014);
+  // Vertical rows of retaining screws and injector pin covers.
+  for(const side of signs) for(let i=0;i<3;++i){
+    screw(panel,p,side*.073,-.169-i*.054,.0001,.004);
+    screw(panel,p,side*.326,-.132+i*.093,.002);
+  }
+  coating.restore();
+  for(let i=0;i<1200;++i) {
+    coating.fillStyle=random()>.5?"#c1c3bd55":"#00000044";
+    coating.fillRect(random()*1536,random()*1024,.4+random()*1.9,.45+random()*.82);
+  }
+  casing.map!.needsUpdate=true;
+  return d;
+}
+
+export class Cockpit {
+  readonly root=new T.Group();
+  private readonly dials:Instruments3D;
+  private readonly sight:Sight;
+  private readonly moves:FrameUpdate[]=[];
+  private readonly trim:Trim;
+
+  constructor(readonly id:PlayerId){
+    const mig=id==="MiG-29A";
+    const p=this.trim=new Trim(mig);
+    const root=this.root;
+    root.name=id+" / flight deck";
+    windshield(root,p);
+    box(root,p.black,[0,-.679,-.757],[1.094,.694,.101]);
+    box(root,p.rubber,[0,-.927,-.179],[1.076,.073,1.639]);
+    box(root,p.black,[0,-.514,.477],[1.1,.825,.12]);
+    box(root,p.leather,[0,-.317,.303],[.465,.87,.174],.085);
+    for(const s of signs) {
+      leftConsole(root,p,s,this.moves);
+      box(root,p.panel,[s*.47,-.622,-.053],[.071,.595,1.19],.014);
+      // Two independent rescue handle grips with physical metal fittings.
+      const e=group(root,"seat release",[s*.233,-.714,-.141]);
+      rod(e,p.stripes,[0,0,0],[0,.019,.109],.014);
+      for(const z of [0,.12])box(e,p.red,[0,-.017,z],[.019,.104,.018],.007);
+    }
+    this.dials=mainPanel(root,p,this.moves);
+    this.sight=new Sight(root,mig);
+    controlStick(root,p,this.moves);
+    batch(root);
+    root.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=false;o.receiveShadow=false;}});
+  }
+
+  update(s:Instruments,ambient=1){
+    for (const fn of this.moves) fn(s);
+    this.dials.update(s,Math.max(s.powered?.58:0,ambient));
+    this.sight.update(s);
+    this.trim.words.color.setScalar(clamp(ambient+(s.powered?.13:0),.12,1.));
+  }
+}

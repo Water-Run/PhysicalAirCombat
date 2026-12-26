@@ -1,0 +1,22 @@
+{
+  "extract": "fujian-261225.osm.pbf",
+  "origin": [
+    26.057,
+    119.31
+  ],
+  "scale": [
+    100069.34970495092,
+    110788.86647768834
+  ],
+  "cell_m": 4,
+  "width_m": 32000,
+  "height_m": 24000,
+  "patch_m": 2000,
+  "stats": {
+    "buildings": 8681,
+    "tagged": 323,
+    "decks": 5029,
+    "piers": 10438,
+    "infill": 38564
+  }
+}

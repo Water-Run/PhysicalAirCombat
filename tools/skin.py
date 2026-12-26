@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Bake geometric ambient visibility and mesh LODs for the native renderer.
+
+Input is the offline modeler's local/bake folder. Output is a tightly packed
+little-endian staging file for res://bake.gd, never executed by the game.
+"""
+from pathlib import Path
+from time import perf_counter
+import argparse
+import json
+import numpy as np
+import meshoptimizer as meshopt
+from embreex.rtcore_scene import EmbreeScene
+from embreex.mesh_construction import TriangleMesh
+
+ROOT = Path(__file__).resolve().parents[1]
+BAKE = ROOT/"local/bake"
+
+
+def unit(x):
+    return x / np.maximum(np.linalg.norm(x, axis=1, keepdims=True), 1.e-10)
+
+
+def gather(meta, stream):
+    frames = []
+    offsets = [0]
+    triangles = []
+    xyz = []
+    normals = []
+    for node in meta["nodes"]:
+        if "mesh" not in node:
+            continue
+        vo, nv, io, ni = node["mesh"]
+        data = np.frombuffer(stream, '<f4', nv*11, vo).reshape(-1, 11)
+        # Keep distinct UV seams, normal discontinuities and paint boundaries.
+        compact = np.rint(data*1.e6).astype('<i4').view('V44').ravel()
+        _,keep,remap = np.unique(compact, return_index=True, return_inverse=True)
+        data = np.ascontiguousarray(data[keep])
+        idx = remap[np.frombuffer(stream, '<u4', ni, io)].reshape(-1, 3)
+        # Remove collapsed poles of surfaces of revolution.
+        valid = (idx[:, 0] != idx[:, 1]) & (idx[:, 1] != idx[:, 2]) & (idx[:, 0] != idx[:, 2])
+        idx = idx[valid]
+        ids = data[idx,:3]
+        good = np.linalg.norm(np.cross(ids[:,1]-ids[:,0], ids[:,2]-ids[:,0]),axis=1)>1.e-12
+        idx = idx[good]
+        if not len(idx):
+            del node["mesh"]
+            continue
+        mat = meta['materials'][node['mat']]
+        m = np.array(node['absolute'], np.float32).reshape(4,3)
+        p = data[:,:3] @ m[:3] + m[3]
+        n = unit(data[:,3:6] @ np.linalg.inv(m[:3]).T)
+        xyz.append(p)
+        normals.append(n)
+        if not mat['glass'] and mat["label"] not in ("legend","primary","powerplant","alerts"):
+            triangles.append(idx+offsets[-1])
+        frames.append((node,data,idx,offsets[-1]))
+        offsets.append(offsets[-1]+len(data))
+    return (frames, np.concatenate(xyz), np.concatenate(normals),
+            np.ascontiguousarray(np.concatenate(triangles), dtype=np.int32))
+
+
+def visibility(pos, normal, indices, rays, pit):
+    if not rays:
+        return np.ones(len(pos),dtype=np.float32)
+    scene = EmbreeScene()
+    geo = TriangleMesh(scene, np.ascontiguousarray(pos), indices)
+    assert geo is not None
+    # Small origin bias avoids self-hits. Cockpit fittings are millimetric,
+    # while the same bias in the exterior would mainly pick up surface noise.
+    epsilon, radius = (.00024,.062) if pit else (.0018,.38)
+    origin = np.ascontiguousarray(pos+normal*np.float32(epsilon),dtype=np.float32)
+    side = np.zeros_like(normal)
+    side[:,2]=1
+    side[np.abs(normal[:,2])>.91]=[0,1,0]
+    tangent = unit(np.cross(side,normal))
+    bitangent = np.cross(normal,tangent)
+    result = np.zeros(len(origin),dtype=np.float32)
+    # Fixed cosine-weighted quadrature keeps adjacent smooth normals coherent,
+    # including on mirrored surfaces and exact duplicate vertices.
+    for i in range(rays):
+        r=((i+.5)/rays)**.5
+        theta=(i+.5)*2.399963229728653
+        direction=(tangent*np.float32(np.cos(theta)*r) + bitangent*np.float32(np.sin(theta)*r) +
+                   normal*np.float32((1-r*r)**.5))
+        distance=scene.run(origin,np.ascontiguousarray(direction,dtype=np.float32),query="DISTANCE")
+        result += (1-np.minimum(distance/radius,1))**2
+    return np.clip(1.-result/rays,.095,1.)
+
+
+def optimize(index, count):
+    index = np.ascontiguousarray(index.reshape(-1),dtype=np.uint32)
+    out = np.empty_like(index)
+    meshopt.optimize_vertex_cache(out, index, vertex_count=count)
+    return out
+
+
+def bake(key, rays):
+    mark=perf_counter()
+    meta = json.loads((BAKE/f"{key}.json").read_text(encoding='utf-8'))
+    frames, p, n, triangles = gather(meta,(BAKE/f"{key}.bin").read_bytes())
+    pit = key.endswith(".pit")
+    samples=visibility(p,n,triangles,rays,pit)
+    total=[0,0,0]
+    with (BAKE/f"{key}.skin").open('wb') as out:
+        def emit(values,dtype='<f4'):
+            block=np.ascontiguousarray(values,dtype=dtype)
+            start=out.tell()
+            out.write(block.tobytes())
+            return [start,block.nbytes]
+        for node,verts,idx,start in frames:
+            # Godot front faces are clockwise. Three uses CCW.
+            idx=optimize(idx[:,[0,2,1]], len(verts))
+            base=np.ascontiguousarray(verts[:,:3])
+            normal=unit(verts[:,3:6])
+            # Transfer sRGB bytes through the normalized vertex colour stream.
+            # The material decodes RGB and uses alpha as geometric accessibility.
+            color=np.column_stack((np.clip(verts[:,8:11],0.,1.)**(1/2.2),samples[start:start+len(verts)]))
+            node["mesh"]=[emit(base),emit(normal),emit(verts[:,6:8]),emit(color),emit(idx,'<u4')]
+            node["lod"]=[]
+            total[0]+=len(idx)//3
+            for level,(fraction,tolerance) in enumerate(((.48,.014),(.16,.059))):
+                count=len(idx)
+                if not pit and count>257:
+                    lod=np.empty_like(idx)
+                    m=meshopt.simplify(lod,idx,base,target_index_count=int(count*fraction)//3*3,
+                                        target_error=tolerance)
+                    if 0<m<count*.87:
+                        node["lod"].append([level,*emit(optimize(lod[:m],len(verts)),'<u4')])
+                        count=m
+                total[level+1]+=count//3
+    meta['extent']=[p.min(axis=0).tolist(),p.max(axis=0).tolist()]
+    (BAKE/f"{key}.scene.json").write_text(json.dumps(meta,ensure_ascii=False,separators=(',',':')), encoding='utf-8')
+    print(key, f"{len(p):,} vertices, triangles {total}, mean visibility {samples.mean():.2f}, {perf_counter()-mark:.2f} s",flush=True)
+
+
+if __name__=="__main__":
+    cli=argparse.ArgumentParser()
+    cli.add_argument("--rays",type=int,default=56)
+    cli.add_argument("keys",nargs="*",default=["F-20","F-20.pit","MiG-29A","MiG-29A.pit","F-5E"])
+    args=cli.parse_args()
+    for k in args.keys:
+        bake(k,args.rays)

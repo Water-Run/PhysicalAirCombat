@@ -1,73 +1,54 @@
-# AirCombat
+# AirCombat  ·  海峡空战模拟器
 
-面向手机和平板的拟真空战模拟器，以 FlightGear 为基础。采用不可点击的精细座舱，保留飞行力学、动力、航电和任务系统的深度。通过陀螺仪、触摸操纵和可收起的七键模式面板控制飞机。
+AirCombat 是 GPL-3.0-or-later 原生模拟器项目。物理核心直接编入 FlightGear 2024.1 源码中的 JSBSim，客户端用 Godot 和 C++ GDExtension 绘制座舱、飞机、地景和天气。单人飞行可以离线运行。程序按固定的 120 Hz 步长计算，独立的原生音频回调以 48 kHz 混音。
 
-首批地图覆盖**福建全境、台湾全境与台湾海峡**。首批玩家机型为 **MiG-29A、F-5E**，另有一组玩家不可接管的 AI 飞机。
+默认机型为 **F-20 Tigershark**，也可驾驶 **MiG-29A**。**F-5E** 由 AI 驾驶。地景覆盖福建、台湾和台湾海峡，默认起降机场为福州义序，含福州长乐等 15 条跑道。首个城市区域为福州。
 
-**当前阶段为立项与操控原型。** 已有可运行的 C++ 控制器、机型注册、横屏操作界面、海峡地景索引工具和 FlightGear 双向联调协议。两架目标飞机的飞行模型与座舱、真实地景、作战仿真、AI 行为和手机原生安装包仍在规划中。
+![原生 Windows 客户端](docs/native.png)
 
-![操控预览，使用虚构山岛和固定参考仪表](docs/preview.png)
+## 试飞
 
-## 阅读项目
+在完整构建目录中启动 Windows 的 `AirCombat.exe`、Linux 的 `AirCombat.x86_64` 或 macOS 的 `AirCombat.app`。保留同目录下的动态库、资源包和 `data`。安装 Android 本地测试包后，首次启动会将飞行模型和地景展开至应用私有目录。
 
-| 文档 | 解决的问题 |
-| --- | --- |
-| [项目立项稿](docs/project.md) | 首发范围、七键模式、拟真度、性能目标与开发顺序 |
-| [架构与插件](docs/architecture.md) | 现有代码边界、如何注册飞机、移动端本地仿真循环 |
-| [FlightGear 接入](docs/flightgear.md) | 桌面联调、属性映射、ARM64 移植路线和机型授权 |
-| [海峡地景](docs/terrain.md) | 覆盖边界、离线清单、地形精度和分包方案 |
+[飞行速查](docs/quick-flight.md) · [动力学](docs/flight-model.md) · [机队计划](docs/fleet-plan.md) · [几何参照](docs/geometry.md) · [声场](docs/sound.md) · [地景](docs/terrain.md)
 
-## 运行操控原型
+- 任务菜单提供空中自由飞行、冷舱启动、跑道待飞、进近、编队、拦截、对地训练、受损返航和对抗。
+- 默认按 Home 自动启动，H 释放驻车，Page Up / Page Down 调油门，A D 滚转，W S 俯仰，Q E 方向舵。F1 至 F5 切换视角，反斜杠打开控制面板，F12 显示操纵轴。
+- 可从命令行使用 `-- --fly --mig --mission=1 --field=0` 直接进入米格冷舱。任务编号从 0 开始。飞行员座位和 AI 由同一套动力学和操纵接口驱动。
+- 房间服务和 Agent SDK 位于 [server](server)。远程房间应使用 WSS。各角色的访问凭据仅留在服务端本地目录。
+- 机体损伤采用带断裂与塑性形变的节点和连接网络。玩家机型包含独立原生仪表、模拟的发动机起动程序、受力翼面、座舱与外视角。实机参数仍需标定，损伤、传感器与武器为娱乐模拟，不能用于实机训练、导航或性能评估。
 
-准备 C++20 编译器、CMake 3.20+、Ninja、Python 3.10+。安装 Node.js 20+ 可一并运行设备姿态测试。所有依赖均使用标准库，不需要下载飞机、地图或 npm 包。在项目根目录执行以下命令。
+## 从源码构建
 
-```sh
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build
-ctest --test-dir build --output-on-failure
-python tools/lab.py
-```
-
-用浏览器打开 [http://127.0.0.1:8765/](http://127.0.0.1:8765/)。关闭服务可按 Ctrl+C。服务默认只监听本机，支持 `--port` 和 `--binary` 指定端口与可执行文件。一次只有一个页面能接管输入。
-
-| 操作 | 手机或鼠标 | 键盘 |
-| --- | --- | --- |
-| 滚转、俯仰 | 倾斜设备，或拖动右下摇杆，向下拉杆抬头 | 方向键 |
-| 油门 | 左侧纵向推杆，松手保持 | W / S |
-| 方向舵 | 底部横向滑条，松手回中 | A / D |
-| 校准 | 启用陀螺仪后，以舒适握姿点回中键 | C |
-| 主模式 | 依次为导航、对空搜索、垂直扫描、轴向截获、头盔指向、导引头、对地 | 1–7 |
-| 显示或收起面板 | 模式栏右侧按钮 | M |
-
-**本地预览**直接用杆量演示视野变化，空速与高度是固定样值。WebGL 2 在启动时对三维云密度场进行光线步进，缓存云层全景，随后按姿态重投影。海面反光实时变化，山岛为程序生成。此版本只能转动视角，不能在云中穿行。
-
-**FlightGear 联调**按[接入步骤](docs/flightgear.md)启动桌面模拟器及 `python tools/lab.py --flightgear`。接收到遥测后，HUD 使用模拟器的姿态、航向、空速与高度，操纵量回传给模拟器。联调模式初始油门为零。左上角菜单只切换面板能力，实际飞机由 FlightGear 选择。预览外景仍为固定观察点，真实地景请看模拟器窗口。
-
-### 用 Android 手机试手感
-
-在电脑上运行服务，关闭电脑的操控页面。将已启用 USB 调试的手机连接到开发机，按 [Android 的端口反向转发说明](https://developer.android.com/develop/ui/views/layout/webapps/access-local-server)执行以下命令。
+核心测试需要 CMake 3.20+、C++20 和 Python。仓库内的 `third_party/flightgear-fdm.zip` 提供固定版本的可编辑源文件。只运行物理测试时可跳过客户端、Node.js 和 Godot。
 
 ```sh
-adb reverse tcp:8765 tcp:8765
+cmake -S . -B build-sim -G Ninja -DCMAKE_BUILD_TYPE=Release
+cmake --build build-sim --parallel
+ctest --test-dir build-sim --output-on-failure
 ```
 
-手机浏览器打开 [http://localhost:8765/](http://localhost:8765/)，横握设备后点“陀螺仪”并允许读取[设备姿态](https://developer.mozilla.org/en-US/docs/Web/API/Window/deviceorientation_event)。压低右侧应向右滚转，上沿向自己带起应抬头。没有姿态读数时可用摇杆。结束后执行 `adb reverse --remove tcp:8765`。
-
-## 地景与独立构建
-
-生成覆盖 80 个整度分块、2,880 个 SimGear bucket 的候选清单。该命令离线执行，仅计算地景索引。
+原生客户端还需要 Godot 4.8、godot-cpp 4.5 的 `e83fd0904c13356ed1d4c3d09f8bb9132bdc6b77`、Node.js 24 及 Python 的 NumPy、embreex 和 meshoptimizer。将 godot-cpp 源码放在 `local/toolchains/godot-cpp`，或设置 `AIRCOMBAT_GODOT_CPP`。提交的卫星数据、声音和高程可直接使用。
 
 ```sh
-python tools/plan_terrain.py --output build/strait-manifest.json
+cmake -S . -B build-sim -DAIRCOMBAT_NATIVE=ON
+cmake --build build-sim --target aircombat_native aircombat_host --parallel
+npm ci
+npm run check
+node tools/bake.mjs
+python tools/skin.py --rays 96
 ```
 
-只编译核心和首批静态机型插件时，可关闭桌面联调程序和测试。
+将本机共享库放入 `native/bin`，名称见 [扩展描述](native/aircombat.gdextension)。Windows MinGW 构建输出 `build-sim/libaircombat_native.dll`，复制为 `native/bin/aircombat.dll`。随后在根目录运行以下命令。JavaScript 和 Python 只在离线建模环节使用，客户端没有浏览器依赖。
 
 ```sh
-cmake -S . -B build-core -G Ninja -DAIRCOMBAT_BUILD_LAB=OFF -DBUILD_TESTING=OFF
-cmake --build build-core
+godot --headless --path native --import
+godot --headless --path native -s res://bake.gd
+godot --path native
 ```
 
-## 许可
+使用 `godot --path native -- --qa` 验证原生工作流。在编辑器构建下，截图位于 `build/qa-native`。在导出的程序中，测试结果写入应用私有目录。运行游戏无需单独启动 FlightGear 桌面程序。
 
-AirCombat 原创代码与随仓原创内容采用 [GNU GPL 第 3 版或任何更新版本](LICENSE)（`GPL-3.0-or-later`）。项目独立开发，仓库未打包 FlightGear、第三方机模、地景或商业模拟器资源。后续导入的代码和数据按各自许可逐项核验并保留署名。
+## 许可和数据
+
+项目软件采用 [GPL v3 或更高版本](LICENSE)。第三方代码及资产保留各自许可，见 [third_party](third_party/README.md)。地图含 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)的数据，福州衍生数据库遵循 [ODbL](data/city/NOTICE.txt)。卫星产品为 [ESA WorldCover 和修改后的 Copernicus Sentinel 数据](data/surface/NOTICE.txt)。高程来源见[地形署名](data/terrain/NOTICE.txt)。

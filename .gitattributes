@@ -7,3 +7,11 @@
 *.zip binary
 *.ogg binary
 *.wav binary
+*.ttf binary
+*.webp binary
+*.blocks binary
+*.sfc binary
+*.walls binary
+*.rgba binary
+*.rg binary
+*.bin binary

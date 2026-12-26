@@ -3,6 +3,7 @@
 #include <aircombat/dynamics.hpp>
 #include <json.hpp>
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <fstream>
@@ -206,6 +207,23 @@ double spread(double distance) {
 } // namespace
 
 struct Scene::Impl {
+    // One producer (presentation) and one consumer (audio callback).
+    // The audio thread never parses JSON, locks a mutex, or waits on a
+    // render frame. A stall simply prolongs the current continuous source.
+    struct Command {int slot,clip;double gain,rate,pan,cutoff;};
+    struct Packet {
+        std::array<Command,192> items{};
+        unsigned size=0,epoch=0;
+        bool inside=false;
+    };
+    static constexpr unsigned buffer_count=16;
+    std::array<Packet,buffer_count> updates{};
+    std::atomic<unsigned> head{0},tail{0},generation{0};
+    std::atomic<int> voices{0};
+    std::atomic<float> peak{0.f};
+    unsigned audio_generation=0;
+    bool cabin=false;
+    Packet staging;
     std::array<Clip,Count> bank;
     std::vector<Stream> streams;
     std::vector<Event> pending;
@@ -223,16 +241,35 @@ struct Scene::Impl {
     explicit Impl(const std::string& root) {
         for(int i=0;i<Tone;++i)bank[i].load(root+"/audio/"+names[i]+".wav");
         for(int i=Tone;i<Count;++i)bank[i].synth(i);
-        streams.reserve(132);
+        streams.reserve(160);
         pending.reserve(96);
     }
     void reset(){
-        emitters.clear();pending.clear();streams.clear();
+        emitters.clear();pending.clear();
         status={};now=-1;event_tick=-1;own=-1;
-        envelope=hpf[0]=hpf[1]=memory[0]=memory[1]=0;
-        volume=0;delay.fill({});write=0;
+        staging.size=0;
+        generation.fetch_add(1,std::memory_order_release);
     }
     void play(int clip,double gain,double rate=1.,double pan=0.,double cutoff=18000.) {
+        if(gain>=.001 && staging.size<staging.items.size())
+            staging.items[staging.size++]={-1,clip,gain,rate,pan,cutoff};
+    }
+    void sustain(int slot,int clip,double gain,double rate,double pan,double cutoff){
+        if(gain>=.00034 && staging.size<staging.items.size()-16)
+            staging.items[staging.size++]={slot,clip,gain,rate,pan,cutoff};
+    }
+    void publish() {
+        const auto current=head.load(std::memory_order_relaxed);
+        const auto next=(current+1)%buffer_count;
+        if(next==tail.load(std::memory_order_acquire))return;
+        auto& entry=updates[current];
+        entry.inside=listener.inside;
+        entry.epoch=generation.load(std::memory_order_relaxed);
+        entry.size=staging.size;
+        std::copy_n(staging.items.begin(),entry.size,entry.items.begin());
+        head.store(next,std::memory_order_release);
+    }
+    void trigger_voice(int clip,double gain,double rate,double pan,double cutoff){
         if(gain<.001 || streams.size()>=156)return;
         auto& s=streams.emplace_back();
         s.clip=clip;s.once=true;
@@ -240,7 +277,7 @@ struct Scene::Impl {
         s.rate=s.next_rate;s.filter=s.tf;
         s.position=s.pan;
     }
-    void sustain(int slot,int clip,double gain,double rate,double pan,double cutoff) {
+    void set_voice(int slot,int clip,double gain,double rate,double pan,double cutoff) {
         if(gain<.00034)return;
         const int key=slot*Count+clip;
         for(auto& s:streams) if(!s.once && s.key==key) {
@@ -493,7 +530,7 @@ struct Scene::Impl {
         eye=next_eye;was_inside=listener.inside;
         now=time;
         c=std::sqrt(std::max(216.65,288.15-.0065*(pos.alt+listener.offset.y))*401.87);
-        for(auto& s:streams)if(!s.once)s.tl=s.tr=0;
+        staging.size=0;
         status.closest_m=1.e8;status.doppler=0.;
         auto update=[&](const Json& p) {
             const int id=p.at("slot").get<int>();
@@ -536,16 +573,39 @@ struct Scene::Impl {
             return true;
         });
     }
+    void latch(){
+        const unsigned epoch=generation.load(std::memory_order_acquire);
+        if(audio_generation!=epoch){
+            streams.clear();
+            envelope=hpf[0]=hpf[1]=memory[0]=memory[1]=0;
+            volume=0;delay.fill({});write=0;audio_generation=epoch;
+        }
+        auto current=tail.load(std::memory_order_relaxed);
+        const auto end=head.load(std::memory_order_acquire);
+        for(;current!=end;current=(current+1)%buffer_count){
+            const auto& p=updates[current];
+            if(p.epoch!=audio_generation)continue;
+            cabin=p.inside;
+            for(auto& s:streams)if(!s.once)s.tl=s.tr=0;
+            for(unsigned i=0;i<p.size;++i){
+                const auto& cmd=p.items[i];
+                if(cmd.slot<0)trigger_voice(cmd.clip,cmd.gain,cmd.rate,cmd.pan,cmd.cutoff);
+                else set_voice(cmd.slot,cmd.clip,cmd.gain,cmd.rate,cmd.pan,cmd.cutoff);
+            }
+        }
+        tail.store(current,std::memory_order_release);
+    }
     void render(std::span<Stereo> buffer){
+        latch();
         std::fill(buffer.begin(),buffer.end(),Stereo{});
         std::erase_if(streams,[&](auto& voice){return !voice.render(buffer,bank[voice.clip]);});
-        status.voices=int(streams.size());
-        const float wet=listener.inside?.11f:.073f;
-        status.peak=0;
+        voices.store(int(streams.size()),std::memory_order_relaxed);
+        const float wet=cabin?.11f:.073f;
+        float top=0;
         for(auto& frame:buffer){
-            const auto& a=delay[(write-(listener.inside?167:1709))&8191];
-            const auto& b=delay[(write-(listener.inside?317:3373))&8191];
-            const auto& d=delay[(write-(listener.inside?479:6211))&8191];
+            const auto& a=delay[(write-(cabin?167:1709))&8191];
+            const auto& b=delay[(write-(cabin?317:3373))&8191];
+            const auto& d=delay[(write-(cabin?479:6211))&8191];
             const Stereo reflection{a.right*.44f+b.left*.37f-d.right*.23f,
                                     a.left*.46f+b.right*.34f-d.left*.22f};
             delay[write]={frame.left+.372f*reflection.left,frame.right+.372f*reflection.right};
@@ -564,8 +624,9 @@ struct Scene::Impl {
             // to one side. Leave headroom for host mixing and sample conversion.
             const float g=.903f/std::max(.886f,envelope);
             frame={l*g,r*g};
-            status.peak=std::max(status.peak,double(amp*g));
+            top=std::max(top,amp*g);
         }
+        peak.store(top,std::memory_order_relaxed);
     }
 };
 Scene::Scene(const std::string& root):impl_(std::make_unique<Impl>(root)){}
@@ -574,8 +635,14 @@ void Scene::listen(std::string_view frame,const Observer& observer){
     if(!observer.offset.finite() || !observer.velocity.finite() || !observer.right.finite())
         throw std::invalid_argument("Invalid acoustic observer");
     impl_->receive(Json::parse(frame),observer);
+    impl_->publish();
 }
 void Scene::mix(std::span<Stereo> output){impl_->render(output);}
-Metrics Scene::metrics() const{return impl_->status;}
+Metrics Scene::metrics() const{
+    auto m=impl_->status;
+    m.voices=impl_->voices.load(std::memory_order_relaxed);
+    m.peak=impl_->peak.load(std::memory_order_relaxed);
+    return m;
+}
 void Scene::clear(){impl_->reset();}
 } // namespace aircombat::audio

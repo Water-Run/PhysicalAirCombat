@@ -133,6 +133,27 @@ double Terrain::overview(double lat,double lon) const {
     if(!contains(lat,lon)) return -6;
     return interpolate(coarse_.data(),nx*overview_r,ny*overview_r,(lon-west)*overview_r,(lat-south)*overview_r);
 }
+std::vector<float> Terrain::region(int left,int bottom,int width,int height){
+    if(width<1 || height<1 || width>4 || height>4 || left<west-5 || left>west+nx+5 ||
+            bottom<south-5 || bottom>south+ny+5)
+        throw std::invalid_argument("Invalid terrain region");
+    const int stride=r*width+1;
+    std::vector<float> out(std::size_t(stride)*(r*height+1),-6.f);
+    for(int j=0;j<height;++j)for(int i=0;i<width;++i) {
+        const int x=left-west+i,y=bottom-south+j;
+        if(x<0 || x>=nx || y<0 || y>=ny)continue;
+        const auto& page=load(x+y*nx);
+        for(int k=0;k<=r;++k) {
+            const auto* first=page.height.data()+k*(r+1);
+            std::copy_n(first,r+1,out.data()+(j*r+k)*stride+i*r);
+        }
+    }
+    return out;
+}
+std::vector<float> Terrain::coarse()const{
+    return std::vector<float>(coarse_.begin(),coarse_.end());
+}
+
 unsigned Terrain::resident() const noexcept {
     unsigned num=0;
     for(const auto& item : pages_) num+=item.key>=0;

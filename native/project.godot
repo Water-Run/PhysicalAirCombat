@@ -38,6 +38,7 @@ renderer/rendering_method.mobile="mobile"
 rendering_device/driver.windows="vulkan"
 rendering_device/driver.linuxbsd="vulkan"
 rendering_device/driver.macos="metal"
+textures/vram_compression/import_etc2_astc=true
 textures/default_filters/use_nearest_mipmap_filter=false
 textures/default_filters/anisotropic_filtering_level=3
 anti_aliasing/quality/use_taa=true

@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends RefCounted
+## Keep geographic coordinates as double-precision scalars right up to the
+## local tangent frame. Converting longitude to a Vector3 first loses ~0.7 m.
+const DEG := PI/180.
+const RADIUS := 6371000.
+var lat:=26.0
+var lon:=119.0
+var alt:=0.0
+var east_scale:=100120.
+var north_scale:=110790.
+var world_x:=0.
+var world_z:=0.
+var origin:Array=[26.,119.,0.]
+
+func set_origin(point:Array) -> void:
+    lat=point[0]
+    lon=point[1]
+    alt=point[2]
+    origin=point
+    var sine:=sin(lat*DEG)
+    var q:=1.-.00669437999014*sine*sine
+    var r:=6378137.*DEG/sqrt(q)
+    north_scale=r*(1.-.00669437999014)/q
+    east_scale=r*cos(lat*DEG)
+    # A separate continuous scale is used only for procedural texture phases.
+    world_x=(lon-119.)*100120.
+    world_z=(26.-lat)*110790.
+
+func delta(latitude:float,longitude:float,height:float,curve:=true) -> Vector3:
+    var dx:float=(longitude-lon)*east_scale*(1.-tan(lat*DEG)*.5*(latitude-lat)*DEG)
+    var dz:float=(lat-latitude)*north_scale
+    return Vector3(dx,height-alt-((dx*dx+dz*dz)/(RADIUS*2.) if curve else 0.),dz)
+
+func local(point:Array,curve:=true) -> Vector3:
+    return delta(point[0],point[1],point[2],curve)
+
+func geo(pos:Vector3,curve:=true) -> Array:
+    var latitude:=lat-pos.z/north_scale
+    var longitude:=lon+pos.x/(east_scale*(1.-tan(lat*DEG)*.5*(latitude-lat)*DEG))
+    var y:=alt+pos.y+((pos.x*pos.x+pos.z*pos.z)/(2.*RADIUS) if curve else 0.)
+    return [latitude,longitude,y]
+
+func phase(period:float) -> Vector2:
+    return Vector2(fposmod(world_x,period),fposmod(world_z,period))
+
+static func bearing(degrees:float) -> Vector3:
+    return Vector3(sin(degrees*DEG),0.,-cos(degrees*DEG))
+
+static func field_location(airport:Dictionary,along:=0.,side:=0.,height:=0.) -> Array:
+    var space:=new()
+    space.set_origin([airport.lat,airport.lon,airport.alt])
+    var direction:=bearing(airport.heading)
+    return space.geo(direction*along+direction.cross(Vector3.UP)*side+Vector3.UP*height,false)

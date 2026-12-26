@@ -2,13 +2,12 @@
   "name": "aircombat",
   "private": true,
   "version": "0.2.0",
-  "description": "AirCombat · FlightGear-based mobile flight simulator",
+  "description": "AirCombat FlightGear native simulator offline aircraft tooling",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
     "check": "tsc --noEmit",
-    "bundle": "node tools/bundle.mjs",
-    "start": "python tools/serve.py"
+    "bake": "node tools/bake.mjs"
   },
   "devDependencies": {
     "@carbon/icons": "^11.94.0",

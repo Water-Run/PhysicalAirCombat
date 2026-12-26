@@ -1,0 +1,11 @@
+Mapzen Terrain Tiles. Global ETOPO1 terrain data from the U.S. National
+Oceanic and Atmospheric Administration. Global GMTED2010 and SRTM terrain
+data courtesy of the U.S. Geological Survey.
+https://registry.opendata.aws/terrain-tiles/
+https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+
+The native simulation uses an offline, resampled elevation field. Airport
+elevations have been levelled. Runways are based on OurAirports public data,
+with a historical, approximate Yixu layout and fictional service areas.
+https://ourairports.com/data/
+For simulated flight only. Unsuitable for navigation.

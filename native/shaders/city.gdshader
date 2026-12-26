@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+shader_type spatial;
+render_mode cull_disabled,diffuse_burley,specular_schlick_ggx;
+uniform sampler2D grain : repeat_enable,filter_linear_mipmap;
+uniform vec3 haze;
+uniform float extinction;
+uniform float night;
+uniform float view_range=21700.;
+varying float style;
+varying float seed;
+varying float up;
+varying float drop;
+
+void vertex(){
+    vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
+    style=UV2.x;
+    seed=UV2.y;
+    up=step(.53,NORMAL.y);
+    drop=smoothstep(view_range*.77,view_range,length(world.xz));
+    VERTEX.y-=dot(world.xz,world.xz)/12742000.+drop*drop*330.;
+}
+float inside(vec2 uv,vec2 size) {
+    vec2 span=max(fwidth(uv)*.45,vec2(.0032));
+    vec2 b=1.-smoothstep(size-span,size+span,abs(fract(uv)-.5));
+    return b.x*b.y;
+}
+
+void fragment(){
+    float d=length(VERTEX);
+    vec2 grid=UV/vec2(2.67+seed*.924,3.17);
+    vec2 uv=fract(grid);
+    vec2 tile=floor(grid);
+    vec4 stains=texture(grain,UV/14.);
+    vec3 color=mix(vec3(.362,.306,.235),vec3(.527,.536,.528),seed);
+    float metal=.121;
+    float rough=.77;
+    float fine=1.-smoothstep(670.,3910.,d);
+    vec3 bulb=vec3(0.);
+    if(up>.5){
+        color=mix(vec3(.133,.137,.127),vec3(.391,.381,.348),seed);
+        if(seed<.168)color=vec3(.126,.194,.247);
+        if(seed>.804)color=vec3(.304,.125,.077);
+        color*=.817+inside(UV/3.81,vec2(.47,.475))*.183;
+    }else{
+        float ledge=inside(grid+vec2(.0,.41),vec2(.488,.055));
+        float glass=inside(grid,vec2(.309,.303));
+        if(style>1.5){
+            ledge*=.27;
+            color=vec3(.392,.411,.416);
+            glass*=smoothstep(2.8,4.,UV.y);
+            metal=.33;
+        }else if(style>.5){
+            glass=inside(grid*vec2(1.7,1.),vec2(.464,.433));
+            color=vec3(.254,.283,.319);
+            metal=.347;
+        }
+        float fold=inside(grid*vec2(2.,1.),vec2(.46,.49));
+        glass*=mix(.87,fold,fine);
+        float glass_lighting=textureLod(grain,fract(tile/512.+seed*7.3),0.).a;
+        color*=1.-ledge*.24;
+        color=mix(color,mix(vec3(.026,.046,.061),vec3(.107,.148,.196),glass_lighting),glass);
+        rough=mix(rough,.181,glass);
+        metal=mix(metal,.37,glass);
+        float lit=smoothstep(.606,.723,glass_lighting);
+        bulb=night*glass*mix(vec3(1.,.534,.189),vec3(.618,.734,.963),stains.r)*lit;
+        color*=.69+.31*smoothstep(-1.,4.1,UV.y);
+    }
+    color*=.846+.221*stains.r+.085*(stains.a-.5)*fine;
+    float transmission=exp(-d*extinction);
+    ALBEDO=color*transmission;
+    METALLIC=metal;
+    ROUGHNESS=rough;
+    SPECULAR=.362*transmission;
+    EMISSION=haze*(1.-transmission)+bulb*transmission;
+}
