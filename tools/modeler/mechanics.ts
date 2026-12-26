@@ -67,7 +67,8 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const side=[0,-1,1][index], nose=index===0;
   const r=nose ? (mig?.276:.228) : mig?.406:.33;
   const t=r*(nose?.56:.68);
-  const pivot:V=[pos[0]-side*(mig?.32:.45),mig?(nose?.23:.046):nose?-.395:-.23,pos[2]-(nose?.11:-.21)];
+  const pivot:V=[pos[0]+side*((mig?-.045:.015)+t*.64),mig?(nose?.23:-.048):nose?-.395:-.23,
+    pos[2]+(nose?-.11:mig?.21:.066)];
   const main=group(parent,"gear swing",pivot);
   const cx=pos[0]-pivot[0], cz=pos[2]-pivot[2], l=height+pivot[1]-r;
   const slider=group(main,"oleo",[cx,-l,cz]);
@@ -98,7 +99,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     rod(main,p.darkMetal,[cx*.874,-l*.51,cz],[cx*.88,-l*.585,cz],fat*1.17);
     if(nose && mig){
       for(const sign of [-1,1]){
-        rod(main,p.strut,[sign*.036,-.542,.007],[sign*.145,.005,-1.11],.024,.034,9);
+        rod(main,p.strut,[sign*.036,-.542,.007],[sign*.145,.005,-.187],.024,.034,9);
         rod(slider,p.steel,[sign*.035,.038,0],[sign*.129,.123,-.226],.025);
         rod(slider,p.strut,[sign*.129,.123,-.226],[sign*.076,.304,-.043],.022);
       }
@@ -120,8 +121,8 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     rod(slider,p.chrome,[x-.012,.21,.122],[x+.012,.21,.122],.018);
   }
   rod(main,p.strut,[cx*.93,-l*.55,cz],[cx*.38,-l*.31,cz+.28],fat*.49);
-  rod(main,p.steel,[cx*.38,-l*.31,cz+.28],[0,0,cz+.49],fat*.42);
-  rod(main,p.strut,[0,0,cz+.49],[cx*.2,-l*.196,cz+.362],fat*.56);
+  rod(main,p.steel,[cx*.38,-l*.31,cz+.28],[0,0,cz+.255],fat*.42);
+  rod(main,p.strut,[0,0,cz+.255],[cx*.2,-l*.196,cz+.226],fat*.56);
   rod(main,p.darkMetal,[-.14,0,-.015],[.14,0,-.015],fat*.83);
   for (const f of [.18,.36,.54]) {
     const x=cx*1.62*f;
@@ -149,22 +150,32 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     return source;
   }
   const panel=group(parent,"hinged door",pivot);
-  const w=nose?.39:(mig?.57:.67);
-  const doorSide=side||-1;
+  const w=nose?(mig?.62:.478):mig?.397:.645;
+  const doorSide=nose?1:-side;
   let lamp:T.Group|undefined;
-  if(mig && !nose){
-    panel.position.set(side*1.45,-.223,pos[2]-.087);
-    // Three fairing leaves. The small strut door remains open at lock.
+  let doorLength=nose?(mig?2.594:1.937):1.035;
+  if(nose)panel.position.set(-w*.5,mig?.025:-.577,mig?-2.036:-5.086);
+  if(mig&&!nose){
+    panel.position.set(side*1.966,-.133,.806);
+    doorLength=.756;
     for(let j=0;j<2;j++){
       const leaf=group(parent,j?"inner leaf":"forward leaf",
-        [side*(j?1.052:1.584),-.163,pos[2]-.971]);
+        [side*(j?1.218:1.799),-.164,-.583]);
       const dir=j?1:-1;
-      box(leaf,p.belly,[side*dir*.133,0,0],[.263,.026,.935],.009);
-      box(leaf,p.strut,[side*dir*.133,.018,0],[.214,.017,.867],.006);
-      for(const z of [-.313,.313])
-        rod(leaf,p.darkMetal,[0,0,z-.067],[0,0,z+.067],.019);
+      const length=1.674;
+      box(leaf,p.belly,[side*dir*.144,0,0],[.286,.025,length],.009);
+      box(leaf,p.strut,[side*dir*.144,.02,0],[.25,.018,length-.044],.007);
+      for(const z of [-.66,0,.66]){
+        rod(leaf,p.darkMetal,[0,0,z-.064],[0,0,z+.064],.017);
+        box(leaf,p.steel,[side*dir*.136,.031,z],[.237,.014,.018]);
+      }
     }
-    lamp=fixture(panel,[side*.44,-.04,-.456]);
+    lamp=fixture(panel,[-side*.269,.073,-.348]);
+  }else if(!nose){
+    panel.position.set(side*(Math.abs(pos[0])+.12),-.355,pos[2]);
+    const inner=group(parent,"inner leaf",[side*.326,-.544,pos[2]]);
+    box(inner,p.belly,[side*.502,0,0],[1.001,.024,1.027],.011);
+    for(let i=-1;i<=1;++i)box(inner,p.strut,[side*.487,.021,i*.33],[.864,.027,.024]);
   }
   if(nose){
     // Mount to the strut below the fuselage, so it retracts with the leg.
@@ -173,18 +184,22 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     lamp=fixture(main,[.01,y,-.174],mig);
   }
   const door=group(panel,"door plate");
-  box(door,p.belly,[doorSide*w*.51,0,0],[w,.024,nose?.86:1.01],.011);
-  box(door,p.strut,[doorSide*w*.51,.016,0],[w*.8,.015,nose?.756:.92]);
+  box(door,p.belly,[doorSide*w*.51,0,0],[w*.983,.024,doorLength],.011);
+  box(door,p.strut,[doorSide*w*.51,.016,0],[w*.8,.015,doorLength*.907]);
   for(let i=-1;i<=1;++i) box(door,p.steel,[doorSide*w*.51,.024,i*.28],[w*.72,.026,.023]);
   return s=>{
     main.visible=s.gear>.03;
     panel.visible=s.gear>.02;
     const lift=1-smooth((s.gear-.11)/.78);
-    main.rotation.z=nose||mig ? 0 : side*lift*-1.4;
-    main.rotation.x=nose ? lift*(mig?-1.55:1.53) : lift*(mig?1.54:.28);
-    panel.rotation.z=-doorSide*1.33*smooth(s.gear/.25);
+    main.rotation.z=nose?0:mig?side*(.305*Math.sin(lift*Math.PI)-.049*lift):-side*lift*(p.id==="F-20"?1.423:1.488);
+    main.rotation.x=nose ? lift*(mig?-1.55:1.84) : lift*(mig?1.45:.06);
+    panel.rotation.z=-doorSide*1.46*smooth(s.gear/.104);
     slider.position.y=-l+clamp(s.compression[index],0,l*.54)+(mig&&nose?.36*lift:0);
     slider.rotation.y=nose?-s.steer*.52:mig?side*lift*Math.PI*.5:0;
+    if(mig&&!nose) {
+      slider.position.x=cx+transverse*(1-Math.cos(slider.rotation.y));
+      slider.position.z=cz+transverse*Math.sin(slider.rotation.y);
+    }
     discSet.rotation.x=-s.wheel[index];
     if(lamp)lamp.visible=s.lamps&&s.gear>.995;
   };
@@ -195,8 +210,10 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
   const i=side<0?0:1, r=mig?.506:shark?.446:p.id==="F-5A"?.287:.309, depth=mig?.927:shark?.709:p.id==="F-5A"?.618:.644;
   const base=group(parent,"jet pipe",pos);
   const outside=group(base,"variable nozzle");
-  rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.24],r*1.034,r,40,true);
-  rod(base,p.cavity,[0,0,-depth*.19],[0,0,depth*.88],r*.89,r*.78,40,true);
+  rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.16],r*1.034,r,40,true);
+  rod(base,p.cavity,[0,0,-depth*.19],[0,0,depth*.185],r*.89,r*.835,40,true);
+  rod(outside,p.cavity,[0,0,depth*.185],[0,0,depth*.969],r*.814,r*.771,40,true);
+  outside.userData.extension=depth;
   for(let j=0;j<5;++j) ring(base,p.darkMetal,[0,0,j*depth*.11],r*(.87-j*.011),.013);
   const count=mig?24:18;
   // Circumferentially interleaved petals and darker inner liner.
@@ -309,18 +326,19 @@ export function stores(parent:Parent,p:Paints,side:number,index:number,pos:V,tip
 // Visible beneath the exterior canopy. The pilot and seat stay in their own
 // frame so head tracking does not move the cockpit or instrument panel.
 export function ejectionSeat(parent:Parent,p:Paints,eye:V,mig:boolean,crew:boolean) {
-  const base=group(parent,"ejection seat",eye);
+  const base=group(parent,"ejection seat",[eye[0],eye[1]-(mig?.053:.047),eye[2]]);
+  const mechanism=group(base,"headrest");
   box(base,p.black,[0,-.535,.19],[.545,1.08,.245],.051).rotation.x=.167;
   box(base,p.seat,[0,-.495,.105],[.454,.754,.097],.043).rotation.x=.167;
-  box(base,p.black,[0,.008,.293],[.437,.406,.218],.054);
+  box(mechanism,p.black,[0,-.018,.293],[.388,.381,.202],.052);
   box(base,p.seat,[0,.01,.146],[.374,.315,.089],.042);
   box(base,p.frame,[0,-.826,-.13],[.56,.167,.573],.045);
   box(base,p.seat,[0,-.718,-.132],[.51,.132,.525],.044);
   for(const s of [-1,1]) {
-    rod(base,p.steel,[.231*s,-.935,.192],[.231*s,.196,.385],.031);
-    box(base,p.darkMetal,[.237*s,.065,.266],[.054,.248,.116],.021);
-    line(base,p.yellow,[[s*.063,.148,.196],[s*.104,.226,.201],[s*.185,.202,.191],[s*.186,.126,.159]],.015);
-    for(let i=0;i<4;++i) box(base,p.black,[s*(.082+i*.031),.199+.026*Math.sin(i),.2],[.015,.03,.034]);
+    rod(base,p.steel,[.209*s,-.935,.192],[.209*s,.117,.361],.031);
+    box(base,p.darkMetal,[.197*s,.026,.266],[.051,.193,.116],.021);
+    line(base,p.yellow,[[s*.063,.13,.196],[s*.104,.189,.201],[s*.162,.169,.191],[s*.164,.102,.159]],.015);
+    for(let i=0;i<4;++i) box(base,p.black,[s*(.076+i*.026),.168+.018*Math.sin(i),.2],[.015,.03,.034]);
     box(base,p.harness,[.146*s,-.39,.013],[.064,.63,.026]).rotation.x=.16;
   }
   // Rail carriage, lower pack, headrest pack and seat pan firing handle.

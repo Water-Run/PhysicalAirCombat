@@ -245,7 +245,9 @@ func _adi_mig()->void:
     var half:=sqrt(169.*169.-horizon*horizon)
     var blue:=PackedVector2Array([Vector2(-half,horizon),Vector2(half,horizon)])
     var a0:=asin(horizon/169.)
-    for i in 49:
+    # The chord already contains both endpoints. Repeating either one
+    # creates a zero-length edge and loses the drum at some pitch angles.
+    for i in range(1,48):
         var a:=lerpf(a0,-PI-a0,float(i)/48.)
         blue.append(Vector2(cos(a),sin(a))*169.)
     draw_colored_polygon(blue,Color("1b2a42"))

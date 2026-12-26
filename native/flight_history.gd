@@ -15,7 +15,7 @@ const EVENTS:={"spawn":"任务开始","start":"启动","power":"供电","gear":"
     "spill":"燃油泄出受热","part_impact":"残件撞地","water_fragment":"残件入水","failure":"故障","structural_loss":"结构失效","direct":"直接命中","proximity":"近距冲击","surface":"撞击地表",
     "radar":"雷达","latch":"挂架开启","release":"离架","mount_lost":"挂架断裂","engine_on":"发动机启动",
     "engine_off":"发动机熄火","parking":"驻车","airbrake":"减速板","level":"平飞","mode":"模式切换",
-    "break_lock":"失去跟踪","flare":"热焰弹","chaff":"箔条","object_hit":"障碍物碰撞","fire":"起火"}
+    "decoy":"干扰","expired":"离场","break_lock":"失去跟踪","flare":"热焰弹","chaff":"箔条","object_hit":"障碍物碰撞","fire":"起火"}
 var points:Array=[]
 var logs:Array=[]
 var last_sample:=-999.

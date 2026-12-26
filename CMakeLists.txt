@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 cmake_minimum_required(VERSION 3.20)
-project(AirCombat VERSION 0.2.0 LANGUAGES C CXX)
+project(PhysicalAirCombat VERSION 0.2.0 LANGUAGES C CXX)
 
 option(AIRCOMBAT_BUILD_LAB "Build the host-side input and mode simulator" ON)
 option(AIRCOMBAT_SIM "Build the simulator and FlightGear flight model" ON)

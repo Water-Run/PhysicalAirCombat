@@ -16,8 +16,9 @@ func setup(settings:Dictionary)->void:
     C.button(self,"返回视角与界面",x+w-222.,40.,222.,48.,back.emit,"secondary","arrow--left",17)
     C.label(self,"深浅色策略",x,130.,w,39.,22,C.INK,1)
     var width:=(w-3.*14.)*.25
-    for i in [0,1,3,2]:
-        var order:int=[0,1,3,2].find(i)
+    var order_ids:=[2,3,1,0]
+    for order in order_ids.size():
+        var i:int=order_ids[order]
         var px:=x+order*(width+14.)
         var selected:bool=settings.palette==i
         var box:=C.button(self,"",px,188.,width,176.,apply.emit.bind("palette",i),
@@ -27,7 +28,7 @@ func setup(settings:Dictionary)->void:
         box.draw.connect(_card.bind(box,i,selected))
         var title:=C.label(box,MODES[i],12.,131.,width-23.,37.,16,C.INK,1)
         title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    var captions:=["一直使用深色界面","一直使用浅色界面","与设备的外观设置同步","根据起降机场的日期和当地时间自动切换"]
+    var captions:=["一直使用深色界面","一直使用浅色界面","与设备的外观设置同步","按电脑当前时间和所选机场的日出日落切换"]
     C.label(self,captions[int(settings.palette)],x,376.,w,36.,16,C.MUTED)
     C.divider(self,x,436.,w)
     C.label(self,"主题色",x,463.,w,39.,22,C.INK,1)

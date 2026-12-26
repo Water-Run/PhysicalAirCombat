@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
+import {noseOpening,openWell} from "./bays";
 import {box,bulb,color,group,hoop,line,loft,quad,rod,sectionPoint,station,surface,type Station,type V} from "./geometry";
 import {glazing,fairing,hull,smoothLoft} from "./sections";
 import type {Paints} from "./livery";
@@ -108,8 +109,9 @@ export function canopy(parent:T.Group,paint:Paints,eye:V):Animate {
     rod(wall,paint.darkMetal,[0,.061,-.626],[0,.061,.68],.013);
     box(wall,paint.red,[side*.007,.08,.363],[.041,.044,.183],.012);
   }
-  loft(parent,paint.body,smoothLoft(fairing[paint.id],5),36,undefined,undefined,
+  const spine=loft(parent,paint.body,smoothLoft(fairing[paint.id],5),36,undefined,undefined,
     [hull[paint.id][0][0],hull[paint.id].at(-1)![0]]);
+  if(mig)openWell(spine,noseOpening(true));
   const glassBase=rows[0][0], noseStart=mig?-7.54:shark?-6.94:-6.83;
   const screen:Station[]=smoothLoft(hull[paint.id]).filter(r=>r[0]>=noseStart && r[0]<=glassBase+.268)
     .map(r=>[r[0],r[1]+.003,r[2],r[3]+.005,r[4],r[5]]);

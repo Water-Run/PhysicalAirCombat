@@ -4,6 +4,7 @@ render_mode cull_disabled, diffuse_burley,specular_schlick_ggx;
 uniform float length_m=15.;
 uniform float span_m=9.;
 uniform float lift=0.;
+uniform bool apron=false;
 varying vec3 local;
 void vertex(){local=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;}
 float line(float value,float width,float aa){return 1.-smoothstep(width,width+aa,abs(value));}
@@ -34,13 +35,23 @@ void fragment(){
     float guide=line(abs(offset.x)-length_*.68,.038,aa);
     float centre=line(offset.x,.035,aa)*smoothstep(.435,.458,abs(offset.y/length_));
     vec3 stripe=mix(vec3(.27,.35,.441),vec3(.56,.37,.152),clamp(guide+centre,0.,1.));
-    base=mix(base,stripe,clamp(paint+guide+centre,0.,.77));
+    if(apron){
+        base=vec3(.167,.178,.191)*(.93+.108*hash(floor(st+.5))+.107*glare);
+        base*=1.-.32*strip*clamp(.09/aa,0.,1.);
+        float stop=line(offset.y+length_*.309,.068,aa)*(1.-smoothstep(.16,.164,abs(offset.x/length_)));
+        float approach=line(offset.x,.075,aa)*step(offset.y,-length_*.309);
+        float perimeter_=line(abs(offset.x)-length_*.733,.064,aa);
+        base=mix(base,vec3(.81,.493,.038),clamp(stop+approach,0.,.92));
+        base=mix(base,vec3(.654,.167,.078),perimeter_*.89);
+    }else{
+        base=mix(base,stripe,clamp(paint+guide+centre,0.,.77));
+    }
     float satin=exp(-dot(offset/vec2(length_*.74,length_*.69),offset/vec2(length_*.74,length_*.69)));
     vec2 from=offset/vec2(length_m*.14,length_m*.36);
     vec2 wing=pos/vec2(span_m*.351,length_m*.136);
     float shadow=exp(-dot(from,from))*.66+exp(-dot(wing,wing))*.39;
     base*=1.-clamp(shadow,.0,.846);
-    ALBEDO=base*(1.-smoothstep(length_*1.98,length_*4.5,r))*(1.-lift);
+    ALBEDO=base*(apron?1.:(1.-smoothstep(length_*1.98,length_*4.5,r)))*(1.-lift);
     METALLIC=.168;
     ROUGHNESS=.68-.097*satin+.054*glare;
     SPECULAR=.173;

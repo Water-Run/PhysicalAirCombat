@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
-import {batch,box,bulb,disc,ring,foil,group,hoop,lerp,line,loft,quad,rod,station,surface,mesh,
+import {batch,box,bulb,disc,ring,foil,group,hoop,lerp,line,loft,verticalHinge,quad,rod,station,surface,mesh,
         type Station,type Rib,type V} from "./geometry";
+import {openWell,handed,noseOpening,noseWell} from "./bays";
 import {hull,smoothLoft} from "./sections";
 import {canopy} from "./canopy";
 import fleet from "../../data/fleet.json";
@@ -28,8 +29,13 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
   const uv:[number,number]=[rows[0][0],rows.at(-1)![0]];
   const sections=smoothLoft(rows);
   loft(nose,paint.radome,sections.slice(0,radome*3+1),48);
-  loft(nose,paint.body,sections.slice(radome*3,split*3+1),48,undefined,undefined,uv);
-  loft(base,paint.body,sections.slice(split*3,aft*3+1),48,undefined,undefined,uv);
+  const fore=loft(nose,paint.body,sections.slice(radome*3,split*3+1),48,undefined,undefined,uv);
+  const barrel=loft(base,paint.body,sections.slice(split*3,aft*3+1),48,undefined,undefined,uv);
+  if(mig||shark){
+    openWell(fore,noseOpening(mig));openWell(barrel,noseOpening(mig));
+    noseWell(parts[Part.NoseGear],paint,mig);
+    if(shark)for(const side of [-1,1])openWell(barrel,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]));
+  }
   loft(tail,paint.body,sections.slice(aft*3),48,undefined,undefined,uv);
   hoop(nose,paint.black,rows[radome],.007);
   hoop(nose,paint.steel,rows[radome+1],.0035);
@@ -116,7 +122,7 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     const shift=mig ? (.28-v*.746) : shark ? (.118+u*.414-v*.075) : 0;
     return [x+side*(u+xoffset), (l+h)/2+v+yoffset, z+shift*taper];
   }
-  function sweep(rows:Station[],scale:number[],mat:T.Material){
+  function sweep(rows:Station[],scale:number[],mat:T.Material,carrier=parent){
     const points:number[]=[],uv:number[]=[],index:number[]=[];
     const resolution=44;
     for(const [i,row] of rows.entries()){
@@ -130,15 +136,34 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
         }
       }
     }
-    mesh(parent,surface(points,uv,index),mat);
+    return mesh(carrier,surface(points,uv,index),mat);
   }
   const shell=smoothLoft(rows,3);
-  sweep(shell,shell.map(()=>1),p.intake);
+  const section=shark?shell.findIndex(row=>row[0]>=2.24):shell.length-1;
+  const outer=sweep(shell.slice(0,section+1),shell.map(()=>1),p.intake);
+  if(shark){
+    sweep(shell.slice(section),shell.map(()=>1),p.intake,parts[Part.Tail]);
+    openWell(outer,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]));
+  }
+  if(mig){
+    openWell(outer,handed(side,[.99,-.727,-1.45],[1.654,.241,.544]));
+    openWell(outer,handed(side,[.797,-.016,-1.35],[1.65,.25,-.221]));
+    openWell(outer,handed(side,[.807,.042,-2.591],[1.354,.35,-1.594]));
+    const bay=group(parent,"gear bay");
+    box(bay,p.darkMetal,[.993*side,-.344,-.463],[.021,.653,2.016]);
+    box(bay,p.frame,[1.185*side,-.672,-.463],[.401,.018,2.034]);
+    for(let j=0;j<7;j++){
+      const zz=-1.358+.305*j;
+      rod(bay,p.steel,[1.011*side,-.584,zz],[1.011*side,-.042,zz+.048],.011);
+    }
+    rod(bay,p.heat,[1.011*side,-.53,-1.389],[1.011*side,-.53,.496],.014);
+  }
   const lip=(d:number):Station=>[nose+d,rows[0][1],rows[0][2],rows[0][3],rows[0][4],rows[0][5]];
   sweep([lip(0),lip(-.009),lip(-.007),lip(.014)],[1,.987,.961,.946],p.plain);
   const throat=mig?1.69:1.271;
-  sweep([lip(.014),lip(.119),lip(.48),lip(.767),lip(throat)],
+  const throatWall=sweep([lip(.014),lip(.119),lip(.48),lip(.767),lip(throat)],
     [.946,.943,.916,.858,.79],p.darkMetal);
+  if(mig)openWell(throatWall,handed(side,[.807,.04,-2.591],[1.354,.35,-1.594]));
   // The duct ends at a recessed compressor. A dark annulus seals the
   // circular blades into the rectangular throat without blocking the lip.
   const end=lip(throat),mid=point(end,0,0);
@@ -217,7 +242,7 @@ function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
   for(const [k,row] of rows.entries()){
     const [z,w,edge,radius,crown,base]=row as Required<Station>;
     const section=station(body,z);
-    const inboard=z>4.21?lerp(.313,1.535,(z-4.21)/1.15):section[1]*.60;
+    const inboard=z>4.21?lerp(.313,1.535,Math.min(1,(z-4.21)/.435)):section[1]*.60;
     const u=Math.max(0,Math.min(1,(z-le)/(te-le)));
     const wingDepth=t*(1.49*Math.sqrt(u)-.63*u-1.758*u*u+1.421*u**3-.5075*u**4+.012);
     const depth=z>=le&&z<=te?wingDepth:radius;
@@ -239,23 +264,36 @@ function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
       }
     }
   }
-  mesh(root,surface(pts,uv,index),p.shoulder);
+  const deck=mesh(root,surface(pts,uv,index),p.shoulder);
+  openWell(deck,handed(side,[.807,-.11,-2.591],[1.354,.95,-1.594]));
+  openWell(deck,handed(side,[.814,-.61,-1.437],[1.958,.149,1.18]));
+  const duct=group(root,"upper intake duct");
+  for(const x of [.809,1.352]){
+    const h=x<1?.568:.359;
+    box(duct,p.darkMetal,[side*x,.5*h-.076,-2.092],[.006,h+.052,.995]);
+  }
+  for(const z of [-2.588,-1.598]){
+    quad(duct,p.darkMetal,[[.807*side,.527,z],[1.353*side,.319,z],[1.353*side,-.094,z],[.807*side,-.094,z]]);
+  }
+  box(duct,p.cavity,[side*1.081,-.108,-2.092],[.546,.022,.996]);
   // Hinges sit on the same curved deck as the inboard air doors.
   for(let j=0;j<5;j++){
-    const z=-2.59+j*.198;
+    const z=-2.584+j*.198;
     const [,w,edge,,crown]=station(rows,z);
     const x=1.081,from=station(body,z)[1]*.60;
     const u=Math.max(0,(z-le)/(te-le));
     const outer=edge+(z<le?.01:t*(1.49*Math.sqrt(u)-.63*u-1.758*u*u+1.421*u**3-.5075*u**4+.012));
     const y=(x:number)=>lerp(outer,crown,Math.pow((w-x)/(w-from),1.46));
-    const cradle=group(root,"intake frame",[x*side,y(x)+.029,z]);
-    cradle.rotation.z=side*Math.atan2(y(x+.256)-y(x-.256),.512);
-    cradle.rotation.x=-.083;
-    box(cradle,p.cavity,[0,0,.094],[.532,.016,.19],.006);
-    const louvre=group(cradle,"louvre",[0,.015,.009]);
+    const high=y(.81),low=y(1.35);
+    const cradle=group(root,"intake frame",[x*side,.5*(high+low)+.003,z]);
+    cradle.rotation.z=side*Math.atan2(low-high,.54);
+    const louvre=group(cradle,"louvre",[0,0,.004]);
     louvre.userData.engine=side<0?0:1;
-    box(louvre,p.plain,[0,0,.084],[.515,.016,.168],.007);
-    rod(cradle,p.steel,[-.26,.013,0],[.26,.013,0],.009,.009,8);
+    louvre.userData.slot=j;
+    const width=Math.hypot(.527,high-low);
+    box(louvre,p.plain,[0,0,.092],[width,.012,.18],.005);
+    rod(louvre,p.steel,[-width*.446,-.01,.149],[width*.446,-.01,.149],.004);
+    rod(cradle,p.darkMetal,[-width*.51,0,0],[width*.51,0,0],.007,.007,9);
   }
 }
 
@@ -264,7 +302,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   const shark=p.id==="F-20";
   const mat=p.wings[i], span=mig?5.654:shark?4.039:4.065;
   const fillet:Rib[]=shark?[
-    [.777,-1.895,2.019,-.351,.074],[1.09,-2.015,2.011,-.332,.087],
+    [.755,-1.018,2.019,-.351,.074],[1.041,-1.332,2.011,-.332,.087],[1.106,-1.988,2.001,-.316,.081],
     [1.327,-1.954,1.97,-.282,.083],[1.51,-.589,1.905,-.242,.072],
     [1.652,-.37,1.898,-.226,.067]
   ]:[
@@ -272,14 +310,23 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     [1.431,-1.161,2.02,-.133,.147],[1.698,-.333,1.98,-.14,.119],
   ];
   if(mig)fulcrumShoulder(root,p,side);
-  else foil(root,mat,fillet,side,{uvScale:span});
+  else {
+    const filletSkin=foil(root,mat,fillet,side,{uvScale:span});
+    if(shark)openWell(filletSkin,handed(side,[.326,-.81,.087],[1.89,-.14,1.167]));
+  }
   const plan=plans[p.id];
   const shape=plan.ribs as Rib[], split=plan.division;
   const inner=shape.slice(0,split+1), outer=shape.slice(split);
   const end=plan.hinge;
   for(const [g,ribs,character] of [[root,inner,"flap"],[wing,outer,"aileron"]] as const) {
     const begin=ribs[0], last=ribs[ribs.length-1];
-    foil(g,mat,ribs,side,{front:.116,rear:end,uvScale:span});
+    const mainSkin=foil(g,mat,ribs,side,{front:.116,rear:end,uvScale:span});
+    if(shark && g===root){
+      openWell(mainSkin,handed(side,[.326,-.81,.159],[1.205,-.272,1.097]));
+      // Open the internal rib end cap without cutting through the upper shell.
+      openWell(mainSkin,handed(side,[.84,-.292,.244],[.858,-.221,.987]));
+    }
+    if(mig && g===root)openWell(mainSkin,handed(side,[1.66,-.37,-1.31],[1.958,.149,-.27]));
     const anchor:V=[begin[0]*side,begin[3],lerp(begin[1],begin[2],end)];
     const hinge=group(g,character,anchor);
     foil(hinge,mat,ribs,side,{front:end+.004,pivot:anchor,uvScale:span});
@@ -309,7 +356,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   lamp.userData.live=true;
   anim.push(s=>{lamp.visible=s.lamps;});
   const horizontal:Rib[]=mig?[
-    [1.644,3.31,5.617,-.208,.126],[1.921,3.551,5.646,-.23,.11],
+    [1.923,3.378,5.617,-.234,.126],[2.001,3.57,5.646,-.244,.11],
     [3.687,5.749,6.64,-.511,.078],[3.89,5.971,6.353,-.548,.04],
   ]:shark?[
     [.526,2.859,4.944,.028,.138],[.948,3.084,4.871,.011,.098],
@@ -326,9 +373,10 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     movable.rotation.z=s.tailFlex*side/(mig?3.89:2.3);
   });
   if(mig){
-    foil(stab,p.tail,[[1.414,.873,5.434,.085,.196],[1.619,1.12,5.768,-.005,.163],
+    foil(root,p.tail,[[1.414,.873,5.434,.085,.196],[1.619,1.12,5.768,-.005,.163],
                       [1.858,1.34,5.621,-.094,.091]],side,{uvScale:2.2});
-    rod(stab,p.plain,[side*1.698,.014,3.812],[side*1.72,-.218,5.575],.168,.109);
+    rod(root,p.plain,[side*1.698,.014,3.812],[side*1.72,-.218,5.575],.168,.109);
+    rod(root,p.steel,[side*1.608,-.234,4.584],[side*1.945,-.234,4.584],.064,.052,16);
   }
 }
 
@@ -356,11 +404,9 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
     rod(parent,p.steel,[1.803*side,2.167,5.497],[1.803*side,2.167,5.961],.022,.008);
   }
   const mat=p.fins[side>0 ? 1:0];
-  foil(parent,mat,ribs,side,{vertical:true,uvScale:max,rear:split});
-  const pivot:V=[side*ribs[0][3],0,lerp(ribs[0][1],ribs[0][2],split)];
-  const rudder=group(parent,"rudder",pivot);
-  foil(rudder,mat,ribs,side,{vertical:true,uvScale:max,front:split+.005,pivot});
-  animate.push(s=>{rudder.rotation.y=.417*s.yaw;});
+  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,mig?.252:p.id==="F-20"?.865:ribs[0][0],mig?2.02:max-.08);
+  const axis=new T.Vector3(...rudder.userData.axis);
+  animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.417*s.yaw);});
   const top=ribs[ribs.length-1];
   rod(parent,p.black,[top[3]*side,max-.009,top[1]],[top[3]*side,max-.009,top[2]],.044,.041);
   rod(parent,p.plain,[top[3]*side,max-.01,top[2]-.319],[top[3]*side,max-.01,top[2]+.277],.054,.022);

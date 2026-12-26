@@ -55,8 +55,8 @@ def desktop(target):
 
 def mac():
     root=ROOT/"out/macos"
-    src=root/"AirCombat.zip"
-    out=ROOT/"out/AirCombat-macOS.zip"
+    src=root/"PhysicalAirCombat.zip"
+    out=ROOT/"out/PhysicalAirCombat-macOS.zip"
     with ZipFile(src,"r") as original,ZipFile(out,"w",compression=ZIP_DEFLATED,compresslevel=5) as result:
         for original_file in original.infolist():
             result.writestr(original_file,original.read(original_file))
@@ -73,14 +73,14 @@ def archive(target):
         mac()
         return
     root=ROOT/"out"/target
-    out=ROOT/"out"/("AirCombat-"+("Windows" if target=="windows" else "Linux")+".zip")
+    out=ROOT/"out"/("PhysicalAirCombat-"+("Windows" if target=="windows" else "Linux")+".zip")
     with ZipFile(out,"w",compression=ZIP_DEFLATED,compresslevel=5) as result:
         for path in sorted(root.rglob("*")):
             if not path.is_file():continue
             key=path.relative_to(root).as_posix()
             if not key.startswith("data/") and path.suffix.lower() not in (".exe",".dll",".so",".x86_64",".pck",".md",""):
                 continue
-            info=ZipInfo.from_file(path,"AirCombat/"+key)
+            info=ZipInfo.from_file(path,"PhysicalAirCombat/"+key)
             info.create_system=3
             info.external_attr=(0o100755 if key.endswith((".x86_64",".so",".exe")) else 0o100644)<<16
             info.compress_type=ZIP_DEFLATED

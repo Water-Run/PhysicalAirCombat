@@ -11,7 +11,7 @@ const NOTES:={
     11:["苏联","早期红外","K-13 系列的红外型。博物馆记录将该系列的起源与 1958 年台海一次未爆事件联系起来。","Smithsonian   /   NASM A19930363000"],
     12:["中国","早期红外","霹雳-2 在引进的 K-13 基础上研制。保留独立型号与外形，各批次的可靠性缺乏可比统计。","北京航空航天博物馆   /   霹雳-2 展品说明"],
     2:["美国","红外","后续响尾蛇系列。可与早期型对照前翼轮廓、光学窗口和尾翼组件。","项目机队资料   /   AIM-9L"],
-    3:["美国","红外","响尾蛇系列后续改型。外观模式可观察弹体标记和挂架接口。","项目机队资料   /   AIM-9M"],
+    3:["美国","红外","1983 年开始交付。M 型改进了背景识别，采用低烟动力段。","USAF   /   AIM-9   ·   DCS F-15C 手册"],
     4:["苏联","红外","展品采用短弹体和小翼面布置。旋转模型可观察翼面间的位置关系。","项目机队资料   /   R-60M"],
     5:["苏联","红外","展品展示头部窗口、舵面与尾部构件。手册与机翼下挂载共用模型。","项目机队资料   /   R-73"],
     6:["美国","半主动雷达","后续雷达型展品。对照红外型号观察整流罩和翼面布局。","项目机队资料   /   AIM-7M"],
@@ -86,6 +86,14 @@ func setup(index:int,right:float)->void:
     stage.add_child(camera)
     specimen=RIG.component(code)
     stage.add_child(specimen)
+    var toggle:=C.button(self,"内构",span-138.,31.,104.,44.,Callable(),"dark","layers",16)
+    var legend:=C.label(self,"青  探测    紫  控制    黄  储能    灰  动力" if code not in [8,9] else "训练载荷    /    支撑结构",35.,size.y-145.,span-70.,38.,16,C.PALE)
+    legend.visible=false
+    toggle.pressed.connect(func():
+        legend.visible=not legend.visible
+        toggle.text="外观" if legend.visible else "内构"
+        RIG.show_core(specimen,legend.visible)
+        stage.render_target_update_mode=SubViewport.UPDATE_ONCE)
     _position()
     C.label(self,"拖动旋转     滚轮缩放     双击复位",35.,size.y-96.,span-63.,34.,16,C.MUTED)
     C.label(self,note[3],35.,size.y-53.,span-63.,30.,14,C.PALE,2)
@@ -115,8 +123,13 @@ func setup(index:int,right:float)->void:
         rows=[["探测元件","硫化铅  PbS" if code==10 else "早期红外 · 材料待核"],
             ["冷却方式","非制冷 · 自然散热" if code==10 else "被动散热 · 演示假设"],
             ["壳体温度",""],["相对响应",""],["电源余量",""],["动力段","有限工作 · 可失效"]]
-    if code in [2,3,4,5]:
-        rows[0]=["探测元件","红外探测器 · 具体批次待核"]
+    if code in [2,3]:
+        rows[0]=["探测材料","锑化铟  InSb  ·  系列资料"]
+        rows[1]=["冷却方式","制冷型" if code==2 else "闭式制冷  ·  手册描述"]
+        rows.insert(2,["首批交付","1976 年" if code==2 else "1983 年"])
+        rows.insert(3,["识别特征","全向红外" if code==2 else "改进热背景识别"])
+    elif code in [4,5]:
+        rows[0]=["探测元件","红外探测器"]
         rows[1]=["工作方式","热对比信号 · 游戏近似"]
     if code in [8,9]:
         rows=[["类别",note[1]],["安装位置","兼容内挂点"],["光学跟踪","无"],["飞行状态","随载机运动" if code==8 else "无动力"],["维护状态","随任务设置"]]
@@ -139,9 +152,9 @@ func setup(index:int,right:float)->void:
             on.text="断电" if power_on else "接通")
         y+=43.
         _temperature(0.)
-    var caveat:=C.label(self,"温度与响应为演示值，非实测性能。批次差异不代表历史故障率。" if demo else "展示使用游戏模型，未核对的材料和性能不作实测标注。",x,y+5.,w,57.,14,C.MUTED)
+    var caveat:=C.label(self,"温度与响应为演示值，非实测性能。批次差异不代表历史故障率。" if demo else "内构按功能分色，位置和比例为示意。",x,y+5.,w,57.,14,C.MUTED)
     caveat.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    C.button(self,"返回手册",span,size.y-76.,right,76.,back.emit,"primary","arrow--left",22)
+    C.button(self,"快速入门",span,size.y-76.,right,76.,back.emit,"secondary","arrow--left",20)
 
 func _diagram()->void:
     var origin:=Vector2(57.,60.)

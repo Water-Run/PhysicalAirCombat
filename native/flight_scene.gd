@@ -264,6 +264,13 @@ func reset_effects()->void:
     fixed_view=false
     last_tick=-1
 
+static func cockpit_available(p:Dictionary,s:Dictionary)->bool:
+    if int(p.end)==6 or p.get("escape",{}).get("launched",false):return false
+    for item in p.get("damage",[]):
+        if int(item.id)==1 and (item.detached or item.get("health",1.)<=.01):return false
+    var crew:Array=s.get("crew",[])
+    return crew.is_empty() or (not crew[0].get("lost",false) and not crew[0].get("ejected",false))
+
 func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->void:
     if not setup_ok:return
     reviewing=frame.has("recorded_fields")
@@ -277,7 +284,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
     else:geo.set_origin(p.position)
     var discontinuity:bool=last_tick<0 or frame.tick<last_tick or frame.tick-last_tick>300
     if int(p.end)!=6 and fixed_view:reset_camera()
-    if (int(p.end)!=0 or p.get("escape",{}).get("launched",false)) and camera.inside():switch(1)
+    if camera.inside() and not cockpit_available(p,s):switch(1)
     ownship.inside(camera.inside())
     _airplane(p,s,time)
     var seen:={}

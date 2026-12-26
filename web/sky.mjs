@@ -290,7 +290,7 @@ export function createSky(canvas) {
             gl.drawArrays(gl.TRIANGLES,0,3);
         };
     } catch (error) {
-        console.warn("AirCombat sky unavailable",error);
+        console.warn("PhysicalAirCombat sky unavailable",error);
         return null;
     }
 }

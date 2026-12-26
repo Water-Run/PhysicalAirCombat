@@ -5,6 +5,7 @@ const CHART=preload("res://navmap.gd")
 const LABELS=preload("res://designations.gd")
 const PLAN=preload("res://home.gd")
 const VIEW=preload("res://inspection.gd")
+const PILOT_STATUS=preload("res://pilot_status.gd")
 const HISTORY=preload("res://flight_history.gd")
 const INTERESTS:=["自动","飞行","机体","动力","导航","天气","机组"]
 var history:HISTORY
@@ -23,6 +24,7 @@ var part_numbers:Array=[]
 var profiles:Array=[]
 var lattice:PackedFloat32Array
 var parts:Dictionary={}
+var battle:Control
 var graph_group:=0
 var seconds:=60.
 var overview:Control
@@ -114,6 +116,7 @@ func build()->void:
         saved_span=display.span
     display=null
     model_view=null
+    battle=null
     if is_instance_valid(ui):
         remove_child(ui)
         ui.queue_free()
@@ -146,18 +149,21 @@ func build()->void:
     C.label(ui,"%s  %s"%[runway.name,runway.end],x+26.,y+height-65.,rail*.56,35.,17)
     C.label(ui,HISTORY.stamp(packet.state.time),x+rail*.606,y+height-65.,rail*.37,35.,18,C.INK,2)
     var table_y:=y+height-193.
-    for i in 4:
+    var tab_width:=clampf((w-440.)/5.,86.,114.)
+    for i in 5:
         var kind:="nav" if not quick and tab==i else "ghost"
-        C.button(ui,["航图","机体","模拟","天气"][i],right+(i*114.),y+15.,114.,48.,_change.bind(i),kind,
-            ["map","plane","connection-signal","cloud"][i],18)
+        C.button(ui,["航图","部件","天气","战斗","模拟"][i],right+(i*tab_width),y+15.,tab_width,48.,_change.bind(i),kind,
+            ["map","cube-view","cloud","center--circle","connection-signal"][i] if tab_width>=97. else "",18)
     if quick:
         _configuration(right,y+81.,w)
     elif tab==1:
         _structure(right,y+78.,w,table_y-y-88.)
     elif tab==2:
-        _simulation(right,y+78.,w,table_y-y-88.)
-    elif tab==3:
         _weather(right,y+78.,w,table_y-y-88.)
+    elif tab==3:
+        _combat(right,y+78.,w,table_y-y-88.)
+    elif tab==4:
+        _simulation(right,y+78.,w,table_y-y-88.)
     else:
         C.field(ui,CHART.LAYERS,layer_idx,right+w-420.,y+16.,205.,45.,_layer)
         display=CHART.new()
@@ -192,6 +198,7 @@ func sync(data:Dictionary)->void:
         _snapshot()
         _overview()
         _telemetry()
+        if is_instance_valid(battle):_combat_readings()
         if is_instance_valid(model_view):
             model_view.inventory=parts
             model_view.mesh.pose(packet.own,packet.state.time,packet.state)
@@ -207,7 +214,9 @@ func _telemetry()->void:
     var weather:=str(PLAN.WEATHER[int(mission.weather)])
     var quality:=float(p.get("integrity",packet.own.get("integrity",1.)))
     var damage:="结构完整" if int(p.broken)==0 and quality>.9999 else "%.1f %%  /  %d 断裂"%[quality*100.,int(p.broken)]
-    if p.get("water",false):damage=("迫降  " if p.get("ditched",false) else "入水  ")+"%d L"%int(p.floodedLitres)
+    if p.get("water",false):damage="进水  %d L"%int(p.floodedLitres)
+    var result:=VIEW.overall(packet,parts)
+    if result.has("verdict"):damage="%s  ·  %.1f %%"%[result.verdict,100.*quality]
     if int(packet.own.end)==6:damage="解体  ·  0.0 %"
     var cells:=[["天气 / 当地时间","%s  %s"%[weather,local]],
         ["真空速","%d km/h"%roundi(p.tas*3.6)],["气压高度","%d m"%roundi(p.altitude)],["航向  /  最大过载","%03d°   %+.2f g"%[roundi(p.heading),p.get("peakG",p.nz)]],
@@ -258,14 +267,13 @@ func _input(event:InputEvent)->void:
                 _choose(posmod(interest+(-1 if shift.x>0 else 1),INTERESTS.size()))
                 get_viewport().set_input_as_handled()
 
-func _crew_summary()->String:
-    var crew:Array=packet.state.get("crew",[])
-    if crew.is_empty():return "—"
-    if crew.size()==1:return "飞行员 · "+VIEW.status_text(crew[0])
-    var available:=0
-    for person in crew:
-        if not person.incapacitated and not person.ejected:available+=1
-    return "机组  %d / %d"%[available,crew.size()]
+func _crew_display(parent:Control,where:Rect2,people:Array)->void:
+    if people.is_empty():return
+    var area:=(where.size.x+10.)/people.size()
+    for i in people.size():
+        var item:=PILOT_STATUS.new()
+        item.assign(people[i],people.size()>1)
+        C.place(parent,item,where.position.x+area*i,where.position.y,area-10.,where.size.y)
 
 func _overview()->void:
     if not is_instance_valid(overview):return
@@ -309,16 +317,19 @@ func _overview()->void:
         var overview_name:="整机 · %.1f %%"%(s.get("integrity",1.)*100.)
         if int(packet.own.end)==6:overview_name="机体解体 · 0 %"
         elif part>=0:overview_name=VIEW.label(part,packet.own.id)+" · "+VIEW.status_text(parts[part])
-        C.label(btn,overview_name,9.,2.,w-37.,32.,16,VIEW.OK if part<0 else VIEW.tint(parts[part]),1)
+        var verdict:=VIEW.overall(packet,parts)
+        if verdict.get("verdict","")=="失控":overview_name="失控 · "+(VIEW.label(part,packet.own.id) if part>=0 else "操纵失效")
+        C.label(btn,overview_name,9.,2.,w-37.,32.,16,VIEW.tint(verdict) if verdict.has("verdict") else VIEW.OK if part<0 else VIEW.tint(parts[part]),1)
         C.label(btn,"↗",w-31.,2.,26.,31.,17,C.MUTED)
-        var height:=maxf(32.,h-124.)
+        var height:=maxf(32.,h-144.)
         if int(packet.own.end)!=6:
             VIEW.icon(btn,profiles,parts,0,Rect2(10.,34.,(w-23.)*.512,height))
             VIEW.icon(btn,profiles,parts,1,Rect2(w*.55,36.,w*.4,height-4.))
         else:
             C.label(btn,"残片  %d 件"%(packet.get("shards",PackedFloat32Array()).size()/16),12.,34.,w-22.,height,20,C.MUTED,2)
-        C.label(btn,_crew_summary(),10.,h-87.,w*.61,27.,15,C.PALE)
-        C.label(btn,"峰值 %+.1f g"%s.get("peakG",0.),w*.59,h-87.,w*.41,27.,15,C.MUTED,2)
+        var flight_crew:Array=s.get("crew",[])
+        _crew_display(btn,Rect2(10.,h-101.,w-22. if flight_crew.size()>1 else w*.53,38.),flight_crew)
+        if flight_crew.size()==1:C.label(btn,"%+.1f g"%s.get("peakG",0.),w*.65,h-101.,w*.34,30.,16,C.MUTED,2)
         return
     if attention==1:
         rows=[["真空速","%d km/h"%roundi(s.tas*3.6)],["剩余燃油","%d kg"%roundi(s.fuel)],
@@ -358,9 +369,8 @@ func _overview()->void:
             var item:Dictionary=members[i]
             var row_h:=minf(58.,(h-88.)/count)
             var btn:=C.button(overview,"",0.,48.+i*row_h,w,row_h-2.,_jump_to.bind(VIEW.CREW+i),"dark")
-            C.label(btn,VIEW.label(VIEW.CREW+i,packet.own.id),10.,0.,w*.4,row_h-2.,16,C.INK)
-            C.label(btn,"%+.1f g"%item.nz,w*.39,0.,w*.32,row_h-2.,17,C.PALE,2)
-            C.label(btn,VIEW.status_text(item),w*.76,0.,w*.22,row_h-2.,16,VIEW.tint(item),1)
+            _crew_display(btn,Rect2(12.,3.,w*.61,row_h-9.),[item])
+            C.label(btn,"%+.1f g"%item.nz,w*.721,0.,w*.25,row_h-2.,17,C.MUTED,2)
         C.label(overview,"最大 %+.2f g    最小 %+.2f g"%[s.get("peakG",0.),s.get("minG",0.)],5.,h-34.,w-10.,31.,16,C.MUTED,2)
         return
     else:
@@ -416,11 +426,13 @@ func _select_part(part:int,child:=-1)->void:
     for old in info.get_children():old.queue_free()
     var s:Dictionary=packet.state
     var p:Dictionary=packet.own
-    var data:Dictionary=parts.get(detail,{"health":s.get("integrity",1.),"destroyed":int(p.end)==6})
+    var data:Dictionary=parts[detail] if detail>=0 else VIEW.overall(packet,parts)
     var w:=info.size.x
     C.divider(info,0.,0.,w,info.size.y-12.,C.BASE)
     C.label(info,VIEW.label(detail,p.id),16.,9.,w-92.,39.,22,C.INK,1)
-    C.label(info,VIEW.status_text(data),w-66.,10.,62.,36.,17,VIEW.tint(data),1)
+    if detail>=VIEW.CREW:
+        _crew_display(info,Rect2(w-125.,7.,109.,40.),[data])
+    else:C.label(info,VIEW.status_text(data),w-66.,10.,62.,36.,17,VIEW.tint(data),1)
     var offset:=55.
     var choices:Array=[-1]
     var names:Array=["整个部件"]
@@ -471,13 +483,13 @@ func _select_part(part:int,child:=-1)->void:
             if idx>=VIEW.CREW:continue
             if parts[idx].get("detached",false):detached+=1
             elif VIEW.code(parts[idx])>0:impaired+=1
-        values=[["整体完整度","%.1f %%"%(100.*data.health)],["当前总质量","%.1f kg"%s.mass],
+        values=[["结构完整度","%.1f %%"%(100.*data.health)],["当前总质量","%.1f kg"%s.mass],
             ["受损 / 脱落","%d / %d"%[impaired,detached]],["结构断裂","%d 处"%int(s.broken)],
             ["实时过载","%+.2f g"%s.nz],["最大 / 最小","%+.2f / %+.2f g"%[s.get("peakG",s.nz),s.get("minG",s.nz)]],
             ["设计正过载","%.1f g"%s.get("maxG",0.)],
             ["已飞 / 设计","%.1f / %d h"%[s.get("lifeHours",0.),int(s.get("serviceLife",0))]],
             ["寿命消耗","%.1f %%"%(100.*s.get("lifeHours",0.)/maxf(1.,s.get("serviceLife",1.)))],
-            ["机组",_crew_summary()]]
+            ["机组",""]]
         if data.destroyed:
             var total:=0
             for n in model_view.piece_counts.values():total+=int(n)
@@ -530,8 +542,100 @@ func _select_part(part:int,child:=-1)->void:
         C.divider(info,14.,top,w-28.)
         var px:=14 if gap<34. else 16
         C.label(info,values[j][0],16.,top,w*.43,gap,px,C.MUTED)
+        if values[j][0]=="机组":
+            var crew:Array=s.get("crew",[])
+            _crew_display(info,Rect2(99. if crew.size()<3 else 66.,top+2.,w-(117. if crew.size()<3 else 77.),gap-5.),crew)
+            continue
         var value:=C.label(info,values[j][1],w*.39,top,w*.61-18.,gap,px+1,C.INK,2)
         value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+
+func _combat(x:float,y:float,w:float,h:float)->void:
+    battle=Control.new()
+    C.place(ui,battle,x,y,w,h)
+    _combat_readings()
+
+func _combat_readings()->void:
+    if not is_instance_valid(battle):return
+    for child in battle.get_children():child.queue_free()
+    var w:=battle.size.x
+    var h:=battle.size.y-10.
+    var left:=w*.568
+    var x:=left+17.
+    var right:=w-x
+    var s:Dictionary=packet.state
+    var p:Dictionary=packet.own
+    var rack:=int(s.rack)
+    var title:="本机挂载"
+    var installed:=0
+    var total:=0.
+    for a in p.mounts:
+        if a[1]<=1 and a[0]>0:
+            installed+=1
+            total+=a[6]
+    C.divider(battle,0.,0.,left,h,C.BASE)
+    C.label(battle,title,18.,11.,left-200.,38.,22,C.INK,1)
+    var summary:=C.label(battle,"%d 件    %.0f kg"%[installed,total],left-215.,12.,196.,37.,17,C.PALE,2)
+    summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    var status:=["在架","解锁中","离架","空挂点","损坏"]
+    var col:=(left-36.)*.5
+    var row:=minf(77.,(h-228.)/3.)
+    var pairs:=[0,2,4] if p.id=="MiG-29A" else [0,4,2]
+    for i in 3:
+        for k in 2:
+            var slot:int=pairs[i]+k
+            var station:Array=p.mounts[slot]
+            var state:=int(station[1])
+            var loaded:=int(station[0])>0 and state<2
+            var item:=str(LABELS.STORES[int(station[0])]) if loaded else "—"
+            var active:=loaded and rack==slot
+            var yy:=63.+row*i
+            var xx:=14.+(col+8.)*k
+            var b:=C.button(battle,"",xx,yy,col,row-7.,_jump_to.bind(24+slot),
+                "selected" if active else "default")
+            b.disabled=not parts.has(24+slot)
+            b.tooltip_text="检查安装部件" if not b.disabled else "无挂载连接"
+            C.label(b,"%02d  %s%s"%[slot+1,"左" if not k else "右",["内","中","外"][i]],11.,1.,col*.44,(row-7.)*.49,14,C.MUTED)
+            C.label(b,item,11.,(row-7.)*.42,col*.61,(row-7.)*.51,17,C.INK if loaded else C.MUTED,2)
+            var condition:=C.label(b,"已选" if active else status[state],col*.61,1.,col*.39-12.,(row-7.)*.49,14,
+                C.WARN if state==4 else C.PALE if active else C.MUTED)
+            condition.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+            if loaded:
+                var mass:=C.label(b,"%.0f kg"%station[6],col*.54,(row-7.)*.42,col*.46-12.,(row-7.)*.51,15,C.MUTED,2)
+                mass.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    var start:=72.+row*3.
+    var values:=[["机炮余弹","%d"%s.rounds],["热焰弹","%d"%s.flares],["箔条","%d"%s.chaff],
+        ["总保险","接通" if s.armed else "安全"],["雷达","供电" if s.radar and s.powered else "关闭"],
+        ["本机观测","%d 条"%s.tracks.filter(func(t):return not t.shared).size()]]
+    var slot_h:=minf(79.,(h-start-6.)*.5)
+    for i in values.size():
+        var xx:=16.+(i%3)*(left-25.)/3.
+        var yy:=start+(i/3)*slot_h
+        C.divider(battle,xx,yy,(left-25.)/3.-7.)
+        C.label(battle,values[i][0],xx,yy+3.,left*.29,slot_h*.4,15,C.MUTED)
+        C.label(battle,values[i][1],xx,yy+slot_h*.393,left*.29,slot_h*.54,19,C.WARN if i==3 and s.armed else C.INK,2)
+    C.label(battle,"交战记录",x+3.,9.,right-110.,40.,22,C.INK,1)
+    C.button(battle,"飞行日志",x+right-111.,9.,110.,38.,_change.bind(4),"ghost","",16)
+    var scroll:=ScrollContainer.new()
+    C.place(battle,scroll,x,58.,right,h-60.)
+    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    var feed:=VBoxContainer.new()
+    feed.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    scroll.add_child(feed)
+    for event in history.logs:
+        if event.key not in ["direct","proximity","gun","release","latch","flare","chaff","decoy","arm","radar",
+            "irst","power_loss","motor_loss","inert_contact","break_lock","mount_lost","expired","impact","collision","breakup","fire","eject"]:continue
+        var card:=Control.new()
+        card.custom_minimum_size.y=55.
+        feed.add_child(card)
+        var mine:bool=event.actor==packet.slot
+        var note:String=HISTORY.EVENTS.get(event.key,event.key)
+        if int(event.weapon)>0:note+="    "+str(LABELS.STORES[int(event.weapon)])
+        C.divider(card,0.,0.,right-12.)
+        C.label(card,HISTORY.event_stamp(event),3.,3.,124.,47.,14,C.PALE,2)
+        C.label(card,("本机   " if mine else "来向   ")+note,130.,3.,right-152.,47.,16,C.INK if mine else C.WARN)
+    if feed.get_child_count()==0:
+        C.divider(battle,x,58.,right)
+        C.label(battle,"本架次尚无交战记录",x+3.,69.,right-8.,41.,16,C.MUTED)
 
 func _simulation(x:float,y:float,w:float,h:float)->void:
     C.field(ui,HISTORY.GROUPS,graph_group,x+w-334.,y-61.,149.,45.,func(i):graph_group=i;build())
@@ -595,7 +699,7 @@ func _weather(x:float,y:float,w:float,h:float)->void:
     var altitude:=float(packet.state.altitude)
     var msl:=float(mission.get("pressure_msl",1013.25))
     var field_alt:=float(model.fields[mission.runway].alt)
-    var temperature:=float(mission.get("temperature",15.-.0065*field_alt))
+    var temperature:=float(packet.state.get("tempC",mission.get("temperature",15.-.0065*field_alt)))
     var aboard:=temperature-.0065*(clampf(altitude,0.,11000.)-field_alt)
     var moon:=air.moon_direction
     var az:=fposmod(rad_to_deg(atan2(moon.x,-moon.z)),360.)

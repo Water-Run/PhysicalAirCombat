@@ -34,7 +34,7 @@ var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
     "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
-    "all_vision":false,"view_strip":0,"palette":0,"accent":0,"units":0,"naming":2,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
+    "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
     "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_position":0,"feedback_life":4,
     "stats_mode":1,"feedback":false,"marker_fields":3,"label_view":0,"label_filter":0,"label_objects":true,
@@ -94,7 +94,7 @@ var decoder:MeshInstance3D
 var captured:Dictionary={}
 
 func _ready()->void:
-    print("AirCombat • ",RenderingServer.get_current_rendering_method()," • ",RenderingServer.get_video_adapter_name())
+    print("PhysicalAirCombat • ",RenderingServer.get_current_rendering_method()," • ",RenderingServer.get_video_adapter_name())
     arguments=OS.get_cmdline_user_args()
     script_test=arguments.has("--qa")
     quick=arguments.has("--fly")
@@ -104,6 +104,7 @@ func _ready()->void:
             quick=true
     if not script_test and not OS.has_feature("mobile") and DisplayServer.get_name()!="headless" and not arguments.has("--windowed"):
         get_window().mode=Window.MODE_MAXIMIZED
+    if not script_test:INSTALL.upgrade_profile()
     get_tree().auto_accept_quit=false
     add_child(menu_audio)
     add_child(shell)
@@ -301,6 +302,7 @@ func _boot()->void:
     if live_weather:call_deferred("_lookup")
     cover.advance(3,"正在解码地形高度与卫星图层")
     if not quick:await _load_ground(preview_point)
+    if earth_cache.has("coarse"):home.atlas_image=ImageTexture.create_from_image(earth_cache.coarse)
     cover.advance(4,"正在准备三维机体与场景")
     await get_tree().process_frame
     home.launch.connect(_start)
@@ -524,6 +526,7 @@ func _preview(model:String,view:int) -> void:
     run_config.scenario=0
     if home.section!=0:
         var activity:="hangar" if home.section!=6 else "stores"
+        bay.choose_backdrop(preferences.backdrop if home.section!=7 else 2)
         if not bay.inspect(runtime,run_config,model,view,home.charts.get(model,{}),activity):
             _notice("无法加载机型  "+model)
             return

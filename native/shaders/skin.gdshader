@@ -15,6 +15,7 @@ uniform bool cockpit = false;
 uniform bool stencilled = false;
 uniform bool has_grain = false;
 uniform mat4 reference;
+uniform vec4 outlet=vec4(0.);
 uniform vec3 spar; // inboard, shared seam, outboard
 uniform vec4 ribs[10]; // x, leading z, trailing z, y
 uniform int rib_count=0;
@@ -26,6 +27,8 @@ uniform int inspection=0;
 uniform bool interior=false;
 uniform bool structure_active=false;
 uniform bool rigid_link=false;
+uniform bool under_skin=false;
+varying float local_damage;
 uniform float skin_temperature=0.;
 
 instance uniform vec3 modal : instance_index(0);
@@ -142,7 +145,23 @@ vec3 carry(in vec3 p,inout vec3 n,float angle,out vec2 material_uv) {
     return dest-p;
 }
 
+float material_loss(vec3 p,int id){
+    vec4 center=texelFetch(skeleton,ivec2(0,id),0);
+    vec3 h=texelFetch(skeleton,ivec2(1,id),0).xyz;
+    vec3 g=clamp((p-center.xyz)/(2.*max(h,vec3(.001)))+.5,vec3(0.),vec3(1.));
+    if(center.w>.5)g=center.w<1.5?g.yzx:g.zxy;
+    int cell=clamp(int(g.x*5.),0,4);
+    vec3 t=vec3(g.yz,g.x*5.-float(cell));
+    float retained=0.;
+    for(int k=0;k<8;k++){
+        float load=texelFetch(skeleton,ivec2(28+4*cell+k,id),0).w;
+        retained+=load*((k&1)!=0?t.x:1.-t.x)*((k&2)!=0?t.y:1.-t.y)*((k&4)!=0?t.z:1.-t.z);
+    }
+    return clamp(1.-retained,0.,1.);
+}
+
 void vertex(){
+    local_damage=0.;
     vec3 p = (reference * vec4(VERTEX,1.0)).xyz;
     location=p;
     vec3 offset = vec3(0.0);
@@ -187,6 +206,18 @@ void vertex(){
         if(inspection==6)diagnostic=clamp(sample_.x*.5,0.,1.);
         if(inspection==4 && rib_count==0)diagnostic=.5;
     }
+    if(structure_active && failure.w>.012 && member>=0 && !under_skin && !rigid_link){
+        local_damage=material_loss(p,member);
+        float buckle=smoothstep(.17,.88,local_damage);
+        float wrinkle=.59*sin(21.*p.z+13.*p.x)+.41*sin(39.*p.z-14.*p.y);
+        offset+=normalize(mat3(reference)*NORMAL)*buckle*(wrinkle*.026-.019);
+    }
+    if(outlet.w>.001){
+        float run=clamp(((p.z-outlet.z)/outlet.w-.18)/.82,0.,1.);
+        float travel=mix(-.117,.012,clamp(modal.x,0.,1.));
+        offset.xy+=(p.xy-outlet.xy)*travel*run;
+        offset.z-=run*travel*travel*outlet.w*.24;
+    }
     VERTEX+=to_mesh*offset;
     cavity=COLOR.a;
 }
@@ -195,6 +226,18 @@ float hash31(vec3 p) {
     p=fract(p*0.1031);
     p+=dot(p,p.zyx+31.27);
     return fract((p.x+p.y)*p.z);
+}
+float tear_noise(vec3 q) {
+    vec3 base=floor(q);
+    vec3 f=fract(q);
+    f=f*f*(3.-2.*f);
+    float k=0.;
+    for(int j=0;j<8;j++){
+        vec3 bit=vec3(float(j&1),float((j>>1)&1),float((j>>2)&1));
+        vec3 w=mix(1.-f,f,bit);
+        k+=hash31(base+bit)*w.x*w.y*w.z;
+    }
+    return k;
 }
 void fragment(){
     if(cabin_cut.w>.5 && abs(location.x-cabin_cut.x)<.69 && abs(location.z-cabin_cut.z)<2.03)discard;
@@ -214,7 +257,7 @@ void fragment(){
         vec4 bits=texelFetch(skeleton,ivec2(52+coord.x,member),0);
         int packed_bits=int(coord.y==0?bits.r:(coord.y==1?bits.g:(coord.y==2?bits.b:bits.a)));
         int damage=(packed_bits>>(coord.z*4))&15;
-        if(damage==15)discard;
+        if(damage==15 && !under_skin)discard;
         rupture=float(damage)/15.;
     }
     vec4 ink=texture(paint,UV);
@@ -238,7 +281,13 @@ void fragment(){
     if(failure.w>0.001) {
         float fleck=hash31(floor(location*118.0));
         float damage=clamp(failure.w,0.0,1.0);
-        soot=smoothstep(.09,.96,damage)*(.46+.37*fleck);
+        float crush=smoothstep(.14,.88,max(rupture,local_damage));
+        float cell_crack=tear_noise(location*vec3(6.,9.,7.)+fleck*.12);
+        float scratch=tear_noise(location*vec3(9.,9.,34.));
+        float peel=smoothstep(.05,.16,cell_crack*.67+scratch*.33+crush*.46-.71)*crush;
+        albedo=mix(albedo,vec3(.352,.374,.393)*(.48+.69*fleck),peel);
+        soot=smoothstep(.21,.96,damage)*(.31+.26*fleck)+crush*(.27+.41*cell_crack);
+        soot=min(.94,soot);
         albedo=mix(albedo,vec3(.019,.014,.012),soot);
     }
     AO=0.17+0.83*light;

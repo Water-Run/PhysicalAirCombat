@@ -243,7 +243,7 @@ public:
         playback->engine=engine;
         return playback;
     }
-    String _get_stream_name() const override {return "AirCombat acoustics";}
+    String _get_stream_name() const override {return "PhysicalAirCombat acoustics";}
     double _get_length() const override {return 0.;}
     bool _is_monophonic() const override{return true;}
     bool submit(const String& frame,Vector3 eye,Vector3 right,Vector3 velocity,bool inside,bool feedback) {

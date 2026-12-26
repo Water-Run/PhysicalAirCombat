@@ -4,6 +4,21 @@ extends RefCounted
 ## keep the editable data tree alongside the executable. On Android the same
 ## tree is unpacked from a versioned local archive only on the first launch.
 
+# Migrate only the simulator's own small preferences. Never overwrite a
+# newer profile. Existing screenshots and replay archives remain usable
+# from their original paths without duplicating gigabytes of captures.
+static func upgrade_profile(destination:="user://")->void:
+    if OS.has_feature("mobile"):return
+    var current:=ProjectSettings.globalize_path(destination).simplify_path().trim_suffix("/")
+    var legacy:=current.get_base_dir().path_join("AirCombat")
+    if current==legacy or not DirAccess.dir_exists_absolute(legacy):return
+    for file in ["display.ini","controls.cfg","loadouts.cfg","sorties.ini"]:
+        var source:=legacy.path_join(file)
+        var target:=current.path_join(file)
+        if FileAccess.file_exists(source) and not FileAccess.file_exists(target):
+            if DirAccess.copy_absolute(source,target)!=OK:
+                push_warning("无法迁移旧版设置  "+file)
+
 static func valid(root:String)->bool:
     return FileAccess.file_exists(root+"/airfields.json") and FileAccess.file_exists(root+"/terrain/strait.acd") and FileAccess.file_exists(root+"/audio/cold.wav") and FileAccess.file_exists(root+"/fleet.json")
 

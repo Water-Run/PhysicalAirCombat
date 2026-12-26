@@ -20,7 +20,9 @@ var mesh:RIG
 var picture:TextureRect
 var inventory:Dictionary={}
 var state:Dictionary
-var selected:=0
+var selected:=-1
+var reference_stage:SubViewport
+var reference_camera:Camera3D
 var surfaces:Array=[]
 var yaw:=-.911
 var elev:=.64
@@ -62,7 +64,35 @@ static func label(idx:int,model:String)->String:
     if idx>=16:return "发动机 %d"%(idx-13)
     return PARTS[idx] if idx>=0 and idx<PARTS.size() else "组件 %d"%idx
 
+static func overall(packet:Dictionary,parts:Dictionary)->Dictionary:
+    var p:Dictionary=packet.own
+    var s:Dictionary=packet.state
+    var report:={"health":s.get("integrity",p.get("integrity",1.)),"destroyed":int(p.end)==6}
+    if report.destroyed:return report
+    var airframe_loss:bool=int(p.end)==1 or parts.get(2,{}).get("detached",false) or parts.get(1,{}).get("detached",false)
+    var no_control:bool=not s.get("wow",false) and s.get("tas",0.)>30. and s.pressure[0]<.055 and s.pressure[1]<.055
+    if airframe_loss or no_control:
+        report.verdict="失控"
+        report.level=4
+    elif p.get("escape",{}).get("launched",false):
+        report.verdict="离机"
+        report.level=7
+    elif int(p.end)==2:
+        report.verdict="入水"
+        report.level=5
+    elif parts.values().any(func(item):return item.get("fire",0.)>.01):
+        report.verdict="起火"
+        report.level=6
+    elif parts.get(3,{}).get("detached",false) or parts.get(4,{}).get("detached",false):
+        report.verdict="重损"
+        report.level=3
+    elif s.get("broken",0)>0 and report.health>.995:
+        report.verdict="轻损"
+        report.level=1
+    return report
+
 static func code(status:Dictionary)->int:
+    if status.has("level"):return int(status.level)
     if status.get("destroyed",false):return 8
     if status.get("detached",false):return 7
     if float(status.get("fire",0.))>.005:return 6
@@ -82,10 +112,11 @@ static func tint(status:Dictionary)->Color:
     return PALETTE[code(status)]
 
 static func status_text(status:Dictionary)->String:
+    if status.has("verdict"):return status.verdict
     if status.has("seat"):
         if status.get("lost",false):return "遇难"
         if status.get("ejected",false):return "离机"
-        if status.get("incapacitated",false):return "失能"
+        if status.get("incapacitated",false):return "昏迷"
         if float(status.get("reserve",1.))<.36:return "过载"
         return "清醒"
     return CAPTIONS[code(status)]
@@ -138,7 +169,9 @@ static func icon(ui:Control,profiles:Array,parts:Dictionary,n:int,rect:Rect2)->v
     var colors:=PackedColorArray([Color.TRANSPARENT])
     for i in 24:
         var row:Dictionary=parts.get(i,{})
-        colors.append(tint(row) if code(row)>0 else Color("729eaf"))
+        var ink:=tint(row) if code(row)>0 else Color("729eaf")
+        if row.get("detached",false):ink.a=.35
+        colors.append(ink)
     fill.set_shader_parameter("parts",colors)
     tex.material=fill
     C.place(ui,tex,rect.position.x,rect.position.y,rect.size.x,rect.size.y)
@@ -196,9 +229,49 @@ func open(snapshot:Dictionary,parts:Dictionary,values:PackedFloat32Array,index:i
     picture.texture=stage.get_texture()
     picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     picture.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    _detached_outline()
     resized.connect(_position)
     select(index)
     _position()
+
+func _detached_outline()->void:
+    if int(state.own.end)==6:return
+    var material:=StandardMaterial3D.new()
+    material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.cull_mode=BaseMaterial3D.CULL_DISABLED
+    for id in inventory:
+        if id<0 or id>=mesh.parts.size() or mesh.parts[id]==null or not inventory[id].get("detached",false):continue
+        if reference_stage==null:
+            reference_stage=SubViewport.new()
+            reference_stage.own_world_3d=true
+            reference_stage.transparent_bg=true
+            reference_stage.render_target_update_mode=SubViewport.UPDATE_ONCE
+            reference_stage.msaa_3d=Viewport.MSAA_2X
+            add_child(reference_stage)
+            reference_camera=Camera3D.new()
+            reference_camera.current=true
+            reference_stage.add_child(reference_camera)
+        var source:Node3D=mesh.parts[id]
+        # The original local mesh, without any displacement textures or
+        # pickable proxies. The auxiliary camera renders just a depth mask.
+        for child in source.find_children("*","MeshInstance3D",true,false):
+            if child.get_meta("inside_part",false) or child.get_meta("part",id)!=id:continue
+            if child.mesh==null or child.get_parent().get_meta("label","")=="plume":continue
+            var shell:=MeshInstance3D.new()
+            shell.mesh=child.mesh
+            shell.transform=mesh.asset.global_transform.affine_inverse()*child.global_transform
+            shell.material_override=material
+            shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            reference_stage.add_child(shell)
+    if reference_stage==null:return
+    var diagram:=TextureRect.new()
+    C.full(self,diagram)
+    diagram.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+    diagram.texture=reference_stage.get_texture()
+    diagram.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    var ink:=ShaderMaterial.new()
+    ink.shader=preload("res://shaders/missing.gdshader")
+    diagram.material=ink
 
 func _wreckage()->void:
     mesh.visible=false
@@ -311,6 +384,11 @@ func _position()->void:
     var direction:=Vector3(sin(yaw)*cos(elev),sin(elev),-cos(yaw)*cos(elev))
     cam.set_orthogonal(length_*maxf(.885,1.21*size.y/size.x)*zoom,.01,length_*10.)
     cam.look_at_from_position(center+direction*length_*2.,center,Vector3.UP)
+    if reference_stage!=null:
+        reference_stage.size=stage.size
+        reference_camera.set_orthogonal(cam.size,cam.near,cam.far)
+        reference_camera.transform=cam.transform
+        reference_stage.render_target_update_mode=SubViewport.UPDATE_ONCE
     stage.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func pick(pos:Vector2)->void:

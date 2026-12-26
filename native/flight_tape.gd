@@ -130,6 +130,8 @@ func _write_loop()->void:
             "angles":frame.own.angles,"velocity":frame.own.velocity,"end":frame.own.end,
             "integrity":s.get("integrity"),"fractures":s.get("broken"),"nz":s.get("nz"),"peakG":s.get("peakG"),
             "fuel":s.get("fuel"),"hydraulic":s.get("pressure"),"volts":s.get("volts"),"gear":frame.own.get("legs"),
+            "water":frame.own.get("water",false),"waterPeakPa":frame.own.get("waterPeakPa",0.),
+            "waterWorkJ":s.get("waterWorkJ",0.),"floodedLitres":s.get("floodedLitres",0.),
             "mass":s.get("mass"),"lifeHours":s.get("lifeHours"),"serviceLife":s.get("serviceLife"),"initialHealth":s.get("initialHealth"),"shards":row.shards.size()/16}
         var events:Array=[]
         for event in frame.events:

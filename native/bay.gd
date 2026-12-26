@@ -35,7 +35,29 @@ var _lights:Array[DirectionalLight3D]=[]
 var _sky:=Environment.new()
 var _last_screen:=Vector2.ZERO
 var _draws:=0
-var _lower:=false
+const BACKDROPS:=["机库","停机位","天空","蓝图"]
+var backdrop:=0
+var _parked:=false
+
+func choose_backdrop(index:int)->void:
+    backdrop=clampi(index,0,BACKDROPS.size()-1)
+    transparent_bg=backdrop==3
+    _sky.fog_enabled=backdrop!=3
+    _sky.ambient_light_energy=[.646,.88,.98,.84][backdrop]
+    var outside:=backdrop in [1,2]
+    var sky:ProceduralSkyMaterial=_sky.sky.sky_material
+    sky.sky_top_color=Color("3377bc") if outside else Color("26344a")
+    sky.sky_horizon_color=Color("c7dced") if outside else Color("66798e")
+    sky.ground_horizon_color=Color("9bb3c5") if outside else Color("576575")
+    sky.ground_bottom_color=Color("364f67") if outside else Color("101722")
+    floor_mat.set_shader_parameter("apron",backdrop==1)
+    for child in surroundings.get_children():
+        child.visible=backdrop<2 if child==platform else backdrop==0
+    _lights[0].light_energy=2.06 if outside else 1.56
+    _lights[2].light_energy=1.46 if backdrop>=2 else .39
+    if awake:
+        _position(0.)
+        repaint()
 
 func _ready()->void:
     own_world_3d=true
@@ -76,7 +98,7 @@ func _ready()->void:
     add_child(studio)
     _source(Vector3(-.49,1.,-.63),Color("fff1df"),1.56,true)
     _source(Vector3(.46,.85,1.),Color("b9dcff"),1.16,false)
-    _source(Vector3(-1.,-.187,.9),Color("9abfea"),.31,false)
+    _source(Vector3(-.66,-1.,.38),Color("9abfea"),.31,false)
     var slab:=PlaneMesh.new()
     slab.size=Vector2(1500.,1500.)
     platform.mesh=slab
@@ -176,15 +198,17 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
     options.scenario=0
     var pilot:=ResourceLoader.exists("res://generated/"+model+".pit.scn")
     var new_model:=subject!=model or not is_instance_valid(rig)
-    var reset:=new_model or _config!=options or not awake
+    var parked:=backdrop<2 and section in ["hangar","stores"]
+    var reset:=new_model or _config!=options or not awake or _parked!=parked
     # Updating fuel or stores resets the support forces only. A new
     # camera setup belongs to a change of model, view or screen.
     var new_view:=new_model or view!=viewpoint or mode!=section
     if reset:
-        var result:Variant=JSON.parse_string(engine.exchange(JSON.stringify({"op":"stand","config":options,"steps":4})))
+        var result:Variant=JSON.parse_string(engine.exchange(JSON.stringify({"op":"stand","config":options,"steps":4,"parked":parked})))
         if result==null or not result.get("ok",false):return false
         frame=result
         _config=options
+        _parked=parked
         accumulator=0.
     if new_model:
         var next:=RIG.new()
@@ -210,9 +234,10 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
         for child in surroundings.get_children():
             if child==platform:continue
             child.scale=Vector3.ONE*major
-        platform.position.y=-height_m-.087*major
+        platform.position.y=-height_m
         _lights[0].directional_shadow_max_distance=major*4.2
     mode=section
+    choose_backdrop(backdrop)
     awake=true
     if new_view:
         view=viewpoint if pilot or viewpoint not in [1,2] else 0
@@ -220,7 +245,7 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
         camera.projection=Camera3D.PROJECTION_PERSPECTIVE
         _lights[0].directional_shadow_max_distance=3.38 if camera.inside() else major*4.2
         azimuth=-1.062
-        elevation=.355 if mode!="stores" else -.31
+        elevation=.355 if mode!="stores" or backdrop<2 else -.31
         zoom=1.
         rig.inside(camera.inside())
     _position(0.)
@@ -233,14 +258,14 @@ func reset_view()->void:
     camera.recenter()
     zoom=1.
     azimuth=-1.062
-    elevation=.355 if mode!="stores" else -.31
+    elevation=.355 if mode!="stores" or backdrop<2 else -.31
     _position(.0)
     repaint()
 
 func _position(dt:float)->void:
+    platform.visible=backdrop<2
     if camera.inside():
         camera.place(geo,rig,frame.state,frame.own,dt)
-        platform.visible=true
         return
     var ratio:=float(size.x)/float(size.y)
     if view>=3:
@@ -249,10 +274,8 @@ func _position(dt:float)->void:
         var fit:=maxf(length_m,span_m/ratio) if view==3 else maxf((length_m if view==4 else span_m)/ratio,height_m*2.63)
         camera.set_orthogonal(fit*1.237*zoom,.058,1200.)
         camera.look_at_from_position(center+dir*major*1.81,center,up)
-        platform.visible=true
         return
     var horizontal:=Vector3(sin(azimuth),0.,-cos(azimuth))
-    var direction:=horizontal*cos(elevation)+Vector3.UP*sin(elevation)
     var perspective:=28.
     var tan_half:=tan(deg_to_rad(perspective*.5))
     var distance:=maxf(major*(.437+.412*absf(sin(elevation))),major*.643*1.63/ratio)
@@ -261,10 +284,21 @@ func _position(dt:float)->void:
     if mode=="plan":target.y-=major*.007
     target-=Vector3(-horizontal.z,0.,horizontal.x)*(.061*major*sin(azimuth*2.))
     var dolly:=clampf(zoom,.632,1.19)
-    var lens:=rad_to_deg(2.*atan(tan_half*zoom/dolly))
+    # Keep the near plane inside the hall at maximum zoom-out. Moving
+    # the eye inwards also widens the lens to preserve framing.
+    if backdrop>=2:base*=1.+.16*absf(sin(elevation))
+    var travel:=base*dolly
+    if backdrop<2:
+        var minimum:=asin(clampf((platform.position.y+.17-target.y)/travel,-.996,0.))
+        elevation=maxf(elevation,minimum)
+    if backdrop==0:
+        var radial:=Vector2(target.x,target.z).length()
+        travel=minf(travel,(major*2.27-radial)/maxf(.01,cos(elevation)))
+        travel=minf(travel,(major*.915-target.y)/maxf(.01,sin(elevation)))
+    var direction:=horizontal*cos(elevation)+Vector3.UP*sin(elevation)
+    var lens:=rad_to_deg(2.*atan(tan_half*zoom*base/travel))
     camera.set_perspective(lens,.043,1250.)
-    camera.look_at_from_position(target+direction*base*dolly,target)
-    platform.visible=camera.position.y>platform.position.y+.81
+    camera.look_at_from_position(target+direction*travel,target)
 
 func tick(dt:float,axes:Dictionary,commands:Array,drag:Vector2,wheel:float)->void:
     if not awake or not is_instance_valid(rig):return

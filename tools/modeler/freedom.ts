@@ -3,8 +3,9 @@
 // the NASA test aircraft, NTRS 19750004862, figure 1. Coordinates in metres
 // from the project mass reference, right / up / aft. No Tiger II meshes.
 import * as T from "three";
+import {openWell,handed} from "./bays";
 import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,mesh,quad,rod,
-  sectionPoint,station,surface,tau,type Station,type Rib,type V} from "./geometry";
+  sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
 import {smoothLoft} from "./sections";
 import {ejectionSeat,jetPipe,landingGear,stores,type Animate,type JetPose} from "./mechanics";
@@ -64,8 +65,10 @@ export class Freedom {
     const [center,forward,aft]=this.parts,p=this.paint;
     const arc:[number,number]=[-Math.PI,Math.PI];
     loft(forward,p.darkMetal,ribs.slice(0,5),52,arc,[0,0,0],limits);
-    loft(forward,p.body,ribs.slice(4,33),52,arc,[0,0,0],limits);
-    loft(center,p.body,ribs.slice(32,81),52,arc,[0,0,0],limits);
+    const fore=loft(forward,p.body,ribs.slice(4,33),52,arc,[0,0,0],limits);
+    const waist=loft(center,p.body,ribs.slice(32,81),52,arc,[0,0,0],limits);
+    for(const skin of [fore,waist])openWell(skin,[[-.241,-.771,-5.385],[.241,.06,-3.788]]);
+    for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.199],[1.803,-.092,1.269]));
     loft(aft,p.body,ribs.slice(80),52,arc,[0,0,0],limits);
     rod(forward,p.chrome,[0,-.202,spec.nose_m],[0,-.202,-7.73],.009,.027,16);
     rod(forward,p.black,[0,-.202,-7.812],[0,-.202,-7.671],.026,.036,18);
@@ -181,7 +184,8 @@ export class Freedom {
       [start[0]-.006,.159,-.243,.163,side*.686,.786],
       [start[0]+.002,.151,-.238,.155,side*.686,.786],
       [start[0]+.045,.149,-.239,.148,side*.686,.786]];
-    loft(duct,p.intake,smoothLoft(sections,4),40);
+    const cladding=loft(duct,p.intake,smoothLoft(sections,4),40);
+    openWell(cladding,handed(side,[.269,-.82,.199],[1.803,-.092,1.269]));
     loft(duct,p.plain,lip,40);
     loft(duct,p.cavity,[lip[3],[-1.738,.154,-.244,.158,side*.642,.85],[-1.17,.121,-.228,.125,side*.603],
       [-1.066,.002,-.06,-.057,side*.6]],32);
@@ -227,7 +231,8 @@ export class Freedom {
         g.userData.axis=new T.Vector3(last[0]-begin[0],0.,side*(lerp(last[1],last[2],f)-at[2])).normalize().toArray();
         foil(g,mat,rows,side,{front:a,rear:b,pivot:at,uvScale:4.046});
       };
-      foil(carrier,mat,rows,side,{front:.151,rear:hinge-.001,uvScale:4.046});
+      const skin=foil(carrier,mat,rows,side,{front:.151,rear:hinge-.001,uvScale:4.046});
+      if(!j)openWell(skin,handed(side,[.269,-.82,.199],[1.803,-.093,1.269]));
       panel("leading edge",0,.149,.15);
       panel(j?"aileron":"flap",hinge+.001,1.,hinge);
       const structure=group(carrier,"airframe frames");
@@ -267,17 +272,14 @@ export class Freedom {
     const ribs:Rib[]=[[.18,2.179,5.374,0,.138],[.455,2.417,5.326,0,.128],
       [.661,2.729,5.238,0,.123],[1.191,3.114,5.088,0,.103],
       [1.947,3.672,4.874,0,.077],[2.536,4.042,4.724,0,.043],[2.583,4.093,4.693,0,.037]];
-    const pivot:V=[0,.25,4.628],f=.777;
-    foil(base,p.fins[0],ribs,1,{vertical:true,rear:f,uvScale:2.583});
-    const rudder=group(base,"rudder",pivot);
-    foil(rudder,p.fins[0],ribs,1,{vertical:true,front:f+.004,pivot,uvScale:2.583});
+    verticalHinge(base,p.fins[0],p.frame,ribs,1,.777,.455,2.49);
     const top=group(base,"cap");
     rod(top,p.stripe,[0,2.527,4.098],[0,2.54,4.604],.034,.029,15);
     const lamp=bulb(base,p.light,[0,2.581,4.368],[.032,.036,.069],12);
     lamp.userData.live=true;
     for(const side of [-1,1]){
-      box(base,p.plain,[.062*side,1.435,4.684],[.022,.062,.352],.011);
-      line(base,p.steel,[[side*.038,1.434,4.51],[side*.069,1.437,4.746],[side*.07,1.437,4.975]],.008);
+      box(base,p.plain,[.062*side,1.435,4.453],[.022,.062,.211],.011);
+      line(base,p.steel,[[side*.038,1.434,4.316],[side*.069,1.437,4.435],[side*.07,1.437,4.542]],.008);
     }
     loft(base,p.intake,smoothLoft([[1.864,.035,.364,.602],[2.438,.11,.341,.619],
       [3.276,.113,.268,.453],[4.51,.087,.235,.39],[5.331,.071,.167,.264]]),24);

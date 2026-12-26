@@ -8,6 +8,12 @@ const OFFSET:=8.*3600.
 static func today()->int:
     return floori((Time.get_unix_time_from_system()+OFFSET)/86400.)
 
+static func daylight_now(latitude:float,longitude:float,unix_seconds:float=-1.)->bool:
+    # The ephemeris expects UTC+8 civil dates. The UI follows wall time
+    # even when a sortie, replay or preview uses a different day and hour.
+    var civil:float=(Time.get_unix_time_from_system() if unix_seconds<0. else unix_seconds)+OFFSET
+    return solve(floori(civil/86400.),fposmod(civil,86400.)/3600.,latitude,longitude).sun.y>-.014
+
 static func _horizontal(lon:float,lat:float,ob:float,theta:float,phi:float)->Vector3:
     var x:=cos(lon)*cos(lat)
     var e:=sin(lon)*cos(lat)

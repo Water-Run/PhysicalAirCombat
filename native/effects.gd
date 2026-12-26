@@ -22,6 +22,7 @@ var flare_mat:=StandardMaterial3D.new()
 var bolt_mat:=StandardMaterial3D.new()
 var hazard:=OmniLight3D.new()
 var flash:Dictionary={}
+var last_flame:Dictionary={}
 var quality:=2
 var fragments_batch:=MultiMeshInstance3D.new()
 var breakup_field:=MultiMesh.new()
@@ -234,10 +235,27 @@ func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary) -> void:
         for side in [-1,1]:
             var tire:=origin+frame*Vector3(side*(1.55 if actor.mig else 1.855),-.98*s.agl,.8)
             _sample("brake%d"%side,geo.geo(tire),.256,.47*s.brake,Color(.424,.415,.408),1.95,.024)
-    for hit in pose_.damage:
-        if hit.fire>.05 and not hit.detached:
-            var engine:=Vector3(-.78 if hit.id==7 else .78,-.076,4.69)
-            _sample("oil%d"%hit.id,geo.geo(origin+frame*engine),.69,.83*hit.fire,Color(.046,.036,.031),4.2,.024)
+func _combustion(p:Dictionary,geo:GEO)->void:
+    var frame:=RIG.orientation(p.angles)
+    var origin:=geo.local(p.position)
+    var velocity:=RIG.vec(p.velocity)
+    for hit in p.damage:
+        if hit.detached:continue
+        var fire:=float(hit.get("fire",0.))
+        var fuel:=float(hit.get("mist",0.))
+        if maxf(fire,fuel)<.007:continue
+        var local:=RIG.vec(hit.get("breach",hit.get("center",[0.,0.,0.])))
+        var site:=geo.geo(origin+frame*local)
+        var id:="fire%d-%d"%[p.slot,hit.id]
+        if fire>.018:
+            _sample(id,site,.49+.71*fire,minf(.93,.48+fire),Color("322f2e"),3.79,.022)
+            var t:=floori(clock*40.)
+            if int(last_flame.get(id,-1))==t:continue
+            last_flame[id]=t
+            var depth:=minf(.38,.083+3.4/maxf(8.,velocity.length()))
+            _cloud(site,velocity*.68+Vector3.UP*1.4,1.13+2.6*fire,depth,1.16*sqrt(fire),float((t*119+int(hit.id))%87)/14.)
+        elif fuel>.04:
+            _sample(id,site,.19+.35*fuel,.47*fuel,Color("c4bab0"),1.17,.018)
 
 func _cloud(center:Array,velocity:Vector3,diameter:float,duration:float,heat:float,random:float)->void:
     if clouds.size()>=visual_limit:return
@@ -408,6 +426,8 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
     last_event=newest
     _pieces(packet,geo,aircraft)
     _moving(packet,geo)
+    for subject in aircraft.values():
+        if subject.visible and not subject.last_pose.is_empty():_combustion(subject.last_pose,geo)
     if int(packet.own.end)==0:
         _air(geo,actor,packet.state,packet.own)
     _stream(geo,view)

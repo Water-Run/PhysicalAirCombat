@@ -39,7 +39,7 @@ inline GearPose gear_pose(const Airframe& spec,int i,double travel){
                     nose?spec.nose_x_m-.11:spec.main_x_m+(mig?.21:.066)};
     // Main trunnions sweep around the outside of the intake before the
     // rotating wheel enters the bay. Doors clear the tyre before it moves.
-    const double roll=nose?0.:mig?side*(.305*std::sin(folded*std::numbers::pi)-.049*folded):-side*folded*1.488;
+    const double roll=nose?0.:mig?side*(.305*std::sin(folded*std::numbers::pi)-.049*folded):-side*folded*(spec.id=="F-20"?1.423:1.488);
     return {pitch*folded,roll,swivel,shortened,
             (nose?-1.:side)*1.46*doors,1.51*leaves,std::cos(folded*std::numbers::pi*.5),pivot};
 }

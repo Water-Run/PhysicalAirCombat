@@ -17,6 +17,55 @@ static func component(number:int)->Node3D:
     var packed:PackedScene=components[number]
     return packed.instantiate() if packed!=null else Node3D.new()
 
+# This is a colour-coded illustration of the functional groups used in
+# the simulator. The generated cores are restricted to inspection views.
+static func show_core(item:Node3D,enabled:bool)->void:
+    var inset:=item.get_node_or_null("FunctionalGroups") as Node3D
+    if enabled and inset==null:
+        var extent:Array=item.get_meta("extent",[])
+        if extent.size()!=2:return
+        var length_:float=extent[1][2]-extent[0][2]
+        var origin:float=extent[0][2]
+        var kind:=str(item.get_meta("type","")).trim_prefix("store-").to_int()
+        inset=Node3D.new()
+        inset.name="FunctionalGroups"
+        item.add_child(inset)
+        var shades:=["50c7cf","bd9af7","f4bb55","9aaec1"] if kind not in [8,9] else ["62ccb3","99b2c5"]
+        for j in shades.size():
+            var body:=MeshInstance3D.new()
+            var segment:=CylinderMesh.new()
+            segment.radial_segments=20
+            segment.rings=1
+            var width:=length_*.75/shades.size()
+            segment.height=width*.935
+            segment.top_radius=length_*.010
+            segment.bottom_radius=segment.top_radius
+            var paint:=StandardMaterial3D.new()
+            paint.albedo_color=Color(shades[j])
+            paint.metallic=.36
+            paint.roughness=.44
+            paint.emission_enabled=true
+            paint.emission=paint.albedo_color
+            paint.emission_energy_multiplier=.24
+            segment.material=paint
+            body.mesh=segment
+            body.rotation.x=PI*.5
+            body.position.z=origin+length_*.155+width*(j+.5)
+            body.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            inset.add_child(body)
+    if inset==null:return
+    inset.visible=enabled
+    for child in item.get_children():
+        if not child is MeshInstance3D:continue
+        var shell:MeshInstance3D=child
+        if not enabled:shell.material_override=null
+        else:
+            var tint:=StandardMaterial3D.new()
+            tint.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+            tint.albedo_color=Color(.56,.79,.96,.16)
+            tint.roughness=.34
+            shell.material_override=tint
+
 func _fit_store(node:Node3D,number:int)->void:
     if int(node.get_meta("installed",0))==number:return
     node.set_meta("installed",number)
@@ -24,7 +73,9 @@ func _fit_store(node:Node3D,number:int)->void:
         node.remove_child(old)
         old.queue_free()
     if number>1:
-        node.add_child(component(number))
+        var store:=component(number)
+        node.add_child(store)
+        if mode==5:show_core(store,true)
 
 var id := ""
 var mig := false
@@ -118,6 +169,10 @@ func _index(node: Node3D) -> void:
                 rest=link.transform*rest
                 link=link.get_parent()
             coat.set_shader_parameter("reference",Projection(rest))
+            var collar:Node3D=node.get_parent()
+            if collar.get_meta("label","")=="variable nozzle":
+                var origin:Vector3=collar.get_parent().position
+                coat.set_shader_parameter("outlet",Vector4(origin.x,origin.y,origin.z,float(collar.get_meta("extension",.7))))
             if node.get_meta("spar",false):
                 var channel:=["flap","aileron","leading edge"].find(str(node.get_meta("joint","")))
                 if channel>=0:wing_surfaces[0 if side<0 else 1].append([node,channel])
@@ -129,6 +184,7 @@ func _index(node: Node3D) -> void:
             # belongs to the trunnion, never to a point on the rolling tyre.
             if part>=13 and part<=15:
                 coat.set_shader_parameter("rigid_link",true)
+            coat.set_shader_parameter("under_skin",node.get_meta("inside_part",false))
             coat.set_shader_parameter("skeleton",skeleton)
             materials.append(coat)
             node.set_surface_override_material(0,coat)
@@ -203,6 +259,9 @@ func inspect(which:int)->void:
         var cut:=original.rfind("}")
         transparent_skin.code=original.substr(0,cut)+"\n    ALPHA=.158;\n}"
     for item in internal:item.visible=mode in [3,5,6]
+    for action in actuators:
+        if action.label=="store" and action.node.get_child_count()>0:
+            show_core(action.node.get_child(0),mode==5)
     for node in shells:
         var surface:ShaderMaterial=node.get_surface_override_material(0)
         var target:Shader=transparent_skin if mode==5 else SKIN
@@ -321,6 +380,13 @@ func _support(node:Node3D,base:Transform3D) -> void:
     var leading:=lerpf(lo[1],hi[1],fraction)
     var trailing:=lerpf(lo[2],hi[2],fraction)
     var v:=clampf((p.z-leading)/(trailing-leading),-.28,1.28)
+    if active_field and int(node.get_meta("part",-1))<24:
+        var sx:=clampi(int(index*5.),0,49)
+        var sy:=(36 if p.x<0. else 48)+clampi(int(v*12.),0,11)
+        var attached:=false
+        for n in range(maxi(0,sx-1),mini(50,sx+2)):
+            if last_lattice[(sy*64+n)*4+3]<.999:attached=true
+        node.visible=attached and not broken.has(int(node.get_meta("part",-1)))
     var dz:=(back-front)/(trailing-leading)
     var axis_slope:=lerpf(hi[1]-lo[1],hi[2]-lo[2],v)*scale
     var dx:=signf(p.x)*((b-a).lerp(d-c,v)/pitch-dz*axis_slope)
@@ -332,6 +398,7 @@ func restore_structure()->void:
     for part in broken:
         if parts[part]!=null:parts[part].visible=not (in_pit and part in [0,1])
     broken.clear()
+    for item in internal:item.visible=mode in [3,5,6]
     for surface in surfaces.values():
         for skin in surface:
             skin.set_instance_shader_parameter("failure",Vector4.ZERO)
@@ -350,6 +417,9 @@ func _wear(damage: Array) -> void:
             continue
         if not surfaces.has(part):
             continue
+        if state.get("lostSkin",0.)>.00001:
+            for item in internal:
+                if int(item.get_meta("part",-1))==part:item.visible=true
         var center:=vec(state.get("center",[0,0,0]))
         var half:=vec(state.get("half",[1,1,1]))
         var value:=Vector4(center.x,center.y,center.z,clampf(1.0-state.health+state.fire*.33,.0001,1.0))
@@ -397,17 +467,17 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "tip":
                 node.visible=not broken.has(part) and _tip_attached(side)
             "gear swing":
-                node.visible=travel>.066 or mode==5
+                node.visible=travel>.003 or mode==5
                 var pitch:=float(k[0]) if not k.is_empty() else lift*((-1.55 if mig else 1.53) if part==13 else (1.54 if mig else .28))
                 var roll:=float(k[1]) if not k.is_empty() else (0. if mig or part==13 else -side*lift*1.4)
                 node.basis=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
             "hinged door":
-                node.visible=travel>.01 or mode==5
-                node.rotation.z=float(k[4]) if not k.is_empty() else (1. if part==13 else -side)*1.33*smoothstep(0.,.154,travel)
+                node.visible=true
+                node.rotation.z=float(k[4]) if not k.is_empty() else (-1. if part==13 else side)*1.46*smoothstep(0.,.104,travel)
             "inner leaf","forward leaf":
                 var leaf:=float(k[5]) if not k.is_empty() else 1.41*smoothstep(0.,.154,travel)*smoothstep(0.,.143,1.-travel)
                 node.rotation.z=leaf*side*(-1. if action.label=="inner leaf" else 1.)
-                node.visible=travel>.01 or mode==5
+                node.visible=true
             "runway lens":
                 var taxi:=mig and part==13
                 node.visible=travel>=.998 and not broken.has(part) and (p.get("landing",false) or (part==13 and p.get("taxi",false)))
@@ -421,6 +491,13 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 var shorten:=float(k[3]) if not k.is_empty() else (.36*lift if mig and part==13 else 0.)
                 node.position.y=-action.extension+clampf(p.compression[leg]+shorten,0.,action.extension*.54)
                 node.rotation.y=-a[0]*.52*(1.-lift) if part==13 else float(k[2]) if not k.is_empty() else side*lift*PI*.5 if mig else 0.
+                # The swivel is about the axle centre. Without this
+                # compensation the offset fork sweeps the tyre through
+                # the bay liner while the contact solver keeps it fixed.
+                if mig and part!=13:
+                    var offset:=side*.406*.68*.64
+                    node.position.x=base.origin.x+offset*(1.-cos(node.rotation.y))
+                    node.position.z=base.origin.z+offset*sin(node.rotation.y)
             "wheel": node.rotation.x=-p.wheel[leg]
             "canopy hinge":
                 node.visible=not escape.get("hoodAway",false)
@@ -437,14 +514,21 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "stabilator":
                 node.basis=Basis(action.axis,servo[3] if not servo.is_empty() else 0.)*base.basis
                 node.position=base.origin+Vector3.UP*float(p.tailFlex)
-            "rudder": node.basis=Basis(Vector3.UP,servo[4] if not servo.is_empty() else 0.)*base.basis
+            "rudder": node.basis=Basis(action.axis,servo[4] if not servo.is_empty() else 0.)*base.basis
             "airbrake": node.rotation.x=.91*a[5]
             "dorsal brake": node.rotation.x=signf(base.basis.get_euler().x)*(.073-.935*a[5])
-            "intake ramp": node.rotation.x=.789*(.96 if gear>.95 and power[0]>.39 else .084)
-            "louvre": node.rotation.x=.09+(power[0]*.68 if gear>.95 else 0.)
+            "intake ramp":
+                var ramp:float=p.intake[action.engine][0] if p.has("intake") else (.96 if gear>.95 and power[0]>.39 else .0)
+                node.rotation.x=.056+.924*ramp
+            "louvre":
+                node.rotation.x=p.intake[action.engine][3][action.slot] if p.has("intake") else (power[0]*.65 if gear>.95 else 0.)
             "variable nozzle":
-                var opening:float=.89+.13*clampf(power[1],0.,1.)
-                node.scale=Vector3(opening,opening,1.)
+                # Keep the fixed end of the petals seated on the duct. The
+                # shader rotates the outlet edges about this attachment ring.
+                var opening:=clampf(power[1],0.,1.)
+                node.scale=Vector3.ONE
+                for flap in node.get_children():
+                    if flap is MeshInstance3D:flap.set_instance_shader_parameter("modal",Vector3(opening,0.,0.))
             "store":
                 var mount: Array=p.mounts[action.slot]
                 _fit_store(node,int(mount[0]) if mount[1]<2 else 0)

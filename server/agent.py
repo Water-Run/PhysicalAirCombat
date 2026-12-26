@@ -27,7 +27,7 @@ class Client:
         self.seq=0
 
     @classmethod
-    async def open(cls,url,key,role="agent",slot=0,name="AirCombat agent"):
+    async def open(cls,url,key,role="agent",slot=0,name="PhysicalAirCombat agent"):
         peer=await connect(url,compression=None,proxy=None)
         try:
             await peer.send(json.dumps(dict(op="join",version=1,slot=slot,name=name,role=role,

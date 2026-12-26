@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Start a local authoritative AirCombat simulation, no public relay required."""
+"""Start a local authoritative PhysicalAirCombat simulation, no public relay required."""
 import argparse
 import asyncio
 import contextlib

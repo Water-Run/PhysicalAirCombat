@@ -198,7 +198,7 @@ export function loft(p:T.Object3D,m:Paint,rows:Station[],steps=36,
 // local height (or lateral coordinate on the fin), max full thickness].
 export type Rib=[number,number,number,number,number];
 export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
-                     opts:{vertical?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number}={}) {
+                     opts:{vertical?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean}={}) {
   const {vertical=false,pivot=[0,0,0],front=0,rear=1,uvScale=1}=opts;
   const steps=[0,.012,.035,.092,.18,.3,.47,.68,.82,.95,1].map(x=>lerp(front,rear,x));
   if(!vertical && uvScale>3.5) {
@@ -217,10 +217,21 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
     const [span,le,te,height,thickness]=ribs[j];
     for (const sign of [1,-1]) {
       for(let i=0;i<cols;++i) {
-        const u=steps[i];
+        let u=steps[i];
+        let centre=side*height;
+        if(opts.axis){
+          const [a,b]=opts.axis;
+          const r=(span-a[1])/(b[1]-a[1]);
+          const hinge=lerp(a[2],b[2],r);
+          const clearance=.0025+.162*thickness;
+          const cut=(hinge+(opts.moving?clearance:-clearance)-le)/(te-le);
+          if(cut<=0||cut>=1)throw new Error("Fin spar lies outside the section");
+          u=opts.moving?lerp(cut,1,u):u*cut;
+          centre=lerp(a[0],b[0],r);
+        }
         const profile=1.49*Math.sqrt(u)-.63*u-1.758*u**2+1.421*u**3-.5075*u**4;
         const offset=sign*thickness*(profile+.012);
-        const x=vertical ? side*height+offset : side*span;
+        const x=vertical ? centre+offset : side*span;
         const y=vertical ? span : height+offset;
         const z=lerp(le,te,u);
         pos.push(x-pivot[0],y-pivot[1],z-pivot[2]);
@@ -240,4 +251,31 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
     }
   }
   return mesh(p,surface(pos,uv,idx),m);
+}
+/** A constant chord fraction describes a curved line on a tapered fin.
+ * Each station is cut against one straight shaft instead. Keep the cap,
+ * antennas and dorsal fillet on the fixed side of the joint. */
+export function verticalHinge(parent:T.Object3D,skin:Paint,metal:Paint,rows:Rib[],side:number,
+                               fraction:number,bottom:number,top:number) {
+  const at=(height:number):Rib=>{
+    const i=rows.findIndex(v=>v[0]>=height);
+    if(i<=0)return rows[0];
+    const a=rows[i-1],b=rows[i];
+    return a.map((v,j)=>lerp(v,b[j],(height-a[0])/(b[0]-a[0]))) as Rib;
+  };
+  const pivot=(r:Rib):V=>[side*r[3],r[0],lerp(r[1],r[2],fraction)];
+  const a=at(bottom),b=at(top),start=pivot(a),end=pivot(b);
+  const axis:[V,V]=[start,end];
+  const uvScale=rows.at(-1)![0];
+  const strip=(lo:number,hi:number)=>[at(lo),...rows.filter(r=>r[0]>lo&&r[0]<hi),at(hi)];
+  if(bottom>rows[0][0])foil(parent,skin,strip(rows[0][0],bottom),side,{vertical:true,uvScale});
+  if(top<uvScale)foil(parent,skin,strip(top,uvScale),side,{vertical:true,uvScale});
+  foil(parent,skin,strip(bottom,top),side,{vertical:true,uvScale,axis});
+  const rudder=group(parent,"rudder",start);
+  rudder.userData.axis=new T.Vector3(...end).sub(new T.Vector3(...start)).normalize().toArray();
+  rudder.userData.bearing=new T.Vector3(...end).sub(new T.Vector3(...start)).toArray();
+  const span=strip(bottom+.012,top-.012);
+  foil(rudder,skin,span,side,{vertical:true,uvScale,axis,moving:true,pivot:start});
+  rod(parent,metal,start,end,a[4]*.116,b[4]*.116,16);
+  return rudder;
 }

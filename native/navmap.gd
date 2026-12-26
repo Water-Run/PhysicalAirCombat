@@ -82,7 +82,7 @@ func readout(point:Vector2)->String:
 
 func sync(frame:Dictionary)->void:
     packet=frame
-    if packet.state.time-last>1.:
+    if not packet.get("atlas_only",false) and packet.state.time-last>1.:
         last=packet.state.time
         track.append(packet.own.position)
         if track.size()>2400:track.pop_front()
@@ -167,6 +167,7 @@ func _paint()->void:
             canvas.draw_arc(t,10.,0.,TAU,28,Color("d3e6ed"),1.4,true)
             _label(t+Vector2(14,-2),site.id,Color("d5efff"))
         seen[site.id]=true
+    if packet.get("atlas_only",false):return
     var dest:=_point(s.waypoint)
     canvas.draw_dashed_line(center,dest,C.WARN,2.,8.)
     canvas.draw_rect(Rect2(dest-Vector2(6,6),Vector2(12,12)),C.WARN,false,2.)

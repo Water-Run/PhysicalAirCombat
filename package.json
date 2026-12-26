@@ -1,8 +1,8 @@
 {
-  "name": "aircombat",
+  "name": "physicalaircombat",
   "private": true,
   "version": "0.2.0",
-  "description": "AirCombat FlightGear native simulator offline aircraft tooling",
+  "description": "PhysicalAirCombat FlightGear native simulator offline aircraft tooling",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {

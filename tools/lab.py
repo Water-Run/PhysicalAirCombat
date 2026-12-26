@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = {
     "/": ("index.html", "text/html"),
+    "/mark.svg": ("../native/physical-air-combat.svg", "image/svg+xml"),
     "/panel.css": ("panel.css", "text/css"),
     **{f"/{name}.mjs": (f"{name}.mjs", "text/javascript")
        for name in ("panel", "motion", "sky", "hud")},
@@ -183,7 +184,7 @@ def main():
             from flightgear import FlightGear
             fg = FlightGear()
         server.lab = Lab(binary.resolve(), fg)
-        print(f"AirCombat | http://127.0.0.1:{server.server_port}/ | "
+        print(f"PhysicalAirCombat | http://127.0.0.1:{server.server_port}/ | "
               f"{'FlightGear UDP' if fg else 'input preview'}", flush=True)
         try:
             server.serve_forever(poll_interval=0.05)
