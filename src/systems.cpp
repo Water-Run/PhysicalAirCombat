@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/gear.hpp>
 #include <aircombat/systems.hpp>
 
 #include <algorithm>
@@ -184,14 +185,14 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
 
     const double requested = in.gear_down ? 1. : 0.;
     state_.gear_lock = GearLock::none;
-    if (dmg.gear_fault) state_.gear_lock = GearLock::broken;
-    else if (a.gear!=requested) {
+    if (a.gear!=requested) {
         if (!in.gear_down && (f.wow || f.agl_m<spec_.gear_height_m+.75))
             state_.gear_lock = GearLock::wheels;
         else if (in.gear_down && f.cas_mps>155) state_.gear_lock = GearLock::speed;
         else if (actuation==0) state_.gear_lock = GearLock::pressure;
-        else a.gear = approach(a.gear,requested,actuation/spec_.gear_seconds);
+        else a.gear = approach(a.gear,requested,actuation/gear_duration(spec_,in.gear_down));
     }
+    if (dmg.gear_fault)state_.gear_lock=GearLock::broken;
     a.aero = dmg.aero;
     a.left_store_kg = in.stores_kg[0];
     a.right_store_kg = in.stores_kg[1];

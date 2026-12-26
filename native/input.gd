@@ -209,6 +209,7 @@ func button(key:String) -> void:
         "flaps": order("flaps",.5 if s.flaps<.2 else 1. if s.flaps<.9 else 0.)
         "airbrake": order("airbrake",float(not s.airbrake))
         "nav_lights":order(key,float(not s.get("navigationLights",true)))
+        "taxi_lights":order(key,float(not s.get("taxiLights",false)))
         "landing_lights":order(key,float(not s.get("landingLights",true)))
         "panel_lights":order(key,float(not s.get("backlight",true)))
         "parking": order("parking",float(not s.parking))

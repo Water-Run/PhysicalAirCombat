@@ -56,6 +56,7 @@ struct Separation {
 struct Physiology {
     double blackout=0, redout=0, reserve=1;
     bool incapacitated=false;
+    double tolerance=1.,peak_positive=1.,peak_negative=1.,current=1.,exposure=0.;
     void update(double nz);
 };
 
@@ -116,6 +117,11 @@ public:
     const PartState& part(int i) const {return parts_.at(i);}
     void hit(int part, Impact impact);
     void station(int index,double kg);
+    void age(double condition,double consumed,unsigned seed);
+    void retire();
+    double integrity() const;
+    double section_health(int id) const;
+    double detached_mass() const;
     // Apply a local change of momentum. Distribution uses the cell geometry
     // and contact radius, not a damage percentage or an animation timer.
     void strike(int part, Vec point, Vec impulse, double radius);
@@ -136,6 +142,7 @@ public:
     Vec surface_point(int side,Vec point,double hinge,double angle) const;
     const DamageEffects& effects() const {return effects_;}
     const Physiology& pilot() const {return pilot_;}
+    void pilot_limit(double value){pilot_.tolerance=value;}
     std::vector<Separation> take_detached();
     unsigned broken_links() const;
     unsigned node_count() const {return static_cast<unsigned>(nodes_.size());}
@@ -176,6 +183,8 @@ private:
     bool aero_sampled_=false;
     double last_sweep_=0.;
     Physiology pilot_;
+    std::array<double,part_count> baseline_mass_{};
+    bool terminal_=false;
     DamageEffects effects_;
     int awake_=0;
     bool topology_dirty_=false;

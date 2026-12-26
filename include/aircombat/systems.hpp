@@ -62,6 +62,7 @@ public:
     const Actuators& update(const FlightState& s, const Commands& in, const DamageEffects& damage = {});
     const SystemsState& state() const noexcept { return state_; }
     static Commands initial(const Start& start);
+    void retire(){state_=SystemsState{};state_.charge=0.;state_.controls.gear=0.;}
 
 private:
     void engine(int index, const FlightState&, const Commands&, const DamageEffects&, bool starter_busy);

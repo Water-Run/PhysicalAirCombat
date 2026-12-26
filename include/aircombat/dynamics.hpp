@@ -108,6 +108,7 @@ struct Actuators {
     std::array<double,max_stations> mounts_kg{};
     std::array<double, 3> leak_kg_s{};
     std::array<bool,3> strut_connected{true,true,true};
+    Vec moving_cg{};
     double gust_north = 0, gust_east = 0, gust_up = 0; // gust relative to steady wind, m/s
 };
 
@@ -138,6 +139,7 @@ struct FlightState {
     double fuel_kg = 0, mass_kg = 0;
     std::array<double,3> inertia_kg_m2{};
     std::array<EngineState, max_engines> engines{};
+    std::array<double,3> leg_fraction{-1.,-1.,-1.};
     std::array<Wheel, 3> wheels{}; // nose, left, right
     std::array<double, 3> tanks_kg{};
     bool wow = false;
@@ -154,6 +156,7 @@ public:
     const FlightState& state() const noexcept;
     const FlightState& step(const Actuators&, double ground_m);
     void impulse(Vec offset, Vec newton_seconds);
+    void weather_temperature(double temperature_c,double surface_m);
     void shed(double mass_kg, Vec center_m, Vec extent_m, int tank=-1);
     // Find an attainable steady airborne condition at the requested TAS,
     // height, climb rate, fuel and stores. Never alter a live pilot's state.

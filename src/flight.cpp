@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/gear.hpp>
 #include <aircombat/flight.hpp>
 #include <cmath>
 #include <stdexcept>
@@ -58,6 +59,16 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     commands.stores_kg=avionics.weight();
     auto carried=avionics.suspended();
     for(int i=0;i<max_stations;++i)if(carried[i]>0.)structure.station(i,carried[i]);
+    crew_count=spec.role==Role::liner || model()=="F-14B" || model()=="F-4E" || model()=="JH-7A" || model()=="MiG-31B"?2:1;
+    if(model()=="C-130H"||model()=="Tu-154")crew_count=3;
+    ambient=mission.temperature;
+    tire_temperature.fill(ambient);
+    structure.pilot_limit(mission.pilot_tolerance);
+    for(auto& person:additional_crew)person.tolerance=mission.pilot_tolerance;
+    if(index==0)structure.age(mission.initial_health,mission.life_hours/mission.service_life,mission.seed);
+    leg_travel.fill(start.airborne?0.:1.);
+    flight.leg_fraction=leg_travel;
+    for(int i=0;i<3;i++)strut_travel[i]=flight.wheels[i].compression_m;
     input.touch.throttle=commands.stick.throttle;
     task.hold_height=flight.altitude_m;
     task.hold_heading=flight.heading_deg;
@@ -96,7 +107,8 @@ void AircraftSlot::command(std::string_view key,double value) {
     else if(key=="vent")f.ventilation=on;
     else if(key=="silence")equipment.acknowledge();
     else if(key=="nav_lights")nav_lights=on;
-    else if(key=="landing_lights")landing_lights=on;
+    else if(key=="landing_lights"){landing_lights=on;if(on)taxi_lights=false;}
+    else if(key=="taxi_lights"){taxi_lights=on;if(on)landing_lights=false;}
     else if(key=="panel_lights")panel_lights=on;
     else if(key=="lamp_test")equipment.lamp_test(on);
     else if(key=="assist")f.assist=on;
@@ -133,6 +145,94 @@ void AircraftSlot::command(std::string_view key,double value) {
     else if(key=="center") mobile.recenter();
     else if(key=="eject")enter_wreck(End::ejected);
     else throw std::invalid_argument("Unknown aircraft command");
+}
+
+double Mission::temperature_at(double seconds)const{
+    // Solar heating is a smooth diurnal anomaly around the initial reported
+    // field temperature. Wind sampling and dynamics keep their own time.
+    constexpr double amplitude[]={5.7,4.4,2.,1.2};
+    const auto heat=[](double h){return std::cos((h-14.4)*std::numbers::pi/12.);};
+    return temperature+amplitude[int(weather)]*(heat(hour+seconds*environment_rate/3600.)-heat(hour));
+}
+
+void AircraftSlot::condition_crew(){
+    const auto& f=flight;
+    for(int i=1;i<crew_count;i++){
+        const double lateral=(i%2==0?-.52:.52);
+        const double longitudinal=spec.role==Role::liner?spec.eye.z+.32:spec.eye.z+1.116*i;
+        const auto rot=f.angular_accel.cross({lateral,spec.eye.y,longitudinal});
+        additional_crew[i-1].update(f.nz+rot.y/gravity);
+    }
+    for(int id=0;id<part_count;++id){
+        const auto& m=structure.part(id);
+        if(!m.active || m.detached)continue;
+        const double normal=m.applied_load.length()/(std::max(.01,m.mass)*gravity);
+        peak_load[id]=std::max({peak_load[id],std::abs(f.nz),normal});
+    }
+}
+
+void AircraftSlot::update_gear(Actuators& a){
+    double drag=0.,yaw=0.;
+    const auto& pressure=systems.state().hydraulic;
+    const double supply=std::max(pressure[0],pressure[1]);
+    for(int i=0;i<3;++i){
+        const auto& strut=structure.part(NoseGear+i);
+        const double side=i==0?0.:i==1?-1.:1.;
+        auto& travel=leg_travel[i];
+        if(strut.detached){
+            a.strut_connected[i]=false;
+            travel=0.;
+        }else{
+            const double speed=(i==0?1.17:1.04)*supply/gear_duration(spec,commands.gear_down);
+            // Independent cylinders follow the selector as long as their
+            // attachment and pressure can transmit load. A jam freezes one leg.
+            travel=move(travel,a.gear,speed*saturate((strut.integrity()-.29)/.59));
+            a.strut_connected[i]=travel>.99;
+            const auto pose=gear_pose(spec,i,travel);
+            const auto nested=gear_pose(spec,i,0.);
+            const auto delta=pose.point(strut.center,strut_travel[i]*.5)-nested.point(strut.center);
+            a.moving_cg+=delta*(strut.mass/std::max(spec.dry_mass,1.));
+        }
+        const auto pose=gear_pose(spec,i,travel);
+        const double relative=pose.exposed-a.gear+.13*std::abs(pose.door)/1.33+.18*pose.leaves/1.41;
+        const double contribution=(i==0?.0046:.0074)*relative;
+        drag+=contribution;
+        yaw+=side*contribution*spec.main_y_m/spec.span_m;
+    }
+    a.aero.drag+=drag;
+    a.aero.yaw_bias+=yaw;
+    if(!a.strut_connected[0])a.steer=0.;
+    for(int i=1;i<3;++i)if(!a.strut_connected[i])a.pedal[i-1]=0.;
+}
+
+void AircraftSlot::update_wheels(){
+    for(int i=0;i<3;i++){
+        auto& wheel=flight.wheels[i];
+        const bool present=!structure.part(NoseGear+i).detached;
+        if(!present)wheel={};
+        const bool mig=spec.id=="MiG-29A";
+        const double radius=i==0?(mig?.276:.228):(mig?.406:.33);
+        const double brake=leg_travel[i]<.995 && !commands.gear_down?1.:
+            i==0?0.:std::max(commands.brake,commands.pedal[i-1]);
+        const double ground_rate=wheel.speed_mps/radius;
+        if(wheel.down && present) {
+            const double contact=saturate(wheel.load_n/(flight.mass_kg*gravity*.18));
+            const double slip=std::abs(ground_rate-wheel_rate[i])*radius;
+            const double tau=.009+.034*(1.-contact);
+            wheel_rate[i]+=(ground_rate-wheel_rate[i])*(1.-std::exp(-fixed_dt/tau));
+            tire_temperature[i]+=fixed_dt*contact*(brake*std::abs(wheel.speed_mps)*.38+std::min(25.,slip)*.645);
+            tire_wear[i]=saturate(tire_wear[i]+fixed_dt*contact*(.0001*slip+.000003*brake*std::abs(wheel.speed_mps)));
+        }else{
+            wheel_rate[i]*=std::exp(-fixed_dt*(.29+brake*8.+(leg_travel[i]<.5?4.:0.)));
+        }
+        if(!present)wheel_rate[i]=0.;
+        tire_temperature[i]+=(ambient-tire_temperature[i])*(1.-std::exp(-fixed_dt*(.017+.00023*flight.tas_mps)));
+        impact_load[i]=wheel.load_n;
+        // Exponential travel interpolation suppresses display chatter from
+        // unloaded/loaded transitions without filtering the JSB reactions.
+        strut_travel[i]+=(wheel.compression_m-strut_travel[i])*(1.-std::exp(-fixed_dt*41.));
+        rotation[i]=std::remainder(rotation[i]+fixed_dt*wheel_rate[i],2*std::numbers::pi);
+    }
 }
 
 void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
@@ -174,26 +274,50 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     // stability derivatives, actuators and automatic-pilot control loop.
     auto physical=commands;
     physical.assist=keyboard_help() || control==Control::computer || task.autopilot;
+    const auto& pilot=structure.pilot();
+    const double healthy=std::min({structure.section_health(Keel),structure.section_health(RootL),
+        structure.section_health(RootR),structure.section_health(Tail)});
+    const double structural=1.+(spec.limit_g-1.)*std::sqrt(healthy);
+    const double endurance=pilot.tolerance>0.?1.+pilot.tolerance*(2.25+1.91*pilot.reserve):spec.limit_g;
+    positive_g_limit=std::min(.937*structural,endurance);
+    negative_g_limit=pilot.tolerance>0.?std::max(-2.9,1.-pilot.tolerance*(1.16+1.2*pilot.reserve)):-2.9;
+    average_rate=std::lerp(average_rate,(before.nz-prior_nz)/fixed_dt,.18);
+    prior_nz=before.nz;
+    if(keyboard_help() && mission.assist_level==2 && before.tas_mps>48. && !before.wow){
+        auto& axes=physical.stick;
+        const double prediction=before.nz+std::clamp(average_rate*.21,-1.55,1.55);
+        const double upper=saturate((positive_g_limit-.84)/std::max(1.,spec.limit_g-1.));
+        const double lower=saturate((1.-negative_g_limit)*.78/3.5);
+        const double nose_down=saturate((prediction-positive_g_limit+.39)*.32);
+        const double lift_off=saturate((negative_g_limit+.28-prediction)*.38);
+        axes.pitch=std::clamp(axes.pitch*(axes.pitch>0.?upper:lower)-nose_down+lift_off,-1.,1.);
+        axes.roll*=1.-.41*saturate((std::abs(prediction)-3.52)*.6);
+    }
     auto a=systems.update(before,physical,damage);
     a.mounts_kg=avionics.suspended();
     for(int i=0;i<max_stations;++i) {
         if(structure.part(Pylon0+i).active)structure.station(i,a.mounts_kg[i]);
         a.aero.yaw_bias-=.000009*a.mounts_kg[i]*spec.stations[i].x/spec.span_m;
     }
-    for(int i=0;i<3;++i)
-        a.strut_connected[i]=!structure.part(NoseGear+i).detached;
     const auto gust=wind_at(mission,geo(),life);
     if(spec.sweep_range>0. && damage.hydro_health[0]>.3){
         const double target=a.gear>.1?0.:saturate((before.mach-.43)/.95);
         sweep=move(sweep,target,.111);
     }
     structure.aerodynamics(before,systems.state(),elastic.state(),a,gust.shear,sweep);
+    update_gear(a);
     a.gust_north=gust.north;a.gust_east=gust.east;a.gust_up=gust.up;
     const double elevation=atlas.surface(flight.latitude_deg,flight.longitude_deg);
+    const double next_temperature=mission.temperature_at(life);
+    if(std::abs(ambient-next_temperature)>.1){
+        ambient=next_temperature;
+        dynamics.weather_temperature(ambient,initial.ground_m);
+    }
     // JSB's solid tyre surface must not act as a runway on a lake or sea.
     const bool afloat=before.agl_m<spec.length_m+7. &&
         (elevation<=0. || atlas.river(before.latitude_deg,before.longitude_deg));
     flight=dynamics.step(a,afloat?elevation-std::max(80.,spec.length_m*2.):elevation);
+    flight.leg_fraction=leg_travel;
     if(afloat){
         flight.agl_m=flight.altitude_m-elevation;
         flight.ground_m=elevation;
@@ -201,11 +325,8 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     elastic.step(flight,a,structure.wing_integrity(),gust.shear);
     structure.update(flight,systems.state(),elastic.state());
     equipment.update(flight,systems.state(),structure,commands.gear_down);
-    for (int i=0;i<3;++i) {
-        const auto& wheel=flight.wheels[i];
-        const auto size=i==0?.243:.368;
-        rotation[i]=std::fmod(rotation[i]+fixed_dt*wheel.speed_mps/size,2*std::numbers::pi);
-    }
+    update_wheels();
+    condition_crew();
     life+=fixed_dt;
 }
 
@@ -330,5 +451,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.aero_normal_n=f.aero_roll_nm=f.aero_pitch_nm=0;
     elastic.step(f,controls,structure.wing_integrity(),gust.shear);
     structure.residual(f,systems.state());
+    condition_crew();
+    update_wheels();
 }
 } // namespace aircombat

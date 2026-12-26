@@ -154,6 +154,7 @@ struct Motor {
 };
 struct Source {
     double time=0,gear=0,brake=0,canopy=0,flap=0;
+    std::array<double,3> legs{};
     Vec pos,vel,aft,right,up,seat;
     int alarm=0;
     double age=0.;
@@ -186,6 +187,8 @@ Source decode(const Json& pose,double now,Geo origin) {
     src.age=pose.value("alarmAge",0.);
     src.time=now;
     src.gear=pose.value("gear",0.);
+    src.legs.fill(src.gear);
+    if(pose.contains("legs")&&pose.at("legs").size()==3)src.legs=pose.at("legs").get<std::array<double,3>>();
     src.canopy=pose.value("canopy",0.);
     if(pose.contains("surfaces")){
         src.brake=pose.at("surfaces").at(5);
@@ -316,8 +319,14 @@ struct Scene::Impl {
         const double near=inside?.96:spread(range)*.72;
         const double pan=inside?.045:(next.pos-eye).normalized().dot(listener.right);
         const double filter=inside?5300.:17500./(1.+range*.0013);
-        if((next.gear==0. || next.gear==1.) && prev.gear!=next.gear)
-            play(Lock,near*.373,next.gear==1.?.897:1.057,pan,filter);
+        for(int i=0;i<3;++i) {
+            const double leg=next.legs[i],side=i==0?0.:(i==1?-1.:1.);
+            if((leg!=0.&&leg!=1.) || prev.legs[i]==leg || std::abs(prev.legs[i]-leg)>.35)continue;
+            const Vec mount=next.pos+next.right*(1.46*side)+next.aft*(i==0?-2.93:.81)-next.up*.48;
+            const Vec ray=mount-eye;
+            play(Lock,(inside?near:spread(ray.length())*.76)*.235,(leg==1.?.897:1.057)+.036*i,
+                 inside?side*.26:ray.normalized().dot(listener.right),filter);
+        }
         if((next.canopy==0. || next.canopy==1.) && next.canopy!=prev.canopy)
             play(Lock,near*.227,1.18,pan,filter);
         for(int i=0;i<std::min(next.count,prev.count);++i) {
@@ -517,7 +526,9 @@ struct Scene::Impl {
         const double ions=ease(14.,27.,state.value("volts",0.));
         const double gust=ease(120.,940.,pressure)*ease(8.,20.2,std::abs(state.value("alpha",0.)))+.516*ease(3.1,8.3,std::abs(n));
         const double buffet=std::min(1.62,gust+.538*s.brake+.29*s.gear);
-        const double moving=prev && std::abs(s.gear-prev->gear)>.000008 ? 1.:0.;
+        double moving=0.;
+        if(prev)for(int i=0;i<3;++i)
+            if(std::abs(s.legs[i]-prev->legs[i])>.000008) moving+=1./3.;
         const bool flap=prev && std::abs(s.flap-prev->flap)>.000008;
         const bool panel=prev && std::abs(s.brake-prev->brake)>.000008;
         const double door=prev && std::abs(s.canopy-prev->canopy)>.000008?1.:0.;
@@ -613,7 +624,7 @@ struct Scene::Impl {
             console_sound(Relay,.511,jitter,-.392);
         else if(mine && (key=="radar" || key=="gear" || key=="flaps" || key=="arm" ||
                         key=="mode" || key=="canopy" || key=="airbrake" || key=="parking" ||
-                        key=="nav_lights" || key=="landing_lights" || key=="panel_lights" || key=="trim" || key=="level" || key=="next_weapon" || key=="assist"))
+                        key=="nav_lights" || key=="landing_lights" || key=="taxi_lights" || key=="panel_lights" || key=="trim" || key=="level" || key=="next_weapon" || key=="assist"))
             console_sound(Switch,.428,jitter*(val>.5?1.08:.94),key=="gear"?-.38:key=="flaps"?-.45:.178);
     }
     // A source may already have left the world when its sound catches

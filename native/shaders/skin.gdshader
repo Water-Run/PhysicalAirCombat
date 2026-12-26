@@ -25,6 +25,7 @@ uniform int member=-1;
 uniform int inspection=0;
 uniform bool interior=false;
 uniform bool structure_active=false;
+uniform bool rigid_link=false;
 uniform float skin_temperature=0.;
 
 instance uniform vec3 modal : instance_index(0);
@@ -152,12 +153,20 @@ void vertex(){
     if (rib_count>1) {
         vec3 n=mat3(reference)*NORMAL;
         offset=carry(p,n,modal.x,grid);
+        if(structure_active && abs(p.x)<spar.x){
+            // The long root extension shares the body displacement field
+            // at the cockpit, blending out to the actual moving wing seam.
+            float weight=smoothstep(.50*spar.x,spar.x,abs(p.x));
+            offset=mix(airframe(p,0),offset,weight);
+        }
         NORMAL=normalize(to_mesh*n);
         if(structure_active && inspection==4){
             int side=p.x<0.?0:1;
             vec4 force=texelFetch(skeleton,ivec2(clamp(int(grid.x),0,9),32+side),0);
             diagnostic=.5+.47*tanh(force.x*.000078);
         }
+    } else if(rigid_link){
+        offset=vec3(0.);
     } else if(structure_active && member>=0){
         offset=airframe(p,member);
     } else if (failure.w>0.00001) {

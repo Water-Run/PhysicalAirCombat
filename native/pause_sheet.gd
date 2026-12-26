@@ -6,12 +6,16 @@ const LABELS=preload("res://designations.gd")
 const PLAN=preload("res://home.gd")
 const VIEW=preload("res://inspection.gd")
 const HISTORY=preload("res://flight_history.gd")
-const INTERESTS:=["自动","飞行","机体","动力","导航","天气"]
+const INTERESTS:=["自动","飞行","机体","动力","导航","天气","机组"]
 var history:HISTORY
 var scene:Node
 var tab:=0
 var interest:=0
-var detail:=0
+var detail:=-1
+var subpart:=-1
+var swipe_start:=Vector2.ZERO
+var swipe_active:=false
+var page_arrows:Array[Button]=[]
 var model_view:VIEW
 var info:Control
 var detail_choice:OptionButton
@@ -46,7 +50,7 @@ func open(map:CHART,data:Dictionary,settings:Dictionary,remote:bool,world:Node)-
     online=remote
     scene=world
     _snapshot()
-    detail=maxi(0,VIEW.warning(parts))
+    detail=-1
     mouse_filter=Control.MOUSE_FILTER_STOP
     resized.connect(build)
     build()
@@ -136,8 +140,11 @@ func build()->void:
     C.place(ui,overview,x+22.,y+494.,rail-44.,height-603.)
     _overview()
     var runway:Dictionary=model.fields[int(mission.runway)]
-    C.label(ui,str(runway.name),x+26.,y+height-99.,rail-36.,33.,18)
-    C.label(ui,"%s     RWY %s     %03d°"%[runway.id,runway.end,runway.heading],x+26.,y+height-58.,rail-28.,32.,16,C.MUTED,2)
+    C.divider(ui,x+22.,y+height-105.,rail-44.)
+    C.label(ui,"初始点",x+26.,y+height-97.,rail*.56,30.,15,C.MUTED)
+    C.label(ui,"模拟时长",x+rail*.606,y+height-97.,rail*.37,30.,15,C.MUTED)
+    C.label(ui,"%s  %s"%[runway.name,runway.end],x+26.,y+height-65.,rail*.56,35.,17)
+    C.label(ui,HISTORY.stamp(packet.state.time),x+rail*.606,y+height-65.,rail*.37,35.,18,C.INK,2)
     var table_y:=y+height-193.
     for i in 4:
         var kind:="nav" if not quick and tab==i else "ghost"
@@ -188,7 +195,7 @@ func sync(data:Dictionary)->void:
         if is_instance_valid(model_view):
             model_view.inventory=parts
             model_view.mesh.pose(packet.own,packet.state.time,packet.state)
-            _select_part(detail)
+            _select_part(detail,subpart)
 
 func _telemetry()->void:
     if not is_instance_valid(stats):return
@@ -196,19 +203,21 @@ func _telemetry()->void:
     var p:Dictionary=packet.state
     last_update=float(p.time)
     var w:=stats.size.x
-    var minutes:=floori(fposmod(float(mission.hour)*60.+float(p.time)/60.,1440.))
+    var minutes:=floori(fposmod(float(mission.hour)*60.+float(p.get("environmentTime",p.time))/60.,1440.))
     var weather:=str(PLAN.WEATHER[int(mission.weather)])
-    var damage:="结构完整" if int(p.broken)==0 else "%d 处断裂"%int(p.broken)
+    var quality:=float(p.get("integrity",packet.own.get("integrity",1.)))
+    var damage:="结构完整" if int(p.broken)==0 and quality>.9999 else "%.1f %%  /  %d 断裂"%[quality*100.,int(p.broken)]
     if p.get("water",false):damage=("迫降  " if p.get("ditched",false) else "入水  ")+"%d L"%int(p.floodedLitres)
+    if int(packet.own.end)==6:damage="解体  ·  0.0 %"
     var cells:=[["天气 / 当地时间","%s   %02d:%02d"%[weather,minutes/60,minutes%60]],
-        ["真空速","%d km/h"%roundi(p.tas*3.6)],["气压高度","%d m"%roundi(p.altitude)],["航向","%03d°"%roundi(p.heading)],
+        ["真空速","%d km/h"%roundi(p.tas*3.6)],["气压高度","%d m"%roundi(p.altitude)],["航向  /  最大过载","%03d°   %+.2f g"%[roundi(p.heading),p.get("peakG",p.nz)]],
         ["机体",damage],["燃油","%d kg"%roundi(p.fuel)],["母线电压","%.1f V"%p.volts],["液压  1 / 2","%d / %d %%"%[p.pressure[0]*100,p.pressure[1]*100]]]
     for i in cells.size():
         var x:=(i%4)*w*.25
         var y:=(i/4)*87.
         C.divider(stats,x,y,w*.25)
         C.label(stats,cells[i][0],x,y+9.,w*.25-8.,24.,15,C.MUTED)
-        C.label(stats,cells[i][1],x,y+36.,w*.25-8.,37.,20,C.WARN if i==4 and p.broken>0 else C.INK,2)
+        C.label(stats,cells[i][1],x,y+36.,w*.25-8.,37.,20,C.WARN if i==4 and (p.broken>0 or quality<.9999) else C.INK,2)
 
 func _snapshot()->void:
     var rows:Array=[]
@@ -220,8 +229,10 @@ func _snapshot()->void:
     parts=VIEW.group_data(packet,rows)
     part_numbers=parts.keys()
     part_numbers.sort()
+    part_numbers.push_front(-1)
 
 func _change(index:int)->void:
+    if index==1:detail=-1;subpart=-1
     tab=index
     quick=false
     build()
@@ -229,6 +240,32 @@ func _change(index:int)->void:
 func _choose(index:int)->void:
     interest=index
     _overview()
+
+func _input(event:InputEvent)->void:
+    if not is_visible_in_tree() or not is_instance_valid(overview):return
+    var within:=overview.get_global_rect().has_point(get_global_mouse_position())
+    if event is InputEventMouseMotion:
+        for b in page_arrows:
+            if is_instance_valid(b):b.visible=within
+    if (event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT) or event is InputEventScreenTouch:
+        if event.pressed:
+            swipe_active=overview.get_global_rect().has_point(event.position)
+            swipe_start=event.position
+        elif swipe_active:
+            swipe_active=false
+            var shift:Vector2=event.position-swipe_start
+            if absf(shift.x)>42. and absf(shift.y)<absf(shift.x)*.75:
+                _choose(posmod(interest+(-1 if shift.x>0 else 1),INTERESTS.size()))
+                get_viewport().set_input_as_handled()
+
+func _crew_summary()->String:
+    var crew:Array=packet.state.get("crew",[])
+    if crew.is_empty():return "—"
+    if crew.size()==1:return "飞行员 · "+VIEW.status_text(crew[0])
+    var available:=0
+    for person in crew:
+        if not person.incapacitated and not person.ejected:available+=1
+    return "机组  %d / %d"%[available,crew.size()]
 
 func _overview()->void:
     if not is_instance_valid(overview):return
@@ -242,7 +279,8 @@ func _overview()->void:
     for motor in packet.own.motors:
         if motor[6]<.5:engine_fault=true
     if attention==0:
-        if alert>=0 or s.get("water",false):attention=2
+        if alert>=VIEW.CREW:attention=6
+        elif alert>=0 or s.get("water",false):attention=2
         elif engine_fault or s.lowFuel or (not s.wow and s.volts<15.):attention=3
         elif s.approach or s.get("gearDown",false) and s.agl<450. and not s.wow:attention=4
         else:attention=1
@@ -250,24 +288,37 @@ func _overview()->void:
     var h:=overview.size.y
     C.divider(overview,0,0,w,1.)
     var head:="自动 · "+str(INTERESTS[attention]) if interest==0 else "关注 · "+str(INTERESTS[attention])
-    C.button(overview,head,0.,6.,w-114.,41.,_choose.bind((interest+1)%INTERESTS.size()),"ghost","",16).tooltip_text="单击轮换关注项"
+    C.button(overview,head,30.,6.,w-184.,38.,_choose.bind((interest+1)%INTERESTS.size()),"ghost","",15).tooltip_text="左右滑动或点击切换"
+    page_arrows.clear()
+    for step in [-1,1]:
+        var arrow:=C.button(overview,"‹" if step<0 else "›",0. if step<0 else w-29.,3.,29.,42.,
+            _choose.bind(posmod(interest+step,INTERESTS.size())),"ghost","",25)
+        arrow.visible=overview.get_global_rect().has_point(get_global_mouse_position())
+        page_arrows.append(arrow)
     for i in INTERESTS.size():
-        var dot:=C.button(overview,"",w-114.+i*19.,9.,19.,33.,_choose.bind(i),"ghost","",12)
+        var dot:=C.button(overview,"",w-151.+i*17.,8.,17.,34.,_choose.bind(i),"ghost","",12)
         dot.tooltip_text=INTERESTS[i]
         dot.add_theme_stylebox_override("normal",C.rect(Color.TRANSPARENT,0.))
-        C.divider(dot,3.,14.,13.,4.,C.PALE if interest==i else C.RULE)
+        C.divider(dot,3.,14.,11.,4.,C.PALE if interest==i else C.RULE)
     var rows:Array=[]
-    var current:=floori(fposmod(float(mission.hour)*60.+float(s.time)/60.,1440.))
+    var current:=floori(fposmod(float(mission.hour)*60.+float(s.get("environmentTime",s.time))/60.,1440.))
     if attention==2:
-        var part:=maxi(0,alert)
+        var part:=alert if alert>=0 and alert<VIEW.CREW else -1
         var btn:=C.button(overview,"",0.,48.,w,h-54.,_jump_to.bind(part),"dark","")
         btn.tooltip_text="打开机体并检查"+VIEW.label(part,packet.own.id)
-        C.label(btn,"机体正常" if alert<0 else VIEW.label(part,packet.own.id)+"   ·   "+VIEW.status_text(parts[part]),
-            14.,2.,w-47.,32.,17,VIEW.OK if alert<0 else VIEW.tint(parts[part]),1)
+        var overview_name:="整机 · %.1f %%"%(s.get("integrity",1.)*100.)
+        if int(packet.own.end)==6:overview_name="机体解体 · 0 %"
+        elif part>=0:overview_name=VIEW.label(part,packet.own.id)+" · "+VIEW.status_text(parts[part])
+        C.label(btn,overview_name,9.,2.,w-37.,32.,16,VIEW.OK if part<0 else VIEW.tint(parts[part]),1)
         C.label(btn,"↗",w-31.,2.,26.,31.,17,C.MUTED)
-        var height:=maxf(64.,h-100.)
-        VIEW.icon(btn,profiles,parts,0,Rect2(10.,37.,(w-23.)*.512,height))
-        VIEW.icon(btn,profiles,parts,1,Rect2(w*.55,39.,w*.4,height-4.))
+        var height:=maxf(32.,h-124.)
+        if int(packet.own.end)!=6:
+            VIEW.icon(btn,profiles,parts,0,Rect2(10.,34.,(w-23.)*.512,height))
+            VIEW.icon(btn,profiles,parts,1,Rect2(w*.55,36.,w*.4,height-4.))
+        else:
+            C.label(btn,"残片  %d 件"%(packet.get("shards",PackedFloat32Array()).size()/16),12.,34.,w-22.,height,20,C.MUTED,2)
+        C.label(btn,_crew_summary(),10.,h-87.,w*.61,27.,15,C.PALE)
+        C.label(btn,"峰值 %+.1f g"%s.get("peakG",0.),w*.59,h-87.,w*.41,27.,15,C.MUTED,2)
         return
     if attention==1:
         rows=[["真空速","%d km/h"%roundi(s.tas*3.6)],["剩余燃油","%d kg"%roundi(s.fuel)],
@@ -278,11 +329,40 @@ func _overview()->void:
         rows=[["天气",PLAN.WEATHER[int(mission.weather)]],["风速","%.1f m/s"%wind.length()],
             ["云底","%d m"%air.base_height if air.weather_cover>.01 else "晴空"],["月面照明","%d %%"%roundi(air.phase*100.)]]
     elif attention==3:
-        rows=[["燃油","%d kg"%roundi(s.fuel)],["母线","%.1f V"%s.volts]]
-        for i in mini(2,packet.own.motors.size()):
-            var e:Array=packet.own.motors[i]
-            var water:bool=float(s.get("ingestion",[0.,0.])[i])>.1
-            rows.append(["发动机 %d"%(i+1),"进水" if water else "%.1f %%"%(100.*e[0])])
+        var motors:Array=packet.own.motors
+        var slots:=mini(motors.size(),10)
+        var columns:=2 if slots<=4 else 3 if slots<=6 else 5
+        var rows_:=maxi(1,ceili(slots/float(columns)))
+        var tile:=w/columns
+        var row_h:=(h-83.)/rows_
+        for i in slots:
+            var e:Array=motors[i]
+            var part:=i+7 if i<2 else i+14
+            var damage:Dictionary=parts.get(part,{})
+            var condition:=VIEW.code(damage)
+            var warn:=condition>0 or float(e[6])<.6
+            var btn:=C.button(overview,"",i%columns*tile,47.+(i/columns)*row_h,tile-4.,row_h-3.,_jump_to.bind(part),"dark")
+            btn.tooltip_text=VIEW.label(part,packet.own.id)+"  ·  %.2f kN"%(e[7]*.001)
+            if i+2<profiles.size() and row_h>=55.:
+                VIEW.icon(btn,profiles,parts,i+2,Rect2(9.,1.,tile-22.,maxf(20.,row_h-36.)))
+            var reading:="%.1f %%"%(100.*e[0])
+            if condition>=5 or condition==4:reading=VIEW.status_text(damage)
+            C.label(btn,"%02d  %s"%[i+1,reading],8.,maxf(1.,row_h-36.),tile-14.,29.,16,VIEW.tint(damage) if warn else C.INK,2)
+        C.label(overview,"燃油  %d kg"%roundi(s.fuel),3.,h-33.,w*.53,29.,15,C.WARN if s.lowFuel else C.MUTED)
+        C.label(overview,"母线  %.1f V"%s.volts,w*.55,h-33.,w*.45,29.,15,C.WARN if s.volts<15. else C.MUTED)
+        return
+    elif attention==6:
+        var members:Array=s.get("crew",[])
+        var count:=maxi(1,members.size())
+        for i in members.size():
+            var item:Dictionary=members[i]
+            var row_h:=minf(58.,(h-88.)/count)
+            var btn:=C.button(overview,"",0.,48.+i*row_h,w,row_h-2.,_jump_to.bind(VIEW.CREW+i),"dark")
+            C.label(btn,VIEW.label(VIEW.CREW+i,packet.own.id),10.,0.,w*.4,row_h-2.,16,C.INK)
+            C.label(btn,"%+.1f g"%item.nz,w*.39,0.,w*.32,row_h-2.,17,C.PALE,2)
+            C.label(btn,VIEW.status_text(item),w*.76,0.,w*.22,row_h-2.,16,VIEW.tint(item),1)
+        C.label(overview,"最大 %+.2f g    最小 %+.2f g"%[s.get("peakG",0.),s.get("minG",0.)],5.,h-34.,w-10.,31.,16,C.MUTED,2)
+        return
     else:
         rows=[["航向","%03d°"%roundi(s.heading)],["离地高度","%d m"%roundi(s.agl)],
             ["至航路点","%.1f km"%(s.range*.001)],["升降率","%+.1f m/s"%s.climb]]
@@ -295,7 +375,10 @@ func _overview()->void:
 
 func _jump_to(part:int)->void:
     detail=part
-    _change(1)
+    subpart=-1
+    tab=1
+    quick=false
+    build()
 
 func _structure(x:float,y:float,w:float,h:float)->void:
     var b:=clampf(w*.31,306.,376.)
@@ -307,12 +390,15 @@ func _structure(x:float,y:float,w:float,h:float)->void:
     C.place(ui,model_view,x,y,left,h-45.)
     model_view.open(packet,parts,lattice,detail)
     model_view.picked.connect(_select_part)
-    var order:=[VIEW.OK,VIEW.HURT,VIEW.WET,VIEW.FIRE,VIEW.LOST]
-    for i in order.size():
-        var pos:=x+15.+i*(left-25.)/5.
-        C.divider(ui,pos,y+15.,11.,11.,order[i])
-        C.label(ui,["正常","受损","进水","起火","脱落"][i],pos+19.,y+5.,77.,31.,15,order[i])
-    C.label(ui,"拖动旋转    滚轮缩放    点击检查    再点选择内层",x,y+h-41.,left,36.,15,C.MUTED)
+    var order:=VIEW.PALETTE
+    var stride:=8 if left>=552. else 4
+    for i in 8:
+        var idx:=8 if i==7 and int(packet.own.end)==6 else i
+        var pos:=x+12.+i%stride*(left-16.)/stride
+        var top:=y+(i/stride)*26.
+        C.divider(ui,pos,top+15.,10.,10.,order[idx])
+        C.label(ui,VIEW.CAPTIONS[idx],pos+16.,top+5.,54.,30.,14,order[idx])
+    C.label(ui,"旋转 / 缩放    点选部件    再点看内层    点空白还原" if int(packet.own.end)!=6 else "残骸分布    拖动旋转    滚轮缩放    列表筛选来源",x,y+h-41.,left,36.,15,C.MUTED)
     var names:Array=[]
     for item in part_numbers:names.append(VIEW.label(item,packet.own.id))
     detail_choice=C.field(ui,names,part_numbers.find(detail),x+w-b,y-61.,b,45.,
@@ -321,48 +407,108 @@ func _structure(x:float,y:float,w:float,h:float)->void:
     C.place(ui,info,x+w-b,y,b,h)
     _select_part(detail)
 
-func _select_part(part:int)->void:
-    if not parts.has(part):return
+func _select_part(part:int,child:=-1)->void:
+    if not parts.has(part) and part!=-1:return
     detail=part
-    model_view.select(detail)
+    subpart=child
+    model_view.select(detail,child)
     detail_choice.select(part_numbers.find(detail))
-    for child in info.get_children():child.queue_free()
-    var data:Dictionary=parts[detail]
+    for old in info.get_children():old.queue_free()
+    var s:Dictionary=packet.state
+    var p:Dictionary=packet.own
+    var data:Dictionary=parts.get(detail,{"health":s.get("integrity",1.),"destroyed":int(p.end)==6})
     var w:=info.size.x
     C.divider(info,0.,0.,w,info.size.y-12.,C.BASE)
-    C.label(info,VIEW.label(detail,packet.own.id),16.,14.,w-105.,39.,23,C.INK,1)
-    C.label(info,VIEW.status_text(data),w-73.,15.,70.,36.,18,VIEW.tint(data),1)
-    var values:=[["完整度","%.1f %%"%(data.get("health",1.)*100.)]]
-    if data.has("mass"):
-        var v:Array=data.load
-        var force:=Vector3(v[0],v[1],v[2]).length()
-        values.append_array([["当前质量","%.1f kg"%data.mass],["连接完整度","%.1f %%"%(data.mount*100.)],
-            ["结构疲劳","%.2f %%"%(data.fatigue*100.)],["外载荷","%.2f kN"%(force*.001)]])
-    if detail in [7,8] and detail-7<packet.own.motors.size():
-        var motor:Array=packet.own.motors[detail-7]
-        values.append_array([["低压转子","%.1f %%"%(motor[0]*100.)],["推力","%.2f kN"%(motor[7]*.001)],
-            ["进水影响","%.0f %%"%(100.*data.get("ingestion",0.))]])
-    elif detail>=24:
-        values.append(["挂载",LABELS.STORES[int(packet.own.mounts[detail-24][0])]])
-    elif detail in [3,4,5,6]:
-        var wing:Array=packet.own.servos[(detail-3)%2]
-        values.append(["舵面","%+.1f°"%rad_to_deg(wing[0 if detail<5 else 1])])
+    C.label(info,VIEW.label(detail,p.id),16.,9.,w-92.,39.,22,C.INK,1)
+    C.label(info,VIEW.status_text(data),w-66.,10.,62.,36.,17,VIEW.tint(data),1)
+    var offset:=55.
+    var choices:Array=[-1]
+    var names:Array=["整个部件"]
+    var dup:Dictionary={}
+    var tag:=""
+    for key in model_view.components:
+        var branch:Dictionary=model_view.components[key]
+        if branch.owner!=detail:continue
+        var n:=int(dup.get(branch.tag,0))+1
+        dup[branch.tag]=n
+        choices.append(key)
+        names.append(branch.label+(" %d"%n if n>1 else ""))
+        if key==child:tag=branch.tag
+    if choices.size()>1 and not data.get("destroyed",false):
+        C.field(info,names,choices.find(child),13.,offset-3.,w-26.,39.,func(i):_select_part(part,choices[i]))
+        offset+=45.
+    var values:Array=[]
+    if part==-1:
+        var detached:=0
+        var impaired:=0
+        for idx in parts:
+            if idx>=VIEW.CREW:continue
+            if parts[idx].get("detached",false):detached+=1
+            elif VIEW.code(parts[idx])>0:impaired+=1
+        values=[["整体完整度","%.1f %%"%(100.*data.health)],["当前总质量","%.1f kg"%s.mass],
+            ["受损 / 脱落","%d / %d"%[impaired,detached]],["结构断裂","%d 处"%int(s.broken)],
+            ["实时过载","%+.2f g"%s.nz],["最大 / 最小","%+.2f / %+.2f g"%[s.get("peakG",s.nz),s.get("minG",s.nz)]],
+            ["设计正过载","%.1f g"%s.get("maxG",0.)],
+            ["寿命消耗","%.1f %%"%(100.*s.get("lifeHours",0.)/maxf(1.,s.get("serviceLife",1.)))],
+            ["机组",_crew_summary()]]
+        if data.destroyed:
+            var total:=0
+            for n in model_view.piece_counts.values():total+=int(n)
+            values.insert(3,["在场残片","%d 件"%total])
+    elif part>=VIEW.CREW:
+        var tolerance:=float(data.get("tolerance",1.))
+        values=[["座位","%02d"%(int(data.seat)+1)],["耐受级别","无限" if tolerance==0. else "%d %%"%roundi(100.*tolerance)],
+            ["实时过载","%+.2f g"%data.nz],["最大过载","%+.2f g"%data.high],["最小过载","%+.2f g"%data.low],
+            ["意识储备","%.1f %%"%(100.*data.reserve)],["黑视","%.1f %%"%(100.*data.blackout)],
+            ["红视","%.1f %%"%(100.*data.redout)],["弹射状态","已离机" if data.ejected else "未离机"]]
     else:
-        values.append(["进水比例","%.1f %%"%(100.*data.get("water",0.))])
-    values.append(["火情","%.1f %%"%(data.get("fire",0.)*100.)])
-    var gap:=minf(51.,(info.size.y-94.)/values.size())
+        values=[["部件完整度","%.1f %%"%(data.get("health",1.)*100.)]]
+        if data.has("mass"):
+            var v:Array=data.load
+            var force:=Vector3(v[0],v[1],v[2]).length()
+            values.append_array([["脱落质量" if data.detached else "当前质量","%.1f kg"%data.mass],
+                ["连接完整度","%.1f %%"%(data.mount*100.)],["结构疲劳","%.2f %%"%(data.fatigue*100.)],
+                ["外载荷","%.2f kN"%(force*.001)],["峰值载荷","%.2f g"%data.get("peakG",0.)]])
+        if data.get("destroyed",false):
+            values.append(["在场残片","%d 件"%int(model_view.piece_counts.get(part,0))])
+        elif detail in [7,8] or (detail>=16 and detail<24):
+            var m:=detail-7 if detail<16 else detail-14
+            if m<p.motors.size():
+                var motor:Array=p.motors[m]
+                values.append_array([["低压 / 高压","%.1f / %.1f %%"%[motor[0]*100.,motor[3]*100.]],
+                    ["推力","%.2f kN"%(motor[7]*.001)],["耗油率","%.1f kg/h"%motor[5]],
+                    ["进水影响","%.0f %%"%(100.*data.get("ingestion",0.))]])
+        elif detail>=24:
+            values.append(["挂载",LABELS.STORES[int(p.mounts[detail-24][0])]])
+        elif detail in [3,4,5,6,9,10,11,12]:
+            var side:=(detail-3)%2
+            var wing:Array=p.servos[side]
+            var channel:=2 if tag=="leading edge" else 0 if detail<5 else 1 if detail<7 else 3 if detail<11 else 4
+            values.append([["襟翼","副翼","前缘缝翼","平尾","方向舵"][channel],"%+.1f°"%rad_to_deg(wing[channel])])
+            if detail<7 and p.get("loads",[]).size()>side:
+                values.append(["蒙皮损失","%.1f %%"%(100.*data.get("lostSkin",0.))])
+                values.append(["单侧升力","%+.2f kN"%(p.loads[side][1]*.001)])
+        elif detail in [13,14,15] and p.has("legs"):
+            var i:=detail-13
+            values.append_array([["伸出行程","%.1f %%"%(100.*p.legs[i])],["轮速","%.0f rpm"%(p.wheelRate[i]*60./TAU)],
+                ["支柱压缩","%.0f mm"%(p.compression[i]*1000.)],["轮胎温度","%.1f °C"%s.tireC[i]],
+                ["支撑载荷","%.2f kN"%(s.gearLoad[i]*.001)]])
+        else:values.append(["进水比例","%.1f %%"%(100.*data.get("water",0.))])
+        if data.get("fire",0.)>0.:values.append(["火情","%.1f %%"%(data.fire*100.)])
+    var gap:=minf(51.,(info.size.y-19.-offset)/values.size())
     for j in values.size():
-        var top:=67.+j*gap
+        var top:=offset+j*gap
         C.divider(info,14.,top,w-28.)
-        C.label(info,values[j][0],16.,top,w*.42,gap,16,C.MUTED)
-        var value:=C.label(info,values[j][1],w*.4,top,w*.6-18.,gap,17,C.INK,2)
+        var px:=14 if gap<34. else 16
+        C.label(info,values[j][0],16.,top,w*.43,gap,px,C.MUTED)
+        var value:=C.label(info,values[j][1],w*.39,top,w*.61-18.,gap,px+1,C.INK,2)
         value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
 
 func _simulation(x:float,y:float,w:float,h:float)->void:
     C.field(ui,HISTORY.GROUPS,graph_group,x+w-334.,y-61.,149.,45.,func(i):graph_group=i;build())
     C.field(ui,["近 30 秒","近 1 分钟","近 5 分钟"],[30.,60.,300.].find(seconds),x+w-173.,y-61.,173.,45.,
         func(i):seconds=[30.,60.,300.][i];build())
-    var logs_w:=clampf(w*.308,282.,380.)
+    var logs_w:=clampf(w*.335,321.,437.)
     var gx:=x+w-logs_w
     var plot:=Control.new()
     C.place(ui,plot,x,y+5.,w-logs_w-32.,h-10.)
@@ -382,12 +528,12 @@ func _simulation(x:float,y:float,w:float,h:float)->void:
         var row:=Control.new()
         row.custom_minimum_size.y=40.
         list.add_child(row)
-        C.label(row,HISTORY.stamp(event.tick/120.),0.,0.,73.,36.,15,C.PALE,2)
+        C.label(row,HISTORY.event_stamp(event),0.,0.,104.,36.,15,C.PALE,2)
         var text_:String=HISTORY.EVENTS.get(event.key,event.key)
         var idx:=int(event.part)
         if idx>=0 and event.key in ["separation","failure","shedding","impact"]:
             text_+=" · "+VIEW.label(idx,packet.own.id)
-        C.label(row,text_,73.,0.,logs_w-114.,36.,16,C.INK)
+        C.label(row,text_,106.,0.,logs_w-147.,36.,16,C.INK)
         C.divider(row,0.,39.,logs_w-44.)
     if history.logs.is_empty():C.label(list,"尚无事件",0.,0.,logs_w-36.,44.,16,C.MUTED)
 

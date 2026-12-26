@@ -87,23 +87,6 @@ func open(model: String, pilot := false) -> bool:
             if section in [0,1]:
                 hide_for_pit.append(node)
     _index(asset)
-    if parts[13]!=null:
-        for side in [-1.,1.]:
-            var beam:=SpotLight3D.new()
-            beam.name="Runway beam"
-            beam.light_color=Color("fff1d4")
-            beam.light_energy=12.6
-            beam.spot_range=186.
-            beam.spot_angle=12.4
-            beam.spot_angle_attenuation=1.24
-            beam.spot_attenuation=.75
-            beam.position=Vector3(side*.212,-1.024 if mig else -.72,-3.68 if mig else -3.28)
-            beam.rotation_degrees=Vector3(-5.94,side*4.51,0.)
-            beam.light_cull_mask=0xfffff & ~4
-            beam.light_volumetric_fog_energy=.32
-            beam.visible=false
-            parts[13].add_child(beam)
-            landing_beams.append(beam)
     for member in internal:member.visible=false
     if pilot:
         flight_deck=PILOT_VIEW.new()
@@ -142,6 +125,10 @@ func _index(node: Node3D) -> void:
             # The rigid tip caps and suspended loads already follow their
             # carrier's local frame. Only apply the pylon-relative strain.
             coat.set_shader_parameter("member",-1 if node.get_meta("supported",false) else part)
+            # Rotating meshes are rigid in the bearing. Elastic displacement
+            # belongs to the trunnion, never to a point on the rolling tyre.
+            if part>=13 and part<=15:
+                coat.set_shader_parameter("rigid_link",true)
             coat.set_shader_parameter("skeleton",skeleton)
             materials.append(coat)
             node.set_surface_override_material(0,coat)
@@ -149,6 +136,27 @@ func _index(node: Node3D) -> void:
         var coating:=str(node.get_meta("surface",""))
         if coating in ["exhaust","hot ring"]:
             nozzles.append({"node":node,"index":engine,"ring":coating=="hot ring"})
+    if label=="runway lens":
+        var beam:=SpotLight3D.new()
+        var taxi:=mig and part==13
+        beam.name="Runway beam"
+        beam.light_color=Color("fff1d4")
+        beam.light_energy=4.7 if taxi else 11.2
+        beam.spot_range=78. if taxi else 188.
+        beam.spot_angle=18. if taxi else 10.4
+        beam.spot_angle_attenuation=1.47
+        beam.spot_attenuation=.78
+        beam.light_specular=.16
+        # The projector starts just ahead of the actual optical glass.
+        beam.position.z=-.035
+        beam.light_cull_mask=0xfffff & ~4
+        beam.light_volumetric_fog_energy=.27
+        beam.distance_fade_enabled=true
+        beam.distance_fade_begin=370.
+        beam.distance_fade_length=125.
+        node.add_child(beam)
+        landing_beams.append(beam)
+        node.visible=false
     if label in ["lamp","beacon"]:
         var lamp:=OmniLight3D.new()
         lamp.light_color=Color("fff1e1") if label=="beacon" else (Color("ff2715") if side<0 else Color("15ee68"))
@@ -164,7 +172,7 @@ func _index(node: Node3D) -> void:
     if label=="plume":
         _jet(node,engine)
         return
-    if label in ["gear swing","hinged door","oleo","wheel","canopy hinge","flap","leading edge",
+    if label in ["gear swing","hinged door","oleo","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","flap","leading edge",
             "aileron","stabilator","rudder","airbrake","dorsal brake","intake ramp","louvre",
             "lamp","beacon","store","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose"] or node.get_meta("followsWing",false):
@@ -343,13 +351,23 @@ func _wear(damage: Array) -> void:
                 for corner in 8:
                     mesh.set_instance_shader_parameter("c%d"%corner,vec(state.offsets[corner]))
 
+func _tip_attached(side:int)->bool:
+    if not active_field:return true
+    var row:=36 if side<0 else 48
+    var support:=0
+    for j in 12:
+        if last_lattice[4*((row+j)*64+49)+3]<.999:support+=1
+    return support>=3
+
 func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     last_pose=p
     var gear:=float(p.gear)
     var a:Array=p.surfaces
     var motors:Array=p.motors
     var servos:Array=p.get("servos",[])
-    var lift:=1.-smoothstep(.11,.89,gear)
+    var legs:Array=p.get("legs",[gear,gear,gear])
+    var mechanism:Array=p.get("mechanism",[])
+    var escape:int=p.get("escape",{}).get("phase",0)
     _rails(p.get("rails",[]),servos)
     for action in actuators:
         var node: Node3D=action.node
@@ -357,25 +375,49 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var part: int=action.part
         var power: Array=motors[mini(action.engine,motors.size()-1)] if motors.size()>0 else [0,1,0]
         var base: Transform3D=action.base
+        var leg:=part-13
+        var travel:=float(legs[leg]) if leg>=0 and leg<3 else gear
+        var k:Array=mechanism[leg] if leg>=0 and leg<mechanism.size() else []
+        var lift:=1.-smoothstep(.105,.901,travel)
         if action.follow:
             _support(node,base)
         var servo:Array=servos[0 if side<0 else 1] if servos.size()==2 else []
         match action.label:
             "station":
                 node.visible=not broken.has(part) and (part<24 or int(p.mounts[part-24][0])>0)
+            "tip":
+                node.visible=not broken.has(part) and _tip_attached(side)
             "gear swing":
-                node.visible=gear>.032
-                node.basis=Basis.from_euler(Vector3(lift*((-1.55 if mig else 1.53) if part==13 else .28),0.,
-                    0. if part==13 else -side*lift*1.4),EULER_ORDER_XYZ)
+                node.visible=travel>.066 or mode==5
+                var pitch:=float(k[0]) if not k.is_empty() else lift*((-1.55 if mig else 1.53) if part==13 else (1.54 if mig else .28))
+                var roll:=float(k[1]) if not k.is_empty() else (0. if mig or part==13 else -side*lift*1.4)
+                node.basis=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
             "hinged door":
-                node.visible=gear>.02
-                node.rotation.z=(1. if part==13 else -side)*1.33*smoothstep(0.,.25,gear)
+                node.visible=travel>.01 or mode==5
+                node.rotation.z=float(k[4]) if not k.is_empty() else (1. if part==13 else -side)*1.33*smoothstep(0.,.154,travel)
+            "inner leaf","forward leaf":
+                var leaf:=float(k[5]) if not k.is_empty() else 1.41*smoothstep(0.,.154,travel)*smoothstep(0.,.143,1.-travel)
+                node.rotation.z=leaf*side*(-1. if action.label=="inner leaf" else 1.)
+                node.visible=travel>.01 or mode==5
+            "runway lens":
+                var taxi:=mig and part==13
+                node.visible=travel>=.998 and not broken.has(part) and (p.get("landing",false) or (part==13 and p.get("taxi",false)))
+                if node.visible:
+                    var projector:SpotLight3D=node.get_child(-1)
+                    var aim:=Vector3(-5.9,0.,0.)
+                    if mig:aim=Vector3.ZERO if taxi else Vector3(-8.,14.,0.) if side<0 else Vector3(-10.,12.,0.)
+                    projector.basis=node.global_basis.orthonormalized().inverse()*global_basis.orthonormalized()*Basis.from_euler(aim*(PI/180.))
+                    if not mig:projector.light_energy=11.2 if p.get("landing",false) else 3.7
             "oleo":
-                node.position.y=-action.extension+clampf(p.compression[part-13],0.,action.extension*.54)
-                if part==13:
-                    node.rotation.y=-a[0]*.52
-            "wheel": node.rotation.x=-p.wheel[part-13]
-            "canopy hinge": node.rotation.x=p.canopy*.72
+                var shorten:=float(k[3]) if not k.is_empty() else (.36*lift if mig and part==13 else 0.)
+                node.position.y=-action.extension+clampf(p.compression[leg]+shorten,0.,action.extension*.54)
+                node.rotation.y=-a[0]*.52*(1.-lift) if part==13 else float(k[2]) if not k.is_empty() else side*lift*PI*.5 if mig else 0.
+            "wheel": node.rotation.x=-p.wheel[leg]
+            "canopy hinge":
+                node.visible=escape<2
+                node.rotation.x=p.canopy*.72
+            "ejection seat":node.visible=escape<3
+            "crew member":node.visible=escape<3
             "flap","leading edge","aileron":node.transform=base
             "stabilator":
                 node.basis=Basis(action.axis,servo[3] if not servo.is_empty() else 0.)*base.basis
@@ -393,7 +435,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 _fit_store(node,int(mount[0]) if mount[1]<2 else 0)
                 node.visible=int(mount[0])>0 and mount[1]<2
                 node.position.z=base.origin.z-(.083*mount[2] if int(mount[1])==1 else 0.)
-            "lamp": node.visible=p.lamps
+            "lamp": node.visible=p.lamps and _tip_attached(side)
             "beacon": node.visible=p.lamps and fmod(time,1.25)<.095
             "sweep hinge": node.transform=base
             "propeller": node.rotation.z=float(power[10]) if power.size()>10 else 0.
@@ -418,7 +460,6 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             jet.node.set_instance_shader_parameter("rotor",float(e[0]))
         jet.lamp.light_energy=e[2]*2.44
     _wear(p.damage)
-    for beam in landing_beams:beam.visible=p.get("landing",false) and not broken.has(13)
     if in_pit and not telemetry.is_empty():
         flight_deck.pose(telemetry,p)
 

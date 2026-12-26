@@ -25,7 +25,8 @@ function joinSill(parent:T.Group,paint:Paints,side:number,glass:Station[]) {
       [side*(Math.abs(base[0])-.019),base[1],z],
     ];
     for(let j=0;j<ledge.length;++j) {
-      points.push(...ledge[j]);uv.push(i/(glass.length-1),j/(ledge.length-1));
+      points.push(...ledge[j]);
+      uv.push((z-rows[0][0])/(rows.at(-1)![0]-rows[0][0]),.5-side*(.101+.083*j/(ledge.length-1)));
       if (j && i) {
         const n=i*ledge.length+j,k=n-ledge.length;
         indices.push(n,k,k-1,n,k-1,n-1);
@@ -33,7 +34,7 @@ function joinSill(parent:T.Group,paint:Paints,side:number,glass:Station[]) {
     }
   }
   const geo=surface(points,uv,indices);
-  const wall=new T.Mesh(geo,paint.plain);
+  const wall=new T.Mesh(geo,paint.body);
   wall.castShadow=wall.receiveShadow=true;parent.add(wall);
 }
 
@@ -107,7 +108,8 @@ export function canopy(parent:T.Group,paint:Paints,eye:V):Animate {
     rod(wall,paint.darkMetal,[0,.061,-.626],[0,.061,.68],.013);
     box(wall,paint.red,[side*.007,.08,.363],[.041,.044,.183],.012);
   }
-  loft(parent,paint.plain,smoothLoft(fairing[paint.id],5),36);
+  loft(parent,paint.body,smoothLoft(fairing[paint.id],5),36,undefined,undefined,
+    [hull[paint.id][0][0],hull[paint.id].at(-1)![0]]);
   const glassBase=rows[0][0], noseStart=mig?-7.54:shark?-6.94:-6.83;
   const screen:Station[]=smoothLoft(hull[paint.id]).filter(r=>r[0]>=noseStart && r[0]<=glassBase+.268)
     .map(r=>[r[0],r[1]+.003,r[2],r[3]+.005,r[4],r[5]]);

@@ -237,6 +237,13 @@ void World::separate(AircraftSlot& a) {
         motion.apply(event.offset,recoil);
         f.east_mps=motion.velocity.x;f.climb_mps=motion.velocity.y;f.north_mps=-motion.velocity.z;
         f.q_rad_s=motion.omega.x;f.r_rad_s=-motion.omega.y;f.p_rad_s=-motion.omega.z;
+        if(event.part>=NoseGear && event.part<=GearR){
+            const int wheel=event.part-NoseGear;
+            a.leg_travel[wheel]=0.;
+            a.flight.wheels[wheel]={};
+            a.impact_load[wheel]=0.;
+            record("strut_loss",a,-1,event.part,mass);
+        }
         if(event.part>=Pylon0 && event.part<=Pylon5) {
             const auto number=event.part-Pylon0;
             auto& mount=a.avionics.mounts[number];
@@ -466,6 +473,15 @@ void World::scatter(AircraftSlot& a){
     wreckage.push_back(std::move(cloud));
     a.enter_wreck(End::shattered);
     a.end=End::shattered;a.impact_time=a.life;
+    // disintegrate() has transferred the mass to the fragments. Retain
+    // only the anchor and impact diagnostics on the former parent.
+    a.structure.retire();
+    a.systems.retire();
+    f.fuel_kg=0.;f.mass_kg=0.;f.tanks_kg.fill(0.);f.inertia_kg_m2.fill(0.);
+    a.avionics.mounts={};a.avionics.rack=-1;
+    a.commands.gear_down=false;
+    a.rotation.fill(0.);a.leg_travel.fill(0.);a.strut_travel.fill(0.);
+    a.water.contact=false;a.water.displaced=a.water.flooded=0.;
     a.input={};a.task.autopilot=false;
     a.commands.run.fill(false);a.commands.battery=false;
     a.avionics.power_down();

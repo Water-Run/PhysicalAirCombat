@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/gear.hpp>
 #include <aircombat/motion.hpp>
 #include <algorithm>
 #include <cmath>
@@ -78,7 +79,10 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             continue;
         }
         const bool wheel=id>=NoseGear && id<=GearR;
-        if(wheel && gear<.025)continue;
+        const auto leg=wheel?id-NoseGear:0;
+        const double travel=wheel&&f.leg_fraction[leg]>=0.?f.leg_fraction[leg]:gear;
+        if(wheel && travel<.105)continue;
+        const auto hinge=wheel?gear_pose(spec,leg,travel):GearPose{};
         const bool fuselage=id==Nose||id==Keel||id==Tail;
         const int count=fuselage?4:1;
         Vec load{};
@@ -99,7 +103,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                     point.x*=scale;
                     point.y=p.center.y+(point.y-p.center.y)*scale;
                 }
-                if(wheel)point.y*=gear;
+                if(wheel)point=hinge.point(point,f.wheels[leg].compression_m*saturate(-point.y/spec.gear_height_m));
                 if(id==StabL || id==StabR){
                     const auto& surface=structure.wing_state(id-StabL);
                     point=p.center+rotate(point-p.center,{1.,0.,0.},surface.elevator.angle);

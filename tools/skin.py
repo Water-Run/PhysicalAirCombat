@@ -95,12 +95,15 @@ def optimize(index, count):
     return out
 
 
-def part_map(frames,pos):
+def part_map(frames,pos,engine=None):
     """Orthographic first-hit IDs in the same part space as the solver."""
     faces=[];parts=[]
     for node,verts,idx,start in frames:
         piece=node["part"]
-        if not 0<=piece<13 or node["props"].get("inside_part"):continue
+        if engine is None:
+            if not 0<=piece<13 or node["props"].get("inside_part"):continue
+        elif piece!=engine or not (node["props"].get("inside_part") or node.get("kind") in ("exhaust","hot ring")):
+            continue
         faces.append(idx+start)
         parts.append(np.full(len(idx),piece+1,np.uint8))
     if not faces:return None
@@ -114,7 +117,7 @@ def part_map(frames,pos):
     lo=surface.min(axis=(0,1));hi=surface.max(axis=(0,1))
     scale=(hi[2]-lo[2])/502.
     rows=[]
-    for top in [True,False]:
+    for top in ([True,False] if engine is None else [False]):
         axis=0 if top else 1
         h=int(np.ceil((hi[axis]-lo[axis])/scale))+10
         j,i=np.mgrid[:h,:512]
@@ -135,6 +138,13 @@ def part_map(frames,pos):
         edge|=np.diff(data[:,:,0],axis=0,prepend=0)!=0
         data[edge,1]=87
         rows.append(data)
+    if engine is None:
+        # Renderer and solver use slots 7, 8 and 16..23 for engines.
+        # Orthographic cutaways come from the same airframe's internals.
+        for e in (7,8,*range(16,24)):
+            view=part_map(frames,pos,e)
+            if not view:break
+            rows.extend(view)
     return rows
 
 def bake(key, rays):

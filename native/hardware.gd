@@ -28,7 +28,7 @@ const ACTIONS:={
     "track":"切换航迹","store":"切换挂载","arm":"总保险","trigger":"发射所选挂载","cannon":"机炮扳机",
     "flare":"热焰弹","chaff":"箔条","waypoint":"下一航点","home":"返航","mode_next":"下一主模式","mode_prev":"上一主模式",
     "mode1":"导航","mode2":"对空搜索","mode3":"垂直扫描","mode4":"轴向截获","mode5":"头盔瞄准","mode6":"导引头","mode7":"对地训练",
-    "mirrors":"后视镜","visor":"遮光镜","nav_lights":"航行灯","landing_lights":"着陆灯","panel_lights":"仪表照明","lamp":"座舱手电","vent_on":"打开通风","vent_off":"关闭通风",
+    "mirrors":"后视镜","visor":"遮光镜","nav_lights":"航行灯","landing_lights":"着陆灯","taxi_lights":"滑行灯","panel_lights":"仪表照明","lamp":"座舱手电","vent_on":"打开通风","vent_off":"关闭通风",
     "seat_up":"升高座椅","seat_down":"降低座椅","look_left":"向左看","look_right":"向右看","look_up":"向上看","look_down":"向下看",
     "camera0":"座舱","camera1":"尾随","camera2":"环视","camera3":"飞越","camera4":"仪表","cycle_target":"观察友机",
     "camera5":"电影镜头","camera6":"翼尖镜头","camera7":"地面长焦","camera8":"伴飞镜头",
@@ -55,7 +55,7 @@ const STICK_PRESET:={
     "trim_up":["BracketRight","VKB:H1D"],"trim_down":["BracketLeft","VKB:H1U"],"trim_reset":["Backspace"],
     "trim_l":["VKB:H1L"],"trim_r":["VKB:H1R"],"rudder_l":["VKB:B28","Shift+Left"],"rudder_r":["VKB:B29","Shift+Right"],
     "center":["Kp 5","VKB:B20","T16:B2"],"instrument":["TWCS:B1"],"mirrors":["M"],"reset_mirror":["Meta+M"],
-    "nav_lights":["Shift+L"],"landing_lights":["Alt+L"],"panel_lights":["Ctrl+Shift+L"],
+    "nav_lights":["Shift+L"],"landing_lights":["Alt+L"],"taxi_lights":["Ctrl+Alt+L"],"panel_lights":["Ctrl+Shift+L"],
     "visor":["Alt+S"],"lamp":["L"],"vent_on":["Shift+H"],"vent_off":["Alt+H"],"seat_up":["Ctrl+Shift+Up"],"seat_down":["Ctrl+Shift+Down"],
     "pan_head":["Mouse5"],"cursor":["Mouse4"],"mouse_stick":["J"],"gyro":["Shift+T"],
     "mode1":["1"],"mode2":["2"],"mode3":["3"],"mode4":["4"],"mode5":["5","TWCS:B9"],"mode6":["6"],"mode7":["7"],
@@ -85,7 +85,7 @@ var physical:Dictionary={}
 var modifiers:Dictionary={}
 var lookup:Dictionary={}
 var preview_only:=false
-const STAND_ACTIONS:=["nav_lights","landing_lights","panel_lights","right","left","pitch_up","pitch_down","yaw_l","yaw_r",
+const STAND_ACTIONS:=["nav_lights","landing_lights","taxi_lights","panel_lights","right","left","pitch_up","pitch_down","yaw_l","yaw_r",
     "gear","gear_down","gear_up","flaps","flaps_up","flaps_mid","flaps_down","airbrake","canopy",
     "roll_trim","trim_up","trim_down","trim_reset","trim_l","trim_r","rudder_l","rudder_r"]
 var previous:Dictionary={}

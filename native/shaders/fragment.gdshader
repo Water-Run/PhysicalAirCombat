@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 shader_type spatial;
 render_mode cull_disabled, diffuse_burley, specular_schlick_ggx;
+uniform int focus_part=-1;
 varying flat vec4 shard;
 varying vec3 metal;
 varying float lip;
@@ -38,6 +39,10 @@ void fragment(){
     base=mix(base,vec3(.024,.022,.021),scorch);
     float torn=smoothstep(.078,.168,lip);
     ALBEDO=mix(base,vec3(.417,.403,.365),torn*.71)*(.755+.31*grain);
+    if(focus_part>=0){
+        bool chosen=int(round(shard.z))==focus_part;
+        ALBEDO=chosen?mix(ALBEDO,vec3(.15,.71,.92),.77):ALBEDO*.27;
+    }
     ROUGHNESS=mix(.82,.35,torn+.11*grain);
     METALLIC=.39+.49*torn;
     vec3 gn=cross(dFdy(VERTEX),dFdx(VERTEX));

@@ -18,6 +18,18 @@ PhysicalAirCombat 是 GPL-3.0-or-later 原生模拟器项目。物理核心直�
 | **部件检查** | **模拟天气** |
 | ![机体状态](docs/structure.png) | ![实时模拟云图](docs/cloud-chart.png) |
 
+## 开源基础与设计
+
+| 领域 | 实际使用方式 |
+| --- | --- |
+| 飞行、发动机与接地 | 直接编译 [FlightGear 2024.1 的 JSBSim](https://gitlab.com/flightgear/flightgear/-/tree/f23dba62df7abce3355ea96d5713ad87cffeb907/src/FDM/JSBSim)，复用其六自由度、质量惯量、动力装置、油箱和起落架接触模型。[SimGear 与 Expat](third_party/README.md) 提供属性树和 XML 读写。 |
+| 画面与平台 | 使用 [Godot](https://godotengine.org/) 和 [godot-cpp](https://github.com/godotengine/godot-cpp) 承载原生客户端。[nlohmann/json](https://github.com/nlohmann/json) 用于仿真接口。 |
+| 界面 | 参照 [IBM Carbon Design System](https://carbondesignsystem.com/) 设计布局、色阶和交互，使用 [Carbon 图标](native/icons/Carbon-LICENSE.txt)、[IBM Plex](native/fonts/OFL-IBM-Plex.txt) 及 [Noto Sans SC](native/fonts/OFL-NotoSC.txt)。控件在 Godot 中实现。 |
+| 几何与烘焙 | 用 [Three.js](https://threejs.org/) 构造几何，通过 [Embree](https://www.embree.org/) 的 embreex 绑定烘焙遮蔽和部件剖面，由 [meshoptimizer](https://github.com/zeux/meshoptimizer) 优化三角网格。 |
+| 结构与系统 | 本项目实现材料连接网络、翼段气动、接触耗能、碎片、水面作用和机载系统耦合。详细分工、近似与待验证的开源求解器见[物理世界设计](docs/physical-world.md)。 |
+
+依赖来源、固定版本及构建时改动见[第三方清单](third_party/README.md)。开发新物理功能先检查现有依赖和可复用的开源项目，使用相同工况对比精度、运行开销和平台覆盖。
+
 ## 试飞
 
 在完整构建目录中启动 Windows 的 `AirCombat.exe`、Linux 的 `AirCombat.x86_64` 或 macOS 的 `AirCombat.app`。保留同目录下的动态库、资源包和 `data`。安装 Android 本地测试包后，首次启动会将飞行模型和地景展开至应用私有目录。

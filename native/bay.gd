@@ -177,7 +177,9 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
     var pilot:=ResourceLoader.exists("res://generated/"+model+".pit.scn")
     var new_model:=subject!=model or not is_instance_valid(rig)
     var reset:=new_model or _config!=options or not awake
-    var new_view:=reset or view!=viewpoint or mode!=section
+    # Updating fuel or stores resets the support forces only. A new
+    # camera setup belongs to a change of model, view or screen.
+    var new_view:=new_model or view!=viewpoint or mode!=section
     if reset:
         var result:Variant=JSON.parse_string(engine.exchange(JSON.stringify({"op":"stand","config":options,"steps":4})))
         if result==null or not result.get("ok",false):return false

@@ -5,7 +5,7 @@ import { canvas, color, randomSource, texture, unlit } from "./geometry";
 export type AircraftId="F-20"|"F-5E"|"MiG-29A";
 export type PlayerId=Exclude<AircraftId,"F-5E">;
 type Context = CanvasRenderingContext2D;
-type Sheet = "body"|"wing"|"fin"|"tail"|"intake";
+type Sheet = "body"|"wing"|"fin"|"tail"|"intake"|"shoulder";
 export type Livery="strait"|"tiger"|"aluminum";
 const swatches={
   fulcrum: ["#93a5a7","#657a80","#aebdbe","#c7d0cc","#b32420","#273437"],
@@ -106,12 +106,12 @@ function warning(c:Context,x:number,y:number,s:number) {
 function surfacePaint(type:Sheet,palette:string[],id:AircraftId,side=1) {
   const mig=id==="MiG-29A", shark=id==="F-20";
   const main=type==="body", fin=type==="fin";
-  const w=main ? 3072 : 1024,h=main ? 1536 : 1024;
+  const w=main ? 3072 : type==="shoulder"?2048:1024,h=main ? 1536 : 1024;
   const r=randomSource(22371+(mig ? 32:0)+type.length*7317+side);
   const c=canvas(w,h);
   scheme(c,palette,r,type);
   // UV x points aft on the fuselage; transverse surfaces have span as U.
-  const cols=main ? 27 : fin ? 7 : 11, rows=main ? 14 : 9;
+  const cols=main ? 27 : type==="shoulder"?21:fin ? 7 : 11, rows=main ? 14 : 9;
   for(let i=0;i<cols;++i) {
     const x=Math.round(w*i/cols), dx=Math.round(w*(i+1)/cols)-x;
     seam(c,x,0,x,h);
@@ -184,7 +184,7 @@ function surfacePaint(type:Sheet,palette:string[],id:AircraftId,side=1) {
       }
     }
     for (const amount of [.2,.78,.88]) seam(c,0,h*amount,w,h*amount,true);
-  } else {
+  } else if(type==="intake") {
     c.fillStyle=palette[5];
     c.fillRect(w*.006,0,3,h);
     if(mig) for (const s of [-1,1]) {
@@ -204,6 +204,7 @@ function surfacePaint(type:Sheet,palette:string[],id:AircraftId,side=1) {
 export class Paints {
   readonly body: T.MeshStandardMaterial;
   readonly intake:T.MeshStandardMaterial;
+  readonly shoulder:T.MeshStandardMaterial;
   readonly tail:T.MeshStandardMaterial;
   readonly fins:T.MeshStandardMaterial[];
   readonly wings:T.MeshStandardMaterial[];
@@ -236,6 +237,7 @@ export class Paints {
     const p=style==="strait" ? swatches[mig?"fulcrum":id==="F-20"?"shark":"tiger"] : swatches[style==="tiger"?"desert":"aluminum"];
     this.body=surfacePaint("body",p,id);
     this.intake=surfacePaint("intake",p,id);
+    this.shoulder=mig?surfacePaint("shoulder",p,id):this.body;
     this.tail=surfacePaint("tail",p,id);
     this.fins=[-1,1].map(s=>surfacePaint("fin",p,id,s));
     this.wings=[-1,1].map(s=>surfacePaint("wing",p,id,s));

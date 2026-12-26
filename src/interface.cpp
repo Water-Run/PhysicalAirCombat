@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/gear.hpp>
 #include <aircombat/interface.h>
 #include <aircombat/flight.hpp>
 #include <json.hpp>
@@ -67,6 +68,15 @@ Mission parse_mission(const json& j) {
     m.hour=j.value("hour",16.5);
     m.fuel=j.value("fuel",.75);
     m.assist=j.value("assist",true);
+    m.assist_level=optional_index(j,"assistLevel",m.assist?2:0,2);
+    m.assist=m.assist && m.assist_level!=0;
+    m.initial_health=scalar(j.value("initialHealth",1.),.01,1.);
+    m.life_hours=scalar(j.value("lifeHours",0.),0.,300000.);
+    m.service_life=scalar(j.value("serviceLife",8000.),1.,300000.);
+    m.reliability=optional_index(j,"reliability",0,3);
+    m.environment_rate=scalar(j.value("environmentRate",1.),0.,200.);
+    m.pilot_tolerance=scalar(j.value("pilotTolerance",1.),0.,2.5);
+    if(m.pilot_tolerance>0. && m.pilot_tolerance<.5)throw std::invalid_argument("Invalid pilot tolerance");
     if(j.contains("wind_north") && j.contains("wind_east")){
         m.measured=true;
         m.wind_north=scalar(j.at("wind_north"),-105.,105.);
@@ -131,8 +141,8 @@ json pose(const AircraftSlot& a,bool detail=true) {
     }
     for (int i=0;i<part_count;++i) {
         const auto& p=a.structure.part(i);
-        if(!p.active || (p.integrity()>.9999 && !p.bent && p.fire==0))continue;
-        json section{{"id",i},{"health",rounded(p.integrity())},{"detached",p.detached},{"fire",rounded(p.fire)}};
+        if(!p.active || (a.structure.section_health(i)>.9999 && !p.bent && p.fire==0))continue;
+        json section{{"id",i},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},{"detached",p.detached},{"fire",rounded(p.fire)}};
         if(p.bent && !p.detached) {
             section["center"]=vector(p.center);section["half"]=vector(p.half);
             auto& displacement=section["offsets"]=json::array();
@@ -143,6 +153,8 @@ json pose(const AircraftSlot& a,bool detail=true) {
     const auto mode=[](const WingFlex& wing){
         return json::array({rounded(wing.bend_m,1.e5),rounded(wing.second_m,1.e5),rounded(wing.twist_rad,1.e5)});
     };
+    json kinematics=json::array();
+    for(int i=0;i<3;i++)kinematics.push_back(gear_pose(a.spec,i,a.leg_travel[i]).angles());
     json rail=json::array(), servos=json::array(), forces=json::array();
     for(int side=0;side<2;++side){
         const auto& wing=a.structure.wing_state(side);
@@ -164,7 +176,7 @@ json pose(const AircraftSlot& a,bool detail=true) {
         {"slot",a.id},{"id",a.model()},{"team",a.team},{"end",int(a.end)},
         {"crush",rounded(a.crush_joules/std::max(1.,f.mass_kg)*.001)},
         {"water",a.water_contact},{"waterline",rounded(a.water.surface)},{"ditched",a.water.ditched},
-        {"impact",vector(a.impact_site)},{"entry",vector(a.entry_velocity)},
+        {"integrity",rounded(a.structure.integrity(),10000.)},{"impact",vector(a.impact_site)},{"entry",vector(a.entry_velocity)},
         {"rails",std::move(rail)},{"servos",std::move(servos)},{"loads",std::move(forces)},
         {"aero",{rounded(f.aero_normal_n,1.),rounded(f.aero_drag_n,1.),rounded(f.aero_roll_nm,1.),
                  rounded(f.aero_pitch_nm,1.),rounded(f.aero_yaw_nm,1.)}},
@@ -173,11 +185,12 @@ json pose(const AircraftSlot& a,bool detail=true) {
         {"position",location(a.geo())},{"velocity",vector(a.velocity())},
         {"angles",{rounded(f.roll_deg),rounded(f.pitch_deg),rounded(f.heading_deg)}},
         {"gear",rounded(ctrl.gear)},{"wheel",{rounded(a.rotation[0]),rounded(a.rotation[1]),rounded(a.rotation[2])}},
-        {"compression",{rounded(f.wheels[0].compression_m),rounded(f.wheels[1].compression_m),rounded(f.wheels[2].compression_m)}},
+        {"compression",a.strut_travel},{"legs",a.leg_travel},{"mechanism",std::move(kinematics)},{"wheelRate",a.wheel_rate},
         {"surfaces",{rounded(ctrl.steer),rounded(ctrl.roll),rounded(ctrl.pitch),rounded(ctrl.yaw),
               rounded(ctrl.flaps),rounded(ctrl.speed_brake)}},
         {"canopy",rounded(a.canopy)},{"sweep",rounded(a.sweep)},{"lamps",a.nav_lights&&s.powered&&a.alive()},
-        {"landing",a.landing_lights&&s.powered&&a.alive()&&s.controls.gear>.956},
+        {"landing",a.landing_lights&&s.powered&&a.alive()},
+        {"taxi",a.taxi_lights&&s.powered&&a.alive()},
         {"panelLights",a.panel_lights&&s.powered&&a.alive()},
         {"motors",std::move(engines)},{"mounts",std::move(mounts)},{"damage",std::move(damage)},
         {"flex",{mode(flex.wing[0]),mode(flex.wing[1])}},{"tailFlex",rounded(flex.tail_m)}
@@ -190,6 +203,15 @@ json instruments(const AircraftSlot& a) {
     const auto& v=a.avionics;
     const auto& task=a.task;
     const auto& crew=a.structure.pilot();
+    json seats=json::array();
+    for(int i=0;i<a.crew_count;i++){
+        const auto& seat=i?a.additional_crew[i-1]:crew;
+        seats.push_back({{"seat",i},{"nz",rounded(seat.current)},{"high",rounded(seat.peak_positive)},
+            {"low",rounded(seat.peak_negative)},{"reserve",rounded(seat.reserve)},{"tolerance",seat.tolerance},
+            {"blackout",rounded(seat.blackout)},{"redout",rounded(seat.redout)},{"exposure",rounded(seat.exposure)},
+            {"ejected",a.end==End::ejected},{"lost",a.end==End::shattered&&a.crew_count>0},
+            {"incapacitated",seat.incapacitated || a.end==End::shattered}});
+    }
     const auto& d=a.equipment.instruments();
     const auto& warnings=a.equipment.alerts();
     json engines=json::array(),contacts=json::array();
@@ -234,7 +256,7 @@ json instruments(const AircraftSlot& a) {
         {"rollTrim",rounded(c.aileron_trim)},{"yawTrim",rounded(c.rudder_trim)},{"trim",rounded(s.trim)},{"stalls",s.stall},{"overload",s.over_g},{"lowFuel",s.low_fuel},
         {"mode",int(v.mode)},{"bearing",rounded(waypoint.bearing_deg())},{"range",rounded(waypoint.distance(),10.)},
         {"cursor",{rounded(v.cursor_x),rounded(v.cursor_y)}},{"radar",v.radar},{"scanAngle",rounded(v.scan,10.)},{"tracks",std::move(contacts)},{"engines",std::move(engines)},
-        {"navigationLights",a.nav_lights},{"landingLights",a.landing_lights},{"backlight",a.panel_lights},
+        {"navigationLights",a.nav_lights},{"landingLights",a.landing_lights},{"taxiLights",a.taxi_lights},{"backlight",a.panel_lights},
         {"battery",c.battery},{"gearDown",c.gear_down},{"gearLock",int(s.gear_lock)},{"flaps",c.flaps},
         {"airbrake",c.speed_brake},{"assist",c.assist},{"assistActive",a.keyboard_help()},{"source",int(a.input.source)},{"level",task.autopilot},{"armed",v.armed},
         {"weapon",int(v.selected_weapon())},{"rack",v.rack},{"rounds",v.gun_rounds},{"flares",v.flares},{"chaff",v.chaff},
@@ -243,6 +265,10 @@ json instruments(const AircraftSlot& a) {
         {"waypoint",location(task.waypoint)},{"wp",task.waypoint_index},{"score",task.score},{"hits",task.hits},
         {"water",a.water_contact},{"ditched",a.water.ditched},{"ingestion",a.water.ingestion},
         {"floodedLitres",rounded(a.water.flooded*1000.)},{"displacementM3",rounded(a.water.displaced)},
+        {"peakG",rounded(crew.peak_positive)},{"minG",rounded(crew.peak_negative)},{"crew",std::move(seats)},
+        {"maxG",a.spec.limit_g},{"tempC",rounded(a.ambient)},{"gearLoad",a.impact_load},{"tireC",a.tire_temperature},{"tireWear",a.tire_wear},
+        {"integrity",rounded(a.structure.integrity(),10000.)},{"destroyed",a.end==End::shattered},
+        {"limitG",rounded(a.positive_g_limit)},{"negativeG",rounded(a.negative_g_limit)},
         {"contactEnergy",rounded(a.contact_energy)},{"sink",rounded(a.previous_sink)},{"blackout",rounded(crew.blackout)},{"redout",rounded(crew.redout)},
         {"gLock",crew.incapacitated},{"broken",a.structure.broken_links()},{"behavior",task.behavior},
         {"control",int(a.control)},{"axes",{rounded(c.stick.roll),rounded(c.stick.pitch),rounded(c.stick.yaw)}}
@@ -250,7 +276,7 @@ json instruments(const AircraftSlot& a) {
 }
 
 json event_json(const FlightEvent& e){
-    return {{"tick",e.tick},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
+    return {{"tick",e.tick},{"timeMs",std::llround(1000.*e.tick*fixed_dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
 }
 
@@ -258,6 +284,10 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
     const auto& a=w.at(id);
     json frame{{"ok",true},{"tick",w.tick},{"slot",a.id},{"own",pose(a)},{"state",instruments(a)},
                {"objective",w.objective},{"practice",location(w.practice)},{"hit",w.practice_hit}};
+    frame["state"]["environmentTime"]=rounded(w.time()*w.mission.environment_rate,10000.);
+    frame["state"]["lifeHours"]=rounded(w.mission.life_hours+w.time()/3600.);
+    frame["state"]["serviceLife"]=w.mission.service_life;
+    frame["state"]["assistLevel"]=w.mission.assist_level;
     const auto gust=wind_at(w.mission,a.geo(),w.time());
     frame["state"]["wind"]={rounded(gust.north+a.initial.wind_north_mps),rounded(gust.east+a.initial.wind_east_mps),rounded(gust.up)};
     auto& peers=frame["peers"]=json::array();
@@ -364,7 +394,7 @@ struct Session {
             for(const auto& b:keys){
                 const std::string k=b.at(0).get<std::string>();
                 if(k=="gear" || k=="airbrake" || k=="flaps" || k=="trim" || k=="roll_trim" ||
-                   k=="yaw_trim" || k=="nav_lights" || k=="landing_lights" || k=="panel_lights" || k=="lamp_test" || k=="silence"){
+                   k=="yaw_trim" || k=="nav_lights" || k=="landing_lights" || k=="taxi_lights" || k=="panel_lights" || k=="lamp_test" || k=="silence"){
                     a.command(k,scalar(b.at(1),-1.,1.));
                 }else if(k=="canopy")a.canopy_target=scalar(b.at(1),0.,1.);
             }
@@ -388,6 +418,8 @@ struct Session {
             drive.mounts_kg=a.avionics.suspended();
             a.structure.aerodynamics(a.flight,a.systems.state(),a.elastic.state(),drive,0.,a.sweep);
             a.elastic.step(a.flight,drive,a.structure.wing_integrity());
+            a.leg_travel.fill(a.systems.state().controls.gear);
+            a.condition_crew();
             a.structure.update(a.flight,a.systems.state(),a.elastic.state());
             a.equipment.update(a.flight,a.systems.state(),a.structure,a.commands.gear_down);
         }
@@ -438,10 +470,10 @@ struct Session {
             for(int i=0;i<part_count;++i){
                 const auto& p=a.structure.part(i);
                 if(!p.active)continue;
-                auto row=json{{"id",i},{"parent",p.parent},{"health",rounded(p.integrity())},
+                auto row=json{{"id",i},{"parent",p.parent},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},
                     {"detached",p.detached},{"fire",rounded(p.fire)},{"fatigue",rounded(p.fatigue,10000.)},
                     {"mass",rounded(p.mass,10.)},{"mount",rounded(p.mount)},{"stress",rounded(p.stress,10000.)},
-                    {"payload",rounded(p.payload)},{"water",rounded(a.water.fill[i])},
+                    {"payload",rounded(p.payload)},{"peakG",rounded(a.peak_load[i])},{"water",rounded(a.water.fill[i])},
                     {"load",vector(p.applied_load)},{"center",vector(p.center)},{"half",vector(p.half)}};
                 rows.push_back(std::move(row));
             }

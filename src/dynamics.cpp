@@ -53,7 +53,7 @@ struct Dynamics::Impl {
     int engine_count = 0;
     std::array<double,max_stations> stores{-1,-1,-1,-1,-1,-1};
     double dry_mass=0;
-    Vec cg{};
+    Vec cg{},gear_shift{};
     std::array<double,3> principal{}, baseline{};
     std::array<double,3> products{};
 
@@ -236,6 +236,11 @@ struct Dynamics::Impl {
     void step(const Actuators& a, double ground) {
         exec.GetPropagate()->SetTerrainElevation(ground / foot);
         exec.GetWinds()->SetGustNED(a.gust_north/foot,a.gust_east/foot,-a.gust_up/foot);
+        if((a.moving_cg-gear_shift).squared()>1.e-13){
+            gear_shift=a.moving_cg;
+            auto shift=cg+gear_shift;
+            exec.GetMassBalance()->SetBaseCG(JSBSim::FGColumnVector3(shift.z,shift.x,shift.y)*(12./foot));
+        }
         auto fcs = exec.GetFCS();
         fcs->SetDaCmd(norm(a.roll));
         fcs->SetDeCmd(-norm(a.pitch));
@@ -388,12 +393,15 @@ const FlightState& Dynamics::step(const Actuators& a, double ground) {
     return state();
 }
 
+void Dynamics::weather_temperature(double temperature_c,double surface_m){
+    impl_->exec.GetAtmosphere()->SetTemperature(temperature_c,surface_m/foot,JSBSim::FGAtmosphere::eCelsius);
+}
 void Dynamics::impulse(Vec offset,Vec impulse) {
     if(!offset.finite() || !impulse.finite())throw std::invalid_argument("Invalid impulse");
     auto& f=impl_->exec;
     auto* body=f.GetPropagate();
     const Vec dv=impulse/std::max(1.,impl_->s.mass_kg);
-    const Vec moment=(offset-impl_->cg).cross(impulse);
+    const Vec moment=(offset-impl_->cg-impl_->gear_shift).cross(impulse);
     const JSBSim::FGColumnVector3 arm(-moment.z/(force*foot),moment.x/(force*foot),-moment.y/(force*foot));
     const auto delta=f.GetMassBalance()->GetJinv()*arm;
     const auto v=body->GetUVW();
@@ -432,7 +440,8 @@ void Dynamics::shed(double mass,Vec center,Vec half,int tank) {
     p[0]=bound(j[0],j[1],p[0]);p[1]=bound(j[0],j[2],p[1]);p[2]=bound(j[1],j[2],p[2]);
     auto* mb=d.exec.GetMassBalance();
     mb->SetEmptyWeight(remaining/pound);
-    mb->SetBaseCG(JSBSim::FGColumnVector3(d.cg.z,d.cg.x,d.cg.y)*(12./foot));
+    const auto shifted=d.cg+d.gear_shift;
+    mb->SetBaseCG(JSBSim::FGColumnVector3(shifted.z,shifted.x,shifted.y)*(12./foot));
     mb->SetAircraftBaseInertias(JSBSim::FGMatrix33(j[0],p[0],p[1],p[0],j[1],p[2],p[1],p[2],j[2])*(1./(force*foot)));
     if(tank>=0 && tank<3)d.exec.GetPropulsion()->GetTank(tank)->SetContents(0);
 }

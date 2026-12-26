@@ -73,6 +73,15 @@ double PartState::distance(Vec point) const {
 }
 
 void Physiology::update(double nz) {
+    peak_positive=std::max(peak_positive,nz);
+    peak_negative=std::min(peak_negative,nz);
+    current=nz;
+    if(tolerance<=0.){
+        redout=blackout=exposure=0.;reserve=1.;incapacitated=false;
+        return;
+    }
+    nz=1.+(nz-1.)/tolerance;
+    if(nz>4.3 || nz< -1.35)exposure+=fixed_dt;
     // A game model of accumulated exposure. Blackout develops more slowly
     // than grey-out and vision recovers progressively after unloading.
     const double high=std::max(0.,nz-4.3);
@@ -152,6 +161,62 @@ Structure::Structure(const Airframe& a):spec_(a) {
         n.mass=keel.mass/cell_nodes;
         if(n.inv_mass!=0)n.inv_mass=1./n.mass;
     }
+    for(int i=0;i<part_count;++i)baseline_mass_[i]=parts_[i].mass;
+}
+
+double Structure::section_health(int id) const{
+    const auto& p=parts_.at(id);
+    return terminal_ || p.detached ? 0.:p.integrity()*(1.-missing(id));
+}
+
+double Structure::integrity()const{
+    if(terminal_)return 0.;
+    double installed=0.,retained=0.;
+    for(int i=0;i<part_count;++i){
+        const double weight=baseline_mass_[i];
+        installed+=weight;
+        retained+=weight*section_health(i);
+    }
+    return installed>0.?saturate(retained/installed):0.;
+}
+
+double Structure::detached_mass()const{
+    double mass=0.;
+    for(int i=0;i<part_count;++i)if(parts_[i].detached)mass+=parts_[i].mass;
+    return mass;
+}
+
+void Structure::age(double condition,double consumed,unsigned seed){
+    if(condition>=1. && consumed<=0.)return;
+    // Initial defects affect the installed cross-section. Prior service
+    // accumulates load cycles on joints, not a scripted time-to-break.
+    const double usage=std::min(1.8,std::max(0.,consumed));
+    for(auto& link:links_){
+        seed=1664525u*seed+1013904223u;
+        const double scatter=.74+.52*(double(seed>>8)/16777216.);
+        const double cycles=usage*usage*usage*(link.joint?.462:.293);
+        const double strength_left=std::clamp(condition,.01,1.);
+        link.fatigue=std::min(.993,1.-std::sqrt(strength_left)+cycles*scatter);
+        link.strength*=std::sqrt(strength_left)*std::max(.12,1.-cycles*scatter*.81);
+    }
+    awake_=std::max(awake_,4);
+    refresh();
+}
+
+void Structure::retire(){
+    terminal_=true;
+    for(auto& link:links_)fracture(link);
+    for(auto& item:parts_)if(item.active){
+        item.detached=true;item.mass=0;item.payload=0;item.mount=0.;
+        item.applied_load={};item.load_factor=item.stress=item.fire=0.;
+    }
+    for(auto& wing:lifting_){
+        wing={};wing.damage.fill(1.f);wing.area_loss.fill(1.);
+        wing.fraction=wing.control=0.;wing.pierced=true;
+    }
+    debris_.clear();skin_loss_.clear();
+    pilot_.incapacitated=true;
+    refresh();
 }
 
 void Structure::remass(int id,double kg){

@@ -33,24 +33,59 @@ var candidates:Array=[]
 var last_click:=Vector2(-200.,-200.)
 var cycle:=0
 
+const PALETTE:=[OK,Color("b8e56a"),Color("f9cc49"),Color("ff8a41"),Color("e654a3"),WET,FIRE,LOST,Color("da664d")]
+const CAPTIONS:=["正常","轻损","受损","重损","失效","进水","起火","脱落","解体"]
+const CREW:=1000
+const CHILD:=2000
+const NODES:={"flap":"后缘襟翼","aileron":"副翼","leading edge":"前缘缝翼","tip":"翼尖端板与灯具",
+    "flap actuator":"襟翼作动器","rudder":"方向舵","stabilator":"全动平尾","intake ramp":"进气调节板",
+    "louvre":"辅助进气门","front fan":"进气风扇","variable nozzle":"可调喷管","hinged door":"支柱舱门",
+    "forward leaf":"前舱门","inner leaf":"内舱门","gear swing":"收放支柱","oleo":"油气减震支柱",
+    "wheel":"轮轴与轮胎","airframe frames":"内部承力骨架","canopy hinge":"活动座舱盖","cockpit sill":"座舱围框",
+    "exterior cockpit":"座舱设备","ejection seat":"弹射座椅","landing fixture":"着陆灯组件",
+    "taxi fixture":"滑行灯组件","airbrake":"减速板","dorsal brake":"尾部减速板","fan case":"风扇机匣",
+    "compressor":"压气机","combustor":"燃烧室","turbine":"涡轮","afterburner":"加力筒",
+    "drive shaft":"传动轴","store":"挂载与释放机构","jet pipe":"尾喷管","hub":"轮毂"}
+var components:Dictionary={}
+var piece_counts:Dictionary={}
+var wreck:MultiMeshInstance3D
+
 static func label(idx:int,model:String)->String:
-    if model=="F-20" and idx==7:return "发动机"
-    if model=="F-20" and idx==11:return "垂尾"
+    if idx==-1:return "整机概览"
+    if idx>=CREW:return "飞行员" if idx==CREW else "机组成员 %d"%(idx-CREW+1)
+    if model in ["F-20","F-5A","J-7G"] and idx==11:return "垂尾"
+    if model in ["F-20","J-7G"] and idx==7:return "发动机"
     if idx>=24:return "挂点 %02d"%(idx-23)
+    if idx>=16:return "发动机 %d"%(idx-13)
     return PARTS[idx] if idx>=0 and idx<PARTS.size() else "组件 %d"%idx
 
 static func code(status:Dictionary)->int:
-    if status.get("detached",false):return 4
-    if float(status.get("fire",0.))>.005:return 3
-    if float(status.get("water",0.))>.05 or float(status.get("ingestion",0.))>.17:return 2
-    if float(status.get("health",1.))<.977 or float(status.get("mount",1.))<.977:return 1
+    if status.get("destroyed",false):return 8
+    if status.get("detached",false):return 7
+    if float(status.get("fire",0.))>.005:return 6
+    if float(status.get("water",0.))>.05 or float(status.get("ingestion",0.))>.17:return 5
+    if status.has("seat"):
+        if status.get("lost",false) or status.get("incapacitated",false):return 4
+        if status.get("ejected",false):return 5
+        if float(status.get("reserve",1.))<.36:return 3
+    var quality:=minf(status.get("health",1.),status.get("mount",1.))
+    if quality<.18:return 4
+    if quality<.54:return 3
+    if quality<.84:return 2
+    if quality<.995:return 1
     return 0
 
 static func tint(status:Dictionary)->Color:
-    return [OK,HURT,WET,FIRE,LOST][code(status)]
+    return PALETTE[code(status)]
 
 static func status_text(status:Dictionary)->String:
-    return ["正常","受损","进水","起火","脱落"][code(status)]
+    if status.has("seat"):
+        if status.get("lost",false):return "遇难"
+        if status.get("ejected",false):return "离机"
+        if status.get("incapacitated",false):return "失能"
+        if float(status.get("reserve",1.))<.36:return "过载"
+        return "清醒"
+    return CAPTIONS[code(status)]
 
 static func group_data(data:Dictionary,rows:Array)->Dictionary:
     var parts:Dictionary={}
@@ -59,14 +94,17 @@ static func group_data(data:Dictionary,rows:Array)->Dictionary:
         var i:=int(row.id)
         if not parts.has(i):parts[i]={}
         parts[i].merge(row,true)
-    for i in 13:
-        if data.own.id=="F-20" and i in [8,12]:continue
-        if not parts.has(i):parts[i]={"id":i}
+    if rows.is_empty():
+        for i in 16:
+            if (data.own.motors.size()==1 and i==8) or (data.own.id in ["F-20","F-5A","J-7G"] and i==12):continue
+            if not parts.has(i):parts[i]={"id":i}
     if int(data.own.end)==6:
-        for idx in parts:parts[idx].detached=true
+        for idx in parts:parts[idx].merge({"destroyed":true,"detached":true,"health":0.,"mount":0.,"mass":0.},true)
+    for person in data.state.get("crew",[]):parts[CREW+int(person.seat)]=person
     var intake:Array=data.state.get("ingestion",[])
     for i in mini(intake.size(),data.own.motors.size()):
-        if parts.has(7+i):parts[7+i].ingestion=intake[i]
+        var slot:=7+i if i<2 else 14+i
+        if parts.has(slot):parts[slot].ingestion=intake[i]
     return parts
 
 static func warning(parts:Dictionary)->int:
@@ -76,9 +114,10 @@ static func warning(parts:Dictionary)->int:
         var row:Dictionary=parts[i]
         var kind:=code(row)
         if not kind:continue
-        var level:float=[0.,20.,60.,99.,71.][kind]+(1.-float(row.get("health",1.)))*8.
+        var level:float=[0.,11.,25.,48.,65.,60.,99.,71.,112.][kind]+(1.-float(row.get("health",1.)))*8.
         if i<3:level+=5.
-        if i>=24:level-=15.
+        if i>=CREW:level+=39.
+        elif i>=24:level-=15.
         if level>score:
             score=level
             worst=int(i)
@@ -94,7 +133,7 @@ static func icon(ui:Control,profiles:Array,parts:Dictionary,n:int,rect:Rect2)->v
     var fill:=ShaderMaterial.new()
     fill.shader=ICON
     var colors:=PackedColorArray([Color.TRANSPARENT])
-    for i in 13:
+    for i in 24:
         var row:Dictionary=parts.get(i,{})
         colors.append(tint(row) if code(row)>0 else Color("729eaf"))
     fill.set_shader_parameter("parts",colors)
@@ -137,9 +176,7 @@ func open(snapshot:Dictionary,parts:Dictionary,values:PackedFloat32Array,index:i
     mesh.pose(state.own,state.state.time,state.state)
     for node in mesh.internal:node.show()
     for jet in mesh.emitters:jet.frame.hide()
-    for idx in inventory:
-        if inventory[idx].get("detached",false) and idx<mesh.parts.size() and mesh.parts[idx]!=null:
-            mesh.parts[idx].visible=true
+    if int(state.own.end)==6:_wreckage()
     if tint_shader==null:
         tint_shader=Shader.new()
         var source:String=RIG.SKIN.code.replace("uniform vec3 pigment","uniform vec4 status_tint : source_color;\nuniform vec3 pigment")
@@ -160,10 +197,66 @@ func open(snapshot:Dictionary,parts:Dictionary,values:PackedFloat32Array,index:i
     select(index)
     _position()
 
-func _surfaces(node:Node3D,parent_part:int,inside:bool)->void:
+func _wreckage()->void:
+    mesh.visible=false
+    var data:PackedFloat32Array=state.get("shards",PackedFloat32Array())
+    var stream:=PackedFloat32Array()
+    var start:=0
+    for group in state.get("wreckage",[]):
+        if int(group.owner)==int(state.slot):
+            if group.has("instances"):
+                stream.append_array(PackedFloat32Array(group.instances))
+            elif start<data.size():
+                stream.append_array(data.slice(start,mini(data.size(),start+16*int(group.count))))
+        start+=16*int(group.count)
+    if stream.size()<16:return
+    var cloud:=MultiMesh.new()
+    cloud.transform_format=MultiMesh.TRANSFORM_3D
+    cloud.use_custom_data=true
+    var block:=BoxMesh.new()
+    block.size=Vector3.ONE*2.
+    block.subdivide_width=3
+    block.subdivide_depth=3
+    var paint:=ShaderMaterial.new()
+    paint.shader=preload("res://shaders/fragment.gdshader")
+    block.material=paint
+    cloud.mesh=block
+    cloud.instance_count=stream.size()/16
+    var mid:=Vector3.ZERO
+    for i in cloud.instance_count:
+        var k:=i*16
+        mid+=Vector3(stream[k+3],stream[k+7],stream[k+11])
+        var section:=roundi(stream[k+14])
+        piece_counts[section]=int(piece_counts.get(section,0))+1
+    mid/=float(cloud.instance_count)
+    var radii:=PackedFloat32Array()
+    for i in cloud.instance_count:
+        var k:=i*16
+        var d:=Vector3(stream[k+3],stream[k+7],stream[k+11])-mid
+        stream[k+3]=d.x
+        stream[k+7]=d.y
+        stream[k+11]=d.z
+        radii.append(d.length())
+    radii.sort()
+    center=Vector3.ZERO
+    length_=maxf(4.,radii[int(.91*(radii.size()-1))]*2.32)
+    cloud.buffer=stream
+    wreck=MultiMeshInstance3D.new()
+    wreck.multimesh=cloud
+    stage.add_child(wreck)
+
+func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1)->void:
     var part:=int(node.get_meta("part",parent_part))
     if part<0:part=parent_part
-    var inner:bool=inside or bool(node.get_meta("internals",false))
+    var tag:=str(node.get_meta("label",""))
+    if tag=="crew member" or parent_part>=CREW:
+        part=CREW
+        component=-1
+    elif NODES.has(tag) and inventory.has(part):
+        component=CHILD+components.size()
+        components[component]={"owner":part,"label":NODES[tag],"tag":tag,"node":node}
+    elif part!=parent_part:component=-1
+    var inner:bool=inside or bool(node.get_meta("internals",false)) or part>=CREW
     if node is Light3D:
         node.hide()
     if node is MeshInstance3D and node.mesh!=null:
@@ -175,23 +268,30 @@ func _surfaces(node:Node3D,parent_part:int,inside:bool)->void:
                 var value=coat.get_shader_parameter(uniform_.name)
                 if value!=null:shade.set_shader_parameter(uniform_.name,value)
             node.material_override=shade
-            surfaces.append({"node":node,"shade":shade,"part":part,"internal":inner,"tri":null})
+            surfaces.append({"node":node,"shade":shade,"part":part,"internal":inner,"tri":null,"component":component})
         else:
             node.hide()
     for child in node.get_children():
-        if child is Node3D:_surfaces(child,part,inner)
+        if child is Node3D:_surfaces(child,part,inner,component)
 
-func select(index:int)->void:
+func select(index:int,component:=-1)->void:
     selected=index
     for item in surfaces:
         var part:int=item.part
         var status:Dictionary=inventory.get(part,{})
         var color:=tint(status)
         var severity:=code(status)
-        if severity==0:color=Color("91b8d2") if not item.internal else OK
-        if part==index and severity==0:color=Color("39c6ff")
-        color.a=.77 if part==index else .095 if severity==4 else .576 if item.internal or severity>0 else .21
+        var match_part:bool=part==index and (component<0 or item.component==component or
+            (components.has(component) and components[component].node.is_ancestor_of(item.node)))
+        if severity==0:
+            color=Color("8bb3ce") if not item.internal else OK
+            if part>=CREW:color=Color("9e9bff")
+            if match_part:color=Color("64d7ff")
+        color.a=.87 if match_part else .069 if index>=0 else .60 if item.internal or severity>0 else .22
+        if part>=CREW and index<0:color.a=.92
         item.shade.set_shader_parameter("status_tint",color)
+    if wreck:
+        wreck.multimesh.mesh.material.set_shader_parameter("focus_part",index)
     if stage:stage.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _position()->void:
@@ -221,7 +321,10 @@ func pick(pos:Vector2)->void:
         if hit.is_empty():continue
         var dist:=origin.distance_squared_to(node.global_transform*Vector3(hit.position))
         hits[item.part]=minf(dist,hits.get(item.part,INF))
-    if hits.is_empty():return
+    if hits.is_empty():
+        select(-1)
+        picked.emit(-1)
+        return
     var sequence:=hits.keys()
     sequence.sort_custom(func(a,b):return hits[a]<hits[b])
     cycle=(cycle+1)%sequence.size() if last_click.distance_to(pos)<6. and candidates==sequence else 0
@@ -238,7 +341,7 @@ func _gui_input(e:InputEvent)->void:
             drag=e.pressed
             distance=0.
         if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-            zoom=clampf(zoom*(.867 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.154),.37,2.)
+            zoom=clampf(zoom*(.867 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.154),.11,3.5)
             _position()
     if e is InputEventMouseMotion and drag:
         distance+=e.relative.length()

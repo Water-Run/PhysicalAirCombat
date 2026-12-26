@@ -226,7 +226,12 @@ function windshield(root:T.Group,p:Trim) {
     rod(rail,p.steel,[s*.393,-.357,-.271],[s*.349,-.357,-.271],.021);
     rod(rail,p.red,[s*.336,-.356,-.282],[s*.338,-.327,-.154],.013,.018);
     for(let k=0;k<6;++k) ring(rail,p.rubber,[s*.338,-.338+.002*k,-.218+k*.009],.017,.0016,10);
-    box(rail,p.yellow,[s*.393,-.357,-.425],[.017,.032,.074],.004);
+    // The old yellow tab and inner rail ended on exactly the same
+    // plane (.3845 m) on both seatsides. Keep the tab proud, behind
+    // the canopy post, with a recessed mounting edge inside the rail.
+    box(rail,p.yellow,[s*.381,-.35,-.349],[.011,.028,.061],.0024);
+    for(const end of [-1,1])
+      rod(rail,p.black,[s*.377,-.35,-.349+end*.023],[s*.3749,-.35,-.349+end*.023],.0021,.0021,8);
     // Flexible gasket along the forward lower edge of the windshield.
     line(frame,p.black,[[s*.44,-.306,-.46],[s*.377,-.26,-.664],[s*.299,-.226,-.93],
                         [s*.13,-.208,-1.259],[0,-.197,-1.379]],.017,7,5);

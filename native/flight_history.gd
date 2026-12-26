@@ -44,6 +44,10 @@ func record(frame:Dictionary)->void:
         if logs.size()>180:logs.pop_back()
     event_tick=latest
 
+static func event_stamp(event:Dictionary)->String:
+    var ms:=int(event.get("timeMs",roundi(float(event.tick)*1000./120.)))
+    return "%02d:%02d.%03d"%[ms/60000,(ms/1000)%60,ms%1000]
+
 static func stamp(seconds:float)->String:
     var t:=int(seconds)
     return "%02d:%02d"%( [t/60,t%60] )

@@ -31,6 +31,10 @@ struct Mission {
     std::string opponent="MiG-29A", wingman="F-5E";
     unsigned seed=20;
     bool assist=true;
+    double initial_health=1.,life_hours=0.,service_life=8000.;
+    int reliability=0,assist_level=2;
+    double environment_rate=1.,pilot_tolerance=1.;
+    double temperature_at(double seconds)const;
     bool measured=false;
     double wind_north=0.,wind_east=0.,temperature=15.,pressure_msl=1013.25;
 };
@@ -155,8 +159,17 @@ struct AircraftSlot {
     bool water_contact=false;
     Immersion water;
     bool wheels=false;
-    bool nav_lights=true, landing_lights=true, panel_lights=true;
-    std::array<double,3> rotation{};
+    bool nav_lights=true, landing_lights=true, taxi_lights=false, panel_lights=true;
+    std::array<double,3> rotation{},wheel_rate{},strut_travel{},leg_travel{},impact_load{};
+    std::array<double,3> tire_temperature{18.,18.,18.},tire_wear{};
+    double pitch_limit=1.,positive_g_limit=0.,negative_g_limit=0.;
+    std::array<Physiology,3> additional_crew{};
+    std::array<double,part_count> peak_load{};
+    int crew_count=1;
+    double ambient=15.,prior_nz=1.,average_rate=0.;
+    void update_gear(Actuators& controls);
+    void update_wheels();
+    void condition_crew();
     std::optional<ModePanel> modes;
 
     AircraftSlot(int id,int team,Control,const std::string& root,const Start&,const Mission&);

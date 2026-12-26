@@ -476,6 +476,7 @@ func _plan_changed(reason:String)->void:
 
 func _preview(model:String,view:int) -> void:
     if mode!=State.MENU:return
+    var preserve:=home.section==0 and model==preview_model and is_instance_valid(flight) and flight.visible
     menu_audio.choose("strait" if home.map_selected or home.section==1 else model)
     if flight!=null:
         flight.hide()
@@ -502,7 +503,9 @@ func _preview(model:String,view:int) -> void:
         return
     if not _read({"op":"stand","config":run_config,"steps":3}):return
     _locate_preview()
+    var active_scene:=flight
     if not _world():return
+    preserve=preserve and is_instance_valid(active_scene) and active_scene==flight
     flight.reset_camera()
     flight.ownship=flight._prepare(frame.own,true)
     if flight.ownship==null:
@@ -516,12 +519,13 @@ func _preview(model:String,view:int) -> void:
     var chart:Dictionary=home.charts[model]
     preview_distance=maxf(chart.length_m,chart.span_m)*1.515
     var cam:=flight.camera
-    flight.switch(2)
-    cam.projection=Camera3D.PROJECTION_PERSPECTIVE
-    cam.elevation=-.298
-    cam.azimuth=-2.088
-    cam.fov_target=39.
-    cam.distance=preview_distance
+    if not preserve:
+        flight.switch(2)
+        cam.projection=Camera3D.PROJECTION_PERSPECTIVE
+        cam.elevation=-.298
+        cam.azimuth=-2.088
+        cam.fov_target=39.
+        cam.distance=preview_distance
     cam.force_sync=true
     preview_accumulator=0.
     preview_model=model
@@ -952,6 +956,7 @@ func _input(e:InputEvent)->void:
         if mode==State.PAUSE and e.keycode==KEY_P and guide==null:
             _toggle_pause()
             return
+    if mode==State.MENU and e is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:return
     if mode==State.MENU and driver.stand_input(e):
         get_viewport().set_input_as_handled()
         return
@@ -985,7 +990,7 @@ func _input(e:InputEvent)->void:
 
 func _unhandled_input(e:InputEvent)->void:
     if mode==State.MENU and e is InputEventKey and e.pressed and not e.echo:
-        if e.keycode==KEY_ENTER and home.section==0:_start()
+        if e.keycode==KEY_ENTER and home.section==0 and not get_viewport().gui_get_focus_owner() is LineEdit:_start()
     elif mode in [State.LOCAL,State.REMOTE] and not map.visible and not is_instance_valid(flight.observer.menu):
         if (e is InputEventMouseButton and e.pressed and e.double_click and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]) or (e is InputEventScreenTouch and e.pressed and e.double_tap):
             _command("recenter")
