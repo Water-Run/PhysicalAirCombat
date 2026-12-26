@@ -23,11 +23,12 @@ export interface JetPose {
   // Per-wing bending modes and torsion from the C++ elastic model.
   flex:[V,V];
   tailFlex:number;
+  mounts?:V[];
 }
 export function parked():JetPose {
   return {gear:1,wheel:[0,0,0],compression:[.1,.1,.1],steer:0,
     roll:0,pitch:0,yaw:0,flap:0,speedBrake:0,power:[0,0],nozzle:[1,1],burner:[0,0],
-    stores:[2,2],canopy:0,lamps:false,time:0,flex:[[0,0,0],[0,0,0]],tailFlex:0};
+    stores:[3,3],canopy:0,lamps:false,time:0,flex:[[0,0,0],[0,0,0]],tailFlex:0};
 }
 export type Animate = (s:JetPose)=>void;
 type Parent=T.Object3D;
@@ -251,7 +252,12 @@ export function stores(parent:Parent,p:Paints,side:number,index:number,pos:V,tip
       quad(fin,z>0?p.steel:p.darkMetal,[[radius,0,q],[width,0,q+.139],[width,0,q+.33],[radius,0,q+.315]]);
     }
   }
-  return s=>{part.visible=s.stores[side<0?0:1]>index;};
+  return s=>{
+    const i=side<0?0:1;
+    const state=s.mounts?.[2*index+i];
+    part.visible=!!(s.stores[i]&(1<<index));
+    part.position.z=state?.[1]===1?-.083*state[2]:0;
+  };
 }
 
 // Visible beneath the exterior canopy. The pilot and seat stay in their own

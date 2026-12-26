@@ -1,0 +1,6 @@
+© ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium.
+ESA WorldCover 2021 v200 and Sentinel-2 median composites, licensed CC BY 4.0.
+https://esa-worldcover.org/en/data-access
+https://creativecommons.org/licenses/by/4.0/
+
+AirCombat uses sampled reflectance bands and derived land-use density grids for terrain materials. Reprojected in the renderer and resampled, filtered, quantized and compressed for offline use. No endorsement by ESA is implied.
