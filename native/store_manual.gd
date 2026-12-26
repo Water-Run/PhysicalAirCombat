@@ -36,6 +36,13 @@ var model_view:TextureRect
 var plate:Control
 var span:=0.
 var demo:=true
+var readings:Array[Label]=[]
+var ambient:=22.
+var housing:=22.
+var power_on:=true
+var energy:=1.
+var contrast:=.65
+var response:=0.
 
 func setup(index:int,right:float)->void:
     choice=index
@@ -100,19 +107,39 @@ func setup(index:int,right:float)->void:
         plate=Control.new()
         C.place(self,plate,x,322.,w,124.)
         plate.draw.connect(_diagram)
-    var y:=461. if demo else 337.
+    var y:=454. if demo else 337.
     var rows:=[["光学窗口","可见光外的热辐射" if note[1]!="半主动雷达" else "雷达整流罩"],
         ["探测方式","单元探测 · 调制示意" if demo else note[1]],
         ["电源","独立储能 · 可失电"],["动力段","工作、耗尽或失效"],["维护状态","由本次任务可靠性设置决定"]]
+    if demo:
+        rows=[["探测元件","硫化铅  PbS" if code==10 else "早期红外 · 材料待核"],
+            ["冷却方式","非制冷 · 自然散热" if code==10 else "被动散热 · 演示假设"],
+            ["壳体温度",""],["相对响应",""],["电源余量",""],["动力段","有限工作 · 可失效"]]
+    if code in [2,3,4,5]:
+        rows[0]=["探测元件","红外探测器 · 具体批次待核"]
+        rows[1]=["工作方式","热对比信号 · 游戏近似"]
     if code in [8,9]:
         rows=[["类别",note[1]],["安装位置","兼容内挂点"],["光学跟踪","无"],["飞行状态","随载机运动" if code==8 else "无动力"],["维护状态","随任务设置"]]
+    var row_h:=36. if demo else 43.
     for item in rows:
         C.divider(self,x,y,w)
-        C.label(self,item[0],x,y,w*.35,43.,16,C.MUTED)
-        var value:=C.label(self,item[1],x+w*.307,y,w*.693,43.,16,C.INK)
+        C.label(self,item[0],x,y,w*.35,row_h,16,C.MUTED)
+        var value:=C.label(self,item[1],x+w*.307,y,w*.693,row_h,16,C.INK)
         value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+        readings.append(value)
+        y+=row_h
+    if demo:
+        var controls:=[[0,"低温",-8.],[1,"常温",22.],[2,"高温",42.]]
+        for item in controls:
+            C.button(self,item[1],x+item[0]*w*.216,y+7.,w*.208,36.,func():ambient=item[2],"default","",15)
+        var on:=C.button(self,"断电",x+w*.66,y+7.,w*.34,36.,Callable(),"secondary","",15)
+        on.pressed.connect(func():
+            power_on=not power_on
+            if power_on and energy<=0.:energy=1.
+            on.text="断电" if power_on else "接通")
         y+=43.
-    var caveat:=C.label(self,"外观与内部功能为游戏近似。示意不按实物比例，批次差异不代表历史故障率。",x,y+11.,w,65.,15,C.MUTED)
+        _temperature(0.)
+    var caveat:=C.label(self,"温度与响应为演示值，非实测性能。批次差异不代表历史故障率。" if demo else "展示使用游戏模型，未核对的材料和性能不作实测标注。",x,y+5.,w,57.,14,C.MUTED)
     caveat.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     C.button(self,"返回手册",span,size.y-76.,right,76.,back.emit,"primary","arrow--left",22)
 
@@ -134,15 +161,28 @@ func _diagram()->void:
     for j in 91:
         var t:float=j/90.
         var level:=smoothstep(-.5,.5,cos(disc_phase*6.-(1.-t)*TAU*3.))
-        line.append(Vector2(132.+(width-153.)*t,96.-level*37.))
+        line.append(Vector2(132.+(width-153.)*t,96.-level*57.*response))
     plate.draw_polyline(line,C.PALE,2.,true)
     plate.draw_circle(line[-1],3.,Color("ffac54"))
+
+func _temperature(dt:float)->void:
+    # Lumped heat balance for the gallery housing. Dimensionless signal
+    # and drain are display values only, independent of any flight controls.
+    var running:=power_on and energy>0.
+    var heat:=1.6 if running else 0.
+    housing+=(ambient+heat*4.-housing)*(1.-exp(-dt/4.))
+    energy=clampf(energy-(.0025 if running else 0.)*dt,0.,1.)
+    response=(contrast/(1.+.013*maxf(0.,housing-10.))) if running else 0.
+    readings[2].text="%.1f °C    /    环境 %.0f °C"%[housing,ambient]
+    readings[3].text="%.1f %%    ·    演示"%(100.*response)
+    readings[4].text="%.1f %%    ·    %s"%[100.*energy,"供电" if running else "断开"]
 
 func _process(delta:float)->void:
     if not demo or not animated or not is_instance_valid(plate):return
     elapsed+=delta
     if elapsed<1./30.:return
-    disc_phase=fposmod(disc_phase+.814*elapsed,TAU)
+    _temperature(elapsed)
+    if power_on and energy>0.:disc_phase=fposmod(disc_phase+.814*elapsed,TAU)
     elapsed=0.
     plate.queue_redraw()
 

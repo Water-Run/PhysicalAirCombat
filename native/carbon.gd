@@ -10,8 +10,16 @@ const FOCUS := Color("ffffff")
 const RULE := Color("42464b")
 const MUTED := Color("a8b0bb")
 const INK := Color("f4f4f4")
-const BLUE := Color("0f62fe")
-const PALE := Color("78a9ff")
+const ACCENTS:=[Color("0f62fe"),Color("6929c4"),Color("9f1853"),Color("ba4e00"),Color("007d79"),Color("198038"),Color("005d5d"),Color("465a70")]
+const NAMES:=["IBM 蓝","鸢尾紫","莓红","琥珀橙","碧青","松绿","深青","钢蓝灰"]
+static var BLUE:=ACCENTS[0] as Color
+static var PALE:=Color("78a9ff")
+static func accent(idx:int)->void:
+    var next:Color=ACCENTS[clampi(idx,0,ACCENTS.size()-1)]
+    if BLUE==next:return
+    BLUE=next
+    PALE=Color("78a9ff") if idx==0 else BLUE.lerp(Color.WHITE,.54)
+    shared_theme=null
 const GOOD := Color("42be65")
 const WARN := Color("f1c21b")
 const DANGER := Color("ff8389")
@@ -59,7 +67,7 @@ static func rect(color:Color,margin:=0.,bottom:=0,rule:=RULE) -> StyleBoxFlat:
 static func focus_ring() -> StyleBoxFlat:
     var ring:=rect(Color.TRANSPARENT)
     ring.set_border_width_all(2)
-    ring.border_color=Color("d0e2ff")
+    ring.border_color=PALE.lerp(Color.WHITE,.61)
     return ring
 
 static func theme() -> Theme:
@@ -104,12 +112,12 @@ static func skin(b:Button,kind:String) -> void:
     var text:=INK
     var pad:=16.
     match kind:
-        "primary": bg=BLUE;hover=Color("0353e9")
+        "primary": bg=BLUE;hover=BLUE.darkened(.094)
         "secondary":bg=Color("393d44");hover=Color("4c5159")
         "ghost":bg=Color.TRANSPARENT;hover=Color("262a31");text=MUTED
         "nav":bg=Color("181a1f");hover=Color("2a2d32");border=BLUE
-        "selected":bg=Color("303941");hover=Color("374353");border=PALE
-        "active":bg=Color("063fa5");hover=BLUE
+        "selected":bg=LAYER.lerp(PALE,.13);hover=LAYER.lerp(PALE,.22);border=PALE
+        "active":bg=BLUE.darkened(.26);hover=BLUE
         "inline":bg=Color.TRANSPARENT;hover=Color("232931");text=PALE;pad=8.
         "dark":bg=Color("16191fe9");hover=Color("373b41")
         "danger":bg=Color("8d1821");hover=Color("b81924")
@@ -117,7 +125,7 @@ static func skin(b:Button,kind:String) -> void:
     var lower:=0 if border.a==0 else 1 if kind=="field" else 3
     b.add_theme_stylebox_override("normal",rect(bg,pad,lower,border))
     b.add_theme_stylebox_override("hover",rect(hover,pad,lower,border))
-    b.add_theme_stylebox_override("pressed",rect(Color("0043ce"),pad,lower,PALE))
+    b.add_theme_stylebox_override("pressed",rect(BLUE.darkened(.22),pad,lower,PALE))
     b.add_theme_stylebox_override("disabled",rect(Color("1e2126"),pad))
     b.add_theme_stylebox_override("focus",focus_ring())
     b.add_theme_color_override("font_color",text)
@@ -197,22 +205,24 @@ static func daylight(root:Control,split:float)->void:
             _light(control)
 
 static func _light(control:Control)->void:
+    if control.get_meta("fixed_preview",false):return
     var foreground:=Color("161616")
     if control is ColorRect:
         if control.size.x<3. or control.size.y<3.:control.color=Color("c6c6c6")
         elif control.color.a>.74:control.color=Color("f4f4f4")
     elif control is Label:
         var old:=control.get_theme_color("font_color")
-        control.add_theme_color_override("font_color",Color("0043ce") if old.is_equal_approx(PALE) else             Color("525252") if old.is_equal_approx(MUTED) else foreground)
+        control.add_theme_color_override("font_color",BLUE.darkened(.17) if old.is_equal_approx(PALE) else             Color("525252") if old.is_equal_approx(MUTED) else foreground)
     elif control is Button:
         var kind:String=control.get_meta("variant","default")
         if kind in ["primary","active","danger","secondary","dark"]:return
+        if control is OptionButton:control.add_theme_constant_override("modulate_arrow",1)
         var fill:=Color("e0e0e0") if kind=="field" else Color("ffffff")
         if kind in ["ghost","inline"]:fill=Color.TRANSPARENT
-        if kind=="selected":fill=Color("d0e2ff")
+        if kind=="selected":fill=Color.WHITE.lerp(BLUE,.155)
         var stripe:=1 if kind=="field" else 3 if kind in ["selected","nav"] else 0
         control.add_theme_stylebox_override("normal",rect(fill,16.,stripe,Color("6f6f6f") if kind=="field" else BLUE))
-        control.add_theme_stylebox_override("hover",rect(Color("dce5ef"),16.,stripe,BLUE))
+        control.add_theme_stylebox_override("hover",rect(Color.WHITE.lerp(BLUE,.12),16.,stripe,BLUE))
         control.add_theme_stylebox_override("disabled",rect(Color("e0e0e0"),16.))
         var focus:=focus_ring()
         focus.border_color=BLUE

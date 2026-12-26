@@ -87,6 +87,17 @@ func run(subject:Node) -> void:
         ensure(not app.home.config.has("serviceLife"),"design life leaked to editable settings")
         ensure(app.home.charts["MiG-29A"].service.hours==2500,"wrong design life")
         app.home.flight_options=false
+        app.home.appearance_open=true
+        app.home.redraw_page()
+        await grab("appearance")
+        app.preferences.accent=1
+        app._save_settings()
+        app.preferences.palette=1
+        app.home.redraw_page()
+        await grab("appearance-light")
+        app.preferences.accent=0
+        app._save_settings()
+        app.home.appearance_open=false
         app.preferences.palette=1
         app.home.redraw_page()
         await grab("settings-light")

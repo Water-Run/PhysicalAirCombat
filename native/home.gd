@@ -70,6 +70,7 @@ const TOLERANCE:=[1.,.85,.5,1.5,2.5,0.]
 const CLOCK_SPEED:=[0.,.5,1.,3.,10.,60.,200.]
 const HELP_NAMES:=["直接操纵","增稳","增稳与过载保护"]
 var flight_options:=false
+var appearance_open:=false
 const CARD_INFO=preload("res://performance_card.gd")
 var performance:CARD_INFO
 var mode_buttons:Array[Button]=[]
@@ -362,14 +363,16 @@ func _settings()->void:
     var x:=side+32.
     var w:=width_-64.
     _title("模拟设置",x,88,w)
-    C.button(page,"机体与机组",x+w-177.,94.,177.,45.,func():flight_options=not flight_options;redraw_page(),
+    C.button(page,"机体与机组",x+w-177.,94.,177.,45.,func():appearance_open=false;flight_options=not flight_options;redraw_page(),
         "selected" if flight_options else "default","activity",17).tooltip_text="健康度、寿命、可靠性和环境时间"
     _field_title("画面质量",x,162.,w*.48)
     C.field(page,["移动端","性能","高画质","精细体积云"],int(preferences.quality),x,194.,w*.48,48.,
         func(i):preferences.quality=i;settings_changed.emit())
-    _field_title("界面主题",x+w*.52,162.,w*.48)
-    C.field(page,["深色","浅色","跟随系统","跟随日出日落"],int(preferences.palette),
-        x+w*.52,194.,w*.48,48.,func(i):preferences.palette=i;settings_changed.emit();redraw_page())
+    _field_title("外观",x+w*.52,162.,w*.48)
+    var appearance:=C.button(page,"外观 · "+str(C.NAMES[int(preferences.accent)]),x+w*.52,194.,w*.48,48.,
+        func():flight_options=false;appearance_open=not appearance_open;redraw_page(),
+        "selected" if appearance_open else "default","color-palette",16)
+    appearance.tooltip_text="深浅色策略和主题色"
     _field_title("三维渲染比例",x,265,w)
     C.field(page,["67 %","80 %","90 %","100 %","115 %"],[.67,.8,.9,1.,1.15].find(float(preferences.resolution)),x,296,w,48,
         func(i):preferences.resolution=[.67,.8,.9,1.,1.15][i];settings_changed.emit())
@@ -445,12 +448,26 @@ func _hangar()->void:
     list.add_theme_constant_override("separation",2)
     scroll.add_child(list)
     for name_ in catalog:
-        var b:=C.button(list,("%s    %s"%[name_,"  " if name_ in FIGHTERS else "AI"]),0,0,w,51.,
+        var b:=C.button(list,str(name_),0,0,w,51.,
             _select_model.bind(name_),"selected" if name_==model else "default",
             "checkmark" if name_==model else "plane",17)
         b.custom_minimum_size.y=52.
         b.alignment=HORIZONTAL_ALIGNMENT_LEFT
         b.add_theme_font_override("font",C.font(2))
+        if not name_ in aircraft_options:
+            var badge:=C.label(b,"AI",0.,0.,42.,24.,14,Color.WHITE,2)
+            badge.set_meta("fixed_preview",true)
+            badge.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
+            badge.offset_left=-63.
+            badge.offset_right=-16.
+            badge.offset_top=-13.
+            badge.offset_bottom=13.
+            badge.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            var chip:=C.rect(C.BLUE.darkened(.25),0.)
+            chip.set_corner_radius_all(13)
+            chip.anti_aliasing=true
+            badge.add_theme_stylebox_override("normal",chip)
+            b.tooltip_text="仅 AI 驾驶 · 可查看三维外形"
     _field_title("查看视角",x,size.y-276.,w)
     for i in VIEW.size():
         var btn:=C.button(page,VIEW[i],x+(i%3)*(w+3.)/3.,size.y-241.+(i/3)*51.,
@@ -631,6 +648,18 @@ func _view_settings()->void:
     var x:=60.
     var width:=side-120.
     var third:=(width-24.)/3.
+    if appearance_open:
+        var appearance:=preload("res://appearance.gd").new()
+        C.place(page,appearance,0.,64.,side,size.y-64.)
+        appearance.apply.connect(func(key,v):
+            preferences[key]=v
+            C.accent(preferences.accent)
+            theme=C.theme()
+            settings_changed.emit()
+            redraw_page())
+        appearance.back.connect(func():appearance_open=false;redraw_page())
+        appearance.setup(preferences)
+        return
     C.label(page,"机体与机组" if flight_options else "视角与界面",x,102.,width-507.,58.,34,C.INK,1)
     C.button(page,"标记与信息",side-524.,104.,228.,52.,_navigate.bind(7),"default","view",17)
     C.button(page,"外设与按键",side-284.,104.,224.,52.,func():configure_inputs.emit(),"primary","settings--adjust",17)

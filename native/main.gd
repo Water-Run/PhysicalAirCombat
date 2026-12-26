@@ -34,7 +34,7 @@ var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
     "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
-    "all_vision":false,"view_strip":0,"palette":0,"units":0,"naming":2,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
+    "all_vision":false,"view_strip":0,"palette":0,"accent":0,"units":0,"naming":2,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
     "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_position":0,"feedback_life":4,
     "stats_mode":1,"feedback":false,"marker_fields":3,"label_view":0,"label_filter":0,"label_objects":true,
@@ -142,6 +142,9 @@ func _preferences()->void:
         for key in default_options:
             var v=store.get_value("flight",key,default_options[key])
             if typeof(v)==typeof(default_options[key]):preferences[key]=v
+    preferences.accent=clampi(int(preferences.accent),0,C.ACCENTS.size()-1)
+    C.accent(preferences.accent)
+    layer.theme=C.theme()
     for k in HOME.SIM_DEFAULTS:selection[k]=preferences[k]
     selection.assist=int(selection.assistLevel)>0
     preferences.quality=clampi(preferences.quality,0,3)
@@ -160,6 +163,8 @@ func _preferences()->void:
     menu_audio.apply(preferences)
 
 func _save_settings()->void:
+    C.accent(preferences.accent)
+    layer.theme=C.theme()
     if not script_test:
         var store:=ConfigFile.new()
         for k in default_options:store.set_value("flight",k,preferences[k])

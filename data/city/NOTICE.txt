@@ -12,5 +12,7 @@ code in tools/city.py documents the transformations. Scope and density are
 limited. Heights, missing buildings and bridge elevations include procedural
 estimates. This scenery is for entertainment, not navigation.
 
+The night.atlas coverage map derives from the same ODbL local building and road data. The generation code is tools/night_atlas.py. It estimates perceived density and is not measured light emission.
+
 The independent flight simulation software is licensed under GPL-3.0-or-later.
 Satellite imagery and the terrain height grid are credited separately.

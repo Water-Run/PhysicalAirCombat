@@ -327,7 +327,7 @@ func _touch_controls()->void:
     draw_circle(pad_center,116.,Color("11191e70"))
     draw_arc(pad_center,116.,0.,TAU,64,Color("f4f4f488"),2.,true)
     var stick:=input.touch_stick if input.touching else Vector2(state.axes[0],state.axes[1])
-    draw_circle(pad_center+stick*107.,32.,Color("0f62fe99"))
+    draw_circle(pad_center+stick*107.,32.,Color(C.BLUE,.6))
     draw_arc(pad_center+stick*107.,31.,0.,TAU,32,Color("ffffffac"),2.,true)
     _line(pad_center+Vector2(-153.,140.),pad_center+Vector2(153.,140.),WINDOW,28.)
     draw_circle(pad_center+Vector2(input.yaw_touch*138.,140.),16.,C.PALE)
