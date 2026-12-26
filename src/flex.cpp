@@ -1,0 +1,83 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/flex.hpp>
+#include <algorithm>
+#include <cmath>
+#include <numbers>
+
+namespace aircombat {
+namespace {
+constexpr double g=9.80665;
+}
+
+// Exact damped oscillator response to load held constant over one interval.
+// The analytic update is stable even for a higher mode near the tick rate.
+double ElasticAirframe::Mode::advance(double equilibrium,double hz,double damping) {
+    const double w=2.*std::numbers::pi*hz;
+    const double q=w*damping;
+    const double wd=w*std::sqrt(1.-damping*damping);
+    const double c=std::cos(wd*fixed_dt), s=std::sin(wd*fixed_dt)/wd;
+    const double decay=std::exp(-q*fixed_dt);
+    const double x=position-equilibrium;
+    const double v=rate;
+    position=equilibrium+decay*(x*c+(v+q*x)*s);
+    rate=decay*(v*c-(q*v+w*w*x)*s);
+    return position;
+}
+
+ElasticAirframe::ElasticAirframe(const Airframe& a)
+    : span_(a.span_m), area_(a.area_m2), wing_mass_(a.area_m2*19.),
+      bending_(a.id=="MiG-29A"?1.23e6:a.id=="F-20"?9.8e5:1.08e6),
+      frequency_(a.id=="MiG-29A"?5.9:a.id=="F-20"?7.5:8.3),
+      sweep_(a.id=="MiG-29A"?.77:.43) {}
+
+void ElasticAirframe::step(const FlightState& s,const Actuators& a,
+                           std::array<double,2> integrity,double gust_shear_mps) {
+    const double q=std::clamp(s.qbar_pa,0.,175000.);
+    const double aeroLoad=std::clamp(s.aero_normal_n,-2.5e6,2.5e6);
+    const double common=aeroLoad*.427;
+    // A restoring rolling moment both unloads one wing and loads the other.
+    // Positive body roll moment = a larger upward load on the left.
+    const double differential=.5*s.aero_roll_nm/(.213*span_) +
+        .5*q*area_*3.54*gust_shear_mps/std::max(42.,s.tas_mps);
+    for(int i=0;i<2;++i) {
+        auto& spar=spars_[i];
+        auto& sample=state_.wing[i];
+        const double sign=i==0?1.:-1.;
+        const double intact=std::clamp(integrity[i],0.,1.);
+        const double suspended=i==0?a.left_store_kg:a.right_store_kg;
+        const double storeLoad=std::clamp(s.nz,-8.,20.)*g*suspended;
+        const double inertia=std::clamp(s.nz,-8.,20.)*g*wing_mass_;
+        const double lift=(common+sign*differential)*intact;
+        // Different spanwise moment arms for lift, distributed structure and
+        // removable stores. On the ground lift disappears and the wing sags.
+        const double moment=.5*span_*(.424*lift-.344*inertia-.661*storeLoad);
+        const double stiffness=std::max(.165,intact*intact);
+        const double target=std::clamp(moment/(.212*span_*bending_*stiffness),-.42,.56);
+        const double mass_factor=std::sqrt(wing_mass_/(wing_mass_+suspended*.84));
+        const double hz=frequency_*mass_factor*std::sqrt(stiffness);
+        const double damping=.073+.116*std::min(1.,q/32000.);
+        const double second=(.08*lift-.153*storeLoad)*.39/(bending_*stiffness);
+        const double torque=-sweep_*target/span_*.91
+           + sign*a.roll*q/1600000. + .008*a.flaps*q/21000.;
+        sample.bend_m=spar.primary.advance(target,hz,damping);
+        sample.second_m=spar.secondary.advance(std::clamp(second,-.026,.026),hz*3.34,.106);
+        sample.twist_rad=spar.torsion.advance(std::clamp(torque,-.057,.057),hz*2.41,.137);
+        sample.load_n=lift-inertia-storeLoad;
+        sample.root_moment_nm=moment;
+    }
+    const double tail_eq=std::clamp(-s.aero_pitch_nm*3.45e-7 - a.pitch*q*2.e-7,-.054,.054);
+    state_.tail_m=stabilizer_.advance(tail_eq,frequency_*1.6,.148);
+}
+
+void ElasticAirframe::couple(AeroCondition& a) const {
+    const auto& left=state_.wing[0];
+    const auto& right=state_.wing[1];
+    const double washout=.5*(left.twist_rad+right.twist_rad);
+    // First-order load redistribution. Keep the intact reference trim
+    // virtually unchanged while retaining response to asymmetry and gusts.
+    a.lift*=std::clamp(1.+.48*washout,.952,1.03);
+    a.roll_bias+=.084*(left.twist_rad-right.twist_rad);
+    a.drag+=.11*washout*washout;
+}
+
+} // namespace aircombat

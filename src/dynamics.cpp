@@ -4,6 +4,8 @@
 #include <FGFDMExec.h>
 #include <initialization/FGInitialCondition.h>
 #include <models/FGAccelerations.h>
+#include <models/FGAerodynamics.h>
+#include <models/atmosphere/FGWinds.h>
 #include <models/FGAuxiliary.h>
 #include <models/FGFCS.h>
 #include <models/FGGroundReactions.h>
@@ -38,6 +40,7 @@ struct Dynamics::Impl {
     JSBSim::FGFDMExec exec;
     FlightState s{};
     std::array<JSBSim::FGTurbine*, 2> turbines{};
+    int engine_count = 0;
     std::array<double, 2> stores{-1,-1};
 
     void load(const std::string& root, const Start& setup) {
@@ -52,10 +55,12 @@ struct Dynamics::Impl {
             throw std::runtime_error("Loading flight model failed: " + setup.aircraft);
 
         auto prop = exec.GetPropulsion();
-        if (prop->GetNumEngines()!=2 || prop->GetNumTanks()!=3 ||
+        engine_count=spec.engine_count;
+        if (engine_count<1 || engine_count>2 || int(prop->GetNumEngines())!=engine_count ||
+            prop->GetNumTanks()!=3 ||
             exec.GetGroundReactions()->GetNumGearUnits()!=3)
             throw std::runtime_error("Unexpected powerplant or gear layout");
-        for (int i=0; i<2; ++i) {
+        for (int i=0; i<engine_count; ++i) {
             turbines[i] = dynamic_cast<JSBSim::FGTurbine*>(prop->GetEngine(i));
             if (!turbines[i]) throw std::runtime_error("Expected turbine engines");
         }
@@ -93,8 +98,10 @@ struct Dynamics::Impl {
         // FGTurbine uses its zero-step trim phase to seed both spool speeds.
         // A cold start must go through tpSpinUp and tpStart in real time.
         if (setup.hot && setup.fuel > 0) {
-            for (auto* engine : turbines) engine->SetRunning(true);
-            for (int i=0; i<2; ++i) fcs->SetThrottleCmd(i, setup.airborne ? unit(setup.starting_power) : 0);
+            for (int i=0; i<engine_count; ++i) {
+                turbines[i]->SetRunning(true);
+                fcs->SetThrottleCmd(i, setup.airborne ? unit(setup.starting_power) : 0);
+            }
         }
         // Resolve the zero-time trim phase before accepting the pilot's
         // first input. Otherwise that input can seed an instant full spool.
@@ -113,6 +120,7 @@ struct Dynamics::Impl {
 
     void step(const Actuators& a, double ground) {
         exec.GetPropagate()->SetTerrainElevation(ground / foot);
+        exec.GetWinds()->SetGustNED(a.gust_north/foot,a.gust_east/foot,-a.gust_up/foot);
         auto fcs = exec.GetFCS();
         fcs->SetDaCmd(norm(a.roll));
         fcs->SetDeCmd(-norm(a.pitch));
@@ -124,7 +132,7 @@ struct Dynamics::Impl {
         fcs->SetGearPos(unit(a.gear));
         fcs->SetDfCmd(unit(a.flaps));
         fcs->SetDsbCmd(unit(a.speed_brake));
-        for (int i=0; i<2; ++i) {
+        for (int i=0; i<engine_count; ++i) {
             auto& command = a.engines[i];
             fcs->SetThrottleCmd(i, std::clamp(command.power, 0., 2.));
             turbines[i]->SetStarter(command.starter);
@@ -176,6 +184,9 @@ struct Dynamics::Impl {
         s.alpha_deg = s.tas_mps < 1 ? 0 : aux->Getalpha() * degrees;
         s.beta_deg = s.tas_mps < 1 ? 0 : aux->Getbeta() * degrees;
         s.nz = aux->GetNz();
+        s.aero_normal_n = -exec.GetAerodynamics()->GetForces(3)*force;
+        s.aero_roll_nm = exec.GetAerodynamics()->GetMoments(1)*force*foot;
+        s.aero_pitch_nm = exec.GetAerodynamics()->GetMoments(2)*force*foot;
         s.mass_kg = exec.GetMassBalance()->GetWeight() * pound;
         const auto& inertia = exec.GetMassBalance()->GetJ();
         for (int i=0; i<3; ++i) s.inertia_kg_m2[i]=inertia(i+1,i+1)*force*foot;
@@ -188,7 +199,7 @@ struct Dynamics::Impl {
             s.tanks_kg[i] = prop->GetTank(i)->GetContents()*pound;
             s.fuel_kg += s.tanks_kg[i];
         }
-        for (int i=0; i<2; ++i) {
+        for (int i=0; i<engine_count; ++i) {
             auto e = turbines[i];
             s.engines[i] = {e->GetN1(), e->GetN2(), e->GetEGT(), e->getOilPressure_psi(),
                             e->GetThrust()*force, e->getFuelFlow_pph()*pound, e->GetNozzle(),

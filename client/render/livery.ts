@@ -2,12 +2,14 @@
 import * as T from "three";
 import { canvas, color, randomSource, texture, unlit } from "./geometry";
 
-export type AircraftId="F-5E"|"MiG-29A";
+export type AircraftId="F-20"|"F-5E"|"MiG-29A";
+export type PlayerId=Exclude<AircraftId,"F-5E">;
 type Context = CanvasRenderingContext2D;
 type Sheet = "body"|"wing"|"fin"|"tail"|"intake";
 export type Livery="strait"|"tiger"|"aluminum";
 const swatches={
   fulcrum: ["#93a5a7","#657a80","#aebdbe","#c7d0cc","#b32420","#273437"],
+  shark: ["#8b9296","#888f93","#8d9394","#a7acac","#4b545a","#222b2e"],
   tiger: ["#c7cfd0","#778fa1","#a3b2bc","#dbe0dd","#cb451e","#243242"],
   desert: ["#b0a081","#605844","#79684f","#e2d5bb","#cf3d27","#302f28"],
   aluminum: ["#bac2c5","#9ea5a9","#cad1d2","#e1e4e5","#e57523","#24313d"],
@@ -72,7 +74,7 @@ function scheme(c:Context,colors:string[],random:()=>number,type:Sheet) {
 function seam(c:Context,x1:number,y1:number,x2:number,y2:number,strong=false) {
   const length=Math.hypot(x2-x1,y2-y1);
   c.save(); c.translate(x1,y1);c.rotate(Math.atan2(y2-y1,x2-x1));
-  c.fillStyle=strong ? "#1a242ac2" : "#17263064";
+  c.fillStyle=strong ? "#1a242a9d" : "#17263044";
   c.fillRect(0,-1,length,strong?2.6:1.25);
   c.fillStyle="#ffffff4a"; c.fillRect(0,1,length,.85);
   c.fillStyle="#0b172679";
@@ -80,7 +82,7 @@ function seam(c:Context,x1:number,y1:number,x2:number,y2:number,strong=false) {
   c.restore();
 }
 function service(c:Context,x:number,y:number,w:number,h:number) {
-  c.strokeStyle="#24313691"; c.lineWidth=1.4;
+  c.strokeStyle="#2431365d"; c.lineWidth=1.2;
   c.beginPath();c.roundRect(x,y,w,h,Math.min(h*.18,8));c.stroke();
   c.fillStyle="#132026ae";
   for(const u of [x+4,x+w-5]) for(const v of [y+4,y+h-5]) c.fillRect(u,v,1.9,1.9);
@@ -101,7 +103,8 @@ function warning(c:Context,x:number,y:number,s:number) {
   c.restore();
 }
 
-function surfacePaint(type:Sheet,palette:string[],mig:boolean,side=1) {
+function surfacePaint(type:Sheet,palette:string[],id:AircraftId,side=1) {
+  const mig=id==="MiG-29A", shark=id==="F-20";
   const main=type==="body", fin=type==="fin";
   const w=main ? 3072 : 1024,h=main ? 1536 : 1024;
   const r=randomSource(22371+(mig ? 32:0)+type.length*7317+side);
@@ -114,7 +117,7 @@ function surfacePaint(type:Sheet,palette:string[],mig:boolean,side=1) {
     seam(c,x,0,x,h);
     for(let j=0;j<rows;++j) {
       const y=Math.round(h*j/rows),dy=Math.round(h*(j+1)/rows)-y;
-      c.fillStyle=r()<.5 ? "#16232d0a" : "#f9f8e809";
+      c.fillStyle=r()<.5 ? "#16232d05" : "#f9f8e805";
       c.fillRect(x,y,dx,dy);
       if(j%3===0 || r()<.43) seam(c,x,y,x+dx,y);
       if(r()<.32) service(c,x+11,y+11,dx*(.26+r()*.47),dy*(.21+r()*.39));
@@ -130,13 +133,15 @@ function surfacePaint(type:Sheet,palette:string[],mig:boolean,side=1) {
       // The right side is mirrored in longitudinal UV space.
       if(s===1) {c.translate(w,0);c.scale(-1,1);}
       const x=(f:number)=> w*(s===1?1-f:f);
-      c.save(); c.translate(x(mig?.231:.228),0);c.scale(.76,1);
-      lettering(c,mig?"29":"05",0,0,129,mig?"#b3312a":"#192d40","#e8eee8");
+      c.save(); c.translate(x(mig?.23:shark?.206:.228),shark?72:0);c.scale(.75,1);
+      if(mig) mark(c,0,0,81,palette[5]);
+      else if (shark) lettering(c,"F-20  Tigershark",0,0,47,"#f4f7f7","#3e4449");
+      else lettering(c,"05",0,0,129,"#192d40","#e8eee8");
       c.restore();
       warning(c,x(.273),-43,.96);
       c.fillStyle="#faca3a";
-      c.fillRect(x(.29)-42,2,86,13);
-      lettering(c,"RESCUE",x(.29),9,11,"#2f352f");
+      c.fillRect(x(.325)-42,2,86,13);
+      lettering(c,"RESCUE",x(.325),9,11,"#2f352f");
       lettering(c,"NO STEP",x(.325),34,12,palette[5]);
       for(let i=0;i<3;++i) service(c,x(.37)+i*36,43,31,32);
       c.strokeStyle=palette[4];c.lineWidth=3;c.strokeRect(x(.151)-32,-26,64,52);
@@ -147,23 +152,30 @@ function surfacePaint(type:Sheet,palette:string[],mig:boolean,side=1) {
       c.restore();
     }
     c.fillStyle="#3d434c55";c.fillRect(w*.94,0,w*.06,h);
+    if(shark) for(const s of [-1,1]){
+      c.save(); c.translate(w*.897,h*(s<0?.25:.75));c.scale(-s*1.04,s*1.185);
+      lettering(c,"| 82-0062",0,0,31,palette[5]);c.restore();
+    }
   } else if (type==="fin") {
     // A swept identification band and original unit insignia.
-    c.fillStyle=palette[5];c.fillRect(.85*w,0,.15*w,h);
-    c.fillStyle=palette[4];c.fillRect(.863*w,0,.05*w,h);
-    c.fillStyle="#e9eded";c.fillRect(.93*w,0,.012*w,h);
+    c.fillStyle=palette[5];c.fillRect(.94*w,0,.06*w,h);
+    if(!shark) {
+      c.fillStyle=palette[4];c.fillRect(.88*w,0,.034*w,h);
+      c.fillStyle="#e9eded";c.fillRect(.92*w,0,.012*w,h);
+    }
     c.save();c.translate(.672*w,.5*h);c.rotate(-Math.PI*.5);
-    c.scale(.78,-1);mark(c,0,0,179,palette[5]);c.restore();
+    c.scale(.78,-1);if(!shark)mark(c,0,0,179,palette[5]);c.restore();
     c.save();c.translate(w*.469,h*.5);c.rotate(-Math.PI*.5);c.scale(.82,-1);
-    lettering(c,mig?"217":"085",0,0,98,palette[5]);
-    lettering(c,"AC   /   07",0,68,28,palette[5]);c.restore();
+    const ink=shark?"#e5eaea":palette[5];
+    lettering(c,mig?"217":shark?"F-20":"085",0,0,shark?139:88,ink);
+    if(!shark)lettering(c,"AC   /   07",0,68,28,ink);c.restore();
     seam(c,0,h*.24,w*.7,h*.24,true);
   } else if(type==="wing" || type==="tail") {
-    c.fillStyle=palette[4];c.fillRect(w*.966,0,w*.034,h);
-    c.fillStyle=palette[5];c.fillRect(w*.952,0,.009*w,h);
+    c.fillStyle=palette[0];c.fillRect(w*.966,0,w*.034,h);
+    c.fillStyle=palette[5];c.fillRect(w*.957,0,.002*w,h);
     if(type==="wing"){
       c.save();c.translate(w*.665,h*(mig?.624:.689));c.scale(side,mig?.943:.717);
-      mark(c,0,0,146,palette[5]);c.restore();
+      if(!shark)mark(c,0,0,146,palette[5]);c.restore();
       c.strokeStyle="#38484eb8";c.lineWidth=3;c.strokeRect(.22*w,.308*h,.254*w,.42*h);
       for(let k=0;k<5;++k) {
         const u=.4+k*.132;
@@ -173,8 +185,12 @@ function surfacePaint(type:Sheet,palette:string[],mig:boolean,side=1) {
     }
     for (const amount of [.2,.78,.88]) seam(c,0,h*amount,w,h*amount,true);
   } else {
-    c.fillStyle=palette[4];
-    c.fillRect(w*.018,0,8,h);
+    c.fillStyle=palette[5];
+    c.fillRect(w*.006,0,3,h);
+    if(mig) for (const s of [-1,1]) {
+      c.save();c.translate(w*.185,h*(s<0?.25:.75));c.scale(-s*.374,s);
+      lettering(c,"08",0,0,146,"#283f63","#c6d3d6");c.restore();
+    }
     for (let i=0;i<12;++i){
       c.fillStyle="#202a35b4";c.fillRect(w*.56+i*10,h*.28,5,h*.09);
       c.fillRect(w*.56+i*10,h*.63,5,h*.09);
@@ -182,7 +198,7 @@ function surfacePaint(type:Sheet,palette:string[],mig:boolean,side=1) {
   }
   wear(c,r);
   const map=texture(c,8);
-  return new T.MeshStandardMaterial({map,roughness:.61,metalness:.21,side:T.DoubleSide});
+  return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.0019,roughness:shark?.389:.605,metalness:shark?.385:.21,side:T.DoubleSide});
 }
 
 export class Paints {
@@ -215,16 +231,17 @@ export class Paints {
     metalness:.61,roughness:.08,envMapIntensity:1.47,side:T.FrontSide,depthWrite:false});
   readonly shine=new T.MeshBasicMaterial({color:"#b2e0ea",transparent:true,opacity:.16,
     depthWrite:false,side:T.DoubleSide});
-  constructor(mig:boolean,style:Livery="strait"){
-    const p=style==="strait" ? swatches[mig?"fulcrum":"tiger"] : swatches[style==="tiger"?"desert":"aluminum"];
-    this.body=surfacePaint("body",p,mig);
-    this.intake=surfacePaint("intake",p,mig);
-    this.tail=surfacePaint("tail",p,mig);
-    this.fins=[-1,1].map(s=>surfacePaint("fin",p,mig,s));
-    this.wings=[-1,1].map(s=>surfacePaint("wing",p,mig,s));
+  constructor(readonly id:AircraftId,style:Livery="strait"){
+    const mig=id==="MiG-29A";
+    const p=style==="strait" ? swatches[mig?"fulcrum":id==="F-20"?"shark":"tiger"] : swatches[style==="tiger"?"desert":"aluminum"];
+    this.body=surfacePaint("body",p,id);
+    this.intake=surfacePaint("intake",p,id);
+    this.tail=surfacePaint("tail",p,id);
+    this.fins=[-1,1].map(s=>surfacePaint("fin",p,id,s));
+    this.wings=[-1,1].map(s=>surfacePaint("wing",p,id,s));
     this.plain=color(p[0]);
     this.stripe=color(p[4]);
     this.belly=color(p[3]);
-    this.radome=color(mig ? "#545d5b" : "#30393f",.83,.12);
+    this.radome=color(mig ? "#5d5e64" : id==="F-20"?"#a1a6aa":"#30393f",.516,.24);
   }
 }

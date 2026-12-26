@@ -49,14 +49,14 @@ void registry_validation() {
 void initial_pack() {
     Registry registry;
     register_initial_aircraft(registry);
-    check(registry.all().size() == 5, "initial pack size");
-    for (const char* id : {"MiG-21bis", "F-104G", "C-130H"}) {
+    check(registry.all().size() == 6 && registry.all()[0].id=="F-20", "initial pack / default aircraft");
+    for (const char* id : {"F-5E", "MiG-21bis", "F-104G", "C-130H"}) {
         const auto* ai = registry.find(id);
         check(ai && ai->seat == Seat::ai_only && ai->modes == 0, "missing AI-only seat");
         rejects([&] { ModePanel panel(*ai); }, "player can enter an AI aircraft");
     }
     const auto* mig = registry.find("MiG-29A");
-    const auto* tiger = registry.find("F-5E");
+    const auto* tiger = registry.find("F-20");
     check(mig && tiger, "missing player aircraft");
     ModePanel a(*mig), b(*tiger);
     check(a.selected() == Mode::navigation && b.selected() == Mode::navigation,
@@ -69,9 +69,9 @@ void initial_pack() {
         check(bit(expected) == (1u << (slot - 1)), "wrong capability bit");
         check(a.select(slot) && a.selected() == expected, "MiG-29A slot mapping");
         const auto previous = b.selected();
-        const bool available = slot != 3 && slot != 5;
-        check(b.select(slot) == available, "F-5E capability mask");
-        check(b.selected() == (available ? expected : previous), "F-5E selection state");
+        const bool available = slot != 5;
+        check(b.select(slot) == available, "F-20 capability mask");
+        check(b.selected() == (available ? expected : previous), "F-20 selection state");
     }
     for (const int slot : {std::numeric_limits<int>::min(), -1, 0, 8, 257,
                            std::numeric_limits<int>::max()}) {

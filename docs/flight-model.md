@@ -10,6 +10,7 @@ AirCombat 编译了 [FlightGear 2024.1 的 JSBSim 源码](https://gitlab.com/fli
 
 | 数据 | 使用依据与边界 |
 | --- | --- |
+| F-20 | [Northrop 原型机概述](https://man.fas.org/dod-101/sys/ac/f-20.htm)、[厂商宣传册](https://usaf-sig.org/index.php/references/downloads/4-technical-orders/38-type-specific/97-f-20-tigershark-northrop?download=586%3Anorthrop-f-20-tigershark)与 [NASA 的测试构型](https://ntrs.nasa.gov/api/citations/19960054381/downloads/19960054381.pdf#page=110)对原型机与后续方案各有不同数据。采用单 F404、约 75.6 kN 加力推力、17.28 平方米参考面积和 2,050 千克游戏油箱容量。几何比例依据见[外形校准](geometry.md)。 |
 | F-5E | 外形、几何和基准载荷按 [NASA-TM-SX-3556，表 I、II 和图 1](https://ntrs.nasa.gov/citations/19980227417)校准，翼展 8.13 米，参考面积 17.30 平方米，平均气动弦长 2.4557 米。动力和外形另参考 [Hickory Aviation Museum](https://www.hickoryaviationmuseum.org/aircraft/northrop-f-5-tiger-ii/)、[瑞士空军资料](https://www.vtg.admin.ch/dam/de/sd-web/0AJyLROoJgBb/84_003_d_e_PatrouilleSuisse2013_web.pdf#page=18)及[公开的机型概述](https://usaf-sig.org/index.php/references/downloads/4-technical-orders/38-type-specific/52-f-5-tiger-ii-northrop?download=111%3At-o-1f-5e-1-flight-manual-for-the-f-5e-f#page=16)。 |
 | MiG-29A | 参考 [Aerospaceweb 的基础几何与配置表](https://aerospaceweb.org/aircraft/fighter/mig29/)及[9-12A 的外形数据](https://www.wardrawings.be/Modern/Site/Air/Poland/Fighters/MiG-29/MiG-29_9-12A.htm)。采用约 11.36 米翼展、38 平方米参考面积与双 RD-33。将 81.4 kN 作为单台加力推力设计值。 |
 | 估算部分 | 除下述校准点外，空重、惯量、载荷限制、舵效、失速曲线、阻尼、随高度与马赫数变化的推力表、油耗、重心、轮胎、液压与启动时序都属于游戏模型。尚未获得两机完整风洞或试飞数据，不能用来预测真机性能、代替训练或指导操作。 |

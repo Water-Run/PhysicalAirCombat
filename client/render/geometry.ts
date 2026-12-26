@@ -205,6 +205,16 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
                      opts:{vertical?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number}={}) {
   const {vertical=false,pivot=[0,0,0],front=0,rear=1,uvScale=1}=opts;
   const steps=[0,.012,.035,.092,.18,.3,.47,.68,.82,.95,1].map(x=>lerp(front,rear,x));
+  if(!vertical && uvScale>3.5) {
+    // Additional span samples let the skin follow curvature instead of
+    // folding at a handful of rigid hinge stations.
+    const fine:Rib[]=[];
+    for(let i=0;i<ribs.length-1;++i) {
+      const a=ribs[i],b=ribs[i+1],n=Math.ceil((b[0]-a[0])/.165);
+      for(let j=0;j<n;++j) fine.push(a.map((x,k)=>lerp(x,b[k],j/n)) as Rib);
+    }
+    fine.push(ribs.at(-1)!);ribs=fine;
+  }
   const pos:number[]=[],uv:number[]=[],idx:number[]=[];
   const cols=steps.length;
   for (let j=0;j<ribs.length;++j) {

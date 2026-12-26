@@ -8,7 +8,7 @@ import {parseArgs} from "node:util";
 
 const root=fileURLToPath(new URL("../",import.meta.url));
 const {values}=parseArgs({options:{
-  plane:{type:"string",default:"F-5E,MiG-29A"},
+  plane:{type:"string",default:"F-20,MiG-29A"},
   view:{type:"string",default:"front,left,top,back"},
   width:{type:"string",default:"1280"},
   style:{type:"string",default:"strait"},

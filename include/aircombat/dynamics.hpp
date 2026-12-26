@@ -12,6 +12,7 @@ inline constexpr double fixed_dt = 1.0 / 120.0;
 
 struct Airframe {
     std::string_view id;
+    int engine_count;
     double length_m, span_m, area_m2, fuel_capacity_kg, gear_seconds;
     double critical_aoa_deg, limit_g;
     // Coordinates of tyre contact at full strut extension. X aft, Y right.
@@ -21,7 +22,7 @@ struct Airframe {
 const Airframe& airframe(std::string_view id);
 
 struct Start {
-    std::string aircraft = "F-5E";
+    std::string aircraft = "F-20";
     double latitude_deg = 24.4, longitude_deg = 118.4;
     double ground_m = 0, altitude_m = 2400, heading_deg = 90;
     double roll_deg = 0, pitch_deg = 1.9, tas_mps = 170, climb_mps = 0;
@@ -50,6 +51,7 @@ struct Actuators {
     AeroCondition aero;
     double left_store_kg = 0, right_store_kg = 0;
     std::array<double, 3> leak_kg_s{};
+    double gust_north = 0, gust_east = 0, gust_up = 0; // gust relative to steady wind, m/s
 };
 
 struct EngineState {
@@ -71,6 +73,7 @@ struct FlightState {
     double p_rad_s = 0, q_rad_s = 0, r_rad_s = 0;
     double cas_mps = 0, tas_mps = 0, mach = 0, qbar_pa = 0;
     double alpha_deg = 0, beta_deg = 0, nz = 0;
+    double aero_normal_n = 0, aero_roll_nm = 0, aero_pitch_nm = 0;
     double fuel_kg = 0, mass_kg = 0;
     std::array<double,3> inertia_kg_m2{};
     std::array<EngineState, 2> engines{};

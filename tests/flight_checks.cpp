@@ -39,6 +39,7 @@ struct Rig {
 
 void cold_launch(Start start) {
     start.airborne = start.hot = false;
+    const bool twin=airframe(start.aircraft).engine_count==2;
     Rig r(start);
     r.tick(120);
     require(r.s.wow && r.s.engines[0].thrust_n==0, "cold state");
@@ -52,12 +53,12 @@ void cold_launch(Start start) {
     r.cmd.stick.throttle=0;
     r.tick(2*120);
     require(r.s.engines[0].n2>5 && r.s.engines[1].n2<.1 &&
-            r.bus.engines[1].blocked==Inhibit::waiting, "starter ownership");
+            r.bus.engines[1].blocked==(twin?Inhibit::waiting:Inhibit::none), "starter ownership");
     r.tick(21*120);
     r.report("starter");
     require(r.s.engines[0].running && !r.s.engines[1].running && r.bus.generator,"left generator");
     r.tick(21*120);
-    require(r.s.engines[1].running && r.bus.hydraulic[1]>.98,"both online");
+    require(r.s.engines[1].running==twin && r.bus.hydraulic[1]>.98,"online hydraulics");
     require(r.s.tas_mps<.05 && r.s.fuel_kg<airframe(start.aircraft).fuel_capacity_kg*start.fuel,
             "parked, fuel used");
     r.cmd.gear_down=false;
@@ -97,7 +98,8 @@ void cruise(Start start) {
     std::cout<<"trim angle="<<start.pitch_deg<<" throttle="<<start.starting_power<<" elevator="<<start.elevator_bias<<'\n';
     Rig r(start);
     require(std::abs(r.s.pitch_deg-start.pitch_deg)<.1,"initial pitch");
-    require(std::abs(r.s.mass_kg-(start.aircraft=="F-5E"?6304.7:13565))<1,"airframe mass");
+    const double mass=start.aircraft=="F-5E"?6304.7:start.aircraft=="F-20"?6807.5:13565;
+    require(std::abs(r.s.mass_kg-mass)<1,"airframe mass");
     double peak=0;
     for (int i=0;i<120*90;++i) {
         r.tick();
@@ -158,6 +160,16 @@ void asymmetry(Start start){
     r.cmd.stick.throttle=.84;
     r.tick(3*120);
     r.report("left shutdown");
+    if (airframe(start.aircraft).engine_count==1) {
+        require(!r.s.engines[1].running && r.s.engines[1].n2==0 &&
+                !r.s.engines[0].running && !r.bus.generator,"single-engine total loss");
+        r.cmd.stick.throttle=0;
+        r.cmd.run[0]=true;
+        r.tick(25*120);
+        require(r.s.engines[0].running && r.bus.generator && r.s.engines[1].n2==0,
+                "single-engine restart");
+        return;
+    }
     require(!r.s.engines[0].running && r.s.engines[1].running &&
             r.s.engines[1].thrust_n>10000 && r.s.heading_deg<90,"single engine yaw");
     const double fuel=r.s.fuel_kg;
@@ -181,7 +193,9 @@ void recovery(Start start) {
     require(r.bus.stall,"stall indication");
     r.cmd.stick.pitch = -.5;
     r.cmd.stick.throttle = 1;
-    r.tick(110);
+    // Measure elapsed time to the same unloaded angle on all three airframes.
+    // A fixed wall-clock sample can miss the crossing and the subsequent push.
+    for (int ticks=0;ticks<180 && r.s.alpha_deg>=12.;++ticks) r.tick();
     r.report("recover");
     require(!r.bus.stall && r.s.alpha_deg<12 && r.s.altitude_m>4350,"unload to recover");
 }
@@ -190,7 +204,7 @@ void recovery(Start start) {
 int main(int argc, char** argv){
     if(argc>1) std::filesystem::current_path(argv[1]);
     int failed=0;
-    for (auto id : {"F-5E","MiG-29A"}) {
+    for (auto id : {"F-20","F-5E","MiG-29A"}) {
         std::cout << "\n" << id << '\n';
         Start start;
         start.aircraft=id;

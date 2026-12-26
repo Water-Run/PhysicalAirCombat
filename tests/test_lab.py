@@ -79,7 +79,7 @@ class LabTests(unittest.TestCase):
         local = f"localhost:{self.port}"
         config = self.request("/config", Host=local, Origin="http://" + local)
         self.assertTrue(config["flightgear"])
-        self.assertEqual(set(config["aircraft"]), {"MiG-29A", "F-5E"})
+        self.assertEqual(set(config["aircraft"]), {"MiG-29A", "F-20"})
         self.request("/config", status=403, Host="example.invalid",
                      Origin="http://example.invalid")
         body = json.dumps(FRAME)
@@ -94,7 +94,7 @@ class LabTests(unittest.TestCase):
         for body in ("", "{", "[]", "{}", json.dumps(FRAME).ljust(1025)):
             with self.subTest(body=body[:10]):
                 self.request("/frame", body, status=400)
-        for fields in ({"aircraft": "MiG-21bis"}, {"aircraft": "not-a-model"},
+        for fields in ({"aircraft": "F-5E"}, {"aircraft": "MiG-21bis"}, {"aircraft": "not-a-model"},
                        {"mode": 8}, {"mode": 0}, {"mode": True}, {"pilot": ""},
                        {"pilot": "x" * 65}, {"center": 1}, {"throttle": -0.1},
                        {"throttle": 2}, {"motion": [0, 4]}, {"motion": [1]},
@@ -114,9 +114,9 @@ class LabTests(unittest.TestCase):
         self.assertLess(touched["axes"][0], 0)
         self.assertGreater(touched["axes"][1], 0)
         self.assertEqual(touched["axes"][2:], [0.3, 0.8])
-        self.assertEqual(self.frame(aircraft="F-5E", mode=5)["mode"], 1)
-        self.assertEqual(self.frame(aircraft="F-5E", mode=7)["mode"], 7)
-        self.assertEqual(self.frame(aircraft="F-5E", mode=3)["mode"], 7)
+        self.assertEqual(self.frame(aircraft="F-20", mode=5)["mode"], 1)
+        self.assertEqual(self.frame(aircraft="F-20", mode=7)["mode"], 7)
+        self.assertEqual(self.frame(aircraft="F-20", mode=5)["mode"], 7)
 
     def test_telemetry_gate_and_loss(self):
         self.assertIsNone(self.frame(stick=[1, 0])["telemetry"])

@@ -157,9 +157,11 @@ def airframe(name, a):
 
     prop = child(root, "propulsion")
     x,y,z = a["engine_offsets_m"]
-    for i,side in enumerate([-1, 1]):
+    for i,side in enumerate([0] if a["engine_count"]==1 else [-1, 1]):
         eng = child(prop, "engine", file=a["engine"])
         child(eng, "feed", i)
+        if not side:
+            child(eng, "feed", 1)
         child(eng, "feed", 2)
         thrust = child(eng, "thruster", file="axial")
         loc(thrust, (x, y*side, z))
@@ -249,7 +251,7 @@ def generate():
            "// Generated from data/aircraft.json by tools/aircraft.py.",
            "constexpr Airframe airframes[] = {"]
     for name, a in profiles.items():
-        nums = [a[k] for k in ("length_m","span_m","area_m2","fuel_capacity_kg","gear_time_s",
+        nums = [a[k] for k in ("engine_count","length_m","span_m","area_m2","fuel_capacity_kg","gear_time_s",
                                 "critical_aoa_deg","limit_g")]
         nums += a["contact_m"]
         out.append('    {"' + name + '", ' + ", ".join(map(val,nums)) + "},")

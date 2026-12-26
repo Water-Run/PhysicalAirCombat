@@ -20,11 +20,14 @@ export interface JetPose {
   canopy:number;
   lamps:boolean;
   time:number;
+  // Per-wing bending modes and torsion from the C++ elastic model.
+  flex:[V,V];
+  tailFlex:number;
 }
 export function parked():JetPose {
   return {gear:1,wheel:[0,0,0],compression:[.1,.1,.1],steer:0,
     roll:0,pitch:0,yaw:0,flap:0,speedBrake:0,power:[0,0],nozzle:[1,1],burner:[0,0],
-    stores:[2,2],canopy:0,lamps:false,time:0};
+    stores:[2,2],canopy:0,lamps:false,time:0,flex:[[0,0,0],[0,0,0]],tailFlex:0};
 }
 export type Animate = (s:JetPose)=>void;
 type Parent=T.Object3D;
@@ -62,7 +65,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const side=[0,-1,1][index], nose=index===0;
   const r=nose ? (mig?.276:.228) : mig?.406:.33;
   const t=r*(nose?.56:.68);
-  const pivot:V=[pos[0]-side*(mig?.32:.45),nose?-.395:-.23,pos[2]-(nose?.11:-.21)];
+  const pivot:V=[pos[0]-side*(mig?.32:.45),mig?(nose?.23:.046):nose?-.395:-.23,pos[2]-(nose?.11:-.21)];
   const main=group(parent,"gear swing",pivot);
   const cx=pos[0]-pivot[0], cz=pos[2]-pivot[2], l=height+pivot[1]-r;
   const slider=group(main,"oleo",[cx,-l,cz]);
@@ -74,11 +77,35 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   rod(slider,p.chrome,[0,0,0],[0,.48,0],fat*.71,fat*.71,16);
   rod(slider,p.strut,[0,.04,0],[0,.168,0],fat*1.1);
   const spread=side*(t*.64);
+  // Wheel centre, not the strut, is the contact location in the FDM.
+  const transverse=nose?(mig?0:t*.69):spread;
+  main.position.x-=transverse;
+  panelMount();
+  function panelMount(){
+    const aft=nose?-.22:.25;
+    const drop=.51*l;
+    rod(main,p.strut,[cx*.74,-drop,cz],[cx*.28,.064,cz+aft],.036,.046,12);
+    rod(main,p.darkMetal,[cx*.49,-drop*.49,cz+aft*.56],[cx*.469,-drop*.41,cz+aft*.63],.053);
+    for(const j of [-1,1]){
+      const link=j*(nose?.04:.064);
+      rod(main,p.strut,[cx*.878+link,-l*.61,cz],[cx*.82+link,-l*.398,cz+.187],.018,.022,9);
+      rod(main,p.chrome,[cx*.82+link,-l*.398,cz+.187],[link,0,cz+.36],.012,.016,9);
+      rod(main,p.steel,[cx*.82+link-.027,-l*.398,cz+.187],[cx*.82+link+.027,-l*.398,cz+.187],.022);
+    }
+    rod(main,p.darkMetal,[cx*.874,-l*.51,cz],[cx*.88,-l*.585,cz],fat*1.17);
+    if(nose && mig){
+      for(const sign of [-1,1]){
+        rod(main,p.strut,[sign*.036,-.542,.007],[sign*.145,.005,-1.11],.024,.034,9);
+        rod(slider,p.steel,[sign*.035,.038,0],[sign*.129,.123,-.226],.025);
+        rod(slider,p.strut,[sign*.129,.123,-.226],[sign*.076,.304,-.043],.022);
+      }
+    }
+  }
   if(nose && mig) {
     for (const sign of [-1,1]) wheel(discSet,p,r,t,sign*t*.82,mig);
     rod(slider,p.steel,[-t*1.45,0,0],[t*1.45,0,0],fat*.77);
   } else {
-    const offset=nose?t*.69:spread;
+    const offset=transverse;
     wheel(discSet,p,r,t,offset,mig);
     rod(slider,p.strut,[0,0,0],[offset*1.84,0,0],fat);
   }
@@ -124,7 +151,8 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
 }
 
 export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):Animate {
-  const i=side<0?0:1, r=mig?.515:.309, depth=mig?1.08:.644;
+  const shark=p.id==="F-20";
+  const i=side<0?0:1, r=mig?.506:shark?.446:.309, depth=mig?.927:shark?.709:.644;
   const base=group(parent,"jet pipe",pos);
   const outside=group(base,"variable nozzle");
   rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.24],r*1.034,r,40,true);
@@ -201,6 +229,7 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
 
 export function stores(parent:Parent,p:Paints,side:number,index:number,pos:V,tip=false):Animate {
   const main=group(parent,"station",pos);
+  main.userData.followsWing=true;
   const part=group(main,"store");
   if(!tip) {
     box(main,p.plain,[0,.165,0],[.087,.32,1.117],.022);
