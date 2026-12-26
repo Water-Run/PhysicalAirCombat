@@ -2,7 +2,7 @@
 
 **项目核心是构建一个遵循物理规律的世界。** 发动机怎样运转、机动时能否供油、机体从哪里断裂，都应该从部件的材料、位置、连接和能量交换中自然产生。用实际状态驱动操纵反馈、仪表、图像、声音和回放。 接手先读[物理设计](physical-world.md)。
 
-本项目的目标是基于物理的飞行战斗模拟器。已交付包为 AirCombat，当前开发分支已改名 PhysicalAirCombat。当前试玩基线是 [2026.12.27.0](2026.12.27.0.md)。从新对话开始时，先查 `git status -sb`、`git log -5 --oneline`、`git tag -n` 和 `VERSION`。开发分支的最新功能和已交付的包分开核对。
+本项目的目标是基于物理的飞行战斗模拟器。已交付包已更名为 PhysicalAirCombat，当前试玩基线是 [2026.12.27.1](2026.12.27.1.md)。从新对话开始时，先查 `git status -sb`、`git log -5 --oneline`、`git tag -n` 和 `VERSION`。开发分支的最新功能和已交付的包分开核对。
 
 ## 如何还原用户意图
 
@@ -13,7 +13,7 @@
 
 ## 先确认版本与接手位置
 
-最近交付为标记 `2026.12.27.0` 的提交 `1b071f1`，本地包在 `out/2026.12.27.0/AirCombat.exe`。不要覆盖它。开发代码在 `main`，代码阶段为 `f0248fd`、`ae473d7`、`e73a04e`。版本文件仍指最近交付包，只在完成下一次整包时更新。桌面端启动新用户目录会按缺项复制 display.ini、controls.cfg、loadouts.cfg 和 sorties.ini。保留原目录中的录像与截图，避免误判为丢失。下次完整导出检查改名后的资源包、图标、启动器、旧配置和各平台路径。
+最近交付为 [2026.12.27.1](2026.12.27.1.md)，本地包在 `out/2026.12.27.1/PhysicalAirCombat.exe`（旧版 `out/2026.12.27.0/AirCombat.exe` 保留未覆盖）。桌面端启动新用户目录会按缺项复制 `display.ini`、`controls.cfg`、`loadouts.cfg` 和 `sorties.ini`。保留原目录中的录像与截图，避免误判为丢失。下次继续复核 Linux、macOS 与 Android 导出路径。
 
 本轮 U001–U268 逐项登记，含附图与更正。本地索引 `local/handoff/comparison.md`，原始正文 `original.md`，源记录 `user-messages.jsonl` 和图片清单 `images.json`。另读 `local/handoff/dumps.md`，里面按架次关联 19 份实际回放和摘要，共 158400 帧。已验证读取全部帧，尚未人工逐帧确认每种异常。私人目录不随仓库克隆。历史会话的额度与时间条件已经结束。
 

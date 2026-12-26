@@ -39,23 +39,42 @@ void Structure::solid_elements(int id) {
         solids_.push_back({{k+q[0],k+q[1],k+q[2],k+q[3]},six,6./(std::abs(six)*bulk),0.,id});
     }
 }
-void Structure::volume_projection(double inv_h2){
+void Structure::volume_projection(double inv_h2,bool collapse){
     for(auto& t:solids_){
         const auto& p=parts_[t.part];
         if(p.detached)continue;
         const auto* k=t.indices;
         auto& a=nodes_[k[0]];auto& b=nodes_[k[1]];auto& c=nodes_[k[2]];auto& d=nodes_[k[3]];
-        const Vec u=b.pos-a.pos,v=c.pos-a.pos,w=d.pos-a.pos;
-        const auto g1=v.cross(w)/t.rest;
-        const double residual=g1.dot(u)-1.;
-        if(std::abs(residual)<.0001 && t.lambda==0.)continue;
+        if(!a.connected || !b.connected || !c.connected || !d.connected){t.lambda=0.;continue;}
         const auto& material=volumes_[t.part];
-        if(material.lost && material.strain[MaterialGrid::at(p,(a.base+b.base+c.base+d.base)*.25)]>=1.f)continue;
+        if(material.lost && material.strain[MaterialGrid::at(p,(a.base+b.base+c.base+d.base)*.25)]>=1.f){
+            t.lambda=0.;continue;
+        }
         if(t.part>=RootL&&t.part<=WingR){
             const int start=begin_[t.part];
             const auto& path=continuity_[t.part];
-            if(std::min({path[k[0]-start],path[k[1]-start],path[k[2]-start],path[k[3]-start]})<.075)continue;
+            if(std::min({path[k[0]-start],path[k[1]-start],path[k[2]-start],path[k[3]-start]})<.075){
+                t.lambda=0.;continue;
+            }
         }
+        const Vec u=b.pos-a.pos,v=c.pos-a.pos,w=d.pos-a.pos;
+        const auto g1=v.cross(w)/t.rest;
+        const double det=g1.dot(u);
+        // Only skip inverted elements (orientation lost); intact stretched
+        // and compressed tetrahedra still transmit load to their joints.
+        // If a cell physically crushes past inversion, fail its local edges
+        // rather than exploding corners outward with a reversed gradient.
+        if(det<=.001){
+            t.lambda=0.;
+            if(collapse && det<-.05){
+                auto in_tet=[&](int idx){return idx==k[0]||idx==k[1]||idx==k[2]||idx==k[3];};
+                for(auto& link:links_)if(!link.broken && link.part==t.part && in_tet(link.a) && in_tet(link.b))
+                    fracture(link);
+            }
+            continue;
+        }
+        const double residual=det-1.;
+        if(std::abs(residual)<.0001 && t.lambda==0.)continue;
         const auto g2=w.cross(u)/t.rest,g3=u.cross(v)/t.rest,g0=-(g1+g2+g3);
         const double weighted=a.inv_mass*g0.squared()+b.inv_mass*g1.squared()+c.inv_mass*g2.squared()+d.inv_mass*g3.squared();
         const double compliance=inv_h2*t.compliance/std::max(.018,(1.-p.fatigue)*(1.-.81*p.fire));

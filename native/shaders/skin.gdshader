@@ -62,11 +62,16 @@ vec3 lattice(vec3 p,int id) {
     int j=clamp(int(k),0,4);
     float ratio=k-float(j);
     vec3 shift=vec3(0.);
+    float wsum=0.;
     for(int i=0;i<8;i++){
+        float live=texelFetch(skeleton,ivec2(28+4*j+i,id),0).w;
+        if(live<=0.001)continue;
+        float w=((i&1)!=0?uvw.y:1.-uvw.y)*((i&2)!=0?uvw.z:1.-uvw.z)*((i&4)!=0?ratio:1.-ratio);
         vec3 dp=texelFetch(skeleton,ivec2(3+4*j+i,id),0).xyz;
-        shift+=dp*((i&1)!=0?uvw.y:1.-uvw.y)*((i&2)!=0?uvw.z:1.-uvw.z)*((i&4)!=0?ratio:1.-ratio);
+        shift+=dp*w;
+        wsum+=w;
     }
-    return shift;
+    return wsum>0.0001 ? shift/wsum : vec3(0.);
 }
 
 vec3 airframe(vec3 p,int id){

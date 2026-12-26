@@ -67,7 +67,7 @@ export class Freedom {
     loft(forward,p.darkMetal,ribs.slice(0,5),52,arc,[0,0,0],limits);
     const fore=loft(forward,p.body,ribs.slice(4,33),52,arc,[0,0,0],limits);
     const waist=loft(center,p.body,ribs.slice(32,81),52,arc,[0,0,0],limits);
-    for(const skin of [fore,waist])openWell(skin,[[-.241,-.771,-5.385],[.241,.06,-3.788]]);
+    for(const skin of [fore,waist])openWell(skin,[[-.241,-.771,-5.385],[.241,.06,-3.48]]);
     for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.199],[1.803,-.092,1.269]));
     loft(aft,p.body,ribs.slice(80),52,arc,[0,0,0],limits);
     rod(forward,p.chrome,[0,-.202,spec.nose_m],[0,-.202,-7.73],.009,.027,16);
@@ -89,12 +89,12 @@ export class Freedom {
       const vent=sectionPoint(toStation(-5.628),side*1.764);
       for(let j=0;j<6;++j)
         box(forward,p.frame,[vent[0]+side*(.006+.002*j),vent[1],vent[2]+j*.034],[.006,.065,.011],.003).rotation.x=.233;
-      // Air data fairing, paired split doors and two independent airbrakes.
-      const brake=group(center,"airbrake",[side*.457,-.391,-.716]);
-      box(brake,p.belly,[0,0,.299],[.281,.033,.647],.016);
-      box(brake,p.strut,[0,.019,.322],[.228,.014,.546],.004);
-      for(let k=0;k<3;k++)rod(brake,p.steel,[-.121,.024,.14+k*.14],[.121,.024,.14+k*.14],.009);
-      rod(brake,p.darkMetal,[-.143,.009,0],[.143,.009,0],.018);
+      // Air data fairing, paired split doors and two independent belly airbrakes.
+      const brake=group(center,"airbrake",[side*.35,-.475,-.716]);
+      box(brake,p.belly,[0,0,.299],[.24,.028,.63],.014);
+      box(brake,p.strut,[0,.017,.322],[.198,.012,.53],.004);
+      for(let k=0;k<3;k++)rod(brake,p.steel,[-.105,.022,.14+k*.14],[.105,.022,.14+k*.14],.008);
+      rod(brake,p.darkMetal,[-.122,.008,0],[.122,.008,0],.016);
       box(aft,p.frame,[side*.55,-.074,5.231],[.036,.124,.472],.012);
       for(let k=0;k<9;++k)box(aft,p.darkMetal,[side*(.648-k*.001),-.034,3.17+k*.066],[.009,.176,.021],.003);
       const end:V=[side*.39,-.342,4.721];
@@ -132,11 +132,11 @@ export class Freedom {
     const pivot=group(f,"canopy hinge",[0,.54,-1.821]);
     const moving=group(pivot,"canopy frame",[0,-.54,1.821]);
     loft(f,p.glass,glass.slice(0,26),31,arc);
-    loft(moving,p.glass,glass.slice(25),31,arc);
-    for(const [i,k] of [0,24,26,49].entries()){
+    loft(moving,p.glass,glass.slice(26),31,arc);
+    for(const [i,k] of [0,24,27,49].entries()){
       const support=i<2?f:moving;
       hoop(support,p.frame,glass[k],.019,...arc);
-      if(i>0)hoop(support,p.plain,glass[k+1],.021,...arc);
+      if(i>0 && k<49)hoop(support,p.plain,glass[k+1],.021,...arc);
     }
     for(const side of [-1,1]){
       const points:number[]=[],uv:number[]=[],indices:number[]=[];
@@ -207,7 +207,7 @@ export class Freedom {
     const end=sections.at(-1)!;
     hoop(duct,p.darkMetal,end,.012);
     hoop(duct,p.steel,sections.at(-2)!,.008);
-    this.animate.push(jetPipe(unit,p,false,side,[side*.311,-.057,5.348]));
+    this.animate.push(jetPipe(unit,p,false,side,[side*.311,-.057,5.50]));
   }
   surfaces(side:number,i:number){
     const p=this.paint;
@@ -232,7 +232,7 @@ export class Freedom {
         foil(g,mat,rows,side,{front:a,rear:b,pivot:at,uvScale:4.046});
       };
       const skin=foil(carrier,mat,rows,side,{front:.151,rear:hinge-.001,uvScale:4.046});
-      if(!j)openWell(skin,handed(side,[.269,-.82,.199],[1.803,-.093,1.269]));
+      if(!j)openWell(skin,handed(side,[.269,-.82,.199],[1.92,-.093,1.269]),true);
       panel("leading edge",0,.149,.15);
       panel(j?"aileron":"flap",hinge+.001,1.,hinge);
       const structure=group(carrier,"airframe frames");
@@ -256,13 +256,14 @@ export class Freedom {
       const height=section[3]-section[4]*.4-where[1];
       this.animate.push(stores(Math.abs(where[0])<=array[seam][0]?root:tip,p,side,k,where,k===1,height));
     }
-    const pivot:V=[side*.523,-.195,4.425];
+    const pivot:V=[side*.76,-.211,4.425];
+    rod(this.parts[9+i],p.steel,[side*.50,-.198,4.425],[side*.77,-.211,4.425],.038,.036,14);
     const plane=group(this.parts[9+i],"stabilator",pivot);
     plane.userData.axis=[1,-side*.0699,side*.033];
-    const stabilator:Rib[]=[[.478,3.044,5.144,-.192,.133],[.771,3.225,5.106,-.212,.124],
+    const stabilator:Rib[]=[[.76,3.218,5.110,-.211,.122],[.96,3.350,5.086,-.225,.111],
       [1.406,3.644,5.044,-.257,.088],[2.081,4.072,4.984,-.304,.045],[2.159,4.153,4.969,-.309,.031]];
     foil(plane,p.tail,stabilator,side,{pivot,uvScale:2.256});
-    rod(plane,p.frame,[-.193,0,0],[.19,0,0],.043,.043,16);
+    rod(plane,p.frame,[-.02,0,0],[.14,0,0],.038,.038,16);
     const marker=bulb(plane,p.plain,[side*.238,.031,.223],[.054,.039,.211],13);
     marker.rotation.y=.036*side;
   }

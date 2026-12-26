@@ -2,7 +2,7 @@
 
 **基于物理的飞行战斗模拟器** · Physics-based flight combat simulation
 
-[试玩版 2026.12.27.0](docs/2026.12.27.0.md) · [界面改版清单](docs/ui-checklist.md) · [飞行速查](docs/quick-flight.md) · [后续机型与地图](docs/development-log.md) · [结构与水上迫降](docs/structural-flight.md)
+[试玩版 2026.12.27.1](docs/2026.12.27.1.md) · [界面改版清单](docs/ui-checklist.md) · [飞行速查](docs/quick-flight.md) · [后续机型与地图](docs/development-log.md) · [结构与水上迫降](docs/structural-flight.md)
 
 **项目核心是构建一个遵循物理规律的世界。** 发动机怎样运转、机动时能否供油、机体从哪里断裂，都应该从部件的材料、位置、连接和能量交换中自然产生。用实际状态驱动操纵反馈、仪表、图像、声音和回放。 [了解物理模型和验证方式](docs/physical-world.md)。
 
@@ -12,7 +12,7 @@ PhysicalAirCombat 是 GPL-3.0-or-later 原生模拟器项目。物理核心直�
 
 默认机型为 **F-20 Tigershark**，也可驾驶 **MiG-29A**。**F-5A Freedom Fighter** 由 AI 驾驶，保留旧 F-5E 资源供兼容。地景覆盖福建、台湾和台湾海峡，默认起降机场为福州义序，含福州长乐等 15 条跑道。首个城市区域为福州。
 
-已交付的 2026.12.27.0 保留程序名与存档目录 `AirCombat`。后续开发版使用 `PhysicalAirCombat`，首次运行会在新目录缺少对应配置时拷贝旧设置。历史录像和截图保留在原目录。[开发进度](docs/HANDOFF.md) · [机体建模与破坏验收](docs/model-verification.md)。已完成巡航、碰撞和控制的基础回归。机队参数表还包括待建模机型，实际开放的机型以本版说明为准。
+2026.12.27.1 起使用程序名与存档目录 `PhysicalAirCombat`（首次运行会在新目录缺少对应配置时从旧 `AirCombat` 目录拷贝设置，历史录像和截图保留在原目录）。旧包 `out/2026.12.27.0/AirCombat.exe` 保留未覆盖。[开发进度](docs/HANDOFF.md) · [机体建模与破坏验收](docs/model-verification.md)。已完成巡航、碰撞和控制的基础回归。机队参数表还包括待建模机型，实际开放的机型以本版说明为准。
 
 | 座舱 | 逐挂点配置 |
 | --- | --- |

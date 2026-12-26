@@ -65,17 +65,20 @@ export function canopy(parent:T.Group,paint:Paints,eye:V):Animate {
   };
   const wind=loft(parent,clear,smoothLoft(arcs.slice(0,6),4),42,arc);
   wind.renderOrder=5;
-  const canopy=loft(frame,clear,smoothLoft(arcs.slice(5),4),48,arc);
+  // Start the moving canopy slightly aft of the fixed windshield seal so
+  // the hinge never clips the forward bow during opening/closing.
+  const aftArcs=arcs.slice(5).map((r,i)=>i===0?[r[0]+.018,r[1],r[2],r[3],r[4],r[5]] as Station:r);
+  const canopy=loft(frame,clear,smoothLoft(aftArcs,4),48,arc);
   canopy.renderOrder=6;
   const rim=mig?paint.plain:paint.strut;
   const seal=color("#1a1d1e",.89,.05);
   // Double perimeter seals. The front frame remains on the fuselage when opened.
-  for(const [anchor,index,extent] of [[parent,5,.068],[frame,end,.052]] as const) {
+  for(const [anchor,index,frontExt,backExt] of [[parent,5,.068,.006],[frame,end,.048,.052]] as const) {
     const row=arcs[index];
     const [z,w,b,t]=row;
     const cover:Station[]=[
-      [z-extent,w,b,t],[z-extent+.009,w+.008,b-.008,t+.008],
-      [z+extent-.012,w+.009,b-.009,t+.009],[z+extent,w,b,t],
+      [z-frontExt,w,b,t],[z-frontExt+.009,w+.008,b-.008,t+.008],
+      [z+backExt-.004,w+.009,b-.009,t+.009],[z+backExt,w,b,t],
     ];
     loft(anchor,rim,cover,40,arc);
     hoop(anchor,seal,cover[0],.011,...arc);

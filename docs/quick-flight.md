@@ -1,12 +1,12 @@
 # PhysicalAirCombat 飞行速查
 
-基于物理的飞行战斗模拟器 · 2026.12.27.0
+基于物理的飞行战斗模拟器 · 2026.12.27.1
 
-在 Windows 解压完整目录，运行 AirCombat.exe。请将 AirCombat.pck、aircombat.dll 和 data 文件夹保留在程序旁。Linux 使用 AirCombat.x86_64。macOS 版本包含 Intel 和 Apple Silicon 架构。开发构建未使用商业发行签名。
+在 Windows 解压完整目录，运行 `PhysicalAirCombat.exe`。请将 `PhysicalAirCombat.pck`、`aircombat.dll` 和 `data` 文件夹保留在程序旁。Linux 使用 `PhysicalAirCombat.x86_64`。macOS 版本包含 Intel 和 Apple Silicon 架构。开发构建未使用商业发行签名。
 
-## 开发分支差异
+## 当前版本说明
 
-下一版主程序为 PhysicalAirCombat。原有试玩包名称保持不变。新程序使用独立用户目录，原来的录像仍在旧目录。Ctrl、Shift、Alt 只作修饰键，Page Up / Down、Z / X 和数字键盘加减可操作油门。暂停页按航图、部件、天气、战斗、模拟排列。标记中若开启“其他飞机仅显示传感器航迹”，未探测飞机会被筛掉，检查敌友、距离和视角选项。
+主程序已更名为 `PhysicalAirCombat`，使用独立用户目录（首次运行会自动从旧 `AirCombat` 目录补拷 `display.ini`、`controls.cfg`、`loadouts.cfg`、`sorties.ini`，历史录像和截图留在原目录）。Ctrl、Shift、Alt 只作修饰键，Page Up / Down、Z / X 和数字键盘加减可操作油门。暂停页按航图、部件、天气、战斗、模拟排列。设置支持直达具体开关的模糊搜索；断电时仍保留飞行员已目视捕获的航迹，标记中若开启“其他飞机仅显示传感器或目视航迹”，视野外或超距目标会被筛掉。
 
 配置与组件支持机库、停机位、天空、蓝图。检查机腹选后两项。手册目录可查操作、机体、挂载与地图，配置关键词在设置内查找。
 
@@ -15,7 +15,7 @@
 - 选择编队飞行即可看到新的 F-5A 僚机。组件列表右侧的 AI 标签表示只可观察。手册中可打开导弹图鉴，旋转或缩放展品。
 - 设置 → 外观选择四种深浅色策略和八种主题色。设置 → 机体与机组调整健康度、已飞小时、随机机况、可靠性、过载耐受及独立环境时钟。机体寿命跟随机型，只读。
 - Esc → 机体默认看整机，点选部件后再查看机构。Esc → 模拟 → 回放可暂停、逐步及变速，Esc 退出回放后原架次仍暂停。
-- 开发版按物理步记录本机结果，Windows 文件夹为 `%APPDATA%\Godot\app_userdata\AirCombat\dumps`。每个架次生成 .acr 与 .jsonl。完整记录占用较大，保留须复现的文件，按需整理旧记录。可用 `AirCombat.exe -- --replay="完整路径.acr"` 直接打开本机生成的记录。
+- 开发版按物理步记录本机结果，Windows 文件夹为 `%APPDATA%\Godot\app_userdata\PhysicalAirCombat\dumps`。每个架次生成 .acr 与 .jsonl。完整记录占用较大，保留须复现的文件，按需整理旧记录。可用 `PhysicalAirCombat.exe -- --replay="完整路径.acr"` 直接打开本机生成的记录。
 - 机体与设备使用降阶物理模型。颜色、故障率、逃生过程、光学和热量演示为游戏近似，不用于实际操作。
 
 ## 第一次飞行

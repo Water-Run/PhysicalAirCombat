@@ -221,12 +221,71 @@ void ground(Terrain& atlas){
         }
     }
 }
+void damaged_aero_and_visual_power(Terrain& atlas){
+    // Real flight integration: mirrored wing damage must induce opposite roll/yaw.
+    std::array<double,3> roll{};
+    for(int mode:{0,1,2}){
+        Mission m;m.aircraft="F-20";m.scenario=Scenario::free;m.loadout=3;m.weather=Weather::clear;m.assist=false;
+        World w("data/fdm",atlas,m);
+        if(mode>0)w.fault(0,mode==1?WingL:WingR,1.25);
+        w.advance(120);
+        roll[mode]=w.at(0).flight.roll_deg;
+        std::cout<<"aero integration mode "<<mode<<" roll "<<roll[mode]<<" intact "
+                 <<w.at(0).structure.wing_integrity()[0]<<'/'<<w.at(0).structure.wing_integrity()[1]<<'\n';
+    }
+    check(std::abs(roll[0])<3.5,"intact aircraft rolled excessively at zero stick");
+    check(roll[1]<roll[0]-.8 && roll[2]>roll[0]+.8,"damaged flight integration did not diverge symmetrically");
+
+    // Pre-water-entry snapshot (476 km/h, -5.89 m/s sink) logging impulses and ingestion.
+    {
+        Mission m;m.aircraft="MiG-29A";m.loadout=3;m.weather=Weather::clear;
+        World w("data/fdm",atlas,m);
+        w.slots.clear();
+        Start s;s.aircraft="MiG-29A";s.latitude_deg=24.;s.longitude_deg=120.;
+        s.altitude_m=1.0;s.heading_deg=0.;s.tas_mps=132.27;s.climb_mps=-5.89;
+        s.roll_deg=-.56;s.pitch_deg=6.56;s.fuel=.05;s.starting_power=.056;
+        w.slots.push_back(std::make_unique<AircraftSlot>(0,0,Control::pilot,"data/fdm",s,m));
+        auto& a=w.at(0);
+        const double v0=a.flight.tas_mps,sink0=a.flight.climb_mps;
+        for(int k=0;k<120 && a.end!=End::shattered;++k)w.advance(1);
+        std::cout<<"water snapshot dv_tas "<<(a.flight.tas_mps-v0)<<" sink "<<sink0<<"->"<<a.flight.climb_mps
+                 <<" wet "<<a.water.wet_time<<" peak_pa "<<a.water.peak_pa<<" flood "<<a.water.flooded
+                 <<" ingest "<<a.water.ingestion[0]<<'/'<<a.water.ingestion[1]<<" health "<<a.structure.integrity()<<'\n';
+        check(a.water.wet_time>0. && a.water.peak_pa>1.e4 && a.water.crush_work>0. && a.water.flooded>0.,
+              "pre-water snapshot did not register hydro impulse/flooding");
+        check(!a.task.landed,"pre-water snapshot awarded a runway landing");
+    }
+
+    // Visual sighting survives electrical power loss (U266).
+    {
+        Mission m;m.aircraft="MiG-29A";m.opponent="MiG-29A";m.scenario=Scenario::duel;
+        m.loadout=3;m.weather=Weather::clear;
+        World w("data/fdm",atlas,m);
+        const auto p0=w.at(0).geo();
+        auto& target=w.at(1);
+        const auto placed=Vec{0.,0.,-2500.}.added_to(p0);
+        target.flight.latitude_deg=placed.lat;target.flight.longitude_deg=placed.lon;
+        target.flight.altitude_m=p0.alt;target.flight.heading_deg=0.;
+        w.at(0).flight.heading_deg=0.;
+        w.command(0,"engine1",0.);
+        w.command(0,"engine2",0.);
+        w.command(0,"power",0.);
+        // Let the engine-driven generator spool down before verifying visual track persistence.
+        w.advance(360);
+        auto& v=w.at(0).avionics;
+        std::cout<<"u266 unpowered powered="<<w.at(0).systems.state().powered
+                 <<" radar="<<v.radar<<" contacts="<<v.contacts.size()<<'\n';
+        check(!w.at(0).systems.state().powered && !v.radar,"power switch failed to turn off bus");
+        check(!v.contacts.empty() && v.contacts[0].visual && v.contacts[0].signal==0.,
+              "electrical loss wiped out pilot visual sighting");
+    }
+}
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int fail=0;
-    for(auto fun:{fracture,midair,ground,water,scenery})try{fun(t);}
+    for(auto fun:{fracture,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;
 }

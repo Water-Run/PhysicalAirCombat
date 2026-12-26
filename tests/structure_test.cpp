@@ -87,6 +87,66 @@ void exercise(const char* id) {
     gearFault.hit(NoseGear,{gearFault.part(NoseGear).center,{0,1,0},1.91});
     for(int k=0;k<32;k++)gearFault.update(cruise(),sys,flex);
     test(gearFault.effects().gear_fault && gearFault.effects().aero.roll==1.,"gear isolated");
+
+    // Verify mirrored aerodynamic coupling from identical left/right damage.
+    Structure dmgL(spec),dmgR(spec);
+    Actuators actL{},actR{};
+    dmgL.hit(WingL,{dmgL.part(WingL).center,{0.,1.,0.},.95});
+    dmgR.hit(WingR,{dmgR.part(WingR).center,{0.,1.,0.},.95});
+    for(int k=0;k<20;++k){dmgL.update(state,sys,flex);dmgR.update(state,sys,flex);}
+    dmgL.aerodynamics(state,sys,flex,actL,0.,0.);
+    dmgR.aerodynamics(state,sys,flex,actR,0.,0.);
+    test(actL.aero.roll_bias<0. && actR.aero.roll_bias>0.,"damaged aero roll sign");
+    test(std::abs(actL.aero.roll_bias+actR.aero.roll_bias)<.02,"damaged aero mirror mismatch");
+    test(std::abs(actL.aero.yaw_bias+actR.aero.yaw_bias)<.02,"damaged yaw mirror mismatch");
+
+    // Verify isolated/damaged non-wing nodes do not explode strain or skin field.
+    Structure noseHit(spec);
+    const Vec noseAt=noseHit.part(Nose).center;
+    noseHit.crush(Nose,noseAt,{0.,15000.,-9000.},.65,noseHit.part(Nose).mass*900.);
+    for(int k=0;k<48;++k)noseHit.update(state,sys,flex);
+    std::vector<float> tex(Structure::surface_width*Structure::surface_height*4);
+    noseHit.field(tex.data(),state);
+    for(int id:{Nose,Tail,MotorL,StabL}){
+        const auto& member=noseHit.part(id);
+        if(!member.active || member.detached)continue;
+        test(std::isfinite(noseHit.max_strain(id)) && noseHit.max_strain(id)<1.5,"tetrahedral volume exploded");
+        const auto shifted=noseHit.material_point(id,member.center)-member.center;
+        test(shifted.finite() && shifted.length()<std::max(1.,member.half.length()),"material drift exceeded bounds");
+        for(int j=0;j<24;++j){
+            const float* disp=tex.data()+(id*Structure::surface_width+3+j)*4;
+            const float* cont=tex.data()+(id*Structure::surface_width+28+j)*4;
+            if(cont[3]<=0.f)test(disp[0]==0.f && disp[1]==0.f && disp[2]==0.f,"disconnected node leaked into skin field");
+        }
+    }
+
+    // Verify bending rupture inboard of a pylon severs the unsupported rack (U250).
+    Structure rackCut(spec);
+    rackCut.station(2,120.);
+    const auto& rack=rackCut.part(Pylon2);
+    if(rack.active){
+        const int carrier=rack.parent;
+        const auto& bay=rackCut.part(carrier);
+        const Vec cutPt=Vec{bay.center.x*.5+rack.center.x*.5,bay.center.y,bay.center.z};
+        rackCut.crush(carrier,cutPt,{0.,8000.,0.},.95,bay.mass*2800.);
+        for(int k=0;k<12;++k)rackCut.update(state,sys,flex);
+        if(bay.detached || rackCut.wing_state(0).area_loss[2]>.5)
+            test(rack.detached,"unsupported pylon survived severed wing section");
+    }
+
+    // High-G overload calibration (U265): design strength must not grow with fuel load.
+    // 1.0x rated stays intact; 1.08x tolerates a brief spike; 1.6x ultimate load ruptures rapidly regardless of mass.
+    FlightState heavy=state;heavy.mass_kg=spec.dry_mass+spec.fuel_capacity_kg;
+    Structure capFresh(spec),capHeavy(spec),capSpike(spec);
+    ElasticState spike{};
+    const double nominal=(spec.dry_mass+.75*spec.fuel_capacity_kg)*9.80665*spec.limit_g*spec.span_m*.074;
+    spike.wing[0].root_moment_nm=spike.wing[1].root_moment_nm=1.08*nominal;
+    for(int k=0;k<6;++k)capSpike.update(state,sys,spike);
+    test(!capSpike.part(RootL).detached,"brief 1.08x transient sheared intact wing root");
+    spike.wing[0].root_moment_nm=spike.wing[1].root_moment_nm=1.6*nominal;
+    for(int k=0;k<12;++k){capFresh.update(state,sys,spike);capHeavy.update(heavy,sys,spike);}
+    test(capFresh.part(RootL).detached && capHeavy.part(RootL).detached,
+         "ultimate 1.6x wing root moment did not separate consistently across masses");
 }
 }
 int main() {

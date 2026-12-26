@@ -123,12 +123,14 @@ void Structure::frame_rails(int side,const ElasticState& response,double sweep) 
             const auto& part=parts_[id];
             if(part.detached){value.skin=value.hinge=0.;return value;}
             const auto& paths=continuity_[id];
-            auto d=[&](int n){
-                const auto& node=nodes_[begin_[id]+4*k+n];
-                return node.pos-node.base;
-            };
             const auto turn=[&](Vec p,int index){
-                const auto residual=(d(index)+d(index+1))*.5;
+                const auto& n0=nodes_[begin_[id]+4*k+index];
+                const auto& n1=nodes_[begin_[id]+4*k+index+1];
+                Vec residual{};
+                int live=0;
+                if(n0.connected){residual+=n0.pos-n0.base;++live;}
+                if(n1.connected){residual+=n1.pos-n1.base;++live;}
+                if(live)residual=residual/double(live);
                 const double arm=p.z-(rib.leading+.383*rib.chord());
                 auto point=p+residual+Vec{0.,rise-arm*std::sin(angle),arm*(std::cos(angle)-1.)};
                 const auto r=point-pivot;
@@ -480,6 +482,21 @@ void Structure::prune_span(int side){
             if(!connected){fracture(c);break;}
         }
     }
+    // A bending rupture can sever the wing inboard of an intact rack;
+    // release any pylon whose supporting bay or lugs no longer exist.
+    for(int rack=side;rack<max_stations;rack+=2){
+        const int id=Pylon0+rack;
+        if(!parts_[id].active || parts_[id].detached)continue;
+        const Vec center=spec_.stations[rack];
+        const double r=index_at(plan,std::abs(center.x));
+        const int k=std::clamp(int(5.*r),0,span_cells-1);
+        int holes=0;
+        for(int j=0;j<depth_cells;++j)holes+=w.hole(k,j);
+        const auto rib=plan.at(std::abs(center.x));
+        const auto seat=std::clamp(int((center.z-rib.leading)/rib.chord()*depth_cells),1,depth_cells-2);
+        const bool cut_lugs=w.hole(k,seat-1)&&w.hole(k,seat)&&w.hole(k,seat+1);
+        if(holes>=8||cut_lugs)for(auto& c:links_)if(c.joint && c.part==id)fracture(c);
+    }
 }
 
 void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,int interval,int panel){
@@ -496,6 +513,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
         if(part<0 || part>=part_count || !point.finite() || !impulse.finite() ||
            radius<=0. || !std::isfinite(radius))throw std::invalid_argument("Invalid crush");
         const double spent=work<12. || parts_[part].detached?0.:crush_solid(part,point,radius,work);
+        connectivity();
         transmit(part,point,impulse*std::sqrt(saturate(1.-spent/std::max(.01,work))),radius);
         return;
     }
@@ -599,20 +617,6 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
             if(harm>.99 && (wing.area_loss[row/5]>.64 || (u-v).length()<span*.24))fracture(c);
         }
         prune_span(side);
-        // A narrow cut is also allowed to sever only the lugs above it.
-        for(int rack=side;rack<max_stations;rack+=2){
-            const int id=Pylon0+rack;
-            if(!parts_[id].active || parts_[id].detached)continue;
-            const Vec center=spec_.stations[rack];
-            const double r=index_at(plan,std::abs(center.x));
-            const int k=std::clamp(int(5.*r),0,span_cells-1);
-            int holes=0;
-            for(int j=0;j<depth_cells;++j)holes+=wing.hole(k,j);
-            const auto rib=plan.at(std::abs(center.x));
-            const auto seat=std::clamp(int((center.z-rib.leading)/rib.chord()*depth_cells),1,depth_cells-2);
-            const bool cut_lugs=wing.hole(k,seat-1)&&wing.hole(k,seat)&&wing.hole(k,seat+1);
-            if(holes>=8||cut_lugs)for(auto& c:links_)if(c.joint && c.part==id)fracture(c);
-        }
     }
     // The beam network receives the remaining differential impulse. Energy
     // already expended crushing a panel is not spent again by the lattice.

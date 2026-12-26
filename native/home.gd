@@ -101,25 +101,31 @@ func _physics_options(x:float,w:float)->void:
     var cell:=(w-14.)*.5
     var b:=x+cell+14.
     _field_title("飞行员过载耐受",x,199.,cell)
+    _focus_mark("pilotTolerance",x,199.,cell,79.)
     C.field(page,["标准","85 %","50 %","150 %","250 %","无限"],TOLERANCE.find(config.pilotTolerance),x,229.,cell,49.,
         func(i):_value("pilotTolerance",TOLERANCE[i]))
     _field_title("键鼠飞行辅助",b,199.,cell)
+    _focus_mark("assistLevel",b,199.,cell,79.)
     C.field(page,HELP_NAMES,int(config.assistLevel),b,229.,cell,49.,func(i):_value("assistLevel",i))
     C.label(page,"过载耐受影响机组意识。无限耐受时机体仍承受实际载荷。",x,290.,w,35.,16,C.MUTED)
     C.divider(page,x,344.,w)
     C.label(page,"机体初始状态",x,360.,w,42.,22,C.INK,1)
     var spec:Dictionary=charts[config.aircraft].get("service",{})
     var automatic:bool=config.wearMode>0
+    _focus_mark("wearMode",b,358.,cell,44.)
     C.field(page,["手动指定","随机状态","随机 · 临近退役"],config.wearMode,b,358.,cell,44.,
         func(i):_value("wearMode",i);redraw_page())
     _field_title("初始健康度",x,423.,cell)
     _field_title("部件可靠性",b,423.,cell)
+    _focus_mark("initialHealth",x,423.,cell,76.)
+    _focus_mark("reliability",b,423.,cell,76.)
     if automatic:C.label(page,"按使用情况抽取",x,453.,cell,46.,17,C.PALE)
     else:_numeric("initialHealth",x,453.,cell,1.,100.,"%",100.)
     C.field(page,["绝对可靠","真实","游戏性","极不可靠"],config.reliability,b,453.,cell,46.,
         func(i):_value("reliability",i))
     _field_title("已飞小时",x,525.,cell)
     _field_title("设计寿命  ·  "+config.aircraft,b,525.,cell)
+    _focus_mark("lifeHours",x,525.,cell,76.)
     if automatic:C.label(page,"随机 · 临近退役" if config.wearMode==2 else "随机 · 全寿命区间",x,555.,cell,46.,17,C.PALE)
     else:_numeric("lifeHours",x,555.,cell,0.,300000.,"h")
     var duration:="暂缺" if spec.is_empty() else "%d h   ·   %s"%[int(spec.hours),"估算" if spec.get("estimated",true) else "机型资料"]
@@ -127,6 +133,7 @@ func _physics_options(x:float,w:float)->void:
     C.label(page,"寿命影响疲劳和剩余强度。绝对可靠仅关闭随机故障。",x,613.,w,36.,16,C.MUTED)
     C.divider(page,x,670.,w)
     _field_title("环境时间速率",x,694.,cell)
+    _focus_mark("environmentRate",x,694.,cell,78.)
     C.field(page,["静止","0.5 ×","现实 · 1 ×","3 ×","10 ×","60 ×","200 ×"],
         CLOCK_SPEED.find(config.environmentRate),x,724.,cell,48.,func(i):_value("environmentRate",CLOCK_SPEED[i]))
     C.label(page,"日照与气温随环境时间变化",b,725.,cell,44.,16,C.MUTED)
@@ -285,6 +292,7 @@ func _field_title(value:String,x:float,y:float,w:float) -> void:
 func _settings_line(label_:String,key:String,y:float,media:=false)->void:
     var x:=60. if media else side+34.
     var edge:=side-60. if media else size.x-32.
+    _focus_mark(key,x,y,edge-x,51.)
     C.label(page,label_,x,y,edge-x-122.,51,18)
     var enabled:=bool(preferences[key])
     var switch:=C.button(page,"已启用" if enabled else "关闭",edge-118.,y+6,118.,39.,
@@ -372,14 +380,76 @@ const PREFS:=[
     ["media","设备","画面与声音","视场角 画质 分辨率 渲染比例 TAA 体积云 抗锯齿 操纵轴 振动 触屏 陀螺仪 音量 音乐 音效 提示音 声场 FOV audio"],
     ["inputs","设备","外设与按键","键盘 鼠标 摇杆 手柄 油门 校准 组合键 键位 绑定 controls HOTAS"],
     ["physics","飞行","机体与机组","过载 耐受 无限 健康 寿命 飞行员 可靠性 时间速率 辅助 随机 故障 疲劳 环境 初始状态 physics"]]
+const SETTING_ITEMS:=[
+    ["view:view","界面","视角与界面 · 进入飞行时的镜头","F1 F2 F3 默认镜头 视角 camera view"],
+    ["view:units","界面","视角与界面 · 飞行信息条单位","公制 英制 跟随机型 unit"],
+    ["view:all_vision","界面","视角与界面 · 红视和黑视","黑视 红视 第一人称 全部视角 blackout redout"],
+    ["view:view_strip","界面","视角与界面 · 底部飞行信息条","信息条 HUD strip Ctrl+Shift+I"],
+    ["view:observe_objects","界面","视角与界面 · 观察离架挂载","离架 导弹 观察主体 observer"],
+    ["view:observe_attached","界面","视角与界面 · 观察挂架上的挂载","挂架 观察主体"],
+    ["view:observe_fragments","界面","视角与界面 · 观察残件","残片 碎片 残骸"],
+    ["view:photo","界面","视角与界面 · 摄影模式启动","摄影 Shift+P 巡游"],
+    ["view:naming","界面","视角与界面 · 机型与挂载代号","北约 华约 中国 代号 别名 NATO"],
+    ["view:external_cabin","界面","视角与界面 · 机外视角的舱内反馈声","真实 座舱 开关声 听音"],
+    ["view:scene_location","界面","视角与界面 · 主页预览位置","预览 福州 机场 地点"],
+    ["appearance:palette","界面","外观 · 深浅色策略","系统 日出日落 浅色 深色 theme palette"],
+    ["appearance:accent","界面","外观 · 主题色","IBM 蓝 颜色 皮肤 accent color"],
+    ["labels/0:labels","界面","标记与信息 · 画面内标记","标签 标记 开关 marker labels"],
+    ["labels/1:edges","界面","标记与信息 · 画面外方向提示","屏外 箭头 态势 edges"],
+    ["labels/0:label_filter","界面","标记与信息 · 对象范围","所有阵营 仅其他阵营 仅己方 敌我"],
+    ["labels/0:label_view","界面","标记与信息 · 显示视角","全部 仅座舱 仅机外"],
+    ["labels/0:label_distance","界面","标记与信息 · 显示距离上限","距离 1 km 5 km 10 km 50 km"],
+    ["labels/0:only_tracks","界面","标记与信息 · 其他飞机仅显示传感器航迹","航迹 雷达 目视 过滤 看不见 缺失 tracks only_tracks"],
+    ["labels/0:label_objects","界面","标记与信息 · 显示离架挂载","导弹 离架"],
+    ["labels/0:own_marker","界面","标记与信息 · 显示本机标记","本机 own marker"],
+    ["labels/1:edge_detail","界面","标记与信息 · 方向箭头旁的信息","箭头 细节"],
+    ["labels/0:marker_fields","界面","标记与信息 · 标记内容","机型 距离 高度 速度"],
+    ["labels/2:feedback","界面","标记与信息 · 命中与损伤提示","命中 受损 提示 feedback"],
+    ["labels/2:feedback_level","界面","标记与信息 · 提示内容级别","简洁 部件 完整度"],
+    ["labels/2:feedback_condition","界面","标记与信息 · 推送条件","本机受损 命中 严重故障"],
+    ["labels/2:feedback_position","界面","标记与信息 · 显示位置","顶部居中 左上 右上 底部居中"],
+    ["labels/2:feedback_life","界面","标记与信息 · 停留时间","2秒 4秒 6秒 10秒"],
+    ["labels/2:strip_fields","界面","标记与信息 · 底部信息条内容","表速 真空速 马赫 海拔 迎角 过载 燃油"],
+    ["media:quality","设备","画面与声音 · 画面质量","移动端 性能 高画质 精细体积云 quality"],
+    ["media:resolution","设备","画面与声音 · 三维渲染比例","分辨率 缩放 67 80 90 100 115"],
+    ["media:taa","设备","画面与声音 · 时间抗锯齿","TAA 模糊 抗锯齿"],
+    ["media:axes","设备","画面与声音 · 显示操纵轴","操纵轴 Alt+X axes"],
+    ["media:head_motion","设备","画面与声音 · 座舱振动与过载位移","振动 晃动 过载位移"],
+    ["media:gyro","设备","画面与声音 · 陀螺仪操纵","陀螺仪 倾斜"],
+    ["media:touch","设备","画面与声音 · 触屏控制面板","触屏 虚拟按键"],
+    ["media:fov","设备","画面与声音 · 座舱垂直视场角","FOV 视场角 52 58 64 70 78"],
+    ["media:volume","设备","画面与声音 · 模拟声场音量","音量 静音 volume"],
+    ["media:bgm","设备","画面与声音 · 主题音乐","音乐 bgm"],
+    ["media:ui_gain","设备","画面与声音 · 界面提示音","提示音 UI音效"],
+    ["physics:pilotTolerance","飞行","机体与机组 · 飞行员过载耐受","G力 过载 无限 耐受 昏迷 tolerance"],
+    ["physics:assistLevel","飞行","机体与机组 · 键鼠飞行辅助","直接操纵 增稳 过载保护 assist"],
+    ["physics:wearMode","飞行","机体与机组 · 机体初始状态","手动 随机 临近退役 wear"],
+    ["physics:initialHealth","飞行","机体与机组 · 初始健康度","健康度 完好"],
+    ["physics:reliability","飞行","机体与机组 · 部件可靠性","绝对可靠 真实 游戏性 极不可靠 故障"],
+    ["physics:lifeHours","飞行","机体与机组 · 已飞小时与设计寿命","寿命 疲劳 小时 service life"],
+    ["physics:environmentRate","飞行","机体与机组 · 环境时间速率","静止 0.5 现实 3 10 60 200 时间 倍率"]]
 var media_open:=false
+var focused_setting:=""
 var searches:={3:"",4:""}
 var entry:="start"
 var atlas_image:Texture2D
 var shelf:DIR
 
-func _directory(rows:Array,selection:String)->void:
+func _focus_mark(target:String,x:float,y:float,w:float,h:float)->void:
+    if focused_setting.is_empty() or focused_setting!=target:return
+    var mark:=Panel.new()
+    mark.mouse_filter=MOUSE_FILTER_IGNORE
+    var box:=StyleBoxFlat.new()
+    box.bg_color=Color(C.BLUE,.09)
+    box.border_color=C.BLUE.lightened(.35)
+    box.set_border_width_all(2)
+    box.set_corner_radius_all(3)
+    mark.add_theme_stylebox_override("panel",box)
+    C.place(page,mark,x-4.,y-4.,w+8.,h+8.)
+
+func _directory(rows:Array,selection:String,deep:Array=[])->void:
     shelf=DIR.new()
+    shelf.deep_rows=deep
     C.place(page,shelf,side,64.,width_,size.y-140.)
     shelf.query_changed.connect(func(v):searches[section]=v)
     shelf.picked.connect(_pick_entry)
@@ -389,26 +459,36 @@ func _directory(rows:Array,selection:String)->void:
 
 func _pick_entry(key:String)->void:
     if section==3:
-        if key=="inputs":configure_inputs.emit();return
-        if key=="labels":_navigate(7);return
-        flight_options=key=="physics"
-        appearance_open=key=="appearance"
-        media_open=key=="media"
+        var group:=key
+        focused_setting=""
+        if key.contains(":"):
+            group=key.get_slice(":",0)
+            focused_setting=key.get_slice(":",1)
+        if group=="inputs":configure_inputs.emit();return
+        if group.begins_with("labels"):
+            label_page=int(group.get_slice("/",1)) if group.contains("/") else 0
+            _navigate(7)
+            return
+        flight_options=group=="physics"
+        appearance_open=group=="appearance"
+        media_open=group=="media"
     elif section==4:
         entry=key
     redraw_page()
 
 func _settings()->void:
-    _directory(PREFS,"appearance" if appearance_open else "physics" if flight_options else "media" if media_open else "view")
+    _directory(PREFS,"appearance" if appearance_open else "physics" if flight_options else "media" if media_open else "view",SETTING_ITEMS)
 
 func _media()->void:
     var x:=60.
     var w:=side-120.
     _title("画面与声音",x,93.,w)
     _field_title("画面质量",x,162.,w)
+    _focus_mark("quality",x,162.,w,80.)
     C.field(page,["移动端","性能","高画质","精细体积云"],int(preferences.quality),x,194.,w,48.,
         func(i):preferences.quality=i;settings_changed.emit())
     _field_title("三维渲染比例",x,265,w)
+    _focus_mark("resolution",x,265.,w,79.)
     C.field(page,["67 %","80 %","90 %","100 %","115 %"],[.67,.8,.9,1.,1.15].find(float(preferences.resolution)),x,296,w,48,
         func(i):preferences.resolution=[.67,.8,.9,1.,1.15][i];settings_changed.emit())
     _settings_line("时间抗锯齿","taa",365.,true)
@@ -418,12 +498,16 @@ func _media()->void:
     _settings_line("触屏控制面板","touch",577.,true)
     _field_title("座舱垂直视场角",x,652,w*.472)
     _field_title("模拟声场",x+w*.52,652,w*.48)
+    _focus_mark("fov",x,652.,w*.48,79.)
+    _focus_mark("volume",x+w*.52,652.,w*.48,79.)
     C.field(page,["52°","58°","64°","70°","78°"],[52.,58.,64.,70.,78.].find(float(preferences.fov)),
         x,683.,w*.48,48.,func(i):preferences.fov=[52.,58.,64.,70.,78.][i];settings_changed.emit())
     C.field(page,["静音","25 %","50 %","75 %","100 %"],roundi(preferences.volume*4.),
         x+w*.52,683.,w*.48,48.,func(i):preferences.volume=i*.25;settings_changed.emit())
     _field_title("主题音乐",x,739.,w*.48)
     _field_title("界面提示音",x+w*.52,739.,w*.48)
+    _focus_mark("bgm",x,739.,w*.48,71.)
+    _focus_mark("ui_gain",x+w*.52,739.,w*.48,71.)
     for i in 2:
         var what:=str("bgm" if i==0 else "ui_gain")
         C.field(page,["静音","25 %","50 %","75 %","100 %"],roundi(preferences[what]*4.),
@@ -784,11 +868,15 @@ func _view_settings()->void:
     _field_title("进入飞行时的镜头",x,190.,third)
     _field_title("飞行信息条单位",x+third+12.,190.,third)
     _field_title("红视和黑视",x+2.*(third+12.),190.,third)
+    _focus_mark("view",x,190.,third,76.)
+    _focus_mark("units",x+third+12.,190.,third,76.)
+    _focus_mark("all_vision",x+2.*(third+12.),190.,third,76.)
     var names:Array=preload("res://camera.gd").NAMES
     var keys:Array=preload("res://camera.gd").SHORTCUTS
     C.field(page,names,preferences.view,x,220.,third,46.,func(i):preferences.view=i;settings_changed.emit())
     C.field(page,["跟随机型","公制","英制"],preferences.units,x+third+12.,220.,third,46.,func(i):preferences.units=i;settings_changed.emit())
     C.field(page,["仅第一人称","全部视角"],int(preferences.all_vision),x+2.*(third+12.),220.,third,46.,func(i):preferences.all_vision=bool(i);settings_changed.emit())
+    _focus_mark("view_strip",x,306.,width,236.)
     C.label(page,"底部飞行信息条",x,306.,370.,40.,21,C.INK,1)
     var hint:=C.label(page,"Ctrl + Shift + I    当前视角切换",x+width-393.,310.,393.,36.,16,C.MUTED,2)
     hint.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -810,18 +898,22 @@ func _view_settings()->void:
     for i in toggles.size():
         var code:String=toggles[i][0]
         var enabled:bool=preferences[code]
+        _focus_mark(code,x+i*(quarter+6.),615.,quarter,46.)
         C.button(page,toggles[i][1],x+i*(quarter+6.),615.,quarter,46.,func():
             preferences[code]=not preferences[code]
             settings_changed.emit()
             redraw_page(),"selected" if enabled else "default","checkmark" if enabled else "",16)
     _field_title("机型与挂载代号",x,685.,third)
+    _focus_mark("naming",x,685.,third,75.)
     C.field(page,LABELS.OPTIONS,preferences.naming,x,715.,third,45.,func(i):preferences.naming=i;settings_changed.emit())
     _field_title("机外视角的舱内反馈声",x+third+12.,685.,third)
+    _focus_mark("external_cabin",x+third+12.,685.,third,75.)
     C.field(page,["真实","座舱"],int(preferences.external_cabin),x+third+12.,715.,third,45.,
         func(i):preferences.external_cabin=bool(i);settings_changed.emit())
     var sites:=["跟随机场"]
     for place in PLACES:sites.append(place[0])
     _field_title("主页预览位置",x+2.*(third+12.),685.,third)
+    _focus_mark("scene_location",x+2.*(third+12.),685.,third,75.)
     C.field(page,sites,preferences.scene_location,x+2.*(third+12.),715.,third,45.,
         func(i):preferences.scene_location=i;settings_changed.emit())
     C.label(page,"Shift + P    独立摄影      Ctrl + M    航图      Shift + N    电影机位",x,779.,width,38.,16,C.MUTED)
@@ -1109,20 +1201,32 @@ func _labels()->void:
         else:_settings_line("画面外方向提示","edges",233.)
         _field_title("对象范围",x,303.,half)
         _field_title("显示视角",x+half+12.,303.,half)
+        _focus_mark("label_filter",x,303.,half,78.)
+        _focus_mark("label_view",x+half+12.,303.,half,78.)
         C.field(page,["所有阵营","仅其他阵营","仅己方"],preferences.label_filter,x,335.,half,46.,func(i):
             preferences.label_filter=i;settings_changed.emit())
         C.field(page,["全部","仅座舱","仅机外"],preferences.label_view,x+half+12.,335.,half,46.,func(i):
             preferences.label_view=i;settings_changed.emit())
         _field_title("显示距离上限",x,403.,w)
+        _focus_mark("label_distance",x,403.,w,79.)
         C.field(page,["1 km","3 km","5 km","10 km","20 km","50 km"],[1,3,5,10,20,50].find(preferences.label_distance),x,436.,w,46.,
             func(i):preferences.label_distance=[1,3,5,10,20,50][i];settings_changed.emit())
-        _settings_line("其他飞机仅显示传感器航迹","only_tracks",493.)
+        _settings_line("其他飞机仅显示传感器或目视航迹","only_tracks",493.)
         _settings_line("显示离架挂载","label_objects",547.)
         _settings_line("显示本机标记","own_marker",601.)
         if label_page==1:_settings_line("显示方向箭头旁的信息","edge_detail",655.)
         var y:=718. if label_page==1 else 664.
         _field_title("标记内容",x,y,w)
+        _focus_mark("marker_fields",x,y,w,77.)
         _options_row("marker_fields",["机型","距离","高度","速度"],x,y+29.,w,4)
+        var reasons:=PackedStringArray()
+        if preferences.only_tracks:reasons.append("仅航迹（断电仍保留目视）")
+        if int(preferences.label_filter)==1:reasons.append("隐藏己方")
+        elif int(preferences.label_filter)==2:reasons.append("隐藏其他阵营")
+        if int(preferences.label_view)==1:reasons.append("仅座舱显示")
+        elif int(preferences.label_view)==2:reasons.append("仅机外显示")
+        reasons.append("距离 ≤ %d km"%int(preferences.label_distance))
+        C.label(page,"过滤："+"  ·  ".join(reasons),x,796. if label_page==1 else 746.,w,30.,14,C.MUTED)
     else:
         _settings_line("命中与损伤提示","feedback",236.)
         var definitions:=[["提示内容","feedback_level",["简洁","含部件","时间与完整度"]],
@@ -1136,11 +1240,13 @@ func _labels()->void:
             var key:String=definitions[i][1]
             var initial:=int(preferences[key]) if i<3 else [2,4,6,10].find(int(preferences[key]))
             _field_title(definitions[i][0],xx,yy,half)
+            _focus_mark(key,xx,yy,half,70.)
             C.field(page,definitions[i][2],initial,xx,yy+26.,half,44.,func(v):
                 preferences[key]=v if j<3 else [2,4,6,10][v]
                 settings_changed.emit()
                 redraw_page())
         _field_title("底部信息条内容",x,512.,w)
+        _focus_mark("strip_fields",x,512.,w,238.)
         _options_row("strip_fields",["表速","真空速","马赫数","海拔高度","离地高度","升降率","航向","迎角","过载","发动机","燃油"],x,547.,w,3)
         C.label(page,"Ctrl + Shift + I    切换当前视角信息条",x,759.,w,49.,16,C.MUTED)
     primary=C.button(page,"返回设置",side,size.y-76.,width_,76.,_navigate.bind(3),"primary","arrow--left",22)

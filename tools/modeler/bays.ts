@@ -23,7 +23,7 @@ function split(polygon:Vertex[],axis:number,edge:number,dir:number){
   return {inside,outside};
 }
 
-export function openWell(skin:T.Mesh,cut:Cut){
+export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false){
   const [lo,hi]=cut;
   skin.updateMatrix();
   const old=skin.geometry;
@@ -42,6 +42,9 @@ export function openWell(skin:T.Mesh,cut:Cut){
   };
   for(let j=0;j<v.count;j+=3){
     let poly=[vertex(j),vertex(j+1),vertex(j+2)];
+    if(lowerOnly && (poly[0][4]+poly[1][4]+poly[2][4])>0.3){
+      add(poly[0],poly[1],poly[2]);continue;
+    }
     if(lo.some((a,k)=>poly.every(p=>p[k]<=a)||poly.every(p=>p[k]>=hi[k]))){
       add(poly[0],poly[1],poly[2]);continue;
     }

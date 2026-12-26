@@ -210,17 +210,17 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
   const i=side<0?0:1, r=mig?.506:shark?.446:p.id==="F-5A"?.287:.309, depth=mig?.927:shark?.709:p.id==="F-5A"?.618:.644;
   const base=group(parent,"jet pipe",pos);
   const outside=group(base,"variable nozzle");
-  rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.16],r*1.034,r,40,true);
-  rod(base,p.cavity,[0,0,-depth*.19],[0,0,depth*.185],r*.89,r*.835,40,true);
+  rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.155],r*1.034,r,40,true);
+  rod(base,p.cavity,[0,0,-depth*.19],[0,0,depth*.165],r*.89,r*.84,40,true);
   rod(outside,p.cavity,[0,0,depth*.185],[0,0,depth*.969],r*.814,r*.771,40,true);
   outside.userData.extension=depth;
-  for(let j=0;j<5;++j) ring(base,p.darkMetal,[0,0,j*depth*.11],r*(.87-j*.011),.013);
+  for(let j=0;j<5;++j) ring(base,p.darkMetal,[0,0,j*depth*.075-depth*.17],r*(.845-j*.005),.011);
   const count=mig?24:18;
   // Circumferentially interleaved petals and darker inner liner.
   const pt=(a:number,rad:number,z:number):V=>[Math.cos(a)*r*rad,Math.sin(a)*r*rad,z*depth];
   for(let j=0;j<count;++j) {
     const a=tau*j/count, d=tau/count;
-    quad(outside,j%3?p.steel:p.heat,[pt(a,.997,.16),pt(a+d*.956,.997,.16),
+    quad(outside,j%3?p.steel:p.heat,[pt(a,.997,.18),pt(a+d*.956,.997,.18),
       pt(a+d*.88,.923,1),pt(a+d*.07,.923,1)]);
     quad(outside,p.darkMetal,[pt(a,.94,.25),pt(a+d,.94,.25),pt(a+d,.87,1),pt(a,.87,1)]);
     rod(outside,p.darkMetal,pt(a+d*.46,1.008,.34),pt(a+d*.46,.989,.64),.0065,.005,5);

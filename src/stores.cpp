@@ -138,12 +138,14 @@ std::array<double,max_stations> Avionics::suspended()const{
     }
     return result;
 }
-void Avionics::power_down(){
+void Avionics::power_down(bool clear_visual){
     radar=locked=lock_request=trigger=armed=false;
     seeker=Seeker::safe;
     selected=track=-1;
     quality=seek_time=heat_signal=0;
-    contacts.clear();
+    if(clear_visual){contacts.clear();return;}
+    for(auto& c:contacts){c.signal=0.;c.infrared=false;c.heat=0.;c.shared=false;}
+    std::erase_if(contacts,[](const Contact& c){return !c.visual;});
 }
 
 FlightSurface sweep_surface(const Structure& structure,Vec start,Vec end,double pad) {
@@ -173,7 +175,7 @@ FlightSurface sweep_surface(const Structure& structure,Vec start,Vec end,double 
 void World::avionics(AircraftSlot& a) {
     auto& v=a.avionics;
     const bool bus=a.systems.state().powered;
-    if(!bus){v.power_down();return;}
+    if(!bus){v.power_down(false);return;}
     v.scan=std::sin(a.life*2.126)*58.;
     v.gun_heat=std::max(0.,v.gun_heat-fixed_dt*.145);
     v.release_wait=std::max(0.,v.release_wait-fixed_dt);

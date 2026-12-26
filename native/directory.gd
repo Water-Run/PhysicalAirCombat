@@ -6,6 +6,7 @@ const C=preload("res://carbon.gd")
 signal picked(key:String)
 signal query_changed(value:String)
 var entries:Array=[]
+var deep_rows:Array=[]
 var active:=""
 var query:LineEdit
 var scroll:ScrollContainer
@@ -103,7 +104,8 @@ func render()->void:
         list.remove_child(b)
         b.queue_free()
     var filtered:=[]
-    for row in entries:
+    var source:=entries if query.text.strip_edges().is_empty() else (entries+deep_rows)
+    for row in source:
         if group!="全部" and group!=row[1]:continue
         var score_:int=score(row,query.text)
         if score_>=0:filtered.append([score_,row])
@@ -130,4 +132,7 @@ func render()->void:
     count.text="%d 项"%filtered.size() if filtered.size() else "没有匹配项，试试更短的关键词"
     scroll.scroll_vertical=0
     if light:C._light(list)
-    if is_instance_valid(focus) and query.text.is_empty():scroll.ensure_control_visible.call_deferred(focus)
+    if is_instance_valid(focus) and query.text.is_empty():
+        (func():
+            if is_instance_valid(scroll) and is_instance_valid(focus) and scroll.is_ancestor_of(focus):
+                scroll.ensure_control_visible(focus)).call_deferred()

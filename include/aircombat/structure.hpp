@@ -186,6 +186,7 @@ private:
         Vec base, pos, previous, velocity, force;
         int part;
         double mass, inv_mass;
+        bool connected=true;
     };
     struct Link {
         int a,b,part;
@@ -216,7 +217,7 @@ private:
     struct Element { int indices[4]; double rest,compliance,lambda=0.; int part; };
     std::vector<Element> solids_;
     void solid_elements(int id);
-    void volume_projection(double inverse_dt2);
+    void volume_projection(double inverse_dt2,bool collapse=false);
     double crush_solid(int id,Vec hit,double radius,double work);
     void prune_span(int side);
     void count_cycle(Link& link,double signed_ratio);

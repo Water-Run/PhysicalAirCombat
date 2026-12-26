@@ -102,6 +102,16 @@ func run(subject:Node) -> void:
         await grab("hangar",20)
         app.home._navigate(3)
         await grab("settings")
+        app.home.shelf.query.text="黑视"
+        app.home.shelf.render()
+        ensure(app.home.shelf.first=="view:all_vision","deep setting search blackout")
+        app.home._pick_entry(app.home.shelf.first)
+        ensure(app.home.focused_setting=="all_vision","focus setting highlight")
+        app.home.shelf.query.text="航迹"
+        app.home.shelf.render()
+        ensure(app.home.shelf.first=="labels/0:only_tracks","deep setting search tracks")
+        app.home.searches[3]=""
+        app.home.focused_setting=""
         app.home._pick_entry("media")
         await grab("media")
         app.home._pick_entry("view")

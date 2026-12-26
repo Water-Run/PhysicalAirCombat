@@ -90,7 +90,7 @@ struct Avionics {
     void set_loadout(const Mission&, const Airframe&);
     std::array<double,2> weight() const;
     std::array<double,max_stations> suspended() const;
-    void power_down();
+    void power_down(bool clear_visual=true);
 };
 
 struct WeatherSample {

@@ -74,8 +74,10 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
     quad(tail,paint.plain,[[s*.185,-.392,3.146],[s*.205,-.407,4.79],
                            [s*.218,-.702,4.683],[s*.213,-.71,4.46]]);
   if (!shark) {
-    const cut=station(rows,-1.425)[2];
-    rod(base,paint.steel,[0,cut,-1.425],[0,cut-.208,-1.324],.019,.008);
+    // Keep the ventral blade antenna clear of the aft-retracting nose gear bay.
+    const az=mig?-3.68:-1.425;
+    const cut=station(rows,az)[2];
+    rod(base,paint.steel,[0,cut,az],[0,cut-.208,az+.101],.019,.008);
   }
   const z=mig?-3.57:.472, y=mig?1.68:.696;
   box(base,paint.frame,[0,y,z],[.072,.046,.349],.017);
@@ -146,9 +148,9 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     openWell(outer,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]));
   }
   if(mig){
-    openWell(outer,handed(side,[.99,-.727,-1.45],[1.654,.241,.544]));
-    openWell(outer,handed(side,[.797,-.016,-1.35],[1.65,.25,-.221]));
-    openWell(outer,handed(side,[.807,.042,-2.591],[1.354,.35,-1.594]));
+    openWell(outer,handed(side,[.99,-.92,-1.45],[1.654,.241,1.16]));
+    openWell(outer,handed(side,[.885,-.016,-1.35],[1.65,.25,-.221]));
+    openWell(outer,handed(side,[.885,.042,-2.591],[1.354,.35,-1.594]));
     const bay=group(parent,"gear bay");
     box(bay,p.darkMetal,[.993*side,-.344,-.463],[.021,.653,2.016]);
     box(bay,p.frame,[1.185*side,-.672,-.463],[.401,.018,2.034]);
@@ -163,7 +165,7 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
   const throat=mig?1.69:1.271;
   const throatWall=sweep([lip(.014),lip(.119),lip(.48),lip(.767),lip(throat)],
     [.946,.943,.916,.858,.79],p.darkMetal);
-  if(mig)openWell(throatWall,handed(side,[.807,.04,-2.591],[1.354,.35,-1.594]));
+  if(mig)openWell(throatWall,handed(side,[.885,.04,-2.591],[1.354,.35,-1.594]));
   // The duct ends at a recessed compressor. A dark annulus seals the
   // circular blades into the rectangular throat without blocking the lip.
   const end=lip(throat),mid=point(end,0,0);
@@ -188,9 +190,9 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
   }
   animate.push(s=>{hub.rotation.z=side*s.time*s.power[shark?0:i]*87;});
   if(mig) {
-    const lower=group(parent,"intake ramp",[.932*side,.056,-3.486]);
-    box(lower,p.darkMetal,[0,-.035,.396],[.762,.05,.798],.019);
-    for(let k=0;k<9;k++) box(lower,p.black,[(k-4)*.076,-.068,.195],[.005,.014,.315]);
+    const lower=group(parent,"intake ramp",[.932*side,.056,-3.47]);
+    box(lower,p.darkMetal,[0,-.035,.396],[.62,.046,.76],.018);
+    for(let k=0;k<9;k++) box(lower,p.black,[(k-4)*.064,-.066,.195],[.005,.014,.305]);
     animate.push(s=>{lower.rotation.x=.789*(s.gear>.95 && s.power[i]>.39?.96:.084);});
     hoop(parent,p.darkMetal,rows[9],.008);
     hoop(parent,p.steel,rows[10],.01);
@@ -265,32 +267,32 @@ function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
     }
   }
   const deck=mesh(root,surface(pts,uv,index),p.shoulder);
-  openWell(deck,handed(side,[.807,-.11,-2.591],[1.354,.95,-1.594]));
+  openWell(deck,handed(side,[.885,-.11,-2.591],[1.354,.95,-1.594]));
   openWell(deck,handed(side,[.814,-.61,-1.437],[1.958,.149,1.18]));
   const duct=group(root,"upper intake duct");
-  for(const x of [.809,1.352]){
+  for(const x of [.887,1.352]){
     const h=x<1?.568:.359;
     box(duct,p.darkMetal,[side*x,.5*h-.076,-2.092],[.006,h+.052,.995]);
   }
   for(const z of [-2.588,-1.598]){
-    quad(duct,p.darkMetal,[[.807*side,.527,z],[1.353*side,.319,z],[1.353*side,-.094,z],[.807*side,-.094,z]]);
+    quad(duct,p.darkMetal,[[.885*side,.527,z],[1.353*side,.319,z],[1.353*side,-.094,z],[.885*side,-.094,z]]);
   }
-  box(duct,p.cavity,[side*1.081,-.108,-2.092],[.546,.022,.996]);
-  // Hinges sit on the same curved deck as the inboard air doors.
+  box(duct,p.cavity,[side*1.119,-.108,-2.092],[.468,.022,.996]);
+  // Hinges sit on the same curved deck as the inboard air doors, outboard of the fuselage barrel.
   for(let j=0;j<5;j++){
     const z=-2.584+j*.198;
     const [,w,edge,,crown]=station(rows,z);
-    const x=1.081,from=station(body,z)[1]*.60;
+    const x=1.119,from=station(body,z)[1]*.60;
     const u=Math.max(0,(z-le)/(te-le));
     const outer=edge+(z<le?.01:t*(1.49*Math.sqrt(u)-.63*u-1.758*u*u+1.421*u**3-.5075*u**4+.012));
     const y=(x:number)=>lerp(outer,crown,Math.pow((w-x)/(w-from),1.46));
-    const high=y(.81),low=y(1.35);
+    const high=y(.89),low=y(1.35);
     const cradle=group(root,"intake frame",[x*side,.5*(high+low)+.003,z]);
-    cradle.rotation.z=side*Math.atan2(low-high,.54);
+    cradle.rotation.z=side*Math.atan2(low-high,.46);
     const louvre=group(cradle,"louvre",[0,0,.004]);
     louvre.userData.engine=side<0?0:1;
     louvre.userData.slot=j;
-    const width=Math.hypot(.527,high-low);
+    const width=Math.hypot(.448,high-low);
     box(louvre,p.plain,[0,0,.092],[width,.012,.18],.005);
     rod(louvre,p.steel,[-width*.446,-.01,.149],[width*.446,-.01,.149],.004);
     rod(cradle,p.darkMetal,[-width*.51,0,0],[width*.51,0,0],.007,.007,9);
@@ -312,7 +314,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   if(mig)fulcrumShoulder(root,p,side);
   else {
     const filletSkin=foil(root,mat,fillet,side,{uvScale:span});
-    if(shark)openWell(filletSkin,handed(side,[.326,-.81,.087],[1.89,-.14,1.167]));
+    if(shark)openWell(filletSkin,handed(side,[.326,-.81,.087],[1.89,-.14,1.167]),true);
   }
   const plan=plans[p.id];
   const shape=plan.ribs as Rib[], split=plan.division;
@@ -322,9 +324,10 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     const begin=ribs[0], last=ribs[ribs.length-1];
     const mainSkin=foil(g,mat,ribs,side,{front:.116,rear:end,uvScale:span});
     if(shark && g===root){
-      openWell(mainSkin,handed(side,[.326,-.81,.159],[1.205,-.272,1.097]));
+      // Cut only the lower wing skin above the retracting main strut/oleo.
+      openWell(mainSkin,handed(side,[.326,-.81,.159],[1.98,-.13,1.15]),true);
       // Open the internal rib end cap without cutting through the upper shell.
-      openWell(mainSkin,handed(side,[.84,-.292,.244],[.858,-.221,.987]));
+      openWell(mainSkin,handed(side,[.84,-.292,.244],[.858,-.221,.987]),true);
     }
     if(mig && g===root)openWell(mainSkin,handed(side,[1.66,-.37,-1.31],[1.958,.149,-.27]));
     const anchor:V=[begin[0]*side,begin[3],lerp(begin[1],begin[2],end)];
@@ -356,16 +359,17 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   lamp.userData.live=true;
   anim.push(s=>{lamp.visible=s.lamps;});
   const horizontal:Rib[]=mig?[
-    [1.923,3.378,5.617,-.234,.126],[2.001,3.57,5.646,-.244,.11],
+    [1.96,3.41,5.60,-.234,.122],[2.02,3.58,5.64,-.244,.11],
     [3.687,5.749,6.64,-.511,.078],[3.89,5.971,6.353,-.548,.04],
   ]:shark?[
-    [.526,2.859,4.944,.028,.138],[.948,3.084,4.871,.011,.098],
+    [.78,3.00,4.90,.020,.114],[1.06,3.16,4.86,.007,.092],
     [2.304,4.341,4.807,-.067,.046],
   ]:[
     [.524,3.383,5.237,.071,.115],[.98,3.732,5.21,.041,.084],
     [2.15,4.638,5.146,-.042,.027],
   ];
   const pivot:V=[0,horizontal[0][3],mig?4.584:shark?4.001:4.388];
+  if(shark)rod(stab,p.steel,[side*.49,.020,4.001],[side*.79,.020,4.001],.048,.042,14);
   const movable=group(stab,"stabilator",pivot);
   foil(movable,p.tail,horizontal,side,{pivot,uvScale:horizontal.at(-1)![0]});
   anim.push(s=>{
@@ -569,17 +573,17 @@ export class Jet {
         anim.push(stores(parts[surface+i],p,side,slot,pos,!mig&&slot===1,lift));
       }
       if(!mig) {
-        const airbrake=group(parts[Part.Center],"airbrake",[side*.561,-.435,-1.244]);
-        box(airbrake,p.belly,[0,0,.43],[.42,.032,.861],.015);
-        for(let k=-1;k<=1;k++) box(airbrake,p.frame,[.117*k,.027,.426],[.022,.029,.736]);
+        const airbrake=group(parts[Part.Center],"airbrake",[side*.58,-.49,-1.244]);
+        box(airbrake,p.belly,[0,0,.43],[.36,.028,.84],.013);
+        for(let k=-1;k<=1;k++) box(airbrake,p.frame,[.105*k,.022,.426],[.02,.022,.71]);
         anim.push(s=>{airbrake.rotation.x=s.speedBrake*.91;});
       }
     }
     if(mig)for(const side of [-1,1]){
-      const airbrake=group(parts[Part.Tail],"dorsal brake",[0,side*.133-.197,3.52]);
-      box(airbrake,p.plain,[0,0,.715],[.625,.052,1.459],.021);
-      for(let k=-1;k<=1;k++) box(airbrake,p.darkMetal,[.219*k,-side*.037,.706],[.048,.046,1.276]);
-      anim.push(s=>{airbrake.rotation.x=side*(.073-s.speedBrake*.935);});
+      const airbrake=group(parts[Part.Tail],"dorsal brake",[0,side*.165-.197,3.54]);
+      box(airbrake,p.plain,[0,0,.715],[.60,.036,1.43],.017);
+      for(let k=-1;k<=1;k++) box(airbrake,p.darkMetal,[.21*k,-side*.027,.706],[.044,.034,1.25]);
+      anim.push(s=>{airbrake.rotation.x=side*(-s.speedBrake*.935);});
     }
     exposedStructure(parts,p,id);
     equipment(parts,p,id);

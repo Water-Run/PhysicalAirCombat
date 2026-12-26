@@ -365,20 +365,31 @@ void Structure::connectivity() {
             changed=true;
         }
     }
-    for(int id=1;id<part_count;++id) {
-        const auto& s=parts_[id];
-        if (!s.active || s.detached) continue;
-        int linked=0;
-        for(int i=0;i<cell_nodes;++i) linked+=reached[begin_[id]+i];
-        if(!linked || (s.parent>=0 && parts_[s.parent].detached)){
-            detach(id);
-            continue;
-        }
-        // A disconnected hanging chain is not an intact mount. Tear the
-        // remaining unsupported links before the next force assembly.
-        if(linked<cell_nodes/3){
-            for(auto& bond:links_)if(bond.part==id && bond.joint)fracture(bond);
-            detach(id);
+    for(std::size_t i=0;i<nodes_.size();++i){
+        auto& n=nodes_[i];
+        n.connected=reached[i]!=0;
+        if(!n.connected){n.velocity={};n.force={};}
+    }
+    bool detached_any=true;
+    while(detached_any){
+        detached_any=false;
+        for(int id=1;id<part_count;++id) {
+            const auto& s=parts_[id];
+            if (!s.active || s.detached) continue;
+            int linked=0;
+            for(int i=0;i<cell_nodes;++i) linked+=reached[begin_[id]+i];
+            if(!linked || (s.parent>=0 && parts_[s.parent].detached)){
+                detach(id);
+                detached_any=true;
+                continue;
+            }
+            // A disconnected hanging chain is not an intact mount. Tear the
+            // remaining unsupported links before the next force assembly.
+            if(linked<cell_nodes/3){
+                for(auto& bond:links_)if(bond.part==id && bond.joint)fracture(bond);
+                detach(id);
+                detached_any=true;
+            }
         }
     }
 }
@@ -388,14 +399,15 @@ void Structure::detach(int part) {
     if (!section.active || section.detached || part==Keel)return;
     section.detached=true;
     section.mount=0;
+    const double denom=std::max(.001,section.mass);
     Vec center,velocity,spin;
     for(int i=0;i<cell_nodes;++i) {
         const auto& n=nodes_[begin_[part]+i];
         velocity+=n.velocity*n.mass;
         center+=n.pos*n.mass;
     }
-    velocity=velocity/section.mass;
-    center=center/section.mass;
+    velocity=velocity/denom;
+    center=center/denom;
     Vec j{};
     for(int i=0;i<cell_nodes;++i){
         const auto& n=nodes_[begin_[part]+i];
@@ -421,7 +433,7 @@ void Structure::transmit(int part,Vec point,Vec impulse,double radius) {
     double sum=0.;
     for(int i=0;i<cell_nodes;++i){
         const auto& n=nodes_[begin_[part]+i];
-        if(n.inv_mass==0)continue;
+        if(n.inv_mass==0 || !n.connected)continue;
         const double t=1.+(n.pos-point).squared()/(radius*radius);
         sum+=weights[i]=1./(t*t);
     }
@@ -581,6 +593,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
     }
     for(int id=0;id<part_count;++id)parts_[id].applied_load=loads[id];
     for(auto& n:nodes_) {
+        if(!n.connected){n.force={};continue;}
         n.force=loads[n.part]/cell_nodes;
         if(pylon(n.part)){
             const auto& station=parts_[n.part];
@@ -656,7 +669,7 @@ void Structure::solve() {
     const double damping=std::exp(-h*(awake_>0?8.5:16.));
     for(int sub=0;sub<substeps;++sub){
         for(auto& n:nodes_){
-            if(!n.inv_mass || parts_[n.part].detached)continue;
+            if(!n.inv_mass || !n.connected || parts_[n.part].detached)continue;
             n.previous=n.pos;
             n.velocity+=n.force*(n.inv_mass*h);
             n.pos+=n.velocity*h;
@@ -670,6 +683,7 @@ void Structure::solve() {
                 auto& c=links_[reverse?int(links_.size())-index-1:index];
                 if(c.broken || parts_[c.part].detached)continue;
                 auto& a=nodes_[c.a];auto& b=nodes_[c.b];
+                if(!a.connected || !b.connected)continue;
                 const double w=a.inv_mass+b.inv_mass;
                 if(w<=0.)continue;
                 const Vec d=a.pos-b.pos;
@@ -688,7 +702,7 @@ void Structure::solve() {
                 a.pos+=correction*a.inv_mass;
                 b.pos-=correction*b.inv_mass;
             }
-            if(pass+1==iterations || (awake_ && pass%3==1))volume_projection(inv_h2);
+            if(pass+1==iterations || (awake_ && pass%3==1))volume_projection(inv_h2,pass+1==iterations);
         }
         for(auto& c:links_) {
             if(c.broken || parts_[c.part].detached)continue;
@@ -743,7 +757,7 @@ void Structure::solve() {
                (c.joint && c.fatigue+c.plastic*3.56>=1.))fracture(c);
         }
         for(auto& n:nodes_) {
-            if(n.inv_mass==0 || parts_[n.part].detached)continue;
+            if(n.inv_mass==0 || !n.connected || parts_[n.part].detached)continue;
             n.velocity=(n.pos-n.previous)*(damping/h);
             // Unconnected shards no longer supply a restoring force. Keep
             // these out of the section skin once they leave the cell.
@@ -800,12 +814,15 @@ void Structure::recover_shape() {
             }
         }
         for(int j=0;j<cell_nodes;++j)
-            continuity_[id][j]=paths[id][j]/std::max(1.,count[id][j]);
+            continuity_[id][j]=nodes_[begin_[id]+j].connected ? paths[id][j]/std::max(1.,count[id][j]) : 0.;
         const int axis=wing(id)?0:principal(p.half);
         for(int end=0;end<2;++end) for(int k=0;k<4;++k){
             const int first=begin_[id]+4*end*(rings-1)+k, stride=end?-4:4;
             const auto& n=nodes_[first];const auto& m=nodes_[first+stride];
-            const auto delta=(n.pos-n.base)*.81+(m.pos-m.base)*.19;
+            const Vec dn=n.connected?(n.pos-n.base):Vec{};
+            const Vec dm=m.connected?(m.pos-m.base):Vec{};
+            const double wn=n.connected?.81:0.,wm=m.connected?.19:0.;
+            const auto delta=(wn+wm>0.)?(dn*wn+dm*wm)/(wn+wm):Vec{};
             const int positive=wing(id)&&p.center.x<0.?1-end:end;
             p.delta[corner(axis,positive,k&1,k>>1)]=delta;
         }
@@ -824,12 +841,16 @@ Vec Structure::material_point(int id,Vec point)const{
     const int i=std::min(rings-2,int(section));
     const double u=q[(axis+1)%3],v=q[(axis+2)%3];
     Vec delta;
+    double wsum=0.;
     for(int j=0;j<8;++j){
         const auto& n=nodes_[begin_[id]+4*i+j];
+        if(!n.connected)continue;
         const double a=(j&1)?u:1.-u,b=(j&2)?v:1.-v,c=(j&4)?section-i:1.-(section-i);
-        delta+=(n.pos-n.base)*(a*b*c);
+        const double w=a*b*c;
+        delta+=(n.pos-n.base)*w;
+        wsum+=w;
     }
-    return point+delta;
+    return wsum>1.e-6 ? point+delta/wsum : point;
 }
 
 void Structure::field(float* buffer,const FlightState& f)const{
@@ -866,8 +887,8 @@ void Structure::field(float* buffer,const FlightState& f)const{
         }
         for(int j=0;j<cell_nodes;++j){
             const auto& n=nodes_[begin_[id]+j];
-            set(3+j,id,n.pos-n.base,n.force.length());
-            set(28+j,id,n.pos,continuity_[id][j]);
+            set(3+j,id,n.connected?(n.pos-n.base):Vec{},n.connected?n.force.length():0.);
+            set(28+j,id,n.connected?n.pos:n.base,n.connected?continuity_[id][j]:0.);
         }
     }
     for(int side=0;side<2;++side){
