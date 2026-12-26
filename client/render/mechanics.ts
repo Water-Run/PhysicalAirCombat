@@ -1,0 +1,258 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import * as T from "three";
+import {batch,box,bulb,clamp,color,disc,group,line,mesh,quad,ring,rod,smooth,tau,unlit,type V} from "./geometry";
+import type {Paints} from "./livery";
+
+export interface JetPose {
+  gear:number;
+  wheel:[number,number,number];
+  compression:[number,number,number];
+  steer:number;
+  roll:number;
+  pitch:number;
+  yaw:number;
+  flap:number;
+  speedBrake:number;
+  power:[number,number];
+  nozzle:[number,number];
+  burner:[number,number];
+  stores:[number,number];
+  canopy:number;
+  lamps:boolean;
+  time:number;
+}
+export function parked():JetPose {
+  return {gear:1,wheel:[0,0,0],compression:[.1,.1,.1],steer:0,
+    roll:0,pitch:0,yaw:0,flap:0,speedBrake:0,power:[0,0],nozzle:[1,1],burner:[0,0],
+    stores:[2,2],canopy:0,lamps:false,time:0};
+}
+export type Animate = (s:JetPose)=>void;
+type Parent=T.Object3D;
+
+function wheel(parent:Parent,p:Paints,r:number,t:number,x:number,mig:boolean) {
+  const m=group(parent,"hub",[x,0,0]);
+  // A toroidal tyre with square shoulders and a recessed, vented rim.
+  const path=[[-.51,.62],[-.51,.78],[-.44,.908],[-.33,.98],[-.21,.995],
+              [-.19,.98],[-.16,.999],[-.03,1],[0,.985],[.03,1],[.16,.999],
+              [.19,.98],[.21,.995],[.33,.98],[.44,.908],[.51,.78],[.51,.62]];
+  const geo=new T.LatheGeometry(path.map(([z,y])=>new T.Vector2(y*r,z*t)),32);
+  geo.rotateZ(-Math.PI/2);
+  mesh(m,geo,p.rubber);
+  rod(m,p.darkMetal,[-.47*t,0,0],[.47*t,0,0],.66*r,.66*r,28);
+  for(const s of [-1,1]) {
+    const hub=mig?p.seat:p.strut;
+    rod(m,hub,[s*t*.47,0,0],[s*t*.49,0,0],.58*r,.55*r,28);
+    ring(m,p.steel,[s*t*.49,0,0],.575*r,r*.036,28).rotation.y=Math.PI*.5;
+    rod(m,p.steel,[s*t*.49,0,0],[s*t*.61,0,0],.256*r,.21*r,16);
+    rod(m,p.darkMetal,[s*t*.61,0,0],[s*t*.635,0,0],.105*r);
+    for(let i=0;i<10;++i) {
+      const a=i*tau/10;
+      const y=r*.41*Math.cos(a),z=r*.41*Math.sin(a);
+      disc(m,p.black,[s*t*.5,y,z],.074*r,8).rotation.y=s*Math.PI*.5;
+      const b=a+.314;
+      rod(m,p.chrome,[s*t*.49,.32*r*Math.cos(b),.32*r*Math.sin(b)],
+        [s*t*.517,.32*r*Math.cos(b),.32*r*Math.sin(b)],.026*r,.026*r,6);
+    }
+  }
+  batch(m);
+}
+
+export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
+                            pos:V, height:number):Animate {
+  const side=[0,-1,1][index], nose=index===0;
+  const r=nose ? (mig?.276:.228) : mig?.406:.33;
+  const t=r*(nose?.56:.68);
+  const pivot:V=[pos[0]-side*(mig?.32:.45),nose?-.395:-.23,pos[2]-(nose?.11:-.21)];
+  const main=group(parent,"gear swing",pivot);
+  const cx=pos[0]-pivot[0], cz=pos[2]-pivot[2], l=height+pivot[1]-r;
+  const slider=group(main,"oleo",[cx,-l,cz]);
+  const discSet=group(slider,"wheel");
+  const fat = nose?.056:.072;
+  rod(main,p.strut,[0,0,0],[cx*.86,-l*.53,cz],fat*1.19,fat,16);
+  rod(main,p.strut,[cx*.86,-l*.53,cz],[cx,-l*.74,cz],fat,fat*1.05,16);
+  rod(main,p.darkMetal,[cx,-l*.708,cz],[cx,-l*.774,cz],fat*1.15);
+  rod(slider,p.chrome,[0,0,0],[0,.48,0],fat*.71,fat*.71,16);
+  rod(slider,p.strut,[0,.04,0],[0,.168,0],fat*1.1);
+  const spread=side*(t*.64);
+  if(nose && mig) {
+    for (const sign of [-1,1]) wheel(discSet,p,r,t,sign*t*.82,mig);
+    rod(slider,p.steel,[-t*1.45,0,0],[t*1.45,0,0],fat*.77);
+  } else {
+    const offset=nose?t*.69:spread;
+    wheel(discSet,p,r,t,offset,mig);
+    rod(slider,p.strut,[0,0,0],[offset*1.84,0,0],fat);
+  }
+  // Folding torque links, shock collars, brake line, drag brace.
+  for (const s of [-1,1]) {
+    const x=s*fat*.68;
+    rod(slider,p.darkMetal,[x,.09,.045],[x,.21,.122],.014);
+    rod(slider,p.strut,[x,.21,.122],[x,.31,.038],.017);
+    rod(slider,p.chrome,[x-.012,.21,.122],[x+.012,.21,.122],.018);
+  }
+  rod(main,p.strut,[cx*.93,-l*.55,cz],[cx*.38,-l*.31,cz+.28],fat*.49);
+  rod(main,p.steel,[cx*.38,-l*.31,cz+.28],[0,0,cz+.49],fat*.42);
+  rod(main,p.strut,[0,0,cz+.49],[cx*.2,-l*.196,cz+.362],fat*.56);
+  rod(main,p.darkMetal,[-.14,0,-.015],[.14,0,-.015],fat*.83);
+  for (const f of [.18,.36,.54]) {
+    const x=cx*1.62*f;
+    rod(main,p.steel,[x,-l*f,cz*f*1.88],[x,-l*f-.025,cz*f*1.88],fat*1.23);
+  }
+  line(main,p.black,[[.047,0,0],[cx+.082,-l*.505,cz],[cx+.055,-l*.785,cz+.087],
+    [cx+.079,-l+.09,cz+.056]],.009,6,4);
+  if(nose) {
+    rod(main,p.darkMetal,[.01,-.255,-.02],[.01,-.255,-.123],.083);
+    disc(main,p.light,[.01,-.255,-.126],.064).rotation.y=Math.PI;
+  }
+  const panel=group(parent,"hinged door",pivot);
+  const door=group(panel,"door plate");
+  const w=nose?.39:(mig?.57:.67);
+  const doorSide=side||-1;
+  box(door,p.belly,[doorSide*w*.51,0,0],[w,.024,nose?.86:1.01],.011);
+  box(door,p.strut,[doorSide*w*.51,.016,0],[w*.8,.015,nose?.756:.92]);
+  for(let i=-1;i<=1;++i) box(door,p.steel,[doorSide*w*.51,.024,i*.28],[w*.72,.026,.023]);
+  return s=>{
+    main.visible=s.gear>.03;
+    panel.visible=s.gear>.02;
+    const lift=1-smooth((s.gear-.11)/.78);
+    main.rotation.z=nose ? 0 : side*lift*-1.4;
+    main.rotation.x=nose ? lift*(mig?-1.55:1.53) : lift*.28;
+    panel.rotation.z=-doorSide*1.33*smooth(s.gear/.25);
+    slider.position.y=-l+clamp(s.compression[index],0,l*.54);
+    slider.rotation.y=nose?-s.steer*.52:0;
+    discSet.rotation.x=-s.wheel[index];
+  };
+}
+
+export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):Animate {
+  const i=side<0?0:1, r=mig?.515:.309, depth=mig?1.08:.644;
+  const base=group(parent,"jet pipe",pos);
+  const outside=group(base,"variable nozzle");
+  rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.24],r*1.034,r,40,true);
+  rod(base,p.cavity,[0,0,-depth*.19],[0,0,depth*.88],r*.89,r*.78,40,true);
+  for(let j=0;j<5;++j) ring(base,p.darkMetal,[0,0,j*depth*.11],r*(.87-j*.011),.013);
+  const count=mig?24:18;
+  // Circumferentially interleaved petals and darker inner liner.
+  const pt=(a:number,rad:number,z:number):V=>[Math.cos(a)*r*rad,Math.sin(a)*r*rad,z*depth];
+  for(let j=0;j<count;++j) {
+    const a=tau*j/count, d=tau/count;
+    quad(outside,j%3?p.steel:p.heat,[pt(a,.997,.16),pt(a+d*.956,.997,.16),
+      pt(a+d*.88,.923,1),pt(a+d*.07,.923,1)]);
+    quad(outside,p.darkMetal,[pt(a,.94,.25),pt(a+d,.94,.25),pt(a+d,.87,1),pt(a,.87,1)]);
+    rod(outside,p.darkMetal,pt(a+d*.46,1.008,.34),pt(a+d*.46,.989,.64),.0065,.005,5);
+    quad(base,p.heat,[pt(a,.03,-.045),pt(a+.3,.74,-.038),pt(a+.35,.745,.033),pt(a+d,.06,-.05)]);
+  }
+  ring(outside,p.darkMetal,[0,0,depth*.992],r*.9,.014);
+  const core=unlit("#241e17");
+  disc(base,core,[0,0,-.001],r*.8);
+  const plume=group(base,"plume",[0,0,depth*.84]);
+  // Axial optical depth, shock cells and turbulent edges. A soft profile
+  // prevents the afterburner from appearing as an opaque triangular mesh.
+  const exhaust = new T.ShaderMaterial({
+    uniforms:{wet:{value:0},time:{value:0}},
+    depthWrite:false,transparent:true,blending:T.AdditiveBlending,
+    vertexShader:`
+      varying vec3 N,V;
+      varying vec2 st;
+      void main(){
+        vec4 eye=modelViewMatrix*vec4(position,1.);
+        V=-eye.xyz; N=normalMatrix*normal; st=uv;
+        gl_Position=projectionMatrix*eye;
+      }`,
+    fragmentShader:`
+      varying vec3 N,V;
+      varying vec2 st;
+      uniform float time,wet;
+      void main(){
+        float v=st.y, phase=st.x*6.2831853;
+        float facing=abs(dot(normalize(N),normalize(V)));
+        float r=sqrt(max(0.,1.-facing*facing));
+        float wave=sin(phase*11.+sin(phase*5.+time*17.)-v*63.+time*56.);
+        float breakup=wave*.056+sin(v*110.-time*69.)*.03;
+        float cell=cos(v*34.+.55*wave);
+        float shape=1.-smoothstep(.18,.9,r+v*.22+breakup+.116*cell);
+        float core=1.-smoothstep(.12,.74,r+.21*cell);
+        vec3 base=mix(vec3(.39,.53,.98),vec3(1.,.483,.139),core);
+        base+=vec3(.47,.392,.37)*pow(max(0.,-cell),3.)*core;
+        float alpha=wet*shape*pow(1.-v,1.62)*(.46+core*.37);
+        gl_FragColor=vec4(base,alpha);
+        #include <colorspace_fragment>
+      }`
+  });
+  const trail=new T.CylinderGeometry(.701*r,1.14*r,4.7*depth,32,1,true);
+  trail.rotateX(Math.PI/2);
+  mesh(plume,trail,exhaust,[0,0,2.35*depth]);
+  const glow=color("#35251a",.51,.7);
+  glow.userData.dynamic=true;
+  ring(base,glow,[0,0,depth*.16],.68*r,.018);
+  rod(base,p.steel,[0,0,0],[0,0,depth*.224],.13*r,.025*r);
+  return s=>{
+    const wet=s.burner[i], hot=s.power[i];
+    const open=.89+.13*clamp(s.nozzle[i]);
+    outside.scale.set(open,open,1);
+    const pulse=.936+.036*Math.sin(s.time*101+i)+.028*Math.cos(s.time*52);
+    core.color.setRGB(.016+hot*.135+wet*1.3,.009+hot*.022+wet*.485,.004+wet*.158);
+    glow.emissive.setRGB(hot*hot*.92+wet,.095*hot*hot+wet*.62,.02+wet*.12);
+    plume.visible=wet>.01;
+    plume.scale.z=wet*pulse;
+    exhaust.uniforms.time.value=s.time+i;
+    exhaust.uniforms.wet.value=wet;
+  };
+}
+
+export function stores(parent:Parent,p:Paints,side:number,index:number,pos:V,tip=false):Animate {
+  const main=group(parent,"station",pos);
+  const part=group(main,"store");
+  if(!tip) {
+    box(main,p.plain,[0,.165,0],[.087,.32,1.117],.022);
+    box(main,p.darkMetal,[0,.045,.024],[.136,.05,1.62],.016);
+  } else {
+    box(main,p.darkMetal,[-side*.105,0,.22],[.11,.12,1.62],.033);
+  }
+  const radius=(index===0?.09:.071), len=index===0?3.04:2.61;
+  rod(part,p.strut,[0,0,-len*.4],[0,0,len*.5],radius,radius,16);
+  rod(part,p.steel,[0,0,-len*.4],[0,0,-len*.524],radius,.042,16);
+  bulb(part,p.black,[0,0,-len*.523],[.043,.043,.06],10);
+  rod(part,p.cavity,[0,0,len*.494],[0,0,len*.51],radius*.77);
+  for(const z of [-.284,.29]) rod(part,p.stripe,[0,0,z*len],[0,0,z*len+.045],radius*1.036);
+  for(let i=0;i<4;++i) {
+    const fin=group(part);
+    fin.rotation.z=i*Math.PI*.5+Math.PI*.25;
+    for(const z of [.344,-.342]){
+      const q=len*z, width=z>0?.226:.163;
+      quad(fin,z>0?p.steel:p.darkMetal,[[radius,0,q],[width,0,q+.139],[width,0,q+.33],[radius,0,q+.315]]);
+    }
+  }
+  return s=>{part.visible=s.stores[side<0?0:1]>index;};
+}
+
+// Visible beneath the exterior canopy. The pilot and seat stay in their own
+// frame so head tracking does not move the cockpit or instrument panel.
+export function ejectionSeat(parent:Parent,p:Paints,eye:V,mig:boolean,crew:boolean) {
+  const base=group(parent,"ejection seat",eye);
+  box(base,p.black,[0,-.535,.19],[.545,1.08,.245],.051).rotation.x=.167;
+  box(base,p.seat,[0,-.495,.105],[.454,.754,.097],.043).rotation.x=.167;
+  box(base,p.black,[0,.008,.293],[.437,.406,.218],.054);
+  box(base,p.seat,[0,.01,.146],[.374,.315,.089],.042);
+  box(base,p.frame,[0,-.826,-.13],[.56,.167,.573],.045);
+  box(base,p.seat,[0,-.718,-.132],[.51,.132,.525],.044);
+  for(const s of [-1,1]) {
+    rod(base,p.steel,[.231*s,-.935,.192],[.231*s,.196,.385],.031);
+    box(base,p.darkMetal,[.237*s,.065,.266],[.054,.248,.116],.021);
+    line(base,p.yellow,[[s*.063,.148,.196],[s*.104,.226,.201],[s*.185,.202,.191],[s*.186,.126,.159]],.015);
+    for(let i=0;i<4;++i) box(base,p.black,[s*(.082+i*.031),.199+.026*Math.sin(i),.2],[.015,.03,.034]);
+    box(base,p.harness,[.146*s,-.39,.013],[.064,.63,.026]).rotation.x=.16;
+  }
+  if(crew){
+    bulb(base,p.seat,[0,-.402,-.032],[.248,.364,.159]);
+    bulb(base,mig?p.strut:p.belly,[0,-.019,.029],[.143,.164,.16]);
+    bulb(base,p.black,[0,.006,-.064],[.148,.087,.107]);
+    bulb(base,p.frame,[0,-.079,-.091],[.081,.086,.092]);
+    line(base,p.black,[[0,-.131,-.145],[.087,-.245,-.238],[.174,-.367,-.216],[.13,-.415,-.189]],.019);
+    for(const s of [-1,1]){
+      rod(base,p.seat,[s*.193,-.278,-.029],[s*.235,-.564,-.189],.087,.069);
+      rod(base,p.seat,[s*.235,-.564,-.189],[s*.139,-.567,-.415],.068,.057);
+      rod(base,p.harness,[s*.193,-.196,-.022],[s*.076,-.612,-.18],.036);
+    }
+  }
+  return base;
+}

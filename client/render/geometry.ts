@@ -1,0 +1,237 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
+
+export type V = [number, number, number];
+export type Face = [V, V, V, V];
+export type Paint = T.Material;
+export const tau = Math.PI*2, deg = Math.PI/180;
+export const vec = (v: V) => new T.Vector3(...v);
+export const clamp = (x: number, min=0, max=1) => Math.max(min,Math.min(max,x));
+export const lerp = (a: number,b: number,t: number) => a+(b-a)*t;
+export const smooth = (t: number) => clamp(t)*clamp(t)*(3-2*clamp(t));
+export function randomSource(seed: number) {
+  return () => ((seed=(Math.imul(1664525,seed)+1013904223)>>>0) / 4294967296);
+}
+export const color = (color: T.ColorRepresentation, roughness=.64, metalness=.14) =>
+  new T.MeshStandardMaterial({color,roughness,metalness,side:T.DoubleSide});
+export const unlit = (color: T.ColorRepresentation,opacity=1) => new T.MeshBasicMaterial({
+  color, opacity, transparent:opacity<1, depthWrite:opacity>=1, side:T.DoubleSide, toneMapped:false,
+});
+
+export function canvas(width:number,height:number) {
+  const element=document.createElement("canvas");
+  element.width=width;
+  element.height=height;
+  const ctx=element.getContext("2d");
+  if (!ctx) throw Error("Missing Canvas 2D");
+  return ctx;
+}
+
+export function texture(ctx: CanvasRenderingContext2D, sharpness=4) {
+  const t = new T.CanvasTexture(ctx.canvas);
+  t.colorSpace=T.SRGBColorSpace;
+  t.anisotropy=sharpness;
+  return t;
+}
+
+export function group(parent:T.Object3D, name="", pos:V=[0,0,0]) {
+  const g=new T.Group();
+  g.name=name;
+  g.position.set(...pos);
+  parent.add(g);
+  return g;
+}
+
+export function mesh(parent:T.Object3D, geometry:T.BufferGeometry, material:Paint, pos:V=[0,0,0]) {
+  const m=new T.Mesh(geometry,material);
+  m.position.set(...pos);
+  m.castShadow=!material.transparent;
+  m.receiveShadow=true;
+  parent.add(m);
+  return m;
+}
+export function box(p:T.Object3D, m:Paint, pos:V, size:V, radius=0) {
+  return mesh(p,radius ? new RoundedBoxGeometry(...size,1,radius) : new T.BoxGeometry(...size),m,pos);
+}
+export function bulb(p:T.Object3D, m:Paint, pos:V, radius:V, seg=16) {
+  const geo=new T.SphereGeometry(1,seg,Math.max(6,seg>>1));
+  geo.scale(...radius);
+  return mesh(p,geo,m,pos);
+}
+export function rod(p:T.Object3D,m:Paint,a:V,b:V,r:number, rEnd=r, seg=12, open=false) {
+  const direction=vec(b).sub(vec(a));
+  const geom=new T.CylinderGeometry(rEnd,r,direction.length(),seg,1,open);
+  const o=mesh(p,geom,m);
+  o.position.lerpVectors(vec(a),vec(b),.5);
+  o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),direction.normalize());
+  return o;
+}
+export function line(p:T.Object3D,m:Paint,points:V[],radius:number, segments=6, smoothing=2) {
+  return mesh(p,new T.TubeGeometry(new T.CatmullRomCurve3(points.map(vec)),Math.max(2,points.length*smoothing),radius,segments,false),m);
+}
+export function ring(p:T.Object3D,m:Paint,pos:V,r:number,t:number,segments=36) {
+  return mesh(p,new T.TorusGeometry(r,t,7,segments),m,pos);
+}
+export function rect(p:T.Object3D,m:Paint,pos:V,w:number,h:number) {
+  return mesh(p,new T.PlaneGeometry(w,h),m,pos);
+}
+export function surface(verts:number[],uv:number[],indices:number[]) {
+  const g=new T.BufferGeometry();
+  g.setAttribute("position",new T.Float32BufferAttribute(verts,3));
+  g.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  g.setIndex(indices);
+  g.computeVertexNormals();
+  return g;
+}
+export function quad(p:T.Object3D,m:Paint,points:Face) {
+  return mesh(p,surface(points.flat(),[0,0,1,0,1,1,0,1],[0,1,2,0,2,3]),m);
+}
+export function disc(p:T.Object3D,m:Paint,pos:V,r:number,segments=36) {
+  return mesh(p,new T.CircleGeometry(r,segments),m,pos);
+}
+
+// Batch static surfaces in their own local coordinate space. Nested groups
+// remain separate pivots for articulations, cameras and damaged assemblies.
+export function batch(parent:T.Object3D, recursive=true) {
+  const bins=new Map<T.Material,T.Mesh[]>();
+  const flat=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,metalness:.16,side:T.DoubleSide});
+  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.71,side:T.DoubleSide});
+  for (const child of [...parent.children]) {
+    if (recursive && child instanceof T.Group && !child.userData.batched) batch(child);
+    if (!(child instanceof T.Mesh) || child instanceof T.InstancedMesh || child.userData.live ||
+        child.material.transparent || Array.isArray(child.material)) continue;
+    let key=child.material;
+    if(key instanceof T.MeshStandardMaterial && !key.map && !key.vertexColors &&
+        !key.userData.dynamic && !key.emissive.getHex() && !key.normalMap)
+      key=key.metalness>.5?metal:flat;
+    let list=bins.get(key);
+    if (!list) bins.set(key,list=[]);
+    list.push(child);
+  }
+  for(const [mat,list] of bins) {
+    if (list.length===1) continue;
+    const items = list.map(child => {
+      child.updateMatrix();
+      const geom=child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
+      geom.applyMatrix4(child.matrix);
+      for (const key in geom.attributes) if(!["position","normal","uv"].includes(key)) geom.deleteAttribute(key);
+      if(mat===flat || mat===metal) {
+        const n=geom.attributes.position.count;
+        const colors=new Float32Array(n*3);
+        for(let i=0;i<n;++i) (child.material as T.MeshStandardMaterial).color.toArray(colors,3*i);
+        geom.setAttribute("color",new T.BufferAttribute(colors,3));
+      }
+      parent.remove(child);
+      child.geometry.dispose();
+      return geom;
+    });
+    const geom=mergeGeometries(items);
+    for (const g of items) g.dispose();
+    mesh(parent,geom,mat);
+  }
+  parent.userData.batched=true;
+}
+
+export function disposeTree(parent:T.Object3D, disposeMaterials=true) {
+  const mats=new Set<T.Material>(), maps=new Set<T.Texture>();
+  parent.traverse(obj=>{
+    if (!(obj instanceof T.Mesh || obj instanceof T.Points || obj instanceof T.Line || obj instanceof T.Sprite)) return;
+    if (!(obj instanceof T.Sprite)) obj.geometry.dispose();
+    for(const mat of Array.isArray(obj.material) ? obj.material : [obj.material]) mats.add(mat);
+  });
+  if (!disposeMaterials) return;
+  for(const mat of mats) {
+    for(const value of Object.values(mat)) if (value instanceof T.Texture && !value.isRenderTargetTexture) maps.add(value);
+    mat.dispose();
+  }
+  for(const t of maps) t.dispose();
+}
+
+// Fuselage station [z aft, half-width, bottom, top, lateral offset,
+// superellipse exponent]. A small exponent makes a boxier intake.
+export type Station = [number,number,number,number,number?,number?];
+export function station(sections:Station[],z:number):Required<Station> {
+  let j=0;
+  while(j<sections.length-2 && sections[j+1][0]<z) ++j;
+  const a=sections[j], b=sections[j+1];
+  const u=clamp((z-a[0])/(b[0]-a[0]));
+  return [z,lerp(a[1],b[1],u),lerp(a[2],b[2],u),lerp(a[3],b[3],u),
+          lerp(a[4]??0,b[4]??0,u),lerp(a[5]??1,b[5]??1,u)];
+}
+export function sectionPoint(row:Station, angle:number):V {
+  const [z,w,b,t,c=0,k=1]=row;
+  const p=(n:number) => Math.sign(n)*Math.pow(Math.abs(n),k);
+  return [c+w*p(Math.sin(angle)), (b+t)*.5+(t-b)*.5*p(Math.cos(angle)),z];
+}
+export function hoop(p:T.Object3D,m:Paint,row:Station,radius:number,start=-Math.PI,end=Math.PI,steps=36) {
+  const points:V[]=[];
+  for(let i=0;i<=steps;++i) points.push(sectionPoint(row,lerp(start,end,i/steps)));
+  return line(p,m,points,radius,6,1);
+}
+export function loft(p:T.Object3D,m:Paint,rows:Station[],steps=36,
+                     range:[number,number]=[-Math.PI,Math.PI], offset:V=[0,0,0],
+                     limits:[number,number]=[rows[0][0],rows[rows.length-1][0]]) {
+  const points:number[]=[],uv:number[]=[],indices:number[]=[];
+  for(let i=0; i<rows.length; ++i) {
+    for (let j=0;j<=steps;++j) {
+      const q=sectionPoint(rows[i],lerp(range[0],range[1],j/steps));
+      points.push(q[0]-offset[0],q[1]-offset[1],q[2]-offset[2]);
+      uv.push((q[2]-limits[0])/(limits[1]-limits[0]),1-j/steps);
+      if (i && j) {
+        const n=i*(steps+1)+j,b=n-steps-1;
+        indices.push(b-1,n-1,n,b-1,n,b);
+      }
+    }
+  }
+  const geom=surface(points,uv,indices);
+  if(range[1]-range[0]>6.28) {
+    const normals=geom.attributes.normal;
+    for(let j=0;j<rows.length;++j) {
+      const i=j*(steps+1);
+      const avg=new T.Vector3().fromBufferAttribute(normals,i).add(new T.Vector3().fromBufferAttribute(normals,i+steps)).normalize();
+      normals.setXYZ(i,avg.x,avg.y,avg.z);
+      normals.setXYZ(i+steps,avg.x,avg.y,avg.z);
+    }
+  }
+  return mesh(p,geom,m);
+}
+
+// Wing and stabilizer station [span coordinate, leading Z, trailing Z,
+// local height (or lateral coordinate on the fin), max full thickness].
+export type Rib=[number,number,number,number,number];
+export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
+                     opts:{vertical?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number}={}) {
+  const {vertical=false,pivot=[0,0,0],front=0,rear=1,uvScale=1}=opts;
+  const steps=[0,.012,.035,.092,.18,.3,.47,.68,.82,.95,1].map(x=>lerp(front,rear,x));
+  const pos:number[]=[],uv:number[]=[],idx:number[]=[];
+  const cols=steps.length;
+  for (let j=0;j<ribs.length;++j) {
+    const [span,le,te,height,thickness]=ribs[j];
+    for (const sign of [1,-1]) {
+      for(let i=0;i<cols;++i) {
+        const u=steps[i];
+        const profile=1.49*Math.sqrt(u)-.63*u-1.758*u**2+1.421*u**3-.5075*u**4;
+        const offset=sign*thickness*(profile+.012);
+        const x=vertical ? side*height+offset : side*span;
+        const y=vertical ? span : height+offset;
+        const z=lerp(le,te,u);
+        pos.push(x-pivot[0],y-pivot[1],z-pivot[2]);
+        if(vertical) uv.push(span/uvScale, .5-sign*(z-(uvScale>2.7 ? 4.58 : 4.093))/3.54);
+        else if(uvScale>4.) uv.push(span/uvScale, .5-z/6);
+        else uv.push(span/uvScale,u);
+        const n=pos.length/3-1,a=n-2*cols;
+        const face=(u:number,v:number,w:number,d:number,flip:boolean) =>
+          flip ? idx.push(u,w,v,u,d,w) : idx.push(u,v,w,u,w,d);
+        const reverse=vertical ? true : side<0;
+        if (i && j) face(a-1,a,n,n-1,reverse!==(sign<0));
+        if (sign<0 && j && (i===0 || i===cols-1))
+          face(a-cols,a,n,n-cols,reverse!==(i!==0));
+        if (sign<0 && i && (j===0 || j===ribs.length-1))
+          face(n-cols-1,n-cols,n,n-1,reverse!==(j===0));
+      }
+    }
+  }
+  return mesh(p,surface(pos,uv,idx),m);
+}
