@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The archive contains unmodified source files. Extract at configure time so
+# disconnected NDK, desktop and WebAssembly builds use exactly the same FDM.
+set(archive "${CMAKE_CURRENT_SOURCE_DIR}/flightgear-fdm.zip")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${archive}")
+file(SHA256 "${archive}" revision)
+string(SUBSTRING "${revision}" 0 12 short)
+set(base "${CMAKE_CURRENT_BINARY_DIR}/fg-${short}")
+if(NOT EXISTS "${base}/complete")
+  file(ARCHIVE_EXTRACT INPUT "${archive}" DESTINATION "${base}")
+  file(TOUCH "${base}/complete")
+endif()
+file(GLOB_RECURSE models "${base}/*.cpp" "${base}/*.cxx" "${base}/*.c")
+# These are included by xmltok.c.
+list(FILTER models EXCLUDE REGEX "xmltok_(impl|ns)\\.c$")
+add_library(fg_dynamics STATIC ${models})
+target_compile_features(fg_dynamics PUBLIC cxx_std_17)
+set_target_properties(fg_dynamics PROPERTIES POSITION_INDEPENDENT_CODE ON)
+target_include_directories(fg_dynamics SYSTEM PUBLIC "${base}")
+set_source_files_properties("${base}/simgear/xml/easyxml.cxx" PROPERTIES
+  INCLUDE_DIRECTORIES "${base}/simgear/xml")
+target_compile_definitions(fg_dynamics PUBLIC JSBSIM_STATIC_LINK
+  PRIVATE XML_STATIC JSBSIM_VERSION="FlightGear-2024.1-f23dba6")
+if(WIN32)
+  target_compile_definitions(fg_dynamics PUBLIC _USE_MATH_DEFINES NOMINMAX WIN32_LEAN_AND_MEAN)
+  target_link_libraries(fg_dynamics PUBLIC ws2_32)
+endif()
+if(EMSCRIPTEN)
+  # musl uses the POSIX strerror_r signature even in GNU language mode.
+  # Keep _GNU_SOURCE available to libc++ while adapting the legacy test.
+  set(utils "${base}/simgear/misc/strutils.cxx")
+  file(READ "${utils}" code)
+  if(NOT code MATCHES "AIRCOMBAT_MUSL")
+    string(REPLACE "defined(_GNU_SOURCE)" "(defined(_GNU_SOURCE) && !defined(AIRCOMBAT_MUSL))" code "${code}")
+    file(WRITE "${utils}" "${code}")
+  endif()
+  set_source_files_properties("${utils}" PROPERTIES COMPILE_DEFINITIONS "AIRCOMBAT_MUSL;_POSIX_C_SOURCE=200809L")
+  set_source_files_properties("${base}/input_output/FGfdmSocket.cpp" PROPERTIES
+    COMPILE_OPTIONS "-include;sys/select.h")
+  target_compile_options(fg_dynamics PUBLIC -fexceptions)
+  target_link_options(fg_dynamics PUBLIC -fexceptions)
+endif()
+if(ANDROID OR EMSCRIPTEN)
+  set_property(SOURCE "${base}/simgear/xml/easyxml.cxx" APPEND PROPERTY
+    COMPILE_OPTIONS "-include" "sstream")
+endif()
+if(ANDROID)
+  # Bionic doesn't include sockaddr_in through netdb.h.
+  target_compile_options(fg_dynamics PUBLIC "$<$<COMPILE_LANGUAGE:CXX>:-include;netinet/in.h>")
+endif()

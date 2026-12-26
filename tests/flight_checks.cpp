@@ -1,0 +1,199 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/systems.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <filesystem>
+#include <iostream>
+#include <stdexcept>
+
+using namespace aircombat;
+namespace {
+void require(bool ok, const char* msg) {
+    if (!ok) throw std::runtime_error(msg);
+}
+
+struct Rig {
+    Dynamics fdm;
+    Systems systems;
+    Commands cmd;
+    DamageEffects fault{};
+    const FlightState& s;
+    const SystemsState& bus;
+    explicit Rig(const Start& start)
+        : fdm("data/fdm",start), systems(start), cmd(Systems::initial(start)),
+          s(fdm.state()), bus(systems.state()) {}
+    void tick(int count=1) {
+        for (int i=0;i<count;++i)
+            fdm.step(systems.update(s,cmd,fault),35.);
+    }
+    void report(const char* event) {
+        std::cout << event << " t=" << s.time << " alt=" << s.altitude_m
+                  << " tas=" << s.tas_mps << " g=" << s.nz << " attitude="
+                  << s.roll_deg << "/" << s.pitch_deg << "/" << s.heading_deg
+                  << " aoa=" << s.alpha_deg << " climb=" << s.climb_mps
+                  << " N2=" << s.engines[0].n2 << "," << s.engines[1].n2
+                  << " pitch_cmd=" << bus.controls.pitch << '\n';
+    }
+};
+
+void cold_launch(Start start) {
+    start.airborne = start.hot = false;
+    Rig r(start);
+    r.tick(120);
+    require(r.s.wow && r.s.engines[0].thrust_n==0, "cold state");
+    r.cmd.run = {true,true};
+    r.tick(120);
+    require(r.bus.engines[0].blocked==Inhibit::power, "battery interlock");
+    r.cmd.battery = true;
+    r.cmd.stick.throttle = .7;
+    r.tick(120);
+    require(r.bus.engines[0].blocked==Inhibit::idle, "idle interlock");
+    r.cmd.stick.throttle=0;
+    r.tick(2*120);
+    require(r.s.engines[0].n2>5 && r.s.engines[1].n2<.1 &&
+            r.bus.engines[1].blocked==Inhibit::waiting, "starter ownership");
+    r.tick(21*120);
+    r.report("starter");
+    require(r.s.engines[0].running && !r.s.engines[1].running && r.bus.generator,"left generator");
+    r.tick(21*120);
+    require(r.s.engines[1].running && r.bus.hydraulic[1]>.98,"both online");
+    require(r.s.tas_mps<.05 && r.s.fuel_kg<airframe(start.aircraft).fuel_capacity_kg*start.fuel,
+            "parked, fuel used");
+    r.cmd.gear_down=false;
+    r.tick();
+    require(r.bus.gear_lock==GearLock::wheels && r.bus.controls.gear==1,"gear ground lock");
+    r.cmd.gear_down=true;
+    r.cmd.flaps=.5;
+    r.tick(3*120);
+    r.cmd.stick.throttle=1;
+    r.cmd.parking=false;
+    r.tick(10);
+    require(!r.s.engines[0].afterburner && r.s.engines[0].n2<85,"instant spool");
+    double rotate=0, airborne=0, peak=0;
+    for(int i=0;i<36*120;++i){
+        if (r.s.tas_mps>72 && rotate==0) rotate=r.s.time;
+        r.cmd.stick.pitch = rotate==0 ? 0 : std::clamp(.68-.041*r.s.pitch_deg,-.2,.68);
+        if (r.s.agl_m>5) {
+            if (airborne==0) {
+                airborne = r.s.time;
+                r.report("airborne");
+            }
+            r.cmd.gear_down=false;
+            r.cmd.flaps=0;
+        }
+        r.tick();
+        peak=std::max(peak,r.s.nz);
+    }
+    r.report("climb");
+    require(rotate>0 && airborne>rotate && r.s.agl_m>120 && r.s.climb_mps>3,"takeoff");
+    require(r.s.engines[0].afterburner && r.bus.controls.gear<.01 && peak<7.5,"gear up and wet thrust");
+}
+
+void cruise(Start start) {
+    auto trimmed = Dynamics::trim("data/fdm", start);
+    require(trimmed.has_value(),"trim convergence");
+    start = *trimmed;
+    std::cout<<"trim angle="<<start.pitch_deg<<" throttle="<<start.starting_power<<" elevator="<<start.elevator_bias<<'\n';
+    Rig r(start);
+    require(std::abs(r.s.pitch_deg-start.pitch_deg)<.1,"initial pitch");
+    require(std::abs(r.s.mass_kg-(start.aircraft=="F-5E"?6000:13565))<10,"airframe mass");
+    double peak=0;
+    for (int i=0;i<120*90;++i) {
+        r.tick();
+        peak=std::max(peak,std::abs(r.s.altitude_m-start.altitude_m));
+    }
+    r.report("stabilized");
+    std::cout << "peak altitude departure " << peak << '\n';
+    require(peak<3 && std::abs(r.s.roll_deg)<1 && std::abs(r.s.nz-1)<.02 &&
+            std::abs(r.s.tas_mps-start.tas_mps)<1,"stabilized cruise");
+    r.cmd.stick.roll=.38;
+    r.tick(65);
+    r.report("right bank");
+    require(r.s.roll_deg>6 && r.s.roll_deg<90,"right roll");
+    r.cmd.stick.roll=0;
+    r.cmd.stick.pitch=.7;
+    r.tick(85);
+    r.report("pull");
+    require(r.s.pitch_deg>6 && r.s.nz>2.5,"positive G pull");
+}
+
+void trim_envelope(Start start){
+    for (const double height : {800., 3800., 6000.}) {
+        for (const double fuel : {.3,.95}) {
+            start.altitude_m=height;
+            start.fuel=fuel;
+            start.store_kg=420;
+            start.tas_mps=height>5000 ? 205 : 155;
+            auto result=Dynamics::trim("data/fdm",start);
+            require(result.has_value(),"loaded trim convergence");
+            Rig r(*result);
+            r.tick(1200);
+            require(std::abs(r.s.altitude_m-height)<2 && std::abs(r.s.tas_mps-start.tas_mps)<1,
+                    "loaded trim accuracy");
+        }
+    }
+    start.tas_mps=45.;
+    require(!Dynamics::trim("data/fdm",start),"impossible trim rejected");
+}
+
+void asymmetry(Start start){
+    start.store_kg = 360;
+    Rig r(start);
+    r.tick(120);
+    const auto mass=r.s.mass_kg;
+    r.cmd.stores_kg={0,0};
+    r.tick(10);
+    require(std::abs((mass - r.s.mass_kg)-360)<.6, "stores affect mass");
+    r.cmd.run[0] = false;
+    r.cmd.stick.throttle=.84;
+    r.tick(3*120);
+    r.report("left shutdown");
+    require(!r.s.engines[0].running && r.s.engines[1].running &&
+            r.s.engines[1].thrust_n>10000 && r.s.heading_deg<90,"single engine yaw");
+    const double fuel=r.s.fuel_kg;
+    r.fault.leak_kg_s[0]=4;
+    r.fault.hydro_health[0]=0;
+    r.fault.engine_health[1]=0;
+    r.tick(2*120);
+    require(fuel-r.s.fuel_kg>7.99 && r.bus.hydraulic[0]<.01 && !r.s.engines[1].running,
+            "failure propagation");
+}
+
+void recovery(Start start) {
+    start.altitude_m = 4500;
+    start.pitch_deg = airframe(start.aircraft).critical_aoa_deg+2;
+    start.tas_mps = 92;
+    start.starting_power=.17;
+    Rig r(start);
+    r.cmd.assist=false;
+    r.tick(3);
+    r.report("stall");
+    require(r.bus.stall,"stall indication");
+    r.cmd.stick.pitch = -.5;
+    r.cmd.stick.throttle = 1;
+    r.tick(110);
+    r.report("recover");
+    require(!r.bus.stall && r.s.alpha_deg<12 && r.s.altitude_m>4350,"unload to recover");
+}
+} // namespace
+
+int main(int argc, char** argv){
+    if(argc>1) std::filesystem::current_path(argv[1]);
+    int failed=0;
+    for (auto id : {"F-5E","MiG-29A"}) {
+        std::cout << "\n" << id << '\n';
+        Start start;
+        start.aircraft=id;
+        start.ground_m=35.;
+        if(start.aircraft=="MiG-29A") start.starting_power=.435;
+        for(auto check : {cold_launch,cruise,trim_envelope,asymmetry,recovery}) {
+            try { check(start); }
+            catch (const std::exception& e) {
+                ++failed;
+                std::cout << "FAILED " << id << " " << e.what() << '\n';
+            }
+        }
+    }
+    return failed;
+}

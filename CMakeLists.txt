@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 cmake_minimum_required(VERSION 3.20)
-project(AirCombat VERSION 0.1.0 LANGUAGES CXX)
+project(AirCombat VERSION 0.2.0 LANGUAGES C CXX)
 
 option(AIRCOMBAT_BUILD_LAB "Build the host-side input and mode simulator" ON)
+option(AIRCOMBAT_SIM "Build the simulator and FlightGear flight model" ON)
 include(CTest)
 
 add_library(aircombat_core STATIC src/controls.cpp src/aircraft.cpp)
@@ -21,6 +22,21 @@ add_library(aircombat_aircraft STATIC src/aircraft/initial.cpp)
 target_link_libraries(aircombat_aircraft PUBLIC aircombat_core)
 set_target_properties(aircombat_aircraft PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
+if(AIRCOMBAT_SIM)
+  add_subdirectory(third_party)
+  add_library(aircombat_sim STATIC src/dynamics.cpp src/systems.cpp)
+  set_target_properties(aircombat_sim PROPERTIES POSITION_INDEPENDENT_CODE ON)
+  target_link_libraries(aircombat_sim PUBLIC aircombat_aircraft PRIVATE fg_dynamics)
+  if(BUILD_TESTING)
+    add_executable(flight_probe tests/flight_probe.cpp)
+    target_link_libraries(flight_probe PRIVATE aircombat_sim)
+    add_executable(flight_checks tests/flight_checks.cpp)
+    target_link_libraries(flight_checks PRIVATE aircombat_sim)
+    add_test(NAME flight COMMAND flight_checks ${CMAKE_CURRENT_SOURCE_DIR})
+    set_tests_properties(flight PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
+  endif()
+endif()
+
 if(AIRCOMBAT_BUILD_LAB)
   add_executable(aircombat-lab src/lab.cpp)
   target_link_libraries(aircombat-lab PRIVATE aircombat_aircraft)
@@ -34,6 +50,8 @@ if(BUILD_TESTING)
   endforeach()
   find_package(Python3 3.10 COMPONENTS Interpreter)
   if(Python3_Interpreter_FOUND)
+    add_test(NAME airframe_xml COMMAND ${Python3_EXECUTABLE} -B
+      ${CMAKE_CURRENT_SOURCE_DIR}/tools/aircraft.py --check)
     foreach(name IN ITEMS plan_terrain flightgear)
       add_test(NAME ${name} COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${name}.py)
