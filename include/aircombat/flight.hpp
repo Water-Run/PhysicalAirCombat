@@ -132,7 +132,8 @@ struct Immersion {
     std::array<double,part_count> fill{};
     std::array<double,max_engines> ingestion{};
     double displaced=0.,flooded=0.,wet_time=0.,underwater=0.,impact=0.,surface=0.;
-    bool contact=false,ditched=false,bus_wet=false;
+    bool contact=false,bus_wet=false;
+    double peak_pa=0.,crush_work=0.;
     int first=-1;
 };
 

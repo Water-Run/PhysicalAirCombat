@@ -40,10 +40,25 @@ void exercise(const char* id) {
     test(s.part(RootL).detached && panel.detached && !s.part(RootR).detached,"hierarchical failure");
     test(s.take_detached().size()==2 && s.take_detached().empty(),"single separation notification");
     test(s.effects().leak_kg_s[0]>1 && s.effects().hydro_health[0]<.1,"hydraulics and fuel");
+    // Apply a couple without changing measured normal acceleration. A
+    // normal operating cycle and an extreme off-axis impulse must diverge.
+    Structure spar(spec);
+    ElasticState bend{};
+    const double rated=(spec.dry_mass+.75*spec.fuel_capacity_kg)*9.80665*spec.limit_g*spec.span_m*.074;
+    bend.wing[0].root_moment_nm=rated;
+    for(int i=0;i<48;i++)spar.update(state,sys,bend);
+    test(spar.broken_links()==0,"rated bending broke undamaged structure");
+    bend.wing[0].root_moment_nm=1.95*rated;
+    for(int i=0;i<22;i++)spar.update(state,sys,bend);
+    test(spar.part(RootL).detached && !spar.part(RootR).detached,"overloaded cap retained a wing");
     Structure hot(spec);
     sys.controls.engines[0].cutoff=false;
+    state.engines[0].running=true;
+    state.engines[0].egt_c=550.;
+    sys.feed[0]=1.;
     hot.hit(MotorL,{hot.part(MotorL).center,{.22,.2,-.66},.62,true});
     for(int k=0;k<180;k++)hot.update(state,sys,flex);
+    std::cout<<"hot compartment "<<hot.part(MotorL).fire<<" drive "<<hot.effects().engine_health[0]<<'\n';
     test(hot.effects().engine_health[0]<.62 && hot.part(MotorL).fire>.45,"fire");
     test(hot.effects().engine_health[1]==1,"cross shaft contamination");
     hot.suppress(0);test(hot.part(MotorL).fire==0,"extinguishing");

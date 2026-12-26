@@ -289,14 +289,8 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         f.nz+=delta.y/(gravity*fixed_dt);
         f.east_mps=body.velocity.x; f.north_mps=-body.velocity.z; f.climb_mps=body.velocity.y;
         f.q_rad_s=body.omega.x; f.r_rad_s=-body.omega.y; f.p_rad_s=-body.omega.z;
-        if(!a.water.ditched && a.water.wet_time>1.6 && speed(f)<19. &&
-           std::abs(f.climb_mps)<1.8 && std::abs(f.roll_deg)<49. && a.water.underwater<.08 &&
-           !a.structure.lost() && !a.structure.part(Nose).detached){
-            a.water.ditched=true;
-            a.task.landed=true;
-            record("ditched",a);
-        }
-        if(a.water.underwater>1.36 || a.structure.lost())a.enter_wreck(End::water);
+        // Contact is an observation. No touchdown award, change of flight
+        // model or shutdown is triggered by elapsed time in water.
         return;
     }
     const double sink=std::max(0.,-old.climb_mps);
@@ -390,7 +384,7 @@ void World::advance_actor(AircraftSlot& a){
         scatter(a);
         return;
     }
-    a.ground_time=f.wow?a.ground_time+fixed_dt:0;
+    a.ground_time=f.wow && !a.water_contact?a.ground_time+fixed_dt:0;
     if(a.ground_time>1.7 && speed(f)<18. && !a.task.landed && tick>1200 && a.initial.airborne) {
         a.task.landed=true;
         record("landed",a);
@@ -666,7 +660,17 @@ void World::step(){
     for(unsigned i=0;i<slots.size();++i)
         for(unsigned j=i+1;j<slots.size();++j)contact(*slots[i],*slots[j]);
     for(auto& actor:slots)static_contact(*actor);
-    for(auto& a:slots)advance_actor(*a);
+    for(auto& a:slots){
+        std::array<double,part_count> before{};
+        for(int i=0;i<part_count;i++)before[i]=a->structure.part(i).fire;
+        advance_actor(*a);
+        for(int i=0;i<part_count;i++){
+            const auto& p=a->structure.part(i);
+            if(p.fire>=.04 && before[i]<.04 && !p.detached)
+                record("fire",*a,-1,i,p.fire,Weapon::none,
+                       a->frame().world(p.breached?p.breach:p.center).added_to(a->geo()));
+        }
+    }
     for(auto& a:slots)if(a->escape.phase!=EscapePhase::seated || a->escape.presses)advance_escape(*a);
     // A split tank on a grounded but recognisable body makes a local
     // burning spill, not another whole airframe breakup. Remove only the

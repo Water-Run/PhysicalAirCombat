@@ -464,6 +464,12 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.mach=f.tas_mps/std::sqrt(401.87*std::max(216.65,288.15-.0065*f.altitude_m));
     f.wow=grounded;f.wheels={};
     const auto controls=systems.update(f,commands,failures());
+    // The free body is outside JSBSim. Debit leaks here exactly once.
+    for(int i=0;i<3;++i){
+        const double lost=std::min(f.tanks_kg[i],controls.leak_kg_s[i]*fixed_dt);
+        f.tanks_kg[i]-=lost;f.mass_kg-=lost;f.fuel_kg-=lost;
+    }
+    f.fuel_kg=std::max(0.,f.fuel_kg);
     for(int i=0;i<spec.engine_count;++i) {
         auto& e=f.engines[i];
         const double windmill=structure.part(engine_part(i)).detached?0.:std::min(f.tas_mps*.043,19.);

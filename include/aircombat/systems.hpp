@@ -51,7 +51,16 @@ struct TankFeed {
     std::array<double,2> ports{};
     bool open=false;
 };
+struct Inlet {
+    // Rear-facing pressure barrier is a hydraulic actuator. The five
+    // auxiliary leaves are passive, independently damped spring hinges.
+    double ramp=0.,depression=0.,delivery=1.;
+    std::array<double,5> angle{},rate{};
+    void step(const EngineState&,double cas,double gear,double hydraulic,double damage);
+};
+
 struct SystemsState {
+    std::array<Inlet,2> intake{};
     std::array<TankFeed,3> tanks{};
     std::array<double,max_engines> feed{};
     std::array<double,2> generator_load{};

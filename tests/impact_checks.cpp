@@ -126,7 +126,7 @@ void midair(Terrain& atlas){
     check(intact.collapse_work()<before && intact.collapse_work()>0.,"residual load paths did not affect failure work");
 }
 void water(Terrain& atlas){
-    for(const auto* type:{"F-20","MiG-29A"})for(int profile:{0,1,2}){
+    for(const auto* type:{"F-20","MiG-29A"})for(int profile:{0,1,2,3}){
         Mission m;m.aircraft=type;m.loadout=3;m.weather=Weather::clear;
         World w("data/fdm",atlas,m);
         w.slots.clear();
@@ -137,21 +137,34 @@ void water(Terrain& atlas){
         s.pitch_deg=profile==0?5.:profile==1?3.:-36.;
         s.climb_mps=profile==0?-1.2:profile==1?-2.:-114.;
         s.roll_deg=profile==1?18.:0.;
+        if(profile==3){
+            s.tas_mps=132.27;s.climb_mps=-5.89;s.roll_deg=-.56;
+            s.pitch_deg=6.56;s.fuel=.01;s.starting_power=.056;
+        }
         w.slots.push_back(std::make_unique<AircraftSlot>(0,0,Control::pilot,"data/fdm",s,m));
         auto& a=w.at(0);
         int left=-1,right=-1;
-        for(int i=0;i<480 && a.alive();i++){
+        for(int i=0;i<480 && a.end!=End::shattered;i++){
             w.advance(1);
             if(a.water.ingestion[0]>=1. && left<0)left=i;
             if(a.water.ingestion[1]>=1. && right<0)right=i;
         }
         std::cout<<type<<" water "<<profile<<" intake L/R "<<left<<" "<<right<<" AGL "<<a.flight.agl_m
-                 <<" displaced "<<a.water.displaced<<" wet "<<a.water.wet_time<<'\n';
+                 <<" displaced "<<a.water.displaced<<" wet "<<a.water.wet_time<<" peak "<<a.water.peak_pa
+                 <<" crush "<<a.water.crush_work<<" health "<<a.structure.integrity()
+                 <<" contacts "<<a.structure.broken_links()<<" sink "<<a.flight.climb_mps<<" speed "<<a.flight.tas_mps<<'\n';
+        check(!a.task.landed && std::none_of(w.history.begin(),w.history.end(),[](const auto& e){
+            return e.name=="ditched" || e.name=="landed";
+        }),"water contact awarded a runway landing");
+        if(profile==3){
+            check(a.water.crush_work>0. && a.structure.integrity()<.90,"high-speed water entry left the shell intact");
+            continue;
+        }
         if(profile==2){
             check(a.end==End::shattered && !w.wreckage.empty() && a.water_contact,"high energy entry survived");
             continue;
         }
-        check(a.alive() && a.water.ditched && a.task.landed && a.water_contact,"survivable ditching lost");
+        check(a.alive() && a.water_contact,"survivable ditching lost");
         check(left>=0 && !a.flight.engines[0].running && a.water.flooded>0.,"intake not flooded");
         check(a.water.displaced>0. && std::abs(a.flight.climb_mps)<1. && a.flight.tas_mps<18.,"unstable displacement");
         if(profile==1 && m.aircraft=="MiG-29A")

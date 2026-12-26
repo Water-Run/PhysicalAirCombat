@@ -28,16 +28,19 @@ inline GearPose gear_pose(const Airframe& spec,int i,double travel){
     const double side=nose?0.:i==1?-1.:1.;
     const auto ramp=[](double t){ t=saturate(t);return t*t*(3.-2.*t); };
     const double folded=1.-ramp((travel-.105)/.796);
-    const double doors=ramp(travel/.154);
+    const double doors=ramp(travel/.104);
     const double leaves=doors*ramp((1.-travel)/.143);
-    const double swivel=mig&&!nose?side*1.57079632679*ramp((folded-.065)/.85):0.;
+    const double swivel=mig&&!nose?side*1.57079632679*ramp((folded-.08)/.74):0.;
     const double shortened=mig&&nose?.36*ramp((folded-.055)/.82):0.;
-    const double pitch=nose?(mig?-1.55:1.53):mig?1.54:.28;
-    const double offset=nose?(mig?0.:.088):side*(mig?.177:.144);
-    const Vec pivot{nose?-offset:side*(spec.main_y_m-(mig?.32:.45))-offset,
-                    mig?(nose?.23:.046):(nose?-.395:-.23),
-                    nose?spec.nose_x_m-.11:spec.main_x_m+.21};
-    return {pitch*folded,nose||mig?0.:-side*folded*1.4,swivel,shortened,
-            (nose?1.:-side)*1.33*doors,1.41*leaves,std::cos(folded*std::numbers::pi*.5),pivot};
+    const double pitch=nose?(mig?-1.55:1.84):mig?1.45:.06;
+    const double offset=nose?(mig?0.:.228*.56*.69):side*(mig?.406:.33)*.68*.64;
+    const Vec pivot{nose?-offset:side*(spec.main_y_m+(mig?-.045:.015)),
+                    mig?(nose?.23:-.048):nose?-.395:-.23,
+                    nose?spec.nose_x_m-.11:spec.main_x_m+(mig?.21:.066)};
+    // Main trunnions sweep around the outside of the intake before the
+    // rotating wheel enters the bay. Doors clear the tyre before it moves.
+    const double roll=nose?0.:mig?side*(.305*std::sin(folded*std::numbers::pi)-.049*folded):-side*folded*1.488;
+    return {pitch*folded,roll,swivel,shortened,
+            (nose?-1.:side)*1.46*doors,1.51*leaves,std::cos(folded*std::numbers::pi*.5),pivot};
 }
 } // namespace aircombat

@@ -22,6 +22,30 @@ void enter(Powerplant& plant, EngineStage next) {
 }
 } // namespace
 
+void Inlet::step(const EngineState& engine,double cas,double gear,double pressure,double health){
+    const double speed=std::max(0.,cas);
+    const double drive=unit((engine.n2-21.)/66.);
+    const double pressure_authority=unit((pressure-.09)/.71)*unit((health-.13)/.64);
+    const bool guard=gear>.86 && speed<55.56 && engine.n2>35.;
+    const double wedge=unit((speed/338.-1.23)*.91)*.46;
+    const double demand=guard?1.:wedge;
+    ramp=approach(ramp,demand,(demand>ramp?.63:.96)*pressure_authority);
+    const double flow=drive*(.28+.72*drive);
+    double bypass=0.;
+    for(double leaf:angle)bypass+=.17*std::sin(leaf);
+    const double primary=(1.-ramp)*(.77+unit(speed/163.));
+    const double imbalance=std::max(0.,flow-.694*primary-.81*bypass);
+    depression+=(-std::expm1(-fixed_dt*18.))*(imbalance-depression);
+    for(int i=0;i<5;++i){
+        const double hinge=pressure<.06 && !engine.running?0.:depression*(1.36+.049*i);
+        const double torque=hinge-.34*angle[i]-.026-.042*rate[i];
+        rate[i]+=fixed_dt*torque/(.0026+.00012*i);
+        angle[i]+=fixed_dt*rate[i]*unit((health-.11)/.38);
+        if(angle[i]<0. || angle[i]>.916){angle[i]=std::clamp(angle[i],0.,.916);rate[i]=0.;}
+    }
+    delivery=unit((primary+1.22*bypass+.26)/(flow+.05));
+}
+
 Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     pitch_integral_ = start.elevator_bias;
     fit_={installation(spec_.id,"tank1"),installation(spec_.id,"tank2"),installation(spec_.id,"tank3")};
@@ -339,6 +363,13 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
     for(int i=0; i<spec_.engine_count; ++i) {
         engine(i,f,in,damage,starter>=0 && starter!=i);
         if (state_.controls.engines[i].starter) starter=i;
+    }
+    if(spec_.id=="MiG-29A"){
+        for(int i=0;i<2;++i){
+            auto& inlet=state_.intake[i];
+            inlet.step(f.engines[i],f.cas_mps,state_.controls.gear,state_.hydraulic[0],damage.engine_health[i]);
+            state_.controls.engines[i].power*=.31+.69*inlet.delivery;
+        }
     }
     surfaces(f,in,damage);
     state_.stall = !f.wow && f.tas_mps>18 && f.alpha_deg>spec_.critical_aoa_deg-2.5;

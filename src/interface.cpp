@@ -168,6 +168,11 @@ json pose(const AircraftSlot& a,bool detail=true) {
         const auto& p=a.structure.part(i);
         if(!p.active || (a.structure.section_health(i)>.9999 && !p.bent && p.fire==0))continue;
         json section{{"id",i},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},{"detached",p.detached},{"fire",rounded(p.fire)}};
+        if(p.breached || p.fire>.001 || p.mist>.001){
+            section["breach"]=vector(p.breached?p.breach:p.center);
+            section["heat"]=rounded(p.heat);
+            section["mist"]=rounded(p.mist);
+        }
         if(p.bent && !p.detached) {
             section["center"]=vector(p.center);section["half"]=vector(p.half);
             auto& displacement=section["offsets"]=json::array();
@@ -200,7 +205,7 @@ json pose(const AircraftSlot& a,bool detail=true) {
     return {
         {"slot",a.id},{"id",a.model()},{"escape",escape_results(a)},{"team",a.team},{"end",int(a.end)},
         {"crush",rounded(a.end==End::shattered?a.impact_kj_kg:a.crush_joules/std::max(1.,f.mass_kg)*.001)},
-        {"water",a.water_contact},{"waterline",rounded(a.water.surface)},{"ditched",a.water.ditched},
+        {"water",a.water_contact},{"waterline",rounded(a.water.surface)},{"waterPeakPa",rounded(a.water.peak_pa)},
         {"integrity",rounded(a.structure.integrity(),10000.)},{"impact",vector(a.impact_site)},{"entry",vector(a.entry_velocity)},
         {"rails",std::move(rail)},{"servos",std::move(servos)},{"loads",std::move(forces)},
         {"aero",{rounded(f.aero_normal_n,1.),rounded(f.aero_drag_n,1.),rounded(f.aero_roll_nm,1.),
@@ -209,6 +214,8 @@ json pose(const AircraftSlot& a,bool detail=true) {
         {"alarmAge",rounded(a.equipment.alerts().age,100.)},{"eye",vector(a.spec.eye)},
         {"position",location(a.geo())},{"velocity",vector(a.velocity())},
         {"angles",{rounded(f.roll_deg),rounded(f.pitch_deg),rounded(f.heading_deg)}},
+        {"intake",{{rounded(s.intake[0].ramp),rounded(s.intake[0].depression),rounded(s.intake[0].delivery),s.intake[0].angle},
+                    {rounded(s.intake[1].ramp),rounded(s.intake[1].depression),rounded(s.intake[1].delivery),s.intake[1].angle}}},
         {"gear",rounded(ctrl.gear)},{"wheel",{rounded(a.rotation[0]),rounded(a.rotation[1]),rounded(a.rotation[2])}},
         {"compression",a.strut_travel},{"legs",a.leg_travel},{"mechanism",std::move(kinematics)},{"wheelRate",a.wheel_rate},
         {"surfaces",{rounded(ctrl.steer),rounded(ctrl.roll),rounded(ctrl.pitch),rounded(ctrl.yaw),
@@ -298,7 +305,7 @@ json instruments(const AircraftSlot& a) {
         {"seeker",int(v.seeker)},{"signal",rounded(v.heat_signal)},{"quality",rounded(v.quality)},{"locked",v.locked},
         {"cue",{rounded(v.seeker_azimuth,100.),rounded(v.seeker_elevation,100.)}},
         {"waypoint",location(task.waypoint)},{"wp",task.waypoint_index},{"score",task.score},{"hits",task.hits},
-        {"water",a.water_contact},{"ditched",a.water.ditched},{"ingestion",a.water.ingestion},
+        {"water",a.water_contact},{"waterWorkJ",rounded(a.water.crush_work)},{"ingestion",a.water.ingestion},
         {"floodedLitres",rounded(a.water.flooded*1000.)},{"displacementM3",rounded(a.water.displaced)},
         {"peakG",rounded(crew.peak_positive)},{"minG",rounded(crew.peak_negative)},{"crew",std::move(seats)},
         {"maxG",a.spec.limit_g},{"tempC",rounded(a.ambient)},{"gearLoad",a.impact_load},{"tireC",a.tire_temperature},{"tireWear",a.tire_wear},
@@ -427,6 +434,7 @@ struct Session {
             const auto m=parse_mission(request.at("config"));
             Start s;
             s.aircraft=m.aircraft;s.fuel=m.fuel;s.starting_power=0.;
+            s.airborne=!request.value("parked",false);
             Avionics fit;
             fit.set_loadout(m,airframe(s.aircraft));
             s.mounts_kg=fit.suspended();

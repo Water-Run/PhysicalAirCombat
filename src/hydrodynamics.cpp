@@ -8,9 +8,21 @@ namespace {
 constexpr double rho=1024.;
 struct Wetted {
     double volume=0.,wet=0.,area=0.,weight=0.,work=0.,head=0.;
-    Vec impulse{},where{};
+    Vec impulse{},where{},contact{};
+    double strongest=0.;
     int interval=-1,panel=-1;
 };
+// Representative skin gauge / unsupported bay width. A uniformly loaded
+// simply supported strip first yields at p = 4/3 * sigma_y * (t/b)^2.
+// Stiffeners and two-way action share the bending moment. These are
+// effective section estimates, not aircraft-specific test data.
+double panel_limit(const SectionMaterial& m,const PartState& piece,bool solid,bool wing){
+    const double bay=std::clamp(std::min(piece.half.z*.28,piece.half.x*.44),.105,.31);
+    const double gauge=solid?.0045:wing?.00165:.0021;
+    const double slender=gauge/bay;
+    const double reserve=std::max(.09,piece.integrity()*(1.-.62*piece.fire));
+    return (4./3.)*m.yield*slender*slender*(solid?3.1:2.5)*reserve;
+}
 bool motor(int id){return id==MotorL || id==MotorR || (id>=ExtraMotor && id<Pylon0);}
 Vec mouth(const Airframe& spec,const Structure& hull,int i) {
     if(spec.id=="MiG-29A")return {i?.91:-.91,-.34,-3.4};
@@ -54,6 +66,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         const bool panel=id>=RootL&&id<=WingR;
         const bool engine=motor(id);
         const bool solid=gear || id>=Pylon0 || engine;
+        const double capacity=panel_limit(section_material(spec,id),piece,solid,panel);
         // Four columns per cell, sampled about the midpoints of the faces.
         // Corner order is span, thickness, chord, shared with collision_skin.
         const auto& p=cell.point;
@@ -93,7 +106,13 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             const double down=-initial_v.dot(normal);
             const double dynamic=std::max(0.,down);
             const double planing=.5*rho*wetted*dynamic*dynamic*(panel?1.5:1.09);
-            const double slam=.5*rho*wetted*std::max(0.,entry)*std::max(0.,entry)*1.36;
+            // The advancing wet front entrains water. Its mass flux grows
+            // with forward speed, while a receding surface cannot slam.
+            const double entering=std::max(0.,entry);
+            const double tangent=(initial_v+up*entry).length();
+            const double edge=saturate(1.-fraction);
+            const double added_rate=rho*wetted*edge*(.68*entering+.12*tangent);
+            const double slam=added_rate*entering;
             const Vec thrust=normal*std::min(planing*h,dynamic*.72/body.inverse_mass(arm,normal))+
                 up*std::min(slam*h,std::max(0.,entry)*.65/body.inverse_mass(arm,up));
             const double speed=initial_v.length();
@@ -110,11 +129,24 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             const auto local=body.basis.body(impulse);
             if(live)dynamics.impulse(arm,local);
             const double work=std::max(0.,-.5*(thrust+drag).dot(initial_v+body.point_velocity(arm)));
-            const double load=(thrust+drag).length()/std::max(1.e-8,wetted*h);
-            const double yield=section_material(spec,id).yield;
-            const double stress=saturate(load/(yield*.006*std::max(.1,piece.integrity())));
-            const double transferred=work*stress*(.07+.77*stress);
-            if(transferred>part.work){part.interval=cell.interval;part.panel=cell.panel;}
+            // Friction heats water. Only the normal impact and the
+            // intercepted frontal flow are available to deform the shell.
+            const double pressure=thrust.length()/std::max(1.e-8,wetted*h);
+            const double ram=.5*rho*speed*speed*std::sqrt(fraction);
+            const double exposure=std::clamp((factor-.0067)/factor,0.,1.);
+            const double head=ram*exposure*(solid?.83:panel?.104:.206);
+            const double load=pressure+head;
+            water.peak_pa=std::max(water.peak_pa,load);
+            const double plastic=saturate(1.-capacity/std::max(load,1.));
+            const double normal_work=std::max(0.,-.5*thrust.dot(initial_v+body.point_velocity(arm)));
+            const double intercepted=std::lerp(std::min(work,normal_work),work,exposure);
+            // The shell only absorbs part of the incident flow work. Water
+            // entrainment, spray and separation retain the remainder.
+            const double transferred=intercepted*plastic*plastic*(solid?.22:.32);
+            if(transferred>part.strongest){
+                part.interval=cell.interval;part.panel=cell.panel;
+                part.strongest=transferred;part.contact=arm;
+            }
             part.work+=transferred;
             part.impulse+=local;
             const auto weight=impulse.length();
@@ -135,12 +167,13 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         }
         water.flooded+=p.volume*water.fill[id];
         if(p.weight<.001)continue;
-        const Vec at=p.where/p.weight;
+        const Vec at=p.work>.01?p.contact:p.where/p.weight;
+        water.crush_work+=p.work;
         water.impact+=p.work;
         // Spread sustained displacement pressure over the section, keeping
         // the initial slam local. The rigid-body reaction was applied above.
         if(p.work>1.)absorb(id,at,p.impulse,p.work);
-        const double broad=std::max(.21,std::sqrt(p.area)*.46);
+        const double broad=std::clamp(std::sqrt(p.area)*.31,.16,.74);
         structure.crush(id,at,p.impulse,broad,p.work,p.interval,p.panel);
     }
     const bool single=spec.id=="F-20";
@@ -154,7 +187,8 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         if(fraction<=0.)continue;
         const double inflow=std::max(0.,-body.point_velocity(intake).dot(body.basis.back));
         const double demand=saturate(flight.engines[i].n2/100.);
-        water.ingestion[i]=saturate(water.ingestion[i]+h*fraction*(.49+3.4*demand+.12*inflow));
+        const double opening=spec.id=="MiG-29A"?1.-systems.state().intake[i].ramp:1.;
+        water.ingestion[i]=saturate(water.ingestion[i]+h*fraction*opening*(.49+3.4*demand+.12*inflow));
         if(water.ingestion[i]>=1.)commands.run[i]=false;
     }
     const auto seat=body.basis.world(spec.eye).dot(up);

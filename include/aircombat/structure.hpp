@@ -34,6 +34,9 @@ struct PartState {
     double payload=0, load_factor=0;
     Vec applied_load{};
     double stress=0, fatigue=0, mount=1, fire=0;
+    Vec breach{};
+    double mist=0.,heat=0.,local_work=0.;
+    bool breached=false;
     // Fitted sectional displacements of the forward and aft lattice rings.
     std::array<Vec,8> delta{};
     bool active=false, detached=false, bent=false;
@@ -202,6 +205,7 @@ private:
     std::array<int,part_count> begin_{};
     std::array<int,part_count> joints_{};
     std::array<double,part_count> fatigue_load_{};
+    std::array<double,2> bending_load_{};
     std::vector<Node> nodes_;
     std::vector<Link> links_;
     std::vector<Separation> debris_;
@@ -228,7 +232,11 @@ private:
     std::vector<InstalledUnit> equipment_;
     double hazard_rate_=0.;
     void outfit();
+    void transmit(int part, Vec point, Vec impulse, double radius);
     void damage_equipment(int id,Vec hit,double radius,double work);
+    struct FeedLine {double charge=0.,temperature=0.,inhibitor=0.;};
+    std::array<FeedLine,max_engines> lines_{};
+    void feed_fire(const FlightState&,const SystemsState&);
     void age_equipment(const FlightState&);
     void route_equipment();
     double g_wear_=0;
