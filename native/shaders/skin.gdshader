@@ -20,6 +20,12 @@ uniform vec4 ribs[10]; // x, leading z, trailing z, y
 uniform int rib_count=0;
 uniform sampler2D rails : filter_nearest, repeat_disable;
 uniform float hinge_u=-1.;
+uniform sampler2D skeleton : filter_nearest,repeat_disable;
+uniform int member=-1;
+uniform int inspection=0;
+uniform bool interior=false;
+uniform bool structure_active=false;
+uniform float skin_temperature=0.;
 
 instance uniform vec3 modal : instance_index(0);
 instance uniform vec4 hot : instance_index(1);
@@ -36,6 +42,50 @@ instance uniform vec3 c7 : instance_index(11);
 instance uniform vec4 cabin_cut : instance_index(12);
 varying vec3 location;
 varying float cavity;
+varying vec2 grid;
+varying float diagnostic;
+varying float material_heat;
+
+vec3 lattice(vec3 p,int id) {
+    vec4 center=texelFetch(skeleton,ivec2(0,id),0);
+    vec3 half_dim=texelFetch(skeleton,ivec2(1,id),0).xyz;
+    if(half_dim.x<=0.)return vec3(0.);
+    int dir=int(center.w);
+    vec3 uvw=clamp((p-center.xyz)/(2.*max(half_dim,vec3(.001)))+.5,vec3(0.),vec3(1.));
+    if(dir==1)uvw=uvw.yzx;
+    else if(dir==2)uvw=uvw.zxy;
+    float k=uvw.x*5.;
+    int j=clamp(int(k),0,4);
+    float ratio=k-float(j);
+    vec3 shift=vec3(0.);
+    for(int i=0;i<8;i++){
+        vec3 dp=texelFetch(skeleton,ivec2(3+4*j+i,id),0).xyz;
+        shift+=dp*((i&1)!=0?uvw.y:1.-uvw.y)*((i&2)!=0?uvw.z:1.-uvw.z)*((i&4)!=0?ratio:1.-ratio);
+    }
+    return shift;
+}
+
+vec3 airframe(vec3 p,int id){
+    vec3 local=lattice(p,id);
+    if(id>2)return local;
+    // Identical overlap field at the seams of the three fuselage meshes.
+    // A disconnected end never pulls the remaining centre section.
+    vec4 keel=texelFetch(skeleton,ivec2(0,0),0);
+    vec3 extent_=texelFetch(skeleton,ivec2(1,0),0).xyz;
+    int neighbour=p.z<keel.z?1:2;
+    vec3 size_=texelFetch(skeleton,ivec2(1,neighbour),0).xyz;
+    if(size_.x<=0.||extent_.z<=0.)return local;
+    float t=smoothstep(.70,1.14,abs(p.z-keel.z)/extent_.z);
+    return mix(id==0?local:lattice(p,0),id==neighbour?local:lattice(p,neighbour),t);
+}
+
+vec3 analytic_colour(float value){
+    float x=clamp(value,0.,1.);
+    vec3 low=mix(vec3(.005,.019,.13),vec3(.025,.35,.85),smoothstep(0.,.33,x));
+    vec3 mid=mix(low,vec3(.043,.881,.614),smoothstep(.31,.54,x));
+    vec3 warm=mix(mid,vec3(1.,.678,.031),smoothstep(.53,.761,x));
+    return mix(warm,vec3(.908,.04,.009),smoothstep(.68,.974,x));
+}
 
 vec3 skin_displacement(vec3 p) {
     vec3 w = clamp((p-failure.xyz) / (2.0*max(extent,vec3(0.007)))+0.5,vec3(-0.2),vec3(1.2));
@@ -46,7 +96,7 @@ vec3 skin_displacement(vec3 p) {
 
 // Differential of the actual deformed material surface. Both edges are
 // sampled from the same beam stations as the hinge bearings and hardpoints.
-vec3 carry(in vec3 p,inout vec3 n,float angle) {
+vec3 carry(in vec3 p,inout vec3 n,float angle,out vec2 material_uv) {
     float x=clamp(abs(p.x),spar.x,spar.z);
     int row=p.x<0.?0:2;
     float sign_x=p.x<0.?-1.:1.;
@@ -71,6 +121,7 @@ vec3 carry(in vec3 p,inout vec3 n,float angle) {
     vec3 rib=q.yzw+dr*(x-q.x);
     float chord=max(.005,rib.y-rib.x);
     float v=clamp((p.z-rib.x)/chord,-.28,1.28);
+    material_uv=vec2(position,v);
     vec3 off=mix(le,te,v);
     vec3 dz=(te-le)/chord;
     vec3 dx=sign_x*(mix(front,back,v)-dz*mix(dr.x,dr.y,v));
@@ -94,11 +145,21 @@ void vertex(){
     vec3 p = (reference * vec4(VERTEX,1.0)).xyz;
     location=p;
     vec3 offset = vec3(0.0);
+    grid=vec2(0.);
+    diagnostic=.0;
+    material_heat=.0;
     mat3 to_mesh = transpose(mat3(reference));
     if (rib_count>1) {
         vec3 n=mat3(reference)*NORMAL;
-        offset=carry(p,n,modal.x);
+        offset=carry(p,n,modal.x,grid);
         NORMAL=normalize(to_mesh*n);
+        if(structure_active && inspection==4){
+            int side=p.x<0.?0:1;
+            vec4 force=texelFetch(skeleton,ivec2(clamp(int(grid.x),0,9),32+side),0);
+            diagnostic=.5+.47*tanh(force.x*.000078);
+        }
+    } else if(structure_active && member>=0){
+        offset=airframe(p,member);
     } else if (failure.w>0.00001) {
         vec3 change=skin_displacement(p);
         offset+=change;
@@ -111,6 +172,12 @@ void vertex(){
             NORMAL=normalize(to_mesh*transpose(inverse(jac))*mat3(reference)*NORMAL);
         }
     }
+    if(structure_active && member>=0){
+        vec4 sample_=texelFetch(skeleton,ivec2(2,member),0);
+        material_heat=sample_.a;
+        if(inspection==6)diagnostic=clamp(sample_.x*.5,0.,1.);
+        if(inspection==4 && rib_count==0)diagnostic=.5;
+    }
     VERTEX+=to_mesh*offset;
     cavity=COLOR.a;
 }
@@ -122,6 +189,13 @@ float hash31(vec3 p) {
 }
 void fragment(){
     if(cabin_cut.w>.5 && abs(location.x-cabin_cut.x)<.69 && abs(location.z-cabin_cut.z)<2.03)discard;
+    float rupture=.0;
+    if(structure_active && rib_count>1 && abs(location.x)>=spar.x && grid.y>=-.002 && grid.y<=1.002){
+        int side=location.x<0.?0:1;
+        ivec2 cell=ivec2(clamp(int(grid.x*5.),0,49),36+12*side+clamp(int(grid.y*12.),0,11));
+        rupture=texelFetch(skeleton,cell,0).a;
+        if(rupture>.999)discard;
+    }
     vec4 ink=texture(paint,UV);
     vec3 dye=pow(max(COLOR.rgb,vec3(0.0)),vec3(2.2))*pigment;
     float dust=has_grain ? texture(grain,UV).r-0.675 : 0.0;
@@ -148,11 +222,29 @@ void fragment(){
     }
     AO=0.17+0.83*light;
     AO_LIGHT_AFFECT=0.43;
-    ALBEDO=albedo*mix(cockpit?.63:.81,1.0,light);
+    ALBEDO=albedo*mix(cockpit?.63:.81,1.0,light)*(1.-.84*rupture);
     METALLIC=stencilled?.036:metal;
     ROUGHNESS=clamp(reflection+soot*.23+panel_scale*(.27-luminance)*290.0,.067,.966);
     SPECULAR=cockpit?.354:.453;
     CLEARCOAT=lacquer;
     CLEARCOAT_ROUGHNESS=clamp(rough*.78,.099,.65);
     EMISSION=lamp+hot.rgb+albedo*(backlight+hot.w);
+    if(inspection==1){
+        ALBEDO=vec3(.652,.684,.713)*(.47+.53*light);
+        METALLIC=.035;ROUGHNESS=.71;EMISSION=vec3(0.);
+    }else if(inspection==2){
+        vec3 chart_normal=cross(dFdy(VERTEX),dFdx(VERTEX));
+        if(dot(chart_normal,chart_normal)>.000000000001)NORMAL=normalize(chart_normal);
+        ALBEDO=.14+.44*abs(NORMAL);
+        ROUGHNESS=.85;METALLIC=.084;EMISSION=vec3(0.);
+    }else if(inspection==3 || inspection==4 || inspection==6){
+        float field=inspection==3?max(skin_temperature,material_heat):diagnostic;
+        vec3 tint=analytic_colour(field);
+        if(inspection==3){
+            tint=mix(vec3(.013,.006,.037),vec3(.294,.161,.635),smoothstep(.0,.32,field));
+            tint=mix(tint,vec3(.881,.108,.029),smoothstep(.264,.606,field));
+            tint=mix(tint,vec3(1.,.922,.46),smoothstep(.576,.884,field));
+        }
+        ALBEDO=tint*.461;EMISSION=tint*(.421+.35*light);METALLIC=0.;ROUGHNESS=.771;
+    }
 }

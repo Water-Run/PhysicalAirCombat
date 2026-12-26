@@ -11,6 +11,7 @@ namespace aircombat {
 
 inline constexpr double fixed_dt = 1.0 / 120.0;
 inline constexpr int max_engines = 10;
+inline constexpr int max_stations=6;
 
 enum class PropulsionType { jet,piston,turboprop };
 enum class Role { fighter,attack,liner,transport,recon,bomber };
@@ -55,7 +56,7 @@ struct Airframe {
     double gear_height_m, nose_x_m, main_x_m, main_y_m;
     double dry_mass;
     std::array<double,3> inertia;
-    std::array<Vec,4> stations{};
+    std::array<Vec,max_stations> stations{};
     std::array<EngineFit,max_engines> units{};
     Role role=Role::fighter;
     Vec eye{};
@@ -73,9 +74,11 @@ struct Start {
     double ground_m = 0, altitude_m = 2400, heading_deg = 90;
     double roll_deg = 0, pitch_deg = 1.9, tas_mps = 170, climb_mps = 0;
     double wind_north_mps = 0, wind_east_mps = 0;
+    bool observed_air=false;
+    double temperature_c=15.,pressure_hpa=1013.25;
     double fuel = .75, store_kg = 0, starting_power = .485, elevator_bias = 0;
     bool airborne = true, hot = true;
-    std::array<double,4> mounts_kg{};
+    std::array<double,max_stations> mounts_kg{};
 };
 
 struct EngineCommand {
@@ -102,7 +105,7 @@ struct Actuators {
     double gear = 0, flaps = 0, speed_brake = 0;
     AeroCondition aero;
     double left_store_kg = 0, right_store_kg = 0;
-    std::array<double,4> mounts_kg{};
+    std::array<double,max_stations> mounts_kg{};
     std::array<double, 3> leak_kg_s{};
     std::array<bool,3> strut_connected{true,true,true};
     double gust_north = 0, gust_east = 0, gust_up = 0; // gust relative to steady wind, m/s

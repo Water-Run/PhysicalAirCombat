@@ -115,6 +115,33 @@ void startup(bool output) {
     require(cap.append(s)==0.,"audio persisted across reset");
 }
 
+void panel_and_pass(){
+    auto render=[](bool inside,bool feedback,int mode){
+        Scene scene("data");
+        Capture capture(false);
+        const Geo here{25.,119.,1350.};
+        Json body={{"slot",0},{"id","MiG-29A"},{"angles",{0,0,0}},{"velocity",{0,0,0}},
+                   {"position",{here.lat,here.lon,here.alt}},{"motors",Json::array()}};
+        for(int i=0;i<80;++i){
+            Json data={{"tick",i*2},{"own",body},{"state",Json::object()}};
+            if(!mode && i==3){
+                data["events"]=Json::array({{{"actor",0},{"key","gear"},{"position",body["position"]},{"tick",6}}});
+            }else if(mode && i<52){
+                const auto point=Vec{9.,15.,(i-32)*10.}.added_to(here);
+                data["objects"]=Json::array({{{"id",1},{"type",mode},{"position",{point.lat,point.lon,point.alt}}}});
+            }
+            scene.listen(data.dump(),{{0,0,inside?0.:16.},{1,0,0},{},inside,feedback});
+            capture.append(scene);
+            if(mode && i<31)require(capture.energy<.0001,"premature acoustic front");
+        }
+        if(mode)require(scene.metrics().flybys==1 && capture.energy>.005,"missing or duplicated passing sound");
+        return capture.energy;
+    };
+    const double cabin=render(true,false,0),outside=render(false,false,0),monitor=render(false,true,0);
+    std::cout<<"console energy "<<cabin<<" "<<outside<<" "<<monitor<<"\n";
+    require(outside<cabin*.001 && cabin>.01 && monitor>cabin*.6,"panel feedback path");
+    render(false,false,1);render(false,false,5);
+}
 void annunciator(){
     auto monitor=[](std::string_view model,bool inside,double canopy,Notice alarm,double offset=0.){
         Scene scene("data");
@@ -155,6 +182,6 @@ int main(int argc,char** argv){
         math();
         pass(218.,false,argc>2);pass(474.,false,argc>2);pass(474.,true,argc>2);
         startup(argc>2);
-        annunciator();
+        annunciator();panel_and_pass();
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

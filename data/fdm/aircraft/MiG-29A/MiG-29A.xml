@@ -42,7 +42,7 @@
       <location unit="IN">
         <x>19.60629921</x>
         <y>-102.6771654</y>
-        <z>-11.61417323</z>
+        <z>-15.70866142</z>
       </location>
     </pointmass>
     <pointmass name="station-2">
@@ -50,7 +50,7 @@
       <location unit="IN">
         <x>19.60629921</x>
         <y>102.6771654</y>
-        <z>-11.61417323</z>
+        <z>-15.70866142</z>
       </location>
     </pointmass>
     <pointmass name="station-3">
@@ -67,6 +67,22 @@
         <x>47.51968504</x>
         <y>152.2440945</y>
         <z>-16.49606299</z>
+      </location>
+    </pointmass>
+    <pointmass name="station-5">
+      <weight unit="LBS">0</weight>
+      <location unit="IN">
+        <x>69.84251969</x>
+        <y>-188.7401575</y>
+        <z>-20.43307087</z>
+      </location>
+    </pointmass>
+    <pointmass name="station-6">
+      <weight unit="LBS">0</weight>
+      <location unit="IN">
+        <x>69.84251969</x>
+        <y>188.7401575</y>
+        <z>-20.43307087</z>
       </location>
     </pointmass>
   </mass_balance>

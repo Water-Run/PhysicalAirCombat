@@ -1,0 +1,242 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends RefCounted
+## Presentation identity and pilot control are independent. Only entities in
+## an authorized snapshot can be observed. Keys outlive changes in list order.
+const C=preload("res://carbon.gd")
+const RIG=preload("res://rig.gd")
+const LABEL=preload("res://designations.gd")
+const GEO=preload("res://geo.gd")
+var config:Dictionary={}
+var current:="own"
+var previous:="own"
+var photo:=false
+var anchor:Array=[]
+var orientation:=Vector2.ZERO
+var held:Dictionary={}
+var speed:=95.
+var last_packet:Dictionary={}
+var carrier:=RIG.new()
+var menu:Control
+var mode:=0
+
+func reset()->void:
+    close_list()
+    photo=false
+    held.clear()
+    anchor.clear()
+    current="own"
+    previous="own"
+    last_packet={}
+
+func options(frame:Dictionary)->Array:
+    var list:Array=[]
+    if frame.is_empty():return list
+    for p in [frame.own]+frame.peers:
+        var pilot:bool=p.slot==frame.slot
+        if int(p.end)==6:continue
+        var key:="own" if pilot else "a"+str(int(p.slot))
+        var prefix:="本机" if pilot else ("友机" if p.team==frame.own.team else "其他飞机")
+        var name:=LABEL.title(p.id,int(config.get("naming",2)))
+        list.append({"key":key,"name":prefix+"    "+name+"    #"+str(int(p.slot)+1),"slot":int(p.slot),"kind":"aircraft","p":p})
+        if not config.get("observe_attached",false):continue
+        for i in p.mounts.size():
+            var m:Array=p.mounts[i]
+            if m[0]<=0 or m[1]>=2:continue
+            list.append({"key":key+"/"+str(i),"kind":"store","p":p,"index":i,"slot":int(p.slot),
+                "name":"挂架    %s  /  %02d   %s"%[p.id,i+1,LABEL.title(LABEL.STORES[int(m[0])],config.get("naming",2))]})
+    if config.get("observe_objects",true):
+        for o in frame.objects:
+            if int(o.type)<2:continue
+            list.append({"key":"o"+str(int(o.id)),"kind":"object","p":o,
+                "name":"离架    %s   #%d"%[LABEL.title(LABEL.STORES[int(o.type)],config.get("naming",2)),o.id]})
+    if config.get("observe_fragments",false):
+        for o in frame.debris:
+            if o.get("mass",0.)<12.:continue
+            list.append({"key":"d"+str(int(o.serial)),"kind":"debris","p":o,
+                "name":"残件    #%d   %.0f kg"%[o.serial,o.mass]})
+    return list
+
+func _find(rows:Array,id:String)->int:
+    for i in rows.size():
+        if rows[i].key==id:return i
+    return -1
+
+func choose(scene:Node,view:int,key:String)->String:
+    close_list()
+    var entries:=options(last_packet)
+    var idx:=_find(entries,key)
+    if idx<0:
+        key="own"
+        idx=_find(entries,key)
+    if current!=key:
+        previous=current
+        current=key
+    photo=false
+    anchor=[]
+    held.clear()
+    scene.fixed_view=false
+    scene.target=-1
+    # Non-pilot objects have no cockpit. Retain the target, use chase.
+    if current!="own" and view in [0,4]:view=1
+    scene.camera.switch(view)
+    scene.ownship.inside(current=="own" and scene.camera.inside())
+    scene.sunshield.hide()
+    scene.handlight.hide()
+    if idx>=0 and entries[idx].kind!="aircraft" and view in [1,2]:
+        scene.camera.distance=6.15
+    return entries[idx].name if idx>=0 else "事故现场"
+
+func cycle(scene:Node,view:int,step:int)->String:
+    var rows:=options(last_packet)
+    if rows.is_empty():return choose(scene,view,"own")
+    if step==2:return choose(scene,view,previous)
+    var idx:=_find(rows,current)
+    var next:=posmod(maxi(0,idx)+step,rows.size())
+    return choose(scene,view,rows[next].key)
+
+func focus(scene:Node,frame:Dictionary)->Node3D:
+    if current=="own":
+        # Follow the cabin while it exists. A crushed cabin hands over
+        # to the largest connected survivor, then to a fixed site.
+        if int(frame.own.end)==0:return scene.ownship
+        var separated:=false
+        for member in frame.own.damage:
+            if member.id==1 and member.detached:separated=true
+        var mass:=float(frame.state.mass) if int(frame.own.end)!=6 else 0.
+        var part:Dictionary={}
+        for d in frame.debris:
+            if d.owner!=frame.slot or d.part<0 or d.mass<=0.:continue
+            if d.part==1 and separated:
+                part=d
+                break
+            if (separated or int(frame.own.end)==6) and d.mass>mass:
+                mass=d.mass
+                part=d
+        if part.is_empty():return scene.ownship
+        carrier.position=scene.geo.local(part.position)
+        carrier.basis=Basis.from_euler(RIG.vec(part.angles))
+        carrier.last_pose={"angles":[0.,0.,-rad_to_deg(part.angles[1])],"velocity":part.velocity,"end":1}
+        return carrier
+    var rows:=options(frame)
+    var i:=_find(rows,current)
+    if i<0:
+        # When the selected store leaves its rail, continue following the
+        # released entity rather than leaving the camera on the empty rack.
+        if "/" in current:
+            var base:=current.get_slice("/",0)
+            var idx:=current.get_slice("/",1).to_int()
+            var owner:=int(frame.slot) if base=="own" else base.substr(1).to_int()
+            for event in frame.events:
+                if event.key!="release" or int(event.actor)!=owner or int(event.part)!=idx:continue
+                for o in rows:
+                    if o.kind=="object" and o.p.owner==owner and o.p.type==event.weapon and o.p.age<.23:
+                        current=o.key
+                        return focus(scene,frame)
+        choose(scene,scene.camera.view,"own")
+        return scene.ownship
+    var entry:Dictionary=rows[i]
+    if entry.kind=="aircraft":return scene.aircraft[entry.slot]
+    var p:Dictionary=entry.p
+    var velocity:=RIG.vec(p.velocity)
+    if entry.kind=="store":
+        var aircraft:RIG=scene.aircraft[entry.slot]
+        var point:Node3D=aircraft.parts[24+int(entry.index)]
+        if point==null:return aircraft
+        carrier.global_transform=point.global_transform
+    else:
+        carrier.position=scene.geo.local(p.position)
+        if entry.kind=="debris":
+            carrier.basis=Basis.from_euler(RIG.vec(p.angles))
+        elif velocity.length()>.1:
+            var up:=Vector3.UP if absf(velocity.normalized().y)<.982 else Vector3.RIGHT
+            carrier.basis=Basis.looking_at(velocity,up)
+    carrier.last_pose={"angles":[0.,0.,rad_to_deg(atan2(velocity.x,-velocity.z))],"velocity":p.velocity,"end":0}
+    return carrier
+
+func open_list(scene:Node,ui:Control,view:int)->void:
+    close_list()
+    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+    menu=Control.new()
+    C.full(ui,menu)
+    menu.mouse_filter=Control.MOUSE_FILTER_STOP
+    C.divider(menu,0.,0.,ui.size.x,ui.size.y,Color("03070c93"))
+    var x:=ui.size.x*.5-321.
+    var y:=ui.size.y*.5-268.
+    C.divider(menu,x,y,642.,536.,C.PANEL)
+    C.label(menu,"观察主体",x+26.,y+16.,550.,48.,26,C.INK,1)
+    C.button(menu,"",x+573.,y+14.,54.,52.,close_list,"ghost","close")
+    C.label(menu,"视角保持独立，操纵对象仍为本机",x+27.,y+73.,580.,34.,16,C.MUTED)
+    var region:=ScrollContainer.new()
+    region.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    C.place(menu,region,x+18.,y+120.,606.,398.)
+    var rows:=VBoxContainer.new()
+    rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    region.add_child(rows)
+    for entry in options(last_packet):
+        var b:=C.button(rows,entry.name,0.,0.,588.,52.,choose.bind(scene,view,entry.key),
+            "selected" if current==entry.key else "default","plane" if entry.kind=="aircraft" else "cube",17)
+        b.custom_minimum_size.y=52.
+        b.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        if current==entry.key:b.grab_focus()
+
+func close_list()->void:
+    if is_instance_valid(menu):
+        menu.hide()
+        menu.queue_free()
+    menu=null
+
+func toggle(scene:Node)->void:
+    if photo:
+        choose(scene,2,"own")
+        return
+    close_list()
+    var eye:Camera3D=scene.camera
+    anchor=scene.geo.geo(eye.position)
+    orientation=Vector2(eye.rotation.y,eye.rotation.x)
+    scene.camera.switch(2)
+    scene.camera.fov_target=55.
+    scene.ownship.inside(false)
+    scene.handlight.hide()
+    scene.sunshield.hide()
+    photo=true
+    held.clear()
+
+func input(event:InputEvent)->bool:
+    if not photo:return false
+    if event is InputEventKey:
+        var key:Key=event.physical_keycode if event.physical_keycode else event.keycode
+        if key in [KEY_W,KEY_S,KEY_A,KEY_D,KEY_Q,KEY_E,KEY_SHIFT,KEY_CTRL]:
+            held[key]=event.pressed
+            return true
+    if event is InputEventMouseMotion and event.button_mask&(MOUSE_BUTTON_MASK_LEFT|MOUSE_BUTTON_MASK_RIGHT):
+        orientation-=event.relative*.0032
+        orientation.y=clampf(orientation.y,-1.56,1.56)
+        return true
+    if event is InputEventMouseButton:
+        if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+            speed=clampf(speed*(1.43 if event.button_index==MOUSE_BUTTON_WHEEL_UP else .7),.28,3800.)
+        return true
+    return false
+
+func move(scene:Node,dt:float)->void:
+    var cam:Camera3D=scene.camera
+    var forward:=float(held.get(KEY_S,false))-float(held.get(KEY_W,false))
+    var lateral:=float(held.get(KEY_D,false))-float(held.get(KEY_A,false))
+    var vertical:=float(held.get(KEY_E,false))-float(held.get(KEY_Q,false))
+    var multiplier:=6. if held.get(KEY_SHIFT,false) else .145 if held.get(KEY_CTRL,false) else 1.
+    var pose:=Basis.from_euler(Vector3(orientation.y,orientation.x,0.))
+    var velocity:Vector3=(pose.z*forward+pose.x*lateral+Vector3.UP*vertical).limit_length()*speed*multiplier
+    var geo:GEO=scene.geo
+    geo.set_origin(anchor)
+    var next:=geo.geo(velocity*dt,false)
+    next[0]=clampf(next[0],21.01,28.99)
+    next[1]=clampf(next[1],115.01,124.99)
+    geo.set_origin(next)
+    next[2]=clampf(next[2],next[2]+cam._floor(geo,Vector3.ZERO,next[2])+1.47,48000.)
+    anchor=next
+    geo.set_origin(anchor)
+    cam.position=Vector3.ZERO
+    cam.basis=pose
+    cam.near=.14
+    cam.fov=cam.fov_target
+    cam.receiver_velocity=velocity

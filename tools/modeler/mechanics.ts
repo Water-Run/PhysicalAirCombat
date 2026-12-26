@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
-import {batch,box,bulb,clamp,color,disc,group,line,mesh,quad,ring,rod,smooth,tau,unlit,type V} from "./geometry";
+import {batch,box,bulb,clamp,color,disc,group,line,mesh,quad,ring,rod,smooth,tau,type V} from "./geometry";
 import type {Paints} from "./livery";
 
 export interface JetPose {
@@ -172,9 +172,15 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
     quad(base,p.heat,[pt(a,.03,-.045),pt(a+.3,.74,-.038),pt(a+.35,.745,.033),pt(a+d,.06,-.05)]);
   }
   ring(outside,p.darkMetal,[0,0,depth*.992],r*.9,.014);
-  const core=unlit("#241e17");
+  const core=color("#211f1d",.65,.38);
+  core.userData.dynamic=true;
   core.name="exhaust";
-  disc(base,core,[0,0,-.001],r*.8);
+  disc(base,core,[0,0,-depth*.091],r*.886);
+  for(const q of [.411,.623,.78])ring(base,p.darkMetal,[0,0,depth*.03],r*q,.009);
+  for(let j=0;j<9;j++){
+    const a=tau*j/9;
+    rod(base,p.darkMetal,pt(a,.091,.04),pt(a,.853,.04),.009,.011,6);
+  }
   const plume=group(base,"plume",[0,0,depth*.84]);
   // Axial optical depth, shock cells and turbulent edges. A soft profile
   // prevents the afterburner from appearing as an opaque triangular mesh.
@@ -231,31 +237,28 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
   };
 }
 
-export function stores(parent:Parent,p:Paints,side:number,index:number,pos:V,tip=false):Animate {
+export function stores(parent:Parent,p:Paints,side:number,index:number,pos:V,tip=false,lift=.34):Animate {
   const main=group(parent,"station",pos);
   main.userData.pylon=(side<0?0:1)+index*2;
   main.userData.followsWing=true;
   const part=group(main,"store");
   part.userData.slot=(side<0?0:1)+index*2;
   if(!tip) {
-    box(main,p.plain,[0,.165,0],[.087,.32,1.117],.022);
-    box(main,p.darkMetal,[0,.045,.024],[.136,.05,1.62],.016);
-  } else {
-    box(main,p.darkMetal,[-side*.105,0,.22],[.11,.12,1.62],.033);
-  }
-  const radius=(index===0?.09:.071), len=index===0?3.04:2.61;
-  rod(part,p.strut,[0,0,-len*.4],[0,0,len*.5],radius,radius,16);
-  rod(part,p.steel,[0,0,-len*.4],[0,0,-len*.524],radius,.042,16);
-  bulb(part,p.black,[0,0,-len*.523],[.043,.043,.06],10);
-  rod(part,p.cavity,[0,0,len*.494],[0,0,len*.51],radius*.77);
-  for(const z of [-.284,.29]) rod(part,p.stripe,[0,0,z*len],[0,0,z*len+.045],radius*1.036);
-  for(let i=0;i<4;++i) {
-    const fin=group(part);
-    fin.rotation.z=i*Math.PI*.5+Math.PI*.25;
-    for(const z of [.344,-.342]){
-      const q=len*z, width=z>0?.226:.163;
-      quad(fin,z>0?p.steel:p.darkMetal,[[radius,0,q],[width,0,q+.139],[width,0,q+.33],[radius,0,q+.315]]);
+    const bottom=.115,front=index===0?-.635:-.48,back=index===0?.73:.492;
+    const top=Math.max(lift,.18);
+    for (const s of [-1,1]){
+      const x=s*.042;
+      quad(main,p.plain,[[x,top,front+.241],[x,top,back],[x,bottom,back-.148],[x,bottom,front]]);
+      box(main,p.steel,[s*.051,.126,.02],[.019,.025,1.321],.006);
+      rod(main,p.darkMetal,[x,bottom,front],[x,top,front+.241],.012,.02,6);
+      for(const z of [-.324,.277])rod(main,p.darkMetal,[x,.154,z],[s*.055,.154,z],.017,.017,8);
     }
+    quad(main,p.plain,[[-.042,top,front+.241],[.042,top,front+.241],[.042,bottom,front],[-.042,bottom,front]]);
+    quad(main,p.plain,[[-.042,top,back],[.042,top,back],[.042,bottom,back-.148],[-.042,bottom,back-.148]]);
+    box(main,p.darkMetal,[0,.122,.028],[.086,.035,index===0?1.84:1.507],.009);
+  } else {
+    box(main,p.darkMetal,[-side*.105,0,.186],[.092,.087,1.64],.018);
+    for(const y of [-.046,.046])box(main,p.steel,[-side*.097,y,.187],[.068,.012,1.6],.004);
   }
   return s=>{
     const i=side<0?0:1;

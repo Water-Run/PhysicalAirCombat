@@ -55,6 +55,9 @@ func open(runway:Dictionary,detail:Texture2D,home:bool,weather:int=0) -> void:
     structures.set_shader_parameter("grain",detail)
     structures.set_shader_parameter("wet",rain)
     lights.shader=BULBS
+    # Lamp sprites are farther away than any intervening weather. Draw
+    # them into the scene before the volume pass integrates transmittance.
+    lights.render_priority=-91
     _edge_lights(l,float(state.width))
     _hangars(l)
     _tower(l*.50)
@@ -176,3 +179,8 @@ func sync(geo:GEO,atmosphere:Dictionary) -> void:
             structures.set_shader_parameter(parameter,atmosphere[parameter])
     if active:
         lights.set_shader_parameter("darkness",atmosphere.night)
+        lights.set_shader_parameter("extinction",atmosphere.extinction)
+        lights.set_shader_parameter("cloud_base",atmosphere.cloud_floor)
+        lights.set_shader_parameter("cloud_top",atmosphere.get("cloud_top",4300.))
+        lights.set_shader_parameter("cloudiness",atmosphere.cloud_cover)
+        lights.set_shader_parameter("eye_height",geo.alt)

@@ -1,10 +1,22 @@
-# AirCombat  ·  海峡空战模拟器
+# PhysicalAirCombat
 
-AirCombat 是 GPL-3.0-or-later 原生模拟器项目。物理核心直接编入 FlightGear 2024.1 源码中的 JSBSim，客户端用 Godot 和 C++ GDExtension 绘制座舱、飞机、地景和天气。单人飞行可以离线运行。程序按固定的 120 Hz 步长计算，独立的原生音频回调以 48 kHz 混音。
+**基于物理的飞行战斗模拟器** · Physics-based flight combat simulation
+
+[当前版本 2026.12.26.1](docs/2026.12.26.1.md) · [飞行速查](docs/quick-flight.md) · [后续机型与地图](docs/development-log.md) · [结构与水上迫降](docs/structural-flight.md)
+
+![MiG-29A 飞越闽江](docs/flight.png)
+
+PhysicalAirCombat 是 GPL-3.0-or-later 原生模拟器项目。物理核心直接编入 FlightGear 2024.1 源码中的 JSBSim，客户端用 Godot 和 C++ GDExtension 绘制座舱、飞机、地景和天气。单人飞行可以离线运行。程序按固定的 120 Hz 步长计算，独立的原生音频回调以 48 kHz 混音。
 
 默认机型为 **F-20 Tigershark**，也可驾驶 **MiG-29A**。**F-5E** 由 AI 驾驶。地景覆盖福建、台湾和台湾海峡，默认起降机场为福州义序，含福州长乐等 15 条跑道。首个城市区域为福州。
 
-![原生 Windows 客户端](docs/native.png)
+程序名与本地存档目录继续使用 `AirCombat`。已完成巡航、碰撞和控制的基础回归。机队参数表还包括待建模机型，实际开放的机型以本版说明为准。
+
+| 座舱 | 逐挂点配置 |
+| --- | --- |
+| ![9.12 座舱](docs/deck.png) | ![挂载](docs/stations.png) |
+| **部件检查** | **模拟天气** |
+| ![机体状态](docs/structure.png) | ![实时模拟云图](docs/cloud-chart.png) |
 
 ## 试飞
 
@@ -13,14 +25,16 @@ AirCombat 是 GPL-3.0-or-later 原生模拟器项目。物理核心直接编入 
 [飞行速查](docs/quick-flight.md) · [动力学](docs/flight-model.md) · [机队计划](docs/fleet-plan.md) · [几何参照](docs/geometry.md) · [声场](docs/sound.md) · [地景](docs/terrain.md)
 
 - 任务菜单提供空中自由飞行、冷舱启动、跑道待飞、进近、编队、拦截、对地训练、受损返航和对抗。
-- 默认按 Home 自动启动，H 释放驻车，Page Up / Page Down 或 Z / X 调油门，Q E 滚转，A S 俯仰，W D 方向舵。F1 至 F5 切换视角，默认无辅助界面。反斜杠打开控制面板，F12 显示操纵轴。双击可切换触屏操纵。
+- 默认按 Home 自动启动，H 释放驻车，Page Up / Page Down 或 Z / X 调油门，Q E 滚转，W S 俯仰，A D 方向舵。F1 至 F12 选择视角，Shift + P 独立摄影，Ctrl + M 打开航图。反斜杠打开控制面板，Alt + X 显示操纵轴。双击回中，双指轻点切换触屏操纵。
+- 进入「配置」选择各挂点，进入「设置 → 标记与信息」调整标记、画外提示、命中反馈及信息条。Esc 打开暂停菜单，可查看航图、三维部件、飞行日志、曲线及天气。
+- 默认尝试查询所选机场的 [Open-Meteo](https://open-meteo.com/) 天气。点击环境按钮切换手动模式，或添加 `-- --offline` 跳过启动查询。数据来源与当前限制见[版本说明](docs/2026.12.26.1.md)。
 - 可从命令行使用 `-- --fly --mig --mission=1 --field=0` 直接进入米格冷舱。任务编号从 0 开始。飞行员座位和 AI 由同一套动力学和操纵接口驱动。
 - 房间服务和 Agent SDK 位于 [server](server)。远程房间应使用 WSS。各角色的访问凭据仅留在服务端本地目录。
 - 机体损伤采用带断裂与塑性形变的节点和连接网络。玩家机型包含独立原生仪表、模拟的发动机起动程序、受力翼面、座舱与外视角。实机参数仍需标定，损伤、传感器与武器为娱乐模拟，不能用于实机训练、导航或性能评估。
 
 ## 从源码构建
 
-核心测试需要 CMake 3.20+、C++20 和 Python。仓库内的 `third_party/flightgear-fdm.zip` 提供固定版本的可编辑源文件。只运行物理测试时可跳过客户端、Node.js 和 Godot。
+仓库包含源代码、离线地景和资源生成程序。运行时生成的模型、平台二进制和本地缓存不入库。核心测试需要 CMake 3.20+、C++20 和 Python。仓库内的 `third_party/flightgear-fdm.zip` 提供固定版本的可编辑源文件。只运行物理测试时可跳过客户端、Node.js 和 Godot。
 
 ```sh
 cmake -S . -B build-sim -G Ninja -DCMAKE_BUILD_TYPE=Release
@@ -31,10 +45,13 @@ ctest --test-dir build-sim --output-on-failure
 原生客户端还需要 Godot 4.8、godot-cpp 4.5 的 `e83fd0904c13356ed1d4c3d09f8bb9132bdc6b77`、Node.js 24 及 Python 的 NumPy、embreex 和 meshoptimizer。将 godot-cpp 源码放在 `local/toolchains/godot-cpp`，或设置 `AIRCOMBAT_GODOT_CPP`。提交的卫星数据、声音和高程可直接使用。
 
 ```sh
+git clone https://github.com/godotengine/godot-cpp.git local/toolchains/godot-cpp
+git -C local/toolchains/godot-cpp checkout e83fd0904c13356ed1d4c3d09f8bb9132bdc6b77
 cmake -S . -B build-sim -DAIRCOMBAT_NATIVE=ON
 cmake --build build-sim --target aircombat_native aircombat_host --parallel
 npm ci
 npm run check
+python -m pip install numpy embreex meshoptimizer
 node tools/bake.mjs
 python tools/skin.py --rays 96
 ```

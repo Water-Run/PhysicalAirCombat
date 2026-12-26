@@ -8,6 +8,10 @@ const ROOM=preload("res://room.gd")
 const FLIGHT=preload("res://flight_scene.gd")
 const OVERLAY=preload("res://overlay.gd")
 const CHART=preload("res://navmap.gd")
+const FORECAST=preload("res://forecast.gd")
+var forecast_service:=FORECAST.new()
+var live_weather:=false
+var auto_hour:=true
 const INSTALL=preload("res://installation.gd")
 
 enum State { STARTUP, MENU, OPENING, LOCAL, REMOTE, PAUSE }
@@ -18,8 +22,11 @@ var data_root:=""
 var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5E","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
-    "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"breakup_kj_kg":2.65,"scene_location":0,"scene_weather":0,"scene_hour":0,
-    "all_vision":false,"view_strip":0,"palette":0,"units":0}
+    "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
+    "all_vision":false,"view_strip":0,"palette":0,"units":0,"naming":2,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
+    "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
+    "feedback":false,"marker_fields":3,"label_view":0,"label_filter":0,"label_objects":true,
+    "label_distance":10,"only_tracks":false,"strip_fields":2047}
 var preferences:Dictionary={}
 var run_config:Dictionary={}
 var fields:Array
@@ -79,6 +86,8 @@ func _ready()->void:
     arguments=OS.get_cmdline_user_args()
     script_test=arguments.has("--qa")
     quick=arguments.has("--fly")
+    if not script_test and not OS.has_feature("mobile") and DisplayServer.get_name()!="headless" and not arguments.has("--windowed"):
+        get_window().mode=Window.MODE_MAXIMIZED
     get_tree().auto_accept_quit=false
     add_child(menu_audio)
     add_child(shell)
@@ -93,6 +102,11 @@ func _ready()->void:
     room.lost.connect(_lost)
     room.warning.connect(_notice)
     _preferences()
+    add_child(forecast_service)
+    forecast_service.received.connect(_forecast_arrived)
+    live_weather=preferences.live_weather and (not script_test or arguments.has("--qa-weather")) and not quick and not arguments.has("--offline")
+    auto_hour=(not script_test or arguments.has("--qa-weather")) and not quick
+    if live_weather:_local_clock()
     _loading("正在加载飞行数据")
     if script_test and DisplayServer.get_name()!="headless":
         RenderingServer.frame_post_draw.connect(_loading_capture)
@@ -118,7 +132,7 @@ func _preferences()->void:
     for item in arguments:
         if item=="--mig":selection.aircraft="MiG-29A"
         elif item=="--mobile":preferences.merge({"quality":0,"touch":true,"gyro":true,"resolution":.8,"taa":false},true)
-        elif item.begins_with("--view="):preferences.view=clampi(item.get_slice("=",1).to_int(),0,8)
+        elif item.begins_with("--view="):preferences.view=clampi(item.get_slice("=",1).to_int(),0,11)
         elif item.begins_with("--mission="):selection.scenario=clampi(item.get_slice("=",1).to_int(),0,8)
         elif item.begins_with("--field="):selection.runway=maxi(0,item.get_slice("=",1).to_int())
         elif item.begins_with("--quality="):preferences.quality=clampi(item.get_slice("=",1).to_int(),0,3)
@@ -145,10 +159,21 @@ func _loading(status:String) -> void:
         cover.hide()
     cover=LOADER.new()
     C.full(layer,cover)
-    var key:=str(run_config.get("aircraft","strait")) if mode==State.OPENING else "strait"
+    var key:=str(run_config.get("aircraft","strait")) if mode==State.OPENING else _opening_art()
     var location:="海峡两岸"
     if mode==State.OPENING:location=fields[int(run_config.runway)].name+"    RWY "+fields[int(run_config.runway)].end
-    cover.open(key,location,status,6)
+    else:location="基于物理的飞行战斗模拟器    /    "+str(ProjectSettings.get_setting("application/config/version"))
+    cover.open(key,location,status,6,preferences.naming)
+
+func _opening_art()->String:
+    var names:=["strait","F-20","MiG-29A","J-7G","J-10A","F-15C"]
+    var last_file:="user://opening.txt"
+    if not script_test and FileAccess.file_exists(last_file):names.erase(FileAccess.get_file_as_string(last_file).strip_edges())
+    var art:=str(names.pick_random())
+    if not script_test:
+        var file:=FileAccess.open(last_file,FileAccess.WRITE)
+        if file!=null:file.store_string(art)
+    return art
 
 func _clear_cover()->void:
     if cover!=null:
@@ -158,7 +183,7 @@ func _clear_cover()->void:
 
 func _loading_capture()->void:
     if not is_instance_valid(cover) or not cover.visible:return
-    var name_:String="boot" if cover.code=="strait" else "loading"
+    var name_:String="loading" if mode==State.OPENING else "boot"
     var tag:=name_+"-first" if cover.elapsed<.37 else name_+"-motion"
     if captured.has(tag):return
     captured[tag]=true
@@ -232,6 +257,10 @@ func _boot()->void:
     add_child(bay)
     home=HOME.new()
     home.bay=bay
+    home.runtime=runtime
+    home.plan_changed.connect(_plan_changed)
+    home.navigated.connect(func():
+        if is_instance_valid(banner):_expire_notice(banner.get_instance_id()))
     _pick_view()
     C.full(layer,home)
     home.hide()
@@ -243,6 +272,9 @@ func _boot()->void:
             ridge.append([i/120.,maxf(0.,atlas.elevation(26.,118.+4.*i/120.))])
         home.charts.strait={"heights":ridge}
     home.setup(selection,preferences,fields,models)
+    home.live=live_weather
+    if preferences.scene_location==0:_station_view()
+    if live_weather:call_deferred("_lookup")
     cover.advance(3,"正在解码地形高度与卫星图层")
     if not quick:await _load_ground(preview_point)
     cover.advance(4,"正在准备三维机体与场景")
@@ -292,6 +324,7 @@ func _world(force:=false)->bool:
         flight.settings(preferences)
         flight.sound.reset()
         flight.last_tick=-1
+    flight.physical=null if run_config.has("generation") else runtime
     return true
 
 func _dispose_controls()->void:
@@ -355,7 +388,7 @@ func _pick_view()->void:
     if script_test:rng.seed=440
     else:rng.randomize()
     var loc:=int(preferences.scene_location)-1
-    if loc<0:loc=rng.randi_range(0,HOME.PLACES.size()-1)
+    if loc<0:loc=0
     loc=clampi(loc,0,HOME.PLACES.size()-1)
     var site:Array=HOME.PLACES[loc]
     preview_point=[site[1],site[2],site[3]]
@@ -365,18 +398,81 @@ func _pick_view()->void:
     var sun:=int(preferences.scene_hour)-1
     if sun<0:sun=rng.randi_range(0,4)
     preview_air={"weather":clampi(forecast,0,3),"hour":hours[clampi(sun,0,5)]}
-    # Keep the display aircraft between the terrain and the deck, or
-    # above high summits. No changes to the pilot's sortie weather.
+    # Preview and mission share the active weather and time.
     var base:float=[7020.,3280.,1150.,626.][int(preview_air.weather)]
-    if loc==5 and forecast>=2:
-        if int(preferences.scene_weather)==0:preview_air.weather=1
-    elif loc!=5:
-        preview_point[2]=minf(float(preview_point[2]),base*.68)
+    if loc!=5:preview_point[2]=minf(float(preview_point[2]),base*.68)
+    if preferences.scene_weather>0 and not live_weather:selection.weather=preview_air.weather
+    if preferences.scene_hour>0 and not auto_hour:selection.hour=preview_air.hour
+    preview_air.weather=selection.weather
+    preview_air.hour=selection.hour
     preview_choice=[preferences.scene_location,preferences.scene_weather,preferences.scene_hour]
     home.location=site[0]
     home.forecast=HOME.WEATHER[preview_air.weather]
     home.time_of_day=float(preview_air.hour)
     home.site_index=loc
+    if preferences.scene_location==0:_station_view()
+    preview_air=selection.duplicate(true)
+
+func _local_clock()->void:
+    var now:=Time.get_unix_time_from_system()+28800.
+    selection.day=floori(now/86400.)
+    selection.hour=float(floori(fposmod(now,86400.)/60.))/60.
+
+func _lookup()->void:
+    if not live_weather or not is_instance_valid(home):return
+    FORECAST.clear(selection)
+    home.connection_status="正在同步天气"
+    if auto_hour:_local_clock()
+    forecast_service.lookup(fields[selection.runway])
+
+func _forecast_arrived(id:String,observed:Dictionary)->void:
+    if not live_weather or fields[selection.runway].id!=id:return
+    if not observed.is_empty():
+        selection.merge(observed,true)
+        home.connection_status="机场天气" if not "缓存" in observed.weather_source else "缓存天气"
+    else:
+        home.connection_status="离线预设"
+        selection.weather_source="天气服务离线 · 使用预设"
+    if auto_hour:_local_clock()
+    if mode in [State.STARTUP,State.MENU]:_plan_changed("observed")
+
+func _station_view()->void:
+    var r:Dictionary=fields[selection.runway]
+    var heading:=deg_to_rad(r.heading)
+    var along:=float(r.length)*.42
+    var height:=float(r.alt)+390.
+    if int(selection.scenario)==3:along=-2300.;height=float(r.alt)+142.
+    elif int(selection.scenario) in [1,2]:along=196.;height=float(r.alt)+39.
+    preview_point=[r.lat+cos(heading)*along/110890.,r.lon+sin(heading)*along/(111315.*cos(deg_to_rad(r.lat))),height]
+    home.location=r.name+"  "+r.id+" / "+r.end
+    home.site_index=-1
+
+func _plan_changed(reason:String)->void:
+    # The left 3D environment follows the active plan, including saved
+    # missions. The display camera is independent of the pilot's spawn.
+    if home==null:return
+    if reason in ["runway","scenario","restore"]:_station_view()
+    if reason=="environment":
+        live_weather=not live_weather
+        auto_hour=live_weather
+        preferences.live_weather=live_weather
+        _save_settings()
+    if reason=="hour":auto_hour=false
+    if reason=="weather" or reason=="restore":
+        auto_hour=false
+        live_weather=false
+        preferences.live_weather=false
+        _save_settings()
+    if not live_weather:
+        forecast_service.cancel()
+        if reason!="restore":FORECAST.clear(selection)
+    elif reason in ["environment","runway"]:_lookup()
+    home.live=live_weather
+    preview_air=selection.duplicate(true)
+    home.forecast=HOME.WEATHER[selection.weather]
+    home.time_of_day=selection.hour
+    home.redraw_page()
+    if home.section==0:_preview(home.model,home.display)
 
 func _preview(model:String,view:int) -> void:
     if mode!=State.MENU:return
@@ -389,15 +485,18 @@ func _preview(model:String,view:int) -> void:
     bay.suspend()
     driver.preview(false)
     preview_model=""
-    if home.section not in [0,2,6]:return
+    if home.section not in [0,2,6,7]:return
     run_config=_normalize(selection)
+    if model!=selection.aircraft:run_config.erase("stations")
     run_config.aircraft=model
+    if int(run_config.scenario)==6 and run_config.loadout==0:run_config.loadout=2
     run_config.scenario=0
     if home.section!=0:
-        var activity:="hangar" if home.section==2 else "stores"
+        var activity:="hangar" if home.section!=6 else "stores"
         if not bay.inspect(runtime,run_config,model,view,home.charts.get(model,{}),activity):
             _notice("无法加载机型  "+model)
             return
+        bay.rig.inspect(home.inspection if home.section in [2,6] else 0)
         driver.preview(true,bay.frame.state)
         preview_model=model
         return
@@ -450,7 +549,7 @@ func _locate_preview()->void:
     frame.tick=int(preview_time*120.)
 
 func _menu_frame(delta:float)->void:
-    if preview_model.is_empty() or home.section not in [0,2,6] or not driver.preview_active:return
+    if preview_model.is_empty() or home.section not in [0,2,6,7] or not driver.preview_active:return
     var controls:Dictionary={} if is_instance_valid(binding_sheet) else driver.sample(delta)
     var events:=driver.drain()
     var drag:=home.drag_delta+driver.look
@@ -476,22 +575,23 @@ func _menu_frame(delta:float)->void:
     if drag.length_squared()>.0:cam.pan(drag)
     if wheel!=0.:cam.zoom(wheel)
     var fraction:=home.width_/maxf(1.,layer.size.x)
-    var ratio:=layer.size.x/maxf(1.,layer.size.y)
-    cam.h_offset=cam.distance*tan(deg_to_rad(cam.fov_target*.5))*ratio*(fraction-.058)
-    cam.v_offset=-cam.distance*tan(deg_to_rad(cam.fov_target*.5))*.102
+    cam.composition=Vector2(-fraction+.054,.123 if home.expanded_fleet else .057)
     flight.present(frame,delta,"",false)
     home.preview_axes=driver.desired
 
 func _normalize(config:Dictionary)->Dictionary:
     var result:=selection.duplicate(true)
+    if not config.has("stations"):result.erase("stations")
     result.merge(config,true)
+    if result.has("stations"):
+        result.stations=result.stations.map(func(value):return int(value))
     for key in ["scenario","weather","runway","seed","players","loadout"]:result[key]=int(result[key])
     return result
 
 func _start()->void:
     if mode==State.OPENING:return
+    if live_weather and auto_hour:_local_clock()
     run_config=_normalize(selection)
-    run_config.breakup_kj_kg=preferences.breakup_kj_kg
     if not _read({"op":"start","config":run_config}):return
     _fly(false)
 
@@ -556,10 +656,15 @@ func _fly(remote:bool)->void:
     hud.command.connect(_command)
     map=CHART.new()
     C.full(layer,map)
+    map.ground=flight.ground
+    map.air=flight.air
     map.open(flight.ground.coarse,fields,flight.geo)
+    hud.map=map
+    hud.scene=flight
     map.hide()
     cover.advance(5,"正在校验座舱与控制设备")
     _present(0.)
+    if preferences.photo:flight.observer.toggle(flight)
     if int(run_config.scenario)>0:
         hud.announce(OVERLAY.BRIEF[run_config.scenario],5.)
     cover.advance(6,"飞行准备完成")
@@ -693,6 +798,8 @@ func _toggle_pause()->void:
         driver.flight_active=false
         driver.clear_held()
         map.hide()
+        flight.observer.held.clear()
+        flight.observer.close_list()
         Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         hud.pause(true)
         if last_mode==State.LOCAL:flight.pause(true)
@@ -711,12 +818,12 @@ func _guide()->void:
     var x:=layer.size.x*.5-497.
     C.label(guide,"飞行操纵",x,89.,720.,63.,34,C.INK,1)
     var list:=[
-        ["俯仰与滚转","A S  /  Q E"],["偏航与轮刹","W D  /  V"],["增减油门","PgUp · PgDn / Z · X"],
+        ["俯仰与滚转","W S  /  Q E"],["偏航与轮刹","A D  /  V"],["增减油门","Shift · Ctrl / PgUp · PgDn"],
         ["慢车、军推、加力","0   8   9"],["电源与舱盖","Y  /  K"],["启动与关车","Home / End"],
         ["驻车与起落架","H  /  G"],["襟翼与减速板","F  /  B"],["键鼠辅助与平飞","Ctrl+U  /  Shift+A"],
         ["主模式","1 – 7"],["雷达与锁定","R  /  Enter"],["切换挂载与航迹","C  /  Tab"],
-        ["总保险与发射","Shift+S  /  Space"],["热焰弹与箔条","Alt+D / Ctrl+D"],["座舱与外视角","F1 – F5"],
-        ["控制面板、地图","\\  /  F10"],["操纵轴、界面显隐","F12  /  F9"],["视线与回中","右键拖动  /  Num 5"]]
+        ["总保险与发射","Shift+S  /  Space"],["热焰弹与箔条","Alt+D / Ctrl+D"],["座舱与外视角","F1 – F12"],
+        ["控制面板、地图","\\  /  Ctrl+M"],["操纵轴、界面显隐","Alt+X  /  Shift+I"],["视线与回中","右键拖动  /  Num 5"]]
     for i in list.size():
         var off:=x+(i/9)*522.
         var y:=193.+(i%9)*57.
@@ -740,9 +847,27 @@ func _command(key:String,value:=1.) -> void:
         return
     if flight==null and key!="fullscreen":return
     match key:
+        "apply_settings":
+            _save_settings()
+            if is_instance_valid(hud):hud.axes=preferences.axes
         "denied":menu_audio.cue("denied")
         "configure_inputs":_configure_inputs()
-        "camera":flight.switch(int(value))
+        "camera":
+            if map!=null:map.hide()
+            flight.observer.choose(flight,int(value),"own")
+        "view_next","view_prev","view_last","cycle_target":
+            if map!=null:map.hide()
+            var step:=2 if key=="view_last" else -1 if key=="view_prev" else 1
+            var title:=flight.observer.cycle(flight,2 if key=="cycle_target" else int(value),step)
+            _notice(title)
+        "view_list":
+            if map!=null:map.hide()
+            driver.clear_held()
+            flight.observer.open_list(flight,layer,int(value))
+        "photo":
+            driver.clear_held()
+            flight.observer.toggle(flight)
+            _notice("摄影   W S 前后    A D 左右    Q E 升降    滚轮调速" if flight.observer.photo else "回到本机")
         "camera_follow":flight.camera.locked_to_airframe=not flight.camera.locked_to_airframe
         "seat_up","seat_down":
             flight.camera.seat_adjust=clampf(flight.camera.seat_adjust+(.012 if key=="seat_up" else -.012),-.118,.118)
@@ -762,7 +887,6 @@ func _command(key:String,value:=1.) -> void:
 
         "camera_next":flight.switch((flight.camera.view+1)%flight.camera.NAMES.size())
         "shot_next":flight.camera.next_shot()
-        "cycle_target":flight.cycle()
         "zoom":flight.camera.zoom(value)
         "recenter":
             driver.mouse_stick=Vector2.ZERO
@@ -805,7 +929,14 @@ func _input(e:InputEvent)->void:
         if binding_sheet.receive(e):get_viewport().set_input_as_handled()
         return
     if e is InputEventKey and e.pressed and not e.echo:
-        if e.keycode==KEY_F11:_command("fullscreen");get_viewport().set_input_as_handled();return
+        if mode==State.MENU and (e.keycode==KEY_F11 or (e.keycode==KEY_ENTER and e.alt_pressed)):
+            _command("fullscreen")
+            get_viewport().set_input_as_handled()
+            return
+        if mode in [State.LOCAL,State.REMOTE] and e.keycode==KEY_ESCAPE and is_instance_valid(flight.observer.menu):
+            flight.observer.close_list()
+            get_viewport().set_input_as_handled()
+            return
         if e.keycode==KEY_ESCAPE and e.shift_pressed and mode==State.LOCAL:
             _menu()
             get_viewport().set_input_as_handled()
@@ -825,6 +956,10 @@ func _input(e:InputEvent)->void:
         get_viewport().set_input_as_handled()
         return
     if mode not in [State.LOCAL,State.REMOTE]:return
+    if is_instance_valid(flight.observer.menu):return
+    if flight.observer.input(e):
+        get_viewport().set_input_as_handled()
+        return
     if e is InputEventScreenTouch:
         if e.pressed:
             var now:=Time.get_ticks_msec()
@@ -851,7 +986,7 @@ func _input(e:InputEvent)->void:
 func _unhandled_input(e:InputEvent)->void:
     if mode==State.MENU and e is InputEventKey and e.pressed and not e.echo:
         if e.keycode==KEY_ENTER and home.section==0:_start()
-    elif mode in [State.LOCAL,State.REMOTE] and not map.visible:
+    elif mode in [State.LOCAL,State.REMOTE] and not map.visible and not is_instance_valid(flight.observer.menu):
         if (e is InputEventMouseButton and e.pressed and e.double_click and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]) or (e is InputEventScreenTouch and e.pressed and e.double_tap):
             _command("recenter")
             get_viewport().set_input_as_handled()
@@ -877,7 +1012,7 @@ func _quit(status:int=0)->void:
     if flight!=null:flight.sound.reset()
     if menu_audio!=null:menu_audio.flush()
     # Wait until the current audio callback no longer owns the old stream.
-    await get_tree().create_timer(.067,true,false,true).timeout
+    await get_tree().create_timer(.284,true,false,true).timeout
     get_tree().quit(status)
 
 func _exit_tree()->void:

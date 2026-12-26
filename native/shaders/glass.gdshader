@@ -14,9 +14,8 @@ void fragment(){
     METALLIC=.37;
     CLEARCOAT=1.0;
     CLEARCOAT_ROUGHNESS=.086;
-    vec3 ray=mat3(INV_VIEW_MATRIX)*reflect(-VIEW,NORMAL);
-    vec3 sky=mix(vec3(.018,.026,.028),vec3(.264,.377,.512),smoothstep(-.08,.38,ray.y));
-    float flash=1.-smoothstep(.0,.032,abs(ray.y-.086));
-    EMISSION=exterior?(sky*(.49+.39*f)+flash*.14):vec3(.002,.003,.003);
+    // Specular and clearcoat sample the current environment radiance.
+    // Glass has no independent illumination or painted daytime sky.
+    EMISSION=vec3(0.);
     ALPHA=clamp(weight*(exterior?.91:.61)+f*(exterior?.55:.12),0.0,.81);
 }

@@ -48,22 +48,32 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             const auto& skin=structure.wing_state(side);
             const double xl=plan.ribs[outer?plan.division:0].span;
             const double xr=plan.ribs[outer?plan.count-1:plan.division].span;
-            const double pivot=plan.hinge;
-            for(int k=0;k<ring_count-1;++k)for(int strip=0;strip<3;++strip){
-                auto& cell=result.emplace_back();
-                const double cut=strip==0?.115:pivot;
-                const double rot=strip==0?skin.slat.angle:strip==1?0.:outer?skin.aileron.angle:skin.flap.angle;
-                const double row[]={0.,.115,pivot,1.};
-                for(int bit=0;bit<8;++bit){
-                    const int index=k+(bit&1);
-                    const double x=std::lerp(xl,xr,index/(ring_count-1.));
-                    const auto rib=plan.at(x);
-                    const double t=row[strip+(bit>>2)];
-                    const double depth=strip==0?.57:strip==1?1.:.398;
-                    auto chord=rib.point(side,t,(bit&2)?depth:-depth);
-                    cell.point[bit]=structure.surface_point(side,chord,cut,rot);
+            for(int k=0;k<ring_count-1;++k){
+                const int strip_index=k+(outer?ring_count-1:0);
+                const bool pierced=skin.area_loss[strip_index]>0.;
+                const int divisions=pierced?5:1;
+                const int slices=pierced?depth_cells:3;
+                for(int row=0;row<divisions;++row)for(int strip=0;strip<slices;++strip){
+                    if(pierced && skin.hole(strip_index*5+row,strip))continue;
+                    auto& cell=result.emplace_back();
+                    const double cuts[]={0.,.115,plan.hinge,1.};
+                    const double lo=pierced?double(strip)/depth_cells:cuts[strip];
+                    const double hi=pierced?double(strip+1)/depth_cells:cuts[strip+1];
+                    const int panel=(lo+hi)*.5<.115?0:(lo+hi)*.5<plan.hinge?1:2;
+                    const double cut=panel==0?.115:plan.hinge;
+                    const double rot=panel==0?skin.slat.angle:panel==1?0.:outer?skin.aileron.angle:skin.flap.angle;
+                    cell.interval=strip_index;cell.panel=panel;
+                    for(int bit=0;bit<8;++bit){
+                        const double index=k+double(row+(bit&1))/divisions;
+                        const double x=std::lerp(xl,xr,index/(ring_count-1.));
+                        const auto rib=plan.at(x);
+                        const double t=(bit&4)?hi:lo;
+                        const double depth=panel==0?.57:panel==1?1.:.398;
+                        auto chord=rib.point(side,t,(bit&2)?depth:-depth);
+                        cell.point[bit]=structure.surface_point(side,chord,cut,rot);
+                    }
+                    cell.fit(id);
                 }
-                cell.fit(id);
             }
             continue;
         }
@@ -82,8 +92,8 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             for(int bit=0;bit<8;++bit){
                 const double t=(j+(bit>>2))/double(count);
                 const int pair=bit&3;
-                const auto start=nominal.corner(pair)+p.delta[pair],end=nominal.corner(pair+4)+p.delta[pair+4];
-                auto point=start+(end-start)*t+load;
+                const auto start=nominal.corner(pair),end=nominal.corner(pair+4);
+                auto point=structure.material_point(id,start+(end-start)*t)+load;
                 if(fuselage) {
                     const double scale=id==Nose?.114+.886*std::pow(t,.661):id==Tail?1.-.38*t:1.-.14*std::abs(2.*t-1.);
                     point.x*=scale;
@@ -193,7 +203,7 @@ std::optional<Crossing> intersect(const Motion& a,const SkinCell& x,const Motion
         common+=direction-normal*normal.dot(direction);
     }
     return Crossing{begin/std::max(1.e-9,dt),std::max(0.,depth),normal,a.basis.body(common),
-                    b.basis.body(common-offset-shift),ax.part,by.part};
+                    b.basis.body(common-offset-shift),ax.part,by.part,x.interval,y.interval,x.panel,y.panel};
 }
 
 std::vector<Crossing> manifold(const Motion& a,const std::vector<SkinCell>& x,

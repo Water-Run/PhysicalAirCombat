@@ -123,6 +123,7 @@ void World::decide(AircraftSlot& a){
     cmd.battery=true;
     if(f.wow && a.life<2)cmd.run=Systems::initial(a.initial).run;
     v.trigger=false;
+    v.cannon=false;
     v.armed=false;
     double desired_height=std::max(peak+460.,a.initial.altitude_m);
     double desired_heading=a.initial.heading_deg, desired_speed=a.initial.tas_mps;
@@ -161,18 +162,36 @@ void World::decide(AircraftSlot& a){
         v.mode=range>8300.?Mode::search:Mode::boresight;
         v.radar=true;v.lock_request=true;
         desired_heading=rel.bearing_deg();
-        desired_height=std::max(peak+405.,chosen->position.alt);
-        desired_speed=range>8300.?236.:181.;
-        bank_limit=range>8300.?42.:68.;
+        const double turn_error=std::abs(signed_deg(desired_heading-f.heading_deg));
+        const bool stale=chosen->age>.42 || chosen->shared;
+        desired_height=std::max(peak+320.,chosen->position.alt+(stale?175.:.0));
+        desired_speed=std::clamp(chosen->velocity.length()+46.,166.,246.);
+        bank_limit=range>8300.?49.:std::min(74.,46.+.36*std::max(0.,f.cas_mps-85.));
+        if(turn_error>64. && range<4300.){
+            task.behavior="turn";
+            desired_speed=std::max(172.,desired_speed-26.);
+        }
+        // A short-range sight should not permanently remove a radar
+        // contact on the edge of the field of view.
+        if(!chosen->visual || turn_error>11.)v.mode=Mode::search;
+        if(v.selected_weapon()==Weapon::none || (v.selected_weapon()==Weapon::gun &&
+                std::any_of(v.mounts.begin(),v.mounts.end(),[](const auto& mount){return mount.state==Rack::loaded;})))
+            v.cycle_weapon();
         v.armed=practice && !chosen->shared;
-        if(v.armed && v.locked && now-v.last_shot>8. && v.seeker==Seeker::tracking)
+        const bool committed=std::any_of(objects.begin(),objects.end(),[&](const auto& o){
+            return o.owner==a.id && o.target==chosen->id && o.age<5. && !o.distracted;
+        });
+        if(v.armed && !stale && !committed && v.locked && now-v.last_shot>4.8 && v.seeker==Seeker::tracking)
             v.trigger=true;
+        if(v.armed && chosen->visual && !stale && range<1060. && turn_error<4.2 &&
+           v.gun_heat<.69 && std::fmod(task.time_in_state,1.25)<.42)
+            v.cannon=true;
         if(!chosen->shared && range<420.){
             // Minimum game separation. Do not command intersecting positions.
             task.behavior="separate";
             desired_heading=f.heading_deg+(a.id%2?64.:-64.);
             desired_height+=115.;
-            v.trigger=false;
+            v.trigger=v.cannon=false;
         }
     } else if(next==Intent::return_home || next==Intent::land) {
         task.behavior="return";
@@ -232,7 +251,7 @@ void World::decide(AircraftSlot& a){
     axes.throttle+=std::clamp(demand-axes.throttle,-dt*.71,dt*.71);
     if(speed_error< -25. && !f.wow)cmd.speed_brake=.72;
     if(f.wow && cmd.brake>.5)axes.throttle=0;
-    if(a.structure.pilot().incapacitated) v.trigger=false;
+    if(a.structure.pilot().incapacitated || a.water_contact)v.trigger=v.cannon=false;
 }
 
 } // namespace aircombat

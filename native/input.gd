@@ -155,6 +155,9 @@ func button(key:String) -> void:
     if state.is_empty():return
     if preview_active and key not in HARDWARE.STAND_ACTIONS:return
     var s:=state
+    if key.begins_with("view_") and key.get_slice_count("_")==3:
+        action.emit(key.get_slice("_",0)+"_"+key.get_slice("_",1),float(key.get_slice("_",2).to_int()))
+        return
     if key.begins_with("mode") and key.length()==5:
         var mode:=int(key.right(1))
         if mode==5 and not s.id in ["MiG-29A","J-10A"]:
@@ -195,7 +198,7 @@ func button(key:String) -> void:
             var next:=posmod(int(s.mode)-1+(1 if key=="mode_next" else -1),7)+1
             if next==5 and s.id not in ["MiG-29A","J-10A"]:next=6 if key=="mode_next" else 4
             button("mode%d"%next)
-        "camera0","camera1","camera2","camera3","camera4","camera5","camera6","camera7","camera8":action.emit("camera",int(key.right(1)))
+        "camera0","camera1","camera2","camera3","camera4","camera5","camera6","camera7","camera8","camera9","camera10","camera11":action.emit("camera",int(key.substr(6)))
         "cursor":
             cursor_visible=not cursor_visible
             Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if cursor_visible else Input.MOUSE_MODE_HIDDEN
@@ -205,6 +208,9 @@ func button(key:String) -> void:
         "gear": order("gear",float(not s.gearDown))
         "flaps": order("flaps",.5 if s.flaps<.2 else 1. if s.flaps<.9 else 0.)
         "airbrake": order("airbrake",float(not s.airbrake))
+        "nav_lights":order(key,float(not s.get("navigationLights",true)))
+        "landing_lights":order(key,float(not s.get("landingLights",true)))
+        "panel_lights":order(key,float(not s.get("backlight",true)))
         "parking": order("parking",float(not s.parking))
         "canopy": order("canopy",float(s.get("canopy",0.)<.5))
         "power": order("power",float(not s.battery))

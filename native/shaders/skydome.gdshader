@@ -2,6 +2,9 @@
 shader_type sky;
 
 uniform vec3 sun_dir = vec3(.68,.55,.476);
+uniform vec3 moon_dir=vec3(0.,-1.,0.);
+uniform float moon_radius=.0045;
+uniform float moonlight=0.;
 uniform vec3 sun_color = vec3(1.,.9,.78);
 uniform vec3 zenith=vec3(.083,.242,.51);
 uniform vec3 horizon=vec3(.523,.674,.79);
@@ -41,6 +44,21 @@ void sky(){
     // The solar disk subtends about half a degree. Keep it out of the
     // radiance cache to avoid double lighting and sparkling specular dots.
     if(!AT_CUBEMAP_PASS) {
+        // Illuminate the near face of a sphere, including the orientation
+        // of its terminator. The cloud compositor attenuates the disc.
+        float cosine=dot(ray,moon_dir);
+        if(cosine>.995 && y>-.008){
+            vec3 tangent=(ray-moon_dir*cosine)/moon_radius;
+            float rr=dot(tangent,tangent);
+            float mask=1.-smoothstep(.83,1.22,rr);
+            float limb=sqrt(max(0.,1.-rr));
+            vec3 normal=tangent-moon_dir*limb;
+            float lit=smoothstep(-.066,.052,dot(normal,sun_dir));
+            float elevation=smoothstep(-.008,.062,y);
+            float halo=exp(-sqrt(rr)*.182)*.165+.098/(1.+.68*rr);
+            color=mix(color,vec3(.012,.014,.018)+vec3(1.,.968,.884)*(1.04+.73*limb)*lit,mask*elevation);
+            color+=vec3(.53,.671,1.)*halo*moonlight*(1.-daylight);
+        }
         float sun=smoothstep(.999983,.999993,mu);
         float glare=.66*pow(max(mu,0.),411.)+.73*pow(max(mu,0.),2400.);
         color+=sun_color*daylight*(glare+sun*17.)*smoothstep(-.018,.024,y);

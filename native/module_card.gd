@@ -3,8 +3,8 @@ extends Control
 ## Live aircraft overlay. Icons are projected from the physical rib table.
 const C=preload("res://carbon.gd")
 const AUDIO=preload("res://menu_sound.gd")
-const NAMES:={"F-20":"Tigershark","MiG-29A":"Fulcrum","F-15C":"Eagle","J-7G":"歼-7G","J-10A":"歼-10A",
-    "strait":"海峡两岸"}
+const NAMES=preload("res://designations.gd")
+var naming:=NAMES.Scheme.NATO
 const MAKE:={"F-20":"NORTHROP","MiG-29A":"MIKOYAN","F-15C":"McDONNELL DOUGLAS",
     "J-7G":"CHENGDU","J-10A":"CHENGDU","strait":"FUJIAN  /  TAIWAN"}
 var catalog:Dictionary={}
@@ -97,7 +97,7 @@ func _draw()->void:
     draw_rect(Rect2(37.,33.,29.,3.),C.PALE)
     var maker:=str(MAKE.get(choice,choice))
     _text(maker,Vector2(81.,41.),16,Color("e3efff"),2)
-    var title:=str(NAMES.get(choice,""))
+    var title:="海峡两岸" if zone else NAMES.alias(choice,naming)
     if zone:
         _text(title,Vector2(33.,h-86.),55,C.INK,1)
         _text("福建   /   台湾   /   台湾海峡",Vector2(37.,h-41.),19,Color("d0dbe9"),0)
@@ -110,5 +110,5 @@ func _draw()->void:
     _plot(Vector2(width-302.,h-63.),254.,61.)
     if expanded:
         _text("机型",Vector2(32.,h+10.),15,C.MUTED,0)
-        _text("拖动旋转     滚轮缩放     试舵  Q E  /  A S  /  W D",Vector2(width-394.,h+10.),14,C.MUTED)
+        _text("拖动旋转     滚轮缩放     试舵  Q E  /  W S  /  A D",Vector2(width-394.,h+10.),14,C.MUTED)
     _text("© OpenStreetMap contributors   /   ESA WorldCover 2021   /   Copernicus Sentinel-2",Vector2(33.,size.y-8.),12,Color("939daa"),2)

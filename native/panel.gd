@@ -6,7 +6,9 @@ extends Node3D
 const DISPLAY_OPTICS=preload("res://hud.gd")
 const PROJECTION=preload("res://shaders/collimator.gdshader")
 const SCREENS = preload("res://screens.gd")
-const REGIONS = {"primary":Vector4(0,0,1,2./3.),"powerplant":Vector4(0,2./3.,.5,1./3.),
+const REGIONS = {"alpha_g":Vector4(0,2./3.,.328125,336./1536.),
+    "rpm_pair":Vector4(.5,1./3.,.5,1./3.), "checks":Vector4(.556640625,2./3.,.421875,1./3.),
+    "tape":Vector4(.34765625,2./3.,.1953125,1./3.),"primary":Vector4(0,0,1,2./3.),"powerplant":Vector4(0,2./3.,.5,1./3.),
     "alerts":Vector4(.5,2./3.,.5,118./1536.)}
 var collimator:SubViewport
 var symbology:DISPLAY_OPTICS
@@ -25,6 +27,8 @@ var clock:=-1.
 var drawn:=-1.
 var pointer_meshes:Array[ArrayMesh]=[]
 var power:=false
+var lighting:=false
+var displays:Array[ShaderMaterial]=[]
 
 func open(model:String) -> void:
     mig=model=="MiG-29A"
@@ -55,6 +59,7 @@ func _scan(node:Node3D) -> void:
         _install_combiner(node)
     if mat in REGIONS and node is MeshInstance3D:
         var shader:ShaderMaterial=node.get_active_material(0)
+        displays.append(shader)
         shader.set_shader_parameter("screen_tex",sheet.get_texture())
         shader.set_shader_parameter("screen_rect",REGIONS[mat])
     if mat in ["engraving","legend"] and node is MeshInstance3D:
@@ -199,10 +204,15 @@ func pose(s:Dictionary,p:Dictionary) -> void:
                 node.rotation.x=-.31*s.brake
             "undercarriage lever": node.rotation.x=(p.gear-1.)*1.06
             "canopy arch": node.rotation.x=.72*p.canopy
-    if sync or power!=s.powered:
+    if sync or power!=s.powered or lighting!=p.get("panelLights",s.powered):
         power=s.powered
+        lighting=p.get("panelLights",power)
         for node in backlit:
-            node.set_instance_shader_parameter("hot",Vector4(0,0,0,.36 if power else 0.))
+            node.set_instance_shader_parameter("hot",Vector4(0,0,0,.246 if lighting else 0.))
+        for material in displays:material.set_shader_parameter("light",1. if lighting else .28 if power else .0)
+        for ptr in pointer_meshes:
+            var needle_mat:StandardMaterial3D=ptr.surface_get_material(0)
+            needle_mat.emission_energy_multiplier=.18 if lighting else 0.
     if sync or clock-drawn>=1./32.:
         for node in indicators:
             var color:=Vector4(0,0,0,0)

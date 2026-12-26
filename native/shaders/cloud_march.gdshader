@@ -29,34 +29,9 @@ uniform float quality;
 uniform int ray_steps;
 uniform int scatter_steps;
 
-float density(vec3 point,bool detail){
-    float h=(point.y-cloud_floor)/(cloud_top-cloud_floor);
-    if(h<0. || h>1.)return 0.;
-    vec2 uv=weather_uv+point.xz/65536.;
-    vec2 coverage=textureLod(climate,uv,0.).rg;
-    float field=mix(coverage.r,textureLod(climate,uv*2.51+.176,0.).g,.34);
-    float cover=smoothstep(.562-cloud_cover*.446,.876-cloud_cover*.421,field);
-    if(cover<.009)return 0.;
-    float tall=smoothstep(.47,.82,coverage.g*.66+field*.34);
-    float top=clamp(.256+cover*.558+tall*.294,.25,.999);
-    float layer=smoothstep(.0,.086,h)*(1.-smoothstep(.32*top,top,h));
-    vec3 p=vec3(uv.x,point.y/65536.,uv.y)*8.89;
-    p.xz+=vec2(.139,-.11)*h;
-    vec4 n=textureLod(volume,p,0.);
-    float broad=n.r*.658+n.g*.526+.62*cover-.779;
-    broad-=(1.-layer)*.528;
-    if(broad<.012)return 0.;
-    if(detail){
-        vec3 curl=(n.gbr-.49)*.231;
-        vec4 cells=textureLod(volume,p*3.61+curl+vec3(clock_s*.00074,0.,0.),0.);
-        float texture_=cells.g*.65+cells.b*.246+cells.a*.104;
-        broad-=.214*(1.-texture_)*(1.-smoothstep(.13,.58,broad));
-        broad+=(cells.r-.54)*.082;
-        if(quality>1.5 && broad>0. && broad<.33)
-            broad+=.085*(textureLod(volume,p*12.74+curl,0.).g-.58);
-    }
-    return max(0.,min(1.,broad*2.62))*layer*cover;
-}
+uniform float parity;
+uniform bool interleave=false;
+#include "res://shaders/cloud_field.gdshaderinc"
 
 vec4 optical(vec3 dir,vec2 pixel){
     float y=abs(dir.y)<.000036?(dir.y<0.?-.000036:.000036):dir.y;
@@ -85,6 +60,7 @@ vec4 optical(vec3 dir,vec2 pixel){
             float r=45.;
             for(int j=0;j<6;j++){
                 if(j>=scatter_steps)break;
+                if(tau*humidity>493.)break;
                 tau+=density(point+sunlight*r,false)*r;
                 r*=2.39;
             }
@@ -107,10 +83,31 @@ vec4 optical(vec3 dir,vec2 pixel){
     return vec4(indirect,sunlight_factor,depth/max_range,alpha)*(1.-smoothstep(.72*max_range,max_range,average));
 }
 
-void fragment(){
-    vec2 plane=(UV*2.-1.)*vec2(1.,-1.)*slope;
+vec4 solve_clouds(vec2 screen_uv,vec2 coord){
+    vec2 plane=(screen_uv*2.-1.)*vec2(1.,-1.)*slope;
     vec3 dir=normalize(forward+right*plane.x+up*plane.y);
-    vec4 now=optical(dir,FRAGCOORD.xy);
+    // Alternate ray families. Reconstruct the previous sample at its
+    // inferred scattering distance, recompute newly exposed image edges.
+    if(interleave && reproject && mod(floor(coord.x)+floor(coord.y)+parity,2.)<1.){
+        float projection=dot(dir,old_forward);
+        vec2 coords=.5+.5*vec2(dot(dir,old_right),-dot(dir,old_up))/(max(.001,projection)*old_slope);
+        if(projection>0. && all(greaterThan(coords,vec2(.002))) && all(lessThan(coords,vec2(.998)))){
+            vec4 old=textureLod(prior,coords,0.);
+            if(old.a<.003)return vec4(0.);
+            float depth=max_range*old.b/old.a;
+            vec3 ray=dir*depth+shift;
+            float z=dot(ray,old_forward);
+            vec2 corrected=.5+.5*vec2(dot(ray,old_right),-dot(ray,old_up))/(max(.001,z)*old_slope);
+            if(z>0. && distance(coords,corrected)<.011 && all(greaterThan(corrected,vec2(.001))) && all(lessThan(corrected,vec2(.999)))){
+                vec4 sample_=textureLod(prior,corrected,0.);
+                if(abs(sample_.a-old.a)<.34 && abs(old.b-sample_.b)<.042){
+                    sample_.b=max(0.,sample_.b-sample_.a*dot(dir,shift)/max_range);
+                    return sample_;
+                }
+            }
+        }
+    }
+    vec4 now=optical(dir,coord);
     if(reproject && now.a>.004){
         vec3 ray=dir*(max_range*now.b/now.a)+shift;
         float z=dot(ray,old_forward);
@@ -123,5 +120,6 @@ void fragment(){
             now=mix(now,old,history);
         }
     }
-    COLOR=now;
+    return now;
 }
+void fragment(){COLOR=solve_clouds(UV,FRAGCOORD.xy);}

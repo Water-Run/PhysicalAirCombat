@@ -24,6 +24,7 @@ protected:
         ClassDB::bind_method(D_METHOD("open","data_root"), &FlightRuntime::open);
         ClassDB::bind_method(D_METHOD("exchange","payload"), &FlightRuntime::exchange);
         ClassDB::bind_method(D_METHOD("fragments","slot"),&FlightRuntime::fragments);
+        ClassDB::bind_method(D_METHOD("skin_field","slot"),&FlightRuntime::skin_field);
         ClassDB::bind_method(D_METHOD("close"), &FlightRuntime::close);
     }
 public:
@@ -41,6 +42,12 @@ public:
         if(count>0 && instances.resize(count*16)==OK)
             ac_fragments(session,slot,instances.ptrw(),count);
         return instances;
+    }
+    PackedFloat32Array skin_field(int slot)const{
+        PackedFloat32Array values;
+        const auto n=ac_skin_field(session,slot,nullptr,0);
+        if(n>0 && values.resize(n)==OK)ac_skin_field(session,slot,values.ptrw(),n);
+        return values;
     }
     void close() {
         if (session) ac_close(session);
@@ -219,7 +226,7 @@ class FlightSound final : public AudioStream {
 protected:
     static void _bind_methods() {
         ClassDB::bind_method(D_METHOD("open","data_root"), &FlightSound::open);
-        ClassDB::bind_method(D_METHOD("submit","frame","offset","right","velocity","inside"), &FlightSound::submit);
+        ClassDB::bind_method(D_METHOD("submit","frame","offset","right","velocity","inside","feedback"), &FlightSound::submit,DEFVAL(false));
         ClassDB::bind_method(D_METHOD("metrics"), &FlightSound::metrics);
         ClassDB::bind_method(D_METHOD("clear"), &FlightSound::clear);
     }
@@ -239,10 +246,10 @@ public:
     String _get_stream_name() const override {return "AirCombat acoustics";}
     double _get_length() const override {return 0.;}
     bool _is_monophonic() const override{return true;}
-    bool submit(const String& frame,Vector3 eye,Vector3 right,Vector3 velocity,bool inside) {
+    bool submit(const String& frame,Vector3 eye,Vector3 right,Vector3 velocity,bool inside,bool feedback) {
         if(!engine)return false;
         try{
-            engine->scene.listen(frame.utf8().get_data(),{geometry(eye),geometry(right),geometry(velocity),inside});
+            engine->scene.listen(frame.utf8().get_data(),{geometry(eye),geometry(right),geometry(velocity),inside,feedback});
             return true;
         }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return false;}
     }

@@ -16,6 +16,7 @@ AC_API const char* ac_request(void* session, const char* json);
 // Query with a null destination for the instance count. A populated buffer
 // contains sixteen floats per visible piece, all relative to the named seat.
 AC_API int ac_fragments(void* session,int slot,float* destination,int capacity);
+AC_API int ac_skin_field(void* session,int slot,float* destination,int floats);
 AC_API void ac_close(void* session);
 
 #ifdef __cplusplus

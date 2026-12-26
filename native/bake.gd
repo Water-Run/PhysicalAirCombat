@@ -22,6 +22,7 @@ func _initialize() -> void:
     var names := OS.get_cmdline_user_args()
     if names.is_empty():
         names = PackedStringArray(["F-20", "F-20.pit", "MiG-29A", "MiG-29A.pit", "F-5E"])
+        for i in range(2,10):names.append("store-"+str(i))
     for key in names:
         if not FileAccess.file_exists(folder + "/" + key + ".scene.json"):
             push_error("Missing model " + key)
@@ -54,7 +55,7 @@ func material(d: Dictionary, desc: Dictionary) -> ShaderMaterial:
     var m := ShaderMaterial.new()
     var tag: String = d.label
     m.resource_name = tag if tag else "paint"
-    if tag in ["primary", "powerplant", "alerts"]:
+    if tag in ["primary", "powerplant", "alerts","alpha_g","rpm_pair","tape","checks"]:
         m.shader = DISPLAY
         m.set_shader_parameter("crt", tag == "primary")
         m.resource_local_to_scene = true
@@ -89,7 +90,7 @@ func material(d: Dictionary, desc: Dictionary) -> ShaderMaterial:
         m.set_shader_parameter("has_grain",true)
     if tag in ["legend","engraving"]:
         m.set_shader_parameter("stencilled",true)
-        m.set_shader_parameter("backlight",.074)
+        m.set_shader_parameter("backlight",0.)
     var part := int(desc.part)
     if not pit and part >= 3 and part <= 6 and not desc.props.get("supported",false):
         var ribs:Array=wing.ribs
@@ -182,6 +183,12 @@ func bake_model(key: String) -> void:
             nodes[int(desc.parent)].add_child(node)
             node.owner=nodes[0]
         nodes.append(node)
+    if doc.has("profiles"):
+        var profiles:Array=[]
+        for row in doc.profiles:
+            profiles.append(ImageTexture.create_from_image(Image.create_from_data(512,int(row[0]),false,
+                Image.FORMAT_RG8,block([row[1],row[2]]))))
+        nodes[0].set_meta("profiles",profiles)
     file.close()
     nodes[0].set_meta("eye",vector(doc.eye))
     if not wing.is_empty():

@@ -38,8 +38,8 @@ const Contact* Avionics::target() const {
     return nullptr;
 }
 void Avionics::cycle_weapon(){
-    for(int i=0;i<5;++i){
-        if(++rack>=4)rack=-1;
+    for(int i=0;i<=max_stations;++i){
+        if(++rack>=max_stations)rack=-1;
         if(rack<0 || mounts[rack].state==Rack::loaded)break;
     }
     seek_time=cooling=0;
@@ -58,24 +58,48 @@ void Avionics::cycle_track(){
     lock_request=first>=0;
     locked=false;quality=0;
 }
+double Avionics::weight_of(Weapon w){return store_mass(w);}
+bool Avionics::accepts(const Airframe& a,int k,Weapon w){
+    if(k<0 || k>=max_stations)return false;
+    if(w==Weapon::none)return true;
+    // Only game components with a matching rail are offered. Index order
+    // remains compatible with old four-station scenarios and telemetry.
+    const bool mig=a.id=="MiG-29A";
+    const bool tiger=a.id=="F-20" || a.id=="F-5E";
+    const bool eagle=a.id=="F-15C";
+    if(!mig&&!tiger&&!eagle)return false;
+    const bool center=k<2;
+    if(w==Weapon::practice || w==Weapon::pod)return center&&!eagle;
+    if(mig)return w==Weapon::r73 || w==Weapon::r60 || (center && w==Weapon::r27);
+    if(eagle && k>=4)return w==Weapon::aim7;
+    return w==Weapon::aim9m || w==Weapon::aim9l || (center && w==Weapon::aim7 && a.id!="F-5E");
+}
 void Avionics::set_loadout(const Mission& m,const Airframe& a){
     const bool mig=a.id=="MiG-29A";
-    const bool armed=m.loadout!=3 && (mig || a.id=="F-20" || a.id=="F-5E");
-    const bool ground=m.scenario==Scenario::range || m.loadout==2;
-    for(int k=0;k<4;++k) {
+    const bool preset_ground=(m.scenario==Scenario::range && m.loadout==0) || m.loadout==2;
+    rack=-1;
+    for(int k=0;k<max_stations;++k){
         Station& slot=mounts[k];
+        slot={};
         slot.side=k%2;
-        if(!armed){slot={};continue;}
-        if(k<2) {
-            slot.store=ground?(k==0?Weapon::practice:Weapon::pod):
-                m.loadout==1?(mig?Weapon::r60:Weapon::aim9l):(mig?Weapon::r27:Weapon::aim7);
-        } else slot.store=mig?Weapon::r73:Weapon::aim9m;
-        slot.state=Rack::loaded;
         slot.location=a.stations[k];
-        slot.weight_kg=store_mass(slot.store);
+        Weapon w=Weapon::none;
+        if(m.fit && a.id==m.aircraft)w=(*m.fit)[k];
+        else if(m.loadout!=3){
+            if(k<2){
+                if(preset_ground)w=k==0?Weapon::practice:Weapon::pod;
+                else if(m.loadout==1 || a.id=="F-5E")w=mig?Weapon::r60:Weapon::aim9l;
+                else w=mig?Weapon::r27:Weapon::aim7;
+            }else if(k<4 || (mig&&!preset_ground))w=mig?Weapon::r73:Weapon::aim9m;
+            else if(a.id=="F-15C"&&m.loadout==0)w=Weapon::aim7;
+        }
+        if(w==Weapon::none || !accepts(a,k,w))continue;
+        slot.store=w;
+        slot.state=Rack::loaded;
+        slot.weight_kg=weight_of(w);
+        if(rack<0)rack=k;
     }
     gun_rounds=mig?150:450;
-    rack=armed?0:-1;
 }
 std::array<double,2> Avionics::weight() const {
     std::array<double,2> mass{};
@@ -83,8 +107,8 @@ std::array<double,2> Avionics::weight() const {
         mass[slot.side]+=slot.weight_kg;
     return mass;
 }
-std::array<double,4> Avionics::suspended()const{
-    std::array<double,4> result{};
+std::array<double,max_stations> Avionics::suspended()const{
+    std::array<double,max_stations> result{};
     for(unsigned i=0;i<mounts.size();++i){
         const auto& m=mounts[i];
         if(m.state==Rack::loaded || m.state==Rack::opening)result[i]=m.weight_kg;
@@ -188,7 +212,7 @@ void World::avionics(AircraftSlot& a) {
     }
     if(v.trigger && v.release_wait<=0 && v.armed && !a.flight.wow && v.seeker==Seeker::tracking)
         fire(a);
-    for(int i=0;i<4;++i){
+    for(int i=0;i<max_stations;++i){
         auto& station=v.mounts[i];
         if (station.state==Rack::opening) {
             if(!v.armed){station.phase=0;station.state=Rack::loaded;continue;}
@@ -226,7 +250,7 @@ void World::fire(AircraftSlot& a){
         record("gun",a,v.selected,-1,v.gun_heat,type,start);
         return;
     }
-    if(v.rack<0 || v.rack>=4 || v.mounts[v.rack].state!=Rack::loaded)return;
+    if(v.rack<0 || v.rack>=max_stations || v.mounts[v.rack].state!=Rack::loaded)return;
     if ((radio(type)||infrared(type)) && (!v.target() || v.target()->friendly || v.target()->shared))return;
     v.mounts[v.rack].state=Rack::opening;
     v.release_wait=.62;
@@ -249,6 +273,16 @@ void World::update_objects(){
         shot.age+=fixed_dt;
         // Game projectiles use a stylized attraction to a visible marker;
         // they do not implement a real guidance or fuze control system.
+        // Fictional exercise profiles: motor, coast and residual trail are
+        // separate. Spent stores keep momentum but no permanent thrust.
+        const double t=shot.age;
+        if(seek||shot.type==Weapon::pod){
+            const bool long_body=radio(shot.type);
+            const double length=long_body?6.7:shot.type==Weapon::pod?1.12:3.28;
+            const double fade=saturate((length-t)/.25);
+            shot.motor=fade*(long_body && t>2.2?.48:1.);
+            shot.plume=shot.motor*(shot.type==Weapon::aim9m?.076:shot.type==Weapon::r73?.48:.87);
+        }
         if(seek && shot.age>.19) {
             Vec line=shot.vel.normalized();
             if(shot.target>=0 && !shot.distracted) {
@@ -275,11 +309,19 @@ void World::update_objects(){
                             break;
                         }
                     }
-                    if(!shot.distracted) line=(line+(relative.normalized()-line)*.033).normalized();
+                    if(!shot.distracted){
+                        // Fixed arcade turn response for all training tokens.
+                        // Interpolation shortens near the visible marker so a
+                        // token cannot orbit an unmoving point indefinitely.
+                        const double k=std::lerp(.049,.305,saturate(1.-relative.length()/310.));
+                        line=(line+(relative.normalized()-line)*k).normalized();
+                    }
                 }
             }
             const double run=radio(shot.type)?840.:581.;
-            shot.vel=line*std::lerp(shot.vel.length(),run,fixed_dt*1.52);
+            const double drift=std::exp(-fixed_dt*(.036+.081*(1.-shot.motor)));
+            shot.vel=line*std::lerp(shot.vel.length()*drift,run,fixed_dt*1.52*shot.motor);
+            shot.vel.y-=fixed_dt*gravity*(1.-shot.motor);
         } else {
             shot.vel.y-=gravity*fixed_dt;
             if(shot.type==Weapon::pod && shot.age<1.12)shot.vel+=shot.vel.normalized()*(fixed_dt*318.);
@@ -295,11 +337,20 @@ void World::update_objects(){
             const Vec now=frame.body(to);
             auto direct=sweep_surface(target->structure,old,now,0.);
             const bool close=direct.part<0 && seek && shot.age>.42;
-            if(close)direct=sweep_surface(target->structure,old,now,2.11);
+            // A swept body collision takes precedence over a nearby game
+            // event. The old broad phase removed the object the moment it
+            // touched a padded box, one tick before an actual impact.
+            if(close){
+                auto near=sweep_surface(target->structure,old,now,2.11);
+                if(near.part<0)continue;
+                const auto& part=target->structure.part(near.part);
+                if((now-old).dot(now-part.center)<0. && part.distance(now)<part.distance(old))continue;
+                direct=near;
+            }
             if(direct.part<0)continue;
             if(close) target->structure.nearby(direct.local,.926);
             else {
-                const double value=shot.type==Weapon::gun?.217:1.31;
+                const double value=shot.type==Weapon::gun?.217:shot.type==Weapon::practice?.42:1.31;
                 target->structure.hit(direct.part,{direct.local,now-old,value,direct.part==MotorL||direct.part==MotorR});
                 if(seek)target->structure.nearby(direct.local,.718);
             }

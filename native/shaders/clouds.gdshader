@@ -10,6 +10,7 @@ uniform float altitude;
 uniform float cloud_floor;
 uniform float cloud_top;
 uniform float daylight=1.;
+uniform float moonlight=0.;
 uniform float extinction=.000024;
 uniform float max_range=65536.;
 void vertex(){POSITION=vec4(VERTEX.xy,1.,1.);}
@@ -37,7 +38,8 @@ void fragment(){
     float scatter=clamp(.273+.082*phase(.772,mu)+.114*phase(-.27,mu),.268,5.8);
     vec3 indirect=mix(vec3(.021,.039,.067),vec3(.482,.553,.686),clamp(slab.r/slab.a,0.,1.));
     vec3 direct=sun_color*(slab.g/slab.a)*scatter*1.427;
-    vec3 lunar=vec3(.019,.032,.064)*(.371+1.32*slab.r/slab.a);
+    vec3 lunar=vec3(.004,.007,.014)*(.371+1.32*slab.r/slab.a)+
+        moonlight*vec3(.045,.067,.119)*(.41*slab.r+scatter*slab.g)/slab.a;
     float veil=exp(-average*extinction*.64);
     ALBEDO=mix(haze,mix(lunar,indirect+direct,daylight),veil);
     ALPHA=clamp(fade,0.,1.);

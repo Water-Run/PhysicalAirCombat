@@ -51,6 +51,7 @@ struct Crossing {
     double fraction=2,depth=0;
     Vec normal,arm_a,arm_b; // normal from A to B, contact arms in local axes
     int id_a=-1,id_b=-1;
+    int interval_a=-1,interval_b=-1,panel_a=-1,panel_b=-1;
 };
 
 // Small deformed convex patches. Corner bits are the three material axes.
@@ -60,6 +61,7 @@ struct SkinCell {
     Shape bounds;
     std::array<Vec,8> point{};
     double area=0.,depth=0.;
+    int interval=-1,panel=-1;
     void fit(int id);
 };
 std::vector<SkinCell> collision_skin(const Structure&,const FlightState&,double gear);

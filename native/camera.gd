@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Camera3D
 const GEO=preload("res://geo.gd")
-const NAMES:=["座舱","尾随","环视","飞越","仪表","电影","翼尖","地面长焦","伴飞"]
-const SHORTCUTS:=["F1","F2","F3","F4","F5","F7","Shift+F2","Shift+F4","Shift+F3"]
+const NAMES:=["座舱","尾随","环视","飞越","仪表","电影","翼尖","地面长焦","伴飞","俯瞰","塔台","机腹"]
+const SHORTCUTS:=["F1","F2","F3","F4","F5","F7","F6","F8","F9","F10","F11","F12"]
 var atlas:RefCounted
 var shot:=0
 var shot_clock:=0.
@@ -15,6 +15,8 @@ var accident:=false
 var accident_target:=Vector3.ZERO
 var home_orbit:=Vector3.ZERO
 var lens_zoom:=1.
+var composition:=Vector2.ZERO
+var runway:Dictionary={}
 var view:=0
 var azimuth:=0.
 var elevation:=-.168
@@ -49,6 +51,9 @@ func _ready() -> void:
 
 func switch(index:int) -> void:
     accident=false
+    composition=Vector2.ZERO
+    h_offset=0.
+    v_offset=0.
     view=clampi(index,0,NAMES.size()-1)
     shot=0
     shot_clock=0.
@@ -83,6 +88,9 @@ func recenter() -> void:
         6: elevation=0.;fov_target=72.;distance=1.
         7: elevation=0.;fov_target=19.;distance=180.
         8: elevation=0.;fov_target=33.;distance=25.
+        9: elevation=-1.491;fov_target=38.;distance=75.
+        10: elevation=0.;fov_target=16.;distance=420.
+        11: elevation=0.;fov_target=76.;distance=1.
     smooth_head=Vector2(azimuth,elevation)
 
 func pan(v:Vector2) -> void:
@@ -90,7 +98,7 @@ func pan(v:Vector2) -> void:
         azimuth-=v.x*.0046
         elevation=clampf(elevation+v.y*.0046,-1.53,1.53)
         return
-    if view in [3,7]:return
+    if view in [3,7,10]:return
     if pan_head and inside():
         head_offset.x=clampf(head_offset.x+v.x*.00056,-.186,.186)
         head_offset.y=clampf(head_offset.y-v.y*.00056,-.129,.117)
@@ -102,7 +110,7 @@ func pan(v:Vector2) -> void:
         azimuth=clampf(azimuth,-2.599,2.599)
 
 func zoom(sign_:float) -> void:
-    if accident or view in [1,2,8]:
+    if accident or view in [1,2,8,9]:
         var minimum:=2.6 if accident else 9.15
         var factor:=pow(1.164,sign_)
         var combined:=clampf(distance*lens_zoom*factor,.289,17640.)
@@ -122,7 +130,7 @@ func fix_site(eye:Vector3,impact:Vector3)->void:
 func inspect_site(geo:GEO,agl:float)->void:
     var arm:=Vector3(sin(azimuth)*cos(elevation),sin(elevation),cos(azimuth)*cos(elevation))
     position=accident_target+arm*distance
-    position.y=maxf(position.y,_floor(geo,position,agl)+.693)
+    _clearance(geo,accident_target,agl)
     _frame(accident_target,Vector3.UP)
     fov=rad_to_deg(2.*atan(tan(deg_to_rad(53.*.5))*lens_zoom))
 
@@ -153,14 +161,15 @@ func _vibration(state:Dictionary,pose:Dictionary,dt:float) -> Vector3:
     if not dynamic:return Vector3.ZERO
     var speed:=float(state.cas)
     var engine:=float(state.engines[0].n2)*.01
-    var roll_speed:=float(state.tas) if state.wow else 0.
+    var roll_speed:=Vector2(pose.velocity[0],pose.velocity[2]).length() if state.wow else 0.
     var high:=smoothstep(9.,23.,absf(float(state.alpha)))*smoothstep(40.,124.,speed)
     var road:=smoothstep(1.,48.,roll_speed)
     var t:=float(state.time)
     var size_:=.00018*engine+.0023*high+.00047*float(pose.surfaces[5])+.00129*road
     var wobble:=Vector3(sin(t*43.21)+.4*sin(t*103.6),cos(t*72.44)+.53*sin(t*31.556),sin(t*87.1))*.66
     var effect:=clampf(state.nz-1.,-4.,10.)
-    var settle:=Vector3(float(state.beta)*-.00048,-effect*.0031,-effect*.00183)
+    var yaw_load:=float(state.get("indicated",{}).get("beta",state.beta))*smoothstep(50.,240.,float(state.qbar))
+    var settle:=Vector3(yaw_load*-.00048,-effect*.0031,-effect*.00183)
     mount_displacement=mount_displacement.lerp(settle,1.-exp(-dt*8.6))
     return mount_displacement+wobble*size_
 
@@ -174,7 +183,44 @@ func next_shot()->void:
 func _floor(geo:GEO,point:Vector3,agl:float)->float:
     if not is_instance_valid(atlas):return -agl
     var location:=geo.geo(point)
-    return float(atlas.elevation(location[0],location[1]))-geo.alt
+    var level:=maxf(0.,float(atlas.elevation(location[0],location[1])))
+    if not runway.is_empty():
+        var origin:=geo.delta(runway.lat,runway.lon,runway.alt,false)
+        var axis:=GEO.bearing(runway.heading)
+        var rel:=point-origin
+        var along:=rel.dot(axis)
+        if along> -176. and along<runway.length+176. and absf(rel.dot(axis.cross(Vector3.UP)))<319.:
+            level=maxf(level,float(runway.alt)+.29)
+    return level-geo.alt
+
+func _clearance(geo:GEO,target:Vector3,agl:float)->void:
+    # Enforce clearance at the rendered eye after the spring and orbit,
+    # including the coarser terrain triangles at long camera distances.
+    var horizontal:=Vector2(position.x,position.z).length()
+    var margin:=clampf(1.4+horizontal*.0026,1.4,60.)
+    var pitch:=clampf(7.+horizontal*.0117,7.,196.)
+    var floor_y:=_floor(geo,position,agl)
+    if position.y<floor_y+margin+pitch*2.2:
+        for corner in [Vector3.LEFT,Vector3.RIGHT,Vector3.FORWARD,Vector3.BACK]:
+            floor_y=maxf(floor_y,_floor(geo,position+corner*pitch,agl))
+    position.y=maxf(position.y,floor_y+margin)
+    var length_:=(position-target).length()
+    if length_<35.:return
+    var count:=clampi(ceili(length_/71.),4,92)
+    for i in range(1,count):
+        var u:=i/float(count)
+        var point:=target.lerp(position,u)
+        var lift:=_floor(geo,point,agl)+minf(margin,1.43+u*3.7)-point.y
+        if lift>0.:position.y+=minf(lift/maxf(u,.04),length_*.65)
+
+func compose()->void:
+    if composition==Vector2.ZERO or inside():return
+    # Reframe with the optical axis, never by moving the physical eye down
+    # after its terrain test. Keeps the subject in frame at telephoto zoom.
+    var window:=get_viewport().get_visible_rect().size
+    var scale_:=tan(deg_to_rad(fov*.5))
+    var desired:=Vector3(composition.x*window.x*scale_/window.y,composition.y*scale_,-1.).normalized()
+    basis=(basis*Basis(Quaternion(desired,Vector3.FORWARD))).orthonormalized()
 
 func _frame(target:Vector3,up:Vector3)->void:
     var dir:=target-position
@@ -200,6 +246,9 @@ func _cinema(geo:GEO,focus:Node3D,state:Dictionary,velocity:Vector3,dt:float,syn
         if bounds.size()==2:
             width=maxf(4.,float(bounds[1][0]-bounds[0][0]))
             length_=maxf(6.,float(bounds[1][2]-bounds[0][2]))
+    else:
+        width=.6
+        length_=3.25
     var size_:=maxf(width,length_)
     var target:Vector3=focus.position+forward*(length_*.078)
     var receiver:=target
@@ -246,6 +295,21 @@ func _cinema(geo:GEO,focus:Node3D,state:Dictionary,velocity:Vector3,dt:float,syn
         receiver=focus.position+focus.basis*last_mount
         target=focus.position+focus.basis*Vector3(0.,.38,-length_*.164)
         up=focus.basis.y
+    elif view==9:
+        var h:=clampf(elevation,-1.569,-.27)
+        receiver=focus.position+(Basis(Vector3.UP,azimuth)*Basis(Vector3.RIGHT,h)).z*distance
+        up=Vector3.FORWARD
+        wanted=fov_target*lens_zoom
+    elif view==10 and not runway.is_empty():
+        steady=true
+        receiver=geo.local(GEO.field_location(runway,runway.length*.5,220.,31.1))
+        up=Vector3.UP
+        var range_:=maxf(1.,receiver.distance_to(target))
+        wanted=clampf(rad_to_deg(2.*atan(size_*1.31/range_))*fov_target/16.,.403,65.)
+    elif view==11:
+        receiver=focus.position+focus.basis*Vector3(0.,-size_*.106,-size_*.108)
+        target=receiver+focus.basis*Vector3(0.,-.467,1.)*size_
+        up=focus.basis.y
     elif view in [3,7]:
         near=.27
         steady=true
@@ -274,14 +338,14 @@ func _cinema(geo:GEO,focus:Node3D,state:Dictionary,velocity:Vector3,dt:float,syn
         last_lag=receiver_local
         finish_target=target-focus.position
         received_last=velocity
-    var direct:=steady or view==6
+    var direct:=steady or view in [6,9,11]
     last_lag=receiver_local if direct else last_lag.lerp(receiver_local,1.-exp(-dt*11.84))
     position=focus.position+last_lag
-    position.y=maxf(position.y,floor_y)
+    _clearance(geo,target,terrain)
     var tracking:=target-focus.position
     finish_target=tracking if direct else finish_target.lerp(tracking,1.-exp(-dt*15.))
     _frame(focus.position+finish_target,up)
-    if view==6:basis=basis*Basis.from_euler(Vector3(smooth_head.y,smooth_head.x,0.))
+    if view in [6,11]:basis=basis*Basis.from_euler(Vector3(smooth_head.y,smooth_head.x,0.))
     fov=clampf(wanted*(lens_zoom if view==8 else 1.),.82,115.)
     if steady:receiver_velocity=Vector3.ZERO
     elif not sync and dt>.00001:
@@ -312,6 +376,7 @@ func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:
         if view==4:
             offset=Vector3(0.,-.062,-.038)
         position=optics_origin+focus.basis*(offset+head_offset+Vector3.UP*seat_adjust+_vibration(state,own,dt))
+        position.y=maxf(position.y,_floor(geo,position,state.agl)+.095)
         basis=focus.basis*rotation_
         near=.019
     elif view==3 or view>=5:
@@ -328,8 +393,7 @@ func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:
             last_lag=last_lag.lerp(behind,1.-exp(-dt*(10.84 if view==1 else 21.)))
         var relative:=last_lag.normalized()*distance
         position=target+relative
-        var lowest:float=_floor(geo,position,state.agl)+1.17
-        if position.y<lowest:
-            position.y=lowest
+        _clearance(geo,target,state.agl)
         var vertical:Vector3=(orbit*rotation_).y if view==1 else Vector3.UP
-        look_at(target+Vector3.UP*(.76 if view==1 else 0.),vertical)
+        _frame(target+Vector3.UP*(.76 if view==1 else 0.),vertical)
+        compose()

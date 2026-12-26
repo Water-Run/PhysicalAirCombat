@@ -42,5 +42,5 @@ struct FragmentSet {
 
 FragmentSet disintegrate(const Structure&, const FlightState&,double gear,Vec site,
                          Vec normal,double work,bool wet,unsigned seed);
-FragmentSet splinter(const Motion&,Vec half,int part,double work,bool wet,unsigned seed);
+FragmentSet splinter(const Motion&,Vec half,int part,double work,bool wet,unsigned seed,double fuel=0.);
 } // namespace aircombat

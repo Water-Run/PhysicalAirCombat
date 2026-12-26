@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends RefCounted
+const C=preload("res://carbon.gd")
+const GROUPS:=["运动","操纵","系统"]
+const KEYS:=[["tas","altitude","nz"],["roll","pitch","alpha"],["fuel","volts","qbar"]]
+const LABELS:=[["真空速","气压高度","法向过载"],["滚转角","俯仰角","迎角"],["剩余燃油","母线电压","动压"]]
+const UNITS:=[["km/h","m","g"],["°","°","°"],["kg","V","kPa"]]
+const COLORS:=[Color("78a9ff"),Color("42be65"),Color("ffac63")]
+const EVENTS:={"spawn":"任务开始","start":"启动","power":"供电","gear":"起落架","flaps":"襟翼","arm":"总控",
+    "eject":"弹射","scrape":"擦碰","touchdown":"接地","landed":"着陆","ditched":"水上迫降","water":"触水",
+    "ingestion":"发动机进水","water_breakup":"撞水解体","breakup":"机体解体","liftoff":"离地","gun":"机炮",
+    "impact":"撞地","collision":"碰撞","canopy":"舱盖","separation":"部件脱离","shedding":"蒙皮剥落",
+    "spill":"燃油泄出受热","part_impact":"残件撞地","water_fragment":"残件入水","failure":"故障","structural_loss":"结构失效","direct":"直接命中","proximity":"近距冲击","surface":"撞击地表",
+    "radar":"雷达","latch":"挂架开启","release":"离架","mount_lost":"挂架断裂","engine_on":"发动机启动",
+    "engine_off":"发动机熄火","parking":"驻车","airbrake":"减速板","level":"平飞","mode":"模式切换",
+    "break_lock":"失去跟踪","flare":"热焰弹","chaff":"箔条","object_hit":"障碍物碰撞","fire":"起火"}
+var points:Array=[]
+var logs:Array=[]
+var last_sample:=-999.
+var event_tick:=-1
+
+func record(frame:Dictionary)->void:
+    var s:Dictionary=frame.state
+    var clock:=float(frame.tick)/120.
+    if clock<last_sample or event_tick>frame.tick:
+        logs.clear()
+        points.clear()
+        event_tick=-1
+        last_sample=-999.
+    if clock-last_sample>=.24:
+        var entry:=[clock]
+        for list in KEYS:
+            for k in list:
+                entry.append(float(s.get(k,0.))*(3.6 if k=="tas" else .001 if k=="qbar" else 1.))
+        points.append(entry)
+        last_sample=clock
+        if points.size()>1201:points.pop_front()
+    var latest:=event_tick
+    for event in frame.get("events",[]):
+        if int(event.tick)<=event_tick:continue
+        latest=maxi(latest,int(event.tick))
+        if event.actor!=frame.slot and event.target!=frame.slot:continue
+        logs.push_front(event)
+        if logs.size()>180:logs.pop_back()
+    event_tick=latest
+
+static func stamp(seconds:float)->String:
+    var t:=int(seconds)
+    return "%02d:%02d"%( [t/60,t%60] )
+
+func graph(surface:Control,group:int,interval:float)->void:
+    var w:=surface.size.x
+    var h:=(surface.size.y-36.)/3.
+    if points.is_empty():return
+    var stop:=float(points.back()[0])
+    var start:=maxf(0.,stop-interval)
+    var span:=maxf(.5,stop-start)
+    var mouse:=surface.get_local_mouse_position()
+    var hover:=mouse.x>=140. and mouse.x<=w-13. and mouse.y>=0. and mouse.y<surface.size.y
+    var mark:=start+span*clampf((mouse.x-140.)/(w-153.),0.,1.)
+    var nearest:Array=points.back()
+    if hover:
+        for point in points:
+            if absf(mark-point[0])<absf(mark-nearest[0]):nearest=point
+        var x:float=140.+(nearest[0]-start)/span*(w-153.)
+        surface.draw_line(Vector2(x,0.),Vector2(x,surface.size.y-38.),Color("ffffff80"),1.3)
+        surface.draw_string(C.font(2),Vector2(2,surface.size.y-9.),stamp(nearest[0]),HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.PALE)
+    for i in 3:
+        var y:=i*h
+        var k:=1+group*3+i
+        var pixels:=PackedVector2Array()
+        var low:float=points.back()[k]
+        var high:=low
+        for point in points:
+            if point[0]<start:continue
+            low=minf(low,point[k])
+            high=maxf(high,point[k])
+            pixels.append(Vector2(140.+(point[0]-start)*(w-153.)/span,point[k]))
+        var range_:=maxf(high-low,[5.,10.,.5,5.,3.,3.,10.,2.,.4][k-1])
+        var mid:=(high+low)*.5
+        for sign_ in [-1,1]:
+            var v:float=mid-range_*.5*sign_
+            var level:="%.2f"%v if absf(v)<30. else "%.1f"%v
+            var height:float=y+h*.54+(h-52.)*.5*sign_
+            surface.draw_line(Vector2(140.,height),Vector2(w-13.,height),Color("ffffff27"))
+            surface.draw_string(C.font(2),Vector2(81.,height+4.),level,HORIZONTAL_ALIGNMENT_RIGHT,54.,12,C.MUTED)
+        for j in pixels.size():
+            pixels[j].y=y+h*.54-(pixels[j].y-(high+low)*.5)/range_*(h-52.)
+        surface.draw_line(Vector2(0,y),Vector2(w,y),C.RULE,1.)
+        for column in 5:
+            var x:=140.+(w-153.)*column*.25
+            surface.draw_line(Vector2(x,y+15.),Vector2(x,y+h-12.),Color("ffffff1a"))
+            if i==2:
+                surface.draw_string(C.font(2),Vector2(x-21.,y+h+24.),stamp(start+span*column*.25),
+                    HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.MUTED)
+        surface.draw_string(C.font(),Vector2(0,y+29.),LABELS[group][i],HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.MUTED)
+        var text:="%.2f"%nearest[k] if absf(nearest[k])<100. else "%.0f"%nearest[k]
+        surface.draw_string(C.font(2),Vector2(0,y+61.),text,HORIZONTAL_ALIGNMENT_LEFT,-1,22,COLORS[i])
+        surface.draw_string(C.font(2),Vector2(0,y+88.),UNITS[group][i],HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.MUTED)
+        if pixels.size()>1:surface.draw_polyline(pixels,COLORS[i],2.,true)
+        if pixels.size()>0:surface.draw_circle(pixels[-1],3.4,COLORS[i])

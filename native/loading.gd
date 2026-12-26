@@ -20,12 +20,12 @@ var drawn_seconds:=0.
 var last_tick:=0
 var skip:=false
 
-func open(model:String,where_:String,phase:String,count:int)->void:
+func open(model:String,where_:String,phase:String,count:int,naming:=2)->void:
     code=model
     poster=ART.artwork(model)
     shade=ART.gradient(Color("060e1700"),Color("030813ff"))
     info=where_
-    title=ART.NAMES.get(model,model)
+    title="海峡两岸" if model=="strait" else ART.NAMES.alias(model,naming)
     status=phase
     stages=count
     mouse_filter=Control.MOUSE_FILTER_STOP

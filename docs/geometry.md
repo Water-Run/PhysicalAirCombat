@@ -10,14 +10,22 @@
 
 参考了上述实机的相对尺度、布置和材质。源照片不随项目分发，也没有贴到模型表面。不同原型批次、德国 G 型与东欧升级机存在差异。F-20 的早期试飞外形与双显示器样机共同构成游戏构型，MiG-29A 的仪表采用公制。面板、键盘、操作状态和告警组合经过游戏化简化。座舱盖与铰链、座椅、刻度及按钮均由程序绘制或生成网格，仪表接收单向数据。旋钮与开关不可直接点击。
 
+## 米格仪表和挂载
+
+9.12 面板参考了 [MiG-29 Flaming Cliffs](https://www.digitalcombatsimulator.com/en/shop/modules/mig-29_flaming_cliffs/) 的[英文手册](https://www.digitalcombatsimulator.com/upload/iblock/463/DCS%20MIG-29%20Flight%20Manual%20EN.pdf)中图 15、21、29、35 及原型机手册中的挂点图。也对照了[全模拟模块说明](https://www.digitalcombatsimulator.com/en/products/planes/fulcrum/)。姿态仪采用竖向滚动的俯仰刻度、随滚转转动的机形标志、独立指令杆和侧滑球。两处电子显示共用一套矢量符号发生器。
+
+翼下外形对照资料包括 [R-27R 与 R-73 同机挂载实拍](https://commons.wikimedia.org/wiki/File:R-27R_HuAF.jpg)、[R-73 近照](https://commons.wikimedia.org/wiki/File:R-73_HuAF.jpg)和[美国空军博物馆的 AIM-9 照片](https://www.nationalmuseum.af.mil/Upcoming/Photos/igphoto/2000636051/)。模型为自行构建的近似外形，挂架状态来自飞行核心。手册与第三方照片均不随仓库分发。
+
 ## 三视检查
 
+完成 README 中的原生模型生成后，在带渲染设备的环境执行以下命令。
+
 ```sh
-npm ci
-node tools/inspect.mjs --view plan,frontal,profile,photo,museum,pilot,instruments,port,radio,cold,bend --width 1600
+godot --path native -s res://tests/stand.gd -- F-20 MiG-29A MiG-29A.pit F-20.pit F-5E
+godot --path native -s res://tests/seams.gd -- MiG-29A
 ```
 
-默认使用本机 Chrome。结果放在 `build/inspection/`。plan、frontal、profile 使用正交投影，消除照片透视。photo 和 museum 采用不同的透视镜位。脚本量取可见网格的中性包围盒，排除隐藏外挂和引擎焰，检查长度、高度与空载宽度。检视时还要核对风挡前缘与铰链、进气口、翼根延伸、主轮横向位置和尾喷口。包围盒检验不能代替轮廓逐点拟合。
+结果位于 `build/pictures/`。俯视、正面、侧面使用正交投影。额外检查喷口、挂点、内部构架以及活动面在受载时的接缝。仅通过中性包围盒检查仍不足以确认每段轮廓和细节。
 
 | 中性外廓 | F-20 | MiG-29A |
 | --- | ---: | ---: |

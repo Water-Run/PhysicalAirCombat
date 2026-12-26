@@ -28,10 +28,11 @@ const ACTIONS:={
     "track":"切换航迹","store":"切换挂载","arm":"总保险","trigger":"发射所选挂载","cannon":"机炮扳机",
     "flare":"热焰弹","chaff":"箔条","waypoint":"下一航点","home":"返航","mode_next":"下一主模式","mode_prev":"上一主模式",
     "mode1":"导航","mode2":"对空搜索","mode3":"垂直扫描","mode4":"轴向截获","mode5":"头盔瞄准","mode6":"导引头","mode7":"对地训练",
-    "mirrors":"后视镜","visor":"遮光镜","lamp":"座舱手电","vent_on":"打开通风","vent_off":"关闭通风",
+    "mirrors":"后视镜","visor":"遮光镜","nav_lights":"航行灯","landing_lights":"着陆灯","panel_lights":"仪表照明","lamp":"座舱手电","vent_on":"打开通风","vent_off":"关闭通风",
     "seat_up":"升高座椅","seat_down":"降低座椅","look_left":"向左看","look_right":"向右看","look_up":"向上看","look_down":"向下看",
     "camera0":"座舱","camera1":"尾随","camera2":"环视","camera3":"飞越","camera4":"仪表","cycle_target":"观察友机",
     "camera5":"电影镜头","camera6":"翼尖镜头","camera7":"地面长焦","camera8":"伴飞镜头",
+    "camera9":"俯瞰","camera10":"塔台","camera11":"机腹","photo":"独立摄影模式","fullscreen":"全屏",
     "shot_next":"切换电影机位","view_strip":"当前视角底部数据条",
     "zoom_in":"放大","zoom_out":"缩小","instrument":"仪表视角切换","center":"视点回中","pan_head":"视点平移",
     "cursor":"显示或隐藏光标","mouse_stick":"鼠标操纵","panel":"控制面板","map":"航图","axes":"显示操纵轴",
@@ -41,7 +42,7 @@ const ACTIONS:={
 }
 const STICK_PRESET:={
     "increase":["PageUp","Shift","Z","Kp Add"],"decrease":["PageDown","Ctrl","X","Kp Subtract"],
-    "pitch_down":["A","Up"],"pitch_up":["S","Down"],"left":["Q","Left"],"right":["E","Right"],"yaw_l":["W"],"yaw_r":["D"],
+    "pitch_down":["W","Up"],"pitch_up":["S","Down"],"left":["Q","Left"],"right":["E","Right"],"yaw_l":["A"],"yaw_r":["D"],
     "brake":["V"],"runup":["T"],"parking":["Ctrl+P","H"],"idle":["0"],"dry":["8"],"wet":["9"],
     "idle1":["U"],"idle2":["I"],"gear":["G"],"gear_up":["Shift+G","TWCS:B11"],"gear_down":["Ctrl+G","TWCS:B13"],
     "start":["Home"],"stop":["End"],"power":["Y"],"engine1":["Shift+1"],"engine2":["Shift+2"],
@@ -54,18 +55,20 @@ const STICK_PRESET:={
     "trim_up":["BracketRight","VKB:H1D"],"trim_down":["BracketLeft","VKB:H1U"],"trim_reset":["Backspace"],
     "trim_l":["VKB:H1L"],"trim_r":["VKB:H1R"],"rudder_l":["VKB:B28","Shift+Left"],"rudder_r":["VKB:B29","Shift+Right"],
     "center":["Kp 5","VKB:B20","T16:B2"],"instrument":["TWCS:B1"],"mirrors":["M"],"reset_mirror":["Meta+M"],
+    "nav_lights":["Shift+L"],"landing_lights":["Alt+L"],"panel_lights":["Ctrl+Shift+L"],
     "visor":["Alt+S"],"lamp":["L"],"vent_on":["Shift+H"],"vent_off":["Alt+H"],"seat_up":["Ctrl+Shift+Up"],"seat_down":["Ctrl+Shift+Down"],
     "pan_head":["Mouse5"],"cursor":["Mouse4"],"mouse_stick":["J"],"gyro":["Shift+T"],
     "mode1":["1"],"mode2":["2"],"mode3":["3"],"mode4":["4"],"mode5":["5","TWCS:B9"],"mode6":["6"],"mode7":["7"],
     "mode_next":["VKB:B22"],"mode_prev":["VKB:B21"],"look_left":["VKB:B19"],"look_up":["VKB:B16"],
     "look_right":["VKB:B17"],"look_down":["VKB:B18"],"zoom_in":["VKB:B25","VKB:B23","Equal"],"zoom_out":["VKB:B26","VKB:B24","Minus"],
-    "camera0":["F1"],"camera1":["F2"],"camera2":["F3"],"camera3":["F4"],"camera4":["F5"],"cycle_target":["F6"],
-    "capture":["F8"],"hide_ui":["F9"],"map":["F10"],"axes":["F12"],"panel":["Backslash"],
-    "camera5":["F7"],"camera6":["Shift+F2"],"camera7":["Shift+F4"],"camera8":["Shift+F3"],
-    "shot_next":["Ctrl+F7"],"view_strip":["Shift+F9"],
+    "camera0":["F1"],"camera1":["F2"],"camera2":["F3"],"camera3":["F4"],"camera4":["F5"],"cycle_target":["Ctrl+O"],
+    "capture":["Ctrl+K"],"hide_ui":["Shift+I"],"map":["Ctrl+M"],"axes":["Alt+X"],"panel":["Backslash"],
+    "camera5":["F7"],"camera6":["F6"],"camera7":["F8"],"camera8":["F9"],
+    "camera9":["F10"],"camera10":["F11"],"camera11":["F12"],"photo":["Shift+P"],"fullscreen":["Alt+Enter"],
+    "shot_next":["Shift+N"],"view_strip":["Ctrl+Shift+I"],
     "suppress1":["Ctrl+1"],"suppress2":["Ctrl+2"],"silence":["Insert"],"jettison":["Ctrl+J","VKB:B27"],
     "eject":["Ctrl+E"],"end_flight":["Shift+Escape"],"fps":["Alt+Shift+F"],"time_down":["Ctrl+Alt+Shift+Z"],
-    "time_up":["Ctrl+Alt+Shift+X"],"time_normal":["Ctrl+Alt+N"],"camera_follow":["Shift+F2"]
+    "time_up":["Ctrl+Alt+Shift+X"],"time_normal":["Ctrl+Alt+N"],"camera_follow":["Shift+V"]
 }
 const HAT:=["U","UR","R","DR","D","DL","L","UL"]
 const FULL_TRAVEL:=["throttle","brake","zoom","left_lever","right_lever","brake_left","brake_right"]
@@ -82,7 +85,7 @@ var physical:Dictionary={}
 var modifiers:Dictionary={}
 var lookup:Dictionary={}
 var preview_only:=false
-const STAND_ACTIONS:=["right","left","pitch_up","pitch_down","yaw_l","yaw_r",
+const STAND_ACTIONS:=["nav_lights","landing_lights","panel_lights","right","left","pitch_up","pitch_down","yaw_l","yaw_r",
     "gear","gear_down","gear_up","flaps","flaps_up","flaps_mid","flaps_down","airbrake","canopy",
     "roll_trim","trim_up","trim_down","trim_reset","trim_l","trim_r","rudder_l","rudder_r"]
 var previous:Dictionary={}
@@ -169,6 +172,18 @@ func open(reset_local:=false)->void:
                 if bindings is Array:buttons[action]=bindings.duplicate()
             axes=cfg.get_value("controls","axes",axes)
             selected_mode=cfg.get_value("controls","preset","WASDQE")
+            if int(cfg.get_value("controls","layout_version",0))<2:
+                var old:={"capture":"F8","hide_ui":"F9","map":"F10","axes":"F12","camera6":"Shift+F2",
+                    "camera7":"Shift+F4","camera8":"Shift+F3","shot_next":"Ctrl+F7","view_strip":"Shift+F9",
+                    "cycle_target":"F6","camera_follow":"Shift+F2"}
+                for action in old:
+                    if buttons[action]==[old[action]]:buttons[action]=STICK_PRESET[action].duplicate()
+            if int(cfg.get_value("controls","layout_version",0))<1:
+                if selected_mode=="WASDQE" and buttons.pitch_down==["A","Up"] and buttons.yaw_l==["W"]:
+                    buttons.pitch_down=["W","Up"]
+                    buttons.yaw_l=["A"]
+                if buttons.increase==["PageUp","Z","Kp Add"]:buttons.increase=STICK_PRESET.increase.duplicate()
+                if buttons.decrease==["PageDown","X","Kp Subtract"]:buttons.decrease=STICK_PRESET.decrease.duplicate()
     _index_actions()
     if OS.get_name() in ["Windows","Linux"] and DisplayServer.get_name()!="headless":
         native=ClassDB.instantiate("FlightDevices")
@@ -195,6 +210,7 @@ func save()->void:
     for action in ACTIONS:cfg.set_value("buttons",action,buttons.get(action,[]))
     cfg.set_value("controls","axes",axes)
     cfg.set_value("controls","preset",selected_mode)
+    cfg.set_value("controls","layout_version",2)
     cfg.save(FILE)
 
 func reset_profile(wasd:=false)->void:
@@ -288,6 +304,13 @@ func handle(event:InputEvent) -> bool:
         token="Pad:B"+str(event.button_index+1)
         control="P"+str(event.device)+token
     else:return false
+    if event is InputEventKey and event.pressed and not detecting and active and not suspended and not preview_only and not lookup.has(token):
+        var bare:=token.get_slice("+",token.get_slice_count("+")-1)
+        var role:String=lookup.get(bare,"")
+        if role.begins_with("camera") and role.substr(6).is_valid_int() and (event.shift_pressed or event.ctrl_pressed or event.alt_pressed):
+            var step:="list" if event.ctrl_pressed and event.shift_pressed else "last" if event.alt_pressed else "prev" if event.ctrl_pressed else "next"
+            operate.emit("view_"+step+"_"+role.substr(6))
+            return true
     if event.pressed:
         physical[control]=token
     else:

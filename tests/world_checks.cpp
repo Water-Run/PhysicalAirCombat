@@ -136,6 +136,16 @@ void sensors(Terrain& t) {
     for(const auto& e:close.history)if(e.name=="direct" || e.name=="proximity" || e.name=="break_lock")
         std::cout<<e.name<<" actor="<<e.actor<<" target="<<e.target<<" t="<<e.tick*fixed_dt<<'\n';
 }
+void duel_response(Terrain& t){
+    for(const auto* model:{"MiG-29A","F-20"}){
+        Mission m; m.scenario=Scenario::duel; m.opponent=model;
+        World w("data/fdm",t,m);
+        w.advance(8*120);
+        const auto& defender=w.at(0);
+        require(event(w,"release")&&w.at(1).task.hits>0,"inactive duel opponent");
+        require(event(w,"direct") && defender.structure.broken_links()>0,"swept hit swallowed by near event");
+    }
+}
 void pedal_stability(Terrain& t){
     for(auto model:{"F-20","MiG-29A"})for(int sign:{-1,1}){
         Mission m;m.aircraft=model;m.weather=Weather::clear;m.assist=true;
@@ -182,6 +192,10 @@ void impact(Terrain& t){
     w.fault(0,Tail,2.);
     w.advance(24);
     require(!w.at(0).alive() && w.at(1).alive(),"kill isolation");
+    require(w.at(0).structure.part(Tail).detached && w.at(0).structure.part(MotorL).detached,
+            "rear nozzle remained attached after loss of the cradle");
+    require(std::any_of(w.debris.begin(),w.debris.end(),[](const auto& d){return d.owner==0 && d.part==MotorL;}),
+            "missing independent engine body");
     w.advance(120*25);
     require(w.at(0).flight.agl_m>=-1.,"wreck floor");
 }
@@ -190,7 +204,7 @@ int main(int argc,char** argv) {
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int failures=0;
-    for(auto check : {scenario_grid,departure,formation,sensors,impact,pedal_stability}) {
+    for(auto check : {scenario_grid,departure,formation,sensors,impact,pedal_stability,duel_response}) {
         try{check(t);}
         catch(const std::exception& e){std::cout<<"FAILED "<<e.what()<<'\n';++failures;}
     }

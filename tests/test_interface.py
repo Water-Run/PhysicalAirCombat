@@ -30,6 +30,36 @@ class Contract(unittest.TestCase):
     def tearDownClass(cls):
         cls.sim.close()
 
+    def test_inspect_does_not_advance(self):
+        self.sim.start(aircraft="MiG-29A")
+        a=self.sim.frame(12)
+        report=self.sim.request("inspection")
+        self.assertEqual(a["tick"],report["tick"])
+        self.assertEqual([p["id"] for p in report["members"] if p["payload"]>0],[24,25,26,27,28,29])
+        self.assertEqual(self.sim.frame(1)["tick"],a["tick"]+1)
+
+    def test_weather(self):
+        a=self.sim.start(weather=0,wind_north=3.8,wind_east=-2.61,temperature=9.,pressure_msl=1014.5)
+        self.assertAlmostEqual(a["state"]["wind"][0],3.8,places=2)
+        self.assertAlmostEqual(a["state"]["wind"][1],-2.61,places=2)
+        with self.assertRaises(Rejected):
+            self.sim.start(wind_north=-4.,wind_east=2.,pressure_msl=-4.,temperature=3.)
+
+    def test_fit(self):
+        config={"aircraft":"MiG-29A","stations":[7,0,4,5,0,5]}
+        fit=self.sim.request("loadout",config=config)
+        self.assertEqual(fit["stations"],config["stations"])
+        self.assertEqual(fit["mass"],[294,204])
+        self.assertEqual(self.sim.request("loadout",config={"aircraft":"MiG-29A"})["stations"],[7,7,5,5,5,5])
+        for op in ("stand","start"):
+            rows=self.sim.request(op,config=config)["own"]["mounts"]
+            self.assertEqual([row[0] for row in rows],config["stations"])
+            self.assertEqual([row[6] for row in rows],[249,0,45,102,0,102])
+            self.assertTrue(rows[4][7][0]<rows[2][7][0]<rows[0][7][0]<0)
+        for bad in ([7,7,7,7,0,0],[2,0,0,0,0,0],[0,0,0,0,0,1],[5,5],[True]*6):
+            with self.assertRaises(Rejected):
+                self.sim.start(aircraft="MiG-29A",stations=bad)
+
     def test_reject(self):
         self.sim.start()
         for q in [dict(op="frame",steps=7201),dict(op="frame",slot=1),dict(op="input",axes={"roll":7}),

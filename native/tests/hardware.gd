@@ -26,6 +26,18 @@ func _initialize()->void:
     r.active=true
     var events:=[]
     r.operate.connect(func(action):events.append(action))
+    for row in [[KEY_Q,"left"],[KEY_E,"right"],[KEY_W,"pitch_down"],[KEY_S,"pitch_up"],[KEY_A,"yaw_l"],[KEY_D,"yaw_r"]]:
+        key(r,row[0],true)
+        check(r.down(row[1]),"control "+str(row[1]))
+        key(r,row[0],false)
+    key(r,KEY_F2,true,false,true)
+    key(r,KEY_F2,false)
+    key(r,KEY_F3,true,true,false)
+    key(r,KEY_F3,false)
+    key(r,KEY_F12,true,true,true)
+    key(r,KEY_F12,false)
+    check(events==["view_next_1","view_prev_2","view_list_11"],"entity modifiers "+str(events))
+    events.clear()
     key(r,KEY_PAGEUP,true)
     check(r.down("increase"),"Page Up missing")
     key(r,KEY_Z,true)

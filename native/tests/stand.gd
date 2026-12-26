@@ -114,6 +114,13 @@ func shoot() -> void:
             var height:=12.25 if mig else 9.44
             light.directional_shadow_max_distance=40.
             light.rotation_degrees=Vector3(-43,-123,6)
+            if mig:
+                await snap(id+"-tailpipes",Vector3(.0,-.554,9.71),Vector3(0,-.446,4.9),24.)
+                await snap(id+"-pylons",Vector3(-5.556,-2.129,-2.81),Vector3(-3.83,-.456,.794),38.)
+                await snap(id+"-rails",Vector3(-3.708,-5.71,1.06),Vector3(-3.708,-.45,1.06),37.,4.762)
+                rig.inspect(5)
+                await snap(id+"-members",center+Vector3(-13.4,5.38,-12.)*1.24,center,32.)
+                rig.inspect(0)
             await snap(id+"-three",center+Vector3(-13.4,5.38,-12.)*(1.24 if mig else 1.0),center,32.)
             await snap(id+"-side",center+Vector3(-21,0,0),center,34.,height)
             await snap(id+"-top",center+Vector3(0,23,0),center,34.,height*1.59)

@@ -30,7 +30,12 @@ var on_glass:=false
 var network:=false
 var controls_owned:=true
 var objective:=0
-var pause_sheet:Control
+const PAUSE_VIEW=preload("res://pause_sheet.gd")
+var pause_sheet:PAUSE_VIEW
+var scene:Node
+var aids:=preload("res://awareness.gd").new()
+var history:=preload("res://flight_history.gd").new()
+var interest:=0
 var all_touches:Dictionary={}
 var pad_center:=Vector2.ZERO
 var lever_rect:=Rect2()
@@ -52,6 +57,7 @@ func open(driver:DRIVER,config:Dictionary,prefs:Dictionary,cam:CAMERA,remote:boo
     axes=settings.axes
     on_glass=settings.touch or OS.has_feature("mobile")
     clean=not bool(settings.touch)
+    C.full(self,aids)
     add_child(strip)
     strip.mouse_filter=Control.MOUSE_FILTER_IGNORE
     strip.visible=false
@@ -94,7 +100,7 @@ func layout()->void:
     var right:=size.x-26.
     var top:=23.
     var controls:=[["pause","pause","暂停    Esc"],["settings--adjust","panel","控制面板    \\"],
-        ["view","camera_next","切换视角    F1 – F5"],["map","map","地图    F10"]]
+        ["view","camera_next","切换视角    F1 – F12"],["map","map","地图    Ctrl+M"]]
     for i in controls.size():
         var values:Array=controls[i]
         var btn:=C.button(above,"",right-(i+1)*55.,top,50.,47.,_dispatch.bind(values[1]),"dark",values[0])
@@ -176,30 +182,20 @@ func set_panel(enable:bool)->void:
 
 func pause(value:bool)->void:
     paused=value
+    aids.visible=not paused
+    strip.visible=not paused and (int(settings.view_strip)&(1<<camera.view))!=0
     if pause_sheet!=null:
+        interest=pause_sheet.interest
         remove_child(pause_sheet)
         pause_sheet.queue_free()
         pause_sheet=null
     if not paused:return
-    pause_sheet=Control.new()
+    pause_sheet=PAUSE_VIEW.new()
     C.full(self,pause_sheet)
-    pause_sheet.mouse_filter=Control.MOUSE_FILTER_STOP
-    C.divider(pause_sheet,0,0,size.x,size.y,Color("040609aa"))
-    var x:=size.x*.5-250.
-    var y:=size.y*.5-217.
-    C.divider(pause_sheet,x,y,500.,434.,C.PANEL)
-    C.label(pause_sheet,"飞行暂停" if not network else "联机菜单",x+32,y+21,385,48,30,C.INK,1)
-    C.label(pause_sheet,("房间仍在运行" if network else "模拟时间已冻结")+"   /   "+str(state.get("id","")),
-        x+33,y+78,430,34,17,C.MUTED)
-    C.button(pause_sheet,"外设与按键",x+288.,y+71.,180.,48.,command.emit.bind("configure_inputs",1.),"ghost","settings--adjust",16)
-    var names:=["继续飞行","重新开始","操纵指南","返回主菜单"]
-    for i in names.size():
-        var b:=C.button(pause_sheet,names[i],x,y+154.+70.*i,500.,68.,
-            command.emit.bind(["pause","restart","help","exit"][i],1.),
-            "primary" if i==0 else "default",["play--filled","renew","keyboard","arrow--left"][i],20)
-        b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        if i==1 and network:b.disabled=true
-        if i==0:b.grab_focus()
+    pause_sheet.action.connect(command.emit)
+    pause_sheet.history=history
+    pause_sheet.interest=interest
+    pause_sheet.open(map,mission,settings,network,scene)
 
 func touch(e:InputEvent)->bool:
     if not on_glass or paused or clean or panel_open:return false
@@ -233,8 +229,12 @@ func announce(message:String,seconds:=3.) -> void:
     timeout=seconds
 
 func sync(packet:Dictionary,dt:float) -> void:
+    history.record(packet)
+    if is_instance_valid(scene):aids.sync(packet,scene,settings)
+    strip.fields_mask=int(settings.strip_fields)
     state=packet.state
     p=packet.own
+    if paused and pause_sheet!=null:pause_sheet.sync(packet)
     strip.visible=(int(settings.get("view_strip",0)) & (1<<camera.view))!=0 and int(p.end)!=6 and not paused
     if strip.visible:
         strip.position=Vector2(0.,size.y-(147. if on_glass and not clean else 70.))

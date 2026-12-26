@@ -2,6 +2,13 @@
 extends Control
 const GEO=preload("res://geo.gd")
 const C=preload("res://carbon.gd")
+const AIR=preload("res://atmosphere.gd")
+const LAYERS:=["地形","卫星影像","夜航","分层设色","实时云图"]
+var air:AIR
+var weather_view:SubViewport
+var weather_shader:ShaderMaterial
+var last_cloud:=-999.
+var cloud_geometry:=[]
 const MAP=preload("res://shaders/chart.gdshader")
 var center:Vector2
 var span:=136000.
@@ -32,6 +39,13 @@ func open(atlas:Texture2D,airports:Array,origin:GEO) -> void:
     canvas=Control.new()
     C.full(self,canvas)
     canvas.draw.connect(_paint)
+    canvas.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    base.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    if not embedded:
+        var switcher:=C.field(self,LAYERS,0,0.,0.,236.,43.,layer)
+        switcher.set_anchors_preset(Control.PRESET_CENTER_TOP)
+        switcher.position=Vector2((size.x-236.)*.5,10.)
+        switcher.tooltip_text="切换图层，查看当前模拟时刻的垂直云量"
     mouse_filter=Control.MOUSE_FILTER_STOP
     clip_contents=true
     mouse_exited.connect(_leave)
@@ -42,7 +56,7 @@ func _leave()->void:
     refresh()
 
 func layer(index:int)->void:
-    layer_index=clampi(index,0,3)
+    layer_index=clampi(index,0,LAYERS.size()-1)
     chart.set_shader_parameter("mode",layer_index)
     refresh()
 
@@ -83,8 +97,43 @@ func sync(frame:Dictionary)->void:
         chart.set_shader_parameter("aerial",ground.far_color)
         chart.set_shader_parameter("detail",ground.city)
         chart.set_shader_parameter("has_image",true)
+    if layer_index==4:_clouds()
     coordinates.emit(readout(cursor if pointing else size*.5))
     canvas.queue_redraw()
+
+func _clouds()->void:
+    if not is_instance_valid(air) or air.parameters.is_empty():return
+    if not is_instance_valid(weather_view):
+        weather_view=SubViewport.new()
+        weather_view.disable_3d=true
+        weather_view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+        add_child(weather_view)
+        var canvas_layer:=ColorRect.new()
+        weather_view.add_child(canvas_layer)
+        canvas_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+        weather_shader=ShaderMaterial.new()
+        weather_shader.shader=preload("res://shaders/weather_chart.gdshader")
+        canvas_layer.material=weather_shader
+        weather_shader.set_shader_parameter("climate",air.weather_map)
+        weather_shader.set_shader_parameter("volume",air.volume)
+        chart.set_shader_parameter("clouds",weather_view.get_texture())
+    var geometry:=[size,span,offset]
+    var t:=float(packet.tick)/120.
+    if geometry==cloud_geometry and absf(t-last_cloud)<.24:return
+    last_cloud=t
+    cloud_geometry=geometry
+    var dims:=Vector2i((size*minf(1.,748./size.x)).round())
+    if dims!=weather_view.size:weather_view.size=dims
+    var scale:=span/size.y
+    weather_shader.set_shader_parameter("span",size*scale)
+    weather_shader.set_shader_parameter("translation",-offset*scale)
+    weather_shader.set_shader_parameter("weather_uv",air.parameters.weather_uv)
+    weather_shader.set_shader_parameter("cloud_floor",air.base_height)
+    weather_shader.set_shader_parameter("cloud_top",air.top_height)
+    weather_shader.set_shader_parameter("cloud_cover",air.weather_cover)
+    weather_shader.set_shader_parameter("humidity",air.wave)
+    weather_shader.set_shader_parameter("clock_s",t)
+    weather_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _point(ll:Array)->Vector2:
     var v:=geo.local(ll,false)
@@ -140,7 +189,14 @@ func _paint()->void:
     if not embedded:
         canvas.draw_rect(Rect2(0,0,size.x,64.),Color("10151bed"))
         _label(Vector2(32,41),"导航地图    /    %s    %03d°    %d m"%[s.id,s.heading,s.altitude],Color.WHITE,21)
-        _label(Vector2(size.x-409.,40.),"滚轮缩放    拖动平移    F10 关闭",C.MUTED)
+        _label(Vector2(size.x-409.,40.),"滚轮缩放    拖动平移    Ctrl+M 关闭",C.MUTED)
+    if layer_index==4:
+        var line_y:=size.y-56.
+        var from_x:=size.x-248.
+        for i in 10:
+            var color:=Color("405a6e").lerp(Color("effaff"),i/9.)
+            canvas.draw_rect(Rect2(from_x+i*20.,line_y,20.,6.),color)
+        _label(Vector2(from_x,line_y+26.),"薄         模拟云量         厚",Color.WHITE,14)
     if pointing:
         for dir in [Vector2.UP,Vector2.LEFT,Vector2.DOWN,Vector2.RIGHT]:
             canvas.draw_line(cursor+dir*5.,cursor+dir*15.,Color.WHITE,1.3,true)
@@ -150,7 +206,7 @@ func _paint()->void:
         canvas.draw_line(mid-Vector2(0.,8.),mid+Vector2(0.,8.),Color("ffffff99"),1.)
     canvas.draw_line(Vector2(41,size.y-61),Vector2(41+d,size.y-61),C.INK,3.)
     _label(Vector2(41,size.y-28.),"%d km"%km,C.INK)
-    if not embedded:_label(Vector2(size.x-355.,size.y-27.),readout(cursor if pointing else size*.5),C.MUTED)
+    if not embedded and layer_index!=4:_label(Vector2(size.x-355.,size.y-27.),readout(cursor if pointing else size*.5),C.MUTED)
 
 func _gui_input(e:InputEvent)->void:
     if e is InputEventMouseButton and e.pressed:

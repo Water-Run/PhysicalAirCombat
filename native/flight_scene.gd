@@ -34,8 +34,10 @@ var config:Dictionary={}
 var quality:=2
 var ownship:RIG
 var camera_id:=0
+var observer:=preload("res://observer.gd").new()
 var data_root:=""
 var last_tick:=-1
+var physical:RefCounted
 var fixed_view:=false
 
 func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionary,decoded:Dictionary={})->bool:
@@ -50,6 +52,7 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
     add_child(ground)
     add_child(city)
     add_child(camera)
+    add_child(observer.carrier)
     add_child(sound)
     add_child(fx)
     _deck_lighting()
@@ -59,6 +62,7 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
     var field_index:=int(config.get("runway",0))
     if not ground.setup(root,geo,fields[field_index],air.surface,air.weather_map,compact,decoded):return false
     camera.atlas=ground.provider
+    camera.runway=fields[field_index]
     if not city.open(root,air.surface,compact,ground):return false
     if not sound.open(root):return false
     for i in fields.size():
@@ -133,6 +137,8 @@ func cockpit_control(key:String)->void:
     if key=="lamp":handlight.visible=not handlight.visible
 
 func settings(preferences:Dictionary) -> void:
+    observer.config=preferences
+    sound.cockpit_feedback=preferences.get("external_cabin",false)
     camera.dynamic=preferences.get("head_motion",true)
     camera.baseline_fov=float(preferences.get("fov",64.))
     if camera.view==0:camera.fov_target=camera.baseline_fov
@@ -164,12 +170,17 @@ func _airplane(p:Dictionary,s:Dictionary,time:float) -> RIG:
     rig.visible=int(p.end)!=6
     rig.position=geo.local(p.position)
     rig.basis=RIG.orientation(p.angles)
+    if physical!=null and (int(p.slot)==slot or rig.position.length_squared()<480.*480.):
+        rig.load_field(physical.skin_field(int(p.slot)))
+    elif rig.active_field:rig.load_field(PackedFloat32Array())
     rig.pose(p,time,s)
     return rig
 
 func switch(view:int)->void:
     if not setup_ok or fixed_view:return
     target=-1
+    observer.current="own"
+    observer.photo=false
     camera.switch(view)
     if not camera.inside():
         sunshield.visible=false
@@ -190,6 +201,7 @@ func cycle() -> void:
     ownship.inside(false)
 
 func reset_camera()->void:
+    observer.reset()
     fixed_view=false
     camera.accident=false
     last_tick=-1
@@ -218,7 +230,9 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
     var s:Dictionary=frame.state
     var time:float=frame.tick/120.
     var dt:=maxf(0.,minf(seconds,.1))
-    geo.set_origin(p.position)
+    observer.last_packet=frame
+    if observer.photo:observer.move(self,dt)
+    else:geo.set_origin(p.position)
     var discontinuity:bool=last_tick<0 or frame.tick<last_tick or frame.tick-last_tick>300
     if int(p.end)!=6 and fixed_view:reset_camera()
     if int(p.end)!=0 and camera.inside():switch(1)
@@ -232,9 +246,11 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
         if k!=slot and not seen.has(k):
             aircraft[k].visible=false
     if target>=0 and not seen.has(target):target=-1
-    var focus:RIG=aircraft[target] if target>=0 else ownship
-    if int(p.end)==6:_settle_view(p,s)
-    else:camera.place(geo,focus,s,focus.last_pose,dt,discontinuity)
+    if not observer.photo:
+        var focus:Node3D=aircraft[target] if target>=0 else observer.focus(self,frame)
+        if int(p.end)==6 and focus==ownship:_settle_view(p,s)
+        else:camera.place(geo,focus,s,focus.last_pose,dt,discontinuity)
+    air.adapt(seconds)
     air.sync(geo,time)
     ground.sync(geo,time,air.parameters)
     city.sync(geo,air.parameters)
@@ -248,17 +264,18 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
         deck_sun.light_energy=air.sun.light_energy*.763
         deck_fill.position=camera.optics_origin+ownship.basis*Vector3(-.089,.025,.027)
         deck_fill.light_color=Color("edede3") if air.day>.3 else Color("faa360")
-        deck_fill.light_energy=.267*air.day+.042*float(s.powered)
+        deck_fill.light_energy=.123*air.day+.021*float(p.get("panelLights",s.powered))
     fx.sync(frame,geo,aircraft,ownship,camera,dt)
     burn_sites.sync(frame,geo)
     if enable_audio and not packet.is_empty():
-        sound.submit(packet,camera.position,camera.basis.x,camera.receiver_velocity,camera.inside())
+        sound.submit(packet,camera.position-ownship.position,camera.basis.x,camera.receiver_velocity,camera.inside())
     last_tick=int(frame.tick)
 
 func pause(value:bool) -> void:
     sound.stream_paused=value
 
 func close() -> void:
+    observer.reset()
     setup_ok=false
     sound.reset()
     sound.stream=null

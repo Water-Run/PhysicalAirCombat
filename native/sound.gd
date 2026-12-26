@@ -3,6 +3,7 @@ extends AudioStreamPlayer
 
 var mixer: RefCounted
 var active := false
+var cockpit_feedback:=false
 var late_blocks := 0
 var delivered := 0
 var peak := 0.
@@ -31,7 +32,7 @@ func set_level(value: float) -> void:
 func submit(packet: String, offset: Vector3, right: Vector3, velocity: Vector3, inside: bool) -> void:
     if mixer == null or stream == null:
         return
-    if not mixer.submit(packet, offset, right, velocity, inside):
+    if not mixer.submit(packet, offset, right, velocity, inside, cockpit_feedback):
         return
     if not active:
         active = true

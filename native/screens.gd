@@ -9,6 +9,7 @@ const GREEN := Color("88fba5")
 const FAINT := Color("427854")
 const MODES := ["NAV","A/A","V/S","BST","HMS","SKR","A/G"]
 var russian:=false
+var fulcrum:=preload("res://mig_display.gd").new()
 var s:Dictionary={}
 var p:Dictionary={}
 
@@ -31,6 +32,18 @@ func needle(a:float,d:float) -> Vector2:
 func _draw() -> void:
     draw_rect(Rect2(0,0,1024,1536),Color("06080a"))
     if s.is_empty():
+        return
+    if russian:
+        _adi_mig()
+        _compass()
+        draw_set_transform(Vector2.ZERO,0.)
+        if s.powered:
+            draw_rect(Rect2(0,512,512,512),Color("091709"))
+            fulcrum.draw(self,s,p,Vector2(256.,768.),1.353,true)
+        _motors_mig()
+        _combined()
+        _fuel_tape()
+        _lights_mig()
         return
     _attitude()
     _compass()
@@ -93,7 +106,7 @@ func _compass() -> void:
     var heading:=deg_to_rad(s.heading)
     draw_set_transform(o,0.)
     draw_circle(Vector2.ZERO,248.,Color("0b1012"))
-    var cardinal:=["N","3","6","E","12","15","S","21","24","W","30","33"]
+    var cardinal:=["0","3","6","9","12","15","18","21","24","27","30","33"] if russian else ["N","3","6","E","12","15","S","21","24","W","30","33"]
     for step in 72:
         var a:=deg_to_rad(step*5.)-heading
         line(needle(a,241.),needle(a,205. if step%6==0 else 220.),PAPER,6. if step%6==0 else 2.)
@@ -216,3 +229,138 @@ func _annunciators() -> void:
         var light:=Color("ff3721") if k in [0,7] else GREEN if k in [4,5] else WARM
         draw_rect(Rect2(q-Vector2(61,26),Vector2(122,52)),light if on else Color("171a17"))
         txt(labels[k],q,28,Color("09100f") if on else Color("5f6254"))
+
+func _adi_mig()->void:
+    var o:=Vector2(256,256)
+    var bank:=deg_to_rad(s.roll)
+    var pitch:=clampf(float(s.pitch),-90.,90.)
+    var bar:=Color("e6bf44")
+    var white:=Color("f3f2d9")
+    draw_set_transform(o,0.)
+    draw_circle(Vector2.ZERO,253.,Color("19191c"))
+    draw_circle(Vector2.ZERO,194.,Color("111319"))
+    # The drum scrolls vertically. The miniature aircraft turns with
+    # bank against an upright scale. Pitch remains legible at any bank.
+    var horizon:=clampf(pitch*3.93,-151.,151.)
+    var half:=sqrt(169.*169.-horizon*horizon)
+    var blue:=PackedVector2Array([Vector2(-half,horizon),Vector2(half,horizon)])
+    var a0:=asin(horizon/169.)
+    for i in 49:
+        var a:=lerpf(a0,-PI-a0,float(i)/48.)
+        blue.append(Vector2(cos(a),sin(a))*169.)
+    draw_colored_polygon(blue,Color("1b2a42"))
+    line(Vector2(-half,horizon),Vector2(half,horizon),Color("c5e3ed"),4.)
+    for d in range(-90,91,5):
+        var y:=3.93*(pitch-d)
+        if absf(y)>145. or d==0:continue
+        for sign_ in [-1.,1.]:
+            line(Vector2(sign_*35.,y),Vector2(sign_*(72. if d%10==0 else 52.),y),white,2.8)
+        if d%10==0:txt(str(absi(d)),Vector2(0,y),26,white)
+    ring(Vector2.ZERO,175.,Color("242327"),12.)
+    for side in [-1,1]:
+        for angle in range(0,61,5):
+            var a:=deg_to_rad(float(side)*(90.+angle))
+            line(needle(a,181.),needle(a,200. if angle%15==0 else 190.),white,4.)
+            if angle in [15,30,45]:
+                txt(str(angle),needle(a,220.),25,white)
+        for j in range(-4,5):
+            if j==0:continue
+            draw_circle(Vector2(j*18.,-191.),2.8,white)
+            draw_circle(Vector2(-194.,j*16.),2.7,white)
+    var course:=wrapf(s.bearing-s.heading,-180.,180.)
+    var climb:=rad_to_deg(atan2(s.targetHeight-s.altitude,maxf(30.,s.range)))
+    var glide:=clampf((pitch-climb)*4.,-116.,116.)
+    var cross:=clampf(course*2.24,-127.,127.)
+    if s.get("gyroReady",true):
+        line(Vector2(-119.,glide),Vector2(119.,glide),bar,5.)
+        line(Vector2(cross,-123.),Vector2(cross,123.),bar,5.)
+        ring(Vector2(clampf(course*3.,-71.,71.),-191.),10.,white,3.)
+        ring(Vector2(-194.,clampf((pitch-climb)*3.,-63.,63.)),10.,white,3.)
+        if s.approach:
+            var pos:=Vector2(153.,glide)
+            poly([pos+Vector2(-18,-8),pos+Vector2(-8,6),pos,pos+Vector2(8,6),pos+Vector2(18,-8)],WARM,4.)
+    else:
+        draw_rect(Rect2(83,-159,62,34),Color("ad3725"))
+        txt("АГ",Vector2(114,-142),22)
+    draw_set_transform(o,bank)
+    var plane:=[Vector2(-180.,0.),Vector2(-76.,0.),Vector2(-40.,15.),Vector2(0.,0.),Vector2(40.,15.),Vector2(76.,0.),Vector2(180.,0.)]
+    poly(plane,Color("0a0d11"),11.)
+    poly(plane,white,5.)
+    ring(Vector2.ZERO,10.,white,4.)
+    draw_set_transform(o,0.)
+    line(Vector2(-78.,222.),Vector2(78.,222.),Color("e5dcc1"),17.)
+    draw_circle(Vector2(clampf(s.beta*4.5,-67.,67.),222.),10.,Color("1a1919"))
+    for x in [-15.,15.]:line(Vector2(x,211.),Vector2(x,233.),Color("241e1b"),2.)
+
+func _motors_mig()->void:
+    draw_set_transform(Vector2(768.,768.),0.)
+    draw_circle(Vector2.ZERO,249.,Color("0b0e0f"))
+    for j in 56:
+        var a:=deg_to_rad(146.+j*5.54)
+        var ink:=Color("ed884b") if j>=50 else PAPER
+        line(needle(a,227.),needle(a,198. if j%5==0 else 212.),ink,4.)
+        if j%5==0:txt(str(j*2),needle(a,167.),29,ink)
+    txt("ОБОРОТЫ",Vector2(0.,-72.),24)
+    txt("%",Vector2(0.,94.),27)
+    for i in 2:
+        var e:Dictionary=s.engines[i]
+        var angle:=deg_to_rad(146.+clampf(e.n2,0.,110.)*2.77)
+        var near:=needle(angle,93.)
+        var ink:=PAPER if i==0 else WARM
+        line(needle(angle,-35.),needle(angle,206.-i*16.),ink,7.5)
+        var point:=near+needle(angle+(PI*.5 if i==0 else -PI*.5),23.)
+        draw_circle(point,18.,Color("363d3c"))
+        txt("Л" if i==0 else "П",point,24,ink)
+    draw_circle(Vector2.ZERO,13.,Color("77776c"))
+
+func _combined()->void:
+    draw_set_transform(Vector2(168.,1192.),0.)
+    draw_circle(Vector2.ZERO,166.,Color("151719"))
+    for side in [-1.,1.]:
+        var hi:=35. if side<0. else 10.
+        var lo:=-10. if side<0. else -4.
+        var value:float=s.alpha if side<0. else s.nz
+        var count:=9 if side<0. else 7
+        var pivot:=Vector2(24.*side,0.)
+        for j in count*2+1:
+            var f:=float(j)/(count*2)
+            var a:float=side*deg_to_rad(158.-136.*f)
+            var ink:=Color("f2663a") if f>.8 else PAPER
+            line(pivot+needle(a,122.),pivot+needle(a,105. if j%2==0 else 112.),ink,3.)
+            if j%2==0:txt(str(roundi(lerpf(lo,hi,f))),pivot+needle(a,86.),19,ink)
+        var angle:float=side*deg_to_rad(158.-136.*clampf((value-lo)/(hi-lo),0.,1.))
+        line(pivot,pivot+needle(angle,113.),PAPER,5.)
+        draw_circle(pivot,8.,Color("636963"))
+    txt("α     g",Vector2(0.,-36.),19,PAPER)
+
+func _fuel_tape()->void:
+    draw_set_transform(Vector2(356.,1024.),0.)
+    draw_rect(Rect2(0.,0.,200.,512.),Color("272c2a"))
+    draw_rect(Rect2(49.,9.,102.,462.),Color("0e1112"))
+    for i in 37:
+        var y:=447.-i*11.5
+        line(Vector2(57,y),Vector2(71. if i%5==0 else 65.,y),PAPER,2.)
+        if i%5==0:txt(str(i),Vector2(102.,y),25)
+    txt("КГ ×100",Vector2(100.,488.),21)
+    var at:=447.-clampf(s.fuel*.01,0.,36.)*11.5
+    if s.powered:
+        draw_colored_polygon(PackedVector2Array([Vector2(139,at),Vector2(184,at-13),Vector2(184,at+13)]),PAPER)
+    for i in 4:
+        var y:=55.+120.*i
+        draw_colored_polygon(PackedVector2Array([Vector2(61,y),Vector2(21,y-12),Vector2(21,y+12)]),WARM)
+    if s.powered and s.lowFuel:draw_rect(Rect2(63.,456.,86.,13.),Color("e1472e"))
+
+func _lights_mig()->void:
+    draw_set_transform(Vector2(570,1024),0.)
+    var a:Dictionary=s.engines[0]
+    var b:Dictionary=s.engines[1]
+    var labels:=["ПОЖАР Л","ПОЖАР П","ГИДР ОСН","ГИДР БУС","ГЕНЕР","ТОПЛ","ШАССИ","ЩИТКИ","ТОРМОЗ","РАДИО","САУ","УГОЛ","ФОРСАЖ Л","ФОРСАЖ П","ДВИГ Л","ДВИГ П","БОРТ","СИГНАЛ"]
+    var lit:=[a.fire>.01,b.fire>.01,s.pressure[0]<.41,s.pressure[1]<.41,not s.generator,s.lowFuel,p.gear>.98,
+        p.surfaces[4]>.01,s.parking or s.brake>.18,s.radar,s.level,s.stalls or s.overload,p.motors[0][2]>.05,
+        p.motors[1][2]>.05,not a.run,not b.run,s.volts<22.,s.warning]
+    for i in labels.size():
+        var q:=Vector2(108.+(i%2)*216.,28.+(i/2)*56.7)
+        var on:bool=s.powered and lit[i]
+        var light:=Color("ff3823") if i in [0,1,11,12,13] else GREEN if i in [6,7,9,10] else WARM
+        draw_rect(Rect2(q-Vector2(102.,25.),Vector2(204.,50.)),light if on else Color("313331"))
+        txt(labels[i],q,29,Color("101513") if on else Color("747464"))

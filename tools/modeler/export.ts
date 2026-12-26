@@ -3,6 +3,7 @@ import * as T from "three";
 import {GlobalFonts} from "@napi-rs/canvas";
 import {mkdirSync,writeFileSync,existsSync,readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
+import {component} from "./stores";
 import {Jet} from "./aircraft";
 import {Cockpit} from "./cockpit";
 import {parked} from "./mechanics";
@@ -50,7 +51,7 @@ function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
   function getMaterial(m:T.MeshStandardMaterial) {
     if(materialIndex.has(m))return materialIndex.get(m)!;
     const matId=mats.length;
-    const screen=["primary","alerts","powerplant"].includes(m.name);
+    const screen=["primary","alerts","powerplant","alpha_g","rpm_pair","tape","checks"].includes(m.name);
     mats.push({label:m.name,color:m.color.toArray().map(compact),rough:m.roughness??.58,
       metal:m.metalness??.08,alpha:m.transparent?m.opacity:1,glass:m.transparent,
       light:m.emissive?.toArray().map(compact)??[0,0,0],
@@ -69,8 +70,9 @@ function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
     const c:NodeData={name:o.name,parent,part,local:transform(o.matrix),
       absolute:transform(o.matrixWorld),props:{}};
     const id=nodes.push(c)-1;
-    for(const k of ["pylon","hinge","optics","extension","followsWing","axis","pointers","slot","motion","engine","side","origin"])
+    for(const k of ["internals","inside_part","pylon","hinge","optics","extension","followsWing","axis","pointers","slot","motion","engine","side","origin"])
       if(k in o.userData)c.props[k]=o.userData[k];
+    if(parent>=0 && (nodes[parent].props.internals || nodes[parent].props.inside_part))c.props.inside_part=true;
     if(o instanceof T.Mesh) {
       if(part>=3 && part<=6 && parent>=0){
         let index=parent;
@@ -119,6 +121,10 @@ function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
 }
 
 const entries=process.argv.slice(2);
+for(let id=2;id<=9;id++){
+  const key="store-"+id;
+  if(!entries.length||entries.includes(key))bake(key,component(id),[],[0,0,0]);
+}
 for(const id of ["F-20","MiG-29A","F-5E"] as AircraftId[]){
   if(!entries.length || entries.includes(id)){
     const jet=new Jet(id);

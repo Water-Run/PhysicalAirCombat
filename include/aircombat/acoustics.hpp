@@ -17,6 +17,7 @@ struct Stereo {
 struct Observer {
     Vec offset, right, velocity; // metres from ownship, world right, world m/s
     bool inside=false;
+    bool cockpit_feedback=false; // personal instrument bus, independent of world microphones
 };
 
 struct Path {
@@ -35,7 +36,7 @@ struct Paths {
 Paths propagate(Vec origin,Vec velocity,Vec receiver,double c,double young,double old);
 
 struct Metrics {
-    unsigned booms=0;
+    unsigned booms=0, flybys=0;
     int voices=0;
     double closest_m=0,doppler=0,peak=0;
 };

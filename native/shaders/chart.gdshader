@@ -4,6 +4,7 @@ uniform sampler2D atlas:filter_linear,repeat_disable;
 uniform vec2 center;
 uniform vec2 extent;
 uniform int mode=0;
+uniform sampler2D clouds:filter_linear,repeat_disable;
 uniform sampler2D aerial:filter_linear_mipmap,repeat_disable;
 uniform sampler2D detail:filter_linear_mipmap,repeat_disable;
 uniform vec2 sector=vec2(119.,25.);
@@ -42,6 +43,12 @@ void fragment(){
         result= mix(result,vec3(.745,.198,.094),smoothstep(1620.,2950.,h)*.78);
         result*=clamp(.851+(a-b)*.00112,.38,1.41);
         result+=.062*contour;
+    }
+    if(mode==4) {
+        vec3 radar=texture(clouds,UV).rgb;
+        result=mix(result*.674,vec3(.153,.226,.285),.145);
+        vec3 cloud=mix(vec3(.195,.32,.45),vec3(.811,.91,1.),clamp(radar.r*.41+radar.g*.43+radar.b*.38,0.,1.));
+        result=mix(result,cloud,radar.r*.954);
     }
     if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))result=vec3(.013,.02,.032);
     COLOR=vec4(result,1.);

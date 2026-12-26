@@ -449,7 +449,7 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
     seam(sign*.409,-.1,sign*.334,-.1);
     if(!p.mig) recess(sign*.184,.085,.173,.172);
   }
-  if(p.mig)recess(.205,.074,.193,.195);
+  if(p.mig)recess(.216,.122,.153,.154);
   const shadow=coating.createLinearGradient(0,.24,0,-.24);
   shadow.addColorStop(0,"#020511e0");shadow.addColorStop(.36,"#050d1c31");
   shadow.addColorStop(.62,"#050d1c06");shadow.addColorStop(1,"#02040e8e");
@@ -499,39 +499,91 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
     box(panel,p.yellow,[-.123,-.146,.04],[.048,.046,.025],.005);
     p.plate(panel,"PULL",[-.123,-.146,.053],.04,.013,"#101415","#f2b323");
   } else {
-    display(panel,p,d,.205,.074,.152);
-    box(panel,p.black,[0,.143,.017],[.228,.142,.097],.009);
-    keypad(panel,p,0,.144,.079);
-    dial("adi",-.046,.004,.047);
-    dial("hsi",-.043,-.111,.045);
-    dial("ias",-.162,.051,.041);
-    dial("alt",-.161,-.06,.039);
-    dial("vsi",.068,-.042,.036);
-    dial("aoa",-.269,.068,.037);
-    dial("radalt",-.262,-.041,.035);
-    dial("mach",-.339,-.036,.026);
-    dial("clock",-.341,.051,.024);
-    dial("g",-.219,.148,.023);
-    dial("rpm0",.176,-.077,.032);
-    dial("rpm1",.263,-.077,.032);
-    dial("fuel",.358,-.065,.032);
-    dial("hyd0",.353,.025,.025);
-    dial("hyd1",.34,.102,.021);
-    dial("egt0",.175,-.16,.03);
-    dial("egt1",.263,-.16,.03);
-    readout(panel,p,updates,.069,-.146,.012,true);
-    alertStrip(panel,p,updates,-.214,-.132,.017,.157);
-    for(const side of signs) {
-      const post=group(panel,"hood wiring");
-      line(post,p.rubber,[[side*.086,.195,.073],[side*.109,.175,.064],[side*.113,.106,.066],
-                          [side*.094,.056,.066],[side*.097,.047,-.019]],.0055,7,6);
-      rod(post,p.red,[side*.102,.102,.071],[side*.102,.102,.121],.007);
+    // Early 9.12 instrument scan. The upper right repeater and the
+    // sight-control panel sit above the row of mechanical instruments.
+    display(panel,p,d,.216,.122,.115);
+    moduleBox(panel,p,0,.128,.042,.209,.106,p.knob);
+    box(panel,p.black,[0,.179,.051],[.224,.018,.061],.005);
+    for (const side of signs) {
+      const xx=side*.069;
+      knob(panel,p,xx,.12,.051,.017,true);
+      ring(panel,p.black,[xx,.12,.054],.023,.002,28);
+      for(let j=0;j<=6;j++){
+        const theta=(j-3)*.665;
+        box(panel,p.ink,[xx+.027*Math.sin(theta),.12+.027*Math.cos(theta),.054],[.0012,.004,.002]).rotation.z=-theta;
+      }
+      p.plate(panel,side<0?"ЯРКОСТЬ":"СЕТКА",[xx,.087,.055],.051,.011);
+      toggle(panel,p,side*.019,.123,.053,side<0);
+    }
+    p.plate(panel,"ДЕНЬ   НОЧЬ",[0,.156,.054],.063,.013);
+    const left=group(panel,"switch panel");
+    moduleBox(left,p,-.282,.11,.014,.162,.09);
+    p.plate(left,"ГЛАВН   ОРУЖ   СЕРИЯ",[-.282,.138,.018],.142,.013);
+    for(let j=0;j<4;j++)toggle(left,p,-.337+.034*j,.105,.019,j%2===0,j===0);
+    knob(left,p,-.225,.096,.019,.011);
+    for(const sign of signs) {
+      const narrow=.137*sign;
+      box(panel,p.alloy,[narrow,.068,.012],[.012,.2,.012],.002);
+      screw(panel,p,narrow,.057,.022,.004);
+      screw(panel,p,narrow,.146,.022,.004);
+    }
+    // Extra dynamic faces use separate regions of the shared instrument
+    // atlas. The clock, pressure and temperature needles remain 3D hands.
+    const surface=(name:string,x:number,y:number,w:number,h:number,round=false)=>{
+      const material=new T.MeshBasicMaterial({color:0xffffff});
+      material.name=name;
+      if(round){
+        const r=w*.5;
+        box(panel,p.black,[x,y,.007],[w+.019,w+.019,.02],.008);
+        rod(panel,p.knob,[x,y,.013],[x,y,.028],r+.009,r+.005,40);
+        ring(panel,p.black,[x,y,.029],r+.0025,.0023,36);
+        disc(panel,material,[x,y,.0292],r,40);
+        for(const side of signs)for(const edge of signs)screw(panel,p,x+side*r,y+edge*r,.021,.0029);
+      }else{
+        box(panel,p.black,[x,y,.012],[w+.011,h+.014,.029],.004);
+        rect(panel,material,[x,y,.027],w,h);
+      }
+    };
+    surface("alpha_g",-.157,.127,.071,.071,true);
+    rod(panel,p.black,[-.154,.186,.008],[-.154,.186,.031],.013,.012,24);
+    bulb(panel,p.red,[-.154,.186,.032],[.009,.009,.005],16);
+    dial("ias",-.241,.005,.041);
+    dial("alt",-.241,-.094,.038);
+    dial("adi",-.121,.006,.050);
+    dial("hsi",-.121,-.121,.048);
+    dial("vsi",-.011,.009,.036);
+    dial("radalt",.095,.004,.041);
+    surface("rpm_pair",.196,.004,.076,.076,true);
+    dial("clock",-.013,-.172,.027);
+    dial("mach",-.013,-.085,.029);
+    dial("egt0",.095,-.087,.033);
+    dial("egt1",.18,-.087,.033);
+    surface("tape",.275,-.043,.043,.155);
+    surface("checks",.352,-.06,.076,.235);
+    for(const sign of signs){
+      dial("hyd"+(sign<0?0:1),.135+sign*.044,-.168,.029);
+      p.plate(panel,sign<0?"ОСН":"БУСТ",[.135+sign*.044,-.209,.014],.046,.012);
+    }
+    moduleBox(panel,p,.267,-.175,.01,.078,.073,p.black);
+    for(let j=0;j<12;j++){
+      const a=2*Math.PI*j/12;
+      const x=.267+Math.sin(a)*.027,y=-.175+Math.cos(a)*.025;
+      box(panel,p.knob,[x,y,.014],[.007,.004,.004]).rotation.z=-a;
+    }
+    p.plate(panel,"СПО",[.267,-.173,.016],.035,.014);
+    moduleBox(panel,p,-.317,-.051,.004,.044,.141,p.panel);
+    for(let i=0;i<4;i++)toggle(panel,p,-.318,-.099+i*.032,.009,i%2===0);
+    p.plate(panel,"ШАССИ",[-.373,.047,.019],.046,.013);
+    // Short anti-glare curtains surround the repeater.
+    for(const side of signs){
+      box(panel,p.black,[.216+side*.068,.122,.07],[.005,.138,.058],.002);
+      line(panel,p.rubber,[[.283*side,.169,.027],[.295*side,.151,.021],[.305*side,.112,.011]],.004,7,3);
     }
   }
   for(const side of signs){
     const x=side*.248;
     if(!p.mig || side<0){
-      moduleBox(panel,p,x,-.193,.012,.238,.073);
+      moduleBox(panel,p,x,p.mig?-.198:-.193,.012,p.mig?.179:.238,p.mig?.057:.073);
       p.plate(panel,p.mig?"УПРАВЛЕНИЕ":side<0?"CAUTION   •   RESET":"DISPLAY   CONTROL",
               [x,-.169,.013],.126,.014);
       for(let j=-2;j<=2;j++){
@@ -539,7 +591,7 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
         else toggle(panel,p,x+.041*j,-.191,.016,j<0,side<0&&j===-2);
       }
     }
-    const pos:V=[.382*side,-.184,.026];
+    const pos:V=[.382*side,p.mig?-.207:-.184,.026];
     knob(panel,p,...pos,.019);
   }
   // Gear handle and translucent three-light subpanel.
@@ -566,7 +618,7 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
   // Vertical rows of retaining screws and injector pin covers.
   for(const side of signs) for(let i=0;i<3;++i){
     screw(panel,p,side*.073,-.169-i*.054,.0001,.004);
-    screw(panel,p,side*.326,-.132+i*.093,.002);
+    if(!p.mig)screw(panel,p,side*.326,-.132+i*.093,.002);
   }
   coating.restore();
   for(let i=0;i<1200;++i) {

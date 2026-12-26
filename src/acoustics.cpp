@@ -153,7 +153,7 @@ struct Motor {
     int stage=0;
 };
 struct Source {
-    double time=0,gear=0,brake=0,canopy=0;
+    double time=0,gear=0,brake=0,canopy=0,flap=0;
     Vec pos,vel,aft,right,up,seat;
     int alarm=0;
     double age=0.;
@@ -187,7 +187,10 @@ Source decode(const Json& pose,double now,Geo origin) {
     src.time=now;
     src.gear=pose.value("gear",0.);
     src.canopy=pose.value("canopy",0.);
-    if(pose.contains("surfaces"))src.brake=pose.at("surfaces").at(5);
+    if(pose.contains("surfaces")){
+        src.brake=pose.at("surfaces").at(5);
+        src.flap=pose.at("surfaces").at(4);
+    }
     for(const auto& e:pose.at("motors")) {
         if(src.count>=max_engines || e.size()<3)break;
         Motor& m=src.engine[src.count++];
@@ -235,6 +238,14 @@ struct Scene::Impl {
     std::vector<Stream> streams;
     std::vector<Event> pending;
     std::map<int,Emitter> emitters;
+    struct TrackPoint {Vec pos; double time; double burn;};
+    struct Pass {
+        std::deque<TrackPoint> history;
+        bool round=false,passed=false;
+        int channel=0;
+    };
+    int pass_channel=0;
+    std::map<int,Pass> flybys;
     Metrics status;
     Observer listener;
     Geo anchor{};
@@ -252,7 +263,7 @@ struct Scene::Impl {
         pending.reserve(96);
     }
     void reset(){
-        emitters.clear();pending.clear();
+        emitters.clear();pending.clear();flybys.clear();
         status={};now=-1;event_tick=-1;own=-1;
         staging.size=0;
         generation.fetch_add(1,std::memory_order_release);
@@ -333,9 +344,10 @@ struct Scene::Impl {
         if(headset && !inside)return;
         const Vec location=s.seat+profile.mount;
         const Vec offset=s.right*location.x+s.up*location.y+s.aft*location.z;
-        const Vec relative=s.pos+offset-eye;
+        const bool monitor=inside && !listener.inside;
+        const Vec relative=monitor ? profile.mount : s.pos+offset-eye;
         const double distance=relative.length();
-        const double pan=headset?0.:std::clamp(relative.normalized().dot(listener.right)*.93,-.877,.877);
+        const double pan=headset?0.:std::clamp((monitor?relative.normalized().x:relative.normalized().dot(listener.right))*.93,-.877,.877);
         const double airloss=1./(1.+std::pow(distance/1.31,1.32));
         const double door=s.canopy;
         const double scale=headset?.416:inside?.68*airloss*std::lerp(1.,.836,door):
@@ -385,7 +397,8 @@ struct Scene::Impl {
                      inside?2640.:1160.,closed);
         const double speed=path.doppler;
         const int key=100+(a.id*2+int(second))*(max_engines+1);
-        if(!second)annunciator(a,s,path,26000+a.id*4,inside);
+        if(!second && !(a.id==own && listener.cockpit_feedback && !listener.inside))
+            annunciator(a,s,path,26000+a.id*4,inside);
         const bool hybrid=a.model=="B-36J";
         const bool prop=a.model=="Tu-95MS" || a.model=="C-130H" || a.model=="SH-5";
         const bool heavy=a.model.starts_with("B7") || a.model.starts_with("A3");
@@ -505,6 +518,8 @@ struct Scene::Impl {
         const double gust=ease(120.,940.,pressure)*ease(8.,20.2,std::abs(state.value("alpha",0.)))+.516*ease(3.1,8.3,std::abs(n));
         const double buffet=std::min(1.62,gust+.538*s.brake+.29*s.gear);
         const double moving=prev && std::abs(s.gear-prev->gear)>.000008 ? 1.:0.;
+        const bool flap=prev && std::abs(s.flap-prev->flap)>.000008;
+        const bool panel=prev && std::abs(s.brake-prev->brake)>.000008;
         const double door=prev && std::abs(s.canopy-prev->canopy)>.000008?1.:0.;
         const double rate=.633+.434*speed;
         const double ground=state.value("wow",false)?ease(.8,39.,s.vel.length()):0.;
@@ -523,17 +538,29 @@ struct Scene::Impl {
             bed(Air,(.069+.122*s.canopy)*speed,.56+.47*speed,.65,filter*1.55);
             bed(Buffet,speed*(.062+.25*buffet),.748+.228*speed,.31,530.);
             bed(Ram,speed*(.081*s.gear+.103*s.brake),rate*.725,.46,filter);
-            bed(Actuator,.123*moving+.076*door,1.-.25*door,.23,3520.);
+            // Surface actuators live on the wings. Their movement, not a
+            // key press, drives the exterior sound even with the canopy shut.
+            const Vec mount=s.pos+s.right*(p*(flap?2.42:1.11))+s.aft*(flap?1.37:0.)-s.up*.62;
+            const Vec relative=mount-eye;
+            const double distance=relative.length();
+            const double pan=cabin?p*.28:relative.normalized().dot(listener.right);
+            const double actuation=.117*moving+.068*door+.077*flap+.063*panel;
+            const double gain=cabin?.86:1./(1.+std::pow(distance/5.4,1.63));
+            sustain(3+ear,Actuator,gain*actuation,detune*(1.-.25*door+.119*flap),pan,cabin?3170.:6430.);
+
             bed(Rolling,.258*ground,.27+.86*ground,.46,1300.);
             bed(Rattle,.074*strain+.094*brake,.728+.221*speed,.49,filter);
-            if(cabin && state.value("powered",false)) {
-                const bool selected=state.value("mode",1)!=1;
-                const bool locked=state.value("locked",false);
-                const double seeker=selected?state.value("signal",0.):0.;
-                if(!s.alarm && seeker>.02) {
-                    bed(Pulse,.045*(.24+seeker),locked?281.:88.+seeker*64.,.09,2910.);
-                }
-            }
+        }
+    }
+    void feedback(const Emitter& a,const Source& s,const Json& state){
+        if(!listener.inside && !listener.cockpit_feedback)return;
+        if(!listener.inside)annunciator(a,s,Path{},26000+a.id*4,true);
+        if(!state.value("powered",false) || s.alarm || state.value("mode",1)==1)return;
+        const double level=state.value("signal",0.);
+        if(level>.02)for(int ear=0;ear<2;++ear){
+            const double side=ear?1.:-1.;
+            const double f=state.value("locked",false)?281.:88.+level*64.;
+            sustain(3+ear,Pulse,.0432*(.24+level),f*(1.+side*.019),side*.09,2910.);
         }
     }
     void event(const Json& e) {
@@ -546,6 +573,19 @@ struct Scene::Impl {
         const auto pos=Vec::between(anchor,geo(e.at("position")));
         const double t=tick/120.;
         const bool near=mine && ((pos-eye).length()<61. || listener.inside);
+        // Console switches radiate at the panel. Outside a closed canopy
+        // their sound at a chase camera falls below the voice threshold.
+        const auto& aircraft=emitters.at(own).history.front();
+        auto console_sound=[&](int sample,double gain,double rate,double lateral) {
+            if(!mine)return;
+            const bool in_cabin=listener.inside || listener.cockpit_feedback;
+            const Vec panel=aircraft.seat+Vec{lateral,-.27,-.382};
+            const Vec rel=aircraft.pos+aircraft.right*panel.x+aircraft.up*panel.y+aircraft.aft*panel.z-eye;
+            const double range=rel.length();
+            const double scale=in_cabin?1.:std::lerp(.007,.57,aircraft.canopy)/(1.+range*range*1.5);
+            const double pan=in_cabin?lateral:rel.normalized().dot(listener.right);
+            play(sample,scale*gain,rate,pan,in_cabin?13300.:std::lerp(480.,5220.,aircraft.canopy));
+        };
         const double jitter=.972+std::fmod(std::abs(tick*11.+part*17.),53.)*.00118;
         auto effect=[&](int clip,double gain,double rate) {
             if(pending.size()>=128)return;
@@ -561,17 +601,76 @@ struct Scene::Impl {
             effect(Crush,.87,.746);
             if(key=="breakup")effect(Blast,.84+.48*ease(1.,6.,val),.799);
         } else if(key=="separation")effect(Metal,.526,.629+.17*(part%4));
+        else if(key=="part_impact")effect(Crush,.541,.997);
+        else if(key=="spill")effect(Blast,.224+.26*ease(5.,475.,val),1.143);
+        else if(key=="water" || key=="water_fragment")effect(Air,.314,1.37);
         else if(key=="scrape")effect(Crush,.334,1.216);
         else if(key=="direct" || key=="proximity" || key=="surface")effect(Blast,1.24,.927);
         else if(key=="release")effect(Ignite,.71,1.65);
         else if(key=="gun")effect(Burst,.72,1.15);
         else if(key=="latch" || key=="jettison")effect(Lock,.32,.933);
-        else if(near && (key=="power" || key=="start" || key=="engine1" || key=="engine2"))
-            play(Relay,.511,jitter,-.392);
-        else if(near && (key=="radar" || key=="gear" || key=="flaps" || key=="arm" ||
+        else if(mine && (key=="power" || key=="start" || key=="engine1" || key=="engine2"))
+            console_sound(Relay,.511,jitter,-.392);
+        else if(mine && (key=="radar" || key=="gear" || key=="flaps" || key=="arm" ||
                         key=="mode" || key=="canopy" || key=="airbrake" || key=="parking" ||
-                        key=="trim" || key=="level" || key=="next_weapon" || key=="assist"))
-            play(Switch,.428,jitter*(val>.5?1.08:.94),-.18);
+                        key=="nav_lights" || key=="landing_lights" || key=="panel_lights" || key=="trim" || key=="level" || key=="next_weapon" || key=="assist"))
+            console_sound(Switch,.428,jitter*(val>.5?1.08:.94),key=="gear"?-.38:key=="flaps"?-.45:.178);
+    }
+    // A source may already have left the world when its sound catches
+    // the camera. Keep short, sparse acoustic tracks for visible objects.
+    void projectiles(const Json& packet){
+        if(packet.contains("objects"))for(const auto& o:packet.at("objects")){
+            const Vec position=Vec::between(anchor,geo(o.at("position")));
+            const int id=o.at("id").get<int>();
+            if((position-eye).squared()>1200.*1200. || (flybys.size()>=128&&!flybys.contains(id)))continue;
+            auto& pass=flybys[id];
+            auto& h=pass.history;
+            if(h.empty()){
+                pass.round=o.value("type",0)==1;
+                pass.channel=30000+2*(pass_channel++%2048);
+            }
+            if(!h.empty() && now<=h.front().time)continue;
+            if(!h.empty() && now-h.front().time>.18)h.clear();
+            if(h.size()>=2 && now-h[1].time<.022)h.pop_front();
+            h.push_front({position,now,o.value("power",0.)});
+        }
+        for(auto& [id,pass]:flybys){
+            auto& h=pass.history;
+            while(!h.empty() && now-h.back().time>1.65)h.pop_back();
+            for(std::size_t i=1;i<h.size();i++){
+                const auto& a=h[i-1];const auto& b=h[i];
+                const double duration=a.time-b.time;
+                if(duration<=1.e-5)continue;
+                const Vec current=a.pos-eye;
+                const Vec ray=a.pos-b.pos;
+                const double young=now-a.time,old=now-b.time;
+                if(current.length()>old*c+ray.length())continue;
+                const Vec velocity=ray/duration;
+                const Paths paths=propagate(current,velocity,listener.velocity,c,young,old);
+                if(!paths.count)continue;
+                const auto& path=paths.wave[0];
+                const double side=std::clamp(-path.direction.dot(listener.right),-.98,.98);
+                const double range=path.distance;
+                const double pitch=path.doppler;
+                const double level=(listener.inside?.44:1.)*ease(530.,270.,range);
+                const double velocity_gain=ease(42.,286.,(velocity-listener.velocity).length());
+                const double close=level/(1.+range/(pass.round?13.:58.));
+                const double filter=(listener.inside?5220.:17220.)/(1.+range*.002);
+                if(!pass.passed && velocity_gain>.32 && range<(pass.round?56.:205.)){
+                    pass.passed=true;++status.flybys;
+                    if(velocity.length()>c)
+                        play(Shock,close*(pass.round?.471:.72),pass.round?2.31:1.71,side,filter);
+                }
+                sustain(pass.channel,Air,close*velocity_gain*(pass.round?.42:.695),
+                        (pass.round?2.11:1.35)*pitch,side,filter);
+                if(!pass.round){
+                    sustain(pass.channel,Ram,close*.453*velocity_gain,.893*pitch,side,filter*.74);
+                    sustain(pass.channel,Hot,level*spread(range)*a.burn*.37,1.53*pitch,side,filter*.87);
+                }
+                break;
+            }
+        }
+        std::erase_if(flybys,[](const auto& track){return track.second.history.empty();});
     }
     void receive(const Json& j,const Observer& obs){
         const auto tick=j.at("tick").get<int>();
@@ -587,6 +686,7 @@ struct Scene::Impl {
         if((next_eye-eye).length()>256. || listener.inside!=was_inside){
             // Teleporting between cameras is not the arrival of a new wave.
             for(auto& [_,p]:emitters)p.primed=false;
+            flybys.clear();
             if(now>=0 && (next_eye-eye).length()>256.)pending.clear();
         }
         eye=next_eye;was_inside=listener.inside;
@@ -608,7 +708,10 @@ struct Scene::Impl {
             if(prev && prev->time==now && h.size()>1)prev=&h[1];
             if(prev && prev->time<now && now-prev->time<.35 && id==own)
                 mechanical(*prev,newest,true);
-            if(id==own)airframe(newest,j.at("state"),prev);
+            if(id==own){
+                airframe(newest,j.at("state"),prev);
+                feedback(actor,newest,j.at("state"));
+            }
             if(h.size()>=2 && h[0].time-h[1].time<.03332)h.pop_front();
             else if(!h.empty() && h.front().time==now)h.pop_front();
             if(!h.empty() && now-h.front().time>.355){h.clear();actor.primed=false;}
@@ -619,6 +722,7 @@ struct Scene::Impl {
         if(j.contains("peers"))for(const auto& p:j.at("peers"))update(p);
         for(auto& [_,actor]:emitters)arrival(actor);
         std::erase_if(emitters,[&](const auto& e){return now-e.second.history.front().time>retention;});
+        projectiles(j);
         int last_tick=event_tick;
         if(j.contains("events"))for(const auto& e:j.at("events")){
             event(e);last_tick=std::max(last_tick,e.at("tick").get<int>());

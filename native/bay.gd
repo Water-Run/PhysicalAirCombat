@@ -222,6 +222,7 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
         zoom=1.
         rig.inside(camera.inside())
     _position(0.)
+    rig.load_field(engine.skin_field(0))
     rig.pose(frame.own,float(frame.tick)/120.,frame.state)
     repaint()
     return true
@@ -289,6 +290,7 @@ func tick(dt:float,axes:Dictionary,commands:Array,drag:Vector2,wheel:float)->voi
         var answer:Variant=JSON.parse_string(engine.exchange(JSON.stringify(req)))
         if answer!=null and answer.get("ok",false):
             frame=answer
+            rig.load_field(engine.skin_field(0))
             rig.pose(frame.own,float(frame.tick)/120.,frame.state)
     elif not commands.is_empty():
         var immediate:Variant=JSON.parse_string(engine.exchange(JSON.stringify({"op":"stand","buttons":commands,"steps":0})))

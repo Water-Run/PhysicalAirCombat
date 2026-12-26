@@ -108,9 +108,10 @@ def add_blocks(scene,catalog,masks,core):
         zs=yy.ravel()+source.integers(0,3,yy.size)
         valid=(xs>=6)&(zs>=6)&(xs<city.W-6)&(zs<city.H-6)
         xs=xs[valid];zs=zs[valid]
-        density=cover(xs,zs)&31
+        # Signed arithmetic is essential: 0 - 1 in uint8 wraps to 255.
+        density=(cover(xs,zs)&31).astype(np.int16)
         use=urban[zs,xs]
-        built=np.where(use>0,.83,np.maximum(0.,(density-1)*.036))
+        built=np.where(use>0,.83,np.clip((density-1)*.036,0.,1.))
         near=priority[zs//28,xs//28]
         built*=np.where((use>0)|(near>0)|(density>=9),1.,.57)
         keep=(source.random(len(xs))<built)&(available[zs,xs]==0)
@@ -174,7 +175,12 @@ def build_one(region,zone,core,override):
     roadways.build(scene,data,masks[4],city.ij,city.BOUNDS,OUTPUT/(key+".roads"))
     add_blocks(scene,data,masks,core)
     if not scene.boxes and not scene.stats.get("road_m") and not core:return None
-    scene.write()
+    from filter_estates import refine,MODEL
+    census={"model":MODEL}
+    scene.boxes=refine(np.asarray(scene.boxes,dtype="<f4").reshape(-1,10),
+                       city.LON,city.LAT,city.EAST,city.NORTH,census)
+    scene.stats["infill"]=int(np.count_nonzero(scene.boxes[:,9]==1))
+    scene.write(census)
     print(key,len(scene.boxes),"volumes",len(scene.spans),"deck spans",flush=True)
     return dict(region,boxes=len(scene.boxes),spans=len(scene.spans),buildings=scene.stats["buildings"],infill=scene.stats["infill"])
 

@@ -224,7 +224,13 @@ func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary) -> void:
             var tail:=origin+frame*Vector3(sign_*.88 if actor.mig else 0.,-.11,6.6)
             _sample("ice%d"%i,geo.geo(tail),1.24,smoothstep(7540.,9840.,s.altitude)*.85,
                 Color(.86,.892,.936),12.,.06)
-    if s.wow and s.brake>.18 and s.cas>26.:
+    if pose_.get("water",false) and s.tas>4.:
+        var rush:=smoothstep(4.,92.,s.tas)
+        for side in [-1.,1.]:
+            var foam:=origin+frame*Vector3(side*(1.16+2.7*rush),0.,1.53)
+            foam.y=origin.y-float(s.agl)+.135
+            _sample("foam"+str(side),geo.geo(foam),.21+1.2*rush,.41+.34*rush,Color("cddfe9"),1.76,.036)
+    if not pose_.get("water",false) and s.wow and s.brake>.18 and s.cas>26.:
         for side in [-1,1]:
             var tire:=origin+frame*Vector3(side*(1.55 if actor.mig else 1.855),-.98*s.agl,.8)
             _sample("brake%d"%side,geo.geo(tire),.256,.47*s.brake,Color(.424,.415,.408),1.95,.024)
@@ -234,7 +240,7 @@ func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary) -> void:
             _sample("oil%d"%hit.id,geo.geo(origin+frame*engine),.69,.83*hit.fire,Color(.046,.036,.031),4.2,.024)
 
 func _cloud(center:Array,velocity:Vector3,diameter:float,duration:float,heat:float,random:float)->void:
-    if clouds.size()>visual_limit:return
+    if clouds.size()>=visual_limit:return
     var mesh:=MeshInstance3D.new()
     var quad:=QuadMesh.new()
     quad.size=Vector2.ONE
@@ -257,7 +263,11 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
             var energy:=float(packet.state.contactEnergy) if e.actor==packet.slot else .0
             intensity=clampf(sqrt(energy*.000000288)+absf(e.value)*.032,.44,2.7)
             hot=.16 if energy<1.3e6 else .43
-        "water":intensity=1.22
+        "water","water_fragment":
+            intensity=clampf(.145+absf(e.value)*.111,.14,1.45)
+        "part_impact":
+            intensity=clampf(sqrt(maxf(0.,e.value)*.00000013),.18,1.26)
+            hot=.124
         "touchdown":
             if e.value<.68:return
             intensity=clampf(e.value/12.,.14,.48)
@@ -303,24 +313,54 @@ func _moving(packet:Dictionary,geo:GEO)->void:
         var id:=int(entry.id)
         var tracer:bool=entry.type==1
         if not sources.has(id):
-            var node:=MeshInstance3D.new()
-            var mesh:=CapsuleMesh.new()
-            mesh.radius=.031 if tracer else .119
-            mesh.height=5.6 if tracer else 2.79
-            mesh.radial_segments=10
-            mesh.rings=2
-            mesh.material=bolt_mat if tracer else debris_mat
-            node.mesh=mesh
+            var node:Node3D
+            if tracer:
+                var trail:=MeshInstance3D.new()
+                var mesh:=CapsuleMesh.new()
+                mesh.radius=.031
+                mesh.height=5.6
+                mesh.radial_segments=8
+                mesh.rings=2
+                mesh.material=bolt_mat
+                trail.mesh=mesh
+                node=trail
+            else:
+                node=RIG.component(int(entry.type))
+                var jet:=MeshInstance3D.new()
+                jet.name="Burn"
+                var tip:=SphereMesh.new()
+                tip.radius=.071
+                tip.height=.142
+                tip.radial_segments=10
+                tip.rings=5
+                var coat:=StandardMaterial3D.new()
+                coat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+                coat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+                coat.albedo_color=Color(2.92,1.39,.42,.81)
+                tip.material=coat
+                jet.mesh=tip
+                jet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+                node.add_child(jet)
             sources[id]=node
             add_child(node)
-        var item:MeshInstance3D=sources[id]
+        var item:Node3D=sources[id]
         seen[id]=true
         var velocity:=RIG.vec(entry.velocity)
         item.position=geo.local(entry.position)
         if velocity.length()>1.:
-            item.basis=Basis(Quaternion(Vector3.UP,velocity.normalized()))
+            item.basis=Basis(Quaternion(Vector3.UP if tracer else Vector3.FORWARD,velocity.normalized()))
         if not tracer:
-            _sample("object"+str(id),entry.position,.214,.631,Color(.78,.814,.85),4.76,.029)
+            var power:=float(entry.get("power",0.))
+            var smoke:=float(entry.get("smoke",0.))
+            var jet:MeshInstance3D=item.get_node("Burn")
+            var length_:float=[0.,0.,1.43,1.43,1.047,1.445,1.83,1.989,.92,1.06][int(entry.type)]
+            var half:=(.514+.25*sin(clock*199.+id))*power
+            jet.visible=power>.005
+            jet.scale.z=maxf(.01,half/.071)
+            jet.position.z=length_+half*.96
+            if smoke>.01:
+                _sample("object"+str(id),geo.geo(item.position+item.basis.z*length_),.135+.133*smoke,
+                    .72*smoke,Color(.78,.814,.85),1.71+smoke*3.9,.023)
     var i:=0
     for lure in packet.decoys:
         var id:=-100-i

@@ -5,6 +5,7 @@
 #include <aircombat/airfields.hpp>
 #include <aircombat/motion.hpp>
 #include <aircombat/breakup.hpp>
+#include <aircombat/scenery.hpp>
 #include <aircombat/instruments.hpp>
 #include <functional>
 #include <optional>
@@ -26,10 +27,12 @@ struct Mission {
     Weather weather=Weather::scattered;
     double fuel=.75, hour=16.5;
     int runway=0, players=1, loadout=0;
+    std::optional<std::array<Weapon,max_stations>> fit;
     std::string opponent="MiG-29A", wingman="F-5E";
     unsigned seed=20;
     bool assist=true;
-    double breakup_kj_kg=2.65;
+    bool measured=false;
+    double wind_north=0.,wind_east=0.,temperature=15.,pressure_msl=1013.25;
 };
 
 struct FlightEvent {
@@ -67,14 +70,16 @@ struct Avionics {
     double last_shot=-100, last_flare=-100, cooling=0;
     Seeker seeker=Seeker::safe;
     std::vector<Contact> contacts;
-    std::array<Station,4> mounts;
+    std::array<Station,max_stations> mounts;
+    static bool accepts(const Airframe&,int station,Weapon);
+    static double weight_of(Weapon);
     Weapon selected_weapon() const;
     const Contact* target() const;
     void cycle_weapon();
     void cycle_track();
     void set_loadout(const Mission&, const Airframe&);
     std::array<double,2> weight() const;
-    std::array<double,4> suspended() const;
+    std::array<double,max_stations> suspended() const;
     void power_down();
 };
 
@@ -112,6 +117,15 @@ struct TaskState {
     double last_ground_speed=0;
 };
 
+struct Immersion {
+    // Fraction of the floodable volume of each connected section.
+    std::array<double,part_count> fill{};
+    std::array<double,max_engines> ingestion{};
+    double displaced=0.,flooded=0.,wet_time=0.,underwater=0.,impact=0.,surface=0.;
+    bool contact=false,ditched=false,bus_wet=false;
+    int first=-1;
+};
+
 struct AircraftSlot {
     int id,team;
     Control control;
@@ -131,13 +145,17 @@ struct AircraftSlot {
     End end=End::flying;
     double canopy=0,canopy_target=0,life=0,ground_time=0,impact_time=0,previous_sink=0;
     double sweep=0;
-    double contact_energy=0;
+    double contact_energy=0.;
+    std::array<double,part_count> contact_work{};
+    std::array<bool,3> tank_torn{};
     double crush_joules=0.,worst_patch=0.;
     Vec impact_site{},impact_normal{},entry_velocity{};
     int impact_part=-1;
     int last_scrape=-100, last_collision=-100;
     bool water_contact=false;
+    Immersion water;
     bool wheels=false;
+    bool nav_lights=true, landing_lights=true, panel_lights=true;
     std::array<double,3> rotation{};
     std::optional<ModePanel> modes;
 
@@ -155,6 +173,8 @@ struct AircraftSlot {
     void enter_wreck(End why);
     void absorb(int part,Vec point,Vec local_normal,double joules);
     void advance_free_body(Terrain&,const Mission&);
+    void interact_water(Motion&,const Floor&,const std::vector<SkinCell>&,double h,bool live);
+    DamageEffects failures() const;
     void command(std::string_view key,double value);
 };
 
@@ -169,6 +189,8 @@ struct Debris {
     unsigned serial=0;
     Vec source_center{};
     double crush=0.;
+    double fuel=0.;
+    double work_capacity=0.;
 };
 
 struct Effector {
@@ -179,6 +201,7 @@ struct Effector {
     double age=0;
     double grace=0;
     bool distracted=false;
+    double motor=0., plume=0.;
 };
 
 struct Decoy {
@@ -228,6 +251,9 @@ public:
     bool terrain_masked(Geo a,Geo b) const;
 private:
     const std::string root_;
+    Scenery scenery_;
+    std::vector<SkinCell> obstacles_;
+    void static_contact(AircraftSlot&);
     void advance_actor(AircraftSlot&);
     void examine_ground(AircraftSlot&, const FlightState& before);
     void update_debris();

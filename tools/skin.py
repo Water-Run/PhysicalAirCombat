@@ -95,6 +95,48 @@ def optimize(index, count):
     return out
 
 
+def part_map(frames,pos):
+    """Orthographic first-hit IDs in the same part space as the solver."""
+    faces=[];parts=[]
+    for node,verts,idx,start in frames:
+        piece=node["part"]
+        if not 0<=piece<13 or node["props"].get("inside_part"):continue
+        faces.append(idx+start)
+        parts.append(np.full(len(idx),piece+1,np.uint8))
+    if not faces:return None
+    triangles=np.ascontiguousarray(np.concatenate(faces),dtype=np.int32)
+    part=np.concatenate(parts)
+    scene=EmbreeScene()
+    handle=TriangleMesh(scene,np.ascontiguousarray(pos),triangles)
+    assert handle is not None
+    surface=pos[triangles]
+    normal=unit(np.cross(surface[:,1]-surface[:,0],surface[:,2]-surface[:,0]))
+    lo=surface.min(axis=(0,1));hi=surface.max(axis=(0,1))
+    scale=(hi[2]-lo[2])/502.
+    rows=[]
+    for top in [True,False]:
+        axis=0 if top else 1
+        h=int(np.ceil((hi[axis]-lo[axis])/scale))+10
+        j,i=np.mgrid[:h,:512]
+        rays=np.empty((i.size,3),np.float32)
+        rays[:,2]=(i.ravel()-255.5)*scale+(hi[2]+lo[2])*.5
+        rays[:,axis]=(j.ravel()-(h-1)*.5)*scale*(-1 if not top else 1)+(hi[axis]+lo[axis])*.5
+        rays[:,1-axis]=hi[1]+10 if top else lo[0]-10
+        dirs=np.zeros_like(rays)
+        dirs[:,1-axis]=-1 if top else 1
+        hit=scene.run(rays,dirs,query="INTERSECT")
+        assert np.all(hit<len(part))
+        visible=hit>=0
+        data=np.zeros((h,512,2),np.uint8)
+        layer=data.reshape(-1,2)
+        layer[visible,0]=part[hit[visible]]
+        layer[visible,1]=np.rint(165+89*np.abs(normal[hit[visible],1-axis])).astype(np.uint8)
+        edge=np.diff(data[:,:,0],axis=1,prepend=0)!=0
+        edge|=np.diff(data[:,:,0],axis=0,prepend=0)!=0
+        data[edge,1]=87
+        rows.append(data)
+    return rows
+
 def bake(key, rays):
     mark=perf_counter()
     meta = json.loads((BAKE/f"{key}.json").read_text(encoding='utf-8'))
@@ -108,6 +150,9 @@ def bake(key, rays):
             start=out.tell()
             out.write(block.tobytes())
             return [start,block.nbytes]
+        if not pit and not key.startswith("store-"):
+            shapes=part_map(frames,p)
+            if shapes:meta["profiles"]=[[len(block),*emit(block,"u1")] for block in shapes]
         for node,verts,idx,start in frames:
             # Godot front faces are clockwise. Three uses CCW.
             idx=optimize(idx[:,[0,2,1]], len(verts))
@@ -137,7 +182,7 @@ def bake(key, rays):
 if __name__=="__main__":
     cli=argparse.ArgumentParser()
     cli.add_argument("--rays",type=int,default=56)
-    cli.add_argument("keys",nargs="*",default=["F-20","F-20.pit","MiG-29A","MiG-29A.pit","F-5E"])
+    cli.add_argument("keys",nargs="*",default=["F-20","F-20.pit","MiG-29A","MiG-29A.pit","F-5E", *("store-"+str(i) for i in range(2,10))])
     args=cli.parse_args()
     for k in args.keys:
         bake(k,args.rays)

@@ -5,10 +5,10 @@
   "lat": 26.057,
   "width": 32000,
   "height": 24000,
-  "boxes": 339642,
+  "boxes": 158340,
   "spans": 50354,
   "buildings": 8681,
-  "infill": 256951
+  "infill": 75649
  },
  {
   "key": "yongtai",
@@ -17,10 +17,10 @@
   "lon": 118.93057,
   "width": 12000,
   "height": 12000,
-  "boxes": 50852,
+  "boxes": 2811,
   "spans": 1220,
   "buildings": 30,
-  "infill": 49124
+  "infill": 1083
  },
  {
   "key": "minqing",
@@ -29,10 +29,10 @@
   "lon": 118.85759,
   "width": 12000,
   "height": 12000,
-  "boxes": 56736,
+  "boxes": 2307,
   "spans": 855,
   "buildings": 61,
-  "infill": 55512
+  "infill": 1083
  },
  {
   "key": "minhou",
@@ -41,10 +41,10 @@
   "lon": 119.13786,
   "width": 14400,
   "height": 12000,
-  "boxes": 50625,
+  "boxes": 5460,
   "spans": 1581,
   "buildings": 40,
-  "infill": 48208
+  "infill": 3043
  },
  {
   "key": "fuqing",
@@ -53,10 +53,10 @@
   "lon": 119.37954,
   "width": 18000,
   "height": 14400,
-  "boxes": 148950,
+  "boxes": 43940,
   "spans": 5705,
   "buildings": 15646,
-  "infill": 125131
+  "infill": 20121
  },
  {
   "key": "changle",
@@ -65,10 +65,10 @@
   "lon": 119.51856,
   "width": 12800,
   "height": 12400,
-  "boxes": 65192,
+  "boxes": 17535,
   "spans": 4387,
   "buildings": 232,
-  "infill": 58503
+  "infill": 10846
  },
  {
   "key": "lianjiang",
@@ -77,10 +77,10 @@
   "lon": 119.5349,
   "width": 12400,
   "height": 12000,
-  "boxes": 75464,
+  "boxes": 12664,
   "spans": 2969,
   "buildings": 2374,
-  "infill": 68779
+  "infill": 5979
  },
  {
   "key": "luoyuan",
@@ -89,10 +89,10 @@
   "lon": 119.54482,
   "width": 14800,
   "height": 12000,
-  "boxes": 66378,
+  "boxes": 6832,
   "spans": 1650,
   "buildings": 26,
-  "infill": 63942
+  "infill": 4396
  },
  {
   "key": "langqi",
@@ -101,10 +101,10 @@
   "lon": 119.57321,
   "width": 12000,
   "height": 12000,
-  "boxes": 78099,
+  "boxes": 11448,
   "spans": 4582,
   "buildings": 74,
-  "infill": 71005
+  "infill": 4354
  },
  {
   "key": "jinfeng",
@@ -113,10 +113,10 @@
   "lon": 119.62761,
   "width": 12800,
   "height": 14800,
-  "boxes": 68625,
+  "boxes": 14680,
   "spans": 899,
   "buildings": 42,
-  "infill": 67320
+  "infill": 13375
  },
  {
   "key": "qingkou",
@@ -125,10 +125,10 @@
   "lon": 119.37396,
   "width": 12800,
   "height": 12000,
-  "boxes": 81359,
+  "boxes": 15679,
   "spans": 3797,
   "buildings": 12,
-  "infill": 75726
+  "infill": 10046
  },
  {
   "key": "pingtan",
@@ -137,10 +137,10 @@
   "lon": 119.7864,
   "width": 14400,
   "height": 13200,
-  "boxes": 82784,
+  "boxes": 11722,
   "spans": 1944,
   "buildings": 182,
-  "infill": 79816
+  "infill": 8754
  },
  {
   "key": "jiangyin",
@@ -149,10 +149,10 @@
   "lon": 119.31551,
   "width": 12000,
   "height": 12000,
-  "boxes": 39337,
+  "boxes": 9096,
   "spans": 1143,
   "buildings": 42,
-  "infill": 37482
+  "infill": 7241
  },
  {
   "key": "fz0601",
@@ -160,10 +160,10 @@
   "lat": 25.255,
   "width": 20152,
   "height": 18840,
-  "boxes": 10319,
+  "boxes": 0,
   "spans": 0,
   "buildings": 0,
-  "infill": 10319
+  "infill": 0
  },
  {
   "key": "fz0701",
@@ -171,10 +171,10 @@
   "lat": 25.255,
   "width": 20152,
   "height": 18840,
-  "boxes": 12738,
+  "boxes": 98,
   "spans": 0,
   "buildings": 4,
-  "infill": 12734
+  "infill": 94
  },
  {
   "key": "fz0402",
@@ -182,10 +182,10 @@
   "lat": 25.425,
   "width": 20128,
   "height": 18840,
-  "boxes": 8698,
+  "boxes": 1130,
   "spans": 60,
   "buildings": 310,
-  "infill": 8310
+  "infill": 742
  },
  {
   "key": "fz0502",
@@ -193,10 +193,10 @@
   "lat": 25.425,
   "width": 20128,
   "height": 18840,
-  "boxes": 13038,
+  "boxes": 921,
   "spans": 0,
   "buildings": 226,
-  "infill": 12812
+  "infill": 695
  },
  {
   "key": "fz0602",
@@ -204,10 +204,10 @@
   "lat": 25.425,
   "width": 20128,
   "height": 18840,
-  "boxes": 181869,
+  "boxes": 11145,
   "spans": 922,
   "buildings": 10,
-  "infill": 180505
+  "infill": 9781
  },
  {
   "key": "fz0702",
@@ -215,10 +215,10 @@
   "lat": 25.425,
   "width": 20128,
   "height": 18840,
-  "boxes": 72031,
+  "boxes": 3645,
   "spans": 1632,
   "buildings": 40,
-  "infill": 69621
+  "infill": 1235
  },
  {
   "key": "fz0802",
@@ -226,10 +226,10 @@
   "lat": 25.425,
   "width": 20128,
   "height": 18840,
-  "boxes": 3310,
+  "boxes": 2,
   "spans": 0,
   "buildings": 2,
-  "infill": 3308
+  "infill": 0
  },
  {
   "key": "fz0403",
@@ -237,10 +237,10 @@
   "lat": 25.595,
   "width": 20096,
   "height": 18840,
-  "boxes": 31512,
+  "boxes": 139,
   "spans": 16,
   "buildings": 47,
-  "infill": 31449
+  "infill": 76
  },
  {
   "key": "fz0503",
@@ -248,10 +248,10 @@
   "lat": 25.595,
   "width": 20096,
   "height": 18840,
-  "boxes": 182538,
+  "boxes": 22517,
   "spans": 3492,
   "buildings": 136,
-  "infill": 177130
+  "infill": 17109
  },
  {
   "key": "fz0603",
@@ -259,10 +259,10 @@
   "lat": 25.595,
   "width": 20096,
   "height": 18840,
-  "boxes": 131888,
+  "boxes": 12348,
   "spans": 899,
   "buildings": 13,
-  "infill": 130514
+  "infill": 10974
  },
  {
   "key": "fz0703",
@@ -270,10 +270,10 @@
   "lat": 25.595,
   "width": 20096,
   "height": 18840,
-  "boxes": 121152,
+  "boxes": 7089,
   "spans": 2765,
   "buildings": 113,
-  "infill": 116856
+  "infill": 2793
  },
  {
   "key": "fz0803",
@@ -281,10 +281,10 @@
   "lat": 25.595,
   "width": 20096,
   "height": 18840,
-  "boxes": 26086,
+  "boxes": 220,
   "spans": 0,
   "buildings": 5,
-  "infill": 26081
+  "infill": 215
  },
  {
   "key": "fz0004",
@@ -292,10 +292,10 @@
   "lat": 25.765,
   "width": 20064,
   "height": 18840,
-  "boxes": 5915,
+  "boxes": 5,
   "spans": 5,
   "buildings": 0,
-  "infill": 5910
+  "infill": 0
  },
  {
   "key": "fz0104",
@@ -303,10 +303,10 @@
   "lat": 25.765,
   "width": 20064,
   "height": 18840,
-  "boxes": 53605,
+  "boxes": 1953,
   "spans": 1064,
   "buildings": 23,
-  "infill": 51964
+  "infill": 312
  },
  {
   "key": "fz0204",
@@ -314,10 +314,10 @@
   "lat": 25.765,
   "width": 20064,
   "height": 18840,
-  "boxes": 48128,
+  "boxes": 1406,
   "spans": 868,
   "buildings": 22,
-  "infill": 46854
+  "infill": 132
  },
  {
   "key": "fz0304",
@@ -325,10 +325,10 @@
   "lat": 25.765,
   "width": 20064,
   "height": 18840,
-  "boxes": 13669,
+  "boxes": 424,
   "spans": 273,
   "buildings": 7,
-  "infill": 13275
+  "infill": 30
  },
  {
   "key": "fz0404",
@@ -336,10 +336,10 @@
   "lat": 25.765,
   "width": 20064,
   "height": 18840,
-  "boxes": 83619,
+  "boxes": 734,
   "spans": 64,
   "buildings": 37,
-  "infill": 83518
+  "infill": 633
  },
  {
   "key": "fz0504",
@@ -347,10 +347,10 @@
   "lat": 25.765,
   "width": 20064,
   "height": 18840,
-  "boxes": 56527,
+  "boxes": 2133,
   "spans": 271,
   "buildings": 20,
-  "infill": 56138
+  "infill": 1744
  },
  {
   "key": "fz0604",
@@ -358,10 +358,10 @@
   "lat": 25.765,
   "width": 20064,
   "height": 18840,
-  "boxes": 139663,
+  "boxes": 20219,
   "spans": 4851,
   "buildings": 84,
-  "infill": 132894
+  "infill": 13450
  },
  {
   "key": "fz0704",
@@ -369,10 +369,10 @@
   "lat": 25.765,
   "width": 20064,
   "height": 18840,
-  "boxes": 6862,
+  "boxes": 0,
   "spans": 0,
   "buildings": 0,
-  "infill": 6862
+  "infill": 0
  },
  {
   "key": "fz0005",
@@ -391,10 +391,10 @@
   "lat": 25.935,
   "width": 20040,
   "height": 18840,
-  "boxes": 14739,
+  "boxes": 244,
   "spans": 51,
   "buildings": 16,
-  "infill": 14658
+  "infill": 163
  },
  {
   "key": "fz0205",
@@ -402,10 +402,10 @@
   "lat": 25.935,
   "width": 20040,
   "height": 18840,
-  "boxes": 17954,
+  "boxes": 162,
   "spans": 51,
   "buildings": 1,
-  "infill": 17896
+  "infill": 104
  },
  {
   "key": "fz0305",
@@ -413,10 +413,10 @@
   "lat": 25.935,
   "width": 20040,
   "height": 18840,
-  "boxes": 56854,
+  "boxes": 763,
   "spans": 501,
   "buildings": 10,
-  "infill": 56129
+  "infill": 38
  },
  {
   "key": "fz0405",
@@ -424,10 +424,10 @@
   "lat": 25.935,
   "width": 20040,
   "height": 18840,
-  "boxes": 70848,
+  "boxes": 3359,
   "spans": 1496,
   "buildings": 168,
-  "infill": 68450
+  "infill": 961
  },
  {
   "key": "fz0505",
@@ -435,10 +435,10 @@
   "lat": 25.935,
   "width": 20040,
   "height": 18840,
-  "boxes": 24244,
+  "boxes": 1037,
   "spans": 98,
   "buildings": 3,
-  "infill": 24123
+  "infill": 916
  },
  {
   "key": "fz0605",
@@ -446,10 +446,10 @@
   "lat": 25.935,
   "width": 20040,
   "height": 18840,
-  "boxes": 54950,
+  "boxes": 11176,
   "spans": 3396,
   "buildings": 165,
-  "infill": 50115
+  "infill": 6341
  },
  {
   "key": "fz0705",
@@ -457,10 +457,10 @@
   "lat": 25.935,
   "width": 20040,
   "height": 18840,
-  "boxes": 13366,
+  "boxes": 354,
   "spans": 139,
   "buildings": 39,
-  "infill": 13128
+  "infill": 116
  },
  {
   "key": "fz0106",
@@ -468,10 +468,10 @@
   "lat": 26.105,
   "width": 20008,
   "height": 18840,
-  "boxes": 5047,
+  "boxes": 50,
   "spans": 0,
   "buildings": 0,
-  "infill": 5047
+  "infill": 50
  },
  {
   "key": "fz0206",
@@ -479,10 +479,10 @@
   "lat": 26.105,
   "width": 20008,
   "height": 18840,
-  "boxes": 115289,
+  "boxes": 4362,
   "spans": 611,
   "buildings": 8,
-  "infill": 114540
+  "infill": 3613
  },
  {
   "key": "fz0306",
@@ -490,10 +490,10 @@
   "lat": 26.105,
   "width": 20008,
   "height": 18840,
-  "boxes": 48777,
+  "boxes": 847,
   "spans": 151,
   "buildings": 54,
-  "infill": 48550
+  "infill": 620
  },
  {
   "key": "fz0406",
@@ -501,10 +501,10 @@
   "lat": 26.105,
   "width": 20008,
   "height": 18840,
-  "boxes": 19896,
+  "boxes": 106,
   "spans": 71,
   "buildings": 12,
-  "infill": 19797
+  "infill": 7
  },
  {
   "key": "fz0506",
@@ -512,10 +512,10 @@
   "lat": 26.105,
   "width": 20008,
   "height": 18840,
-  "boxes": 4499,
+  "boxes": 90,
   "spans": 0,
   "buildings": 2,
-  "infill": 4497
+  "infill": 88
  },
  {
   "key": "fz0606",
@@ -523,10 +523,10 @@
   "lat": 26.105,
   "width": 20008,
   "height": 18840,
-  "boxes": 54747,
+  "boxes": 5812,
   "spans": 2430,
   "buildings": 37,
-  "infill": 50926
+  "infill": 1991
  },
  {
   "key": "fz0706",
@@ -534,10 +534,10 @@
   "lat": 26.105,
   "width": 20008,
   "height": 18840,
-  "boxes": 12827,
+  "boxes": 0,
   "spans": 0,
   "buildings": 0,
-  "infill": 12827
+  "infill": 0
  },
  {
   "key": "fz0107",
@@ -545,10 +545,10 @@
   "lat": 26.275,
   "width": 19984,
   "height": 18840,
-  "boxes": 156,
+  "boxes": 98,
   "spans": 72,
   "buildings": 0,
-  "infill": 58
+  "infill": 0
  },
  {
   "key": "fz0207",
@@ -556,10 +556,10 @@
   "lat": 26.275,
   "width": 19984,
   "height": 18840,
-  "boxes": 41199,
+  "boxes": 319,
   "spans": 213,
   "buildings": 2,
-  "infill": 40892
+  "infill": 12
  },
  {
   "key": "fz0307",
@@ -567,10 +567,10 @@
   "lat": 26.275,
   "width": 19984,
   "height": 18840,
-  "boxes": 66863,
+  "boxes": 1699,
   "spans": 1089,
   "buildings": 31,
-  "infill": 65277
+  "infill": 113
  },
  {
   "key": "fz0407",
@@ -578,10 +578,10 @@
   "lat": 26.275,
   "width": 19984,
   "height": 18840,
-  "boxes": 42154,
+  "boxes": 1132,
   "spans": 476,
   "buildings": 28,
-  "infill": 41438
+  "infill": 416
  },
  {
   "key": "fz0507",
@@ -589,10 +589,10 @@
   "lat": 26.275,
   "width": 19984,
   "height": 18840,
-  "boxes": 91579,
+  "boxes": 3089,
   "spans": 1558,
   "buildings": 27,
-  "infill": 89364
+  "infill": 874
  },
  {
   "key": "fz0607",
@@ -600,10 +600,10 @@
   "lat": 26.275,
   "width": 19984,
   "height": 18840,
-  "boxes": 115930,
+  "boxes": 7156,
   "spans": 2758,
   "buildings": 41,
-  "infill": 111811
+  "infill": 3037
  },
  {
   "key": "fz0707",
@@ -611,10 +611,10 @@
   "lat": 26.275,
   "width": 19984,
   "height": 18840,
-  "boxes": 91469,
+  "boxes": 2657,
   "spans": 400,
   "buildings": 72,
-  "infill": 90855
+  "infill": 2043
  },
  {
   "key": "fz0807",
@@ -622,10 +622,10 @@
   "lat": 26.275,
   "width": 19984,
   "height": 18840,
-  "boxes": 25774,
+  "boxes": 256,
   "spans": 60,
   "buildings": 4,
-  "infill": 25688
+  "infill": 170
  },
  {
   "key": "fz0208",
@@ -633,10 +633,10 @@
   "lat": 26.445,
   "width": 19952,
   "height": 18840,
-  "boxes": 17779,
+  "boxes": 34,
   "spans": 23,
   "buildings": 1,
-  "infill": 17753
+  "infill": 8
  },
  {
   "key": "fz0308",
@@ -644,10 +644,10 @@
   "lat": 26.445,
   "width": 19952,
   "height": 18840,
-  "boxes": 17688,
+  "boxes": 1688,
   "spans": 946,
   "buildings": 1,
-  "infill": 16349
+  "infill": 349
  },
  {
   "key": "fz0408",
@@ -655,10 +655,10 @@
   "lat": 26.445,
   "width": 19952,
   "height": 18840,
-  "boxes": 19402,
+  "boxes": 120,
   "spans": 35,
   "buildings": 41,
-  "infill": 19324
+  "infill": 42
  },
  {
   "key": "fz0508",
@@ -666,10 +666,10 @@
   "lat": 26.445,
   "width": 19952,
   "height": 18840,
-  "boxes": 68436,
+  "boxes": 473,
   "spans": 79,
   "buildings": 111,
-  "infill": 68244
+  "infill": 281
  },
  {
   "key": "fz0608",
@@ -677,10 +677,10 @@
   "lat": 26.445,
   "width": 19952,
   "height": 18840,
-  "boxes": 64480,
+  "boxes": 2554,
   "spans": 931,
   "buildings": 6,
-  "infill": 63043
+  "infill": 1117
  },
  {
   "key": "fz0708",
@@ -688,10 +688,10 @@
   "lat": 26.445,
   "width": 19952,
   "height": 18840,
-  "boxes": 114393,
+  "boxes": 2181,
   "spans": 262,
   "buildings": 52,
-  "infill": 113971
+  "infill": 1759
  },
  {
   "key": "fz0808",
@@ -699,10 +699,10 @@
   "lat": 26.445,
   "width": 19952,
   "height": 18840,
-  "boxes": 22534,
+  "boxes": 126,
   "spans": 0,
   "buildings": 10,
-  "infill": 22524
+  "infill": 116
  },
  {
   "key": "fz0908",
@@ -710,10 +710,10 @@
   "lat": 26.445,
   "width": 19952,
   "height": 18840,
-  "boxes": 315,
+  "boxes": 0,
   "spans": 0,
   "buildings": 0,
-  "infill": 315
+  "infill": 0
  },
  {
   "key": "fz0309",
@@ -721,10 +721,10 @@
   "lat": 26.615,
   "width": 19920,
   "height": 18840,
-  "boxes": 72,
+  "boxes": 1,
   "spans": 1,
   "buildings": 0,
-  "infill": 71
+  "infill": 0
  },
  {
   "key": "fz0409",
@@ -732,10 +732,10 @@
   "lat": 26.615,
   "width": 19920,
   "height": 18840,
-  "boxes": 1781,
+  "boxes": 7,
   "spans": 7,
   "buildings": 0,
-  "infill": 1774
+  "infill": 0
  },
  {
   "key": "fz0509",
@@ -743,10 +743,10 @@
   "lat": 26.615,
   "width": 19920,
   "height": 18840,
-  "boxes": 9328,
+  "boxes": 83,
   "spans": 13,
   "buildings": 9,
-  "infill": 9306
+  "infill": 61
  },
  {
   "key": "fz0609",
@@ -754,10 +754,10 @@
   "lat": 26.615,
   "width": 19920,
   "height": 18840,
-  "boxes": 5103,
+  "boxes": 37,
   "spans": 0,
   "buildings": 3,
-  "infill": 5100
+  "infill": 34
  },
  {
   "key": "fz0709",
@@ -765,9 +765,9 @@
   "lat": 26.615,
   "width": 19920,
   "height": 18840,
-  "boxes": 15941,
+  "boxes": 235,
   "spans": 66,
   "buildings": 1,
-  "infill": 15846
+  "infill": 140
  }
 ]

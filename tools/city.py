@@ -315,7 +315,7 @@ class District:
                 self.block(x,z,y,w,n*3.12+1.4,d,bearing,kind-1,rng.random(),1)
                 self.stats["infill"]+=1
         print(self.stats,flush=True)
-    def write(self):
+    def write(self, settlements=None):
         records=np.asarray(self.boxes,dtype="<f4").reshape(-1,10)
         assert records.shape[1]==10 and np.all(np.isfinite(records))
         (OUTPUT/(KEY+".blocks")).write_bytes(struct.pack("<4sI4d",b"BL01",len(records),LON,LAT,EAST,NORTH)+records.tobytes())
@@ -334,6 +334,7 @@ class District:
                 out.write(z)
         report={"extract":SOURCE.name,"origin":[LAT,LON],"scale":[EAST,NORTH],"cell_m":CELL,
                 "width_m":WIDTH,"height_m":HEIGHT,"patch_m":PATCH,"stats":dict(self.stats)}
+        if settlements is not None:report["settlements"]=settlements
         (OUTPUT/(KEY+".json")).write_text(json.dumps(report,indent=2)+"\n",encoding="utf8")
 
 

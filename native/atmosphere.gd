@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node3D
 
+const EPHEMERIS=preload("res://ephemeris.gd")
+var date:=EPHEMERIS.today()
+var moonlight:=0.
+var phase:=0.
+var sun_direction:=Vector3.UP
+var moon_direction:=Vector3.UP
 const SKY=preload("res://shaders/skydome.gdshader")
 const CLOUDS=preload("res://shaders/clouds.gdshader")
 const GEO=preload("res://geo.gd")
@@ -33,6 +39,12 @@ var flow:=Vector2.ZERO
 var envelope:=0.
 var clouds_enabled:=true
 var ceiling:=1.
+var adaptive:=true
+var pressure_frames:=0
+var frame_ms:=17.
+var changed_at:=0
+var budget:=0
+var shift_wind:=Vector2.ZERO
 var max_range:=65536.
 var world_size:=Vector2i.ZERO
 
@@ -149,10 +161,17 @@ func setup(config:Dictionary) -> void:
     base_height=[7020.,3280.,1150.,626.][preset]
     top_height=[7830.,4860.,2600.,3350.][preset]
     weather_cover=[0.,.462,.935,1.][preset]
+    if config.has("cover") and preset>0:
+        weather_cover=clampf(config.cover,[0.,.17,.77,.85][preset],1.)
+    date=int(config.get("day",EPHEMERIS.today()))
     hour=float(config.get("hour",16.5))
     cloud.set_shader_parameter("cloud_floor",base_height)
     cloud.set_shader_parameter("cloud_top",top_height)
     wave=[.4,.968,1.31,1.68][preset]
+    var breeze:float=[0.,1.14,3.28,7.51][preset]
+    shift_wind=Vector2(-.671*breeze,-.741*breeze)
+    if config.has("wind_east"):
+        shift_wind=Vector2(-float(config.wind_east),float(config.wind_north))
     shell.visible=preset!=0 and clouds_enabled
     prev={}
     last_reflection=-99.
@@ -160,32 +179,39 @@ func setup(config:Dictionary) -> void:
 func sync(geo:GEO,time:float) -> void:
     frame_id+=1
     current_hour=fposmod(hour+time/3600.,24.)
-    var angle:=deg_to_rad((current_hour-12.)*15.+geo.lon-120.)
-    var latitude:=deg_to_rad(geo.lat)
-    var declination:=deg_to_rad(12.)
-    var sy:=sin(latitude)*sin(declination)+cos(latitude)*cos(declination)*cos(angle)
-    var x:=-cos(declination)*sin(angle)
-    var z:=sin(latitude)*cos(declination)*cos(angle)-cos(latitude)*sin(declination)
-    var sun_dir:=Vector3(x,sy,z).normalized()
+    var positions:=EPHEMERIS.solve(date,hour+time/3600.,geo.lat,geo.lon)
+    var sun_dir:Vector3=positions.sun
+    var sy:=sun_dir.y
+    sun_direction=sun_dir
+    phase=positions.lit
+    moon_direction=positions.moon
+    moonlight=positions.glow
     day=smoothstep(-.136,.066,sy)
     dusk=day*(1.-smoothstep(.01,.358,sy))
-    var muted:=smoothstep(.588,1.,weather_cover)
+    var overhead:=1.-smoothstep(base_height,top_height,geo.alt)
+    var muted:=smoothstep(.56,1.,weather_cover)*overhead
     var sun_ink:=Vector3(1.,.948,.883).lerp(Vector3(1.,.392,.143),dusk)
     var horizon:=Vector3(.567,.704,.831).lerp(Vector3(.56,.31,.195),dusk*.804)
     horizon=horizon.lerp(Vector3(.326,.391,.461),muted*.73)
-    horizon=Vector3(.006,.011,.026).lerp(horizon,day)
+    horizon=(Vector3(.003,.005,.012)+Vector3(.013,.021,.037)*moonlight*(1.-.62*muted)).lerp(horizon,day)
     var blue:=Vector3(.054,.183,.41).lerp(Vector3(.083,.125,.21),dusk).lerp(Vector3(.18,.269,.367),muted)
-    blue=Vector3(.001,.003,.011).lerp(blue,day)
-    var sunlight:=sun_dir if sy>.0 else -sun_dir
-    sun.basis=Basis.looking_at(-sunlight,Vector3.UP)
+    blue=(Vector3(.0008,.0018,.005)+Vector3(.003,.006,.017)*moonlight).lerp(blue,day)
+    var sunlight:=sun_dir if sy>0. else moon_direction
+    var direction:=sunlight if sunlight.y>0. else Vector3(sunlight.x,.01,sunlight.z).normalized()
+    sun.basis=Basis.looking_at(-direction,Vector3.UP if absf(direction.y)<.99999 else Vector3.RIGHT)
     sun.light_color=Color(sun_ink.x,sun_ink.y,sun_ink.z).linear_to_srgb() if sy>0. else Color("90b7ff")
-    sun.light_energy=(1.582*smoothstep(-.02,.152,sy)*(1.-.81*muted)) if sy>0. else .028
-    var wind_uv:=geo.phase(65536.)/65536.+time/65536.*Vector2(-6.-preset*1.4,2.85+preset*1.73)
+    sun.light_energy=1.582*smoothstep(0.,.152,sy)*(1.-.81*muted)+.074*moonlight*(1.-.96*muted)*(1.-day)
+    environment.ambient_light_energy=lerpf(.53+.39*moonlight,.947,day)
+    environment.tonemap_exposure=lerpf(1.48,.956,day)
+    var wind_uv:=geo.phase(65536.)/65536.+time/65536.*shift_wind
     # Sky lighting updates at a lower rate. Do not invalidate the environment
     # radiance map for every metre travelled by the aircraft.
     if absf(time-last_reflection)>1.61:
         last_reflection=time
         sky.set_shader_parameter("sun_dir",sun_dir)
+        sky.set_shader_parameter("moon_dir",moon_direction)
+        sky.set_shader_parameter("moon_radius",positions.moon_radius)
+        sky.set_shader_parameter("moonlight",moonlight)
         sky.set_shader_parameter("sun_color",sun_ink)
         sky.set_shader_parameter("zenith",blue)
         sky.set_shader_parameter("horizon",horizon)
@@ -197,14 +223,31 @@ func sync(geo:GEO,time:float) -> void:
     var attenuation:float=[.0000178,.000025,.000054,.000095][preset]
     environment.volumetric_fog_density=attenuation*.59*exp(-maxf(0.,geo.alt)/5400.)
     cloud.set_shader_parameter("altitude",geo.alt)
-    cloud.set_shader_parameter("sunlight",sun_dir)
+    cloud.set_shader_parameter("sunlight",direction)
+    cloud.set_shader_parameter("moonlight",moonlight)
     cloud.set_shader_parameter("sun_color",sun_ink)
     cloud.set_shader_parameter("daylight",day)
     cloud.set_shader_parameter("extinction",attenuation)
     cloud.set_shader_parameter("haze",horizon)
-    if shell.visible and is_visible_in_tree():_integrate(geo,time,sun_dir,wind_uv)
+    if shell.visible and is_visible_in_tree():_integrate(geo,time,direction,wind_uv)
     parameters={"sunlight":sun_dir,"haze":horizon,"cloud_cover":weather_cover,
-        "cloud_floor":base_height,"weather_uv":wind_uv,"night":1.-day,"extinction":attenuation}
+        "cloud_floor":base_height,"cloud_top":top_height,"weather_uv":wind_uv,"night":1.-day,"extinction":attenuation}
+
+func adapt(delta:float)->void:
+    if not adaptive or not shell.visible or delta<.001 or delta>.12:return
+    # Change size only after sustained pressure. Resize both history targets
+    # at a stable resolution, with a long hysteresis on recovery.
+    frame_ms=lerpf(frame_ms,delta*1000.,.048)
+    if frame_id-changed_at<96:return
+    if frame_ms>23.5 and budget<3:
+        pressure_frames=maxi(0,pressure_frames)+1
+    elif frame_ms<15.1 and budget>0:
+        pressure_frames=mini(0,pressure_frames)-1
+    else:pressure_frames=0
+    if pressure_frames>=52 or pressure_frames<=-223:
+        budget+=1 if pressure_frames>0 else -1
+        pressure_frames=0
+        changed_at=frame_id
 
 func _integrate(geo:GEO,t:float,sun_dir:Vector3,uv:Vector2)->void:
     var viewport:=get_viewport()
@@ -214,7 +257,9 @@ func _integrate(geo:GEO,t:float,sun_dir:Vector3,uv:Vector2)->void:
     if minf(pixels.x,pixels.y)<8.:return
     var aspect:=pixels.x/pixels.y
     var detail:float=[.307,.353,.461,.534][fidelity]
-    var width:=clampi(roundi(pixels.x*detail*ceiling),256,[456,640,896,1224][fidelity])
+    var max_width:float=[456.,640.,896.,1224.][fidelity]
+    var factor:float=[1.,.854,.729,.61][budget]
+    var width:=maxi(256,roundi(minf(pixels.x*detail,max_width)*ceiling*factor/8.)*8)
     var dims:=Vector2i(width,roundi(width/aspect))
     if dims!=world_size:
         world_size=dims
@@ -239,6 +284,10 @@ func _integrate(geo:GEO,t:float,sun_dir:Vector3,uv:Vector2)->void:
             solver.set_shader_parameter("old_slope",prev.slope)
             solver.set_shader_parameter("shift",shifted)
     solver.set_shader_parameter("reproject",reuse)
+    solver.set_shader_parameter("interleave",adaptive and reuse and forward.dot(prev.forward)>.996 and slope.distance_to(prev.slope)<.028)
+    solver.set_shader_parameter("parity",float(buf))
+    solver.set_shader_parameter("ray_steps",maxi(17,[19,29,41,57][fidelity]-budget*4))
+    solver.set_shader_parameter("scatter_steps",maxi(2,[2,3,4,5][fidelity]-int(budget>=2)))
     solver.set_shader_parameter("cloud_floor",base_height)
     solver.set_shader_parameter("cloud_top",top_height)
     solver.set_shader_parameter("cloud_cover",weather_cover)

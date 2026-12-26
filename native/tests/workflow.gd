@@ -39,6 +39,28 @@ func run(subject:Node) -> void:
         app.binding_sheet._finish()
         app.home._navigate(6)
         await grab("config")
+        app.home._select_model("MiG-29A")
+        app.home._fit_station(4,4)
+        if not ensure(app.selection.stations==[7,7,5,5,4,4],"paired stores"):return
+        app.home._template(true)
+        app.home._preset(3)
+        ensure(app.bay.frame.own.mounts[0][0]==0,"empty rack")
+        app.home._template(false)
+        ensure(app.bay.frame.own.mounts[4][0]==4,"restore outer store")
+        await grab("stations")
+        app.home._inspection(5)
+        await grab("cutaway")
+        app.home._inspection(0)
+        app.home._preset(0)
+        app.home._navigate(0)
+        app.selection.weather=2
+        app.selection.hour=22.5
+        app.home.plan_changed.emit("weather")
+        ensure(app.preview_air.weather==2 and app.home.time_of_day==22.5,"plan preview")
+        await grab("plan-night",18)
+        app.selection.hour=16.5
+        app.selection.weather=1
+        app.home.plan_changed.emit("hour")
         app.home._navigate(5)
         await grab("scenarios")
         app.home._navigate(2)
@@ -47,6 +69,21 @@ func run(subject:Node) -> void:
         await grab("hangar",20)
         app.home._navigate(3)
         await grab("settings")
+        app.preferences.palette=1
+        app.home.redraw_page()
+        await grab("settings-light")
+        app.preferences.palette=0
+        app.preferences.labels=true
+        app.preferences.edges=true
+        app.preferences.feedback=true
+        app.home._navigate(7)
+        await grab("aids")
+        app.home.label_page=2
+        app.home.redraw_page()
+        await grab("information")
+        app.preferences.labels=false
+        app.preferences.edges=false
+        app.preferences.feedback=false
         app.home._navigate(4)
         await grab("help")
         app.home._navigate(1)
@@ -80,12 +117,57 @@ func run(subject:Node) -> void:
     ensure(not app.hud.strip.visible,"strip leaked across views")
     app._command("shot_next")
     await grab("cinema-next",7)
+    app._command("view_next",2.)
+    var subject_id=app.flight.observer.current
+    ensure(subject_id!="own","entity cycle")
+    app._command("view_prev",2.)
+    ensure(app.flight.observer.current=="own","entity previous")
+    app._command("view_last",2.)
+    ensure(app.flight.observer.current==subject_id,"entity recall")
+    app._command("view_list",1.)
+    await grab("subjects",6)
+    app.flight.observer.close_list()
+    app._command("camera",2.)
+    ensure(app.flight.observer.current=="own","return pilot")
+    app._command("photo")
+    var photo_start=app.flight.observer.anchor.duplicate()
+    app.flight.observer.held[KEY_W]=true
+    await grab("roaming",8)
+    ensure(app.flight.observer.anchor!=photo_start,"photography movement")
+    app._command("photo")
+    for mode in [6,7,8,9,10,11,2]:
+        app._command("camera",mode)
+        await get_tree().process_frame
+        ensure(app.flight.camera.view==mode,"view "+str(mode))
     app._command("map")
     await grab("chart")
     app._command("map")
     app._command("pause")
     var tick=app.frame.tick
     await grab("paused")
+    var plate=app.hud.pause_sheet
+    plate._layer(1)
+    plate.display.zoom_at(.39,plate.display.size*.5)
+    await grab("pause-ortho")
+    plate._choose(2)
+    plate._change(1)
+    await grab("pause-airframe",12)
+    var inspect_tick=app.frame.tick
+    plate.model_view.pick(plate.model_view.size*.5)
+    ensure(plate.model_view.candidates.size()>0,"3D component ray")
+    plate._select_part(7)
+    await grab("pause-engine")
+    plate._change(2)
+    await grab("pause-plots")
+    plate._change(3)
+    await grab("pause-weather")
+    ensure(plate.display.layer_index==4 and is_instance_valid(plate.display.weather_view),"weather chart")
+    ensure(inspect_tick==app.frame.tick,"inspector changed simulation time")
+    plate._choose(0)
+    plate._change(0)
+    plate._quick()
+    await grab("pause-settings")
+    plate._quick()
     ensure(app.frame.tick==tick,"pause advanced simulation")
     app._command("help")
     await grab("pause-help")

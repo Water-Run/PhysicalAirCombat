@@ -14,6 +14,7 @@ var center:Vector2
 var velocity:Vector2
 var aperture:Vector2
 var mig:=false
+var fulcrum:=preload("res://mig_display.gd").new()
 var focal:=510.
 var unit:=1.
 var world:Basis
@@ -181,6 +182,9 @@ func _tracking() -> void:
 
 func _draw() -> void:
     if s.is_empty() or not active:return
+    if s.id=="MiG-29A":
+        fulcrum.draw(self,s,own,aperture*.5,unit,false)
+        return
     _pitch()
     _tape()
     _tracking()

@@ -179,7 +179,7 @@ FragmentSet disintegrate(const Structure& structure,const FlightState& f,double 
     fracture.site=site;fracture.normal=normal;
     fracture.out.origin=motion.pos;fracture.out.work=std::max(0.,work);
     fracture.out.fuel=f.fuel_kg;fracture.out.wet=wet;
-    fracture.severity=std::sqrt(work/(motion.mass*2650.));
+    fracture.severity=std::sqrt(work/std::max(1.,structure.collapse_work()));
     fracture.scale=structure.spec().length_m*.487;
     auto skin=collision_skin(structure,f,gear);
     double volume=0.;
@@ -199,7 +199,7 @@ FragmentSet disintegrate(const Structure& structure,const FlightState& f,double 
     return fracture.release(motion,mass);
 }
 
-FragmentSet splinter(const Motion& body,Vec half,int part,double work,bool wet,unsigned seed) {
+FragmentSet splinter(const Motion& body,Vec half,int part,double work,bool wet,unsigned seed,double fuel) {
     Fracture fracture;
     fracture.random.value=seed;
     fracture.scale=std::max(.28,half.length());
@@ -207,6 +207,7 @@ FragmentSet splinter(const Motion& body,Vec half,int part,double work,bool wet,u
     fracture.site=body.basis.body({0,-half.y,0});
     fracture.normal=body.basis.body({0,1,0});
     fracture.out.origin=body.pos;fracture.out.work=work;fracture.out.wet=wet;
+    fracture.out.fuel=wet?0.:fuel;
     fracture.pitch=std::clamp(std::cbrt(8.*half.x*half.y*half.z/71.),.075,1.6);
     const auto id=part>=0&&part<part_count?part:Keel;
     const Shape box{{},half,id};

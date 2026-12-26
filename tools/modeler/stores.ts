@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Independent visual components. Coordinates are local to the suspension
+// datum, just like a fuselage, with the nose facing -Z. No flight parameters.
+import * as T from "three";
+import {batch,box,bulb,canvas,color,loft,mesh,rod,texture,type Station,type V} from "./geometry";
+
+const body=color(0xdbddda,.46,.24),porcelain=color(0xe9e4d9,.34,.12);
+const pewter=color(0x949a9d,.42,.69),steel=color(0x62696d,.37,.75);
+const alloy=color(0xadb6b7,.43,.69),graphite=color(0x303638,.46,.54);
+const black=color(0x15191d,.47,.25),red=color(0xa23527,.63),amber=color(0xd5a132,.7);
+const sand=color(0x976130,.732),lens=color(0x253834,.19,.66);
+const paint=color(0xb8c2c8,.5,.19),blue=color(0x386c98,.51,.26);
+const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTICE"];
+
+type XY=[number,number];
+
+export function component(id:number) {
+  const p=new T.Group();
+  p.name=ids[id];
+  const r=[0,0,.064,.064,.06,.085,.101,.115,.154,.149][id];
+  const radius=(z:number,w:number):Station=>[z,w,-w,w];
+  const tube=(m:T.Material,a:number,b:number,w=r)=>rod(p,m,[0,0,a],[0,0,b],w,w,32);
+  const shell=(m:T.Material,points:XY[])=>loft(p,m,points.map(a=>radius(...a)),40);
+  function strip(z:number,width=.008,m=pewter,w=r){tube(m,z,z+width,w+.0009);}
+  function seams(at:number[]) {
+    for(const z of at){
+      strip(z,.004,steel);
+      strip(z+.004,.007,alloy);
+      for(let i=0;i<10;i++){
+        const a=i*Math.PI*.2;
+        const X=Math.cos(a),Y=Math.sin(a);
+        rod(p,graphite,[X*r,Y*r,z+.01],[X*(r+.0018),Y*(r+.0018),z+.01],.0025,.0025,5);
+      }
+    }
+  }
+  // A closed, double-bevelled plate with a tapered leading edge. All fins
+  // share the shell's draw batches, including fillets and hinge covers.
+  function cruciform(points:XY[],m:T.Material,clock=.25,t=.006) {
+    const geometry=new T.BufferGeometry(),vertices:number[]=[];
+    for(let i=0;i<4;i++) {
+      const a=(clock+i*.5)*Math.PI,c=Math.cos(a),s=Math.sin(a);
+      const point=([z,h]:XY,w:number):V=>[h*c-w*s,h*s+w*c,z];
+      const center=points.reduce<XY>((q,v)=>[q[0]+v[0]/points.length,q[1]+v[1]/points.length],[0,0]);
+      for(let k=0;k<points.length;k++) {
+        const x=points[k],y=points[(k+1)%points.length];
+        vertices.push(...point(x,0),...point(y,0),...point(center,t),
+                      ...point(y,0),...point(x,0),...point(center,-t));
+      }
+    }
+    geometry.setAttribute("position",new T.Float32BufferAttribute(vertices,3));
+    geometry.computeVertexNormals();
+    geometry.setAttribute("uv",new T.Float32BufferAttribute(new Float32Array(vertices.length*2/3),2));
+    mesh(p,geometry,m);
+  }
+  function exhaust(z:number,w=r) {
+    tube(steel,z-.049,z-.023,w+.001);
+    tube(graphite,z-.023,z,w*.986);
+    tube(black,z,z+.001,w*.76);
+    tube(alloy,z+.001,z+.003,w*.61);
+    tube(black,z+.003,z+.004,w*.57);
+    for(let j=0;j<4;j++){
+      const a=j*Math.PI*.5+Math.PI*.25;
+      box(p,steel,[Math.cos(a)*w*.97,Math.sin(a)*w*.97,z-.044],[.022,.022,.079],.003).rotation.z=a;
+    }
+  }
+  function spine(from:number,to:number,angle:number,size=.17){
+    const q=box(p,alloy,[r*Math.cos(angle),r*Math.sin(angle),(from+to)*.5],[.009,r*size,to-from],.002);
+    q.rotation.z=angle;
+  }
+  function window(z:number,w:number){
+    const v=bulb(p,lens,[0,0,z],[w,w,w*.91],24);
+    v.material=lens;
+    strip(z-.009,.022,alloy,w);
+  }
+  function stencils(z:number,length:number){
+    const c=canvas(1024,512);
+    c.fillStyle=id===2||id===3||id===6?"#b8c2c8":"#dbddda";
+    c.fillRect(0,0,1024,512);
+    for(const o of [121,377]){
+      c.save();c.translate(512,o);if(o>200)c.rotate(Math.PI);
+      c.fillStyle="#545956";c.font="bold 24px monospace";
+      c.fillText(ids[id]+"   019  28",55,6);
+      for(let i=0;i<4;i++)c.fillRect(56,14+i*5,96+((i*17)%41),2);
+      c.fillStyle="#a1332a";c.beginPath();
+      c.moveTo(-386,0);c.lineTo(-300,0);c.lineTo(-333,13);c.lineTo(-300,0);c.lineTo(-333,-13);
+      c.lineWidth=4;c.strokeStyle="#a1332a";c.stroke();
+      c.font="bold 20px monospace";c.fillText(id===5||id===7?"УЧЕБНАЯ":"INERT",-275,8);
+      c.restore();
+    }
+    const material=color(0xffffff,.53,.22);material.map=texture(c);
+    shell(material,[[z,r+.00075],[z+length,r+.00075]]);
+  }
+  if(id===7){
+    shell(porcelain,[[-2.025,.002],[-1.977,.018],[-1.825,.061],[-1.649,.101],[-1.536,.114],[-1.383,r]]);
+    tube(body,-1.383,1.944);
+    strip(-1.39,.021,pewter);
+    strip(-1.368,.007,graphite);
+    // Small nose strakes, the characteristic reverse-taper paddles and
+    // long swept tail planes make three different planforms.
+    cruciform([[-1.28,.112],[-1.102,.193],[-.838,.193],[-.704,.112]],body);
+    cruciform([[-.43,.103],[-.611,.479],[-.306,.485],[-.279,.112]],steel,.25,.012);
+    cruciform([[-.413,.105],[-.562,.453],[-.327,.454],[-.302,.108]],alloy,.25,.014);
+    cruciform([[1.118,.112],[1.444,.382],[1.821,.382],[1.919,.114]],pewter,.25,.012);
+    cruciform([[1.754,.128],[1.747,.367],[1.804,.367],[1.888,.126]],steel,.25,.013);
+    for(let i=0;i<4;i++){
+      const a=(.25+i*.5)*Math.PI;
+      const x=Math.cos(a),y=Math.sin(a);
+      rod(p,steel,[x*.115,y*.115,-.493],[x*.115,y*.115,-.211],.026,.023,10);
+      rod(p,alloy,[x*.115,y*.115,1.25],[x*.115,y*.115,1.877],.015,.02,10);
+    }
+    seams([-1.053,-.638,-.473,-.243,.519,.72,1.179,1.863]);
+    for(const a of [0,Math.PI])spine(-.994,-.527,a,.51);
+    stencils(-.209,.698);exhaust(1.989);
+  }else if(id===4||id===5){
+    const archer=id===5,z=archer?-1.451:-1.043,tail=archer?1.445:1.047;
+    const f=z+.059;
+    window(f,r*.69);
+    shell(pewter,[[f,r*.68],[f+.025,r*.82],[f+.088,r*.968],[f+.145,r]]);
+    tube(body,f+.141,tail-.044);
+    strip(f+.093,.019,steel,r*.98);
+    if(archer){
+      for(let j=0;j<4;j++){
+        const a=j*Math.PI*.5;
+        const x=Math.cos(a),y=Math.sin(a);
+        rod(p,steel,[x*r,y*r,f+.188],[x*.136,y*.136,f+.188],.007,.004,8);
+        rod(p,graphite,[x*.136,y*.136,f+.145],[x*.136,y*.136,f+.214],.003,.004,8);
+      }
+      cruciform([[-1.214,.083],[-1.158,.148],[-.981,.148],[-.995,.083]],body);
+      cruciform([[-.953,.082],[-.80,.19],[-.784,.19],[-.708,.082]],body);
+      cruciform([[.737,.082],[.920,.254],[1.302,.254],[1.326,.082]],body,.25,.009);
+      cruciform([[1.218,.090],[1.207,.246],[1.222,.246],[1.233,.090]],pewter,.25,.01);
+      for(const a of [0,Math.PI]){spine(-1.083,-.651,a,.17);spine(.466,1.23,a);}
+      seams([-1.115,-.696,-.507,.291,.361,.61,1.324]);
+      stencils(-.478,.735);
+    }else{
+      cruciform([[-.841,.058],[-.812,.11],[-.737,.11],[-.679,.058]],body);
+      cruciform([[-.694,.055],[-.533,.156],[-.515,.156],[-.462,.055]],alloy);
+      cruciform([[.414,.059],[.64,.193],[.956,.193],[.964,.059]],body);
+      cruciform([[.819,.154],[.849,.20],[.96,.20],[.955,.143]],graphite);
+      seams([-.822,-.448,.233,.834]);stencils(-.416,.57);
+    }
+    exhaust(tail);
+  }else if(id===2||id===3){
+    window(-1.388,.034);
+    shell(graphite,[[-1.385,.035],[-1.341,.049],[-1.287,r],[-.842,r]]);
+    tube(paint,-.843,1.389);
+    cruciform([[-1.222,.061],[-1.067,.102],[-.994,.178],[-.951,.178],[-.894,.061]],steel);
+    cruciform([[.762,.062],[1.062,.315],[1.367,.315],[1.385,.062]],paint,.25,.009);
+    cruciform([[1.26,.249],[1.279,.319],[1.37,.319],[1.376,.225]],steel,.25,.01);
+    for(let j=0;j<4;j++){
+      const a=(.25+j*.5)*Math.PI;
+      rod(p,alloy,[.29*Math.cos(a),.29*Math.sin(a),1.286],[.29*Math.cos(a),.29*Math.sin(a),1.376],.017,.014,9);
+    }
+    seams([-1.28,-.844,-.31,.491,.743,1.362]);
+    strip(-.712,.047,id===3?amber:blue);strip(.044,.039,sand);
+    spine(-.606,.985,-Math.PI*.49);
+    stencils(.097,.376);exhaust(1.432);
+  }else if(id===6){
+    shell(porcelain,[[-1.838,.001],[-1.724,.04],[-1.564,.081],[-1.422,r],[-1.305,r]]);
+    tube(paint,-1.305,1.785);
+    cruciform([[-.598,.098],[-.208,.503],[.043,.503],[.155,.098]],paint,.25,.014);
+    cruciform([[1.024,.098],[1.452,.406],[1.707,.406],[1.739,.098]],paint,.25,.012);
+    strip(-1.095,.052,amber);strip(.568,.051,sand);
+    seams([-1.302,-.707,-.483,.323,1.129,1.672]);
+    spine(-.808,1.248,Math.PI*.5);stencils(-1.036,.302);exhaust(1.83);
+  }else if(id===8){
+    shell(alloy,[[-.989,.132],[-.809,r],[.741,r],[.921,.145]]);
+    tube(graphite,-.988,.924,.132);
+    for(const side of [-1,1])for(const scale of [0,.49,.81]){
+      const count=scale===0?1:scale<.6?6:12;
+      for(let j=0;j<count;j++){
+        const a=j*Math.PI*2/count;
+        const x=scale*r*Math.cos(a),y=scale*r*Math.sin(a),z=side===1?.926:-.99;
+        rod(p,alloy,[x,y,z],[x,y,z+.008*side],.019,.019,10);
+        rod(p,black,[x,y,z+.008*side],[x,y,z+.009*side],.016,.016,10);
+      }
+    }
+    seams([-.79,-.522,.55,.716]);strip(.323,.024,red);
+  }else{
+    shell(blue,[[-1.002,.002],[-.967,.044],[-.88,.101],[-.732,r],[.304,r],[.789,.065],[1.053,.024]]);
+    cruciform([[.231,.143],[.724,.257],[1.028,.257],[1.043,.024]],blue,.25,.012);
+    strip(-.665,.057,porcelain);strip(.03,.023,porcelain);
+    tube(steel,1.01,1.061,.031);
+  }
+  batch(p);
+  return p;
+}

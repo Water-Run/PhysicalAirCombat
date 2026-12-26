@@ -20,6 +20,13 @@
     "max_joint_error_mm": 0.0,
     "max_open_error_mm": 0.0,
     "bridge_runs": 51,
-    "infill": 9306
+    "infill": 61
+  },
+  "settlements": {
+    "model": "settlement-2",
+    "urban": 0,
+    "suburbs": 54,
+    "rural": 2,
+    "hills": 5
   }
 }

@@ -2,6 +2,7 @@
 #include <aircombat/structure.hpp>
 #include <algorithm>
 #include <cmath>
+#include <stdexcept>
 
 namespace aircombat {
 namespace {
@@ -174,7 +175,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double aileron_stop=.391;
     const double rudder_stop=.417;
     const bool slats=spec_.id!="F-15C" && spec_.id!="F-5E";
-    const double leading=slats?std::max(a.flaps,smooth(spec_.critical_aoa_deg*.35,
+    const double leading=slats?std::max(a.flaps,smooth(275.,1300.,q)*smooth(spec_.critical_aoa_deg*.35,
                 spec_.critical_aoa_deg*.79,base)*(1.-smooth(.89,1.21,f.mach))):0.;
     const double alpha=base*radians,beta=f.beta_deg*radians;
     const Vec air{tas*std::sin(beta),-tas*std::sin(alpha)*std::cos(beta),
@@ -203,6 +204,13 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             if(j>=split)outer+=ribs/ring_count;
         }
         const double root=parts_[RootL+side].integrity();
+        double leading_support=0.;
+        for(int i=0;i<section_count;++i){
+            double& aft_support=i<split?inner:outer;
+            aft_support-=wing.trailing_loss[i]/split;
+            leading_support+=(1.-wing.leading_loss[i])/section_count;
+        }
+        inner=saturate(inner);outer=saturate(outer);
         if(parts_[WingL+side].detached)outer=0.;
         const double mass=spec_.dry_mass;
         // Equivalent area, chord and mass moment of each moving surface.
@@ -219,7 +227,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         };
         drive(wing.aileron,port*a.roll,aileron_stop,1.84,outer,.028,.177,supply,.078*alpha);
         drive(wing.flap,a.flaps,flap_stop,.189,inner,.059,.292,supply,.041*alpha);
-        drive(wing.slat,-leading,.246,.184,root,.043,.113,supply,-.069*alpha);
+        drive(wing.slat,-leading,.246,.184,root*leading_support,.043,.113,supply,-.069*alpha);
         const int fin=spec_.twin_fin?FinL+side:FinL;
         const double differential=spec_.twin_fin?.207:0.;
         drive(wing.elevator,-a.pitch+port*differential*a.roll,elevator_stop,1.57,
@@ -279,8 +287,8 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
                 +sign*std::sin(static_dihedral)*f.beta_deg;
             const double incidence=base+std::clamp(local_angle-reference,-25.,25.);
             const double loss=1.-.5*(lo.skin+hi.skin);
-            const double surviving=part.detached?0.:std::clamp(1.-1.12*loss,0.,1.);
-            const double stall=spec_.critical_aoa_deg-6.7*loss-eta*eta*1.43-
+            const double surviving=part.detached?0.:std::clamp(1.-1.12*loss,0.,1.)*(1.-wing.area_loss[k]);
+            const double stall=spec_.critical_aoa_deg-6.7*loss-eta*eta*1.43-7.4*wing.leading_loss[k]-
                                wing.slat.angle*6.34;
             const double separation=smooth(stall-5.,stall+6.,std::abs(local_angle));
             const double attached=1.-separation;
@@ -325,7 +333,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             wing.normal+=local_lift;wing.drag+=strip.drag;wing.moment+=strip.moment;
             if(outboard){
                 const double ratio_arm=strip.area*strip.span/outer_arm;
-                wing.control+=ratio_arm*scale*(.72+.28*strip.attached)*projection;
+                wing.control+=ratio_arm*scale*(.72+.28*strip.attached)*projection*(1.-wing.trailing_loss[k]);
             }
         }
         live_roll+=.5*wing.control;
@@ -345,5 +353,139 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     aero.drag+=.014*(1.-projection)*std::max(.2,1.-f.mach*.63);
     aero_sampled_=true;
     last_sweep_=sweep;
+}
+
+double Structure::missing(int part)const{
+    const double lost=removed_.at(part);
+    return lost/std::max(.001,parts_[part].mass+lost);
+}
+
+std::vector<SkinLoss> Structure::take_skin(){
+    std::vector<SkinLoss> result;
+    result.swap(skin_loss_);
+    return result;
+}
+
+void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,int interval,int panel){
+    if(!(work>=0.) || !std::isfinite(work))throw std::invalid_argument("Invalid contact work");
+    if(part<RootL || part>WingR || work<12. || parts_.at(part).detached){
+        strike(part,point,impulse,radius);
+        return;
+    }
+    auto& module=parts_[part];
+    const auto& plan=spec_.plan;
+    const int side=(part-RootL)%2;
+    auto& wing=lifting_[side];
+    const int u0=part<WingL?0:split,u1=u0+split;
+    const double span=span_at(plan,u1)-span_at(plan,u0);
+    const double depth=plan.mean_chord;
+    const double cut=std::clamp(radius,.08,1.32*depth);
+    const double r2=cut*cut;
+    const double initial_mass=module.mass+removed_[part];
+    double volume=0.;
+    for(int j=u0;j<u1;++j){
+        const auto center=plan.at((span_at(plan,j)+span_at(plan,j+1))*.5);
+        volume+=(span_at(plan,j+1)-span_at(plan,j))*center.depth*center.chord();
+    }
+    struct Cell {
+        Vec center,half;
+        double weight,mass,required;
+        int i,j;
+    };
+    std::array<Cell,patch_count/2> candidates{};
+    int count=0;
+    double total=0.;
+    constexpr int across=span_cells/2;
+    for(int i=0;i<across;++i){
+        const int row=i+u0*5;
+        const double x=span_at(plan,u0)+span*(i+.5)/across;
+        const auto rib=plan.at(x);
+        // The swept hit may have been offset by flex and sweep. Use the
+        // contact cell's material interval when available.
+        if(interval>=0 && std::abs(interval-row/5)>1+int(cut*split/span))continue;
+        for(int j=0;j<depth_cells;++j){
+            const double u=(j+.5)/depth_cells;
+            const double hinge=u<.115?.115:plan.hinge;
+            const double deflection=u<.115?wing.slat.angle:u<plan.hinge?0.:
+                                    part<WingL?wing.flap.angle:wing.aileron.angle;
+            const auto center=surface_point(side,rib.point(side,u),hinge,deflection);
+            const auto distance=(center-point).squared();
+            if(distance>r2*6.25 && interval!=row/5)continue;
+            const int index=row*depth_cells+j;
+            if(wing.damage[index]>=1.f)continue;
+            const double material=(j==3 || j==7)?1.87:j<2 || j>=9?.667:1.;
+            const auto half=Vec{span/(2.*across),rib.depth*.5,rib.chord()/(2.*depth_cells)};
+            const double weight=std::exp(-1.78*distance/r2);
+            const double match=panel<0 || (u<.115?0:u<plan.hinge?1:2)==panel?1.:.37;
+            const double kg=.634*initial_mass*8.*half.x*half.y*half.z/volume;
+            // Estimated specific plastic work for the game's shell and webs.
+            const double required=kg*material*section_material(spec_,part).specific_work()*
+                                  std::max(.19,module.integrity())*(1.-.68*module.fire);
+            candidates[count++]={center,half,weight*match,kg,required,row,j};
+            total+=weight*match;
+        }
+    }
+    if(total<1.e-8){strike(part,point,impulse,radius);return;}
+    double removed=0.,spent=0.;
+    Vec centroid{},extent{};
+    double minimum=1.e10,maximum=-1.e10;
+    for(int k=0;k<count;++k){
+        const auto& c=candidates[k];
+        const double power=work*.626*c.weight/total;
+        if(power<.005*c.required)continue;
+        const int address=c.i*depth_cells+c.j;
+        auto& damage=wing.damage[address];
+        const double before=damage;
+        damage=float(saturate(before+power/c.required));
+        spent+=c.required*(damage-before);
+        ++wing.revision;
+        wing.pierced=true;
+        if(damage<1.f)continue;
+        const int segment=c.i/5;
+        wing.area_loss[segment]=saturate(wing.area_loss[segment]+1./(5*depth_cells));
+        if(c.j>=9)wing.trailing_loss[segment]=saturate(wing.trailing_loss[segment]+1./15.);
+        if(c.j<2)wing.leading_loss[segment]=saturate(wing.leading_loss[segment]+.1);
+        removed+=c.mass;centroid+=c.center*c.mass;
+        extent+=c.half*c.mass;
+        minimum=std::min(minimum,c.center.x-c.half.x);
+        maximum=std::max(maximum,c.center.x+c.half.x);
+    }
+    if(removed>.0001){
+        centroid=centroid/removed;
+        extent=extent/removed;
+        extent.x=std::max(extent.x,.5*(maximum-minimum));
+        extent.z=std::max(extent.z,removed*depth*span/(4.*extent.x*initial_mass));
+        removed=std::min(removed,module.mass*.91);
+        removed_[part]+=removed;
+        remass(part,module.mass-removed);
+        skin_loss_.push_back({part,centroid,extent,removed,std::min(work,spent)});
+        for(auto& c:links_){
+            if(c.broken || c.part!=part)continue;
+            const auto u=nodes_[c.a].base,v=nodes_[c.b].base;
+            const auto pos=(u+v)*.5;
+            const auto rib=plan.at(std::abs(pos.x));
+            const int row=std::clamp(int(index_at(plan,std::abs(pos.x))*5),0,span_cells-1);
+            const int column=std::clamp(int(depth_cells*(pos.z-rib.leading)/rib.chord()),0,depth_cells-1);
+            const double harm=wing.damage[row*depth_cells+column];
+            if(harm<.01)continue;
+            c.fatigue=saturate(c.fatigue+harm*.18);
+            if(harm>.99 && (wing.area_loss[row/5]>.64 || (u-v).length()<span*.24))fracture(c);
+        }
+        // A narrow cut is also allowed to sever only the lugs above it.
+        for(int rack=side;rack<max_stations;rack+=2){
+            const int id=Pylon0+rack;
+            if(!parts_[id].active || parts_[id].detached)continue;
+            const Vec center=spec_.stations[rack];
+            const double r=index_at(plan,std::abs(center.x));
+            const int k=std::clamp(int(5.*r),0,span_cells-1);
+            int holes=0;
+            for(int j=0;j<depth_cells;++j)holes+=wing.hole(k,j);
+            if(holes>=8)for(auto& c:links_)if(c.joint && c.part==id)fracture(c);
+        }
+    }
+    // The beam network receives the remaining differential impulse. Energy
+    // already expended crushing a panel is not spent again by the lattice.
+    const double transmitted=std::sqrt(saturate(1.-spent/std::max(.01,work)));
+    strike(part,point,impulse*transmitted,radius);
 }
 } // namespace aircombat

@@ -57,7 +57,7 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     avionics.set_loadout(mission,spec);
     commands.stores_kg=avionics.weight();
     auto carried=avionics.suspended();
-    for(int i=0;i<4;++i)if(carried[i]>0.)structure.station(i,carried[i]);
+    for(int i=0;i<max_stations;++i)if(carried[i]>0.)structure.station(i,carried[i]);
     input.touch.throttle=commands.stick.throttle;
     task.hold_height=flight.altitude_m;
     task.hold_heading=flight.heading_deg;
@@ -95,6 +95,9 @@ void AircraftSlot::command(std::string_view key,double value) {
     else if(key=="yaw_trim")f.rudder_trim=sat(value);
     else if(key=="vent")f.ventilation=on;
     else if(key=="silence")equipment.acknowledge();
+    else if(key=="nav_lights")nav_lights=on;
+    else if(key=="landing_lights")landing_lights=on;
+    else if(key=="panel_lights")panel_lights=on;
     else if(key=="lamp_test")equipment.lamp_test(on);
     else if(key=="assist")f.assist=on;
     else if(key=="split")f.split=sat(value);
@@ -166,14 +169,14 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     }
     canopy=move(canopy,canopy_target,.224);
     if(before.tas_mps>15.)canopy_target=0.;
-    const auto& damage=structure.effects();
+    const auto damage=failures();
     // Device-specific input shaping is distinct from the airframe's
     // stability derivatives, actuators and automatic-pilot control loop.
     auto physical=commands;
     physical.assist=keyboard_help() || control==Control::computer || task.autopilot;
     auto a=systems.update(before,physical,damage);
     a.mounts_kg=avionics.suspended();
-    for(int i=0;i<4;++i) {
+    for(int i=0;i<max_stations;++i) {
         if(structure.part(Pylon0+i).active)structure.station(i,a.mounts_kg[i]);
         a.aero.yaw_bias-=.000009*a.mounts_kg[i]*spec.stations[i].x/spec.span_m;
     }
@@ -187,7 +190,14 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     structure.aerodynamics(before,systems.state(),elastic.state(),a,gust.shear,sweep);
     a.gust_north=gust.north;a.gust_east=gust.east;a.gust_up=gust.up;
     const double elevation=atlas.surface(flight.latitude_deg,flight.longitude_deg);
-    flight=dynamics.step(a,elevation);
+    // JSB's solid tyre surface must not act as a runway on a lake or sea.
+    const bool afloat=before.agl_m<spec.length_m+7. &&
+        (elevation<=0. || atlas.river(before.latitude_deg,before.longitude_deg));
+    flight=dynamics.step(a,afloat?elevation-std::max(80.,spec.length_m*2.):elevation);
+    if(afloat){
+        flight.agl_m=flight.altitude_m-elevation;
+        flight.ground_m=elevation;
+    }
     elastic.step(flight,a,structure.wing_integrity(),gust.shear);
     structure.update(flight,systems.state(),elastic.state());
     equipment.update(flight,systems.state(),structure,commands.gear_down);
@@ -224,6 +234,7 @@ void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
         impact_site=point;impact_normal=normal.normalized();
         worst_patch=joules*path;impact_part=part;
     }
+    if(part>=0 && part<part_count)contact_work[part]+=joules;
     contact_energy+=joules;
     crush_joules+=joules*path;
 }
@@ -260,7 +271,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                 const Vec v=body.velocity;
                 airflow(body,local,area,wind,density,h/8.);
                 Vec transmitted=(body.velocity-v)*body.mass;
-                if(near) {
+                if(near && !floor.water) {
                     const auto contact=strike_floor(body,floor,local,cell.area,cell.depth,h);
                     const double impulse=contact.impulse.length();
                     if(impulse>1.e-7){
@@ -274,6 +285,10 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                 location[id]+=local*magnitude;
                 weights[id]+=magnitude;
             }
+        }
+        if(near && floor.water) {
+            interact_water(body,floor,skin,h,false);
+            grounded|=water.contact;
         }
         body.integrate(h);
     }
@@ -301,7 +316,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.qbar_pa=.5*density*f.tas_mps*f.tas_mps;
     f.mach=f.tas_mps/std::sqrt(401.87*std::max(216.65,288.15-.0065*f.altitude_m));
     f.wow=grounded;f.wheels={};
-    const auto controls=systems.update(f,commands,structure.effects());
+    const auto controls=systems.update(f,commands,failures());
     for(int i=0;i<spec.engine_count;++i) {
         auto& e=f.engines[i];
         const double windmill=structure.part(engine_part(i)).detached?0.:std::min(f.tas_mps*.043,19.);

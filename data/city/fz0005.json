@@ -17,6 +17,10 @@
     "bridge_m": 0,
     "max_joint_error_mm": 0.0,
     "max_open_error_mm": 0.0,
-    "bridge_runs": 26
+    "bridge_runs": 26,
+    "infill": 0
+  },
+  "settlements": {
+    "model": "settlement-2"
   }
 }

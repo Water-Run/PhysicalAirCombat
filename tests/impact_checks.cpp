@@ -46,8 +46,8 @@ void fracture(Terrain& atlas){
         }),"invalid spinning material cell");
     }
 }
-World pair(Terrain& atlas,double lateral,double vertical,double apart,double speed,double threshold,int loadout=3) {
-    Mission m;m.aircraft="F-20";m.loadout=loadout;m.weather=Weather::clear;m.breakup_kj_kg=threshold;
+World pair(Terrain& atlas,double lateral,double vertical,double apart,double speed,int loadout=3) {
+    Mission m;m.aircraft="F-20";m.loadout=loadout;m.weather=Weather::clear;
     World w("data/fdm",atlas,m);
     w.slots.clear();
     const Geo start{26.,119.,3500.};
@@ -64,10 +64,10 @@ World pair(Terrain& atlas,double lateral,double vertical,double apart,double spe
     return w;
 }
 void midair(Terrain& atlas){
-    auto pass=pair(atlas,9.8,0.,23.,178.,2.65);
+    auto pass=pair(atlas,9.8,0.,23.,178.);
     pass.advance(24);
     check(pass.history.size()==1 && pass.at(0).alive()&&pass.at(1).alive(),"near miss generated phantom collision");
-    auto glancing=pair(atlas,7.77,0.,18.,157.,2.65);
+    auto glancing=pair(atlas,7.77,0.,18.,157.);
     glancing.advance(48);
     for(int i=0;i<2;++i){
         auto& p=glancing.at(i);
@@ -78,7 +78,7 @@ void midair(Terrain& atlas){
     }
     check(glancing.at(0).structure.broken_links()+glancing.at(1).structure.broken_links()>0,
           "wingtip collision did not load either truss");
-    auto mounted=pair(atlas,7.77,0.,18.,157.,2.65,0);
+    auto mounted=pair(atlas,7.77,0.,18.,157.,0);
     mounted.advance(48);
     for(auto& p:mounted.slots) {
         std::cout<<"loaded pass "<<p->id<<" part "<<p->impact_part<<" end "<<int(p->end)
@@ -99,7 +99,7 @@ void midair(Terrain& atlas){
             crossed|=hit && hit->id_a==WingR && hit->id_b==Keel;
         }
     check(crossed,"wing-fuselage cell contact missing");
-    auto lethal=pair(atlas,0.,0.,24.,201.,2.65);
+    auto lethal=pair(atlas,0.,0.,24.,201.);
     const auto mass=lethal.at(0).flight.mass_kg;
     lethal.advance(14);
     for(int i=0;i<2;++i){
@@ -115,10 +115,74 @@ void midair(Terrain& atlas){
     lethal.advance(24);
     check(Vec::between(location,lethal.at(0).geo()).length()<1.e-7 && lethal.wreckage.size()==2,
           "anchor moved or a duplicate terminal event fired");
-    auto delayed=pair(atlas,0.,0.,19.,90.,25.);
-    delayed.advance(3);
+    auto delayed=pair(atlas,0.,0.,18.,49.);
+    delayed.advance(4);
     check(delayed.at(0).last_collision>=0 && delayed.at(0).end!=End::shattered,
-          "adjustable fracture threshold ignored");
+          "lower work collision exceeded remaining load path");
+    Structure intact(airframe("MiG-29A"));
+    auto before=intact.collapse_work();
+    intact.hit(RootL,{intact.part(RootL).center,{0.,-1.,0.},1.96});
+    for(int k=0;k<20;++k)intact.update({},{},{});
+    check(intact.collapse_work()<before && intact.collapse_work()>0.,"residual load paths did not affect failure work");
+}
+void water(Terrain& atlas){
+    for(const auto* type:{"F-20","MiG-29A"})for(int profile:{0,1,2}){
+        Mission m;m.aircraft=type;m.loadout=3;m.weather=Weather::clear;
+        World w("data/fdm",atlas,m);
+        w.slots.clear();
+        Start s;s.aircraft=type;s.latitude_deg=24.;s.longitude_deg=120.;
+        s.altitude_m=1.472;s.heading_deg=0.;s.starting_power=.02;
+        s.fuel=profile==0?.38:.78;
+        s.tas_mps=profile==0?67.:profile==1?91.:185.;
+        s.pitch_deg=profile==0?5.:profile==1?3.:-36.;
+        s.climb_mps=profile==0?-1.2:profile==1?-2.:-114.;
+        s.roll_deg=profile==1?18.:0.;
+        w.slots.push_back(std::make_unique<AircraftSlot>(0,0,Control::pilot,"data/fdm",s,m));
+        auto& a=w.at(0);
+        int left=-1,right=-1;
+        for(int i=0;i<480 && a.alive();i++){
+            w.advance(1);
+            if(a.water.ingestion[0]>=1. && left<0)left=i;
+            if(a.water.ingestion[1]>=1. && right<0)right=i;
+        }
+        std::cout<<type<<" water "<<profile<<" intake L/R "<<left<<" "<<right<<" AGL "<<a.flight.agl_m
+                 <<" displaced "<<a.water.displaced<<" wet "<<a.water.wet_time<<'\n';
+        if(profile==2){
+            check(a.end==End::shattered && !w.wreckage.empty() && a.water_contact,"high energy entry survived");
+            continue;
+        }
+        check(a.alive() && a.water.ditched && a.task.landed && a.water_contact,"survivable ditching lost");
+        check(left>=0 && !a.flight.engines[0].running && a.water.flooded>0.,"intake not flooded");
+        check(a.water.displaced>0. && std::abs(a.flight.climb_mps)<1. && a.flight.tas_mps<18.,"unstable displacement");
+        if(profile==1 && m.aircraft=="MiG-29A")
+            check(right>=0 && right<left,"banked entry flooded both engines at once");
+    }
+}
+void scenery(Terrain&){
+    Scenery world("data/fdm",0);
+    const auto& field=runways()[0];
+    std::vector<SkinCell> objects;
+    world.nearby(field.point(field.length_m*.5,220.,26.),6.,objects);
+    check(std::any_of(objects.begin(),objects.end(),[](auto& p){return p.bounds.part==int(SolidKind::tower);}),
+        "tower absent near airport");
+    world.nearby({26.057,119.31,12.},780.,objects);
+    check(std::any_of(objects.begin(),objects.end(),[](auto& p){
+        return p.bounds.part==int(SolidKind::footprint)||p.bounds.part==int(SolidKind::infill);
+    }),"missing urban collision data");
+    std::array<Vec,8> deck;
+    for(int k=0;k<8;k++)deck[k]={(k&1)?6.:-6.,((k&2)?-.64:0.)+((k&4)?1.:0.),(k&4)?16.:-16.};
+    auto bridge=Scenery::bridge(deck,.87);
+    check(bridge.size()==3 && bridge[0].point[2].y==0. && bridge[0].point[6].y==1. &&
+        bridge[1].bounds.center.x<-5.8 && bridge[2].bounds.center.x>5.8,"bridge clearance or barriers");
+    SkinCell probe;
+    for(int k=0;k<8;k++)probe.point[k]=Shape{{},{.15,.15,.15},Keel}.corner(k);
+    probe.fit(Keel);
+    Motion fixed{},moving{};
+    fixed.pos={25.,120.,0.};moving.pos=fixed.pos;
+    moving.pos.alt=1.7; moving.velocity={0.,-33.,0.};
+    check(intersect(moving,probe,fixed,bridge[0],.1).has_value(),"missed swept bridge deck");
+    moving.pos.alt=-2.; moving.velocity={65.,0.,0.};
+    check(!intersect(moving,probe,fixed,bridge[0],.1),"invisible wall below bridge");
 }
 void ground(Terrain& atlas){
     Mission m;m.weather=Weather::clear;
@@ -144,7 +208,7 @@ int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int fail=0;
-    for(auto fun:{fracture,midair,ground})try{fun(t);}
+    for(auto fun:{fracture,midair,ground,water,scenery})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;
 }

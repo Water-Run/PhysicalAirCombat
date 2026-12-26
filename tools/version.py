@@ -7,11 +7,11 @@ ROOT=Path(__file__).resolve().parents[1]
 
 
 def stamp(key):
-    if not re.fullmatch(r"\d{4}\.\d{2}\.\d{2}\.\d+",key):
+    if not re.fullmatch(r"\d{4}\.\d{2}\.\d{2}\.\d",key):
         raise ValueError("Use YYYY.MM.DD.sequence")
     day=datetime.datetime.strptime(key.rsplit(".",1)[0],"%Y.%m.%d").date()
     number=int(key.rsplit(".",1)[1])
-    if not 0<=number<100:raise ValueError("Daily build counter outside 0..99")
+    if not 0<=number<=9:raise ValueError("Daily build counter outside 0..9")
     code=(day-datetime.date(2000,1,1)).days*100+number
     for file,tags in (("native/project.godot",("config/version",)),
                       ("native/export_presets.cfg",("application/file_version","application/product_version",

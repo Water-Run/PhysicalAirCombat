@@ -118,13 +118,18 @@ def racks(name, a):
     # Local aircraft coordinates shared by JSBSim, the truss and renderer.
     scale = a["span_m"]
     rows = {
-        "F-20": [[1.754,-.63,.651],[4.109,-.176,1.022]],
-        "MiG-29A": [[2.608,-.295,.498],[3.867,-.419,1.207]],
+        "F-20": [[1.754,-.711,.651],[4.175,-.176,1.291]],
+        "MiG-29A": [[2.608,-.399,.498],[3.867,-.419,1.207]],
         "F-5E": [[1.754,-.535,.651],[4.201,-.142,1.022]],
         "F-15C": [[2.845,-.638,.23],[3.312,-.402,.65]],
         "J-7G": [[1.873,-.649,.489],[3.139,-.528,1.669]],
         "J-10A": [[1.737,-.667,.761],[3.56,-.551,1.364]],
     }.get(name, [[.191*scale,-.48,.36],[.337*scale,-.38,1.13]])
+    rows.append({
+        "F-20":[2.686,-.535,.912],"F-5E":[2.734,-.486,1.15],
+        "MiG-29A":[4.794,-.519,1.774],"F-15C":[1.458,-.851,-.416],
+        "J-7G":[2.542,-.656,1.313],"J-10A":[4.383,-.566,2.222],
+    }.get(name,[.414*scale,-.31,1.66]))
     return [[s*x,y,z] for x,y,z in rows for s in (-1,1)]
 
 
@@ -146,7 +151,7 @@ def airframe(name, a):
         child(balance, label, inertia * FT * LBF, "SLUG*FT2")
     child(balance, "emptywt", a["mass_empty_equipped_kg"] * LB, "LBS")
     loc(balance, (0, 0, 0), name="CG")
-    # Four independent masses. Outer stations affect roll inertia more
+    # Six independent masses. Outer stations affect roll inertia more
     # strongly per kilogram and keep their own moment arm after a release.
     for i,(x,y,z) in enumerate(racks(name,a)):
         mass = child(balance, "pointmass", name="station-"+str(i+1))

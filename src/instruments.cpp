@@ -77,9 +77,17 @@ void Equipment::update(const FlightState& f,const SystemsState& bus,const Struct
         d.altitude=approach(d.altitude,f.altitude_m,.137*k);
         d.climb=approach(d.climb,f.climb_mps,.413*k);
     }else d.climb=approach(d.climb,0.,1.34);
-    if(d.warmup>.31){
-        d.alpha=approach(d.alpha,f.alpha_deg,.073);
-        d.beta=approach(d.beta,f.beta_deg,.081);
+    // Vane torque falls with dynamic pressure. At taxi speed even a small
+    // tailwind can put raw atan2 near its +/-180 degree seam. The physical
+    // vane bears on a stop and cannot make a full revolution.
+    const double forward=f.tas_mps*std::cos(f.alpha_deg*radians)*std::cos(f.beta_deg*radians);
+    const double dynamic=saturate((f.qbar_pa-72.)/188.);
+    const double authority=dynamic*dynamic*(3.-2.*dynamic)*saturate((forward-6.)/10.);
+    if(d.warmup>.31 && d.air_data){
+        const double incidence=authority*std::clamp(f.alpha_deg,-14.,43.);
+        const double side=authority*std::clamp(f.beta_deg,-32.,32.);
+        d.alpha=approach(d.alpha,incidence,.073+.205*(1.-authority));
+        d.beta=approach(d.beta,side,.081+.184*(1.-authority));
     }else{
         d.alpha=approach(d.alpha,0.,.372);d.beta=approach(d.beta,0.,.33);
     }

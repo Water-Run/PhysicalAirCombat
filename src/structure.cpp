@@ -11,7 +11,7 @@ namespace {
 constexpr bool wing(int part){return part>=RootL && part<=WingR;}
 constexpr bool gear(int part){return part>=NoseGear && part<=GearR;}
 constexpr bool engine(int part){return part==MotorL || part==MotorR || (part>=ExtraMotor && part<Pylon0);}
-constexpr bool pylon(int part){return part>=Pylon0 && part<=Pylon3;}
+constexpr bool pylon(int part){return part>=Pylon0 && part<=Pylon5;}
 
 int principal(Vec h) {
     return h.x>h.y && h.x>h.z ? 0 : h.y>h.z ? 1 : 2;
@@ -28,6 +28,43 @@ Vec box_offset(Vec h,int axis,double t,int u,int v) {
     return {h.x*a[0],h.y*a[1],h.z*a[2]};
 }
 } // namespace
+
+SectionMaterial section_material(const Airframe& a,int id){
+    // Representative alloys, not manufacturer certified material cards.
+    if(engine(id))return {8130.,194.e9,765.e6,.128};
+    if(gear(id)||pylon(id))return {7830.,205.e9,883.e6,.112};
+    if(id==Nose)return {1910.,35.e9,267.e6,.036};
+    if(a.id=="SR-71A" || (a.id=="F-15C" && id==Keel))return {4440.,114.e9,815.e6,.103};
+    if(a.id=="MiG-25PD" || a.id=="MiG-31B")return {7870.,198.e9,548.e6,.129};
+    if(a.id=="J-10A" || a.id=="F-117A") {
+        if(wing(id) || id==FinL || id==FinR)return {1630.,89.e9,572.e6,.029};
+    }
+    if(wing(id))return {2810.,71.7e9,459.e6,.093};
+    return {2780.,72.4e9,325.e6,.109};
+}
+
+double Structure::residual_work(int id)const{
+    const auto& member=parts_.at(id);
+    if(!member.active || member.detached)return 0.;
+    const auto material=section_material(spec_,id);
+    // Only a subset of the installed mass carries longitudinal crush.
+    // Slender panels buckle before their entire gauge length yields.
+    const Vec h=member.half;
+    const double stock=std::min({h.x,h.y,h.z})/std::max({h.x,h.y,h.z});
+    const double fraction=wing(id)?.161:engine(id)?.153:gear(id)?.214:id==Nose?.29:.352;
+    const double section=fraction*(.71+.82*std::sqrt(stock))*
+                         std::sqrt(std::clamp(spec_.limit_g/9.,.274,1.25));
+    const double chemical=std::max(.092,1.-.831*member.fire);
+    return material.specific_work()*member.mass*section*chemical*
+           member.mount*std::pow(saturate(1.-member.fatigue),1.43);
+}
+
+double Structure::collapse_work()const{
+    // Integrate the surviving cabin/keel frame and neighbouring bulkheads.
+    // A lost wing or a destroyed nose is not a terminal condition by itself.
+    return residual_work(Keel)+residual_work(Nose)+residual_work(Tail)+
+           .39*(residual_work(RootL)+residual_work(RootR));
+}
 
 double PartState::distance(Vec point) const {
     const Vec p=point-center;
@@ -92,7 +129,10 @@ Structure::Structure(const Airframe& a):spec_(a) {
         const Vec mount=fit.point;
         const double x=std::abs(mount.x);
         const bool pod=x>a.plan.ribs[0].span+.02*b && a.role!=Role::fighter;
-        const int support=pod?(x>a.plan.ribs[a.plan.division].span?WingL:RootL)+(mount.x>0.):Keel;
+        // The F-20 rear nozzle is attached to the aft engine cradle.
+        // If this station is torn away the nozzle cannot hang off the nose.
+        const int support=pod?(x>a.plan.ribs[a.plan.division].span?WingL:RootL)+(mount.x>0.):
+                          (a.id=="F-20"?Tail:Keel);
         // The reference station is the exhaust/propeller for a buried unit
         // and the nacelle station for a pod. Preserve all lateral offsets.
         const double radius=fit.type!=PropulsionType::jet?fit.diameter*.144:
@@ -125,17 +165,18 @@ void Structure::remass(int id,double kg){
 }
 
 void Structure::station(int index,double kg){
-    if(index<0||index>=4||!std::isfinite(kg)||kg<0.||kg>3000.)
+    if(index<0||index>=max_stations||!std::isfinite(kg)||kg<0.||kg>3000.)
         throw std::invalid_argument("Invalid hardpoint load");
     const auto id=Pylon0+index;
     auto& p=parts_[id];
     if(p.detached)return;
     if(!p.active){
         if(kg<=0.)return;
-        const bool tip=index>=2 && (spec_.id=="F-20" || spec_.id=="F-5E");
+        const bool tip=(index==2 || index==3) && (spec_.id=="F-20" || spec_.id=="F-5E");
         const double hardware=tip?13.7:index<2?32.8:21.6;
         const Vec position=spec_.stations[index]+Vec{tip?(index%2?-.086:.086):0.,tip?0.:.157,.011};
-        module(id,(index<2?RootL:WingL)+(index%2),position,{tip?.083:.072,tip?.055:.167,.79});
+        const int base=std::abs(position.x)<spec_.plan.ribs[spec_.plan.division].span?RootL:WingL;
+        module(id,base+(index%2),position,{tip?.083:.072,tip?.055:.167,.79});
         // The station frame is part of empty equipped mass. Its store is
         // an additional JSBSim point mass, never counted in the dry tensor.
         remass(Keel,parts_[Keel].mass-hardware);
@@ -213,11 +254,14 @@ void Structure::join(int a,int b,int part,bool joint) {
     const double design=spec_.dry_mass+.75*spec_.fuel_capacity_kg;
     const double size=std::clamp(design/7490.,.49,72.);
     const double limit=std::clamp(spec_.limit_g/9.,.38,1.22);
-    const double stiffness=4.2e7*size*material*(joint?1.086:1.);
+    const auto alloy=section_material(spec_,part);
+    const double gauge=(engine(part)||gear(part)||pylon(part))?.378:part==Nose?1.89:.994;
+    const double stiffness=4.2e7*size*material*(joint?1.086:1.)*gauge*(alloy.young/72.e9);
     const double compliance=std::max(.22,len)/stiffness;
     // Slight deterministic variation models differing tie angles and section areas.
     const double strength=material*size*48300.*(pylon(part)?4.63:wing(part)?1.43*limit:gear(part)?1.:.94)*(.84+.023*((a*7+b*11)%15))*(joint?.66:1.);
-    links_.push_back({a,b,part,len,len,compliance,strength,0,0,0,joint,false});
+    const double reference=engine(part)?765.e6:gear(part)||pylon(part)?883.e6:wing(part)?459.e6:part==Nose?267.e6:325.e6;
+    links_.push_back({a,b,part,len,len,compliance,strength*std::sqrt(alloy.yield/reference),0,0,0,joint,false});
     auto& c=links_.back();
     c.tangent=(nodes_[a].base-nodes_[b].base)/len;
     // Web shear and bending stiffness in addition to the axial flange.
@@ -250,7 +294,16 @@ void Structure::connectivity() {
         if (!s.active || s.detached) continue;
         int linked=0;
         for(int i=0;i<cell_nodes;++i) linked+=reached[begin_[id]+i];
-        if(!linked)detach(id);
+        if(!linked || (s.parent>=0 && parts_[s.parent].detached)){
+            detach(id);
+            continue;
+        }
+        // A disconnected hanging chain is not an intact mount. Tear the
+        // remaining unsupported links before the next force assembly.
+        if(linked<cell_nodes/3){
+            for(auto& bond:links_)if(bond.part==id && bond.joint)fracture(bond);
+            detach(id);
+        }
     }
 }
 
@@ -368,7 +421,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
         loads[StabL+i].y+=f.aero_pitch_nm/(.85*spec_.length_m);
     }
     const Vec omega{f.q_rad_s,-f.r_rad_s,-f.p_rad_s};
-    for(int i=0;i<4;++i){
+    for(int i=0;i<max_stations;++i){
         auto& store=parts_[Pylon0+i];
         if(!store.active || store.detached)continue;
         const auto arm=spec_.stations[i];
@@ -419,7 +472,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
         const auto& wing= lifting_[side];
         const auto& mode=flex.wing[side];
         double hang=0.;
-        for(int station=Pylon0+side;station<=Pylon3;station+=2)
+        for(int station=Pylon0+side;station<=Pylon5;station+=2)
             if(!parts_[station].detached)hang+=parts_[station].payload*g;
         const double target=mode.load_n+hang;
         // Preserve total lift from the rigid-body solve and distribute its
@@ -575,6 +628,13 @@ void Structure::recover_shape() {
         if(!p.active || p.detached)continue;
         if(joints_[id])p.mount=mounted[id]/joints_[id];
         if(weight[id])p.fatigue=damage[id]/weight[id];
+        // The rear frame needs three non-collinear attachment groups to
+        // transmit bending and torsion. If fewer than three equivalent
+        // groups carry a yielded section under overload, release its ties.
+        if(id==Tail && joints_[id]>0 && p.stress>1. && p.fatigue>0. &&
+           mounted[id] < 3.*joints_[id]/5. && p.stress*p.fatigue>p.mount){
+            for(auto& link:links_)if(link.part==id && link.joint)fracture(link);
+        }
         if(wing(id))for(int j=0;j<cell_nodes;++j)
             continuity_[id][j]=paths[id][j]/std::max(1.,count[id][j]);
         const int axis=wing(id)?0:principal(p.half);
@@ -585,6 +645,63 @@ void Structure::recover_shape() {
             const int positive=wing(id)&&p.center.x<0.?1-end:end;
             p.delta[corner(axis,positive,k&1,k>>1)]=delta;
         }
+    }
+}
+
+Vec Structure::material_point(int id,Vec point)const{
+    const auto& p=parts_.at(id);
+    if(!p.active || p.detached)return point;
+    if(wing(id))return point+lifting_[(id-RootL)%2].offset(spec_.plan,point);
+    const auto d=point-p.center;
+    const double q[3]={saturate(.5+.5*d.x/p.half.x),saturate(.5+.5*d.y/p.half.y),
+                       saturate(.5+.5*d.z/p.half.z)};
+    const auto axis=principal(p.half);
+    const double section=q[axis]*(rings-1);
+    const int i=std::min(rings-2,int(section));
+    const double u=q[(axis+1)%3],v=q[(axis+2)%3];
+    Vec delta;
+    for(int j=0;j<8;++j){
+        const auto& n=nodes_[begin_[id]+4*i+j];
+        const double a=(j&1)?u:1.-u,b=(j&2)?v:1.-v,c=(j&4)?section-i:1.-(section-i);
+        delta+=(n.pos-n.base)*(a*b*c);
+    }
+    return point+delta;
+}
+
+void Structure::field(float* buffer,const FlightState& f)const{
+    // 64 x 64 RGBA float field per aircraft. One texture is enough for all
+    // mesh instances; the renderer does not own any deformation state.
+    std::fill_n(buffer,surface_width*surface_height*4,0.f);
+    auto set=[&](int x,int y,Vec v,double value){
+        auto* p=buffer+(y*surface_width+x)*4;
+        p[0]=float(v.x);p[1]=float(v.y);p[2]=float(v.z);p[3]=float(value);
+    };
+    for(int id=0;id<part_count;++id){
+        const auto& p=parts_[id];
+        if(!p.active || p.detached)continue;
+        set(0,id,p.center,principal(p.half));
+        set(1,id,p.half,p.integrity());
+        double heat=p.fire;
+        if(engine(id))for(int i=0;i<spec_.engine_count;++i)
+            if(id==engine_part(i))heat=std::max(heat,saturate((f.engines[i].egt_c-15.)/830.));
+        set(2,id,{p.stress,p.fatigue,missing(id)},heat);
+        for(int j=0;j<cell_nodes;++j){
+            const auto& n=nodes_[begin_[id]+j];
+            set(3+j,id,n.pos-n.base,n.force.length());
+            set(28+j,id,n.pos,continuity_[id][j]);
+        }
+    }
+    for(int side=0;side<2;++side){
+        const auto& wing=lifting_[side];
+        for(int i=0;i<section_count;++i){
+            const auto& strip=wing.strip[i];
+            set(i,32+side,{strip.normal/std::max(.001,strip.area),strip.drag/std::max(.001,strip.area),
+                strip.incidence},strip.attached);
+            set(i,34+side,strip.point,strip.fraction);
+        }
+        if(!wing.pierced)continue;
+        for(int i=0;i<span_cells;++i)
+            for(int j=0;j<depth_cells;++j)set(i,36+side*depth_cells+j,{},wing.damage[i*depth_cells+j]);
     }
 }
 

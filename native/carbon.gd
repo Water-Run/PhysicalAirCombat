@@ -97,6 +97,7 @@ static func theme() -> Theme:
     return t
 
 static func skin(b:Button,kind:String) -> void:
+    b.set_meta("variant",kind)
     var bg:=LAYER
     var hover:=Color("393d43")
     var border:=Color.TRANSPARENT
@@ -147,7 +148,7 @@ static func label(parent:Control,value:String,x:float,y:float,w:float,h:float,px
 static func button(parent:Control,value:String,x:float,y:float,w:float,h:float,
                     fn:Callable,kind:="default",symbol:="",px:=18) -> Button:
     var b:=Button.new()
-    b.name=value.validate_node_name() if not value.is_empty() else symbol
+    if not value.is_empty() or not symbol.is_empty():b.name=value.validate_node_name() if not value.is_empty() else symbol
     b.text=value
     b.icon=icon(symbol)
     b.add_theme_font_override("font",font(1 if kind=="primary" else 0))
@@ -186,3 +187,37 @@ static func full(parent:Node,child:Control) -> void:
     parent.add_child(child)
     child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     child.mouse_filter=Control.MOUSE_FILTER_IGNORE
+
+# Apply the light palette to opaque application chrome. The 3D viewport,
+# photographic overlays and flight instruments retain their own contrast.
+static func daylight(root:Control,split:float)->void:
+    for control in root.get_children():
+        if control is Control:
+            if control.position.y>=64. and control.position.x<split-1. and control.size.x<=split+1.:continue
+            _light(control)
+
+static func _light(control:Control)->void:
+    var foreground:=Color("161616")
+    if control is ColorRect:
+        if control.size.x<3. or control.size.y<3.:control.color=Color("c6c6c6")
+        elif control.color.a>.74:control.color=Color("f4f4f4")
+    elif control is Label:
+        var old:=control.get_theme_color("font_color")
+        control.add_theme_color_override("font_color",Color("0043ce") if old.is_equal_approx(PALE) else             Color("525252") if old.is_equal_approx(MUTED) else foreground)
+    elif control is Button:
+        var kind:String=control.get_meta("variant","default")
+        if kind in ["primary","active","danger","secondary","dark"]:return
+        var fill:=Color("e0e0e0") if kind=="field" else Color("ffffff")
+        if kind in ["ghost","inline"]:fill=Color.TRANSPARENT
+        if kind=="selected":fill=Color("d0e2ff")
+        var stripe:=1 if kind=="field" else 3 if kind in ["selected","nav"] else 0
+        control.add_theme_stylebox_override("normal",rect(fill,16.,stripe,Color("6f6f6f") if kind=="field" else BLUE))
+        control.add_theme_stylebox_override("hover",rect(Color("dce5ef"),16.,stripe,BLUE))
+        control.add_theme_stylebox_override("disabled",rect(Color("e0e0e0"),16.))
+        var focus:=focus_ring()
+        focus.border_color=BLUE
+        control.add_theme_stylebox_override("focus",focus)
+        for item in ["font_color","font_hover_color","font_focus_color","icon_normal_color","icon_hover_color"]:
+            control.add_theme_color_override(item,foreground)
+    for item in control.get_children():
+        if item is Control:_light(item)

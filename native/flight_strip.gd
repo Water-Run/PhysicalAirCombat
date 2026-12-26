@@ -10,6 +10,7 @@ var hour:=12.
 var clock_s:=0.
 var id:=""
 var debug:=false
+var fields_mask:=2047
 
 func assign(info:Dictionary,position_:Dictionary,view:int,time_of_day:float,system:int)->void:
     s=info
@@ -58,9 +59,15 @@ func _draw()->void:
         ["FUEL   "+("kg" if metric else "lb"),str(roundi(s.fuel*(1. if metric else 2.20462)))]]
     var left:=164.
     var right:=248. if fine else 138.
-    var step:=(size.x-left-right)/fields.size()
+    var shown:=0
     for i in fields.size():
-        var start:=left+i*step
+        if fields_mask&(1<<i):shown+=1
+    var step:=(size.x-left-right)/maxi(1,shown)
+    var slot:=0
+    for i in fields.size():
+        if not (fields_mask&(1<<i)):continue
+        var start:=left+slot*step
+        slot+=1
         draw_line(Vector2(start,14.),Vector2(start,size.y-14.),Color("8899af49"))
         _ink(fields[i][0],start+12.,23.,13,ruler)
         var danger:bool=(i==7 and s.stalls) or (i==8 and s.overload) or (i==10 and s.lowFuel)

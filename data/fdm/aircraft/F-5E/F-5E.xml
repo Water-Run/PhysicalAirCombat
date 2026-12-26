@@ -69,6 +69,22 @@
         <z>-5.590551181</z>
       </location>
     </pointmass>
+    <pointmass name="station-5">
+      <weight unit="LBS">0</weight>
+      <location unit="IN">
+        <x>45.27559055</x>
+        <y>-107.6377953</y>
+        <z>-19.13385827</z>
+      </location>
+    </pointmass>
+    <pointmass name="station-6">
+      <weight unit="LBS">0</weight>
+      <location unit="IN">
+        <x>45.27559055</x>
+        <y>107.6377953</y>
+        <z>-19.13385827</z>
+      </location>
+    </pointmass>
   </mass_balance>
   <ground_reactions>
     <contact type="BOGEY" name="Nose">

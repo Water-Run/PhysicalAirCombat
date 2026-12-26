@@ -7,6 +7,7 @@
 #include <initialization/FGInitialCondition.h>
 #include <models/FGAccelerations.h>
 #include <models/FGAerodynamics.h>
+#include <models/FGAtmosphere.h>
 #include <models/atmosphere/FGWinds.h>
 #include <models/FGAuxiliary.h>
 #include <models/FGFCS.h>
@@ -50,7 +51,7 @@ struct Dynamics::Impl {
     std::array<JSBSim::FGPropeller*,max_engines> rotors{};
     const Airframe* type=nullptr;
     int engine_count = 0;
-    std::array<double,4> stores{-1,-1,-1,-1};
+    std::array<double,max_stations> stores{-1,-1,-1,-1,-1,-1};
     double dry_mass=0;
     Vec cg{};
     std::array<double,3> principal{}, baseline{};
@@ -156,6 +157,11 @@ struct Dynamics::Impl {
             tank->SetContents(tank->GetCapacity() * unit(setup.fuel));
         }
         set_stores(setup.store_kg/2, setup.store_kg/2,setup.mounts_kg);
+        if(setup.observed_air){
+            auto* env=exec.GetAtmosphere();
+            env->SetPressureSL(JSBSim::FGAtmosphere::eMillibars,setup.pressure_hpa);
+            env->SetTemperature(setup.temperature_c,setup.ground_m/foot,JSBSim::FGAtmosphere::eCelsius);
+        }
         auto ic = exec.GetIC();
         ic->SetLongitudeDegIC(setup.longitude_deg);
         ic->SetGeodLatitudeDegIC(setup.latitude_deg);
@@ -210,14 +216,16 @@ struct Dynamics::Impl {
         read();
     }
 
-    void set_stores(double left,double right,std::array<double,4> weights){
-        // Legacy tests may provide only a total. Resolve it equally between
-        // the inboard stations. Flight sessions always supply all four.
-        if(weights[0]+weights[2]<=0.)weights[0]=left;
-        if(weights[1]+weights[3]<=0.)weights[1]=right;
+    void set_stores(double left,double right,std::array<double,max_stations> weights){
+        // A caller without station coordinates can still specify side totals.
+        for(int side=0;side<2;++side){
+            double sum=0.;
+            for(int k=side;k<max_stations;k+=2)sum+=weights[k];
+            if(sum<=0.)weights[side]=side==0?left:right;
+        }
         if(stores==weights)return;
         double total=0;
-        for(int i=0;i<4;++i){
+        for(int i=0;i<max_stations;++i){
             stores[i]=weights[i];
             exec.SetPropertyValue("inertia/pointmass-weight-lbs["+std::to_string(i)+"]",weights[i]/pound);
             total+=weights[i];

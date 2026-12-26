@@ -14,7 +14,7 @@ void fragment() {
         float f=1.-smoothstep(.43,1.66,dot(p,p))*.26;
         gamma=f*(1.0+.036*sin(UV.y*2668.)*(1.-smoothstep(.0001,.002,fwidth(UV.y))));
     }
-    ALBEDO=vec3(.0032,.008,.008);
+    ALBEDO=(crt && UV.y>.5) ? vec3(.0032,.008,.008) : col*.57;
     ROUGHNESS=.36;
     METALLIC=.09;
     SPECULAR=.22;

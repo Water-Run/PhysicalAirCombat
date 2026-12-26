@@ -15,11 +15,17 @@ namespace aircombat {
 enum Part {
     Keel, Nose, Tail, RootL, RootR, WingL, WingR, MotorL, MotorR,
     StabL, StabR, FinL, FinR, NoseGear, GearL, GearR, ExtraMotor,
-    Pylon0=ExtraMotor+max_engines-2, Pylon1, Pylon2, Pylon3,
+    Pylon0=ExtraMotor+max_engines-2, Pylon1, Pylon2, Pylon3, Pylon4, Pylon5,
     part_count
 };
 
 constexpr int engine_part(int i) { return i<2 ? MotorL+i : ExtraMotor+i-2; }
+
+struct SectionMaterial {
+    double density,young,yield,ductility; // SI, terminal plastic strain
+    double specific_work()const{return (yield*.5/young+ductility)*yield/density;}
+};
+SectionMaterial section_material(const Airframe&,int);
 
 struct PartState {
     Vec center{}, half{};
@@ -55,6 +61,15 @@ struct Physiology {
 
 inline constexpr int ring_count=6;
 inline constexpr int section_count=2*(ring_count-1);
+inline constexpr int depth_cells=12;
+inline constexpr int span_cells=section_count*5;
+inline constexpr int patch_count=span_cells*depth_cells;
+
+struct SkinLoss {
+    int part;
+    Vec center,half;
+    double mass,work;
+};
 
 struct WingEdge {
     Vec front{},rear{};       // world-independent offsets in material frame
@@ -82,6 +97,12 @@ struct LiftingSurface {
     Hinge flap,aileron,slat,elevator,rudder;
     double fraction=1.,normal=0.,drag=0.,moment=0.,control=1.;
     double actuator_watts=0.;
+    // Chordwise damage is stored in material space, independent of pose.
+    std::array<float,patch_count> damage{};
+    std::array<double,section_count> area_loss{},trailing_loss{},leading_loss{};
+    bool pierced=false;
+    unsigned revision=0;
+    bool hole(int row,int column)const{return damage.at(row*depth_cells+column)>=1.f;}
     // Conforming interpolation used for attachment points, obstacles and
     // GPU verification. No separate rigid hinge for an entire bent wing.
     Vec offset(const Planform&,Vec) const;
@@ -98,6 +119,14 @@ public:
     // Apply a local change of momentum. Distribution uses the cell geometry
     // and contact radius, not a damage percentage or an animation timer.
     void strike(int part, Vec point, Vec impulse, double radius);
+    void crush(int part,Vec point,Vec impulse,double radius,double work,int interval=-1,int panel=-1);
+    std::vector<SkinLoss> take_skin();
+    Vec material_point(int part,Vec) const;
+    static constexpr int surface_width=64,surface_height=64;
+    void field(float* rgba,const FlightState& state)const;
+    double missing(int part)const;
+    double residual_work(int part)const;
+    double collapse_work()const;
     void nearby(Vec point,double severity);
     int closest(Vec point) const;
     void update(const FlightState&, const SystemsState&, const ElasticState&);
@@ -142,6 +171,8 @@ private:
     std::vector<Separation> debris_;
     std::array<LiftingSurface,2> lifting_{};
     std::array<std::array<double,cell_nodes>,part_count> continuity_{};
+    std::array<double,part_count> removed_{};
+    std::vector<SkinLoss> skin_loss_;
     bool aero_sampled_=false;
     double last_sweep_=0.;
     Physiology pilot_;
