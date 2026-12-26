@@ -20,6 +20,13 @@ var force_sync:=true
 var smooth_head:=Vector2.ZERO
 var mount_displacement:=Vector3.ZERO
 var time:=0.
+var transported:=Basis.IDENTITY
+var chase_bank:=0.
+var locked_to_airframe:=false
+var orbit_heading:=0.
+var head_offset:=Vector3.ZERO
+var seat_adjust:=0.
+var pan_head:=false
 
 func _ready() -> void:
     near=.029
@@ -38,6 +45,8 @@ func inside() -> bool:
 
 func recenter() -> void:
     station=[]
+    head_offset=Vector3.ZERO
+    force_sync=true
     distance=20.
     azimuth=0.
     match view:
@@ -50,6 +59,10 @@ func recenter() -> void:
 
 func pan(v:Vector2) -> void:
     if view==3:return
+    if pan_head and inside():
+        head_offset.x=clampf(head_offset.x+v.x*.00056,-.186,.186)
+        head_offset.y=clampf(head_offset.y-v.y*.00056,-.129,.117)
+        return
     var k:=fov_target*.000047
     azimuth-=v.x*k
     elevation=clampf(elevation-v.y*k,-1.474,1.422)
@@ -61,6 +74,29 @@ func zoom(sign_:float) -> void:
         distance=clampf(distance*pow(1.123,sign_),6.58,248.)
     else:
         fov_target=clampf(fov_target*pow(1.074,sign_),17.,99.)
+
+func transport(body:Basis,dt:float,sync:bool)->Basis:
+    var forward:=-body.z
+    if sync:
+        var hint:=Vector3.UP if absf(forward.y)<.989 else body.y
+        transported=Basis.looking_at(forward,hint)
+    else:
+        # Parallel transport the previous up vector. Never interpolate
+        # directly between world level and an antipodal inverted attitude.
+        var rotation_:Quaternion=Quaternion(-transported.z,forward)
+        transported=(Basis(rotation_)*transported).orthonormalized()
+        var horizon:=Vector3.UP.slide(forward)
+        if horizon.length_squared()>.0001:
+            var angle:=transported.y.signed_angle_to(horizon.normalized(),forward)
+            var settle:=smoothstep(.067,.574,horizon.length())
+            var speed:=1.13*dt*settle
+            var turn:=clampf(angle*(1.-exp(-dt*4.2)),-speed,speed)
+            transported=Basis(forward,turn)*transported
+    # A smooth periodic coupling returns to level through inverted flight,
+    # continuously across +/-pi and any number of complete rolls.
+    var bank:=forward.dot(transported.y.cross(body.y))*.417
+    chase_bank=bank if sync else lerpf(chase_bank,bank,1.-exp(-dt*6.14))
+    return body if locked_to_airframe else Basis(forward,chase_bank)*transported
 
 func _vibration(state:Dictionary,pose:Dictionary,dt:float) -> Vector3:
     if not dynamic:return Vector3.ZERO
@@ -97,7 +133,7 @@ func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:
         var offset:=Vector3(.124*sin(-smooth_head.x),.0,.071-absf(smooth_head.x)*.019)
         if view==4:
             offset=Vector3(0.,-.062,-.038)
-        position=optics_origin+focus.basis*(offset+_vibration(state,own,dt))
+        position=optics_origin+focus.basis*(offset+head_offset+Vector3.UP*seat_adjust+_vibration(state,own,dt))
         basis=focus.basis*rotation_
         near=.019
     elif view==3:
@@ -115,12 +151,9 @@ func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:
         near=.23
     else:
         near=.107
-        var orbit:=focus.basis
-        if view==2:
-            orbit=Basis(Vector3.UP,-deg_to_rad(state.heading))
-        elif absf(forward.y)<.965:
-            var level_basis:=Basis.looking_at(forward,Vector3.UP)
-            orbit=level_basis.slerp(focus.basis,.51)
+        if sync:
+            orbit_heading=-deg_to_rad(float(own.angles[2]))
+        var orbit:=Basis(Vector3.UP,orbit_heading) if view==2 else transport(focus.basis,dt,sync)
         var behind:=(orbit*rotation_).z*distance
         if sync:
             last_lag=behind

@@ -25,7 +25,7 @@ void trace(World& w) {
     }
 }
 void scenario_grid(Terrain& terrain) {
-    for (const char* model:{"F-20","MiG-29A"}) for (int weather=0;weather<4;++weather) {
+    for (const char* model:{"F-20","MiG-29A","F-15C","J-7G","J-10A"}) for (int weather=0;weather<4;++weather) {
         Mission m;m.aircraft=model;m.weather=Weather(weather);
         World w("data/fdm",terrain,m);
         auto& f=w.at(0).flight;
@@ -37,7 +37,7 @@ void scenario_grid(Terrain& terrain) {
         require(std::abs(f.roll_deg)<2 &&
                 std::abs(f.altitude_m-2410.-runways().front().threshold.alt)<3,"wind regression");
     }
-    for (const char* model:{"F-20","MiG-29A"})for (int kind=0;kind<9;++kind) {
+    for (const char* model:{"F-20","MiG-29A","F-15C","J-7G","J-10A"})for (int kind=0;kind<9;++kind) {
         Mission m; m.aircraft=model;m.scenario=Scenario(kind);m.weather=Weather::clear;
         World w("data/fdm",terrain,m);
         require(w.at(0).model()==model,"wrong player");
@@ -59,7 +59,7 @@ void scenario_grid(Terrain& terrain) {
     require(rejected,"direct AI seat");
 }
 void departure(Terrain& terrain) {
-    for (const char* model:{"F-20","MiG-29A"}) {
+    for (const char* model:{"F-20","MiG-29A","F-15C","J-7G","J-10A"}) {
         Mission m;m.scenario=Scenario::cold;m.weather=Weather::clear;m.aircraft=model;
         World w("data/fdm",terrain,m);
         auto& p=w.at(0);
@@ -136,6 +136,26 @@ void sensors(Terrain& t) {
     for(const auto& e:close.history)if(e.name=="direct" || e.name=="proximity" || e.name=="break_lock")
         std::cout<<e.name<<" actor="<<e.actor<<" target="<<e.target<<" t="<<e.tick*fixed_dt<<'\n';
 }
+void pedal_stability(Terrain& t){
+    for(auto model:{"F-20","MiG-29A"})for(int sign:{-1,1}){
+        Mission m;m.aircraft=model;m.weather=Weather::clear;m.assist=true;
+        World w("data/fdm",t,m);
+        auto& a=w.at(0);
+        double max_bank=0.,max_slip=0.;
+        const double height=a.flight.altitude_m;
+        for(int i=0;i<120*21;++i){
+            InputFrame cmd;
+            cmd.touch.throttle=a.initial.starting_power*.84;
+            cmd.touch.yaw=sign*(i<960?1.:i<1320?0.:i<2160?-1.:0.);
+            w.issue(0,cmd);w.step();
+            max_bank=std::max(max_bank,std::abs(a.flight.roll_deg));
+            max_slip=std::max(max_slip,std::abs(a.flight.beta_deg));
+        }
+        require(a.alive() && std::abs(a.flight.altitude_m-height)<65.,"assisted pedal altitude excursion");
+        require(max_slip>1. && max_slip<11. && max_bank<13.,"rudder caused uncommanded rolls");
+        require(std::abs(a.flight.beta_deg)<.9,"rudder failed to return");
+    }
+}
 void impact(Terrain& t){
     Mission m;m.players=2;m.scenario=Scenario::duel;m.weather=Weather::clear;
     World w("data/fdm",t,m);
@@ -152,7 +172,9 @@ void impact(Terrain& t){
     w.advance(18);
     require(w.at(0).flight.mass_kg<initial_mass-300. &&
             w.at(0).flight.inertia_kg_m2[0]<initial_tensor*.87,"lost mass and reduced roll inertia");
-    require(w.debris.size()==2,"independent fragments");
+    require(w.debris.size()==4 && w.at(0).structure.part(Pylon0).detached &&
+            w.at(0).structure.part(Pylon2).detached && !w.at(0).structure.part(Pylon1).detached,
+            "damaged wing must carry away its own stations");
     const auto before=w.debris[0].pos;
     w.advance(120);
     require(relative(before,w.debris.front().pos).distance()>50 && std::abs(w.at(0).flight.roll_deg)>1.,
@@ -168,7 +190,7 @@ int main(int argc,char** argv) {
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int failures=0;
-    for(auto check : {scenario_grid,departure,formation,sensors,impact}) {
+    for(auto check : {scenario_grid,departure,formation,sensors,impact,pedal_stability}) {
         try{check(t);}
         catch(const std::exception& e){std::cout<<"FAILED "<<e.what()<<'\n';++failures;}
     }

@@ -18,8 +18,12 @@ var air:=ATMOSPHERE.new()
 var ground:=LAND.new()
 var city:=TOWN.new()
 var camera:=EYE.new()
+var mirrors:Node3D
+var handlight:=SpotLight3D.new()
+var sunshield:=MeshInstance3D.new()
 var sound:=SOUND.new()
 var fx:=VFX.new()
+var burn_sites:=preload("res://burns.gd").new()
 var deck_sun:=DirectionalLight3D.new()
 var deck_fill:=OmniLight3D.new()
 var setup_ok:=false
@@ -32,6 +36,7 @@ var ownship:RIG
 var camera_id:=0
 var data_root:=""
 var last_tick:=-1
+var fixed_view:=false
 
 func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionary)->bool:
     data_root=root
@@ -48,11 +53,12 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
     add_child(sound)
     add_child(fx)
     _deck_lighting()
+    _equipment()
     if not air.open(root,quality):return false
     air.setup(config)
     var field_index:=int(config.get("runway",0))
     if not ground.setup(root,geo,fields[field_index],air.surface,air.weather_map,compact):return false
-    if not city.open(root,air.surface,compact):return false
+    if not city.open(root,air.surface,compact,ground):return false
     if not sound.open(root):return false
     for i in fields.size():
         var airport:=FIELD.new()
@@ -61,7 +67,9 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
         airports.append(airport)
     ownship=_prepare(packet.own,true)
     if ownship==null:return false
-    fx.open(air.surface,quality)
+    fx.open(air.surface,quality,air.volume)
+    add_child(burn_sites)
+    burn_sites.setup(air.volume,ground.ground_material,quality)
     settings(preferences)
     camera.switch(int(preferences.get("view",0)))
     setup_ok=true
@@ -83,6 +91,45 @@ func _deck_lighting()->void:
     deck_fill.omni_range=1.63
     deck_fill.omni_attenuation=1.237
     add_child(deck_fill)
+
+func _equipment()->void:
+    handlight.name="Cockpit flashlight"
+    handlight.light_color=Color("ffe9c0")
+    handlight.spot_range=2.6
+    handlight.spot_angle=21.
+    handlight.spot_angle_attenuation=1.84
+    handlight.light_energy=.52
+    handlight.position=Vector3(.04,-.015,0.)
+    handlight.light_cull_mask=4
+    handlight.visible=false
+    camera.add_child(handlight)
+    sunshield.name="Visor"
+    var pane:=QuadMesh.new()
+    pane.size=Vector2(.74,.5)
+    var tint:=StandardMaterial3D.new()
+    tint.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    tint.albedo_color=Color(.047,.062,.055,.392)
+    tint.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+    tint.render_priority=56
+    pane.material=tint
+    sunshield.mesh=pane
+    sunshield.position.z=-.039
+    sunshield.layers=4
+    sunshield.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    sunshield.visible=false
+    camera.add_child(sunshield)
+
+func cockpit_control(key:String)->void:
+    if ownship==null or ownship.flight_deck==null:return
+    if key in ["mirrors","reset_mirror"]:
+        if not is_instance_valid(mirrors):
+            mirrors=preload("res://mirrors.gd").new()
+            ownship.flight_deck.add_child(mirrors)
+            mirrors.open(ownship.id)
+        if key=="mirrors":mirrors.toggle(not mirrors.enabled)
+        else:mirrors.reset()
+    if key=="visor":sunshield.visible=not sunshield.visible
+    if key=="lamp":handlight.visible=not handlight.visible
 
 func settings(preferences:Dictionary) -> void:
     camera.dynamic=preferences.get("head_motion",true)
@@ -113,20 +160,23 @@ func _prepare(p:Dictionary,pilot:bool=false) -> RIG:
 func _airplane(p:Dictionary,s:Dictionary,time:float) -> RIG:
     var rig:=_prepare(p,int(p.slot)==slot)
     if rig==null:return null
-    rig.visible=true
+    rig.visible=int(p.end)!=6
     rig.position=geo.local(p.position)
     rig.basis=RIG.orientation(p.angles)
     rig.pose(p,time,s)
     return rig
 
 func switch(view:int)->void:
-    if not setup_ok:return
+    if not setup_ok or fixed_view:return
     target=-1
     camera.switch(view)
+    if not camera.inside():
+        sunshield.visible=false
+        handlight.visible=false
     ownship.inside(camera.inside())
 
 func cycle() -> void:
-    if not setup_ok:return
+    if not setup_ok or fixed_view:return
     var list:=[]
     for k in aircraft:
         if k!=slot and aircraft[k].visible:list.append(k)
@@ -137,6 +187,27 @@ func cycle() -> void:
     target=int(list[(i+1)%list.size()])
     camera.switch(2)
     ownship.inside(false)
+
+func reset_camera()->void:
+    fixed_view=false
+    last_tick=-1
+
+func _settle_view(p:Dictionary,s:Dictionary)->void:
+    if fixed_view:return
+    switch(1)
+    var path:=RIG.vec(p.entry)
+    path.y=0.
+    if path.length_squared()<1.:path=Vector3.FORWARD
+    path=path.normalized()
+    var right:=path.cross(Vector3.UP)
+    var strike:=ownship.basis*RIG.vec(p.impact)
+    var wide:=clampf(42.+4.15*sqrt(float(p.crush)),43.,86.)
+    var height:=maxf(9.,wide*.286-float(s.agl))
+    camera.position=strike+right*wide-path*wide*.46+Vector3.UP*height
+    camera.look_at(strike+path*wide*.236+Vector3.UP*wide*.123,Vector3.UP)
+    camera.receiver_velocity=Vector3.ZERO
+    camera.fov=53.
+    fixed_view=true
 
 func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->void:
     if not setup_ok:return
@@ -150,6 +221,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
     city.sync(geo,air.parameters)
     for airport in airports:airport.sync(geo,air.parameters)
     var discontinuity:bool=last_tick<0 or frame.tick<last_tick or frame.tick-last_tick>300
+    if int(p.end)!=6 and fixed_view:reset_camera()
     if int(p.end)!=0 and camera.inside():switch(1)
     ownship.inside(camera.inside())
     _airplane(p,s,time)
@@ -162,7 +234,9 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
             aircraft[k].visible=false
     if target>=0 and not seen.has(target):target=-1
     var focus:RIG=aircraft[target] if target>=0 else ownship
-    camera.place(geo,focus,s,focus.last_pose,dt,discontinuity)
+    if int(p.end)==6:_settle_view(p,s)
+    else:camera.place(geo,focus,s,focus.last_pose,dt,discontinuity)
+    if is_instance_valid(mirrors) and camera.inside():mirrors.sync(camera)
     deck_sun.visible=camera.inside()
     deck_fill.visible=camera.inside()
     if camera.inside():
@@ -173,6 +247,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
         deck_fill.light_color=Color("edede3") if air.day>.3 else Color("faa360")
         deck_fill.light_energy=.267*air.day+.042*float(s.powered)
     fx.sync(frame,geo,aircraft,ownship,camera,dt)
+    burn_sites.sync(frame,geo)
     if enable_audio and not packet.is_empty():
         sound.submit(packet,camera.position,camera.basis.x,camera.receiver_velocity,camera.inside())
     last_tick=int(frame.tick)
@@ -183,5 +258,6 @@ func pause(value:bool) -> void:
 func close() -> void:
     setup_ok=false
     sound.reset()
+    sound.stream=null
     camera.current=false
     queue_free()

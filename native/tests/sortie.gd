@@ -1,13 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends SceneTree
 const FLIGHT = preload("res://flight_scene.gd")
-const HUD = preload("res://hud.gd")
 var data:=ProjectSettings.globalize_path("res://../data")
 var base:=ProjectSettings.globalize_path("res://../build/pictures/")
 var stage:SubViewport
 var scene:FLIGHT
 var graphics:Control
-var hud:=HUD.new()
 var sim:RefCounted
 var frame:Dictionary
 var packet:String
@@ -29,7 +27,6 @@ func _initialize()->void:
     graphics.size=stage.size
     graphics.mouse_filter=Control.MOUSE_FILTER_IGNORE
     stage.add_child(graphics)
-    hud.attach(graphics)
     sim=ClassDB.instantiate("FlightRuntime")
     if not sim.open(data):
         quit(1)
@@ -43,7 +40,6 @@ func step(steps:int=2,axes:Dictionary={},buttons:Array=[]) -> void:
     frame=JSON.parse_string(packet)
     assert(frame.ok)
     scene.present(frame,steps/120.,packet)
-    hud.sync(scene.camera,frame.own,frame.state,Vector2(stage.size),true)
 
 func snap(label:String,camera_index:int,axes:Dictionary={},steps:=2)->void:
     scene.switch(camera_index)
@@ -92,5 +88,5 @@ func run() -> void:
     await snap("break",1,{"throttle":.74},2)
     scene.close()
     sim.close()
-    await process_frame
+    await create_timer(.21,true,false,true).timeout
     quit()

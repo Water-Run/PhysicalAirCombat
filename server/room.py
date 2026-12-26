@@ -16,10 +16,10 @@ from host import Simulator, Rejected
 
 ROLES = ("pilot", "agent", "watch", "brain", "director")
 BUTTONS = frozenset(("power", "start", "engine1", "engine2", "parking", "gear", "flaps",
-    "trim", "airbrake", "assist", "split", "radar", "arm", "lock", "mode", "next_weapon",
+    "trim", "roll_trim", "yaw_trim", "vent", "cursor_x", "cursor_y", "airbrake", "assist", "split", "radar", "arm", "lock", "mode", "next_weapon",
     "next_track", "look_az", "look_el", "level", "extinguish", "center", "eject", "canopy",
-    "flare", "chaff", "home", "waypoint", "jettison"))
-AXES = frozenset(("throttle","yaw","brake","pose","pitch","roll","trigger","center"))
+    "flare", "chaff", "home", "waypoint", "jettison", "silence", "lamp_test"))
+AXES = frozenset(("throttle","yaw","brake","brake_left","brake_right","split","pose","pitch","roll","trigger","center","runup","cannon","source"))
 INTENTS = ("auto", "join", "follow", "patrol", "observe", "evade", "return", "land")
 
 
@@ -177,13 +177,15 @@ class Room:
             raise Rejected("bad controls")
         if axes is not None:
             for k,v in axes.items():
-                if k in ("trigger","center"):
+                if k=="source":
+                    checked_index(v,7)
+                elif k in ("trigger","center","cannon","runup"):
                     if type(v) is not bool:raise Rejected("expected boolean")
                 elif k=="pose":
                     if v is not None and (not isinstance(v,list) or len(v)!=2 or any(abs(finite(a))>math.pi+.01 for a in v)):
                         raise Rejected("bad attitude")
                 elif v is None and k in ("roll","pitch"):continue
-                elif not (-1 if k in ("pitch","yaw","roll") else 0)<=finite(v)<=1:
+                elif not (-1 if k in ("pitch","yaw","roll","split") else 0)<=finite(v)<=1:
                     raise Rejected("bad axis")
         if not isinstance(buttons,list) or len(buttons)>24:raise Rejected("bad switches")
         for b in buttons:
@@ -194,7 +196,9 @@ class Room:
             if b[0]=="engine2" and self.sim.request("observe",slot=c.slot)["state"]["id"]=="F-20":
                 raise Rejected("single engine")
         payload={"buttons":buttons}
-        if axes is not None:payload["axes"]=axes
+        if axes is not None:
+            if c.role=="agent":axes={**axes,"source":6}
+            payload["axes"]=axes
         when=checked_index(request.get("at",self.tick),self.tick+241)
         if when<self.tick:raise Rejected("late input")
         if when==self.tick:

@@ -6,6 +6,11 @@ uniform sampler2D detailed : filter_linear,repeat_disable;
 uniform sampler2D atlas : filter_linear,repeat_disable;
 uniform sampler2D satellite : source_color, filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D downtown : source_color, filter_linear_mipmap_anisotropic,repeat_disable;
+uniform sampler2D towns : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
+uniform sampler2D district_mask : filter_linear_mipmap,repeat_disable;
+uniform vec4 districts[12];
+uniform vec4 burns[12];
+uniform int burn_count=0;
 uniform sampler2D streets : filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D climate : filter_linear_mipmap,repeat_enable;
@@ -91,6 +96,26 @@ void fragment(){
     vec2 uv=(real_st-city_origin)*2.9296875;
     float city=1.-smoothstep(.424,.499,max(abs(uv.x-.5),abs(uv.y-.5)));
     albedo=mix(albedo,texture(downtown,vec2(uv.x,1.-uv.y)).rgb,city);
+    vec2 district_cover=vec2(0.);
+    float urban=0.;
+    vec2 a=dFdx(real_st);
+    vec2 b=dFdy(real_st);
+    for(int i=0;i<12;i++){
+        vec4 cell=districts[i];
+        vec2 q=(real_st-cell.xy)*cell.zw;
+        float edge=max(abs(q.x),abs(q.y));
+        if(edge>=.5 || cell.z<.001)continue;
+        vec2 ratio=vec2(.25,1./3.);
+        vec2 city_pos=(q+.5+vec2(float(i%4),float(i/4)))*ratio;
+        vec2 du=a*cell.zw*ratio;
+        vec2 dv=b*cell.zw*ratio;
+        vec3 zone=textureGrad(towns,city_pos,du,dv).rgb;
+        float factor=(1.-smoothstep(.429,.499,edge))*(1.-city);
+        albedo=mix(albedo,zone,factor);
+        vec2 mask=textureGrad(district_mask,city_pos,du,dv).rg;
+        district_cover=max(district_cover,mask*factor);
+        urban=max(urban,factor);
+    }
     vec4 variation=texture(grain,tile/4096.);
     vec4 detail=texture(grain,tile/128.);
     vec4 grit=texture(grain,tile/8.);
@@ -119,6 +144,7 @@ void fragment(){
     vec2 plot=map_delta*vec2(100069.35/32000.,-110788.87/24000.)+.5;
     vec2 cover=texture(streets,plot).rg;
     cover*=1.-smoothstep(.484,.5,max(abs(plot.x-.5),abs(plot.y-.5)));
+    cover=max(cover,district_cover);
     float river=smoothstep(.65,.94,cover.g);
     float grassland=smoothstep(.19,.45,cover.g)*(1.-smoothstep(.52,.702,cover.g));
     float street=smoothstep(.113,.498,cover.r);
@@ -152,11 +178,23 @@ void fragment(){
     float toward=pow(max(0.,dot(-view_w,sunlight)),6.);
     float angle=clamp(1.-abs(view_w.y)*1.25,0.,1.);
     vec3 air=haze*(.63+.365*angle)+vec3(.14,.09,.055)*toward*(1.-night);
+    float embers=0.;
+    for(int j=0;j<burn_count;j++){
+        vec4 burn=burns[j];
+        float footprint=length(xz-burn.xy)/burn.z;
+        if(footprint>1.61)continue;
+        float eroded=footprint+(grit.g-.51)*.68+(detail.b-.5)*.64;
+        float carbon=1.-smoothstep(.43,1.36,eroded);
+        vec3 soil=mix(vec3(.023,.016,.011),vec3(.143,.084,.051),grit.r);
+        albedo=mix(albedo,mix(soil,vec3(.014,.011,.008),carbon),carbon);
+        embers=max(embers,burn.w*carbon*max(0.,grit.b-.42)*smoothstep(.52,.7,grit.r));
+    }
     ALBEDO=albedo*transmission;
     SPECULAR=mix(.227,.518,sea)*transmission;
     ROUGHNESS=mix(.871+.102*grit.r,.238+.066*variation.r,sea);
     METALLIC=.008;
     EMISSION=air*(1.-transmission);
+    EMISSION+=vec3(3.26,.44,.024)*embers*transmission;
     EMISSION+=night*street*vec3(.264,.121,.026)*(.55+grit.a)*transmission;
     EMISSION+=vec3(1.,.549,.214)*night*step(.74,detail.a)*smoothstep(.156,.262,albedo.r)*.13*transmission;
 }

@@ -13,6 +13,11 @@ var asset: Node3D
 var parts: Array = []
 var actuators: Array[Dictionary] = []
 var wing_surfaces := [[],[]]
+var rib_stations:Array=[]
+var seam:=0
+var displacements:=PackedFloat32Array()
+var field:ImageTexture
+var rails_live:=false
 var surfaces: Dictionary = {}
 var emitters: Array[Dictionary]=[]
 var nozzles: Array[Dictionary]=[]
@@ -39,7 +44,13 @@ func open(model: String, pilot := false) -> bool:
     asset=packed.instantiate()
     add_child(asset)
     eye=asset.get_meta("eye",Vector3.ZERO)
-    parts.resize(24)
+    var plan:Dictionary=asset.get_meta("plan",{})
+    if not plan.is_empty():
+        rib_stations=plan.ribs
+        seam=int(plan.division)
+        displacements.resize(11*4*4)
+        field=ImageTexture.create_from_image(_field_map())
+    parts.resize(28)
     for node in asset.get_children():
         var section:=int(node.get_meta("part",-1))
         if section>=0:
@@ -58,14 +69,19 @@ func open(model: String, pilot := false) -> bool:
 func _index(node: Node3D) -> void:
     var label:=str(node.get_meta("label",""))
     var part:=int(node.get_meta("part",-1))
-    var engine:=int(node.get_meta("engine",1 if part==8 else (2+part-16 if part>=16 else 0)))
-    var side:=int(node.get_meta("side",-1 if part in [3,5,7,9,11,14] else 1))
+    var engine:=int(node.get_meta("engine",1 if part==8 else (2+part-16 if part>=16 and part<24 else 0)))
+    if node.has_meta("pylon"):parts[part]=node
+    var side:=int(node.get_meta("side",-1 if part in [3,5,7,9,11,14,24,26] else 1))
     if node is MeshInstance3D:
         if not surfaces.has(part):
             surfaces[part]=[]
         surfaces[part].append(node)
         if node.get_meta("spar",false):
-            wing_surfaces[0 if side<0 else 1].append(node)
+            var channel:=["flap","aileron","leading edge"].find(str(node.get_meta("joint","")))
+            if channel>=0:wing_surfaces[0 if side<0 else 1].append([node,channel])
+            var coat:ShaderMaterial=node.mesh.surface_get_material(0).duplicate()
+            coat.set_shader_parameter("rails",field)
+            node.set_surface_override_material(0,coat)
         var coating:=str(node.get_meta("surface",""))
         if coating in ["exhaust","hot ring"]:
             nozzles.append({"node":node,"index":engine,"ring":coating=="hot ring"})
@@ -130,16 +146,70 @@ func inside(enable: bool) -> void:
     for p in hide_for_pit:
         p.visible=not enable and not broken.has(int(p.get_meta("part",-1)))
 
-func _sample_flex(node: Node3D,base: Transform3D,m: Array) -> void:
-    var root_m:=1.72 if mig else .96
-    var length_m:=(5.654 if mig else 4.039 if id=="F-20" else 4.065)-root_m
-    var t:=clampf((absf(base.origin.x)-root_m)/length_m,0.,1.)
-    var axis:=lerpf(-.03,2.21 if mig else 1.42,t)
-    var twist:float=m[2]*t*t
-    var rise:float=m[0]*.5*t*t*(3.-t)+m[1]*t*t*(5.6-6.6*t)-(base.origin.z-axis)*twist
-    var slope:float=signf(base.origin.x)*(m[0]*1.5*t*(2.-t)+m[1]*t*(11.2-19.8*t))/length_m
-    node.position=base.origin+Vector3.UP*rise
-    node.basis=Basis.from_euler(Vector3(twist,0.,atan(slope)),EULER_ORDER_XYZ)*base.basis
+func _field_map() -> Image:
+    return Image.create_from_data(11,4,false,Image.FORMAT_RGBAF,displacements.to_byte_array())
+
+func _rails(rails:Array,servos:Array) -> void:
+    if field==null:return
+    var update:bool=rails.size()==2 and rails[0].size()==66 and rails[1].size()==66
+    if update:
+        for side in 2:
+            var values:Array=rails[side]
+            for i in 11:
+                for edge in 2:
+                    var first:=6*i+3*edge
+                    var dest:=4*(i+11*(side*2+edge))
+                    for k in 3:
+                        displacements[dest+k]=float(values[first+k])*.0001
+        field.update(_field_map())
+    elif rails_live:
+        displacements.fill(0.)
+        field.update(_field_map())
+    rails_live=update
+    if servos.size()!=2:return
+    for side in 2:
+        for surface in wing_surfaces[side]:
+            surface[0].set_instance_shader_parameter("modal",Vector3(servos[side][int(surface[1])],0.,0.))
+
+func _point(i:int) -> Vector3:
+    return Vector3(displacements[i],displacements[i+1],displacements[i+2])
+
+func _support(node:Node3D,base:Transform3D) -> void:
+    if not rails_live:
+        node.transform=base
+        return
+    var p:=base.origin
+    var start:=float(rib_stations[0][0])
+    var divide:=float(rib_stations[seam][0])
+    var end:=float(rib_stations.back()[0])
+    var x:=clampf(absf(p.x),start,end)
+    var pitch:=.2*((divide-start) if x<divide else (end-divide))
+    var index:=(x-start)/pitch if x<divide else 5.+(x-divide)/pitch
+    var first:=clampi(int(index),0,9)
+    var off:=4*(first+(0 if p.x<0. else 22))
+    var a:=_point(off)
+    var b:=_point(off+4)
+    var c:=_point(off+44)
+    var d:=_point(off+48)
+    var t:=index-first
+    var front:=a.lerp(b,t)
+    var back:=c.lerp(d,t)
+    var j:=1
+    while j<rib_stations.size()-1 and x>float(rib_stations[j][0]):
+        j+=1
+    var lo:Array=rib_stations[j-1]
+    var hi:Array=rib_stations[j]
+    var scale:=1./float(hi[0]-lo[0])
+    var fraction:=(x-float(lo[0]))*scale
+    var leading:=lerpf(lo[1],hi[1],fraction)
+    var trailing:=lerpf(lo[2],hi[2],fraction)
+    var v:=clampf((p.z-leading)/(trailing-leading),-.28,1.28)
+    var dz:=(back-front)/(trailing-leading)
+    var axis_slope:=lerpf(hi[1]-lo[1],hi[2]-lo[2],v)*scale
+    var dx:=signf(p.x)*((b-a).lerp(d-c,v)/pitch-dz*axis_slope)
+    var lateral:=(Vector3.RIGHT+dx).normalized()
+    var up:=(Vector3.BACK+dz).cross(lateral).normalized()
+    node.transform=Transform3D(Basis(lateral,up,lateral.cross(up))*base.basis,p+front.lerp(back,v))
 
 func _wear(damage: Array) -> void:
     for state in damage:
@@ -160,7 +230,7 @@ func _wear(damage: Array) -> void:
         for mesh in surfaces[part]:
             mesh.set_instance_shader_parameter("failure",value)
             mesh.set_instance_shader_parameter("extent",half)
-            if state.has("offsets"):
+            if state.has("offsets") and not mesh.get_meta("spar",false):
                 for corner in 8:
                     mesh.set_instance_shader_parameter("c%d"%corner,vec(state.offsets[corner]))
 
@@ -169,12 +239,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     var gear:=float(p.gear)
     var a:Array=p.surfaces
     var motors:Array=p.motors
-    var flex:Array=p.flex
+    var servos:Array=p.get("servos",[])
     var lift:=1.-smoothstep(.11,.89,gear)
-    for i in 2:
-        var modal:=vec(flex[i])
-        for wing in wing_surfaces[i]:
-            wing.set_instance_shader_parameter("modal",modal)
+    _rails(p.get("rails",[]),servos)
     for action in actuators:
         var node: Node3D=action.node
         var side: int=action.side
@@ -182,8 +249,11 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var power: Array=motors[mini(action.engine,motors.size()-1)] if motors.size()>0 else [0,1,0]
         var base: Transform3D=action.base
         if action.follow:
-            _sample_flex(node,base,flex[0 if side<0 else 1])
+            _support(node,base)
+        var servo:Array=servos[0 if side<0 else 1] if servos.size()==2 else []
         match action.label:
+            "station":
+                node.visible=not broken.has(part) and (part<24 or int(p.mounts[part-24][0])>0)
             "gear swing":
                 node.visible=gear>.032
                 node.basis=Basis.from_euler(Vector3(lift*((-1.55 if mig else 1.53) if part==13 else .28),0.,
@@ -197,13 +267,11 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     node.rotation.y=-a[0]*.52
             "wheel": node.rotation.x=-p.wheel[part-13]
             "canopy hinge": node.rotation.x=p.canopy*.72
-            "flap": node.basis=Basis(action.axis,a[4]*(.436 if mig else .698))
-            "leading edge": node.basis=Basis(action.axis,-.246*a[4])
-            "aileron": node.basis=Basis(action.axis,-side*.391*a[1])
+            "flap","leading edge","aileron":node.transform=base
             "stabilator":
-                node.basis=Basis.from_euler(Vector3(-.406*a[2]-(.084 if mig else 0.)*side*a[1],0.,
-                    p.tailFlex*side/(3.89 if mig else 2.3)),EULER_ORDER_XYZ)
-            "rudder": node.rotation.y=.417*a[3]
+                node.basis=Basis(action.axis,servo[3] if not servo.is_empty() else 0.)*base.basis
+                node.position=base.origin+Vector3.UP*float(p.tailFlex)
+            "rudder": node.basis=Basis(Vector3.UP,servo[4] if not servo.is_empty() else 0.)*base.basis
             "airbrake": node.rotation.x=.91*a[5]
             "dorsal brake": node.rotation.x=signf(base.basis.get_euler().x)*(.073-.935*a[5])
             "intake ramp": node.rotation.x=.789*(.96 if gear>.95 and power[0]>.39 else .084)
@@ -217,8 +285,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.position.z=base.origin.z-(.083*mount[2] if int(mount[1])==1 else 0.)
             "lamp": node.visible=p.lamps
             "beacon": node.visible=p.lamps and fmod(time,1.25)<.095
-            "sweep hinge": node.rotation.y=-side*float(p.sweep)*.84
-            "propeller","front fan": node.rotation.z=side*fmod(time*maxf(0.,power[0])*87.,TAU)
+            "sweep hinge": node.transform=base
+            "propeller": node.rotation.z=float(power[10]) if power.size()>10 else 0.
+            "front fan": node.rotation.z=side*fmod(time*maxf(0.,power[0])*87.,TAU)
             "droop nose": node.rotation.x=-.196*gear
     for entry in nozzles:
         if entry.index>=motors.size():

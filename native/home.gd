@@ -4,13 +4,18 @@ const C=preload("res://carbon.gd")
 const MISSION:=["自由飞行","冷舱启动","跑道起飞","进近着陆","编队飞行","空中拦截","对地训练","受损返航","双机对抗"]
 const WEATHER:=["晴空","疏云","阴天","阵雨"]
 const STORES:=["混合训练挂载","近程训练挂载","对地训练挂载","无外挂"]
-const FIGHTERS:=["F-20","MiG-29A"]
+const FIGHTERS:=["F-20","MiG-29A","F-15C","J-7G","J-10A"]
+const CARD=preload("res://module_card.gd")
+const ILLUSTRATION=preload("res://scenery_mark.gd")
 const TABS:=["飞行","联机","机库","设置","操纵指南"]
 const VIEW:=["外观","座舱","仪表","正上","正侧","正前"]
 signal launch
+signal soundtrack(key:String)
+var map_selected:=false
 signal connect_room(url:String,key:String,role:String,seat:int,callsign:String)
 signal preview(model:String,view:int)
 signal settings_changed
+signal configure_inputs
 signal leave
 signal notice(text:String)
 var config:Dictionary
@@ -23,6 +28,9 @@ var model:="F-20"
 var width_:=488.
 var side:=0.
 var ready_ui:=false
+var charts:Dictionary={}
+var aircraft_options:Array=[]
+var music_cache:=.25
 var connection:={"url":"ws://127.0.0.1:8777","key":"","role":"pilot","slot":0,"name":"Pilot"}
 var page:Control
 var view_area:Control
@@ -38,6 +46,9 @@ func setup(mission:Dictionary,options:Dictionary,runways:Array,models:Array)->vo
     preferences=options
     fields=runways
     catalog=models
+    for id in FIGHTERS:
+        if id in catalog and ResourceLoader.exists("res://generated/"+id+".pit.scn"):
+            aircraft_options.append(id)
     theme=C.theme()
     model=config.aircraft
     section=0
@@ -69,8 +80,13 @@ func _navigate(index:int)->void:
     preview.emit(model,display)
 
 func _select_model(id:String)->void:
+    map_selected=id=="strait"
+    if map_selected:
+        redraw_page()
+        soundtrack.emit("strait")
+        return
     model=id
-    if section==0:config.aircraft=id
+    if section==0 or section==6:config.aircraft=id
     if not id in FIGHTERS:display=0
     redraw_page()
     preview.emit(model,display)
@@ -101,12 +117,8 @@ func _flight() -> void:
     var w:=width_-64.
     _title("飞行计划",x,88,w)
     _field_title("驾驶机型",x,161.,w)
-    for i in 2:
-        var id:String=FIGHTERS[i]
-        var selected:bool=id==config.aircraft
-        var button:=C.button(page,id,x+i*(w*.5+1.),192.,w*.5-1.,54.,
-            _select_model.bind(id),"selected" if selected else "default","checkmark" if selected else "",20)
-        button.add_theme_font_override("font",C.font(2))
+    C.field(page,aircraft_options,aircraft_options.find(config.aircraft),x,192.,w,52.,
+        func(i):_select_model(aircraft_options[i]))
     _field_title("任务",x,268.,w)
     C.field(page,MISSION,int(config.scenario),x,300.,w,48.,func(i):config.scenario=i;redraw_page())
     _field_title("起降机场",x,370.,w)
@@ -131,12 +143,12 @@ func _flight() -> void:
         _field_title("对手" if int(config.scenario)==5 else "编队二号" if int(config.scenario)==4 else "飞控",x+half+14,668,half)
         if int(config.scenario)==8:
             C.field(page,catalog,catalog.find(config.opponent),x,698.,half,46.,func(i):config.opponent=catalog[i])
-            C.field(page,["增稳","直接操纵"],0 if config.assist else 1,x+half+14,698.,half,46.,func(i):config.assist=i==0)
+            C.field(page,["键鼠辅助","直接操纵"],0 if config.assist else 1,x+half+14,698.,half,46.,func(i):config.assist=i==0)
         else:
             C.field(page,catalog,catalog.find(config.wingman),x,698.,half,46.,func(i):config.wingman=catalog[i])
             C.field(page,catalog,catalog.find(config.opponent),x+half+14.,698.,half,46.,func(i):config.opponent=catalog[i])
     else:
-        C.label(page,"飞行增稳",x,672.,w-152.,44.,17)
+        C.label(page,"键鼠飞行辅助",x,672.,w-152.,44.,17)
         C.button(page,"已启用" if config.assist else "关闭",x+w-133.,674.,133.,42.,
             func():config.assist=not config.assist;redraw_page(),"active" if config.assist else "default",
             "checkmark" if config.assist else "",16)
@@ -148,6 +160,7 @@ func _flight() -> void:
     _call_to_action(primary)
 
 func _call_to_action(b:Button)->void:
+    b.set_meta("cue","confirm" if section<=2 else "return")
     b.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     b.alignment=HORIZONTAL_ALIGNMENT_LEFT
     b.add_theme_constant_override("icon_max_width",28)
@@ -161,9 +174,13 @@ func _settings()->void:
     var x:=side+32.
     var w:=width_-64.
     _title("模拟设置",x,88,w)
-    _field_title("画面质量",x,162.,w)
-    C.field(page,["移动端","性能","高画质","精细体积云"],int(preferences.quality),x,194.,w,48.,
+    _field_title("画面质量",x,162.,w*.48)
+    C.field(page,["移动端","性能","高画质","精细体积云"],int(preferences.quality),x,194.,w*.48,48.,
         func(i):preferences.quality=i;settings_changed.emit())
+    _field_title("解体阈值  kJ/kg",x+w*.52,162.,w*.48)
+    var thresholds:=[1.25,2.65,5.,9.,16.]
+    C.field(page,["1.25","2.65  默认","5.00","9.00","16.00"],thresholds.find(float(preferences.breakup_kj_kg)),
+        x+w*.52,194.,w*.48,48.,func(i):preferences.breakup_kj_kg=thresholds[i];settings_changed.emit())
     _field_title("三维渲染比例",x,265,w)
     C.field(page,["67 %","80 %","90 %","100 %","115 %"],[.67,.8,.9,1.,1.15].find(float(preferences.resolution)),x,296,w,48,
         func(i):preferences.resolution=[.67,.8,.9,1.,1.15][i];settings_changed.emit())
@@ -173,12 +190,17 @@ func _settings()->void:
     _settings_line("陀螺仪操纵","gyro",524.)
     _settings_line("触屏控制面板","touch",577.)
     _field_title("座舱垂直视场角",x,652,w*.472)
-    _field_title("主音量",x+w*.52,652,w*.48)
+    _field_title("模拟声场",x+w*.52,652,w*.48)
     C.field(page,["52°","58°","64°","70°","78°"],[52.,58.,64.,70.,78.].find(float(preferences.fov)),
         x,683.,w*.48,48.,func(i):preferences.fov=[52.,58.,64.,70.,78.][i];settings_changed.emit())
     C.field(page,["静音","25 %","50 %","75 %","100 %"],roundi(preferences.volume*4.),
         x+w*.52,683.,w*.48,48.,func(i):preferences.volume=i*.25;settings_changed.emit())
-    C.label(page,"设置将保存在本机，下次进入飞行时生效。",x,750,w,46,16,C.MUTED)
+    _field_title("主题音乐",x,739.,w*.48)
+    _field_title("界面提示音",x+w*.52,739.,w*.48)
+    for i in 2:
+        var what:=str("bgm" if i==0 else "ui_gain")
+        C.field(page,["静音","25 %","50 %","75 %","100 %"],roundi(preferences[what]*4.),
+            x+w*.52*i,768.,w*.48,42.,func(v):preferences[what]=v*.25;settings_changed.emit())
     primary=C.button(page,"返回飞行计划",side,size.y-76,width_,76,_navigate.bind(0),"primary","arrow--right",22)
     _call_to_action(primary)
 
@@ -258,17 +280,17 @@ func _guide()->void:
     var w:=width_-64.
     _title("操纵指南",x,88,w)
     var details:= [
-        ["机动",""],["俯仰 / 横滚","W S   /   A D"],["方向舵 / 轮刹","Q E   /   V"],
-        ["增减油门","Page Up / Down"],["慢车 / 军推 / 加力","0  /  8  /  9"],
-        ["自动增稳 / 保持平飞","U  /  L"],["俯仰配平","[   ]   Backspace"],
+        ["机动",""],["俯仰 / 横滚","A S  /  Q E"],["方向舵 / 轮刹","W D   /   V"],
+        ["增减油门","PgUp · PgDn / Z · X"],["慢车 / 军推 / 加力","0  /  8  /  9"],
+        ["键鼠辅助 / 平飞","Ctrl+U / Shift+A"],["俯仰配平","[   ]   Backspace"],
         ["地面操作",""],["电源 / 座舱盖","Y  /  K"],["自动启动 / 关车","Home  /  End"],
         ["左发 / 右发","Shift + 1 / 2"],["驻车 / 起落架","H  /  G"],
         ["襟翼 / 减速板","F  /  B"],["灭火 / 弹射","Ctrl + 1 / 2  /  E"],
-        ["航电与训练",""],["主模式","1  –  7"],["导航点 / 返航","N  /  I"],["雷达 / 锁定","R  /  Enter"],
-        ["切换航迹 / 挂载","Tab  /  C"],["总保险 / 发射","M  /  Space"],["热焰弹 / 箔条","Z  /  X"],
+        ["航电与训练",""],["主模式","1  –  7"],["导航点 / 返航","N  /  Ctrl+I"],["雷达 / 锁定","R  /  Enter"],
+        ["切换航迹 / 挂载","Tab  /  C"],["总保险 / 发射","Shift+S  /  Space"],["热焰弹 / 箔条","Alt+D / Ctrl+D"],
         ["抛弃外挂","Ctrl + J"],["观察和界面",""],["座舱 / 尾随 / 环视","F1   F2   F3"],
         ["飞越 / 仪表 / 友机","F4   F5   F6"],["平移视线 / 缩放","右键拖动 / 滚轮"],["控制面板 / 地图","\\  /  F10"],
-        ["全屏 / 操纵轴","F11  /  F12"],["界面显隐 / 截图","F9  /  F8"],["鼠标操纵 / 回中","J  /  T"],
+        ["全屏 / 操纵轴","F11  /  F12"],["界面显隐 / 截图","F9  /  F8"],["鼠标操纵 / 回中","J  /  Num 5"],
         ["暂停","Esc  /  P"],["手柄",""],["飞行 / 视线","左摇杆 / 右摇杆"],["方向舵 / 油门","肩键 / 十字键上下"],
         ["发射 / 轮刹","RT  /  LT"],["锁定 / 热焰弹","A  /  B"],["切换挂载 / 航迹","X  /  Y"],
         ["起落架 / 襟翼","十字键左右"],["暂停 / 视角","Start / Back"]]
@@ -302,27 +324,53 @@ func _view_input(event:InputEvent)->void:
     if event is InputEventMouseMotion and drag:drag_delta+=event.relative
     if event is InputEventScreenDrag:drag_delta+=event.relative
 
+func _toggle_music()->void:
+    if preferences.bgm>.001:
+        music_cache=preferences.bgm
+        preferences.bgm=0.
+    else:preferences.bgm=music_cache
+    settings_changed.emit()
+    redraw_page()
+
 func _hero()->void:
-    var title:="Tigershark" if model=="F-20" else "Fulcrum" if model=="MiG-29A" else "Tiger II" if model=="F-5E" else ""
-    var maker:="NORTHROP" if model in ["F-20","F-5E"] else "MIKOYAN" if model.begins_with("MiG") else "AIRCRAFT"
-    if display==1 or display==2:return
-    _shade(0,63,side,196.,Color("080e1889"),Color("080e1800"),true)
-    _shade(0,size.y-339.,side,339.,Color("080c1300"),Color("070b13f3"),true)
-    C.label(page,"%s    /    %s"%[maker,"PLAYER" if model in FIGHTERS else "AI"],48,size.y-222,side-79,28,17,Color("ceddf2"),2)
-    C.label(page,model,44,size.y-198,side*.54,103,79,Color.WHITE,1)
-    var advance:=C.font(1).get_string_size(model,HORIZONTAL_ALIGNMENT_LEFT,-1,79).x
-    C.label(page,title,65+advance,size.y-163,464,56,33,Color("e4e9f0"))
-    var line_:="单发  ·  单座  ·  轻型战斗机" if model=="F-20" else "双发  ·  单座  ·  战斗机" if model=="MiG-29A" else "AI 机组"
-    C.label(page,line_,49,size.y-101,side-118.,36,19,Color("e3e8f0"))
-    C.label(page,"© OpenStreetMap contributors    /    ESA WorldCover 2021    /    Copernicus Sentinel-2",
-        49,size.y-43,side-73,24,14,Color("b4bdca"))
-    var runway:Dictionary=fields[int(config.runway)]
-    var name_:=str(runway.name)
-    C.label(page,"海峡两岸",48,94,side-156.,39,24,C.INK,1)
-    C.label(page,"%s    /    %s     %02d:%02d"%[name_,runway.id,int(config.hour),int(config.hour*2)%2*30],
-        49,137,side-136,28,16,Color("ebf1f8"),2)
-    if section!=2:
-        C.button(page,"查看机库",side-193.,101.,156.,48.,_navigate.bind(2),"dark","cube-view",17)
+    if section==2:
+        if display not in [1,2]:
+            _shade(0,size.y-246.,side,246.,Color("060a0f00"),Color("05090ef1"),true)
+            C.label(page,model,45.,size.y-147.,side-90.,83.,58,C.INK,1)
+            C.label(page,"飞行员座舱" if model in FIGHTERS else "AI 机型",49.,size.y-59.,410.,33.,18,C.MUTED)
+        return
+    if section==0:
+        var cover:=CARD.new()
+        C.place(page,cover,0.,64.,side,size.y-64.)
+        cover.setup(model,charts.get("strait" if map_selected else model,{}),aircraft_options,
+            map_selected,_select_model,_toggle_music,preferences.bgm)
+        return
+    C.divider(page,0.,64.,size.x,size.y-64.,Color("101318"))
+    if section==4:
+        C.label(page,"快速入门",63.,117.,654.,62.,36.,C.INK,1)
+        var steps:=[
+            ["选择飞行任务","选择飞机和起降机场。自由飞行直接从空中开始，冷舱启动从断电状态开始。"],
+            ["启动与滑行","Home 启动，H 释放驻车，Page Up / Down 或 Z / X 调整油门。"],
+            ["空中操纵","Q / E 控制滚转，W / D 控制方向舵，A / S 控制俯仰。可使用方向键。"],
+            ["按需显示界面","飞行内按 F9 切换辅助界面，F12 切换操纵轴，反斜杠打开控制面板。触屏双击显示。"]]
+        for i in steps.size():
+            var y:=216.+134.*i
+            C.label(page,"%02d"%(i+1),64.,y,81.,46.,21,C.PALE,2)
+            C.label(page,steps[i][0],134.,y,side-201.,47.,22,C.INK,1)
+            var brief:=C.label(page,steps[i][1],134.,y+44.,side-215.,62.,18,C.MUTED)
+            brief.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+            C.divider(page,65.,y+118.,side-125.)
+        C.button(page,"外设与按键",64.,size.y-103.,231.,57.,func():configure_inputs.emit(),"primary","settings--adjust")
+    elif section in [1,3]:
+        var diagram:=ILLUSTRATION.new()
+        diagram.tab=section
+        diagram.scale_value=preferences.resolution
+        C.place(page,diagram,48.,192.,side-96.,size.y-335.)
+        C.label(page,"联机大厅" if section==1 else "画面与声音",57.,95.,side-124.,77.,37,C.INK,1)
+        var note_text:="房间由服务器同步飞行状态。飞行员可以接管 Agent 驾驶的座位。" if section==1 else RenderingServer.get_video_adapter_name()
+        C.label(page,note_text,61.,size.y-104.,side-92.,46.,17,C.MUTED,2)
+        C.label(page,"WEBSOCKET   /   120 HZ" if section==1 else "VULKAN   /   "+RenderingServer.get_current_rendering_method().to_upper(),
+            61.,size.y-60.,side-95.,36.,15,C.PALE,2)
 
 func redraw_page()->void:
     if not ready_ui or size.x<430. or size.y<320.:return
@@ -350,6 +398,7 @@ func redraw_page()->void:
     C.place(page,brand,26.,14.,38.,38.)
     C.label(page,"AirCombat",78.,7.,163.,48.,26,C.INK,1)
     C.divider(page,243.,18.,1.,27.,Color("515256"))
+    C.button(page,"外设与按键",size.x-600.,0.,177.,63.,func():configure_inputs.emit(),"ghost","settings--adjust",17)
     var dx:=268.
     for i in TABS.size():
         var w:=150. if i==4 else 119.
@@ -358,7 +407,7 @@ func redraw_page()->void:
         b.name="tab_"+str(i)
         dx+=w
     var gpu:=RenderingServer.get_video_adapter_name().replace("NVIDIA GeForce ","").replace(" Laptop GPU","")
-    var hardware:=C.label(page,gpu,size.x-461.,14.,368.,36.,15,C.MUTED,2)
+    var hardware:=C.label(page,gpu,size.x-454.,14.,361.,36.,15,C.MUTED,2)
     hardware.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     var close:=C.button(page,"",size.x-64.,0,64.,63.,func():leave.emit(),"ghost","close",18)
     close.tooltip_text="退出模拟器"

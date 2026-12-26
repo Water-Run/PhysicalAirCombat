@@ -26,6 +26,7 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     const auto in = initial(start);
     state_.controls.gear = in.gear_down ? 1 : 0;
     state_.controls.flaps = in.flaps;
+    state_.controls.pitch = start.elevator_bias;
     state_.controls.brake = in.parking ? 1 : 0;
     state_.controls.left_store_kg = in.stores_kg[0];
     state_.controls.right_store_kg = in.stores_kg[1];
@@ -74,7 +75,7 @@ void Systems::engine(int i, const FlightState& flight, const Commands& in,
         plant.blocked = Inhibit::timeout; // cycle the switch before retrying
     } else if (plant.stage==running && turbine.running) {
         cmd.cutoff = false;
-        const bool can_augment = turbine.n2>96 && health>.74 && state_.powered;
+        const bool can_augment = spec_.units[i].augmented && turbine.n2>96 && health>.74 && state_.powered;
         const double wet = can_augment ? unit((lever-military_detent)/(1.-military_detent)) : 0;
         plant.augmentation = approach(plant.augmentation, wet, wet>0 ? 1.25 : 5.);
         const double dry = unit(lever/military_detent);
@@ -137,11 +138,30 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         }
         pitch = (y*.53 + .066*error)*arm + pitch_integral_
               - f.q_rad_s*.49 - unit((1.4-margin)/5.5)*.58;
-        roll = x*arm - .115*f.p_rad_s;
-        yaw = rudder*arm - .56*(f.r_rad_s - 9.81*std::sin(f.roll_deg*rad)/f.tas_mps)
-             + .021*f.beta_deg;
+        // Schedule rudder authority with dynamic pressure. The pedals keep
+        // their full low-speed travel, including steering on the runway.
+        const double authority=.186+.814/(1.+std::max(0.,f.qbar_pa)/4580.);
+        yaw = rudder*arm*authority - .56*(f.r_rad_s - 9.81*std::sin(f.roll_deg*rad)/f.tas_mps)
+             + .026*f.beta_deg;
+        // Feed forward the dihedral, rudder and yaw-rate terms of the
+        // generated rolling moment. The controller moves the ailerons,
+        // so hydraulic or structural failure still limits compensation.
+        const double commanded=unit(std::abs(rudder)*8.)*unit((.41-std::abs(x))/.32);
+        const double adverse=.075*f.beta_deg*rad-.012*a.yaw
+                            -.135*spec_.span_m*.5*f.r_rad_s/std::max(45.,f.tas_mps);
+        const double roll_power=spec_.roll_power;
+        const double ff=std::clamp(adverse/roll_power,-.268,.268);
+        rudder_compensation_=approach(rudder_compensation_,commanded*ff,.83);
+        if(commanded>.1 && actuation>.52 && dmg.aero.roll>.76) {
+            roll_hold_=std::clamp(roll_hold_-f.p_rad_s*.57*fixed_dt,-.053,.053);
+        } else roll_hold_=approach(roll_hold_,0.,.088);
+        roll = x*arm - .115*f.p_rad_s+rudder_compensation_+roll_hold_;
     } else {
-        pitch_integral_ = approach(pitch_integral_,0,.28);
+        // Keep the trim that was established at handover. Switching to
+        // stick/gyro must not introduce a spurious nose-down transient.
+        if(airborne)pitch+=pitch_integral_;
+        else pitch_integral_ = approach(pitch_integral_,0,.28);
+        rudder_compensation_=roll_hold_=0.;
         if (in.assist && f.wow) {
             // Dampen rapid rotation while the main gear still carries weight.
             pitch -= .78*f.q_rad_s;
@@ -150,11 +170,15 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     state_.trim = norm(in.elevator_trim)*.38 + pitch_integral_;
     pitch += norm(in.elevator_trim)*.38;
     // Metered control reversion with both hydraulic systems down.
-    a.roll = approach(a.roll,norm(roll + dmg.roll_jam), 4.25*actuation+.033);
+    a.roll = approach(a.roll,norm(roll + in.aileron_trim*.192 + dmg.roll_jam), 4.25*actuation+.033);
     a.pitch = approach(a.pitch,norm(pitch + dmg.pitch_jam), 3.4*actuation+.028);
-    a.yaw = approach(a.yaw,norm(yaw), 2.9*actuation+.03);
+    a.yaw = approach(a.yaw,norm(yaw + in.rudder_trim*.25), 2.9*actuation+.03);
     a.steer = approach(a.steer, rudder*unit(1.1-f.tas_mps/62.), 2.8*actuation);
-    a.brake = approach(a.brake,in.parking ? 1 : unit(in.brake)*(.2+.8*actuation),6.);
+    const double effectiveness=.2+.8*actuation;
+    const double pressure_demand=in.runup && f.wow ? 1. : unit(in.brake);
+    a.brake = approach(a.brake,in.parking?1.:pressure_demand*effectiveness,6.);
+    for(int side=0;side<2;++side)
+        a.pedal[side]=approach(a.pedal[side],unit(in.pedal[side])*effectiveness,7.6);
     a.flaps = approach(a.flaps,unit(in.flaps)*unit((160.-f.cas_mps)/30.),actuation/4.2);
     a.speed_brake = approach(a.speed_brake,unit(in.speed_brake),actuation*.72);
 

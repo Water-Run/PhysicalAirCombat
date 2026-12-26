@@ -580,7 +580,6 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
 export class Cockpit {
   readonly root=new T.Group();
   private readonly dials:Instruments3D;
-  private readonly sight:Sight;
   private readonly moves:FrameUpdate[]=[];
   private readonly trim:Trim;
 
@@ -603,7 +602,7 @@ export class Cockpit {
       for(const z of [0,.12])box(e,p.red,[0,-.017,z],[.019,.104,.018],.007);
     }
     this.dials=mainPanel(root,p,this.moves);
-    this.sight=new Sight(root,mig);
+    new Sight(root,id);
     controlStick(root,p,this.moves);
     batch(root);
     root.traverse(o=>{if(o instanceof T.Mesh){o.castShadow=false;o.receiveShadow=false;}});
@@ -612,7 +611,6 @@ export class Cockpit {
   update(s:Instruments,ambient=1){
     for (const fn of this.moves) fn(s);
     this.dials.update(s,Math.max(s.powered?.58:0,ambient));
-    this.sight.update(s);
     this.trim.words.color.setScalar(clamp(ambient+(s.powered?.13:0),.12,1.));
   }
 }

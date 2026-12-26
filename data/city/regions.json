@@ -1,0 +1,14 @@
+[
+  {"key":"yongtai","name":"永泰 · 樟城","lat":25.87099,"lon":118.93057,"width":12000,"height":12000},
+  {"key":"minqing","name":"闽清 · 梅城","lat":26.22201,"lon":118.85759,"width":12000,"height":12000},
+  {"key":"minhou","name":"闽侯 · 甘蔗","lat":26.15036,"lon":119.13786,"width":14400,"height":12000},
+  {"key":"fuqing","name":"福清 · 玉融","lat":25.72373,"lon":119.37954,"width":18000,"height":14400},
+  {"key":"changle","name":"长乐 · 吴航","lat":25.96604,"lon":119.51856,"width":12800,"height":12400},
+  {"key":"lianjiang","name":"连江 · 凤城","lat":26.20123,"lon":119.53490,"width":12400,"height":12000},
+  {"key":"luoyuan","name":"罗源 · 凤山","lat":26.49296,"lon":119.54482,"width":14800,"height":12000},
+  {"key":"langqi","name":"琅岐","lat":26.08617,"lon":119.57321,"width":12000,"height":12000},
+  {"key":"jinfeng","name":"金峰 · 滨海","lat":25.98086,"lon":119.62761,"width":12800,"height":14800},
+  {"key":"qingkou","name":"青口","lat":25.89752,"lon":119.37396,"width":12800,"height":12000},
+  {"key":"pingtan","name":"平潭 · 潭城","lat":25.50164,"lon":119.78640,"width":14400,"height":13200},
+  {"key":"jiangyin","name":"江阴","lat":25.45857,"lon":119.31551,"width":12000,"height":12000}
+]

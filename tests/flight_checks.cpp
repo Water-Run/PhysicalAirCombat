@@ -98,7 +98,8 @@ void cruise(Start start) {
     std::cout<<"trim angle="<<start.pitch_deg<<" throttle="<<start.starting_power<<" elevator="<<start.elevator_bias<<'\n';
     Rig r(start);
     require(std::abs(r.s.pitch_deg-start.pitch_deg)<.1,"initial pitch");
-    const double mass=start.aircraft=="F-5E"?6304.7:start.aircraft=="F-20"?6807.5:13565;
+    const auto& definition=airframe(start.aircraft);
+    const double mass=definition.dry_mass+definition.fuel_capacity_kg*start.fuel;
     require(std::abs(r.s.mass_kg-mass)<1,"airframe mass");
     double peak=0;
     for (int i=0;i<120*90;++i) {
@@ -204,7 +205,7 @@ void recovery(Start start) {
 int main(int argc, char** argv){
     if(argc>1) std::filesystem::current_path(argv[1]);
     int failed=0;
-    for (auto id : {"F-20","F-5E","MiG-29A"}) {
+    for (auto id : {"F-20","F-5E","MiG-29A","F-15C","J-7G","J-10A"}) {
         std::cout << "\n" << id << '\n';
         Start start;
         start.aircraft=id;

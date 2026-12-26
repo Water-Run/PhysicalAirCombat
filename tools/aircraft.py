@@ -6,6 +6,8 @@ CG (x aft, y right, z up). All table ordinates without published provenance
 are game model estimates. See docs/flight-model.md for the calibration plan.
 """
 import argparse
+import fleet
+import shaft_power
 from collections import defaultdict
 import json
 from pathlib import Path
@@ -93,7 +95,7 @@ def engine(name, spec):
         ("maxn1", 100), ("maxn2", 100), ("n1spinup", 2.15),
         ("n2spinup", spec["spinup_rate"]), ("n1startrate", 3.4),
         ("n2startrate", spec["start_rate"]), ("n1spindown", 3.5), ("n2spindown", 4.5),
-        ("augmented", 1), ("augmethod", 2), ("injected", 0),
+        ("augmented", int(spec["wet_kn"]>spec["mil_kn"]+.01)), ("augmethod", 2), ("injected", 0),
     ]:
         child(e, tag, value)
     idle = [[0, .035, .027, .021, .015, .009, .006, .002],
@@ -112,11 +114,25 @@ def engine(name, spec):
     return e
 
 
+def racks(name, a):
+    # Local aircraft coordinates shared by JSBSim, the truss and renderer.
+    scale = a["span_m"]
+    rows = {
+        "F-20": [[1.754,-.63,.651],[4.109,-.176,1.022]],
+        "MiG-29A": [[2.608,-.295,.498],[3.867,-.419,1.207]],
+        "F-5E": [[1.754,-.535,.651],[4.201,-.142,1.022]],
+        "F-15C": [[2.845,-.638,.23],[3.312,-.402,.65]],
+        "J-7G": [[1.873,-.649,.489],[3.139,-.528,1.669]],
+        "J-10A": [[1.737,-.667,.761],[3.56,-.551,1.364]],
+    }.get(name, [[.191*scale,-.48,.36],[.337*scale,-.38,1.13]])
+    return [[s*x,y,z] for x,y,z in rows for s in (-1,1)]
+
+
 def airframe(name, a):
     root = ET.Element("fdm_config", name=name, version="2.0", release="ALPHA")
     header = child(root, "fileheader")
     child(header, "author", "AirCombat")
-    child(header, "description", "Independent simulation estimates for mobile flight training")
+    child(header, "description", "Independent AirCombat simulation estimates")
     m = child(root, "metrics")
     child(m, "wingarea", a["area_m2"] * FT**2, "FT2")
     child(m, "wingspan", a["span_m"] * FT, "FT")
@@ -130,12 +146,12 @@ def airframe(name, a):
         child(balance, label, inertia * FT * LBF, "SLUG*FT2")
     child(balance, "emptywt", a["mass_empty_equipped_kg"] * LB, "LBS")
     loc(balance, (0, 0, 0), name="CG")
-    # A balanced pair of stores near the wing box. Released mass is set through
-    # pointmass-weight-lbs at runtime. These are separate from expendable fuel.
-    for side in (-1, 1):
-        mass = child(balance, "pointmass", name="store-L" if side < 0 else "store-R")
+    # Four independent masses. Outer stations affect roll inertia more
+    # strongly per kilogram and keep their own moment arm after a release.
+    for i,(x,y,z) in enumerate(racks(name,a)):
+        mass = child(balance, "pointmass", name="station-"+str(i+1))
         child(mass, "weight", 0, "LBS")
-        loc(mass, (0, side * .255 * a["span_m"], -.37))
+        loc(mass, (z,x,y))
 
     height, nose, main, track = a["contact_m"]
     gear = child(root, "ground_reactions")
@@ -156,18 +172,19 @@ def airframe(name, a):
         child(wheel, "retractable", 1)
 
     prop = child(root, "propulsion")
-    x,y,z = a["engine_offsets_m"]
-    for i,side in enumerate([0] if a["engine_count"]==1 else [-1, 1]):
-        eng = child(prop, "engine", file=a["engine"])
-        child(eng, "feed", i)
-        if not side:
+    for i,unit in enumerate(a["engines"]):
+        eng = child(prop, "engine", file=unit["id"])
+        child(eng, "feed", i%2)
+        if len(a["engines"])==1:
             child(eng, "feed", 1)
         child(eng, "feed", 2)
-        thrust = child(eng, "thruster", file="axial")
-        loc(thrust, (x, y*side, z))
+        shaft=unit["drive"]!="jet"
+        thrust = child(eng, "thruster", file="disk-"+unit["id"] if shaft else "axial")
+        loc(thrust, unit["point"])
         orient = child(thrust, "orient", unit="DEG")
         for axis in "xyz":
             child(orient, axis, 0)
+        if shaft:child(thrust,"sense",unit["sense"])
     for i,side in enumerate([-1, 1, 0]):
         tank = child(prop, "tank", type="FUEL", number=str(i))
         loc(tank, (.11 if side else -.09, side*a["span_m"]*.171, -.024))
@@ -176,9 +193,10 @@ def airframe(name, a):
         child(tank, "contents", capacity * .75, "LBS")
         child(tank, "priority", 1 if side else 2)
     systems = child(root, "flight_control", name="AirCombat actuators")
-    for key in ("lift-scale", "tail-eff", "fin-eff", "roll-eff"):
+    for key in ("lift-scale", "tail-eff", "fin-eff", "roll-eff","roll-damp","pitch-damp","induced-scale"):
         child(systems, "property", "ac/"+key, value="1")
-    for key in ("damage-drag", "stores-drag", "roll-bias", "yaw-bias", "pitch-bias"):
+    for key in ("damage-drag", "stores-drag", "roll-bias", "yaw-bias", "pitch-bias",
+                "lift-increment","roll-increment","side-increment"):
         child(systems, "property", "ac/"+key, value="0")
 
     aero = child(root, "aerodynamics")
@@ -194,17 +212,19 @@ def airframe(name, a):
     aoa_abs = function("abs", AOA)
     compression = lookup(MACH, [(0,1),(.52,1.01),(.9,1.085),(1.06,1.055),(1.25,.93),(1.8,.77),(2.6,.65)])
     ground_lift = lookup("position/h-agl-ft", [(0,1.12),(6,1.075),(18,1.025),(48,1)])
-    lift = mul("ac/lift-scale", add(
+    clean = add(
         mul(lookup(AOA, a["lift"]), compression, ground_lift),
         mul(FLAPS, lookup(AOA, [(-55,0),(-15,.12),(0,.305),(13,.245),(25,.105),(45,0)])),
-        mul(.078, ELEVATOR, "ac/tail-eff"), mul(3.2,c2v,Q)))
+        mul(.078, ELEVATOR, "ac/tail-eff"), mul(3.2,c2v,Q))
+    term(child(aero,"function",name="ac/clean-CL"), clean)
+    lift=add(mul("ac/lift-scale","ac/clean-CL"),"ac/lift-increment")
     term(child(aero,"function",name="ac/CL"), lift)
     terms["LIFT"].append(("aero-lift", "ac/CL"))
     terms["DRAG"].extend([
         ("zero-lift", a["parasite_cd"]),
         ("transonic", lookup(MACH, [(0,0),(.7,.0009),(.86,.004),(.97,.018),(1.06,.028),
                                     (1.2,.023),(1.5,.018),(2,.015),(2.5,.018),(3,.048)])),
-        ("induced", mul(a["induced_factor"],"ac/CL","ac/CL",
+        ("induced", mul(a["induced_factor"],"ac/CL","ac/CL","ac/induced-scale",
                         lookup("position/h-agl-ft", [(0,.42),(6,.62),(18,.88),(48,1)]))),
         ("airframe", add(mul(.023, "gear/gear-pos-norm"), mul(.057, FLAPS, FLAPS),
                          mul(.079, BRAKE), mul(.39,BETA,BETA), "ac/damage-drag", "ac/stores-drag")),
@@ -213,15 +233,15 @@ def airframe(name, a):
                                    (90,1.38),(130,.87),(180,.21)])),
     ])
     terms["SIDE"].append(("sideslip", add(mul(-.62,BETA),mul(.147,RUDDER,"ac/fin-eff"),
-                                          mul(.214,b2v,R),mul(-.06,b2v,P))))
+                                          mul(.214,b2v,R),mul(-.06,b2v,P),"ac/side-increment")))
     terms["ROLL"].append(("lateral", add(
         mul(a["roll_power"], AILERON,"ac/roll-eff",
             lookup(AOA,[(-65,.12),(-15,.83),(4,1),(17,.875),(30,.48),(55,.19),(100,.13)])),
-        mul(-.075,BETA), mul(-.37,b2v,P), mul(.135,b2v,R),
-        mul(-.012,RUDDER,"ac/fin-eff"), mul("ac/roll-bias","ac/CL"))))
+        mul(-.075,BETA), mul(-.37,b2v,P,"ac/roll-damp"), mul(.135,b2v,R),
+        mul(-.012,RUDDER,"ac/fin-eff"), mul("ac/roll-bias","ac/clean-CL"),"ac/roll-increment")))
     terms["PITCH"].append(("longitudinal",add(
         lookup(AOA, a["pitch_moment"]), mul(-a["pitch_power"],ELEVATOR,"ac/tail-eff"),
-        mul(-11.8,c2v,Q), mul(-.015,FLAPS), mul(-.012,BRAKE), "ac/pitch-bias",
+        mul(-11.8,c2v,Q,"ac/pitch-damp"), mul(-.015,FLAPS), mul(-.012,BRAKE), "ac/pitch-bias",
         mul(lookup(MACH,[(0,0),(.8,0),(1.08,-.00092),(1.6,-.00052),(2.6,-.00033)]),aoa_abs))))
     terms["YAW"].append(("directional", add(
         mul("ac/fin-eff",add(mul(.164,BETA),mul(-a["yaw_power"],RUDDER),mul(-.31,b2v,R))),
@@ -241,9 +261,15 @@ def airframe(name, a):
 def generate():
     profiles = json.loads((DATA / "aircraft.json").read_text("utf-8"))
     engines = json.loads((DATA / "engines.json").read_text("utf-8"))
+    profiles,engines=fleet.generate(profiles,engines)
     yield MODEL / "engine/axial.xml", xml(ET.Element("direct", name="Axial"))
     for name, spec in engines.items():
-        yield MODEL / "engine" / (name + ".xml"), xml(engine(name, spec))
+        if spec["drive"]!="jet":
+            definition=shaft_power.piston(spec) if spec["drive"]=="piston" else shaft_power.turbo(spec)
+            yield MODEL/"engine"/("disk-"+name+".xml"),xml(shaft_power.disk(spec))
+        else:
+            definition=engine(name,spec)
+        yield MODEL / "engine" / (name + ".xml"), xml(definition)
     for name, spec in profiles.items():
         yield MODEL / "aircraft" / name / (name + ".xml"), xml(airframe(name, spec))
 
@@ -256,9 +282,42 @@ def generate():
         nums += a["contact_m"]
         nums.append(a["mass_empty_equipped_kg"])
         inertia = ", ".join(map(val,a["inertia_kg_m2"]))
-        out.append('    {"' + name + '", ' + ", ".join(map(val,nums)) + ", {" + inertia + "}},")
+        stations=", ".join("{"+", ".join(map(val,p))+"}" for p in racks(name,a))
+        modules=[]
+        for unit in a["engines"]:
+            x,y,z=unit["point"]
+            numeric=[unit[k] for k in ("rated_kw","rpm","diameter","blades","ratio","sense")]
+            modules.append('{"'+unit["id"]+'", PropulsionType::'+unit["drive"]+', {'+
+                           ", ".join(map(val,(y,z,x)))+'}, '+str(unit["aug"]).lower()+', '+
+                           ", ".join(map(val,numeric))+"}")
+        eye=a["eye_m"]
+        flags=(a["form"] in fleet.FINS,a["form"]=="firebird",a["player"])
+        def rows(values):
+            return "{{"+", ".join("{"+", ".join(map(val,p))+"}" for p in values)+"}}"
+        wing=a["plan"]
+        plan=", ".join(map(val,(len(wing["ribs"]),wing["division"],wing["hinge"],
+                                a["full_flap_deg"],a["chord_m"],a["induced_factor"])))
+        plan+=", "+rows(wing["ribs"])+", "+str(len(a["lift"]))+", "+rows(a["lift"])
+        out.append('    {"'+name+'", '+", ".join(map(val,nums))+", {"+inertia+"}, {{"+stations+
+            "}},\n     {{"+", ".join(modules)+"}}, Role::"+a["role"]+", {"+
+            ", ".join(map(val,(eye[1],eye[2],eye[0])))+"}, "+
+            ", ".join(map(val,(a["speed"],a["roll_power"],a["sweep_delta"])))+", "+
+            ", ".join(str(b).lower() for b in flags)+",\n     {"+plan+"}},")
     out.append("};")
     yield ROOT / "src/aircraft/specs.inc", "\n".join(out) + "\n"
+
+    ids=["// SPDX-License-Identifier: GPL-3.0-or-later",
+         "// Generated aircraft registration. F-20 remains the default seat."]
+    for name in [*fleet.PLAYERS,*(n for n in profiles if n not in fleet.PLAYERS)]:
+        player=profiles[name]["player"]
+        capability="common | bit(Mode::vertical)"
+        if name in ("MiG-29A","J-10A"):capability+=" | bit(Mode::helmet)"
+        kind="Seat::player, "+capability if player else "Seat::ai_only, 0"
+        ids.append('    registry.add({"'+name+'", '+kind+'});')
+    yield ROOT/"src/aircraft/catalogue.inc","\n".join(ids)+"\n"
+    for name,a in profiles.items():
+        a["stations"]=racks(name,a)
+    yield DATA/"fleet.json",json.dumps(profiles,ensure_ascii=False,indent=2)+"\n"
 
     runways = json.loads((DATA / "airfields.json").read_text("utf-8"))
     out = ["// SPDX-License-Identifier: GPL-3.0-or-later", "// Generated from data/airfields.json"]

@@ -10,7 +10,8 @@ namespace aircombat {
 namespace {
 constexpr bool wing(int part){return part>=RootL && part<=WingR;}
 constexpr bool gear(int part){return part>=NoseGear && part<=GearR;}
-constexpr bool engine(int part){return part==MotorL || part==MotorR || part>=ExtraMotor;}
+constexpr bool engine(int part){return part==MotorL || part==MotorR || (part>=ExtraMotor && part<Pylon0);}
+constexpr bool pylon(int part){return part>=Pylon0 && part<=Pylon3;}
 
 int principal(Vec h) {
     return h.x>h.y && h.x>h.z ? 0 : h.y>h.z ? 1 : 2;
@@ -49,6 +50,7 @@ void Physiology::update(double nz) {
 }
 
 Structure::Structure(const Airframe& a):spec_(a) {
+    for(auto& paths:continuity_)paths.fill(1.);
     nodes_.reserve(part_count*cell_nodes);
     links_.reserve(part_count*112);
     const double l=a.length_m, b=a.span_m*.5;
@@ -60,19 +62,46 @@ Structure::Structure(const Airframe& a):spec_(a) {
     module(Tail,Keel,{0,-cy*.23,l*.248},{b*.141,h*.202,l*.128});
     for(int i=0;i<2;++i){
         const int d=i?1:-1;
-        const double fy=mig?.126:-.21;
-        module(RootL+i,Keel,{d*b*.37,fy,l*.019},{b*.207,.127,l*.129});
-        module(WingL+i,RootL+i,{d*b*.785,fy-.178,l*.093},{b*.209,.073,l*.067});
-        module(StabL+i,Tail,{d*b*.439,mig?-.332:.04,l*.307},{b*.232,.083,l*.058});
-        if(mig || i==0)
-            module(FinL+i,Tail,{mig?d*1.745:0.,h*.732,l*.261},{.108,h*.523,l*.07});
+        const auto& plan=a.plan;
+        for(int outer=0;outer<2;++outer){
+            const int first=outer?plan.division:0,last=outer?plan.count-1:plan.division;
+            const double inner=plan.ribs[first].span,tip=plan.ribs[last].span;
+            double lo=1.e9,hi=-1.e9,le=1.e9,te=-1.e9;
+            for(int k=first;k<=last;++k){
+                const auto& r=plan.ribs[k];
+                lo=std::min(lo,r.height-.5*r.depth);hi=std::max(hi,r.height+.5*r.depth);
+                le=std::min(le,r.leading);te=std::max(te,r.trailing);
+            }
+            module((outer?WingL:RootL)+i,outer?RootL+i:Keel,
+                   {d*(inner+tip)*.5,(lo+hi)*.5,(le+te)*.5},
+                   {(tip-inner)*.5,(hi-lo)*.5,(te-le)*.5});
+        }
+        const double size=std::clamp(b/4.5,.84,7.);
+        const double tail_x=a.canard?-.175:.307;
+        if(a.id!="Mirage-2000C" && a.id!="F-117A" && a.id!="SR-71A" && a.id!="Tu-144D")
+            module(StabL+i,a.canard?Keel:Tail,{d*b*(a.canard?.315:.414),mig?-.332:a.canard?.43:.04,l*tail_x},
+                   {b*(a.canard?.168:.208),.083*size,l*(a.canard?.032:.058)});
+        if(a.twin_fin || i==0)
+            module(FinL+i,Tail,{a.twin_fin?d*(mig?1.745:b*.301):0.,h*.732,l*.261},
+                   {.108*size,h*.523,l*.07});
         module(GearL+i,Keel,{d*a.main_y_m,-h*.65,a.main_x_m},{.152,h*.341,.265});
     }
     module(NoseGear,Keel,{0,-h*.52,a.nose_x_m},{.125,h*.469,.22});
     for (int i=0;i<a.engine_count;++i) {
-        const double x=a.engine_count==1 ? 0 : (i%2 ? 1 : -1)*b*(mig?.154:.087);
-        module(engine_part(i),Keel,{x,mig?-.45:0.,l*.171},
-               {a.engine_count==1?.456:std::min(.516,b*.092),.405,l*.136});
+        const auto& fit=a.units[i];
+        const Vec mount=fit.point;
+        const double x=std::abs(mount.x);
+        const bool pod=x>a.plan.ribs[0].span+.02*b && a.role!=Role::fighter;
+        const int support=pod?(x>a.plan.ribs[a.plan.division].span?WingL:RootL)+(mount.x>0.):Keel;
+        // The reference station is the exhaust/propeller for a buried unit
+        // and the nacelle station for a pod. Preserve all lateral offsets.
+        const double radius=fit.type!=PropulsionType::jet?fit.diameter*.144:
+            pod?std::clamp(h*(a.role==Role::liner?.315:.209),.343,x*.25+.25):
+            std::clamp(h*(a.engine_count==1?.269:.218),.31,1.114);
+        const double depth=pod?radius*2.09:std::min(l*.139,std::max(1.06,radius*4.578));
+        const bool pusher=fit.type==PropulsionType::piston;
+        const double center=mount.z+(pod?(pusher?-depth:fit.diameter>0.?depth:0.):-depth);
+        module(engine_part(i),support,{mount.x,mount.y,center},{radius,radius,depth});
     }
     double allocated=0;
     for(int i=1;i<part_count;++i)if(parts_[i].active)allocated+=parts_[i].mass;
@@ -85,6 +114,40 @@ Structure::Structure(const Airframe& a):spec_(a) {
     }
 }
 
+void Structure::remass(int id,double kg){
+    auto& part=parts_[id];
+    part.mass=kg;
+    for(int i=0;i<cell_nodes;++i){
+        auto& n=nodes_[begin_[id]+i];
+        n.mass=kg/cell_nodes;
+        if(n.inv_mass>0.)n.inv_mass=1./n.mass;
+    }
+}
+
+void Structure::station(int index,double kg){
+    if(index<0||index>=4||!std::isfinite(kg)||kg<0.||kg>3000.)
+        throw std::invalid_argument("Invalid hardpoint load");
+    const auto id=Pylon0+index;
+    auto& p=parts_[id];
+    if(p.detached)return;
+    if(!p.active){
+        if(kg<=0.)return;
+        const bool tip=index>=2 && (spec_.id=="F-20" || spec_.id=="F-5E");
+        const double hardware=tip?13.7:index<2?32.8:21.6;
+        const Vec position=spec_.stations[index]+Vec{tip?(index%2?-.086:.086):0.,tip?0.:.157,.011};
+        module(id,(index<2?RootL:WingL)+(index%2),position,{tip?.083:.072,tip?.055:.167,.79});
+        // The station frame is part of empty equipped mass. Its store is
+        // an additional JSBSim point mass, never counted in the dry tensor.
+        remass(Keel,parts_[Keel].mass-hardware);
+        remass(id,hardware);
+    }
+    if(kg!=p.payload){
+        const double hardware=p.mass-p.payload;
+        p.payload=kg;
+        remass(id,hardware+kg);
+    }
+}
+
 void Structure::module(int id,int parent,Vec center,Vec half) {
     begin_[id]=static_cast<int>(nodes_.size());
     PartState& state=parts_[id];
@@ -94,10 +157,15 @@ void Structure::module(int id,int parent,Vec center,Vec half) {
         (id==RootL||id==RootR)?.053:wing(id)?.023:gear(id)?(id==NoseGear?.011:.018):
         engine(id)?.176/spec_.engine_count:(id==FinL||id==FinR)?.013:.014;
     state.mass=spec_.dry_mass*fraction;
-    const int axis=principal(half);
+    const int axis=wing(id)?0:principal(half);
     for(int ring=0;ring<rings;++ring){
         for(int n=0;n<4;++n) {
-            const Vec p=center+box_offset(half,axis,2.*ring/(rings-1.)-1.,n&1,n&2);
+            Vec p=center+box_offset(half,axis,2.*ring/(rings-1.)-1.,n&1,n&2);
+            if(wing(id)){
+                const double x=std::abs(center.x)+half.x*(2.*ring/(rings-1.)-1.);
+                const auto section=spec_.plan.at(x);
+                p=section.point(center.x>0.,n&2 ? 1.:0.,n&1 ? 1.:-1.);
+            }
             const double mass=state.mass/cell_nodes;
             const double inverse=id==Keel && (ring==rings/2-1 || ring==rings/2) ? 0. : 1./mass;
             const int index=static_cast<int>(nodes_.size());
@@ -139,7 +207,7 @@ void Structure::module(int id,int parent,Vec center,Vec half) {
 void Structure::join(int a,int b,int part,bool joint) {
     const double len=(nodes_[a].base-nodes_[b].base).length();
     if(len<.0001)return;
-    const double material=wing(part)?1.24:gear(part)?.842:engine(part)?1.7:2.32;
+    const double material=pylon(part)?(part<Pylon2?.176:.091):wing(part)?1.24:gear(part)?.842:engine(part)?1.7:2.32;
     // Section area follows design gross load. A square-root scale made
     // transport spars collapse at steady cruise as the catalogue grew.
     const double design=spec_.dry_mass+.75*spec_.fuel_capacity_kg;
@@ -148,7 +216,7 @@ void Structure::join(int a,int b,int part,bool joint) {
     const double stiffness=4.2e7*size*material*(joint?1.086:1.);
     const double compliance=std::max(.22,len)/stiffness;
     // Slight deterministic variation models differing tie angles and section areas.
-    const double strength=material*size*48300.*(wing(part)?1.43*limit:gear(part)?1.:.94)*(.84+.023*((a*7+b*11)%15))*(joint?.66:1.);
+    const double strength=material*size*48300.*(pylon(part)?4.63:wing(part)?1.43*limit:gear(part)?1.:.94)*(.84+.023*((a*7+b*11)%15))*(joint?.66:1.);
     links_.push_back({a,b,part,len,len,compliance,strength,0,0,0,joint,false});
     auto& c=links_.back();
     c.tangent=(nodes_[a].base-nodes_[b].base)/len;
@@ -299,13 +367,104 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
         fatigue_load_[RootL+i]=std::max(overMoment,.814*overload);
         loads[StabL+i].y+=f.aero_pitch_nm/(.85*spec_.length_m);
     }
-    for(int i=0;i<spec_.engine_count;++i)loads[engine_part(i)].z=-f.engines[i].thrust_n;
+    const Vec omega{f.q_rad_s,-f.r_rad_s,-f.p_rad_s};
+    for(int i=0;i<4;++i){
+        auto& store=parts_[Pylon0+i];
+        if(!store.active || store.detached)continue;
+        const auto arm=spec_.stations[i];
+        Vec acceleration=f.acceleration;
+        acceleration.y=g;
+        acceleration+=f.angular_accel.cross(arm)+omega.cross(omega.cross(arm));
+        // The mounted mass loads its two lugs in the rotating frame. The
+        // force in the slipstream is resolved about the actual span station.
+        const double q=std::clamp(f.qbar_pa,0.,220000.);
+        const double drag_area=.0037+spec_.area_m2*.000009*store.payload;
+        const Vec air{q*drag_area*std::sin(f.beta_deg*radians)*2.6,
+                      q*drag_area*std::sin(f.alpha_deg*radians)*1.68,q*drag_area};
+        const Vec reaction=air-acceleration*store.mass;
+        store.applied_load=reaction;
+        loads[Pylon0+i]=reaction;
+        // The modal solution already subtracts store inertia, whereas the
+        // truss now contains the actual store. Return that term exactly once.
+        loads[RootL+i%2].y+=.59*store.payload*g;
+        loads[WingL+i%2].y+=.41*store.payload*g;
+        const double nominal=(i<2?272.:124.)*gravity*spec_.limit_g;
+        const Vec eccentric=arm-store.center;
+        const double moment=eccentric.cross(reaction).length();
+        const double ratio=(reaction.length()+moment/.864)/nominal;
+        store.load_factor=ratio;
+        fatigue_load_[Pylon0+i]=std::max(0.,ratio-1.)*1.49;
+    }
+    for(int i=0;i<spec_.engine_count;++i){
+        loads[engine_part(i)].z=-f.engines[i].thrust_n;
+        const auto& unit=parts_[engine_part(i)];
+        const Vec rates=f.angular_accel.cross(unit.center)+omega.cross(omega.cross(unit.center));
+        loads[engine_part(i)]-=rates*unit.mass;
+    }
     for(int i=0;i<3;++i)loads[NoseGear+i].y=f.wheels[i].load_n;
     for(auto& n:nodes_) {
         n.force=loads[n.part]/cell_nodes;
+        if(pylon(n.part)){
+            const auto& station=parts_[n.part];
+            const double local=(n.base.y-station.center.y)/station.half.y;
+            n.force*=1.-.81*local;
+        }
         if(gear(n.part)) {
             const auto& part=parts_[n.part];
             n.force*=std::clamp(1.-(n.base.y-part.center.y)/part.half.y,0.,2.);
+        }
+    }
+    if(!aero_sampled_)return;
+    for(int side=0;side<2;++side){
+        const auto& wing= lifting_[side];
+        const auto& mode=flex.wing[side];
+        double hang=0.;
+        for(int station=Pylon0+side;station<=Pylon3;station+=2)
+            if(!parts_[station].detached)hang+=parts_[station].payload*g;
+        const double target=mode.load_n+hang;
+        // Preserve total lift from the rigid-body solve and distribute its
+        // pressure by local area, incidence and load path. This allows one
+        // panel to unload or reverse while the net force remains positive.
+        double span_weight=0.;
+        for(auto& strip:wing.strip)span_weight+=strip.area*strip.fraction;
+        if(span_weight<=1.e-7)continue;
+        for(int panel=0;panel<2;++panel){
+            const auto id=(panel?WingL:RootL)+side;
+            if(parts_[id].detached)continue;
+            for(int j=0;j<cell_nodes;++j)nodes_[begin_[id]+j].force={};
+        }
+        for(int k=0;k<section_count;++k){
+            const auto& strip=wing.strip[k];
+            const bool outer=k>=rings-1;
+            const int id=(outer?WingL:RootL)+side;
+            if(parts_[id].detached)continue;
+            const int index=begin_[id]+(k%(rings-1))*4;
+            const auto rib=spec_.plan.at(strip.span);
+            const double share=strip.area*strip.fraction/span_weight;
+            const double pressure=strip.normal+share*(target-wing.normal);
+            const auto& device=outer?wing.aileron:wing.flap;
+            // The two bearing rows transmit an equal and opposite force
+            // couple. Servo motion and its reaction never add net lift.
+            const double couple=(device.torque+wing.slat.torque*.5)/
+                ((rings-1)*std::max(.1,rib.chord()));
+            const double aft=.285+.137*(1.-strip.attached);
+            for(int j=0;j<8;++j){
+                auto& n=nodes_[index+j];
+                n.force.y+=((j&2)?pressure*aft+couple:pressure*(1.-aft)-couple)*.25;
+                n.force.z+=strip.drag*.125;
+            }
+        }
+    }
+    for(int i=0;i<spec_.engine_count;++i){
+        const auto& motor=parts_[engine_part(i)];
+        if(!motor.active || motor.detached || f.engines[i].shaft_rpm<1.)continue;
+        const auto radius=motor.half.x;
+        const double twist=f.engines[i].torque_nm*spec_.units[i].sense;
+        const double rate=twist/(cell_nodes*std::max(.04,2.*radius*radius));
+        for(int j=0;j<cell_nodes;++j){
+            auto& n=nodes_[begin_[engine_part(i)]+j];
+            const Vec lever_arm=n.base-motor.center;
+            n.force+=Vec{lever_arm.y,-lever_arm.x,0.}*rate;
         }
     }
 }
@@ -396,22 +555,35 @@ void Structure::solve() {
 
 void Structure::recover_shape() {
     std::array<double,part_count> damage{},mounted{},weight{};
+    std::array<std::array<double,cell_nodes>,part_count> paths{},count{};
     for(const auto& c:links_){
         const double reduction=c.broken?1.:std::min(1.,c.fatigue+3.56*c.plastic);
         if(c.joint) mounted[c.part]+=1.-reduction;
         else {damage[c.part]+=reduction;weight[c.part]+=1.;}
+        if(wing(c.part)){
+            for(const auto index:{c.a,c.b}){
+                if(nodes_[index].part!=c.part)continue;
+                const int j=index-begin_[c.part];
+                const double w=c.joint?2.:1.;
+                count[c.part][j]+=w;
+                paths[c.part][j]+=w*(1.-reduction);
+            }
+        }
     }
     for(int id=0;id<part_count;++id){
         auto& p=parts_[id];
         if(!p.active || p.detached)continue;
         if(joints_[id])p.mount=mounted[id]/joints_[id];
         if(weight[id])p.fatigue=damage[id]/weight[id];
-        const int axis=principal(p.half);
+        if(wing(id))for(int j=0;j<cell_nodes;++j)
+            continuity_[id][j]=paths[id][j]/std::max(1.,count[id][j]);
+        const int axis=wing(id)?0:principal(p.half);
         for(int end=0;end<2;++end) for(int k=0;k<4;++k){
             const int first=begin_[id]+4*end*(rings-1)+k, stride=end?-4:4;
             const auto& n=nodes_[first];const auto& m=nodes_[first+stride];
             const auto delta=(n.pos-n.base)*.81+(m.pos-m.base)*.19;
-            p.delta[corner(axis,end,k&1,k>>1)]=delta;
+            const int positive=wing(id)&&p.center.x<0.?1-end:end;
+            p.delta[corner(axis,positive,k&1,k>>1)]=delta;
         }
     }
 }
@@ -441,9 +613,11 @@ void Structure::residual(const FlightState& f,const SystemsState& sys){
     // the free-body solver. Avoid another application of the intact wing.
     FlightState unloaded=f;
     unloaded.nz=0.;unloaded.aero_pitch_nm=0.;unloaded.wow=false;
-    unloaded.wheels={};
+    unloaded.wheels={};unloaded.acceleration={};unloaded.angular_accel={};unloaded.qbar_pa=0.;
     for(auto& e:unloaded.engines)e.thrust_n=0.;
+    aero_sampled_=false;
     update(unloaded,sys,{});
+    for(int side=0;side<2;++side)frame_rails(side,{},last_sweep_);
 }
 
 void Structure::refresh() {
@@ -462,7 +636,9 @@ void Structure::refresh() {
     a.yaw_bias=.022*(wings[0]-wings[1]);
     a.pitch_bias=-.069*(1.-tail)+.012*(1.-health(Nose));
     for(int i=0;i<spec_.engine_count;++i) {
-        effects_.engine_health[i]=saturate(health(engine_part(i))-.38*g_wear_);
+        // Fractional fatigue at the mounting bolts need not reduce engine
+        // performance. Flow-path distortion begins after an elastic margin.
+        effects_.engine_health[i]=saturate(1.-std::max(0.,1.-health(engine_part(i))-.003)/.997-.38*g_wear_);
         if(negative_time_>6.)effects_.engine_health[i]=0;
     }
     for(int i=0;i<2;++i) {
@@ -472,8 +648,8 @@ void Structure::refresh() {
     effects_.leak_kg_s[2]=5.8*saturate(.79-health(Keel));
     effects_.bus_short=health(Keel)<.32 || health(Nose)<.11;
     effects_.gear_fault=health(NoseGear)<.42 || health(GearL)<.42 || health(GearR)<.42;
-    effects_.roll_jam=.32*(1.-health(WingL))-.32*(1.-health(WingR));
-    effects_.pitch_jam=-.26*(1.-tail);
+    // Actual locks are at the affected bearings in Hinge::drive. Do not
+    // introduce a second artificial stick offset on the undamaged side.
 }
 
 void Structure::suppress(int engine_id) {

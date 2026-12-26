@@ -65,15 +65,13 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
     for(int k=0;k<4;++k) {
         Station& slot=mounts[k];
         slot.side=k%2;
-        const int side=slot.side?1:-1;
         if(!armed){slot={};continue;}
         if(k<2) {
             slot.store=ground?(k==0?Weapon::practice:Weapon::pod):
                 m.loadout==1?(mig?Weapon::r60:Weapon::aim9l):(mig?Weapon::r27:Weapon::aim7);
         } else slot.store=mig?Weapon::r73:Weapon::aim9m;
         slot.state=Rack::loaded;
-        slot.location=k<2?Vec{side*a.span_m*(mig?.229:.206),mig?-.295:-.63,.61}:
-                          Vec{side*a.span_m*(mig?.34:.482),mig?-.419:-.176,mig?1.206:1.022};
+        slot.location=a.stations[k];
         slot.weight_kg=store_mass(slot.store);
     }
     gun_rounds=mig?150:450;
@@ -84,6 +82,14 @@ std::array<double,2> Avionics::weight() const {
     for(const auto& slot:mounts)if(slot.state==Rack::loaded || slot.state==Rack::opening)
         mass[slot.side]+=slot.weight_kg;
     return mass;
+}
+std::array<double,4> Avionics::suspended()const{
+    std::array<double,4> result{};
+    for(unsigned i=0;i<mounts.size();++i){
+        const auto& m=mounts[i];
+        if(m.state==Rack::loaded || m.state==Rack::opening)result[i]=m.weight_kg;
+    }
+    return result;
 }
 void Avionics::power_down(){
     radar=locked=lock_request=trigger=armed=false;
@@ -173,6 +179,13 @@ void World::avionics(AircraftSlot& a) {
         v.seeker=Seeker::tracking;v.seek_time=.91;
     } else if(v.seek_time>0) {v.seek_time-=fixed_dt;v.seeker=Seeker::lost;}
     else v.seeker=v.quality>.04?Seeker::acquiring:Seeker::searching;
+    if(v.cannon && v.release_wait<=0 && v.armed && !a.flight.wow && v.mode!=Mode::navigation){
+        // The separate trigger is momentary and never changes the selected store.
+        const auto prior=v.rack;
+        v.rack=-1;
+        fire(a);
+        v.rack=prior;
+    }
     if(v.trigger && v.release_wait<=0 && v.armed && !a.flight.wow && v.seeker==Seeker::tracking)
         fire(a);
     for(int i=0;i<4;++i){

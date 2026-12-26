@@ -55,6 +55,7 @@ Mission parse_mission(const json& j) {
     m.hour=j.value("hour",16.5);
     m.fuel=j.value("fuel",.75);
     m.assist=j.value("assist",true);
+    if(j.contains("breakup_kj_kg"))m.breakup_kj_kg=scalar(j.at("breakup_kj_kg"),.25,25.);
     if(m.players==0 || m.hour>=24 || m.hour<0 || m.fuel<0 || m.fuel>1)
         throw std::invalid_argument("Invalid scenario options");
     return m;
@@ -62,12 +63,22 @@ Mission parse_mission(const json& j) {
 InputFrame parse_input(const json& frame,const AircraftSlot& a) {
     if(!frame.is_object())throw std::invalid_argument("Expected axis snapshot");
     InputFrame result;
+    result.source=InputSource(optional_index(frame,"source",0,6));
+    if(frame.contains("pose") && !frame.at("pose").is_null())result.source=InputSource::inertial;
     auto& t=result.touch;
     t.throttle=frame.contains("throttle")?scalar(frame["throttle"],0,1):a.input.touch.throttle;
     if(frame.contains("yaw"))t.yaw=scalar(frame["yaw"],-1,1);
     if(frame.contains("roll") && !frame["roll"].is_null())t.roll=scalar(frame["roll"],-1,1);
     if(frame.contains("pitch") && !frame["pitch"].is_null())t.pitch=scalar(frame["pitch"],-1,1);
     if(frame.contains("brake"))result.brakes=scalar(frame["brake"],0,1);
+    if(frame.contains("brake_left"))result.brake_left=scalar(frame["brake_left"],0,1);
+    if(frame.contains("brake_right"))result.brake_right=scalar(frame["brake_right"],0,1);
+    if(frame.contains("split")){
+        result.differential_levers=true;
+        result.lever_split=scalar(frame["split"],-1.,1.);
+    }
+    result.cannon=frame.value("cannon",false);
+    result.runup=frame.value("runup",false);
     result.center=frame.value("center",false);
     result.trigger=frame.value("trigger",false);
     if(frame.contains("pose") && !frame["pose"].is_null()){
@@ -78,20 +89,26 @@ InputFrame parse_input(const json& frame,const AircraftSlot& a) {
     return result;
 }
 
-json pose(const AircraftSlot& a) {
+json pose(const AircraftSlot& a,bool detail=true) {
     auto& f=a.flight;
     auto& s=a.systems.state();
     auto& ctrl=s.controls;
     auto& flex=a.elastic.state();
     auto& v=a.avionics;
     json mounts=json::array(), damage=json::array(), engines=json::array();
-    for(const auto& m:v.mounts)mounts.push_back({int(m.store),int(m.state),rounded(m.phase)});
+    for(int j=0;j<4;++j){
+        const auto& m=v.mounts[j];
+        const auto& p=a.structure.part(Pylon0+j);
+        mounts.push_back({int(m.store),int(m.state),rounded(m.phase),rounded(p.load_factor),
+                          rounded(p.integrity()),vector(p.applied_load)});
+    }
     for (int i=0;i<a.spec.engine_count;++i){
         engines.push_back({rounded(f.engines[i].n1/100.),rounded(f.engines[i].nozzle),
                            rounded(f.engines[i].afterburner?s.engines[i].augmentation:0.),
                            rounded(f.engines[i].n2/100.),int(s.engines[i].stage),
                            rounded(f.engines[i].fuel_kg_h,10.),rounded(a.structure.effects().engine_health[i]),
-                           rounded(f.engines[i].thrust_n,10.)});
+                           rounded(f.engines[i].thrust_n,10.),rounded(f.engines[i].shaft_rpm,10.),
+                           rounded(f.engines[i].blade_deg,10.),rounded(f.engines[i].prop_angle)});
     }
     for (int i=0;i<part_count;++i) {
         const auto& p=a.structure.part(i);
@@ -107,8 +124,32 @@ json pose(const AircraftSlot& a) {
     const auto mode=[](const WingFlex& wing){
         return json::array({rounded(wing.bend_m,1.e5),rounded(wing.second_m,1.e5),rounded(wing.twist_rad,1.e5)});
     };
+    json rail=json::array(), servos=json::array(), forces=json::array();
+    for(int side=0;side<2;++side){
+        const auto& wing=a.structure.wing_state(side);
+        auto& points=rail.emplace_back(json::array());
+        if(detail)for(const auto& edge:wing.edge){
+            // Integer displacements at 0.1 mm resolution. The monotonic
+            // material station is part of the mesh, not sent per frame.
+            for(Vec d:{edge.front,edge.rear})for(double v:{d.x,d.y,d.z})
+                points.push_back(static_cast<int>(std::round(v*10000.)));
+        }
+        servos.push_back({rounded(wing.flap.angle),rounded(wing.aileron.angle),
+                          rounded(wing.slat.angle),rounded(wing.elevator.angle),rounded(wing.rudder.angle)});
+        if(detail)forces.push_back({rounded(wing.fraction),rounded(wing.normal,1.),
+                        rounded(wing.drag,1.),rounded(wing.moment,1.),rounded(wing.control),
+                        rounded(wing.actuator_watts,1.),rounded(wing.aileron.moment,10.),
+                        rounded(wing.aileron.torque,10.),wing.aileron.jammed});
+    }
     return {
         {"slot",a.id},{"id",a.model()},{"team",a.team},{"end",int(a.end)},
+        {"crush",rounded(a.crush_joules/std::max(1.,f.mass_kg)*.001)},
+        {"impact",vector(a.impact_site)},{"entry",vector(a.entry_velocity)},
+        {"rails",std::move(rail)},{"servos",std::move(servos)},{"loads",std::move(forces)},
+        {"aero",{rounded(f.aero_normal_n,1.),rounded(f.aero_drag_n,1.),rounded(f.aero_roll_nm,1.),
+                 rounded(f.aero_pitch_nm,1.),rounded(f.aero_yaw_nm,1.)}},
+        {"alarm",a.alive()?int(a.equipment.alerts().active):0},
+        {"alarmAge",rounded(a.equipment.alerts().age,100.)},{"eye",vector(a.spec.eye)},
         {"position",location(a.geo())},{"velocity",vector(a.velocity())},
         {"angles",{rounded(f.roll_deg),rounded(f.pitch_deg),rounded(f.heading_deg)}},
         {"gear",rounded(ctrl.gear)},{"wheel",{rounded(a.rotation[0]),rounded(a.rotation[1]),rounded(a.rotation[2])}},
@@ -127,6 +168,8 @@ json instruments(const AircraftSlot& a) {
     const auto& v=a.avionics;
     const auto& task=a.task;
     const auto& crew=a.structure.pilot();
+    const auto& d=a.equipment.instruments();
+    const auto& warnings=a.equipment.alerts();
     json engines=json::array(),contacts=json::array();
     for(int i=0;i<a.spec.engine_count;++i){
         const auto& e=f.engines[i];
@@ -135,7 +178,9 @@ json instruments(const AircraftSlot& a) {
             {"oil",rounded(e.oil_psi,10.)},{"flow",rounded(e.fuel_kg_h,10.)},{"thrust",rounded(e.thrust_n,10.)},
             {"stage",int(a.alive()?s.engines[i].stage:EngineStage::failed)},{"inhibit",int(s.engines[i].blocked)},
             {"health",rounded(a.structure.effects().engine_health[i])},{"fire",rounded(a.structure.part(engine_part(i)).fire)},
-            {"run",c.run[i]}});
+            {"rpm",rounded(e.shaft_rpm,10.)},{"blade",rounded(e.blade_deg,10.)},{"kw",rounded(e.shaft_kw,10.)},
+            {"torque",rounded(e.torque_nm,10.)},{"map",rounded(e.manifold_inhg,100.)},
+            {"cht",rounded(e.head_temp_c,10.)},{"run",c.run[i]}});
     }
     for(const auto& t:v.contacts) {
         const auto d=relative(a.geo(),t.position);
@@ -149,18 +194,26 @@ json instruments(const AircraftSlot& a) {
     const auto waypoint=relative(a.geo(),task.waypoint);
     return {
         {"id",a.model()},{"time",rounded(a.life)},{"powered",a.alive() && s.powered},{"generator",s.generator},
+        {"indicated",{{"cas",rounded(d.airspeed)},{"altitude",rounded(d.altitude)},{"agl",rounded(d.radar_height)},
+                 {"climb",rounded(d.climb)},{"mach",rounded(d.mach)},{"alpha",rounded(d.alpha)},{"beta",rounded(d.beta)},
+                 {"roll",rounded(d.roll)},{"pitch",rounded(d.pitch)},{"heading",rounded(d.heading)}}},
+        {"annunciators",warnings.visible},{"muted",warnings.muted},{"warning",warnings.master_warning},
+        {"caution",warnings.master_caution},{"gyroReady",d.attitude_valid},{"radarValid",d.radar_valid},
+        {"airData",d.air_data},{"gyroSpeed",rounded(d.gyro_speed)},{"acceleration",rounded(d.acceleration)},
+        {"targetSpeed",rounded(a.initial.tas_mps)},{"targetHeight",rounded(task.waypoint.alt)},
+        {"approach",a.task.waypoint_index<0},
         {"volts",rounded(s.bus_volts,10.)},{"pressure",{rounded(s.hydraulic[0]),rounded(s.hydraulic[1])}},
         {"roll",rounded(f.roll_deg)},{"pitch",rounded(f.pitch_deg)},{"heading",rounded(f.heading_deg)},
         {"qbar",rounded(f.qbar_pa,10.)},{"cas",rounded(f.cas_mps)},{"tas",rounded(f.tas_mps)},{"altitude",rounded(f.altitude_m)},
         {"agl",rounded(f.agl_m)},{"mach",rounded(f.mach)},{"alpha",rounded(f.alpha_deg)},
         {"beta",rounded(f.beta_deg)},{"climb",rounded(f.climb_mps)},{"nz",rounded(f.nz)},
         {"fuel",rounded(f.fuel_kg,100.)},{"mass",rounded(f.mass_kg,100.)},{"brake",rounded(s.controls.brake)},
-        {"parking",c.parking},{"wow",f.wow},{"throttle",rounded(c.stick.throttle)},
-        {"trim",rounded(s.trim)},{"stalls",s.stall},{"overload",s.over_g},{"lowFuel",s.low_fuel},
+        {"pedal",{rounded(s.controls.pedal[0]),rounded(s.controls.pedal[1])}},{"vent",c.ventilation},{"runup",c.runup},{"split",rounded(c.split)},{"parking",c.parking},{"wow",f.wow},{"throttle",rounded(c.stick.throttle)},
+        {"rollTrim",rounded(c.aileron_trim)},{"yawTrim",rounded(c.rudder_trim)},{"trim",rounded(s.trim)},{"stalls",s.stall},{"overload",s.over_g},{"lowFuel",s.low_fuel},
         {"mode",int(v.mode)},{"bearing",rounded(waypoint.bearing_deg())},{"range",rounded(waypoint.distance(),10.)},
-        {"radar",v.radar},{"scanAngle",rounded(v.scan,10.)},{"tracks",std::move(contacts)},{"engines",std::move(engines)},
+        {"cursor",{rounded(v.cursor_x),rounded(v.cursor_y)}},{"radar",v.radar},{"scanAngle",rounded(v.scan,10.)},{"tracks",std::move(contacts)},{"engines",std::move(engines)},
         {"battery",c.battery},{"gearDown",c.gear_down},{"gearLock",int(s.gear_lock)},{"flaps",c.flaps},
-        {"airbrake",c.speed_brake},{"assist",c.assist},{"level",task.autopilot},{"armed",v.armed},
+        {"airbrake",c.speed_brake},{"assist",c.assist},{"assistActive",a.keyboard_help()},{"source",int(a.input.source)},{"level",task.autopilot},{"armed",v.armed},
         {"weapon",int(v.selected_weapon())},{"rack",v.rack},{"rounds",v.gun_rounds},{"flares",v.flares},{"chaff",v.chaff},
         {"seeker",int(v.seeker)},{"signal",rounded(v.heat_signal)},{"quality",rounded(v.quality)},{"locked",v.locked},
         {"cue",{rounded(v.seeker_azimuth,100.),rounded(v.seeker_elevation,100.)}},
@@ -176,7 +229,7 @@ json event_json(const FlightEvent& e){
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
 }
 
-json view(World& w,int id,bool director,int since) {
+json view(World& w,int id,bool director,int since,bool remote=false) {
     const auto& a=w.at(id);
     json frame{{"ok",true},{"tick",w.tick},{"slot",a.id},{"own",pose(a)},{"state",instruments(a)},
                {"objective",w.objective},{"practice",location(w.practice)},{"hit",w.practice_hit}};
@@ -185,6 +238,7 @@ json view(World& w,int id,bool director,int since) {
     auto& objects=frame["objects"]=json::array();
     auto& decoys=frame["decoys"]=json::array();
     auto& events=frame["events"]=json::array();
+    auto& rubble=frame["wreckage"]=json::array();
     const auto can_see=[&](Geo target) {
         if(director)return true;
         const double d=relative(a.geo(),target).distance();
@@ -192,7 +246,7 @@ json view(World& w,int id,bool director,int since) {
     };
     for(const auto& other:w.slots){
         if(other->id==a.id || !can_see(other->geo()))continue;
-        json entry=pose(*other);
+        json entry=pose(*other,director || Vec::between(a.geo(),other->geo()).squared()<2500.*2500.);
         if(director)entry["state"]=instruments(*other);
         peers.push_back(std::move(entry));
     }
@@ -205,8 +259,37 @@ json view(World& w,int id,bool director,int since) {
                           {"velocity",vector(o.vel)},{"age",rounded(o.age)}});
     for(const auto& d:w.decoys)if(can_see(d.pos))
         decoys.push_back({{"hot",d.hot},{"position",location(d.pos)},{"age",rounded(d.age)}});
+    int shown=0;
+    for(const auto& cloud:w.wreckage){
+        if(!director && cloud.owner!=id && !can_see(cloud.origin))continue;
+        const auto& parts=cloud.shards;
+        const int count=int(parts.size());
+        json group{{"at",location(cloud.origin)},{"owner",cloud.owner},{"id",cloud.serial},{"count",count},
+                   {"wet",cloud.wet},{"age",rounded(cloud.age)},{"fuel",rounded(cloud.fuel,10.)},
+                   {"work",rounded(cloud.work,1.)}};
+        auto& marks=group["marks"]=json::array();
+        for(unsigned i=0;i<cloud.marks.size();++i){
+            const auto& mark=cloud.marks[i];
+            if(mark.radius()<1.1 && mark.hot_mass<2.5)continue;
+            marks.push_back({i,rounded(mark.point.x,100.),rounded(mark.point.y,100.),
+                            rounded(mark.point.z,100.),rounded(mark.radius(),100.),
+                            rounded(mark.burning(cloud.age),1000.)});
+        }
+        if(remote && shown<128 && count>0){
+            auto& batch=group["instances"]=json::array();
+            const int n=std::min({count,72,128-shown});
+            std::vector<float> sample(size_t(count)*16);
+            cloud.write(sample.data(),Vec::between(a.geo(),cloud.origin),count);
+            for(int i=0;i<n;++i)for(int k=0;k<16;++k)
+                batch.push_back(rounded(sample[16*(i*count/n)+k],1000.));
+            shown+=n;
+        }
+        rubble.push_back(std::move(group));
+    }
     for(const auto& e:w.history)if(e.tick>=since &&
-        (director || e.actor==a.id || e.target==a.id || (e.name=="impact" && can_see(e.point))))
+        (director || e.actor==a.id || e.target==a.id ||
+        ((e.name=="impact" || e.name=="breakup" || e.name=="water_breakup" ||
+          e.name=="collision" || e.name=="separation") && can_see(e.point))))
         events.push_back(event_json(e));
     return frame;
 }
@@ -265,7 +348,7 @@ struct Session {
         } else if(op=="control"){
             w.set_control(id,Control(integer(request.at("mode"),0,2)));
         } else if(op!="observe")throw std::invalid_argument("Unsupported operation");
-        return view(w,id,request.value("director",false),since);
+        return view(w,id,request.value("director",false),since,op=="observe");
     }
 };
 } // namespace
@@ -282,6 +365,22 @@ extern "C" AC_API void* ac_open(const char* data_root) {
     catch(...){return nullptr;}
 }
 extern "C" AC_API void ac_close(void* session){delete static_cast<aircombat::Session*>(session);}
+extern "C" AC_API int ac_fragments(void* opaque,int slot,float* dst,int capacity){
+    auto* session=static_cast<aircombat::Session*>(opaque);
+    if(!session || !session->world || slot<0 || slot>=int(session->world->slots.size()))return 0;
+    const auto& w=*session->world;
+    const auto origin=w.slots[slot]->geo();
+    int count=0;
+    for(const auto& cloud:w.wreckage){
+        const auto shift=aircombat::Vec::between(origin,cloud.origin);
+        if(shift.squared()>15000.*15000.)continue;
+        const int n=std::min(24576-count,int(cloud.shards.size()));
+        if(n<=0)break;
+        if(dst && count<capacity)cloud.write(dst+count*16,shift,std::min(n,capacity-count));
+        count+=n;
+    }
+    return dst?std::min(count,std::max(0,capacity)):count;
+}
 extern "C" AC_API const char* ac_request(void* opaque,const char* input){
     auto* session=static_cast<aircombat::Session*>(opaque);
     if(!session || !input)return "{\"ok\":false,\"error\":\"Invalid simulator handle\"}";

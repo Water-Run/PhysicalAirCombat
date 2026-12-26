@@ -15,7 +15,11 @@ uniform bool cockpit = false;
 uniform bool stencilled = false;
 uniform bool has_grain = false;
 uniform mat4 reference;
-uniform vec3 spar; // inboard, outboard, twist axis
+uniform vec3 spar; // inboard, shared seam, outboard
+uniform vec4 ribs[10]; // x, leading z, trailing z, y
+uniform int rib_count=0;
+uniform sampler2D rails : filter_nearest, repeat_disable;
+uniform float hinge_u=-1.;
 
 instance uniform vec3 modal : instance_index(0);
 instance uniform vec4 hot : instance_index(1);
@@ -40,23 +44,62 @@ vec3 skin_displacement(vec3 p) {
     return mix(front,aft,w.z);
 }
 
+// Differential of the actual deformed material surface. Both edges are
+// sampled from the same beam stations as the hinge bearings and hardpoints.
+vec3 carry(in vec3 p,inout vec3 n,float angle) {
+    float x=clamp(abs(p.x),spar.x,spar.z);
+    int row=p.x<0.?0:2;
+    float sign_x=p.x<0.?-1.:1.;
+    bool inner=x<spar.y;
+    float spacing=(inner?spar.y-spar.x:spar.z-spar.y)*.2;
+    float position=(inner?0.:5.)+(x-(inner?spar.x:spar.y))/spacing;
+    int i=clamp(int(position),0,9);
+    float u=clamp(position-float(i),0.,1.);
+    vec3 a=texelFetch(rails,ivec2(i,row),0).xyz;
+    vec3 b=texelFetch(rails,ivec2(i+1,row),0).xyz;
+    vec3 c=texelFetch(rails,ivec2(i,row+1),0).xyz;
+    vec3 d=texelFetch(rails,ivec2(i+1,row+1),0).xyz;
+    vec3 le=mix(a,b,u),te=mix(c,d,u);
+    vec3 front=(b-a)/spacing,back=(d-c)/spacing;
+    int r=1;
+    for(int j=1;j<9;j++){
+        if (j>=rib_count-1 || x<=ribs[j].x)break;
+        r=j+1;
+    }
+    vec4 q=ribs[r-1],s=ribs[r];
+    vec3 dr=(s.yzw-q.yzw)/max(.0001,s.x-q.x);
+    vec3 rib=q.yzw+dr*(x-q.x);
+    float chord=max(.005,rib.y-rib.x);
+    float v=clamp((p.z-rib.x)/chord,-.28,1.28);
+    vec3 off=mix(le,te,v);
+    vec3 dz=(te-le)/chord;
+    vec3 dx=sign_x*(mix(front,back,v)-dz*mix(dr.x,dr.y,v));
+    vec3 tangent=vec3(1.,0.,0.)+dx,along=vec3(0.,0.,1.)+dz;
+    vec3 up=vec3(0.,1.,0.);
+    n=normalize(cross(up,along)*n.x+cross(along,tangent)*n.y+cross(tangent,up)*n.z);
+    vec3 dest=p+off;
+    if(hinge_u>=0. && abs(angle)>.00001){
+        vec3 pivot=vec3(p.x,rib.z,mix(rib.x,rib.y,hinge_u))+mix(le,te,hinge_u);
+        vec3 axis=normalize(vec3(1.,sign_x*dr.z,sign_x*mix(dr.x,dr.y,hinge_u))+
+                            sign_x*mix(front,back,hinge_u));
+        vec3 delta=dest-pivot;
+        float cosine=cos(angle),sine=sin(angle);
+        dest=pivot+delta*cosine+cross(axis,delta)*sine+axis*dot(axis,delta)*(1.-cosine);
+        n=n*cosine+cross(axis,n)*sine+axis*dot(axis,n)*(1.-cosine);
+    }
+    return dest-p;
+}
+
 void vertex(){
     vec3 p = (reference * vec4(VERTEX,1.0)).xyz;
     location=p;
     vec3 offset = vec3(0.0);
     mat3 to_mesh = transpose(mat3(reference));
-    if (spar.y > spar.x) {
-        float length_m = spar.y-spar.x;
-        float t = clamp((abs(p.x)-spar.x)/length_m,0.0,1.0);
-        float b1 = 0.5*t*t*(3.0-t);
-        float b2 = t*t*(5.6-6.6*t);
-        float angle = t*t*modal.z;
-        float slope = sign(p.x)*(1.5*t*(2.0-t)*modal.x+t*(11.2-19.8*t)*modal.y)/length_m;
-        offset.y += modal.x*b1+modal.y*b2-(p.z-mix(-0.03,spar.z,t))*angle;
+    if (rib_count>1) {
         vec3 n=mat3(reference)*NORMAL;
-        NORMAL=normalize(NORMAL+to_mesh*vec3(-slope*n.y,slope*n.x-angle*n.z,angle*n.y));
-    }
-    if (failure.w>0.00001) {
+        offset=carry(p,n,modal.x);
+        NORMAL=normalize(to_mesh*n);
+    } else if (failure.w>0.00001) {
         vec3 change=skin_displacement(p);
         offset+=change;
         // Transform normals with the local inverse-transpose Jacobian.

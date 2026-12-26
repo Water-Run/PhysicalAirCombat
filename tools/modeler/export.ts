@@ -65,12 +65,25 @@ function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
     if(o instanceof T.InstancedMesh || o.name==="collimated image")return;
     if(o instanceof T.Mesh && o.material instanceof T.ShaderMaterial)return;
     if(parent===0 && parts.length>0) part=parts.indexOf(o as T.Group);
+    if(o.userData.pylon!==undefined)part=24+Number(o.userData.pylon);
     const c:NodeData={name:o.name,parent,part,local:transform(o.matrix),
       absolute:transform(o.matrixWorld),props:{}};
     const id=nodes.push(c)-1;
-    for(const k of ["extension","followsWing","axis","pointers","slot","motion","engine","side","origin"])
+    for(const k of ["pylon","hinge","optics","extension","followsWing","axis","pointers","slot","motion","engine","side","origin"])
       if(k in o.userData)c.props[k]=o.userData[k];
     if(o instanceof T.Mesh) {
+      if(part>=3 && part<=6 && parent>=0){
+        let index=parent;
+        while(index>0){
+          const owner=nodes[index];
+          if(owner.props.followsWing){c.props.supported=true;break;}
+          if(owner.props.hinge!==undefined) {
+            c.props.hinge=owner.props.hinge;
+            c.props.joint=owner.name;
+          }
+          index=owner.parent;
+        }
+      }
       const geo=o.geometry as T.BufferGeometry;
       if(!geo.getAttribute("normal"))geo.computeVertexNormals();
       const {position:p,normal:n,uv,color}=geo.attributes;

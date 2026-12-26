@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends SceneTree
+const DEVICES=preload("res://hardware.gd")
+var failure:=false
+
+func check(test:bool,why:String)->void:
+    if not test:
+        push_error(why)
+        failure=true
+
+func key(router:DEVICES,code:Key,pressed:bool,control:=false,shift:=false)->void:
+    var e:=InputEventKey.new()
+    e.keycode=code
+    e.pressed=pressed
+    e.ctrl_pressed=control
+    e.shift_pressed=shift
+    router.handle(e)
+
+func state(name_:String)->Dictionary:
+    return {"name":name_,"axes":[0.,0.,0.,0.,0.,0.,0.,0.],"pressed":[],"mask":255,"ready":true}
+
+func _initialize()->void:
+    var r:=DEVICES.new()
+    root.add_child(r)
+    r.open(true)
+    r.active=true
+    var events:=[]
+    r.operate.connect(func(action):events.append(action))
+    key(r,KEY_PAGEUP,true)
+    check(r.down("increase"),"Page Up missing")
+    key(r,KEY_Z,true)
+    key(r,KEY_PAGEUP,false)
+    check(r.down("increase"),"alternate throttle released too early")
+    key(r,KEY_Z,false)
+    key(r,KEY_PAGEDOWN,true)
+    check(r.down("decrease"),"Page Down missing")
+    key(r,KEY_PAGEDOWN,false)
+    key(r,KEY_X,true)
+    check(not r.down("increase") and r.down("decrease"),"Z/X throttle conflict")
+    key(r,KEY_X,false)
+    key(r,KEY_G,true,true)
+    key(r,KEY_G,false)
+    check(events==["gear_down"],"combo dispatch")
+    r.assign("gear","F7")
+    r.assign("gear","Shift+F7")
+    check(r.buttons.gear==["G","F7","Shift+F7"],"add multiple bindings")
+    r.unassign("gear","Shift+F7")
+    check(r.buttons.gear==["G","F7"],"removal changed other bindings")
+    var a:=state("VKBsim Gladiator EVO R")
+    var b:=state("TWCS Throttle")
+    r.ingest([a,b],true)
+    check(r.normalized.is_empty(),"plug-in commanded throttle")
+    a.axes[0]=.81
+    a.axes[1]=-.55
+    a.axes[3]=.52
+    b.axes[2]=-.929
+    b.axes[5]=.028
+    b.pressed=[11,129]
+    r.ingest([a,b])
+    check(r.normalized.roll>.66 and r.normalized.pitch<-.31,"mixed stick lost")
+    check(r.normalized.throttle>.95 and not r.normalized.has("yaw"),"throttle calibration or rudder deadzone")
+    check(events.has("gear_up"),"gear switch")
+    b.axes[5]=.714
+    a.pressed=[2]
+    r.ingest([a,b])
+    check(r.down("cannon") and r.normalized.yaw>.48,"simultaneous pedals and trigger")
+    r.ingest([b])
+    check(not r.down("cannon") and not r.normalized.has("pitch") and r.normalized.throttle>.95,"hot unplug")
+    r.calibrate("TWCS:RZ")
+    for v in [-.864,.92,.02]:
+        b.axes[5]=v
+        r.ingest([b])
+    check(r.finish_calibration(),"calibration rejected")
+    check(absf(DEVICES.curve(.02,r.axes["TWCS:RZ"]))<.001,"centre adjustment")
+    check(DEVICES.curve(.92,r.axes["TWCS:RZ"])>.999,"travel endpoint")
+    r.ingest([])
+    check(r.normalized.is_empty(),"disconnected controls not neutral")
+    print("Input route checks  ",r.buttons.size()," actions, ",r.axes.size()," physical axes, failures ",failure)
+    quit(1 if failure else 0)

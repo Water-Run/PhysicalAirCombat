@@ -15,7 +15,8 @@ namespace aircombat {
 enum Part {
     Keel, Nose, Tail, RootL, RootR, WingL, WingR, MotorL, MotorR,
     StabL, StabR, FinL, FinR, NoseGear, GearL, GearR, ExtraMotor,
-    part_count=ExtraMotor+max_engines-2
+    Pylon0=ExtraMotor+max_engines-2, Pylon1, Pylon2, Pylon3,
+    part_count
 };
 
 constexpr int engine_part(int i) { return i<2 ? MotorL+i : ExtraMotor+i-2; }
@@ -24,6 +25,8 @@ struct PartState {
     Vec center{}, half{};
     int parent=-1;
     double mass=0;
+    double payload=0, load_factor=0;
+    Vec applied_load{};
     double stress=0, fatigue=0, mount=1, fire=0;
     // Fitted sectional displacements of the forward and aft lattice rings.
     std::array<Vec,8> delta{};
@@ -50,18 +53,58 @@ struct Physiology {
     void update(double nz);
 };
 
+inline constexpr int ring_count=6;
+inline constexpr int section_count=2*(ring_count-1);
+
+struct WingEdge {
+    Vec front{},rear{};       // world-independent offsets in material frame
+    double skin=1.,hinge=1.;  // remaining local load paths
+};
+
+struct Hinge {
+    double angle=0.,rate=0.,moment=0.,torque=0.,pressure=0.,power=0.;
+    bool jammed=false;
+    void drive(double demand,double stop,double max_rate,double inertia,double capacity,
+               double pressure,double integrity,double restoring,double flow_angle);
+};
+
+struct SpanLoad {
+    double area=0., span=0., fraction=1., incidence=0., attached=1.;
+    double normal=0., drag=0., moment=0., twist=0., velocity=0.;
+    Vec point{}, airflow{};
+    double previous=0.;
+    bool valid=false;
+};
+
+struct LiftingSurface {
+    std::array<WingEdge,section_count+1> edge{};
+    std::array<SpanLoad,section_count> strip{};
+    Hinge flap,aileron,slat,elevator,rudder;
+    double fraction=1.,normal=0.,drag=0.,moment=0.,control=1.;
+    double actuator_watts=0.;
+    // Conforming interpolation used for attachment points, obstacles and
+    // GPU verification. No separate rigid hinge for an entire bent wing.
+    Vec offset(const Planform&,Vec) const;
+};
+
 class Structure {
 public:
     explicit Structure(const Airframe&);
     const std::array<PartState,part_count>& parts() const { return parts_; }
+    const Airframe& spec() const {return spec_;}
     const PartState& part(int i) const {return parts_.at(i);}
     void hit(int part, Impact impact);
+    void station(int index,double kg);
     // Apply a local change of momentum. Distribution uses the cell geometry
     // and contact radius, not a damage percentage or an animation timer.
     void strike(int part, Vec point, Vec impulse, double radius);
     void nearby(Vec point,double severity);
     int closest(Vec point) const;
     void update(const FlightState&, const SystemsState&, const ElasticState&);
+    void aerodynamics(const FlightState&, const SystemsState&, const ElasticState&,
+                      Actuators&,double gust_shear,double sweep);
+    const LiftingSurface& wing_state(int side) const {return lifting_.at(side);}
+    Vec surface_point(int side,Vec point,double hinge,double angle) const;
     const DamageEffects& effects() const {return effects_;}
     const Physiology& pilot() const {return pilot_;}
     std::vector<Separation> take_detached();
@@ -87,7 +130,7 @@ private:
         Vec tangent{},set{},shear{};
         double transverse=0.;
     };
-    static constexpr int rings=6;
+    static constexpr int rings=ring_count;
     static constexpr int cell_nodes=4*rings;
     const Airframe& spec_;
     std::array<PartState,part_count> parts_{};
@@ -97,6 +140,10 @@ private:
     std::vector<Node> nodes_;
     std::vector<Link> links_;
     std::vector<Separation> debris_;
+    std::array<LiftingSurface,2> lifting_{};
+    std::array<std::array<double,cell_nodes>,part_count> continuity_{};
+    bool aero_sampled_=false;
+    double last_sweep_=0.;
     Physiology pilot_;
     DamageEffects effects_;
     int awake_=0;
@@ -104,12 +151,14 @@ private:
     double g_wear_=0, negative_time_=0;
     void module(int id,int parent,Vec center,Vec half);
     void join(int a,int b,int part,bool joint);
+    void remass(int part,double mass);
     void solve();
     void fracture(Link&);
     void connectivity();
     void detach(int part);
     void load(const FlightState&, const ElasticState&);
     void recover_shape();
+    void frame_rails(int side,const ElasticState&,double sweep);
     void refresh();
 };
 } // namespace aircombat

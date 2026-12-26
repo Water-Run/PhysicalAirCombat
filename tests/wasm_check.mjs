@@ -19,10 +19,10 @@ const cmd=q=>{
   return state;
 };
 const samples=[];
-for(const aircraft of ["F-20","MiG-29A"]){
+for(const aircraft of ["F-20","MiG-29A","F-15C","J-7G","J-10A"]){
   const one=cmd({op:"start",config:{aircraft,weather:1}});
   assert.equal(one.state.id,aircraft);
-  assert.equal(one.state.engines.length,aircraft==="F-20"?1:2);
+  assert.equal(one.state.engines.length,["F-15C","MiG-29A"].includes(aircraft)?2:1);
   for(const axes of [{},{roll:.15,pitch:.12},{roll:-.13,pitch:.05},{throttle:.7},{}]){
     const f=cmd({op:"frame",steps:60,axes});
     samples.push([f.tick,...f.own.position,...f.own.angles,f.state.tas,f.state.fuel]);

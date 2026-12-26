@@ -23,8 +23,12 @@ var bolt_mat:=StandardMaterial3D.new()
 var hazard:=OmniLight3D.new()
 var flash:Dictionary={}
 var quality:=2
+var fragments_batch:=MultiMeshInstance3D.new()
+var breakup_field:=MultiMesh.new()
+var blast_gas:=ShaderMaterial.new()
+var blasts:Dictionary={}
 
-func open(noise_:Texture2D,performance:int)->void:
+func open(noise_:Texture2D,performance:int,volume:Texture3D=null)->void:
     quality=performance
     visual_limit=40 if performance==0 else 164
     wake_material.shader=WAKE
@@ -53,6 +57,66 @@ func open(noise_:Texture2D,performance:int)->void:
     hazard.omni_range=52.
     hazard.light_energy=0.
     add_child(hazard)
+    var skin:=ShaderMaterial.new()
+    skin.shader=preload("res://shaders/fragment.gdshader")
+    var sheet:=BoxMesh.new()
+    sheet.size=Vector3.ONE*2.
+    sheet.subdivide_width=3
+    sheet.subdivide_depth=3
+    sheet.material=skin
+    breakup_field.mesh=sheet
+    breakup_field.transform_format=MultiMesh.TRANSFORM_3D
+    breakup_field.use_custom_data=true
+    fragments_batch.multimesh=breakup_field
+    fragments_batch.name="Material fragments"
+    fragments_batch.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF if quality==0 else GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+    add_child(fragments_batch)
+    blast_gas.shader=preload("res://shaders/fireball.gdshader")
+    blast_gas.set_shader_parameter("eddies",volume)
+    blast_gas.set_shader_parameter("samples",14 if quality==0 else 23 if quality==1 else 34)
+    blast_gas.render_priority=-33
+
+func _shatter(packet:Dictionary,geo:GEO)->void:
+    var seen:={}
+    var data:PackedFloat32Array=packet.get("shards",PackedFloat32Array())
+    for group in packet.get("wreckage",[]):
+        var key:=int(group.id)
+        var t:=float(group.age)
+        if group.has("instances"):
+            data.append_array(PackedFloat32Array(group.instances))
+        if t>14.75 or float(group.work)<110000.:continue
+        seen[key]=true
+        if not blasts.has(key):
+            var item:=MeshInstance3D.new()
+            item.mesh=BoxMesh.new()
+            item.material_override=blast_gas
+            item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            add_child(item)
+            blasts[key]=item
+        var wet:=bool(group.wet)
+        var fuel:=-1. if wet else clampf(sqrt(float(group.fuel)/2060.),0.,1.)
+        var level:=clampf(pow(float(group.work)*.000000015,.256),.14,1.92)
+        var radius:=(4.15+maxf(0.,fuel)*14.47+minf(t,6.)*1.37)*(1.-exp(-6.54*t))*level
+        radius=maxf(.61,radius*(1.28 if wet else 1.))
+        var gas:MeshInstance3D=blasts[key]
+        gas.position=geo.local(group.at)+Vector3(t*1.67,radius*.278+t*(.62+maxf(.13,fuel)*1.98),-t*.67)
+        gas.scale=Vector3.ONE*radius*2.06
+        gas.set_instance_shader_parameter("plume",Vector4(t,radius,fuel,float(key%44)*.0751))
+        if fuel>0. and t<1.04:
+            var brightness:=level*fuel*471.*exp(-t*4.8)
+            if brightness>hazard.light_energy:
+                hazard.position=gas.position
+                hazard.light_energy=brightness
+                hazard.omni_range=radius*4.1
+    for key in blasts.keys():
+        if not seen.has(key):
+            blasts[key].queue_free()
+            blasts.erase(key)
+    if flash.is_empty() and hazard.light_energy>0.:
+        hazard.light_energy=maxf(0.,hazard.light_energy*.796-.08)
+    var count:=data.size()>>4
+    if count!=breakup_field.instance_count:breakup_field.instance_count=count
+    if count:breakup_field.buffer=data
 
 func _part(d:Dictionary,aircraft:Dictionary) -> Node3D:
     var group:=Node3D.new()
@@ -190,12 +254,12 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
         "impact","collision":
             var energy:=float(packet.state.contactEnergy) if e.actor==packet.slot else .0
             intensity=clampf(sqrt(energy*.000000288)+absf(e.value)*.032,.44,2.7)
-            hot=.19 if energy<1.3e6 or packet.state.fuel<=1. else 1.28
+            hot=.16 if energy<1.3e6 else .43
         "water":intensity=1.22
         "touchdown":
             if e.value<.68:return
             intensity=clampf(e.value/12.,.14,.48)
-        "scrape","separation":intensity=.37;hot=.58
+        "scrape","separation":intensity=.235;hot=.126
         "gun":intensity=.043;hot=1.72
         "release":intensity=.128;hot=1.28
         _:return
@@ -296,3 +360,4 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
         _air(geo,actor,packet.state,packet.own)
     _stream(geo,view)
     _particles(geo,dt)
+    _shatter(packet,geo)

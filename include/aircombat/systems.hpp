@@ -25,7 +25,10 @@ struct Commands {
     std::array<bool,max_engines> run{};
     bool parking = true, gear_down = true, assist = true;
     double brake = 0, flaps = 0, speed_brake = 0;
-    double elevator_trim = 0;
+    double elevator_trim = 0, aileron_trim = 0, rudder_trim = 0;
+    std::array<double,2> pedal{};
+    bool runup = false;
+    bool ventilation = true;
     std::array<double,2> stores_kg{};
     // A split throttle reduces one engine without moving the main lever.
     double split = 0;
@@ -66,6 +69,8 @@ private:
     const Airframe& spec_;
     SystemsState state_;
     double pitch_integral_ = 0;
+    double rudder_compensation_ = 0;
+    double roll_hold_ = 0;
 };
 
 } // namespace aircombat

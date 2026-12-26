@@ -13,6 +13,9 @@ extern "C" {
 // the next call on the same instance. Network access is delegated to the host.
 AC_API void* ac_open(const char* data_root);
 AC_API const char* ac_request(void* session, const char* json);
+// Query with a null destination for the instance count. A populated buffer
+// contains sixteen floats per visible piece, all relative to the named seat.
+AC_API int ac_fragments(void* session,int slot,float* destination,int capacity);
 AC_API void ac_close(void* session);
 
 #ifdef __cplusplus

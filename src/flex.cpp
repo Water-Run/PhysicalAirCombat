@@ -25,15 +25,18 @@ double ElasticAirframe::Mode::advance(double equilibrium,double hz,double dampin
 }
 
 ElasticAirframe::ElasticAirframe(const Airframe& a)
-    : span_(a.span_m), area_(a.area_m2), wing_mass_(a.area_m2*19.),
-      bending_(a.id=="MiG-29A"?1.23e6:a.id=="F-20"?9.8e5:1.08e6),
-      frequency_(a.id=="MiG-29A"?5.9:a.id=="F-20"?7.5:8.3),
-      sweep_(a.id=="MiG-29A"?.77:.43) {}
+    : span_(a.span_m), area_(a.area_m2), wing_mass_(a.dry_mass*.076),
+      bending_(a.id=="MiG-29A"?1.23e6:a.id=="F-20"?9.8e5:a.id=="F-5E"?1.08e6:
+               (a.dry_mass+.75*a.fuel_capacity_kg)*gravity*std::clamp(a.limit_g/9.,.17,1.26)*122./a.span_m),
+      frequency_(a.id=="MiG-29A"?5.9:a.id=="F-20"?7.5:a.id=="F-5E"?8.3:
+                 std::clamp(69.5/a.span_m,.81,10.4)),
+      sweep_(std::clamp((a.plan.ribs[a.plan.count-1].leading-a.plan.ribs[0].leading)/
+               (a.span_m*.5),.01,1.21)) {}
 
 void ElasticAirframe::step(const FlightState& s,const Actuators& a,
                            std::array<double,2> integrity,double gust_shear_mps) {
     const double q=std::clamp(s.qbar_pa,0.,175000.);
-    const double aeroLoad=std::clamp(s.aero_normal_n,-2.5e6,2.5e6);
+    const double aeroLoad=std::clamp(s.aero_normal_n,-1.6e7,1.6e7);
     const double common=aeroLoad*.427;
     // A restoring rolling moment both unloads one wing and loads the other.
     // Positive body roll moment = a larger upward load on the left.
@@ -52,7 +55,7 @@ void ElasticAirframe::step(const FlightState& s,const Actuators& a,
         // removable stores. On the ground lift disappears and the wing sags.
         const double moment=.5*span_*(.424*lift-.344*inertia-.661*storeLoad);
         const double stiffness=std::max(.165,intact*intact);
-        const double target=std::clamp(moment/(.212*span_*bending_*stiffness),-.42,.56);
+        const double target=std::clamp(moment/(.212*span_*bending_*stiffness),-.054*span_,.079*span_);
         const double mass_factor=std::sqrt(wing_mass_/(wing_mass_+suspended*.84));
         const double hz=frequency_*mass_factor*std::sqrt(stiffness);
         const double damping=.073+.116*std::min(1.,q/32000.);
@@ -60,7 +63,7 @@ void ElasticAirframe::step(const FlightState& s,const Actuators& a,
         const double torque=-sweep_*target/span_*.91
            + sign*a.roll*q/1600000. + .008*a.flaps*q/21000.;
         sample.bend_m=spar.primary.advance(target,hz,damping);
-        sample.second_m=spar.secondary.advance(std::clamp(second,-.026,.026),hz*3.34,.106);
+        sample.second_m=spar.secondary.advance(std::clamp(second,-.003*span_,.003*span_),hz*3.34,.106);
         sample.twist_rad=spar.torsion.advance(std::clamp(torque,-.057,.057),hz*2.41,.137);
         sample.load_n=lift-inertia-storeLoad;
         sample.root_moment_nm=moment;

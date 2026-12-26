@@ -1,0 +1,373 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Node
+## Local input routing. A role can have several physical controls. Axis
+## ownership changes only with movement, never because a USB enumeration
+## order changed. We do not execute, import or change external Lua files.
+
+signal changed(connected:bool,name_:String)
+signal binding_seen(token:String)
+signal axis_seen(token:String)
+signal operate(action:String)
+const CHANNELS:=["roll","pitch","yaw","throttle","brake","left_lever","right_lever","look_x","look_y",
+    "zoom","cursor_x","cursor_y","brake_left","brake_right"]
+const AXES:=["X","Y","Z","RX","RY","RZ","SLIDER1","SLIDER2"]
+const AXIS_NAMES:=["横滚","俯仰","方向舵","总油门","机轮刹车","左油门","右油门","水平视线","垂直视线",
+    "缩放视野","雷达光标 X","雷达光标 Y","左轮刹车","右轮刹车"]
+const CONTINUOUS:=["pitch_down","pitch_up","left","right","yaw_l","yaw_r","brake","runup","trigger",
+    "cannon","increase","decrease","pan_head","look_left","look_right","look_up","look_down","zoom_in","zoom_out"]
+const ACTIONS:={
+    "increase":"油门增加","decrease":"油门减少","pitch_up":"拉杆","pitch_down":"推杆","left":"向左横滚","right":"向右横滚",
+    "yaw_l":"左方向舵","yaw_r":"右方向舵","brake":"机轮刹车","runup":"试车制动","parking":"驻车开关",
+    "idle":"慢车","dry":"军用推力","wet":"加力","idle1":"左发慢车","idle2":"右发慢车",
+    "power":"电源","start":"启动","stop":"关车","engine1":"左发开关","engine2":"右发开关",
+    "gear":"收放起落架","gear_up":"收起落架","gear_down":"放起落架","flaps":"襟翼循环","flaps_up":"收襟翼",
+    "flaps_mid":"起飞襟翼","flaps_down":"着陆襟翼","canopy":"座舱盖","airbrake":"减速板",
+    "trim_up":"抬头配平","trim_down":"低头配平","trim_reset":"配平回中","trim_l":"左滚配平","trim_r":"右滚配平",
+    "rudder_l":"方向舵左配平","rudder_r":"方向舵右配平","level":"保持平飞","afcs_off":"断开自动驾驶",
+    "assist":"增稳系统","radar":"雷达开关","radar_off":"关闭雷达","lock":"锁定 / 解锁","unlock":"解除锁定",
+    "track":"切换航迹","store":"切换挂载","arm":"总保险","trigger":"发射所选挂载","cannon":"机炮扳机",
+    "flare":"热焰弹","chaff":"箔条","waypoint":"下一航点","home":"返航","mode_next":"下一主模式","mode_prev":"上一主模式",
+    "mode1":"导航","mode2":"对空搜索","mode3":"垂直扫描","mode4":"轴向截获","mode5":"头盔瞄准","mode6":"导引头","mode7":"对地训练",
+    "mirrors":"后视镜","visor":"遮光镜","lamp":"座舱手电","vent_on":"打开通风","vent_off":"关闭通风",
+    "seat_up":"升高座椅","seat_down":"降低座椅","look_left":"向左看","look_right":"向右看","look_up":"向上看","look_down":"向下看",
+    "camera0":"座舱","camera1":"尾随","camera2":"环视","camera3":"飞越","camera4":"仪表","cycle_target":"观察友机",
+    "zoom_in":"放大","zoom_out":"缩小","instrument":"仪表视角切换","center":"视点回中","pan_head":"视点平移",
+    "cursor":"显示或隐藏光标","mouse_stick":"鼠标操纵","panel":"控制面板","map":"航图","axes":"显示操纵轴",
+    "hide_ui":"辅助界面","suppress1":"左发灭火","suppress2":"右发灭火","silence":"确认告警","jettison":"抛弃外挂",
+    "capture":"保存截图","eject":"弹射","end_flight":"结束任务","reset_mirror":"重置后视镜","gyro":"陀螺仪开关",
+    "time_down":"仿真减速","time_up":"仿真加速","time_normal":"恢复正常速度","fps":"帧率","camera_follow":"尾随滚转方式",
+}
+const STICK_PRESET:={
+    "increase":["PageUp","Z","Kp Add"],"decrease":["PageDown","X","Kp Subtract"],
+    "pitch_down":["A","Up"],"pitch_up":["S","Down"],"left":["Q","Left"],"right":["E","Right"],"yaw_l":["W"],"yaw_r":["D"],
+    "brake":["V"],"runup":["T"],"parking":["Ctrl+P","H"],"idle":["0"],"dry":["8"],"wet":["9"],
+    "idle1":["U"],"idle2":["I"],"gear":["G"],"gear_up":["Shift+G","TWCS:B11"],"gear_down":["Ctrl+G","TWCS:B13"],
+    "start":["Home"],"stop":["End"],"power":["Y"],"engine1":["Shift+1"],"engine2":["Shift+2"],
+    "canopy":["K"],"airbrake":["B","TWCS:B14"],"flaps":["F"],"flaps_up":["TWCS:B12"],
+    "flaps_mid":["TWCS:B3"],"flaps_down":["TWCS:B2"],"assist":["Ctrl+U"],"level":["Shift+A","VKB:B4"],
+    "afcs_off":["VKB:B5"],"radar":["R","VKB:B11","VKB:B13"],"radar_off":["Ctrl+R"],"track":["Tab"],
+    "lock":["Enter","VKB:B10","TWCS:B6","TWCS:B10"],"unlock":["VKB:B7"],"arm":["Shift+S","VKB:B9"],
+    "store":["C","VKB:B6"],"trigger":["Space","VKB:B3","T16:B1"],"cannon":["VKB:B2"],
+    "flare":["Alt+D","TWCS:B7"],"chaff":["Ctrl+D"],"waypoint":["N"],"home":["Ctrl+I"],
+    "trim_up":["BracketRight","VKB:H1D"],"trim_down":["BracketLeft","VKB:H1U"],"trim_reset":["Backspace"],
+    "trim_l":["VKB:H1L"],"trim_r":["VKB:H1R"],"rudder_l":["VKB:B28","Shift+Left"],"rudder_r":["VKB:B29","Shift+Right"],
+    "center":["Kp 5","VKB:B20","T16:B2"],"instrument":["TWCS:B1"],"mirrors":["M"],"reset_mirror":["Meta+M"],
+    "visor":["Alt+S"],"lamp":["L"],"vent_on":["Shift+H"],"vent_off":["Alt+H"],"seat_up":["Ctrl+Shift+Up"],"seat_down":["Ctrl+Shift+Down"],
+    "pan_head":["Mouse5"],"cursor":["Mouse4"],"mouse_stick":["J"],"gyro":["Shift+T"],
+    "mode1":["1"],"mode2":["2"],"mode3":["3"],"mode4":["4"],"mode5":["5","TWCS:B9"],"mode6":["6"],"mode7":["7"],
+    "mode_next":["VKB:B22"],"mode_prev":["VKB:B21"],"look_left":["VKB:B19"],"look_up":["VKB:B16"],
+    "look_right":["VKB:B17"],"look_down":["VKB:B18"],"zoom_in":["VKB:B25","VKB:B23","Equal"],"zoom_out":["VKB:B26","VKB:B24","Minus"],
+    "camera0":["F1"],"camera1":["F2"],"camera2":["F3"],"camera3":["F4"],"camera4":["F5"],"cycle_target":["F6"],
+    "capture":["F8"],"hide_ui":["F9"],"map":["F10"],"axes":["F12"],"panel":["Backslash"],
+    "suppress1":["Ctrl+1"],"suppress2":["Ctrl+2"],"silence":["Insert"],"jettison":["Ctrl+J","VKB:B27"],
+    "eject":["Ctrl+E"],"end_flight":["Shift+Escape"],"fps":["Alt+Shift+F"],"time_down":["Ctrl+Alt+Shift+Z"],
+    "time_up":["Ctrl+Alt+Shift+X"],"time_normal":["Ctrl+Alt+N"],"camera_follow":["Shift+F2"]
+}
+const HAT:=["U","UR","R","DR","D","DL","L","UL"]
+const FULL_TRAVEL:=["throttle","brake","zoom","left_lever","right_lever","brake_left","brake_right"]
+const FILE:="user://controls.cfg"
+var native:RefCounted
+var states:Array=[]
+var axes:Dictionary={}
+var buttons:Dictionary={}
+var raw:Dictionary={}
+var normalized:Dictionary={}
+var routing:Dictionary={}
+var held:Dictionary={}
+var physical:Dictionary={}
+var lookup:Dictionary={}
+var previous:Dictionary={}
+var active_inputs:Dictionary={}
+var candidates:Dictionary={}
+var sample_reference:Dictionary={}
+var axis_baseline:Dictionary={}
+var collecting:=""
+var detecting:=false
+var enrolling:=false
+var active:=false
+var suspended:=false
+var last_refresh:=0
+var refresh_interval:=5300
+var moved:=0.
+var calibration:Dictionary={}
+var clean_start:=false
+var connected:Dictionary={}
+var selected_mode:="WASDQE"
+
+static func preset() -> Dictionary:
+    var items:={}
+    var pair:=func(id:String,channel:String,dz:float,bend:float,reverse:=false):
+        items[id]={"channel":channel,"deadzone":dz,"curve":bend,"invert":reverse,"input":1.,"output":1.}
+    pair.call("VKB:X","roll",.019,.14)
+    pair.call("VKB:Y","pitch",.019,.14)
+    pair.call("VKB:RZ","yaw",.015,.06,true)
+    pair.call("VKB:RX","look_x",.02,.4)
+    pair.call("VKB:RY","look_y",.02,.4,true)
+    pair.call("VKB:Z","brake",.031,0.,true)
+    pair.call("TWCS:Z","throttle",.0,.0,true)
+    pair.call("TWCS:RZ","yaw",.03,.15)
+    pair.call("TWCS:X","cursor_x",.06,0.)
+    pair.call("TWCS:Y","cursor_y",.09,0.)
+    pair.call("TWCS:SLIDER1","zoom",.0,.0,true)
+    pair.call("T16:X","roll",.035,.12)
+    pair.call("T16:Y","pitch",.035,.12)
+    pair.call("T16:RZ","yaw",.34,0.)
+    pair.call("T16:SLIDER1","throttle",0.,0.,true)
+    pair.call("PEDALS:RZ","yaw",.03,.11)
+    pair.call("PEDALS:X","brake_left",.023,.05,true)
+    pair.call("PEDALS:Y","brake_right",.023,.05,true)
+    return items
+
+static func family(name_:String)->String:
+    var lower:=name_.strip_edges().to_lower().replace(".","").replace(" ","")
+    if "gladiator" in lower or "vkbsim" in lower:return "VKB"
+    if "twcs" in lower:return "TWCS"
+    if "16000" in lower:return "T16"
+    if "rudder" in lower or "pedal" in lower:return "PEDALS"
+    return name_.strip_edges().replace(":","_")
+
+static func caption(token:String)->String:
+    return token.replace("PageUp","Page Up").replace("PageDown","Page Down").replace("Mouse","鼠标 ").replace("BracketRight","]").replace("BracketLeft","[").replace("Backslash","\\")
+
+static func _sample_key(e:InputEventKey)->String:
+    var code:=e.physical_keycode if e.physical_keycode else e.keycode
+    if code in [KEY_NONE,KEY_ALT,KEY_CTRL,KEY_SHIFT,KEY_META,KEY_CAPSLOCK]:return ""
+    var prefix:=("Ctrl+" if e.ctrl_pressed else "")+("Alt+" if e.alt_pressed else "")+("Shift+" if e.shift_pressed else "")+("Meta+" if e.meta_pressed else "")
+    var key:=OS.get_keycode_string(code)
+    match code:
+        KEY_PAGEUP:key="PageUp"
+        KEY_PAGEDOWN:key="PageDown"
+        KEY_KP_ADD:key="Kp Add"
+        KEY_KP_SUBTRACT:key="Kp Subtract"
+        KEY_KP_5:key="Kp 5"
+        KEY_BRACKETLEFT:key="BracketLeft"
+        KEY_BRACKETRIGHT:key="BracketRight"
+        KEY_BACKSLASH:key="Backslash"
+        KEY_MINUS:key="Minus"
+        KEY_EQUAL:key="Equal"
+        KEY_ESCAPE:key="Escape"
+    return prefix+key
+
+func open(reset_local:=false)->void:
+    clean_start=reset_local
+    buttons=STICK_PRESET.duplicate(true)
+    axes=preset()
+    if not reset_local:
+        var cfg:=ConfigFile.new()
+        if cfg.load(FILE)==OK:
+            for action in ACTIONS:
+                var bindings=cfg.get_value("buttons",action,buttons.get(action,[]))
+                if bindings is Array:buttons[action]=bindings.duplicate()
+            axes=cfg.get_value("controls","axes",axes)
+            selected_mode=cfg.get_value("controls","preset","WASDQE")
+    _index_actions()
+    if OS.get_name() in ["Windows","Linux"] and DisplayServer.get_name()!="headless":
+        native=ClassDB.instantiate("FlightDevices")
+        if native!=null:
+            var handle:=DisplayServer.window_get_native_handle(DisplayServer.WINDOW_HANDLE) if OS.get_name()=="Windows" else 0
+            native.open(handle)
+    last_refresh=Time.get_ticks_msec()
+    Input.joy_connection_changed.connect(_hotplug)
+    poll(true)
+
+func _hotplug(_device:int,_connected:bool)->void:
+    last_refresh=-refresh_interval
+
+func _index_actions()->void:
+    lookup.clear()
+    for action in buttons:
+        for token in buttons[action]:
+            lookup[token]=action
+
+func save()->void:
+    _index_actions()
+    if clean_start:return
+    var cfg:=ConfigFile.new()
+    for action in ACTIONS:cfg.set_value("buttons",action,buttons.get(action,[]))
+    cfg.set_value("controls","axes",axes)
+    cfg.set_value("controls","preset",selected_mode)
+    cfg.save(FILE)
+
+func reset_profile(wasd:=false)->void:
+    buttons=STICK_PRESET.duplicate(true)
+    axes=preset()
+    selected_mode="WASD" if wasd else "WASDQE"
+    if wasd:
+        buttons.merge({"pitch_up":["S","Down"],"pitch_down":["W","Up"],"left":["A","Left"],"yaw_l":["Q"],"yaw_r":["E"],
+            "right":["D","Right"],"level":["L","VKB:B4"],"brake":["V"],"visor":["Alt+S"],
+            "lamp":["Ctrl+L"],"flare":["Alt+D","TWCS:B7"]},true)
+    release()
+    save()
+
+func assign(action:String,token:String)->void:
+    if not ACTIONS.has(action) or token.is_empty():return
+    for existing in buttons.values():existing.erase(token)
+    if not buttons.has(action):buttons[action]=[]
+    buttons[action].append(token)
+    release()
+    save()
+
+func unassign(action:String,token:String)->void:
+    if buttons.has(action):
+        buttons[action].erase(token)
+        release()
+        save()
+
+func release()->void:
+    held.clear()
+    physical.clear()
+    previous.clear()
+    active_inputs.clear()
+    candidates.clear()
+    normalized.clear()
+    sample_reference.clear()
+
+func _button(token:String,pressed:bool)->bool:
+    if not pressed:
+        held.erase(token)
+        return false
+    if detecting:
+        detecting=false
+        binding_seen.emit(token)
+        return true
+    if not active or suspended or not lookup.has(token):return false
+    if held.has(token):return true
+    var action:String=lookup[token]
+    held[token]=action
+    if not action in CONTINUOUS:operate.emit(action)
+    return true
+
+func handle(event:InputEvent) -> bool:
+    var token:=""
+    var control:=""
+    if event is InputEventKey:
+        if event.echo:return false
+        control="K"+str(event.physical_keycode if event.physical_keycode else event.keycode)
+        token=_sample_key(event)
+        if token.is_empty():return false
+    elif event is InputEventMouseButton:
+        var n:int=event.button_index
+        if n in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:return false
+        if n==MOUSE_BUTTON_XBUTTON1:n=4
+        if n==MOUSE_BUTTON_XBUTTON2:n=5
+        control="M"+str(n)
+        token="Mouse"+str(n)
+    elif event is InputEventJoypadButton:
+        token="Pad:B"+str(event.button_index+1)
+        control="P"+str(event.device)+token
+    else:return false
+    if event.pressed:
+        physical[control]=token
+    else:
+        token=physical.get(control,token)
+        physical.erase(control)
+    return _button(token,event.pressed)
+
+func down(action:String)->bool:
+    return held.values().has(action)
+
+static func curve(v:float,b:Dictionary)->float:
+    var lo:=float(b.get("lo",-1.))
+    var mid:=float(b.get("mid",0.))
+    var hi:=float(b.get("hi",1.))
+    var unipolar:bool=b.channel in FULL_TRAVEL
+    var value:float=(v-lo)/maxf(.001,hi-lo) if unipolar else ((v-mid)/maxf(.001,hi-mid) if v>=mid else (v-mid)/maxf(.001,mid-lo))
+    if b.invert:value=1.-value if unipolar else -value
+    var dead:=clampf(b.deadzone,0.,.94)
+    var t:=clampf((absf(value)-dead)/maxf(.014,b.input-dead),0.,1.)
+    var c:=clampf(b.curve,-1.,1.)
+    var target:=t*t*t if c>=0. else 1.-pow(1.-t,3.)
+    return signf(value)*lerpf(t,target,absf(c))*clampf(b.output,.0,1.)
+
+func scan()->void:
+    if native!=null:native.refresh()
+    last_refresh=Time.get_ticks_msec()
+    poll()
+
+func poll(initial:=false)->void:
+    if native==null:return
+    if Time.get_ticks_msec()-last_refresh>refresh_interval:
+        last_refresh=Time.get_ticks_msec()
+        native.refresh()
+    ingest(native.snapshot(),initial)
+
+func ingest(devices:Array,initial:=false)->void:
+    states=devices
+    var online:Dictionary={}
+    var now:Dictionary={}
+    var all_axes:Dictionary={}
+    var families:Dictionary={}
+    for dev in devices:
+        var token:=family(dev.name)
+        var ordinal:int=families.get(token,0)+1
+        families[token]=ordinal
+        if ordinal>1:token+="#"+str(ordinal)
+        dev["family"]=token
+        online[token]=dev.name
+        if not initial and not connected.has(token):changed.emit(true,dev.name)
+        if not dev.ready:continue
+        for i in 8:
+            if not (int(dev.mask)&(1<<i)):continue
+            var k:=token+":"+str(AXES[i])
+            var value:=float(dev.axes[i])
+            if is_finite(value):all_axes[k]=clampf(value,-1.,1.)
+        for id in dev.pressed:
+            var code:String=("B"+str(id)) if id<=128 else ("H"+str(1+(id-129)/8)+HAT[(id-129)%8])
+            now[token+":"+code]=true
+    for key in connected:
+        if not online.has(key):changed.emit(false,connected[key])
+    connected=online
+    for id in previous:
+        if not now.has(id):_button(id,false)
+    for id in now:
+        if not previous.has(id) and not initial:_button(id,true)
+    previous=now
+    raw=all_axes
+    for key in raw:
+        if enrolling:
+            if not axis_baseline.has(key):axis_baseline[key]=raw[key]
+            if absf(float(raw[key])-float(axis_baseline[key]))>.271:
+                enrolling=false
+                axis_seen.emit(key)
+        if collecting==key:
+            calibration.lo=minf(calibration.lo,raw[key])
+            calibration.hi=maxf(calibration.hi,raw[key])
+    if not active or suspended:
+        normalized.clear()
+        return
+    normalized.clear()
+    for key in axes:
+        if not raw.has(key):
+            sample_reference.erase(key)
+            continue
+        var b:Dictionary=axes[key]
+        var output:=curve(raw[key],b)
+        var channel:String=b.channel
+        if not sample_reference.has(key):
+            sample_reference[key]=raw[key]
+        var moved_by:=absf(raw[key]-float(sample_reference[key]))
+        if (moved_by>.023 and (channel in FULL_TRAVEL or absf(output)>.001 or active_inputs.get(channel,"")==key)) or (not channel in FULL_TRAVEL and not active_inputs.has(channel) and absf(output)>.067):
+            active_inputs[channel]=key
+            sample_reference[key]=raw[key]
+    for channel in active_inputs.keys():
+        var key:String=active_inputs[channel]
+        if not raw.has(key) or not axes.has(key):
+            active_inputs.erase(channel)
+            continue
+        normalized[channel]=curve(raw[key],axes[key])
+
+func calibrate(id:String)->void:
+    collecting=id
+    var v:=float(raw.get(id,0.))
+    calibration={"lo":v,"hi":v,"mid":v}
+
+func finish_calibration()->bool:
+    var key:=collecting
+    collecting=""
+    if not axes.has(key) or not raw.has(key) or calibration.hi-calibration.lo<.55:return false
+    if not axes[key].channel in FULL_TRAVEL:
+        calibration.mid=raw[key]
+        if minf(calibration.mid-calibration.lo,calibration.hi-calibration.mid)<.094:return false
+    axes[key].merge(calibration,true)
+    save()
+    return true

@@ -233,6 +233,7 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
 
 export function stores(parent:Parent,p:Paints,side:number,index:number,pos:V,tip=false):Animate {
   const main=group(parent,"station",pos);
+  main.userData.pylon=(side<0?0:1)+index*2;
   main.userData.followsWing=true;
   const part=group(main,"store");
   part.userData.slot=(side<0?0:1)+index*2;

@@ -17,18 +17,20 @@ var runtime:RefCounted
 var data_root:=""
 var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5E","opponent":"MiG-29A"}
-var default_options:={"volume":.75,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
-    "taa":true,"touch":false,"gyro":false,"axes":true,"view":0}
+var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
+    "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"breakup_kj_kg":2.65}
 var preferences:Dictionary={}
 var run_config:Dictionary={}
 var fields:Array
 var models:Array=[]
+var menu_audio:=preload("res://menu_sound.gd").new()
 var shell:=CanvasLayer.new()
 var layer:=Control.new()
 var home:HOME
 var hud:OVERLAY
 var map:CHART
 var cover:Control
+const LOADER=preload("res://loading.gd")
 var banner:Label
 var guide:Control
 var driver:=DRIVER.new()
@@ -55,12 +57,17 @@ var quick:=false
 var arguments:PackedStringArray
 var screenshot_requested:=false
 var error_count:=0
+var binding_sheet:Control
+var runtime_speed:=1.
+var rate_label:Label
 
 func _ready()->void:
     print("AirCombat • ",RenderingServer.get_current_rendering_method()," • ",RenderingServer.get_video_adapter_name())
     arguments=OS.get_cmdline_user_args()
     script_test=arguments.has("--qa")
     quick=arguments.has("--fly")
+    get_tree().auto_accept_quit=false
+    add_child(menu_audio)
     add_child(shell)
     C.full(shell,layer)
     layer.theme=C.theme()
@@ -81,7 +88,7 @@ func _preferences()->void:
         default_options.quality=0
         default_options.resolution=.8
         default_options.taa=false
-        default_options.touch=true
+        default_options.touch=false
         default_options.gyro=true
     preferences=default_options.duplicate(true)
     var store:=ConfigFile.new()
@@ -102,6 +109,7 @@ func _preferences()->void:
         elif item.begins_with("--quality="):preferences.quality=clampi(item.get_slice("=",1).to_int(),0,3)
         elif item.begins_with("--hour="):selection.hour=clampf(item.get_slice("=",1).to_float(),0.,23.99)
     driver.gyro=preferences.gyro
+    menu_audio.apply(preferences)
 
 func _save_settings()->void:
     if not script_test:
@@ -109,24 +117,19 @@ func _save_settings()->void:
         for k in default_options:store.set_value("flight",k,preferences[k])
         store.save("user://display.ini")
     driver.gyro=preferences.gyro
+    menu_audio.apply(preferences)
     if flight!=null:flight.settings(preferences)
 
 func _loading(status:String) -> void:
     if cover!=null:
         cover.queue_free()
         cover.hide()
-    cover=Control.new()
+    cover=LOADER.new()
     C.full(layer,cover)
-    cover.mouse_filter=Control.MOUSE_FILTER_STOP
-    var box:=ColorRect.new()
-    C.full(cover,box)
-    box.color=C.BLACK
-    var s:=layer.size
-    var c:=s*.5
-    C.divider(cover,c.x-153.,c.y-64.,48.,4.,C.BLUE)
-    C.label(cover,"AirCombat",c.x-155.,c.y-48.,390.,69.,49,C.INK,1)
-    C.label(cover,status,c.x-153.,c.y+39.,651.,44.,18,C.MUTED)
-    C.label(cover,"FLIGHTGEAR   /   120 HZ     •     GPL-3.0+",32.,s.y-59.,580.,30.,15,C.MUTED,2)
+    var key:=str(run_config.get("aircraft","strait")) if mode==State.OPENING else "strait"
+    var location:="海峡两岸"
+    if mode==State.OPENING:location=fields[int(run_config.runway)].name+"    RWY "+fields[int(run_config.runway)].end
+    cover.open(key,location,status,6)
 
 func _clear_cover()->void:
     if cover!=null:
@@ -154,7 +157,16 @@ func _read(request:Dictionary)->bool:
 
 func _boot()->void:
     await get_tree().process_frame
-    data_root=INSTALL.locate()
+    if OS.has_feature("android"):
+        var install_job:=Thread.new()
+        if install_job.start(INSTALL.locate)==OK:
+            while install_job.is_alive():
+                await get_tree().process_frame
+            data_root=install_job.wait_to_finish()
+        else:
+            data_root=INSTALL.locate()
+    else:
+        data_root=INSTALL.locate()
     if data_root.is_empty():
         _fail("地景或飞行数据缺失，请检查安装目录")
         return
@@ -171,13 +183,22 @@ func _boot()->void:
     home=HOME.new()
     C.full(layer,home)
     home.hide()
+    home.charts=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/fleet.json"))
+    var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")
+    if atlas!=null and atlas.open(data_root):
+        var ridge:=[]
+        for i in 121:
+            ridge.append([i/120.,maxf(0.,atlas.elevation(26.,118.+4.*i/120.))])
+        home.charts.strait={"heights":ridge}
     home.setup(selection,preferences,fields,models)
     home.launch.connect(_start)
+    home.configure_inputs.connect(_configure_inputs)
     home.preview.connect(_preview)
     home.settings_changed.connect(_save_settings)
     home.leave.connect(_quit)
     home.connect_room.connect(_connection)
     home.notice.connect(_notice)
+    home.soundtrack.connect(menu_audio.choose)
     if quick:
         _start()
     else:
@@ -225,6 +246,10 @@ func _dispose_controls()->void:
     driver.flight_active=false
     if flight!=null:
         flight.pause(false)
+        flight.mirrors=null
+        flight.handlight.visible=false
+        flight.sunshield.visible=false
+        flight.camera.seat_adjust=0.
         flight.camera.h_offset=0.
         flight.camera.v_offset=0.
         for key in flight.aircraft.keys():
@@ -245,6 +270,9 @@ func _menu()->void:
     pending.clear()
     _dispose_controls()
     mode=State.MENU
+    Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+    runtime_speed=1.
+    home.map_selected=false
     home.section=0
     home.model=selection.aircraft
     home.display=0
@@ -255,6 +283,14 @@ func _menu()->void:
 
 func _preview(model:String,view:int) -> void:
     if mode!=State.MENU:return
+    menu_audio.choose("strait" if home.map_selected or home.section==1 else model)
+    if home.section not in [2,6]:
+        if flight!=null:
+            flight.hide()
+            flight.camera.current=false
+            flight.air.shell.visible=false
+            flight.sound.reset()
+        return
     run_config=selection.duplicate(true)
     run_config.scenario=0
     var ai:=not model in HOME.FIGHTERS
@@ -271,6 +307,8 @@ func _preview(model:String,view:int) -> void:
         _fail("找不到对应机型资源")
         return
     flight.show()
+    flight.camera.current=true
+    flight.air.setup(run_config)
     preview_distance=21.4
     var extent:Array=flight.ownship.asset.get_meta("extent",[])
     if extent.size()==2:
@@ -287,7 +325,7 @@ func _preview(model:String,view:int) -> void:
     _menu_frame(0.)
 
 func _menu_frame(delta:float)->void:
-    if flight==null or flight.ownship==null:return
+    if home.section not in [2,6] or flight==null or flight.ownship==null:return
     var cam:=flight.camera
     if home.drag_delta.length_squared()>.0:
         cam.pan(home.drag_delta)
@@ -326,25 +364,51 @@ func _normalize(config:Dictionary)->Dictionary:
 func _start()->void:
     if mode==State.OPENING:return
     run_config=_normalize(selection)
+    run_config.breakup_kj_kg=preferences.breakup_kj_kg
     if not _read({"op":"start","config":run_config}):return
     _fly(false)
 
 func _fly(remote:bool)->void:
     mode=State.OPENING
+    menu_audio.enter_flight()
     _dispose_controls()
     home.hide()
     _loading("准备飞行   /   "+str(frame.own.id))
     await get_tree().process_frame
     if mode!=State.OPENING:return
+    cover.advance(1,"飞行模型已就绪")
+    var paths:=["res://generated/"+str(frame.own.id)+".scn","res://generated/"+str(frame.own.id)+".pit.scn"]
+    for peer in frame.peers:paths.append("res://generated/"+str(peer.id)+".scn")
+    var packs:=[]
+    var unique:={}
+    for path in paths:
+        if not unique.has(path) and ResourceLoader.exists(path):
+            unique[path]=true
+            ResourceLoader.load_threaded_request(path,"PackedScene")
+    for path in unique:
+        while ResourceLoader.load_threaded_get_status(path)==ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+            await get_tree().process_frame
+            if mode!=State.OPENING:return
+        packs.append(ResourceLoader.load_threaded_get(path))
+    cover.advance(2,"正在载入地形与气象")
+    await get_tree().process_frame
+    if mode!=State.OPENING:return
     if not _world():return
+    cover.advance(4,"地景与环境已就绪")
+    await get_tree().process_frame
+    if mode!=State.OPENING:return
     flight.ownship=flight._prepare(frame.own,true)
     if flight.ownship==null:
         _fail("无法获取飞行员座舱")
         return
     flight.camera.projection=Camera3D.PROJECTION_PERSPECTIVE
+    flight.reset_camera()
     flight.switch(preferences.view)
     flight.show()
+    flight.camera.current=true
     driver.start(frame.state)
+    driver.hotas.active=true
+    runtime_speed=1.
     accumulator=0.
     network_delta=0.
     network_clock=0.
@@ -357,17 +421,29 @@ func _fly(remote:bool)->void:
     C.full(layer,map)
     map.open(flight.ground.coarse,fields,flight.geo)
     map.hide()
+    cover.advance(5,"正在校验座舱与控制设备")
     _present(0.)
     if int(run_config.scenario)>0:
         hud.announce(OVERLAY.BRIEF[run_config.scenario],5.)
-    _clear_cover()
+    cover.advance(6,"飞行准备完成")
+    var loading:=cover
+    var fade:=loading.create_tween()
+    fade.tween_property(loading,"modulate:a",0.,.38)
+    fade.tween_callback(_finish_loading.bind(loading.get_instance_id()))
+
+func _finish_loading(id:int)->void:
+    if is_instance_valid(cover) and cover.get_instance_id()==id:
+        _clear_cover()
 
 func _present(dt:float)->void:
     if flight==null or hud==null:return
     driver.state=frame.state
     driver.state["canopy"]=frame.own.canopy
+    flight.camera.pan_head=driver.down("pan_head")
     flight.camera.pan(driver.look)
     driver.look=Vector2.ZERO
+    if not frame.get("wreckage",[]).is_empty() and not run_config.has("generation"):
+        frame["shards"]=runtime.fragments(int(frame.slot))
     flight.present(frame,dt,packet)
     hud.sync(frame,dt)
     map.sync(frame)
@@ -387,21 +463,24 @@ func _local(dt:float)->void:
 
 func _process(delta:float)->void:
     if frozen:return
+    if is_instance_valid(rate_label):rate_label.text="%3d FPS"%Engine.get_frames_per_second()
     match mode:
         State.MENU:_menu_frame(delta)
-        State.LOCAL:_local(delta)
+        State.LOCAL:_local(delta*runtime_speed)
         State.REMOTE:_remote(delta)
         State.PAUSE:
             if last_mode==State.REMOTE:_remote(delta)
 
 func _connection(url:String,key:String,role:String,seat:int,callsign:String)->void:
     if room.enter(url,key,role,seat,callsign)!=OK:
+        menu_audio.cue("denied")
         _notice("无法打开连接，请检查房间地址")
         return
     home.clear_connection()
     _notice("正在等待房间确认")
 
 func _joined(hello:Dictionary)->void:
+    menu_audio.cue("connect")
     generation=int(hello.generation)
     network_config=_normalize(hello.config)
     pending={}
@@ -435,6 +514,7 @@ func _remote(dt:float)->void:
         _present(dt)
 
 func _lost(reason:String)->void:
+    menu_audio.cue("unplug")
     if mode==State.REMOTE or mode==State.OPENING or mode==State.PAUSE:_menu()
     _notice(reason)
 
@@ -447,12 +527,15 @@ func _notice(message:String)->void:
     banner=C.label(layer,message,layer.size.x*.5-w*.5,87.,w,52.,18)
     banner.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     banner.add_theme_stylebox_override("normal",C.rect(Color("12181ef5"),15.,2,C.PALE))
-    var label:=banner
-    get_tree().create_timer(3.7).timeout.connect(func():
-        if is_instance_valid(label):label.queue_free()
-        if banner==label:banner=null)
+    get_tree().create_timer(3.7).timeout.connect(_expire_notice.bind(banner.get_instance_id()))
+
+func _expire_notice(id:int)->void:
+    if is_instance_valid(banner) and banner.get_instance_id()==id:
+        banner.queue_free()
+        banner=null
 
 func _toggle_pause()->void:
+    menu_audio.cue("return" if mode==State.PAUSE else "pause")
     if mode==State.PAUSE:
         mode=last_mode
         hud.pause(false)
@@ -464,6 +547,7 @@ func _toggle_pause()->void:
         driver.flight_active=false
         driver.clear_held()
         map.hide()
+        Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         hud.pause(true)
         if last_mode==State.LOCAL:flight.pause(true)
         elif room.controlled:room.transmit({"throttle":driver.throttle,"trigger":false,"center":true},[],int(frame.tick))
@@ -481,12 +565,12 @@ func _guide()->void:
     var x:=layer.size.x*.5-497.
     C.label(guide,"飞行操纵",x,89.,720.,63.,34,C.INK,1)
     var list:=[
-        ["俯仰与滚转","W S  /  A D"],["偏航与轮刹","Q E  /  V"],["增减油门","Page Up / Page Down"],
+        ["俯仰与滚转","A S  /  Q E"],["偏航与轮刹","W D  /  V"],["增减油门","PgUp · PgDn / Z · X"],
         ["慢车、军推、加力","0   8   9"],["电源与舱盖","Y  /  K"],["启动与关车","Home / End"],
-        ["驻车与起落架","H  /  G"],["襟翼与减速板","F  /  B"],["增稳与平飞","U  /  L"],
+        ["驻车与起落架","H  /  G"],["襟翼与减速板","F  /  B"],["键鼠辅助与平飞","Ctrl+U  /  Shift+A"],
         ["主模式","1 – 7"],["雷达与锁定","R  /  Enter"],["切换挂载与航迹","C  /  Tab"],
-        ["总保险与发射","M  /  Space"],["热焰弹与箔条","Z  /  X"],["座舱与外视角","F1 – F5"],
-        ["控制面板、地图","\\  /  F10"],["操纵轴、界面显隐","F12  /  F9"],["视线与回中","右键拖动  /  T"]]
+        ["总保险与发射","Shift+S  /  Space"],["热焰弹与箔条","Alt+D / Ctrl+D"],["座舱与外视角","F1 – F5"],
+        ["控制面板、地图","\\  /  F10"],["操纵轴、界面显隐","F12  /  F9"],["视线与回中","右键拖动  /  Num 5"]]
     for i in list.size():
         var off:=x+(i/9)*522.
         var y:=193.+(i%9)*57.
@@ -495,10 +579,38 @@ func _guide()->void:
         C.divider(guide,off,y+45.,462.)
     C.button(guide,"返回",x,757.,219.,57.,_guide,"primary","arrow--left")
 
+func _configure_inputs()->void:
+    if is_instance_valid(binding_sheet):return
+    binding_sheet=preload("res://bindings.gd").new()
+    C.full(layer,binding_sheet)
+    binding_sheet.open(driver.hotas)
+    binding_sheet.closed.connect(func():
+        binding_sheet.queue_free()
+        binding_sheet=null)
+
 func _command(key:String,value:=1.) -> void:
     if flight==null:return
     match key:
+        "denied":menu_audio.cue("denied")
+        "configure_inputs":_configure_inputs()
         "camera":flight.switch(int(value))
+        "camera_follow":flight.camera.locked_to_airframe=not flight.camera.locked_to_airframe
+        "seat_up","seat_down":
+            flight.camera.seat_adjust=clampf(flight.camera.seat_adjust+(.012 if key=="seat_up" else -.012),-.118,.118)
+        "instrument":flight.switch(0 if flight.camera.view==4 else 4)
+        "zoom_axis":flight.camera.fov_target=lerpf(88.,22.,clampf(value,0.,1.))
+        "time_down","time_up","time_normal":
+            if mode==State.LOCAL:
+                runtime_speed=1. if key=="time_normal" else clampf(runtime_speed*(.5 if key=="time_down" else 2.),.25,4.)
+        "end_flight":_menu()
+        "mirrors","reset_mirror","lamp","visor":flight.cockpit_control(key)
+        "fps":
+            if is_instance_valid(rate_label):
+                rate_label.queue_free()
+                rate_label=null
+            else:
+                rate_label=C.label(layer,"",24,72,168,34,18,C.GOOD,2)
+
         "camera_next":flight.switch((flight.camera.view+1)%5)
         "cycle_target":flight.cycle()
         "zoom":flight.camera.zoom(value)
@@ -514,10 +626,7 @@ func _command(key:String,value:=1.) -> void:
                 map.offset=Vector2.ZERO
                 map.sync(frame)
         "panel":hud.set_panel(not hud.panel_open)
-        "hide_ui":
-            hud.clean=not hud.clean
-            hud.above.visible=not hud.clean
-            hud.queue_redraw()
+        "hide_ui":hud.set_aids(hud.clean)
         "axes":
             hud.axes=not hud.axes
             hud.queue_redraw()
@@ -539,8 +648,15 @@ func _capture()->void:
     screenshot_requested=false
 
 func _input(e:InputEvent)->void:
+    if is_instance_valid(binding_sheet):
+        if binding_sheet.receive(e):get_viewport().set_input_as_handled()
+        return
     if e is InputEventKey and e.pressed and not e.echo:
         if e.keycode==KEY_F11:_command("fullscreen");get_viewport().set_input_as_handled();return
+        if e.keycode==KEY_ESCAPE and e.shift_pressed and mode==State.LOCAL:
+            _menu()
+            get_viewport().set_input_as_handled()
+            return
         if e.keycode==KEY_ESCAPE:
             if guide!=null:_guide()
             elif map!=null and map.visible:map.hide()
@@ -553,10 +669,17 @@ func _input(e:InputEvent)->void:
             _toggle_pause()
             return
     if mode not in [State.LOCAL,State.REMOTE]:return
+    if e is InputEventScreenTouch and e.pressed and e.double_tap:
+        if map.visible:map.hide()
+        else:hud.set_aids(hud.clean)
+        get_viewport().set_input_as_handled()
+        return
     if e is InputEventMouseButton and not e.pressed:
         if e.button_index==MOUSE_BUTTON_LEFT:driver.trigger_touch=false
         if e.button_index in [MOUSE_BUTTON_RIGHT,MOUSE_BUTTON_MIDDLE]:driver.head_drag=false
-    if e is InputEventKey and driver.key_event(e):
+    if (e is InputEventMouseButton or e is InputEventJoypadButton) and driver.hotas.handle(e):
+        get_viewport().set_input_as_handled()
+    elif e is InputEventKey and driver.key_event(e):
         get_viewport().set_input_as_handled()
     elif e is InputEventJoypadButton and driver.joy(e):
         get_viewport().set_input_as_handled()
@@ -570,14 +693,26 @@ func _unhandled_input(e:InputEvent)->void:
         if driver.pointer(e):get_viewport().set_input_as_handled()
 
 func _notification(what:int)->void:
+    if what==NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
+        _quit()
+        return
     if what==NOTIFICATION_APPLICATION_FOCUS_OUT and driver!=null:
         driver.clear_held()
         if mode==State.LOCAL and not script_test and driver.pause_on_focus_loss:_toggle_pause()
     if what==NOTIFICATION_WM_GO_BACK_REQUEST and mode in [State.LOCAL,State.REMOTE,State.PAUSE]:
-        _toggle_pause()
+        if map!=null and map.visible:map.hide()
+        elif hud!=null and hud.panel_open:hud.set_panel(false)
+        else:_toggle_pause()
 
-func _quit()->void:
-    get_tree().quit()
+func _quit(status:int=0)->void:
+    if not is_inside_tree():return
+    frozen=true
+    if room!=null:room.exit_room()
+    if flight!=null:flight.sound.reset()
+    if menu_audio!=null:menu_audio.flush()
+    # Wait until the current audio callback no longer owns the old stream.
+    await get_tree().create_timer(.067,true,false,true).timeout
+    get_tree().quit(status)
 
 func _exit_tree()->void:
     if room!=null:room.exit_room()

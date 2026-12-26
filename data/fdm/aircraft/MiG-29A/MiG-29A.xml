@@ -4,7 +4,7 @@
 <fdm_config name="MiG-29A" version="2.0" release="ALPHA">
   <fileheader>
     <author>AirCombat</author>
-    <description>Independent simulation estimates for mobile flight training</description>
+    <description>Independent AirCombat simulation estimates</description>
   </fileheader>
   <metrics>
     <wingarea unit="FT2">409.0285958</wingarea>
@@ -37,20 +37,36 @@
       <y>0</y>
       <z>0</z>
     </location>
-    <pointmass name="store-L">
+    <pointmass name="station-1">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>0</x>
-        <y>-114.0472441</y>
-        <z>-14.56692913</z>
+        <x>19.60629921</x>
+        <y>-102.6771654</y>
+        <z>-11.61417323</z>
       </location>
     </pointmass>
-    <pointmass name="store-R">
+    <pointmass name="station-2">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>0</x>
-        <y>114.0472441</y>
-        <z>-14.56692913</z>
+        <x>19.60629921</x>
+        <y>102.6771654</y>
+        <z>-11.61417323</z>
+      </location>
+    </pointmass>
+    <pointmass name="station-3">
+      <weight unit="LBS">0</weight>
+      <location unit="IN">
+        <x>47.51968504</x>
+        <y>-152.2440945</y>
+        <z>-16.49606299</z>
+      </location>
+    </pointmass>
+    <pointmass name="station-4">
+      <weight unit="LBS">0</weight>
+      <location unit="IN">
+        <x>47.51968504</x>
+        <y>152.2440945</y>
+        <z>-16.49606299</z>
       </location>
     </pointmass>
   </mass_balance>
@@ -170,25 +186,29 @@
     <property value="1">ac/tail-eff</property>
     <property value="1">ac/fin-eff</property>
     <property value="1">ac/roll-eff</property>
+    <property value="1">ac/roll-damp</property>
+    <property value="1">ac/pitch-damp</property>
+    <property value="1">ac/induced-scale</property>
     <property value="0">ac/damage-drag</property>
     <property value="0">ac/stores-drag</property>
     <property value="0">ac/roll-bias</property>
     <property value="0">ac/yaw-bias</property>
     <property value="0">ac/pitch-bias</property>
+    <property value="0">ac/lift-increment</property>
+    <property value="0">ac/roll-increment</property>
+    <property value="0">ac/side-increment</property>
   </flight_control>
   <aerodynamics>
     <alphalimits unit="DEG">
       <min>-16</min>
       <max>25.5</max>
     </alphalimits>
-    <function name="ac/CL">
-      <product>
-        <property>ac/lift-scale</property>
-        <sum>
-          <product>
-            <table>
-              <independentVar lookup="row">aero/alpha-deg</independentVar>
-              <tableData>
+    <function name="ac/clean-CL">
+      <sum>
+        <product>
+          <table>
+            <independentVar lookup="row">aero/alpha-deg</independentVar>
+            <tableData>
            -180  0
            -135  0.56
            -90  0
@@ -210,10 +230,10 @@
            135  -0.51
            180  0
           </tableData>
-            </table>
-            <table>
-              <independentVar lookup="row">velocities/mach</independentVar>
-              <tableData>
+          </table>
+          <table>
+            <independentVar lookup="row">velocities/mach</independentVar>
+            <tableData>
            0  1
            0.52  1.01
            0.9  1.085
@@ -222,22 +242,22 @@
            1.8  0.77
            2.6  0.65
           </tableData>
-            </table>
-            <table>
-              <independentVar lookup="row">position/h-agl-ft</independentVar>
-              <tableData>
+          </table>
+          <table>
+            <independentVar lookup="row">position/h-agl-ft</independentVar>
+            <tableData>
            0  1.12
            6  1.075
            18  1.025
            48  1
           </tableData>
-            </table>
-          </product>
-          <product>
-            <property>fcs/flap-cmd-norm</property>
-            <table>
-              <independentVar lookup="row">aero/alpha-deg</independentVar>
-              <tableData>
+          </table>
+        </product>
+        <product>
+          <property>fcs/flap-cmd-norm</property>
+          <table>
+            <independentVar lookup="row">aero/alpha-deg</independentVar>
+            <tableData>
            -55  0
            -15  0.12
            0  0.305
@@ -245,20 +265,28 @@
            25  0.105
            45  0
           </tableData>
-            </table>
-          </product>
-          <product>
-            <value>0.078</value>
-            <property>fcs/elevator-cmd-norm</property>
-            <property>ac/tail-eff</property>
-          </product>
-          <product>
-            <value>3.2</value>
-            <property>aero/ci2vel</property>
-            <property>velocities/q-aero-rad_sec</property>
-          </product>
-        </sum>
-      </product>
+          </table>
+        </product>
+        <product>
+          <value>0.078</value>
+          <property>fcs/elevator-cmd-norm</property>
+          <property>ac/tail-eff</property>
+        </product>
+        <product>
+          <value>3.2</value>
+          <property>aero/ci2vel</property>
+          <property>velocities/q-aero-rad_sec</property>
+        </product>
+      </sum>
+    </function>
+    <function name="ac/CL">
+      <sum>
+        <product>
+          <property>ac/lift-scale</property>
+          <property>ac/clean-CL</property>
+        </product>
+        <property>ac/lift-increment</property>
+      </sum>
     </function>
     <axis name="LIFT">
       <function name="ac/forces/aero-lift">
@@ -306,6 +334,7 @@
             <value>0.113</value>
             <property>ac/CL</property>
             <property>ac/CL</property>
+            <property>ac/induced-scale</property>
             <table>
               <independentVar lookup="row">position/h-agl-ft</independentVar>
               <tableData>
@@ -397,6 +426,7 @@
               <property>aero/bi2vel</property>
               <property>velocities/p-aero-rad_sec</property>
             </product>
+            <property>ac/side-increment</property>
           </sum>
         </product>
       </function>
@@ -433,6 +463,7 @@
               <value>-0.37</value>
               <property>aero/bi2vel</property>
               <property>velocities/p-aero-rad_sec</property>
+              <property>ac/roll-damp</property>
             </product>
             <product>
               <value>0.135</value>
@@ -446,8 +477,9 @@
             </product>
             <product>
               <property>ac/roll-bias</property>
-              <property>ac/CL</property>
+              <property>ac/clean-CL</property>
             </product>
+            <property>ac/roll-increment</property>
           </sum>
         </product>
       </function>
@@ -485,6 +517,7 @@
               <value>-11.8</value>
               <property>aero/ci2vel</property>
               <property>velocities/q-aero-rad_sec</property>
+              <property>ac/pitch-damp</property>
             </product>
             <product>
               <value>-0.015</value>

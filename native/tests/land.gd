@@ -36,7 +36,7 @@ func _initialize() -> void:
         quit(1)
         return
     scene.add_child(city)
-    if not city.open(data,air.surface,quality==0):
+    if not city.open(data,air.surface,quality==0,land):
         push_error("Cannot load city")
         quit(1)
         return
@@ -70,6 +70,14 @@ func photo(key_:String,point:Array,azimuth:float,pitch:float,forecast:int=1,hour
     print(key_," frames ms ",snappedf(ms,.01)," draws ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 
 func run() -> void:
+    if OS.get_cmdline_user_args().has("roads"):
+        await photo("viaduct",[26.05186,119.29661,54.],132.,-19.,0,15.2)
+        await photo("crossing",[26.04969,119.29728,69.],121.,-18.,1,14.8)
+        await photo("bridge-under",[26.04887,119.29773,17.],96.,-2.,0,9.)
+        await photo("yongtai",[25.8568,118.9233,644.],22.,-15.,1,15.6)
+        await photo("county",[25.8729,118.928,264.],97.,-21.,0,11.)
+        quit()
+        return
     await photo("river",[26.028,119.286,596.],40.,-17.,1,16.7)
     await photo("east",GEO.field_location(airport,2300.,0.,2050.),78.,-12.)
     await photo("cloud",[26.02,119.312,3793.],263.,0.,1,17.32)

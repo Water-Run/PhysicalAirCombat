@@ -13,6 +13,7 @@ struct Motion {
     Vec velocity{}, omega{}, inertia{1,1,1};
     double mass=1;
     Vec point_velocity(Vec local) const;
+    double kinetic_energy() const;
     double inverse_mass(Vec local,Vec world_axis) const;
     void apply(Vec local,Vec world_impulse);
     void integrate(double h);
@@ -32,6 +33,7 @@ struct Patch {
     Vec point, impulse;
     double speed=0,penetration=0;
     bool wet=false;
+    double dissipated=0.;
 };
 
 // Ground interaction evaluated at a point on the deformed skin. Drag and
@@ -51,6 +53,20 @@ struct Crossing {
     int id_a=-1,id_b=-1;
 };
 
+// Small deformed convex patches. Corner bits are the three material axes.
+// For wings they are span, thickness, chord. Each patch is used by both
+// aircraft/aircraft and aircraft/terrain contact.
+struct SkinCell {
+    Shape bounds;
+    std::array<Vec,8> point{};
+    double area=0.,depth=0.;
+    void fit(int id);
+};
+std::vector<SkinCell> collision_skin(const Structure&,const FlightState&,double gear);
+std::optional<Crossing> intersect(const Motion&,const SkinCell&,const Motion&,const SkinCell&,double dt);
+std::vector<Crossing> manifold(const Motion&,const std::vector<SkinCell>&,
+                              const Motion&,const std::vector<SkinCell>&,double dt);
+
 std::optional<Crossing> intersect(const Motion&,const Shape&,const Motion&,const Shape&,double dt);
-Vec exchange_impulse(Motion&,Motion&,const Crossing&,double restitution,double friction);
+Vec exchange_impulse(Motion&,Motion&,const Crossing&,double restitution,double friction,double limit=1.e30);
 } // namespace aircombat

@@ -137,6 +137,10 @@ func _radar() -> void:
             line(Vector2(x-j*2,55),Vector2(x-j*2,448),Color(green,u*u*.51),2.1)
     else:
         txt("STBY",Vector2(256,256),39,green)
+    var cursor:Array=s.get("cursor",[0,0])
+    var selector:=Vector2(262.+197.*cursor[0],252.+183.*cursor[1])
+    for side in [-1.,1.]:
+        line(selector+Vector2(11.*side,-13.),selector+Vector2(11.*side,13.),green,3.)
     for target in s.tracks:
         var bearing:float=wrapf(target.bearing-s.heading,-180.,180.)
         if absf(bearing)>spread or target.distance>range_m:

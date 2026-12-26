@@ -79,7 +79,7 @@ class LabTests(unittest.TestCase):
         local = f"localhost:{self.port}"
         config = self.request("/config", Host=local, Origin="http://" + local)
         self.assertTrue(config["flightgear"])
-        self.assertEqual(set(config["aircraft"]), {"MiG-29A", "F-20"})
+        self.assertEqual(set(config["aircraft"]), {"MiG-29A", "F-20", "F-15C", "J-7G", "J-10A"})
         self.request("/config", status=403, Host="example.invalid",
                      Origin="http://example.invalid")
         body = json.dumps(FRAME)

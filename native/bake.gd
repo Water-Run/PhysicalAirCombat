@@ -13,8 +13,11 @@ var file: FileAccess
 var pit := false
 var current := ""
 var failed := false
+var fleet: Dictionary={}
+var wing := {}
 
 func _initialize() -> void:
+    fleet=JSON.parse_string(FileAccess.get_file_as_string("res://../data/fleet.json"))
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://generated"))
     var names := OS.get_cmdline_user_args()
     if names.is_empty():
@@ -86,13 +89,19 @@ func material(d: Dictionary, desc: Dictionary) -> ShaderMaterial:
         m.set_shader_parameter("stencilled",true)
         m.set_shader_parameter("backlight",.074)
     var part := int(desc.part)
-    if not pit and d.map and part >= 3 and part <= 6 and not desc.props.get("followsWing",false):
-        var endpoints := Vector3(0.96,4.039,1.42)
-        if current == "MiG-29A":
-            endpoints = Vector3(1.72,5.654,2.21)
-        elif current == "F-5E":
-            endpoints.y = 4.065
+    if not pit and part >= 3 and part <= 6 and not desc.props.get("supported",false):
+        var ribs:Array=wing.ribs
+        var table:=PackedVector4Array()
+        table.resize(10)
+        for i in ribs.size():
+            var station:Array=ribs[i]
+            table[i]=Vector4(station[0],station[1],station[2],station[3])
+        var endpoints := Vector3(ribs[0][0],ribs[int(wing.division)][0],ribs.back()[0])
+        m.set_shader_parameter("ribs",table)
+        m.set_shader_parameter("rib_count",ribs.size())
         m.set_shader_parameter("spar",endpoints)
+        m.set_shader_parameter("hinge_u",float(desc.props.get("hinge",-1.)))
+        m.resource_local_to_scene=true
         desc.props["spar"] = true
     return m
 
@@ -144,6 +153,7 @@ func bake_model(key: String) -> void:
     file=FileAccess.open(data_path+".skin",FileAccess.READ)
     pit=key.ends_with(".pit")
     current=key
+    wing=fleet.get(key,{}).get("plan",{})
     if file==null or int(doc.format)!=1:
         failed=true
         return
@@ -172,6 +182,8 @@ func bake_model(key: String) -> void:
         nodes.append(node)
     file.close()
     nodes[0].set_meta("eye",vector(doc.eye))
+    if not wing.is_empty():
+        nodes[0].set_meta("plan",wing)
     nodes[0].set_meta("type",key)
     nodes[0].set_meta("extent",doc.extent)
     var result := PackedScene.new()

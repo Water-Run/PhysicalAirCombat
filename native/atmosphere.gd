@@ -97,6 +97,7 @@ func open(root:String,quality:int) -> bool:
     quad.flip_faces=true
     shell.mesh=quad
     shell.name="Cumulus"
+    shell.layers=8
     shell.extra_cull_margin=16384.
     shell.ignore_occlusion_culling=true
     shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF

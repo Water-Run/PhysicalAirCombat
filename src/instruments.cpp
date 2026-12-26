@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/instruments.hpp>
+#include <algorithm>
+#include <cmath>
+
+namespace aircombat {
+namespace {
+double approach(double v,double x,double time){
+    return v+(x-v)*(-std::expm1(-fixed_dt/std::max(.001,time)));
+}
+double angles(double v,double x,double time){return signed_deg(v+approach(0.,signed_deg(x-v),time));}
+double static_air(double altitude){
+    const double h=std::clamp(altitude,-420.,40000.);
+    return h<11000.?101325.*std::pow(1.-h/44330.77,5.25588):22632.*std::exp((11000.-h)/6341.62);
+}
+constexpr unsigned alarm_mask=annunciation(Notice::fire_left)|annunciation(Notice::fire_right)|
+    annunciation(Notice::stall)|annunciation(Notice::pull_up)|annunciation(Notice::limit);
+}
+
+Equipment::Equipment(const Airframe& a,const FlightState& s,bool hot):spec_(a){
+    auto& d=readings_;
+    d.airspeed=last_speed_=s.cas_mps;
+    d.altitude=s.altitude_m;d.radar_height=last_height_=std::max(0.,s.agl_m);
+    d.climb=s.climb_mps;d.mach=s.mach;
+    d.roll=s.roll_deg;d.pitch=s.pitch_deg;d.heading=s.heading_deg;
+    d.alpha=s.alpha_deg;d.beta=s.beta_deg;d.dynamic_pressure=s.qbar_pa;
+    d.static_pressure=static_air(s.altitude_m);
+    d.gyro_speed=d.warmup=hot?1.:0.;
+    d.air_data=true;d.attitude_valid=hot;d.radar_valid=hot && s.agl_m<1550.;
+}
+
+void Equipment::watch(Notice code,bool condition,double trip,double clear){
+    auto& state=warnings_;
+    auto& time=timers_[unsigned(code)];
+    const auto bit=annunciation(code);
+    const bool existing=(state.visible&bit)!=0;
+    if(existing==condition){time=0.;return;}
+    time+=fixed_dt;
+    if(time<(existing?clear:trip))return;
+    time=0.;
+    if(existing){
+        state.visible&=~bit;
+        state.muted&=~bit;
+    }else state.visible|=bit;
+}
+
+void Equipment::acknowledge(){
+    // Master caution silences the current caution group. Immediate hazards
+    // remain audible while present. A fresh occurrence re-arms the channel.
+    warnings_.muted|=warnings_.visible&~alarm_mask;
+}
+
+void Equipment::update(const FlightState& f,const SystemsState& bus,const Structure& structure,bool wheels){
+    auto& d=readings_;
+    const double nose=structure.part(Nose).integrity();
+    const double electric=bus.powered?saturate(bus.bus_volts/26.):0.;
+    d.gyro_speed=approach(d.gyro_speed,electric, electric>.25 ? 3.76:26.);
+    d.warmup=approach(d.warmup,electric, electric>.25 ? 1.23:.43);
+    d.air_data=nose>.33;
+    d.attitude_valid=d.gyro_speed>.51 && structure.part(Keel).integrity()>.53;
+    d.radar_valid=d.warmup>.65 && nose>.556 && f.agl_m<1550. && std::abs(f.roll_deg)<58. &&
+        std::abs(f.pitch_deg)<53.;
+    // Pneumatic instruments respond independently of the electric bus.
+    // Restricted lines increase the lag and an isolated port traps pressure.
+    const double permeability=saturate((nose-.31)/.6);
+    if(permeability>.001){
+        const double k=1./(permeability*permeability);
+        d.dynamic_pressure=approach(d.dynamic_pressure,f.qbar_pa,.101*k);
+        d.static_pressure=approach(d.static_pressure,static_air(f.altitude_m),.121*k);
+        d.airspeed=approach(d.airspeed,f.cas_mps,.115*k);
+        d.mach=approach(d.mach,f.mach,.198*k);
+        d.altitude=approach(d.altitude,f.altitude_m,.137*k);
+        d.climb=approach(d.climb,f.climb_mps,.413*k);
+    }else d.climb=approach(d.climb,0.,1.34);
+    if(d.warmup>.31){
+        d.alpha=approach(d.alpha,f.alpha_deg,.073);
+        d.beta=approach(d.beta,f.beta_deg,.081);
+    }else{
+        d.alpha=approach(d.alpha,0.,.372);d.beta=approach(d.beta,0.,.33);
+    }
+    if(d.attitude_valid){
+        d.roll=angles(d.roll,f.roll_deg,.023);
+        d.pitch=angles(d.pitch,f.pitch_deg,.023);
+        d.heading=wrap_deg(angles(d.heading,f.heading_deg,.036));
+    }
+    d.acceleration=approach(d.acceleration,(d.airspeed-last_speed_)/fixed_dt,.214);
+    last_speed_=d.airspeed;
+    if(d.radar_valid){
+        const double target=std::max(0.,f.agl_m-spec_.gear_height_m+.113);
+        d.radar_height=approach(d.radar_height,target,.062);
+    }
+    closure_=approach(closure_,std::clamp((last_height_-f.agl_m)/fixed_dt,-230.,230.),.184);
+    last_height_=f.agl_m;
+    if(!bus.powered){
+        timers_.fill(0.);warnings_={};
+        return;
+    }
+    const bool air=!f.wow && f.agl_m>spec_.gear_height_m+.7;
+    const bool established=bus.generator || air;
+    const bool safe_gear=bus.controls.gear>.994 && bus.gear_lock!=GearLock::broken;
+    const bool approach_config=wheels && safe_gear && bus.controls.flaps>.21 && closure_<9.;
+    const bool descent=closure_>8.7 && f.agl_m<closure_*4.4+12.;
+    const double escape=std::max(.0,-f.climb_mps);
+    const double recovery=escape*.85+escape*escape/(2.*gravity*std::max(1.,spec_.limit_g*.62-1.));
+    const bool approaching=air && !approach_config && f.tas_mps>35.;
+    watch(Notice::pull_up,approaching && (descent || f.agl_m<recovery),.12,.58);
+    watch(Notice::stall,air && bus.stall,.084,.317);
+    watch(Notice::limit,air && bus.over_g,.045,.535);
+    bool fire[2]{},lost[2]{},oil=false;
+    for(int i=0;i<spec_.engine_count;++i) {
+        const auto& motor=structure.part(engine_part(i));
+        const auto& e=f.engines[i];
+        fire[i%2]|=motor.fire>.083 && !motor.detached;
+        lost[i%2]|=motor.detached || bus.engines[i].stage==EngineStage::failed || (air && !e.running);
+        oil|=e.running && e.n2>63 && e.oil_psi<7.5;
+    }
+    watch(Notice::fire_left,fire[0],.076,.501);
+    watch(Notice::fire_right,fire[1],.076,.501);
+    watch(Notice::hydraulic,established && std::min(bus.hydraulic[0],bus.hydraulic[1])<.369,2.16,1.24);
+    watch(Notice::engine_left,lost[0],.71,1.31);
+    watch(Notice::engine_right,lost[1],.71,1.31);
+    watch(Notice::gear,bus.gear_lock==GearLock::broken ||
+          (air && !safe_gear && f.agl_m<176. && f.climb_mps< -1.9 && f.cas_mps<137.),.83,1.0);
+    watch(Notice::oil,oil,1.44,.641);
+    watch(Notice::generator,air && !bus.generator,.509,.716);
+    watch(Notice::fuel,bus.low_fuel,.68,1.46);
+    watch(Notice::data,!d.air_data || (air && !d.attitude_valid),.232,.729);
+    watch(Notice::pressure,established && bus.bus_volts<21.2,1.1,.942);
+    watch(Notice::test,test_,.003,.001);
+    auto& w=warnings_;
+    const unsigned audible=w.visible&~w.muted;
+    w.master_warning=(w.visible&alarm_mask)!=0 || test_;
+    w.master_caution=(audible&~alarm_mask)!=0;
+    Notice priority=Notice::quiet;
+    for(unsigned i=1;i<unsigned(Notice::count);++i)if(audible&(1u<<i)){priority=Notice(i);break;}
+    w.age=priority==w.active?w.age+fixed_dt:0.;
+    w.active=priority;
+}
+} // namespace aircombat

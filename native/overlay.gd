@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
 const C=preload("res://carbon.gd")
-const HUD=preload("res://hud.gd")
 const DRIVER=preload("res://input.gd")
 const CAMERA=preload("res://camera.gd")
 const WINDOW=Color("10151deb")
@@ -13,7 +12,6 @@ const BRIEF:=["","接通电源启动发动机，起飞后收轮","解除驻车�
     "保持编队","完成空中拦截","到达训练区并命中标志","控制受损飞机返航","完成双机对抗"]
 signal command(name:String,value:float)
 var input:DRIVER
-var hud:=HUD.new()
 var state:Dictionary={}
 var p:Dictionary={}
 var mission:Dictionary={}
@@ -26,8 +24,8 @@ var panel:Control
 var map:Control
 var panel_open:=false
 var paused:=false
-var clean:=false
-var axes:=true
+var clean:=true
+var axes:=false
 var on_glass:=false
 var network:=false
 var controls_owned:=true
@@ -51,8 +49,8 @@ func open(driver:DRIVER,config:Dictionary,prefs:Dictionary,cam:CAMERA,remote:boo
     camera=cam
     theme=C.theme()
     axes=settings.axes
-    on_glass=settings.touch
-    hud.attach(self)
+    on_glass=settings.touch or OS.has_feature("mobile")
+    clean=not bool(settings.touch)
     material_shade=ShaderMaterial.new()
     material_shade.shader=preload("res://shaders/vision.gdshader")
     blackout=ColorRect.new()
@@ -116,7 +114,7 @@ func layout()->void:
     C.place(above,panel,size.x-428.,83.,404.,762.)
     _build_panel()
     panel.visible=panel_open
-    above.visible=not clean
+    above.visible=not clean or panel_open
     queue_redraw()
 
 func _build_panel()->void:
@@ -135,7 +133,7 @@ func _build_panel()->void:
         ["动力与地面", [["电源","power"],["启动","start"],["停车","stop"],
             ["左发","engine1"],["右发","engine2"],["座舱盖","canopy"],
             ["驻车","parking"],["起落架","gear"],["襟翼","flaps"]]],
-        ["飞行与航电", [["增稳","assist"],["平飞","level"],["减速板","airbrake"],
+        ["飞行与航电", [["键鼠辅助","assist"],["平飞","level"],["减速板","airbrake"],
             ["雷达","radar"],["航迹","track"],["锁定","lock"],
             ["挂载","store"],["总保险","arm"],["热焰弹","flare"],
             ["导航点","waypoint"],["返航","home"],["箔条","chaff"]]]]
@@ -153,8 +151,18 @@ func _build_panel()->void:
     fire.button_down.connect(func():input.trigger_touch=true)
     fire.button_up.connect(func():input.trigger_touch=false)
 
+func set_aids(enabled:bool)->void:
+    clean=not enabled
+    if not enabled:
+        set_panel(false)
+        all_touches.clear()
+        input.clear_held()
+    above.visible=enabled
+    queue_redraw()
+
 func set_panel(enable:bool)->void:
     panel_open=enable
+    above.visible=not clean or panel_open
     panel.visible=enable
     input.trigger_touch=false
     if enable:
@@ -179,6 +187,7 @@ func pause(value:bool)->void:
     C.label(pause_sheet,"飞行暂停" if not network else "联机菜单",x+32,y+21,385,48,30,C.INK,1)
     C.label(pause_sheet,("房间仍在运行" if network else "模拟时间已冻结")+"   /   "+str(state.get("id","")),
         x+33,y+78,430,34,17,C.MUTED)
+    C.button(pause_sheet,"外设与按键",x+288.,y+71.,180.,48.,command.emit.bind("configure_inputs",1.),"ghost","settings--adjust",16)
     var names:=["继续飞行","重新开始","操纵指南","返回主菜单"]
     for i in names.size():
         var b:=C.button(pause_sheet,names[i],x,y+154.+70.*i,500.,68.,
@@ -224,12 +233,11 @@ func sync(packet:Dictionary,dt:float) -> void:
     p=packet.own
     objective=int(packet.objective)
     controls_owned=packet.get("controlled",true)
-    var g:bool=state.blackout>.005 or state.redout>.005
+    var g:bool=camera.inside() and (state.blackout>.005 or state.redout>.005)
     blackout.visible=g
     if g:
         material_shade.set_shader_parameter("black",float(state.blackout))
         material_shade.set_shader_parameter("red",float(state.redout))
-    hud.sync(camera,p,state,size,true)
     timeout=maxf(0.,timeout-dt)
     cockpit_refresh-=dt
     if cockpit_refresh<=0. and (panel_open or on_glass):
@@ -243,7 +251,7 @@ func sync(packet:Dictionary,dt:float) -> void:
                 C.skin(b,"active" if current else "dark" if b.get_parent()==above else "default")
             b.disabled=i%7==4 and state.id=="F-20"
         var active:={"radar":state.radar,"arm":state.armed,"gear":state.gearDown,"power":state.battery,
-            "parking":state.parking,"canopy":p.canopy>.5,"level":state.level,"assist":state.assist,
+            "parking":state.parking,"canopy":p.canopy>.5,"level":state.level,"assist":state.get("assistActive",false),
             "flaps":state.flaps>.3,"airbrake":state.airbrake,"lock":state.locked,"gyro":input.gyro,
             "engine1":state.engines[0].run,"engine2":state.engines.size()>1 and state.engines[1].run}
         for key in active:
@@ -338,7 +346,7 @@ func _avionics() -> void:
     if s.level:rows.append(["保持平飞",C.PALE])
     if network:rows.append(["联机  /  已接管" if controls_owned else "联机  /  观察",C.GOOD if controls_owned else C.PALE])
     if p.end!=0:
-        rows=[[["","失去控制","入水","已弹射","超出地景","飞行计算异常"][int(p.end)]+"    Esc 返回菜单",C.DANGER]]
+        rows=[[["","失去控制","入水","已弹射","超出地景","飞行计算异常","机体解体"][int(p.end)]+"    Esc 返回菜单",C.DANGER]]
     elif objective==1:rows.append(["训练目标已达成",C.GOOD])
     if not camera.inside():
         var left:=Vector2(26.,y)
@@ -367,7 +375,9 @@ func _avionics() -> void:
             _text(text,d+Vector2(16.,26.),16,C.WARN if s.armed else C.INK)
 
 func _draw()->void:
-    if clean or state.is_empty():return
-    if axes and not on_glass:_gauge(Vector2(25.,size.y-202.))
+    if state.is_empty():return
+    if int(p.end)==6:return
+    if axes and (not on_glass or clean):_gauge(Vector2(25.,size.y-202.))
+    if clean:return
     if on_glass and not panel_open:_touch_controls()
     _avionics()

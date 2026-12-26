@@ -1,0 +1,7 @@
+AirCombat sound effects · GPL-3.0-or-later
+
+These editable effects are original generated field-style sounds prepared
+with Sound and edited for the project. They are not manufacturer recordings.
+Stereo phase, dynamic range, source position, rotation and air propagation
+are calculated in src/acoustics.cpp. No music and no commercial game audio
+are incorporated. See docs/sound.md and tools/soundbank.py for details.

@@ -15,8 +15,13 @@
   "stats": {
     "buildings": 8681,
     "tagged": 323,
-    "decks": 5029,
-    "piers": 10438,
-    "infill": 38564
+    "bridge_m": 541265,
+    "decks": 50354,
+    "piers": 11828,
+    "road_m": 3237395,
+    "max_joint_error_mm": 0.0,
+    "max_open_error_mm": 0.0,
+    "bridge_runs": 1852,
+    "infill": 38633
   }
 }

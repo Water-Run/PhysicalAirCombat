@@ -27,6 +27,9 @@ Vec Motion::box_tensor(double m,Vec h){
     return Vec{j.y+j.z,j.x+j.z,j.x+j.y}*(m/3.);
 }
 Vec Motion::point_velocity(Vec r) const{return velocity+basis.world(omega.cross(r));}
+double Motion::kinetic_energy()const{
+    return .5*(mass*velocity.squared()+inertia.dot(multiply(omega,omega)));
+}
 double Motion::inverse_mass(Vec r,Vec axis) const{
     const auto torque=r.cross(basis.body(axis));
     return 1./mass+torque.dot(divide(torque,inertia));
@@ -122,6 +125,7 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
         patch.impulse=n*j-axis*friction;
     }
     body.apply(local,patch.impulse);
+    patch.dissipated=std::max(0.,-.5*patch.impulse.dot(v+body.point_velocity(local)));
     return patch;
 }
 
@@ -180,18 +184,25 @@ std::optional<Crossing> intersect(const Motion& a,const Shape& x,const Motion& b
         x.center+a.basis.body(mid),y.center+b.basis.body(mid-diff),x.part,y.part};
 }
 
-Vec exchange_impulse(Motion& a,Motion& b,const Crossing& pair,double restitution,double friction) {
+Vec exchange_impulse(Motion& a,Motion& b,const Crossing& pair,double restitution,double friction,double limit) {
     const auto n=pair.normal;
     const auto rel=b.point_velocity(pair.arm_b)-a.point_velocity(pair.arm_a);
     const double vn=rel.dot(n);
     if(vn>=0.)return {};
     const double inverse=a.inverse_mass(pair.arm_a,n)+b.inverse_mass(pair.arm_b,n);
-    const double j=-(1.+restitution)*vn/inverse;
+    const double j=std::min(limit,-(1.+restitution)*vn/inverse);
     const Vec slide=rel-n*vn;
     const Vec t=slide.normalized();
     const double tangent=std::min(j*friction,slide.length()/
                             (a.inverse_mass(pair.arm_a,t)+b.inverse_mass(pair.arm_b,t)));
-    const Vec impulse=n*j-t*tangent;
+    // Coulomb friction is evaluated after the normal impulse. Coupling via
+    // off-axis inertia can otherwise make a glancing contact add energy.
+    const Vec jn=n*j;
+    const auto sliding_after_normal=rel+a.basis.world(divide(pair.arm_a.cross(a.basis.body(jn)),a.inertia).cross(pair.arm_a))+
+                                b.basis.world(divide(pair.arm_b.cross(b.basis.body(jn)),b.inertia).cross(pair.arm_b));
+    const double allowed=std::max(0.,sliding_after_normal.dot(t))/
+                              (a.inverse_mass(pair.arm_a,t)+b.inverse_mass(pair.arm_b,t));
+    const Vec impulse=jn-t*std::min(tangent,allowed);
     a.apply(pair.arm_a,-impulse);
     b.apply(pair.arm_b,impulse);
     return impulse;

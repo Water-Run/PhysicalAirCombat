@@ -10,7 +10,8 @@ import json
 import math
 import struct
 import zlib
-import os
+import roadways
+from functools import lru_cache
 import re
 
 import numpy as np
@@ -37,6 +38,24 @@ ROAD={"motorway":17.,"trunk":16.,"primary":13.2,"secondary":10.1,"tertiary":8.8,
       "residential":5.5,"service":3.5,"pedestrian":5.5,"living_street":5.3,"busway":7.1,
       "motorway_link":7.9,"trunk_link":7.3,"primary_link":6.6,"secondary_link":6.2,"tertiary_link":5.6}
 EXCLUDE={"military","bunker","guardhouse","barracks","hangar","shelter"}
+KEY="fuzhou"
+REGIONS=json.loads((OUTPUT/"regions.json").read_text("utf-8"))
+OVERRIDDEN=[]
+
+def set_region(info):
+    global KEY,LON,LAT,Q,EAST,NORTH,WIDTH,HEIGHT,HALF_W,HALF_H,BOUNDS,H,W,TRANSFORM,STAGE
+    KEY=info["key"]
+    STAGE=ROOT/("local/bake/"+KEY+".json")
+    LON,LAT=info["lon"],info["lat"]
+    Q=1.-.00669437999014*math.sin(math.radians(LAT))**2
+    EAST=A*math.cos(math.radians(LAT))/Q**.5
+    NORTH=A*(1.-.00669437999014)/(Q**1.5)
+    WIDTH,HEIGHT=info["width"],info["height"]
+    HALF_W,HALF_H=WIDTH//2,HEIGHT//2
+    BOUNDS=(-HALF_W,-HALF_H,HALF_W,HALF_H)
+    H,W=HEIGHT//CELL,WIDTH//CELL
+    TRANSFORM=from_bounds(*BOUNDS,W,H)
+
 def xy(lon,lat):
     return (round((lon-LON)*EAST,2),round((LAT-lat)*NORTH,2))
 
@@ -121,7 +140,9 @@ def pieces(p):
 
 def surface(catalog):
     def burn(items):
-        return rasterize(list(items),out_shape=(H,W),fill=0,transform=TRANSFORM,dtype=np.uint8)[::-1].copy()
+        shapes=list(items)
+        if not shapes:return np.zeros((H,W),dtype=np.uint8)
+        return rasterize(shapes,out_shape=(H,W),fill=0,transform=TRANSFORM,dtype=np.uint8)[::-1].copy()
     water=burn([(polygon(p,holes),255) for p,holes,_ in catalog["water"]]+
                [(LineString(line).buffer(.5*w,quad_segs=2),255) for line,w in catalog["line_water"]])
     parks=burn((polygon(p,holes),124) for p,holes,_ in catalog["parks"])
@@ -141,11 +162,26 @@ def surface(catalog):
         along=ex*math.sin(r)-v*math.cos(r)
         cross=ex*math.cos(r)+v*math.sin(r)
         exclude[start:start+128][(np.abs(cross)<372.) & (along> -451.) & (along<2901.)]=255
+    for site in json.loads((ROOT/"data/airfields.json").read_text("utf8")):
+        x,z=xy(site["lon"],site["lat"])
+        if abs(x)>HALF_W+6500 or abs(z)>HALF_H+6500:continue
+        theta=math.radians(site["heading"])
+        ex=np.arange(W,dtype=np.float32)*CELL-HALF_W-x
+        for start in range(0,H,128):
+            v=(np.arange(start,min(H,start+128),dtype=np.float32)*CELL-HALF_H-z)[:,None]
+            dist=ex*math.sin(theta)-v*math.cos(theta)
+            lateral=ex*math.cos(theta)+v*math.sin(theta)
+            exclude[start:start+128][(np.abs(lateral)<312.) & (dist> -155.) & (dist<site['length']+175.)]=255
+    for ll,lt,w,h in OVERRIDDEN:
+        x,z=xy(ll,lt)
+        if abs(x)<(WIDTH+w)*.5 and abs(z)<(HEIGHT+h)*.5:
+            i,j=ij(x-w*.5,z-h*.5);k,l=ij(x+w*.5,z+h*.5)
+            exclude[i:k+1,j:l+1]=255
     roads[exclude>0]=0
     green[exclude>0]=0
     urban[exclude>0]=0
     packed=np.stack([roads,green],axis=2)
-    (OUTPUT/"fuzhou.sfc").write_bytes(struct.pack("<4s2i",b"SF01",W,H)+zlib.compress(packed.tobytes(),7))
+    (OUTPUT/(KEY+".sfc")).write_bytes(struct.pack("<4s2i",b"SF01",W,H)+zlib.compress(packed.tobytes(),7))
     return roads,green,urban,occupied,exclude
 
 
@@ -164,14 +200,15 @@ def rectangle(poly):
     return float(x),float(z),float(np.linalg.norm(first)),float(np.linalg.norm(other)),angle
 
 
+@lru_cache(maxsize=5)
+def _page(i,j):
+    from bake_terrain import grid,CACHE
+    return grid(CACHE/f"N{j}E{i}.hgt.gz",i,j)
+
 class Ground:
-    def __init__(self):
-        # Use the same flattened source and filter as the compiled ACD file.
-        from bake_terrain import grid,CACHE
-        self.pages={j:grid(CACHE/f"N{j}E119.hgt.gz",119,j) for j in (25,26)}
     def height(self,x,z):
         lon,lat=LON+x/EAST,LAT-z/NORTH
-        page=self.pages[math.floor(lat)]
+        page=_page(math.floor(lon),math.floor(lat))
         a,b=(lon%1.)*900,(lat%1.)*900
         i,j=int(a),int(b)
         return max(0.,float((1-b+j)*((1-a+i)*page[j,i]+(a-i)*page[j,i+1])+
@@ -250,33 +287,6 @@ class District:
                 self.block(x,z,base,w,height,d,yaw,style,seed,0)
                 self.walls(poly,x,z,base,height,style,seed)
                 self.stats["buildings"]+=1
-    def bridges(self,catalog,water,exclude):
-        for path,width,bridge,kind in catalog["roads"]:
-            if not bridge or width<4.5:continue
-            length=LineString(path).length
-            if length<23.:continue
-            a,b=path[0],path[-1]
-            h0=self.ground.height(*a);h1=self.ground.height(*b)
-            if max(h0,h1)>96 or abs(h1-h0)>32:continue
-            deck=max(h0,h1)+min(13.,3.+length*.036)
-            stations=list(LineString(path).simplify(1.9).coords)
-            for start,end in zip(stations,stations[1:]):
-                dx,dz=end[0]-start[0],end[1]-start[1]
-                l=math.hypot(dx,dz)
-                if l<2.:continue
-                x,z=start[0]+dx*.5,start[1]+dz*.5
-                if abs(x)>HALF_W or abs(z)>HALF_H or exclude[ij(x,z)]:continue
-                yaw=-math.atan2(dz,dx)
-                self.block(x,z,deck-1.1,l+.34,1.12,width,yaw,5,.21,2)
-                self.stats["decks"]+=1
-                if water[ij(x,z)]>200 or l>47.:
-                    for k in range(0,int(l),51):
-                        u=min(1.,(k+20.)/l)
-                        ex,ez=start[0]+dx*u,start[1]+dz*u
-                        y=max(0.,self.ground.height(ex,ez)-3.)
-                        if y>=deck-1.56:continue
-                        self.block(ex,ez,y,2.28,deck-y-1.1,width*.52,yaw,5,.72,3)
-                        self.stats["piers"]+=1
     def infill(self,roads,green,urban,occupied,excluded):
         # Fill untraced urban blocks only. Orientation and storeys are
         # deterministic estimates. Never displace surveyed footprints.
@@ -287,16 +297,17 @@ class District:
                 i=row+int(rng.integers(0,4));j=col+int(rng.integers(0,4))
                 if i>=H-6 or j>=W-6 or i<6 or j<6 or block[i,j] or not urban[i,j]:continue
                 kind=int(urban[i,j])
-                cx,cy=j//54,i//54
+                cx,cy=j//39,i//43
                 cluster=(cx*19371+cy*5123)%223
-                bearing=math.radians((-21.+cluster*.214)+(90. if cluster%3==0 else 0.))
-                w=rng.uniform(15.,28.)
+                bearing=math.radians((-26.+cluster*.242)+(90. if cluster%3==0 else 0.))
+                w=rng.uniform(14.,30.)
                 d=rng.uniform(9.,16.)
                 if np.any(block[i-3:i+4,j-3:j+4]):continue
                 x,z=(j+.5)*CELL-HALF_W,(i+.5)*CELL-HALF_H
+                x+=rng.uniform(-2.1,2.1);z+=rng.uniform(-2.64,2.64)
                 y=self.ground.height(x,z)
                 if not 1.1<y<147.:continue
-                n=3.+(cluster%7)+rng.integers(-1,2)
+                n=2.+(cluster%6)+rng.integers(-1,3)
                 if kind==2:n+=rng.integers(4,18)
                 elif kind==3:n=1+rng.integers(1,4)
                 elif cluster%6==0:n+=rng.integers(9,17)
@@ -306,8 +317,8 @@ class District:
     def write(self):
         records=np.asarray(self.boxes,dtype="<f4")
         assert records.shape[1]==10 and np.all(np.isfinite(records))
-        (OUTPUT/"fuzhou.blocks").write_bytes(struct.pack("<4sI4d",b"BL01",len(records),LON,LAT,EAST,NORTH)+records.tobytes())
-        with (OUTPUT/"fuzhou.walls").open("wb") as out:
+        (OUTPUT/(KEY+".blocks")).write_bytes(struct.pack("<4sI4d",b"BL01",len(records),LON,LAT,EAST,NORTH)+records.tobytes())
+        with (OUTPUT/(KEY+".walls")).open("wb") as out:
             out.write(struct.pack("<4sI",b"WL01",len(self.faces)))
             for key,(values,indices) in sorted(self.faces.items()):
                 v=np.array(values,dtype="<f4")
@@ -318,21 +329,32 @@ class District:
                 out.write(z)
         report={"extract":SOURCE.name,"origin":[LAT,LON],"scale":[EAST,NORTH],"cell_m":CELL,
                 "width_m":WIDTH,"height_m":HEIGHT,"patch_m":PATCH,"stats":dict(self.stats)}
-        (OUTPUT/"fuzhou.json").write_text(json.dumps(report,indent=2)+"\n",encoding="utf8")
+        (OUTPUT/(KEY+".json")).write_text(json.dumps(report,indent=2)+"\n",encoding="utf8")
 
 
 def main():
     cli=argparse.ArgumentParser()
     cli.add_argument("--source",type=Path,default=SOURCE)
     cli.add_argument("--refresh",action="store_true")
+    cli.add_argument("--towns",action="store_true")
+    cli.add_argument("--only",type=str,default="")
     args=cli.parse_args()
     OUTPUT.mkdir(exist_ok=True,parents=True)
+    locations=[{"key":"fuzhou","lon":LON,"lat":LAT,"width":WIDTH,"height":HEIGHT}]+REGIONS
+    for info in locations:
+        if (not args.only or args.only==info["key"]) and (args.towns==(info["key"]!="fuzhou") or args.only):
+            set_region(info)
+            print(KEY,flush=True)
+            go(args)
+        OVERRIDDEN.append((info["lon"],info["lat"],info["width"],info["height"]))
+
+def go(args):
     if not args.refresh and STAGE.exists():catalog=json.loads(STAGE.read_text("utf8"))
     else:catalog=collect(args.source)
     roads,green,urban,occupied,excluded=surface(catalog)
-    city=District()
-    city.measured(catalog,excluded,green)
-    city.bridges(catalog,green,excluded)
-    city.infill(roads,green,urban,occupied,excluded)
-    city.write()
+    urban_model=District()
+    urban_model.measured(catalog,excluded,green)
+    roadways.build(urban_model,catalog,excluded,ij,BOUNDS,OUTPUT/(KEY+".roads"))
+    urban_model.infill(roads,green,urban,occupied,excluded)
+    urban_model.write()
 if __name__=="__main__":main()

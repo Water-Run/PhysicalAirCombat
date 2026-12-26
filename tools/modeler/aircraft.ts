@@ -4,7 +4,7 @@ import {batch,box,bulb,foil,group,hoop,lerp,line,loft,quad,rod,station,surface,m
         type Station,type Rib,type V} from "./geometry";
 import {hull,smoothLoft} from "./sections";
 import {canopy} from "./canopy";
-import {flexWing} from "./wing";
+import plans from "../../data/planforms.json";
 import {Paints, type AircraftId,type Livery} from "./livery";
 import {jetPipe,landingGear,parked,stores,type Animate,type JetPose} from "./mechanics";
 import profiles from "../../data/aircraft.json";
@@ -228,23 +228,10 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
       [5.338,.269,-.392,-.181,1.517*side,.756]
     ],28);
   }
-  const shape:Rib[]=mig?[
-    [1.687,-2.42,2.286,.178,.241],[2.56,-1.508,2.457,.107,.204],
-    [3.584,-.373,2.657,.025,.168],[4.31,.422,2.791,-.056,.141],
-    [5.416,1.643,2.974,-.174,.097],[5.587,1.81,3.005,-.19,.087],
-    [5.654,1.986,3.009,-.195,.062]
-  ]:shark?[
-    [.857,-.294,1.974,-.296,.151],[1.467,-.141,1.932,-.245,.135],
-    [2.176,.273,1.87,-.214,.108],[3.043,.821,1.777,-.195,.076],
-    [4.039,1.347,1.694,-.174,.048],
-  ]:[
-    [.713,-.955,2.132,-.14,.166],[1.52,-.445,2.061,-.14,.142],
-    [2.339,.059,1.987,-.14,.113],[3.064,.511,1.919,-.14,.081],
-    [4.065,1.128,1.836,-.14,.05]
-  ];
-  const split=mig?3:2;
+  const plan=plans[p.id];
+  const shape=plan.ribs as Rib[], split=plan.division;
   const inner=shape.slice(0,split+1), outer=shape.slice(split);
-  const end=mig?.734:.709;
+  const end=plan.hinge;
   for(const [g,ribs,character] of [[root,inner,"flap"],[wing,outer,"aileron"]] as const) {
     const begin=ribs[0], last=ribs[ribs.length-1];
     foil(g,mat,ribs,side,{front:.116,rear:end,uvScale:span});
@@ -258,10 +245,9 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     const slatAxis=new T.Vector3(last[0]-begin[0],side*(last[3]-begin[3]),side*(lerp(last[1],last[2],.115)-front[2])).normalize();
     hinge.userData.axis=axis.toArray();
     slat.userData.axis=slatAxis.toArray();
-    anim.push(s=>{
-      hinge.quaternion.setFromAxisAngle(axis,character==="aileron" ? -side*.391*s.roll : s.flap*(mig?.436:.698));
-      slat.quaternion.setFromAxisAngle(slatAxis,-.246*s.flap);
-    });
+    // Native skinning resolves the axis at every rib from the live beams.
+    hinge.userData.hinge=end;
+    slat.userData.hinge=.115;
   }
   for(const rib of shape.slice(1,-1)) {
     const z=lerp(rib[1],rib[2],end);
@@ -378,9 +364,6 @@ export class Jet {
       anim.push(s=>{airbrake.rotation.x=side*(.073-s.speedBrake*.935);});
     }
     batch(this.root);
-    for(const [i,side] of [-1,1].entries())
-      anim.push(flexWing([parts[Part.RootL+i],parts[Part.WingL+i]],p.wings[i],side,
-        mig?1.72:.96,mig?5.654:id==="F-20"?4.039:4.065,mig?2.21:1.42));
     this.pose(parked());
   }
   pose(s:JetPose){for(const update of this.animate) update(s);}

@@ -35,6 +35,7 @@ def bundle():
             entry.compress_type=ZIP_STORED if path.suffix==".webp" else ZIP_DEFLATED
             archive.writestr(entry,data)
         archive.writestr("version.txt",tag.hexdigest()[:16])
+    BUNDLE.with_suffix(".version").write_text(tag.hexdigest()[:16],encoding="ascii")
     print("Bundled",BUNDLE.stat().st_size,"bytes")
 
 

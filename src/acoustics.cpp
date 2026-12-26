@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/acoustics.hpp>
 #include <aircombat/dynamics.hpp>
+#include <aircombat/instruments.hpp>
 #include <json.hpp>
 #include <array>
 #include <atomic>
@@ -153,7 +154,9 @@ struct Motor {
 };
 struct Source {
     double time=0,gear=0,brake=0,canopy=0;
-    Vec pos,vel,aft;
+    Vec pos,vel,aft,right,up,seat;
+    int alarm=0;
+    double age=0.;
     int count=0;
     std::array<Motor,max_engines> engine;
 };
@@ -176,7 +179,11 @@ Source decode(const Json& pose,double now,Geo origin) {
     src.pos=Vec::between(origin,geo(pose.at("position")));
     src.vel=vector(pose.at("velocity"));
     const auto& angles=pose.at("angles");
-    src.aft=Frame(angles.at(2),angles.at(1),angles.at(0)).back;
+    const Frame basis(angles.at(2),angles.at(1),angles.at(0));
+    src.aft=basis.back;src.right=basis.right;src.up=basis.up;
+    if(pose.contains("eye"))src.seat=vector(pose.at("eye"));
+    src.alarm=pose.value("alarm",0);
+    src.age=pose.value("alarmAge",0.);
     src.time=now;
     src.gear=pose.value("gear",0.);
     src.canopy=pose.value("canopy",0.);
@@ -309,6 +316,60 @@ struct Scene::Impl {
                 play(Ignite,near*(y.wet>.01?.53:.29),.985+i*.009,pan,filter);
         }
     }
+    void annunciator(const Emitter& a,const Source& s,const Path& path,int key,bool inside){
+        if(s.alarm==0 || path.distance>146.)return;
+        // Independent reproduced electronic circuits (authoring values).
+        // The local panel horn radiates from a point below the glareshield.
+        // Headset signalling has no external radiation path.
+        struct Circuit {Vec mount; double carrier,buzz,beat,formant;};
+        const Circuit profile=a.model=="MiG-29A"?Circuit{{-.317,-.302,-.49},837.,379.,.327,1.514}:
+            a.model=="F-15C"?Circuit{{.308,-.194,-.527},1057.,553.,.275,1.72}:
+            a.model=="J-10A"?Circuit{{.344,-.248,-.548},965.,476.,.307,1.48}:
+            a.model=="J-7G"?Circuit{{-.185,-.414,-.584},694.,274.,.471,1.417}:
+            Circuit{{.272,-.263,-.547},909.,431.,.36,1.478};
+        const auto code=Notice(s.alarm);
+        const bool headset=code==Notice::fuel || code==Notice::data || code==Notice::generator ||
+                           code==Notice::oil || code==Notice::pressure;
+        if(headset && !inside)return;
+        const Vec location=s.seat+profile.mount;
+        const Vec offset=s.right*location.x+s.up*location.y+s.aft*location.z;
+        const Vec relative=s.pos+offset-eye;
+        const double distance=relative.length();
+        const double pan=headset?0.:std::clamp(relative.normalized().dot(listener.right)*.93,-.877,.877);
+        const double airloss=1./(1.+std::pow(distance/1.31,1.32));
+        const double door=s.canopy;
+        const double scale=headset?.416:inside?.68*airloss*std::lerp(1.,.836,door):
+                            airloss*(.021+.818*door)*(.54+.46*std::max(.0,path.direction.dot(s.up)));
+        const double filter=headset?3420.:inside?6800.:std::lerp(475.,4860.,door);
+        const double tone=profile.carrier*(headset?1.:path.doppler);
+        const double t=s.age;
+        const auto gate=[&](double period,double length,double delay=0.) {
+            if(t<delay)return 0.;
+            const double phase=std::fmod(t-delay,period);
+            return ease(0.,.012,phase)*ease(length+.018,length,phase);
+        };
+        const double phase=t/profile.beat;
+        double f=tone,level=0.,dual=0.,depth=.0;
+        switch(code){
+        case Notice::fire_left:case Notice::fire_right:
+            level=.95*gate(.514,.413);dual=.32;
+            f*=1.+.12*std::sin(phase*4.37);
+            break;
+        case Notice::pull_up:
+            f*=1.181;level=gate(.475,.185)+.94*gate(.475,.143,.251);dual=.242;break;
+        case Notice::stall:f=profile.buzz;level=.849;depth=.636;break;
+        case Notice::limit:level=.853*gate(.244,.121);f*=1.393;dual=.14;break;
+        case Notice::gear:level=gate(.95,.65)*.851;f=profile.buzz*.784;depth=.436;break;
+        case Notice::test:level=gate(1.24,.481);dual=.24;depth=.345;break;
+        default:level=gate(4.16,.197)+.781*gate(4.16,.163,.315);f*=.769;dual=.174;break;
+        }
+        if(code==Notice::fire_left || code==Notice::fire_right) {
+            if(inside)sustain(key+1,Tone,.115*level,tone*1.645,code==Notice::fire_left?-.45:.45,3600.);
+        }
+        sustain(key,Tone,level*scale,f,pan,filter);
+        sustain(key,Pulse,level*depth*scale,profile.buzz*.471,pan,filter);
+        sustain(key+2,Tone,level*dual*scale,f*profile.formant,pan,filter);
+    }
     void source(const Emitter& a,const Source& s,const Path& path,bool second=false) {
         if(path.distance>6600.)return;
         const bool inside=listener.inside && a.id==own;
@@ -324,6 +385,7 @@ struct Scene::Impl {
                      inside?2640.:1160.,closed);
         const double speed=path.doppler;
         const int key=100+(a.id*2+int(second))*(max_engines+1);
+        if(!second)annunciator(a,s,path,26000+a.id*4,inside);
         const bool hybrid=a.model=="B-36J";
         const bool prop=a.model=="Tu-95MS" || a.model=="C-130H" || a.model=="SH-5";
         const bool heavy=a.model.starts_with("B7") || a.model.starts_with("A3");
@@ -456,7 +518,7 @@ struct Scene::Impl {
                 sustain(3+ear,clip,w*gain,pitch*detune,p*pan,lp);
             };
             const double volts=state.value("volts",0.);
-            bed(Fan,(cabin?.143:.015)*ions, .672+.324*volts/28.,.26,13700.);
+            bed(Fan,(cabin?.143:.015)*ions*(state.value("vent",true)?1.:.326), .672+.324*volts/28.,.26,13700.);
             bed(Wind,speed*speed*(.356-.166*closed),rate,.75,filter);
             bed(Air,(.069+.122*s.canopy)*speed,.56+.47*speed,.65,filter*1.55);
             bed(Buffet,speed*(.062+.25*buffet),.748+.228*speed,.31,530.);
@@ -465,13 +527,10 @@ struct Scene::Impl {
             bed(Rolling,.258*ground,.27+.86*ground,.46,1300.);
             bed(Rattle,.074*strain+.094*brake,.728+.221*speed,.49,filter);
             if(cabin && state.value("powered",false)) {
-                const double warning=state.value("stalls",false)?727.:state.value("overload",false)?1015.:0.;
                 const bool selected=state.value("mode",1)!=1;
                 const bool locked=state.value("locked",false);
                 const double seeker=selected?state.value("signal",0.):0.;
-                const double gate=ease(.24,.01,std::fmod(now,.388));
-                if(warning>0)bed(Tone,gate*.135,warning,.08,6800.);
-                else if(seeker>.02) {
+                if(!s.alarm && seeker>.02) {
                     bed(Pulse,.045*(.24+seeker),locked?281.:88.+seeker*64.,.09,2910.);
                 }
             }
@@ -497,7 +556,10 @@ struct Scene::Impl {
         if(key=="touchdown")effect(Tyre,.34+.714*ease(.11,6.5,val),1.13-std::min(.34,val*.047));
         else if(key=="impact" || key=="collision") {
             effect(Crush,.88,.94);
-            if(val>17.)effect(Blast,1.12,.841);
+            if(val>14.)effect(Metal,.642,.659);
+        } else if(key=="breakup" || key=="water_breakup") {
+            effect(Crush,.87,.746);
+            if(key=="breakup")effect(Blast,.84+.48*ease(1.,6.,val),.799);
         } else if(key=="separation")effect(Metal,.526,.629+.17*(part%4));
         else if(key=="scrape")effect(Crush,.334,1.216);
         else if(key=="direct" || key=="proximity" || key=="surface")effect(Blast,1.24,.927);

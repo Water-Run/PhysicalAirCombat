@@ -14,7 +14,7 @@ WASM = None
 
 
 def flight_trace(sim):
-    for aircraft in ["F-20", "MiG-29A"]:
+    for aircraft in ["F-20", "MiG-29A", "F-15C", "J-7G", "J-10A"]:
         sim.start(aircraft=aircraft, weather=1)
         for axes in [{}, {"roll":.15,"pitch":.12},{"roll":-.13,"pitch":.05},{"throttle":.7},{}]:
             f=sim.frame(60,axes=axes)

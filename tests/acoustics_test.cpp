@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/acoustics.hpp>
 #include <aircombat/interface.h>
+#include <aircombat/instruments.hpp>
 #include <json.hpp>
 #include <filesystem>
 #include <fstream>
@@ -113,6 +114,40 @@ void startup(bool output) {
     s.clear();
     require(cap.append(s)==0.,"audio persisted across reset");
 }
+
+void annunciator(){
+    auto monitor=[](std::string_view model,bool inside,double canopy,Notice alarm,double offset=0.){
+        Scene scene("data");
+        Capture cap(false);
+        const auto& spec=airframe(model);
+        auto seat=spec.eye;
+        const Vec point=seat+Vec{offset,inside?0.:1.64,inside?0.:-.076};
+        Json pose={{"slot",0},{"id",model},{"position",{25.,119.,35.}},{"angles",{0,0,0}},
+             {"velocity",{0.,0.,0.}},{"motors",Json::array()},{"canopy",canopy},
+             {"alarm",int(alarm)},{"eye",{seat.x,seat.y,seat.z}}};
+        for(int i=0;i<40;++i){
+            pose["alarmAge"]=i/60.;
+            Json packet={{"tick",i*2},{"own",pose},{"state",{{"powered",false},{"tas",0.},{"volts",0.}}}};
+            scene.listen(packet.dump(),{point,{1.,0.,0.},{},inside});
+            cap.append(scene);
+        }
+        return cap;
+    };
+    for(const auto* id:{"F-20","MiG-29A","F-15C","J-7G","J-10A"}){
+        const auto cabin=monitor(id,true,0.,Notice::stall);
+        const auto sealed=monitor(id,false,0.,Notice::stall);
+        const auto opened=monitor(id,false,1.,Notice::stall);
+        const auto headset=monitor(id,false,1.,Notice::fuel);
+        std::cout<<id<<" horn energy inside/closed/open "<<cabin.energy<<"/"<<sealed.energy<<"/"
+                 <<opened.energy<<" L/R "<<cabin.l<<"/"<<cabin.r<<'\n';
+        require(cabin.energy>opened.energy && opened.energy>sealed.energy*30.,"canopy did not isolate speaker");
+        require(headset.energy<.001,"headset alarm radiating outside");
+        require(std::string_view(id)=="MiG-29A"||std::string_view(id)=="J-7G"?cabin.l>cabin.r:cabin.r>cabin.l,
+                "annunciator location not applied");
+    }
+    auto moved=monitor("MiG-29A",true,0.,Notice::stall,-.51);
+    require(moved.r>moved.l,"speaker did not follow relative listener position");
+}
 }
 int main(int argc,char** argv){
     try{
@@ -120,5 +155,6 @@ int main(int argc,char** argv){
         math();
         pass(218.,false,argc>2);pass(474.,false,argc>2);pass(474.,true,argc>2);
         startup(argc>2);
+        annunciator();
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

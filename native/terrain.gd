@@ -14,6 +14,9 @@ var coarse:Texture2D
 var far_color:Texture2D
 var detailed:Texture2D
 var city:Texture2D
+var district_texture:Texture2D
+var district_surface:Texture2D
+var regions:Array=[]
 var field:Dictionary
 var compact:=false
 var size_m:=80
@@ -86,7 +89,10 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     if compact:
         streets.resize(2048,1536,Image.INTERPOLATE_BILINEAR)
     streets.generate_mipmaps()
+    if not _towns(root):return false
     ground_material.shader=GROUND
+    ground_material.set_shader_parameter("towns",district_texture)
+    ground_material.set_shader_parameter("district_mask",district_surface)
     ground_material.set_shader_parameter("streets",ImageTexture.create_from_image(streets))
     ground_material.set_shader_parameter("downtown",city)
     ground_material.set_shader_parameter("atlas",coarse)
@@ -98,6 +104,26 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     material_override=ground_material
     _commit(_pages(_key(geo)))
     return ready_for_draw
+
+func _towns(root:String)->bool:
+    var atlas:=load_map(root+"/surface/towns.webp")
+    if atlas==null:return false
+    var map_path:=root+"/city/towns.grid"
+    var mask:Image
+    if FileAccess.file_exists(map_path):
+        var data:=FileAccess.get_file_as_bytes(map_path).decompress(5120*3840*2,FileAccess.COMPRESSION_DEFLATE)
+        mask=Image.create_from_data(5120,3840,false,Image.FORMAT_RG8,data)
+    else:
+        mask=Image.create_empty(4,3,false,Image.FORMAT_RG8)
+    if compact:
+        atlas.resize(2048,1536,Image.INTERPOLATE_BILINEAR)
+        mask.resize(2048,1536,Image.INTERPOLATE_BILINEAR)
+    atlas.generate_mipmaps()
+    mask.generate_mipmaps()
+    district_texture=ImageTexture.create_from_image(atlas)
+    district_surface=ImageTexture.create_from_image(mask)
+    regions=JSON.parse_string(FileAccess.get_file_as_string(root+"/city/regions.json"))
+    return true
 
 func _key(geo:GEO) -> Vector2i:
     return Vector2i(clampi(floori(geo.lon)-1,114,123),clampi(floori(geo.lat)-1,20,27))
@@ -137,6 +163,12 @@ func _commit(data:Dictionary) -> void:
     ground_material.set_shader_parameter("satellite",far_color)
     ground_material.set_shader_parameter("coarse_offset",Vector2(origin-Vector2i(115,21)))
     ground_material.set_shader_parameter("city_origin",Vector2(119.17066666666667-origin.x,25.91466666666667-origin.y))
+    var bounds:=PackedVector4Array()
+    for place in regions:
+        var basis_:=GEO.new()
+        basis_.set_origin([place.lat,place.lon,0.])
+        bounds.append(Vector4(place.lon-origin.x,place.lat-origin.y,basis_.east_scale/place.width,-basis_.north_scale/place.height))
+    ground_material.set_shader_parameter("districts",bounds)
     ready_for_draw=true
 
 func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:

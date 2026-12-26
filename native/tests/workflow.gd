@@ -30,8 +30,13 @@ func run(subject:Node) -> void:
     if not app.quick:
         await grab("home",29)
         if app.arguments.has("--home-only"):
-            get_tree().quit()
+            app._quit()
             return
+        app._configure_inputs()
+        await grab("bindings",6)
+        app.binding_sheet._tab(1)
+        await grab("calibration",7)
+        app.binding_sheet._finish()
         app.home._navigate(2)
         app.home._select_model("MiG-29A")
         app.home._select_view(1)
@@ -46,12 +51,18 @@ func run(subject:Node) -> void:
         app.home._select_model("MiG-29A")
         app.selection.scenario=4
         app.home.primary.pressed.emit()
-    for i in 80:
+    for i in 4000:
         if app.mode==app.State.LOCAL:break
         await get_tree().process_frame
     if not ensure(app.mode==app.State.LOCAL,"mission start"):return
+    while is_instance_valid(app.cover):await get_tree().process_frame
     await grab("flying",43)
     if not ensure(app.frame.tick>5,"simulation ticks"):return
+    ensure(app.hud.clean and not app.hud.above.visible,"overlay visible on entry")
+    app.driver.button("mirrors")
+    await grab("mirrors",9)
+    app.driver.button("mirrors")
+    app._command("axes")
     app._command("panel")
     await grab("controls")
     app.hud.set_panel(false)
@@ -75,4 +86,4 @@ func run(subject:Node) -> void:
     ensure(app.mode==app.State.MENU,"return to plan")
     ensure(app.driver.flight_active==false,"return left pilot control active")
     print("QA route complete, errors ",app.error_count," audio delivered ",app.flight.sound.delivered," late blocks ",app.flight.sound.late_blocks," peak ",app.flight.sound.peak)
-    get_tree().quit(0 if app.error_count==0 else 1)
+    app._quit(0 if app.error_count==0 else 1)

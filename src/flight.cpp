@@ -46,7 +46,7 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
                            const Start& start,const Mission& mission)
     : id(index),team(faction),control(pilot),spec(airframe(start.aircraft)),initial(start),
       dynamics(root,start),systems(start),elastic(spec),structure(spec),
-      commands(Systems::initial(start)),flight(dynamics.state()) {
+      commands(Systems::initial(start)),flight(dynamics.state()),equipment(spec,flight,start.hot) {
     Registry registry;
     register_initial_aircraft(registry);
     const auto* profile=registry.find(start.aircraft);
@@ -56,6 +56,8 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     commands.assist=mission.assist || control==Control::computer;
     avionics.set_loadout(mission,spec);
     commands.stores_kg=avionics.weight();
+    auto carried=avionics.suspended();
+    for(int i=0;i<4;++i)if(carried[i]>0.)structure.station(i,carried[i]);
     input.touch.throttle=commands.stick.throttle;
     task.hold_height=flight.altitude_m;
     task.hold_heading=flight.heading_deg;
@@ -89,6 +91,11 @@ void AircraftSlot::command(std::string_view key,double value) {
     else if(key=="flaps")f.flaps=saturate(value);
     else if(key=="airbrake")f.speed_brake=on?1.:0.;
     else if(key=="trim")f.elevator_trim=sat(value);
+    else if(key=="roll_trim")f.aileron_trim=sat(value);
+    else if(key=="yaw_trim")f.rudder_trim=sat(value);
+    else if(key=="vent")f.ventilation=on;
+    else if(key=="silence")equipment.acknowledge();
+    else if(key=="lamp_test")equipment.lamp_test(on);
     else if(key=="assist")f.assist=on;
     else if(key=="split")f.split=sat(value);
     else if(key=="radar")v.radar=on;
@@ -104,6 +111,8 @@ void AircraftSlot::command(std::string_view key,double value) {
     }
     else if(key=="next_weapon")v.cycle_weapon();
     else if(key=="next_track")v.cycle_track();
+    else if(key=="cursor_x")v.cursor_x=sat(value);
+    else if(key=="cursor_y")v.cursor_y=sat(value);
     else if(key=="look_az")v.sight_azimuth=std::clamp(value,-150.,150.);
     else if(key=="look_el")v.sight_elevation=std::clamp(value,-72.,85.);
     else if(key=="level" && (!on || !flight.wow)){
@@ -135,7 +144,11 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
         }
         commands.stick=mobile.update(life,fixed_dt,input.touch);
         commands.brake=input.brakes;
+        commands.pedal={input.brake_left,input.brake_right};
+        commands.runup=input.runup;
+        if(input.differential_levers)commands.split=input.lever_split;
         avionics.trigger=input.trigger;
+        avionics.cannon=input.cannon;
         auto& a=commands.stick;
         if(task.autopilot && (std::abs(a.roll)>.18 || std::abs(a.pitch)>.18 ||
             !systems.state().powered || before.wow))task.autopilot=false;
@@ -149,30 +162,39 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     }
     if(structure.pilot().incapacitated) {
         commands.stick.roll=commands.stick.pitch=commands.stick.yaw=0.;
-        avionics.trigger=false;
+        avionics.trigger=avionics.cannon=false;
     }
     canopy=move(canopy,canopy_target,.224);
     if(before.tas_mps>15.)canopy_target=0.;
     const auto& damage=structure.effects();
-    auto a=systems.update(before,commands,damage);
-    elastic.couple(a.aero);
+    // Device-specific input shaping is distinct from the airframe's
+    // stability derivatives, actuators and automatic-pilot control loop.
+    auto physical=commands;
+    physical.assist=keyboard_help() || control==Control::computer || task.autopilot;
+    auto a=systems.update(before,physical,damage);
+    a.mounts_kg=avionics.suspended();
+    for(int i=0;i<4;++i) {
+        if(structure.part(Pylon0+i).active)structure.station(i,a.mounts_kg[i]);
+        a.aero.yaw_bias-=.000009*a.mounts_kg[i]*spec.stations[i].x/spec.span_m;
+    }
     for(int i=0;i<3;++i)
         a.strut_connected[i]=!structure.part(NoseGear+i).detached;
     const auto gust=wind_at(mission,geo(),life);
+    if(spec.sweep_range>0. && damage.hydro_health[0]>.3){
+        const double target=a.gear>.1?0.:saturate((before.mach-.43)/.95);
+        sweep=move(sweep,target,.111);
+    }
+    structure.aerodynamics(before,systems.state(),elastic.state(),a,gust.shear,sweep);
     a.gust_north=gust.north;a.gust_east=gust.east;a.gust_up=gust.up;
     const double elevation=atlas.surface(flight.latitude_deg,flight.longitude_deg);
     flight=dynamics.step(a,elevation);
     elastic.step(flight,a,structure.wing_integrity(),gust.shear);
     structure.update(flight,systems.state(),elastic.state());
+    equipment.update(flight,systems.state(),structure,commands.gear_down);
     for (int i=0;i<3;++i) {
         const auto& wheel=flight.wheels[i];
         const auto size=i==0?.243:.368;
         rotation[i]=std::fmod(rotation[i]+fixed_dt*wheel.speed_mps/size,2*std::numbers::pi);
-    }
-    if (model()=="F-14B" || model()=="F-111F" || model()=="MiG-23MLD" ||
-        model()=="MiG-27K" || model()=="Tu-22M3" || model()=="B-1B") {
-        const double target=a.gear>.1?0.:saturate((flight.mach-.43)/.95);
-        if(damage.hydro_health[0]>.3) sweep=move(sweep,target,.111);
     }
     life+=fixed_dt;
 }
@@ -183,6 +205,27 @@ void AircraftSlot::enter_wreck(End why) {
     commands.run.fill(false);
     commands.battery=false;
     avionics.power_down();
+}
+
+void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
+    if(!(joules>0.) || !std::isfinite(joules))return;
+    // A sacrificial external member cannot dissipate the same work in
+    // the centre section as a head-on fuselage or keel strike. Estimate
+    // stress transmission through each remaining connection in series.
+    double path=1.;
+    for(int section=part;section>Keel;section=structure.part(section).parent){
+        const auto& support=structure.part(section);
+        const double transfer=section>=Pylon0?.081:section>=WingL && section<=WingR?.187:
+            section==Nose || section==Tail?.865:section==RootL || section==RootR?.628:
+            section==MotorL || section==MotorR?.613:.377;
+        path*=transfer*std::sqrt(support.integrity());
+    }
+    if(joules*path>worst_patch){
+        impact_site=point;impact_normal=normal.normalized();
+        worst_patch=joules*path;impact_part=part;
+    }
+    contact_energy+=joules;
+    crush_joules+=joules*path;
 }
 void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     auto& f=flight;
@@ -196,34 +239,32 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     const bool near=f.agl_m<spec.length_m+spec.span_m*.6;
     const Floor floor=near ? Floor::sample(atlas,geo()) : Floor{f.ground_m,{0,1,0},false};
     const double initial_vy=f.climb_mps;
-    double energy=0.;
     bool grounded=false;
+    const auto skin=collision_skin(structure,f,systems.state().controls.gear);
     std::array<Vec,part_count> sum{},location{};
     std::array<double,part_count> weights{};
     for(int sub=0;sub<steps;++sub){
         body.velocity.y-=gravity*h;
-        for(int id=0;id<part_count;++id){
+        for(const auto& cell:skin){
+            const int id=cell.bounds.part;
             const auto& p=structure.part(id);
             if(!p.active || p.detached)continue;
             const bool gear=id>=NoseGear && id<=GearR;
             if(gear && systems.state().controls.gear<.43)continue;
             const bool panel=(id>=RootL && id<=WingR) || (id>=StabL && id<=FinR);
-            const Vec half=p.half;
+            const Vec half=cell.bounds.half;
             const Vec area{half.y*half.z*3.13,half.x*half.z*(panel?4.12:2.54),
                            half.x*half.y*(panel?.571:.489)};
-            const auto shape=Shape{p.center,p.half,id};
             for(int k=0;k<8;++k) {
-                const Vec local=shape.corner(k)+p.delta[k];
+                const Vec local=cell.point[k];
                 const Vec v=body.velocity;
                 airflow(body,local,area,wind,density,h/8.);
                 Vec transmitted=(body.velocity-v)*body.mass;
                 if(near) {
-                    const double footprint=.5*half.x*half.z*(panel?.81:.5);
-                    const auto contact=strike_floor(body,floor,local,footprint,
-                                                    half.y*(panel?.81:1.46),h);
+                    const auto contact=strike_floor(body,floor,local,cell.area,cell.depth,h);
                     const double impulse=contact.impulse.length();
                     if(impulse>1.e-7){
-                        energy+=.5*contact.speed*impulse;
+                        absorb(id,local,body.basis.body(contact.impulse),contact.dissipated);
                         transmitted+=contact.impulse;
                         grounded=true;
                     }
@@ -244,7 +285,6 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
             structure.strike(part,location[part]/weights[part],sum[part],.25+.21*p.half.length());
         }
     }
-    contact_energy=energy;
     water_contact=grounded&&floor.water;
     if(water_contact && end==End::wreck)end=End::water;
     const Vec angles=body.attitude();

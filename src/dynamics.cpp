@@ -14,6 +14,9 @@
 #include <models/FGMassBalance.h>
 #include <models/FGPropulsion.h>
 #include <models/propulsion/FGTurbine.h>
+#include <models/propulsion/FGPiston.h>
+#include <models/propulsion/FGTurboProp.h>
+#include <models/propulsion/FGPropeller.h>
 #include <models/propulsion/FGTank.h>
 
 #include <algorithm>
@@ -42,15 +45,86 @@ struct Dynamics::Impl {
     JSBSim::FGFDMExec exec;
     FlightState s{};
     std::array<JSBSim::FGTurbine*, max_engines> turbines{};
+    std::array<JSBSim::FGPiston*,max_engines> radial{};
+    std::array<JSBSim::FGTurboProp*,max_engines> shaft{};
+    std::array<JSBSim::FGPropeller*,max_engines> rotors{};
+    const Airframe* type=nullptr;
     int engine_count = 0;
-    std::array<double, 2> stores{-1,-1};
+    std::array<double,4> stores{-1,-1,-1,-1};
     double dry_mass=0;
     Vec cg{};
     std::array<double,3> principal{}, baseline{};
     std::array<double,3> products{};
 
+    void prepare_rotor(int i,double lever,bool cutoff) {
+        auto fcs=exec.GetFCS();
+        const auto mixture=std::clamp(1.192*exec.GetPropulsion()->in.PressureRatio,.2,1.);
+        if(radial[i]) {
+            radial[i]->SetMagnetos(cutoff?0:3);
+            fcs->SetMixtureCmd(i,cutoff?0.:mixture);
+            fcs->SetMixturePos(i,cutoff?0.:mixture);
+        }
+        if(shaft[i]) {
+            shaft[i]->SetGeneratorPower(true);
+            shaft[i]->SetCutoff(cutoff);
+        }
+        fcs->SetPropAdvanceCmd(i,.73+.27*unit(lever));
+        fcs->SetPropFeather(i,cutoff && s.tas_mps>37.);
+    }
+
+    void settle_rotors(double lever) {
+        // Only for a new, already-running airborne condition. Solve shaft
+        // balance at governed RPM without advancing aircraft position, fuel
+        // or simulated time. Live engines always use the torque integrator.
+        if(!type->shafts())return;
+        auto& input=exec.GetPropulsion()->in;
+        const double dt=input.TotalDeltaT;
+        for(int i=0;i<engine_count;++i)if(auto* rotor=rotors[i]){
+            const auto& fit=type->units[i];
+            auto* engine=exec.GetPropulsion()->GetEngine(i);
+            prepare_rotor(i,lever,false);
+            input.ThrottlePos[i]=unit(lever);
+            input.PropAdvance[i]=.73+.27*unit(lever);
+            input.PropFeather[i]=false;
+            if(radial[i]){
+                input.MixturePos[i]=std::clamp(1.192*input.PressureRatio,.2,1.);
+                radial[i]->SetMagnetos(3);
+            }
+            const double rpm=fit.rpm*(.526+.474*input.PropAdvance[i]);
+            engine->SetRunning(true);
+            input.TotalDeltaT=.025;
+            rotor->SetPitch(32.);
+            // Hold only the reference RPM and let mixture, manifold
+            // pressure, N1 and temperatures approach a steady state.
+            for(int n=0;n<(radial[i]?128:860);++n) {
+                rotor->SetRPM(rpm);
+                engine->Calculate();
+            }
+            const auto mechanical=radial[i]?radial[i]->GetPowerAvailable():shaft[i]->GetPowerAvailable();
+            rotor->SetRPM(rpm);
+            input.TotalDeltaT=0.;
+            double lo=8.,hi=62.;
+            for(int k=0;k<26;++k){
+                const double pitch=(lo+hi)*.5;
+                rotor->SetPitch(pitch);
+                engine->Calculate();
+                rotor->SetRPM(rpm);
+                if(rotor->GetPowerRequired()<mechanical)lo=pitch;else hi=pitch;
+            }
+            rotor->SetPitch(.5*(lo+hi));
+        }
+        input.TotalDeltaT=dt;
+        if(!exec.RunIC())throw std::runtime_error("Propeller trim failed");
+        for(int i=0;i<engine_count;++i)if(shaft[i]){
+            shaft[i]->SetRunning(true);
+            shaft[i]->SetCutoff(false);
+            shaft[i]->SetPhase(JSBSim::FGTurboProp::tpRun);
+        }
+    }
+
     void load(const std::string& root, const Start& setup) {
         const auto& spec = airframe(setup.aircraft);
+        type=&spec;
         dry_mass = spec.dry_mass;
         baseline = principal = spec.inertia;
         exec.SetDebugLevel(0);
@@ -69,14 +143,19 @@ struct Dynamics::Impl {
             exec.GetGroundReactions()->GetNumGearUnits()!=3)
             throw std::runtime_error("Unexpected powerplant or gear layout");
         for (int i=0; i<engine_count; ++i) {
-            turbines[i] = dynamic_cast<JSBSim::FGTurbine*>(prop->GetEngine(i));
-            if (!turbines[i]) throw std::runtime_error("Expected turbine engines");
+            auto* e=prop->GetEngine(i);
+            turbines[i]=dynamic_cast<JSBSim::FGTurbine*>(e);
+            radial[i]=dynamic_cast<JSBSim::FGPiston*>(e);
+            shaft[i]=dynamic_cast<JSBSim::FGTurboProp*>(e);
+            rotors[i]=dynamic_cast<JSBSim::FGPropeller*>(e->GetThruster());
+            if(!turbines[i] && (!(radial[i] || shaft[i]) || !rotors[i]))
+                throw std::runtime_error("Unsupported propulsion coupling");
         }
         for (int i=0; i<3; ++i) {
             auto tank = prop->GetTank(i);
             tank->SetContents(tank->GetCapacity() * unit(setup.fuel));
         }
-        set_stores(setup.store_kg/2, setup.store_kg/2);
+        set_stores(setup.store_kg/2, setup.store_kg/2,setup.mounts_kg);
         auto ic = exec.GetIC();
         ic->SetLongitudeDegIC(setup.longitude_deg);
         ic->SetGeodLatitudeDegIC(setup.latitude_deg);
@@ -115,9 +194,14 @@ struct Dynamics::Impl {
         // A cold start must go through tpSpinUp and tpStart in real time.
         if (setup.hot && setup.fuel > 0) {
             for (int i=0; i<engine_count; ++i) {
-                turbines[i]->SetRunning(true);
+                prop->GetEngine(i)->SetRunning(true);
                 fcs->SetThrottleCmd(i, setup.airborne ? unit(setup.starting_power) : 0);
+                if(rotors[i]) {
+                    prop->GetEngine(i)->InitRunning();
+                    prepare_rotor(i,setup.starting_power,false);
+                }
             }
+            if(setup.airborne && spec.shafts())settle_rotors(setup.starting_power);
         }
         // Resolve the zero-time trim phase before accepting the pilot's
         // first input. Otherwise that input can seed an instant full spool.
@@ -126,12 +210,19 @@ struct Dynamics::Impl {
         read();
     }
 
-    void set_stores(double left, double right) {
-        if (stores[0]==left && stores[1]==right) return;
-        stores = {left,right};
-        exec.SetPropertyValue("inertia/pointmass-weight-lbs[0]", left/pound);
-        exec.SetPropertyValue("inertia/pointmass-weight-lbs[1]", right/pound);
-        exec.SetPropertyValue("ac/stores-drag", .000009 * (left+right));
+    void set_stores(double left,double right,std::array<double,4> weights){
+        // Legacy tests may provide only a total. Resolve it equally between
+        // the inboard stations. Flight sessions always supply all four.
+        if(weights[0]+weights[2]<=0.)weights[0]=left;
+        if(weights[1]+weights[3]<=0.)weights[1]=right;
+        if(stores==weights)return;
+        double total=0;
+        for(int i=0;i<4;++i){
+            stores[i]=weights[i];
+            exec.SetPropertyValue("inertia/pointmass-weight-lbs["+std::to_string(i)+"]",weights[i]/pound);
+            total+=weights[i];
+        }
+        exec.SetPropertyValue("ac/stores-drag",.000009*total);
     }
 
     void step(const Actuators& a, double ground) {
@@ -142,8 +233,8 @@ struct Dynamics::Impl {
         fcs->SetDeCmd(-norm(a.pitch));
         fcs->SetDrCmd(-norm(a.yaw));
         fcs->SetDsCmd(norm(a.steer));
-        fcs->SetLBrake(unit(a.brake));
-        fcs->SetRBrake(unit(a.brake));
+        fcs->SetLBrake(unit(std::max(a.brake,a.pedal[0])));
+        fcs->SetRBrake(unit(std::max(a.brake,a.pedal[1])));
         fcs->SetGearCmd(unit(a.gear));
         fcs->SetGearPos(unit(a.gear));
         for(int i=0;i<3;++i)
@@ -153,10 +244,11 @@ struct Dynamics::Impl {
         for (int i=0; i<engine_count; ++i) {
             auto& command = a.engines[i];
             fcs->SetThrottleCmd(i, std::clamp(command.power, 0., 2.));
-            turbines[i]->SetStarter(command.starter);
-            turbines[i]->SetCutoff(command.cutoff);
+            exec.GetPropulsion()->GetEngine(i)->SetStarter(command.starter);
+            if(turbines[i])turbines[i]->SetCutoff(command.cutoff);
+            else prepare_rotor(i,command.power,command.cutoff);
         }
-        set_stores(a.left_store_kg, a.right_store_kg);
+        set_stores(a.left_store_kg,a.right_store_kg,a.mounts_kg);
         for (int i=0; i<3; ++i) {
             if (a.leak_kg_s[i]>0) {
                 auto* tank = exec.GetPropulsion()->GetTank(i);
@@ -171,6 +263,12 @@ struct Dynamics::Impl {
         exec.SetPropertyValue("ac/roll-bias", a.aero.roll_bias);
         exec.SetPropertyValue("ac/yaw-bias", a.aero.yaw_bias);
         exec.SetPropertyValue("ac/pitch-bias", a.aero.pitch_bias);
+        exec.SetPropertyValue("ac/lift-increment",a.aero.lift_delta);
+        exec.SetPropertyValue("ac/roll-increment",a.aero.roll_delta);
+        exec.SetPropertyValue("ac/side-increment",a.aero.side_delta);
+        exec.SetPropertyValue("ac/roll-damp",a.aero.roll_damping);
+        exec.SetPropertyValue("ac/pitch-damp",a.aero.pitch_damping);
+        exec.SetPropertyValue("ac/induced-scale",a.aero.induced_scale);
         if (!exec.Run()) throw std::runtime_error("Flight integration ended");
         read();
     }
@@ -202,9 +300,14 @@ struct Dynamics::Impl {
         s.alpha_deg = s.tas_mps < 1 ? 0 : aux->Getalpha() * degrees;
         s.beta_deg = s.tas_mps < 1 ? 0 : aux->Getbeta() * degrees;
         s.nz = aux->GetNz();
+        auto* accel=exec.GetAccelerations();
+        s.acceleration={accel->GetBodyAccel(2)*foot,-accel->GetBodyAccel(3)*foot,-accel->GetBodyAccel(1)*foot};
+        s.angular_accel={accel->GetPQRdot(2),-accel->GetPQRdot(3),-accel->GetPQRdot(1)};
         s.aero_normal_n = -exec.GetAerodynamics()->GetForces(3)*force;
         s.aero_roll_nm = exec.GetAerodynamics()->GetMoments(1)*force*foot;
         s.aero_pitch_nm = exec.GetAerodynamics()->GetMoments(2)*force*foot;
+        s.aero_yaw_nm = exec.GetAerodynamics()->GetMoments(3)*force*foot;
+        s.aero_drag_n = exec.GetAerodynamics()->GetvFw(1)*force;
         s.mass_kg = exec.GetMassBalance()->GetWeight() * pound;
         const auto& inertia = exec.GetMassBalance()->GetJ();
         for (int i=0; i<3; ++i) s.inertia_kg_m2[i]=inertia(i+1,i+1)*force*foot;
@@ -222,10 +325,38 @@ struct Dynamics::Impl {
             s.fuel_kg += s.tanks_kg[i];
         }
         for (int i=0; i<engine_count; ++i) {
-            auto e = turbines[i];
-            s.engines[i] = {e->GetN1(), e->GetN2(), e->GetEGT(), e->getOilPressure_psi(),
+            if(auto* e=turbines[i]){
+                s.engines[i] = {e->GetN1(), e->GetN2(), e->GetEGT(), e->getOilPressure_psi(),
                             e->GetThrust()*force, e->getFuelFlow_pph()*pound, e->GetNozzle(),
                             e->GetRunning(), e->GetAugmentation()};
+                continue;
+            }
+            const auto& fit=type->units[i];
+            const auto* engine=prop->GetEngine(i);
+            const auto* rotor=rotors[i];
+            auto& e=s.engines[i];
+            e.shaft_rpm=rotor->GetRPM();
+            e.prop_angle=std::remainder(e.prop_angle+e.shaft_rpm*fixed_dt*std::numbers::pi/30.*fit.sense,
+                                        2.*std::numbers::pi);
+            e.blade_deg=rotor->GetPitch();
+            e.torque_nm=rotor->GetTorque()*force*foot;
+            e.thrust_n=engine->GetThrust()*force;
+            e.fuel_kg_h=engine->getFuelFlow_pph()*pound;
+            e.running=engine->GetRunning();
+            e.n1=100.*e.shaft_rpm/fit.rpm;
+            if(auto* p=radial[i]){
+                e.n2=e.n1;
+                e.shaft_kw=p->GetPowerAvailable()*force*foot*.001;
+                e.oil_psi=p->getOilPressure_psi();
+                e.egt_c=p->GetEGT();
+                e.manifold_inhg=p->getManifoldPressure_inHg();
+                e.head_temp_c=(p->getCylinderHeadTemp_degF()-32.)/1.8;
+            } else {
+                e.n2=shaft[i]->GetN1();
+                e.shaft_kw=shaft[i]->GetPowerAvailable()*force*foot*.001;
+                e.oil_psi=shaft[i]->getOilPressure_psi();
+                e.egt_c=shaft[i]->GetITT();
+            }
         }
         if (!std::isfinite(s.altitude_m + s.tas_mps + s.pitch_deg + s.roll_deg + s.nz))
             throw std::runtime_error("Non-finite flight state");
@@ -314,6 +445,7 @@ std::optional<Start> Dynamics::trim(const std::string& model_root, const Start& 
         exec.GetFCS()->SetThrottleCmd(-1,v[1]);
         exec.GetFCS()->SetDeCmd(-v[2]);
         if (!exec.RunIC()) throw std::runtime_error("Trim evaluation failed");
+        probe.impl_->settle_rotors(v[1]);
         auto accelerations = exec.GetAccelerations();
         return {accelerations->GetUVWdot(3)*foot, accelerations->GetUVWdot(1)*foot,
                 accelerations->GetPQRdot(2)};

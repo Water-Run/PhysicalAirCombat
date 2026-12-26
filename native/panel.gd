@@ -3,9 +3,16 @@ extends Node3D
 ## Gauges are rigid needles rotating behind separate cover glass, plus one
 ## offscreen atlas for the two flight instruments and powered CRT surfaces.
 
+const DISPLAY_OPTICS=preload("res://hud.gd")
+const PROJECTION=preload("res://shaders/collimator.gdshader")
 const SCREENS = preload("res://screens.gd")
 const REGIONS = {"primary":Vector4(0,0,1,2./3.),"powerplant":Vector4(0,2./3.,.5,1./3.),
     "alerts":Vector4(.5,2./3.,.5,118./1536.)}
+var collimator:SubViewport
+var symbology:DISPLAY_OPTICS
+var luminous:MeshInstance3D
+var photometry:ShaderMaterial
+var brilliance:=1.
 var mig:=false
 var sheet:SubViewport
 var instrument:Control
@@ -44,6 +51,8 @@ func _scan(node:Node3D) -> void:
         node.layers=4
     if tag in ["throttle lever","stick pivot","rudder pedal","undercarriage lever","canopy arch"]:
         moving.append({"label":tag,"node":node,"base":node.transform})
+    if mat=="combiner" and node is MeshInstance3D:
+        _install_combiner(node)
     if mat in REGIONS and node is MeshInstance3D:
         var shader:ShaderMaterial=node.get_active_material(0)
         shader.set_shader_parameter("screen_tex",sheet.get_texture())
@@ -60,6 +69,40 @@ func _scan(node:Node3D) -> void:
             _needle(node,dial,false)
             if dial.dual:
                 _needle(node,dial,true)
+
+func _install_combiner(glass:MeshInstance3D)->void:
+    var geometry:Array=glass.get_meta("optics")
+    var bounds:=Vector2(geometry[0],geometry[1])
+    var offset:=float(geometry[2])
+    var dims:=Vector2i(1024,768) if OS.has_feature("mobile") else Vector2i(1536,1152)
+    collimator=SubViewport.new()
+    collimator.name="Symbol generator"
+    collimator.size=dims
+    collimator.disable_3d=true
+    collimator.transparent_bg=true
+    collimator.render_target_update_mode=SubViewport.UPDATE_DISABLED
+    add_child(collimator)
+    symbology=DISPLAY_OPTICS.new()
+    symbology.configure(bounds,offset,dims)
+    collimator.add_child(symbology)
+    luminous=MeshInstance3D.new()
+    luminous.name="Collimated virtual image"
+    luminous.layers=4
+    luminous.mesh=glass.mesh
+    luminous.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    luminous.visible=false
+    glass.add_child(luminous)
+    photometry=ShaderMaterial.new()
+    photometry.shader=PROJECTION
+    photometry.render_priority=10
+    photometry.set_shader_parameter("body_from_glass",global_transform.affine_inverse()*glass.global_transform)
+    photometry.set_shader_parameter("symbols",collimator.get_texture())
+    photometry.set_shader_parameter("tangent_half",bounds)
+    photometry.set_shader_parameter("axis_y",offset)
+    photometry.set_shader_parameter("texel",Vector2.ONE/Vector2(dims))
+    photometry.set_shader_parameter("eye_box",Vector2(geometry[3],geometry[4]))
+    photometry.set_shader_parameter("phosphor",Vector3(.118,1.11,.164) if mig else Vector3(.067,1.05,.303))
+    luminous.material_override=photometry
 
 func _build_needle(short:bool) -> ArrayMesh:
     var tool:=SurfaceTool.new()
@@ -118,6 +161,16 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
     return d.lo
 
 func pose(s:Dictionary,p:Dictionary) -> void:
+    if s.has("indicated"):
+        s=s.duplicate()
+        s.merge(s.indicated,true)
+    if collimator!=null:
+        var enabled:bool=s.powered and p.end==0 and brilliance>.015
+        luminous.visible=enabled
+        if enabled:
+            photometry.set_shader_parameter("intensity",brilliance*(1.716 if mig else 1.632))
+            symbology.sync(p,s)
+            collimator.render_target_update_mode=SubViewport.UPDATE_ONCE
     var step:float=clampf(s.time-clock,0.,.25)
     var sync:bool=clock<0. or s.time<clock or s.time-clock>.32
     for hand in needles:

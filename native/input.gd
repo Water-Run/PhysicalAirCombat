@@ -6,15 +6,17 @@ signal action(name:String,value:float)
 signal notice(message:String)
 
 const MODES:=["导航","对空搜索","垂直扫描","轴向截获","头盔瞄准","导引头","对地"]
-const DEFAULTS:={
-    "gear":KEY_G,"flaps":KEY_F,"airbrake":KEY_B,"parking":KEY_H,"power":KEY_Y,
-    "canopy":KEY_K,"start":KEY_HOME,"stop":KEY_END,"level":KEY_L,"assist":KEY_U,
-    "radar":KEY_R,"arm":KEY_M,"lock":KEY_ENTER,"track":KEY_TAB,"store":KEY_C,
-    "flare":KEY_Z,"chaff":KEY_X,"waypoint":KEY_N,"center":KEY_T,"home":KEY_I,
-    "pitch_down":KEY_W,"pitch_up":KEY_S,"left":KEY_A,"right":KEY_D,"yaw_l":KEY_Q,"yaw_r":KEY_E,
-    "brake":KEY_V,"trigger":KEY_SPACE,"increase":KEY_PAGEUP,"decrease":KEY_PAGEDOWN,
-}
-var bindings:=DEFAULTS.duplicate()
+const HARDWARE=preload("res://hardware.gd")
+var hotas:=HARDWARE.new()
+var axis_source:=0
+var pad_owned:=false
+var split:=0.
+var idle_left:=false
+var idle_right:=false
+var aim:=Vector2.ZERO
+var last_zoom:=-9.
+var cursor_visible:=true
+var split_active:=false
 var throttle:=0.
 var roll:=0.
 var pitch:=0.
@@ -47,21 +49,48 @@ var capture:=-1
 var pause_on_focus_loss:=true
 
 func _ready() -> void:
+    add_child(hotas)
+    hotas.open(OS.get_cmdline_user_args().has("--qa"))
+    hotas.operate.connect(button)
+    hotas.changed.connect(_device_notice)
     Input.joy_connection_changed.connect(_controller)
     var all:=Input.get_connected_joypads()
-    if not all.is_empty():device=all[0]
+    for joypad in all:
+        if _is_gamepad(joypad):
+            device=joypad
+            break
+
+func _is_gamepad(id:int)->bool:
+    var family:=HARDWARE.family(Input.get_joy_name(id))
+    if family in ["VKB","TWCS","T16","PEDALS"]:return false
+    return Input.is_joy_known(id) or "controller" in family.to_lower() or "gamepad" in family.to_lower()
+
+func _device_notice(connected:bool,name_:String)->void:
+    if not connected:
+        yaw=0.
+        split_active=false
+    notice.emit(("接入  " if connected else "断开  ")+name_)
+
+func _process(_dt:float)->void:
+    hotas.active=flight_active
+    hotas.poll()
 
 func _controller(device_id:int,connected:bool) -> void:
-    if connected and device<0:
+    if connected and device<0 and _is_gamepad(device_id):
         device=device_id
     elif not connected and device_id==device:
         var all:=Input.get_connected_joypads()
-        device=-1 if all.is_empty() else all[0]
+        device=-1
+        for key in all:
+            if _is_gamepad(key):
+                device=key
+                break
         clear_held()
     if flight_active:
         notice.emit("已接入控制器" if connected else "控制器已断开")
 
 func clear_held() -> void:
+    hotas.release()
     roll=0.
     pitch=0.
     yaw=0.
@@ -78,6 +107,14 @@ func clear_held() -> void:
 func start(s:Dictionary) -> void:
     clear_held()
     state=s
+    split=s.get("split",.0)
+    split_active=false
+    aim=Vector2.ZERO
+    axis_source=0
+    pad_owned=false
+    last_zoom=-9.
+    idle_left=false
+    idle_right=false
     throttle=clampf(s.throttle,0.,1.)
     trim=0.
     requests.clear()
@@ -86,13 +123,59 @@ func start(s:Dictionary) -> void:
     lock_request=false
 
 func order(key:String,value:float=1.) -> void:
-    if requests.size()<28:
+    if requests.size()<24:
         requests.append([key,value])
 
 func button(key:String) -> void:
     if state.is_empty():return
     var s:=state
+    if key.begins_with("mode") and key.length()==5:
+        var mode:=int(key.right(1))
+        if mode==5 and not s.id in ["MiG-29A","J-10A"]:
+            action.emit("denied",1.)
+            return
+        order("mode",mode)
+        lock_request=false
+        return
     match key:
+        "gear_up":order("gear",0.)
+        "gear_down":order("gear",1.)
+        "flaps_up":order("flaps",0.)
+        "flaps_mid":order("flaps",.5)
+        "flaps_down":order("flaps",1.)
+        "idle1","idle2":
+            if s.engines.size()==1:
+                if key=="idle1":throttle=0.
+            else:
+                if key=="idle1":idle_left=true
+                else:idle_right=true
+                if idle_left and idle_right:
+                    throttle=0.
+                    split=0.
+                    idle_left=false
+                    idle_right=false
+                else:
+                    split=1. if idle_left else -1.
+                split_active=true
+        "trim_l","trim_r":order("roll_trim",clampf(s.rollTrim+(.043 if key=="trim_r" else -.043),-1.,1.))
+        "rudder_l","rudder_r":order("yaw_trim",clampf(s.yawTrim+(.047 if key=="rudder_r" else -.047),-1.,1.))
+        "afcs_off":order("level",0.)
+        "vent_on","vent_off":order("vent",float(key=="vent_on"))
+        "radar_off":order("radar",0.)
+        "unlock":
+            lock_request=false
+            order("lock",0.)
+        "mode_prev","mode_next":
+            var next:=posmod(int(s.mode)-1+(1 if key=="mode_next" else -1),7)+1
+            if next==5 and s.id not in ["MiG-29A","J-10A"]:next=6 if key=="mode_next" else 4
+            button("mode%d"%next)
+        "camera0","camera1","camera2","camera3","camera4":action.emit("camera",int(key.right(1)))
+        "cursor":
+            cursor_visible=not cursor_visible
+            Input.mouse_mode=Input.MOUSE_MODE_VISIBLE if cursor_visible else Input.MOUSE_MODE_HIDDEN
+        "mouse_stick":
+            mouse_steer=not mouse_steer
+            mouse_stick=Vector2.ZERO
         "gear": order("gear",float(not s.gearDown))
         "flaps": order("flaps",.5 if s.flaps<.2 else 1. if s.flaps<.9 else 0.)
         "airbrake": order("airbrake",float(not s.airbrake))
@@ -101,6 +184,10 @@ func button(key:String) -> void:
         "power": order("power",float(not s.battery))
         "start":
             throttle=0.
+            split=0.
+            idle_left=false
+            idle_right=false
+            hotas.active_inputs.erase("throttle")
             order("start")
         "stop":order("start",0.)
         "engine1","engine2":
@@ -121,6 +208,9 @@ func button(key:String) -> void:
         "trim_up","trim_down","trim_reset":
             trim=clampf(trim+(.047 if key=="trim_up" else -.047),-1.,1.) if key!="trim_reset" else 0.
             order("trim",trim)
+            if key=="trim_reset":
+                order("roll_trim",0.)
+                order("yaw_trim",0.)
         "center":
             center_pending=true
             gyro_live=false
@@ -130,64 +220,31 @@ func button(key:String) -> void:
             center_pending=true
             gyro_live=false
             notice.emit("倾斜操纵已启用" if gyro else "已切换至摇杆")
-        "idle":throttle=0.
-        "dry":throttle=.84
-        "wet":throttle=1.
-        "flare","chaff","home","waypoint","jettison","eject":order(key)
+        "idle","dry","wet":
+            throttle=0. if key=="idle" else .84 if key=="dry" else 1.
+            split=0.
+            idle_left=false
+            idle_right=false
+            _take_manual_levers()
+        "flare","chaff","home","waypoint","jettison","eject","silence":order(key)
         "suppress1":order("extinguish",1.)
         "suppress2":order("extinguish",2.)
         _:action.emit(key,1.)
 
+func _take_manual_levers()->void:
+    for key in ["throttle","left_lever","right_lever"]:
+        hotas.active_inputs.erase(key)
+        hotas.normalized.erase(key)
+    split=0.
+    split_active=true
+    idle_left=false
+    idle_right=false
+
 func key_event(e:InputEventKey) -> bool:
-    if not e.pressed or e.echo or not flight_active:return false
-    var key:=e.physical_keycode if e.physical_keycode!=KEY_NONE else e.keycode
-    if e.alt_pressed or e.meta_pressed:return false
-    if e.ctrl_pressed:
-        match key:
-            KEY_E: button("eject")
-            KEY_J: button("jettison")
-            KEY_1: button("suppress1")
-            KEY_2: button("suppress2")
-            _:return false
+    if e.pressed and not e.echo and e.keycode==KEY_P and not e.ctrl_pressed and not e.alt_pressed and not e.shift_pressed:
+        action.emit("pause",1.)
         return true
-    if e.shift_pressed and key in [KEY_1,KEY_2]:
-        button("engine1" if key==KEY_1 else "engine2")
-        return true
-    if key>=KEY_1 and key<=KEY_7:
-        var mode:=key-KEY_1+1
-        order("mode",mode)
-        lock_request=false
-        return true
-    match key:
-        KEY_F1,KEY_F2,KEY_F3,KEY_F4,KEY_F5:action.emit("camera",float(key-KEY_F1))
-        KEY_F6:action.emit("cycle_target",1.)
-        KEY_F8:action.emit("capture",1.)
-        KEY_F9:action.emit("hide_ui",1.)
-        KEY_F10:action.emit("map",1.)
-        KEY_F11:action.emit("fullscreen",1.)
-        KEY_BACKSLASH:action.emit("panel",1.)
-        KEY_P,KEY_ESCAPE:action.emit("pause",1.)
-        KEY_F12:action.emit("axes",1.)
-        KEY_0:throttle=0.
-        KEY_8:throttle=.84
-        KEY_9:throttle=1.
-        KEY_BRACKETLEFT:button("trim_down")
-        KEY_BRACKETRIGHT:button("trim_up")
-        KEY_BACKSPACE:button("trim_reset")
-        KEY_MINUS:action.emit("zoom",1.)
-        KEY_EQUAL:action.emit("zoom",-1.)
-        KEY_J:
-            mouse_steer=not mouse_steer
-            mouse_stick=Vector2.ZERO
-            notice.emit("鼠标操纵已开启" if mouse_steer else "鼠标操纵已关闭")
-        _:
-            for k in bindings:
-                if key==bindings[k]:
-                    if k not in ["pitch_down","pitch_up","left","right","yaw_l","yaw_r","brake","increase","decrease","trigger"]:
-                        button(k)
-                    return true
-            return false
-    return true
+    return hotas.handle(e)
 
 func pointer(e:InputEvent) -> bool:
     if not flight_active:return false
@@ -203,7 +260,7 @@ func pointer(e:InputEvent) -> bool:
         else:return false
         return true
     if e is InputEventMouseMotion:
-        if head_drag:
+        if head_drag or down("pan_head"):
             look+=e.relative
             return true
         if mouse_steer:
@@ -258,24 +315,53 @@ func _sensor(dt:float) -> bool:
     return true
 
 func down(key:String) -> bool:
-    return Input.is_physical_key_pressed(bindings[key])
+    return hotas.down(key)
 
 func sample(dt:float) -> Dictionary:
-    var x:=float(down("right") or Input.is_key_pressed(KEY_RIGHT))-float(down("left") or Input.is_key_pressed(KEY_LEFT))
-    var y:=float(down("pitch_up") or Input.is_key_pressed(KEY_DOWN))-float(down("pitch_down") or Input.is_key_pressed(KEY_UP))
+    var x:=float(down("right"))-float(down("left"))
+    var y:=float(down("pitch_up"))-float(down("pitch_down"))
     var z:=float(down("yaw_r"))-float(down("yaw_l"))+yaw_touch
-    var thrust:=float(down("increase") or Input.is_physical_key_pressed(KEY_KP_ADD))-float(down("decrease") or Input.is_physical_key_pressed(KEY_KP_SUBTRACT))
+    var thrust:=float(down("increase"))-float(down("decrease"))
     var brake:=float(down("brake") or brake_touch)
     var trigger:=down("trigger") or trigger_touch
-    roll=move_toward(roll,x,dt*(2.41 if x!=0 else 4.44))
-    pitch=move_toward(pitch,y,dt*(1.81 if y!=0 else 3.47))
-    yaw=move_toward(yaw,clampf(z,-1,1),3.1*dt)
+    var hardware:=hotas.normalized
+    look+=Vector2(float(down("look_right"))-float(down("look_left")),
+                  float(down("look_down"))-float(down("look_up")))*dt*420.
+    if down("zoom_in") or down("zoom_out"):
+        action.emit("zoom",(float(down("zoom_out"))-float(down("zoom_in")))*dt*6.)
+    if absf(float(hardware.get("look_x",0.)))+absf(float(hardware.get("look_y",0.)))>.014:
+        look+=Vector2(hardware.get("look_x",0.),hardware.get("look_y",0.))*dt*790.
+    if hardware.has("zoom") and absf(float(hardware.zoom)-last_zoom)>.004:
+        last_zoom=hardware.zoom
+        action.emit("zoom_axis",last_zoom)
+    var cursor:=Vector2(hardware.get("cursor_x",0.),hardware.get("cursor_y",0.))
+    if cursor.length()>.014:
+        aim=(aim+cursor*dt*.719).clamp(Vector2(-1,-1),Vector2.ONE)
+        order("cursor_x",aim.x)
+        order("cursor_y",aim.y)
+    var keys_pressed:=absf(x)+absf(y)+absf(z-yaw_touch)>.004
+    if keys_pressed:pad_owned=false
+    var smoothing:bool=state.get("assist",true)
+    if smoothing:
+        var increase:=1.-exp(-dt*6.2)
+        var recover:=1.-exp(-dt*12.6)
+        roll=lerpf(roll,x,increase if x!=0. else recover)
+        pitch=lerpf(pitch,y,1.-exp(-dt*5.1) if y!=0. else recover)
+        yaw=lerpf(yaw,clampf(z,-1.,1.),1.-exp(-dt*7.2) if z!=0. else recover)
+    else:
+        roll=x
+        pitch=y
+        yaw=clampf(z,-1.,1.)
     var stick:=Vector2(roll,pitch)
     var pedals:=yaw
     if device>=0:
         var analog:=Vector2(_curve(Input.get_joy_axis(device,JOY_AXIS_LEFT_X)),
                             _curve(Input.get_joy_axis(device,JOY_AXIS_LEFT_Y)))
-        if analog.length()>.01:stick=analog
+        if analog.length()>.01:
+            stick=analog
+            pad_owned=true
+        if Input.is_joy_button_pressed(device,JOY_BUTTON_LEFT_SHOULDER) or Input.is_joy_button_pressed(device,JOY_BUTTON_RIGHT_SHOULDER):
+            pad_owned=true
         var left:=float(Input.is_joy_button_pressed(device,JOY_BUTTON_LEFT_SHOULDER))
         var right:=float(Input.is_joy_button_pressed(device,JOY_BUTTON_RIGHT_SHOULDER))
         pedals=clampf(pedals+right-left,-1.,1.)
@@ -285,12 +371,43 @@ func sample(dt:float) -> Dictionary:
         brake=maxf(brake,Input.get_joy_axis(device,JOY_AXIS_TRIGGER_LEFT))
         look+=Vector2(_curve(Input.get_joy_axis(device,JOY_AXIS_RIGHT_X)),
                       _curve(Input.get_joy_axis(device,JOY_AXIS_RIGHT_Y)))*dt*680.
+    if hardware.has("roll") and absf(x)<.001:stick.x=hardware.roll
+    if hardware.has("pitch") and absf(y)<.001:stick.y=hardware.pitch
+    if hardware.has("yaw") and absf(z)<.001:pedals=hardware.yaw
+    if hardware.has("brake"):brake=maxf(brake,hardware.brake)
+    if absf(thrust)>.0001:_take_manual_levers()
+    if hardware.has("throttle"):
+        throttle=hardware.throttle
+        split=0.
+        split_active=true
+        idle_left=false
+        idle_right=false
+    elif hardware.has("left_lever") or hardware.has("right_lever"):
+        var left:=float(hardware.get("left_lever",throttle*(1.-maxf(split,.0))))
+        var right:=float(hardware.get("right_lever",throttle*(1.-maxf(-split,.0))))
+        throttle=maxf(left,right)
+        split=(right-left)/maxf(.0001,throttle)
+        split_active=true
     if mouse_steer and mouse_stick.length()>.01:stick=mouse_stick
     if touching:stick=touch_stick
     if vertical_flip:stick.y=-stick.y
     throttle=clampf(throttle+thrust*.37*dt,0.,1.)
     var axes:={"throttle":throttle,"yaw":pedals,"brake":brake,"trigger":trigger,"center":center_pending}
-    if gyro and not touching and _sensor(dt):
+    axes["runup"]=down("runup")
+    axes["cannon"]=down("cannon")
+    axes["brake_left"]=hardware.get("brake_left",0.)
+    axes["brake_right"]=hardware.get("brake_right",0.)
+    if split_active:axes["split"]=split
+    var stick_detected:bool=hardware.has("pitch") or hardware.has("roll") or hardware.has("yaw")
+    var inertial:bool=gyro and not touching and not stick_detected and _sensor(dt)
+    if touching or absf(yaw_touch)>.01:axis_source=4
+    elif inertial:axis_source=5
+    elif stick_detected and (not keys_pressed or Vector2(hardware.get("roll",0.),hardware.get("pitch",0.)).length()>.025):axis_source=2
+    elif pad_owned:axis_source=3
+    elif mouse_steer:axis_source=1
+    elif keys_pressed or not mobile:axis_source=0
+    axes["source"]=axis_source
+    if inertial:
         axes["pose"]=[sense.x,-sense.y if vertical_flip else sense.y]
         if absf(stick.x)>.01:axes["roll"]=stick.x
         if absf(stick.y)>.01:axes["pitch"]=stick.y

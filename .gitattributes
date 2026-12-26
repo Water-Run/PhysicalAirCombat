@@ -12,6 +12,8 @@
 *.blocks binary
 *.sfc binary
 *.walls binary
+*.roads binary
+*.grid binary
 *.rgba binary
 *.rg binary
 *.bin binary

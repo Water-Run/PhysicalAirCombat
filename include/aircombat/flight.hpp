@@ -4,6 +4,8 @@
 #include <aircombat/aircraft.hpp>
 #include <aircombat/airfields.hpp>
 #include <aircombat/motion.hpp>
+#include <aircombat/breakup.hpp>
+#include <aircombat/instruments.hpp>
 #include <functional>
 #include <optional>
 
@@ -12,7 +14,7 @@ namespace aircombat {
 enum class Scenario { free, cold, runway, approach, formation, intercept, range, damage, duel };
 enum class Weather { clear, scattered, overcast, squall };
 enum class Control { pilot, computer, remote };
-enum class End { flying, wreck, water, ejected, outside, invalid };
+enum class End { flying, wreck, water, ejected, outside, invalid, shattered };
 enum class Intent { automatic, join, follow, patrol, observe, evade, return_home, land };
 enum class Weapon { none, gun, aim9l, aim9m, r60, r73, aim7, r27, pod, practice };
 enum class Rack { loaded, opening, departing, empty, damaged };
@@ -27,6 +29,7 @@ struct Mission {
     std::string opponent="MiG-29A", wingman="F-5E";
     unsigned seed=20;
     bool assist=true;
+    double breakup_kj_kg=2.65;
 };
 
 struct FlightEvent {
@@ -56,9 +59,10 @@ struct Contact {
 
 struct Avionics {
     Mode mode=Mode::navigation;
-    bool radar=false, lock_request=false, locked=false, armed=false, trigger=false;
+    bool radar=false, lock_request=false, locked=false, armed=false, trigger=false, cannon=false;
     int selected=-1, track=-1, gun_rounds=300, flares=24, chaff=30, rack=0;
     double scan=0, quality=0, seek_time=0, heat_signal=0, release_wait=0, gun_heat=0;
+    double cursor_x=0,cursor_y=0;
     double seeker_azimuth=0, seeker_elevation=0, sight_azimuth=0,sight_elevation=0;
     double last_shot=-100, last_flare=-100, cooling=0;
     Seeker seeker=Seeker::safe;
@@ -70,6 +74,7 @@ struct Avionics {
     void cycle_track();
     void set_loadout(const Mission&, const Airframe&);
     std::array<double,2> weight() const;
+    std::array<double,4> suspended() const;
     void power_down();
 };
 
@@ -80,10 +85,14 @@ struct WeatherSample {
 WeatherSample wind_at(const Mission&,Geo,double now);
 double visibility(const Mission&,Geo source,Geo dest);
 
+enum class InputSource { keyboard,mouse,stick,gamepad,touch,inertial,agent };
 struct InputFrame {
+    InputSource source=InputSource::keyboard;
     TouchControls touch;
     std::optional<MotionSample> pose;
     double brakes=0;
+    double brake_left=0, brake_right=0, lever_split=0.;
+    bool differential_levers=false, cannon=false, runup=false;
     bool center=false,trigger=false;
 };
 
@@ -116,12 +125,16 @@ struct AircraftSlot {
     Commands commands;
     InputFrame input;
     FlightState flight;
+    Equipment equipment;
     Avionics avionics;
     TaskState task;
     End end=End::flying;
     double canopy=0,canopy_target=0,life=0,ground_time=0,impact_time=0,previous_sink=0;
     double sweep=0;
     double contact_energy=0;
+    double crush_joules=0.,worst_patch=0.;
+    Vec impact_site{},impact_normal{},entry_velocity{};
+    int impact_part=-1;
     int last_scrape=-100, last_collision=-100;
     bool water_contact=false;
     bool wheels=false;
@@ -134,8 +147,13 @@ struct AircraftSlot {
     Vec velocity() const {return {flight.east_mps,flight.climb_mps,-flight.north_mps};}
     Frame frame() const {return {flight.heading_deg,flight.pitch_deg,flight.roll_deg};}
     bool alive() const {return end==End::flying;}
+    bool keyboard_help() const {
+        return commands.assist && control!=Control::computer &&
+               (input.source==InputSource::keyboard || input.source==InputSource::mouse);
+    }
     void steer(const Mission& mission,Terrain& atlas);
     void enter_wreck(End why);
+    void absorb(int part,Vec point,Vec local_normal,double joules);
     void advance_free_body(Terrain&,const Mission&);
     void command(std::string_view key,double value);
 };
@@ -150,6 +168,7 @@ struct Debris {
     double mass=78,rest_time=0;
     unsigned serial=0;
     Vec source_center{};
+    double crush=0.;
 };
 
 struct Effector {
@@ -191,6 +210,7 @@ public:
     std::vector<std::unique_ptr<AircraftSlot>> slots;
     std::vector<FlightEvent> history;
     std::vector<Debris> debris;
+    std::vector<FragmentSet> wreckage;
     std::vector<Effector> objects;
     std::vector<Decoy> decoys;
     Geo practice{};
@@ -211,6 +231,8 @@ private:
     void advance_actor(AircraftSlot&);
     void examine_ground(AircraftSlot&, const FlightState& before);
     void update_debris();
+    void scatter(AircraftSlot&);
+    void update_wreckage();
     void separate(AircraftSlot&);
     void sense(AircraftSlot&);
     void decide(AircraftSlot&);

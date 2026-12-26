@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <aircombat/math.hpp>
 #include <array>
 #include <memory>
 #include <optional>
@@ -7,10 +8,43 @@
 #include <string_view>
 
 namespace aircombat {
-struct Vec;
 
 inline constexpr double fixed_dt = 1.0 / 120.0;
 inline constexpr int max_engines = 10;
+
+enum class PropulsionType { jet,piston,turboprop };
+enum class Role { fighter,attack,liner,transport,recon,bomber };
+struct EngineFit {
+    std::string_view id;
+    PropulsionType type=PropulsionType::jet;
+    Vec point;    // right, up, aft
+    bool augmented=false;
+    double rated_kw=0, rpm=0, diameter=0;
+    int blades=0;
+    double ratio=1.;
+    int sense=1;
+};
+
+// Material coordinates are shared with the asset compiler. Each rib goes
+// from the leading edge to the trailing edge, with positive z pointing aft.
+struct Rib {
+    double span, leading, trailing, height, depth;
+    double chord() const {return trailing-leading;}
+    Vec point(int side,double u,double v=0.) const {
+        return {(side?1.:-1.)*span,height+v*depth*.5,leading+u*chord()};
+    }
+};
+
+struct Planform {
+    int count=0, division=0;
+    double hinge=.72, flap_angle=35., mean_chord=2., induced=.1;
+    std::array<Rib,10> ribs{};
+    struct Point {double alpha,cl;};
+    int samples=0;
+    std::array<Point,32> polar{};
+    Rib at(double x) const;
+    double lift(double alpha) const;
+};
 
 struct Airframe {
     std::string_view id;
@@ -21,6 +55,14 @@ struct Airframe {
     double gear_height_m, nose_x_m, main_x_m, main_y_m;
     double dry_mass;
     std::array<double,3> inertia;
+    std::array<Vec,4> stations{};
+    std::array<EngineFit,max_engines> units{};
+    Role role=Role::fighter;
+    Vec eye{};
+    double reference_speed=210, roll_power=.081,sweep_range=0;
+    bool twin_fin=false,canard=false,player=false;
+    Planform plan{};
+    bool shafts() const {return units[0].type!=PropulsionType::jet;}
 };
 
 const Airframe& airframe(std::string_view id);
@@ -33,6 +75,7 @@ struct Start {
     double wind_north_mps = 0, wind_east_mps = 0;
     double fuel = .75, store_kg = 0, starting_power = .485, elevator_bias = 0;
     bool airborne = true, hot = true;
+    std::array<double,4> mounts_kg{};
 };
 
 struct EngineCommand {
@@ -44,6 +87,10 @@ struct EngineCommand {
 struct AeroCondition {
     double lift = 1, roll = 1, tail = 1, fin = 1;
     double drag = 0, roll_bias = 0, pitch_bias = 0, yaw_bias = 0;
+    // Increments are evaluated in coefficient space before JSBSim applies
+    // dynamic pressure and the aircraft's reference lengths and area.
+    double lift_delta=0,roll_delta=0,side_delta=0;
+    double roll_damping=1,pitch_damping=1,induced_scale=1;
 };
 
 struct Actuators {
@@ -51,9 +98,11 @@ struct Actuators {
     // Normalized surface authority. Positive commands roll right, pitch up,
     // yaw right. The JSBSim sign convention is applied in one place only.
     double roll = 0, pitch = 0, yaw = 0, steer = 0, brake = 0;
+    std::array<double,2> pedal{};
     double gear = 0, flaps = 0, speed_brake = 0;
     AeroCondition aero;
     double left_store_kg = 0, right_store_kg = 0;
+    std::array<double,4> mounts_kg{};
     std::array<double, 3> leak_kg_s{};
     std::array<bool,3> strut_connected{true,true,true};
     double gust_north = 0, gust_east = 0, gust_up = 0; // gust relative to steady wind, m/s
@@ -63,6 +112,8 @@ struct EngineState {
     double n1 = 0, n2 = 0, egt_c = 0, oil_psi = 0;
     double thrust_n = 0, fuel_kg_h = 0, nozzle = 0;
     bool running = false, afterburner = false;
+    double shaft_rpm=0,blade_deg=0,torque_nm=0,prop_angle=0;
+    double manifold_inhg=0,head_temp_c=0,shaft_kw=0;
 };
 
 struct Wheel {
@@ -76,9 +127,11 @@ struct FlightState {
     double north_mps = 0, east_mps = 0, climb_mps = 0;
     double roll_deg = 0, pitch_deg = 0, heading_deg = 0;
     double p_rad_s = 0, q_rad_s = 0, r_rad_s = 0;
+    Vec acceleration{},angular_accel{};
     double cas_mps = 0, tas_mps = 0, mach = 0, qbar_pa = 0;
     double alpha_deg = 0, beta_deg = 0, nz = 0;
     double aero_normal_n = 0, aero_roll_nm = 0, aero_pitch_nm = 0;
+    double aero_drag_n = 0, aero_yaw_nm = 0;
     double fuel_kg = 0, mass_kg = 0;
     std::array<double,3> inertia_kg_m2{};
     std::array<EngineState, max_engines> engines{};

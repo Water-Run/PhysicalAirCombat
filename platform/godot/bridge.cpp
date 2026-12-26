@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/interface.h>
+#include <aircombat/peripherals.hpp>
 #include <aircombat/acoustics.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
 #include <godot_cpp/classes/audio_stream.hpp>
@@ -22,6 +23,7 @@ protected:
     static void _bind_methods() {
         ClassDB::bind_method(D_METHOD("open","data_root"), &FlightRuntime::open);
         ClassDB::bind_method(D_METHOD("exchange","payload"), &FlightRuntime::exchange);
+        ClassDB::bind_method(D_METHOD("fragments","slot"),&FlightRuntime::fragments);
         ClassDB::bind_method(D_METHOD("close"), &FlightRuntime::close);
     }
 public:
@@ -33,11 +35,54 @@ public:
     String exchange(const String& message) {
         return String::utf8(ac_request(session,message.utf8().get_data()));
     }
+    PackedFloat32Array fragments(int slot) const {
+        PackedFloat32Array instances;
+        const auto count=ac_fragments(session,slot,nullptr,0);
+        if(count>0 && instances.resize(count*16)==OK)
+            ac_fragments(session,slot,instances.ptrw(),count);
+        return instances;
+    }
     void close() {
         if (session) ac_close(session);
         session=nullptr;
     }
     ~FlightRuntime() override {close();}
+};
+
+class FlightDevices final : public RefCounted {
+    GDCLASS(FlightDevices, RefCounted)
+    std::unique_ptr<aircombat::Peripherals> hardware;
+protected:
+    static void _bind_methods() {
+        ClassDB::bind_method(D_METHOD("open","window_handle"),&FlightDevices::open);
+        ClassDB::bind_method(D_METHOD("refresh"),&FlightDevices::refresh);
+        ClassDB::bind_method(D_METHOD("snapshot"),&FlightDevices::snapshot);
+    }
+public:
+    void open(int64_t handle){hardware=std::make_unique<aircombat::Peripherals>(std::uintptr_t(handle));}
+    void refresh(){if(hardware)hardware->refresh();}
+    Array snapshot(){
+        Array result;
+        if(!hardware)return result;
+        for(const auto& s:hardware->sample()){
+            Dictionary device;
+            device["name"]=String::utf8(s.name.c_str());
+            device["key"]=String::utf8(s.key.c_str());
+            device["ready"]=s.ready;
+            device["mask"]=s.axes_mask;
+            PackedFloat32Array axes;
+            for(auto a:s.axes)axes.push_back(a);
+            device["axes"]=axes;
+            PackedInt32Array pressed;
+            if(s.ready){
+                for(int i=0;i<128;++i)if(s.buttons[i])pressed.push_back(i+1);
+                for(int j=0;j<4;++j)if(s.hats[j]>=0)pressed.push_back(129+j*8+s.hats[j]);
+            }
+            device["pressed"]=pressed;
+            result.push_back(device);
+        }
+        return result;
+    }
 };
 
 class FlightAtlas final : public RefCounted {
@@ -177,6 +222,7 @@ static void initialize(ModuleInitializationLevel level) {
     if(level==MODULE_INITIALIZATION_LEVEL_SCENE){
         GDREGISTER_CLASS(FlightRuntime);
         GDREGISTER_CLASS(FlightAtlas);
+        GDREGISTER_CLASS(FlightDevices);
         GDREGISTER_CLASS(FlightPlayback);
         GDREGISTER_CLASS(FlightSound);
     }
