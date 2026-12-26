@@ -7,9 +7,9 @@
     <description>Independent simulation estimates for mobile flight training</description>
   </fileheader>
   <metrics>
-    <wingarea unit="FT2">186.000372</wingarea>
+    <wingarea unit="FT2">186.2156502</wingarea>
     <wingspan unit="FT">26.67322835</wingspan>
-    <chord unit="FT">7.677165354</chord>
+    <chord unit="FT">8.05675853</chord>
     <wing_incidence unit="DEG">0</wing_incidence>
     <location name="AERORP" unit="IN">
       <x>0</x>
@@ -28,10 +28,10 @@
     </location>
   </metrics>
   <mass_balance>
-    <ixx unit="SLUG*FT2">5022.798237</ixx>
-    <iyy unit="SLUG*FT2">26109.70008</iyy>
-    <izz unit="SLUG*FT2">29318.09543</izz>
-    <emptywt unit="LBS">9854.66312</emptywt>
+    <ixx unit="SLUG*FT2">2679.563288</ixx>
+    <iyy unit="SLUG*FT2">38390.84743</iyy>
+    <izz unit="SLUG*FT2">40071.01401</izz>
+    <emptywt unit="LBS">10526.41163</emptywt>
     <location name="CG" unit="IN">
       <x>0</x>
       <y>0</y>
@@ -64,8 +64,8 @@
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">5540.886481</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">757.9453551</damping_coeff>
+      <spring_coeff unit="LBS/FT">5822.271166</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">796.4363467</damping_coeff>
       <max_steer unit="DEG">31</max_steer>
       <brake_group>NONE</brake_group>
       <retractable>1</retractable>
@@ -79,8 +79,8 @@
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">15228.72574</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">2083.157988</damping_coeff>
+      <spring_coeff unit="LBS/FT">16002.09119</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">2188.947695</damping_coeff>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>LEFT</brake_group>
       <retractable>1</retractable>
@@ -94,8 +94,8 @@
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">15228.72574</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">2083.157988</damping_coeff>
+      <spring_coeff unit="LBS/FT">16002.09119</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">2188.947695</damping_coeff>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>RIGHT</brake_group>
       <retractable>1</retractable>

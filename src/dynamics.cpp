@@ -177,6 +177,8 @@ struct Dynamics::Impl {
         s.beta_deg = s.tas_mps < 1 ? 0 : aux->Getbeta() * degrees;
         s.nz = aux->GetNz();
         s.mass_kg = exec.GetMassBalance()->GetWeight() * pound;
+        const auto& inertia = exec.GetMassBalance()->GetJ();
+        for (int i=0; i<3; ++i) s.inertia_kg_m2[i]=inertia(i+1,i+1)*force*foot;
         s.wow = gear->GetWOW();
         s.fuel_kg = 0;
         for (int i=0; i<3; ++i) {

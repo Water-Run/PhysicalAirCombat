@@ -10,9 +10,13 @@ AirCombat 编译了 [FlightGear 2024.1 的 JSBSim 源码](https://gitlab.com/fli
 
 | 数据 | 使用依据与边界 |
 | --- | --- |
-| F-5E | 参考 [Hickory Aviation Museum 的机型资料](https://www.hickoryaviationmuseum.org/aircraft/northrop-f-5-tiger-ii/)、[瑞士空军机型资料](https://www.vtg.admin.ch/dam/de/sd-web/0AJyLROoJgBb/84_003_d_e_PatrouilleSuisse2013_web.pdf#page=18)及[公开手册的外形与系统概述](https://usaf-sig.org/index.php/references/downloads/4-technical-orders/38-type-specific/52-f-5-tiger-ii-northrop?download=111%3At-o-1f-5e-1-flight-manual-for-the-f-5e-f#page=16)。使用翼展约 8.13 米、参考面积 17.28 平方米、两台 J85 系列发动机的构型。 |
+| F-5E | 外形、几何和基准载荷按 [NASA-TM-SX-3556，表 I、II 和图 1](https://ntrs.nasa.gov/citations/19980227417)校准，翼展 8.13 米，参考面积 17.30 平方米，平均气动弦长 2.4557 米。动力和外形另参考 [Hickory Aviation Museum](https://www.hickoryaviationmuseum.org/aircraft/northrop-f-5-tiger-ii/)、[瑞士空军资料](https://www.vtg.admin.ch/dam/de/sd-web/0AJyLROoJgBb/84_003_d_e_PatrouilleSuisse2013_web.pdf#page=18)及[公开的机型概述](https://usaf-sig.org/index.php/references/downloads/4-technical-orders/38-type-specific/52-f-5-tiger-ii-northrop?download=111%3At-o-1f-5e-1-flight-manual-for-the-f-5e-f#page=16)。 |
 | MiG-29A | 参考 [Aerospaceweb 的基础几何与配置表](https://aerospaceweb.org/aircraft/fighter/mig29/)及[9-12A 的外形数据](https://www.wardrawings.be/Modern/Site/Air/Poland/Fighters/MiG-29/MiG-29_9-12A.htm)。采用约 11.36 米翼展、38 平方米参考面积与双 RD-33。将 81.4 kN 作为单台加力推力设计值。 |
-| 估算部分 | 空重按带飞行员和设备的模拟构型估算。惯量、载荷限制、舵效、失速曲线、阻尼、发动机随高度与马赫数变化的推力表、油耗、重心、轮胎、液压与启动时序都属于游戏模型。尚未获得两机完整风洞或试飞数据，不能用来预测真机性能、代替训练或指导操作。 |
+| 估算部分 | 除下述校准点外，空重、惯量、载荷限制、舵效、失速曲线、阻尼、随高度与马赫数变化的推力表、油耗、重心、轮胎、液压与启动时序都属于游戏模型。尚未获得两机完整风洞或试飞数据，不能用来预测真机性能、代替训练或指导操作。 |
+
+### F-5E 载荷标定
+
+取 NASA 表 II 的飞机全尺寸基准工况 1，无外挂、55% 内油、机炮弹药用尽。用已知载荷扣除模型油箱贡献，反算空机惯量，再通过 JSBSim 的质量平衡模块读回。三轴参考值分别为 4,610、52,063、55,317 kg·m²。求解器加载油箱后分别为 4,609.36、52,062.6、55,315.9 kg·m²。相对差均小于 0.1%。该数据用于拟合，无法独立验证其他挂载或失速行为。
 
 ## 计算路径
 

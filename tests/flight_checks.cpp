@@ -97,7 +97,7 @@ void cruise(Start start) {
     std::cout<<"trim angle="<<start.pitch_deg<<" throttle="<<start.starting_power<<" elevator="<<start.elevator_bias<<'\n';
     Rig r(start);
     require(std::abs(r.s.pitch_deg-start.pitch_deg)<.1,"initial pitch");
-    require(std::abs(r.s.mass_kg-(start.aircraft=="F-5E"?6000:13565))<10,"airframe mass");
+    require(std::abs(r.s.mass_kg-(start.aircraft=="F-5E"?6304.7:13565))<1,"airframe mass");
     double peak=0;
     for (int i=0;i<120*90;++i) {
         r.tick();
@@ -119,6 +119,15 @@ void cruise(Start start) {
 }
 
 void trim_envelope(Start start){
+    if (start.aircraft=="F-5E") {
+        start.fuel=.55;
+        Rig r(start);
+        const auto& j=r.s.inertia_kg_m2;
+        std::cout<<"F-5E clean 55% mass="<<r.s.mass_kg<<" inertia="<<j[0]<<","<<j[1]<<","<<j[2]<<'\n';
+        require(std::abs(r.s.mass_kg*9.80665-57821)<60 && std::abs(j[0]-4610)<24 &&
+                std::abs(j[1]-52063)<260 && std::abs(j[2]-55317)<277,
+                "NASA TM SX-3556 table II clean loading");
+    }
     for (const double height : {800., 3800., 6000.}) {
         for (const double fuel : {.3,.95}) {
             start.altitude_m=height;

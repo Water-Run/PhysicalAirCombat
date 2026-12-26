@@ -72,6 +72,7 @@ struct FlightState {
     double cas_mps = 0, tas_mps = 0, mach = 0, qbar_pa = 0;
     double alpha_deg = 0, beta_deg = 0, nz = 0;
     double fuel_kg = 0, mass_kg = 0;
+    std::array<double,3> inertia_kg_m2{};
     std::array<EngineState, 2> engines{};
     std::array<Wheel, 3> wheels{}; // nose, left, right
     std::array<double, 3> tanks_kg{};
