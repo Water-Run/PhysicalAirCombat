@@ -160,7 +160,7 @@ def check(key):
     require(all(set(row["matrices"]) == ids for row in poses), f"{key}: disappearing actuator")
     for i in ids:
         require(int(i) < len(nodes) and (nodes[int(i)].get("binding") or nodes[int(i)]["name"]), f"{key} unknown actuator {i}")
-    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C"):
+    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C","J-12"):
         legs = json.loads((ROOT/"data/gear"/(key+".json")).read_text("utf8"))["legs"]
         axle_check(key, legs, nodes, poses)
 
@@ -217,7 +217,7 @@ def check(key):
         # The first overhead bin previously protruded through the roof.
         require(np.max(abs(deck[(deck[:,2]<-13.) & (deck[:,1]>1.),0])) < .97,"forward stowage outside fuselage")
 
-    if key not in ("F-5A","J-7G","B737-800","MiG-29A","F-15C"):
+    if key not in ("F-5A","J-7G","B737-800","MiG-29A","F-15C","J-12"):
         return len(poses)
     v,t,meta=build_posed_scene(doc,frames,clean["matrices"])
     select=np.array([kind!="interior" and not nodes[i]["props"].get("inside_part") for i,_,kind,_ in meta])
@@ -231,6 +231,13 @@ def check(key):
         hits=scene.run(o,d,query="INTERSECT")
         return [meta[index[h]][0] if h>=0 else -1 for h in hits]
 
+    if key=="J-12":
+        rays=np.arange(80)*np.pi/40
+        for z,y,direction,groups in [(-5.98,.032,1,("intake duct",)),(5.28,.062,-1,("jet pipe",))]:
+            samples=[[r*np.cos(t),y+r*np.sin(t),z] for r in np.linspace(.14,.228,11) for t in rays]
+            hits=cast(samples,[0,0,direction])
+            require(all(i>=0 and any(group in names[i] for group in groups) for i in hits),
+                    f"J-12 axial view obstruction at {z}")
     if key=="F-15C":
         for side in [-1,1]:
             # Keep both aft openings clear of sponsons and tail bearings.
@@ -279,7 +286,7 @@ def check(key):
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("models",nargs="*",default=["F-20","MiG-29A","F-5A","J-7G","F-15C","B737-800"])
+    cli.add_argument("models",nargs="*",default=["F-20","MiG-29A","F-5A","J-7G","F-15C","J-12","B737-800"])
     failures=[]
     for key in cli.parse_args().models:
         try:

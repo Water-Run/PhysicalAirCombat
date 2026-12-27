@@ -26,6 +26,7 @@ type Context = CanvasRenderingContext2D;
 type Sheet = "body"|"wing"|"fin"|"tail"|"intake"|"shoulder";
 export type Livery="strait"|"tiger"|"aluminum";
 const swatches={
+  nanchang: ["#c8cbd0","#c6c9cd","#d4d7d8","#dadcdd","#a92924","#27313b"],
   eagle: ["#8595a9","#75889e","#98a9bd","#aebacc","#344e68","#223549"],
   fulcrum: ["#93a5a7","#657a80","#aebdbe","#c7d0cc","#b32420","#273437"],
   shark: ["#8b9296","#888f93","#8d9394","#a7acac","#4b545a","#222b2e"],
@@ -50,6 +51,22 @@ function mark(c:Context,x:number,y:number,size:number,ink:string,transparent=fal
   c.fillStyle=c.strokeStyle;
   c.beginPath(); c.moveTo(0,-25);c.lineTo(23,16);c.lineTo(0,7);
   c.lineTo(-23,16);c.closePath();c.fill(); c.restore();
+}
+
+function starBar(c:Context,x:number,y:number,r:number){
+  c.save();c.translate(x,y);
+  c.fillStyle="#cc9434";c.fillRect(-1.88*r,-.236*r,3.76*r,.472*r);
+  c.fillStyle="#a5221d";c.fillRect(-1.83*r,-.195*r,3.66*r,.39*r);
+  for(const [f,ink] of [[1,"#ded7c4"],[.92,"#dcb142"],[.81,"#ac201d"]] as const){
+    c.fillStyle=ink;c.beginPath();
+    for(let j=0;j<10;j++){
+      const a=-Math.PI*.5+j*Math.PI*.2,rad=f*r*(j%2?.412:1.);
+      const u=rad*Math.cos(a),v=rad*Math.sin(a);
+      if(j)c.lineTo(u,v);else c.moveTo(u,v);
+    }
+    c.closePath();c.fill();
+  }
+  c.restore();
 }
 
 function wear(c:Context,random:()=>number) {
@@ -251,7 +268,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       // The right side is mirrored in longitudinal UV space.
       if(s===1) {c.translate(w,0);c.scale(-1,1);}
       const x=(f:number)=> w*(s===1?1-f:f);
-      c.save(); c.translate(x(mig?.23:shark?.206:.228),shark?72:0);c.scale(.75,1);
+      c.save(); c.translate(x(id==="J-12"?.107:mig?.23:shark?.206:.228),shark?72:0);c.scale(.75,1);
       if(marks?.liner){
         c.restore();
         const L=marks.liner;
@@ -288,6 +305,12 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
         c.restore();
         continue;
       }
+      if(id==="J-12"){
+        lettering(c,"01",0,0,174,palette[4]);
+        c.restore();starBar(c,x(.772),0,117);
+        for(const f of [.388,.46,.524])service(c,x(f),36,95,76);
+        c.restore();continue;
+      }
       if(mig) mark(c,0,0,81,palette[5]);
       else if (shark) lettering(c,"F-20  Tigershark",0,0,47,"#f4f7f7","#3e4449");
       else if(id==="F-5A")lettering(c,"A  15",0,0,87,"#142632","#e7e8e6");
@@ -312,6 +335,9 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       c.save(); c.translate(w*.897,h*(s<0?.25:.75));c.scale(-s*1.04,s*1.185);
       lettering(c,"| 82-0062",0,0,31,palette[5]);c.restore();
     }
+  } else if(type==="fin"&&id==="J-12"){
+    seam(c,0,h*.351,w*.79,h*.47,true);
+    c.fillStyle="#595c61";c.fillRect(.974*w,0,.026*w,h);
   } else if(type==="fin"&&id==="F-15C"){
     c.fillStyle=palette[5];c.fillRect(.959*w,0,.041*w,h);
     c.fillStyle="#a2b8c7";c.fillRect(.954*w,0,.005*w,h);
@@ -344,9 +370,13 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
   } else if(type==="wing" || type==="tail") {
     c.fillStyle=palette[0];c.fillRect(w*.966,0,w*.034,h);
     c.fillStyle=palette[5];c.fillRect(w*.957,0,.002*w,h);
-    if(type==="wing"){
+    if(type==="wing"&&id==="J-12"){
+      c.save();c.translate(w*.743,h*(.5+1.48/5.2));c.scale(1.,3.596/5.2);
+      starBar(c,0,0,82);c.restore();
+    }else if(type==="wing"){
       c.save();c.translate(w*.665,h*(mig?.624:.689));c.scale(side,mig?.943:.717);
-      if(!shark)mark(c,0,0,146,palette[5]);c.restore();
+      if(!shark)mark(c,0,0,146,palette[5]);
+      c.restore();
       c.strokeStyle="#38484eb8";c.lineWidth=3;c.strokeRect(.22*w,.308*h,.254*w,.42*h);
       for(let k=0;k<5;++k) {
         const u=.4+k*.132;
@@ -446,13 +476,13 @@ export class Paints<I extends ExteriorId=AircraftId> {
     this.tail=surfacePaint("tail",p,id,1,marks);
     this.fins=[-1,1].map(s=>surfacePaint("fin",p,id,s,marks));
     this.wings=[-1,1].map(s=>surfacePaint("wing",p,id,s,marks));
-    if(id==="F-5A"||id==="F-15C")for(const sheet of [this.body,this.intake,...this.wings,...this.fins,this.tail]){
+    if(id==="F-5A"||id==="F-15C"||id==="J-12")for(const sheet of [this.body,this.intake,...this.wings,...this.fins,this.tail]){
       sheet.roughness=.414;sheet.metalness=.469;
     }
     this.plain=color(p[0]);
     this.stripe=color(p[4]);
     this.belly=color(p[3]);
-    this.covers=(id==="F-20"||id==="F-5A"||id==="F-15C")?
+    this.covers=(id==="J-12"||id==="F-20"||id==="F-5A"||id==="F-15C")?
       [true,false].map(nose=>gearCover(p[3],nose,id==="F-5A")):[this.belly,this.belly];
     this.radome=color(mig ? "#5d5e64" : id==="F-20"?"#a1a6aa":id==="F-15C"?"#667888":"#30393f",.516,.24);
   }

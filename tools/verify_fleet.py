@@ -33,7 +33,7 @@ def run(cmd, env=None):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("models", nargs="*", default=["MiG-29A", "F-20", "F-5A", "J-7G", "F-15C", "B737-800"])
+    p.add_argument("models", nargs="*", default=["MiG-29A", "F-20", "F-5A", "J-7G", "F-15C", "J-12", "B737-800"])
     p.add_argument("--rays", type=int, default=96)
     p.add_argument("--skip-build", action="store_true", help="skip bake/skin/godot compile")
     p.add_argument("--allow-audit-warn", action="store_true")

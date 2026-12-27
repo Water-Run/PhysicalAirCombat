@@ -831,7 +831,8 @@ func _eagle()->void:
     app.selection.scenario=4
     app.selection.weather=0
     app.selection.hour=11.25
-    app.selection.wingman="J-12" if "J-12" in app.models else "F-5A"
+    if not ensure("J-12" in app.models and "J-12" not in app.home.aircraft_options,"missing AI-only companion"):return
+    app.selection.wingman="J-12"
     app.selection.opponent="J-7G"
     app.home.redraw_page()
     await grab("eagle-plan",14)

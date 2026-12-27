@@ -29,7 +29,7 @@ def routes():
     for preset in range(7):
         yield f"trial-{preset}", [f"--trial-qa={preset}", "--step-qa"]
     yield "dry", ["--trial-qa=1", "--step-qa", "--dry-trial"]
-    for model in ("MiG-29A", "F-5A", "B737-800", "F-15C"):
+    for model in ("MiG-29A", "F-5A", "B737-800", "F-15C", "J-12"):
         yield model, ["--trial-qa=4", f"--trial-model={model}", "--step-qa"]
     for preset, seed in ((0, 20), (1, 20), (2, 20), (3, 20), (4, 3), (4, 4), (5, 8727)):
         yield f"sky-{preset}-{seed}", [f"--weather-qa={preset},{seed}"]
@@ -40,9 +40,9 @@ def validate(name, log):
     if error:
         raise RuntimeError(log[error.start():error.start()+450])
     if name=="eagle":
-        if not re.search(r"^EAGLE COMPLETE .+ errors 0$", log, re.MULTILINE):
+        if not re.search(r"^EAGLE COMPLETE J-12 rpm .+ errors 0$", log, re.MULTILINE):
             raise RuntimeError("twin engine or mixed flight check failed")
-        return {"flight": "F-15C"}
+        return {"flight": "F-15C", "wingman": "J-12"}
     if name.startswith("exhibits"):
         done = re.search(r"^EXHIBIT COMPLETE (\d+) errors 0$", log, re.MULTILINE)
         if not done or int(done[1]) < 14:
@@ -83,7 +83,7 @@ def validate(name, log):
         gone = next((e for e in events if e[0]=="separation" and e[2]==contact[2]), None)
         if gone and gone[1] <= contact[1]:
             raise RuntimeError("contact instantly removed the entire assembly")
-    if name in {"trial-4","B737-800"} and not re.search(r"TRIAL opened [1-9]",log):
+    if name in {"trial-4","B737-800","J-12","F-15C","F-5A","MiG-29A"} and not re.search(r"TRIAL opened [1-9]",log):
         raise RuntimeError("contact produced no surface response")
     return {"frames": int(done[2]), "events": events}
 

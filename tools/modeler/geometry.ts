@@ -198,7 +198,7 @@ export function loft(p:T.Object3D,m:Paint,rows:Station[],steps=36,
 // local height (or lateral coordinate on the fin), max full thickness].
 export type Rib=[number,number,number,number,number];
 export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
-                     opts:{vertical?:boolean,chordUV?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number}={}) {
+                     opts:{vertical?:boolean,depthUV?:number,chordUV?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number}={}) {
   const {vertical=false,pivot=[0,0,0],front=0,rear=1,uvScale=1}=opts;
   const steps=[0,.012,.035,.092,.18,.3,.47,.68,.82,.95,1].map(x=>lerp(front,rear,x));
   if(!vertical && uvScale>3.5) {
@@ -240,6 +240,7 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
           const zspan=opts.uvSpan??3.54;
           uv.push(span/uvScale,.5-sign*(z-mid)/zspan);
         }
+        else if(opts.depthUV)uv.push(span/uvScale,.5-z/opts.depthUV);
         else if(uvScale>4. && !opts.chordUV) uv.push(span/uvScale, .5-z/6);
         else uv.push(span/uvScale,u);
         const n=pos.length/3-1,a=n-2*cols;

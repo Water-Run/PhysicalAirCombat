@@ -58,8 +58,8 @@ var wreck:MultiMeshInstance3D
 static func label(idx:int,model:String)->String:
     if idx==-1:return "整机概览"
     if idx>=CREW:return "飞行员" if idx==CREW else "机组成员 %d"%(idx-CREW+1)
-    if model in ["F-20","F-5A","J-7G"] and idx==11:return "垂尾"
-    if model in ["F-20","J-7G"] and idx==7:return "发动机"
+    if model in ["F-20","F-5A","J-7G","J-12"] and idx==11:return "垂尾"
+    if model in ["F-20","J-7G","J-12"] and idx==7:return "发动机"
     if idx>=24:return "挂点 %02d"%(idx-23)
     if idx>=16:return "发动机 %d"%(idx-13)
     return PARTS[idx] if idx>=0 and idx<PARTS.size() else "组件 %d"%idx
@@ -141,7 +141,7 @@ static func group_data(data:Dictionary,rows:Array)->Dictionary:
         parts[i].merge(row,true)
     if rows.is_empty():
         for i in 16:
-            if (data.own.motors.size()==1 and i==8) or (data.own.id in ["F-20","F-5A","J-7G"] and i==12):continue
+            if (data.own.motors.size()==1 and i==8) or (data.own.id in ["F-20","F-5A","J-7G","J-12"] and i==12):continue
             if not parts.has(i):parts[i]={"id":i}
     if int(data.own.end)==6:
         for idx in parts:parts[idx].merge({"destroyed":true,"detached":true,"health":0.,"mount":0.,"mass":0.},true)

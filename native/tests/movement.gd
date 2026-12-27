@@ -100,6 +100,10 @@ func _details(prefix:String)->void:
         await shot(prefix+"-rear-throats",Vector3(.001,-.53,8.638),Vector3(0.,-.53,4.7))
         await shot(prefix+"-rear-saddles",Vector3(-.24,.483,9.06),Vector3(0.,-.064,4.5))
         await shot(prefix+"-rear-hinge",Vector3(-2.45,.86,6.77),Vector3(-1.28,-.16,4.6))
+    if model=="J-12":
+        await shot(prefix+"-inlet",Vector3(-.647,.161,-7.632),Vector3(.0,.067,-5.461))
+        await shot(prefix+"-wells",Vector3(.14,-3.93,.159),Vector3(.0,-.104,.558))
+        await shot(prefix+"-assembly",Vector3(-.85,.541,6.52),Vector3(.0,.059,4.237))
     if model=="F-15C":
         await shot(prefix+"-profile",Vector3(-35.,.45,-1.27),Vector3(0.,.45,-1.27))
         await shot(prefix+"-airbox",Vector3(-2.36,-.51,-9.21),Vector3(-1.02,.116,-4.45))
@@ -138,7 +142,7 @@ func _details(prefix:String)->void:
 func run()->void:
     stage.choose_backdrop(2)
     var models:=OS.get_cmdline_user_args()
-    if models.is_empty():models=PackedStringArray(["F-20","MiG-29A","F-5A","J-7G","B737-800","F-15C"])
+    if models.is_empty():models=PackedStringArray(["F-20","MiG-29A","F-5A","J-7G","B737-800","F-15C","J-12"])
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
     for id in models:
         model=id
@@ -209,7 +213,7 @@ func run()->void:
             var f:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"start","config":{"aircraft":model,"scenario":0,"weather":0,"assist":false,"assistLevel":0}})))
             if not f.get("ok",false):
                 # Liners are AI-only airframes, so the sim refuses a player start by design.
-                check(model in ["F-5A","B737-800"] or String(f.get("error",""))=="AI-only seat","cannot fly test case")
+                check(model in ["F-5A","B737-800","J-12"] or String(f.get("error",""))=="AI-only seat","cannot fly test case")
                 break
             for k in 20:
                 f=JSON.parse_string(sim.exchange(JSON.stringify({"op":"frame","steps":10,"axes":{"pitch":sign_*.85,"roll":.21,"yaw":.46,"throttle":.88}})))

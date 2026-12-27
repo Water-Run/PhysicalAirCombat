@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
+import nanLegs from "../../data/gear/J-12.json";
 import eagleLegs from "../../data/gear/F-15C.json";
 import sharkLegs from "../../data/gear/F-20.json";
 import freedomLegs from "../../data/gear/F-5A.json";
@@ -71,7 +72,8 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
                             pos:V, height:number, skinY?:(wx:number,wz:number)=>number):Animate {
   const side=[0,-1,1][index], nose=index===0;
   const f20=p.id==="F-20",eagle=p.id==="F-15C";
-  const link=(mig?fulcrumLegs:eagle?eagleLegs:f20?sharkLegs:freedomLegs).legs[index];
+  const nan=p.id==="J-12";
+  const link=(mig?fulcrumLegs:nan?nanLegs:eagle?eagleLegs:f20?sharkLegs:freedomLegs).legs[index];
   const r=link.wheel.radius,t=link.wheel.width;
   const pivot:V=[link.pivot[0]+(mig?side*t*.64:0),link.pivot[1],link.pivot[2]];
   const main=group(parent,"gear swing",pivot);
@@ -79,7 +81,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const slider=group(main,"oleo",[cx,-l,cz]);
   slider.userData.extension=l;
   const discSet=group(slider,"wheel");
-  const fat = nose?.056:.072;
+  const fat=nan?(nose?.041:.052):nose?.056:.072;
   rod(main,p.strut,[0,0,0],[cx*.86,-l*.53,cz],fat*1.19,fat,16);
   rod(main,p.strut,[cx*.86,-l*.53,cz],[cx,-l*.74,cz],fat,fat*1.05,16);
   rod(main,p.darkMetal,[cx,-l*.708,cz],[cx,-l*.774,cz],fat*1.15);
@@ -135,7 +137,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   rod(main,p.strut,[cx*.93,-l*.55,cz],[cx*.38,-l*.31,cz+brace(.28)],fat*.49);
   rod(main,p.steel,[cx*.38,-l*.31,cz+brace(.28)],[0,0,cz+brace(.255)],fat*.42);
   rod(main,p.strut,[0,0,cz+brace(.255)],[cx*.2,-l*.196,cz+brace(.226)],fat*.56);
-  const pin=mig||nose?.14:.074;
+  const pin=nan?.051:mig||nose?.14:.074;
   rod(main,p.darkMetal,[-pin,0,-.015],[pin,0,-.015],fat*.83);
   for (const f of [.18,.36,.54]) {
     const x=cx*1.62*f;
@@ -172,7 +174,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   // the torque-link fairing into the actual wing/duct surface at the lip.
   function envelope(wx:number,wz:number):number{
     const skin=skinY?skinY(wx,wz):hy;
-    if(nose||mig||eagle)return skin;
+    if(nose||mig||eagle||nan)return skin;
     const x=Math.abs(wx),z=Math.abs(wz-hz);
     const middle=f20?.738:.669,depth=f20?-.539:-.476;
     const rim=Math.hypot(x-middle,z);
@@ -181,7 +183,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const cover=Math.min(skin,depth+.082*smooth((x-middle-.32)/.422)+.018*z);
     return skin+(cover-skin)*Math.max(tyre,link);
   }
-  if(!nose&&!mig&&!eagle){
+  if(!nose&&!mig&&!eagle&&!nan){
     // The wing and intake openings have different rim heights. Build
     // a fixed return around the centre keel and both end frames.
     const u=f20?.326:.269;
@@ -248,7 +250,7 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
     rod(collar,p.steel,[0,0,.069],[0,0,.085],r*.961,r,72,true);
     rod(collar,p.darkMetal,[0,0,.085],[0,0,depth*.202],r,r*.988,72,true);
     for(const z of [.088,.144])ring(collar,p.heat,[0,0,z],r*.993,.0055,72);
-  }else if(p.id==="J-7G"){
+  }else if(p.id==="J-7G"||p.id==="J-12"){
     rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.205],r,r*.985,64,true);
     ring(base,p.steel,[0,0,.115],r,.007,64);
     rod(base,p.heat,[0,0,.115],[0,0,.135],r*.985,r*.957,64,true);

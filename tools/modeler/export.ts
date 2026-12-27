@@ -5,6 +5,7 @@ import {mkdirSync,writeFileSync,existsSync,readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
 import {component,storeCount} from "./stores";
 import {Freedom} from "./freedom";
+import {Nanchang} from "./nanchang";
 import {Chengdu} from "./chengdu";
 import {Eagle} from "./eagle";
 import {Boeing} from "./boeing";
@@ -136,6 +137,12 @@ if(!entries.length||entries.includes("F-5A")){
   const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
   plane.pose(pose);
   bake("F-5A",plane.root,plane.parts,plane.eye);
+}
+if(!entries.length||entries.includes("J-12")){
+  const plane=new Nanchang();
+  const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
+  plane.pose(pose);
+  bake("J-12",plane.root,plane.parts,plane.eye);
 }
 if(!entries.length||entries.includes("F-15C")){
   const plane=new Eagle();

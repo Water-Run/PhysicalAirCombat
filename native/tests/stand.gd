@@ -90,7 +90,7 @@ func shoot() -> void:
     for id in models:
         var model:=id.trim_suffix(".pit")
         var interior:=id.ends_with(".pit")
-        var pilot:=model not in ["F-5E","F-5A"]
+        var pilot:=model not in ["F-5E","F-5A","J-12","B737-800"]
         var rig:=RIG.new()
         stage.add_child(rig)
         rig.open(model,interior)
@@ -103,11 +103,11 @@ func shoot() -> void:
                 rig.position=-rig.eye
                 rig.asset.visible=false
             rig.pose(sample.own,sample.state.time,sample.state)
-        elif model=="F-5A":
+        elif model in ["F-5A","J-12","B737-800"]:
             var cfg:={"op":"stand","config":{"aircraft":model,"scenario":0,"loadout":0},"steps":1}
             var aircraft:Dictionary=JSON.parse_string(simulator.exchange(JSON.stringify(cfg)))
-            if not aircraft.get("ok",false) or int(aircraft.own.mounts[2][0])!=10:
-                push_error("Missing early wingtip loadout")
+            if not aircraft.get("ok",false) or (model=="F-5A" and int(aircraft.own.mounts[2][0])!=10):
+                push_error("Cannot pose static aircraft "+model)
                 quit(2)
                 return
             rig.pose(aircraft.own,0.,aircraft.state)

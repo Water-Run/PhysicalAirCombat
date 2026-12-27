@@ -66,3 +66,17 @@ F-20 的 8.53 米为含翼尖挂载的公开构型宽度，空载几何按 NASA 
 | ![F-15C 试飞](media/eagle-flight.webp) | ![两个独立转速表](media/eagle-left-off.webp) |
 
 `--qa --offline --eagle-qa` 经过选机、挂载和三机编队。关掉左发后核对两台发动机的运行开关与两个仪表指针。再检查回放关车前后的状态。用 `native/tests/optics.gd` 检查设计眼点周围的投影。冷舱启动和离地另见 `world_checks`。试验不能证明实机性能或完整操作能力。
+
+## 南昌歼-12 改进原型
+
+[南京航空航天馆的资料](https://njhkhtg.nuaa.edu.cn/2023/0805/c18250a316764/page.htm)与[展机照片](https://commons.wikimedia.org/wiki/File:Nanchang_J-12.jpg)用作比例和外形参考。另对照[早期机体照片](https://vintageaviationnews.com/warbird-articles/today-in-aviation-history-first-flight-of-the-namc-j-12.html)区分进气口、翼尖和尾段外形。原图均未用于制作贴图。游戏以不含前伸空速管的机身长 10.66 米、翼展 7.192 米拟合。保留圆形进气唇、上置空速管、单发尾管、低置后掠翼和独立平尾。编号、涂饰、管内构件、舱门运动和飞行参数是估算。该机用于 AI 席位和损伤沙盒。
+
+| 进气口与空速管 | 后机身与喷管 |
+| --- | --- |
+| ![进气口](media/nanchang-inlet.webp) | ![喷管](media/nanchang-aft.webp) |
+| ![俯视](media/nanchang-top.webp) | ![主轮舱](media/nanchang-gear.webp) |
+| ![混编中的歼十二](media/nanchang-flight.webp) | ![近距事件后的局部破口](media/nanchang-report.webp) |
+
+运行 `native/tests/movement.gd` 后用 `tools/model_guard.py`、`tools/clearance.py` 和 `tools/shell_audit.py` 检查 184 个姿态，含 31 组活动几何。收轮外露、非预期内构外露和门缝三项检查均为零。背面检查有 50 个候选像素，活动件有 27 组相交候选，包含转轴与舱门等接触面，仍需逐组检查。不能据此认定模型完全没有穿插。
+
+`--qa --offline --eagle-qa` 核对歼-12 只在 AI 列表可选并切到僚机观察。另用 360 Hz 沙盒分别跑机翼触地和近距冲击。一次左外翼试验记录约 4.83 kJ、921 平方厘米新增破口，承载比例仍超过 99%。受影响的区域、开口面积和承载比例要分开核对。
