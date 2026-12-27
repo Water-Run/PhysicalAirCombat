@@ -55,7 +55,8 @@ class Contract(unittest.TestCase):
 
     def test_clock_and_log(self):
         self.sim.start(aircraft="F-20",environmentRate=0,pilotTolerance=0)
-        a=self.sim.frame(120,archive=True)
+        a=self.sim.frame(360,archive=True)
+        self.assertEqual(a["hz"],360)
         self.assertEqual(a["state"]["time"],1)
         self.assertEqual(a["state"]["environmentTime"],0)
         self.assertEqual(a["state"]["crew"][0]["tolerance"],0)
@@ -116,7 +117,7 @@ class Contract(unittest.TestCase):
                 start=self.sim.request("start",config=cfg)
                 self.assertAlmostEqual(start["state"]["agl"],cfg["testHeight"],delta=.5)
                 events=[]
-                for _ in range(28 if mode==1 else 7):
+                for _ in range(84 if mode==1 else 21):
                     frame=self.sim.request("frame",steps=9)
                     events.extend(e["key"] for e in frame["events"])
                 self.assertIn(["","impact","direct","proximity","proximity","inert_contact"][mode],events)
@@ -126,6 +127,35 @@ class Contract(unittest.TestCase):
                     self.assertNotIn("proximity",events)
         for bad in (dict(testHeight=-1),dict(testSpeed=40,testSink=50),dict(players=2),dict(testDirection=4)):
             with self.assertRaises(Rejected):self.sim.request("start",config=dict(sandbox=1,**bad))
+
+    def test_surface_receipt(self):
+        for model in ("J-7G", "B737-800"):
+            with self.subTest(model=model):
+                cfg=dict(aircraft=model,weather=0,scenario=0,loadout=3,sandbox=3,assist=False,
+                         physicsHz=360,testHeight=1250,testSpeed=179,testOffset=-.5,
+                         testVertical=.3,testRelative=265,testDirection=0)
+                start=self.sim.request("start",config=cfg)
+                self.assertFalse(any(p.get("openedM2",0)>0 for p in start["own"]["damage"]))
+                for _ in range(90):
+                    frame=self.sim.request("frame",steps=1)
+                    receipt=next((e for e in frame["events"] if e["key"]=="proximity"),None)
+                    if receipt:break
+                self.assertIsNotNone(receipt)
+                self.assertGreater(receipt["workJ"],0)
+                losses=[e for e in frame["events"] if e["key"]=="shedding"]
+                self.assertTrue(losses)
+                self.assertTrue(all(e["timeMs"]>=receipt["timeMs"] for e in losses))
+                self.assertTrue(any(p.get("openedM2",0)>0 for p in frame["own"]["damage"]))
+                self.assertGreater(frame["state"]["integrity"],.95)
+
+    def test_ai_subjects(self):
+        for model in ("B737-800","F-5A"):
+            with self.subTest(model=model):
+                with self.assertRaises(Rejected):
+                    self.sim.start(aircraft=model)
+                result=self.sim.start(aircraft=model,sandbox=1,testHeight=80,testSpeed=110,loadout=3)
+                self.assertEqual(result["own"]["id"],model)
+                self.assertEqual(self.sim.frame(5)["tick"],5)
 
     def test_reject(self):
         self.sim.start()
@@ -141,7 +171,7 @@ class Contract(unittest.TestCase):
         self.assertFalse(a["peers"])
         self.assertEqual(len(self.sim.request("observe",director=True)["peers"]),1)
         self.sim.request("input",slot=1,axes={"roll":.25})
-        self.sim.request("advance",steps=70)
+        self.sim.request("advance",steps=round(a["hz"]*70/120))
         self.assertGreater(self.sim.request("observe",slot=1)["state"]["roll"],5.)
         self.assertLess(abs(self.sim.request("observe",slot=0)["state"]["roll"]),1.)
 

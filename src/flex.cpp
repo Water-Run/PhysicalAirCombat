@@ -35,6 +35,7 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
     // Single-cell closed box. Integrate GJ (d mode/dx)^2 on the same
     // material stations as the lifting surface. Stock fraction, box
     // dimensions and Poisson ratio are estimates, not manufacturer data.
+    for(int j=0;j<max_stations;++j)arms_[j]=std::abs(a.stations[j].x);
     const auto alloy=section_material(a,RootL);
     const double shear=alloy.young/(2.*(1.+.33));
     const double inner=a.plan.ribs[0].span;
@@ -75,7 +76,12 @@ void ElasticAirframe::step(const FlightState& s,const Actuators& a,
         const double lift=(common+sign*differential)*intact;
         // Different spanwise moment arms for lift, distributed structure and
         // removable stores. On the ground lift disappears and the wing sags.
-        const double moment=.5*span_*(.424*lift-.344*inertia-.661*storeLoad);
+        double carried=0.,first=0.;
+        for(int j=i;j<max_stations;j+=2){
+            carried+=a.mounts_kg[j];first+=a.mounts_kg[j]*arms_[j];
+        }
+        const double store_arm=carried>0.?first/carried:.3305*span_;
+        const double moment=.5*span_*(.424*lift-.344*inertia)-store_arm*storeLoad;
         const double stiffness=std::max(.165,intact*intact);
         const double target=std::clamp(moment/(.212*span_*bending_*stiffness),-.054*span_,.079*span_);
         const double mass_factor=std::sqrt(wing_mass_/(wing_mass_+suspended*.84));
@@ -90,6 +96,7 @@ void ElasticAirframe::step(const FlightState& s,const Actuators& a,
         sample.twist_rad=spar.torsion.advance(std::clamp(torque,-.057,.057),hz*2.41,.137);
         sample.load_n=lift-inertia-storeLoad;
         sample.root_moment_nm=moment;
+        sample.torsion_nm=a.aero.twist_torque_nm[i];
     }
     const double tail_eq=std::clamp(-s.aero_pitch_nm*3.45e-7 - a.pitch*q*2.e-7,-.054,.054);
     state_.tail_m=stabilizer_.advance(tail_eq,frequency_*1.6,.148);

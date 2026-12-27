@@ -46,6 +46,8 @@ void scenario_grid(Terrain& terrain) {
         w.advance(240);
         require(p.alive() && p.flight.agl_m>0,"bad spawn");
         if(kind==7){
+            std::cout<<"damage exercise "<<model<<" bank "<<p.flight.roll_deg
+                     <<" support "<<p.structure.section_health(RootR)<<'\n';
             require(std::abs(p.flight.roll_deg)>1. && std::abs(p.flight.roll_deg)<45. &&
                     p.structure.part(RootR).integrity()<.996,"damaged-flight exercise initial condition");
         }else require(std::abs(p.flight.roll_deg)<5,"spontaneous roll");
@@ -220,8 +222,17 @@ void impact(Terrain& t){
     w.advance(120);
     require(relative(before,w.debris.front().pos).distance()>50 && std::abs(w.at(0).flight.roll_deg)>1.,
             "moving debris and aerodynamic feedback");
+    // The F-20's tail also carries the engine cradle. The first shock
+    // can leave a connected remnant despite ejecting the engine. Check
+    // that partial failure first, then continue loading the same mounts.
     w.fault(0,Tail,2.);
     w.advance(24);
+    const auto after=w.at(0).structure.section_health(Tail);
+    require(after<.65 && w.at(1).alive(),"tail overload did no local work");
+    if(after>0.){
+        w.fault(0,Tail,2.);
+        w.advance(24);
+    }
     require(!w.at(0).alive() && w.at(1).alive(),"kill isolation");
     require(w.at(0).structure.part(Tail).detached && w.at(0).structure.part(MotorL).detached,
             "rear nozzle remained attached after loss of the cradle");

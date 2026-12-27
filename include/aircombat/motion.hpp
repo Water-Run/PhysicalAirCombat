@@ -38,7 +38,8 @@ struct Patch {
 
 // Ground interaction evaluated at a point on the deformed skin. Drag and
 // buoyancy over water use submerged depth rather than an invisible runway.
-Patch strike_floor(Motion&,const Floor&,Vec local,double area,double depth,double h);
+Patch strike_floor(Motion&,const Floor&,Vec local,double area,double depth,double h,
+                   double crush_pa=0.);
 void airflow(Motion&,Vec local,Vec projected,Vec wind,double rho,double h);
 
 struct Shape {

@@ -332,14 +332,17 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double loss=1.-.5*(lo.skin+hi.skin);
             // Adjacent holes vent pressure on the surviving chord.
             double pressure_area=1.,centre_shift=0.;
-            if(wing.pierced && wing.area_loss[k]>0.){
+            if(wing.pierced){
                 double sum=0.,moment=0.,reference_sum=0.,reference_moment=0.;
                 for(int i=k*5;i<(k+1)*5;i++)for(int j=0;j<depth_cells;j++){
                     const double x=(j+.5)/depth_cells;
                     const double weight=std::sqrt((1.-x)/x);
                     reference_sum+=weight;reference_moment+=x*weight;
                     if(wing.hole(i,j))continue;
-                    double seal=1.;
+                    // Partial buckling degrades pressure recovery on the
+                    // loaded strip before a through-hole forms.
+                    const double dent=wing.damage[i*depth_cells+j];
+                    double seal=1.-.47*dent*dent;
                     if(j>0 && wing.hole(i,j-1))seal*=.55;
                     if(j+1<depth_cells && wing.hole(i,j+1))seal*=.55;
                     if(i>0 && wing.hole(i-1,j))seal*=.68;
@@ -348,6 +351,23 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
                 }
                 pressure_area=sum/reference_sum;
                 if(sum>0.)centre_shift=(moment/sum-reference_moment/reference_sum)*chord;
+            }
+            // A perforated sheet vents pressure before the web has failed.
+            // Intersect each disk with the strip so that a cut straddling a
+            // rib is counted once. Through-cells have already been removed.
+            for(const auto& cut:openings_[(outboard?WingL:RootL)+side]){
+                const double x=std::abs(cut.center.x),r=cut.radius;
+                const double lo_x=span_at(plan,k)-x,hi_x=span_at(plan,k+1)-x;
+                if(lo_x>=r || hi_x<=-r)continue;
+                const auto station=plan.at(x);
+                const int row=std::clamp(int(index_at(plan,x)*5),0,span_cells-1);
+                const int col=std::clamp(int(depth_cells*(cut.center.z-station.leading)/station.chord()),0,depth_cells-1);
+                if(wing.hole(row,col))continue;
+                auto segment=[r](double t){
+                    const double u=std::clamp(t/r,-1.,1.);
+                    return r*r*(u*std::sqrt(1.-u*u)+std::asin(u));
+                };
+                pressure_area=std::max(0.,pressure_area-(segment(hi_x)-segment(lo_x))/strip.area);
             }
             const double surviving=part.detached?0.:std::clamp(1.-1.12*loss,0.,1.)*
                 std::sqrt((1.-wing.area_loss[k])*pressure_area);
@@ -491,11 +511,16 @@ void Structure::prune_span(int side){
         const int start=panel*span_cells/2,end=start+span_cells/2;
         const double x0=span_at(plan,panel*split);
         const double dx=(span_at(plan,(panel+1)*split)-x0)/(end-start);
-        double volume=0.,missing=0.;Vec mid{},lo{1.e9,1.e9,1.e9},hi=-lo;
+        double volume=0.;
+        for(int i=start;i<end;++i){
+            const auto r=plan.at(x0+(i-start+.5)*dx);
+            volume+=r.depth*r.chord()*dx;
+        }
+        const double density=.634*(p.mass+removed_[part])/volume;
+        double missing=0.;
         for(int i=start;i<end;i++){
             const auto r=plan.at(x0+(i-start+.5)*dx);
             const double size=r.depth*r.chord()*dx/depth_cells;
-            volume+=size*depth_cells;
             for(int j=0;j<depth_cells;++j){
                 const int index=i*depth_cells+j;
                 if(reachable[index]||w.damage[index]>=1.f)continue;
@@ -505,17 +530,14 @@ void Structure::prune_span(int side){
                 if(j<2)w.leading_loss[section]=saturate(w.leading_loss[section]+.1);
                 if(j>=9)w.trailing_loss[section]=saturate(w.trailing_loss[section]+1./15.);
                 const Vec at=material_point(part,r.point(side,(j+.5)/depth_cells));
-                missing+=size;mid+=at*size;
-                lo={std::min(lo.x,at.x),std::min(lo.y,at.y),std::min(lo.z,at.z)};
-                hi={std::max(hi.x,at.x),std::max(hi.y,at.y),std::max(hi.z,at.z)};
+                const double mass=density*size;
+                missing+=mass;
+                skin_loss_.push_back({part,at,{.5*dx,.5*r.depth,.5*r.chord()/depth_cells},mass,0.});
             }
         }
         if(missing>.000001){
-            const double kg=std::min(.96*p.mass,.634*(p.mass+removed_[part])*missing/volume);
-            removed_[part]+=kg;
-            remass(part,p.mass-kg);
-            const Vec half=(hi-lo)*.5+Vec{.5*dx,.04,.04};
-            skin_loss_.push_back({part,mid/missing,half,kg,0.});
+            removed_[part]+=missing;
+            remass(part,p.mass-missing);
         }
     }
     for(auto& c:links_)if(!c.broken && (c.part==RootL+side || c.part==WingL+side)){
@@ -549,7 +571,10 @@ void Structure::prune_span(int side){
 
 void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,int interval,int panel){
     if(!(work>=0.) || !std::isfinite(work))throw std::invalid_argument("Invalid contact work");
-    if(part>=0 && part<part_count && work>12. && point.finite()){
+    if(part<0 || part>=part_count || !point.finite() || !impulse.finite() ||
+       radius<=0. || !std::isfinite(radius))throw std::invalid_argument("Invalid crush");
+    if(!parts_[part].active || parts_[part].detached)return;
+    if(work>12.){
         auto& item=parts_[part];
         if(work>item.local_work){
             item.breach=point;item.local_work=work;item.breached=true;
@@ -557,12 +582,14 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
         }
         damage_equipment(part,point,radius,work);
     }
-    if(part<RootL || part>WingR || work<12. || parts_.at(part).detached){
-        if(part<0 || part>=part_count || !point.finite() || !impulse.finite() ||
-           radius<=0. || !std::isfinite(radius))throw std::invalid_argument("Invalid crush");
-        const double spent=work<12. || parts_[part].detached?0.:crush_solid(part,point,radius,work);
+    // A single plastic-work budget pays for both the sheet and the
+    // supporting section. Open skin cannot be torn off a second time.
+    const double bulk=.8*work-shear_skin(part,point,impulse,radius,.32*work);
+    if(part<RootL || part>WingR || work<12.){
+        const double spent=work<12.?0.:crush_solid(part,point,radius,bulk);
+        transfer_work(part,point,impulse,bulk-spent);
         connectivity();
-        transmit(part,point,impulse*std::sqrt(saturate(1.-spent/std::max(.01,work))),radius);
+        transmit(part,point,impulse,radius,.20*work);
         return;
     }
     auto& module=parts_[part];
@@ -575,10 +602,13 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
     const double cut=std::clamp(radius,.08,1.32*depth);
     const double r2=cut*cut;
     const double initial_mass=module.mass+removed_[part];
+    constexpr int across=span_cells/2;
+    // Use exactly the same material mass in both the erosion and the
+    // disconnected-patch pass, including changes of taper at a rib.
     double volume=0.;
-    for(int j=u0;j<u1;++j){
-        const auto center=plan.at((span_at(plan,j)+span_at(plan,j+1))*.5);
-        volume+=(span_at(plan,j+1)-span_at(plan,j))*center.depth*center.chord();
+    for(int i=0;i<across;++i){
+        const auto rib=plan.at(span_at(plan,u0)+span*(i+.5)/across);
+        volume+=rib.chord()*rib.depth*span/across;
     }
     struct Cell {
         Vec center,half;
@@ -588,7 +618,6 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
     std::array<Cell,patch_count/2> candidates{};
     int count=0;
     double total=0.;
-    constexpr int across=span_cells/2;
     for(int i=0;i<across;++i){
         const int row=i+u0*5;
         const double x=span_at(plan,u0)+span*(i+.5)/across;
@@ -618,40 +647,35 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
             total+=weight*match;
         }
     }
-    if(total<1.e-8){transmit(part,point,impulse,radius);return;}
+    if(total<1.e-8){transmit(part,point,impulse,radius,.2*work);return;}
     double removed=0.,spent=0.;
-    Vec centroid{},extent{};
-    double minimum=1.e10,maximum=-1.e10;
-    for(int k=0;k<count;++k){
-        const auto& c=candidates[k];
-        const double power=work*.626*c.weight/total;
-        if(power<.005*c.required)continue;
-        const int address=c.i*depth_cells+c.j;
-        auto& damage=wing.damage[address];
-        const double before=damage;
-        damage=float(saturate(before+power/c.required));
-        spent+=c.required*(damage-before);
-        ++wing.revision;
-        wing.pierced=true;
-        if(damage<1.f)continue;
-        const int segment=c.i/5;
-        wing.area_loss[segment]=saturate(wing.area_loss[segment]+1./(5*depth_cells));
-        if(c.j>=9)wing.trailing_loss[segment]=saturate(wing.trailing_loss[segment]+1./15.);
-        if(c.j<2)wing.leading_loss[segment]=saturate(wing.leading_loss[segment]+.1);
-        removed+=c.mass;centroid+=c.center*c.mass;
-        extent+=c.half*c.mass;
-        minimum=std::min(minimum,c.center.x-c.half.x);
-        maximum=std::max(maximum,c.center.x+c.half.x);
+    for(int pass=0;pass<count && total>1.e-9;++pass){
+        const double share=(bulk-spent)/total;
+        bool filled=false;
+        for(int k=0;k<count;++k){
+            auto& c=candidates[k];
+            if(c.weight<=0.)continue;
+            auto& damage=wing.damage[c.i*depth_cells+c.j];
+            const double power=std::min(share*c.weight,c.required*(1.-damage));
+            if(power<=.000001)continue;
+            damage=float(saturate(double(damage)+power/c.required));
+            spent+=power;
+            ++wing.revision;
+            wing.pierced=true;
+            if(damage<1.f)continue;
+            filled=true;total-=c.weight;c.weight=0.;
+            const int segment=c.i/5;
+            wing.area_loss[segment]=saturate(wing.area_loss[segment]+1./(5*depth_cells));
+            if(c.j>=9)wing.trailing_loss[segment]=saturate(wing.trailing_loss[segment]+1./15.);
+            if(c.j<2)wing.leading_loss[segment]=saturate(wing.leading_loss[segment]+.1);
+            removed+=c.mass;
+            skin_loss_.push_back({part,c.center,c.half,c.mass,power});
+        }
+        if(!filled || spent>=bulk-.001)break;
     }
     if(removed>.0001){
-        centroid=centroid/removed;
-        extent=extent/removed;
-        extent.x=std::max(extent.x,.5*(maximum-minimum));
-        extent.z=std::max(extent.z,removed*depth*span/(4.*extent.x*initial_mass));
-        removed=std::min(removed,module.mass*.91);
         removed_[part]+=removed;
         remass(part,module.mass-removed);
-        skin_loss_.push_back({part,centroid,extent,removed,std::min(work,spent)});
         for(auto& c:links_){
             if(c.broken || c.part!=part)continue;
             const auto u=nodes_[c.a].base,v=nodes_[c.b].base;
@@ -661,14 +685,31 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
             const int column=std::clamp(int(depth_cells*(pos.z-rib.leading)/rib.chord()),0,depth_cells-1);
             const double harm=wing.damage[row*depth_cells+column];
             if(harm<.01)continue;
-            c.fatigue=saturate(c.fatigue+harm*.18);
+            // Repeatedly passing an old hole cannot do more work.
+            c.fatigue=std::max(c.fatigue,harm*.18);
             if(harm>.99 && (wing.area_loss[row/5]>.64 || (u-v).length()<span*.24))fracture(c);
         }
         prune_span(side);
     }
     // The beam network receives the remaining differential impulse. Energy
     // already expended crushing a panel is not spent again by the lattice.
-    const double transmitted=std::sqrt(saturate(1.-spent/std::max(.01,work)));
-    transmit(part,point,impulse*transmitted,radius);
+    module.plastic_loss=0.;
+    for(int i=u0*5;i<u1*5;++i)for(int j=0;j<depth_cells;j++){
+        const double harm=wing.damage[i*depth_cells+j];
+        if(harm<1.)module.plastic_loss+=harm*.634/(across*depth_cells);
+    }
+    transfer_work(part,point,impulse,bulk-spent);
+    // The plate is thin. Only the momentum of the participating
+    // material and the impulse its surviving web can transmit act on
+    // the spar. Load carried by torn-off cells leaves with them.
+    const double volume_fraction=std::min(1.,std::numbers::pi*r2*plan.at(std::abs(point.x)).depth/volume);
+    const double engaged=std::max(0.,volume_fraction*initial_mass-removed);
+    const double web=plan.at(std::abs(point.x)).depth;
+    const auto alloy=section_material(spec_,part);
+    const double skin_area=initial_mass/(alloy.density*span);
+    const double impulse_capacity=alloy.yield*skin_area*web/std::max(web,span)*fixed_dt*module.integrity();
+    const double elastic_budget=std::min(.20*work,.5*impulse_capacity*impulse_capacity/std::max(.1,initial_mass)+
+                            .5*engaged*std::pow(alloy.yield/std::sqrt(alloy.density*alloy.young),2.));
+    transmit(part,point,impulse,radius,elastic_budget);
 }
 } // namespace aircombat

@@ -3,6 +3,7 @@
 #include <aircombat/motion.hpp>
 
 namespace aircombat {
+class Scenery;
 
 // The free material coordinates remain relative to origin (metres).
 // Only presentation converts them into 32-bit instance matrices.
@@ -36,7 +37,7 @@ struct FragmentSet {
     Vec momentum() const;
     Vec angular_momentum() const;
     double energy() const;
-    void advance(Terrain&,Vec wind);
+    void advance(Terrain&,Vec wind,Scenery* world=nullptr);
     void write(float* buffer,Vec translation,int count) const;
 };
 

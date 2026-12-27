@@ -90,7 +90,7 @@ Mission parse_mission(const json& j) {
     m.reliability=optional_index(j,"reliability",0,3);
     m.environment_rate=scalar(j.value("environmentRate",1.),0.,200.);
     m.pilot_tolerance=scalar(j.value("pilotTolerance",1.),0.,2.5);
-    m.physics_hz=std::clamp(j.contains("physicsHz")?integer(j.at("physicsHz"),min_physics_hz,max_physics_hz):default_physics_hz,min_physics_hz,max_physics_hz);
+    m.physics_hz=std::clamp(j.contains("physicsHz")?integer(j.at("physicsHz"),min_physics_hz,max_physics_hz):max_physics_hz,min_physics_hz,max_physics_hz);
     if(m.pilot_tolerance>0. && m.pilot_tolerance<.5)throw std::invalid_argument("Invalid pilot tolerance");
     if(j.contains("wind_north") && j.contains("wind_east")){
         m.measured=true;
@@ -181,8 +181,9 @@ json pose(const AircraftSlot& a,bool detail=true) {
     }
     for (int i=0;i<part_count;++i) {
         const auto& p=a.structure.part(i);
-        if(!p.active || (a.structure.section_health(i)>.9999 && !p.bent && p.fire==0 && p.mist==0))continue;
-        json section{{"id",i},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},{"detached",p.detached},{"fire",rounded(p.fire)}};
+        if(!p.active || (a.structure.section_health(i)>.9999 && p.opened_m2==0. && p.plastic_loss==0. && !p.bent && p.fire==0 && p.mist==0))continue;
+        json section{{"id",i},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},{"plastic",rounded(p.plastic_loss,1.e6)},{"detached",p.detached},{"fire",rounded(p.fire)}};
+        if(p.opened_m2>0.)section["openedM2"]=rounded(p.opened_m2,1.e6);
         if(p.breached || p.fire>.001 || p.mist>.001){
             section["breach"]=vector(p.breached?p.breach:p.center);
             section["heat"]=rounded(p.heat);
@@ -304,7 +305,7 @@ json instruments(const AircraftSlot& a) {
         {"reserveL",s.reserve_l},{"pumpLps",s.pump_l_s},{"outletLps",s.outlet_l_s},
         {"volts",rounded(s.bus_volts,10.)},{"pressure",{rounded(s.hydraulic[0]),rounded(s.hydraulic[1])}},
         {"roll",rounded(f.roll_deg)},{"pitch",rounded(f.pitch_deg)},{"heading",rounded(f.heading_deg)},
-        {"pDegS",rounded(f.p_rad_s/radians)},{"qDegS",rounded(f.q_rad_s/radians)},{"rDegS",rounded(f.r_rad_s/radians)},
+        {"structureHz",rounded(a.structure.solve_rate())},{"pDegS",rounded(f.p_rad_s/radians)},{"qDegS",rounded(f.q_rad_s/radians)},{"rDegS",rounded(f.r_rad_s/radians)},
         {"sectionLoads",{rounded(a.elastic.state().wing[0].root_moment_nm,1.),
                          rounded(a.elastic.state().wing[1].root_moment_nm,1.)}},
         {"qbar",rounded(f.qbar_pa,10.)},{"cas",rounded(f.cas_mps)},{"tas",rounded(f.tas_mps)},{"altitude",rounded(f.altitude_m)},
@@ -341,7 +342,7 @@ json inspect_components(const AircraftSlot& a){
     for(int i=0;i<part_count;++i){
         const auto& p=a.structure.part(i);
         if(!p.active)continue;
-        auto row=json{{"id",i},{"parent",p.parent},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},
+        auto row=json{{"id",i},{"parent",p.parent},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},{"plastic",rounded(p.plastic_loss,1.e6)},
             {"detached",p.detached},{"fire",rounded(p.fire)},{"fatigue",rounded(p.fatigue,10000.)},
             {"mass",rounded(p.mass,10.)},{"mount",rounded(p.mount)},{"stress",rounded(p.stress,10000.)},
             {"cycles",rounded(a.structure.cycle_damage(i),1.e7)},{"volumetric",rounded(a.structure.max_strain(i),1.e6)},
@@ -361,7 +362,8 @@ json inspect_components(const AircraftSlot& a){
 json event_json(const FlightEvent& e,double dt){
     json result{{"tick",e.tick},{"seq",e.sequence},{"fraction",rounded(e.fraction,10000.)},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
-    if(e.reach>0. || e.deposited>0.){
+    if(e.name=="collision")result["workJ"]=rounded(e.deposited,1.);
+    else if(e.reach>0. || e.deposited>0.){
         result["axis"]=vector(e.effect_axis);
         result["reach"]=rounded(e.reach);
         result["workJ"]=rounded(e.deposited,1.);
@@ -589,7 +591,11 @@ struct Session {
             return {{"ok",true},{"tick",w.tick},{"members",std::move(rows)}};
         }
         int since=optional_index(request,"since",w.tick,w.tick+1);
-        if(op=="frame" || op=="input") {
+        if(op=="frame" && id==0 && !a.modes && w.mission.test.kind!=TestConditions::Kind::off){
+            // A laboratory subject has no pilot seat. Observe the solved
+            // trajectory without applying live cockpit actions to an AI rig.
+            w.advance(optional_index(request,"steps",1,7200));
+        } else if(op=="frame" || op=="input") {
             if(a.control==Control::computer || !a.modes)
                 throw std::invalid_argument("Not a player seat");
             const bool has_axes=request.contains("axes");

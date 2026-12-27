@@ -65,20 +65,20 @@ void fracture(Terrain& atlas){
         }),"invalid spinning material cell");
     }
 }
-World pair(Terrain& atlas,double lateral,double vertical,double apart,double speed,int loadout=3) {
+World pair(Terrain& atlas,double lateral,double vertical,double apart,double speed,int loadout=3,bool mixed=false) {
     Mission m;m.aircraft="F-20";m.loadout=loadout;m.weather=Weather::clear;
     World w("data/fdm",atlas,m);
     w.slots.clear();
     const Geo start{26.,119.,3500.};
     for(int i=0;i<2;++i){
         Start f;
-        f.aircraft=m.aircraft;f.heading_deg=i?180.:0.;f.tas_mps=speed;
+        f.aircraft=mixed?(i?"B737-800":"J-7G"):m.aircraft;f.heading_deg=i?180.:0.;f.tas_mps=speed;
         const auto where=i?Vec{lateral,vertical,-apart}.added_to(start):start;
         f.latitude_deg=where.lat;f.longitude_deg=where.lon;f.altitude_m=where.alt;
         f.pitch_deg=0.;f.ground_m=atlas.surface(where.lat,where.lon);f.fuel=.73;
         Avionics fit;fit.set_loadout(m,airframe(f.aircraft));f.mounts_kg=fit.suspended();
         f.store_kg=fit.weight()[0]+fit.weight()[1];
-        w.slots.push_back(std::make_unique<AircraftSlot>(i,0,Control::pilot,"data/fdm",f,m));
+        w.slots.push_back(std::make_unique<AircraftSlot>(i,0,mixed && i?Control::computer:Control::pilot,"data/fdm",f,m));
     }
     return w;
 }
@@ -118,6 +118,19 @@ void midair(Terrain& atlas){
             crossed|=hit && hit->id_a==WingR && hit->id_b==Keel;
         }
     check(crossed,"wing-fuselage cell contact missing");
+    auto transport=pair(atlas,0.,0.,31.,98.,3,true);
+    for(int step=0;step<30 && transport.at(0).last_collision<0;++step)transport.step();
+    for(int i=0;i<2;i++){
+        const auto& actor=transport.at(i);
+        auto receipt=std::find_if(transport.history.begin(),transport.history.end(),[&](const auto& event){
+            return event.name=="collision" && event.actor==i && event.target==1-i;
+        });
+        check(receipt!=transport.history.end() && receipt->deposited>0. && receipt->fraction<=1.,
+              "mixed collision missing paired work");
+        check(actor.structure.integrity()<1. && actor.structure.missing(receipt->part)>0.,
+              "mixed collision left one airframe unmarked");
+        std::cout<<"mixed impact "<<actor.spec.id<<" J "<<receipt->deposited<<" health "<<actor.structure.integrity()<<'\n';
+    }
     auto lethal=pair(atlas,0.,0.,24.,201.);
     const auto mass=lethal.at(0).flight.mass_kg;
     lethal.advance(14);
@@ -128,11 +141,18 @@ void midair(Terrain& atlas){
         check(p.end==End::shattered && p.impact_part==Nose,"high-energy head-on impact");
         check(std::abs(sum_masses(lethal,i)-mass)<.5,"missing mass after head-on");
         check(!p.flight.engines[0].running && p.velocity().length()==0.,"powered invisible parent");
+        check(p.structure.integrity()==0 && p.structure.section_health(Keel)==0 &&
+              p.structure.part(Keel).mount==0 && p.structure.broken_links()>0,"ghost structure after breakup");
+        check(p.flight.mass_kg==0 && p.flight.fuel_kg==0 && p.systems.state().bus_volts==0 &&
+              p.systems.state().hydraulic[0]==0,"live parent after breakup");
     }
     const auto location=lethal.at(0).geo();
     lethal.command(0,"start");
     lethal.advance(24);
-    check(Vec::between(location,lethal.at(0).geo()).length()<1.e-7 && lethal.wreckage.size()==2,
+    check(Vec::between(location,lethal.at(0).geo()).length()<1.e-7 &&
+          std::count_if(lethal.history.begin(),lethal.history.end(),[](const auto& e){
+              return e.name=="breakup";
+          })==2,
           "anchor moved or a duplicate terminal event fired");
     auto delayed=pair(atlas,0.,0.,18.,49.);
     delayed.advance(4);
@@ -194,6 +214,15 @@ void scenery(Terrain&){
     Scenery world("data/fdm",0);
     const auto& field=runways()[0];
     std::vector<SkinCell> objects;
+    // A debris-sized sphere traverses an entire lamp post between two
+    // samples. Both sides of the interval are outside the same post.
+    const auto launch=field.point(field.length_m*.5-1.,218.9,33.);
+    const auto travel=Vec::between(launch,field.point(field.length_m*.5-1.,221.1,33.));
+    const auto pole=world.sweep(launch,travel,.017);
+    check(pole.part==int(SolidKind::light) && pole.fraction>.4 && pole.fraction<.5 &&
+          pole.normal.dot(travel)<0.,"fragment tunnelled through tower antenna");
+    const auto miss=world.sweep(field.point(field.length_m*.5-1.6,218.9,33.),travel,.017);
+    check(miss.part<0,"false collision beside tower antenna");
     world.nearby(field.point(field.length_m*.5,220.,26.),6.,objects);
     check(std::any_of(objects.begin(),objects.end(),[](auto& p){return p.bounds.part==int(SolidKind::tower);}),
         "tower absent near airport");
@@ -228,16 +257,22 @@ void ground(Terrain& atlas){
         const double inbound=f.mass_kg;
         p.enter_wreck(End::wreck);
         w.advance(20);
-        std::cout<<"ground "<<speed<<" end "<<int(p.end)<<" work/kg "<<p.crush_joules/inbound<<'\n';
-        check((p.end==End::shattered)==(speed>90.),"ground breakup threshold");
+        std::cout<<"ground "<<speed<<" end "<<int(p.end)<<" mass "<<f.mass_kg<<" health "<<p.structure.integrity()
+                 <<" lost "<<p.structure.volume(Keel).lost<<" fragments "<<sum_masses(w,p.id)<<" work/kg "<<p.crush_joules/inbound<<'\n';
         if(speed>90.){
-            check(!w.wreckage.empty() && w.wreckage[0].shards.size()>100,"missing debris");
-            check(p.flight.wow && !p.water_contact,"solid contact misidentified");
-            check(p.structure.integrity()==0 && p.structure.section_health(Keel)==0 &&
-                  p.structure.part(Keel).mount==0 && p.structure.broken_links()>0,"ghost structure after breakup");
-            check(f.mass_kg==0 && f.fuel_kg==0 && p.systems.state().bus_volts==0 &&
-                  p.systems.state().hydraulic[0]==0,"live parent after breakup");
-        }
+            // Force a vertical drop. Material that did not intersect the
+            // ground and is still connected must continue under load.
+            size_t count=0;
+            for(const auto& set:w.wreckage)count+=set.shards.size();
+            std::cout<<"released cells "<<count<<"\n";
+            check(count>100 && sum_masses(w,p.id)>.25*inbound,"missing local debris");
+            check(!p.water_contact && p.structure.integrity()<.60 && p.structure.broken_links()>0,
+                  "high energy drop retained a load-bearing shell");
+            check((p.end==End::shattered)==p.structure.exhausted(),"nonlocal breakup of surviving material");
+            check(p.structure.volume(Keel).lost>0,"uncrushed centre after vertical impact");
+            if(p.end!=End::shattered)check(p.flight.mass_kg>0. && p.structure.section_health(Keel)>0.,
+                                          "missing residual mass or dead load path");
+        }else check(p.end!=End::shattered && p.structure.integrity()>.94,"light drop destroyed aircraft");
     }
 }
 void damaged_aero_and_visual_power(Terrain& atlas){

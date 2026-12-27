@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/breakup.hpp>
+#include <aircombat/scenery.hpp>
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
@@ -250,7 +251,7 @@ double GroundMark::burning(double age) const {
     return strength*fade*fade;
 }
 
-void FragmentSet::advance(Terrain& ground,Vec wind){
+void FragmentSet::advance(Terrain& ground,Vec wind,Scenery* world){
     age+=fixed_dt;
     const double rho=1.225*std::exp(-std::max(0.,origin.alt)/9200.);
     for(auto& s:shards){
@@ -274,7 +275,25 @@ void FragmentSet::advance(Terrain& ground,Vec wind){
             s.axes.up=turn(s.axes.up,n,c,sn);
             s.axes.back=s.axes.right.cross(s.axes.up);
         }
-        s.center+=s.velocity*fixed_dt;
+        double remaining=fixed_dt;
+        // Sweep the small fragment across the *whole* interval. Advance
+        // to the first crossing, then use the residual time for sliding.
+        if(world && origin.alt+s.center.y<1400.){
+            const double envelope=std::cbrt(h.x*h.y*h.z);
+            for(int bounce=0;bounce<3 && remaining>1.e-8;++bounce){
+                const auto travel=s.velocity*remaining;
+                const auto hit=world->sweep(s.center.added_to(origin),travel,envelope);
+                if(hit.part<0)break;
+                const double speed=-s.velocity.dot(hit.normal);
+                if(speed<=1.e-6)break;
+                s.center+=hit.surface+hit.normal*(envelope+.0002);
+                remaining*=1.-hit.fraction;
+                const auto tangent=s.velocity+hit.normal*speed;
+                const double normal=(1.+.12)*speed;
+                s.velocity+=hit.normal*normal-tangent.normalized()*std::min(tangent.length(),.41*normal);
+            }
+        }
+        s.center+=s.velocity*remaining;
         const auto pos=s.center.added_to(origin);
         const double elevation=ground.surface(pos.lat,pos.lon);
         const double radius=std::abs(s.axes.right.y)*h.x+std::abs(s.axes.up.y)*h.y+std::abs(s.axes.back.y)*h.z;

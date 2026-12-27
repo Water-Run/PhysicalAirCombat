@@ -69,7 +69,9 @@ class Room:
     def start(self,config):
         # The C++ constructor is transactional; validation occurs before
         # replacing the currently running flight.
+        config={**config,'physicsHz':360}
         result=self.sim.start(**config)
+        self.hz=result['hz']
         self.tick=result["tick"]
         self.config=dict(config)
         self.generation+=1
@@ -160,7 +162,7 @@ class Room:
         return frame
 
     def welcome(self,client):
-        return {"op":"joined","version":1,"hz":120,"slot":client.slot,"seats":self.seats,
+        return {"op":"joined","version":1,"hz":self.hz,"slot":client.slot,"seats":self.seats,
                 "generation":self.generation,"config":self.config,"role":client.role,
                 "controlled":self.owners.get(client.slot) is client,"paused":self.paused,
                 "tick":self.tick}
@@ -199,7 +201,7 @@ class Room:
         if axes is not None:
             if c.role=="agent":axes={**axes,"source":6}
             payload["axes"]=axes
-        when=checked_index(request.get("at",self.tick),self.tick+241)
+        when=checked_index(request.get("at",self.tick),self.tick+2*self.hz+1)
         if when<self.tick:raise Rejected("late input")
         if when==self.tick:
             self.sim.request("input",slot=c.slot,**payload)
@@ -219,12 +221,12 @@ class Room:
                 if msg and msg[0] is c:
                     self.sim.request("input",slot=slot,**msg[1])
                     c.last_input=self.tick
-                if self.tick-c.last_input>=60:
+                if self.tick-c.last_input>=self.hz//2:
                     self.unstick(slot)
                     c.last_input=self.tick
                     self.log("release_timeout",c,slot=slot)
             stop=min([target]+[k[0] for k in self.queue if k[0]>self.tick]+
-                     [c.last_input+60 for c in self.owners.values()])
+                     [c.last_input+self.hz//2 for c in self.owners.values()])
             self.sim.request("advance",steps=stop-self.tick)
             self.tick=stop
 
@@ -265,7 +267,7 @@ class Room:
             self.log("pause",c,paused=self.paused)
         elif op=="step":
             if not self.paused:raise Rejected("pause before stepping")
-            count=checked_index(request.get("steps",1),1201)
+            count=checked_index(request.get("steps",1),10*self.hz+1)
             self.advance(count)
             self.log("step",c,steps=count)
         elif op=="fault":
@@ -298,7 +300,7 @@ class Room:
         while True:
             now=clock()
             if not self.paused:
-                accumulator+=max(0,min(now-previous,.2))*120
+                accumulator+=max(0,min(now-previous,.2))*self.hz
                 count=int(accumulator)
                 if count:
                     self.advance(count)

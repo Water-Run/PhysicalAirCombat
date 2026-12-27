@@ -63,6 +63,21 @@ void tanks() {
     for(int i=0;i<600;i++)s.update(f,cmd,leak);
     check(!s.state().powered && !s.state().generator && s.state().bus_volts==0.,"unpowered circuit");
 }
+void local_clock(){
+    set_physics_hz(360);
+    const auto& spec=airframe("J-7G");
+    Structure a(spec),b(spec);
+    auto f=steady();f.agl_m=1800.;
+    a.update(f,{},{});
+    check(a.solve_rate()==30.,"quiet frame failed to coalesce");
+    f.climb_mps=-130.;f.agl_m=spec.length_m+5.;
+    b.update(f,{},{});
+    check(b.solve_rate()==360. && a.solve_rate()==30.,"predicted contact did not wake one aircraft");
+    f.agl_m=1800.;f.p_rad_s=3.;
+    a.update(f,{},{});
+    check(a.solve_rate()==360.,"rolling load did not wake the lattice");
+    set_physics_hz(120);
+}
 void low_fuel_and_pressure(){
     // With the same fuel mass, longitudinal acceleration on the order
     // of a tenth g must not uncover all the MiG feed pickups at once.
@@ -122,6 +137,36 @@ void joints(){
         }
     }
     check(std::abs(gear_pose(spec,1,0.).swivel+gear_pose(spec,2,0.).swivel)<1.e-8,"wheel swivel mismatch");
+}
+void surface_work(){
+    for(auto model:{"J-7G","MiG-29A","B737-800"}){
+        Structure test(airframe(model));
+        const auto& body=test.part(Keel);
+        const auto mass=body.mass;
+        auto spot=body.center+Vec{body.half.x,0.,0.};
+        test.crush(Keel,spot,{},.16,0.);
+        check(body.mass==mass && !body.opened_m2,"unloaded sheet failed");
+        double shed=0.,last=0.,work=0.;
+        for(int i=0;i<5;++i){
+            test.crush(Keel,spot,{},.16,3200.);
+            for(auto& chip:test.take_skin()){
+                shed+=chip.mass;
+                work+=chip.work;
+            }
+            check(work<=3200.*(i+1) && std::abs(body.mass+shed-mass)<1.e-6,"surface budget");
+            check(body.opened_m2>=last && body.opened_m2<=.080425,"double removal through a hole");
+            last=body.opened_m2;
+        }
+        check(test.missing(Keel)>0. && body.plastic_loss>0. && !test.volume(Keel).lost &&
+              !body.detached && test.integrity()<1.,"thin sheet cannot fail independently of frame");
+        std::array<float,64*64*4> data{};
+        test.field(data.data(),steady());
+        const auto* cut=data.data()+4*(36*64+50);
+        check(std::abs(cut[0]-spot.x)<1.e-5 && cut[3]>0. && cut[3]<=.160001,"missing surface in replay");
+        auto original=body.opened_m2;
+        test.crush(Keel,spot-Vec{2.*body.half.x,0.,0.},{},.16,3200.);
+        check(body.opened_m2>original,"new site inherited opposite opening");
+    }
 }
 void volume_cut(){
     const auto& spec=airframe("F-20");
@@ -261,6 +306,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{escape_tests();tanks();low_fuel_and_pressure();joints();components();volume_cut();torn_wing();rudder_cycles();}
+    try{escape_tests();tanks();local_clock();low_fuel_and_pressure();joints();components();surface_work();volume_cut();torn_wing();rudder_cycles();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

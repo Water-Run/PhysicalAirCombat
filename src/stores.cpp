@@ -503,7 +503,7 @@ void World::update_objects(){
                 event.first_axis=frame.world(blast.first_axis);event.arc=blast.arc;
                 resolved=true;
             }
-            separate(*target);
+            separate(*target,fraction);
             if(!shot.test_body && !target->alive()){++source.task.defeats;source.task.score+=200;}
         }
         if(shot.attached_to>=0)continue;

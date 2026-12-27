@@ -51,15 +51,15 @@ void Structure::damage_equipment(int id,Vec hit,double radius,double work){
             (denominator*mass*matter.specific_work()*ductile));
     }
 }
-void Structure::age_equipment(const FlightState& f) {
+void Structure::age_equipment(const FlightState&) {
     for(auto& item:equipment_){
         const auto& mount=parts_[item.fit->carrier];
         if(mount.detached){item.health=0.;continue;}
         if(item.health<=0.)continue;
         const double stress=std::min(4.,mount.stress);
-        const double over=std::max(0.,std::abs(f.nz)-spec_.limit_g);
+        const double over=std::max(0.,mount.load_factor-1.);
         item.health=saturate(item.health-fixed_dt*(.064*mount.fire*mount.fire+
-             .018*std::max(0.,stress-1.)+.004*over));
+             .018*std::max(0.,stress-1.)));
         if(hazard_rate_<=0.)continue;
         const double severity=1.+stress*stress+5.*mount.fatigue+12.*mount.fire+over*over;
         item.exposure+=fixed_dt*hazard_rate_*severity;

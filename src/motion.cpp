@@ -97,7 +97,7 @@ void airflow(Motion& body,Vec point,Vec area,Vec wind,double rho,double h){
                                     std::max(0.,-rel.dot(along))/body.inverse_mass(point,along)));
 }
 
-Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double depth,double h){
+Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double depth,double h,double crush_pa){
     const Vec n=floor.normal;
     const Vec r=body.basis.world(local);
     const Vec v=body.point_velocity(local);
@@ -117,7 +117,15 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
     }else{
         const double bounce=vn<-.65?-.075*vn:0.;
         const double bias=gap>0 ? -gap/h : std::min(1.6,.095*std::max(0.,-gap-.005)/h);
-        const double j=std::max(0.,std::max(bounce+(gap>0?bias:0.),bias)-vn)/inverse;
+        double j=std::max(0.,std::max(bounce+(gap>0?bias:0.),bias)-vn)/inverse;
+        if(crush_pa>0. && vn<0.){
+            // A thin skin can only transmit its local limit force for
+            // the fraction of this step spent in contact. Compaction
+            // raises resistance as the remaining depth closes.
+            const double active=std::clamp(h-std::max(0.,gap)/-vn,0.,h);
+            const double densification=1.+std::max(0.,-gap)/std::max(.01,depth);
+            j=std::min(j,crush_pa*area*active*densification);
+        }
         if(j<=0)return patch;
         const Vec tangent=v-n*vn;
         const Vec axis=tangent.normalized();

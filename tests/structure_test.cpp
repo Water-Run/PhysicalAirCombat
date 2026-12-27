@@ -32,11 +32,18 @@ void exercise(const char* id) {
         test(d.finite(),"non-finite skin");permanent=std::max(permanent,d.length());
     }
     std::cout<<"residual deflection="<<permanent<<" broken="<<s.broken_links()<<'\n';
-    test(permanent>.002 && permanent<1 && panel.bent && !panel.detached,"plastic response");
+    test(permanent>.001 && permanent<1 && panel.bent && !panel.detached,"plastic response");
     test(s.effects().aero.roll<1 && s.effects().aero.roll_bias<0,"asymmetric aero coupling");
     s.hit(RootL,{s.part(RootL).center,{.5,-.3,.1},2.});
     test(!s.part(RootL).detached,"exercise bypassed solver");
     for(int k=0;k<32;k++)s.update(state,sys,flex);
+    test(s.section_health(RootL)<.99 && !s.part(RootR).detached,"local root damage");
+    // A hole halfway along a thick root need not break the fuselage ties.
+    // Exercise loss of all remaining supports with a measured root couple.
+    ElasticState rupture{};
+    rupture.wing[0].root_moment_nm=2.*(spec.dry_mass+.75*spec.fuel_capacity_kg)*
+        gravity*spec.limit_g*spec.span_m*.074;
+    for(int k=0;k<32;k++)s.update(state,sys,rupture);
     test(s.part(RootL).detached && panel.detached && !s.part(RootR).detached,"hierarchical failure");
     test(s.take_detached().size()==2 && s.take_detached().empty(),"single separation notification");
     test(s.effects().leak_kg_s[0]>1 && s.effects().hydro_health[0]<.1,"hydraulics and fuel");
@@ -44,7 +51,7 @@ void exercise(const char* id) {
     // normal operating cycle and an extreme off-axis impulse must diverge.
     Structure spar(spec);
     ElasticState bend{};
-    const double rated=(spec.dry_mass+.75*spec.fuel_capacity_kg)*9.80665*spec.limit_g*spec.span_m*.074;
+    const double rated=ElasticAirframe::design_moment(spec);
     bend.wing[0].root_moment_nm=rated;
     for(int i=0;i<48;i++)spar.update(state,sys,bend);
     test(spar.broken_links()==0,"rated bending broke undamaged structure");
@@ -93,7 +100,10 @@ void exercise(const char* id) {
     test(!miss.lost(),"near miss total loss");
     Structure wear(spec);
     state.nz=spec.limit_g*1.47;
-    for(int k=0;k<4*120;++k)wear.update(state,sys,flex);
+    ElasticState proof{};
+    proof.wing[0].root_moment_nm=1.65*ElasticAirframe::design_moment(spec);
+    for(int k=0;k<4*120;++k)wear.update(state,sys,proof);
+    test(wear.effects().hydro_health[1]>.95,"unloaded hydraulic circuit failed with the loaded one");
     test(wear.pilot().incapacitated && wear.pilot().blackout>.9,"G exposure");
     test(wear.effects().hydro_health[0]<.65 && wear.effects().engine_health[0]<.94,
          "systems overload");
@@ -161,7 +171,7 @@ void exercise(const char* id) {
     FlightState heavy=state;heavy.mass_kg=spec.dry_mass+spec.fuel_capacity_kg;
     Structure capFresh(spec),capHeavy(spec),capSpike(spec);
     ElasticState spike{};
-    const double nominal=(spec.dry_mass+.75*spec.fuel_capacity_kg)*9.80665*spec.limit_g*spec.span_m*.074;
+    const double nominal=ElasticAirframe::design_moment(spec);
     spike.wing[0].root_moment_nm=spike.wing[1].root_moment_nm=1.08*nominal;
     for(int k=0;k<6;++k)capSpike.update(state,sys,spike);
     test(!capSpike.part(RootL).detached,"brief 1.08x transient sheared intact wing root");

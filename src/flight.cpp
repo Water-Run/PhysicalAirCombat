@@ -411,11 +411,16 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     const Floor floor=near ? Floor::sample(atlas,geo()) : Floor{f.ground_m,{0,1,0},false};
     const Vec initial_vel=body.velocity;
     bool grounded=false;
-    const auto skin=collision_skin(structure,f,systems.state().controls.gear);
+    auto skin=collision_skin(structure,f,systems.state().controls.gear);
+    bool remesh=false;
     std::array<Vec,part_count> sum{},location{};
     std::array<double,part_count> weights{};
     for(int sub=0;sub<steps;++sub){
         body.velocity.y-=gravity*h;
+        if(remesh){
+            skin=collision_skin(structure,f,systems.state().controls.gear);
+            remesh=false;
+        }
         for(const auto& cell:skin){
             const int id=cell.bounds.part;
             const auto& p=structure.part(id);
@@ -432,7 +437,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                 airflow(body,local,area,wind,density,h/8.);
                 Vec transmitted=(body.velocity-v)*body.mass;
                 if(near && !floor.water) {
-                    const auto contact=strike_floor(body,floor,local,cell.area,cell.depth,h);
+                    const auto contact=strike_floor(body,floor,local,cell.area,cell.depth,h,structure.collapse_pressure(id));
                     const double impulse=contact.impulse.length();
                     if(impulse>1.e-7){
                         const auto impulse_body=body.basis.body(contact.impulse);
@@ -441,7 +446,9 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                         // Do not average contacts from opposite ends into
                         // a single blow at the centre of the named part.
                         const double radius=std::clamp(std::sqrt(cell.area)*.36,.062,.42);
+                        const double before=p.mass;
                         structure.crush(id,local,impulse_body,radius,contact.dissipated,cell.interval,cell.panel);
+                        remesh|=p.mass!=before || p.detached;
                         grounded=true;
                     }
                 }

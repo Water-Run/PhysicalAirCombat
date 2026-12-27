@@ -2,6 +2,7 @@
 #include <aircombat/structure.hpp>
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace aircombat {
 Vec MaterialGrid::point(const PartState& p,double a,double b,double c){
@@ -120,6 +121,68 @@ double Structure::cycle_damage(int id)const{
     return maximum;
 }
 
+// A thin sheet can tear while the adjacent bulkhead is still carrying
+// load. Fit the areal mass from the stock on the carrier. The shell
+// allowance is part of its original mass, never a second payload.
+double Structure::shear_skin(int id,Vec point,Vec impulse,double radius,double work){
+    if(id>=Pylon0 || (id>=NoseGear && id<=GearR) || work<=0.)return 0.;
+    auto& p=parts_[id];
+    if(p.detached || !p.active || p.mass<=0.)return 0.;
+    const auto h=p.half;
+    const double surface=8.*(h.x*h.y+h.y*h.z+h.z*h.x);
+    const double original=p.mass+removed_[id];
+    const auto mat=section_material(spec_,id);
+    const double stock=std::min(original*.12/surface,mat.density*.0024);
+    const double strength=mat.specific_work()*std::max(.12,1.-.68*p.fire-.78*p.fatigue);
+    const double footprint=std::numbers::pi*radius*radius;
+    // Only deformation past elastic recovery opens the facing. The
+    // residual work is resolved by the webs / links underneath.
+    const double elastic=stock*footprint*.5*mat.yield*mat.yield/(mat.young*mat.density);
+    if(work<=elastic || stock<=0.)return 0.;
+    Vec rest=point;
+    for(int pass=0;pass<2;++pass)rest+=point-material_point(id,rest);
+    auto& cuts=openings_[id];
+    Opening* patch=nullptr;
+    double range=radius;
+    for(auto& prior:cuts){
+        const auto distance=(rest-prior.center).length();
+        if(distance<prior.radius){
+            if(patch)return 0.;
+            patch=&prior;
+        }else range=std::min(range,distance-prior.radius);
+    }
+    if(!patch && cuts.size()>=openings_per_part)return 0.;
+    const Vec center=patch?patch->center:rest;
+    const double previous=patch?patch->radius:0.;
+    if(patch){
+        range=radius-(rest-center).length();
+        for(auto& other:cuts)if(&other!=patch)
+            range=std::min(range,(center-other.center).length()-other.radius);
+    }
+    if(range<=previous)return 0.;
+    const double free=std::numbers::pi*(range*range-previous*previous);
+    const double area=std::min({free,(work-elastic)/(stock*strength),
+        std::max(0.,surface-p.opened_m2),.12*p.mass/stock});
+    if(area<=1.e-6)return 0.;
+    const double r=std::sqrt(previous*previous+area/std::numbers::pi);
+    if(patch)patch->radius=r;
+    else cuts.push_back({rest,r});
+    const double kg=area*stock;
+    const double spent=kg*strength;
+    const double width=.5*std::sqrt(area);
+    const auto axis=MaterialGrid::axis({1./h.x,1./h.y,1./h.z});
+    auto half=MaterialGrid::oriented(axis,.5*stock/mat.density,width,width);
+    // Reserve part of the local work for motion relative to the sheet.
+    // The same impulse is returned to the carrier at the same lever arm.
+    const double relative=std::min({.08*spent,work-spent,.5*impulse.squared()/kg});
+    const Vec eject=impulse.normalized()*std::sqrt(std::max(0.,2.*kg*relative));
+    skin_loss_.push_back({id,point,half,kg,spent,eject});
+    p.opened_m2+=area;
+    removed_[id]+=kg;
+    remass(id,p.mass-kg);
+    return spent+std::max(0.,relative);
+}
+
 // Distribute dissipated energy locally. A cell reaching its local work
 // limit becomes a void. Flood from intact fasteners instead of severing the
 // named section at its nominal parent joint.
@@ -129,10 +192,11 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
     auto& grid=volumes_[id];
     constexpr int count=MaterialGrid::size;
     const double material_mass=p.mass+removed_[id];
-    const double kg=material_mass*.64/count;
+    if(grid.lost==count)return 0.;
+    const double kg=p.mass/(count-grid.lost);
     const auto alloy=section_material(spec_,id);
     const double stock=std::min({p.half.x,p.half.y,p.half.z})/std::max({p.half.x,p.half.y,p.half.z});
-    const double joules=std::max(1.,kg*alloy.specific_work()*std::clamp(.21+.96*std::sqrt(stock),.26,.86)
+    const double joules=std::max(1.,kg*alloy.specific_work()*std::clamp(.12+.52*std::sqrt(stock),.16,.61)
                                      *std::max(.065,1.-.78*p.fatigue-.68*p.fire));
     std::array<double,count> weights{};
     const auto center=[&](int i){return MaterialGrid::point(p,i/16+.5,i/4%4+.5,i%4+.5);};
@@ -151,18 +215,34 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
     if(total<.000001)return 0.;
     bool rupture=false;
     std::array<bool,count> torn{};
-    for(int i=0;i<count;i++){
-        if(weights[i]<=0.)continue;
-        const double power=.63*work*weights[i]/total;
-        const double required=joules*(i/16%3==0?1.16:1.);
-        if(power<.001*required)continue;
-        const double before=grid.strain[i];
-        grid.strain[i]=float(saturate(before+power/required));
-        spent+=required*(grid.strain[i]-before);
-        grid.changed=true;
-        if(grid.strain[i]>=1.f)torn[i]=rupture=true;
+    // Reallocate the unspent part of the contact among adjacent surviving
+    // cells. A saturated skin pixel cannot swallow the work of a deep hit.
+    double remaining=work;
+    for(int pass=0;pass<count && remaining>.001 && total>1.e-8;++pass){
+        const double share=remaining/total;
+        bool saturated=false;
+        for(int i=0;i<count;++i){
+            if(weights[i]<=0.)continue;
+            const double required=joules*(i/16%3==0?1.16:1.);
+            const double before=grid.strain[i];
+            const double power=std::min(share*weights[i],required*(1.-before));
+            grid.strain[i]=float(saturate(before+power/required));
+            spent+=power;
+            grid.changed=true;
+            if(grid.strain[i]>=1.f){
+                total-=weights[i];weights[i]=0.;
+                torn[i]=rupture=saturated=true;
+            }
+        }
+        remaining=work-spent;
+        if(!saturated)break;
     }
-    if(!rupture)return spent;
+    auto update_stock=[&]{
+        double yielded=0.;
+        for(auto x:grid.strain)if(x<1.f)yielded+=x;
+        p.plastic_loss=yielded*kg/std::max(.001,material_mass);
+    };
+    if(!rupture){update_stock();return spent;}
     std::array<bool,count> seen{};
     std::array<int,count> queue{};
     int tail=0;
@@ -185,22 +265,23 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
         if(k%4>0)seed(k-1);
         if(k%4<3)seed(k+1);
     }
-    int lost=0; Vec mean{},square{};
+    int lost=0;
+    const auto first=skin_loss_.size();
     for(int i=0;i<count;++i){
         if(!torn[i] && (seen[i]||grid.strain[i]>=1.f))continue;
         grid.strain[i]=1.f;
-        const auto q=material_point(id,center(i));
-        mean+=q;square+=Vec{q.x*q.x,q.y*q.y,q.z*q.z};++lost;
+        // Transfer the original material coordinates. Disjoint islands
+        // must not be merged into an artificial box spanning the opening.
+        skin_loss_.push_back({id,material_point(id,center(i)),cell_half,kg,0.});
+        ++lost;
     }
+    update_stock();
     if(!lost)return spent;
     grid.lost+=lost;
-    mean=mean/lost;
-    const auto width=[&](double h,double q,double s){return std::sqrt(h*h+3.*std::max(0.,s/lost-q*q));};
-    const Vec extent{width(cell_half.x,mean.x,square.x),width(cell_half.y,mean.y,square.y),
-                      width(cell_half.z,mean.z,square.z)};
-    const double mass=std::min(.97*p.mass,kg*lost);
-    removed_[id]+=mass;remass(id,p.mass-mass);
-    skin_loss_.push_back({id,mean,extent,mass,std::min(work,spent)});
+    for(auto i=first;i<skin_loss_.size();++i)skin_loss_[i].work=spent/lost;
+    const double mass=grid.lost==count?p.mass:std::min(p.mass,kg*lost);
+    removed_[id]+=mass;
+    remass(id,std::max(0.,p.mass-mass));
     for(auto& c:links_)if(!c.broken){
         if(nodes_[c.a].part!=id && nodes_[c.b].part!=id)continue;
         if(c.joint){
@@ -214,5 +295,69 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
         }
     }
     return spent;
+}
+// Carry excess plastic work into the material behind the impression.
+// Travel is set by the crush plateau speed sqrt(stress / density), not
+// the speed of the elastic wave. Stored joules can be spent only once.
+void Structure::transfer_work(int id,Vec point,Vec axis,double energy){
+    if(propagating_ || energy<1. || axis.squared()<1.e-15 || id>=Pylon0)return;
+    axis=axis.normalized();
+    const auto& part=parts_[id];
+    const double radius=std::max(.06,std::min({part.half.x,part.half.y,part.half.z}));
+    const double cost=section_material(spec_,id).specific_work()*(part.mass+removed_[id])/MaterialGrid::size;
+    if(energy<.08*cost)return; // remainder into local heat
+    for(auto& wave:fronts_)if(wave.target==id && wave.axis.dot(axis)>.85 &&
+                (wave.point-point).squared()<radius*radius*.25){
+        const double share=energy/(energy+wave.energy);
+        wave.point+=(point-wave.point)*share;
+        wave.axis=(wave.axis*(1.-share)+axis*share).normalized();
+        wave.energy+=energy;
+        return;
+    }
+    fronts_.push_back({id,id,point,axis,energy,0.});
+}
+
+void Structure::progress_crush(){
+    if(fronts_.empty())return;
+    propagating_=true;
+    for(auto& wave:fronts_){
+        if(parts_[wave.target].detached){wave.energy=0.;continue;}
+        const auto mat=section_material(spec_,wave.target);
+        double travel=fixed_dt*std::sqrt(mat.yield/mat.density);
+        while(travel>1.e-6 && wave.energy>1.){
+            const auto& p=parts_[wave.target];
+            const double radius=std::clamp(.48*std::min({p.half.x,p.half.y,p.half.z}),.09,.41);
+            const double step=std::min(travel,radius);
+            const Vec next=wave.point+wave.axis*step;
+            if(p.distance(next)>radius){
+                // Continue only into a neighbouring frame in the path.
+                int neighbour=-1;
+                double nearest=radius;
+                for(int j=0;j<part_count;++j){
+                    const auto& q=parts_[j];
+                    if(j==wave.source || j==wave.target || q.detached || !q.active)continue;
+                    if(q.parent!=wave.target && p.parent!=j)continue;
+                    const double d=q.distance(next);
+                    if(d<nearest){nearest=d;neighbour=j;}
+                }
+                if(neighbour<0){wave.energy=0.;break;}
+                wave.source=wave.target;wave.target=neighbour;
+            }
+            wave.point=next;wave.distance+=step;travel-=step;
+            // The work left in compressed material spreads over the local
+            // cross section. Attenuation models heat and inelastic losses.
+            wave.energy*=std::exp(-step/std::max(.01,2.*p.half.length()));
+            if(wave.target>=RootL && wave.target<=WingR){
+                crush(wave.target,next,{},radius,wave.energy);
+                wave.energy=0.;
+            }else{
+                wave.energy-=crush_solid(wave.target,next,radius,wave.energy);
+            }
+            if(wave.distance>spec_.length_m+spec_.span_m)wave.energy=0.;
+        }
+    }
+    propagating_=false;
+    std::erase_if(fronts_,[](const Front& w){return w.energy<=1.;});
+    connectivity();
 }
 } // namespace aircombat

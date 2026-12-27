@@ -156,6 +156,13 @@ struct Scenery::Impl {
     std::vector<Sector> zones;
     std::vector<SkinCell> fixtures;
     Geo threshold;
+    struct Neighbours {
+        Geo origin{};
+        double range=0.;
+        std::vector<SkinCell> cells;
+    };
+    // Nearby shards share the same search. Cache only static solids.
+    std::array<Neighbours,257> fragments{};
     unsigned long long stamp=0;
     explicit Impl(const std::string& root,int runway) {
         const auto& airfield=runways()[runway];
@@ -255,5 +262,23 @@ void Scenery::nearby(Geo center,double range,std::vector<SkinCell>& out){
                 std::vector<Record>().swap(tile.records);
         }
     }
+}
+FlightSurface Scenery::sweep(Geo start,Vec displacement,double radius){
+    const int x=int(std::round(start.lon*2500.)),z=int(std::round(start.lat*2500.));
+    const int y=int(std::round(start.alt/40.));
+    auto& bins=impl_->fragments;
+    auto& bin=bins[(unsigned(x)*7129U+unsigned(z)*337U+unsigned(y))%bins.size()];
+    const Geo centre{z/2500.,x/2500.,40.*y};
+    const auto offset=Vec::between(centre,start);
+    const auto reach=offset.length()+displacement.length()+radius;
+    if(bin.range<reach || bin.origin.lat!=centre.lat || bin.origin.lon!=centre.lon || bin.origin.alt!=centre.alt){
+        bin.origin=centre;
+        bin.range=std::max(48.,reach+1.);
+        nearby(centre,bin.range,bin.cells);
+    }
+    if(bin.cells.empty())return {};
+    auto hit=sweep_skin(bin.cells,offset,offset+displacement,radius);
+    if(hit.part>=0){hit.local-=offset;hit.surface-=offset;}
+    return hit;
 }
 } // namespace aircombat

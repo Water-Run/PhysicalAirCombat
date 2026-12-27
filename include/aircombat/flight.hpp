@@ -325,10 +325,10 @@ private:
     void static_contact(AircraftSlot&);
     void advance_actor(AircraftSlot&);
     void examine_ground(AircraftSlot&, const FlightState& before);
-    void update_debris();
-    void scatter(AircraftSlot&);
-    void update_wreckage();
-    void separate(AircraftSlot&);
+    void update_debris(unsigned previous_serial);
+    void finish_wreck(AircraftSlot&,double fraction);
+    void update_wreckage(unsigned previous_serial);
+    void separate(AircraftSlot&,double fraction=0.);
     void trigger_escape(AircraftSlot&);
     void advance_escape(AircraftSlot&);
     void sense(AircraftSlot&);

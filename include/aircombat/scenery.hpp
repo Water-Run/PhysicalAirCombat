@@ -16,6 +16,8 @@ public:
     Scenery(Scenery&&)noexcept;
     Scenery& operator=(Scenery&&)noexcept;
     void nearby(Geo center,double range,std::vector<SkinCell>& out);
+    // Contact points and normals relative to the moving item's initial position.
+    FlightSurface sweep(Geo start,Vec displacement,double radius);
     static std::vector<SkinCell> airport(const Runway&);
     static std::vector<SkinCell> bridge(const std::array<Vec,8>& rows,double rail);
 private:

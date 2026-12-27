@@ -44,6 +44,8 @@ struct PartState {
     double stress=0, fatigue=0, mount=1, fire=0;
     Vec breach{};
     double mist=0.,heat=0.,local_work=0.;
+    double residual_strain=0.,opened_m2=0.;
+    double plastic_loss=0.; // Mass-weighted part of the surviving stock already yielded
     bool breached=false;
     // Fitted sectional displacements of the forward and aft lattice rings.
     std::array<Vec,8> delta{};
@@ -56,6 +58,7 @@ struct Impact {
     Vec point, direction;
     double severity;   // nominal game impulse, not explosive performance
     bool fire=false;
+    double footprint=0.; // distributed proof load, 0 for point contact
 };
 
 struct Separation {
@@ -81,6 +84,7 @@ struct SkinLoss {
     int part;
     Vec center,half;
     double mass,work;
+    Vec impulse{}; // relative momentum, paired with carrier recoil
 };
 
 struct WingEdge {
@@ -170,6 +174,7 @@ public:
     void field(float* rgba,const FlightState& state)const;
     double missing(int part)const;
     double residual_work(int part)const;
+    double collapse_pressure(int part)const;
     double collapse_work()const;
     void nearby(Vec point,double severity);
     BurstWork rod_slice(Vec origin,Vec axis,double radius,double energy_j,int skip_part=-1);
@@ -189,6 +194,8 @@ public:
     unsigned node_count() const {return static_cast<unsigned>(nodes_.size());}
     unsigned link_count() const {return static_cast<unsigned>(links_.size());}
     bool lost() const;
+    double solve_rate()const{return solve_hz_;}
+    bool exhausted() const {return volumes_[Keel].lost==MaterialGrid::size;}
     void residual(const FlightState& f, const SystemsState& sys);
     void suppress(int engine);
     std::array<double,2> wing_integrity() const;
@@ -198,6 +205,7 @@ private:
         int part;
         double mass, inv_mass;
         bool connected=true;
+        Vec accumulated_load{};
     };
     struct Link {
         int a,b,part;
@@ -217,7 +225,8 @@ private:
     std::array<int,part_count> begin_{};
     std::array<int,part_count> joints_{};
     std::array<double,part_count> fatigue_load_{};
-    std::array<double,2> bending_load_{};
+    std::array<double,2> bending_load_{},torsional_shear_{};
+    std::array<double,part_count> ligament_{};
     std::vector<Node> nodes_;
     std::vector<Link> links_;
     std::vector<Separation> debris_;
@@ -229,6 +238,12 @@ private:
     std::vector<Element> solids_;
     void solid_elements(int id);
     void volume_projection(double inverse_dt2,bool collapse=false);
+    // Small openings are located in the reference configuration. Store the
+    // exposed area independently of the deeper load-bearing volume.
+    struct Opening { Vec center; double radius; };
+    static constexpr int openings_per_part=14;
+    std::array<std::vector<Opening>,Pylon0> openings_;
+    double shear_skin(int id,Vec hit,Vec impulse,double radius,double work);
     double crush_solid(int id,Vec hit,double radius,double work);
     void prune_span(int side);
     void count_cycle(Link& link,double signed_ratio);
@@ -240,22 +255,30 @@ private:
     bool terminal_=false;
     DamageEffects effects_;
     double awake_s_=0.;
+    double pending_s_=0.,solve_hz_=0.,previous_nz_=1.;
+    double last_excitation_=0.;
+    bool refine_=false;
     bool topology_dirty_=false;
     std::vector<InstalledUnit> equipment_;
     double hazard_rate_=0.;
     void outfit();
-    void transmit(int part, Vec point, Vec impulse, double radius);
+    void transmit(int part, Vec point, Vec impulse, double radius, double budget=-1.);
+    void transfer_work(int id,Vec impact,Vec direction,double work);
+    void progress_crush();
+    // Local stress fronts travelling into adjacent connected material.
+    struct Front { int source,target; Vec point,axis; double energy,distance; };
+    std::vector<Front> fronts_;
+    bool propagating_=false;
     void damage_equipment(int id,Vec hit,double radius,double work);
     struct FeedLine {double charge=0.,temperature=0.,inhibitor=0.;};
     std::array<FeedLine,max_engines> lines_{};
     void feed_fire(const FlightState&,const SystemsState&);
     void age_equipment(const FlightState&);
     void route_equipment();
-    double g_wear_=0;
     void module(int id,int parent,Vec center,Vec half);
     void join(int a,int b,int part,bool joint);
     void remass(int part,double mass);
-    void solve();
+    void solve(double elapsed);
     void fracture(Link&);
     void connectivity();
     void detach(int part);
