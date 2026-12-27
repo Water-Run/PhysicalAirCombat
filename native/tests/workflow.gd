@@ -469,7 +469,7 @@ func _trial(which:int)->void:
     if which<3:
         var motion:=Vector3(viewer.frame.own.velocity[0],0.,viewer.frame.own.velocity[2]).normalized()
         var right:=motion.cross(Vector3.UP)
-        var centre:=motion*14.-Vector3.UP*float(viewer.frame.state.agl)*.5
+        var centre:Vector3=app.flight.ownship.position+motion*14.-Vector3.UP*float(viewer.frame.state.agl)*.5
         var eye:=centre+right*41.+Vector3.UP*9.-motion*7.
         app.flight.camera.look_at_from_position(eye,centre)
         viewer._pin()
@@ -477,7 +477,7 @@ func _trial(which:int)->void:
     if inspect and which<3:
         viewer._pin()
         var travel:=Vector3(viewer.frame.own.velocity[0],0.,viewer.frame.own.velocity[2]).normalized()
-        var focus:=travel*11.65-Vector3.UP*float(viewer.frame.state.agl)*.55
+        var focus:Vector3=app.flight.ownship.position+travel*11.65-Vector3.UP*float(viewer.frame.state.agl)*.55
         app.flight.camera.fov=48.
         app.flight.camera.look_at_from_position(focus+travel.cross(Vector3.UP)*32.5+Vector3.UP*6.-travel*2.,focus)
         viewer._pin()

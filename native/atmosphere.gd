@@ -246,17 +246,18 @@ func local_column(lon:float,lat:float)->Dictionary:
 func surface_wetness(lon:float,lat:float)->float:
     return 1.-exp(-.15*float(local_column(lon,lat).rain)) if preset>=3 else 0.
 
-func sync(geo:GEO,time:float) -> void:
+func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     weather_time=time
     frame_id+=1
-    var column:=local_column(geo.lon,geo.lat)
-    var wind_uv:Vector2=column.uv
+    if focus==null:focus=geo
+    var column:=local_column(focus.lon,focus.lat)
+    var wind_uv:=(Vector2(geo.world_x,geo.world_z)+shift_wind*time)/ATLAS_WIDTH
     local_cover=column.cover
     local_base=column.base
     local_top=column.top
     local_storm=column.convection
     current_hour=fposmod(hour+time/3600.,24.)
-    var positions:=EPHEMERIS.solve(date,hour+time/3600.,geo.lat,geo.lon)
+    var positions:=EPHEMERIS.solve(date,hour+time/3600.,focus.lat,focus.lon)
     var sun_dir:Vector3=positions.sun
     var sy:=sun_dir.y
     sun_direction=sun_dir
@@ -265,7 +266,7 @@ func sync(geo:GEO,time:float) -> void:
     moonlight=positions.glow
     day=smoothstep(-.136,.066,sy)
     dusk=day*(1.-smoothstep(.01,.358,sy))
-    var overhead:=1.-smoothstep(local_base,local_top,geo.alt) if local_top>local_base else 0.
+    var overhead:=1.-smoothstep(local_base,local_top,focus.alt) if local_top>local_base else 0.
     var muted:=smoothstep(.4,1.,local_cover)*overhead
     var sun_ink:=Vector3(1.,.948,.883).lerp(Vector3(1.,.392,.143),dusk)
     var horizon:=Vector3(.567,.704,.831).lerp(Vector3(.56,.31,.195),dusk*.804)
@@ -297,13 +298,13 @@ func sync(geo:GEO,time:float) -> void:
         sky.set_shader_parameter("sun_color",sun_ink)
         sky.set_shader_parameter("zenith",blue)
         sky.set_shader_parameter("horizon",horizon)
-        sky.set_shader_parameter("altitude",geo.alt)
+        sky.set_shader_parameter("altitude",focus.alt)
         sky.set_shader_parameter("daylight",day)
         sky.set_shader_parameter("dusk",dusk)
         sky.set_shader_parameter("origin_uv",wind_uv)
         sky.set_shader_parameter("overcast",muted)
     var attenuation:float=[.0000178,.000025,.000054,.000095,.000058,.000072][preset]+local_storm*.00019
-    environment.volumetric_fog_density=attenuation*.59*exp(-maxf(0.,geo.alt)/5400.)
+    environment.volumetric_fog_density=attenuation*.59*exp(-maxf(0.,focus.alt)/5400.)
     cloud.set_shader_parameter("altitude",geo.alt)
     cloud.set_shader_parameter("sunlight",direction)
     cloud.set_shader_parameter("moonlight",moonlight)

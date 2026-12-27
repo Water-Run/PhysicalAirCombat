@@ -69,8 +69,56 @@ func photo(key_:String,point:Array,azimuth:float,pitch:float,forecast:int=1,hour
     frame.save_png(base+key_+".png")
     print(key_," frames ms ",snappedf(ms,.01)," draws ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 
+func _sequence(tag:String,elevation:float,move:bool,shade:bool,mode:String)->void:
+    # Hold the world-space view still while the floating origin moves,
+    # or move over a ground plane by exactly two pixels/frame.
+    var folder:=base+tag+"/"
+    DirAccess.make_dir_recursive_absolute(folder)
+    var mark:=[26.009,119.315,elevation]
+    if OS.get_cmdline_user_args().has("boundary"):
+        mark[1]=119.+(69.5*512.-30.)/100120.
+    geo.set_origin(mark)
+    var angle:=-90. if move else -32.
+    camera.rotation_degrees=Vector3(angle,0. if move else -81.,0.)
+    camera.fov=49.
+    air.setup({"weather":0,"hour":16.5,"day":20813})
+    air.sun.shadow_enabled=shade
+    var step:=2.*elevation*tan(deg_to_rad(camera.fov*.5))/scene.size.y
+    for i in range(-48,24):
+        var dx:=maxi(i,0)*(step*2. if move else 3.15)
+        var point:=[mark[0],mark[1]+dx/geo.east_scale,elevation]
+        var watch:=GEO.new()
+        watch.set_origin(point)
+        if mode=="legacy":geo.set_origin(point)
+        else:geo.anchor_cell(point)
+        camera.position=geo.local(point if move else mark,false)
+        air.sync(geo,0.,watch)
+        land.sync(geo,0.,air.parameters)
+        port.sync(geo,air.parameters)
+        city.sync(geo,air.parameters)
+        await RenderingServer.frame_post_draw
+        if i>=0:
+            var capture:=scene.get_texture().get_image()
+            if capture.save_png(folder+"%03d.png"%i)!=OK:quit(2);return
+    print(tag," view ",camera.rotation_degrees," shadow ",shade," m/pixel ",step)
+
 func run() -> void:
-    if OS.get_cmdline_user_args().has("rail"):
+    var parameters:=OS.get_cmdline_user_args()
+    if parameters.has("shadows"):
+        if parameters.size()<3:quit(2);return
+        var key:=parameters[2]
+        var method:="standard" if parameters.size()<4 else parameters[3]
+        if not key.is_valid_filename() or key in ["..","."]:quit(2);return
+        scene.size=Vector2i(1000,564)
+        if method not in ["standard","legacy","taa"]:quit(2);return
+        scene.use_taa=method=="taa"
+        for moving in [false,true]:
+            for shade in [false,true]:
+                var suffix:=("-flight" if moving else "-drift")+("-on" if shade else "-off")
+                await _sequence(key+suffix,631. if moving else 1041.,moving,shade,method)
+        quit()
+        return
+    if parameters.has("rail"):
         await photo("rail-eye",[26.040993,119.3649,11.55],127.,-7.8,0,15.)
         await photo("rail-viaduct",[26.058363,119.36640,25.1],-10.,-16.,0,13.)
         await photo("rail-under",[26.058263,119.36677,10.1],-76.,4.,0,13.)

@@ -234,8 +234,8 @@ func move(scene:Node,dt:float)->void:
     geo.set_origin(next)
     next[2]=clampf(next[2],next[2]+cam._floor(geo,Vector3.ZERO,next[2])+1.47,48000.)
     anchor=next
-    geo.set_origin(anchor)
-    cam.position=Vector3.ZERO
+    geo.anchor_cell(anchor)
+    cam.position=geo.local(anchor)
     cam.basis=pose
     cam.near=.14
     cam.fov=cam.fov_target

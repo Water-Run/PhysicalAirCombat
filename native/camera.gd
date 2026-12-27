@@ -196,7 +196,7 @@ func _floor(geo:GEO,point:Vector3,agl:float)->float:
 func _clearance(geo:GEO,target:Vector3,agl:float)->void:
     # Enforce clearance at the rendered eye after the spring and orbit,
     # including the coarser terrain triangles at long camera distances.
-    var horizontal:=Vector2(position.x,position.z).length()
+    var horizontal:=Vector2(position.x-target.x,position.z-target.z).length()
     var margin:=clampf(1.4+horizontal*.0026,1.4,60.)
     var pitch:=clampf(7.+horizontal*.0117,7.,196.)
     var floor_y:=_floor(geo,position,agl)

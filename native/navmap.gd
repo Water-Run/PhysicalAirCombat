@@ -141,7 +141,7 @@ func _clouds()->void:
     var scale:=span/size.y
     weather_shader.set_shader_parameter("span",size*scale)
     weather_shader.set_shader_parameter("translation",-offset*scale)
-    weather_shader.set_shader_parameter("weather_uv",air.parameters.weather_uv)
+    weather_shader.set_shader_parameter("weather_uv",air.local_column(geo.lon,geo.lat).uv)
     weather_shader.set_shader_parameter("cloud_floor",air.base_height)
     weather_shader.set_shader_parameter("cloud_top",air.top_height)
     weather_shader.set_shader_parameter("cloud_cover",air.weather_cover)

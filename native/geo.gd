@@ -13,6 +13,15 @@ var world_x:=0.
 var world_z:=0.
 var origin:Array=[26.,119.,0.]
 
+# Keep the shadow-casting world fixed between rebases. Rounding to a
+# geographic cell also makes the reference reproducible on reverse seek.
+# The observer and map still use the exact position of the tracked object.
+func anchor_cell(point:Array)->void:
+    const SIZE:=512.
+    var x:=snappedf((float(point[1])-119.)*100120.,SIZE)
+    var z:=snappedf((26.-float(point[0]))*110790.,SIZE)
+    set_origin([26.-z/110790.,119.+x/100120.,snappedf(float(point[2]),SIZE)])
+
 func set_origin(point:Array) -> void:
     lat=point[0]
     lon=point[1]

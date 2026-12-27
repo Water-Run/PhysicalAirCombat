@@ -724,7 +724,7 @@ func _fly(remote:bool)->void:
     C.full(layer,map)
     map.ground=flight.ground
     map.air=flight.air
-    map.open(flight.ground.coarse,fields,flight.geo)
+    map.open(flight.ground.coarse,fields,flight.tracked)
     hud.map=map
     hud.scene=flight
     map.hide()

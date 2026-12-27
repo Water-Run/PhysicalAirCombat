@@ -97,3 +97,19 @@ node tools/bake.mjs MiG-29A F-20 F-5A J-7G B737-800
 - `native/tests/pose_tape.gd -- <本机录像> <起始步> <输出目录名> [帧数]` 在中性背景重绘实际存档，读相同形变场。输出仅供本地复核。机模测试另生成同方向的独立公开截图。
 - 两侧各在 18 个半径上发出 96 条轴向射线，要求先碰到喷管自身。负例在左侧检出 11 条受阻射线。改后通过。两侧垂尾底座需包住承载区。
 - 由 `data/gear/MiG-29A.json` 定义主轮转向、偏置与舱门。米格收轮扫描中首次观察到油箱和前轮舱干涉、主轮外露。调整安装包络、叉臂和舱门。复查 286 个姿态的轮轴与清洁构型外壳。相交候选与背面着色仍需结合装配关系复查。定位用的舱段尺寸和安装坐标均属模拟拟合。
+
+## 固定世界机位和阴影
+
+用同一天气、时刻和角度，分开测试相机真实移动与仅局部坐标原点移动。开关日光投影各拍 24 帧，先等 48 帧。每个像素取 RGB 均值，计数中间帧偏离相邻两帧平均值超过 12 个灰度级的比例。此探针使用 1000 × 564 分辨率并关闭 TAA。固定视角去掉顶端 60 行。垂直向下移动时按地面每帧两像素补偿，建筑视差和地形起伏仍会影响读数。
+
+在 Godot 4.8 Forward+、RTX 4060 Laptop 和本地地景上，以 1041 米固定视角测试连续 22 个中间帧。旧原点每步跟随机体时，开启投影测得 3.5517%。采用 512 米网格保持投影物坐标，结果为 0.0021%。开关投影的平均绝对差从 8.52 变为 8.54。另一个跨网格镜头从 1.2457% 降至 0.0772%，但跨界最差单帧的平均偏差从 0.525 增至 0.603。631 米平移时两组分别从 0.0388% 降至 0.0218%、从 0.0752% 降至 0.0612%。单次重定位和开启 TAA 时的重投影仍需观察，不能外推到所有显卡和视角。
+
+运行下列命令前先准备原生测试资源。用不同名称重复采样，避免混入旧图。
+
+```sh
+godot --path native -s res://tests/land.gd -- 2 shadows drifting legacy
+godot --path native -s res://tests/land.gd -- 2 shadows cell standard
+godot --path native -s res://tests/land.gd -- 2 shadows before legacy boundary
+godot --path native -s res://tests/land.gd -- 2 shadows after standard boundary
+python tools/shadow_series.py drifting cell before after
+```

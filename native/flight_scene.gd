@@ -16,6 +16,7 @@ var aircraft: Dictionary={}
 var fields: Array=[]
 var airports: Array[Node3D]=[]
 var geo:=GEO.new()
+var tracked:=GEO.new()
 var air:=ATMOSPHERE.new()
 var ground:=LAND.new()
 var city:=TOWN.new()
@@ -73,7 +74,8 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
     config=options
     quality=int(preferences.get("quality",2))
     compact=quality==0
-    geo.set_origin(packet.own.position)
+    tracked.set_origin(packet.own.position)
+    geo.anchor_cell(packet.own.position)
     fields=JSON.parse_string(FileAccess.get_file_as_string(root+"/airfields.json"))
     slot=int(packet.slot)
     add_child(air)
@@ -201,7 +203,7 @@ func _airplane(p:Dictionary,s:Dictionary,time:float) -> RIG:
     rig.basis=RIG.orientation(p.angles)
     if reviewing:
         rig.load_field(recorded_fields.get(int(p.slot),PackedFloat32Array()))
-    elif physical!=null and (int(p.slot)==slot or rig.position.length_squared()<480.*480.):
+    elif physical!=null and (int(p.slot)==slot or rig.position.distance_squared_to(ownship.position)<480.*480.):
         rig.load_field(physical.skin_field(int(p.slot)))
     elif rig.active_field:rig.load_field(PackedFloat32Array())
     rig.pose(p,time,s)
@@ -255,7 +257,7 @@ func _settle_view(p:Dictionary,s:Dictionary)->void:
     if path.length_squared()<1.:path=Vector3.FORWARD
     path=path.normalized()
     var right:=path.cross(Vector3.UP)
-    var strike:=ownship.basis*RIG.vec(p.impact)
+    var strike:=ownship.position+ownship.basis*RIG.vec(p.impact)
     var wide:=clampf(42.+4.15*sqrt(float(p.crush)),43.,86.)
     var height:=maxf(9.,wide*.286-float(s.agl))
     camera.position=strike+right*wide-path*wide*.46+Vector3.UP*height
@@ -306,8 +308,12 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
     var time:float=float(frame.tick)/maxf(30.,float(frame.get("hz",120.)))
     var dt:=maxf(0.,minf(seconds,.1))
     observer.last_packet=frame
-    if observer.photo:observer.move(self,dt)
-    else:geo.set_origin(p.position)
+    if observer.photo:
+        observer.move(self,dt)
+        tracked.set_origin(observer.anchor)
+    else:
+        tracked.set_origin(p.position)
+        geo.anchor_cell(p.position)
     var discontinuity:bool=last_tick<0 or frame.tick<last_tick or frame.tick-last_tick>300
     if int(p.end)!=6 and fixed_view:reset_camera()
     if camera.inside() and not cockpit_available(p,s):switch(1)
@@ -338,7 +344,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
         else:camera.place(geo,focus,s,focus.last_pose,dt,discontinuity)
     air.adapt(seconds)
     air.urban_glow=ground.urban_light(geo)
-    air.sync(geo,s.get("environmentTime",time))
+    air.sync(geo,s.get("environmentTime",time),tracked)
     ground.sync(geo,time,air.parameters)
     city.sync(geo,air.parameters)
     for airport in airports:airport.sync(geo,air.parameters)
