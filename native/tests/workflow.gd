@@ -845,9 +845,12 @@ func _exhibits()->void:
         await get_tree().process_frame
         var exhibit=app.home.reader.get_node("StoreManual")
         if not ensure(exhibit.specimen.has_meta("extent") and exhibit.camera.size>0.,"unframed exhibit"):return
+        await grab("overview-"+str(code),2)
         if code in [8,9]:
             if not ensure(not exhibit.lab.enabled and exhibit.plate==null,"sensor on inert exhibit"):return
         else:
+            exhibit.show_section(1)
+            if not ensure(exhibit.plate!=null and exhibit.plate.lab==exhibit.lab,"inactive exhibit graph"):return
             var slow:=BENCH.new(code)
             var fast:=BENCH.new(code)
             for i in 90:slow.advance(1./30.)
@@ -885,6 +888,14 @@ func _exhibits()->void:
         if code in [2,5,7,15,8]:
             exhibit.get_node("内构").pressed.emit()
             await grab("exhibit-core-"+str(code),3)
+        exhibit.show_section(exhibit.tabs.size()-1)
+        await get_tree().process_frame
+        if not ensure(not exhibit.history.is_empty(),"missing exhibit background"):return
+        if exhibit.lab.enabled:
+            exhibit._process(.4)
+            exhibit.show_section(1)
+            exhibit._power()
+            if not ensure(not exhibit.lab.power,"switch did not reconnect after tab change"):return
     if not ensure(app.selection==before,"bench mutated live plan"):return
     print("EXHIBIT COMPLETE ",SHOP.TYPES.size()," errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)
@@ -963,17 +974,27 @@ func _guide_check()->void:
         var guide=app.home.reader.get_node("AircraftGuide")
         var stage=app.home.reader.find_child("GuideStage",true,false)
         if not ensure(stage!=null and stage.rig.mode==app.home.guide_display,"guide display did not persist"):return
-        app.home.reader.get_node("Display0").pressed.emit()
-        if not ensure(guide.tabs.size()==5 and guide.sections[0][1].size()==6,"missing aircraft guide"):return
+        guide.get_node("Display0").pressed.emit()
+        if not ensure(guide.tabs.size()==6 and guide.sections[0][1].size()==6,"missing aircraft guide"):return
         if model in app.home.aircraft_options:
             if not ensure(guide.sections[4][1].size()==6,"no seat data for "+model):return
-        for i in 5:
+        for i in 6:
             guide.tabs[i].pressed.emit()
             if not ensure(guide.current==i,"inactive aircraft tabs"):return
             await RenderingServer.frame_post_draw
             if i==0 or model=="F-15C":await grab("guide-"+model+"-"+str(i),5)
-        app.home.reader.get_node("Display5").pressed.emit()
+        guide.get_node("Display5").pressed.emit()
         if not ensure(stage.rig.mode==5,"guide cutaway switch"):return
+        guide.show_section(0)
+        await grab("guide-"+model+"-core",4)
+        if model=="J-7G":
+            guide.get_node("Display0").pressed.emit()
+            for view in [["side",-PI*.5,.0],["under",-.956,-.59],["front",-.37,-.18]]:
+                guide.yaw=view[1]
+                guide.tilt=view[2]
+                guide._position()
+                await grab("guide-J-7G-"+view[0],5)
+            guide.get_node("Display5").pressed.emit()
         print("Guide verified ",model)
     app._quit(0 if app.error_count==0 else 1)
 
@@ -1070,9 +1091,52 @@ func _wiki()->void:
         if not ensure(not h.shelf.first.is_empty(),"no match "+query):return
     h.shelf.query.text=""
     h.shelf.render()
+    var seen:={}
     for id in h.wiki.articles:
         h._pick_entry("wiki/"+id)
         var article=h.reader.get_node("WikiPage")
+        if article.has_method("bind_model"):
+            var family:String=id.get_slice("-",0)
+            for button in article.controls:
+                if button.text.is_empty():continue
+                var font_width:=preload("res://carbon.gd").font(0).get_string_size(button.text,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x
+                if not ensure(button.size.x>font_width+59.,"truncated equipment control"):return
+            seen[family]=int(seen.get(family,0))+1
+            if not ensure(article.specimen.parts>20 and article.tabs.size()>=4 and article.history.size()>=2,"incomplete exhibit "+id):return
+            if not ensure(article.sections[0][1].size()>=6 and article.camera.size>0.,"missing exhibit values"):return
+            await grab("device-"+id,4)
+            var origin:Transform3D=article.camera.transform
+            var drag:=InputEventMouseMotion.new()
+            drag.button_mask=MOUSE_BUTTON_MASK_LEFT
+            drag.relative=Vector2(110.,-39.)
+            article._input_model(drag)
+            var wheel:=InputEventMouseButton.new()
+            wheel.button_index=MOUSE_BUTTON_WHEEL_UP
+            wheel.pressed=true
+            article._input_model(wheel)
+            if not ensure(article.scale_view<1. and not article.camera.transform.is_equal_approx(origin),"exhibit orbit failed "+id):return
+            article.get_node("ResetView").pressed.emit()
+            if not ensure(article.camera.transform.is_equal_approx(origin) and article.scale_view==1.,"exhibit reset "+id):return
+            article.get_node("内构").pressed.emit()
+            if not ensure(not article.specimen.cover.visible,"cover still visible "+id):return
+            await grab("core-"+id,3)
+            for i in article.tabs.size():
+                article.show_section(i)
+                await get_tree().process_frame
+                for text in article.heights:
+                    if not ensure(text.get_visible_line_count()>=text.get_line_count(),"clipped model tab "+id):return
+                if article.titles[i]=="扫描":
+                    for sign_ in [-1.,1.]:
+                        article.radar_control.value=sign_*article.scanner.sweep
+                        if not ensure(absf(rad_to_deg(article.scanner.moving.rotation.y)+sign_*article.scanner.sweep)<.01,"scanner travel"):return
+                        await grab("scan-"+id+("-left" if sign_<0. else "-right"),2)
+                    article.sweep_button.pressed.emit()
+                    article._process(.12)
+                    if not ensure(absf(article.radar_control.value)<article.scanner.sweep,"stalled scanner"):return
+                if article.titles[i]=="试验":await grab("bench-"+id,3)
+            article.get_node("白模").pressed.emit()
+            if not ensure(article.specimen.cover.visible,"model shell not restored "+id):return
+            continue
         var fig=article.find_child("DiagramPosition",true,false)
         if fig!=null:fig.value=.32
         await get_tree().process_frame
@@ -1084,15 +1148,23 @@ func _wiki()->void:
             await grab("wiki-swept",3)
         if id in ["aileron","elevator","thrust","seat-F-15C","radar","ditching","aoa"]:
             await grab("wiki-"+str(id),3)
+    if not ensure(seen.get("engine")==7 and seen.get("seat")==4 and seen.get("sensor")==4,"missing equipment exhibit"):return
     h._pick_entry("air/F-15C")
     var specs=h.reader.get_node("AircraftGuide")
     specs.show_section(2)
+    specs.get_node("Display5").pressed.emit()
+    specs.yaw=.96
+    specs.scale_view=.71
+    specs._position()
+    var original:Transform3D=specs.camera.transform
     await grab("wiki-source",7)
     if not ensure(specs.links.has(2),"missing engine link"):return
     specs.follow.emit("wiki/"+specs.links[2])
     if not ensure(h.entry=="wiki/engine-F100-PW-220","link did not open"):return
     h.reader.get_node("WikiPage").follow.emit("back")
-    if not ensure(h.entry=="air/F-15C","return link failed"):return
+    if not ensure(h.entry=="air/F-15C" and h.reader.get_node("AircraftGuide").current==2,"return link failed"):return
+    specs=h.reader.get_node("AircraftGuide")
+    if not ensure(specs.stage.rig.mode==5 and specs.camera.transform.is_equal_approx(original) and specs.scale_view==.71,"lost model pose on return"):return
     h._pick_entry("start")
     await get_tree().process_frame
     print("Wiki articles ",h.wiki.articles.size()," errors ",app.error_count)

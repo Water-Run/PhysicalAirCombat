@@ -73,6 +73,19 @@ class Contract(unittest.TestCase):
         with self.assertRaises(Rejected):
             self.sim.start(wind_north=-4.,wind_east=2.,pressure_msl=-4.,temperature=3.)
 
+    def test_handbook_stand(self):
+        for model in ("MiG-29A","F-15C","J-7G","F-20"):
+            frame=self.sim.request("stand",config={"aircraft":model,"loadout":3})
+            radar=frame["scanner"]
+            self.assertEqual(len(radar["size"]),3)
+            self.assertTrue(min(radar["size"])>0 and radar["center"][2]<0)
+            self.assertTrue(0<radar["sweep"]<90 and radar["rate"]>0)
+            self.assertEqual(frame["seat"]["drogues"],2 if model=="MiG-29A" else 1)
+            self.assertGreater(frame["seat"]["mass"],0)
+        other=self.sim.request("stand",config={"aircraft":"J-12","loadout":3})
+        self.assertNotIn("scanner",other)
+        self.assertNotIn("seat",other)
+
     def test_fit(self):
         config={"aircraft":"MiG-29A","stations":[7,0,4,5,0,5]}
         fit=self.sim.request("loadout",config=config)

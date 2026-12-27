@@ -19,7 +19,11 @@ def read_engine(path):
     if v.get("unit")!="LBS":raise ValueError(path)
     lines=[list(map(float,row.split())) for row in table.splitlines() if row.strip()]
     if not all(len(row)==1+len(lines[0]) for row in lines[1:]):raise ValueError(path)
+    dry=e.find("milthrust")
+    if dry is None or dry.get("unit")!="LBS":raise ValueError(path)
     return dict(thrust_n=round(float(v.text)*4.44822161526,2),wet=wet,
+                dry_n=round(float(dry.text)*4.44822161526,2),bypass=float(e.findtext("bypassratio")),
+                idle_n1=float(e.findtext("idlen1")),idle_n2=float(e.findtext("idlen2")),
                 heights=[round(h*.3048,3) for h in lines[0]],map=lines[1:])
 
 def main():

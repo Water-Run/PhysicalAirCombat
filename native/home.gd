@@ -483,7 +483,7 @@ var focused_setting:=""
 var searches:={3:"",4:""}
 var entry:="start"
 var wiki:=preload("res://wiki_catalog.gd").new()
-var wiki_history:Array[String]=[]
+var wiki_history:Array[Dictionary]=[]
 var guide_display:=0
 var atlas_image:Texture2D
 var shelf:DIR
@@ -742,10 +742,10 @@ func _guide()->void:
     for id in catalog:
         var aliases:String={"J-7G":"歼七 歼七G","J-12":"歼十二","F-15C":"F15 鹰","B737-800":"波音 七三七"}.get(id,"")
         rows.append(["air/"+id,"机体",LABELS.full_name(id,charts[id].name),
-            id+" "+aliases+" "+str(LABELS.HANDBOOK_NAMES.get(id,""))+" "+str(LABELS.HANDBOOK_ZH.get(id,""))+" "+LABELS.alias(id,4)+" "+LABELS.alias(id,2)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴"])
+            id+" "+aliases+" "+str(LABELS.HANDBOOK_NAMES.get(id,""))+" "+str(LABELS.HANDBOOK_ZH.get(id,""))+" "+LABELS.alias(id,4)+" "+LABELS.alias(id,2)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴 历史 沿革 内构"])
     for code in EXHIBIT.TYPES:
         var note:Array=EXHIBIT.NOTES[code]
-        rows.append(["load/"+str(code),"挂载",LABELS.STORES[code],"导弹 图鉴 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.alias(LABELS.STORES[code],2)])
+        rows.append(["load/"+str(code),"挂载",LABELS.STORES[code],"导弹 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.alias(LABELS.STORES[code],2)])
     for i in fields.size():
         var airport:Dictionary=fields[i]
         rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 台湾海峡 图鉴 "+AIRFIELD_GUIDE.keywords(airport)])
@@ -753,13 +753,24 @@ func _guide()->void:
     _directory(rows,entry)
 
 func _wiki_follow(key:String)->void:
+    var state:Dictionary={}
     if key=="back":
         if wiki_history.is_empty():return
-        key=wiki_history.pop_back()
+        var item:Dictionary=wiki_history.pop_back()
+        key=item.key
+        state=item.state
     else:
         if wiki_history.size()>31:wiki_history.pop_front()
-        wiki_history.append(entry)
+        for child in reader.get_children():
+            if child.has_method("save_reader"):
+                state=child.save_reader()
+                break
+        wiki_history.append({"key":entry,"state":state})
+        state={}
     _pick_entry(key,true)
+    if not state.is_empty():
+        for child in reader.get_children():
+            if child.has_method("restore_reader"):child.restore_reader(state)
 
 func _read_entry()->void:
     var code:=entry.get_slice("/",1)
@@ -778,6 +789,11 @@ func _read_entry()->void:
             brief.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
             C.divider(page,65.,y+118.,side-125.)
         C.button(page,"外设与按键",64.,size.y-103.,231.,57.,func():configure_inputs.emit(),"primary","settings--adjust")
+    elif entry.begins_with("wiki/") and wiki.articles[code].has("model"):
+        var model_page:=preload("res://equipment_manual.gd").new()
+        C.place(page,model_page,0.,64.,side,size.y-64.)
+        model_page.follow.connect(_wiki_follow)
+        model_page.setup(wiki,code,runtime,not wiki_history.is_empty())
     elif entry.begins_with("wiki/"):
         var article:=preload("res://wiki_page.gd").new()
         C.place(page,article,0.,64.,side,size.y-64.)
@@ -804,66 +820,20 @@ func _read_entry()->void:
     elif entry.begins_with("load/"):
         var manual:=EXHIBIT.new()
         C.place(page,manual,0.,64.,side,size.y-64.)
-        manual.back.connect(_pick_entry.bind("start"))
-        manual.changed.connect(func(i):_pick_entry("load/"+str(EXHIBIT.TYPES[i])))
-        manual.setup(EXHIBIT.TYPES.find(int(code)),minf(418.,side*.42))
+        manual.follow.connect(_wiki_follow)
+        var stores:=_stores_for(config)
+        manual.setup(EXHIBIT.TYPES.find(int(code)),stores.get("weights",[]),not wiki_history.is_empty())
     elif entry.begins_with("map/"):
         var guide:=AIRFIELD_GUIDE.new()
         C.place(page,guide,0.,64.,side,size.y-64.)
         guide.select.connect(func(i):_pick_entry("map/"+str(i)))
         guide.setup(fields,int(code),atlas_image)
     else:
-        var info:Dictionary=charts[code]
-        _blueprint(page,side,size.y-64.)
-        var slot:=TextureRect.new()
-        slot.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-        slot.mouse_filter=MOUSE_FILTER_STOP
-        var desc:=AIRCRAFT_GUIDE.description(code,info)
-        var sheet_h:=clampf(size.y*.295,224.,348.)
-        var inset:=clampf(side*.038,26.,55.)
-        var view_top:=168. if size.y<820. else 186.
-        var sheet_top:=size.y-sheet_h-17.
-        C.place(page,slot,0.,view_top,side,sheet_top-view_top)
-        var stage:=preload("res://bay.gd").new()
-        slot.add_child(stage)
-        stage.choose_backdrop(3)
-        stage.resize_for(slot.size*1.45)
-        if stage.inspect(runtime,{"loadout":3},code,0,info,"guide"):
-            slot.texture=stage.get_texture()
-            slot.gui_input.connect(func(e):
-                if e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_LEFT:stage.tick(0.,{},[],e.relative,0.)
-                if e is InputEventScreenDrag:stage.tick(0.,{},[],e.relative,0.)
-                if e is InputEventMouseButton and e.pressed:
-                    if e.double_click:stage.reset_view()
-                    elif e.button_index in [4,5]:stage.tick(0.,{},[],Vector2.ZERO,-1. if e.button_index==4 else 1.))
-            stage.name="GuideStage"
-            stage.rig.inspect(guide_display)
-            stage.repaint()
-            var icons:=RIG.STATIC_ICONS
-            var modes:Array[Button]=[]
-            for i in RIG.STATIC_MODES.size():
-                var btn:=C.button(page,"",side-216.+42.*i,103.,40.,40.,func():
-                    guide_display=RIG.STATIC_MODES[i]
-                    stage.rig.inspect(guide_display)
-                    stage.repaint()
-                    for j in modes.size():C.skin(modes[j],"selected" if i==j else "dark"),
-                    "selected" if RIG.STATIC_MODES[i]==guide_display else "dark",icons[i])
-                btn.name="Display"+str(RIG.STATIC_MODES[i])
-                btn.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-                btn.tooltip_text=RIG.MODES[RIG.STATIC_MODES[i]]
-                modes.append(btn)
-        C.label(page,"机体图鉴    /    "+("可驾驶" if code in aircraft_options else "AI")+"    /    "+desc[1],inset,80.,side-371.,32.,15,C.PALE,2)
-        var fullname:=LABELS.full_name(code,info.name)
-        var title_w:=side-inset-362.
-        var title_px:=clampi(floori(35.*title_w/C.font(1).get_string_size(fullname,HORIZONTAL_ALIGNMENT_LEFT,-1,35).x),20,35)
-        C.label(page,fullname,inset-2.,110.,title_w,56.,title_px,C.INK,1)
         var specs:=AIRCRAFT_GUIDE.new()
-        C.place(page,specs,inset,sheet_top,side-2.*inset,sheet_h)
-        specs.setup(code,info,stage.frame.get("seat",{}),code in aircraft_options)
-        specs.links=wiki.equipment.get(code,{})
+        C.place(page,specs,0.,64.,side,size.y-64.)
         specs.follow.connect(_wiki_follow)
-        if not wiki_history.is_empty():
-            C.button(page,"返回词条",side-183.,151.,138.,37.,_wiki_follow.bind("back"),"dark","arrow--left",15)
+        specs.display_changed.connect(func(value:int):guide_display=value)
+        specs.setup(code,charts[code],runtime,code in aircraft_options,wiki.equipment.get(code,{}),not wiki_history.is_empty(),guide_display)
 
 func _sea_controls(offset:float)->void:
     var y:=89.

@@ -118,6 +118,7 @@ struct Contact {
 };
 
 struct Avionics {
+    static constexpr double sweep_deg=58.,sweep_rad_s=2.126;
     Mode mode=Mode::navigation;
     bool irst=false;
     double sensor_cooling=0.;

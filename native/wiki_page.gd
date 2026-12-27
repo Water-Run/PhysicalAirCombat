@@ -65,8 +65,9 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
         aux+=42.
         if stacked:y=aux
     var sections:=[["工作原理",record.principle,"layers"],["在模拟器里观察",record.observe,"view"],["读数与限制",record.limits,"information"]]
+    var story:=preload("res://wiki_history.gd").concept(code)
+    if not story.is_empty():sections.append(["历史沿革",story,"renew"])
     for row in sections:
-        if row==sections[1] and record.has("bench"):y=_measurements(record.bench,w,y)
         C.divider(sheet,0.,y,w)
         _heading(0.,y+6.,w,row[0],row[2])
         y=_paragraph(row[1],w,0.,y+51.,17,C.MUTED)+14.
@@ -85,22 +86,11 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
         aux+=19.
     sheet.custom_minimum_size.y=maxf(y,aux)+20.
 
-func _measurements(rows:Array,w:float,y:float)->float:
-    C.divider(sheet,0.,y,w)
-    _heading(0.,y+7.,w,"游戏实测    /    480 Hz","analytics")
-    y+=58.
-    var items:=[["初始条件","人椅分离","主伞张开","最大升高"]]
-    var labels:=["地面静止","低速平飞","高速平飞"]
-    for i in 3:
-        var sample:Dictionary=rows[i]
-        items.append([labels[i],"%.2f s"%sample.release,"%.2f s"%sample.open,"%.1f m"%sample.rise])
-    for i in items.size():
-        C.divider(sheet,0.,y,w,35.,Color("19222e") if i%2==0 else Color("131a23"))
-        for j in 4:
-            var txt:=C.label(sheet,items[i][j],8.+w*j*.25,y,w*.25-16.,35.,15,
-                C.PALE if i==0 else C.INK,0 if i==0 or j==0 else 2)
-            if j!=0:txt.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-        y+=35.
-    var note:="晴空，半油，无外挂。两组平飞初高 750 m，真空速分别为 77.17 和 215 m/s。时间从离轨算起，主伞张开按充气比例达到 96%% 记录。地面静止组着地速率 %.1f m/s。"%rows[0].touchdown
-    y=_paragraph(note,w,0.,y+10.,14,C.MUTED)
-    return y+12.
+func save_reader()->Dictionary:
+    var slider:=find_child("DiagramPosition",true,false) as Range
+    return {"scroll":get_node("Article").scroll_vertical,"position":slider.value if slider!=null else 0.}
+
+func restore_reader(state:Dictionary)->void:
+    var slider:=find_child("DiagramPosition",true,false) as Range
+    if slider!=null:slider.value=state.position
+    get_node("Article").set_deferred("scroll_vertical",state.scroll)

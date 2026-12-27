@@ -347,6 +347,9 @@ func _equipment(profiles:Dictionary,fleet:Array)->void:
                 "escape canopy chute crew","seat")
             articles[sid].aircraft.append(code)
             if trials.has(code):articles[sid]["bench"]=trials[code]
+        for slot in keys:
+            var id:String=keys[slot]
+            if id!="weatherRadar":articles[id]["model"]={2:"engine",3:"scanner",4:"seat"}[slot]
         equipment[code]=keys
 
 func build(profiles:Dictionary,fleet:Array)->void:
@@ -365,5 +368,5 @@ func rows()->Array:
         for id in articles:
             var a:Dictionary=articles[id]
             if a.group!=group:continue
-            list.append(["wiki/"+id,group,a.title,a.term+" "+a.lead+" "+a.principle+" "+a.observe+" "+a.limits+" "+" ".join(a.aircraft)])
+            list.append(["wiki/"+id,group,a.title,a.term+(" 历史 沿革 三维 模型 参数" if a.has("model") else " "+preload("res://wiki_history.gd").concept(id))+" "+a.lead+" "+a.principle+" "+a.observe+" "+a.limits+" "+" ".join(a.aircraft)])
     return list

@@ -1,9 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-extends Control
+extends "res://wiki_model.gd"
 ## Interactive museum display. Photometry and wheel motion are illustrative,
 ## with no real guidance constants, control output or engineering drawings.
-const C=preload("res://carbon.gd")
-const RIG=preload("res://rig.gd")
 const NAMES=preload("res://designations.gd")
 const TYPES:=[10,11,12,13,14,2,3,4,5,6,7,15,8,9]
 const NOTES:={
@@ -21,25 +19,28 @@ const NOTES:={
     8:["训练器材","吊舱","训练吊舱与挂点刚性连接，可旋转查看外壳、端口和支架。","项目机队资料   /   训练吊舱"],
     9:["训练器材","练习弹","无动力训练模型。离架后保留原有速度，继续受重力作用。","项目机队资料   /   练习弹"],
     7:["苏联","半主动雷达","展品展示雷达整流罩和特征明显的中央翼面。","项目机队资料   /   R-27R"]}
-signal back
-signal changed(index:int)
+const ORIGINS:={
+    10:"响尾蛇系列的早期量产型之一。后续改型逐步采用不同的探测和冷却方式。",
+    11:"R-3S 属于 K-13 家族。保留下来的展品可以用来比较早期几种小型红外挂载的外形。",
+    12:"早期霹雳系列的一支。与 R-3S 对照，可以看到相近的总体布局。",
+    13:"霹雳-5 的后续型号。展台将 E 型与早期霹雳-2 分开陈列，保留了外形差别。",
+    14:"霹雳-8 沿着与霹雳-5 不同的技术路线发展，外形上也容易分辨。",
+    2:"美国空军资料记录，L 型于 1976 年开始交付。这是响尾蛇系列从早期型号向全向红外型号演进的一步。",
+    3:"M 型承接 L 型，1983 年开始交付。展台保留同一系列中两代型号以便对照观察。",
+    4:"R-60 系列发展出的改型。将模型转到侧面，可以观察这一系列较短的弹体。",
+    5:"R-73 作为后续一代红外挂载，与 R-60 系列长期出现在米格-29 的机型资料中。",
+    6:"M 型属于麻雀系列后续改型。美国空军的系列回顾将它与早期批次分开介绍。",
+    7:"R-27 家族包括采用不同探测方式的型号。R 型与 T 型保留了相似的中央翼面。",
+    15:"R-27T 与 R-27R 分属同一系列的不同支系。展台分别还原其光学窗口和整流罩。",
+    8:"模拟器中的通用训练载荷，用于观察挂点连接和机翼受载。没有指定现实厂商或服役年代。",
+    9:"模拟器中的通用无动力训练载荷，供离架和重力作用演示。没有指定现实服役型号。"}
 var choice:=0
-var stage:SubViewport
-var camera:Camera3D
-var specimen:Node3D
-var drag:=false
-var start:=Vector2.ZERO
-var yaw:=1.26
-var tilt:=.32
-var scale_view:=1.
 const LAB=preload("res://detector_lab.gd")
 const GRAPH=preload("res://bench_graph.gd")
 var lab:LAB
 var animated:=true
 var elapsed:=0.
-var model_view:TextureRect
 var plate:GRAPH
-var span:=0.
 var readings:Dictionary={}
 var power:Button
 var illumination:Button
@@ -47,124 +48,88 @@ var refrigeration:Button
 var pause:Button
 var intensity:HSlider
 
-func setup(index:int,right:float)->void:
+func setup(index:int,weights:Array,back:bool)->void:
     name="StoreManual"
     choice=index
     var code:int=TYPES[choice]
     var note:Array=NOTES[code]
     lab=LAB.new(code)
-    span=size.x-right
-    var chart_h:=clampf(size.y*.285,166.,264.) if lab.enabled else 0.
-    var base:=size.y-chart_h-15.
-    C.divider(self,0.,0.,span,size.y,Color("0a121c"))
-    for i in 16:C.divider(self,span*(i+.5)/16.,0.,1.,size.y,Color("9bc3e80b"))
-    for i in 12:C.divider(self,0.,size.y*(i+.5)/12.,span,1.,Color("9bc3e80b"))
-    C.label(self,"飞行手册    /    挂载    /    %02d"%[choice+1],35.,20.,span-70.,36.,16,C.PALE,2)
-    C.label(self,NAMES.STORES[code],31.,54.,span-70.,82.,60,C.INK,1)
-    C.label(self,note[0]+"     ·     "+note[1],36.,136.,span-72.,34.,18,C.MUTED)
-    stage=SubViewport.new()
-    stage.own_world_3d=true
-    stage.transparent_bg=true
-    stage.msaa_3d=Viewport.MSAA_4X
-    stage.render_target_update_mode=SubViewport.UPDATE_ONCE
-    add_child(stage)
-    model_view=TextureRect.new()
-    model_view.texture=stage.get_texture()
-    model_view.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
-    model_view.mouse_filter=MOUSE_FILTER_STOP
-    model_view.mouse_default_cursor_shape=CURSOR_DRAG
-    C.place(self,model_view,0.,145.,span,base-253.)
-    stage.size=Vector2i(model_view.size*minf(1.75,1900./span))
-    model_view.gui_input.connect(_input_model)
-    var studio:=WorldEnvironment.new()
-    studio.environment=Environment.new()
-    studio.environment.ambient_light_source=Environment.AMBIENT_SOURCE_COLOR
-    studio.environment.ambient_light_color=Color("e0eaff")
-    studio.environment.ambient_light_energy=.64
-    stage.add_child(studio)
-    for i in 2:
-        var light:=DirectionalLight3D.new()
-        light.rotation_degrees=Vector3(-40.,-24.,0.) if not i else Vector3(34.,162.,14.)
-        light.light_color=Color("fff2dc") if not i else Color("96cbfd")
-        light.light_energy=1.6 if not i else 1.13
-        stage.add_child(light)
-    camera=Camera3D.new()
-    camera.current=true
-    stage.add_child(camera)
-    specimen=RIG.component(code)
-    stage.add_child(specimen)
-    var toggle:=C.button(self,"内构",span-138.,31.,104.,44.,Callable(),"dark","layers",16)
-    var legend:=C.label(self,"前端  探测    紫  控制    黄  储能    灰  动力" if code not in [8,9] else "训练载荷    /    支撑结构",35.,base-113.,span-70.,34.,15,C.PALE)
-    legend.visible=false
-    toggle.pressed.connect(func():
-        legend.visible=not legend.visible
-        toggle.text="外观" if legend.visible else "内构"
-        RIG.show_core(specimen,legend.visible)
-        if lab.enabled:_read()
-        stage.render_target_update_mode=SubViewport.UPDATE_ONCE)
-    _position()
-    C.label(self,"拖动旋转     滚轮缩放     双击复位",35.,base-76.,span-63.,30.,15,C.MUTED)
-    C.label(self,note[3],35.,base-44.,span-63.,27.,14,C.PALE,2)
-    C.divider(self,span,0.,right,size.y,C.BASE)
-    var x:=span+30.
-    var w:=right-60.
-    C.label(self,"挂载图鉴",x,14.,w,49.,29,C.INK,1)
-    var choices:=[]
-    for id in TYPES:choices.append(NAMES.STORES[id])
-    C.field(self,choices,index,x,73.,w,45.,changed.emit)
-    var text_:=C.label(self,note[2],x,126.,w,87.,16,C.INK)
-    text_.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    C.divider(self,x,221.,w)
+    open_view(NAMES.STORES[code],"挂载图鉴    /    %02d"%(choice+1),note[0]+"    ·    "+note[1],back,303. if lab.enabled else 218.)
+    bind_model(RIG.component(code),[["外观","color-palette"],["内构","layers"]],Vector2(-1.285,.133))
+    var values:=[["cube","类别",note[1]],["activity","模拟质量","%.1f kg"%weights[code] if code<weights.size() else "—"],
+        ["expand-all","模型全长","%.2f m"%(frame_half.z*2.)]]
     if lab.enabled:
-        plate=GRAPH.new()
-        plate.lab=lab
-        C.place(self,plate,22.,base,span-44.,chart_h)
-        var compact:=size.y<750.
-        var line:=30. if compact else 36.
-        C.label(self,"照射与接收" if lab.radar() else "红外探测演示",x,227.,w-92.,44.,21,C.INK,1)
-        pause=C.button(self,"暂停",x+w-87.,232.,87.,35.,_pause,"secondary","",15)
-        var y:=279.
-        for k in ["元件","调制","冷却","温度","电源"]:
-            C.divider(self,x,y,w)
-            C.label(self,k,x,y,w*.22,line,15,C.MUTED)
-            var value:=C.label(self,"",x+w*.22,y,w*.78,line,15,C.INK)
-            value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-            readings[k]=value
-            y+=line
-        C.divider(self,x,y,w)
-        C.label(self,"照射强度" if lab.radar() else "光源亮度",x,y+5.,w*.34,38.,15,C.MUTED)
-        intensity=HSlider.new()
-        intensity.min_value=0.
-        intensity.max_value=1.
-        intensity.step=.01
-        intensity.value=lab.source
-        intensity.value_changed.connect(func(v):lab.source=v)
-        C.place(self,intensity,x+w*.34,y+9.,w*.66,29.)
-        y+=50.
-        for i in 3:
-            var temp:float=[-8.,22.,42.][i]
-            C.button(self,["低温","常温","高温"][i],x+i*(w+4.)/3.,y,(w-8.)/3.,36.,_ambient.bind(temp),"default","",15)
-        y+=41.
-        var bw:=(w-8.)/3.
-        power=C.button(self,"断电",x,y,bw,37.,_power,"secondary","",15)
-        illumination=C.button(self,"遮挡",x+bw+4.,y,bw,37.,_cover,"secondary","",15)
-        refrigeration=C.button(self,"停冷",x+2.*(bw+4.),y,bw,37.,_cool,"secondary","",15)
-        refrigeration.disabled=lab.cooling==0
-        y+=44.
-        var caveat:=C.label(self,"示意盘、色彩、冷却与响应为展台拟合。",x,y,w,42.,14,C.MUTED)
-        caveat.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-        C.button(self,"复位",x+w-89.,size.y-69.,89.,46.,_reset,"default","",16)
-        _read()
+        values.append_array([["connection-signal","探测演示",LAB.MODELS[code][0]],["settings--adjust","信号示意",LAB.PATTERNS[lab.pattern]],
+            ["windy","散热演示",LAB.COOLING[lab.cooling]]])
     else:
-        C.label(self,"训练挂载",x,236.,w,45.,21,C.INK,1)
-        var table:=[["类别",note[1]],["探测器","无"],["调制盘","无"],["冷却","不适用"],
-            ["安装状态","挂点连接" if code==8 else "无动力"],["检查方式","切换内构查看支撑"]]
-        for j in table.size():
-            var y:=301.+j*42.
-            C.divider(self,x,y,w)
-            C.label(self,table[j][0],x,y,w*.42,41.,16,C.MUTED)
-            C.label(self,table[j][1],x+w*.42,y,w*.58,41.,16,C.INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-    C.button(self,"快速入门",x,size.y-69.,w-100. if lab.enabled else w,46.,back.emit,"secondary","arrow--left",17)
+        values.append_array([["layers","安装","挂点连接" if code==8 else "无动力"],["connection-signal","探测器","无"],["power","冷却","不适用"]])
+    add_tab("参数","analytics",note[2],values,"质量来自挂载配置，全长取自展品模型。内部功能分区和信号响应仅用于讲解。")
+    if lab.enabled:custom[add_tab("演示","activity","")]=_bench
+    var switcher:=[]
+    for k in TYPES:
+        if k!=code:switcher.append(["cube",NOTES[k][1],NAMES.STORES[k],"load/"+str(k)])
+    switcher.append(["arrow--left","飞行手册","快速入门","start"])
+    add_tab("其他挂载","grid","选择同一系列的其他型号，对照展品外观。",switcher)
+    finish([["沿革" if lab.enabled else "用途",ORIGINS[code]],["资料",note[3]]])
+
+func _set_view(which:int)->void:
+    super._set_view(which)
+    hint.text="前端为探测区，紫色为控制，黄色为储能，灰色为动力" if which==1 and lab.enabled else (
+        "训练载荷    /    支撑结构" if which==1 else "拖动旋转    滚轮缩放    双击复位")
+    if lab.enabled and which==1:
+        var core:=specimen.get_node_or_null("FunctionalGroups")
+        if core!=null:core.display(lab)
+
+func _bench()->float:
+    var stack:=span<765.
+    var w:=span-57. if stack else clampf(span*.366,303.,442.)
+    var chart:=span-57. if stack else span-w-78.
+    var chart_h:=clampf(data_h-149.,147.,254.) if not stack else 181.
+    var x:=20. if stack else chart+40.
+    var y:=chart_h+26. if stack else 11.
+    plate=GRAPH.new()
+    plate.lab=lab
+    C.place(panel,plate,20.,12.,chart,chart_h)
+    var title:="照射与接收" if lab.radar() else "红外探测演示"
+    C.label(panel,title,x,y,w-145.,36.,17,C.INK,1)
+    pause=C.button(panel,"暂停",x+w-139.,y,68.,34.,_pause,"secondary","",14)
+    C.button(panel,"复位",x+w-69.,y,69.,34.,_reset,"default","",14)
+    y+=39.
+    readings.clear()
+    for k in ["温度","电源","冷却","元件","调制"]:
+        C.divider(panel,x,y,w)
+        C.label(panel,k,x,y,w*.22,26.,14,C.MUTED)
+        var value:=C.label(panel,"",x+w*.22,y,w*.78,26.,14,C.INK)
+        value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+        readings[k]=value
+        y+=26.
+    C.label(panel,"照射强度" if lab.radar() else "光源亮度",x,y+3.,w*.34,34.,15,C.MUTED)
+    intensity=HSlider.new()
+    intensity.min_value=0.
+    intensity.max_value=1.
+    intensity.step=.01
+    intensity.value=lab.source
+    intensity.value_changed.connect(func(v):lab.source=v)
+    C.place(panel,intensity,x+w*.34,y+6.,w*.66,29.)
+    y+=42.
+    var end:=y
+    if not stack:
+        x=20.
+        y=chart_h+17.
+        w=chart
+    for i in 3:
+        var temp:float=[-8.,22.,42.][i]
+        C.button(panel,["低温","常温","高温"][i],x+i*(w+4.)/3.,y,(w-8.)/3.,35.,_ambient.bind(temp),"default","",15)
+    y+=39.
+    var bw:=(w-8.)/3.
+    power=C.button(panel,"断电",x,y,bw,35.,_power,"secondary","",15)
+    illumination=C.button(panel,"遮挡",x+bw+4.,y,bw,35.,_cover,"secondary","",15)
+    refrigeration=C.button(panel,"停冷",x+2.*(bw+4.),y,bw,35.,_cool,"secondary","",15)
+    refrigeration.disabled=lab.cooling==0
+    _read()
+    if stack:return _paragraph("盘面、色彩、冷却与响应均为展台示意。",y+42.,true)+8.
+    C.label(panel,"盘面与响应为展台示意。",chart+40.,end,span-chart-76.,28.,14,C.MUTED)
+    return maxf(y+42.,end+30.)
 
 func _reset()->void:
     lab=LAB.new(TYPES[choice])
@@ -213,31 +178,9 @@ func _read()->void:
     plate.queue_redraw()
 
 func _process(delta:float)->void:
-    if not animated or not is_instance_valid(plate):return
+    if not animated or not is_instance_valid(plate) or not plate.is_inside_tree():return
     lab.advance(delta)
     elapsed+=delta
     if elapsed<1./30.:return
     elapsed=fmod(elapsed,1./30.)
     _read()
-
-func _position()->void:
-    specimen.basis=Basis(Vector3.FORWARD,tilt)*Basis(Vector3.UP,yaw)
-    var extent:Array=specimen.get_meta("extent",[])
-    var length_:float=extent[1][2]-extent[0][2] if extent.size()==2 else 3.
-    camera.set_orthogonal(length_*1.25*model_view.size.y/model_view.size.x*scale_view,.01,70.)
-    camera.look_at_from_position(Vector3(0,0,5.),Vector3.ZERO,Vector3.UP)
-    stage.render_target_update_mode=SubViewport.UPDATE_ONCE
-
-func _input_model(e:InputEvent)->void:
-    if e is InputEventMouseButton:
-        if e.button_index==MOUSE_BUTTON_LEFT:drag=e.pressed
-        if e.pressed and e.double_click:
-            yaw=1.26;tilt=.32;scale_view=1.
-        if e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
-            scale_view=clampf(scale_view*(.84 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.19),.17,2.)
-    elif e is InputEventMouseMotion and drag:
-        yaw+=e.relative.x*.009;tilt+=e.relative.y*.01
-    elif e is InputEventScreenDrag:
-        yaw+=e.relative.x*.009;tilt+=e.relative.y*.01
-    else:return
-    _position()

@@ -726,7 +726,13 @@ struct Session {
         if(a.escape.fitted && request.contains("config")){
             const auto fit=fit_for(a.spec);
             out["seat"]={{"label",fit.label},{"mass",fit.chair},{"boost",fit.burn_time},
-                         {"rail",fit.rail_speed},{"canopy",fit.canopy},{"lines",fit.lines}};
+                         {"rail",fit.rail_speed},{"canopy",fit.canopy},{"lines",fit.lines},
+                         {"drogues",fit.drogues},{"crew",fit.pack},{"hood",fit.hood}};
+        }
+        if(request.contains("config")){
+            if(const auto* radar=installation(a.spec.id,"radar"))
+                out["scanner"]={{"size",vector(radar->half*2.)},{"center",vector(radar->center)},
+                                {"sweep",Avionics::sweep_deg},{"rate",Avionics::sweep_rad_s}};
         }
         return out;
     }
