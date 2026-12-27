@@ -33,7 +33,7 @@ def run(cmd, env=None):
 
 def main():
     p = argparse.ArgumentParser()
-    p.add_argument("models", nargs="*", default=["MiG-29A", "F-20", "F-5A", "J-7G", "B737-800"])
+    p.add_argument("models", nargs="*", default=["MiG-29A", "F-20", "F-5A", "J-7G", "F-15C", "B737-800"])
     p.add_argument("--rays", type=int, default=96)
     p.add_argument("--skip-build", action="store_true", help="skip bake/skin/godot compile")
     p.add_argument("--allow-audit-warn", action="store_true")
@@ -46,8 +46,9 @@ def main():
     env["APPDATA"] = str(home)
 
     bake_keys = list(args.models)
+    if "F-15C" in args.models:bake_keys.append("store-7")
     for m in args.models:
-        if (ROOT / "tools/modeler/cockpit.ts").exists() and m in ("MiG-29A", "F-20", "J-7G"):
+        if (ROOT / "tools/modeler/cockpit.ts").exists() and m in ("MiG-29A", "F-20", "J-7G","F-15C"):
             if f"{m}.pit" not in bake_keys:
                 bake_keys.append(f"{m}.pit")
 

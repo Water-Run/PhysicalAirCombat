@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
+import eagleLegs from "../../data/gear/F-15C.json";
 import sharkLegs from "../../data/gear/F-20.json";
 import freedomLegs from "../../data/gear/F-5A.json";
 import fulcrumLegs from "../../data/gear/MiG-29A.json";
@@ -69,8 +70,8 @@ function wheel(parent:Parent,p:Paints,r:number,t:number,x:number,mig:boolean) {
 export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
                             pos:V, height:number, skinY?:(wx:number,wz:number)=>number):Animate {
   const side=[0,-1,1][index], nose=index===0;
-  const f20=p.id==="F-20";
-  const link=(mig?fulcrumLegs:f20?sharkLegs:freedomLegs).legs[index];
+  const f20=p.id==="F-20",eagle=p.id==="F-15C";
+  const link=(mig?fulcrumLegs:eagle?eagleLegs:f20?sharkLegs:freedomLegs).legs[index];
   const r=link.wheel.radius,t=link.wheel.width;
   const pivot:V=[link.pivot[0]+(mig?side*t*.64:0),link.pivot[1],link.pivot[2]];
   const main=group(parent,"gear swing",pivot);
@@ -171,7 +172,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   // the torque-link fairing into the actual wing/duct surface at the lip.
   function envelope(wx:number,wz:number):number{
     const skin=skinY?skinY(wx,wz):hy;
-    if(nose||mig)return skin;
+    if(nose||mig||eagle)return skin;
     const x=Math.abs(wx),z=Math.abs(wz-hz);
     const middle=f20?.738:.669,depth=f20?-.539:-.476;
     const rim=Math.hypot(x-middle,z);
@@ -180,7 +181,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const cover=Math.min(skin,depth+.082*smooth((x-middle-.32)/.422)+.018*z);
     return skin+(cover-skin)*Math.max(tyre,link);
   }
-  if(!nose&&!mig){
+  if(!nose&&!mig&&!eagle){
     // The wing and intake openings have different rim heights. Build
     // a fixed return around the centre keel and both end frames.
     const u=f20?.326:.269;
@@ -234,8 +235,9 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
 }
 
 export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):Animate {
-  const shark=p.id==="F-20";
-  const i=side<0?0:1, r=mig?.506:shark?.446:p.id==="F-5A"?.287:.309, depth=mig?.927:shark?.709:p.id==="F-5A"?.618:.644;
+  const shark=p.id==="F-20", eagle=p.id==="F-15C";
+  const i=side<0?0:1, r=eagle?.594:mig?.506:shark?.446:p.id==="F-5A"?.287:.309;
+  const depth=eagle?1.067:mig?.927:shark?.709:p.id==="F-5A"?.618:.644;
   const base=group(parent,"jet pipe",pos);
   const outside=group(base,"variable nozzle");
   if(mig){
@@ -262,7 +264,7 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
   rod(outside,p.darkMetal,[0,0,depth],[0,0,depth*.18],r*.90,r*.981,72,true);
   outside.userData.extension=depth;
   for(let j=0;j<5;++j) ring(base,p.darkMetal,[0,0,j*depth*.075-depth*.17],r*(.845-j*.005),.011);
-  const count=mig?24:18;
+  const count=eagle?15:mig?24:18;
   // Circumferentially interleaved petals and darker inner liner.
   const pt=(a:number,rad:number,z:number):V=>[Math.cos(a)*r*rad,Math.sin(a)*r*rad,z*depth];
   for(let j=0;j<count;++j) {
@@ -270,7 +272,14 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
     quad(outside,j%3?p.steel:p.heat,[pt(a,.997,.18),pt(a+d*.956,.997,.18),
       pt(a+d*.88,.923,1),pt(a+d*.07,.923,1)]);
     quad(outside,p.darkMetal,[pt(a,.94,.25),pt(a+d,.94,.25),pt(a+d,.87,1),pt(a,.87,1)]);
-    rod(outside,p.darkMetal,pt(a+d*.46,.983,.34),pt(a+d*.46,.955,.64),.0065,.005,8);
+    if(eagle){
+      // Exposed actuator links over the hot outer petals.
+      const angle=a+d*.49;
+      rod(outside,p.darkMetal,pt(angle,1.082,.187),pt(angle,1.047,.448),.027,.024,10);
+      rod(outside,p.chrome,pt(angle,1.049,.425),pt(angle,.97,.818),.015,.013,10);
+      for(const s of [-1,1])rod(outside,p.steel,pt(angle+s*d*.28,1.014,.614),pt(angle,.978,.828),.011,.016,8);
+      rod(outside,p.darkMetal,pt(a+.32*d,1.052,.442),pt(a+.68*d,1.052,.442),.025,.023,10);
+    }else rod(outside,p.darkMetal,pt(a+d*.46,.983,.34),pt(a+d*.46,.955,.64),.0065,.005,8);
     quad(base,p.heat,[pt(a,.03,-.045),pt(a+.3,.74,-.038),pt(a+.35,.745,.033),pt(a+d,.06,-.05)]);
   }
   ring(outside,p.darkMetal,[0,0,depth*.992],r*.9,.014);
@@ -278,7 +287,7 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
   core.userData.dynamic=true;
   core.name="exhaust";
   disc(base,core,[0,0,-depth*.091],r*.888,72);
-  if(mig){
+  if(mig||eagle){
     for(let j=0;j<36;j++){
       const a=tau*j/36,s=tau/36;
       quad(base,j%2?p.darkMetal:p.heat,[pt(a,.198,-.087),pt(a+s*.75,.198,-.087),

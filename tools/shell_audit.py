@@ -341,7 +341,7 @@ def audit(key, res=180, strict=False):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
-    p.add_argument("aircraft", nargs="*", default=["MiG-29A", "F-20", "F-5A", "J-7G", "B737-800"])
+    p.add_argument("aircraft", nargs="*", default=["MiG-29A", "F-20", "F-5A", "J-7G", "F-15C", "B737-800"])
     p.add_argument("--res", type=int, default=180)
     p.add_argument("--strict", action="store_true")
     args = p.parse_args()

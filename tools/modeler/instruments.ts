@@ -264,8 +264,14 @@ export class Instruments3D {
   private readonly lens=new T.MeshBasicMaterial({color:0xb0e1e1,transparent:true,opacity:.038,depthWrite:false});
   private last=-1;
 
-  constructor(private readonly panel:T.Group,private readonly mig:boolean,chinese=false){
+  constructor(private readonly panel:T.Group,private readonly mig:boolean,chinese=false,eagle=false){
     this.dials=instrumentSet(mig,chinese);
+    if(eagle){
+      this.dials.fuel.max=150;
+      this.dials.fuel.divisions=10;
+      this.dials.flow0.max=this.dials.flow1.max=44;
+      this.dials.flow0.divisions=this.dials.flow1.divisions=11;
+    }
     const sheet=canvas(6*256,4*256);
     Object.values(this.dials).forEach((dial,i)=>{
       sheet.save();

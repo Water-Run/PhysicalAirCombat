@@ -72,6 +72,31 @@ def rack_clearance(doc, frames, poses):
     require(limit > .01, "rack in gear sweep")
 
 
+def aft_rack_clearance(doc, frames, poses):
+    """Check the most forward point of both loaded cheek racks during travel."""
+    key = "store-7"
+    shape = json.loads((BAKE / (key+".json")).read_text("utf8"))
+    _, xyz, _, _ = gather(shape, (BAKE / (key+".bin")).read_bytes())
+    nodes = doc["nodes"]
+    ids = {n["part"]: str(i) for i,n in enumerate(nodes) if n["name"]=="store"}
+    limit = float("inf")
+    groups = None
+    for row in poses:
+        matrices = row["matrices"]
+        v, triangles, meta = build_posed_scene(doc,frames,matrices)
+        if groups is None:
+            parts = np.array([p for _,p,_,_ in meta])
+            groups = {p:np.unique(triangles[parts==p]) for p in (14,15,28,29)}
+        for side in (0,1):
+            rack = 28+side
+            transform = np.array(matrices[ids[rack]]).reshape(4,3)
+            nose = (xyz @ transform[:3,2]).min()+transform[3,2]
+            closest = min(nose, v[groups[rack],2].min())
+            limit = min(limit, closest-v[groups[14+side],2].max())
+    print(f"  minimum longitudinal bay / loaded aft rack separation {limit:.4f} m")
+    require(limit > .01, "aft rack or load in gear sweep")
+
+
 def gear_clearance(doc, frames, poses):
     """Cross the baked triangle edges in both directions at each measured pose.
 
@@ -135,7 +160,7 @@ def check(key):
     require(all(set(row["matrices"]) == ids for row in poses), f"{key}: disappearing actuator")
     for i in ids:
         require(int(i) < len(nodes) and (nodes[int(i)].get("binding") or nodes[int(i)]["name"]), f"{key} unknown actuator {i}")
-    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A"):
+    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C"):
         legs = json.loads((ROOT/"data/gear"/(key+".json")).read_text("utf8"))["legs"]
         axle_check(key, legs, nodes, poses)
 
@@ -151,8 +176,9 @@ def check(key):
         require(pieces, f"{key}: missing {group}")
         return np.concatenate(pieces)
 
-    if key in ("F-5A", "F-20"):
+    if key in ("F-5A", "F-20", "F-15C"):
         rack_clearance(doc, frames, poses)
+    if key=="F-15C":aft_rack_clearance(doc,frames,poses)
     if key=="J-7G":
         gear_clearance(doc,frames,poses)
         wind=vertices("windscreen",True)
@@ -191,7 +217,7 @@ def check(key):
         # The first overhead bin previously protruded through the roof.
         require(np.max(abs(deck[(deck[:,2]<-13.) & (deck[:,1]>1.),0])) < .97,"forward stowage outside fuselage")
 
-    if key not in ("F-5A","J-7G","B737-800","MiG-29A"):
+    if key not in ("F-5A","J-7G","B737-800","MiG-29A","F-15C"):
         return len(poses)
     v,t,meta=build_posed_scene(doc,frames,clean["matrices"])
     select=np.array([kind!="interior" and not nodes[i]["props"].get("inside_part") for i,_,kind,_ in meta])
@@ -205,6 +231,20 @@ def check(key):
         hits=scene.run(o,d,query="INTERSECT")
         return [meta[index[h]][0] if h>=0 else -1 for h in hits]
 
+    if key=="F-15C":
+        for side in [-1,1]:
+            # Keep both aft openings clear of sponsons and tail bearings.
+            samples=[[side*.709+r*np.cos(t),-.004+r*np.sin(t),7.15]
+                     for r in np.linspace(.026,.393,15) for t in np.arange(72)*np.pi/36]
+            hits=cast(samples,[0,0,-1])
+            require(all(i>=0 and "jet pipe" in names[i] for i in hits),"occluded Eagle exhaust")
+            inlets=[[side*(1.083+x),y,-6.08] for x in np.linspace(-.207,.207,24) for y in np.linspace(-.26,.205,20)]
+            hits=cast(inlets,[0,0,1])
+            require(all(i>=0 and "intake duct" in names[i] for i in hits),"occluded Eagle inlet")
+        sockets=vertices("tail socket")
+        tail=vertices("stabilator")
+        for s in (-1,1):
+            require(np.max(s*sockets[:,0])>np.min(s*tail[tail[:,0]*s>0.,0]),"disconnected Eagle tailplane")
     if key=="MiG-29A":
         # Reject a shoulder, beam or cavity panel crossing a clear nozzle.
         # All these rays start aft of the petals and point into the duct.
@@ -239,7 +279,7 @@ def check(key):
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("models",nargs="*",default=["F-20","MiG-29A","F-5A","J-7G","B737-800"])
+    cli.add_argument("models",nargs="*",default=["F-20","MiG-29A","F-5A","J-7G","F-15C","B737-800"])
     failures=[]
     for key in cli.parse_args().models:
         try:

@@ -1,0 +1,347 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Original single-seat Eagle exterior. Stations in metres, right/up/aft.
+// Station choices and registration to the simulation are in docs/geometry.md.
+import * as T from "three";
+import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,
+        sectionPoint,station,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
+import {openWell,handed,noseWell,stationBottomY} from "./bays";
+import {smoothLoft} from "./sections";
+import {ejectionSeat,jetPipe,landingGear,stores,type Animate,type JetPose} from "./mechanics";
+import {equipment} from "./aircraft";
+import {Paints} from "./livery";
+import fleet from "../../data/fleet.json";
+import shape from "../../data/shells/F-15C.json";
+
+const spec=fleet["F-15C"];
+const span=spec.span_m*.5, plan=spec.plan, wing=plan.ribs as Rib[];
+const barrel=shape.barrel as Station[], rows=smoothLoft(barrel,4);
+const bodyRange:[number,number]=[barrel[0][0],barrel.at(-1)![0]];
+const labels=["keel","forward body","aft deck","left wing box","right wing box","left wing","right wing",
+  "left nacelle","right nacelle","left tailplane","right tailplane","left fin","right fin","nose leg","port leg","starboard leg"];
+const arc:[number,number]=[-Math.PI/2,Math.PI/2];
+
+// The top lip leads the lower lip. Continue the slope through the inner
+// wall so that the view through the inlet reaches the compressor.
+function slopingIntake(m:T.Mesh){
+  const p=m.geometry.getAttribute("position");
+  for(let i=0;i<p.count;++i){
+    const z=p.getZ(i);
+    const lower=clamp((.726-p.getY(i))/1.352);
+    p.setZ(i,z+1.838*lower*clamp((-2.89-z)/2.615));
+  }
+  m.geometry.computeVertexNormals();
+}
+
+function nacelle(side:number):Station[]{
+  const [z,x,y]=spec.engines[side<0?0:1].point;
+  const stations=[...shape.fan,...shape.fanTail] as Station[];
+  return stations.map(([q,w,b,t,c=0,n=1])=>[z+q,w,y+b,y+t,x+side*c,n]);
+}
+
+export class Eagle {
+  readonly root=new T.Group();
+  readonly parts=labels.map(label=>group(this.root,label));
+  readonly eye:V=[0,spec.eye_m[2],spec.eye_m[0]];
+  readonly p=new Paints("F-15C","strait",{swatch:"eagle",body:"",fin:"AC",sub:"85  124",size:28});
+  readonly animate:Animate[]=[];
+  constructor(){
+    this.root.name="F-15C";
+    this.barrel();
+    this.glass();
+    this.frame();
+    for(const [i,s] of [-1,1].entries()){
+      this.inlet(i,s);
+      this.wings(i,s);
+      this.empennage(i,s);
+    }
+    const [h,nose,main,track]=spec.contact_m;
+    this.animate.push(landingGear(this.parts[13],this.p,false,0,[0,0,nose],h,(x,z)=>stationBottomY(rows,x,z)??-.397));
+    for(const [i,s] of [-1,1].entries()){
+      const duct=smoothLoft(nacelle(s),4);
+      const underside=(x:number,z:number)=>{
+        const a=stationBottomY(duct,x,z),b=stationBottomY(rows,x,z);
+        return Math.min(a??.1,b??.1);
+      };
+      this.animate.push(landingGear(this.parts[14+i],this.p,false,1+i,[s*track,0,main],h,underside));
+    }
+    equipment(this.parts,this.p,"F-15C");
+    batch(this.root);
+  }
+  pose(state:JetPose){for(const move of this.animate)move(state);}
+
+  barrel(){
+    const p=this.p,[keel,nose,aft]=this.parts;
+    const split=rows.findIndex(q=>q[0]===shape.seams[0]);
+    const rear=rows.findIndex(q=>q[0]===shape.seams[1]);
+    const radar=rows.findIndex(q=>q[0]===-8.995);
+    loft(nose,p.radome,rows.slice(0,radar+1),64);
+    const deck=loft(nose,p.body,rows.slice(radar,split+1),64,undefined,undefined,bodyRange);
+    const shell=loft(keel,p.body,rows.slice(split,rear+1),64,undefined,undefined,bodyRange);
+    loft(aft,p.body,rows.slice(rear),56,undefined,undefined,bodyRange);
+    openWell(deck,[[-.38,.34,-7.365],[.38,1.44,-5.493]]);
+    openWell(deck,[[-.242,-.94,-6.86],[.242,-.05,-4.463]],true);
+    noseWell(this.parts[13],p,false,[[-.235,-.39,-6.86],[.235,.23,-4.463]],-.315);
+    for(const side of [-1,1])openWell(shell,handed(side,[.492,-1.,-1.071],[1.634,-.121,1.473]),true);
+    for(const z of [-8.995,-8.962,-7.81,-4.106,-2.39,.369,2.31])
+      hoop(z<shape.seams[0]?nose:keel,z===-8.995?p.black:p.steel,station(rows,z),.004);
+    for(const side of [-1,1]){
+      for(const z of [-8.14,-7.93]){
+        const at=sectionPoint(station(rows,z),side*1.615);
+        bulb(nose,p.steel,at,[.027,.032,.128],18);
+        rod(nose,p.steel,at,[at[0]+side*.087,at[1]+.006,z-.22],.022,.01);
+      }
+      const at=sectionPoint(station(rows,-7.36),side*1.72);
+      bulb(nose,p.radome,at,[.028,.088,.146],16);
+      const antenna=sectionPoint(station(rows,-5.27),side*1.23);
+      box(nose,p.strut,antenna,[.013,.031,.458],.006);
+    }
+    // Ventral antenna blades and a dorsal clamshell brake.
+    quad(nose,p.plain,[[-.004,-.338,-7.477],[-.004,-.59,-7.283],[-.004,-.583,-7.19],[-.004,-.339,-7.224]]);
+    const hinge:V=[0,1.093,-2.578];
+    const brake=group(keel,"dorsal brake",hinge);
+    brake.userData.side=1;
+    const panel:Station[]=[
+      [-2.578,.42,1.012,1.095,0,.51],[-2.495,.52,1.026,1.092,0,.46],
+      [-2.02,.54,.952,1.014,0,.45],[-1.2,.519,.831,.901,0,.458],
+      [-.887,.503,.784,.856,0,.53],[-.828,.461,.783,.85,0,.56]];
+    loft(brake,p.plain,smoothLoft(panel,4),36,undefined,hinge);
+    const last=panel.at(-1)!;
+    loft(brake,p.steel,[last,[-.821,.006,.806,.809]],36,undefined,hinge);
+    rod(keel,p.darkMetal,[-.363,1.059,hinge[2]],[.363,1.059,hinge[2]],.034);
+    for(const side of [-1,1]){
+      line(brake,p.darkMetal,panel.map(([z,w,b])=>[side*w*.75,b-hinge[1]+.001,z-hinge[2]] as V),.009);
+      const x=side*.202;
+      box(keel,p.darkMetal,[x,.942,-2.139],[.092,.059,.398],.022);
+    }
+    const spine:Station[]=[[-4.52,.349,.949,1.265],[-4.01,.39,.957,1.282],[-3.2,.35,.883,1.19],
+      [-2.49,.26,.798,1.044],[-1.92,.151,.7,.96],[-.326,.09,.58,.704]];
+    loft(keel,p.body,smoothLoft(spine,3),28,undefined,undefined,bodyRange);
+    box(keel,p.strut,[0,1.181,-3.06],[.037,.25,.096],.013).rotation.x=.41;
+    const beacon=group(keel,"beacon",[0,1.257,-3.017]);
+    bulb(beacon,p.red,[0,0,0],[.037,.035,.065],12);
+  }
+
+  glass(){
+    const p=this.p,body=this.parts[1];
+    const lip=[[-7.97,.096,.932,.967],[-7.803,.28,.919,1.061],[-7.481,.394,.898,1.202],
+      [-7.184,.446,.881,1.337],[-6.987,.457,.895,1.446],[-6.918,.462,.901,1.501],
+      [-6.671,.488,.928,1.639],[-6.463,.492,.963,1.727],[-6.161,.495,.991,1.776],
+      [-5.778,.469,1.037,1.751],[-5.306,.413,1.091,1.621],[-4.769,.351,1.136,1.453],
+      [-4.33,.28,1.19,1.344],[-4.221,.089,1.199,1.248]];
+    const arcs=lip.map(([z,w,y,t])=>[z,w,2*y-t,t,0,.943] as Station);
+    const pivot:V=[0,1.197,-4.221];
+    const hood=group(body,"canopy hinge",pivot);
+    for(const moving of [false,true]){
+      const section=moving?arcs.slice(5):arcs.slice(0,6);
+      const center:V=moving?pivot:[0,0,0];
+      const parent=group(moving?hood:body,moving?"bubble canopy":"windscreen");
+      const glass=p.glass.clone();
+      glass.opacity=.282;glass.color.set("#607986");glass.roughness=.094;
+      loft(parent,glass,smoothLoft(section,5),56,arc,center);
+      for(const edge of [section[0],section.at(-1)!]){
+        const path:V[]=[];
+        for(let i=0;i<=48;i++){
+          const q=sectionPoint(edge,arc[0]+Math.PI*i/48);
+          path.push([q[0],q[1]-center[1],q[2]-center[2]]);
+        }
+        line(parent,p.black,path,.028,10,1);
+        line(parent,p.plain,path.map(([x,y,z])=>[x*1.015,y+.012,z] as V),.023,10,1);
+      }
+      for(const side of [-1,1]){
+        const foot=section.map(([z,w,y,t])=>[side*w,(y+t)*.5-center[1],z-center[2]] as V);
+        line(parent,p.frame,foot,.034,9,3);
+        line(parent,p.plain,foot.map(([x,y,z])=>[x,y-.026,z] as V),.041,10,4);
+      }
+    }
+    // The tub walls meet the sill. The canopy, seat and occupant have
+    // independent actuators in the native rig.
+    for(const side of [-1,1]){
+      for(let i=1;i<lip.length;i++){
+        const point=(j:number,k:number):V=>{
+          const [z,w,y]=lip[j];return [side*(w+.032*k),y-k*.239,z];
+        };
+        quad(body,p.plain,[point(i-1,0),point(i,0),point(i,1),point(i-1,1)]);
+      }
+      box(body,p.darkMetal,[side*.357,.589,-6.39],[.058,.622,1.744],.022);
+      rod(body,p.frame,[side*.27,1.029,-5.229],[side*.285,1.186,-5.106],.024);
+      box(body,p.black,[side*.15,1.125,-5.076],[.243,.093,.497],.026);
+    }
+    box(body,p.black,[0,.307,-6.311],[.785,.072,1.996],.015);
+    box(body,p.seat,[0,.932,-5.532],[.779,.478,.148],.034);
+    box(body,p.black,[0,.859,-7.068],[.832,.244,.481],.066).rotation.x=.129;
+    box(body,p.glass,[0,1.126,-7.01],[.256,.255,.014],.006).rotation.x=-.41;
+    ejectionSeat(body,p,this.eye,false,true);
+  }
+
+  inlet(i:number,s:number){
+    const p=this.p,m=this.parts[7+i],profile=nacelle(s);
+    const first=profile[0],z0=first[0],z1=profile.at(-1)![0];
+    const lip=(offset:number,k:number):Station=>{
+      const [z,w,b,t,x=0]=first,y=(t+b)/2;
+      return [z+offset,w*k,y+(b-y)*k,y+(t-y)*k,x,.157];
+    };
+    const skin=loft(m,p.intake,smoothLoft(profile.slice(0,-1),4),56,undefined,undefined,[z0,z1]);
+    slopingIntake(skin);
+    openWell(skin,handed(s,[.492,-1.,-1.071],[1.634,-.104,1.473]),true);
+    const lipSkin=loft(m,p.steel,[lip(.012,1),lip(-.012,.997),lip(-.015,.964),lip(.013,.94)],56);
+    slopingIntake(lipSkin);
+    const channel=group(m,"intake duct");
+    const inlet=[lip(.013,.94),lip(.241,.92),lip(.783,.893),lip(1.41,.846),lip(2.16,.778),
+        [z0+2.655,.274,-.33,.32,s*1.08,.507],[z0+2.846,.238,-.23,.24,s*1.08,.86]] as Station[];
+    const inner=loft(channel,p.darkMetal,smoothLoft(inlet,3).reverse(),56);
+    slopingIntake(inner);
+    const fan=group(channel,"front fan",[s*1.08,.017,z0+2.817]);
+    fan.userData.engine=i;
+    disc(channel,p.cavity,[s*1.08,.017,z0+2.859],.362,40).rotation.y=Math.PI;
+    for(let k=0;k<26;k++){
+      const t=k*tau/26;
+      const edge=(r:number,a:number,z:number):V=>[r*Math.cos(t+a),r*Math.sin(t+a),z];
+      quad(fan,k%2?p.steel:p.frame,[edge(.06,0,0),edge(.218,.17,.019),
+          edge(.219,.38,.038),edge(.06,.166,.031)]);
+    }
+    rod(fan,p.frame,[0,0,.071],[0,0,-.122],.096,.041,24);
+    // Split intake shoulder, service vents and recessed outer cheek.
+    const tower=this.parts[3+i];
+    const strake:Station[]=[
+      [-4.677,.013,.457,.495,s*1.393],[-4.015,.147,.401,.547,s*1.429,.63],
+      [-3.414,.249,.332,.58,s*1.511,.593],[-2.467,.455,.221,.582,s*1.508,.612],
+      [-1.873,.52,.123,.581,s*1.528,.569],[.837,.54,.073,.545,s*1.544,.575],
+      [2.785,.455,.072,.456,s*1.553,.652],[3.652,.369,.066,.4,s*1.55,.679],
+      [4.561,.209,.059,.291,s*1.618,.777],[5.416,.146,.056,.251,s*1.662,.859],
+      [6.804,.112,.062,.188,s*1.669,.892],[7.245,.025,.059,.134,s*1.687]];
+    const bearing=strake.findIndex(r=>r[0]===2.785);
+    loft(tower,p.shoulder,smoothLoft(strake.slice(0,bearing+1),4),32);
+    loft(this.parts[2],p.plain,smoothLoft(strake.slice(bearing),4),32);
+    for(let j=0;j<2;j++){
+      const a=group(m,"bypass vent",[s*(1.036+.072*j),.756,-4.24+.975*j]);
+      const count=j?9:5;
+      const width=j?.414:.31;
+      box(a,p.cavity,[0,0,0],[.28,.016,width],.004);
+      for(let n=0;n<count;n++)box(a,p.steel,[0,.008,width*((n+.5)/count-.5)],
+          [.265,.012,width/count*.821]).rotation.x=.266;
+    }
+    // Fair the outboard nacelle into the fin saddle without bridging
+    // the stabilator hinge or entering the moving hot sleeve.
+    const fairing:Station[]=[
+      [2.474,.234,-.083,.418,s*1.307,.57],
+      [3.239,.401,-.189,.384,s*1.343,.547],
+      [4.18,.419,-.226,.344,s*1.368,.55],
+      [5.138,.308,-.183,.286,s*1.454,.609],
+      [5.728,.235,-.102,.251,s*1.515,.59],
+      [6.164,.164,-.067,.214,s*1.588,.643],
+      [6.664,.137,-.039,.181,s*1.608,.713],
+      [7.11,.087,.032,.152,s*1.637,.749],
+      [7.241,.006,.081,.09,s*1.642]];
+    loft(this.parts[2],p.plain,smoothLoft(fairing,3),44);
+    const light=group(tower,"lamp",[s*1.661,.491,-3.283]);
+    bulb(light,i?p.starboard:p.port,[0,0,0],[.036,.027,.126],16);
+
+    // Aft metal sleeve and actuator ring share the engine datum.
+    const tail=profile.at(-2)!;
+    const nozzle:V=[tail[4]!, (tail[2]+tail[3])*.5,5.531];
+    const band:Station[]=[profile.at(-4)!,profile.at(-3)!,tail,[5.711,.592,nozzle[1]-.592,nozzle[1]+.592,nozzle[0]]];
+    loft(m,p.heat,band.slice(-2),64);
+    for(let j=0;j<11;j++){
+      const z=4.529+.098*j;
+      const [q,w,l,h,x]=station(profile,z);
+      hoop(m,j%3?p.frame:p.steel,[q,w+.002,l-.002,h+.002,x],.0052,-Math.PI,Math.PI,56);
+    }
+    this.animate.push(jetPipe(m,p,false,s,nozzle));
+    const bay=group(this.parts[14+i],"gear bay");
+    box(bay,p.darkMetal,[s*1.037,.163,.202],[1.048,.018,2.471]);
+    for(const z of [-1.024,1.408]){
+      box(bay,p.strut,[s*1.016,-.121,z],[.924,.48,.021]);
+      for(const x of [.671,.904,1.137,1.37])
+        rod(bay,p.frame,[s*x,-.29,z],[s*x,.112,z],.016);
+    }
+    rod(bay,p.steel,[s*.553,.093,-.969],[s*.553,.093,1.398],.021);
+  }
+
+  wings(i:number,s:number){
+    const p=this.p,mat=p.wings[i],inner=this.parts[3+i],outer=this.parts[5+i];
+    const split=plan.division,end=wing.at(-1)!;
+    for(const j of [0,1]){
+      const owner=j?outer:inner;
+      const strip=j?wing.slice(split):wing.slice(0,split+1);
+      const first=strip[0],last=strip.at(-1)!;
+      const at=(r:Rib,f:number):V=>[s*r[0],r[3],lerp(r[1],r[2],f)];
+      foil(owner,mat,strip,s,{front:0,rear:plan.hinge-.001,uvScale:span});
+      const hinge=group(owner,j?"aileron":"flap",at(first,plan.hinge));
+      hinge.userData.hinge=plan.hinge;
+      hinge.userData.axis=new T.Vector3(...at(last,plan.hinge)).sub(hinge.position).normalize().toArray();
+      const blade=j?strip.slice(0,3):strip;
+      foil(hinge,mat,blade,s,{front:plan.hinge+.001,rear:1.,pivot:at(first,plan.hinge),uvScale:span});
+      if(j)foil(owner,mat,strip.slice(2),s,{front:plan.hinge,rear:1.,uvScale:span});
+      for(let m=0;m<blade.length-1;++m){
+        const q=at(blade[m],plan.hinge);
+        rod(owner,p.steel,q,[q[0]+s*.163,q[1],q[2]],.013,.012);
+      }
+      const spars=group(owner,"airframe frames");
+      spars.userData.internals=true;
+      for(let k=0;k<strip.length-1;k++){
+        const a=strip[k],b=strip[k+1];
+        for(const f of [.225,.625])rod(spars,p.frame,at(a,f),at(b,f),a[4]*.11,b[4]*.11,8);
+        rod(spars,p.steel,at(a,.165),at(a,.738),a[4]*.084,a[4]*.066,8);
+      }
+    }
+    const tip=group(outer,"tip",[s*end[0],end[3],(end[1]+end[2])*.5]);
+    tip.userData.followsWing=true;
+    bulb(tip,p.plain,[0,0,0],[.019,.036,.762],20);
+    const l=group(tip,"lamp",[s*.013,.016,-.568]);
+    bulb(l,i?p.starboard:p.port,[0,0,0],[.024,.019,.081],12);
+    for(let j=0;j<3;j++){
+      const at=spec.stations[2*j+i] as V;
+      const owner=Math.abs(at[0])<wing[split][0]?inner:outer;
+      this.animate.push(stores(owner,p,s,j,at,false,j===2?.578:j===1?.684:.886));
+    }
+  }
+
+  empennage(i:number,s:number){
+    const p=this.p,tail=this.parts[2],base=this.parts[11+i];
+    const pin=shape.tailPin as V;
+    const pivot:V=[s*pin[0],pin[1],pin[2]];
+    const axis=new T.Vector3(1,s*shape.tailSlope,0).normalize();
+    const stabilator=group(this.parts[9+i],"stabilator",pivot);
+    stabilator.userData.axis=axis.toArray();
+    const tailplane=shape.tailplane as Rib[];
+    foil(stabilator,p.tail,tailplane,s,{pivot,uvScale:4.362});
+    const socket=group(tail,"tail socket");
+    const shaft=(x:number):V=>[s*x,pivot[1]+shape.tailSlope*(x-pin[0]),pivot[2]];
+    rod(socket,p.darkMetal,shaft(1.527),shaft(1.881),.089,.081,32);
+    rod(socket,p.steel,shaft(1.845),shaft(1.954),.055,.047,24);
+    const support:Station[]=[[3.616,.031,.22,.296,s*1.699],
+      [4.45,.148,.138,.614,s*1.715],[5.531,.197,.11,.522,s*1.715],
+      [6.332,.146,.11,.421,s*1.715],[7.031,.12,.134,.373,s*1.715],
+      [7.248,.059,.178,.307,s*1.715],[7.35,.006,.194,.221,s*1.715]];
+    loft(base,p.plain,smoothLoft(support,4),36);
+    const [fraction,bottom,top]=shape.rudder;
+    verticalHinge(base,p.fins[i],p.steel,shape.fin as Rib[],s,fraction,bottom,top,[6.102,4.71]);
+    // Dissimilar tip housings and navigation lights.
+    for(const z of [6.624,7.038])bulb(base,p.plain,[s*1.715,3.55,z],
+        [i?.039:.076,i?.041:.078,.264],20);
+    rod(base,p.frame,[s*1.715,3.553,6.341],[s*1.715,3.553,6.508],.021,.036);
+    const light=group(base,"beacon",[s*1.715,3.551,7.25]);
+    bulb(light,p.red,[0,0,0],[.029,.032,.042],12);
+    box(base,p.strut,[s*1.792,.871,5.124],[.009,.044,.675],.004);
+  }
+
+  frame(){
+    const p=this.p;
+    for(const [j,r] of barrel.entries()){
+      const [z,w,lo,hi]=r;
+      if(j<4||z>3.4||z> -7.68&&z< -4.35)continue;
+      const internal=group(this.parts[z<shape.seams[0]?1:z>shape.seams[1]?2:0],"airframe frames");
+      internal.userData.internals=true;
+      const mid=(lo+hi)*.5,d=(hi-lo)*.38;
+      hoop(internal,p.steel,[z,w*.79,mid-d,mid+d],.012,-Math.PI,Math.PI,26);
+    }
+    for(const [i,s] of [-1,1].entries()){
+      const spool=group(this.parts[7+i],"compressor");
+      spool.userData.internals=true;
+      const at=(z:number):V=>[s*.795,.016,z];
+      for(const [z,r,len] of [[2.012,.344,.42],[2.55,.386,.75],[3.4,.422,.64],[4.17,.456,1.104]])
+        rod(spool,z<3?p.steel:p.heat,at(z-len*.48),at(z+len*.48),r,r*.98,28);
+      for(let j=0;j<9;j++)ring(spool,p.frame,at(2.266+j*.131),.388,.015,36);
+    }
+  }
+}

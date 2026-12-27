@@ -27,6 +27,9 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
+    if app.arguments.has("--eagle-qa"):
+        await _eagle()
+        return
     if app.arguments.has("--exhibits-qa"):
         await _exhibits()
         return
@@ -819,4 +822,70 @@ func _exhibits()->void:
             await grab("exhibit-core-"+str(code),3)
     if not ensure(app.selection==before,"bench mutated live plan"):return
     print("EXHIBIT COMPLETE ",SHOP.TYPES.size()," errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _eagle()->void:
+    await get_tree().process_frame
+    if not ensure("F-15C" in app.home.aircraft_options,"Eagle seat missing"):return
+    app.home._select_model("F-15C")
+    app.selection.scenario=4
+    app.selection.weather=0
+    app.selection.hour=11.25
+    app.selection.wingman="J-12" if "J-12" in app.models else "F-5A"
+    app.selection.opponent="J-7G"
+    app.home.redraw_page()
+    await grab("eagle-plan",14)
+    app.home._navigate(6)
+    await grab("eagle-loadout",8)
+    app.home._navigate(0)
+    app.home.primary.pressed.emit()
+    for i in 3200:
+        if app.mode==app.State.LOCAL:break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL,"Eagle did not start"):return
+    while is_instance_valid(app.cover):await get_tree().process_frame
+    var rig=app.flight.ownship
+    if not ensure(rig.id=="F-15C" and rig.flight_deck!=null,"missing Eagle cockpit"):return
+    if not ensure(app.frame.own.motors.size()==2 and app.frame.state.engines.size()==2,"Eagle engine count"):return
+    app._command("camera",0.)
+    await grab("eagle-flight",20)
+    app._command("camera",4.)
+    await grab("eagle-panel",10)
+    app._command("camera",1.)
+    app.flight.camera.pan(Vector2(-364.,-45.))
+    await grab("eagle-formation",12)
+    var other:String=app.selection.wingman
+    var partner:int=-1
+    for peer in app.frame.peers:
+        if peer.id==other:partner=int(peer.slot)
+    if not ensure(partner>=0,"missing companion"):return
+    app.flight.observer.choose(app.flight,1,"a"+str(partner))
+    app.flight.camera.pan(Vector2(260.,-86.))
+    await grab("eagle-companion",20)
+    app._command("camera",4.)
+    app.driver.button("engine1")
+    var begin:int=app.frame.tick
+    for i in 500:
+        if app.frame.tick>=begin+1080:break
+        await get_tree().process_frame
+    if not ensure(not app.frame.state.engines[0].run and app.frame.state.engines[1].run,"independent switch"):return
+    var rpm:={}
+    for needle in rig.flight_deck.needles:
+        if needle.dial.key in ["rpm0","rpm1"]:rpm[needle.dial.key]=needle.angle
+    if not ensure(rpm.size()==2 and absf(rpm.rpm0-rpm.rpm1)>.015,"coupled shaft indications"):return
+    await grab("eagle-left-off",8)
+    app._toggle_pause()
+    var tick:int=app.frame.tick
+    var motor:Array=app.frame.own.motors.duplicate(true)
+    app._command("replay")
+    if not ensure(app.mode==app.State.REPLAY,"Eagle tape failed"):return
+    var viewer=app.playback
+    viewer.playing=false
+    viewer.seek(viewer.ticks.size()-1)
+    if not ensure(viewer.frame.own.motors==motor and viewer.frame.tick==tick,"Eagle motor replay drift"):return
+    viewer.seek(1)
+    if not ensure(viewer.frame.state.engines[0].run,"shutdown leaked backwards"):return
+    await grab("eagle-replay",9)
+    print("EAGLE COMPLETE ",other," rpm ",rpm," errors ",app.error_count)
+    app._end_replay()
     app._quit(0 if app.error_count==0 else 1)

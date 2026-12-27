@@ -33,7 +33,7 @@ Vec ShellProfile::point(const Section& r,double u,double v)const{
         // Invert the signed-power ellipse used for each visual barrel.
         const double exponent=2./r.power;
         const double height=std::pow(std::max(0.,1.-std::pow(std::abs(u),exponent)),1./exponent);
-        return origin+Vec{r.shift+r.half*u,.5*(r.low+r.high)+.5*(r.high-r.low)*v*height,r.station};
+        return origin+Vec{r.shift*side+r.half*u,.5*(r.low+r.high)+.5*(r.high-r.low)*v*height,r.station};
     }
     const double x=(u+1.)*.5;
     const double thickness=std::max(.015,(1.49*std::sqrt(x)-.63*x-1.758*x*x+
@@ -78,20 +78,22 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
     auto pose=[&](Vec p){
         auto q=structure.material_point(id,p)+load;
         if(id==StabL || id==StabR){
-            const Vec pin{shell.side*.79,1.25,16.55};
-            const Vec axis=Vec{1.,-shell.side*.12,0.}.normalized();
+            Vec pin=shell.tail_pin;
+            pin.x*=shell.side;
+            const Vec axis=Vec{1.,shell.side*shell.tail_slope,0.}.normalized();
             q=pin+rotate(q-pin,axis,rail.elevator.angle);
         }else if(id==FinL || id==FinR){
             const auto on_hinge=[&](double y){
                 for(size_t k=1;k<rows.size();++k)if(rows[k].station>=y){
                     auto a=rows[k-1],b=rows[k];
-                    return Vec{0.,y,std::lerp(std::lerp(a.low,a.high,.74),std::lerp(b.low,b.high,.74),
-                        (y-a.station)/(b.station-a.station))};
+                    const auto t=(y-a.station)/(b.station-a.station);
+                    return Vec{shell.side*std::lerp(a.shift,b.shift,t),y,
+                        std::lerp(std::lerp(a.low,a.high,shell.rudder.x),std::lerp(b.low,b.high,shell.rudder.x),t)};
                 }
-                return Vec{0.,y,rows.back().high};
+                return Vec{rows.back().shift*shell.side,y,rows.back().high};
             };
-            const Vec pin=on_hinge(2.55),axis=(on_hinge(9.18)-pin).normalized();
-            if(p.y>2.55 && p.y<9.18 && p.z>pin.z+axis.z*(p.y-pin.y)/axis.y)
+            const Vec pin=on_hinge(shell.rudder.y),axis=(on_hinge(shell.rudder.z)-pin).normalized();
+            if(p.y>shell.rudder.y && p.y<shell.rudder.z && p.z>pin.z+axis.z*(p.y-pin.y)/axis.y)
                 q=pin+rotate(q-pin,axis,rail.rudder.angle);
         }
         return q;

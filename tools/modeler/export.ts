@@ -6,6 +6,7 @@ import {createHash} from "node:crypto";
 import {component,storeCount} from "./stores";
 import {Freedom} from "./freedom";
 import {Chengdu} from "./chengdu";
+import {Eagle} from "./eagle";
 import {Boeing} from "./boeing";
 import {Jet} from "./aircraft";
 import {Cockpit} from "./cockpit";
@@ -136,11 +137,22 @@ if(!entries.length||entries.includes("F-5A")){
   plane.pose(pose);
   bake("F-5A",plane.root,plane.parts,plane.eye);
 }
+if(!entries.length||entries.includes("F-15C")){
+  const plane=new Eagle();
+  const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
+  plane.pose(pose);
+  bake("F-15C",plane.root,plane.parts,plane.eye);
+}
 if(!entries.length||entries.includes("J-7G")){
   const plane=new Chengdu();
   const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
   plane.pose(pose);
   bake("J-7G",plane.root,plane.parts,plane.eye);
+}
+if(!entries.length||entries.includes("F-15C.pit")){
+  const cabin=new Cockpit("F-15C");
+  cabin.update(initialPanel("F-15C"));
+  bake("F-15C.pit",cabin.root,[],[0,0,0]);
 }
 if(!entries.length||entries.includes("J-7G.pit")){
   const cabin=new Cockpit("J-7G");

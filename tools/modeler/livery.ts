@@ -20,12 +20,13 @@ export interface LinerMarks {
   title:[number,number,number];
 }
 export interface FleetMarks {swatch:keyof typeof swatches; body:string; fin:string; sub:string; size?:number; liner?:LinerMarks}
-export type ExteriorId=AircraftId|"F-5A"|"J-7G"|"B737-800"|"A340-313"|"A380-841"|"B737-200"|"J-12"|"F-2A"|"Su-17M4"|"Su-22M4"|"Su-15TM"|"MiG-29M"|"FA-18A";
-export type PlayerId=Exclude<AircraftId,"F-5E">|"J-7G";
+export type ExteriorId=AircraftId|"F-15C"|"F-5A"|"J-7G"|"B737-800"|"A340-313"|"A380-841"|"B737-200"|"J-12"|"F-2A"|"Su-17M4"|"Su-22M4"|"Su-15TM"|"MiG-29M"|"FA-18A";
+export type PlayerId=Exclude<AircraftId,"F-5E">|"J-7G"|"F-15C";
 type Context = CanvasRenderingContext2D;
 type Sheet = "body"|"wing"|"fin"|"tail"|"intake"|"shoulder";
 export type Livery="strait"|"tiger"|"aluminum";
 const swatches={
+  eagle: ["#8595a9","#75889e","#98a9bd","#aebacc","#344e68","#223549"],
   fulcrum: ["#93a5a7","#657a80","#aebdbe","#c7d0cc","#b32420","#273437"],
   shark: ["#8b9296","#888f93","#8d9394","#a7acac","#4b545a","#222b2e"],
   freedom: ["#b6c3c8","#b3bdc1","#c9d0d1","#d2d8d7","#bc3532","#1e3140"],
@@ -211,7 +212,22 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
   const r=randomSource(22371+(mig ? 32:0)+type.length*7317+side);
   const c=canvas(w,h);
   if(id==="B737-800")return narrowBody(c,type,side);
-  scheme(c,palette,r,type);
+  if(id==="F-15C"){
+    c.fillStyle=palette[0];c.fillRect(0,0,w,h);
+    for(let i=0;i<9;++i){
+      const x=w*r(),y=h*r();
+      const gradient=c.createRadialGradient(x,y,.06*h,x,y,h*(.18+.21*r()));
+      gradient.addColorStop(0,palette[i%2?1:2]);
+      gradient.addColorStop(.78,palette[i%2?1:2]+"cd");
+      gradient.addColorStop(1,palette[0]+"00");
+      c.fillStyle=gradient;c.fillRect(0,0,w,h);
+    }
+    if(type==="body"||type==="intake"){
+      const shade=c.createLinearGradient(0,0,0,h);
+      for(const f of [0,.15,.29,.71,.85,1])shade.addColorStop(f,palette[3]+(f>=.29&&f<=.71?"00":"ff"));
+      c.fillStyle=shade;c.fillRect(0,0,w,h);
+    }
+  }else scheme(c,palette,r,type);
   // UV x points aft on the fuselage; transverse surfaces have span as U.
   const cols=main ? 27 : type==="shoulder"?21:fin ? 7 : 11, rows=main ? 14 : 9;
   for(let i=0;i<cols;++i) {
@@ -296,6 +312,19 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       c.save(); c.translate(w*.897,h*(s<0?.25:.75));c.scale(-s*1.04,s*1.185);
       lettering(c,"| 82-0062",0,0,31,palette[5]);c.restore();
     }
+  } else if(type==="fin"&&id==="F-15C"){
+    c.fillStyle=palette[5];c.fillRect(.959*w,0,.041*w,h);
+    c.fillStyle="#a2b8c7";c.fillRect(.954*w,0,.005*w,h);
+    c.save();c.translate(.615*w,h*.5);c.rotate(-Math.PI*.5);c.scale(.959,-1);
+    lettering(c,"AC",0,0,132,"#1d2938");
+    lettering(c,"124",32,151,91,"#24303c");
+    lettering(c,"AF",-82,124,31,"#27313e");
+    lettering(c,"85",-82,159,31,"#27313e");
+    c.strokeStyle="#1b2534ab";c.lineWidth=2;
+    c.beginPath();c.moveTo(-71,71);c.lineTo(105,71);c.stroke();
+    c.restore();
+    c.save();c.translate(.813*w,.46*h);c.scale(.59,.52);
+    c.rotate(-Math.PI*.5);mark(c,0,0,113,palette[4]);c.restore();
   } else if (type==="fin") {
     // A swept identification band and original unit insignia.
     c.fillStyle=palette[5];c.fillRect(.94*w,0,.06*w,h);
@@ -304,7 +333,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       c.fillStyle="#e9eded";c.fillRect(.92*w,0,.012*w,h);
     }
     c.save();c.translate(.672*w,.5*h);c.rotate(-Math.PI*.5);
-    c.scale(.78,-1);if(!shark&&!marks?.liner)mark(c,0,0,179,palette[5]);c.restore();
+    c.scale(.78,-1);if(!shark&&id!=="F-15C"&&!marks?.liner)mark(c,0,0,179,palette[5]);c.restore();
     const airliner=!!marks?.liner;
     c.save();c.translate(w*(airliner?.430:.469),h*(airliner?.284:.5));c.rotate(-Math.PI*.5);c.scale(airliner?.64:.82,-1);
     const ink=shark?"#e5eaea":palette[5];
@@ -417,14 +446,14 @@ export class Paints<I extends ExteriorId=AircraftId> {
     this.tail=surfacePaint("tail",p,id,1,marks);
     this.fins=[-1,1].map(s=>surfacePaint("fin",p,id,s,marks));
     this.wings=[-1,1].map(s=>surfacePaint("wing",p,id,s,marks));
-    if(id==="F-5A")for(const sheet of [this.body,this.intake,...this.wings,...this.fins,this.tail]){
+    if(id==="F-5A"||id==="F-15C")for(const sheet of [this.body,this.intake,...this.wings,...this.fins,this.tail]){
       sheet.roughness=.414;sheet.metalness=.469;
     }
     this.plain=color(p[0]);
     this.stripe=color(p[4]);
     this.belly=color(p[3]);
-    this.covers=(id==="F-20"||id==="F-5A")?
+    this.covers=(id==="F-20"||id==="F-5A"||id==="F-15C")?
       [true,false].map(nose=>gearCover(p[3],nose,id==="F-5A")):[this.belly,this.belly];
-    this.radome=color(mig ? "#5d5e64" : id==="F-20"?"#a1a6aa":"#30393f",.516,.24);
+    this.radome=color(mig ? "#5d5e64" : id==="F-20"?"#a1a6aa":id==="F-15C"?"#667888":"#30393f",.516,.24);
   }
 }

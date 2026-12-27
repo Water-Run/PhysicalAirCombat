@@ -518,7 +518,7 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId){
 
 // The same installation coordinates are compiled into the simulation.
 // Dimensions and individual equipment housings are approximations.
-function equipment(parts:T.Group[],p:Paints,id:AircraftId) {
+export function equipment(parts:T.Group[],p:Paints<any>,id:AircraftId|"F-15C"|"J-12") {
   const fit=installations[id as keyof typeof installations];
   if(!fit)return;
   for(const row of fit) {

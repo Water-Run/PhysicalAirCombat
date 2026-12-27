@@ -2,7 +2,7 @@
 
 ## 动力学来源
 
-AirCombat 编译了 [FlightGear 2024.1 的 JSBSim 源码](https://gitlab.com/flightgear/flightgear/-/tree/f23dba62df7abce3355ea96d5713ad87cffeb907/src/FDM/JSBSim)，使用兼容的独立版 SimGear 属性树、文件与 XML 层。详细版本见[第三方清单](../third_party/README.md)。每架玩家机各持有一个 FGFDMExec，固定步长 1/120 秒，独立积分位置、姿态、平动和转动。渲染代码没有写入姿态的接口。
+AirCombat 编译了 [FlightGear 2024.1 的 JSBSim 源码](https://gitlab.com/flightgear/flightgear/-/tree/f23dba62df7abce3355ea96d5713ad87cffeb907/src/FDM/JSBSim)，使用兼容的独立版 SimGear 属性树、文件与 XML 层。详细版本见[第三方清单](../third_party/README.md)。每架玩家机各持有一个 FGFDMExec，新架次主步长 1/360 秒，旧录像沿用记录的频率，独立积分位置、姿态、平动和转动。渲染代码没有写入姿态的接口。
 
 [机体](../data/aircraft.json)和[发动机](../data/engines.json)的定义使用米、千克、牛顿或字段后缀标注的单位。以 `python tools/aircraft.py` 生成 [JSBSim 文件](../data/fdm/)和 C++ 机型常量，`--check` 用于检测漂移。JSBSim 结构坐标原点为设计重心，X 朝后，Y 向右，Z 向上。外部接口保留 SI 量和明确标注的角度。飞机俯仰、滚转和驾驶员右舵在输入层分别以抬头、右滚和向右为正。
 

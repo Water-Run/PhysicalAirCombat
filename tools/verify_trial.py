@@ -19,6 +19,7 @@ TRIAL = re.compile(r"^TRIAL (\w+) at ([\d.]+) part ([-\d.]+)", re.MULTILINE)
 
 def routes():
     yield "workflow", []
+    yield "eagle", ["--eagle-qa"]
     yield "exhibits", ["--exhibits-qa"]
     yield "exhibits-compact", ["--exhibits-qa","--mobile"]
     yield "missions", ["--missions-qa"]
@@ -28,7 +29,7 @@ def routes():
     for preset in range(7):
         yield f"trial-{preset}", [f"--trial-qa={preset}", "--step-qa"]
     yield "dry", ["--trial-qa=1", "--step-qa", "--dry-trial"]
-    for model in ("MiG-29A", "F-5A", "B737-800"):
+    for model in ("MiG-29A", "F-5A", "B737-800", "F-15C"):
         yield model, ["--trial-qa=4", f"--trial-model={model}", "--step-qa"]
     for preset, seed in ((0, 20), (1, 20), (2, 20), (3, 20), (4, 3), (4, 4), (5, 8727)):
         yield f"sky-{preset}-{seed}", [f"--weather-qa={preset},{seed}"]
@@ -38,6 +39,10 @@ def validate(name, log):
     error = ERROR.search(log)
     if error:
         raise RuntimeError(log[error.start():error.start()+450])
+    if name=="eagle":
+        if not re.search(r"^EAGLE COMPLETE .+ errors 0$", log, re.MULTILINE):
+            raise RuntimeError("twin engine or mixed flight check failed")
+        return {"flight": "F-15C"}
     if name.startswith("exhibits"):
         done = re.search(r"^EXHIBIT COMPLETE (\d+) errors 0$", log, re.MULTILINE)
         if not done or int(done[1]) < 14:

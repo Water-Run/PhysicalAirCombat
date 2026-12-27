@@ -41,3 +41,28 @@ F-20 的 8.53 米为含翼尖挂载的公开构型宽度，空载几何按 NASA 
 [弹性模型](../src/flex.cpp)从 FlightGear 获取法向气动力和力矩。每侧机翼分别积分两阶弯曲和一阶扭转模态，加入随载荷变化的外挂惯性、刚度退化和阵风梯度。解析阻尼响应在物理步执行。渲染器在[翼面顶点与法线](../client/render/wing.ts)上采样模态，挂架等刚性物体在支点跟随切线。预置的双侧不等形变检视图仅用于发现接缝，数值回归使用真实仿真状态和指定的 6g 合成工况。
 
 `ctest --test-dir build-sim -V -R wing_flex` 可复现 1g 平飞、6 米/秒阵风、合成 6g、非对称外挂与卸载阻尼试验。刚度、模态频率和阻尼仍是工程估算，未取得真实疲劳试验数据。
+
+## F-15C 单座机
+
+采用早期单座仪表布局。外形基准取 [NASA 全尺寸 F-15 三视图，图 6](https://ntrs.nasa.gov/api/citations/19880001383/downloads/19880001383.pdf#page=44)，另用 [NASA 的 3/8 试验模型，图 7](https://ntrs.nasa.gov/api/citations/19750012221/downloads/19750012221.pdf#page=16)核对平面外形。机鼻至平尾的全尺寸图读数约 19.43 m，翼展 13.06 m。模拟采用机队表的 19.44 m 和 13.05 m。图纸前部的研究用测量杆未计入机鼻。机翼转折点、双尾中心距 3.43 m 和尾撑参考正投影。进气唇斜切、短舱形状和着陆姿态另对照[侧面实拍](https://commons.wikimedia.org/wiki/File:F-15C_Eagle_-_190821-F-ZB805-0471.jpg)和[机腹实拍](https://commons.wikimedia.org/wiki/File:F-15C_Eagle_(4543582934).jpg)。
+
+| 侧面与后机身 | 机背、舱盖与轮舱 |
+| --- | --- |
+| ![侧面轮廓](media/eagle-side.webp) | ![前机身](media/eagle-hood.webp) |
+| ![双喷口外部连杆](media/eagle-exhaust.webp) | ![主轮机构](media/eagle-wells.webp) |
+
+### 机械基准
+
+- [收放方向资料](https://www.aircraftrecognitionguide.com/mcdonnell-douglas-f-15)及[机体综述](https://www.joebaugher.com/usaf_fighters/f15_2.html)用于核对前收和主轮翻转。三组机构从 `data/gear/F-15C.json` 生成。轴线、压缩和门板间距为拟合，基于同一组轮轴位置核对物理与画面。
+- 进气和尾喷使用两台 [F100-PW-220](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196437/pratt-whitney-f100-pw-220/) 的独立状态。外壳和接触面使用 `data/shells/F-15C.json`。外观另有活动喷口、抛光连杆、稳定器内衬和座舱盖。进气唇斜面与活动件外观精度高于分段接触面，进气道未解三维气流。
+- 六个模拟挂点保留游戏配置与质量分布的约束。轮舱侧的旧挂点与主轮的活动范围重合。修正后按实际挂载模型投影，检查 224 个姿态，后侧挂点最近纵向余量约 0.295 m。两侧各验 1080 条喷口、480 条进气道射线及平尾支承。收轮后外壳三项通过，背面仍有 62 个采样点，铰链、舱盖和座椅附近仍有相交候选。部分舵面控制、安装位置、舱门运动和挂载数量都作了简化。
+
+### 座舱和试飞
+
+参考[美国空军的座舱照片](https://commons.wikimedia.org/wiki/File:F-15_Eagle_Cockpit.jpg)、[双座机前座的组合玻璃与遮光罩](https://commons.wikimedia.org/wiki/File:F-15D_Eagle_Cockpit.jpg)和 [DCS F-15C 的交互说明](https://www.digitalcombatsimulator.com/en/downloads/documentation/dcs-f-15c_flight_manual_en/)。双油门共用当前油门轴。中央姿态和航向仪、速度和高度表、两列分开的发动机表和右侧导航复示器均读取模拟数据。复示器、开关、告警与表量程有游戏化处理，非逐批次航电复刻。装饰性旋钮不支持点击。
+
+| 正常座舱 | 关闭左发 |
+| --- | --- |
+| ![F-15C 试飞](media/eagle-flight.webp) | ![两个独立转速表](media/eagle-left-off.webp) |
+
+`--qa --offline --eagle-qa` 经过选机、挂载和三机编队。关掉左发后核对两台发动机的运行开关与两个仪表指针。再检查回放关车前后的状态。用 `native/tests/optics.gd` 检查设计眼点周围的投影。冷舱启动和离地另见 `world_checks`。试验不能证明实机性能或完整操作能力。

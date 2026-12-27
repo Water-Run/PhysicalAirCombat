@@ -17,9 +17,9 @@
       <z>0</z>
     </location>
     <location name="EYEPOINT" unit="IN">
-      <x>-185.7480315</x>
+      <x>-250.1968504</x>
       <y>0</y>
-      <z>40.27559055</z>
+      <z>53.58267717</z>
     </location>
     <location name="VRP" unit="IN">
       <x>0</x>
@@ -56,33 +56,33 @@
     <pointmass name="station-3">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>25.59055118</x>
-        <y>-130.3937008</y>
-        <z>-15.82677165</z>
+        <x>31.33858268</x>
+        <y>-139.2913386</y>
+        <z>-17.44094488</z>
       </location>
     </pointmass>
     <pointmass name="station-4">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>25.59055118</x>
-        <y>130.3937008</y>
-        <z>-15.82677165</z>
+        <x>31.33858268</x>
+        <y>139.2913386</y>
+        <z>-17.44094488</z>
       </location>
     </pointmass>
     <pointmass name="station-5">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>-16.37795276</x>
+        <x>149.3700787</x>
         <y>-57.4015748</y>
-        <z>-33.50393701</z>
+        <z>-26.41732283</z>
       </location>
     </pointmass>
     <pointmass name="station-6">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>-16.37795276</x>
+        <x>149.3700787</x>
         <y>57.4015748</y>
-        <z>-33.50393701</z>
+        <z>-26.41732283</z>
       </location>
     </pointmass>
   </mass_balance>

@@ -122,13 +122,13 @@ def racks(name, a):
         "MiG-29A": [[2.608,-.399,.498],[3.867,-.419,1.207]],
         "F-5A": [[2.306,-.539,.677],[3.974,-.191,.761]],
         "F-5E": [[1.754,-.535,.651],[4.201,-.142,1.022]],
-        "F-15C": [[2.845,-.638,.23],[3.312,-.402,.65]],
+        "F-15C": [[2.845,-.638,.23],[3.538,-.443,.796]],
         "J-7G": [[1.873,-.649,.489],[3.139,-.528,1.669]],
         "J-10A": [[1.737,-.667,.761],[3.56,-.551,1.364]],
     }.get(name, [[.191*scale,-.48,.36],[.337*scale,-.38,1.13]])
     rows.append({
         "F-20":[3.182,-.535,1.206],"F-5E":[2.734,-.486,1.15],"F-5A":[3.012,-.474,.968],
-        "MiG-29A":[4.794,-.519,1.774],"F-15C":[1.458,-.851,-.416],
+        "MiG-29A":[4.794,-.519,1.774],"F-15C":[1.458,-.671,3.794],
         "J-7G":[2.542,-.656,1.313],"J-10A":[4.383,-.566,2.222],
     }.get(name,[.414*scale,-.31,1.66]))
     return [[s*x,y,z] for x,y,z in rows for s in (-1,1)]
@@ -275,8 +275,11 @@ def exterior_sections(profiles):
         barrel = shell["barrel"]
         a,b = [next(i for i,r in enumerate(barrel) if r[0]==seam) for seam in shell["seams"]]
         arrays = dict(nose=barrel[:a+1],keel=barrel[a:b+1],aft=barrel[b:],
-                      nacelle=shell["fan"]+shell["fanTail"],fin=shell["fin"],
-                      horizontal=shell["tailplane"],tip=shell["tip"])
+                      fin=shell["fin"],horizontal=shell["tailplane"])
+        if "fan" in shell:
+            arrays["nacelle"]=shell["fan"]+shell["fanTail"]
+        if shell.get("tip"):
+            arrays["tip"]=shell["tip"]
         out.append(f'    if(spec.id=="{model}")'+"{")
         for key,stations in arrays.items():
             assert len(stations)>=2 and all(q[0]>p[0] for p,q in zip(stations,stations[1:]))
@@ -294,18 +297,24 @@ def exterior_sections(profiles):
                 assert len(r) in (4,5,6) and r[1]>0 and r[2]<r[3]
                 out.append("            {"+", ".join(val(x) for x in r)+"},")
             out.append("        };")
+        tail=shell.get("tailPin",[.79,1.25,16.55])
+        slope=shell.get("tailSlope",-.12)
+        hinge=shell.get("rudder",[.74,2.55,9.18])
+        joint=", ".join(val(x) for x in tail)
+        fin=", ".join(val(x) for x in hinge)
         out.extend([
             "        switch(id){",
             "        case Nose:return {nose};",
             "        case Keel:return {keel};",
             "        case Tail:return {aft};",
-            "        case MotorL:case MotorR:return {nacelle,Body,spec.units[id-MotorL].point};",
-            "        case FinL:return {fin,Upright};",
-            "        case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.};",
-            "        case WingL:case WingR:return {tip,Upright,{},id==WingL?-1.:1.};",
-            "        default:break;",
-            "        }",
-            "    }"])
+            "        case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.,{"+joint+"},"+val(slope)+"};"])
+        if "nacelle" in arrays:
+            out.append("        case MotorL:case MotorR:return {nacelle,Body,spec.units[id-MotorL].point,id==MotorL?-1.:1.};")
+        sides="case FinL:case FinR:" if profiles[model]["form"] in fleet.FINS else "case FinL:"
+        out.append("        "+sides+"return {fin,Upright,{},id==FinL?-1.:1.,{},0.,{"+fin+"}};")
+        if "tip" in arrays:
+            out.append("        case WingL:case WingR:return {tip,Upright,{},id==WingL?-1.:1.};")
+        out.extend(["        default:break;", "        }", "    }"])
     return "\n".join(out)+"\n"
 
 

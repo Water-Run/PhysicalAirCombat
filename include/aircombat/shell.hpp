@@ -15,6 +15,9 @@ struct ShellProfile {
     Axis axis=Body;
     Vec origin{};
     double side=1.;
+    Vec tail_pin{};
+    double tail_slope=0.;
+    Vec rudder{}; // chord fraction, lower and upper bearing stations
     explicit operator bool()const{return !rows.empty();}
     static ShellProfile lookup(const Airframe& spec,int id);
     void bounds(Vec& center,Vec& half)const;

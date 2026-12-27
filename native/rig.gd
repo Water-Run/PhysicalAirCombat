@@ -255,8 +255,8 @@ func inspect(which:int)->void:
 
 func _jet(frame: Node3D,index: int) -> void:
     if id=="B737-800":return
-    var r:=.499 if mig else (.435 if id=="F-20" else .335 if id=="J-7G" else .282 if id=="F-5A" else .313)
-    var depth:=3.81 if mig else 3.52 if id=="F-20" else 2.95 if id=="J-7G" else 2.55
+    var r:=.579 if id=="F-15C" else .499 if mig else (.435 if id=="F-20" else .335 if id=="J-7G" else .282 if id=="F-5A" else .313)
+    var depth:=4.15 if id=="F-15C" else 3.81 if mig else 3.52 if id=="F-20" else 2.95 if id=="J-7G" else 2.55
     var plume:=MeshInstance3D.new()
     var hull:=BoxMesh.new()
     hull.size=Vector3(r*2.42,r*2.42,depth)

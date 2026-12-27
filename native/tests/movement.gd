@@ -100,6 +100,13 @@ func _details(prefix:String)->void:
         await shot(prefix+"-rear-throats",Vector3(.001,-.53,8.638),Vector3(0.,-.53,4.7))
         await shot(prefix+"-rear-saddles",Vector3(-.24,.483,9.06),Vector3(0.,-.064,4.5))
         await shot(prefix+"-rear-hinge",Vector3(-2.45,.86,6.77),Vector3(-1.28,-.16,4.6))
+    if model=="F-15C":
+        await shot(prefix+"-profile",Vector3(-35.,.45,-1.27),Vector3(0.,.45,-1.27))
+        await shot(prefix+"-airbox",Vector3(-2.36,-.51,-9.21),Vector3(-1.02,.116,-4.45))
+        await shot(prefix+"-wells",Vector3(.75,-5.64,.278),Vector3(.14,-.46,.201))
+        await shot(prefix+"-exhaust",Vector3(.3,.16,10.43),Vector3(.03,-.03,5.38))
+        await shot(prefix+"-eagle-tail",Vector3(-5.56,1.736,6.93),Vector3(-1.612,1.772,5.71))
+        await shot(prefix+"-hood",Vector3(-3.95,1.912,-5.606),Vector3(.0,1.04,-6.236))
     if model=="B737-800":
         await shot(prefix+"-approach",Vector3(-34.,-6.2,-51.),Vector3(0.,1.46,-1.36))
         await shot(prefix+"-profile",Vector3(-62.,1.6,1.96),Vector3(0.,2.64,1.96))
@@ -131,7 +138,7 @@ func _details(prefix:String)->void:
 func run()->void:
     stage.choose_backdrop(2)
     var models:=OS.get_cmdline_user_args()
-    if models.is_empty():models=PackedStringArray(["F-20","MiG-29A","F-5A"])
+    if models.is_empty():models=PackedStringArray(["F-20","MiG-29A","F-5A","J-7G","B737-800","F-15C"])
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
     for id in models:
         model=id
