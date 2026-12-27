@@ -1,6 +1,6 @@
 # PhysicalAirCombat 飞行速查
 
-基于物理的飞行战斗模拟器 · 2026.12.27.12
+基于物理的飞行战斗模拟器 · 2026.12.28.0
 
 在 Windows 解压完整目录，运行 `PhysicalAirCombat.exe`。请将 `PhysicalAirCombat.pck`、`aircombat.dll` 和 `data` 文件夹保留在程序旁。Linux 使用 `PhysicalAirCombat.x86_64`。macOS 版本包含 Intel 和 Apple Silicon 架构。开发构建未使用商业发行签名。
 

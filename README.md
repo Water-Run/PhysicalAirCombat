@@ -1,6 +1,6 @@
 # PhysicalAirCombat
 
-**基于物理的飞行战斗模拟器**　·　[Windows 试玩版说明](docs/2026.12.27.12.md)　·　[历次更新](docs/releases.md)　·　[飞行速查](docs/quick-flight.md)　·　[飞行百科](docs/handbook.md)　·　[控制台与 MCP](docs/console.md)　·　[从源码构建](#从源码构建)
+**基于物理的飞行战斗模拟器**　·　[Windows 试玩版说明](docs/2026.12.28.0.md)　·　[历次更新](docs/releases.md)　·　[飞行速查](docs/quick-flight.md)　·　[飞行百科](docs/handbook.md)　·　[控制台与 MCP](docs/console.md)　·　[从源码构建](#从源码构建)
 
 ![米格-29A 在海峡沿岸编队飞行，机外视角显示操纵输入与舵面位置](docs/media/orbit.webp)
 
