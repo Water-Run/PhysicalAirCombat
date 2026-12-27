@@ -111,8 +111,6 @@ const PROVIDERS := [
 
 const PROTOCOLS := ["openai", "anthropic", "gemini"]
 const PROTOCOL_LABELS := ["OpenAI 兼容", "Anthropic Messages", "Google Gemini"]
-const KERNEL_MODES := ["builtin", "external"]
-const KERNEL_LABELS := ["内置 DSH 微内核（独立运行）", "外部 @deepseek-ai/dsh 桥接"]
 
 static func defaults() -> Dictionary:
 	return {
@@ -122,8 +120,7 @@ static func defaults() -> Dictionary:
 		"api_key": "",
 		"model": "deepseek-flash",
 		"supports_vision": true,
-		"kernel_mode": "builtin",
-		"bridge_url": "http://127.0.0.1:8789",
+		"mcp_mode": 0,
 		"temperature": 0.3,
 		"max_tokens": 2048,
 		"max_steps": 8,
@@ -203,10 +200,8 @@ static func sanitize(cfg: Dictionary) -> Dictionary:
 				out[key] = str(val)
 	if not str(out.protocol) in PROTOCOLS:
 		out.protocol = "openai"
-	if not str(out.kernel_mode) in KERNEL_MODES:
-		out.kernel_mode = "builtin"
+	if out.mcp_mode not in [0,1,2]:out.mcp_mode=0
 	out.base_url = str(out.base_url).strip_edges().trim_suffix("/")
-	out.bridge_url = str(out.bridge_url).strip_edges().trim_suffix("/")
 	out.model = str(out.model).strip_edges()
 	out.api_key = str(out.api_key).strip_edges()
 	out.temperature = clampf(float(out.temperature), 0.0, 1.5)
@@ -240,6 +235,4 @@ static func is_ready(cfg: Dictionary) -> Dictionary:
 	var local_host: bool = clean.base_url.begins_with("http://127.0.0.1") or clean.base_url.begins_with("http://localhost")
 	if bool(info.get("requires_key", false)) and not local_host and str(clean.api_key).is_empty():
 		return {"ok": false, "reason": "请先在「设置 → LLM 与智能体」填写 API 密钥"}
-	if str(clean.kernel_mode) == "external" and str(clean.bridge_url).is_empty():
-		return {"ok": false, "reason": "外部 DSH 桥接地址为空"}
 	return {"ok": true, "reason": ""}

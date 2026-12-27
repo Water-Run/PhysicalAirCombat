@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Automated end-to-end test for the DeepSeek Harness (DSH) microkernel,
 # multimodal image attachments, settings/flight-plan/aircraft tool loops,
-# approval gates, OpenAI/Anthropic/Gemini adapters, and external DSH bridge.
+# approval gates, OpenAI/Anthropic/Gemini adapters, and console routing.
 extends Node
 
 const CONTEXT=preload("res://dsh/scene_context.gd")
@@ -9,7 +9,6 @@ const DSH_CFG = preload("res://dsh/dsh_config.gd")
 
 var app: Node
 var mock_port: int = 0
-var bridge_port: int = 0
 
 func ensure(ok: bool, why: String) -> bool:
 	if not ok:
@@ -26,7 +25,6 @@ func _arg_int(prefix: String) -> int:
 func run(subject: Node) -> void:
 	app = subject
 	mock_port = _arg_int("--dsh-mock=")
-	bridge_port = _arg_int("--dsh-bridge=")
 	if not ensure(mock_port > 0, "missing --dsh-mock=<port>"):
 		return
 	for _i in 6:
@@ -84,7 +82,6 @@ func run(subject: Node) -> void:
 	cfg["api_key"] = test_key
 	cfg["model"] = "mock-vl-agent"
 	cfg["supports_vision"] = true
-	cfg["kernel_mode"] = "builtin"
 	cfg["confirm_dangerous"] = true
 	app.dsh.update_config(cfg, true)
 	if not ensure(not DSH_CFG.redact("err with " + test_key, cfg).contains(test_key), "api key redaction"): return
@@ -95,7 +92,7 @@ func run(subject: Node) -> void:
 	sess.create_session("QA 主页多模态回合")
 	var home_res: Dictionary = await app.dsh.loop.run_turn("HOME_FLOW: 请改设置、配歼7G并截屏", [att], "menu")
 	if not ensure(bool(home_res.get("ok", false)), "home turn failed: " + str(home_res)): return
-	if not ensure(not app.preferences.has("physicsHz") and int(app.selection.physicsHz)==360, "fixed physics clock changed"): return
+	if not ensure(not app.preferences.has("physicsHz") and int(app.selection.physicsHz)==720, "fixed physics clock changed"): return
 	if not ensure(absf(float(app.preferences.fov) - 70.0) < 0.1, "update_settings fov=70 failed"): return
 	if not ensure(bool(app.preferences.labels) == true, "update_settings labels=true failed"): return
 	if not ensure(str(app.selection.aircraft) == "J-7G", "update_flight_plan aircraft=J-7G failed: %s" % str(app.selection.aircraft)): return
@@ -161,18 +158,14 @@ func run(subject: Node) -> void:
 	var gem_res: Dictionary = await app.dsh.loop.run_turn("GEMINI_FLOW: 检查手册", [att], "pause")
 	if not ensure(bool(gem_res.get("ok", false)) and "Gemini" in str(gem_res.get("text", "")), "gemini flow failed: " + str(gem_res)): return
 
-	if bridge_port > 0:
-		print("DSH-TEST 7/8: External @deepseek-ai/dsh Cordis bridge round-trip")
-		var ext_cfg := cfg.duplicate(true)
-		ext_cfg["kernel_mode"] = "external"
-		ext_cfg["bridge_url"] = "http://127.0.0.1:%d" % bridge_port
-		app.dsh.update_config(ext_cfg, false)
-		var b_health: Dictionary = await app.dsh.test_connection(ext_cfg)
-		if not ensure(bool(b_health.get("ok", false)), "external DSH bridge health failed: " + str(b_health)): return
-		print("DSH-BRIDGE HEALTH: ", b_health.get("text", ""))
-		sess.create_session("QA External DSH")
-		var ext_res: Dictionary = await app.dsh.loop.run_turn("EXTERNAL_BRIDGE_FLOW: 汇报状态", [att], "pause")
-		if not ensure(bool(ext_res.get("ok", false)) and "DSH" in str(ext_res.get("text", "")), "external bridge turn failed: " + str(ext_res)): return
+	print("DSH-TEST 7/8: local command router and legacy profile migration")
+	var legacy:Dictionary=cfg.duplicate(true)
+	legacy.merge({"kernel_mode":"external","bridge_url":"http://127.0.0.1:1"})
+	app.dsh.update_config(legacy,false)
+	if not ensure(not app.dsh.config.has("kernel_mode") and not app.dsh.config.has("bridge_url"),"obsolete transport survived"):return
+	if not ensure(app.dsh.commands.executed>0,"agent bypassed the console"):return
+	var check_cmd:Dictionary=await app.dsh.commands.line("Find-Manual -Query 副翼")
+	if not ensure(check_cmd.get("ok",false) and not check_cmd.get("articles",[]).is_empty(),"console wiki search"):return
 
 	print("DSH-TEST 8/8: frozen replay, interpreted marks, local links, formatted answer")
 	app.dsh.update_config(cfg,false)

@@ -141,8 +141,10 @@ func build()->void:
     C.divider(ui,x,y,rail,height,C.BASE)
     C.divider(ui,x,y,rail,4.,C.BLUE)
     C.label(ui,"联机菜单" if online else "飞行暂停",x+24.,y+20.,rail-48.,56.,34,C.INK,1)
-    var tag:=LABELS.title(str(packet.own.id),int(options.naming))
-    C.label(ui,tag,x+26.,y+86.,rail-42.,34.,20,C.PALE,2)
+    var tag:=LABELS.full_name(str(packet.own.id))
+    var px:=clampi(floori(20.*(rail-46.)/C.font(1).get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x),13,20)
+    var identity:=C.label(ui,tag,x+26.,y+81.,rail-42.,43.,px,C.PALE,1)
+    identity.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     C.label(ui,PLAN.MISSION[int(mission.scenario)]+("  ·  房间仍在运行" if online else "  ·  模拟时间已冻结"),
         x+26.,y+124.,rail-43.,29.,16,C.MUTED)
     _controls(x,y+163.,rail)
@@ -512,6 +514,9 @@ func _select_part(part:int,child:=-1)->void:
             ["实时过载","%+.2f g"%data.nz],["最大过载","%+.2f g"%data.high],["最小过载","%+.2f g"%data.low],
             ["意识储备","%.1f %%"%(100.*data.reserve)],["黑视","%.1f %%"%(100.*data.blackout)],
             ["红视","%.1f %%"%(100.*data.redout)],["弹射状态","已离机" if data.ejected else "未离机"]]
+        if data.has("authority"):
+            values.append_array([["操纵能力","%.1f %%"%(100.*data.authority)],
+                ["受伤程度","%.1f %%"%(100.*data.injury)],["缺氧程度","%.1f %%"%(100.*data.hypoxia)]])
     else:
         values=[["部件完整度","%.1f %%"%(data.get("health",1.)*100.)]]
         if data.has("mass"):

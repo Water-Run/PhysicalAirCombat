@@ -143,7 +143,7 @@ func populate(fleet:Dictionary,fields:Array)->void:
             var angle:=deg_to_rad(bank)
             var radius:float=speed*speed/(9.80665*tan(angle))
             add("转弯练习","理想协调平飞转弯，真空速 %d m/s、坡度 %d° 时，半径约 %.2f 千米，过载约 %.2f g。"%[speed,bank,radius*.001,1./cos(angle)])
-        for rate in [30,60,120,180,240,360]:
+        for rate in [30,60,120,180,240,360,720]:
             add("回放读数","以 %d m/s 匀速飞行，%d Hz 的记录中每一步约移动 %.2f 米。细小接触可能发生在两步之间。"%[speed,rate,float(speed)/rate])
 
 func pick()->Array:

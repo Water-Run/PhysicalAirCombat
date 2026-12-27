@@ -5,9 +5,6 @@ const DRIVER=preload("res://input.gd")
 const CAMERA=preload("res://camera.gd")
 const WINDOW=Color("10151deb")
 const MODES:=["导航","搜索","垂扫","轴向","头瞄","导引","对地"]
-const WEAPON:=["空","机炮","AIM-9L","AIM-9M","R-60","R-73","AIM-7","R-27","训练吊舱","练习弹","AIM-9B","R-3S","PL-2"]
-const STAGES:=["停止","起动","点火","运行","减速","故障"]
-const REASON:=["","检查电源","油门未在慢车","供油中断","发动机损伤","启动超时","等待启动机"]
 const BRIEF:=["","接通电源启动发动机，起飞后收轮","解除驻车，起飞并收轮","进近着陆并减速脱离",
     "保持编队","完成空中拦截","到达训练区并命中标志","控制受损飞机返航","完成双机对抗"]
 signal command(name:String,value:float)
@@ -25,7 +22,6 @@ var map:Control
 var panel_open:=false
 var paused:=false
 var clean:=true
-var axes:=false
 var on_glass:=false
 var network:=false
 var controls_owned:=true
@@ -43,6 +39,7 @@ var overlay_id:=0
 var material_shade:ShaderMaterial
 var blackout:ColorRect
 var cockpit_refresh:=0.
+var apps:=preload("res://flight_apps.gd").new()
 var strip:=preload("res://flight_strip.gd").new()
 
 func open(driver:DRIVER,config:Dictionary,prefs:Dictionary,cam:CAMERA,remote:bool)->void:
@@ -52,13 +49,11 @@ func open(driver:DRIVER,config:Dictionary,prefs:Dictionary,cam:CAMERA,remote:boo
     mission=config
     camera=cam
     theme=C.theme()
-    axes=settings.axes
     on_glass=settings.touch or OS.has_feature("mobile")
     clean=not bool(settings.touch)
     C.full(self,aids)
-    add_child(strip)
-    strip.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    strip.visible=false
+    C.full(self,apps)
+    apps.setup(self)
     material_shade=ShaderMaterial.new()
     material_shade.shader=preload("res://shaders/vision.gdshader")
     blackout=ColorRect.new()
@@ -167,6 +162,7 @@ func set_aids(enabled:bool)->void:
         all_touches.clear()
         input.clear_held()
     above.visible=enabled
+    apps.assistance(enabled)
     queue_redraw()
 
 func set_panel(enable:bool)->void:
@@ -182,7 +178,9 @@ func set_panel(enable:bool)->void:
 func pause(value:bool)->void:
     paused=value
     aids.visible=not paused
-    strip.visible=not paused and (int(settings.view_strip)&(1<<camera.view))!=0
+    apps.visible=not paused
+    apps.cancel()
+    apps.layout()
     if pause_sheet!=null:
         interest=pause_sheet.interest
         remove_child(pause_sheet)
@@ -229,17 +227,12 @@ func announce(message:String,seconds:=3.) -> void:
 func sync(packet:Dictionary,dt:float) -> void:
     history.record(packet)
     if is_instance_valid(scene):aids.sync(packet,scene,settings)
-    strip.fields_mask=int(settings.strip_fields)
     state=packet.state
     p=packet.own
     if paused and pause_sheet!=null:pause_sheet.sync(packet)
-    strip.visible=(int(settings.get("view_strip",0)) & (1<<camera.view))!=0 and int(p.end)!=6 and not paused
-    if strip.visible:
-        strip.position=Vector2(0.,size.y-(147. if on_glass and not clean else 70.))
-        strip.size=Vector2(size.x,70.)
-        strip.assign(state,p,camera.view,mission.hour,int(settings.get("units",0)))
     objective=int(packet.objective)
     controls_owned=packet.get("controlled",true)
+    apps.sync()
     var g:bool=(camera.inside() or settings.get("all_vision",false)) and (state.blackout>.005 or state.redout>.005)
     blackout.visible=g
     if g:
@@ -276,41 +269,6 @@ func _text(t:String,at:Vector2,px:=16,color:=C.INK,weight:=2,align:=0) -> void:
 
 func _line(a:Vector2,b:Vector2,c:Color,w:=1.)->void:draw_line(a,b,c,w,true)
 
-func _gauge(v:Vector2)->void:
-    var frame:=Rect2(v,Vector2(231.,176.))
-    draw_rect(frame,WINDOW)
-    draw_rect(Rect2(v,Vector2(3.,176.)),C.PALE)
-    _text("操纵轴",v+Vector2(16,26),16,C.INK,1)
-    draw_circle(v+Vector2(99.,21.),4.,C.PALE)
-    _text("输入",v+Vector2(108.,26.),14,C.MUTED,0)
-    draw_arc(v+Vector2(161.,21.),4.,0.,TAU,16,C.INK,1.3,true)
-    _text("舵面",v+Vector2(171.,26.),14,C.MUTED,0)
-    var center_:=v+Vector2(73.,97.)
-    draw_rect(Rect2(center_-Vector2(50.,50.),Vector2(100.,100.)),Color("3c4655"),false,1.)
-    for i in 5:
-        var f:=(i-2)*25.
-        _line(center_+Vector2(f,-4),center_+Vector2(f,4),C.MUTED)
-        _line(center_+Vector2(-4,f),center_+Vector2(4,f),C.MUTED)
-    _line(center_+Vector2(-50.,0),center_+Vector2(50.,0),C.RULE)
-    _line(center_+Vector2(0,-50.),center_+Vector2(0,50.),C.RULE)
-    var commanded:=Vector2(state.axes[0],state.axes[1])*49.
-    var position_:=Vector2(p.surfaces[1],p.surfaces[2])*49.
-    draw_circle(center_+commanded,4.1,C.PALE)
-    draw_arc(center_+position_,7.,0,TAU,28,C.INK,1.6,true)
-    _line(center_+Vector2(-50,62),center_+Vector2(50,62),C.RULE,3.)
-    var rudder:=center_+Vector2(49.*p.surfaces[3],62)
-    _line(rudder-Vector2(0,5),rudder+Vector2(0,5),C.INK,2.)
-    draw_circle(center_+Vector2(49.*state.axes[2],62.),3.2,C.PALE)
-    _text("THR",v+Vector2(155.,63.),14,C.MUTED)
-    _text("%3d%%"%roundi(state.throttle*100.),v+Vector2(145.,87.),18,C.INK)
-    _text("BRK",v+Vector2(155.,122.),14,C.MUTED)
-    _text("%3d%%"%roundi(state.brake*100.),v+Vector2(145.,146.),18,C.INK)
-    for i in 2:
-        var level:float=state.throttle if i==0 else state.brake
-        var at:=v+Vector2(147.,97.+57.*i)
-        draw_rect(Rect2(at,Vector2(60.,4.)),C.RULE)
-        draw_rect(Rect2(at,Vector2(level*60.,4.)),C.PALE if i==0 else C.WARN)
-
 func _touch_controls()->void:
     draw_rect(lever_rect,WINDOW)
     var y:=lever_rect.end.y-lever_rect.size.y*input.throttle
@@ -328,64 +286,8 @@ func _touch_controls()->void:
     _line(pad_center+Vector2(-153.,140.),pad_center+Vector2(153.,140.),WINDOW,28.)
     draw_circle(pad_center+Vector2(input.yaw_touch*138.,140.),16.,C.PALE)
 
-func _avionics() -> void:
-    var s:=state
-    var amber:bool=not s.powered or s.stalls or s.overload or s.lowFuel
-    var y:=maxf(28.,aids.top_line+4.)
-    var rows:=[]
-    if s.wow and not s.powered:rows.append(["冷舱    Home 自动启动",C.WARN])
-    elif s.wow and s.parking:rows.append(["驻车制动    H 释放",C.WARN])
-    var i:=0
-    for motor in s.engines:
-        i+=1
-        if motor.fire>.017:
-            rows.append(["%d  发动机火警    Ctrl + %d"%[i,i],C.DANGER])
-        if int(motor.stage) in [1,2,4,5] or int(motor.inhibit)!=0:
-            var stage:String=STAGES[int(motor.stage)]
-            var blocked:String=REASON[int(motor.inhibit)]
-            rows.append(["%d  %s   N2 %d%%   %s"%[i,stage,motor.n2,blocked],C.WARN if blocked else C.INK])
-    if not s.wow and p.gear>.03:
-        rows.append(["起落架   %d%%"%roundi(p.gear*100),C.INK])
-    if s.stalls:rows.append(["失速警告",C.DANGER])
-    if s.lowFuel:rows.append(["剩余燃油偏低",C.WARN])
-    if s.overload:rows.append(["过载警告",C.DANGER])
-    if s.level:rows.append(["保持平飞",C.PALE])
-    if network:rows.append(["联机  /  已接管" if controls_owned else "联机  /  观察",C.GOOD if controls_owned else C.PALE])
-    if p.end!=0:
-        rows=[[["","失去控制","入水","已弹射","超出地景","飞行计算异常","机体解体"][int(p.end)]+"    Esc 返回菜单",C.DANGER]]
-    elif objective==1:rows.append(["训练目标已达成",C.GOOD])
-    var e:Dictionary=p.get("escape",{})
-    var phase:=int(e.get("phase",0))
-    if phase>0:
-        var status:String=["","拉环动作","座舱盖分离","座椅离轨","人椅分离 · 开伞中","伞降","安全着水" if e.get("wet",false) else "安全着陆","救生失败","座椅受阻"][phase]
-        if phase in [3,4,5]:status+="    %.1f g"%e.get("load",0.)
-        rows.append([status,C.DANGER if phase>6 else C.GOOD if phase>=5 else C.WARN])
-    if not camera.inside() and not strip.visible:
-        var left:=Vector2(26.,y)
-        draw_rect(Rect2(left,Vector2(306,118)),WINDOW)
-        _text("%s   /   %s"%[p.id,CAMERA.NAMES[camera.view]],left+Vector2(16,28),17,C.INK,2)
-        _text("IAS  %4d km/h    %+.1f G"%[s.cas*3.6,s.nz],left+Vector2(16,55),17)
-        _text("ALT  %4d m    M %.2f"%[s.altitude,s.mach],left+Vector2(16,80),17)
-        _text("HDG  %03d°     %s   %s"%[s.heading,MODES[int(s.mode)-1],WEAPON[int(s.weapon)]],left+Vector2(16,104),16,C.PALE)
-        y+=127.
-    for row in rows:
-        var width:=C.font(0).get_string_size(row[0],HORIZONTAL_ALIGNMENT_LEFT,-1,17).x+43.
-        draw_rect(Rect2(26,y,width,39.),WINDOW)
-        draw_rect(Rect2(26,y,3.,39.),row[1])
-        _text(row[0],Vector2(43.,y+26.),17,row[1],0)
-        y+=43.
-    if (not camera.inside() or panel_open or on_glass) and not strip.visible:
-        var mode:String=MODES[int(s.mode)-1]
-        var text:="%s    /    %s   %s"%[mode,WEAPON[int(s.weapon)],"ARM" if s.armed else "SAFE"]
-        var d:=Vector2(size.x-291.,size.y-61.) if not panel_open else Vector2(size.x-709.,size.y-61.)
-        if not on_glass:
-            draw_rect(Rect2(d,Vector2(265.,38.)),WINDOW)
-            _text(text,d+Vector2(16.,26.),16,C.WARN if s.armed else C.INK)
-
 func _draw()->void:
     if state.is_empty():return
     if int(p.end)==6:return
-    if axes and (not on_glass or clean):_gauge(Vector2(25.,size.y-(275. if strip.visible else 202.)))
     if clean:return
     if on_glass and not panel_open:_touch_controls()
-    _avionics()

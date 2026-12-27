@@ -4,3 +4,11 @@ https://esa-worldcover.org/en/data-access
 https://creativecommons.org/licenses/by/4.0/
 
 AirCombat uses sampled reflectance bands and derived land-use density grids for terrain materials. Reprojected in the renderer and resampled, filtered, quantized and compressed for offline use. No endorsement by ESA is implied.
+
+strait.webp is a regional navigation mosaic. Outside sampled land it uses
+NASA Earth Observatory, Blue Marble: Next Generation with Topography and
+Bathymetry (Reto Stöckli, NASA GSFC), via NASA EOSDIS GIBS. Cropped to
+115–125 E, 21–29 N, resampled and colour adjusted. The ocean layer contains
+shaded bathymetry. It is not a contemporaneous orbital photograph.
+https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/
+https://gibs.earthdata.nasa.gov/

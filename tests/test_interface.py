@@ -55,8 +55,8 @@ class Contract(unittest.TestCase):
 
     def test_clock_and_log(self):
         self.sim.start(aircraft="F-20",environmentRate=0,pilotTolerance=0)
-        a=self.sim.frame(360,archive=True)
-        self.assertEqual(a["hz"],360)
+        a=self.sim.frame(720,archive=True)
+        self.assertEqual(a["hz"],720)
         self.assertEqual(a["state"]["time"],1)
         self.assertEqual(a["state"]["environmentTime"],0)
         self.assertEqual(a["state"]["crew"][0]["tolerance"],0)
@@ -117,7 +117,7 @@ class Contract(unittest.TestCase):
                 start=self.sim.request("start",config=cfg)
                 self.assertAlmostEqual(start["state"]["agl"],cfg["testHeight"],delta=.5)
                 events=[]
-                for _ in range(84 if mode==1 else 21):
+                for _ in range(round(start['hz']*(2.1 if mode==1 else .525)/9)):
                     frame=self.sim.request("frame",steps=9)
                     stamps=[(e["tick"],e["fraction"],e["seq"]) for e in frame["events"]]
                     self.assertEqual(stamps,sorted(stamps))

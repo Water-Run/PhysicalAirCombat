@@ -5,7 +5,6 @@ extends Node
 ##   1. OpenAI-compatible (/chat/completions) — DeepSeek, OpenAI, DashScope, SiliconFlow, OpenRouter, Ollama/vLLM, custom
 ##   2. Anthropic Messages API (/messages)
 ##   3. Google Gemini GenerateContent API
-##   4. External @deepseek-ai/dsh Cordis HTTP/JSON-RPC bridge (tools/dsh_bridge/server.mjs)
 
 const CONFIG = preload("res://dsh/dsh_config.gd")
 
@@ -64,42 +63,25 @@ func request_completion(system_prompt: String, messages: Array, tools: Array, cf
 	var headers := PackedStringArray(["Content-Type: application/json"])
 	var payload: Dictionary = {}
 
-	if str(clean.kernel_mode) == "external":
-		_active_protocol = "external"
-		url = str(clean.bridge_url) + "/v1/dsh/complete"
-		payload = {
-			"protocol": str(clean.protocol),
-			"provider": str(clean.provider),
-			"base_url": str(clean.base_url),
-			"api_key": str(clean.api_key),
-			"model": str(clean.model),
-			"supports_vision": bool(clean.supports_vision),
-			"temperature": float(clean.temperature),
-			"max_tokens": int(clean.max_tokens),
-			"system": system_prompt,
-			"messages": messages,
-			"tools": tools
-		}
-	else:
-		_active_protocol = str(clean.protocol)
-		match _active_protocol:
-			"anthropic":
-				url = _endpoint(str(clean.base_url), "/messages")
-				headers.append("anthropic-version: 2023-06-01")
-				if not str(clean.api_key).is_empty():
-					headers.append("x-api-key: " + str(clean.api_key))
-				payload = _build_anthropic_body(system_prompt, messages, tools, clean)
-			"gemini":
-				var model_id := str(clean.model).trim_prefix("models/")
-				url = str(clean.base_url) + "/models/" + model_id + ":generateContent"
-				if not str(clean.api_key).is_empty():
-					url += "?key=" + str(clean.api_key).uri_encode()
-				payload = _build_gemini_body(system_prompt, messages, tools, clean)
-			_:
-				url = _endpoint(str(clean.base_url), "/chat/completions")
-				if not str(clean.api_key).is_empty():
-					headers.append("Authorization: Bearer " + str(clean.api_key))
-				payload = _build_openai_body(system_prompt, messages, tools, clean)
+	_active_protocol = str(clean.protocol)
+	match _active_protocol:
+		"anthropic":
+			url = _endpoint(str(clean.base_url), "/messages")
+			headers.append("anthropic-version: 2023-06-01")
+			if not str(clean.api_key).is_empty():
+				headers.append("x-api-key: " + str(clean.api_key))
+			payload = _build_anthropic_body(system_prompt, messages, tools, clean)
+		"gemini":
+			var model_id := str(clean.model).trim_prefix("models/")
+			url = str(clean.base_url) + "/models/" + model_id + ":generateContent"
+			if not str(clean.api_key).is_empty():
+				url += "?key=" + str(clean.api_key).uri_encode()
+			payload = _build_gemini_body(system_prompt, messages, tools, clean)
+		_:
+			url = _endpoint(str(clean.base_url), "/chat/completions")
+			if not str(clean.api_key).is_empty():
+				headers.append("Authorization: Bearer " + str(clean.api_key))
+			payload = _build_openai_body(system_prompt, messages, tools, clean)
 
 	var body := JSON.stringify(payload)
 	var err := _http.request(url, headers, HTTPClient.METHOD_POST, body)
@@ -116,19 +98,6 @@ func test_connection(cfg: Dictionary) -> void:
 		completed.emit({"ok": false, "error": "当前正忙，请稍后再试"})
 		return
 	var clean := CONFIG.sanitize(cfg)
-	if str(clean.kernel_mode) == "external":
-		_active_cfg = clean
-		_active_protocol = "external_health"
-		_cancelled = false
-		_busy = true
-		_start_ms = Time.get_ticks_msec()
-		_http.timeout = 12.0
-		var url := str(clean.bridge_url) + "/health"
-		var err := _http.request(url, PackedStringArray(), HTTPClient.METHOD_GET)
-		if err != OK:
-			_busy = false
-			completed.emit({"ok": false, "error": "无法连接外部 DSH 桥接 (%s)" % url})
-		return
 	var probe_cfg := clean.duplicate(true)
 	probe_cfg["max_tokens"] = 32
 	probe_cfg["timeout_sec"] = mini(int(clean.timeout_sec), 30)
@@ -431,26 +400,6 @@ func _on_http_completed(result: int, response_code: int, _headers: PackedStringA
 
 	var out: Dictionary
 	match _active_protocol:
-		"external_health":
-			out = {
-				"ok": bool(parsed.get("ok", true)),
-				"text": "DSH Bridge %s (%s)" % [str(parsed.get("dshVersion", "ok")), str(parsed.get("runtime", "cordis"))],
-				"reasoning": "",
-				"tool_calls": [],
-				"usage": {},
-				"stop_reason": "stop",
-				"bridge_info": parsed
-			}
-		"external":
-			out = {
-				"ok": bool(parsed.get("ok", false)),
-				"text": _opt_str(parsed.get("text", "")),
-				"reasoning": _opt_str(parsed.get("reasoning", "")),
-				"tool_calls": parsed.get("tool_calls", []),
-				"usage": parsed.get("usage", {}),
-				"stop_reason": _opt_str(parsed.get("stop_reason", "stop")),
-				"error": CONFIG.redact(_opt_str(parsed.get("error", "")), _active_cfg)
-			}
 		"anthropic":
 			out = _parse_anthropic(parsed)
 		"gemini":

@@ -69,7 +69,7 @@ class Room:
     def start(self,config):
         # The C++ constructor is transactional; validation occurs before
         # replacing the currently running flight.
-        config={**config,'physicsHz':360}
+        config={**config,'physicsHz':720}
         result=self.sim.start(**config)
         self.hz=result['hz']
         self.tick=result["tick"]

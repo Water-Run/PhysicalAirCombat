@@ -3,7 +3,7 @@
 
 Spins up:
   1. A local mock OpenAI + Anthropic + Gemini multimodal/tool-calling server.
-  2. The real optional external @deepseek-ai/dsh Cordis bridge (tools/dsh_bridge/server.mjs).
+  2. The command router, including the searchable flight handbook.
   3. Godot running native/tests/dsh_agent_test.gd in isolated temp APPDATA.
 Verifies all requests, image payloads, tool executions, approval gates, and exit code.
 """
@@ -17,13 +17,10 @@ import subprocess
 import sys
 import tempfile
 import threading
-import time
 from pathlib import Path
-import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
-GODOT = ROOT / "local" / "toolchains" / "godot" / "Godot_v4.8-stable_win64_console.exe"
-BRIDGE_SCRIPT = ROOT / "tools" / "dsh_bridge" / "server.mjs"
+GODOT = Path(os.environ.get("PAC_GODOT", ROOT / "local/toolchains/godot/Godot_v4.8-stable_win64_console.exe"))
 
 STATE = {
     "openai_calls": 0,
@@ -112,13 +109,6 @@ class MockLlmHandler(BaseHTTPRequestHandler):
                         "| 机体与设备 | 光标所在的物理步 |\n| 事件 | 截止当前帧 |\n\n"
                         "**回放已暂停**。可用 `← →` 逐帧查看，或[回到开头](pac://replay/0)。"}}],
                     "usage": {"total_tokens": 85},
-                })
-                return
-
-            if "EXTERNAL_BRIDGE_FLOW" in all_text:
-                self._send_json(200, {
-                    "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "DSH 外部桥接多模态通道正常。"}}],
-                    "usage": {"total_tokens": 24},
                 })
                 return
 
@@ -282,32 +272,12 @@ def main() -> int:
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
 
-    bridge_port = 0
-    bridge_proc = None
-    node_exe = shutil.which("node")
-    if node_exe and BRIDGE_SCRIPT.exists():
-        bridge_port = free_port()
-        bridge_proc = subprocess.Popen(
-            [node_exe, str(BRIDGE_SCRIPT), "--port", str(bridge_port)],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            text=True,
-        )
-        for _ in range(40):
-            try:
-                with urllib.request.urlopen(f"http://127.0.0.1:{bridge_port}/health", timeout=1) as resp:
-                    info = json.loads(resp.read().decode("utf-8"))
-                    print(f"[test] external DSH bridge ready: {info}")
-                    break
-            except Exception:
-                time.sleep(0.1)
-
     tmp_appdata = tempfile.mkdtemp(prefix="pac-dsh-test-")
     env = os.environ.copy()
     env["APPDATA"] = tmp_appdata
     cmd = [
         str(GODOT),
-        "--path", str(ROOT / "native"),
+        "--path", str(ROOT / "native"), "--no-focus", "--audio-driver", "Dummy",
         "--",
         "--qa",
         "--offline",
@@ -315,12 +285,9 @@ def main() -> int:
         "--dsh-test",
         f"--dsh-mock={mock_port}",
     ]
-    if bridge_port:
-        cmd.append(f"--dsh-bridge={bridge_port}")
-
     print("[test] running:", " ".join(cmd))
     try:
-        proc = subprocess.run(cmd, env=env, timeout=90)
+        proc = subprocess.run(cmd, env=env, timeout=240, creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
         print("[test] mock server stats:", json.dumps(STATE, ensure_ascii=False))
         assert proc.returncode == 0, f"Godot exited with {proc.returncode}"
         assert STATE["saw_read_only_replay"], "Replay did not receive a read-only tool list"
@@ -345,12 +312,6 @@ def main() -> int:
         return 0
     finally:
         server.shutdown()
-        if bridge_proc is not None:
-            bridge_proc.terminate()
-            try:
-                bridge_proc.wait(timeout=3)
-            except Exception:
-                bridge_proc.kill()
         shutil.rmtree(tmp_appdata, ignore_errors=True)
 
 

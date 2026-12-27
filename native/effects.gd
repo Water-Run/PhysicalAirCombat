@@ -304,7 +304,8 @@ func _legacy_wake(geo:GEO,actor:RIG,origin:Vector3,frame:Basis,s:Dictionary,pose
             _sample("ice%d"%i,geo.geo(tail),1.24,smoothstep(7540.,9840.,s.altitude)*.85,
                 Color(.86,.892,.936),12.,.06)
 
-func _combustion(p:Dictionary,geo:GEO)->void:
+func _combustion(subject:RIG,geo:GEO)->void:
+    var p:=subject.last_pose
     var frame:=RIG.orientation(p.angles)
     var origin:=geo.local(p.position)
     var velocity:=RIG.vec(p.velocity)
@@ -315,6 +316,17 @@ func _combustion(p:Dictionary,geo:GEO)->void:
         if maxf(fire,fuel)<.007:continue
         var local:=RIG.vec(hit.get("breach",hit.get("center",[0.,0.,0.])))
         var site:=geo.geo(origin+frame*local)
+        if fire>.018:
+            if hit.has("vent"):site=geo.geo(origin+frame*RIG.vec(hit.vent))
+            var idx:=int(hit.id)
+            var motor:=idx-7 if idx in [7,8] else (idx-14 if idx>=16 and idx<24 else -1)
+            if motor>=0:
+                for jet in subject.emitters:
+                    if jet.index!=motor:continue
+                    var outlet:Node3D=jet.frame
+                    site=geo.geo(outlet.global_position+outlet.global_basis.z*.18)
+                    jet.lamp.light_energy=maxf(jet.lamp.light_energy,fire*(2.4+.69*sin(clock*31.)))
+                    break
         var id:="fire%d-%d"%[p.slot,hit.id]
         if fire>.018:
             _sample(id,site,.55+.85*fire,minf(.95,.52+fire),Color("282524"),4.2,.020)
@@ -568,7 +580,7 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
     _pieces(packet,geo,aircraft)
     _moving(packet,geo)
     for subject in aircraft.values():
-        if subject.visible and not subject.last_pose.is_empty():_combustion(subject.last_pose,geo)
+        if subject.visible and not subject.last_pose.is_empty():_combustion(subject,geo)
     if int(packet.own.end)==0:
         _air(geo,actor,packet.state,packet.own)
     _stream(geo,view)

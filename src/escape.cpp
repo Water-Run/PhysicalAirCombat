@@ -6,10 +6,10 @@ namespace aircombat {
 // Public descriptions identify the families. All dynamic coefficients
 // below are simulation fits, not certified seat specifications.
 EscapeFit fit_for(const Airframe& spec){
-    if(spec.id=="MiG-29A")return {"K-36DM",106.,91.,34.,16.1,8.7,1.19,45.,5.9,.264,3.82};
-    if(spec.id=="F-15C")return {"ACES II",92.,89.,31.,15.2,7.9,1.03,43.,5.7,.235,3.64};
-    if(spec.id=="J-7G")return {"国产零零型 · 拟合",87.,88.,28.,14.9,7.4,.91,39.,5.2,.224,3.08};
-    if(spec.id=="F-20")return {"Stencel S-III-S · 参考",83.,89.,26.,14.4,6.4,.89,41.,5.6,.22,3.20};
+    if(spec.id=="MiG-29A")return {"K-36DM",106.,91.,34.,16.1,8.7,1.19,45.,5.9,.264,3.82,.39,.65,.15,4877.,5400.,2};
+    if(spec.id=="F-15C")return {"ACES II",92.,89.,31.,15.2,7.9,1.03,43.,5.7,.235,3.64,.45,1.25,1.35,4572.,9900.,1};
+    if(spec.id=="J-7G")return {"国产零零型 · 拟合",87.,88.,28.,14.9,7.4,.91,39.,5.2,.224,3.08,.41,.65,.18,5800.,6800.,1};
+    if(spec.id=="F-20")return {"Stencel S-III-S · 参考",83.,89.,26.,14.4,6.4,.89,41.,5.6,.22,3.20,.38,.74,.28,6000.,6900.,1};
     return {"通用火箭座椅 · 拟合",87.,89.,28.,14.7,7.1,.94,41.,5.5,.23,3.15};
 }
 void World::trigger_escape(AircraftSlot& a){
@@ -117,7 +117,10 @@ void World::advance_escape(AircraftSlot& a){
         e.launched=true;e.phase=EscapePhase::riding;e.burn=1.;
         a.input={};a.task.autopilot=false;
         a.avionics.power_down();
-        record("eject",a,-1,Nose,fit.chair+fit.pack);
+        const Vec relative=e.seat.velocity-environment(e.seat);
+        const double rho=1.225*std::exp(-std::max(0.,e.seat.point.alt)/8850.);
+        e.stabilize=.5*rho*relative.squared()>fit.switch_pa || e.seat.point.alt>fit.barostat_m;
+        record("eject",a,-1,Nose,fit.chair+fit.pack,Weapon::none,e.seat.point);
     }else if(e.launched){
         e.chair_time+=fixed_dt;
         const auto air=e.person.velocity-environment(e.person);
@@ -137,11 +140,22 @@ void World::advance_escape(AircraftSlot& a){
             e.burn=saturate(1.-e.chair_time/fit.burn_time);
             const double lift=fit.sustain*(prior*prior-e.burn*e.burn)/fixed_dt;
             e.stability=saturate(e.stability+fixed_dt*(1.71+speed*.006)*(.88+.12*e.axis.y));
-            const double area=.486+fit.stabilizer*e.stability;
+            // Slow, low-level launches do not inherit the drag of an
+            // inflated stabilizing chute. At speed the drag area grows
+            // as the drogue fills. Pitch stabilization is independent.
+            if(e.stabilize && e.chair_time>fit.burn_time*.68){
+                const auto fill=std::clamp(speed*density/1.225/28.,.5,4.2);
+                e.drogue=saturate(e.drogue+fixed_dt*fill);
+            }
+            const double area=.486+fit.stabilizer*e.drogue*e.drogue;
             e.load=move(e.seat,fit.chair+fit.pack,area,e.axis*lift,.58);
             e.person=e.seat;
-            if(!e.seat.resting && e.stability>.73 && lift<=0. && (q<6400. || clearance<53.) && e.person.point.alt<7200.){
+            const double delay=e.stabilize?fit.fast_release:fit.low_release;
+            if(!e.seat.resting && e.stability>.73 && lift<=0. && e.chair_time>=delay &&
+               q<fit.switch_pa && e.person.point.alt<fit.barostat_m){
                 e.separated=true;
+                e.release_time=e.chair_time;
+                e.drogue=0.;
                 e.person.velocity+=e.axis*1.4;
                 e.seat.velocity-=e.axis*(1.4*fit.pack/fit.chair);
                 e.phase=EscapePhase::opening;
@@ -153,8 +167,9 @@ void World::advance_escape(AircraftSlot& a){
                 // Reefing and the finite line extension limit the area that
                 // can bear load before the suspended mass slows down.
                 const double limit=std::sqrt(8.2*fit.pack*gravity/std::max(1.,q*fit.canopy));
+                const auto confined=e.chair_time<fit.reef_delay+(e.release_time-fit.low_release);
                 const double fill=std::clamp((5.6+speed)*density/1.225,2.,38.);
-                e.inflation=saturate(std::min(limit,e.inflation+fixed_dt*fill/15.));
+                e.inflation=saturate(std::min({limit,confined?.30:1.,e.inflation+fixed_dt*fill/15.}));
                 if(e.phase==EscapePhase::opening && e.inflation>=.96){
                     e.phase=EscapePhase::canopy;
                     record("parachute",a,-1,Nose,clearance,Weapon::none,e.person.point);
@@ -168,13 +183,15 @@ void World::advance_escape(AircraftSlot& a){
         e.crew.update(e.load);
         const double excess=std::max(0.,e.load-13.);
         e.injury+=fixed_dt*excess*excess*.014;
+        e.crew.injury=std::max(e.crew.injury,saturate(e.injury));
+        e.crew.exposure_step(0.,0.);
         if(e.person.resting){
             const auto v=e.person.velocity;
             e.touchdown=std::sqrt(v.y*v.y+.19*(v.x*v.x+v.z*v.z));
             e.wet=height(e.person.point)<=0.;
             const double impact=.5*fit.pack*e.touchdown*e.touchdown;
             const double absorption=fit.pack*gravity*(e.wet?7.4:5.2)*std::max(.0,1.-e.injury);
-            const bool survived=e.separated && impact<absorption;
+            const bool survived=!e.crew.dead && e.separated && impact<absorption;
             e.phase=survived?EscapePhase::landed:EscapePhase::lost;
             e.person.velocity={};
             record(survived?"crew_safe":"crew_lost",a,-1,Nose,e.touchdown,Weapon::none,e.person.point);

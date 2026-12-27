@@ -1,0 +1,170 @@
+{
+  "F-15C": [
+    {
+      "drogue": 0.0,
+      "launch": 0.201,
+      "open": 2.394,
+      "release": 0.451,
+      "rise": 24.688,
+      "touchdown": 5.73
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.203,
+      "open": 1.785,
+      "release": 0.451,
+      "rise": 16.073,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.139,
+      "open": 2.511,
+      "release": 1.251,
+      "rise": 16.249,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.164,
+      "open": -1.0,
+      "release": -1.0,
+      "rise": 14.095,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.199,
+      "open": -1.0,
+      "release": 0.451,
+      "rise": 0.0,
+      "touchdown": 34.454
+    }
+  ],
+  "F-20": [
+    {
+      "drogue": 0.0,
+      "launch": 0.201,
+      "open": 1.654,
+      "release": 0.403,
+      "rise": 19.231,
+      "touchdown": 5.866
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.206,
+      "open": 1.197,
+      "release": 0.381,
+      "rise": 11.924,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.135,
+      "open": 2.281,
+      "release": 1.157,
+      "rise": 13.137,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.158,
+      "open": -1.0,
+      "release": -1.0,
+      "rise": 11.741,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.192,
+      "open": -1.0,
+      "release": 0.412,
+      "rise": 0.0,
+      "touchdown": 27.265
+    }
+  ],
+  "J-7G": [
+    {
+      "drogue": 0.0,
+      "launch": 0.201,
+      "open": 1.528,
+      "release": 0.411,
+      "rise": 20.904,
+      "touchdown": 5.979
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.204,
+      "open": 1.21,
+      "release": 0.411,
+      "rise": 13.623,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.136,
+      "open": 2.278,
+      "release": 1.175,
+      "rise": 14.674,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.161,
+      "open": -1.0,
+      "release": -1.0,
+      "rise": 12.958,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.194,
+      "open": -1.0,
+      "release": 0.412,
+      "rise": 0.0,
+      "touchdown": 30.195
+    }
+  ],
+  "MiG-29A": [
+    {
+      "drogue": 0.0,
+      "launch": 0.2,
+      "open": 1.429,
+      "release": 0.399,
+      "rise": 23.553,
+      "touchdown": 5.666
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.203,
+      "open": 1.233,
+      "release": 0.39,
+      "rise": 16.342,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.14,
+      "open": 2.433,
+      "release": 1.382,
+      "rise": 18.422,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.167,
+      "open": -1.0,
+      "release": -1.0,
+      "rise": 15.564,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.203,
+      "open": -1.0,
+      "release": 0.407,
+      "rise": 0.0,
+      "touchdown": 35.386
+    }
+  ]
+}

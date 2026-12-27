@@ -3,8 +3,12 @@ extends Node3D
 ## Detached meshes are copies of the actual seat, occupant and hood. All
 ## positions and canopy opening come from the recorded simulation frame.
 const RIG=preload("res://rig.gd")
+var booster:MeshInstance3D
+var flash:OmniLight3D
 var hood:Node3D
 var seat:Node3D
+var drogues:Array[MeshInstance3D]=[]
+var bridles:Array[MeshInstance3D]=[]
 var person:Node3D
 var canopy:=Node3D.new()
 var cords:Array[MeshInstance3D]=[]
@@ -66,6 +70,17 @@ func _fabric()->void:
     sail.mesh=surface.commit()
     canopy.add_child(sail)
     add_child(canopy)
+    for i in 2:
+        var small:=MeshInstance3D.new()
+        small.mesh=sail.mesh
+        small.visible=false
+        add_child(small)
+        drogues.append(small)
+        var cable:=MeshInstance3D.new()
+        cable.mesh=line
+        cable.visible=false
+        add_child(cable)
+        bridles.append(cable)
 
 func open(rig:RIG)->void:
     hood=_copy(rig,"canopy hinge")
@@ -74,6 +89,17 @@ func open(rig:RIG)->void:
     for branch in seat.get_children():
         if branch.get_meta("label","")=="crew member":branch.hide()
     _fabric()
+    booster=RIG.exhaust_volume(.116,1.74,4.71)
+    # The exhaust volume extends along +Z. Its source follows the seat
+    # base through bank, pitch and the initial stabilization transient.
+    booster.rotation.x=PI*.5
+    booster.position=Vector3(0.,-.79,.04)
+    seat.add_child(booster)
+    flash=OmniLight3D.new()
+    flash.light_color=Color("ffba70")
+    flash.omni_range=3.34
+    flash.position=booster.position
+    seat.add_child(flash)
 
 func _aligned(up:Vector3,right:Vector3)->Basis:
     var forward:=right.cross(up)
@@ -91,6 +117,8 @@ func present(s:Dictionary,geo:RefCounted)->void:
     person.visible=s.launched
     canopy.visible=false
     for c in cords:c.visible=false
+    for d in drogues:d.visible=false
+    for d in bridles:d.visible=false
     if not s.launched:return
     var up:=RIG.vec(s.up)
     var right:=RIG.vec(s.right)
@@ -104,6 +132,28 @@ func present(s:Dictionary,geo:RefCounted)->void:
     var life:Basis=flight if held else upright
     seat.position=geo.local(s.chair)+up*.37
     seat.basis=flight if held else flight*Basis(Vector3.RIGHT,(s.chairTime-.45)*1.77)
+    var fill:=float(s.get("drogue",0.)) if held and not down else 0.
+    if fill>.005:
+        var count:=clampi(int(s.get("stabilizers",1)),1,2)
+        var aft:=_aligned(trailing,right)
+        for i in count:
+            var lateral:=0. if count==1 else (-1. if i==0 else 1.)
+            var anchor:=seat.position+flight*Vector3(lateral*.21,.15,.18)
+            var end:=trailing*(.53+1.76*fill)+aft.x*lateral*.96*fill
+            var size_:float=fill*(.16 if count==1 else .116)
+            drogues[i].visible=true
+            drogues[i].position=anchor+end
+            drogues[i].basis=aft.scaled_local(Vector3.ONE*size_)
+            bridles[i].visible=true
+            bridles[i].position=anchor+end*.5
+            bridles[i].basis=Basis(Quaternion(Vector3.UP,end.normalized())).scaled_local(Vector3(1.,end.length(),1.))
+    var power:=float(s.get("boost",0.)) if held and not down else 0.
+    booster.visible=power>.001
+    flash.light_energy=power*4.1
+    if booster.visible:
+        booster.set_instance_shader_parameter("level",power)
+        booster.set_instance_shader_parameter("clock_s",float(s.chairTime))
+        booster.set_instance_shader_parameter("rotor",.93)
     person.position=geo.local(s.person)+life.y*.37
     person.basis=life
     target=person.position+Vector3.UP*open_ratio*(1.8 if not down else 0.)
@@ -115,7 +165,8 @@ func present(s:Dictionary,geo:RefCounted)->void:
     if held or open_ratio<.001:return
     canopy.visible=true
     canopy.position=person.position+trailing*float(s.line)*.85
-    canopy.basis=_aligned(trailing,right).scaled_local(Vector3(open_ratio,.83+.17*open_ratio,open_ratio))
+    var radius:=sqrt(float(s.get("canopyArea",41.))/41.)
+    canopy.basis=_aligned(trailing,right).scaled_local(Vector3(open_ratio,.83+.17*open_ratio,open_ratio)*radius)
     for i in cords.size():
         var c:=cords[i]
         var a:=i*TAU/cords.size()

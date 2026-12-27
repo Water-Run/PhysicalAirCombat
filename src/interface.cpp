@@ -165,6 +165,8 @@ json escape_results(const AircraftSlot& a) {
         state["wet"]=seat.wet;
         state["chairTime"]=rounded(seat.chair_time);
         state["boost"]=rounded(seat.burn);
+        state["drogue"]=rounded(seat.drogue);
+        state["stabilizers"]=fit_for(a.spec).drogues;
         state["canopyArea"]=fit_for(a.spec).canopy;
     }
     return state;
@@ -714,7 +716,7 @@ struct Session {
             register_initial_aircraft(registry);
             for(const auto& entry:registry.all())
                 aircraft.push_back({{"id",entry.id},{"player",entry.seat==Seat::player},{"modes",entry.modes}});
-            return {{"ok",true},{"version",protocol},{"hz",120},{"aircraft",std::move(aircraft)}};
+            return {{"ok",true},{"version",protocol},{"hz",max_physics_hz},{"aircraft",std::move(aircraft)}};
         }
         if(op=="start"){
             auto m=parse_mission(request.at("config"));

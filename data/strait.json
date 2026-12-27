@@ -1,5 +1,6 @@
 {
   "id": "strait",
+  "name": "台湾海峡",
   "crs": "WGS84",
   "bounds_deg": {
     "west": 115,

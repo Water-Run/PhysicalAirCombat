@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends SceneTree
+
+class Host:
+    extends Node
+    enum State {STARTUP,MENU,OPENING,LOCAL,REMOTE,PAUSE,REPLAY}
+    var mode=State.MENU
+    var home=preload("res://home.gd").new()
+    var fields:Array=[]
+    var preferences:Dictionary={"fov":64}
+    var selection:Dictionary={"aircraft":"F-15C","hour":16.5,"runway":0,"weather":0,"scenario":0,"fuel":.72}
+    var models:Array=["F-20","J-7G","MiG-29A","F-15C"]
+    func _plan_changed(_reason):pass
+
+var host:=Host.new()
+var dsh:=preload("res://dsh/dsh_runtime.gd").new()
+var calls:=0
+
+func _initialize():
+    call_deferred("_test")
+
+func check(flag:bool,note:String)->void:
+    if not flag:
+        push_error(note)
+        quit(2)
+
+func _test()->void:
+    root.add_child(host)
+    host.fields=JSON.parse_string(FileAccess.get_file_as_string("res://../data/airfields.json"))
+    host.home.catalog=host.models
+    host.home.charts=JSON.parse_string(FileAccess.get_file_as_string("res://../data/fleet.json"))
+    host.home.aircraft_options=host.models
+    host.home.wiki.build(host.home.charts,host.models)
+    root.add_child(dsh)
+    var test_root:=OS.get_environment("PAC_TEST_ROOT")
+    if test_root.is_empty() or not test_root.get_file().begins_with("pac-command-"):
+        if OS.get_cmdline_user_args().has("mcp"):
+            quit(2)
+            return
+    else:dsh.agent_link.session_path=test_root.path_join("mcp-session.json")
+    dsh.boot(host,true)
+    var cmd=dsh.commands
+    check(cmd.complete("GeT-A").has("Get-Aircraft"),"command suggestion")
+    check(cmd.complete("Set-FlightPlan -air").has("-Aircraft"),"flag suggestion")
+    check(cmd.complete("Set-FlightPlan -Aircraft F").has("F-15C"),"fleet completion")
+    check(cmd.parse("Set-FlightControl -Pitch -0.31").ok,"signed number")
+    check(cmd.parse("Get-DamageReport -OnlyDamaged").ok,"boolean flag")
+    check(cmd.parse('Set-Settings -Changes {"fov": 82}').ok,"JSON object")
+    check(cmd.parse("Invoke-Aircraft -Key eject").confirm,"command approval")
+    check(cmd.parse("Set-Fault -Part engine1").confirm,"fault approval")
+    for bad in ["Get-Settings | dir","Get-Settings; Get-Aircraft","Set-FlightPlan -Hour 31","Get-Settings -Bogus 1","Set-FlightPlan -Hour 7 -hour 9","Set-CameraView -Camera 90","Find-Manual -Query","Get-Secret","Invoke-Aircraft -Commands [{}]"]:
+        check(not cmd.parse(bad).ok,"accepted "+bad)
+    var query:Dictionary=await cmd.line("Find-Manual -Query '副翼'")
+    check(query.ok and query.articles[0].title=="副翼","wiki query")
+    var res:Dictionary=await dsh.loop._execute_tool("get_runways",{"query":"厦门"},"test",dsh.config,dsh.tools)
+    check(res.ok and res.count==1 and cmd.executed==2,"DSH routing")
+    var old:Dictionary=host.selection.duplicate(true)
+    var invalid:Dictionary=await cmd.line("Set-FlightPlan -Aircraft J-7G -Runway INVALID")
+    check(not invalid.ok and old==host.selection,"invalid transaction")
+    host.mode=Host.State.REPLAY
+    var fail:Dictionary=await cmd.line("Set-FlightPlan -Hour 7")
+    check(not fail.ok,"replay mutated")
+    host.mode=Host.State.MENU
+    var link:=OS.get_cmdline_user_args().has("mcp")
+    if link:
+        var cfg:Dictionary=dsh.config.duplicate(true)
+        cfg.mcp_mode=1 if OS.get_cmdline_user_args().has("readonly") else 2
+        dsh.update_config(cfg,false)
+        print("MCP ready ",dsh.agent_link.mode," ",FileAccess.file_exists(dsh.agent_link.session_path)," ", dsh.agent_link.session_path==test_root.path_join("mcp-session.json"))
+        var limit:=Time.get_ticks_msec()+24000
+        while Time.get_ticks_msec()<limit and not FileAccess.file_exists(test_root.path_join("mcp-test.end")):
+            await process_frame
+    dsh.agent_link.stop()
+    print("Command bus OK ",cmd.executed)
+    host.home.free()
+    quit()

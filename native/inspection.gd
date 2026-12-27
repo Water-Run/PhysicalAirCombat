@@ -125,10 +125,10 @@ static func tint(status:Dictionary)->Color:
 static func status_text(status:Dictionary)->String:
     if status.has("verdict"):return status.verdict
     if status.has("seat"):
-        if status.get("lost",false):return "遇难"
-        if status.get("ejected",false):return "离机"
+        if status.get("lost",false):return "死亡"
+        if status.has("condition"):return ["清醒","受迫","昏迷","死亡"][clampi(int(status.condition),0,3)]
         if status.get("incapacitated",false):return "昏迷"
-        if float(status.get("reserve",1.))<.36:return "过载"
+        if float(status.get("reserve",1.))<.89:return "受迫"
         return "清醒"
     return CAPTIONS[code(status)]
 

@@ -140,7 +140,7 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
 std::vector<SkinCell> collision_skin(const Structure& structure,const FlightState& f,double gear){
     const auto& spec=structure.spec();
     const auto& plan=spec.plan;
-    std::vector<SkinCell> result;
+    std::vector<SkinCell> result,frame;
     result.reserve(96);
     for(int id=0;id<part_count;++id) {
         const auto& p=structure.part(id);
@@ -198,9 +198,10 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
         if(shell){
             const auto start=result.size();
             contact_loft(result,shell,structure,id,load);
-            // A surviving internal frame can remain after the last
-            // sampled strip of the outer skin has separated. Let that
-            // frame displace water and strike the ground in its own right.
+            // Keep an inner frame as a last contact surface for stripped
+            // wrecks. The rectangular material grid extends beyond the
+            // curved shell and must never replace one eroded nacelle
+            // while other, measured exterior surfaces still bear load.
             if(start!=result.size() || !grid.lost)continue;
         }
         if(grid.lost>0){
@@ -227,7 +228,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                 while(x<12 && plane(x))++x;
                 for(int a=i;a<x;a++)for(int b=j;b<y;b++)for(int c=k;c<z;c++)
                     used[MaterialGrid::index(a,b,c)]=true;
-                auto& cell=result.emplace_back();
+                auto& cell=(shell?frame:result).emplace_back();
                 const int axis=MaterialGrid::axis(p.half);
                 for(int bit=0;bit<8;bit++){
                     Vec q=MaterialGrid::point(p,bit&(1<<axis)?x:i,bit&(1<<((axis+1)%3))?y:j,
@@ -299,6 +300,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             cell.fit(engine_part(i));
         }
     }
+    if(result.empty())return frame;
     return result;
 }
 

@@ -3,6 +3,11 @@ extends Control
 const GEO=preload("res://geo.gd")
 const C=preload("res://carbon.gd")
 const AIR=preload("res://atmosphere.gd")
+static var satellite:Texture2D
+static func install_satellite(image:Image)->void:
+    if satellite==null or satellite.get_width()!=image.get_width():
+        satellite=ImageTexture.create_from_image(image)
+
 const LAYERS:=["地形","卫星影像","夜航","分层设色","实时云图","铁路网"]
 var air:AIR
 var weather_view:SubViewport
@@ -37,6 +42,9 @@ func open(atlas:Texture2D,airports:Array,origin:GEO) -> void:
     C.full(self,base)
     chart.shader=MAP
     chart.set_shader_parameter("atlas",atlas)
+    if satellite!=null:
+        chart.set_shader_parameter("regional",satellite)
+        chart.set_shader_parameter("has_region",true)
     base.material=chart
     canvas=Control.new()
     C.full(self,canvas)
@@ -67,7 +75,7 @@ func refresh()->void:
 
 func zoom_at(factor:float,pixel:Vector2)->void:
     var old:=span
-    span=clampf(span*factor,1600.,830000.)
+    span=clampf(span*factor,1600.,maxf(945000.,1040000.*size.y/maxf(1.,size.x)))
     var pivot:=pixel-size*.5
     offset=pivot+(offset-pivot)*(old/span)
     refresh()

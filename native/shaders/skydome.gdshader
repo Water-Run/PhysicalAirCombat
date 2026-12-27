@@ -19,6 +19,42 @@ uniform sampler2D climate : filter_linear_mipmap,repeat_enable;
 uniform vec2 origin_uv;
 uniform float overcast=0.;
 
+// The inspection stage is over open water. Intersect a ray with the
+// curved sea and use the same two bands of wave slopes as ground.gdshader.
+uniform bool offshore = false;
+uniform sampler2D sea_detail : filter_linear_mipmap, repeat_enable;
+vec3 sea_light(vec3 ray,vec3 air) {
+    float e=altitude/6371000.;
+    float slope=-ray.y;
+    float disc=slope*slope-2.*e;
+    if(slope<0. || disc<=0.)return air;
+    float range=2.*altitude/(slope+sqrt(disc));
+    vec2 p=ray.xz*range;
+    float pixel=max(.01,range*.00047);
+    float lod=log2(pixel);
+    vec2 a=textureLod(sea_detail,p/512.,max(0.,lod)).gb*2.-1.;
+    vec2 b=textureLod(sea_detail,p.yx/64.,max(0.,lod+3.)).gb*2.-1.;
+    vec2 c=textureLod(sea_detail,p/4096.,max(0.,lod-3.)).gb*2.-1.;
+    vec2 wave=a*.132+b*.122+c*.039;
+    vec3 n=normalize(vec3(wave.x,1.,wave.y)+vec3(p.x,0.,p.y)/6371000.);
+    vec3 reflected=reflect(ray,n);
+    float grazing=clamp(dot(-ray,n),0.,1.);
+    float fresnel=.022+.978*pow(1.-grazing,5.);
+    vec3 skylight=mix(horizon,zenith,pow(clamp(reflected.y,0.,1.),.46));
+    vec3 key=sun_dir.y>0.?sun_dir:moon_dir;
+    vec3 direct=sun_dir.y>0.?sun_color:vec3(.46,.64,1.)*(.095*moonlight);
+    float light=smoothstep(-.03,.077,key.y);
+    float mu=max(0.,dot(reflected,key));
+    float shine=pow(mu,144.)*.49+pow(mu,1440.)*8.;
+    vec3 water=vec3(.009,.087,.147)*daylight*(.7+.24*c.x+.18*a.y);
+    water+=vec3(.00054,.0015,.0031)*(1.+moonlight);
+    water=mix(water,skylight,fresnel*.65);
+    water+=shine*direct*light*(.13+fresnel);
+    water+=vec3(.48,.55,.58)*daylight*smoothstep(.78,1.1,a.x+.49*b.y);
+    float trans=exp(-range*.000036)*smoothstep(0.,.014,sqrt(disc));
+    return mix(air,water,trans);
+}
+
 float stars(vec3 ray) {
     vec3 p=ray*460.;
     vec3 block=floor(p);
@@ -118,5 +154,6 @@ void sky(){
         float glare=.66*pow(max(mu,0.),411.)+.73*pow(max(mu,0.),2400.);
         color+=sun_color*daylight*(glare+sun*17.)*smoothstep(-.018,.024,y);
     }
+    if(offshore)color=sea_light(ray,color);
     COLOR=max(color,vec3(0.));
 }

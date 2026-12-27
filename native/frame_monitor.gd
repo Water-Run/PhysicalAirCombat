@@ -12,8 +12,7 @@ var physics:=PackedFloat32Array()
 var previous:=0
 var last_update:=0
 var compact:=false
-var move:=false
-var pointer:=Vector2.ZERO
+signal dismissed
 var fps:=0.
 var low:=0.
 var span:=0.
@@ -26,11 +25,10 @@ var max_ms:=0.
 var fold:Button
 
 func _ready()->void:
-    add_to_group("flight_overlay_panels")
     size=Vector2(354.,197.)
     z_index=1900
     mouse_filter=Control.MOUSE_FILTER_STOP
-    tooltip_text="拖动标题移动 · 1% Low 使用最近 10 秒最慢 1% 帧的平均耗时"
+    tooltip_text="从面板编辑器移动和缩放 · 1% Low 使用最近 10 秒最慢 1% 帧的平均耗时"
     fold=C.button(self,"",size.x-68,1,34,35,collapse,"ghost","chevron--down",14)
     fold.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
     fold.tooltip_text="收起性能面板"
@@ -40,32 +38,20 @@ func _ready()->void:
     for b in [fold,close]:b.focus_mode=FOCUS_NONE
     peaks.resize(BUCKETS)
     physics.resize(BUCKETS)
-    get_viewport().size_changed.connect(_fit)
-    _fit()
-
-func _fit()->void:
-    position=position.clamp(Vector2(8.,8.),get_viewport_rect().size-size-Vector2(8.,8.))
 
 func collapse()->void:
     compact=not compact
     size.y=79 if compact else 197
     fold.tooltip_text="展开性能面板" if compact else "收起性能面板"
     fold.icon=C.icon("expand-all" if compact else "chevron--down")
-    _fit()
+    get_parent().layout()
     queue_redraw()
 
 func hide_monitor()->void:
-    hide()
-    queue_free()
+    dismissed.emit()
 
-func _gui_input(event:InputEvent)->void:
-    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
-        move=event.pressed and event.position.y<=37.
-        pointer=event.position
-    if event is InputEventMouseMotion and move:
-        position+=event.position-pointer
-        _fit()
-    accept_event()
+func read(_hud:Control)->void:
+    pass
 
 static func one_percent(samples:Array[float])->float:
     if samples.size()<100:return 0.

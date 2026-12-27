@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Control
+const C=preload("res://carbon.gd")
+const REGISTRY=preload("res://app_catalog.gd")
+const STATUS=preload("res://inspection.gd")
+var kind:=""
+var rows:Array=[]
+
+func read(hud:Control)->void:
+    var s:Dictionary=hud.state
+    if s.is_empty():return
+    var p:Dictionary=hud.p
+    match kind:
+        "readings":
+            rows=[["指示空速","%.0f km/h"%(s.cas*3.6)],["气压高度","%.0f m"%s.altitude],
+                ["垂直速度","%+.1f m/s"%s.climb],["马赫数","%.3f"%s.mach]]
+        "crew_status":
+            var crew:Dictionary=s.crew[0] if not s.get("crew",[]).is_empty() else {}
+            rows=[["机体完整度","%.1f %%"%(s.get("integrity",1.)*100.)],["机组",STATUS.status_text(crew) if crew else "—"],
+                ["操纵能力","%.0f %%"%(100.*crew.get("authority",1.))],["结构断裂","%d 处"%s.get("broken",0)]]
+        "motors":
+            var n2:=PackedStringArray()
+            var egt:=PackedStringArray()
+            var flow:=0.
+            var thrust:=0.
+            for e in s.engines:
+                n2.append("%.0f"%e.n2)
+                egt.append("%.0f"%e.egt)
+                flow+=e.flow
+                thrust+=e.thrust
+            rows=[["N2"," / ".join(n2)+" %"],["排温"," / ".join(egt)+" °C"],
+                ["总推力","%.1f kN"%(thrust*.001)],["耗油率","%.0f kg/h"%flow]]
+        "position_info":
+            rows=[["纬度","N %.5f°"%p.position[0]],["经度","E %.5f°"%p.position[1]],
+                ["航向","%03d°"%posmod(roundi(s.heading),360)],["离地高度","%.0f m"%s.agl]]
+        "aero_info":
+            rows=[["动压","%.2f kPa"%(s.qbar*.001)],["迎角","%+.2f°"%s.alpha],
+                ["过载","%+.2f g"%s.nz],["滚转角速度","%+.1f °/s"%s.get("pDegS",0.)]]
+        "supply":
+            rows=[["剩余燃油","%.0f kg"%s.fuel],["母线电压","%.1f V"%s.volts],
+                ["液压 1","%.0f %%"%(s.pressure[0]*100.)],["液压 2","%.0f %%"%(s.pressure[1]*100.)]]
+        "avionics":
+            var list:=preload("res://designations.gd").STORES
+            var mode:String=hud.MODES[clampi(int(s.mode)-1,0,hud.MODES.size()-1)]
+            rows=[["主模式",mode],["雷达","开启" if s.radar else "关闭"],
+                ["当前挂载",list[clampi(int(s.weapon),0,list.size()-1)]],["总保险","ARM" if s.armed else "SAFE"]]
+        "landing_info":
+            rows=[["离地高度","%.1f m"%s.agl],["垂直速度","%+.1f m/s"%s.climb],
+                ["起落架","%.0f %%"%(p.gear*100.)],["襟翼","%.0f %%"%(s.flaps*100.)]]
+    queue_redraw()
+
+func _draw()->void:
+    draw_rect(Rect2(Vector2.ZERO,size),Color("0e151de8"))
+    draw_rect(Rect2(0,0,3,size.y),C.PALE)
+    draw_texture_rect(C.icon(REGISTRY.ITEMS[kind][2]),Rect2(16,10,18,18),false,C.PALE)
+    draw_string(C.font(1),Vector2(44,26),REGISTRY.ITEMS[kind][0],HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.INK)
+    draw_line(Vector2(16,37),Vector2(size.x-16,37),C.RULE)
+    for i in rows.size():
+        draw_string(C.font(),Vector2(16,60+i*26),rows[i][0],HORIZONTAL_ALIGNMENT_LEFT,104,15,C.MUTED)
+        draw_string(C.font(2),Vector2(104,60+i*26),rows[i][1],HORIZONTAL_ALIGNMENT_RIGHT,size.x-120,15,C.INK)

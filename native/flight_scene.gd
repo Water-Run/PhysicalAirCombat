@@ -33,6 +33,8 @@ var deck_fill:=OmniLight3D.new()
 var setup_ok:=false
 var slot:=-1
 var target:=-1
+var inspect_mode:=0
+var current_qbar:=0.
 var compact:=false
 var config:Dictionary={}
 var quality:=2
@@ -110,6 +112,22 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
     camera.switch(int(preferences.get("view",0)))
     setup_ok=true
     return true
+
+func select_field(which:int)->void:
+    # The region, weather volume, lighting and other runways are reusable.
+    # Rebuild only the two fields whose signs and approach lights changed.
+    var old:=int(config.get("runway",0))
+    if old==which:return
+    for i in [old,which]:
+        var prior:=airports[i]
+        remove_child(prior)
+        prior.queue_free()
+        var next:=FIELD.new()
+        add_child(next)
+        next.open(fields[i],air.surface,i==which)
+        airports[i]=next
+    ground.field=fields[which]
+    camera.runway=fields[which]
 
 func _deck_lighting()->void:
     # A separate short cascade is needed for knobs and gauge bezels. Sharing
@@ -208,6 +226,7 @@ func _airplane(p:Dictionary,s:Dictionary,time:float) -> RIG:
             not p.damage.is_empty() or rig.position.distance_squared_to(ownship.position)<480.*480.):
         rig.load_field(physical.skin_field(int(p.slot)))
     elif rig.active_field:rig.load_field(PackedFloat32Array())
+    if rig.mode!=inspect_mode:rig.inspect(inspect_mode)
     rig.pose(p,time,s)
     var escape:Dictionary=p.get("escape",{})
     if escape.get("hoodAway",false) and not escapes.has(rig):
@@ -301,12 +320,21 @@ static func cockpit_available(p:Dictionary,s:Dictionary)->bool:
     var crew:Array=s.get("crew",[])
     return crew.is_empty() or (not crew[0].get("lost",false) and not crew[0].get("ejected",false))
 
+func landscape(seconds:float,time:float,solar_time:float)->void:
+    air.adapt(seconds)
+    air.urban_glow=ground.urban_light(geo)
+    air.sync(geo,solar_time,tracked)
+    ground.sync(geo,time,air.parameters)
+    city.sync(geo,air.parameters)
+    for airport in airports:airport.sync(geo,air.parameters)
+
 func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->void:
     if not setup_ok:return
     reviewing=frame.has("recorded_fields")
     recorded_fields=frame.get("recorded_fields",{})
     var p:Dictionary=frame.own
     var s:Dictionary=frame.state
+    current_qbar=float(s.get("qbar",0.))
     var time:float=float(frame.tick)/maxf(30.,float(frame.get("hz",120.)))
     var dt:=maxf(0.,minf(seconds,.1))
     observer.last_packet=frame
@@ -344,12 +372,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
             _follow_crew(escapes[ownship])
         elif int(p.end)==6 and focus==ownship:_settle_view(p,s)
         else:camera.place(geo,focus,s,focus.last_pose,dt,discontinuity)
-    air.adapt(seconds)
-    air.urban_glow=ground.urban_light(geo)
-    air.sync(geo,s.get("environmentTime",time),tracked)
-    ground.sync(geo,time,air.parameters)
-    city.sync(geo,air.parameters)
-    for airport in airports:airport.sync(geo,air.parameters)
+    landscape(seconds,time,s.get("environmentTime",time))
     if is_instance_valid(mirrors) and camera.inside():mirrors.sync(camera)
     deck_sun.visible=camera.inside()
     deck_fill.visible=camera.inside()

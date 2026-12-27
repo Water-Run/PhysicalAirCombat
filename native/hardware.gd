@@ -15,7 +15,8 @@ const AXIS_NAMES:=["横滚","俯仰","方向舵","总油门","机轮刹车","左
     "缩放视野","雷达光标 X","雷达光标 Y","左轮刹车","右轮刹车"]
 const CONTINUOUS:=["pitch_down","pitch_up","left","right","yaw_l","yaw_r","brake","runup","trigger",
     "cannon","increase","decrease","pan_head","look_left","look_right","look_up","look_down","zoom_in","zoom_out"]
-const ACTIONS:={
+const APPS=preload("res://app_catalog.gd")
+static var ACTIONS:=APPS.register({
     "increase":"油门增加","decrease":"油门减少","pitch_up":"拉杆","pitch_down":"推杆","left":"向左横滚","right":"向右横滚",
     "yaw_l":"左方向舵","yaw_r":"右方向舵","brake":"机轮刹车","runup":"试车制动","parking":"驻车开关",
     "idle":"慢车","dry":"军用推力","wet":"加力","idle1":"左发慢车","idle2":"右发慢车",
@@ -33,14 +34,14 @@ const ACTIONS:={
     "camera0":"座舱","camera1":"尾随","camera2":"环视","camera3":"飞越","camera4":"仪表","cycle_target":"观察友机",
     "camera5":"电影镜头","camera6":"翼尖镜头","camera7":"地面长焦","camera8":"伴飞镜头",
     "camera9":"俯瞰","camera10":"塔台","camera11":"机腹","photo":"独立摄影模式","fullscreen":"全屏",
-    "shot_next":"切换电影机位","view_strip":"当前视角底部数据条",
+    "shot_next":"切换电影机位",
     "zoom_in":"放大","zoom_out":"缩小","instrument":"仪表视角切换","center":"视点回中","pan_head":"视点平移",
-    "cursor":"显示或隐藏光标","mouse_stick":"鼠标操纵","panel":"控制面板","map":"航图","axes":"显示操纵轴",
-    "hide_ui":"辅助界面","suppress1":"左发灭火","suppress2":"右发灭火","silence":"确认告警","jettison":"抛弃外挂",
+    "cursor":"显示或隐藏光标","mouse_stick":"鼠标操纵",
+    "suppress1":"左发灭火","suppress2":"右发灭火","silence":"确认告警","jettison":"抛弃外挂",
     "capture":"保存截图","eject":"弹射（连续按三次）","end_flight":"结束任务","reset_mirror":"重置后视镜","gyro":"陀螺仪开关",
-    "time_down":"仿真减速","time_up":"仿真加速","time_normal":"恢复正常速度","fps":"性能与帧率","toggle_labels":"开关飞行标签","camera_follow":"尾随滚转方式",
-}
-const STICK_PRESET:={
+    "time_down":"仿真减速","time_up":"仿真加速","time_normal":"恢复正常速度","camera_follow":"尾随滚转方式",
+},false)
+static var STICK_PRESET:=APPS.register({
     "increase":["PageUp","Z","Kp Add"],"decrease":["PageDown","X","Kp Subtract"],
     "pitch_down":["W"],"pitch_up":["S"],"left":["Q"],"right":["E"],"yaw_l":["A"],"yaw_r":["D"],
     "brake":["V"],"runup":["T"],"parking":["Ctrl+P","H"],"idle":["0"],"dry":["8"],"wet":["9"],
@@ -48,7 +49,7 @@ const STICK_PRESET:={
     "start":["Home"],"stop":["End"],"power":["Y"],"engine1":["Shift+1"],"engine2":["Shift+2"],
     "canopy":["K"],"airbrake":["B","TWCS:B14"],"flaps":["F"],"flaps_up":["TWCS:B12"],
     "flaps_mid":["TWCS:B3"],"flaps_down":["TWCS:B2"],"assist":["Ctrl+U"],"level":["Shift+A","VKB:B4"],
-    "afcs_off":["VKB:B5"],"irst":["Alt+I"],"radar":["R","VKB:B11","VKB:B13"],"radar_off":["Ctrl+R"],"track":["Tab"],
+    "afcs_off":["VKB:B5"],"irst":["Alt+I"],"radar":["R","VKB:B11","VKB:B13"],"radar_off":["Ctrl+R"],"track":["Ctrl+Tab"],
     "lock":["Enter","VKB:B10","TWCS:B6","TWCS:B10"],"unlock":["VKB:B7"],"arm":["Shift+S","VKB:B9"],
     "store":["C","VKB:B6"],"trigger":["Space","VKB:B3","T16:B1"],"cannon":["VKB:B2"],
     "flare":["Alt+D","TWCS:B7"],"chaff":["Ctrl+D"],"waypoint":["N"],"home":["Ctrl+I"],
@@ -62,15 +63,15 @@ const STICK_PRESET:={
     "mode1":["1"],"mode2":["2"],"mode3":["3"],"mode4":["4"],"mode5":["5","TWCS:B9"],"mode6":["6"],"mode7":["7"],
     "mode_next":["VKB:B22"],"mode_prev":["VKB:B21"],"look_left":["VKB:B19"],"look_up":["VKB:B16"],
     "look_right":["VKB:B17"],"look_down":["VKB:B18"],"zoom_in":["VKB:B25","VKB:B23","Equal"],"zoom_out":["VKB:B26","VKB:B24","Minus"],
-    "camera0":["F1"],"camera1":["F2"],"camera2":["F3"],"camera3":["F4"],"camera4":["F5"],"cycle_target":["Ctrl+O"],
-    "capture":["Ctrl+K"],"hide_ui":["Shift+I"],"map":["Ctrl+M"],"axes":["Alt+X"],"panel":["Backslash"],
+    "camera0":["F1"],"camera1":["F3"],"camera2":["F2"],"camera3":["F4"],"camera4":["F5"],"cycle_target":["Ctrl+O"],
+    "capture":["Ctrl+K"],
     "camera5":["F7"],"camera6":["F6"],"camera7":["F8"],"camera8":["F9"],
     "camera9":["F10"],"camera10":["F11"],"camera11":["F12"],"photo":["Shift+P"],"fullscreen":["Alt+Enter"],
-    "shot_next":["Shift+N"],"view_strip":["Ctrl+Shift+I"],
+    "shot_next":["Shift+N"],
     "suppress1":["Ctrl+1"],"suppress2":["Ctrl+2"],"silence":["Insert"],"jettison":["Ctrl+J","VKB:B27"],
-    "eject":["Ctrl+E","J"],"end_flight":["Shift+Escape"],"fps":["Alt+Shift+F"],"toggle_labels":["Ctrl+L"],"time_down":["Ctrl+Alt+Shift+Z"],
+    "eject":["Ctrl+E","J"],"end_flight":["Shift+Escape"],"time_down":["Ctrl+Alt+Shift+Z"],
     "time_up":["Ctrl+Alt+Shift+X"],"time_normal":["Ctrl+Alt+N"],"camera_follow":["Shift+V"]
-}
+},true)
 const HAT:=["U","UR","R","DR","D","DL","L","UL"]
 const FULL_TRAVEL:=["throttle","brake","zoom","left_lever","right_lever","brake_left","brake_right"]
 const FILE:="user://controls.cfg"
@@ -171,10 +172,28 @@ static func _sample_key(e:InputEventKey)->String:
         KEY_BRACKETLEFT:key="BracketLeft"
         KEY_BRACKETRIGHT:key="BracketRight"
         KEY_BACKSLASH:key="Backslash"
+        KEY_SLASH:key="Slash"
         KEY_MINUS:key="Minus"
         KEY_EQUAL:key="Equal"
         KEY_ESCAPE:key="Escape"
     return prefix+key
+
+static func migrate_camera_keys(keys:Dictionary,version:int)->void:
+    # Only the old unmodified pair moves. A partial or custom pair is intentional.
+    if version<7:
+        var bindings:Array=keys.get("track",[])
+        if bindings.has("Tab") and not keys.values().any(func(value):return value is Array and "Ctrl+Tab" in value):
+            bindings[bindings.find("Tab")]="Ctrl+Tab"
+        if keys.get("inspection",[])==["Tab"]:keys.inspection=["Slash"]
+        for role in ["inspection","flight_layout","edit_apps"]:
+            if not keys.has(role):continue
+            var name_:String=STICK_PRESET[role][0]
+            for action in keys:
+                if action!=role and name_ in keys[action]:
+                    keys[role].erase(name_)
+                    break
+    if version<5 and keys.get("camera1",[])==["F2"] and keys.get("camera2",[])==["F3"]:
+        for role in ["camera1","camera2"]:keys[role]=STICK_PRESET[role].duplicate()
 
 func open(reset_local:=false)->void:
     clean_start=reset_local
@@ -202,6 +221,7 @@ func open(reset_local:=false)->void:
                 if buttons.decrease==["PageDown","X","Kp Subtract"]:buttons.decrease=STICK_PRESET.decrease.duplicate()
             if int(cfg.get_value("controls","layout_version",0))<4:
                 migrate_trim(cfg)
+            migrate_camera_keys(buttons,int(cfg.get_value("controls","layout_version",0)))
     migrate_modifiers()
     _index_actions()
     if OS.get_name() in ["Windows","Linux"] and DisplayServer.get_name()!="headless":
@@ -259,7 +279,7 @@ func save()->void:
     for action in ACTIONS:cfg.set_value("buttons",action,buttons.get(action,[]))
     cfg.set_value("controls","axes",axes)
     cfg.set_value("controls","preset",selected_mode)
-    cfg.set_value("controls","layout_version",4)
+    cfg.set_value("controls","layout_version",7)
     cfg.save(FILE)
 
 func reset_profile(wasd:=false)->void:

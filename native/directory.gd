@@ -145,7 +145,15 @@ func render()->void:
         var label_:String=row[1]+"  /  "+row[2] if searching else row[2]
         if first.is_empty():first=row[0]
         var btn:=C.button(list,label_,0.,0.,size.x-36.,39.,picked.emit.bind(row[0]),"ghost","",16)
-        btn.custom_minimum_size.y=39.
+        if row[0].begins_with("air/"):
+            var limit:=size.x-90.
+            var font_size:=16
+            while font_size>13 and C.font(0).get_string_size(label_,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>limit:font_size-=1
+            btn.add_theme_font_size_override("font_size",font_size)
+            if C.font(0).get_string_size(label_,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>limit:
+                btn.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+                btn.custom_minimum_size.y=57.
+        btn.custom_minimum_size.y=maxf(39.,btn.custom_minimum_size.y)
         btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
         btn.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
         btn.tooltip_text=row[2]

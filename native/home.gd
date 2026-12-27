@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
 const C=preload("res://carbon.gd")
+const AIRCRAFT_GUIDE=preload("res://aircraft_guide.gd")
 const AIRFIELD_GUIDE=preload("res://airfield_guide.gd")
 const MISSION:=["自由飞行","冷舱启动","跑道起飞","进近着陆","编队飞行","空中拦截","对地训练","受损返航","双机对抗"]
 const WEATHER:=["晴空","疏云","阴天","阵雨","强对流","台风"]
@@ -8,7 +9,7 @@ const STORES:=["混合训练挂载","近程训练挂载","对地训练挂载","�
 const FIGHTERS:=["F-20","MiG-29A","F-15C","J-7G","J-10A"]
 const CARD=preload("res://module_card.gd")
 const ILLUSTRATION=preload("res://scenery_mark.gd")
-const TABS:=["开始","联机","组件","设置","手册","场景","配置"]
+const TABS:=["开始","联机","组件","设置","手册","场景","配置","","","测试"]
 const PLACES:=[["福州 · 闽江",26.042,119.302,870.],["长乐 · 海岸",25.942,119.672,1260.],
     ["永泰 · 大樟溪",25.858,118.93,1460.],["平潭 · 海峡",25.507,119.79,1600.],
     ["台北 · 盆地",25.08,121.515,1760.],["玉山 · 山脉",23.51,120.91,4720.]]
@@ -34,6 +35,7 @@ var preview_axes:=Vector3.ZERO
 const VIEW:=["外观","座舱","仪表","正上","正侧","正前"]
 signal launch
 signal run_trial(values:Dictionary)
+signal tour_requested(runway:int)
 var trial:Dictionary={}
 var task_state:Dictionary={}
 signal soundtrack(key:String)
@@ -239,6 +241,7 @@ func setup(mission:Dictionary,options:Dictionary,runways:Array,models:Array)->vo
     config.merge(SIM_DEFAULTS)
     fields=runways
     catalog=models
+    wiki.build(charts,catalog)
     for id in FIGHTERS:
         if id in catalog and ResourceLoader.exists("res://generated/"+id+".pit.scn"):
             aircraft_options.append(id)
@@ -394,8 +397,7 @@ func _flight() -> void:
     C.divider(page,side,size.y-129.,width_)
     var desc:="RWY %s    %d m    %03d°    ELEV %d m"%[field.end,field.length,field.heading,field.alt]
     C.label(page,desc,x,size.y-128.,w,47,16,C.MUTED,2)
-    C.button(page,"损伤沙盒",side,size.y-76.,155.,76.,_navigate.bind(9),"secondary","cube",17)
-    primary=C.button(page,"开始飞行",side+156.,size.y-76.,width_-156.,76.,func():launch.emit(),"primary","arrow--right",23)
+    primary=C.button(page,"开始飞行",side,size.y-76.,width_,76.,func():launch.emit(),"primary","arrow--right",23)
     _call_to_action(primary)
 
 func _call_to_action(b:Button)->void:
@@ -471,7 +473,7 @@ const SETTING_ITEMS:=[
     ["agent:api_key","智能体","LLM 与智能体 · API 密钥","API Key token 凭证 密钥 sk-"],
     ["agent:model","智能体","LLM 与智能体 · 模型名称","model deepseek-flash gpt qwen claude gemini 模型"],
     ["agent:vision","智能体","LLM 与智能体 · 多模态视觉发图","多模态 视觉 图片 截屏 识图 vision image"],
-    ["agent:kernel_mode","智能体","LLM 与智能体 · DSH 内核运行模式","DSH Cordis 内核 桥接 bridge harness"],
+    ["agent:mcp_mode","智能体","控制台与 MCP 访问","DSH Cordis 内置内核 控制台 console 命令 MCP Agent"],
     ["agent:temperature","智能体","LLM 与智能体 · 温度 / Token / 工具步数","temperature max_tokens steps 推理 参数"],
     ["agent:confirm_dangerous","智能体","LLM 与智能体 · 高危操作二次确认","安全 弹射 抛挂 确认 approval"],
     ["agent:system_prompt","智能体","LLM 与智能体 · 自定义系统提示词","system prompt 人设 提示词 指令"]]
@@ -480,6 +482,8 @@ var agent_open:=false
 var focused_setting:=""
 var searches:={3:"",4:""}
 var entry:="start"
+var wiki:=preload("res://wiki_catalog.gd").new()
+var wiki_history:Array[String]=[]
 var atlas_image:Texture2D
 var shelf:DIR
 var reader:Control
@@ -549,7 +553,8 @@ func _directory(rows:Array,selection:String,deep:Array=[])->void:
     if shelf.compact:primary.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
     else:_call_to_action(primary)
 
-func _pick_entry(key:String)->void:
+func _pick_entry(key:String,related:=false)->void:
+    if section==4 and not related:wiki_history.clear()
     var from_labels:=section==7
     if section==3 or from_labels:
         var group:=key
@@ -714,8 +719,8 @@ const SHORTCUT_ROWS:=[
         ["左发 / 右发","Shift + 1 / 2"],["驻车 / 起落架","H  /  G"],
         ["襟翼 / 减速板","F  /  B"],["灭火 / 弹射","Ctrl + 1 / 2    Ctrl + E ×3 或 J ×3"],
         ["航电与训练",""],["主模式","1  –  7"],["导航点 / 返航","N  /  Ctrl+I"],["雷达 / 锁定","R  /  Enter"],
-        ["切换航迹 / 挂载","Tab  /  C"],["总保险 / 发射","Shift+S  /  Space"],["热焰弹 / 箔条","Alt+D / Ctrl+D"],
-        ["抛弃外挂","Ctrl + J"],["观察和界面",""],["座舱 / 尾随 / 环视","F1   F2   F3"],
+        ["切换航迹 / 挂载","Ctrl + Tab  /  C"],["总保险 / 发射","Shift+S  /  Space"],["热焰弹 / 箔条","Alt+D / Ctrl+D"],
+        ["抛弃外挂","Ctrl + J"],["观察和界面",""],["界面面板","Tab 轮换，Tab + 0–9 直达"],["小程序管理","Ctrl + Shift + U"],["机体显示","/ 点按轮换，双击还原，长按选择"],["飞行控制台","反引号  `"],["座舱 / 环视 / 尾随","F1   F2   F3"],
         ["飞越 / 仪表 / 翼尖","F4   F5   F6"],["电影 / 长焦 / 伴飞","F7   F8   F9"],["俯瞰 / 塔台 / 机腹","F10   F11   F12"],["主体前进 / 后退","Shift / Ctrl + F键"],["主体列表","Ctrl+Shift + F键"],["摄影 / 电影切镜","Shift+P / Shift+N"],["环视 / 缩放","右键单击 / 滚轮"],["退出环视","长按右键 / Esc"],["控制面板 / 地图","\\  /  Ctrl+M"],
         ["全屏 / 操纵轴","Alt+Enter  /  Alt+X"],["界面显隐 / 截图","Shift+I  /  Ctrl+K"],["鼠标操纵 / 回中","Alt+J  /  Num 5"],
         ["智能体面板","Ctrl + Shift + A"],
@@ -733,15 +738,26 @@ func _guide()->void:
             rows.append(["key/"+str(i),"操作",item[0],"按键 快捷键"])
         else:rows[current][3]+=" "+item[0]+" "+item[1]
     for id in catalog:
-        rows.append(["air/"+id,"机体",id+"   "+str(charts[id].name),
-            LABELS.alias(id,4)+" "+LABELS.alias(id,2)+" "+str(charts[id].get("engine",charts[id].engines[0].id))+" 飞机 图鉴"])
+        var aliases:String={"J-7G":"歼七 歼七G","J-12":"歼十二","F-15C":"F15 鹰","B737-800":"波音 七三七"}.get(id,"")
+        rows.append(["air/"+id,"机体",LABELS.full_name(id,charts[id].name),
+            id+" "+aliases+" "+str(LABELS.HANDBOOK_NAMES.get(id,""))+" "+str(LABELS.HANDBOOK_ZH.get(id,""))+" "+LABELS.alias(id,4)+" "+LABELS.alias(id,2)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴"])
     for code in EXHIBIT.TYPES:
         var note:Array=EXHIBIT.NOTES[code]
         rows.append(["load/"+str(code),"挂载",LABELS.STORES[code],"导弹 图鉴 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.alias(LABELS.STORES[code],2)])
     for i in fields.size():
         var airport:Dictionary=fields[i]
-        rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 海峡两岸 图鉴 "+AIRFIELD_GUIDE.keywords(airport)])
+        rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 台湾海峡 图鉴 "+AIRFIELD_GUIDE.keywords(airport)])
+    rows.append_array(wiki.rows())
     _directory(rows,entry)
+
+func _wiki_follow(key:String)->void:
+    if key=="back":
+        if wiki_history.is_empty():return
+        key=wiki_history.pop_back()
+    else:
+        if wiki_history.size()>31:wiki_history.pop_front()
+        wiki_history.append(entry)
+    _pick_entry(key,true)
 
 func _read_entry()->void:
     var code:=entry.get_slice("/",1)
@@ -760,6 +776,11 @@ func _read_entry()->void:
             brief.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
             C.divider(page,65.,y+118.,side-125.)
         C.button(page,"外设与按键",64.,size.y-103.,231.,57.,func():configure_inputs.emit(),"primary","settings--adjust")
+    elif entry.begins_with("wiki/"):
+        var article:=preload("res://wiki_page.gd").new()
+        C.place(page,article,0.,64.,side,size.y-64.)
+        article.follow.connect(_wiki_follow)
+        article.setup(wiki,code,not wiki_history.is_empty())
     elif entry.begins_with("key/"):
         var i:=int(code)
         _title(SHORTCUT_ROWS[i][0],56.,99.,side-105.)
@@ -795,7 +816,12 @@ func _read_entry()->void:
         var slot:=TextureRect.new()
         slot.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         slot.mouse_filter=MOUSE_FILTER_STOP
-        C.place(page,slot,0.,226.,side,size.y-461.)
+        var desc:=AIRCRAFT_GUIDE.description(code,info)
+        var sheet_h:=clampf(size.y*.295,224.,348.)
+        var inset:=clampf(side*.038,26.,55.)
+        var view_top:=168. if size.y<820. else 186.
+        var sheet_top:=size.y-sheet_h-17.
+        C.place(page,slot,0.,view_top,side,sheet_top-view_top)
         var stage:=preload("res://bay.gd").new()
         slot.add_child(stage)
         stage.choose_backdrop(3)
@@ -819,16 +845,50 @@ func _read_entry()->void:
                 btn.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
                 btn.tooltip_text=RIG.MODES[i]
                 modes.append(btn)
-        C.label(page,"机体图鉴    /    "+("可驾驶" if code in aircraft_options else "AI"),45.,91.,side-389.,35.,16,C.PALE,2)
-        C.label(page,code+"    "+str(info.name),43.,129.,side-290.,67.,37,C.INK,1)
-        var data:=[["机长","%.2f m"%info.length_m],["翼展","%.2f m"%info.span_m],["翼面积","%.2f m²"%info.area_m2],
-            ["发动机","%d × %s"%[info.engine_count,info.get("engine",info.engines[0].id)]],["内油","%d kg"%info.fuel_capacity_kg],["设计正过载","%.1f g"%info.limit_g]]
-        for i in data.size():
-            var x:=45.+(i%3)*(side-90.)/3.
-            var y:=size.y-210.+(i/3)*85.
-            C.divider(page,x,y,(side-90.)/3.)
-            C.label(page,data[i][0],x,y+5.,(side-90.)/3.,29.,16,C.MUTED)
-            C.label(page,data[i][1],x,y+32.,(side-90.)/3.,41.,18,C.INK,2)
+        C.label(page,"机体图鉴    /    "+("可驾驶" if code in aircraft_options else "AI")+"    /    "+desc[1],inset,80.,side-371.,32.,15,C.PALE,2)
+        var fullname:=LABELS.full_name(code,info.name)
+        var title_w:=side-inset-362.
+        var title_px:=clampi(floori(35.*title_w/C.font(1).get_string_size(fullname,HORIZONTAL_ALIGNMENT_LEFT,-1,35).x),20,35)
+        C.label(page,fullname,inset-2.,110.,title_w,56.,title_px,C.INK,1)
+        var specs:=AIRCRAFT_GUIDE.new()
+        C.place(page,specs,inset,sheet_top,side-2.*inset,sheet_h)
+        specs.setup(code,info,stage.frame.get("seat",{}),code in aircraft_options)
+        specs.links=wiki.equipment.get(code,{})
+        specs.follow.connect(_wiki_follow)
+        if not wiki_history.is_empty():
+            C.button(page,"返回词条",side-183.,151.,138.,37.,_wiki_follow.bind("back"),"dark","arrow--left",15)
+
+func _sea_controls(offset:float)->void:
+    var y:=89.
+    if offset+325.>side:
+        offset=28.
+        y+=51.
+    var w:=minf(381.,side-offset-20.)
+    C.divider(page,offset,y,w,45.,Color("171b20e8"))
+    var label:=C.label(page,"",offset+12.,y,76.,45.,17,C.INK,2)
+    var bar:=HSlider.new()
+    bar.name="SkyTime"
+    bar.min_value=0.
+    bar.max_value=1439.
+    bar.step=1.
+    bar.value=roundi((float(bay.sky_hour) if bay.sky_hour>=0. else float(config.get("hour",16.5)))*60.)
+    bar.tooltip_text="海上预览时间 · 不影响飞行计划"
+    C.place(page,bar,offset+84.,y+6.,w-152.,33.)
+    var center:=C.button(page,"",offset+w-48.,y,48.,45.,bay.look_at_light,"dark","sun")
+    center.name="SkyLook"
+    center.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    var change:=func(value:float):
+        var mins:=int(value)
+        label.text="%02d:%02d"%[mins/60,mins%60]
+        bay.set_sky_hour(value/60.)
+        if bay.lighting==null:return
+        var sun:bool=bay.lighting.sun_direction.y>-.012
+        center.icon=C.icon("sun" if sun else "moon")
+        center.disabled=display!=0 or (not sun and bay.lighting.moon_direction.y<-.012)
+        center.tooltip_text="环视模式下对准日月" if display!=0 else "太阳和月亮都在海平面下" if center.disabled else "朝向太阳" if sun else "朝向月亮"
+    bar.value_changed.connect(change)
+    change.call(bar.value)
+    center.mouse_entered.connect(func():change.call(bar.value))
 
 func _view_input(event:InputEvent)->void:
     if (event is InputEventMouseButton and event.double_click and event.pressed) or (event is InputEventScreenTouch and event.double_tap and event.pressed):
@@ -881,6 +941,7 @@ func _hero()->void:
                     preview.emit(model,display))
             setting.name="Backdrop"
             setting.tooltip_text="预览场景"
+            if setting.selected==2:_sea_controls(563. if section==6 else 203.)
         if section==7:
             var sample:=preload("res://awareness.gd").new()
             sample.options=preferences
@@ -917,10 +978,10 @@ func _hero()->void:
         cover.expanded=expanded_fleet
         cover.setup(model,charts.get(model,{}),aircraft_options,false,_select_model,_toggle_music,preferences.bgm)
         _performance(156. if expanded_fleet else 87.)
-        var choose:=C.button(page,"海峡两岸" if expanded_map else "",24.,137.,256. if expanded_map else 54.,52.,func():
+        var choose:=C.button(page,LABELS.STRAIT_TITLE if expanded_map else "",24.,137.,256. if expanded_map else 54.,52.,func():
             expanded_map=not expanded_map
             redraw_page(),"dark","arrow--left" if expanded_map else "map",17)
-        choose.tooltip_text="收起地图" if expanded_map else "展开地图 · 海峡两岸"
+        choose.tooltip_text="收起地图" if expanded_map else "展开地图 · "+LABELS.STRAIT_TITLE
         C.button(page,"收起" if expanded_fleet else "机型",side-129.,size.y-119. if expanded_fleet else size.y-77.,102.,43.,
             func():expanded_fleet=not expanded_fleet;redraw_page(),"dark","chevron--down" if expanded_fleet else "plane",15)
         if expanded_map:
@@ -948,7 +1009,7 @@ func _hero()->void:
         C.place(page,diagram,48.,192.,side-96.,size.y-335.)
         C.label(page,"联机大厅",57.,95.,side-124.,77.,37,C.INK,1)
         C.label(page,"房间由服务器同步飞行状态。飞行员可以接管 Agent 驾驶的座位。",61.,size.y-104.,side-92.,46.,17,C.MUTED)
-        C.label(page,"WEBSOCKET   /   360 HZ",61.,size.y-60.,side-95.,36.,15,C.PALE,2)
+        C.label(page,"WEBSOCKET   /   720 HZ",61.,size.y-60.,side-95.,36.,15,C.PALE,2)
     elif section==3:
         if agent_open:
             var llm_view:=preload("res://llm_settings.gd").new()
@@ -1033,7 +1094,7 @@ func _view_settings()->void:
     _focus_mark("scene_location",x+3.*(col+12.),685.,col,75.)
     C.field(page,sites,preferences.scene_location,x+3.*(col+12.),715.,col,45.,
         func(i):preferences.scene_location=i;settings_changed.emit())
-    _field_title("代号语言",x+col+12.,685.,col)
+    _field_title("机型与代号语言",x+col+12.,685.,col)
     _focus_mark("localized_names",x+col+12.,685.,col,75.)
     C.field(page,["原语言","翻译为界面语言"],int(preferences.localized_names),x+col+12.,715.,col,45.,
         func(i):preferences.localized_names=bool(i);settings_changed.emit())
@@ -1087,17 +1148,17 @@ func redraw_page()->void:
         C.label(page,title,79.,7.,brand_end-73.,48.,24,C.INK,1)
         dx=brand_end+40.
         C.divider(page,brand_end+18.,18.,1.,27.,Color("515256"))
-    var w:=minf(117.,floorf((size.x-dx-15.)/9.))
+    var w:=minf(117.,floorf((size.x-dx-15.)/10.))
     var icons:=w>=108.
     var right_x:=size.x-4.*w-15.
-    for i in [0,6,5,1,2,4,3]:
+    for i in [0,6,5,9,1,2,4,3]:
         if i==4:
             var ai_btn:=C.button(page,"智能体",right_x,0.,w+15.,63.,func():open_agent.emit(),"ghost","network--3" if icons else "",18)
             ai_btn.name="tab_agent"
             ai_btn.tooltip_text="打开飞行智能体（多模态 / DSH 内核）  Ctrl+Shift+A"
             dx=right_x+w+15.
-        var symbol:String=["plane","user--multiple","cube","settings","help","map","settings--adjust"][i]
-        var b:=C.button(page,TABS[i],dx,0.,w,63.,_navigate.bind(i),"nav" if section==i or (section==7 and i==3) or (section==8 and i==4) or (section==9 and i==5) else "ghost",
+        var symbol:String=["plane","user--multiple","cube","settings","help","map","settings--adjust","","","activity"][i]
+        var b:=C.button(page,TABS[i],dx,0.,w,63.,_navigate.bind(i),"nav" if section==i or (section==7 and i==3) or (section==8 and i==4) else "ghost",
             symbol if icons else "",18)
         b.name="tab_"+str(i)
         dx+=w
@@ -1128,7 +1189,8 @@ func redraw_page()->void:
             editor.name="Sandbox"
             editor.runtime=runtime
             C.place(page,editor,0.,64.,size.x,size.y-64.)
-            editor.back.connect(_navigate.bind(5))
+            editor.back.connect(_navigate.bind(0))
+            editor.tour.connect(func():tour_requested.emit(int(trial.runway)))
             editor.run_trial.connect(func(v):run_trial.emit(v))
             editor.setup(trial,catalog,fields,charts,_light_scheme())
     _last_light=_light_scheme()
@@ -1301,7 +1363,6 @@ func _configure()->void:
 func _scenarios()->void:
     var library:=preload("res://mission_library.gd").new()
     C.place(page,library,0.,64.,size.x,size.y-64.)
-    library.sandbox.connect(_navigate.bind(9))
     library.notice.connect(notice.emit)
     library.apply_plan.connect(_use_plan)
     library.setup(config,task_state,aircraft_options,catalog,fields,MISSION,side,_light_scheme())

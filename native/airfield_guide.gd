@@ -94,7 +94,7 @@ func setup(fields:Array,index:int,atlas:Texture2D)->void:
     var pad:=clampf(size.x*.037,22.,48.)
     var w:=size.x-2.*pad
     var narrow:=w<990.
-    var left:=floorf((w-20.)*.575)
+    var left:=floorf((w-20.)*(.566 if narrow else .616))
     var right:=w-20.-left
     var x2:=pad+left+20.
     var h:=size.y
@@ -123,18 +123,18 @@ func setup(fields:Array,index:int,atlas:Texture2D)->void:
     if image!=null and not image.is_empty():picture.texture=ImageTexture.create_from_image(image)
     picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_COVERED
-    C.place(readout,picture,pad,top,left,height)
+    C.place(readout,picture,x2,top,right,height)
     picture.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     picture.tooltip_text="查看完整照片与署名"
     picture.gui_input.connect(func(e):
         if e is InputEventMouseButton and e.pressed and e.button_index==MOUSE_BUTTON_LEFT:_display(1))
-    C.label(readout,photo.get("caption","")+"   ·   "+str(photo.get("year","")),pad,bottom+3.,left-140.,41.,15,C.MUTED)
-    C.button(readout,"查看全图",pad+left-137.,bottom+4.,137.,37.,_display.bind(1),"ghost","zoom--in",15).name="ViewPhoto"
+    C.label(readout,photo.get("caption","")+"   ·   "+str(photo.get("year","")),x2,bottom+3.,right-140.,41.,15,C.MUTED)
+    C.button(readout,"查看全图",x2+right-137.,bottom+4.,137.,37.,_display.bind(1),"ghost","zoom--in",15).name="ViewPhoto"
 
-    chart_area=Rect2(x2,top,right,height)
+    chart_area=Rect2(pad,top,left,height)
     chart.embedded=true
     chart.set_meta("fixed_preview",true)
-    C.place(self,chart,x2,top,right,height)
+    C.place(self,chart,pad,top,left,height)
     var origin:=GEO.new()
     origin.set_origin(GEO.field_location(f,f.length*.5))
     chart.open(atlas,fields,origin)
@@ -144,9 +144,9 @@ func setup(fields:Array,index:int,atlas:Texture2D)->void:
     chart.layer(1)
     chart.span=clampf(f.length*3.1,6900.,13200.)
     chart.sync({"atlas_only":true,"state":{"time":0.},"selected_runway":index})
-    layer_buttons.append(C.button(readout,"看地形",x2+right-236.,bottom+4.,98.,37.,_toggle_layer,"ghost","",15))
-    C.label(readout,"滚轮缩放   双击回中" if right>=385 else "滚轮缩放",x2,bottom+3.,right-241.,41.,14,C.MUTED)
-    C.button(readout,"展开航图",x2+right-137.,bottom+4.,137.,37.,_display.bind(2),"ghost","expand-all",15).name="ViewChart"
+    layer_buttons.append(C.button(readout,"看地形",pad+left-236.,bottom+4.,98.,37.,_toggle_layer,"ghost","",15))
+    C.label(readout,"滚轮缩放   双击回中" if left>=385 else "滚轮缩放",pad,bottom+3.,left-241.,41.,14,C.MUTED)
+    C.button(readout,"展开航图",pad+left-137.,bottom+4.,137.,37.,_display.bind(2),"ghost","expand-all",15).name="ViewChart"
 
     var y:=bottom+59.
     C.divider(readout,pad,y,w)

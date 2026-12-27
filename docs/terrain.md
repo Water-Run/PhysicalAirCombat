@@ -115,3 +115,9 @@ python tools/bay_municipal.py --refresh
 `BR01` 以福州附近为存储原点，顶点跨越不同纬度。渲染时先线性平移到当前观察原点，再逐顶点做经线收敛修正。只修正福州原点会让厦门一带的远景桥面向西漂移约 800 米。当地道路、桥墩、碰撞与渡轮线路无需改道。
 
 运行 `native/tests/land.gd -- 2 gulangyu`，在厦门、福州、泉州三处核对桥面落点，复拍鼓浪屿、鹭江水道、夜景及演武大桥。远景桥面与地理坐标的水平投影误差上限为 0.15 米，另核对水道上有无重复桥面。渡轮航线不生成路面、灯带或碰撞。
+
+## 台湾海峡全域航图
+
+`python tools/strait_satellite.py` 从已生成的 52 个陆地素材格和 WorldCover 原分类格构建 `data/surface/strait.webp`。底层使用 NASA GIBS 的 [Blue Marble 带地形和水深晕渲图](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/)，补足海面和缺测区域。全球底图在本区的请求窗口为 2400 × 1920 像素，合成成果为 5000 × 4000 像素，覆盖 10 × 8 个经纬格。陆地样本来自 [ESA WorldCover](https://esa-worldcover.org/en/data-access) 的 2021 年 Sentinel-2 合成反射率。海面含水深晕渲，各层成像日期不同。
+
+旧版只有本机旁的 3 × 3 经度纬度块覆盖粗地形。远海无值黑色被画到了航图上，近海浑浊水面还会显出遥感分块的边界。现在先按独立水体分类计算面积比例，再合成全图。缩近后叠加周边高分辨率页，空像素保留全图颜色。复查 `--qa --offline --chart-qa`，包括大比例尺的福州机场和缩小后的福建海岸。

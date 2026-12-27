@@ -14,13 +14,18 @@ const AGENT_PANEL=preload("res://agent_panel.gd")
 const LLM_SETTINGS=preload("res://llm_settings.gd")
 var forecast_service:=FORECAST.new()
 var dsh:DSH_RUNTIME
+var command_console:=preload("res://console/panel.gd").new()
 var agent_panel:AGENT_PANEL
 var llm_modal:Control
 var live_weather:=false
 var auto_hour:=true
 const INSTALL=preload("res://installation.gd")
 
-enum State { STARTUP, MENU, OPENING, LOCAL, REMOTE, PAUSE, REPLAY }
+enum State { STARTUP, MENU, OPENING, LOCAL, REMOTE, PAUSE, REPLAY, TOUR }
+const TOUR_VIEW=preload("res://map_tour.gd")
+var tour:TOUR_VIEW
+var inspection_menu:
+    get:return hud.apps.inspection if is_instance_valid(hud) else null
 const TAPE=preload("res://flight_tape.gd")
 const REPLAY=preload("res://replay.gd")
 var tape:=TAPE.new()
@@ -41,7 +46,7 @@ var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
     "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
-    "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":false,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
+    "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
     "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_view":0,"feedback_life":4,
     "stats_mode":1,"feedback":true,"marker_fields":3,"label_view":0,"label_filter":0,"label_objects":true,
@@ -80,6 +85,9 @@ var bay:=preload("res://bay.gd").new()
 var preview_time:=0.
 var preview_distance:=22.8
 var preview_point:Array=[]
+var field_wait:=false
+var field_queued:=0
+var field_spinner:Control
 var preview_air:={}
 var preview_choice:=[]
 var preview_model:=""
@@ -96,7 +104,10 @@ var error_count:=0
 var binding_sheet:Control
 var runtime_speed:=1.
 const FRAME_MONITOR=preload("res://frame_monitor.gd")
-var monitor:FRAME_MONITOR
+var monitor:FRAME_MONITOR:
+    get:
+        if not is_instance_valid(hud) or not hud.apps.applets.has("fps"):return null
+        return hud.apps.applets.fps if hud.apps.applets.fps.visible else null
 var earth_cache:Dictionary={}
 var earth_thread:Thread
 var decoder:MeshInstance3D
@@ -157,7 +168,7 @@ func _preferences()->void:
     C.accent(preferences.accent)
     layer.theme=C.theme()
     for k in HOME.SIM_DEFAULTS:selection[k]=preferences[k]
-    selection.physicsHz=360
+    selection.physicsHz=720
     selection.assist=int(selection.assistLevel)>0
     preferences.quality=clampi(preferences.quality,0,3)
     preferences.volume=clampf(preferences.volume,0.,1.)
@@ -197,7 +208,7 @@ func _loading(status:String) -> void:
     cover=LOADER.new()
     C.full(layer,cover)
     var key:=str(run_config.get("aircraft","strait")) if mode==State.OPENING else "brand"
-    var location:="海峡两岸"
+    var location:=HOME.LABELS.STRAIT_TITLE
     if mode==State.OPENING:location=fields[int(run_config.runway)].name+"    RWY "+fields[int(run_config.runway)].end
     else:location="基于物理的飞行战斗模拟器    /    "+str(ProjectSettings.get_setting("application/config/version"))
     cover.open(key,location,status,6,preferences.naming)
@@ -282,6 +293,7 @@ func _boot()->void:
         if model.id!="F-5E" and ResourceLoader.exists("res://generated/"+model.id+".scn"):
             models.append(model.id)
     previous_cap=Engine.max_fps
+    bay.data_root=data_root
     bay.high_quality=preferences.quality>=1
     add_child(bay)
     home=HOME.new()
@@ -291,6 +303,8 @@ func _boot()->void:
     dsh.name="DshRuntime"
     add_child(dsh)
     dsh.boot(self,script_test)
+    add_child(command_console)
+    command_console.setup(dsh)
     home.dsh=dsh
     home.open_agent.connect(_open_agent)
     home.plan_changed.connect(_plan_changed)
@@ -302,6 +316,8 @@ func _boot()->void:
     preload("res://performance.gd").install(data_root)
     preload("res://airfield_guide.gd").install(data_root)
     home.charts=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/fleet.json"))
+    if FileAccess.file_exists(data_root+"/escape_trials.json"):
+        home.wiki.trials=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/escape_trials.json"))
     if is_instance_valid(cover):cover.tips(home.charts,fields)
     var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")
     if atlas!=null and atlas.open(data_root):
@@ -315,10 +331,14 @@ func _boot()->void:
     if live_weather:call_deferred("_lookup")
     cover.advance(3,"正在解码地形高度与卫星图层")
     if not quick:await _load_ground(preview_point)
+    if earth_cache.has("strait"):
+        preload("res://navmap.gd").install_satellite(earth_cache.strait)
+        earth_cache.erase("strait")
     if earth_cache.has("coarse"):home.atlas_image=ImageTexture.create_from_image(earth_cache.coarse)
     cover.advance(4,"正在准备三维机体与场景")
     await get_tree().process_frame
     home.launch.connect(_start)
+    home.tour_requested.connect(_tour_open)
     home.run_trial.connect(func(values:Dictionary):
         run_config=values.duplicate(true)
         _start(true))
@@ -355,7 +375,7 @@ func _boot()->void:
 func _world(force:=false)->bool:
     # Retain immutable scenery and shader caches between planning and flying.
     if flight!=null and (force or flight.quality!=int(preferences.quality)
-            or flight.config.get("runway")!=run_config.runway or flight.slot!=int(frame.slot)):
+            or flight.slot!=int(frame.slot)):
         flight.hide()
         flight.close()
         flight=null
@@ -367,6 +387,7 @@ func _world(force:=false)->bool:
             return false
         earth_cache={}
     else:
+        flight.select_field(int(run_config.runway))
         flight.config=run_config.duplicate(true)
         flight.air.setup(run_config)
         flight.settings(preferences)
@@ -376,6 +397,7 @@ func _world(force:=false)->bool:
     return true
 
 func _dispose_controls()->void:
+    if flight!=null:flight.inspect_mode=0
     if hud!=null:
         hud.hide()
         hud.queue_free()
@@ -421,6 +443,7 @@ func _menu(booting:=false)->void:
     _dispose_controls()
     mode=State.MENU
     Engine.physics_ticks_per_second=120
+    Engine.max_physics_steps_per_frame=20
     Engine.max_fps=60 if not previous_cap else mini(previous_cap,60)
     preview_model=""
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -527,8 +550,26 @@ func _plan_changed(reason:String)->void:
     home.redraw_page()
     if home.section==0:_preview(home.model,home.display)
 
-func _preview(model:String,view:int) -> void:
+func _stop_field_wait()->void:
+    field_wait=false
+    if is_instance_valid(field_spinner):
+        field_spinner.hide()
+        field_spinner.queue_free()
+        field_spinner=null
+
+func _preview(model:String,view:int,prepared:=false) -> void:
     if mode!=State.MENU:return
+    _stop_field_wait()
+    if not prepared and home.section==0 and is_instance_valid(flight) and flight.quality==int(preferences.quality) and int(flight.config.runway)!=int(selection.runway):
+        # Freeze the old frame while the low-priority producer decodes.
+        # Only one request exists. Rapid changes replace the destination.
+        field_wait=true
+        field_queued=Time.get_ticks_msec()
+        field_spinner=preload("res://field_loading.gd").new()
+        field_spinner.title=home.location
+        home.add_child(field_spinner)
+        field_spinner.move_to_front()
+        return
     var preserve:=home.section==0 and model==preview_model and is_instance_valid(flight) and flight.visible
     menu_audio.choose("strait" if home.map_selected or home.section==1 else model)
     if flight!=null:
@@ -607,6 +648,17 @@ func _locate_preview()->void:
     frame.tick=int(preview_time*120.)
 
 func _menu_frame(delta:float)->void:
+    if field_wait:
+        if home.section!=0 or not is_instance_valid(flight):
+            _stop_field_wait()
+            return
+        if Time.get_ticks_msec()-field_queued<80:return
+        var status:=flight.ground.prepare_position(preview_point)
+        if status<0:
+            _stop_field_wait()
+            _notice("机场地形读取失败，请重新选择机场")
+        elif status>0:_preview(home.model,home.display,true)
+        return
     if preview_model.is_empty() or home.section not in [0,2,6,7] or not driver.preview_active:return
     var controls:Dictionary={} if is_instance_valid(binding_sheet) else driver.sample(delta)
     var events:=driver.drain()
@@ -641,7 +693,7 @@ func _normalize(config:Dictionary)->Dictionary:
     var result:=selection.duplicate(true)
     if not config.has("stations"):result.erase("stations")
     result.merge(config,true)
-    result.physicsHz=360
+    result.physicsHz=720
     if result.has("stations"):
         result.stations=result.stations.map(func(value):return int(value))
     for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","sandbox","testDirection","physicsHz"]:
@@ -659,17 +711,20 @@ func _start(restarting:=false)->void:
     _unlock_pointer()
     tape.finish()
     offline_playback=false
-    run_config.physicsHz=360
+    run_config.physicsHz=720
     if not _read({"op":"start","config":run_config,"archive":true}):return
     _fly(false)
 
 func _fly(remote:bool)->void:
+    _stop_field_wait()
     mode=State.OPENING
     driver.preview(false)
     bay.suspend(true)
     Engine.max_fps=previous_cap
     last_axes.clear()
-    Engine.physics_ticks_per_second=clampi(int(frame.get("hz",run_config.get("physicsHz",360))),30,360)
+    Engine.physics_ticks_per_second=clampi(int(frame.get("hz",run_config.get("physicsHz",720))),30,720)
+    # Keep Godot's wall-time clamp in step with the 160 ms accumulator.
+    Engine.max_physics_steps_per_frame=ceili(Engine.physics_ticks_per_second*.16)
     if flight!=null:
         flight.hide()
         flight.air.shell.visible=false
@@ -696,8 +751,17 @@ func _fly(remote:bool)->void:
     cover.advance(2,"正在载入地形与气象")
     await get_tree().process_frame
     if mode!=State.OPENING:return
-    if flight==null or flight.quality!=int(preferences.quality) or flight.config.get("runway")!=run_config.runway or flight.slot!=int(frame.slot):
+    if flight==null or flight.quality!=int(preferences.quality) or flight.slot!=int(frame.slot):
         await _load_ground(frame.own.position)
+    else:
+        var ready:=flight.ground.prepare_position(frame.own.position)
+        while ready==0:
+            await get_tree().process_frame
+            if mode!=State.OPENING:return
+            ready=flight.ground.prepare_position(frame.own.position)
+        if ready<0:
+            _fail("无法载入飞行区域")
+            return
     cover.advance(3,"正在装载机场和地景")
     await get_tree().process_frame
     if mode!=State.OPENING:return
@@ -717,6 +781,7 @@ func _fly(remote:bool)->void:
     driver.start(frame.state)
     driver.hotas.active=true
     runtime_speed=run_config.get("trialSpeed",1.)
+    step_cost_us=0.
     accumulator=0.
     network_delta=0.
     network_clock=0.
@@ -776,13 +841,18 @@ func _present(dt:float)->void:
     hud.sync(frame,dt)
     map.sync(frame)
 
+# A full contact frame can take longer than its simulated duration. Bound
+# CPU time per visual frame, never the resolution of a step or the tape.
+const LOCAL_BUDGET_US:=16000
+var step_cost_us:=0.
 func _local(dt:float)->void:
-    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",360))),30,360)
+    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",720))),30,720)
     var inv_hz:=1./float(sim_hz)
-    accumulator+=minf(dt,.16)*float(sim_hz)
-    var steps:=mini(maxi(20,int(ceil(float(sim_hz)*.16))),int(accumulator))
+    accumulator=minf(accumulator+maxf(0.,dt)*sim_hz,ceil(.16*sim_hz))
+    var steps:=int(accumulator)
     if steps==0:return
-    accumulator-=steps
+    if step_cost_us>0.:
+        steps=mini(steps,maxi(1,int(LOCAL_BUDGET_US/step_cost_us)))
     var started:=Time.get_ticks_usec()
     var axes:=driver.sample(steps*inv_hz)
     var buttons:=driver.drain()
@@ -807,13 +877,20 @@ func _local(dt:float)->void:
             meter.sample(frame)
             tape.capture(frame,packet,runtime,req)
             crossed.append_array(frame.events)
+            if Time.get_ticks_usec()-started>=LOCAL_BUDGET_US:
+                steps=sub+1
+                break
         if steps>1 and crossed.size()!=frame.events.size():
             frame.events=crossed
             var audio_frame:=frame.duplicate()
             audio_frame.erase("burnSites")
             packet=JSON.stringify(audio_frame,"",false,true)
+    accumulator-=steps
+    var elapsed:=Time.get_ticks_usec()-started
+    var cost:=float(elapsed)/steps
+    step_cost_us=cost if step_cost_us<=0. else lerpf(step_cost_us,cost,.23)
     last_axes=axes.duplicate()
-    if is_instance_valid(monitor):monitor.sample_simulation(Time.get_ticks_usec()-started,steps,sim_hz,frame)
+    if is_instance_valid(monitor):monitor.sample_simulation(elapsed,steps,sim_hz,frame)
     _present(steps*inv_hz)
 
 func _begin_record(remote:bool)->void:
@@ -821,7 +898,7 @@ func _begin_record(remote:bool)->void:
     dump_alert=false
     var version:=str(ProjectSettings.get_setting("application/config/version"))
     var build:=str(ProjectSettings.get_setting("application/config/build_id","development"))
-    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",360))),30,360)
+    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",720))),30,720)
     if not tape.begin(run_config,version,remote,"user://dumps",build,sim_hz):
         _notice(tape.error)
         dump_alert=true
@@ -836,6 +913,7 @@ func _load_replay(filename:String)->void:
         _fail("回放首帧无法读取")
         return
     run_config=_normalize(tape.header.config)
+    run_config.physicsHz=int(tape.header.hz)
     if not models.has(run_config.aircraft) or not models.has(first.frame.own.id):
         _fail("缺少回放机型资源")
         return
@@ -913,8 +991,42 @@ func _mouse_look(e:InputEvent)->bool:
         return true
     return false
 
+func _tour_open(index:int)->void:
+    if mode!=State.MENU:return
+    _stop_field_wait()
+    if not is_instance_valid(flight):
+        run_config=_normalize(selection)
+        if not _read({"op":"stand","config":run_config,"steps":2}):return
+        _locate_preview()
+        if not _world():return
+    driver.preview(false)
+    driver.clear_held()
+    mode=State.TOUR
+    home.hide()
+    bay.suspend()
+    flight.air.setup(selection)
+    tour=TOUR_VIEW.new()
+    C.full(layer,tour)
+    tour.closed.connect(_tour_close)
+    tour.setup(flight,fields,index)
+
+func _tour_close()->void:
+    if not is_instance_valid(tour):return
+    tour.release()
+    tour.hide()
+    tour.queue_free()
+    tour=null
+    mode=State.MENU
+    driver.clear_held()
+    home.show()
+
 func _process(delta:float)->void:
     if frozen:return
+    if is_instance_valid(hud):
+        if mode in [State.LOCAL,State.REMOTE] and not command_console.visible and not is_instance_valid(binding_sheet) and not (is_instance_valid(agent_panel) and agent_panel.visible):
+            hud.apps.advance_gestures(Time.get_ticks_msec())
+            if is_instance_valid(hud.apps.editor) and mode==State.LOCAL:return
+        else:hud.apps.cancel()
     if right_start>=0 and free_look and Time.get_ticks_msec()-right_start>=390:_unlock_pointer()
     if free_look and (mode not in [State.LOCAL,State.REMOTE] or map.visible or hud.panel_open or is_instance_valid(flight.observer.menu)):_unlock_pointer()
     if tape.running and not tape.error.is_empty() and not dump_alert:
@@ -923,6 +1035,9 @@ func _process(delta:float)->void:
         tape.finish()
     match mode:
         State.MENU:_menu_frame(delta)
+        State.TOUR:
+            if not get_window().has_focus() or command_console.visible:tour.clear()
+            tour.advance(delta)
         State.LOCAL:_local(delta*runtime_speed)
         State.REMOTE:_remote(delta)
         State.PAUSE:
@@ -1032,7 +1147,7 @@ func _guide()->void:
         ["俯仰与滚转","W S  /  Q E"],["偏航与轮刹","A D  /  V"],["增减油门","PgUp / PgDn  ·  Z / X"],
         ["慢车、军推、加力","0   8   9"],["电源与舱盖","Y  /  K"],["启动与关车","Home / End"],
         ["驻车与起落架","H  /  G"],["襟翼与减速板","F  /  B"],["键鼠辅助与平飞","Ctrl+U  /  Shift+A"],
-        ["主模式","1 – 7"],["雷达与锁定","R  /  Enter"],["切换挂载与航迹","C  /  Tab"],
+        ["主模式","1 – 7"],["雷达与锁定","R  /  Enter"],["切换挂载与航迹","C  /  Ctrl + Tab"],
         ["总保险与发射","Shift+S  /  Space"],["热焰弹与箔条","Alt+D / Ctrl+D"],["座舱与外视角","F1 – F12"],
         ["控制面板、地图","\\  /  Ctrl+M"],["操纵轴、界面显隐","Alt+X  /  Shift+I"],["视线与回中","右键拖动  /  Num 5"]]
     for i in list.size():
@@ -1053,6 +1168,9 @@ func _configure_inputs()->void:
         binding_sheet=null)
 
 func _command(key:String,value:=1.) -> void:
+    if mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud) and hud.apps.trigger(key):
+        if key in ["inspection","flight_layout","edit_apps"]:_unlock_pointer()
+        return
     if mode==State.MENU and key=="zoom":
         home.wheel+=value
         return
@@ -1063,7 +1181,7 @@ func _command(key:String,value:=1.) -> void:
     match key:
         "apply_settings":
             _save_settings()
-            if is_instance_valid(hud):hud.axes=preferences.axes
+            if is_instance_valid(hud):hud.apps.legacy()
         "denied":menu_audio.cue("denied")
         "configure_inputs":_configure_inputs()
         "camera":
@@ -1096,14 +1214,6 @@ func _command(key:String,value:=1.) -> void:
             preferences.labels=not preferences.labels
             _save_settings()
             _notice("画面内标签已开启" if preferences.labels else "画面内标签已关闭")
-        "fps":
-            if is_instance_valid(monitor):
-                monitor.hide_monitor()
-                monitor=null
-            else:
-                monitor=FRAME_MONITOR.new()
-                monitor.position=Vector2(layer.size.x-382.,24.)
-                layer.add_child(monitor)
         "camera_next":flight.switch((flight.camera.view+1)%flight.camera.NAMES.size())
         "shot_next":flight.camera.next_shot()
         "zoom":flight.camera.zoom(value)
@@ -1119,13 +1229,7 @@ func _command(key:String,value:=1.) -> void:
                 map.offset=Vector2.ZERO
                 map.sync(frame)
         "panel":hud.set_panel(not hud.panel_open)
-        "view_strip":
-            preferences.view_strip=int(preferences.view_strip)^(1<<flight.camera.view)
-            _save_settings()
         "hide_ui":hud.set_aids(hud.clean)
-        "axes":
-            hud.axes=not hud.axes
-            hud.queue_redraw()
         "capture":_capture()
         "pause":_toggle_pause()
         "replay":_replay()
@@ -1233,6 +1337,21 @@ func _attach_viewport_screenshot()->void:
         agent_panel.add_image_attachment(att)
 
 func _input(e:InputEvent)->void:
+    if command_console.is_inside_tree() and not is_instance_valid(exit_dialog):
+        if command_console.receive(e):
+            get_viewport().set_input_as_handled()
+            return
+        if command_console.visible:return
+    if mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud):
+        if hud.apps.receive(e):
+            get_viewport().set_input_as_handled()
+            return
+        if is_instance_valid(hud.apps.editor):return
+        if hud.apps.picker.opened or hud.apps.inspection.opened:
+            if not e is InputEventKey or e.pressed:return
+    if mode==State.TOUR and not is_instance_valid(exit_dialog):
+        if tour.receive(e):get_viewport().set_input_as_handled()
+        return
     if is_instance_valid(exit_dialog):
         if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:
             _cancel_exit()
@@ -1328,6 +1447,8 @@ func _input(e:InputEvent)->void:
         get_viewport().set_input_as_handled()
 
 func _unhandled_input(e:InputEvent)->void:
+    if is_instance_valid(hud) and is_instance_valid(hud.apps.editor):return
+    if mode==State.TOUR or (command_console.is_inside_tree() and command_console.visible):return
     if is_instance_valid(exit_dialog):return
     if is_instance_valid(llm_modal) or (is_instance_valid(agent_panel) and agent_panel.visible):return
     var focus_owner:=get_viewport().gui_get_focus_owner()

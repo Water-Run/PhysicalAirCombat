@@ -1,0 +1,281 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends RefCounted
+## Shared typed dispatcher for the player, built-in DSH and local MCP.
+## Tokens are data. Never evaluate expressions, expand paths or start a shell.
+const NAMES:={
+    "get_sim_context":"Get-SimContext","get_flight_telemetry":"Get-FlightTelemetry",
+    "get_damage_report":"Get-DamageReport","get_aircraft_catalog":"Get-Aircraft",
+    "get_runways":"Get-Runway","get_settings":"Get-Settings","search_manual":"Find-Manual",
+    "capture_screenshot":"Get-Screenshot","update_settings":"Set-Settings","update_flight_plan":"Set-FlightPlan",
+    "start_or_restart_sortie":"Invoke-Sortie","aircraft_command":"Invoke-Aircraft",
+    "set_flight_controls":"Set-FlightControl","set_camera_view":"Set-CameraView",
+    "assign_ai_order":"Set-AIOrder","inject_fault":"Set-Fault"}
+const EXAMPLES:={
+    "get_sim_context":"Get-SimContext","get_flight_telemetry":"Get-FlightTelemetry -IncludePeers true",
+    "get_damage_report":"Get-DamageReport -OnlyDamaged true -EventLimit 8",
+    "get_aircraft_catalog":"Get-Aircraft -Aircraft F-15C","get_runways":"Get-Runway -Query 厦门",
+    "get_settings":"Get-Settings","search_manual":"Find-Manual -Query 副翼",
+    "capture_screenshot":"Get-Screenshot -Label cockpit","update_settings":'Set-Settings -Changes {"fov":70}',
+    "update_flight_plan":"Set-FlightPlan -Aircraft F-15C -Runway ZSAM -Hour 16.5",
+    "start_or_restart_sortie":"Invoke-Sortie -Action start","aircraft_command":"Invoke-Aircraft -Key gear -Value 1",
+    "set_flight_controls":"Set-FlightControl -Throttle 0.55 -Pitch -0.1",
+    "set_camera_view":"Set-CameraView -Camera 2","assign_ai_order":"Set-AIOrder -Slot 1 -Intent follow",
+    "inject_fault":"Set-Fault -Part engine1 -Severity 0.3 -Fire false"}
+const RANGES:={"camera":[0,11],"hour":[0.,23.99999],"fuel":[0.,1.],"loadout":[0,3],"pitch":[-1,1],
+    "roll":[-1,1],"yaw":[-1,1],"throttle":[0,1],"brake":[0,1],"event_limit":[0,40],
+    "duration":[1,120],"advance_seconds":[0,5],"severity":[.1,2.]}
+var kernel:Node
+var sim:Node
+var executed:=0
+signal ran(command:String,origin:String,ok:bool)
+
+func setup(k:Node,tools:Node)->void:
+    kernel=k
+    sim=tools
+
+static func fail(message:String)->Dictionary:
+    return {"ok":false,"error":message}
+
+static func _norm(s:String)->String:
+    return s.to_lower().replace("_","").replace("-","")
+
+static func param(key:String)->String:
+    var s:=""
+    for word in key.split("_",false):s+=word.left(1).to_upper()+word.substr(1)
+    return "-"+s
+
+static func lookup(name_:String)->String:
+    for key in NAMES:
+        if _norm(name_)==_norm(NAMES[key]) or name_==key:return key
+    return ""
+
+static func _split(command:String)->Dictionary:
+    if command.length()>8192:return fail("命令超过 8192 个字符")
+    var tokens:=PackedStringArray()
+    var quote:=""
+    var stack:=""
+    var buffer:=""
+    var escape:=false
+    for c in command.strip_edges():
+        if escape:
+            buffer+=c
+            escape=false
+        elif quote!="":
+            buffer+=c
+            if c=="\\" and quote=='"':escape=true
+            elif c==quote:quote=""
+        elif c=='"' or c=="'":
+            quote=c
+            buffer+=c
+        elif c=="[" or c=="{":
+            if stack.length()>8:return fail("数据嵌套过深")
+            stack+="]" if c=="[" else "}"
+            buffer+=c
+        elif c=="]" or c=="}":
+            if not stack.ends_with(c):return fail("括号没有配对")
+            stack=stack.left(-1)
+            buffer+=c
+        elif stack.is_empty() and c in [" ","\t"]:
+            if buffer!="":tokens.append(buffer)
+            buffer=""
+        elif stack.is_empty() and c in ["|",";","&","\n","\r","<",">"]:
+            return fail("一次只执行一条模拟器命令")
+        else:buffer+=c
+    if quote!="" or not stack.is_empty():return fail("请补全引号或括号")
+    if buffer!="":tokens.append(buffer)
+    return {"ok":true,"tokens":tokens}
+
+func _props(id:String)->Dictionary:
+    var schema:Dictionary=kernel.get_tool(id).get("parameters",{})
+    var fields:Dictionary=schema.get("properties",{}).duplicate(true)
+    if id=="aircraft_command":
+        fields.key={"type":"string","enum":sim.VALID_COMMANDS}
+        fields.value={"type":"number"}
+    return fields
+
+func describe(id:String)->Dictionary:
+    if not NAMES.has(id) or not kernel.has_tool(id):return fail("未找到命令。输入 Get-Command 查看列表")
+    var entry:Dictionary=kernel.get_tool(id)
+    var syntax:String=NAMES[id]
+    var options:={}
+    for key in _props(id):
+        var f:Dictionary=_props(id)[key]
+        var arg:=param(key)
+        var type:=str(f.get("type","编号或名称"))
+        var note:=str(f.get("description",""))
+        if f.has("enum"):note+="   "+" / ".join(f["enum"])
+        var required:bool=key in entry.parameters.get("required",[])
+        options[arg]=(type+"    "+note).strip_edges()
+        syntax+=" "+(arg if required else "["+arg+"]")
+    return {"ok":true,"command":NAMES[id],"description":entry.description,"syntax":syntax,
+        "parameters":options,"example":EXAMPLES[id]}
+
+func complete(input:String)->PackedStringArray:
+    var result:=PackedStringArray()
+    var pieces:=input.split(" ",false)
+    var more:=input.ends_with(" ")
+    var prefix:="" if more or pieces.is_empty() else pieces[-1].to_lower()
+    var n:=pieces.size()-(0 if more else 1)
+    if n<=0 or (n==1 and pieces[0].to_lower()=="get-help"):
+        for name_ in ["Get-Command","Get-Help"]+NAMES.values():
+            if name_.to_lower().begins_with(prefix):result.append(name_)
+        return result
+    var id:=lookup(pieces[0])
+    if id=="":return result
+    var props:=_props(id)
+    var prior:=_norm(pieces[n-1])
+    var values:Array=[]
+    for key in props:
+        if _norm(key)!=prior or not pieces[n-1].begins_with("-"):continue
+        var p:Dictionary=props[key]
+        if p.has("enum"):values=p["enum"]
+        elif p.get("type")=="boolean":values=["true","false"]
+        elif key in ["aircraft","opponent","wingman","opposingWingman"] and is_instance_valid(sim.app.home):
+            values=sim.app.home.aircraft_options if key=="aircraft" and id=="update_flight_plan" else sim.app.home.catalog
+        elif key=="runway":values=sim.app.fields.map(func(f):return f.id)
+        elif key=="weather":values=["晴空","疏云","阴天","阵雨","强对流","台风"]
+        elif key=="part":values=sim.PART_ALIASES.keys()
+        if not values.is_empty():
+            for val in values:
+                if str(val).to_lower().begins_with(prefix) and not str(val) in result:result.append(str(val))
+            return result
+    for key in props:
+        var token:=param(key)
+        if not token.to_lower().begins_with(prefix):continue
+        if (" "+input.to_lower()+" ").contains(" "+token.to_lower()+" "):continue
+        result.append(token)
+    return result
+
+func parse(command:String)->Dictionary:
+    var scan:=_split(command)
+    if not scan.ok:return scan
+    var words:PackedStringArray=scan.tokens
+    if words.is_empty():return fail("请输入命令")
+    var name_:=words[0].to_lower()
+    if name_=="get-command" or (name_=="get-help" and words.size()==1):
+        if words.size()>1:return fail("Get-Command 不接受参数")
+        return {"ok":true,"info":{"ok":true,"commands":NAMES.values(),"help":"Get-Help Set-FlightPlan"}}
+    if name_=="get-help":
+        if words.size()!=2:return fail("用法  Get-Help 命令名")
+        var help:=describe(lookup(words[1]))
+        if not help.ok:return help
+        return {"ok":true,"info":help}
+    var id:=lookup(words[0])
+    if id=="":return fail("无法识别命令。使用 Tab 补全或 Get-Command 查看列表")
+    var props:=_props(id)
+    var args:={}
+    var i:=1
+    while i<words.size():
+        var name:=""
+        if words[i].begins_with("-"):
+            for key in props:
+                if _norm(key)==_norm(words[i]):name=key;break
+            if name=="":return fail("未知参数 "+words[i])
+            i+=1
+        elif props.size()==1:name=props.keys()[0]
+        else:return fail("参数名前应有短横线，例如 -Aircraft")
+        if args.has(name):return fail("重复参数 "+param(name))
+        var kind:String=props[name].get("type","")
+        if kind=="boolean" and (i==words.size() or words[i].begins_with("-")):
+            args[name]=true
+            continue
+        if i==words.size():return fail("缺少参数值 "+param(name))
+        var raw:=words[i]
+        i+=1
+        if raw.begins_with('"') or raw.begins_with("'"):
+            if raw.length()<2 or raw.right(1)!=raw.left(1):return fail("引号没有配对")
+            raw=raw.substr(1,raw.length()-2)
+        if kind=="array" or kind=="object":
+            args[name]=JSON.parse_string(raw)
+        elif kind=="boolean":
+            if not raw.to_lower() in ["true","false","$true","$false","1","0"]:return fail("布尔值应为 true 或 false")
+            args[name]=raw.to_lower() in ["true","$true","1"]
+        elif kind=="integer" or (kind=="" and raw.is_valid_int()):
+            if not raw.is_valid_int():return fail("参数 "+param(name)+" 需要整数")
+            args[name]=int(raw)
+        elif kind=="number":
+            if not raw.is_valid_float():return fail("参数 "+param(name)+" 需要数字")
+            args[name]=float(raw)
+        else:args[name]=raw
+    if id=="aircraft_command" and (args.has("key") or args.has("value")):
+        if args.has("commands") or not args.has("key"):return fail("请用 -Key 名称 -Value 数字，或单独传入 -Commands 数组")
+        args={"commands":[{"key":str(args.key).to_lower(),"value":args.get("value",1.)}]}
+    return prepare(id,args)
+
+static func _validate(value:Variant,rule:Dictionary,path:String,depth:=0)->String:
+    if depth>6:return "参数嵌套过深"
+    var kind:=str(rule.get("type",""))
+    var num:=value is int or value is float
+    if num and not is_finite(value):return "数值无效 "+path
+    if kind=="object":
+        if not value is Dictionary:return "需要键值对象 "+path
+        if value.size()>64:return "参数过多 "+path
+        for key in rule.get("required",[]):
+            if not value.has(key):return "缺少必需参数 "+param(key)
+        if rule.has("properties"):
+            for key in value:
+                if not key is String or not rule.properties.has(key):return "未知参数 "+str(key)
+                var bad:=_validate(value[key],rule.properties[key],key,depth+1)
+                if bad!="":return bad
+    elif kind=="array":
+        if not value is Array or value.size()>64:return "需要长度不超过 64 的数组 "+path
+        if rule.has("items"):
+            for item in value:
+                var bad:=_validate(item,rule.items,path+"[]",depth+1)
+                if bad!="":return bad
+    elif (kind=="integer" and (not num or value!=floor(value))) or (kind=="number" and not num):
+        return "数字类型不符 "+param(path)
+    elif kind=="boolean" and not value is bool:return "需要 true 或 false  "+param(path)
+    elif kind=="string" and not value is String:return "需要文本 "+param(path)
+    elif kind=="" and not num and not value is String:return "需要编号或名称 "+param(path)
+    if rule.has("enum") and not value in rule["enum"]:return "选项无效 "+param(path)
+    if num and RANGES.has(path) and (value<RANGES[path][0] or value>RANGES[path][1]):
+        return "%s 超出范围  %s 至 %s"%[param(path),RANGES[path][0],RANGES[path][1]]
+    return ""
+
+func prepare(id:String,args:Dictionary)->Dictionary:
+    if not kernel.has_tool(id) or not NAMES.has(id):return fail("命令未注册 "+id)
+    var entry:Dictionary=kernel.get_tool(id)
+    var invalid:=_validate(args,entry.parameters,"")
+    if invalid!="":return fail(invalid)
+    if id=="aircraft_command":
+        for command in args.commands:
+            if not command.key in sim.VALID_COMMANDS:return fail("无法识别座舱指令 "+command.key)
+    if id=="update_settings":
+        for v in args.changes.values():
+            if not (v is bool or v is int or v is float or v is String):return fail("设置值需要标量")
+    var read_only:bool=entry.category in ["query","multimodal"]
+    if not read_only and sim.reviewing():return fail("回放只允许查询")
+    var approval:Dictionary=sim.requires_approval_for(id,args)
+    return {"ok":true,"id":id,"args":args.duplicate(true),"read_only":read_only,
+        "confirm":bool(entry.requires_approval or approval.required),"reason":approval.reason}
+
+func line(command:String,origin:="player",confirmed:=false,query_only:=false)->Dictionary:
+    var spec:=parse(command)
+    if not spec.ok:return spec
+    if spec.has("info"):return spec.info
+    return await dispatch(spec.id,spec.args,origin,confirmed,query_only)
+
+func dispatch(id:String,args:Dictionary,origin:String,confirmed:=false,query_only:=false)->Dictionary:
+    var spec:=prepare(id,args)
+    if not spec.ok:return spec
+    if query_only and not spec.read_only:return fail("当前只允许查询")
+    if origin=="mcp" and id=="capture_screenshot":return fail("MCP 不读取本机画面")
+    var entry:Dictionary=kernel.get_tool(id)
+    var hook:Dictionary=kernel.run_hooks("before_tool",{"name":id,"arguments":spec.args.duplicate(true),
+        "blocked":false,"reason":"","source":origin})
+    if hook.get("blocked",false):return fail(hook.get("reason","操作已被拦截"))
+    var actual:Variant=hook.get("arguments",spec.args)
+    if not actual is Dictionary:return fail("命令参数无效")
+    var checked:=prepare(id,actual)
+    if not checked.ok:return checked
+    if (checked.confirm or spec.confirm) and (not confirmed or actual!=args):
+        return {"ok":false,"needs_confirmation":true,"error":checked.reason if checked.reason!="" else "需要确认此操作"}
+    var handler:Callable=entry.handler
+    if not handler.is_valid():return fail("命令不可用")
+    var raw:Variant=await handler.call(actual)
+    var out:Dictionary=raw if raw is Dictionary else {"ok":true,"result":raw}
+    kernel.run_hooks("after_tool",{"name":id,"arguments":actual,"result":out,"source":origin})
+    executed+=1
+    ran.emit(NAMES[id],origin,out.get("ok",false))
+    return out

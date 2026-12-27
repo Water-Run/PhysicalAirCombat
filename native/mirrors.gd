@@ -52,7 +52,7 @@ func open(id:String) -> void:
         vp.positional_shadow_atlas_size=0
         add_child(vp)
         var eye:=Camera3D.new()
-        eye.cull_mask=1
+        eye.cull_mask=1|16
         vp.add_child(eye)
         eye.current=true
         coating.set_shader_parameter("reflection",vp.get_texture())

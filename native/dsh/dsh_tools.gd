@@ -13,7 +13,7 @@ const EXHIBIT = preload("res://store_manual.gd")
 const CAMERA = preload("res://camera.gd")
 const HISTORY = preload("res://flight_history.gd")
 
-const MODE_NAMES := ["STARTUP", "MENU", "OPENING", "LOCAL", "REMOTE", "PAUSE", "REPLAY"]
+const MODE_NAMES := ["STARTUP", "MENU", "OPENING", "LOCAL", "REMOTE", "PAUSE", "REPLAY", "TOUR"]
 const INTENT_NAMES := ["automatic", "join", "follow", "patrol", "observe", "evade", "return_home", "land"]
 const DANGEROUS_COMMANDS := ["eject", "jettison"]
 const PART_ALIASES := {
@@ -318,7 +318,7 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 	lines.append("根据问题可在回答中选用相关的站内 Markdown 链接。可用链接为 "+" ".join(links))
 	if app.mode==app.State.REPLAY:
 		lines.append("只读回放。所有读数对应光标所在物理步，不能操纵飞机或改变设置。")
-	lines.append("- 状态: %s | 物理主频: %d Hz" % [mode_str, int(sample.get("hz",360))])
+	lines.append("- 状态: %s | 物理主频: %d Hz" % [mode_str, int(sample.get("hz",720))])
 	if app.mode == app.State.MENU:
 		var r: Dictionary = app.fields[clampi(int(app.selection.runway), 0, maxi(0, app.fields.size() - 1))] if not app.fields.is_empty() else {}
 		lines.append("- 主页计划: 机型=%s, 任务=%s, 机场=%s(%s), 天气=%s, 时间=%.2fh, 内油=%.0f%%" % [
@@ -405,7 +405,7 @@ func _tool_get_sim_context(_args: Dictionary) -> Dictionary:
 			"hour": float(app.selection.hour),
 			"fuel_ratio": float(app.selection.fuel),
 			"loadout": int(app.selection.loadout),
-			"physics_hz": int(sample.get("hz",360))
+			"physics_hz": int(sample.get("hz",720))
 		}
 	}
 
@@ -678,6 +678,15 @@ func _tool_get_settings(_args: Dictionary) -> Dictionary:
 
 func _tool_search_manual(args: Dictionary) -> Dictionary:
 	var q := str(args.get("query", "")).strip_edges().to_lower()
+	var articles: Array = []
+	if is_instance_valid(app) and is_instance_valid(app.home):
+		for article in app.home.wiki.articles.values():
+			var match_text:String=(article.title+" "+article.term+" "+article.group+" "+article.lead).to_lower()
+			if not q.is_empty() and not match_text.contains(q):continue
+			var item:Dictionary={"title":article.title,"group":article.group,"term":article.term,"summary":article.lead,
+				"principle":article.principle,"observation":article.observe,"limits":article.limits}
+			if article.title.to_lower()==q:articles.push_front(item)
+			else:articles.append(item)
 	var shortcuts: Array = []
 	var group := ""
 	for row in HOME.SHORTCUT_ROWS:
@@ -706,6 +715,7 @@ func _tool_search_manual(args: Dictionary) -> Dictionary:
 	return {
 		"ok": true,
 		"query": q,
+		"articles":articles.slice(0,5),
 		"shortcuts": shortcuts.slice(0, 20),
 		"weapons": stores.slice(0, 10),
 		"airfields": airfields.slice(0, 6)
@@ -809,7 +819,7 @@ func _tool_update_settings(args: Dictionary) -> Dictionary:
 		if is_instance_valid(app.home) and app.mode == app.State.MENU:
 			app.home.redraw_page()
 		if is_instance_valid(app.hud):
-			app.hud.axes = bool(app.preferences.axes)
+			app.hud.apps.legacy()
 			if is_instance_valid(app.hud.pause_sheet):
 				app.hud.pause_sheet.build()
 		if is_instance_valid(app.agent_panel) and app.agent_panel.visible and (applied.has("palette") or applied.has("accent")):
@@ -824,6 +834,7 @@ func _tool_update_settings(args: Dictionary) -> Dictionary:
 func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 	if app == null:
 		return {"ok": false, "error": "模拟器未就绪"}
+	var next_plan:Dictionary=app.selection.duplicate(true)
 	var changed: Array[String] = []
 	var reason := "restore"
 	if args.has("aircraft"):
@@ -836,81 +847,86 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 				break
 		if matched.is_empty():
 			return {"ok": false, "error": "机型不可驾驶或不存在: %s（可驾驶: %s）" % [target, ", ".join(PackedStringArray(playable.map(func(x): return str(x))))]}
-		app.selection.aircraft = matched
-		app.selection.erase("stations")
-		if is_instance_valid(app.home):
-			app.home.model = matched
+		next_plan.aircraft = matched
+		next_plan.erase("stations")
 		changed.append("aircraft=" + matched)
 	if args.has("scenario"):
 		var idx := _resolve_named_index(args.scenario, HOME.MISSION)
 		if idx < 0:
 			return {"ok": false, "error": "无效任务: " + str(args.scenario)}
-		app.selection.scenario = idx
+		next_plan.scenario = idx
 		reason = "scenario"
 		changed.append("scenario=" + HOME.MISSION[idx])
 	if args.has("runway"):
 		var ridx := _resolve_runway(args.runway)
 		if ridx < 0:
 			return {"ok": false, "error": "未找到机场: " + str(args.runway)}
-		app.selection.runway = ridx
+		next_plan.runway = ridx
 		reason = "runway"
 		changed.append("runway=" + str(app.fields[ridx].name))
 	if args.has("weather"):
 		var widx := _resolve_named_index(args.weather, HOME.WEATHER)
 		if widx < 0:
 			return {"ok": false, "error": "无效天气: " + str(args.weather)}
-		app.selection.weather = widx
+		next_plan.weather = widx
 		reason = "weather"
 		changed.append("weather=" + HOME.WEATHER[widx])
 	if args.has("hour"):
-		app.selection.hour = clampf(float(args.hour), 0.0, 23.99)
+		next_plan.hour = clampf(float(args.hour), 0.0, 23.99)
 		if reason == "restore":
 			reason = "hour"
-		changed.append("hour=%.2f" % float(app.selection.hour))
-	if args.has("fuel_kg") and is_instance_valid(app.home) and app.home.charts.has(app.selection.aircraft):
-		var cap := maxf(1.0, float(app.home.charts[app.selection.aircraft].fuel_capacity_kg))
-		app.selection.fuel = clampf(float(args.fuel_kg) / cap, 0.0, 1.0)
-		changed.append("fuel=%.1f%%" % (float(app.selection.fuel) * 100.0))
+		changed.append("hour=%.2f" % float(next_plan.hour))
+	if args.has("fuel_kg") and is_instance_valid(app.home) and app.home.charts.has(next_plan.aircraft):
+		var cap := maxf(1.0, float(app.home.charts[next_plan.aircraft].fuel_capacity_kg))
+		next_plan.fuel = clampf(float(args.fuel_kg) / cap, 0.0, 1.0)
+		changed.append("fuel=%.1f%%" % (float(next_plan.fuel) * 100.0))
 	elif args.has("fuel"):
 		var f := float(args.fuel)
 		if f > 1.0:
 			f = f * 0.01
-		app.selection.fuel = clampf(f, 0.0, 1.0)
-		changed.append("fuel=%.1f%%" % (float(app.selection.fuel) * 100.0))
+		next_plan.fuel = clampf(f, 0.0, 1.0)
+		changed.append("fuel=%.1f%%" % (float(next_plan.fuel) * 100.0))
 	if args.has("loadout"):
-		app.selection.loadout = clampi(int(args.loadout), 0, 3)
-		app.selection.erase("stations")
-		changed.append("loadout=" + HOME.STORES[int(app.selection.loadout)])
+		next_plan.loadout = clampi(int(args.loadout), 0, 3)
+		next_plan.erase("stations")
+		changed.append("loadout=" + HOME.STORES[int(next_plan.loadout)])
 	if args.has("stations") and args.stations is Array:
 		var st_arr: Array = []
 		for v in args.stations:
 			st_arr.append(int(v))
 		if st_arr.size() != 6:
 			return {"ok": false, "error": "stations 必须是 6 项整数数组"}
-		var trial: Dictionary = app.selection.duplicate(true)
+		var trial: Dictionary = next_plan.duplicate(true)
 		trial["stations"] = st_arr
 		var check: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "loadout", "config": trial})))
 		if not check is Dictionary or not bool(check.get("ok", false)):
 			return {"ok": false, "error": "挂点配置不兼容该机型: " + str(check.get("error", "") if check is Dictionary else "")}
-		app.selection["stations"] = st_arr
+		next_plan["stations"] = st_arr
 		changed.append("stations=" + str(st_arr))
 	if args.has("wingman") and str(args.wingman) in app.models:
-		app.selection.wingman = str(args.wingman)
+		next_plan.wingman = str(args.wingman)
 		changed.append("wingman=" + str(args.wingman))
 	if args.has("opponent") and str(args.opponent) in app.models:
-		app.selection.opponent = str(args.opponent)
+		next_plan.opponent = str(args.opponent)
 		changed.append("opponent=" + str(args.opponent))
 	if args.has("opposingWingman") and str(args.opposingWingman) in app.models:
-		app.selection.opposingWingman = str(args.opposingWingman)
+		next_plan.opposingWingman = str(args.opposingWingman)
 		changed.append("opposingWingman=" + str(args.opposingWingman))
 
+	# Validate the entire plan before publishing any field.
+	for key in ["wingman","opponent","opposingWingman"]:
+		if args.has(key) and not str(args[key]) in app.models:
+			return {"ok":false,"error":"机型不可用 "+str(args[key])}
+	if args.has("aircraft"):app.selection.erase("stations")
+	app.selection.merge(next_plan,true)
 	if is_instance_valid(app.home) and app.mode == app.State.MENU:
+		if args.has("aircraft"):app.home.model=next_plan.aircraft
 		app._plan_changed(reason)
 	return {
 		"ok": true,
 		"changed": changed,
 		"note": "已在下一次飞行生效" if app.mode != app.State.MENU else "飞行计划与主页预览已更新",
-		"selection": app.selection.duplicate(true)
+		"selection": next_plan.duplicate(true)
 	}
 
 func _tool_start_or_restart(args: Dictionary) -> Dictionary:
@@ -1048,7 +1064,7 @@ func _tool_set_flight_controls(args: Dictionary) -> Dictionary:
 		buttons.append(["level", 1.0 if bool(args.level_autopilot) else 0.0])
 
 	var adv_sec := clampf(float(args.get("advance_seconds", 0.0)), 0.0, 5.0)
-	var sim_hz := clampi(int(app.frame.get("hz", 120)), 30, 360)
+	var sim_hz := clampi(int(app.frame.get("hz", 120)), 30, 720)
 	var steps := mini(roundi(adv_sec * float(sim_hz)), 1800)
 	if steps > 0:
 		if app.tape.running:

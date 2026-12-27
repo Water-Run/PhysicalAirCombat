@@ -221,30 +221,17 @@ func _build() -> void:
 	C.divider(body, 0., y, iw)
 	y += 18.
 
-	# --- Section 3: DSH Kernel & Agent Controls ---
-	_section_head(body, "DeepSeek Harness (DSH) 内核与运行参数", 0., y, iw)
+	_section_head(body, "内置 DSH 与控制台", 0., y, iw)
 	y += 36.
-
-	_field_label(body, "DSH 内核运行模式", 0., y, half)
-	_field_label(body, "外部 DSH 桥接地址 (仅外部模式)", half + 16., y, half)
-	_focus_mark(body, "kernel_mode", 0., y, half, 76.)
-	var k_idx := maxi(0, DSH_CFG.KERNEL_MODES.find(str(draft.get("kernel_mode", "builtin"))))
-	C.field(body, DSH_CFG.KERNEL_LABELS, k_idx, 0., y + 28., half, 46., func(i):
-		draft["kernel_mode"] = DSH_CFG.KERNEL_MODES[i]
-		_commit(true))
-	var bridge_edit := LineEdit.new()
-	bridge_edit.name = "DshBridgeUrl"
-	bridge_edit.text = str(draft.get("bridge_url", "http://127.0.0.1:8789"))
-	bridge_edit.placeholder_text = "http://127.0.0.1:8789"
-	bridge_edit.editable = str(draft.get("kernel_mode", "builtin")) == "external"
-	_style_edit(bridge_edit)
-	bridge_edit.text_changed.connect(func(v): draft["bridge_url"] = v; _commit(false))
-	C.place(body, bridge_edit, half + 16., y + 28., half, 46.)
-	y += 84.
-
-	var k_hint := "内置模式使用 GDScript Cordis 插件微内核 + JSONL v4 会话日志，零外部依赖；外部模式连接 tools/dsh_bridge/server.mjs（调用本机 @deepseek-ai/dsh）。"
-	C.label(body, k_hint, 0., y, iw, 32., 14, C.MUTED)
-	y += 42.
+	_field_label(body, "本机 MCP 访问", 0., y, half)
+	_focus_mark(body, "mcp_mode", 0., y, half, 76.)
+	C.field(body, ["关闭","仅查询","查询与控制"], int(draft.get("mcp_mode",0)), 0., y+28., half, 46., func(i):
+		draft["mcp_mode"]=i
+		_commit(false))
+	C.button(body,"打开控制台    `",half+16.,y+28.,half,46.,func():dsh.show_console.emit(),"secondary","activity",16)
+	y+=84.
+	C.label(body,"MCP 仅供本机客户端使用。控制台可复制连接配置，回放期间只接受查询。",0.,y,iw,32.,14,C.MUTED)
+	y+=42.
 
 	# Numeric parameters row
 	_field_label(body, "温度 (0.0 – 1.5)", 0., y, third)

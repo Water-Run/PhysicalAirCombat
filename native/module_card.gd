@@ -6,7 +6,7 @@ const AUDIO=preload("res://menu_sound.gd")
 const NAMES=preload("res://designations.gd")
 var naming:=NAMES.Scheme.NATO
 const MAKE:={"F-20":"NORTHROP","MiG-29A":"MIKOYAN","F-15C":"McDONNELL DOUGLAS",
-    "J-7G":"CHENGDU","J-10A":"CHENGDU","strait":"FUJIAN  /  TAIWAN"}
+    "J-7G":"CHENGDU","J-10A":"CHENGDU","strait":"TAIWAN STRAIT"}
 var catalog:Dictionary={}
 var expanded:=true
 var model:=""
@@ -97,10 +97,10 @@ func _draw()->void:
     draw_rect(Rect2(37.,33.,29.,3.),C.PALE)
     var maker:=str(MAKE.get(choice,choice))
     _text(maker,Vector2(81.,41.),16,Color("e3efff"),2)
-    var title:="海峡两岸" if zone else NAMES.alias(choice,naming)
+    var title:=NAMES.STRAIT_TITLE if zone else NAMES.alias(choice,naming)
     if zone:
         _text(title,Vector2(33.,h-86.),55,C.INK,1)
-        _text("福建   /   台湾   /   台湾海峡",Vector2(37.,h-41.),19,Color("d0dbe9"),0)
+        _text("福建   /   台湾   /   海峡诸岛",Vector2(37.,h-41.),19,Color("d0dbe9"),0)
     else:
         _text(model,Vector2(32.,h-87.),74,C.INK,1)
         var offset:=C.font(1).get_string_size(model,HORIZONTAL_ALIGNMENT_LEFT,-1,74).x

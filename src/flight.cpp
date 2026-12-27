@@ -287,7 +287,7 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     const double endurance=pilot.tolerance>0.?1.+pilot.tolerance*(2.25+1.91*pilot.reserve):spec.limit_g;
     positive_g_limit=std::min(.937*structural,endurance);
     negative_g_limit=pilot.tolerance>0.?std::max(-2.9,1.-pilot.tolerance*(1.16+1.2*pilot.reserve)):-2.9;
-    // Low-pass normal-load trend (dt-invariant tau = 0.10 s across 30..360 Hz).
+    // Low-pass normal-load trend (dt-invariant tau = 0.10 s across 30..720 Hz).
     // The G-limiter itself runs inside Systems::surfaces() as one unified loop
     // so there is no competing outer bang-bang override causing limit cycles.
     average_rate=std::lerp(average_rate,(before.nz-prior_nz)/fixed_dt,-std::expm1(-fixed_dt/.10));

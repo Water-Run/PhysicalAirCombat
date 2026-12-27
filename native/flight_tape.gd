@@ -64,7 +64,7 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
         file=null
         log_file=null
         return false
-    header={"format":3,"version":version,"build":build,"hz":clampi(hz,30,360),"created":stamp,"config":safe,
+    header={"format":3,"version":version,"build":build,"hz":clampi(hz,30,720),"created":stamp,"config":safe,
         "stream":"server" if remote else "physics","platform":OS.get_name(),
         "renderer":RenderingServer.get_current_rendering_method(),"runtime":Engine.get_version_info().string}
     file.store_32(MAGIC)
@@ -223,7 +223,7 @@ func load_index(filename:String)->bool:
     var data=JSON.parse_string(reader.get_buffer(header_size).get_string_from_utf8())
     if not data is Dictionary or data.get("format",0)!=3:return false
     var rate=data.get("hz",0)
-    if not (rate is float or rate is int) or rate<30 or rate>360 or rate!=floorf(rate):return false
+    if not (rate is float or rate is int) or rate<30 or rate>720 or rate!=floorf(rate):return false
     header=data
     path=filename
     if filename!=template+".acr":

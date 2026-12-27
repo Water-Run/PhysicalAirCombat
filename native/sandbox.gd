@@ -12,11 +12,54 @@ const PRESETS:=[
     ["局部贯穿",2,1250.,179.,0.,0.,1.,.1,0.,0,715.],
     ["近距冲击",3,1250.,179.,0.,0.,1.,-.5,.3,0,265.],
     ["环状破片",4,1250.,179.,0.,0.,1.,.2,.45,2,245.],
-    ["未爆接触",5,1150.,160.,0.,0.,0.,0.,0.,0,60.]]
+    ["未爆接触",5,1150.,160.,0.,0.,0.,0.,0.,0,60.],
+    ["主轮接地",1,6.,76.,1.5,0.,4.,0.,0.,0,130.,{"gear":true}],
+    ["侧倾接地",1,9.,84.,3.5,12.,4.,0.,0.,0,130.,{"gear":true}],
+    ["硬着陆",1,9.,84.,9.,0.,4.,0.,0.,0,130.,{"gear":true}],
+    ["高速触地",1,62.,385.,136.,0.,-22.,0.,0.,0,130.],
+    ["倒飞触地",1,22.,121.,13.,180.,-5.,0.,0.,0,130.],
+    ["擦过翼尖",2,1250.,179.,0.,0.,1.,1.,.1,3,430.],
+    ["上方掠过",2,1250.,179.,0.,0.,1.,0.,3.8,0,420.],
+    ["斜向冲击",3,1250.,179.,0.,0.,1.,2.5,1.8,1,260.],
+    ["环状偏移",4,1250.,179.,0.,0.,1.,4.2,.9,2,245.],
+    ["低速接触",5,1150.,160.,0.,0.,0.,0.,0.,0,19.],
+    ["平缓入水",1,4.,67.,1.2,0.,5.,0.,0.,0,130.,{"sea":true}],
+    ["带坡度入水",1,4.,91.,2.,18.,3.,0.,0.,0,130.,{"sea":true}],
+    ["高速擦水",1,6.,132.27,5.89,-.56,6.56,0.,0.,0,130.,{"sea":true}],
+    ["陡降撞水",1,11.46,115.7,111.8,0.,-73.,0.,0.,0,130.,{"sea":true}],
+    ["放轮入水",1,4.,67.,1.2,0.,5.,0.,0.,0,130.,{"sea":true,"gear":true}],
+    ["大角度撞水",1,24.,185.,114.,0.,-36.,0.,0.,0,130.,{"sea":true}],
+    ["相向飞行",1,1250.,130.,0.,0.,1.,0.,0.,0,130.,{"pair":true}],
+    ["侧向错开",1,1250.,130.,0.,0.,1.,5.,0.,0,130.,{"pair":true}],
+    ["高度错开",1,1250.,130.,0.,0.,1.,0.,2.5,0,130.,{"pair":true}],
+    ["双机低速",1,1250.,85.,0.,0.,1.,0.,0.,0,130.,{"pair":true}],
+    ["双机高速",1,1250.,285.,0.,0.,1.,0.,0.,0,130.,{"pair":true}],
+    ["翼尖交会",1,1250.,130.,0.,0.,1.,8.,0.,0,130.,{"pair":true}],
+    ["低空弹射",1,62.,92.,1.,0.,4.,0.,0.,0,130.],
+    ["高空弹射",1,8850.,206.,0.,0.,1.,0.,0.,0,130.],
+    ["倒飞弹射",1,215.,125.,3.,180.,-1.,0.,0.,0,130.],
+    ["空中再启动",1,2450.,154.,3.,0.,0.,0.,0.,0,130.,{"cold":true}],
+    ["无动力滑翔",1,860.,125.,6.,0.,-3.,0.,0.,0,130.,{"cold":true}],
+    ["海上弹射",1,155.,162.,4.,0.,-1.,0.,0.,0,130.,{"sea":true}],
+    ["晴空平飞",1,2210.,175.,0.,0.,1.,0.,0.,0,130.],
+    ["穿越云底",1,2210.,175.,0.,0.,1.,0.,0.,0,130.,{"weather":1}],
+    ["低云进近",1,620.,95.,4.,0.,3.,0.,0.,0,130.,{"gear":true,"weather":2}],
+    ["阵雨进近",1,620.,95.,4.,0.,3.,0.,0.,0,130.,{"gear":true,"weather":3}],
+    ["强对流",1,2210.,175.,0.,0.,1.,0.,0.,0,130.,{"weather":4}],
+    ["台风环境",1,2210.,175.,0.,0.,1.,0.,0.,0,130.,{"weather":5}]]
+const GROUPS:=[
+    ["接地",[0,1,2,7,8,9,10,11],"对照入射角、下沉速度和起落架状态，观察触地位置与形变。"],
+    ["损伤沙盒",[3,4,5,6,12,13,14,15,16],"改变弹体与飞机的相对位置，检查局部穿孔和断裂。"],
+    ["入水",[17,18,19,20,21,22],"海面试验。对照冲击峰值、机身进水、发动机吸水与乘员状态。"],
+    ["空中相撞",[23,24,25,26,27,28],"两架同型飞机反向飞行。调节水平与垂直间隔，比较接触与错开。"],
+    ["应急",[29,30,31,32,33,34],"可驾驶机型手动触发。连续按三次 J 弹射，按 Home 尝试启动。"],
+    ["气象",[35,36,37,38,39,40],"保持机型、姿态和气象种子一致，对照风场与能见度变化。"]]
+var group_index:=0
 const FIELDS:=["sandbox","testHeight","testSpeed","testSink","testBank","testPitch",
     "testOffset","testVertical","testDirection","testRelative"]
 signal run_trial(config:Dictionary)
 signal back
+signal tour
 var draft:Dictionary
 var aircraft:Array
 var bases:Array
@@ -33,17 +76,25 @@ var day:=false
 
 func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,light:bool)->void:
     draft=values
-    draft.physicsHz=360
+    draft.physicsHz=720
     aircraft=options
     bases=runways
     shapes=profiles
     day=light
     if not draft.has("sandbox"):_apply(1)
-    else:_build()
+    else:
+        for g in GROUPS.size():
+            if int(draft.get("trialPreset",1)) in GROUPS[g][1]:group_index=g
+        _build()
 
 func _apply(i:int)->void:
     for k in FIELDS.size():draft[FIELDS[k]]=PRESETS[i][k+1]
     draft["trialPreset"]=i
+    for g in GROUPS.size():
+        if i in GROUPS[g][1]:group_index=g
+    var flags:Dictionary=PRESETS[i].back() if PRESETS[i].back() is Dictionary else {}
+    for item in ["Sea","Gear","Pair","Cold"]:draft["test"+item]=flags.get(item.to_lower(),false)
+    draft["weather"]=flags.get("weather",0)
     _build()
 
 func _value(key:String,v:Variant)->void:
@@ -72,16 +123,22 @@ func _build()->void:
     var left:=size.x-layout_width
     C.divider(panel,0.,0.,left,size.y,Color("0c131c"))
     C.divider(panel,left,0.,layout_width,size.y,Color("17191d"))
-    C.button(panel,"任务库",26.,18.,114.,39.,back.emit,"ghost","arrow--left",16)
-    C.label(panel,"损伤沙盒",34.,72.,310.,50.,33,C.INK,1)
-    C.label(panel,"同一架飞机，改变一个初始条件，再比较记录。",35.,126.,left-70.,28.,16,C.MUTED)
-    var width:=(left-78.)/4.
-    for i in PRESETS.size():
-        var b:=C.button(panel,PRESETS[i][0],34.+(i%4)*(width+4.),175.+(i/4)*48.,width,44.,
-            _apply.bind(i),"selected" if i==draft.trialPreset else "default",
-            "plane" if i<3 else "center--circle",16)
+    var group:Array=GROUPS[group_index]
+    var width:=(left-58.)/GROUPS.size()
+    for g in GROUPS.size():
+        C.button(panel,GROUPS[g][0],28.+g*width,20.,width-3.,43.,_apply.bind(GROUPS[g][1][0]),
+            "selected" if g==group_index else "dark","",16).name="group_"+str(g)
+    C.label(panel,group[0]+"    /    "+PRESETS[draft.trialPreset][0],32.,76.,left-218.,49.,28,C.INK,1)
+    C.button(panel,"地图巡游",left-325.,80.,149.,40.,tour.emit,"secondary","map",16).name="MapTour"
+    C.button(panel,"恢复本组",left-172.,80.,141.,40.,func():_apply(draft.trialPreset),"ghost","renew",16)
+    C.label(panel,group[2],34.,126.,left-66.,32.,16,C.MUTED)
+    var cols:=5 if group[1].size()>8 else 4 if group[1].size()>6 else 3
+    width=(left-64.)/cols
+    for j:int in range(group[1].size()):
+        var i:int=group[1][j]
+        var b:=C.button(panel,PRESETS[i][0],32.+(j%cols)*width,174.+(j/cols)*48.,width-4.,44.,
+            _apply.bind(i),"selected" if i==draft.trialPreset else "default","",16)
         b.name="trial_"+str(i)
-    C.button(panel,"恢复本组",34.+3*(width+4.),223.,width,44.,func():_apply(draft.trialPreset),"ghost","renew",16)
     preview=Control.new()
     C.place(panel,preview,34.,291.,left-68.,size.y-409.)
     preview.set_meta("fixed_preview",true)
@@ -101,11 +158,12 @@ func _build()->void:
     reticle.draw.connect(_overlay.bind(reticle))
     preview.set_meta("overlay",reticle)
     summary=C.label(panel,"",35.,size.y-104.,left-72.,34.,18,C.PALE,2)
-    C.label(panel,"起飞后按 Esc 可重试或查看回放。示意图只表示初值，结果由仿真计算。",35.,size.y-66.,left-72.,35.,15,C.MUTED)
+    C.label(panel,"按 Esc 重试或查看回放。图中显示初始姿态，损伤和飞行结果由仿真计算。",35.,size.y-66.,left-72.,35.,15,C.MUTED)
     var x:=left+28.
     var w:=layout_width-56.
     var half:=(w-14.)*.5
     C.label(panel,"试验条件",x,17.,w,46.,25,C.INK,1)
+    C.button(panel,"返回飞行计划",x+w-174.,19.,174.,42.,back.emit,"ghost","arrow--left",16)
     C.label(panel,"机型",x,77.,half,22.,15,C.MUTED)
     C.label(panel,"初始位置",x+half+14.,77.,half,22.,15,C.MUTED)
     var choices:=aircraft.map(func(id):return id if ResourceLoader.exists("res://generated/"+id+".pit.scn") else id+"  ·  AI")
@@ -113,16 +171,29 @@ func _build()->void:
         draft.erase("stations")
         draft.loadout=3
         _value("aircraft",aircraft[i]))
-    C.field(panel,bases.map(func(r):return r.name+" "+str(r.end)),draft.runway,x+half+14.,104.,half,41.,
-        func(i):_value("runway",i))
-    _number("离地高度  /  m","testHeight",x,164.,half,4.,12000.,1.)
-    _number("真空速  /  m/s","testSpeed",x+half+14.,164.,half,25.,470.,1.)
-    _number("下沉速度  /  m/s","testSink",x,246.,half,0.,180.,.5)
+    if draft.testSea:
+        C.label(panel,"台湾海峡 · 海面",x+half+14.,104.,half,41.,17,C.PALE,1)
+    else:
+        C.field(panel,bases.map(func(r):return r.name+" "+str(r.end)),draft.runway,x+half+14.,104.,half,41.,
+            func(i):_value("runway",i))
+    _number("离地高度  /  m","testHeight",x,164.,half,4.,12000.,.01)
+    _number("真空速  /  m/s","testSpeed",x+half+14.,164.,half,25.,470.,.01)
+    _number("下沉速度  /  m/s","testSink",x,246.,half,0.,180.,.01)
     _number("内油  /  %","testFuel",x+half+14.,246.,half,0.,100.,.1)
-    _number("坡度  /  °","testBank",x,328.,half,-180.,180.,1.)
-    _number("俯仰  /  °","testPitch",x+half+14.,328.,half,-85.,85.,1.)
+    _number("坡度  /  °","testBank",x,328.,half,-180.,180.,.01)
+    _number("俯仰  /  °","testPitch",x+half+14.,328.,half,-85.,85.,.01)
     var y:=416.
-    if draft.sandbox!=1:
+    if draft.testPair:
+        _number("水平间隔  /  m","testOffset",x,y,half,-10.,10.,.05)
+        _number("高度差  /  m","testVertical",x+half+14.,y,half,-4.,4.,.05)
+        y+=82.
+    elif draft.sandbox==1:
+        C.label(panel,"起落架",x,y,half,22.,15,C.MUTED)
+        C.field(panel,["收起","放下"],int(draft.testGear),x,y+26.,half,41.,func(i):_value("testGear",i==1))
+        C.label(panel,"发动机",x+half+14.,y,half,22.,15,C.MUTED)
+        C.field(panel,["运转","关闭"],int(draft.testCold),x+half+14.,y+26.,half,41.,func(i):_value("testCold",i==1))
+        y+=82.
+    else:
         C.label(panel,"来向",x,y,half,22.,15,C.MUTED)
         C.field(panel,DIRECTIONS,draft.testDirection,x,y+26.,half,39.,func(i):_value("testDirection",i))
         _number("相对速度  /  m/s","testRelative",x+half+14.,y,half,5.,900.,1.)
@@ -158,9 +229,9 @@ func _refresh()->void:
     var valid:bool=draft.testSink<=draft.testSpeed*.97
     panel.get_node("LaunchTrial").disabled=not valid
     summary.text=("%s   /   %s    ·    %d Hz    ·    %.0f km/h    ·    %.1f%% 内油"%[
-        draft.aircraft,KIND[int(draft.sandbox)-1],draft.physicsHz,draft.testSpeed*3.6,draft.testFuel]) if valid else "下沉速度过大，请降低至真空速的 97% 以内。"
+        draft.aircraft,GROUPS[group_index][0] if draft.sandbox==1 else KIND[int(draft.sandbox)-1],draft.physicsHz,draft.testSpeed*3.6,draft.testFuel]) if valid else "下沉速度过大，请降低至真空速的 97% 以内。"
 
-func _start()->void:
+func conditions()->Dictionary:
     var params:=draft.duplicate(true)
     params.fuel=params.testFuel*.01
     params.scenario=0
@@ -169,10 +240,14 @@ func _start()->void:
     params.assist=false
     params.wearMode=0
     params.reliability=0
-    params.weather=0
+    params.weather=draft.weather
+    params.weatherSeed=20
     params.seed=20
     for key in ["temperature","wind_east","wind_north","pressure_msl","pressure","testFuel","trialPreset"]:params.erase(key)
-    run_trial.emit(params)
+    return params
+
+func _start()->void:
+    run_trial.emit(conditions())
 
 func _plot()->void:
     var w:=preview.size.x

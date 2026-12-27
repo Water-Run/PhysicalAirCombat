@@ -19,6 +19,7 @@ const BASE_SYSTEM_PROMPT := """你是 PhysicalAirCombat（基于物理的原生�
 
 var kernel: Node
 var _read_only:=false
+var commands:RefCounted
 var running: bool = false
 var _cancelled: bool = false
 var _awaiting_approval: bool = false
@@ -27,7 +28,9 @@ var _pending_approval_id: String = ""
 
 func dsh_apply(k: Node, scope, _options: Dictionary = {}) -> void:
 	kernel = k
+	commands = _options.commands
 	k.provide(scope, "loop", self)
+	k.provide(scope, "console", commands)
 
 func is_running() -> bool:
 	return running
@@ -78,7 +81,7 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 	# Optional auto-screenshot attachment on turn entry
 	var blocks: Array[Dictionary] = []
 	if bool(cfg.auto_screenshot) and attached_images.is_empty() and sim_tools != null and bool(cfg.supports_vision):
-		var snap: Dictionary = await sim_tools._tool_capture_screenshot({"label": "auto_" + context_tag})
+		var snap: Dictionary = await commands.dispatch("capture_screenshot", {"label":"auto_"+context_tag},"dsh")
 		if bool(snap.get("ok", false)):
 			for att in snap.get("attachments", []):
 				if att is Dictionary:
@@ -235,19 +238,14 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 func _read_tool(tool_name:String)->bool:
 	return kernel.get_tool(tool_name).get("category","") in ["query","multimodal"]
 
-func _execute_tool(tool_name: String, tool_args: Dictionary, call_id: String, cfg: Dictionary, sim_tools) -> Dictionary:
+func _execute_tool(tool_name: String, tool_args: Dictionary, call_id: String, cfg: Dictionary, _sim_tools) -> Dictionary:
 	if not kernel.has_tool(tool_name):
 		return {"ok": false, "output": {"ok": false, "error": "未注册工具: " + tool_name}}
-	var entry: Dictionary = kernel.get_tool(tool_name)
-	if not _read_tool(tool_name) and (_read_only or (sim_tools!=null and sim_tools.has_method("reviewing") and sim_tools.reviewing())):
-		return {"ok":false,"output":{"ok":false,"error":"回放只允许查询"}}
-	var needs_approval := bool(entry.get("requires_approval", false))
-	var reason := "高风险操作需要人工确认"
-	if sim_tools != null and sim_tools.has_method("requires_approval_for"):
-		var check: Dictionary = sim_tools.requires_approval_for(tool_name, tool_args)
-		if bool(check.get("required", false)):
-			needs_approval = true
-			reason = str(check.get("reason", reason))
+	var prepared:Dictionary=commands.prepare(tool_name,tool_args)
+	if not prepared.ok:return prepared
+	if _read_only and not prepared.read_only:return {"ok":false,"error":"回放只允许查询"}
+	var needs_approval:bool=prepared.confirm
+	var reason:String=prepared.reason
 	if needs_approval and bool(cfg.get("confirm_dangerous", true)):
 		_awaiting_approval = true
 		_pending_approval_id = call_id
@@ -262,30 +260,7 @@ func _execute_tool(tool_name: String, tool_args: Dictionary, call_id: String, cf
 		if not approved:
 			return {"ok": false, "output": {"ok": false, "denied_by_user": true, "error": "用户已拒绝执行高风险操作: " + tool_name}}
 
-	var handler: Callable = entry.get("handler", Callable())
-	if not handler.is_valid():
-		return {"ok": false, "output": {"ok": false, "error": "工具处理器无效"}}
-
-	var hook_in: Dictionary = kernel.run_hooks("before_tool", {
-		"name": tool_name,
-		"arguments": tool_args,
-		"blocked": false,
-		"reason": ""
-	})
-	if bool(hook_in.get("blocked", false)):
-		return {"ok": false, "output": {"ok": false, "error": str(hook_in.get("reason", "被插件钩子拦截"))}}
-
-	if not _read_tool(tool_name) and sim_tools!=null and sim_tools.has_method("reviewing") and sim_tools.reviewing():
-		return {"ok":false,"output":{"ok":false,"error":"场景已切换到回放"}}
-	var call_args: Dictionary = hook_in.get("arguments", tool_args)
-	var raw_res: Variant
-	if bool(entry.get("async", false)):
-		raw_res = await handler.call(call_args)
-	else:
-		raw_res = handler.call(call_args)
-	var out: Dictionary = raw_res if raw_res is Dictionary else {"ok": true, "result": raw_res}
-	kernel.run_hooks("after_tool", {"name": tool_name, "arguments": tool_args, "result": out})
-	return out
+	return await commands.dispatch(tool_name,tool_args,"dsh",true,_read_only)
 
 func compact_current_session() -> Dictionary:
 	var sess = kernel.inject("session")

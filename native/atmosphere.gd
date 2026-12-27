@@ -84,17 +84,19 @@ static func webp_texture(root:String,name_:String) -> Texture2D:
     img.generate_mipmaps()
     return ImageTexture.create_from_image(img)
 
-func open(root:String,quality:int) -> bool:
+func open(root:String,quality:int,offshore:=false) -> bool:
     fidelity=quality
-    if not _load_volume(root):
+    if not offshore and not _load_volume(root):
         return false
     grid_image=Image.create_empty(256,256,false,Image.FORMAT_RGBA8)
     weather_map=ImageTexture.create_from_image(grid_image)
     surface=field(root,"roughness.rgba",512,Image.FORMAT_RGBA8)
     moon_albedo=webp_texture(root,"moon_albedo.webp")
     moon_normal=webp_texture(root,"moon_normal.webp")
-    var world:=WorldEnvironment.new()
     sky.shader=SKY
+    if offshore:
+        sky.set_shader_parameter("offshore",true)
+        sky.set_shader_parameter("sea_detail",surface)
     sky.set_shader_parameter("climate",weather_map)
     if moon_albedo!=null:
         sky.set_shader_parameter("moon_albedo",moon_albedo)
@@ -129,8 +131,10 @@ func open(root:String,quality:int) -> bool:
     environment.volumetric_fog_anisotropy=.568
     environment.volumetric_fog_temporal_reprojection_enabled=true
     environment.volumetric_fog_temporal_reprojection_amount=.817
-    world.environment=environment
-    add_child(world)
+    if not offshore:
+        var world:=WorldEnvironment.new()
+        world.environment=environment
+        add_child(world)
     sun.name="Sun"
     sun.shadow_enabled=true
     sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
@@ -144,6 +148,16 @@ func open(root:String,quality:int) -> bool:
     sun.light_angular_distance=.328 if fidelity>=2 else 0.
     sun.light_cull_mask=0xfffff & ~4
     add_child(sun)
+    if offshore:
+        sun.directional_shadow_mode=DirectionalLight3D.SHADOW_ORTHOGONAL
+        sun.shadow_normal_bias=.62
+        sun.shadow_bias=.014
+        environment.volumetric_fog_enabled=false
+        clouds_enabled=false
+        cloud.shader=CLOUDS
+        shell.hide()
+        add_child(shell)
+        return true
     var quad:=QuadMesh.new()
     quad.size=Vector2(2.,2.)
     quad.flip_faces=true

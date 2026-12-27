@@ -1,6 +1,6 @@
 # PhysicalAirCombat
 
-**基于物理的飞行战斗模拟器**　·　[Windows 试玩版说明](docs/2026.12.27.11.md)　·　[历次更新](docs/releases.md)　·　[飞行速查](docs/quick-flight.md)　·　[从源码构建](#从源码构建)
+**基于物理的飞行战斗模拟器**　·　[Windows 试玩版说明](docs/2026.12.27.12.md)　·　[历次更新](docs/releases.md)　·　[飞行速查](docs/quick-flight.md)　·　[飞行百科](docs/handbook.md)　·　[控制台与 MCP](docs/console.md)　·　[从源码构建](#从源码构建)
 
 ![米格-29A 在海峡沿岸编队飞行，机外视角显示操纵输入与舵面位置](docs/media/orbit.webp)
 
@@ -42,7 +42,7 @@ PhysicalAirCombat 使用 Godot 和 C++。FlightGear 源码中的 JSBSim 推进�
 
 ![回放的曲线、时间和物理步定位、事件跳转及固定机位](docs/media/instant-replay.webp)
 
-新架次按 360 Hz 推进。结构约束在平稳飞行时减少求解次数，接近碰撞时恢复细步。一次高速交会可能落在两个物理步之间。求解器用相对运动扫过仍然存在的表面，同时比较最早接触和近距事件。事件记录有步内分数，回放中的完整姿态由实际保存的物理步提供。旧版录制结果保持只读，重新输入同一组操纵可能得到不同轨迹。
+新架次固定按 720 Hz 推进，主运动、结构载荷与接触都逐步求解。一次高速交会可能落在两个物理步之间。求解器用相对运动扫过仍然存在的表面，同时比较最早接触和近距事件。事件记录有步内分数，回放中的完整姿态由实际保存的物理步提供。旧版录制结果保持只读，重新输入同一组操纵可能得到不同轨迹。
 
 ### 怎样判断一次近炸有没有伤到机体
 
@@ -150,7 +150,7 @@ PhysicalAirCombat 使用 Godot 和 C++。FlightGear 源码中的 JSBSim 推进�
 | 界面 | 参照 [IBM Carbon Design System](https://carbondesignsystem.com/) 设计布局、色阶和交互，使用 [Carbon 图标](native/icons/Carbon-LICENSE.txt)、[IBM Plex](native/fonts/OFL-IBM-Plex.txt) 及 [Noto Sans SC](native/fonts/OFL-NotoSC.txt)。控件在 Godot 中实现。 |
 | 几何与烘焙 | 用 [Three.js](https://threejs.org/) 构造几何，通过 [Embree](https://www.embree.org/) 的 embreex 绑定烘焙遮蔽和部件剖面，由 [meshoptimizer](https://github.com/zeux/meshoptimizer) 优化三角网格。 |
 | 结构与系统 | 本项目实现材料连接网络、翼段气动、接触耗能、碎片、水面作用和机载系统耦合。详细分工、近似与待验证的开源求解器见[物理世界设计](docs/physical-world.md)。 |
-| 智能体内核 | 内置参照 [DeepSeek Harness (`@deepseek-ai/dsh` / `@deepseek-ai/cordis`, MIT)](https://github.com/deepseek-ai/deepseek-harness) 设计的插件微内核与 JSONL v4 会话轨迹（`native/dsh/`），并提供可选外部桥接 `tools/dsh_bridge/server.mjs`。 |
+| 智能体内核 | 内置参照 [DeepSeek Harness (`@deepseek-ai/dsh` / `@deepseek-ai/cordis`, MIT)](https://github.com/deepseek-ai/deepseek-harness) 设计的插件微内核与 JSONL v4 会话轨迹（`native/dsh/`）。玩家、内置 DSH 与本机 MCP 共用[飞行控制台](docs/console.md)。 |
 
 依赖来源、固定版本及构建时改动见[第三方清单](third_party/README.md)。开发新物理功能先检查现有依赖和可复用的开源项目，使用相同工况对比精度、运行开销和平台覆盖。
 
@@ -170,7 +170,7 @@ ctest --test-dir build-sim --output-on-failure
 git clone https://github.com/godotengine/godot-cpp.git local/toolchains/godot-cpp
 git -C local/toolchains/godot-cpp checkout e83fd0904c13356ed1d4c3d09f8bb9132bdc6b77
 cmake -S . -B build-sim -DAIRCOMBAT_NATIVE=ON
-cmake --build build-sim --target aircombat_native aircombat_host --parallel
+cmake --build build-sim --target aircombat_native aircombat_host pac_mcp --parallel
 npm ci
 npm run check
 python -m pip install numpy embreex meshoptimizer

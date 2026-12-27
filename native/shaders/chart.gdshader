@@ -6,6 +6,8 @@ uniform vec2 extent;
 uniform int mode=0;
 uniform int weather_mode=0;
 uniform sampler2D clouds:filter_linear,repeat_disable;
+uniform sampler2D regional:filter_linear_mipmap,repeat_disable;
+uniform bool has_region=false;
 uniform sampler2D aerial:filter_linear_mipmap,repeat_disable;
 uniform sampler2D detail:filter_linear_mipmap,repeat_disable;
 uniform vec2 sector=vec2(119.,25.);
@@ -26,26 +28,30 @@ void fragment(){
     land+=vec3(.067,.078,.066)*contour*smoothstep(90.,470.,h);
     vec3 water=vec3(.017,.053,.098);
     vec3 result=mix(water,land,smoothstep(-4.,.04,h));
-    if(mode==1 && inset_bounds.z>0.){
+    if(mode==1){
+        // The regional map is north-up. It covers all 80 degree cells,
+        // independently of the terrain pages around the tracked aircraft.
         vec2 ll=uv*vec2(10.,8.)+vec2(115.,21.);
-        vec2 local=(ll-inset_bounds.xy)/inset_bounds.zw;
-        float border=max(abs(local.x-.5),abs(local.y-.5));
-        vec3 base=texture(inset_map,local).rgb;
-        // No-data pixels at the coast are black in the reflectance atlas.
-        float valid=smoothstep(.035,.19,max(base.r,max(base.g,base.b)));
-        float land_cover=smoothstep(-1.,.1,h);
-        result=mix(result,base*.83,valid*land_cover*(1.-smoothstep(.43,.5,border)));
-    }else if(mode==1 && has_image) {
-        vec2 ll=uv*vec2(10.,8.)+vec2(115.,21.);
-        vec2 local=(ll-sector)/3.;
-        local.y=1.-local.y;
-        float border=max(abs(local.x-.5),abs(local.y-.5));
-        vec3 photo=texture(aerial,local).rgb;
-        vec2 fz=(ll-vec2(119.17066667,25.91466667))*2.9296875;
-        fz.y=1.-fz.y;
-        float city=1.-smoothstep(.473,.497,max(abs(fz.x-.5),abs(fz.y-.5)));
-        photo=mix(photo,texture(detail,fz).rgb,city);
-        result=mix(result,photo,1.-smoothstep(.478,.5,border));
+        if(has_region)result=texture(regional,vec2(uv.x,1.-uv.y)).rgb;
+        float zoom=1.-smoothstep(.0012,.0035,length(fwidth(ll)));
+        if(inset_bounds.z>0. || has_image){
+            vec2 p=inset_bounds.z>0.?(ll-inset_bounds.xy)/inset_bounds.zw:(ll-sector)/3.;
+            if(inset_bounds.z<=0.)p.y=1.-p.y;
+            float fade=1.-smoothstep(.413,.499,max(abs(p.x-.5),abs(p.y-.5)));
+            vec3 tile=inset_bounds.z>0.?texture(inset_map,p).rgb:texture(aerial,p).rgb;
+            float brightness=max(tile.r,max(tile.g,tile.b));
+            // Missing or masked sea pixels retain the regional water layer.
+            // Also reject the flight renderer's empty ocean page fill.
+            float valid=smoothstep(.08,.193,brightness)*smoothstep(.0,.029,distance(tile,vec3(18.,65.,78.)/255.));
+            result=mix(result,tile,valid*fade*zoom);
+            if(has_image){
+                vec2 fz=(ll-vec2(119.17066667,25.91466667))*2.9296875;
+                fz.y=1.-fz.y;
+                float city=1.-smoothstep(.41,.497,max(abs(fz.x-.5),abs(fz.y-.5)));
+                vec3 high=texture(detail,fz).rgb;
+                result=mix(result,high,city*zoom*smoothstep(.08,.193,max(high.r,max(high.g,high.b))));
+            }
+        }
     }else if(mode==2) {
         vec3 tint=vec3(.034,.076,.104)+vec3(.053,.086,.092)*smoothstep(0.,400.,h);
         result=tint+.065*contour*smoothstep(5.,774.,h);

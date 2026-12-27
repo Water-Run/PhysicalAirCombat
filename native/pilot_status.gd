@@ -8,10 +8,12 @@ var seat:Dictionary={}
 var show_number:=false
 
 static func inactive(data:Dictionary)->bool:
-    return float(data.get("tolerance",1.))<=0. and not data.get("lost",false) and not data.get("ejected",false)
+    return float(data.get("tolerance",1.))<=0. and int(data.get("condition",0))==0 and not data.get("lost",false) and not data.get("ejected",false)
 
 static func amount(data:Dictionary)->float:
-    if inactive(data) or data.get("lost",false) or data.get("ejected",false):return 0.
+    if data.get("lost",false):return 1.
+    if inactive(data):return 0.
+    if data.has("authority"):return clampf(1.-float(data.authority),0.,1.)
     var drained:=clampf((1.-data.get("reserve",1.))/.988,0.,1.)
     var shade:=clampf(data.get("blackout",0.)/.88,0.,1.)
     var exhausted:bool=data.get("incapacitated",false)

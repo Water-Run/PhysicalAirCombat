@@ -163,6 +163,9 @@ struct EscapeFit {
     const char *label;
     double chair,pack,hood,rail_speed,sustain,stabilizer,canopy,lines;
     double burn_time,righting;
+    // Model sequencer settings, in seconds, metres and pascals.
+    double low_release=.36,fast_release=.61,reef_delay=.0,barostat_m=6100.,switch_pa=7100.;
+    int drogues=1;
 };
 EscapeFit fit_for(const Airframe&);
 
@@ -178,7 +181,8 @@ struct Escape {
     int presses=0,last_press=-500;
     double handle=0.,time=0.,chair_time=0.,line=0.,inflation=0.,stability=0.;
     double load=0.,peak=0.,touchdown=0.,opening_load=0.,injury=0.,burn=0.;
-    bool fitted=false,hood_lost=false,launched=false,separated=false,wet=false;
+    double drogue=0.,release_time=0.;
+    bool fitted=false,hood_lost=false,launched=false,separated=false,wet=false,stabilize=false;
     Vec initial_up{},axis{},right{},angles{};
     EscapeBody hood{},seat{},person{};
     Physiology crew{};

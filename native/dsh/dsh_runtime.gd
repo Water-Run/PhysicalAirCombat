@@ -10,6 +10,9 @@ const LLM = preload("res://dsh/dsh_llm.gd")
 const TOOLS = preload("res://dsh/dsh_tools.gd")
 const LOOP = preload("res://dsh/dsh_loop.gd")
 
+signal show_console
+var commands:=preload("res://console/commands.gd").new()
+var agent_link:=preload("res://console/local_agent.gd").new()
 signal config_changed(cfg: Dictionary)
 signal dsh_event(event_name: String, payload: Dictionary)
 
@@ -41,9 +44,12 @@ func boot(app: Node, is_qa: bool = false) -> void:
 	tools.name = "DshSimTools"
 	kernel.mount("pac.sim_tools", tools, {"app": app})
 
+	commands.setup(kernel,tools)
+	add_child(agent_link)
+	agent_link.setup(self)
 	loop = LOOP.new()
 	loop.name = "DshAgentLoop"
-	kernel.mount("dsh.agent_loop", loop, {})
+	kernel.mount("dsh.agent_loop", loop, {"commands":commands})
 
 	# Start with a clean lazy session (will persist on first user message)
 	session.session_id = ""
@@ -68,7 +74,7 @@ func test_connection(candidate_cfg: Dictionary = {}) -> Dictionary:
 	return res
 
 func status_badge(read_only:=false) -> String:
-	var mode_tag := "DSH桥接" if str(config.get("kernel_mode", "builtin")) == "external" else "DSH内核"
+	var mode_tag := "DSH"
 	var model_name := str(config.get("model", "未设模型"))
 	var vis := "视觉" if bool(config.get("supports_vision", false)) else "文本"
 	var tcount := kernel.tool_names().size() if kernel != null else 0

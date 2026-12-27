@@ -73,7 +73,7 @@ def bundle():
     print("Bundled",BUNDLE.stat().st_size,"bytes")
 
 
-def desktop(target):
+def desktop(target,mcp=None):
     root = ROOT/"out"/target
     root.mkdir(parents=True,exist_ok=True)
     for source,name in records():
@@ -86,6 +86,9 @@ def desktop(target):
     shutil.copy2(ROOT/"docs/quick-flight.md", root/"Flight.md")
     shutil.copy2(ROOT/"LICENSE",root/"LICENSE")
     (root/NOTES).write_text(release_notes(),encoding="utf8")
+    if mcp:
+        path=Path(mcp).resolve(strict=True)
+        shutil.copy2(path,root/("pac_mcp.exe" if target=="windows" else "pac_mcp"))
 
 
 def mac():
@@ -128,8 +131,9 @@ if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("platform",choices=["windows","linux","macos","android"])
     p.add_argument("--zip",action="store_true")
+    p.add_argument("--mcp",type=Path,help="desktop pac_mcp executable for this target")
     args=p.parse_args()
     if args.platform=="android":bundle()
     else:
-        if args.platform!="macos":desktop(args.platform)
+        if args.platform!="macos":desktop(args.platform,args.mcp)
         if args.zip:archive(args.platform)

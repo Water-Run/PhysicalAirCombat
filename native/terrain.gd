@@ -98,6 +98,11 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
     if provider==null or not provider.open(root):return {}
     var array:PackedFloat32Array=provider.overview()
     var result:={"atlas":provider,"coarse":Image.create_from_data(751,601,false,Image.FORMAT_RF,array.to_byte_array())}
+    var raster:=load_map(root+"/surface/strait.webp")
+    if raster!=null:
+        if low:raster.resize(2500,2000,Image.INTERPOLATE_BILINEAR)
+        raster.generate_mipmaps()
+        result["strait"]=raster
     var night_file:=root+"/city/night.atlas"
     if FileAccess.file_exists(night_file):
         var stream:=FileAccess.open(night_file,FileAccess.READ)
@@ -172,6 +177,9 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     var pages:=decoded if not decoded.is_empty() else prepare(root,geo.origin,low)
     if pages.is_empty():return false
     provider=pages.atlas
+    if pages.has("strait"):
+        preload("res://navmap.gd").install_satellite(pages.strait)
+        pages.erase("strait")
     coarse=ImageTexture.create_from_image(pages.coarse)
     city=ImageTexture.create_from_image(pages.fuzhou)
     district_texture=ImageTexture.create_from_image(pages.towns)
@@ -255,6 +263,27 @@ func _commit(data:Dictionary) -> void:
     ground_material.set_shader_parameter("district_count",regions.size())
     ground_material.set_shader_parameter("town_rows",float(maxi(1,ceili(float(regions.size())/4.))))
     ready_for_draw=true
+
+# Poll from the main thread while leaving the displayed patch intact.
+# An obsolete producer must finish before this atlas cache can be reused.
+func prepare_position(point:Array)->int:
+    var target:=GEO.new()
+    target.anchor_cell(point)
+    var key:=_key(target)
+    if worker!=null:
+        if worker.is_alive():return 0
+        var result:Dictionary=worker.wait_to_finish()
+        worker=null
+        if key==request_origin:
+            if result.is_empty():return -1
+            _commit(result)
+    if origin==key:return 1
+    request_origin=key
+    worker=Thread.new()
+    if worker.start(_pages.bind(key),Thread.PRIORITY_LOW)!=OK:
+        worker=null
+        return -1
+    return 0
 
 func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     if not ready_for_draw:

@@ -270,9 +270,9 @@ void impact(Terrain& t){
 }
 
 void physics_rates_and_sas(Terrain& t){
-    // Verify 30 / 120 / 360 Hz selectable physics rates maintain cruise stability
+    // Verify 30 / 120 / 360 / 720 Hz benchmark physics rates maintain cruise stability
     // and SAS (assist_level=2) produces zero coupled oscillation at high-q.
-    for(const int rate : {30, 120, 360}){
+    for(const int rate : {30, 120, 360, 720}){
         Mission m; m.aircraft="J-7G"; m.weather=Weather::clear;
         m.physics_hz=rate; m.assist=true; m.assist_level=2;
         World w("data/fdm",t,m);

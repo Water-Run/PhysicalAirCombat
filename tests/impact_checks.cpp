@@ -349,7 +349,7 @@ void midair(Terrain& atlas){
 void water(Terrain& atlas){
     // Same F-15C, sea and mass. Change entry vector, with the sustained
     // G effect off. Check work, crew and submerged contact independently.
-    for(const int rate:{120,360})for(const bool steep:{false,true}){
+    for(const int rate:{120,360,720})for(const bool steep:{false,true}){
         Mission m;m.aircraft="F-15C";m.loadout=3;m.weather=Weather::clear;
         m.physics_hz=rate;m.pilot_tolerance=0.;m.test.kind=TestConditions::Kind::flight;
         m.test.sea=true;m.test.height=steep?11.46:4.;m.test.speed=steep?115.7:67.;

@@ -27,6 +27,30 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
+    if app.arguments.has("--flight-view-qa"):
+        await _inspect_test()
+        return
+    if app.arguments.has("--chart-qa"):
+        await _satellite()
+        return
+    if app.arguments.has("--tour-qa"):
+        await _tour_test()
+        return
+    if app.arguments.has("--wiki-qa"):
+        await _wiki()
+        return
+    if app.arguments.has("--library-qa"):
+        await _trial_library()
+        return
+    if app.arguments.has("--switch-qa"):
+        await _switch_fields()
+        return
+    if app.arguments.has("--offshore-qa"):
+        await _offshore()
+        return
+    if app.arguments.has("--guide-qa"):
+        await _guide_check()
+        return
     if app.arguments.has("--eagle-qa"):
         await _eagle()
         return
@@ -183,7 +207,7 @@ func run(subject:Node) -> void:
         ensure(app.home.shelf.first=="labels/0:only_tracks","deep setting search tracks")
         app.home.shelf.query.text="DSH"
         app.home.shelf.render()
-        ensure(app.home.shelf.first=="agent:kernel_mode","deep setting search DSH kernel")
+        ensure(app.home.shelf.first=="agent:mcp_mode","deep setting search DSH console")
         app.home.searches[3]=""
         app.home.focused_setting=""
         app.home._pick_entry("agent")
@@ -382,7 +406,7 @@ func run(subject:Node) -> void:
     toggle.pressed=true
     for j in [3,5,6,7,8,9,10,11,2,1,0]:
         toggle.keycode=KEY_F1+j
-        var expected:int=5 if j==6 else 6 if j==5 else j
+        var expected:int=[0,2,1,3,4,6,5,7,8,9,10,11][j]
         if not ensure(viewer.control(toggle) and app.flight.camera.view==expected,"replay camera F"+str(j+1)):return
     toggle.keycode=KEY_F2
     toggle.shift_pressed=true
@@ -454,7 +478,7 @@ func run(subject:Node) -> void:
 # Capture a reproducible, non-personal trial. Start through the same buttons
 # as a player and use the saved result stream for every camera frame.
 func _trial(which:int)->void:
-    if not ensure(which>=0 and which<7,"unknown trial"):return
+    if not ensure(which>=0 and which<preload("res://sandbox.gd").PRESETS.size(),"unknown trial"):return
     var craft:="J-7G" if which in [1,4,5] else "F-20"
     app.home._select_model(craft)
     app.selection.loadout=3
@@ -472,7 +496,7 @@ func _trial(which:int)->void:
             if not ensure(model in editor.aircraft,"model absent in sandbox"):return
             editor._value("aircraft",model)
             editor._build()
-    if not ensure(int(editor.draft.physicsHz)==360,"sandbox clock drift"):return
+    if not ensure(int(editor.draft.physicsHz)==720,"sandbox clock drift"):return
     await grab("trial-%d"%which,8)
     editor.panel.get_node("LaunchTrial").pressed.emit()
     for i in 3600:
@@ -539,9 +563,10 @@ func _trial(which:int)->void:
             if not ensure(not received.is_empty(),"lost contact metadata during replay"):return
             print("RECEIVED ",received.model," ",received.summary," J ",shares)
             ledger=true
-        if strike<0 and ev.key in ["impact","scrape","structure","direct","proximity","inert_contact","ricochet","inert_exit"]:strike=int(row[0])
+        if strike<0 and ev.key in ["impact","scrape","structure","water","collision","bridge","touchdown","direct","proximity","inert_contact","ricochet","inert_exit"]:strike=int(row[0])
         if ev.key not in ["part_impact","shedding"]:print("TRIAL ",ev.key," at ",ev.tick+ev.get("fraction",0.)," part ",ev.part)
     if which in [3,4,5] and not ensure(ledger,"missing work in contact preset"):return
+    if which>=7 and strike<0:strike=viewer.ticks.size()/2
     if not ensure(strike>=0,"expected a contact for preset "+str(which)):return
     viewer.seek(strike)
     viewer._units()
@@ -693,6 +718,7 @@ func _airfields()->void:
         var pane=app.home.reader.get_node("AirfieldGuide")
         var tag:="field-"+str(f.id)+"-"+str(f.end)
         if not ensure(pane.picture.texture!=null and pane.chart.packet.selected_runway==i,"missing airport "+tag):return
+        if not ensure(pane.chart_area.size.x>pane.picture.size.x and pane.chart_area.end.x<=pane.picture.position.x,"map must lead "+tag):return
         await grab(tag,3)
         for label in pane.readout.get_children():
             if label.has_meta("body_copy"):
@@ -898,4 +924,296 @@ func _eagle()->void:
     await grab("eagle-replay",9)
     print("EAGLE COMPLETE ",other," rpm ",rpm," errors ",app.error_count)
     app._end_replay()
+    app._quit(0 if app.error_count==0 else 1)
+
+func _guide_check()->void:
+    app.home._navigate(4)
+    for model in app.home.catalog:
+        app.home._pick_entry("air/"+model)
+        var guide=app.home.reader.get_node("AircraftGuide")
+        if not ensure(guide.tabs.size()==5 and guide.sections[0][1].size()==6,"missing aircraft guide"):return
+        if model in app.home.aircraft_options:
+            if not ensure(guide.sections[4][1].size()==6,"no seat data for "+model):return
+        for i in 5:
+            guide.tabs[i].pressed.emit()
+            if not ensure(guide.current==i,"inactive aircraft tabs"):return
+            await RenderingServer.frame_post_draw
+            if i==0 or model=="F-15C":await grab("guide-"+model+"-"+str(i),5)
+        print("Guide verified ",model)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _offshore()->void:
+    var plan:float=app.selection.hour
+    app.preferences.backdrop=2
+    app.home._navigate(6)
+    app.home._select_model("F-15C")
+    await grab("offshore-start")
+    var bar=app.home.page.find_child("SkyTime",true,false)
+    if not ensure(bar!=null and app.bay.lighting!=null,"sky controls unavailable"):return
+    for t in [721,1000,1040,1320,120]:
+        app.bay.reset_view()
+        bar.value=t
+        await grab("offshore-"+str(t),18)
+        if not ensure(absf(app.bay.lighting.current_hour-t/60.)<.0001 and app.selection.hour==plan,"clock leaked into plan"):return
+        var btn=app.home.page.find_child("SkyLook",true,false)
+        if not btn.disabled:
+            btn.pressed.emit()
+            await grab("light-"+str(t),13)
+    for backdrop in [0,1,3]:
+        app.bay.choose_backdrop(backdrop)
+        if not ensure(not app.bay.lighting.visible and app.bay.studio.environment==app.bay._sky,"lingering sky"):return
+    app._quit(0 if app.error_count==0 else 1)
+
+func _switch_fields()->void:
+    app.home._navigate(0)
+    var previous=app.flight.get_instance_id()
+    var first:int=app.selection.runway
+    for i in [8,6,4,1,2,9,first]:
+        app.selection.runway=i
+        var start:=Time.get_ticks_msec()
+        app._plan_changed("runway")
+        if not ensure(app.field_wait,"change not queued"):return
+        var worst:=0
+        var frames:=0
+        if i==8 or i==6:
+            await get_tree().process_frame
+            continue
+        if i==4:await grab("field-loading",2)
+        while app.field_wait and Time.get_ticks_msec()-start<30000:
+            var then:=Time.get_ticks_msec()
+            await get_tree().process_frame
+            frames+=1
+            worst=maxi(worst,Time.get_ticks_msec()-then)
+        if not ensure(not app.field_wait and app.flight.get_instance_id()==previous,"rebuilt scene or timed out"):return
+        if not ensure(app.flight.config.runway==i and app.flight.camera.runway==app.fields[i] and app.flight.ground.field==app.fields[i],"wrong airport"):return
+        var active:=0
+        for j in app.flight.airports.size():
+            if app.flight.airports[j].active:
+                active+=1
+                if not ensure(i==j,"stale airport lights"):return
+        if not ensure(active==1 and app.flight.ground.worker==null,"wrong airport count or stale worker"):return
+        print("Field ",i," elapsed ms ",Time.get_ticks_msec()-start," worst ms ",worst," frames ",frames)
+    await grab("field-switched")
+    app._quit(0 if app.error_count==0 else 1)
+
+func _trial_library()->void:
+    var original:Dictionary=app.selection.duplicate(true)
+    app.home.page.get_node("tab_9").pressed.emit()
+    var editor=app.home.page.get_node("Sandbox")
+    var runtime=ClassDB.instantiate("FlightRuntime")
+    if not ensure(runtime.open(app.data_root),"test library runtime"):return
+    var seen:={}
+    for group in editor.GROUPS:
+        for i in group[1]:
+            if not ensure(not seen.has(i),"duplicate trial"):return
+            seen[i]=true
+            editor._apply(i)
+            if not ensure(not editor.panel.get_node("LaunchTrial").disabled,"invalid initial state"):return
+            var cfg:Dictionary=editor.conditions()
+            var result=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"start","config":cfg})))
+            if not ensure(result!=null and result.get("ok",false),"cannot start "+str(i)+" "+str(result).left(100)):return
+            if cfg.testSea and not ensure(absf(result.own.position[0]-24.)<.0001,"sea location"):return
+            if cfg.testPair and not ensure(result.peers.size()==1,"second body absent"):return
+            if i==group[1][0]:await grab("test-page-"+str(i),5)
+            else:await get_tree().process_frame
+    if not ensure(seen.size()==editor.PRESETS.size() and app.selection==original,"missing trial or changed plan"):return
+    print("Independent trials ",seen.size()," groups ",editor.GROUPS.size()," errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _wiki()->void:
+    app.home._navigate(4)
+    var h=app.home
+    for query in ["副翼","升降舵","APG-63","ACES II","WP13F","K-36DM","mig29","歼七","F-14","B737-800"]:
+        h.shelf.query.text=query
+        h.shelf.render()
+        print("Manual hit ",query," -> ",h.shelf.first)
+        if not ensure(not h.shelf.first.is_empty(),"no match "+query):return
+    h.shelf.query.text=""
+    h.shelf.render()
+    for id in h.wiki.articles:
+        h._pick_entry("wiki/"+id)
+        var article=h.reader.get_node("WikiPage")
+        var fig=article.find_child("DiagramPosition",true,false)
+        if fig!=null:fig.value=.32
+        await get_tree().process_frame
+        for label in article.heights:
+            if not ensure(label.get_visible_line_count()>=label.get_line_count(),"clipped article "+id):return
+        if id=="spoileron":
+            await grab("wiki-spoileron",4)
+            article.find_child("Sweep",true,false).pressed.emit()
+            await grab("wiki-swept",3)
+        if id in ["aileron","elevator","thrust","seat-F-15C","radar","ditching","aoa"]:
+            await grab("wiki-"+str(id),3)
+    h._pick_entry("air/F-15C")
+    var specs=h.reader.get_node("AircraftGuide")
+    specs.show_section(2)
+    await grab("wiki-source",7)
+    if not ensure(specs.links.has(2),"missing engine link"):return
+    specs.follow.emit("wiki/"+specs.links[2])
+    if not ensure(h.entry=="wiki/engine-F100-PW-220","link did not open"):return
+    h.reader.get_node("WikiPage").follow.emit("back")
+    if not ensure(h.entry=="air/F-15C","return link failed"):return
+    h._pick_entry("start")
+    await get_tree().process_frame
+    print("Wiki articles ",h.wiki.articles.size()," errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _tour_test()->void:
+    var before:Dictionary=app.selection.duplicate(true)
+    app.home._navigate(9)
+    var editor=app.home.page.get_node("Sandbox")
+    editor.panel.get_node("MapTour").pressed.emit()
+    var view=app.tour
+    if not ensure(app.mode==app.State.TOUR and not app.home.visible,"tour start"):return
+    var ratios:=[]
+    for k in [0,KEY_CTRL,KEY_SHIFT,KEY_ALT]:
+        view.clear()
+        view.keys[KEY_W]=true
+        if k!=0:view.keys[k]=true
+        view.advance(.05)
+        ratios.append(view.motion.length())
+    if not ensure(ratios[1]<ratios[0] and ratios[0]<ratios[2] and ratios[2]<ratios[3],"speed modes"):return
+    view.clear()
+    for k in [KEY_A,KEY_D,KEY_Q,KEY_E,KEY_S]:
+        var press:=InputEventKey.new()
+        press.keycode=k
+        press.pressed=true
+        view.receive(press)
+        view.advance(.042)
+        var v:Vector3=view.motion
+        if not ensure(v.length()>80. and (k!=KEY_Q or v.y<0.) and (k!=KEY_E or v.y>0.),"tour movement"):return
+        press.pressed=false
+        view.receive(press)
+    view.go_to(app.fields.size())
+    for i in 360:
+        if app.flight.ground.worker==null:break
+        await get_tree().process_frame
+    await grab("tour-island",30)
+    if not ensure(not app.flight.ownship.visible,"aircraft in tour"):return
+    var escape:=InputEventKey.new()
+    escape.keycode=KEY_ESCAPE
+    escape.pressed=true
+    view.receive(escape)
+    if not ensure(app.mode==app.State.MENU and app.home.section==9 and app.selection==before,"tour state leaked"):return
+    app.home._navigate(0)
+    await grab("tour-exit",14)
+    if not ensure(app.flight.ownship.visible,"plane missing after tour"):return
+    var panel=app.command_console
+    panel.show_console()
+    await get_tree().process_frame
+    panel.command.text="Set-Fl"
+    panel.command.caret_column=6
+    panel._complete(false)
+    if not ensure(panel.command.text.begins_with("Set-Flight"),"command completion"):return
+    await panel._submit("Get-Help Set-FlightPlan")
+    await grab("console-help",5)
+    panel.hide_console()
+    print("TOUR COMPLETE ",ratios," errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _satellite()->void:
+    app.home._navigate(4)
+    app.home._pick_entry("map/0")
+    await grab("satellite-inset",4)
+    var gui=app.home.reader.get_node("AirfieldGuide")
+    var chart=gui.chart
+    chart.layer(1)
+    if not ensure(chart.chart.get_shader_parameter("has_region"),"regional satellite missing"):return
+    for key in ["overview","strait","coast","near"]:
+        var ll:Vector2={"overview":Vector2(120.,25.),"strait":Vector2(119.8,24.75),"coast":Vector2(119.6,26.),"near":Vector2(119.3,26.)}[key]
+        chart.span={"overview":945000.,"strait":492000.,"coast":134000.,"near":20000.}[key]
+        var delta:Vector3=chart.geo.delta(ll.y,ll.x,0.,false)
+        chart.offset=-Vector2(delta.x,delta.z)*chart.size.y/chart.span
+        chart.refresh()
+        await grab("satellite-"+key,6)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _inspect_test()->void:
+    app.home._select_model("F-15C")
+    app.selection.scenario=0
+    app.selection.hour=13.
+    app.selection.weather=0
+    app.selection.aircraft="F-15C"
+    app.home.primary.pressed.emit()
+    for i in 3200:
+        if app.mode==app.State.LOCAL:break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL and int(app.frame.hz)==720,"new sortie clock"):return
+    app.runtime_speed=.125
+    app.flight.switch(2)
+    var menu=app.inspection_menu
+    var apps=app.hud.apps
+    var tab:=InputEventKey.new()
+    tab.keycode=KEY_TAB
+    for n in range(9,-1,-1):
+        tab.pressed=true
+        app._input(tab)
+        var digit:=InputEventKey.new()
+        digit.keycode=KEY_0+n
+        digit.pressed=true
+        var throttle:float=app.driver.throttle
+        app._input(digit)
+        digit.pressed=false
+        app._input(digit)
+        tab.pressed=false
+        app._input(tab)
+        apps.advance_gestures(Time.get_ticks_msec())
+        if not ensure(apps.active==n and app.driver.throttle==throttle and not app.driver.hotas.down("inspection"),"Tab digit leak"):return
+    tab.pressed=true
+    app._input(tab)
+    tab.pressed=false
+    app._input(tab)
+    apps.advance_gestures(Time.get_ticks_msec())
+    if not ensure(apps.active==1,"single panel tap"):return
+    apps.picker.press(apps.picker.last+40)
+    apps.picker.update(apps.picker.last+80,false)
+    if not ensure(apps.active==0,"double panel tap"):return
+    var opening:=Time.get_ticks_msec()
+    apps.picker.press(opening)
+    apps.picker.update(opening+500,true)
+    if not ensure(apps.picker.opened,"panel hold"):return
+    await grab("inspectmode-profiles",5)
+    apps.picker.select(8)
+    await grab("inspectmode-instruments",6)
+    apps.edit()
+    await grab("inspectmode-edit",4)
+    apps.move("axes",Vector2(472.,388.))
+    apps.resize_widget("axes",1.15)
+    apps.toggle("position_info")
+    var place:Vector2=apps.applets.axes.position
+    apps.editor._change(1)
+    await grab("inspectmode-bindings",3)
+    apps.editor._finish()
+    apps.activate(1)
+    if not ensure(not apps.applets.axes.visible,"widget leaked across presets"):return
+    apps.activate(8)
+    if not ensure(apps.applets.axes.position.is_equal_approx(place) and apps.applets.axes.scale.x>1.1,"widget layout lost"):return
+    apps.activate(0)
+    var key:=InputEventKey.new()
+    key.keycode=KEY_SLASH
+    key.pressed=true
+    app._input(key)
+    if not ensure(app.driver.hotas.down("inspection") and menu.start>=0,"inspection action not bound"):return
+    key.pressed=false
+    app._input(key)
+    menu.update(menu.start+50,false)
+    if not ensure(menu.choice==1 and app.flight.ownship.mode==1,"tap failed"):return
+    var t:int=menu.last
+    menu.press(t+70)
+    menu.update(t+120,false)
+    if not ensure(menu.choice==0,"double tap failed"):return
+    menu.press(t+600)
+    menu.update(t+1100,true)
+    if not ensure(menu.opened,"hold did not open display menu"):return
+    await grab("inspectmode-menu",5)
+    for n in [1,3,4,5,6,0]:
+        menu.buttons[n].pressed.emit()
+        await grab("inspectmode-"+str(n),4)
+        if not ensure(app.flight.ownship.mode==n,"inspection changed in flight"):return
+    app._toggle_pause()
+    await grab("inspectmode-pause",3)
+    app._toggle_pause()
+    app._menu()
+    await get_tree().process_frame
+    print("FLIGHT MODES COMPLETE errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

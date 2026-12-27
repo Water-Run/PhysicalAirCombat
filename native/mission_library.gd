@@ -16,7 +16,6 @@ const BRIEFS:=[
     "带着初始损伤返航，通过部件页查看剩余操纵能力。",
     "单机对单机。可以在起飞前调整天气、燃油和挂载。"]
 signal apply_plan(plan:Dictionary)
-signal sandbox
 signal notice(text:String)
 var source:Dictionary
 var filters:Dictionary
@@ -144,7 +143,6 @@ func _refresh()->void:
     _candidates()
     var width:=side-80.
     C.label(body,"任务库",40.,17.,width-201.,64.,35,C.INK,1)
-    C.button(body,"损伤沙盒",side-212.,24.,172.,49.,sandbox.emit,"primary","cube",18)
     var col:=(width-160.)*.5
     var models:String="未选择" if filters.models.is_empty() else "  /  ".join(filters.models)
     var all_models:=models

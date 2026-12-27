@@ -1,0 +1,31 @@
+# 飞行控制台与本机 MCP
+
+按反引号键打开控制台。Tab 补全命令、参数或可选值，Shift+Tab 反向选择。上、下方向键翻阅本次会话历史，Enter 执行，Esc 关闭，Ctrl+L 清屏。控制台打开时，Tab 留给补全。
+
+```text
+Get-Command
+Get-Help Set-FlightPlan
+Get-Aircraft -Aircraft F-15C
+Get-Runway -Query 厦门
+Find-Manual -Query "副翼"
+Set-FlightPlan -Runway ZSAM -Hour 16.5 -Weather 晴空
+Get-FlightTelemetry -IncludePeers true
+Get-DamageReport -OnlyDamaged -EventLimit 6
+Set-CameraView -Camera 2
+```
+
+语法采用动词和对象名，每次只接受一条模拟器命令。参数和命令名不区分大小写。可以输入带引号的文字、负数、布尔值与 JSON 数据。命令只调用本项目注册的操作，无法执行系统脚本、文件路径、管道或任意程序。内置 DSH 也通过这套命令接口工作。可继续配置模型服务与多模态输入。
+
+## 连接本机客户端
+
+1. 在「设置 → LLM 与智能体」把「本机 MCP 访问」设为「仅查询」或「查询与控制」。初始状态关闭。打开后，本机当前用户权限下的程序可经游戏会话访问相应数据。
+2. 在控制台点击「复制 MCP 配置」，得到适用于当前安装目录的客户端配置。桌面适配器为 `pac_mcp.exe` 或 `pac_mcp`，使用标准输入输出。配置只包含程序与会话文件路径。更换游戏目录后重新复制。
+3. 在客户端调用 `pac_execute`，参数 `{"input":"Get-Command"}` 可查看命令。调用 `pac_complete` 并传入 `{"input":"Set-FlightPlan -"}` 可查看可用参数。操作结果通过文本和结构化字段返回。遇到中断先查询实际状态，再决定是否重试。
+
+适配器实现 [MCP stdio](https://modelcontextprotocol.io/specification/2025-11-25/basic/transports) 与[工具调用](https://modelcontextprotocol.io/specification/2025-11-25/server/tools)，并支持 [2026-07-28 的发现与逐请求版本标记](https://modelcontextprotocol.io/specification/2026-07-28/basic/lifecycle)。客户端和适配器之间使用标准输入输出，游戏进程只监听回环地址，按会话重新生成访问令牌。关闭后停止监听。请勿分享会话文件。
+
+外部调用不开放截图、系统命令或模型密钥。查询模式禁止状态变更，回放期间也只允许查询。需要玩家确认的命令不会通过外部调用直接生效，可在游戏控制台核对并执行。单个模拟器配置文件同时开启多个游戏实例时，最后启用 MCP 的实例提供连接。
+
+## 本地验证
+
+构建 `pac_mcp` 后，运行 `python tests/test_console_mcp.py <Godot控制台程序> native <pac_mcp路径>`。测试只启动临时本机游戏命令服务，覆盖只读、控制、无效令牌、错误参数以及两代协议路径。另用 `python tools/test_dsh_agent.py` 运行模拟模型服务的多模态回归。

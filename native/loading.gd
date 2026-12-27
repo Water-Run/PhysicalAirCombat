@@ -33,7 +33,7 @@ func open(model:String,where_:String,phase:String,count:int,naming:=2)->void:
     poster=preload("res://aircombat.svg") if code=="brand" else ART.artwork(model)
     shade=ART.gradient(Color("060e1700"),Color("030813ff"))
     info=where_
-    title="海峡两岸" if model=="strait" else ART.NAMES.alias(model,naming)
+    title=ART.NAMES.STRAIT_TITLE if model=="strait" else ART.NAMES.alias(model,naming)
     status=phase
     stages=count
     mouse_filter=Control.MOUSE_FILTER_STOP

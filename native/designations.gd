@@ -1,6 +1,32 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends RefCounted
 ## A user-visible alias never replaces a persistent type ID.
+const STRAIT_TITLE:="台湾海峡"
+# Display the variant once. Keep stable IDs and aliases as search keys.
+const HANDBOOK_NAMES:={
+    "F-20":"Northrop F-20 Tigershark",
+    "MiG-29A":"Mikoyan MiG-29A Fulcrum-A",
+    "F-15C":"McDonnell Douglas F-15C Eagle",
+    "J-7G":"Chengdu J-7G",
+    "B737-800":"Boeing 737-800",
+    "F-5A":"Northrop F-5A Freedom Fighter",
+    "J-12":"Nanchang J-12 Revised Prototype",
+    "A340-313":"Airbus A340-313"
+}
+const HANDBOOK_ZH:={
+    "F-20":"诺斯罗普 F-20 “虎鲨”",
+    "MiG-29A":"米高扬 米格-29A “支点 A”",
+    "F-15C":"麦克唐纳-道格拉斯 F-15C “鹰”",
+    "J-7G":"成都飞机工业 歼-7G",
+    "B737-800":"波音 737-800",
+    "F-5A":"诺斯罗普 F-5A “自由战士”",
+    "J-12":"南昌飞机制造厂 歼-12 改进原型机",
+    "A340-313":"空中客车 A340-313"
+}
+static func full_name(id:String,fallback:="")->String:
+    if localized and locale.begins_with("zh") and id in HANDBOOK_ZH:return HANDBOOK_ZH[id]
+    return HANDBOOK_NAMES.get(id,fallback if not fallback.is_empty() else id)
+
 enum Scheme { OFF, ORIGIN, NATO, WARSAW, CHINA }
 const OPTIONS:=["无","跟随类别","北约","华约","中国"]
 const ORIGIN:={"F-20":Scheme.NATO,"F-5A":Scheme.NATO,"F-5E":Scheme.NATO,"F-15C":Scheme.NATO,

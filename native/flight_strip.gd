@@ -75,3 +75,7 @@ func _draw()->void:
     var x:=size.x-right+14.
     _ink("%02d:%02d:%02d"%[local/3600,(local/60)%60,local%60],x,27.,18,accent)
     if fine:_ink("N %.4f°   E %.4f°"%[position_[0],position_[1]],x,53.,14,ruler)
+
+func read(hud:Control)->void:
+    fields_mask=int(hud.settings.strip_fields)
+    assign(hud.state,hud.p,hud.camera.view,hud.mission.hour,int(hud.settings.get("units",0)))

@@ -33,6 +33,13 @@ var _last_values:=Vector3.ZERO
 var _config:Dictionary={}
 var _lights:Array[DirectionalLight3D]=[]
 var _sky:=Environment.new()
+var data_root:=""
+var studio:=WorldEnvironment.new()
+const AIR=preload("res://atmosphere.gd")
+var lighting:AIR
+var sky_hour:=-1.
+var sea_origin:=GEO.new()
+
 var _last_screen:=Vector2.ZERO
 var _draws:=0
 const BACKDROPS:=["机库","停机位","天空","蓝图"]
@@ -55,9 +62,44 @@ func choose_backdrop(index:int)->void:
         child.visible=backdrop<2 if child==platform else backdrop==0
     _lights[0].light_energy=2.06 if outside else 1.56
     _lights[2].light_energy=1.46 if backdrop>=2 else .39
+    if backdrop==2 and lighting==null and not data_root.is_empty():
+        lighting=AIR.new()
+        add_child(lighting)
+        if not lighting.open(data_root,1 if high_quality else 0,true):
+            lighting.queue_free()
+            lighting=null
+        sea_origin.set_origin([24.45,119.76,620.])
+    var offshore:=backdrop==2 and lighting!=null
+    studio.environment=lighting.environment if offshore else _sky
+    for key in _lights:key.visible=not offshore
+    if lighting!=null:lighting.visible=offshore
+    if offshore:set_sky_hour(sky_hour if sky_hour>=0. else float(_config.get("hour",16.5)))
     if awake:
         _position(0.)
         repaint()
+
+func set_sky_hour(value:float)->void:
+    sky_hour=fposmod(value,24.)
+    if lighting==null or backdrop!=2:return
+    lighting.setup({"weather":0,"hour":sky_hour,"day":_config.get("day",lighting.date)})
+    lighting.sync(sea_origin,0.)
+    # A photographic exposure for an observer adapted to the night sea.
+    var dark:=1.-lighting.day
+    lighting.environment.tonemap_exposure*=1.+2.24*dark
+    lighting.environment.ambient_light_sky_contribution=lerpf(.93,.55,dark)
+    lighting.environment.ambient_light_energy=lerpf(.94,1.14,dark)
+    lighting.sun.directional_shadow_max_distance=major*4.2
+    repaint()
+    _draws=12
+
+func look_at_light()->void:
+    if lighting==null or backdrop!=2 or view!=0:return
+    var source:=lighting.sun_direction if lighting.sun_direction.y>-.012 else lighting.moon_direction
+    if source.y<-.012:return
+    azimuth=atan2(-source.x,source.z)-.226
+    elevation=clampf(-asin(source.y)+.122,-1.514,1.514)
+    _position(0.)
+    repaint()
 
 func _ready()->void:
     own_world_3d=true
@@ -67,7 +109,6 @@ func _ready()->void:
     add_child(camera)
     camera.current=true
     camera.dynamic=false
-    var studio:=WorldEnvironment.new()
     var horizon:=ProceduralSkyMaterial.new()
     horizon.sky_top_color=Color("26344a")
     horizon.sky_horizon_color=Color("66798e")
@@ -244,10 +285,8 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
         camera.switch(0 if view==1 else 4 if view==2 else 2)
         camera.projection=Camera3D.PROJECTION_PERSPECTIVE
         _lights[0].directional_shadow_max_distance=3.38 if camera.inside() else major*4.2
-        azimuth=-1.062
-        elevation=.355 if mode!="stores" or backdrop<2 else -.31
-        zoom=1.
         rig.inside(camera.inside())
+        reset_view()
     _position(0.)
     rig.load_field(engine.skin_field(0))
     rig.pose(frame.own,float(frame.tick)/120.,frame.state)
@@ -256,9 +295,9 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
 
 func reset_view()->void:
     camera.recenter()
-    zoom=1.
-    azimuth=-1.062
-    elevation=.355 if mode!="stores" or backdrop<2 else -.31
+    zoom=clampf(1.83*size.y/maxf(1.,size.x),.82,1.045) if mode=="guide" else 1.
+    azimuth=-1.21 if mode=="guide" else -1.062
+    elevation=.29 if mode=="guide" else .078 if backdrop==2 else .355 if mode!="stores" or backdrop<2 else -.31
     _position(.0)
     repaint()
 

@@ -2,7 +2,7 @@
 extends Camera3D
 const GEO=preload("res://geo.gd")
 const NAMES:=["座舱","尾随","环视","飞越","仪表","电影","翼尖","地面长焦","伴飞","俯瞰","塔台","机腹"]
-const SHORTCUTS:=["F1","F2","F3","F4","F5","F7","F6","F8","F9","F10","F11","F12"]
+const SHORTCUTS:=["F1","F3","F2","F4","F5","F7","F6","F8","F9","F10","F11","F12"]
 var atlas:RefCounted
 var shot:=0
 var shot_clock:=0.
@@ -24,6 +24,12 @@ var fov_target:=64.
 var distance:=17.6
 var baseline_fov:=64.
 var current_focus:=-1
+var safe_distance:=9.15
+var fit_viewport:=Vector2.ZERO
+var fit_reference:=0.
+var fit_center:=Vector3.ZERO
+var fit_fov:=0.
+var fit_view:=-1
 var receiver_velocity:=Vector3.ZERO
 var station:Array=[]
 var seat_basis:=Basis.IDENTITY
@@ -73,6 +79,10 @@ func recenter() -> void:
         fov_target=53.
         return
     lens_zoom=1.
+    current_focus=-1
+    safe_distance=9.15
+    fit_reference=0.
+    fit_center=Vector3.ZERO
     station=[]
     head_offset=Vector3.ZERO
     force_sync=true
@@ -111,7 +121,7 @@ func pan(v:Vector2) -> void:
 
 func zoom(sign_:float) -> void:
     if accident or view in [1,2,8,9]:
-        var minimum:=2.6 if accident else 9.15
+        var minimum:=2.6 if accident else safe_distance
         var factor:=pow(1.164,sign_)
         var combined:=clampf(distance*lens_zoom*factor,.289,17640.)
         distance=clampf(combined,minimum,17640.)
@@ -231,6 +241,35 @@ func _frame(target:Vector3,up:Vector3)->void:
         if up.length_squared()<.1:up=Vector3.RIGHT if absf(dir.x)<.98 else Vector3.BACK
     basis=Basis.looking_at(dir,up)
 
+func _fit_subject(focus:Node3D,direction:Vector3,vertical:Vector3)->void:
+    # Project the actual aircraft points onto both sides of the frustum.
+    # Refit on a new subject or aspect ratio only, never fight hand zoom.
+    var window:=get_viewport().get_visible_rect().size
+    if focus.get("asset")==null or window.y<=0.:return
+    if current_focus==focus.get_instance_id() and fit_viewport==window and view==fit_view and is_equal_approx(fit_fov,fov_target):return
+    var points:PackedVector3Array=focus.framing_points
+    if points.is_empty():return
+    var factor:=distance*lens_zoom/fit_reference if fit_reference>0. else 1.
+    current_focus=focus.get_instance_id()
+    fit_viewport=window
+    fit_view=view
+    fit_fov=fov_target
+    fit_center=focus.framing_center
+    safe_distance=maxf(1.,float(focus.framing_radius)+.35)
+    var height:=tan(deg_to_rad(fov_target*.5))*.68
+    var width:=height*window.x/window.y
+    var up:=vertical
+    if absf(direction.dot(up))>.998:up=Vector3.FORWARD if absf(direction.z)<.99 else Vector3.RIGHT
+    var local:=Basis.looking_at(-direction,up).inverse()*focus.basis
+    var radius:=safe_distance
+    for point in points:
+        var p:=local*(point-fit_center)
+        radius=maxf(radius,p.z+maxf(absf(p.x)/width,absf(p.y)/height))
+    fit_reference=radius
+    var desired:=clampf(fit_reference*factor,.289,17640.)
+    distance=maxf(desired,safe_distance)
+    lens_zoom=desired/distance
+
 func _cinema(geo:GEO,focus:Node3D,state:Dictionary,velocity:Vector3,dt:float,sync:bool)->void:
     var course:Vector3=-focus.basis.z if velocity.length()<15. else velocity.normalized()
     var normal:=Vector3.UP if absf(course.y)<.98 else focus.basis.y
@@ -297,8 +336,11 @@ func _cinema(geo:GEO,focus:Node3D,state:Dictionary,velocity:Vector3,dt:float,syn
         up=focus.basis.y
     elif view==9:
         var h:=clampf(elevation,-1.569,-.27)
-        receiver=focus.position+(Basis(Vector3.UP,azimuth)*Basis(Vector3.RIGHT,h)).z*distance
+        var line:=(Basis(Vector3.UP,azimuth)*Basis(Vector3.RIGHT,h)).z
         up=Vector3.FORWARD
+        _fit_subject(focus,line,up)
+        target=focus.position+focus.basis*fit_center
+        receiver=target+line*distance
         wanted=fov_target*lens_zoom
     elif view==10 and not runway.is_empty():
         steady=true
@@ -330,7 +372,10 @@ func _cinema(geo:GEO,focus:Node3D,state:Dictionary,velocity:Vector3,dt:float,syn
             .86 if view==7 else 3.64,34. if view==7 else 49.)
     else:
         var direction_:=(Basis(Vector3.UP,azimuth)*Basis(Vector3.RIGHT,elevation)*Vector3(-1.,.072,.14)).normalized()
-        receiver=target+path_basis*direction_*distance*size_/15.6
+        var line:=path_basis*direction_
+        _fit_subject(focus,line,up)
+        if focus.get("asset")!=null:target=focus.position+focus.basis*fit_center
+        receiver=target+line*distance
     var floor_y:=_floor(geo,receiver,terrain)+.87
     receiver.y=maxf(receiver.y,floor_y)
     var receiver_local:=receiver-focus.position
@@ -386,7 +431,11 @@ func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:
         if sync:
             orbit_heading=-deg_to_rad(float(own.angles[2]))
         var orbit:=Basis(Vector3.UP,orbit_heading) if view==2 else transport(focus.basis,dt,sync)
-        var behind:=(orbit*rotation_).z*distance
+        var heading:=(orbit*rotation_).z
+        var vertical:Vector3=(orbit*rotation_).y if view==1 else Vector3.UP
+        _fit_subject(focus,heading,vertical)
+        if focus.get("asset")!=null:target=focus.position+focus.basis*fit_center
+        var behind:=heading*distance
         if sync:
             last_lag=behind
         else:
@@ -394,6 +443,5 @@ func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:
         var relative:=last_lag.normalized()*distance
         position=target+relative
         _clearance(geo,target,state.agl)
-        var vertical:Vector3=(orbit*rotation_).y if view==1 else Vector3.UP
-        _frame(target+Vector3.UP*(.76 if view==1 else 0.),vertical)
+        _frame(target,vertical)
         compose()

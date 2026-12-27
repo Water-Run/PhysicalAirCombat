@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Control
+## Free observer for the same floating origin, atmosphere and district stream.
+const C=preload("res://carbon.gd")
+const GEO=preload("res://geo.gd")
+const SPEEDS:=[95.,9.,680.,8500.]
+const SPEED_LABELS:=["巡游","慢速","快速","超高速"]
+signal closed
+var scene:Node3D
+var point:Array
+var yaw:=0.
+var pitch:=-.37
+var speed_mode:=0
+var motion:=Vector3.ZERO
+var clock:=0.
+var base_fov:=58.
+var keys:Dictionary={}
+var places:Array=[]
+var picker:OptionButton
+var status:Label
+var speed:Label
+var info:Control
+var help:Control
+var loading:Label
+var mouse_drag:=false
+var height:=0.
+
+func setup(flight:Node3D,runways:Array,index:int)->void:
+    name="MapTour"
+    scene=flight
+    mouse_filter=MOUSE_FILTER_IGNORE
+    var names:=[]
+    for f in runways:
+        places.append([f.lat,f.lon,f.alt+620.,f.heading])
+        names.append(f.name+"  "+str(f.end))
+    places.append_array([[24.4385,118.060,716.,13.],[26.057,119.31,1170.,130.],[23.47,120.96,5100.,345.],
+        [25.103,121.532,1600.,210.],[24.55,119.62,1400.,92.]])
+    names.append_array(["厦门 · 鼓浪屿","福州 · 闽江","台湾 · 玉山","台北 · 盆地","台湾海峡 · 海面"])
+    info=Control.new()
+    C.place(self,info,22.,22.,size.x-44.,54.)
+    C.divider(info,0.,0.,info.size.x,54.,Color("0e151de8"))
+    C.divider(info,0.,0.,4.,54.,C.BLUE)
+    C.label(info,"地图巡游",19.,0.,106.,54.,21,C.INK,1)
+    picker=C.field(info,names,index,134.,6.,254.,42.,go_to)
+    picker.name="TourSite"
+    status=C.label(info,"",409.,0.,info.size.x-723.,54.,16,C.INK,2)
+    speed=C.label(info,"",info.size.x-301.,0.,180.,54.,16,C.PALE,1)
+    C.button(info,"退出",info.size.x-109.,5.,103.,44.,closed.emit,"dark","close",16)
+    help=Control.new()
+    C.place(self,help,22.,size.y-68.,size.x-44.,46.)
+    C.divider(help,0.,0.,help.size.x,46.,Color("0e151de0"))
+    C.label(help,"WASD  平移       Q / E  降低 / 升高       鼠标拖动  转向       滚轮  变焦       Ctrl  慢       Shift  快       Alt  超快       H  隐藏       Esc  退出",17.,0.,help.size.x-32.,46.,15,C.INK)
+    loading=C.label(self,"载入地景…",26.,83.,390.,37.,16,C.PALE,1)
+    loading.hide()
+    scene.reset_camera()
+    scene.switch(2)
+    scene.camera.projection=Camera3D.PROJECTION_PERSPECTIVE
+    scene.camera.current=true
+    scene.camera.near=.25
+    scene.show()
+    scene.sound.reset()
+    for model in scene.aircraft.values():model.hide()
+    for item in [scene.fx,scene.burn_sites,scene.precipitation,scene.deck_sun,scene.deck_fill]:item.hide()
+    go_to(index)
+
+func go_to(i:int)->void:
+    picker.select(i)
+    var site:Array=places[i]
+    point=[float(site[0]),float(site[1]),float(site[2])]
+    yaw=deg_to_rad(site[3])
+    pitch=-.37
+    if i<scene.fields.size():
+        scene.select_field(i)
+        scene.config=scene.config.duplicate()
+        scene.config.runway=i
+    clear()
+    advance(0.)
+
+func clear()->void:
+    keys.clear()
+    mouse_drag=false
+    motion=Vector3.ZERO
+    speed_mode=0
+
+func receive(e:InputEvent)->bool:
+    if e is InputEventKey:
+        var key:int=e.physical_keycode if e.physical_keycode!=0 else e.keycode
+        if e.pressed and not e.echo and key==KEY_ESCAPE:
+            closed.emit()
+            return true
+        if e.pressed and not e.echo and key==KEY_H:
+            info.visible=not info.visible
+            help.visible=info.visible
+        if e.pressed:keys[key]=true
+        else:keys.erase(key)
+        return true
+    if e is InputEventMouseButton:
+        if e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+            mouse_drag=e.pressed and (not info.visible or not info.get_global_rect().has_point(e.position))
+        elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+            base_fov=clampf(base_fov+(4. if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -4.),15.,97.)
+            return true
+    if (e is InputEventMouseMotion and mouse_drag) or e is InputEventScreenDrag:
+        yaw=wrapf(yaw+e.relative.x*.0028,-PI,PI)
+        pitch=clampf(pitch-e.relative.y*.0028,-1.562,1.562)
+        return true
+    return false
+
+func advance(dt:float)->void:
+    var step:=clampf(dt,0.,.1)
+    speed_mode=3 if keys.has(KEY_ALT) else 1 if keys.has(KEY_CTRL) else 2 if keys.has(KEY_SHIFT) else 0
+    var fwd:=Vector3(sin(yaw),0.,-cos(yaw))
+    var axial:=float(keys.has(KEY_W))-float(keys.has(KEY_S))
+    var lateral:=float(keys.has(KEY_D))-float(keys.has(KEY_A))
+    var climb:=float(keys.has(KEY_E))-float(keys.has(KEY_Q))
+    var input:=fwd*axial+fwd.cross(Vector3.UP)*lateral+Vector3.UP*climb
+    motion=input.normalized()*float(SPEEDS[speed_mode])
+    var eye:GEO=scene.tracked
+    eye.set_origin(point)
+    var moved:=eye.geo(motion*step,false)
+    point[0]=clampf(moved[0],21.0001,28.9999)
+    point[1]=clampf(moved[1],115.0001,124.9999)
+    height=maxf(0.,scene.ground.provider.elevation(point[0],point[1]))
+    point[2]=clampf(moved[2],height+3.,24000.)
+    eye.set_origin(point)
+    scene.geo.anchor_cell(point)
+    clock+=step
+    var view:Camera3D=scene.camera
+    view.position=scene.geo.local(point)
+    view.basis=Basis.looking_at(fwd*cos(pitch)+Vector3.UP*sin(pitch))
+    view.fov=base_fov
+    scene.landscape(step,clock,clock)
+    loading.visible=info.visible and scene.ground.worker!=null
+    status.text="N %.5f°   E %.5f°    高度 %.0f m    离地 %.0f m    航向 %03d°"%[
+        point[0],point[1],point[2],point[2]-height,posmod(roundi(rad_to_deg(yaw)),360)]
+    speed.text="%s    %d m/s"%[SPEED_LABELS[speed_mode],SPEEDS[speed_mode]]
+
+func release()->void:
+    clear()
+    scene.camera.near=.029
+    for item in [scene.fx,scene.burn_sites,scene.precipitation]:item.show()
+    scene.hide()
+    scene.camera.current=false

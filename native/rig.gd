@@ -73,6 +73,9 @@ var active_field:=false
 var remote_cuts:Array=[]
 var mode:=0
 var last_lattice:=PackedFloat32Array()
+var framing_points:=PackedVector3Array()
+var framing_center:=Vector3.ZERO
+var framing_radius:=0.
 var surfaces: Dictionary = {}
 var emitters: Array[Dictionary]=[]
 var landing_beams:Array[SpotLight3D]=[]
@@ -115,6 +118,22 @@ func open(model: String, pilot := false) -> bool:
             if section in [0,1]:
                 hide_for_pit.append(node)
     _index(asset)
+    var bounds:Array=asset.get_meta("extent",[])
+    if bounds.size()==2:
+        var low:=vec(bounds[0])
+        var high:=vec(bounds[1])
+        framing_center=(high+low)*.5
+        framing_radius=(high-low).length()*.5
+        # The actual planform supplies the silhouette of the swept
+        # panels. An axis-aligned span box adds large empty corners.
+        for rib in rib_stations:
+            for sign_ in [-1.,1.]:
+                for edge in [1,2]:
+                    for height_ in [-.5,.5]:
+                        framing_points.append(Vector3(sign_*rib[0],rib[3]+height_*rib[4],rib[edge]))
+        if framing_points.is_empty():
+            for i in 8:framing_points.append(AABB(low,high-low).get_endpoint(i))
+        for point in framing_points:framing_radius=maxf(framing_radius,(point-framing_center).length())
     for member in internal:member.visible=false
     if pilot:
         flight_deck=PILOT_VIEW.new()
@@ -124,14 +143,17 @@ func open(model: String, pilot := false) -> bool:
         flight_deck.visible=false
     return true
 
-func _index(node: Node3D) -> void:
+func _index(node: Node3D,in_duct:=false) -> void:
     var label:=str(node.get_meta("label",""))
     var part:=int(node.get_meta("part",-1))
     var engine:=int(node.get_meta("engine",1 if part==8 else (2+part-16 if part>=16 and part<24 else 0)))
+    in_duct=in_duct or label in ["intake duct","front fan"]
     if node.has_meta("pylon"):parts[part]=node
     if node.get_meta("internals",false):internal.append(node)
     var side:=int(node.get_meta("side",-1 if part in [3,5,7,9,11,14,24,26,28] else 1))
     if node is MeshInstance3D:
+        # Navigation lamps have no path through the opaque intake walls.
+        if in_duct:node.layers=16
         if not surfaces.has(part):
             surfaces[part]=[]
         surfaces[part].append(node)
@@ -145,6 +167,9 @@ func _index(node: Node3D) -> void:
             while link!=asset:
                 rest=link.transform*rest
                 link=link.get_parent()
+            if not node.get_meta("inside_part",false) and not node.get_meta("spar",false) and part<24:
+                var bounds:AABB=node.get_aabb()
+                for i in 8:framing_points.append(rest*bounds.get_endpoint(i))
             coat.set_shader_parameter("reference",Projection(rest))
             var collar:Node3D=node.get_parent()
             if collar.get_meta("label","")=="variable nozzle":
@@ -197,7 +222,7 @@ func _index(node: Node3D) -> void:
         lamp.omni_attenuation=1.74
         lamp.light_energy=1.12 if label=="beacon" else .49
         lamp.position=Vector3(0.,.038,0.)
-        lamp.light_cull_mask=0xfffff & ~4
+        lamp.light_cull_mask=0xfffff & ~(4|16)
         lamp.distance_fade_enabled=true
         lamp.distance_fade_begin=85.
         lamp.distance_fade_length=47.
@@ -215,7 +240,7 @@ func _index(node: Node3D) -> void:
             "follow":node.get_meta("followsWing",false),"extension":float(node.get_meta("extension",0.))})
     for child in node.get_children():
         if child is Node3D:
-            _index(child)
+            _index(child,in_duct)
 
 func load_field(values:PackedFloat32Array)->void:
     var valid:=values.size()==64*64*4
@@ -253,10 +278,7 @@ func inspect(which:int)->void:
             if node.get_meta("spar",false):surface.set_shader_parameter("rails",field)
     for m in materials:m.set_shader_parameter("inspection",choice)
 
-func _jet(frame: Node3D,index: int) -> void:
-    if id=="B737-800":return
-    var r:=.579 if id=="F-15C" else .499 if mig else (.435 if id=="F-20" else .335 if id=="J-7G" else .282 if id=="F-5A" else .313)
-    var depth:=4.15 if id=="F-15C" else 3.81 if mig else 3.52 if id=="F-20" else 2.95 if id=="J-7G" else 2.55
+static func exhaust_volume(r:float,depth:float,variation:float)->MeshInstance3D:
     var plume:=MeshInstance3D.new()
     var hull:=BoxMesh.new()
     hull.size=Vector3(r*2.42,r*2.42,depth)
@@ -264,7 +286,7 @@ func _jet(frame: Node3D,index: int) -> void:
     surface.shader=PLUME
     surface.set_shader_parameter("radius",r)
     surface.set_shader_parameter("length_m",depth)
-    surface.set_shader_parameter("seed",index*1.748)
+    surface.set_shader_parameter("seed",variation)
     # Shift the volume front to the nozzle and collapse only its optical
     # density at idle. Ray marching is confined to the local exhaust box.
     var geometry:=hull.get_mesh_arrays()
@@ -277,6 +299,13 @@ func _jet(frame: Node3D,index: int) -> void:
     box.surface_set_material(0,surface)
     plume.mesh=box
     plume.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    return plume
+
+func _jet(frame: Node3D,index: int) -> void:
+    if id=="B737-800":return
+    var r:=.579 if id=="F-15C" else .499 if mig else (.435 if id=="F-20" else .335 if id=="J-7G" else .282 if id=="F-5A" else .313)
+    var depth:=4.15 if id=="F-15C" else 3.81 if mig else 3.52 if id=="F-20" else 2.95 if id=="J-7G" else 2.55
+    var plume:=exhaust_volume(r,depth,index*1.748)
     frame.basis=Basis.IDENTITY
     frame.add_child(plume)
     var glow:=OmniLight3D.new()
@@ -496,7 +525,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "oleo":
                 var shorten:=float(k[3]) if not k.is_empty() else (.36*lift if mig and part==13 else 0.)
                 node.position.y=-action.extension+clampf((p.compression[leg] if leg<3 else 0.)+shorten,0.,action.extension*.54)
-                node.rotation.y=-a[0]*.52*(1.-lift) if part==13 else float(k[2]) if not k.is_empty() else side*lift*PI*.5 if mig else 0.
+                node.rotation.y=-float(p.get("noseSteer",a[0]*.52*(1.-lift))) if part==13 else float(k[2]) if not k.is_empty() else side*lift*PI*.5 if mig else 0.
                 # The swivel is about the axle centre. Without this
                 # compensation the offset fork sweeps the tyre through
                 # the bay liner while the contact solver keeps it fixed.

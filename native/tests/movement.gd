@@ -58,6 +58,8 @@ func sample(packet:Dictionary,phase:="travel")->void:
             check(packet.own.gear>.99,"exposed lamp before downlock")
 
     motion.store_line(JSON.stringify({"matrices":transforms,"gear":packet.own.gear,"nz":packet.state.nz,"frame":frames,
+        "noseSteer":packet.own.get("noseSteer",null),"steer":packet.own.surfaces[0],
+        "wheel":packet.own.wheel,"compression":packet.own.compression,
         "legs":packet.own.legs,"phase":phase,"canopy":packet.own.canopy,"motors":packet.own.motors}))
 
 func shot(tag:String,eye:Vector3,aim:Vector3)->void:

@@ -23,11 +23,11 @@ func _initialize()->void:
 func _trial(packed:bool)->void:
     var tape:=TAPE.new()
     var config:={"aircraft":craft,"scenario":0,"runway":0,"weather":0,"assist":false,
-        "assistLevel":0,"physicsHz":360,"loadout":3,"fuel":.75,"hour":11.,"sandbox":1,
+        "assistLevel":0,"physicsHz":720,"loadout":3,"fuel":.75,"hour":11.,"sandbox":1,
         "testHeight":26.,"testSpeed":142.,"testSink":23.,"testBank":46.,"testPitch":-13.}
     if craft=="B737-800":config.merge({"testHeight":42.,"testSpeed":178.,"testSink":68.,"testBank":0.,"testPitch":-25.},true)
     var start:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"start","config":config})))
-    if not start.ok or not tape.begin(config,"bench",false,folder,"",360):ok=false;return
+    if not start.ok or not tape.begin(config,"bench",false,folder,"",int(start.hz)):ok=false;return
     var request:={"op":"frame","steps":1,"archive":true,"packedDebris":packed}
     var cmd:=JSON.stringify(request)
     var elapsed:=PackedFloat64Array()
