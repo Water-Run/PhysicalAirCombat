@@ -62,19 +62,28 @@ function gearWheel(parent:T.Object3D,p:Paints<any>,r:number,t:number){
 
 function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):Animate {
   const nose=index===0,side=nose?0:index===1?-1:1;
-  const absX=Math.abs(pos[0]);
   const leg=linkage.legs[index];
   const {radius:r,width:t}=leg.wheel;
   const pivot=leg.pivot as V;
   const swing=group(parent,"gear swing",pivot);
-  const cx=pos[0]-pivot[0],cz=pos[2]-pivot[2],l=height+pivot[1]-r;
+  // Parallel-link fork. The axle translates into the fuselage while
+  // the oleo folds into the thinner wing. All lengths are in metres.
+  const link=(leg.upright_link??[0,0,0]) as V;
+  const cx=pos[0]-pivot[0]-link[0],cz=pos[2]-pivot[2]-link[2],l=height+pivot[1]-r+link[1];
   const oleo=group(swing,"oleo",[cx,-l,cz]);
   oleo.userData.extension=l;
-  const wheelGrp=group(oleo,"wheel");
-  const fat=nose?.046:.064;
+  const carrier=nose?oleo:group(oleo,"upright fork");
+  const wheelGrp=group(carrier,"wheel",link);
+  const fat=nose?.046:.043;
+  if(!nose){
+    const elbow:V=[-side*.023,link[1],0];
+    rod(carrier,p.strut,[0,0,0],elbow,.033,.036,12);
+    rod(carrier,p.steel,elbow,link,.038,.038,14);
+    rod(swing,p.steel,[0,0,-.088],[0,0,.088],.052,.052,16);
+  }
   rod(swing,p.strut,[0,0,0],[0,-l*.72,cz*.6],fat*1.12,fat,14);
   rod(swing,p.darkMetal,[0,-l*.68,cz*.58],[0,-l*.78,cz*.64],fat*1.18);
-  rod(oleo,p.chrome,[0,0,0],[0,.42,0],fat*.72,fat*.72,14);
+  rod(oleo,p.chrome,[0,0,0],[0,nose?.42:.36,0],fat*.72,fat*.72,14);
   rod(oleo,p.strut,[0,.05,0],[0,.15,0],fat*1.1);
   // Drag brace
   rod(swing,p.steel,[0,-l*.48,cz*.4],[0,-.04,nose?cz-.36:0],.024,.024,8);
@@ -89,26 +98,28 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
     lamp.visible=false;
   }
   // Contoured bay doors matched to the exact fuselage & wing underside skin.
-  const doorW=nose?.362:.805;
-  const doorLen=nose?1.36:.91;
-  const dx=nose?-doorW*.5:side*(absX+.06);
-  const dz=nose?pos[2]-.486:pos[2];
+  const doorW=leg.door.width,doorLen=leg.door.length;
+  const [dx,,dz]=leg.door.hinge;
   const dy=j7SkinY(dx,dz);
   const door=group(parent,"hinged door",[dx,dy,dz]);
   const dSide=nose?1:-side;
   contourPanel(door,p.belly,p.strut,[dx,dy,dz],dx,dx+dSide*doorW,dz-doorLen*.5,dz+doorLen*.5,j7SkinY,.018,8,6);
+  let innerLeaf:T.Group|undefined;
   if(!nose){
     const ix=side*.057,iy=j7SkinY(ix,pos[2]);
-    const inner=group(parent,"inner leaf",[ix,iy,pos[2]]);
+    const inner=innerLeaf=group(parent,"inner leaf",[ix,iy,pos[2]]);
     contourPanel(inner,p.belly,p.strut,[ix,iy,pos[2]],ix,side*.596,pos[2]-.455,pos[2]+.455,j7SkinY,.018,10,6);
   }
   return s=>{
-    const lift=1-clamp((s.gear-.105)/.796);
-    const doorOpen=clamp(s.gear/.104);
+    const lift=1-T.MathUtils.smoothstep(s.gear,.105,.901);
+    const doorOpen=T.MathUtils.smoothstep(s.gear,0,.104);
     swing.visible=true;
     swing.rotation.x=lift*T.MathUtils.degToRad(leg.retract.pitch_deg);
     swing.rotation.z=lift*T.MathUtils.degToRad(leg.retract.roll_deg);
-    door.rotation.z=(nose?-1:side)*1.46*doorOpen;
+    if(!nose)carrier.rotation.z=-swing.rotation.z;
+    door.rotation.z=T.MathUtils.degToRad(leg.door.angle_deg)*doorOpen;
+    if(innerLeaf)innerLeaf.rotation.z=-side*T.MathUtils.degToRad(leg.leaves![0].angle_deg)*
+      doorOpen*T.MathUtils.smoothstep(1-s.gear,0,.143);
     oleo.position.y=-l+clamp(s.compression[index],0,l*.5);
     oleo.rotation.y=nose?-s.steer*.52*(1-lift):0;
     wheelGrp.rotation.x=-s.wheel[index];
@@ -148,8 +159,8 @@ export class Chengdu {
     const midSkin=loft(center,p.body,ribs.slice(21,45),52,arc,[0,0,0],limits);
     const aftSkin=loft(aft,p.body,ribs.slice(44),52,arc,[0,0,0],limits);
     // Lower-only wheel wells — keep upper cheeks and fuselage flanks intact.
-    openWell(noseSkin,[[-.18,-.72,-4.70],[.18,-.38,-3.38]],true);
-    noseWell(this.parts[13],p,false,[[-.18,-.58,-4.70],[.18,.09,-3.38]],-.495);
+    openWell(noseSkin,[[-.18,-.72,-4.70],[.18,-.38,-3.305]],true);
+    noseWell(this.parts[13],p,false,[[-.18,-.58,-4.70],[.18,.09,-3.305]],-.495);
     for(const side of [-1,1])openWell(midSkin,handed(side,[.06,-.72,.26],[1.40,-.22,1.16]),true);
     for(const z of [-6.35,-4.85,-2.85,-.60,1.80,3.95,5.35]){
       hoop(z<-2.85?fore:z>2.5?aft:center,p.steel,toStation(z),.0045);
@@ -306,7 +317,7 @@ export class Chengdu {
           foil(g,mat,slice,side,{front:f0,rear:f1,pivot:at,uvScale:4.165});
         };
         const skin=foil(carrier,mat,slice,side,{front:.142,rear:hinge-.002,uvScale:4.165});
-        if(j===0)openWell(skin,handed(side,[.58,-.52,.26],[1.40,-.22,1.16]),true);
+        if(j===0)openWell(skin,handed(side,[.58,-.52,.26],[1.46,-.22,1.16]),true);
         panel("leading edge",0,.139,.140);
         panel(j?"aileron":"flap",hinge+.002,1.,hinge);
       }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include <aircombat/flex.hpp>
+#include <aircombat/structure.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -31,7 +31,29 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
       frequency_(a.id=="MiG-29A"?5.9:a.id=="F-20"?7.5:a.id=="F-5E"?8.3:
                  std::clamp(69.5/a.span_m,.81,10.4)),
       sweep_(std::clamp((a.plan.ribs[a.plan.count-1].leading-a.plan.ribs[0].leading)/
-               (a.span_m*.5),.01,1.21)) {}
+               (a.span_m*.5),.01,1.21)) {
+    // Single-cell closed box. Integrate GJ (d mode/dx)^2 on the same
+    // material stations as the lifting surface. Stock fraction, box
+    // dimensions and Poisson ratio are estimates, not manufacturer data.
+    const auto alloy=section_material(a,RootL);
+    const double shear=alloy.young/(2.*(1.+.33));
+    const double inner=a.plan.ribs[0].span;
+    const double length=a.plan.ribs[a.plan.count-1].span-inner;
+    constexpr int n=24;
+    const double dx=length/n;
+    double wall_area=0.;
+    for(int j=0;j<n;++j){
+        const double u=(j+.5)/n;
+        const auto rib=a.plan.at(inner+u*length);
+        const double width=.48*rib.chord(),height=.79*rib.depth;
+        const double box=width*height,perimeter=2.*(width+height);
+        wall_area+=dx*perimeter;
+        const double derivative=2.*u/length;
+        torsional_stiffness_+=shear*4.*box*box/perimeter*derivative*derivative*dx;
+    }
+    const double thickness=.32*wing_mass_/(alloy.density*wall_area);
+    torsional_stiffness_*=thickness;
+}
 
 void ElasticAirframe::step(const FlightState& s,const Actuators& a,
                            std::array<double,2> integrity,double gust_shear_mps) {
@@ -61,7 +83,8 @@ void ElasticAirframe::step(const FlightState& s,const Actuators& a,
         const double damping=.073+.116*std::min(1.,q/32000.);
         const double second=(.08*lift-.153*storeLoad)*.39/(bending_*stiffness);
         const double torque=-sweep_*target/span_*.91
-           + sign*a.roll*q/1600000. + .008*a.flaps*q/21000.;
+           + a.aero.twist_torque_nm[i]/(torsional_stiffness_*stiffness)
+           + .008*a.flaps*q/21000.;
         sample.bend_m=spar.primary.advance(target,hz,damping);
         sample.second_m=spar.secondary.advance(std::clamp(second,-.003*span_,.003*span_),hz*3.34,.106);
         sample.twist_rad=spar.torsion.advance(std::clamp(torque,-.057,.057),hz*2.41,.137);

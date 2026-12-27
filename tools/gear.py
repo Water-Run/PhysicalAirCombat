@@ -79,7 +79,7 @@ def radians(degrees):
 
 
 def leg(source, name, data, height):
-    fields(source, data, name, ("wheel", "pivot", "axle", "retract", "door", "leaves"))
+    fields(source, data, name, ("wheel", "pivot", "axle", "retract", "door", "leaves", "upright_link"))
     w = data.get("wheel")
     fields(source, w, f"{name}.wheel",
            ("radius", "width", "count", "spacing", "axles", "axle_spacing"))
@@ -100,7 +100,9 @@ def leg(source, name, data, height):
     if abs(axle[1] + height - radius) > 1.e-3:
         fail(source, f"{name}.axle y={axle[1]} must equal -contact_m[0] + radius "
                      f"= {radius - height:.4f}")
-    extension = pivot[1] - axle[1]
+    # A parallel-link fork holds its axle upright as the strut folds.
+    link = vector(source, data.get("upright_link", [0,0,0]), f"{name}.upright_link")
+    extension = pivot[1] - axle[1] + link[1]
     if extension <= 0:
         fail(source, f"{name}.axle must sit below the pivot")
     r = data.get("retract")
@@ -143,13 +145,13 @@ def leg(source, name, data, height):
                        "angle_deg": angle})
     record = {"wheel": {"radius": radius, "width": width, "count": count,
                         "spacing": spacing, "axles": axles, "axle_spacing": axle_spacing},
-              "pivot": pivot, "axle": axle,
+              "pivot": pivot, "axle": axle, "upright_link":link,
               "retract": {"pitch_deg": pitch, "roll_deg": roll, "roll_sine_deg": roll_sine,
                           "swivel_deg": swivel, "shorten_m": shorten},
               "door": door, "leaves": leaves}
     row = pivot + [radians(pitch), radians(roll), radians(roll_sine), radians(swivel),
                    shorten, radians(door["angle_deg"] if door else 0.),
-                   radians(leaves[0]["angle_deg"] if leaves else 0.), radius]
+                   radians(leaves[0]["angle_deg"] if leaves else 0.), radius] + link
     return record, row
 
 
@@ -162,7 +164,7 @@ def mirrored(record, flip):
 
     r, door = record["retract"], record["door"]
     return {"wheel": record["wheel"], "pivot": point(record["pivot"]),
-            "axle": point(record["axle"]),
+            "axle": point(record["axle"]), "upright_link":point(record["upright_link"]),
             "retract": {**r, "roll_deg": r["roll_deg"] * s,
                         "roll_sine_deg": r["roll_sine_deg"] * s,
                         "swivel_deg": r["swivel_deg"] * s},
@@ -216,6 +218,7 @@ def generate(source):
            "struct GearLegData {",
            "    Vec pivot;",
            "    double pitch,roll,roll_sine,swivel,shorten,door,leaves,radius;",
+           "    Vec upright_link{};",
            "};",
            "struct GearSetData {",
            "    std::string_view id;",
@@ -229,7 +232,8 @@ def generate(source):
             out.append(f"    // {name}")
             out.append(f'    {{"{name}", {len(rows)}, {{')
             for row in rows:
-                out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:]) + "},")
+                extra = ", {" + fmt(row[-3:]) + "}" if any(row[-3:]) else ""
+                out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:-3]) + extra + "},")
             out.append("    }},")
         out.append("};")
         out += ["inline const GearLegData* gear_leg(std::string_view id,int i) noexcept {",

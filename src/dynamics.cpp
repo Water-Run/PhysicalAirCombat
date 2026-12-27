@@ -278,7 +278,7 @@ struct Dynamics::Impl {
         exec.SetPropertyValue("ac/lift-scale", a.aero.lift);
         exec.SetPropertyValue("ac/tail-eff", a.aero.tail);
         exec.SetPropertyValue("ac/fin-eff", a.aero.fin);
-        exec.SetPropertyValue("ac/roll-eff", a.aero.roll);
+        exec.SetPropertyValue("ac/roll-eff", a.aero.sectional ? 0. : a.aero.roll);
         exec.SetPropertyValue("ac/damage-drag", a.aero.drag);
         exec.SetPropertyValue("ac/roll-bias", a.aero.roll_bias);
         exec.SetPropertyValue("ac/yaw-bias", a.aero.yaw_bias);

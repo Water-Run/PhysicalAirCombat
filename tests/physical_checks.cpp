@@ -63,6 +63,45 @@ void tanks() {
     for(int i=0;i<600;i++)s.update(f,cmd,leak);
     check(!s.state().powered && !s.state().generator && s.state().bus_volts==0.,"unpowered circuit");
 }
+void low_fuel_and_pressure(){
+    // With the same fuel mass, longitudinal acceleration on the order
+    // of a tenth g must not uncover all the MiG feed pickups at once.
+    const auto start=mig();
+    auto f=steady();
+    f.fuel_kg=139.63;f.tanks_kg={38.47,38.46,62.70};
+    f.nz=.82;f.acceleration.z=-1.4;
+    const auto command=Systems::initial(start);
+    Systems feed(start);
+    for(int k=0;k<12*120;++k){
+        const auto& control=feed.update(f,command);
+        check(!control.engines[0].cutoff && !control.engines[1].cutoff,"positive-g feed loss");
+        f.tanks_kg[2]-=.4*fixed_dt;f.fuel_kg-=.4*fixed_dt;
+    }
+    check(feed.state().tanks[2].wet>.1,"feed compartment not wetted");
+    auto discharge=[&](int hz,double demand,bool left){
+        set_physics_hz(hz);
+        Systems system(start);
+        auto dead=steady();
+        dead.engines[0].n2=left?68.:0.;dead.engines[1].n2=0.;
+        double out=0.,stock=-1.;
+        for(int k=0;k<hz*260;++k){
+            system.actuator_flow(demand);
+            system.update(dead,command);
+            const auto& s=system.state();
+            if(k==0)stock=s.reserve_l[0];
+            else out+=(s.outlet_l_s[0]-s.pump_l_s[0])*fixed_dt;
+            check(std::abs(s.reserve_l[0]+out-stock)<1.e-6,"hydraulic volume imbalance");
+            check(std::abs(s.hydraulic[0]-s.hydraulic[1])<1.e-6,"common gearbox disagreement");
+            if(s.hydraulic[0]<.055)return (k+1)*fixed_dt;
+        }
+        return 260.;
+    };
+    double still=discharge(120,0.,false),motion=discharge(120,.18,false),fine=discharge(360,.18,false);
+    check(still>motion && motion>1. && std::abs(fine-motion)<.05,"actuator draw or timestep mismatch");
+    check(discharge(30,.18,true)==260.,"one live drive lost both hydraulic circuits");
+    set_physics_hz(120);
+    std::cout<<"pressure drawdown, low demand "<<still<<" s, moving "<<motion<<" / "<<fine<<" s\n";
+}
 void joints(){
     const auto& spec=airframe("MiG-29A");
     auto position=[&](int i,double k){
@@ -222,6 +261,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{escape_tests();tanks();joints();components();volume_cut();torn_wing();rudder_cycles();}
+    try{escape_tests();tanks();low_fuel_and_pressure();joints();components();volume_cut();torn_wing();rudder_cycles();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

@@ -70,6 +70,7 @@ struct SystemsState {
     Actuators controls{};
     std::array<Powerplant,max_engines> engines{};
     std::array<double,2> hydraulic{};
+    std::array<double,2> reserve_l{}, pump_l_s{}, outlet_l_s{};
     double bus_volts = 0;
     double charge = 1;
     double trim = 0;
@@ -86,6 +87,7 @@ public:
     explicit Systems(const Start& start);
     const Actuators& update(const FlightState& s, const Commands& in, const DamageEffects& damage = {});
     const SystemsState& state() const noexcept { return state_; }
+    void actuator_flow(double litres_per_s) { actuator_flow_=litres_per_s; }
     static Commands initial(const Start& start);
     void retire(){state_=SystemsState{};state_.charge=0.;state_.controls.gear=0.;}
     void clamp_tank(int tank,double kg){
@@ -106,6 +108,10 @@ private:
     double pitch_integral_ = 0;
     double rudder_compensation_ = 0;
     double roll_hold_ = 0;
+    bool pedal_coupling_=false;
+    double actuator_flow_=-1.,last_gear_=0.,last_brake_=0.;
+    std::array<double,3> last_axes_{};
+    void hydraulics(const FlightState&,const DamageEffects&,std::array<double,2> rpm);
 };
 
 } // namespace aircombat

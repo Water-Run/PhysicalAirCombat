@@ -26,6 +26,16 @@
         "roll_sine_deg": 0,
         "swivel_deg": 0,
         "shorten_m": 0
+      },
+      "door": {
+        "hinge": [
+          -0.181,
+          -0.55,
+          -4.003
+        ],
+        "width": 0.362,
+        "length": 1.406,
+        "angle_deg": -86
       }
     },
     {
@@ -38,7 +48,7 @@
         "axle_spacing": 0
       },
       "pivot": [
-        -1.3,
+        -1.268,
         -0.31,
         0.7126
       ],
@@ -49,11 +59,39 @@
       ],
       "retract": {
         "pitch_deg": 0,
-        "roll_deg": 103,
+        "roll_deg": 90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
         "shorten_m": 0
-      }
+      },
+      "upright_link": [
+        -0.12,
+        0.155,
+        0
+      ],
+      "door": {
+        "hinge": [
+          -1.465,
+          -0.409,
+          0.7126
+        ],
+        "width": 0.875,
+        "length": 0.91,
+        "angle_deg": -94
+      },
+      "leaves": [
+        {
+          "label": "inner leaf",
+          "hinge": [
+            -0.057,
+            -0.62,
+            0.7126
+          ],
+          "width": 0.539,
+          "length": 0.91,
+          "angle_deg": 87
+        }
+      ]
     },
     {
       "wheel": {
@@ -65,7 +103,7 @@
         "axle_spacing": 0
       },
       "pivot": [
-        1.3,
+        1.268,
         -0.31,
         0.7126
       ],
@@ -76,11 +114,39 @@
       ],
       "retract": {
         "pitch_deg": 0,
-        "roll_deg": -103,
+        "roll_deg": -90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
         "shorten_m": 0
-      }
+      },
+      "upright_link": [
+        0.12,
+        0.155,
+        0
+      ],
+      "door": {
+        "hinge": [
+          1.465,
+          -0.409,
+          0.7126
+        ],
+        "width": 0.875,
+        "length": 0.91,
+        "angle_deg": 94
+      },
+      "leaves": [
+        {
+          "label": "inner leaf",
+          "hinge": [
+            0.057,
+            -0.62,
+            0.7126
+          ],
+          "width": 0.539,
+          "length": 0.91,
+          "angle_deg": 87
+        }
+      ]
     }
   ]
 }

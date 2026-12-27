@@ -134,7 +134,7 @@ InputFrame parse_input(const json& frame,const AircraftSlot& a) {
 
 json escape_results(const AircraftSlot& a) {
     const auto& seat=a.escape;
-    json state{{"available",seat.fitted},{"presses",seat.presses},{"phase",int(seat.phase)},
+    json state{{"available",seat.fitted},{"presses",seat.presses},{"lastPress",seat.last_press},{"phase",int(seat.phase)},
         {"handle",rounded(seat.handle)},{"hoodAway",seat.hood_lost},{"launched",seat.launched},{"released",seat.separated}};
     if(seat.hood_lost){
         state["hood"]=location(seat.hood.point);
@@ -301,8 +301,12 @@ json instruments(const AircraftSlot& a) {
         {"airData",d.air_data},{"gyroSpeed",rounded(d.gyro_speed)},{"acceleration",rounded(d.acceleration)},
         {"targetSpeed",rounded(a.initial.tas_mps)},{"targetHeight",rounded(task.waypoint.alt)},
         {"approach",a.task.waypoint_index<0},
+        {"reserveL",s.reserve_l},{"pumpLps",s.pump_l_s},{"outletLps",s.outlet_l_s},
         {"volts",rounded(s.bus_volts,10.)},{"pressure",{rounded(s.hydraulic[0]),rounded(s.hydraulic[1])}},
         {"roll",rounded(f.roll_deg)},{"pitch",rounded(f.pitch_deg)},{"heading",rounded(f.heading_deg)},
+        {"pDegS",rounded(f.p_rad_s/radians)},{"qDegS",rounded(f.q_rad_s/radians)},{"rDegS",rounded(f.r_rad_s/radians)},
+        {"sectionLoads",{rounded(a.elastic.state().wing[0].root_moment_nm,1.),
+                         rounded(a.elastic.state().wing[1].root_moment_nm,1.)}},
         {"qbar",rounded(f.qbar_pa,10.)},{"cas",rounded(f.cas_mps)},{"tas",rounded(f.tas_mps)},{"altitude",rounded(f.altitude_m)},
         {"agl",rounded(f.agl_m)},{"mach",rounded(f.mach)},{"alpha",rounded(f.alpha_deg)},
         {"beta",rounded(f.beta_deg)},{"climb",rounded(f.climb_mps)},{"nz",rounded(f.nz)},

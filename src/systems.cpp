@@ -54,6 +54,9 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     state_.controls.flaps = in.flaps;
     state_.controls.pitch = start.elevator_bias;
     state_.controls.brake = in.parking ? 1 : 0;
+    last_gear_=state_.controls.gear;
+    last_brake_=state_.controls.brake;
+    last_axes_[1]=state_.controls.pitch;
     state_.controls.left_store_kg = in.stores_kg[0];
     state_.controls.right_store_kg = in.stores_kg[1];
     if (start.hot && start.fuel > 0) {
@@ -126,8 +129,16 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         // uncover a port during a coordinated positive-g roll.
         tank.apparent+=(local-tank.apparent)*(-std::expm1(-fixed_dt*(i==2?3.3:4.6)));
         const bool dual=spec_.id=="MiG-29A" && i==2;
-        const double threshold=level_at(tank.apparent,half,pickup);
-        const double other=dual?level_at(tank.apparent,half,-pickup):1.;
+        // In the MiG, the two pickups are in the feed compartment, not
+        // at mid-length in a single unbaffled tank running fore to aft.
+        // Model the smaller effective longitudinal free surface, with
+        // check valves retaining the charged feed volume (included in kg).
+        Vec compartment=half;
+        if(dual)compartment.z*=.42;
+        Vec port=pickup;
+        if(dual)port.z*=.42;
+        const double threshold=level_at(tank.apparent,compartment,port);
+        const double other=dual?level_at(tank.apparent,compartment,-port):1.;
         // The two boosts at opposite ends of the MiG feed compartment
         // drive a common manifold. A pressurised accumulator in the aft
         // tank bridges a loss of head. The collector is part of, and
@@ -284,14 +295,22 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         // Feed forward the dihedral, rudder and yaw-rate terms of the
         // generated rolling moment. The controller moves the ailerons,
         // so hydraulic or structural failure still limits compensation.
-        const double commanded=unit(std::abs(rudder)*8.)*unit((.41-std::abs(x))/.32);
+        // Retain the coupling through pedal release while sideslip and yaw
+        // rate decay. The blend returns to zero as the pilot commands roll.
+        if(std::abs(rudder)>.01)pedal_coupling_=true;
+        else if(std::abs(x)>.41 || (std::abs(f.beta_deg)<.35 && std::abs(f.r_rad_s)<.01))pedal_coupling_=false;
+        const double commanded=pedal_coupling_?unit(std::abs(rudder)*8.+std::abs(f.beta_deg)*.35+
+                                    std::abs(f.r_rad_s)*2.)*unit((.41-std::abs(x))/.32):0.;
         const double adverse=.075*f.beta_deg*rad-.012*a.yaw
                             -.135*spec_.span_m*.5*f.r_rad_s/std::max(45.,f.tas_mps);
         const double roll_power=spec_.roll_power;
         const double ff=std::clamp(adverse/roll_power,-.268,.268);
         rudder_compensation_=approach(rudder_compensation_,commanded*ff,.83);
         if(commanded>.1 && actuation>.52 && dmg.aero.roll>.76) {
-            roll_hold_=std::clamp(roll_hold_-f.p_rad_s*.57*fixed_dt,-.053,.053);
+            const double tilt=std::clamp(f.pitch_deg,-65.,65.)*rad;
+            const double bank_rate=f.p_rad_s+std::tan(tilt)*
+                (f.q_rad_s*std::sin(f.roll_deg*rad)+f.r_rad_s*std::cos(f.roll_deg*rad));
+            roll_hold_=std::clamp(roll_hold_-commanded*bank_rate*1.06*fixed_dt,-.214,.214);
         } else roll_hold_=approach(roll_hold_,0.,.088);
         roll = x*arm - (.115*damp_q)*f.p_rad_s+rudder_compensation_+roll_hold_;
     } else {
@@ -299,7 +318,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         // stick/gyro must not introduce a spurious nose-down transient.
         if(airborne)pitch+=pitch_integral_;
         else pitch_integral_ = approach(pitch_integral_,0,.28);
-        rudder_compensation_=roll_hold_=0.;
+        rudder_compensation_=roll_hold_=0.;pedal_coupling_=false;
         if (in.assist && f.wow) {
             // Dampen rapid rotation while the main gear still carries weight.
             pitch -= .78*f.q_rad_s;
@@ -336,6 +355,57 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     a.leak_kg_s = dmg.leak_kg_s;
 }
 
+// Gas accumulator + line compliance. Pressure is normalized to the pump
+// regulator setting. Volume is litres; flows are litres per second. The
+// installed volumes, leakage and servo displacements are simulator fits.
+void Systems::hydraulics(const FlightState&,const DamageEffects& damage,std::array<double,2> rpm){
+    const bool common=spec_.id=="MiG-29A";
+    const double lower=std::min(rpm[0],rpm[1]);
+    if(common)rpm.fill(std::max(rpm[0],rpm[1]));
+    if(spec_.engine_count==1)rpm[1]=rpm[0];
+    const bool backup=common && lower>=85. && state_.hydraulic[0]<10./21. &&
+        state_.hydraulic[1]<10./21. && state_.feed[0]>.5 && state_.feed[1]>.5;
+    auto& ctrl=state_.controls;
+    const double scale=std::clamp(std::sqrt(spec_.area_m2/38.),.45,3.8);
+    const double gear=std::abs(ctrl.gear-last_gear_)/fixed_dt;
+    const double brakes=std::max(0.,ctrl.brake-last_brake_)/fixed_dt;
+    last_gear_=ctrl.gear;last_brake_=ctrl.brake;
+    std::array<double,3> axes{ctrl.roll,ctrl.pitch,ctrl.yaw};
+    double stroke=0.;
+    for(int i=0;i<3;++i)stroke+=std::abs(axes[i]-last_axes_[i])/fixed_dt;
+    last_axes_=axes;
+    const double flight_flow=actuator_flow_>=0.?actuator_flow_:.089*stroke;
+    actuator_flow_=-1.;
+    // For the MiG use an 8 MPa nitrogen precharge and a nominal 21 MPa
+    // regulator within the 19..22 MPa band (GAF T.O. 1F-MIG29-1, hydraulic power supply).
+    constexpr double exponent=1.3;
+    const double precharge=common?8./21.:.36;
+    const double shell=1.45*scale,line=.046*scale;
+    const double max_stock=line+shell*(1.-std::pow(precharge,1./exponent));
+    for(int i=0;i<2;++i){
+        const double health=unit(damage.hydro_health[i]);
+        double& pressure=state_.hydraulic[i];
+        const double before=pressure<precharge?line*pressure/precharge:
+            line+shell*(1.-std::pow(precharge/pressure,1./exponent));
+        const double cycle=common?(i==0?1.:0.):.5;
+        const double work=scale*(.5*flight_flow+cycle*(1.9*gear+.065*brakes));
+        // A stalled accessory drive supplies nothing. A windmilling rotor
+        // can still turn the pump, with poor low-speed volumetric efficiency.
+        const double speed=std::clamp(rpm[i]/60.,0.,1.32);
+        const double volume=1.08*scale*speed*unit((rpm[i]-6.)/19.)*health;
+        const double emergency=(backup && i==1)?.12*scale:0.;
+        const double leak=scale*(.0048*pressure+1.65*(1.-health)*std::sqrt(pressure));
+        const double outlet=work+leak;
+        const double pump=std::min(volume+emergency,outlet+(max_stock-before)/fixed_dt);
+        const double after=std::clamp(before+fixed_dt*(pump-outlet),0.,max_stock);
+        pressure=after<line?precharge*after/line:
+            precharge*std::pow(shell/(shell+line-after),exponent);
+        state_.reserve_l[i]=after;
+        state_.pump_l_s[i]=pump;
+        state_.outlet_l_s[i]=pump+(before-after)/fixed_dt;
+    }
+}
+
 const Actuators& Systems::update(const FlightState& f, const Commands& in, const DamageEffects& damage) {
     state_.generator = false;
     double amps=0.;
@@ -348,21 +418,10 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
             const double available=148.*unit((e.n2-40.)/16.)*damage.generator_health[i%2];
             amps+=available;state_.generator_load[i%2]+=available;
         }
-        pumps[i%2]=std::max(pumps[i%2],unit((e.n2-12.)/34.));
+        pumps[i%2]=std::max(pumps[i%2],e.n2);
         if (state_.controls.engines[i].starter && in.run[i]) starter=i;
     }
-    if(spec_.engine_count==1) pumps[1]=pumps[0];
-    for (int i=0; i<2; ++i) {
-        const double drive = pumps[i];
-        const auto& controls=state_.controls;
-        const double demand=std::abs(controls.roll)+std::abs(controls.pitch)+std::abs(controls.yaw);
-        const double cycle=std::abs(controls.gear-double(in.gear_down));
-        const double flow=.017*demand+.061*std::min(1.,8.*cycle)+.025*std::abs(controls.brake-(in.parking?1.:in.brake));
-        const double target = unit(drive*unit(damage.hydro_health[i])-flow);
-        double& pressure = state_.hydraulic[i];
-        const double rate = target>pressure ? .52 : (.16 + (1.-damage.hydro_health[i])*.91);
-        pressure = approach(pressure,target,rate);
-    }
+    hydraulics(f,damage,pumps);
     const bool starting = starter>=0;
     // Equivalent DC loads. The generator carries excess load first. A
     // partially severed feeder raises the voltage drop across the trunk.

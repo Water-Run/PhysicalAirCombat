@@ -328,6 +328,16 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
         sweep=move(sweep,target,.111);
     }
     structure.aerodynamics(before,systems.state(),elastic.state(),a,gust.shear,sweep);
+    // Displaced oil follows hinge travel. Holding a displaced stick
+    // against a stationary servo consumes leakage only.
+    double litres=0.;
+    for(int side=0;side<2;++side){
+        const auto& w=structure.wing_state(side);
+        litres+=.079*std::abs(w.aileron.rate)+.124*std::abs(w.elevator.rate)+
+            .069*std::abs(w.rudder.rate)*(spec.twin_fin?1.:.5)+
+            .127*std::abs(w.flap.rate)+.046*std::abs(w.slat.rate);
+    }
+    systems.actuator_flow(litres);
     if(escape.hood_lost)a.aero.drag+=.019;
     update_gear(a);
     a.gust_north=gust.north;a.gust_east=gust.east;a.gust_up=gust.up;

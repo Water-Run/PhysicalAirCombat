@@ -10,11 +10,12 @@ namespace aircombat {
 struct GearPose {
     double pitch,roll,swivel,shortening,door,leaves,exposed;
     Vec pivot;
+    Vec upright_link{};
     Vec point(Vec p,double compression=0.)const{
-        Vec a=p-pivot;
+        Vec a=p-pivot-upright_link;
         a.y+=shortening+compression;
         const double y=a.y*std::cos(roll)+a.x*std::sin(roll);
-        return pivot+Vec{a.x*std::cos(roll)-a.y*std::sin(roll),
+        return pivot+upright_link+Vec{a.x*std::cos(roll)-a.y*std::sin(roll),
                          y*std::cos(pitch)-a.z*std::sin(pitch),
                          a.z*std::cos(pitch)+y*std::sin(pitch)};
     }
@@ -38,7 +39,7 @@ inline GearPose gear_pose(const Airframe& spec,int i,double travel){
         const double leaves=doors*ramp((1.-travel)/.143);
         return {leg->pitch*folded,leg->roll*folded+leg->roll_sine*std::sin(folded*std::numbers::pi),
                 leg->swivel*ramp((folded-.08)/.74),leg->shorten*ramp((folded-.055)/.82),
-                leg->door*doors,leg->leaves*leaves,std::cos(folded*std::numbers::pi*.5),leg->pivot};
+                leg->door*doors,leg->leaves*leaves,std::cos(folded*std::numbers::pi*.5),leg->pivot,leg->upright_link};
     }
     // Auxiliary legs exist only in the table; without data they stay stowed.
     if(i>2)return {};

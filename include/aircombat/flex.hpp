@@ -35,6 +35,7 @@ private:
     Mode stabilizer_{};
     ElasticState state_{};
     double span_,area_,wing_mass_,bending_,frequency_,sweep_;
+    double torsional_stiffness_=0.; // N m/rad, generalized tip twist
 };
 
 } // namespace aircombat

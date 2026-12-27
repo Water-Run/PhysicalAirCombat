@@ -228,7 +228,7 @@ func _index(node: Node3D) -> void:
     if label=="plume":
         _jet(node,engine)
         return
-    if label in ["gear swing","hinged door","oleo","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
+    if label in ["gear swing","hinged door","oleo","upright fork","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
             "aileron","stabilator","rudder","airbrake","dorsal brake","intake ramp","louvre",
             "lamp","beacon","store","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose"] or node.get_meta("followsWing",false):
@@ -499,6 +499,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     var offset:=side*.406*.68*.64
                     node.position.x=base.origin.x+offset*(1.-cos(node.rotation.y))
                     node.position.z=base.origin.z+offset*sin(node.rotation.y)
+            "upright fork":
+                # The axle carrier counter-rotates about the oleo's end pin.
+                node.rotation.z=-float(k[1]) if not k.is_empty() else side*lift*PI*.5
             "wheel": node.rotation.x=-(p.wheel[leg] if leg<3 else 0.)
             "canopy hinge":
                 node.visible=not escape.get("hoodAway",false)

@@ -107,6 +107,9 @@ struct AeroCondition {
     // dynamic pressure and the aircraft's reference lengths and area.
     double lift_delta=0,roll_delta=0,side_delta=0;
     double roll_damping=1,pitch_damping=1,induced_scale=1;
+    // The strip solution already contains the ailerons' rolling moment.
+    bool sectional=false;
+    std::array<double,2> twist_torque_nm{};
 };
 
 struct Actuators {

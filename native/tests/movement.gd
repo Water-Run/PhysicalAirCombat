@@ -86,6 +86,10 @@ func _capture_orbit(prefix:String,dist:float,aim:=Vector3.ZERO)->void:
 
 func _details(prefix:String)->void:
     if model=="J-7G":
+        for sign_ in [-1.,1.]:
+            var station:=Vector3(sign_*.97,-.29,.71)
+            await shot(prefix+"-root"+str(int(sign_)),station+Vector3(sign_*1.82,1.48,.44),station)
+            await shot(prefix+"-bay"+str(int(sign_)),station+Vector3(sign_*.66,-2.8,-.5),station)
         await shot(prefix+"-socket",Vector3(.01,.12,7.33),Vector3(0.,.087,5.32))
     if model=="B737-800":
         await shot(prefix+"-nose",Vector3(-10.,.22,-15.32),Vector3(0.,.22,-15.32))

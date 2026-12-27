@@ -87,3 +87,11 @@ AIM-9 系列历史见[美国空军系列资料](https://www.af.mil/About-Us/Fact
 - `Structure::burst` 把模拟器效果分给环向与球面样本。每份只结算第一次相交，漏过的部分不回填。保留能量、扇区和步内时刻。当前不含实物流固耦合和逐根杆件动力学。原先强制优先直击、要求至少掉一整段的旧测试已改为检查局部实际做功、存续材料和对侧支撑。
 - `AircraftSlot::advance_free_body` 将地面耗散作用于各自接触斑。分离件保留独立损伤格，`Debris::erode` 根据局部接触功累积损伤，检查六邻接并转移质量。回归检查接触位置、线动量和低能擦碰。分离小块的惯量仍近似为长方体，薄壳、接触细分与旋转能量还需校准。
 - 回放工具 `native/tests/recheck.gd -- <报告名> <本地 .acr 文件...>` 逐步重算输入并保存运动、断裂和事件的首次变化。更改积分模型会改变航迹。复算不能替代同一接触前快照上的受控测试。
+
+### 机翼、供油与液压联动
+
+外翼舵面从铰线、局部弦长及存续面积计算气动铰矩，作动器输出受液压和机构行程约束。各翼段相对气流含滚转速度，局部极线与舵偏共同改变压力。把增量力矩交给 JSBSim 时移除相同来源的整翼副翼项和滚转阻尼项。沿用的尾身阻尼份额、翼盒厚度、后缘作用点及薄翼效率修正均为估计。翼盒扭转刚度按[薄壁闭口截面扭转理论](https://ocw.mit.edu/courses/2-082-ship-structural-analysis-design-13-122-spring-2003/ad91f0302bba1ce047679b774982f599_notes_14_twist_closed.pdf)积分，扭角回写气动与外形。滚转阻尼参考 [NACA 飞行试验](https://ntrs.nasa.gov/citations/19930091645)。[F-5E/F 公开手册](https://usaf-sig.org/index.php/references/downloads/4-technical-orders/38-type-specific/52-f-5-tiger-ii-northrop?download=111%3At-o-1f-5e-1-flight-manual-for-the-f-5e-f#page=83)记有收轮弹簧限位。F-5A 和 F-20 暂沿用这一族的估计行程，尚缺对应构型的实测操纵曲线。[NASA 收录的 F-20 控制系统说明](https://ntrs.nasa.gov/api/citations/19840014515/downloads/19840014515.pdf#page=17)可用于区分机械通路和数字增稳。
+
+用 `python tools/roll_trials.py <aircombat_host 动态库> --out roll.jsonl --full` 运行 72 组。记录本体系三轴角速度、法向过载、左右翼根弯矩、迎角、侧滑和完整度。固定键盘左滚输入 2.5 秒后回中，比较速度、挂载、辅助及步率。试验用于排查参数敏感性和数值稳定性，不作为型号飞行包线。
+
+[德军米格-29 飞行手册](https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-1.pdf)第 1 节描述了供油舱、双泵、燃油蓄压器、共用传动箱与独立液压回路。[DCS MiG-29A 手册](https://www.digitalcombatsimulator.com/upload/iblock/aa2/ulzl67k42kj99ushy9m29hlvmtk0y2tg/DCS%20MiG-29A%20Early%20Access%20Manual%20EN.pdf)可核对压力表分区。模拟器在三个等效油箱中对供油舱单独估算有效自由液面，集油量包含在当前油量内。液压按泵供给、作动筒排量、漏耗与氮气膨胀逐步结算。该机型取 8 MPa 预充与 19 至 22 MPa 标称工作区间，容积、压降及流量为拟合。没有用固定倒计时触发失控。回归在同一初始压力下比较静置、持续耗流、单发带泵和 120/360 Hz 容积守恒。

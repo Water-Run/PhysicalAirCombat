@@ -543,7 +543,11 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
         const double transverse=std::hypot(local.x,local.z);
         const double demand=std::hypot(local.y/(local.y>=0.?limit:.44*limit),transverse/limit);
         part.load_factor=demand;
-        fatigue_load_[i]=std::max(0.,demand-1.)*(i==Keel?.36:engine(i)?.53:i==Tail?.77:.3);
+        // Uniaxial load-factor limits do not apply to a spinning fin or
+        // to the long axis of a wing. Resolve those stresses at the
+        // actual links. Concentrated installed equipment has separate
+        // mount allowables along its three installation axes.
+        fatigue_load_[i]=engine(i)?std::max(0.,demand-1.)*.53:0.;
     }
     for(int i=0;i<2;++i) {
         const double normal=flex.wing[i].load_n;

@@ -2,6 +2,7 @@
 #include <aircombat/structure.hpp>
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 #include <stdexcept>
 
 namespace aircombat {
@@ -174,7 +175,13 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double lift_fraction=std::clamp(.91-.71*plan.ribs[0].span/width,.673,.875);
     const double flap_stop=plan.flap_angle*radians;
     const double elevator_stop=.406;
-    const double aileron_stop=.391;
+    // The F-5E spring stop follows the gear linkage. The same family
+    // geometry for the F-5A and F-20 is an estimate. A normalized keyboard
+    // command supplies the ordinary stick force, without a stop override.
+    const bool spring_stop=spec_.id=="F-5E" || spec_.id=="F-5A" || spec_.id=="F-20";
+    const double linkage=spring_stop?.5*(1.+saturate(a.gear)):1.;
+    const double aileron_up=linkage*(spring_stop?35.*radians:.391);
+    const double aileron_down=linkage*(spring_stop?25.*radians:.391);
     const double rudder_stop=.417;
     const bool slats=spec_.id!="F-15C" && spec_.id!="F-5E";
     const double leading=slats?std::max(a.flaps,smooth(275.,1300.,q)*smooth(spec_.critical_aoa_deg*.35,
@@ -192,7 +199,17 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     aero.yaw_bias=system_yaw;
     aero.pitch_damping=.243+.757*aero.tail;
     double left_flap=0.,right_flap=0.,effective_pitch=0.,effective_yaw=0.,roll=0.,weight=0.;
-    double live_roll=0.,live_r2=0.,total_r2=0.,area_loss=0.,pitch_shift=0.,weighted_flap=0.;
+    double live_roll=0.,area_loss=0.,pitch_shift=0.,weighted_flap=0.;
+    // Thin-airfoil flap effectiveness, reduced for the extra induced
+    // incidence of the first antisymmetric span mode on a finite wing.
+    const double theta=std::acos(std::clamp(1.-2.*plan.hinge,-1.,1.));
+    const double flap_gain=1.-(theta-std::sin(theta))/std::numbers::pi;
+    const double aspect=width*width/area;
+    const double lift_slope=(plan.lift(4.)-plan.lift(-4.))/(8.*radians);
+    const double effectiveness=flap_gain/(1.+lift_slope/(std::numbers::pi*aspect));
+    const double start=plan.ribs[0].span,tip=plan.ribs[plan.count-1].span;
+    aero.twist_torque_nm={};
+    aero.sectional=true;
     for(int side=0;side<2;++side){
         frame_rails(side,flex,sweep);
         auto& wing=lifting_[side];
@@ -227,7 +244,22 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             device.drive(std::clamp(value,-1.,1.)*stop,stop,speed,inertia,torque,
                          pressure,support,q*hinge*.116,wind);
         };
-        drive(wing.aileron,port*a.roll,aileron_stop,1.84,outer,.028,.177,supply,.078*alpha);
+        // Integrate the moving chord about its hinge. The hydraulic ram
+        // is sized for the nominal installation, while aerodynamic hinge
+        // moment depends on surviving surface, pressure and actual angle.
+        double aileron_volume=0.,aileron_inertia=0.;
+        for(int k=split;k<section_count;++k){
+            const double x=span_at(plan,k),y=span_at(plan,k+1);
+            const double chord=(1.-plan.hinge)*plan.at(.5*(x+y)).chord();
+            const double stock=(y-x)*chord*(1.-wing.trailing_loss[k]);
+            aileron_volume+=stock*chord;
+            aileron_inertia+=stock*chord*chord*(mass/area)*.104/3.;
+        }
+        const double aileron_stop=port*a.roll<0.?aileron_up:aileron_down;
+        const double ram=area*.028*plan.mean_chord*.177*(spec_.limit_g<4.?2510.:5120.);
+        wing.aileron.drive(port*a.roll*aileron_stop,std::max(aileron_up,aileron_down),
+            1.84,std::max(.069,aileron_inertia),ram,supply,outer,
+            q*aileron_volume*.84,.078*alpha);
         drive(wing.flap,a.flaps,flap_stop,.189,inner,.059,.292,supply,.041*alpha);
         drive(wing.slat,-leading,.246,.184,root*leading_support,.043,.113,supply,-.069*alpha);
         const int fin=spec_.twin_fin?FinL+side:FinL;
@@ -240,6 +272,15 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         const auto flap=std::clamp(wing.flap.angle/flap_stop,0.,1.);
         if(side)right_flap=flap;else left_flap=flap;
         effective_pitch-=.5*wing.elevator.angle/elevator_stop;
+        // Differential stabilators also contribute a roll couple. The
+        // symmetric component is already included in the pitch derivative.
+        const auto& stabilator=parts_[StabL+side];
+        if(spec_.twin_fin && stabilator.active && !stabilator.detached){
+            const double tail_slope=2.*std::numbers::pi/
+                (1.+2.*stabilator.half.z/std::max(.05,stabilator.half.x));
+            const double tail_lift=.097*tail_slope*std::sin(wing.elevator.angle)*stabilator.integrity();
+            aero.roll_delta-=tail_lift*stabilator.center.x/width;
+        }
         effective_yaw+=.5*wing.rudder.angle/rudder_stop;
         weighted_flap+=.5*flap*inner;
         wing.normal=wing.drag=wing.fraction=wing.moment=wing.control=0.;
@@ -283,11 +324,11 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double static_dihedral=std::atan2(
                 plan.at(span_at(plan,k+1)).height-plan.at(span_at(plan,k)).height,
                 span_at(plan,k+1)-span_at(plan,k));
-            // Clean derivatives (including p, q and beta) are already in
-            // the FDM. Apply only the incremental local departures.
-            const double reference=base+(f.p_rad_s*rest.x+f.q_rad_s*rest.z)/(tas*radians)
+            // Use the velocity of *this* strip, including body roll. Leave
+            // the reference pitch-rate and dihedral terms in the rigid FDM.
+            const double reference=f.q_rad_s*rest.z/(tas*radians)
                 +sign*std::sin(static_dihedral)*f.beta_deg;
-            const double incidence=base+std::clamp(local_angle-reference,-25.,25.);
+            const double incidence=base+std::remainder(local_angle-base-reference,360.);
             const double loss=1.-.5*(lo.skin+hi.skin);
             // Adjacent holes vent pressure on the surviving chord.
             double pressure_area=1.,centre_shift=0.;
@@ -329,9 +370,16 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double ratio=center.x/width;
             const double missing=1.-surviving;
             const double clean_cl=plan.lift(incidence);
+            const double deflection=outboard?wing.aileron.angle*(1.-wing.trailing_loss[k]):0.;
+            const double control_cl=(plan.lift(incidence+effectiveness*deflection/radians)-clean_cl)*
+                                    strip.attached;
             const double dynamic=.28*std::clamp(strip.attached-attached,-.6,.6)*cl;
-            const double local_delta=clean_cl-cl+dynamic-.238*missing*cl+
-                (flow-1.)*clean_cl*smooth(0.,.24,missing);
+            const double local_delta=flow*(clean_cl+control_cl)-cl+dynamic-.238*missing*cl;
+            // Generalized torque on the same quadratic mode used by frame_rails.
+            // Upward force aft of the shear centre twists the leading edge down.
+            const double u=(strip.span-start)/(tip-start);
+            const double arm=(plan.hinge+(1.-plan.hinge)/3.-.383)*chord;
+            aero.twist_torque_nm[side]-=u*u*arm*q*area*lift_weight*scale*flow*control_cl;
             const double lift=scale*(cl+local_delta);
             const double loss_drag=missing*(.142+.074*std::abs(cl))+
                 surviving*(.083*(1.-slope)+.38*twist*twist+.014*separation*loss);
@@ -344,8 +392,6 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             aero.yaw_bias+=drag*ratio;
             aero.drag+=drag;
             pitch_shift-=lift_weight*(lift*(center.z+centre_shift)-cl*rest.z)/plan.mean_chord;
-            total_r2+=w*eta*eta;
-            live_r2+=w*eta*eta*scale*projection*projection;
             area_loss+=lift_weight*missing;
             wing.fraction+=w*surviving;
             const double local_lift=lift_weight*q*area*lift;
@@ -368,7 +414,9 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     a.pitch=std::clamp(effective_pitch,-1.,1.);
     a.flaps=weighted_flap;
     aero.roll=live_roll;
-    aero.roll_damping=std::clamp(.14+.86*live_r2/std::max(.001,total_r2),.1,1.19);
+    // The rest of the aircraft retains the old fitted non-wing fraction.
+    // The strips now supply the wing term through roll_delta, even at stall.
+    aero.roll_damping=.14;
     aero.pitch_bias+=std::clamp(pitch_shift,-.184,.184);
     aero.roll_delta+=.033*(left_flap-right_flap);
     aero.induced_scale=1./std::max(.26,(1.-.65*area_loss)*(.45+.55*projection*projection));

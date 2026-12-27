@@ -31,16 +31,65 @@ def axle_check(key, legs, nodes, samples):
             f = np.clip((sample["legs"][k]-.105)/.796, 0., 1.)
             folded = 1-f*f*(3-2*f)
             pitch, roll = np.deg2rad([rotation["pitch_deg"], rotation["roll_deg"]])*folded
-            x, y, z = axle-pivot
+            link = np.array(leg.get("upright_link", [0., 0., 0.]))
+            x, y, z = axle-pivot-link
             x, y = x*np.cos(roll)-y*np.sin(roll), y*np.cos(roll)+x*np.sin(roll)
             y, z = y*np.cos(pitch)-z*np.sin(pitch), y*np.sin(pitch)+z*np.cos(pitch)
             got = sample["matrices"][str(wheels[0])][9:]
-            error = max(error, np.linalg.norm(got-(pivot+[x,y,z])))
+            error = max(error, np.linalg.norm(got-(pivot+[x,y,z]+link)))
         require(error < .002, f"{key} axle {k}: displaced {error:.5f} m")
     nose = next(i for i, n in enumerate(nodes) if n["name"] == "wheel" and n["part"] == 13)
     clean = next(s for s in samples if s["phase"] == "clean")
     z = clean["matrices"][str(nose)][11]
     require(z < legs[0]["axle"][2]-.4, f"{key}: nose wheel retracts away from bay")
+
+
+def gear_clearance(doc, frames, poses):
+    """Cross the baked triangle edges in both directions at each measured pose.
+
+    Duplicate matrices on the downlock are cheap to skip. Visibility never
+    enters the test: a gear leg that was hidden in the game still has to fit.
+    """
+    nodes=doc["nodes"]
+    visited=set()
+    mask=None
+    tolerance=.0001
+    for row in poses:
+        matrices=row["matrices"]
+        key=tuple(tuple(m) for i,m in matrices.items() if nodes[int(i)]["part"] in (13,14,15))
+        if key in visited:continue
+        visited.add(key)
+        v,t,meta=build_posed_scene(doc,frames,matrices)
+        if mask is None:
+            moving=np.array([k=="gear_moving" for _,_,k,_ in meta])
+            shell=np.array([k=="door" or (k=="skin" and p in (0,1,3,4)) for _,p,k,_ in meta])
+            require(moving.any() and shell.any(), "no moving gear or bay wall")
+            mask=np.flatnonzero(moving),np.flatnonzero(shell)
+        a,b=mask
+        # Broad phase in the current moving part's bounds. Edges with both
+        # ends outside a tyre can still cross the rim, hence the reverse pass.
+        bounds=v[t[a]].reshape(-1,3)
+        wall=v[t[b]]
+        b=b[((wall.max(axis=1)>=bounds.min(axis=0)) & (wall.min(axis=1)<=bounds.max(axis=0))).all(axis=1)]
+        for left,right in ((a,b),(b,a)):
+            if not len(left) or not len(right):continue
+            scene=EmbreeScene()
+            keep=TriangleMesh(scene,v,np.ascontiguousarray(t[right]))
+            vertices=v[t[left]]
+            origin=vertices.reshape(-1,3)
+            delta=(np.roll(vertices,-1,axis=1)-vertices).reshape(-1,3)
+            length=np.linalg.norm(delta,axis=1)
+            rays=delta/np.maximum(length[:,None],1.e-10)
+            dist=scene.run(origin,rays,query="DISTANCE")
+            bad=np.flatnonzero((dist>tolerance)&(dist<length-tolerance))
+            if not len(bad):continue
+            edge=bad[0]
+            hit=scene.run(origin[edge:edge+1],rays[edge:edge+1],query="INTERSECT")[0]
+            first,second=meta[left[edge//3]],meta[right[hit]]
+            point=origin[edge]+dist[edge]*rays[edge]
+            raise ValueError(f'gear crossing frame {row["frame"]} travel {row["gear"]:.4f}, '
+                             f'{first[:3]} vs {second[:3]} at {point.round(4)}')
+    require(len(visited)>24,"insufficient gear travel poses")
 
 
 def check(key):
@@ -75,6 +124,7 @@ def check(key):
         return np.concatenate(pieces)
 
     if key=="J-7G":
+        gear_clearance(doc,frames,poses)
         wind=vertices("windscreen",True)
         bubble=vertices("bubble canopy",True)
         require(abs(wind[:,2].max()-bubble[:,2].min())<.001,"open seam at windscreen")

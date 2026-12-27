@@ -154,7 +154,7 @@ void duel_response(Terrain& t){
     }
 }
 void pedal_stability(Terrain& t){
-    for(auto model:{"F-20","MiG-29A"})for(int sign:{-1,1}){
+    for(auto model:{"F-20","MiG-29A","J-7G"})for(int sign:{-1,1}){
         Mission m;m.aircraft=model;m.weather=Weather::clear;m.assist=true;
         World w("data/fdm",t,m);
         auto& a=w.at(0);
@@ -168,6 +168,8 @@ void pedal_stability(Terrain& t){
             max_bank=std::max(max_bank,std::abs(a.flight.roll_deg));
             max_slip=std::max(max_slip,std::abs(a.flight.beta_deg));
         }
+        std::cout<<"pedal "<<model<<" "<<sign<<" bank "<<max_bank<<" slip "<<max_slip
+                 <<" residual "<<a.flight.beta_deg<<" delta h "<<a.flight.altitude_m-height<<std::endl;
         require(a.alive() && std::abs(a.flight.altitude_m-height)<65.,"assisted pedal altitude excursion");
         require(max_slip>1. && max_slip<11. && max_bank<13.,"rudder caused uncommanded rolls");
         require(std::abs(a.flight.beta_deg)<.9,"rudder failed to return");
@@ -383,6 +385,10 @@ void dump_audit_regressions(Terrain& t){
 int main(int argc,char** argv) {
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
+    if(argc>2 && std::string_view(argv[2])=="pedal"){
+        try{pedal_stability(t);return 0;}
+        catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+    }
     int failures=0;
     for(auto check : {scenario_grid,departure,formation,sensors,impact,pedal_stability,duel_response,
                       physics_rates_and_sas,wing_tear_fire_and_rod,ai_gun_lethality,dump_audit_regressions}) {
