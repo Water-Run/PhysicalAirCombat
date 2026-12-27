@@ -1,6 +1,6 @@
 # PhysicalAirCombat
 
-**基于物理的飞行战斗模拟器**　·　[Windows 试玩版说明](docs/2026.12.27.9.md)　·　[历次更新](docs/releases.md)　·　[飞行速查](docs/quick-flight.md)　·　[从源码构建](#从源码构建)
+**基于物理的飞行战斗模拟器**　·　[Windows 试玩版说明](docs/2026.12.27.10.md)　·　[历次更新](docs/releases.md)　·　[飞行速查](docs/quick-flight.md)　·　[从源码构建](#从源码构建)
 
 ![米格-29A 在海峡沿岸编队飞行，机外视角显示操纵输入与舵面位置](docs/media/orbit.webp)
 
@@ -61,7 +61,7 @@ PhysicalAirCombat 使用 Godot 和 C++。FlightGear 源码中的 JSBSim 推进�
 
 ## 机体与设备
 
-当前 Windows 试玩版可以驾驶 **F-20、MiG-29A（9.12）和歼-7G**。**F-5A 和 B737-800** 有独立外形并由 AI 驾驶。F-5E 资源保留作兼容。其余机型按[机队清单](docs/requirements/aircraft.md)分别登记参数、外形与驾驶席的实际进度。
+当前 Windows 试玩版可以驾驶 **F-20、MiG-29A（9.12）、歼-7G 和 F-15C**。**F-5A、B737-800 和歼-12** 有独立外形并由 AI 驾驶。F-5E 资源保留作兼容。其余机型按[机队清单](docs/requirements/aircraft.md)分别登记参数、外形与驾驶席的实际进度。
 
 | 座舱 | 配置与性能估算 |
 | --- | --- |
@@ -78,6 +78,8 @@ PhysicalAirCombat 使用 Godot 和 C++。FlightGear 源码中的 JSBSim 推进�
 | 歼-7G 舱框、导轨和座椅 | B737-800 风挡、窗框及驾驶舱 |
 | --- | --- |
 | ![歼-7G 侧面座舱](docs/media/J-7G-clean-canopy.webp) | ![737-800 驾驶舱透过玻璃可见两位机组成员](docs/media/738-flight-deck.webp) |
+| **F-15C 单座座舱** | **南昌歼-12 混编观察** |
+| ![F-15C 座舱](docs/media/eagle-flight.webp) | ![歼-12 僚机](docs/media/nanchang-flight.webp) |
 | **MiG-29A 喷管与尾部连接** | **F-5A 进气道与风扇** |
 | ![米格后上方检查](docs/media/mig-aft.webp) | ![F-5A 入口轴向检查](docs/media/F-5A-clean-duct1.webp) |
 | **客机短舱与挂架** | **F-20 主轮舱与挂架** |

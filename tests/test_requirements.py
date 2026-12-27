@@ -7,9 +7,9 @@ DOC=ROOT/'docs/requirements'
 class Coverage(unittest.TestCase):
     def test_sequences(self):
         txt=(DOC/'inputs.md').read_text('utf8')
-        ids=[int(n) for n in re.findall(r'^\| U(\d+)(?: · 图\d+)? \|',txt,re.M)]
+        ids=[int(n) for n in re.findall(r'^\| U(\d+)(?: · (?:图\d+|接入文档))? \|',txt,re.M)]
         self.assertEqual(ids,list(range(1,len(ids)+1)))
-        self.assertGreaterEqual(len(ids),189)
+        self.assertGreaterEqual(len(ids),360)
         self.assertNotIn('codex-clipboard-',txt)
         self.assertNotIn('C:\\Users\\',txt)
     def test_fleet(self):
