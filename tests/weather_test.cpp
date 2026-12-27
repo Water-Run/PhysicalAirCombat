@@ -80,6 +80,21 @@ void compare(){
 }
 }
 int main(){
-    try{compare();discharge();}
+    try{
+        compare();discharge();
+        Mission m;m.weather=Weather::clear;
+        m.humidity=24.;
+        const auto field=wind_at(m,point(0,0,600.),12.);
+        const double dry=moisture(m,field,600.);
+        m.humidity=92.;
+        const double damp=moisture(m,field,600.);
+        check(std::abs(dry-.24)<1.e-8 && std::abs(damp-.92)<1.e-8,"humidity observation lost");
+        check(condensate(15.,92000.,dry,5800.)==0.,"cloud formed in dry air");
+        const double wet=condensate(15.,92000.,damp,5800.);
+        check(wet>0. && wet<.01 && condensate(15.,92000.,damp,0.)==0.,"pressure condensation");
+        check(condensate(15.,92000.,damp,6800.)>wet,"lost pressure response");
+        check(ice_saturation(-44.,.93)>1. && ice_saturation(3.,.99)==0.,"ice saturation");
+        std::cout<<"air parcel kg/kg "<<wet<<" dry "<<dry<<" RH "<<damp<<'\n';
+    }
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

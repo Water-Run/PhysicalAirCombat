@@ -6,7 +6,7 @@ const MAGIC:=0x33434150
 const HZ:=120
 const LIMIT:=64*1024*1024
 const CONFIG:=["aircraft","runway","scenario","weather","loadout","stations","fuel","assist","assistLevel",
-    "hour","seed","weatherSeed","cover","rain","humidity","players","opponent","wingman","temperature","wind_north","wind_east","pressure","pressure_msl",
+    "hour","seed","weatherSeed","cover","rain","humidity","players","opponent","wingman","opposingWingman","temperature","wind_north","wind_east","pressure","pressure_msl",
     "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection"]
 var file:FileAccess
@@ -33,6 +33,7 @@ var template:=""
 # Compact overview for the live tape. These arrays have no flight controls,
 # identifiers or coordinates. Read only after sync_writer while paused.
 var overview:=PackedVector4Array()
+var sensor_history:=PackedVector4Array()
 var marks:Array=[]
 
 func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",build:="",hz:=HZ)->bool:
@@ -67,6 +68,7 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
     last_event=-1
     last_summary={}
     overview.clear()
+    sensor_history.clear()
     marks.clear()
     event_count=0
     input_count=0
@@ -96,6 +98,7 @@ func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary)
     for k in ["axes","buttons","steps","op","part","severity","fire"]:
         if request.has(k):controls[k]=request[k]
     var result:={"tick":last_tick,"packet":text,"fields":fields,"shards":shards,"input":controls.duplicate(true)}
+    if frame.state.has("storeMeter"):result["storeMeter"]=frame.state.storeMeter
     # The scalar telemetry dictionaries are immutable for the lifetime
     # of this sample. The display may replace frame.events or add shards.
     # Keep those top-level keys private to the recorder. Never parse the
@@ -154,6 +157,7 @@ func _write_loop()->void:
             last_event=maxi(last_event,sequence)
             events.append(event)
         overview.append(Vector4(s.nz,s.integrity,s.altitude,s.tas*3.6))
+        sensor_history.append(preload("res://store_meter.gd").channels_at(s))
         for ev in events:marks.append([overview.size()-1,ev])
         event_count+=events.size()
         if row.input.has("axes"):input_count+=1
@@ -215,6 +219,7 @@ func load_index(filename:String)->bool:
     path=filename
     if filename!=template+".acr":
         overview.clear()
+        sensor_history.clear()
         marks.clear()
     var end:=reader.get_length()
     while reader.get_position()+12<=end:
@@ -242,6 +247,7 @@ func result(i:int)->Dictionary:
     if not frame is Dictionary or frame.get("tick",-1)!=ticks[i]:return {}
     frame.shards=row.shards
     frame.recorded_fields=row.fields
+    if row.has("storeMeter"):frame.state["storeMeter"]=row.storeMeter
     return {"frame":frame,"input":row.input,"packet":row.packet}
 
 func at_tick(tick:int)->int:

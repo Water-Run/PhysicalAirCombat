@@ -616,6 +616,16 @@ func _combat_readings()->void:
                 var mass:=C.label(b,"%.0f kg"%station[6],col*.54,(row-7.)*.42,col*.46-12.,(row-7.)*.51,15,C.MUTED,2)
                 mass.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     var start:=72.+row*3.
+    var meter:Dictionary=s.get("storeMeter",{})
+    if not meter.is_empty():
+        var marker:="挂点 %02d    %s    %s"%[int(meter.slot)+1,LABELS.STORES[int(meter.code)],"通电" if meter.active else "待机"]
+        C.divider(battle,14.,start,left-28.)
+        C.label(battle,marker,14.,start+4.,left*.53,32.,15,C.PALE)
+        var values_:="%.1f °C   电量 %.1f %%   响应 %.1f %%"%[meter.temperature,100.*meter.charge,100.*meter.reading]
+        var line:=C.label(battle,values_,left*.456,start+4.,left*.544-14.,32.,14,C.INK)
+        line.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+        line.tooltip_text="挂载演示仪表，随供电和环境变化。可在回放中按物理步查看。"
+        start+=41.
     var values:=[["机炮余弹","%d"%s.rounds],["热焰弹","%d"%s.flares],["箔条","%d"%s.chaff],
         ["总保险","接通" if s.armed else "安全"],["雷达","供电" if s.radar and s.powered else "关闭"],
         ["本机观测","%d 条"%s.tracks.filter(func(t):return not t.shared).size()]]
@@ -738,7 +748,7 @@ func _weather(x:float,y:float,w:float,h:float)->void:
     var msl:=float(local.get("msl",mission.get("pressure_msl",1013.25)))
     var field_alt:=float(model.fields[mission.runway].alt)
     var temperature:=float(packet.state.get("tempC",mission.get("temperature",15.-.0065*field_alt)))
-    var aboard:=temperature-.0065*(clampf(altitude,0.,11000.)-field_alt)
+    var aboard:=float(packet.state.get("airC",temperature-.0065*(clampf(altitude,0.,11000.)-field_alt)))
     var moon:=air.moon_direction
     var az:=fposmod(rad_to_deg(atan2(moon.x,-moon.z)),360.)
     var lunar:="地平线下" if moon.y<0. else "%03d°  /  %+.1f°"%[roundi(az),rad_to_deg(asin(moon.y))]
@@ -753,7 +763,9 @@ func _weather(x:float,y:float,w:float,h:float)->void:
     if not local.is_empty():
         lines.insert(3,["降水强度","%.1f mm/h"%local.rain])
         lines.insert(4,["垂直气流","%+.1f m/s"%packet.state.wind[2]])
-    if mission.has("humidity"):lines.insert(4,["场面相对湿度","%d %%"%roundi(mission.humidity)])
+    if packet.state.has("humidity"):
+        lines.insert(4,["本机相对湿度估算","%.1f %%"%(packet.state.humidity*100.)])
+    elif mission.has("humidity"):lines.insert(4,["场面相对湿度","%d %%"%roundi(mission.humidity)])
     var gap:=minf(51.,(h-70.)/lines.size())
     for i in lines.size():
         var top:=y+54.+i*gap

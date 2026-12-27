@@ -37,6 +37,9 @@ struct WeatherGrid {
 };
 const WeatherGrid& climate_grid(Weather,unsigned seed,int runway);
 double prevailing_speed(Weather);
+double moisture(const Mission&,const WeatherSample&,double height_m);
+double condensate(double degrees_c,double pressure_pa,double relative_humidity,double pressure_drop_pa);
+double ice_saturation(double degrees_c,double relative_humidity);
 WeatherSample wind_at(const Mission&,Geo,double seconds);
 Transmission transmission(const Mission&,Geo source,Geo dest,double seconds);
 double visibility(const Mission&,Geo source,Geo dest,double seconds=0.);

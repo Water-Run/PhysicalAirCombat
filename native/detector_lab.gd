@@ -1,0 +1,140 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends RefCounted
+## An educational optical bench. The coloured masks and response curves are
+## synthetic exhibits, with no targeting, steering or operational data.
+const DT:=1./120.
+const WINDOW:=360
+# family, display colour, aperture pattern, cooling demonstration.
+# Patterns describe the gallery wheel only.
+const MODELS:={
+    10:["硫化铅类","eeac56",0,0],
+    11:["早期红外","df8a52",1,0],
+    12:["早期红外","ffbc70",1,0],
+    13:["红外","48caad",2,1],
+    14:["红外","85dfc2",3,1],
+    2:["锑化铟类","64c8ff",2,1],
+    3:["锑化铟类","67e1ea",3,2],
+    4:["红外","ac9bf7",1,1],
+    5:["红外","c7a3fb",3,2],
+    15:["红外","7bd8d6",2,2],
+    6:["半主动雷达","95cf90",4,0],
+    7:["半主动雷达","b6d782",4,0]}
+const COOLING:=["自然散热","有限冷源","循环制冷"]
+const PATTERNS:=["径向扇区","错位双环","斜纹盘","交错环带","外部照射"]
+var code:=0
+var tint:=Color.WHITE
+var pattern:=0
+var cooling:=0
+var enabled:=true
+var power:=true
+var cooler:=true
+var illuminated:=true
+var ambient:=22.
+var housing:=22.
+var element:=22.
+var energy:=240.
+var cold_store:=440.
+var phase:=0.
+var angular_speed:=0.
+var spot:=Vector2(.69,-.32)
+var source:=.8
+var transmitted:=0.
+var signal_level:=0.
+var power_draw:=0.
+var trace:=PackedVector2Array()
+var remainder:=0.
+var joules_used:=0.
+var ambient_heat:=0.
+var heat_pumped:=0.
+const HOUSING_CAPACITY:=10.
+const SENSOR_CAPACITY:=2.5
+
+func _init(type:int)->void:
+    code=type
+    enabled=MODELS.has(code)
+    if not enabled:return
+    var p:Array=MODELS[type]
+    tint=Color(p[1])
+    pattern=p[2]
+    cooling=p[3]
+    bands=rings()
+    trace.resize(WINDOW)
+
+func radar()->bool:
+    return pattern==4
+
+func running()->bool:
+    return enabled and power and energy>0.
+
+# Radius bands and opening limits used both by the diagram and the samples.
+func rings()->Array:
+    match pattern:
+        0:return [[.13,.98,5,.48,0.]]
+        1:return [[.13,.55,4,.47,0.],[.55,.98,4,.59,.64]]
+        2:return [[.13,.40,7,.38,.12],[.40,.70,7,.49,.25],[.70,.98,7,.61,.39]]
+        3:return [[.13,.33,3,.62,.1],[.33,.62,6,.45,.4],[.62,.98,9,.56,.14]]
+    return []
+
+func aperture(point:Vector2)->float:
+    var r:=point.length()
+    if r>=1.:return 0.
+    if radar():return 1. if illuminated else 0.
+    for band in bands:
+        if r<band[0] or r>=band[1]:continue
+        var angle:=fposmod(point.angle()-phase-float(band[4]),TAU)
+        return 1. if fposmod(angle*float(band[2])/TAU,1.)<float(band[3]) else 0.
+    return 0.
+
+var bands:Array
+
+func advance(seconds:float)->void:
+    if not enabled or seconds<=0.:return
+    remainder+=seconds
+    while remainder+1.e-10>=DT:
+        _step()
+        remainder-=DT
+
+func _step()->void:
+    var powered:=running()
+    var active:=cooler and powered and cooling>0 and cold_store>0.
+    var demand:=0.
+    if powered:
+        demand=(.95 if radar() else .72)+(.91 if active else 0.)
+    var drawn:=minf(energy,demand*DT)
+    energy-=drawn
+    joules_used+=drawn
+    power_draw=drawn/DT
+    # Two lumped thermal nodes. Electrical work returns as heat. Pumped
+    # heat leaves one node and enters the other, including the last step.
+    var natural:=(ambient-housing)*.75*DT
+    var conduction:=(housing-element)*.135*DT
+    var pumped:=0.
+    if active:
+        var cop:=1.55 if cooling==1 else 2.1
+        pumped=minf(cold_store,drawn*cop/(1.+.014*maxf(0.,housing-element)))
+        if cooling==1:cold_store-=pumped
+    ambient_heat+=natural
+    heat_pumped+=pumped
+    housing+=(natural-conduction+pumped+.85*drawn)/HOUSING_CAPACITY
+    element+=(conduction-pumped+.15*drawn)/SENSOR_CAPACITY
+    if not radar():
+        angular_speed=lerpf(angular_speed,1.27 if powered else 0.,1.-exp(-DT/.22))
+        phase=fposmod(phase+angular_speed*DT,TAU)
+    # Integrate a finite light spot over the actual mask. The radio bench
+    # shows a varying external illumination sample without an optical wheel.
+    var fraction:=0.
+    if radar():fraction=1. if illuminated else 0.
+    elif illuminated:
+        fraction=aperture(spot)*2.
+        for k in 8:
+            fraction+=aperture(spot+Vector2.from_angle(k*TAU/8.)*.052)
+        fraction*=.1
+    transmitted=source*fraction
+    var thermal_gain:=1. if radar() else clampf(.76-.009*(element-12.),.12,1.)
+    var target:=transmitted*thermal_gain if powered else 0.
+    signal_level=lerpf(signal_level,target,1.-exp(-DT/(.049 if cooling==0 else .032)))
+    trace.remove_at(0)
+    trace.append(Vector2(transmitted,signal_level))
+
+func balance_error()->float:
+    return (housing-22.)*HOUSING_CAPACITY+(element-22.)*SENSOR_CAPACITY-joules_used-ambient_heat

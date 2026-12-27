@@ -181,12 +181,16 @@ func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary) -> void:
             fragments[key].queue_free()
             fragments.erase(key)
 
+var drift:=Vector3.ZERO
+
 func _sample(key:String,start:Array,half:float,strength:float,tint:Color,max_age:float,min_interval:float) -> void:
     if not tracks.has(key):tracks[key]={"points":[],"life":max_age,"time":-100.}
     var track:Dictionary=tracks[key]
     var points:Array=track.points
     if clock-track.time<min_interval:return
-    points.append([start,clock,half,strength,tint])
+    if clock-track.time>float(track.life):points.clear()
+    track.life=max_age
+    points.append([start,clock,half,strength,tint,drift])
     track.time=clock
     if points.size()>450:points.pop_front()
 
@@ -210,7 +214,7 @@ func _stream(geo:GEO,view:Camera3D)->void:
             var age:float=clock-point[1]
             var t:float=age/path.life
             var pos:=geo.local(point[0])
-            pos+=Vector3(-1.8,.568,.91)*age
+            pos+=Vector3(point[5])*age
             if i==0:prior=pos-(geo.local(points[1][0])-pos)
             var ray:Vector3=(pos-view.position).normalized()
             var side:Vector3=(pos-prior).cross(ray).normalized()
@@ -218,7 +222,7 @@ func _stream(geo:GEO,view:Camera3D)->void:
             if side.dot(tangent)<0.:side=-side
             tangent=side
             prior=pos
-            var radius:float=point[2]*(1.+t*7.43)
+            var radius:float=point[2]*(1.+t*(1.6 if key.begins_with("lift_") else 7.43))
             var color:Color=point[4]
             color.a=point[3]*(1.-t)*(1.-t)*smoothstep(.006,.092,t+.017)
             for j in 2:
@@ -228,13 +232,41 @@ func _stream(geo:GEO,view:Camera3D)->void:
         ribbons.surface_end()
 
 func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary) -> void:
+    var origin:=actor.position
+    var frame:=actor.basis
+    if s.has("vapor"):
+        for row in s.vapor:
+            var local:=RIG.vec(row[2])
+            var tint:=Color(.884,.919,.962)
+            var density:=1.-exp(-float(row[3])*2.75)
+            var tip:=bool(row[4])
+            var lifetime:=clampf((.4+1.65*density) if tip else (4.+6.*density)/maxf(60.,s.tas),.035,2.1)
+            var key:="lift_%d_%d"%[int(row[0]),int(row[1])]
+            var scale_:=.058 if tip else lerpf(.126,.254,density)
+            _sample(key,geo.geo(origin+frame*local),scale_,density*(.65 if tip else .25),tint,lifetime,.005)
+        for plume in s.get("contrails",[]):
+            var tail:=origin+frame*RIG.vec(plume[1])
+            _sample("ice%d"%int(plume[0]),geo.geo(tail),1.24,float(plume[2]),Color(.86,.892,.936),12.,.06)
+    else:
+        _legacy_wake(geo,actor,origin,frame,s,pose_)
+    if pose_.get("water",false) and s.tas>4.:
+        var rush:=smoothstep(4.,92.,s.tas)
+        for side in [-1.,1.]:
+            var foam:=origin+frame*Vector3(side*(1.16+2.7*rush),0.,1.53)
+            foam.y=origin.y-float(s.agl)+.135
+            _sample("foam"+str(side),geo.geo(foam),.21+1.2*rush,.41+.34*rush,Color("cddfe9"),1.76,.036)
+    if not pose_.get("water",false) and s.wow and s.brake>.18 and s.cas>26.:
+        for side in [-1,1]:
+            var tire:=origin+frame*Vector3(side*(1.55 if actor.mig else 1.855),-.98*s.agl,.8)
+            _sample("brake%d"%side,geo.geo(tire),.256,.47*s.brake,Color(.424,.415,.408),1.95,.024)
+
+# Legacy tapes did not retain humidity or spanwise pressure.
+func _legacy_wake(geo:GEO,actor:RIG,origin:Vector3,frame:Basis,s:Dictionary,pose_:Dictionary)->void:
     var flow:=smoothstep(7.,18.4,absf(s.alpha))*.79+smoothstep(2.23,6.21,absf(s.nz))*.65
     flow*=smoothstep(2200.,8500.,s.qbar)
     var ambient:float=s.get("humidity",.58)
     var local_cloud:=smoothstep(.55,.98,ambient+.084*flow)
     flow*=local_cloud
-    var origin:=actor.position
-    var frame:=actor.basis
     var wing:=5.616 if actor.mig else 4.06
     for i in 2:
         var sign_:float=1. if i else -1.
@@ -254,16 +286,7 @@ func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary) -> void:
             var tail:=origin+frame*Vector3(sign_*.88 if actor.mig else 0.,-.11,6.6)
             _sample("ice%d"%i,geo.geo(tail),1.24,smoothstep(7540.,9840.,s.altitude)*.85,
                 Color(.86,.892,.936),12.,.06)
-    if pose_.get("water",false) and s.tas>4.:
-        var rush:=smoothstep(4.,92.,s.tas)
-        for side in [-1.,1.]:
-            var foam:=origin+frame*Vector3(side*(1.16+2.7*rush),0.,1.53)
-            foam.y=origin.y-float(s.agl)+.135
-            _sample("foam"+str(side),geo.geo(foam),.21+1.2*rush,.41+.34*rush,Color("cddfe9"),1.76,.036)
-    if not pose_.get("water",false) and s.wow and s.brake>.18 and s.cas>26.:
-        for side in [-1,1]:
-            var tire:=origin+frame*Vector3(side*(1.55 if actor.mig else 1.855),-.98*s.agl,.8)
-            _sample("brake%d"%side,geo.geo(tire),.256,.47*s.brake,Color(.424,.415,.408),1.95,.024)
+
 func _combustion(p:Dictionary,geo:GEO)->void:
     var frame:=RIG.orientation(p.angles)
     var origin:=geo.local(p.position)
@@ -510,6 +533,8 @@ func _moving(packet:Dictionary,geo:GEO)->void:
         sources.erase(id)
 
 func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,dt:float)->void:
+    var breeze:Array=packet.state.get("wind",[0.,0.,0.])
+    drift=Vector3(breeze[1],breeze[2],-breeze[0])
     var next:float=float(packet.tick)/maxf(30.,float(packet.get("hz",120.)))
     if next<clock:
         last_event=-1

@@ -24,35 +24,11 @@ static func show_core(item:Node3D,enabled:bool)->void:
     if enabled and inset==null:
         var extent:Array=item.get_meta("extent",[])
         if extent.size()!=2:return
-        var length_:float=extent[1][2]-extent[0][2]
-        var origin:float=extent[0][2]
         var kind:=str(item.get_meta("type","")).trim_prefix("store-").to_int()
-        inset=Node3D.new()
-        inset.name="FunctionalGroups"
-        item.add_child(inset)
-        var shades:=["50c7cf","bd9af7","f4bb55","9aaec1"] if kind not in [8,9] else ["62ccb3","99b2c5"]
-        for j in shades.size():
-            var body:=MeshInstance3D.new()
-            var segment:=CylinderMesh.new()
-            segment.radial_segments=20
-            segment.rings=1
-            var width:=length_*.75/shades.size()
-            segment.height=width*.935
-            segment.top_radius=length_*.010
-            segment.bottom_radius=segment.top_radius
-            var paint:=StandardMaterial3D.new()
-            paint.albedo_color=Color(shades[j])
-            paint.metallic=.36
-            paint.roughness=.44
-            paint.emission_enabled=true
-            paint.emission=paint.albedo_color
-            paint.emission_energy_multiplier=.24
-            segment.material=paint
-            body.mesh=segment
-            body.rotation.x=PI*.5
-            body.position.z=origin+length_*.155+width*(j+.5)
-            body.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-            inset.add_child(body)
+        var cutaway:=preload("res://store_cutaway.gd").new()
+        cutaway.build(kind,extent)
+        item.add_child(cutaway)
+        inset=cutaway
     if inset==null:return
     inset.visible=enabled
     for child in item.get_children():

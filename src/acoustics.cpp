@@ -252,7 +252,7 @@ struct Scene::Impl {
     Metrics status;
     Observer listener;
     Geo anchor{};
-    Vec eye;
+    Vec eye,wind{};
     double now=-1,c=340.,volume=0.;
     int own=-1,event_tick=-1;
     bool was_inside=false;
@@ -478,13 +478,15 @@ struct Scene::Impl {
         for(std::size_t i=0;i+1<items.size();++i){
             const auto& start=items[i];const auto& finish=items[i+1];
             if(start.time<=finish.time)continue;
-            const Vec rel=start.pos-eye;
             const double young=now-start.time,old=now-finish.time;
-            const double max_move=(start.pos-finish.pos).length();
+            // A uniform air mass advects the wave centre from emission
+            // until reception. Resolve both velocities in that same frame.
+            const Vec rel=start.pos-eye+wind*young;
+            const Vec velocity=(start.pos-finish.pos)/(old-young)-wind;
+            const double max_move=velocity.length()*(old-young);
             if(rel.squared()>std::pow(old*c+max_move,2))continue;
             if(young*c>max_move && rel.squared()<std::pow(young*c-max_move,2))continue;
-            const Vec velocity=(start.pos-finish.pos)/(old-young);
-            const auto paths=propagate(rel,velocity,listener.velocity,c,young,old);
+            const auto paths=propagate(rel,velocity,listener.velocity-wind,c,young,old);
             for(int j=0;j<paths.count;++j){
                 const auto& path=paths.wave[j];
                 if(std::abs(path.age-age)<1.e-5)continue;
@@ -663,19 +665,18 @@ struct Scene::Impl {
                 const auto& a=h[i-1];const auto& b=h[i];
                 const double duration=a.time-b.time;
                 if(duration<=1.e-5)continue;
-                const Vec current=a.pos-eye;
-                const Vec ray=a.pos-b.pos;
                 const double young=now-a.time,old=now-b.time;
-                if(current.length()>old*c+ray.length())continue;
-                const Vec velocity=ray/duration;
-                const Paths paths=propagate(current,velocity,listener.velocity,c,young,old);
+                const Vec current=a.pos-eye+wind*young;
+                const Vec velocity=(a.pos-b.pos)/duration-wind;
+                if(current.length()>old*c+velocity.length()*duration)continue;
+                const Paths paths=propagate(current,velocity,listener.velocity-wind,c,young,old);
                 if(!paths.count)continue;
                 const auto& path=paths.wave[0];
                 const double side=std::clamp(-path.direction.dot(listener.right),-.98,.98);
                 const double range=path.distance;
                 const double pitch=path.doppler;
                 const double level=(listener.inside?.44:1.)*ease(530.,270.,range);
-                const double velocity_gain=ease(42.,286.,(velocity-listener.velocity).length());
+                const double velocity_gain=ease(42.,286.,(velocity-(listener.velocity-wind)).length());
                 const double close=level/(1.+range/(pass.round?13.:58.));
                 const double filter=(listener.inside?5220.:17220.)/(1.+range*.002);
                 if(!pass.passed && velocity_gain>.32 && range<(pass.round?56.:205.)){
@@ -714,7 +715,18 @@ struct Scene::Impl {
         }
         eye=next_eye;was_inside=listener.inside;
         now=time;
-        c=std::sqrt(std::max(216.65,288.15-.0065*(pos.alt+listener.offset.y))*401.87);
+        const auto& state=j.at("state");
+        wind={};
+        if(state.contains("wind") && state.at("wind").is_array() && state.at("wind").size()==3){
+            const auto w=vector(state.at("wind"));
+            wind={w.y,w.z,-w.x};
+        }
+        // Representative temperature along the path. No vertical wind
+        // gradient or refraction in this uniform-medium approximation.
+        const double t=state.value("airC",15.-.0065*std::clamp(pos.alt,0.,11000.));
+        const double dz=std::clamp(pos.alt+listener.offset.y,0.,11000.)-std::clamp(pos.alt,0.,11000.);
+        const double local_c=state.value("soundMps",std::sqrt(std::max(170.,273.15+t)*401.87));
+        c=std::sqrt(std::max(170.*401.87,local_c*local_c-.0065*dz*401.87));
         staging.size=0;
         status.closest_m=1.e8;status.doppler=0.;
         auto update=[&](const Json& p) {

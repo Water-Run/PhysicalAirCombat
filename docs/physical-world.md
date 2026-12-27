@@ -130,3 +130,30 @@ AIM-9 系列历史见[美国空军系列资料](https://www.af.mil/About-Us/Fact
 | ![事件接收部位及新增破口](media/mig-receipt.webp) | ![每处受功及面积](media/mig-split.webp) |
 
 本地录像保存每架飞机的完整场。联机只增量描述有开口的部位，每个部位最多保存 14 个开口，使用未变形的机体坐标。近距分布、壳厚、气动泄压和传导均为模拟器拟合。气流、薄片的屈曲和裂纹扩展并没有逐铆钉求解。
+
+## 2026.12.27.9 局地空气与机位
+
+JSBSim 的大气模型提供所在高度的静温、静压和声速。接口分别传出 `airC`、`staticPa`、`soundMps`。机场气温仍在 `tempC`。场面观测中的湿度是百分数，进入模拟后换算成比例，按高度、云量、凝结和降水作局地估计。
+
+### 翼面凝结
+
+用存续翼段的法向力除以对应面积，拟合局部压降。根据 [NASA 等熵关系](https://www.grc.nasa.gov/www/BGH/isentrop.html)估算降温，按[饱和水汽压](https://preview.weather.gov/media/epz/wxcalc/vaporPressure.pdf)计算水汽混合比，迭代核对凝结释放的潜热。沿翼展输出有液态水的采样位置和每千克干空气中的水量，航迹随当地风移动。翼尖压降放大、湿度廓线和消散时间是视觉近似。高空尾迹另看冰面饱和、静温、发动机留存和消耗。旧录像没有各翼段读数时保留旧显示。
+
+保持 F-20、初始速度 177 m/s、迎角相关初值和天气种子相同，只改变相对湿度。用 `native/tests/air_pass.gd` 比较 60 个机位采样，位置序列一致。12% 时没有凝结，99% 时最多 20 个翼段出现凝结。单独改变压降的台架检查中，15 °C、92 kPa、相对湿度 92%、压降 5.8 kPa 时约为 0.77 g/kg，同温同压的干空气对照为零。结果是游戏中的瞬时估计。
+
+| 湿度 12% | 湿度 99% |
+| --- | --- |
+| ![干空气中的 F-20](media/air-dry.webp) | ![同一位置的凝结带](media/air-wet.webp) |
+
+### 声波到达
+
+参考 [NASA 的音爆说明](https://www.nasa.gov/blogs/quesst/2026/08/10/nasa-x-59-explainer-science-of-sonic-booms/)。对源和听者在空气参照系内求传播时间，把波面中心随风平移。近似采用本机风场和高度修正声速，没有反算三维折射路径。跟随本机的近距离机位与座舱不模拟本机掠过观察点的冲击波。
+
+- 固定机位，地速 350 m/s。当地声速约 340.29 m/s，顺风 24 m/s 时未收到音爆，逆风 24 m/s 时收到一次。理想到达时刻为 4.656 秒，实际首次记录为 4.667 秒。地速 330 m/s 改变声速的另一组也只在相对空气超声速时出现。
+- F4 飞越实机试飞中，最接近机位时真空速约 226 m/s 和 410 m/s。前者无音爆，后者在 3.467 秒观测到一次。F3 为环视。换机位的大幅瞬移不算波面到达。
+
+## 挂载演示仪表
+
+手册用同一组脱离飞行控制的测量模型驱动盘面和曲线。演示包含通光、储能、外壳和元件两节点的热量交换。画面取实际积分过的样本。120 Hz 内部时钟在每秒 30 次和 360 次外部更新下复查，分别核对遮挡、冷源开关、电源切断和热收支。颜色和盘面只用于讲解，实物内部尺寸和图样未核实。一般散热概念参考 [Hamamatsu 传感器资料](https://www.hamamatsu.com/us/en/product/optical-sensors/infrared-detector/infrared-sensor-faq.html)。型号分类与历史资料可对照 [AIM-9 概览](https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104557/aim-9-sidewinder/)、[AIM-7 概览](https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104575/aim-7-sparrow/)与 [DCS 米格-29A 手册](https://www.digitalcombatsimulator.com/upload/iblock/aa2/ulzl67k42kj99ushy9m29hlvmtk0y2tg/DCS%20MiG-29A%20Early%20Access%20Manual%20EN.pdf#page=86)。
+
+飞行端只读现有电源、挂点、气温及信号，分挂点推进演示仪表，不向跟踪或飞行控制输出指令。回放显示当时保存的读数。未选挂点时显示第一件仍在架上的适用展品，标明待机。旧录像不补算不存在的数值。离架后不继续记录这个挂点的仪表。

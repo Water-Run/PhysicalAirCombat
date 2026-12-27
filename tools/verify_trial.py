@@ -19,6 +19,8 @@ TRIAL = re.compile(r"^TRIAL (\w+) at ([\d.]+) part ([-\d.]+)", re.MULTILINE)
 
 def routes():
     yield "workflow", []
+    yield "exhibits", ["--exhibits-qa"]
+    yield "exhibits-compact", ["--exhibits-qa","--mobile"]
     yield "missions", ["--missions-qa"]
     yield "missions-compact", ["--missions-qa","--mobile"]
     yield "airfields", ["--airfields-qa"]
@@ -36,6 +38,11 @@ def validate(name, log):
     error = ERROR.search(log)
     if error:
         raise RuntimeError(log[error.start():error.start()+450])
+    if name.startswith("exhibits"):
+        done = re.search(r"^EXHIBIT COMPLETE (\d+) errors 0$", log, re.MULTILINE)
+        if not done or int(done[1]) < 14:
+            raise RuntimeError("store exhibit checks incomplete")
+        return {"exhibits": int(done[1])}
     if name.startswith("missions"):
         if not re.search(r"^MISSION COMPLETE .+ errors 0$", log, re.MULTILINE):
             raise RuntimeError("mixed mission or local save check incomplete")

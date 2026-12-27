@@ -150,6 +150,7 @@ struct FlightState {
     double p_rad_s = 0, q_rad_s = 0, r_rad_s = 0;
     Vec acceleration{},angular_accel{};
     double cas_mps = 0, tas_mps = 0, mach = 0, qbar_pa = 0;
+    double static_air_c=15.,static_pressure_pa=101325.,sound_mps=340.29;
     double alpha_deg = 0, beta_deg = 0, nz = 0;
     double aero_normal_n = 0, aero_roll_nm = 0, aero_pitch_nm = 0;
     double aero_drag_n = 0, aero_yaw_nm = 0;

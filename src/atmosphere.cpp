@@ -203,6 +203,48 @@ struct Field {
 } // namespace
 
 double prevailing_speed(Weather w){return winds.at(int(w));}
+
+double moisture(const Mission& m,const WeatherSample& local,double height_m){
+    // Surface observations are percentages. Aloft, blend the observation
+    // into a fitted vertical profile and the current advected cloud.
+    constexpr std::array<double,6> fraction{.39,.59,.73,.84,.88,.93};
+    const double base=m.humidity<0.?fraction.at(int(m.weather)):saturate(m.humidity*.01);
+    const double background=std::lerp(base,.32,smooth(1350.,11600.,height_m));
+    const double moisture=saturate(local.condensate*1.14+.24*local.cover+.033*local.rain);
+    return std::lerp(background,1.,moisture);
+}
+
+static double saturation_pa(double t,bool ice=false){
+    t=std::clamp(t,-92.,72.);
+    return ice ? 611.15*std::exp(22.452*t/(272.55+t))
+               : 611.2*std::exp(17.67*t/(243.5+t));
+}
+
+double ice_saturation(double temperature,double humidity){
+    if(temperature>=0.)return 0.;
+    return saturate(humidity)*saturation_pa(temperature)/saturation_pa(temperature,true);
+}
+
+double condensate(double t,double p,double humidity,double drop){
+    if(p<1500. || drop<=0. || humidity<=0. || t< -75.)return 0.;
+    // Unsaturated adiabatic expansion followed by a short, local moist
+    // adjustment. The return value is kg of water per kg of dry air.
+    const double ratio=std::clamp(1.-drop/p,.55,1.);
+    const double cooled=(t+273.15)*std::pow(ratio,2./7.)-273.15;
+    const auto mixing=[](double pressure,double vapor){
+        return .622*vapor/std::max(1.,pressure-vapor);
+    };
+    const double initial=mixing(p,saturate(humidity)*saturation_pa(t));
+    if(initial<=mixing(p*ratio,saturation_pa(cooled)))return 0.;
+    double lo=0.,hi=initial;
+    for(int i=0;i<14;++i){
+        const double liquid=(lo+hi)*.5;
+        const double warmed=cooled+liquid*(2.5e6/1005.);
+        if(initial-liquid>mixing(p*ratio,saturation_pa(warmed)))lo=liquid;
+        else hi=liquid;
+    }
+    return lo;
+}
 const WeatherGrid& climate_grid(Weather preset,unsigned seed,int runway){
     if(unsigned(preset)>unsigned(Weather::cyclone) || unsigned(runway)>=runways().size())
         throw std::invalid_argument("Invalid weather grid");

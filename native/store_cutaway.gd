@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Node3D
+## Colour-coded exhibit geometry. All distances are fractions of the
+## painted object's bounds. Dimensions are illustrative and nonoperational.
+const LAB=preload("res://detector_lab.gd")
+var optics:StandardMaterial3D
+var cell:StandardMaterial3D
+var dial:Node3D
+var ink:=Color.WHITE
+var length_m:=1.
+var start:=0.
+var cached:Dictionary={}
+
+func _finish(html:String)->StandardMaterial3D:
+    if not cached.has(html):
+        var mat:=StandardMaterial3D.new()
+        mat.albedo_color=Color(html)
+        mat.metallic=.46
+        mat.roughness=.35
+        mat.emission_enabled=true
+        mat.emission=Color(html)
+        mat.emission_energy_multiplier=.19
+        cached[html]=mat
+    return cached[html]
+
+func _shape(parent:Node3D,resource:PrimitiveMesh,mat:StandardMaterial3D,z:float)->MeshInstance3D:
+    var part:=MeshInstance3D.new()
+    resource.material=mat
+    part.mesh=resource
+    part.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    parent.add_child(part)
+    part.position.z=start+length_m*z
+    return part
+
+func _barrel(at:float,span:float,radius:float,mat:StandardMaterial3D,flare:=1.)->void:
+    var piece:=CylinderMesh.new()
+    piece.radial_segments=32
+    piece.rings=1
+    piece.height=span*length_m
+    piece.top_radius=radius*length_m
+    piece.bottom_radius=piece.top_radius*flare
+    _shape(self,piece,mat,at).rotation.x=PI*.5
+
+func _board(parent:Node3D,z:float,theta:float,radius:float,length_:float,width:float,paint:StandardMaterial3D)->void:
+    var box:=BoxMesh.new()
+    box.size=Vector3(.003,width,length_)*length_m
+    var row:=_shape(parent,box,paint,z)
+    row.rotation.z=theta
+    row.position+=Vector3(cos(theta),sin(theta),0.)*length_m*radius
+
+func build(id:int,extent:Array)->void:
+    name="FunctionalGroups"
+    length_m=extent[1][2]-extent[0][2]
+    start=extent[0][2]
+    var rim:=_finish("a6b8c9")
+    var case_:=_finish("41566b")
+    # Suppress all detector parts in the two inert exhibits.
+    if not LAB.MODELS.has(id):
+        _barrel(.5,.795,.011,case_)
+        for i in 9:_barrel(.16+.085*i,.012,.02,rim if i%2 else _finish("62ccb3"))
+        for i in 5:_board(self,.5,TAU*i/5.,.017,.732,.004,rim)
+        return
+    ink=Color(LAB.MODELS[id][1])
+    optics=_finish(LAB.MODELS[id][1])
+    cell=_finish("f4bb55")
+    var board:=_finish("b39afb")
+    var radius:=.017 if id in [6,7,15] else .014
+    # Outer attachment bands, a lens or receiver exhibit and a rotating
+    # indicator in the aperture colour used by the instrument graph.
+    _barrel(.188,.112,radius*.91,case_)
+    _barrel(.114,.042,radius*.84,optics,.57)
+    for z in [.14,.187,.219,.251]:_barrel(z,.007,radius,rim)
+    if id not in [6,7]:
+        dial=Node3D.new()
+        add_child(dial)
+        for i in 4:_board(dial,.164,TAU*i/4.,radius*.94,.023,.009,optics)
+    else:
+        for i in 7:_barrel(.15+i*.009,.004,radius*.97,optics)
+    _barrel(.327,.133,radius*.41,case_)
+    for i in 5:
+        var rotation_:=TAU*i/5.
+        _board(self,.326,rotation_,radius*.67,.124,.013,board)
+        for j in 4:_board(self,.284+.028*j,rotation_,radius*.81,.012,.006,case_)
+    for j in 5:
+        _barrel(.415+.027*j,.022,radius*.83,cell)
+        _barrel(.428+.027*j,.003,radius*.88,case_)
+    _barrel(.711,.31,radius*.94,_finish("748ba2"))
+    for z in [.552,.61,.764,.847,.884]:_barrel(z,.008,radius*1.035,rim)
+    for i in 4:_board(self,.709,i*PI*.5,radius*.93,.274,.006,case_)
+    _barrel(.898,.078,radius*1.09,case_,.7)
+    _barrel(.934,.008,radius*1.14,rim)
+
+func display(lab:LAB)->void:
+    if optics==null or not visible:return
+    if dial!=null:dial.rotation.z=lab.phase
+    optics.emission_energy_multiplier=.09+lab.signal_level*.92
+    optics.albedo_color=ink if lab.running() else ink.darkened(.62)
+    cell.emission_energy_multiplier=.06+.38*(lab.energy/240.)

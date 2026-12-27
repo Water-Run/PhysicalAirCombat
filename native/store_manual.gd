@@ -13,8 +13,8 @@ const NOTES:={
     12:["中国","早期红外","霹雳-2 在引进的 K-13 基础上研制。保留独立型号与外形，各批次的可靠性缺乏可比统计。","北京航空航天博物馆   /   霹雳-2 展品说明"],
     13:["中国","红外","霹雳-5E 轻型全向近距格斗弹，常见于歼-7G 外侧挂架。外形细长，采用前舵与后滚转副翼。","公开航展与尺寸资料   /   PL-5E"],
     14:["中国","红外","霹雳-8 大离轴角红外格斗弹，由怪蛇-3 发展而来，配头盔瞄准具使用于歼-7G 内侧挂架。","公开航展与尺寸资料   /   PL-8"],
-    2:["美国","红外","后续响尾蛇系列。可与早期型对照前翼轮廓、光学窗口和尾翼组件。","项目机队资料   /   AIM-9L"],
-    3:["美国","红外","1983 年开始交付。M 型改进了背景识别，采用低烟动力段。","USAF   /   AIM-9   ·   DCS F-15C 手册"],
+    2:["美国","红外","1976 年开始交付。L 型增加全向红外探测能力。可与早期型对照光学窗口和前翼轮廓。","USAF   /   AIM-9 Sidewinder"],
+    3:["美国","红外","1983 年开始交付。M 型改进了背景识别，采用低烟动力段。展台以循环制冷模拟散热。","USAF   /   AIM-9   ·   DCS F-15C 手册"],
     4:["苏联","红外","展品采用短弹体和小翼面布置。旋转模型可观察翼面间的位置关系。","项目机队资料   /   R-60M"],
     5:["苏联","红外","展品展示头部窗口、舵面与尾部构件。手册与机翼下挂载共用模型。","项目机队资料   /   R-73"],
     6:["美国","半主动雷达","后续雷达型展品。对照红外型号观察整流罩和翼面布局。","项目机队资料   /   AIM-7M"],
@@ -32,30 +32,34 @@ var start:=Vector2.ZERO
 var yaw:=1.26
 var tilt:=.32
 var scale_view:=1.
-var disc_phase:=0.
+const LAB=preload("res://detector_lab.gd")
+const GRAPH=preload("res://bench_graph.gd")
+var lab:LAB
 var animated:=true
 var elapsed:=0.
 var model_view:TextureRect
-var plate:Control
+var plate:GRAPH
 var span:=0.
-var demo:=true
-var readings:Array[Label]=[]
-var ambient:=22.
-var housing:=22.
-var power_on:=true
-var energy:=1.
-var contrast:=.65
-var response:=0.
+var readings:Dictionary={}
+var power:Button
+var illumination:Button
+var refrigeration:Button
+var pause:Button
+var intensity:HSlider
 
 func setup(index:int,right:float)->void:
+    name="StoreManual"
     choice=index
     var code:int=TYPES[choice]
     var note:Array=NOTES[code]
+    lab=LAB.new(code)
     span=size.x-right
+    var chart_h:=clampf(size.y*.285,166.,264.) if lab.enabled else 0.
+    var base:=size.y-chart_h-15.
     C.divider(self,0.,0.,span,size.y,Color("0a121c"))
     for i in 16:C.divider(self,span*(i+.5)/16.,0.,1.,size.y,Color("9bc3e80b"))
     for i in 12:C.divider(self,0.,size.y*(i+.5)/12.,span,1.,Color("9bc3e80b"))
-    C.label(self,"飞行手册    /    导弹    /    %02d"%[choice+1],35.,20.,span-70.,36.,16,C.PALE,2)
+    C.label(self,"飞行手册    /    挂载    /    %02d"%[choice+1],35.,20.,span-70.,36.,16,C.PALE,2)
     C.label(self,NAMES.STORES[code],31.,54.,span-70.,82.,60,C.INK,1)
     C.label(self,note[0]+"     ·     "+note[1],36.,136.,span-72.,34.,18,C.MUTED)
     stage=SubViewport.new()
@@ -69,7 +73,7 @@ func setup(index:int,right:float)->void:
     model_view.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     model_view.mouse_filter=MOUSE_FILTER_STOP
     model_view.mouse_default_cursor_shape=CURSOR_DRAG
-    C.place(self,model_view,0.,125.,span,size.y-235.)
+    C.place(self,model_view,0.,145.,span,base-253.)
     stage.size=Vector2i(model_view.size*minf(1.75,1900./span))
     model_view.gui_input.connect(_input_model)
     var studio:=WorldEnvironment.new()
@@ -90,121 +94,136 @@ func setup(index:int,right:float)->void:
     specimen=RIG.component(code)
     stage.add_child(specimen)
     var toggle:=C.button(self,"内构",span-138.,31.,104.,44.,Callable(),"dark","layers",16)
-    var legend:=C.label(self,"青  探测    紫  控制    黄  储能    灰  动力" if code not in [8,9] else "训练载荷    /    支撑结构",35.,size.y-145.,span-70.,38.,16,C.PALE)
+    var legend:=C.label(self,"前端  探测    紫  控制    黄  储能    灰  动力" if code not in [8,9] else "训练载荷    /    支撑结构",35.,base-113.,span-70.,34.,15,C.PALE)
     legend.visible=false
     toggle.pressed.connect(func():
         legend.visible=not legend.visible
         toggle.text="外观" if legend.visible else "内构"
         RIG.show_core(specimen,legend.visible)
+        if lab.enabled:_read()
         stage.render_target_update_mode=SubViewport.UPDATE_ONCE)
     _position()
-    C.label(self,"拖动旋转     滚轮缩放     双击复位",35.,size.y-96.,span-63.,34.,16,C.MUTED)
-    C.label(self,note[3],35.,size.y-53.,span-63.,30.,14,C.PALE,2)
+    C.label(self,"拖动旋转     滚轮缩放     双击复位",35.,base-76.,span-63.,30.,15,C.MUTED)
+    C.label(self,note[3],35.,base-44.,span-63.,27.,14,C.PALE,2)
     C.divider(self,span,0.,right,size.y,C.BASE)
     var x:=span+30.
     var w:=right-60.
-    C.label(self,"导弹图鉴",x,20.,w,51.,32,C.INK,1)
+    C.label(self,"挂载图鉴",x,14.,w,49.,29,C.INK,1)
     var choices:=[]
     for id in TYPES:choices.append(NAMES.STORES[id])
-    C.field(self,choices,index,x,83.,w,51.,changed.emit)
-    var text_:=C.label(self,note[2],x,151.,w,91.,17,C.INK)
+    C.field(self,choices,index,x,73.,w,45.,changed.emit)
+    var text_:=C.label(self,note[2],x,126.,w,87.,16,C.INK)
     text_.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    C.divider(self,x,254.,w)
-    C.label(self,"红外探测原理" if code>=10 else "系统概览",x,267.,w-95.,43.,21,C.INK,1)
-    demo=code>=10
-    if demo:
-        var btn:=C.button(self,"暂停",x+w-85.,268.,85.,38.,Callable(),"secondary","",15)
-        btn.pressed.connect(func():animated=not animated;btn.text="暂停" if animated else "继续")
-        plate=Control.new()
-        C.place(self,plate,x,322.,w,124.)
-        plate.draw.connect(_diagram)
-    var y:=454. if demo else 337.
-    var rows:=[["光学窗口","可见光外的热辐射" if note[1]!="半主动雷达" else "雷达整流罩"],
-        ["探测方式","单元探测 · 调制示意" if demo else note[1]],
-        ["电源","独立储能 · 可失电"],["动力段","工作、耗尽或失效"],["维护状态","由本次任务可靠性设置决定"]]
-    if demo:
-        rows=[["探测元件","硫化铅  PbS" if code==10 else "早期红外 · 材料待核"],
-            ["冷却方式","非制冷 · 自然散热" if code==10 else "被动散热 · 演示假设"],
-            ["壳体温度",""],["相对响应",""],["电源余量",""],["动力段","有限工作 · 可失效"]]
-    if code in [2,3]:
-        rows[0]=["探测材料","锑化铟  InSb  ·  系列资料"]
-        rows[1]=["冷却方式","制冷型" if code==2 else "闭式制冷  ·  手册描述"]
-        rows.insert(2,["首批交付","1976 年" if code==2 else "1983 年"])
-        rows.insert(3,["识别特征","全向红外" if code==2 else "改进热背景识别"])
-    elif code in [4,5]:
-        rows[0]=["探测元件","红外探测器"]
-        rows[1]=["工作方式","热对比信号 · 模拟器近似"]
-    if code in [8,9]:
-        rows=[["类别",note[1]],["安装位置","兼容内挂点"],["光学跟踪","无"],["飞行状态","随载机运动" if code==8 else "无动力"],["维护状态","随任务设置"]]
-    var row_h:=36. if demo else 43.
-    for item in rows:
+    C.divider(self,x,221.,w)
+    if lab.enabled:
+        plate=GRAPH.new()
+        plate.lab=lab
+        C.place(self,plate,22.,base,span-44.,chart_h)
+        var compact:=size.y<750.
+        var line:=30. if compact else 36.
+        C.label(self,"照射与接收" if lab.radar() else "红外探测演示",x,227.,w-92.,44.,21,C.INK,1)
+        pause=C.button(self,"暂停",x+w-87.,232.,87.,35.,_pause,"secondary","",15)
+        var y:=279.
+        for k in ["元件","调制","冷却","温度","电源"]:
+            C.divider(self,x,y,w)
+            C.label(self,k,x,y,w*.22,line,15,C.MUTED)
+            var value:=C.label(self,"",x+w*.22,y,w*.78,line,15,C.INK)
+            value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+            readings[k]=value
+            y+=line
         C.divider(self,x,y,w)
-        C.label(self,item[0],x,y,w*.35,row_h,16,C.MUTED)
-        var value:=C.label(self,item[1],x+w*.307,y,w*.693,row_h,16,C.INK)
-        value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-        readings.append(value)
-        y+=row_h
-    if demo:
-        var controls:=[[0,"低温",-8.],[1,"常温",22.],[2,"高温",42.]]
-        for item in controls:
-            C.button(self,item[1],x+item[0]*w*.216,y+7.,w*.208,36.,func():ambient=item[2],"default","",15)
-        var on:=C.button(self,"断电",x+w*.66,y+7.,w*.34,36.,Callable(),"secondary","",15)
-        on.pressed.connect(func():
-            power_on=not power_on
-            if power_on and energy<=0.:energy=1.
-            on.text="断电" if power_on else "接通")
-        y+=43.
-        _temperature(0.)
-    var caveat:=C.label(self,"温度与响应为演示值，非实测性能。批次差异不代表历史故障率。" if demo else "内构按功能分色，位置和比例为示意。",x,y+5.,w,57.,14,C.MUTED)
-    caveat.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    C.button(self,"快速入门",span,size.y-76.,right,76.,back.emit,"secondary","arrow--left",20)
+        C.label(self,"照射强度" if lab.radar() else "光源亮度",x,y+5.,w*.34,38.,15,C.MUTED)
+        intensity=HSlider.new()
+        intensity.min_value=0.
+        intensity.max_value=1.
+        intensity.step=.01
+        intensity.value=lab.source
+        intensity.value_changed.connect(func(v):lab.source=v)
+        C.place(self,intensity,x+w*.34,y+9.,w*.66,29.)
+        y+=50.
+        for i in 3:
+            var temp:float=[-8.,22.,42.][i]
+            C.button(self,["低温","常温","高温"][i],x+i*(w+4.)/3.,y,(w-8.)/3.,36.,_ambient.bind(temp),"default","",15)
+        y+=41.
+        var bw:=(w-8.)/3.
+        power=C.button(self,"断电",x,y,bw,37.,_power,"secondary","",15)
+        illumination=C.button(self,"遮挡",x+bw+4.,y,bw,37.,_cover,"secondary","",15)
+        refrigeration=C.button(self,"停冷",x+2.*(bw+4.),y,bw,37.,_cool,"secondary","",15)
+        refrigeration.disabled=lab.cooling==0
+        y+=44.
+        var caveat:=C.label(self,"示意盘、色彩、冷却与响应为展台拟合。",x,y,w,42.,14,C.MUTED)
+        caveat.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        C.button(self,"复位",x+w-89.,size.y-69.,89.,46.,_reset,"default","",16)
+        _read()
+    else:
+        C.label(self,"训练挂载",x,236.,w,45.,21,C.INK,1)
+        var table:=[["类别",note[1]],["探测器","无"],["调制盘","无"],["冷却","不适用"],
+            ["安装状态","挂点连接" if code==8 else "无动力"],["检查方式","切换内构查看支撑"]]
+        for j in table.size():
+            var y:=301.+j*42.
+            C.divider(self,x,y,w)
+            C.label(self,table[j][0],x,y,w*.42,41.,16,C.MUTED)
+            C.label(self,table[j][1],x+w*.42,y,w*.58,41.,16,C.INK).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    C.button(self,"快速入门",x,size.y-69.,w-100. if lab.enabled else w,46.,back.emit,"secondary","arrow--left",17)
 
-func _diagram()->void:
-    var origin:=Vector2(57.,60.)
-    var r:=42.
-    var width:=plate.size.x
-    plate.draw_rect(Rect2(0.,0.,width,124.),Color("101b28"))
-    plate.draw_circle(origin,r+1.,Color("7390aa"))
-    plate.draw_circle(origin,r,Color("182e42"))
-    for i in 6:
-        var a:=disc_phase+i*TAU/6.
-        plate.draw_arc(origin,26.,a,a+.46,16,Color("a2c1da"),21.,true)
-    plate.draw_circle(origin+Vector2(18.,-14.),4.,Color("ffac54"))
-    plate.draw_circle(origin,5.,Color("83c4ff"))
-    plate.draw_line(Vector2(116.,14.),Vector2(116.,110.),C.RULE)
-    plate.draw_string(C.font(),Vector2(131.,32.),"转盘遮光    /    相对亮度",HORIZONTAL_ALIGNMENT_LEFT,-1,15,C.MUTED)
-    var line:=PackedVector2Array()
-    for j in 91:
-        var t:float=j/90.
-        var level:=smoothstep(-.5,.5,cos(disc_phase*6.-(1.-t)*TAU*3.))
-        line.append(Vector2(132.+(width-153.)*t,96.-level*57.*response))
-    plate.draw_polyline(line,C.PALE,2.,true)
-    plate.draw_circle(line[-1],3.,Color("ffac54"))
+func _reset()->void:
+    lab=LAB.new(TYPES[choice])
+    plate.lab=lab
+    intensity.value=lab.source
+    animated=true
+    _read()
 
-func _temperature(dt:float)->void:
-    # Lumped heat balance for the gallery housing. Dimensionless signal
-    # and drain are display values only, independent of any flight controls.
-    var running:=power_on and energy>0.
-    var heat:=1.6 if running else 0.
-    housing+=(ambient+heat*4.-housing)*(1.-exp(-dt/4.))
-    energy=clampf(energy-(.0025 if running else 0.)*dt,0.,1.)
-    response=(contrast/(1.+.013*maxf(0.,housing-10.))) if running else 0.
-    readings[2].text="%.1f °C    /    环境 %.0f °C"%[housing,ambient]
-    readings[3].text="%.1f %%    ·    演示"%(100.*response)
-    readings[4].text="%.1f %%    ·    %s"%[100.*energy,"供电" if running else "断开"]
+func _pause()->void:
+    animated=not animated
+    _read()
+
+func _ambient(value:float)->void:
+    lab.ambient=value
+    _read()
+
+func _cover()->void:
+    lab.illuminated=not lab.illuminated
+    _read()
+
+func _power()->void:
+    lab.power=not lab.power
+    _read()
+
+func _cool()->void:
+    lab.cooler=not lab.cooler
+    _read()
+
+func _read()->void:
+    pause.text="暂停" if animated else "继续"
+    power.text="断电" if lab.power else "接通"
+    illumination.text="遮挡" if lab.illuminated else "移开"
+    refrigeration.text="被动" if not lab.cooling else "停冷" if lab.cooler else "制冷"
+    readings["元件"].text=LAB.MODELS[lab.code][0]
+    readings["调制"].text=LAB.PATTERNS[lab.pattern]
+    var cooling:String=LAB.COOLING[lab.cooling]
+    if lab.cooling==1:cooling+="  %.0f %%"%(100.*lab.cold_store/440.)
+    if lab.cooling>0 and not (lab.running() and lab.cooler):cooling+="   已停"
+    readings["冷却"].text=cooling
+    readings["温度"].text="环境 %.0f °C    元件 %.1f °C"%[lab.ambient,lab.element]
+    readings["电源"].text="%.1f %%    %.2f W"%[lab.energy*100./240.,lab.power_draw]
+    var core:=specimen.get_node_or_null("FunctionalGroups")
+    if core!=null and core.visible:
+        core.display(lab)
+        stage.render_target_update_mode=SubViewport.UPDATE_ONCE
+    plate.queue_redraw()
 
 func _process(delta:float)->void:
-    if not demo or not animated or not is_instance_valid(plate):return
+    if not animated or not is_instance_valid(plate):return
+    lab.advance(delta)
     elapsed+=delta
     if elapsed<1./30.:return
-    _temperature(elapsed)
-    if power_on and energy>0.:disc_phase=fposmod(disc_phase+.814*elapsed,TAU)
-    elapsed=0.
-    plate.queue_redraw()
+    elapsed=fmod(elapsed,1./30.)
+    _read()
 
 func _position()->void:
     specimen.basis=Basis(Vector3.FORWARD,tilt)*Basis(Vector3.UP,yaw)
-    var length_:float=[2.8,2.85,2.9,2.86,2.86,2.14,2.92,3.7,4.03,2.1,2.14][choice]
+    var extent:Array=specimen.get_meta("extent",[])
+    var length_:float=extent[1][2]-extent[0][2] if extent.size()==2 else 3.
     camera.set_orthogonal(length_*1.25*model_view.size.y/model_view.size.x*scale_view,.01,70.)
     camera.look_at_from_position(Vector3(0,0,5.),Vector3.ZERO,Vector3.UP)
     stage.render_target_update_mode=SubViewport.UPDATE_ONCE

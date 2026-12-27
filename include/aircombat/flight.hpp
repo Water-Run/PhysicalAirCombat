@@ -43,7 +43,7 @@ struct Mission {
     std::string opposing_wingman{};
     unsigned seed=20;
     std::optional<unsigned> weather_seed;
-    double cover=-1.;
+    double cover=-1.,humidity=-1.;
     bool assist=true;
     double initial_health=1.,life_hours=0.;
     int wear_mode=0;

@@ -316,6 +316,10 @@ struct Dynamics::Impl {
         s.cas_mps = aux->GetVcalibratedFPS() * foot;
         s.tas_mps = aux->GetVtrueFPS() * foot;
         s.mach = aux->GetMach();
+        const auto* air=exec.GetAtmosphere();
+        s.static_air_c=air->GetTemperature()*5./9.-273.15;
+        s.static_pressure_pa=air->GetPressure()*force/(foot*foot);
+        s.sound_mps=air->GetSoundSpeed()*foot;
         s.qbar_pa = aux->Getqbar() * force / (foot * foot);
         s.alpha_deg = s.tas_mps < 1 ? 0 : aux->Getalpha() * degrees;
         s.beta_deg = s.tas_mps < 1 ? 0 : aux->Getbeta() * degrees;

@@ -57,10 +57,10 @@ void math(){
     a=propagate({10,0,0},{340.,0,0},{340.,0,0},340.,0.,5.);
     require(a.count==1 && std::abs(a.wave[0].doppler-1.)<1.e-7,"sonic co-motion");
 }
-void pass(double speed,bool inside,bool output){
+void pass(double speed,bool inside,bool output,double breeze=0.,double sound=0.){
     Scene scene("data");
     Capture cap(output);
-    double front=-1,before=0,after=0;
+    double front=-1,before=0,after=0,first_sound=-1.;
     const Geo camera{25.,119.,0.};
     for(int i=0;i<540;++i) {
         const double t=i/60.;
@@ -69,19 +69,37 @@ void pass(double speed,bool inside,bool output){
         Json pose={{"slot",0},{"id","F-20"},{"position",{pos.lat,pos.lon,pos.alt}},{"angles",{0,0,90}},
             {"velocity",{speed,0.,0.}},{"motors",{{.99,.98,.75,1.,3,3690.,1.,70000.}}}};
         Json frame={{"tick",2*i},{"own",pose},{"state",{{"tas",speed},{"powered",true},{"volts",28.}}}};
+        frame["state"]["wind"]={0.,breeze,0.};
+        if(sound>0.)frame["state"]["soundMps"]=sound;
         Observer observer{inside?Vec{0,.4,-2.}:-d,{1,0,0},inside?Vec{speed,0,0}:Vec{},inside};
         scene.listen(frame.dump(),observer);
         const auto power=cap.append(scene);
         if(scene.metrics().booms && front<0)front=t;
+        if(first_sound<0. && scene.metrics().closest_m<10000.)first_sound=t;
         if(t<4.5)before+=power;
         if(t>6.)after+=power;
     }
     cap.report(inside?"inside":speed>340?"sonic":"pass");
     require(cap.peak>.08 && after>0.3,"audible pass");
-    if(inside || speed<340.)require(front<0 && before>.5,"spurious shock");
+    const double c=std::sqrt((sound>0.?sound*sound:401.87*(288.15-.0065*103.))+.0065*103.*401.87);
+    std::cout<<"pass Vg="<<speed<<" wind="<<breeze<<" c="<<c<<" front="<<front<<" pre="<<before<<'\n';
+    if(inside || speed-breeze<c){
+        require(front<0,"spurious shock");
+        if(!inside){
+            // Solve |r0 + wind*t| = c*t for the first emitted wave.
+            const double x=4.5*speed;
+            const double radius2=x*x+103.*103.+61.*61.;
+            const double k=c*c-breeze*breeze;
+            const double t0=(std::sqrt(x*x*breeze*breeze+k*radius2)-x*breeze)/k;
+            std::cout<<"initial wave "<<first_sound<<" analytic "<<t0<<'\n';
+            require(std::abs(first_sound-t0)<.026,"first sound time");
+        }
+        if(breeze==0. && sound==0.)require(before>.5,"weak lead-in");
+        else require(before>0.,"missing subsonic pre-pass sound");
+    }
     else{
-        const double c=std::sqrt(288.15*401.87);
-        const double arrival=4.5+std::hypot(103.,61.)*std::sqrt(1./(c*c)-1./(speed*speed));
+        const double airspeed=speed-breeze;
+        const double arrival=4.5+std::hypot(103.,61.)*std::sqrt(airspeed*airspeed/(c*c)-1.)/speed;
         std::cout<<"first shock "<<front<<", analytic "<<arrival<<" seconds, count "<<scene.metrics().booms<<" pre "<<before<<'\n';
         require(std::abs(front-arrival)<.026 && scene.metrics().booms==1 && before<1.e-9,
                 "wrong front time or duplicate shock");
@@ -181,6 +199,8 @@ int main(int argc,char** argv){
         std::filesystem::current_path(argv[1]);
         math();
         pass(218.,false,argc>2);pass(474.,false,argc>2);pass(474.,true,argc>2);
+        pass(350.,false,false,24.);pass(350.,false,false,-24.);
+        pass(330.,false,false,0.,308.);pass(330.,false,false,0.,350.);
         startup(argc>2);
         annunciator();panel_and_pass();
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

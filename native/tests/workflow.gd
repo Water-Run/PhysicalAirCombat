@@ -27,6 +27,9 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
+    if app.arguments.has("--exhibits-qa"):
+        await _exhibits()
+        return
     if app.arguments.has("--missions-qa"):
         await _missions()
         return
@@ -362,6 +365,39 @@ func run(subject:Node) -> void:
     viewer.playing=false
     viewer.seek(viewer.ticks.size()-1)
     ensure(viewer.frame.tick==tick and viewer.frame.own==app.frame.own,"last recorded aircraft state diverged")
+    if not ensure(viewer.sensor_data.size()==viewer.ticks.size(),"missing instrument tape"):return
+    if not ensure(not app.frame.state.get("storeMeter",{}).is_empty(),"missing selected instrument"):return
+    if not ensure(viewer.frame.state.storeMeter==app.frame.state.storeMeter,"live and recorded meter differ"):return
+    var end_meter:Dictionary=viewer.frame.state.storeMeter.duplicate()
+    viewer.seek(1)
+    viewer.seek(viewer.ticks.size()-1)
+    if not ensure(viewer.frame.state.storeMeter==end_meter,"meter changed after rewind"):return
+    viewer.metric=4
+    viewer.build()
+    await grab("replay-instrument",5)
+    var toggle:=InputEventKey.new()
+    toggle.pressed=true
+    for j in [3,5,6,7,8,9,10,11,2,1,0]:
+        toggle.keycode=KEY_F1+j
+        var expected:int=5 if j==6 else 6 if j==5 else j
+        if not ensure(viewer.control(toggle) and app.flight.camera.view==expected,"replay camera F"+str(j+1)):return
+    toggle.keycode=KEY_F2
+    toggle.shift_pressed=true
+    if not ensure(viewer.control(toggle) and app.flight.observer.current!="own","missing replay companion"):return
+    viewer.advance(-1)
+    if not ensure(app.flight.observer.current!="own","replay step lost companion"):return
+    toggle.keycode=KEY_P
+    if not ensure(viewer.control(toggle) and app.flight.observer.photo,"no replay photography"):return
+    var fixed_tick:int=viewer.cursor
+    var old_eye:Array=app.flight.observer.anchor.duplicate()
+    app.flight.observer.held[KEY_W]=true
+    await grab("replay-photography",4)
+    app.flight.observer.held.clear()
+    if not ensure(app.flight.observer.anchor!=old_eye and viewer.cursor==fixed_tick,"photo motion advanced tape"):return
+    viewer.control(toggle)
+    viewer.seek(viewer.ticks.size()-1)
+    viewer.metric=0
+    viewer.build()
     ensure(viewer.frame.recorded_fields[0]==app.runtime.skin_field(0),"recorded skin field diverged")
     viewer.advance(-1)
     ensure(viewer.frame.tick==tick-1,"missed a physics step")
@@ -719,4 +755,62 @@ func _missions()->void:
         if not ensure(actual.peers[i].id==others[i] and int(actual.peers[i].team)==(0 if i==0 else 1),"wrong team"):return
     sim.close()
     print("MISSION COMPLETE ",desired.aircraft," ",others," runway ",desired.runway," errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _exhibits()->void:
+    const SHOP=preload("res://store_manual.gd")
+    const BENCH=preload("res://detector_lab.gd")
+    var before:Dictionary=app.selection.duplicate(true)
+    if mobile:
+        app.preferences.palette=1
+        get_window().content_scale_size=Vector2i(1300,740)
+    await get_tree().process_frame
+    app.home._navigate(4)
+    for code in SHOP.TYPES:
+        app.home._pick_entry("load/"+str(code))
+        await get_tree().process_frame
+        var exhibit=app.home.reader.get_node("StoreManual")
+        if not ensure(exhibit.specimen.has_meta("extent") and exhibit.camera.size>0.,"unframed exhibit"):return
+        if code in [8,9]:
+            if not ensure(not exhibit.lab.enabled and exhibit.plate==null,"sensor on inert exhibit"):return
+        else:
+            var slow:=BENCH.new(code)
+            var fast:=BENCH.new(code)
+            for i in 90:slow.advance(1./30.)
+            for i in 1080:fast.advance(1./360.)
+            if not ensure(slow.trace==fast.trace and slow.element==fast.element and slow.phase==fast.phase,"step-dependent graph"):return
+            if not ensure(absf(fast.balance_error())<.00001 and absf(fast.energy+fast.joules_used-240.)<.000001,"bench energy drift"):return
+            if not ensure(fast.radar()==(code in [6,7]),"wrong sensor family"):return
+            if fast.radar():
+                if not ensure(fast.phase==0. and fast.transmitted>0.,"unexpected radar wheel"):return
+            else:
+                var open:=0
+                for entry in fast.trace:
+                    if entry.x>0.:open+=1
+                if not ensure(open>0 and open<fast.trace.size(),"static mask"):return
+            slow.illuminated=false
+            slow.advance(1.)
+            if not ensure(slow.transmitted==0. and slow.signal_level<.00001,"occluded source received"):return
+            var remaining:=slow.energy
+            slow.power=false
+            slow.advance(.5)
+            if not ensure(slow.energy==remaining,"battery drained with power removed"):return
+            if fast.cooling>0:
+                var natural:=BENCH.new(code)
+                natural.cooler=false
+                natural.advance(3.)
+                if not ensure(natural.element>fast.element and natural.energy>fast.energy,"cooling has no cost"):return
+            exhibit._reset()
+            exhibit.lab.advance(3.)
+            exhibit._pause()
+            var angle:float=exhibit.lab.phase
+            exhibit._process(.4)
+            if not ensure(exhibit.lab.phase==angle,"bench pause ignored"):return
+            exhibit._pause()
+        await grab("exhibit-"+str(code),4)
+        if code in [2,5,7,15,8]:
+            exhibit.get_node("内构").pressed.emit()
+            await grab("exhibit-core-"+str(code),3)
+    if not ensure(app.selection==before,"bench mutated live plan"):return
+    print("EXHIBIT COMPLETE ",SHOP.TYPES.size()," errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

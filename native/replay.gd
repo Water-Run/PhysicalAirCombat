@@ -18,6 +18,9 @@ var speed:=1.
 var cursor:=-1
 var time_pos:=0.
 var drag:=false
+var shortcuts:Dictionary={}
+var selection_pending:=false
+const KEYS=preload("res://hardware.gd")
 var frame:Dictionary={}
 var message:=""
 var until:=-1
@@ -35,6 +38,7 @@ var body_button:Button
 var original:Dictionary={}
 var mode_buttons:Array[Button]=[]
 var jump:LineEdit
+var sensor_data:=PackedVector4Array()
 var chart_data:=PackedVector4Array()
 var events:Array=[]
 var next_seq:=-1
@@ -49,6 +53,7 @@ func open(source:TAPE,flight:Node,first:bool=false)->void:
     ticks=tape.ticks
     if tape.overview.size()==ticks.size():
         chart_data=tape.overview
+        sensor_data=tape.sensor_history
         events=tape.marks
     mouse_filter=Control.MOUSE_FILTER_IGNORE
     scene.reset_camera()
@@ -82,6 +87,7 @@ func build()->void:
     plot.ticks=ticks
     plot.hz=hz_rate
     plot.samples=chart_data
+    plot.sensors=sensor_data
     plot.marks=events
     plot.tick_mode=by_tick
     plot.select(metric)
@@ -156,6 +162,7 @@ func _panel(value:int)->void:
         info.size.x=maxf(0.,camera_lock.position.x-info.position.x-5.)
 
 func _follow()->void:
+    if scene.observer.photo:scene.observer.reset()
     if fixed:_pin()
     if scene.camera.inside():
         scene.switch(1)
@@ -195,6 +202,7 @@ func _units()->void:
     _readout()
 
 func _pin()->void:
+    if scene.observer.photo:scene.observer.reset()
     if body_lock:_follow()
     if not fixed and scene.camera.inside():
         scene.switch(1)
@@ -247,7 +255,9 @@ func _show(i:int,jump:bool)->void:
     var delta:=0.
     if jump:
         until=-1
-        if not fixed and not body_lock:scene.reset_camera()
+        if not fixed and not body_lock and not scene.observer.photo:
+            if scene.observer.current=="own":scene.reset_camera()
+            else:scene.camera.force_sync=true
         scene.reset_effects()
         scene.sound.reset()
     elif cursor>=0:
@@ -275,7 +285,8 @@ func _show(i:int,jump:bool)->void:
         message=HISTORY.event_stamp(event,hz_rate)+"    "+HISTORY.replay_note(event,frame)
         if frame.events.size()>1:message+="    共 %d 条事件"%frame.events.size()
         until=int(frame.tick)+int(round(1.5*hz_rate))
-    scene.present(frame,delta,row.packet,not jump and playing)
+    # The photographer moves in wall time, independently of tape speed.
+    scene.present(frame,0. if scene.observer.photo else delta,row.packet,not jump and playing)
     scene.pause(not playing)
     _readout()
 
@@ -289,19 +300,30 @@ func _process(dt:float)->void:
             var item:=tape.result(i)
             if item.is_empty():
                 chart_data.append(Vector4.ZERO)
+                sensor_data.append(Vector4(0.,0.,0.,-1.))
                 continue
             var s:Dictionary=item.frame.state
             chart_data.append(Vector4(s.nz,s.integrity,s.altitude,s.tas*3.6))
+            sensor_data.append(preload("res://store_meter.gd").channels_at(s))
             for ev in item.frame.events:
                 if ev.seq>next_seq:
                     events.append([i,ev])
                     next_seq=int(ev.seq)
         if chart_data.size()==ticks.size() or Engine.get_process_frames()%12==0:
             plot.samples=chart_data
+            plot.sensors=sensor_data
             plot.select(metric)
-    if not playing or cursor<0:return
-    time_pos+=minf(dt,.15)*hz_rate*speed
-    var next:=tape.at_tick(floori(time_pos))
+    if cursor>=0:
+        if selection_pending and not is_instance_valid(scene.observer.menu):
+            selection_pending=false
+            scene.present(frame,0.,"",false)
+    if cursor<0:return
+    if playing:time_pos+=minf(dt,.15)*hz_rate*speed
+    var next:=tape.at_tick(floori(time_pos)) if playing else cursor
+    if scene.observer.photo:
+        if next>cursor:scene.observer.move(scene,minf(dt,.1))
+        else:scene.present(frame,dt,"",false)
+    if not playing:return
     if next>cursor:
         event_cursor=-1
         _show(next,false)
@@ -310,10 +332,45 @@ func _process(dt:float)->void:
         scene.pause(true)
         _readout()
 
+func _camera_key(e:InputEventKey)->bool:
+    var token:=KEYS._sample_key(e)
+    if token.is_empty():return false
+    var named:String=shortcuts.get(token,"")
+    var key:=token.get_slice("+",token.get_slice_count("+")-1)
+    var action:String=named if not named.is_empty() else shortcuts.get(key,"")
+    if action=="photo" and named==action:
+        if fixed:_pin()
+        if body_lock:_follow()
+        scene.observer.toggle(scene)
+        drag=false
+    elif action.begins_with("camera") and action.substr(6).is_valid_int():
+        var view:=int(action.substr(6))
+        if fixed:_pin()
+        if body_lock:_follow()
+        if not named.is_empty():
+            scene.observer.choose(scene,view,"own")
+        elif e.ctrl_pressed and e.shift_pressed:
+            scene.observer.open_list(scene,self,view)
+            selection_pending=true
+            return true
+        else:
+            scene.observer.cycle(scene,view,2 if e.alt_pressed else -1 if e.ctrl_pressed else 1)
+    else:return false
+    scene.present(frame,0.,"",false)
+    return true
+
 func control(e:InputEvent)->bool:
+    if is_instance_valid(scene.observer.menu):
+        if e is InputEventKey and e.keycode==KEY_ESCAPE:
+            scene.observer.close_list()
+            return true
+        return false
     if is_instance_valid(jump) and jump.has_focus() and e is InputEventKey:
         if e.keycode==KEY_ESCAPE:jump.release_focus();return true
         return false
+    if scene.observer.photo:
+        if e is InputEventMouse and panel_mode<2 and e.position.y>size.y-(286. if panel_mode==0 else 132.):return false
+        if scene.observer.input(e):return true
     if e is InputEventKey and e.pressed and not e.echo:
         match e.keycode:
             KEY_ESCAPE:closed.emit()
@@ -327,12 +384,7 @@ func control(e:InputEvent)->bool:
             KEY_RIGHT:advance(1)
             KEY_HOME:seek(0)
             KEY_END:seek(ticks.size()-1)
-            KEY_F1,KEY_F2,KEY_F3,KEY_F4,KEY_F5:
-                if fixed:_pin()
-                if body_lock:_follow()
-                scene.switch(e.keycode-KEY_F1)
-                scene.present(frame,0.,"",false)
-            _:return false
+            _:return _camera_key(e)
         return true
     if e is InputEventMouseButton:
         if not e.pressed:drag=false

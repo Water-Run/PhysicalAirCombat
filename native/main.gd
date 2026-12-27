@@ -35,6 +35,7 @@ var free_look:=false
 var mode:=State.STARTUP
 var last_mode:=State.LOCAL
 var runtime:RefCounted
+var meter:=preload("res://store_meter.gd").new()
 var data_root:=""
 var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A"}
@@ -730,6 +731,8 @@ func _fly(remote:bool)->void:
     hud.scene=flight
     map.hide()
     if not offline_playback:
+        meter.reset()
+        meter.sample(frame)
         _begin_record(remote)
         tape.capture(frame,packet,null if remote else runtime,{"op":"start"})
     cover.advance(5,"正在校验座舱与控制设备")
@@ -788,6 +791,7 @@ func _local(dt:float)->void:
         var req:={"op":"frame","steps":steps,"axes":axes,"buttons":buttons}
         if not last_axes.is_empty():req["prevAxes"]=last_axes
         if not _read(req):return
+        meter.sample(frame)
     else:
         # Store each solved step with its exact events, even if several
         # physical steps land between two rendered frames.
@@ -798,6 +802,7 @@ func _local(dt:float)->void:
                 req["axes"]=axes
                 req["buttons"]=buttons
             if not _read(req):return
+            meter.sample(frame)
             tape.capture(frame,packet,runtime,req)
             crossed.append_array(frame.events)
         if steps>1 and crossed.size()!=frame.events.size():
@@ -852,6 +857,7 @@ func _replay(from_file:=false)->void:
     C.full(layer,playback)
     playback.closed.connect(_end_replay)
     playback.ask.connect(_open_agent)
+    playback.shortcuts=driver.hotas.lookup.duplicate()
     playback.open(tape,flight,from_file)
 
 func _end_replay()->void:
@@ -956,6 +962,7 @@ func _remote(dt:float)->void:
         frame=pending
         packet=network_packet
         pending={}
+        meter.sample(frame)
         tape.capture(frame,packet,null,{"op":"server"})
         _present(dt)
     elif driver.look.length_squared()>.0:

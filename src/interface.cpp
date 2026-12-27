@@ -84,6 +84,7 @@ Mission parse_mission(const json& j) {
     m.opposing_wingman=j.value("opposingWingman",std::string{});
     m.hour=j.value("hour",16.5);
     m.fuel=j.value("fuel",.75);
+    if(j.contains("humidity"))m.humidity=scalar(j.at("humidity"),0.,100.);
     m.assist=j.value("assist",true);
     m.assist_level=optional_index(j,"assistLevel",m.assist?2:0,2);
     m.assist=m.assist && m.assist_level!=0;
@@ -407,6 +408,40 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
     frame["state"]["wearMode"]=w.mission.wear_mode;
     frame["state"]["assistLevel"]=w.mission.assist_level;
     const auto gust=wind_at(w.mission,a.geo(),w.time());
+    auto& state=frame["state"];
+    const auto& flight=a.flight;
+    const double rh=moisture(w.mission,gust,flight.altitude_m);
+    state["airC"]=rounded(flight.static_air_c,100.);
+    state["soundMps"]=rounded(flight.sound_mps,100.);
+    state["staticPa"]=rounded(flight.static_pressure_pa,1.);
+    state["humidity"]=rounded(rh);
+    // Only report a cloud where the surviving strip is actually loaded.
+    // Local suction peaks and the optical water scale are fitted.
+    auto& mist=state["vapor"]=json::array();
+    for(int side=0;side<2;++side){
+        const auto& wing=a.structure.wing_state(side);
+        for(int i=0;i<section_count;++i){
+            const auto& strip=wing.strip[i];
+            if(strip.area<=0. || strip.fraction<=0. || flight.wow || a.end!=End::flying)continue;
+            const bool tip=i==section_count-1 || wing.strip[i+1].fraction<.01;
+            const auto suction=std::min(flight.qbar_pa*1.9,(tip?1.48:.92)*std::abs(strip.normal)/strip.area);
+            const auto liquid=condensate(flight.static_air_c,flight.static_pressure_pa,rh,suction);
+            if(liquid>1.e-6)mist.push_back({side,i,vector(strip.point),rounded(liquid*1000.),tip});
+        }
+    }
+    const auto ice=ice_saturation(flight.static_air_c,rh);
+    state["iceSaturation"]=rounded(ice);
+    if(ice>1. && flight.static_air_c< -35.){
+        auto& trails=state["contrails"]=json::array();
+        for(int i=0;i<a.spec.engine_count;++i){
+            const auto& motor=a.structure.part(engine_part(i));
+            if(!motor.active || motor.detached || flight.engines[i].fuel_kg_h<=0.)continue;
+            const Vec exhaust=motor.center+Vec{0.,0.,motor.half.z};
+            const double rate=flight.engines[i].fuel_kg_h/3600.;
+            const double opacity=(1.-std::exp(-rate*2.))*(1.-std::exp(-4.*(ice-1.)));
+            trails.push_back({i,vector(exhaust),rounded(opacity)});
+        }
+    }
     frame["state"]["wind"]={rounded(gust.north+a.initial.wind_north_mps),rounded(gust.east+a.initial.wind_east_mps),rounded(gust.up)};
     frame["state"]["atmosphere"]={{"base",rounded(gust.base)},{"top",rounded(gust.top)},
         {"cover",rounded(gust.cover)},{"density",rounded(gust.condensate)},{"convection",rounded(gust.convection)},

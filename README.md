@@ -1,6 +1,6 @@
 # PhysicalAirCombat
 
-**基于物理的飞行战斗模拟器**　·　[Windows 试玩版说明](docs/2026.12.27.8.md)　·　[历次更新](docs/releases.md)　·　[飞行速查](docs/quick-flight.md)　·　[从源码构建](#从源码构建)
+**基于物理的飞行战斗模拟器**　·　[Windows 试玩版说明](docs/2026.12.27.9.md)　·　[历次更新](docs/releases.md)　·　[飞行速查](docs/quick-flight.md)　·　[从源码构建](#从源码构建)
 
 ![米格-29A 在海峡沿岸编队飞行，机外视角显示操纵输入与舵面位置](docs/media/orbit.webp)
 
@@ -96,9 +96,24 @@ PhysicalAirCombat 使用 Godot 和 C++。FlightGear 源码中的 JSBSim 推进�
 
 飞行计划提供自由飞行、冷舱、起飞、进近、编队、拦截、对地训练、受损返航和双机对抗。默认可从 [Open-Meteo](https://open-meteo.com/) 读取出发地天气，也能使用手动环境。当前云图和能见度仍有简化，强对流及其对各设备的影响尚未完整实现。
 
+## 任务库与气动云
+
+| 多机型筛选 | 任务简报和出场席位 |
+| --- | --- |
+| ![勾选机型](docs/media/missions-fleet.webp) | ![两组不同机型的四个席位](docs/media/missions-mixed.webp) |
+| **翼面凝结** | **F4 飞越** |
+| ![潮湿空气中局地凝结](docs/media/air-wet.webp) | ![固定机位观察 F-20](docs/media/air-fast.webp) |
+
+打开场景页，任选多个起点和机型，按简报核对每架飞机。用 F4 观察飞机接近和飞离。空气的温度、湿度、风与翼段受力影响画面和声音，试验条件详见[物理设计](docs/physical-world.md)。
+
 ## 机场手册
 
 手册中可按机场、地名、代号或跑道号查找。实拍图片有完整的[作者与许可记录](data/airfield-guide/NOTICE.md)。场景跑道的尺寸、位置和走向以模拟器数据为准。切换同场跑道、放大图片或对照地形时不会更改飞行计划。参阅[机场与照片](docs/airfields.md)。
+
+| 挂载图鉴与传感器演示 | 机位和回放 |
+| --- | --- |
+| ![内构与红外展台](docs/media/lab-9l.webp) | ![按步查看挂点的测量读数](docs/media/replay-instrument.webp) |
+| ![外部照射演示](docs/media/lab-radio.webp) | ![暂停时移动自由机位](docs/media/replay-photography.webp) |
 
 ## 控制、手册和飞行智能体
 

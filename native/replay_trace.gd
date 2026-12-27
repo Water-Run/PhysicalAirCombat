@@ -4,10 +4,12 @@ extends Control
 ## to screen pixels. Never interpolate damage across a discontinuity.
 const C=preload("res://carbon.gd")
 const H=preload("res://flight_history.gd")
-const TITLES:=["法向过载","结构完整度","高度","真空速"]
-const UNITS:=[" g"," %"," m"," km/h"]
+const TITLES:=["法向过载","结构完整度","高度","真空速","元件温度","独立电源","相对响应"]
+const UNITS:=[" g"," %"," m"," km/h"," °C"," %"," %"]
 var ticks:PackedInt64Array
 var samples:=PackedVector4Array()
+var sensors:=PackedVector4Array()
+var breaks:=PackedByteArray()
 var marks:Array=[]
 var cursor:=0
 var channel:=0
@@ -22,6 +24,9 @@ var high:=1.
 signal requested(index:int)
 
 func _value(i:int)->float:
+    if channel>=4:
+        if i>=sensors.size() or sensors[i].w<0.:return NAN
+        return sensors[i][channel-4]
     return samples[i][channel]*(100. if channel==1 else 1.)
 
 func _at(x:float)->int:
@@ -52,9 +57,13 @@ func _rebuild(width:int)->void:
     maximum.fill(-INF)
     low=0.
     high=1.
+    breaks.resize(width)
+    breaks.fill(0)
     for i in mini(samples.size(),ticks.size()):
         var j:=roundi(_fraction(ticks[i])*(width-1))
         var value:=_value(i)
+        if not is_finite(value):continue
+        if channel>=4 and i>0 and sensors[i-1].w!=sensors[i].w:breaks[j]=1
         low=minf(low,value)
         high=maxf(high,value)
         minimum[j]=minf(minimum[j],value)
@@ -76,7 +85,7 @@ func _draw()->void:
         if minimum[i]==INF:continue
         var a:=Vector2(i+66.,24.+h*(high-minimum[i])/(high-low))
         var b:=Vector2(a.x,24.+h*(high-maximum[i])/(high-low))
-        if last.x>0.:draw_line(last,a,C.PALE,1.3,true)
+        if last.x>0. and not breaks[i]:draw_line(last,a,C.PALE,1.3,true)
         if a.y-b.y>.01:draw_line(a,b,C.PALE,1.3,true)
         last=b
     for row in marks:
@@ -86,7 +95,10 @@ func _draw()->void:
         draw_line(Vector2(x,23.),Vector2(x,size.y-6.),Color("ff8c5c99"),1.5)
     var selected:=hover if hover>=0 else cursor
     var title:String=TITLES[channel]+"   "
-    if selected<samples.size():title+="%.2f"%_value(selected)+UNITS[channel]
+    if selected<samples.size():
+        var value:=_value(selected)
+        title+=("%.2f"%value+UNITS[channel]) if is_finite(value) else "无读数"
+        if channel>=4 and is_finite(value):title+="    挂点 %02d"%(int(sensors[selected].w)+1)
     title+="      "+("Tick %d"%ticks[selected] if tick_mode else H.event_stamp({"tick":ticks[selected]},hz))
     if samples.size()<ticks.size():title+="      读取记录  %d %%"%roundi(100.*samples.size()/ticks.size())
     draw_string(C.font(2),Vector2(66.,16.),title,HORIZONTAL_ALIGNMENT_LEFT,-1,13,C.INK)
