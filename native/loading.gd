@@ -19,6 +19,14 @@ var visible_frames:=0
 var drawn_seconds:=0.
 var last_tick:=0
 var skip:=false
+var tip:Array=[]
+
+func tips(fleet:Dictionary,fields:Array)->void:
+    var library:=preload("res://flight_tips.gd").new()
+    library.populate(fleet,fields)
+    tip=library.pick()
+    if OS.get_cmdline_user_args().has("--qa"):print("QA launch tips ",library.seen.size())
+    queue_redraw()
 
 func open(model:String,where_:String,phase:String,count:int,naming:=2)->void:
     code=model
@@ -123,6 +131,13 @@ func _brand()->void:
     draw_string(C.font(0),Vector2(size.x*.5-325.,y+37.),info,HORIZONTAL_ALIGNMENT_CENTER,650.,16,C.MUTED)
     var w:=minf(540.,size.x*.54)
     var origin:=Vector2((size.x-w)*.5,size.y-93.)
+    if not tip.is_empty():
+        var card_width:=minf(1040.,size.x-60.)
+        var start:=Vector2((size.x-card_width)*.5,origin.y-85.)
+        draw_string(C.font(1),start,tip[0],HORIZONTAL_ALIGNMENT_CENTER,card_width,15,C.PALE)
+        draw_multiline_string(C.font(),start+Vector2(0,30),tip[1],HORIZONTAL_ALIGNMENT_CENTER,
+            card_width,17,2,C.INK,TextServer.BREAK_MANDATORY|TextServer.BREAK_WORD_BOUND|TextServer.BREAK_ADAPTIVE)
+
     draw_rect(Rect2(origin,Vector2(w,3)),C.RULE)
     draw_rect(Rect2(origin,Vector2(w*float(stage)/maxi(stages,1),3)),C.BLUE)
     _text(status,origin+Vector2(0.,34.),15,0,C.MUTED)

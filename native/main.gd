@@ -40,10 +40,10 @@ var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
     "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
-    "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
+    "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":false,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
-    "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_position":1,"feedback_life":4,
-    "stats_mode":1,"feedback":false,"marker_fields":3,"label_view":0,"label_filter":0,"label_objects":true,
+    "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_view":0,"feedback_life":4,
+    "stats_mode":1,"feedback":true,"marker_fields":3,"label_view":0,"label_filter":0,"label_objects":true,
     "label_distance":10,"only_tracks":false,"strip_fields":2047}
 var preferences:Dictionary={}
 var run_config:Dictionary={}
@@ -94,7 +94,8 @@ var screenshot_requested:=false
 var error_count:=0
 var binding_sheet:Control
 var runtime_speed:=1.
-var rate_label:Label
+const FRAME_MONITOR=preload("res://frame_monitor.gd")
+var monitor:FRAME_MONITOR
 var earth_cache:Dictionary={}
 var earth_thread:Thread
 var decoder:MeshInstance3D
@@ -151,9 +152,11 @@ func _preferences()->void:
             var v=store.get_value("flight",key,default_options[key])
             if typeof(v)==typeof(default_options[key]):preferences[key]=v
     preferences.accent=clampi(int(preferences.accent),0,C.ACCENTS.size()-1)
+    HOME.LABELS.localized=preferences.localized_names
     C.accent(preferences.accent)
     layer.theme=C.theme()
     for k in HOME.SIM_DEFAULTS:selection[k]=preferences[k]
+    selection.physicsHz=360
     selection.assist=int(selection.assistLevel)>0
     preferences.quality=clampi(preferences.quality,0,3)
     preferences.volume=clampf(preferences.volume,0.,1.)
@@ -171,6 +174,7 @@ func _preferences()->void:
     menu_audio.apply(preferences)
 
 func _save_settings()->void:
+    HOME.LABELS.localized=preferences.localized_names
     C.accent(preferences.accent)
     layer.theme=C.theme()
     if not script_test:
@@ -294,6 +298,7 @@ func _boot()->void:
     home.hide()
     preload("res://performance.gd").install(data_root)
     home.charts=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/fleet.json"))
+    if is_instance_valid(cover):cover.tips(home.charts,fields)
     var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")
     if atlas!=null and atlas.open(data_root):
         var ridge:=[]
@@ -632,6 +637,7 @@ func _normalize(config:Dictionary)->Dictionary:
     var result:=selection.duplicate(true)
     if not config.has("stations"):result.erase("stations")
     result.merge(config,true)
+    result.physicsHz=360
     if result.has("stations"):
         result.stations=result.stations.map(func(value):return int(value))
     for key in ["scenario","weather","runway","seed","players","loadout","sandbox","testDirection","physicsHz"]:
@@ -648,6 +654,7 @@ func _start(restarting:=false)->void:
     _unlock_pointer()
     tape.finish()
     offline_playback=false
+    run_config.physicsHz=360
     if not _read({"op":"start","config":run_config,"archive":true}):return
     _fly(false)
 
@@ -657,7 +664,7 @@ func _fly(remote:bool)->void:
     bay.suspend(true)
     Engine.max_fps=previous_cap
     last_axes.clear()
-    Engine.physics_ticks_per_second=clampi(int(frame.get("hz",run_config.get("physicsHz",120))),30,360)
+    Engine.physics_ticks_per_second=clampi(int(frame.get("hz",run_config.get("physicsHz",360))),30,360)
     if flight!=null:
         flight.hide()
         flight.air.shell.visible=false
@@ -763,12 +770,13 @@ func _present(dt:float)->void:
     map.sync(frame)
 
 func _local(dt:float)->void:
-    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",120))),30,360)
+    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",360))),30,360)
     var inv_hz:=1./float(sim_hz)
     accumulator+=minf(dt,.16)*float(sim_hz)
     var steps:=mini(maxi(20,int(ceil(float(sim_hz)*.16))),int(accumulator))
     if steps==0:return
     accumulator-=steps
+    var started:=Time.get_ticks_usec()
     var axes:=driver.sample(steps*inv_hz)
     var buttons:=driver.drain()
     if frame.state.mode==5 and flight.camera.inside() and frame.own.end==0:
@@ -794,6 +802,7 @@ func _local(dt:float)->void:
             frame.events=crossed
             packet=JSON.stringify(frame,"",false,true)
     last_axes=axes.duplicate()
+    if is_instance_valid(monitor):monitor.sample_simulation(Time.get_ticks_usec()-started,steps,sim_hz,frame)
     _present(steps*inv_hz)
 
 func _begin_record(remote:bool)->void:
@@ -801,7 +810,7 @@ func _begin_record(remote:bool)->void:
     dump_alert=false
     var version:=str(ProjectSettings.get_setting("application/config/version"))
     var build:=str(ProjectSettings.get_setting("application/config/build_id","development"))
-    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",120))),30,360)
+    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",360))),30,360)
     if not tape.begin(run_config,version,remote,"user://dumps",build,sim_hz):
         _notice(tape.error)
         dump_alert=true
@@ -845,6 +854,7 @@ func _replay(from_file:=false)->void:
 func _end_replay()->void:
     if mode!=State.REPLAY:return
     flight.pin_replay(false)
+    flight.lock_airframe(false)
     playback.set_process(false)
     playback.hide()
     playback.queue_free()
@@ -898,7 +908,6 @@ func _process(delta:float)->void:
         dump_alert=true
         _notice(tape.error)
         tape.finish()
-    if is_instance_valid(rate_label):rate_label.text="%3d FPS"%Engine.get_frames_per_second()
     match mode:
         State.MENU:_menu_frame(delta)
         State.LOCAL:_local(delta*runtime_speed)
@@ -960,8 +969,8 @@ func _notice(message:String)->void:
         return
     if banner!=null:banner.queue_free()
     var w:=clampf(C.font(0).get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+50.,235.,770.)
-    banner=C.label(layer,message,layer.size.x*.5-w*.5,87.,w,52.,18)
-    banner.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    banner=C.label(layer,message,24.,83.,w,45.,16)
+    banner.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
     banner.add_theme_stylebox_override("normal",C.rect(Color("12181ef5"),15.,2,C.PALE))
     get_tree().create_timer(3.7).timeout.connect(_expire_notice.bind(banner.get_instance_id()))
 
@@ -1024,7 +1033,7 @@ func _configure_inputs()->void:
     if is_instance_valid(binding_sheet):return
     binding_sheet=preload("res://bindings.gd").new()
     C.full(layer,binding_sheet)
-    binding_sheet.open(driver.hotas)
+    binding_sheet.open(driver.hotas,is_instance_valid(home) and home._light_scheme())
     binding_sheet.closed.connect(func():
         binding_sheet.queue_free()
         binding_sheet=null)
@@ -1069,13 +1078,18 @@ func _command(key:String,value:=1.) -> void:
                 runtime_speed=1. if key=="time_normal" else clampf(runtime_speed*(.5 if key=="time_down" else 2.),.25,4.)
         "end_flight":_menu()
         "mirrors","reset_mirror","lamp","visor":flight.cockpit_control(key)
+        "toggle_labels":
+            preferences.labels=not preferences.labels
+            _save_settings()
+            _notice("画面内标签已开启" if preferences.labels else "画面内标签已关闭")
         "fps":
-            if is_instance_valid(rate_label):
-                rate_label.queue_free()
-                rate_label=null
+            if is_instance_valid(monitor):
+                monitor.hide_monitor()
+                monitor=null
             else:
-                rate_label=C.label(layer,"",24,72,168,34,18,C.GOOD,2)
-
+                monitor=FRAME_MONITOR.new()
+                monitor.position=Vector2(layer.size.x-382.,24.)
+                layer.add_child(monitor)
         "camera_next":flight.switch((flight.camera.view+1)%flight.camera.NAMES.size())
         "shot_next":flight.camera.next_shot()
         "zoom":flight.camera.zoom(value)
@@ -1200,7 +1214,11 @@ func _attach_viewport_screenshot()->void:
         agent_panel.add_image_attachment(att)
 
 func _input(e:InputEvent)->void:
-    if is_instance_valid(exit_dialog):return
+    if is_instance_valid(exit_dialog):
+        if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:
+            _cancel_exit()
+            get_viewport().set_input_as_handled()
+        return
     if e is InputEventKey and DRIVER.HARDWARE.system_key(e):
         if not e.pressed:driver.hotas.handle(e)
         return
@@ -1291,6 +1309,7 @@ func _input(e:InputEvent)->void:
         get_viewport().set_input_as_handled()
 
 func _unhandled_input(e:InputEvent)->void:
+    if is_instance_valid(exit_dialog):return
     if is_instance_valid(llm_modal) or (is_instance_valid(agent_panel) and agent_panel.visible):return
     var focus_owner:=get_viewport().gui_get_focus_owner()
     if mode==State.MENU and e is InputEventKey and e.pressed and not e.echo:
@@ -1310,36 +1329,82 @@ func _notification(what:int)->void:
         _unlock_pointer()
         driver.clear_held()
         if mode==State.LOCAL and not script_test and driver.pause_on_focus_loss:_toggle_pause()
+    if what==NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(exit_dialog):_cancel_exit();return
     if what==NOTIFICATION_WM_GO_BACK_REQUEST and mode in [State.LOCAL,State.REMOTE,State.PAUSE]:
         if map!=null and map.visible:map.hide()
         elif hud!=null and hud.panel_open:hud.set_panel(false)
         else:_toggle_pause()
 
-var exit_dialog:ConfirmationDialog
+var exit_dialog:Control
+var exit_return:Control
+var resume_on_cancel:=false
+
 func _confirm_exit()->void:
     if is_instance_valid(exit_dialog):
-        exit_dialog.grab_focus()
+        exit_dialog.get_node("Modal/Cancel").grab_focus()
         return
+    if frozen:return
     if is_instance_valid(driver):driver.clear_held()
+    exit_return=get_viewport().gui_get_focus_owner()
     _unlock_pointer()
-    var resume:=mode==State.LOCAL
-    if resume:_toggle_pause()
-    exit_dialog=ConfirmationDialog.new()
-    exit_dialog.title="退出模拟器"
-    exit_dialog.dialog_text="结束本次飞行并退出模拟器？已记录的回放会保留。" if mode in [State.LOCAL,State.PAUSE,State.REPLAY,State.REMOTE] else "确定退出 PhysicalAirCombat 模拟器？"
-    exit_dialog.ok_button_text="退出模拟器"
-    exit_dialog.cancel_button_text="取消"
-    exit_dialog.exclusive=true
-    exit_dialog.theme=C.theme()
-    add_child(exit_dialog)
-    exit_dialog.confirmed.connect(func():
-        exit_dialog.queue_free()
-        _quit())
-    exit_dialog.canceled.connect(func():
-        exit_dialog.queue_free()
-        if resume and mode==State.PAUSE:_toggle_pause())
-    exit_dialog.popup_centered(Vector2i(476,174))
-    exit_dialog.get_cancel_button().grab_focus()
+    resume_on_cancel=mode==State.LOCAL
+    if resume_on_cancel:_toggle_pause()
+    exit_dialog=Control.new()
+    exit_dialog.name="QuitConfirmation"
+    exit_dialog.z_index=3800
+    C.full(layer,exit_dialog)
+    var scrim:=ColorRect.new()
+    scrim.color=Color("090b108c")
+    C.full(exit_dialog,scrim)
+    scrim.mouse_filter=Control.MOUSE_FILTER_STOP
+    var card:=Control.new()
+    card.name="Modal"
+    exit_dialog.add_child(card)
+    card.set_anchors_preset(Control.PRESET_CENTER)
+    card.size=Vector2(490.,206.)
+    card.offset_left=-245.
+    card.offset_top=-103.
+    card.offset_right=245.
+    card.offset_bottom=103.
+    var light:bool=is_instance_valid(home) and home._light_scheme()
+    C.divider(card,0,0,490,206,C.PANEL)
+    C.label(card,"退出模拟器？",22,15,418,43,23,C.INK,1)
+    var text:="当前飞行将结束，已录制的回放会保留。" if mode in [State.PAUSE,State.REMOTE] else "回放将停止，录制文件会保留。" if mode==State.REPLAY else "即将关闭 PhysicalAirCombat。"
+    var line:=C.label(card,text,23,64,436,57,17,C.MUTED)
+    line.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    line.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+    var dismiss:=C.button(card,"",441,0,49,49,_cancel_exit,"ghost","close",16)
+    dismiss.name="Dismiss"
+    dismiss.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    dismiss.tooltip_text="关闭对话框  ·  Esc"
+    var cancel:=C.button(card,"关闭",0,146,245,60,_cancel_exit,"secondary","",17)
+    var confirm:=C.button(card,"退出模拟器",245,146,245,60,_accept_exit,"primary","",17)
+    cancel.name="Cancel"
+    confirm.name="Confirm"
+    cancel.alignment=HORIZONTAL_ALIGNMENT_LEFT
+    confirm.alignment=HORIZONTAL_ALIGNMENT_LEFT
+    var buttons:=[cancel,confirm,dismiss]
+    for i in buttons.size():
+        var button:Button=buttons[i]
+        button.focus_next=button.get_path_to(buttons[(i+1)%3])
+        button.focus_previous=button.get_path_to(buttons[(i+2)%3])
+        button.focus_neighbor_left=button.focus_previous
+        button.focus_neighbor_right=button.focus_next
+        button.focus_neighbor_top=button.focus_previous
+        button.focus_neighbor_bottom=button.focus_next
+    if light:C._light(card)
+    cancel.grab_focus()
+
+func _cancel_exit()->void:
+    if not is_instance_valid(exit_dialog) or frozen:return
+    exit_dialog.hide()
+    exit_dialog.queue_free()
+    exit_dialog=null
+    if resume_on_cancel and mode==State.PAUSE:_toggle_pause()
+    elif is_instance_valid(exit_return) and exit_return.is_visible_in_tree():exit_return.grab_focus()
+
+func _accept_exit()->void:
+    if not frozen:_quit()
 
 func _quit(status:int=0)->void:
     if not is_inside_tree():return

@@ -36,6 +36,17 @@ func run(subject:Node) -> void:
         if app.arguments.has("--home-only"):
             app._quit()
             return
+        app._confirm_exit()
+        await grab("quit-modal",5)
+        if not ensure(app.get_viewport().gui_get_focus_owner()==app.exit_dialog.get_node("Modal/Cancel"),"default quit focus"):return
+        app._cancel_exit()
+        app.preferences.palette=1
+        app.home.redraw_page()
+        app._configure_inputs()
+        await grab("bindings-light",6)
+        app.binding_sheet._finish()
+        app.preferences.palette=0
+        app.home.redraw_page()
         app._configure_inputs()
         await grab("bindings",6)
         app.binding_sheet._tab(1)
@@ -148,9 +159,9 @@ func run(subject:Node) -> void:
         ensure(app.home.shelf.first=="view:all_vision","deep setting search blackout")
         app.home._pick_entry(app.home.shelf.first)
         ensure(app.home.focused_setting=="all_vision","focus setting highlight")
-        app.home.shelf.query.text="帧率"
+        app.home.shelf.query.text="物理模拟频率"
         app.home.shelf.render()
-        ensure(app.home.shelf.first=="physics:physicsHz","deep setting search physicsHz")
+        ensure(app.home.shelf.first!="physics:physicsHz","retired clock editor")
         app.home.shelf.query.text="航迹"
         app.home.shelf.render()
         ensure(app.home.shelf.first=="labels/0:only_tracks","deep setting search tracks")
@@ -235,6 +246,23 @@ func run(subject:Node) -> void:
     app.hud.set_panel(false)
     app._command("camera",2.)
     await grab("orbit",34)
+    app._command("toggle_labels")
+    app._command("fps")
+    await grab("monitor-labels",121)
+    var aid=app.hud.aids
+    ensure(app.monitor.low>0.,"1% Low did not fill")
+    ensure(aid.silhouettes.size()>0,"no projected aircraft bounds")
+    var own:Variant=aid.last_positions.get("air"+str(int(app.frame.slot)))
+    if ensure(own!=null,"missing own label"):
+        for rect in aid.occupied:
+            if rect.position==own[0]:
+                ensure(aid._overlap(rect)==0.,"label overlaps plane")
+                ensure(not app.monitor.get_global_rect().intersects(rect),"label under performance panel")
+    print("QA meter ",app.monitor.fps," low ",app.monitor.low," boxes ",aid.silhouettes," tags ",aid.occupied)
+    app.monitor.collapse()
+    await grab("monitor-folded",4)
+    app._command("fps")
+    app._command("toggle_labels")
     app._command("view_strip")
     await grab("strip",7)
     ensure(app.hud.strip.visible,"current view strip setting")
@@ -366,9 +394,16 @@ func _trial(which:int)->void:
     app.home._navigate(9)
     var editor=app.home.page.get_node("Sandbox")
     editor._apply(which)
-    if "--dry-trial" in app.arguments:editor._value("testFuel",0.)
+    editor._value("testFuel",0. if "--dry-trial" in app.arguments else 75.)
+    print("TRIAL fuel ",editor.draft.testFuel)
     editor._value("trialSpeed",1.)
-    editor._value("physicsHz",240 if which in [1,5] else 120)
+    for opt in app.arguments:
+        if opt.begins_with("--trial-model="):
+            var model:String=opt.substr(14)
+            if not ensure(model in editor.aircraft,"model absent in sandbox"):return
+            editor._value("aircraft",model)
+            editor._build()
+    if not ensure(int(editor.draft.physicsHz)==360,"sandbox clock drift"):return
     await grab("trial-%d"%which,8)
     editor.panel.get_node("LaunchTrial").pressed.emit()
     for i in 3600:
@@ -383,6 +418,16 @@ func _trial(which:int)->void:
     if not ensure(app.frame.tick>=last,"trial not advancing"):return
     app._toggle_pause()
     await grab("trial-%d-inspect"%which,6)
+    var plate=app.hud.pause_sheet
+    plate._change(4)
+    await grab("trial-%d-report"%which,4)
+    if which>=3:
+        var sheets:=0
+        for part in app.frame.own.damage:
+            if part.get("openedM2",0.)>0.:
+                sheets+=1
+                print("TRIAL sheet ",part.id," area ",part.openedM2," local ",part.health)
+        print("TRIAL opened ",sheets," integrity ",app.frame.state.integrity)
     app._command("replay")
     if not ensure(app.mode==app.State.REPLAY,"trial tape did not open"):return
     var viewer=app.playback
@@ -399,11 +444,21 @@ func _trial(which:int)->void:
     app.flight.camera.pan(Vector2(228.,-18.))
     viewer.seek(strike)
     viewer._pin()
+    viewer._panel(1)
+    if not ensure(viewer.camera_lock.visible and not viewer.plot.visible,"compact replay"):return
+    viewer._panel(2)
+    if not ensure(not viewer.camera_lock.visible and not viewer.play.visible,"hidden replay"):return
+    viewer._panel(0)
     var saved:Array=app.flight.replay_anchor.duplicate()
     viewer.advance(1)
     if not ensure(saved==app.flight.replay_anchor,"trial camera moved"):return
     await grab("trial-%d-event"%which,4)
     viewer._pin()
+    viewer._follow()
+    var relative:Transform3D=app.flight.follow_transform
+    viewer.advance(1)
+    if not ensure(relative.is_equal_approx(app.flight.follow_transform),"lost follow transform"):return
+    viewer._follow()
     if which<3:
         var motion:=Vector3(viewer.frame.own.velocity[0],0.,viewer.frame.own.velocity[2]).normalized()
         var right:=motion.cross(Vector3.UP)
@@ -411,14 +466,37 @@ func _trial(which:int)->void:
         var eye:=centre+right*41.+Vector3.UP*9.-motion*7.
         app.flight.camera.look_at_from_position(eye,centre)
         viewer._pin()
-    var first:=maxi(0,strike-roundi(hz*.24))
+    var inspect:bool="--step-qa" in app.arguments
+    if inspect and which<3:
+        viewer._pin()
+        var travel:=Vector3(viewer.frame.own.velocity[0],0.,viewer.frame.own.velocity[2]).normalized()
+        var focus:=travel*11.65-Vector3.UP*float(viewer.frame.state.agl)*.55
+        app.flight.camera.fov=48.
+        app.flight.camera.look_at_from_position(focus+travel.cross(Vector3.UP)*32.5+Vector3.UP*6.-travel*2.,focus)
+        viewer._pin()
+    if inspect and which>=3:
+        var target:Vector3=Vector3.ZERO
+        for part in viewer.frame.own.damage:
+            if part.has("breach") and part.get("openedM2",0.)>0.:
+                target=Vector3(part.breach[0],part.breach[1],part.breach[2])
+                break
+        var rig=app.flight.ownship
+        var at:Vector3=rig.global_transform*target
+        var eye:Vector3=rig.global_transform*(target+Vector3(-3.,4.,1.))
+        app.flight.camera.look_at_from_position(eye,at)
+        viewer._follow()
+    var first:=maxi(0,strike-roundi(hz*(.05 if inspect else .24)))
     viewer.seek(first)
-    var dir:=folder+"/trial-"+str(which)+("-dry" if "--dry-trial" in app.arguments else "")+"/"
+    var name_suffix:="" if viewer.frame.own.id==craft else "-"+str(viewer.frame.own.id)
+    var dir:=folder+("/step-" if inspect else "/trial-")+str(which)+name_suffix+("-dry" if "--dry-trial" in app.arguments else "")+"/"
     DirAccess.make_dir_recursive_absolute(dir)
     viewer.visible=false
     var count:=0
     var until:=mini(viewer.ticks.size(),strike+roundi(hz*(.65 if which<3 else .32)))
     var step:=maxi(1,roundi(hz/72.)) if which<3 else 1
+    if inspect:
+        until=mini(viewer.ticks.size(),strike+roundi(hz*.23))
+        step=1
     for i in range(first,until,step):
         if i>first:viewer._show(i,false)
         await RenderingServer.frame_post_draw

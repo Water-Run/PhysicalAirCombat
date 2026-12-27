@@ -119,6 +119,8 @@ class Contract(unittest.TestCase):
                 events=[]
                 for _ in range(84 if mode==1 else 21):
                     frame=self.sim.request("frame",steps=9)
+                    stamps=[(e["tick"],e["fraction"],e["seq"]) for e in frame["events"]]
+                    self.assertEqual(stamps,sorted(stamps))
                     events.extend(e["key"] for e in frame["events"])
                 self.assertIn(["","impact","direct","proximity","proximity","inert_contact"][mode],events)
                 if mode==5:

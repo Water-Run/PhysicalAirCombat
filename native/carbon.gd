@@ -234,8 +234,23 @@ static func _light(control:Control)->void:
     elif control is Label:
         var old:=control.get_theme_color("font_color")
         control.add_theme_color_override("font_color",BLUE.darkened(.17) if old.is_equal_approx(PALE) else             Color("525252") if old.is_equal_approx(MUTED) else foreground)
+    elif control is LineEdit:
+        control.add_theme_stylebox_override("normal",rect(Color("e0e0e0"),12.,1,Color("6f6f6f")))
+        control.add_theme_stylebox_override("read_only",rect(Color("e0e0e0"),12.,1,Color("c6c6c6")))
+        var active:=rect(Color("e0e0e0"),12.)
+        active.set_border_width_all(2)
+        active.border_color=BLUE
+        control.add_theme_stylebox_override("focus",active)
+        for key in ["font_color","caret_color","clear_button_color"]:control.add_theme_color_override(key,foreground)
+        control.add_theme_color_override("font_placeholder_color",Color("6f6f6f"))
+        control.add_theme_color_override("selection_color",Color(BLUE,.25))
     elif control is Button:
         var kind:String=control.get_meta("variant","default")
+        if control is OptionButton:
+            var popup:PopupMenu=control.get_popup()
+            popup.add_theme_stylebox_override("panel",rect(Color.WHITE,4.))
+            popup.add_theme_stylebox_override("hover",rect(Color.WHITE.lerp(BLUE,.13),8.))
+            for key in ["font_color","font_hover_color","font_accelerator_color"]:popup.add_theme_color_override(key,foreground)
         if kind in ["primary","active","danger","secondary","dark"]:return
         if control is OptionButton:control.add_theme_constant_override("modulate_arrow",1)
         var fill:=Color("e0e0e0") if kind=="field" else Color("ffffff")
@@ -251,5 +266,8 @@ static func _light(control:Control)->void:
         control.add_theme_stylebox_override("focus",focus)
         for item in ["font_color","font_hover_color","font_focus_color","icon_normal_color","icon_hover_color"]:
             control.add_theme_color_override(item,foreground)
+    if control is SpinBox:
+        _light(control.get_line_edit())
+        for key in ["up_icon_modulate","down_icon_modulate"]:control.add_theme_color_override(key,foreground)
     for item in control.get_children():
         if item is Control:_light(item)

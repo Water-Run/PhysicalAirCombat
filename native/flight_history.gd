@@ -51,6 +51,20 @@ func record(frame:Dictionary)->void:
         if logs.size()>180:logs.pop_back()
     event_tick=latest
 
+# Event work belongs to the receiving aircraft. Old tapes can lack
+# a measurement. In particular a missing field does not imply a miss.
+static func describe(event:Dictionary,slot:=-1)->String:
+    var title:String=EVENTS.get(event.key,event.key)
+    if event.key not in ["direct","proximity","collision"] or not event.has("workJ"):return title
+    var received:bool=event.actor==slot if event.key=="collision" else event.target==slot
+    var subject:="" if slot<0 else ("本机" if received else "对方")
+    var joules:=float(event.workJ)
+    if event.key=="proximity":title="近炸"
+    if joules<=0.:return subject+title+" · 未接触"
+    var amount:="%.0f J"%joules if joules<1000. else "%.1f kJ"%(joules*.001)
+    if joules>=1.e6:amount="%.2f MJ"%(joules*1.e-6)
+    return subject+title+" · "+amount
+
 static func event_stamp(event:Dictionary,hz:=120.)->String:
     var ms:=int(event.get("timeMs",roundi(float(event.tick)*1000./maxf(30.,hz))))
     return "%02d:%02d:%02d.%03d"%[ms/3600000,(ms/60000)%60,(ms/1000)%60,ms%1000]

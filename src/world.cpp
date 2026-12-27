@@ -873,7 +873,7 @@ void World::step(){
             const auto& p=a->structure.part(i);
             if(p.fire>=.04 && before[i]<.04 && !p.detached)
                 record("fire",*a,-1,i,p.fire,Weapon::none,
-                       a->frame().world(p.breached?p.breach:p.center).added_to(a->geo()));
+                       a->frame().world(p.breached?p.breach:p.center).added_to(a->geo()),1.);
         }
     }
     for(auto& a:slots)if(a->escape.phase!=EscapePhase::seated || a->escape.presses)advance_escape(*a);
@@ -905,7 +905,7 @@ void World::step(){
             spill.owner=a.id;spill.serial=++serial;
             spill.work=work;spill.fuel=spilled;
             spill.marks.push_back({{},work,spilled*.082,0.});
-            record("spill",a,-1,id,spilled,Weapon::none,spill.origin);
+            record("spill",a,-1,id,spilled,Weapon::none,spill.origin,1.);
             wreckage.push_back(std::move(spill));
         }
     }
@@ -939,6 +939,18 @@ void World::step(){
     update_debris(previous_serial);
     update_wreckage(previous_serial);
     update_objectives();
+    // Phases run in solver order. Publish this step in physical-time
+    // order, retaining causal order for contacts at the same fraction.
+    auto begin=history.end();
+    while(begin!=history.begin() && (begin-1)->tick==tick)--begin;
+    if(history.end()-begin>1){
+        auto earlier=[](const FlightEvent& x,const FlightEvent& y){return x.fraction<y.fraction;};
+        if(!std::is_sorted(begin,history.end(),earlier)){
+            int sequence=begin->sequence;
+            std::stable_sort(begin,history.end(),earlier);
+            for(auto event=begin;event!=history.end();++event)event->sequence=sequence++;
+        }
+    }
     ++tick;
 }
 void World::advance(unsigned steps){ for(unsigned i=0;i<steps;++i)step(); }

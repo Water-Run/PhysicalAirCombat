@@ -30,6 +30,7 @@ uniform bool detached_piece=false;
 uniform bool rigid_link=false;
 uniform bool under_skin=false;
 varying float local_damage;
+varying flat int opening_count;
 uniform float skin_temperature=0.;
 
 instance uniform vec3 modal : instance_index(0);
@@ -168,6 +169,7 @@ float material_loss(vec3 p,int id){
 
 void vertex(){
     local_damage=0.;
+    opening_count=0;
     vec3 p = (reference * vec4(VERTEX,1.0)).xyz;
     location=p;
     vec3 offset = vec3(0.0);
@@ -209,6 +211,7 @@ void vertex(){
     if(structure_active && member>=0){
         vec4 sample_=texelFetch(skeleton,ivec2(2,member),0);
         material_heat=sample_.a;
+        if(member<24 && !under_skin)opening_count=clamp(int(texelFetch(skeleton,ivec2(27,member),0).w),0,14);
         if(inspection==6)diagnostic=clamp(sample_.x*.5,0.,1.);
         if(inspection==4 && rib_count==0)diagnostic=.5;
     }
@@ -276,8 +279,29 @@ void fragment(){
         vec4 bits=texelFetch(skeleton,ivec2(52+coord.x,member),0);
         int packed_bits=int(coord.y==0?bits.r:(coord.y==1?bits.g:(coord.y==2?bits.b:bits.a)));
         int damage=(packed_bits>>(coord.z*4))&15;
-        if(damage==15 && !under_skin)discard;
+        if(damage==15)discard;
         rupture=float(damage)/15.;
+    }
+    // The outer sheet can open before the support underneath fails.
+    // The local reference position follows the same lattice on detached
+    // pieces and when seeking back and forth through a recording.
+    if(opening_count>0) {
+        vec3 origin=texelFetch(skeleton,ivec2(0,member),0).xyz;
+        for(int k=0;k<opening_count;k++){
+            vec4 patch=texelFetch(skeleton,ivec2(50+k,36+member),0);
+            vec3 d=location-patch.xyz;
+            // Resolve the radial difference between the simulation shell
+            // and the curved fuselage paint in the same angular sector.
+            if(member<=2 && dot(location.xy-origin.xy,patch.xy-origin.xy)>0.){
+                vec2 radial=patch.xy-origin.xy;
+                d.xy-=radial*dot(d.xy,radial)/max(.0001,dot(radial,radial));
+            }
+            float distance_m=length(d);
+            if(distance_m>=patch.w*1.52)continue;
+            float edge=patch.w*(.86+.28*tear_noise(location*39.));
+            if(distance_m<edge)discard;
+            rupture=max(rupture,1.-smoothstep(edge,edge+patch.w*.45,distance_m));
+        }
     }
     vec4 ink=texture(paint,UV);
     vec3 dye=pow(max(COLOR.rgb,vec3(0.0)),vec3(2.2))*pigment;
@@ -297,7 +321,7 @@ void fragment(){
     if(abs(determinant_uv)>0.0000000000001)
         NORMAL=normalize(before-clamp(grad/max(abs(determinant_uv),.0000000000001),vec3(-.186),vec3(.186)));
     float soot=0.0;
-    if(failure.w>0.001) {
+    if(failure.w>0.001 || rupture>.01) {
         float fleck=hash31(floor(location*118.0));
         float damage=clamp(failure.w,0.0,1.0);
         float crush=smoothstep(.14,.88,max(rupture,local_damage));

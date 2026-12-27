@@ -39,6 +39,16 @@ var camera_id:=0
 var replay_anchor:Array=[]
 var replay_basis:=Basis.IDENTITY
 var replay_fov:=64.
+var follow_replay:=false
+var follow_transform:=Transform3D.IDENTITY
+
+func lock_airframe(enable:bool)->void:
+    follow_replay=enable
+    if enable:
+        follow_transform=ownship.global_transform.affine_inverse()*camera.global_transform
+        replay_fov=camera.fov
+    else:camera.force_sync=true
+
 
 func pin_replay(enable:bool)->void:
     if enable:
@@ -204,6 +214,7 @@ func _airplane(p:Dictionary,s:Dictionary,time:float) -> RIG:
 
 func switch(view:int)->void:
     if not setup_ok or fixed_view:return
+    if view in [0,4] and ownship!=null and ownship.flight_deck==null:view=1
     target=-1
     observer.current="own"
     observer.photo=false
@@ -313,6 +324,10 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
         camera.basis=replay_basis
         camera.fov=replay_fov
         camera.receiver_velocity=Vector3.ZERO
+    elif reviewing and follow_replay:
+        camera.global_transform=ownship.global_transform*follow_transform
+        camera.fov=replay_fov
+        camera.receiver_velocity=Vector3(p.velocity[0],p.velocity[1],p.velocity[2])
     elif not observer.photo:
         var focus:Node3D=aircraft[target] if target>=0 else observer.focus(self,frame)
         if focus==ownship and escapes.has(ownship) and escapes[ownship].tracking and camera.view in [1,2]:

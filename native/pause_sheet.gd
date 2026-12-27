@@ -219,7 +219,9 @@ func _telemetry()->void:
     var damage:="结构完整" if int(p.broken)==0 and quality>.9999 else "%.1f %%  /  %d 断裂"%[quality*100.,int(p.broken)]
     if p.get("water",false):damage="进水  %d L"%int(p.floodedLitres)
     var result:=VIEW.overall(packet,parts)
-    if result.has("verdict"):damage="%s  ·  %.1f %%"%[result.verdict,100.*quality]
+    if result.has("verdict"):
+        damage="%s  ·  %.2f %%"%[result.verdict,100.*quality]
+        if result.verdict=="轻损" and quality>=.99995:damage="局部受损"
     if int(packet.own.end)==6:damage="解体  ·  0.0 %"
     var cells:=[["天气 / 当地时间","%s  %s"%[weather,local]],
         ["真空速","%d km/h"%roundi(p.tas*3.6)],["气压高度","%d m"%roundi(p.altitude)],["航向  /  最大过载","%03d°   %+.2f g"%[roundi(p.heading),p.get("peakG",p.nz)]],
@@ -511,6 +513,10 @@ func _select_part(part:int,child:=-1)->void:
             values.append_array([["脱落质量" if data.detached else "当前质量","%.1f kg"%data.mass],
                 ["连接完整度","%.1f %%"%(data.mount*100.)],["结构疲劳","%.2f %%"%(data.fatigue*100.)],
                 ["外载荷","%.2f kN"%(force*.001)],["峰值载荷","%.2f g"%data.get("peakG",0.)]])
+        if data.get("plastic",0.)>0.:
+            values.append(["塑性损失","%.3f %%"%(data.plastic*100.)])
+        if data.get("openedM2",0.)>0.:
+            values.append(["蒙皮撕开面积","%.1f cm²"%(data.openedM2*10000.)])
         if tag=="airframe frames" or (child<0 and detail<3):
             values.append_array([["循环损伤","%.4f %%"%(data.get("cycles",0.)*100.)],["体积应变","%.2f %%"%(data.get("volumetric",0.)*100.)],["破裂单元","%d"%int(data.get("voids",0))]])
         if data.get("destroyed",false):
@@ -631,7 +637,7 @@ func _combat_readings()->void:
         card.custom_minimum_size.y=55.
         feed.add_child(card)
         var mine:bool=event.actor==packet.slot
-        var note:String=HISTORY.EVENTS.get(event.key,event.key)
+        var note:=HISTORY.describe(event)
         if int(event.weapon)>0:note+="    "+str(LABELS.STORES[int(event.weapon)])
         C.divider(card,0.,0.,right-12.)
         C.label(card,HISTORY.event_stamp(event),3.,3.,124.,47.,14,C.PALE,2)
@@ -666,11 +672,12 @@ func _simulation(x:float,y:float,w:float,h:float)->void:
         row.custom_minimum_size.y=40.
         list.add_child(row)
         C.label(row,HISTORY.event_stamp(event),0.,0.,122.,36.,14,C.PALE,2)
-        var text_:String=HISTORY.EVENTS.get(event.key,event.key)
+        var text_:=HISTORY.describe(event,int(packet.slot))
         var idx:=int(event.part)
         if idx>=0 and event.key in ["separation","failure","shedding","impact"]:
             text_+=" · "+VIEW.label(idx,packet.own.id)
-        C.label(row,text_,123.,0.,logs_w-160.,36.,15,C.INK)
+        var info:=C.label(row,text_,123.,0.,logs_w-155.,36.,14 if event.has("workJ") else 15,C.INK)
+        info.tooltip_text=text_
         C.divider(row,0.,39.,logs_w-44.)
     if history.logs.is_empty():C.label(list,"尚无事件",0.,0.,logs_w-36.,44.,16,C.MUTED)
 

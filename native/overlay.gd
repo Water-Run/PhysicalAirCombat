@@ -39,8 +39,6 @@ var interest:=0
 var all_touches:Dictionary={}
 var pad_center:=Vector2.ZERO
 var lever_rect:=Rect2()
-var last_msg:=""
-var timeout:=.0
 var overlay_id:=0
 var material_shade:ShaderMaterial
 var blackout:ColorRect
@@ -139,7 +137,7 @@ func _build_panel()->void:
         item.focus_mode=Control.FOCUS_NONE
         nav.append(item)
     _key_button("回中","center",295.,158.,90.,47.)
-    _key_button("弹射 ×3","eject",213.,11.,112.,45.,"danger").tooltip_text="连续三次确认 · Ctrl + E"
+    _key_button("弹射 ×3","eject",213.,11.,112.,45.,"danger").tooltip_text="连续三次确认 · Ctrl + E 或 J"
     var sections:=[
         ["动力与地面", [["电源","power"],["启动","start"],["停车","stop"],
             ["左发","engine1"],["右发","engine2"],["座舱盖","canopy"],
@@ -226,8 +224,7 @@ func touch(e:InputEvent)->bool:
     return false
 
 func announce(message:String,seconds:=3.) -> void:
-    last_msg=message
-    timeout=seconds
+    aids.announce(message,C.PALE,seconds)
 
 func sync(packet:Dictionary,dt:float) -> void:
     history.record(packet)
@@ -248,7 +245,6 @@ func sync(packet:Dictionary,dt:float) -> void:
     if g:
         material_shade.set_shader_parameter("black",float(state.blackout))
         material_shade.set_shader_parameter("red",float(state.redout))
-    timeout=maxf(0.,timeout-dt)
     cockpit_refresh-=dt
     if cockpit_refresh<=0. and (panel_open or on_glass):
         cockpit_refresh=.071
@@ -335,7 +331,7 @@ func _touch_controls()->void:
 func _avionics() -> void:
     var s:=state
     var amber:bool=not s.powered or s.stalls or s.overload or s.lowFuel
-    var y:=28.
+    var y:=maxf(28.,aids.top_line+4.)
     var rows:=[]
     if s.wow and not s.powered:rows.append(["冷舱    Home 自动启动",C.WARN])
     elif s.wow and s.parking:rows.append(["驻车制动    H 释放",C.WARN])
@@ -359,7 +355,6 @@ func _avionics() -> void:
         rows=[[["","失去控制","入水","已弹射","超出地景","飞行计算异常","机体解体"][int(p.end)]+"    Esc 返回菜单",C.DANGER]]
     elif objective==1:rows.append(["训练目标已达成",C.GOOD])
     var e:Dictionary=p.get("escape",{})
-    if int(e.get("presses",0))>0:rows.append(["弹射确认    %d / 3"%e.presses,C.WARN])
     var phase:=int(e.get("phase",0))
     if phase>0:
         var status:String=["","拉环动作","座舱盖分离","座椅离轨","人椅分离 · 开伞中","伞降","安全着水" if e.get("wet",false) else "安全着陆","救生失败","座椅受阻"][phase]
@@ -379,10 +374,6 @@ func _avionics() -> void:
         draw_rect(Rect2(26,y,3.,39.),row[1])
         _text(row[0],Vector2(43.,y+26.),17,row[1],0)
         y+=43.
-    if timeout>.01 and not last_msg.is_empty():
-        var w:=C.font(0).get_string_size(last_msg,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+43.
-        draw_rect(Rect2(size.x*.5-w*.5,23.,w,45.),WINDOW)
-        _text(last_msg,Vector2(size.x*.5,53.),18,C.WARN if amber else C.INK,0,1)
     if (not camera.inside() or panel_open or on_glass) and not strip.visible:
         var mode:String=MODES[int(s.mode)-1]
         var text:="%s    /    %s   %s"%[mode,WEAPON[int(s.weapon)],"ARM" if s.armed else "SAFE"]

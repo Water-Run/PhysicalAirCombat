@@ -28,6 +28,11 @@ var plot:TRACE
 var metric:=0
 var by_tick:=false
 var fixed:=false
+var body_lock:=false
+var panel_mode:=0
+var body_button:Button
+var original:Dictionary={}
+var mode_buttons:Array[Button]=[]
 var jump:LineEdit
 var chart_data:=PackedVector4Array()
 var events:Array=[]
@@ -57,6 +62,8 @@ func build()->void:
     for child in get_children():
         remove_child(child)
         child.queue_free()
+    original.clear()
+    mode_buttons.clear()
     var x:=maxf(20.,(size.x-1232.)*.5)
     var y:=size.y-282.
     var w:=size.x-2.*x
@@ -64,7 +71,11 @@ func build()->void:
     C.divider(self,x,y,w,3.,C.BLUE)
     C.label(self,"飞行回放",x+19.,y+9.,132.,37.,21,C.INK,1)
     stamp=C.label(self,"",x+137.,y+9.,284.,37.,16,C.PALE,2)
-    info=C.label(self,"",x+441.,y+9.,w-580.,37.,16,C.INK,2)
+    info=C.label(self,"",x+441.,y+9.,w-802.,37.,15,C.INK,2)
+    mode_buttons.append(C.button(self,"收起",x+w-344.,y+7.,88.,39.,_cycle_panel,"ghost","chevron--down",15))
+    mode_buttons.append(C.button(self,"隐藏",x+w-251.,y+7.,88.,39.,_panel.bind(2),"ghost","view",15))
+    mode_buttons[0].tooltip_text="收起或展开回放面板  ·  Tab"
+    mode_buttons[1].tooltip_text="隐藏或显示回放面板  ·  H"
     C.button(self,"退出回放",x+w-155.,y+7.,145.,39.,closed.emit,"ghost","close",16)
     plot=TRACE.new()
     plot.ticks=ticks
@@ -96,6 +107,10 @@ func build()->void:
     C.button(self,"上一事件",x+547.,y+165.,108.,38.,_event_step.bind(-1),"default","",15)
     C.button(self,"下一事件",x+660.,y+165.,108.,38.,_event_step.bind(1),"default","",15)
     camera_lock=C.button(self,"解除固定" if fixed else "固定机位",x+w-160.,y+165.,146.,38.,_pin,"selected" if fixed else "default","camera",15)
+    body_button=C.button(self,"解除跟机" if body_lock else "固定跟机",x+w-315.,y+165.,147.,38.,_follow,
+        "selected" if body_lock else "default","plane",15)
+    body_button.tooltip_text="锁定机体相对角度和距离  ·  Shift + F"
+    camera_lock.tooltip_text="锁定地理位置和镜头朝向  ·  F"
     y+=138.
     play=C.button(self,"暂停" if playing else "播放",x+14.,y+73.,78.,41.,toggle,"primary","",16)
     C.button(self,"− 1 帧",x+96.,y+73.,83.,41.,advance.bind(-1),"default","",15)
@@ -103,7 +118,49 @@ func build()->void:
     C.field(self,["1/16 ×","1/8 ×","1/4 ×","1/2 ×","1 ×","2 ×","4 ×"],SPEED.find(speed),
         x+276.,y+73.,121.,41.,func(i):speed=SPEED[i])
     notices=C.label(self,"",x+419.,y+72.,w-431.,43.,16,C.MUTED)
+    for child in get_children():original[child]=[child.position,child.size]
+    _panel(panel_mode)
     if not frame.is_empty():_readout()
+
+func _cycle_panel()->void:
+    _panel(1 if panel_mode==0 else 0)
+
+func _panel(value:int)->void:
+    panel_mode=value
+    drag=false
+    if jump.has_focus():jump.release_focus()
+    for widget in original:
+        var at:Vector2=original[widget][0]
+        var h:Vector2=original[widget][1]
+        widget.position=at
+        widget.size=h
+        widget.visible=value==0
+        if value==1:
+            if h.y>200.:
+                widget.position.y+=154.
+                widget.size.y-=154.
+                widget.show()
+            elif at.y<size.y-232.:
+                widget.position.y+=154.
+                widget.show()
+            elif at.y>size.y-87.:
+                widget.show()
+        if value==2 and widget.has_focus():widget.release_focus()
+    mode_buttons[0].text="展开" if value==1 else "收起"
+    if value==1:
+        camera_lock.position=Vector2(mode_buttons[0].position.x-155.,mode_buttons[0].position.y)
+        camera_lock.show()
+        info.size.x=maxf(0.,camera_lock.position.x-info.position.x-5.)
+
+func _follow()->void:
+    if fixed:_pin()
+    if scene.camera.inside():
+        scene.switch(1)
+        scene.present(frame,0.,"",false)
+    body_lock=not body_lock
+    scene.lock_airframe(body_lock)
+    body_button.text="解除跟机" if body_lock else "固定跟机"
+    C.skin(body_button,"selected" if body_lock else "default")
 
 func toggle()->void:
     if not playing and cursor==ticks.size()-1:seek(0)
@@ -119,7 +176,7 @@ func _readout()->void:
     var s:Dictionary=frame.state
     stamp.text=HISTORY.event_stamp({"tick":frame.tick},hz_rate)+" / "+HISTORY.event_stamp({"tick":ticks[-1]},hz_rate)
     info.text="%d km/h     %d m     %+.2f g     %.1f %%"%[roundi(3.6*s.tas),roundi(s.altitude),s.nz,100.*s.get("integrity",1.)]
-    notices.text=message if int(frame.tick)<=until else "空格播放或暂停    左右逐帧    拖动环视    滚轮缩放    Esc 退出"
+    notices.text=message if int(frame.tick)<=until else "空格 播放    ← → 逐帧    F 固定机位    Shift + F 跟机    H 隐藏    Esc 退出"
     play.text="暂停" if playing else "播放"
     if by_tick:stamp.text="Tick %d / %d  ·  %d Hz"%[ticks[cursor],ticks[-1],int(hz_rate)]
     slider.set_value_no_signal(ticks[cursor])
@@ -135,6 +192,7 @@ func _units()->void:
     _readout()
 
 func _pin()->void:
+    if body_lock:_follow()
     if not fixed and scene.camera.inside():
         scene.switch(1)
         scene.present(frame,0.,"",false)
@@ -169,7 +227,7 @@ func _event_step(dir:int)->void:
     seek(int(events[k][0]))
     event_cursor=k
     time_pos=ev.tick+ev.get("fraction",0.)
-    notices.text="%s   ·   %.4f Tick   ·   %s"%[HISTORY.event_stamp(ev,hz_rate),time_pos,HISTORY.EVENTS.get(ev.key,ev.key)]
+    notices.text="%s   ·   %.4f Tick   ·   %s"%[HISTORY.event_stamp(ev,hz_rate),time_pos,HISTORY.describe(ev,int(frame.slot))]
 
 func seek(i:int)->void:
     event_cursor=-1
@@ -186,17 +244,23 @@ func _show(i:int,jump:bool)->void:
     var delta:=0.
     if jump:
         until=-1
-        if not fixed:scene.reset_camera()
+        if not fixed and not body_lock:scene.reset_camera()
         scene.reset_effects()
         scene.sound.reset()
     elif cursor>=0:
         delta=(ticks[i]-ticks[cursor])/hz_rate
         # Include every event crossed at fast forward or a low draw rate.
-        var events:Array=[]
-        for j in range(cursor+1,i):events.append_array(tape.result(j).get("frame",{}).get("events",[]))
-        if not events.is_empty():
-            events.append_array(row.frame.events)
-            row.frame.events=events
+        var crossed:Array=[]
+        if chart_data.size()>=i:
+            var j:=events.bsearch_custom([cursor+1],func(a,b):return a[0]<b[0])
+            while j<events.size() and events[j][0]<i:
+                crossed.append(events[j][1])
+                j+=1
+        else:
+            for j in range(cursor+1,i):crossed.append_array(tape.result(j).get("frame",{}).get("events",[]))
+        if not crossed.is_empty():
+            crossed.append_array(row.frame.events)
+            row.frame.events=crossed
             var copy:Dictionary=row.frame.duplicate()
             copy.erase("recorded_fields")
             copy.erase("shards")
@@ -205,7 +269,7 @@ func _show(i:int,jump:bool)->void:
     frame=row.frame
     if not frame.events.is_empty():
         var event:Dictionary=frame.events.back()
-        message=HISTORY.event_stamp(event,hz_rate)+"    "+str(HISTORY.EVENTS.get(event.key,event.key))
+        message=HISTORY.event_stamp(event,hz_rate)+"    "+HISTORY.describe(event,int(frame.slot))
         if frame.events.size()>1:message+="    共 %d 条事件"%frame.events.size()
         until=int(frame.tick)+int(round(1.5*hz_rate))
     scene.present(frame,delta,row.packet,not jump and playing)
@@ -251,19 +315,25 @@ func control(e:InputEvent)->bool:
         match e.keycode:
             KEY_ESCAPE:closed.emit()
             KEY_SPACE:toggle();scene.pause(not playing)
+            KEY_F:
+                if e.shift_pressed:_follow()
+                else:_pin()
+            KEY_TAB:_cycle_panel()
+            KEY_H:_panel(0 if panel_mode==2 else 2)
             KEY_LEFT:advance(-1)
             KEY_RIGHT:advance(1)
             KEY_HOME:seek(0)
             KEY_END:seek(ticks.size()-1)
             KEY_F1,KEY_F2,KEY_F3,KEY_F4,KEY_F5:
                 if fixed:_pin()
+                if body_lock:_follow()
                 scene.switch(e.keycode-KEY_F1)
                 scene.present(frame,0.,"",false)
             _:return false
         return true
     if e is InputEventMouseButton:
         if not e.pressed:drag=false
-        if e.position.y>size.y-286. or fixed:return false
+        if (panel_mode<2 and e.position.y>size.y-(286. if panel_mode==0 else 132.)) or fixed or body_lock:return false
         if e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_MIDDLE,MOUSE_BUTTON_RIGHT]:
             drag=e.pressed
         elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:

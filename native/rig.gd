@@ -418,7 +418,7 @@ func _wear(damage: Array) -> void:
             continue
         if not surfaces.has(part):
             continue
-        if state.get("lostSkin",0.)>.00001:
+        if state.get("lostSkin",0.)>.00001 or state.get("openedM2",0.)>0.:
             for item in internal:
                 if int(item.get_meta("part",-1))==part:item.visible=true
         var center:=vec(state.get("center",[0,0,0]))

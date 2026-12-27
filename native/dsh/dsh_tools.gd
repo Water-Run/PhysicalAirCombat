@@ -113,7 +113,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "get_settings",
 		"category": "query",
-		"description": "读取当前所有模拟器设置（画质、渲染比例、TAA、FOV、音量、主题、标签、单位、物理模拟频率 physicsHz、飞控辅助、过载耐受等）与飞行计划配置。",
+		"description": "读取当前所有模拟器设置（画质、渲染比例、TAA、FOV、音量、主题、标签、单位、飞控辅助、过载耐受等）与飞行计划配置。",
 		"parameters": {"type": "object", "properties": {}},
 		"handler": Callable(self, "_tool_get_settings")
 	})
@@ -146,7 +146,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "update_settings",
 		"category": "settings",
-		"description": "修改并立即保存模拟器设置。支持：quality(0-3), resolution(0.55-1.25), taa(bool), fov(43-90), volume/bgm/ui_gain(0-1), palette(0深色/1浅色/2系统/3日出日落), accent(0-7), units(0跟随/1公制/2英制), naming(0-4), view(0-11), view_strip(int位掩码或bool切当前视角), all_vision/head_motion/axes/external_cabin/labels/edges/only_tracks/label_objects/own_marker/feedback/mirror/photo/live_weather(bool), label_distance(1-50), label_filter(0-2), label_view(0-2), backdrop(0-3), scene_location(0-6), assistLevel(0直接/1增稳/2增稳过载保护), pilotTolerance(0无限/0.5/0.85/1/1.5/2.5), physicsHz(30-360), environmentRate(0-200), initialHealth(0.01-1), lifeHours(0-300000), wearMode(0-2), reliability(0-3)。",
+		"description": "修改并立即保存模拟器设置。支持：quality(0-3), resolution(0.55-1.25), taa(bool), fov(43-90), volume/bgm/ui_gain(0-1), palette(0深色/1浅色/2系统/3日出日落), accent(0-7), units(0跟随/1公制/2英制), naming(0-4), view(0-11), view_strip(int位掩码或bool切当前视角), all_vision/head_motion/axes/external_cabin/labels/edges/only_tracks/label_objects/own_marker/feedback/mirror/photo/live_weather(bool), label_distance(1-50), label_filter(0-2), label_view(0-2), backdrop(0-3), scene_location(0-6), assistLevel(0直接/1增稳/2增稳过载保护), pilotTolerance(0无限/0.5/0.85/1/1.5/2.5), environmentRate(0-200), initialHealth(0.01-1), lifeHours(0-300000), wearMode(0-2), reliability(0-3)。",
 		"parameters": {
 			"type": "object",
 			"properties": {
@@ -305,7 +305,7 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 	var mode_str: String = MODE_NAMES[clampi(int(app.mode), 0, MODE_NAMES.size() - 1)]
 	var lines := PackedStringArray()
 	lines.append("[当前模拟器实时上下文]")
-	lines.append("- 状态: %s | 物理频率配置: %d Hz" % [mode_str, int(app.selection.get("physicsHz", 120))])
+	lines.append("- 状态: %s | 物理主频: %d Hz" % [mode_str, int(app.frame.get("hz",360))])
 	if app.mode == app.State.MENU:
 		var r: Dictionary = app.fields[clampi(int(app.selection.runway), 0, maxi(0, app.fields.size() - 1))] if not app.fields.is_empty() else {}
 		lines.append("- 主页计划: 机型=%s, 任务=%s, 机场=%s(%s), 天气=%s, 时间=%.2fh, 内油=%.0f%%" % [
@@ -378,7 +378,7 @@ func _tool_get_sim_context(_args: Dictionary) -> Dictionary:
 			"hour": float(app.selection.hour),
 			"fuel_ratio": float(app.selection.fuel),
 			"loadout": int(app.selection.loadout),
-			"physics_hz": int(app.selection.get("physicsHz", 120))
+			"physics_hz": int(app.frame.get("hz",360))
 		}
 	}
 
@@ -744,7 +744,6 @@ func _tool_update_settings(args: Dictionary) -> Dictionary:
 			"label_distance": parsed = clampi(int(parsed), 1, 50)
 			"label_filter", "label_view", "assistLevel", "wearMode": parsed = clampi(int(parsed), 0, 2)
 			"reliability", "backdrop": parsed = clampi(int(parsed), 0, 3)
-			"physicsHz": parsed = clampi(int(parsed), 30, 360)
 			"environmentRate": parsed = clampf(float(parsed), 0.0, 200.0)
 			"initialHealth": parsed = clampf(float(parsed), 0.01, 1.0)
 			"lifeHours": parsed = clampf(float(parsed), 0.0, 300000.0)

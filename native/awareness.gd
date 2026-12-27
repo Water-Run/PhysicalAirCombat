@@ -25,9 +25,15 @@ func sync(data:Dictionary,world:Node,settings:Dictionary)->void:
     elapsed=float(data.tick)/maxf(30.,float(data.get("hz",120.)))
     if int(data.tick)<previous:
         messages.clear()
+        critical.clear()
+        last_positions.clear()
+        last_stages.clear()
+        last_ejection=0
+        last_reason=""
         last_sequence=-1
         last_g_lock=false
         last_broken=-1
+    _alerts(data)
     if options.get("feedback",false):
         var unconscious:=bool(data.state.get("gLock",false))
         var breaks:=int(data.state.get("broken",0))
@@ -59,7 +65,14 @@ func sync(data:Dictionary,world:Node,settings:Dictionary)->void:
             var own_hit:=hit and mine and not threat
             var ink:=C.GOOD if own_hit else C.DANGER if threat or critical else C.WARN
             var note:String=preload("res://flight_history.gd").EVENTS.get(event.key,"机体受损")
-            if hit:note="命中" if own_hit else "本机受损"
+            if event.key=="collision":note=preload("res://flight_history.gd").describe(event,int(data.slot))
+            if hit:
+                var work:=float(event.get("workJ",-1.))
+                var subject:="对方" if own_hit else "本机"
+                if event.key=="proximity":
+                    note=subject+("附近爆炸  ·  未记录接触" if work==0. else "附近爆炸")
+                else:note="直接命中" if own_hit else "本机受击"
+                if work>0.:note+="  %.1f kJ"%(work*.001)
             var level:=int(options.get("feedback_level",1))
             if level>0 and part>=0 and not event.key in ["ingestion","ditched"]:
                 note+="  "+VIEW.label(part,data.own.id if not own_hit else "")
@@ -87,7 +100,7 @@ func _label(text:String,where_:Vector2,col:Color,px:=16)->void:
     for i in 13:
         region.position.y=start.y+step*float((i+1)/2)*(-1. if i%2 else 1.)
         if region.position.y<5. or region.end.y>=size.y-6.:continue
-        if not occupied.any(func(box):return box.intersects(region)):
+        if _overlap(region)==0. and not occupied.any(func(box):return box.intersects(region)):
             found=true
             break
     if not found:return
@@ -96,7 +109,7 @@ func _label(text:String,where_:Vector2,col:Color,px:=16)->void:
     draw_rect(Rect2(region.position,Vector2(3.,height)),col)
     draw_string(font,region.position+Vector2(13.,height*.5+px*.36),text,HORIZONTAL_ALIGNMENT_LEFT,int(width-20.),px,Color("f4f4f4"))
 
-func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,alt:float,speed:float,friend_:bool,object_:bool)->void:
+func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,alt:float,speed:float,friend_:bool,object_:bool,ident:="",bounds:=Rect2())->void:
     var hue:=Color("f1c21b") if object_ else Color("78a9ff") if friend_ else Color("ff8389")
     var fields:=PackedStringArray()
     var f:int=options.marker_fields
@@ -107,10 +120,10 @@ func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,al
         if f&8:fields.append("%d km/h"%roundi(speed*3.6))
     if inside:
         if not options.labels:return
-        draw_arc(pos,7.,0.,TAU,24,Color("06101ace"),3.6,true)
-        draw_arc(pos,7.,0.,TAU,24,hue,1.6,true)
-        draw_line(pos+Vector2(0,-7),pos+Vector2(0,-22),hue,1.6,true)
-        if not fields.is_empty():_label("   ".join(fields),pos+Vector2(0.,-24.),hue)
+        if not fields.is_empty():
+            var area:=bounds if bounds.has_area() else Rect2(pos,Vector2.ZERO)
+            _callout("  ".join(fields),pos,hue,ident,area)
+        else:draw_arc(pos,4.,0.,TAU,20,Color(hue,.88),1.25,true)
         return
     if not options.edges:return
     var v:=delta.normalized() if delta.length_squared()>.0001 else Vector2.DOWN
@@ -121,42 +134,54 @@ func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,al
     draw_colored_polygon(arrow,Color(hue,.93))
     arrow.append(arrow[0])
     draw_polyline(arrow,Color("06101aa0"),1.5,true)
-    if options.edge_detail and not fields.is_empty():_label("   ".join(fields),center-v*58.+Vector2(0.,6),hue,15)
-
-func _feedback_at(i:int)->Vector2:
-    var position_:int=options.get("feedback_position",0)
-    var p:Vector2=[Vector2(size.x*.5,106.),Vector2(240.,106.),Vector2(size.x-240.,106.),Vector2(size.x*.5,size.y-190.)][position_]
-    return p+Vector2(0.,i*36.)
+    if options.edge_detail and not fields.is_empty():_label("   ".join(fields),center-v*58.+Vector2(0.,6),hue,13)
 
 func _draw()->void:
     if options.is_empty():return
     occupied.clear()
+    silhouettes.clear()
+    top_line=24.
+    cycle+=1
+    if cycle%90==0:
+        for id in last_positions.keys():
+            if cycle-last_positions[id][1]>90:last_positions.erase(id)
     if preview:
+        var preview_box:=Rect2(size*Vector2(.115,.325),size*Vector2(.79,.32))
+        silhouettes.append(preview_box)
         var hide_friend:bool=int(options.label_filter)==1
         var hide_enemy:bool=int(options.label_filter)==2
         if not hide_friend:_marker(size*Vector2(.557,.304),Vector2.UP,true,NAMES.title(frame.id,options.naming),1784.,2610.,197.,true,false)
         if not hide_enemy:_marker(Vector2.ZERO,Vector2(1.,-.322),false,"目标 02",5040.,3230.,229.,false,false)
-        if options.get("own_marker",true):_marker(size*Vector2(.5,.53),Vector2.ZERO,true,"本机  "+frame.id,0.,1780.,142.,true,false)
+        if options.get("own_marker",true):_marker(size*Vector2(.5,.53),Vector2.ZERO,true,"本机  "+frame.id,0.,1780.,142.,true,false,"preview",preview_box)
         if options.feedback:
             var sample:String=["本机受损","本机受损  右外翼","03:10.125   本机受损  右外翼   整机 93.5 %"][int(options.get("feedback_level",1))]
-            _label(sample,_feedback_at(0),C.WARN,18)
+            _toast(sample,C.WARN)
         return
     if not is_instance_valid(scene) or frame.is_empty() or scene.observer.photo:return
-    if options.feedback:
-        for i in messages.size():
-            var message:Array=messages[i]
-            _label(message[1],_feedback_at(i),message[2],18)
+    var to_local:=get_global_transform_with_canvas().affine_inverse()
+    for panel in get_tree().get_nodes_in_group("flight_overlay_panels"):
+        if panel is Control and panel.is_visible_in_tree():
+            var relative:Transform2D=to_local*panel.get_global_transform_with_canvas()
+            occupied.append((relative*Rect2(Vector2.ZERO,panel.size)).grow(5.))
+    var where_:int=options.get("feedback_view",0)
+    if where_==0 or (where_==1 and not scene.camera.inside()):
+        _draw_alerts(options.feedback)
+        if options.feedback:
+            for message in messages:_toast(message[1],message[2])
+    elif int(frame.own.get("escape",{}).get("presses",0))>0:
+        _draw_alerts(false)
     if not (options.labels or options.edges):return
     var eye:Camera3D=scene.camera
     if (options.label_view==1 and not eye.inside()) or (options.label_view==2 and eye.inside()):return
     var world_size:=eye.get_viewport().get_visible_rect().size
+    var extents:=_exclusion(eye,world_size)
     var visible_rect:=Rect2(Vector2(24.,31.),size-Vector2(48.,101.))
     var sheets:=[frame.peers,frame.objects]
     if options.get("own_marker",true) and int(frame.own.end)!=6:
         if eye.inside() and scene.target<0:
             if options.labels and int(options.label_filter)!=1:
                 _label("本机  "+NAMES.title(frame.own.id,options.naming),Vector2(size.x*.5,36.),Color("84dfff"),15)
-        else:sheets.append([frame.own])
+        else:sheets.push_front([frame.own])
     for sheet in sheets:
         for other in sheet:
             var projectile:bool=not other.has("slot")
@@ -176,4 +201,192 @@ func _draw()->void:
             var title:=NAMES.title(NAMES.STORES[int(other.type)] if projectile else other.id,options.naming)
             if own:title="本机  "+title
             var speed:=Vector3(other.velocity[0],other.velocity[1],other.velocity[2]).length()
-            _marker(pos,Vector2(dir.x,-dir.y),dir.z<-.001 and visible_rect.has_point(pos),title,d,other.position[2],speed,friendly,projectile)
+            var id:="obj"+str(other.get("id",-1)) if projectile else "air"+str(int(other.slot))
+            _marker(pos,Vector2(dir.x,-dir.y),dir.z<-.001 and visible_rect.has_point(pos),title,d,other.position[2],speed,friendly,projectile,
+                id,extents.get(int(other.get("slot",-1)),Rect2(pos,Vector2.ZERO)))
+
+var last_stages:Array=[]
+var last_reason:=""
+var last_pressure:=1.
+var last_ejection:=0
+var critical:Array=[]
+var top_line:=24.
+
+func announce(text:String,color:Color=C.PALE,seconds:=4.)->void:
+    for row in critical:
+        if row[1]==text:
+            row[0]=elapsed+seconds
+            return
+    critical.append([elapsed+seconds,text,color])
+    if critical.size()>4:critical.pop_front()
+    queue_redraw()
+
+func _alerts(data:Dictionary)->void:
+    var s:Dictionary=data.state
+    var p:Dictionary=data.own
+    var aircraft:Array=s.engines
+    var loss:=VIEW.control_loss(p,s)
+    var pressure:=maxf(s.pressure[0],s.pressure[1])
+    if last_stages.size()==aircraft.size() and int(p.end)==0 and not s.wow:
+        var stopped:=0
+        var reason:=""
+        for i in aircraft.size():
+            var motor:Dictionary=aircraft[i]
+            if last_stages[i]==3 and motor.stage!=3:
+                stopped+=1
+                reason=["","电源异常","油门未回慢车","供油中断","发动机损伤","启动超时","等待启动机"][int(motor.inhibit)]
+                if reason.is_empty():reason="转速下降"
+            elif last_stages[i]!=3 and motor.stage==3:
+                announce("%d 号发动机已恢复运转"%(i+1),C.GOOD)
+        if stopped:
+            announce(("双发熄火" if stopped==2 else "发动机停转")+"  ·  "+reason,C.DANGER,7.)
+        if last_pressure>=.48 and pressure<.48:
+            announce("双路液压低  ·  舵面响应减弱",C.WARN,6.)
+    if loss!=last_reason:
+        if not loss.is_empty():announce("失控  ·  "+loss,C.DANGER,9.)
+        elif int(p.end)==0 and pressure>.14:announce("液压恢复  ·  检查舵面响应",C.GOOD)
+    var e:Dictionary=p.get("escape",{})
+    if int(e.get("presses",0))==0 and last_ejection>0:
+        if int(e.get("phase",0))>0:announce("弹射确认完成",C.WARN,2.)
+        elif int(p.end)==0:announce("弹射确认超时  ·  请重新连按三次",C.WARN,2.)
+    last_ejection=int(e.get("presses",0))
+    last_reason=loss
+    last_stages=aircraft.map(func(engine):return int(engine.stage))
+    last_pressure=pressure
+    critical=critical.filter(func(row):return row[0]>elapsed)
+
+func _toast(note:String,color:Color,bar:float=-1.)->void:
+    var font:=C.font()
+    var w:=minf(size.x-48.,ceilf(font.get_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)+34.)
+    var rect:=Rect2(23.,top_line,w,33.)
+    for other in occupied:
+        if rect.intersects(other):
+            top_line=other.end.y+5.
+            rect.position.y=top_line
+    occupied.append(rect)
+    draw_rect(rect,Color("10151cde"))
+    draw_rect(Rect2(rect.position,Vector2(3.,33.)),color)
+    draw_string(font,rect.position+Vector2(15,22),note,HORIZONTAL_ALIGNMENT_LEFT,int(w-23),16,C.INK)
+    if bar>=0.:draw_rect(Rect2(rect.position+Vector2(0,31),Vector2(w*bar,2)),color)
+    top_line+=37.
+
+func _draw_alerts(show_feedback:bool)->void:
+    var e:Dictionary=frame.own.get("escape",{})
+    var count:=int(e.get("presses",0))
+    if count>0:
+        var left:=clampf(1.-(frame.tick-e.get("lastPress",frame.tick))/float(frame.get("hz",120)),0.,1.)
+        _toast("弹射确认   %d / 3    再按 %d 次    %.2f 秒"%[count,3-count,left],C.WARN,left)
+    if not show_feedback:return
+    if int(frame.own.end)==0 and not frame.state.wow:
+        if not last_reason.is_empty():_toast("失控  ·  "+last_reason,C.DANGER)
+        elif last_pressure<.48:_toast("液压不足    %.0f / %.0f %%"%[frame.state.pressure[0]*100.,frame.state.pressure[1]*100.],C.WARN)
+        for engine in frame.state.engines:
+            if engine.inhibit==2 and engine.run:
+                _toast("重启受阻  ·  油门未回慢车",C.WARN)
+                break
+    for row in critical:
+        if row[1]=="失控  ·  "+last_reason and int(frame.own.end)==0:continue
+        _toast(row[1],row[2])
+
+var last_positions:Dictionary={}
+var silhouettes:Array[Rect2]=[]
+var cycle:int=0
+var sky:=Vector2.UP
+var horizon:=0.
+
+func _exclusion(eye:Camera3D,screen:Vector2)->Dictionary:
+    var up:Vector3=eye.global_basis.inverse()*Vector3.UP
+    sky=Vector2(up.x,-up.y)
+    horizon=up.z*size.y*.5/tan(deg_to_rad(eye.fov)*.5)
+    var result:Dictionary={}
+    for slot in scene.aircraft:
+        var rig=scene.aircraft[slot]
+        if not is_instance_valid(rig) or not rig.visible or (eye.inside() and rig==scene.ownship):continue
+        var dims:Array=rig.asset.get_meta("extent",[])
+        if dims.size()!=2 or eye.is_position_behind(rig.global_position):continue
+        var bounds:=Rect2(eye.unproject_position(rig.global_position)*size/screen,Vector2.ZERO)
+        for bit in 8:
+            var local:=Vector3(dims[bit&1][0],dims[(bit>>1)&1][1],dims[(bit>>2)&1][2])
+            var point:Vector3=rig.to_global(local)
+            if not eye.is_position_behind(point):bounds=bounds.expand(eye.unproject_position(point)*size/screen)
+        bounds=bounds.grow(7.)
+        result[slot]=bounds
+        silhouettes.append(bounds)
+    return result
+
+# Separating axes for a finite leader segment and the label/airframe box.
+func _crosses(rect:Rect2,first:Vector2,last:Vector2)->bool:
+    var half:=(last-first)*.5
+    var d:=(last+first)*.5-rect.get_center()
+    var reach:=rect.size*.5+Vector2(4.,4.)
+    return absf(d.x)<=reach.x+absf(half.x) and absf(d.y)<=reach.y+absf(half.y) and absf(d.cross(half))<=reach.dot(half.orthogonal().abs())
+
+func _overlap(area:Rect2)->float:
+    var overlap:=0.
+    for other in silhouettes:
+        overlap+=area.intersection(other).get_area()
+    return overlap
+
+func _callout(text:String,pos:Vector2,tint:Color,ident:String,box:Rect2)->void:
+    var font:=C.font(0)
+    var px:=14
+    var w:=minf(size.x*.4,ceilf(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)+19.)
+    var dimensions:=Vector2(w,23.)
+    var previous_:Array=last_positions.get(ident,[])
+    var tracked:bool=not previous_.is_empty() and cycle-previous_[1]<=1
+    var start:Vector2=previous_[0] if tracked else pos
+    var best:=INF
+    var selected:=Rect2()
+    var key:=-1
+    var half:=dimensions*.5
+    var limit:=size-Vector2(18.,87.)-dimensions
+    for i in 32:
+        var direction:=Vector2.UP.rotated(PI*.25*(i%8))
+        var reach:=Vector2(maxf(52.,box.size.x*.5+half.x+28.),maxf(49.,box.size.y*.5+half.y+24.))
+        if i>=8:reach+=Vector2(67.,58.)
+        if i>=16:reach=size
+        var proposed:=box.get_center()+direction.sign()*reach-half
+        if absf(direction.x)<.01:proposed.x=pos.x-half.x
+        if absf(direction.y)<.01:proposed.y=pos.y-half.y
+        if i>=24:
+            proposed.x=pos.x-half.x+(-1. if i%2==0 else 1.)*(.72*w if i<28 else w*1.23)
+            proposed.y=box.position.y-57. if (i/2)%2==0 else box.end.y+34.
+        var area:=Rect2(proposed.clamp(Vector2(18.,16.),limit),dimensions)
+        if occupied.any(func(rect):return rect.intersects(area.grow(3.))):continue
+        # First avoid aircraft. Where a clear sky candidate exists, prefer it
+        # to a ground label. The horizon follows camera pitch and roll.
+        var height:float=sky.dot(area.get_center()-size*.5)-horizon
+        var penalty:=_overlap(area)*1.e4
+        if height<sky.abs().dot(half):penalty+=size.x*.42
+        var target:=pos.clamp(area.position,area.end)
+        for obstacle in silhouettes:
+            if obstacle.has_point(pos):continue
+            if _crosses(obstacle,pos,target):penalty+=size.x*.8
+        for other in occupied:
+            if _crosses(other,pos,target):penalty+=size.x*.5
+        penalty+=pos.distance_to(area.get_center())+start.distance_to(area.position)*.32
+        if tracked and previous_[2]==i:penalty-=31.
+        if penalty<best:
+            selected=area
+            best=penalty
+            key=i
+    if key<0:return
+    if tracked:
+        var smooth:=Rect2(start.lerp(selected.position,1.-exp(-get_process_delta_time()*17.)),dimensions)
+        if _overlap(smooth)<=_overlap(selected) and not occupied.any(func(r):return smooth.intersects(r)):
+            selected=smooth
+    selected.position=selected.position.round()
+    if not ident.is_empty():last_positions[ident]=[selected.position,cycle,key]
+    occupied.append(selected)
+    var end:=pos.clamp(selected.position,selected.end)
+    var delta:=end-pos
+    var radius:=minf(5.,delta.length()*.35)
+    var anchor:=pos+delta.normalized()*radius
+    var line:=Color(tint,.68)
+    draw_line(anchor,end,Color("080e1759"),2.,true)
+    draw_line(anchor,end,line,1.,true)
+    draw_arc(pos,4.,0.,TAU,20,Color("08111abf"),2.6,true)
+    draw_arc(pos,4.,0.,TAU,20,tint,1.35,true)
+    draw_rect(selected,Color("080f19b0"))
+    draw_rect(Rect2(selected.position,Vector2(2.,23.)),tint)
+    draw_string(font,selected.position+Vector2(10.,16.5),text,HORIZONTAL_ALIGNMENT_LEFT,int(w-15.),px,Color("f4f4f4"))

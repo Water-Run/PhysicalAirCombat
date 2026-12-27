@@ -18,7 +18,9 @@ var chosen:=0
 var old_scroll:=0
 var show_until:=0
 
-func open(control:ROUTER)->void:
+var day:=false
+func open(control:ROUTER,light:=false)->void:
+    day=light
     theme=C.theme()
     devices=control
     devices.suspended=true
@@ -66,6 +68,7 @@ func _filter()->void:
         table.remove_child(child)
         child.queue_free()
     _make_rows()
+    if day:C._light(table)
     scroller.scroll_vertical=0
 
 func _layout()->void:
@@ -79,7 +82,7 @@ func _layout()->void:
     meters.clear()
     panel=Control.new()
     C.full(self,panel)
-    C.divider(panel,0,0,size.x,size.y,Color("05080cdc"))
+    C.divider(panel,0,0,size.x,size.y,Color("05080c99")).set_meta("fixed_preview",true)
     C.divider(panel,left,top,1376,814,C.BASE)
     C.label(panel,"外设与按键",left+32,top+14,375,59,31,C.INK,1)
     C.button(panel,"按键绑定",left+333,top+11,168,60,_tab.bind(0),"nav" if tab==0 else "ghost","keyboard")
@@ -100,6 +103,7 @@ func _layout()->void:
         blank.pressed.connect(func():
             only_blank=not only_blank
             C.skin(blank,"selected" if only_blank else "default")
+            if day:C._light(blank)
             _filter())
         C.button(panel,"WASDQE 预设",left+963,top+89,186,45,_restore.bind(false),
             "active" if devices.selected_mode=="WASDQE" else "default","",17)
@@ -129,6 +133,7 @@ func _layout()->void:
     C.divider(panel,left,top+733,1376)
     footer=C.label(panel,"",left+33,top+753,995,42,16,C.MUTED)
     C.button(panel,"完成",left+1148,top+734,228,80,_finish,"primary","checkmark",20)
+    if day:C._light(panel)
     if old_scroll>0:scroller.set_deferred("scroll_vertical",old_scroll)
 
 func _make_rows()->void:
@@ -246,13 +251,14 @@ func _wait(title:String,help:String,accept:Callable=Callable())->void:
     waiting.mouse_filter=Control.MOUSE_FILTER_STOP
     var x:=size.x*.5-324.
     var y:=size.y*.5-137.
-    C.divider(waiting,0,0,size.x,size.y,Color("06090dcb"))
+    C.divider(waiting,0,0,size.x,size.y,Color("06090d8c")).set_meta("fixed_preview",true)
     C.divider(waiting,x,y,648,274,C.PANEL)
     C.label(waiting,title,x+27.,y+19.,596.,56.,24,C.INK,1)
     var hint:=C.label(waiting,help,x+27.,y+78.,570.,89.,17,C.MUTED)
     hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     C.button(waiting,"取消    Esc",x,y+211,324 if accept.is_valid() else 648,63.,_cancel,"secondary")
     if accept.is_valid():C.button(waiting,"确认",x+324.,y+211,324,63,accept,"primary","checkmark")
+    if day:C._light(waiting)
 
 func _cancel()->void:
     devices.detecting=false

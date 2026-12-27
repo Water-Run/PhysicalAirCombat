@@ -4,7 +4,6 @@ extends Control
 ## and contacts are the same ones the free flight session uses.
 const C=preload("res://carbon.gd")
 const KIND:=["飞行与着地","机炮弹丸","高爆冲击","环状破片","未起爆接触"]
-const RATES:=[30,60,120,180,240,360]
 const DIRECTIONS:=["从左侧","从右侧","从前方","从后方"]
 const PRESETS:=[
     ["擦地滑行",1,9.,119.,6.,-3.,-2.,0.,0.,0,130.],
@@ -34,6 +33,7 @@ var day:=false
 
 func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,light:bool)->void:
     draft=values
+    draft.physicsHz=360
     aircraft=options
     bases=runways
     shapes=profiles
@@ -108,8 +108,10 @@ func _build()->void:
     C.label(panel,"试验条件",x,17.,w,46.,25,C.INK,1)
     C.label(panel,"机型",x,77.,half,22.,15,C.MUTED)
     C.label(panel,"初始位置",x+half+14.,77.,half,22.,15,C.MUTED)
-    C.field(panel,aircraft,aircraft.find(draft.aircraft),x,104.,half,41.,func(i):
+    var choices:=aircraft.map(func(id):return id if ResourceLoader.exists("res://generated/"+id+".pit.scn") else id+"  ·  AI")
+    C.field(panel,choices,aircraft.find(draft.aircraft),x,104.,half,41.,func(i):
         draft.erase("stations")
+        draft.loadout=3
         _value("aircraft",aircraft[i]))
     C.field(panel,bases.map(func(r):return r.name+" "+str(r.end)),draft.runway,x+half+14.,104.,half,41.,
         func(i):_value("runway",i))
@@ -127,12 +129,9 @@ func _build()->void:
         _number("水平偏移  /  m","testOffset",x,y+80.,half,-10.,10.,.05)
         _number("垂直偏移  /  m","testVertical",x+half+14.,y+80.,half,-4.,4.,.05)
         y+=162.
-    C.label(panel,"模拟频率",x,y,half,22.,15,C.MUTED)
-    C.label(panel,"初始播放速度",x+half+14.,y,half,22.,15,C.MUTED)
-    C.field(panel,RATES.map(func(h):return "%d Hz"%h),RATES.find(draft.physicsHz),x,y+26.,half,41.,
-        func(i):_value("physicsHz",RATES[i]))
+    C.label(panel,"初始播放速度",x,y,w,22.,15,C.MUTED)
     C.field(panel,["1/8 ×","1/4 ×","1/2 ×","1 ×"],[.125,.25,.5,1.].find(draft.trialSpeed),
-        x+half+14.,y+26.,half,41.,func(i):_value("trialSpeed",[.125,.25,.5,1.][i]))
+        x,y+26.,w,41.,func(i):_value("trialSpeed",[.125,.25,.5,1.][i]))
     C.button(panel,"开始试验",left,size.y-68.,layout_width,68.,_start,"primary","arrow--right",21).name="LaunchTrial"
     if day:C._light(panel)
     _refresh()
@@ -148,7 +147,7 @@ func _refresh()->void:
     var size_m:=maxf(float(profile.length_m),float(profile.span_m))
     studio.rig.position=Vector3.ZERO
     studio.rig.basis=RIG.orientation([draft.testBank,draft.testPitch,0.]) if draft.sandbox==1 else Basis.IDENTITY
-    var y_scale:=maxf(size_m*.82,profile.length_m*preview.size.y/preview.size.x*1.36)
+    var y_scale:=maxf(size_m*(1.07 if draft.sandbox==1 else .82),profile.length_m*preview.size.y/preview.size.x*1.36)
     if draft.sandbox==1:
         studio.camera.look_at_from_position(Vector3(60.,6.,12.),Vector3.ZERO,Vector3.UP)
     else:studio.camera.look_at_from_position(Vector3(0.,60.,0.),Vector3.ZERO,Vector3(-1.,0.,0.))
@@ -182,7 +181,7 @@ func _plot()->void:
     var centre:=Vector2(.5*w,.5*h)
     var profile:Dictionary=shapes[draft.aircraft]
     var length:=float(profile.length_m)
-    var scale:=h/maxf(maxf(length,profile.span_m)*.82,length*h/w*1.36)
+    var scale:=h/maxf(maxf(length,profile.span_m)*(1.07 if draft.sandbox==1 else .82),length*h/w*1.36)
     var unit:=maxf(8.,scale)
     for j in range(-int(w/unit),int(w/unit)+1):
         var a:=centre.x+j*unit

@@ -64,14 +64,24 @@ static func label(idx:int,model:String)->String:
     if idx>=16:return "发动机 %d"%(idx-13)
     return PARTS[idx] if idx>=0 and idx<PARTS.size() else "组件 %d"%idx
 
+static func control_loss(p:Dictionary,s:Dictionary)->String:
+    if int(p.end)==6 or p.get("escape",{}).get("launched",false):return ""
+    if int(p.end)==1:
+        for piece in p.get("damage",[]):
+            if piece.detached and int(piece.id) in [1,2]:return label(int(piece.id),p.id)+"脱离"
+        return "机体已失去飞行能力"
+    if not s.get("wow",false) and s.get("tas",0.)>30. and maxf(s.pressure[0],s.pressure[1])<.055:
+        return "双路液压失压"
+    return ""
+
 static func overall(packet:Dictionary,parts:Dictionary)->Dictionary:
     var p:Dictionary=packet.own
     var s:Dictionary=packet.state
     var report:={"health":s.get("integrity",p.get("integrity",1.)),"destroyed":int(p.end)==6}
     if report.destroyed:return report
-    var airframe_loss:bool=int(p.end)==1 or parts.get(2,{}).get("detached",false) or parts.get(1,{}).get("detached",false)
-    var no_control:bool=not s.get("wow",false) and s.get("tas",0.)>30. and s.pressure[0]<.055 and s.pressure[1]<.055
-    if airframe_loss or no_control:
+    var cause:=control_loss(p,s)
+    if not cause.is_empty():
+        report.reason=cause
         report.verdict="失控"
         report.level=4
     elif p.get("escape",{}).get("launched",false):
@@ -86,7 +96,8 @@ static func overall(packet:Dictionary,parts:Dictionary)->Dictionary:
     elif parts.get(3,{}).get("detached",false) or parts.get(4,{}).get("detached",false):
         report.verdict="重损"
         report.level=3
-    elif s.get("broken",0)>0 and report.health>.995:
+    elif report.health>.995 and (s.get("broken",0)>0 or p.get("damage",[]).any(
+        func(part):return part.get("plastic",0.)>0. or part.get("lostSkin",0.)>0. or part.get("openedM2",0.)>0.)):
         report.verdict="轻损"
         report.level=1
     return report
@@ -105,7 +116,7 @@ static func code(status:Dictionary)->int:
     if quality<.18:return 4
     if quality<.54:return 3
     if quality<.84:return 2
-    if quality<.995:return 1
+    if quality<.995 or status.get("plastic",0.)>0. or status.get("lostSkin",0.)>0. or status.get("openedM2",0.)>0.:return 1
     return 0
 
 static func tint(status:Dictionary)->Color:

@@ -72,7 +72,7 @@ func _process(dt:float)->void:
             timeout=15.
             match msg.op:
                 "joined":
-                    if msg.get("version",0)!=1 or int(msg.get("hz",0))!=120 or not msg.has("config"):
+                    if msg.get("version",0)!=1 or int(msg.get("hz",0)) not in [120,360] or not msg.has("config"):
                         exit_room()
                         lost.emit("服务器协议版本不兼容")
                         return

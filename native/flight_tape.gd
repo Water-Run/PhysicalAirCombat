@@ -96,8 +96,13 @@ func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary)
     for k in ["axes","buttons","steps","op","part","severity","fire"]:
         if request.has(k):controls[k]=request[k]
     var result:={"tick":last_tick,"packet":text,"fields":fields,"shards":shards,"input":controls.duplicate(true)}
+    # The scalar telemetry dictionaries are immutable for the lifetime
+    # of this sample. The display may replace frame.events or add shards.
+    # Keep those top-level keys private to the recorder. Never parse the
+    # just-serialized full JSON again for the overview and event index.
+    var readings:={"state":frame.state,"own":frame.own,"events":frame.events}
     mutex.lock()
-    pending.append(result)
+    pending.append([result,readings])
     var pressure:=pending.size()>=40
     mutex.unlock()
     ready.post()
@@ -109,16 +114,17 @@ func _write_loop()->void:
     while true:
         ready.wait()
         mutex.lock()
-        var row=pending.pop_front()
+        var job=pending.pop_front()
         mutex.unlock()
-        if row==null:continue
-        if row is int:
+        if job==null:continue
+        if job is int:
             file.flush()
             log_file.flush()
-            if row<0:return
+            if job<0:return
             done.post()
             continue
         if not error.is_empty():continue
+        var row:Dictionary=job[0]
         var body:=var_to_bytes(row)
         var data:=body.compress(FileAccess.COMPRESSION_ZSTD)
         if data.is_empty() or body.size()>LIMIT:
@@ -132,7 +138,7 @@ func _write_loop()->void:
             error="无法继续写入飞行记录"
             continue
         bytes_written=file.get_position()
-        var frame:Dictionary=JSON.parse_string(row.packet)
+        var frame:Dictionary=job[1]
         var s:Dictionary=frame.state
         var summary:={"tick":row.tick,"timeMs":roundi(float(row.tick)*1000./record_hz),"position":frame.own.position,
             "angles":frame.own.angles,"velocity":frame.own.velocity,"end":frame.own.end,
@@ -160,7 +166,7 @@ func _write_loop()->void:
                 diag["crew"]=s.get("crew",[])
                 diag["supply"]=s.get("tanks",[])
             log_file.store_line(JSON.stringify(diag))
-            if changed or int(row.tick)%record_hz==0:
+            if summary.end!=last_summary.get("end",0) or int(row.tick)%record_hz==0:
                 file.flush()
                 log_file.flush()
                 var directory:=DirAccess.open(template.get_base_dir())

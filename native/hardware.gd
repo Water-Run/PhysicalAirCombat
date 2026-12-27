@@ -38,7 +38,7 @@ const ACTIONS:={
     "cursor":"显示或隐藏光标","mouse_stick":"鼠标操纵","panel":"控制面板","map":"航图","axes":"显示操纵轴",
     "hide_ui":"辅助界面","suppress1":"左发灭火","suppress2":"右发灭火","silence":"确认告警","jettison":"抛弃外挂",
     "capture":"保存截图","eject":"弹射（连续按三次）","end_flight":"结束任务","reset_mirror":"重置后视镜","gyro":"陀螺仪开关",
-    "time_down":"仿真减速","time_up":"仿真加速","time_normal":"恢复正常速度","fps":"帧率","camera_follow":"尾随滚转方式",
+    "time_down":"仿真减速","time_up":"仿真加速","time_normal":"恢复正常速度","fps":"性能与帧率","toggle_labels":"开关飞行标签","camera_follow":"尾随滚转方式",
 }
 const STICK_PRESET:={
     "increase":["PageUp","Z","Kp Add"],"decrease":["PageDown","X","Kp Subtract"],
@@ -68,7 +68,7 @@ const STICK_PRESET:={
     "camera9":["F10"],"camera10":["F11"],"camera11":["F12"],"photo":["Shift+P"],"fullscreen":["Alt+Enter"],
     "shot_next":["Shift+N"],"view_strip":["Ctrl+Shift+I"],
     "suppress1":["Ctrl+1"],"suppress2":["Ctrl+2"],"silence":["Insert"],"jettison":["Ctrl+J","VKB:B27"],
-    "eject":["Ctrl+E","J"],"end_flight":["Shift+Escape"],"fps":["Alt+Shift+F"],"time_down":["Ctrl+Alt+Shift+Z"],
+    "eject":["Ctrl+E","J"],"end_flight":["Shift+Escape"],"fps":["Alt+Shift+F"],"toggle_labels":["Ctrl+L"],"time_down":["Ctrl+Alt+Shift+Z"],
     "time_up":["Ctrl+Alt+Shift+X"],"time_normal":["Ctrl+Alt+N"],"camera_follow":["Shift+V"]
 }
 const HAT:=["U","UR","R","DR","D","DL","L","UL"]
