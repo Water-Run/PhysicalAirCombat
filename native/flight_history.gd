@@ -12,7 +12,7 @@ const EVENTS:={"spawn":"任务开始","start":"启动","power":"供电","gear":"
     "power_loss":"挂载失电","motor_loss":"动力段未启动","inert_contact":"未爆 · 滞留机体","structure":"建筑接触","bridge":"桥梁接触","eject":"座椅离轨","scrape":"擦碰","touchdown":"接地","landed":"着陆","ditched":"水上迫降","water":"触水",
     "ingestion":"发动机进水","water_breakup":"撞水解体","breakup":"机体解体","liftoff":"离地","gun":"机炮",
     "impact":"撞地","collision":"碰撞","canopy":"舱盖","separation":"部件脱离","shedding":"蒙皮剥落",
-    "spill":"燃油泄出受热","part_impact":"残件撞地","water_fragment":"残件入水","failure":"故障","structural_loss":"结构失效","direct":"直接命中","proximity":"近距冲击","surface":"撞击地表",
+    "spill":"燃油泄出受热","part_impact":"残件撞地","water_fragment":"残件入水","failure":"故障","structural_loss":"结构失效","direct":"直接命中","proximity":"近距冲击","inert_exit":"未爆接触","ricochet":"擦离","surface":"撞击地表",
     "radar":"雷达","latch":"挂架开启","release":"离架","mount_lost":"挂架断裂","engine_on":"发动机启动",
     "engine_off":"发动机熄火","parking":"驻车","airbrake":"减速板","level":"平飞","mode":"模式切换",
     "decoy":"干扰","expired":"离场","break_lock":"失去跟踪","flare":"热焰弹","chaff":"箔条","object_hit":"障碍物碰撞","fire":"起火"}
@@ -24,7 +24,7 @@ var sequence:=-1
 
 func record(frame:Dictionary)->void:
     var s:Dictionary=frame.state
-    var clock:=float(frame.tick)/120.
+    var clock:=float(frame.tick)/maxf(30.,float(frame.get("hz",120.)))
     if clock<last_sample or event_tick>frame.tick:
         logs.clear()
         points.clear()
@@ -51,8 +51,8 @@ func record(frame:Dictionary)->void:
         if logs.size()>180:logs.pop_back()
     event_tick=latest
 
-static func event_stamp(event:Dictionary)->String:
-    var ms:=int(event.get("timeMs",roundi(float(event.tick)*1000./120.)))
+static func event_stamp(event:Dictionary,hz:=120.)->String:
+    var ms:=int(event.get("timeMs",roundi(float(event.tick)*1000./maxf(30.,hz))))
     return "%02d:%02d:%02d.%03d"%[ms/3600000,(ms/60000)%60,(ms/1000)%60,ms%1000]
 
 static func stamp(seconds:float)->String:

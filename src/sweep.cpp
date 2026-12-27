@@ -104,6 +104,7 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
     const auto x=forward.cross(std::abs(forward.y)<.9?Vec{0,1,0}:Vec{1,0,0}).normalized();
     const auto y=forward.cross(x);
     constexpr unsigned segments=32;
+    if(ring>0.){out.first_axis=x;out.arc.fill(reach);}
     auto trace=[&](Vec dir,double allocation,double width,int sector){
         if(allocation<=0.)return;
         const auto hit=sweep_skin(skin,origin,origin+dir*reach);
@@ -117,7 +118,7 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
         // acceleration of the entire carrier.
         const auto impulse=dir*std::sqrt(2.*work*.08*area_mass);
         structure.crush(hit.part,hit.surface,impulse,width,work,hit.interval,hit.panel);
-        if(sector>=0)out.contacts|=1u<<sector;
+        if(sector>=0){out.contacts|=1u<<sector;out.arc[sector]=hit.fraction*reach;}
         out.work+=work;
         out.impulse+=impulse;out.moment+=hit.surface.cross(impulse);
     };

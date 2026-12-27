@@ -22,7 +22,7 @@ const ACTIONS:={
     "power":"电源","start":"启动","stop":"关车","engine1":"左发开关","engine2":"右发开关",
     "gear":"收放起落架","gear_up":"收起落架","gear_down":"放起落架","flaps":"襟翼循环","flaps_up":"收襟翼",
     "flaps_mid":"起飞襟翼","flaps_down":"着陆襟翼","canopy":"座舱盖","airbrake":"减速板",
-    "trim_up":"抬头配平","trim_down":"低头配平","trim_reset":"配平回中","trim_l":"左滚配平","trim_r":"右滚配平",
+    "trim_up":"抬头配平","trim_down":"低头配平","trim_reset":"全部配平回中","reset_roll":"仅横滚配平回中","reset_pitch":"仅俯仰配平回中","reset_yaw":"仅方向舵配平回中","trim_l":"左滚配平","trim_r":"右滚配平",
     "rudder_l":"方向舵左配平","rudder_r":"方向舵右配平","level":"保持平飞","afcs_off":"断开自动驾驶",
     "assist":"增稳系统","radar":"雷达开关","irst":"红外搜索跟踪","radar_off":"关闭雷达","lock":"锁定 / 解锁","unlock":"解除锁定",
     "track":"切换航迹","store":"切换挂载","arm":"总保险","trigger":"发射所选挂载","cannon":"机炮扳机",
@@ -37,12 +37,12 @@ const ACTIONS:={
     "zoom_in":"放大","zoom_out":"缩小","instrument":"仪表视角切换","center":"视点回中","pan_head":"视点平移",
     "cursor":"显示或隐藏光标","mouse_stick":"鼠标操纵","panel":"控制面板","map":"航图","axes":"显示操纵轴",
     "hide_ui":"辅助界面","suppress1":"左发灭火","suppress2":"右发灭火","silence":"确认告警","jettison":"抛弃外挂",
-    "capture":"保存截图","eject":"弹射","end_flight":"结束任务","reset_mirror":"重置后视镜","gyro":"陀螺仪开关",
+    "capture":"保存截图","eject":"弹射（连续按三次）","end_flight":"结束任务","reset_mirror":"重置后视镜","gyro":"陀螺仪开关",
     "time_down":"仿真减速","time_up":"仿真加速","time_normal":"恢复正常速度","fps":"帧率","camera_follow":"尾随滚转方式",
 }
 const STICK_PRESET:={
     "increase":["PageUp","Z","Kp Add"],"decrease":["PageDown","X","Kp Subtract"],
-    "pitch_down":["W","Up"],"pitch_up":["S","Down"],"left":["Q","Left"],"right":["E","Right"],"yaw_l":["A"],"yaw_r":["D"],
+    "pitch_down":["W"],"pitch_up":["S"],"left":["Q"],"right":["E"],"yaw_l":["A"],"yaw_r":["D"],
     "brake":["V"],"runup":["T"],"parking":["Ctrl+P","H"],"idle":["0"],"dry":["8"],"wet":["9"],
     "idle1":["U"],"idle2":["I"],"gear":["G"],"gear_up":["Shift+G","TWCS:B11"],"gear_down":["Ctrl+G","TWCS:B13"],
     "start":["Home"],"stop":["End"],"power":["Y"],"engine1":["Shift+1"],"engine2":["Shift+2"],
@@ -52,12 +52,13 @@ const STICK_PRESET:={
     "lock":["Enter","VKB:B10","TWCS:B6","TWCS:B10"],"unlock":["VKB:B7"],"arm":["Shift+S","VKB:B9"],
     "store":["C","VKB:B6"],"trigger":["Space","VKB:B3","T16:B1"],"cannon":["VKB:B2"],
     "flare":["Alt+D","TWCS:B7"],"chaff":["Ctrl+D"],"waypoint":["N"],"home":["Ctrl+I"],
-    "trim_up":["BracketRight","VKB:H1D"],"trim_down":["BracketLeft","VKB:H1U"],"trim_reset":["Backspace"],
-    "trim_l":["VKB:H1L"],"trim_r":["VKB:H1R"],"rudder_l":["VKB:B28","Shift+Left"],"rudder_r":["VKB:B29","Shift+Right"],
+    "trim_up":["Down","BracketRight","VKB:H1D"],"trim_down":["Up","BracketLeft","VKB:H1U"],"trim_reset":["Ctrl+Up","Backspace"],
+    "reset_roll":["Ctrl+Down"],"reset_pitch":["Ctrl+PageUp"],"reset_yaw":["Ctrl+PageDown"],
+    "trim_l":["Left","VKB:H1L"],"trim_r":["Right","VKB:H1R"],"rudder_l":["Ctrl+Left","VKB:B28","Shift+Left"],"rudder_r":["Ctrl+Right","VKB:B29","Shift+Right"],
     "center":["Kp 5","VKB:B20","T16:B2"],"instrument":["TWCS:B1"],"mirrors":["M"],"reset_mirror":["Meta+M"],
     "nav_lights":["Shift+L"],"landing_lights":["Alt+L"],"taxi_lights":["Ctrl+Alt+L"],"panel_lights":["Ctrl+Shift+L"],
     "visor":["Alt+S"],"lamp":["L"],"vent_on":["Shift+H"],"vent_off":["Alt+H"],"seat_up":["Ctrl+Shift+Up"],"seat_down":["Ctrl+Shift+Down"],
-    "pan_head":["Mouse5"],"cursor":["Mouse4"],"mouse_stick":["J"],"gyro":["Shift+T"],
+    "pan_head":["Mouse5"],"cursor":["Mouse4"],"mouse_stick":["Alt+J"],"gyro":["Shift+T"],
     "mode1":["1"],"mode2":["2"],"mode3":["3"],"mode4":["4"],"mode5":["5","TWCS:B9"],"mode6":["6"],"mode7":["7"],
     "mode_next":["VKB:B22"],"mode_prev":["VKB:B21"],"look_left":["VKB:B19"],"look_up":["VKB:B16"],
     "look_right":["VKB:B17"],"look_down":["VKB:B18"],"zoom_in":["VKB:B25","VKB:B23","Equal"],"zoom_out":["VKB:B26","VKB:B24","Minus"],
@@ -67,7 +68,7 @@ const STICK_PRESET:={
     "camera9":["F10"],"camera10":["F11"],"camera11":["F12"],"photo":["Shift+P"],"fullscreen":["Alt+Enter"],
     "shot_next":["Shift+N"],"view_strip":["Ctrl+Shift+I"],
     "suppress1":["Ctrl+1"],"suppress2":["Ctrl+2"],"silence":["Insert"],"jettison":["Ctrl+J","VKB:B27"],
-    "eject":["Ctrl+E"],"end_flight":["Shift+Escape"],"fps":["Alt+Shift+F"],"time_down":["Ctrl+Alt+Shift+Z"],
+    "eject":["Ctrl+E","J"],"end_flight":["Shift+Escape"],"fps":["Alt+Shift+F"],"time_down":["Ctrl+Alt+Shift+Z"],
     "time_up":["Ctrl+Alt+Shift+X"],"time_normal":["Ctrl+Alt+N"],"camera_follow":["Shift+V"]
 }
 const HAT:=["U","UR","R","DR","D","DL","L","UL"]
@@ -86,7 +87,7 @@ var lookup:Dictionary={}
 var preview_only:=false
 const STAND_ACTIONS:=["nav_lights","landing_lights","taxi_lights","panel_lights","right","left","pitch_up","pitch_down","yaw_l","yaw_r",
     "gear","gear_down","gear_up","flaps","flaps_up","flaps_mid","flaps_down","airbrake","canopy",
-    "roll_trim","trim_up","trim_down","trim_reset","trim_l","trim_r","rudder_l","rudder_r"]
+    "roll_trim","trim_up","trim_down","trim_reset","reset_roll","reset_pitch","reset_yaw","trim_l","trim_r","rudder_l","rudder_r"]
 var previous:Dictionary={}
 var active_inputs:Dictionary={}
 var candidates:Dictionary={}
@@ -199,6 +200,8 @@ func open(reset_local:=false)->void:
                     buttons.yaw_l=["A"]
                 if buttons.increase==["PageUp","Z","Kp Add"]:buttons.increase=STICK_PRESET.increase.duplicate()
                 if buttons.decrease==["PageDown","X","Kp Subtract"]:buttons.decrease=STICK_PRESET.decrease.duplicate()
+            if int(cfg.get_value("controls","layout_version",0))<4:
+                migrate_trim(cfg)
     migrate_modifiers()
     _index_actions()
     if OS.get_name() in ["Windows","Linux"] and DisplayServer.get_name()!="headless":
@@ -212,6 +215,27 @@ func open(reset_local:=false)->void:
 
 func _hotplug(_device:int,_connected:bool)->void:
     last_refresh=-refresh_interval
+
+func migrate_trim(cfg:ConfigFile)->void:
+    # Upgrade only unmodified default bindings. Explicit device mappings,
+    # other uses for the same key and intentionally blank actions win.
+    var old:={"pitch_up":["S","Down"],"pitch_down":["W","Up"],
+        "left":["A" if selected_mode=="WASD" else "Q","Left"],
+        "right":["D" if selected_mode=="WASD" else "E","Right"],
+        "trim_up":["BracketRight","VKB:H1D"],"trim_down":["BracketLeft","VKB:H1U"],
+        "trim_l":["VKB:H1L"],"trim_r":["VKB:H1R"],"trim_reset":["Backspace"],
+        "rudder_l":["VKB:B28","Shift+Left"],"rudder_r":["VKB:B29","Shift+Right"],
+        "mouse_stick":["J"],"eject":["Ctrl+E"]}
+    var upgrade:=[]
+    for name_ in old.keys()+["reset_roll","reset_pitch","reset_yaw"]:
+        if not cfg.has_section_key("buttons",name_) or buttons[name_]==old.get(name_,[]):
+            upgrade.append(name_)
+            buttons[name_]=[]
+    for name_ in upgrade:
+        var defaults:Array=STICK_PRESET[name_]
+        if selected_mode=="WASD" and name_ in ["left","right"]:defaults=[old[name_][0]]
+        for token in defaults:
+            if not buttons.values().any(func(arr):return token in arr):buttons[name_].append(token)
 
 func migrate_modifiers()->void:
     for action in buttons:
@@ -235,7 +259,7 @@ func save()->void:
     for action in ACTIONS:cfg.set_value("buttons",action,buttons.get(action,[]))
     cfg.set_value("controls","axes",axes)
     cfg.set_value("controls","preset",selected_mode)
-    cfg.set_value("controls","layout_version",3)
+    cfg.set_value("controls","layout_version",4)
     cfg.save(FILE)
 
 func reset_profile(wasd:=false)->void:
@@ -243,8 +267,8 @@ func reset_profile(wasd:=false)->void:
     axes=preset()
     selected_mode="WASD" if wasd else "WASDQE"
     if wasd:
-        buttons.merge({"pitch_up":["S","Down"],"pitch_down":["W","Up"],"left":["A","Left"],"yaw_l":["Q"],"yaw_r":["E"],
-            "right":["D","Right"],"level":["L","VKB:B4"],"brake":["V"],"visor":["Alt+S"],
+        buttons.merge({"pitch_up":["S"],"pitch_down":["W"],"left":["A"],"yaw_l":["Q"],"yaw_r":["E"],
+            "right":["D"],"level":["L","VKB:B4"],"brake":["V"],"visor":["Alt+S"],
             "lamp":["Ctrl+L"],"flare":["Alt+D","TWCS:B7"]},true)
     release()
     save()

@@ -12,6 +12,8 @@ var previous:=-1
 var last_sequence:=-1
 var preview:=false
 var occupied:Array=[]
+var last_g_lock:=false
+var last_broken:=-1
 
 func _ready()->void:
     mouse_filter=MOUSE_FILTER_IGNORE
@@ -20,11 +22,24 @@ func sync(data:Dictionary,world:Node,settings:Dictionary)->void:
     options=settings
     frame=data
     scene=world
-    elapsed=float(data.tick)/120.
+    elapsed=float(data.tick)/maxf(30.,float(data.get("hz",120.)))
     if int(data.tick)<previous:
         messages.clear()
         last_sequence=-1
+        last_g_lock=false
+        last_broken=-1
     if options.get("feedback",false):
+        var unconscious:=bool(data.state.get("gLock",false))
+        var breaks:=int(data.state.get("broken",0))
+        if unconscious!=last_g_lock:
+            messages.append([elapsed,"飞行员因过载失去意识" if unconscious else "飞行员恢复意识",
+                C.DANGER if unconscious else C.GOOD,"consciousness",1])
+        if last_broken>=0 and breaks>last_broken and not data.events.any(func(e):return e.key in ["breakup","separation","shedding"]):
+            var msg:="结构损伤    %d 处连接失效"%breaks
+            if not messages.is_empty() and messages.back()[3]=="damage":messages.pop_back()
+            messages.append([elapsed,msg,C.WARN,"damage",1])
+        last_broken=breaks
+        last_g_lock=unconscious
         for event in data.events:
             if event.has("seq"):
                 if int(event.seq)<=last_sequence:continue
@@ -50,7 +65,7 @@ func sync(data:Dictionary,world:Node,settings:Dictionary)->void:
                 note+="  "+VIEW.label(part,data.own.id if not own_hit else "")
             if level>1:
                 if not own_hit:note+="   整机 %.1f %%"%(100.*data.state.get("integrity",1.))
-                note=preload("res://flight_history.gd").event_stamp(event)+"   "+note
+                note=preload("res://flight_history.gd").event_stamp(event,float(data.get("hz",120.)))+"   "+note
             var key:="%s/%d/%s"%[event.key,part,str(mine)]
             if not messages.is_empty() and messages[-1][3]==key and elapsed-messages[-1][0]<.5:
                 var amount:=1+int(messages[-1][4])
@@ -63,19 +78,26 @@ func sync(data:Dictionary,world:Node,settings:Dictionary)->void:
 
 func _label(text:String,where_:Vector2,col:Color,px:=16)->void:
     var font:=C.font(1)
-    var bounds:=font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px)
-    var start:=(where_-Vector2(bounds.x*.5,0.)).clamp(Vector2(7,22.),size-Vector2(bounds.x+7.,34.))
-    for i in 4:
-        var region:=Rect2(start-Vector2(0.,bounds.y),bounds)
-        if not occupied.any(func(box):return box.intersects(region)):break
-        start.y-=bounds.y+2.
-    if start.y<18.:return
-    occupied.append(Rect2(start-Vector2(0.,bounds.y),bounds))
-    draw_string_outline(font,start,text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,4,Color("05111bd1"))
-    draw_string(font,start,text,HORIZONTAL_ALIGNMENT_LEFT,-1,px,col)
+    var width:=minf(size.x-18.,ceilf(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)+26.)
+    var height:=float(px+14)
+    var start:=(where_-Vector2(width*.5,height-6.)).clamp(Vector2(8.,8.),size-Vector2(width+8.,height+10.))
+    var region:=Rect2(start,Vector2(width,height))
+    var step:=height+3.
+    var found:=false
+    for i in 13:
+        region.position.y=start.y+step*float((i+1)/2)*(-1. if i%2 else 1.)
+        if region.position.y<5. or region.end.y>=size.y-6.:continue
+        if not occupied.any(func(box):return box.intersects(region)):
+            found=true
+            break
+    if not found:return
+    occupied.append(region)
+    draw_rect(region,Color("10151ce6"))
+    draw_rect(Rect2(region.position,Vector2(3.,height)),col)
+    draw_string(font,region.position+Vector2(13.,height*.5+px*.36),text,HORIZONTAL_ALIGNMENT_LEFT,int(width-20.),px,Color("f4f4f4"))
 
 func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,alt:float,speed:float,friend_:bool,object_:bool)->void:
-    var hue:=Color("ffe882") if object_ else Color("84dfff") if friend_ else Color("ff918d")
+    var hue:=Color("f1c21b") if object_ else Color("78a9ff") if friend_ else Color("ff8389")
     var fields:=PackedStringArray()
     var f:int=options.marker_fields
     if f&1:fields.append(title)
@@ -85,9 +107,9 @@ func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,al
         if f&8:fields.append("%d km/h"%roundi(speed*3.6))
     if inside:
         if not options.labels:return
-        draw_arc(pos,10.,0.,TAU,24,Color("06101abb"),3.6,true)
-        draw_arc(pos,10.,0.,TAU,24,hue,1.6,true)
-        draw_line(pos+Vector2(0,-11),pos+Vector2(0,-17),hue,1.6,true)
+        draw_arc(pos,7.,0.,TAU,24,Color("06101ace"),3.6,true)
+        draw_arc(pos,7.,0.,TAU,24,hue,1.6,true)
+        draw_line(pos+Vector2(0,-7),pos+Vector2(0,-22),hue,1.6,true)
         if not fields.is_empty():_label("   ".join(fields),pos+Vector2(0.,-24.),hue)
         return
     if not options.edges:return
@@ -104,7 +126,7 @@ func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,al
 func _feedback_at(i:int)->Vector2:
     var position_:int=options.get("feedback_position",0)
     var p:Vector2=[Vector2(size.x*.5,106.),Vector2(240.,106.),Vector2(size.x-240.,106.),Vector2(size.x*.5,size.y-190.)][position_]
-    return p+Vector2(0.,i*27.)
+    return p+Vector2(0.,i*36.)
 
 func _draw()->void:
     if options.is_empty():return

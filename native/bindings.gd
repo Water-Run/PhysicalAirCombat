@@ -48,6 +48,26 @@ func _tab(n:int)->void:
     tab=n
     _layout()
 
+const FIND=preload("res://directory.gd")
+const GROUPS:=["全部操作","操纵与配平","动力与机体","航电与挂载","视角与观察","辅助与系统"]
+var filter_group:=0
+var query_text:=""
+var only_blank:=false
+var matches:=0
+func _group(action:String)->int:
+    if action.begins_with("camera") or action in ["shot_next","center","zoom_in","zoom_out","instrument","pan_head","mirrors","reset_mirror","cycle_target"]:return 4
+    if action.contains("trim") or action.begins_with("reset_") or action in ["rudder_l","rudder_r","pitch_up","pitch_down","left","right","yaw_l","yaw_r","assist","level","afcs_off","gyro","mouse_stick"]:return 1
+    if action.begins_with("mode") or action in ["arm","store","trigger","cannon","radar","radar_off","irst","track","lock","unlock","chaff","flare","waypoint","home","jettison"]:return 3
+    if action.begins_with("gear") or action.begins_with("flaps") or action.begins_with("idle") or action in ["increase","decrease","dry","wet","brake","runup","parking","engine1","engine2","power","start","stop","canopy","airbrake","eject","suppress1","suppress2","nav_lights","landing_lights","taxi_lights","panel_lights"]:return 2
+    return 5
+
+func _filter()->void:
+    for child in table.get_children():
+        table.remove_child(child)
+        child.queue_free()
+    _make_rows()
+    scroller.scroll_vertical=0
+
 func _layout()->void:
     if devices==null:return
     left=(size.x-1376.)*.5
@@ -67,7 +87,20 @@ func _layout()->void:
     C.button(panel,"",left+1299,top+10,62,58,_finish,"ghost","close")
     C.divider(panel,left,top+71,1376)
     if tab==0:
-        C.label(panel,"同一动作可绑定多个设备，点击已分配的按键即可移除。",left+33,top+90,815,45,17,C.MUTED)
+        var query:=LineEdit.new()
+        query.name="BindingSearch"
+        query.text=query_text
+        query.clear_button_enabled=true
+        query.placeholder_text="搜索动作、按键或设备"
+        query.add_theme_stylebox_override("normal",C.rect(C.LAYER,12.,1,C.MUTED))
+        query.text_changed.connect(func(v):query_text=v;_filter())
+        C.place(panel,query,left+29.,top+89.,415.,45.)
+        C.field(panel,GROUPS,filter_group,left+452.,top+89.,215.,45.,func(i):filter_group=i;_filter())
+        var blank:=C.button(panel,"仅未绑定",left+675.,top+89.,168.,45.,Callable(),"selected" if only_blank else "default","",16)
+        blank.pressed.connect(func():
+            only_blank=not only_blank
+            C.skin(blank,"selected" if only_blank else "default")
+            _filter())
         C.button(panel,"WASDQE 预设",left+963,top+89,186,45,_restore.bind(false),
             "active" if devices.selected_mode=="WASDQE" else "default","",17)
         C.button(panel,"WASD 预设",left+1157,top+89,183,45,_restore.bind(true),
@@ -100,8 +133,24 @@ func _layout()->void:
 
 func _make_rows()->void:
     var y:=0.
-    for action in ROUTER.ACTIONS:
-        C.label(table,ROUTER.ACTIONS[action],16,y+4,268.,48.,18)
+    var group:=-1
+    matches=0
+    var actions:=ROUTER.ACTIONS.keys()
+    actions.sort_custom(func(a,b):return _group(a)<_group(b) if _group(a)!=_group(b) else ROUTER.ACTIONS[a]<ROUTER.ACTIONS[b])
+    for action in actions:
+        var index:=_group(action)
+        var keys:Array=devices.buttons.get(action,[])
+        if filter_group!=0 and index!=filter_group:continue
+        if only_blank and not keys.is_empty():continue
+        var tags:=str(action)+" "+" ".join(keys)
+        if FIND.score([action,GROUPS[index],ROUTER.ACTIONS[action],tags],query_text)<0:continue
+        if group!=index:
+            group=index
+            C.divider(table,0.,y,1296.,31.,Color("172334"))
+            C.label(table,GROUPS[index],16.,y,380.,31.,15,C.PALE,1)
+            y+=32.
+        matches+=1
+        C.label(table,ROUTER.ACTIONS[action],16,y+4,300.,48.,17)
         var col:=322.
         var row:=y
         for v in devices.buttons.get(action,[]):
@@ -119,6 +168,9 @@ func _make_rows()->void:
         C.button(table,"添加绑定",1151.,y+6.,139.,43.,_listen_button.bind(action),"inline","",16)
         y=row+57.
         C.divider(table,0.,y,1296.,1.,Color("35383d"))
+    if matches==0:
+        C.label(table,"没有匹配的操作。调整分类或输入其他按键名称。",16.,15.,790.,45.,18,C.MUTED)
+        y+=72.
     table.custom_minimum_size=Vector2(1297,y)
 
 func _axes()->void:
@@ -280,4 +332,4 @@ func _process(_dt:float)->void:
     if Time.get_ticks_msec()>show_until:
         var count:=devices.connected.size()
         var reported:="  /  ".join(devices.connected.values())
-        footer.text="已连接 %d 台独立飞行外设     %s"%[count,reported] if count else "未检测到独立飞行外设。可先编辑绑定，插入设备后重新扫描。"
+        footer.text=("%d 个动作     ·     "%matches if tab==0 else "")+"已连接 %d 台独立飞行外设     %s"%[count,reported] if count else "未检测到独立飞行外设。可先编辑绑定，插入设备后重新扫描。"

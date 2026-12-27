@@ -1,0 +1,1201 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Node
+## PhysicalAirCombat domain tool & context plugin for the DeepSeek Harness (DSH)
+## kernel. Registers 16 simulator tools spanning telemetry, inspection, manuals,
+## multimodal screenshot capture, settings, flight planning, cockpit/system
+## commands, flight controls, camera views, AI orders, and fault injection.
+
+const HOME = preload("res://home.gd")
+const VIEW = preload("res://inspection.gd")
+const LABELS = preload("res://designations.gd")
+const EXHIBIT = preload("res://store_manual.gd")
+const CAMERA = preload("res://camera.gd")
+const HISTORY = preload("res://flight_history.gd")
+
+const MODE_NAMES := ["STARTUP", "MENU", "OPENING", "LOCAL", "REMOTE", "PAUSE", "REPLAY"]
+const INTENT_NAMES := ["automatic", "join", "follow", "patrol", "observe", "evade", "return_home", "land"]
+const DANGEROUS_COMMANDS := ["eject", "jettison"]
+const PART_ALIASES := {
+	"nose": 0, "机头": 0, "前机身": 0,
+	"fuselage": 1, "center": 1, "中机身": 1,
+	"tail": 2, "aft": 2, "后机身": 2,
+	"left_wing_root": 3, "左翼根": 3, "左内翼": 3,
+	"right_wing_root": 4, "右翼根": 4, "右内翼": 4,
+	"left_wing": 5, "左外翼": 5, "左翼": 5,
+	"right_wing": 6, "右外翼": 6, "右翼": 6,
+	"engine1": 7, "左发": 7, "1号发": 7,
+	"engine2": 8, "右发": 8, "2号发": 8,
+	"left_tail": 9, "左平尾": 9,
+	"right_tail": 10, "右平尾": 10,
+	"left_fin": 11, "左垂尾": 11, "垂尾": 11,
+	"right_fin": 12, "右垂尾": 12,
+	"nose_gear": 13, "前起落架": 13,
+	"left_gear": 14, "左主起落架": 14,
+	"right_gear": 15, "右主起落架": 15
+}
+
+const VALID_COMMANDS := [
+	"power", "start", "engine1", "engine2", "parking", "canopy", "gear", "flaps",
+	"airbrake", "trim", "roll_trim", "yaw_trim", "vent", "silence",
+	"nav_lights", "irst", "landing_lights", "taxi_lights", "panel_lights",
+	"lamp_test", "assist", "split", "radar", "arm", "lock", "mode",
+	"next_weapon", "next_track", "cursor_x", "cursor_y", "level", "extinguish",
+	"center", "flare", "chaff", "home", "waypoint", "jettison", "eject"
+]
+
+var app: Node
+var kernel: Node
+
+func dsh_apply(k: Node, scope, options: Dictionary = {}) -> void:
+	kernel = k
+	app = options.get("app", null)
+	k.provide(scope, "sim_tools", self)
+	k.add_hook(scope, "before_request", _inject_live_context, 20)
+	_register_all(k, scope)
+
+func _register_all(k: Node, scope) -> void:
+	k.register_tool(scope, {
+		"name": "get_sim_context",
+		"category": "query",
+		"description": "获取当前模拟器状态：所处模式（主页 MENU / 飞行 LOCAL / 暂停 PAUSE / 联机 REMOTE）、当前机型、任务、机场、天气、时间、镜头及可用机队列表。",
+		"parameters": {"type": "object", "properties": {}},
+		"handler": Callable(self, "_tool_get_sim_context")
+	})
+	k.register_tool(scope, {
+		"name": "get_flight_telemetry",
+		"category": "query",
+		"description": "读取当前飞行（或暂停冻结时刻）的完整实时遥测：空速/马赫/高度/爬升/姿态/迎角/过载、发动机 N1/N2/EGT/推力/火警、三油箱余油与供油压力、母线电压与液压、操纵面/起落架/襟翼/减速板/航电模式/雷达与红外航迹、武器余弹与干扰弹、机组耐受与黑视。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"include_peers": {"type": "boolean", "description": "是否包含附近友机/敌机位置与状态（默认 true）"}
+			}
+		},
+		"handler": Callable(self, "_tool_get_flight_telemetry")
+	})
+	k.register_tool(scope, {
+		"name": "get_damage_report",
+		"category": "query",
+		"description": "查询本机逐部件结构受损报告（完整度、脱落、蒙皮损失、疲劳、载荷、火情、进水、设备健康度）以及近期飞行与交战事件日志。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"only_damaged": {"type": "boolean", "description": "是否仅返回受损/起火/进水/脱落部件（默认 false，返回全机摘要+全部受损件）"},
+				"event_limit": {"type": "integer", "description": "返回最近事件条数（默认 15，最多 40）"}
+			}
+		},
+		"handler": Callable(self, "_tool_get_damage_report")
+	})
+	k.register_tool(scope, {
+		"name": "get_aircraft_catalog",
+		"category": "query",
+		"description": "查询机队性能参数、可驾驶状态、发动机、内油、设计过载、设计寿命及各挂点允许的挂载。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"aircraft": {"type": "string", "description": "可选机型 ID（如 F-20、MiG-29A、J-7G、F-15C、J-10A、F-5A、B737-800）；留空返回全机队列表"}
+			}
+		},
+		"handler": Callable(self, "_tool_get_aircraft_catalog")
+	})
+	k.register_tool(scope, {
+		"name": "get_runways",
+		"category": "query",
+		"description": "查询可用机场与跑道信息（名称、ICAO 代码、跑道编号、航向、长度、标高、经纬度）。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"query": {"type": "string", "description": "可选机场名称或 ICAO 筛选关键词（如 福州、长乐、ZSFZ、台北）"}
+			}
+		},
+		"handler": Callable(self, "_tool_get_runways")
+	})
+	k.register_tool(scope, {
+		"name": "get_settings",
+		"category": "query",
+		"description": "读取当前所有模拟器设置（画质、渲染比例、TAA、FOV、音量、主题、标签、单位、物理模拟频率 physicsHz、飞控辅助、过载耐受等）与飞行计划配置。",
+		"parameters": {"type": "object", "properties": {}},
+		"handler": Callable(self, "_tool_get_settings")
+	})
+	k.register_tool(scope, {
+		"name": "search_manual",
+		"category": "query",
+		"description": "检索模拟器内置快捷键、操作指南与武器挂载图鉴参数。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"query": {"type": "string", "description": "搜索关键词，如 起落架、雷达、灭火、AIM-9M、PL-8、弹射、平飞"}
+			},
+			"required": ["query"]
+		},
+		"handler": Callable(self, "_tool_search_manual")
+	})
+	k.register_tool(scope, {
+		"name": "capture_screenshot",
+		"category": "multimodal",
+		"async": true,
+		"description": "实时截取当前模拟器 3D 画面（隐藏智能体面板后抓拍座舱、机外视角、暂停结构剖视、航图或主页预览）并以多模态图像形式返回给模型观察。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"label": {"type": "string", "description": "截图用途标签，例如 cockpit、damage_cutaway、hangar_preview"}
+			}
+		},
+		"handler": Callable(self, "_tool_capture_screenshot")
+	})
+	k.register_tool(scope, {
+		"name": "update_settings",
+		"category": "settings",
+		"description": "修改并立即保存模拟器设置。支持：quality(0-3), resolution(0.55-1.25), taa(bool), fov(43-90), volume/bgm/ui_gain(0-1), palette(0深色/1浅色/2系统/3日出日落), accent(0-7), units(0跟随/1公制/2英制), naming(0-4), view(0-11), view_strip(int位掩码或bool切当前视角), all_vision/head_motion/axes/external_cabin/labels/edges/only_tracks/label_objects/own_marker/feedback/mirror/photo/live_weather(bool), label_distance(1-50), label_filter(0-2), label_view(0-2), backdrop(0-3), scene_location(0-6), assistLevel(0直接/1增稳/2增稳过载保护), pilotTolerance(0无限/0.5/0.85/1/1.5/2.5), physicsHz(30-360), environmentRate(0-200), initialHealth(0.01-1), lifeHours(0-300000), wearMode(0-2), reliability(0-3)。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"changes": {"type": "object", "description": "要修改的设置项键值对"}
+			},
+			"required": ["changes"]
+		},
+		"handler": Callable(self, "_tool_update_settings")
+	})
+	k.register_tool(scope, {
+		"name": "update_flight_plan",
+		"category": "plan",
+		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-8或中文名)、机场 runway(索引或名称/ICAO)、天气 weather(0晴空/1疏云/2阴天/3阵雨或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6项整数武器码)、僚机 wingman、对手 opponent。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"aircraft": {"type": "string"},
+				"scenario": {"description": "任务编号 0-8 或名称（自由飞行/冷舱启动/跑道起飞/进近着陆/编队飞行/空中拦截/对地训练/受损返航/双机对抗）"},
+				"runway": {"description": "机场索引、ICAO 或中文名称"},
+				"weather": {"description": "天气编号 0-3 或名称（晴空/疏云/阴天/阵雨）"},
+				"hour": {"type": "number", "description": "当地时间小时数 0.0 - 23.99"},
+				"fuel": {"type": "number", "description": "内油比例 0.0 - 1.0"},
+				"fuel_kg": {"type": "number", "description": "按公斤指定内油量"},
+				"loadout": {"type": "integer", "description": "挂载预设 0-3"},
+				"stations": {"type": "array", "items": {"type": "integer"}, "description": "6 个挂点的武器编码数组"},
+				"wingman": {"type": "string"},
+				"opponent": {"type": "string"}
+			}
+		},
+		"handler": Callable(self, "_tool_update_flight_plan")
+	})
+	k.register_tool(scope, {
+		"name": "start_or_restart_sortie",
+		"category": "flight",
+		"description": "从主页按当前飞行计划起飞/进入飞行，或在飞行暂停中重新开始本架次或返回主页。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"action": {"type": "string", "enum": ["start", "restart", "return_home"], "description": "start=开始飞行, restart=重新开始当前架次, return_home=返回主菜单"}
+			},
+			"required": ["action"]
+		},
+		"requires_approval": false,
+		"handler": Callable(self, "_tool_start_or_restart")
+	})
+	k.register_tool(scope, {
+		"name": "aircraft_command",
+		"category": "aircraft",
+		"description": "直接操作本机座舱开关、动力、航电、导航、武器与灭火系统（暂停时即时写入仿真核心并刷新状态）。支持批量 commands 列表，每项含 key 与可选 value：power/start/engine1/engine2/parking/canopy/gear/airbrake/vent/nav_lights/landing_lights/taxi_lights/panel_lights/assist/radar/irst/arm/lock/level (0或1)；flaps(0/0.5/1)；trim/roll_trim/yaw_trim(-1..1)；mode(1导航/2搜索/3垂扫/4轴向/5头瞄/6导引/7对地)；next_weapon/next_track/flare/chaff/home/waypoint/silence/center (1)；extinguish(1左发/2右发)；jettison(1抛弃外挂)；eject(1弹射，高危需确认)。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"commands": {
+					"type": "array",
+					"items": {
+						"type": "object",
+						"properties": {
+							"key": {"type": "string"},
+							"value": {"type": "number"}
+						},
+						"required": ["key"]
+					},
+					"description": "要执行的座舱/系统指令序列"
+				}
+			},
+			"required": ["commands"]
+		},
+		"handler": Callable(self, "_tool_aircraft_command")
+	})
+	k.register_tool(scope, {
+		"name": "set_flight_controls",
+		"category": "aircraft",
+		"description": "设定本机连续飞行控制量（油门 throttle 0-1、滚转 roll -1..1、俯仰 pitch -1..1、方向舵 yaw -1..1、轮刹 brake 0-1、平飞自动驾驶 level_autopilot bool），并可选在本地暂停状态下安全推进一小段物理仿真时间 advance_seconds(0-5秒) 以验证操纵效果。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"throttle": {"type": "number", "description": "油门 0.0(慢车) ~ 0.84(军推) ~ 1.0(全加力)"},
+				"pitch": {"type": "number", "description": "俯仰杆量 -1.0 ~ 1.0"},
+				"roll": {"type": "number", "description": "横滚杆量 -1.0 ~ 1.0"},
+				"yaw": {"type": "number", "description": "方向舵 -1.0 ~ 1.0"},
+				"brake": {"type": "number", "description": "轮刹 0.0 ~ 1.0"},
+				"level_autopilot": {"type": "boolean", "description": "是否启用/关闭平飞自动驾驶"},
+				"advance_seconds": {"type": "number", "description": "可选：在本地飞行中推进 0.0~5.0 秒仿真物理以使动作生效"}
+			}
+		},
+		"handler": Callable(self, "_tool_set_flight_controls")
+	})
+	k.register_tool(scope, {
+		"name": "set_camera_view",
+		"category": "camera",
+		"description": "切换飞行视角镜头（0座舱/1尾随/2环视/3飞越/4仪表/5电影/6翼尖/7长焦/8伴飞/9俯瞰/10塔台/11机腹）、暂停页签（navmap/structure/weather/combat/simulation）、或在部件页签高亮检查指定部位，也可切换恢复继续飞行/暂停。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"camera": {"type": "integer", "description": "镜头编号 0-11"},
+				"pause_tab": {"type": "string", "enum": ["navmap", "structure", "weather", "combat", "simulation"]},
+				"inspect_part": {"description": "在暂停部件页签选中检查的部件索引或名称（-1=整机）"},
+				"resume_flight": {"type": "boolean", "description": "设为 true 将关闭暂停并继续飞行"}
+			}
+		},
+		"handler": Callable(self, "_tool_set_camera_view")
+	})
+	k.register_tool(scope, {
+		"name": "assign_ai_order",
+		"category": "aircraft",
+		"description": "向编队中的 AI 僚机或计算机驾驶机位下达战术意图指令（仅对 AI 机位 slot>=1 生效）。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"slot": {"type": "integer", "description": "目标 AI 机位号（>=1，可通过 get_flight_telemetry 查看 peers）"},
+				"intent": {"type": "string", "enum": ["automatic", "join", "follow", "patrol", "observe", "evade", "return_home", "land"]},
+				"duration": {"type": "number", "description": "指令持续秒数（默认 30，范围 1-120）"}
+			},
+			"required": ["slot", "intent"]
+		},
+		"handler": Callable(self, "_tool_assign_ai_order")
+	})
+	k.register_tool(scope, {
+		"name": "inject_fault",
+		"category": "aircraft",
+		"description": "特情训练：向本机指定结构或发动机部位注入真实物理损伤或火情（高危操作，受确认策略保护）。",
+		"parameters": {
+			"type": "object",
+			"properties": {
+				"part": {"description": "部位名称（如 engine1/engine2/left_wing/right_wing/left_fin/nose_gear）或整数编号 0-29"},
+				"severity": {"type": "number", "description": "严重度 0.1 ~ 2.0（默认 0.65）"},
+				"fire": {"type": "boolean", "description": "是否引发火情（默认 false）"}
+			},
+			"required": ["part"]
+		},
+		"requires_approval": true,
+		"handler": Callable(self, "_tool_inject_fault")
+	})
+
+func requires_approval_for(tool_name: String, arguments: Dictionary) -> Dictionary:
+	if tool_name == "inject_fault":
+		return {"required": true, "reason": "将向机体注入真实物理损伤/火情 (%s)" % str(arguments.get("part", ""))}
+	if tool_name == "start_or_restart_sortie":
+		var act := str(arguments.get("action", ""))
+		if act in ["restart", "return_home"] and app != null and app.mode in [app.State.LOCAL, app.State.PAUSE, app.State.REMOTE]:
+			return {"required": true, "reason": "即将%s，当前架次进度会重置" % ("重新开始架次" if act == "restart" else "结束飞行并返回主页")}
+	if tool_name == "aircraft_command":
+		var cmds: Array = arguments.get("commands", [])
+		for c in cmds:
+			if c is Dictionary:
+				var k := str(c.get("key", ""))
+				if k in DANGEROUS_COMMANDS:
+					return {"required": true, "reason": "包含高风险指令：%s（%s）" % [k, "弹射离机" if k == "eject" else "抛弃全部外挂"]}
+	return {"required": false, "reason": ""}
+
+# --- Cordis before_request hook: live simulator state briefing ---
+
+func _inject_live_context(ctx: Dictionary) -> Dictionary:
+	if app == null:
+		return ctx
+	var mode_str: String = MODE_NAMES[clampi(int(app.mode), 0, MODE_NAMES.size() - 1)]
+	var lines := PackedStringArray()
+	lines.append("[当前模拟器实时上下文]")
+	lines.append("- 状态: %s | 物理频率配置: %d Hz" % [mode_str, int(app.selection.get("physicsHz", 120))])
+	if app.mode == app.State.MENU:
+		var r: Dictionary = app.fields[clampi(int(app.selection.runway), 0, maxi(0, app.fields.size() - 1))] if not app.fields.is_empty() else {}
+		lines.append("- 主页计划: 机型=%s, 任务=%s, 机场=%s(%s), 天气=%s, 时间=%.2fh, 内油=%.0f%%" % [
+			str(app.selection.aircraft),
+			str(HOME.MISSION[clampi(int(app.selection.scenario), 0, HOME.MISSION.size() - 1)]),
+			str(r.get("name", "")), str(r.get("id", "")),
+			str(HOME.WEATHER[clampi(int(app.selection.weather), 0, HOME.WEATHER.size() - 1)]),
+			float(app.selection.hour), float(app.selection.fuel) * 100.0
+		])
+	elif not app.frame.is_empty() and app.frame.has("state"):
+		var s: Dictionary = app.frame.state
+		var own: Dictionary = app.frame.own
+		lines.append("- 飞行中/暂停本机: %s | CAS=%d km/h TAS=%d km/h M=%.2f | 气压高=%d m AGL=%d m | 航向=%03d° 俯仰=%+.1f° 滚转=%+.1f° 迎角=%+.1f° G=%+.2f" % [
+			str(own.get("id", "")),
+			roundi(float(s.get("cas", 0.)) * 3.6),
+			roundi(float(s.get("tas", 0.)) * 3.6),
+			float(s.get("mach", 0.)),
+			roundi(float(s.get("altitude", 0.))),
+			roundi(float(s.get("agl", 0.))),
+			roundi(float(s.get("heading", 0.))),
+			float(s.get("pitch", 0.)),
+			float(s.get("roll", 0.)),
+			float(s.get("alpha", 0.)),
+			float(s.get("nz", 1.))
+		])
+		lines.append("- 系统摘要: 燃油=%.0f kg | 完整度=%.1f%% 断裂=%d | 母线=%.1f V | 电源=%s 起落架=%s 襟翼=%.0f%% 减速板=%s 平飞=%s 雷达=%s 总保险=%s" % [
+			float(s.get("fuel", 0.)),
+			float(s.get("integrity", 1.)) * 100.0,
+			int(s.get("broken", 0)),
+			float(s.get("volts", 0.)),
+			"开" if bool(s.get("powered", false)) else "关",
+			"放下" if bool(s.get("gearDown", false)) else "收起",
+			float(s.get("flaps", 0.)) * 100.0,
+			"开" if bool(s.get("airbrake", false)) else "收",
+			"开" if bool(s.get("level", false)) else "关",
+			"开" if bool(s.get("radar", false)) else "关",
+			"接通" if bool(s.get("armed", false)) else "安全"
+		])
+	ctx["live_context"] = "\n".join(lines)
+	return ctx
+
+# --- Tool implementations ---
+
+func _tool_get_sim_context(_args: Dictionary) -> Dictionary:
+	if app == null:
+		return {"ok": false, "error": "模拟器主节点未就绪"}
+	var mode_str: String = MODE_NAMES[clampi(int(app.mode), 0, MODE_NAMES.size() - 1)]
+	var r: Dictionary = app.fields[clampi(int(app.selection.runway), 0, maxi(0, app.fields.size() - 1))] if not app.fields.is_empty() else {}
+	var playable: Array = app.home.aircraft_options.duplicate() if is_instance_valid(app.home) else []
+	var cam_view: int = int(app.flight.camera.view) if is_instance_valid(app.flight) and is_instance_valid(app.flight.camera) else int(app.preferences.get("view", 0))
+	return {
+		"ok": true,
+		"mode": mode_str,
+		"in_flight_or_pause": app.mode in [app.State.LOCAL, app.State.PAUSE, app.State.REMOTE],
+		"is_online": app.mode == app.State.REMOTE or (app.mode == app.State.PAUSE and app.last_mode == app.State.REMOTE),
+		"version": str(ProjectSettings.get_setting("application/config/version", "dev")),
+		"playable_aircraft": playable,
+		"all_models": app.models.duplicate(),
+		"camera_view": cam_view,
+		"camera_name": CAMERA.NAMES[clampi(cam_view, 0, CAMERA.NAMES.size() - 1)],
+		"flight_plan": {
+			"aircraft": str(app.selection.aircraft),
+			"scenario_index": int(app.selection.scenario),
+			"scenario_name": str(HOME.MISSION[clampi(int(app.selection.scenario), 0, HOME.MISSION.size() - 1)]),
+			"runway_index": int(app.selection.runway),
+			"runway_name": str(r.get("name", "")),
+			"runway_icao": str(r.get("id", "")),
+			"weather_index": int(app.selection.weather),
+			"weather_name": str(HOME.WEATHER[clampi(int(app.selection.weather), 0, HOME.WEATHER.size() - 1)]),
+			"hour": float(app.selection.hour),
+			"fuel_ratio": float(app.selection.fuel),
+			"loadout": int(app.selection.loadout),
+			"physics_hz": int(app.selection.get("physicsHz", 120))
+		}
+	}
+
+func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
+	if app == null or app.frame.is_empty() or not app.frame.has("state"):
+		return {"ok": false, "error": "当前不在飞行或暂停状态，无法读取飞行遥测。可先查询主页计划或进入飞行。"}
+	var s: Dictionary = app.frame.state
+	var own: Dictionary = app.frame.own
+	var engines_out: Array = []
+	var eng_list: Array = s.get("engines", [])
+	for i in eng_list.size():
+		var e: Dictionary = eng_list[i]
+		engines_out.append({
+			"index": i + 1,
+			"run_switch": bool(e.get("run", false)),
+			"stage": int(e.get("stage", 0)),
+			"n1_pct": float(e.get("n1", 0.)),
+			"n2_pct": float(e.get("n2", 0.)),
+			"egt_c": float(e.get("egt", 0.)),
+			"thrust_kn": snappedf(float(e.get("thrust", 0.)) * 0.001, 0.01),
+			"fuel_flow_kgh": float(e.get("flow", 0.)),
+			"health_pct": snappedf(float(e.get("health", 1.)) * 100.0, 0.1),
+			"fire": float(e.get("fire", 0.))
+		})
+	var result := {
+		"ok": true,
+		"tick": int(app.frame.get("tick", 0)),
+		"hz": int(app.frame.get("hz", 120)),
+		"time_s": float(s.get("time", 0.)),
+		"aircraft": str(own.get("id", "")),
+		"end_state": int(own.get("end", 0)),
+		"flight": {
+			"cas_kmh": roundi(float(s.get("cas", 0.)) * 3.6),
+			"tas_kmh": roundi(float(s.get("tas", 0.)) * 3.6),
+			"mach": float(s.get("mach", 0.)),
+			"altitude_m": roundi(float(s.get("altitude", 0.))),
+			"agl_m": roundi(float(s.get("agl", 0.))),
+			"climb_mps": float(s.get("climb", 0.)),
+			"heading_deg": float(s.get("heading", 0.)),
+			"pitch_deg": float(s.get("pitch", 0.)),
+			"roll_deg": float(s.get("roll", 0.)),
+			"alpha_deg": float(s.get("alpha", 0.)),
+			"beta_deg": float(s.get("beta", 0.)),
+			"nz_g": float(s.get("nz", 1.)),
+			"peak_g": float(s.get("peakG", 1.)),
+			"min_g": float(s.get("minG", 1.)),
+			"wow_on_ground": bool(s.get("wow", false)),
+			"mass_kg": float(s.get("mass", 0.)),
+			"fuel_kg": float(s.get("fuel", 0.)),
+			"tanks": s.get("tanks", [])
+		},
+		"systems": {
+			"powered": bool(s.get("powered", false)),
+			"battery": bool(s.get("battery", false)),
+			"volts": float(s.get("volts", 0.)),
+			"hydraulics": s.get("pressure", []),
+			"gear_down": bool(s.get("gearDown", false)),
+			"flaps": float(s.get("flaps", 0.)),
+			"airbrake": bool(s.get("airbrake", false)),
+			"parking_brake": bool(s.get("parking", false)),
+			"canopy": float(own.get("canopy", 0.)),
+			"throttle": float(s.get("throttle", 0.)),
+			"level_autopilot": bool(s.get("level", false)),
+			"assist": bool(s.get("assist", false)),
+			"integrity_pct": snappedf(float(s.get("integrity", 1.)) * 100.0, 0.1),
+			"broken_links": int(s.get("broken", 0)),
+			"warnings": {
+				"master_warning": bool(s.get("warning", false)),
+				"master_caution": bool(s.get("caution", false)),
+				"stall": bool(s.get("stalls", false)),
+				"overload": bool(s.get("overload", false)),
+				"low_fuel": bool(s.get("lowFuel", false)),
+				"water_contact": bool(s.get("water", false)),
+				"flooded_litres": float(s.get("floodedLitres", 0.))
+			}
+		},
+		"engines": engines_out,
+		"avionics": {
+			"mode": int(s.get("mode", 1)),
+			"radar": bool(s.get("radar", false)),
+			"irst": bool(s.get("irst", false)),
+			"armed": bool(s.get("armed", false)),
+			"locked": bool(s.get("locked", false)),
+			"selected_weapon": LABELS.STORES[clampi(int(s.get("weapon", 0)), 0, LABELS.STORES.size() - 1)],
+			"gun_rounds": int(s.get("rounds", 0)),
+			"flares": int(s.get("flares", 0)),
+			"chaff": int(s.get("chaff", 0)),
+			"waypoint_bearing_deg": float(s.get("bearing", 0.)),
+			"waypoint_range_km": snappedf(float(s.get("range", 0.)) * 0.001, 0.1),
+			"tracks": s.get("tracks", [])
+		},
+		"crew": s.get("crew", [])
+	}
+	if bool(args.get("include_peers", true)):
+		var peers_out: Array = []
+		for p in app.frame.get("peers", []):
+			if p is Dictionary:
+				peers_out.append({
+					"slot": int(p.get("slot", -1)),
+					"aircraft": str(p.get("id", "")),
+					"team": int(p.get("team", 0)),
+					"end": int(p.get("end", 0)),
+					"integrity_pct": snappedf(float(p.get("integrity", 1.)) * 100.0, 0.1),
+					"position": p.get("position", [])
+				})
+		result["peers"] = peers_out
+	return result
+
+func _tool_get_damage_report(args: Dictionary) -> Dictionary:
+	if app == null or app.frame.is_empty() or not app.frame.has("own"):
+		return {"ok": false, "error": "当前未处于飞行或暂停状态，无法生成受损报告。"}
+	var only_damaged := bool(args.get("only_damaged", false))
+	var event_limit := clampi(int(args.get("event_limit", 15)), 1, 40)
+	var rows: Array = []
+	if app.runtime != null and app.mode in [app.State.LOCAL, app.State.PAUSE] and not app.run_config.has("generation"):
+		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "inspection", "slot": int(app.frame.get("slot", 0))})))
+		if resp is Dictionary and bool(resp.get("ok", false)):
+			rows = resp.get("members", [])
+	var model_id := str(app.frame.own.get("id", ""))
+	var parts_out: Array = []
+	var damaged_count := 0
+	var detached_count := 0
+	var fire_count := 0
+	for r in rows:
+		if not r is Dictionary:
+			continue
+		var pid := int(r.get("id", -1))
+		var h := float(r.get("health", 1.0))
+		var det := bool(r.get("detached", false))
+		var fire := float(r.get("fire", 0.0))
+		var water := float(r.get("water", 0.0))
+		var impaired := det or h < 0.999 or fire > 0.001 or water > 0.001
+		if impaired:
+			damaged_count += 1
+		if det:
+			detached_count += 1
+		if fire > 0.001:
+			fire_count += 1
+		if only_damaged and not impaired:
+			continue
+		parts_out.append({
+			"id": pid,
+			"name": VIEW.label(pid, model_id),
+			"health_pct": snappedf(h * 100.0, 0.1),
+			"detached": det,
+			"fire": snappedf(fire, 0.01),
+			"lost_skin_pct": snappedf(float(r.get("lostSkin", 0.0)) * 100.0, 0.1),
+			"fatigue_pct": snappedf(float(r.get("fatigue", 0.0)) * 100.0, 0.01),
+			"peak_g": snappedf(float(r.get("peakG", 0.0)), 0.1),
+			"water_pct": snappedf(water * 100.0, 0.1),
+			"equipment": r.get("equipment", {})
+		})
+	var events_out: Array = []
+	if is_instance_valid(app.hud) and app.hud.history != null:
+		var logs: Array = app.hud.history.logs
+		for i in mini(event_limit, logs.size()):
+			var ev: Dictionary = logs[i]
+			events_out.append({
+				"time": HISTORY.event_stamp(ev),
+				"key": str(ev.get("key", "")),
+				"label": str(HISTORY.EVENTS.get(str(ev.get("key", "")), str(ev.get("key", "")))),
+				"actor": int(ev.get("actor", -1)),
+				"part": int(ev.get("part", -1)),
+				"part_name": VIEW.label(int(ev.get("part", -1)), model_id) if int(ev.get("part", -1)) >= 0 else ""
+			})
+	return {
+		"ok": true,
+		"aircraft": model_id,
+		"overall_integrity_pct": snappedf(float(app.frame.state.get("integrity", 1.0)) * 100.0, 0.1),
+		"broken_links": int(app.frame.state.get("broken", 0)),
+		"damaged_parts": damaged_count,
+		"detached_parts": detached_count,
+		"burning_parts": fire_count,
+		"parts": parts_out,
+		"recent_events": events_out
+	}
+
+func _tool_get_aircraft_catalog(args: Dictionary) -> Dictionary:
+	if app == null or not is_instance_valid(app.home):
+		return {"ok": false, "error": "机队目录尚未加载"}
+	var target := str(args.get("aircraft", "")).strip_edges()
+	var playable: Array = app.home.aircraft_options
+	var charts: Dictionary = app.home.charts
+	if not target.is_empty():
+		var matched := ""
+		for id in app.models:
+			if str(id).to_lower() == target.to_lower():
+				matched = str(id)
+				break
+		if matched.is_empty():
+			return {"ok": false, "error": "未找到机型: " + target, "available": app.models}
+		var info: Dictionary = charts.get(matched, {})
+		var loadout_info := {}
+		if app.runtime != null:
+			var cfg: Dictionary = app.selection.duplicate(true)
+			cfg["aircraft"] = matched
+			cfg.erase("stations")
+			var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "loadout", "config": cfg})))
+			if resp is Dictionary and bool(resp.get("ok", false)):
+				var allowed_named: Array = []
+				for opts in resp.get("options", []):
+					var names: Array = []
+					for code in opts:
+						var ci := int(code)
+						names.append({"code": ci, "name": LABELS.STORES[clampi(ci, 0, LABELS.STORES.size() - 1)]})
+					allowed_named.append(names)
+				loadout_info = {"default_stations": resp.get("stations", []), "station_options": allowed_named}
+		return {
+			"ok": true,
+			"id": matched,
+			"playable": matched in playable,
+			"name": str(info.get("name", matched)),
+			"length_m": float(info.get("length_m", 0.)),
+			"span_m": float(info.get("span_m", 0.)),
+			"area_m2": float(info.get("area_m2", 0.)),
+			"engine_count": int(info.get("engine_count", 1)),
+			"engine": str(info.get("engine", "")),
+			"fuel_capacity_kg": float(info.get("fuel_capacity_kg", 0.)),
+			"limit_g": float(info.get("limit_g", 0.)),
+			"service": info.get("service", {}),
+			"loadout": loadout_info
+		}
+	var list: Array = []
+	for id in app.models:
+		var info: Dictionary = charts.get(id, {})
+		list.append({
+			"id": str(id),
+			"name": str(info.get("name", id)),
+			"playable": id in playable,
+			"engines": int(info.get("engine_count", 1)),
+			"fuel_kg": float(info.get("fuel_capacity_kg", 0.)),
+			"limit_g": float(info.get("limit_g", 0.))
+		})
+	return {"ok": true, "aircraft": list}
+
+func _tool_get_runways(args: Dictionary) -> Dictionary:
+	if app == null or app.fields.is_empty():
+		return {"ok": false, "error": "机场数据未加载"}
+	var q := str(args.get("query", "")).strip_edges().to_lower()
+	var out: Array = []
+	for i in app.fields.size():
+		var f: Dictionary = app.fields[i]
+		var hay := (str(f.get("name", "")) + " " + str(f.get("id", "")) + " " + str(f.get("end", ""))).to_lower()
+		if not q.is_empty() and not hay.contains(q):
+			continue
+		out.append({
+			"index": i,
+			"name": str(f.get("name", "")),
+			"icao": str(f.get("id", "")),
+			"runway": str(f.get("end", "")),
+			"heading": float(f.get("heading", 0.)),
+			"length_m": int(f.get("length", 0)),
+			"alt_m": float(f.get("alt", 0.))
+		})
+	return {"ok": true, "count": out.size(), "runways": out}
+
+func _tool_get_settings(_args: Dictionary) -> Dictionary:
+	if app == null:
+		return {"ok": false, "error": "模拟器未就绪"}
+	return {
+		"ok": true,
+		"preferences": app.preferences.duplicate(true),
+		"selection": app.selection.duplicate(true)
+	}
+
+func _tool_search_manual(args: Dictionary) -> Dictionary:
+	var q := str(args.get("query", "")).strip_edges().to_lower()
+	var shortcuts: Array = []
+	var group := ""
+	for row in HOME.SHORTCUT_ROWS:
+		if str(row[1]).is_empty():
+			group = str(row[0])
+			continue
+		var hay := (group + " " + str(row[0]) + " " + str(row[1])).to_lower()
+		if q.is_empty() or hay.contains(q):
+			shortcuts.append({"group": group, "action": str(row[0]), "keys": str(row[1])})
+	var stores: Array = []
+	for code in EXHIBIT.TYPES:
+		var name_: String = LABELS.STORES[int(code)]
+		var note: Array = EXHIBIT.NOTES.get(int(code), [])
+		var joined := (name_ + " " + " ".join(PackedStringArray(note.map(func(x): return str(x))))).to_lower()
+		if q.is_empty() or joined.contains(q):
+			stores.append({"code": int(code), "name": name_, "notes": note})
+	return {
+		"ok": true,
+		"query": q,
+		"shortcuts": shortcuts.slice(0, 20),
+		"weapons": stores.slice(0, 10)
+	}
+
+func _tool_capture_screenshot(args: Dictionary) -> Dictionary:
+	if app == null or not app.has_method("capture_agent_screenshot"):
+		return {"ok": false, "error": "当前环境不支持画面截屏"}
+	var label := str(args.get("label", "viewport")).strip_edges()
+	if label.is_empty():
+		label = "viewport"
+	var img: Image = await app.capture_agent_screenshot()
+	if img == null or img.is_empty():
+		return {"ok": false, "error": "截屏失败（可能处于无头渲染模式）"}
+	var sess = kernel.inject("session")
+	if sess == null:
+		return {"ok": false, "error": "DSH 会话存储未挂载"}
+	var att: Dictionary = sess.store_image(img, label)
+	if att.is_empty():
+		return {"ok": false, "error": "图像编码失败"}
+	return {
+		"ok": true,
+		"output": {
+			"captured": true,
+			"label": label,
+			"width": int(att.width),
+			"height": int(att.height),
+			"attachmentId": str(att.attachmentId)
+		},
+		"attachments": [att]
+	}
+
+func _tool_update_settings(args: Dictionary) -> Dictionary:
+	if app == null:
+		return {"ok": false, "error": "模拟器未就绪"}
+	var changes: Dictionary = args.get("changes", {})
+	if changes.is_empty():
+		return {"ok": false, "error": "changes 不能为空"}
+	var applied: Dictionary = {}
+	var rejected: Dictionary = {}
+	for k in changes.keys():
+		var key := str(k)
+		var val = changes[k]
+		if not app.preferences.has(key):
+			rejected[key] = "未知设置项"
+			continue
+		var expected_type := typeof(app.preferences[key])
+		var parsed = val
+		if key == "view_strip" and val is bool:
+			var cur_view: int = int(app.flight.camera.view) if is_instance_valid(app.flight) and is_instance_valid(app.flight.camera) else int(app.preferences.view)
+			var mask := int(app.preferences.view_strip)
+			parsed = (mask | (1 << cur_view)) if val else (mask & ~(1 << cur_view))
+		elif expected_type == TYPE_BOOL:
+			parsed = bool(val)
+		elif expected_type == TYPE_INT:
+			if val is int or val is float:
+				parsed = int(round(float(val)))
+			else:
+				rejected[key] = "需要整数"
+				continue
+		elif expected_type == TYPE_FLOAT:
+			if val is int or val is float:
+				parsed = float(val)
+			else:
+				rejected[key] = "需要数值"
+				continue
+		# Domain clamps matching main.gd / home.gd
+		match key:
+			"quality": parsed = clampi(int(parsed), 0, 3)
+			"resolution": parsed = clampf(float(parsed), 0.55, 1.25)
+			"fov": parsed = clampf(float(parsed), 43.0, 90.0)
+			"volume", "bgm", "ui_gain": parsed = clampf(float(parsed), 0.0, 1.0)
+			"palette": parsed = clampi(int(parsed), 0, 3)
+			"accent": parsed = clampi(int(parsed), 0, preload("res://carbon.gd").ACCENTS.size() - 1)
+			"units": parsed = clampi(int(parsed), 0, 2)
+			"naming": parsed = clampi(int(parsed), 0, LABELS.OPTIONS.size() - 1)
+			"view": parsed = clampi(int(parsed), 0, CAMERA.NAMES.size() - 1)
+			"label_distance": parsed = clampi(int(parsed), 1, 50)
+			"label_filter", "label_view", "assistLevel", "wearMode": parsed = clampi(int(parsed), 0, 2)
+			"reliability", "backdrop": parsed = clampi(int(parsed), 0, 3)
+			"physicsHz": parsed = clampi(int(parsed), 30, 360)
+			"environmentRate": parsed = clampf(float(parsed), 0.0, 200.0)
+			"initialHealth": parsed = clampf(float(parsed), 0.01, 1.0)
+			"lifeHours": parsed = clampf(float(parsed), 0.0, 300000.0)
+			"pilotTolerance":
+				var fval := float(parsed)
+				if fval > 0.0 and fval < 0.5:
+					fval = 0.5
+				parsed = clampf(fval, 0.0, 2.5)
+		app.preferences[key] = parsed
+		if HOME.SIM_DEFAULTS.has(key):
+			app.selection[key] = parsed
+			if key == "assistLevel":
+				app.selection["assist"] = int(parsed) > 0
+		applied[key] = parsed
+	var next_sortie_only: Array[String] = []
+	for k in applied.keys():
+		if HOME.SIM_DEFAULTS.has(k) and k != "assistLevel" and app.mode != app.State.MENU:
+			next_sortie_only.append(str(k))
+	if not applied.is_empty():
+		app._save_settings()
+		if is_instance_valid(app.home) and app.mode == app.State.MENU:
+			app.home.redraw_page()
+		if is_instance_valid(app.hud):
+			app.hud.axes = bool(app.preferences.axes)
+			if is_instance_valid(app.hud.pause_sheet):
+				app.hud.pause_sheet.build()
+		if is_instance_valid(app.agent_panel) and app.agent_panel.visible and (applied.has("palette") or applied.has("accent")):
+			if app.mode == app.State.MENU and is_instance_valid(app.home):
+				app.agent_panel.light = app.home._light_scheme()
+			app.agent_panel._rebuild()
+	var res := {"ok": not applied.is_empty(), "applied": applied, "rejected": rejected}
+	if not next_sortie_only.is_empty():
+		res["next_sortie_only"] = next_sortie_only
+	return res
+
+func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
+	if app == null:
+		return {"ok": false, "error": "模拟器未就绪"}
+	var changed: Array[String] = []
+	var reason := "restore"
+	if args.has("aircraft"):
+		var target := str(args.aircraft).strip_edges()
+		var playable: Array = app.home.aircraft_options if is_instance_valid(app.home) else HOME.FIGHTERS
+		var matched := ""
+		for p in playable:
+			if str(p).to_lower() == target.to_lower():
+				matched = str(p)
+				break
+		if matched.is_empty():
+			return {"ok": false, "error": "机型不可驾驶或不存在: %s（可驾驶: %s）" % [target, ", ".join(PackedStringArray(playable.map(func(x): return str(x))))]}
+		app.selection.aircraft = matched
+		app.selection.erase("stations")
+		if is_instance_valid(app.home):
+			app.home.model = matched
+		changed.append("aircraft=" + matched)
+	if args.has("scenario"):
+		var idx := _resolve_named_index(args.scenario, HOME.MISSION)
+		if idx < 0:
+			return {"ok": false, "error": "无效任务: " + str(args.scenario)}
+		app.selection.scenario = idx
+		reason = "scenario"
+		changed.append("scenario=" + HOME.MISSION[idx])
+	if args.has("runway"):
+		var ridx := _resolve_runway(args.runway)
+		if ridx < 0:
+			return {"ok": false, "error": "未找到机场: " + str(args.runway)}
+		app.selection.runway = ridx
+		reason = "runway"
+		changed.append("runway=" + str(app.fields[ridx].name))
+	if args.has("weather"):
+		var widx := _resolve_named_index(args.weather, HOME.WEATHER)
+		if widx < 0:
+			return {"ok": false, "error": "无效天气: " + str(args.weather)}
+		app.selection.weather = widx
+		reason = "weather"
+		changed.append("weather=" + HOME.WEATHER[widx])
+	if args.has("hour"):
+		app.selection.hour = clampf(float(args.hour), 0.0, 23.99)
+		if reason == "restore":
+			reason = "hour"
+		changed.append("hour=%.2f" % float(app.selection.hour))
+	if args.has("fuel_kg") and is_instance_valid(app.home) and app.home.charts.has(app.selection.aircraft):
+		var cap := maxf(1.0, float(app.home.charts[app.selection.aircraft].fuel_capacity_kg))
+		app.selection.fuel = clampf(float(args.fuel_kg) / cap, 0.0, 1.0)
+		changed.append("fuel=%.1f%%" % (float(app.selection.fuel) * 100.0))
+	elif args.has("fuel"):
+		var f := float(args.fuel)
+		if f > 1.0:
+			f = f * 0.01
+		app.selection.fuel = clampf(f, 0.0, 1.0)
+		changed.append("fuel=%.1f%%" % (float(app.selection.fuel) * 100.0))
+	if args.has("loadout"):
+		app.selection.loadout = clampi(int(args.loadout), 0, 3)
+		app.selection.erase("stations")
+		changed.append("loadout=" + HOME.STORES[int(app.selection.loadout)])
+	if args.has("stations") and args.stations is Array:
+		var st_arr: Array = []
+		for v in args.stations:
+			st_arr.append(int(v))
+		if st_arr.size() != 6:
+			return {"ok": false, "error": "stations 必须是 6 项整数数组"}
+		var trial: Dictionary = app.selection.duplicate(true)
+		trial["stations"] = st_arr
+		var check: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "loadout", "config": trial})))
+		if not check is Dictionary or not bool(check.get("ok", false)):
+			return {"ok": false, "error": "挂点配置不兼容该机型: " + str(check.get("error", "") if check is Dictionary else "")}
+		app.selection["stations"] = st_arr
+		changed.append("stations=" + str(st_arr))
+	if args.has("wingman") and str(args.wingman) in app.models:
+		app.selection.wingman = str(args.wingman)
+		changed.append("wingman=" + str(args.wingman))
+	if args.has("opponent") and str(args.opponent) in app.models:
+		app.selection.opponent = str(args.opponent)
+		changed.append("opponent=" + str(args.opponent))
+
+	if is_instance_valid(app.home) and app.mode == app.State.MENU:
+		app._plan_changed(reason)
+	return {
+		"ok": true,
+		"changed": changed,
+		"note": "已在下一次飞行生效" if app.mode != app.State.MENU else "飞行计划与主页预览已更新",
+		"selection": app.selection.duplicate(true)
+	}
+
+func _tool_start_or_restart(args: Dictionary) -> Dictionary:
+	if app == null:
+		return {"ok": false, "error": "模拟器未就绪"}
+	var act := str(args.get("action", "start"))
+	if act == "start":
+		if app.mode != app.State.MENU:
+			return {"ok": false, "error": "当前已在飞行中，如需重开请用 action=restart"}
+		if app.has_method("close_agent_panel"):
+			app.close_agent_panel()
+		app.call_deferred("_start", false)
+		return {"ok": true, "message": "正在按当前飞行计划进入飞行: " + str(app.selection.aircraft)}
+	if act == "restart":
+		if app.mode not in [app.State.LOCAL, app.State.PAUSE]:
+			return {"ok": false, "error": "仅本地飞行或暂停中支持重新开始"}
+		if app.has_method("close_agent_panel"):
+			app.close_agent_panel()
+		app.call_deferred("_start", true)
+		return {"ok": true, "message": "正在重新开始本架次"}
+	if act == "return_home":
+		if app.has_method("close_agent_panel"):
+			app.close_agent_panel()
+		app.call_deferred("_menu")
+		return {"ok": true, "message": "正在返回主菜单"}
+	return {"ok": false, "error": "未知 action: " + act}
+
+func _tool_aircraft_command(args: Dictionary) -> Dictionary:
+	if app == null:
+		return {"ok": false, "error": "模拟器未就绪"}
+	var cmds: Array = args.get("commands", [])
+	if cmds.is_empty():
+		return {"ok": false, "error": "commands 列表为空"}
+	var buttons: Array = []
+	var invalid: Array[String] = []
+	for item in cmds:
+		if not item is Dictionary:
+			continue
+		var k := str(item.get("key", "")).strip_edges()
+		if not k in VALID_COMMANDS:
+			invalid.append(k)
+			continue
+		var val := float(item.get("value", 1.0))
+		buttons.append([k, val])
+	if buttons.is_empty():
+		return {"ok": false, "error": "没有有效的座舱指令", "invalid": invalid}
+
+	# In MENU hangar/preview stand, apply supported stand commands to preview aircraft.
+	if app.mode == app.State.MENU:
+		if app.runtime == null:
+			return {"ok": false, "error": "当前未处于飞行状态"}
+		var stand_buttons: Array = []
+		for b in buttons:
+			if str(b[0]) in ["gear", "airbrake", "flaps", "trim", "roll_trim", "yaw_trim", "nav_lights", "landing_lights", "taxi_lights", "panel_lights", "lamp_test", "silence", "canopy"]:
+				stand_buttons.append(b)
+		if stand_buttons.is_empty():
+			return {"ok": false, "error": "当前在主页，仅预览动作面/灯光/座舱盖指令有效；要操纵全系统请先进入飞行。"}
+		var r: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "stand", "buttons": stand_buttons, "steps": 6})))
+		if r is Dictionary and bool(r.get("ok", false)):
+			return {"ok": true, "mode": "MENU_STAND", "executed": stand_buttons}
+		return {"ok": false, "error": "预览台执行失败"}
+
+	# Remote flight: queue through driver so server stays authoritative.
+	if app.mode == app.State.REMOTE or (app.mode == app.State.PAUSE and app.last_mode == app.State.REMOTE):
+		for b in buttons:
+			app.driver.order(str(b[0]), float(b[1]))
+		return {"ok": true, "mode": "REMOTE_QUEUED", "executed": buttons, "invalid": invalid}
+
+	# Local flight or Local Pause: apply directly to C++ World via op:input and refresh state!
+	if app.runtime == null:
+		return {"ok": false, "error": "飞行核心未就绪"}
+	var slot := int(app.frame.get("slot", 0))
+	var regular_buttons: Array = []
+	var want_eject := false
+	for b in buttons:
+		if str(b[0]) == "eject" and float(b[1]) > 0.5:
+			want_eject = true
+		else:
+			regular_buttons.append(b)
+	if not regular_buttons.is_empty():
+		var req := {"op": "input", "slot": slot, "buttons": regular_buttons}
+		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify(req)))
+		if not resp is Dictionary or not bool(resp.get("ok", false)):
+			return {"ok": false, "error": "指令被物理核心拒绝: " + str(resp.get("error", "") if resp is Dictionary else "")}
+		for b in regular_buttons:
+			if str(b[0]) == "start" and float(b[1]) > 0.5:
+				app.driver.throttle = 0.0
+	if want_eject:
+		# C++ trigger_escape enforces 3 distinct-tick pulls of the escape handle.
+		# After explicit DSH user approval, step 3 real ticks so the handle sequence engages.
+		for _pull in 3:
+			var ereq := {"op": "frame", "slot": slot, "steps": 1, "archive": app.tape.running, "buttons": [["eject", 1.0]]}
+			var eraw: String = app.runtime.exchange(JSON.stringify(ereq))
+			var eresp: Variant = JSON.parse_string(eraw)
+			if not eresp is Dictionary or not bool(eresp.get("ok", false)):
+				return {"ok": false, "error": "弹射指令执行失败"}
+			app.packet = eraw
+			app.frame = eresp
+			if app.tape.running:
+				app.tape.capture(eresp, eraw, app.runtime, ereq)
+		_sync_visuals()
+	else:
+		_refresh_local_snapshot(slot)
+	var after := _compact_state_after()
+	if want_eject and app.frame.has("own") and app.frame.own.has("escape"):
+		after["escape"] = app.frame.own.escape
+	return {
+		"ok": true,
+		"executed": buttons,
+		"invalid": invalid,
+		"state_after": after
+	}
+
+func _tool_set_flight_controls(args: Dictionary) -> Dictionary:
+	if app == null or app.mode not in [app.State.LOCAL, app.State.PAUSE]:
+		return {"ok": false, "error": "仅可在本地飞行或飞行暂停中设定飞行控制量"}
+	if app.last_mode == app.State.REMOTE and app.mode == app.State.PAUSE:
+		return {"ok": false, "error": "联机模式下请直接手控操纵"}
+	var slot := int(app.frame.get("slot", 0))
+	var axes: Dictionary = {}
+	if args.has("throttle"):
+		var t := clampf(float(args.throttle), 0.0, 1.0)
+		axes["throttle"] = t
+		app.driver.throttle = t
+	if args.has("pitch"):
+		axes["pitch"] = clampf(float(args.pitch), -1.0, 1.0)
+	if args.has("roll"):
+		axes["roll"] = clampf(float(args.roll), -1.0, 1.0)
+	if args.has("yaw"):
+		axes["yaw"] = clampf(float(args.yaw), -1.0, 1.0)
+	if args.has("brake"):
+		axes["brake"] = clampf(float(args.brake), 0.0, 1.0)
+	var buttons: Array = []
+	if args.has("level_autopilot"):
+		buttons.append(["level", 1.0 if bool(args.level_autopilot) else 0.0])
+
+	var adv_sec := clampf(float(args.get("advance_seconds", 0.0)), 0.0, 5.0)
+	var sim_hz := clampi(int(app.frame.get("hz", 120)), 30, 360)
+	var steps := mini(roundi(adv_sec * float(sim_hz)), 1800)
+	if steps > 0:
+		if app.tape.running:
+			for sub in steps:
+				var sub_req := {"op": "frame", "slot": slot, "steps": 1, "archive": true}
+				if sub == 0:
+					sub_req["axes"] = axes
+					sub_req["buttons"] = buttons
+				var sraw: String = app.runtime.exchange(JSON.stringify(sub_req))
+				var sresp: Variant = JSON.parse_string(sraw)
+				if not sresp is Dictionary or not bool(sresp.get("ok", false)):
+					return {"ok": false, "error": "仿真推进失败: " + str(sresp.get("error", "") if sresp is Dictionary else "")}
+				app.packet = sraw
+				app.frame = sresp
+				app.tape.capture(sresp, sraw, app.runtime, sub_req)
+		else:
+			var req := {"op": "frame", "slot": slot, "steps": steps, "axes": axes, "buttons": buttons}
+			var raw: String = app.runtime.exchange(JSON.stringify(req))
+			var resp: Variant = JSON.parse_string(raw)
+			if not resp is Dictionary or not bool(resp.get("ok", false)):
+				return {"ok": false, "error": "仿真推进失败: " + str(resp.get("error", "") if resp is Dictionary else "")}
+			app.packet = raw
+			app.frame = resp
+		_sync_visuals()
+	else:
+		var req := {"op": "input", "slot": slot, "axes": axes, "buttons": buttons}
+		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify(req)))
+		if not resp is Dictionary or not bool(resp.get("ok", false)):
+			return {"ok": false, "error": "写入操纵量失败: " + str(resp.get("error", "") if resp is Dictionary else "")}
+		_refresh_local_snapshot(slot)
+	return {
+		"ok": true,
+		"applied_axes": axes,
+		"buttons": buttons,
+		"advanced_seconds": snappedf(float(steps) / float(sim_hz), 0.01),
+		"state_after": _compact_state_after()
+	}
+
+func _tool_set_camera_view(args: Dictionary) -> Dictionary:
+	if app == null:
+		return {"ok": false, "error": "模拟器未就绪"}
+	var done: Array[String] = []
+	if args.has("camera") and is_instance_valid(app.flight):
+		var cam_idx := clampi(int(args.camera), 0, CAMERA.NAMES.size() - 1)
+		app._command("camera", float(cam_idx))
+		done.append("camera=%d(%s)" % [cam_idx, CAMERA.NAMES[cam_idx]])
+	if is_instance_valid(app.hud) and is_instance_valid(app.hud.pause_sheet):
+		var ps = app.hud.pause_sheet
+		if args.has("pause_tab"):
+			var tab_map := {"navmap": 0, "structure": 1, "weather": 2, "combat": 3, "simulation": 4}
+			var tname := str(args.pause_tab)
+			if tab_map.has(tname):
+				ps._change(int(tab_map[tname]))
+				done.append("pause_tab=" + tname)
+		if args.has("inspect_part"):
+			var pid := _resolve_part(args.inspect_part)
+			ps._jump_to(pid)
+			done.append("inspect_part=%d" % pid)
+	if bool(args.get("resume_flight", false)) and app.mode == app.State.PAUSE:
+		if app.has_method("close_agent_panel"):
+			app.close_agent_panel()
+		app.call_deferred("_toggle_pause")
+		done.append("resuming_flight")
+	return {"ok": true, "actions": done}
+
+func _tool_assign_ai_order(args: Dictionary) -> Dictionary:
+	if app == null or app.runtime == null or app.mode not in [app.State.LOCAL, app.State.PAUSE]:
+		return {"ok": false, "error": "仅可在本地飞行或暂停中向 AI 机位下达意图指令"}
+	var slot := int(args.get("slot", -1))
+	if slot < 1:
+		return {"ok": false, "error": "slot 必须为 AI 机位（>=1），不可覆盖玩家主驾驶座 0"}
+	var intent_name := str(args.get("intent", "automatic")).to_lower()
+	var idx := INTENT_NAMES.find(intent_name)
+	if idx < 0:
+		return {"ok": false, "error": "未知意图: " + intent_name}
+	var dur := clampf(float(args.get("duration", 30.0)), 1.0, 120.0)
+	var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({
+		"op": "assign",
+		"slot": slot,
+		"intent": idx,
+		"duration": dur
+	})))
+	if not resp is Dictionary or not bool(resp.get("ok", false)):
+		return {"ok": false, "error": "AI 指令失败: " + str(resp.get("error", "") if resp is Dictionary else "")}
+	return {"ok": true, "slot": slot, "intent": intent_name, "duration_s": dur}
+
+func _tool_inject_fault(args: Dictionary) -> Dictionary:
+	if app == null or app.runtime == null or app.mode not in [app.State.LOCAL, app.State.PAUSE]:
+		return {"ok": false, "error": "仅可在本地飞行或暂停中注入特情故障"}
+	var pid := _resolve_part(args.get("part", 7))
+	if pid < 0 or pid >= 30:
+		return {"ok": false, "error": "无效部位: " + str(args.get("part", ""))}
+	var sev := clampf(float(args.get("severity", 0.65)), 0.05, 2.0)
+	var fire := bool(args.get("fire", false))
+	var slot := int(app.frame.get("slot", 0))
+	var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({
+		"op": "fault",
+		"slot": slot,
+		"part": pid,
+		"severity": sev,
+		"fire": fire
+	})))
+	if not resp is Dictionary or not bool(resp.get("ok", false)):
+		return {"ok": false, "error": "故障注入失败: " + str(resp.get("error", "") if resp is Dictionary else "")}
+	_refresh_local_snapshot(slot)
+	return {
+		"ok": true,
+		"part": pid,
+		"part_name": VIEW.label(pid, str(app.frame.own.get("id", ""))),
+		"severity": sev,
+		"fire": fire,
+		"state_after": _compact_state_after()
+	}
+
+# --- Helpers ---
+
+func _refresh_local_snapshot(slot: int) -> void:
+	var raw: String = app.runtime.exchange(JSON.stringify({"op": "observe", "slot": slot}))
+	var resp: Variant = JSON.parse_string(raw)
+	if resp is Dictionary and bool(resp.get("ok", false)):
+		app.packet = raw
+		app.frame = resp
+		_sync_visuals()
+
+func _sync_visuals() -> void:
+	if is_instance_valid(app.flight):
+		app.flight.present(app.frame, 0.0, app.packet, false)
+	if is_instance_valid(app.hud):
+		app.hud.sync(app.frame, 0.0)
+		if is_instance_valid(app.hud.pause_sheet):
+			var ps = app.hud.pause_sheet
+			ps.packet = app.frame
+			ps._snapshot()
+			ps._overview()
+			ps._telemetry()
+			if is_instance_valid(ps.battle):
+				ps._combat_readings()
+
+func _compact_state_after() -> Dictionary:
+	if app.frame.is_empty() or not app.frame.has("state"):
+		return {}
+	var s: Dictionary = app.frame.state
+	return {
+		"cas_kmh": roundi(float(s.get("cas", 0.)) * 3.6),
+		"altitude_m": roundi(float(s.get("altitude", 0.))),
+		"heading_deg": roundi(float(s.get("heading", 0.))),
+		"throttle": float(s.get("throttle", 0.)),
+		"powered": bool(s.get("powered", false)),
+		"gear_down": bool(s.get("gearDown", false)),
+		"flaps": float(s.get("flaps", 0.)),
+		"airbrake": bool(s.get("airbrake", false)),
+		"level_autopilot": bool(s.get("level", false)),
+		"radar": bool(s.get("radar", false)),
+		"armed": bool(s.get("armed", false)),
+		"mode": int(s.get("mode", 1)),
+		"integrity_pct": snappedf(float(s.get("integrity", 1.)) * 100.0, 0.1)
+	}
+
+static func _resolve_named_index(val: Variant, table: Array) -> int:
+	if val is int or val is float:
+		var i := int(val)
+		return i if i >= 0 and i < table.size() else -1
+	var s := str(val).strip_edges().to_lower()
+	if s.is_valid_int():
+		var i := s.to_int()
+		return i if i >= 0 and i < table.size() else -1
+	for i in table.size():
+		if str(table[i]).to_lower().contains(s) or s.contains(str(table[i]).to_lower()):
+			return i
+	return -1
+
+func _resolve_runway(val: Variant) -> int:
+	if val is int or val is float:
+		var i := int(val)
+		return i if i >= 0 and i < app.fields.size() else -1
+	var s := str(val).strip_edges().to_lower()
+	if s.is_valid_int():
+		var i := s.to_int()
+		return i if i >= 0 and i < app.fields.size() else -1
+	for i in app.fields.size():
+		var f: Dictionary = app.fields[i]
+		if str(f.get("id", "")).to_lower() == s or str(f.get("name", "")).to_lower().contains(s):
+			return i
+	return -1
+
+static func _resolve_part(val: Variant) -> int:
+	if val is int or val is float:
+		return int(val)
+	var s := str(val).strip_edges().to_lower()
+	if s.is_valid_int():
+		return s.to_int()
+	if PART_ALIASES.has(s):
+		return int(PART_ALIASES[s])
+	return -1

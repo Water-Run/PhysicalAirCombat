@@ -1,0 +1,882 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Control
+## Multimodal DSH Agent drawer accessible from both Home and Flight Pause.
+## Supports viewport screenshots, local image uploads, live ReAct tool cards,
+## reasoning disclosure, high-risk action approval gates, and DSH v4 JSONL
+## session history (resume / fork / compact).
+
+const C = preload("res://carbon.gd")
+const DSH_CFG = preload("res://dsh/dsh_config.gd")
+
+signal closed
+signal open_settings
+signal request_capture
+
+const TOOL_LABELS := {
+	"get_sim_context": "读取模拟器上下文",
+	"get_flight_telemetry": "读取实时飞行遥测",
+	"get_damage_report": "生成逐部件受损报告",
+	"get_aircraft_catalog": "查询机队性能图鉴",
+	"get_runways": "查询机场与跑道",
+	"get_settings": "读取模拟器设置",
+	"search_manual": "检索飞行手册与键位",
+	"capture_screenshot": "截取实时 3D 画面",
+	"update_settings": "修改模拟器设置",
+	"update_flight_plan": "修改飞行计划",
+	"start_or_restart_sortie": "架次起飞 / 重开",
+	"aircraft_command": "执行飞机座舱指令",
+	"set_flight_controls": "设置飞行控制与推进",
+	"set_camera_view": "切换视角 / 检查视图",
+	"assign_ai_order": "下达 AI 僚机战术指令",
+	"inject_fault": "注入特情故障"
+}
+
+const HOME_PROMPTS := [
+	"对比当前可驾驶机型的特点并推荐一架适合缠斗的战机",
+	"帮我配置歼-7G晴天空中拦截，把物理模拟频率设为240Hz",
+	"截屏看看当前预览画面并介绍这架飞机和挂载",
+	"把画质设为高画质并开启空中标签和底部信息条"
+]
+
+const PAUSE_PROMPTS := [
+	"截屏并结合遥测分析我当前战机的姿态、燃油和受损情况",
+	"帮我开启平飞自动驾驶、设定返航航点并切回导航模式",
+	"检查所有发动机、液压和母线电压有没有异常隐患",
+	"把座舱视场角调到70°并切换到部件剖视检查页签"
+]
+
+var dsh: Node
+var app: Node
+var context_tag: String = "menu"
+var light: bool = false
+var history_open: bool = false
+var pending_images: Array[Dictionary] = []
+var expanded_reasoning: Dictionary = {}
+var expanded_tools: Dictionary = {}
+var pending_approval: Dictionary = {}
+var status_text: String = ""
+var _last_error: String = ""
+
+var _panel: Control
+var _scroll: ScrollContainer
+var _feed: VBoxContainer
+var _input: TextEdit
+var _send_btn: Button
+var _status_lbl: Label
+var _att_strip: Control
+var _file_dialog: FileDialog
+var _history_drawer: Control
+var _connected_dsh: bool = false
+
+func open(dsh_runtime: Node, main_app: Node, ctx_tag: String, day_mode: bool) -> void:
+	dsh = dsh_runtime
+	app = main_app
+	context_tag = ctx_tag
+	light = day_mode
+	history_open = false
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	if dsh != null and not _connected_dsh:
+		dsh.dsh_event.connect(_on_dsh_event)
+		dsh.config_changed.connect(func(_c): if visible: _rebuild())
+		_connected_dsh = true
+	if not resized.is_connected(_rebuild):
+		resized.connect(_rebuild)
+	visible = true
+	_rebuild()
+	if is_instance_valid(_input):
+		_input.grab_focus()
+
+func close_panel() -> void:
+	visible = false
+	closed.emit()
+
+func add_image_attachment(att: Dictionary) -> void:
+	if att.is_empty():
+		return
+	if pending_images.size() >= 4:
+		pending_images.pop_front()
+	pending_images.append(att)
+	_rebuild()
+
+func _bg() -> Color:
+	return Color("f4f4f4") if light else C.BASE
+
+func _surface() -> Color:
+	return Color("ffffff") if light else C.PANEL
+
+func _layer_col() -> Color:
+	return Color("e8eaee") if light else C.LAYER
+
+func _ink() -> Color:
+	return Color("161616") if light else C.INK
+
+func _muted() -> Color:
+	return Color("525252") if light else C.MUTED
+
+func _accent_text() -> Color:
+	return C.BLUE.darkened(0.15) if light else C.PALE
+
+func _rule() -> Color:
+	return Color("c6c6c6") if light else C.RULE
+
+func _rebuild() -> void:
+	if not visible or size.x < 360. or size.y < 280.:
+		return
+	var saved_text := _input.text if is_instance_valid(_input) else ""
+	var had_focus := is_instance_valid(_input) and _input.has_focus()
+
+	for ch in get_children():
+		if ch == _file_dialog:
+			continue
+		remove_child(ch)
+		ch.queue_free()
+
+	# Backdrop scrim (click outside closes when not running)
+	var scrim := Button.new()
+	scrim.flat = true
+	scrim.focus_mode = Control.FOCUS_NONE
+	scrim.add_theme_stylebox_override("normal", C.rect(Color("06090cb8"), 0.))
+	scrim.add_theme_stylebox_override("hover", C.rect(Color("06090cb8"), 0.))
+	scrim.add_theme_stylebox_override("pressed", C.rect(Color("06090cb8"), 0.))
+	scrim.pressed.connect(func():
+		if dsh == null or not dsh.loop.is_running():
+			close_panel())
+	C.place(self, scrim, 0., 0., size.x, size.y)
+
+	var pw := minf(size.x - 64., 1120.)
+	var ph := minf(size.y - 52., 856.)
+	var px := (size.x - pw) * 0.5
+	var py := (size.y - ph) * 0.5
+
+	_panel = Control.new()
+	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	C.place(self, _panel, px, py, pw, ph)
+
+	# Frame background + top blue accent
+	C.divider(_panel, 0., 0., pw, ph, _bg())
+	C.divider(_panel, 0., 0., pw, 4., C.BLUE)
+	C.divider(_panel, 0., 0., 1., ph, _rule())
+	C.divider(_panel, pw - 1., 0., 1., ph, _rule())
+	C.divider(_panel, 0., ph - 1., pw, 1., _rule())
+
+	# --- Header ---
+	C.divider(_panel, 1., 4., pw - 2., 66., _surface())
+	C.divider(_panel, 0., 70., pw, 1., _rule())
+	var ctx_label := "飞行暂停" if context_tag == "pause" else "主页计划"
+	if context_tag == "pause" and app != null and not app.frame.is_empty() and app.frame.has("own"):
+		ctx_label += " · " + str(app.frame.own.get("id", ""))
+	C.label(_panel, "飞行智能体", 22., 10., 170., 34., 24, _ink(), 1)
+	C.label(_panel, ctx_label, 196., 15., 220., 28., 15, _accent_text(), 2)
+	var badge: String = str(dsh.status_badge()) if dsh != null else "DSH 内核"
+	C.label(_panel, badge, 22., 43., pw - 500., 22., 13, _muted(), 2)
+
+	var rx := pw - 16.
+	var close_b := _hdr_btn("关闭", rx - 94., 16., 94., 38., close_panel, "ghost", "close")
+	close_b.tooltip_text = "关闭智能体面板 (Esc)"
+	rx -= 100.
+	_hdr_btn("设置", rx - 96., 16., 96., 38., func():
+		open_settings.emit(), "default", "settings")
+	rx -= 102.
+	_hdr_btn("压缩", rx - 76., 16., 76., 38., _do_compact, "default", "")
+	rx -= 82.
+	_hdr_btn("历史", rx - 96., 16., 96., 38., func():
+		history_open = not history_open
+		_rebuild(), "selected" if history_open else "default", "layers")
+	rx -= 102.
+	_hdr_btn("新对话", rx - 112., 16., 112., 38., _do_new_session, "default", "renew")
+
+	# --- Composer geometry ---
+	var has_atts := not pending_images.is_empty()
+	var composer_h := 196. if has_atts else 132.
+	var feed_top := 71.
+	var feed_h := maxf(140., ph - feed_top - composer_h)
+
+	# --- Optional left history drawer ---
+	var feed_x := 0.
+	var feed_w := pw
+	if history_open:
+		var hw := minf(300., pw * 0.34)
+		feed_x = hw
+		feed_w = pw - hw
+		_build_history_drawer(0., feed_top, hw, feed_h)
+
+	# --- Transcript scroll ---
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	C.place(_panel, _scroll, feed_x + 18., feed_top + 10., feed_w - 30., feed_h - 18.)
+	_feed = VBoxContainer.new()
+	_feed.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_feed.add_theme_constant_override("separation", 10)
+	_scroll.add_child(_feed)
+	_populate_transcript(feed_w - 48.)
+
+	# --- Composer dock ---
+	var cy := ph - composer_h
+	C.divider(_panel, 0., cy, pw, 1., _rule())
+	C.divider(_panel, 1., cy + 1., pw - 2., composer_h - 2., _surface())
+
+	var iy := cy + 10.
+	if has_atts:
+		_build_attachment_strip(18., iy, pw - 36., 58.)
+		iy += 64.
+
+	# Action buttons row
+	var cap_btn := _small_btn(_panel, "截屏附图", 18., iy, 134., 34., func(): request_capture.emit(), "default", "camera")
+	cap_btn.tooltip_text = "隐藏面板并截取当前 3D 画面附给智能体"
+	var up_btn := _small_btn(_panel, "上传图片", 160., iy, 134., 34., _open_file_picker, "default", "view")
+	up_btn.tooltip_text = "选择本机 PNG / JPG / WebP 图片"
+	var sx := 302.
+	if has_atts:
+		_small_btn(_panel, "清空附图", sx, iy, 122., 34., func():
+			pending_images.clear()
+			_rebuild(), "ghost", "close")
+		sx += 130.
+	var busy: bool = dsh != null and bool(dsh.loop.is_running())
+	var hint_msg := status_text if busy and not status_text.is_empty() else "Enter 发送 · Shift+Enter 换行 · 支持多模态截屏/发图与直接操控飞机"
+	_status_lbl = C.label(_panel, hint_msg, sx + 4., iy, pw - sx - 24., 34., 13, _accent_text() if busy else _muted(), 0)
+	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	iy += 42.
+
+	# TextEdit + Send/Stop button
+	_input = TextEdit.new()
+	_input.name = "AgentComposer"
+	_input.text = saved_text
+	_input.placeholder_text = "向智能体提问、附画面截图分析、修改设置或直接下达飞机操纵指令…"
+	_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
+	_input.add_theme_stylebox_override("normal", C.rect(_layer_col(), 12., 1, _rule()))
+	_input.add_theme_stylebox_override("focus", C.rect(_layer_col(), 12., 2, C.BLUE))
+	_input.add_theme_color_override("font_color", _ink())
+	_input.add_theme_color_override("font_placeholder_color", _muted())
+	_input.add_theme_color_override("caret_color", _ink())
+	_input.add_theme_color_override("selection_color", C.BLUE)
+	_input.add_theme_font_override("font", C.font(0))
+	_input.add_theme_font_size_override("font_size", 16)
+	_input.gui_input.connect(_on_composer_input)
+	C.place(_panel, _input, 18., iy, pw - 154., 68.)
+
+	if busy:
+		_send_btn = C.button(_panel, "停止", pw - 126., iy, 108., 68., _do_stop, "danger", "close", 17)
+	else:
+		_send_btn = C.button(_panel, "发送", pw - 126., iy, 108., 68., _do_send, "primary", "arrow--right", 17)
+
+	if had_focus and is_instance_valid(_input):
+		_input.grab_focus()
+		_input.set_caret_line(_input.get_line_count() - 1)
+		_input.set_caret_column(_input.get_line(_input.get_line_count() - 1).length())
+
+	_scroll_to_bottom.call_deferred()
+
+func _compact_btn_pad(b: Button) -> void:
+	b.add_theme_constant_override("h_separation", 7)
+	b.add_theme_constant_override("icon_max_width", 18)
+	for st in ["normal", "hover", "pressed", "disabled"]:
+		var sb := b.get_theme_stylebox(st)
+		if sb is StyleBoxFlat:
+			var dup: StyleBoxFlat = sb.duplicate()
+			dup.content_margin_left = 10.
+			dup.content_margin_right = 10.
+			b.add_theme_stylebox_override(st, dup)
+
+func _hdr_btn(text_: String, x: float, y: float, w: float, h: float, fn: Callable, kind: String, sym: String) -> Button:
+	var b := C.button(_panel, text_, x, y, w, h, fn, kind, sym, 14)
+	if light and kind in ["default", "ghost", "selected"]:
+		C._light(b)
+	_compact_btn_pad(b)
+	return b
+
+func _small_btn(parent: Control, text_: String, x: float, y: float, w: float, h: float, fn: Callable, kind: String, sym: String) -> Button:
+	var b := C.button(parent, text_, x, y, w, h, fn, kind, sym, 14)
+	if light and kind in ["default", "ghost", "selected"]:
+		C._light(b)
+	_compact_btn_pad(b)
+	return b
+
+func _build_history_drawer(x: float, y: float, w: float, h: float) -> void:
+	_history_drawer = Control.new()
+	C.place(_panel, _history_drawer, x, y, w, h)
+	C.divider(_history_drawer, 0., 0., w, h, _surface())
+	C.divider(_history_drawer, w - 1., 0., 1., h, _rule())
+	C.label(_history_drawer, "DSH v4 会话历史", 14., 10., w - 142., 30., 16, _ink(), 1)
+	_small_btn(_history_drawer, "导出", w - 128., 8., 58., 32., _do_export_md, "ghost", "")
+	_small_btn(_history_drawer, "分支", w - 66., 8., 58., 32., func():
+		if dsh != null and not dsh.session.events.is_empty():
+			dsh.session.fork_session()
+			_rebuild(), "ghost", "")
+	var sc := ScrollContainer.new()
+	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	C.place(_history_drawer, sc, 10., 46., w - 20., h - 56.)
+	var vbox := VBoxContainer.new()
+	vbox.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	vbox.add_theme_constant_override("separation", 4)
+	sc.add_child(vbox)
+	var sessions: Array = dsh.session.list_sessions(24) if dsh != null else []
+	if sessions.is_empty():
+		var empty_lbl := Label.new()
+		empty_lbl.text = "暂无已保存会话"
+		empty_lbl.add_theme_color_override("font_color", _muted())
+		empty_lbl.add_theme_font_size_override("font_size", 14)
+		vbox.add_child(empty_lbl)
+		return
+	var cur_id := str(dsh.session.session_id) if dsh != null else ""
+	for s in sessions:
+		var sid := str(s.id)
+		var is_cur := sid == cur_id
+		var item_box := HBoxContainer.new()
+		item_box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		item_box.add_theme_constant_override("separation", 4)
+		vbox.add_child(item_box)
+		var row := Button.new()
+		row.text = "%s (%d轮)" % [str(s.title), int(s.turns)]
+		row.icon = C.icon("checkmark") if is_cur else null
+		row.custom_minimum_size = Vector2(0., 42.)
+		row.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		row.clip_text = true
+		row.add_theme_font_size_override("font_size", 14)
+		C.skin(row, "selected" if is_cur else "default")
+		if light:
+			C._light(row)
+		_compact_btn_pad(row)
+		row.pressed.connect(func():
+			if dsh != null and not dsh.loop.is_running():
+				dsh.session.load_session(sid)
+				_rebuild())
+		item_box.add_child(row)
+		var del_b := Button.new()
+		del_b.text = "×"
+		del_b.tooltip_text = "删除此会话记录"
+		del_b.custom_minimum_size = Vector2(34., 42.)
+		del_b.add_theme_font_size_override("font_size", 15)
+		C.skin(del_b, "ghost")
+		if light:
+			C._light(del_b)
+		_compact_btn_pad(del_b)
+		del_b.pressed.connect(func():
+			if dsh != null and not dsh.loop.is_running():
+				dsh.session.delete_session(sid)
+				if sid == str(dsh.session.session_id):
+					dsh.session.session_id = ""
+					dsh.session.title = "新对话"
+					dsh.session.events.clear()
+				_rebuild())
+		item_box.add_child(del_b)
+
+func _build_attachment_strip(x: float, y: float, w: float, h: float) -> void:
+	_att_strip = Control.new()
+	C.place(_panel, _att_strip, x, y, w, h)
+	var cx := 0.
+	for i in pending_images.size():
+		var att: Dictionary = pending_images[i]
+		var card := Control.new()
+		C.place(_att_strip, card, cx, 0., 212., h)
+		C.divider(card, 0., 0., 212., h, _layer_col())
+		var tex: ImageTexture = dsh.session.load_attachment_texture(att) if dsh != null else null
+		if tex != null:
+			var tr := TextureRect.new()
+			tr.texture = tex
+			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			C.place(card, tr, 4., 4., 84., h - 8.)
+		C.label(card, str(att.get("label", "image")).left(14), 94., 6., 88., 22., 13, _ink(), 1)
+		C.label(card, "%d×%d" % [int(att.get("width", 0)), int(att.get("height", 0))], 94., 28., 88., 22., 12, _muted(), 2)
+		var idx := i
+		var rm := C.button(card, "×", 184., 4., 24., 24., func():
+			if idx < pending_images.size():
+				pending_images.remove_at(idx)
+				_rebuild(), "ghost", "", 15)
+		_compact_btn_pad(rm)
+		rm.tooltip_text = "移除附图"
+		if light:
+			C._light(rm)
+		cx += 220.
+	if dsh != null and not bool(dsh.config.get("supports_vision", false)):
+		C.label(_att_strip, "提示：当前模型未启用视觉，附图将按 DSH 文本降级策略处理", cx + 6., 0., maxf(160., w - cx - 6.), h, 13, C.WARN)
+
+func _populate_transcript(w: float) -> void:
+	if dsh == null:
+		return
+	var ready := DSH_CFG.is_ready(dsh.config)
+	if not bool(ready.ok):
+		_add_notice_card(w, "尚未完成 LLM 服务配置", str(ready.reason), true)
+
+	var evs: Array = dsh.session.events
+	var visible_count := 0
+	var results_by_call: Dictionary = {}
+	for ev in evs:
+		if str(ev.get("type", "")) == "tool/result":
+			results_by_call[str(ev.get("callId", ""))] = ev
+
+	for ev in evs:
+		var et := str(ev.get("type", ""))
+		if et == "user/message":
+			visible_count += 1
+			_add_user_card(w, ev)
+		elif et == "assistant/message":
+			visible_count += 1
+			_add_assistant_card(w, ev)
+		elif et == "tool/call":
+			visible_count += 1
+			var cid := str(ev.get("callId", ""))
+			_add_tool_card(w, ev, results_by_call.get(cid, {}))
+		elif et == "surface/replace":
+			visible_count += 1
+			_add_notice_card(w, "已压缩上下文 (DSH surface/replace)", str(ev.get("summary", "")).left(240), false)
+		elif et == "turn/error":
+			visible_count += 1
+			_add_error_card(w, str(ev.get("error", "请求失败")))
+
+	if visible_count == 0:
+		_add_welcome_and_prompts(w)
+
+	if not pending_approval.is_empty():
+		_add_approval_card(w, pending_approval)
+	elif not _last_error.is_empty() and visible_count == 0:
+		_add_error_card(w, _last_error)
+
+func _add_welcome_and_prompts(w: float) -> void:
+	var card := _make_card(_surface(), _rule())
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	card.add_child(vbox)
+
+	var h := Label.new()
+	h.text = "PhysicalAirCombat 智能飞行助手（DSH 微内核）"
+	h.add_theme_font_override("font", C.font(1))
+	h.add_theme_font_size_override("font_size", 19)
+	h.add_theme_color_override("font_color", _ink())
+	vbox.add_child(h)
+
+	var sub := Label.new()
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	sub.text = "可以询问飞行物理与机型系统、点击「截屏附图」或「上传图片」进行多模态识图诊断，也可以直接让我帮你修改设置、配置挂载/任务，或在飞行暂停中操作飞机座舱开关、平飞、返航、灭火与特情处置。"
+	sub.add_theme_font_size_override("font_size", 15)
+	sub.add_theme_color_override("font_color", _muted())
+	vbox.add_child(sub)
+
+	var prompts: Array = PAUSE_PROMPTS if context_tag == "pause" else HOME_PROMPTS
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.add_theme_constant_override("h_separation", 8)
+	grid.add_theme_constant_override("v_separation", 8)
+	vbox.add_child(grid)
+	for p_text in prompts:
+		var prompt_str := str(p_text)
+		var b := Button.new()
+		b.text = prompt_str
+		b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		b.custom_minimum_size = Vector2((w - 56.) * 0.5, 50.)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.add_theme_font_size_override("font_size", 14)
+		C.skin(b, "default")
+		if light:
+			C._light(b)
+		b.pressed.connect(func():
+			if is_instance_valid(_input):
+				_input.text = prompt_str
+				_do_send())
+		grid.add_child(b)
+	_feed.add_child(card)
+
+func _add_notice_card(_w: float, title_txt: String, body_txt: String, show_settings_btn: bool) -> void:
+	var card := _make_card(Color(C.BLUE, 0.12 if not light else 0.08), C.BLUE)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	card.add_child(vbox)
+	var t := Label.new()
+	t.text = title_txt
+	t.add_theme_font_override("font", C.font(1))
+	t.add_theme_font_size_override("font_size", 16)
+	t.add_theme_color_override("font_color", _ink())
+	vbox.add_child(t)
+	var b := Label.new()
+	b.text = body_txt
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_color_override("font_color", _muted())
+	vbox.add_child(b)
+	if show_settings_btn:
+		var btn := Button.new()
+		btn.text = "前往设置 → LLM 与智能体"
+		btn.custom_minimum_size = Vector2(220., 38.)
+		btn.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		C.skin(btn, "primary")
+		btn.pressed.connect(func(): open_settings.emit())
+		vbox.add_child(btn)
+	_feed.add_child(card)
+
+func _add_error_card(_w: float, err_txt: String) -> void:
+	var card := _make_card(Color("da1e2824"), C.DANGER)
+	var lbl := Label.new()
+	lbl.text = "错误: " + err_txt
+	lbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl.add_theme_font_size_override("font_size", 15)
+	lbl.add_theme_color_override("font_color", Color("a2191f") if light else C.DANGER)
+	card.add_child(lbl)
+	_feed.add_child(card)
+
+func _add_user_card(_w: float, ev: Dictionary) -> void:
+	var card := _make_card(_layer_col(), C.BLUE)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	card.add_child(vbox)
+
+	var head := Label.new()
+	head.text = "你"
+	head.add_theme_font_override("font", C.font(1))
+	head.add_theme_font_size_override("font_size", 14)
+	head.add_theme_color_override("font_color", _accent_text())
+	vbox.add_child(head)
+
+	var img_row: HBoxContainer = null
+	var texts := PackedStringArray()
+	for blk in ev.get("content", []):
+		if not blk is Dictionary:
+			continue
+		if str(blk.get("type", "")) == "image":
+			if img_row == null:
+				img_row = HBoxContainer.new()
+				img_row.add_theme_constant_override("separation", 8)
+				vbox.add_child(img_row)
+			_append_image_thumb(img_row, blk)
+		else:
+			texts.append(str(blk.get("text", "")))
+	if not texts.is_empty():
+		var r := _make_richtext("\n".join(texts))
+		vbox.add_child(r)
+	_feed.add_child(card)
+
+func _add_assistant_card(_w: float, ev: Dictionary) -> void:
+	var text := str(ev.get("text", "")).strip_edges()
+	var reasoning := str(ev.get("reasoning", "")).strip_edges()
+	if text.is_empty() and reasoning.is_empty():
+		return
+	var seq_key := str(ev.get("seq", 0))
+	var card := _make_card(_surface(), _rule())
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	card.add_child(vbox)
+
+	var meta := "智能体 · DSH"
+	var lat := int(ev.get("latencyMs", 0))
+	if lat > 0:
+		meta += "   ·   %d ms" % lat
+	var usage: Dictionary = ev.get("usage", {}) if ev.get("usage", {}) is Dictionary else {}
+	var tot := int(usage.get("total_tokens", usage.get("totalTokenCount", 0)))
+	if tot > 0:
+		meta += "   ·   %d tokens" % tot
+	var head := Label.new()
+	head.text = meta
+	head.add_theme_font_override("font", C.font(2))
+	head.add_theme_font_size_override("font_size", 13)
+	head.add_theme_color_override("font_color", _muted())
+	vbox.add_child(head)
+
+	if not reasoning.is_empty():
+		var open_r := bool(expanded_reasoning.get(seq_key, false))
+		var rbtn := Button.new()
+		rbtn.text = ("▾ 收起思考过程" if open_r else "▸ 展开思考过程 (%d 字)" % reasoning.length())
+		rbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		rbtn.add_theme_font_size_override("font_size", 13)
+		C.skin(rbtn, "inline")
+		if light:
+			C._light(rbtn)
+		rbtn.pressed.connect(func():
+			expanded_reasoning[seq_key] = not open_r
+			_rebuild())
+		vbox.add_child(rbtn)
+		if open_r:
+			var rlbl := Label.new()
+			rlbl.text = reasoning
+			rlbl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			rlbl.add_theme_font_size_override("font_size", 14)
+			rlbl.add_theme_color_override("font_color", _muted())
+			vbox.add_child(rlbl)
+
+	if not text.is_empty():
+		vbox.add_child(_make_richtext(text))
+	_feed.add_child(card)
+
+func _add_tool_card(_w: float, call_ev: Dictionary, res_ev: Dictionary) -> void:
+	var cid := str(call_ev.get("callId", ""))
+	var tname := str(call_ev.get("name", ""))
+	var label_cn: String = str(TOOL_LABELS.get(tname, tname))
+	var has_res := not res_ev.is_empty()
+	var ok_res := bool(res_ev.get("ok", false))
+	var border_col := C.GOOD if (has_res and ok_res) else C.DANGER if (has_res and not ok_res) else C.WARN
+	var card := _make_card(_layer_col() if not light else Color("eceef2"), border_col)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	card.add_child(vbox)
+
+	var status_word := "✓ 完成" if (has_res and ok_res) else "✗ 失败" if has_res else "… 执行中"
+	var top := HBoxContainer.new()
+	vbox.add_child(top)
+	var title := Label.new()
+	title.text = "工具 · %s (%s)   [%s]" % [label_cn, tname, status_word]
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	title.add_theme_font_override("font", C.font(2))
+	title.add_theme_font_size_override("font_size", 13)
+	title.add_theme_color_override("font_color", _ink())
+	top.add_child(title)
+
+	var is_exp := bool(expanded_tools.get(cid, false))
+	var tog := Button.new()
+	tog.text = "收起详情" if is_exp else "详情"
+	tog.add_theme_font_size_override("font_size", 12)
+	C.skin(tog, "inline")
+	if light:
+		C._light(tog)
+	tog.pressed.connect(func():
+		expanded_tools[cid] = not is_exp
+		_rebuild())
+	top.add_child(tog)
+
+	if has_res:
+		var atts: Array = res_ev.get("attachments", []) if res_ev.get("attachments", []) is Array else []
+		if not atts.is_empty():
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 8)
+			vbox.add_child(row)
+			for att in atts:
+				if att is Dictionary and str(att.get("type", "")) == "image":
+					_append_image_thumb(row, att)
+
+	if is_exp:
+		var detail := Label.new()
+		var args_str := JSON.stringify(call_ev.get("arguments", {}))
+		var out_str := JSON.stringify(res_ev.get("output", {})) if has_res else "(等待返回)"
+		detail.text = "参数: %s\n结果: %s" % [args_str.left(320), out_str.left(480)]
+		detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		detail.add_theme_font_override("font", C.font(2))
+		detail.add_theme_font_size_override("font_size", 12)
+		detail.add_theme_color_override("font_color", _muted())
+		vbox.add_child(detail)
+	_feed.add_child(card)
+
+func _add_approval_card(_w: float, req: Dictionary) -> void:
+	var card := _make_card(Color("f1c21b22"), C.WARN)
+	var vbox := VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 8)
+	card.add_child(vbox)
+	var t := Label.new()
+	t.text = "DSH 安全确认 · 高风险操作"
+	t.add_theme_font_override("font", C.font(1))
+	t.add_theme_font_size_override("font_size", 16)
+	t.add_theme_color_override("font_color", Color("8e6a00") if light else C.WARN)
+	vbox.add_child(t)
+	var desc := Label.new()
+	desc.text = "%s\n工具: %s  参数: %s" % [
+		str(req.get("reason", "")),
+		str(req.get("name", "")),
+		JSON.stringify(req.get("arguments", {}))
+	]
+	desc.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	desc.add_theme_font_size_override("font_size", 14)
+	desc.add_theme_color_override("font_color", _ink())
+	vbox.add_child(desc)
+
+	var btns := HBoxContainer.new()
+	btns.add_theme_constant_override("separation", 10)
+	vbox.add_child(btns)
+	var allow := Button.new()
+	allow.text = "允许执行"
+	allow.custom_minimum_size = Vector2(128., 40.)
+	C.skin(allow, "danger")
+	allow.pressed.connect(func():
+		pending_approval.clear()
+		if dsh != null:
+			dsh.loop.approve_pending(true)
+		_rebuild())
+	btns.add_child(allow)
+	var deny := Button.new()
+	deny.text = "拒绝"
+	deny.custom_minimum_size = Vector2(108., 40.)
+	C.skin(deny, "secondary")
+	deny.pressed.connect(func():
+		pending_approval.clear()
+		if dsh != null:
+			dsh.loop.approve_pending(false)
+		_rebuild())
+	btns.add_child(deny)
+	_feed.add_child(card)
+
+func _append_image_thumb(parent: HBoxContainer, blk: Dictionary) -> void:
+	var box := PanelContainer.new()
+	var sb := C.rect(_bg(), 4., 1, _rule())
+	sb.content_margin_top = 4.
+	sb.content_margin_bottom = 4.
+	box.add_theme_stylebox_override("panel", sb)
+	var vb := VBoxContainer.new()
+	vb.add_theme_constant_override("separation", 3)
+	box.add_child(vb)
+	var tex: ImageTexture = dsh.session.load_attachment_texture(blk) if dsh != null else null
+	if tex != null:
+		var tr := TextureRect.new()
+		tr.texture = tex
+		tr.custom_minimum_size = Vector2(168., 96.)
+		tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		vb.add_child(tr)
+	var cap := Label.new()
+	cap.text = "%s (%d×%d)" % [str(blk.get("label", "image")).left(16), int(blk.get("width", 0)), int(blk.get("height", 0))]
+	cap.add_theme_font_override("font", C.font(2))
+	cap.add_theme_font_size_override("font_size", 11)
+	cap.add_theme_color_override("font_color", _muted())
+	vb.add_child(cap)
+	parent.add_child(box)
+
+func _make_card(bg_col: Color, left_accent: Color) -> PanelContainer:
+	var card := PanelContainer.new()
+	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var sb := StyleBoxFlat.new()
+	sb.bg_color = bg_col
+	sb.border_width_left = 3
+	sb.border_color = left_accent
+	sb.content_margin_left = 14.
+	sb.content_margin_right = 14.
+	sb.content_margin_top = 10.
+	sb.content_margin_bottom = 10.
+	card.add_theme_stylebox_override("panel", sb)
+	return card
+
+func _make_richtext(raw: String) -> RichTextLabel:
+	var rtl := RichTextLabel.new()
+	rtl.bbcode_enabled = true
+	rtl.fit_content = true
+	rtl.scroll_active = false
+	rtl.selection_enabled = true
+	rtl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	rtl.add_theme_font_override("normal_font", C.font(0))
+	rtl.add_theme_font_override("bold_font", C.font(1))
+	rtl.add_theme_font_override("mono_font", C.font(2))
+	rtl.add_theme_font_size_override("normal_font_size", 16)
+	rtl.add_theme_font_size_override("bold_font_size", 16)
+	rtl.add_theme_font_size_override("mono_font_size", 15)
+	rtl.add_theme_color_override("default_color", _ink())
+	rtl.text = _md_to_bbcode(raw)
+	return rtl
+
+static func _md_to_bbcode(src: String) -> String:
+	var safe := src.replace("[", "[lb]")
+	# Inline code `...`
+	var re_code := RegEx.new()
+	re_code.compile("`([^`\\n]+)`")
+	safe = re_code.sub(safe, "[code]$1[/code]", true)
+	# Bold **...**
+	var re_bold := RegEx.new()
+	re_bold.compile("\\*\\*([^\\*\\n]+)\\*\\*")
+	safe = re_bold.sub(safe, "[b]$1[/b]", true)
+	return safe
+
+func _scroll_to_bottom() -> void:
+	if is_instance_valid(_scroll):
+		var bar := _scroll.get_v_scroll_bar()
+		if bar != null:
+			_scroll.scroll_vertical = int(bar.max_value)
+
+# --- User actions ---
+
+func _on_composer_input(e: InputEvent) -> void:
+	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode in [KEY_ENTER, KEY_KP_ENTER] and not e.shift_pressed:
+			get_viewport().set_input_as_handled()
+			_do_send()
+
+func _do_send() -> void:
+	if dsh == null or dsh.loop.is_running():
+		return
+	var text := _input.text.strip_edges() if is_instance_valid(_input) else ""
+	if text.is_empty() and pending_images.is_empty():
+		return
+	_last_error = ""
+	var imgs: Array = pending_images.duplicate(true)
+	pending_images.clear()
+	if is_instance_valid(_input):
+		_input.text = ""
+	status_text = "DSH 内核正在准备回合…"
+	_rebuild()
+	var res: Dictionary = await dsh.loop.run_turn(text, imgs, context_tag)
+	if not bool(res.get("ok", false)) and not str(res.get("error", "")).is_empty():
+		_last_error = str(res.get("error", ""))
+	status_text = ""
+	if visible:
+		_rebuild()
+
+func _do_stop() -> void:
+	if dsh != null:
+		dsh.loop.cancel_turn()
+	pending_approval.clear()
+	status_text = ""
+	_rebuild()
+
+func _do_new_session() -> void:
+	if dsh == null or dsh.loop.is_running():
+		return
+	dsh.session.session_id = ""
+	dsh.session.title = "新对话"
+	dsh.session.events.clear()
+	pending_images.clear()
+	pending_approval.clear()
+	_last_error = ""
+	_rebuild()
+
+func _do_compact() -> void:
+	if dsh == null or dsh.loop.is_running():
+		return
+	var res: Dictionary = dsh.loop.compact_current_session()
+	status_text = "已压缩上下文" if bool(res.get("ok", false)) else str(res.get("error", ""))
+	_rebuild()
+
+func _do_export_md() -> void:
+	if dsh == null or dsh.session.events.is_empty():
+		status_text = "当前对话为空，无法导出"
+		_rebuild()
+		return
+	var dir_path := ProjectSettings.globalize_path("user://dsh/exports")
+	DirAccess.make_dir_recursive_absolute(dir_path)
+	var dest := dir_path + "/" + str(dsh.session.session_id) + ".md"
+	var f := FileAccess.open(dest, FileAccess.WRITE)
+	if f != null:
+		f.store_string(dsh.session.export_markdown())
+		f.close()
+		status_text = "已导出 Markdown: " + dest.get_file()
+	else:
+		status_text = "导出失败，无法写入文件"
+	_rebuild()
+
+func _open_file_picker() -> void:
+	if not is_instance_valid(_file_dialog):
+		_file_dialog = FileDialog.new()
+		_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
+		_file_dialog.title = "选择要发送给智能体的图片"
+		_file_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; 图像文件"])
+		_file_dialog.file_selected.connect(func(path: String):
+			if dsh != null:
+				var att: Dictionary = dsh.session.store_image_file(path)
+				if not att.is_empty():
+					add_image_attachment(att))
+		add_child(_file_dialog)
+	_file_dialog.popup_centered_ratio(0.65)
+
+func _on_dsh_event(event_name: String, payload: Dictionary) -> void:
+	match event_name:
+		"step/start":
+			status_text = "DSH 第 %d/%d 步思考中…" % [int(payload.get("stepIndex", 1)), int(payload.get("maxSteps", 8))]
+		"tool/call":
+			var tn := str(payload.get("name", ""))
+			status_text = "正在执行工具: %s…" % str(TOOL_LABELS.get(tn, tn))
+		"tool/approval_required":
+			pending_approval = payload.duplicate(true)
+			status_text = "等待用户确认高风险操作…"
+			if not visible and app != null and app.has_method("_open_agent"):
+				app._open_agent()
+		"tool/result":
+			pending_approval.clear()
+			status_text = "工具已完成，生成答复中…"
+		"turn/end":
+			pending_approval.clear()
+			status_text = ""
+	if visible:
+		_rebuild()

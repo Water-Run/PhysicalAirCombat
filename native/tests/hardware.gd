@@ -30,6 +30,17 @@ func _initialize()->void:
         key(r,row[0],true)
         check(r.down(row[1]),"control "+str(row[1]))
         key(r,row[0],false)
+    for row in [[KEY_LEFT,false,"trim_l"],[KEY_RIGHT,false,"trim_r"],[KEY_UP,false,"trim_down"],
+        [KEY_DOWN,false,"trim_up"],[KEY_LEFT,true,"rudder_l"],[KEY_RIGHT,true,"rudder_r"],
+        [KEY_UP,true,"trim_reset"],[KEY_DOWN,true,"reset_roll"],[KEY_PAGEUP,true,"reset_pitch"],
+        [KEY_PAGEDOWN,true,"reset_yaw"],[KEY_E,true,"eject"],[KEY_J,false,"eject"]]:
+        events.clear()
+        key(r,row[0],true,row[1])
+        key(r,row[0],true,row[1])
+        check(events==[row[2]],"chord "+str(row)+" "+str(events))
+        check(not r.down("right") and not r.down("increase") and not r.down("decrease"),"chord leak")
+        key(r,row[0],false)
+    events.clear()
     key(r,KEY_F2,true,false,true)
     key(r,KEY_F2,false)
     key(r,KEY_F3,true,true,false)

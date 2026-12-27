@@ -3,8 +3,174 @@
 // vertex normal along each new edge. Parts can move through a real opening
 // without disabling depth tests or masking an entire assembly.
 import * as T from "three";
-import {box,group,rod,type V} from "./geometry";
-import type {Paints} from "./livery";
+import {box,clamp,group,lerp,mesh,rod,sectionPoint,station,surface,tau,type Paint,type Rib,type Station,type V} from "./geometry";
+import type {ExteriorId,Paints} from "./livery";
+
+export function stationBottomY(rows:Station[],x:number,z:number):number|null{
+  if(z<rows[0][0]-.05||z>rows[rows.length-1][0]+.05)return null;
+  const [,w,lo,hi,cx=0,k=1]=station(rows,z);
+  const dx=Math.abs(x-cx);
+  if(dx>=w*.992)return null;
+  const u=Math.pow(dx/w,1/k);
+  const cy=(lo+hi)*.5,ry=(hi-lo)*.5;
+  const c=Math.sqrt(Math.max(0,1-u*u));
+  return cy-ry*Math.pow(c,k);
+}
+
+export function wingBottomY(ribs:Rib[],xAbs:number,z:number):number|null{
+  if(xAbs<ribs[0][0]-.02||xAbs>ribs[ribs.length-1][0]+.02)return null;
+  let j=0;
+  while(j<ribs.length-2&&ribs[j+1][0]<xAbs)++j;
+  const a=ribs[j],b=ribs[j+1];
+  const f=clamp((xAbs-a[0])/Math.max(1e-5,b[0]-a[0]));
+  const le=lerp(a[1],b[1],f),te=lerp(a[2],b[2],f);
+  if(z<le-.02||z>te+.02)return null;
+  const u=clamp((z-le)/Math.max(1e-5,te-le));
+  const y=lerp(a[3],b[3],f),thick=lerp(a[4],b[4],f);
+  const profile=1.49*Math.sqrt(u)-.63*u-1.758*u*u+1.421*u**3-.5075*u**4;
+  return y-thick*(profile+.012);
+}
+
+// Build a watertight, curved structural door/airbrake panel that conforms
+// directly to the exact outer skin height surface yAt(wx, wz) in the closed
+// state, eliminating floating flat planks from rear/front/belly views.
+export function contourPanel(
+  parent:T.Object3D,outerMat:Paint,innerMat:Paint,pivot:V,
+  x0:number,x1:number,z0:number,z1:number,
+  yAt:(wx:number,wz:number)=>number,thickness=.018,nx=10,nz=6
+){
+  const loX=Math.min(x0,x1),hiX=Math.max(x0,x1);
+  const loZ=Math.min(z0,z1),hiZ=Math.max(z0,z1);
+  const cols=nx+1;
+  const oPos:number[]=[],oUv:number[]=[],oIdx:number[]=[];
+  const iPos:number[]=[],iUv:number[]=[],iIdx:number[]=[];
+  const gridO:V[][]=[],gridI:V[][]=[];
+  for(let j=0;j<=nz;++j){
+    const vz=j/nz,wz=lerp(loZ,hiZ,vz);
+    const rowO:V[]=[],rowI:V[]=[];
+    for(let i=0;i<=nx;++i){
+      const ux=i/nx,wx=lerp(loX,hiX,ux);
+      const wy=yAt(wx,wz);
+      const po:V=[wx-pivot[0],wy-.002-pivot[1],wz-pivot[2]];
+      const pi:V=[wx-pivot[0],wy+thickness-pivot[1],wz-pivot[2]];
+      rowO.push(po);rowI.push(pi);
+      oPos.push(...po);oUv.push(ux,vz);
+      iPos.push(...pi);iUv.push(ux,vz);
+    }
+    gridO.push(rowO);gridI.push(rowI);
+  }
+  for(let j=0;j<nz;++j){
+    for(let i=0;i<nx;++i){
+      const a=j*cols+i,b=a+1,c=a+cols+1,d=a+cols;
+      oIdx.push(a,b,c,a,c,d);
+      iIdx.push(a,c,b,a,d,c);
+    }
+  }
+  // Close all four perimeter thickness edges on the inner structural mesh.
+  const addSkirt=(a0:V,a1:V,b1:V,b0:V)=>{
+    const k=iPos.length/3;
+    iPos.push(...a0,...a1,...b1,...b0);
+    iUv.push(0,0,1,0,1,1,0,1);
+    iIdx.push(k,k+1,k+2,k,k+2,k+3);
+  };
+  for(let i=0;i<nx;++i){
+    addSkirt(gridO[0][i],gridO[0][i+1],gridI[0][i+1],gridI[0][i]);
+    addSkirt(gridO[nz][i+1],gridO[nz][i],gridI[nz][i],gridI[nz][i+1]);
+  }
+  for(let j=0;j<nz;++j){
+    addSkirt(gridO[j+1][0],gridO[j][0],gridI[j][0],gridI[j+1][0]);
+    addSkirt(gridO[j][nx],gridO[j+1][nx],gridI[j+1][nx],gridI[j][nx]);
+  }
+  mesh(parent,surface(oPos,oUv,oIdx),outerMat);
+  mesh(parent,surface(iPos,iUv,iIdx),innerMat);
+}
+
+/** Cross-section of a lofted skin (rows x steps, full circle) at z on one side, as
+ *  [x, y] points from the top centre through the widest point to the bottom centre.
+ *  Door contours follow these facets, so a closed panel sits a fixed gap outside
+ *  the skin that openWell() actually cuts. */
+export function loftSection(rows:Station[],steps:number,z:number,side:number):[number,number][]{
+  let i=0;
+  while(i<rows.length-2&&rows[i+1][0]<z)++i;
+  const a=rows[i],b=rows[i+1],t=clamp((z-a[0])/Math.max(1e-9,b[0]-a[0]));
+  const out:[number,number][]=[];
+  // j runs from the top centre (angle 0) through the widest point to the bottom centre.
+  for(let n=0;n<=(steps>>1);++n){
+    const j=side>0?(steps>>1)+n:(steps>>1)-n;
+    const p=sectionPoint(a,-Math.PI+j*tau/steps),q=sectionPoint(b,-Math.PI+j*tau/steps);
+    out.push([lerp(p[0],q[0],t),lerp(p[1],q[1],t)]);
+  }
+  return out;
+}
+
+/** Height of a section polyline at x; upper selects the part above the widest point. */
+export function sectionY(poly:[number,number][],x:number,upper:boolean):number{
+  const mid=(poly.length-1)>>1;
+  const lo=upper?0:mid,hi=upper?mid:poly.length-1;
+  for(let j=lo;j<hi;++j){
+    const a=poly[j],b=poly[j+1];
+    if((a[0]-x)*(b[0]-x)<=0&&a[0]!==b[0])return lerp(a[1],b[1],(x-a[0])/(b[0]-a[0]));
+  }
+  return upper?poly[0][1]:poly[poly.length-1][1];
+}
+
+export interface PanelRow{z:number;pts:[number,number][];nrm:[number,number][]}
+
+/** Door panel through explicit section contours: every row lists the outer skin
+ *  points from the hinge edge to the free edge with their outward normals. The
+ *  outer face sits gap outside the skin, the inner face thickness inside it, and
+ *  all four edges are closed. */
+export function profilePanel(
+  parent:T.Object3D,outerMat:Paint,innerMat:Paint,pivot:V,rows:PanelRow[],thickness=.018,gap=.002
+){
+  const cols=rows[0].pts.length,nz=rows.length-1;
+  const oPos:number[]=[],oUv:number[]=[],oIdx:number[]=[];
+  const iPos:number[]=[],iUv:number[]=[],iIdx:number[]=[];
+  const gridO:V[][]=[],gridI:V[][]=[];
+  for(let j=0;j<=nz;++j){
+    const r=rows[j],rowO:V[]=[],rowI:V[]=[];
+    for(let i=0;i<cols;++i){
+      const [x,y]=r.pts[i],[nx,ny]=r.nrm[i];
+      const po:V=[x+nx*gap-pivot[0],y+ny*gap-pivot[1],r.z-pivot[2]];
+      const pi:V=[x-nx*thickness-pivot[0],y-ny*thickness-pivot[1],r.z-pivot[2]];
+      rowO.push(po);rowI.push(pi);
+      oPos.push(...po);oUv.push(i/(cols-1),j/nz);
+      iPos.push(...pi);iUv.push(i/(cols-1),j/nz);
+    }
+    gridO.push(rowO);gridI.push(rowI);
+  }
+  // The outer face must look along its normal: t x z has to agree with n.
+  let forward=true;
+  for(let i=0;i+1<cols&&i<rows[0].pts.length;++i){
+    const a=rows[0].pts[i],b=rows[0].pts[i+1],n=rows[0].nrm[i];
+    const tx=b[0]-a[0],ty=b[1]-a[1];
+    if(tx*tx+ty*ty>1e-12){forward=(ty*n[0]-tx*n[1])*(rows[1].z-rows[0].z)>0;break;}
+  }
+  for(let j=0;j<nz;++j){
+    for(let i=0;i<cols-1;++i){
+      const a=j*cols+i,b=a+1,c=a+cols+1,d=a+cols;
+      if(forward){oIdx.push(a,b,c,a,c,d);iIdx.push(a,c,b,a,d,c);}
+      else{oIdx.push(a,c,b,a,d,c);iIdx.push(a,b,c,a,c,d);}
+    }
+  }
+  // Close all four perimeter thickness edges on the inner structural mesh.
+  const addSkirt=(a0:V,a1:V,b1:V,b0:V)=>{
+    const k=iPos.length/3;
+    iPos.push(...a0,...a1,...b1,...b0);
+    iUv.push(0,0,1,0,1,1,0,1);
+    iIdx.push(k,k+1,k+2,k,k+2,k+3,k,k+2,k+1,k,k+3,k+2);
+  };
+  for(let i=0;i<cols-1;++i){
+    addSkirt(gridO[0][i],gridO[0][i+1],gridI[0][i+1],gridI[0][i]);
+    addSkirt(gridO[nz][i+1],gridO[nz][i],gridI[nz][i],gridI[nz][i+1]);
+  }
+  for(let j=0;j<nz;++j){
+    addSkirt(gridO[j+1][0],gridO[j][0],gridI[j][0],gridI[j+1][0]);
+    addSkirt(gridO[j][cols-1],gridO[j+1][cols-1],gridI[j+1][cols-1],gridI[j][cols-1]);
+  }
+  mesh(parent,surface(oPos,oUv,oIdx),outerMat);
+  mesh(parent,surface(iPos,iUv,iIdx),innerMat);
+}
 
 export type Cut=[V,V];
 type Vertex=number[];
@@ -64,22 +230,90 @@ export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false){
   skin.geometry=result;
   geo.dispose();
 }
+function splitFn(polygon:Vertex[],g:(p:Vertex)=>number){
+  const inside:Vertex[]=[],outside:Vertex[]=[];
+  for(let i=0;i<polygon.length;i++){
+    const a=polygon[i],b=polygon[(i+1)%polygon.length];
+    const la=g(a),lb=g(b);
+    if(la<=0)inside.push(a);
+    if(la>=0)outside.push(a);
+    if((la<0&&lb>0)||(la>0&&lb<0)){
+      // Bisect along the edge: the sign change is bracketed by s and t.
+      let s=0,t=1;
+      for(let n=0;n<44;++n){
+        const m=(s+t)*.5;
+        if((g(a.map((x,k)=>x+(b[k]-x)*m))<0)===(la<0))s=m;else t=m;
+      }
+      const point=a.map((x,k)=>x+(b[k]-x)*(s+t)*.5);
+      inside.push(point);outside.push(point);
+    }
+  }
+  return {inside,outside};
+}
+
+/** openWell for an opening whose outboard edge follows a curve: the box cut is
+ *  limited to side * x <= xAt(z), so a slot can stay inside a curved junction. */
+export function openSlot(skin:T.Mesh,cut:Cut,side:number,xAt:(z:number)=>number){
+  const [lo,hi]=cut;
+  skin.updateMatrix();
+  const old=skin.geometry;
+  const geo=old.index?old.toNonIndexed():old.clone();
+  geo.applyMatrix4(skin.matrix);
+  const {position:v,normal:n,uv:t}=geo.attributes;
+  const xyz:number[]=[],normal:number[]=[],uv:number[]=[];
+  const vertex=(i:number):Vertex=>[v.getX(i),v.getY(i),v.getZ(i),n.getX(i),n.getY(i),n.getZ(i),t.getX(i),t.getY(i)];
+  const add=(a:Vertex,b:Vertex,c:Vertex)=>{
+    const ab=new T.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]);
+    const ac=new T.Vector3(c[0]-a[0],c[1]-a[1],c[2]-a[2]);
+    if(ab.cross(ac).lengthSq()<1.e-18)return;
+    for(const o of [a,b,c]){
+      xyz.push(o[0],o[1],o[2]);normal.push(o[3],o[4],o[5]);uv.push(o[6],o[7]);
+    }
+  };
+  const far=(p:Vertex)=>side*p[0]-xAt(p[2]);
+  for(let j=0;j<v.count;j+=3){
+    let poly=[vertex(j),vertex(j+1),vertex(j+2)];
+    if(lo.some((a,k)=>poly.every(p=>p[k]<=a)||poly.every(p=>p[k]>=hi[k]))){
+      add(poly[0],poly[1],poly[2]);continue;
+    }
+    const edge=splitFn(poly,far);
+    for(let i=2;i<edge.outside.length;++i)add(edge.outside[0],edge.outside[i-1],edge.outside[i]);
+    poly=edge.inside;
+    for(let k=0;k<6&&poly.length>2;k++){
+      const dim=k>>1,dir=(k&1)?-1:1;
+      const {outside,inside}=split(poly,dim,k&1?hi[dim]:lo[dim],dir);
+      for(let i=2;i<outside.length;++i)add(outside[0],outside[i-1],outside[i]);
+      poly=inside;
+    }
+  }
+  const result=new T.BufferGeometry();
+  result.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
+  result.setAttribute("normal",new T.Float32BufferAttribute(normal,3));
+  result.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+  result.normalizeNormals();
+  result.applyMatrix4(skin.matrix.clone().invert());
+  skin.geometry=result;
+  geo.dispose();
+}
 export const handed=(side:number,lo:V,hi:V):Cut=>side>0?[lo,hi]:[[-hi[0],lo[1],lo[2]],[-lo[0],hi[1],hi[2]]];
 
 export function noseOpening(mig:boolean):Cut{
   return mig?[[-.314,-.37,-3.337],[.314,.69,-.736]]:[[-.241,-.831,-6.059],[.241,.114,-4.114]];
 }
-export function noseWell(parent:T.Group,p:Paints,mig:boolean){
-  const [lo,hi]=noseOpening(mig);
-  const bottom=mig?.031:-.552;
-  const width=hi[0]-lo[0],depth=hi[2]-lo[2],height=hi[1]-bottom;
+export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening?:Cut,floorY?:number){
+  const [lo,hi]=opening??noseOpening(mig);
+  const bottom=floorY??(mig?.031:-.552);
+  // Inset bay sidewalls slightly inside the fuselage skin opening so they
+  // never protrude through curved cheeks in side views.
+  const inset=.018;
+  const width=Math.max(.1,hi[0]-lo[0]-inset*2),depth=Math.max(.2,hi[2]-lo[2]-inset*2),height=hi[1]-bottom;
   const well=group(parent,"nose wheel well",[0,bottom,(hi[2]+lo[2])*.5]);
   box(well,p.darkMetal,[0,height,0],[width,.021,depth]);
   for(const s of [-1,1]){
-    box(well,p.strut,[s*hi[0],height*.5,0],[.019,height,depth]);
-    box(well,p.frame,[0,height*.5,s*depth*.5],[width,height,.019]);
-    for(let j=0;j<5;j++)box(well,p.steel,[s*(hi[0]-.009),height*.48,depth*(j*.21-.42)],[.014,height*.952,.024]);
-    rod(well,p.heat,[s*(hi[0]-.029),height*.82,-depth*.4],[s*(hi[0]-.029),height*.82,depth*.4],.01);
+    box(well,p.strut,[s*width*.5,height*.5,0],[.017,height,depth]);
+    box(well,p.frame,[0,height*.5,s*depth*.5],[width,height,.017]);
+    for(let j=0;j<5;j++)box(well,p.steel,[s*(width*.5-.008),height*.48,depth*(j*.21-.42)],[.014,height*.952,.024]);
+    rod(well,p.heat,[s*(width*.5-.026),height*.82,-depth*.4],[s*(width*.5-.026),height*.82,depth*.4],.01);
   }
   for(let j=0;j<4;j++)box(well,p.steel,[0,height-.011,(j-1.5)*depth*.26],[width,.025,.033]);
 }

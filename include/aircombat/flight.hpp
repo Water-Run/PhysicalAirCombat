@@ -22,6 +22,14 @@ enum class Weapon { none, gun, aim9l, aim9m, r60, r73, aim7, r27, pod, practice,
 enum class Rack { loaded, opening, departing, empty, damaged };
 enum class Seeker { safe, standby, preparing, searching, acquiring, tracking, lost };
 
+struct TestConditions {
+    enum class Kind { off, flight, cannon, pressure, ring, inert };
+    Kind kind=Kind::off;
+    double height=35.,speed=160.,sink=15.,bank=0.,pitch=0.;
+    double offset=0.,vertical=0.,relative_speed=130.;
+    int direction=0;
+};
+
 struct Mission {
     std::string aircraft="F-20";
     Scenario scenario=Scenario::free;
@@ -40,6 +48,7 @@ struct Mission {
     double temperature_at(double seconds)const;
     bool measured=false;
     double wind_north=0.,wind_east=0.,temperature=15.,pressure_msl=1013.25;
+    TestConditions test{};
 };
 
 struct FlightEvent {
@@ -53,6 +62,8 @@ struct FlightEvent {
     Vec effect_axis{};
     double reach=0.,deposited=0.;
     unsigned sectors=0;
+    std::array<double,32> arc{};
+    Vec first_axis{};
 };
 
 struct Station {
@@ -263,6 +274,7 @@ struct Effector {
     double reserve=1.,charge=1.;
     Vec local{},axis{};
     double retained_kg=0.;
+    bool test_body=false;
 };
 
 int exercise_fault(const Mission&,int serial,Weapon,double condition);

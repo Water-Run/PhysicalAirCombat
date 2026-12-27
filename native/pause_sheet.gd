@@ -73,17 +73,20 @@ func _readout(value:String)->void:
     if is_instance_valid(coords):coords.text=value
 
 func _controls(x:float,y:float,w:float)->void:
-    var resume:=C.button(ui,"继续飞行",x,y,w,55.,action.emit.bind("pause",1.),"primary","play--filled",20)
+    var resume:=C.button(ui,"继续飞行",x,y,w,48.,action.emit.bind("pause",1.),"primary","play--filled",19)
     resume.alignment=HORIZONTAL_ALIGNMENT_LEFT
     if not quick:resume.grab_focus()
-    var items:=[["restart","重新开始","renew"],["help","操纵指南","help"],
+    var items:=[["agent","飞行智能体","network--3"],["restart","重新开始","renew"],["help","操纵指南","help"],
         ["configure_inputs","外设与按键","keyboard"],["quick","快速设置","settings--adjust"],["exit","返回主菜单","arrow--left"]]
     for i in items.size():
         var item:Array=items[i]
-        var btn:=C.button(ui,item[1],x,y+57.+i*52.,w,50.,action.emit.bind(item[0],1.) if i!=3 else _quick,
-            "selected" if i==3 and quick else "default",item[2],18)
+        var code:String=item[0]
+        var kind:="selected" if (code=="quick" and quick) else "default"
+        var btn:=C.button(ui,item[1],x,y+52.+i*44.,w,42.,_quick if code=="quick" else action.emit.bind(code,1.),
+            kind,item[2],17)
         btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        btn.disabled=online and i==0
+        btn.disabled=online and code=="restart"
+        if code=="agent":btn.tooltip_text="打开多模态飞行智能体（DSH 内核）  Ctrl+Shift+A"
 
 func _quick()->void:
     quick=not quick

@@ -107,6 +107,26 @@ class Contract(unittest.TestCase):
             data=self.sim.request(op,config={"aircraft":"MiG-29A","stations":[15,15,4,4,5,5]})
             self.assertEqual([r[0] for r in data["own"]["mounts"]],[15,15,4,4,5,5])
 
+    def test_sandbox(self):
+        for mode in (1,2,3,4,5):
+            with self.subTest(mode=mode):
+                cfg=dict(aircraft="F-20",weather=0,scenario=0,loadout=3,sandbox=mode,assist=False,
+                         testHeight=35 if mode==1 else 1150,testSpeed=160,testSink=28 if mode==1 else 0,
+                         testRelative=60 if mode==5 else 260)
+                start=self.sim.request("start",config=cfg)
+                self.assertAlmostEqual(start["state"]["agl"],cfg["testHeight"],delta=.5)
+                events=[]
+                for _ in range(28 if mode==1 else 7):
+                    frame=self.sim.request("frame",steps=9)
+                    events.extend(e["key"] for e in frame["events"])
+                self.assertIn(["","impact","direct","proximity","proximity","inert_contact"][mode],events)
+                if mode==5:
+                    self.assertEqual(frame["objects"][0]["attached"],0)
+                    self.assertGreater(frame["state"]["mass"],start["state"]["mass"]+60)
+                    self.assertNotIn("proximity",events)
+        for bad in (dict(testHeight=-1),dict(testSpeed=40,testSink=50),dict(players=2),dict(testDirection=4)):
+            with self.assertRaises(Rejected):self.sim.request("start",config=dict(sandbox=1,**bad))
+
     def test_reject(self):
         self.sim.start()
         for q in [dict(op="frame",steps=7201),dict(op="frame",slot=1),dict(op="input",axes={"roll":7}),

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
+import {contourPanel} from "./bays";
 import {batch,box,bulb,clamp,color,disc,group,line,mesh,quad,ring,rod,smooth,tau,type V} from "./geometry";
 import type {Paints as Finish,ExteriorId} from "./livery";
 type Paints=Finish<ExteriorId>;
@@ -63,12 +64,16 @@ function wheel(parent:Parent,p:Paints,r:number,t:number,x:number,mig:boolean) {
 }
 
 export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
-                            pos:V, height:number):Animate {
+                            pos:V, height:number, skinY?:(wx:number,wz:number)=>number):Animate {
   const side=[0,-1,1][index], nose=index===0;
+  const f5a=p.id==="F-5A", f20=p.id==="F-20";
   const r=nose ? (mig?.276:.228) : mig?.406:.33;
   const t=r*(nose?.56:.68);
-  const pivot:V=[pos[0]+side*((mig?-.045:.015)+t*.64),mig?(nose?.23:-.048):nose?-.395:-.23,
-    pos[2]+(nose?-.11:mig?.21:.066)];
+  const symMain=!nose&&(f5a||f20);
+  const pivot:V=symMain
+    ? [pos[0]+side*(f20?-.08:-.06), f20?-.28:-.22, pos[2]+.066]
+    : [pos[0]+side*((mig?-.045:.015)+t*.64), mig?(nose?.23:-.048):nose?-.395:-.23,
+       pos[2]+(nose?-.11:mig?.21:.066)];
   const main=group(parent,"gear swing",pivot);
   const cx=pos[0]-pivot[0], cz=pos[2]-pivot[2], l=height+pivot[1]-r;
   const slider=group(main,"oleo",[cx,-l,cz]);
@@ -80,9 +85,9 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   rod(main,p.darkMetal,[cx,-l*.708,cz],[cx,-l*.774,cz],fat*1.15);
   rod(slider,p.chrome,[0,0,0],[0,.48,0],fat*.71,fat*.71,16);
   rod(slider,p.strut,[0,.04,0],[0,.168,0],fat*1.1);
-  const spread=side*(t*.64);
+  const spread=symMain?0:side*(t*.64);
   // Wheel centre, not the strut, is the contact location in the FDM.
-  const transverse=nose?(mig?0:t*.69):spread;
+  const transverse=nose?(mig?0:(f5a||f20)?0:t*.69):spread;
   main.position.x-=transverse;
   panelMount();
   function panelMount(){
@@ -111,7 +116,12 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   } else {
     const offset=transverse;
     wheel(discSet,p,r,t,offset,mig);
-    rod(slider,p.strut,[0,0,0],[offset*1.84,0,0],fat);
+    if(Math.abs(offset)>.01){
+      rod(slider,p.strut,[0,0,0],[offset*1.84,0,0],fat);
+    } else {
+      rod(slider,p.steel,[-t*.64,0,0],[t*.64,0,0],fat*.68);
+      for(const s of [-1,1])rod(slider,p.strut,[0,.15,0],[s*t*.62,0,0],fat*.44,fat*.38,10);
+    }
   }
   // Folding torque links, shock collars, brake line, drag brace.
   for (const s of [-1,1]) {
@@ -150,32 +160,49 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     return source;
   }
   const panel=group(parent,"hinged door",pivot);
-  const w=nose?(mig?.62:.478):mig?.397:.645;
+  const w=nose?(mig?.62:f5a?.44:.478):mig?.397:f5a?.58:.645;
   const doorSide=nose?1:-side;
   let lamp:T.Group|undefined;
-  let doorLength=nose?(mig?2.594:1.937):1.035;
-  if(nose)panel.position.set(-w*.5,mig?.025:-.577,mig?-2.036:-5.086);
+  let doorLength=nose?(mig?2.594:f5a?1.84:1.937):1.035;
+  if(nose){
+    const nz=mig?-2.036:f5a?-4.44:-5.086;
+    const ny=skinY?skinY(-w*.5,nz):(mig?.025:f5a?-.446:-.582);
+    panel.position.set(-w*.5,ny,nz);
+  }
   if(mig&&!nose){
-    panel.position.set(side*1.966,-.133,.806);
+    const hx=side*1.966,hz=.806;
+    const hy=skinY?skinY(hx,hz):-.065;
+    panel.position.set(hx,hy,hz);
     doorLength=.756;
     for(let j=0;j<2;j++){
-      const leaf=group(parent,j?"inner leaf":"forward leaf",
-        [side*(j?1.218:1.799),-.164,-.583]);
+      const lx=side*(j?1.225:1.785),lz=-.583;
+      const ly=skinY?skinY(lx,lz):-.082;
+      const leaf=group(parent,j?"inner leaf":"forward leaf",[lx,ly,lz]);
       const dir=j?1:-1;
       const length=1.674;
-      box(leaf,p.belly,[side*dir*.144,0,0],[.286,.025,length],.009);
-      box(leaf,p.strut,[side*dir*.144,.02,0],[.25,.018,length-.044],.007);
-      for(const z of [-.66,0,.66]){
-        rod(leaf,p.darkMetal,[0,0,z-.064],[0,0,z+.064],.017);
-        box(leaf,p.steel,[side*dir*.136,.031,z],[.237,.014,.018]);
+      if(skinY){
+        const xA=lx,xB=lx+side*dir*.28;
+        contourPanel(leaf,p.belly,p.strut,[lx,ly,lz],xA,xB,lz-length*.5,lz+length*.5,skinY,.018,8,8);
+      } else {
+        box(leaf,p.belly,[side*dir*.140,0,0],[.278,.020,length],.008);
+        box(leaf,p.strut,[side*dir*.140,.016,0],[.24,.014,length-.044],.006);
       }
+      for(const z of [-.66,0,.66])rod(leaf,p.darkMetal,[0,0,z-.064],[0,0,z+.064],.014);
     }
     lamp=fixture(panel,[-side*.269,.073,-.348]);
   }else if(!nose){
-    panel.position.set(side*(Math.abs(pos[0])+.12),-.355,pos[2]);
-    const inner=group(parent,"inner leaf",[side*.326,-.544,pos[2]]);
-    box(inner,p.belly,[side*.502,0,0],[1.001,.024,1.027],.011);
-    for(let i=-1;i<=1;++i)box(inner,p.strut,[side*.487,.021,i*.33],[.864,.027,.024]);
+    const hx=side*(Math.abs(pos[0])+.06),hz=pos[2];
+    const hy=skinY?skinY(hx,hz):(f5a?-.225:-.295);
+    panel.position.set(hx,hy,hz);
+    const ix=side*(f5a?.29:.30),span=f5a?.60:.40;
+    const iy=skinY?skinY(ix,hz):(f5a?-.398:-.545);
+    const inner=group(parent,"inner leaf",[ix,iy,hz]);
+    if(skinY){
+      contourPanel(inner,p.belly,p.strut,[ix,iy,hz],ix,ix+side*span,hz-.47,hz+.47,skinY,.018,10,6);
+    } else {
+      box(inner,p.belly,[side*span*.5,0,0],[span,.018,.94],.008);
+      for(let i=-1;i<=1;++i)box(inner,p.strut,[side*span*.487,.014,i*.30],[span*.86,.018,.020]);
+    }
   }
   if(nose){
     // Mount to the strut below the fuselage, so it retracts with the leg.
@@ -184,14 +211,20 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     lamp=fixture(main,[.01,y,-.174],mig);
   }
   const door=group(panel,"door plate");
-  box(door,p.belly,[doorSide*w*.51,0,0],[w*.983,.024,doorLength],.011);
-  box(door,p.strut,[doorSide*w*.51,.016,0],[w*.8,.015,doorLength*.907]);
-  for(let i=-1;i<=1;++i) box(door,p.steel,[doorSide*w*.51,.024,i*.28],[w*.72,.026,.023]);
+  if(skinY){
+    const px=panel.position.x,py=panel.position.y,pz=panel.position.z;
+    const xA=px,xB=px+doorSide*w;
+    contourPanel(door,p.belly,p.strut,[px,py,pz],xA,xB,pz-doorLength*.5,pz+doorLength*.5,skinY,.020,10,8);
+  } else {
+    box(door,p.belly,[doorSide*w*.51,0,0],[w*.983,.024,doorLength],.011);
+    box(door,p.strut,[doorSide*w*.51,.016,0],[w*.8,.015,doorLength*.907]);
+    for(let i=-1;i<=1;++i) box(door,p.steel,[doorSide*w*.51,.024,i*.28],[w*.72,.026,.023]);
+  }
   return s=>{
     main.visible=s.gear>.03;
     panel.visible=s.gear>.02;
     const lift=1-smooth((s.gear-.11)/.78);
-    main.rotation.z=nose?0:mig?side*(.305*Math.sin(lift*Math.PI)-.049*lift):-side*lift*(p.id==="F-20"?1.423:1.488);
+    main.rotation.z=nose?0:mig?side*(.305*Math.sin(lift*Math.PI)-.049*lift):-side*lift*(f20?1.56:f5a?1.58:1.60);
     main.rotation.x=nose ? lift*(mig?-1.55:1.84) : lift*(mig?1.45:.06);
     panel.rotation.z=-doorSide*1.46*smooth(s.gear/.104);
     slider.position.y=-l+clamp(s.compression[index],0,l*.54)+(mig&&nose?.36*lift:0);
@@ -210,7 +243,19 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
   const i=side<0?0:1, r=mig?.506:shark?.446:p.id==="F-5A"?.287:.309, depth=mig?.927:shark?.709:p.id==="F-5A"?.618:.644;
   const base=group(parent,"jet pipe",pos);
   const outside=group(base,"variable nozzle");
-  rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.155],r*1.034,r,40,true);
+  if(mig){
+    // The old tapered sleeve intersected the nacelle just ahead of its
+    // trailing edge. Seat the sleeve inside it, with a rolled outer lip.
+    const collar=group(base,"exhaust collar");
+    rod(collar,p.darkMetal,[0,0,-depth*.2],[0,0,.069],r*.946,r*.961,72,true);
+    rod(collar,p.steel,[0,0,.069],[0,0,.085],r*.961,r,72,true);
+    rod(collar,p.darkMetal,[0,0,.085],[0,0,depth*.202],r,r*.988,72,true);
+    for(const z of [.088,.144])ring(collar,p.heat,[0,0,z],r*.993,.0055,72);
+  }else if(p.id==="J-7G"){
+    rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.205],r,r*.985,64,true);
+    ring(base,p.steel,[0,0,.115],r,.007,64);
+    rod(base,p.heat,[0,0,.115],[0,0,.135],r*.985,r*.957,64,true);
+  }else rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.155],r*1.034,r,40,true);
   rod(base,p.cavity,[0,0,-depth*.19],[0,0,depth*.165],r*.89,r*.84,40,true);
   rod(outside,p.cavity,[0,0,depth*.185],[0,0,depth*.969],r*.814,r*.771,40,true);
   outside.userData.extension=depth;
@@ -223,7 +268,7 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
     quad(outside,j%3?p.steel:p.heat,[pt(a,.997,.18),pt(a+d*.956,.997,.18),
       pt(a+d*.88,.923,1),pt(a+d*.07,.923,1)]);
     quad(outside,p.darkMetal,[pt(a,.94,.25),pt(a+d,.94,.25),pt(a+d,.87,1),pt(a,.87,1)]);
-    rod(outside,p.darkMetal,pt(a+d*.46,1.008,.34),pt(a+d*.46,.989,.64),.0065,.005,5);
+    rod(outside,p.darkMetal,pt(a+d*.46,.983,.34),pt(a+d*.46,.955,.64),.0065,.005,8);
     quad(base,p.heat,[pt(a,.03,-.045),pt(a+.3,.74,-.038),pt(a+.35,.745,.033),pt(a+d,.06,-.05)]);
   }
   ring(outside,p.darkMetal,[0,0,depth*.992],r*.9,.014);

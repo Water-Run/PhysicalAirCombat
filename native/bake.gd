@@ -21,8 +21,8 @@ func _initialize() -> void:
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://generated"))
     var names := OS.get_cmdline_user_args()
     if names.is_empty():
-        names = PackedStringArray(["F-20", "F-20.pit", "MiG-29A", "MiG-29A.pit", "F-5A", "F-5E"])
-        for i in range(2,13):names.append("store-"+str(i))
+        names = PackedStringArray(["F-20", "F-20.pit", "MiG-29A", "MiG-29A.pit", "J-7G", "J-7G.pit", "B737-800", "F-5A", "F-5E"])
+        for i in range(2,preload("res://designations.gd").STORES.size()):names.append("store-"+str(i))
     for key in names:
         if not FileAccess.file_exists(folder + "/" + key + ".scene.json"):
             push_error("Missing model " + key)

@@ -3,9 +3,11 @@ extends Control
 ## Collimation uses angular directions through the camera. The combiner
 ## defines the clipping aperture, never the position of the flight-path vector.
 const FONT=preload("res://fonts/IBMPlexMono-Medium.ttf")
+const CJK=preload("res://fonts/NotoSansSC.ttf")
 const MODES_EN:=["NAV","RWS","VSL","BST","HMS","SKR","A/G"]
 const MODES_RU:=["МРШ","ДВБ","ВЕРТ","ОПТ","ШЛМ","ТО","ЗМЛ"]
-const STORES:=["—","GUN","9L","9M","R60","R73","7","27","POD","TRN"]
+const MODES_ZH:=["导航","搜索","竖扫","格斗","头瞄","截获","对地"]
+const STORES:=["—","GUN","9L","9M","R60","R73","7","27","POD","TRN","9B","R3S","PL2","PL5E","PL8"]
 var ink:=Color.WHITE
 var glow:=Color(1.,1.,1.,.141)
 var own:Dictionary
@@ -14,6 +16,7 @@ var center:Vector2
 var velocity:Vector2
 var aperture:Vector2
 var mig:=false
+var chinese:=false
 var fulcrum:=preload("res://mig_display.gd").new()
 var focal:=510.
 var unit:=1.
@@ -53,6 +56,7 @@ func sync(pose:Dictionary,state:Dictionary) -> void:
     time=s.time
     active=s.powered and int(pose.end)==0
     mig=s.id in ["MiG-29A","J-7G","J-10A"]
+    chinese=s.id in ["J-7G","J-10A"]
     var head:float=deg_to_rad(s.heading)
     world=Basis.from_euler(Vector3(deg_to_rad(s.pitch),-head,-deg_to_rad(s.roll)))
     var actual:=Vector3(pose.velocity[0],pose.velocity[1],pose.velocity[2])
@@ -77,9 +81,10 @@ func _ring(p:Vector2,r:float,shaded:=false) -> void:
 
 func _text(value:String,p:Vector2,h:=19.,align:=0) -> void:
     var px:=maxi(11,roundi(h*unit))
-    var w:=FONT.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+    var font:Font=CJK if value.to_utf8_buffer().size()!=value.length() else FONT
+    var w:=font.get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
     var v:=p+Vector2(-w*.5*(align+1),px*.33)
-    draw_string(FONT,v,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ink)
+    draw_string(font,v,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,ink)
 
 func _pitch() -> void:
     # Every ladder point is a direction in the local level frame. This
@@ -190,7 +195,7 @@ func _draw() -> void:
     _tracking()
     _text("M %.2f"%s.mach,Vector2(21.,221.)*unit,16.,-1)
     _text("%.1f G"%s.nz,Vector2(21.,242.)*unit,16.,-1)
-    _text((MODES_RU if mig else MODES_EN)[clampi(int(s.mode)-1,0,6)],Vector2(20.,278.)*unit,21.,-1)
+    _text((MODES_ZH if chinese else MODES_RU if mig else MODES_EN)[clampi(int(s.mode)-1,0,6)],Vector2(20.,278.)*unit,21.,-1)
     _text("%.1f"%(s.range*(.001 if mig else 1./1852.)),Vector2(401.,278.)*unit,18.,1)
     if (s.stalls or s.overload or s.lowFuel) and fmod(time,.791)<.562:
-        _text("STALL" if s.stalls else "G LIMIT" if s.overload else "FUEL",Vector2(210.,231.)*unit,20.)
+        _text(("失速" if s.stalls else "过载" if s.overload else "燃油") if chinese else ("STALL" if s.stalls else "G LIMIT" if s.overload else "FUEL"),Vector2(210.,231.)*unit,20.)

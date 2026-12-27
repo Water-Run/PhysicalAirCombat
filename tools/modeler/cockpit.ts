@@ -32,8 +32,8 @@ class Trim {
   private next=0;
   private readonly slots=new Map<string,number>();
 
-  constructor(readonly mig:boolean){
-    this.shell=color(mig?"#75868b":"#a8adb0",.524,.31);
+  constructor(readonly mig:boolean,readonly chinese=false){
+    this.shell=color(mig?"#75868b":chinese?"#5e767b":"#a8adb0",.524,.31);
     const noise=canvas(512,512);
     const bytes=noise.createImageData(512,512);
     const rand=randomSource(4644);
@@ -273,6 +273,8 @@ function leftConsole(parent:T.Group,p:Trim,side:number,updates:FrameUpdate[]) {
   box(g,p.shell,[0,0,-.054],[.229,.947,.1],.028);
   const labels=p.mig?
     (side<0?["ШАССИ","ЗАПУСК","ДВИГАТЕЛЬ","СВЯЗЬ","КРЫЛО"]:["СВЕТ","СЕТЬ","РАДИО","КАБИНА","НАВИГ"]):
+    p.chinese?
+    (side<0?["襟翼","发动机","油门","燃油","配平"]:["灯光","电源","电台","供氧","惯导"]):
     (side<0?["FLAPS","ENGINE","THROTTLE","FUEL","TRIM"]:["LIGHTS","POWER","RADIO","OXYGEN","INS"]);
   for(let n=0;n<5;n++) {
     const y=.347-n*.17;
@@ -295,7 +297,7 @@ function leftConsole(parent:T.Group,p:Trim,side:number,updates:FrameUpdate[]) {
         const x=k*.0356;
         toggle(g,p,x,y+.015,.002,(n+k)%3===0,n===1 && k===-2);
         if(k%2)knob(g,p,x,y-.044,.002,.0111,n===2);
-        else p.plate(g,(p.mig?["ВКЛ","ОТКЛ","РЕЗ"]:["ON","OFF","AUX"])[1+k/2],
+        else p.plate(g,(p.mig?["ВКЛ","ОТКЛ","РЕЗ"]:p.chinese?["通","断","备"]:["ON","OFF","AUX"])[1+k/2],
           [x,y-.038,.001],.032,.012);
       }
     }
@@ -344,14 +346,14 @@ function controlStick(root:T.Group,p:Trim,updates:FrameUpdate[]) {
 
 function alertStrip(g:T.Group,p:Trim,updates:FrameUpdate[],x:number,y:number,z:number,w:number) {
   const captions:[string,Indicator,string][]=[
-    [p.mig?"ПОЖАР":"FIRE",s=>s.engines.some(e=>e.fire>.05),"#ff371d"],
-    [p.mig?"ГИДР":"HYD",s=>Math.min(...s.pressure)<.37,"#ffac25"],
-    [p.mig?"ГЕН":"GEN",s=>!s.generator,"#ffb83b"],
-    [p.mig?"ТОПЛ":"FUEL",s=>s.lowFuel,"#f69a10"],
-    [p.mig?"ШАССИ":"GEAR",s=>s.controls.gear>.98,"#78ed78"],
-    [p.mig?"ЩИТОК":"FLAP",s=>s.controls.flap>.05,"#8bffac"],
-    [p.mig?"ТОРМ":"BRK",s=>s.parking||s.brake>.23,"#fc9c23"],
-    [p.mig?"УГОЛ":"AOA",s=>s.stalls||s.overload,"#ff4c16"],
+    [p.mig?"ПОЖАР":p.chinese?"火警":"FIRE",s=>s.engines.some(e=>e.fire>.05),"#ff371d"],
+    [p.mig?"ГИДР":p.chinese?"液压":"HYD",s=>Math.min(...s.pressure)<.37,"#ffac25"],
+    [p.mig?"ГЕН":p.chinese?"发电":"GEN",s=>!s.generator,"#ffb83b"],
+    [p.mig?"ТОПЛ":p.chinese?"油量":"FUEL",s=>s.lowFuel,"#f69a10"],
+    [p.mig?"ШАССИ":p.chinese?"起落":"GEAR",s=>s.controls.gear>.98,"#78ed78"],
+    [p.mig?"ЩИТОК":p.chinese?"襟翼":"FLAP",s=>s.controls.flap>.05,"#8bffac"],
+    [p.mig?"ТОРМ":p.chinese?"刹车":"BRK",s=>s.parking||s.brake>.23,"#fc9c23"],
+    [p.mig?"УГОЛ":p.chinese?"迎角":"AOA",s=>s.stalls||s.overload,"#ff4c16"],
   ];
   const c=canvas(512,118);
   const plate=texture(c);plate.generateMipmaps=false;plate.minFilter=T.LinearFilter;
@@ -376,7 +378,7 @@ function alertStrip(g:T.Group,p:Trim,updates:FrameUpdate[],x:number,y:number,z:n
   });
 }
 
-function readout(g:T.Group,p:Trim,updates:FrameUpdate[],x:number,y:number,z:number,mig:boolean) {
+function readout(g:T.Group,p:Trim,updates:FrameUpdate[],x:number,y:number,z:number,mig:boolean,chinese=false) {
   const c=canvas(288,256),map=texture(c);
   map.generateMipmaps=false;map.minFilter=T.LinearFilter;
   const w=mig?.117:.101,h=w*.89;
@@ -393,7 +395,9 @@ function readout(g:T.Group,p:Trim,updates:FrameUpdate[],x:number,y:number,z:numb
       const a=s.engines[0], b=s.engines[1];
       const values=mig?[
         ["ОБ",a.n2,b.n2],["Т °",a.egt,b.egt],["ГД",s.pressure[0]*210,s.pressure[1]*210],
-        ["КГ",s.fuel,-1],["В",s.volts,-1]] as const : [
+        ["КГ",s.fuel,-1],["В",s.volts,-1]] as const : chinese?[
+        ["转速",a.n2,-1],["排温",a.egt,-1],["耗油",a.flow,-1],["滑油",a.oil,-1],
+        ["油量",s.fuel,-1]] as const : [
         ["RPM",a.n2,-1],["EGT",a.egt,-1],["FF",a.flow*2.205,-1],["OIL",a.oil,-1],
         ["FUEL",s.fuel*2.20462,-1]] as const;
       values.forEach(([label,n,n2],i)=>{
@@ -402,7 +406,7 @@ function readout(g:T.Group,p:Trim,updates:FrameUpdate[],x:number,y:number,z:numb
         text(c,label,8,row+2,22,"#d6dfd5","left");
         text(c,Math.round(n).toString(),n2<0?267:167,row+2,28,"#f68f44","right");
         if(n2>=0)text(c,Math.round(n2).toString(),275,row+2,28,"#f68f44","right");
-        c.fillStyle="#96d783";c.fillRect(4,row+24,275*clamp(n/[100,900,mig?210:8500,mig?3400:80,mig?28:4530][i]),5);
+        c.fillStyle="#96d783";c.fillRect(4,row+24,275*clamp(n/[100,900,mig?210:chinese?4500:8500,mig?3400:chinese?80:80,mig?28:chinese?2100:4530][i]),5);
       });
     }
     map.needsUpdate=true;
@@ -412,7 +416,7 @@ function readout(g:T.Group,p:Trim,updates:FrameUpdate[],x:number,y:number,z:numb
 function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
   const panel=group(root,"instrument cluster",[0,-.394,-.667]);
   panel.rotation.x=-.144;
-  const d=new Instruments3D(panel,p.mig);
+  const d=new Instruments3D(panel,p.mig,p.chinese);
   const shape=new T.Shape();
   shape.moveTo(-.421,-.235);shape.lineTo(-.421,.041);
   shape.quadraticCurveTo(-.412,.123,-.345,.147);
@@ -429,7 +433,7 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
   // used by the instruments so a moved bezel carries its own contact shadow.
   const coating=canvas(1536,1024);
   const sx=1536/.912, sy=1024/.61;
-  const col=p.mig?"#748288":"#8e969b";
+  const col=p.mig?"#748288":p.chinese?"#536d73":"#8e969b";
   coating.fillStyle=col;coating.fillRect(0,0,1536,1024);
   const random=randomSource(219);
   coating.save();
@@ -452,9 +456,10 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
     seam(sign*.407,-.149,sign*.094,-.149);
     seam(sign*.084,-.189,sign*.084,-.318);
     seam(sign*.409,-.1,sign*.334,-.1);
-    if(!p.mig) recess(sign*.184,.085,.173,.172);
+    if(!p.mig && !p.chinese) recess(sign*.184,.085,.173,.172);
   }
   if(p.mig)recess(.216,.122,.153,.154);
+  if(p.chinese)recess(.178,.090,.168,.168);
   const shadow=coating.createLinearGradient(0,.24,0,-.24);
   shadow.addColorStop(0,"#020511e0");shadow.addColorStop(.36,"#050d1c31");
   shadow.addColorStop(.62,"#050d1c06");shadow.addColorStop(1,"#02040e8e");
@@ -477,7 +482,65 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
     recess(x,y,r*2.29,r*2.29);
     d.dial(name,x,y,r,z);
   };
-  if(!p.mig) {
+  if(p.chinese) {
+    // Authentic Chengdu J-7G cockpit: wide-angle central HUD UFC, single
+    // prominent right KLJ-6E radar/tactical MFD, left/center metric round
+    // standby flight instruments, WP-13F single-engine dials + digital readout,
+    // RWR azimuth ring, and Chinese caution/warning matrix.
+    display(panel,p,d,.178,.090,.132);
+    // Anti-glare hood shrouding the right KLJ-6E MFD.
+    for(const side of signs)box(panel,p.black,[.178+side*.080,.090,.056],[.006,.158,.052],.002);
+    box(panel,p.black,[.178,.172,.056],[.166,.007,.052],.002);
+    // Central Up-Front Controller (UFC) keypad & HUD mode block.
+    moduleBox(panel,p,0,.145,.046,.168,.116,p.black);
+    const ufcCols=["1","2","3","4","5","6","7","8","9","清","0","确"];
+    for(let j=0;j<4;++j)for(let i=0;i<3;++i){
+      const ux=-.048+i*.024, uy=.176-j*.021;
+      box(panel,p.knob,[ux,uy,.052],[.019,.016,.010],.002);
+      p.plate(panel,ufcCols[j*3+i],[ux,uy,.058],.014,.012);
+    }
+    for(let j=0;j<4;++j){
+      const uy=.176-j*.021;
+      box(panel,p.panel,[.042,uy,.050],[.062,.017,.010],.002);
+      p.plate(panel,["导航","空空","格斗","返航"][j],[.042,uy,.056],.056,.013,"#a8f49d","#121a18");
+    }
+    knob(panel,p,-.052,.099,.048,.009,true);
+    knob(panel,p,.052,.099,.048,.009);
+    p.plate(panel,"平显亮度 • 模式",[0,.099,.051],.078,.012);
+    // Left upper weapon/radar master control subpanel (PL-5E / PL-8 / 30mm).
+    moduleBox(panel,p,-.246,.116,.014,.186,.092,p.panel);
+    p.plate(panel,"武器主控 • 导弹 • 航炮",[-.246,.146,.018],.164,.014);
+    for(let j=0;j<4;++j)toggle(panel,p,-.312+.038*j,.110,.019,j%2===0,j===0);
+    knob(panel,p,-.180,.104,.019,.012,true);
+    // Primary center flight stack (metric ADI + HSI).
+    dial("adi",0,.008,.048);
+    dial("hsi",0,-.110,.045);
+    // Left metric round flight instrument matrix (km/h, m, m/s, Mach, AoA, G).
+    dial("ias",-.126,.012,.038);
+    dial("alt",-.226,.012,.038);
+    dial("vsi",-.126,-.088,.035);
+    dial("mach",-.226,-.088,.034);
+    dial("aoa",-.318,.024,.032);
+    dial("g",-.318,-.062,.028);
+    dial("radalt",-.126,-.168,.027);
+    // Right WP-13F single-engine cluster + digital fuel/oil + Chinese warnings + RWR.
+    dial("rpm0",.120,-.046,.035);
+    dial("egt0",.206,-.046,.035);
+    dial("hyd0",.344,.044,.028);
+    dial("volts",.344,.114,.022);
+    readout(panel,p,updates,.224,-.132,.011,false,true);
+    alertStrip(panel,p,updates,.338,-.060,.014,.114);
+    // RWR (雷达告警) circular azimuth display on lower-right corner.
+    moduleBox(panel,p,.344,-.146,.010,.082,.078,p.black);
+    for(let j=0;j<12;++j){
+      const a=2*Math.PI*j/12;
+      box(panel,p.knob,[.344+Math.sin(a)*.028,-.146+Math.cos(a)*.026,.014],[.007,.004,.004]).rotation.z=-a;
+    }
+    p.plate(panel,"告警",[.344,-.146,.016],.036,.014,"#78ed78","#101815");
+    // Emergency pull handle (left lower).
+    box(panel,p.yellow,[-.240,-.148,.036],[.052,.042,.024],.005);
+    p.plate(panel,"应急放轮",[-.240,-.148,.049],.046,.013,"#101415","#f2b323");
+  } else if(!p.mig) {
     display(panel,p,d,-.184,.085,.128,true);
     display(panel,p,d,.184,.085,.128);
     keypad(panel,p,0,.143,.083);
@@ -493,7 +556,7 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
     dial("hyd0",.353,-.043,.027);
     dial("volts",.344,.033,.022);
     dial("oil0",.334,.1,.02);
-    readout(panel,p,updates,.243,-.077,.011,false);
+    readout(panel,p,updates,.243,-.077,.011,false,p.chinese);
     alertStrip(panel,p,updates,.344,-.136,.014,.104);
     for(const side of signs) {
       if(side>0) continue;
@@ -502,7 +565,7 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
         [side*.309+(i-1)*.017,-.128,.018],.0054);
     }
     box(panel,p.yellow,[-.123,-.146,.04],[.048,.046,.025],.005);
-    p.plate(panel,"PULL",[-.123,-.146,.053],.04,.013,"#101415","#f2b323");
+    p.plate(panel,p.chinese?"拉出":"PULL",[-.123,-.146,.053],.04,.013,"#101415","#f2b323");
   } else {
     // Early 9.12 instrument scan. The upper right repeater and the
     // sight-control panel sit above the row of mechanical instruments.
@@ -589,7 +652,7 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
     const x=side*.248;
     if(!p.mig || side<0){
       moduleBox(panel,p,x,p.mig?-.198:-.193,.012,p.mig?.179:.238,p.mig?.057:.073);
-      p.plate(panel,p.mig?"УПРАВЛЕНИЕ":side<0?"CAUTION   •   RESET":"DISPLAY   CONTROL",
+      p.plate(panel,p.mig?"УПРАВЛЕНИЕ":p.chinese?(side<0?"告警 • 复位":"显控面板"):side<0?"CAUTION   •   RESET":"DISPLAY   CONTROL",
               [x,-.169,.013],.126,.014);
       for(let j=-2;j<=2;j++){
         if(j===0)knob(panel,p,x,-.196,.016,.016,true);
@@ -617,7 +680,7 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
   moduleBox(panel,p,0,-.222,.008,.125,.081,p.black);
   for(const sign of signs){
     toggle(panel,p,sign*.036,-.233,.01,sign>0);
-    p.plate(panel,p.mig?(sign<0?"ПИТ":"ОСВ"):(sign<0?"PWR":"BRT"),[sign*.036,-.204,.009],.041,.014);
+    p.plate(panel,p.mig?(sign<0?"ПИТ":"ОСВ"):p.chinese?(sign<0?"电源":"亮度"):(sign<0?"PWR":"BRT"),[sign*.036,-.204,.009],.041,.014);
   }
   knob(panel,p,0,-.226,.012,.014);
   // Vertical rows of retaining screws and injector pin covers.
@@ -641,8 +704,8 @@ export class Cockpit {
   private readonly trim:Trim;
 
   constructor(readonly id:PlayerId){
-    const mig=id==="MiG-29A";
-    const p=this.trim=new Trim(mig);
+    const mig=id==="MiG-29A",chinese=id==="J-7G";
+    const p=this.trim=new Trim(mig,chinese);
     const root=this.root;
     root.name=id+" / flight deck";
     windshield(root,p);

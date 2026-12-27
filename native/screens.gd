@@ -3,12 +3,16 @@ extends Control
 ## Physical instrument textures. Upper left and right are ADI and HSI.
 ## Lower cells contain radar, moving map, engine readouts and annunciators.
 const TYPE = preload("res://fonts/IBMPlexMono-Medium.ttf")
+const CJK = preload("res://fonts/NotoSansSC.ttf")
 const PAPER := Color("f1ede0")
 const WARM := Color("ffbf66")
 const GREEN := Color("88fba5")
 const FAINT := Color("427854")
 const MODES := ["NAV","A/A","V/S","BST","HMS","SKR","A/G"]
+const MODES_ZH := ["导航","搜索","竖扫","格斗","头瞄","截获","对地"]
 var russian:=false
+var chinese:=false
+var metric:=false
 var fulcrum:=preload("res://mig_display.gd").new()
 var s:Dictionary={}
 var p:Dictionary={}
@@ -23,8 +27,9 @@ func ring(o:Vector2,r:float,col:Color,w:=3.,a:=0.,b:=TAU) -> void:
     draw_arc(o,r,a,b,96,col,w,true)
 
 func txt(t:String,q:Vector2,size_px:int,col:=PAPER,align:=0) -> void:
-    var width:=TYPE.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px).x
-    draw_string(TYPE,q+Vector2(-width*(align+1)*.5,size_px*.35),t,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px,col)
+    var font:Font=CJK if (chinese and t.to_utf8_buffer().size()!=t.length()) else TYPE
+    var width:=font.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px).x
+    draw_string(font,q+Vector2(-width*(align+1)*.5,size_px*.35),t,HORIZONTAL_ALIGNMENT_LEFT,-1,size_px,col)
 
 func needle(a:float,d:float) -> Vector2:
     return Vector2(sin(a),-cos(a))*d
@@ -140,7 +145,7 @@ func _radar() -> void:
         if j%2==0:
             txt(str(int(range_m*(8-j)/8000.)),Vector2(28,y),22,green)
             txt(str(int(spread*(j-4)/4.)),Vector2(x,477),23,green)
-    txt(MODES[clampi(int(s.mode)-1,0,6)],Vector2(53,26),27,green,-1)
+    txt((MODES_ZH if chinese else MODES)[clampi(int(s.mode)-1,0,6)],Vector2(53,26),27,green,-1)
     txt("%d KM"%int(range_m/1000.),Vector2(466,26),26,green,1)
     if s.radar:
         var scan:float=clampf(s.scanAngle/spread,-1.,1.)*.5+.5
@@ -188,9 +193,9 @@ func _map() -> void:
     line(Vector2(-24,0),Vector2(24,0),PAPER,4.)
     line(Vector2(0,27),Vector2(0,-29),PAPER,4.)
     line(Vector2(-13,19),Vector2(13,19),PAPER,4.)
-    txt("NAV",Vector2(-232,-224),27,GREEN,-1)
-    txt("%4.1f NM"%(s.range/1852.),Vector2(235,-224),25,GREEN,1)
-    txt("FUEL %04d"%int(s.fuel*2.20462),Vector2(-236,224),24,GREEN,-1)
+    txt("导航" if chinese else "NAV",Vector2(-232,-224),27,GREEN,-1)
+    txt("%4.1f KM"%(s.range/1000.) if metric else "%4.1f NM"%(s.range/1852.),Vector2(235,-224),25,GREEN,1)
+    txt(("油量 %04d" if chinese else "FUEL %04d")%int(s.fuel if metric else s.fuel*2.20462),Vector2(-236,224),24,GREEN,-1)
     txt("N2 %02d"%int(s.engines[0].n2),Vector2(229,224),24,GREEN,1)
 
 func _engine() -> void:
@@ -199,10 +204,11 @@ func _engine() -> void:
         return
     var a:Dictionary=s.engines[0]
     var b:Dictionary=s.engines[-1]
-    var labels:=["ОБ","Т °","ГД","КГ","В"] if russian else ["RPM","EGT","FF","OIL","FUEL"]
+    var labels:=["ОБ","Т °","ГД","КГ","В"] if russian else ["转速","排温","耗油","滑油","油量"] if chinese else ["RPM","EGT","FF","OIL","FUEL"]
     var readings:Array=[a.n2,a.egt,s.pressure[0]*210.,s.fuel,s.volts] if russian else [
+        a.n2,a.egt,a.flow,a.oil,s.fuel] if metric else [
         a.n2,a.egt,a.flow*2.20462,a.oil,s.fuel*2.20462]
-    var maxima: Array=[100.,920.,210.,3400.,29.] if russian else [100.,990.,9200.,82.,4520.]
+    var maxima: Array=[100.,920.,210.,3400.,29.] if russian else [100.,990.,4500.,82.,2100.] if metric else [100.,990.,9200.,82.,4520.]
     var right: Array=[b.n2,b.egt,s.pressure[1]*210.]
     for k in 5:
         var y:=52.+101.*k
@@ -217,6 +223,7 @@ func _engine() -> void:
 func _annunciators() -> void:
     draw_set_transform(Vector2(512,1024),0.)
     var labels:=["ПОЖАР","ГИДР","ГЕН","ТОПЛ","ШАССИ","ЩИТОК","ТОРМ","УГОЛ"] if russian else [
+        "火警","液压","发电","油量","起落","襟翼","刹车","迎角"] if chinese else [
         "FIRE","HYD","GEN","FUEL","GEAR","FLAP","BRK","AOA"]
     var fire:=false
     for engine in s.engines:

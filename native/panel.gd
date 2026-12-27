@@ -16,6 +16,7 @@ var luminous:MeshInstance3D
 var photometry:ShaderMaterial
 var brilliance:=1.
 var mig:=false
+var metric:=false
 var sheet:SubViewport
 var instrument:Control
 var asset:Node3D
@@ -32,6 +33,7 @@ var displays:Array[ShaderMaterial]=[]
 
 func open(model:String) -> void:
     mig=model=="MiG-29A"
+    metric=model in ["MiG-29A","J-7G"]
     sheet=SubViewport.new()
     sheet.size=Vector2i(1024,1536)
     sheet.disable_3d=true
@@ -40,6 +42,8 @@ func open(model:String) -> void:
     add_child(sheet)
     instrument=SCREENS.new()
     instrument.russian=mig
+    instrument.chinese=model=="J-7G"
+    instrument.metric=model in ["MiG-29A","J-7G"]
     instrument.size=Vector2(sheet.size)
     sheet.add_child(instrument)
     var pack:PackedScene=load("res://generated/"+model+".pit.scn")
@@ -145,15 +149,15 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
     if not d.mech and not s.powered:
         return d.lo
     match key:
-        "ias": return s.cas*(.036 if mig else .0194384)
-        "alt": return 5.+s.altitude*(.01 if mig else .0328084)*(.1 if minor else 1.)
-        "vsi": return s.climb*(.1 if mig else .19685)
+        "ias": return s.cas*(.036 if metric else .0194384)
+        "alt": return 5.+s.altitude*(.01 if metric else .0328084)*(.1 if minor else 1.)
+        "vsi": return s.climb*(.1 if metric else .19685)
         "aoa": return s.alpha
         "g": return s.nz
-        "fuel": return s.fuel*(.01 if mig else .022046)
+        "fuel": return s.fuel*(.01 if metric else .022046)
         "flaps": return pose_.surfaces[4]*(25. if mig else 40.)
         "volts": return s.volts
-        "radalt": return s.agl*(.01 if mig else .00328084)
+        "radalt": return s.agl*(.01 if metric else .00328084)
         "mach": return s.mach*10.
         "clock": return 30.+s.time/(1. if minor else 60.)
     var index:=mini(1 if key.ends_with("1") else 0,s.engines.size()-1)
@@ -161,8 +165,8 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
     if key.begins_with("rpm"):return engine.n2
     if key.begins_with("egt"):return engine.egt*.01
     if key.begins_with("oil"):return engine.oil
-    if key.begins_with("hyd"):return s.pressure[index]*(210. if mig else 30.)
-    if key.begins_with("flow"):return engine.flow*(.001 if mig else .0022046)
+    if key.begins_with("hyd"):return s.pressure[index]*(210. if metric else 30.)
+    if key.begins_with("flow"):return engine.flow*(.001 if metric else .0022046)
     return d.lo
 
 func pose(s:Dictionary,p:Dictionary) -> void:

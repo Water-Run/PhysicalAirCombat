@@ -1,0 +1,13 @@
+NASA Scientific Visualization Studio — CGI Moon Kit (#4720)
+https://svs.gsfc.nasa.gov/4720/
+Public Domain (NASA Media Usage Guidelines; Credit: NASA's Scientific Visualization Studio / Ernie Wright).
+
+Derived from:
+- Lunar Reconnaissance Orbiter Camera (LROC) Wide Angle Camera (WAC) global color mosaic (lroc_color_poles_2k.tif)
+- Lunar Orbiter Laser Altimeter (LOLA) global elevation grid (ldem_16_uint.tif)
+
+Processed offline by tools/moon_texture.py into:
+- moon_albedo.webp (2048x1024 equirectangular lunar regolith albedo)
+- moon_normal.webp (2048x1024 equirectangular tangent-space crater/relief normal map)
+
+No endorsement by NASA is implied.

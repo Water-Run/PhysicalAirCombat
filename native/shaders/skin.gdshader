@@ -26,6 +26,7 @@ uniform int member=-1;
 uniform int inspection=0;
 uniform bool interior=false;
 uniform bool structure_active=false;
+uniform bool detached_piece=false;
 uniform bool rigid_link=false;
 uniform bool under_skin=false;
 varying float local_damage;
@@ -76,7 +77,7 @@ vec3 lattice(vec3 p,int id) {
 
 vec3 airframe(vec3 p,int id){
     vec3 local=lattice(p,id);
-    if(id>2)return local;
+    if(id>2 || detached_piece)return local;
     // Identical overlap field at the seams of the three fuselage meshes.
     // A disconnected end never pulls the remaining centre section.
     vec4 keel=texelFetch(skeleton,ivec2(0,0),0);
@@ -247,13 +248,26 @@ float tear_noise(vec3 q) {
 void fragment(){
     if(cabin_cut.w>.5 && abs(location.x-cabin_cut.x)<.69 && abs(location.z-cabin_cut.z)<2.03)discard;
     float rupture=.0;
+    if(detached_piece){
+        vec4 h=texelFetch(skeleton,ivec2(1,63),0);
+        if(h.w>.5){
+            vec4 origin=texelFetch(skeleton,ivec2(0,63),0);
+            vec3 f=clamp(.5+.5*(location-origin.xyz)/max(h.xyz,vec3(.001)),vec3(0.),vec3(.99999));
+            vec3 cell=origin.w<.5?f:(origin.w<1.5?f.yzx:f.zxy);
+            ivec3 coord=ivec3(cell*vec3(12.,4.,4.));
+            vec4 bits=texelFetch(skeleton,ivec2(2+coord.x,63),0);
+            int damage=(int(bits[coord.y])>>(coord.z*4))&15;
+            if(damage==15)discard;
+            rupture=float(damage)/15.;
+        }
+    }
     if(structure_active && rib_count>1 && abs(location.x)>=spar.x && grid.y>=-.002 && grid.y<=1.002){
         int side=location.x<0.?0:1;
         ivec2 cell=ivec2(clamp(int(grid.x*5.),0,49),36+12*side+clamp(int(grid.y*12.),0,11));
-        rupture=texelFetch(skeleton,cell,0).a;
+        rupture=max(rupture,texelFetch(skeleton,cell,0).a);
         if(rupture>.999)discard;
     }
-    if(structure_active && member>=0 && rib_count==0){
+    if(structure_active && member>=0 && rib_count==0 && !detached_piece){
         vec4 origin=texelFetch(skeleton,ivec2(0,member),0);
         vec3 h=texelFetch(skeleton,ivec2(1,member),0).xyz;
         vec3 f=clamp(.5+.5*(location-origin.xyz)/max(h,vec3(.001)),vec3(0.),vec3(.99999));

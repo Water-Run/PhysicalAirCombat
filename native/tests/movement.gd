@@ -29,10 +29,10 @@ func check(ok:bool,what:String)->void:
     if not failed:push_error(model+" "+what)
     failed=true
 
-func sample(packet:Dictionary)->void:
+func sample(packet:Dictionary,phase:="travel")->void:
     var rig:RIG=stage.rig
     rig.load_field(sim.skin_field(0))
-    rig.pose(packet.own,packet.tick/120.,packet.state)
+    rig.pose(packet.own,packet.tick/float(packet.get("hz",120)),packet.state)
     frames+=1
     var transforms:Dictionary={}
     for action in rig.actuators:
@@ -57,7 +57,8 @@ func sample(packet:Dictionary)->void:
         if action.label=="runway lens" and n.visible:
             check(packet.own.gear>.99,"exposed lamp before downlock")
 
-    motion.store_line(JSON.stringify({"matrices":transforms,"gear":packet.own.gear,"nz":packet.state.nz,"frame":frames}))
+    motion.store_line(JSON.stringify({"matrices":transforms,"gear":packet.own.gear,"nz":packet.state.nz,"frame":frames,
+        "legs":packet.own.legs,"phase":phase,"canopy":packet.own.canopy,"motors":packet.own.motors}))
 
 func shot(tag:String,eye:Vector3,aim:Vector3)->void:
     stage.camera.set_perspective(35.,.016,170.)
@@ -65,6 +66,48 @@ func shot(tag:String,eye:Vector3,aim:Vector3)->void:
     stage.repaint()
     for i in 3:await RenderingServer.frame_post_draw
     check(stage.get_texture().get_image().save_png(folder+model+"-"+tag+".png")==OK,"save "+tag)
+
+func _camera_scale()->float:
+    var ex:Array=stage.rig.asset.get_meta("extent",[])
+    if ex.size()!=2:return 14.
+    var lo:=Vector3(ex[0][0],ex[0][1],ex[0][2])
+    var hi:=Vector3(ex[1][0],ex[1][1],ex[1][2])
+    return maxf(8.,(hi-lo).length())
+
+func _capture_orbit(prefix:String,dist:float,aim:=Vector3.ZERO)->void:
+    await shot(prefix+"-sideR",aim+Vector3(dist*.95,dist*.05,0.),aim)
+    await shot(prefix+"-sideL",aim+Vector3(-dist*.95,dist*.05,0.),aim)
+    await shot(prefix+"-front",aim+Vector3(.01,dist*.03,-dist*.98),aim)
+    await shot(prefix+"-rear",aim+Vector3(.01,dist*.03,dist*.98),aim)
+    await shot(prefix+"-front34",aim+Vector3(dist*.62,dist*.28,-dist*.68),aim)
+    await shot(prefix+"-rear34",aim+Vector3(dist*.62,dist*.28,dist*.68),aim)
+    await shot(prefix+"-belly",aim+Vector3(dist*.42,-dist*.62,dist*.48),aim)
+    await shot(prefix+"-top",aim+Vector3(.01,dist*.98,dist*.08),aim)
+
+func _details(prefix:String)->void:
+    if model=="J-7G":
+        await shot(prefix+"-socket",Vector3(.01,.12,7.33),Vector3(0.,.087,5.32))
+    if model=="B737-800":
+        await shot(prefix+"-nose",Vector3(-10.,.22,-15.32),Vector3(0.,.22,-15.32))
+        await shot(prefix+"-flight-deck",Vector3(-3.3,1.25,-18.7),Vector3(0.,.71,-15.39))
+        await shot(prefix+"-passengers",Vector3(-4.,.96,-8.),Vector3(-1.76,.81,-8.))
+        await shot(prefix+"-wells",Vector3(.01,-6.5,2.41),Vector3(0.,-1.35,1.87))
+    if model=="F-5A":
+        for sign_ in [-1.,1.]:
+            await shot(prefix+"-duct"+str(int(sign_)),Vector3(sign_*.683,-.052,-3.04),Vector3(sign_*.666,-.052,-1.42))
+    var aim:Vector3=stage.rig.asset.get_meta("eye",Vector3.ZERO)
+    if aim.y>0.:
+        aim+=Vector3(0.,-.07,.38)
+        await shot(prefix+"-canopy",aim+Vector3(-2.45,.05,0.),aim)
+        await shot(prefix+"-sill",aim+Vector3(1.94,.4,1.25),aim)
+    var hinges:=[]
+    for action in stage.rig.actuators:
+        if action.label=="stabilator":hinges.append(action.node.global_position)
+    if hinges.size()>=2:
+        var pivot:Vector3=(hinges[0]+hinges[1])*.5
+        var span:=maxf(_camera_scale()*.24,3.)
+        await shot(prefix+"-tail-deck",pivot+Vector3(.01,span*.82,span*.66),pivot)
+        await shot(prefix+"-tail-below",pivot+Vector3(.2,-span*.55,span*.75),pivot)
 
 func run()->void:
     stage.choose_backdrop(2)
@@ -78,43 +121,80 @@ func run()->void:
         frames=0
         motion=FileAccess.open(folder+model+".jsonl",FileAccess.WRITE)
         if not stage.inspect(sim,{"loadout":0},model,0,profiles[model],"plan"):quit(3);return
-        var tail:=Vector3(0.,1.,4.6)
-        var face:=Vector3(.8,-.18,-2.25)
+        var scale_m:=_camera_scale()
+        var dist:=scale_m*1.38
+        var tail:=Vector3(0.,scale_m*.06,scale_m*.27)
+        var face:=Vector3(scale_m*.05,-scale_m*.01,-scale_m*.13)
         var yaw:=0.
         var range_:=Vector2(1.,1.)
-        for k in 109:
+        var min_gear:=1.
+        var max_gear:=0.
+        # Full cycle scaled by aircraft gear_time_s so even MiG-29A (9.5s retract)
+        # reaches true gear=1.0 AND true gear=0.0 clean cruise.
+        var down_steps:=maxi(84,int(ceil(float(profiles[model].get("gear_time_s",6.))*10.5)))
+        if model=="MiG-29A":down_steps=115
+        var up_steps:=down_steps+15
+        var total:=down_steps+up_steps
+        var mid_down:=down_steps/2
+        var mid_up:=down_steps+up_steps/2
+        for k in total:
             var commands:=[]
             if k==0:commands=[["gear",1.],["flaps",1.],["canopy",1.],["landing_lights",1.],["airbrake",1.]]
-            if k==54:commands=[["gear",0.],["flaps",0.],["canopy",0.],["airbrake",0.]]
-            var axes:={"yaw":1. if k<54 else -1.,"pitch":cos(k*.065),"roll":sin(k*.071)}
+            if k==down_steps:commands=[["gear",0.],["flaps",0.],["canopy",0.],["airbrake",0.]]
+            var axes:={"yaw":1. if k<down_steps else -1.,"pitch":cos(k*.065),"roll":sin(k*.071)}
             var t:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"stand","axes":axes,"buttons":commands,"steps":14})))
             check(t.get("ok",false),"stand rejected")
-            for motor in t.own.motors:motor[1]=k/108.
+            for motor in t.own.motors:motor[1]=float(k)/float(maxi(1,total-1))
             sample(t)
+            var g:=float(t.own.gear)
+            min_gear=minf(min_gear,g)
+            max_gear=maxf(max_gear,g)
             yaw=maxf(yaw,absf(t.own.servos[0][4]))
-            if k in [0,10,18,27,48,69,88,108]:
-                await shot("gear-%03d"%k,Vector3(5.8,-6.2,-5.7),Vector3(0.,-.51,-1.5))
-            if k in [0,43,103]:
-                await shot("fin-%03d"%k,tail+Vector3(6.,.8,4.2),tail)
-                await shot("exhaust-%03d"%k,Vector3(0.,.23,10.5),Vector3(0.,-.15,4.7))
-            if k in [0,36,108]:await shot("inlet-%03d"%k,face+Vector3(2.36,-.55,-4.95),face)
+            if k in [0,10,mid_down,down_steps-1,mid_up,total-1]:
+                await shot("gear-%03d"%k,Vector3(dist*.34,-dist*.35,-dist*.33),Vector3(0.,-scale_m*.03,-scale_m*.08))
+            if k==down_steps-1:
+                await _capture_orbit("land",dist)
+                await _details("land")
+            if k in [0,mid_down,total-1]:
+                await shot("fin-%03d"%k,tail+Vector3(dist*.35,dist*.05,dist*.24),tail)
+                await shot("exhaust-%03d"%k,Vector3(0.,scale_m*.015,dist*.61),Vector3(0.,-scale_m*.01,scale_m*.27))
+            if k in [0,mid_down,total-1]:
+                await shot("inlet-%03d"%k,face+Vector3(dist*.14,-scale_m*.03,-dist*.29),face)
+        # Guarantee one explicit clean-cruise retracted pose with zero flap/brake/canopy.
+        for _i in 24:
+            var clean:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"stand","axes":{"yaw":0.,"pitch":0.,"roll":0.},"buttons":[["gear",0.],["flaps",0.],["canopy",0.],["airbrake",0.]],"steps":14})))
+            if clean.get("ok",false):
+                sample(clean,"clean")
+                min_gear=minf(min_gear,float(clean.own.gear))
+                if float(clean.own.gear)<=.0005 and float(clean.own.surfaces[4])<=.001 and float(clean.own.surfaces[5])<=.001:break
+        await _capture_orbit("clean",dist)
+        await _details("clean")
+        stage.rig.inspect(5)
+        await shot("cutaway-sideR",Vector3(dist*.82,dist*.18,-dist*.20),Vector3.ZERO)
+        stage.rig.inspect(0)
+        check(min_gear<.01,"did not reach full gear retraction: "+str(min_gear))
+        check(max_gear>.99,"did not reach full gear extension: "+str(max_gear))
         check(yaw>.045,"pedal test did not move the rudder")
-        for label in ["rudder","stabilator","gear swing","wheel","flap","aileron","variable nozzle"]:
+        var req_labels:=["rudder","stabilator","gear swing","wheel","flap","aileron"]
+        if profiles[model].get("role","")!="liner":req_labels.append("variable nozzle")
+        for label in req_labels:
             check(kinds.has(label),"actuator missing "+label)
         for sign_ in [-1.,1.]:
             var f:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"start","config":{"aircraft":model,"scenario":0,"weather":0,"assist":false,"assistLevel":0}})))
             if not f.get("ok",false):
-                check(model=="F-5A","cannot fly test case")
+                # Liners are AI-only airframes, so the sim refuses a player start by design.
+                check(model in ["F-5A","B737-800"] or String(f.get("error",""))=="AI-only seat","cannot fly test case")
                 break
             for k in 20:
                 f=JSON.parse_string(sim.exchange(JSON.stringify({"op":"frame","steps":10,"axes":{"pitch":sign_*.85,"roll":.21,"yaw":.46,"throttle":.88}})))
-                sample(f)
+                sample(f,"flight")
                 range_.x=minf(range_.x,f.state.nz)
                 range_.y=maxf(range_.y,f.state.nz)
                 if k in [6,14]:
-                    await shot(("pull" if sign_>0. else "push")+str(k),Vector3(8.,-4.,11.),Vector3.ZERO)
+                    await shot(("pull" if sign_>0. else "push")+str(k),Vector3(dist*.46,-dist*.23,dist*.63),Vector3.ZERO)
+                if k==14:await _details("pull" if sign_>0. else "push")
         motion.close()
-        print(model," poses ",frames," joints ",kinds.keys()," rudder ",yaw," g ",range_," bearing slip m ",max_slip)
+        print(model," poses ",frames," gear[",min_gear,",",max_gear,"] joints ",kinds.keys()," rudder ",yaw," g ",range_," bearing slip m ",max_slip)
     stage.free()
     sim.close()
     await process_frame

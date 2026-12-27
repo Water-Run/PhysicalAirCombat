@@ -3,8 +3,12 @@ shader_type sky;
 
 uniform vec3 sun_dir = vec3(.68,.55,.476);
 uniform vec3 moon_dir=vec3(0.,-1.,0.);
+uniform vec3 moon_north=vec3(0.,1.,0.);
 uniform float moon_radius=.0045;
 uniform float moonlight=0.;
+uniform bool has_moon_maps=false;
+uniform sampler2D moon_albedo : source_color, filter_linear_mipmap, repeat_enable;
+uniform sampler2D moon_normal : hint_normal, filter_linear_mipmap, repeat_enable;
 uniform vec3 sun_color = vec3(1.,.9,.78);
 uniform vec3 zenith=vec3(.083,.242,.51);
 uniform vec3 horizon=vec3(.523,.674,.79);
@@ -36,7 +40,15 @@ void sky(){
     color+=sun_color*(mie+.14*pow(max(mu,0.),4.))*daylight;
     color+=vec3(.6,.179,.046)*exp(-abs(y)*9.3)*dusk*pow(max(0.,.54+.46*mu),3.);
     if(y>.008){
-        color+=vec3(.73,.81,1.)*stars(ray)*smoothstep(0.,.29,y)*pow(1.-daylight,4.);
+        float star_mask=1.;
+        if(!AT_CUBEMAP_PASS){
+            float mc=dot(ray,moon_dir);
+            if(mc>.998){
+                vec3 mt=(ray-moon_dir*mc)/moon_radius;
+                star_mask=smoothstep(.96,1.04,length(mt));
+            }
+        }
+        color+=vec3(.73,.81,1.)*stars(ray)*smoothstep(0.,.29,y)*pow(1.-daylight,4.)*star_mask;
     } else {
         float down=smoothstep(.007,-.431,y);
         color=mix(color,horizon*vec3(.164,.206,.276),down);
@@ -44,20 +56,63 @@ void sky(){
     // The solar disk subtends about half a degree. Keep it out of the
     // radiance cache to avoid double lighting and sparkling specular dots.
     if(!AT_CUBEMAP_PASS) {
-        // Illuminate the near face of a sphere, including the orientation
-        // of its terminator. The cloud compositor attenuates the disc.
+        // Physically-based lunar disc using public-domain NASA LRO/LOLA albedo
+        // and crater normal maps, Lommel-Seeliger dusty-regolith reflectance,
+        // and additive behind-atmosphere transmission so the unlit limb never
+        // casts a dark smudge over the foreground daytime Rayleigh sky.
         float cosine=dot(ray,moon_dir);
-        if(cosine>.995 && y>-.008){
+        if(cosine>.992 && y>-.015){
             vec3 tangent=(ray-moon_dir*cosine)/moon_radius;
-            float rr=dot(tangent,tangent);
-            float mask=1.-smoothstep(.83,1.22,rr);
-            float limb=sqrt(max(0.,1.-rr));
-            vec3 normal=tangent-moon_dir*limb;
-            float lit=smoothstep(-.066,.052,dot(normal,sun_dir));
-            float elevation=smoothstep(-.008,.062,y);
-            float halo=exp(-sqrt(rr)*.182)*.165+.098/(1.+.68*rr);
-            color=mix(color,vec3(.012,.014,.018)+vec3(1.,.968,.884)*(1.04+.73*limb)*lit,mask*elevation);
-            color+=vec3(.53,.671,1.)*halo*moonlight*(1.-daylight);
+            float r2=dot(tangent,tangent);
+            float r=sqrt(r2);
+            float aa=max(fwidth(r),.012);
+            float disc_mask=1.-smoothstep(1.-aa,1.+aa,r);
+            float elevation=smoothstep(-.012,.045,y);
+            // Airmass reddening & attenuation near the horizon.
+            float airmass=1./(max(y,.02)+.15*pow(max(y,.02)*57.29578+3.885,-1.253));
+            vec3 atm_trans=exp(-vec3(.078,.118,.215)*clamp(airmass*.38,.12,3.4));
+            if(disc_mask>.001 && elevation>.001){
+                float sz=sqrt(max(0.,1.-min(r2,1.)));
+                vec3 m_up=normalize(moon_north-moon_dir*dot(moon_north,moon_dir));
+                vec3 m_right=normalize(cross(moon_dir,m_up));
+                float sx=dot(tangent,m_right);
+                float sy=dot(tangent,m_up);
+                float lon=atan(sx,max(sz,1.e-4));
+                float lat=asin(clamp(sy,-1.,1.));
+                vec2 muv=vec2(.5+lon/6.2831853,.5-lat/3.14159265);
+                vec3 n_geo=normalize(m_right*sx+m_up*sy-moon_dir*sz);
+                vec3 t_east=normalize(m_right*sz+moon_dir*sx);
+                vec3 b_north=normalize(cross(n_geo,t_east));
+                vec3 albedo=vec3(.42,.41,.39);
+                vec3 n_surf=n_geo;
+                if(has_moon_maps){
+                    albedo=texture(moon_albedo,muv).rgb;
+                    vec3 nm=texture(moon_normal,muv).rgb*2.-1.;
+                    n_surf=normalize(t_east*nm.x+b_north*nm.y+n_geo*max(.15,nm.z));
+                }
+                float mu0_geo=dot(n_geo,sun_dir);
+                float mu0=max(0.,dot(n_surf,sun_dir));
+                float mu=max(.12,dot(n_surf,-moon_dir));
+                // Soft macro-terminator from geometric sphere prevents dark-side
+                // crater rims from lighting past the horizon of the Sun.
+                float terminator=smoothstep(-.022,.055,mu0_geo);
+                // Lommel-Seeliger regolith reflectance blended with Lambertian
+                // crater relief and realistic opposition surge near full phase.
+                float opp=pow(max(0.,dot(-moon_dir,sun_dir)),8.);
+                float lommel=mu0/(mu0+mu+.001);
+                float limb_soft=.78+.22*smoothstep(0.,.18,sz);
+                float brdf=mix(lommel*1.65,mu,0.24)*(1.+.28*opp)*terminator*limb_soft;
+                // Subtle cool blue-grey earthshine visible only against dark night sky.
+                vec3 earthshine=albedo*vec3(.0042,.0054,.0078)*(1.-daylight)*(1.-.65*moonlight);
+                // Calibrated linear radiance: crisp maria & craters without white-out
+                // under ACES at night, and natural translucent appearance in daylight.
+                float clear_sky=1.-.88*overcast;
+                vec3 moon_radiance=(albedo*vec3(1.03,1.0,.94)*brdf*mix(1.72,1.18,daylight)+earthshine)*clear_sky;
+                color+=moon_radiance*atm_trans*disc_mask*elevation;
+            }
+            // Subtle nocturnal atmospheric Mie halo around the lit Moon.
+            float halo=exp(-r*.34)*.072+.042/(1.+1.15*r2);
+            color+=vec3(.55,.68,1.)*halo*moonlight*(1.-daylight)*(1.-.75*overcast)*elevation;
         }
         float sun=smoothstep(.999983,.999993,mu);
         float glare=.66*pow(max(mu,0.),411.)+.73*pow(max(mu,0.),2400.);

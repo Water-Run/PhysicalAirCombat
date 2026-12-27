@@ -92,5 +92,5 @@ def sweep(key):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser()
-    parser.add_argument("aircraft",nargs="*",default=["MiG-29A","F-20","F-5A"])
+    parser.add_argument("aircraft",nargs="*",default=["MiG-29A","F-20","F-5A","J-7G","B737-800"])
     for key in parser.parse_args().aircraft:sweep(key)

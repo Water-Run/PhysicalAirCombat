@@ -110,7 +110,8 @@ static func skin(b:Button,kind:String) -> void:
     var hover:=Color("393d43")
     var border:=Color.TRANSPARENT
     var text:=INK
-    var pad:=16.
+    # Do not give icon-only actions two full text margins.
+    var pad:=6. if b.text.is_empty() else 16.
     match kind:
         "primary": bg=BLUE;hover=BLUE.darkened(.094)
         "secondary":bg=Color("393d44");hover=Color("4c5159")
@@ -182,7 +183,27 @@ static func field(parent:Control,names:Array,selected:int,x:float,y:float,w:floa
     popup.theme=theme()
     popup.max_size=Vector2i(maxi(460,roundi(w)),532)
     place(parent,options,x,y,w,h)
+    # PopupMenu positions itself on the selected row by default. Resolve
+    # against the actual transformed control after the popup has its size.
+    popup.visibility_changed.connect(func():
+        if popup.visible:_fit_popup.call_deferred(options))
     return options
+
+static func _fit_popup(options:OptionButton)->void:
+    if not is_instance_valid(options) or not options.is_inside_tree():return
+    var popup:=options.get_popup()
+    if not popup.visible:return
+    var rect:=options.get_screen_transform()*Rect2(Vector2.ZERO,options.size)
+    if popup.is_embedded():
+        rect=options.get_global_transform_with_canvas()*Rect2(Vector2.ZERO,options.size)
+    var viewport:=options.get_viewport().get_visible_rect() if popup.is_embedded() else Rect2(DisplayServer.screen_get_usable_rect(options.get_window().current_screen))
+    var below:=viewport.end.y-rect.end.y-4.
+    var above:=rect.position.y-viewport.position.y-4.
+    var up:=below<popup.size.y and above>below
+    var room:=maxi(24,floori(above if up else below))
+    popup.size=Vector2i(mini(popup.size.x,int(viewport.size.x)),mini(popup.size.y,room))
+    var py:=rect.position.y-popup.size.y-2. if up else rect.end.y+2.
+    popup.position=Vector2i(roundi(clampf(rect.position.x,viewport.position.x,viewport.end.x-popup.size.x)),roundi(py))
 
 static func divider(parent:Control,x:float,y:float,w:float,h:=1.,ink:=RULE) -> ColorRect:
     var line:=ColorRect.new()
@@ -221,9 +242,10 @@ static func _light(control:Control)->void:
         if kind in ["ghost","inline"]:fill=Color.TRANSPARENT
         if kind=="selected":fill=Color.WHITE.lerp(BLUE,.155)
         var stripe:=1 if kind=="field" else 3 if kind in ["selected","nav"] else 0
-        control.add_theme_stylebox_override("normal",rect(fill,16.,stripe,Color("6f6f6f") if kind=="field" else BLUE))
-        control.add_theme_stylebox_override("hover",rect(Color.WHITE.lerp(BLUE,.12),16.,stripe,BLUE))
-        control.add_theme_stylebox_override("disabled",rect(Color("e0e0e0"),16.))
+        var pad:=6. if control.text.is_empty() else 16.
+        control.add_theme_stylebox_override("normal",rect(fill,pad,stripe,Color("6f6f6f") if kind=="field" else BLUE))
+        control.add_theme_stylebox_override("hover",rect(Color.WHITE.lerp(BLUE,.12),pad,stripe,BLUE))
+        control.add_theme_stylebox_override("disabled",rect(Color("e0e0e0"),pad))
         var focus:=focus_ring()
         focus.border_color=BLUE
         control.add_theme_stylebox_override("focus",focus)

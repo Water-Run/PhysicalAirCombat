@@ -36,6 +36,19 @@ var config:Dictionary={}
 var quality:=2
 var ownship:RIG
 var camera_id:=0
+var replay_anchor:Array=[]
+var replay_basis:=Basis.IDENTITY
+var replay_fov:=64.
+
+func pin_replay(enable:bool)->void:
+    if enable:
+        replay_anchor=geo.geo(camera.position)
+        replay_basis=camera.basis
+        replay_fov=camera.fov
+    else:
+        replay_anchor=[]
+        fixed_view=false
+        camera.force_sync=true
 var observer:=preload("res://observer.gd").new()
 var data_root:=""
 var last_tick:=-1
@@ -277,7 +290,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
     recorded_fields=frame.get("recorded_fields",{})
     var p:Dictionary=frame.own
     var s:Dictionary=frame.state
-    var time:float=frame.tick/120.
+    var time:float=float(frame.tick)/maxf(30.,float(frame.get("hz",120.)))
     var dt:=maxf(0.,minf(seconds,.1))
     observer.last_packet=frame
     if observer.photo:observer.move(self,dt)
@@ -295,7 +308,12 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
         if k!=slot and not seen.has(k):
             aircraft[k].visible=false
     if target>=0 and not seen.has(target):target=-1
-    if not observer.photo:
+    if reviewing and not replay_anchor.is_empty():
+        camera.position=geo.local(replay_anchor)
+        camera.basis=replay_basis
+        camera.fov=replay_fov
+        camera.receiver_velocity=Vector3.ZERO
+    elif not observer.photo:
         var focus:Node3D=aircraft[target] if target>=0 else observer.focus(self,frame)
         if focus==ownship and escapes.has(ownship) and escapes[ownship].tracking and camera.view in [1,2]:
             _follow_crew(escapes[ownship])

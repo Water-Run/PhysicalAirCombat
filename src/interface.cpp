@@ -49,6 +49,20 @@ Mission parse_mission(const json& j) {
     m.runway=optional_index(j,"runway",0,int(runways().size())-1);
     m.loadout=optional_index(j,"loadout",0,3);
     m.players=optional_index(j,"players",1,8);
+    auto& test=m.test;
+    test.kind=TestConditions::Kind(optional_index(j,"sandbox",0,5));
+    if(test.kind!=TestConditions::Kind::off){
+        if(m.players!=1 || m.scenario!=Scenario::free)throw std::invalid_argument("Independent trial required");
+        test.height=scalar(j.value("testHeight",35.),4.,12000.);
+        test.speed=scalar(j.value("testSpeed",160.),25.,470.);
+        test.sink=scalar(j.value("testSink",0.),0.,std::min(180.,test.speed*.97));
+        test.bank=scalar(j.value("testBank",0.),-180.,180.);
+        test.pitch=scalar(j.value("testPitch",0.),-85.,85.);
+        test.offset=scalar(j.value("testOffset",0.),-10.,10.);
+        test.vertical=scalar(j.value("testVertical",0.),-4.,4.);
+        test.relative_speed=scalar(j.value("testRelative",130.),5.,900.);
+        test.direction=optional_index(j,"testDirection",0,3);
+    }
     m.seed=optional_index(j,"seed",20,10000000);
     m.aircraft=j.value("aircraft",m.aircraft);
     if(auto it=j.find("stations");it!=j.end()){
@@ -348,6 +362,11 @@ json event_json(const FlightEvent& e,double dt){
         result["reach"]=rounded(e.reach);
         result["workJ"]=rounded(e.deposited,1.);
         result["sectors"]=e.sectors;
+        if(e.first_axis.squared()>.5){
+            result["arcStart"]=vector(e.first_axis);
+            auto& travel=result["arc"]=json::array();
+            for(double value:e.arc)travel.push_back(rounded(value,10000.));
+        }
     }
     return result;
 }
@@ -404,7 +423,7 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
         objects.push_back({{"id",o.serial},{"owner",o.owner},{"type",int(o.type)},{"position",location(o.pos)},
                           {"velocity",vector(o.vel)},{"age",rounded(o.age)},{"fault",o.fault},{"remaining",rounded(o.reserve)},
                           {"battery",rounded(o.charge)},{"attached",o.attached_to},{"part",o.attachment},
-                          {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):o.vel.normalized())},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
+                          {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.vel.normalized()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
     for(const auto& d:w.decoys)if(can_see(d.pos))
         decoys.push_back({{"hot",d.hot},{"position",location(d.pos)},{"age",rounded(d.age)}});
     int shown=0;

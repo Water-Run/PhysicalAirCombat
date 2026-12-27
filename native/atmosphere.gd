@@ -16,6 +16,8 @@ var environment:=Environment.new()
 var volume:=ImageTexture3D.new()
 var surface:Texture2D
 var weather_map:Texture2D
+var moon_albedo:Texture2D
+var moon_normal:Texture2D
 var sky:=ShaderMaterial.new()
 var cloud:=ShaderMaterial.new()
 var shell:=MeshInstance3D.new()
@@ -64,15 +66,32 @@ static func field(root:String,name_:String,edge:int,format_:int) -> Texture2D:
     pixels.generate_mipmaps()
     return ImageTexture.create_from_image(pixels)
 
+static func webp_texture(root:String,name_:String) -> Texture2D:
+    var path:=root+"/atmosphere/"+name_
+    if not FileAccess.file_exists(path):
+        return null
+    var img:=Image.new()
+    if img.load_webp_from_buffer(FileAccess.get_file_as_bytes(path))!=OK:
+        return null
+    img.generate_mipmaps()
+    return ImageTexture.create_from_image(img)
+
 func open(root:String,quality:int) -> bool:
     fidelity=quality
     if not _load_volume(root):
         return false
     weather_map=field(root,"weather.rg",1024,Image.FORMAT_RG8)
     surface=field(root,"roughness.rgba",512,Image.FORMAT_RGBA8)
+    moon_albedo=webp_texture(root,"moon_albedo.webp")
+    moon_normal=webp_texture(root,"moon_normal.webp")
     var world:=WorldEnvironment.new()
     sky.shader=SKY
     sky.set_shader_parameter("climate",weather_map)
+    if moon_albedo!=null:
+        sky.set_shader_parameter("moon_albedo",moon_albedo)
+        sky.set_shader_parameter("has_moon_maps",true)
+    if moon_normal!=null:
+        sky.set_shader_parameter("moon_normal",moon_normal)
     environment.sky=Sky.new()
     environment.sky.sky_material=sky
     environment.sky.radiance_size=Sky.RADIANCE_SIZE_128
@@ -216,6 +235,7 @@ func sync(geo:GEO,time:float) -> void:
         last_reflection=time
         sky.set_shader_parameter("sun_dir",sun_dir)
         sky.set_shader_parameter("moon_dir",moon_direction)
+        sky.set_shader_parameter("moon_north",positions.moon_north)
         sky.set_shader_parameter("moon_radius",positions.moon_radius)
         sky.set_shader_parameter("moonlight",moonlight)
         sky.set_shader_parameter("sun_color",sun_ink)

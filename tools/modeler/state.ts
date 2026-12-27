@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import {parked, type JetPose} from "./mechanics";
-import type {AircraftId} from "./livery";
+import type {ExteriorId} from "./livery";
 
 export const modes = [
   ["导航","NAV","航路导航"], ["搜索","A/A","对空搜索"], ["垂扫","V/S","垂直扫描"],
@@ -31,7 +31,7 @@ export interface Track {
 }
 
 export interface Instruments {
-  id:AircraftId;
+  id:ExteriorId;
   time:number;
   powered:boolean;
   generator:boolean;
@@ -68,7 +68,7 @@ export interface Instruments {
   controls:JetPose;
 }
 
-export function initialPanel(id:AircraftId):Instruments {
+export function initialPanel(id:ExteriorId):Instruments {
   const off:Engine={n1:0,n2:0,egt:22,oil:0,thrust:0,flow:0,stage:0,inhibit:0,health:1,fire:0};
   return {
     id,time:0,powered:false,generator:false,volts:0,pressure:[0,0],

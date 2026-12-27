@@ -9,7 +9,13 @@ const FLIGHT=preload("res://flight_scene.gd")
 const OVERLAY=preload("res://overlay.gd")
 const CHART=preload("res://navmap.gd")
 const FORECAST=preload("res://forecast.gd")
+const DSH_RUNTIME=preload("res://dsh/dsh_runtime.gd")
+const AGENT_PANEL=preload("res://agent_panel.gd")
+const LLM_SETTINGS=preload("res://llm_settings.gd")
 var forecast_service:=FORECAST.new()
+var dsh:DSH_RUNTIME
+var agent_panel:AGENT_PANEL
+var llm_modal:Control
 var live_weather:=false
 var auto_hour:=true
 const INSTALL=preload("res://installation.gd")
@@ -36,7 +42,7 @@ var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution
     "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
     "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
-    "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_position":0,"feedback_life":4,
+    "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_position":1,"feedback_life":4,
     "stats_mode":1,"feedback":false,"marker_fields":3,"label_view":0,"label_filter":0,"label_objects":true,
     "label_distance":10,"only_tracks":false,"strip_fields":2047}
 var preferences:Dictionary={}
@@ -66,6 +72,7 @@ var network_clock:=0.
 var network_config:Dictionary={}
 var generation:=-1
 var accumulator:=.0
+var last_axes:Dictionary={}
 var frozen:=false
 var pending_menu:=false
 var bay:=preload("res://bay.gd").new()
@@ -184,21 +191,11 @@ func _loading(status:String) -> void:
         cover.hide()
     cover=LOADER.new()
     C.full(layer,cover)
-    var key:=str(run_config.get("aircraft","strait")) if mode==State.OPENING else _opening_art()
+    var key:=str(run_config.get("aircraft","strait")) if mode==State.OPENING else "brand"
     var location:="海峡两岸"
     if mode==State.OPENING:location=fields[int(run_config.runway)].name+"    RWY "+fields[int(run_config.runway)].end
     else:location="基于物理的飞行战斗模拟器    /    "+str(ProjectSettings.get_setting("application/config/version"))
     cover.open(key,location,status,6,preferences.naming)
-
-func _opening_art()->String:
-    var names:=["strait","F-20","MiG-29A","J-7G","J-10A","F-15C"]
-    var last_file:="user://opening.txt"
-    if not script_test and FileAccess.file_exists(last_file):names.erase(FileAccess.get_file_as_string(last_file).strip_edges())
-    var art:=str(names.pick_random())
-    if not script_test:
-        var file:=FileAccess.open(last_file,FileAccess.WRITE)
-        if file!=null:file.store_string(art)
-    return art
 
 func _clear_cover()->void:
     if cover!=null:
@@ -283,12 +280,19 @@ func _boot()->void:
     home=HOME.new()
     home.bay=bay
     home.runtime=runtime
+    dsh=DSH_RUNTIME.new()
+    dsh.name="DshRuntime"
+    add_child(dsh)
+    dsh.boot(self,script_test)
+    home.dsh=dsh
+    home.open_agent.connect(_open_agent)
     home.plan_changed.connect(_plan_changed)
     home.navigated.connect(func():
         if is_instance_valid(banner):_expire_notice(banner.get_instance_id()))
     _pick_view()
     C.full(layer,home)
     home.hide()
+    preload("res://performance.gd").install(data_root)
     home.charts=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/fleet.json"))
     var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")
     if atlas!=null and atlas.open(data_root):
@@ -306,11 +310,14 @@ func _boot()->void:
     cover.advance(4,"正在准备三维机体与场景")
     await get_tree().process_frame
     home.launch.connect(_start)
+    home.run_trial.connect(func(values:Dictionary):
+        run_config=values.duplicate(true)
+        _start(true))
     home.configure_inputs.connect(_configure_inputs)
     home.preview.connect(_preview)
     home.center_view.connect(_recenter_display)
     home.settings_changed.connect(_save_settings)
-    home.leave.connect(_quit)
+    home.leave.connect(_confirm_exit)
     home.connect_room.connect(_connection)
     home.notice.connect(_notice)
     home.soundtrack.connect(menu_audio.choose)
@@ -327,7 +334,11 @@ func _boot()->void:
             await get_tree().process_frame
         if mode!=State.MENU:return
         await _fade_cover()
-    if script_test and ResourceLoader.exists("res://tests/workflow.gd"):
+    if arguments.has("--dsh-test") and ResourceLoader.exists("res://tests/dsh_agent_test.gd"):
+        var dsh_probe:Node=load("res://tests/dsh_agent_test.gd").new()
+        add_child(dsh_probe)
+        dsh_probe.call_deferred("run",self)
+    elif script_test and ResourceLoader.exists("res://tests/workflow.gd"):
         var probe:Node=load("res://tests/workflow.gd").new()
         add_child(probe)
         probe.call_deferred("run",self)
@@ -400,6 +411,7 @@ func _menu(booting:=false)->void:
     pending.clear()
     _dispose_controls()
     mode=State.MENU
+    Engine.physics_ticks_per_second=120
     Engine.max_fps=60 if not previous_cap else mini(previous_cap,60)
     preview_model=""
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
@@ -407,7 +419,7 @@ func _menu(booting:=false)->void:
     home.map_selected=false
     home.expanded_map=false
     home.expanded_fleet=true
-    home.section=0
+    home.section=9 if not booting and run_config.get("sandbox",0)>0 and not home.trial.is_empty() else 0
     home.model=selection.aircraft
     home.display=0
     home.redraw_page()
@@ -622,7 +634,8 @@ func _normalize(config:Dictionary)->Dictionary:
     result.merge(config,true)
     if result.has("stations"):
         result.stations=result.stations.map(func(value):return int(value))
-    for key in ["scenario","weather","runway","seed","players","loadout"]:result[key]=int(result[key])
+    for key in ["scenario","weather","runway","seed","players","loadout","sandbox","testDirection","physicsHz"]:
+        if result.has(key):result[key]=int(result[key])
     return result
 
 func _start(restarting:=false)->void:
@@ -643,6 +656,8 @@ func _fly(remote:bool)->void:
     driver.preview(false)
     bay.suspend(true)
     Engine.max_fps=previous_cap
+    last_axes.clear()
+    Engine.physics_ticks_per_second=clampi(int(frame.get("hz",run_config.get("physicsHz",120))),30,360)
     if flight!=null:
         flight.hide()
         flight.air.shell.visible=false
@@ -684,12 +699,12 @@ func _fly(remote:bool)->void:
         return
     flight.camera.projection=Camera3D.PROJECTION_PERSPECTIVE
     flight.reset_camera()
-    flight.switch(preferences.view)
+    flight.switch(1 if run_config.get("sandbox",0)>0 else preferences.view)
     flight.show()
     flight.camera.current=true
     driver.start(frame.state)
     driver.hotas.active=true
-    runtime_speed=1.
+    runtime_speed=run_config.get("trialSpeed",1.)
     accumulator=0.
     network_delta=0.
     network_clock=0.
@@ -748,17 +763,21 @@ func _present(dt:float)->void:
     map.sync(frame)
 
 func _local(dt:float)->void:
-    accumulator+=minf(dt,.16)*120.
-    var steps:=mini(20,int(accumulator))
+    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",120))),30,360)
+    var inv_hz:=1./float(sim_hz)
+    accumulator+=minf(dt,.16)*float(sim_hz)
+    var steps:=mini(maxi(20,int(ceil(float(sim_hz)*.16))),int(accumulator))
     if steps==0:return
     accumulator-=steps
-    var axes:=driver.sample(steps/120.)
+    var axes:=driver.sample(steps*inv_hz)
     var buttons:=driver.drain()
     if frame.state.mode==5 and flight.camera.inside() and frame.own.end==0:
         buttons.append(["look_az",rad_to_deg(-flight.camera.azimuth)])
         buttons.append(["look_el",rad_to_deg(flight.camera.elevation)])
     if not tape.running:
-        if not _read({"op":"frame","steps":steps,"axes":axes,"buttons":buttons}):return
+        var req:={"op":"frame","steps":steps,"axes":axes,"buttons":buttons}
+        if not last_axes.is_empty():req["prevAxes"]=last_axes
+        if not _read(req):return
     else:
         # Store each solved step with its exact events, even if several
         # physical steps land between two rendered frames.
@@ -774,14 +793,16 @@ func _local(dt:float)->void:
         if steps>1 and crossed.size()!=frame.events.size():
             frame.events=crossed
             packet=JSON.stringify(frame,"",false,true)
-    _present(steps/120.)
+    last_axes=axes.duplicate()
+    _present(steps*inv_hz)
 
 func _begin_record(remote:bool)->void:
     tape.finish()
     dump_alert=false
     var version:=str(ProjectSettings.get_setting("application/config/version"))
     var build:=str(ProjectSettings.get_setting("application/config/build_id","development"))
-    if not tape.begin(run_config,version,remote,"user://dumps",build):
+    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",120))),30,360)
+    if not tape.begin(run_config,version,remote,"user://dumps",build,sim_hz):
         _notice(tape.error)
         dump_alert=true
     else:print("Dump ",tape.path)
@@ -823,6 +844,7 @@ func _replay(from_file:=false)->void:
 
 func _end_replay()->void:
     if mode!=State.REPLAY:return
+    flight.pin_replay(false)
     playback.set_process(false)
     playback.hide()
     playback.queue_free()
@@ -951,6 +973,8 @@ func _expire_notice(id:int)->void:
 func _toggle_pause()->void:
     _unlock_pointer()
     menu_audio.cue("return" if mode==State.PAUSE else "pause")
+    if is_instance_valid(agent_panel) and agent_panel.visible:close_agent_panel()
+    if is_instance_valid(llm_modal):_close_llm_modal()
     if mode==State.PAUSE:
         mode=last_mode
         hud.pause(false)
@@ -1008,6 +1032,9 @@ func _configure_inputs()->void:
 func _command(key:String,value:=1.) -> void:
     if mode==State.MENU and key=="zoom":
         home.wheel+=value
+        return
+    if key=="agent":
+        _open_agent()
         return
     if flight==null and key!="fullscreen":return
     match key:
@@ -1089,7 +1116,91 @@ func _capture()->void:
         _notice("截图已保存  "+dest)
     screenshot_requested=false
 
+func _open_agent()->void:
+    if dsh==null:return
+    if mode==State.LOCAL:
+        _toggle_pause()
+    if mode not in [State.MENU,State.PAUSE]:return
+    _unlock_pointer()
+    driver.clear_held()
+    _close_llm_modal()
+    if not is_instance_valid(agent_panel):
+        agent_panel=AGENT_PANEL.new()
+        C.full(layer,agent_panel)
+        agent_panel.closed.connect(func():pass)
+        agent_panel.open_settings.connect(_open_agent_settings)
+        agent_panel.request_capture.connect(_attach_viewport_screenshot)
+    else:
+        layer.move_child(agent_panel,layer.get_child_count()-1)
+    var day_mode:bool=home._light_scheme() if (mode==State.MENU and is_instance_valid(home)) else false
+    agent_panel.open(dsh,self,"pause" if mode==State.PAUSE else "menu",day_mode)
+
+func close_agent_panel()->void:
+    if is_instance_valid(agent_panel):
+        agent_panel.close_panel()
+
+func _open_agent_settings()->void:
+    close_agent_panel()
+    if mode==State.MENU and is_instance_valid(home):
+        home.agent_open=true
+        home.flight_options=false
+        home.appearance_open=false
+        home.media_open=false
+        if home.section==3:home.redraw_page()
+        else:home._navigate(3)
+        return
+    if mode==State.PAUSE:
+        _open_llm_modal()
+
+func _open_llm_modal()->void:
+    _close_llm_modal()
+    llm_modal=Control.new()
+    llm_modal.mouse_filter=Control.MOUSE_FILTER_STOP
+    C.full(layer,llm_modal)
+    C.divider(llm_modal,0.,0.,layer.size.x,layer.size.y,Color("06090cc8"))
+    var w:=minf(layer.size.x-84.,1040.)
+    var h:=minf(layer.size.y-64.,820.)
+    var x:=(layer.size.x-w)*.5
+    var y:=(layer.size.y-h)*.5
+    C.divider(llm_modal,x,y,w,h,C.BASE)
+    C.divider(llm_modal,x,y,w,4.,C.BLUE)
+    var settings_view:=LLM_SETTINGS.new()
+    C.place(llm_modal,settings_view,x,y+6.,w,h-64.)
+    settings_view.open_agent.connect(func():_close_llm_modal();_open_agent())
+    settings_view.notice.connect(_notice)
+    settings_view.setup(dsh,false,"")
+    C.button(llm_modal,"返回智能体",x+w-204.,y+h-52.,184.,42.,func():_close_llm_modal();_open_agent(),"primary","arrow--left",16)
+
+func _close_llm_modal()->void:
+    if is_instance_valid(llm_modal):
+        llm_modal.queue_free()
+        llm_modal=null
+
+func capture_agent_screenshot()->Image:
+    if DisplayServer.get_name()=="headless":return null
+    var was_open:=is_instance_valid(agent_panel) and agent_panel.visible
+    if was_open:agent_panel.visible=false
+    await RenderingServer.frame_post_draw
+    await RenderingServer.frame_post_draw
+    var img:=get_viewport().get_texture().get_image()
+    if was_open and is_instance_valid(agent_panel):
+        agent_panel.visible=true
+        layer.move_child(agent_panel,layer.get_child_count()-1)
+    return img
+
+func _attach_viewport_screenshot()->void:
+    if dsh==null or not is_instance_valid(agent_panel):return
+    var img:=await capture_agent_screenshot()
+    if img==null or img.is_empty():
+        _notice("无法截取当前画面")
+        return
+    var label:="flight_pause" if mode==State.PAUSE else "home_preview"
+    var att:Dictionary=dsh.session.store_image(img,label)
+    if not att.is_empty():
+        agent_panel.add_image_attachment(att)
+
 func _input(e:InputEvent)->void:
+    if is_instance_valid(exit_dialog):return
     if e is InputEventKey and DRIVER.HARDWARE.system_key(e):
         if not e.pressed:driver.hotas.handle(e)
         return
@@ -1105,6 +1216,22 @@ func _input(e:InputEvent)->void:
         return
     if is_instance_valid(binding_sheet):
         if binding_sheet.receive(e):get_viewport().set_input_as_handled()
+        return
+    if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_A and e.ctrl_pressed and e.shift_pressed:
+        if is_instance_valid(agent_panel) and agent_panel.visible:close_agent_panel()
+        else:_open_agent()
+        get_viewport().set_input_as_handled()
+        return
+    if is_instance_valid(llm_modal):
+        if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
+            _close_llm_modal()
+            _open_agent()
+            get_viewport().set_input_as_handled()
+        return
+    if is_instance_valid(agent_panel) and agent_panel.visible:
+        if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
+            close_agent_panel()
+            get_viewport().set_input_as_handled()
         return
     if e is InputEventKey and e.pressed and not e.echo:
         if mode==State.MENU and (e.keycode==KEY_F11 or (e.keycode==KEY_ENTER and e.alt_pressed)):
@@ -1130,7 +1257,8 @@ func _input(e:InputEvent)->void:
         if mode==State.PAUSE and e.keycode==KEY_P and guide==null:
             _toggle_pause()
             return
-    if mode==State.MENU and e is InputEventKey and get_viewport().gui_get_focus_owner() is LineEdit:return
+    var focus_owner:=get_viewport().gui_get_focus_owner()
+    if mode==State.MENU and e is InputEventKey and (focus_owner is LineEdit or focus_owner is TextEdit):return
     if mode==State.MENU and driver.stand_input(e):
         get_viewport().set_input_as_handled()
         return
@@ -1163,8 +1291,10 @@ func _input(e:InputEvent)->void:
         get_viewport().set_input_as_handled()
 
 func _unhandled_input(e:InputEvent)->void:
+    if is_instance_valid(llm_modal) or (is_instance_valid(agent_panel) and agent_panel.visible):return
+    var focus_owner:=get_viewport().gui_get_focus_owner()
     if mode==State.MENU and e is InputEventKey and e.pressed and not e.echo:
-        if e.keycode==KEY_ENTER and home.section==0 and not get_viewport().gui_get_focus_owner() is LineEdit:_start()
+        if e.keycode==KEY_ENTER and home.section==0 and not (focus_owner is LineEdit or focus_owner is TextEdit):_start()
     elif mode in [State.LOCAL,State.REMOTE] and not map.visible and not is_instance_valid(flight.observer.menu):
         if (e is InputEventMouseButton and e.pressed and e.double_click and e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]) or (e is InputEventScreenTouch and e.pressed and e.double_tap):
             _command("recenter")
@@ -1174,7 +1304,7 @@ func _unhandled_input(e:InputEvent)->void:
 
 func _notification(what:int)->void:
     if what==NOTIFICATION_WM_CLOSE_REQUEST and is_inside_tree():
-        _quit()
+        _confirm_exit()
         return
     if what==NOTIFICATION_APPLICATION_FOCUS_OUT and driver!=null:
         _unlock_pointer()
@@ -1184,6 +1314,32 @@ func _notification(what:int)->void:
         if map!=null and map.visible:map.hide()
         elif hud!=null and hud.panel_open:hud.set_panel(false)
         else:_toggle_pause()
+
+var exit_dialog:ConfirmationDialog
+func _confirm_exit()->void:
+    if is_instance_valid(exit_dialog):
+        exit_dialog.grab_focus()
+        return
+    if is_instance_valid(driver):driver.clear_held()
+    _unlock_pointer()
+    var resume:=mode==State.LOCAL
+    if resume:_toggle_pause()
+    exit_dialog=ConfirmationDialog.new()
+    exit_dialog.title="退出模拟器"
+    exit_dialog.dialog_text="结束本次飞行并退出模拟器？已记录的回放会保留。" if mode in [State.LOCAL,State.PAUSE,State.REPLAY,State.REMOTE] else "确定退出 PhysicalAirCombat 模拟器？"
+    exit_dialog.ok_button_text="退出模拟器"
+    exit_dialog.cancel_button_text="取消"
+    exit_dialog.exclusive=true
+    exit_dialog.theme=C.theme()
+    add_child(exit_dialog)
+    exit_dialog.confirmed.connect(func():
+        exit_dialog.queue_free()
+        _quit())
+    exit_dialog.canceled.connect(func():
+        exit_dialog.queue_free()
+        if resume and mode==State.PAUSE:_toggle_pause())
+    exit_dialog.popup_centered(Vector2i(476,174))
+    exit_dialog.get_cancel_button().grab_focus()
 
 func _quit(status:int=0)->void:
     if not is_inside_tree():return

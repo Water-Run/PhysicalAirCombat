@@ -192,7 +192,7 @@ def bake(key, rays):
 if __name__=="__main__":
     cli=argparse.ArgumentParser()
     cli.add_argument("--rays",type=int,default=56)
-    cli.add_argument("keys",nargs="*",default=["F-20","F-20.pit","MiG-29A","MiG-29A.pit","F-5A","F-5E", *("store-"+str(i) for i in range(2,13))])
+    cli.add_argument("keys",nargs="*",default=["F-20","F-20.pit","MiG-29A","MiG-29A.pit","J-7G","J-7G.pit","B737-800","F-5A","F-5E", *("store-"+str(i) for i in range(2,16))])
     args=cli.parse_args()
     for k in args.keys:
         bake(k,args.rays)

@@ -48,7 +48,10 @@ static func solve(date:int,hour:float,latitude:float,longitude:float)->Dictionar
     var geocentric:=_horizontal(l,b,ob,theta,phi).normalized()
     var topocentric:=geocentric*km-Vector3.UP*6371.
     var moon:=topocentric.normalized()
+    var ecliptic_north:=_horizontal(0.,PI*.5,ob,theta,phi).normalized()
+    var moon_north:=(ecliptic_north-moon*ecliptic_north.dot(moon))
+    moon_north=moon_north.normalized() if moon_north.length_squared()>1.e-6 else Vector3.UP
     var fraction:=clampf(.5-.5*sun.dot(geocentric),0.,1.)
     var elevation:=maxf(0.,moon.y)
     var glow:=pow(fraction,2.46)*pow(elevation,.63)*pow(384400./km,2.)
-    return {"sun":sun,"moon":moon,"lit":fraction,"moon_radius":1737.4/topocentric.length(),"glow":glow}
+    return {"sun":sun,"moon":moon,"moon_north":moon_north,"lit":fraction,"moon_radius":1737.4/topocentric.length(),"glow":glow}

@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://blaber227hb3k"
-path="res://.godot/imported/physical-air-combat.svg-4ef628795bbd7300c52bd45ad5a2b343.ctex"
+uid="uid://bapppdkpuvcrl"
+path="res://.godot/imported/gemini.svg-65fc3123272494182e88777be2df06e1.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://physical-air-combat.svg"
-dest_files=["res://.godot/imported/physical-air-combat.svg-4ef628795bbd7300c52bd45ad5a2b343.ctex"]
+source_file="res://icons/providers/gemini.svg"
+dest_files=["res://.godot/imported/gemini.svg-65fc3123272494182e88777be2df06e1.ctex"]
 
 [params]
 
@@ -24,7 +24,7 @@ compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
 compress/normal_map=0
 compress/channel_pack=0
-mipmaps/generate=true
+mipmaps/generate=false
 mipmaps/limit=-1
 mipmaps/preserve_alpha_test_coverage=false
 mipmaps/alpha_test_threshold=0.5

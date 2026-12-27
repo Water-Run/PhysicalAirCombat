@@ -2,7 +2,7 @@
 
 **项目核心是构建一个遵循物理规律的世界。** 发动机怎样运转、机动时能否供油、机体从哪里断裂，都应该从部件的材料、位置、连接和能量交换中自然产生。用实际状态驱动操纵反馈、仪表、图像、声音和回放。 接手先读[物理设计](physical-world.md)。
 
-本项目的目标是基于物理的飞行战斗模拟器。已交付包为 PhysicalAirCombat，当前试玩基线是 [2026.12.27.4](2026.12.27.4.md)。从新对话开始时，先查 `git status -sb`、`git log -5 --oneline`、`git tag -n` 和 `VERSION`。开发分支的最新功能和已交付的包分开核对。
+本项目的目标是基于物理的飞行战斗模拟器。已交付包为 PhysicalAirCombat，当前试玩基线是 [2026.12.27.5](2026.12.27.5.md)。从新对话开始时，先查 `git status -sb`、`git log -5 --oneline`、`git tag -n` 和 `VERSION`。开发分支的最新功能和已交付的包分开核对。
 
 ## 如何还原用户意图
 
@@ -13,13 +13,13 @@
 
 ## 先确认版本与接手位置
 
-最近交付为 [2026.12.27.4](2026.12.27.4.md)，本地包在 `out/2026.12.27.4/PhysicalAirCombat.exe`（旧版 `out/2026.12.27.0/`、`2026.12.27.1/`、`2026.12.27.2/`、`2026.12.27.3/` 均保留未覆盖）。桌面端启动新用户目录会按缺项复制 `display.ini`、`controls.cfg`、`loadouts.cfg` 和 `sorties.ini`。保留原目录中的录像与截图，避免误判为丢失。下次继续复核 Linux、macOS 与 Android 导出路径。
+最近交付为 [2026.12.27.5](2026.12.27.5.md)，本地包在 `out/2026.12.27.5/PhysicalAirCombat.exe`（旧版 `out/2026.12.27.0/`、`2026.12.27.1/`、`2026.12.27.2/`、`2026.12.27.3/` 均保留未覆盖）。桌面端启动新用户目录会按缺项复制 `display.ini`、`controls.cfg`、`loadouts.cfg` 和 `sorties.ini`。保留原目录中的录像与截图，避免误判为丢失。下次继续复核 Linux、macOS 与 Android 导出路径。
 
 早期 U001–U268 逐项登记，含附图与更正。本地索引 `local/handoff/comparison.md`，原始正文 `original.md`，源记录 `user-messages.jsonl` 和图片清单 `images.json`。另读 `local/handoff/dumps.md`，里面按架次关联 19 份实际回放和摘要，共 158400 帧。已验证读取全部帧，尚未人工逐帧确认每种异常。私人目录不随仓库克隆。历史会话的额度与时间条件已经结束。
 
 ## 持续开发补充
 
-最新顺序和更正优先读[开发小本](development-log.md)及[逐项反馈](requirements/inputs.md) U269 起各条。当前正复核多批交付和在建资产，.4 只代表本机上次交付。私有追加记录在本机 `local/review/feedback.md`，不要上传原始文字、图片、接入文档或个人飞行数据。两代数据目录复核工具支持 `audit_dumps.gd -- <目录> <输出子目录>`，用不同子目录保留原证据。
+最新顺序和更正优先读[开发小本](development-log.md)及[逐项反馈](requirements/inputs.md) U269 起各条。当前正复核多批交付和在建资产，当前 .5 是 Windows 本机交付。私有追加记录在本机 `local/review/feedback.md`，不要上传原始文字、图片、接入文档或个人飞行数据。两代数据目录复核工具支持 `audit_dumps.gd -- <目录> <输出子目录>`，用不同子目录保留原证据。
 
 ## 早期优先顺序
 
@@ -30,6 +30,10 @@
 5. 继续[机型交付顺序](development-log.md)。第 1 轮（歼-7G、B737-800、宁德/莆田/霞浦/近岸岛屿）已交付；下一完整增量为第 2 轮（F-15C 玩家机、歼-12 AI 外模、泉州/厦门/鼓浪屿/金门及厦门湾）。三明和台湾地区机场需求另列。保留原定后续各批次及机队总表。交付前按 `tools/verify_fleet.py` 复核并跑通独立导出包。
 
 ## 当前验证证据
+
+最新 Windows 验证见[.5 验收记录](2026.12.27.5.md)。
+
+### 历史基线
 
 Windows `2026.12.27.4` 分支与独立导出包 `out/2026.12.27.4/PhysicalAirCombat.exe` 已通过 `tools/test_dsh_agent.py` 7 阶段多模态/三协议/外部 DSH 桥接端到端验证、CTest 17/17、`test_room.py` 5/5、`test_settlements.py` 2/2、`npm run check` 及隔离环境离线 `--qa --offline`（errors=0，stderr 为空）。Linux、macOS 与 Android 尚未对本包复验。另见[2026.12.27.4 版本说明](2026.12.27.4.md)和[最近物理变化](physical-world.md)。
 

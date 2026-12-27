@@ -10,11 +10,13 @@ var fragments:Dictionary={}
 var sources:Dictionary={}
 var tracks:Dictionary={}
 var clouds:Array=[]
+var rings:Array=[]
 var wake_material:=ShaderMaterial.new()
 var cloud_material:=ShaderMaterial.new()
 var ribbons:=ImmediateMesh.new()
 var strip_node:=MeshInstance3D.new()
 var clock:=-1.
+var emission_dt:=0.
 var last_event:=-1
 var visual_limit:=112
 var debris_mat:=StandardMaterial3D.new()
@@ -135,7 +137,29 @@ func _part(d:Dictionary,aircraft:Dictionary) -> Node3D:
         rock.material=debris_mat
         item.mesh=rock
     group.add_child(item)
+    group.set_meta("base",item.position)
     return group
+
+func _update_piece(node:Node3D,d:Dictionary)->void:
+    var item:Node3D=node.get_child(0)
+    item.position=Vector3(node.get_meta("base"))-RIG.vec(d.get("shift",[0,0,0]))
+    if not item.has_meta("detached_field"):return
+    var cells:Array=d.get("cells",[])
+    if cells==node.get_meta("last_cells",[]):return
+    node.set_meta("last_cells",cells)
+    var data:PackedFloat32Array=item.get_meta("surface_data")
+    # Reserve the final row for the detached object's own material frame.
+    var start:=63*64*4
+    if cells.size()==48:
+        for i in 3:
+            data[start+i]=d.pivot[i]
+            data[start+4+i]=d.half[i]
+        data[start+3]=d.axis
+        data[start+7]=1.
+        for i in 48:data[start+8+i]=cells[i]
+    else:data[start+7]=0.
+    var texture:ImageTexture=item.get_meta("detached_field")
+    texture.update(Image.create_from_data(64,64,false,Image.FORMAT_RGBAF,data.to_byte_array()))
 
 func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary) -> void:
     var seen:={}
@@ -145,6 +169,7 @@ func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary) -> void:
             fragments[key]=_part(d,collection)
         seen[key]=true
         var node:Node3D=fragments[key]
+        _update_piece(node,d)
         node.position=geo.local(d.position)
         node.basis=Basis.from_euler(RIG.vec(d.angles))
     for key in fragments.keys():
@@ -248,14 +273,26 @@ func _combustion(p:Dictionary,geo:GEO)->void:
         var site:=geo.geo(origin+frame*local)
         var id:="fire%d-%d"%[p.slot,hit.id]
         if fire>.018:
-            _sample(id,site,.49+.71*fire,minf(.93,.48+fire),Color("322f2e"),3.79,.022)
-            var t:=floori(clock*40.)
+            _sample(id,site,.55+.85*fire,minf(.95,.52+fire),Color("282524"),4.2,.020)
+            var t:=floori(clock*45.)
             if int(last_flame.get(id,-1))==t:continue
             last_flame[id]=t
-            var depth:=minf(.38,.083+3.4/maxf(8.,velocity.length()))
-            _cloud(site,velocity*.68+Vector3.UP*1.4,1.13+2.6*fire,depth,1.16*sqrt(fire),float((t*119+int(hit.id))%87)/14.)
+            # Advect parcels from the previous emission site, not from
+            # one stationary fireball per render frame.
+            var speed:=velocity.length()
+            var depth:=clampf(2.8/maxf(1.,speed*.26),.043,.51)
+            var gap:=minf(.042,emission_dt)
+            var count:=clampi(ceili(speed*gap/.6),1,9)
+            for j in count:
+                var lag:=gap*float(j)/count
+                var seed:=float((t*119+int(hit.id)+11*j)%87)/14.
+                var hot_velocity:=velocity*.74+Vector3.UP*(1.3+1.8*fire)
+                var before:=clouds.size()
+                _cloud(geo.geo(geo.local(site)-velocity*lag),hot_velocity,
+                    (.37+fire*1.05)*(.8+.3*sin(seed)),depth,1.54*sqrt(fire),seed)
+                if clouds.size()>before:clouds.back().age=lag
         elif fuel>.04:
-            _sample(id,site,.19+.35*fuel,.47*fuel,Color("c4bab0"),1.17,.018)
+            _sample(id,site,.22+.38*fuel,.48*fuel,Color("c4bab0"),1.25,.018)
 
 func _cloud(center:Array,velocity:Vector3,diameter:float,duration:float,heat:float,random:float)->void:
     if clouds.size()>=visual_limit:return
@@ -273,10 +310,19 @@ func _cloud(center:Array,velocity:Vector3,diameter:float,duration:float,heat:flo
 func _event(e:Dictionary,packet:Dictionary) -> void:
     var intensity:=0.
     var hot:=0.
+    var instant:float=(e.tick+e.get("fraction",0.))/maxf(30.,packet.get("hz",120.))
+    if e.has("arc") and e.arc.size()==32:
+        var ring:=MeshInstance3D.new()
+        ring.mesh=ImmediateMesh.new()
+        ring.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        ring.material_override=debris_mat
+        add_child(ring)
+        rings.append({"node":ring,"pos":e.position,"start":instant,
+            "x":RIG.vec(e.arcStart),"axis":RIG.vec(e.axis),"arc":e.arc,"reach":e.reach})
     match e.key:
         "proximity","direct","surface":
-            intensity=1.12 if e.weapon!=1 else .17
-            hot=1.25
+            intensity=clampf(sqrt(maxf(0.,float(e.get("workJ",150000.)))/280000.),.16,1.16) if e.weapon!=1 else .12
+            hot=.44 if e.weapon==1 else 1.02
         "structure","bridge":
             intensity=clampf(absf(e.value)*.019,.27,1.67)
             hot=.093
@@ -298,6 +344,9 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
         "touchdown":
             if e.value<.68:return
             intensity=clampf(e.value/12.,.14,.48)
+        "spill":
+            intensity=clampf(sqrt(maxf(10.,absf(e.value))/160.),.65,2.2)
+            hot=1.65
         "scrape","separation":intensity=.235;hot=.126
         "gun":intensity=.043;hot=1.72
         "release":intensity=.128;hot=1.28
@@ -309,9 +358,50 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
         var speed:=rng.randf_range(4.69,21.7)*intensity
         var life:float=rng.randf_range(1.63,5.2)*sqrt(intensity)
         if e.key=="gun":life=.091
-        _cloud(e.position,v*speed,rng.randf_range(5.,17.6)*intensity,life,hot,rng.randf()*5.)
+        var before:=clouds.size()
+        _cloud(e.position,v*speed,rng.randf_range(1.7,8.2)*intensity,life,hot,rng.randf()*5.)
+        if clouds.size()>before:clouds.back().age=maxf(0.,clock-instant)
     if hot>.78:
-        flash={"p":e.position,"at":clock,"level":intensity}
+        flash={"p":e.position,"at":instant,"level":intensity}
+
+func _arcs(geo:GEO)->void:
+    for i in range(rings.size()-1,-1,-1):
+        var ring:Dictionary=rings[i]
+        var age:=maxf(0.,clock-ring.start)
+        var extent:float=ring.reach
+        if age>.16:
+            ring.node.queue_free()
+            rings.remove_at(i)
+            continue
+        ring.node.position=geo.local(ring.pos)
+        var geometry:ImmediateMesh=ring.node.mesh
+        geometry.clear_surfaces()
+        geometry.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+        var x:Vector3=ring.x
+        var axis:Vector3=ring.axis
+        var y:=axis.cross(x)
+        # Match the 32 recorded sector endpoints. An arc stops at the
+        # first skin it encountered instead of passing through the model.
+        var radius:=extent*clampf(sqrt(age/.051),.025,1.)
+        for j in 32:
+            var a:=TAU*j/32.
+            var b:=TAU*(j+1)/32.
+            var dir0:=x*cos(a)+y*sin(a)
+            var dir1:=x*cos(b)+y*sin(b)
+            var tail:=dir0*minf(radius,ring.arc[j])
+            var tip:=dir1*minf(radius,ring.arc[(j+1)%32])
+            if tail.distance_squared_to(tip)<.000001:continue
+            var tangent:=(tip-tail).normalized()
+            var radial:=tangent.cross(axis).normalized()
+            var width:=minf(.019,radius*.06)
+            var sides:=[axis*width,radial*width,-axis*width,-radial*width]
+            for k in 4:
+                var u:Vector3=sides[k]
+                var v:Vector3=sides[(k+1)%4]
+                for point in [tail+u,tip+u,tip+v,tail+u,tip+v,tail+v]:
+                    geometry.surface_set_normal((u+v).normalized())
+                    geometry.surface_add_vertex(point)
+        geometry.surface_end()
 
 func _particles(geo:GEO,dt:float)->void:
     for i in range(clouds.size()-1,-1,-1):
@@ -373,7 +463,8 @@ func _moving(packet:Dictionary,geo:GEO)->void:
         var item:Node3D=sources[id]
         seen[id]=true
         var velocity:=RIG.vec(entry.velocity)
-        if entry.get("attached",-1)>=0:velocity=RIG.vec(entry.axis)*2.
+        if entry.has("axis") and not tracer:
+            velocity=RIG.vec(entry.axis)*maxf(2.,velocity.length())
         item.position=geo.local(entry.position)
         if velocity.length()>1.:
             item.basis=Basis(Quaternion(Vector3.UP if tracer else Vector3.FORWARD,velocity.normalized()))
@@ -381,7 +472,8 @@ func _moving(packet:Dictionary,geo:GEO)->void:
             var power:=float(entry.get("power",0.))
             var smoke:=float(entry.get("smoke",0.))
             var jet:MeshInstance3D=item.get_node("Burn")
-            var length_:float=[0.,0.,1.43,1.43,1.047,1.445,1.83,1.989,.92,1.06,1.366,1.39,1.412][int(entry.type)]
+            var lengths:=[0.,0.,1.43,1.43,1.047,1.445,1.83,1.989,.92,1.06,1.366,1.39,1.412,1.446,1.475,1.993]
+            var length_:float=lengths[clampi(int(entry.type),0,lengths.size()-1)]
             var half:=(.514+.25*sin(clock*199.+id))*power
             jet.visible=power>.005
             jet.scale.z=maxf(.01,half/.071)
@@ -414,15 +506,17 @@ func _moving(packet:Dictionary,geo:GEO)->void:
         sources.erase(id)
 
 func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,dt:float)->void:
-    var next:float=packet.tick/120.
+    var next:float=float(packet.tick)/maxf(30.,float(packet.get("hz",120.)))
     if next<clock:
         last_event=-1
         tracks.clear()
+    emission_dt=maxf(0.,next-clock) if clock>=0. else 0.
     clock=next
     var newest:=last_event
     for e in packet.events:
-        if int(e.tick)>last_event:_event(e,packet)
-        newest=maxi(newest,int(e.tick))
+        var sequence:=int(e.get("seq",e.tick))
+        if sequence>last_event:_event(e,packet)
+        newest=maxi(newest,sequence)
     last_event=newest
     _pieces(packet,geo,aircraft)
     _moving(packet,geo)
@@ -431,5 +525,6 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
     if int(packet.own.end)==0:
         _air(geo,actor,packet.state,packet.own)
     _stream(geo,view)
+    _arcs(geo)
     _particles(geo,dt)
     _shatter(packet,geo)

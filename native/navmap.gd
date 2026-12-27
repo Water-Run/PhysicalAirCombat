@@ -118,7 +118,7 @@ func _clouds()->void:
         weather_shader.set_shader_parameter("volume",air.volume)
         chart.set_shader_parameter("clouds",weather_view.get_texture())
     var geometry:=[size,span,offset]
-    var t:=float(packet.tick)/120.
+    var t:=float(packet.tick)/maxf(30.,float(packet.get("hz",120.)))
     if geometry==cloud_geometry and absf(t-last_cloud)<.24:return
     last_cloud=t
     cloud_geometry=geometry

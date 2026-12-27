@@ -198,7 +198,7 @@ export function loft(p:T.Object3D,m:Paint,rows:Station[],steps=36,
 // local height (or lateral coordinate on the fin), max full thickness].
 export type Rib=[number,number,number,number,number];
 export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
-                     opts:{vertical?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean}={}) {
+                     opts:{vertical?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number}={}) {
   const {vertical=false,pivot=[0,0,0],front=0,rear=1,uvScale=1}=opts;
   const steps=[0,.012,.035,.092,.18,.3,.47,.68,.82,.95,1].map(x=>lerp(front,rear,x));
   if(!vertical && uvScale>3.5) {
@@ -223,7 +223,7 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
           const [a,b]=opts.axis;
           const r=(span-a[1])/(b[1]-a[1]);
           const hinge=lerp(a[2],b[2],r);
-          const clearance=.0025+.162*thickness;
+          const clearance=.002+.036*thickness;
           const cut=(hinge+(opts.moving?clearance:-clearance)-le)/(te-le);
           if(cut<=0||cut>=1)throw new Error("Fin spar lies outside the section");
           u=opts.moving?lerp(cut,1,u):u*cut;
@@ -235,7 +235,11 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
         const y=vertical ? span : height+offset;
         const z=lerp(le,te,u);
         pos.push(x-pivot[0],y-pivot[1],z-pivot[2]);
-        if(vertical) uv.push(span/uvScale, .5-sign*(z-(uvScale>2.7 ? 4.58 : 4.093))/3.54);
+        if(vertical) {
+          const mid=opts.uvMid??(uvScale>2.7?4.58:4.093);
+          const zspan=opts.uvSpan??3.54;
+          uv.push(span/uvScale,.5-sign*(z-mid)/zspan);
+        }
         else if(uvScale>4.) uv.push(span/uvScale, .5-z/6);
         else uv.push(span/uvScale,u);
         const n=pos.length/3-1,a=n-2*cols;
@@ -267,15 +271,17 @@ export function verticalHinge(parent:T.Object3D,skin:Paint,metal:Paint,rows:Rib[
   const a=at(bottom),b=at(top),start=pivot(a),end=pivot(b);
   const axis:[V,V]=[start,end];
   const uvScale=rows.at(-1)![0];
+  const uvMid=uvScale>5?(rows[0][1]+rows[0][2])*.5:undefined;
+  const uvSpan=uvScale>5?Math.max(3.5,(rows[0][2]-rows[0][1])*1.15):undefined;
   const strip=(lo:number,hi:number)=>[at(lo),...rows.filter(r=>r[0]>lo&&r[0]<hi),at(hi)];
-  if(bottom>rows[0][0])foil(parent,skin,strip(rows[0][0],bottom),side,{vertical:true,uvScale});
-  if(top<uvScale)foil(parent,skin,strip(top,uvScale),side,{vertical:true,uvScale});
-  foil(parent,skin,strip(bottom,top),side,{vertical:true,uvScale,axis});
+  if(bottom>rows[0][0])foil(parent,skin,strip(rows[0][0],bottom),side,{vertical:true,uvScale,uvMid,uvSpan});
+  if(top<uvScale)foil(parent,skin,strip(top,uvScale),side,{vertical:true,uvScale,uvMid,uvSpan});
+  foil(parent,skin,strip(bottom,top),side,{vertical:true,uvScale,uvMid,uvSpan,axis});
   const rudder=group(parent,"rudder",start);
   rudder.userData.axis=new T.Vector3(...end).sub(new T.Vector3(...start)).normalize().toArray();
   rudder.userData.bearing=new T.Vector3(...end).sub(new T.Vector3(...start)).toArray();
   const span=strip(bottom+.012,top-.012);
-  foil(rudder,skin,span,side,{vertical:true,uvScale,axis,moving:true,pivot:start});
+  foil(rudder,skin,span,side,{vertical:true,uvScale,uvMid,uvSpan,axis,moving:true,pivot:start});
   rod(parent,metal,start,end,a[4]*.116,b[4]*.116,16);
   return rudder;
 }

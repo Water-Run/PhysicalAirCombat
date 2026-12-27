@@ -239,6 +239,11 @@ func button(key:String) -> void:
             order("next_track")
             lock_request=true
         "store":order("next_weapon")
+        "reset_roll":order("roll_trim",0.)
+        "reset_yaw":order("yaw_trim",0.)
+        "reset_pitch":
+            trim=0.
+            order("trim",trim)
         "trim_up","trim_down","trim_reset":
             trim=clampf(trim+(.047 if key=="trim_up" else -.047),-1.,1.) if key!="trim_reset" else 0.
             order("trim",trim)
@@ -454,6 +459,17 @@ func sample(dt:float) -> Dictionary:
     return axes
 
 func drain() -> Array:
-    var events:=requests
-    requests=[]
+    # Input can deliver several distinct taps between physics steps.
+    # Preserve each edge. The escape handle accepts one press per tick.
+    var events:=[]
+    var pending:=[]
+    var handled:=false
+    for row in requests:
+        if row[0]=="eject":
+            if handled:
+                pending.append(row)
+                continue
+            handled=true
+        events.append(row)
+    requests=pending
     return events

@@ -78,38 +78,39 @@ function engravedFace(c:Context,d:Dial) {
   c.fillStyle=glare;c.fillRect(-128,-128,256,256); c.restore();
 }
 
-function instrumentSet(mig:boolean) {
+function instrumentSet(mig:boolean,chinese=false) {
+  const metric=mig||chinese;
   const d:Record<string,Dial> = {};
   const put=(key:string,name:string,unit:string,min:number,max:number,divisions:number,read:Readout,opts:Partial<Dial>={})=>{
     d[key]={name,unit,min,max,divisions,read,...opts};
   };
-  put("ias",mig?"СКОРОСТЬ":"AIRSPEED",mig?"КМ/Ч ×100":"KNOTS ×100",0,mig?16:8,8,
-    f=>f.cas*(mig?.036:.0194384),{mechanical:true,yellow:mig?12:6.4,red:mig?14:7.3});
-  put("alt",mig?"ВЫСОТА":"ALT",mig?"М ×100":"FT ×100",0,10,10,
-    f=>f.altitude*(mig?.01:.0328084)+5,{sweep:360,cyclic:true,mechanical:true,
+  put("ias",mig?"СКОРОСТЬ":chinese?"表速":"AIRSPEED",metric?"KM/H ×100":"KNOTS ×100",0,metric?16:8,8,
+    f=>f.cas*(metric?.036:.0194384),{mechanical:true,yellow:metric?12:6.4,red:metric?14:7.3});
+  put("alt",mig?"ВЫСОТА":chinese?"高度":"ALT",metric?"M ×100":"FT ×100",0,10,10,
+    f=>f.altitude*(metric?.01:.0328084)+5,{sweep:360,cyclic:true,mechanical:true,
       labels:["5","6","7","8","9","0","1","2","3","4"],
-      secondary:f=>f.altitude*(mig?.001:.00328084)+5});
-  put("vsi",mig?"ВАР":"VERT",mig?"М/С":"FPM ×1000",-10,10,10,f=>f.climb*(mig?.1:.19685),
+      secondary:f=>f.altitude*(metric?.001:.00328084)+5});
+  put("vsi",mig?"ВАР":chinese?"升降":"VERT",metric?"M/S":"FPM ×1000",-10,10,10,f=>f.climb*(metric?.1:.19685),
     {sweep:284,mechanical:true});
-  put("aoa",mig?"УГОЛ":"AOA","α °",-10,40,10,f=>f.alpha,{yellow:mig?22:15,red:mig?26:19});
-  put("g",mig?"ПЕРЕГР":"ACCEL","G",-4,10,7,f=>f.nz,{red:mig?9:7.3,mechanical:true});
-  put("fuel",mig?"ТОПЛ":"FUEL",mig?"КГ ×100":"LB ×100",0,mig?36:45,9,f=>f.fuel*(mig?.01:.022046));
-  put("flaps",mig?"ЗАКР":"FLAPS","DEG",0,mig?25:40,5,f=>f.controls.flap*(mig?25:40));
-  put("volts",mig?"СЕТЬ":"DC","V",0,32,8,f=>f.volts,{red:30});
-  put("radalt",mig?"РВ":"R ALT",mig?"M":"FT",0,10,10,f=>f.agl*(mig?.01:.00328084));
-  put("mach",mig?"ЧИСЛО М":"MACH","×10",0,25,5,f=>f.mach*10,{yellow:19,red:23});
-  put("clock",mig?"ЧАСЫ":"CLOCK","MIN",0,60,12,f=>30+f.time/60,
+  put("aoa",mig?"УГОЛ":chinese?"迎角":"AOA","α °",-10,40,10,f=>f.alpha,{yellow:metric?22:15,red:metric?26:19});
+  put("g",mig?"ПЕРЕГР":chinese?"过载":"ACCEL","G",-4,10,7,f=>f.nz,{red:metric?9:7.3,mechanical:true});
+  put("fuel",mig?"ТОПЛ":chinese?"油量":"FUEL",metric?"KG ×100":"LB ×100",0,metric?36:45,9,f=>f.fuel*(metric?.01:.022046));
+  put("flaps",mig?"ЗАКР":chinese?"襟翼":"FLAPS","DEG",0,mig?25:40,5,f=>f.controls.flap*(mig?25:40));
+  put("volts",mig?"СЕТЬ":chinese?"电压":"DC","V",0,32,8,f=>f.volts,{red:30});
+  put("radalt",mig?"РВ":chinese?"无高":"R ALT",metric?"M":"FT",0,10,10,f=>f.agl*(metric?.01:.00328084));
+  put("mach",mig?"ЧИСЛО М":chinese?"马赫":"MACH","×10",0,25,5,f=>f.mach*10,{yellow:19,red:23});
+  put("clock",mig?"ЧАСЫ":chinese?"时钟":"CLOCK","MIN",0,60,12,f=>30+f.time/60,
     {sweep:360,cyclic:true,mechanical:true,labels:["30","35","40","45","50","55","60","5","10","15","20","25"],
       secondary:f=>30+f.time});
   for (const i of [0,1]) {
-    const label=mig?(i===0?" Л":" П"):(i===0?" L":" R");
-    put("rpm"+i,(mig?"ОБ":"RPM")+label,"%",0,110,11,f=>f.engines[i].n2,{yellow:99,red:104});
-    put("egt"+i,(mig?"ТГ":"EGT")+label,"°C ×100",0,10,10,f=>f.engines[i].egt*.01,{yellow:7.5,red:8.8});
-    put("oil"+i,(mig?"МАС":"OIL")+label,"PSI",0,80,8,f=>f.engines[i].oil,{red:72});
-    put("hyd"+i,(mig?"ГИДР":"HYD")+label,mig?"КГ/СМ²":"PSI ×100",0,mig?240:36,6,
-      f=>f.pressure[i]*(mig?210:30),{red:mig?225:34});
-    put("flow"+i,(mig?"РАСХ":"FLOW")+label,mig?"T/H":"LB/H ×1K",0,10,10,
-      f=>f.engines[i].flow*(mig?.001:.0022046));
+    const label=mig?(i===0?" Л":" П"):chinese?(i===0?" 左":" 右"):(i===0?" L":" R");
+    put("rpm"+i,(mig?"ОБ":chinese?"转速":"RPM")+label,"%",0,110,11,f=>f.engines[i].n2,{yellow:99,red:104});
+    put("egt"+i,(mig?"ТГ":chinese?"排温":"EGT")+label,"°C ×100",0,10,10,f=>f.engines[i].egt*.01,{yellow:7.5,red:8.8});
+    put("oil"+i,(mig?"МАС":chinese?"滑油":"OIL")+label,"PSI",0,80,8,f=>f.engines[i].oil,{red:72});
+    put("hyd"+i,(mig?"ГИДР":chinese?"液压":"HYD")+label,metric?"KG/CM²":"PSI ×100",0,metric?240:36,6,
+      f=>f.pressure[i]*(metric?210:30),{red:metric?225:34});
+    put("flow"+i,(mig?"РАСХ":chinese?"耗油":"FLOW")+label,metric?"T/H":"LB/H ×1K",0,10,10,
+      f=>f.engines[i].flow*(metric?.001:.0022046));
   }
   return d;
 }
@@ -263,8 +264,8 @@ export class Instruments3D {
   private readonly lens=new T.MeshBasicMaterial({color:0xb0e1e1,transparent:true,opacity:.038,depthWrite:false});
   private last=-1;
 
-  constructor(private readonly panel:T.Group,private readonly mig:boolean){
-    this.dials=instrumentSet(mig);
+  constructor(private readonly panel:T.Group,private readonly mig:boolean,chinese=false){
+    this.dials=instrumentSet(mig,chinese);
     const sheet=canvas(6*256,4*256);
     Object.values(this.dials).forEach((dial,i)=>{
       sheet.save();

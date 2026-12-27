@@ -34,11 +34,12 @@ void fragment(){
     float grain=hash(floor(metal*26.)+seed*71.);
     float paint=hash(vec3(seed*214.,1.,22.));
     float scorch=smoothstep(.22,.95,paint+grain*.16+.18*heat);
-    vec3 base=mix(vec3(.098,.136,.163),vec3(.274,.349,.392),seed);
-    if(shard.z>6.5&&shard.z<8.5)base=vec3(.063,.066,.069);
-    base=mix(base,vec3(.024,.022,.021),scorch);
-    float torn=smoothstep(.078,.168,lip);
-    ALBEDO=mix(base,vec3(.417,.403,.365),torn*.71)*(.755+.31*grain);
+    vec3 base=mix(vec3(.22,.26,.29),vec3(.48,.52,.55),fract(seed*3.7));
+    if(shard.z>6.5&&shard.z<8.5)base=vec3(.09,.085,.08);
+    else if(fract(seed*7.1)>.86)base=vec3(.56,.34,.14); // exposed primer/wiring alloy flash
+    base=mix(base,vec3(.028,.024,.020),scorch*.88);
+    float torn=smoothstep(.06,.16,lip);
+    ALBEDO=mix(base,vec3(.62,.60,.55),torn*.82)*(.755+.31*grain);
     if(focus_part>=0){
         bool chosen=int(round(shard.z))==focus_part;
         ALBEDO=chosen?mix(ALBEDO,vec3(.15,.71,.92),.77):ALBEDO*.27;

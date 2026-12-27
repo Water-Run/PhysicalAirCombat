@@ -10,14 +10,15 @@ const alloy=color(0xadb6b7,.43,.69),graphite=color(0x303638,.46,.54);
 const black=color(0x15191d,.47,.25),red=color(0xa23527,.63),amber=color(0xd5a132,.7);
 const sand=color(0x976130,.732),lens=color(0x253834,.19,.66);
 const paint=color(0xb8c2c8,.5,.19),blue=color(0x386c98,.51,.26);
-const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTICE","AIM-9B","R-3S","PL-2"];
+const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTICE","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T"];
+export const storeCount=ids.length;
 
 type XY=[number,number];
 
 export function component(id:number) {
   const p=new T.Group();
   p.name=ids[id];
-  const r=[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065][id];
+  const r=[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065,.0635,.080,.115][id];
   const radius=(z:number,w:number):Station=>[z,w,-w,w];
   const tube=(m:T.Material,a:number,b:number,w=r)=>rod(p,m,[0,0,a],[0,0,b],w,w,32);
   const shell=(m:T.Material,points:XY[])=>loft(p,m,points.map(a=>radius(...a)),40);
@@ -84,14 +85,18 @@ export function component(id:number) {
       c.fillStyle="#a1332a";c.beginPath();
       c.moveTo(-386,0);c.lineTo(-300,0);c.lineTo(-333,13);c.lineTo(-300,0);c.lineTo(-333,-13);
       c.lineWidth=4;c.strokeStyle="#a1332a";c.stroke();
-      c.font="bold 20px monospace";c.fillText(id===5||id===7?"УЧЕБНАЯ":"INERT",-275,8);
+      c.font="bold 20px monospace";c.fillText(id===5||id===7||id===15?"УЧЕБНАЯ":"INERT",-275,8);
       c.restore();
     }
     const material=color(0xffffff,.53,.22);material.map=texture(c);
     shell(material,[[z,r+.00075],[z+length,r+.00075]]);
   }
-  if(id===7){
-    shell(porcelain,[[-2.025,.002],[-1.977,.018],[-1.825,.061],[-1.649,.101],[-1.536,.114],[-1.383,r]]);
+  if(id===7||id===15){
+    if(id===15){
+      window(-1.698,.067);
+      shell(graphite,[[-1.698,.066],[-1.644,.083],[-1.612,.09]]);
+      shell(porcelain,[[-1.612,.09],[-1.52,.107],[-1.383,r]]);
+    }else shell(porcelain,[[-2.025,.002],[-1.977,.018],[-1.825,.061],[-1.649,.101],[-1.536,.114],[-1.383,r]]);
     tube(body,-1.383,1.944);
     strip(-1.39,.021,pewter);
     strip(-1.368,.007,graphite);
@@ -140,6 +145,27 @@ export function component(id:number) {
       seams([-.822,-.448,.233,.834]);stencils(-.416,.57);
     }
     exhaust(tail);
+  }else if(id===13||id===14){
+    // PL-5E (2.893 m x 0.127 m, span 0.617 m) and PL-8 (2.95 m x 0.160 m, span 0.805 m).
+    const pl8=id===14;
+    const fwd=pl8?-1.475:-1.446,aft=pl8?1.475:1.446;
+    window(fwd+.045,r*.68);
+    shell(graphite,[[fwd+.045,r*.68],[fwd+.09,r*.88],[fwd+.16,r],[fwd+.32,r]]);
+    tube(porcelain,fwd+.32,aft-.05);
+    strip(fwd+.35,.032,blue);strip(fwd+.98,.025,amber);strip(aft-.36,.028,red);
+    if(pl8){
+      // Python-3 / PL-8 double-cropped delta canards and wide swept aft fins.
+      cruciform([[-1.18,.08],[-.94,.20],[-.72,.20],[-.64,.08]],porcelain,.25,.006);
+      cruciform([[.68,.08],[1.06,.40],[1.42,.40],[1.44,.08]],steel,.25,.009);
+      seams([-1.14,-.62,.02,.65,1.38]);
+    }else{
+      // PL-5E slim swept forward canards and rollerons at rear tailplane.
+      cruciform([[-1.16,.063],[-.96,.155],[-.84,.155],[-.78,.063]],porcelain,.25,.005);
+      cruciform([[.76,.063],[1.08,.308],[1.39,.308],[1.41,.063]],alloy,.25,.007);
+      seams([-1.12,-.76,-.18,.74,1.35]);
+    }
+    stencils(-.35,.68);
+    exhaust(aft);
   }else if(id>=10){
     // Early exercise rounds. Display housings, bands and nonfunctional
     // tail rollers are drawn independently of the later double-delta fit.

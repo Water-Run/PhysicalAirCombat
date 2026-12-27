@@ -3,16 +3,14 @@ config_version=5
 
 [application]
 config/name="PhysicalAirCombat"
-config/version="2026.12.27.1"
+config/version="2026.12.27.5"
 config/build_id="physical-development"
 config/description="FlightGear-based air combat simulator"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.8", "Forward Plus")
-config/icon="res://physical-air-combat.svg"
+config/icon="res://aircombat.svg"
 boot_splash/bg_color=Color(0.028, 0.04, 0.06, 1)
-boot_splash/show_image=true
-boot_splash/image="res://posters/strait.png"
-boot_splash/fullsize=true
+boot_splash/show_image=false
 
 [display]
 window/size/viewport_width=1600

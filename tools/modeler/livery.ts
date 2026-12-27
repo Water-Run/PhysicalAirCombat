@@ -3,8 +3,25 @@ import * as T from "three";
 import { canvas, color, randomSource, texture, unlit } from "./geometry";
 
 export type AircraftId="F-20"|"F-5E"|"MiG-29A";
-export type ExteriorId=AircraftId|"F-5A";
-export type PlayerId=Exclude<AircraftId,"F-5E">;
+/** AI 机队外模的涂装参数：色板名、机身与垂尾字样。省略时沿用各机既有写法。 */
+/** Airliner marks on the unwrapped fuselage; stations are model z, heights model y. */
+export interface LinerMarks {
+  /** Fuselage sections as [z, centre y, half height], used to place marks on the skin. */
+  profile:[number,number,number][];
+  /** Nose and tail z of the fuselage loft (the u limits of its texture). */
+  limits:[number,number];
+  /** Cheatline as [z0, z1, y0, y1]. */
+  band:[number,number,number,number];
+  /** Door outlines as [z0, z1, y0, y1]. */
+  doors:[number,number,number,number][];
+  /** Window rows as [z0, z1, count, y0, y1]; the first and last window sit on z0 and z1. */
+  windows:[number,number,number,number,number][];
+  /** Title position and size as [z, y, pixels]. */
+  title:[number,number,number];
+}
+export interface FleetMarks {swatch:keyof typeof swatches; body:string; fin:string; sub:string; size?:number; liner?:LinerMarks}
+export type ExteriorId=AircraftId|"F-5A"|"J-7G"|"B737-800"|"A340-313"|"A380-841"|"B737-200"|"J-12"|"F-2A"|"Su-17M4"|"Su-22M4"|"Su-15TM"|"MiG-29M"|"FA-18A";
+export type PlayerId=Exclude<AircraftId,"F-5E">|"J-7G";
 type Context = CanvasRenderingContext2D;
 type Sheet = "body"|"wing"|"fin"|"tail"|"intake"|"shoulder";
 export type Livery="strait"|"tiger"|"aluminum";
@@ -12,6 +29,8 @@ const swatches={
   fulcrum: ["#93a5a7","#657a80","#aebdbe","#c7d0cc","#b32420","#273437"],
   shark: ["#8b9296","#888f93","#8d9394","#a7acac","#4b545a","#222b2e"],
   freedom: ["#b6c3c8","#b3bdc1","#c9d0d1","#d2d8d7","#bc3532","#1e3140"],
+  chengdu: ["#c4cbd0","#b3bbc2","#cfd6da","#dfe4e7","#c63327","#283847"],
+  liner: ["#eff2f5","#dfe6ec","#f7f9fb","#c7d0d8","#1f5b99","#1a2f46"],
   tiger: ["#c7cfd0","#778fa1","#a3b2bc","#dbe0dd","#cb451e","#243242"],
   desert: ["#b0a081","#605844","#79684f","#e2d5bb","#cf3d27","#302f28"],
   aluminum: ["#bac2c5","#9ea5a9","#cad1d2","#e1e4e5","#e57523","#24313d"],
@@ -105,7 +124,7 @@ function warning(c:Context,x:number,y:number,s:number) {
   c.restore();
 }
 
-function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1) {
+function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:FleetMarks) {
   const mig=id==="MiG-29A", shark=id==="F-20";
   const main=type==="body", fin=type==="fin";
   const w=main ? 3072 : type==="shoulder"?2048:1024,h=main ? 1536 : 1024;
@@ -136,10 +155,69 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1) {
       if(s===1) {c.translate(w,0);c.scale(-1,1);}
       const x=(f:number)=> w*(s===1?1-f:f);
       c.save(); c.translate(x(mig?.23:shark?.206:.228),shark?72:0);c.scale(.75,1);
+      if(id==="B737-800"){
+        c.restore();
+        const fx=(f:number)=>x(f);
+        // Full-length commercial airline cheatline (nose to tailcone).
+        const x0=Math.min(fx(.04),fx(.92)), x1=Math.max(fx(.04),fx(.92));
+        c.fillStyle=palette[4];c.fillRect(x0,-18,x1-x0,22);
+        c.fillStyle="#7aa7d6";c.fillRect(x0,6,x1-x0,7);
+        // Forward L1 door, twin overwing exits, and aft L2 door outlines.
+        c.strokeStyle="#263b4d";c.lineWidth=3.5;
+        for(const u of [.122,.798]){
+          c.strokeRect(fx(u)-18,-78,36,74);
+          c.fillStyle="#182b3a";c.beginPath();c.roundRect(fx(u)-6,-66,12,18,4);c.fill();
+        }
+        for(const u of [.465,.493])c.strokeRect(fx(u)-13,-64,26,46);
+        // Window openings and glazing are part of the actual loft.
+        // Bold commercial airline title above forward passenger cabin.
+        c.save();c.translate(fx(.29),-108);
+        lettering(c,"STRAIT AIR",0,0,54,palette[4]);
+        c.restore();
+        c.restore();
+        continue;
+      }
+      if(marks?.liner){
+        c.restore();
+        const L=marks.liner;
+        const px=(z:number)=>x((z-L.limits[0])/(L.limits[1]-L.limits[0]));
+        const py=(z:number,y:number)=>{
+          let j=0;
+          while(j<L.profile.length-2&&L.profile[j+1][0]<z)++j;
+          const a=L.profile[j],b=L.profile[j+1],u=Math.min(1,Math.max(0,(z-a[0])/(b[0]-a[0])));
+          const cy=a[1]+(b[1]-a[1])*u,ry=a[2]+(b[2]-a[2])*u;
+          return h*(Math.acos(Math.min(1,Math.max(-1,(y-cy)/ry)))/(2*Math.PI)-.25);
+        };
+        const [b0,b1,by0,by1]=L.band;
+        c.fillStyle=palette[4];c.beginPath();
+        for(let i=0;i<=32;++i){const z=b0+(b1-b0)*i/32;if(i)c.lineTo(px(z),py(z,by0));else c.moveTo(px(z),py(z,by0));}
+        for(let i=32;i>=0;--i){const z=b0+(b1-b0)*i/32;c.lineTo(px(z),py(z,by1));}
+        c.closePath();c.fill();
+        c.strokeStyle="#263b4d";c.lineWidth=3.5;
+        for(const [z0,z1,y0,y1] of L.doors){
+          c.beginPath();c.moveTo(px(z0),py(z0,y0));c.lineTo(px(z1),py(z1,y0));
+          c.lineTo(px(z1),py(z1,y1));c.lineTo(px(z0),py(z0,y1));c.closePath();c.stroke();
+        }
+        for(const [z0,z1,count,y0,y1] of L.windows){
+          const zc=(z0+z1)/2,ww=Math.abs(px(z1)-px(z0))/Math.max(1,count-1)*.4;
+          const hh=Math.abs(py(zc,y1)-py(zc,y0));
+          for(let k=0;k<count;++k){
+            const z=z0+(z1-z0)*(count>1?k/(count-1):.5);
+            c.fillStyle="#162838";c.beginPath();
+            c.roundRect(px(z)-ww/2,py(z,(y0+y1)/2)-hh/2,ww,hh,Math.min(ww,hh)*.3);c.fill();
+            c.strokeStyle="#c4ced6";c.lineWidth=1.5;c.stroke();
+          }
+        }
+        const [tz,ty,ts]=L.title;
+        c.save();c.translate(px(tz),py(tz,ty));lettering(c,marks.body,0,0,ts,palette[4]);c.restore();
+        c.restore();
+        continue;
+      }
       if(mig) mark(c,0,0,81,palette[5]);
       else if (shark) lettering(c,"F-20  Tigershark",0,0,47,"#f4f7f7","#3e4449");
       else if(id==="F-5A")lettering(c,"A  15",0,0,87,"#142632","#e7e8e6");
-      else lettering(c,"05",0,0,129,"#192d40","#e8eee8");
+      else if(id==="J-7G")lettering(c,"81034",0,0,82,"#b92b24","#e8ebee");
+      else lettering(c,marks?.body??"05",0,0,marks?.size??129,"#192d40","#e8eee8");
       c.restore();
       warning(c,x(.273),-43,.96);
       c.fillStyle="#faca3a";
@@ -167,11 +245,13 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1) {
       c.fillStyle="#e9eded";c.fillRect(.92*w,0,.012*w,h);
     }
     c.save();c.translate(.672*w,.5*h);c.rotate(-Math.PI*.5);
-    c.scale(.78,-1);if(!shark)mark(c,0,0,179,palette[5]);c.restore();
-    c.save();c.translate(w*.469,h*.5);c.rotate(-Math.PI*.5);c.scale(.82,-1);
+    c.scale(.78,-1);if(!shark&&id!=="B737-800"&&!marks?.liner)mark(c,0,0,179,palette[5]);c.restore();
+    const airliner=id==="B737-800"||!!marks?.liner;
+    c.save();c.translate(w*(airliner?.430:.469),h*(airliner?.284:.5));c.rotate(-Math.PI*.5);c.scale(airliner?.64:.82,-1);
     const ink=shark?"#e5eaea":palette[5];
-    lettering(c,mig?"217":shark?"F-20":id==="F-5A"?"015":"085",0,0,shark?139:88,ink);
-    if(!shark)lettering(c,id==="F-5A"?"F-5A":"AC   /   07",0,68,28,ink);c.restore();
+    lettering(c,mig?"217":shark?"F-20":id==="F-5A"?"015":id==="J-7G"?"7G":id==="B737-800"?"B-738":marks?.fin??"085",0,0,shark?139:88,ink);
+    const sub=id==="F-5A"?"F-5A":id==="J-7G"?"PLAAF":id==="B737-800"?"737-800":marks?.sub??"AC   /   07";
+    if(!shark&&sub)lettering(c,sub,0,68,28,ink);c.restore();
     seam(c,0,h*.24,w*.7,h*.24,true);
   } else if(type==="wing" || type==="tail") {
     c.fillStyle=palette[0];c.fillRect(w*.966,0,w*.034,h);
@@ -235,15 +315,15 @@ export class Paints<I extends ExteriorId=AircraftId> {
     metalness:.61,roughness:.08,envMapIntensity:1.47,side:T.FrontSide,depthWrite:false});
   readonly shine=new T.MeshBasicMaterial({color:"#b2e0ea",transparent:true,opacity:.16,
     depthWrite:false,side:T.DoubleSide});
-  constructor(readonly id:I,style:Livery="strait"){
+  constructor(readonly id:I,style:Livery="strait",marks?:FleetMarks){
     const mig=id==="MiG-29A";
-    const p=style==="strait" ? swatches[mig?"fulcrum":id==="F-20"?"shark":id==="F-5A"?"freedom":"tiger"] : swatches[style==="tiger"?"desert":"aluminum"];
-    this.body=surfacePaint("body",p,id);
-    this.intake=surfacePaint("intake",p,id);
-    this.shoulder=mig?surfacePaint("shoulder",p,id):this.body;
-    this.tail=surfacePaint("tail",p,id);
-    this.fins=[-1,1].map(s=>surfacePaint("fin",p,id,s));
-    this.wings=[-1,1].map(s=>surfacePaint("wing",p,id,s));
+    const p=style==="strait" ? swatches[marks?.swatch??(mig?"fulcrum":id==="F-20"?"shark":id==="F-5A"?"freedom":id==="J-7G"?"chengdu":id==="B737-800"?"liner":"tiger")] : swatches[style==="tiger"?"desert":"aluminum"];
+    this.body=surfacePaint("body",p,id,1,marks);
+    this.intake=surfacePaint("intake",p,id,1,marks);
+    this.shoulder=mig?surfacePaint("shoulder",p,id,1,marks):this.body;
+    this.tail=surfacePaint("tail",p,id,1,marks);
+    this.fins=[-1,1].map(s=>surfacePaint("fin",p,id,s,marks));
+    this.wings=[-1,1].map(s=>surfacePaint("wing",p,id,s,marks));
     if(id==="F-5A")for(const sheet of [this.body,this.intake,...this.wings,...this.fins,this.tail]){
       sheet.roughness=.414;sheet.metalness=.469;
     }

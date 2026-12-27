@@ -3,7 +3,7 @@
 // the NASA test aircraft, NTRS 19750004862, figure 1. Coordinates in metres
 // from the project mass reference, right / up / aft. No Tiger II meshes.
 import * as T from "three";
-import {openWell,handed} from "./bays";
+import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "./bays";
 import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,mesh,quad,rod,
   sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
@@ -38,6 +38,22 @@ const fuselage:Station[]=[
 const limits:[number,number]=[fuselage[0][0],fuselage.at(-1)![0]];
 const ribs=smoothLoft(fuselage,4);
 const toStation=(z:number)=>station(ribs,z);
+const ductStations=(side:number):Station[]=>smoothLoft([
+  [-2.218,.168,-.252,.175,side*.686,.786],[-2.112,.178,-.284,.182,side*.699,.727],
+  [-1.965,.185,-.311,.192,side*.705,.649],[-1.74,.201,-.349,.218,side*.694,.611],
+  [-1.268,.229,-.402,.264,side*.666,.663],[-.71,.253,-.424,.297,side*.631,.734],
+  [-.184,.258,-.435,.321,side*.588,.842],[.511,.267,-.43,.338,side*.518,.912],
+  [1.142,.264,-.431,.339,side*.454],[1.978,.275,-.428,.341,side*.422],
+],4);
+const ductL=ductStations(-1),ductR=ductStations(1);
+function f5aSkinY(wx:number,wz:number):number{
+  const ys:number[]=[];
+  const fy=stationBottomY(ribs,wx,wz);if(fy!==null)ys.push(fy);
+  const dy=stationBottomY(wx<0?ductL:ductR,wx,wz);if(dy!==null)ys.push(dy);
+  const wy=wingBottomY(plan.ribs as Rib[],Math.abs(wx),wz);if(wy!==null)ys.push(wy);
+  if(ys.length)return Math.min(...ys);
+  return station(ribs,wz)[2];
+}
 
 export class Freedom {
   readonly root=new T.Group();
@@ -52,11 +68,11 @@ export class Freedom {
     this.greenhouse();
     this.fin();
     const [height,nose,main,track]=spec.contact_m;
-    this.animate.push(landingGear(this.parts[13],this.paint,false,0,[0,0,nose],height));
+    this.animate.push(landingGear(this.parts[13],this.paint,false,0,[0,0,nose],height,f5aSkinY));
     for(const [i,side] of [-1,1].entries()){
       this.intake(side,i);
       this.surfaces(side,i);
-      this.animate.push(landingGear(this.parts[14+i],this.paint,false,1+i,[side*track,0,main],height));
+      this.animate.push(landingGear(this.parts[14+i],this.paint,false,1+i,[side*track,0,main],height,f5aSkinY));
     }
     batch(this.root);
   }
@@ -67,8 +83,9 @@ export class Freedom {
     loft(forward,p.darkMetal,ribs.slice(0,5),52,arc,[0,0,0],limits);
     const fore=loft(forward,p.body,ribs.slice(4,33),52,arc,[0,0,0],limits);
     const waist=loft(center,p.body,ribs.slice(32,81),52,arc,[0,0,0],limits);
-    for(const skin of [fore,waist])openWell(skin,[[-.241,-.771,-5.385],[.241,.06,-3.48]]);
-    for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.199],[1.803,-.092,1.269]));
+    for(const skin of [fore,waist])openWell(skin,[[-.22,-.771,-5.36],[.22,.02,-3.52]],true);
+    noseWell(this.parts[13],p,false,[[-.22,-.46,-5.36],[.22,.02,-3.52]],-.44);
+    for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.199],[1.803,-.092,1.269]),true);
     loft(aft,p.body,ribs.slice(80),52,arc,[0,0,0],limits);
     rod(forward,p.chrome,[0,-.202,spec.nose_m],[0,-.202,-7.73],.009,.027,16);
     rod(forward,p.black,[0,-.202,-7.812],[0,-.202,-7.671],.026,.036,18);
@@ -89,12 +106,11 @@ export class Freedom {
       const vent=sectionPoint(toStation(-5.628),side*1.764);
       for(let j=0;j<6;++j)
         box(forward,p.frame,[vent[0]+side*(.006+.002*j),vent[1],vent[2]+j*.034],[.006,.065,.011],.003).rotation.x=.233;
-      // Air data fairing, paired split doors and two independent belly airbrakes.
-      const brake=group(center,"airbrake",[side*.35,-.475,-.716]);
-      box(brake,p.belly,[0,0,.299],[.24,.028,.63],.014);
-      box(brake,p.strut,[0,.017,.322],[.198,.012,.53],.004);
-      for(let k=0;k<3;k++)rod(brake,p.steel,[-.105,.022,.14+k*.14],[.105,.022,.14+k*.14],.008);
-      rod(brake,p.darkMetal,[-.122,.008,0],[.122,.008,0],.016);
+      // Contoured belly airbrakes conformed flush to the lower fuselage skin.
+      const bx=side*.30,bz=-.716,by=f5aSkinY(bx,bz);
+      const brake=group(center,"airbrake",[bx,by,bz]);
+      contourPanel(brake,p.belly,p.strut,[bx,by,bz],side*.18,side*.42,bz,bz+.62,f5aSkinY,.020,6,6);
+      rod(brake,p.darkMetal,[-.11,.008,0],[.11,.008,0],.014);
       box(aft,p.frame,[side*.55,-.074,5.231],[.036,.124,.472],.012);
       for(let k=0;k<9;++k)box(aft,p.darkMetal,[side*(.648-k*.001),-.034,3.17+k*.066],[.009,.176,.021],.003);
       const end:V=[side*.39,-.342,4.721];
@@ -115,8 +131,8 @@ export class Freedom {
     const structure=group(center,"airframe frames");
     structure.userData.internals=true;
     for(let n=8;n<21;++n){
-      const [z,w,l,h]=fuselage[n],y=(l+h)*.5,r=(h-l)*.461;
-      hoop(structure,p.frame,[z,w*.925,y-r,y+r],.013,-Math.PI,Math.PI,20);
+      const [z,w,l,h]=fuselage[n],y=(l+h)*.5,r=(h-l)*.37;
+      hoop(structure,p.frame,[z,w*.76,y-r,y+r],.012,-Math.PI,Math.PI,20);
     }
   }
   greenhouse(){
@@ -187,15 +203,18 @@ export class Freedom {
     const cladding=loft(duct,p.intake,smoothLoft(sections,4),40);
     openWell(cladding,handed(side,[.269,-.82,.199],[1.803,-.092,1.269]));
     loft(duct,p.plain,lip,40);
-    loft(duct,p.cavity,[lip[3],[-1.738,.154,-.244,.158,side*.642,.85],[-1.17,.121,-.228,.125,side*.603],
+    loft(duct,p.cavity,[lip[3],[-1.738,.142,-.231,.145,side*.681,.85],[-1.17,.13,-.211,.115,side*.656],
       [-1.066,.002,-.06,-.057,side*.6]],32);
-    const fan=group(unit,"front fan",[side*.621,-.052,-1.41]);
+    const fan=group(unit,"front fan",[side*.665,-.052,-1.41]);
     fan.userData.engine=index;
+    const throat=disc(duct,p.cavity,[side*.665,-.052,-1.375],.163,48);
+    throat.rotation.y=Math.PI;
+    throat.scale.y=1.18;
     rod(fan,p.frame,[0,0,.016],[0,0,-.055],.056,.01,20);
     for(let k=0;k<18;k++){
       const a=tau*k/18;
       rod(fan,p.darkMetal,[.048*Math.cos(a),.048*Math.sin(a),.004],
-        [.142*Math.cos(a+.18),.142*Math.sin(a+.18),0],.012,.006,6);
+        [.126*Math.cos(a+.18),.126*Math.sin(a+.18),0],.012,.006,6);
     }
     box(duct,p.plain,[side*.526,-.032,-2.036],[.021,.464,.434],.007).rotation.x=-.045;
     for(const y of [-.163,.103])rod(duct,p.darkMetal,[side*.472,y,-2.1],[side*.54,y,-2.1],.011);
@@ -218,7 +237,9 @@ export class Freedom {
     // have zero dihedral, with drooped, separately hinged stabilators.
     const extension:Rib[]=[[.46,-2.117,.363,-.187,.091],[.71,-1.844,.3,-.189,.093],
        [.869,-1.471,.286,-.191,.085],[1.123,-.978,.251,-.191,.055]];
-    foil(root,p.wings[i],extension,side,{uvScale:4.05});
+    const shoulder=foil(root,p.wings[i],extension,side,{uvScale:4.05});
+    // Trim the inboard web back to the duct wall, including the underside.
+    openWell(shoulder,handed(side,[.22,-.39,-2.25],[.817,.15,-1.27]));
     const wing=[array.slice(0,seam+1),array.slice(seam)];
     for(const [j,rows] of wing.entries()){
       const carrier=j===0?root:tip;
@@ -229,7 +250,10 @@ export class Freedom {
         const at=pivot(f),g=group(carrier,label,at);
         g.userData.hinge=f;
         g.userData.axis=new T.Vector3(last[0]-begin[0],0.,side*(lerp(last[1],last[2],f)-at[2])).normalize().toArray();
-        foil(g,mat,rows,side,{front:a,rear:b,pivot:at,uvScale:4.046});
+        // Stop the movable slat at the nacelle. The structural planform
+        // still carries the buried root, but no blade enters the inlet.
+        const section=(!j&&label==="leading edge")?rows.slice(1):rows;
+        foil(g,mat,section,side,{front:a,rear:b,pivot:at,uvScale:4.046});
       };
       const skin=foil(carrier,mat,rows,side,{front:.151,rear:hinge-.001,uvScale:4.046});
       if(!j)openWell(skin,handed(side,[.269,-.82,.199],[1.92,-.093,1.269]),true);
@@ -257,10 +281,10 @@ export class Freedom {
       this.animate.push(stores(Math.abs(where[0])<=array[seam][0]?root:tip,p,side,k,where,k===1,height));
     }
     const pivot:V=[side*.76,-.211,4.425];
-    rod(this.parts[9+i],p.steel,[side*.50,-.198,4.425],[side*.77,-.211,4.425],.038,.036,14);
+    rod(this.parts[9+i],p.plain,[side*.48,-.198,4.425],[side*.64,-.206,4.425],.075,.058,14);
     const plane=group(this.parts[9+i],"stabilator",pivot);
     plane.userData.axis=[1,-side*.0699,side*.033];
-    const stabilator:Rib[]=[[.76,3.218,5.110,-.211,.122],[.96,3.350,5.086,-.225,.111],
+    const stabilator:Rib[]=[[.48,3.16,5.14,-.198,.128],[.76,3.218,5.110,-.211,.122],[.96,3.350,5.086,-.225,.111],
       [1.406,3.644,5.044,-.257,.088],[2.081,4.072,4.984,-.304,.045],[2.159,4.153,4.969,-.309,.031]];
     foil(plane,p.tail,stabilator,side,{pivot,uvScale:2.256});
     rod(plane,p.frame,[-.02,0,0],[.14,0,0],.038,.038,16);

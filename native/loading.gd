@@ -22,7 +22,7 @@ var skip:=false
 
 func open(model:String,where_:String,phase:String,count:int,naming:=2)->void:
     code=model
-    poster=ART.artwork(model)
+    poster=preload("res://aircombat.svg") if code=="brand" else ART.artwork(model)
     shade=ART.gradient(Color("060e1700"),Color("030813ff"))
     info=where_
     title="海峡两岸" if model=="strait" else ART.NAMES.alias(model,naming)
@@ -62,6 +62,9 @@ func _draw()->void:
     if poster==null:return
     visible_frames+=1
     drawn_seconds=elapsed
+    if code=="brand":
+        _brand()
+        return
     var scale_:=maxf(size.x/poster.get_width(),size.y/poster.get_height())
     var pixels:=Vector2(poster.get_size())*scale_
     draw_rect(Rect2(Vector2.ZERO,size),C.BLACK)
@@ -92,3 +95,35 @@ func _draw()->void:
         draw_rect(Rect2(pos,Vector2(width-7.,4.)),C.BLUE if i<stage else Color("60728b85"))
         if stage==i:
             draw_rect(Rect2(pos+Vector2((width-35.)*fposmod(elapsed*1.283,1.),0),Vector2(28.,4.)),C.PALE)
+
+func _brand()->void:
+    draw_rect(Rect2(Vector2.ZERO,size),Color("0b1017"))
+    var centre:=size*Vector2(.5,.42)
+    var span:=clampf(minf(size.x,size.y)*.22,104.,216.)
+    var t:=1.-exp(-elapsed*5.)
+    centre.y+=span*(1.-t)*.22
+    for sign_ in [-1.,1.]:
+        for lane in range(1,7):
+            var offset:=.10+.104*lane
+            var points:=PackedVector2Array()
+            var colors:=PackedColorArray()
+            for j in 81:
+                var u:=float(j)/80.
+                var v:=u*2.2-1.07
+                var widening:=smoothstep(-.59,.34,v)*(.42-.034*lane)
+                points.append(centre+span*Vector2(sign_*(offset+widening),v))
+                var pulse:=exp(-pow((u-fposmod(elapsed*.75+lane*.087,1.))/.115,2.))
+                colors.append(Color(.26,.67,1.,t*sin(u*PI)*(.08+.52*pulse)))
+            draw_polyline_colors(points,colors,1.5,true)
+    draw_set_transform(centre,.045*sin(bearing*.65),Vector2.ONE*(.82+.18*t))
+    draw_texture_rect(poster,Rect2(Vector2.ONE*(-span*.5),Vector2.ONE*span),false)
+    draw_set_transform(Vector2.ZERO)
+    var y:=size.y*.42+span*.8
+    draw_string(C.font(1),Vector2(size.x*.5-325.,y),"PhysicalAirCombat",HORIZONTAL_ALIGNMENT_CENTER,650.,37,C.INK)
+    draw_string(C.font(0),Vector2(size.x*.5-325.,y+37.),info,HORIZONTAL_ALIGNMENT_CENTER,650.,16,C.MUTED)
+    var w:=minf(540.,size.x*.54)
+    var origin:=Vector2((size.x-w)*.5,size.y-93.)
+    draw_rect(Rect2(origin,Vector2(w,3)),C.RULE)
+    draw_rect(Rect2(origin,Vector2(w*float(stage)/maxi(stages,1),3)),C.BLUE)
+    _text(status,origin+Vector2(0.,34.),15,0,C.MUTED)
+    _text("%02d / %02d"%[stage,stages],origin+Vector2(w-71.,34.),15,2,C.PALE)

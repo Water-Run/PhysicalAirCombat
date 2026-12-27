@@ -11,7 +11,7 @@ static var transparent_skin:Shader
 static var components:Dictionary={}
 
 static func component(number:int)->Node3D:
-    if number<2 or number>12:return Node3D.new()
+    if number<2 or number>=preload("res://designations.gd").STORES.size():return Node3D.new()
     if not components.has(number):
         components[number]=load("res://generated/store-%d.scn"%number)
     var packed:PackedScene=components[number]
@@ -277,8 +277,9 @@ func inspect(which:int)->void:
     for m in materials:m.set_shader_parameter("inspection",choice)
 
 func _jet(frame: Node3D,index: int) -> void:
-    var r:=.499 if mig else (.435 if id=="F-20" else .282 if id=="F-5A" else .313)
-    var depth:=3.81 if mig else 3.52 if id=="F-20" else 2.55
+    if id=="B737-800":return
+    var r:=.499 if mig else (.435 if id=="F-20" else .335 if id=="J-7G" else .282 if id=="F-5A" else .313)
+    var depth:=3.81 if mig else 3.52 if id=="F-20" else 2.95 if id=="J-7G" else 2.55
     var plume:=MeshInstance3D.new()
     var hull:=BoxMesh.new()
     hull.size=Vector3(r*2.42,r*2.42,depth)
@@ -454,7 +455,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var part: int=action.part
         var power: Array=motors[mini(action.engine,motors.size()-1)] if motors.size()>0 else [0,1,0]
         var base: Transform3D=action.base
-        var leg:=part-13
+        var leg:=int(node.get_meta("leg", part-13))
         var travel:=float(legs[leg]) if leg>=0 and leg<3 else gear
         var k:Array=mechanism[leg] if leg>=0 and leg<mechanism.size() else []
         var lift:=1.-smoothstep(.105,.901,travel)
@@ -467,7 +468,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "tip":
                 node.visible=not broken.has(part) and _tip_attached(side)
             "gear swing":
-                node.visible=travel>.003 or mode==5
+                node.visible=travel>.003 or mode==5 or asset.get_meta("type","") in ["B737-800","J-7G"]
                 var pitch:=float(k[0]) if not k.is_empty() else lift*((-1.55 if mig else 1.53) if part==13 else (1.54 if mig else .28))
                 var roll:=float(k[1]) if not k.is_empty() else (0. if mig or part==13 else -side*lift*1.4)
                 node.basis=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
@@ -489,7 +490,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     if not mig:projector.light_energy=11.2 if p.get("landing",false) else 3.7
             "oleo":
                 var shorten:=float(k[3]) if not k.is_empty() else (.36*lift if mig and part==13 else 0.)
-                node.position.y=-action.extension+clampf(p.compression[leg]+shorten,0.,action.extension*.54)
+                node.position.y=-action.extension+clampf((p.compression[leg] if leg<3 else 0.)+shorten,0.,action.extension*.54)
                 node.rotation.y=-a[0]*.52*(1.-lift) if part==13 else float(k[2]) if not k.is_empty() else side*lift*PI*.5 if mig else 0.
                 # The swivel is about the axle centre. Without this
                 # compensation the offset fork sweeps the tyre through
@@ -498,7 +499,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     var offset:=side*.406*.68*.64
                     node.position.x=base.origin.x+offset*(1.-cos(node.rotation.y))
                     node.position.z=base.origin.z+offset*sin(node.rotation.y)
-            "wheel": node.rotation.x=-p.wheel[leg]
+            "wheel": node.rotation.x=-(p.wheel[leg] if leg<3 else 0.)
             "canopy hinge":
                 node.visible=not escape.get("hoodAway",false)
                 node.rotation.x=p.canopy*.72
@@ -539,6 +540,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "sweep hinge": node.transform=base
             "propeller": node.rotation.z=float(power[10]) if power.size()>10 else 0.
             "front fan": node.rotation.z=side*fmod(time*maxf(0.,power[0])*87.,TAU)
+            "intake cone":
+                var mach_val:=float(telemetry.get("mach",0.))
+                node.position.z=base.origin.z+clampf((mach_val-1.0)*.16,0.,.24)
             "droop nose": node.rotation.x=-.196*gear
     for entry in nozzles:
         if entry.index>=motors.size():
@@ -567,17 +571,24 @@ func fragment(index: int) -> Node3D:
         return null
     var clone:Node3D=parts[index].duplicate(0)
     clone.visible=true
-    _strip_detached(clone,index)
+    # Private snapshot. Keep the actual holes and deformation after
+    # separation without continuing to follow the parent's changing skin.
+    var surface_data:=last_lattice.duplicate()
+    if surface_data.size()!=64*64*4:surface_data.resize(64*64*4)
+    var tex:=ImageTexture.create_from_image(Image.create_from_data(64,64,false,Image.FORMAT_RGBAF,surface_data.to_byte_array()))
+    clone.set_meta("detached_field",tex)
+    clone.set_meta("surface_data",surface_data)
+    _strip_detached(clone,index,tex)
     return clone
 
-func _strip_detached(node:Node3D,index:int)->void:
+func _strip_detached(node:Node3D,index:int,tex:ImageTexture=null)->void:
     for child in node.get_children():
         if not child is Node3D:continue
         var label:=str(child.get_meta("label",""))
         if child is Light3D or label in ["plume","lamp","beacon"] or (child.has_meta("pylon") and int(child.get_meta("part",-1))!=index):
             child.free()
         else:
-            _strip_detached(child,index)
+            _strip_detached(child,index,tex)
     if node is MeshInstance3D:
         var material:Material=node.get_active_material(0)
         if material is ShaderMaterial and material.shader==SKIN:
@@ -586,8 +597,10 @@ func _strip_detached(node:Node3D,index:int)->void:
             # Do not sample next frame's parent-body displacement texture
             # on a separated motor, canopy or pylon.
             var frozen:ShaderMaterial=material.duplicate()
-            frozen.set_shader_parameter("structure_active",false)
-            frozen.set_shader_parameter("member",-1)
+            if tex!=null:frozen.set_shader_parameter("skeleton",tex)
+            frozen.set_shader_parameter("detached_piece",tex!=null)
+            frozen.set_shader_parameter("structure_active",tex!=null)
+            if tex==null:frozen.set_shader_parameter("member",-1)
             if node.get_meta("spar",false) and field!=null:
                 frozen.set_shader_parameter("rails",ImageTexture.create_from_image(field.get_image()))
             node.set_surface_override_material(0,frozen)

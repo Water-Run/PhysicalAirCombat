@@ -27,6 +27,10 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
+    for flag in app.arguments:
+        if flag.begins_with("--trial-qa="):
+            await _trial(int(flag.get_slice("=",1)))
+            return
     if not app.quick:
         await grab("home",29)
         if app.arguments.has("--home-only"):
@@ -40,12 +44,23 @@ func run(subject:Node) -> void:
         app.home._navigate(6)
         await grab("config")
         var value:float=app.selection.fuel
+        app.home.fuel_kg.text="119"
+        app.home.fuel_kg.text_changed.emit("119")
+        var ratio:=119./float(app.home.charts[app.home.model].fuel_capacity_kg)
+        ensure(app.home.fuel_caption.text.contains("%.1f %%"%(ratio*100.)) and app.home.fuel_kg.text=="119","live kg edit")
         app.home._commit_kg("1031.5")
         ensure(absf(app.selection.fuel*app.home.charts[app.home.model].fuel_capacity_kg-1031.5)<.00001,"fuel mass snapped")
         app.home._set_fuel(value*app.home.charts[app.home.model].fuel_capacity_kg,true)
         app.preferences.stats_mode=2
         app.home.redraw_page()
         await grab("performance")
+        var card:Control=app.home.performance
+        ensure(Rect2(Vector2.ZERO,card.size).encloses(card.get_node("Collapse").get_rect()),"performance action overflow")
+        app.home._select_model("J-7G")
+        await grab("j7-loadout")
+        for i in range(4):
+            var item:OptionButton=app.home.page.get_node("station_"+str(i))
+            ensure(item.text==("PL-8" if i<2 else "PL-5E"),"J7 preset hidden in station "+str(i))
         app.preferences.stats_mode=1
         app.home._select_model("MiG-29A")
         app.home._fit_station(4,4)
@@ -80,8 +95,30 @@ func run(subject:Node) -> void:
         app.home.plan_changed.emit("hour")
         app.home._navigate(5)
         await grab("scenarios")
+        var flight_plan:Dictionary=app.selection.duplicate(true)
+        app.home._navigate(9)
+        var editor=app.home.page.get_node("Sandbox")
+        await grab("sandbox")
+        editor._apply(5)
+        await grab("sandbox-ring")
+        ensure(app.selection==flight_plan,"sandbox edited live selection")
+        ensure(app.home.trial.sandbox==4 and editor.panel.get_node("LaunchTrial").disabled==false,"trial conditions")
         app.home._navigate(8)
         await grab("manual-missiles")
+        var index_view=app.home.shelf
+        ensure(index_view.position.x==0. and app.home.reader.position.x>0.,"directory belongs at left")
+        index_view.scroll.scroll_vertical=270
+        await get_tree().process_frame
+        var prior_offset:=int(index_view.scroll.scroll_vertical)
+        index_view.items["load/13"].pressed.emit()
+        await get_tree().process_frame
+        ensure(app.home.shelf==index_view and index_view.scroll.scroll_vertical==prior_offset,"directory jumped on click")
+        index_view.toggle.pressed.emit()
+        ensure(app.home.shelf.compact and app.home.entry=="load/13","collapse changed selection")
+        app.home.shelf.toggle.pressed.emit()
+        await get_tree().process_frame
+        await get_tree().process_frame
+        ensure(app.home.shelf.scroll.scroll_vertical==prior_offset,"directory jumped after expand")
         app.home.shelf.query.text="mig29"
         app.home.shelf.render()
         ensure(app.home.shelf.first=="air/MiG-29A","model number search")
@@ -97,6 +134,10 @@ func run(subject:Node) -> void:
         app.home._navigate(2)
         app.home._select_model("F-5A")
         await grab("freedom")
+        app.home._select_model("J-7G")
+        await grab("j7g")
+        app.home._select_model("B737-800")
+        await grab("b737")
         app.home._select_model("MiG-29A")
         app.home._select_view(1)
         await grab("hangar",20)
@@ -107,11 +148,24 @@ func run(subject:Node) -> void:
         ensure(app.home.shelf.first=="view:all_vision","deep setting search blackout")
         app.home._pick_entry(app.home.shelf.first)
         ensure(app.home.focused_setting=="all_vision","focus setting highlight")
+        app.home.shelf.query.text="帧率"
+        app.home.shelf.render()
+        ensure(app.home.shelf.first=="physics:physicsHz","deep setting search physicsHz")
         app.home.shelf.query.text="航迹"
         app.home.shelf.render()
         ensure(app.home.shelf.first=="labels/0:only_tracks","deep setting search tracks")
+        app.home.shelf.query.text="DSH"
+        app.home.shelf.render()
+        ensure(app.home.shelf.first=="agent:kernel_mode","deep setting search DSH kernel")
         app.home.searches[3]=""
         app.home.focused_setting=""
+        app.home._pick_entry("agent")
+        await grab("llm-settings")
+        app.preferences.palette=1
+        app.home.redraw_page()
+        await grab("llm-settings-light")
+        app.preferences.palette=0
+        app.home.redraw_page()
         app.home._pick_entry("media")
         await grab("media")
         app.home._pick_entry("view")
@@ -155,6 +209,12 @@ func run(subject:Node) -> void:
         app.home._navigate(1)
         await grab("network")
         app.home._navigate(0)
+        app._open_agent()
+        await app._attach_viewport_screenshot()
+        await grab("agent-home",10)
+        ensure(is_instance_valid(app.agent_panel) and app.agent_panel.visible and app.agent_panel.pending_images.size()==1,"agent home panel + screenshot")
+        app.agent_panel.pending_images.clear()
+        app.close_agent_panel()
         app.home._select_model("MiG-29A")
         app.selection.scenario=4
         app.home.primary.pressed.emit()
@@ -247,6 +307,18 @@ func run(subject:Node) -> void:
     ensure(viewer.frame.recorded_fields[0]==app.runtime.skin_field(0),"recorded skin field diverged")
     viewer.advance(-1)
     ensure(viewer.frame.tick==tick-1,"missed a physics step")
+    ensure(viewer.chart_data.size()==viewer.ticks.size(),"trace skipped input frames")
+    viewer._pin()
+    var pin:Array=app.flight.replay_anchor.duplicate()
+    viewer._units()
+    viewer._submit("12.5")
+    ensure(viewer.ticks[viewer.cursor]<=12.5 and is_equal_approx(viewer.time_pos,12.5),"fractional tick seek")
+    ensure(pin==app.flight.replay_anchor,"pinned camera moved")
+    viewer._units()
+    viewer._submit("0:00.1")
+    ensure(absf(viewer.frame.tick-viewer.hz_rate*.1)<=1.,"time seek")
+    viewer._pin()
+    viewer.seek(viewer.ticks.size()-2)
     await grab("instant-replay")
     app._end_replay()
     ensure(app.mode==app.State.PAUSE and app.frame.tick==tick,"playback moved live solver")
@@ -259,6 +331,12 @@ func run(subject:Node) -> void:
     plate._quick()
     await grab("pause-settings")
     plate._quick()
+    app._open_agent()
+    await app._attach_viewport_screenshot()
+    await grab("agent-pause",10)
+    ensure(is_instance_valid(app.agent_panel) and app.agent_panel.visible and app.agent_panel.context_tag=="pause" and app.agent_panel.pending_images.size()==1,"agent pause panel + screenshot")
+    app.agent_panel.pending_images.clear()
+    app.close_agent_panel()
     ensure(app.frame.tick==tick,"pause advanced simulation")
     app._command("help")
     await grab("pause-help")
@@ -274,4 +352,82 @@ func run(subject:Node) -> void:
     ensure(app.mode==app.State.MENU,"return to plan")
     ensure(app.driver.flight_active==false,"return left pilot control active")
     print("QA route complete, errors ",app.error_count," audio delivered ",app.flight.sound.delivered," late blocks ",app.flight.sound.late_blocks," peak ",app.flight.sound.peak)
+    app._quit(0 if app.error_count==0 else 1)
+
+# Capture a reproducible, non-personal trial. Start through the same buttons
+# as a player and use the saved result stream for every camera frame.
+func _trial(which:int)->void:
+    if not ensure(which>=0 and which<7,"unknown trial"):return
+    var craft:="J-7G" if which in [1,4,5] else "F-20"
+    app.home._select_model(craft)
+    app.selection.loadout=3
+    app.selection.erase("stations")
+    app.selection.hour=11.
+    app.home._navigate(9)
+    var editor=app.home.page.get_node("Sandbox")
+    editor._apply(which)
+    if "--dry-trial" in app.arguments:editor._value("testFuel",0.)
+    editor._value("trialSpeed",1.)
+    editor._value("physicsHz",240 if which in [1,5] else 120)
+    await grab("trial-%d"%which,8)
+    editor.panel.get_node("LaunchTrial").pressed.emit()
+    for i in 3600:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL,"sandbox did not open"):return
+    var hz:=int(app.frame.hz)
+    var last:=ceili(hz*(3.7 if which<3 else 1.8))
+    for i in 2000:
+        if app.frame.tick>=last:break
+        await get_tree().process_frame
+    if not ensure(app.frame.tick>=last,"trial not advancing"):return
+    app._toggle_pause()
+    await grab("trial-%d-inspect"%which,6)
+    app._command("replay")
+    if not ensure(app.mode==app.State.REPLAY,"trial tape did not open"):return
+    var viewer=app.playback
+    viewer.playing=false
+    if not ensure(viewer.ticks.size()==viewer.chart_data.size(),"missing trial plot"):return
+    var strike:=-1
+    for row in viewer.events:
+        var ev:Dictionary=row[1]
+        if strike<0 and ev.key in ["impact","scrape","structure","direct","proximity","inert_contact","ricochet","inert_exit"]:strike=int(row[0])
+        if ev.key not in ["part_impact","shedding"]:print("TRIAL ",ev.key," at ",ev.tick+ev.get("fraction",0.)," part ",ev.part)
+    if not ensure(strike>=0,"expected a contact for preset "+str(which)):return
+    viewer.seek(strike)
+    viewer._units()
+    app.flight.camera.pan(Vector2(228.,-18.))
+    viewer.seek(strike)
+    viewer._pin()
+    var saved:Array=app.flight.replay_anchor.duplicate()
+    viewer.advance(1)
+    if not ensure(saved==app.flight.replay_anchor,"trial camera moved"):return
+    await grab("trial-%d-event"%which,4)
+    viewer._pin()
+    if which<3:
+        var motion:=Vector3(viewer.frame.own.velocity[0],0.,viewer.frame.own.velocity[2]).normalized()
+        var right:=motion.cross(Vector3.UP)
+        var centre:=motion*14.-Vector3.UP*float(viewer.frame.state.agl)*.5
+        var eye:=centre+right*41.+Vector3.UP*9.-motion*7.
+        app.flight.camera.look_at_from_position(eye,centre)
+        viewer._pin()
+    var first:=maxi(0,strike-roundi(hz*.24))
+    viewer.seek(first)
+    var dir:=folder+"/trial-"+str(which)+("-dry" if "--dry-trial" in app.arguments else "")+"/"
+    DirAccess.make_dir_recursive_absolute(dir)
+    viewer.visible=false
+    var count:=0
+    var until:=mini(viewer.ticks.size(),strike+roundi(hz*(.65 if which<3 else .32)))
+    var step:=maxi(1,roundi(hz/72.)) if which<3 else 1
+    for i in range(first,until,step):
+        if i>first:viewer._show(i,false)
+        await RenderingServer.frame_post_draw
+        if not ensure(get_viewport().get_texture().get_image().save_png(dir+"%04d.png"%count)==OK,"trial frame"):return
+        count+=1
+    viewer.visible=true
+    app._end_replay()
+    app._command("exit")
+    await grab("trial-%d-return"%which,10)
+    ensure(app.home.section==9,"trial back did not return to editor")
+    print("TRIAL COMPLETE ",which," frames ",count," hz ",hz," errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

@@ -51,7 +51,13 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         const auto weights=a.weight();
         s.store_kg=weights[0]+weights[1];
         s.mounts_kg=a.suspended();
-        if(s.airborne && s.fuel>.01){
+        if(mission.test.kind!=TestConditions::Kind::off){
+            s.altitude_m=s.ground_m+mission.test.height;
+            s.tas_mps=mission.test.speed;
+            s.climb_mps=-mission.test.sink;
+            s.pitch_deg=mission.test.pitch;
+            s.roll_deg=mission.test.bank;
+        }else if(s.airborne && s.fuel>.01){
             if(auto balanced=Dynamics::trim(root_,s))s=*balanced;
         }
         const int id=int(slots.size());
@@ -72,7 +78,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     for(int i=0;i<mission.players;++i) {
         const bool opposing=scenario==Scenario::duel && (i%2);
         const bool landing=scenario==Scenario::approach;
-        const double ahead=from_ground ? 150.+i*62. : landing ? -6800.-i*1360. :
+        const double ahead=mission.test.kind!=TestConditions::Kind::off?240.:from_ground ? 150.+i*62. : landing ? -6800.-i*1360. :
                              opposing ? 32100.+i*407. : 4600.-i*516.;
         const double right=from_ground||landing ? 0. : (i%2?1.:-1.)*i*171.;
         const double height=from_ground ? 0. : landing ? 365.+i*80. : 2410.+i*76.;
@@ -100,6 +106,23 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         }
     }
     record("spawn",*slots[0]);
+    if(mission.test.kind>=TestConditions::Kind::cannon){
+        // A non-steering test body crosses a free aircraft. Missing the
+        // aircraft is a valid result. No part is preselected or damaged.
+        const auto& trial=mission.test;
+        auto& owner=*slots[0];
+        const Vec directions[]={{1,0,0},{-1,0,0},{0,0,1},{0,0,-1}};
+        const Vec line=directions[trial.direction];
+        const Vec shift=trial.direction<2?Vec{0,trial.vertical,trial.offset}:Vec{trial.offset,trial.vertical,0};
+        const auto type=trial.kind==TestConditions::Kind::cannon?Weapon::gun:
+                        trial.kind==TestConditions::Kind::ring?Weapon::r27:Weapon::aim9m;
+        const double outside=.5*std::max(owner.spec.length_m,owner.spec.span_m)+6.;
+        const auto start=owner.frame().world(shift-line*outside).added_to(owner.geo());
+        Effector sample{++serial,owner.id,-1,type,start,owner.velocity()+owner.frame().world(line*trial.relative_speed)};
+        sample.fault=trial.kind==TestConditions::Kind::inert?3:0;
+        sample.test_body=true;
+        objects.push_back(sample);
+    }
     // This exercise begins with the residual energy of a local overload.
     // Its direction and the surviving load paths determine what fails.
     if(scenario==Scenario::damage)

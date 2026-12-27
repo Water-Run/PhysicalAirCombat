@@ -32,6 +32,8 @@ var expanded_fleet:=true
 var preview_axes:=Vector3.ZERO
 const VIEW:=["外观","座舱","仪表","正上","正侧","正前"]
 signal launch
+signal run_trial(values:Dictionary)
+var trial:Dictionary={}
 signal soundtrack(key:String)
 var map_selected:=false
 signal connect_room(url:String,key:String,role:String,seat:int,callsign:String)
@@ -39,8 +41,10 @@ signal preview(model:String,view:int)
 signal center_view
 signal settings_changed
 signal configure_inputs
+signal open_agent
 signal leave
 signal notice(text:String)
+var dsh:Node
 var config:Dictionary
 var preferences:Dictionary
 var fields:Array
@@ -65,7 +69,8 @@ var wheel:=0.
 var closing:=false
 
 const SIM_DEFAULTS:={"pilotTolerance":1.,"environmentRate":1.,"assistLevel":2,"initialHealth":1.,
-    "lifeHours":0.,"wearMode":0,"reliability":0}
+    "lifeHours":0.,"wearMode":0,"reliability":0,"physicsHz":120}
+const PHYSICS_PRESETS:=[30,60,120,180,240,360]
 const TOLERANCE:=[1.,.85,.5,1.5,2.5,0.]
 const CLOCK_SPEED:=[0.,.5,1.,3.,10.,60.,200.]
 const HELP_NAMES:=["直接操纵","增稳","增稳与过载保护"]
@@ -77,6 +82,7 @@ var mode_buttons:Array[Button]=[]
 var fuel_slider:HSlider
 var fuel_kg:LineEdit
 var fuel_caption:Label
+var fuel_edited:=false
 
 func _value(key:String,v:Variant)->void:
     config[key]=v
@@ -121,7 +127,7 @@ func _physics_options(x:float,w:float)->void:
     _focus_mark("reliability",b,423.,cell,76.)
     if automatic:C.label(page,"按使用情况抽取",x,453.,cell,46.,17,C.PALE)
     else:_numeric("initialHealth",x,453.,cell,1.,100.,"%",100.)
-    C.field(page,["绝对可靠","真实","游戏性","极不可靠"],config.reliability,b,453.,cell,46.,
+    C.field(page,["绝对可靠","真实","高故障率","极不可靠"],config.reliability,b,453.,cell,46.,
         func(i):_value("reliability",i))
     _field_title("已飞小时",x,525.,cell)
     _field_title("设计寿命  ·  "+config.aircraft,b,525.,cell)
@@ -136,7 +142,42 @@ func _physics_options(x:float,w:float)->void:
     _focus_mark("environmentRate",x,694.,cell,78.)
     C.field(page,["静止","0.5 ×","现实 · 1 ×","3 ×","10 ×","60 ×","200 ×"],
         CLOCK_SPEED.find(config.environmentRate),x,724.,cell,48.,func(i):_value("environmentRate",CLOCK_SPEED[i]))
-    C.label(page,"日照与气温随环境时间变化",b,725.,cell,44.,16,C.MUTED)
+    _field_title("物理模拟频率 (30 – 360 Hz)",b,694.,cell)
+    _focus_mark("physicsHz",b,694.,cell,104.)
+    var hz_w:=122.
+    var p_w:=(cell-hz_w-6.)/float(PHYSICS_PRESETS.size())
+    for i in PHYSICS_PRESETS.size():
+        var hz_val:int=PHYSICS_PRESETS[i]
+        var b_btn:=C.button(page,str(hz_val),b+i*p_w,724.,p_w-3.,48.,func():
+            _value("physicsHz",hz_val);redraw_page(),
+            "selected" if int(config.physicsHz)==hz_val else "default","",13)
+        b_btn.alignment=HORIZONTAL_ALIGNMENT_CENTER
+        for st in ["normal","hover","pressed"]:
+            var sb:=b_btn.get_theme_stylebox(st).duplicate()
+            if sb is StyleBoxFlat:
+                sb.content_margin_left=2.
+                sb.content_margin_right=2.
+                b_btn.add_theme_stylebox_override(st,sb)
+    var hz_box:=SpinBox.new()
+    hz_box.name="physicsHz"
+    hz_box.min_value=30.
+    hz_box.max_value=360.
+    hz_box.step=1.
+    hz_box.value=float(clampi(int(config.get("physicsHz",120)),30,360))
+    hz_box.suffix=" Hz"
+    hz_box.value_changed.connect(func(v):_value("physicsHz",int(round(v))))
+    var hz_le:=hz_box.get_line_edit()
+    hz_le.alignment=HORIZONTAL_ALIGNMENT_CENTER
+    hz_le.add_theme_font_override("font",C.font(2))
+    hz_le.add_theme_font_size_override("font_size",15)
+    for st in ["normal","focus"]:
+        var le_sb:=hz_le.get_theme_stylebox(st).duplicate()
+        if le_sb is StyleBoxFlat:
+            le_sb.content_margin_left=6.
+            le_sb.content_margin_right=4.
+            hz_le.add_theme_stylebox_override(st,le_sb)
+    C.place(page,hz_box,b+cell-hz_w,724.,hz_w,48.)
+    C.label(page,"更高频率提升气动、弹性和撞击解算精度，CPU 开销相应增加。",b,778.,cell,28.,14,C.MUTED)
     C.button(page,"恢复模拟默认值",x,805.,222.,47.,func():
         for key in SIM_DEFAULTS:_value(key,SIM_DEFAULTS[key])
         redraw_page(),"secondary","renew",16)
@@ -161,10 +202,12 @@ func _commit_kg(text:String)->void:
     if not is_instance_valid(fuel_kg) or not fuel_kg.is_inside_tree():return
     var raw:=text.strip_edges().trim_suffix("kg").strip_edges()
     var current:float=charts[model].fuel_capacity_kg*config.fuel
+    var changed:=fuel_edited
+    fuel_edited=false
     if not raw.is_valid_float() or not is_finite(raw.to_float()):
-        _set_fuel(current,false)
+        _set_fuel(current,changed)
         return
-    _set_fuel(raw.to_float(),absf(current-raw.to_float())>.0005)
+    _set_fuel(raw.to_float(),changed or absf(current-raw.to_float())>.0005)
 
 func _fuel_control(x:float,w:float)->void:
     var capacity:=float(charts[model].fuel_capacity_kg)
@@ -173,7 +216,7 @@ func _fuel_control(x:float,w:float)->void:
     fuel_slider.name="FuelPercent"
     fuel_slider.min_value=0
     fuel_slider.max_value=100
-    fuel_slider.step=1.
+    fuel_slider.step=.01
     fuel_slider.value_changed.connect(func(percent):_set_fuel(capacity*percent/100.,not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)))
     fuel_slider.drag_ended.connect(func(changed):
         if changed:preview.emit(model,display))
@@ -186,7 +229,18 @@ func _fuel_control(x:float,w:float)->void:
     fuel_kg.add_theme_font_override("font",C.font(2))
     fuel_kg.add_theme_font_size_override("font_size",18)
     fuel_kg.text_submitted.connect(func(v):_commit_kg(v);fuel_kg.release_focus())
+    fuel_edited=false
     var entry:=fuel_kg
+    fuel_kg.text_changed.connect(func(v:String):
+        if entry!=fuel_kg:return
+        var raw:=v.strip_edges().trim_suffix("kg").strip_edges()
+        if not raw.is_valid_float() or not is_finite(raw.to_float()):return
+        var ratio:=clampf(raw.to_float()/capacity,0.,1.)
+        fuel_edited=fuel_edited or not is_equal_approx(ratio,float(config.fuel))
+        config.fuel=ratio
+        fuel_caption.text="内油   %.1f %%"%(ratio*100.)
+        fuel_slider.set_value_no_signal(ratio*100.)
+        if is_instance_valid(performance):performance.update_mass(ratio))
     fuel_kg.focus_exited.connect(func():
         if entry==fuel_kg:_commit_kg(entry.text))
     fuel_kg.tooltip_text="可手输公斤数，最大 %.0f kg"%capacity
@@ -198,8 +252,8 @@ func _performance(margin:float)->void:
     var data:=_stores_for(config)
     if data.is_empty():return
     var mode:=int(preferences.get("stats_mode",1))
-    var panel_w:=minf(338.,side*.426) if mode else 185.
-    var panel_h:=float([41.,158.,428.][mode])
+    var panel_w:=minf(372.,side*.44) if mode else 196.
+    var panel_h:=float([41.,192.,574.][mode])
     performance=CARD_INFO.new()
     C.place(page,performance,side-panel_w-29.,size.y-margin-panel_h,panel_w,panel_h)
     performance.changed.connect(func(index):preferences.stats_mode=index;settings_changed.emit();redraw_page())
@@ -357,7 +411,8 @@ func _flight() -> void:
     C.divider(page,side,size.y-129.,width_)
     var desc:="RWY %s    %d m    %03d°    ELEV %d m"%[field.end,field.length,field.heading,field.alt]
     C.label(page,desc,x,size.y-128.,w,47,16,C.MUTED,2)
-    primary=C.button(page,"开始飞行",side,size.y-76.,width_,76.,func():launch.emit(),"primary","arrow--right",23)
+    C.button(page,"损伤沙盒",side,size.y-76.,155.,76.,_navigate.bind(9),"secondary","cube",17)
+    primary=C.button(page,"开始飞行",side+156.,size.y-76.,width_-156.,76.,func():launch.emit(),"primary","arrow--right",23)
     _call_to_action(primary)
 
 func _call_to_action(b:Button)->void:
@@ -379,7 +434,8 @@ const PREFS:=[
     ["labels","界面","标记与信息","标签 其他飞机 传感器航迹 仅显示 敌我 距离 屏外 提示 消息 本机 marker labels"],
     ["media","设备","画面与声音","视场角 画质 分辨率 渲染比例 TAA 体积云 抗锯齿 操纵轴 振动 触屏 陀螺仪 音量 音乐 音效 提示音 声场 FOV audio"],
     ["inputs","设备","外设与按键","键盘 鼠标 摇杆 手柄 油门 校准 组合键 键位 绑定 controls HOTAS"],
-    ["physics","飞行","机体与机组","过载 耐受 无限 健康 寿命 飞行员 可靠性 时间速率 辅助 随机 故障 疲劳 环境 初始状态 physics"]]
+    ["physics","飞行","机体与机组","过载 耐受 无限 健康 寿命 飞行员 可靠性 时间速率 辅助 随机 故障 疲劳 环境 初始状态 physics"],
+    ["agent","智能体","LLM 与智能体","LLM AI 大模型 API Key Base URL DeepSeek OpenAI Claude Anthropic Gemini Ollama DSH 内核 多模态 视觉 识图 截屏 智能体 助手 agent"]]
 const SETTING_ITEMS:=[
     ["view:view","界面","视角与界面 · 进入飞行时的镜头","F1 F2 F3 默认镜头 视角 camera view"],
     ["view:units","界面","视角与界面 · 飞行信息条单位","公制 英制 跟随机型 unit"],
@@ -425,15 +481,49 @@ const SETTING_ITEMS:=[
     ["physics:assistLevel","飞行","机体与机组 · 键鼠飞行辅助","直接操纵 增稳 过载保护 assist"],
     ["physics:wearMode","飞行","机体与机组 · 机体初始状态","手动 随机 临近退役 wear"],
     ["physics:initialHealth","飞行","机体与机组 · 初始健康度","健康度 完好"],
-    ["physics:reliability","飞行","机体与机组 · 部件可靠性","绝对可靠 真实 游戏性 极不可靠 故障"],
+    ["physics:reliability","飞行","机体与机组 · 部件可靠性","绝对可靠 真实 高故障率 极不可靠 故障"],
     ["physics:lifeHours","飞行","机体与机组 · 已飞小时与设计寿命","寿命 疲劳 小时 service life"],
-    ["physics:environmentRate","飞行","机体与机组 · 环境时间速率","静止 0.5 现实 3 10 60 200 时间 倍率"]]
+    ["physics:environmentRate","飞行","机体与机组 · 环境时间速率","静止 0.5 现实 3 10 60 200 时间 倍率"],
+    ["physics:physicsHz","飞行","机体与机组 · 物理模拟频率","30 60 120 180 240 360 Hz 物理 帧率 频率 subtick 步长 精细度"],
+    ["agent:base_url","智能体","LLM 与智能体 · 服务地址 (Base URL)","LLM API DeepSeek OpenAI Gemini Anthropic Ollama 代理 网关 URL"],
+    ["agent:api_key","智能体","LLM 与智能体 · API 密钥","API Key token 凭证 密钥 sk-"],
+    ["agent:model","智能体","LLM 与智能体 · 模型名称","model deepseek-flash gpt qwen claude gemini 模型"],
+    ["agent:vision","智能体","LLM 与智能体 · 多模态视觉发图","多模态 视觉 图片 截屏 识图 vision image"],
+    ["agent:kernel_mode","智能体","LLM 与智能体 · DSH 内核运行模式","DSH Cordis 内核 桥接 bridge harness"],
+    ["agent:temperature","智能体","LLM 与智能体 · 温度 / Token / 工具步数","temperature max_tokens steps 推理 参数"],
+    ["agent:confirm_dangerous","智能体","LLM 与智能体 · 高危操作二次确认","安全 弹射 抛挂 确认 approval"],
+    ["agent:system_prompt","智能体","LLM 与智能体 · 自定义系统提示词","system prompt 人设 提示词 指令"]]
 var media_open:=false
+var agent_open:=false
 var focused_setting:=""
 var searches:={3:"",4:""}
 var entry:="start"
 var atlas_image:Texture2D
 var shelf:DIR
+var reader:Control
+var directory_states:={3:{"collapsed":false,"groups":{},"y":0},4:{"collapsed":false,"groups":{},"y":0}}
+
+func _toggle_index()->void:
+    directory_states[section].collapsed=not directory_states[section].collapsed
+    redraw_page()
+
+func _content()->void:
+    # Only the reading pane changes on selection. In particular the selected
+    # list item, scroll offset and keyboard focus stay on the same control.
+    if is_instance_valid(reader) and reader.get_parent()==page:
+        page.remove_child(reader)
+        reader.queue_free()
+    reader=Control.new()
+    reader.name="Content"
+    reader.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    C.place(page,reader,width_,0.,side,size.y)
+    var parent:=page
+    page=reader
+    _hero()
+    page=parent
+    reader.set_meta("fixed_preview",section==4 and entry.get_slice("/",0) in ["air","load"])
+    if _light_scheme():C._light(reader)
+
 
 func _focus_mark(target:String,x:float,y:float,w:float,h:float)->void:
     if focused_setting.is_empty() or focused_setting!=target:return
@@ -450,12 +540,21 @@ func _focus_mark(target:String,x:float,y:float,w:float,h:float)->void:
 func _directory(rows:Array,selection:String,deep:Array=[])->void:
     shelf=DIR.new()
     shelf.deep_rows=deep
-    C.place(page,shelf,side,64.,width_,size.y-140.)
+    var settings:Dictionary=directory_states[section]
+    shelf.compact=settings.collapsed
+    shelf.hidden_groups=settings.groups
+    shelf.restore_y=settings.y
+    shelf.set_meta("section",section)
+    shelf.toggle_requested.connect(_toggle_index)
+    C.place(page,shelf,0.,64.,width_,size.y-124.)
     shelf.query_changed.connect(func(v):searches[section]=v)
     shelf.picked.connect(_pick_entry)
     shelf.setup("设置" if section==3 else "飞行手册",rows,selection,searches[section],_light_scheme())
-    primary=C.button(page,"返回飞行计划",side,size.y-76,width_,76,_navigate.bind(0),"primary","arrow--right",22)
-    _call_to_action(primary)
+    primary=C.button(page,"" if shelf.compact else "返回飞行计划",0.,size.y-60.,width_,60.,_navigate.bind(0),
+        "primary","arrow--left",17)
+    primary.tooltip_text="返回飞行计划"
+    if shelf.compact:primary.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+    else:_call_to_action(primary)
 
 func _pick_entry(key:String)->void:
     if section==3:
@@ -472,12 +571,21 @@ func _pick_entry(key:String)->void:
         flight_options=group=="physics"
         appearance_open=group=="appearance"
         media_open=group=="media"
+        agent_open=group=="agent"
     elif section==4:
         entry=key
-    redraw_page()
+    if section in [3,4] and is_instance_valid(shelf) and shelf.is_inside_tree():
+        if not shelf.compact and searches[section]!=shelf.query.text:
+            shelf.query.text=searches[section]
+            shelf.render()
+        shelf.select(key)
+        _content()
+        # The content's top backdrop must stay behind the tab bar.
+        page.move_child(reader,0)
+    else:redraw_page()
 
 func _settings()->void:
-    _directory(PREFS,"appearance" if appearance_open else "physics" if flight_options else "media" if media_open else "view",SETTING_ITEMS)
+    _directory(PREFS,"agent" if agent_open else "appearance" if appearance_open else "physics" if flight_options else "media" if media_open else "view",SETTING_ITEMS)
 
 func _media()->void:
     var x:=60.
@@ -603,15 +711,18 @@ func _hangar()->void:
 const SHORTCUT_ROWS:=[
         ["机动",""],["俯仰 / 横滚","W S  /  Q E"],["方向舵 / 轮刹","A D   /   V"],
         ["增减油门","PgUp · PgDn / Z · X"],["慢车 / 军推 / 加力","0  /  8  /  9"],
-        ["键鼠辅助 / 平飞","Ctrl+U / Shift+A"],["俯仰配平","[   ]   Backspace"],
+        ["键鼠辅助 / 平飞","Ctrl+U / Shift+A"],["俯仰 / 横滚配平","↑ ↓  /  ← →"],
+        ["方向舵配平","Ctrl + ← / →"],["全部 / 横滚配平回中","Ctrl + ↑ / ↓"],
+        ["俯仰 / 方向舵回中","Ctrl + Page Up / Page Down"],
         ["航行灯 / 着陆灯","Shift+L / Alt+L"],["滑行灯 / 红外搜索","Ctrl+Alt+L / Alt+I"],["仪表灯 / 手电","Ctrl+Shift+L / L"],["地面操作",""],["电源 / 座舱盖","Y  /  K"],["自动启动 / 关车","Home  /  End"],
         ["左发 / 右发","Shift + 1 / 2"],["驻车 / 起落架","H  /  G"],
-        ["襟翼 / 减速板","F  /  B"],["灭火 / 弹射","Ctrl + 1 / 2    Ctrl + E ×3"],
+        ["襟翼 / 减速板","F  /  B"],["灭火 / 弹射","Ctrl + 1 / 2    Ctrl + E ×3 或 J ×3"],
         ["航电与训练",""],["主模式","1  –  7"],["导航点 / 返航","N  /  Ctrl+I"],["雷达 / 锁定","R  /  Enter"],
         ["切换航迹 / 挂载","Tab  /  C"],["总保险 / 发射","Shift+S  /  Space"],["热焰弹 / 箔条","Alt+D / Ctrl+D"],
         ["抛弃外挂","Ctrl + J"],["观察和界面",""],["座舱 / 尾随 / 环视","F1   F2   F3"],
         ["飞越 / 仪表 / 翼尖","F4   F5   F6"],["电影 / 长焦 / 伴飞","F7   F8   F9"],["俯瞰 / 塔台 / 机腹","F10   F11   F12"],["主体前进 / 后退","Shift / Ctrl + F键"],["主体列表","Ctrl+Shift + F键"],["摄影 / 电影切镜","Shift+P / Shift+N"],["环视 / 缩放","右键单击 / 滚轮"],["退出环视","长按右键 / Esc"],["控制面板 / 地图","\\  /  Ctrl+M"],
-        ["全屏 / 操纵轴","Alt+Enter  /  Alt+X"],["界面显隐 / 截图","Shift+I  /  Ctrl+K"],["鼠标操纵 / 回中","J  /  Num 5"],
+        ["全屏 / 操纵轴","Alt+Enter  /  Alt+X"],["界面显隐 / 截图","Shift+I  /  Ctrl+K"],["鼠标操纵 / 回中","Alt+J  /  Num 5"],
+        ["智能体面板","Ctrl + Shift + A"],
         ["暂停","Esc  /  P"],["手柄",""],["飞行 / 视线","左摇杆 / 右摇杆"],["方向舵 / 油门","肩键 / 十字键上下"],
         ["发射 / 轮刹","RT  /  LT"],["锁定 / 热焰弹","A  /  B"],["切换挂载 / 航迹","X  /  Y"],
         ["起落架 / 襟翼","十字键左右"],["暂停 / 视角","Start / Back"]]
@@ -643,7 +754,7 @@ func _read_entry()->void:
         var steps:=[
             ["选择飞行任务","选择飞机和起降机场。自由飞行直接从空中开始，冷舱启动从断电状态开始。"],
             ["启动与滑行","Home 启动，H 释放驻车，Page Up / Down 或 Z / X 调整油门。"],
-            ["空中操纵","Q / E 控制滚转，A / D 控制方向舵，W / S 控制俯仰。可使用方向键。"],
+            ["空中操纵","Q / E 控制滚转，A / D 控制方向舵，W / S 控制俯仰。方向键调节配平。"],
             ["按需显示界面","Shift+I 切换辅助界面，Alt+X 切换操纵轴，反斜杠打开控制面板。触屏双指轻点切换。"]]
         for i in steps.size():
             var y:=216.+134.*i
@@ -710,8 +821,18 @@ func _read_entry()->void:
                 if e is InputEventMouseButton and e.pressed:
                     if e.double_click:stage.reset_view()
                     elif e.button_index in [4,5]:stage.tick(0.,{},[],Vector2.ZERO,-1. if e.button_index==4 else 1.))
-            C.field(page,RIG.MODES,0,side-224.,110.,179.,46.,func(i):stage.rig.inspect(i);stage.repaint())
-        C.label(page,"机体图鉴    /    "+("可驾驶" if code in aircraft_options else "AI"),45.,91.,side-289.,35.,16,C.PALE,2)
+            var icons:=["color-palette","cube","grid","temperature","windy","layers","pressure"]
+            var modes:Array[Button]=[]
+            for i in RIG.MODES.size():
+                var btn:=C.button(page,"",side-340.+42.*i,103.,40.,40.,func():
+                    stage.rig.inspect(i)
+                    stage.repaint()
+                    for j in modes.size():C.skin(modes[j],"selected" if i==j else "dark"),
+                    "selected" if i==0 else "dark",icons[i])
+                btn.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+                btn.tooltip_text=RIG.MODES[i]
+                modes.append(btn)
+        C.label(page,"机体图鉴    /    "+("可驾驶" if code in aircraft_options else "AI"),45.,91.,side-389.,35.,16,C.PALE,2)
         C.label(page,code+"    "+str(info.name),43.,129.,side-290.,67.,37,C.INK,1)
         var data:=[["机长","%.2f m"%info.length_m],["翼展","%.2f m"%info.span_m],["翼面积","%.2f m²"%info.area_m2],
             ["发动机","%d × %s"%[info.engine_count,info.get("engine",info.engines[0].id)]],["内油","%d kg"%info.fuel_capacity_kg],["设计正过载","%.1f g"%info.limit_g]]
@@ -829,7 +950,7 @@ func _hero()->void:
             summary.add_theme_color_override("font_shadow_color",Color("000000cf"))
             summary.add_theme_constant_override("shadow_offset_y",1)
         return
-    C.divider(page,0.,64.,size.x,size.y-64.,Color("101318"))
+    C.divider(page,0.,64.,side if section in [3,4] else size.x,size.y-64.,Color("101318"))
     if section==4:
         _read_entry()
     elif section==1:
@@ -840,7 +961,13 @@ func _hero()->void:
         C.label(page,"房间由服务器同步飞行状态。飞行员可以接管 Agent 驾驶的座位。",61.,size.y-104.,side-92.,46.,17,C.MUTED)
         C.label(page,"WEBSOCKET   /   120 HZ",61.,size.y-60.,side-95.,36.,15,C.PALE,2)
     elif section==3:
-        if media_open:_media()
+        if agent_open:
+            var llm_view:=preload("res://llm_settings.gd").new()
+            C.place(page,llm_view,0.,64.,side,size.y-64.)
+            llm_view.open_agent.connect(func():open_agent.emit())
+            llm_view.notice.connect(func(msg:String):notice.emit(msg))
+            llm_view.setup(dsh,_light_scheme(),focused_setting)
+        elif media_open:_media()
         else:_view_settings()
 
 func _view_settings()->void:
@@ -925,6 +1052,8 @@ func redraw_page()->void:
     performance=null
     fuel_slider=null
     fuel_kg=null
+    if is_instance_valid(shelf) and shelf.is_inside_tree() and is_instance_valid(shelf.scroll):
+        directory_states[int(shelf.get_meta("section"))].y=shelf.scroll.scroll_vertical
     if page!=null:
         remove_child(page)
         page.queue_free()
@@ -932,18 +1061,27 @@ func redraw_page()->void:
     page=Control.new()
     C.full(self,page)
     width_=clampf(size.x*.312,482.,578.)
+    if section in [3,4]:width_=60. if directory_states[section].collapsed else clampf(size.x*.221,295.,390.)
     side=size.x-width_
+    if is_instance_valid(view_area) and view_area.get_parent()==null:view_area.free()
     view_area=Control.new()
     view_area.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     view_area.gui_input.connect(_view_input)
-    C.place(page,view_area,0.,64.,side,size.y-64.)
-    _hero()
-    if section!=8:C.divider(page,side,62.,width_,size.y-62.,Color("17191dfb"))
-    C.divider(page,side,64.,1.,size.y-64.,Color("ffffff17"))
+    if section in [3,4]:
+        page.add_child(view_area)
+        view_area.hide()
+        _content()
+        C.divider(page,0.,64.,width_,size.y-64.,Color("17191dfb"))
+        C.divider(page,width_-1.,64.,1.,size.y-64.,Color("ffffff17"))
+    else:
+        C.place(page,view_area,0.,64.,side,size.y-64.)
+        _hero()
+        if section!=8:C.divider(page,side,62.,width_,size.y-62.,Color("17191dfb"))
+        C.divider(page,side,64.,1.,size.y-64.,Color("ffffff17"))
     C.divider(page,0.,.0,size.x,64.,C.BASE)
     C.divider(page,0.,63.,size.x,1.,Color("41454c"))
     var brand:=TextureRect.new()
-    brand.texture=preload("res://physical-air-combat.svg")
+    brand.texture=preload("res://aircombat.svg")
     brand.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     brand.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     C.place(page,brand,25.,12.,40.,40.)
@@ -952,10 +1090,15 @@ func redraw_page()->void:
     C.label(page,title,79.,7.,brand_end-73.,48.,24,C.INK,1)
     C.divider(page,brand_end+18.,18.,1.,27.,Color("515256"))
     var dx:=brand_end+40.
+    var right_x:=maxf(dx+5.*117.+8.,size.x-482.)
     for i in [0,6,5,1,2,4,3]:
         var w:=117.
-        if i==4:dx=size.x-350.
-        var b:=C.button(page,TABS[i],dx,0.,w,63.,_navigate.bind(i),"nav" if section==i or (section==7 and i==3) or (section==8 and i==4) else "ghost",
+        if i==4:
+            var ai_btn:=C.button(page,"智能体",right_x,0.,132.,63.,func():open_agent.emit(),"ghost","network--3",18)
+            ai_btn.name="tab_agent"
+            ai_btn.tooltip_text="打开飞行智能体（多模态 / DSH 内核）  Ctrl+Shift+A"
+            dx=right_x+132.
+        var b:=C.button(page,TABS[i],dx,0.,w,63.,_navigate.bind(i),"nav" if section==i or (section==7 and i==3) or (section==8 and i==4) or (section==9 and i==5) else "ghost",
             ["plane","user--multiple","cube","settings","help","map","settings--adjust"][i],18)
         b.name="tab_"+str(i)
         dx+=w
@@ -970,8 +1113,20 @@ func redraw_page()->void:
         5:_scenarios()
         6:_configure()
         7:_labels()
+        9:
+            if trial.is_empty():
+                trial=config.duplicate(true)
+                trial["testFuel"]=config.fuel*100.
+                trial["trialSpeed"]=.25
+            var editor:=preload("res://sandbox.gd").new()
+            editor.name="Sandbox"
+            editor.runtime=runtime
+            C.place(page,editor,0.,64.,size.x,size.y-64.)
+            editor.back.connect(_navigate.bind(5))
+            editor.run_trial.connect(func(v):run_trial.emit(v))
+            editor.setup(trial,aircraft_options,fields,charts,_light_scheme())
     _last_light=_light_scheme()
-    if _last_light:C.daylight(page,side if section in [0,2,6,7] or (section==4 and entry.get_slice("/",0) in ["air","load"]) else 0.)
+    if _last_light:C.daylight(page,side if section in [0,2,6,7] else 0.)
 
 var _last_light:=false
 var _last_check_ms:=0
@@ -1097,6 +1252,7 @@ func _configure()->void:
     lock.tooltip_text="本机型按左右成对挂载，修改左侧同步右侧" if required else "左右同位置的挂点联动"
     half=(w-42.)*.5
     var order:=[0,2,4] if model=="MiG-29A" else [0,4,2]
+    order=order.filter(func(k):return data.options[k].size()>1 or data.options[k+1].size()>1)
     for row in order.size():
         var y:=326.+row*89.
         if linked:
@@ -1114,7 +1270,8 @@ func _configure()->void:
             var idx:=opts.find(data.stations[i])
             var kg:float=data.weights[data.stations[i]]
             var px:=x+s*(half+42.)
-            var text_:="%02d   %s%s"%[i+1,"左" if s==0 else "右",["内","中","外"][row]]
+            var level:="内" if row==0 else "外" if row==order.size()-1 else "中"
+            var text_:="%02d   %s%s"%[i+1,"左" if s==0 else "右",level]
             _field_title(text_,px,y,half)
             var mass:=C.label(page,"%.0f kg"%kg,px+half-91.,y,89.,25.,15,C.MUTED,2)
             mass.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -1139,7 +1296,8 @@ func _scenarios()->void:
     var x:=side+32.
     var w:=width_-64.
     _title("任务场景",x,94.,w)
-    C.label(page,"任务库",61.,114.,side-106.,73.,42,C.INK,1)
+    C.label(page,"任务库",61.,114.,side-306.,73.,42,C.INK,1)
+    C.button(page,"损伤沙盒",side-259.,124.,193.,52.,_navigate.bind(9),"primary","cube",18)
     var col:=(side-134.)/3.
     for i in MISSION.size():
         var px:=58.+(i%3)*(col+6.)

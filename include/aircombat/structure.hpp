@@ -30,6 +30,8 @@ SectionMaterial section_material(const Airframe&,int);
 struct BurstWork {
     double work=0.;
     unsigned contacts=0;
+    std::array<double,32> arc{};
+    Vec first_axis{};
     Vec impulse{},moment{};
 };
 

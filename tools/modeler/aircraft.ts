@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
-import {batch,box,bulb,disc,ring,foil,group,hoop,lerp,line,loft,verticalHinge,quad,rod,station,surface,mesh,
+import {batch,box,bulb,clamp,disc,ring,foil,group,hoop,lerp,line,loft,verticalHinge,quad,rod,station,surface,mesh,
         type Station,type Rib,type V} from "./geometry";
-import {openWell,handed,noseOpening,noseWell} from "./bays";
+import {contourPanel,openWell,handed,noseOpening,noseWell,stationBottomY,wingBottomY} from "./bays";
 import {hull,smoothLoft} from "./sections";
 import {canopy} from "./canopy";
 import fleet from "../../data/fleet.json";
@@ -32,9 +32,9 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
   const fore=loft(nose,paint.body,sections.slice(radome*3,split*3+1),48,undefined,undefined,uv);
   const barrel=loft(base,paint.body,sections.slice(split*3,aft*3+1),48,undefined,undefined,uv);
   if(mig||shark){
-    openWell(fore,noseOpening(mig));openWell(barrel,noseOpening(mig));
+    openWell(fore,noseOpening(mig),true);openWell(barrel,noseOpening(mig),true);
     noseWell(parts[Part.NoseGear],paint,mig);
-    if(shark)for(const side of [-1,1])openWell(barrel,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]));
+    if(shark)for(const side of [-1,1])openWell(barrel,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]),true);
   }
   loft(tail,paint.body,sections.slice(aft*3),48,undefined,undefined,uv);
   hoop(nose,paint.black,rows[radome],.007);
@@ -145,20 +145,23 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
   const outer=sweep(shell.slice(0,section+1),shell.map(()=>1),p.intake);
   if(shark){
     sweep(shell.slice(section),shell.map(()=>1),p.intake,parts[Part.Tail]);
-    openWell(outer,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]));
+    openWell(outer,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]),true);
   }
   if(mig){
-    openWell(outer,handed(side,[.99,-.92,-1.45],[1.654,.241,1.16]));
-    openWell(outer,handed(side,[.885,-.016,-1.35],[1.65,.25,-.221]));
+    // Keep the engine nacelle outer wall intact — only open the upper-inboard
+    // auxiliary louver vent slot. Main gear retracts into the wing-root bay
+    // outboard/above the lower engine barrel (sealed by flush doors in cruise).
     openWell(outer,handed(side,[.885,.042,-2.591],[1.354,.35,-1.594]));
     const bay=group(parent,"gear bay");
-    box(bay,p.darkMetal,[.993*side,-.344,-.463],[.021,.653,2.016]);
-    box(bay,p.frame,[1.185*side,-.672,-.463],[.401,.018,2.034]);
-    for(let j=0;j<7;j++){
-      const zz=-1.358+.305*j;
-      rod(bay,p.steel,[1.011*side,-.584,zz],[1.011*side,-.042,zz+.048],.011);
+    // Underside wing-root wheel bay liner (tucked cleanly inside closed bay doors).
+    box(bay,p.darkMetal,[1.50*side,.058,-.35],[.52,.020,1.88]);
+    box(bay,p.frame,[1.24*side,-.025,-.35],[.018,.15,1.88]);
+    box(bay,p.frame,[1.76*side,-.025,-.35],[.018,.15,1.88]);
+    for(let j=0;j<6;j++){
+      const zz=-1.18+.33*j;
+      rod(bay,p.steel,[1.255*side,.042,zz],[1.745*side,.042,zz],.010);
     }
-    rod(bay,p.heat,[1.011*side,-.53,-1.389],[1.011*side,-.53,.496],.014);
+    rod(bay,p.heat,[1.26*side,-.01,-1.20],[1.26*side,-.01,.55],.011);
   }
   const lip=(d:number):Station=>[nose+d,rows[0][1],rows[0][2],rows[0][3],rows[0][4],rows[0][5]];
   sweep([lip(0),lip(-.009),lip(-.007),lip(.014)],[1,.987,.961,.946],p.plain);
@@ -268,7 +271,7 @@ function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
   }
   const deck=mesh(root,surface(pts,uv,index),p.shoulder);
   openWell(deck,handed(side,[.885,-.11,-2.591],[1.354,.95,-1.594]));
-  openWell(deck,handed(side,[.814,-.61,-1.437],[1.958,.149,1.18]));
+  openWell(deck,handed(side,[1.21,-.61,-1.42],[1.92,.02,1.02]),true);
   const duct=group(root,"upper intake duct");
   for(const x of [.887,1.352]){
     const h=x<1?.568:.359;
@@ -329,7 +332,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
       // Open the internal rib end cap without cutting through the upper shell.
       openWell(mainSkin,handed(side,[.84,-.292,.244],[.858,-.221,.987]),true);
     }
-    if(mig && g===root)openWell(mainSkin,handed(side,[1.66,-.37,-1.31],[1.958,.149,-.27]));
+    if(mig && g===root)openWell(mainSkin,handed(side,[1.66,-.37,-1.28],[1.95,.05,-.28]),true);
     const anchor:V=[begin[0]*side,begin[3],lerp(begin[1],begin[2],end)];
     const hinge=group(g,character,anchor);
     foil(hinge,mat,ribs,side,{front:end+.004,pivot:anchor,uvScale:span});
@@ -359,17 +362,17 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   lamp.userData.live=true;
   anim.push(s=>{lamp.visible=s.lamps;});
   const horizontal:Rib[]=mig?[
-    [1.96,3.41,5.60,-.234,.122],[2.02,3.58,5.64,-.244,.11],
+    [1.886,3.32,5.57,-.234,.128],[1.94,3.39,5.61,-.236,.126],[2.02,3.58,5.64,-.244,.11],
     [3.687,5.749,6.64,-.511,.078],[3.89,5.971,6.353,-.548,.04],
   ]:shark?[
-    [.78,3.00,4.90,.020,.114],[1.06,3.16,4.86,.007,.092],
+    [.38,2.94,4.94,.020,.122],[.78,3.00,4.90,.020,.114],[1.06,3.16,4.86,.007,.092],
     [2.304,4.341,4.807,-.067,.046],
   ]:[
     [.524,3.383,5.237,.071,.115],[.98,3.732,5.21,.041,.084],
     [2.15,4.638,5.146,-.042,.027],
   ];
   const pivot:V=[0,horizontal[0][3],mig?4.584:shark?4.001:4.388];
-  if(shark)rod(stab,p.steel,[side*.49,.020,4.001],[side*.79,.020,4.001],.048,.042,14);
+  if(shark)rod(stab,p.plain,[side*.34,.020,4.001],[side*.50,.020,4.001],.085,.068,14);
   const movable=group(stab,"stabilator",pivot);
   foil(movable,p.tail,horizontal,side,{pivot,uvScale:horizontal.at(-1)![0]});
   anim.push(s=>{
@@ -380,7 +383,17 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     foil(root,p.tail,[[1.414,.873,5.434,.085,.196],[1.619,1.12,5.768,-.005,.163],
                       [1.858,1.34,5.621,-.094,.091]],side,{uvScale:2.2});
     rod(root,p.plain,[side*1.698,.014,3.812],[side*1.72,-.218,5.575],.168,.109);
-    rod(root,p.steel,[side*1.608,-.234,4.584],[side*1.945,-.234,4.584],.064,.052,16);
+    // The pivot actually enters the rotating sleeve. The blade clears the
+    // stationary fairing through its entire pitch arc, including roll input.
+    const socket=group(root,"tail socket");
+    loft(socket,p.tail,[
+      [3.12,.054,-.245,.006,1.712*side],[3.36,.114,-.312,-.004,1.750*side,.83],
+      [4.26,.145,-.385,-.018,1.728*side,.73],[4.59,.147,-.389,-.049,1.727*side,.71],
+      [5.28,.116,-.344,-.112,1.754*side,.82],[5.62,.04,-.29,-.155,1.762*side],
+      [5.69,.004,-.236,-.216,1.756*side]],36);
+    rod(socket,p.darkMetal,[side*1.718,-.234,4.584],[side*1.879,-.234,4.584],.093,.081,32);
+    rod(socket,p.steel,[side*1.854,-.234,4.584],[side*1.925,-.234,4.584],.047,.047,24);
+    rod(movable,p.darkMetal,[side*1.881,0,0],[side*1.944,0,0],.065,.052,24);
   }
 }
 
@@ -390,7 +403,7 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
     [.694,3.118,5.381,1.644,.152],[1.854,4.522,5.467,1.763,.094],
     [2.572,5.21,5.582,1.837,.058],[2.617,5.298,5.512,1.84,.036],
   ]:p.id==="F-20"?[
-    [.536,1.677,4.877,0,.181],[.875,2.372,4.798,0,.145],[1.484,2.832,4.678,0,.101],
+    [.36,1.56,4.90,0,.190],[.875,2.372,4.798,0,.145],[1.484,2.832,4.678,0,.101],
     [2.625,3.547,4.329,0,.067],
   ]:[
     [.239,1.886,5.531,0,.2],[.712,2.694,5.419,0,.153],
@@ -398,14 +411,16 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
   ];
   const max=ribs.at(-1)![0], split=mig?.732:.752;
   if(!mig && p.id==="F-20"){
-    loft(parent,p.plain,[[1.424,.052,.698,.777],[1.564,.12,.647,.871],[3.146,.129,.64,.844],
-                          [5.05,.081,.641,.806],[5.409,.009,.694,.748]],20);
+    // Full-depth dorsal fillet rooted deep inside the fuselage crown so the
+    // fin and spine never look detached or floating above the tailcone.
+    loft(parent,p.body,smoothLoft([
+      [1.30,.12,.42,.74],[1.62,.16,.44,.83],[2.45,.15,.46,.82],
+      [3.45,.13,.48,.78],[4.45,.10,.46,.72],[5.08,.07,.44,.65],[5.28,.012,.48,.58]
+    ],3),24,undefined,undefined,[hull["F-20"][0][0],hull["F-20"].at(-1)![0]]);
   } else if(mig) {
-    for(let k=0;k<3;++k) {
-      const y=2.584-k*.204;
-      bulb(parent,p.plain,[(1.844-.021*k)*side,y,5.476],[.076,.09,.282],14);
-    }
-    rod(parent,p.steel,[1.803*side,2.167,5.497],[1.803*side,2.167,5.961],.022,.008);
+    // Sleek MiG-29A 9.12 dielectric fin-tip fairing cap and slender rear probe.
+    bulb(parent,p.plain,[1.836*side,2.54,5.42],[.042,.048,.22],12);
+    rod(parent,p.steel,[1.825*side,2.47,5.48],[1.825*side,2.47,5.88],.014,.005);
   }
   const mat=p.fins[side>0 ? 1:0];
   const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,mig?.252:p.id==="F-20"?.865:ribs[0][0],mig?2.02:max-.08);
@@ -552,13 +567,53 @@ export class Jet {
     const parts=this.parts=groupNames.map(k=>group(this.root,k));
     const anim=this.animate;
     fuselage(parts,p,mig,this.eye,anim);
+    const bodyLoft=smoothLoft(hull[id]);
+    const planRibs=plans[id].ribs as Rib[];
+    const f20Duct=(side:number):Station[]=>smoothLoft([
+      [-2.411,.226,-.541,.173,.828*side,.429],[-2.31,.247,-.561,.192,.835*side,.487],
+      [-2.079,.274,-.572,.209,.839*side,.571],[-1.516,.299,-.571,.253,.821*side,.687],
+      [-.87,.325,-.52,.274,.776*side,.789],[.07,.336,-.48,.304,.706*side,.88],
+      [.861,.302,-.443,.345,.648*side,.94],[1.798,.297,-.418,.344,.569*side],
+    ],3);
+    const f20Fillet:Rib[]=[
+      [.755,-1.018,2.019,-.351,.074],[1.041,-1.332,2.011,-.332,.087],[1.106,-1.988,2.001,-.316,.081],
+      [1.327,-1.954,1.97,-.282,.083],[1.51,-.589,1.905,-.242,.072],[1.652,-.37,1.898,-.226,.067],
+    ];
+    const f20DL=id==="F-20"?f20Duct(-1):[],f20DR=id==="F-20"?f20Duct(1):[];
+    const migShoulderStations=mig?smoothLoft([
+      [-3.55,1.523,.238,.025,.904,.078],[-3.04,1.624,.209,.019,.84,.019],
+      [-2.42,1.687,.178,.003,.802,-.014],[-1.7,1.687,.178,.003,.735,-.041],
+      [-.49,1.687,.178,.003,.608,-.098],[.48,1.687,.178,.003,.492,-.148],
+      [1.54,1.687,.178,.003,.368,-.218],[2.286,1.687,.178,.003,.257,-.267],
+    ],4):[];
+    const skinY=(wx:number,wz:number):number=>{
+      const ys:number[]=[];
+      const fy=stationBottomY(bodyLoft,wx,wz);if(fy!==null)ys.push(fy);
+      if(id==="F-20"){
+        const dy=stationBottomY(wx<0?f20DL:f20DR,wx,wz);if(dy!==null)ys.push(dy);
+        const fiy=wingBottomY(f20Fillet,Math.abs(wx),wz);if(fiy!==null)ys.push(fiy);
+      }
+      if(mig && Math.abs(wx)>=1.15 && Math.abs(wx)<=1.72 && wz>=-2.45 && wz<=2.25){
+        const row=station(migShoulderStations,wz);
+        const bodyRow=station(bodyLoft,wz);
+        const inboard=bodyRow[1]*.60, w=row[1], edge=row[2], base=row[5];
+        const s=clamp((Math.abs(wx)-inboard)/Math.max(1e-4,w-inboard));
+        const u=clamp((wz+2.42)/(2.286+2.42));
+        const wd=.241*(1.49*Math.sqrt(u)-.63*u-1.758*u*u+1.421*u**3-.5075*u**4+.012);
+        const sy=lerp(edge-wd,base,Math.pow(1-s,.66));
+        ys.push(sy);
+      }
+      const wy=wingBottomY(planRibs,Math.abs(wx),wz);if(wy!==null)ys.push(wy);
+      if(ys.length)return Math.min(...ys);
+      return station(bodyLoft,wz)[2];
+    };
     const [h,nose,main,track] = spec.contact_m;
-    anim.push(landingGear(parts[Part.NoseGear],p,mig,0,[0,0,nose],h));
+    anim.push(landingGear(parts[Part.NoseGear],p,mig,0,[0,0,nose],h,skinY));
     for(const [i,side] of [-1,1].entries()){
       engines(parts,p,mig,side,i,anim);
       liftingSurfaces(parts,p,mig,side,i,anim);
       if(mig || i===0) verticalTail(parts[Part.FinL+i],p,mig,side,anim);
-      anim.push(landingGear(parts[Part.GearL+i],p,mig,i+1,[side*track,0,main],h));
+      anim.push(landingGear(parts[Part.GearL+i],p,mig,i+1,[side*track,0,main],h,skinY));
       const panel=plans[id].ribs;
       for(let slot=0;slot<3;slot++) {
         const pos=fleet[id].stations[2*slot+i] as V;
@@ -573,9 +628,9 @@ export class Jet {
         anim.push(stores(parts[surface+i],p,side,slot,pos,!mig&&slot===1,lift));
       }
       if(!mig) {
-        const airbrake=group(parts[Part.Center],"airbrake",[side*.58,-.49,-1.244]);
-        box(airbrake,p.belly,[0,0,.43],[.36,.028,.84],.013);
-        for(let k=-1;k<=1;k++) box(airbrake,p.frame,[.105*k,.022,.426],[.02,.022,.71]);
+        const bx=side*.52,bz=-1.244,by=skinY(bx,bz);
+        const airbrake=group(parts[Part.Center],"airbrake",[bx,by,bz]);
+        contourPanel(airbrake,p.belly,p.frame,[bx,by,bz],side*.34,side*.70,bz,bz+.84,skinY,.022,6,6);
         anim.push(s=>{airbrake.rotation.x=s.speedBrake*.91;});
       }
     }

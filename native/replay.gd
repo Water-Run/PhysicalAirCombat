@@ -22,10 +22,28 @@ var message:=""
 var until:=-1
 var ticks:PackedInt64Array
 
+var hz_rate:=120.
+const TRACE=preload("res://replay_trace.gd")
+var plot:TRACE
+var metric:=0
+var by_tick:=false
+var fixed:=false
+var jump:LineEdit
+var chart_data:=PackedVector4Array()
+var events:Array=[]
+var next_seq:=-1
+var clock_mode:Button
+var camera_lock:Button
+var event_cursor:=-1
+
 func open(source:TAPE,flight:Node,first:bool=false)->void:
     scene=flight
     tape=source
+    hz_rate=maxf(30.,float(tape.header.get("hz",TAPE.HZ)))
     ticks=tape.ticks
+    if tape.overview.size()==ticks.size():
+        chart_data=tape.overview
+        events=tape.marks
     mouse_filter=Control.MOUSE_FILTER_IGNORE
     scene.reset_camera()
     scene.switch(1)
@@ -33,28 +51,52 @@ func open(source:TAPE,flight:Node,first:bool=false)->void:
     scene.sound.reset()
     build()
     resized.connect(build)
-    seek(0 if first else tape.at_tick(ticks[-1]-15*TAPE.HZ))
+    seek(0 if first else tape.at_tick(ticks[-1]-int(round(15.*hz_rate))))
 
 func build()->void:
     for child in get_children():
         remove_child(child)
         child.queue_free()
     var x:=maxf(20.,(size.x-1232.)*.5)
-    var y:=size.y-149.
+    var y:=size.y-282.
     var w:=size.x-2.*x
-    C.divider(self,x,y,w,122.,Color("10161ef5"))
+    C.divider(self,x,y,w,261.,Color("10161ef5"))
     C.divider(self,x,y,w,3.,C.BLUE)
     C.label(self,"飞行回放",x+19.,y+9.,132.,37.,21,C.INK,1)
     stamp=C.label(self,"",x+137.,y+9.,284.,37.,16,C.PALE,2)
     info=C.label(self,"",x+441.,y+9.,w-580.,37.,16,C.INK,2)
     C.button(self,"退出回放",x+w-155.,y+7.,145.,39.,closed.emit,"ghost","close",16)
+    plot=TRACE.new()
+    plot.ticks=ticks
+    plot.hz=hz_rate
+    plot.samples=chart_data
+    plot.marks=events
+    plot.tick_mode=by_tick
+    plot.select(metric)
+    plot.mouse_default_cursor_shape=Control.CURSOR_CROSS
+    plot.mouse_exited.connect(func():plot.hover=-1;plot.queue_redraw())
+    plot.requested.connect(func(i):playing=false;seek(i))
+    C.place(self,plot,x+14.,y+50.,w-28.,90.)
     slider=HSlider.new()
-    slider.min_value=0
-    slider.max_value=maxi(1,ticks.size()-1)
+    slider.min_value=ticks[0]
+    slider.max_value=maxi(ticks[0]+1,ticks[-1])
     slider.step=1
-    slider.set_value_no_signal(maxi(cursor,0))
-    C.place(self,slider,x+20.,y+49.,w-40.,18.)
-    slider.value_changed.connect(func(v):playing=false;seek(roundi(v)))
+    slider.set_value_no_signal(ticks[maxi(cursor,0)])
+    C.place(self,slider,x+78.,y+141.,w-103.,18.)
+    slider.value_changed.connect(func(v):playing=false;seek(tape.at_tick(roundi(v))))
+    C.field(self,TRACE.TITLES,metric,x+14.,y+165.,166.,38.,func(i):metric=i;plot.select(i))
+    clock_mode=C.button(self,"物理步" if by_tick else "时间",x+186.,y+165.,93.,38.,_units,"default","",15)
+    jump=LineEdit.new()
+    jump.name="TimeOrTick"
+    jump.placeholder_text="Tick + 小数" if by_tick else "分:秒 或秒数"
+    jump.text_submitted.connect(_submit)
+    jump.add_theme_stylebox_override("normal",C.rect(C.LAYER,9.,1,C.MUTED))
+    C.place(self,jump,x+285.,y+165.,170.,38.)
+    C.button(self,"跳转",x+460.,y+165.,79.,38.,func():_submit(jump.text),"default","",15)
+    C.button(self,"上一事件",x+547.,y+165.,108.,38.,_event_step.bind(-1),"default","",15)
+    C.button(self,"下一事件",x+660.,y+165.,108.,38.,_event_step.bind(1),"default","",15)
+    camera_lock=C.button(self,"解除固定" if fixed else "固定机位",x+w-160.,y+165.,146.,38.,_pin,"selected" if fixed else "default","camera",15)
+    y+=138.
     play=C.button(self,"暂停" if playing else "播放",x+14.,y+73.,78.,41.,toggle,"primary","",16)
     C.button(self,"− 1 帧",x+96.,y+73.,83.,41.,advance.bind(-1),"default","",15)
     C.button(self,"+ 1 帧",x+183.,y+73.,83.,41.,advance.bind(1),"default","",15)
@@ -66,6 +108,7 @@ func build()->void:
 func toggle()->void:
     if not playing and cursor==ticks.size()-1:seek(0)
     playing=not playing
+    scene.pause(not playing)
     play.text="暂停" if playing else "播放"
 
 func advance(step:int)->void:
@@ -74,13 +117,63 @@ func advance(step:int)->void:
 
 func _readout()->void:
     var s:Dictionary=frame.state
-    stamp.text=HISTORY.event_stamp({"tick":frame.tick})+" / "+HISTORY.event_stamp({"tick":ticks[-1]})
+    stamp.text=HISTORY.event_stamp({"tick":frame.tick},hz_rate)+" / "+HISTORY.event_stamp({"tick":ticks[-1]},hz_rate)
     info.text="%d km/h     %d m     %+.2f g     %.1f %%"%[roundi(3.6*s.tas),roundi(s.altitude),s.nz,100.*s.get("integrity",1.)]
     notices.text=message if int(frame.tick)<=until else "空格播放或暂停    左右逐帧    拖动环视    滚轮缩放    Esc 退出"
     play.text="暂停" if playing else "播放"
-    slider.set_value_no_signal(cursor)
+    if by_tick:stamp.text="Tick %d / %d  ·  %d Hz"%[ticks[cursor],ticks[-1],int(hz_rate)]
+    slider.set_value_no_signal(ticks[cursor])
+    plot.cursor=cursor
+    plot.queue_redraw()
+
+func _units()->void:
+    by_tick=not by_tick
+    plot.tick_mode=by_tick
+    clock_mode.text="物理步" if by_tick else "时间"
+    jump.placeholder_text="Tick + 小数" if by_tick else "分:秒 或秒数"
+    jump.clear()
+    _readout()
+
+func _pin()->void:
+    if not fixed and scene.camera.inside():
+        scene.switch(1)
+        scene.present(frame,0.,"",false)
+    fixed=not fixed
+    scene.pin_replay(fixed)
+    camera_lock.text="解除固定" if fixed else "固定机位"
+    C.skin(camera_lock,"selected" if fixed else "default")
+
+func _submit(raw:String)->void:
+    var values:=raw.strip_edges().split(":")
+    if values.size()>3 or (by_tick and values.size()!=1):return
+    var value:=0.
+    for part in values:
+        if not part.is_valid_float() or not is_finite(part.to_float()) or part.to_float()<0.:return
+        value=value*60.+part.to_float()
+    var t:=clampf(value if by_tick else value*hz_rate,ticks[0],ticks[-1])
+    playing=false
+    jump.release_focus()
+    seek(tape.at_tick(floori(t)))
+    time_pos=t
+    notices.text="定位  %.4f Tick   ·   显示已记录的第 %d 步"%[t,ticks[cursor]]
+
+func _event_step(dir:int)->void:
+    if events.is_empty():return
+    var k:=event_cursor+dir
+    if event_cursor<0:
+        k=0 if dir>0 else events.size()-1
+        while k>=0 and k<events.size() and (int(events[k][0])-cursor)*dir<=0:k+=dir
+    if k<0 or k>=events.size():return
+    var ev:Dictionary=events[k][1]
+    playing=false
+    seek(int(events[k][0]))
+    event_cursor=k
+    time_pos=ev.tick+ev.get("fraction",0.)
+    notices.text="%s   ·   %.4f Tick   ·   %s"%[HISTORY.event_stamp(ev,hz_rate),time_pos,HISTORY.EVENTS.get(ev.key,ev.key)]
 
 func seek(i:int)->void:
+    event_cursor=-1
+    i=clampi(i,0,ticks.size()-1)
     time_pos=float(ticks[i])
     _show(i,true)
 
@@ -93,11 +186,11 @@ func _show(i:int,jump:bool)->void:
     var delta:=0.
     if jump:
         until=-1
-        scene.reset_camera()
+        if not fixed:scene.reset_camera()
         scene.reset_effects()
         scene.sound.reset()
     elif cursor>=0:
-        delta=(ticks[i]-ticks[cursor])/float(TAPE.HZ)
+        delta=(ticks[i]-ticks[cursor])/hz_rate
         # Include every event crossed at fast forward or a low draw rate.
         var events:Array=[]
         for j in range(cursor+1,i):events.append_array(tape.result(j).get("frame",{}).get("events",[]))
@@ -112,24 +205,48 @@ func _show(i:int,jump:bool)->void:
     frame=row.frame
     if not frame.events.is_empty():
         var event:Dictionary=frame.events.back()
-        message=HISTORY.event_stamp(event)+"    "+str(HISTORY.EVENTS.get(event.key,event.key))
+        message=HISTORY.event_stamp(event,hz_rate)+"    "+str(HISTORY.EVENTS.get(event.key,event.key))
         if frame.events.size()>1:message+="    共 %d 条事件"%frame.events.size()
-        until=int(frame.tick)+180
+        until=int(frame.tick)+int(round(1.5*hz_rate))
     scene.present(frame,delta,row.packet,not jump and playing)
     scene.pause(not playing)
     _readout()
 
 func _process(dt:float)->void:
+    # Legacy result tapes have no in-memory overview. Decode in bounded
+    # batches on idle frames, keeping arbitrary seeks available immediately.
+    if chart_data.size()<ticks.size():
+        var deadline:=Time.get_ticks_usec()+2300
+        while chart_data.size()<ticks.size() and Time.get_ticks_usec()<deadline:
+            var i:=chart_data.size()
+            var item:=tape.result(i)
+            if item.is_empty():
+                chart_data.append(Vector4.ZERO)
+                continue
+            var s:Dictionary=item.frame.state
+            chart_data.append(Vector4(s.nz,s.integrity,s.altitude,s.tas*3.6))
+            for ev in item.frame.events:
+                if ev.seq>next_seq:
+                    events.append([i,ev])
+                    next_seq=int(ev.seq)
+        if chart_data.size()==ticks.size() or Engine.get_process_frames()%12==0:
+            plot.samples=chart_data
+            plot.select(metric)
     if not playing or cursor<0:return
-    time_pos+=minf(dt,.15)*TAPE.HZ*speed
+    time_pos+=minf(dt,.15)*hz_rate*speed
     var next:=tape.at_tick(floori(time_pos))
-    if next>cursor:_show(next,false)
+    if next>cursor:
+        event_cursor=-1
+        _show(next,false)
     if cursor==ticks.size()-1:
         playing=false
         scene.pause(true)
         _readout()
 
 func control(e:InputEvent)->bool:
+    if is_instance_valid(jump) and jump.has_focus() and e is InputEventKey:
+        if e.keycode==KEY_ESCAPE:jump.release_focus();return true
+        return false
     if e is InputEventKey and e.pressed and not e.echo:
         match e.keycode:
             KEY_ESCAPE:closed.emit()
@@ -139,13 +256,14 @@ func control(e:InputEvent)->bool:
             KEY_HOME:seek(0)
             KEY_END:seek(ticks.size()-1)
             KEY_F1,KEY_F2,KEY_F3,KEY_F4,KEY_F5:
+                if fixed:_pin()
                 scene.switch(e.keycode-KEY_F1)
                 scene.present(frame,0.,"",false)
             _:return false
         return true
     if e is InputEventMouseButton:
         if not e.pressed:drag=false
-        if e.position.y>size.y-154.:return false
+        if e.position.y>size.y-286. or fixed:return false
         if e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_MIDDLE,MOUSE_BUTTON_RIGHT]:
             drag=e.pressed
         elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:

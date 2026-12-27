@@ -3,8 +3,10 @@ import * as T from "three";
 import {GlobalFonts} from "@napi-rs/canvas";
 import {mkdirSync,writeFileSync,existsSync,readFileSync} from "node:fs";
 import {createHash} from "node:crypto";
-import {component} from "./stores";
+import {component,storeCount} from "./stores";
 import {Freedom} from "./freedom";
+import {Chengdu} from "./chengdu";
+import {Boeing} from "./boeing";
 import {Jet} from "./aircraft";
 import {Cockpit} from "./cockpit";
 import {parked} from "./mechanics";
@@ -27,7 +29,7 @@ interface NodeData {
   props:Record<string,unknown>;kind?:string;mat?:number;mesh?:number[];binding?:string;
 }
 
-function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
+export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
   const arrays:Buffer[]=[];
   let bytes=0,verts=0,faces=0;
   const nodes:NodeData[]=[];
@@ -71,7 +73,7 @@ function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
     const c:NodeData={name:o.name,parent,part,local:transform(o.matrix),
       absolute:transform(o.matrixWorld),props:{}};
     const id=nodes.push(c)-1;
-    for(const k of ["internals","inside_part","pylon","hinge","optics","extension","followsWing","axis","bearing","pointers","slot","motion","engine","side","origin"])
+    for(const k of ["internals","inside_part","pylon","hinge","optics","extension","followsWing","axis","bearing","pointers","slot","motion","engine","side","origin","leg"])
       if(k in o.userData)c.props[k]=o.userData[k];
     if(o.name==="jet pipe" || (parent>=0 && nodes[parent].props.exhaustAssembly))
       c.props.exhaustAssembly=true;
@@ -124,7 +126,7 @@ function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
 }
 
 const entries=process.argv.slice(2);
-for(let id=2;id<=12;id++){
+for(let id=2;id<storeCount;id++){
   const key="store-"+id;
   if(!entries.length||entries.includes(key))bake(key,component(id),[],[0,0,0]);
 }
@@ -133,6 +135,23 @@ if(!entries.length||entries.includes("F-5A")){
   const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
   plane.pose(pose);
   bake("F-5A",plane.root,plane.parts,plane.eye);
+}
+if(!entries.length||entries.includes("J-7G")){
+  const plane=new Chengdu();
+  const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
+  plane.pose(pose);
+  bake("J-7G",plane.root,plane.parts,plane.eye);
+}
+if(!entries.length||entries.includes("J-7G.pit")){
+  const cabin=new Cockpit("J-7G");
+  cabin.update(initialPanel("J-7G"));
+  bake("J-7G.pit",cabin.root,[],[0,0,0]);
+}
+if(!entries.length||entries.includes("B737-800")){
+  const liner=new Boeing();
+  const pose=parked();pose.compression=[0,0,0];
+  liner.pose(pose);
+  bake("B737-800",liner.root,liner.parts,liner.eye);
 }
 for(const id of ["F-20","MiG-29A","F-5E"] as AircraftId[]){
   if(!entries.length || entries.includes(id)){

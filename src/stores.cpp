@@ -325,20 +325,20 @@ void World::update_objects(){
         // Fictional exercise profiles: motor, coast and residual trail are
         // separate. Spent stores keep momentum but no permanent thrust.
         const double t=shot.age;
-        if(seek||shot.type==Weapon::pod){
+        if(!shot.test_body && (seek||shot.type==Weapon::pod)){
             const bool long_body=radio(shot.type);
             const double length=long_body?6.7:shot.type==Weapon::pod?1.12:3.28;
             const double fade=saturate((length-t)/.25);
             shot.motor=shot.fault==2?0.:fade*(long_body && t>2.2?.48:1.);
             shot.plume=shot.motor*(shot.type==Weapon::aim9m?.076:shot.type==Weapon::r73?.48:.87);
         }
-        if(seek || shot.type==Weapon::pod){
+        if(!shot.test_body && (seek || shot.type==Weapon::pod)){
             shot.reserve=saturate(shot.reserve-fixed_dt*shot.motor/(early(shot.type)?2.89:radio(shot.type)?5.94:3.22));
             shot.charge=saturate(shot.charge-fixed_dt*(early(shot.type)?.098:.027));
             if(shot.charge<=0.)shot.target=-1;
             if(shot.reserve<=0. || shot.fault==2)shot.plume=shot.motor=0.;
         }
-        if(seek && shot.age>.19) {
+        if(seek && !shot.test_body && shot.age>.19) {
             Vec line=shot.vel.normalized();
             if(shot.target>=0 && !shot.distracted) {
                 auto& subject=at(shot.target);
@@ -397,15 +397,16 @@ void World::update_objects(){
         }
         shot.pos=(shot.vel*fixed_dt).added_to(shot.pos);
         bool resolved=false;
-        const auto axis=shot.vel.normalized();
+        const auto axis=(shot.vel-(shot.test_body?source.velocity():Vec{})).normalized();
         const double nose=nose_extent.at(int(shot.type));
         const Vec tip=axis*nose;
-        const double armed=seek&&shot.fault!=3?(.42-(shot.age-fixed_dt))/fixed_dt:2.;
+        const double armed=seek&&shot.fault!=3?(shot.test_body?0.:(.42-(shot.age-fixed_dt))/fixed_dt):2.;
         FlightSurface first;
         AircraftSlot* target=nullptr;
         bool nearby=false;
         for(const auto& candidate:slots) {
-            if(!candidate->alive() || candidate->team==source.team || candidate.get()==&source)continue;
+            if(!candidate->alive())continue;
+            if(shot.test_body?candidate.get()!=&source:candidate->team==source.team)continue;
             const auto& plane=*candidate;
             const auto end=Vec::between(plane.geo(),shot.pos);
             const auto start=Vec::between(plane.previous_position,prior);
@@ -495,14 +496,15 @@ void World::update_objects(){
                     target->dynamics.impulse(point,blast.impulse);
                     if(blast.work>0.)target->absorb(part,point,blast.impulse,blast.work);
                 }
-                if(work+blast.work>0.){++source.task.hits;source.task.score+=nearby?35:65;}
+                if(!shot.test_body && work+blast.work>0.){++source.task.hits;source.task.score+=nearby?35:65;}
                 record(nearby?"proximity":"direct",source,target->id,part,age,shot.type,event_pos,fraction);
                 auto& event=history.back();
                 event.effect_axis=axis;event.reach=reach;event.deposited=work+blast.work;event.sectors=blast.contacts;
+                event.first_axis=frame.world(blast.first_axis);event.arc=blast.arc;
                 resolved=true;
             }
             separate(*target);
-            if(!target->alive()){++source.task.defeats;source.task.score+=200;}
+            if(!shot.test_body && !target->alive()){++source.task.defeats;source.task.score+=200;}
         }
         if(shot.attached_to>=0)continue;
         const double ground_alt=ground.surface(shot.pos.lat,shot.pos.lon);
@@ -520,7 +522,7 @@ void World::update_objects(){
             }
             resolved=true;
         }
-        const double lifetime=shot.type==Weapon::gun?2.75:radio(shot.type)?52.:seek?17.:46.;
+        const double lifetime=shot.test_body?10.:shot.type==Weapon::gun?2.75:radio(shot.type)?52.:seek?17.:46.;
         if(!resolved && shot.age>lifetime) {
             if(seek)record("expired",source,shot.target,-1,shot.age,shot.type,shot.pos);
             resolved=true;

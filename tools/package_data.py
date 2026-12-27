@@ -4,6 +4,7 @@ from pathlib import Path
 from hashlib import sha256
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 import argparse
+import json
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -12,11 +13,14 @@ BUNDLE = ROOT/"native/generated/data.bundle"
 LICENSES = ["LICENSE","third_party/Godot-LICENSE.txt","third_party/Godot-COPYRIGHT.txt",
     "third_party/godot-cpp-LICENSE.md","third_party/simgear-COPYING","third_party/simgear-xml-COPYING",
     "third_party/AUTHORS","third_party/json/LICENSE.MIT","third_party/Three-LICENSE",
-    "native/fonts/OFL-IBM-Plex.txt","native/fonts/OFL-NotoSC.txt","native/icons/Carbon-LICENSE.txt"]
+    "native/fonts/OFL-IBM-Plex.txt","native/fonts/OFL-NotoSC.txt","native/icons/Carbon-LICENSE.txt","native/icons/LobeIcons-LICENSE.txt"]
 
 
 def records():
+    districts={d["key"] for d in json.loads((DATA/"city/districts.json").read_text("utf8"))}
     for path in sorted(DATA.rglob("*")):
+        if path.parent==DATA/"city" and path.suffix in {".roads",".sfc",".blocks",".cells",".walls",".spans"} and path.stem not in districts:
+            continue
         if path.is_file() and path.suffix.lower() not in (".log",".tmp",".pyc"):
             yield path,path.relative_to(DATA).as_posix()
     for item in LICENSES:

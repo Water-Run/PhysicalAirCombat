@@ -7,7 +7,8 @@ const HZ:=120
 const LIMIT:=64*1024*1024
 const CONFIG:=["aircraft","runway","scenario","weather","loadout","stations","fuel","assist","assistLevel",
     "hour","seed","players","opponent","wingman","temperature","wind_north","wind_east","pressure","pressure_msl",
-    "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date"]
+    "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
+    "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection"]
 var file:FileAccess
 var reader:FileAccess
 var log_file:FileAccess
@@ -29,8 +30,12 @@ var last_summary:={}
 var input_count:=0
 var event_count:=0
 var template:=""
+# Compact overview for the live tape. These arrays have no flight controls,
+# identifiers or coordinates. Read only after sync_writer while paused.
+var overview:=PackedVector4Array()
+var marks:Array=[]
 
-func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",build:="")->bool:
+func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",build:="",hz:=HZ)->bool:
     finish()
     error=""
     var safe:={}
@@ -50,7 +55,7 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
         file=null
         log_file=null
         return false
-    header={"format":3,"version":version,"build":build,"hz":HZ,"created":stamp,"config":safe,
+    header={"format":3,"version":version,"build":build,"hz":clampi(hz,30,360),"created":stamp,"config":safe,
         "stream":"server" if remote else "physics","platform":OS.get_name(),
         "renderer":RenderingServer.get_current_rendering_method(),"runtime":Engine.get_version_info().string}
     file.store_32(MAGIC)
@@ -61,6 +66,8 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
     last_tick=-1
     last_event=-1
     last_summary={}
+    overview.clear()
+    marks.clear()
     event_count=0
     input_count=0
     bytes_written=0
@@ -98,6 +105,7 @@ func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary)
     if pressure:sync_writer()
 
 func _write_loop()->void:
+    var record_hz:=int(header.hz)
     while true:
         ready.wait()
         mutex.lock()
@@ -126,7 +134,7 @@ func _write_loop()->void:
         bytes_written=file.get_position()
         var frame:Dictionary=JSON.parse_string(row.packet)
         var s:Dictionary=frame.state
-        var summary:={"tick":row.tick,"timeMs":roundi(float(row.tick)*1000./HZ),"position":frame.own.position,
+        var summary:={"tick":row.tick,"timeMs":roundi(float(row.tick)*1000./record_hz),"position":frame.own.position,
             "angles":frame.own.angles,"velocity":frame.own.velocity,"end":frame.own.end,
             "integrity":s.get("integrity"),"fractures":s.get("broken"),"nz":s.get("nz"),"peakG":s.get("peakG"),
             "fuel":s.get("fuel"),"hydraulic":s.get("pressure"),"volts":s.get("volts"),"gear":frame.own.get("legs"),
@@ -139,10 +147,12 @@ func _write_loop()->void:
             if sequence>=0 and sequence<=last_event:continue
             last_event=maxi(last_event,sequence)
             events.append(event)
+        overview.append(Vector4(s.nz,s.integrity,s.altitude,s.tas*3.6))
+        for ev in events:marks.append([overview.size()-1,ev])
         event_count+=events.size()
         if row.input.has("axes"):input_count+=1
         var changed:bool=summary.fractures!=last_summary.get("fractures",0) or summary.end!=last_summary.get("end",0)
-        if int(row.tick)%HZ==0 or not events.is_empty() or changed:
+        if int(row.tick)%record_hz==0 or not events.is_empty() or changed:
             var diag:={"result":summary,"events":events,"input":row.input}
             if changed or not events.is_empty():
                 diag["previous"]=last_summary
@@ -150,7 +160,7 @@ func _write_loop()->void:
                 diag["crew"]=s.get("crew",[])
                 diag["supply"]=s.get("tanks",[])
             log_file.store_line(JSON.stringify(diag))
-            if changed or int(row.tick)%HZ==0:
+            if changed or int(row.tick)%record_hz==0:
                 file.flush()
                 log_file.flush()
                 var directory:=DirAccess.open(template.get_base_dir())
@@ -192,9 +202,14 @@ func load_index(filename:String)->bool:
     var header_size:=reader.get_32()
     if header_size<2 or header_size>65536 or reader.get_length()<header_size+8:return false
     var data=JSON.parse_string(reader.get_buffer(header_size).get_string_from_utf8())
-    if not data is Dictionary or data.get("format",0)!=3 or data.get("hz",0)!=HZ:return false
+    if not data is Dictionary or data.get("format",0)!=3:return false
+    var rate=data.get("hz",0)
+    if not (rate is float or rate is int) or rate<30 or rate>360 or rate!=floorf(rate):return false
     header=data
     path=filename
+    if filename!=template+".acr":
+        overview.clear()
+        marks.clear()
     var end:=reader.get_length()
     while reader.get_position()+12<=end:
         var pos:=reader.get_position()
