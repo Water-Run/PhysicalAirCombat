@@ -179,7 +179,7 @@ json pose(const AircraftSlot& a,bool detail=true) {
                            rounded(f.engines[i].n2/100.),int(s.engines[i].stage),
                            rounded(f.engines[i].fuel_kg_h,10.),rounded(a.structure.effects().engine_health[i]),
                            rounded(f.engines[i].thrust_n,10.),rounded(f.engines[i].shaft_rpm,10.),
-                           rounded(f.engines[i].blade_deg,10.),rounded(f.engines[i].prop_angle)});
+                           rounded(f.engines[i].blade_deg,10.),rounded(f.engines[i].prop_angle),rounded(f.engines[i].egt_c,10.)});
     }
     for (int i=0;i<part_count;++i) {
         const auto& p=a.structure.part(i);

@@ -28,8 +28,7 @@ inline double gear_duration(const Airframe& spec,bool extending) {
 }
 inline double gear_wheel_radius(const Airframe& spec,int i){
     if(const auto* leg=gear_leg(spec.id,i))return leg->radius;
-    const bool mig=spec.id=="MiG-29A";
-    return i==0?(mig?.276:.228):(mig?.406:.33);
+    return i==0?.228:.33;
 }
 inline GearPose gear_pose(const Airframe& spec,int i,double travel){
     if(const auto* leg=gear_leg(spec.id,i)){
@@ -43,24 +42,20 @@ inline GearPose gear_pose(const Airframe& spec,int i,double travel){
     }
     // Auxiliary legs exist only in the table; without data they stay stowed.
     if(i>2)return {};
-    const bool nose=!i,mig=spec.id=="MiG-29A";
+    const bool nose=!i;
     const bool f20=spec.id=="F-20",f5a=spec.id=="F-5A";
     const double side=nose?0.:i==1?-1.:1.;
     const auto ramp=[](double t){ t=saturate(t);return t*t*(3.-2.*t); };
     const double folded=1.-ramp((travel-.105)/.796);
     const double doors=ramp(travel/.104);
     const double leaves=doors*ramp((1.-travel)/.143);
-    const double swivel=mig&&!nose?side*1.57079632679*ramp((folded-.08)/.74):0.;
-    const double shortened=mig&&nose?.36*ramp((folded-.055)/.82):0.;
-    const double pitch=nose?(mig?-1.55:1.84):mig?1.45:.06;
-    const double offset=(mig||f20||f5a)?0.:nose?.228*.56*.69:side*.33*.68*.64;
-    const Vec pivot{nose?-offset:side*(spec.main_y_m+(mig?-.045:f20?-.08:f5a?-.06:.015)),
-                    mig?(nose?.23:-.048):nose?-.395:(f20?-.28:f5a?-.22:-.23),
-                    nose?spec.nose_x_m-.11:spec.main_x_m+(mig?.21:.066)};
-    // Main trunnions sweep around the outside of the intake before the
-    // rotating wheel enters the bay. Doors clear the tyre before it moves.
-    const double roll=nose?0.:mig?side*(.305*std::sin(folded*std::numbers::pi)-.049*folded):-side*folded*(f20?1.56:1.58);
-    return {pitch*folded,roll,swivel,shortened,
+    const double pitch=nose?1.84:.06;
+    const double offset=(f20||f5a)?0.:nose?.228*.56*.69:side*.33*.68*.64;
+    const Vec pivot{nose?-offset:side*(spec.main_y_m+(f20?-.08:f5a?-.06:.015)),
+                    nose?-.395:(f20?-.28:f5a?-.22:-.23),
+                    nose?spec.nose_x_m-.11:spec.main_x_m+.066};
+    const double roll=nose?0.:-side*folded*(f20?1.56:1.58);
+    return {pitch*folded,roll,0.,0.,
             (nose?-1.:side)*1.46*doors,1.51*leaves,std::cos(folded*std::numbers::pi*.5),pivot};
 }
 } // namespace aircombat

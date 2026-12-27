@@ -31,8 +31,10 @@ def axle_check(key, legs, nodes, samples):
             f = np.clip((sample["legs"][k]-.105)/.796, 0., 1.)
             folded = 1-f*f*(3-2*f)
             pitch, roll = np.deg2rad([rotation["pitch_deg"], rotation["roll_deg"]])*folded
+            roll+=np.deg2rad(rotation["roll_sine_deg"])*np.sin(np.pi*folded)
             link = np.array(leg.get("upright_link", [0., 0., 0.]))
             x, y, z = axle-pivot-link
+            y+=rotation["shorten_m"]*np.clip((folded-.055)/.82,0.,1.)**2*(3-2*np.clip((folded-.055)/.82,0.,1.))
             x, y = x*np.cos(roll)-y*np.sin(roll), y*np.cos(roll)+x*np.sin(roll)
             y, z = y*np.cos(pitch)-z*np.sin(pitch), y*np.sin(pitch)+z*np.cos(pitch)
             got = sample["matrices"][str(wheels[0])][9:]
@@ -41,7 +43,8 @@ def axle_check(key, legs, nodes, samples):
     nose = next(i for i, n in enumerate(nodes) if n["name"] == "wheel" and n["part"] == 13)
     clean = next(s for s in samples if s["phase"] == "clean")
     z = clean["matrices"][str(nose)][11]
-    require(z < legs[0]["axle"][2]-.4, f"{key}: nose wheel retracts away from bay")
+    direction=1. if legs[0]["retract"]["pitch_deg"]<0. else -1.
+    require((z-legs[0]["axle"][2])*direction>.4, f"{key}: nose wheel retracts away from bay")
 
 
 def gear_clearance(doc, frames, poses):
@@ -107,7 +110,7 @@ def check(key):
     require(all(set(row["matrices"]) == ids for row in poses), f"{key}: disappearing actuator")
     for i in ids:
         require(int(i) < len(nodes) and (nodes[int(i)].get("binding") or nodes[int(i)]["name"]), f"{key} unknown actuator {i}")
-    if key in ("J-7G","B737-800"):
+    if key in ("J-7G","B737-800","MiG-29A"):
         legs = json.loads((ROOT/"data/gear"/(key+".json")).read_text("utf8"))["legs"]
         axle_check(key, legs, nodes, poses)
 
@@ -161,7 +164,7 @@ def check(key):
         # The first overhead bin previously protruded through the roof.
         require(np.max(abs(deck[(deck[:,2]<-13.) & (deck[:,1]>1.),0])) < .97,"forward stowage outside fuselage")
 
-    if key not in ("F-5A","J-7G","B737-800"):
+    if key not in ("F-5A","J-7G","B737-800","MiG-29A"):
         return len(poses)
     v,t,meta=build_posed_scene(doc,frames,clean["matrices"])
     select=np.array([kind!="interior" and not nodes[i]["props"].get("inside_part") for i,_,kind,_ in meta])
@@ -175,6 +178,19 @@ def check(key):
         hits=scene.run(o,d,query="INTERSECT")
         return [meta[index[h]][0] if h>=0 else -1 for h in hits]
 
+    if key=="MiG-29A":
+        # Reject a shoulder, beam or cavity panel crossing a clear nozzle.
+        # All these rays start aft of the petals and point into the duct.
+        for side in [-1,1]:
+            rings=np.linspace(.024,.336,18)
+            a=np.arange(96)*(np.pi/48)
+            points=[[side*.861+r*np.cos(t),-.534+r*np.sin(t),6.4] for r in rings for t in a]
+            hits=cast(points,[0,0,-1])
+            bad=[i for i in hits if i<0 or "jet pipe" not in names[i]]
+            require(not bad,f"{side} blocked exhaust section, {len(bad)} rays")
+            saddle=vertices("fin saddle")
+            contact=saddle[(saddle[:,0]*side>0)&(saddle[:,2]>5.15)&(saddle[:,2]<5.35)]
+            require(len(contact)>0 and np.min(contact[:,1])<0.<np.max(contact[:,1]),"fin root not enclosed")
     if key=="F-5A":
         for side in [-1,1]:
             points=[[side*(.686+x),y-.05,-2.44] for x in np.arange(-.118,.119,.004)

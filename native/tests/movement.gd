@@ -91,6 +91,10 @@ func _details(prefix:String)->void:
             await shot(prefix+"-root"+str(int(sign_)),station+Vector3(sign_*1.82,1.48,.44),station)
             await shot(prefix+"-bay"+str(int(sign_)),station+Vector3(sign_*.66,-2.8,-.5),station)
         await shot(prefix+"-socket",Vector3(.01,.12,7.33),Vector3(0.,.087,5.32))
+    if model=="MiG-29A":
+        await shot(prefix+"-rear-throats",Vector3(.001,-.53,8.638),Vector3(0.,-.53,4.7))
+        await shot(prefix+"-rear-saddles",Vector3(-.24,.483,9.06),Vector3(0.,-.064,4.5))
+        await shot(prefix+"-rear-hinge",Vector3(-2.45,.86,6.77),Vector3(-1.28,-.16,4.6))
     if model=="B737-800":
         await shot(prefix+"-approach",Vector3(-34.,-6.2,-51.),Vector3(0.,1.46,-1.36))
         await shot(prefix+"-profile",Vector3(-62.,1.6,1.96),Vector3(0.,2.64,1.96))

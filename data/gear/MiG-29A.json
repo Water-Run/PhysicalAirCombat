@@ -1,0 +1,165 @@
+{
+  "id": "MiG-29A",
+  "legs": [
+    {
+      "wheel": {
+        "radius": 0.276,
+        "width": 0.15456,
+        "count": 2,
+        "spacing": 0.25348,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        0.0,
+        0.351,
+        -2.954
+      ],
+      "axle": [
+        0.0,
+        -1.914,
+        -2.844
+      ],
+      "retract": {
+        "pitch_deg": -88.81,
+        "roll_deg": 0.0,
+        "roll_sine_deg": 0.0,
+        "swivel_deg": 0,
+        "shorten_m": 0.48
+      },
+      "door": {
+        "hinge": [
+          -0.31,
+          0.039,
+          -2.0365
+        ],
+        "width": 0.626,
+        "length": 2.6,
+        "angle_deg": -88
+      },
+      "leaves": []
+    },
+    {
+      "wheel": {
+        "radius": 0.406,
+        "width": 0.27608,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        -1.505,
+        -0.048,
+        1.011
+      ],
+      "axle": [
+        -1.55,
+        -1.784,
+        0.801
+      ],
+      "retract": {
+        "pitch_deg": 80.95,
+        "roll_deg": -11.82,
+        "roll_sine_deg": -7.0,
+        "swivel_deg": -90,
+        "shorten_m": 0
+      },
+      "door": {
+        "hinge": [
+          -2.077,
+          -0.051,
+          0.662
+        ],
+        "width": 0.722,
+        "length": 1.01,
+        "angle_deg": -87
+      },
+      "leaves": [
+        {
+          "label": "inner leaf",
+          "hinge": [
+            -1.355,
+            0.0,
+            -0.581
+          ],
+          "width": 0.56,
+          "length": 1.476,
+          "angle_deg": 82
+        },
+        {
+          "label": "forward leaf",
+          "hinge": [
+            -2.475,
+            0.0,
+            -0.581
+          ],
+          "width": 0.56,
+          "length": 1.476,
+          "angle_deg": 82
+        }
+      ]
+    },
+    {
+      "wheel": {
+        "radius": 0.406,
+        "width": 0.27608,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        1.505,
+        -0.048,
+        1.011
+      ],
+      "axle": [
+        1.55,
+        -1.784,
+        0.801
+      ],
+      "retract": {
+        "pitch_deg": 80.95,
+        "roll_deg": 11.82,
+        "roll_sine_deg": 7.0,
+        "swivel_deg": 90,
+        "shorten_m": 0
+      },
+      "door": {
+        "hinge": [
+          2.077,
+          -0.051,
+          0.662
+        ],
+        "width": 0.722,
+        "length": 1.01,
+        "angle_deg": 87
+      },
+      "leaves": [
+        {
+          "label": "inner leaf",
+          "hinge": [
+            1.355,
+            0.0,
+            -0.581
+          ],
+          "width": 0.56,
+          "length": 1.476,
+          "angle_deg": 82
+        },
+        {
+          "label": "forward leaf",
+          "hinge": [
+            2.475,
+            0.0,
+            -0.581
+          ],
+          "width": 0.56,
+          "length": 1.476,
+          "angle_deg": 82
+        }
+      ]
+    }
+  ]
+}

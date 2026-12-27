@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
+import fulcrumLegs from "../../data/gear/MiG-29A.json";
 import {contourPanel} from "./bays";
 import {batch,box,bulb,clamp,color,disc,group,line,mesh,quad,ring,rod,smooth,tau,type V} from "./geometry";
 import type {Paints as Finish,ExteriorId} from "./livery";
@@ -67,13 +68,14 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
                             pos:V, height:number, skinY?:(wx:number,wz:number)=>number):Animate {
   const side=[0,-1,1][index], nose=index===0;
   const f5a=p.id==="F-5A", f20=p.id==="F-20";
-  const r=nose ? (mig?.276:.228) : mig?.406:.33;
-  const t=r*(nose?.56:.68);
+  const link=mig?fulcrumLegs.legs[index]:null;
+  const r=link?.wheel.radius??(nose?.228:.33);
+  const t=link?.wheel.width??r*(nose?.56:.68);
   const symMain=!nose&&(f5a||f20);
-  const pivot:V=symMain
+  const pivot:V=link?[link.pivot[0]+side*t*.64,link.pivot[1],link.pivot[2]]:symMain
     ? [pos[0]+side*(f20?-.08:-.06), f20?-.28:-.22, pos[2]+.066]
-    : [pos[0]+side*((mig?-.045:.015)+t*.64), mig?(nose?.23:-.048):nose?-.395:-.23,
-       pos[2]+(nose?-.11:mig?.21:.066)];
+    : [pos[0]+side*(.015+t*.64),nose?-.395:-.23,
+       pos[2]+(nose?-.11:.066)];
   const main=group(parent,"gear swing",pivot);
   const cx=pos[0]-pivot[0], cz=pos[2]-pivot[2], l=height+pivot[1]-r;
   const slider=group(main,"oleo",[cx,-l,cz]);
@@ -115,7 +117,8 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     rod(slider,p.steel,[-t*1.45,0,0],[t*1.45,0,0],fat*.77);
   } else {
     const offset=transverse;
-    wheel(discSet,p,r,t,offset,mig);
+    if(mig)discSet.position.x=offset;
+    wheel(discSet,p,r,t,mig?0:offset,mig);
     if(Math.abs(offset)>.01){
       rod(slider,p.strut,[0,0,0],[offset*1.84,0,0],fat);
     } else {
@@ -160,34 +163,29 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     return source;
   }
   const panel=group(parent,"hinged door",pivot);
-  const w=nose?(mig?.62:f5a?.44:.478):mig?.397:f5a?.58:.645;
+  const w=link?.door.width??(nose?(f5a?.44:.478):f5a?.58:.645);
   const doorSide=nose?1:-side;
   let lamp:T.Group|undefined;
-  let doorLength=nose?(mig?2.594:f5a?1.84:1.937):1.035;
+  let doorLength=link?.door.length??(nose?(f5a?1.84:1.937):1.035);
   if(nose){
-    const nz=mig?-2.036:f5a?-4.44:-5.086;
+    const nz=link?.door.hinge[2]??(f5a?-4.44:-5.086);
     const ny=skinY?skinY(-w*.5,nz):(mig?.025:f5a?-.446:-.582);
     panel.position.set(-w*.5,ny,nz);
   }
-  if(mig&&!nose){
-    const hx=side*1.966,hz=.806;
+  if(link&&!nose){
+    const [hx,,hz]=link.door.hinge;
     const hy=skinY?skinY(hx,hz):-.065;
     panel.position.set(hx,hy,hz);
-    doorLength=.756;
-    for(let j=0;j<2;j++){
-      const lx=side*(j?1.225:1.785),lz=-.583;
+    for(const entry of link.leaves){
+      const [lx,,lz]=entry.hinge;
       const ly=skinY?skinY(lx,lz):-.082;
-      const leaf=group(parent,j?"inner leaf":"forward leaf",[lx,ly,lz]);
-      const dir=j?1:-1;
-      const length=1.674;
-      if(skinY){
-        const xA=lx,xB=lx+side*dir*.28;
-        contourPanel(leaf,p.belly,p.strut,[lx,ly,lz],xA,xB,lz-length*.5,lz+length*.5,skinY,.018,8,8);
-      } else {
-        box(leaf,p.belly,[side*dir*.140,0,0],[.278,.020,length],.008);
-        box(leaf,p.strut,[side*dir*.140,.016,0],[.24,.014,length-.044],.006);
-      }
-      for(const z of [-.66,0,.66])rod(leaf,p.darkMetal,[0,0,z-.064],[0,0,z+.064],.014);
+      const leaf=group(parent,entry.label,[lx,ly,lz]);
+      const dir=entry.label==="inner leaf"?1:-1;
+      const xB=lx+side*dir*entry.width;
+      contourPanel(leaf,p.belly,p.strut,[lx,ly,lz],lx,xB,lz-entry.length*.5,lz+entry.length*.5,
+                   skinY??(()=>ly),.014,18,32);
+      for(const z of [-.58,0,.58])
+        rod(leaf,p.darkMetal,[0,0,z-.064],[0,0,z+.064],.014);
     }
     lamp=fixture(panel,[-side*.269,.073,-.348]);
   }else if(!nose){
@@ -221,13 +219,14 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     for(let i=-1;i<=1;++i) box(door,p.steel,[doorSide*w*.51,.024,i*.28],[w*.72,.026,.023]);
   }
   return s=>{
-    main.visible=s.gear>.03;
+    main.visible=mig||s.gear>.03;
     panel.visible=s.gear>.02;
     const lift=1-smooth((s.gear-.11)/.78);
-    main.rotation.z=nose?0:mig?side*(.305*Math.sin(lift*Math.PI)-.049*lift):-side*lift*(f20?1.56:f5a?1.58:1.60);
-    main.rotation.x=nose ? lift*(mig?-1.55:1.84) : lift*(mig?1.45:.06);
-    panel.rotation.z=-doorSide*1.46*smooth(s.gear/.104);
-    slider.position.y=-l+clamp(s.compression[index],0,l*.54)+(mig&&nose?.36*lift:0);
+    main.rotation.z=link?T.MathUtils.degToRad(link.retract.roll_sine_deg*Math.sin(lift*Math.PI)+link.retract.roll_deg*lift)
+                         :nose?0:-side*lift*(f20?1.56:f5a?1.58:1.60);
+    main.rotation.x=lift*(link?T.MathUtils.degToRad(link.retract.pitch_deg):nose?1.84:.06);
+    panel.rotation.z=(link?T.MathUtils.degToRad(link.door.angle_deg):-doorSide*1.46)*smooth(s.gear/.104);
+    slider.position.y=-l+clamp(s.compression[index],0,l*.54)+(link?link.retract.shorten_m*lift:0);
     slider.rotation.y=nose?-s.steer*.52:mig?side*lift*Math.PI*.5:0;
     if(mig&&!nose) {
       slider.position.x=cx+transverse*(1-Math.cos(slider.rotation.y));
@@ -256,8 +255,15 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
     ring(base,p.steel,[0,0,.115],r,.007,64);
     rod(base,p.heat,[0,0,.115],[0,0,.135],r*.985,r*.957,64,true);
   }else rod(base,p.darkMetal,[0,0,-depth*.22],[0,0,depth*.155],r*1.034,r,40,true);
-  rod(base,p.cavity,[0,0,-depth*.19],[0,0,depth*.165],r*.89,r*.84,40,true);
-  rod(outside,p.cavity,[0,0,depth*.185],[0,0,depth*.969],r*.814,r*.771,40,true);
+  // Close the annular gap all the way around the hinge. The moving
+  // liner starts at the same 18% station as the fixed duct, with
+  // identical segmentation. The rear return seals liner to petals.
+  const liner=group(base,"nozzle liner");
+  rod(liner,p.cavity,[0,0,-depth*.19],[0,0,depth*.18],r*.89,r*.837,72,true);
+  rod(outside,p.cavity,[0,0,depth*.18],[0,0,depth*.942],r*.837,r*.779,72,true);
+  rod(outside,p.darkMetal,[0,0,depth*.942],[0,0,depth*.994],r*.779,r*.797,72,true);
+  rod(outside,p.heat,[0,0,depth*.994],[0,0,depth],r*.797,r*.912,72,true);
+  rod(outside,p.darkMetal,[0,0,depth],[0,0,depth*.18],r*.90,r*.981,72,true);
   outside.userData.extension=depth;
   for(let j=0;j<5;++j) ring(base,p.darkMetal,[0,0,j*depth*.075-depth*.17],r*(.845-j*.005),.011);
   const count=mig?24:18;
@@ -275,7 +281,15 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
   const core=color("#211f1d",.65,.38);
   core.userData.dynamic=true;
   core.name="exhaust";
-  disc(base,core,[0,0,-depth*.091],r*.886);
+  disc(base,core,[0,0,-depth*.091],r*.888,72);
+  if(mig){
+    for(let j=0;j<36;j++){
+      const a=tau*j/36,s=tau/36;
+      quad(base,j%2?p.darkMetal:p.heat,[pt(a,.198,-.087),pt(a+s*.75,.198,-.087),
+        pt(a+s*1.3,.791,-.071),pt(a+s*.46,.791,-.061)]);
+    }
+    for(const radius of [.24,.49,.81])ring(base,p.frame,[0,0,-depth*.056],r*radius,.0063,64);
+  }
   for(const q of [.411,.623,.78])ring(base,p.darkMetal,[0,0,depth*.03],r*q,.009);
   for(let j=0;j<9;j++){
     const a=tau*j/9;

@@ -468,7 +468,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "tip":
                 node.visible=not broken.has(part) and _tip_attached(side)
             "gear swing":
-                node.visible=travel>.003 or mode==5 or asset.get_meta("type","") in ["B737-800","J-7G"]
+                node.visible=travel>.003 or mode==5 or asset.get_meta("type","") in ["B737-800","J-7G","MiG-29A"]
                 var pitch:=float(k[0]) if not k.is_empty() else lift*((-1.55 if mig else 1.53) if part==13 else (1.54 if mig else .28))
                 var roll:=float(k[1]) if not k.is_empty() else (0. if mig or part==13 else -side*lift*1.4)
                 node.basis=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
@@ -520,7 +520,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.position=base.origin+Vector3.UP*float(p.tailFlex)
             "rudder": node.basis=Basis(action.axis,servo[4] if not servo.is_empty() else 0.)*base.basis
             "airbrake": node.rotation.x=.91*a[5]
-            "dorsal brake": node.rotation.x=signf(base.basis.get_euler().x)*(.073-.935*a[5])
+            "dorsal brake": node.rotation.x=-side*.935*a[5]
             "intake ramp":
                 var ramp:float=p.intake[action.engine][0] if p.has("intake") else (.96 if gear>.95 and power[0]>.39 else .0)
                 node.rotation.x=.056+.924*ramp
@@ -553,7 +553,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var engine:Array=motors[entry.index]
         var rpm: float=engine[0]
         var wet: float=engine[2]
-        var burn:=Vector4(.161*rpm*rpm+wet*2.9,.022*rpm+wet*1.08,.003*rpm+wet*.43,0.)
+        var temperature:=float(engine[11]) if engine.size()>11 else 580.*rpm
+        var glow:=smoothstep(430.,930.,temperature)
+        var burn:=Vector4(.145*glow+wet*2.9,.019*glow+wet*1.08,.002*glow+wet*.43,0.)
         entry.node.set_instance_shader_parameter("hot",burn*(.83 if entry.ring else 1.4))
     for jet in emitters:
         if jet.index>=motors.size():

@@ -33,7 +33,7 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
   const barrel=loft(base,paint.body,sections.slice(split*3,aft*3+1),48,undefined,undefined,uv);
   if(mig||shark){
     openWell(fore,noseOpening(mig),true);openWell(barrel,noseOpening(mig),true);
-    noseWell(parts[Part.NoseGear],paint,mig);
+    noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?.154:undefined);
     if(shark)for(const side of [-1,1])openWell(barrel,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]),true);
   }
   loft(tail,paint.body,sections.slice(aft*3),48,undefined,undefined,uv);
@@ -153,15 +153,12 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     // outboard/above the lower engine barrel (sealed by flush doors in cruise).
     openWell(outer,handed(side,[.885,.042,-2.591],[1.354,.35,-1.594]));
     const bay=group(parent,"gear bay");
-    // Underside wing-root wheel bay liner (tucked cleanly inside closed bay doors).
-    box(bay,p.darkMetal,[1.50*side,.058,-.35],[.52,.020,1.88]);
-    box(bay,p.frame,[1.24*side,-.025,-.35],[.018,.15,1.88]);
-    box(bay,p.frame,[1.76*side,-.025,-.35],[.018,.15,1.88]);
-    for(let j=0;j<6;j++){
-      const zz=-1.18+.33*j;
-      rod(bay,p.steel,[1.255*side,.042,zz],[1.745*side,.042,zz],.010);
-    }
-    rod(bay,p.heat,[1.26*side,-.01,-1.20],[1.26*side,-.01,.55],.011);
+    // Keep the liner at the upper surface of the trunnion cavity.
+    box(bay,p.darkMetal,[1.895*side,.143,-.636],[.902,.012,1.252]);
+    for(const x of [1.455,2.345])
+      box(bay,p.frame,[side*x,.097,-.637],[.016,.083,1.238]);
+    for(let j=0;j<6;j++)
+      rod(bay,p.steel,[1.46*side,.133,-1.166+j*.209],[2.33*side,.133,-1.166+j*.209],.007);
   }
   const lip=(d:number):Station=>[nose+d,rows[0][1],rows[0][2],rows[0][3],rows[0][4],rows[0][5]];
   sweep([lip(0),lip(-.009),lip(-.007),lip(.014)],[1,.987,.961,.946],p.plain);
@@ -256,8 +253,20 @@ function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
         const s=Math.sin(j*Math.PI*.5/div);
         const x=lerp(inboard,w,s);
         const top=edge+depth,low=edge-depth;
-        const y=sign>0?lerp(top,crown,Math.pow(1.-s,1.46)):
+        let y=sign>0?lerp(top,crown,Math.pow(1.-s,1.46)):
           lerp(low,base,Math.pow(1.-s,.66));
+        // The shoulder used to extend down through the circular jet
+        // pipe and cross the visible flame holder. Wrap the lower surface
+        // onto the fixed sleeve upstream of the moving petals.
+        if(z>3.44&&z<4.78){
+          const lateral=x-.861;
+          const radius=.497;
+          if(Math.abs(lateral)<radius){
+            const clearance=-.534+Math.sqrt(radius*radius-lateral*lateral);
+            const lift=clamp((z-3.44)/.36);
+            y=Math.max(y,lerp(-.59,clearance+(sign>0?.019:0),lift));
+          }
+        }
         pts.push(side*x,y,z);
         uv.push((z+7.41)/12.8,.5-sign*side*x*.25);
         const b=pts.length/3-1,a=b-2*(div+1);
@@ -271,7 +280,7 @@ function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
   }
   const deck=mesh(root,surface(pts,uv,index),p.shoulder);
   openWell(deck,handed(side,[.885,-.11,-2.591],[1.354,.95,-1.594]));
-  openWell(deck,handed(side,[1.21,-.61,-1.42],[1.92,.02,1.02]),true);
+  openWell(deck,handed(side,[1.358,-.61,-1.31],[1.69,.124,.16]),true);
   const duct=group(root,"upper intake duct");
   for(const x of [.887,1.352]){
     const h=x<1?.568:.359;
@@ -332,7 +341,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
       // Open the internal rib end cap without cutting through the upper shell.
       openWell(mainSkin,handed(side,[.84,-.292,.244],[.858,-.221,.987]),true);
     }
-    if(mig && g===root)openWell(mainSkin,handed(side,[1.66,-.37,-1.28],[1.95,.05,-.28]),true);
+    if(mig && g===root)openWell(mainSkin,handed(side,[1.68,-.37,-1.315],[2.47,.126,.15]),true);
     const anchor:V=[begin[0]*side,begin[3],lerp(begin[1],begin[2],end)];
     const hinge=group(g,character,anchor);
     foil(hinge,mat,ribs,side,{front:end+.004,pivot:anchor,uvScale:span});
@@ -380,9 +389,18 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
     movable.rotation.z=s.tailFlex*side/(mig?3.89:2.3);
   });
   if(mig){
-    foil(root,p.tail,[[1.414,.873,5.434,.085,.196],[1.619,1.12,5.768,-.005,.163],
-                      [1.858,1.34,5.621,-.094,.091]],side,{uvScale:2.2});
-    rod(root,p.plain,[side*1.698,.014,3.812],[side*1.72,-.218,5.575],.168,.109);
+    // A single fairing seats the bottom edge of the fin on the engine
+    // shoulder. Its outboard side blends into the stabilator bearing.
+    const saddle=group(root,"fin saddle");
+    const stations:Station[]=[
+      [1.123,.025,.026,.102,side*1.54],[1.40,.139,-.081,.128,side*1.533,.81],
+      [2.14,.184,-.152,.154,side*1.543,.76],[2.84,.217,-.224,.147,side*1.546,.72],
+      [3.51,.248,-.316,.129,side*1.574,.78],[4.12,.239,-.374,.114,side*1.598,.73],
+      [4.593,.222,-.386,.086,side*1.613,.78],[5.12,.184,-.326,.075,side*1.632,.82],
+      [5.33,.159,-.299,.049,side*1.645,.841],[5.47,.118,-.277,-.038,side*1.668],
+      [5.617,.074,-.257,-.157,side*1.703],[5.69,.004,-.228,-.208,side*1.745]];
+    loft(saddle,p.plain,smoothLoft(stations,4),48);
+    for(const k of [4,6,8])hoop(saddle,p.steel,stations[k],.0027,-Math.PI,Math.PI,42);
     // The pivot actually enters the rotating sleeve. The blade clears the
     // stationary fairing through its entire pitch arc, including roll input.
     const socket=group(root,"tail socket");
@@ -399,7 +417,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
 
 function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:Animate[]) {
   const ribs:Rib[]=mig?[
-    [-.142,1.26,5.298,1.556,.215],[.252,2.426,5.345,1.597,.178],
+    [.015,1.26,5.298,1.556,.202],[.252,2.426,5.345,1.597,.178],
     [.694,3.118,5.381,1.644,.152],[1.854,4.522,5.467,1.763,.094],
     [2.572,5.21,5.582,1.837,.058],[2.617,5.298,5.512,1.84,.036],
   ]:p.id==="F-20"?[
@@ -604,8 +622,17 @@ export class Jet {
         ys.push(sy);
       }
       const wy=wingBottomY(planRibs,Math.abs(wx),wz);if(wy!==null)ys.push(wy);
-      if(ys.length)return Math.min(...ys);
-      return station(bodyLoft,wz)[2];
+      const underside=ys.length?Math.min(...ys):station(bodyLoft,wz)[2];
+      if(mig&&Math.abs(wx)>1.3){
+        const x=Math.abs(wx),z=wz;
+        const ramp=(t:number)=>{const f=clamp(t);return f*f*(3-2*f);};
+        const bay=ramp((x-1.355)/.161)*ramp((2.475-x)/.161)*
+                  ramp((z+1.319)/.195)*ramp((.157-z)/.327);
+        const strut=ramp((x-1.355)/.079)*ramp((2.077-x)/.22)*
+                    ramp((z+.936)/.39)*ramp((1.167-z)/.132);
+        return lerp(underside,-.342+.032*Math.abs(z+.691),Math.max(bay,strut));
+      }
+      return underside;
     };
     const [h,nose,main,track] = spec.contact_m;
     anim.push(landingGear(parts[Part.NoseGear],p,mig,0,[0,0,nose],h,skinY));
@@ -635,10 +662,29 @@ export class Jet {
       }
     }
     if(mig)for(const side of [-1,1]){
-      const airbrake=group(parts[Part.Tail],"dorsal brake",[0,side*.165-.197,3.54]);
-      box(airbrake,p.plain,[0,0,.715],[.60,.036,1.43],.017);
-      for(let k=-1;k<=1;k++) box(airbrake,p.darkMetal,[.21*k,-side*.027,.706],[.044,.034,1.25]);
-      anim.push(s=>{airbrake.rotation.x=side*(-s.speedBrake*.935);});
+      const pivot:V=[0,side>0?.084:-.324,3.549];
+      const airbrake=group(parts[Part.Tail],"dorsal brake",pivot);
+      airbrake.userData.side=side;
+      // The two doors have different cambers. In the stowed position
+      // the outer surfaces continue the spine and the chute housing.
+      const ribs:Station[]=side>0 ? [
+        [0,.305,-.014,.018,0,.68],[.291,.319,-.063,-.014,0,.74],
+        [.692,.335,-.157,-.097,0,.773],[1.051,.282,-.202,-.146,0,.77],
+        [1.372,.233,-.208,-.164,0,.716],[1.448,.204,-.195,-.162,0,.734]
+      ] : [
+        [0,.285,-.017,.019,0,.64],[.47,.291,-.068,-.021,0,.735],
+        [.84,.308,-.119,-.063,0,.812],[1.17,.269,-.194,-.15,0,.76],
+        [1.396,.205,-.234,-.201,0,.766]];
+      const panel=smoothLoft(ribs,3);
+      loft(airbrake,p.plain,panel,36);
+      const last=ribs.at(-1)!;
+      loft(airbrake,p.steel,[last,[last[0]+.011,.005,(last[2]+last[3])*.5-.002,
+                         (last[2]+last[3])*.5+.002]],36);
+      rod(airbrake,p.steel,[-.312,0,0],[.312,0,0],.017,.017,24);
+      for(const dx of [-1,1]){
+        line(airbrake,p.frame,panel.map(r=>[dx*r[1]*.64,(side>0?r[2]:r[3])+side*.009,r[0]] as V),.009,6,1);
+      }
+      anim.push(s=>{airbrake.rotation.x=-side*s.speedBrake*.935;});
     }
     exposedStructure(parts,p,id);
     equipment(parts,p,id);
