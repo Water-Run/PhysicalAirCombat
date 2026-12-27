@@ -78,7 +78,11 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
     const auto& part=structure.part(id);
     const auto& damage=structure.volume(id);
     const auto& rows=shell.rows;
-    const int strips=shell.axis==ShellProfile::Body?6:3;
+    // Sample both halves of every transverse material column when
+    // damaged. Six strips put the sample exactly on a voxel boundary.
+    // On a tapered barrel that leaves intact corner cells unrepresented
+    // until the last patch vanishes and the inner frame suddenly appears.
+    const int strips=shell.axis==ShellProfile::Body?(damage.lost?2*MaterialGrid::across:6):3;
     const bool tip=wing(id);
     const auto& rail=structure.wing_state((id==StabR || id==FinR || id==WingR)?1:0);
     if(tip && rail.area_loss.back()>=.999)return;

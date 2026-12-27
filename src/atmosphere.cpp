@@ -129,9 +129,34 @@ Column sample(const WeatherGrid& grid,double x,double z){
     };
     return {20.*at(0),60.*at(1),at(2)/255.,at(3)/255.};
 }
-double variate(double p){
-    return .51*std::sin(p)+.27*std::sin(2.764*p+1.87)+
-           .148*std::sin(6.213*p+1.221)+.072*std::sin(10.541*p+.7);
+// Frozen turbulence convected with the weather grid. A compact vortex
+// has velocity (axis cross radius) * (1 - r^2)^3, the curl of a smooth
+// radial potential. Velocity and its slope vanish at the boundary.
+// Each band is solenoidal before the cloud-dependent envelope is applied.
+Vec eddies(Vec pos,unsigned seed){
+    Vec total{};
+    // Factor four between length scales. A velocity increment varies
+    // roughly as length^(1/3). The gain preserves the former order of
+    // RMS gust speed (about .41 of the preset intensity per component).
+    constexpr std::array<double,4> gains{1.,.629960525,.396850263,.25};
+    for(int k=0;k<4;++k){
+        const int cells=500<<(2*k);
+        const unsigned band=seed+0x89f1bu*unsigned(k+1);
+        const auto q=pos*(cells/width)+Vec{.331+.134*k,.597-.113*k,.174+.211*k};
+        const int ix=int(std::floor(q.x)),iy=int(std::floor(q.y)),iz=int(std::floor(q.z));
+        Vec velocity{};
+        for(int x=ix;x<=ix+1;++x)for(int z=iz;z<=iz+1;++z)for(int y=iy;y<=iy+1;++y){
+            const Vec r=q-Vec{double(x),double(y),double(z)};
+            const double taper=1.-r.squared();
+            if(taper<=0.)continue;
+            const int u=(x%cells+cells)%cells,v=(z%cells+cells)%cells;
+            const unsigned key=band+unsigned(y)*0x741db5u;
+            const Vec axis{2.*rand01(u,v,key)-1.,2.*rand01(u,v,key+1)-1.,2.*rand01(u,v,key+2)-1.};
+            velocity+=axis.cross(r)*(taper*taper*taper);
+        }
+        total+=velocity*gains[k];
+    }
+    return total*3.04625;
 }
 struct Field {
     const Mission& mission;
@@ -172,15 +197,12 @@ struct Field {
             (1.-smooth(.06,.72,h))*out.cover*(1.7+39.*activity*activity);
         if(!dynamics)return out;
         const double strength=gusts[int(mission.weather)];
-        const double u=x*.001,v=-z*.001;
-        const double p=clock*.304+u*.161-v*.19+seed;
-        const double a=variate(3.19*p+u+2.73*v),b=variate(2.34*p-v);
         const double gust=strength*(.74+.44*out.condensate+.71*out.convection);
-        out.north=gust*(.7*a+.3*b);
-        out.east=gust*b;
+        const Vec perturbation=eddies({wrap(x),pos.alt,wrap(z)},seed)*gust;
+        out.north=-perturbation.z;
+        out.east=perturbation.x;
         const double w=out.convection*(1.-smooth(.67,1.12,h));
-        out.up=gust*variate(2.11*p+2.*u-v)+w*15.*smooth(-.08,.34,h)-.17*out.rain;
-        out.shear=gust*.18*variate(clock*5.18+u*27.-v*13.);
+        out.up=perturbation.y+w*15.*smooth(-.08,.34,h)-.17*out.rain;
         out.cooling=.11*out.rain+1.65*out.condensate;
         out.pressure_hpa+=strength*(.21-.4*out.cover)-2.85*out.convection;
         if(mission.weather==Weather::cyclone){
@@ -260,6 +282,27 @@ WeatherSample wind_at(const Mission& mission,Geo pos,double time){
         WeatherSample clear;clear.pressure_hpa=mission.pressure_msl;return clear;
     }
     return Field(mission,time).at(pos,true);
+}
+
+WeatherSample wind_across(const Mission& m,Geo pos,double seconds,const Frame& body,double span,double length){
+    if(m.weather==Weather::clear)return wind_at(m,pos,seconds);
+    const Field field(m,seconds);
+    auto sample=field.at(pos,true);
+    // Sample the physical baseline, including bank, pitch and heading.
+    // The mean wind is already integrated by JSBSim. Only differences
+    // around the centre enter the local dynamic pressure and incidence.
+    auto derivative=[&](Vec direction,double extent){
+        const double radius=.5*std::max(.1,extent);
+        const auto offset=direction*radius;
+        const auto plus=field.at(offset.added_to(pos),true).velocity();
+        const auto minus=field.at((-offset).added_to(pos),true).velocity();
+        return body.body(plus-minus)/(2.*radius);
+    };
+    sample.gradient={derivative(body.right,span),derivative(body.up,.17*span),
+                     derivative(body.back,length)};
+    // Positive when the port wing sees an updraft relative to starboard.
+    sample.shear=-.5*span*sample.gradient.lateral.y;
+    return sample;
 }
 
 Transmission transmission(const Mission& m,Geo a,Geo b,double seconds){

@@ -30,8 +30,7 @@ public:
                *gravity*spec.limit_g*spec.span_m;
     }
     // Step once per fixed flight integration interval, never at graphics rate.
-    void step(const FlightState&, const Actuators&, std::array<double,2> integrity={1.,1.},
-              double gust_shear_mps=0.);
+    void step(const FlightState&, const Actuators&, std::array<double,2> integrity={1.,1.});
     void couple(AeroCondition&) const;
     const ElasticState& state() const {return state_;}
 
@@ -44,7 +43,7 @@ private:
     std::array<Spar,2> spars_{};
     Mode stabilizer_{};
     ElasticState state_{};
-    double span_,area_,wing_mass_,bending_,frequency_,sweep_,wing_share_;
+    double span_,wing_mass_,bending_,frequency_,sweep_,wing_share_;
     std::array<double,max_stations> arms_{};
     double torsional_stiffness_=0.; // N m/rad, generalized tip twist
 };

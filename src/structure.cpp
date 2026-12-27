@@ -694,9 +694,10 @@ void Structure::distribute_air(const FlightState& f,const ElasticState& flex,con
         p.air_force=p.air_moment=p.incident={};
         p.reference_area=p.bending_ratio=0.;
         if(!p.active || p.detached)continue;
-        p.incident=air+rate.cross(p.center-f.mass_center);
+        p.incident=air+rate.cross(p.center-f.mass_center)-wind_gradient_.at(p.center-f.mass_center);
         p.reference_area=4.*p.half.z*((id==FinL||id==FinR)?p.half.y:p.half.x)*(1.-missing(id));
         if(flow){p.air_force=flow->force[id];p.air_moment=flow->moment[id];}
+        else if(aero_sampled_)p.air_force.y=gust_normal_[id];
     }
     if(flow)return;
     for(int side=0;side<2;++side){
@@ -754,7 +755,7 @@ void Structure::distribute_air(const FlightState& f,const ElasticState& flex,con
         if(p.reference_area<=0.)continue;
         const Vec arm=p.center-centroid;
         const Vec couple=Vec{moment.y,-moment.x,0.}*(arm.z*p.reference_area/std::max(.001,lever));
-        p.air_force=residual*(p.reference_area/area)+couple;
+        p.air_force+=residual*(p.reference_area/area)+couple;
         unbalanced-=arm.cross(couple);
     }
     parts_[Keel].air_moment=unbalanced;
@@ -1400,6 +1401,7 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
 
 void Structure::residual(const FlightState& f,const SystemsState& sys,const AirLoads& flow){
     aero_sampled_=false;
+    wind_gradient_=flow.gradient;
     update(f,sys,{},&flow);
     for(int side=0;side<2;++side)frame_rails(side,{},last_sweep_);
 }

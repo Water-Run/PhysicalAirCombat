@@ -356,12 +356,12 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
         if(structure.part(Pylon0+i).active)structure.station(i,a.mounts_kg[i]);
         a.aero.yaw_bias-=.000009*a.mounts_kg[i]*spec.stations[i].x/spec.span_m;
     }
-    const auto gust=wind_at(mission,geo(),life);
+    const auto& gust=air_sample.emplace(wind_across(mission,geo(),life,frame(),spec.span_m,spec.length_m));
     if(spec.sweep_range>0. && damage.hydro_health[0]>.3){
         const double target=a.gear>.1?0.:saturate((before.mach-.43)/.95);
         sweep=move(sweep,target,.111);
     }
-    structure.aerodynamics(before,systems.state(),elastic.state(),a,gust.shear,sweep);
+    structure.aerodynamics(before,systems.state(),elastic.state(),a,gust.gradient,sweep);
     // Displaced oil follows hinge travel. Holding a displaced stick
     // against a stationary servo consumes leakage only.
     double litres=0.;
@@ -398,7 +398,7 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
         flight.agl_m=flight.altitude_m-elevation;
         flight.ground_m=elevation;
     }
-    elastic.step(flight,a,structure.wing_integrity(),gust.shear);
+    elastic.step(flight,a,structure.wing_integrity());
     structure.update(flight,systems.state(),elastic.state());
     equipment.update(flight,systems.state(),structure,commands.gear_down);
     update_wheels();
@@ -455,7 +455,7 @@ void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
 void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     auto& f=flight;
     Motion body=Motion::flight(f);
-    const auto gust=wind_at(mission,geo(),life);
+    const auto& gust=air_sample.emplace(wind_across(mission,geo(),life,frame(),spec.span_m,spec.length_m));
     const Vec wind{initial.wind_east_mps+gust.east,gust.up,-initial.wind_north_mps-gust.north};
     const double density=1.225*std::exp(-std::max(0.,f.altitude_m)/9200.);
     const int steps=std::clamp(int(std::ceil((body.omega.length()*spec.span_m+body.velocity.length())
@@ -489,6 +489,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     };
     project();
     Structure::AirLoads flow;
+    flow.gradient=gust.gradient;
     for(int sub=0;sub<steps;++sub){
         body.velocity.y-=gravity*h;
         MountReactions reactions{};
@@ -512,7 +513,8 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                 if(p.detached)break;
                 const Vec local=cell.point[k];
                 const Vec v=body.velocity;
-                airflow(body,local,area,wind,density,h/8.);
+                const Vec local_wind=wind+body.basis.world(gust.gradient.at(local-body.mass_center));
+                airflow(body,local,area,local_wind,density,h/8.);
                 Vec transmitted=(body.velocity-v)*body.mass;
                 if(near && !floor.water) {
                     const auto contact=ground_contact(body,floor,structure,cell,local,h,reactions);
@@ -612,7 +614,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     for(const auto& applied:flow.force)f.aero_force+=applied;
     f.aero_normal_n=f.aero_force.y;
     f.aero_roll_nm=f.aero_pitch_nm=0.;
-    elastic.step(f,controls,structure.wing_integrity(),gust.shear);
+    elastic.step(f,controls,structure.wing_integrity());
     structure.residual(f,systems.state(),flow);
     condition_crew();
     update_wheels();

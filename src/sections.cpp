@@ -161,7 +161,8 @@ void Structure::frame_rails(int side,const ElasticState& response,double sweep) 
 }
 
 void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const ElasticState& flex,
-                            Actuators& a,double shear,double sweep) {
+                            Actuators& a,const AirGradient& gradient,double sweep) {
+    wind_gradient_=gradient;
     const auto& plan=spec_.plan;
     const double width=spec_.span_m;
     const double q=std::clamp(f.qbar_pa,0.,425000.);
@@ -217,6 +218,32 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double lift_slope=(plan.lift(4.)-plan.lift(-4.))/(8.*radians);
     const double effectiveness=flap_gain/(1.+lift_slope/(std::numbers::pi*aspect));
     const double start=plan.ribs[0].span,tip=plan.ribs[plan.count-1].span;
+    // Baseline lift, static incidence and angular-rate derivatives are
+    // already in the aircraft polar. Add only the local change from the
+    // centre wind. Retain the same load at its own material station.
+    gust_normal_.fill(0.);
+    for(int id:{Nose,Keel,Tail,StabL,StabR}){
+        const auto& piece=parts_[id];
+        if(!piece.active || piece.detached)continue;
+        const auto arm=piece.center-f.mass_center;
+        const auto change=gradient.at(arm);
+        if(change.squared()<1.e-18)continue;
+        const double stock=std::max(0.,4.*piece.half.x*piece.half.z*(1.-missing(id))-piece.opened_m2);
+        const bool tail=id==StabL || id==StabR;
+        const double share=tail?.097*piece.integrity():(1.-lift_fraction)*stock/std::max(.01,whole);
+        const Vec baseline=air+angular.cross(arm);
+        auto loading=[&](Vec v){
+            const double angle=std::atan2(-v.y,-v.z);
+            const double cn=tail?2.*std::numbers::pi*std::sin(angle)/
+                (1.+2.*piece.half.z/std::max(.05,piece.half.x)):plan.lift(angle/radians);
+            return cn*std::clamp(v.squared()/(tas*tas),0.,3.);
+        };
+        const double delta=share*(loading(baseline-change)-loading(baseline));
+        aero.lift_delta+=delta;
+        aero.roll_delta-=delta*arm.x/width;
+        pitch_shift-=delta*arm.z/plan.mean_chord;
+        gust_normal_[id]=delta*q*area;
+    }
     aero.twist_torque_nm={};
     aero.sectional=true;
     for(int side=0;side<2;++side){
@@ -299,8 +326,21 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         const double live=section_health(Tail)*section_health(fin);
         const double removed=.5*(1.-live);
         effective_yaw+=.5*live*wing.rudder.angle/rudder_stop;
+        const Vec free_stream=air+angular.cross(arm-f.mass_center);
+        const Vec variation=gradient.at(arm-f.mass_center);
+        if(live>0. && variation.squared()>1.e-18){
+            auto force=[&](Vec v){
+                const double angle=std::atan2(v.x,std::max(1.,std::hypot(v.y,v.z)));
+                const double ratio=std::clamp(v.squared()/(tas*tas),0.,3.);
+                return -.201*ratio*std::tanh((.62*angle+.147*wing.rudder.angle/rudder_stop)/.201);
+            };
+            const double delta=.5*live*(force(free_stream-variation)-force(free_stream));
+            aero.side_delta+=delta;
+            aero.roll_delta+=delta*(arm.y-f.mass_center.y)/width;
+            aero.yaw_bias-=delta*(arm.z-f.mass_center.z)/width;
+        }
         if(removed>0.){
-            const auto local=air+angular.cross(arm-f.mass_center);
+            const auto local=free_stream;
             const double local_beta=std::atan2(local.x,std::max(1.,std::hypot(local.y,local.z)));
             const double ratio=std::clamp(local.squared()/(tas*tas),0.,3.);
             const double side_force=.201*std::tanh(.62*local_beta/.201);
@@ -351,7 +391,8 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             strip.previous=center.y;
             strip.point=center;
             strip.velocity=std::lerp(strip.velocity,local_up,-std::expm1(-fixed_dt/.042));
-            strip.airflow=air+angular.cross(center-f.mass_center)+Vec{0.,strip.velocity-port*eta*shear,0.};
+            strip.airflow=air+angular.cross(center-f.mass_center)+Vec{0.,strip.velocity,0.}
+                         -gradient.at(center-f.mass_center);
             const double through=-strip.airflow.dot(normal);
             const double horizontal=std::sqrt(std::max(.01,strip.airflow.squared()-through*through));
             const double forward=strip.airflow.z<0.?horizontal:-horizontal;

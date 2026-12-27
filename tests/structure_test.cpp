@@ -127,8 +127,8 @@ void exercise(const char* id) {
     dmgL.hit(WingL,{dmgL.part(WingL).center,{0.,1.,0.},.95});
     dmgR.hit(WingR,{dmgR.part(WingR).center,{0.,1.,0.},.95});
     for(int k=0;k<20;++k){dmgL.update(state,sys,flex);dmgR.update(state,sys,flex);}
-    dmgL.aerodynamics(state,sys,flex,actL,0.,0.);
-    dmgR.aerodynamics(state,sys,flex,actR,0.,0.);
+    dmgL.aerodynamics(state,sys,flex,actL,{},0.);
+    dmgR.aerodynamics(state,sys,flex,actR,{},0.);
     test(actL.aero.roll_bias<0. && actR.aero.roll_bias>0.,"damaged aero roll sign");
     test(std::abs(actL.aero.roll_bias+actR.aero.roll_bias)<.02,"damaged aero mirror mismatch");
     test(std::abs(actL.aero.yaw_bias+actR.aero.yaw_bias)<.02,"damaged yaw mirror mismatch");

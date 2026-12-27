@@ -359,11 +359,17 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         const double roll_power=spec_.roll_power;
         const double ff=std::clamp(adverse/roll_power,-.268,.268);
         rudder_compensation_=approach(rudder_compensation_,commanded*ff,.83);
-        if(commanded>.1 && actuation>.52 && dmg.aero.roll>.76) {
+        // The same rate gyro senses an uncommanded bank in a cross-gust.
+        // Capture the current bank at neutral stick, not a wings-level
+        // attitude. Pilot roll and manual trim both release this loop.
+        const double manual=std::abs(x)+std::abs(in.aileron_trim);
+        const double neutral=unit(1.-manual/.055);
+        const double hold=std::max(commanded,.25*neutral);
+        if(hold>.1 && actuation>.52 && dmg.aero.roll>.76) {
             const double tilt=std::clamp(f.pitch_deg,-65.,65.)*rad;
             const double bank_rate=f.p_rad_s+std::tan(tilt)*
                 (f.q_rad_s*std::sin(f.roll_deg*rad)+f.r_rad_s*std::cos(f.roll_deg*rad));
-            roll_hold_=std::clamp(roll_hold_-commanded*bank_rate*1.06*fixed_dt,-.214,.214);
+            roll_hold_=std::clamp(roll_hold_-hold*bank_rate*1.06*fixed_dt,-.214,.214);
         } else roll_hold_=approach(roll_hold_,0.,.088);
         roll = x*arm - (.115*damp_q)*f.p_rad_s+rudder_compensation_+roll_hold_;
     } else {

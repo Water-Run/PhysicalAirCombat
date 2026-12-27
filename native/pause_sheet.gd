@@ -778,6 +778,9 @@ func _weather(x:float,y:float,w:float,h:float)->void:
     if not local.is_empty():
         lines.insert(3,["降水强度","%.1f mm/h"%local.rain])
         lines.insert(4,["垂直气流","%+.1f m/s"%packet.state.wind[2]])
+        # Old recordings have only the previous synthetic shear channel.
+        if local.has("wingWindDelta"):
+            lines.insert(5,["翼尖法向风差","%+.2f m/s"%local.wingWindDelta])
     if packet.state.has("humidity"):
         lines.insert(4,["本机相对湿度估算","%.1f %%"%(packet.state.humidity*100.)])
     elif mission.has("humidity"):lines.insert(4,["场面相对湿度","%d %%"%roundi(mission.humidity)])
@@ -785,5 +788,8 @@ func _weather(x:float,y:float,w:float,h:float)->void:
     for i in lines.size():
         var top:=y+54.+i*gap
         C.divider(ui,rx,top,right)
-        C.label(ui,lines[i][0],rx,top,right*.47,gap,16,C.MUTED)
+        var caption:=C.label(ui,lines[i][0],rx,top,right*.47,gap,16,C.MUTED)
+        if lines[i][0]=="翼尖法向风差":
+            caption.tooltip_text="沿机体上方的风速分量，左翼尖减右翼尖。正值表示左侧更强。"
+            caption.mouse_filter=Control.MOUSE_FILTER_PASS
         C.label(ui,lines[i][1],rx+right*.4,top,right*.6,gap,17,C.INK,2).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT

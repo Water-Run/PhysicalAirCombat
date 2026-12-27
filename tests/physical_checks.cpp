@@ -151,6 +151,41 @@ void wet_walls(){
     }
     std::cout<<"flow for 10 cm2 at half fill "<<flow<<" kg/s\n";
 }
+void gradient_loads(){
+    const auto& spec=airframe("F-15C");
+    auto loads=[&](double sign){
+        Structure airframe_(spec);
+        auto f=steady();
+        f.alpha_deg=3.;
+        f.aero_normal_n=158000.;
+        f.aero_force={0.,f.aero_normal_n,4500.};
+        SystemsState sys;sys.hydraulic={1.,1.};
+        AirGradient gradient{};
+        gradient.lateral.y=.47*sign;
+        gradient.longitudinal.x=.55*sign;
+        gradient.longitudinal.y=.12*sign;
+        Actuators controls;
+        airframe_.aerodynamics(f,sys,{},controls,gradient,0.);
+        ElasticAirframe spar(spec);
+        f.aero_roll_nm=controls.aero.roll_delta*f.qbar_pa*spec.area_m2*spec.span_m;
+        spar.step(f,controls);
+        airframe_.update(f,sys,spar.state());
+        Vec net{},moment{};
+        for(const auto& p:airframe_.parts()){
+            net+=p.air_force;
+            moment+=(p.center-f.mass_center).cross(p.air_force)+p.air_moment;
+        }
+        check((net-f.aero_force).length()<1.e-5 && (moment-Vec{0.,0.,-f.aero_roll_nm}).length()<1.e-5,
+              "gradient force or moment counted twice");
+        const double diff=airframe_.wing_state(0).strip.back().normal-airframe_.wing_state(1).strip.back().normal;
+        const double fin=airframe_.part(FinL).air_force.x;
+        return Vec{diff,fin,controls.aero.roll_delta};
+    };
+    const auto calm=loads(0.),plus=loads(1.),minus=loads(-1.);
+    check(calm.length()<.001 && plus.x*minus.x<0. && plus.y*minus.y<0. && plus.z*minus.z<0.,
+          "reversing local flow did not reverse roll and fin side load");
+}
+
 void ventral_contact(){
     Structure model(airframe("J-7G"));
     const auto mass=model.part(Tail).mass;
@@ -349,7 +384,7 @@ void torn_wing() {
         }
         frame.update(f,{},{});
         Actuators out;out.aero=frame.effects().aero;
-        frame.aerodynamics(f,{},{},out,0.,0.);
+        frame.aerodynamics(f,{},{},out,{},0.);
         return out.aero;
     };
     const auto healthy=solve(false,0),left=solve(true,0),right=solve(true,1);
@@ -370,7 +405,7 @@ void recovered_airloads(){
         SystemsState sys;sys.hydraulic={1.,1.};
         ElasticAirframe elastic(spec);
         Actuators cmd;
-        frame.aerodynamics(f,sys,{},cmd,0.,0.);
+        frame.aerodynamics(f,sys,{},cmd,{},0.);
         elastic.step(f,cmd);
         frame.update(f,sys,elastic.state());
         Vec force{},moment{};
@@ -451,7 +486,7 @@ void rudder_cycles(){
             input.yaw=reverse && (i/48)%2?-1.:1.;
             f.beta_deg=6.*input.yaw;
             f.r_rad_s=-.21*input.yaw;
-            frame.aerodynamics(f,sys,{},input,0.,0.);
+            frame.aerodynamics(f,sys,{},input,{},0.);
             frame.update(f,sys,{});
             peak=std::max(peak,std::abs(frame.part(FinL).applied_load.x));
         }
@@ -535,6 +570,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{pilot_injury();escape_tests();tanks();wet_walls();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();surface_work();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{pilot_injury();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();surface_work();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

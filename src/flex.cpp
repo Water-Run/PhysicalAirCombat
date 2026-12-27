@@ -25,7 +25,7 @@ double ElasticAirframe::Mode::advance(double equilibrium,double hz,double dampin
 }
 
 ElasticAirframe::ElasticAirframe(const Airframe& a)
-    : span_(a.span_m), area_(a.area_m2), wing_mass_(a.dry_mass*.076),
+    : span_(a.span_m), wing_mass_(a.dry_mass*.076),
       bending_(a.id=="MiG-29A"?1.23e6:a.id=="F-20"?9.8e5:a.id=="F-5E"?1.08e6:
                (a.dry_mass+.75*a.fuel_capacity_kg)*gravity*std::clamp(a.limit_g/9.,.17,1.26)*122./a.span_m),
       frequency_(a.id=="MiG-29A"?5.9:a.id=="F-20"?7.5:a.id=="F-5E"?8.3:
@@ -58,14 +58,15 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
 }
 
 void ElasticAirframe::step(const FlightState& s,const Actuators& a,
-                           std::array<double,2> integrity,double gust_shear_mps) {
+                           std::array<double,2> integrity) {
     const double q=std::clamp(s.qbar_pa,0.,175000.);
     const double aeroLoad=std::clamp(s.aero_normal_n,-1.6e7,1.6e7);
     const double common=aeroLoad*.5*wing_share_;
     // A restoring rolling moment both unloads one wing and loads the other.
     // Positive body roll moment = a larger upward load on the left.
-    const double differential=.5*s.aero_roll_nm/(.213*span_) +
-        .5*q*area_*3.54*gust_shear_mps/std::max(42.,s.tas_mps);
+    // Local wind is already in the strip contributions to this moment.
+    // A second, independent gust term would double-load the two spars.
+    const double differential=.5*s.aero_roll_nm/(.213*span_);
     for(int i=0;i<2;++i) {
         auto& spar=spars_[i];
         auto& sample=state_.wing[i];

@@ -471,7 +471,8 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     frame["state"]["initialHealth"]=rounded(a.condition_at_start);
     frame["state"]["wearMode"]=w.mission.wear_mode;
     frame["state"]["assistLevel"]=w.mission.assist_level;
-    const auto gust=wind_at(w.mission,a.geo(),w.time());
+    const auto gust=a.air_sample?*a.air_sample:
+        wind_across(w.mission,a.geo(),w.time(),a.frame(),a.spec.span_m,a.spec.length_m);
     auto& state=frame["state"];
     const auto& flight=a.flight;
     const double rh=moisture(w.mission,gust,flight.altitude_m);
@@ -510,7 +511,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     frame["state"]["atmosphere"]={{"base",rounded(gust.base)},{"top",rounded(gust.top)},
         {"cover",rounded(gust.cover)},{"density",rounded(gust.condensate)},{"convection",rounded(gust.convection)},
         {"rain",rounded(gust.rain)},{"msl",rounded(gust.pressure_hpa)},{"shear",rounded(gust.shear)},
-        {"cooling",rounded(gust.cooling)}};
+        {"wingWindDelta",rounded(2.*gust.shear)},{"cooling",rounded(gust.cooling)}};
     if(!w.flashes.empty()){
         auto& flashes=frame["lightning"]=json::array();
         for(const auto& flash:w.flashes){
@@ -716,7 +717,7 @@ struct Session {
             a.canopy+=std::clamp(a.canopy_target-a.canopy,-.224*fixed_dt,.224*fixed_dt);
             auto drive=a.systems.update(a.flight,a.commands,a.structure.effects());
             drive.mounts_kg=a.avionics.suspended();
-            a.structure.aerodynamics(a.flight,a.systems.state(),a.elastic.state(),drive,0.,a.sweep);
+            a.structure.aerodynamics(a.flight,a.systems.state(),a.elastic.state(),drive,{},a.sweep);
             a.elastic.step(a.flight,drive,a.structure.wing_integrity());
             a.leg_travel.fill(a.systems.state().controls.gear);
             a.condition_crew();

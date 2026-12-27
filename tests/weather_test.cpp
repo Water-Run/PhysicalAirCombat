@@ -38,6 +38,38 @@ void discharge(){
     check(hot.state().surge_heat_j<.02,"protective limiter did not cool");
     std::cout<<"thunder channels "<<flashes<<'\n';
 }
+void span_gradient(){
+    Mission m;
+    m.measured=true;m.wind_east=6.;m.wind_north=-2.;
+    m.weather=Weather::overcast;m.weather_seed=23;
+    const auto p=point(5342.,12571.,1480.);
+    const Frame heading(14.,8.,53.);
+    const auto& spec=airframe("B737-800");
+    const auto sample=wind_across(m,p,0.,heading,spec.span_m,spec.length_m);
+    const auto base=wind_at(m,p,0.);
+    check((sample.velocity()-base.velocity()).length()<1.e-10,"centre wind differs");
+    // Same column and eddies travel with the measured mean wind.
+    const auto advected=wind_at(m,point(5342.+6.*4.,12571.+2.*4.,1480.),4.);
+    check((base.velocity()-advected.velocity()).length()<.001,"advected field not coherent");
+    const double radius=.5*spec.span_m;
+    auto actual=[&](Vec arm){return wind_at(m,arm.added_to(p),0.).velocity();};
+    const Vec left=actual(heading.right*-radius),right=actual(heading.right*radius);
+    check(std::abs(sample.shear-heading.up.dot(left-right)*.5)<1.e-9,"wingtip difference or bank sign");
+    check((sample.gradient.lateral*spec.span_m-heading.body(right-left)).length()<1.e-9,
+          "wind gradient did not use both wing locations");
+    const auto reverse=wind_across(m,p,0.,Frame(180.,0.,0.),spec.span_m,spec.length_m);
+    const auto forward=wind_across(m,p,0.,Frame(0.,0.,0.),spec.span_m,spec.length_m);
+    check(std::abs(forward.shear)>.001 && std::abs(forward.shear+reverse.shear)<1.e-8,
+          "reversing aircraft did not exchange updrafts");
+    m.environment_rate=0.;
+    const auto frozen=wind_across(m,p,1600.,heading,spec.span_m,spec.length_m);
+    check(sample.shear==frozen.shear && (sample.velocity()-frozen.velocity()).squared()==0.,"frozen gradient changed");
+    m.weather=Weather::clear;
+    const auto calm=wind_across(m,p,16.,heading,spec.span_m,spec.length_m);
+    check(calm.shear==0. && calm.gradient.at({13.,4.,-2.}).squared()==0.,"clear-air phantom gradient");
+    std::cout<<"wingtip gust difference "<<2.*sample.shear<<" m/s, reversed "<<2.*reverse.shear<<'\n';
+}
+
 void compare(){
     Mission m;
     m.weather=Weather::cyclone;
@@ -81,7 +113,7 @@ void compare(){
 }
 int main(){
     try{
-        compare();discharge();
+        compare();span_gradient();discharge();
         Mission m;m.weather=Weather::clear;
         m.humidity=24.;
         const auto field=wind_at(m,point(0,0,600.),12.);

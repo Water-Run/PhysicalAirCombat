@@ -73,6 +73,27 @@ class Contract(unittest.TestCase):
         with self.assertRaises(Rejected):
             self.sim.start(wind_north=-4.,wind_east=2.,pressure_msl=-4.,temperature=3.)
 
+    def test_weather_sample(self):
+        for weather in (0,2):
+            self.sim.start(weather=weather,aircraft="F-15C",seed=146)
+            a=self.sim.frame(12)["state"]
+            b=self.sim.request("observe")["state"]
+            self.assertEqual(a["atmosphere"],b["atmosphere"])
+            sample=a["atmosphere"]
+            self.assertAlmostEqual(sample["wingWindDelta"],sample["shear"]*2,delta=.00016)
+            self.assertEqual(sample["wingWindDelta"]==0,weather==0)
+
+    def test_assisted_cross_gust(self):
+        bank=[]
+        for assist in (True,False):
+            self.sim.start(aircraft="F-15C",weather=3,assist=assist,scenario=0,physicsHz=480)
+            s=self.sim.frame(1200)["state"]
+            self.assertEqual(s["assist"],assist)
+            self.assertGreater(abs(s["atmosphere"]["wingWindDelta"]),.1)
+            bank.append(abs(s["roll"]))
+        self.assertGreater(bank[0],.05)
+        self.assertLess(bank[0],.65*bank[1])
+
     def test_cockpit_drives(self):
         for model in ("J-7G","F-20","MiG-29A","F-15C"):
             cfg={"aircraft":model,"scenario":0,"loadout":3}

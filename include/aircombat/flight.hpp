@@ -253,6 +253,8 @@ struct AircraftSlot {
     double impact_kj_kg=0.;
     double crush_joules=0.,worst_patch=0.;
     Vec impact_site{},impact_normal{},entry_velocity{};
+    // Preserve the sample that acted over the last integration interval.
+    std::optional<WeatherSample> air_sample;
     int impact_part=-1;
     int last_scrape=-100, last_collision=-100;
     bool water_contact=false;

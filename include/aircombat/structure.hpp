@@ -3,6 +3,7 @@
 #include <numbers>
 
 #include <aircombat/flex.hpp>
+#include <aircombat/atmosphere.hpp>
 #include <aircombat/math.hpp>
 #include <aircombat/systems.hpp>
 #include <array>
@@ -256,6 +257,7 @@ public:
     void breach_fuel(int part,Vec point,double mist,double heat,bool keep_site=false);
     int closest(Vec point) const;
     struct AirLoads {
+        AirGradient gradient{};
         std::array<Vec,part_count> force{}, moment{};
         void add(int part,Vec arm,Vec impulse){
             force[part]+=impulse/fixed_dt;
@@ -264,7 +266,7 @@ public:
     };
     void update(const FlightState&, const SystemsState&, const ElasticState&,const AirLoads* residual=nullptr);
     void aerodynamics(const FlightState&, const SystemsState&, const ElasticState&,
-                      Actuators&,double gust_shear,double sweep);
+                      Actuators&,const AirGradient&,double sweep);
     const LiftingSurface& wing_state(int side) const {return lifting_.at(side);}
     Vec surface_point(int side,Vec point,double hinge,double angle) const;
     const DamageEffects& effects() const {return effects_;}
@@ -329,6 +331,8 @@ private:
     void prune_span(int side);
     void count_cycle(Link& link,double signed_ratio);
     std::vector<SkinLoss> skin_loss_;
+    AirGradient wind_gradient_{};
+    std::array<double,part_count> gust_normal_{};
     bool aero_sampled_=false;
     double last_sweep_=0.;
     std::array<double,2> intake_{};
