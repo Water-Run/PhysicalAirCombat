@@ -2,13 +2,16 @@
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 
-Fuzhou civil scenery database, derived from the Fujian extract distributed by
-Geofabrik (fujian-261225.osm.pbf).
+Fuzhou, Ningde, Xiapu, Putian and Fujian coastal island civil scenery database,
+derived from the Fujian extract distributed by Geofabrik (fujian-261225.osm.pbf).
 https://download.geofabrik.de/asia/china/fujian.html
 
-The derived files fuzhou.blocks, fuzhou.sfc, fuzhou.walls and fuzhou.json are
-available under the Open Database License 1.0. The corresponding generation
-code in tools/city.py documents the transformations. Scope and density are
+The derived district files (*.blocks, *.cells, *.roads, *.sfc, *.spans, *.walls,
+*.json), bridges.batches, metro.water, metro.grid, towns.grid and districts.json
+are available under the Open Database License 1.0. The corresponding generation
+code in tools/city.py, tools/municipal.py, tools/coast_municipal.py,
+tools/roadways.py, tools/metro_batches.py, tools/metro_water.py and
+tools/county_masks.py documents the transformations. Scope and density are
 limited. Heights, missing buildings and bridge elevations include procedural
 estimates. This scenery is for entertainment, not navigation.
 

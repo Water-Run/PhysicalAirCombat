@@ -85,14 +85,16 @@ def district(region):
 
 
 def main():
-    atlas=np.zeros((3,SIZE*3,SIZE*4),np.uint8)
+    rows=math.ceil(len(REGIONS)/4)
+    atlas=np.zeros((3,SIZE*rows,SIZE*4),np.uint8)
     for i,region in enumerate(REGIONS):
         key=CACHE/(region['key']+f"-base-{SIZE}.npy")
         if not key.exists():np.save(key,district(region))
         atlas[:,i//4*SIZE:(i//4+1)*SIZE,i%4*SIZE:(i%4+1)*SIZE]=np.load(key)
         print(i+1,region['key'],flush=True)
     with MemoryFile() as mem:
-        with mem.open(driver="WEBP",count=3,dtype="uint8",width=SIZE*4,height=SIZE*3,quality=91) as f:
+        with mem.open(driver="WEBP",count=3,dtype="uint8",width=SIZE*4,height=SIZE*rows,quality=90) as f:
             f.write(atlas)
         (OUT/"towns.webp").write_bytes(mem.read())
+    print("Wrote towns.webp",SIZE*4,"x",SIZE*rows,(OUT/"towns.webp").stat().st_size,"bytes",flush=True)
 if __name__=="__main__":main()

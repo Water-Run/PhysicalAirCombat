@@ -10,5 +10,13 @@
   {"key":"jinfeng","name":"金峰 · 滨海","lat":25.98086,"lon":119.62761,"width":12800,"height":14800},
   {"key":"qingkou","name":"青口","lat":25.89752,"lon":119.37396,"width":12800,"height":12000},
   {"key":"pingtan","name":"平潭 · 潭城","lat":25.50164,"lon":119.78640,"width":14400,"height":13200},
-  {"key":"jiangyin","name":"江阴","lat":25.45857,"lon":119.31551,"width":12000,"height":12000}
+  {"key":"jiangyin","name":"江阴","lat":25.45857,"lon":119.31551,"width":12000,"height":12000},
+  {"key":"ningde","name":"宁德 · 蕉城","lat":26.66500,"lon":119.53500,"width":16000,"height":14000},
+  {"key":"sanduao","name":"三都澳","lat":26.62000,"lon":119.70200,"width":16000,"height":14000},
+  {"key":"xiapu","name":"霞浦","lat":26.88500,"lon":120.00500,"width":14000,"height":12000},
+  {"key":"yushan","name":"嵛山岛","lat":26.95800,"lon":120.36500,"width":12000,"height":12000},
+  {"key":"putian","name":"莆田 · 城厢","lat":25.43200,"lon":119.01000,"width":18000,"height":14000},
+  {"key":"xiuyu","name":"秀屿 · 湄洲湾","lat":25.25500,"lon":119.12000,"width":16000,"height":14000},
+  {"key":"meizhou","name":"湄洲岛","lat":25.08400,"lon":119.12200,"width":12000,"height":12000},
+  {"key":"nanri","name":"南日岛","lat":25.24200,"lon":119.49800,"width":12000,"height":12000}
 ]

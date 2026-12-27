@@ -18,11 +18,28 @@ var district_texture:Texture2D
 var district_surface:Texture2D
 var regions:Array=[]
 var city_glow:Image
+var water_bounds:=Rect2()
+var light_bounds:=Rect2()
+
+# The bit mask and the visual downsample are one grid. The NL01 light
+# atlas has no geographic header, so identify legacy footprints before LOD.
+static func _water_layout(path:String)->Dictionary:
+    var input:=FileAccess.open(path,FileAccess.READ)
+    if input==null or input.get_buffer(4).get_string_from_ascii()!="WT01":return {}
+    var w:=input.get_32()
+    var h:=input.get_32()
+    var west:=input.get_double()
+    var north:=input.get_double()
+    var scale:=input.get_double()
+    if w<=0 or h<=0 or w>32768 or h>32768 or w%2!=0 or h%2!=0:return {}
+    if not is_finite(west) or not is_finite(north) or not is_finite(scale) or scale<=0.:return {}
+    if input.get_length()!=36+((w+7)/8)*h:return {}
+    return {"w":w/2,"h":h/2,"bounds":Rect2(west,north,w/scale,-h/scale)}
 
 func urban_light(at:GEO)->float:
     if city_glow==null:return 0.
-    var px:=(at.lon-118.25)*.4*city_glow.get_width()-.5
-    var py:=(26.75-at.lat)/1.75*city_glow.get_height()-.5
+    var px:=(at.lon-light_bounds.position.x)/light_bounds.size.x*city_glow.get_width()-.5
+    var py:=(at.lat-light_bounds.position.y)/light_bounds.size.y*city_glow.get_height()-.5
     if px<0. or py<0. or px>=city_glow.get_width()-1 or py>=city_glow.get_height()-1:return 0.
     var x:=floori(px)
     var y:=floori(py)
@@ -87,13 +104,14 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
         if stream.get_buffer(4).get_string_from_ascii()=="NL01":
             var w:=stream.get_32()
             var h:=stream.get_32()
-            if w==4096 and h==3072:
+            if w==4096 and (h==3840 or h==3072):
                 var lit:=stream.get_buffer(stream.get_length()-12).decompress(w*h*2,FileAccess.COMPRESSION_DEFLATE)
                 if lit.size()==w*h*2:
                     var nights:=Image.create_from_data(w,h,false,Image.FORMAT_RG8,lit)
                     if low:nights.resize(w/2,h/2,Image.INTERPOLATE_BILINEAR)
                     nights.generate_mipmaps()
                     result["lamps"]=nights
+                    result["light_bounds"]=Rect2(118.25,27.125,2.5,-2.25) if h==3840 else Rect2(118.25,26.75,2.5,-1.75)
     for region in ["fuzhou","towns"]:
         var photo:=load_map(root+"/surface/"+region+".webp")
         if photo==null:return {}
@@ -108,15 +126,18 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
             if blob.size()!=w*h*2:return {}
             mask=Image.create_from_data(w,h,false,Image.FORMAT_RG8,blob)
         else:
+            var tw:=photo.get_width()
+            var th:=photo.get_height()
             var path:=root+"/city/towns.grid"
             if FileAccess.file_exists(path):
-                var raw:=FileAccess.get_file_as_bytes(path).decompress(5120*3840*2,FileAccess.COMPRESSION_DEFLATE)
-                if raw.size()!=5120*3840*2:return {}
-                mask=Image.create_from_data(5120,3840,false,Image.FORMAT_RG8,raw)
-            else:mask=Image.create_empty(4,3,false,Image.FORMAT_RG8)
+                var raw:=FileAccess.get_file_as_bytes(path).decompress(tw*th*2,FileAccess.COMPRESSION_DEFLATE)
+                if raw.size()!=tw*th*2:return {}
+                mask=Image.create_from_data(tw,th,false,Image.FORMAT_RG8,raw)
+            else:mask=Image.create_empty(4,5,false,Image.FORMAT_RG8)
         if compact:
-            photo.resize(2048,2048 if region=="fuzhou" else 1536,Image.INTERPOLATE_BILINEAR)
-            mask.resize(2048,1536,Image.INTERPOLATE_BILINEAR)
+            var target_h:=2048 if region=="fuzhou" else roundi(2048.*float(photo.get_height())/float(photo.get_width()))
+            photo.resize(2048,target_h,Image.INTERPOLATE_BILINEAR)
+            mask.resize(2048,target_h,Image.INTERPOLATE_BILINEAR)
         photo.generate_mipmaps()
         mask.generate_mipmaps()
         result[region]=photo
@@ -125,10 +146,16 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
     location.set_origin(point)
     result["tiles"]=_pages(_key(location))
     if FileAccess.file_exists(root+"/city/metro.grid"):
-        var water:=FileAccess.get_file_as_bytes(root+"/city/metro.grid").decompress(7680*5376,FileAccess.COMPRESSION_DEFLATE)
-        if water.size()!=7680*5376:return {}
-        var hydrology:=Image.create_from_data(7680,5376,false,Image.FORMAT_R8,water)
-        if compact:hydrology.resize(3840,2688,Image.INTERPOLATE_BILINEAR)
+        var compressed:=FileAccess.get_file_as_bytes(root+"/city/metro.grid")
+        var grid:=_water_layout(root+"/city/metro.water")
+        if grid.is_empty():return {}
+        var hw:=int(grid.w)
+        var hh:=int(grid.h)
+        var water:=compressed.decompress(hw*hh,FileAccess.COMPRESSION_DEFLATE)
+        if water.size()!=hw*hh:return {}
+        result["water_bounds"]=grid.bounds
+        var hydrology:=Image.create_from_data(hw,hh,false,Image.FORMAT_R8,water)
+        if compact:hydrology.resize(hw/2,hh/2,Image.INTERPOLATE_BILINEAR)
         hydrology.generate_mipmaps()
         result["hydrology"]=hydrology
     return result
@@ -146,6 +173,11 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     district_texture=ImageTexture.create_from_image(pages.towns)
     district_surface=ImageTexture.create_from_image(pages.towns_mask)
     regions=JSON.parse_string(FileAccess.get_file_as_string(root+"/city/regions.json"))
+    if regions.size()>64:
+        push_error("District atlas exceeds shader capacity")
+        return false
+    water_bounds=pages.get("water_bounds",Rect2(0,0,1,1))
+    light_bounds=pages.get("light_bounds",water_bounds)
     ground_material.shader=GROUND
     if pages.has("lamps"):
         ground_material.set_shader_parameter("night_atlas",ImageTexture.create_from_image(pages.lamps))
@@ -204,14 +236,20 @@ func _commit(data:Dictionary) -> void:
     ground_material.set_shader_parameter("detailed",detailed)
     ground_material.set_shader_parameter("satellite",far_color)
     ground_material.set_shader_parameter("coarse_offset",Vector2(origin-Vector2i(115,21)))
-    ground_material.set_shader_parameter("water_offset",Vector2(origin)-Vector2(118.25,26.75))
+    for layer in ["water","light"]:
+        var area:=water_bounds if layer=="water" else light_bounds
+        var delta:=Vector2(origin)-area.position
+        ground_material.set_shader_parameter(layer+"_map",Vector4(delta.x,delta.y,1./area.size.x,1./area.size.y))
     ground_material.set_shader_parameter("city_origin",Vector2(119.17066666666667-origin.x,25.91466666666667-origin.y))
     var bounds:=PackedVector4Array()
     for place in regions:
         var basis_:=GEO.new()
         basis_.set_origin([place.lat,place.lon,0.])
         bounds.append(Vector4(place.lon-origin.x,place.lat-origin.y,basis_.east_scale/place.width,-basis_.north_scale/place.height))
+    bounds.resize(64)
     ground_material.set_shader_parameter("districts",bounds)
+    ground_material.set_shader_parameter("district_count",regions.size())
+    ground_material.set_shader_parameter("town_rows",float(maxi(1,ceili(float(regions.size())/4.))))
     ready_for_draw=true
 
 func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:

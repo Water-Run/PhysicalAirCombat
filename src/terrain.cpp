@@ -66,20 +66,41 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
     const auto water=path.substr(0,sep)+"/../city/metro.water";
     std::ifstream file(water,std::ios::binary|std::ios::ate);
     if(!file)return;
-    if(file.tellg()!=36+15360*10752/8)throw std::runtime_error("Invalid inland water mask length");
+    const auto bytes=static_cast<std::size_t>(file.tellg());
+    if(bytes<36)throw std::runtime_error("Invalid inland water mask length");
     file.seekg(0);
     std::array<char,36> header{};
     if(!file.read(header.data(),header.size()) || std::memcmp(header.data(),"WT01",4))
         throw std::runtime_error("Invalid inland water mask");
-    inland_.resize(15360*10752/8);
-    if(!file.read(reinterpret_cast<char*>(inland_.data()),inland_.size()))throw std::runtime_error("Truncated inland water mask");
+    std::uint32_t w=0,h=0;
+    double west_deg=0.,north_deg=0.,step_deg=0.;
+    std::memcpy(&w,header.data()+4,4);
+    std::memcpy(&h,header.data()+8,4);
+    std::memcpy(&west_deg,header.data()+12,8);
+    std::memcpy(&north_deg,header.data()+20,8);
+    std::memcpy(&step_deg,header.data()+28,8);
+    const std::size_t row_bytes=(std::size_t(w)+7U)/8U;
+    if(!w || !h || !std::isfinite(west_deg) || !std::isfinite(north_deg) ||
+       !std::isfinite(step_deg) || !(step_deg>0.) ||
+       row_bytes>(bytes-36)/h || bytes-36!=row_bytes*std::size_t(h))
+        throw std::runtime_error("Invalid inland water mask length");
+    inland_w_=w;inland_h_=h;
+    inland_west_=west_deg;inland_north_=north_deg;inland_step_=step_deg;
+    inland_.resize(row_bytes*std::size_t(h));
+    if(!file.read(reinterpret_cast<char*>(inland_.data()),static_cast<std::streamsize>(inland_.size())))
+        throw std::runtime_error("Truncated inland water mask");
 }
 
 bool Terrain::river(double lat,double lon)const{
-    if(inland_.empty() || !(lat>25. && lat<=26.75 && lon>=118.25 && lon<120.75))return false;
-    const int x=int((lon-118.25)*6144),z=int((26.75-lat)*6144);
-    const unsigned index=z*15360U+x;
-    return (inland_[index>>3]>>(index&7))&1;
+    if(inland_.empty() || inland_w_==0 || inland_h_==0)return false;
+    const double fx=(lon-inland_west_)*inland_step_;
+    const double fz=(inland_north_-lat)*inland_step_;
+    if(!(fx>=0. && fx<inland_w_ && fz>=0. && fz<inland_h_))return false;
+    const unsigned x=static_cast<unsigned>(fx);
+    const unsigned z=static_cast<unsigned>(fz);
+    const std::size_t row_bytes=(std::size_t(inland_w_)+7U)/8U;
+    const std::size_t byte_idx=std::size_t(z)*row_bytes+(x>>3);
+    return (inland_[byte_idx]>>(x&7U))&1U;
 }
 
 Terrain::Terrain(std::vector<std::uint8_t> atlas): atlas_(std::move(atlas)) {

@@ -33,6 +33,11 @@ private:
     std::array<Page,4> pages_;
     std::vector<std::int16_t> coarse_;
     std::vector<std::uint8_t> inland_;
+    unsigned inland_w_ = 0;
+    unsigned inland_h_ = 0;
+    double inland_west_ = 0.;
+    double inland_north_ = 0.;
+    double inland_step_ = 0.;
     std::uint64_t tick_ = 0;
     const Page& load(int tile);
 };

@@ -10,7 +10,8 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 
 CITY=Path(__file__).resolve().parents[1]/"data"/"city"
-W,H=4096,3072
+W,H=4096,3840
+WEST,NORTH,LON_SPAN,LAT_SPAN=118.25,27.125,2.5,2.25
 
 def generate(city=CITY):
     buildings=np.zeros((H,W),np.float32)
@@ -22,8 +23,8 @@ def generate(city=CITY):
             if mark!=b"BL01":raise ValueError(key)
             blocks=np.fromfile(f,dtype="<f4").reshape(n,10)
         def add(grid,x,z,v):
-            i=(lon-118.25+x/east)*(W/2.5)
-            j=(26.75-lat+z/north)*(H/1.75)
+            i=(lon-WEST+x/east)*(W/LON_SPAN)
+            j=(NORTH-lat+z/north)*(H/LAT_SPAN)
             ok=(i>=0)&(i<W)&(j>=0)&(j<H)
             np.add.at(grid,(j[ok].astype(int),i[ok].astype(int)),v[ok])
         x,z,base,w,h,d,yaw,style,seed,mode=blocks.T

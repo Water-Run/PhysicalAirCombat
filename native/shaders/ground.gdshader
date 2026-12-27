@@ -8,13 +8,16 @@ uniform sampler2D satellite : source_color, filter_linear_mipmap_anisotropic,rep
 uniform sampler2D downtown : source_color, filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D towns : source_color,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D district_mask : filter_linear_mipmap,repeat_disable;
-uniform vec4 districts[12];
+uniform vec4 districts[64];
+uniform int district_count=0;
+uniform float town_rows=5.;
 uniform vec4 burns[12];
 uniform int burn_count=0;
 uniform sampler2D streets : filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D night_atlas : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D rivers : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
-uniform vec2 water_offset;
+uniform vec4 water_map;
+uniform vec4 light_map;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic,repeat_enable;
 uniform sampler2D climate : filter_linear_mipmap,repeat_enable;
 uniform vec2 patch;
@@ -103,12 +106,12 @@ void fragment(){
     float urban=0.;
     vec2 a=dFdx(real_st);
     vec2 b=dFdy(real_st);
-    for(int i=0;i<12;i++){
+    vec2 ratio=vec2(.25,1./max(1.,town_rows));
+    for(int i=0;i<district_count;i++){
         vec4 cell=districts[i];
         vec2 q=(real_st-cell.xy)*cell.zw;
         float edge=max(abs(q.x),abs(q.y));
         if(edge>=.5 || cell.z<.001)continue;
-        vec2 ratio=vec2(.25,1./3.);
         vec2 city_pos=(q+.5+vec2(float(i%4),float(i/4)))*ratio;
         vec2 du=a*cell.zw*ratio;
         vec2 dv=b*cell.zw*ratio;
@@ -148,9 +151,10 @@ void fragment(){
     vec2 cover=texture(streets,plot).rg;
     cover*=1.-smoothstep(.484,.5,max(abs(plot.x-.5),abs(plot.y-.5)));
     cover=max(cover,district_cover);
-    vec2 river_uv=(real_st+water_offset)*vec2(.4,-.5714285714);
-    vec2 city_energy=texture(night_atlas,river_uv).rg;
-    city_energy*=1.-step(.5,max(abs(river_uv.x-.5),abs(river_uv.y-.5)));
+    vec2 river_uv=(real_st+water_map.xy)*water_map.zw;
+    vec2 light_uv=(real_st+light_map.xy)*light_map.zw;
+    vec2 city_energy=texture(night_atlas,light_uv).rg;
+    city_energy*=1.-step(.5,max(abs(light_uv.x-.5),abs(light_uv.y-.5)));
     float basin=texture(rivers,river_uv).r;
     basin*=1.-step(.5,max(abs(river_uv.x-.5),abs(river_uv.y-.5)));
     float river=max(smoothstep(.65,.94,cover.g),smoothstep(.247,.62,basin));

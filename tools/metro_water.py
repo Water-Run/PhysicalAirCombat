@@ -11,7 +11,7 @@ from metro_source import STAGE,admin_area
 from city import OUTPUT,polygon
 import shapely
 
-WEST,SOUTH,EAST,NORTH=118.25,25.,120.75,26.75
+WEST,SOUTH,EAST,NORTH=118.25,24.875,120.75,27.125
 STEP=6144
 W,H=int((EAST-WEST)*STEP),int((NORTH-SOUTH)*STEP)
 def bake():
