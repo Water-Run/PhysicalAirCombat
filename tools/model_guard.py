@@ -260,6 +260,14 @@ def check(key):
         sleeve=vertices("exhaust collar")
         require(sleeve[:,2].min()<4.53<sleeve[:,2].max(),"collar does not bridge nacelle")
     if key=="B737-800":
+        winglet=vertices("tip")
+        outboard=json.loads((ROOT/"data/planforms.json").read_text("utf8"))[key]["ribs"][-1]
+        for sign in (-1,1):
+            joint=winglet[np.abs(winglet[:,0]*sign-outboard[0])<.001]
+            require(len(joint)>8 and np.ptp(joint[:,1])>.95*outboard[4],
+                    "winglet thickness collapses at the bend")
+            require(abs(np.mean([joint[:,1].min(),joint[:,1].max()])-outboard[3])<.002,
+                    "winglet base displaced from wing")
         cabin_windows=vertices("window frames",True)
         cockpit=vertices("flight deck glazing",True)
         glass=np.concatenate([cabin_windows,cockpit])

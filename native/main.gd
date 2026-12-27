@@ -588,6 +588,7 @@ func _preview(model:String,view:int,prepared:=false) -> void:
     run_config.scenario=0
     if home.section!=0:
         var activity:="hangar" if home.section!=6 else "stores"
+        if home.section==2 and home.exhibit_fill>=0.:run_config.fuel=home.exhibit_fill
         bay.choose_backdrop(preferences.backdrop if home.section!=7 else 2)
         if not bay.inspect(runtime,run_config,model,view,home.charts.get(model,{}),activity):
             _notice("无法加载机型  "+model)
@@ -669,6 +670,7 @@ func _menu_frame(delta:float)->void:
     home.wheel=0.
     if home.section!=0:
         bay.tick(delta,controls,events,drag,wheel)
+        if home.section==2:home.update_stand(bay.frame.own)
         driver.state=bay.frame.state
         driver.state.canopy=bay.frame.own.canopy
         return

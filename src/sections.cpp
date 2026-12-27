@@ -244,6 +244,19 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         pitch_shift-=delta*arm.z/plan.mean_chord;
         gust_normal_[id]=delta*q*area;
     }
+    aero.pod_first_kg_m={};
+    aero.pod_modal_kg={};
+    for(int i=0;i<spec_.engine_count;++i){
+        const auto& pod=parts_[engine_part(i)];
+        if(!pod.active || pod.detached || pod.parent<RootL || pod.parent>WingR ||
+           parts_[pod.parent].detached)continue;
+        const int side=pod.center.x>0.;
+        const double arm=std::max(0.,std::abs(pod.center.x)-start);
+        const double u=saturate(arm/(tip-start));
+        const double phi=.5*u*u*(3.-u);
+        aero.pod_first_kg_m[side]+=arm*pod.mass;
+        aero.pod_modal_kg[side]+=phi*phi*pod.mass;
+    }
     aero.twist_torque_nm={};
     aero.sectional=true;
     for(int side=0;side<2;++side){

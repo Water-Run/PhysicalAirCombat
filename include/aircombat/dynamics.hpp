@@ -52,6 +52,7 @@ struct Planform {
     struct Point {double alpha,cl;};
     int samples=0;
     std::array<Point,32> polar{};
+    double moment_per_bend_n=0.; // fitted root N m per metre of wing-tip travel
     Rib at(double x) const;
     double lift(double alpha) const;
 };
@@ -75,6 +76,10 @@ struct Airframe {
     bool twin_fin=false,canard=false,player=false;
     Planform plan{};
     double service_hours=0.; // uncalibrated models have no assigned life
+    double reference_compression_m=.112;
+    double static_compression(double mass_kg)const{
+        return reference_compression_m*mass_kg/(dry_mass+.75*fuel_capacity_kg);
+    }
     bool shafts() const {return units[0].type!=PropulsionType::jet;}
 };
 
@@ -117,6 +122,7 @@ struct AeroCondition {
     // The strip solution already contains the ailerons' rolling moment.
     bool sectional=false;
     std::array<double,2> twist_torque_nm{};
+    std::array<double,2> pod_first_kg_m{},pod_modal_kg{};
 };
 
 struct Actuators {

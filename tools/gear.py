@@ -4,6 +4,8 @@
 Schema, in body axes (right / up / aft, metres, origin at the reference
 mass centre) with angles in degrees:
   id       airframe id, equal to the file stem and listed in data/fleet.json
+  reference_compression_m   optional equivalent tyre and strut compression
+           at empty mass plus 75% internal fuel (used by tools/aircraft.py)
   legs     3 to 6 entries: 0 nose, 1 left main, 2 right main, then optional
            auxiliary legs that only animate
   wheel    radius, width, count (1 or 2 side by side; spacing is the lateral
@@ -178,7 +180,7 @@ def load(path, fleet):
         data = json.loads(path.read_text("utf-8"))
     except (OSError, ValueError) as error:
         fail(path, str(error))
-    fields(path, data, "root", ("id", "legs"))
+    fields(path, data, "root", ("id", "legs", "reference_compression_m"))
     name = data.get("id")
     if name != path.stem or not re.fullmatch(r"[A-Za-z0-9._-]+", str(name)):
         fail(path, f"id {name!r} does not match the file name")
@@ -188,6 +190,8 @@ def load(path, fleet):
     if not isinstance(contact, list) or not contact:
         fail(path, "data/fleet.json has no contact_m for this airframe")
     height = number(path, contact[0], "contact_m[0]", 0, 20)
+    if "reference_compression_m" in data:
+        number(path, data["reference_compression_m"], "reference_compression_m", .001, height*.5)
     legs = data.get("legs")
     if not isinstance(legs, list) or not 3 <= len(legs) <= LEGS:
         fail(path, f"legs must hold 3 to {LEGS} entries")

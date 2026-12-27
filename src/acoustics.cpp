@@ -56,7 +56,7 @@ constexpr double retention=19.5;
 enum Sample {
     Cold,Dry,Hot,Turbine,Starter,Radial,Fan,Wind,Buffet,Ram,Rolling,Actuator,Rattle,Air,
     Switch,Relay,Lock,Tyre,Metal,Crush,Ignite,Blast,Shock,Burst,EscapeJet,
-    Tone,Rotor,Pulse,Count
+    Tone,Rotor,Pulse,Fracture,Count
 };
 constexpr const char* names[]={
     "cold","dry","hot","turbine","starter","radial","fan","wind","buffet","ram",
@@ -89,6 +89,24 @@ struct Clip {
         // Unit-period wavetables for rotating machinery and local warning circuits.
         // One cycle per nominal second makes read speed the frequency in Hz.
         wave.resize(sample_rate+1);
+        if(which==Fracture){
+            // A reproducible broadband excitation for many short, irregular
+            // contacts during rupture. No fixed time envelope: the released
+            // joint sets playback speed, radiated amplitude and decay.
+            unsigned seed=0x52c7123u;
+            double asperity=0.,low=0.,dc=0.;
+            for(int i=0;i<sample_rate;++i){
+                seed=1664525u*seed+1013904223u;
+                const double x=double(seed)/2147483648.-1.;
+                const double hit=x*std::pow(std::abs(x),8.);
+                asperity+=.47*(hit-asperity);
+                low+=.19*(asperity-low);
+                dc+=.018*(low-dc);
+                wave[i]=float(1.4*(low-dc)+.34*(asperity-low));
+            }
+            wave.back()=wave.front();
+            return;
+        }
         for(int i=0;i<=sample_rate;++i){
             const double x=tau*i/sample_rate;
             const double y=which==Tone?std::sin(x)+.083*std::sin(3*x):
@@ -620,18 +638,29 @@ struct Scene::Impl {
                 const double frequency=v.at(0),energy=v.at(1),loss=v.at(2);
                 // Damped elastic modes. Ratios approximate the bending
                 // modes of a cantilever. Modal radiation is a game fit.
+                bool audible=false;
                 const auto emit=[&](double ratio,double weight){
                     const double f=frequency*ratio;
                     if(!(f>8. && f<13000. && energy>0. && loss>0.))return;
                     const double gain=weight*std::sqrt(energy/(energy+4.));
+                    if(gain<.001)return;
+                    audible=true;
                     const double damping=loss*std::sqrt(ratio);
                     if(near && listener.inside){
                         const double side=(pos-eye).dot(listener.right);
                         play(Tone,gain,f,std::tanh(side*.31),4300.,damping);
                     }else if(pending.size()<128)pending.push_back({Tone,pos,t,gain,f,damping});
                 };
-                emit(1.,1.47);emit(6.267,.93);emit(17.55,.62);emit(34.39,.38);
-                if(energy>0. && frequency>0.)return;
+                emit(1.,1.08);emit(6.267,.75);emit(17.55,.54);emit(34.39,.37);
+                if(audible){
+                    const double speed=std::clamp(std::sqrt(frequency/55.),.38,2.5);
+                    const double gain=2.06*std::sqrt(energy/(energy+16.));
+                    const double decay=loss+frequency*.79;
+                    if(near && listener.inside)
+                        play(Fracture,gain,speed,std::tanh((pos-eye).dot(listener.right)*.31),5910.,decay);
+                    else if(pending.size()<128)pending.push_back({Fracture,pos,t,gain,speed,decay});
+                    return;
+                }
             }
         }
         if(key=="lightning"){

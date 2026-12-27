@@ -93,6 +93,13 @@ func bind_model(model:Node3D,buttons:Array,view:Vector2)->void:
         if w<50.:b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
         controls.append(b)
     _reset_view()
+    # A new world can draw once before its queued camera transforms have
+    # reached the render server. Refresh the settled pose without resetting
+    # a restored orbit or a drag that occurred during the first draw.
+    RenderingServer.frame_post_draw.connect(_loaded,CONNECT_ONE_SHOT)
+
+func _loaded()->void:
+    if is_inside_tree() and is_instance_valid(stage):_position()
 
 func _reset_view()->void:
     yaw=home_view.x
@@ -132,6 +139,7 @@ func _position()->void:
             extent=maxf(extent,maxf(absf(rel.dot(b.x))/ratio,absf(rel.dot(b.y))))
         if extent>.01:fit=extent*2.21
     camera.set_orthogonal(maxf(.01,fit)*scale_view,.005,distance*2.2)
+    camera.force_update_transform()
     stage.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _input_model(e:InputEvent)->void:

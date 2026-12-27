@@ -135,6 +135,37 @@ func inspect_model(id:String,chart:Dictionary)->void:
         rig.pose(packet.own,0.,packet.state)
         if rig.masks.visible or rig.masks.deployed>0:fail("cabin equipment persisted on rewind")
         rig.inspect(0)
+        # Same camera and ground datum. Compare the loaded mesh and both
+        # retracted and extended main gear without changing the flight plan.
+        var last_y:=0.
+        var last_stroke:=0.
+        stage.choose_backdrop(1)
+        for n in 2:
+            var fuel:=float(n)
+            if not stage.inspect(sim,{"loadout":3,"fuel":fuel},id,0,chart,"hangar"):
+                fail("cannot open parked aircraft")
+                return
+            for step in 30:
+                stage.frame=JSON.parse_string(sim.exchange('{"op":"stand","steps":48}'))
+            var pose:Dictionary=stage.frame.own
+            rig.load_field(sim.skin_field(0))
+            rig.pose(pose,stage.frame.state.time,stage.frame.state)
+            var stroke:float=pose.compression[1]
+            var end_y:float=pose.rails[0][-5]*.0001
+            if n>0 and (absf(end_y-last_y+.10)>.008 or stroke<=last_stroke):
+                fail("wrong load response on parked aircraft")
+            if absf(stage.platform.position.y+chart.contact_m[0]-stroke)>.001:
+                fail("wheels do not coincide with the floor")
+            last_stroke=stroke
+            last_y=end_y
+            var tag:="empty" if n==0 else "full"
+            var offset:=stage.platform.position.y
+            var datum:=Vector3(0,offset,0)
+            await shot(tag+"-nose",datum+Vector3(0,4.5,0),Vector3.FORWARD,38.5)
+            await shot(tag+"-pod",datum+Vector3(-4.4,1.72,-2.6),Vector3(-.29,.048,-1.),5.04)
+            await shot(tag+"-tip",datum+Vector3(-15.2,4.26,5.5),Vector3.FORWARD,6.58)
+            print("737 ",tag," strut compression ",stroke," m, wing offset ",end_y," m")
+        stage.choose_backdrop(2)
     if failed:return
     var receipt:=FileAccess.open(output+"capture.json",FileAccess.WRITE)
     if receipt==null:

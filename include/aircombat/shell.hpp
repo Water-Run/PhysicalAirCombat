@@ -9,6 +9,7 @@ namespace aircombat {
 struct ShellProfile {
     struct Section {
         double station,half,low,high,shift=0.,power=1.;
+        double incline=0.; // local thickness normal measured from horizontal
     };
     enum Axis {Body,Horizontal,Upright};
     std::span<const Section> rows;

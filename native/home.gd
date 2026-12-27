@@ -86,6 +86,9 @@ var fuel_slider:HSlider
 var fuel_kg:LineEdit
 var fuel_caption:Label
 var fuel_edited:=false
+# This is a stand-only load. Leaving the showroom returns to flight-plan fuel.
+var exhibit_fill:=-1.
+var tip_readout:Label
 
 func _value(key:String,v:Variant)->void:
     config[key]=v
@@ -277,6 +280,7 @@ func _navigate(index:int)->void:
         entry="load/"+str(EXHIBIT.TYPES[manual_item])
         index=4
     if index==section:return
+    if index!=2:exhibit_fill=-1.
     navigated.emit()
     if index==5 and section!=9:task_state.clear()
     section=index
@@ -662,6 +666,40 @@ func _join()->void:
     connect_room.emit(url,connection.key,connection.role,int(connection.slot),connection.name)
     connection.key=""
 
+func _load_selector()->void:
+    var values:=["计划油量"]
+    for i in 5:values.append("内油 %d%%"%(i*25))
+    var select:=C.field(page,values,0 if exhibit_fill<0. else 1+roundi(exhibit_fill*4.),199.,89.,188.,45.,
+        func(i:int):
+            exhibit_fill=-1. if i==0 else float(i-1)*.25
+            preview.emit(model,display))
+    select.name="ExhibitFuel"
+    select.tooltip_text="只改变当前展台载油量，飞行计划保持不变。"
+    var wrap:=side<764.
+    var left:=28. if wrap else 398.
+    var y:=143. if wrap else 89.
+    var width:=minf(412.,side-left-15.)
+    tip_readout=C.label(page,"",left,y,width,45.,15,C.INK,2)
+    tip_readout.name="WingOffsets"
+    tip_readout.add_theme_stylebox_override("normal",C.rect(Color("16191fdf"),12.))
+    tip_readout.tooltip_text="左右翼尖相对各自翼根的垂直位移，沿机体向上为正。扣除原始上反角，小翼取根部。"
+    tip_readout.mouse_filter=Control.MOUSE_FILTER_PASS
+
+func update_stand(data:Dictionary)->void:
+    if not is_instance_valid(tip_readout) or not tip_readout.is_inside_tree():return
+    var rails:Array=data.get("rails",[])
+    if rails.size()!=2 or rails[0].size()!=66 or rails[1].size()!=66:
+        tip_readout.text="翼尖位移    —"
+        return
+    var delta:=[]
+    for edge in rails:
+        # Rails are signed tenths of a millimetre. Compare at the same
+        # chord fraction used for the structural twist reference.
+        var dy:=lerpf(edge[61]-edge[1],edge[64]-edge[4],.383)
+        delta.append(.1*dy)
+    var text_:="翼尖   左 %+.1f   右 %+.1f mm"%delta
+    if tip_readout.text!=text_:tip_readout.text=text_
+
 func _hangar()->void:
     var x:=side+32.
     var w:=width_-64.
@@ -919,6 +957,7 @@ func _hero()->void:
             setting.name="Backdrop"
             setting.tooltip_text="预览场景"
             if setting.selected==2:_sea_controls(416. if section==6 else 203.)
+            if section==2 and display not in [1,2] and setting.selected in [0,1]:_load_selector()
         if section==7:
             var sample:=preload("res://awareness.gd").new()
             sample.options=preferences

@@ -296,10 +296,14 @@ private:
         int a,b,part;
         double nominal, rest, compliance, strength;
         double accumulated=0, plastic=0, fatigue=0;
-        bool joint=false,broken=false;
+        bool joint=false,broken=false,releasing=false;
         // Shear strain and plastic offset in the rotating material frame.
         Vec tangent{},set{},shear{};
         double transverse=0.;
+        double softening()const{return 1.+plastic*8.+fatigue*3.;}
+        double capacity(double fire)const{
+            return strength*(1.-.79*fire)*std::max(.13,1.-.68*fatigue-1.16*plastic);
+        }
         double reversal=0.,extreme=0.,cycles=0.;
         int trend=0;
     };

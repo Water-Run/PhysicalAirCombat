@@ -92,7 +92,7 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
   const wheels=group(oleo,"wheel");
   const fat=nose?.085:.14;
   rod(swing,p.strut,[0,0,0],[0,-l*.72,cz*.5],fat*1.12,fat,16);
-  rod(oleo,p.chrome,[0,0,0],[0,.48,0],fat*.74,fat*.74,16);
+  rod(oleo,p.chrome,[0,0,0],[0,.48+leg.retract.shorten_m,0],fat*.74,fat*.74,16);
   rod(swing,p.steel,[0,-l*.45,cz*.3],[side*.055,-.05,nose?cz-.55:-.45],.04,.04,12);
   dualWheel(wheels,p,r,t,span*.5);
   let lamp:T.Group|undefined;
@@ -121,14 +121,15 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
     contourPanel(opposite,p.covers[0],p.strut,[-dx,dy,dz],-dx,-dx-doorW,dz-doorLen*.5,dz+doorLen*.5,panelY,.026,24,34);
   }
   return s=>{
-    const lift=1-clamp((s.gear-.105)/.796);
+    const lift=1-T.MathUtils.smoothstep(s.gear,.105,.901);
     const open=clamp(s.gear/.104);
     swing.visible=true;
     swing.rotation.x=lift*T.MathUtils.degToRad(leg.retract.pitch_deg);
     swing.rotation.z=lift*T.MathUtils.degToRad(leg.retract.roll_deg);
     door.rotation.z=T.MathUtils.degToRad(angle)*open;
     if(opposite)opposite.rotation.z=-door.rotation.z;
-    oleo.position.y=-l+clamp(s.compression[index],0,l*.45);
+    const shortening=leg.retract.shorten_m*T.MathUtils.smoothstep(lift,.055,.875);
+    oleo.position.y=-l+clamp(s.compression[index]+shortening,0,l*.54);
     oleo.rotation.y=nose?-(s.noseSteer??s.steer*.52*(1-lift)):0;
     wheels.rotation.x=-s.wheel[index];
     if(lamp)lamp.visible=s.lamps&&s.gear>.995;
@@ -510,11 +511,15 @@ export class Boeing {
       }
       // 2.45 m blended winglet sweeping symmetrically upward & outward at both tips.
       const end=rows.at(-1)!;
-      const winglet=group(tip,"tip",[side*end[0],end[3],0]);
+      const z0=lerp(end[1],end[2],.383);
+      const winglet=group(tip,"tip",[side*end[0],end[3],z0]);
       winglet.userData.followsWing=true;
       const wRows=shape.tip.map(([rise,front,rear,span,depth])=>
-        [rise,end[1]+front,end[2]+rear,span,depth] as Rib);
-      foil(winglet,wingletPaint(),wRows,side,{vertical:true,uvScale:2.5});
+        [rise,end[1]-z0+front,end[2]-z0+rear,span,depth] as Rib);
+      // Rotate the thickness normal through the bend. At the butt joint
+      // it is vertical, matching the last station of the main wing.
+      const incline=shape.tip.map(r=>T.MathUtils.degToRad(r[5]));
+      foil(winglet,wingletPaint(),wRows,side,{vertical:true,uvScale:2.45,incline});
       const light=wRows.at(-1)!;
       const cap=group(winglet,"tip fairing");
       loft(cap,p.chrome,[[light[1]-.046,.012,light[0]-.036,light[0]-.013,side*light[3]],

@@ -83,6 +83,22 @@ class Contract(unittest.TestCase):
             self.assertAlmostEqual(sample["wingWindDelta"],sample["shear"]*2,delta=.00016)
             self.assertEqual(sample["wingWindDelta"]==0,weather==0)
 
+    def test_liner_load(self):
+        samples=[]
+        for fuel in (0.,1.):
+            f=self.sim.request("stand",config={"aircraft":"B737-800","fuel":fuel,"loadout":3},
+                               parked=True,steps=48)
+            for _ in range(23):f=self.sim.request("stand",steps=48)
+            y=f["own"]["rails"][0][-5]*.0001
+            stroke=f["own"]["compression"]
+            self.assertAlmostEqual(stroke[1],stroke[2])
+            self.assertAlmostEqual(stroke[1],.226*f["state"]["mass"]/57080.5,places=4)
+            samples.append((y,stroke[1]))
+        # Compare wing relative to the unloaded fuselage. A full fuel
+        # selection has no passenger and freight mass on this stand.
+        self.assertAlmostEqual(samples[1][0]-samples[0][0],-.10,delta=.008)
+        self.assertGreater(samples[1][1],samples[0][1])
+
     def test_assisted_cross_gust(self):
         bank=[]
         for assist in (True,False):

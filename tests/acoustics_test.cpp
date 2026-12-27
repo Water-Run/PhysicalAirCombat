@@ -134,6 +134,67 @@ void startup(bool output) {
     require(cap.append(s)==0.,"audio persisted across reset");
 }
 
+// Apply a controlled inertial load on the mounted mass with the rest of
+// the airframe held fixed. Keep the mode calculation and the mixer in the
+// same test: a fabricated vibration packet cannot detect a silent joint.
+void rack_vibration(bool record){
+    set_physics_hz(480);
+    for(const auto id:{"F-15C","MiG-29A","J-7G","F-20"}){
+        const auto& type=airframe(id);
+        auto load=[&](double kg){
+            Structure structure(type);
+            structure.station(2,kg);
+            FlightState f{};
+            f.mass_kg=type.dry_mass+kg;f.agl_m=1500.;
+            f.tas_mps=160.;f.qbar_pa=14000.;
+            for(int i=0;i<1500;++i){
+                f.nz=1.+i*.025;
+                f.acceleration.y=gravity*f.nz;
+                structure.update(f,{},{});
+                for(const auto& piece:structure.take_detached())if(piece.part==Pylon2){
+                    require(!structure.part(structure.part(Pylon2).parent).detached,"rack fixture lost carrier");
+                    require(kg>0. && piece.release.frequency>0. && piece.release.joules>0. &&
+                            piece.release.loss>0.,"loaded rack lost its elastic release");
+                    return piece.release;
+                }
+            }
+            require(kg==0.,"rack load fixture never separated");
+            return JointPulse{};
+        };
+        load(0.);
+        const auto light=load(86.),heavy=load(165.);
+        require(heavy.frequency<light.frequency,"supported mass did not lower resonance");
+        std::cout<<id<<" joint resonance "<<light.frequency<<" / "<<heavy.frequency<<" Hz\n";
+        if(std::string_view(id)!="J-7G")continue;
+        const Geo here{25.,119.,1350.};
+        const auto at=type.stations[2].added_to(here);
+        Json plane={{"slot",0},{"id",id},{"angles",{0,0,0}},{"velocity",{0,0,0}},
+                    {"position",{here.lat,here.lon,here.alt}},{"motors",Json::array()}};
+        for(bool inside:{true,false}){
+            Scene scene("data");
+            Capture capture(record);
+            double first=0.,last=0.;
+            for(int i=0;i<156;++i){
+                const int tick=8*i;
+                Json data={{"tick",tick},{"hz",480},{"own",plane},{"state",Json::object()}};
+                if(i==15 || i==87){
+                    const auto pulse=i==15?light:heavy;
+                    data["events"]=Json::array({{{"actor",0},{"key","mount_lost"},{"part",2},
+                        {"position",{at.lat,at.lon,at.alt}},{"tick",tick},{"timeMs",std::llround(1000.*tick/480.)},
+                        {"vibration",{pulse.frequency,pulse.joules,pulse.loss}}}});
+                }
+                scene.listen(data.dump(),{{0,0,inside?0.:16.},{1,0,0},{},inside,false});
+                auto power=capture.append(scene);
+                if(i<15)require(power<1.e-6,"sound before fracture");
+                if(i<78)first+=power;else last+=power;
+            }
+            require(first>.01 && last>.01,"unheard load-dependent pulse");
+            capture.report(inside?"joint-interior":"joint-exterior");
+        }
+    }
+    set_physics_hz(default_physics_hz);
+}
+
 void panel_and_pass(){
     auto render=[](bool inside,bool feedback,int mode,const char* event="gear",int rate=120,int offset=0){
         Scene scene("data");
@@ -224,6 +285,6 @@ int main(int argc,char** argv){
         pass(350.,false,false,24.);pass(350.,false,false,-24.);
         pass(330.,false,false,0.,308.);pass(330.,false,false,0.,350.);
         startup(argc>2);
-        annunciator();panel_and_pass();
+        annunciator();panel_and_pass();rack_vibration(argc>2);
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

@@ -1,5 +1,6 @@
 {
   "id": "B737-800",
+  "reference_compression_m": 0.226,
   "legs": [
     {
       "wheel": {
@@ -17,7 +18,7 @@
       ],
       "axle": [
         0.0,
-        -2.707,
+        -3.007,
         -13.728
       ],
       "retract": {
@@ -25,7 +26,7 @@
         "roll_deg": 0.0,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0.3
       },
       "door": {
         "hinge": [
@@ -54,7 +55,7 @@
       ],
       "axle": [
         -2.85,
-        -2.49,
+        -2.79,
         1.872
       ],
       "retract": {
@@ -62,7 +63,7 @@
         "roll_deg": 90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0.3
       },
       "door": {
         "hinge": [
@@ -91,7 +92,7 @@
       ],
       "axle": [
         2.85,
-        -2.49,
+        -2.79,
         1.872
       ],
       "retract": {
@@ -99,7 +100,7 @@
         "roll_deg": -90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0.3
       },
       "door": {
         "hinge": [

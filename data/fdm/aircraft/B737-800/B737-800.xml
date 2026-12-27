@@ -91,13 +91,13 @@
       <location unit="IN">
         <x>-540.4724409</x>
         <y>0</y>
-        <z>-120.0787402</z>
+        <z>-131.8897638</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">41096.06259</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">5621.585979</damping_coeff>
+      <spring_coeff unit="LBS/FT">20366.19031</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">3957.433713</damping_coeff>
       <max_steer unit="DEG">31</max_steer>
       <brake_group>NONE</brake_group>
       <retractable>1</retractable>
@@ -106,13 +106,13 @@
       <location unit="IN">
         <x>73.7007874</x>
         <y>-112.2047244</y>
-        <z>-120.0787402</z>
+        <z>-131.8897638</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">150685.5628</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">20612.48192</damping_coeff>
+      <spring_coeff unit="LBS/FT">74676.03114</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">14510.59028</damping_coeff>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>LEFT</brake_group>
       <retractable>1</retractable>
@@ -121,13 +121,13 @@
       <location unit="IN">
         <x>73.7007874</x>
         <y>112.2047244</y>
-        <z>-120.0787402</z>
+        <z>-131.8897638</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">150685.5628</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">20612.48192</damping_coeff>
+      <spring_coeff unit="LBS/FT">74676.03114</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">14510.59028</damping_coeff>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>RIGHT</brake_group>
       <retractable>1</retractable>

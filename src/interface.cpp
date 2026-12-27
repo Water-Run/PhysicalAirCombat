@@ -679,6 +679,11 @@ struct Session {
             f.north_mps=f.climb_mps=f.east_mps=f.p_rad_s=f.q_rad_s=f.r_rad_s=0.;
             f.aero_normal_n=f.aero_roll_nm=f.aero_pitch_nm=f.aero_yaw_nm=f.aero_drag_n=0.;
             f.nz=1.;f.wow=false;
+            // A static display does not run the JSB suspension transient.
+            // Resolve the same three spring reactions at the selected mass.
+            const double stroke=s.airborne?0.:next->spec.static_compression(f.mass_kg);
+            next->strut_travel.fill(stroke);
+            for(auto& leg:f.wheels)leg.compression_m=stroke;
             next->commands.assist=false;
             next->equipment.align(f,true);
             stand=std::move(next);

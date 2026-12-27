@@ -6,6 +6,7 @@ CG (x aft, y right, z up). All table ordinates without published provenance
 are game model estimates. See docs/flight-model.md for the calibration plan.
 """
 import argparse
+import math
 import fleet
 import shaft_power
 from collections import defaultdict
@@ -168,12 +169,14 @@ def airframe(name, a):
     height, nose, main, track = a["contact_m"]
     gear = child(root, "ground_reactions")
     gross = a["mass_empty_equipped_kg"] + .75*a["fuel_capacity_kg"]
+    compression=a.get("reference_compression_m",.112)
+    assert 0.<compression<.5*height
     for index,side in enumerate([0, -1, 1]):
         wheel = child(gear, "contact", type="BOGEY", name=["Nose", "Left", "Right"][index])
         loc(wheel, (main if side else nose, side*track, -height))
         # Each strut carries its own fraction of the nominal static load.
         load = gross * ((-nose * .5 if side else main)/(main - nose))
-        stiffness = load * 9.80665 / .112
+        stiffness = load * 9.80665 / compression
         child(wheel, "static_friction", .83)
         child(wheel, "dynamic_friction", .65)
         child(wheel, "rolling_friction", .017)
@@ -294,15 +297,17 @@ def exterior_sections(profiles):
             out.append(f"        static constexpr Section {key}[]="+"{")
             for r in stations:
                 if key in ("horizontal","fin","tip","ventral"):
-                    span,start,end,height,thickness=r
+                    span,start,end,height,thickness=r[:5]
                     if key=="tip":
                         wing=profiles[model]["plan"]["ribs"][-1]
                         height+=wing[0]
                         span+=wing[3]
                         start+=wing[1]
                         end+=wing[2]
+                    incline=math.radians(r[5]) if key=="tip" and len(r)>5 else 0.
                     r=[span,thickness*.51,start,end,height]
-                assert len(r) in (4,5,6) and r[1]>0 and r[2]<r[3]
+                    if incline:r.extend([1.,incline])
+                assert len(r) in (4,5,6,7) and r[1]>0 and r[2]<r[3]
                 out.append("            {"+", ".join(val(x) for x in r)+"},")
             out.append("        };")
         tail=shell.get("tailPin",[.79,1.25,16.55])
@@ -331,6 +336,9 @@ def generate():
     profiles = json.loads((DATA / "aircraft.json").read_text("utf-8"))
     engines = json.loads((DATA / "engines.json").read_text("utf-8"))
     profiles,engines=fleet.generate(profiles,engines)
+    for gear_file in (DATA/"gear").glob("*.json"):
+        stroke=json.loads(gear_file.read_text("utf8")).get("reference_compression_m")
+        if stroke is not None:profiles[gear_file.stem]["reference_compression_m"]=stroke
     yield ROOT/"src/aircraft/shells.inc",exterior_sections(profiles)
     eagle = json.loads((DATA/"shells/F-15C.json").read_text("utf8"))
     pivots = ["// SPDX-License-Identifier: GPL-3.0-or-later",
@@ -379,11 +387,21 @@ def generate():
         plan=", ".join(map(val,(len(wing["ribs"]),wing["division"],wing["hinge"],
                                 a["full_flap_deg"],a["chord_m"],a["induced_factor"])))
         plan+=", "+rows(wing["ribs"])+", "+str(len(a["lift"]))+", "+rows(a["lift"])
+        if "full_wing_fuel_sag_m" in wing:
+            # Ground deflection is relative to the fuselage datum. Calibrate
+            # root moment per metre of primary tip displacement in SI.
+            sag=wing["full_wing_fuel_sag_m"]
+            tank_arm=a["span_m"]*.171-wing["ribs"][0][0]
+            assert sag>0. and tank_arm>0.
+            plan+=", "+val(.225*a["fuel_capacity_kg"]*9.80665*tank_arm/sag)
+        fit=[a.get("service",{}).get("hours",0)]
+        if "reference_compression_m" in a:fit.append(a["reference_compression_m"])
+        if not fit[0] and len(fit)==1:fit=[]
         out.append('    {"'+name+'", '+", ".join(map(val,nums))+", {"+inertia+"}, {{"+stations+
             "}},\n     {{"+", ".join(modules)+"}}, Role::"+a["role"]+", {"+
             ", ".join(map(val,(eye[1],eye[2],eye[0])))+"}, "+
             ", ".join(map(val,(a["speed"],a["roll_power"],a["sweep_delta"])))+", "+
-            ", ".join(str(b).lower() for b in flags)+",\n     {"+plan+"}"+(", "+str(a["service"]["hours"]) if "service" in a else "")+"},")
+            ", ".join(str(b).lower() for b in flags)+",\n     {"+plan+"}"+"".join(", "+str(v) for v in fit)+"},")
     out.append("};")
     yield ROOT / "src/aircraft/specs.inc", "\n".join(out) + "\n"
 

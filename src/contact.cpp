@@ -42,6 +42,8 @@ Vec ShellProfile::point(const Section& r,double u,double v)const{
     const double z=std::lerp(r.low,r.high,x);
     const double offset=r.half*v*thickness;
     if(axis==Horizontal)return origin+Vec{r.station*side,r.shift+offset,z};
+    if(r.incline!=0.)
+        return origin+Vec{r.shift*side+offset*std::cos(r.incline),r.station-side*offset*std::sin(r.incline),z};
     return origin+Vec{r.shift*side+offset,r.station,z};
 }
 void ShellProfile::bounds(Vec& center,Vec& half)const{

@@ -187,8 +187,28 @@ func run(subject:Node) -> void:
         await grab("freedom")
         app.home._select_model("J-7G")
         await grab("j7g")
+        var previous_backdrop:int=app.preferences.backdrop
+        app.preferences.backdrop=1
         app.home._select_model("B737-800")
-        await grab("b737")
+        var initial_fuel:float=app.selection.fuel
+        var selector:=app.home.page.get_node("ExhibitFuel") as OptionButton
+        var empty:=0.
+        for index in [1,5]:
+            selector.select(index)
+            selector.item_selected.emit(index)
+            if not ensure(app.bay.idle<.5,"stand remained asleep on load change"):return
+            for tick_ in 73:app.bay.tick(.08,{},[],Vector2.ZERO,0.)
+            await grab("b737-empty" if index==1 else "b737",6)
+            if not ensure(app.selection.fuel==initial_fuel,"stand changed flight-plan fuel"):return
+            var state:Dictionary=app.bay.frame.state
+            if not ensure(absf(state.fuel-(0. if index==1 else 20894.))<1.,"stand fuel selector"):return
+            var y:float=app.bay.frame.own.rails[0][61]
+            if index==1:empty=y
+            elif not ensure(y<empty-500.,"full wing did not sag"):return
+            if not ensure(app.home.page.get_node("WingOffsets").text.contains("mm"),"missing deflection readout"):return
+        selector.select(0)
+        selector.item_selected.emit(0)
+        app.preferences.backdrop=previous_backdrop
         app.home._select_model("MiG-29A")
         app.home._select_view(1)
         await grab("hangar",20)
@@ -983,6 +1003,12 @@ func _guide_check()->void:
             if not ensure(guide.current==i,"inactive aircraft tabs"):return
             await RenderingServer.frame_post_draw
             if i==0 or model=="F-15C":await grab("guide-"+model+"-"+str(i),5)
+            if i==0:
+                # Read the actual viewport, not just the requested orbit.
+                var pixels:Image=stage.get_texture().get_image()
+                var silhouette:=pixels.get_used_rect()
+                if not ensure(silhouette.size.x>pixels.get_width()*.38 and silhouette.size.x>silhouette.size.y*1.35,
+                        "unsettled or head-on opening view "+model):return
         guide.get_node("Display5").pressed.emit()
         if not ensure(stage.rig.mode==5,"guide cutaway switch"):return
         guide.show_section(0)

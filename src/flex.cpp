@@ -33,6 +33,13 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
       sweep_(std::clamp((a.plan.ribs[a.plan.count-1].leading-a.plan.ribs[0].leading)/
                (a.span_m*.5),.01,1.21)) {
     wing_share_=wing_fraction(a);
+    // Legacy fits use an effective tank arm. A measured relative travel
+    // supplies the moment compliance with the same tank station as JSB.
+    fuel_arm_=.1185*span_;
+    if(a.plan.moment_per_bend_n>0.){
+        bending_=a.plan.moment_per_bend_n/(.212*span_);
+        fuel_arm_=.171*span_-a.plan.ribs[0].span;
+    }
     // Single-cell closed box. Integrate GJ (d mode/dx)^2 on the same
     // material stations as the lifting surface. Stock fraction, box
     // dimensions and Poisson ratio are estimates, not manufacturer data.
@@ -87,10 +94,14 @@ void ElasticAirframe::step(const FlightState& s,const Actuators& a,
             carried+=a.mounts_kg[j];first+=a.mounts_kg[j]*arms_[j];
         }
         const double store_arm=carried>0.?first/carried:.3305*span_;
-        const double moment=.5*span_*(.424*lift-.344*inertia+.107*proper*fuel)-store_arm*storeLoad;
+        // A pod loads the support at its own span station. The pod is
+        // already a structural part, so only add its generalized moment,
+        // not another mass or another vertical reaction to sample.load_n.
+        const double moment=.5*span_*(.424*lift-.344*proper*wing_mass_*intact)
+            -proper*(fuel_arm_*fuel+a.aero.pod_first_kg_m[i])-store_arm*storeLoad;
         const double stiffness=std::max(.165,intact*intact);
         const double target=std::clamp(moment/(.212*span_*bending_*stiffness),-.054*span_,.079*span_);
-        const double mass_factor=std::sqrt(wing_mass_/(wing_mass_+suspended*.84+fuel*.54));
+        const double mass_factor=std::sqrt(wing_mass_/(wing_mass_+suspended*.84+fuel*.54+a.aero.pod_modal_kg[i]));
         const double hz=frequency_*mass_factor*std::sqrt(stiffness);
         const double damping=.073+.116*std::min(1.,q/32000.);
         const double second=(.08*lift-.153*storeLoad)*.39/(bending_*stiffness);

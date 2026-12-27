@@ -173,7 +173,12 @@ struct Dynamics::Impl {
         ic->SetGeodLatitudeDegIC(setup.latitude_deg);
         ic->SetTerrainElevationFtIC(setup.ground_m / foot);
         if (setup.airborne) ic->SetAltitudeASLFtIC(setup.altitude_m / foot);
-        else ic->SetAltitudeAGLFtIC((spec.gear_height_m-.105) / foot);
+        else {
+            // Use the spring slope and unloaded axle datum used to build
+            // this aircraft's gear model. JSBSim solves the transient.
+            const double mass=spec.dry_mass+spec.fuel_capacity_kg*unit(setup.fuel)+setup.store_kg;
+            ic->SetAltitudeAGLFtIC((spec.gear_height_m-spec.static_compression(mass))/foot);
+        }
         ic->SetPsiDegIC(setup.heading_deg);
         if (setup.airborne) {
             // Setting wind first at zero groundspeed makes SetVtrueFpsIC

@@ -455,6 +455,9 @@ void Structure::join(int a,int b,int part,bool joint) {
 }
 void Structure::fracture(Link& bond) {
     if(bond.broken)return;
+    // Keep this last set of load paths until the connectivity pass
+    // transfers their recoverable strain energy to the separation.
+    bond.releasing=bond.joint;
     bond.broken=true;
     bond.accumulated=0.;
     topology_dirty_=true;
@@ -492,6 +495,7 @@ void Structure::connectivity() {
         const auto first=reached.begin()+begin_[id];
         if(std::none_of(first,first+cell_nodes,[](auto v){return v!=0;}))detach(id);
     }
+    for(auto& c:links_)c.releasing=false;
     for(auto& n:nodes_)if(!n.connected){n.velocity={};n.force={};}
 }
 
@@ -558,11 +562,12 @@ void Structure::detach(int part) {
     // the axial and transverse stiffnesses into the local load direction.
     const auto dir=section.applied_load.normalized();
     double stiffness=0.,limit=0.;
-    for(const auto& c:links_)if(c.part==part && c.joint){
-        const double cos=dir.dot(c.tangent);
-        const double soundness=std::max(0.,1.-c.fatigue-3.56*c.plastic);
-        stiffness+=soundness*(cos*cos/c.compliance+(1.-cos*cos)/c.transverse);
-        limit+=c.strength*soundness;
+    for(const auto& c:links_)if(c.part==part && c.joint && (!c.broken || c.releasing)){
+        // Use the same softened compliance and strength as the constraint
+        // solver. Post-failure integrity is zero, even on a loaded joint.
+        const double cos=std::clamp(dir.dot(c.tangent),-1.,1.);
+        stiffness+=(cos*cos/c.compliance+(1.-cos*cos)/c.transverse)/c.softening();
+        limit+=c.capacity(section.fire);
     }
     const double parent_mass=parts_[section.parent].mass;
     const double reduced=section.mass*parent_mass/std::max(.001,section.mass+parent_mass);
@@ -1019,7 +1024,7 @@ void Structure::solve(double elapsed) {
                 const Vec d=a.pos-b.pos;
                 const double length=d.length();
                 if(length<1.e-9)continue;
-                const double softening=1.+c.plastic*8.+c.fatigue*3.;
+                const double softening=c.softening();
                 const double alpha=c.compliance*inv_h2*softening;
                 const double dl=(c.rest-length-alpha*c.accumulated)/(w+alpha);
                 c.accumulated+=dl;
@@ -1039,7 +1044,7 @@ void Structure::solve(double elapsed) {
             auto& cell=parts_[c.part];
             const double force=std::sqrt(c.accumulated*c.accumulated+1.4*c.shear.squared())*inv_h2;
             const double thermal=1.-.79*cell.fire;
-            const double capacity=c.strength*thermal*std::max(.13,1.-.68*c.fatigue-1.16*c.plastic);
+            const double capacity=c.capacity(cell.fire);
             const double compression=c.accumulated>0?.81:1.;
             const double resolved=force/(capacity*compression);
             double level=resolved;

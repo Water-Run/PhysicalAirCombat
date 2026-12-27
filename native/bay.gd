@@ -245,6 +245,7 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
     # camera setup belongs to a change of model, view or screen.
     var new_view:=new_model or view!=viewpoint or mode!=section
     if reset:
+        idle=0.
         var result:Variant=JSON.parse_string(engine.exchange(JSON.stringify({"op":"stand","config":options,"steps":4,"parked":parked})))
         if result==null or not result.get("ok",false):return false
         frame=result
@@ -303,6 +304,9 @@ func reset_view()->void:
 
 func _position(dt:float)->void:
     platform.visible=backdrop<2
+    if _parked and frame.has("own") and frame.own.has("compression"):
+        platform.position.y=-height_m+float(frame.own.compression.min())
+    else:platform.position.y=-height_m
     if camera.inside():
         camera.place(geo,rig,frame.state,frame.own,dt)
         return

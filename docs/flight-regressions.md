@@ -43,3 +43,9 @@
 | 737-800 | 未确认同型 | 未确认同型 | [波音 737NG 机场规划资料](https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf#page=34)、[B-1348 外观](https://commons.wikimedia.org/wiki/File%3A20240420_Boeing_737-8AL%28WL%29_of_Fuzhou_Airlines_%28B-1348%29_at_CGO_01.jpg)与[清华的涂装设计介绍](https://www.tsinghua.edu.cn/info/1176/27967.htm)，外形、客窗及尾翼。公开外形尺寸不能证明各载荷下的动态翼尖挠度 |
 | F-5A | [F-5A](https://wiki.warthunder.com/unit/f-5a) | [F-5E](https://www.digitalcombatsimulator.com/en/products/planes/tiger/)，近型 | [F-5A 实机](https://commons.wikimedia.org/wiki/File%3ANorthrop_F-5A_Freedom_Fighter_%28Fighter%29_%2811361469655%29.jpg)，主支柱和轮舱上下界 |
 | 歼-12 | 未确认同型 | 未确认同型 | [南京航空航天博物馆](https://njhkhtg.nuaa.edu.cn/2023/0805/c18250a316764/page.htm)，单发机身与翼下机构 |
+
+## 挂架断裂声
+
+`sound` 测试在固定机体的试验架上连续增加法向加速度。四种机型分别比较空架和两种惯性载荷。只跟踪指定挂架，检查支承机翼仍在、发声事件只读承力连接、真实释放的频率、能量与衰减均为正。较重载荷降低固有频率。歼-7G 的两组输出通过游戏混音器分别在舱内和舱外收听，并与单独的主动离架事件比较。运行 `acoustics_test . output` 在本地保存 48 kHz 双声道浮点流。
+
+先前从已经失效的连接计算刚度，使某些过载事件退回备用音效。现在按约束解算器使用的柔度及承载上限计算断裂时的弹性能，连接在本轮连通性结算后退出估计。混音器用衰减模态叠加短时宽带激励，舱内近场传振与舱外传播分开处理。辐射效率、滤波和噪声为音响近似，无实测声压级标定。
