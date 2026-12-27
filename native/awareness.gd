@@ -74,7 +74,10 @@ func sync(data:Dictionary,world:Node,settings:Dictionary)->void:
                 else:note="直接命中" if own_hit else "本机受击"
                 if work>0.:note+="  %.1f kJ"%(work*.001)
             var level:=int(options.get("feedback_level",1))
-            if level>0 and part>=0 and not event.key in ["ingestion","ditched"]:
+            if level>0 and event.has("received"):
+                var details:=preload("res://flight_history.gd").receipt(event,data)
+                if not details.is_empty():note+="  "+str(details.summary)
+            elif level>0 and part>=0 and event.key not in ["ingestion","ditched","proximity"]:
                 note+="  "+VIEW.label(part,data.own.id if not own_hit else "")
             if level>1:
                 if not own_hit:note+="   整机 %.1f %%"%(100.*data.state.get("integrity",1.))

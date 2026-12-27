@@ -47,6 +47,31 @@ def axle_check(key, legs, nodes, samples):
     require((z-legs[0]["axle"][2])*direction>.4, f"{key}: nose wheel retracts away from bay")
 
 
+def rack_clearance(doc, frames, poses):
+    """Require a lateral gap between each folded leg/door and the inboard rack."""
+    visited = set()
+    nodes = doc["nodes"]
+    limit = float("inf")
+    for row in poses:
+        matrices = row["matrices"]
+        key = tuple(tuple(m) for i, m in matrices.items() if nodes[int(i)]["part"] in (14, 15, 24, 25))
+        if key in visited:
+            continue
+        visited.add(key)
+        v, triangles, meta = build_posed_scene(doc, frames, matrices)
+        if len(visited) == 1:
+            parts = np.array([p for _, p, _, _ in meta])
+            indices = {p: np.unique(triangles[parts == p]) for p in (14, 15, 24, 25)}
+            require(all(len(i) for i in indices.values()), "missing bay or pylon group")
+        for k, sign in enumerate((-1, 1)):
+            inner = (v[indices[24+k], 0] * sign).min()
+            outer = (v[indices[14+k], 0] * sign).max()
+            limit = min(limit, inner - outer)
+    require(len(visited) > 24, "insufficient moving gear samples")
+    print(f"  minimum lateral bay / rack separation {limit:.4f} m")
+    require(limit > .01, "rack in gear sweep")
+
+
 def gear_clearance(doc, frames, poses):
     """Cross the baked triangle edges in both directions at each measured pose.
 
@@ -110,7 +135,7 @@ def check(key):
     require(all(set(row["matrices"]) == ids for row in poses), f"{key}: disappearing actuator")
     for i in ids:
         require(int(i) < len(nodes) and (nodes[int(i)].get("binding") or nodes[int(i)]["name"]), f"{key} unknown actuator {i}")
-    if key in ("J-7G","B737-800","MiG-29A"):
+    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A"):
         legs = json.loads((ROOT/"data/gear"/(key+".json")).read_text("utf8"))["legs"]
         axle_check(key, legs, nodes, poses)
 
@@ -126,6 +151,8 @@ def check(key):
         require(pieces, f"{key}: missing {group}")
         return np.concatenate(pieces)
 
+    if key in ("F-5A", "F-20"):
+        rack_clearance(doc, frames, poses)
     if key=="J-7G":
         gear_clearance(doc,frames,poses)
         wind=vertices("windscreen",True)

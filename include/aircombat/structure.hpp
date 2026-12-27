@@ -27,7 +27,13 @@ struct SectionMaterial {
 };
 SectionMaterial section_material(const Airframe&,int);
 
+struct ContactSample {
+    int part;
+    Vec point, impulse; // Body axes at the actual surface
+    double work, opening; // J and newly lost sheet area (m²)
+};
 struct BurstWork {
+    std::vector<ContactSample> samples;
     double work=0.;
     unsigned contacts=0;
     std::array<double,32> arc{};
@@ -154,6 +160,9 @@ public:
     void hit(int part, Impact impact);
     void station(int index,double kg);
     void age(double condition,double consumed,unsigned seed);
+    struct Opening { Vec center; double radius; };
+    static constexpr int openings_per_part=14;
+    const std::vector<Opening>& openings(int id)const{return openings_.at(id);}
     const std::vector<InstalledUnit>& installed()const{return equipment_;}
     void reliability(unsigned seed,int mode);
     void retire();
@@ -240,8 +249,6 @@ private:
     void volume_projection(double inverse_dt2,bool collapse=false);
     // Small openings are located in the reference configuration. Store the
     // exposed area independently of the deeper load-bearing volume.
-    struct Opening { Vec center; double radius; };
-    static constexpr int openings_per_part=14;
     std::array<std::vector<Opening>,Pylon0> openings_;
     double shear_skin(int id,Vec hit,Vec impulse,double radius,double work);
     double crush_solid(int id,Vec hit,double radius,double work);

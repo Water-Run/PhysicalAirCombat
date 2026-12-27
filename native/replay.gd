@@ -230,7 +230,7 @@ func _event_step(dir:int)->void:
     seek(int(events[k][0]))
     event_cursor=k
     time_pos=ev.tick+ev.get("fraction",0.)
-    notices.text="%s   ·   %.4f Tick   ·   %s"%[HISTORY.event_stamp(ev,hz_rate),time_pos,HISTORY.describe(ev,int(frame.slot))]
+    notices.text="%s   ·   %.4f Tick   ·   %s"%[HISTORY.event_stamp(ev,hz_rate),time_pos,HISTORY.replay_note(ev,frame)]
 
 func seek(i:int)->void:
     event_cursor=-1
@@ -272,7 +272,7 @@ func _show(i:int,jump:bool)->void:
     frame=row.frame
     if not frame.events.is_empty():
         var event:Dictionary=frame.events.back()
-        message=HISTORY.event_stamp(event,hz_rate)+"    "+HISTORY.describe(event,int(frame.slot))
+        message=HISTORY.event_stamp(event,hz_rate)+"    "+HISTORY.replay_note(event,frame)
         if frame.events.size()>1:message+="    共 %d 条事件"%frame.events.size()
         until=int(frame.tick)+int(round(1.5*hz_rate))
     scene.present(frame,delta,row.packet,not jump and playing)

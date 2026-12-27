@@ -1,6 +1,6 @@
 # PhysicalAirCombat
 
-**基于物理的飞行战斗模拟器**　·　[Windows 试玩版说明](docs/2026.12.27.7.md)　·　[历次更新](docs/releases.md)　·　[飞行速查](docs/quick-flight.md)　·　[从源码构建](#从源码构建)
+**基于物理的飞行战斗模拟器**　·　[Windows 试玩版说明](docs/2026.12.27.8.md)　·　[历次更新](docs/releases.md)　·　[飞行速查](docs/quick-flight.md)　·　[从源码构建](#从源码构建)
 
 ![米格-29A 在海峡沿岸编队飞行，机外视角显示操纵输入与舵面位置](docs/media/orbit.webp)
 
@@ -77,11 +77,20 @@ PhysicalAirCombat 使用 Godot 和 C++。FlightGear 源码中的 JSBSim 推进�
 
 | 歼-7G 舱框、导轨和座椅 | B737-800 风挡、窗框及驾驶舱 |
 | --- | --- |
-| ![歼-7G 侧面座舱](docs/media/J-7G-clean-canopy.webp) | ![737-800 驾驶舱透过玻璃可见两位机组成员](docs/media/B737-800-clean-flight-deck.webp) |
+| ![歼-7G 侧面座舱](docs/media/J-7G-clean-canopy.webp) | ![737-800 驾驶舱透过玻璃可见两位机组成员](docs/media/738-flight-deck.webp) |
 | **MiG-29A 喷管与尾部连接** | **F-5A 进气道与风扇** |
-| ![米格后上方检查](docs/media/MiG-29A-clean-tail-deck.webp) | ![F-5A 入口轴向检查](docs/media/F-5A-clean-duct1.webp) |
+| ![米格后上方检查](docs/media/mig-aft.webp) | ![F-5A 入口轴向检查](docs/media/F-5A-clean-duct1.webp) |
+| **客机短舱与挂架** | **F-20 主轮舱与挂架** |
+| ![737 风扇及进气口](docs/media/738-fan.webp) | ![F-20 收轮后的主轮舱](docs/media/f20-bay.webp) |
 
 ## 地景与任务
+
+在航图上开启[福建铁路网](docs/railways.md)，沿高架找到车站。近处可以看到道床、轨面、接触网和部分站台。桥面与桥墩接入碰撞。隧道只在航图标记。
+
+| 航图中的车站与线路 | 福州高架区间 |
+| --- | --- |
+| ![航图铁路图层](docs/media/pause-railway.webp) | ![低空观察轨道和接触网](docs/media/rail-viaduct.webp) |
+
 
 地图覆盖福建、台湾和台湾海峡。福州、宁德、莆田、霞浦和近岸岛屿使用 118 个城市分区与 20 个城镇图页。建筑物分别来自有记录的轮廓和按邻域估算的补建。地表水域图与碰撞水域共用一套坐标，远景按距离滤波。[地景说明](docs/terrain.md)列出统计和数据来源。
 

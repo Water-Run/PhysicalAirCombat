@@ -94,6 +94,7 @@ var materials:Array[ShaderMaterial]=[]
 var shells:Array[MeshInstance3D]=[]
 var internal:Array[Node3D]=[]
 var active_field:=false
+var remote_cuts:Array=[]
 var mode:=0
 var last_lattice:=PackedFloat32Array()
 var surfaces: Dictionary = {}
@@ -405,7 +406,35 @@ func restore_structure()->void:
             skin.set_instance_shader_parameter("failure",Vector4.ZERO)
             for i in 8:skin.set_instance_shader_parameter("c%d"%i,Vector3.ZERO)
 
+# A room snapshot carries only the holes. Marking an otherwise empty
+# texture as a structural field would overwrite real wing and strut poses.
+func _remote_openings(damage:Array)->void:
+    var sparse:=[]
+    if not active_field:
+        for row in damage:
+            if not row.has("openings") or not row.has("skinOrigin"):continue
+            var id:=int(row.id)
+            if id>=0 and id<24:sparse.append([id,row.skinOrigin,row.openings])
+    if sparse==remote_cuts:return
+    if not sparse.is_empty():
+        var pixels:=PackedFloat32Array()
+        pixels.resize(64*64*4)
+        for entry in sparse:
+            var id:=int(entry[0])
+            var count:=mini(14,entry[2].size())
+            pixels[(id*64+27)*4+3]=count
+            for k in 3:pixels[id*256+k]=entry[1][k]
+            for j in count:
+                for k in 4:pixels[((id+36)*64+50+j)*4+k]=entry[2][j][k]
+        last_lattice=pixels
+        skeleton.update(Image.create_from_data(64,64,false,Image.FORMAT_RGBAF,pixels.to_byte_array()))
+    elif not active_field:last_lattice.clear()
+    if sparse.is_empty()!=remote_cuts.is_empty():
+        for m in materials:m.set_shader_parameter("openings_only",not sparse.is_empty())
+    remote_cuts=sparse
+
 func _wear(damage: Array) -> void:
+    _remote_openings(damage)
     for state in damage:
         var part:=int(state.id)
         if part<0 or part>=parts.size() or parts[part]==null:
@@ -468,7 +497,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "tip":
                 node.visible=not broken.has(part) and _tip_attached(side)
             "gear swing":
-                node.visible=travel>.003 or mode==5 or asset.get_meta("type","") in ["B737-800","J-7G","MiG-29A"]
+                node.visible=true
                 var pitch:=float(k[0]) if not k.is_empty() else lift*((-1.55 if mig else 1.53) if part==13 else (1.54 if mig else .28))
                 var roll:=float(k[1]) if not k.is_empty() else (0. if mig or part==13 else -side*lift*1.4)
                 node.basis=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)

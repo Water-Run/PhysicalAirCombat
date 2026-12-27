@@ -119,7 +119,11 @@ func _shatter(packet:Dictionary,geo:GEO)->void:
         hazard.light_energy=maxf(0.,hazard.light_energy*.796-.08)
     var count:=data.size()>>4
     if count!=breakup_field.instance_count:breakup_field.instance_count=count
-    if count:breakup_field.buffer=data
+    if count:
+        # Both native buffers and remote instance lists use the recording
+        # aircraft as origin. The scene may now be several hundred metres away.
+        fragments_batch.position=geo.local(packet.own.position)
+        breakup_field.buffer=data
 
 func _part(d:Dictionary,aircraft:Dictionary) -> Node3D:
     var group:=Node3D.new()

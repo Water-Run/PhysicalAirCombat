@@ -53,6 +53,12 @@ static func receipt(ev:Dictionary,frame:Dictionary)->Dictionary:
         "subtick":float(ev.get("fraction",0.)),"key":ev.key,"actor":actor,"target":target,
         "label":HISTORY.describe(ev,int(frame.slot)),"receiver":receiver}
     if ev.has("workJ"):result["work_j"]=ev.workJ
+    if ev.has("received"):
+        var affected:=[]
+        for sample in ev.received:
+            affected.append({"part":int(sample.part),"name":VIEW.label(int(sample.part),owner),
+                "work_j":sample.workJ,"new_opening_m2":sample.openingM2})
+        result["receiving_sections"]=affected
     if part>=0 and ev.key in ["shedding","scrape","impact","collision","separation","strut_loss","fire","failure","structure","direct","inert_contact"]:
         result["part"]=part
         result["part_name"]=VIEW.label(part,owner)

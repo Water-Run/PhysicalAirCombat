@@ -120,6 +120,54 @@ void airliner_skin(Terrain&){
     }
     check(sweep_skin(skin,{0.,8.,13.},{0.,8.,22.}).part==FinL,"missing fin sweep");
 }
+void receipts(Terrain& atlas){
+    using Kind=TestConditions::Kind;
+    for(const auto& id:{"J-7G","MiG-29A","B737-800"}){
+        for(const auto kind:{Kind::pressure,Kind::ring}){
+            Mission mission;
+            mission.aircraft=id;mission.weather=Weather::clear;
+            mission.test={kind,1250.,179.,0.,0.,1.,-.5,.3,265.,0};
+            World w("data/fdm",atlas,mission);
+            for(int n=0;n<80 && !w.objects.empty();++n)w.step();
+            auto it=std::find_if(w.history.begin(),w.history.end(),[](const auto& e){
+                return e.name=="direct" || e.name=="proximity";
+            });
+            check(it!=w.history.end() && it->deposited>0.,"no contact receipt for established sample");
+            double total=0.,area=0.;
+            std::array<bool,part_count> seen{};
+            for(const auto& r:it->received){
+                check(r.part>=0 && r.part<part_count && !seen[r.part],"repeated receiving material");
+                seen[r.part]=true;
+                check(r.work>0. && r.opening>=0.,"negative contact or opening");
+                check(std::abs(w.at(0).contact_work[r.part]-r.work)<1.e-6,"applied work at wrong contact");
+                total+=r.work;area+=r.opening;
+            }
+            const auto& body=w.at(0).structure;
+            double observed=0.;
+            for(const auto& p:body.parts())observed+=p.opened_m2;
+            check(std::abs(total-it->deposited)<1.e-6,"event work not conserved");
+            check(std::abs(observed-area)<1.e-7,"receipt does not match added sheet damage");
+            std::cout<<"receipt "<<id<<" samples in "<<it->received.size()<<" regions, "<<total<<" J, "<<area<<" m2\n";
+        }
+    }
+
+    // Hold placement fixed and vary distance alone. A remote sample must
+    // not create an opening. The close sample must pay each patch once.
+    Structure shell(airframe("F-20"));
+    const auto clear=shell.burst({0,30,0},{1,0,0},3.,200000.,.4);
+    check(clear.samples.empty() && clear.work==0. && shell.integrity()==1.,"work across open air");
+    const auto local=shell.burst({0,1,0},{1,0,0},3.,200000.,.4);
+    Vec impulse{},moment{};
+    double work=0.;
+    for(const auto& patch:local.samples){
+        impulse+=patch.impulse;
+        moment+=patch.point.cross(patch.impulse);
+        work+=patch.work;
+    }
+    check(local.samples.size()>1 && work<=200000. && std::abs(work-local.work)<1.e-7,"surface work budget");
+    check((local.impulse-impulse).length()<1.e-8 && (local.moment-moment).length()<1.e-8,"incomplete contact moment");
+}
+
 void midair(Terrain& atlas){
     auto pass=pair(atlas,9.8,0.,23.,178.);
     pass.advance(24);
@@ -165,6 +213,9 @@ void midair(Terrain& atlas){
         });
         check(receipt!=transport.history.end() && receipt->deposited>0. && receipt->fraction<=1.,
               "mixed collision missing paired work");
+        double total=0.;
+        for(const auto& sample:receipt->received)total+=sample.work;
+        check(std::abs(total-receipt->deposited)<1.e-6,"mixed contact ledger lost work");
         check(actor.structure.integrity()<1. && actor.structure.missing(receipt->part)>0.,
               "mixed collision left one airframe unmarked");
         std::cout<<"mixed impact "<<actor.spec.id<<" J "<<receipt->deposited<<" health "<<actor.structure.integrity()<<'\n';
@@ -377,7 +428,7 @@ int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int fail=0;
-    for(auto fun:{erosion,fracture,railway,airliner_skin,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
+    for(auto fun:{erosion,fracture,railway,airliner_skin,receipts,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;
 }

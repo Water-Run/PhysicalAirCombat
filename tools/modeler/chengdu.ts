@@ -160,7 +160,7 @@ export class Chengdu {
     const aftSkin=loft(aft,p.body,ribs.slice(44),52,arc,[0,0,0],limits);
     // Lower-only wheel wells — keep upper cheeks and fuselage flanks intact.
     openWell(noseSkin,[[-.18,-.72,-4.70],[.18,-.38,-3.305]],true);
-    noseWell(this.parts[13],p,false,[[-.18,-.58,-4.70],[.18,.09,-3.305]],-.495);
+    noseWell(this.parts[13],p,false,[[-.18,-.58,-4.70],[.18,.09,-3.305]],-.414);
     for(const side of [-1,1])openWell(midSkin,handed(side,[.06,-.72,.26],[1.40,-.22,1.16]),true);
     for(const z of [-6.35,-4.85,-2.85,-.60,1.80,3.95,5.35]){
       hoop(z<-2.85?fore:z>2.5?aft:center,p.steel,toStation(z),.0045);
@@ -220,11 +220,11 @@ export class Chengdu {
     const lipRows:Station[]=[
       [-6.56,.476,-.441,.471,0,.97],[-6.68,.472,-.438,.468,0,.97],
       [-6.66,.442,-.408,.438,0,.97],[-6.45,.418,-.384,.414,0,.97],
-      [-5.65,.395,-.362,.392,0,.97],[-4.60,.365,-.332,.362,0,.97],
+      [-5.65,.395,-.362,.392,0,.97],[-4.758,.37,-.337,.367,0,.97],
     ];
     loft(fore,p.plain,lipRows.slice(0,3),44);
     loft(fore,p.darkMetal,lipRows.slice(2),44);
-    disc(fore,p.cavity,[0,.015,-4.60],.36,36).rotation.y=Math.PI;
+    disc(fore,p.cavity,[0,.015,-4.758],.373,44).rotation.y=Math.PI;
     // Supersonic nose shock cone housing KLJ-6E radar — translates along Z with Mach!
     const cone=group(fore,"intake cone",[0,.015,-6.20]);
     cone.userData.axis=[0,0,1];
@@ -381,7 +381,7 @@ export class Chengdu {
     rod(m,p.frame,[0,.087,1.40],[0,.087,2.40],.36,.35,24);
     rod(m,p.steel,[0,.087,2.40],[0,.087,3.60],.35,.33,24);
     rod(m,p.heat,[0,.087,3.60],[0,.087,4.45],.33,.36,24);
-    rod(m,p.darkMetal,[0,.087,4.45],[0,.087,5.25],.36,.34,24);
+    rod(m,p.darkMetal,[0,.087,4.45],[0,.087,5.128],.36,.308,24);
     // Registered installations (radar, fuel tanks, hydraulics, battery, generator).
     const fit=installations["J-7G" as keyof typeof installations];
     if(fit)for(const row of fit){

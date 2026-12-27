@@ -343,6 +343,39 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
   return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.0019,roughness:shark?.389:.605,metalness:shark?.385:.21,side:T.DoubleSide});
 }
 
+function gearCover(base:string,nose:boolean,polished:boolean){
+  const w=nose?160:320,h=nose?640:416;
+  const c=canvas(w,h);
+  const random=randomSource(nose?733:901);
+  c.fillStyle=base;
+  c.fillRect(0,0,w,h);
+  c.strokeStyle="#14243484";c.lineWidth=2.4;
+  c.beginPath();c.roundRect(1,1,w-2,h-2,6);c.stroke();
+  c.strokeStyle="#e8eef382";c.lineWidth=.9;
+  c.beginPath();c.roundRect(3,3,w-6,h-6,5);c.stroke();
+  for(const s of [-1,1]){
+    const x=s<0?8:w-8;
+    for(let j=12;j<h-6;j+=18){
+      c.fillStyle="#0e1c294f";c.fillRect(x-1,j-1,2,2);
+      c.fillStyle="#eef4f890";c.fillRect(x-1,j+1,2,1);
+    }
+  }
+  for(const z of [.18,.79]){
+    service(c,w*.375,z*h,w*.25,22);
+    for(const x of [.16,.84]){
+      c.strokeStyle="#23314487";c.lineWidth=1.3;
+      c.beginPath();c.arc(w*x,z*h+10,3.8,0,Math.PI*2);c.stroke();
+      c.fillStyle="#24364194";c.fillRect(w*x-2,z*h+9.5,4,1);
+    }
+  }
+  seam(c,5,h*.67,w-5,h*.67);
+  if(!nose)service(c,w*.66,h*.45,64,45);
+  wear(c,random);
+  const map=texture(c,8);
+  return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.0012,
+    roughness:polished?.414:.42,metalness:polished?.469:.36,side:T.DoubleSide});
+}
+
 export class Paints<I extends ExteriorId=AircraftId> {
   readonly body: T.MeshStandardMaterial;
   readonly intake:T.MeshStandardMaterial;
@@ -353,6 +386,7 @@ export class Paints<I extends ExteriorId=AircraftId> {
   readonly plain:T.MeshStandardMaterial;
   readonly stripe:T.MeshStandardMaterial;
   readonly belly:T.MeshStandardMaterial;
+  readonly covers:T.MeshStandardMaterial[];
   readonly radome:T.MeshStandardMaterial;
   readonly black=color("#14191e",.74,.22);
   readonly rubber=color("#202326",.96,.03);
@@ -389,6 +423,8 @@ export class Paints<I extends ExteriorId=AircraftId> {
     this.plain=color(p[0]);
     this.stripe=color(p[4]);
     this.belly=color(p[3]);
+    this.covers=(id==="F-20"||id==="F-5A")?
+      [true,false].map(nose=>gearCover(p[3],nose,id==="F-5A")):[this.belly,this.belly];
     this.radome=color(mig ? "#5d5e64" : id==="F-20"?"#a1a6aa":"#30393f",.516,.24);
   }
 }

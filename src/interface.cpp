@@ -159,7 +159,7 @@ json escape_results(const AircraftSlot& a) {
     }
     return state;
 }
-json pose(const AircraftSlot& a,bool detail=true) {
+json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     auto& f=a.flight;
     auto& s=a.systems.state();
     auto& ctrl=s.controls;
@@ -186,6 +186,16 @@ json pose(const AircraftSlot& a,bool detail=true) {
         if(!p.active || (a.structure.section_health(i)>.9999 && p.opened_m2==0. && p.plastic_loss==0. && !p.bent && p.fire==0 && p.mist==0))continue;
         json section{{"id",i},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},{"plastic",rounded(p.plastic_loss,1.e6)},{"detached",p.detached},{"fire",rounded(p.fire)}};
         if(p.opened_m2>0.)section["openedM2"]=rounded(p.opened_m2,1.e6);
+        // The room protocol omits the full per-frame deformation texture.
+        // Keep the bounded, undeformed skin openings for remote observers.
+        if(remote && p.opened_m2>0. && i<Pylon0){
+            section["skinOrigin"]=vector(p.center);
+            auto& patches=section["openings"]=json::array();
+            for(const auto& cut:a.structure.openings(i)){
+                const auto v=cut.center;
+                patches.push_back({rounded(v.x),rounded(v.y),rounded(v.z),rounded(cut.radius,1.e5)});
+            }
+        }
         if(p.breached || p.fire>.001 || p.mist>.001){
             section["breach"]=vector(p.breached?p.breach:p.center);
             section["heat"]=rounded(p.heat);
@@ -364,6 +374,11 @@ json inspect_components(const AircraftSlot& a){
 json event_json(const FlightEvent& e,double dt){
     json result{{"tick",e.tick},{"seq",e.sequence},{"fraction",rounded(e.fraction,10000.)},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
+    if(!e.received.empty()){
+        auto& work=result["received"]=json::array();
+        for(const auto& r:e.received)
+            work.push_back({{"part",r.part},{"workJ",rounded(r.work,100.)},{"openingM2",rounded(r.opening,1.e6)}});
+    }
     if(e.name=="collision")result["workJ"]=rounded(e.deposited,1.);
     else if(e.reach>0. || e.deposited>0.){
         result["axis"]=vector(e.effect_axis);
@@ -381,7 +396,7 @@ json event_json(const FlightEvent& e,double dt){
 
 json view(World& w,int id,bool director,int since,bool remote=false) {
     const auto& a=w.at(id);
-    json frame{{"ok",true},{"tick",w.tick},{"hz",w.hz},{"slot",a.id},{"own",pose(a)},{"state",instruments(a)},
+    json frame{{"ok",true},{"tick",w.tick},{"hz",w.hz},{"slot",a.id},{"own",pose(a,true,remote)},{"state",instruments(a)},
                {"objective",w.objective},{"practice",location(w.practice)},{"hit",w.practice_hit}};
     frame["state"]["time"]=rounded(w.time(),1000000.);
     frame["state"]["environmentTime"]=rounded(w.time()*w.mission.environment_rate,10000.);
@@ -419,7 +434,7 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
     };
     for(const auto& other:w.slots){
         if(other->id==a.id || !can_see(other->geo()))continue;
-        json entry=pose(*other,director || Vec::between(a.geo(),other->geo()).squared()<2500.*2500.);
+        json entry=pose(*other,director || Vec::between(a.geo(),other->geo()).squared()<2500.*2500.,remote);
         if(director)entry["state"]=instruments(*other);
         peers.push_back(std::move(entry));
     }

@@ -2,7 +2,7 @@
 
 **项目核心是构建一个遵循物理规律的世界。** 发动机怎样运转、机动时能否供油、机体从哪里断裂，都应该从部件的材料、位置、连接和能量交换中自然产生。用实际状态驱动操纵反馈、仪表、图像、声音和回放。 接手先读[物理设计](physical-world.md)。
 
-本项目的目标是基于物理的飞行战斗模拟器。已交付包为 PhysicalAirCombat，当前试玩基线是 [2026.12.27.7](2026.12.27.7.md)。从新对话开始时，先查 `git status -sb`、`git log -5 --oneline`、`git tag -n` 和 `VERSION`。开发分支的最新功能和已交付的包分开核对。
+本项目的目标是基于物理的飞行战斗模拟器。已交付包为 PhysicalAirCombat，当前试玩基线是 [2026.12.27.8](2026.12.27.8.md)。从新对话开始时，先查 `git status -sb`、`git log -5 --oneline`、`git tag -n` 和 `VERSION`。开发分支的最新功能和已交付的包分开核对。
 
 ## 如何还原用户意图
 
@@ -13,13 +13,13 @@
 
 ## 先确认版本与接手位置
 
-最近交付为 [2026.12.27.7](2026.12.27.7.md)，本地包在 `out/2026.12.27.7/PhysicalAirCombat.exe`（旧版 `out/2026.12.27.0/`、`2026.12.27.1/`、`2026.12.27.2/`、`2026.12.27.3/` 均保留未覆盖）。桌面端启动新用户目录会按缺项复制 `display.ini`、`controls.cfg`、`loadouts.cfg` 和 `sorties.ini`。保留原目录中的录像与截图，避免误判为丢失。下次继续复核 Linux、macOS 与 Android 导出路径。
+最近交付为 [2026.12.27.8](2026.12.27.8.md)，本地包在 `out/2026.12.27.8/PhysicalAirCombat.exe`（此前 .0 至 .7 目录保留）。桌面端启动新用户目录会按缺项复制 `display.ini`、`controls.cfg`、`loadouts.cfg` 和 `sorties.ini`。保留原目录中的录像与截图，避免误判为丢失。下次继续复核 Linux、macOS 与 Android 导出路径。
 
 早期 U001–U268 逐项登记，含附图与更正。本地索引 `local/handoff/comparison.md`，原始正文 `original.md`，源记录 `user-messages.jsonl` 和图片清单 `images.json`。另读 `local/handoff/dumps.md`，里面按架次关联 19 份实际回放和摘要，共 158400 帧。已验证读取全部帧，尚未人工逐帧确认每种异常。私人目录不随仓库克隆。历史会话的额度与时间条件已经结束。
 
 ## 持续开发补充
 
-最新顺序和更正优先读[开发小本](development-log.md)及[逐项反馈](requirements/inputs.md) U269 起各条。当前正复核多批交付和在建资产，当前 .7 是 Windows 本机交付。私有追加记录在本机 `local/review/feedback.md`，不要上传原始文字、图片、接入文档或个人飞行数据。两代数据目录复核工具支持 `audit_dumps.gd -- <目录> <输出子目录>`，用不同子目录保留原证据。
+最新顺序和更正优先读[开发小本](development-log.md)及[逐项反馈](requirements/inputs.md) U269 起各条。当前正复核多批交付和在建资产，当前 .8 是 Windows 本机交付。私有追加记录在本机 `local/review/feedback.md`，不要上传原始文字、图片、接入文档或个人飞行数据。两代数据目录复核工具支持 `audit_dumps.gd -- <目录> <输出子目录>`，用不同子目录保留原证据。
 
 ## 早期优先顺序
 
@@ -31,7 +31,7 @@
 
 ## 当前验证证据
 
-最新 Windows 验证见[.7 验收记录](2026.12.27.7.md)。
+最新 Windows 验证见[.8 验收记录](2026.12.27.8.md)。
 
 ### 历史基线
 

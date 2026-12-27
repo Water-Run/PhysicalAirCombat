@@ -26,6 +26,7 @@ uniform int member=-1;
 uniform int inspection=0;
 uniform bool interior=false;
 uniform bool structure_active=false;
+uniform bool openings_only=false;
 uniform bool detached_piece=false;
 uniform bool rigid_link=false;
 uniform bool under_skin=false;
@@ -211,9 +212,11 @@ void vertex(){
     if(structure_active && member>=0){
         vec4 sample_=texelFetch(skeleton,ivec2(2,member),0);
         material_heat=sample_.a;
-        if(member<24 && !under_skin)opening_count=clamp(int(texelFetch(skeleton,ivec2(27,member),0).w),0,14);
         if(inspection==6)diagnostic=clamp(sample_.x*.5,0.,1.);
         if(inspection==4 && rib_count==0)diagnostic=.5;
+    }
+    if((structure_active || openings_only) && member>=0 && member<24 && !under_skin){
+        opening_count=clamp(int(texelFetch(skeleton,ivec2(27,member),0).w),0,14);
     }
     if(structure_active && failure.w>.012 && member>=0 && !under_skin && !rigid_link){
         local_damage=material_loss(p,member);

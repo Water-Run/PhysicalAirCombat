@@ -117,7 +117,9 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
         // Most incident work goes into local tearing and heat, not bulk
         // acceleration of the entire carrier.
         const auto impulse=dir*std::sqrt(2.*work*.08*area_mass);
+        const double before=part.opened_m2;
         structure.crush(hit.part,hit.surface,impulse,width,work,hit.interval,hit.panel);
+        out.samples.push_back({hit.part,hit.surface,impulse,work,std::max(0.,part.opened_m2-before)});
         if(sector>=0){out.contacts|=1u<<sector;out.arc[sector]=hit.fraction*reach;}
         out.work+=work;
         out.impulse+=impulse;out.moment+=hit.surface.cross(impulse);

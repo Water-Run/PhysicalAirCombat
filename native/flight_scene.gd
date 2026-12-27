@@ -203,7 +203,9 @@ func _airplane(p:Dictionary,s:Dictionary,time:float) -> RIG:
     rig.basis=RIG.orientation(p.angles)
     if reviewing:
         rig.load_field(recorded_fields.get(int(p.slot),PackedFloat32Array()))
-    elif physical!=null and (int(p.slot)==slot or rig.position.distance_squared_to(ownship.position)<480.*480.):
+    elif physical!=null and (int(p.slot)==slot or int(p.slot)==target or
+            observer.current.get_slice("/",0)=="a"+str(int(p.slot)) or
+            not p.damage.is_empty() or rig.position.distance_squared_to(ownship.position)<480.*480.):
         rig.load_field(physical.skin_field(int(p.slot)))
     elif rig.active_field:rig.load_field(PackedFloat32Array())
     rig.pose(p,time,s)

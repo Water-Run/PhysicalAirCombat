@@ -53,6 +53,11 @@ struct Mission {
     TestConditions test{};
 };
 
+struct ReceivedWork {
+    int part;
+    double work, opening;
+};
+
 struct FlightEvent {
     int tick=0, actor=0, target=-1, part=-1;
     std::string name;
@@ -66,6 +71,8 @@ struct FlightEvent {
     unsigned sectors=0;
     std::array<double,32> arc{};
     Vec first_axis{};
+    std::vector<ReceivedWork> received{};
+    void account(int receiver_part,double joules,double opening);
 };
 
 struct Station {

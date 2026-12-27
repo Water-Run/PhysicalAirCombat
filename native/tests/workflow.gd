@@ -250,6 +250,23 @@ func run(subject:Node) -> void:
     app.hud.set_panel(false)
     app._command("camera",2.)
     await grab("orbit",34)
+    # Isolate distance culling from the simulated motion. No physics state
+    # is changed. The normal frame will place the peer back on its course.
+    if not app.frame.peers.is_empty():
+        var peer:Dictionary=app.frame.peers[0].duplicate(true)
+        peer.position[2]=float(app.frame.own.position[2])+1100.
+        var rig=app.flight._airplane(peer,{},app.frame.state.time)
+        if not ensure(rig.position.distance_to(app.flight.ownship.position)>480.,"peer still close"):return
+        var old_target:int=app.flight.target
+        app.flight.target=int(peer.slot)
+        app.flight._airplane(peer,{},app.frame.state.time)
+        if not ensure(rig.active_field,"observed peer lost skin field"):return
+        app.flight.target=old_target
+        peer.damage=[{"id":0,"health":.9998,"openedM2":.01,"detached":false,"fire":0.}]
+        app.flight._airplane(peer,{},app.frame.state.time)
+        if not ensure(rig.active_field,"damaged peer lost skin field"):return
+        rig.restore_structure()
+        app.flight._airplane(app.frame.peers[0],{},app.frame.state.time)
     app._command("toggle_labels")
     app._command("fps")
     await grab("monitor-labels",121)
@@ -428,6 +445,31 @@ func _trial(which:int)->void:
     var plate=app.hud.pause_sheet
     plate._change(4)
     await grab("trial-%d-report"%which,4)
+    if which in [3,4,5]:
+        var observation:Dictionary=JSON.parse_string(app.runtime.exchange('{"op":"observe"}'))
+        var replica=preload("res://rig.gd").new()
+        var full:PackedFloat32Array=app.runtime.skin_field(int(observation.slot))
+        replica.skeleton=ImageTexture.create_from_image(Image.create_empty(64,64,false,Image.FORMAT_RGBAF))
+        replica._remote_openings(observation.own.damage)
+        var matched:=true
+        var counted:=0
+        for idx in 24:
+            var n:=int(full[4*(idx*64+27)+3])
+            if n==0:continue
+            counted+=n
+            if replica.last_lattice.is_empty():
+                matched=false
+                break
+            for j in range(4*n):
+                var offset:=4*((idx+36)*64+50)+j
+                matched=matched and absf(replica.last_lattice[offset]-full[offset])<.00011
+        replica._remote_openings([])
+        matched=matched and replica.remote_cuts.is_empty() and replica.last_lattice.is_empty()
+        replica.free()
+        if not ensure(matched and counted>0,"room openings differ from local sheet damage"):return
+        print("TRIAL remote openings ",counted)
+        plate._change(3)
+        await grab("trial-%d-received"%which,4)
     if which>=3:
         var sheets:=0
         for part in app.frame.own.damage:
@@ -441,10 +483,20 @@ func _trial(which:int)->void:
     viewer.playing=false
     if not ensure(viewer.ticks.size()==viewer.chart_data.size(),"missing trial plot"):return
     var strike:=-1
+    var ledger:=false
     for row in viewer.events:
         var ev:Dictionary=row[1]
+        if ev.key in ["direct","proximity"] and ev.get("workJ",0.)>0.:
+            var shares:=0.
+            for contact in ev.get("received",[]):shares+=float(contact.workJ)
+            if not ensure(absf(shares-ev.workJ)<.75,"event work split differs after replay"):return
+            var received:=preload("res://flight_history.gd").receipt(ev,app.frame)
+            if not ensure(not received.is_empty(),"lost contact metadata during replay"):return
+            print("RECEIVED ",received.model," ",received.summary," J ",shares)
+            ledger=true
         if strike<0 and ev.key in ["impact","scrape","structure","direct","proximity","inert_contact","ricochet","inert_exit"]:strike=int(row[0])
         if ev.key not in ["part_impact","shedding"]:print("TRIAL ",ev.key," at ",ev.tick+ev.get("fraction",0.)," part ",ev.part)
+    if which in [3,4,5] and not ensure(ledger,"missing work in contact preset"):return
     if not ensure(strike>=0,"expected a contact for preset "+str(which)):return
     viewer.seek(strike)
     viewer._units()
@@ -506,6 +558,8 @@ func _trial(which:int)->void:
         step=1
     for i in range(first,until,step):
         if i>first:viewer._show(i,false)
+        if not viewer.frame.get("shards",PackedFloat32Array()).is_empty():
+            if not ensure(app.flight.fx.fragments_batch.position.is_equal_approx(app.flight.ownship.position),"fragment origin drifted from recording aircraft"):return
         await RenderingServer.frame_post_draw
         if not ensure(get_viewport().get_texture().get_image().save_png(dir+"%04d.png"%count)==OK,"trial frame"):return
         count+=1

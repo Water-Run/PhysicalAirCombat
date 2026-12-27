@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends RefCounted
 const C=preload("res://carbon.gd")
+const VIEW=preload("res://inspection.gd")
 const GROUPS:=["运动","操纵","系统"]
 const KEYS:=[["tas","altitude","nz"],["roll","pitch","alpha"],["fuel","volts","qbar"]]
 const LABELS:=[["真空速","气压高度","法向过载"],["滚转角","俯仰角","迎角"],["剩余燃油","母线电压","动压"]]
@@ -60,10 +61,45 @@ static func describe(event:Dictionary,slot:=-1)->String:
     var subject:="" if slot<0 else ("本机" if received else "对方")
     var joules:=float(event.workJ)
     if event.key=="proximity":title="近炸"
-    if joules<=0.:return subject+title+" · 未接触"
-    var amount:="%.0f J"%joules if joules<1000. else "%.1f kJ"%(joules*.001)
-    if joules>=1.e6:amount="%.2f MJ"%(joules*1.e-6)
-    return subject+title+" · "+amount
+    if joules<=0.:return subject+title+" · 未记录做功"
+    return subject+title+" · "+energy(joules)
+
+static func energy(joules:float)->String:
+    if joules>=1.e6:return "%.2f MJ"%(joules*1.e-6)
+    return "%.0f J"%joules if joules<1000. else "%.1f kJ"%(joules*.001)
+
+static func area(square_m:float)->String:
+    if square_m>=.1:return "%.3f m²"%square_m
+    return "%.1f cm²"%(square_m*10000.)
+
+# The first surface at trigger time can differ from the receiving surfaces.
+# Older tapes lack this breakdown. Do not infer it from later damage.
+static func receipt(event:Dictionary,frame:Dictionary)->Dictionary:
+    var received:Array=event.get("received",[])
+    if received.is_empty():return {}
+    var slot:=int(event.actor if event.key=="collision" else event.target)
+    var model:=str(frame.own.id) if int(frame.slot)==slot else ""
+    for peer in frame.get("peers",[]):
+        if int(peer.slot)==slot:model=str(peer.id)
+    var total:=0.
+    var largest:Dictionary=received[0]
+    var lines:=PackedStringArray()
+    for record in received:
+        var cut:=float(record.openingM2)
+        total+=cut
+        if float(record.workJ)>float(largest.workJ):largest=record
+        var title:=VIEW.label(int(record.part),model)+"    "+energy(record.workJ)
+        if cut>0.:title+="    新增破口 "+area(cut)
+        lines.append(title)
+    var summary:=VIEW.label(int(largest.part),model)
+    if received.size()>1:summary+="等%d处"%received.size()
+    return {"sections":summary,"cut":total,"model":model,"lines":lines,
+        "summary":summary+"    "+("新增破口 "+area(total) if total>0. else "未新增破口")}
+
+static func replay_note(event:Dictionary,frame:Dictionary)->String:
+    var note:=describe(event,int(frame.slot))
+    var details:=receipt(event,frame)
+    return note+("    "+str(details.summary) if not details.is_empty() else "")
 
 static func event_stamp(event:Dictionary,hz:=120.)->String:
     var ms:=int(event.get("timeMs",roundi(float(event.tick)*1000./maxf(30.,hz))))

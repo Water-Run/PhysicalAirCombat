@@ -452,11 +452,13 @@ void World::update_objects(){
             const double work=nearby?0.:std::min(kinetic*(.08+.92*incidence*incidence),local_budget*2.);
             const double retained=std::sqrt(std::max(0.,1.-work/std::max(.001,kinetic)));
             const Vec impulse=incoming*(effective*(1.-retained));
+            const double initial_sheet=material.opened_m2;
             if(work>0.){
                 target->structure.crush(part,point,impulse,patch,work,first.interval,first.panel);
                 target->dynamics.impulse(point,impulse);
                 target->absorb(part,point,impulse,work);
             }
+            const double initial_opening=std::max(0.,material.opened_m2-initial_sheet);
             if(shot.fault==3){
                 // Only a penetrated, still supported patch can retain an
                 // inert object. Spent and glancing objects remain ballistic.
@@ -493,13 +495,19 @@ void World::update_objects(){
                     const auto origin=nearby?first.local:point-direction*.01;
                     const double ring=radio(shot.type)||shot.type==Weapon::r27t?.58:0.;
                     blast=target->structure.burst(origin,direction,reach,energy,ring,point-origin);
-                    target->dynamics.impulse(point,blast.impulse);
-                    if(blast.work>0.)target->absorb(part,point,blast.impulse,blast.work);
+                    // The nearest surface triggers the event. Each intersected
+                    // patch contributes its own moment and transmitted work.
+                    for(const auto& hit:blast.samples){
+                        target->dynamics.impulse(hit.point,hit.impulse);
+                        target->absorb(hit.part,hit.point,hit.impulse,hit.work);
+                    }
                 }
                 if(!shot.test_body && work+blast.work>0.){++source.task.hits;source.task.score+=nearby?35:65;}
                 record(nearby?"proximity":"direct",source,target->id,part,age,shot.type,event_pos,fraction);
                 auto& event=history.back();
-                event.effect_axis=axis;event.reach=reach;event.deposited=work+blast.work;event.sectors=blast.contacts;
+                event.effect_axis=axis;event.reach=reach;event.sectors=blast.contacts;
+                event.account(part,work,initial_opening);
+                for(const auto& hit:blast.samples)event.account(hit.part,hit.work,hit.opening);
                 event.first_axis=frame.world(blast.first_axis);event.arc=blast.arc;
                 resolved=true;
             }

@@ -138,6 +138,17 @@ AircraftSlot& World::at(int id){
     if(id<0 || id>=static_cast<int>(slots.size())) throw std::invalid_argument("Unknown seat");
     return *slots[id];
 }
+void FlightEvent::account(int receiver_part,double joules,double opening){
+    if(!(joules>0.))return;
+    deposited+=joules;
+    for(auto& receipt:received)if(receipt.part==receiver_part){
+        receipt.work+=joules;
+        receipt.opening+=opening;
+        return;
+    }
+    received.push_back({receiver_part,joules,opening});
+}
+
 void World::record(std::string name,const AircraftSlot& actor,int target,int part,double value,
                    Weapon weapon,std::optional<Geo> point,double fraction){
     if(history.size()>=1024)history.erase(history.begin(),history.begin()+256);
@@ -700,7 +711,7 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
     const auto contacts=manifold(body_a,collision_skin(a.structure,a.flight,a.systems.state().controls.gear),
                                  body_b,collision_skin(b.structure,b.flight,b.systems.state().controls.gear),fixed_dt);
     if(contacts.empty())return;
-    const auto transfer=[&](AircraftSlot& actor,const Motion& body,int id,
+    const auto transfer=[&](FlightEvent& report,AircraftSlot& actor,const Motion& body,int id,
                              Vec point,Vec j,double energy,double radius,int interval,int panel){
         const Vec momentum=body.basis.body(j);
         const auto& cell=actor.structure.part(id);
@@ -708,8 +719,10 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
         // Only the fraction invested in differential material motion can
         // drive the beam lattice. The gross translation is already applied.
         const double available=std::sqrt(2.*energy*cell.mass*.264);
+        const double before=cell.opened_m2;
         actor.structure.crush(id,point,momentum.normalized()*std::min(j.length()*relative,available),
                                radius,energy,interval,panel);
+        report.account(id,energy,std::max(0.,cell.opened_m2-before));
         actor.absorb(id,point,momentum,energy);
         if(actor.alive())actor.dynamics.impulse(point,momentum);
         auto& f=actor.flight;
@@ -718,7 +731,8 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
     };
     const Vec initial_velocity=body_a.velocity;
     const Crossing* first=nullptr;
-    double work_a=0.,work_b=0.,entry_speed=0.;
+    FlightEvent report_a,report_b;
+    double entry_speed=0.;
     std::array<double,part_count> used_a{},used_b{};
     for(const auto& hit:contacts) {
         const auto n=hit.normal;
@@ -760,19 +774,20 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
         const double right=dissipated-left;
         const auto ha=a.structure.part(hit.id_a).half,hb=b.structure.part(hit.id_b).half;
         const double radius=.118+.062*std::min(ha.length(),hb.length());
-        transfer(a,body_a,hit.id_a,hit.arm_a,-impulse,left,radius,hit.interval_a,hit.panel_a);
-        transfer(b,body_b,hit.id_b,hit.arm_b,impulse,right,radius,hit.interval_b,hit.panel_b);
+        transfer(report_a,a,body_a,hit.id_a,hit.arm_a,-impulse,left,radius,hit.interval_a,hit.panel_a);
+        transfer(report_b,b,body_b,hit.id_b,hit.arm_b,impulse,right,radius,hit.interval_b,hit.panel_b);
         if(!first){first=&hit;entry_speed=closing;}
-        work_a+=left;work_b+=right;
     }
     if(!first)return;
     // One pair of receipts for this step, including every participating
     // patch. The first crossing gives the time and initial material IDs.
     const auto point=(body_a.basis.world(first->arm_a)+initial_velocity*(first->fraction*fixed_dt)).added_to(a.geo());
     record("collision",a,b.id,first->id_a,entry_speed,Weapon::none,point,first->fraction);
-    history.back().deposited=work_a;
+    history.back().deposited=report_a.deposited;
+    history.back().received=std::move(report_a.received);
     record("collision",b,a.id,first->id_b,entry_speed,Weapon::none,point,first->fraction);
-    history.back().deposited=work_b;
+    history.back().deposited=report_b.deposited;
+    history.back().received=std::move(report_b.received);
     a.last_collision=b.last_collision=tick;
 }
 

@@ -85,6 +85,11 @@ func _capture_orbit(prefix:String,dist:float,aim:=Vector3.ZERO)->void:
     await shot(prefix+"-top",aim+Vector3(.01,dist*.98,dist*.08),aim)
 
 func _details(prefix:String)->void:
+    if model in ["F-20","F-5A"]:
+        var gear_center:=Vector3(.83,-.314,.73)
+        await shot(prefix+"-well",gear_center+Vector3(.745,-3.6,.57),gear_center)
+        await shot(prefix+"-nose-well",Vector3(1.65,-2.24,-5.32),Vector3(.03,-.42,-4.82))
+        await shot(prefix+"-inlets",Vector3(-2.25,-.923,-6.4),Vector3(-.67,-.08,-2.1))
     if model=="J-7G":
         for sign_ in [-1.,1.]:
             var station:=Vector3(sign_*.97,-.29,.71)

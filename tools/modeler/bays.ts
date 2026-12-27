@@ -298,7 +298,7 @@ export function openSlot(skin:T.Mesh,cut:Cut,side:number,xAt:(z:number)=>number)
 export const handed=(side:number,lo:V,hi:V):Cut=>side>0?[lo,hi]:[[-hi[0],lo[1],lo[2]],[-lo[0],hi[1],hi[2]]];
 
 export function noseOpening(mig:boolean):Cut{
-  return mig?[[-.314,-.37,-3.337],[.314,.69,-.736]]:[[-.241,-.831,-6.059],[.241,.114,-4.114]];
+  return mig?[[-.314,-.37,-3.337],[.314,.69,-.736]]:[[-.241,-.831,-6.059],[.241,.088,-4.114]];
 }
 export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening?:Cut,floorY?:number){
   const [lo,hi]=opening??noseOpening(mig);

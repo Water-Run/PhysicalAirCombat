@@ -84,8 +84,8 @@ export class Freedom {
     const fore=loft(forward,p.body,ribs.slice(4,33),52,arc,[0,0,0],limits);
     const waist=loft(center,p.body,ribs.slice(32,81),52,arc,[0,0,0],limits);
     for(const skin of [fore,waist])openWell(skin,[[-.22,-.771,-5.36],[.22,.02,-3.52]],true);
-    noseWell(this.parts[13],p,false,[[-.22,-.46,-5.36],[.22,.02,-3.52]],-.44);
-    for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.199],[1.803,-.092,1.269]),true);
+    noseWell(this.parts[13],p,false,[[-.22,-.46,-5.36],[.22,.02,-3.52]],-.326);
+    for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.199],[1.803,-.172,1.269]),true);
     loft(aft,p.body,ribs.slice(80),52,arc,[0,0,0],limits);
     rod(forward,p.chrome,[0,-.202,spec.nose_m],[0,-.202,-7.73],.009,.027,16);
     rod(forward,p.black,[0,-.202,-7.812],[0,-.202,-7.671],.026,.036,18);
@@ -123,6 +123,10 @@ export class Freedom {
       [-.64,.33,.186,.874],[.295,.293,.243,.753],[1.339,.221,.223,.652],
       [2.116,.177,.198,.591],[2.702,.143,.214,.582],[3.347,.064,.296,.544]
     ],5),28,undefined,undefined,limits);
+    // The lower centre barrel ends in a narrow, closed boat-tail
+    // between the two exhaust sockets. Leave each gas path open.
+    loft(aft,p.darkMetal,[fuselage.at(-1)!,[5.605,.16,-.293,.142,0,.83],
+      [5.632,.059,-.241,.097],[5.641,.002,-.072,-.068]],52);
     rod(aft,p.steel,[0,.146,5.221],[0,.162,5.616],.098,.079,24);
     disc(aft,p.darkMetal,[0,.163,5.62],.067);
     box(center,p.darkMetal,[0,.955,-1.381],[.052,.056,.174],.009);
@@ -132,7 +136,9 @@ export class Freedom {
     structure.userData.internals=true;
     for(let n=8;n<21;++n){
       const [z,w,l,h]=fuselage[n],y=(l+h)*.5,r=(h-l)*.37;
-      hoop(structure,p.frame,[z,w*.76,y-r,y+r],.012,-Math.PI,Math.PI,20);
+      // The frames follow the upper edge of the tyre recess.
+      const bay=z>.18&&z<1.29;
+      hoop(structure,p.frame,[z,w*.76,y-r,y+r],.012,bay?-1.72:-Math.PI,bay?1.72:Math.PI,20);
     }
   }
   greenhouse(){
@@ -201,7 +207,7 @@ export class Freedom {
       [start[0]+.002,.151,-.238,.155,side*.686,.786],
       [start[0]+.045,.149,-.239,.148,side*.686,.786]];
     const cladding=loft(duct,p.intake,smoothLoft(sections,4),40);
-    openWell(cladding,handed(side,[.269,-.82,.199],[1.803,-.092,1.269]));
+    openWell(cladding,handed(side,[.269,-.82,.199],[1.803,-.172,1.269]));
     loft(duct,p.plain,lip,40);
     loft(duct,p.cavity,[lip[3],[-1.738,.142,-.231,.145,side*.681,.85],[-1.17,.13,-.211,.115,side*.656],
       [-1.066,.002,-.06,-.057,side*.6]],32);

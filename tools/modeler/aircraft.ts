@@ -33,7 +33,7 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
   const barrel=loft(base,paint.body,sections.slice(split*3,aft*3+1),48,undefined,undefined,uv);
   if(mig||shark){
     openWell(fore,noseOpening(mig),true);openWell(barrel,noseOpening(mig),true);
-    noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?.154:undefined);
+    noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?.154:-.44);
     if(shark)for(const side of [-1,1])openWell(barrel,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]),true);
   }
   loft(tail,paint.body,sections.slice(aft*3),48,undefined,undefined,uv);
@@ -124,7 +124,7 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     const shift=mig ? (.28-v*.746) : shark ? (.118+u*.414-v*.075) : 0;
     return [x+side*(u+xoffset), (l+h)/2+v+yoffset, z+shift*taper];
   }
-  function sweep(rows:Station[],scale:number[],mat:T.Material,carrier=parent){
+  function sweep(rows:Station[],scale:number[],mat:T.Material,carrier=parent,inward=false){
     const points:number[]=[],uv:number[]=[],index:number[]=[];
     const resolution=44;
     for(const [i,row] of rows.entries()){
@@ -134,7 +134,10 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
         uv.push((row[0]-nose)/(back-nose),side<0?j/resolution:1-j/resolution);
         if(i&&j) {
           const k=points.length/3-1,a=k-resolution-1;
-          index.push(a-1,k-1,k,a-1,k,a);
+          // Mirroring across the keel reverses the triangle winding.
+          // The inlet liner faces the air channel on both sides.
+          if((side<0)!==inward)index.push(a-1,k,k-1,a-1,a,k);
+          else index.push(a-1,k-1,k,a-1,k,a);
         }
       }
     }
@@ -161,10 +164,10 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
       rod(bay,p.steel,[1.46*side,.133,-1.166+j*.209],[2.33*side,.133,-1.166+j*.209],.007);
   }
   const lip=(d:number):Station=>[nose+d,rows[0][1],rows[0][2],rows[0][3],rows[0][4],rows[0][5]];
-  sweep([lip(0),lip(-.009),lip(-.007),lip(.014)],[1,.987,.961,.946],p.plain);
+  sweep([lip(0),lip(-.009),lip(-.007),lip(.014)],[1,.987,.961,.946],p.plain,parent,true);
   const throat=mig?1.69:1.271;
   const throatWall=sweep([lip(.014),lip(.119),lip(.48),lip(.767),lip(throat)],
-    [.946,.943,.916,.858,.79],p.darkMetal);
+    [.946,.943,.916,.858,.79],p.darkMetal,parent,true);
   if(mig)openWell(throatWall,handed(side,[.885,.04,-2.591],[1.354,.35,-1.594]));
   // The duct ends at a recessed compressor. A dark annulus seals the
   // circular blades into the rectangular throat without blocking the lip.
@@ -173,7 +176,7 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
   hub.userData.engine=shark?0:i;
   hub.userData.side=side;
   const radius=end[1]*.75;
-  sweep([end,lip(throat+.02)],[.79,.001],p.cavity);
+  sweep([end,lip(throat+.02)],[.79,.001],p.cavity,parent,true);
   rod(hub,p.black,[0,0,.013],[0,0,.033],radius,radius,32);
   for(let j=0;j<27;j++){
     const at=(d:number,r:number,z:number):V=>{
@@ -215,7 +218,10 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
   if(shark && i===0) {
     const motor=parts[Part.MotorL];
     animate.push(jetPipe(motor,p,false,-1,[0,.111,5.28]));
-    hoop(motor,p.darkMetal,hull[p.id].at(-1)!, .015);
+    // Taper from the elliptic tail station to the nozzle bearing.
+    const end=hull[p.id].at(-1)!;
+    loft(motor,p.darkMetal,[end,[5.364,.448,-.337,.559]],48);
+    hoop(motor,p.darkMetal,end,.015);
   }
 }
 
@@ -622,6 +628,10 @@ export class Jet {
         ys.push(sy);
       }
       const wy=wingBottomY(planRibs,Math.abs(wx),wz);if(wy!==null)ys.push(wy);
+      // The forward corner of the outer door reaches the swept edge.
+      // Sample the wing root there, well clear of the centre barrel.
+      if(!ys.length&&id==="F-20"&&Math.abs(wx)>1.8&&wz>0.&&wz<.32)
+        return wingBottomY(planRibs,Math.abs(wx),.282)??-.236;
       const underside=ys.length?Math.min(...ys):station(bodyLoft,wz)[2];
       if(mig&&Math.abs(wx)>1.3){
         const x=Math.abs(wx),z=wz;

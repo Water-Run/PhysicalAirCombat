@@ -638,14 +638,19 @@ func _combat_readings()->void:
         if event.key not in ["direct","proximity","gun","release","latch","flare","chaff","decoy","arm","radar",
             "irst","power_loss","motor_loss","inert_contact","break_lock","mount_lost","expired","impact","collision","breakup","fire","eject"]:continue
         var card:=Control.new()
-        card.custom_minimum_size.y=55.
+        var detail_:=HISTORY.receipt(event,packet)
+        var lines:PackedStringArray=detail_.get("lines",PackedStringArray())
+        card.custom_minimum_size.y=55.+lines.size()*25.
         feed.add_child(card)
         var mine:bool=event.actor==packet.slot
-        var note:=HISTORY.describe(event)
+        var note:=HISTORY.describe(event,int(packet.slot))
+        if not event.has("workJ"):note=("本机   " if mine else "来向   ")+note
         if int(event.weapon)>0:note+="    "+str(LABELS.STORES[int(event.weapon)])
         C.divider(card,0.,0.,right-12.)
-        C.label(card,HISTORY.event_stamp(event),3.,3.,124.,47.,14,C.PALE,2)
-        C.label(card,("本机   " if mine else "来向   ")+note,130.,3.,right-152.,47.,16,C.INK if mine else C.WARN)
+        C.label(card,HISTORY.event_stamp(event,packet.hz),3.,3.,124.,47.,14,C.PALE,2)
+        C.label(card,note,130.,3.,right-152.,47.,16,C.INK if mine else C.WARN)
+        for k in lines.size():
+            C.label(card,lines[k],12.,45.+25.*k,right-33.,25.,14,C.PALE)
     if feed.get_child_count()==0:
         C.divider(battle,x,58.,right)
         C.label(battle,"本架次尚无交战记录",x+3.,69.,right-8.,41.,16,C.MUTED)
@@ -673,16 +678,23 @@ func _simulation(x:float,y:float,w:float,h:float)->void:
     scroll.add_child(list)
     for event in history.logs:
         var row:=Control.new()
-        row.custom_minimum_size.y=40.
+        var detail_:=HISTORY.receipt(event,packet)
+        row.custom_minimum_size.y=40. if detail_.is_empty() else 65.
         list.add_child(row)
-        C.label(row,HISTORY.event_stamp(event),0.,0.,122.,36.,14,C.PALE,2)
+        C.label(row,HISTORY.event_stamp(event,packet.hz),0.,0.,122.,36.,14,C.PALE,2)
         var text_:=HISTORY.describe(event,int(packet.slot))
         var idx:=int(event.part)
         if idx>=0 and event.key in ["separation","failure","shedding","impact"]:
             text_+=" · "+VIEW.label(idx,packet.own.id)
         var info:=C.label(row,text_,123.,0.,logs_w-155.,36.,14 if event.has("workJ") else 15,C.INK)
         info.tooltip_text=text_
-        C.divider(row,0.,39.,logs_w-44.)
+        if not detail_.is_empty():
+            var receipt:=C.label(row,detail_.summary,0.,31.,logs_w-45.,26.,14,C.PALE)
+            var more:=text_+"    "+str(detail_.model)+"\n"+"\n".join(detail_.lines)
+            info.tooltip_text=more
+            receipt.tooltip_text=more
+            receipt.mouse_filter=Control.MOUSE_FILTER_PASS
+        C.divider(row,0.,row.custom_minimum_size.y-1.,logs_w-44.)
     if history.logs.is_empty():C.label(list,"尚无事件",0.,0.,logs_w-36.,44.,16,C.MUTED)
 
 func _weather(x:float,y:float,w:float,h:float)->void:
