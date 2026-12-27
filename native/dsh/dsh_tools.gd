@@ -5,6 +5,7 @@ extends Node
 ## multimodal screenshot capture, settings, flight planning, cockpit/system
 ## commands, flight controls, camera views, AI orders, and fault injection.
 
+const SCENE_CONTEXT = preload("res://dsh/scene_context.gd")
 const HOME = preload("res://home.gd")
 const VIEW = preload("res://inspection.gd")
 const LABELS = preload("res://designations.gd")
@@ -16,8 +17,8 @@ const MODE_NAMES := ["STARTUP", "MENU", "OPENING", "LOCAL", "REMOTE", "PAUSE", "
 const INTENT_NAMES := ["automatic", "join", "follow", "patrol", "observe", "evade", "return_home", "land"]
 const DANGEROUS_COMMANDS := ["eject", "jettison"]
 const PART_ALIASES := {
-	"nose": 0, "机头": 0, "前机身": 0,
-	"fuselage": 1, "center": 1, "中机身": 1,
+	"nose": 1, "机头": 1, "前机身": 1,
+	"fuselage": 0, "center": 0, "中机身": 0,
 	"tail": 2, "aft": 2, "后机身": 2,
 	"left_wing_root": 3, "左翼根": 3, "左内翼": 3,
 	"right_wing_root": 4, "右翼根": 4, "右内翼": 4,
@@ -299,13 +300,24 @@ func requires_approval_for(tool_name: String, arguments: Dictionary) -> Dictiona
 
 # --- Cordis before_request hook: live simulator state briefing ---
 
+func reviewing()->bool:
+	return app!=null and app.mode==app.State.REPLAY
+
 func _inject_live_context(ctx: Dictionary) -> Dictionary:
+	var sample:=SCENE_CONTEXT.snapshot(app)
 	if app == null:
 		return ctx
 	var mode_str: String = MODE_NAMES[clampi(int(app.mode), 0, MODE_NAMES.size() - 1)]
 	var lines := PackedStringArray()
 	lines.append("[当前模拟器实时上下文]")
-	lines.append("- 状态: %s | 物理主频: %d Hz" % [mode_str, int(app.frame.get("hz",360))])
+	lines.append("当前视图 · "+SCENE_CONTEXT.describe(app))
+	var links:=PackedStringArray()
+	for key in SCENE_CONTEXT.routes(app):
+		links.append("[%s](pac://%s)"%[SCENE_CONTEXT.TITLES[key],key])
+	lines.append("根据问题可在回答中选用相关的站内 Markdown 链接。可用链接为 "+" ".join(links))
+	if app.mode==app.State.REPLAY:
+		lines.append("只读回放。所有读数对应光标所在物理步，不能操纵飞机或改变设置。")
+	lines.append("- 状态: %s | 物理主频: %d Hz" % [mode_str, int(sample.get("hz",360))])
 	if app.mode == app.State.MENU:
 		var r: Dictionary = app.fields[clampi(int(app.selection.runway), 0, maxi(0, app.fields.size() - 1))] if not app.fields.is_empty() else {}
 		lines.append("- 主页计划: 机型=%s, 任务=%s, 机场=%s(%s), 天气=%s, 时间=%.2fh, 内油=%.0f%%" % [
@@ -315,10 +327,10 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 			str(HOME.WEATHER[clampi(int(app.selection.weather), 0, HOME.WEATHER.size() - 1)]),
 			float(app.selection.hour), float(app.selection.fuel) * 100.0
 		])
-	elif not app.frame.is_empty() and app.frame.has("state"):
-		var s: Dictionary = app.frame.state
-		var own: Dictionary = app.frame.own
-		lines.append("- 飞行中/暂停本机: %s | CAS=%d km/h TAS=%d km/h M=%.2f | 气压高=%d m AGL=%d m | 航向=%03d° 俯仰=%+.1f° 滚转=%+.1f° 迎角=%+.1f° G=%+.2f" % [
+	elif not sample.is_empty() and sample.has("state"):
+		var s: Dictionary = sample.state
+		var own: Dictionary = sample.own
+		lines.append("- 当前帧本机: %s | CAS=%d km/h TAS=%d km/h M=%.2f | 气压高=%d m AGL=%d m | 航向=%03d° 俯仰=%+.1f° 滚转=%+.1f° 迎角=%+.1f° G=%+.2f" % [
 			str(own.get("id", "")),
 			roundi(float(s.get("cas", 0.)) * 3.6),
 			roundi(float(s.get("tas", 0.)) * 3.6),
@@ -344,12 +356,24 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 			"开" if bool(s.get("radar", false)) else "关",
 			"接通" if bool(s.get("armed", false)) else "安全"
 		])
+	if not sample.is_empty():
+		var status:=VIEW.overall(sample,VIEW.group_data(sample,sample.get("members",[])))
+		lines.append("本机状态 · "+VIEW.status_text(status)+" "+str(status.get("reason","")))
+		for event in SCENE_CONTEXT.recent(app,6):
+			var item:=SCENE_CONTEXT.receipt(event,sample)
+			var stamp:String=item.time
+			if app.mode==app.State.REPLAY or "replay" in SCENE_CONTEXT.routes(app):
+				stamp="[%s](pac://replay/%d)"%[stamp,mini(int(item.tick)+1,int(sample.tick))]
+			lines.append("%s %s %s"%[stamp,item.label,item.get("part_name","")])
+		lines.append("附近爆炸与直接接触有区别。按日志和局部损伤回答，不能仅由整机百分比推断无伤。若要细查请读取 get_damage_report。")
+	ctx["read_only"]=reviewing()
 	ctx["live_context"] = "\n".join(lines)
 	return ctx
 
 # --- Tool implementations ---
 
 func _tool_get_sim_context(_args: Dictionary) -> Dictionary:
+	var sample:=SCENE_CONTEXT.snapshot(app)
 	if app == null:
 		return {"ok": false, "error": "模拟器主节点未就绪"}
 	var mode_str: String = MODE_NAMES[clampi(int(app.mode), 0, MODE_NAMES.size() - 1)]
@@ -359,6 +383,8 @@ func _tool_get_sim_context(_args: Dictionary) -> Dictionary:
 	return {
 		"ok": true,
 		"mode": mode_str,
+		"scene": SCENE_CONTEXT.describe(app),
+		"read_only": app.mode==app.State.REPLAY,
 		"in_flight_or_pause": app.mode in [app.State.LOCAL, app.State.PAUSE, app.State.REMOTE],
 		"is_online": app.mode == app.State.REMOTE or (app.mode == app.State.PAUSE and app.last_mode == app.State.REMOTE),
 		"version": str(ProjectSettings.get_setting("application/config/version", "dev")),
@@ -378,15 +404,16 @@ func _tool_get_sim_context(_args: Dictionary) -> Dictionary:
 			"hour": float(app.selection.hour),
 			"fuel_ratio": float(app.selection.fuel),
 			"loadout": int(app.selection.loadout),
-			"physics_hz": int(app.frame.get("hz",360))
+			"physics_hz": int(sample.get("hz",360))
 		}
 	}
 
 func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
-	if app == null or app.frame.is_empty() or not app.frame.has("state"):
+	var sample:=SCENE_CONTEXT.snapshot(app)
+	if app == null or sample.is_empty() or not sample.has("state"):
 		return {"ok": false, "error": "当前不在飞行或暂停状态，无法读取飞行遥测。可先查询主页计划或进入飞行。"}
-	var s: Dictionary = app.frame.state
-	var own: Dictionary = app.frame.own
+	var s: Dictionary = sample.state
+	var own: Dictionary = sample.own
 	var engines_out: Array = []
 	var eng_list: Array = s.get("engines", [])
 	for i in eng_list.size():
@@ -405,8 +432,8 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 		})
 	var result := {
 		"ok": true,
-		"tick": int(app.frame.get("tick", 0)),
-		"hz": int(app.frame.get("hz", 120)),
+		"tick": int(sample.get("tick", 0)),
+		"hz": int(sample.get("hz", 120)),
 		"time_s": float(s.get("time", 0.)),
 		"aircraft": str(own.get("id", "")),
 		"end_state": int(own.get("end", 0)),
@@ -474,7 +501,7 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 	}
 	if bool(args.get("include_peers", true)):
 		var peers_out: Array = []
-		for p in app.frame.get("peers", []):
+		for p in sample.get("peers", []):
 			if p is Dictionary:
 				peers_out.append({
 					"slot": int(p.get("slot", -1)),
@@ -488,16 +515,25 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 	return result
 
 func _tool_get_damage_report(args: Dictionary) -> Dictionary:
-	if app == null or app.frame.is_empty() or not app.frame.has("own"):
+	var sample:=SCENE_CONTEXT.snapshot(app)
+	if app == null or sample.is_empty() or not sample.has("own"):
 		return {"ok": false, "error": "当前未处于飞行或暂停状态，无法生成受损报告。"}
 	var only_damaged := bool(args.get("only_damaged", false))
 	var event_limit := clampi(int(args.get("event_limit", 15)), 1, 40)
-	var rows: Array = []
-	if app.runtime != null and app.mode in [app.State.LOCAL, app.State.PAUSE] and not app.run_config.has("generation"):
-		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "inspection", "slot": int(app.frame.get("slot", 0))})))
+	var rows: Array = sample.get("members",[])
+	if rows.is_empty() and app.runtime != null and (app.mode==app.State.LOCAL or (app.mode==app.State.PAUSE and app.last_mode==app.State.LOCAL)) and not sample.has("recorded_fields"):
+		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "inspection", "slot": int(sample.get("slot", 0))})))
 		if resp is Dictionary and bool(resp.get("ok", false)):
 			rows = resp.get("members", [])
-	var model_id := str(app.frame.own.get("id", ""))
+	var has_details:=not rows.is_empty()
+	var grouped:Dictionary={}
+	for part in rows:grouped[int(part.id)]=part.duplicate()
+	for part in sample.own.get("damage",[]):
+		var key:=int(part.id)
+		if not grouped.has(key):grouped[key]={}
+		grouped[key].merge(part,true)
+	rows=grouped.values()
+	var model_id := str(sample.own.get("id", ""))
 	var parts_out: Array = []
 	var damaged_count := 0
 	var detached_count := 0
@@ -510,7 +546,7 @@ func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 		var det := bool(r.get("detached", false))
 		var fire := float(r.get("fire", 0.0))
 		var water := float(r.get("water", 0.0))
-		var impaired := det or h < 0.999 or fire > 0.001 or water > 0.001
+		var impaired := det or h < 0.999 or fire > 0.001 or water > 0.001 or VIEW.code(r)>0
 		if impaired:
 			damaged_count += 1
 		if det:
@@ -525,30 +561,25 @@ func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 			"health_pct": snappedf(h * 100.0, 0.1),
 			"detached": det,
 			"fire": snappedf(fire, 0.01),
-			"lost_skin_pct": snappedf(float(r.get("lostSkin", 0.0)) * 100.0, 0.1),
-			"fatigue_pct": snappedf(float(r.get("fatigue", 0.0)) * 100.0, 0.01),
-			"peak_g": snappedf(float(r.get("peakG", 0.0)), 0.1),
+			"lost_skin_pct": snappedf(float(r.get("lostSkin", 0.0)) * 100.0, 0.001),
+			"opening_cm2": snappedf(float(r.openedM2)*10000.,.01) if r.has("openedM2") else null,
+			"plastic_loss_pct": snappedf(float(r.plastic)*100.,.001) if r.has("plastic") else null,
+			"fatigue_pct": snappedf(float(r.fatigue) * 100.0, 0.01) if r.has("fatigue") else null,
+			"peak_g": snappedf(float(r.peakG), 0.1) if r.has("peakG") else null,
 			"water_pct": snappedf(water * 100.0, 0.1),
 			"equipment": r.get("equipment", {})
 		})
 	var events_out: Array = []
-	if is_instance_valid(app.hud) and app.hud.history != null:
-		var logs: Array = app.hud.history.logs
-		for i in mini(event_limit, logs.size()):
-			var ev: Dictionary = logs[i]
-			events_out.append({
-				"time": HISTORY.event_stamp(ev),
-				"key": str(ev.get("key", "")),
-				"label": str(HISTORY.EVENTS.get(str(ev.get("key", "")), str(ev.get("key", "")))),
-				"actor": int(ev.get("actor", -1)),
-				"part": int(ev.get("part", -1)),
-				"part_name": VIEW.label(int(ev.get("part", -1)), model_id) if int(ev.get("part", -1)) >= 0 else ""
-			})
+	for event in SCENE_CONTEXT.recent(app,event_limit):
+		events_out.append(SCENE_CONTEXT.receipt(event,sample))
 	return {
 		"ok": true,
 		"aircraft": model_id,
-		"overall_integrity_pct": snappedf(float(app.frame.state.get("integrity", 1.0)) * 100.0, 0.1),
-		"broken_links": int(app.frame.state.get("broken", 0)),
+		"recorded_tick":sample.tick,
+		"source":"replay" if app.mode==app.State.REPLAY else "live",
+		"full_inspection":has_details,
+		"overall_integrity_pct": snappedf(float(sample.state.get("integrity", 1.0)) * 100.0, 0.1),
+		"broken_links": int(sample.state.get("broken", 0)),
 		"damaged_parts": damaged_count,
 		"detached_parts": detached_count,
 		"burning_parts": fire_count,

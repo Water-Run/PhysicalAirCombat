@@ -6,6 +6,8 @@ extends Control
 ## session history (resume / fork / compact).
 
 const C = preload("res://carbon.gd")
+const CONTEXT = preload("res://dsh/scene_context.gd")
+const MARKDOWN = preload("res://dsh/markdown.gd")
 const DSH_CFG = preload("res://dsh/dsh_config.gd")
 
 signal closed
@@ -162,12 +164,11 @@ func _rebuild() -> void:
 	# --- Header ---
 	C.divider(_panel, 1., 4., pw - 2., 66., _surface())
 	C.divider(_panel, 0., 70., pw, 1., _rule())
-	var ctx_label := "飞行暂停" if context_tag == "pause" else "主页计划"
-	if context_tag == "pause" and app != null and not app.frame.is_empty() and app.frame.has("own"):
-		ctx_label += " · " + str(app.frame.own.get("id", ""))
-	C.label(_panel, "飞行智能体", 22., 10., 170., 34., 24, _ink(), 1)
-	C.label(_panel, ctx_label, 196., 15., 220., 28., 15, _accent_text(), 2)
-	var badge: String = str(dsh.status_badge()) if dsh != null else "DSH 内核"
+	var ctx_label:=CONTEXT.describe(app)
+	C.label(_panel, "飞行智能体", 22., 10., 143., 34., 24, _ink(), 1)
+	var location:=C.label(_panel, ctx_label, 168., 14., maxf(70.,pw-682.), 28., 15, _accent_text(), 2)
+	location.tooltip_text=ctx_label
+	var badge: String = str(dsh.status_badge(context_tag=="replay")) if dsh != null else "DSH 内核"
 	C.label(_panel, badge, 22., 43., pw - 500., 22., 13, _muted(), 2)
 
 	var rx := pw - 16.
@@ -232,7 +233,9 @@ func _rebuild() -> void:
 			_rebuild(), "ghost", "close")
 		sx += 130.
 	var busy: bool = dsh != null and bool(dsh.loop.is_running())
-	var hint_msg := status_text if busy and not status_text.is_empty() else "Enter 发送 · Shift+Enter 换行 · 支持多模态截屏/发图与直接操控飞机"
+	var hint_msg := "Enter 发送 · Shift+Enter 换行 · Ctrl+V 粘贴图片"
+	if context_tag=="replay":hint_msg="只读回放 · "+hint_msg
+	if busy and not status_text.is_empty():hint_msg=status_text
 	_status_lbl = C.label(_panel, hint_msg, sx + 4., iy, pw - sx - 24., 34., 13, _accent_text() if busy else _muted(), 0)
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	iy += 42.
@@ -241,7 +244,7 @@ func _rebuild() -> void:
 	_input = TextEdit.new()
 	_input.name = "AgentComposer"
 	_input.text = saved_text
-	_input.placeholder_text = "向智能体提问、附画面截图分析、修改设置或直接下达飞机操纵指令…"
+	_input.placeholder_text = "这一帧之前发生了什么？可附上截图一起看。" if context_tag=="replay" else "询问当前机况、附图分析或调整飞行计划…"
 	_input.wrap_mode = TextEdit.LINE_WRAPPING_BOUNDARY
 	_input.add_theme_stylebox_override("normal", C.rect(_layer_col(), 12., 1, _rule()))
 	_input.add_theme_stylebox_override("focus", C.rect(_layer_col(), 12., 2, C.BLUE))
@@ -448,12 +451,18 @@ func _add_welcome_and_prompts(w: float) -> void:
 
 	var sub := Label.new()
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.text = "可以询问飞行物理与机型系统、点击「截屏附图」或「上传图片」进行多模态识图诊断，也可以直接让我帮你修改设置、配置挂载/任务，或在飞行暂停中操作飞机座舱开关、平飞、返航、灭火与特情处置。"
+	sub.text = "回放已暂停。回答依据当前帧及之前的事件。点击回答中的时间可以跳转，按 Ctrl + Shift + A 再次提问。" if context_tag=="replay" else "可以直接问这一页或当前机况。需要看画面时，选择「截屏附图」或上传图片。发送的内容由所选模型服务处理。"
 	sub.add_theme_font_size_override("font_size", 15)
 	sub.add_theme_color_override("font_color", _muted())
 	vbox.add_child(sub)
 
 	var prompts: Array = PAUSE_PROMPTS if context_tag == "pause" else HOME_PROMPTS
+	if context_tag=="replay":
+		prompts=["从当前帧往前查，哪个部位先受损？给我当时的回放链接","这一步是擦碰、近炸还是实际接触？日志能确认哪些事？",
+			"现在还能操纵吗？结合压力、电源、舵效和机组状态解释","结合损伤记录解释当前机体外形，列出无法确认的部分"]
+	elif context_tag=="menu" and is_instance_valid(app.home) and app.home.section==9:
+		prompts=["这组沙盒初值会让哪个部位先接触？说明判断依据和不确定性","我只想改变一个初始条件做对照，应该记录什么？",
+			"当前机型能进座舱吗？怎么查看 AI 机受损？","给我一份逐帧回放这次试验的操作清单"]
 	var grid := GridContainer.new()
 	grid.columns = 2
 	grid.add_theme_constant_override("h_separation", 8)
@@ -742,7 +751,7 @@ func _make_card(bg_col: Color, left_accent: Color) -> PanelContainer:
 
 func _make_richtext(raw: String) -> RichTextLabel:
 	var rtl := RichTextLabel.new()
-	rtl.bbcode_enabled = true
+	rtl.bbcode_enabled = false
 	rtl.fit_content = true
 	rtl.scroll_active = false
 	rtl.selection_enabled = true
@@ -754,20 +763,18 @@ func _make_richtext(raw: String) -> RichTextLabel:
 	rtl.add_theme_font_size_override("bold_font_size", 16)
 	rtl.add_theme_font_size_override("mono_font_size", 15)
 	rtl.add_theme_color_override("default_color", _ink())
-	rtl.text = _md_to_bbcode(raw)
+	rtl.add_theme_font_override("italics_font",C.font(0))
+	rtl.add_theme_constant_override("line_separation",4)
+	rtl.meta_clicked.connect(_open_link)
+	MARKDOWN.new(rtl,light).render(raw)
 	return rtl
 
-static func _md_to_bbcode(src: String) -> String:
-	var safe := src.replace("[", "[lb]")
-	# Inline code `...`
-	var re_code := RegEx.new()
-	re_code.compile("`([^`\\n]+)`")
-	safe = re_code.sub(safe, "[code]$1[/code]", true)
-	# Bold **...**
-	var re_bold := RegEx.new()
-	re_bold.compile("\\*\\*([^\\*\\n]+)\\*\\*")
-	safe = re_bold.sub(safe, "[b]$1[/b]", true)
-	return safe
+func _open_link(meta:Variant)->void:
+	if dsh.loop.is_running():
+		_status_lbl.text="请等本次答复完成后再跳转"
+		return
+	if not CONTEXT.jump(app,str(meta)):
+		_status_lbl.text="当前场景没有这个入口，或记录未覆盖这个时间"
 
 func _scroll_to_bottom() -> void:
 	if is_instance_valid(_scroll):
@@ -779,6 +786,12 @@ func _scroll_to_bottom() -> void:
 
 func _on_composer_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
+		if e.keycode==KEY_V and e.is_command_or_control_pressed() and DisplayServer.clipboard_has_image():
+			var image:=DisplayServer.clipboard_get_image()
+			if image!=null and not image.is_empty():
+				get_viewport().set_input_as_handled()
+				add_image_attachment(dsh.session.store_image(image,"clipboard"))
+				return
 		if e.keycode in [KEY_ENTER, KEY_KP_ENTER] and not e.shift_pressed:
 			get_viewport().set_input_as_handled()
 			_do_send()

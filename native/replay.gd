@@ -4,6 +4,7 @@ const TAPE=preload("res://flight_tape.gd")
 const HISTORY=preload("res://flight_history.gd")
 const C=preload("res://carbon.gd")
 const SPEED:=[.0625,.125,.25,.5,1.,2.,4.]
+signal ask
 signal closed
 var tape:TAPE
 var scene:Node
@@ -117,7 +118,9 @@ func build()->void:
     C.button(self,"+ 1 帧",x+183.,y+73.,83.,41.,advance.bind(1),"default","",15)
     C.field(self,["1/16 ×","1/8 ×","1/4 ×","1/2 ×","1 ×","2 ×","4 ×"],SPEED.find(speed),
         x+276.,y+73.,121.,41.,func(i):speed=SPEED[i])
-    notices=C.label(self,"",x+419.,y+72.,w-431.,43.,16,C.MUTED)
+    notices=C.label(self,"",x+419.,y+72.,w-566.,43.,16,C.MUTED)
+    var assistant:=C.button(self,"问这一帧",x+w-145.,y+74.,131.,38.,ask.emit,"ghost","connection-signal",15)
+    assistant.tooltip_text="暂停并询问飞行智能体  ·  Ctrl + Shift + A"
     for child in get_children():original[child]=[child.position,child.size]
     _panel(panel_mode)
     if not frame.is_empty():_readout()

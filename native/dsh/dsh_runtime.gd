@@ -67,9 +67,13 @@ func test_connection(candidate_cfg: Dictionary = {}) -> Dictionary:
 	var res: Dictionary = await llm.completed
 	return res
 
-func status_badge() -> String:
+func status_badge(read_only:=false) -> String:
 	var mode_tag := "DSH桥接" if str(config.get("kernel_mode", "builtin")) == "external" else "DSH内核"
 	var model_name := str(config.get("model", "未设模型"))
 	var vis := "视觉" if bool(config.get("supports_vision", false)) else "文本"
 	var tcount := kernel.tool_names().size() if kernel != null else 0
+	if read_only and kernel!=null:
+		tcount=0
+		for key in kernel.tool_names():
+			if kernel.get_tool(key).get("category","") in ["query","multimodal"]:tcount+=1
 	return "%s · %s · %s · %d工具" % [mode_tag, model_name, vis, tcount]

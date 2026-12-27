@@ -849,6 +849,7 @@ func _replay(from_file:=false)->void:
     playback=REPLAY.new()
     C.full(layer,playback)
     playback.closed.connect(_end_replay)
+    playback.ask.connect(_open_agent)
     playback.open(tape,flight,from_file)
 
 func _end_replay()->void:
@@ -1134,7 +1135,11 @@ func _open_agent()->void:
     if dsh==null:return
     if mode==State.LOCAL:
         _toggle_pause()
-    if mode not in [State.MENU,State.PAUSE]:return
+    if mode not in [State.MENU,State.PAUSE,State.REPLAY]:return
+    if mode==State.REPLAY:
+        playback.playing=false
+        playback.drag=false
+        playback._readout()
     _unlock_pointer()
     driver.clear_held()
     _close_llm_modal()
@@ -1147,7 +1152,8 @@ func _open_agent()->void:
     else:
         layer.move_child(agent_panel,layer.get_child_count()-1)
     var day_mode:bool=home._light_scheme() if (mode==State.MENU and is_instance_valid(home)) else false
-    agent_panel.open(dsh,self,"pause" if mode==State.PAUSE else "menu",day_mode)
+    var context:="replay" if mode==State.REPLAY else "pause" if mode==State.PAUSE else "menu"
+    agent_panel.open(dsh,self,context,day_mode)
 
 func close_agent_panel()->void:
     if is_instance_valid(agent_panel):
@@ -1163,7 +1169,7 @@ func _open_agent_settings()->void:
         if home.section==3:home.redraw_page()
         else:home._navigate(3)
         return
-    if mode==State.PAUSE:
+    if mode in [State.PAUSE,State.REPLAY]:
         _open_llm_modal()
 
 func _open_llm_modal()->void:
@@ -1208,7 +1214,7 @@ func _attach_viewport_screenshot()->void:
     if img==null or img.is_empty():
         _notice("无法截取当前画面")
         return
-    var label:="flight_pause" if mode==State.PAUSE else "home_preview"
+    var label:="replay_frame" if mode==State.REPLAY else "flight_pause" if mode==State.PAUSE else "home_preview"
     var att:Dictionary=dsh.session.store_image(img,label)
     if not att.is_empty():
         agent_panel.add_image_attachment(att)
@@ -1221,9 +1227,6 @@ func _input(e:InputEvent)->void:
         return
     if e is InputEventKey and DRIVER.HARDWARE.system_key(e):
         if not e.pressed:driver.hotas.handle(e)
-        return
-    if mode==State.REPLAY:
-        if playback.control(e):get_viewport().set_input_as_handled()
         return
     if e is InputEventKey and e.keycode==KEY_ESCAPE and e.pressed and not e.echo and free_look:
         _unlock_pointer()
@@ -1250,6 +1253,9 @@ func _input(e:InputEvent)->void:
         if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
             close_agent_panel()
             get_viewport().set_input_as_handled()
+        return
+    if mode==State.REPLAY:
+        if playback.control(e):get_viewport().set_input_as_handled()
         return
     if e is InputEventKey and e.pressed and not e.echo:
         if mode==State.MENU and (e.keycode==KEY_F11 or (e.keycode==KEY_ENTER and e.alt_pressed)):

@@ -4,6 +4,7 @@
 # approval gates, OpenAI/Anthropic/Gemini adapters, and external DSH bridge.
 extends Node
 
+const CONTEXT=preload("res://dsh/scene_context.gd")
 const DSH_CFG = preload("res://dsh/dsh_config.gd")
 
 var app: Node
@@ -31,7 +32,7 @@ func run(subject: Node) -> void:
 	for _i in 6:
 		await get_tree().process_frame
 
-	print("DSH-TEST 1/7: Cordis microkernel plugin lifecycle")
+	print("DSH-TEST 1/8: Cordis microkernel plugin lifecycle")
 	var k = app.dsh.kernel
 	var probe_plugin := RefCounted.new()
 	var scope = k.mount("qa.ephemeral", probe_plugin)
@@ -55,7 +56,7 @@ func run(subject: Node) -> void:
 	if not ensure(k.inject("qa_svc") == null and not k.has_tool("qa_ping"), "reversible teardown"): return
 	if not ensure(k.tool_names().size() >= 16, "expected >=16 simulator tools, got %d" % k.tool_names().size()): return
 
-	print("DSH-TEST 2/7: v4 JSONL session, attachment, fork, compact, and vision fallback")
+	print("DSH-TEST 2/8: v4 JSONL session, attachment, fork, compact, and vision fallback")
 	var sess = app.dsh.session
 	var sid: String = sess.create_session("QA 初始会话")
 	var sample_img := Image.create(64, 48, false, Image.FORMAT_RGB8)
@@ -74,7 +75,7 @@ func run(subject: Node) -> void:
 	var comp: Dictionary = app.dsh.loop.compact_current_session()
 	if not ensure(not comp.is_empty(), "session compaction"): return
 
-	print("DSH-TEST 3/7: LLM config isolation, redaction, and connection test")
+	print("DSH-TEST 3/8: LLM config isolation, redaction, and connection test")
 	var test_key := "sk-pac-secret-99887766"
 	var cfg := DSH_CFG.defaults()
 	cfg["provider"] = "custom"
@@ -90,7 +91,7 @@ func run(subject: Node) -> void:
 	var ping: Dictionary = await app.dsh.test_connection(cfg)
 	if not ensure(bool(ping.get("ok", false)), "openai connection test failed: " + str(ping)): return
 
-	print("DSH-TEST 4/7: Home multimodal ReAct loop (settings + flight plan + screenshot-first parallel tools)")
+	print("DSH-TEST 4/8: Home multimodal ReAct loop (settings + flight plan + screenshot-first parallel tools)")
 	sess.create_session("QA 主页多模态回合")
 	var home_res: Dictionary = await app.dsh.loop.run_turn("HOME_FLOW: 请改设置、配歼7G并截屏", [att], "menu")
 	if not ensure(bool(home_res.get("ok", false)), "home turn failed: " + str(home_res)): return
@@ -105,7 +106,7 @@ func run(subject: Node) -> void:
 		if str(ev.get("type", "")) == "assistant/message":
 			if not ensure(str(ev.get("reasoning", "")) != "<null>", "null reasoning leaked as <null>"): return
 
-	print("DSH-TEST 5/7: Flight Pause aircraft commands, controls, approval gate, and fire extinguish")
+	print("DSH-TEST 5/8: Flight Pause aircraft commands, controls, approval gate, and fire extinguish")
 	app.selection.scenario = 0
 	app.selection.aircraft = "MiG-29A"
 	app._start(false)
@@ -141,7 +142,7 @@ func run(subject: Node) -> void:
 	var eject_res: Dictionary = app.dsh.tools._tool_aircraft_command({"commands": [{"key": "eject", "value": 1.0}]})
 	if not ensure(bool(eject_res.get("ok", false)) and int(app.frame.own.escape.phase) >= 1, "3-press eject sequence failed: %s" % str(eject_res)): return
 
-	print("DSH-TEST 6/7: Anthropic Messages & Gemini GenerateContent multimodal/tool adapters")
+	print("DSH-TEST 6/8: Anthropic Messages & Gemini GenerateContent multimodal/tool adapters")
 	var anth_cfg := cfg.duplicate(true)
 	anth_cfg["protocol"] = "anthropic"
 	anth_cfg["base_url"] = "http://127.0.0.1:%d/anthropic/v1" % mock_port
@@ -161,7 +162,7 @@ func run(subject: Node) -> void:
 	if not ensure(bool(gem_res.get("ok", false)) and "Gemini" in str(gem_res.get("text", "")), "gemini flow failed: " + str(gem_res)): return
 
 	if bridge_port > 0:
-		print("DSH-TEST 7/7: External @deepseek-ai/dsh Cordis bridge round-trip")
+		print("DSH-TEST 7/8: External @deepseek-ai/dsh Cordis bridge round-trip")
 		var ext_cfg := cfg.duplicate(true)
 		ext_cfg["kernel_mode"] = "external"
 		ext_cfg["bridge_url"] = "http://127.0.0.1:%d" % bridge_port
@@ -173,5 +174,38 @@ func run(subject: Node) -> void:
 		var ext_res: Dictionary = await app.dsh.loop.run_turn("EXTERNAL_BRIDGE_FLOW: 汇报状态", [att], "pause")
 		if not ensure(bool(ext_res.get("ok", false)) and "DSH" in str(ext_res.get("text", "")), "external bridge turn failed: " + str(ext_res)): return
 
+	print("DSH-TEST 8/8: frozen replay, interpreted marks, local links, formatted answer")
+	app.dsh.update_config(cfg,false)
+	sess.create_session("QA 回放")
+	app._open_agent()
+	if not ensure(not CONTEXT.jump(app,"pac://restart") and not CONTEXT.valid_route("file:///test"),"unsafe link accepted"):return
+	if not ensure(CONTEXT.jump(app,"pac://airframe") and app.hud.pause_sheet.tab==1,"airframe shortcut"):return
+	if not ensure(CONTEXT.jump(app,"pac://replay") and app.mode==app.State.REPLAY,"replay shortcut"):return
+	var viewer=app.playback
+	var live_tick:int=int(app.frame.tick)
+	viewer.seek(maxi(0,viewer.ticks.size()-2))
+	viewer.ask.emit()
+	if not ensure(not viewer.playing and app.agent_panel.visible,"question did not freeze replay"):return
+	var sample:Dictionary=app.dsh.tools._tool_get_flight_telemetry({})
+	var brief:Dictionary=app.dsh.tools._tool_get_damage_report({})
+	if not ensure(sample.tick==viewer.frame.tick and brief.recorded_tick==viewer.frame.tick and brief.source=="replay","sample mixup"):return
+	for ev in brief.recent_events:
+		if not ensure(ev.tick<=viewer.frame.tick,"future event leaked"):return
+	var reject:Dictionary=await app.dsh.loop._execute_tool("update_settings",{"quality":1},"blocked",cfg,app.dsh.tools)
+	if not ensure(not reject.ok,"replay modified settings"):return
+	var response:Dictionary=await app.dsh.loop.run_turn("我在回放里提问时，你能看到哪些记录？",[],"replay")
+	if not ensure(response.ok and response.text.contains("pac://replay/0"),"missing internal link"):return
+	var raw:RichTextLabel=app.agent_panel._make_richtext("**受损** `[url]` [img]user://missing[/img] [回到开头](pac://replay/0)")
+	if not ensure(raw.get_parsed_text().contains("[img]user://missing[/img]") and not raw.get_parsed_text().contains("**"),"raw markup executed"):return
+	raw.free()
+	app.agent_panel._rebuild()
+	for _frame in 10:await RenderingServer.frame_post_draw
+	var dest:=ProjectSettings.globalize_path("res://../build/qa-native")
+	DirAccess.make_dir_recursive_absolute(dest)
+	get_viewport().get_texture().get_image().save_png(dest+"/qa-agent-replay.png")
+	app.agent_panel._open_link("pac://replay/0")
+	if not ensure(viewer.cursor==0 and not app.agent_panel.visible and not viewer.playing,"replay time link failed"):return
+	if not ensure(int(app.frame.tick)==live_tick,"live clock advanced during review"):return
+	app._end_replay()
 	print("DSH-TEST ALL PASSED, errors=", app.error_count)
 	app._quit(0 if app.error_count == 0 else 1)

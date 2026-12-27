@@ -34,6 +34,7 @@ STATE = {
     "saw_user_image": False,
     "saw_screenshot_tool_image": False,
     "saw_live_context": False,
+    "saw_read_only_replay": False,
     "saw_tools_count": 0,
     "saw_denied_fault": False,
     "saw_clean_tool_order": True,
@@ -96,6 +97,21 @@ class MockLlmHandler(BaseHTTPRequestHandler):
                 self._send_json(200, {
                     "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content": "OK"}}],
                     "usage": {"total_tokens": 12},
+                })
+                return
+
+            if "我在回放里提问时" in all_text:
+                names = {t["function"]["name"] for t in tools}
+                STATE["saw_read_only_replay"] = (
+                    "只读回放" in str(sys_text) and "get_damage_report" in names and
+                    not names.intersection({"aircraft_command", "set_flight_controls", "inject_fault", "update_settings"})
+                )
+                self._send_json(200, {
+                    "choices": [{"finish_reason": "stop", "message": {"role": "assistant", "content":
+                        "## 当前帧的记录\n\n| 项目 | 读取范围 |\n| --- | --- |\n"
+                        "| 机体与设备 | 光标所在的物理步 |\n| 事件 | 截止当前帧 |\n\n"
+                        "**回放已暂停**。可用 `← →` 逐帧查看，或[回到开头](pac://replay/0)。"}}],
+                    "usage": {"total_tokens": 85},
                 })
                 return
 
@@ -307,6 +323,7 @@ def main() -> int:
         proc = subprocess.run(cmd, env=env, timeout=90)
         print("[test] mock server stats:", json.dumps(STATE, ensure_ascii=False))
         assert proc.returncode == 0, f"Godot exited with {proc.returncode}"
+        assert STATE["saw_read_only_replay"], "Replay did not receive a read-only tool list"
         assert STATE["saw_live_context"], "Missing live simulator context in system prompt"
         assert STATE["saw_user_image"], "Missing multimodal user image in HTTP payload"
         assert STATE["saw_screenshot_tool_image"], "Missing capture_screenshot multimodal return image"

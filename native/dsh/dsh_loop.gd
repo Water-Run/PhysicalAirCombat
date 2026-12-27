@@ -18,6 +18,7 @@ const BASE_SYSTEM_PROMPT := """你是 PhysicalAirCombat（基于物理的原生�
 5. 默认用简洁、专业、易懂的中文回复（用户使用英文时用英文）。"""
 
 var kernel: Node
+var _read_only:=false
 var running: bool = false
 var _cancelled: bool = false
 var _awaiting_approval: bool = false
@@ -69,6 +70,7 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 		sess.create_session()
 
 	running = true
+	_read_only=context_tag=="replay"
 	_cancelled = false
 	_turn_counter += 1
 	var turn_id := "turn_%d_%d" % [Time.get_ticks_msec(), _turn_counter]
@@ -126,6 +128,9 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 
 		var model_msgs: Array[Dictionary] = sess.build_model_messages(bool(cfg.supports_vision), int(cfg.max_context_images))
 		var tools_schema: Array[Dictionary] = kernel.tool_schemas()
+		if _read_only or hook_ctx.get("read_only",false):
+			_read_only=true
+			tools_schema=tools_schema.filter(func(t):return _read_tool(t.name))
 
 		llm.request_completion(system_prompt, model_msgs, tools_schema, cfg)
 		var resp: Dictionary = await llm.completed
@@ -227,10 +232,15 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 		"turnId": turn_id
 	}
 
+func _read_tool(tool_name:String)->bool:
+	return kernel.get_tool(tool_name).get("category","") in ["query","multimodal"]
+
 func _execute_tool(tool_name: String, tool_args: Dictionary, call_id: String, cfg: Dictionary, sim_tools) -> Dictionary:
 	if not kernel.has_tool(tool_name):
 		return {"ok": false, "output": {"ok": false, "error": "未注册工具: " + tool_name}}
 	var entry: Dictionary = kernel.get_tool(tool_name)
+	if not _read_tool(tool_name) and (_read_only or (sim_tools!=null and sim_tools.has_method("reviewing") and sim_tools.reviewing())):
+		return {"ok":false,"output":{"ok":false,"error":"回放只允许查询"}}
 	var needs_approval := bool(entry.get("requires_approval", false))
 	var reason := "高风险操作需要人工确认"
 	if sim_tools != null and sim_tools.has_method("requires_approval_for"):
@@ -265,6 +275,8 @@ func _execute_tool(tool_name: String, tool_args: Dictionary, call_id: String, cf
 	if bool(hook_in.get("blocked", false)):
 		return {"ok": false, "output": {"ok": false, "error": str(hook_in.get("reason", "被插件钩子拦截"))}}
 
+	if not _read_tool(tool_name) and sim_tools!=null and sim_tools.has_method("reviewing") and sim_tools.reviewing():
+		return {"ok":false,"output":{"ok":false,"error":"场景已切换到回放"}}
 	var call_args: Dictionary = hook_in.get("arguments", tool_args)
 	var raw_res: Variant
 	if bool(entry.get("async", false)):
