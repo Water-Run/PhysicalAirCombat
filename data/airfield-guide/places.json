@@ -1,0 +1,146 @@
+{
+  "YIXU": {
+    "place": "福州 · 仓山",
+    "story": "闽江在福州分汊，绕过南台岛后再汇合。义序曾承担福州的民航运输，1997 年民航业务转到海边的长乐机场。",
+    "reference": "https://news.fznews.com.cn/dsxw/20181206/5c0860a6dec86.shtml",
+    "runways": {
+      "08": {
+        "note": "在航图上找出环绕南台岛的两条水道，再缩小比例尺，向东对照海边的长乐机场。照片展示仓山区全景。",
+        "photo": "YIXU"
+      }
+    }
+  },
+  "ZSAM": {
+    "place": "厦门 · 湖里",
+    "story": "高崎位于厦门岛东北端。三号航站楼的一排白色斜撑在机坪另一侧清晰可见，跑道以北隔海相望的是大陆一侧的城区。",
+    "reference": "https://www.xiamenairport.com.cn/gywm/gywm.aspx",
+    "runways": {
+      "05": {
+        "note": "场景中的跑道从西南伸向东北。平移航图，比较岛北的高崎与东南侧的金门尚义。",
+        "photo": "ZSAM"
+      }
+    }
+  },
+  "ZSFZ": {
+    "place": "福州 · 长乐",
+    "story": "长乐机场位于闽江口以南的沿海平地。往内陆看，田地和聚落沿山脚展开，向东则很快过渡到开阔海面。",
+    "reference": "https://fzxq.fuzhou.gov.cn/xxgk/xqyw/tpxw/202401/t20240125_4767008.htm",
+    "runways": {
+      "03": {
+        "note": "这是场景中偏内陆的一条。切到 04，观察地图中心怎样移向海岸。两条跑道的场景航向很接近。",
+        "photo": "ZSFZ"
+      },
+      "04": {
+        "note": "这条跑道更靠近海。与 03 相比，起点偏东南，场景标高低 3 米。照片记录了早年的航站楼外景。",
+        "photo": "ZSFZ-04"
+      }
+    }
+  },
+  "ZSQZ": {
+    "place": "泉州 · 晋江",
+    "story": "机场坐落在晋江市区，航站楼和周边街道紧挨着城市建成区。向北看是泉州城区，向东可以找到泉州湾。",
+    "reference": "https://www.jinjiang.gov.cn/xxgk/zfxxgkzl/ml/03/202507/t20250714_3189621.htm",
+    "runways": {
+      "03": {
+        "note": "放大航图看跑道轴线，再缩小看晋江下游怎样转向海湾。",
+        "photo": "ZSQZ"
+      }
+    }
+  },
+  "RCBS": {
+    "place": "金门 · 金湖",
+    "story": "尚义机场位于金门岛南侧。低缓的丘陵、海湾和曲折的岸线围着机场。照片拍下了 2009 年的航站楼正面。",
+    "reference": "https://www.kma.gov.tw/Mobile/about/about.aspx",
+    "runways": {
+      "06": {
+        "note": "跑道与岛屿南岸大致同向。缩小航图可以同时看到金门岛和厦门岛。",
+        "photo": "RCBS"
+      }
+    }
+  },
+  "RCQC": {
+    "place": "澎湖 · 湖西",
+    "story": "澎湖机场旧称马公机场，位于湖西乡。机场西边是马公市区，向海上望去，许多小岛之间只有狭窄的水道。",
+    "reference": "https://www.mkport.gov.tw/DefPage/index.aspx?MenuID=7A216129C10C7C62",
+    "runways": {
+      "02": {
+        "note": "场景跑道接近南北向。用航图对比西边内湾和东侧开阔水域，还可以在飞行航图中切换到卫星影像查看岛形。",
+        "photo": "RCQC"
+      }
+    }
+  },
+  "RCMQ": {
+    "place": "台中 · 清泉岗",
+    "story": "2004 年，台中的民航业务从水湳迁到清泉岗。机场在台中市区西北的台地上，沿海平地与东侧山地的高差很明显。",
+    "reference": "https://www.tca.gov.tw/cht/index.php?code=list&ids=241",
+    "runways": {
+      "18": {
+        "note": "这是本组场景中标高最高的起点。放大后可看到跑道几乎沿正南方向延伸。",
+        "photo": "RCMQ"
+      }
+    }
+  },
+  "RCTP": {
+    "place": "桃园 · 大园",
+    "story": "机场位于台湾西北沿海。两条东北至西南走向的平行跑道夹着航站区，空中能看到机坪、滑行道和远处海岸。",
+    "reference": "https://www.taoyuan-airport.com/720view/vr.html",
+    "runways": {
+      "05L": {
+        "note": "场景中的北跑道位于航站区西北侧。切到 05R 后，比较起点位置、场景长度和标高。",
+        "photo": "RCTP"
+      },
+      "05R": {
+        "note": "场景中的南跑道位于航站区东南侧。两条跑道都向东北延伸，南跑道在场景中比北跑道长 151 米。",
+        "photo": "RCTP-05R"
+      }
+    }
+  },
+  "RCSS": {
+    "place": "台北 · 松山",
+    "story": "松山机场嵌在台北盆地的街区之间。机场北面的基隆河蜿蜒穿城，从机坪向北可以看到内湖的楼群和背后的山。",
+    "reference": "https://www.tsa.gov.tw/layout2?culture=1&id=f1517fe9-7150-4aee-991f-e719ad93aea8",
+    "runways": {
+      "10": {
+        "note": "在飞行航图中切换地形和卫星影像，看近东西向的跑道、河湾与周边山地在同一比例尺下的距离。",
+        "photo": "RCSS"
+      }
+    }
+  },
+  "RCKH": {
+    "place": "高雄 · 小港",
+    "story": "高雄国际机场也称小港机场。机场在市区东南一侧，向西是港区和海岸。1997 年国际航站楼启用，原航站楼转供国内航线使用。",
+    "reference": "https://www.kia.gov.tw/filearea/history.html",
+    "runways": {
+      "09": {
+        "note": "场景里的跑道略偏东南。把航图向西移动，可以辨认平行于海岸的港湾和外侧狭长陆地。",
+        "photo": "RCKH"
+      }
+    }
+  },
+  "RCYU": {
+    "place": "花莲 · 新城",
+    "story": "花莲机场坐落在花莲市以北的海岸平地，西侧山地陡然抬升，东侧面向太平洋。照片从机坪向西望，航站楼背后就是山脊。",
+    "reference": "https://www.hulairport.gov.tw/HualienAirport/HualienAirport?program=170",
+    "runways": {
+      "03": {
+        "note": "选择西侧较宽的场景跑道。拉近航图，分辨两条相距很近的平行线。",
+        "photo": "RCYU"
+      },
+      "03R": {
+        "note": "选择东侧的窄跑道。航向与 03 相近，场景宽度仅 23 米，两条记录共用机场全景照片。",
+        "photo": "RCYU"
+      }
+    }
+  },
+  "RCFN": {
+    "place": "台东 · 丰年",
+    "story": "丰年机场位于台东市区西侧，靠近花东纵谷南端。山麓的农田、台东市区与东边海岸构成几层清晰的地貌。",
+    "reference": "https://www.tta.gov.tw/StaticPage/AboutAirport",
+    "runways": {
+      "04": {
+        "note": "在地形图上向东北沿跑道方向查看河口与山地，再缩小到能看见台东沿岸的范围。",
+        "photo": "RCFN"
+      }
+    }
+  }
+}

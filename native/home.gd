@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
 const C=preload("res://carbon.gd")
+const AIRFIELD_GUIDE=preload("res://airfield_guide.gd")
 const MISSION:=["自由飞行","冷舱启动","跑道起飞","进近着陆","编队飞行","空中拦截","对地训练","受损返航","双机对抗"]
 const WEATHER:=["晴空","疏云","阴天","阵雨","强对流","台风"]
 const STORES:=["混合训练挂载","近程训练挂载","对地训练挂载","无外挂"]
@@ -720,7 +721,7 @@ func _guide()->void:
         rows.append(["load/"+str(code),"挂载",LABELS.STORES[code],"导弹 图鉴 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.alias(LABELS.STORES[code],2)])
     for i in fields.size():
         var airport:Dictionary=fields[i]
-        rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 海峡两岸 图鉴"])
+        rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 海峡两岸 图鉴 "+AIRFIELD_GUIDE.keywords(airport)])
     _directory(rows,entry)
 
 func _read_entry()->void:
@@ -765,19 +766,10 @@ func _read_entry()->void:
         manual.changed.connect(func(i):_pick_entry("load/"+str(EXHIBIT.TYPES[i])))
         manual.setup(EXHIBIT.TYPES.find(int(code)),minf(418.,side*.42))
     elif entry.begins_with("map/"):
-        var f:Dictionary=fields[int(code)]
-        _title(f.name+"    "+f.id,47.,94.,side-92.)
-        C.label(page,"RWY %s / %s       %03d°       %d × %d m       标高 %d m"%[f.end,f.opposite,f.heading,f.length,f.width,f.alt],48.,161.,side-94.,43.,19,C.MUTED,2)
-        var chart:=preload("res://navmap.gd").new()
-        chart.embedded=true
-        C.place(page,chart,47.,223.,side-94.,size.y-323.)
-        chart.set_meta("fixed_preview",true)
-        var origin:=preload("res://geo.gd").new()
-        origin.set_origin([f.lat,f.lon,f.alt])
-        chart.open(atlas_image,fields,origin)
-        chart.span=95000.
-        chart.sync({"atlas_only":true,"state":{"time":0.}})
-        C.label(page,"拖动平移     滚轮缩放     双击回中",48.,size.y-80.,side-100.,39.,16,C.MUTED)
+        var guide:=AIRFIELD_GUIDE.new()
+        C.place(page,guide,0.,64.,side,size.y-64.)
+        guide.select.connect(func(i):_pick_entry("map/"+str(i)))
+        guide.setup(fields,int(code),atlas_image)
     else:
         var info:Dictionary=charts[code]
         _blueprint(page,side,size.y-64.)
@@ -1070,23 +1062,27 @@ func redraw_page()->void:
     brand.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     C.place(page,brand,25.,12.,40.,40.)
     var title:="PhysicalAirCombat"
-    var brand_end:=80.+C.font(1).get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
-    C.label(page,title,79.,7.,brand_end-73.,48.,24,C.INK,1)
-    C.divider(page,brand_end+18.,18.,1.,27.,Color("515256"))
-    var dx:=brand_end+40.
-    var right_x:=maxf(dx+5.*117.+8.,size.x-482.)
+    var dx:=78.
+    if size.x>=1380.:
+        var brand_end:=80.+C.font(1).get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
+        C.label(page,title,79.,7.,brand_end-73.,48.,24,C.INK,1)
+        dx=brand_end+40.
+        C.divider(page,brand_end+18.,18.,1.,27.,Color("515256"))
+    var w:=minf(117.,floorf((size.x-dx-15.)/9.))
+    var icons:=w>=108.
+    var right_x:=size.x-4.*w-15.
     for i in [0,6,5,1,2,4,3]:
-        var w:=117.
         if i==4:
-            var ai_btn:=C.button(page,"智能体",right_x,0.,132.,63.,func():open_agent.emit(),"ghost","network--3",18)
+            var ai_btn:=C.button(page,"智能体",right_x,0.,w+15.,63.,func():open_agent.emit(),"ghost","network--3" if icons else "",18)
             ai_btn.name="tab_agent"
             ai_btn.tooltip_text="打开飞行智能体（多模态 / DSH 内核）  Ctrl+Shift+A"
-            dx=right_x+132.
+            dx=right_x+w+15.
+        var symbol:String=["plane","user--multiple","cube","settings","help","map","settings--adjust"][i]
         var b:=C.button(page,TABS[i],dx,0.,w,63.,_navigate.bind(i),"nav" if section==i or (section==7 and i==3) or (section==8 and i==4) or (section==9 and i==5) else "ghost",
-            ["plane","user--multiple","cube","settings","help","map","settings--adjust"][i],18)
+            symbol if icons else "",18)
         b.name="tab_"+str(i)
         dx+=w
-    var close:=C.button(page,"退出",size.x-116.,0.,116.,63.,func():leave.emit(),"ghost","close",18)
+    var close:=C.button(page,"退出",size.x-w,0.,w,63.,func():leave.emit(),"ghost","close" if icons else "",18)
     close.tooltip_text="退出模拟器"
     match section:
         0:_flight()

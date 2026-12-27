@@ -175,15 +175,33 @@ func _paint()->void:
         canvas.draw_line(Vector2(0,y),Vector2(size.x,y),grid_color)
     if layer_index==5:rail_map.draw(canvas,geo,center,unit)
     var seen:={}
-    for site in fields:
+    var chosen:=int(packet.get("selected_runway",-1))
+    for i in fields.size():
+        var site:Dictionary=fields[i]
         var t:=_point([site.lat,site.lon,site.alt])
         var h:=deg_to_rad(site.heading)
         var arm:=Vector2(sin(h),-cos(h))*maxf(6.,site.length*unit)
-        canvas.draw_line(t-arm*.4,t+arm,Color.WHITE,3.,true)
+        if chosen>=0 and site.id==fields[chosen].id:
+            var primary:=chosen==i
+            var ink:=Color("78dfbf") if primary else Color("c6d4de")
+            var thickness:=maxf(5. if primary else 3.,float(site.width)*unit)
+            canvas.draw_line(t,t+arm,C.BLACK,thickness+3.,true)
+            canvas.draw_line(t,t+arm,ink,thickness,true)
+            if primary:
+                canvas.draw_arc(t,9.,0.,TAU,32,ink,2.,true)
+                _label(t+Vector2(15.,19.),str(site.end),ink)
+                _label(t+arm+Vector2(-16.,-12.),str(site.opposite),ink)
+            continue
+        canvas.draw_line(t,t+arm,Color.WHITE,3.,true)
         if not seen.has(site.id):
             canvas.draw_arc(t,10.,0.,TAU,28,Color("d3e6ed"),1.4,true)
             _label(t+Vector2(14,-2),site.id,Color("d5efff"))
         seen[site.id]=true
+    if chosen>=0:
+        var step:=maxf(.5,pow(2.,ceil(log(86./(1000.*unit))/log(2.))))
+        var start:=Vector2(18.,size.y-23.)
+        canvas.draw_line(start,start+Vector2(step*1000.*unit,0.),Color.WHITE,2.)
+        _label(start+Vector2(0.,-7.),str(step)+" km",Color.WHITE)
     if packet.get("atlas_only",false):return
     var dest:=_point(s.waypoint)
     canvas.draw_dashed_line(center,dest,C.WARN,2.,8.)

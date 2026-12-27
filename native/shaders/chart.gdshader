@@ -10,6 +10,8 @@ uniform sampler2D aerial:filter_linear_mipmap,repeat_disable;
 uniform sampler2D detail:filter_linear_mipmap,repeat_disable;
 uniform vec2 sector=vec2(119.,25.);
 uniform bool has_image=false;
+uniform sampler2D inset_map:filter_linear_mipmap,repeat_disable;
+uniform vec4 inset_bounds=vec4(0.);
 void fragment(){
     vec2 uv=center+(UV-.5)*extent;
     float h=texture(atlas,uv).r;
@@ -24,7 +26,16 @@ void fragment(){
     land+=vec3(.067,.078,.066)*contour*smoothstep(90.,470.,h);
     vec3 water=vec3(.017,.053,.098);
     vec3 result=mix(water,land,smoothstep(-4.,.04,h));
-    if(mode==1 && has_image) {
+    if(mode==1 && inset_bounds.z>0.){
+        vec2 ll=uv*vec2(10.,8.)+vec2(115.,21.);
+        vec2 local=(ll-inset_bounds.xy)/inset_bounds.zw;
+        float border=max(abs(local.x-.5),abs(local.y-.5));
+        vec3 base=texture(inset_map,local).rgb;
+        // No-data pixels at the coast are black in the reflectance atlas.
+        float valid=smoothstep(.035,.19,max(base.r,max(base.g,base.b)));
+        float land_cover=smoothstep(-1.,.1,h);
+        result=mix(result,base*.83,valid*land_cover*(1.-smoothstep(.43,.5,border)));
+    }else if(mode==1 && has_image) {
         vec2 ll=uv*vec2(10.,8.)+vec2(115.,21.);
         vec2 local=(ll-sector)/3.;
         local.y=1.-local.y;

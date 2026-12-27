@@ -297,6 +297,7 @@ func _boot()->void:
     C.full(layer,home)
     home.hide()
     preload("res://performance.gd").install(data_root)
+    preload("res://airfield_guide.gd").install(data_root)
     home.charts=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/fleet.json"))
     if is_instance_valid(cover):cover.tips(home.charts,fields)
     var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")

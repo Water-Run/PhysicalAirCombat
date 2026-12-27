@@ -121,11 +121,11 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "search_manual",
 		"category": "query",
-		"description": "检索模拟器内置快捷键、操作指南与武器挂载图鉴参数。",
+		"description": "检索模拟器内置快捷键、操作指南、机场、场景跑道与挂载图鉴参数。",
 		"parameters": {
 			"type": "object",
 			"properties": {
-				"query": {"type": "string", "description": "搜索关键词，如 起落架、雷达、灭火、AIM-9M、PL-8、弹射、平飞"}
+				"query": {"type": "string", "description": "搜索关键词，如 起落架、雷达、桃园、05R、AIM-9M、PL-8、弹射、平飞"}
 			},
 			"required": ["query"]
 		},
@@ -693,11 +693,21 @@ func _tool_search_manual(args: Dictionary) -> Dictionary:
 		var joined := (name_ + " " + " ".join(PackedStringArray(note.map(func(x): return str(x))))).to_lower()
 		if q.is_empty() or joined.contains(q):
 			stores.append({"code": int(code), "name": name_, "notes": note})
+	var airfields: Array = []
+	if is_instance_valid(app):
+		for f in app.fields:
+			if not q.is_empty() and not HOME.AIRFIELD_GUIDE.keywords(f).to_lower().contains(q):
+				continue
+			var a := HOME.AIRFIELD_GUIDE.article(f)
+			airfields.append({"name": f.name, "id": f.id, "runway": f.end, "opposite": f.opposite,
+				"sim_length_m": f.length, "sim_width_m": f.width, "sim_alt_m": f.alt,
+				"location": a.place, "intro": a.story, "scene": a.note})
 	return {
 		"ok": true,
 		"query": q,
 		"shortcuts": shortcuts.slice(0, 20),
-		"weapons": stores.slice(0, 10)
+		"weapons": stores.slice(0, 10),
+		"airfields": airfields.slice(0, 6)
 	}
 
 func _tool_capture_screenshot(args: Dictionary) -> Dictionary:

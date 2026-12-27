@@ -19,6 +19,8 @@ TRIAL = re.compile(r"^TRIAL (\w+) at ([\d.]+) part ([-\d.]+)", re.MULTILINE)
 
 def routes():
     yield "workflow", []
+    yield "airfields", ["--airfields-qa"]
+    yield "airfields-compact", ["--airfields-qa","--mobile"]
     for preset in range(7):
         yield f"trial-{preset}", [f"--trial-qa={preset}", "--step-qa"]
     yield "dry", ["--trial-qa=1", "--step-qa", "--dry-trial"]
@@ -32,6 +34,12 @@ def validate(name, log):
     error = ERROR.search(log)
     if error:
         raise RuntimeError(log[error.start():error.start()+450])
+    if name.startswith("airfields"):
+        done = re.search(r"^AIRFIELD COMPLETE (\d+) errors 0$", log, re.MULTILINE)
+        expected = len(json.loads((ROOT/"data/airfields.json").read_text(encoding="utf8")))
+        if not done or int(done[1]) != expected:
+            raise RuntimeError("airport handbook coverage incomplete")
+        return {"runways": expected}
     if name == "workflow":
         if "QA route complete, errors 0" not in log or "QA meter" not in log:
             raise RuntimeError("menu / flight / replay route incomplete")

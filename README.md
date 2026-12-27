@@ -96,6 +96,10 @@ PhysicalAirCombat 使用 Godot 和 C++。FlightGear 源码中的 JSBSim 推进�
 
 飞行计划提供自由飞行、冷舱、起飞、进近、编队、拦截、对地训练、受损返航和双机对抗。默认可从 [Open-Meteo](https://open-meteo.com/) 读取出发地天气，也能使用手动环境。当前云图和能见度仍有简化，强对流及其对各设备的影响尚未完整实现。
 
+## 机场手册
+
+手册中可按机场、地名、代号或跑道号查找。实拍图片有完整的[作者与许可记录](data/airfield-guide/NOTICE.md)。场景跑道的尺寸、位置和走向以模拟器数据为准。切换同场跑道、放大图片或对照地形时不会更改飞行计划。参阅[机场与照片](docs/airfields.md)。
+
 ## 控制、手册和飞行智能体
 
 | 按键分组与搜索 | 机体图鉴与检查视图 |
@@ -159,6 +163,6 @@ godot --path native
 
 ## 许可和数据
 
-项目软件采用 [GPL v3 或更高版本](LICENSE)。第三方代码及资产保留各自许可，见 [third_party](third_party/README.md)。地图含 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)的数据，福建沿海衍生城市数据库遵循 [ODbL](data/city/NOTICE.txt)。卫星产品为 [ESA WorldCover 和修改后的 Copernicus Sentinel 数据](data/surface/NOTICE.txt)。高程来源见[地形署名](data/terrain/NOTICE.txt)。月球反照率与法线贴图源自公有领域 [NASA SVS #4720 CGI Moon Kit（LROC WAC / LOLA）](data/atmosphere/NOTICE.txt)。
+项目软件采用 [GPL v3 或更高版本](LICENSE)。第三方代码及资产保留各自许可，见 [third_party](third_party/README.md)。地图含 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)的数据，福建沿海衍生城市数据库遵循 [ODbL](data/city/NOTICE.txt)。卫星产品为 [ESA WorldCover 和修改后的 Copernicus Sentinel 数据](data/surface/NOTICE.txt)。高程来源见[地形署名](data/terrain/NOTICE.txt)。机场照片各自保留 [CC BY、CC BY-SA 或 CC0 标记](data/airfield-guide/NOTICE.md)。月球反照率与法线贴图源自公有领域 [NASA SVS #4720 CGI Moon Kit（LROC WAC / LOLA）](data/atmosphere/NOTICE.txt)。
 
 本项目为实验性飞行模拟软件。材料、故障、传感器和性能数据均包含拟合或简化，不用于真实飞行训练、导航或事故鉴定。

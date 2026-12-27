@@ -27,6 +27,9 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
+    if app.arguments.has("--airfields-qa"):
+        await _airfields()
+        return
     for flag in app.arguments:
         if flag.begins_with("--weather-qa="):
             var p:=str(flag).get_slice("=",1).split(",")
@@ -612,4 +615,47 @@ func _storm(preset:int,seed_id:int)->void:
     if not ensure(absf(viewer.frame.state.atmosphere.top-air.local_top)<6.,"weather rewind drift"):return
     print("WEATHER COMPLETE ",preset," seed ",seed_id)
     app._end_replay()
+    app._quit(0 if app.error_count==0 else 1)
+
+func _airfields()->void:
+    var plan:Dictionary=app.selection.duplicate(true)
+    if mobile:
+        app.preferences.palette=1
+        get_window().content_scale_size=Vector2i(1300,740)
+    await get_tree().process_frame
+    app.home._navigate(4)
+    var tab_right:=0.
+    for child in app.home.page.get_children():
+        if child is Button and child.position.y==0. and child.size.y==63.:
+            if not ensure(child.position.x>=tab_right-.1,"overlapping top navigation"):return
+            tab_right=child.position.x+child.size.x
+    for i in app.fields.size():
+        var f:Dictionary=app.fields[i]
+        app.home._pick_entry("map/"+str(i))
+        await get_tree().process_frame
+        var pane=app.home.reader.get_node("AirfieldGuide")
+        var tag:="field-"+str(f.id)+"-"+str(f.end)
+        if not ensure(pane.picture.texture!=null and pane.chart.packet.selected_runway==i,"missing airport "+tag):return
+        await grab(tag,3)
+        for label in pane.readout.get_children():
+            if label.has_meta("body_copy"):
+                print("BODY ",tag," ",label.get_line_count()," / ",label.get_visible_line_count()," h ",label.size.y)
+                if not ensure(label.get_line_count()<=label.get_visible_line_count(),tag+" clipped paragraph"):return
+        if i in [0,9]:
+            pane.readout.get_node("ViewPhoto").pressed.emit()
+            await grab(tag+"-photo",3)
+            pane._display(0)
+            pane.readout.get_node("ViewChart").pressed.emit()
+            await grab(tag+"-map",3)
+            pane.layer_buttons[1].pressed.emit()
+            if not ensure(pane.chart.layer_index==0,"terrain toggle"):return
+            pane._display(0)
+            pane.layer_buttons[0].pressed.emit()
+            if not ensure(pane.chart.layer_index==1,"aerial toggle"):return
+        if str(f.end)=="05R":
+            pane.readout.get_node("Runway05L").pressed.emit()
+            await get_tree().process_frame
+            if not ensure(app.home.entry=="map/8","neighbouring runway not selected"):return
+    if not ensure(app.selection==plan,"viewing an airport changed the flight plan"):return
+    print("AIRFIELD COMPLETE ",app.fields.size()," errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)
