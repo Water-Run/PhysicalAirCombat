@@ -9,6 +9,7 @@ import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "
 import {batch,box,bulb,clamp,color,disc,foil,group,hoop,lerp,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,line,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
+import {equipment} from "./aircraft";
 import {glaze,type Window} from "./glazing";
 import {smoothLoft} from "./sections";
 import type {Animate,JetPose} from "./mechanics";
@@ -145,6 +146,7 @@ export class Boeing {
     this.animate.push(airlinerGear(this.parts[13],this.paint,0,[0,0,nose],h));
     this.animate.push(airlinerGear(this.parts[14],this.paint,1,[-track,0,main],h));
     this.animate.push(airlinerGear(this.parts[15],this.paint,2,[track,0,main],h));
+    equipment(this.parts,this.paint,"B737-800");
     batch(this.root);
     this.pose({gear:1,wheel:[0,0,0],compression:[.1,.1,.1],steer:0,roll:0,pitch:0,yaw:0,
       flap:0,speedBrake:0,power:[0,0],nozzle:[1,1],burner:[0,0],stores:[0,0],canopy:0,lamps:false,time:0,

@@ -3,9 +3,50 @@
 #include <algorithm>
 #include <cmath>
 #include <random>
+#include <numbers>
 
 namespace aircombat {
 namespace {
+// Integral of a circular tear clipped by a rectangular wall. This is a
+// shared portion of the removed sheet, not an additional work or mass sink.
+double quadrant(double x,double y,double radius){
+    const double a=std::min(radius,std::abs(x));
+    const double b=std::min(radius,std::abs(y));
+    const double r2=radius*radius;
+    const double flat=std::min(a,std::sqrt(std::max(0.,r2-b*b)));
+    const auto area=[&](double p){
+        return .5*(p*std::sqrt(std::max(0.,r2-p*p))+r2*std::asin(p/radius));
+    };
+    return std::copysign(flat*b+area(a)-area(flat),x*y);
+}
+
+TankAperture wet_wall(const Installation& fit,int tank,const Structure::Opening& cut){
+    const auto d=cut.center-fit.center;
+    const auto half=fit.half;
+    const double h[]{half.x,half.y,half.z};
+    const double p[]{d.x,d.y,d.z};
+    TankAperture result{tank,{},0.};
+    // Project the local spherical opening onto each face. The same torn
+    // material cannot be charged twice where faces meet at a corner.
+    for(int i=0;i<3;++i){
+        const double gap=std::abs(p[i])-h[i];
+        if(std::abs(gap)>=cut.radius)continue;
+        const double r=std::sqrt(cut.radius*cut.radius-gap*gap);
+        const int j=(i+1)%3,k=(i+2)%3;
+        if(std::abs(p[j])>=h[j]+r || std::abs(p[k])>=h[k]+r)continue;
+        const double x0=-h[j]-p[j],x1=h[j]-p[j],y0=-h[k]-p[k],y1=h[k]-p[k];
+        const double area=quadrant(x1,y1,r)-quadrant(x1,y0,r)-quadrant(x0,y1,r)+quadrant(x0,y0,r);
+        if(area<=result.area_m2 || area<1.e-10)continue;
+        // The pressure head is sampled at the centre of the clipped bounds.
+        double point[3]{};
+        point[i]=std::copysign(h[i],p[i]);
+        for(int axis:{j,k})point[axis]=.5*(std::max(-h[axis],p[axis]-r)+std::min(h[axis],p[axis]+r));
+        result.offset={point[0],point[1],point[2]};
+        result.area_m2=std::min(area,std::numbers::pi*r*r);
+    }
+    return result;
+}
+
 constexpr Installation catalog[]={
 #include "aircraft/installations.inc"
 };
@@ -81,7 +122,14 @@ void Structure::route_equipment(){
         else if(name.starts_with("tank")){
             const int tank=name.back()-'1';
             effects_.fuel_path[tank]=h;
-            effects_.leak_kg_s[tank]+=4.15*(1.-h)*(1.-h);
+            // Feed hardware and an open wall fail independently. The
+            // lumped structural leak is only for airframes without a fit.
+            effects_.leak_kg_s[tank]=0.;
+            if(terminal_ || parts_[fit.carrier].detached)continue;
+            for(const auto& cut:openings_[fit.carrier]){
+                auto port=wet_wall(fit,tank,cut);
+                if(port.area_m2>0.)effects_.apertures.push_back(port);
+            }
         }
     }
 }

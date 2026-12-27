@@ -373,8 +373,9 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
             if e.value<.68:return
             intensity=clampf(e.value/12.,.14,.48)
         "spill":
-            intensity=clampf(sqrt(maxf(10.,absf(e.value))/160.),.65,2.2)
-            hot=1.65
+            # Mist is emitted from the measured leak. A hot flash needs
+            # a separate ignition event, including during playback.
+            return
         "scrape","separation":intensity=.235;hot=.126
         "gun":intensity=.043;hot=1.72
         "release":intensity=.128;hot=1.28

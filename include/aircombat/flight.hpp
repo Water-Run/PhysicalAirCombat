@@ -200,7 +200,11 @@ struct AircraftSlot {
     double sweep=0;
     double contact_energy=0.;
     std::array<double,part_count> contact_work{};
-    std::array<bool,3> tank_torn{};
+    // Outflow leaves the rigid bodies as a continuum. Do not also
+    // count the same kilograms in the mass of a loose tank.
+    double fuel_released_kg=0.;
+    std::array<bool,3> venting{};
+    std::array<unsigned,3> pool_serial{};
     double impact_kj_kg=0.;
     double crush_joules=0.,worst_patch=0.;
     Vec impact_site{},impact_normal{},entry_velocity{};

@@ -1011,6 +1011,15 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
     // sustain a flame. The coefficients below are simulation estimates.
     const double air=std::exp(-std::max(0.,f.altitude_m)/8500.);
     const double sweep=std::min(3.,std::max(f.tas_mps,std::hypot(f.north_mps,f.east_mps))*.006);
+    // Wet-wall loss has already been debited this step. Spray appears
+    // only at a wetted aperture, and ignition still needs local heat.
+    for(int i=0;i<3;++i){
+        const auto& tank=sys.tanks[i];
+        if(tank.outflow_kg_s>0.){
+            const int id=i==2?Keel:RootL+i;
+            breach_fuel(id,material_point(id,tank.exit_point),tank.outflow_kg_s*fixed_dt,0.);
+        }
+    }
     double spill=0.;
     for(int i=0;i<spec_.engine_count;++i){
         const int id=engine_part(i);

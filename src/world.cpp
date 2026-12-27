@@ -314,7 +314,17 @@ void World::separate(AircraftSlot& a,double fraction) {
         Debris piece{a.id,event.part,frame.world(event.offset).added_to(a.geo()),
                      motion.point_velocity(event.offset)+kick,motion.attitude(),event.spin+motion.omega};
         piece.half=part.half;piece.mass=mass;piece.serial=++serial;piece.source_center=part.center;
-        piece.fuel=fuel;
+        // The detachable tank and the inboard line share a single fuel
+        // inventory. Only the charged, open side of a severed coupling
+        // drains here. The remaining liquid travels with the loose tank.
+        double spray=0.;
+        if(tank>=0){
+            const auto& line=a.systems.state().tanks[tank];
+            if(line.open)spray=std::min(fuel,line.collector*saturate(line.pressure));
+        }
+        a.fuel_released_kg+=spray;
+        piece.fuel=fuel-spray;
+        piece.mass-=spray;
         piece.material=a.structure.volume(event.part);
         piece.work_capacity=section_material(a.spec,event.part).specific_work()*event.mass*
             std::max(.024,.183*(1.-part.fatigue)*(1.-.74*part.fire));
@@ -325,45 +335,10 @@ void World::separate(AircraftSlot& a,double fraction) {
             f.tanks_kg[tank]=0;
             f.fuel_kg=std::max(0.,f.fuel_kg-fuel);
             a.systems.clamp_tank(tank,0.);
-            if(fuel>1.){
-                a.tank_torn[tank]=true;
-                const int motor_idx=a.spec.engine_count>1?tank:0;
-                const int motor_part=engine_part(motor_idx);
-                const auto& eng=f.engines[motor_idx];
-                const double egt_heat=eng.running?saturate((eng.egt_c-110.)/420.):0.;
-                const double shear_heat=saturate(f.tas_mps/180.)*.48;
-                const double spark_heat=std::max({part.heat,part.fire,egt_heat,shear_heat});
-                const double mist_add=saturate(fuel/350.);
-                const Vec seam=a.structure.part(event.part).center;
-                if(!a.structure.part(Keel).detached)
-                    a.structure.breach_fuel(Keel,seam,mist_add,spark_heat);
-                if(!a.structure.part(motor_part).detached)
-                    a.structure.breach_fuel(motor_part,seam,mist_add*.85,spark_heat);
-                // Emit a physical fuel-vapor ignition flash only when thermal
-                // energy actually crosses the kerosene ignition threshold.
-                if(spark_heat>.30 && !a.water_contact){
-                    FragmentSet spill;
-                    spill.origin=frame.world(seam).added_to(a.geo());
-                    spill.owner=a.id;spill.serial=++serial;
-                    spill.work=std::max(180000.,fuel*1500.*spark_heat);
-                    spill.fuel=std::min(fuel,180.);spill.wet=false;
-                    wreckage.push_back(std::move(spill));
-                }
-                record("spill",a,-1,event.part,fuel,Weapon::none,frame.world(seam).added_to(a.geo()),fraction);
-            }
-        }
-        // Shearing an outer wing panel off a wet inner wing box tears the rib
-        // seal and sprays fuel mist across the surviving root stub.
-        if(event.part==WingL || event.part==WingR){
-            const int side=event.part-WingL;
-            const int root_id=RootL+side;
-            const double root_fuel=f.tanks_kg[side];
-            if(root_fuel>5. && !a.structure.part(root_id).detached){
-                const int motor_idx=a.spec.engine_count>1?side:0;
-                const double egt_heat=f.engines[motor_idx].running?saturate((f.engines[motor_idx].egt_c-140.)/440.):0.;
-                const double spark_heat=std::max({a.structure.part(root_id).heat,egt_heat,saturate(f.tas_mps/210.)*.40});
-                a.structure.breach_fuel(root_id,event.offset,saturate(root_fuel/600.),spark_heat);
-                a.tank_torn[side]=true;
+            if(spray>0.){
+                const auto seam=part.center;
+                a.structure.breach_fuel(Keel,seam,spray,part.heat);
+                record("spill",a,-1,event.part,spray,Weapon::none,frame.world(seam).added_to(a.geo()),fraction);
             }
         }
         f.mass_kg=std::max(1.,f.mass_kg-mass);
@@ -930,61 +905,43 @@ void World::step(){
         }
     }
     for(auto& a:slots)if(a->escape.phase!=EscapePhase::seated || a->escape.presses)advance_escape(*a);
-    // A split tank on a grounded but recognisable body makes a local
-    // burning spill, not another whole airframe breakup. Remove only the
-    // spilled mass, once, and exclude water, empty tanks and missing parts.
+    // The tank network and either JSBSim or the residual integrator
+    // have already accounted for this mass. Observe the outflow here.
     for(auto& owned:slots){
         auto& a=*owned;
-        auto& f=a.flight;
-        if(a.end!=End::wreck || a.water_contact || f.agl_m>a.spec.gear_height_m*2.2)continue;
-        for(int tank=0;tank<3;++tank){
-            const int id=tank<2?RootL+tank:Keel;
+        if(a.end==End::shattered)continue;
+        for(int i=0;i<3;++i){
+            const auto& tank=a.systems.state().tanks[i];
+            const double mass=tank.outflow_kg_s*fixed_dt;
+            const bool onset=!a.venting[i] && mass>0.;
+            a.venting[i]=mass>0.;
+            if(mass<=0.)continue;
+            const int id=i==2?Keel:RootL+i;
             const auto& section=a.structure.part(id);
-            if(section.detached || a.tank_torn[tank] || f.tanks_kg[tank]<.1)continue;
-            const double work=a.contact_work[id]+(tank==2?.41*(a.contact_work[Tail]+a.contact_work[MotorL]+a.contact_work[MotorR]):0.);
-            const double remaining=std::max(1.,a.structure.residual_work(id));
-            const double ratio=work/remaining;
-            const double fraction=saturate((ratio-.115)*.78+section.fire*.38);
-            if(fraction<=0 || work<1.)continue;
-            const double spilled=std::min(f.fuel_kg,f.tanks_kg[tank]*fraction);
-            if(spilled<=.01)continue;
-            a.tank_torn[tank]=true;
-            f.mass_kg=std::max(1.,f.mass_kg-spilled);
-            f.fuel_kg-=spilled; f.tanks_kg[tank]-=spilled;
-            a.systems.clamp_tank(tank,f.tanks_kg[tank]);
-            FragmentSet spill;
-            spill.origin=a.frame().world(section.center).added_to(a.geo());
-            spill.origin.alt=ground.surface(spill.origin.lat,spill.origin.lon)+.19;
-            spill.owner=a.id;spill.serial=++serial;
-            spill.work=work;spill.fuel=spilled;
-            spill.marks.push_back({{},work,spilled*.082,0.});
-            record("spill",a,-1,id,spilled,Weapon::none,spill.origin,1.);
-            wreckage.push_back(std::move(spill));
-        }
-    }
-    // Surviving pressurized tanks bleed vapor mist across a torn wing-root
-    // manifold in flight so fuel-fed fires sustain physically until exhausted
-    // or blown out by airflow.
-    for(auto& owned:slots){
-        auto& a=*owned;
-        auto& f=a.flight;
-        if(a.end==End::shattered || a.water_contact || f.fuel_kg<=.5)continue;
-        for(int tank=0;tank<2;++tank){
-            if(!a.tank_torn[tank])continue;
-            const int root=RootL+tank;
-            const int stub=a.structure.part(root).detached?Keel:root;
-            const int motor_idx=a.spec.engine_count>1?tank:0;
-            const double egt_heat=f.engines[motor_idx].running?saturate((f.engines[motor_idx].egt_c-120.)/450.):0.;
-            const double bleed=std::min(f.fuel_kg,1.4*fixed_dt);
-            if(bleed>0. && !a.structure.part(stub).detached){
-                const int src=f.tanks_kg[tank]>0.?tank:2;
-                const double take=std::min(f.tanks_kg[src],bleed);
-                if(take>0.){
-                    f.tanks_kg[src]-=take;
-                    f.fuel_kg=std::max(0.,f.fuel_kg-take);
-                    a.structure.breach_fuel(stub,a.structure.part(stub).center,take*3.2,std::max(a.structure.part(stub).heat,egt_heat),true);
-                }
+            if(section.detached)continue;
+            auto site=a.frame().world(a.structure.material_point(id,tank.exit_point)).added_to(a.geo());
+            if(onset)record("spill",a,-1,id,mass,Weapon::none,site,1.);
+            if(a.water_contact || a.end!=End::wreck || section.fire<=.0)continue;
+            const auto floor=Floor::sample(ground,site);
+            if(floor.water || site.alt-floor.elevation>2.*section.half.length())continue;
+            site.alt=floor.elevation+.19;
+            // Accumulate at the actual wet site, leaving a new trace when
+            // the source moves out of the burning patch.
+            auto it=std::find_if(wreckage.rbegin(),wreckage.rend(),[&](const auto& pool){
+                return pool.serial==a.pool_serial[i] && !pool.marks.empty() &&
+                    Vec::between(site,pool.origin).length()<=pool.marks.front().radius();
+            });
+            if(it==wreckage.rend()){
+                auto& pool=wreckage.emplace_back();
+                pool.owner=a.id;pool.origin=site;
+                a.pool_serial[i]=pool.serial=++serial;
+                pool.marks.emplace_back();
+                it=wreckage.rbegin();
             }
+            auto& mark=it->marks.front();
+            it->fuel+=mass;
+            mark.last=it->age;
+            mark.hot_mass+=mass*section.fire;
         }
     }
     if(!charge_.empty())weather_step();

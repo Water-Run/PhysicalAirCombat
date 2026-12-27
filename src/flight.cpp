@@ -329,6 +329,7 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     const bool afloat=before.agl_m<spec.length_m+7. &&
         (elevation<=0. || atlas.river(before.latitude_deg,before.longitude_deg));
     flight=dynamics.step(a,afloat?elevation-std::max(80.,spec.length_m*2.):elevation);
+    for(int i=0;i<3;++i)fuel_released_kg+=std::min(before.tanks_kg[i],a.leak_kg_s[i]*fixed_dt);
     flight.leg_fraction=leg_travel;
     if(afloat){
         flight.agl_m=flight.altitude_m-elevation;
@@ -473,6 +474,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     // The free body is outside JSBSim. Debit leaks here exactly once.
     for(int i=0;i<3;++i){
         const double lost=std::min(f.tanks_kg[i],controls.leak_kg_s[i]*fixed_dt);
+        fuel_released_kg+=lost;
         f.tanks_kg[i]-=lost;f.mass_kg-=lost;f.fuel_kg-=lost;
     }
     f.fuel_kg=std::max(0.,f.fuel_kg);

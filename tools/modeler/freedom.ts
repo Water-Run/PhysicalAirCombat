@@ -7,6 +7,7 @@ import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "
 import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,mesh,quad,rod,
   sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
+import {equipment} from "./aircraft";
 import {smoothLoft} from "./sections";
 import {ejectionSeat,jetPipe,landingGear,stores,type Animate,type JetPose} from "./mechanics";
 import fleet from "../../data/fleet.json";
@@ -74,6 +75,7 @@ export class Freedom {
       this.surfaces(side,i);
       this.animate.push(landingGear(this.parts[14+i],this.paint,false,1+i,[side*track,0,main],height,f5aSkinY));
     }
+    equipment(this.parts,this.paint,"F-5A");
     batch(this.root);
   }
   pose(s:JetPose){for(const f of this.animate)f(s);}

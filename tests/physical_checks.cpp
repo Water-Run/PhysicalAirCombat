@@ -63,6 +63,94 @@ void tanks() {
     for(int i=0;i<600;i++)s.update(f,cmd,leak);
     check(!s.state().powered && !s.state().generator && s.state().bus_volts==0.,"unpowered circuit");
 }
+void wet_walls(){
+    set_physics_hz(360);
+    const auto start=mig();
+    const auto cmd=Systems::initial(start);
+    auto f=steady();
+    const auto& spec=airframe(start.aircraft);
+    const auto* fit=installation(start.aircraft,"tank1");
+    check(fit!=nullptr,"missing wet-wall envelope");
+    const double base=f.tanks_kg[0]=spec.fuel_capacity_kg*.225*.5;
+    f.fuel_kg=f.tanks_kg[1]+f.tanks_kg[2]+base;
+    const auto measure=[&](double y,double kg,double area,double load=1.){
+        Systems sys(start);
+        DamageEffects damage;
+        damage.apertures.push_back({0,{0.,y,0.},area});
+        auto state=f;
+        state.tanks_kg[0]=kg;
+        state.nz=load;
+        for(int i=0;i<720;++i)sys.update(state,cmd,damage);
+        const auto& s=sys.state();
+        check(s.controls.leak_kg_s[1]==0. && s.controls.leak_kg_s[2]==0.,"leak jumped tanks");
+        return s.tanks[0].outflow_kg_s;
+    };
+    const auto h=fit->half.y;
+    const double flow=measure(-h,base,.001);
+    check(flow>0. && measure(h,base,.001)==0. && measure(-h,0.,.001)==0.,
+          "dry outlet or empty tank flowed");
+    check(std::abs(measure(-h,base,.002)/flow-2.)<1.e-7,"discharge vs area");
+    check(std::abs(measure(-h,base*.5,.001)/flow-std::sqrt(.5))<.0001,"discharge vs head");
+    check(measure(-h,base,.001,-1.)==0. && measure(h,base,.001,-1.)>0.,"apparent load did not uncover outlet");
+    check(measure(-h,.01,100.)*fixed_dt<=.01000001,"released more than available");
+    // These are game material coupons. Hold work, radius and stock fixed,
+    // changing only the sheet position relative to the equipment envelope.
+    for(auto id:{"MiG-29A","J-7G","F-20","F-15C","F-5A","J-12","B737-800"}){
+        const auto& type=airframe(id);
+        const auto* wall=installation(id,"tank1");
+        check(wall!=nullptr,"unmapped tank in active roster");
+        Structure target(type),adjacent(type);
+        const Vec site=wall->center-Vec{0.,wall->half.y,0.};
+        const auto offset=Vec{0.,0.,wall->half.z+.12};
+        target.crush(RootL,site,{0.,5.,0.},.044,800.);
+        adjacent.crush(RootL,site+offset,{0.,5.,0.},.044,800.);
+        SystemsState state{};
+        target.update(f,state,{});adjacent.update(f,state,{});
+        check(!target.effects().apertures.empty() && adjacent.effects().apertures.empty(),"nonlocal tank rupture");
+        const auto hole=target.effects().apertures.front();
+        check(hole.tank==0 && hole.area_m2>0. && hole.area_m2<=target.part(RootL).opened_m2+1.e-8,
+              "allocated more wall than was removed");
+        check(!target.part(RootL).detached && !adjacent.part(RootL).detached,"coupon removed an assembly");
+        check(target.part(RootL).fire==0. && adjacent.part(RootL).fire==0.,"unheated spill ignited");
+        std::cout<<"wet wall "<<id<<" "<<hole.area_m2<<" m2 vs 0\n";
+    }
+    // The real FDM and the free wreck use separate integrators. Check
+    // actual fuel rather than attributing propulsion draw to an opening.
+    for(int hz:{120,360}){
+        set_physics_hz(hz);
+        for(bool wreck:{false,true}){
+            Terrain terrain("data/terrain/strait.acd");
+            Mission mission;
+            mission.aircraft="MiG-29A";mission.fuel=.5;mission.physics_hz=hz;
+            mission.weather=Weather::clear;mission.loadout=3;
+            World w("data/fdm",terrain,mission);
+            auto& a=w.at(0);
+            const auto hit=fit->center-Vec{0.,h,0.};
+            a.structure.crush(RootL,hit,{0.,5.,0.},.044,850.);
+            if(wreck)a.enter_wreck(End::wreck);
+            double debit=0.;
+            const double initial=a.flight.fuel_kg;
+            for(int j=0;j<hz/4;++j){
+                w.step();
+                const auto& sys=a.systems.state();
+                const auto& tanks=a.flight.tanks_kg;
+                const double total=tanks[0]+tanks[1]+tanks[2];
+                check(std::abs(a.flight.fuel_kg-total)<1.e-5,"fuel sum does not match reservoirs");
+                debit+=sys.tanks[0].outflow_kg_s*fixed_dt;
+                check(!a.structure.part(RootL).detached && !a.structure.part(RootR).detached,
+                      "tank wall damage detached wing");
+                check(sys.tanks[1].outflow_kg_s==0. && sys.tanks[2].outflow_kg_s==0.,"other tank draining");
+            }
+            check(debit>.005 && std::abs(a.fuel_released_kg-debit)<1.e-5,"duplicate or missing leak debit");
+            check(a.flight.fuel_kg+debit<=initial+.001,"FDM added fuel back");
+            if(wreck)check(std::abs(a.flight.fuel_kg+debit-initial)<.001,"double leak on wreck");
+            check(a.structure.part(RootL).mist>0. && a.structure.part(RootL).fire==0.,
+                  "cold liquid was invisible or ignited directly");
+            std::cout<<"wet debit "<<hz<<" wreck "<<wreck<<" "<<debit<<" kg\n";
+        }
+    }
+    std::cout<<"flow for 10 cm2 at half fill "<<flow<<" kg/s\n";
+}
 void local_clock(){
     set_physics_hz(360);
     const auto& spec=airframe("J-7G");
@@ -306,6 +394,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{escape_tests();tanks();local_clock();low_fuel_and_pressure();joints();components();surface_work();volume_cut();torn_wing();rudder_cycles();}
+    try{escape_tests();tanks();wet_walls();local_clock();low_fuel_and_pressure();joints();components();surface_work();volume_cut();torn_wing();rudder_cycles();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

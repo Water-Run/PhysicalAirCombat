@@ -304,6 +304,7 @@ json instruments(const AircraftSlot& a) {
     for(int i=0;i<3;i++){
         const auto& tank=s.tanks[i];
         fuel_cells.push_back({{"kg",rounded(f.tanks_kg[i],100.)},{"pickup",rounded(tank.wet)},
+            {"wallM2",rounded(tank.vent_m2,1.e7)},{"wallKgS",rounded(tank.outflow_kg_s,10000.)},
             {"ports",tank.ports},{"collector",rounded(tank.collector)},{"pressure",rounded(tank.pressure)},{"open",tank.open}});
     }
     return {
@@ -325,7 +326,7 @@ json instruments(const AircraftSlot& a) {
         {"qbar",rounded(f.qbar_pa,10.)},{"cas",rounded(f.cas_mps)},{"tas",rounded(f.tas_mps)},{"altitude",rounded(f.altitude_m)},
         {"agl",rounded(f.agl_m)},{"mach",rounded(f.mach)},{"alpha",rounded(f.alpha_deg)},
         {"beta",rounded(f.beta_deg)},{"climb",rounded(f.climb_mps)},{"nz",rounded(f.nz)},
-        {"fuel",rounded(f.fuel_kg,100.)},{"mass",rounded(f.mass_kg,100.)},{"brake",rounded(s.controls.brake)},
+        {"fuel",rounded(f.fuel_kg,100.)},{"fuelReleasedKg",rounded(a.fuel_released_kg,10000.)},{"mass",rounded(f.mass_kg,100.)},{"brake",rounded(s.controls.brake)},
         {"pedal",{rounded(s.controls.pedal[0]),rounded(s.controls.pedal[1])}},{"vent",c.ventilation},{"runup",c.runup},{"split",rounded(c.split)},{"parking",c.parking},{"wow",f.wow},{"throttle",rounded(c.stick.throttle)},
         {"rollTrim",rounded(c.aileron_trim)},{"yawTrim",rounded(c.rudder_trim)},{"trim",rounded(s.trim)},{"stalls",s.stall},{"overload",s.over_g},{"lowFuel",s.low_fuel},
         {"mode",int(v.mode)},{"bearing",rounded(waypoint.bearing_deg())},{"range",rounded(waypoint.distance(),10.)},

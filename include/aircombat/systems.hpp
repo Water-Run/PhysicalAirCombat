@@ -3,12 +3,21 @@
 
 #include <aircombat/controls.hpp>
 #include <aircombat/dynamics.hpp>
+#include <vector>
 
 namespace aircombat {
 
 enum class EngineStage { off, cranking, ignition, running, winddown, failed };
 enum class Inhibit { none, power, idle, fuel, damaged, timeout, waiting };
 enum class GearLock { none, wheels, speed, pressure, broken };
+
+// One opening in the simulated wet wall, relative to the installed tank.
+// The liquid surface moves independently of this fixed material coordinate.
+struct TankAperture {
+    int tank;
+    Vec offset;
+    double area_m2;
+};
 
 struct DamageEffects {
     AeroCondition aero{};
@@ -18,6 +27,7 @@ struct DamageEffects {
     double distribution=1.,battery_health=1.,radar_health=1.,infrared_health=1.;
     std::array<double,2> hydro_health{1,1};
     std::array<double,3> leak_kg_s{};
+    std::vector<TankAperture> apertures;
     bool bus_short = false, gear_fault = false;
     double roll_jam = 0, pitch_jam = 0;
 };
@@ -50,6 +60,8 @@ struct Powerplant {
 struct TankFeed {
     Vec apparent{0.,-1.,0.};
     double last_kg=-1.,collector=0.,wet=0.,pressure=0.;
+    double vent_m2=0.,outflow_kg_s=0.;
+    Vec exit_point{};
     std::array<double,2> ports{};
     bool open=false;
 };

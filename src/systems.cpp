@@ -106,6 +106,52 @@ double level_at(Vec pull,Vec half,Vec point){
     }
     return saturate(sum/scale);
 }
+
+// Invert the same wetted-volume function used by the pickups. Both
+// outlets and pickups sample the baffle-filtered apparent acceleration.
+double surface_coordinate(Vec down,Vec half,double fill){
+    const double span=std::abs(down.x)*half.x+std::abs(down.y)*half.y+std::abs(down.z)*half.z;
+    if(fill>=1.)return -span;
+    double low=-span,high=span;
+    for(int step=0;step<18;++step){
+        const double mid=.5*(low+high);
+        if(level_at(down,half,down*mid)>fill)low=mid;
+        else high=mid;
+    }
+    return .5*(low+high);
+}
+
+void discharge(TankFeed& tank,const DamageEffects& damage,int index,Vec center,Vec half,
+               double fuel,double capacity){
+    tank.vent_m2=0.;
+    tank.outflow_kg_s=0.;
+    tank.exit_point=center;
+    if(damage.apertures.empty())return;
+    const double g=tank.apparent.length();
+    const auto down=g>1.e-5?tank.apparent/g:Vec{};
+    Vec centroid{};
+    double level=0.;
+    bool sampled=false;
+    for(const auto& cut:damage.apertures){
+        if(cut.tank!=index || cut.area_m2<=0.)continue;
+        tank.vent_m2+=cut.area_m2;
+        if(fuel<=0. || g<=1.e-5 || capacity<=0.)continue;
+        if(!sampled){
+            level=surface_coordinate(down,half,saturate(fuel/capacity));
+            sampled=true;
+        }
+        const double head=down.dot(cut.offset)-level;
+        if(head<=0.)continue;
+        // Vented orifice. Effective contraction includes folded sheet.
+        // The pump pressure is downstream, not the ullage pressure.
+        constexpr double contraction=.54,density=790.;
+        const double flow=contraction*density*cut.area_m2*std::sqrt(2.*gravity*g*head);
+        tank.outflow_kg_s+=flow;
+        centroid+=cut.offset*flow;
+    }
+    if(tank.outflow_kg_s>0.)tank.exit_point+=centroid/tank.outflow_kg_s;
+    tank.outflow_kg_s=std::min(tank.outflow_kg_s,fuel/fixed_dt);
+}
 } // namespace
 
 void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageEffects& damage){
@@ -128,6 +174,9 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         // Baffles delay migration. No change of Euler angle alone can
         // uncover a port during a coordinated positive-g roll.
         tank.apparent+=(local-tank.apparent)*(-std::expm1(-fixed_dt*(i==2?3.3:4.6)));
+        const double prior_loss=state_.controls.leak_kg_s[i]*fixed_dt;
+        discharge(tank,damage,i,center,half,fuel,capacity);
+        state_.controls.leak_kg_s[i]=std::clamp(tank.outflow_kg_s+damage.leak_kg_s[i],0.,std::max(0.,fuel/fixed_dt));
         const bool dual=spec_.id=="MiG-29A" && i==2;
         // In the MiG, the two pickups are in the feed compartment, not
         // at mid-length in a single unbaffled tank running fore to aft.
@@ -151,7 +200,7 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         // The collector is part of this tank's fuel, never added again to
         // JSBSim mass. Debits come from the actual last FDM fuel balance.
         if(tank.last_kg<0.)tank.collector=std::min(fuel,collector_cap);
-        const double drawn=std::max(0.,tank.last_kg-fuel);
+        const double drawn=std::max(0.,tank.last_kg-fuel-prior_loss);
         tank.last_kg=fuel;
         double driven=0.;
         for(int e=0;e<spec_.engine_count;++e)
@@ -352,7 +401,6 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     a.aero = dmg.aero;
     a.left_store_kg = in.stores_kg[0];
     a.right_store_kg = in.stores_kg[1];
-    a.leak_kg_s = dmg.leak_kg_s;
 }
 
 // Gas accumulator + line compliance. Pressure is normalized to the pump

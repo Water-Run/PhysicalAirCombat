@@ -46,7 +46,8 @@ void exercise(const char* id) {
     for(int k=0;k<32;k++)s.update(state,sys,rupture);
     test(s.part(RootL).detached && panel.detached && !s.part(RootR).detached,"hierarchical failure");
     test(s.take_detached().size()==2 && s.take_detached().empty(),"single separation notification");
-    test(s.effects().leak_kg_s[0]>1 && s.effects().hydro_health[0]<.1,"hydraulics and fuel");
+    test(s.effects().fuel_path[0]==0. && s.effects().leak_kg_s[0]==0. &&
+         s.effects().hydro_health[0]<.1,"detached tank pumping or bleeding from parent");
     // Apply a couple without changing measured normal acceleration. A
     // normal operating cycle and an extreme off-axis impulse must diverge.
     Structure spar(spec);

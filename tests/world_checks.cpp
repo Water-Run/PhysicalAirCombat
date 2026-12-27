@@ -301,7 +301,8 @@ void physics_rates_and_sas(Terrain& t){
 }
 
 void wing_tear_fire_and_rod(Terrain& t){
-    // 1. Wing root tear with fuel & hot engine must breach fuel and ignite.
+    // A charged line can discharge without turning every severed panel
+    // into an ignition source. Fluid in the loose tank travels with it.
     {
         Mission m; m.aircraft="MiG-29A"; m.weather=Weather::clear; m.fuel=.75;
         World w("data/fdm",t,m);
@@ -309,10 +310,13 @@ void wing_tear_fire_and_rod(Terrain& t){
         w.fault(0,RootR,1.95);
         w.advance(120);
         const auto& s=w.at(0).structure;
-        const bool ignited=s.part(Keel).fire>.02 || s.part(MotorR).fire>.02 ||
-                           s.part(Keel).mist>.05 || s.part(MotorR).mist>.05 ||
-                           event(w,"fire") || event(w,"spill");
-        require(s.part(RootR).detached && ignited,"wing tear with fuel failed to spill/ignite");
+        require(s.part(RootR).detached && event(w,"spill"),"wet line did not discharge");
+        const auto& plane=w.at(0);
+        require(plane.fuel_released_kg>0. && plane.fuel_released_kg<5.,
+                "severed coupling discharged more than the available collector");
+        require(std::any_of(w.debris.begin(),w.debris.end(),[](const auto& d){
+            return d.part==RootR && d.fuel>0. && d.fuel<=d.mass;
+        }),"detached tank lost its contents");
     }
     // 2. Wing root tear with empty wing tank must NOT emit fuel spill/fire from that tank.
     {

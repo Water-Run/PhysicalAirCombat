@@ -253,9 +253,11 @@ void midair(Terrain& atlas){
     for(int i=0;i<2;++i){
         const auto& p=lethal.at(i);
         std::cout<<"direct "<<i<<" end "<<int(p.end)<<" part "<<p.impact_part<<" fragments "<<sum_masses(lethal,i)
-                 <<" J/kg "<<p.crush_joules/mass<<'\n';
+                 <<" vented "<<p.fuel_released_kg<<" J/kg "<<p.crush_joules/mass<<'\n';
         check(p.end==End::shattered && p.impact_part==Nose,"high-energy head-on impact");
-        check(std::abs(sum_masses(lethal,i)-mass)<.5,"missing mass after head-on");
+        check(p.fuel_released_kg>=0. && p.fuel_released_kg<=p.spec.fuel_capacity_kg,
+              "invalid liquid inventory");
+        check(std::abs(sum_masses(lethal,i)+p.fuel_released_kg-mass)<.5,"missing mass after head-on");
         check(!p.flight.engines[0].running && p.velocity().length()==0.,"powered invisible parent");
         check(p.structure.integrity()==0 && p.structure.section_health(Keel)==0 &&
               p.structure.part(Keel).mount==0 && p.structure.broken_links()>0,"ghost structure after breakup");
