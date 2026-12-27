@@ -103,7 +103,8 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         auto& opponent=add_slot(mission.opponent,Control::computer,1,scenario==Scenario::duel?9625.:27100.,
              475.,2580.,runway.heading_deg+180.,175.);
         if(scenario==Scenario::intercept) {
-            auto& two=add_slot(mission.wingman,Control::computer,1,27400.,-545.,2480.,runway.heading_deg+180.,175.);
+            const auto& type=mission.opposing_wingman.empty()?mission.wingman:mission.opposing_wingman;
+            auto& two=add_slot(type,Control::computer,1,27400.,-545.,2480.,runway.heading_deg+180.,175.);
             two.task.leader=opponent.id;
         }
     }

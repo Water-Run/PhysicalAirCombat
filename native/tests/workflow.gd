@@ -27,6 +27,9 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
+    if app.arguments.has("--missions-qa"):
+        await _missions()
+        return
     if app.arguments.has("--airfields-qa"):
         await _airfields()
         return
@@ -658,4 +661,62 @@ func _airfields()->void:
             if not ensure(app.home.entry=="map/8","neighbouring runway not selected"):return
     if not ensure(app.selection==plan,"viewing an airport changed the flight plan"):return
     print("AIRFIELD COMPLETE ",app.fields.size()," errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _missions()->void:
+    if mobile:
+        app.preferences.palette=1
+        get_window().content_scale_size=Vector2i(1300,740)
+    await get_tree().process_frame
+    var before:Dictionary=app.selection.duplicate(true)
+    app.home._navigate(5)
+    var lib=app.home.page.get_node("MissionLibrary")
+    await grab("missions",6)
+    if not ensure(lib.filters.models==[before.aircraft] and lib.filters.bases==[before.runway],"mission defaults"):return
+    lib.body.get_node("AircraftFilter").pressed.emit()
+    lib._all("models",false)
+    lib.body.find_child("PickB737-800",true,false).pressed.emit()
+    lib.body.get_node("ShowTasks").pressed.emit()
+    await grab("missions-closed",3)
+    if not ensure(lib.primary.disabled and lib.choices.is_empty(),"AI-only pilot"):return
+    lib._choose("models")
+    for id in ["J-7G","F-20","MiG-29A","F-5A"]:lib._toggle("models",id)
+    await grab("missions-fleet",3)
+    lib.body.get_node("AirportFilter").pressed.emit()
+    lib.body.find_child("Pick9",true,false).pressed.emit()
+    await grab("missions-airports",3)
+    lib.body.get_node("ShowTasks").pressed.emit()
+    lib.body.get_node("Filter1").pressed.emit()
+    await grab("missions-formation",3)
+    if not ensure(lib.choices.any(func(row):return row.wingman=="B737-800" or row.opponent=="B737-800"),"no airliner formation"):return
+    lib._change_group(2)
+    var match_:int=lib.choices.find_custom(func(row):
+        var ids:=[row.aircraft,row.opponent,row.wingman,row.opposingWingman]
+        return row.aircraft=="J-7G" and row.runway==9 and ids.all(func(k):return ids.count(k)==1))
+    if not ensure(match_>=0,"no mixed team"):return
+    lib._page(match_/lib.limit)
+    lib.body.get_node("Mission"+str(match_)).pressed.emit()
+    if not ensure(before==app.selection,"filter modified active plan"):return
+    var desired:Dictionary=lib.draft()
+    if not ensure(not desired.has("stations"),"stale custom loadout"):return
+    lib.save_path=folder+"/mission-test.ini"
+    lib._store(1)
+    await grab("missions-mixed",3)
+    lib.saved.clear()
+    if not ensure(lib.saved.load(lib.save_path)==OK,"test plan missing"):return
+    lib._load(1)
+    await grab("missions-plan",6)
+    for k in ["aircraft","opponent","opposingWingman","wingman","runway","scenario"]:
+        if not ensure(desired[k]==app.selection[k],"mismatch restoring "+k):return
+    var sim:RefCounted=ClassDB.instantiate("FlightRuntime")
+    if not ensure(sim.open(app.data_root),"mission runtime"):return
+    var start:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"start","config":app._normalize(app.selection)})))
+    if not ensure(start.ok,"mission start"):return
+    var actual:Dictionary=JSON.parse_string(sim.exchange('{"op":"observe","director":true}'))
+    if not ensure(actual.own.id==desired.aircraft and actual.peers.size()==3,"missing formation member"):return
+    var others:=[desired.wingman,desired.opponent,desired.opposingWingman]
+    for i in 3:
+        if not ensure(actual.peers[i].id==others[i] and int(actual.peers[i].team)==(0 if i==0 else 1),"wrong team"):return
+    sim.close()
+    print("MISSION COMPLETE ",desired.aircraft," ",others," runway ",desired.runway," errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

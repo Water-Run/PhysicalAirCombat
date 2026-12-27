@@ -1420,8 +1420,12 @@ func _quit(status:int=0)->void:
     if room!=null:room.exit_room()
     if flight!=null:flight.sound.reset()
     if menu_audio!=null:menu_audio.flush()
-    # Wait until the current audio callback no longer owns the old stream.
-    await get_tree().create_timer(.284,true,false,true).timeout
+    # A frame spent loading terrain can be longer than the whole audio
+    # drain. Count real time after stop(), never the preceding frame delta.
+    var silence_until:=Time.get_ticks_msec()+284
+    await get_tree().process_frame
+    while Time.get_ticks_msec()<silence_until:
+        await get_tree().process_frame
     get_tree().quit(status)
 
 func _exit_tree()->void:

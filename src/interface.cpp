@@ -81,6 +81,7 @@ Mission parse_mission(const json& j) {
     }
     m.opponent=j.value("opponent",m.opponent);
     m.wingman=j.value("wingman",m.wingman);
+    m.opposing_wingman=j.value("opposingWingman",std::string{});
     m.hour=j.value("hour",16.5);
     m.fuel=j.value("fuel",.75);
     m.assist=j.value("assist",true);

@@ -35,6 +35,7 @@ const VIEW:=["外观","座舱","仪表","正上","正侧","正前"]
 signal launch
 signal run_trial(values:Dictionary)
 var trial:Dictionary={}
+var task_state:Dictionary={}
 signal soundtrack(key:String)
 var map_selected:=false
 signal connect_room(url:String,key:String,role:String,seat:int,callsign:String)
@@ -274,6 +275,7 @@ func _navigate(index:int)->void:
         index=4
     if index==section:return
     navigated.emit()
+    if index==5 and section!=9:task_state.clear()
     section=index
     if section not in [2,6]:inspection=0
     if section!=2:
@@ -322,56 +324,73 @@ func _settings_line(label_:String,key:String,y:float,media:=false)->void:
 func _flight() -> void:
     var x:=side+32.
     var w:=width_-64.
-    _title("飞行计划",x,88,w)
-    var source:=C.button(page,connection_status if live else "手动环境",x+w-200.,94.,200.,43.,
+    var tight:=size.y<850.
+    var top:=134. if tight else 161.
+    var box:=42. if tight else 46.
+    var label_h:=28. if tight else 31.
+    var room:=size.y-130.-top-label_h-maxf(46.,box)-(25. if live else 1.)
+    var interval:=minf(101.,floorf(room/5.))
+    _title("飞行计划",x,76. if tight else 88.,w)
+    var source:=C.button(page,connection_status if live else "手动环境",x+w-200.,79. if tight else 94.,200.,43.,
         func():plan_changed.emit("environment"),"selected" if live else "default","cloud",16)
     source.tooltip_text="按所选机场获取 Open-Meteo 天气和当地时间。点击切换手动或联网。"
-    _field_title("驾驶机型",x,161.,w)
-    C.field(page,aircraft_options,aircraft_options.find(config.aircraft),x,192.,w,52.,
+    _field_title("驾驶机型",x,top,w)
+    C.field(page,aircraft_options,aircraft_options.find(config.aircraft),x,top+label_h,w,box,
         func(i):_select_model(aircraft_options[i]))
-    _field_title("任务",x,268.,w)
-    C.field(page,MISSION,int(config.scenario),x,300.,w,48.,func(i):config.scenario=i;plan_changed.emit("scenario"))
-    _field_title("起降机场",x,370.,w)
+    _field_title("任务",x,top+1.*interval,w)
+    C.field(page,MISSION,int(config.scenario),x,top+1.*interval+label_h,w,box,func(i):config.scenario=i;plan_changed.emit("scenario"))
+    _field_title("起降机场",x,top+2.*interval,w)
     var names:=[]
     for r in fields:
         names.append("%s     %s   /   %s"%[r.name,r.id,r.end])
-    C.field(page,names,int(config.runway),x,401.,w,48.,func(i):config.runway=i;plan_changed.emit("runway"))
+    C.field(page,names,int(config.runway),x,top+2.*interval+label_h,w,box,func(i):config.runway=i;plan_changed.emit("runway"))
     var half:=(w-14.)*.5
-    _field_title("天气",x,470.,half)
-    _field_title("当地时间",x+half+14.,470.,half)
-    C.field(page,WEATHER,int(config.weather),x,501.,half,48.,func(i):config.weather=i;plan_changed.emit("weather"))
+    _field_title("天气",x,top+3.*interval,half)
+    _field_title("当地时间",x+half+14.,top+3.*interval,half)
+    C.field(page,WEATHER,int(config.weather),x,top+3.*interval+label_h,half,box,func(i):config.weather=i;plan_changed.emit("weather"))
     var hours:=[]
     for k in 48:hours.append("%02d:%02d:00"%[k/2,30*(k%2)])
     var hour_at:=floori(config.hour*2.)
     if absf(config.hour-hour_at*.5)>.0001:
         hour_at=hours.size()
         hours.append(preload("res://flight_history.gd").stamp(roundi(config.hour*3600.)))
-    C.field(page,hours,hour_at,x+half+14.,501.,half,48.,func(i):config.hour=float(i)*.5 if i<48 else config.hour;plan_changed.emit("hour"))
-    _field_title("挂载",x,571.,w*.667)
-    _field_title("燃油",x+w*.7,571.,w*.3)
+    C.field(page,hours,hour_at,x+half+14.,top+3.*interval+label_h,half,box,func(i):config.hour=float(i)*.5 if i<48 else config.hour;plan_changed.emit("hour"))
+    _field_title("挂载",x,top+4.*interval,w*.667)
+    _field_title("燃油",x+w*.7,top+4.*interval,w*.3)
     var custom:bool=config.has("stations")
     var preset:=2 if int(config.scenario)==6 and config.loadout==0 else int(config.loadout)
-    C.field(page,STORES+["逐挂点配置…"],4 if custom else preset,x,602.,w*.7-13.,48.,func(i):
+    C.field(page,STORES+["逐挂点配置…"],4 if custom else preset,x,top+4.*interval+label_h,w*.7-13.,box,func(i):
         if i==4:_navigate(6)
         else:_preset(i))
-    C.button(page,"%.1f %%"%(config.fuel*100.),x+w*.7,602.,w*.3,48.,_navigate.bind(6),"default","",17).tooltip_text="内油 %.3f kg · 点击调整"%(config.fuel*charts[model].fuel_capacity_kg)
-    if int(config.scenario) in [4,5,8]:
-        _field_title("僚机" if int(config.scenario)!=8 else "对手",x,668.,half)
-        _field_title("对手" if int(config.scenario)==5 else "编队二号" if int(config.scenario)==4 else "飞控",x+half+14,668,half)
+    C.button(page,"%.1f %%"%(config.fuel*100.),x+w*.7,top+4.*interval+label_h,w*.3,box,_navigate.bind(6),"default","",17).tooltip_text="内油 %.3f kg · 点击调整"%(config.fuel*charts[model].fuel_capacity_kg)
+    if int(config.scenario)==5:
+        var width:=(w-16.)/3.
+        for i in 3:
+            var key:String=["wingman","opponent","opposingWingman"][i]
+            var xx:=x+i*(width+8.)
+            _field_title(["本方僚机","对方长机","对方僚机"][i],xx,top+5.*interval,width)
+            var selected:=catalog.find(config.get(key,config.wingman))
+            var field:=C.field(page,catalog,selected,xx,top+5.*interval+label_h,width,box,func(j):
+                if key=="wingman" and not config.has("opposingWingman"):config.opposingWingman=config.wingman
+                config[key]=catalog[j])
+            field.add_theme_font_size_override("font_size",15)
+    elif int(config.scenario) in [4,8]:
+        _field_title("编队二号" if int(config.scenario)==4 else "对手",x,top+5.*interval,half)
+        _field_title("编队三号" if int(config.scenario)==4 else "飞控",x+half+14,top+5.*interval,half)
         if int(config.scenario)==8:
-            C.field(page,catalog,catalog.find(config.opponent),x,698.,half,46.,func(i):config.opponent=catalog[i])
-            C.field(page,HELP_NAMES,config.assistLevel,x+half+14,698.,half,46.,func(i):_value("assistLevel",i))
+            C.field(page,catalog,catalog.find(config.opponent),x,top+5.*interval+label_h,half,box,func(i):config.opponent=catalog[i])
+            C.field(page,HELP_NAMES,config.assistLevel,x+half+14,top+5.*interval+label_h,half,box,func(i):_value("assistLevel",i))
         else:
-            C.field(page,catalog,catalog.find(config.wingman),x,698.,half,46.,func(i):config.wingman=catalog[i])
-            C.field(page,catalog,catalog.find(config.opponent),x+half+14.,698.,half,46.,func(i):config.opponent=catalog[i])
+            C.field(page,catalog,catalog.find(config.wingman),x,top+5.*interval+label_h,half,box,func(i):config.wingman=catalog[i])
+            C.field(page,catalog,catalog.find(config.opponent),x+half+14.,top+5.*interval+label_h,half,box,func(i):config.opponent=catalog[i])
     else:
-        _field_title("键鼠飞行辅助",x,657.,half)
-        _field_title("飞行员过载耐受",x+half+14.,657.,half)
-        C.field(page,HELP_NAMES,int(config.assistLevel),x,685.,half,46.,func(i):_value("assistLevel",i))
-        _pilot_select(x+half+14.,685.,half)
+        _field_title("键鼠飞行辅助",x,top+5.*interval,half)
+        _field_title("飞行员过载耐受",x+half+14.,top+5.*interval,half)
+        C.field(page,HELP_NAMES,int(config.assistLevel),x,top+5.*interval+label_h,half,box,func(i):_value("assistLevel",i))
+        _pilot_select(x+half+14.,top+5.*interval+label_h,half)
     var field:Dictionary=fields[int(config.runway)]
     if live:
-        C.label(page,str(config.get("weather_source","Open-Meteo · "+connection_status)),x,746.,w,25.,14,C.MUTED)
+        C.label(page,str(config.get("weather_source","Open-Meteo · "+connection_status)),x,size.y-155.,w,25.,14,C.MUTED)
     C.divider(page,side,size.y-129.,width_)
     var desc:="RWY %s    %d m    %03d°    ELEV %d m"%[field.end,field.length,field.heading,field.alt]
     C.label(page,desc,x,size.y-128.,w,47,16,C.MUTED,2)
@@ -1280,46 +1299,25 @@ func _configure()->void:
     _call_to_action(primary)
 
 func _scenarios()->void:
-    var x:=side+32.
-    var w:=width_-64.
-    _title("任务场景",x,94.,w)
-    C.label(page,"任务库",61.,114.,side-306.,73.,42,C.INK,1)
-    C.button(page,"损伤沙盒",side-259.,124.,193.,52.,_navigate.bind(9),"primary","cube",18)
-    var col:=(side-134.)/3.
-    for i in MISSION.size():
-        var px:=58.+(i%3)*(col+6.)
-        var py:=225.+(i/3)*164.
-        var idx:=i
-        var target:=C.button(page,MISSION[i],px,py,col,157.,func():config.scenario=idx;plan_changed.emit("scenario"),
-            "selected" if i==int(config.scenario) else "default","plane" if i<4 else "compass",21)
-        C.label(target,"0%d"%(i+1),16.,10.,71.,29.,15,C.PALE,2)
-    C.label(page,MISSION[config.scenario],x,197.,w,45.,26,C.INK,1)
-    C.label(page,config.aircraft+"   /   "+fields[config.runway].name,x,254.,w,41.,19,C.MUTED)
-    _field_title("本地飞行计划",x,334.,w)
-    var saves:=ConfigFile.new()
-    saves.load("user://sorties.ini")
-    for i in 3:
-        var key:="plan"+str(i)
-        var saved:Dictionary=saves.get_value("tasks",key,{})
-        var row:=384.+102.*i
-        var title:="空存档" if saved.is_empty() else str(saved.aircraft)+"   /   "+str(MISSION[int(saved.scenario)])
-        C.label(page,title,x,row,w,27.,17,C.INK)
-        C.button(page,"保存",x,row+32.,128.,41.,func():
-            saves.set_value("tasks",key,config.duplicate(true))
-            if saves.save("user://sorties.ini")==OK:redraw_page()
-            else:notice.emit("无法保存飞行计划"),"secondary","checkmark",16)
-        var read:=C.button(page,"载入",x+135.,row+32.,128.,41.,func():
-            if not saved.is_empty():
-                config.erase("stations")
-                if saved.get("aircraft","") not in aircraft_options:
-                    notice.emit("缺少此存档的机型组件")
-                    return
-                config.merge(saved,true)
-                plan_changed.emit("restore")
-                _navigate(0),"default","arrow--right",16)
-        read.disabled=saved.is_empty()
-    primary=C.button(page,"使用此场景",side,size.y-76.,width_,76.,_navigate.bind(0),"primary","arrow--right",22)
+    var library:=preload("res://mission_library.gd").new()
+    C.place(page,library,0.,64.,size.x,size.y-64.)
+    library.sandbox.connect(_navigate.bind(9))
+    library.notice.connect(notice.emit)
+    library.apply_plan.connect(_use_plan)
+    library.setup(config,task_state,aircraft_options,catalog,fields,MISSION,side,_light_scheme())
+    primary=library.primary
     _call_to_action(primary)
+
+func _use_plan(values:Dictionary)->void:
+    if values.aircraft not in aircraft_options:return
+    var moved:=int(config.runway)!=int(values.runway)
+    config.erase("stations")
+    config.erase("opposingWingman")
+    config.merge(values,true)
+    model=config.aircraft
+    map_selected=false
+    _navigate(0)
+    plan_changed.emit("runway" if moved else "restore")
 
 func _options_row(key:String,labels:Array,x:float,y:float,w:float,columns:int)->void:
     for idx in labels.size():

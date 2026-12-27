@@ -160,7 +160,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "update_flight_plan",
 		"category": "plan",
-		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-8或中文名)、机场 runway(索引或名称/ICAO)、天气 weather(0晴空/1疏云/2阴天/3阵雨/4强对流/5台风或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6项整数武器码)、僚机 wingman、对手 opponent。",
+		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-8或中文名)、机场 runway(索引或名称/ICAO)、天气 weather(0晴空/1疏云/2阴天/3阵雨/4强对流/5台风或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6项整数武器码)、僚机 wingman、对方长机或编队三号 opponent、拦截场景对方僚机 opposingWingman。",
 		"parameters": {
 			"type": "object",
 			"properties": {
@@ -174,7 +174,8 @@ func _register_all(k: Node, scope) -> void:
 				"loadout": {"type": "integer", "description": "挂载预设 0-3"},
 				"stations": {"type": "array", "items": {"type": "integer"}, "description": "6 个挂点的武器编码数组"},
 				"wingman": {"type": "string"},
-				"opponent": {"type": "string"}
+				"opponent": {"type": "string"},
+				"opposingWingman": {"type": "string"}
 			}
 		},
 		"handler": Callable(self, "_tool_update_flight_plan")
@@ -899,6 +900,9 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 	if args.has("opponent") and str(args.opponent) in app.models:
 		app.selection.opponent = str(args.opponent)
 		changed.append("opponent=" + str(args.opponent))
+	if args.has("opposingWingman") and str(args.opposingWingman) in app.models:
+		app.selection.opposingWingman = str(args.opposingWingman)
+		changed.append("opposingWingman=" + str(args.opposingWingman))
 
 	if is_instance_valid(app.home) and app.mode == app.State.MENU:
 		app._plan_changed(reason)

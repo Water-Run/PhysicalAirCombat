@@ -1,0 +1,327 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends Control
+## Drafts are independent of the live plan. Only apply / restore commits one.
+const C=preload("res://carbon.gd")
+const FILTERS:=["全部","编队","拦截","对抗","单机"]
+const TASKS:=[0,4,5,8,1,2,3,6,7]
+var save_path:="user://sorties.ini"
+const BRIEFS:=[
+    "从机场上空开始，自由选择航线和飞行高度。",
+    "从断电状态开始，观察供电、启动和滑行。",
+    "从跑道起步，检查加速、离地和收轮。",
+    "从跑道延长线上开始，完成一次进近着陆。",
+    "三机同队飞行。用机外视角观察相对位置和翼面动作。",
+    "两组飞机相向进入场景，双方各有长机和僚机。",
+    "飞往训练区，观察地面目标和命中记录。",
+    "带着初始损伤返航，通过部件页查看剩余操纵能力。",
+    "单机对单机。可以在起飞前调整天气、燃油和挂载。"]
+signal apply_plan(plan:Dictionary)
+signal sandbox
+signal notice(text:String)
+var source:Dictionary
+var filters:Dictionary
+var titles:Array
+var pilots:Array
+var fleet:Array
+var fields:Array
+var side:float
+var theme_light:bool
+var choices:Array=[]
+var selected:Dictionary={}
+var primary:Button
+var saved:=ConfigFile.new()
+var limit:=6
+var pick_kind:=""
+var body:Control
+
+func setup(plan:Dictionary,state:Dictionary,options:Array,models:Array,sites:Array,
+           names:Array,left:float,light:bool)->void:
+    name="MissionLibrary"
+    source=plan
+    filters=state
+    fleet=models
+    pilots=options
+    fields=sites
+    side=left
+    titles=names
+    theme_light=light
+    limit=maxi(3,floori((size.y-347.)/72.))
+    saved.load(save_path)
+    primary=C.button(self,"使用此场景",side,size.y-76.,size.x-side,76.,_apply,"primary","arrow--right",22)
+    if filters.is_empty():_reset()
+    _refresh()
+
+func _reset()->void:
+    filters.clear()
+    filters.merge({"models":[source.aircraft],"bases":[int(source.runway)],
+        "group":0,"page":0,"picked":_entry(source.aircraft,source.runway,source.scenario,
+            source.wingman,source.opponent,source.get("opposingWingman",source.wingman))})
+
+func _entry(id:String,base:int,kind:int,wing:String="",second:String="",red:String="")->Dictionary:
+    var row:={"aircraft":id,"runway":base,"scenario":kind}
+    if kind in [4,5]:row.wingman=wing
+    if kind in [4,5,8]:row.opponent=second
+    if kind==5:row.opposingWingman=red
+    return row
+
+func _include(row:Dictionary)->void:
+    var i:int=row.scenario
+    var group:=1 if i==4 else 2 if i==5 else 3 if i==8 else 4
+    if filters.group!=0 and filters.group!=group:return
+    choices.append(row)
+
+func _candidates()->void:
+    choices.clear()
+    # Enumerate seats only for flyable models, with one rotation per
+    # companion. This stays linear in fleet size per seat and airport.
+    for kind in TASKS:
+        for base in filters.bases:
+            for id in filters.models:
+                if id not in pilots:continue
+                if kind not in [4,5,8]:
+                    _include(_entry(id,base,kind))
+                    continue
+                var pool:Array=(fleet if filters.models.size()==1 else filters.models).duplicate()
+                pool.erase(id)
+                if kind!=4:pool=pool.filter(func(other):return other!="B737-800")
+                for j in pool.size():
+                    var a:String=pool[j]
+                    var b:String=pool[(j+1)%pool.size()] if pool.size()>1 else id
+                    var c:String=pool[(j+2)%pool.size()] if pool.size()>2 else a
+                    if kind==4:_include(_entry(id,base,kind,a,b))
+                    elif kind==5:_include(_entry(id,base,kind,b,a,c))
+                    else:_include(_entry(id,base,kind,"",a))
+    var current:Dictionary=filters.picked
+    if _available(current) and current.scenario in [4,5,8] and current.aircraft in filters.models and current.runway in filters.bases:
+        var accepted:=true
+        for role in ["wingman","opponent","opposingWingman"]:
+            if current.has(role) and filters.models.size()>1 and current[role] not in filters.models:accepted=false
+        if accepted and not choices.has(current):_include(current)
+    if choices.is_empty():
+        selected={}
+        filters.page=0
+    else:
+        selected=current if choices.has(current) else choices.front()
+        filters.picked=selected
+        filters.page=clampi(filters.page,0,_pages()-1)
+
+func _pages()->int:
+    return maxi(1,ceili(choices.size()/float(limit)))
+
+func _available(plan:Dictionary)->bool:
+    if plan.get("aircraft","") not in pilots:return false
+    var idx:=int(plan.get("runway",-1))
+    var kind:=int(plan.get("scenario",-1))
+    if idx<0 or idx>=fields.size() or kind not in TASKS:return false
+    for key in ["opponent","wingman","opposingWingman"]:
+        if plan.has(key) and plan[key] not in fleet:return false
+    if kind in [4,5] and not plan.has("wingman"):return false
+    return kind not in [4,5,8] or plan.has("opponent")
+
+func _site(idx:int)->String:
+    var f:Dictionary=fields[idx]
+    return str(f.name)+" "+str(f.end)
+
+func _title(plan:Dictionary)->String:
+    if plan.scenario==4 and "B737-800" in [plan.wingman,plan.opponent]:return "客机伴飞"
+    if plan.scenario==4 and plan.wingman!=plan.opponent:return "异型编队"
+    if plan.scenario==5:return "双机编组拦截"
+    return titles[plan.scenario]
+
+func _team(plan:Dictionary)->String:
+    match int(plan.scenario):
+        4:return "编队    %s    %s"%[plan.wingman,plan.opponent]
+        5:return "%s    /    %s  +  %s"%[plan.wingman,plan.opponent,plan.get("opposingWingman",plan.wingman)]
+        8:return "对手    "+str(plan.opponent)
+    return "单机"
+
+func _refresh()->void:
+    if is_instance_valid(body):
+        remove_child(body)
+        body.queue_free()
+    body=Control.new()
+    C.full(self,body)
+    _candidates()
+    var width:=side-80.
+    C.label(body,"任务库",40.,17.,width-201.,64.,35,C.INK,1)
+    C.button(body,"损伤沙盒",side-212.,24.,172.,49.,sandbox.emit,"primary","cube",18)
+    var col:=(width-160.)*.5
+    var models:String="未选择" if filters.models.is_empty() else "  /  ".join(filters.models)
+    var all_models:=models
+    if filters.models.size()>2:models=str(filters.models[0])+"  等 %d 种机型"%filters.models.size()
+    var bases:String="未选择" if filters.bases.is_empty() else _site(filters.bases[0])
+    if filters.bases.size()>1:bases+="  等 %d 条跑道"%filters.bases.size()
+    C.label(body,"机型   ·   多选",40.,88.,col,25.,15,C.MUTED)
+    C.label(body,"机场与跑道   ·   多选",48.+col,88.,col,25.,15,C.MUTED)
+    for i in 2:
+        var key:="models" if i==0 else "bases"
+        var btn:=C.button(body,models if i==0 else bases,40.+i*(col+8.),118.,col,48.,
+            _choose.bind(key),"selected" if pick_kind==key else "default","chevron--down",16)
+        btn.name="AircraftFilter" if i==0 else "AirportFilter"
+        btn.tooltip_text=all_models if i==0 else "  /  ".join(filters.bases.map(_site))
+        btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        btn.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    C.button(body,"当前计划",side-174.,118.,134.,48.,_reset_all,"ghost","renew",16)
+    if pick_kind.is_empty():_list(width)
+    else:_picker(width)
+    _brief()
+    if theme_light:C._light(body)
+
+func _reset_all()->void:
+    _reset()
+    pick_kind=""
+    _refresh()
+
+func _choose(key:String)->void:
+    pick_kind=key if key!=pick_kind else ""
+    _refresh()
+
+func _toggle(key:String,value:Variant)->void:
+    var chosen:Array=filters[key]
+    if chosen.has(value):chosen.erase(value)
+    else:chosen.append(value)
+    filters.page=0
+    _refresh()
+
+func _all(key:String,value:bool)->void:
+    filters[key]=(fleet.duplicate() if key=="models" else range(fields.size())) if value else []
+    filters.page=0
+    _refresh()
+
+func _picker(width:float)->void:
+    var aircraft:=pick_kind=="models"
+    var hint:="只选本机时自动搭配 AI。多选时从所选机型中安排同伴。" if aircraft else "同一机场可选择多个跑道起点。"
+    C.label(body,hint,40.,188.,width-191.,39.,16,C.MUTED)
+    C.button(body,"全选",side-224.,188.,87.,39.,_all.bind(pick_kind,true),"ghost","",16)
+    C.button(body,"清空",side-132.,188.,92.,39.,_all.bind(pick_kind,false),"ghost","",16)
+    var scroll:=ScrollContainer.new()
+    C.place(body,scroll,40.,241.,width,size.y-335.)
+    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    var grid:=GridContainer.new()
+    grid.columns=3 if width>=700. else 2
+    grid.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    scroll.add_child(grid)
+    var values:Array=fleet if aircraft else range(fields.size())
+    for value in values:
+        var active:bool=filters[pick_kind].has(value)
+        var title:String=value if aircraft else _site(value)
+        if aircraft and value not in pilots:title+="   ·   AI"
+        var btn:=C.button(grid,title,0.,0.,0.,0.,_toggle.bind(pick_kind,value),
+            "selected" if active else "default","checkmark" if active else "",17)
+        btn.custom_minimum_size.y=51.
+        btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+        btn.name="Pick"+str(value)
+    C.label(body,"已选 %d 项    ·    %d 个任务"%[filters[pick_kind].size(),choices.size()],40.,size.y-74.,width-211.,48.,17,C.PALE)
+    C.button(body,"查看任务",side-211.,size.y-78.,171.,53.,_choose.bind(""),"primary","arrow--right",17).name="ShowTasks"
+
+func _change_group(index:int)->void:
+    filters.group=index
+    filters.page=0
+    _refresh()
+
+func _page(index:int)->void:
+    filters.page=clampi(index,0,_pages()-1)
+    _refresh()
+
+func _select(plan:Dictionary)->void:
+    filters.picked=plan
+    _refresh()
+
+func _list(width:float)->void:
+    var tab:=minf(120.,(width-148.)/5.)
+    for i in FILTERS.size():
+        C.button(body,FILTERS[i],40.+tab*i,190.,tab-2.,43.,_change_group.bind(i),
+            "selected" if i==filters.group else "ghost","",17).name="Filter"+str(i)
+    var total:=C.label(body,"%d 个任务"%choices.size(),side-207.,190.,167.,43.,16,C.MUTED)
+    total.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    if choices.is_empty():
+        var why:="请至少选一个机场和一种可驾驶机型，或切换任务类别。"
+        if not filters.models.is_empty() and filters.models.all(func(id):return id not in pilots):
+            why="所选机型仅供 AI 使用。添加一架可驾驶机型后查看混合编队。"
+        C.label(body,"没有相符的任务",40.,283.,width,49.,24,C.INK,1)
+        C.label(body,why,40.,346.,width,55.,17,C.MUTED)
+        return
+    var x:=[16.,width*.237,width*.419,width*.658]
+    var lens:=[x[1]-x[0]-6.,x[2]-x[1]-6.,x[3]-x[2]-6.,width-x[3]-10.]
+    for k in 4:C.label(body,["任务","本机","起点","同伴 / 对方"][k],40.+x[k],239.,lens[k],37.,15,C.MUTED)
+    var start:int=filters.page*limit
+    for i in range(start,mini(start+limit,choices.size())):
+        var p:Dictionary=choices[i]
+        var active:bool=selected==p
+        var row:=C.button(body,"",40.,278.+(i-start)*72.,width,69.,_select.bind(p),
+            "selected" if active else "default")
+        row.name="Mission"+str(i)
+        var values:=[_title(p),str(p.aircraft),_site(p.runway),_team(p)]
+        row.tooltip_text="   ·   ".join(values)
+        for k in 4:
+            C.label(row,values[k],x[k],0.,lens[k],67.,16 if k==3 or width<830. else 18,
+                C.PALE if active and k==0 else C.MUTED if k==3 else C.INK,1 if k==0 else 0)
+    var yy:=size.y-62.
+    C.label(body,"第 %d / %d 页"%[filters.page+1,_pages()],40.,yy,width-292.,44.,16,C.MUTED)
+    C.button(body,"上一页",side-288.,yy,119.,44.,_page.bind(filters.page-1),"default","arrow--left",16).disabled=filters.page<=0
+    C.button(body,"下一页",side-163.,yy,123.,44.,_page.bind(filters.page+1),"default","arrow--right",16).disabled=filters.page+1>=_pages()
+
+func draft()->Dictionary:
+    if selected.is_empty():return {}
+    var plan:=source.duplicate(true)
+    if selected.aircraft!=plan.aircraft:plan.erase("stations")
+    plan.erase("opposingWingman")
+    plan.merge(selected,true)
+    return plan
+
+func _load(idx:int)->void:
+    var stored:Dictionary=saved.get_value("tasks","plan"+str(idx),{})
+    if not _available(stored):
+        notice.emit("存档中的机型或机场不可用")
+        return
+    apply_plan.emit(stored.duplicate(true))
+
+func _store(idx:int)->void:
+    var plan:=draft()
+    if plan.is_empty():return
+    saved.set_value("tasks","plan"+str(idx),plan)
+    if saved.save(save_path)!=OK:
+        saved.clear()
+        saved.load(save_path)
+        notice.emit("无法保存飞行计划")
+    else:_refresh()
+
+func _apply()->void:
+    if not selected.is_empty():apply_plan.emit(draft())
+
+func _brief()->void:
+    var x:=side+30.
+    var w:=size.x-side-60.
+    C.label(body,"任务简报",x,27.,w,48.,28,C.INK,1)
+    if not selected.is_empty():
+        var f:Dictionary=fields[selected.runway]
+        C.label(body,_title(selected),x,92.,w,48.,26,C.PALE,1)
+        C.label(body,"%s    %s    %s / %s"%[selected.aircraft,f.name,f.end,f.opposite],x,143.,w,41.,18,C.INK)
+        var intro:=C.label(body,BRIEFS[selected.scenario],x,193.,w,75.,17,C.MUTED)
+        intro.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        intro.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+        if selected.scenario in [4,5,8]:
+            var ally:String="本机   "+selected.aircraft
+            if selected.scenario!=8:ally+="    +    "+selected.wingman
+            if selected.scenario==4:ally+="    +    "+selected.opponent
+            C.label(body,ally,x,263.,w,36.,17,C.INK)
+            if selected.scenario!=4:
+                var red:String="对方   "+selected.opponent
+                if selected.scenario==5:red+="    +    "+str(selected.get("opposingWingman",selected.wingman))
+                C.label(body,red,x,301.,w,36.,17,C.WARN)
+    else:C.label(body,"选择任务后查看出场机型",x,112.,w,48.,18,C.MUTED)
+    var yy:=maxf(350.,size.y-418.)
+    C.divider(body,x,yy,w)
+    C.label(body,"本地飞行计划",x,yy+9.,w,46.,19,C.INK,1)
+    var spacing:=minf(87.,(size.y-yy-145.)/3.)
+    for i in 3:
+        var stored:Dictionary=saved.get_value("tasks","plan"+str(i),{})
+        var offset:=yy+56.+i*spacing
+        var text_:="空存档" if not _available(stored) else str(stored.aircraft)+"    "+_title(stored)
+        var title:=C.label(body,text_,x,offset,w-187.,spacing-3.,16,C.MUTED if stored.is_empty() else C.INK)
+        title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+        if _available(stored):title.tooltip_text=text_+"   "+_site(stored.runway)
+        C.button(body,"保存",x+w-178.,offset+(spacing-39.)*.5,84.,39.,_store.bind(i),"secondary","",16).disabled=selected.is_empty()
+        C.button(body,"载入",x+w-88.,offset+(spacing-39.)*.5,88.,39.,_load.bind(i),"default","",16).disabled=stored.is_empty()
+    primary.move_to_front()
+    primary.disabled=selected.is_empty()

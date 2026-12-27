@@ -19,6 +19,8 @@ TRIAL = re.compile(r"^TRIAL (\w+) at ([\d.]+) part ([-\d.]+)", re.MULTILINE)
 
 def routes():
     yield "workflow", []
+    yield "missions", ["--missions-qa"]
+    yield "missions-compact", ["--missions-qa","--mobile"]
     yield "airfields", ["--airfields-qa"]
     yield "airfields-compact", ["--airfields-qa","--mobile"]
     for preset in range(7):
@@ -34,6 +36,10 @@ def validate(name, log):
     error = ERROR.search(log)
     if error:
         raise RuntimeError(log[error.start():error.start()+450])
+    if name.startswith("missions"):
+        if not re.search(r"^MISSION COMPLETE .+ errors 0$", log, re.MULTILINE):
+            raise RuntimeError("mixed mission or local save check incomplete")
+        return {"seats": 4}
     if name.startswith("airfields"):
         done = re.search(r"^AIRFIELD COMPLETE (\d+) errors 0$", log, re.MULTILINE)
         expected = len(json.loads((ROOT/"data/airfields.json").read_text(encoding="utf8")))

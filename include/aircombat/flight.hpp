@@ -39,6 +39,8 @@ struct Mission {
     int runway=0, players=1, loadout=0;
     std::optional<std::array<Weapon,max_stations>> fit;
     std::string opponent="MiG-29A", wingman="F-5A";
+    // An empty value preserves the paired type in legacy intercepts.
+    std::string opposing_wingman{};
     unsigned seed=20;
     std::optional<unsigned> weather_seed;
     double cover=-1.;

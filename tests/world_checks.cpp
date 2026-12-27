@@ -82,6 +82,33 @@ void departure(Terrain& terrain) {
         require(p.alive() && event(w,"liftoff") && w.objective==1,"sortie departure");
     }
 }
+void mixed_slots(Terrain& t){
+    Mission m;
+    m.scenario=Scenario::intercept;
+    m.weather=Weather::clear;
+    m.aircraft="J-7G";m.wingman="F-5A";m.opponent="MiG-29A";m.opposing_wingman="F-20";
+    World four("data/fdm",t,m);
+    require(four.slots.size()==4,"incomplete mixed sortie");
+    four.advance(60);
+    for(int i=0;i<4;++i){
+        const auto& a=four.at(i);
+        const char* expected[]={"J-7G","F-5A","MiG-29A","F-20"};
+        require(a.spec.id==expected[i] && a.team==i/2 && a.alive(),"mixed assignment mismatch");
+        require(a.control==(i?Control::computer:Control::pilot),"AI / pilot seat mixup");
+        if(i%2)require(a.task.leader==i-1,"invalid team leader");
+    }
+    m.opposing_wingman.clear();
+    World legacy("data/fdm",t,m);
+    require(legacy.at(3).spec.id==m.wingman,"old sortie changed companion");
+    m.scenario=Scenario::formation;
+    m.wingman="B737-800";m.opponent="F-20";
+    World trio("data/fdm",t,m);
+    trio.advance(240);
+    require(trio.slots.size()==3 && trio.at(1).spec.id=="B737-800" && trio.at(1).alive() &&
+        trio.at(1).team==0 && trio.at(1).control==Control::computer && trio.at(2).team==0,
+        "mixed formation omitted airliner or assigned wrong team");
+}
+
 void formation(Terrain& t) {
     Mission m; m.scenario=Scenario::formation;m.weather=Weather::clear;
     World w("data/fdm",t,m);
@@ -401,7 +428,7 @@ int main(int argc,char** argv) {
         catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     }
     int failures=0;
-    for(auto check : {scenario_grid,departure,formation,sensors,impact,pedal_stability,duel_response,
+    for(auto check : {scenario_grid,departure,mixed_slots,formation,sensors,impact,pedal_stability,duel_response,
                       physics_rates_and_sas,wing_tear_fire_and_rod,ai_gun_lethality,dump_audit_regressions}) {
         try{check(t);}
         catch(const std::exception& e){std::cout<<"FAILED "<<e.what()<<'\n';++failures;}
