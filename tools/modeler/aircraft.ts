@@ -156,12 +156,18 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     // outboard/above the lower engine barrel (sealed by flush doors in cruise).
     openWell(outer,handed(side,[.885,.042,-2.591],[1.354,.35,-1.594]));
     const bay=group(parent,"gear bay");
-    // Keep the liner at the upper surface of the trunnion cavity.
-    box(bay,p.darkMetal,[1.895*side,.143,-.636],[.902,.012,1.252]);
-    for(const x of [1.455,2.345])
-      box(bay,p.frame,[side*x,.097,-.637],[.016,.083,1.238]);
-    for(let j=0;j<6;j++)
-      rod(bay,p.steel,[1.46*side,.133,-1.166+j*.209],[2.33*side,.133,-1.166+j*.209],.007);
+    // The roof sits between the folded tyre and the curved upper wing.
+    // Keep the trunnion sides inside the recess and carry the cross ribs
+    // above the axle, including the wheel's 90 degree swivel.
+    const roof:Station[]=[
+      [-1.297,.298,.171,.186,side*1.896,.64],[-1.154,.435,.192,.205,side*1.896,.57],
+      [-.685,.465,.198,.21,side*1.896,.61],[-.208,.432,.193,.205,side*1.896,.57],
+      [.081,.229,.169,.184,side*1.896,.69]];
+    loft(bay,p.darkMetal,smoothLoft(roof,3),32);
+    for(let j=0;j<5;j++){
+      const z=-1.048+.187*j;
+      line(bay,p.steel,[[1.49*side,.18,z],[1.89*side,.19,z],[2.30*side,.18,z]],.006,6,3);
+    }
   }
   const lip=(d:number):Station=>[nose+d,rows[0][1],rows[0][2],rows[0][3],rows[0][4],rows[0][5]];
   sweep([lip(0),lip(-.009),lip(-.007),lip(.014)],[1,.987,.961,.946],p.plain,parent,true);
@@ -261,6 +267,14 @@ function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
         const top=edge+depth,low=edge-depth;
         let y=sign>0?lerp(top,crown,Math.pow(1.-s,1.46)):
           lerp(low,base,Math.pow(1.-s,.66));
+        if(sign<0 && z<=-1.31 && z>=-4.13){
+          // Carry the chine over the top of the swept intake lip. The
+          // lower skin must clear the full bore up to the fan station.
+          const weight=clamp((z+4.13)/.5)*clamp((-1.31-z)/.5)*clamp((1.531-x)/.145);
+          const ceiling=lerp(top,crown,Math.pow(1.-s,1.46))-.012;
+          const target=Math.min(ceiling,.15+.155*(x-.889));
+          y=lerp(y,Math.max(y,target),weight);
+        }
         // The shoulder used to extend down through the circular jet
         // pipe and cross the visible flame holder. Wrap the lower surface
         // onto the fixed sleeve upstream of the moving petals.
@@ -322,7 +336,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   const shark=p.id==="F-20";
   const mat=p.wings[i], span=mig?5.654:shark?4.039:4.065;
   const fillet:Rib[]=shark?[
-    [.755,-1.018,2.019,-.351,.074],[1.041,-1.332,2.011,-.332,.087],[1.106,-1.988,2.001,-.316,.081],
+    [.755,-.765,2.019,-.351,.074],[1.041,-.892,2.011,-.332,.087],[1.143,-1.988,2.001,-.316,.081],
     [1.327,-1.954,1.97,-.282,.083],[1.51,-.589,1.905,-.242,.072],
     [1.652,-.37,1.898,-.226,.067]
   ]:[
@@ -600,7 +614,7 @@ export class Jet {
       [.861,.302,-.443,.345,.648*side,.94],[1.798,.297,-.418,.344,.569*side],
     ],3);
     const f20Fillet:Rib[]=[
-      [.755,-1.018,2.019,-.351,.074],[1.041,-1.332,2.011,-.332,.087],[1.106,-1.988,2.001,-.316,.081],
+      [.755,-.765,2.019,-.351,.074],[1.041,-.892,2.011,-.332,.087],[1.143,-1.988,2.001,-.316,.081],
       [1.327,-1.954,1.97,-.282,.083],[1.51,-.589,1.905,-.242,.072],[1.652,-.37,1.898,-.226,.067],
     ];
     const f20DL=id==="F-20"?f20Duct(-1):[],f20DR=id==="F-20"?f20Duct(1):[];
@@ -634,13 +648,19 @@ export class Jet {
         return wingBottomY(planRibs,Math.abs(wx),.282)??-.236;
       const underside=ys.length?Math.min(...ys):station(bodyLoft,wz)[2];
       if(mig&&Math.abs(wx)>1.3){
-        const x=Math.abs(wx),z=wz;
-        const ramp=(t:number)=>{const f=clamp(t);return f*f*(3-2*f);};
-        const bay=ramp((x-1.355)/.161)*ramp((2.475-x)/.161)*
-                  ramp((z+1.319)/.195)*ramp((.157-z)/.327);
-        const strut=ramp((x-1.355)/.079)*ramp((2.077-x)/.22)*
-                    ramp((z+.936)/.39)*ramp((1.167-z)/.132);
-        return lerp(underside,-.342+.032*Math.abs(z+.691),Math.max(bay,strut));
+        // Two intersecting shells follow the tyre and drag brace. Their
+        // contours run across the door cuts into the fixed root fillet.
+        const x=Math.abs(wx);
+        const dome=(u:number,v:number,h:number)=>h*Math.max(0,1-u*u-v*v)**1.45;
+        const tyre=dome((x-1.864)/.797,(wz+.659)/.989,.382);
+        const strut=dome((x-1.465)/.615,(wz-.627)/1.408,.329);
+        // A long secondary ridge joins the wheel crown to the knuckle.
+        const keel=dome((x-1.49)/.672,(wz+.128)/1.731,.287);
+        const crown=(a:number,b:number)=>.5*(a+b+Math.hypot(a-b,.053));
+        const arc=.062-crown(crown(tyre,strut),keel);
+        const native=wy??underside;
+        const blend=clamp((Math.max(tyre,strut,keel)-.004)/.041);
+        return lerp(native+.012,Math.min(native,arc),blend*blend*(3-2*blend));
       }
       return underside;
     };
@@ -649,6 +669,33 @@ export class Jet {
     for(const [i,side] of [-1,1].entries()){
       engines(parts,p,mig,side,i,anim);
       liftingSurfaces(parts,p,mig,side,i,anim);
+      if(mig){
+        // Continuous fairing beyond the moving boundaries. The aperture
+        // rims use exactly the same samples as the two door leaves.
+        const surround=group(parts[Part.RootL+i],"wheel fairing");
+        const patch=(x0:number,x1:number,z0:number,z1:number,nx:number,nz:number)=>{
+          const xyz:number[]=[],uv:number[]=[],faces:number[]=[];
+          for(let v=0;v<=nz;v++)for(let u=0;u<=nx;u++){
+            const z=lerp(z0,z1,v/nz), x=lerp(x0,x1,u/nx);
+            const le=lerp(-2.420,-1.508,clamp((x-1.687)/.873));
+            const off=Math.min(1,Math.max(0,(le+.27-z)/.21));
+            const y=skinY(x*side,z);
+            xyz.push(side*x,y-.002+off*.12,z);
+            uv.push((x-1.30)/1.48,(z+1.78)/3.91);
+            if(u&&v){
+              const k=v*(nx+1)+u;
+              if(z<le+.045)continue;
+              if(side>0)faces.push(k-nx-2,k-nx-1,k,k-nx-2,k,k-1);
+              else faces.push(k-nx-2,k,k-nx-1,k-nx-2,k-1,k);
+            }
+          }
+          mesh(surround,surface(xyz,uv,faces),p.belly);
+        };
+        patch(1.355,2.475,-1.710,-1.319,36,12);
+        patch(2.475,2.746,-1.319,.157,10,32);
+        patch(2.077,2.746,.157,.46,22,10);
+        patch(1.355,2.077,1.167,2.014,18,24);
+      }
       if(mig || i===0) verticalTail(parts[Part.FinL+i],p,mig,side,anim);
       anim.push(landingGear(parts[Part.GearL+i],p,mig,i+1,[side*track,0,main],h,skinY));
       const panel=plans[id].ribs;

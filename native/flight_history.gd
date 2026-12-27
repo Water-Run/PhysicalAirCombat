@@ -56,7 +56,7 @@ func record(frame:Dictionary)->void:
 # a measurement. In particular a missing field does not imply a miss.
 static func describe(event:Dictionary,slot:=-1)->String:
     var title:String=EVENTS.get(event.key,event.key)
-    if event.key not in ["direct","proximity","collision"] or not event.has("workJ"):return title
+    if event.key not in ["direct","proximity","collision","inert_contact","inert_exit","ricochet"] or not event.has("workJ"):return title
     var received:bool=event.actor==slot if event.key=="collision" else event.target==slot
     var subject:="" if slot<0 else ("本机" if received else "对方")
     var joules:=float(event.workJ)

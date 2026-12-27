@@ -5,6 +5,7 @@ import * as T from "three";
 import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,
         sectionPoint,station,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
 import {openWell,handed,noseWell,stationBottomY} from "./bays";
+import {eagleBrake} from "./eagle_brake";
 import {smoothLoft} from "./sections";
 import {ejectionSeat,jetPipe,landingGear,stores,type Animate,type JetPose} from "./mechanics";
 import {equipment} from "./aircraft";
@@ -27,7 +28,7 @@ function slopingIntake(m:T.Mesh){
   for(let i=0;i<p.count;++i){
     const z=p.getZ(i);
     const lower=clamp((.726-p.getY(i))/1.352);
-    p.setZ(i,z+1.838*lower*clamp((-2.89-z)/2.615));
+    p.setZ(i,z+shape.cowl.lipSweep*lower*clamp((-2.89-z)/2.615));
   }
   m.geometry.computeVertexNormals();
 }
@@ -82,7 +83,7 @@ export class Eagle {
     openWell(deck,[[-.242,-.94,-6.86],[.242,-.05,-4.463]],true);
     noseWell(this.parts[13],p,false,[[-.235,-.39,-6.86],[.235,.23,-4.463]],-.315);
     for(const side of [-1,1])openWell(shell,handed(side,[.492,-1.,-1.071],[1.634,-.121,1.473]),true);
-    for(const z of [-8.995,-8.962,-7.81,-4.106,-2.39,.369,2.31])
+    for(const z of [-8.995,-8.962,-7.81,-4.106,.369,2.31])
       hoop(z<shape.seams[0]?nose:keel,z===-8.995?p.black:p.steel,station(rows,z),.004);
     for(const side of [-1,1]){
       for(const z of [-8.14,-7.93]){
@@ -95,27 +96,13 @@ export class Eagle {
       const antenna=sectionPoint(station(rows,-5.27),side*1.23);
       box(nose,p.strut,antenna,[.013,.031,.458],.006);
     }
-    // Ventral antenna blades and a dorsal clamshell brake.
+    // Ventral antenna blade.
     quad(nose,p.plain,[[-.004,-.338,-7.477],[-.004,-.59,-7.283],[-.004,-.583,-7.19],[-.004,-.339,-7.224]]);
-    const hinge:V=[0,1.093,-2.578];
-    const brake=group(keel,"dorsal brake",hinge);
-    brake.userData.side=1;
-    const panel:Station[]=[
-      [-2.578,.42,1.012,1.095,0,.51],[-2.495,.52,1.026,1.092,0,.46],
-      [-2.02,.54,.952,1.014,0,.45],[-1.2,.519,.831,.901,0,.458],
-      [-.887,.503,.784,.856,0,.53],[-.828,.461,.783,.85,0,.56]];
-    loft(brake,p.plain,smoothLoft(panel,4),36,undefined,hinge);
-    const last=panel.at(-1)!;
-    loft(brake,p.steel,[last,[-.821,.006,.806,.809]],36,undefined,hinge);
-    rod(keel,p.darkMetal,[-.363,1.059,hinge[2]],[.363,1.059,hinge[2]],.034);
-    for(const side of [-1,1]){
-      line(brake,p.darkMetal,panel.map(([z,w,b])=>[side*w*.75,b-hinge[1]+.001,z-hinge[2]] as V),.009);
-      const x=side*.202;
-      box(keel,p.darkMetal,[x,.942,-2.139],[.092,.059,.398],.022);
-    }
+    // The short turtledeck terminates ahead of the brake hinge.
     const spine:Station[]=[[-4.52,.349,.949,1.265],[-4.01,.39,.957,1.282],[-3.2,.35,.883,1.19],
-      [-2.49,.26,.798,1.044],[-1.92,.151,.7,.96],[-.326,.09,.58,.704]];
+      [-2.82,.401,.807,1.127],[-2.68,.414,.803,1.092],[-2.655,.41,.792,1.074]];
     loft(keel,p.body,smoothLoft(spine,3),28,undefined,undefined,bodyRange);
+    this.animate.push(eagleBrake(keel,shell,p,bodyRange));
     box(keel,p.strut,[0,1.181,-3.06],[.037,.25,.096],.013).rotation.x=.41;
     const beacon=group(keel,"beacon",[0,1.257,-3.017]);
     bulb(beacon,p.red,[0,0,0],[.037,.035,.065],12);
@@ -180,16 +167,38 @@ export class Eagle {
       const [z,w,b,t,x=0]=first,y=(t+b)/2;
       return [z+offset,w*k,y+(b-y)*k,y+(t-y)*k,x,.157];
     };
-    const skin=loft(m,p.intake,smoothLoft(profile.slice(0,-1),4),56,undefined,undefined,[z0,z1]);
-    slopingIntake(skin);
+    const hinge=shape.cowl.hinge as V;
+    const trunnion=group(m,"inlet cowl",hinge);
+    trunnion.userData.engine=i;
+    trunnion.userData.extension=shape.cowl.travel;
+    // Put the rigid lip and its return wall on one bearing. The stationary
+    // throat runs under the moving collar, keeping the duct sealed.
+    const moving=group(trunnion,"intake collar",[0,-hinge[1],-hinge[2]]);
+    const rows=smoothLoft(profile.slice(0,-1),4);
+    const seam=rows.findIndex(r=>Math.abs(r[0]-hinge[2])<.0001);
+    if(seam<1)throw new Error("Unregistered inlet bearing");
+    const skin=loft(m,p.intake,rows.slice(seam),56,undefined,undefined,[z0,z1]);
+    const joint=station(rows,hinge[2]);
+    const sleeve=(z:number,scale:number):Station=>[z,joint[1]*scale,lerp(.18,joint[2],scale),
+        lerp(.18,joint[3],scale),joint[4],joint[5]];
+    loft(m,p.steel,[sleeve(-3.81,.951),sleeve(-3.603,.972),sleeve(-3.58,1.)],56);
+    const hood=loft(moving,p.intake,rows.slice(0,seam+1),56,undefined,undefined,[z0,z1]);
+    slopingIntake(hood);
+    loft(moving,p.steel,[sleeve(-3.581,1.001),sleeve(-3.574,.951)],56);
+    this.animate.push(state=>trunnion.rotation.x=-shape.cowl.travel*(state.inlet?.[i]??0));
     openWell(skin,handed(s,[.492,-1.,-1.071],[1.634,-.104,1.473]),true);
-    const lipSkin=loft(m,p.steel,[lip(.012,1),lip(-.012,.997),lip(-.015,.964),lip(.013,.94)],56);
+    const lipSkin=loft(moving,p.steel,[lip(.012,1),lip(-.012,.997),lip(-.015,.964),lip(.013,.94)],56);
     slopingIntake(lipSkin);
     const channel=group(m,"intake duct");
     const inlet=[lip(.013,.94),lip(.241,.92),lip(.783,.893),lip(1.41,.846),lip(2.16,.778),
         [z0+2.655,.274,-.33,.32,s*1.08,.507],[z0+2.846,.238,-.23,.24,s*1.08,.86]] as Station[];
-    const inner=loft(channel,p.darkMetal,smoothLoft(inlet,3).reverse(),56);
+    const movingDuct=group(moving,"intake duct");
+    const inner=loft(movingDuct,p.darkMetal,smoothLoft(inlet.slice(0,5),3).reverse(),56);
     slopingIntake(inner);
+    loft(channel,p.darkMetal,smoothLoft(inlet.slice(4),3).reverse(),56);
+    // A flared transition overlaps both travel extremes. Without the
+    // lower return the open lip can expose the forward gear-bay wall.
+    loft(channel,p.darkMetal,[lip(1.779,.953),lip(2.058,.879),lip(2.16,.778)].reverse(),56);
     const fan=group(channel,"front fan",[s*1.08,.017,z0+2.817]);
     fan.userData.engine=i;
     disc(channel,p.cavity,[s*1.08,.017,z0+2.859],.362,40).rotation.y=Math.PI;
@@ -203,8 +212,9 @@ export class Eagle {
     // Split intake shoulder, service vents and recessed outer cheek.
     const tower=this.parts[3+i];
     const strake:Station[]=[
-      [-4.677,.013,.457,.495,s*1.393],[-4.015,.147,.401,.547,s*1.429,.63],
-      [-3.414,.249,.332,.58,s*1.511,.593],[-2.467,.455,.221,.582,s*1.508,.612],
+      [-4.677,.013,.457,.495,s*1.466],[-4.015,.112,.401,.547,s*1.554,.63],
+      [-3.414,.18,.332,.58,s*1.612,.593],[-2.987,.244,.248,.586,s*1.651,.621],
+      [-2.467,.455,.221,.582,s*1.508,.612],
       [-1.873,.52,.123,.581,s*1.528,.569],[.837,.54,.073,.545,s*1.544,.575],
       [2.785,.455,.072,.456,s*1.553,.652],[3.652,.369,.066,.4,s*1.55,.679],
       [4.561,.209,.059,.291,s*1.618,.777],[5.416,.146,.056,.251,s*1.662,.859],
@@ -213,12 +223,17 @@ export class Eagle {
     loft(tower,p.shoulder,smoothLoft(strake.slice(0,bearing+1),4),32);
     loft(this.parts[2],p.plain,smoothLoft(strake.slice(bearing),4),32);
     for(let j=0;j<2;j++){
-      const a=group(m,"bypass vent",[s*(1.036+.072*j),.756,-4.24+.975*j]);
+      const z=-4.24+.975*j;
+      const ventX=s*(1.036+.072*j);
+      const roof=(q:number)=>station(rows,q)[3];
+      const a=group(j?m:moving,"bypass vent",[ventX,roof(z),z]);
+      a.rotation.x=-Math.atan2(roof(z+.1)-roof(z-.1),.2);
       const count=j?9:5;
       const width=j?.414:.31;
-      box(a,p.cavity,[0,0,0],[.28,.016,width],.004);
-      for(let n=0;n<count;n++)box(a,p.steel,[0,.008,width*((n+.5)/count-.5)],
-          [.265,.012,width/count*.821]).rotation.x=.266;
+      box(a,p.frame,[0,-.003,0],[.289,.012,width+.012],.005);
+      box(a,p.cavity,[0,.003,0],[.268,.003,width],.002);
+      for(let n=0;n<count;n++)box(a,p.steel,[0,.007,width*((n+.5)/count-.5)],
+          [.258,.004,width/count*.48]).rotation.x=.195;
     }
     // Fair the outboard nacelle into the fin saddle without bridging
     // the stabilator hinge or entering the moving hot sleeve.

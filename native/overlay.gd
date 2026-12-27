@@ -286,8 +286,25 @@ func _touch_controls()->void:
     _line(pad_center+Vector2(-153.,140.),pad_center+Vector2(153.,140.),WINDOW,28.)
     draw_circle(pad_center+Vector2(input.yaw_touch*138.,140.),16.,C.PALE)
 
+func _hold_ring(fill:float)->void:
+    var o:=size*.5
+    var tint:=C.WARN
+    draw_circle(o,48.,Color("09131eeb"))
+    draw_arc(o,42.,0.,TAU,96,Color("435161"),4.,true)
+    draw_arc(o,42.,-PI*.5,-PI*.5+TAU*fill,96,tint,5.,true)
+    draw_string(C.font(2),o+Vector2(-40,13),str(ceili(3.*(1.-fill))),HORIZONTAL_ALIGNMENT_CENTER,80.,35,C.INK)
+    # A pilot, bucket seat and upward escape arrow, below the ring.
+    var b:=o+Vector2(0.,76.)
+    draw_circle(b,23.,Color("09131ed9"))
+    draw_polyline(PackedVector2Array([b+Vector2(-14,-6),b+Vector2(-9,9),b+Vector2(6,9)]),C.INK,2.6,true)
+    draw_circle(b+Vector2(-5,-6),3.,C.INK)
+    draw_polyline(PackedVector2Array([b+Vector2(-5,-2),b+Vector2(-2,4),b+Vector2(7,4),b+Vector2(10,11)]),C.INK,2.4,true)
+    draw_line(b+Vector2(8,0),b+Vector2(8,-14),tint,2.5,true)
+    draw_polyline(PackedVector2Array([b+Vector2(3,-9),b+Vector2(8,-14),b+Vector2(13,-9)]),tint,2.3,true)
+
 func _draw()->void:
     if state.is_empty():return
+    if input.hold_fill>0. and not paused:_hold_ring(input.hold_fill)
     if int(p.end)==6:return
     if clean:return
     if on_glass and not panel_open:_touch_controls()

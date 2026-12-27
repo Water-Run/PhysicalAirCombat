@@ -52,6 +52,14 @@ func sample(packet:Dictionary,phase:="travel")->void:
             var slip:float=(n.transform*end).distance_to(action.base*end)
             max_slip=maxf(max_slip,slip)
             check(slip<.00015,"upper bearing slip")
+        if action.label in ["brake cylinder","brake piston"]:
+            var data_:Dictionary=n.get_meta("motion")
+            var foot:=RIG.vec(data_.base)
+            var end:=RIG.vec(data_.eye).rotated(Vector3.RIGHT,-data_.stroke*packet.own.surfaces[5])
+            var contact:float=foot.distance_to(end)
+            check(contact>1.04 and contact<2.0,"brake cylinder exceeded overlap")
+            var point:=foot if action.label=="brake cylinder" else end
+            check(n.position.distance_to(point)<.00015 and n.basis.y.dot(foot.direction_to(end))>.99999,"brake bearing slip")
         if action.label=="variable nozzle":
             check(n.transform.origin.distance_to(action.base.origin)<.0001 and n.scale.is_equal_approx(Vector3.ONE),"unseated nozzle")
         if action.label=="runway lens" and n.visible:
@@ -144,6 +152,8 @@ func _details(prefix:String)->void:
 func run()->void:
     stage.choose_backdrop(2)
     var models:=OS.get_cmdline_user_args()
+    var clean_only:=models.has("--geometry-only")
+    if clean_only:models.remove_at(models.find("--geometry-only"))
     if models.is_empty():models=PackedStringArray(["F-20","MiG-29A","F-5A","J-7G","B737-800","F-15C","J-12"])
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
     for id in models:
@@ -153,6 +163,11 @@ func run()->void:
         frames=0
         motion=FileAccess.open(folder+model+".jsonl",FileAccess.WRITE)
         if not stage.inspect(sim,{"loadout":0},model,0,profiles[model],"plan"):quit(3);return
+        if clean_only:
+            var cruise:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"stand","steps":2})))
+            sample(cruise,"clean")
+            motion.close()
+            continue
         var scale_m:=_camera_scale()
         var dist:=scale_m*1.38
         var tail:=Vector3(0.,scale_m*.06,scale_m*.27)
@@ -201,6 +216,37 @@ func run()->void:
                 if float(clean.own.gear)<=.0005 and float(clean.own.surfaces[4])<=.001 and float(clean.own.surfaces[5])<=.001:break
         await _capture_orbit("clean",dist)
         await _details("clean")
+        await shot("loaded-ventral",Vector3(-.28,-.825,-.63)*dist*.67,Vector3.ZERO)
+        if model=="MiG-29A":
+            await shot("loaded-main",Vector3(3.5,-3.83,-1.52),Vector3(1.96,-.06,-.22))
+        if profiles[model].get("role","")!="liner":
+            if not stage.inspect(sim,{"loadout":3},model,0,profiles[model],"plan"):quit(3);return
+            var neutral:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"stand","steps":2})))
+            sample(neutral,"bare")
+            await shot("bare-ventral",Vector3(-.28,-.825,-.63)*dist*.67,Vector3.ZERO)
+            var cx:float={"MiG-29A":1.95,"F-20":1.2,"F-15C":1.14,"J-7G":.75}.get(model,1.05)
+            var cz:float=-.2 if model=="MiG-29A" else .63
+            var focus_:=Vector3(cx,-.23,cz)
+            await shot("bare-well",focus_+Vector3(1.62,-3.72,-1.25),focus_)
+            await shot("bare-profile",focus_+Vector3(4.32,-1.12,-.61),focus_)
+            await shot("bare-nadir",focus_+Vector3(.01,-4.63,-.003),focus_)
+            if model=="F-15C":
+                await shot("brake-closed",Vector3(1.43,4.7,-2.62),Vector3(0.,.91,-1.41))
+            for power in [.5,1.]:
+                var reached:=0.
+                for i in 80:
+                    var moved:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"stand","buttons":[["airbrake",1.]],"steps":3})))
+                    sample(moved,"speedbrake")
+                    reached=float(moved.own.surfaces[5])
+                    if reached>=power-.003:break
+                if model in ["F-15C","MiG-29A"]:check(reached>=power-.003,"brake stopped at "+str(reached))
+                var spine:=Vector3(0.,1.2,-1.56) if model=="F-15C" else Vector3(.0,.2,4.2)
+                if model in ["F-15C","MiG-29A"]:
+                    await shot("brake-"+str(int(power*100)),spine+Vector3(2.5,2.16,3.1),spine)
+                    if model=="F-15C" and power==1.:
+                        await shot("brake-above",spine+Vector3(1.62,3.49,-2.41),spine)
+                        await shot("brake-side",spine+Vector3(4.08,.55,.59),spine)
+                        await shot("brake-inner",spine+Vector3(.84,.31,3.46),spine+Vector3(0.,.32,-.17))
         stage.rig.inspect(5)
         await shot("cutaway-sideR",Vector3(dist*.82,dist*.18,-dist*.20),Vector3.ZERO)
         stage.rig.inspect(0)

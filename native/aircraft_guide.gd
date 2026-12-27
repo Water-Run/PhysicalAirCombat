@@ -99,7 +99,7 @@ func setup(code:String,a:Dictionary,seat:Dictionary,pilot:bool)->void:
             "模拟采用通用扫描与航迹模型，供电和设备损伤会影响工作状态。未逐批次复现雷达波形和处理器。" if pilot else "AI 飞行逻辑和实机设备分开建模，机型资料仅描述对应的实机配置。"]
     ]
     if not seat.is_empty():
-        sections.append(["连续按三次 J 或按住 Ctrl 连按三次 E。抛盖让出通道后，座椅沿导轨离开机体，火箭助推并稳定姿态，随后人椅分离、主伞充气。",[
+        sections.append(["按住 J 满三秒或按住 Ctrl 连按三次 E。抛盖让出通道后，座椅沿导轨离开机体，火箭助推并稳定姿态，随后人椅分离、主伞充气。",[
             ["pilot","座椅参考",seat.label],["cube","座椅质量","%.0f kg"%seat.mass],
             ["arrow--up-right","离轨速度","%.1f m/s"%seat.rail],["power","助推时长","%.3f s"%seat.boost],
             ["layers","伞面面积","%.1f m²"%seat.canopy],["expand-all","伞绳长度","%.1f m"%seat.lines]],

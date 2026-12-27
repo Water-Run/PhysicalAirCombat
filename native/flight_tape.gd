@@ -16,7 +16,8 @@ const CONFIG:=["aircraft","runway","scenario","weather","loadout","stations","fu
     "hour","seed","weatherSeed","cover","rain","humidity","players","opponent","wingman","opposingWingman","temperature","wind_north","wind_east","pressure","pressure_msl",
     "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection",
-    "testSea","testGear","testCold","testPair"]
+    "testSea","testGear","testCold","testPair","testPeer","testPeerSpeed","testPeerSink","testAspect",
+    "testPeerBank","testPeerPitch","testLead","testAzimuth","testElevation","testRange","testWeapon","testContact"]
 var file:FileAccess
 var reader:FileAccess
 var log_file:FileAccess

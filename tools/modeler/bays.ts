@@ -37,7 +37,8 @@ export function wingBottomY(ribs:Rib[],xAbs:number,z:number):number|null{
 export function contourPanel(
   parent:T.Object3D,outerMat:Paint,innerMat:Paint,pivot:V,
   x0:number,x1:number,z0:number,z1:number,
-  yAt:(wx:number,wz:number)=>number,thickness=.018,nx=10,nz=6
+  yAt:(wx:number,wz:number)=>number,thickness=.018,nx=10,nz=6,
+  leading?:(x:number)=>number
 ){
   const loX=Math.min(x0,x1),hiX=Math.max(x0,x1);
   const loZ=Math.min(z0,z1),hiZ=Math.max(z0,z1);
@@ -46,10 +47,11 @@ export function contourPanel(
   const iPos:number[]=[],iUv:number[]=[],iIdx:number[]=[];
   const gridO:V[][]=[],gridI:V[][]=[];
   for(let j=0;j<=nz;++j){
-    const vz=j/nz,wz=lerp(loZ,hiZ,vz);
+    const vz=j/nz;
     const rowO:V[]=[],rowI:V[]=[];
     for(let i=0;i<=nx;++i){
       const ux=i/nx,wx=lerp(loX,hiX,ux);
+      const wz=lerp(leading?Math.max(loZ,leading(wx)):loZ,hiZ,vz);
       const wy=yAt(wx,wz);
       const po:V=[wx-pivot[0],wy-.002-pivot[1],wz-pivot[2]];
       const pi:V=[wx-pivot[0],wy+thickness-pivot[1],wz-pivot[2]];
@@ -298,7 +300,7 @@ export function openSlot(skin:T.Mesh,cut:Cut,side:number,xAt:(z:number)=>number)
 export const handed=(side:number,lo:V,hi:V):Cut=>side>0?[lo,hi]:[[-hi[0],lo[1],lo[2]],[-lo[0],hi[1],hi[2]]];
 
 export function noseOpening(mig:boolean):Cut{
-  return mig?[[-.314,-.37,-3.337],[.314,.69,-.736]]:[[-.241,-.831,-6.059],[.241,.088,-4.114]];
+  return mig?[[-.3095,-.37,-3.336],[.3155,.69,-.737]]:[[-.241,-.831,-6.059],[.241,.088,-4.114]];
 }
 export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening?:Cut,floorY?:number){
   const [lo,hi]=opening??noseOpening(mig);

@@ -32,20 +32,43 @@ func _run()->void:
             check(initial.own.escape.available,"missing seat "+plane.id)
             input.start(initial.state)
             input.hotas.active=true
-            for i in 3:
-                var key:=InputEventKey.new()
-                key.keycode=KEY_E if ctrl else KEY_J
-                key.ctrl_pressed=ctrl
-                key.pressed=true
-                input.key_event(key)
-                check(not input.hotas.down("right"),"escape sent roll")
-                key.pressed=false
-                input.key_event(key)
-            for i in 3:
-                var buttons:=input.drain()
-                check(buttons.size()==1 and buttons[0][0]=="eject","wrong action")
-                var frame:=request({"op":"frame","buttons":buttons,"steps":1})
-                check(frame.own.escape.presses==(i+1)%3,"wrong trigger count")
+            var key:=InputEventKey.new()
+            key.keycode=KEY_E if ctrl else KEY_J
+            key.ctrl_pressed=ctrl
+            if ctrl:
+                for i in 3:
+                    key.pressed=true
+                    input.key_event(key)
+                    check(not input.hotas.down("right") and input.hold_fill==0.,"chord leaked")
+                    key.pressed=false
+                    input.key_event(key)
+                    var buttons:=input.drain()
+                    check(buttons.size()==1 and buttons[0][0]=="eject","wrong action")
+                    var frame:=request({"op":"frame","buttons":buttons,"steps":1})
+                    check(frame.own.escape.presses==(i+1)%3,"wrong trigger count")
+            else:
+                for cancel in ["release","lost focus",""]:
+                    key.pressed=true
+                    input.key_event(key)
+                    var start:=input.hold_start
+                    check(start>=0,"did not start countdown")
+                    input.advance_escape_hold(start+2999,true)
+                    check(input.hold_fill>.99 and input.hold_fill<1. and input.drain().is_empty(),"premature launch")
+                    if cancel=="release":
+                        key.pressed=false
+                        input.key_event(key)
+                    input.advance_escape_hold(start+3000,cancel!="lost focus")
+                    var buttons:=input.drain()
+                    if cancel!="":
+                        check(buttons.is_empty() and input.hold_fill==0.,"hold not cancelled")
+                    else:
+                        check(buttons.size()==1 and buttons[0][0]=="eject_hold" and input.hold_fill==1.,"hold action")
+                        input.advance_escape_hold(start+5000,true)
+                        check(input.drain().is_empty(),"held key repeated")
+                        request({"op":"frame","buttons":buttons,"steps":1})
+                    key.pressed=false
+                    input.key_event(key)
+                    input.advance_escape_hold(start+6000,true)
             var seat:=request({"op":"frame","steps":214}).own.escape as Dictionary
             check(seat.launched and float(seat.get("boost",0.))>0.,"seat launch/rocket")
             var end:=request({"op":"frame","steps":1200}).own.escape as Dictionary

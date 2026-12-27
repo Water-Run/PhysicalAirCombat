@@ -6,7 +6,7 @@ import sharkLegs from "../../data/gear/F-20.json";
 import freedomLegs from "../../data/gear/F-5A.json";
 import fulcrumLegs from "../../data/gear/MiG-29A.json";
 import {contourPanel} from "./bays";
-import {batch,box,bulb,clamp,color,disc,group,line,mesh,quad,ring,rod,smooth,tau,type V} from "./geometry";
+import {batch,box,bulb,clamp,color,disc,group,lerp,line,mesh,quad,ring,rod,smooth,tau,type V} from "./geometry";
 import type {Paints as Finish,ExteriorId} from "./livery";
 type Paints=Finish<ExteriorId>;
 
@@ -15,11 +15,13 @@ export interface JetPose {
   wheel:[number,number,number];
   compression:[number,number,number];
   steer:number;
+  noseSteer?:number;
   roll:number;
   pitch:number;
   yaw:number;
   flap:number;
   speedBrake:number;
+  inlet?:number[];
   power:[number,number];
   nozzle:[number,number];
   burner:[number,number];
@@ -176,12 +178,20 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const skin=skinY?skinY(wx,wz):hy;
     if(nose||mig||eagle||nan)return skin;
     const x=Math.abs(wx),z=Math.abs(wz-hz);
-    const middle=f20?.738:.669,depth=f20?-.539:-.476;
-    const rim=Math.hypot(x-middle,z);
-    const tyre=smooth((.494-rim)/.133)*smooth((x-(f20?.319:.264))/.058);
-    const link=smooth((x-middle+.228)/.23)*smooth((Math.abs(hx)-x)/.144)*smooth((.52-z)/.201);
-    const cover=Math.min(skin,depth+.082*smooth((x-middle-.32)/.422)+.018*z);
-    return skin+(cover-skin)*Math.max(tyre,link);
+    // Wheel and folding link share the same door outline, but sit at
+    // different depths. Follow the strut line into the outer bearing and
+    // preserve the continuous rolled lip around the two moving leaves.
+    const middle=f20?.738:.669,tyreDepth=f20?-.436:-.413;
+    const rim=Math.hypot((x-middle)/.554,z/.532);
+    const tyre=tyreDepth+.118*rim*rim;
+    const along=clamp((x-middle)/(Math.abs(hx)-middle));
+    const brace=(f20?-.379:-.357)+.088*along+.54*(wz-hz-.076)**2;
+    const crown=(a:number,b:number)=>.5*(a+b-Math.hypot(a-b,.039));
+    const pocket=crown(tyre,brace);
+    const outboard=smooth((Math.abs(hx)-x)/.177);
+    const inboard=smooth((x-(f20?.319:.264))/.085);
+    const edge=smooth((doorLength*.5-z)/.171);
+    return lerp(skin,crown(skin,pocket),outboard*inboard*edge);
   }
   if(!nose&&!mig&&!eagle&&!nan){
     // The wing and intake openings have different rim heights. Build
@@ -206,8 +216,12 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const xB=lx+side*dir*entry.width;
     contourPanel(leaf,p.covers[1],p.strut,[lx,ly,lz],lx,xB,lz-entry.length*.5,lz+entry.length*.5,
                  envelope,.014,18,32);
-    if(mig)for(const z of [-.58,0,.58])
-      rod(leaf,p.darkMetal,[0,0,z-.064],[0,0,z+.064],.014);
+    if(mig)for(const z of [-.56,0,.56]){
+      // The outer hinge barrels follow the curved perimeter. Their
+      // knuckles stay inside the skin, clear of the aerodynamic face.
+      const pin=(s:number):V=>[side*dir*.018,envelope(lx+side*dir*.018,lz+s)-ly+.023,s];
+      rod(leaf,p.darkMetal,pin(z-.048),pin(z+.048),.010);
+    }
   }
   if(mig&&!nose)lamp=fixture(panel,[-side*.269,.073,-.348]);
   if(nose){
@@ -218,15 +232,18 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   }
   const door=group(panel,"door plate");
   const px=panel.position.x,py=panel.position.y,pz=panel.position.z;
+  // The forward outside corner of the F-20 door follows the sweep of
+  // the leading edge. Keep a strip of fixed skin ahead of the cut.
+  const leading=f20&&!nose?(x:number)=>-.141+.584*(Math.abs(x)-1.467)+.076:undefined;
   contourPanel(door,p.covers[nose?0:1],p.strut,[px,py,pz],px,px+doorSide*w,pz-doorLength*.5,pz+doorLength*.5,
-               envelope,.020,18,32);
+               envelope,.020,22,32,leading);
   return s=>{
     const lift=1-smooth((s.gear-.105)/.796);
     main.rotation.z=T.MathUtils.degToRad(link.retract.roll_sine_deg*Math.sin(lift*Math.PI)+link.retract.roll_deg*lift);
     main.rotation.x=lift*T.MathUtils.degToRad(link.retract.pitch_deg);
     panel.rotation.z=T.MathUtils.degToRad(link.door.angle_deg)*smooth(s.gear/.104);
     slider.position.y=-l+clamp(s.compression[index]+link.retract.shorten_m*smooth((lift-.055)/.82),0,l*.54);
-    slider.rotation.y=nose?-s.steer*.52*(1-lift):T.MathUtils.degToRad(link.retract.swivel_deg)*smooth((lift-.08)/.74);
+    slider.rotation.y=nose?-(s.noseSteer??s.steer*.52*(1-lift)):T.MathUtils.degToRad(link.retract.swivel_deg)*smooth((lift-.08)/.74);
     if(mig&&!nose) {
       slider.position.x=cx+transverse*(1-Math.cos(slider.rotation.y));
       slider.position.z=cz+transverse*Math.sin(slider.rotation.y);

@@ -38,7 +38,7 @@ static var ACTIONS:=APPS.register({
     "zoom_in":"放大","zoom_out":"缩小","instrument":"仪表视角切换","center":"视点回中","pan_head":"视点平移",
     "cursor":"显示或隐藏光标","mouse_stick":"鼠标操纵",
     "suppress1":"左发灭火","suppress2":"右发灭火","silence":"确认告警","jettison":"抛弃外挂",
-    "capture":"保存截图","eject":"弹射（连续按三次）","end_flight":"结束任务","reset_mirror":"重置后视镜","gyro":"陀螺仪开关",
+    "capture":"保存截图","eject":"弹射 · 连按三次","eject_hold":"弹射 · 按住三秒","end_flight":"结束任务","reset_mirror":"重置后视镜","gyro":"陀螺仪开关",
     "time_down":"仿真减速","time_up":"仿真加速","time_normal":"恢复正常速度","camera_follow":"尾随滚转方式",
 },false)
 static var STICK_PRESET:=APPS.register({
@@ -69,8 +69,8 @@ static var STICK_PRESET:=APPS.register({
     "camera9":["F10"],"camera10":["F11"],"camera11":["F12"],"photo":["Shift+P"],"fullscreen":["Alt+Enter"],
     "shot_next":["Shift+N"],
     "suppress1":["Ctrl+1"],"suppress2":["Ctrl+2"],"silence":["Insert"],"jettison":["Ctrl+J","VKB:B27"],
-    "eject":["Ctrl+E","J"],"end_flight":["Shift+Escape"],"time_down":["Ctrl+Alt+Shift+Z"],
-    "time_up":["Ctrl+Alt+Shift+X"],"time_normal":["Ctrl+Alt+N"],"camera_follow":["Shift+V"]
+    "eject":["Ctrl+E"],"eject_hold":["J"],"end_flight":["Shift+Escape"],"time_down":["Comma","Shift+Comma","Ctrl+Alt+Shift+Z"],
+    "time_up":["Period","Shift+Period","Ctrl+Alt+Shift+X"],"time_normal":["Ctrl+Alt+N"],"camera_follow":["Shift+V"]
 },true)
 const HAT:=["U","UR","R","DR","D","DL","L","UL"]
 const FULL_TRAVEL:=["throttle","brake","zoom","left_lever","right_lever","brake_left","brake_right"]
@@ -140,7 +140,7 @@ static func family(name_:String)->String:
     return name_.strip_edges().replace(":","_")
 
 static func caption(token:String)->String:
-    return token.replace("PageUp","Page Up").replace("PageDown","Page Down").replace("Mouse","鼠标 ").replace("BracketRight","]").replace("BracketLeft","[").replace("Backslash","\\")
+    return token.replace("Comma",",").replace("Period",".").replace("PageUp","Page Up").replace("PageDown","Page Down").replace("Mouse","鼠标 ").replace("BracketRight","]").replace("BracketLeft","[").replace("Backslash","\\")
 
 # Never claim OS modifiers/toggles or system chords from the game,
 # including when the "add binding" dialog has focus.
@@ -173,6 +173,8 @@ static func _sample_key(e:InputEventKey)->String:
         KEY_BRACKETRIGHT:key="BracketRight"
         KEY_BACKSLASH:key="Backslash"
         KEY_SLASH:key="Slash"
+        KEY_COMMA,KEY_LESS:key="Comma"
+        KEY_PERIOD,KEY_GREATER:key="Period"
         KEY_MINUS:key="Minus"
         KEY_EQUAL:key="Equal"
         KEY_ESCAPE:key="Escape"
@@ -180,6 +182,19 @@ static func _sample_key(e:InputEventKey)->String:
 
 static func migrate_camera_keys(keys:Dictionary,version:int)->void:
     # Only the old unmodified pair moves. A partial or custom pair is intentional.
+    if version<8:
+        var original:Array=keys.get("eject",[])
+        if "Ctrl+E" in original:original.erase("J")
+        for role in keys:
+            if role!="eject_hold" and "J" in keys[role]:keys.get("eject_hold",[]).erase("J")
+    if version<9:
+        for role in ["time_down","time_up"]:
+            var defaults:Array=STICK_PRESET[role]
+            if keys.get(role,[])!=[defaults.back()] and keys.get(role,[])!=defaults:continue
+            keys[role]=defaults.duplicate()
+            for other in keys:
+                if other==role:continue
+                for token in keys[other]:keys[role].erase(token)
     if version<7:
         var bindings:Array=keys.get("track",[])
         if bindings.has("Tab") and not keys.values().any(func(value):return value is Array and "Ctrl+Tab" in value):
@@ -279,7 +294,7 @@ func save()->void:
     for action in ACTIONS:cfg.set_value("buttons",action,buttons.get(action,[]))
     cfg.set_value("controls","axes",axes)
     cfg.set_value("controls","preset",selected_mode)
-    cfg.set_value("controls","layout_version",7)
+    cfg.set_value("controls","layout_version",9)
     cfg.save(FILE)
 
 func reset_profile(wasd:=false)->void:

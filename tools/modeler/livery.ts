@@ -482,7 +482,7 @@ export class Paints<I extends ExteriorId=AircraftId> {
     this.plain=color(p[0]);
     this.stripe=color(p[4]);
     this.belly=color(p[3]);
-    this.covers=(id==="J-12"||id==="F-20"||id==="F-5A"||id==="F-15C")?
+    this.covers=(id==="MiG-29A"||id==="J-7G"||id==="J-12"||id==="F-20"||id==="F-5A"||id==="F-15C"||id==="B737-800")?
       [true,false].map(nose=>gearCover(p[3],nose,id==="F-5A")):[this.belly,this.belly];
     this.radome=color(mig ? "#5d5e64" : id==="F-20"?"#a1a6aa":id==="F-15C"?"#667888":"#30393f",.516,.24);
   }

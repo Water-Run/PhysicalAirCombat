@@ -87,7 +87,7 @@ export class Freedom {
     const waist=loft(center,p.body,ribs.slice(32,81),52,arc,[0,0,0],limits);
     for(const skin of [fore,waist])openWell(skin,[[-.22,-.771,-5.36],[.22,.02,-3.52]],true);
     noseWell(this.parts[13],p,false,[[-.22,-.46,-5.36],[.22,.02,-3.52]],-.326);
-    for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.199],[1.803,-.172,1.269]),true);
+    for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.214],[1.803,-.172,1.28]),true);
     loft(aft,p.body,ribs.slice(80),52,arc,[0,0,0],limits);
     rod(forward,p.chrome,[0,-.202,spec.nose_m],[0,-.202,-7.73],.009,.027,16);
     rod(forward,p.black,[0,-.202,-7.812],[0,-.202,-7.671],.026,.036,18);
@@ -209,7 +209,7 @@ export class Freedom {
       [start[0]+.002,.151,-.238,.155,side*.686,.786],
       [start[0]+.045,.149,-.239,.148,side*.686,.786]];
     const cladding=loft(duct,p.intake,smoothLoft(sections,4),40);
-    openWell(cladding,handed(side,[.269,-.82,.199],[1.803,-.172,1.269]));
+    openWell(cladding,handed(side,[.269,-.82,.214],[1.803,-.172,1.28]));
     loft(duct,p.plain,lip,40);
     loft(duct,p.cavity,[lip[3],[-1.738,.142,-.231,.145,side*.681,.85],[-1.17,.13,-.211,.115,side*.656],
       [-1.066,.002,-.06,-.057,side*.6]],32);
@@ -264,7 +264,7 @@ export class Freedom {
         foil(g,mat,section,side,{front:a,rear:b,pivot:at,uvScale:4.046});
       };
       const skin=foil(carrier,mat,rows,side,{front:.151,rear:hinge-.001,uvScale:4.046});
-      if(!j)openWell(skin,handed(side,[.269,-.82,.199],[1.92,-.093,1.269]),true);
+      if(!j)openWell(skin,handed(side,[.269,-.82,.214],[1.92,-.093,1.28]),true);
       panel("leading edge",0,.149,.15);
       panel(j?"aileron":"flap",hinge+.001,1.,hinge);
       const structure=group(carrier,"airframe frames");

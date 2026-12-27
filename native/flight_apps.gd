@@ -102,10 +102,12 @@ func setup(owner_hud:Control)->void:
     picker.customize.connect(edit)
     C.full(self,inspection)
     inspection.z_index=1950
-    inspection.setup("机体显示",MODEL.MODES,["color-palette","cube","grid","temperature","windy","layers","pressure"])
+    inspection.setup("模型显示",MODEL.MODES,["color-palette","cube","grid","temperature","windy","layers","pressure"])
     inspection.changed.connect(_inspect)
     inspection.suffix=func(which:int):
         if which==4 and hud.scene.target<0:return "    ·    动压  %.1f kPa"%(hud.scene.current_qbar*.001)
+        if which==3:return "    ·    挂载显示气流温升估计"
+        if which==6:return "    ·    挂载显示挂点载荷比"
         return ""
     resized.connect(layout)
     layout()

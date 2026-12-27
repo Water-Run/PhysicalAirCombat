@@ -43,6 +43,18 @@ function b737SkinY(wx:number,wz:number):number{
   return station(ribs,wz)[2];
 }
 
+// Continuous tangent from the lower fuselage to the wing. The moving
+// strut door and both fixed shoulder panels sample the same spline.
+function shoulderY(x:number,z:number):number{
+  const t=clamp((Math.abs(x)-1.82)/1.18);
+  const v=clamp((Math.abs(z-1.872)-.22)/.65);
+  const a=b737SkinY(1.82,z),b=b737SkinY(3.,z);
+  const u=1.-t;
+  const curve=u*u*u*a+3*u*u*t*(a+.18)+3*u*t*t*(b-.278)+t*t*t*b;
+  const crown=curve-(.107-.087*v*v)*Math.sin(Math.PI*t);
+  return Math.min(crown,b737SkinY(x,z));
+}
+
 function dualWheel(parent:T.Object3D,p:Paints<any>,r:number,t:number,spacing:number){
   for(const s of [-1,1]){
     const m=group(parent,"hub",[s*spacing,0,0]);
@@ -69,7 +81,6 @@ function dualWheel(parent:T.Object3D,p:Paints<any>,r:number,t:number,spacing:num
 
 function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):Animate {
   const nose=index===0,side=nose?0:index===1?-1:1;
-  const absX=Math.abs(pos[0]);
   // Boeing 737-800: nose dual 27 in (r=0.343 m), main dual 44.5 in (r=0.560 m).
   const leg=linkage.legs[index];
   const {radius:r,width:t,spacing:span}=leg.wheel;
@@ -97,32 +108,28 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
   // - Main gear: contoured wing-underside strut-slot door ONLY (real 737s have
   //   NO inner belly doors covering the tires; the tires nest flush into the
   //   recessed circular belly rubber wheel-well seals!).
-  const doorW=nose?.84:1.18;
-  const doorLen=nose?2.10:1.58;
-  const dx=nose?-doorW*.5:side*(absX+.15);
-  const dz=nose?pos[2]-.65:pos[2];
-  const dy=b737SkinY(dx,dz);
+  const {width:doorW,length:doorLen,hinge,angle_deg:angle}=leg.door;
+  const [dx,dy,dz]=hinge;
   const door=group(parent,"hinged door",[dx,dy,dz]);
   const dSide=nose?1:-side;
-  const panelY=(x:number,z:number)=>{
-    const y=b737SkinY(x,z);
-    if(nose)return y;
-    // Enclose the nested cylinder beneath the shallow wing. Blend into
-    // the fixed fairing along the hinge and at both longitudinal edges.
-    const f=clamp((3.-Math.abs(x))/.31);
-    const edge=clamp((.79-Math.abs(z-dz))/.25);
-    return lerp(y,Math.min(y,-1.235-.095*(2.60-Math.abs(x))),f*edge);
-  };
-  contourPanel(door,p.belly,p.strut,[dx,dy,dz],dx,dx+dSide*doorW,dz-doorLen*.5,dz+doorLen*.5,panelY,.026,20,16);
+  const panelY=nose?b737SkinY:shoulderY;
+  contourPanel(door,p.covers[nose?0:1],p.strut,[dx,dy,dz],dx,dx+dSide*doorW,dz-doorLen*.5,dz+doorLen*.5,panelY,.026,nose?24:84,34);
+  const opposite=nose?group(parent,"hinged door",[-dx,dy,dz]):null;
+  if(opposite){
+    opposite.userData.side=1;
+    door.userData.side=-1;
+    contourPanel(opposite,p.covers[0],p.strut,[-dx,dy,dz],-dx,-dx-doorW,dz-doorLen*.5,dz+doorLen*.5,panelY,.026,24,34);
+  }
   return s=>{
     const lift=1-clamp((s.gear-.105)/.796);
     const open=clamp(s.gear/.104);
     swing.visible=true;
     swing.rotation.x=lift*T.MathUtils.degToRad(leg.retract.pitch_deg);
     swing.rotation.z=lift*T.MathUtils.degToRad(leg.retract.roll_deg);
-    door.rotation.z=(nose?-1:side)*1.46*open;
+    door.rotation.z=T.MathUtils.degToRad(angle)*open;
+    if(opposite)opposite.rotation.z=-door.rotation.z;
     oleo.position.y=-l+clamp(s.compression[index],0,l*.45);
-    oleo.rotation.y=nose?-s.steer*.52*(1-lift):0;
+    oleo.rotation.y=nose?-(s.noseSteer??s.steer*.52*(1-lift)):0;
     wheels.rotation.x=-s.wheel[index];
     if(lamp)lamp.visible=s.lamps&&s.gear>.995;
   };
@@ -248,6 +255,20 @@ export class Boeing {
     for(const side of [-1,1]){
       const [wx,wz,linerRadius]=shape.openWells[side<0?"14":"15"],half=.66;
       openWell(fair,handed(side,[1.1-half,-2.3,wz-half],[1.1+half,-.88,wz+half]),true);
+      openWell(fair,handed(side,[1.832,-2.36,1.093],[2.98,-1.012,2.651]),true);
+      for(const end of [-1,1]){
+        const xyz:number[]=[],uv:number[]=[],idx:number[]=[];
+        for(let j=0;j<=18;j++)for(let i=0;i<=84;i++){
+          const x=1.82+1.18*i/84,t=j/18,z=wz+end*(.79+.46*t);
+          const depth=shoulderY(x,z);
+          const y=lerp(depth,b737SkinY(x,z)+.008,t*t*(3-2*t));
+          xyz.push(x*side,y,z);
+          uv.push((z-limits[0])/(limits[1]-limits[0]),.22-.1*i/84);
+          const k=j*85+i;
+          if(i&&j)idx.push(...(side*end>0?[k-86,k-85,k,k-86,k,k-1]:[k-86,k,k-85,k-86,k-1,k]));
+        }
+        mesh(center,surface(xyz,uv,idx),p.belly);
+      }
       const well=group(center,"main wheel recess");
       const pos:number[]=[],uv:number[]=[],idx:number[]=[];
       // Join the rectangular cutout to a circular rim on the curved belly.

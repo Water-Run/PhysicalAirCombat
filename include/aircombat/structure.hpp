@@ -46,7 +46,7 @@ struct PartState {
     int parent=-1;
     double mass=0;
     double payload=0, load_factor=0;
-    Vec applied_load{};
+    Vec applied_load{},payload_half{};
     double stress=0, fatigue=0, mount=1, fire=0;
     Vec breach{};
     double mist=0.,heat=0.,local_work=0.;
@@ -200,7 +200,13 @@ public:
     const Airframe& spec() const {return spec_;}
     const PartState& part(int i) const {return parts_.at(i);}
     void hit(int part, Impact impact);
-    void station(int index,double kg);
+    void station(int index,double kg,Vec envelope={});
+    double cowl(int side) const {return intake_.at(side);}
+    double brake() const {return speed_brake_;}
+    // Summed contact force and moment for a single solver subdivision.
+    struct Bearing { Vec force{},moment{}; };
+    double contact_limit(int id,Vec point,Vec demand,Bearing& carried);
+    double station_strength(int index) const;
     void age(double condition,double consumed,unsigned seed);
     struct Opening { Vec center; double radius; };
     static constexpr int openings_per_part=14;
@@ -301,6 +307,8 @@ private:
     std::vector<SkinLoss> skin_loss_;
     bool aero_sampled_=false;
     double last_sweep_=0.;
+    std::array<double,2> intake_{};
+    double speed_brake_=0.;
     Physiology pilot_;
     std::array<double,part_count> baseline_mass_{};
     bool terminal_=false;

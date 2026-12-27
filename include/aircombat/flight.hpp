@@ -29,6 +29,26 @@ struct TestConditions {
     double offset=0.,vertical=0.,relative_speed=130.;
     int direction=0;
     bool sea=false, gear=false, crossing=false, cold=false;
+
+    // Optional so old recordings retain their same-type, head-on setup.
+    struct Peer {
+        std::string aircraft;
+        double speed, sink, heading, bank, pitch, lead;
+    };
+    std::optional<Peer> peer{};
+    std::optional<double> azimuth{};
+    double elevation=0.,distance=0.;
+    Weapon model=Weapon::none;
+    bool contact_only=false;
+
+    // Both the editor and World consume this relative pose in metres.
+    // Coordinates are runway aligned, with -Z pointing along the runway.
+    struct Path {
+        Vec start, velocity;
+        double duration;
+        Weapon model=Weapon::none;
+    };
+    Path path(const Airframe& own) const;
 };
 
 struct Mission {
@@ -111,6 +131,7 @@ struct Avionics {
     std::array<Station,max_stations> mounts;
     static bool accepts(const Airframe&,int station,Weapon);
     static double weight_of(Weapon);
+    static Vec envelope(Weapon);
     Weapon selected_weapon() const;
     const Contact* target() const;
     void cycle_weapon();
@@ -366,7 +387,7 @@ private:
     void finish_wreck(AircraftSlot&,double fraction);
     void update_wreckage(unsigned previous_serial);
     void separate(AircraftSlot&,double fraction=0.);
-    void trigger_escape(AircraftSlot&);
+    void trigger_escape(AircraftSlot&,bool held=false);
     void advance_escape(AircraftSlot&);
     void sense(AircraftSlot&);
     void decide(AircraftSlot&);

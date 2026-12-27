@@ -41,8 +41,18 @@ function j7SkinY(wx:number,wz:number):number{
   const ys:number[]=[];
   const fy=stationBottomY(ribs,wx,wz);if(fy!==null)ys.push(fy);
   const wy=wingBottomY(plan.ribs as Rib[],Math.abs(wx),wz);if(wy!==null)ys.push(wy);
-  if(ys.length)return Math.min(...ys);
-  return station(ribs,wz)[2];
+  if(!ys.length)return station(ribs,wz)[2];
+  const skin=Math.min(...ys);
+  // Blend the circular barrel into the lower wing across the inboard
+  // leaf. The physical hinge runs inside that return, not along a step.
+  const x=Math.abs(wx);
+  if(x<.37 || x>1.465 || wz<.257 || wz>1.168)return skin;
+  const wing=wingBottomY(plan.ribs as Rib[],Math.max(.594,x),wz)??skin;
+  const lip=.5*((fy??wing)+wing-Math.hypot((fy??wing)-wing,.038));
+  const cut=clamp((x-.37)/.21);
+  const taper=clamp((1.465-x)/.179);
+  const rise=.029*Math.exp(-(((x-.858)/.421)**2+((wz-.703)/.264)**2));
+  return lerp(skin,lip-rise,cut*cut*(3-2*cut)*taper*taper*(3-2*taper));
 }
 
 function gearWheel(parent:T.Object3D,p:Paints<any>,r:number,t:number){
@@ -103,12 +113,12 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
   const dy=j7SkinY(dx,dz);
   const door=group(parent,"hinged door",[dx,dy,dz]);
   const dSide=nose?1:-side;
-  contourPanel(door,p.belly,p.strut,[dx,dy,dz],dx,dx+dSide*doorW,dz-doorLen*.5,dz+doorLen*.5,j7SkinY,.018,8,6);
+  contourPanel(door,p.covers[nose?0:1],p.strut,[dx,dy,dz],dx,dx+dSide*doorW,dz-doorLen*.5,dz+doorLen*.5,j7SkinY,.018,24,28);
   let innerLeaf:T.Group|undefined;
   if(!nose){
     const ix=side*.057,iy=j7SkinY(ix,pos[2]);
     const inner=innerLeaf=group(parent,"inner leaf",[ix,iy,pos[2]]);
-    contourPanel(inner,p.belly,p.strut,[ix,iy,pos[2]],ix,side*.596,pos[2]-.455,pos[2]+.455,j7SkinY,.018,10,6);
+    contourPanel(inner,p.covers[1],p.strut,[ix,iy,pos[2]],ix,side*.59,pos[2]-.455,pos[2]+.455,j7SkinY,.018,22,28);
   }
   return s=>{
     const lift=1-T.MathUtils.smoothstep(s.gear,.105,.901);
@@ -162,6 +172,23 @@ export class Chengdu {
     openWell(noseSkin,[[-.18,-.72,-4.70],[.18,-.38,-3.305]],true);
     noseWell(this.parts[13],p,false,[[-.18,-.58,-4.70],[.18,.09,-3.305]],-.414);
     for(const side of [-1,1])openWell(midSkin,handed(side,[.06,-.72,.26],[1.40,-.22,1.16]),true);
+    // Carry the inboard rolled lip past the door end frames. Matching
+    // the last door cross section closes the notch below the wing root.
+    for(const side of [-1,1])for(const end of [-1,1]){
+      const edge=end<0?.2576:1.1676;
+      const xyz:number[]=[],uv:number[]=[],idx:number[]=[];
+      for(let j=0;j<=12;j++)for(let i=0;i<=24;i++){
+        const t=j/12,x=.36+i*.018,z=edge+end*.213*t;
+        const seam=j7SkinY(x,edge);
+        const casing=j7SkinY(x,z);
+        const height=lerp(seam,casing+.014,t*t*(3-2*t));
+        xyz.push(x*side,height,z);
+        uv.push(i/24,j/12);
+        const n=j*25+i;
+        if(i&&j)idx.push(...(side*end>0?[n-26,n-25,n,n-26,n,n-1]:[n-26,n,n-25,n-26,n-1,n]));
+      }
+      mesh(center,surface(xyz,uv,idx),p.belly);
+    }
     for(const z of [-6.35,-4.85,-2.85,-.60,1.80,3.95,5.35]){
       hoop(z<-2.85?fore:z>2.5?aft:center,p.steel,toStation(z),.0045);
     }

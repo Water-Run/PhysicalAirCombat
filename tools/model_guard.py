@@ -18,30 +18,87 @@ def require(ok, message):
         raise ValueError(message)
 
 
+def rotation_matrix(axis, angle):
+    a, b = (axis+1) % 3, (axis+2) % 3
+    result = np.eye(3)
+    result[a, a] = result[b, b] = np.cos(angle)
+    result[b, a], result[a, b] = np.sin(angle), -np.sin(angle)
+    return result
+
+
+def wheel_basis(sample, k, folded, pitch, roll, rotation, link):
+    """Godot serializes basis columns. Positive steering is right in the
+    aircraft frame (-Z forward), and forward wheel rotation is about -X."""
+    if "wheel" not in sample:
+        return None  # Older motion records only support the axle check.
+    if k == 0:
+        steer = sample.get("noseSteer")
+        if steer is None:
+            if "steer" not in sample:
+                return None
+            steer = sample["steer"]*.52*(1.-folded)
+        swivel = -steer
+    else:
+        u = np.clip((folded-.08)/.74, 0., 1.)
+        swivel = np.deg2rad(rotation["swivel_deg"])*u*u*(3-2*u)
+    basis = rotation_matrix(0, pitch) @ rotation_matrix(2, roll) @ rotation_matrix(1, swivel)
+    if np.any(link):
+        basis = basis @ rotation_matrix(2, -roll)
+    spin = -sample["wheel"][k] if k < 3 else 0.
+    return basis @ rotation_matrix(0, spin)
+
+
 def axle_check(key, legs, nodes, samples):
-    for k, leg in enumerate(legs[:3]):
-        wheels = [i for i, n in enumerate(nodes) if n["part"] == 13+k and n["name"] == "wheel"]
-        require(len(wheels) == 1, f"{key} axle {k}: missing or ambiguous")
+    """The first axle is registered in body coordinates. Each following
+    axle must have a separate spin centre aft of it, even when retracted."""
+    for k, leg in enumerate(legs):
+        wheels = [i for i, n in enumerate(nodes) if n["name"] == "wheel" and
+                  (n["part"] == 13+k if k < 3 else n["props"].get("leg") == k)]
+        tyre = leg["wheel"]
+        require(len(wheels) == tyre["axles"], f"{key} leg {k}: expected {tyre['axles']} axles, found {len(wheels)}")
+        if len(wheels) > 1:
+            wheels.sort(key=lambda i: nodes[i]["local"][11])
+        # Catch offset hubs on a nominally correct spin centre. These hubs
+        # would orbit the axle as the tyres rolled.
+        if len(legs) > 3 or len(wheels) > 1:
+            offsets = [-.5*tyre["spacing"], .5*tyre["spacing"]] if tyre["count"] == 2 else [0.]
+            for i in wheels:
+                hubs = sorted(n["local"][9:] for n in nodes if n["parent"] == i and n["name"] == "hub")
+                require(len(hubs) == len(offsets) and
+                        np.allclose(hubs, [[x, 0., 0.] for x in offsets], atol=1.e-5, rtol=0),
+                        f"{key} leg {k}: wheel {i} hubs off axle")
         pivot, axle = np.array(leg["pivot"]), np.array(leg["axle"])
+        link = np.array(leg.get("upright_link", [0., 0., 0.]))
         rotation = leg["retract"]
         error = 0.
         for sample in samples:
-            if sample["phase"] == "flight":
+            if sample["phase"] == "flight" and "compression" not in sample:
                 continue
-            f = np.clip((sample["legs"][k]-.105)/.796, 0., 1.)
+            travel = sample["legs"][k] if k < 3 else sample["gear"]
+            f = np.clip((travel-.105)/.796, 0., 1.)
             folded = 1-f*f*(3-2*f)
             pitch, roll = np.deg2rad([rotation["pitch_deg"], rotation["roll_deg"]])*folded
             roll+=np.deg2rad(rotation["roll_sine_deg"])*np.sin(np.pi*folded)
-            link = np.array(leg.get("upright_link", [0., 0., 0.]))
+            basis = wheel_basis(sample, k, folded, pitch, roll, rotation, link)
             x, y, z = axle-pivot-link
-            y+=rotation["shorten_m"]*np.clip((folded-.055)/.82,0.,1.)**2*(3-2*np.clip((folded-.055)/.82,0.,1.))
+            u = np.clip((folded-.055)/.82, 0., 1.)
+            compression = sample.get("compression", [0.]*3)[k] if k < 3 else 0.
+            y += np.clip(rotation["shorten_m"]*u*u*(3-2*u)+compression, 0., -y*.54)
             x, y = x*np.cos(roll)-y*np.sin(roll), y*np.cos(roll)+x*np.sin(roll)
-            y, z = y*np.cos(pitch)-z*np.sin(pitch), y*np.sin(pitch)+z*np.cos(pitch)
-            got = sample["matrices"][str(wheels[0])][9:]
-            error = max(error, np.linalg.norm(got-(pivot+[x,y,z]+link)))
-        require(error < .002, f"{key} axle {k}: displaced {error:.5f} m")
+            for j, wheel in enumerate(wheels):
+                aft = z + j*tyre["axle_spacing"]
+                expected = pivot + [x, y*np.cos(pitch)-aft*np.sin(pitch), y*np.sin(pitch)+aft*np.cos(pitch)] + link
+                matrix = sample["matrices"][str(wheel)]
+                if basis is not None:
+                    actual = np.reshape(matrix[:9], (3, 3)).T
+                    require(np.max(abs(actual-basis)) < .002,
+                            f"{key} leg {k} axle {j}: steering or spin mismatch at frame {sample.get('frame')}")
+                delta = np.linalg.norm(matrix[9:]-expected)
+                require(np.isfinite(delta), f"{key} leg {k} axle {j}: non-finite position")
+                error = max(error, delta)
+        require(error < .002, f"{key} leg {k}: axle displaced {error:.5f} m")
     nose = next(i for i, n in enumerate(nodes) if n["name"] == "wheel" and n["part"] == 13)
-    clean = next(s for s in samples if s["phase"] == "clean")
+    clean = next(s for s in reversed(samples) if s["phase"] == "clean" and max(s["legs"]) < .01)
     z = clean["matrices"][str(nose)][11]
     direction=1. if legs[0]["retract"]["pitch_deg"]<0. else -1.
     require((z-legs[0]["axle"][2])*direction>.4, f"{key}: nose wheel retracts away from bay")
@@ -160,7 +217,7 @@ def check(key):
     require(all(set(row["matrices"]) == ids for row in poses), f"{key}: disappearing actuator")
     for i in ids:
         require(int(i) < len(nodes) and (nodes[int(i)].get("binding") or nodes[int(i)]["name"]), f"{key} unknown actuator {i}")
-    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C","J-12"):
+    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C","J-12","A340-313"):
         legs = json.loads((ROOT/"data/gear"/(key+".json")).read_text("utf8"))["legs"]
         axle_check(key, legs, nodes, poses)
 

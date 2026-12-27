@@ -158,6 +158,23 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
     return patch;
 }
 
+Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const SkinCell& cell,
+                     Vec local,double h,MountReactions& reactions){
+    const int id=cell.bounds.part;
+    const double pressure=structure.collapse_pressure(id);
+    if(id<Pylon0 || floor.water)return strike_floor(body,floor,local,cell.area,cell.depth,h,pressure);
+    // The unconstrained response is a demand only. Apply the bounded
+    // impulse exactly once, and recompute work from actual point speeds.
+    auto candidate=body;
+    auto patch=strike_floor(candidate,floor,local,cell.area,cell.depth,h,pressure);
+    if(patch.impulse.squared()<1.e-16)return patch;
+    const auto v=body.point_velocity(local);
+    patch.impulse*=structure.contact_limit(id,local,body.basis.body(patch.impulse)/h,reactions.at(id-Pylon0));
+    body.apply(local,patch.impulse);
+    patch.dissipated=std::max(0.,-.5*patch.impulse.dot(v+body.point_velocity(local)));
+    return patch;
+}
+
 Vec Shape::corner(int i) const {
     return center+Vec{(i&1)?half.x:-half.x,(i&2)?half.y:-half.y,(i&4)?half.z:-half.z};
 }

@@ -11,11 +11,53 @@ static var transparent_skin:Shader
 static var components:Dictionary={}
 
 static func component(number:int)->Node3D:
+    if number==1:
+        var round_:=Node3D.new()
+        var body:=MeshInstance3D.new()
+        var slug:=CapsuleMesh.new()
+        slug.radius=.012
+        slug.height=.08
+        slug.radial_segments=12
+        slug.rings=3
+        var coat:=StandardMaterial3D.new()
+        coat.albedo_color=Color("a17853")
+        coat.metallic=.67
+        slug.material=coat
+        body.mesh=slug
+        body.rotation.x=PI*.5
+        round_.add_child(body)
+        round_.set_meta("shells",[body])
+        return round_
     if number<2 or number>=preload("res://designations.gd").STORES.size():return Node3D.new()
     if not components.has(number):
         components[number]=load("res://generated/store-%d.scn"%number)
     var packed:PackedScene=components[number]
-    return packed.instantiate() if packed!=null else Node3D.new()
+    var sample:Node3D=packed.instantiate() if packed!=null else Node3D.new()
+    # Cache only the original shells, before adding internal groups, glow
+    # or the tracer. Never mutate a shared PackedScene material.
+    sample.set_meta("shells",sample.find_children("*","MeshInstance3D",true,false))
+    return sample
+
+static var bare_store:ShaderMaterial
+
+static func inspect_store(item:Node3D,which:int,thermal:=-1.,qbar:=-1.,mount_load:=-1.)->void:
+    var previous:=int(item.get_meta("diagnostic_mode",0))
+    if previous==which and which in [0,1,2,5]:return
+    item.set_meta("diagnostic_mode",which)
+    if which==5:
+        show_core(item,true)
+        return
+    if previous==5:show_core(item,false)
+    var value:=Vector4(which,thermal,qbar,mount_load)
+    for mesh:MeshInstance3D in item.get_meta("shells",[]):
+        if previous!=which:
+            var material:=mesh.mesh.surface_get_material(0)
+            if not material is ShaderMaterial or material.shader!=SKIN:
+                if bare_store==null:
+                    bare_store=ShaderMaterial.new()
+                    bare_store.shader=SKIN
+                mesh.material_override=bare_store if which!=0 else null
+        mesh.set_instance_shader_parameter("store_field",value)
 
 # This is a colour-coded illustration of the functional groups used in
 # the simulator. The generated cores are restricted to inspection views.
@@ -31,9 +73,7 @@ static func show_core(item:Node3D,enabled:bool)->void:
         inset=cutaway
     if inset==null:return
     inset.visible=enabled
-    for child in item.get_children():
-        if not child is MeshInstance3D:continue
-        var shell:MeshInstance3D=child
+    for shell:MeshInstance3D in item.get_meta("shells",[]):
         if not enabled:shell.material_override=null
         else:
             var tint:=StandardMaterial3D.new()
@@ -51,7 +91,7 @@ func _fit_store(node:Node3D,number:int)->void:
     if number>1:
         var store:=component(number)
         node.add_child(store)
-        if mode==5:show_core(store,true)
+        if mode!=0:inspect_store(store,mode)
 
 var id := ""
 var mig := false
@@ -147,7 +187,7 @@ func _index(node: Node3D,in_duct:=false) -> void:
     var label:=str(node.get_meta("label",""))
     var part:=int(node.get_meta("part",-1))
     var engine:=int(node.get_meta("engine",1 if part==8 else (2+part-16 if part>=16 and part<24 else 0)))
-    in_duct=in_duct or label in ["intake duct","front fan"]
+    in_duct=in_duct or label in ["intake duct","front fan","intake collar","bypass vent"] or (id=="F-15C" and part in [7,8])
     if node.has_meta("pylon"):parts[part]=node
     if node.get_meta("internals",false):internal.append(node)
     var side:=int(node.get_meta("side",-1 if part in [3,5,7,9,11,14,24,26,28] else 1))
@@ -231,7 +271,7 @@ func _index(node: Node3D,in_duct:=false) -> void:
         _jet(node,engine)
         return
     if label in ["gear swing","hinged door","oleo","upright fork","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
-            "aileron","stabilator","rudder","airbrake","dorsal brake","intake ramp","louvre",
+            "aileron","stabilator","rudder","airbrake","dorsal brake","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
             "lamp","beacon","store","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose"] or node.get_meta("followsWing",false):
         var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
@@ -263,7 +303,7 @@ func inspect(which:int)->void:
     for item in internal:item.visible=mode in [3,5,6]
     for action in actuators:
         if action.label=="store" and action.node.get_child_count()>0:
-            show_core(action.node.get_child(0),mode==5)
+            inspect_store(action.node.get_child(0),mode)
     for node in shells:
         var surface:ShaderMaterial=node.get_surface_override_material(0)
         var target:Shader=transparent_skin if mode==5 else SKIN
@@ -508,7 +548,8 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.basis=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
             "hinged door":
                 node.visible=true
-                node.rotation.z=float(k[4]) if not k.is_empty() else (-1. if part==13 else side)*1.46*smoothstep(0.,.104,travel)
+                var door_angle:float=float(k[4]) if not k.is_empty() else (-1. if part==13 else side)*1.46*smoothstep(0.,.104,travel)
+                node.rotation.z=-side*door_angle if id=="B737-800" and part==13 and node.has_meta("side") else door_angle
             "inner leaf","forward leaf":
                 var leaf:=float(k[5]) if not k.is_empty() else 1.41*smoothstep(0.,.154,travel)*smoothstep(0.,.143,1.-travel)
                 node.rotation.z=leaf*side*(-1. if action.label=="inner leaf" else 1.)
@@ -554,7 +595,18 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.position=base.origin+Vector3.UP*float(p.tailFlex)
             "rudder": node.basis=Basis(action.axis,servo[4] if not servo.is_empty() else 0.)*base.basis
             "airbrake": node.rotation.x=.91*a[5]
-            "dorsal brake": node.rotation.x=-side*.935*a[5]
+            "dorsal brake":
+                var sweep:float=action.extension if action.extension>0. else .935
+                node.rotation.x=-side*sweep*a[5]
+            "brake cylinder","brake piston":
+                var motion:Dictionary=node.get_meta("motion")
+                var pivot:=vec(motion.base)
+                var eye_end:=vec(motion.eye).rotated(Vector3.RIGHT,-motion.stroke*a[5])
+                var axis:=pivot.direction_to(eye_end)
+                node.position=pivot if action.label=="brake cylinder" else eye_end
+                node.basis=Basis(Quaternion(Vector3.UP,axis))
+            "inlet cowl":
+                node.rotation.x=-action.extension*float(p.intake[action.engine][0]) if p.has("intake") else 0.
             "intake ramp":
                 var ramp:float=p.intake[action.engine][0] if p.has("intake") else (.96 if gear>.95 and power[0]>.39 else .0)
                 node.rotation.x=.056+.924*ramp
@@ -571,6 +623,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 var mount: Array=p.mounts[action.slot]
                 _fit_store(node,int(mount[0]) if mount[1]<2 else 0)
                 node.visible=int(mount[0])>0 and mount[1]<2
+                if node.visible and mode in [3,4,6] and node.get_child_count()>0:
+                    var q:=float(p.get("qbar",telemetry.get("qbar",-1.)))
+                    var heat:=float(p.get("recoveryHeat",-1.))
+                    inspect_store(node.get_child(0),mode,heat,q,float(mount[3]) if mount.size()>3 else -1.)
                 node.position.z=base.origin.z-(.083*mount[2] if int(mount[1])==1 else 0.)
             "lamp": node.visible=p.lamps and _tip_attached(side)
             "beacon": node.visible=p.lamps and fmod(time,1.25)<.095

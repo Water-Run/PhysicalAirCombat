@@ -295,7 +295,49 @@ void Structure::remass(int id,double kg){
     }
 }
 
-void Structure::station(int index,double kg){
+double Structure::station_strength(int index) const {
+    // Same fitted limits for flight, runway and wreck contacts. Installed
+    // mass changes the demand, never the strength of the support.
+    return (index<2?272.:124.)*1.5*gravity*spec_.limit_g;
+}
+
+double Structure::contact_limit(int id,Vec point,Vec demand,Bearing& carried){
+    auto& p=parts_.at(id);
+    if(!pylon(id) || !p.active || p.detached)return 0.;
+    const auto i=id-Pylon0;
+    auto anchor=spec_.stations[i];
+    const auto rib=spec_.plan.at(std::abs(anchor.x));
+    anchor.y=rib.point(i%2,.5,-1.).y;
+    const auto moment=(point-anchor).cross(demand);
+    const auto equivalent=[&](double scale){
+        return (carried.force+demand*scale).length()+(carried.moment+moment*scale).length()/.864;
+    };
+    const double capacity=station_strength(i)*p.integrity()*(1.-.78*p.fire);
+    const double requested=equivalent(1.);
+    const double ratio=requested/std::max(.01,capacity);
+    double scale=1.;
+    if(requested>capacity){
+        // Only the reaction up to ultimate bearing load can pass through
+        // the joint. All contact vertices share this one capacity.
+        double high=1.,low=0.;
+        for(int n=0;n<24;++n){
+            const double mid=.5*(low+high);
+            if(equivalent(mid)>capacity)high=mid;else low=mid;
+        }
+        scale=low;
+    }
+    carried.force+=demand*scale;
+    carried.moment+=moment*scale;
+    p.load_factor=std::max(p.load_factor,ratio);
+    p.applied_load=carried.force;
+    if(requested>capacity){
+        for(auto& c:links_)if(c.part==id && c.joint)fracture(c);
+        connectivity();
+    }
+    return scale;
+}
+
+void Structure::station(int index,double kg,Vec envelope){
     if(index<0||index>=max_stations||!std::isfinite(kg)||kg<0.||kg>3000.)
         throw std::invalid_argument("Invalid hardpoint load");
     const auto id=Pylon0+index;
@@ -317,6 +359,8 @@ void Structure::station(int index,double kg){
         baseline_mass_[Keel]-=hardware;
         baseline_mass_[id]=hardware;
     }
+    if(kg<=0.)p.payload_half={};
+    else if(envelope.squared()>0.)p.payload_half=envelope;
     if(kg!=p.payload){
         const double hardware=p.mass-p.payload;
         p.payload=kg;
@@ -693,10 +737,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
         // truss now contains the actual store. Return that term exactly once.
         loads[RootL+i%2].y+=.59*store.payload*g;
         loads[WingL+i%2].y+=.41*store.payload*g;
-        // MIL-A-8860 / MIL-STD-8591 ultimate load factor (1.5x limit G) so a
-        // legal 9G fighter turn keeps all pylons/missiles attached while severe
-        // overstress (~14-17G) still fatigues and shears hardpoints.
-        const double nominal=(i<2?272.:124.)*1.5*gravity*spec_.limit_g;
+        const double nominal=station_strength(i);
         const Vec eccentric=arm-store.center;
         const double moment=eccentric.cross(reaction).length();
         const double ratio=(reaction.length()+moment/.864)/nominal;
@@ -729,7 +770,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
         const double excess=std::max(0.,bending/std::max(1.,design)-1.);
         fatigue_load_[FinL+i]=std::max(fatigue_load_[FinL+i],excess);
     }
-    for(int id=0;id<part_count;++id)parts_[id].applied_load=loads[id];
+    for(int id=0;id<part_count;++id)if(!parts_[id].detached)parts_[id].applied_load=loads[id];
     for(auto& n:nodes_) {
         if(!n.connected){n.force={};continue;}
         n.force=loads[n.part]/cell_nodes;
@@ -1156,6 +1197,8 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
 }
 
 void Structure::update(const FlightState& f,const SystemsState& sys,const ElasticState& flex) {
+    for(int i=0;i<2;++i)intake_[i]=sys.intake[i].ramp;
+    speed_brake_=sys.controls.speed_brake;
     pilot_.update(f.nz);
     progress_crush();
     load(f,flex);

@@ -450,6 +450,58 @@ void scenery(Terrain&){
     moving.pos.alt=-2.; moving.velocity={65.,0.,0.};
     check(!intersect(moving,probe,fixed,bridge[0],.1),"invisible wall below bridge");
 }
+void rack_ground(Terrain& atlas){
+    const auto& spec=airframe("F-15C");
+    const auto base=spec.stations[0];
+    // Equal contact speed, different supported mass. The light contact
+    // stays within the attachment envelope and the heavy one overloads it.
+    for(double mass:{180.,18000.}){
+        Structure shell(spec);
+        shell.station(0,86.,Avionics::envelope(Weapon::aim9m));
+        Motion body{{26,119,-base.y},Frame(0,0,0),{0,-.05,0},{},Vec{12.,20.,8.}*mass,mass};
+        const auto initial=body.kinetic_energy();
+        const auto incoming=body.velocity;
+        const auto dry=shell.part(Pylon0).mass;
+        SkinCell cell{};
+        cell.area=.035;cell.depth=.21;cell.bounds.part=Pylon0;
+        MountReactions reactions{};
+        const auto patch=ground_contact(body,{},shell,cell,base,1./720.,reactions);
+        check(patch.impulse.length()>0.,"missing station contact");
+        check(((body.velocity-incoming)*mass-patch.impulse).length()<1.e-6,"mount impulse counted twice");
+        check(std::abs(body.kinetic_energy()+patch.dissipated-initial)<1.e-6,"mount contact energy");
+        check(patch.impulse.length()*720.<shell.station_strength(0)+.1,"rack carried above ultimate load");
+        const auto detached=shell.take_detached();
+        if(mass<200.){
+            check(detached.empty() && shell.part(Pylon0).load_factor<1.,"light station contact torn away");
+        }else{
+            check(detached.size()==1 && detached.front().part==Pylon0,"overload did not break local support");
+            check(std::abs(detached.front().mass-dry)<1.e-6,"lost store mass");
+            check(shell.part(Pylon0).load_factor>1. && !shell.part(RootL).detached,"wrong failure path");
+        }
+    }
+    Structure shell(spec);
+    shell.station(0,86.);
+    const double capacity=shell.station_strength(0);
+    Structure::Bearing bearing;
+    const Vec v{0.,capacity*.6,0.};
+    check(shell.contact_limit(Pylon0,base,v,bearing)==1.,"partial support");
+    check(shell.contact_limit(Pylon0,base,v,bearing)<1. && shell.part(Pylon0).detached,
+          "independent vertex budgets held the airframe up");
+    Structure long_arm(spec);
+    long_arm.station(0,86.);
+    bearing={};
+    check(long_arm.contact_limit(Pylon0,base+Vec{0.,0.,1.},v,bearing)<1.,"eccentric bending ignored");
+    // Same configuration as an unpowered belly slide, followed through
+    // load transfer into the deformable free body.
+    Mission m;m.aircraft="F-15C";m.fuel=.75;m.physics_hz=720;m.weather=Weather::clear;m.assist=false;
+    m.test={TestConditions::Kind::flight,9.,119.,6.,-3.,-2.};
+    World w("data/fdm",atlas,m);
+    w.advance(920);
+    int broken=0;
+    for(const auto& e:w.history)if(e.name=="mount_lost")++broken;
+    std::cout<<"belly contact released "<<broken<<" supports\n";
+    check(broken>0,"belly slide used hanging loads as landing gear");
+}
 void ground(Terrain& atlas){
     Mission m;m.weather=Weather::clear;
     for(double speed:{6.,115.}){
@@ -544,7 +596,7 @@ int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int fail=0;
-    for(auto fun:{erosion,connected_pieces,fracture,railway,airliner_skin,fragment_view,receipts,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
+    for(auto fun:{erosion,connected_pieces,fracture,railway,airliner_skin,fragment_view,receipts,midair,rack_ground,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;
 }

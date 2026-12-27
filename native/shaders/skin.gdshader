@@ -48,6 +48,9 @@ instance uniform vec3 c5 : instance_index(9);
 instance uniform vec3 c6 : instance_index(10);
 instance uniform vec3 c7 : instance_index(11);
 instance uniform vec4 cabin_cut : instance_index(12);
+// x mode, y airflow temperature proxy, z dynamic pressure (Pa),
+// w attachment demand/capacity. Unrecorded channels are negative.
+instance uniform vec4 store_field : instance_index(13);
 varying vec3 location;
 varying float cavity;
 varying vec2 grid;
@@ -371,22 +374,28 @@ void fragment(){
     CLEARCOAT=lacquer;
     CLEARCOAT_ROUGHNESS=clamp(rough*.78,.099,.65);
     EMISSION=lamp+hot.rgb+albedo*(backlight+hot.w);
-    if(inspection==1){
+    bool store=store_field.x>.5;
+    int display_mode=store?int(store_field.x+.5):inspection;
+    if(display_mode==1){
         ALBEDO=vec3(.652,.684,.713)*(.47+.53*light);
         METALLIC=.035;ROUGHNESS=.71;EMISSION=vec3(0.);
-    }else if(inspection==2){
+    }else if(display_mode==2){
         vec3 chart_normal=cross(dFdy(VERTEX),dFdx(VERTEX));
         if(dot(chart_normal,chart_normal)>.000000000001)NORMAL=normalize(chart_normal);
         ALBEDO=.14+.44*abs(NORMAL);
         ROUGHNESS=.85;METALLIC=.084;EMISSION=vec3(0.);
-    }else if(inspection==3 || inspection==4 || inspection==6){
-        float field=inspection==3?max(skin_temperature,material_heat):diagnostic;
+    }else if(display_mode==3 || display_mode==4 || display_mode==6){
+        float field=display_mode==3?max(skin_temperature,material_heat):diagnostic;
+        if(store){
+            field=display_mode==3?store_field.y:(display_mode==4?store_field.z/100000.:store_field.w);
+        }
         vec3 tint=analytic_colour(field);
-        if(inspection==3){
+        if(display_mode==3){
             tint=mix(vec3(.013,.006,.037),vec3(.294,.161,.635),smoothstep(.0,.32,field));
             tint=mix(tint,vec3(.881,.108,.029),smoothstep(.264,.606,field));
             tint=mix(tint,vec3(1.,.922,.46),smoothstep(.576,.884,field));
         }
+        if(store && field<0.)tint=vec3(.17,.19,.22);
         ALBEDO=tint*.461;EMISSION=tint*(.421+.35*light);METALLIC=0.;ROUGHNESS=.771;
     }
 }

@@ -130,6 +130,58 @@ class Contract(unittest.TestCase):
         for bad in (dict(testHeight=-1),dict(testSpeed=40,testSink=50),dict(players=2),dict(testDirection=4)):
             with self.assertRaises(Rejected):self.sim.request("start",config=dict(sandbox=1,**bad))
 
+    def test_pair_editor(self):
+        cfg=dict(aircraft="F-15C",loadout=3,weather=0,sandbox=1,testHeight=1250,testSpeed=130,
+                 testPitch=1,testPair=True,testPeer="MiG-29A",testPeerSpeed=176,
+                 testAspect=90,testLead=.45,testOffset=-5,assist=False,physicsHz=720)
+        path=self.sim.request("trial_path",config=cfg)
+        self.assertEqual(path["velocity"],[176,0,130])
+        for above in [0,25]:
+            frame=self.sim.start(**cfg,testVertical=above)
+            self.assertEqual(frame["peers"][0]["id"],cfg["testPeer"])
+            self.assertAlmostEqual(frame["peers"][0]["position"][2]-frame["own"]["position"][2],above,delta=.1)
+            hits=[]
+            for _ in range(16):
+                f=self.sim.frame(24)
+                hits.extend(e for e in f["events"] if e["key"]=="collision")
+            if above:
+                self.assertFalse(hits)
+            else:
+                self.assertEqual([(e["actor"],e["part"]) for e in hits[:2]],[(0,5),(1,0)])
+                self.assertTrue(all(e["workJ"]>0 for e in hits[:2]))
+        for field,bad in [("testPeer","missing"),("testAspect",190),("testPeerSink",-175),("testLead",0)]:
+            with self.assertRaises(Rejected):self.sim.start(**{**cfg,field:bad})
+
+    def test_trial_models(self):
+        cfg=dict(aircraft="F-20",weather=0,sandbox=5,loadout=3,testHeight=1150,testSpeed=160,
+                 testRelative=60,testAzimuth=-90,testElevation=0,testRange=13,physicsHz=720)
+        for key in [2,3,4,5,6,7,10,11,12,13,14,15]:
+            frame=self.sim.start(**cfg,testWeapon=key)
+            self.assertEqual(frame["objects"][0]["type"],key)
+            self.assertGreater(frame["objects"][0]["qbar"],0)
+        self.assertEqual(self.sim.request("trial_path",config=cfg)["velocity"],[60,0,0])
+        tilted=self.sim.request("trial_path",config=dict(cfg,testElevation=30))
+        self.assertAlmostEqual(tilted["velocity"][1],-30)
+        for k,bad in [("testAzimuth",270),("testElevation",-100),("testRange",1000),("testWeapon",8)]:
+            with self.assertRaises(Rejected):self.sim.start(**{**cfg,k:bad})
+        for mode,contact,event in [(5,False,"inert_contact"),(4,False,"proximity"),(4,True,"direct"),(2,False,"direct")]:
+            model=3 if mode==5 else 7
+            start=self.sim.start(**dict(cfg,sandbox=mode,testWeapon=model,testContact=contact,
+                                        testRelative=60 if mode==5 else 245,testRange=13 if mode==5 else 78))
+            hits=[]
+            for _ in range(13):
+                f=self.sim.frame(24)
+                hits.extend(e for e in f["events"] if e["key"] in ["direct","proximity","inert_contact"])
+            self.assertEqual([e["key"] for e in hits],[event])
+            self.assertEqual(hits[0]["weapon"],1 if mode==2 else model)
+            self.assertTrue(0<=hits[0]["fraction"]<=1)
+            if mode==5:
+                self.assertEqual(f["objects"][0]["type"],model)
+                self.assertEqual(f["objects"][0]["attached"],0)
+                self.assertGreater(hits[0]["workJ"],0)
+                self.assertGreater(f["state"]["mass"],start["state"]["mass"]+60)
+            if event=="proximity":self.assertIn("arc",hits[0])
+
     def test_surface_receipt(self):
         for model in ("J-7G", "B737-800"):
             with self.subTest(model=model):

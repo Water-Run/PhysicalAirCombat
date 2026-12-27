@@ -30,7 +30,7 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     avionics.sensor_cooling=avionics.irst&&start.hot?1.:0.;
     commands.stores_kg=avionics.weight();
     auto carried=avionics.suspended();
-    for(int i=0;i<max_stations;++i)if(carried[i]>0.)structure.station(i,carried[i]);
+    for(int i=0;i<max_stations;++i)if(carried[i]>0.)structure.station(i,carried[i],Avionics::envelope(avionics.mounts[i].store));
     // All current player fighters have ejection seats. Derive support
     // from the flight profile instead of maintaining a second model list.
     escape.fitted=spec.player && spec.role==Role::fighter;
@@ -425,6 +425,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     std::array<double,part_count> weights{};
     for(int sub=0;sub<steps;++sub){
         body.velocity.y-=gravity*h;
+        MountReactions reactions{};
         if(remesh){
             skin=collision_skin(structure,f,systems.state().controls.gear);
             remesh=false;
@@ -440,12 +441,13 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
             const Vec area{half.y*half.z*3.13,half.x*half.z*(panel?4.12:2.54),
                            half.x*half.y*(panel?.571:.489)};
             for(int k=0;k<8;++k) {
+                if(p.detached)break;
                 const Vec local=cell.point[k];
                 const Vec v=body.velocity;
                 airflow(body,local,area,wind,density,h/8.);
                 Vec transmitted=(body.velocity-v)*body.mass;
                 if(near && !floor.water) {
-                    const auto contact=strike_floor(body,floor,local,cell.area,cell.depth,h,structure.collapse_pressure(id));
+                    const auto contact=ground_contact(body,floor,structure,cell,local,h,reactions);
                     const double impulse=contact.impulse.length();
                     if(impulse>1.e-7){
                         const auto impulse_body=body.basis.body(contact.impulse);

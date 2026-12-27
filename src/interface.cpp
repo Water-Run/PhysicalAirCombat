@@ -60,8 +60,8 @@ Mission parse_mission(const json& j) {
         test.sink=scalar(j.value("testSink",0.),0.,std::min(180.,test.speed*.97));
         test.bank=scalar(j.value("testBank",0.),-180.,180.);
         test.pitch=scalar(j.value("testPitch",0.),-85.,85.);
-        test.offset=scalar(j.value("testOffset",0.),-10.,10.);
-        test.vertical=scalar(j.value("testVertical",0.),-4.,4.);
+        test.offset=scalar(j.value("testOffset",0.),-60.,60.);
+        test.vertical=scalar(j.value("testVertical",0.),-60.,60.);
         test.relative_speed=scalar(j.value("testRelative",130.),5.,900.);
         test.direction=optional_index(j,"testDirection",0,3);
         test.sea=j.value("testSea",false);
@@ -70,6 +70,30 @@ Mission parse_mission(const json& j) {
         test.cold=j.value("testCold",false);
         if(test.crossing && (test.kind!=TestConditions::Kind::flight || test.sea))
             throw std::invalid_argument("Invalid crossing trial");
+        if(test.crossing && j.contains("testPeer")){
+            auto& b=test.peer.emplace();
+            b.aircraft=j.at("testPeer").get<std::string>();
+            airframe(b.aircraft);
+            b.speed=scalar(j.value("testPeerSpeed",test.speed),25.,470.);
+            b.sink=scalar(j.value("testPeerSink",0.),-180.,180.);
+            b.heading=scalar(j.value("testAspect",180.),-180.,180.);
+            b.bank=scalar(j.value("testPeerBank",0.),-180.,180.);
+            b.pitch=scalar(j.value("testPeerPitch",test.pitch),-85.,85.);
+            b.lead=scalar(j.value("testLead",1.),.1,4.);
+            if(std::abs(b.sink)>.97*b.speed)throw std::invalid_argument("Invalid peer vertical speed");
+        }
+        if(test.kind>=TestConditions::Kind::cannon){
+            if(j.contains("testAzimuth"))test.azimuth=scalar(j.at("testAzimuth"),-180.,180.);
+            test.elevation=scalar(j.value("testElevation",0.),-90.,90.);
+            test.distance=scalar(j.value("testRange",0.),0.,1000.);
+            if(test.distance>test.relative_speed*9.)throw std::invalid_argument("Run-in too long");
+            if(test.kind!=TestConditions::Kind::cannon && j.contains("testWeapon")){
+                test.model=Weapon(integer(j.at("testWeapon"),2,int(Weapon::count)-1));
+                if(test.model==Weapon::pod || test.model==Weapon::practice)
+                    throw std::invalid_argument("Invalid trial body");
+            }
+            test.contact_only=j.value("testContact",false);
+        }
     }
     m.seed=optional_index(j,"seed",20,10000000);
     m.aircraft=j.value("aircraft",m.aircraft);
@@ -171,6 +195,11 @@ json escape_results(const AircraftSlot& a) {
     }
     return state;
 }
+// Inspection overlay only. Approximate air recovery heating on an unpowered
+// store, not an independent thermal solver or a measured surface temperature.
+double recovery_heat(double ambient_c,double airspeed_squared){
+    return rounded(saturate((ambient_c+50.+.85*airspeed_squared/2010.)/700.));
+}
 json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     auto& f=a.flight;
     auto& s=a.systems.state();
@@ -256,6 +285,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
                         rounded(wing.aileron.torque,10.),wing.aileron.jammed});
     }
     return {
+        {"qbar",rounded(f.qbar_pa,10.)},{"recoveryHeat",recovery_heat(f.static_air_c,f.tas_mps*f.tas_mps)},
         {"slot",a.id},{"id",a.model()},{"escape",escape_results(a)},{"team",a.team},{"end",int(a.end)},
         {"crush",rounded(a.end==End::shattered?a.impact_kj_kg:a.crush_joules/std::max(1.,f.mass_kg)*.001)},
         {"water",a.water_contact},{"waterline",rounded(a.water.surface)},{"waterPeakPa",rounded(a.water.peak_pa)},
@@ -534,11 +564,18 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             }
         }
     }
-    for(const auto& o:w.objects)if(can_see(o.pos))
+    for(const auto& o:w.objects)if(can_see(o.pos)){
+        const auto& owner=w.at(o.owner);
+        const auto gust=wind_at(w.mission,o.pos,w.time());
+        const Vec wind{owner.initial.wind_east_mps+gust.east,gust.up,-owner.initial.wind_north_mps-gust.north};
+        const double v2=(o.vel-wind).squared();
+        const double density=1.225*std::exp(-std::max(0.,o.pos.alt)/9200.);
         objects.push_back({{"id",o.serial},{"owner",o.owner},{"type",int(o.type)},{"position",location(o.pos)},
                           {"velocity",vector(o.vel)},{"age",rounded(o.age)},{"fault",o.fault},{"remaining",rounded(o.reserve)},
+                          {"qbar",rounded(.5*density*v2,10.)},{"recoveryHeat",recovery_heat(owner.flight.static_air_c,v2)},
                           {"battery",rounded(o.charge)},{"attached",o.attached_to},{"part",o.attachment},
                           {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.vel.normalized()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
+    }
     for(const auto& d:w.decoys)if(can_see(d.pos))
         decoys.push_back({{"hot",d.hot},{"position",location(d.pos)},{"age",rounded(d.age)}});
     int shown=0,owner=-1,consecutive=0;
@@ -693,6 +730,12 @@ struct Session {
         if(!request.is_object())throw std::invalid_argument("Expected request object");
         auto op=request.at("op").get<std::string>();
         if(op=="stand")return exercise(request);
+        if(op=="trial_path"){
+            const auto m=parse_mission(request.at("config"));
+            const auto path=m.test.path(airframe(m.aircraft));
+            return {{"ok",true},{"start",vector(path.start)},{"velocity",vector(path.velocity)},
+                    {"duration",path.duration},{"model",int(path.model)}};
+        }
         if(op=="loadout"){
             auto m=parse_mission(request.at("config"));
             const auto& spec=airframe(m.aircraft);

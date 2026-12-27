@@ -12,13 +12,13 @@ EscapeFit fit_for(const Airframe& spec){
     if(spec.id=="F-20")return {"Stencel S-III-S · 参考",83.,89.,26.,14.4,6.4,.89,41.,5.6,.22,3.20,.38,.74,.28,6000.,6900.,1};
     return {"通用火箭座椅 · 拟合",87.,89.,28.,14.7,7.1,.94,41.,5.5,.23,3.15};
 }
-void World::trigger_escape(AircraftSlot& a){
+void World::trigger_escape(AircraftSlot& a,bool held){
     auto& e=a.escape;
     if(e.phase!=EscapePhase::seated||!e.fitted||!a.alive()||a.structure.pilot().incapacitated)return;
-    if(tick==e.last_press)return;
+    if(tick==e.last_press && !held)return;
     if(tick-e.last_press>physics_hz)e.presses=0;
     e.last_press=tick;
-    ++e.presses;
+    e.presses=held?3:e.presses+1;
     record("escape_handle",a,-1,Nose,e.presses);
     if(e.presses>=3){
         e.presses=0;

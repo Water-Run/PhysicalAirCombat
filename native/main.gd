@@ -696,7 +696,7 @@ func _normalize(config:Dictionary)->Dictionary:
     result.physicsHz=720
     if result.has("stations"):
         result.stations=result.stations.map(func(value):return int(value))
-    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","sandbox","testDirection","physicsHz"]:
+    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","sandbox","testWeapon","testDirection","physicsHz"]:
         if result.has(key):result[key]=int(result[key])
     return result
 
@@ -775,7 +775,9 @@ func _fly(remote:bool)->void:
         return
     flight.camera.projection=Camera3D.PROJECTION_PERSPECTIVE
     flight.reset_camera()
-    flight.switch(1 if run_config.get("sandbox",0)>0 else preferences.view)
+    var encounter:bool=run_config.get("testPair",false) or int(run_config.get("sandbox",0))>1
+    flight.switch(2 if encounter else 1 if run_config.get("sandbox",0)>0 else preferences.view)
+    if encounter:flight.camera.frame_trial(frame)
     flight.show()
     flight.camera.current=true
     driver.start(frame.state)
@@ -970,7 +972,7 @@ func _unlock_pointer()->void:
     if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func _mouse_look(e:InputEvent)->bool:
-    if mode not in [State.LOCAL,State.REMOTE] or map.visible or hud.panel_open or is_instance_valid(flight.observer.menu):return false
+    if mode!=State.TOUR and (mode not in [State.LOCAL,State.REMOTE] or map.visible or hud.panel_open or is_instance_valid(flight.observer.menu)):return false
     if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT:
         if e.pressed:
             right_start=Time.get_ticks_msec()
@@ -987,7 +989,8 @@ func _mouse_look(e:InputEvent)->bool:
         return true
     if e is InputEventMouseMotion and (right_start>=0 or free_look):
         right_drag+=e.relative.length()
-        driver.look+=e.relative
+        if mode==State.TOUR:tour.pan(e.relative)
+        else:driver.look+=e.relative
         return true
     return false
 
@@ -1012,6 +1015,7 @@ func _tour_open(index:int)->void:
 
 func _tour_close()->void:
     if not is_instance_valid(tour):return
+    _unlock_pointer()
     tour.release()
     tour.hide()
     tour.queue_free()
@@ -1022,13 +1026,20 @@ func _tour_close()->void:
 
 func _process(delta:float)->void:
     if frozen:return
+    if driver.hold_start>=0 or driver.hold_fill>0.:
+        var can_hold:=mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud) and get_window().has_focus() and not command_console.visible and not is_instance_valid(binding_sheet) and not is_instance_valid(hud.apps.editor)
+        if can_hold:
+            var seat:Dictionary=frame.own.get("escape",{})
+            can_hold=seat.get("available",false) and int(seat.get("phase",0))==0 and int(frame.own.end)==0 and not frame.state.get("crew",[{}])[0].get("incapacitated",false)
+        driver.advance_escape_hold(Time.get_ticks_msec(),can_hold)
+        if is_instance_valid(hud):hud.queue_redraw()
     if is_instance_valid(hud):
         if mode in [State.LOCAL,State.REMOTE] and not command_console.visible and not is_instance_valid(binding_sheet) and not (is_instance_valid(agent_panel) and agent_panel.visible):
             hud.apps.advance_gestures(Time.get_ticks_msec())
             if is_instance_valid(hud.apps.editor) and mode==State.LOCAL:return
         else:hud.apps.cancel()
     if right_start>=0 and free_look and Time.get_ticks_msec()-right_start>=390:_unlock_pointer()
-    if free_look and (mode not in [State.LOCAL,State.REMOTE] or map.visible or hud.panel_open or is_instance_valid(flight.observer.menu)):_unlock_pointer()
+    if free_look and mode!=State.TOUR and (mode not in [State.LOCAL,State.REMOTE] or map.visible or hud.panel_open or is_instance_valid(flight.observer.menu)):_unlock_pointer()
     if tape.running and not tape.error.is_empty() and not dump_alert:
         dump_alert=true
         _notice(tape.error)
@@ -1036,7 +1047,9 @@ func _process(delta:float)->void:
     match mode:
         State.MENU:_menu_frame(delta)
         State.TOUR:
-            if not get_window().has_focus() or command_console.visible:tour.clear()
+            if not get_window().has_focus() or command_console.visible:
+                _unlock_pointer()
+                tour.clear()
             tour.advance(delta)
         State.LOCAL:_local(delta*runtime_speed)
         State.REMOTE:_remote(delta)
@@ -1207,7 +1220,8 @@ func _command(key:String,value:=1.) -> void:
         "zoom_axis":flight.camera.fov_target=lerpf(88.,22.,clampf(value,0.,1.))
         "time_down","time_up","time_normal":
             if mode==State.LOCAL:
-                runtime_speed=1. if key=="time_normal" else clampf(runtime_speed*(.5 if key=="time_down" else 2.),.25,4.)
+                runtime_speed=1. if key=="time_normal" else clampf(runtime_speed*(.5 if key=="time_down" else 2.),1./32.,2.)
+                _notice("实时模拟    "+("1/%d ×"%roundi(1./runtime_speed) if runtime_speed<1. else "%d ×"%int(runtime_speed)))
         "end_flight":_menu()
         "mirrors","reset_mirror","lamp","visor":flight.cockpit_control(key)
         "toggle_labels":
@@ -1349,9 +1363,6 @@ func _input(e:InputEvent)->void:
         if is_instance_valid(hud.apps.editor):return
         if hud.apps.picker.opened or hud.apps.inspection.opened:
             if not e is InputEventKey or e.pressed:return
-    if mode==State.TOUR and not is_instance_valid(exit_dialog):
-        if tour.receive(e):get_viewport().set_input_as_handled()
-        return
     if is_instance_valid(exit_dialog):
         if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:
             _cancel_exit()
@@ -1366,6 +1377,9 @@ func _input(e:InputEvent)->void:
         return
     if _mouse_look(e):
         get_viewport().set_input_as_handled()
+        return
+    if mode==State.TOUR:
+        if tour.receive(e):get_viewport().set_input_as_handled()
         return
     if is_instance_valid(binding_sheet):
         if binding_sheet.receive(e):get_viewport().set_input_as_handled()

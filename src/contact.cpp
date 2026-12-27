@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/gear.hpp>
+#include "aircraft/eagle.inc"
 #include <aircombat/shell.hpp>
 #include <aircombat/motion.hpp>
 #include <algorithm>
@@ -83,6 +84,12 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
     if(tip && rail.area_loss.back()>=.999)return;
     auto pose=[&](Vec p){
         auto q=structure.material_point(id,p)+load;
+        if((id==MotorL || id==MotorR) && structure.spec().id=="F-15C" && p.z<eagle::cowl_pivot.z){
+            const double lower=saturate((.726-p.y)/1.352);
+            q.z+=eagle::cowl_lipSweep*lower*saturate((-2.89-p.z)/2.615);
+            const auto anchor=eagle::cowl_pivot;
+            q=anchor+rotate(q-anchor,{1,0,0},-structure.cowl(id-MotorL)*eagle::cowl_travel);
+        }
         if(id==StabL || id==StabR){
             Vec pin=shell.tail_pin;
             pin.x*=shell.side;
@@ -194,6 +201,23 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             const int side=(p.parent-RootL)%2;
             load=structure.wing_state(side).offset(plan,p.center);
         }
+        if(id>=Pylon0 && p.payload>0. && p.payload_half.z>0.){
+            // Tapered store envelope under the rail. It shares its carrier's
+            // deformation, attachment and load budget, not an extra mass.
+            const auto half=p.payload_half;
+            const auto base=spec.stations[id-Pylon0];
+            constexpr double stations[]={-1.,-.57,.64,1.};
+            constexpr double widths[]={.06,.55,1.,.58};
+            for(int j=0;j<3;++j){
+                auto& store=result.emplace_back();
+                for(int k=0;k<8;++k){
+                    const int end=j+(k>>2);
+                    const Vec q{(k&1?1.:-1.)*half.x*widths[end],(k&2?1.:-1.)*half.y*widths[end],half.z*stations[end]};
+                    store.point[k]=structure.material_point(id,base+q)+load;
+                }
+                store.fit(id);
+            }
+        }
         const auto& grid=structure.volume(id);
         if(shell){
             const auto start=result.size();
@@ -280,6 +304,23 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                 cell.point[bit]=point;
             }
             cell.fit(id);
+        }
+    }
+    if(spec.id=="F-15C" && !structure.part(Keel).detached && structure.brake()>.001){
+        // Tessellate the moving crown at contact resolution. The force
+        // currently goes to the keel, as there is no separate fracture ID.
+        for(int span=0;span<4;++span)for(int row=0;row<6;++row){
+            auto& panel=result.emplace_back();
+            for(int bit=0;bit<8;++bit){
+                const double t=(row+(bit>>2))/6.;
+                const double width=.58+.066*std::sin(std::numbers::pi*t)-.029*t;
+                const double x=width*(.5*(span+(bit&1))-1.);
+                const double h=.052-.405*t-.026*std::sin(std::numbers::pi*t)-(.445-.096*t)*x*x;
+                const Vec local{x,h-(bit&2?0.:.06),eagle::dorsal_length*t};
+                panel.point[bit]=structure.material_point(Keel,eagle::dorsal_pivot)+
+                    rotate(local,{1.,0.,0.},-eagle::dorsal_travel*structure.brake());
+            }
+            panel.fit(Keel);
         }
     }
     for(int i=0;i<spec.engine_count;++i){

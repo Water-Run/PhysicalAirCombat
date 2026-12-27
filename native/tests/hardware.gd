@@ -33,7 +33,7 @@ func _initialize()->void:
     for row in [[KEY_LEFT,false,"trim_l"],[KEY_RIGHT,false,"trim_r"],[KEY_UP,false,"trim_down"],
         [KEY_DOWN,false,"trim_up"],[KEY_LEFT,true,"rudder_l"],[KEY_RIGHT,true,"rudder_r"],
         [KEY_UP,true,"trim_reset"],[KEY_DOWN,true,"reset_roll"],[KEY_PAGEUP,true,"reset_pitch"],
-        [KEY_PAGEDOWN,true,"reset_yaw"],[KEY_E,true,"eject"],[KEY_J,false,"eject"]]:
+        [KEY_PAGEDOWN,true,"reset_yaw"],[KEY_E,true,"eject"],[KEY_J,false,"eject_hold"]]:
         events.clear()
         key(r,row[0],true,row[1])
         key(r,row[0],true,row[1])
@@ -54,6 +54,19 @@ func _initialize()->void:
     key(r,KEY_SLASH,true)
     key(r,KEY_SLASH,false)
     check(events==["flight_layout","track","inspection"],"panel, track and model shortcuts")
+    events.clear()
+    for shifted in [true,false]:
+        for code in [KEY_COMMA,KEY_PERIOD]:
+            key(r,code,true,false,shifted)
+            key(r,code,false)
+    check(events==["time_down","time_up","time_down","time_up"],"angle bracket time controls")
+    var prior_keys:={"eject":["Ctrl+E","J","Pad:B1"],"eject_hold":["J"],"time_down":["Ctrl+Alt+Shift+Z"],"time_up":["K"],"trim_l":["Comma"]}
+    DEVICES.migrate_camera_keys(prior_keys,7)
+    check(prior_keys.eject==["Ctrl+E","Pad:B1"] and prior_keys.eject_hold==["J"],"hold migration")
+    check(prior_keys.time_down==["Shift+Comma","Ctrl+Alt+Shift+Z"] and prior_keys.time_up==["K"],"custom speed shortcut migration")
+    var custom_j:={"eject":["Ctrl+E"],"eject_hold":["J"],"increase":["J"]}
+    DEVICES.migrate_camera_keys(custom_j,7)
+    check(custom_j.eject_hold.is_empty(),"custom J shortcut collision")
     var old_tab={"track":["Tab","VKB:B28"],"inspection":["Tab"]}
     DEVICES.migrate_camera_keys(old_tab,5)
     check(old_tab.track==["Ctrl+Tab","VKB:B28"] and old_tab.inspection==["Slash"],"track migration")

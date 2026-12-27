@@ -49,7 +49,7 @@ func setup(flight:Node3D,runways:Array,index:int)->void:
     help=Control.new()
     C.place(self,help,22.,size.y-68.,size.x-44.,46.)
     C.divider(help,0.,0.,help.size.x,46.,Color("0e151de0"))
-    C.label(help,"WASD  平移       Q / E  降低 / 升高       鼠标拖动  转向       滚轮  变焦       Ctrl  慢       Shift  快       Alt  超快       H  隐藏       Esc  退出",17.,0.,help.size.x-32.,46.,15,C.INK)
+    C.label(help,"WASD  随视角移动     Q / E  垂直降升     右键拖动 / 单击锁定     滚轮  变焦     Ctrl  慢     Shift  快     Alt  超快     H  隐藏     Esc  解锁 / 退出",17.,0.,help.size.x-32.,46.,15,C.INK)
     loading=C.label(self,"载入地景…",26.,83.,390.,37.,16,C.PALE,1)
     loading.hide()
     scene.reset_camera()
@@ -95,25 +95,28 @@ func receive(e:InputEvent)->bool:
         else:keys.erase(key)
         return true
     if e is InputEventMouseButton:
-        if e.button_index in [MOUSE_BUTTON_LEFT,MOUSE_BUTTON_RIGHT]:
+        if e.button_index==MOUSE_BUTTON_LEFT:
             mouse_drag=e.pressed and (not info.visible or not info.get_global_rect().has_point(e.position))
         elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
             base_fov=clampf(base_fov+(4. if e.button_index==MOUSE_BUTTON_WHEEL_DOWN else -4.),15.,97.)
             return true
     if (e is InputEventMouseMotion and mouse_drag) or e is InputEventScreenDrag:
-        yaw=wrapf(yaw+e.relative.x*.0028,-PI,PI)
-        pitch=clampf(pitch-e.relative.y*.0028,-1.562,1.562)
+        pan(e.relative)
         return true
     return false
+
+func pan(delta:Vector2)->void:
+    yaw=wrapf(yaw+delta.x*.0028,-PI,PI)
+    pitch=clampf(pitch-delta.y*.0028,-1.562,1.562)
 
 func advance(dt:float)->void:
     var step:=clampf(dt,0.,.1)
     speed_mode=3 if keys.has(KEY_ALT) else 1 if keys.has(KEY_CTRL) else 2 if keys.has(KEY_SHIFT) else 0
-    var fwd:=Vector3(sin(yaw),0.,-cos(yaw))
+    var axes:=Basis.from_euler(Vector3(pitch,-yaw,0.))
     var axial:=float(keys.has(KEY_W))-float(keys.has(KEY_S))
     var lateral:=float(keys.has(KEY_D))-float(keys.has(KEY_A))
     var climb:=float(keys.has(KEY_E))-float(keys.has(KEY_Q))
-    var input:=fwd*axial+fwd.cross(Vector3.UP)*lateral+Vector3.UP*climb
+    var input:=-axes.z*axial+axes.x*lateral+Vector3.UP*climb
     motion=input.normalized()*float(SPEEDS[speed_mode])
     var eye:GEO=scene.tracked
     eye.set_origin(point)
@@ -127,7 +130,7 @@ func advance(dt:float)->void:
     clock+=step
     var view:Camera3D=scene.camera
     view.position=scene.geo.local(point)
-    view.basis=Basis.looking_at(fwd*cos(pitch)+Vector3.UP*sin(pitch))
+    view.basis=axes
     view.fov=base_fov
     scene.landscape(step,clock,clock)
     loading.visible=info.visible and scene.ground.worker!=null

@@ -9,6 +9,34 @@ namespace {
 double speed(const FlightState& f){return std::hypot(f.east_mps,f.north_mps);}
 }
 
+TestConditions::Path TestConditions::path(const Airframe& own) const {
+    if(crossing){
+        if(!peer)return {{offset,vertical,-speed*2.},{0.,0.,speed*2.},1.};
+        const auto& b=*peer;
+        const auto velocity=[](double tas,double sink,double course){
+            const double h=std::sqrt(std::max(0.,tas*tas-sink*sink));
+            return Frame(course,0.,0.).world({0.,-sink,-h});
+        };
+        const auto relative=velocity(b.speed,b.sink,b.heading)-velocity(speed,sink,0.);
+        // Signed clearance perpendicular to the horizontal relative track.
+        // A 90-degree crossing must allow changing the miss distance too.
+        const auto normal=Vec{relative.z,0.,-relative.x}.normalized();
+        const auto gap=(normal.squared()>0.?normal:Vec{1.,0.,0.})*offset+Vec{0.,vertical,0.};
+        return {gap-relative*b.lead,relative,b.lead};
+    }
+    if(kind<Kind::cannon)throw std::invalid_argument("No second trial object");
+    const Vec directions[]={{1,0,0},{-1,0,0},{0,0,1},{0,0,-1}};
+    const Frame body(0.,pitch,bank);
+    const Frame bearing(azimuth.value_or(0.),elevation,0.);
+    const Vec line=azimuth?bearing.back:directions[direction];
+    const Vec shift=azimuth?bearing.world({offset,vertical,0.}):
+        direction<2?Vec{0,vertical,offset}:Vec{offset,vertical,0};
+    const auto type=kind==Kind::cannon?Weapon::gun:model!=Weapon::none?model:
+                    kind==Kind::ring?Weapon::r27:Weapon::aim9m;
+    const double outside=std::max(distance,.5*std::max(own.length_m,own.span_m)+6.);
+    return {body.world(shift-line*outside),body.world(line*relative_speed),outside/relative_speed,type};
+}
+
 World::World(std::string root,Terrain& terrain,const Mission& config)
     : mission(config),ground(terrain),root_(std::move(root)),
       scenery_(root_,std::clamp(config.runway,0,int(runways().size())-1)) {
@@ -61,6 +89,14 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             s.climb_mps=-mission.test.sink;
             s.pitch_deg=mission.test.pitch;
             s.roll_deg=mission.test.bank;
+            if(!slots.empty() && mission.test.crossing && mission.test.peer){
+                const auto& peer=*mission.test.peer;
+                s.altitude_m=slots.front()->initial.altitude_m+mission.test.path(slots.front()->spec).start.y;
+                s.tas_mps=peer.speed;
+                s.climb_mps=-peer.sink;
+                s.pitch_deg=peer.pitch;
+                s.roll_deg=peer.bank;
+            }
         }else if(s.airborne && s.fuel>.01){
             if(auto balanced=Dynamics::trim(root_,s))s=*balanced;
         }
@@ -94,8 +130,10 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     // Paired trials differ only in their initial geometry. Both bodies
     // use the normal integrator with the manoeuvre controller disabled.
     if(mission.test.crossing){
-        add_slot(mission.aircraft,Control::computer,1,240.+mission.test.speed*2.,
-                 mission.test.offset,mission.test.height,runway.heading_deg+180.,mission.test.speed);
+        const auto& t=mission.test;
+        const auto path=t.path(at(0).spec);
+        add_slot(t.peer?t.peer->aircraft:mission.aircraft,Control::computer,1,240.-path.start.z,
+                 path.start.x,t.height,runway.heading_deg+(t.peer?t.peer->heading:180.),t.speed);
     }
     practice=runway.point(12700.,-460.);
     practice.alt=ground.surface(practice.lat,practice.lon)+2.;
@@ -123,14 +161,10 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         // aircraft is a valid result. No part is preselected or damaged.
         const auto& trial=mission.test;
         auto& owner=*slots[0];
-        const Vec directions[]={{1,0,0},{-1,0,0},{0,0,1},{0,0,-1}};
-        const Vec line=directions[trial.direction];
-        const Vec shift=trial.direction<2?Vec{0,trial.vertical,trial.offset}:Vec{trial.offset,trial.vertical,0};
-        const auto type=trial.kind==TestConditions::Kind::cannon?Weapon::gun:
-                        trial.kind==TestConditions::Kind::ring?Weapon::r27:Weapon::aim9m;
-        const double outside=.5*std::max(owner.spec.length_m,owner.spec.span_m)+6.;
-        const auto start=owner.frame().world(shift-line*outside).added_to(owner.geo());
-        Effector sample{++serial,owner.id,-1,type,start,owner.velocity()+owner.frame().world(line*trial.relative_speed)};
+        const auto path=trial.path(owner.spec);
+        const Frame runway_frame(runway.heading_deg,0.,0.);
+        const auto start=runway_frame.world(path.start).added_to(owner.geo());
+        Effector sample{++serial,owner.id,-1,path.model,start,owner.velocity()+runway_frame.world(path.velocity)};
         sample.fault=trial.kind==TestConditions::Kind::inert?3:0;
         sample.test_body=true;
         objects.push_back(sample);
@@ -188,7 +222,7 @@ void World::assign(int id,Intent intent,double seconds){
 }
 void World::command(int id,std::string_view name,double value) {
     auto& a=at(id);
-    if(name=="eject"){if(value>.5)trigger_escape(a);return;}
+    if(name=="eject" || name=="eject_hold"){if(value>.5)trigger_escape(a,name=="eject_hold");return;}
     if(!a.alive()||a.escape.launched)return;
     if(name=="flare" || name=="chaff") {
         auto& v=a.avionics;
@@ -466,6 +500,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
     int first=-1;
     const auto gear=a.systems.state().controls.gear;
     const auto cells=collision_skin(a.structure,f,gear);
+    MountReactions reactions{};
     for(const auto& cell:cells){
         const int part=cell.bounds.part;
         if(part>=NoseGear && part<=GearR && !surface.water)continue;
@@ -474,7 +509,8 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         if(f.agl_m*surface.normal.y+base.dot(surface.normal)>cell.bounds.half.length()+
                 fixed_dt*body.point_velocity(cell.bounds.center).length())continue;
         for(const auto& arm:cell.point){
-            const auto patch=strike_floor(body,surface,arm,cell.area,cell.depth,fixed_dt,a.structure.collapse_pressure(part));
+            if(section.detached)break;
+            const auto patch=ground_contact(body,surface,a.structure,cell,arm,fixed_dt,reactions);
             const auto force=patch.impulse.length();
             if(force<1.e-4)continue;
             const Vec local=body.basis.body(patch.impulse);

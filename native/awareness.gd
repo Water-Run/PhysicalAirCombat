@@ -28,7 +28,6 @@ func sync(data:Dictionary,world:Node,settings:Dictionary)->void:
         critical.clear()
         last_positions.clear()
         last_stages.clear()
-        last_ejection=0
         last_reason=""
         last_sequence=-1
         last_g_lock=false
@@ -171,8 +170,6 @@ func _draw()->void:
         _draw_alerts(options.feedback)
         if options.feedback:
             for message in messages:_toast(message[1],message[2])
-    elif int(frame.own.get("escape",{}).get("presses",0))>0:
-        _draw_alerts(false)
     if not (options.labels or options.edges):return
     var eye:Camera3D=scene.camera
     if (options.label_view==1 and not eye.inside()) or (options.label_view==2 and eye.inside()):return
@@ -211,7 +208,6 @@ func _draw()->void:
 var last_stages:Array=[]
 var last_reason:=""
 var last_pressure:=1.
-var last_ejection:=0
 var critical:Array=[]
 var top_line:=24.
 
@@ -248,11 +244,6 @@ func _alerts(data:Dictionary)->void:
     if loss!=last_reason:
         if not loss.is_empty():announce("失控  ·  "+loss,C.DANGER,9.)
         elif int(p.end)==0 and pressure>.14:announce("液压恢复  ·  检查舵面响应",C.GOOD)
-    var e:Dictionary=p.get("escape",{})
-    if int(e.get("presses",0))==0 and last_ejection>0:
-        if int(e.get("phase",0))>0:announce("弹射确认完成",C.WARN,2.)
-        elif int(p.end)==0:announce("弹射确认超时  ·  请重新连按三次",C.WARN,2.)
-    last_ejection=int(e.get("presses",0))
     last_reason=loss
     last_stages=aircraft.map(func(engine):return int(engine.stage))
     last_pressure=pressure
@@ -273,31 +264,7 @@ func _toast(note:String,color:Color,bar:float=-1.)->void:
     if bar>=0.:draw_rect(Rect2(rect.position+Vector2(0,31),Vector2(w*bar,2)),color)
     top_line+=37.
 
-func _escape_countdown(count:int,left:float)->void:
-    var rect:=Rect2(23.,top_line,300.,68.)
-    for other in occupied:
-        if rect.intersects(other):rect.position.y=other.end.y+6.
-    occupied.append(rect)
-    var origin:=rect.position
-    var centre:=origin+Vector2(37.,34.)
-    draw_rect(rect,Color("10151cf2"))
-    draw_rect(Rect2(origin,Vector2(3.,68.)),C.WARN)
-    draw_arc(centre,24.,0.,TAU,64,Color("546173"),3.,true)
-    draw_arc(centre,24.,-PI*.5,-PI*.5+TAU*left,64,C.WARN,3.,true)
-    for i in 3:
-        var start:=-PI*.5+i*TAU/3.
-        draw_arc(centre,18.,start+.09,start+TAU/3.-.09,24,C.INK if i<count else Color("415060"),2.,true)
-    draw_string(C.font(2),centre+Vector2(-12.,6.),str(count),HORIZONTAL_ALIGNMENT_CENTER,24.,17,C.INK)
-    draw_string(C.font(1),origin+Vector2(77.,27.),"弹射确认   %d / 3"%count,HORIZONTAL_ALIGNMENT_LEFT,214,18,C.INK)
-    draw_string(C.font(0),origin+Vector2(77.,51.),"再按 %d 次    %.2f 秒"%( [3-count,left] ),HORIZONTAL_ALIGNMENT_LEFT,214,15,C.WARN)
-    top_line=rect.end.y+6.
-
 func _draw_alerts(show_feedback:bool)->void:
-    var e:Dictionary=frame.own.get("escape",{})
-    var count:=int(e.get("presses",0))
-    if count>0:
-        var left:=clampf(1.-(frame.tick-e.get("lastPress",frame.tick))/float(frame.get("hz",120)),0.,1.)
-        _escape_countdown(count,left)
     if not show_feedback:return
     if int(frame.own.end)==0 and not frame.state.wow:
         if not last_reason.is_empty():_toast("失控  ·  "+last_reason,C.DANGER)

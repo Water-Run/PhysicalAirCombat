@@ -27,6 +27,7 @@ var current_focus:=-1
 var safe_distance:=9.15
 var fit_viewport:=Vector2.ZERO
 var fit_reference:=0.
+var trial_lead:=Vector3.ZERO
 var fit_center:=Vector3.ZERO
 var fit_fov:=0.
 var fit_view:=-1
@@ -67,10 +68,36 @@ func switch(index:int) -> void:
     current_focus=-1
     recenter()
 
+# Open a three-quarter view into the approaching side. Use only the
+# recorded initial velocity, then leave normal orbit and zoom controls free.
+func frame_trial(packet:Dictionary)->void:
+    var own:Dictionary=packet.own
+    var v:Array=own.velocity
+    var initial:Vector3
+    if packet.objects.size()>0:
+        var axis:Array=packet.objects[0].get("axis",[])
+        if axis.size()!=3:return
+        initial=-Vector3(axis[0],axis[1],axis[2])
+    elif packet.peers.size()>0:
+        var b:Array=packet.peers[0].velocity
+        initial=Vector3(v[0]-b[0],v[1]-b[1],v[2]-b[2]).normalized()
+    else:return
+    if not packet.objects.is_empty():
+        # Fixed lead space is independent of the eventual contact or miss.
+        trial_lead=initial.normalized()
+    var approach:=initial.rotated(Vector3.UP,deg_to_rad(own.angles[2]))
+    var lateral:=approach.cross(Vector3.UP).normalized()
+    if lateral.length_squared()<.01:lateral=Vector3.RIGHT
+    var eye:=(approach*.49+lateral*.84+Vector3.UP*(-.51 if approach.y<-.23 else .56)).normalized()
+    azimuth=atan2(eye.x,eye.z)
+    elevation=-asin(clampf(eye.y,-.999,.999))
+    force_sync=true
+
 func inside() -> bool:
     return view==0 or view==4
 
 func recenter() -> void:
+    trial_lead=Vector3.ZERO
     if accident:
         azimuth=home_orbit.x
         elevation=home_orbit.y
@@ -104,6 +131,7 @@ func recenter() -> void:
     smooth_head=Vector2(azimuth,elevation)
 
 func pan(v:Vector2) -> void:
+    trial_lead=Vector3.ZERO
     if accident:
         azimuth-=v.x*.0046
         elevation=clampf(elevation+v.y*.0046,-1.53,1.53)
@@ -120,6 +148,7 @@ func pan(v:Vector2) -> void:
         azimuth=clampf(azimuth,-2.599,2.599)
 
 func zoom(sign_:float) -> void:
+    trial_lead=Vector3.ZERO
     if accident or view in [1,2,8,9]:
         var minimum:=2.6 if accident else safe_distance
         var factor:=pow(1.164,sign_)
@@ -249,7 +278,7 @@ func _fit_subject(focus:Node3D,direction:Vector3,vertical:Vector3)->void:
     if current_focus==focus.get_instance_id() and fit_viewport==window and view==fit_view and is_equal_approx(fit_fov,fov_target):return
     var points:PackedVector3Array=focus.framing_points
     if points.is_empty():return
-    var factor:=distance*lens_zoom/fit_reference if fit_reference>0. else 1.
+    var factor:=distance*lens_zoom/fit_reference if fit_reference>0. else (1.53 if trial_lead!=Vector3.ZERO else 1.)
     current_focus=focus.get_instance_id()
     fit_viewport=window
     fit_view=view
@@ -434,7 +463,9 @@ func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:
         var heading:=(orbit*rotation_).z
         var vertical:Vector3=(orbit*rotation_).y if view==1 else Vector3.UP
         _fit_subject(focus,heading,vertical)
-        if focus.get("asset")!=null:target=focus.position+focus.basis*fit_center
+        if focus.get("asset")!=null:
+            target=focus.position+focus.basis*fit_center
+            if view==2:target+=trial_lead*float(focus.framing_radius)*.42
         var behind:=heading*distance
         if sync:
             last_lag=behind

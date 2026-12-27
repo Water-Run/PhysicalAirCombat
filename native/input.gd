@@ -37,6 +37,23 @@ var yaw_touch:=0.
 var touch_stick:=Vector2.ZERO
 var touching:=false
 var lock_request:=false
+var hold_start:=-1
+var hold_fill:=0.
+const HOLD_MS:=3000
+
+func reset_escape_hold()->void:
+    hold_start=-1
+    hold_fill=0.
+
+func advance_escape_hold(now:int,allowed:bool)->void:
+    if not allowed or not hotas.down("eject_hold"):
+        reset_escape_hold()
+        return
+    if hold_start<0:return
+    hold_fill=clampf(float(now-hold_start)/HOLD_MS,0.,1.)
+    if now-hold_start>=HOLD_MS:
+        hold_start=-1
+        order("eject_hold")
 var vertical_flip:=false
 var deadzone:=.095
 var expo:=.27
@@ -91,6 +108,7 @@ func _controller(device_id:int,connected:bool) -> void:
         notice.emit("已接入控制器" if connected else "控制器已断开")
 
 func clear_held() -> void:
+    reset_escape_hold()
     hotas.release()
     roll=0.
     pitch=0.
@@ -265,7 +283,12 @@ func button(key:String) -> void:
             idle_left=false
             idle_right=false
             _take_manual_levers()
-        "flare","chaff","home","waypoint","jettison","eject","silence":order(key)
+        "eject_hold":
+            if flight_active and not preview_active:hold_start=Time.get_ticks_msec()
+        "eject":
+            reset_escape_hold()
+            order(key)
+        "flare","chaff","home","waypoint","jettison","silence":order(key)
         "suppress1":order("extinguish",1.)
         "suppress2":order("extinguish",2.)
         _:action.emit(key,1.)

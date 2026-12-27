@@ -50,7 +50,7 @@
       },
       "pivot": [
         -1.624,
-        -0.247,
+        -0.157,
         0.814
       ],
       "axle": [
@@ -63,7 +63,7 @@
         "roll_deg": 90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.066
+        "shorten_m": 0.156
       },
       "door": {
         "hinge": [
@@ -100,7 +100,7 @@
       },
       "pivot": [
         1.624,
-        -0.247,
+        -0.157,
         0.814
       ],
       "axle": [
@@ -113,7 +113,7 @@
         "roll_deg": -90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.066
+        "shorten_m": 0.156
       },
       "door": {
         "hinge": [

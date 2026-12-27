@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/gear.hpp>
+#include "aircraft/eagle.inc"
 #include <aircombat/systems.hpp>
 
 #include <algorithm>
@@ -515,6 +516,19 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
             auto& inlet=state_.intake[i];
             inlet.step(f.engines[i],f.cas_mps,state_.controls.gear,state_.hydraulic[0],damage.engine_health[i]);
             state_.controls.engines[i].power*=.31+.69*inlet.delivery;
+        }
+    }else if(spec_.id=="F-15C"){
+        // Fitted kinematics, not an inlet controller schedule. The lip
+        // follows local incidence as ram pressure replaces static suction.
+        // No extra thrust multiplier on top of the installed engine map.
+        const double flight=unit(f.qbar_pa/(f.qbar_pa+2100.));
+        const double incidence=unit(f.alpha_deg*rad/eagle::cowl_travel);
+        for(int i=0;i<2;++i){
+            auto& inlet=state_.intake[i];
+            const double draw=unit((f.engines[i].n2-20.)/42.);
+            const double goal=std::lerp(draw,incidence,flight);
+            const double drive=unit((state_.hydraulic[i]-.08)/.73)*unit(damage.engine_health[i]);
+            inlet.ramp=approach(inlet.ramp,goal,drive*1.24);
         }
     }
     surfaces(f,in,damage);

@@ -481,25 +481,26 @@ func _particles(geo:GEO,dt:float)->void:
             flash.clear()
             hazard.light_energy=0.
 
-func _moving(packet:Dictionary,geo:GEO)->void:
+func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
     var seen:={}
     for entry in packet.objects:
         var id:=int(entry.id)
         var tracer:bool=entry.type==1
         if not sources.has(id):
-            var node:Node3D
+            var node:=RIG.component(int(entry.type))
             if tracer:
                 var trail:=MeshInstance3D.new()
                 var mesh:=CapsuleMesh.new()
-                mesh.radius=.031
-                mesh.height=5.6
+                mesh.radius=.014
+                mesh.height=1.
                 mesh.radial_segments=8
                 mesh.rings=2
                 mesh.material=bolt_mat
                 trail.mesh=mesh
-                node=trail
+                trail.name="Tracer"
+                trail.rotation.x=PI*.5
+                node.add_child(trail)
             else:
-                node=RIG.component(int(entry.type))
                 var jet:=MeshInstance3D.new()
                 jet.name="Burn"
                 var tip:=SphereMesh.new()
@@ -520,19 +521,25 @@ func _moving(packet:Dictionary,geo:GEO)->void:
         var item:Node3D=sources[id]
         seen[id]=true
         var velocity:=RIG.vec(entry.velocity)
-        if entry.has("axis") and not tracer:
+        if entry.has("axis"):
             velocity=RIG.vec(entry.axis)*maxf(2.,velocity.length())
         item.position=geo.local(entry.position)
         if velocity.length()>1.:
-            item.basis=Basis(Quaternion(Vector3.UP if tracer else Vector3.FORWARD,velocity.normalized()))
-        if not tracer:
+            item.basis=Basis(Quaternion(Vector3.FORWARD,velocity.normalized()))
+        RIG.inspect_store(item,mode,entry.get("recoveryHeat",-1.),entry.get("qbar",-1.))
+        if tracer:
+            var streak:Node3D=item.get_node("Tracer")
+            streak.visible=mode==0
+            streak.scale.y=clampf(velocity.length()*.001,.05,1.35)
+            streak.position.z=.04+.5*streak.scale.y
+        else:
             var power:=float(entry.get("power",0.))
             var smoke:=float(entry.get("smoke",0.))
             var jet:MeshInstance3D=item.get_node("Burn")
             var lengths:=[0.,0.,1.43,1.43,1.047,1.445,1.83,1.989,.92,1.06,1.366,1.39,1.412,1.446,1.475,1.993]
             var length_:float=lengths[clampi(int(entry.type),0,lengths.size()-1)]
             var half:=(.514+.25*sin(clock*199.+id))*power
-            jet.visible=power>.005
+            jet.visible=power>.005 and mode==0
             jet.scale.z=maxf(.01,half/.071)
             jet.position.z=length_+half*.96
             if smoke>.01:
@@ -578,7 +585,7 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
         newest=maxi(newest,sequence)
     last_event=newest
     _pieces(packet,geo,aircraft)
-    _moving(packet,geo)
+    _moving(packet,geo,actor.mode)
     for subject in aircraft.values():
         if subject.visible and not subject.last_pose.is_empty():_combustion(subject,geo)
     if int(packet.own.end)==0:

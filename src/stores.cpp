@@ -71,6 +71,15 @@ void Avionics::cycle_track(){
     locked=false;quality=0;
 }
 double Avionics::weight_of(Weapon w){return store_mass(w);}
+Vec Avionics::envelope(Weapon w){
+    // Extents of the generated models, in persistent ID order. Used for
+    // first contact of suspended loads, independently of their mass.
+    constexpr std::array<double,int(Weapon::count)> span{
+        0.,0.,.226,.226,.141,.180,.356,.343,.156,.182,.218,.218,.218,.218,.283,.343
+    };
+    const double r=span.at(int(w));
+    return {r,r,nose_extent.at(int(w))};
+}
 // Reproducible training lots: condition and the selected reliability mode
 // govern the exercise. Variants have separate sample streams, without an
 // invented country multiplier or an assertion about real production quality.
@@ -418,7 +427,7 @@ void World::update_objects(){
             const auto skin=collision_skin(plane.structure,plane.flight,plane.systems.state().controls.gear);
             auto hit=sweep_skin(skin,old+plane.previous_basis.body(tip),now+plane.frame().body(tip));
             bool proximity=false;
-            if(armed<=1.){
+            if(armed<=1. && !(shot.test_body && mission.test.contact_only)){
                 const double begin=std::max(0.,armed);
                 const double reach=radio(shot.type)?3.6:2.3;
                 auto field=sweep_skin(skin,old+(now-old)*begin,now,reach);
@@ -484,6 +493,9 @@ void World::update_objects(){
                     record(incidence<.45?"ricochet":"inert_exit",source,target->id,part,age,shot.type,event_pos,fraction);
                     resolved=true;
                 }
+                auto& event=history.back();
+                event.effect_axis=axis;
+                event.account(part,work,initial_opening);
             }else{
                 BurstWork blast;
                 double reach=0.;

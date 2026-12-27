@@ -58,7 +58,12 @@ func open(source:TAPE,flight:Node,first:bool=false)->void:
         events=tape.marks
     mouse_filter=Control.MOUSE_FILTER_IGNORE
     scene.reset_camera()
-    scene.switch(1)
+    var config:Dictionary=tape.header.get("config",{})
+    var encounter:bool=config.get("testPair",false) or int(config.get("sandbox",0))>1
+    scene.switch(2 if encounter else 1)
+    if encounter and not ticks.is_empty():
+        var initial:Dictionary=tape.result(0).get("frame",{})
+        if not initial.is_empty():scene.camera.frame_trial(initial)
     scene.pause(false)
     scene.sound.reset()
     build()

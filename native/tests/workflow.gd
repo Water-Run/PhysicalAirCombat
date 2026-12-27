@@ -550,6 +550,8 @@ func _trial(which:int)->void:
     if not ensure(app.mode==app.State.REPLAY,"trial tape did not open"):return
     var viewer=app.playback
     viewer.playing=false
+    if app.run_config.get("testPair",false) or app.run_config.sandbox>1:
+        if not ensure(app.flight.camera.view==2,"lost approach camera"):return
     if not ensure(viewer.ticks.size()==viewer.chart_data.size(),"missing trial plot"):return
     var strike:=-1
     var ledger:=false
@@ -623,6 +625,10 @@ func _trial(which:int)->void:
     var count:=0
     var until:=mini(viewer.ticks.size(),strike+roundi(hz*(.65 if which<3 else .32)))
     var step:=maxi(1,roundi(hz/72.)) if which<3 else 1
+    if "--sample-qa" in app.arguments:
+        step=maxi(1,roundi(hz/48.))
+        dir=dir.trim_suffix("/")+"-sample/"
+        DirAccess.make_dir_recursive_absolute(dir)
     if inspect:
         until=mini(viewer.ticks.size(),strike+roundi(hz*.23))
         step=1
@@ -1014,7 +1020,12 @@ func _trial_library()->void:
             if not ensure(result!=null and result.get("ok",false),"cannot start "+str(i)+" "+str(result).left(100)):return
             if cfg.testSea and not ensure(absf(result.own.position[0]-24.)<.0001,"sea location"):return
             if cfg.testPair and not ensure(result.peers.size()==1,"second body absent"):return
-            if i==group[1][0]:await grab("test-page-"+str(i),5)
+            if cfg.testPair:
+                if not ensure(editor.other.id==cfg.testPeer,"different object in preview"):return
+                if not ensure(result.peers[0].id==cfg.testPeer,"different object in trial"):return
+            if cfg.sandbox>1:
+                if not ensure(result.objects.size()==1 and int(result.objects[0].type)==int(editor.path.model),"wrong trial object"):return
+            if i==group[1][0] or i in [5,6,41,42,44,45]:await grab("test-page-"+str(i),5)
             else:await get_tree().process_frame
     if not ensure(seen.size()==editor.PRESETS.size() and app.selection==original,"missing trial or changed plan"):return
     print("Independent trials ",seen.size()," groups ",editor.GROUPS.size()," errors ",app.error_count)
@@ -1084,6 +1095,38 @@ func _tour_test()->void:
         if not ensure(v.length()>80. and (k!=KEY_Q or v.y<0.) and (k!=KEY_E or v.y>0.),"tour movement"):return
         press.pressed=false
         view.receive(press)
+    for pitch in [-1.55,.63]:
+        view.pitch=pitch
+        for pair in [[KEY_S,Vector3.BACK],[KEY_W,Vector3.FORWARD],[KEY_D,Vector3.RIGHT],[KEY_A,Vector3.LEFT],[KEY_Q,Vector3.DOWN],[KEY_E,Vector3.UP]]:
+            view.clear()
+            view.keys[pair[0]]=true
+            view.advance(.01)
+            var direction:Vector3=pair[1]
+            if pair[0] not in [KEY_Q,KEY_E]:direction=app.flight.camera.basis*direction
+            if not ensure(direction.dot(view.motion.normalized())>.999,"tour view axes"):return
+    view.clear()
+    var click:=InputEventMouseButton.new()
+    click.button_index=MOUSE_BUTTON_RIGHT
+    click.pressed=true
+    app._input(click)
+    click.pressed=false
+    app._input(click)
+    var drag:=InputEventMouseMotion.new()
+    drag.relative=Vector2(30.,14.)
+    var old_yaw:float=view.yaw
+    app._input(drag)
+    if not ensure(app.free_look and view.yaw!=old_yaw,"tour click capture"):return
+    var unlock:=InputEventKey.new()
+    unlock.keycode=KEY_ESCAPE
+    unlock.pressed=true
+    app._input(unlock)
+    if not ensure(not app.free_look and app.mode==app.State.TOUR,"tour unlock"):return
+    click.pressed=true
+    app._input(click)
+    app._input(drag)
+    click.pressed=false
+    app._input(click)
+    if not ensure(not app.free_look and app.right_start<0,"tour drag release"):return
     view.go_to(app.fields.size())
     for i in 360:
         if app.flight.ground.worker==null:break
@@ -1133,12 +1176,23 @@ func _inspect_test()->void:
     app.selection.scenario=0
     app.selection.hour=13.
     app.selection.weather=0
+    app.selection.loadout=0
+    app.selection.erase("stations")
     app.selection.aircraft="F-15C"
     app.home.primary.pressed.emit()
     for i in 3200:
         if app.mode==app.State.LOCAL:break
         await get_tree().process_frame
     if not ensure(app.mode==app.State.LOCAL and int(app.frame.hz)==720,"new sortie clock"):return
+    for pair in [[KEY_COMMA,.5],[KEY_COMMA,.25],[KEY_COMMA,.125],[KEY_COMMA,.0625],[KEY_COMMA,.03125],[KEY_COMMA,.03125],
+        [KEY_PERIOD,.0625],[KEY_PERIOD,.125],[KEY_PERIOD,.25],[KEY_PERIOD,.5],[KEY_PERIOD,1.],[KEY_PERIOD,2.],[KEY_PERIOD,2.]]:
+        var adjust:=InputEventKey.new()
+        adjust.keycode=pair[0]
+        adjust.pressed=true
+        app._input(adjust)
+        adjust.pressed=false
+        app._input(adjust)
+        if not ensure(app.runtime_speed==pair[1] and app.frame.hz==720,"live speed keys"):return
     app.runtime_speed=.125
     app.flight.switch(2)
     var menu=app.inspection_menu
@@ -1210,6 +1264,17 @@ func _inspect_test()->void:
         menu.buttons[n].pressed.emit()
         await grab("inspectmode-"+str(n),4)
         if not ensure(app.flight.ownship.mode==n,"inspection changed in flight"):return
+        var count:=0
+        for actuator in app.flight.ownship.actuators:
+            if actuator.label!="store" or actuator.node.get_child_count()==0:continue
+            var model:Node3D=actuator.node.get_child(0)
+            if not ensure(model.get_meta("diagnostic_mode",0)==n,"store display not synchronized"):return
+            if not ensure(not model.get_meta("shells",[]).is_empty(),"no store shell"):return
+            if n==4:
+                var field:Vector4=model.get_meta("shells")[0].get_instance_shader_parameter("store_field")
+                if not ensure(field.x==4. and field.z>0. and absf(field.z-app.flight.current_qbar)<.2,"store pressure field"):return
+            count+=1
+        if not ensure(count>=2,"missing mounted store samples"):return
     app._toggle_pause()
     await grab("inspectmode-pause",3)
     app._toggle_pause()

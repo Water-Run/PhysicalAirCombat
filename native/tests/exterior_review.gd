@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends SceneTree
+## Run after tools/exterior_check.py --prepare. This is a frozen-pose
+## visual comparison. No physics step occurs between the three lamp frames.
+## Optional --series before / --series after matches the Python command.
+const STUDIO=preload("res://bay.gd")
+const MODELS=["F-20","MiG-29A","F-5A","J-7G","B737-800","F-15C","J-12","A340-313"]
+const BELOW={"bottom":Vector3.DOWN,"oblique-left":Vector3(-.68,-1.,-.34),"oblique-right":Vector3(.68,-1.,-.34)}
+var stage:=STUDIO.new()
+var sim:RefCounted
+var data:=ProjectSettings.globalize_path("res://../data")
+var folder:=ProjectSettings.globalize_path("res://../build/pictures/exterior/")
+var output:String
+var series:=""
+var distance_m:float
+var packet:Dictionary
+var failed:=false
+
+func _initialize()->void:
+    sim=ClassDB.instantiate("FlightRuntime")
+    if sim==null or not sim.open(data):
+        quit(2)
+        return
+    root.add_child(stage)
+    call_deferred("run")
+
+func fail(reason:String)->void:
+    failed=true
+    push_error("exterior_review: "+reason)
+
+func lights(enabled:bool)->int:
+    var p:Dictionary=packet.own.duplicate(true)
+    p.lamps=enabled
+    stage.rig.pose(p,float(packet.state.time),packet.state)
+    var count:=0
+    for action in stage.rig.actuators:
+        if action.label!="lamp":continue
+        for child in action.node.get_children():
+            if child is OmniLight3D and child.is_visible_in_tree() and child.light_energy>0.:
+                count+=1
+    return count
+
+func shot(label:String,aim:Vector3,from:Vector3,span:float)->void:
+    var camera:=stage.camera
+    camera.keep_aspect=Camera3D.KEEP_HEIGHT
+    camera.set_orthogonal(span,.02,4.*distance_m)
+    var up:=Vector3.FORWARD if from==Vector3.DOWN else Vector3.UP
+    camera.look_at_from_position(aim+from.normalized()*distance_m,aim,up)
+    stage.repaint()
+    for _frame in 4:await RenderingServer.frame_post_draw
+    var picture:=stage.get_texture().get_image()
+    if picture==null or picture.get_size()!=stage.size or picture.save_png(output+label+".png")!=OK:
+        fail("cannot save "+output+label)
+
+func inspect_model(id:String,chart:Dictionary)->void:
+    output=folder+id+"/"
+    if not series.is_empty():output+=series+"/"
+    var plan:Variant=JSON.parse_string(FileAccess.get_file_as_string(output+"plan.json"))
+    if not (plan is Dictionary) or plan.get("id","")!=id:
+        fail(id+" missing or incorrect plan")
+        return
+    var width:=int(plan.pixels)
+    stage.size=Vector2i(width,width)
+    if not stage.inspect(sim,{"loadout":0},id,0,chart,"plan"):
+        fail(id+" cannot open stand")
+        return
+    packet=stage.frame
+    if packet.own.id!=id or float(packet.own.gear)>=.01 or float(packet.own.legs.max())>=.01 or float(packet.own.canopy)>=.01:
+        fail(id+" expected closed canopy and retracted gear")
+        return
+    stage.rig.load_field(sim.skin_field(0))
+    var lo:=Vector3(plan.low[0],plan.low[1],plan.low[2])
+    var hi:=Vector3(plan.high[0],plan.high[1],plan.high[2])
+    var centre:=(hi+lo)*.5
+    var reach:=(hi-lo).length()
+    distance_m=reach*.65+3.
+    var off:=lights(false)
+    await shot("front",centre,Vector3.FORWARD,maxf(hi.x-lo.x,hi.y-lo.y)*1.09)
+    for angle in BELOW:
+        await shot(angle,centre,BELOW[angle],reach*1.06)
+    for leg in plan.bays:
+        var pos:=Vector3(leg.centre[0],leg.centre[1],leg.centre[2])
+        for angle in BELOW:
+            await shot("bay-%d-%s"%[leg.leg,angle],pos,BELOW[angle],float(leg["size"]))
+    var on:=0
+    for i in plan.ports.size():
+        var port:Dictionary=plan.ports[i]
+        var aim:=Vector3(port.profile[0],port.profile[1],centre.z)
+        for tag in ["off","on","repeat"]:
+            var active:=lights(tag=="on")
+            if tag=="on":
+                on=active
+                if active==0:fail(id+" no active navigation light")
+            elif active!=0:
+                fail(id+" navigation light still on")
+            await shot("intake-%d-%s"%[i,tag],aim,Vector3.FORWARD,float(port["size"]))
+    if failed:return
+    var receipt:=FileAccess.open(output+"capture.json",FileAccess.WRITE)
+    if receipt==null:
+        fail(id+" cannot save capture metadata")
+        return
+    receipt.store_string(JSON.stringify({"id":id,"run":plan.run,"gear":packet.own.gear,
+        "tick":packet.tick,"off":off,"on":on,"pixels":width}))
+    receipt.close()
+    print(id," exterior review: ",plan.ports.size()," inlets, ",plan.bays.size()," bays, ",on," lights on")
+
+func run()->void:
+    stage.choose_backdrop(2)
+    stage.use_taa=false
+    stage.mesh_lod_threshold=0.
+    var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
+    var models:=OS.get_cmdline_user_args()
+    var index:=models.find("--series")
+    if index>=0:
+        if index+1>=models.size():
+            quit(2)
+            return
+        series=models[index+1]
+        if RegEx.create_from_string("^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$").search(series)==null:
+            quit(2)
+            return
+        models.remove_at(index+1)
+        models.remove_at(index)
+    if models.is_empty():models=PackedStringArray(MODELS)
+    for id in models:
+        if not MODELS.has(id) or not profiles.has(id):
+            fail("unknown inspection model "+id)
+            break
+        await inspect_model(id,profiles[id])
+        if failed:break
+    stage.free()
+    sim.close()
+    await process_frame
+    quit(1 if failed else 0)

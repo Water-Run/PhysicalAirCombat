@@ -59,7 +59,7 @@
         0.801
       ],
       "retract": {
-        "pitch_deg": 80.95,
+        "pitch_deg": 83.65,
         "roll_deg": -11.82,
         "roll_sine_deg": -7.0,
         "swivel_deg": -90,
@@ -120,7 +120,7 @@
         0.801
       ],
       "retract": {
-        "pitch_deg": 80.95,
+        "pitch_deg": 83.65,
         "roll_deg": 11.82,
         "roll_sine_deg": 7.0,
         "swivel_deg": 90,

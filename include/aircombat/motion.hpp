@@ -65,6 +65,8 @@ struct SkinCell {
     int interval=-1,panel=-1;
     void fit(int id);
 };
+using MountReactions=std::array<Structure::Bearing,max_stations>;
+Patch ground_contact(Motion&,const Floor&,Structure&,const SkinCell&,Vec local,double h,MountReactions&);
 struct FlightSurface {
     int part=-1;
     double fraction=2.;
