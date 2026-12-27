@@ -282,6 +282,8 @@ def exterior_sections(profiles):
         a,b = [next(i for i,r in enumerate(barrel) if r[0]==seam) for seam in shell["seams"]]
         arrays = dict(nose=barrel[:a+1],keel=barrel[a:b+1],aft=barrel[b:],
                       fin=shell["fin"],horizontal=shell["tailplane"])
+        if shell.get("ventral"):
+            arrays["ventral"]=shell["ventral"]
         if "fan" in shell:
             arrays["nacelle"]=shell["fan"]+shell["fanTail"]
         if shell.get("tip"):
@@ -291,7 +293,7 @@ def exterior_sections(profiles):
             assert len(stations)>=2 and all(q[0]>p[0] for p,q in zip(stations,stations[1:]))
             out.append(f"        static constexpr Section {key}[]="+"{")
             for r in stations:
-                if key in ("horizontal","fin","tip"):
+                if key in ("horizontal","fin","tip","ventral"):
                     span,start,end,height,thickness=r
                     if key=="tip":
                         wing=profiles[model]["plan"]["ribs"][-1]
@@ -312,7 +314,8 @@ def exterior_sections(profiles):
             "        switch(id){",
             "        case Nose:return {nose};",
             "        case Keel:return {keel};",
-            "        case Tail:return {aft};",
+            ("        case Tail:{ ShellProfile result{aft};result.ventral=ventral;return result; }"
+             if "ventral" in arrays else "        case Tail:return {aft};"),
             "        case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.,{"+joint+"},"+val(slope)+"};"])
         if "nacelle" in arrays:
             out.append("        case MotorL:case MotorR:return {nacelle,Body,spec.units[id-MotorL].point,id==MotorL?-1.:1.};")

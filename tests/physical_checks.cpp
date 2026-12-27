@@ -151,6 +151,23 @@ void wet_walls(){
     }
     std::cout<<"flow for 10 cm2 at half fill "<<flow<<" kg/s\n";
 }
+void ventral_contact(){
+    Structure model(airframe("J-7G"));
+    const auto mass=model.part(Tail).mass;
+    auto depth=[&](double x,double pitch){
+        double low=0.;
+        for(const auto& cell:collision_skin(model,{},0.)){
+            if(cell.bounds.part!=Tail)continue;
+            for(const Vec& v:cell.point)if(std::abs(v.x)<x)
+                low=std::min(low,v.y*std::cos(pitch)-v.z*std::sin(pitch));
+        }
+        return low;
+    };
+    const auto level=depth(.08,0.);
+    const auto tilted=depth(.08,.20);
+    check(level<-.89 && level>-.94 && tilted<level-.6,"ventral blade missing from tail strike envelope");
+    check(model.part(Tail).mass==mass,"contact loft changed structural mass");
+}
 void local_clock(){
     set_physics_hz(360);
     const auto& spec=airframe("J-7G");
@@ -287,6 +304,30 @@ void volume_cut(){
     }
     for(int i=0;i<64;i++)model.update(f,{},{});
     check(std::isfinite(model.max_strain(Nose)),"nonfinite elements");
+}
+
+void centre_gap(){
+    Structure model(airframe("J-7G"));
+    const auto& part=model.part(Keel);
+    const auto kg=part.mass;
+    // Remove a complete slice between the two reference rings. Neither
+    // ring can keep the opposite half connected through this opening.
+    for(int j=0;j<4;j++)for(int k=0;k<4;k++){
+        const auto at=MaterialGrid::point(part,5.5,j+.5,k+.5);
+        model.crush(Keel,at,{},.043,5.e5);
+    }
+    std::array<bool,MaterialGrid::size> present{};
+    for(int i=0;i<MaterialGrid::size;i++)present[i]=model.volume(Keel).strain[i]<1.f;
+    const auto group=components<4,4,12>(present);
+    int carriers=0;
+    for(int i=0;i<MaterialGrid::size;i++)if(group[i]==i)++carriers;
+    check(carriers==1 && !present[5*16] && present[11*16],"separate keel segments retained by two anchors");
+    double total=part.mass,released=0.;
+    for(const auto& chip:model.take_skin())if(chip.part==Keel){
+        total+=chip.mass;
+        if(chip.island>=0)released+=chip.mass;
+    }
+    check(released>.30*kg && std::abs(total-kg)<1.e-5,"central shear did not conserve the detached sheet");
 }
 
 void torn_wing() {
@@ -490,6 +531,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{pilot_injury();escape_tests();tanks();wet_walls();local_clock();low_fuel_and_pressure();joints();components();surface_work();volume_cut();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{pilot_injury();escape_tests();tanks();wet_walls();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();surface_work();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

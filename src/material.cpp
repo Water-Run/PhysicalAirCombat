@@ -245,41 +245,40 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
         p.plastic_loss=yielded*kg/std::max(.001,material_mass);
     };
     if(!rupture){update_stock();return spent;}
-    std::array<bool,count> seen{};
-    std::array<int,count> queue{};
-    int tail=0;
-    const auto seed=[&](int i){
-        if(!seen[i]&&grid.strain[i]<1.f){seen[i]=true;queue[tail++]=i;}
+    // Fasteners can retain multiple pieces of an accessory. The two
+    // reference rings inside the central barrel, however, are constraints
+    // on a *single* rigid body. They cannot bridge an empty cross-section.
+    std::array<bool,count> intact{},supported{};
+    for(int i=0;i<count;i++)intact[i]=grid.strain[i]<1.f;
+    const auto labels=components<4,4,12>(intact);
+    const auto attach=[&](Vec q){
+        const int group=labels[MaterialGrid::at(p,q)];
+        if(group>=0)supported[group]=true;
     };
     if(id==Keel){
         for(int i=0;i<cell_nodes;i++)if(!nodes_[begin_[id]+i].inv_mass)
-            seed(MaterialGrid::at(p,nodes_[begin_[id]+i].base));
+            attach(nodes_[begin_[id]+i].base);
     }else{
         for(const auto& c:links_)if(c.part==id && c.joint && !c.broken)
-            seed(MaterialGrid::at(p,nodes_[c.a].base));
+            attach(nodes_[c.a].base);
     }
-    for(int head=0;head<tail;head++){
-        const int k=queue[head];
-        if(k>=16)seed(k-16);
-        if(k+16<count)seed(k+16);
-        if((k&12)>0)seed(k-4);
-        if((k&12)<12)seed(k+4);
-        if(k%4>0)seed(k-1);
-        if(k%4<3)seed(k+1);
-    }
-    int lost=0;
-    // A broken fastener can release an intact connected region. Only
-    // the material that reached its own limit becomes individual chips.
-    std::array<bool,count> loose{};
-    for(int i=0;i<count;++i)loose[i]=!seen[i] && grid.strain[i]<1.f;
-    const auto labels=components<4,4,12>(loose);
     std::array<int,count> members{},first_loss{};
     for(int label:labels)if(label>=0)++members[label];
+    if(id==Keel){
+        // All remaining cells carry equal mass. Keep the largest anchored
+        // piece and release the others with their original local momentum.
+        int carrier=-1;
+        for(int i=0;i<count;++i)if(supported[i] && (carrier<0 || members[i]>members[carrier]))
+            carrier=i;
+        supported.fill(false);
+        if(carrier>=0)supported[carrier]=true;
+    }
     const auto first=skin_loss_.size();
+    int lost=0;
     unsigned crushed=0;
     for(int i=0;i<count;++i){
-        if(!torn[i] && (seen[i]||grid.strain[i]>=1.f))continue;
         const int group=labels[i];
+        if(!torn[i] && (group<0 || supported[group]))continue;
         auto& loss=skin_loss_.emplace_back(SkinLoss{id,material_point(id,center(i)),cell_half,kg,0.});
         if(group>=0 && members[group]>1){
             if(group==i)first_loss[group]=int(skin_loss_.size())-1;

@@ -240,6 +240,14 @@ def check(key):
         gear_clearance(doc,frames,poses)
         wind=vertices("windscreen",True)
         bubble=vertices("bubble canopy",True)
+        # Check the actual baked blade, including its orientation. The low
+        # point is near the rounded forward end, never at the tailpipe.
+        keel=vertices("ventral keel")
+        bottom=keel[keel[:,1]<keel[:,1].min()+.008]
+        require(-.95<keel[:,1].min()<-.88 and np.max(abs(keel[:,0]))<.075,
+                "incorrect ventral blade depth or offset")
+        require(2.8<bottom[:,2].mean()<3.3 and 2.38<keel[:,2].min()<2.57 and 5.0<keel[:,2].max()<5.25,
+                "ventral blade reversed or misplaced")
         require(abs(wind[:,2].max()-bubble[:,2].min())<.001,"open seam at windscreen")
         require(abs(vertices("rear pressure frame")[:,2].min()-bubble[:,2].max())<.035,"open rear frame")
     if key=="MiG-29A":
@@ -333,6 +341,12 @@ def check(key):
         a=np.arange(192)*(np.pi/96)
         hits=cast(np.column_stack([np.cos(a)*.337,.087+np.sin(a)*.337,np.full_like(a,6.42)]),[0,0,-1])
         require(all(i>=0 and "tailpipe socket" in names[i] for i in hits),"holes in exhaust attachment ring")
+        for sign in [-1.,1.]:
+            sites=[[sign*.75,y,z] for z,y in [(2.76,-.746),(3.05,-.88),(3.69,-.763),(4.88,-.546)]]
+            hits=cast(sites,[-sign,0,0])
+            require(all(i>=0 and "ventral keel" in names[i] for i in hits),"missing ventral panel")
+            hits=cast([[sign*.75,-.839,z] for z in [2.36,4.29,4.94]],[-sign,0,0])
+            require(all(i<0 or "ventral keel" not in names[i] for i in hits),"fin fills trailing clearance")
     if key=="B737-800":
         for side in [-1,1]:
             hits=cast([[side*x,-3.3,z] for x in np.arange(2.1,2.81,.013)

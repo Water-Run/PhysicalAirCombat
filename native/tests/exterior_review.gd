@@ -97,6 +97,23 @@ func inspect_model(id:String,chart:Dictionary)->void:
             elif active!=0:
                 fail(id+" navigation light still on")
             await shot("intake-%d-%s"%[i,tag],aim,Vector3.FORWARD,float(port["size"]))
+    if id=="J-7G":
+        # Compare the actual clean silhouette with the underside in three
+        # projections. Stores in side elevation can obscure a shallow fin.
+        if not stage.inspect(sim,{"loadout":3},id,0,chart,"guide"):
+            fail("could not inspect clean J-7G")
+            return
+        stage.choose_backdrop(3)
+        await shot("profile-clean",Vector3(0.,.67,-.94),Vector3.LEFT,15.78)
+        var aim:=Vector3(0.,-.49,3.58)
+        await shot("keel-port",aim,Vector3.LEFT,4.13)
+        await shot("keel-aft",aim,Vector3(-.78,-.42,.59),4.28)
+        await shot("keel-below",aim,Vector3.DOWN,4.12)
+        await shot("windshield",Vector3(0.,.7,-3.89),Vector3(-.94,.17,-.25),2.87)
+        stage.rig.inspect(5)
+        await shot("core",Vector3(0.,.16,-.43),Vector3(-.96,.23,-.17),13.79)
+        stage.rig.inspect(0)
+        stage.choose_backdrop(2)
     if id=="B737-800":
         var rig=stage.rig
         if rig.overhead.size()<50:fail("passenger banks missing")

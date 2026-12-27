@@ -18,6 +18,9 @@ struct ShellProfile {
     Vec tail_pin{};
     double tail_slope=0.;
     Vec rudder{}; // chord fraction, lower and upper bearing stations
+    // Fixed appendage carried by the same material grid and mass as
+    // the tail barrel. Do not expand its inertia box to fill empty space.
+    std::span<const Section> ventral{};
     explicit operator bool()const{return !rows.empty();}
     static ShellProfile lookup(const Airframe& spec,int id);
     void bounds(Vec& center,Vec& half)const;

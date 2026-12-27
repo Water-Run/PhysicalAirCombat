@@ -6,7 +6,7 @@
 // All coordinates are metres relative to the project CG (right / up / aft).
 import * as T from "three";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "./bays";
-import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,ring,rod,
+import {batch,box,bulb,canvas,texture,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,ring,rod,
   sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
 import {smoothLoft} from "./sections";
@@ -295,6 +295,19 @@ export class Chengdu {
     const bow=20;
     const screen=group(fore,"windscreen");
     loft(screen,p.glass,glass.slice(0,bow+1),48,arc);
+    // Dark glare shield under the fixed pane, contoured around the HUD.
+    // Enclose the forward lip of the tub so the upper barrel cannot show
+    // as a white strip inside the windscreen.
+    const hood:Station[]=[
+      [-4.898,.103,.582,.674],[-4.742,.218,.581,.694],
+      [-4.553,.283,.566,.708],[-4.391,.294,.547,.731],
+      [-4.282,.293,.539,.742],[-4.231,.286,.534,.727]
+    ];
+    loft(screen,p.frame,smoothLoft(hood,3),32,arc);
+    hoop(screen,p.black,hood.at(-1)!,.014,...arc,32);
+    for(const s of [-1,1]){
+      line(screen,p.black,[[s*.112,.67,-4.764],[s*.159,.682,-4.562],[s*.205,.699,-4.316]],.007);
+    }
     // Place the hinge at the rear crown. The rear hoop clears the fixed
     // pressure frame when raised instead of rotating through the spine.
     const end=glass.at(-1)!;
@@ -418,13 +431,45 @@ export class Chengdu {
     const beacon=bulb(base,p.light,[0,2.55,6.194],[.028,.035,.052],10);
     beacon.userData.live=true;
     const fair=group(this.parts[2],"ventral keel");
-    // The shallow swept underside is fixed to the aft barrel. Its
-    // rounded leading edge blends into a narrow trailing wedge.
-    const ventral=shell.ventral as Rib[];
-    foil(fair,p.radome,ventral.slice(0,5),1,{vertical:true,uvScale:1.4});
-    foil(fair,p.plain,ventral.slice(4),1,{vertical:true,uvScale:1.4});
+    // One continuous, thin blade. Map the diagonal dielectric panel in the
+    // side projection, so the paint seam does not introduce a rib or cap.
+    const sheet=canvas(768,192);
+    sheet.fillStyle="#"+p.plain.color.getHexString();
+    sheet.fillRect(0,0,768,192);
+    sheet.fillStyle="#"+p.radome.color.getHexString();
+    sheet.beginPath();
+    sheet.moveTo(0,0);sheet.lineTo(243,0);sheet.lineTo(372,192);sheet.lineTo(0,192);
+    sheet.fill();
+    sheet.strokeStyle="rgba(22,38,51,.5)";
+    sheet.lineWidth=2;
+    sheet.stroke();
+    for(const x of [260,627]){
+      sheet.beginPath();
+      sheet.moveTo(x,13);sheet.lineTo(x+100,188);sheet.stroke();
+      for(let i=0;i<9;i++){
+        sheet.fillStyle="rgba(36,54,61,.52)";
+        sheet.fillRect(x+5+i*10,15+i*17.5,2.3,2.3);
+      }
+    }
+    const paint=p.plain.clone();
+    paint.color.set(0xffffff);
+    paint.map=texture(sheet);
+    const blade=foil(fair,paint,shell.ventral as Rib[],1,{vertical:true});
+    const {position,uv}=blade.geometry.attributes;
+    for(let i=0;i<position.count;i++)
+      uv.setXY(i,(position.getZ(i)-2.4)/2.8,(position.getY(i)+.96)/.7);
+    // The mounting strip follows the curved belly. The two airbrakes
+    // move ahead of it and clear the keel at their trailing edges.
     for(const s of [-1,1]){
-      line(fair,p.steel,[[s*.045,-.587,2.219],[s*.049,-.552,3.18],[s*.038,-.458,4.655]],.009);
+      const foot:V[]=[];
+      for(let j=0;j<=26;j++){
+        const z=2.466+j*.1;
+        const x=s*(.018+.029*Math.sin(Math.PI*j/26));
+        const y=j7SkinY(x,z);
+        foot.push([x,y-.001,z]);
+        if(j%2===1)bulb(fair,p.steel,[x,y-.008,z],[.009,.005,.009],8);
+      }
+      line(fair,p.belly,foot,.012,8);
       rod(base,p.steel,[s*.031,2.47,6.087],[s*.084,2.575,6.121],.014,.009,10);
     }
   }
