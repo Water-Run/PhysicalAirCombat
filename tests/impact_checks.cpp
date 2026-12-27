@@ -82,6 +82,24 @@ World pair(Terrain& atlas,double lateral,double vertical,double apart,double spe
     }
     return w;
 }
+void airliner_skin(Terrain&){
+    const auto& type=airframe("B737-800");
+    Structure structure(type);
+    const auto& barrel=structure.part(Keel);
+    check(std::abs(barrel.half.x-1.88)<.01 && barrel.half.y>1.9,"transport inherited fighter barrel");
+    const auto skin=collision_skin(structure,{},0.);
+    auto tip=sweep_skin(skin,{0.,-.632,-22.},{0.,-.632,-16.});
+    check(tip.part==Nose && std::abs(tip.surface.z-(type.nose_x_m-4.09))<.02,"nose contact ahead of radome");
+    check(sweep_skin(skin,{2.1,1.4,-24.},{2.1,1.4,7.}).part<0,"aircraft hit empty space outside the barrel");
+    for(int i=0;i<2;++i){
+        const auto motor=type.units[i].point;
+        auto inlet=sweep_skin(skin,motor-Vec{0,0,4.},motor);
+        check(inlet.part==MotorL+i && std::abs(inlet.surface.z-motor.z+1.886)<.012,"nacelle displaced from declared engine");
+        const double x=(i?1.:-1.)*17.76;
+        check(sweep_skin(skin,{x,2.,2.},{x,2.,9.}).part==WingL+i,"upright tip collision missing");
+    }
+    check(sweep_skin(skin,{0.,8.,13.},{0.,8.,22.}).part==FinL,"missing fin sweep");
+}
 void midair(Terrain& atlas){
     auto pass=pair(atlas,9.8,0.,23.,178.);
     pass.advance(24);
@@ -339,7 +357,7 @@ int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int fail=0;
-    for(auto fun:{erosion,fracture,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
+    for(auto fun:{erosion,fracture,airliner_skin,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;
 }

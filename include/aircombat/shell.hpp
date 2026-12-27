@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#pragma once
+#include <aircombat/structure.hpp>
+#include <span>
+
+namespace aircombat {
+// A sampled envelope in reference coordinates. The same station list
+// shapes the rendered loft, the structural bounds and the contact patches.
+struct ShellProfile {
+    struct Section {
+        double station,half,low,high,shift=0.,power=1.;
+    };
+    enum Axis {Body,Horizontal,Upright};
+    std::span<const Section> rows;
+    Axis axis=Body;
+    Vec origin{};
+    double side=1.;
+    explicit operator bool()const{return !rows.empty();}
+    static ShellProfile lookup(const Airframe& spec,int id);
+    void bounds(Vec& center,Vec& half)const;
+    Vec point(const Section& row,double u,double v)const;
+};
+} // namespace aircombat

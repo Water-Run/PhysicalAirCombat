@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/gear.hpp>
+#include <aircombat/shell.hpp>
 #include <aircombat/motion.hpp>
 #include <algorithm>
 #include <cmath>
@@ -23,6 +24,35 @@ Vec support(const Corners& hull,Vec direction) {
 }
 }
 
+ShellProfile ShellProfile::lookup(const Airframe& spec,int id){
+#include "aircraft/shells.inc"
+    return {};
+}
+Vec ShellProfile::point(const Section& r,double u,double v)const{
+    if(axis==Body){
+        // Invert the signed-power ellipse used for each visual barrel.
+        const double exponent=2./r.power;
+        const double height=std::pow(std::max(0.,1.-std::pow(std::abs(u),exponent)),1./exponent);
+        return origin+Vec{r.shift+r.half*u,.5*(r.low+r.high)+.5*(r.high-r.low)*v*height,r.station};
+    }
+    const double x=(u+1.)*.5;
+    const double thickness=std::max(.015,(1.49*std::sqrt(x)-.63*x-1.758*x*x+
+        1.421*x*x*x-.5075*x*x*x*x+.012)/.51);
+    const double z=std::lerp(r.low,r.high,x);
+    const double offset=r.half*v*thickness;
+    if(axis==Horizontal)return origin+Vec{r.station*side,r.shift+offset,z};
+    return origin+Vec{r.shift*side+offset,r.station,z};
+}
+void ShellProfile::bounds(Vec& center,Vec& half)const{
+    Vec lo=point(rows.front(),0.,0.),hi=lo;
+    for(const auto& row:rows)for(double u:{-1.,-.4,0.,1.})for(double sign:{-1.,1.}){
+        const auto p=point(row,u,sign);
+        lo={std::min(lo.x,p.x),std::min(lo.y,p.y),std::min(lo.z,p.z)};
+        hi={std::max(hi.x,p.x),std::max(hi.y,p.y),std::max(hi.z,p.z)};
+    }
+    center=(lo+hi)*.5;half=(hi-lo)*.5;
+}
+
 void SkinCell::fit(int id){
     Vec lo=point[0],hi=lo;
     for(const auto& p:point){
@@ -35,6 +65,70 @@ void SkinCell::fit(int id){
     depth=std::max(.012,(point[2]-point[0]).length()*.5);
 }
 
+namespace {
+void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
+                  const Structure& structure,int id,Vec load={}){
+    const auto& part=structure.part(id);
+    const auto& damage=structure.volume(id);
+    const auto& rows=shell.rows;
+    const int strips=shell.axis==ShellProfile::Body?6:3;
+    const bool tip=wing(id);
+    const auto& rail=structure.wing_state((id==StabR || id==FinR || id==WingR)?1:0);
+    if(tip && rail.area_loss.back()>=.999)return;
+    auto pose=[&](Vec p){
+        auto q=structure.material_point(id,p)+load;
+        if(id==StabL || id==StabR){
+            const Vec pin{shell.side*.79,1.25,16.55};
+            const Vec axis=Vec{1.,-shell.side*.12,0.}.normalized();
+            q=pin+rotate(q-pin,axis,rail.elevator.angle);
+        }else if(id==FinL || id==FinR){
+            const auto on_hinge=[&](double y){
+                for(size_t k=1;k<rows.size();++k)if(rows[k].station>=y){
+                    auto a=rows[k-1],b=rows[k];
+                    return Vec{0.,y,std::lerp(std::lerp(a.low,a.high,.74),std::lerp(b.low,b.high,.74),
+                        (y-a.station)/(b.station-a.station))};
+                }
+                return Vec{0.,y,rows.back().high};
+            };
+            const Vec pin=on_hinge(2.55),axis=(on_hinge(9.18)-pin).normalized();
+            if(p.y>2.55 && p.y<9.18 && p.z>pin.z+axis.z*(p.y-pin.y)/axis.y)
+                q=pin+rotate(q-pin,axis,rail.rudder.angle);
+        }
+        return q;
+    };
+    for(size_t index=1;index<rows.size();++index){
+        const auto& a=rows[index-1];const auto& b=rows[index];
+        const auto length=std::max({part.half.x,part.half.y,part.half.z});
+        const int divisions=damage.lost?std::clamp(int(std::ceil(6.*(b.station-a.station)/length)),1,12):1;
+        for(int row=0;row<divisions;++row)for(int j=0;j<strips;++j){
+            const int layers=damage.lost?4:1;
+            for(int layer=0;layer<layers;++layer){
+                SkinCell cell;
+                Vec center{};
+                for(int bit=0;bit<8;++bit){
+                    const double u=-1.+2.*(j+(bit&1))/strips;
+                    const double v=-1.+2.*(layer+((bit>>1)&1))/layers;
+                    const double t=(row+((bit>>2)&1))/double(divisions);
+                    auto l=shell.point(a,u,v),r=shell.point(b,u,v);
+                    cell.point[bit]=l+(r-l)*t;
+                    center+=cell.point[bit]*.125;
+                }
+                if(damage.lost && damage.strain[MaterialGrid::at(part,center)]>=1.f)continue;
+                if(tip){
+                    const auto& end=structure.spec().plan;
+                    const auto& rib=end.ribs[end.count-1];
+                    const double chord=saturate((center.z-rib.leading)/rib.chord());
+                    if(rail.hole(span_cells-1,std::min(depth_cells-1,int(chord*depth_cells))))continue;
+                }
+                for(auto& q:cell.point)q=pose(q);
+                cell.fit(id);
+                cells.push_back(cell);
+            }
+        }
+    }
+}
+} // namespace
+
 std::vector<SkinCell> collision_skin(const Structure& structure,const FlightState& f,double gear){
     const auto& spec=structure.spec();
     const auto& plan=spec.plan;
@@ -43,7 +137,9 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
     for(int id=0;id<part_count;++id) {
         const auto& p=structure.part(id);
         if(!p.active || p.detached)continue;
+        const auto shell=ShellProfile::lookup(spec,id);
         if(wing(id)){
+            if(shell)contact_loft(result,shell,structure,id);
             const int side=(id-RootL)%2;
             const bool outer=id>=WingL;
             const auto& skin=structure.wing_state(side);
@@ -89,6 +185,10 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
         if(wing(p.parent)){
             const int side=(p.parent-RootL)%2;
             load=structure.wing_state(side).offset(plan,p.center);
+        }
+        if(shell){
+            contact_loft(result,shell,structure,id,load);
+            continue;
         }
         const auto& grid=structure.volume(id);
         if(grid.lost>0){

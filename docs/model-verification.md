@@ -73,3 +73,17 @@ node tools/bake.mjs MiG-29A F-20 F-5A J-7G B737-800
 2026.12.27.6 以 360 Hz 对 59 个配置做了 354 组试验，12 组在终点前未见翼根脱离。F-20 在 75% 内油正向加载时，120 与 360 Hz 两次的首次脱离弯矩均约 641 kN·m。改变质量后脱离对应的过载不同。试验检查同一套拟合参数在不同质量、左右力臂、载荷方向和积分步长下能否自洽。配置数量不表示完成建模或可驾驶的数量。
 
 原生客户端用 `--qa --offline --trial-qa=1 --step-qa` 从固定机位保存触地前后逐物理步画面。追加 `--dry-trial` 只改变内油。第 4 号预设为近距冲击，加 `--trial-model=B737-800` 可以对照大机体。每次以日志给出的帧数为准。检查外皮、承力网格、实际余重、分离和相机时序。总完整度显示值受取整影响，另核对局部破口。主残体消失后依次验证座舱、仍连接的大件与空现场。无存续对象的相机测试使用单独构造的空列表。
+
+## 737-800 的外壳对照
+
+比例基准采用[波音机场规划资料中的 737NG D6-58325-7](https://www.boeing.com/commercial/airports/plan-manuals) Rev C 第 2.2.6 节。对照 [GOL 机头近景](https://commons.wikimedia.org/wiki/File:Boeing_737-800_(Gol)_(8373690521).jpg)与 [PR-GGA 机鼻侧视](https://www.aeroinside.com/5787/gol-b738-at-rio-de-janeiro-on-may-31st-2015-taxi-cab-learns-flying)检查六块风挡、雨刷、雷达罩分界、舱门和舷窗比例。用 [LN-NGI 进近侧视](https://www.aero.de/news-38256/Norwegian-Air-gibt-die-Langstrecke-auf.html)检查尾翼、翼梢、短舱与起落架。照片和原始图纸只用于参照。模型和涂装为项目自制。
+
+| 驾驶舱 | 发动机 |
+| --- | --- |
+| ![独立平面风挡和乘员](media/738-flight-deck.webp) | ![翼下短舱和旋转叶片](media/738-fan.webp) |
+| ![正侧面窗线及门](media/738-profile.webp) | ![机鼻斜前下方](media/738-approach.webp) |
+| ![主轮收起后保留的轮毂开口](media/738-wells.webp) | ![垂尾与方向舵的连续涂装](media/738-fin.webp) |
+
+- `data/shells/B737-800.json` 提供机身截面、分缝、短舱和尾翼轮廓。主翼与翼梢的交界见 `data/planforms.json`。机身、短舱、尾翼和翼梢的接触网格直接用这些断面生成。图形额外插值圆滑，物理用分片凸壳。推力点和进水采样相对吊装位置计算。舷窗、铆钉、雨刷和叶片未各自建立碰撞面。
+- `tools/model_guard.py` 验证六块玻璃的平面度、舱门尺寸、风扇覆盖与短舱净空。`tools/shell_audit.py` 把玻璃视为封闭面。只允许轮毂在登记的下方开口里可见，支柱及上翼面仍受检查。曲面舱门按边缘邻点测缝。
+- `tests/impact_checks.cpp` 分别扫过机鼻、空隙、两侧进气口、直立翼梢和垂尾。184 个姿态的收放和舵面检查通过，收轮时的十个外侧方向没有检出外露异常。全程相交候选含贴合面、铰链和收放运动，尚未证明全行程零穿插。载荷参数和门缝等局部尺寸保留拟合性质。

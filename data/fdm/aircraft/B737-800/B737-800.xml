@@ -140,8 +140,8 @@
       <thruster file="axial">
         <location unit="IN">
           <x>-103.9370079</x>
-          <y>-197.6377953</y>
-          <z>-45.66929134</z>
+          <y>-190.1574803</y>
+          <z>-64.09448819</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -156,8 +156,8 @@
       <thruster file="axial">
         <location unit="IN">
           <x>-103.9370079</x>
-          <y>197.6377953</y>
-          <z>-45.66929134</z>
+          <y>190.1574803</y>
+          <z>-64.09448819</z>
         </location>
         <orient unit="DEG">
           <x>0</x>

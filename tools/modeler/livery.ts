@@ -124,12 +124,93 @@ function warning(c:Context,x:number,y:number,s:number) {
   c.restore();
 }
 
+// Civil finish. The doors, cabin lights and exits are separate physical
+// borders in the loft, so this layer only carries paint and service marks.
+function narrowBody(c:Context,type:Sheet,side:number){
+  const w=c.canvas.width,h=c.canvas.height;
+  const ocean="#113b66",water="#047895",ice="#4dcec8";
+  c.fillStyle="#e5e9ec";c.fillRect(0,0,w,h);
+  if(type==="body"){
+    for(const s of [-1,1]){
+      c.save();c.translate(0,h*(s<0?.25:.75));c.scale(1,s);
+      if(s===1){c.translate(w,0);c.scale(-1,1);}
+      const x=(u:number)=>s===1?w*(1-u):w*u;
+      c.lineWidth=1;
+      for(let i=0;i<63;i++){
+        const at=x(.062+i*.0149);
+        c.strokeStyle=i%5?"#253b4c12":"#253b4c28";
+        c.beginPath();c.moveTo(at,-385);c.lineTo(at,385);c.stroke();
+      }
+      // Sweep the lower livery up to meet the fin fillet. Keep it below
+      // the window belt and taper both ends around the pressure shell.
+      const stripe=(a:number,b:number,tint:string)=>{
+        c.fillStyle=tint;c.beginPath();c.moveTo(x(.086),53.);
+        c.bezierCurveTo(x(.124),a,x(.326),a,x(.585),a);
+        c.bezierCurveTo(x(.74),a,x(.837),a-23,x(.937),-191.+.38*a);
+        c.bezierCurveTo(x(.843),b,x(.771),b,x(.586),b);
+        c.bezierCurveTo(x(.28),b,x(.143),b,x(.086),53.);
+        c.fill();
+      };
+      stripe(36,85,ocean);stripe(23,34,ice);
+      c.save();c.translate(x(.265),-134);c.scale(.94,1.);
+      lettering(c,"STRAIT AIR",0,0,56,ocean);c.restore();
+      lettering(c,"B-3872",x(.737),-127,24,ocean);
+      lettering(c,"737-800",x(.087),12,11,"#354958");
+      for(const u of [.1285,.807]){
+        lettering(c,"EXIT",x(u),-147,7,"#822e29");
+        c.strokeStyle="#9a3e39";c.lineWidth=1.2;
+        c.beginPath();c.moveTo(x(u),-140);c.lineTo(x(u),-134);c.stroke();
+      }
+      if(s===1)for(const [u,v,b] of [[.215,189,105],[.712,165,97]]){
+        c.strokeStyle="#354c62b0";c.lineWidth=1.6;
+        c.beginPath();c.roundRect(x(u)-b*.5,v-64,b,128,8);c.stroke();
+        c.fillStyle="#364554";c.fillRect(x(u)-9,v-19,18,4);
+        c.fillStyle="#a9b1b9";c.fillRect(x(u)-7,v-18,14,2);
+      }
+      c.restore();
+    }
+  }else if(type==="fin"){
+    const gradient=c.createLinearGradient(0,0,w,h);
+    gradient.addColorStop(0,water);gradient.addColorStop(1,ocean);
+    c.fillStyle=gradient;c.fillRect(0,0,w,h);
+    for(const [offset,ink] of [[0,"#eff6f7"],[119,ice]] as const){
+      c.fillStyle=ink;c.beginPath();c.moveTo(10,910+offset);
+      c.bezierCurveTo(422,904+offset,690,485+offset,986,106+offset);
+      c.bezierCurveTo(812,526+offset,541,931+offset,10,958+offset);
+      c.fill();
+    }
+    for(let i=1;i<8;i++)seam(c,0,i*h/8,w,i*h/8);
+  }else if(type==="wing" || type==="tail"){
+    c.fillStyle="#bbc5cc";c.fillRect(0,0,w,h);
+    const top=type==="wing";
+    // Chord UVs are shared across the moving and stationary pieces.
+    c.fillStyle="#818f99";c.fillRect(0,h*.271,w*.924,h*.533);
+    c.fillStyle="#d2d6db";c.fillRect(0,h*.878,w,h*.076);
+    c.fillStyle="#727e87";c.fillRect(0,h*.955,w,h*.045);
+    for(let k=0;k<6;k++){
+      const x=w*(.246+k*.094);
+      c.fillStyle="#414951";c.fillRect(x,h*.267,w*.091,h*.231);
+      c.fillStyle="#a0aab2";c.fillRect(x+2,h*.269,w*.091-4,h*.226);
+      c.fillStyle="#718594";c.fillRect(x+7,h*.279,w*.081,h*.021);
+    }
+    c.strokeStyle="#4454626b";c.lineWidth=1.6;
+    for(let k=1;k<28;k++)seam(c,w*k/28,0,w*k/28,h,k%4===0);
+    for(const a of [.13,.36,.65,.79,.90])seam(c,0,h*a,w,h*a);
+    if(top){
+      c.save();c.translate(.655*w,.633*h);c.scale(side,1.85);
+      lettering(c,"B-3872",0,0,34,"#374350");c.restore();
+    }
+  }
+  return new T.MeshStandardMaterial({map:texture(c),roughness:.392,metalness:.184,side:T.DoubleSide});
+}
+
 function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:FleetMarks) {
   const mig=id==="MiG-29A", shark=id==="F-20";
   const main=type==="body", fin=type==="fin";
   const w=main ? 3072 : type==="shoulder"?2048:1024,h=main ? 1536 : 1024;
   const r=randomSource(22371+(mig ? 32:0)+type.length*7317+side);
   const c=canvas(w,h);
+  if(id==="B737-800")return narrowBody(c,type,side);
   scheme(c,palette,r,type);
   // UV x points aft on the fuselage; transverse surfaces have span as U.
   const cols=main ? 27 : type==="shoulder"?21:fin ? 7 : 11, rows=main ? 14 : 9;
@@ -155,28 +236,6 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       if(s===1) {c.translate(w,0);c.scale(-1,1);}
       const x=(f:number)=> w*(s===1?1-f:f);
       c.save(); c.translate(x(mig?.23:shark?.206:.228),shark?72:0);c.scale(.75,1);
-      if(id==="B737-800"){
-        c.restore();
-        const fx=(f:number)=>x(f);
-        // Full-length commercial airline cheatline (nose to tailcone).
-        const x0=Math.min(fx(.04),fx(.92)), x1=Math.max(fx(.04),fx(.92));
-        c.fillStyle=palette[4];c.fillRect(x0,-18,x1-x0,22);
-        c.fillStyle="#7aa7d6";c.fillRect(x0,6,x1-x0,7);
-        // Forward L1 door, twin overwing exits, and aft L2 door outlines.
-        c.strokeStyle="#263b4d";c.lineWidth=3.5;
-        for(const u of [.122,.798]){
-          c.strokeRect(fx(u)-18,-78,36,74);
-          c.fillStyle="#182b3a";c.beginPath();c.roundRect(fx(u)-6,-66,12,18,4);c.fill();
-        }
-        for(const u of [.465,.493])c.strokeRect(fx(u)-13,-64,26,46);
-        // Window openings and glazing are part of the actual loft.
-        // Bold commercial airline title above forward passenger cabin.
-        c.save();c.translate(fx(.29),-108);
-        lettering(c,"STRAIT AIR",0,0,54,palette[4]);
-        c.restore();
-        c.restore();
-        continue;
-      }
       if(marks?.liner){
         c.restore();
         const L=marks.liner;
@@ -245,12 +304,12 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       c.fillStyle="#e9eded";c.fillRect(.92*w,0,.012*w,h);
     }
     c.save();c.translate(.672*w,.5*h);c.rotate(-Math.PI*.5);
-    c.scale(.78,-1);if(!shark&&id!=="B737-800"&&!marks?.liner)mark(c,0,0,179,palette[5]);c.restore();
-    const airliner=id==="B737-800"||!!marks?.liner;
+    c.scale(.78,-1);if(!shark&&!marks?.liner)mark(c,0,0,179,palette[5]);c.restore();
+    const airliner=!!marks?.liner;
     c.save();c.translate(w*(airliner?.430:.469),h*(airliner?.284:.5));c.rotate(-Math.PI*.5);c.scale(airliner?.64:.82,-1);
     const ink=shark?"#e5eaea":palette[5];
-    lettering(c,mig?"217":shark?"F-20":id==="F-5A"?"015":id==="J-7G"?"7G":id==="B737-800"?"B-738":marks?.fin??"085",0,0,shark?139:88,ink);
-    const sub=id==="F-5A"?"F-5A":id==="J-7G"?"PLAAF":id==="B737-800"?"737-800":marks?.sub??"AC   /   07";
+    lettering(c,mig?"217":shark?"F-20":id==="F-5A"?"015":id==="J-7G"?"7G":marks?.fin??"085",0,0,shark?139:88,ink);
+    const sub=id==="F-5A"?"F-5A":id==="J-7G"?"PLAAF":marks?.sub??"AC   /   07";
     if(!shark&&sub)lettering(c,sub,0,68,28,ink);c.restore();
     seam(c,0,h*.24,w*.7,h*.24,true);
   } else if(type==="wing" || type==="tail") {

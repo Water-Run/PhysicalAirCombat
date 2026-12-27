@@ -139,9 +139,24 @@ def check(key):
         sleeve=vertices("exhaust collar")
         require(sleeve[:,2].min()<4.53<sleeve[:,2].max(),"collar does not bridge nacelle")
     if key=="B737-800":
-        glass=vertices("window frames",True)
-        require(np.ptp(glass[:,2])>28 and np.ptp(glass[:,0])>3.68,"missing glazing")
+        cabin_windows=vertices("window frames",True)
+        cockpit=vertices("flight deck glazing",True)
+        glass=np.concatenate([cabin_windows,cockpit])
+        require(np.ptp(glass[:,2])>28 and np.ptp(cabin_windows[:,0])>3.68,"missing glazing")
         require(sum(n["name"]=="crew member" for n in nodes)==2,"cockpit crew count")
+        for side in "LR":
+            # Each windshield is planar and has its own cutout. Reject a
+            # return to curved hull glass even if the cockpit still exists.
+            for n in range(1,4):
+                pane=vertices(f"flat pane {side}{n}",True)
+                singular=np.linalg.svd(pane-pane.mean(0),compute_uv=False)
+                require(singular[1]>.18 and singular[2]<.001,"warped or collapsed flight deck pane")
+        door=vertices("entry door surround")
+        require(np.ptp(door[:,1])>1.79 and np.ptp(door[:,2])>27.,"small or missing entry doors")
+        fan=vertices("front fan")
+        aperture=vertices("fan cowl")
+        require(np.ptp(fan[:,1])>1.44 and len(fan)>5000,"fan blades absent")
+        require(aperture[:,1].min()>-2.66 and aperture[:,1].min()< -2.44,"incorrect nacelle clearance")
         deck=vertices("passenger cabin")
         # The first overhead bin previously protruded through the roof.
         require(np.max(abs(deck[(deck[:,2]<-13.) & (deck[:,1]>1.),0])) < .97,"forward stowage outside fuselage")

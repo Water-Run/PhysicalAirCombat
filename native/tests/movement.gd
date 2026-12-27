@@ -92,8 +92,14 @@ func _details(prefix:String)->void:
             await shot(prefix+"-bay"+str(int(sign_)),station+Vector3(sign_*.66,-2.8,-.5),station)
         await shot(prefix+"-socket",Vector3(.01,.12,7.33),Vector3(0.,.087,5.32))
     if model=="B737-800":
+        await shot(prefix+"-approach",Vector3(-34.,-6.2,-51.),Vector3(0.,1.46,-1.36))
+        await shot(prefix+"-profile",Vector3(-62.,1.6,1.96),Vector3(0.,2.64,1.96))
         await shot(prefix+"-nose",Vector3(-10.,.22,-15.32),Vector3(0.,.22,-15.32))
         await shot(prefix+"-flight-deck",Vector3(-3.3,1.25,-18.7),Vector3(0.,.71,-15.39))
+        await shot(prefix+"-fan",Vector3(-5.12,-1.55,-7.71),Vector3(-4.83,-1.61,-4.12))
+        await shot(prefix+"-pylon",Vector3(-10.8,-1.26,-6.24),Vector3(-4.78,-1.29,-2.35))
+        await shot(prefix+"-aft-core",Vector3(-6.28,-2.31,3.56),Vector3(-4.83,-1.57,-1.31))
+        await shot(prefix+"-fin",Vector3(-13.,6.51,16.52),Vector3(0.,5.37,16.88))
         await shot(prefix+"-passengers",Vector3(-4.,.96,-8.),Vector3(-1.76,.81,-8.))
         await shot(prefix+"-wells",Vector3(.01,-6.5,2.41),Vector3(0.,-1.35,1.87))
     if model=="F-5A":

@@ -67,14 +67,14 @@ def classify_node(nodes, mats, idx):
         return "propulsion"
     if any(tok in joined for tok in ("cockpit", "ejection seat", "crew member", "pilot tub")):
         return "cockpit"
-    if any(tok in joined for tok in GEAR_MOVING_LABELS):
+    if any(name.lower() in GEAR_MOVING_LABELS for name in names):
         return "gear_moving"
     if any(tok in joined for tok in DOOR_LABELS):
         return "door"
     return "skin"
 
 
-def build_posed_scene(doc, frames, pose_mats):
+def build_posed_scene(doc, frames, pose_mats, *, include_glass=False):
     nodes = doc["nodes"]
     mats = doc["materials"]
     ids = {id(obj): i for i, obj in enumerate(nodes)}
@@ -87,7 +87,7 @@ def build_posed_scene(doc, frames, pose_mats):
     for node, verts, index, _ in frames:
         idx = ids[id(node)]
         kind = classify_node(nodes, mats, idx)
-        if kind == "glass":
+        if kind == "glass" and not include_glass:
             continue
         # Keep gear_moving in the audit even at gear=0 so we genuinely verify
         # that retracted wheels/struts fit inside their bays without poking out
@@ -161,7 +161,9 @@ def audit(key, res=180, strict=False):
 
     if sample_frame is None:
         raise ValueError(f"{key}: motion log missing, parked rest pose is not a gear-up check")
-    verts, tris, meta = build_posed_scene(doc, frames, pose_mats)
+    # Glass closes the pressure shell too. A beam *in front of* it
+    # must fail, seeing a beam through an intact window is expected.
+    verts, tris, meta = build_posed_scene(doc, frames, pose_mats, include_glass=True)
     nodes = doc["nodes"]
     lo = verts.min(axis=0)
     hi = verts.max(axis=0)
@@ -195,6 +197,8 @@ def audit(key, res=180, strict=False):
     gear_hits = {}
     backface_hits = {}
     door_gaps = []
+    source = ROOT/"data"/"shells"/(key+".json")
+    openings = json.loads(source.read_text("utf8")).get("openWells",{}) if source.exists() else {}
 
     for vname, direction in views:
         # Ignore direct axial views for interior intake/exhaust rays on propulsion.
@@ -207,7 +211,8 @@ def audit(key, res=180, strict=False):
         h_dir = dirs[valid]
         h_org = origins[valid]
         # Compute distance only for hits that need door-gap check later.
-        for ti, dvec in zip(h_idx, h_dir):
+        distances = scene.run(origins, dirs, query="DISTANCE")[valid]
+        for ti, dvec, eye, distance in zip(h_idx, h_dir, h_org, distances):
             idx, part, kind, nname = meta[ti]
             # 1) Interior/bay wall visible from outside in clean cruise
             if kind == "interior":
@@ -215,6 +220,14 @@ def audit(key, res=180, strict=False):
                 interior_hits[tag] = interior_hits.get(tag, 0) + 1
             # 2) Landing gear moving parts exposed when gear should be retracted
             elif kind == "gear_moving" and gear_val <= 0.02:
+                # Only an outboard hub viewed through the measured opening
+                # may be exposed. Flanks, doors and struts still count.
+                opening = openings.get(str(part))
+                if opening and "hub" in ancestor_names(nodes, idx) and dvec[1]>.15:
+                    x0, z0, radius, floor = opening
+                    p = eye+dvec*distance
+                    if p[1]>=floor and np.hypot(p[0]-x0,p[2]-z0)<=radius:
+                        continue
                 tag = f"{vname}:p{part}:{nname}(n{idx})"
                 gear_hits[tag] = gear_hits.get(tag, 0) + 1
             # 3) Backface hit on skin from side/top/belly views (indicates missing outer wall!)
@@ -261,7 +274,7 @@ def audit(key, res=180, strict=False):
                 span_z = float(hi_d[2] - lo_d[2])
                 if span_z >= 0.05 and span_x >= 0.05:
                     pad = 0.045
-                    ys = center[1] - max(0.03, span_y * 0.6)
+                    ys = lo_d[1] - max(0.03, span_y * 0.6)
                     # Horizontal door (belly/wing underside)
                     samples_xz = [
                         (lo_d[0] - pad, center[2]), (hi_d[0] + pad, center[2]),
@@ -275,11 +288,17 @@ def audit(key, res=180, strict=False):
                     # Compare where surrounding skin sits relative to the door face.
                     hit_y = ys + dists
                     valid_e = np.isfinite(dists) & (dists < 10.0)
-                    # If no adjacent static skin lies near the door plane along >50% of perimeter
-                    # OR the door hangs >0.08m below the nearest adjacent skin edges, flag it.
-                    near = valid_e & (np.abs(hit_y - center[1]) <= 0.09)
+                    # Curved gear covers can span both the fairing and
+                    # the much higher wing. Compare each sample with the
+                    # adjacent outer edge at that point, not the centroid.
+                    edge_y = []
+                    for sx, sz in samples_xz:
+                        delta = (pts[:,0]-sx)**2 + (pts[:,2]-sz)**2
+                        edge_y.append(pts[delta<=delta.min()+1.e-6,1].min())
+                    gap = np.abs(hit_y-np.asarray(edge_y))
+                    near = valid_e & (gap <= 0.09)
                     if np.count_nonzero(near) < 3:
-                        gaps = np.abs(hit_y[valid_e] - center[1]) if np.any(valid_e) else np.array([9.99])
+                        gaps = gap[valid_e] if np.any(valid_e) else np.array([9.99])
                         door_gaps.append({
                             "node": i, "part": node["part"], "name": node["name"],
                             "center": np.round(center, 3).tolist(),

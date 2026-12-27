@@ -7,13 +7,14 @@
 import * as T from "three";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "./bays";
 import {batch,box,bulb,clamp,color,disc,foil,group,hoop,lerp,loft,mesh,quad,ring,rod,
-  station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
+  sectionPoint,station,surface,tau,line,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
 import {glaze,type Window} from "./glazing";
 import {smoothLoft} from "./sections";
 import type {Animate,JetPose} from "./mechanics";
 import linkage from "../../data/gear/B737-800.json";
 import fleet from "../../data/fleet.json";
+import shape from "../../data/shells/B737-800.json";
 
 const spec=fleet["B737-800"];
 const names=["centre barrel","forward barrel","rear deck","left root","right root","left wing",
@@ -24,18 +25,9 @@ const names=["centre barrel","forward barrel","rear deck","left root","right roo
 // extended nose axle, 4.09 m behind the nose. All three views use the
 // same scale. The APU end lies forward of the rudder trailing edge.
 const noseTip=spec.contact_m[1]-4.09;
-const fuselage:Station[]=[
-  [noseTip,.012,-.659,-.585],[-17.76,.177,-.912,-.285],[-17.62,.32,-1.078,-.155],
-  [-17.35,.50,-1.238,.009],[-16.89,.673,-1.466,.259],[-16.63,.765,-1.579,.425],
-  [-16.29,.887,-1.705,.701,0,.915],[-15.92,1.007,-1.829,.939,0,.907],
-  [-15.46,1.145,-1.942,1.163,0,.928],[-14.91,1.293,-2.028,1.361,0,.96],
-  [-14.39,1.429,-2.062,1.467],[-13.72,1.564,-2.066,1.554],
-  [-12.3,1.754,-2.066,1.703],[-11.5,1.819,-2.066,1.768],[-10,1.873,-2.066,1.843],
-  [-8.35,1.88,-2.066,1.868],[2.50,1.88,-2.066,1.868],[8.46,1.88,-2.066,1.868],
-  [10.83,1.80,-1.88,1.868],[13.28,1.54,-1.51,1.86],[15.2,1.24,-1.08,1.81],
-  [17.72,.753,-.381,1.70],[19.87,.203,.476,1.325],[20.20,.132,.63,1.217]
-];
-const limits:[number,number]=[noseTip,noseTip+39.47];
+const fuselage=shape.barrel as Station[];
+const limits:[number,number]=[noseTip,noseTip+spec.length_m];
+const [foreSeam,aftSeam]=shape.seams;
 const ribs=smoothLoft(fuselage,4);
 const bellyRibs=smoothLoft([
   [-6.0,1.25,-1.99,-.96,0,.85],[-3.5,2.08,-2.127,-.58,0,.78],
@@ -58,7 +50,17 @@ function dualWheel(parent:T.Object3D,p:Paints<any>,r:number,t:number,spacing:num
     geo.rotateZ(-Math.PI/2);
     mesh(m,geo,p.rubber);
     rod(m,p.strut,[-.46*t,0,0],[.46*t,0,0],.58*r,.58*r,20);
-    rod(m,p.darkMetal,[-.50*t,0,0],[.50*t,0,0],.24*r,.24*r,12);
+    rod(m,p.darkMetal,[-.50*t,0,0],[.50*t,0,0],.24*r,.24*r,24);
+    const x=s*.482*t;
+    for(const ratio of [.33,.54,.78]){
+      const rim=ring(m,ratio>.6?p.rubber:p.steel,[x,0,0],r*ratio,.008,32);
+      rim.rotation.y=Math.PI*.5;
+    }
+    for(let j=0;j<10;j++){
+      const a=tau*j/10,y=r*.426*Math.sin(a),z=r*.426*Math.cos(a);
+      rod(m,p.darkMetal,[x-s*.027,y,z],[x+s*.006,y,z],r*.06,r*.055,8);
+      rod(m,p.steel,[x-s*.018,.66*y,.66*z],[x+s*.011,.66*y,.66*z],r*.027,r*.026,6);
+    }
     batch(m);
   }
   rod(parent,p.steel,[-spacing,0,0],[spacing,0,0],r*.16,r*.16,12);
@@ -152,35 +154,88 @@ export class Boeing {
   barrel(){
     const [center,fore,aft]=this.parts,p=this.paint;
     const arc:[number,number]=[-Math.PI,Math.PI];
-    loft(fore,p.plain,ribs.slice(0,17),72,arc,[0,0,0],limits);
-    const fSkin=loft(fore,p.body,ribs.slice(16,61),72,arc,[0,0,0],limits);
-    const cSkin=loft(center,p.body,ribs.slice(60,73),72,arc,[0,0,0],limits);
-    const aftSkin=loft(aft,p.body,ribs.slice(72),72,arc,[0,0,0],limits);
+    const skin=(lo:number,hi:number)=>ribs.filter(r=>r[0]>=lo && r[0]<=hi);
+    const radome=color("#e0e5e7",.42,.10),enamel=color("#bac5cf",.36,.28);
+    const joint=-16.66,endDeck=-14.745;
+    const rim=station(ribs,endDeck);
+    loft(fore,radome,skin(noseTip,joint),96,arc,[0,0,0],limits);
+    // Lower half includes the forward portion of the actual nose-wheel
+    // aperture. Only the upper half is replaced by the flight-deck shell.
+    const chin=loft(fore,p.plain,[...skin(joint,-14.91),rim],48,[Math.PI*.5,Math.PI*1.5]);
+    openWell(chin,[[-.421,-2.30,-15.423],[.421,-1.05,-13.333]],true);
+    const fSkin=loft(fore,p.body,[rim,...skin(-14.39,foreSeam)],96,arc,[0,0,0],limits);
+    this.flightDeckShell(joint,endDeck);
+    const cSkin=loft(center,p.body,skin(foreSeam,aftSeam),96,arc,[0,0,0],limits);
+    const aftSkin=loft(aft,p.body,skin(aftSeam,20.20),96,arc,[0,0,0],limits);
     const windows:Window[]=[];
+    const surfaceAt=(z:number,a:number)=>sectionPoint(station(ribs,z),a);
+    const angle=(z:number,y:number)=>{
+      const r=station(ribs,z),t=clamp((2*y-r[3]-r[2])/(r[3]-r[2]),-.999,.999);
+      return Math.acos(Math.sign(t)*Math.pow(Math.abs(t),1/r[5]));
+    };
+    const rad=group(fore,"radome joint");
+    hoop(rad,p.steel,station(ribs,joint),.006,-Math.PI,Math.PI,96);
     for(const side of [-1,1]){
-      // Coordinates in the same longitudinal station / circumferential
-      // angle chart as the shell. Three separate lights on each side.
-      const windscreen:[number,number][][]=[
-        [[-16.63,.026],[-16.194,.024],[-15.954,.55],[-16.156,.90]],
-        [[-16.121,.919],[-15.908,.592],[-15.552,.76],[-15.702,1.18]],
-        [[-15.649,1.202],[-15.495,.792],[-15.106,.924],[-14.926,1.085]]];
-      for(const pane of windscreen)windows.push({outline:pane.map(([z,a])=>[z,a*side]),rim:.025});
-      for(let i=0;i<52;i++){
-        const u=.148+i*(.624/51);
-        if(Math.abs(u-.465)<.011||Math.abs(u-.493)<.011)continue;
-        const z=lerp(limits[0],limits[1],u);
-        const outline:[number,number][]=[];
-        for(let j=0;j<16;j++){
-          const a=tau*j/16;
-          const round=(n:number)=>Math.sign(n)*Math.pow(Math.abs(n),.68);
-          outline.push([z+.128*round(Math.cos(a)),side*(1.316+.094*round(Math.sin(a)))]);
-        }
-        windows.push({outline,rim:.012});
+      for(const a of [.50,1.13,1.65,2.24]){
+        const points:V[]=[];
+        for(let i=0;i<=12;i++)points.push(surfaceAt(lerp(-17.655,joint-.09,i/12),side*a));
+        line(rad,enamel,points,.007,6,1);
       }
+      for(const y of [-.29,-.57]){
+        const base=surfaceAt(-16.14,side*angle(-16.14,y));
+        const knee:V=[base[0]+side*.111,y-.035,-16.175];
+        bulb(fore,enamel,base,[.015,.045,.076],10);
+        rod(fore,p.steel,base,knee,.018,.015,8);
+        rod(fore,p.steel,knee,[knee[0],y-.035,-16.322],.012,.007,8);
+      }
+      const aperture=(z:number,y:number,rx:number,ry:number,round:number)=>{
+        const outline:[number,number][]=[];
+        for(let j=0;j<20;j++){
+          const a=tau*j/20;
+          const rad=(n:number)=>Math.sign(n)*Math.pow(Math.abs(n),round);
+          const at=z+rx*rad(Math.cos(a));
+          outline.push([at,side*angle(at,y+ry*rad(Math.sin(a)))]);
+        }
+        windows.push({outline,rim:rx>.1?.011:.007});
+      };
+      // Hold the cabin window belt at the same height through both tapers.
+      for(let i=0;i<50;i++){
+        const z=-11.88+i*.506;
+        if(Math.abs(z+.96)<.36||Math.abs(z-.056)<.36||i===15)continue;
+        aperture(z,.452,.127,.184,.67);
+      }
+      const entry=(z:number,bottom:number,top:number,width:number,exit=false)=>{
+        const ship=z<foreSeam?fore:z>aftSeam?aft:center;
+        const door=group(ship,exit?"overwing exit":"entry door surround");
+        const at=(u:number,y:number)=>{
+          const q=surfaceAt(z+u,side*angle(z+u,y));
+          q[0]+=side*.004;return q;
+        };
+        const trim:V[]=[];
+        for(let j=0;j<=48;j++){
+          const a=j*tau/48;
+          const round=(n:number)=>Math.sign(n)*Math.pow(Math.abs(n),.24);
+          trim.push(at(width*.5*round(Math.cos(a)),(bottom+top)*.5+(top-bottom)*.5*round(Math.sin(a))));
+        }
+        line(door,p.frame,trim,exit?.009:.014,8,1);
+        aperture(z,.602,exit?.091:.073,exit?.131:.078,.94);
+        const handle=at(-.083,.278);
+        bulb(door,p.frame,handle,[.019,.035,.116],12);
+        rod(door,p.chrome,at(-.172,.28),at(.006,.28),.013,.013,9);
+        if(!exit){
+          const sill:V[]=[];
+          for(let j=0;j<=8;j++)sill.push(at(width*(j/8-.5),bottom-.036));
+          line(door,p.darkMetal,sill,.021);
+          for(const y of [-.266,.778])rod(door,enamel,at(width*.5-.052,y),at(width*.5+.089,y),.018);
+        }
+      };
+      entry(-12.746,-.673,1.183,side<0?.835:.775);
+      entry(-.953,-.202,.937,.54,true);
+      entry(.058,-.202,.937,.54,true);
+      entry(14.006,-.668,1.194,.807);
     }
-    for(const skin of [fSkin,cSkin,aftSkin]){
-      glaze(skin,group(skin.parent!,"window frames"),limits,windows,p.glass,p.frame);
-    }
+    for(const body of [fSkin,cSkin,aftSkin])
+      glaze(body,group(body.parent!,"window frames"),limits,windows,p.glass,enamel);
     this.cabin();
     openWell(fSkin,[[-.421,-2.30,-15.423],[.421,-1.05,-13.333]],true);
     noseWell(this.parts[13],p,false,[[-.42,-2.04,-15.43],[.42,-.54,-13.33]],-1.79);
@@ -189,7 +244,7 @@ export class Boeing {
     // main-wheel belly wells with aerodynamic rubber lip seals.
     const fair=loft(center,p.belly,bellyRibs,64,[-Math.PI,Math.PI],[0,0,0],limits);
     for(const side of [-1,1]){
-      const wx=side*1.10,wz=spec.contact_m[2],half=.66;
+      const [wx,wz,linerRadius]=shape.openWells[side<0?"14":"15"],half=.66;
       openWell(fair,handed(side,[1.1-half,-2.3,wz-half],[1.1+half,-.88,wz+half]),true);
       const well=group(center,"main wheel recess");
       const pos:number[]=[],uv:number[]=[],idx:number[]=[];
@@ -197,7 +252,7 @@ export class Boeing {
       // The visible hub belongs to the rotating wheel, not to the fairing.
       for(let j=0;j<=64;j++){
         const a=tau*j/64,dx=Math.cos(a),dz=Math.sin(a);
-        for(const rr of [half/Math.max(Math.abs(dx),Math.abs(dz))+.004,.589,.584,.575]){
+        for(const rr of [half/Math.max(Math.abs(dx),Math.abs(dz))+.004,linerRadius,.584,.575]){
           const x=wx+dx*rr,z=wz+dz*rr;
           const y=b737SkinY(x,z);
           pos.push(x,rr===.575?-.46:rr===.584?y-.017:y,z);uv.push(j/64,rr);
@@ -219,6 +274,97 @@ export class Boeing {
     const topB=bulb(center,p.port,[0,1.91,-1.8],[.08,.09,.13],10);topB.userData.live=true;
     const botB=bulb(center,p.port,[0,-2.19,.8],[.08,.09,.13],10);botB.userData.live=true;
 
+  }
+  flightDeckShell(start:number,end:number){
+    const p=this.paint,deck=this.parts[1],frames=group(deck,"flight deck glazing");
+    const enamel=color("#d3dade",.405,.21),seal=color("#202936",.515,.18);
+    const rim=station(ribs,end);
+    // All the surrounding skin terminates at the sill and brow. The
+    // straight mullions meet those same vertices, with no curved panel
+    // hiding underneath the glass. Keep the seam on the plane of symmetry.
+    for(const side of [-1,1]){
+      const atEnd=(angle:number)=>sectionPoint(rim,side*angle);
+      const sill:V[]=[[0,.448,-16.566],[side*.783,.321,-16.082],
+                      [side*1.046,.163,-15.606],atEnd(1.151)];
+      const brow:V[]=[[0,.842,-16.131],[side*.689,.831,-15.766],
+                      [side*.951,.846,-15.334],atEnd(.86)];
+      const arc=(z:number,angle:number)=>sectionPoint(station(ribs,z),side*angle);
+      const mix=(a:V,b:V,u:number):V=>[lerp(a[0],b[0],u),lerp(a[1],b[1],u),lerp(a[2],b[2],u)];
+      // Sample a continuous upper or lower stringer and ease its offsets
+      // into the elliptical barrel. Never span a window with triangles.
+      for(const upper of [false,true]){
+        const row=upper?brow:[arc(start,0),...sill];
+        const pos:number[]=[],uv:number[]=[],idx:number[]=[];
+        const ny=26;
+        for(let i=0;i<row.length-1;i++)for(let j=i?1:0;j<=12;j++){
+          const target=mix(row[i],row[i+1],j/12),z=target[2];
+          const r=station(ribs,z),cy=.5*(r[2]+r[3]),ry=.5*(r[3]-r[2]);
+          const edge=upper?Math.asin(Math.pow(clamp(Math.abs(target[0])/r[1]),1/r[5])):
+                            Math.acos(Math.pow(clamp((target[1]-cy)/ry),1/r[5]));
+          const initial=upper?0:Math.PI*.5;
+          const [x0,y0]=sectionPoint(r,side*edge);
+          for(let k=0;k<=ny;++k){
+            const t=k/ny,theta=lerp(initial,edge,t);
+            const q=sectionPoint(r,side*theta);
+            q[0]+=(target[0]-x0)*t*t;
+            q[1]+=(target[1]-y0)*t*t;
+            const n=pos.length/3;
+            pos.push(...q);uv.push((z-limits[0])/39.47,.5-side*theta/tau);
+            if(n>ny&&k>0){
+              const a=n-ny-1;
+              if(upper===(side>0))idx.push(a-1,n-1,n,a-1,n,a);
+              else idx.push(a-1,n,n-1,a-1,a,n);
+            }
+          }
+        }
+        mesh(deck,surface(pos,uv,idx),p.plain);
+      }
+      // Blend the straight rear edge of No. 3 with the round pressure shell.
+      for(let k=0;k<10;k++){
+        const u=k/10,v=(k+1)/10;
+        quad(frames,enamel,[atEnd(lerp(1.151,.86,u)),atEnd(lerp(1.151,.86,v)),
+                            mix(sill[3],brow[3],v),mix(sill[3],brow[3],u)]);
+      }
+      for(let n=0;n<3;++n){
+        const boundary=[sill[n],brow[n],brow[n+1],sill[n+1]];
+        const center=new T.Vector3();
+        for(const v of boundary)center.add(new T.Vector3(...v).multiplyScalar(.25));
+        const a=new T.Vector3(...boundary[2]).sub(new T.Vector3(...boundary[0]));
+        const b=new T.Vector3(...boundary[3]).sub(new T.Vector3(...boundary[1]));
+        const normal=a.cross(b).normalize();
+        const forward=normal.dot(new T.Vector3(side,.65,-.65))>0;
+        const inside=(u:V,ratio:number):V=>{
+          const q=new T.Vector3(...u).sub(center).multiplyScalar(ratio);
+          q.addScaledVector(normal,-normal.dot(q));return q.add(center).toArray();
+        };
+        const gasket=boundary.map(v=>inside(v,.911));
+        const light=boundary.map(v=>inside(v,.877));
+        for(let j=0;j<4;j++){
+          const k=(j+1)%4;
+          quad(frames,enamel,[boundary[j],boundary[k],gasket[k],gasket[j]]);
+          quad(frames,seal,[gasket[j],gasket[k],light[k],light[j]]);
+          if(n===0)for(let r=1;r<=9;r++){
+            const pt=mix(boundary[j],boundary[k],r/10);
+            bulb(frames,p.steel,mix(pt,inside(pt,.91),.53),[.004,.004,.004],6);
+          }
+        }
+        const pane=group(frames,"flat pane "+(side<0?"L":"R")+String(n+1));
+        if(!forward)light.reverse();
+        quad(pane,p.glass,[light[0],light[1],light[2],light[3]]);
+        if(n===0){
+          const wiper=group(deck,"windshield wiper");
+          const foot=(fraction:number)=>mix(mix(sill[0],sill[1],fraction),mix(brow[0],brow[1],fraction),.129);
+          const outside=(x:number):V=>{
+            const q=inside(foot(x),1.);
+            q[1]+=.015;q[2]-=.02;return q;
+          };
+          const pivot=arc(-16.624,.58);
+          rod(wiper,p.black,pivot,outside(.61),.014,.009);
+          rod(wiper,p.rubber,outside(.092),outside(.863),.009,.009,9);
+          bulb(wiper,p.steel,pivot,[.028,.026,.028],10);
+        }
+      }
+    }
   }
   cabin(){
     const p=this.paint,flight=group(this.parts[1],"flight deck");
@@ -246,10 +392,24 @@ export class Boeing {
       bulb(pilot,jacket,[0,-.451,.02],[.213,.364,.146],18);
       rod(pilot,face,[0,-.243,0],[0,-.103,0],.061);
       bulb(pilot,face,[0,-.048,-.054],[.101,.137,.111],22);
-      bulb(pilot,hair,[0,.011,-.019],[.105,.088,.104],18);
+      bulb(pilot,hair,[0,.022,-.043],[.105,.078,.119],18);
+      line(pilot,p.black,[[-.112,-.034,-.023],[-.095,.075,-.025],[0,.103,-.028],
+                         [.095,.075,-.025],[.112,-.034,-.023]],.008,8);
+      line(pilot,p.frame,[[side*.118,-.056,-.041],[side*.086,-.104,-.106],
+                          [side*.029,-.105,-.177]],.003,6);
+      bulb(pilot,p.black,[side*.029,-.105,-.177],[.014,.009,.009],8);
+      rod(pilot,p.black,[-.024,-.1,-.155],[.024,-.1,-.155],.0023,.0023,7);
+      rod(pilot,fabric,[0,-.206,-.086],[0,-.572,-.131],.015,.032,5);
       bulb(pilot,face,[0,-.057,-.16],[.018,.024,.018],10);
       for(const dir of [-1,1]){
         bulb(pilot,p.black,[dir*.106,-.047,-.027],[.026,.05,.042],12);
+        bulb(pilot,hair,[dir*.039,-.034,-.157],[.014,.006,.006],9);
+        rod(pilot,hair,[dir*.018,-.016,-.16],[dir*.059,-.015,-.144],.003,.004,8);
+        rod(pilot,jacket,[dir*.058,-.194,-.064],[dir*.179,-.268,.014],.066,.059,12);
+        box(pilot,fabric,[dir*.153,-.205,-.025],[.084,.014,.068]).rotation.z=-.34*dir;
+        for(let j=0;j<(side<0?4:3);j++)
+          box(pilot,p.yellow,[dir*(.132+.013*j),-.19-.004*j,-.025],[.005,.006,.067]);
+        bulb(pilot,face,[dir*.14,-.523,-.395],[.043,.051,.054],10);
         rod(pilot,jacket,[dir*.164,-.29,.011],[dir*.231,-.539,-.112],.064,.052);
         rod(pilot,face,[dir*.231,-.539,-.112],[dir*.138,-.537,-.396],.045,.032);
         rod(pilot,p.black,[dir*.15,-.26,-.023],[dir*.096,-.702,-.126],.022);
@@ -259,7 +419,7 @@ export class Boeing {
       bulb(flight,p.black,[x,.046,-15.512],[.048,.045,.044],12);
       rod(flight,p.black,[side*.06,-.047,-15.22],[side*.06,.06,-15.35],.023);
     }
-    for(const [i,z0,z1] of [[1,-13.84,-9.31],[0,-9.31,13.4],[2,13.4,14.34]]){
+    for(const [i,z0,z1] of [[1,-13.84,foreSeam],[0,foreSeam,aftSeam],[2,aftSeam,14.34]]){
       const cabin=group(this.parts[i],"passenger cabin",[0,-.37,0]);
       const width=i==0?1.56:i==1?1.27:1.09;
       const binWidth=i==0?1.332:.91;
@@ -295,9 +455,9 @@ export class Boeing {
           const at=piv(fh),g=group(carrier,label,at);
           g.userData.hinge=fh;
           g.userData.axis=new T.Vector3(b[0]-a[0],side*(b[3]-a[3]),side*(lerp(b[1],b[2],fh)-at[2])).normalize().toArray();
-          foil(g,mat,slice,side,{front:f0,rear:f1,pivot:at,uvScale:17.9});
+          foil(g,mat,slice,side,{front:f0,rear:f1,pivot:at,uvScale:17.9,chordUV:true});
         };
-        foil(carrier,mat,slice,side,{front:.125,rear:hinge-.002,uvScale:17.9});
+        foil(carrier,mat,slice,side,{front:.125,rear:hinge-.002,uvScale:17.9,chordUV:true});
         panel("leading edge",0,.122,.123);
         panel(j?"aileron":"flap",hinge+.002,1.,hinge);
       }
@@ -317,14 +477,15 @@ export class Boeing {
       const end=rows.at(-1)!;
       const winglet=group(tip,"tip",[side*end[0],end[3],0]);
       winglet.userData.followsWing=true;
-      const wRows:Rib[]=[
-        [0,end[1],end[2],0,end[4]],
-        [.65,end[1]+.42,end[2]+.30,.24,.12],
-        [1.55,end[1]+1.12,end[2]+.78,.52,.08],
-        [2.45,end[1]+1.82,end[2]+1.22,.72,.045],
-      ];
+      const wRows=shape.tip.map(([rise,front,rear,span,depth])=>
+        [rise,end[1]+front,end[2]+rear,span,depth] as Rib);
       foil(winglet,p.stripe,wRows,side,{vertical:true,uvScale:2.5});
-      const lamp=bulb(winglet,i?p.starboard:p.port,[side*.72,2.45,end[1]+1.82],[.09,.07,.16],10);
+      const light=wRows.at(-1)!;
+      const cap=group(winglet,"tip fairing");
+      loft(cap,p.chrome,[[light[1]-.046,.012,light[0]-.036,light[0]-.013,side*light[3]],
+                          [light[1]+.065,.035,light[0]-.053,light[0]+.016,side*light[3]],
+                          [light[2],.017,light[0]-.016,light[0]+.009,side*light[3]]],18);
+      const lamp=bulb(winglet,i?p.starboard:p.port,[side*light[3],light[0]-.018,light[1]],[.046,.038,.077],10);
       lamp.userData.live=true;
     }
   }
@@ -332,46 +493,122 @@ export class Boeing {
     const p=this.paint;
     for(const [i,side] of [-1,1].entries()){
       const pod=this.parts[7+i];
-      const cx=side*5.02,cy=-1.16,cz=-2.64;
-      // Characteristic CFM56-7B "hamster pouch" flattened-bottom intake lip.
-      // Lower y clipped flat relative to upper crown to keep ground clearance.
-      const nRows:Station[]=[
-        [cz-1.88,.82,-.66,.86,cx,.92],[cz-1.72,.94,-.76,.98,cx,.90],
-        [cz-1.10,1.02,-.84,1.06,cx,.88],[cz+.15,1.00,-.82,1.04,cx,.90],
-        [cz+1.35,.92,-.74,.96,cx,.92],[cz+2.10,.78,-.62,.80,cx,.95],
-      ];
-      const shifted=nRows.map(([z,w,lo,hi,x,e])=>[z,w,cy+lo,cy+hi,x,e] as Station);
-      loft(pod,p.plain,smoothLoft(shifted,3),40);
-      // Dark intake barrel + chrome lip ring.
-      hoop(pod,p.chrome,shifted[0],.055,-Math.PI,Math.PI,36);
-      loft(pod,p.darkMetal,[[cz-1.86,.78,cy-.62,cy+.82,cx,.92],[cz-.95,.775,cy-.72,cy+.78,cx,.96]],36);
-      disc(pod,p.cavity,[cx,cy,-.95+cz],.78,32).rotation.y=Math.PI;
-      // Rotating 24-blade CFM56 fan + spinner cone.
-      const fan=group(pod,"front fan",[cx,cy,cz-1.35]);
+      const [cz,cx,cy]=spec.engines[i].point;
+      const fanCowl=group(pod,"fan cowl");
+      const rows=shape.fan.map(([z,w,lo,hi,,k])=>[cz+z,w,cy+lo,cy+hi,cx,k] as Station);
+      const profile=smoothLoft(rows,3);
+      // The inlet rolls from a shallow lower lip into a circular duct.
+      // A complete annulus closes the bypass at its trailing edge.
+      const lip=color("#bbc2c6",.238,.784);
+      const composite=color("#52606c",.408,.471);
+      loft(fanCowl,lip,profile.slice(0,10),80);
+      loft(fanCowl,p.plain,profile.slice(9),80);
+      const inner:Station[]=[
+        rows[0],[cz-1.865,.786,cy-.709,cy+.800,cx,.953],
+        [cz-1.819,.772,cy-.712,cy+.788,cx,.977],
+        [cz-1.666,.768,cy-.738,cy+.786,cx,.986],
+        [cz-1.24,.771,cy-.758,cy+.784,cx],
+        [cz-.891,.767,cy-.757,cy+.777,cx]];
+      loft(fanCowl,lip,inner.slice(0,3),80);
+      loft(fanCowl,composite,inner.slice(2,4),80);
+      loft(fanCowl,p.darkMetal,inner.slice(3),80);
+      for(const r of [rows[3],rows[6],rows[7],rows[9]])hoop(fanCowl,p.steel,r,.006,-Math.PI,Math.PI,72);
+      for(const a of [1.57,3.0,4.71]){
+        line(fanCowl,p.steel,profile.slice(9).map(r=>sectionPoint(r,a)),.005,6,1);
+      }
+      for(let j=0;j<5;j++){
+        const r=station(profile,cz-1.37+.256*j);
+        const at=sectionPoint(r,side*1.985);
+        bulb(fanCowl,p.steel,at,[.016,.038,.081],10);
+      }
+      const fan=group(pod,"front fan",[cx,cy+.009,cz-1.069]);
       fan.userData.engine=i;fan.userData.side=side;
-      rod(fan,p.darkMetal,[0,0,.05],[0,0,-.38],.22,.02,20);
+      disc(pod,p.cavity,[cx,cy+.009,cz-.837],.772,72).rotation.y=Math.PI;
+      rod(fan,p.steel,[0,0,.08],[0,0,-.04],.219,.196,48);
+      const graphite=color("#202732",.397,.42);
+      const spinner:Station[]=[[-.505,.009,-.009,.009],[-.476,.066,-.066,.066],
+        [-.402,.114,-.114,.114],[-.215,.171,-.171,.171],[-.028,.203,-.203,.203]];
+      const cone=smoothLoft(spinner,5);
+      loft(fan,graphite,cone,48);
+      line(fan,p.strut,Array.from({length:60},(_,j)=>sectionPoint(station(cone,-.496+.372*j/59),tau*j/39)),.009,6,1);
+      // Cambered rotating blades. Twist decreases toward the casing,
+      // and the thin polished leading edge travels with each blade.
       for(let k=0;k<24;k++){
-        const a=tau*k/24;
-        rod(fan,p.steel,[Math.cos(a)*.18,Math.sin(a)*.18,0],[Math.cos(a+.15)*.76,Math.sin(a+.15)*.76,-.03],.045,.028,6);
+        const verts:number[]=[],uv:number[]=[],idx:number[]=[],edge:V[]=[];
+        for(let span=0;span<=8;span++){
+          const t=span/8,r=lerp(.201,.752,t);
+          for(let l=0;l<=4;l++){
+            const u=l*.25;
+            const angle=tau*k/24+(.172+.076*t)*(u-.5)+.19*t-.284*t*t+.025*Math.sin(u*Math.PI);
+            const v:V=[Math.cos(angle)*r,Math.sin(angle)*r,
+              (u-.5)*(.228-.122*t)+.053*t*t-.019*Math.sin(Math.PI*u)];
+            verts.push(...v);uv.push(u,t);
+            if(l===0)edge.push(v);
+            const n=span*5+l;
+            if(span&&l)idx.push(n-6,n-5,n,n-6,n,n-1);
+          }
+        }
+        mesh(fan,surface(verts,uv,idx),composite);
+        line(fan,p.steel,edge,.0035,5,1);
       }
       this.animate.push(s=>{fan.rotation.z=side*s.time*s.power[i]*62;});
-      // Core exhaust nozzle & plug (high-bypass turbofan, no variable AB petals).
-      rod(pod,p.heat,[cx,cy,cz+2.05],[cx,cy,cz+2.75],.52,.38,28);
-      rod(pod,p.darkMetal,[cx,cy,cz+2.75],[cx,cy,cz+3.28],.24,.04,20);
-      // Swept pylon connecting nacelle crown cleanly into wing underside.
-      quad(pod,p.plain,[[cx-.26,cy+.92,cz-.70],[cx+.26,cy+.92,cz-.70],[cx+.20,cy+.52,cz+2.45],[cx-.20,cy+.52,cz+2.45]]);
-      box(pod,p.plain,[cx,cy+.92,cz+.75],[.44,.65,3.15],.08);
+      const rear=group(pod,"bypass and exhaust");
+      const outer=rows.at(-1)!;
+      const rearLip:Station=[cz+1.53,.876,cy-.795,cy+.846,cx,.96];
+      loft(rear,p.darkMetal,[outer,rearLip,[cz+.84,.862,cy-.77,cy+.825,cx]],64);
+      disc(rear,p.cavity,[cx,cy,cz+.858],.861,60);
+      const bell:Station[]=[[cz+.82,.67,cy-.67,cy+.67,cx],[cz+1.49,.65,cy-.65,cy+.65,cx],
+        [cz+1.92,.573,cy-.573,cy+.573,cx],[cz+2.185,.49,cy-.49,cy+.49,cx]];
+      loft(rear,p.heat,smoothLoft(bell,3),64);
+      hoop(rear,p.steel,bell[3],.014,-Math.PI,Math.PI,56);
+      rod(rear,p.darkMetal,[cx,cy,cz+2.18],[cx,cy,cz+1.735],.487,.462,48,true);
+      disc(rear,p.cavity,[cx,cy,cz+1.746],.465,48);
+      rod(rear,p.heat,[cx,cy,cz+1.75],[cx,cy,cz+2.28],.31,.24,48);
+      rod(rear,graphite,[cx,cy,cz+2.28],[cx,cy,cz+2.99],.242,.035,48);
+      const neck=group(pod,"engine pylon");
+      const shoulders:Station[]=[];
+      for(const [dz,w,bottom,top] of [[-1.12,.073,-.782,-.62],[-.58,.216,-.824,-.535],
+                                      [.06,.261,-.892,-.68],[1.52,.212,-.868,-.74],
+                                      [2.23,.156,-.884,-.77],[3.49,.019,-.816,-.788]]){
+        const y=wingBottomY(spec.plan.ribs as Rib[],Math.abs(cx),cz+dz);
+        shoulders.push([cz+dz,w,Math.min(bottom,(y??top)-.065),(y??top)+.035,cx,.732]);
+      }
+      loft(neck,p.plain,smoothLoft(shoulders,5),32);
+      const collar=group(neck,"pylon transition");
+      loft(collar,p.plain,smoothLoft([
+        [cz+1.344,.251,-.902,-.648,cx,.78],
+        [cz+1.560,.235,-.948,-.698,cx,.75],
+        [cz+1.827,.21,-.983,-.700,cx,.734],
+        [cz+2.187,.133,-.964,-.753,cx,.792],
+        [cz+2.541,.081,-.875,-.772,cx,.824]
+      ],4),32);
+      loft(neck,p.darkMetal,smoothLoft([
+        [cz+1.07,.19,cy+.598,cy+.841,cx,.83],
+        [cz+1.58,.18,cy+.619,cy+.827,cx,.76],
+        [cz+2.035,.14,cy+.513,cy+.847,cx,.88],
+        [cz+2.18,.092,cy+.498,cy+.804,cx,.955]
+      ],4),28);
+      // Short nacelle strake on the inboard face.
+      const q=(dz:number,a:number)=>sectionPoint(station(profile,cz+dz),-side*a);
+      const edgeA=q(-1.32,.973),edgeB=q(-.47,1.022);
+      quad(neck,p.plain,[edgeA,edgeB,[edgeB[0]-side*.256,edgeB[1]+.09,edgeB[2]-.048],
+                          [edgeA[0]-side*.052,edgeA[1]+.011,edgeA[2]+.062]]);
     }
   }
   empennage(){
     const p=this.paint,base=this.parts[11];
     // Tall swept vertical fin (top y=9.50 -> 12.55 m overall height on 3.05 m gear height).
     // Trailing edge sweeps monotonically aft so the rudder hinge spar stays strictly inside every rib.
-    const vRows:Rib[]=[
-      [1.68,10.94,19.01,0,.78],[3.05,14.86,19.38,0,.64],[4.95,16.32,19.86,0,.48],
-      [7.30,18.07,20.34,0,.32],[9.50,19.81,20.76,0,.18]
-    ];
+    const vRows=shape.fin as Rib[];
     const rudder=verticalHinge(base,p.fins[0],p.steel,vRows,1,.74,2.55,9.18);
+    // One planar paint chart across the fixed foil and the moving rudder.
+    base.traverse(o=>{
+      if(!(o instanceof T.Mesh) || o.material!==p.fins[0])return;
+      const {position,uv}=o.geometry.attributes;
+      const shift=o.parent===rudder?rudder.position:new T.Vector3();
+      for(let k=0;k<position.count;k++)
+        uv.setXY(k,(position.getZ(k)+shift.z-10.94)/9.91,(position.getY(k)+shift.y-1.68)/7.85);
+    });
     const axis=new T.Vector3(...rudder.userData.axis);
     this.animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.35*s.yaw);});
     const beacon=bulb(base,p.light,[0,9.466,20.52],[.09,.08,.18],10);beacon.userData.live=true;
@@ -379,10 +616,8 @@ export class Boeing {
       const piv:V=[side*.79,1.25,16.55];
       const stab=group(this.parts[9+i],"stabilator",piv);
       stab.userData.axis=[1,-side*.12,0];
-      const hRows:Rib[]=[
-        [.67,15.26,19.12,1.25,.42],[3.80,17.4,20.26,1.73,.28],[7.175,20.11,21.652,2.13,.14]
-      ];
-      foil(stab,p.tail,hRows,side,{pivot:piv,uvScale:7.18});
+      const hRows=shape.tailplane as Rib[];
+      foil(stab,p.tail,hRows,side,{pivot:piv,uvScale:7.18,chordUV:true});
       this.animate.push(s=>{stab.rotation.x=-.24*s.pitch;});
     }
   }
@@ -392,13 +627,20 @@ export class Boeing {
     const c=make(0),f=make(1),a=make(2);
     for(let k=1;k<fuselage.length-1;k++){
       const r=fuselage[k];
-      const g=r[0]<-10?f:r[0]>10?a:c;
-      hoop(g,p.steel,[r[0],r[1]*.88,r[2]+.16,r[3]-.16],.04,-Math.PI,Math.PI,20);
+      const g=r[0]<foreSeam?f:r[0]>aftSeam?a:c;
+      const size=Math.min(r[1],(r[3]-r[2])*.5);
+      if(size<.25)continue;
+      const tube=Math.min(.033,.05*size);
+      hoop(g,p.steel,[r[0],r[1]*.82,r[2]+.21*size,r[3]-.21*size],tube,-Math.PI,Math.PI,32);
     }
     for(let i=0;i<2;i++){
-      const m=make(7+i),cx=(i?1:-1)*5.02;
-      rod(m,p.frame,[cx,-1.16,-3.8],[cx,-1.16,-2.0],.62,.54,18);
-      rod(m,p.heat,[cx,-1.16,-2.0],[cx,-1.16,-.9],.54,.46,18);
+      const m=make(7+i),[cz,cx,cy]=spec.engines[i].point;
+      rod(m,p.frame,[cx,cy,cz-.798],[cx,cy,cz+.15],.61,.478,28);
+      rod(m,p.heat,[cx,cy,cz+.15],[cx,cy,cz+.84],.468,.55,28);
+      for(let j=0;j<8;j++){
+        const at=cz-.78+.182*j;
+        ring(m,p.steel,[cx,cy,at],.47+.113*Math.abs(1-j/4),.019,28);
+      }
     }
   }
 }

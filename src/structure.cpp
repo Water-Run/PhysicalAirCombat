@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/structure.hpp>
+#include <aircombat/shell.hpp>
 
 #include <algorithm>
 #include <array>
@@ -285,6 +286,10 @@ void Structure::station(int index,double kg){
 }
 
 void Structure::module(int id,int parent,Vec center,Vec half) {
+    if(!wing(id)){
+        const auto profile=ShellProfile::lookup(spec_,id);
+        if(profile)profile.bounds(center,half);
+    }
     begin_[id]=static_cast<int>(nodes_.size());
     PartState& state=parts_[id];
     state.active=true; state.center=center; state.half=half; state.parent=parent;
