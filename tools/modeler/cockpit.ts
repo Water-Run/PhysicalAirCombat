@@ -266,13 +266,45 @@ function windshield(root:T.Group,p:Trim) {
   }
 }
 
+// Paired hinge and captive lever. Store the switch key on the group
+// label so render, replay and the fixed stand all use the same signal.
+function consoleSwitch(g:T.Group,p:Trim,x:number,y:number,key:string,caption:string){
+  const lamp=key==="backlight"||key==="navigationLights";
+  const lever=group(g,"switch "+key,[x,y,.011]);
+  rod(g,p.black,[x,y,.001],[x,y,.006],.011,.01,14);
+  rod(g,p.alloy,[x,y,.005],[x,y,.011],.008,.0064,6);
+  bulb(g,p.steel,[x,y,.012],[.0049,.0049,.0049],10);
+  rod(lever,p.alloy,[0,0,.002],[0,0,.021],.0021,.0029,12);
+  rod(lever,lamp?p.ink:p.steel,[0,0,.016],[0,0,.025],.0038,.0046,14);
+  bulb(lever,lamp?p.ink:p.alloy,[0,0,.025],[.0046,.0046,.0032],10);
+  p.plate(g,caption,[x,y-.033,.003],.042,.013);
+  for(const side of signs)box(g,p.ink,[x,y+.018*side,.002],[.009,.001,.001]);
+}
+
+function trimScales(g:T.Group,p:Trim,y:number){
+  const labels=p.mig?["ТАНГ","КРЕН","КУРС"]:p.chinese?["俯仰","横滚","方向"]:["PITCH","ROLL","YAW"];
+  for(let i=0;i<3;i++){
+    const x=(i-1)*.061;
+    const indicator=group(g,["pitch trim","roll trim","yaw trim"][i],[x,y,.009]);
+    p.plate(g,labels[i],[x,y-.059,.003],.052,.014);
+    box(g,p.alloy,[x,y,.002],[.043,.091,.004],.002);
+    box(g,p.black,[x,y,.004],[.04,.088,.003],.001);
+    for(let k=-4;k<=4;k++){
+      for(const side of signs)box(g,k?p.ink:p.yellow,[x+side*.013,y+k*.009,.006],
+        [k%2?.006:.01,k===0?.002:.001,.001]);
+    }
+    box(indicator,p.ink,[0,0,0],[.017,.004,.003],.001);
+    box(indicator,p.orange,[0,0,.002],[.008,.003,.002]);
+  }
+}
+
 function leftConsole(parent:T.Group,p:Trim,side:number,updates:FrameUpdate[]) {
   const g=group(parent,side<0?"throttle console":"systems console",[side*.354,-.603,-.089]);
   g.rotation.x=-Math.PI/2+.174;
   g.rotation.y=-side*.196;
   box(g,p.shell,[0,0,-.054],[.229,.947,.1],.028);
   const labels=p.mig?
-    (side<0?["ШАССИ","ЗАПУСК","ДВИГАТЕЛЬ","СВЯЗЬ","КРЫЛО"]:["СВЕТ","СЕТЬ","РАДИО","КАБИНА","НАВИГ"]):
+    (side<0?["КРЫЛО","ЗАПУСК","ДВИГАТЕЛЬ","СВЯЗЬ","ТРИММЕР"]:["СВЕТ","СЕТЬ","РАДИО","КАБИНА","НАВИГ"]):
     p.chinese?
     (side<0?["襟翼","发动机","油门","燃油","配平"]:["灯光","电源","电台","供氧","惯导"]):
     (side<0?["FLAPS","ENGINE","THROTTLE","FUEL","TRIM"]:["LIGHTS","POWER","RADIO","OXYGEN","INS"]);
@@ -280,12 +312,62 @@ function leftConsole(parent:T.Group,p:Trim,side:number,updates:FrameUpdate[]) {
     const y=.347-n*.17;
     moduleBox(g,p,0,y,0,.206,.161,n%3===0?p.panel:p.black);
     p.plate(g,labels[n],[0,y+.058,.001],.087,.019);
-    if (n===2 && side<0) {
+    if(n===4 && side<0){
+      trimScales(g,p,y);
+    }else if(n===0 && side>0){
+      const tags=p.mig?["БАНО","ФАРА","РУЛ","ПРИБ"]:p.chinese?["航行","着陆","滑行","仪表"]:["NAV","LAND","TAXI","PANEL"];
+      ["navigationLights","landingLights","taxiLights","backlight"].forEach((key,i)=>{
+        consoleSwitch(g,p,(i-1.5)*.046,y+.009,key,tags[i]);
+      });
+    }else if(n===0 && side<0){
+      const tags=p.mig?["ЗАКР","ЩИТОК","ТОРМ"]:p.chinese?["襟翼","减速","驻车"]:["FLAP","SPD BRK","PARK"];
+      consoleSwitch(g,p,.0,y+.009,"airbrake",tags[1]);
+      consoleSwitch(g,p,.063,y+.009,"parking",tags[2]);
+      box(g,p.rubber,[-.061,y,.003],[.019,.083,.006],.002);
+      for(let j=-1;j<=1;j++)box(g,p.ink,[-.079,y+.031*j,.003],[.009,.002,.002]);
+      const handle=group(g,"flap selector",[-.061,y,.004]);
+      rod(handle,p.steel,[0,0,0],[0,0,.041],.004);
+      box(handle,p.ink,[0,0,.046],[.034,.014,.014],.004);
+      p.plate(g,tags[0],[-.061,y-.058,.003],.044,.014);
+    }else if(n===1){
+      if(side<0){
+        const twin=p.eagle||p.mig;
+        const tags=p.mig?["ЛЕВ","ПРАВ"]:p.chinese?["运转"]:twin?["L RUN","R RUN"]:["RUN"];
+        for(let i=0;i<(twin?2:1);i++){
+          const x=twin?-.035+i*.070:0;
+          consoleSwitch(g,p,x,y+.009,"engine"+i,tags[i]);
+          for(const s of signs){
+            const a=x+s*.018;
+            line(g,p.alloy,[[a,y-.016,.002],[a,y-.014,.025],[a,y+.032,.025],[a,y+.034,.002]],.002,8,4);
+          }
+        }
+      }else{
+        const tags=p.mig?["АКК","РЛС","ВЕНТ"]:p.chinese?["电瓶","雷达","通风"]:["BATT","RADAR","VENT"];
+        ["battery","radar","vent"].forEach((key,i)=>consoleSwitch(g,p,(i-1)*.059,y+.009,key,tags[i]));
+      }
+    }else if(n===3 && side>0){
+      // A parked hose terminates in a positive socket and a retaining
+      // clip. Both stay aft of the powered controls and lamp switches.
+      const socket:V=[.053,y,.002];
+      rod(g,p.alloy,socket,[.053,y,.025],.031,.027,20);
+      rod(g,p.black,[.053,y,.024],[.053,y,.041],.026,.022,20);
+      ring(g,p.steel,[.053,y,.032],.024,.003,20);
+      knob(g,p,-.054,y,.002,.017,true);
+      p.plate(g,p.mig?"КИСЛ":p.chinese?"供氧":"OXY",[-.054,y-.038,.002],.046,.013);
+      box(g,p.panel,[-.082,y-.073,.032],[.039,.046,.064],.006);
+      rod(g,p.alloy,[-.082,y-.073,.057],[-.082,y-.073,.093],.022,.025,14);
+      ring(g,p.black,[-.082,y-.073,.082],.024,.003,18);
+    }else if (n===2 && side<0) {
       for (let i=0;i<(p.mig||p.eagle?2:1);++i){
         const x=p.mig||p.eagle?-.023+i*.046:0;
         box(g,p.rubber,[x,y-.01,.004],[.028,.124,.008],.004);
         const lever=group(g,"throttle lever",[x,y,-.018]);
+        lever.userData.engine=i;
         rod(lever,p.black,[0,0,0],[0,0,.123],.012);
+        rod(lever,p.alloy,[0,0,.052],[0,0,.118],.0065);
+        for(let j=0;j<4;j++){
+          box(lever,p.rubber,[0,-.021+j*.013,.174],[p.mig||p.eagle?.032:.086,.003,.003],.001);
+        }
         box(lever,p.knob,[0,0,.14],[p.mig||p.eagle?.043:.103,.067,.068],.022);
         rod(lever,p.rubber,[-.016,0,.139],[.019,0,.139],.026);
         bulb(lever,p.red,[.023,-.015,.151],[.009,.011,.013]);
@@ -303,13 +385,13 @@ function leftConsole(parent:T.Group,p:Trim,side:number,updates:FrameUpdate[]) {
     }
   }
   if(side>0){
-    const hose:V[]=[[.076,.353,.014],[.083,.293,.076],[.04,.21,.064],[.022,.136,.053],
-                    [.059,.008,.088],[.031,-.187,.106],[-.118,-.264,.073]];
-    line(g,p.leather,hose,.021,9,5);
+    const hose:V[]=[[.053,-.163,.039],[.051,-.165,.081],[.045,-.175,.114],[.024,-.201,.135],
+                    [-.025,-.235,.144],[-.063,-.244,.132],[-.082,-.236,.097],[-.082,-.236,.081]];
+    line(g,p.rubber,hose,.0187,14,7);
     const spline=new T.CatmullRomCurve3(hose.map(v=>new T.Vector3(...v)));
-    for(let i=0;i<37;i++){
-      const t=(i+.5)/37;
-      const band=ring(g,p.cable,spline.getPointAt(t).toArray() as V,.0212,.0028,10);
+    for(let i=0;i<26;i++){
+      const t=(i+.5)/26;
+      const band=ring(g,p.cable,spline.getPointAt(t).toArray() as V,.0187,.0019,16);
       band.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),spline.getTangentAt(t));
     }
   }
@@ -328,7 +410,24 @@ function controlStick(root:T.Group,p:Trim,updates:FrameUpdate[]) {
   }
   box(g,p.black,[0,.293,-.048],[.089,.068,.073],.022);
   box(g,p.panel,[0,.302,-.031],[.084,.061,.047],.019);
-  knob(g,p,.016,.311,-.009,.01);
+  // Trim hat with scalloped rim, boot, retaining collar and tactile mark.
+  rod(g,p.rubber,[.016,.311,-.011],[.016,.311,.003],.013,.009,22);
+  ring(g,p.steel,[.016,.311,.002],.0103,.0015,24);
+  const hat=group(g,"trim hat",[.016,.311,.002]);
+  rod(hat,p.steel,[0,0,0],[0,0,.009],.005,.006,16);
+  rod(hat,p.mig?p.red:p.knob,[0,0,.007],[0,0,.016],.009,.0126,24);
+  for(let j=0;j<12;j++){
+    const x=Math.sin(j*Math.PI/6),y=Math.cos(j*Math.PI/6);
+    rod(hat,p.mig?p.red:p.rubber,[x*.008,y*.008,.009],[x*.012,y*.012,.016],.0014,.0019,7);
+  }
+  for(const s of signs){
+    box(hat,p.ink,[.0064*s,0,.0165],[.005,.0017,.001]);
+    box(hat,p.ink,[0,.0064*s,.0165],[.0017,.005,.001]);
+  }
+  for (const side of signs){
+    screw(g,p,side*.034,.293,-.003,.002);
+    screw(g,p,side*.03,.324,-.003,.002);
+  }
   rod(g,p.red,[-.021,.302,-.009],[-.021,.302,.003],.009);
   rod(g,p.black,[-.018,.321,-.026],[-.018,.341,-.021],.009);
   rod(g,p.ink,[-.018,.341,-.021],[-.018,.347,-.019],.01,.012);

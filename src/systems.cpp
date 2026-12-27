@@ -54,6 +54,7 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     state_.controls.gear = in.gear_down ? 1 : 0;
     state_.controls.flaps = in.flaps;
     state_.controls.pitch = start.elevator_bias;
+    for(int i=0;i<spec_.engine_count;i++)state_.engines[i].lever=unit(in.stick.throttle);
     state_.controls.brake = in.parking ? 1 : 0;
     last_gear_=state_.controls.gear;
     last_brake_=state_.controls.brake;
@@ -242,6 +243,7 @@ void Systems::engine(int i, const FlightState& flight, const Commands& in,
     const double health = unit(damage.engine_health[i]);
     const double split = spec_.engine_count>1 ? in.split : 0.;
     const double lever = unit(in.stick.throttle) * (1. - unit(i%2==0 ? split : -split));
+    plant.lever=lever;
     const bool fuel=state_.feed[i]>.083 || (plant.stage==off && !state_.powered && flight.fuel_kg>.001);
     plant.time += fixed_dt;
     plant.blocked = Inhibit::none;
@@ -377,7 +379,18 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     }
     // Separate manual trim at the inceptor from automatic stability
     // augmentation and from the actual hydraulic surface response.
-    const Vec trim{in.aileron_trim*.192,norm(in.elevator_trim)*.38,in.rudder_trim*.25};
+    // Commands contain trim position, not physical switch travel. An
+    // overdamped spring driven by changes of the manual trim setting
+    // estimates thumb motion, independent of the automatic pitch bias.
+    // tau is a visual fit. No force is added to the control surfaces.
+    const Vec setting{in.aileron_trim,norm(in.elevator_trim),in.rudder_trim};
+    const Vec change=setting-state_.manual_trim;
+    state_.manual_trim=setting;
+    constexpr double tau=.115;
+    const double decay=std::exp(-fixed_dt/tau);
+    const Vec hat=state_.trim_hat*decay+change*(tau*(1.-decay)*38./fixed_dt);
+    state_.trim_hat={norm(hat.x),norm(hat.y),norm(hat.z)};
+    const Vec trim{setting.x*.192,setting.y*.38,setting.z*.25};
     state_.column={norm(x+trim.x),norm(y+trim.y),norm(rudder+trim.z)};
     state_.trim = trim.y + pitch_integral_;
     pitch += trim.y;

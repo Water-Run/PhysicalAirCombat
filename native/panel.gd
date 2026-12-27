@@ -57,8 +57,10 @@ func _scan(node:Node3D) -> void:
     var mat:=str(node.get_meta("surface",""))
     if node is VisualInstance3D:
         node.layers=4
-    if tag in ["throttle lever","stick pivot","rudder pedal","undercarriage lever","canopy arch"]:
-        moving.append({"label":tag,"node":node,"base":node.transform})
+    if tag.begins_with("switch ") or tag in ["throttle lever","stick pivot","rudder pedal","undercarriage lever","canopy arch",
+            "trim hat","pitch trim","roll trim","yaw trim","flap selector"]:
+        moving.append({"label":tag,"node":node,"base":node.transform,
+            "key":tag.trim_prefix("switch "),"engine":int(node.get_meta("engine",0))})
     if mat=="combiner" and node is MeshInstance3D:
         _install_combiner(node)
     if mat in REGIONS and node is MeshInstance3D:
@@ -198,17 +200,38 @@ func pose(s:Dictionary,p:Dictionary) -> void:
         hand.node.rotation.z=hand.angle
     clock=s.time
     var column:Array=s.get("column",s.axes)
+    var hat:Array=s.get("trimHat",[0.,0.,0.])
+    var pedal:Array=s.get("pedal",[0.,0.])
     for part in moving:
         var base:Transform3D=part.base
         var node:Node3D=part.node
         match part.label:
             "stick pivot": node.rotation=Vector3(column[1]*.266,0.,-column[0]*.284)
-            "throttle lever": node.rotation.x=.454-s.throttle*.93
+            "trim hat":node.rotation=Vector3(.288*hat[1],.288*hat[0],0.)
+            "pitch trim":node.position.y=base.origin.y-.036*s.get("pitchTrim",0.)
+            "roll trim":node.position.y=base.origin.y+.036*s.get("rollTrim",0.)
+            "yaw trim":node.position.y=base.origin.y+.036*s.get("yawTrim",0.)
+            "throttle lever":
+                var engine:int=part.engine
+                var position_:float=s.engines[engine].get("lever",s.throttle) if engine<s.engines.size() else s.throttle
+                node.rotation.x=.454-position_*.93
             "rudder pedal":
                 node.position.z=base.origin.z-.037*column[2]*signf(base.origin.x)
-                node.rotation.x=-.31*s.brake
-            "undercarriage lever": node.rotation.x=(p.gear-1.)*1.06
-            "canopy arch": node.rotation.x=.72*p.canopy
+                var toe:float=pedal[0 if base.origin.x<0. else 1]
+                node.rotation.x=-.31*maxf(toe,0. if s.get("parking",false) else s.brake)
+            "flap selector":node.rotation.x=lerpf(-.673,.673,s.get("flaps",p.surfaces[4]))
+            "undercarriage lever":
+                var down:float=float(s.gearDown) if s.has("gearDown") else p.gear
+                node.rotation.x=(down-1.)*1.06
+            "canopy arch":node.rotation.x=.72*p.canopy
+            _:
+                var key:String=part.key
+                var active:=false
+                if key in ["engine0","engine1"]:
+                    var i:=0 if key=="engine0" else 1
+                    active=i<s.engines.size() and s.engines[i].get("run",false)
+                else:active=bool(s.get(key,false))
+                node.rotation.x=-.48 if active else .48
     if sync or power!=s.powered or lighting!=p.get("panelLights",s.powered):
         power=s.powered
         lighting=p.get("panelLights",power)

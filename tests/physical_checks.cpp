@@ -405,6 +405,10 @@ void recovered_airloads(){
     hardware.update(steady(),controls,{});
     const Vec column=hardware.state().column;
     check(column.x<0. && column.y>0. && column.z>0.,"manual trim did not move cockpit controls");
+    check(hardware.state().trim_hat.x<0. && hardware.state().trim_hat.y>0.,"trim switch direction");
+    for(int i=0;i<int(std::round(1./fixed_dt));++i)hardware.update(steady(),controls,{});
+    check(hardware.state().trim_hat.squared()<1.e-6 &&
+          (hardware.state().column-column).squared()<1.e-8,"trim setting followed the returning hat");
     controls.elevator_trim=controls.aileron_trim=controls.rudder_trim=0.;
     hardware.update(steady(),controls,{});
     check(hardware.state().column.squared()<1.e-8,"neutral trim did not restore controls");

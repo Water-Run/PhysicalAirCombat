@@ -347,7 +347,7 @@ json instruments(const AircraftSlot& a) {
             {"health",rounded(a.structure.effects().engine_health[i])},{"fire",rounded(a.structure.part(engine_part(i)).fire)},
             {"rpm",rounded(e.shaft_rpm,10.)},{"blade",rounded(e.blade_deg,10.)},{"kw",rounded(e.shaft_kw,10.)},
             {"torque",rounded(e.torque_nm,10.)},{"map",rounded(e.manifold_inhg,100.)},
-            {"cht",rounded(e.head_temp_c,10.)},{"run",c.run[i]}});
+            {"cht",rounded(e.head_temp_c,10.)},{"run",c.run[i]},{"lever",rounded(s.engines[i].lever)}});
     }
     for(const auto& t:v.contacts) {
         const auto d=relative(a.geo(),t.position);
@@ -387,7 +387,8 @@ json instruments(const AircraftSlot& a) {
         {"beta",rounded(f.beta_deg)},{"climb",rounded(f.climb_mps)},{"nz",rounded(f.nz)},
         {"fuel",rounded(f.fuel_kg,100.)},{"fuelReleasedKg",rounded(a.fuel_released_kg,10000.)},{"mass",rounded(f.mass_kg,100.)},{"brake",rounded(s.controls.brake)},
         {"pedal",{rounded(s.controls.pedal[0]),rounded(s.controls.pedal[1])}},{"vent",c.ventilation},{"runup",c.runup},{"split",rounded(c.split)},{"parking",c.parking},{"wow",f.wow},{"throttle",rounded(c.stick.throttle)},
-        {"column",vector(s.column)},{"rollTrim",rounded(c.aileron_trim)},{"yawTrim",rounded(c.rudder_trim)},{"trim",rounded(s.trim)},{"stalls",s.stall},{"overload",s.over_g},{"lowFuel",s.low_fuel},
+        {"column",vector(s.column)},{"trimHat",vector(s.trim_hat)},{"pitchTrim",rounded(s.manual_trim.y)},
+        {"rollTrim",rounded(s.manual_trim.x)},{"yawTrim",rounded(s.manual_trim.z)},{"trim",rounded(s.trim)},{"stalls",s.stall},{"overload",s.over_g},{"lowFuel",s.low_fuel},
         {"mode",int(v.mode)},{"bearing",rounded(waypoint.bearing_deg())},{"range",rounded(waypoint.distance(),10.)},
         {"cursor",{rounded(v.cursor_x),rounded(v.cursor_y)}},{"radar",v.radar},{"irst",v.irst},{"cooling",rounded(v.sensor_cooling)},
         {"tanks",std::move(fuel_cells)},{"current",rounded(s.bus_current)},{"generated",s.generator_load},

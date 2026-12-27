@@ -73,6 +73,21 @@ class Contract(unittest.TestCase):
         with self.assertRaises(Rejected):
             self.sim.start(wind_north=-4.,wind_east=2.,pressure_msl=-4.,temperature=3.)
 
+    def test_cockpit_drives(self):
+        for model in ("J-7G","F-20","MiG-29A","F-15C"):
+            cfg={"aircraft":model,"scenario":0,"loadout":3}
+            self.sim.start(**cfg)
+            f=self.sim.frame(24,axes={"throttle":.82,"split":.4,"brake_left":.8},
+                             buttons=[["trim",.55],["roll_trim",-.15],["yaw_trim",.2]])["state"]
+            self.assertAlmostEqual(f["pitchTrim"],.55)
+            self.assertAlmostEqual(f["column"][1],.38*.55,places=3)
+            self.assertLess(f["column"][0],0.)
+            self.assertGreater(f["column"][2],0.)
+            self.assertGreater(f["pedal"][0],f["pedal"][1])
+            twin=len(f["engines"])==2
+            self.assertAlmostEqual(f["engines"][0]["lever"],.492 if twin else .82,places=3)
+            if twin:self.assertAlmostEqual(f["engines"][1]["lever"],.82,places=3)
+
     def test_handbook_stand(self):
         for model in ("MiG-29A","F-15C","J-7G","F-20"):
             frame=self.sim.request("stand",config={"aircraft":model,"loadout":3})

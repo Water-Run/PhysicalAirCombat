@@ -55,6 +55,7 @@ struct Powerplant {
     Inhibit blocked = Inhibit::none;
     double time = 0;
     double augmentation = 0;
+    double lever = 0; // individual throttle handle before engine limits
 };
 
 struct TankFeed {
@@ -87,6 +88,7 @@ struct SystemsState {
     double surge_heat_j=0.;
     double charge = 1;
     double trim = 0;
+    Vec manual_trim{},trim_hat{}; // manual setting and spring-loaded switch deflection
     Vec column{}; // equivalent roll, pitch and pedal deflection after manual trim
     GearLock gear_lock = GearLock::none;
     bool powered = false;
