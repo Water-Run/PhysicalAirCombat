@@ -88,12 +88,48 @@ double PartState::distance(Vec point) const {
                std::max(0.,std::abs(p.z)-half.z)}.length();
 }
 
+double Physiology::authority()const{
+    if(dead || incapacitated)return 0.;
+    const double strain=tolerance<=0.?0.:saturate(1.-reserve+std::max(redout,blackout)*.4);
+    return saturate((1.-.84*injury)*(1.-.59*hypoxia)*(1.-.44*strain));
+}
+
+int Physiology::condition()const{
+    if(dead)return 3;
+    if(incapacitated)return 2;
+    return injury>.008 || hypoxia>.08 || (tolerance>0. && (reserve<.89 || blackout>.1 || redout>.1))?1:0;
+}
+
+void Physiology::trauma(double work_per_kg){
+    // Lumped restraint energy in the game. Spread a pulse over a
+    // short compliance time so subdivision cannot bypass the restraint.
+    if(dead || !(work_per_kg>0.))return;
+    const double prior=shock;
+    shock+=work_per_kg;
+    injury=saturate(injury+(std::max(0.,shock-39.)-std::max(0.,prior-39.))/370.);
+    dead=injury>=1.;
+    incapacitated|=dead || injury>=.72;
+}
+
+void Physiology::exposure_step(double obstruction,double heat){
+    if(dead)return;
+    shock*=std::exp(-fixed_dt/.079);
+    slip*=std::exp(-fixed_dt/.046);
+    injury=saturate(injury+fixed_dt*saturate(heat)*.078);
+    hypoxia=saturate(hypoxia+fixed_dt*(saturate(obstruction)/32.-(1.-saturate(obstruction))*.16));
+    dead=injury>=1. || hypoxia>=1.;
+    if(dead || injury>=.72 || hypoxia>=.68)incapacitated=true;
+    else if(hypoxia<.28 && reserve>.32 && blackout<.71)incapacitated=false;
+}
+
 void Physiology::update(double nz) {
     peak_positive=std::max(peak_positive,nz);
     peak_negative=std::min(peak_negative,nz);
     current=nz;
+    if(dead){incapacitated=true;return;}
     if(tolerance<=0.){
-        redout=blackout=exposure=0.;reserve=1.;incapacitated=false;
+        redout=blackout=exposure=0.;reserve=1.;
+        incapacitated=injury>=.72 || hypoxia>=.68 || (incapacitated && hypoxia>=.28);
         return;
     }
     nz=1.+(nz-1.)/tolerance;
@@ -108,7 +144,7 @@ void Physiology::update(double nz) {
     blackout+=fixed_dt*(dark-blackout)*(dark>blackout?2.7:1.42);
     redout+=fixed_dt*(red-redout)*(red>redout?3.2:1.6);
     if(reserve<.012 && blackout>.88)incapacitated=true;
-    if(reserve>.32 && blackout<.71)incapacitated=false;
+    if(reserve>.32 && blackout<.71 && injury<.72 && hypoxia<.28)incapacitated=false;
 }
 
 Structure::Structure(const Airframe& a):spec_(a) {
@@ -168,6 +204,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
         const bool pusher=fit.type==PropulsionType::piston;
         const double center=mount.z+(pod?(pusher?-depth:fit.diameter>0.?depth:0.):-depth);
         module(engine_part(i),support,{mount.x,mount.y,center},{radius,radius,depth});
+        parts_[engine_part(i)].internal_engine=!pod && fit.type==PropulsionType::jet;
     }
     double allocated=0;
     for(int i=1;i<part_count;++i)if(parts_[i].active)allocated+=parts_[i].mass;
@@ -244,7 +281,7 @@ void Structure::retire(){
         wing.fraction=wing.control=0.;
     }
     debris_.clear();skin_loss_.clear();
-    pilot_.incapacitated=true;
+    pilot_.dead=pilot_.incapacitated=true;
     refresh();
 }
 
@@ -412,6 +449,43 @@ void Structure::connectivity() {
 void Structure::detach(int part) {
     PartState& section=parts_[part];
     if (!section.active || section.detached || part==Keel)return;
+    if(section.internal_engine && section.mass>0. && !parts_[Tail].detached && !parts_[Keel].detached &&
+       volumes_[Keel].lost<MaterialGrid::size){
+        // A failed mount stops transmitting thrust, but the surrounding
+        // fuselage still constrains the engine. Check for a passage at
+        // the scale of the casing, not a puncture or a single failed lug.
+        bool enclosed=false;
+        for(int hull:{Keel,Tail}){
+            const auto& shell=parts_[hull];
+            if(!shell.active || shell.detached)continue;
+            for(int station=-2;station<=2 && !enclosed;++station){
+                const auto at=section.center+Vec{0.,0.,station*.34*section.half.z};
+                if(std::abs(at.z-shell.center.z)>shell.half.z ||
+                   std::abs(at.x-shell.center.x)>shell.half.x+section.half.x*.5)continue;
+                unsigned mask=0;
+                for(int i=0;i<8;++i){
+                    const auto angle=i*std::numbers::pi/4.;
+                    const auto q=at+Vec{section.half.x*std::cos(angle),section.half.y*std::sin(angle),0.};
+                    if(volumes_[hull].strain[MaterialGrid::at(shell,q)]>=1.f)continue;
+                    bool open=false;
+                    for(const auto& cut:openings_[hull])if((q-cut.center).length()<cut.radius){open=true;break;}
+                    if(!open)mask|=1u<<i;
+                }
+                // No open half of this cross section for the case to exit.
+                if(mask){
+                    enclosed=true;
+                    const unsigned wrap=mask|(mask<<8);
+                    for(int j=0;j<8;++j)if(((wrap>>j)&15u)==0)enclosed=false;
+                }
+            }
+        }
+        if(enclosed){
+            section.contained=true;
+            section.mount=0.;
+            return;
+        }
+    }
+    section.contained=false;
     section.detached=true;
     section.mount=0;
     const double denom=std::max(.001,section.mass);
@@ -736,11 +810,12 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
 }
 
 void Structure::solve(double elapsed) {
-    // Units are kg, metres, seconds. Keep XPBD step size bounded across
-    // 30..360 Hz: h <= 1/480 s when in contact/awake, h <= 1/120 s unloaded.
+    // Use a common internal XPBD step for 30, 90 and 180 Hz packets.
+    // Taking 4 steps at 30 Hz but 2 at 90 Hz made the constraint
+    // compliance jump back and forth in steady flight.
     const bool awake=awake_s_>0.;
     const bool stressed=refine_ || std::max(std::abs(bending_load_[0]),std::abs(bending_load_[1]))>.64;
-    const int substeps=std::clamp(int(std::ceil((awake?480.:stressed?360.:120.)*elapsed-1.e-9)),1,24);
+    const int substeps=std::clamp(int(std::ceil((awake?480.:stressed?360.:180.)*elapsed-1.e-9)),1,24);
     const int iterations=awake?8:4;
     const double h=elapsed/substeps,inv_h2=1./(h*h);
     const double damping=std::exp(-h*(awake?8.5:16.));
@@ -899,7 +974,7 @@ void Structure::recover_shape() {
         auto& p=parts_[id];
         if(!p.active || p.detached)continue;
         if(joints_[id]){
-            p.mount=mounted[id]/joints_[id];
+            p.mount=p.contained?0.:mounted[id]/joints_[id];
             ligament_[id]=connected[id]/joints_[id];
         }
         if(weight[id])p.fatigue=damage[id]/weight[id];
@@ -1171,6 +1246,16 @@ void Structure::refresh() {
     route_equipment();
     // Actual locks are at the affected bearings in Hinge::drive. Do not
     // introduce a second artificial stick offset on the undamaged side.
+}
+
+void Structure::wet_section(int id,double submerged,double h){
+    auto& p=parts_.at(id);
+    if(p.detached || submerged<=0.)return;
+    const double wash=std::exp(-h*34.*saturate(submerged));
+    p.mist*=wash;
+    p.fire*=wash;
+    p.heat*=std::sqrt(wash);
+    if(p.fire<.001)p.fire=0.;
 }
 
 void Structure::suppress(int engine_id) {

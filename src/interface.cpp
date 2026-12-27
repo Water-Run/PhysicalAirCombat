@@ -64,6 +64,12 @@ Mission parse_mission(const json& j) {
         test.vertical=scalar(j.value("testVertical",0.),-4.,4.);
         test.relative_speed=scalar(j.value("testRelative",130.),5.,900.);
         test.direction=optional_index(j,"testDirection",0,3);
+        test.sea=j.value("testSea",false);
+        test.gear=j.value("testGear",false);
+        test.crossing=j.value("testPair",false);
+        test.cold=j.value("testCold",false);
+        if(test.crossing && (test.kind!=TestConditions::Kind::flight || test.sea))
+            throw std::invalid_argument("Invalid crossing trial");
     }
     m.seed=optional_index(j,"seed",20,10000000);
     m.aircraft=j.value("aircraft",m.aircraft);
@@ -158,6 +164,8 @@ json escape_results(const AircraftSlot& a) {
         state["impact"]=rounded(seat.touchdown);
         state["wet"]=seat.wet;
         state["chairTime"]=rounded(seat.chair_time);
+        state["boost"]=rounded(seat.burn);
+        state["canopyArea"]=fit_for(a.spec).canopy;
     }
     return state;
 }
@@ -188,6 +196,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         if(!p.active || (a.structure.section_health(i)>.9999 && p.opened_m2==0. && p.plastic_loss==0. && !p.bent && p.fire==0 && p.mist==0))continue;
         json section{{"id",i},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},{"plastic",rounded(p.plastic_loss,1.e6)},{"detached",p.detached},{"fire",rounded(p.fire)}};
         if(p.opened_m2>0.)section["openedM2"]=rounded(p.opened_m2,1.e6);
+        if(p.contained)section["contained"]=true;
         // The room protocol omits the full per-frame deformation texture.
         // Keep the bounded, undeformed skin openings for remote observers.
         if(remote && p.opened_m2>0. && i<Pylon0){
@@ -202,6 +211,18 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
             section["breach"]=vector(p.breached?p.breach:p.center);
             section["heat"]=rounded(p.heat);
             section["mist"]=rounded(p.mist);
+            // The fire source can be inside the tube. Outside observers
+            // see airborne products at an actual break or at the outlet.
+            if(p.fire>.001){
+                Vec vent=p.breached?p.breach:p.center;
+                if(!p.breached || p.opened_m2<.0001)vent.z=p.center.z+p.half.z;
+                for(int k=0;k<a.spec.engine_count;++k)if(i==engine_part(k)){
+                    const auto ref=a.spec.units[k].point;
+                    vent=p.internal_engine?ref:p.center+Vec{0.,0.,p.half.z};
+                    break;
+                }
+                section["vent"]=vector(a.structure.material_point(i,vent));
+            }
         }
         if(p.bent && !p.detached) {
             section["center"]=vector(p.center);section["half"]=vector(p.half);
@@ -247,6 +268,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"intake",{{rounded(s.intake[0].ramp),rounded(s.intake[0].depression),rounded(s.intake[0].delivery),s.intake[0].angle},
                     {rounded(s.intake[1].ramp),rounded(s.intake[1].depression),rounded(s.intake[1].delivery),s.intake[1].angle}}},
         {"gear",rounded(ctrl.gear)},{"wheel",{rounded(a.rotation[0]),rounded(a.rotation[1]),rounded(a.rotation[2])}},
+        {"noseSteer",rounded(f.wheels[0].steer_rad,1.e6)},
         {"compression",a.strut_travel},{"legs",a.leg_travel},{"mechanism",std::move(kinematics)},{"wheelRate",a.wheel_rate},
         {"surfaces",{rounded(ctrl.steer),rounded(ctrl.roll),rounded(ctrl.pitch),rounded(ctrl.yaw),
               rounded(ctrl.flaps),rounded(ctrl.speed_brake)}},
@@ -268,12 +290,13 @@ json instruments(const AircraftSlot& a) {
     json seats=json::array();
     for(int i=0;i<a.crew_count;i++){
         const bool away=!i && a.escape.launched;
-        const bool lost=(!away && a.end==End::shattered) || (!i && a.escape.phase==EscapePhase::lost);
         const auto& seat=i?a.additional_crew[i-1]:away?a.escape.crew:crew;
+        const bool lost=seat.dead || (!away && a.end==End::shattered) || (!i && a.escape.phase==EscapePhase::lost);
         seats.push_back({{"seat",i},{"nz",rounded(seat.current)},{"high",rounded(seat.peak_positive)},
             {"low",rounded(seat.peak_negative)},{"reserve",rounded(seat.reserve)},{"tolerance",seat.tolerance},
             {"blackout",rounded(seat.blackout)},{"redout",rounded(seat.redout)},{"exposure",rounded(seat.exposure)},
-            {"ejected",away},{"lost",lost},
+            {"ejected",away},{"lost",lost},{"condition",lost?3:seat.condition()},
+            {"injury",rounded(seat.injury)},{"hypoxia",rounded(seat.hypoxia)},{"authority",lost?0.:rounded(seat.authority())},
             {"incapacitated",seat.incapacitated || lost}});
     }
     const auto& d=a.equipment.instruments();
@@ -653,7 +676,13 @@ struct Session {
             a.structure.update(a.flight,a.systems.state(),a.elastic.state());
             a.equipment.update(a.flight,a.systems.state(),a.structure,a.commands.gear_down);
         }
-        return {{"ok",true},{"tick",bench_tick},{"own",pose(a)},{"state",instruments(a)}};
+        json out={{"ok",true},{"tick",bench_tick},{"own",pose(a)},{"state",instruments(a)}};
+        if(a.escape.fitted && request.contains("config")){
+            const auto fit=fit_for(a.spec);
+            out["seat"]={{"label",fit.label},{"mass",fit.chair},{"boost",fit.burn_time},
+                         {"rail",fit.rail_speed},{"canopy",fit.canopy},{"lines",fit.lines}};
+        }
+        return out;
     }
 
     json process(const json& request) {

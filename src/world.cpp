@@ -30,7 +30,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         const auto& spec=airframe(model);
         Start s;
         s.aircraft=model;
-        const auto g=runway.point(ahead,right);
+        const auto g=mission.test.sea?Geo{24.,120.,0.}:runway.point(ahead,right);
         s.latitude_deg=g.lat; s.longitude_deg=g.lon;
         s.ground_m=ground.surface(g.lat,g.lon);
         s.heading_deg=wrap_deg(course);
@@ -53,7 +53,10 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         s.store_kg=weights[0]+weights[1];
         s.mounts_kg=a.suspended();
         if(mission.test.kind!=TestConditions::Kind::off){
-            s.altitude_m=s.ground_m+mission.test.height;
+            s.altitude_m=(slots.empty()?s.ground_m+mission.test.height:
+                          slots.front()->initial.altitude_m+mission.test.vertical);
+            s.gear_down=mission.test.gear;
+            s.hot=!mission.test.cold;
             s.tas_mps=mission.test.speed;
             s.climb_mps=-mission.test.sink;
             s.pitch_deg=mission.test.pitch;
@@ -87,6 +90,12 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
                  mission.test.kind!=TestConditions::Kind::off && !airframe(mission.aircraft).player?
                     Control::computer:(i?Control::remote:Control::pilot),opposing?1:0,ahead,right,height,
                  runway.heading_deg+(opposing?180:0),landing?115.:170.,landing);
+    }
+    // Paired trials differ only in their initial geometry. Both bodies
+    // use the normal integrator with the manoeuvre controller disabled.
+    if(mission.test.crossing){
+        add_slot(mission.aircraft,Control::computer,1,240.+mission.test.speed*2.,
+                 mission.test.offset,mission.test.height,runway.heading_deg+180.,mission.test.speed);
     }
     practice=runway.point(12700.,-460.);
     practice.alt=ground.surface(practice.lat,practice.lon)+2.;

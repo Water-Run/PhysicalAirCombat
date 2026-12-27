@@ -31,7 +31,9 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     commands.stores_kg=avionics.weight();
     auto carried=avionics.suspended();
     for(int i=0;i<max_stations;++i)if(carried[i]>0.)structure.station(i,carried[i]);
-    escape.fitted=model()=="MiG-29A"||model()=="F-20"||model()=="J-7G";
+    // All current player fighters have ejection seats. Derive support
+    // from the flight profile instead of maintaining a second model list.
+    escape.fitted=spec.player && spec.role==Role::fighter;
     crew_count=spec.role==Role::liner || model()=="F-14B" || model()=="F-4E" || model()=="JH-7A" || model()=="MiG-31B"?2:1;
     if(model()=="C-130H"||model()=="Tu-154")crew_count=3;
     ambient=mission.temperature;
@@ -56,7 +58,7 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
         condition_at_start=std::clamp(1.-duty*duty*(veteran?.31+.19*upkeep:.042+.125*upkeep),.22,1.);
     }
     structure.age(condition_at_start,spec.service_hours>0.?hours_at_start/spec.service_hours:0.,mission.seed+index);
-    leg_travel.fill(start.airborne?0.:1.);
+    leg_travel.fill(commands.gear_down?1.:0.);
     flight.leg_fraction=leg_travel;
     for(int i=0;i<3;i++)strut_travel[i]=flight.wheels[i].compression_m;
     input.touch.throttle=commands.stick.throttle;
@@ -147,7 +149,14 @@ double Mission::temperature_at(double seconds)const{
 
 void AircraftSlot::condition_crew(){
     const auto& f=flight;
-    for(int i=1;i<crew_count;i++){
+    const auto& cabin=structure.part(Nose);
+    const double submerged=water.contact?saturate(water.underwater*3.)*
+        saturate(water.fill[Nose]*2.+canopy+structure.missing(Nose)*1.8):0.;
+    for(int i=0;i<crew_count;++i){
+        if(i==0 && escape.launched)continue;
+        auto& person=i?additional_crew[i-1]:structure.pilot();
+        person.exposure_step(submerged,cabin.fire);
+        if(i==0)continue;
         const double lateral=(i%2==0?-.52:.52);
         const double longitudinal=spec.role==Role::liner?spec.eye.z+.32:spec.eye.z+1.116*i;
         const auto rot=f.angular_accel.cross({lateral,spec.eye.y,longitudinal});
@@ -264,6 +273,14 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     auto physical=commands;
     physical.assist=keyboard_help() || control==Control::computer || task.autopilot;
     const auto& pilot=structure.pilot();
+    const double response=pilot.authority();
+    if(!task.autopilot || pilot.incapacitated){
+        physical.stick.roll*=response;
+        physical.stick.pitch*=response;
+        physical.stick.yaw*=response;
+        for(auto& pressure:physical.pedal)pressure*=response;
+        physical.brake*=response;
+    }
     const double healthy=std::min({structure.section_health(Keel),structure.section_health(RootL),
         structure.section_health(RootR),structure.section_health(Tail)});
     const double structural=1.+(spec.limit_g-1.)*std::sqrt(healthy);
@@ -368,6 +385,18 @@ void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
             section==Nose || section==Tail?.865:section==RootL || section==RootR?.628:
             section==MotorL || section==MotorR?.613:.377;
         path*=transfer*std::sqrt(support.integrity());
+    }
+    // Unrestrained cabin and chassis shock still reach the crew with
+    // the optional acceleration tolerance turned off. Never apply an
+    // airframe impact to a seat which has already left the aircraft.
+    const auto& bay=structure.part(Nose);
+    const double extent=std::max(.7,bay.half.length());
+    const double distance=(point-spec.eye).length()/extent;
+    const double share=(part==Nose?1.:path)/(1.+distance*distance);
+    for(int i=0;i<crew_count;++i){
+        if(i==0 && escape.launched)continue;
+        auto& person=i?additional_crew[i-1]:structure.pilot();
+        person.trauma(joules*share/std::max(1.,flight.mass_kg));
     }
     if(joules*path>worst_patch){
         impact_site=point;impact_normal=normal.normalized();

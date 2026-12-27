@@ -196,8 +196,8 @@ struct Dynamics::Impl {
         ic->SetWindNEDFpsIC(setup.wind_north_mps / foot, setup.wind_east_mps / foot, 0);
         auto fcs = exec.GetFCS();
         fcs->SetDeCmd(-setup.elevator_bias);
-        fcs->SetGearPos(setup.airborne ? 0 : 1);
-        fcs->SetGearCmd(setup.airborne ? 0 : 1);
+        fcs->SetGearPos(setup.airborne && !setup.gear_down ? 0 : 1);
+        fcs->SetGearCmd(setup.airborne && !setup.gear_down ? 0 : 1);
         fcs->SetLBrake(setup.airborne ? 0 : 1);
         fcs->SetRBrake(setup.airborne ? 0 : 1);
         if (!exec.RunIC()) throw std::runtime_error("Invalid flight initial conditions");
@@ -344,7 +344,7 @@ struct Dynamics::Impl {
             // force, or have no value yet for an airborne initial condition.
             const bool loaded=wheel->GetWOW() && wheel->GetCompLen()>0.;
             s.wheels[i] = {loaded ? wheel->GetCompLen()*foot : 0., wheel->GetWheelRollVel()*foot,
-                           loaded ? std::abs(wheel->GetCompForce())*force : 0., loaded};
+                           loaded ? std::abs(wheel->GetCompForce())*force : 0., loaded, wheel->GetSteerAngleDeg()*radians};
             s.tanks_kg[i] = prop->GetTank(i)->GetContents()*pound;
             s.fuel_kg += s.tanks_kg[i];
         }

@@ -194,11 +194,15 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             const int side=(p.parent-RootL)%2;
             load=structure.wing_state(side).offset(plan,p.center);
         }
-        if(shell){
-            contact_loft(result,shell,structure,id,load);
-            continue;
-        }
         const auto& grid=structure.volume(id);
+        if(shell){
+            const auto start=result.size();
+            contact_loft(result,shell,structure,id,load);
+            // A surviving internal frame can remain after the last
+            // sampled strip of the outer skin has separated. Let that
+            // frame displace water and strike the ground in its own right.
+            if(start!=result.size() || !grid.lost)continue;
+        }
         if(grid.lost>0){
             // Greedy parallelepiped covering of the surviving voxels. The
             // narrow phase sees the actual gap, not a full parent AABB.

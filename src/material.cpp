@@ -178,6 +178,8 @@ double Structure::shear_skin(int id,Vec point,Vec impulse,double radius,double w
     const Vec eject=impulse.normalized()*std::sqrt(std::max(0.,2.*kg*relative));
     skin_loss_.push_back({id,point,half,kg,spent,eject});
     p.opened_m2+=area;
+    if(id==Keel || id==Tail)for(int k=0;k<spec_.engine_count;++k)
+        if(parts_[engine_part(k)].contained)topology_dirty_=true;
     removed_[id]+=kg;
     remass(id,p.mass-kg);
     return spent+std::max(0.,relative);
@@ -291,6 +293,7 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
     update_stock();
     if(!lost)return spent;
     grid.lost+=lost;
+    if(id==Keel || id==Tail || p.contained)topology_dirty_=true;
     if(crushed)for(auto i=first;i<skin_loss_.size();++i)
         if(skin_loss_[i].island<0)skin_loss_[i].work=spent/crushed;
     const double mass=grid.lost==count?p.mass:std::min(p.mass,kg*lost);

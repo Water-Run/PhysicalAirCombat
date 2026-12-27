@@ -341,9 +341,27 @@ void rudder_cycles(){
     check(cycle.first || cycle.second>steady.second,"no reversal fatigue");
     check(extreme.first,"exceptional side load did not separate tail");
 }
+void pilot_injury(){
+    Physiology p;
+    p.tolerance=0.;
+    for(int i=0;i<360;++i)p.update(21.);
+    check(p.condition()==0 && p.peak_positive==21. && p.authority()==1.,"disabled G response");
+    p.trauma(135.);
+    check(p.condition()==1 && p.authority()>.0 && p.authority()<.95,"injury failed to restrict control");
+    p.trauma(187.);
+    p.update(1.);
+    check(p.condition()==2 && p.authority()==0.,"impact unconsciousness");
+    p.trauma(121.);
+    p.exposure_step(0.,0.);p.update(1.);
+    check(p.condition()==3 && p.authority()==0.,"G option resurrected lost crew");
+    Physiology wet;
+    wet.tolerance=0.;
+    for(int i=0;i<35*physics_hz;++i){wet.exposure_step(1.,0.);wet.update(1.);}
+    check(wet.condition()==3,"submersion ignored when tolerance disabled");
+}
 void escape_tests(){
     Terrain ground("data/terrain/strait.acd");
-    for(const auto& model:{"MiG-29A","F-20"}){
+    for(const auto& model:{"MiG-29A","F-20","F-15C","J-7G","J-10A"}){
         Mission cfg;cfg.aircraft=model;cfg.weather=Weather::clear;cfg.assist=false;
         for(int mode:{0,1,2}){
             cfg.scenario=mode==2?Scenario::runway:Scenario::free;
@@ -394,6 +412,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{escape_tests();tanks();wet_walls();local_clock();low_fuel_and_pressure();joints();components();surface_work();volume_cut();torn_wing();rudder_cycles();}
+    try{pilot_injury();escape_tests();tanks();wet_walls();local_clock();low_fuel_and_pressure();joints();components();surface_work();volume_cut();torn_wing();rudder_cycles();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

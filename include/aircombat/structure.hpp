@@ -52,7 +52,7 @@ struct PartState {
     double mist=0.,heat=0.,local_work=0.;
     double residual_strain=0.,opened_m2=0.;
     double plastic_loss=0.; // Mass-weighted part of the surviving stock already yielded
-    bool breached=false;
+    bool breached=false,contained=false,internal_engine=false;
     // Fitted sectional displacements of the forward and aft lattice rings.
     std::array<Vec,8> delta{};
     bool active=false, detached=false, bent=false;
@@ -75,7 +75,15 @@ struct Separation {
 
 struct Physiology {
     double blackout=0, redout=0, reserve=1;
-    bool incapacitated=false;
+    bool incapacitated=false,dead=false;
+    // Persistent injury and breathing debt are independent of the
+    // optional transient visual/acceleration response.
+    double injury=0.,hypoxia=0.,shock=0.;
+    Vec slip{};
+    double authority()const;
+    int condition()const;
+    void trauma(double work_per_kg);
+    void exposure_step(double obstruction,double heat);
     double tolerance=1.,peak_positive=1.,peak_negative=1.,current=1.,exposure=0.;
     void update(double nz);
 };
@@ -200,6 +208,7 @@ public:
     const std::vector<InstalledUnit>& installed()const{return equipment_;}
     void reliability(unsigned seed,int mode);
     void retire();
+    void wet_section(int id,double submerged,double h);
     bool release_equipment(int id,double kg);
     const MaterialGrid& volume(int id)const{return volumes_.at(id);}
     double cycle_damage(int id)const;
@@ -231,6 +240,7 @@ public:
     Vec surface_point(int side,Vec point,double hinge,double angle) const;
     const DamageEffects& effects() const {return effects_;}
     const Physiology& pilot() const {return pilot_;}
+    Physiology& pilot(){return pilot_;}
     void pilot_limit(double value){pilot_.tolerance=value;}
     std::vector<Separation> take_detached();
     unsigned broken_links() const;

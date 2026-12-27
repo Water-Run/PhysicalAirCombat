@@ -91,6 +91,7 @@ struct Start {
     double temperature_c=15.,pressure_hpa=1013.25;
     double fuel = .75, store_kg = 0, starting_power = .485, elevator_bias = 0;
     bool airborne = true, hot = true;
+    bool gear_down = false;
     std::array<double,max_stations> mounts_kg{};
 };
 
@@ -140,6 +141,7 @@ struct EngineState {
 struct Wheel {
     double compression_m = 0, speed_mps = 0, load_n = 0;
     bool down = false;
+    double steer_rad = 0.;
 };
 
 struct FlightState {

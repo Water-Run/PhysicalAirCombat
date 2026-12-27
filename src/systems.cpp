@@ -79,7 +79,8 @@ Commands Systems::initial(const Start& start) {
     Commands c;
     c.battery = start.hot;
     std::fill_n(c.run.begin(),airframe(start.aircraft).engine_count,start.hot);
-    c.gear_down = c.parking = !start.airborne;
+    c.parking = !start.airborne;
+    c.gear_down = c.parking || start.gear_down;
     c.flaps = start.hot && !start.airborne ? .5 : 0;
     c.stick.throttle = start.airborne && start.hot ? start.starting_power * military_detent : 0;
     c.stores_kg.fill(start.store_kg/2);
@@ -379,7 +380,14 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     a.roll = approach(a.roll,norm(roll + in.aileron_trim*.192 + dmg.roll_jam), 4.25*actuation+.033);
     a.pitch = approach(a.pitch,norm(pitch + dmg.pitch_jam), 3.4*actuation+.028);
     a.yaw = approach(a.yaw,norm(yaw + in.rudder_trim*.25), 2.9*actuation+.03);
-    a.steer = approach(a.steer, rudder*unit(1.1-f.tas_mps/62.), 2.8*actuation);
+    // Steering follows rolling speed, not airspeed. A stationary aircraft
+    // in a headwind retains full travel. The centring cam aligns the fork
+    // when the nose strut is unloaded or begins retraction.
+    const auto& nose=f.wheels[0];
+    const double road_speed=std::hypot(f.north_mps,f.east_mps);
+    const bool grounded=nose.down && nose.load_n>0. && in.gear_down && a.gear>.99;
+    const double demand=grounded?rudder*unit(1.1-road_speed/62.):0.;
+    a.steer=approach(a.steer,demand,grounded?2.8*actuation:3.6);
     const double effectiveness=.2+.8*actuation;
     const double pressure_demand=in.runup && f.wow ? 1. : unit(in.brake);
     a.brake = approach(a.brake,in.parking?1.:pressure_demand*effectiveness,6.);

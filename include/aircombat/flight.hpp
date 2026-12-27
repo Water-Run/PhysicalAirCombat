@@ -28,6 +28,7 @@ struct TestConditions {
     double height=35.,speed=160.,sink=15.,bank=0.,pitch=0.;
     double offset=0.,vertical=0.,relative_speed=130.;
     int direction=0;
+    bool sea=false, gear=false, crossing=false, cold=false;
 };
 
 struct Mission {
@@ -157,7 +158,14 @@ struct Immersion {
     int first=-1;
 };
 
-// Only the two flyable seats have an escape fit in the current assets.
+// Approximate game profiles, shared between the stand and live dynamics.
+struct EscapeFit {
+    const char *label;
+    double chair,pack,hood,rail_speed,sustain,stabilizer,canopy,lines;
+    double burn_time,righting;
+};
+EscapeFit fit_for(const Airframe&);
+
 // Phase describes an observed transition. It is never a survival roll.
 enum class EscapePhase { seated, handle, clearing, riding, opening, canopy, landed, lost, jammed };
 struct EscapeBody {
@@ -169,7 +177,7 @@ struct Escape {
     EscapePhase phase=EscapePhase::seated;
     int presses=0,last_press=-500;
     double handle=0.,time=0.,chair_time=0.,line=0.,inflation=0.,stability=0.;
-    double load=0.,peak=0.,touchdown=0.,opening_load=0.,injury=0.;
+    double load=0.,peak=0.,touchdown=0.,opening_load=0.,injury=0.,burn=0.;
     bool fitted=false,hood_lost=false,launched=false,separated=false,wet=false;
     Vec initial_up{},axis{},right{},angles{};
     EscapeBody hood{},seat{},person{};

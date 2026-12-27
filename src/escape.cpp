@@ -3,17 +3,14 @@
 #include <cmath>
 
 namespace aircombat {
-namespace {
-// Fitted gameplay parameters. The seat trajectory and line filling are
-// integrated, not an altitude success table or an operational escape guide.
-struct Fit {
-    double chair,pack,hood,rail_speed,sustain,stabilizer,canopy,lines;
-};
-Fit fit_for(const Airframe& spec){
-    if(spec.id=="MiG-29A")return {106.,91.,34.,16.1,8.7,1.19,45.,5.9};
-    if(spec.id=="J-7G")return {87.,88.,28.,14.9,7.4,.91,39.,5.2};
-    return {83.,89.,26.,14.4,6.4,.89,41.,5.6};
-}
+// Public descriptions identify the families. All dynamic coefficients
+// below are simulation fits, not certified seat specifications.
+EscapeFit fit_for(const Airframe& spec){
+    if(spec.id=="MiG-29A")return {"K-36DM",106.,91.,34.,16.1,8.7,1.19,45.,5.9,.264,3.82};
+    if(spec.id=="F-15C")return {"ACES II",92.,89.,31.,15.2,7.9,1.03,43.,5.7,.235,3.64};
+    if(spec.id=="J-7G")return {"国产零零型 · 拟合",87.,88.,28.,14.9,7.4,.91,39.,5.2,.224,3.08};
+    if(spec.id=="F-20")return {"Stencel S-III-S · 参考",83.,89.,26.,14.4,6.4,.89,41.,5.6,.22,3.20};
+    return {"通用火箭座椅 · 拟合",87.,89.,28.,14.7,7.1,.94,41.,5.5,.23,3.15};
 }
 void World::trigger_escape(AircraftSlot& a){
     auto& e=a.escape;
@@ -117,7 +114,7 @@ void World::advance_escape(AircraftSlot& a){
         e.seat.point=at(spot);
         e.seat.velocity=velocity(spot)+frame.world(impulse);
         e.person=e.seat;
-        e.launched=true;e.phase=EscapePhase::riding;
+        e.launched=true;e.phase=EscapePhase::riding;e.burn=1.;
         a.input={};a.task.autopilot=false;
         a.avionics.power_down();
         record("eject",a,-1,Nose,fit.chair+fit.pack);
@@ -133,8 +130,12 @@ void World::advance_escape(AircraftSlot& a){
             const double alignment=saturate((.6+.009*speed)*density/1.225);
             Vec righting=Vec{0.,1.,0.}-e.axis*e.axis.y;
             if(e.axis.y<-.975)righting+=e.right*.18;
-            e.axis=(e.axis+righting*(fixed_dt*alignment*3.2)).normalized();
-            const double lift=fit.sustain*std::max(0.,1.-e.chair_time/.22)*2./.22;
+            e.axis=(e.axis+righting*(fixed_dt*alignment*fit.righting)).normalized();
+            // Integrate the triangular thrust curve exactly, including
+            // the fractional final interval at different physics rates.
+            const double prior=e.burn;
+            e.burn=saturate(1.-e.chair_time/fit.burn_time);
+            const double lift=fit.sustain*(prior*prior-e.burn*e.burn)/fixed_dt;
             e.stability=saturate(e.stability+fixed_dt*(1.71+speed*.006)*(.88+.12*e.axis.y));
             const double area=.486+fit.stabilizer*e.stability;
             e.load=move(e.seat,fit.chair+fit.pack,area,e.axis*lift,.58);

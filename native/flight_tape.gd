@@ -15,7 +15,8 @@ const LIMIT:=64*1024*1024
 const CONFIG:=["aircraft","runway","scenario","weather","loadout","stations","fuel","assist","assistLevel",
     "hour","seed","weatherSeed","cover","rain","humidity","players","opponent","wingman","opposingWingman","temperature","wind_north","wind_east","pressure","pressure_msl",
     "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
-    "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection"]
+    "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection",
+    "testSea","testGear","testCold","testPair"]
 var file:FileAccess
 var reader:FileAccess
 var log_file:FileAccess

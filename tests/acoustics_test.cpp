@@ -134,7 +134,7 @@ void startup(bool output) {
 }
 
 void panel_and_pass(){
-    auto render=[](bool inside,bool feedback,int mode){
+    auto render=[](bool inside,bool feedback,int mode,const char* event="gear"){
         Scene scene("data");
         Capture capture(false);
         const Geo here{25.,119.,1350.};
@@ -143,7 +143,7 @@ void panel_and_pass(){
         for(int i=0;i<80;++i){
             Json data={{"tick",i*2},{"own",body},{"state",Json::object()}};
             if(!mode && i==3){
-                data["events"]=Json::array({{{"actor",0},{"key","gear"},{"position",body["position"]},{"tick",6}}});
+                data["events"]=Json::array({{{"actor",0},{"key",event},{"position",body["position"]},{"tick",6}}});
             }else if(mode && i<52){
                 const auto point=Vec{9.,15.,(i-32)*10.}.added_to(here);
                 data["objects"]=Json::array({{{"id",1},{"type",mode},{"position",{point.lat,point.lon,point.alt}}}});
@@ -155,6 +155,9 @@ void panel_and_pass(){
         if(mode)require(scene.metrics().flybys==1 && capture.energy>.005,"missing or duplicated passing sound");
         return capture.energy;
     };
+    const double jet=render(true,false,0,"eject"), jet_out=render(false,false,0,"eject");
+    std::cout<<"Seat jet energy in/out "<<jet<<"/"<<jet_out<<'\n';
+    require(jet>.05 && jet_out>.01,"seat launch inaudible from inside or outside");
     const double cabin=render(true,false,0),outside=render(false,false,0),monitor=render(false,true,0);
     std::cout<<"console energy "<<cabin<<" "<<outside<<" "<<monitor<<"\n";
     require(outside<cabin*.001 && cabin>.01 && monitor>cabin*.6,"panel feedback path");

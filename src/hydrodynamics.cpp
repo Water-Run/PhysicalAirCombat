@@ -2,15 +2,21 @@
 #include <aircombat/flight.hpp>
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace aircombat {
 namespace {
 constexpr double rho=1024.;
-struct Wetted {
-    double volume=0.,wet=0.,area=0.,weight=0.,work=0.,head=0.;
-    Vec impulse{},where{},contact{};
-    double strongest=0.;
+// Preserve the pressure footprint along the length and across the
+// width of each carrier. Each sample contributes to exactly one patch.
+struct WaterPatch {
+    Vec impulse{},where{};
+    double weight=0.,area=0.,work=0.,dominant=0.;
     int interval=-1,panel=-1;
+};
+struct Wetted {
+    double volume=0.,wet=0.,head=0.;
+    std::array<WaterPatch,6> patches{};
 };
 // Representative skin gauge / unsupported bay width. A uniformly loaded
 // simply supported strip first yields at p = 4/3 * sigma_y * (t/b)^2.
@@ -52,6 +58,7 @@ DamageEffects AircraftSlot::failures()const {
 void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vector<SkinCell>& cells,
                                   double h,bool live) {
     std::array<Wetted,part_count> sum{};
+    const Vec initial_cabin=body.point_velocity(spec.eye);
     water.contact=false;
     water.displaced=water.flooded=water.impact=0.;
     water.surface=floor.elevation;
@@ -100,7 +107,7 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             const double fraction=saturate(depth/projected);
             const double displaced=.25*volume*fraction;
             const double wetted=area*std::sqrt(fraction);
-            part.wet+=displaced;part.area+=wetted;
+            part.wet+=displaced;
             part.head=std::max(part.head,depth);
             const double sealed=displaced*held;
             water.displaced+=sealed;
@@ -122,61 +129,115 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             const double nose=std::abs(body.basis.back.dot(dir));
             const double lateral=std::abs(body.basis.right.dot(dir));
             const double frontal=std::min(1.,projected/std::max(.2,chord.length()));
-            const double factor=(gear?.61:engine?.104:panel?.035:.053)*frontal*nose+
+            // Fluid entering across the leading section presents a
+            // larger stagnation area in steep entry than in a skim.
+            const double incidence=saturate(entering/std::max(.01,speed));
+            const double normal_share=incidence*incidence;
+            const double axial=gear?.61:engine?.104:panel?.035:.053;
+            const double factor=std::lerp(axial,.82,normal_share)*frontal*nose+
                                  .198*lateral+.0067;
             const double resistance=.5*rho*wetted*factor*speed*speed*std::sqrt(fraction);
             const Vec drag=-dir*std::min(resistance*h,.43*speed/body.inverse_mass(arm,dir));
-            const Vec impulse=thrust+drag+lift;
+            // Bound the *combined* impulse by the effective mass at this
+            // lever arm. Independent normal and drag caps can otherwise
+            // reverse the same velocity twice and create kinetic energy.
+            Vec reaction=thrust+drag;
+            const double magnitude=reaction.length();
+            const Vec direction=reaction.normalized();
+            if(magnitude>1.e-9){
+                const double limit=std::max(0.,-initial_v.dot(direction))/body.inverse_mass(arm,direction);
+                reaction*=std::min(1.,limit/magnitude);
+            }
+            const Vec impulse=reaction+lift;
             body.apply(arm,impulse);
             const auto local=body.basis.body(impulse);
             if(live)dynamics.impulse(arm,local);
-            const double work=std::max(0.,-.5*(thrust+drag).dot(initial_v+body.point_velocity(arm)));
+            const double work=std::max(0.,-.5*reaction.dot(initial_v+body.point_velocity(arm)));
             // Friction heats water. Only the normal impact and the
             // intercepted frontal flow are available to deform the shell.
             const double pressure=thrust.length()/std::max(1.e-8,wetted*h);
             const double ram=.5*rho*speed*speed*std::sqrt(fraction);
             const double exposure=std::clamp((factor-.0067)/factor,0.,1.);
-            const double head=ram*exposure*(solid?.83:panel?.104:.206);
+            const double rake=std::max(incidence,saturate(dynamic/std::max(.01,speed)));
+            const double head=ram*exposure*std::lerp(solid?.58:panel?.104:.206,.93,rake);
             const double load=pressure+head;
             water.peak_pa=std::max(water.peak_pa,load);
             const double plastic=saturate(1.-capacity/std::max(load,1.));
             const double normal_work=std::max(0.,-.5*thrust.dot(initial_v+body.point_velocity(arm)));
-            const double intercepted=std::lerp(std::min(work,normal_work),work,exposure);
-            // The shell only absorbs part of the incident flow work. Water
-            // entrainment, spray and separation retain the remainder.
-            const double transferred=intercepted*plastic*plastic*(solid?.22:.32);
-            if(transferred>part.strongest){
-                part.interval=cell.interval;part.panel=cell.panel;
-                part.strongest=transferred;part.contact=arm;
+            // The wetted face that carries stagnation pressure is also
+            // loaded in a shallow entry. Through-flow over the elastic
+            // face transfers very little work until the skin folds.
+            const double folded=saturate(1.-3.8*capacity/std::max(load,1.));
+            const double intercepted=std::lerp(std::min(work,normal_work),work,
+                                                exposure*std::lerp(rake,1.,folded));
+            // Longitudinal flow primarily leaves as spray and wake.
+            // Broadside impact couples a much larger share to the shell.
+            const double transferred=intercepted*plastic*plastic*std::lerp(solid?.23:.36,.66,rake);
+            const auto d=arm-piece.center;
+            const double along=(panel?std::abs(arm.x)-std::abs(piece.center.x):d.z)/
+                std::max(.01,panel?piece.half.x:piece.half.z);
+            const int bin=std::clamp(int(1.5*(along+1.)),0,2)*2+int((panel?d.z:d.x)>0.);
+            auto& patch=part.patches[bin];
+            if(transferred>patch.dominant){
+                patch.interval=cell.interval;patch.panel=cell.panel;patch.dominant=transferred;
             }
-            part.work+=transferred;
-            part.impulse+=local;
+            patch.work+=transferred;
+            patch.impulse+=local;
             const auto weight=impulse.length();
-            part.where+=arm*weight;part.weight+=weight;
+            patch.where+=arm*weight;patch.weight+=weight;
+            patch.area+=wetted;
         }
     }
     if(!water.contact)return;
     water.wet_time+=h;
+    const Vec change=body.point_velocity(spec.eye)-initial_cabin;
+    const double nz=change.dot(body.basis.up)/(gravity*h);
+    for(int i=0;i<crew_count;++i){
+        if(!i && escape.launched)continue;
+        auto& crew=i?additional_crew[i-1]:structure.pilot();
+        crew.peak_positive=std::max(crew.peak_positive,nz);
+        crew.peak_negative=std::min(crew.peak_negative,nz);
+        // Harness-relative velocity relaxes as the occupant catches up.
+        // Only the increase of relative kinetic energy loads the restraint.
+        const double before=crew.slip.squared();
+        crew.slip+=change;
+        crew.trauma(.5*std::max(0.,crew.slip.squared()-before));
+    }
     for(int id=0;id<part_count;++id){
         const auto& p=sum[id];
         if(p.volume<1.e-7)continue;
         const auto& section=structure.part(id);
         if(p.wet>0.){
+            structure.wet_section(id,p.wet/p.volume,h);
             const double damage=1.-section.integrity();
             const double gaps=(motor(id)?.092:id==Nose?.00045+canopy*.09:.00026)+.106*damage*damage;
-            const double ingress=.62*gaps*std::sqrt(2.*gravity*p.head)*saturate(p.wet/p.volume*3.);
-            water.fill[id]=saturate(water.fill[id]+ingress*h/p.volume);
+            // Integrate the submerged part of each aperture. A hole in
+            // the upper surface cannot take in water through the keel.
+            // As the compartment fills, its internal head opposes inflow.
+            const double span=std::max(.01,p.head*p.volume/p.wet);
+            const double inside=water.fill[id]*std::min(span,2.*section.half.length());
+            const double net=std::max(0.,p.head-inside);
+            double flux=gaps*std::sqrt(net)*saturate(p.wet/p.volume*3.);
+            if(id<Pylon0)for(const auto& cut:structure.openings(id)){
+                if(cut.radius<1.e-6)continue;
+                const auto opening=structure.material_point(id,cut.center);
+                const double head=level-body.basis.world(opening).dot(up);
+                const double wet=saturate(.5+.5*head/cut.radius);
+                const double pressure=std::min(net,std::max(0.,head+.5*cut.radius*(1.-wet)));
+                flux+=std::numbers::pi*cut.radius*cut.radius*wet*std::sqrt(pressure);
+            }
+            water.fill[id]=saturate(water.fill[id]+.62*std::sqrt(2.*gravity)*flux*h/p.volume);
         }
         water.flooded+=p.volume*water.fill[id];
-        if(p.weight<.001)continue;
-        const Vec at=p.work>.01?p.contact:p.where/p.weight;
-        water.crush_work+=p.work;
-        water.impact+=p.work;
-        // Spread sustained displacement pressure over the section, keeping
-        // the initial slam local. The rigid-body reaction was applied above.
-        if(p.work>1.)absorb(id,at,p.impulse,p.work);
-        const double broad=std::clamp(std::sqrt(p.area)*.31,.16,.74);
-        structure.crush(id,at,p.impulse,broad,p.work,p.interval,p.panel);
+        for(const auto& patch:p.patches){
+            if(patch.weight<.001)continue;
+            const Vec at=patch.where/patch.weight;
+            water.crush_work+=patch.work;
+            water.impact+=patch.work;
+            if(patch.work>1.)absorb(id,at,patch.impulse,patch.work);
+            const double radius=std::clamp(std::sqrt(patch.area/std::numbers::pi),.06,.74);
+            structure.crush(id,at,patch.impulse,radius,patch.work,patch.interval,patch.panel);
+        }
     }
     const bool single=spec.id=="F-20";
     for(int k=0;k<(single?2:spec.engine_count);++k){

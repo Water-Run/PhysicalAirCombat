@@ -54,13 +54,13 @@ constexpr double tau=2.*std::numbers::pi;
 constexpr double retention=19.5;
 enum Sample {
     Cold,Dry,Hot,Turbine,Starter,Radial,Fan,Wind,Buffet,Ram,Rolling,Actuator,Rattle,Air,
-    Switch,Relay,Lock,Tyre,Metal,Crush,Ignite,Blast,Shock,Burst,
+    Switch,Relay,Lock,Tyre,Metal,Crush,Ignite,Blast,Shock,Burst,EscapeJet,
     Tone,Rotor,Pulse,Count
 };
 constexpr const char* names[]={
     "cold","dry","hot","turbine","starter","radial","fan","wind","buffet","ram",
     "rolling","actuator","rattle","air","switch","relay","lock","tyre","metal",
-    "crush","ignite","blast","shock","burst"
+    "crush","ignite","blast","shock","burst","escape-jet"
 };
 static_assert(std::size(names)==Tone);
 struct Clip {
@@ -617,6 +617,11 @@ struct Scene::Impl {
                 pending.push_back({Shock,pos+Vec{0.,900.,0.},t,.58*intensity,.38});
             }
         }
+        else if(key=="escape_handle")console_sound(Switch,.61,.74,0.);
+        else if(key=="canopy_release")effect(Lock,1.07,.82);
+        else if(key=="eject")effect(EscapeJet,2.05,1.);
+        else if(key=="seat_release")effect(Relay,.61,.75);
+        else if(key=="parachute")effect(Air,.54,.56);
         else if(key=="touchdown")effect(Tyre,.34+.714*ease(.11,6.5,val),1.13-std::min(.34,val*.047));
         else if(key=="impact" || key=="collision") {
             effect(Crush,.88,.94);

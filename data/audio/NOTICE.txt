@@ -5,3 +5,6 @@ with Sound and edited for the project. They are not manufacturer recordings.
 Stereo phase, dynamic range, source position, rotation and air propagation
 are calculated in src/acoustics.cpp. No music and no commercial game audio
 are incorporated. See docs/sound.md and tools/soundbank.py for details.
+
+escape-jet.wav is an original Sound effect for the seat launch, rendered as
+48 kHz mono PCM. Its transient and exhaust tail play at the simulated seat.

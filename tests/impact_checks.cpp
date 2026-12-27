@@ -347,6 +347,29 @@ void midair(Terrain& atlas){
     check(intact.collapse_work()<before && intact.collapse_work()>0.,"residual load paths did not affect failure work");
 }
 void water(Terrain& atlas){
+    // Same F-15C, sea and mass. Change entry vector, with the sustained
+    // G effect off. Check work, crew and submerged contact independently.
+    for(const int rate:{120,360})for(const bool steep:{false,true}){
+        Mission m;m.aircraft="F-15C";m.loadout=3;m.weather=Weather::clear;
+        m.physics_hz=rate;m.pilot_tolerance=0.;m.test.kind=TestConditions::Kind::flight;
+        m.test.sea=true;m.test.height=steep?11.46:4.;m.test.speed=steep?115.7:67.;
+        m.test.sink=steep?111.8:1.2;m.test.pitch=steep?-73.:5.;
+        World w("data/fdm",atlas,m);
+        auto& a=w.at(0);
+        check(a.structure.pilot().tolerance==0.,"G option changed in water trial");
+        const double initial=.5*a.flight.mass_kg*std::pow(a.flight.tas_mps,2);
+        for(int k=0;k<3*rate && a.end!=End::shattered;++k)w.step();
+        const auto& crew=a.structure.pilot();
+        std::cout<<"F-15C "<<rate<<" Hz entry "<<steep<<" work "<<a.water.crush_work
+            <<" J, initial "<<initial<<" J, remaining "<<a.structure.integrity()
+            <<" crew "<<crew.condition()<<" peak "<<crew.peak_positive<<" alt "<<a.flight.altitude_m<<'\n';
+        check(a.water.wet_time>0. && a.water.crush_work<initial*1.02,"water work overflow");
+        if(steep){
+            check(crew.dead && crew.peak_positive>12.,"restraint shock missing");
+            check(a.structure.integrity()<.45 && !a.alive(),"dive left the cabin in flight");
+            check(a.end==End::shattered || a.water_contact,"wreck fell through water");
+        }else check(!crew.dead && a.structure.integrity()>.86,"controlled entry destroyed cabin");
+    }
     for(const auto* type:{"F-20","MiG-29A"})for(int profile:{0,1,2,3}){
         Mission m;m.aircraft=type;m.loadout=3;m.weather=Weather::clear;
         World w("data/fdm",atlas,m);
