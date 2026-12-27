@@ -1,0 +1,86 @@
+{
+  "id": "B737-800",
+  "legs": [
+    {
+      "wheel": {
+        "radius": 0.343,
+        "width": 0.2,
+        "count": 2,
+        "spacing": 0.44,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        0,
+        -1.32,
+        -13.508
+      ],
+      "axle": [
+        0.0,
+        -2.707,
+        -13.728
+      ],
+      "retract": {
+        "pitch_deg": 94.5,
+        "roll_deg": 0.0,
+        "roll_sine_deg": 0,
+        "swivel_deg": 0,
+        "shorten_m": 0
+      }
+    },
+    {
+      "wheel": {
+        "radius": 0.56,
+        "width": 0.41,
+        "count": 2,
+        "spacing": 0.84,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        -2.6,
+        -1.0,
+        1.872
+      ],
+      "axle": [
+        -2.85,
+        -2.49,
+        1.872
+      ],
+      "retract": {
+        "pitch_deg": 0,
+        "roll_deg": 94.7,
+        "roll_sine_deg": 0,
+        "swivel_deg": 0,
+        "shorten_m": 0
+      }
+    },
+    {
+      "wheel": {
+        "radius": 0.56,
+        "width": 0.41,
+        "count": 2,
+        "spacing": 0.84,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        2.6,
+        -1.0,
+        1.872
+      ],
+      "axle": [
+        2.85,
+        -2.49,
+        1.872
+      ],
+      "retract": {
+        "pitch_deg": 0,
+        "roll_deg": -94.7,
+        "roll_sine_deg": 0,
+        "swivel_deg": 0,
+        "shorten_m": 0
+      }
+    }
+  ]
+}

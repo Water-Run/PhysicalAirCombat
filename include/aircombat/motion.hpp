@@ -64,6 +64,14 @@ struct SkinCell {
     int interval=-1,panel=-1;
     void fit(int id);
 };
+struct FlightSurface {
+    int part=-1;
+    double fraction=2.;
+    Vec local{},surface{},normal{};
+    int interval=-1,panel=-1;
+};
+// First contact along a swept path in body space, with optional clearance.
+FlightSurface sweep_skin(const std::vector<SkinCell>&,Vec start,Vec end,double clearance=0.);
 std::vector<SkinCell> collision_skin(const Structure&,const FlightState&,double gear);
 std::optional<Crossing> intersect(const Motion&,const SkinCell&,const Motion&,const SkinCell&,double dt);
 std::vector<Crossing> manifold(const Motion&,const std::vector<SkinCell>&,

@@ -29,6 +29,8 @@ Vec mouth(const Airframe& spec,const Structure& hull,int i) {
     if(spec.id=="F-5A")return {i?.69:-.69,-.067,-2.218};
     if(spec.id=="F-5E")return {i?.75:-.75,-.052,-2.73};
     if(spec.id=="F-20")return {i?.827:-.827,-.182,-2.35};
+    if(spec.id=="J-7G")return {0.,.015,-6.65};
+    if(spec.id=="B737-800")return {i?5.02:-5.02,-1.16,-4.52};
     const auto& section=hull.part(engine_part(i));
     return section.center-Vec{0.,0.,section.half.z};
 }

@@ -65,6 +65,10 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
         state_.bus_volts = 28;
         state_.powered = state_.generator = true;
         state_.hydraulic = {1,1};
+    } else if (start.hot) {
+        // Hot airborne spawn with empty fuel still starts on live battery bus.
+        state_.bus_volts = 24.8;
+        state_.powered = true;
     }
 }
 
@@ -243,20 +247,39 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
                              - 3.086e-6*f.altitude_m;
         const double curvature = (f.north_mps*f.north_mps + f.east_mps*f.east_mps)/6371000.;
         const double normal = local_g - curvature - .0001458423*f.east_mps*std::cos(lat);
-        const double target_g = normal/9.80665*std::cos(f.pitch_deg*rad)
-                              + y*(y>0 ? spec_.limit_g-1. : 3.5);
+        const double g_base = normal/9.80665*std::cos(f.pitch_deg*rad);
+        const double g_span_pos = std::max(1., spec_.limit_g - 1.);
+        const double g_hi = in.limit_g ? std::max(g_base, in.max_g) : spec_.limit_g;
+        const double g_lo = in.limit_g ? std::min(g_base, in.min_g) : -3.0;
+        const double target_g = y >= 0.
+            ? g_base + y * std::max(0., g_hi - g_base)
+            : g_base + y * std::max(0., g_base - g_lo);
+        const double y_eff = in.limit_g
+            ? (y >= 0. ? (target_g - g_base) / g_span_pos : (target_g - g_base) / 3.5)
+            : y;
         const double error = std::clamp(target_g-f.nz, -5., 6.);
-        // At full pressure the augmentation has finite authority. Persistent
-        // asymmetry, a jam or a departed wing cannot be hidden by this loop.
-        if (actuation>.4 && margin>2) {
+        // Dynamic-pressure-scaled rate damping keeps the inner loop well damped
+        // across low-speed approach and high-qbar dash without exciting servo lag.
+        const double damp_q = std::clamp(std::sqrt(16500./std::max(12000.,f.qbar_pa)), .35, 1.0);
+        // Smooth C1 AoA limiter (no hard piecewise corner driving short-period ringing).
+        const double aoa_t = unit((3.0 - margin) / 6.5);
+        const double aoa_push = aoa_t * aoa_t * (3. - 2. * aoa_t) * .48 * arm;
+        const double raw_pitch = (y_eff*.53 + .068*error)*arm + pitch_integral_
+                               - f.q_rad_s*(.54*damp_q) - aoa_push;
+        // Conditional anti-windup: freeze the integrator when saturated or rate-limited
+        // in the same direction as the tracking error, or when approaching the AoA stop.
+        const bool windup = (raw_pitch > .96 && error > 0.) || (raw_pitch < -.96 && error < 0.)
+                         || (std::abs(a.pitch - raw_pitch) > .20 && (raw_pitch - a.pitch) * error > 0.)
+                         || (in.limit_g && y >= 0. && error > 0. && f.nz > in.max_g - .05);
+        if (actuation>.4 && margin>2. && !windup) {
             pitch_integral_ = std::clamp(pitch_integral_ + error*.15*fixed_dt, -.175,.205);
         }
-        pitch = (y*.53 + .066*error)*arm + pitch_integral_
-              - f.q_rad_s*.49 - unit((1.4-margin)/5.5)*.58;
+        pitch = (y_eff*.53 + .068*error)*arm + pitch_integral_
+              - f.q_rad_s*(.54*damp_q) - aoa_push;
         // Schedule rudder authority with dynamic pressure. The pedals keep
         // their full low-speed travel, including steering on the runway.
         const double authority=.186+.814/(1.+std::max(0.,f.qbar_pa)/4580.);
-        yaw = rudder*arm*authority - .56*(f.r_rad_s - 9.81*std::sin(f.roll_deg*rad)/f.tas_mps)
+        yaw = rudder*arm*authority - (.56*damp_q)*(f.r_rad_s - 9.81*std::sin(f.roll_deg*rad)/f.tas_mps)
              + .026*f.beta_deg;
         // Feed forward the dihedral, rudder and yaw-rate terms of the
         // generated rolling moment. The controller moves the ailerons,
@@ -270,7 +293,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         if(commanded>.1 && actuation>.52 && dmg.aero.roll>.76) {
             roll_hold_=std::clamp(roll_hold_-f.p_rad_s*.57*fixed_dt,-.053,.053);
         } else roll_hold_=approach(roll_hold_,0.,.088);
-        roll = x*arm - .115*f.p_rad_s+rudder_compensation_+roll_hold_;
+        roll = x*arm - (.115*damp_q)*f.p_rad_s+rudder_compensation_+roll_hold_;
     } else {
         // Keep the trim that was established at handover. Switching to
         // stick/gyro must not introduce a spurious nose-down transient.

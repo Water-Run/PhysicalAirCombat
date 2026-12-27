@@ -12,7 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = {
     "/": ("index.html", "text/html"),
-    "/mark.svg": ("../native/physical-air-combat.svg", "image/svg+xml"),
+    "/mark.svg": ("../native/aircombat.svg", "image/svg+xml"),
     "/panel.css": ("panel.css", "text/css"),
     **{f"/{name}.mjs": (f"{name}.mjs", "text/javascript")
        for name in ("panel", "motion", "sky", "hud")},

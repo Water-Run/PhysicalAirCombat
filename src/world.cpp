@@ -17,6 +17,10 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         mission.players<1 || mission.players>8 || mission.hour<0 || mission.hour>=24 ||
         mission.fuel<0 || mission.fuel>1 || unsigned(mission.weather)>3 || unsigned(mission.scenario)>8)
         throw std::invalid_argument("Invalid scenario");
+    hz=std::clamp(mission.physics_hz,min_physics_hz,max_physics_hz);
+    step_dt=1.0/double(hz);
+    mission.physics_hz=hz;
+    set_physics_hz(hz);
     const auto& runway=runways()[mission.runway];
     const auto scenario=mission.scenario;
     const bool from_ground=scenario==Scenario::cold || scenario==Scenario::runway;
@@ -210,7 +214,12 @@ void World::separate(AircraftSlot& a) {
         wreckage.push_back(std::move(cloud));
         a.dynamics.shed(loss.mass,loss.center,loss.half);
         f.mass_kg=std::max(1.,f.mass_kg-loss.mass);
-        record("shedding",a,-1,loss.part,loss.mass,Weapon::none,fragment.pos);
+        const bool dup_chip=loss.mass<5. && !history.empty() &&
+            std::any_of(history.rbegin(),history.rend(),[&](const auto& e){
+                return tick-e.tick<=std::max(1,int(std::round(.08*hz))) &&
+                       e.name=="shedding" && e.actor==a.id && e.part==loss.part;
+            });
+        if(!dup_chip)record("shedding",a,-1,loss.part,loss.mass,Weapon::none,fragment.pos);
     }
     for(const auto& event:a.structure.take_detached()){
         auto& f=a.flight;
@@ -224,11 +233,56 @@ void World::separate(AircraftSlot& a) {
                      motion.point_velocity(event.offset)+kick,motion.attitude(),event.spin+motion.omega};
         piece.half=part.half;piece.mass=mass;piece.serial=++serial;piece.source_center=part.center;
         piece.fuel=fuel;
+        piece.material=a.structure.volume(event.part);
         piece.work_capacity=section_material(a.spec,event.part).specific_work()*event.mass*
             std::max(.024,.183*(1.-part.fatigue)*(1.-.74*part.fire));
         debris.push_back(piece);
         a.dynamics.shed(event.mass-part.payload,part.center,part.half,tank);
-        if(tank>=0){f.tanks_kg[tank]=0;f.fuel_kg=std::max(0.,f.fuel_kg-fuel);}
+        if(tank>=0){
+            f.tanks_kg[tank]=0;
+            f.fuel_kg=std::max(0.,f.fuel_kg-fuel);
+            a.systems.clamp_tank(tank,0.);
+            if(fuel>1.){
+                a.tank_torn[tank]=true;
+                const int motor_idx=a.spec.engine_count>1?tank:0;
+                const int motor_part=engine_part(motor_idx);
+                const auto& eng=f.engines[motor_idx];
+                const double egt_heat=eng.running?saturate((eng.egt_c-110.)/420.):0.;
+                const double shear_heat=saturate(f.tas_mps/180.)*.48;
+                const double spark_heat=std::max({part.heat,part.fire,egt_heat,shear_heat});
+                const double mist_add=saturate(fuel/350.);
+                const Vec seam=a.structure.part(event.part).center;
+                if(!a.structure.part(Keel).detached)
+                    a.structure.breach_fuel(Keel,seam,mist_add,spark_heat);
+                if(!a.structure.part(motor_part).detached)
+                    a.structure.breach_fuel(motor_part,seam,mist_add*.85,spark_heat);
+                // Emit a physical fuel-vapor ignition flash only when thermal
+                // energy actually crosses the kerosene ignition threshold.
+                if(spark_heat>.30 && !a.water_contact){
+                    FragmentSet spill;
+                    spill.origin=frame.world(seam).added_to(a.geo());
+                    spill.owner=a.id;spill.serial=++serial;
+                    spill.work=std::max(180000.,fuel*1500.*spark_heat);
+                    spill.fuel=std::min(fuel,180.);spill.wet=false;
+                    wreckage.push_back(std::move(spill));
+                }
+                record("spill",a,-1,event.part,fuel,Weapon::none,frame.world(seam).added_to(a.geo()));
+            }
+        }
+        // Shearing an outer wing panel off a wet inner wing box tears the rib
+        // seal and sprays fuel mist across the surviving root stub.
+        if(event.part==WingL || event.part==WingR){
+            const int side=event.part-WingL;
+            const int root_id=RootL+side;
+            const double root_fuel=f.tanks_kg[side];
+            if(root_fuel>5. && !a.structure.part(root_id).detached){
+                const int motor_idx=a.spec.engine_count>1?side:0;
+                const double egt_heat=f.engines[motor_idx].running?saturate((f.engines[motor_idx].egt_c-140.)/440.):0.;
+                const double spark_heat=std::max({a.structure.part(root_id).heat,egt_heat,saturate(f.tas_mps/210.)*.40});
+                a.structure.breach_fuel(root_id,event.offset,saturate(root_fuel/600.),spark_heat);
+                a.tank_torn[side]=true;
+            }
+        }
         f.mass_kg=std::max(1.,f.mass_kg-mass);
         // The relative velocity of a separated shard entails the equal and
         // opposite impulse on what remains of the connected airframe.
@@ -257,6 +311,9 @@ void World::separate(AircraftSlot& a) {
     if((a.structure.lost() || a.structure.part(Nose).detached) && a.alive()){
         a.enter_wreck(End::wreck);
         record("structural_loss",a);
+        if(a.structure.lost() && a.crush_joules>a.structure.collapse_work()*.65){
+            scatter(a);
+        }
     }
 }
 
@@ -278,7 +335,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         a.water_contact=a.water.contact;
         if(!a.water_contact)return;
         a.wheels=false;
-        if(!previously_in_water && tick-a.last_scrape>20){
+        if(!previously_in_water && tick-a.last_scrape>std::max(1,int(std::round(.17*hz)))){
             a.previous_sink=std::max(0.,-old.climb_mps);
             record("water",a,-1,a.water.first,a.previous_sink);
             a.last_scrape=tick;
@@ -296,7 +353,10 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
     const double sink=std::max(0.,-old.climb_mps);
     if(f.wow && !a.wheels && !surface.water) {
         a.wheels=true; a.previous_sink=sink;
-        record("touchdown",a,-1,-1,sink);
+        const double gap_old=std::max(0.,old.agl_m-a.spec.gear_height_m);
+        const double drop=std::max(1.e-4,old.agl_m-f.agl_m);
+        const double sub_f=std::clamp(gap_old/drop,0.,1.);
+        record("touchdown",a,-1,-1,sink,Weapon::none,{},sub_f);
         // JSBSim computes spring, damping, friction and contact impulses.
         // The structural solver already receives each actual wheel force.
     }
@@ -340,7 +400,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         // multi-contact body integrator. No prescribed pitch, roll or bounce.
         a.enter_wreck(End::wreck);
         record("impact",a,-1,first,sink);
-    }else if(tick-a.last_scrape>24) {
+    }else if(tick-a.last_scrape>std::max(1,int(std::round(.20*hz)))) {
         record("scrape",a,-1,first,energy);a.last_scrape=tick;
     }
 }
@@ -355,7 +415,7 @@ void World::advance_actor(AircraftSlot& a){
         const bool on_surface=a.flight.wow;
         const double sink=-a.flight.climb_mps;
         a.advance_free_body(ground,mission);
-        if(!on_surface && a.flight.wow && tick-a.last_scrape>32) {
+        if(!on_surface && a.flight.wow && tick-a.last_scrape>std::max(1,int(std::round(.27*hz)))) {
             record(a.water_contact?"water":"impact",a,-1,-1,std::max(0.,sink));
             a.last_scrape=tick;
         }
@@ -400,7 +460,6 @@ void World::update_debris(){
     for(auto& d:debris){
         d.age+=fixed_dt;
         if(d.stopped)continue;
-        d.crush*=std::exp(-fixed_dt/.086);
         if(!d.serial)d.serial=++serial;
         Motion body{d.pos,Frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians),
                     d.vel,d.spin,Motion::box_tensor(d.mass,d.half),d.mass};
@@ -417,22 +476,40 @@ void World::update_debris(){
                                       *fixed_dt/.46)),1,16);
         const double h=fixed_dt/steps;
         bool contact=false;
+        double patch_work=0.;
+        Vec patch_point{},patch_normal{};
+        std::array<Vec,8> support;
+        for(int j=0;j<8;++j)support[j]=d.contact_corner(j);
         for(int sub=0;sub<steps;++sub) {
             body.velocity.y-=gravity*h;
             for(int j=0;j<8;++j){
-                const auto local=Shape{{},half,d.part}.corner((j+sub)%8);
+                const auto local=support[(j+sub)%8];
                 airflow(body,local,area,wind,density,h/8.);
                 if(close){
                     auto p=strike_floor(body,floor,local,half.x*half.z*.47,half.y*1.2,h);
-                    d.crush+=p.dissipated;
+                    if(p.dissipated>0.){
+                        patch_point+=local*p.dissipated;
+                        patch_normal+=body.basis.body(floor.normal)*p.dissipated;
+                        patch_work+=p.dissipated;
+                    }
                     contact|=p.impulse.squared()>0.;
                 }
             }
             body.integrate(h);
         }
+        if(patch_work>0. && d.work_capacity>0.){
+            auto chips=d.erode(body,patch_point/patch_work,patch_normal.normalized(),patch_work,floor.water);
+            if(!chips.shards.empty()){
+                if(d.crush==0.)record(floor.water?"water_fragment":"part_impact",at(d.owner),-1,d.part,patch_work,Weapon::none,body.pos);
+                chips.serial=++serial;
+                wreckage.push_back(std::move(chips));
+            }
+            if(d.mass<=0.)continue;
+        }
+        d.crush+=patch_work;
         d.pos=body.pos;d.vel=body.velocity;d.attitude=body.attitude();d.spin=body.omega;
         const double capacity=d.work_capacity>0.?d.work_capacity:section_material(at(d.owner).spec,Pylon0).specific_work()*d.mass*.17;
-        if(contact && d.crush>capacity){
+        if(contact && !(d.work_capacity>0.) && d.crush>capacity){
             auto cloud=splinter(body,d.half,d.part,d.crush,floor.water,mission.seed+d.serial*51U,d.fuel);
             record(floor.water?"water_fragment":"part_impact",at(d.owner),-1,d.part,d.crush,Weapon::none,d.pos);
             cloud.serial=++serial;cloud.owner=d.owner;
@@ -531,7 +608,7 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
         auto& f=actor.flight;
         f.east_mps=body.velocity.x;f.climb_mps=body.velocity.y;f.north_mps=-body.velocity.z;
         f.p_rad_s=-body.omega.z;f.r_rad_s=-body.omega.y;f.q_rad_s=body.omega.x;
-        if(tick-actor.last_collision>18){
+        if(tick-actor.last_collision>std::max(1,int(std::round(.15*hz)))){
             record("collision",actor,other,id,closing,Weapon::none,body.basis.world(point).added_to(actor.geo()));
             actor.last_collision=tick;
         }
@@ -612,7 +689,7 @@ void World::static_contact(AircraftSlot& a){
             sheet?.116+.226*span:.164+.14*member.half.length(),work,h.interval_a,h.panel_a);
         if(a.alive())a.dynamics.impulse(h.arm_a,local);
         a.absorb(h.id_a,h.arm_a,local,work);
-        if(tick-a.last_collision>7) {
+        if(tick-a.last_collision>std::max(1,int(std::round(.06*hz)))) {
             const bool bridge=h.id_b==int(SolidKind::deck) || h.id_b==int(SolidKind::pier) || h.id_b==int(SolidKind::rail);
             record(bridge?"bridge":"structure",a,-1,h.id_a,closing,Weapon::none,body.basis.world(h.arm_a).added_to(a.geo()),h.fraction);
             a.last_collision=tick;
@@ -647,10 +724,13 @@ void World::update_objectives() {
 }
 
 void World::step(){
-    if (tick%12==0)for(auto& a:slots) if(a->alive())sense(*a);
-    if (tick%6==0)for(auto& a:slots)if(a->alive() && a->control==Control::computer)decide(*a);
+    set_physics_hz(hz);
+    if (tick%std::max(1,hz/10)==0)for(auto& a:slots) if(a->alive())sense(*a);
+    if (tick%std::max(1,hz/20)==0)for(auto& a:slots)if(a->alive() && a->control==Control::computer)decide(*a);
     for(auto& actor:slots){
         if(actor->end==End::shattered)continue;
+        actor->previous_position=actor->geo();
+        actor->previous_basis=actor->frame();
         actor->crush_joules*=std::exp(-fixed_dt/.161);
         actor->worst_patch*=std::exp(-fixed_dt/.161);
         for(auto& sum:actor->contact_work)sum*=std::exp(-fixed_dt/.113);
@@ -693,6 +773,7 @@ void World::step(){
             a.tank_torn[tank]=true;
             f.mass_kg=std::max(1.,f.mass_kg-spilled);
             f.fuel_kg-=spilled; f.tanks_kg[tank]-=spilled;
+            a.systems.clamp_tank(tank,f.tanks_kg[tank]);
             FragmentSet spill;
             spill.origin=a.frame().world(section.center).added_to(a.geo());
             spill.origin.alt=ground.surface(spill.origin.lat,spill.origin.lon)+.19;
@@ -701,6 +782,31 @@ void World::step(){
             spill.marks.push_back({{},work,spilled*.082,0.});
             record("spill",a,-1,id,spilled,Weapon::none,spill.origin);
             wreckage.push_back(std::move(spill));
+        }
+    }
+    // Surviving pressurized tanks bleed vapor mist across a torn wing-root
+    // manifold in flight so fuel-fed fires sustain physically until exhausted
+    // or blown out by airflow.
+    for(auto& owned:slots){
+        auto& a=*owned;
+        auto& f=a.flight;
+        if(a.end==End::shattered || a.water_contact || f.fuel_kg<=.5)continue;
+        for(int tank=0;tank<2;++tank){
+            if(!a.tank_torn[tank])continue;
+            const int root=RootL+tank;
+            const int stub=a.structure.part(root).detached?Keel:root;
+            const int motor_idx=a.spec.engine_count>1?tank:0;
+            const double egt_heat=f.engines[motor_idx].running?saturate((f.engines[motor_idx].egt_c-120.)/450.):0.;
+            const double bleed=std::min(f.fuel_kg,1.4*fixed_dt);
+            if(bleed>0. && !a.structure.part(stub).detached){
+                const int src=f.tanks_kg[tank]>0.?tank:2;
+                const double take=std::min(f.tanks_kg[src],bleed);
+                if(take>0.){
+                    f.tanks_kg[src]-=take;
+                    f.fuel_kg=std::max(0.,f.fuel_kg-take);
+                    a.structure.breach_fuel(stub,a.structure.part(stub).center,take*3.2,std::max(a.structure.part(stub).heat,egt_heat),true);
+                }
+            }
         }
     }
     for(auto& a:slots)if(a->alive())avionics(*a);

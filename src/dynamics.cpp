@@ -26,6 +26,12 @@
 #include <stdexcept>
 
 namespace aircombat {
+int physics_hz = default_physics_hz;
+double fixed_dt = 1.0 / double(default_physics_hz);
+void set_physics_hz(int hz) {
+    physics_hz = std::clamp(hz, min_physics_hz, max_physics_hz);
+    fixed_dt = 1.0 / double(physics_hz);
+}
 namespace {
 #include "aircraft/specs.inc"
 constexpr double foot = .3048;
@@ -413,11 +419,19 @@ void Dynamics::impulse(Vec offset,Vec impulse) {
     for(int i=1;i<=3;++i)body->SetPQR(i,omega(i)+delta(i));
 }
 
-void Dynamics::shed(double mass,Vec center,Vec half,int tank) {
+void Dynamics::attach(double mass,Vec center,Vec half){
+    if(!(mass>0.) || !std::isfinite(mass))throw std::invalid_argument("Invalid attached mass");
+    transfer_mass(-mass,center,half,-1);
+}
+void Dynamics::shed(double mass,Vec center,Vec half,int tank){
+    if(!(mass>0.))throw std::invalid_argument("Invalid separated mass");
+    transfer_mass(mass,center,half,tank);
+}
+void Dynamics::transfer_mass(double mass,Vec center,Vec half,int tank) {
     // Parallel axis theorem, in the current structural reference frame.
     // Fuel and pylons remain JSBSim point masses and are handled separately.
     auto& d=*impl_;
-    if (!(mass>0) || !center.finite() || !half.finite() || mass>=d.dry_mass*.98)
+    if (!std::isfinite(mass) || !center.finite() || !half.finite() || mass>=d.dry_mass*.98)
         throw std::invalid_argument("Invalid separated mass");
     const double remaining=d.dry_mass-mass;
     const double reduced=d.dry_mass*mass/remaining;

@@ -115,8 +115,8 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
                                    v.length()/body.inverse_mass(local,dir));
         patch.impulse=n*lift-dir*drag;
     }else{
-        const double bounce=vn<-.65?-.118*vn:0.;
-        const double bias=gap>0 ? -gap/h : std::min(4.2,.162*std::max(0.,-gap-.001)/h);
+        const double bounce=vn<-.65?-.075*vn:0.;
+        const double bias=gap>0 ? -gap/h : std::min(1.6,.095*std::max(0.,-gap-.005)/h);
         const double j=std::max(0.,std::max(bounce+(gap>0?bias:0.),bias)-vn)/inverse;
         if(j<=0)return patch;
         const Vec tangent=v-n*vn;

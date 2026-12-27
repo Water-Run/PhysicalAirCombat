@@ -87,6 +87,26 @@ class Contract(unittest.TestCase):
             with self.assertRaises(Rejected):
                 self.sim.start(aircraft="MiG-29A",stations=bad)
 
+    def test_station_choices_round_trip(self):
+        for aircraft in ("F-20","MiG-29A","J-7G"):
+            for preset in range(4):
+                cfg={"aircraft":aircraft,"loadout":preset}
+                fit=self.sim.request("loadout",config=cfg)
+                for i,w in enumerate(fit["stations"]):
+                    self.assertIn(w,fit["options"][i],(aircraft,preset,i))
+                    self.assertLess(w,len(fit["weights"]))
+                for side in (0,1):
+                    self.assertEqual(fit["mass"][side],sum(fit["weights"][w] for w in fit["stations"][side::2]))
+                self.assertEqual(self.sim.request("loadout",config=dict(cfg,stations=fit["stations"])),fit)
+        fit=self.sim.request("loadout",config={"aircraft":"J-7G"})
+        self.assertEqual(fit["stations"],[14,14,13,13,0,0])
+        self.assertEqual(fit["mass"],[198,198])
+        self.assertTrue(all(set((12,13,14))<=set(opts) for opts in fit["options"][:4]))
+        self.assertEqual(fit["options"][4:],[[0],[0]])
+        for op in ("stand","start"):
+            data=self.sim.request(op,config={"aircraft":"MiG-29A","stations":[15,15,4,4,5,5]})
+            self.assertEqual([r[0] for r in data["own"]["mounts"]],[15,15,4,4,5,5])
+
     def test_reject(self):
         self.sim.start()
         for q in [dict(op="frame",steps=7201),dict(op="frame",slot=1),dict(op="input",axes={"roll":7}),

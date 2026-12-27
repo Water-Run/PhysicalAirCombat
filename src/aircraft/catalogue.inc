@@ -52,3 +52,10 @@
     registry.add({"H-5", Seat::ai_only, 0});
     registry.add({"H-6K", Seat::ai_only, 0});
     registry.add({"SH-5", Seat::ai_only, 0});
+    registry.add({"A380-841", Seat::ai_only, 0});
+    registry.add({"B737-200", Seat::ai_only, 0});
+    registry.add({"F-2A", Seat::ai_only, 0});
+    registry.add({"Su-17M4", Seat::ai_only, 0});
+    registry.add({"Su-22M4", Seat::ai_only, 0});
+    registry.add({"MiG-29M", Seat::ai_only, 0});
+    registry.add({"FA-18A", Seat::ai_only, 0});

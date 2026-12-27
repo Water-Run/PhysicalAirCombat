@@ -19,7 +19,7 @@ void World::trigger_escape(AircraftSlot& a){
     auto& e=a.escape;
     if(e.phase!=EscapePhase::seated||!e.fitted||!a.alive()||a.structure.pilot().incapacitated)return;
     if(tick==e.last_press)return;
-    if(tick-e.last_press>120)e.presses=0;
+    if(tick-e.last_press>physics_hz)e.presses=0;
     e.last_press=tick;
     ++e.presses;
     record("escape_handle",a,-1,Nose,e.presses);
@@ -33,7 +33,7 @@ void World::trigger_escape(AircraftSlot& a){
 void World::advance_escape(AircraftSlot& a){
     auto& e=a.escape;
     if(e.phase==EscapePhase::seated){
-        if(tick-e.last_press>120)e.presses=0;
+        if(tick-e.last_press>physics_hz)e.presses=0;
         return;
     }
     const auto fit=fit_for(a.spec);

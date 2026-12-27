@@ -200,7 +200,7 @@ void Structure::age(double condition,double consumed,unsigned seed){
         link.fatigue=std::min(.993,1.-std::sqrt(strength_left)+cycles*scatter);
         link.strength*=std::sqrt(strength_left)*std::max(.12,1.-cycles*scatter*.81);
     }
-    awake_=std::max(awake_,4);
+    awake_s_=std::max(awake_s_,.035);
     recover_shape();
     refresh();
 }
@@ -256,6 +256,10 @@ void Structure::station(int index,double kg){
         // an additional JSBSim point mass, never counted in the dry tensor.
         remass(Keel,parts_[Keel].mass-hardware);
         remass(id,hardware);
+        // The dry reference used for the damage gauge must undergo the
+        // same transfer. Lost rails count, a released payload does not.
+        baseline_mass_[Keel]-=hardware;
+        baseline_mass_[id]=hardware;
     }
     if(kg!=p.payload){
         const double hardware=p.mass-p.payload;
@@ -335,7 +339,7 @@ void Structure::join(int a,int b,int part,bool joint) {
     const double stiffness=4.2e7*size*material*(joint?1.086:1.)*gauge*(alloy.young/72.e9);
     const double compliance=std::max(.22,len)/stiffness;
     // Slight deterministic variation models differing tie angles and section areas.
-    const double strength=material*size*48300.*(pylon(part)?4.63:wing(part)?1.43*limit:gear(part)?1.:.94)*(.84+.023*((a*7+b*11)%15))*(joint?.66:1.);
+    const double strength=material*size*48300.*(pylon(part)?6.95:wing(part)?1.43*limit:gear(part)?1.:.94)*(.84+.023*((a*7+b*11)%15))*(joint?.66:1.);
     const double reference=engine(part)?765.e6:gear(part)||pylon(part)?883.e6:wing(part)?459.e6:part==Nose?267.e6:325.e6;
     links_.push_back({a,b,part,len,len,compliance,strength*std::sqrt(alloy.yield/reference),0,0,0,joint,false});
     auto& c=links_.back();
@@ -442,7 +446,7 @@ void Structure::transmit(int part,Vec point,Vec impulse,double radius) {
         auto& n=nodes_[begin_[part]+i];
         n.velocity+=impulse*(n.inv_mass*weights[i]/sum);
     }
-    awake_=std::max(awake_,84);
+    awake_s_=std::max(awake_s_,.70);
 }
 
 void Structure::hit(int part,Impact impact) {
@@ -487,6 +491,18 @@ int Structure::closest(Vec point) const {
     return result;
 }
 
+void Structure::breach_fuel(int part,Vec point,double mist,double heat,bool keep_site) {
+    if(part<0 || part>=part_count)return;
+    auto& p=parts_[part];
+    if(!p.active || p.detached)return;
+    p.mist=std::min(1.,p.mist+std::max(0.,mist));
+    p.heat=std::max(p.heat,saturate(heat));
+    if(!keep_site || !p.breached){
+        p.breached=true;
+        p.breach=point;
+    }
+}
+
 void Structure::nearby(Vec point,double severity) {
     // Effects are evaluated on the game's coarse visible cells. The central
     // fuselage blocks exposure of the far side. No full-aircraft HP pool.
@@ -501,21 +517,33 @@ void Structure::nearby(Vec point,double severity) {
         if(i!=Keel) for(int k=1;k<8;++k) {
             if(parts_[Keel].distance(point+offset*(k/8.))==0){exposure=.245;break;}
         }
-        const double amount=severity*proximity*exposure;
-        if(amount>.025)hit(i,{point,offset,amount,engine(i)&&amount>.53});
+        const double amount=severity*proximity*proximity*exposure;
+        if(amount>.025)hit(i,{point,offset,amount,engine(i)&&amount>.42});
     }
 }
 void Structure::load(const FlightState& f,const ElasticState& flex) {
     std::array<Vec,part_count> loads{};
     const double g=std::clamp(f.nz,-40.,58.)*gravity;
-    const double overload=std::max(0.,std::max(f.nz/spec_.limit_g,-f.nz/(spec_.limit_g*.44))-1.);
+    const Vec omega{f.q_rad_s,-f.r_rad_s,-f.p_rad_s};
+    const auto rotating=[&](Vec arm){
+        return f.angular_accel.cross(arm)+omega.cross(omega.cross(arm));
+    };
+    const double stress_decay=std::exp(-fixed_dt*7.425);
     for(int i=0;i<part_count;++i) {
         auto& part=parts_[i];
-        part.stress*=.94;
+        part.stress*=stress_decay;
         if(!part.active || part.detached)continue;
         const double accel=f.wow ? 0. : g;
         loads[i]={0,-part.mass*accel,0};
-        fatigue_load_[i]=overload*(i==Keel?.36:engine(i)?.53:i==Tail?.77:.3);
+        // An attachment sees the local specific acceleration in all three
+        // axes. The calibrated normal limits represent different positive
+        // and negative load paths. Wing spar loads are resolved below.
+        const Vec local=rotating(part.center)+Vec{f.acceleration.x,accel,f.acceleration.z};
+        const double limit=gravity*spec_.limit_g;
+        const double transverse=std::hypot(local.x,local.z);
+        const double demand=std::hypot(local.y/(local.y>=0.?limit:.44*limit),transverse/limit);
+        part.load_factor=demand;
+        fatigue_load_[i]=std::max(0.,demand-1.)*(i==Keel?.36:engine(i)?.53:i==Tail?.77:.3);
     }
     for(int i=0;i<2;++i) {
         const double normal=flex.wing[i].load_n;
@@ -530,18 +558,19 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
         const double denominator=std::max(1.,nominal*gravity*spec_.limit_g*.074*spec_.span_m);
         bending_load_[i]=flex.wing[i].root_moment_nm/denominator;
         const double overMoment=std::max(0.,std::abs(flex.wing[i].root_moment_nm)/denominator-1.);
-        fatigue_load_[WingL+i]=std::max(overMoment,overload);
-        fatigue_load_[RootL+i]=std::max(overMoment,.814*overload);
+        // Bending work is charged to the spar cap below. Do not charge
+        // the same section another interval of fuselage nz fatigue.
+        fatigue_load_[WingL+i]=overMoment*.27;
+        fatigue_load_[RootL+i]=0.;
         loads[StabL+i].y+=f.aero_pitch_nm/(.85*spec_.length_m);
     }
-    const Vec omega{f.q_rad_s,-f.r_rad_s,-f.p_rad_s};
     for(int i=0;i<max_stations;++i){
         auto& store=parts_[Pylon0+i];
         if(!store.active || store.detached)continue;
         const auto arm=spec_.stations[i];
         Vec acceleration=f.acceleration;
         acceleration.y=g;
-        acceleration+=f.angular_accel.cross(arm)+omega.cross(omega.cross(arm));
+        acceleration+=rotating(arm);
         // The mounted mass loads its two lugs in the rotating frame. The
         // force in the slipstream is resolved about the actual span station.
         const double q=std::clamp(f.qbar_pa,0.,220000.);
@@ -555,7 +584,10 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
         // truss now contains the actual store. Return that term exactly once.
         loads[RootL+i%2].y+=.59*store.payload*g;
         loads[WingL+i%2].y+=.41*store.payload*g;
-        const double nominal=(i<2?272.:124.)*gravity*spec_.limit_g;
+        // MIL-A-8860 / MIL-STD-8591 ultimate load factor (1.5x limit G) so a
+        // legal 9G fighter turn keeps all pylons/missiles attached while severe
+        // overstress (~14-17G) still fatigues and shears hardpoints.
+        const double nominal=(i<2?272.:124.)*1.5*gravity*spec_.limit_g;
         const Vec eccentric=arm-store.center;
         const double moment=eccentric.cross(reaction).length();
         const double ratio=(reaction.length()+moment/.864)/nominal;
@@ -564,9 +596,6 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
     }
     for(int i=0;i<spec_.engine_count;++i){
         loads[engine_part(i)].z=-f.engines[i].thrust_n;
-        const auto& unit=parts_[engine_part(i)];
-        const Vec rates=f.angular_accel.cross(unit.center)+omega.cross(omega.cross(unit.center));
-        loads[engine_part(i)]-=rates*unit.mass;
     }
     for(int i=0;i<3;++i)loads[NoseGear+i].y=f.wheels[i].load_n;
     // Signed lateral aerodynamic reaction at each fin. Flow seen at the
@@ -605,8 +634,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
             n.force*=std::clamp(1.-(n.base.y-part.center.y)/part.half.y,0.,2.);
         }
     }
-    if(!aero_sampled_)return;
-    for(int side=0;side<2;++side){
+    if(aero_sampled_)for(int side=0;side<2;++side){
         const auto& wing= lifting_[side];
         const auto& mode=flex.wing[side];
         double hang=0.;
@@ -646,6 +674,18 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
             }
         }
     }
+    // Pressure redistribution above replaces nodal forces. Apply the
+    // remaining inertial terms afterwards. Pylons already use the load at
+    // the store CG. Normal translation is already in the modal reaction.
+    // Do not feed these fictitious forces back into JSBSim.
+    for(auto& n:nodes_){
+        auto& cell=parts_[n.part];
+        if(!n.connected || cell.detached || pylon(n.part))continue;
+        const Vec acceleration=rotating(n.base)+Vec{f.acceleration.x,0.,f.acceleration.z};
+        const Vec relief=acceleration*n.mass;
+        n.force-=relief;
+        cell.applied_load-=relief;
+    }
     for(int i=0;i<spec_.engine_count;++i){
         const auto& motor=parts_[engine_part(i)];
         if(!motor.active || motor.detached || f.engines[i].shaft_rpm<1.)continue;
@@ -661,12 +701,13 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
 }
 
 void Structure::solve() {
-    // Units are kg, metres, seconds. In contact use a finer substep to
-    // resolve force peaks. When unloaded solve the same network at 120 Hz.
-    const int substeps=awake_>0?4:1;
-    const int iterations=awake_>0?8:4;
+    // Units are kg, metres, seconds. Keep XPBD step size bounded across
+    // 30..360 Hz: h <= 1/480 s when in contact/awake, h <= 1/120 s unloaded.
+    const bool awake=awake_s_>0.;
+    const int substeps=std::clamp(int(std::ceil((awake?480.:120.)*fixed_dt)),1,16);
+    const int iterations=awake?8:4;
     const double h=fixed_dt/substeps,inv_h2=1./(h*h);
-    const double damping=std::exp(-h*(awake_>0?8.5:16.));
+    const double damping=std::exp(-h*(awake?8.5:16.));
     for(int sub=0;sub<substeps;++sub){
         for(auto& n:nodes_){
             if(!n.inv_mass || !n.connected || parts_[n.part].detached)continue;
@@ -702,7 +743,7 @@ void Structure::solve() {
                 a.pos+=correction*a.inv_mass;
                 b.pos-=correction*b.inv_mass;
             }
-            if(pass+1==iterations || (awake_ && pass%3==1))volume_projection(inv_h2,pass+1==iterations);
+            if(pass+1==iterations || (awake && pass%3==1))volume_projection(inv_h2,pass+1==iterations);
         }
         for(auto& c:links_) {
             if(c.broken || parts_[c.part].detached)continue;
@@ -711,7 +752,8 @@ void Structure::solve() {
             const double thermal=1.-.79*cell.fire;
             const double capacity=c.strength*thermal*std::max(.13,1.-.68*c.fatigue-1.16*c.plastic);
             const double compression=c.accumulated>0?.81:1.;
-            double level=force/(capacity*compression);
+            const double resolved=force/(capacity*compression);
+            double level=resolved;
             if(c.joint && (c.part==RootL || c.part==RootR)){
                 // The modal root moment is distributed over cap/skin ties.
                 // Take the larger of resolved and modal stress: the two
@@ -722,15 +764,21 @@ void Structure::solve() {
                 const auto rib=spec_.plan.at(std::abs(pad.x));
                 const double lever=std::clamp(std::abs(pad.y-rib.height)*2./std::max(.01,rib.depth),.5,1.);
                 const double support=std::max(.10,cell.mount*thermal*(1.-.68*cell.fatigue));
-                const double stress=std::abs(moment)*lever/(support*1.19);
+                // Size a reference section from working strain, then use
+                // the material's yield strain and the remaining ligament.
+                // The strain and post-yield tangent are simulator fits.
+                const double yield_strain=mat.yield/mat.young;
+                const double working_strain=.00475;
+                const double elastic=std::abs(moment)*lever*working_strain/support;
+                const double stress=elastic/yield_strain;
                 level=std::max(level,stress);
-                // Beyond yield a bending hinge accumulates permanent strain.
-                // Compliance and thermal softening reduce the work still
-                // available to absorb the next bending excursion.
                 if(stress>1.){
-                    const double strain_rate=(stress-1.)*std::sqrt(mat.young/mat.density)/
-                        std::max(.14,spec_.span_m*.24)*(mat.yield/mat.young);
-                    c.plastic+=strain_rate*h;
+                    // A held deflection has a finite permanent set. Only
+                    // the excess over existing plastic strain does work.
+                    const double target=(elastic-yield_strain)/.021;
+                    const double transit=std::max(.14,spec_.span_m*.24)/std::sqrt(mat.young/mat.density);
+                    c.plastic+=std::max(0.,target-c.plastic)*(-std::expm1(-h/transit));
+                    if(c.plastic>.001)cell.bent=true;
                     if(c.plastic>mat.ductility*(1.-.55*c.fatigue))fracture(c);
                 }
             }
@@ -740,17 +788,17 @@ void Structure::solve() {
             const double overload=fatigue_load_[c.part];
             c.fatigue+=h*(overload*overload*(c.joint?1.57:.98)+cell.fire*.098+
                          std::max(0.,level-.624)*.036);
-            if(level>1.){
+            if(resolved>1.){
                 const auto d=nodes_[c.a].pos-nodes_[c.b].pos;
                 const double strain=d.length()-c.rest;
                 const Vec relative=d-c.set;
                 const Vec transverse=relative-c.tangent*c.tangent.dot(relative);
-                const Vec shift=transverse*((1.-1./level)*.812);
+                const Vec shift=transverse*((1.-1./resolved)*.812);
                 c.set+=shift;
-                const double change=std::clamp(strain*(1.-1./level)*.833,-.29*c.nominal,.29*c.nominal);
+                const double change=std::clamp(strain*(1.-1./resolved)*.833,-.29*c.nominal,.29*c.nominal);
                 c.rest=std::clamp(c.rest+change,.37*c.nominal,1.61*c.nominal);
                 c.plastic+=(std::abs(change)+.87*shift.length())/std::max(.09,c.nominal);
-                c.fatigue+=std::min(.48,.045*(level-1.)*(level-1.));
+                c.fatigue+=h*std::min(57.6,5.4*(resolved-1.)*(resolved-1.));
                 if(c.plastic>.001)cell.bent=true;
             }
             if(level>3.62 || c.fatigue>=1. || c.plastic>.304 ||
@@ -767,7 +815,7 @@ void Structure::solve() {
         }
         connectivity();
     }
-    if(awake_>0)--awake_;
+    awake_s_=std::max(0.,awake_s_-fixed_dt);
     recover_shape();
     connectivity();
 }

@@ -274,7 +274,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double local_up=strip.valid?std::clamp((center.y-strip.previous)/fixed_dt,-19.,19.):0.;
             strip.previous=center.y;
             strip.point=center;
-            strip.velocity=std::lerp(strip.velocity,local_up,.18);
+            strip.velocity=std::lerp(strip.velocity,local_up,-std::expm1(-fixed_dt/.042));
             strip.airflow=air+angular.cross(center)+Vec{0.,strip.velocity-port*eta*shear,0.};
             const double through=-strip.airflow.dot(normal);
             const double horizontal=std::sqrt(std::max(.01,strip.airflow.squared()-through*through));

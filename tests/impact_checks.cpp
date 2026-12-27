@@ -14,6 +14,25 @@ double sum_masses(const World& w,int owner){
     for(const auto& c:w.debris)if(c.owner==owner)mass+=c.mass;
     return mass;
 }
+void erosion(Terrain&){
+    auto test_piece=[](Vec point,double work){
+        Debris d{0,Nose,{26,119,100},{120,-2,0},{},{0,0,2}};
+        d.half={.64,.62,2.4};d.mass=192.;d.work_capacity=192000.;
+        Motion body{d.pos,Frame(0,0,0),d.vel,d.spin,Motion::box_tensor(d.mass,d.half),d.mass};
+        const Vec p=body.velocity*body.mass;
+        const double m=body.mass;
+        auto chips=d.erode(body,point,{0,1,0},work,false);
+        check(std::abs(m-d.mass-chips.mass())<1.e-8,"contact creates dry mass");
+        check((p-body.velocity*body.mass-chips.momentum()).length()<1.e-6,"chip recoil");
+        check(chips.work<=work+.1,"erosion energy");
+        return d;
+    };
+    auto gentle=test_piece({0,-.62,-1.9},100.);
+    auto bow=test_piece({0,-.62,-1.9},45000.);
+    auto stern=test_piece({0,-.62,1.9},45000.);
+    check(!gentle.material.lost && bow.material.lost>0 && bow.material.lost<96,"partial erosion");
+    check(bow.removed_center.z>0. && stern.removed_center.z<0.,"fracture follows contact");
+}
 void fracture(Terrain& atlas){
     for(auto id:{"F-20","MiG-29A","F-15C","J-7G","J-10A","B-36J"}){
         const auto& spec=airframe(id);
@@ -285,7 +304,7 @@ int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int fail=0;
-    for(auto fun:{fracture,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
+    for(auto fun:{erosion,fracture,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;
 }

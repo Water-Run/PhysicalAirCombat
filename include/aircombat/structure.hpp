@@ -27,6 +27,12 @@ struct SectionMaterial {
 };
 SectionMaterial section_material(const Airframe&,int);
 
+struct BurstWork {
+    double work=0.;
+    unsigned contacts=0;
+    Vec impulse{},moment{};
+};
+
 struct PartState {
     Vec center{}, half{};
     int parent=-1;
@@ -164,6 +170,9 @@ public:
     double residual_work(int part)const;
     double collapse_work()const;
     void nearby(Vec point,double severity);
+    BurstWork rod_slice(Vec origin,Vec axis,double radius,double energy_j,int skip_part=-1);
+    BurstWork burst(Vec origin,Vec axis,double radius,double energy_j,double ring_fraction,Vec nearest={});
+    void breach_fuel(int part,Vec point,double mist,double heat,bool keep_site=false);
     int closest(Vec point) const;
     void update(const FlightState&, const SystemsState&, const ElasticState&);
     void aerodynamics(const FlightState&, const SystemsState&, const ElasticState&,
@@ -228,7 +237,7 @@ private:
     std::array<double,part_count> baseline_mass_{};
     bool terminal_=false;
     DamageEffects effects_;
-    int awake_=0;
+    double awake_s_=0.;
     bool topology_dirty_=false;
     std::vector<InstalledUnit> equipment_;
     double hazard_rate_=0.;

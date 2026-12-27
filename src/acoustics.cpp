@@ -574,6 +574,7 @@ struct Scene::Impl {
             sustain(3+ear,Pulse,.0432*(.24+level),f*(1.+side*.019),side*.09,2910.);
         }
     }
+    double hz=120.;
     void event(const Json& e) {
         const bool mine=e.at("actor").get<int>()==own;
         const auto key=e.at("key").get<std::string>();
@@ -582,7 +583,7 @@ struct Scene::Impl {
         const int tick=e.at("tick").get<int>();
         if(tick<=event_tick)return;
         const auto pos=Vec::between(anchor,geo(e.at("position")));
-        const double t=tick/120.;
+        const double t=e.contains("timeMs")?e.at("timeMs").get<double>()*.001:(tick+e.value("fraction",0.))/hz;
         const bool near=mine && ((pos-eye).length()<61. || listener.inside);
         // Console switches radiate at the panel. Outside a closed canopy
         // their sound at a chase camera falls below the voice threshold.
@@ -684,8 +685,9 @@ struct Scene::Impl {
         std::erase_if(flybys,[](const auto& track){return track.second.history.empty();});
     }
     void receive(const Json& j,const Observer& obs){
+        hz=std::clamp(j.value("hz",120.),30.,360.);
         const auto tick=j.at("tick").get<int>();
-        const double time=tick/120.;
+        const double time=tick/hz;
         const auto& pose=j.at("own");
         const int slot=pose.at("slot").get<int>();
         const Geo pos=geo(pose.at("position"));

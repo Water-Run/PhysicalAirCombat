@@ -1,0 +1,264 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Compile data/gear/<ID>.json into the C++ landing-gear table.
+
+Schema, in body axes (right / up / aft, metres, origin at the reference
+mass centre) with angles in degrees:
+  id       airframe id, equal to the file stem and listed in data/fleet.json
+  legs     3 to 6 entries: 0 nose, 1 left main, 2 right main, then optional
+           auxiliary legs that only animate
+  wheel    radius, width, count (1 or 2 side by side; spacing is the lateral
+           distance between the two wheel centres), axles (1-3; further
+           axles sit axle_spacing aft of the first)
+  pivot    trunnion position
+  axle     centre of the first axle at full extension; y must equal
+           -contact_m[0] + radius from data/fleet.json
+  retract  pitch_deg > 0 swings the hanging wheel forward (about +X),
+           roll_deg > 0 toward +x (about +Z), roll_sine_deg adds
+           sin(pi * folded), swivel_deg turns a main wheel about the
+           vertical axis while it retracts, shorten_m shortens the strut
+  door     one hinged door: hinge is the hinge-line midpoint, the plate
+           extends along x toward -sign(angle_deg), and angle_deg is the
+           signed rotation about +Z
+  leaves   extra doors labelled "inner leaf" (plate extends toward the node
+           side) or "forward leaf" (toward -side); angle_deg is an unsigned
+           magnitude, shared by every leaf of one leg
+
+--check fails when src/aircraft/gear.inc is stale; --src and --out redirect
+the input directory and the generated file for experiments.
+"""
+import argparse
+import json
+import math
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+FLEET = ROOT / "data" / "fleet.json"
+SOURCE = ROOT / "data" / "gear"
+TARGET = ROOT / "src" / "aircraft" / "gear.inc"
+LEAVES = ("inner leaf", "forward leaf")
+LEGS = 6
+
+
+def fail(source, message):
+    raise SystemExit(f"{source.name}: {message}")
+
+
+def fields(source, data, name, allowed):
+    if not isinstance(data, dict):
+        fail(source, f"{name} must be an object")
+    unknown = sorted(set(data) - set(allowed))
+    if unknown:
+        fail(source, f"{name} has unknown keys {unknown}")
+
+
+def number(source, value, name, low, high):
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        fail(source, f"{name} must be a number")
+    if not math.isfinite(value):
+        fail(source, f"{name} must be finite")
+    if not low <= value <= high:
+        fail(source, f"{name}={value} is outside [{low}, {high}]")
+    return float(value)
+
+
+def vector(source, value, name):
+    if not isinstance(value, list) or len(value) != 3:
+        fail(source, f"{name} must be [x, y, z]")
+    return [number(source, v, name, -1.e4, 1.e4) for v in value]
+
+
+def choice(source, value, name, options):
+    if isinstance(value, bool) or not isinstance(value, int) or value not in options:
+        fail(source, f"{name} must be one of {list(options)}")
+    return value
+
+
+def radians(degrees):
+    return degrees * (math.pi / 180.)
+
+
+def leg(source, name, data, height):
+    fields(source, data, name, ("wheel", "pivot", "axle", "retract", "door", "leaves"))
+    w = data.get("wheel")
+    fields(source, w, f"{name}.wheel",
+           ("radius", "width", "count", "spacing", "axles", "axle_spacing"))
+    radius = number(source, w.get("radius"), f"{name}.wheel.radius", .05, 1.5)
+    width = number(source, w.get("width"), f"{name}.wheel.width", .05, 1.5)
+    count = choice(source, w.get("count"), f"{name}.wheel.count", (1, 2))
+    spacing = number(source, w.get("spacing"), f"{name}.wheel.spacing", 0, 3)
+    axles = choice(source, w.get("axles"), f"{name}.wheel.axles", (1, 2, 3))
+    axle_spacing = number(source, w.get("axle_spacing"), f"{name}.wheel.axle_spacing", 0, 3)
+    if count == 2 and spacing <= width:
+        fail(source, f"{name}.wheel.spacing must exceed the tyre width for twin wheels")
+    if (count == 1) != (spacing == 0):
+        fail(source, f"{name}.wheel.spacing must be 0 for a single wheel")
+    if (axles == 1) != (axle_spacing == 0):
+        fail(source, f"{name}.wheel.axle_spacing must be 0 for a single axle")
+    pivot = vector(source, data.get("pivot"), f"{name}.pivot")
+    axle = vector(source, data.get("axle"), f"{name}.axle")
+    if abs(axle[1] + height - radius) > 1.e-3:
+        fail(source, f"{name}.axle y={axle[1]} must equal -contact_m[0] + radius "
+                     f"= {radius - height:.4f}")
+    extension = pivot[1] - axle[1]
+    if extension <= 0:
+        fail(source, f"{name}.axle must sit below the pivot")
+    r = data.get("retract")
+    fields(source, r, f"{name}.retract",
+           ("pitch_deg", "roll_deg", "roll_sine_deg", "swivel_deg", "shorten_m"))
+    pitch = number(source, r.get("pitch_deg"), f"{name}.retract.pitch_deg", -180, 180)
+    roll = number(source, r.get("roll_deg"), f"{name}.retract.roll_deg", -180, 180)
+    roll_sine = number(source, r.get("roll_sine_deg"), f"{name}.retract.roll_sine_deg",
+                       -90, 90)
+    swivel = number(source, r.get("swivel_deg"), f"{name}.retract.swivel_deg", -180, 180)
+    shorten = number(source, r.get("shorten_m"), f"{name}.retract.shorten_m",
+                     0, extension * .54)
+    door = None
+    if "door" in data:
+        d = data["door"]
+        fields(source, d, f"{name}.door", ("hinge", "width", "length", "angle_deg"))
+        door = {"hinge": vector(source, d.get("hinge"), f"{name}.door.hinge"),
+                "width": number(source, d.get("width"), f"{name}.door.width", .05, 8),
+                "length": number(source, d.get("length"), f"{name}.door.length", .05, 12),
+                "angle_deg": number(source, d.get("angle_deg"),
+                                    f"{name}.door.angle_deg", -180, 180)}
+        if door["angle_deg"] == 0:
+            fail(source, f"{name}.door.angle_deg must not be 0")
+    items = data.get("leaves", [])
+    if not isinstance(items, list):
+        fail(source, f"{name}.leaves must be a list")
+    leaves = []
+    for k, leaf in enumerate(items):
+        tag = f"{name}.leaves[{k}]"
+        fields(source, leaf, tag, ("label", "hinge", "width", "length", "angle_deg"))
+        if leaf.get("label") not in LEAVES:
+            fail(source, f"{tag}.label must be one of {list(LEAVES)}")
+        angle = number(source, leaf.get("angle_deg"), f"{tag}.angle_deg", 0, 180)
+        if angle == 0 or (leaves and angle != leaves[0]["angle_deg"]):
+            fail(source, f"{tag}.angle_deg must be non-zero and shared by the leg's leaves")
+        leaves.append({"label": leaf["label"],
+                       "hinge": vector(source, leaf.get("hinge"), f"{tag}.hinge"),
+                       "width": number(source, leaf.get("width"), f"{tag}.width", .05, 8),
+                       "length": number(source, leaf.get("length"), f"{tag}.length", .05, 12),
+                       "angle_deg": angle})
+    record = {"wheel": {"radius": radius, "width": width, "count": count,
+                        "spacing": spacing, "axles": axles, "axle_spacing": axle_spacing},
+              "pivot": pivot, "axle": axle,
+              "retract": {"pitch_deg": pitch, "roll_deg": roll, "roll_sine_deg": roll_sine,
+                          "swivel_deg": swivel, "shorten_m": shorten},
+              "door": door, "leaves": leaves}
+    row = pivot + [radians(pitch), radians(roll), radians(roll_sine), radians(swivel),
+                   shorten, radians(door["angle_deg"] if door else 0.),
+                   radians(leaves[0]["angle_deg"] if leaves else 0.), radius]
+    return record, row
+
+
+def mirrored(record, flip):
+    """The left leg reflected into the right half, or the right leg as it stands."""
+    s = -1. if flip else 1.
+
+    def point(v):
+        return [v[0] * s, v[1], v[2]]
+
+    r, door = record["retract"], record["door"]
+    return {"wheel": record["wheel"], "pivot": point(record["pivot"]),
+            "axle": point(record["axle"]),
+            "retract": {**r, "roll_deg": r["roll_deg"] * s,
+                        "roll_sine_deg": r["roll_sine_deg"] * s,
+                        "swivel_deg": r["swivel_deg"] * s},
+            "door": None if door is None else {**door, "hinge": point(door["hinge"]),
+                                               "angle_deg": door["angle_deg"] * s},
+            "leaves": [{**leaf, "hinge": point(leaf["hinge"])} for leaf in record["leaves"]]}
+
+
+def load(path, fleet):
+    try:
+        data = json.loads(path.read_text("utf-8"))
+    except (OSError, ValueError) as error:
+        fail(path, str(error))
+    fields(path, data, "root", ("id", "legs"))
+    name = data.get("id")
+    if name != path.stem or not re.fullmatch(r"[A-Za-z0-9._-]+", str(name)):
+        fail(path, f"id {name!r} does not match the file name")
+    if name not in fleet:
+        fail(path, "id is not listed in data/fleet.json")
+    contact = fleet[name].get("contact_m")
+    if not isinstance(contact, list) or not contact:
+        fail(path, "data/fleet.json has no contact_m for this airframe")
+    height = number(path, contact[0], "contact_m[0]", 0, 20)
+    legs = data.get("legs")
+    if not isinstance(legs, list) or not 3 <= len(legs) <= LEGS:
+        fail(path, f"legs must hold 3 to {LEGS} entries")
+    records, rows = [], []
+    for index, item in enumerate(legs):
+        record, row = leg(path, f"legs[{index}]", item, height)
+        records.append(record)
+        rows.append(row)
+    if mirrored(records[1], True) != mirrored(records[2], False):
+        fail(path, "legs 1 and 2 must be mirror images about the centre plane")
+    return rows
+
+
+def fmt(values):
+    return ", ".join(repr(v) for v in values)
+
+
+def generate(source):
+    if not source.is_dir():
+        raise SystemExit(f"{source}: no such directory")
+    fleet = json.loads(FLEET.read_text("utf-8"))
+    out = ["// SPDX-License-Identifier: GPL-3.0-or-later",
+           "// Generated by tools/gear.py from data/gear/*.json. Do not edit.",
+           "// Landing gear per airframe: trunnion position, wheel radius and signed",
+           "// retraction angles in radians. Body axes are right / up / aft; positive",
+           "// pitch swings the hanging wheel forward, positive roll toward +x.",
+           "// Legs: 0 nose, 1 left main, 2 right main, 3-5 auxiliary (animation only).",
+           "struct GearLegData {",
+           "    Vec pivot;",
+           "    double pitch,roll,roll_sine,swivel,shorten,door,leaves,radius;",
+           "};",
+           "struct GearSetData {",
+           "    std::string_view id;",
+           "    int count;",
+           f"    GearLegData legs[{LEGS}];",
+           "};"]
+    sets = [(path.stem, load(path, fleet)) for path in sorted(source.glob("*.json"))]
+    if sets:
+        out.append("inline constexpr GearSetData gear_sets[] = {")
+        for name, rows in sets:
+            out.append(f"    // {name}")
+            out.append(f'    {{"{name}", {len(rows)}, {{')
+            for row in rows:
+                out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:]) + "},")
+            out.append("    }},")
+        out.append("};")
+        out += ["inline const GearLegData* gear_leg(std::string_view id,int i) noexcept {",
+                f"    if(i<0 || i>{LEGS - 1})return nullptr;",
+                "    for(const auto& set:gear_sets)",
+                "        if(set.id==id && i<set.count)return set.legs+i;",
+                "    return nullptr;",
+                "}"]
+    else:
+        out.append("inline const GearLegData* gear_leg(std::string_view,int) noexcept "
+                   "{return nullptr;}")
+    return "\n".join(out) + "\n"
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--check", action="store_true")
+    cli.add_argument("--src", type=Path, default=SOURCE)
+    cli.add_argument("--out", type=Path, default=TARGET)
+    args = cli.parse_args()
+    text = generate(args.src)
+    if args.check:
+        if not args.out.is_file() or text != args.out.read_text("utf-8"):
+            raise SystemExit(f"Run python tools/gear.py to update {args.out}")
+        return
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(text, encoding="utf-8", newline="\n")
+    print(args.out)
+
+
+if __name__ == "__main__":
+    main()

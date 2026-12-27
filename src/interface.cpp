@@ -57,7 +57,7 @@ Mission parse_mission(const json& j) {
         auto& fit=m.fit.emplace();
         auto& spec=airframe(m.aircraft);
         for(int i=0;i<max_stations;++i){
-            const auto w=Weapon(integer(it->at(i),0,int(Weapon::pl2)));
+            const auto w=Weapon(integer(it->at(i),0,int(Weapon::count)-1));
             if(!Avionics::accepts(spec,i,w))
                 throw std::invalid_argument("Store incompatible with selected station");
             fit[i]=w;
@@ -76,6 +76,7 @@ Mission parse_mission(const json& j) {
     m.reliability=optional_index(j,"reliability",0,3);
     m.environment_rate=scalar(j.value("environmentRate",1.),0.,200.);
     m.pilot_tolerance=scalar(j.value("pilotTolerance",1.),0.,2.5);
+    m.physics_hz=std::clamp(j.contains("physicsHz")?integer(j.at("physicsHz"),min_physics_hz,max_physics_hz):default_physics_hz,min_physics_hz,max_physics_hz);
     if(m.pilot_tolerance>0. && m.pilot_tolerance<.5)throw std::invalid_argument("Invalid pilot tolerance");
     if(j.contains("wind_north") && j.contains("wind_east")){
         m.measured=true;
@@ -166,7 +167,7 @@ json pose(const AircraftSlot& a,bool detail=true) {
     }
     for (int i=0;i<part_count;++i) {
         const auto& p=a.structure.part(i);
-        if(!p.active || (a.structure.section_health(i)>.9999 && !p.bent && p.fire==0))continue;
+        if(!p.active || (a.structure.section_health(i)>.9999 && !p.bent && p.fire==0 && p.mist==0))continue;
         json section{{"id",i},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},{"detached",p.detached},{"fire",rounded(p.fire)}};
         if(p.breached || p.fire>.001 || p.mist>.001){
             section["breach"]=vector(p.breached?p.breach:p.center);
@@ -184,7 +185,7 @@ json pose(const AircraftSlot& a,bool detail=true) {
         return json::array({rounded(wing.bend_m,1.e5),rounded(wing.second_m,1.e5),rounded(wing.twist_rad,1.e5)});
     };
     json kinematics=json::array();
-    for(int i=0;i<3;i++)kinematics.push_back(gear_pose(a.spec,i,a.leg_travel[i]).angles());
+    for(int i=0;i<6;i++)kinematics.push_back(gear_pose(a.spec,i,i<3?a.leg_travel[i]:ctrl.gear).angles());
     json rail=json::array(), servos=json::array(), forces=json::array();
     for(int side=0;side<2;++side){
         const auto& wing=a.structure.wing_state(side);
@@ -277,7 +278,7 @@ json instruments(const AircraftSlot& a) {
             {"ports",tank.ports},{"collector",rounded(tank.collector)},{"pressure",rounded(tank.pressure)},{"open",tank.open}});
     }
     return {
-        {"id",a.model()},{"time",rounded(a.life)},{"powered",a.alive() && s.powered},{"generator",s.generator},
+        {"id",a.model()},{"time",rounded(a.life)},{"powered",s.powered},{"generator",s.generator},
         {"indicated",{{"cas",rounded(d.airspeed)},{"altitude",rounded(d.altitude)},{"agl",rounded(d.radar_height)},
                  {"climb",rounded(d.climb)},{"mach",rounded(d.mach)},{"alpha",rounded(d.alpha)},{"beta",rounded(d.beta)},
                  {"roll",rounded(d.roll)},{"pitch",rounded(d.pitch)},{"heading",rounded(d.heading)}}},
@@ -339,14 +340,21 @@ json inspect_components(const AircraftSlot& a){
     return rows;
 }
 
-json event_json(const FlightEvent& e){
-    return {{"tick",e.tick},{"seq",e.sequence},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*fixed_dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
+json event_json(const FlightEvent& e,double dt){
+    json result{{"tick",e.tick},{"seq",e.sequence},{"fraction",rounded(e.fraction,10000.)},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
+    if(e.reach>0. || e.deposited>0.){
+        result["axis"]=vector(e.effect_axis);
+        result["reach"]=rounded(e.reach);
+        result["workJ"]=rounded(e.deposited,1.);
+        result["sectors"]=e.sectors;
+    }
+    return result;
 }
 
 json view(World& w,int id,bool director,int since,bool remote=false) {
     const auto& a=w.at(id);
-    json frame{{"ok",true},{"tick",w.tick},{"slot",a.id},{"own",pose(a)},{"state",instruments(a)},
+    json frame{{"ok",true},{"tick",w.tick},{"hz",w.hz},{"slot",a.id},{"own",pose(a)},{"state",instruments(a)},
                {"objective",w.objective},{"practice",location(w.practice)},{"hit",w.practice_hit}};
     frame["state"]["time"]=rounded(w.time(),1000000.);
     frame["state"]["environmentTime"]=rounded(w.time()*w.mission.environment_rate,10000.);
@@ -377,6 +385,20 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
     for(const auto& part:w.debris)if(can_see(part.pos)){
         debris.push_back({{"serial",part.serial},{"pivot",vector(part.source_center)},{"mass",rounded(part.mass,10.)},{"half",vector(part.half)},{"owner",part.owner},{"part",part.part},{"rest",part.stopped},{"position",location(part.pos)},
                           {"angles",vector(part.attitude)},{"velocity",vector(part.vel)},{"age",rounded(part.age)}});
+        if(part.material.changed){
+            auto& item=debris.back();
+            item["shift"]=vector(part.removed_center);
+            item["axis"]=MaterialGrid::axis(part.half);
+            auto& cuts=item["cells"]=json::array();
+            for(int i=0;i<MaterialGrid::size;i+=4){
+                unsigned bits=0;
+                for(int j=0;j<4;++j){
+                    float v=part.material.strain[i+j];
+                    bits|=(v>=1.f?15u:static_cast<unsigned>(v*14))<<(4*j);
+                }
+                cuts.push_back(bits);
+            }
+        }
     }
     for(const auto& o:w.objects)if(can_see(o.pos))
         objects.push_back({{"id",o.serial},{"owner",o.owner},{"type",int(o.type)},{"position",location(o.pos)},
@@ -416,7 +438,7 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
         (director || e.actor==a.id || e.target==a.id ||
         ((e.name=="impact" || e.name=="breakup" || e.name=="water_breakup" ||
           e.name=="collision" || e.name=="separation") && can_see(e.point))))
-        events.push_back(event_json(e));
+        events.push_back(event_json(e,w.step_dt));
     return frame;
 }
 
@@ -471,6 +493,7 @@ struct Session {
         }
         // A fixed maintenance cradle supplies hydraulic pressure. Use the
         // actual surface dynamics, while the six rigid-body axes are held.
+        set_physics_hz(default_physics_hz);
         const int steps=optional_index(request,"steps",1,48);
         for(int i=0;i<steps;++i){
             a.life=a.flight.time=(++bench_tick)*fixed_dt;
@@ -506,12 +529,12 @@ struct Session {
             Avionics v;
             v.set_loadout(m,spec);
             json options=json::array(),stations=json::array(),weights=json::array();
-            for(int w=0;w<=int(Weapon::pl2);++w)
+            for(int w=0;w<int(Weapon::count);++w)
                 weights.push_back(Avionics::weight_of(Weapon(w)));
             for(int i=0;i<max_stations;++i){
                 stations.push_back(int(v.mounts[i].store));
                 json allowed=json::array();
-                for(int w=0;w<=int(Weapon::practice);++w)
+                for(int w=0;w<int(Weapon::count);++w)
                     if(Avionics::accepts(spec,i,Weapon(w)))allowed.push_back(w);
                 options.push_back(std::move(allowed));
             }
@@ -527,6 +550,7 @@ struct Session {
         }
         if(op=="start"){
             auto m=parse_mission(request.at("config"));
+            set_physics_hz(m.physics_hz);
             world=std::make_unique<World>(model_root,terrain,m);
             stand.reset();
             auto result=view(*world,0,false,0);
@@ -545,18 +569,55 @@ struct Session {
         if(op=="frame" || op=="input") {
             if(a.control==Control::computer || !a.modes)
                 throw std::invalid_argument("Not a player seat");
-            if(request.contains("axes"))w.issue(id,parse_input(request.at("axes"),a));
+            const bool has_axes=request.contains("axes");
+            const bool has_prev=has_axes && request.contains("prevAxes") && request.at("prevAxes").is_object();
+            InputFrame curr_in=has_axes?parse_input(request.at("axes"),a):a.input;
+            InputFrame prev_in=has_prev?parse_input(request.at("prevAxes"),a):curr_in;
+            struct PendingBtn { int sub; std::string name; double value; };
+            std::vector<PendingBtn> pending_btns;
+            const int steps=op=="frame"?optional_index(request,"steps",1,7200):1;
             if(request.contains("buttons")){
                 const auto& buttons=request.at("buttons");
                 if(!buttons.is_array() || buttons.size()>32)throw std::invalid_argument("Invalid command list");
                 for(const auto& payload:buttons){
-                    if(!payload.is_array() || payload.size()!=2 || !payload[0].is_string())
-                        throw std::invalid_argument("Expected [name,value]");
-                    w.command(id,payload[0].get<std::string>(),scalar(payload[1],-180.,180.));
+                    if(!payload.is_array() || (payload.size()!=2 && payload.size()!=3) || !payload[0].is_string())
+                        throw std::invalid_argument("Expected [name,value] or [name,value,subtick]");
+                    const double frac=payload.size()==3?scalar(payload[2],0.,1.):0.;
+                    const int at_sub=std::clamp(int(std::floor(frac*steps)),0,steps-1);
+                    pending_btns.push_back({at_sub,payload[0].get<std::string>(),scalar(payload[1],-180.,180.)});
                 }
             }
-            if(op=="input")return {{"ok",true},{"tick",w.tick}};
-            w.advance(optional_index(request,"steps",1,7200));
+            if(op=="input"){
+                if(has_axes)w.issue(id,curr_in);
+                for(const auto& b:pending_btns)w.command(id,b.name,b.value);
+                return {{"ok",true},{"tick",w.tick}};
+            }
+            if(steps<=1 || (!has_prev && pending_btns.empty())){
+                if(has_axes)w.issue(id,curr_in);
+                for(const auto& b:pending_btns)w.command(id,b.name,b.value);
+                w.advance(steps);
+            } else {
+                // Sub-tick batching: linearly interpolate continuous axes across
+                // substeps and dispatch stamped buttons at their exact intra-frame tick.
+                for(int sub=0;sub<steps;++sub){
+                    if(has_axes){
+                        const double u=double(sub+1)/double(steps);
+                        InputFrame step_in=curr_in;
+                        if(has_prev){
+                            if(prev_in.touch.roll && curr_in.touch.roll)
+                                step_in.touch.roll=std::lerp(*prev_in.touch.roll,*curr_in.touch.roll,u);
+                            if(prev_in.touch.pitch && curr_in.touch.pitch)
+                                step_in.touch.pitch=std::lerp(*prev_in.touch.pitch,*curr_in.touch.pitch,u);
+                            step_in.touch.yaw=std::lerp(prev_in.touch.yaw,curr_in.touch.yaw,u);
+                            step_in.touch.throttle=std::lerp(prev_in.touch.throttle,curr_in.touch.throttle,u);
+                            step_in.brakes=std::lerp(prev_in.brakes,curr_in.brakes,u);
+                        }
+                        w.issue(id,step_in);
+                    }
+                    for(const auto& b:pending_btns)if(b.sub==sub)w.command(id,b.name,b.value);
+                    w.advance(1);
+                }
+            }
         } else if(op=="advance") {
             w.advance(optional_index(request,"steps",1,7200));
             return {{"ok",true},{"tick",w.tick}};

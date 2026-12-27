@@ -1,0 +1,36 @@
+{
+  "id": "A340-313",
+  "legs": [
+    {
+      "wheel": {"radius": 0.525, "width": 0.395, "count": 2, "spacing": 0.93, "axles": 1, "axle_spacing": 0},
+      "pivot": [0, -1.2, -22.4224],
+      "axle": [0, -4.195, -22.4224],
+      "retract": {"pitch_deg": 90, "roll_deg": 0, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.35},
+      "door": {"hinge": [-0.85, -2.05, -22.525], "width": 0.85, "length": 1.85, "angle_deg": -72},
+      "leaves": [{"label": "inner leaf", "hinge": [0.85, -1.9, -24.55], "width": 0.85, "length": 2.2, "angle_deg": 72}]
+    },
+    {
+      "wheel": {"radius": 0.7, "width": 0.53, "count": 2, "spacing": 0.82, "axles": 2, "axle_spacing": 1.93},
+      "pivot": [-5.34, -0.46, 3.0576],
+      "axle": [-5.34, -4.02, 2.0926],
+      "retract": {"pitch_deg": 0, "roll_deg": 82, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0},
+      "door": {"hinge": [-6.12, -0.7, 3.3], "width": 2.42, "length": 1.796, "angle_deg": -90},
+      "leaves": [{"label": "inner leaf", "hinge": [-1.052, -2.875, 3.05], "width": 2.648, "length": 3.496, "angle_deg": 90}]
+    },
+    {
+      "wheel": {"radius": 0.7, "width": 0.53, "count": 2, "spacing": 0.82, "axles": 2, "axle_spacing": 1.93},
+      "pivot": [5.34, -0.46, 3.0576],
+      "axle": [5.34, -4.02, 2.0926],
+      "retract": {"pitch_deg": 0, "roll_deg": -82, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0},
+      "door": {"hinge": [6.12, -0.7, 3.3], "width": 2.42, "length": 1.796, "angle_deg": 90},
+      "leaves": [{"label": "inner leaf", "hinge": [1.052, -2.875, 3.05], "width": 2.648, "length": 3.496, "angle_deg": 90}]
+    },
+    {
+      "wheel": {"radius": 0.7, "width": 0.53, "count": 2, "spacing": 0.8, "axles": 1, "axle_spacing": 0},
+      "pivot": [0, -2, 4.76],
+      "axle": [0, -4.02, 4.76],
+      "retract": {"pitch_deg": 90, "roll_deg": 0, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0.2},
+      "door": {"hinge": [0.8, -2.9, 3.8], "width": 0.8, "length": 3.596, "angle_deg": 86}
+    }
+  ]
+}

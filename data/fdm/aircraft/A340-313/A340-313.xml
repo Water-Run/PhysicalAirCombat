@@ -17,7 +17,7 @@
       <z>0</z>
     </location>
     <location name="EYEPOINT" unit="IN">
-      <x>-925.2602362</x>
+      <x>-896.9257087</x>
       <y>0</y>
       <z>43.2992126</z>
     </location>
@@ -139,9 +139,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>-152.7559055</x>
-          <y>-376.7716535</y>
-          <z>-73.62204724</z>
+          <x>-146.8503937</x>
+          <y>-366.1417323</y>
+          <z>-70.47244094</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -155,9 +155,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>-152.7559055</x>
-          <y>376.7716535</y>
-          <z>-73.62204724</z>
+          <x>-146.8503937</x>
+          <y>366.1417323</y>
+          <z>-70.47244094</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -171,9 +171,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>75.19685039</x>
-          <y>-751.9685039</y>
-          <z>-87.00787402</z>
+          <x>92.12598425</x>
+          <y>-755.9055118</y>
+          <z>-29.92125984</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -187,9 +187,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>75.19685039</x>
-          <y>751.9685039</y>
-          <z>-87.00787402</z>
+          <x>92.12598425</x>
+          <y>755.9055118</y>
+          <z>-29.92125984</z>
         </location>
         <orient unit="DEG">
           <x>0</x>

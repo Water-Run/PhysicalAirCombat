@@ -9,7 +9,12 @@
 
 namespace aircombat {
 
-inline constexpr double fixed_dt = 1.0 / 120.0;
+inline constexpr int default_physics_hz = 120;
+inline constexpr int min_physics_hz = 30;
+inline constexpr int max_physics_hz = 360;
+extern int physics_hz;
+extern double fixed_dt;
+void set_physics_hz(int hz);
 inline constexpr int max_engines = 10;
 inline constexpr int max_stations=6;
 
@@ -166,12 +171,14 @@ public:
     const FlightState& step(const Actuators&, double ground_m);
     void impulse(Vec offset, Vec newton_seconds);
     void weather_temperature(double temperature_c,double surface_m);
+    void attach(double mass,Vec center,Vec half);
     void shed(double mass_kg, Vec center_m, Vec extent_m, int tank=-1);
     // Find an attainable steady airborne condition at the requested TAS,
     // height, climb rate, fuel and stores. Never alter a live pilot's state.
     static std::optional<Start> trim(const std::string& model_root, const Start&);
 
 private:
+    void transfer_mass(double mass,Vec center,Vec half,int tank);
     struct Impl;
     std::unique_ptr<Impl> impl_;
 };

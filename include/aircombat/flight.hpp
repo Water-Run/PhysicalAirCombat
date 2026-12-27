@@ -17,7 +17,8 @@ enum class Weather { clear, scattered, overcast, squall };
 enum class Control { pilot, computer, remote };
 enum class End { flying, wreck, water, ejected, outside, invalid, shattered };
 enum class Intent { automatic, join, follow, patrol, observe, evade, return_home, land };
-enum class Weapon { none, gun, aim9l, aim9m, r60, r73, aim7, r27, pod, practice, aim9b, r3s, pl2 };
+// Persistent IDs in tapes and saved loadouts. Append before count.
+enum class Weapon { none, gun, aim9l, aim9m, r60, r73, aim7, r27, pod, practice, aim9b, r3s, pl2, pl5e, pl8, r27t, count };
 enum class Rack { loaded, opening, departing, empty, damaged };
 enum class Seeker { safe, standby, preparing, searching, acquiring, tracking, lost };
 
@@ -26,6 +27,7 @@ struct Mission {
     Scenario scenario=Scenario::free;
     Weather weather=Weather::scattered;
     double fuel=.75, hour=16.5;
+    int physics_hz=default_physics_hz;
     int runway=0, players=1, loadout=0;
     std::optional<std::array<Weapon,max_stations>> fit;
     std::string opponent="MiG-29A", wingman="F-5A";
@@ -48,6 +50,9 @@ struct FlightEvent {
     Weapon weapon=Weapon::none;
     int sequence=0;
     double fraction=0.;
+    Vec effect_axis{};
+    double reach=0.,deposited=0.;
+    unsigned sectors=0;
 };
 
 struct Station {
@@ -170,6 +175,8 @@ struct AircraftSlot {
     Commands commands;
     InputFrame input;
     FlightState flight;
+    Geo previous_position{};
+    Frame previous_basis{0,0,0};
     Equipment equipment;
     Avionics avionics;
     TaskState task;
@@ -234,6 +241,12 @@ struct Debris {
     double crush=0.;
     double fuel=0.;
     double work_capacity=0.;
+    // The detached shell keeps its own material coordinates. Lost cells
+    // cannot touch the ground again or be drawn at the next replay seek.
+    MaterialGrid material{};
+    Vec removed_center{};
+    Vec contact_corner(int corner) const;
+    FragmentSet erode(Motion& body,Vec point,Vec normal,double work,bool water);
 };
 
 struct Effector {
@@ -249,6 +262,7 @@ struct Effector {
     int fault=0,attached_to=-1,attachment=-1;
     double reserve=1.,charge=1.;
     Vec local{},axis{};
+    double retained_kg=0.;
 };
 
 int exercise_fault(const Mission&,int serial,Weapon,double condition);
@@ -261,14 +275,6 @@ struct Decoy {
     double age=0;
 };
 
-struct FlightSurface {
-    int part=-1;
-    double fraction=2.;
-    Vec local{};
-};
-
-// Continuous crossing test in model space against deformable collision cells.
-// Only used by the game scene. It carries no weapon specifications.
 FlightSurface sweep_surface(const Structure&,Vec start, Vec end, double pad);
 
 class World {
@@ -279,6 +285,8 @@ public:
     Mission mission;
     Terrain& ground;
     int tick=0,serial=0,event_sequence=0;
+    int hz=default_physics_hz;
+    double step_dt=1.0/double(default_physics_hz);
     std::vector<std::unique_ptr<AircraftSlot>> slots;
     std::vector<FlightEvent> history;
     std::vector<Debris> debris;
@@ -288,7 +296,7 @@ public:
     Geo practice{};
     bool practice_hit=false;
     int objective=0;
-    double time() const {return tick*fixed_dt;}
+    double time() const {return tick*step_dt;}
     AircraftSlot& at(int id);
     void command(int id,std::string_view key,double value=1);
     void issue(int id,const InputFrame& frame);

@@ -10,8 +10,9 @@ import json
 
 DATA=Path(__file__).resolve().parents[1]/"data"
 PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A")
-SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45., "B-1B":52.5}
-FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross"}
+SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45., "B-1B":52.5,
+       "Su-17M4":33., "Su-22M4":33.}
+FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet"}
 NO_TAIL={"mirage","firebird","charger","blackbird","nighthawk"}
 PILOT_EYE={"F-5A":[-2.744,0.,.796],"F-15C":[-4.718,0,1.023],"J-7G":[-2.817,0,.96],"J-10A":[-3.53,0,1.256]}
 # Positive lift is up. The negative-alpha and post-stall branches are
@@ -193,5 +194,5 @@ def generate(original,power):
         assert 0<wing["division"]<len(ribs)-1 and len(ribs)<=10 and len(a["lift"])<=32
         assert all(q[0]>p[0] for p,q in zip(ribs,ribs[1:]))
         assert all(f<t and depth>0 for _,f,t,_,depth in ribs)
-    assert len(original)==52 and set(PLAYERS)<=set(original)
+    assert len(original)==59 and set(PLAYERS)<=set(original)
     return original,power

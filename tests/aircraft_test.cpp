@@ -49,15 +49,16 @@ void registry_validation() {
 void initial_pack() {
     Registry registry;
     register_initial_aircraft(registry);
-    check(registry.all().size() == 52 && registry.all()[0].id=="F-20", "initial pack / default aircraft");
-    for (const char* id : {"F-5E", "MiG-21bis", "F-104G", "C-130H"}) {
+    check(registry.all().size() == 59 && registry.all()[0].id=="F-20", "initial pack / default aircraft");
+    for (const char* id : {"F-5E", "MiG-21bis", "F-104G", "C-130H", "B737-800"}) {
         const auto* ai = registry.find(id);
         check(ai && ai->seat == Seat::ai_only && ai->modes == 0, "missing AI-only seat");
         rejects([&] { ModePanel panel(*ai); }, "player can enter an AI aircraft");
     }
     const auto* mig = registry.find("MiG-29A");
     const auto* tiger = registry.find("F-20");
-    check(mig && tiger, "missing player aircraft");
+    const auto* j7 = registry.find("J-7G");
+    check(mig && tiger && j7 && j7->seat == Seat::player, "missing player aircraft");
     ModePanel a(*mig), b(*tiger);
     check(a.selected() == Mode::navigation && b.selected() == Mode::navigation,
           "initial mode must be navigation");

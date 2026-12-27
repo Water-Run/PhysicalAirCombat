@@ -51,6 +51,28 @@ void exercise(const char* id) {
     bend.wing[0].root_moment_nm=1.95*rated;
     for(int i=0;i<22;i++)spar.update(state,sys,bend);
     test(spar.part(RootL).detached && !spar.part(RootR).detached,"overloaded cap retained a wing");
+    Structure station_case(spec);
+    station_case.station(0,110.);
+    const auto intact=station_case.integrity();
+    station_case.station(0,0.);
+    test(std::abs(station_case.integrity()-intact)<1.e-10,"release counted as structural loss");
+    auto lateral=cruise();
+    lateral.p_rad_s=4.;
+    Structure roll(spec),reverse(spec),level(spec);
+    roll.update(lateral,sys,flex);
+    lateral.p_rad_s=-4.;
+    reverse.update(lateral,sys,flex);
+    level.update(state,sys,flex);
+    const auto left=roll.part(WingL).applied_load;
+    const auto right=roll.part(WingR).applied_load;
+    test(left.x<0. && right.x>0. && std::abs(left.x+right.x)<1.e-5,"roll tension symmetry");
+    test(std::abs(left.x-reverse.part(WingL).applied_load.x)<1.e-5 &&
+         std::abs(level.part(WingL).applied_load.x)<1.e-5,"centrifugal term at fixed nz");
+    lateral.p_rad_s=0.;lateral.angular_accel={0.,0.,7.};
+    Structure accelerated(spec);
+    accelerated.update(lateral,sys,flex);
+    test(accelerated.part(WingL).applied_load.y>0. && accelerated.part(WingR).applied_load.y<0.,
+         "angular acceleration did not oppose wing motion");
     Structure hot(spec);
     sys.controls.engines[0].cutoff=false;
     state.engines[0].running=true;

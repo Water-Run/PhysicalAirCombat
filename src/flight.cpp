@@ -229,8 +229,7 @@ void AircraftSlot::update_wheels(){
         auto& wheel=flight.wheels[i];
         const bool present=!structure.part(NoseGear+i).detached;
         if(!present)wheel={};
-        const bool mig=spec.id=="MiG-29A";
-        const double radius=i==0?(mig?.276:.228):(mig?.406:.33);
+        const double radius=gear_wheel_radius(spec,i);
         const double brake=leg_travel[i]<.995 && !commands.gear_down?1.:
             i==0?0.:std::max(commands.brake,commands.pedal[i-1]);
         const double ground_rate=wheel.speed_mps/radius;
@@ -300,17 +299,16 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     const double endurance=pilot.tolerance>0.?1.+pilot.tolerance*(2.25+1.91*pilot.reserve):spec.limit_g;
     positive_g_limit=std::min(.937*structural,endurance);
     negative_g_limit=pilot.tolerance>0.?std::max(-2.9,1.-pilot.tolerance*(1.16+1.2*pilot.reserve)):-2.9;
-    average_rate=std::lerp(average_rate,(before.nz-prior_nz)/fixed_dt,.18);
+    // Low-pass normal-load trend (dt-invariant tau = 0.10 s across 30..360 Hz).
+    // The G-limiter itself runs inside Systems::surfaces() as one unified loop
+    // so there is no competing outer bang-bang override causing limit cycles.
+    average_rate=std::lerp(average_rate,(before.nz-prior_nz)/fixed_dt,-std::expm1(-fixed_dt/.10));
     prior_nz=before.nz;
     if(keyboard_help() && mission.assist_level==2 && before.tas_mps>48. && !before.wow){
-        auto& axes=physical.stick;
-        const double prediction=before.nz+std::clamp(average_rate*.21,-1.55,1.55);
-        const double upper=saturate((positive_g_limit-.84)/std::max(1.,spec.limit_g-1.));
-        const double lower=saturate((1.-negative_g_limit)*.78/3.5);
-        const double nose_down=saturate((prediction-positive_g_limit+.39)*.32);
-        const double lift_off=saturate((negative_g_limit+.28-prediction)*.38);
-        axes.pitch=std::clamp(axes.pitch*(axes.pitch>0.?upper:lower)-nose_down+lift_off,-1.,1.);
-        axes.roll*=1.-.41*saturate((std::abs(prediction)-3.52)*.6);
+        physical.limit_g=true;
+        physical.max_g=positive_g_limit;
+        physical.min_g=negative_g_limit;
+        physical.stick.roll*=1.-.38*saturate((std::abs(before.nz)-3.52)*.42);
     }
     physical.radar_load=avionics.radar && damage.radar_health>.2;
     physical.infrared_load=avionics.irst && damage.infrared_health>.2;
@@ -359,9 +357,14 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
 void AircraftSlot::enter_wreck(End why) {
     if(!alive())return;
     end=why;impact_time=life;
-    commands.run.fill(false);
-    commands.battery=false;
-    avionics.power_down();
+    // Only total disintegration / invalid / outside states force switches off.
+    // A still-flying damaged cockpit hull keeps battery/run switches as set by
+    // the pilot; power and engines fail only from real damage, water or starvation.
+    if(why==End::shattered || why==End::invalid || why==End::outside){
+        commands.run.fill(false);
+        commands.battery=false;
+        avionics.power_down(true);
+    }
 }
 
 void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
@@ -396,7 +399,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     const double h=fixed_dt/steps;
     const bool near=f.agl_m<spec.length_m+spec.span_m*.6;
     const Floor floor=near ? Floor::sample(atlas,geo()) : Floor{f.ground_m,{0,1,0},false};
-    const double initial_vy=f.climb_mps;
+    const Vec initial_vel=body.velocity;
     bool grounded=false;
     const auto skin=collision_skin(structure,f,systems.state().controls.gear);
     std::array<Vec,part_count> sum{},location{};
@@ -422,8 +425,13 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                     const auto contact=strike_floor(body,floor,local,cell.area,cell.depth,h);
                     const double impulse=contact.impulse.length();
                     if(impulse>1.e-7){
-                        absorb(id,local,body.basis.body(contact.impulse),contact.dissipated);
-                        transmitted+=contact.impulse;
+                        const auto impulse_body=body.basis.body(contact.impulse);
+                        absorb(id,local,impulse_body,contact.dissipated);
+                        // A sliding wreck still has a deformable skin.
+                        // Do not average contacts from opposite ends into
+                        // a single blow at the centre of the named part.
+                        const double radius=std::clamp(std::sqrt(cell.area)*.36,.062,.42);
+                        structure.crush(id,local,impulse_body,radius,contact.dissipated,cell.interval,cell.panel);
                         grounded=true;
                     }
                 }
@@ -457,7 +465,10 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.east_mps=body.velocity.x;f.north_mps=-body.velocity.z;f.climb_mps=body.velocity.y;
     f.roll_deg=-angles.z/radians;f.pitch_deg=angles.x/radians;f.heading_deg=wrap_deg(-angles.y/radians);
     f.p_rad_s=-body.omega.z;f.q_rad_s=body.omega.x;f.r_rad_s=-body.omega.y;
-    f.nz=1.+(f.climb_mps-initial_vy)/(gravity*fixed_dt);
+    // True body-frame normal load factor (proper acceleration along body up),
+    // instead of world vertical climb rate which breaks under roll/pitch.
+    const Vec proper=(body.velocity-initial_vel)/fixed_dt+Vec{0.,gravity,0.};
+    f.nz=proper.dot(body.basis.up)/gravity;
     f.tas_mps=(body.velocity-wind).length();
     f.cas_mps=f.tas_mps*std::sqrt(density/1.225);
     f.qbar_pa=.5*density*f.tas_mps*f.tas_mps;

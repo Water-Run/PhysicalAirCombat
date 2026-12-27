@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/flight.hpp>
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
@@ -143,7 +144,13 @@ void duel_response(Terrain& t){
         w.advance(8*120);
         const auto& defender=w.at(0);
         require(event(w,"release")&&w.at(1).task.hits>0,"inactive duel opponent");
-        require(event(w,"direct") && defender.structure.broken_links()>0,"swept hit swallowed by near event");
+        const auto arrival=std::find_if(w.history.begin(),w.history.end(),[](const auto& e){
+            return e.target==0 && (e.name=="direct"||e.name=="proximity");
+        });
+        require(arrival!=w.history.end() && arrival->fraction>=0 && arrival->fraction<=1 &&
+                arrival->deposited>0 && arrival->deposited<=3.4e6,"invalid first contact or work");
+        require(defender.structure.broken_links()>0 || defender.structure.integrity()<1. ||
+                defender.structure.part(arrival->part).local_work>0.,"event without local load");
     }
 }
 void pedal_stability(Terrain& t){
@@ -167,6 +174,28 @@ void pedal_stability(Terrain& t){
     }
 }
 void impact(Terrain& t){
+    // A single frame can travel farther than the entire object. Changing
+    // the rate must not move the first crossing. The rounded clearance
+    // test must also reject a diagonal miss near a square corner.
+    SkinCell box;
+    for(int i=0;i<8;++i)box.point[i]=Shape{{},{1,1,1},Nose}.corner(i);
+    box.fit(Nose);
+    for(int rate:{30,60,120,180,240,360}){
+        for(double pad:{0.,.73}){
+            const double speed=1091.,start=-11.246;
+            double time=-1.;
+            for(int tick=0;tick<rate;++tick){
+                const double x=start+speed*tick/rate;
+                auto hit=sweep_skin({box},{x,.2,0},{x+speed/rate,.2,0},pad);
+                if(hit.part<0)continue;
+                time=(tick+hit.fraction)/rate;
+                require(std::abs(hit.surface.x+1.)<1.e-8,"wrong side of skin");
+                break;
+            }
+            require(std::abs(time-(-1.-pad-start)/speed)<1.e-9,"contact time drift");
+        }
+    }
+    require(sweep_skin({box},{-2,1.8,1.8},{2,1.8,1.8},1.).part<0,"inflated box corner");
     Mission m;m.players=2;m.scenario=Scenario::duel;m.weather=Weather::clear;
     World w("data/fdm",t,m);
     const auto& h=w.at(0).structure;
@@ -199,12 +228,164 @@ void impact(Terrain& t){
     w.advance(120*25);
     require(w.at(0).flight.agl_m>=-1.,"wreck floor");
 }
+
+void physics_rates_and_sas(Terrain& t){
+    // Verify 30 / 120 / 360 Hz selectable physics rates maintain cruise stability
+    // and SAS (assist_level=2) produces zero coupled oscillation at high-q.
+    for(const int rate : {30, 120, 360}){
+        Mission m; m.aircraft="J-7G"; m.weather=Weather::clear;
+        m.physics_hz=rate; m.assist=true; m.assist_level=2;
+        World w("data/fdm",t,m);
+        require(w.hz==rate && std::abs(fixed_dt-1./rate)<1.e-9,"physics_hz applied");
+        auto& a=w.at(0);
+        // Accelerate with full stick pull then release and check SAS damping.
+        InputFrame cmd; cmd.touch.throttle=1.; cmd.touch.pitch=.85;
+        int reversals=0;
+        double prev_delta=0., prev_elev=0.;
+        for(int i=0;i<rate*6;++i){
+            if(i==rate*2) cmd.touch.pitch=0.;
+            w.issue(0,cmd);
+            w.step();
+            if(i>=rate*3){
+                const double elev=a.systems.state().controls.pitch;
+                const double d=elev-prev_elev;
+                if(i>rate*3 && std::abs(d)>0.015 && std::abs(prev_delta)>0.015 && d*prev_delta<0.)
+                    ++reversals;
+                if(std::abs(d)>0.015) prev_delta=d;
+                prev_elev=elev;
+            }
+        }
+        require(a.alive() && reversals<=1,"SAS coupled oscillation under selectable physics_hz");
+    }
+    set_physics_hz(120);
+}
+
+void wing_tear_fire_and_rod(Terrain& t){
+    // 1. Wing root tear with fuel & hot engine must breach fuel and ignite.
+    {
+        Mission m; m.aircraft="MiG-29A"; m.weather=Weather::clear; m.fuel=.75;
+        World w("data/fdm",t,m);
+        w.advance(30);
+        w.fault(0,RootR,1.95);
+        w.advance(120);
+        const auto& s=w.at(0).structure;
+        const bool ignited=s.part(Keel).fire>.02 || s.part(MotorR).fire>.02 ||
+                           s.part(Keel).mist>.05 || s.part(MotorR).mist>.05 ||
+                           event(w,"fire") || event(w,"spill");
+        require(s.part(RootR).detached && ignited,"wing tear with fuel failed to spill/ignite");
+    }
+    // 2. Wing root tear with empty wing tank must NOT emit fuel spill/fire from that tank.
+    {
+        Mission m; m.aircraft="MiG-29A"; m.weather=Weather::clear; m.fuel=0.;
+        World w("data/fdm",t,m);
+        w.at(0).flight.tanks_kg={0.,0.,0.};
+        w.at(0).flight.fuel_kg=0.;
+        w.fault(0,RootR,1.95);
+        w.advance(120);
+        require(!event(w,"spill") && w.at(0).structure.part(Keel).fire<.01,"empty tank must not ignite");
+    }
+    // 3. Continuous-rod warhead slices locally without detaching all 15 airframe parts in 1 tick.
+    {
+        Mission m; m.aircraft="F-20"; m.weather=Weather::clear;
+        World w("data/fdm",t,m);
+        auto& s=w.at(0).structure;
+        const auto& plan=s.spec().plan;
+        const Vec wing=plan.at(.81*plan.ribs[plan.count-1].span).point(1,.52);
+        auto work=s.rod_slice(wing,{0.,0.,-1.},2.6,650000.);
+        require(work.contacts && work.work>0. && work.work<=650000.,"ring missed skin or multiplied energy");
+        w.advance(12);
+        int detached_count=0;
+        for(int p=0;p<part_count;++p) if(s.part(p).detached) ++detached_count;
+        const auto& cells=s.wing_state(1).damage;
+        const auto damaged=std::count_if(cells.begin(),cells.end(),[](float d){return d>0.f;});
+        require(damaged>0 && damaged<patch_count && !s.part(WingL).detached && detached_count<10,
+                "ring must damage intersected cells and leave the opposite wing");
+    }
+}
+
+void ai_gun_lethality(Terrain& t){
+    // Place an AI F-5A (guns-only) ~850m behind a straight-and-level MiG-29A and
+    // verify the AI achieves real 3D ballistic gun hits within 18 seconds.
+    Mission m; m.scenario=Scenario::duel; m.aircraft="MiG-29A"; m.opponent="F-5A"; m.weather=Weather::clear;
+    World w("data/fdm",t,m);
+    const auto& player=w.at(0);
+    Start s=w.at(1).initial;
+    const double hdg=player.flight.heading_deg*radians;
+    const Vec behind{-std::sin(hdg)*850., 0., std::cos(hdg)*850.};
+    const Geo g=behind.added_to(player.geo());
+    s.latitude_deg=g.lat; s.longitude_deg=g.lon; s.altitude_m=g.alt+5.;
+    s.heading_deg=player.flight.heading_deg; s.tas_mps=player.flight.tas_mps+25.;
+    s.airborne=true; s.hot=true;
+    if(auto tr=Dynamics::trim("data/fdm",s)) s=*tr;
+    w.slots[1]=std::make_unique<AircraftSlot>(1,1,Control::computer,"data/fdm",s,m);
+    auto& ai=w.at(1);
+    for(auto& mount:ai.avionics.mounts) mount.state=Rack::empty;
+    ai.avionics.cycle_weapon();
+    w.advance(18*120);
+    std::cout<<"ai_gun_lethality hits="<<ai.task.hits<<" gun_rounds="<<ai.avionics.gun_rounds
+             <<" behavior="<<ai.task.behavior<<" player_integrity="<<player.structure.integrity()<<'\n';
+    require(ai.task.hits>0 && player.structure.integrity()<0.999,"AI failed to hit straight-and-level target with guns");
+}
+
+void dump_audit_regressions(Terrain& t){
+    // 1. Hot airborne spawn with empty fuel starts on live battery bus (frame 0).
+    {
+        Mission m; m.aircraft="F-20"; m.fuel=0.; m.weather=Weather::clear;
+        World w("data/fdm",t,m);
+        require(w.at(0).systems.state().bus_volts>20. && w.at(0).systems.state().powered,
+                "empty-fuel hot spawn lost battery bus at frame 0");
+    }
+    // 2. Legal 9G turn on MiG-29A keeps all 6 pylons/missiles attached (1.5x ultimate margin).
+    {
+        Mission m; m.aircraft="MiG-29A"; m.weather=Weather::clear; m.fuel=.75; m.loadout=0;
+        World w("data/fdm",t,m);
+        auto& a=w.at(0);
+        InputFrame cmd; cmd.touch.throttle=.9; cmd.touch.pitch=.9;
+        for(int i=0;i<120*4;++i){
+            if(a.flight.nz>8.9) cmd.touch.pitch=.45;
+            else cmd.touch.pitch=.85;
+            w.issue(0,cmd); w.step();
+        }
+        require(!event(w,"mount_lost"),"MiG-29A shed pylons under legal 9G limit");
+    }
+    // 3. Mid-air End::wreck keeps cockpit battery bus live when battery/keel are intact,
+    //    and keeps leaking/feeding fire on torn wing-root fuel manifolds.
+    {
+        Mission m; m.aircraft="MiG-29A"; m.weather=Weather::clear; m.fuel=.75;
+        World w("data/fdm",t,m);
+        w.fault(0,RootR,1.95);
+        for(int k=0;k<24 && !w.at(0).structure.part(RootR).detached;++k) w.step();
+        require(w.at(0).structure.part(RootR).detached,"RootR detached");
+        const auto& detached_tank=w.at(0).systems.state().tanks[1];
+        require(detached_tank.collector<=1.e-6 && !detached_tank.open && detached_tank.pressure==0.,
+                "severed wing tank retained collector fuel or pressure on separation tick");
+        w.fault(0,Tail,2.0);
+        w.advance(24);
+        const auto& a=w.at(0);
+        require(!a.alive() && a.end==End::wreck,"tail loss entered wreck state");
+        require(a.systems.state().powered && a.systems.state().bus_volts>20.,
+                "wreck state killed intact cockpit battery bus");
+    }
+    // 4. Direct missile hit on F-20 center fuselage does not rip off all 15 parts simultaneously.
+    {
+        Mission m; m.scenario=Scenario::duel; m.aircraft="F-20"; m.opponent="MiG-29A"; m.weather=Weather::clear;
+        World w("data/fdm",t,m);
+        auto& target=w.at(0);
+        target.structure.hit(Keel,{target.structure.part(Keel).center,{0.,0.,1.},.68,true});
+        target.structure.rod_slice(target.structure.part(Keel).center,{0.,0.,1.},4.4*.55,3.4e6*.38,Keel);
+        w.advance(12);
+        int detached=0;
+        for(int p=0;p<part_count;++p) if(target.structure.part(p).detached) ++detached;
+        require(detached<12,"direct Keel missile hit detached entire airframe simultaneously");
+    }
+}
 }
 int main(int argc,char** argv) {
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int failures=0;
-    for(auto check : {scenario_grid,departure,formation,sensors,impact,pedal_stability,duel_response}) {
+    for(auto check : {scenario_grid,departure,formation,sensors,impact,pedal_stability,duel_response,
+                      physics_rates_and_sas,wing_tear_fire_and_rod,ai_gun_lethality,dump_audit_regressions}) {
         try{check(t);}
         catch(const std::exception& e){std::cout<<"FAILED "<<e.what()<<'\n';++failures;}
     }

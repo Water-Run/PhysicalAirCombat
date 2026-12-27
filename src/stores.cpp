@@ -3,28 +3,37 @@
 #include <algorithm>
 #include <cmath>
 #include <limits>
+#include <array>
 
 namespace aircombat {
 namespace {
 bool early(Weapon w){return w==Weapon::aim9b || w==Weapon::r3s || w==Weapon::pl2;}
 bool infrared(Weapon type){
-    return early(type) || type==Weapon::aim9l || type==Weapon::aim9m || type==Weapon::r60 || type==Weapon::r73;
+    return early(type) || type==Weapon::aim9l || type==Weapon::aim9m || type==Weapon::r60 || type==Weapon::r73 || type==Weapon::pl5e || type==Weapon::pl8 || type==Weapon::r27t;
 }
 bool radio(Weapon type){return type==Weapon::aim7 || type==Weapon::r27;}
 double store_mass(Weapon w){
     switch(w){
     case Weapon::aim9b:return 70.;
     case Weapon::r3s:case Weapon::pl2:return 75.;
+    case Weapon::pl5e:return 83.;
+    case Weapon::pl8:return 115.;
     case Weapon::aim9l: case Weapon::aim9m:return 86.;
     case Weapon::r60:return 45.;
     case Weapon::r73:return 102.;
     case Weapon::aim7:return 222.;
     case Weapon::r27:return 249.;
+    case Weapon::r27t:return 245.; // fitted training article
     case Weapon::pod:return 146.;
     case Weapon::practice:return 215.;
     default:return 0;
     }
 }
+// Distance from each simulated suspension origin to the first point on
+// its rendered mesh. Keep in persistent ID order, checked by the bake.
+constexpr std::array<double,int(Weapon::count)> nose_extent{
+    0.,0.,1.419,1.419,1.022,1.445,1.838,2.025,.999,1.002,1.402,1.402,1.402,1.440,1.480,1.759
+};
 double towards(double value,double target,double rate){
     return value+std::clamp(target-value,-rate*fixed_dt,rate*fixed_dt);
 }
@@ -85,12 +94,16 @@ bool Avionics::accepts(const Airframe& a,int k,Weapon w){
     if(a.id=="F-5A")return (k==2||k==3)&&w==Weapon::aim9b;
     if(a.id=="MiG-21bis")return k<2 && w==Weapon::r3s;
     if(a.id=="J-8I")return k<2 && w==Weapon::pl2;
+    if(a.id=="J-7G"){
+        if(w==Weapon::practice || w==Weapon::pod)return k<2;
+        return k<4 && (w==Weapon::pl5e || w==Weapon::pl8 || w==Weapon::pl2);
+    }
     const bool tiger=a.id=="F-20" || a.id=="F-5E";
     const bool eagle=a.id=="F-15C";
     if(!mig&&!tiger&&!eagle)return false;
     const bool center=k<2;
     if(w==Weapon::practice || w==Weapon::pod)return center&&!eagle;
-    if(mig)return w==Weapon::r73 || w==Weapon::r60 || (center && w==Weapon::r27);
+    if(mig)return w==Weapon::r73 || w==Weapon::r60 || (center && (w==Weapon::r27 || w==Weapon::r27t));
     if(eagle && k>=4)return w==Weapon::aim7;
     return w==Weapon::aim9m || w==Weapon::aim9l || (center && w==Weapon::aim7 && a.id!="F-5E");
 }
@@ -109,6 +122,11 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
             if(a.id=="F-5A")w=Weapon::aim9b;
             else if(a.id=="MiG-21bis")w=Weapon::r3s;
             else if(a.id=="J-8I")w=Weapon::pl2;
+            else if(a.id=="J-7G"){
+                if(preset_ground)w=k<2?(k==0?Weapon::practice:Weapon::pod):Weapon::none;
+                else if(m.loadout==1)w=k<4?Weapon::pl5e:Weapon::none;
+                else w=k<2?Weapon::pl8:k<4?Weapon::pl5e:Weapon::none;
+            }
             else if(k<2){
                 if(preset_ground)w=k==0?Weapon::practice:Weapon::pod;
                 else if(m.loadout==1 || a.id=="F-5E")w=mig?Weapon::r60:Weapon::aim9l;
@@ -149,27 +167,7 @@ void Avionics::power_down(bool clear_visual){
 }
 
 FlightSurface sweep_surface(const Structure& structure,Vec start,Vec end,double pad) {
-    const Vec path=end-start;
-    FlightSurface hit;
-    for(int id=0;id<part_count;++id){
-        const auto& p=structure.part(id);
-        if(!p.active || p.detached || (id>=NoseGear && id<=GearR))continue;
-        Vec center=p.center;
-        if(p.bent)for(Vec v:p.delta)center+=v*.125;
-        const auto q=start-center;
-        double begin=0,stop=1;
-        auto axis=[&](double x,double dx,double h){
-            h+=pad;
-            if(std::abs(dx)<1.e-9)return std::abs(x)<=h;
-            auto t1=(-h-x)/dx, t2=(h-x)/dx;
-            if(t1>t2)std::swap(t1,t2);
-            begin=std::max(t1,begin);stop=std::min(t2,stop);
-            return stop>=begin;
-        };
-        if(axis(q.x,path.x,p.half.x) && axis(q.y,path.y,p.half.y) &&
-           axis(q.z,path.z,p.half.z) && begin<hit.fraction)hit={id,begin,start+path*begin};
-    }
-    return hit;
+    return sweep_skin(collision_skin(structure,{},0.),start,end,pad);
 }
 
 void World::avionics(AircraftSlot& a) {
@@ -302,6 +300,17 @@ void World::update_objects(){
         if(shot.attached_to>=0){
             const auto& carrier=at(shot.attached_to);
             if(carrier.end==End::shattered || carrier.structure.part(shot.attachment).detached){
+                if(shot.retained_kg>0.){
+                    Debris loose{shot.owner,-1,shot.pos,shot.vel,{},{}};
+                    loose.mass=shot.retained_kg;loose.serial=++serial;
+                    debris.push_back(loose);
+                    auto& airframe=at(shot.attached_to);
+                    if(airframe.end!=End::shattered){
+                        const double r=std::clamp(.23*std::cbrt(loose.mass/80.),.11,.32);
+                        airframe.dynamics.shed(loose.mass,shot.local,{r,r,nose_extent.at(int(shot.type))});
+                        airframe.flight.mass_kg=std::max(1.,airframe.flight.mass_kg-loose.mass);
+                    }
+                }
                 shot.age=-1.;continue;
             }
             shot.pos=carrier.frame().world(carrier.structure.material_point(shot.attachment,shot.local)).added_to(carrier.geo());
@@ -356,11 +365,25 @@ void World::update_objects(){
                         }
                     }
                     if(!shot.distracted){
-                        // Fixed arcade turn response for all training tokens.
-                        // Interpolation shortens near the visible marker so a
-                        // token cannot orbit an unmoving point indefinitely.
-                        const double k=std::lerp(.049,.305,saturate(1.-relative.length()/310.));
-                        line=(line+(relative.normalized()-line)*k).normalized();
+                        // True 3D Proportional Navigation (N=3.5) with weapon-authentic
+                        // lateral G limits, replacing unbounded 44 rad/s pure pursuit.
+                        const double r_len=std::max(1.,relative.length());
+                        const Vec v_rel=subject.velocity()-shot.vel;
+                        const double closing=std::max(1.,-relative.dot(v_rel)/r_len);
+                        const Vec los_rate=relative.cross(v_rel)/(r_len*r_len);
+                        const double max_g=early(shot.type)?14.:shot.type==Weapon::r60?26.:
+                            radio(shot.type)?28.:(shot.type==Weapon::r73||shot.type==Weapon::pl8)?38.:32.;
+                        const double speed_m=std::max(120.,shot.vel.length());
+                        Vec a_lat=los_rate.cross(line)*(3.5*closing);
+                        // Gentle pure-pursuit term only at low closing speed (tail chase).
+                        if(closing<80.){
+                            const Vec aim_err=relative*(1./r_len)-line;
+                            a_lat+=aim_err*(std::min(12.,max_g*.35)*gravity);
+                        }
+                        const double a_lim=max_g*gravity;
+                        const double a_mag=a_lat.length();
+                        if(a_mag>a_lim) a_lat=a_lat*(a_lim/a_mag);
+                        line=(line+a_lat*(fixed_dt/speed_m)).normalized();
                     }
                 }
             }
@@ -374,54 +397,124 @@ void World::update_objects(){
         }
         shot.pos=(shot.vel*fixed_dt).added_to(shot.pos);
         bool resolved=false;
-        for(auto& target:slots) {
-            if(!target->alive() || target->team==source.team || target.get()==&source)continue;
-            Vec to=Vec::between(target->geo(),shot.pos);
-            if(to.squared()>std::pow(24.+target->spec.span_m*.8,2))continue;
-            const Frame frame=target->frame();
-            const Vec old=frame.body(Vec::between(target->geo(),prior)+target->velocity()*fixed_dt);
-            const Vec now=frame.body(to);
-            auto direct=sweep_surface(target->structure,old,now,0.);
-            const bool close=direct.part<0 && seek && shot.age>.42 && shot.fault!=3;
-            // A swept body collision takes precedence over a nearby game
-            // event. The old broad phase removed the object the moment it
-            // touched a padded box, one tick before an actual impact.
-            if(close){
-                auto near=sweep_surface(target->structure,old,now,2.11);
-                if(near.part<0)continue;
-                const auto& part=target->structure.part(near.part);
-                if((now-old).dot(now-part.center)<0. && part.distance(now)<part.distance(old))continue;
-                direct=near;
+        const auto axis=shot.vel.normalized();
+        const double nose=nose_extent.at(int(shot.type));
+        const Vec tip=axis*nose;
+        const double armed=seek&&shot.fault!=3?(.42-(shot.age-fixed_dt))/fixed_dt:2.;
+        FlightSurface first;
+        AircraftSlot* target=nullptr;
+        bool nearby=false;
+        for(const auto& candidate:slots) {
+            if(!candidate->alive() || candidate->team==source.team || candidate.get()==&source)continue;
+            const auto& plane=*candidate;
+            const auto end=Vec::between(plane.geo(),shot.pos);
+            const auto start=Vec::between(plane.previous_position,prior);
+            // The entire relative path can cross a wing between ticks.
+            const auto radius=std::max(plane.spec.span_m,plane.spec.length_m)+nose+5.;
+            if(end.length()>radius+(end-start).length())continue;
+            const Vec old=plane.previous_basis.body(start);
+            const Vec now=plane.frame().body(end);
+            const auto skin=collision_skin(plane.structure,plane.flight,plane.systems.state().controls.gear);
+            auto hit=sweep_skin(skin,old+plane.previous_basis.body(tip),now+plane.frame().body(tip));
+            bool proximity=false;
+            if(armed<=1.){
+                const double begin=std::max(0.,armed);
+                const double reach=radio(shot.type)?3.6:2.3;
+                auto field=sweep_skin(skin,old+(now-old)*begin,now,reach);
+                if(field.part>=0){
+                    field.fraction=begin+(1.-begin)*field.fraction;
+                    if(field.fraction<hit.fraction){hit=field;proximity=true;}
+                }
             }
-            if(direct.part<0)continue;
+            if(hit.part<0 || hit.fraction>=first.fraction)continue;
+            first=hit;target=candidate.get();nearby=proximity;
+        }
+        if(target){
+            const double fraction=first.fraction;
+            const auto frame=target->frame();
+            const Vec direction=frame.body(axis);
+            const auto center=Vec::between(prior,shot.pos)*fraction;
+            const auto event_pos=(center+(nearby?Vec{}:tip)).added_to(prior);
+            const auto age=shot.age-(1.-fraction)*fixed_dt;
+            const Vec point=first.surface;
+            const int part=first.part;
+            const auto& material=target->structure.part(part);
+            const Vec relative=shot.vel-Motion::flight(target->flight).point_velocity(point);
+            const auto incoming=frame.body(relative);
+            const double incidence=saturate(-incoming.normalized().dot(first.normal));
+            const double kg=shot.type==Weapon::gun?.102:std::max(1.,store_mass(shot.type));
+            const double effective=kg*target->flight.mass_kg/(kg+target->flight.mass_kg);
+            const double kinetic=.5*effective*relative.squared();
+            const double patch=shot.type==Weapon::gun?.079:std::clamp(.23*std::cbrt(kg/80.),.11,.32);
+            const double area=std::max(.01,4.*(material.half.x*material.half.y+material.half.y*material.half.z+material.half.x*material.half.z));
+            const double local_budget=target->structure.residual_work(part)*std::min(1.,6.*patch*patch/area);
+            const double work=nearby?0.:std::min(kinetic*(.08+.92*incidence*incidence),local_budget*2.);
+            const double retained=std::sqrt(std::max(0.,1.-work/std::max(.001,kinetic)));
+            const Vec impulse=incoming*(effective*(1.-retained));
+            if(work>0.){
+                target->structure.crush(part,point,impulse,patch,work,first.interval,first.panel);
+                target->dynamics.impulse(point,impulse);
+                target->absorb(part,point,impulse,work);
+            }
             if(shot.fault==3){
-                // An inert game object may remain attached to the struck
-                // material. No area event and no score for a detonation.
-                shot.attached_to=target->id;shot.attachment=direct.part;
-                shot.axis=(now-old).normalized();
-                shot.local=direct.local-shot.axis*.89;
-                shot.vel=target->velocity();shot.plume=shot.motor=0.;
-                target->structure.hit(direct.part,{direct.local,shot.axis,.227,false});
-                record("inert_contact",source,target->id,direct.part,shot.age,shot.type,shot.pos);
-                break;
+                // Only a penetrated, still supported patch can retain an
+                // inert object. Spent and glancing objects remain ballistic.
+                const double normal_work=kinetic*incidence*incidence;
+                const bool embedded=incidence>.55 && normal_work>local_budget*.20 &&
+                    kinetic<=local_budget && !material.detached;
+                if(embedded){
+                    shot.attached_to=target->id;shot.attachment=part;shot.axis=direction;
+                    const double depth=patch*saturate(normal_work/std::max(.01,local_budget));
+                    shot.local=point-direction*std::max(0.,nose-depth);
+                    shot.vel=target->velocity();shot.plume=shot.motor=0.;
+                    shot.pos=frame.world(shot.local).added_to(target->geo());
+                    shot.retained_kg=kg;
+                    target->dynamics.attach(kg,shot.local,{patch,patch,nose});
+                    target->flight.mass_kg+=kg;
+                    record("inert_contact",source,target->id,part,age,shot.type,event_pos,fraction);
+                }else{
+                    auto outgoing=incoming*retained;
+                    if(incidence<.45)outgoing-=first.normal*(1.12*outgoing.dot(first.normal));
+                    Debris loose{source.id,-1,event_pos,target->velocity()+frame.world(outgoing),{},{}};
+                    loose.mass=kg;loose.half={patch*.5,patch*.5,std::max(.05,nose)};
+                    loose.serial=++serial;debris.push_back(loose);
+                    record(incidence<.45?"ricochet":"inert_exit",source,target->id,part,age,shot.type,event_pos,fraction);
+                    resolved=true;
+                }
+            }else{
+                BurstWork blast;
+                double reach=0.;
+                if(seek){
+                    // Entertainment-scale effect budgets. Ring and pressure
+                    // share a single budget. Neither assigns a breakup state.
+                    reach=radio(shot.type)?4.4:2.9;
+                    const double energy=radio(shot.type)?3.4e6:shot.type==Weapon::r60?1.35e6:2.2e6;
+                    const auto origin=nearby?first.local:point-direction*.01;
+                    const double ring=radio(shot.type)||shot.type==Weapon::r27t?.58:0.;
+                    blast=target->structure.burst(origin,direction,reach,energy,ring,point-origin);
+                    target->dynamics.impulse(point,blast.impulse);
+                    if(blast.work>0.)target->absorb(part,point,blast.impulse,blast.work);
+                }
+                if(work+blast.work>0.){++source.task.hits;source.task.score+=nearby?35:65;}
+                record(nearby?"proximity":"direct",source,target->id,part,age,shot.type,event_pos,fraction);
+                auto& event=history.back();
+                event.effect_axis=axis;event.reach=reach;event.deposited=work+blast.work;event.sectors=blast.contacts;
+                resolved=true;
             }
-            if(close) target->structure.nearby(direct.local,.926);
-            else {
-                const double value=shot.type==Weapon::gun?.217:shot.type==Weapon::practice?.42:1.31;
-                target->structure.hit(direct.part,{direct.local,now-old,value,direct.part==MotorL||direct.part==MotorR});
-                if(seek)target->structure.nearby(direct.local,.718);
-            }
-            ++source.task.hits;
-            source.task.score+=close?35:65;
-            record(close?"proximity":"direct",source,target->id,direct.part,shot.age,shot.type,shot.pos);
             separate(*target);
             if(!target->alive()){++source.task.defeats;source.task.score+=200;}
-            resolved=true;break;
         }
         if(shot.attached_to>=0)continue;
-        if(!resolved && (shot.pos.alt<=ground.surface(shot.pos.lat,shot.pos.lon) || shot.pos.alt<0)){
-            const double miss=relative(shot.pos,practice).horizontal();
-            record("surface",source,-1,-1,miss,shot.type,shot.pos);
+        const double ground_alt=ground.surface(shot.pos.lat,shot.pos.lon);
+        if(!resolved && (shot.pos.alt<=ground_alt || shot.pos.alt<0)){
+            const double prior_gap=std::max(0.,prior.alt-ground.surface(prior.lat,prior.lon));
+            const double cur_gap=std::max(0.,shot.pos.alt-ground_alt);
+            const double sub_f=std::clamp(prior_gap/std::max(1.e-6,prior_gap+(ground_alt-shot.pos.alt)+cur_gap),0.,1.);
+            const Geo surf_pos{std::lerp(prior.lat,shot.pos.lat,sub_f),
+                               std::lerp(prior.lon,shot.pos.lon,sub_f),
+                               std::max(0.,std::lerp(prior.alt,shot.pos.alt,sub_f))};
+            const double miss=relative(surf_pos,practice).horizontal();
+            record("surface",source,-1,-1,miss,shot.type,surf_pos,sub_f);
             if(mission.scenario==Scenario::range && miss<96.){
                 practice_hit=true;source.task.score+=120;
             }

@@ -27,6 +27,8 @@ struct Commands {
     bool battery = false;
     std::array<bool,max_engines> run{};
     bool parking = true, gear_down = true, assist = true;
+    bool limit_g = false;
+    double max_g = 9., min_g = -3.;
     double brake = 0, flaps = 0, speed_brake = 0;
     double elevator_trim = 0, aileron_trim = 0, rudder_trim = 0;
     std::array<double,2> pedal{};
@@ -86,6 +88,13 @@ public:
     const SystemsState& state() const noexcept { return state_; }
     static Commands initial(const Start& start);
     void retire(){state_=SystemsState{};state_.charge=0.;state_.controls.gear=0.;}
+    void clamp_tank(int tank,double kg){
+        if(tank<0 || tank>=3)return;
+        auto& t=state_.tanks[tank];
+        if(kg<=1.e-6){t={};t.last_kg=0.;return;}
+        t.collector=std::min(t.collector,kg);
+        if(t.last_kg>kg)t.last_kg=kg;
+    }
 
 private:
     void fuel_network(const FlightState&,const Commands&,const DamageEffects&);

@@ -1,0 +1,86 @@
+{
+  "id": "J-7G",
+  "legs": [
+    {
+      "wheel": {
+        "radius": 0.245,
+        "width": 0.1372,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        0,
+        -0.46,
+        -3.3944
+      ],
+      "axle": [
+        0.0,
+        -1.345,
+        -3.5544
+      ],
+      "retract": {
+        "pitch_deg": 94.5,
+        "roll_deg": 0,
+        "roll_sine_deg": 0,
+        "swivel_deg": 0,
+        "shorten_m": 0
+      }
+    },
+    {
+      "wheel": {
+        "radius": 0.335,
+        "width": 0.21775,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        -1.3,
+        -0.31,
+        0.7126
+      ],
+      "axle": [
+        -1.345,
+        -1.255,
+        0.7126
+      ],
+      "retract": {
+        "pitch_deg": 0,
+        "roll_deg": 103,
+        "roll_sine_deg": 0,
+        "swivel_deg": 0,
+        "shorten_m": 0
+      }
+    },
+    {
+      "wheel": {
+        "radius": 0.335,
+        "width": 0.21775,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        1.3,
+        -0.31,
+        0.7126
+      ],
+      "axle": [
+        1.345,
+        -1.255,
+        0.7126
+      ],
+      "retract": {
+        "pitch_deg": 0,
+        "roll_deg": -103,
+        "roll_sine_deg": 0,
+        "swivel_deg": 0,
+        "shorten_m": 0
+      }
+    }
+  ]
+}

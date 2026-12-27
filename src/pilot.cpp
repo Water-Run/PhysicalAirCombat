@@ -81,7 +81,7 @@ void World::sense(AircraftSlot& actor) {
     }
     // Delayed formation link: only first-hand detections, never an endless
     // echo of an old shared sighting. No weapon lock on datalink alone.
-    if(tick%60==0 && actor.systems.state().powered) for(const auto& wing:slots) {
+    if(tick%std::max(1,hz/2)==0 && actor.systems.state().powered) for(const auto& wing:slots) {
         if(wing->team!=actor.team || wing.get()==&actor || !wing->alive() ||
            !wing->systems.state().powered || exp_range(eye,wing->geo())>28000.)continue;
         for(auto c:wing->avionics.contacts) {
@@ -105,8 +105,10 @@ void World::decide(AircraftSlot& a){
     const Geo pos=a.geo();
     const bool civilian=airline(a.model());
     const Runway& field=runways()[mission.runway];
-    const double dt=.05;
+    const double dt=double(std::max(1,hz/20))/double(std::max(1,hz));
     task.time_in_state+=dt;
+    bool gun_track=false;
+    double gun_az_deg=0., gun_el_deg=0.;
     if(now>=task.intent_until)task.assigned=Intent::automatic;
     const bool impaired=a.structure.effects().aero.lift<.87 || a.structure.effects().aero.tail<.81 ||
                         a.structure.effects().engine_health[0]<.35;
@@ -170,39 +172,81 @@ void World::decide(AircraftSlot& a){
         }
     } else if(next==Intent::observe && chosen && !civilian) {
         const auto rel=relative(pos,chosen->position);
-        const double range=rel.distance();
+        const Vec to_target=Vec::between(pos,chosen->position);
+        const double range=to_target.length();
+        const Vec los=range>1.e-3?to_target*(1./range):Vec{0,0,-1};
+        const Vec rel_vel=chosen->velocity-a.velocity();
+        const double closing=-los.dot(rel_vel);
         task.waypoint=chosen->position;
         task.behavior=chosen->shared?"shared":range>8300.?"bvr":"acm";
         v.selected=chosen->id;
         v.mode=range>8300.?Mode::search:Mode::boresight;
         v.radar=true;v.lock_request=true;
-        desired_heading=rel.bearing_deg();
-        const double turn_error=std::abs(signed_deg(desired_heading-f.heading_deg));
+        // Two-iteration ballistic lead solution using only the pilot-observable
+        // contact position/velocity and the aircraft's own gun muzzle speed.
+        constexpr double gun_muzzle_mps=641.;
+        double tof=std::clamp(range/std::max(240.,gun_muzzle_mps+closing),.04,2.4);
+        Vec lead=to_target+rel_vel*tof+Vec{0.,.5*gravity*tof*tof,0.};
+        tof=std::clamp(lead.length()/gun_muzzle_mps,.04,2.4);
+        lead=to_target+rel_vel*tof+Vec{0.,.5*gravity*tof*tof,0.};
+        const double lead_dist=std::max(1.,lead.length());
+        const Vec body_lead=a.frame().body(lead*(1./lead_dist));
+        const double aim_az=std::atan2(body_lead.x,std::max(1.e-4,-body_lead.z))/radians;
+        const double aim_el=std::atan2(body_lead.y,std::max(1.e-4,-body_lead.z))/radians;
+        const double aim_err=std::hypot(aim_az,aim_el);
+        const bool front_hemi=body_lead.z<-.5;
+        desired_heading=range<2400. && !chosen->shared
+            ? std::atan2(lead.x,-lead.z)/radians
+            : rel.bearing_deg();
+        const double turn_error=std::abs(signed_deg(rel.bearing_deg()-f.heading_deg));
         const bool stale=chosen->age>.42 || chosen->shared;
         desired_height=std::max(peak+320.,chosen->position.alt+(stale?175.:.0));
-        desired_speed=std::clamp(chosen->velocity.length()+46.,166.,246.);
-        bank_limit=range>8300.?49.:std::min(74.,46.+.36*std::max(0.,f.cas_mps-85.));
+        desired_speed=std::clamp(chosen->velocity.length()+54.,170.,275.);
+        bank_limit=range>8300.?49.:std::min(78.,48.+.38*std::max(0.,f.cas_mps-85.));
         if(turn_error>64. && range<4300.){
             task.behavior="turn";
-            desired_speed=std::max(172.,desired_speed-26.);
+            desired_speed=std::max(176.,desired_speed-24.);
         }
         // A short-range sight should not permanently remove a radar
         // contact on the edge of the field of view.
-        if(!chosen->visual || turn_error>11.)v.mode=Mode::search;
+        if(!chosen->visual || turn_error>14.)v.mode=Mode::search;
         if(v.selected_weapon()==Weapon::none || (v.selected_weapon()==Weapon::gun &&
                 std::any_of(v.mounts.begin(),v.mounts.end(),[](const auto& mount){return mount.state==Rack::loaded;})))
             v.cycle_weapon();
         v.armed=practice && !chosen->shared;
+        const Weapon selected_w=v.selected_weapon();
+        const bool missile_ready=selected_w!=Weapon::none && selected_w!=Weapon::gun &&
+            selected_w!=Weapon::practice && selected_w!=Weapon::pod;
+        const bool radar_missile=selected_w==Weapon::aim7 || selected_w==Weapon::r27;
+        const bool early_ir=selected_w==Weapon::aim9b || selected_w==Weapon::pl2;
+        const double min_launch=radar_missile?1200.:650.;
+        const double max_launch=radar_missile?26000.:early_ir?4400.:9500.;
+        const double max_boresight=radar_missile?38.:24.;
         const bool committed=std::any_of(objects.begin(),objects.end(),[&](const auto& o){
-            return o.owner==a.id && o.target==chosen->id && o.age<5. && !o.distracted;
+            const bool is_radar=o.type==Weapon::aim7 || o.type==Weapon::r27;
+            return o.owner==a.id && o.target==chosen->id && !o.distracted &&
+                o.charge>0. && o.age<(is_radar?14.:8.);
         });
-        if(v.armed && !stale && !committed && v.locked && now-v.last_shot>4.8 && v.seeker==Seeker::tracking)
+        if(v.armed && missile_ready && !stale && !committed && v.locked &&
+           now-v.last_shot>4.8 && v.seeker==Seeker::tracking &&
+           range>=min_launch && range<=max_launch && turn_error<max_boresight)
             v.trigger=true;
-        if(v.armed && chosen->visual && !stale && range<1060. && turn_error<4.2 &&
-           v.gun_heat<.69 && std::fmod(task.time_in_state,1.25)<.42)
-            v.cannon=true;
-        if(!chosen->shared && range<420.){
-            // Minimum game separation. Do not command intersecting positions.
+        // Close-in 3D ballistic gun tracking: match closing speed in the kill
+        // zone and drive the boresight directly onto the 3D lead pipper.
+        if(v.armed && chosen->visual && !stale && range<1650. && range>185. &&
+           front_hemi && !avoid && !slow && v.gun_rounds>0){
+            gun_track=true;
+            gun_az_deg=aim_az;
+            gun_el_deg=aim_el;
+            task.behavior="guns";
+            if(range<1050.)
+                desired_speed=std::clamp(chosen->velocity.length()+std::clamp((range-420.)*.085,-24.,42.),145.,265.);
+            if(range<1180. && aim_err<2.5 && v.gun_heat<.78 && std::fmod(task.time_in_state,.95)<.58)
+                v.cannon=true;
+        }
+        if(!chosen->shared && (range<185. || (range<270. && closing>45.))){
+            // Minimum collision-avoidance separation without aborting gun runs prematurely.
+            gun_track=false;
             task.behavior="separate";
             desired_heading=f.heading_deg+(a.id%2?64.:-64.);
             desired_height+=115.;
@@ -247,15 +291,24 @@ void World::decide(AircraftSlot& a){
         bank_limit=12.;
     }
     const double turn=signed_deg(desired_heading-f.heading_deg);
-    const double target_roll=std::clamp(1.26*turn,-bank_limit,bank_limit);
+    const double target_roll=gun_track
+        ? std::clamp(2.1*turn,-bank_limit,bank_limit)
+        : std::clamp(1.26*turn,-bank_limit,bank_limit);
     const double max_climb=std::max(4.,std::min(civilian?12.:58.,.51*(f.cas_mps-69.)));
     const double climb=std::clamp((desired_height-f.altitude_m)*.141,-31.,max_climb);
     const double bank_comp=std::max(0.,1./std::max(.3,std::cos(f.roll_deg*radians))-1.);
     const double speed_error=desired_speed-f.tas_mps;
     auto& axes=cmd.stick;
-    axes.roll=std::clamp(.0165*signed_deg(target_roll-f.roll_deg)-.21*f.p_rad_s,-.81,.81);
-    axes.pitch=std::clamp((climb-f.climb_mps)*.0123+bank_comp/(a.spec.limit_g-1.)-.183*f.q_rad_s,-.51,.73);
-    axes.yaw=clamp_command(.007*turn-.57*f.r_rad_s);
+    axes.roll=std::clamp((gun_track?.022:.0165)*signed_deg(target_roll-f.roll_deg)-.21*f.p_rad_s,-.85,.85);
+    if(gun_track){
+        // Directly pull/push the gun boresight onto the 3D ballistic lead pipper
+        // in body coordinates, using coordinated rudder for small azimuth trim.
+        axes.pitch=std::clamp(.095*gun_el_deg+bank_comp/(a.spec.limit_g-1.)-.26*f.q_rad_s,-.55,.78);
+        axes.yaw=clamp_command(.052*gun_az_deg-.55*f.r_rad_s);
+    } else {
+        axes.pitch=std::clamp((climb-f.climb_mps)*.0123+bank_comp/(a.spec.limit_g-1.)-.183*f.q_rad_s,-.51,.73);
+        axes.yaw=clamp_command(.007*turn-.57*f.r_rad_s);
+    }
     if(slow && !cmd.gear_down) axes.pitch=std::min(axes.pitch,-.086);
     if(f.wow) {
         axes.roll=0;axes.pitch=f.cas_mps>76 && !cmd.gear_down?.42:0;
