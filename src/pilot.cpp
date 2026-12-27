@@ -41,7 +41,8 @@ void World::sense(AircraftSlot& actor) {
         const double range=delta.distance();
         if(range>51500.)continue;
         const double offset=std::abs(signed_deg(delta.bearing_deg()-actor.flight.heading_deg));
-        const double vis=visibility(mission,eye,other.geo());
+        const auto path=transmission(mission,eye,other.geo(),time());
+        const double vis=path.visible;
         const double size=std::clamp(other.spec.span_m/10.,.51,3.3);
         const bool visual=range<(.55+.45*size)*vis*8550. && offset<138.;
         // Relative detection in a fictional training world. Angular response
@@ -52,7 +53,7 @@ void World::sense(AircraftSlot& actor) {
         const double profile=other.model()=="F-117A"?.48+.52*std::pow(std::abs(std::sin(3*aspect)),4):breadth;
         const double strength=std::sqrt(size*profile*finish);
         const double envelope=v.mode==Mode::vertical?17.:v.mode==Mode::boresight?12.:65.;
-        const bool detected=radar && offset<envelope && range<47000.*strength*equipment.radar_health;
+        const bool detected=radar && offset<envelope && range<47000.*strength*equipment.radar_health*path.radio;
         if(!visual && !detected && !thermal_eye)continue;
         double thermal=.035;
         for(int e=0;e<other.spec.engine_count;++e) {
@@ -61,7 +62,7 @@ void World::sense(AircraftSlot& actor) {
                      (power.afterburner?.61:0)+other.structure.part(engine_part(e)).fire;
         }
         const double aspectHeat=.35+.65*std::max(0.,std::cos(aspect));
-        const double heat=std::min(1.5,thermal)*vis*aspectHeat;
+        const double heat=std::min(1.5,thermal)*path.infrared*aspectHeat;
         // The fitted search window observes scene radiance separately from
         // the radar and the pilot. These are relative game display units.
         bool infrared=false;

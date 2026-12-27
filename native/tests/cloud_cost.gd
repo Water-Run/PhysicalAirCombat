@@ -27,7 +27,7 @@ func _initialize()->void:
     print("Cloud test ",RenderingServer.get_video_adapter_name()," ",scene.size," baseline=",baseline)
     call_deferred("run")
 func run()->void:
-    for k in [1,2,3]:
+    for k in [1,2,3,4,5]:
         var cost:Array=[]
         var actual:Array=[]
         var t0:=Time.get_ticks_usec()
@@ -35,8 +35,8 @@ func run()->void:
         air.setup({"weather":k,"hour":16.5,"day":20813})
         for i in 148:
             var t:=i/60.
-            geo.set_origin([26.0,119.36+t*.0014,[0.,1060.,3110.,1870.][k]])
-            camera.rotation=Vector3([0.,.202,-.38,.01][k],.227*t,0.)
+            geo.set_origin([26.0,119.36+t*.0014,[0.,1060.,3110.,1870.,3690.,12800.][k]])
+            camera.rotation=Vector3([0.,.202,-.38,.01,.08,-.68][k],.227*t,0.)
             air.sync(geo,t)
             await RenderingServer.frame_post_draw
             if i>=36:

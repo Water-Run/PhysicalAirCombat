@@ -6,7 +6,7 @@ const MAGIC:=0x33434150
 const HZ:=120
 const LIMIT:=64*1024*1024
 const CONFIG:=["aircraft","runway","scenario","weather","loadout","stations","fuel","assist","assistLevel",
-    "hour","seed","players","opponent","wingman","temperature","wind_north","wind_east","pressure","pressure_msl",
+    "hour","seed","weatherSeed","cover","rain","humidity","players","opponent","wingman","temperature","wind_north","wind_east","pressure","pressure_msl",
     "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection"]
 var file:FileAccess

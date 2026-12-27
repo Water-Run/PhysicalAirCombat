@@ -45,7 +45,9 @@ Mission parse_mission(const json& j) {
     if(!j.is_object()) throw std::invalid_argument("Expected mission settings");
     Mission m;
     m.scenario=Scenario(optional_index(j,"scenario",0,8));
-    m.weather=Weather(optional_index(j,"weather",1,3));
+    m.weather=Weather(optional_index(j,"weather",1,int(Weather::cyclone)));
+    if(j.contains("weatherSeed"))m.weather_seed=optional_index(j,"weatherSeed",0,10000000);
+    if(j.contains("cover"))m.cover=scalar(j.at("cover"),0.,1.);
     m.runway=optional_index(j,"runway",0,int(runways().size())-1);
     m.loadout=optional_index(j,"loadout",0,3);
     m.players=optional_index(j,"players",1,8);
@@ -390,6 +392,20 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
     frame["state"]["assistLevel"]=w.mission.assist_level;
     const auto gust=wind_at(w.mission,a.geo(),w.time());
     frame["state"]["wind"]={rounded(gust.north+a.initial.wind_north_mps),rounded(gust.east+a.initial.wind_east_mps),rounded(gust.up)};
+    frame["state"]["atmosphere"]={{"base",rounded(gust.base)},{"top",rounded(gust.top)},
+        {"cover",rounded(gust.cover)},{"density",rounded(gust.condensate)},{"convection",rounded(gust.convection)},
+        {"rain",rounded(gust.rain)},{"msl",rounded(gust.pressure_hpa)},{"shear",rounded(gust.shear)},
+        {"cooling",rounded(gust.cooling)}};
+    if(!w.flashes.empty()){
+        auto& flashes=frame["lightning"]=json::array();
+        for(const auto& flash:w.flashes){
+            auto channel=json::array();
+            for(const auto& p:flash.channel)channel.push_back(location(p));
+            flashes.push_back({{"id",flash.id},{"channel",std::move(channel)},
+                {"age",rounded((w.tick-flash.tick-flash.fraction)*w.step_dt,1.e5)}});
+        }
+    }
+    frame["state"]["surgeHeatJ"]=rounded(a.systems.state().surge_heat_j);
     auto& peers=frame["peers"]=json::array();
     auto& debris=frame["debris"]=json::array();
     auto& objects=frame["objects"]=json::array();
@@ -399,7 +415,7 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
     const auto can_see=[&](Geo target) {
         if(director)return true;
         const double d=relative(a.geo(),target).distance();
-        return d<12000.*visibility(w.mission,a.geo(),target) && !w.terrain_masked(a.geo(),target);
+        return d<12000.*visibility(w.mission,a.geo(),target,w.time()) && !w.terrain_masked(a.geo(),target);
     };
     for(const auto& other:w.slots){
         if(other->id==a.id || !can_see(other->geo()))continue;
@@ -460,7 +476,7 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
         rubble.push_back(std::move(group));
     }
     for(const auto& e:w.history)if(e.tick>=since &&
-        (director || e.actor==a.id || e.target==a.id ||
+        (director || e.name=="lightning" || e.actor==a.id || e.target==a.id ||
         ((e.name=="impact" || e.name=="breakup" || e.name=="water_breakup" ||
           e.name=="collision" || e.name=="separation") && can_see(e.point))))
         events.push_back(event_json(e,w.step_dt));

@@ -1,8 +1,14 @@
 # PhysicalAirCombat 飞行速查
 
-基于物理的飞行战斗模拟器 · 2026.12.27.6
+基于物理的飞行战斗模拟器 · 2026.12.27.7
 
 在 Windows 解压完整目录，运行 `PhysicalAirCombat.exe`。请将 `PhysicalAirCombat.pck`、`aircombat.dll` 和 `data` 文件夹保留在程序旁。Linux 使用 `PhysicalAirCombat.x86_64`。macOS 版本包含 Intel 和 Apple Silicon 架构。开发构建未使用商业发行签名。
+
+## 天气和回放问答
+
+在手动天气中选择强对流或台风。按 Esc 切到天气页，通过地图右上角切换云量、云顶高度和地面降水。指针显示地面位置的读数，右侧是本机读数。重新开始同一架次保留天气种子。
+
+回放用「问这一帧」或 Ctrl + Shift + A 暂停并询问智能体。它只能读取当前或更早的记录。点击时间链接可以回看现场。智能体编辑框里 Ctrl + V 能粘贴图片。已配置的外部模型服务可能接收对话、遥测与所附图片。
 
 ## 从损伤沙盒开始
 

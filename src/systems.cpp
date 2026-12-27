@@ -358,6 +358,10 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
 // Gas accumulator + line compliance. Pressure is normalized to the pump
 // regulator setting. Volume is litres; flows are litres per second. The
 // installed volumes, leakage and servo displacements are simulator fits.
+void Systems::receive_surge(double joules){
+    if(std::isfinite(joules) && joules>0.)state_.surge_heat_j+=joules;
+}
+
 void Systems::hydraulics(const FlightState&,const DamageEffects& damage,std::array<double,2> rpm){
     const bool common=spec_.id=="MiG-29A";
     const double lower=std::min(rpm[0],rpm[1]);
@@ -436,7 +440,11 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
     const double generator_voltage=28.*unit(amps/load);
     const double voltage=std::max(battery_voltage,generator_voltage);
     const double resistance=(1.-damage.distribution)/std::max(.01,damage.distribution)*.25;
-    state_.bus_volts=damage.bus_short?0.:std::max(0.,voltage-resistance*load);
+    // Equivalent heated current limiter with exponential heat rejection.
+    // This is an installation-scale game proxy, not aircraft certification data.
+    const double limiter=state_.surge_heat_j/(95.+18.*spec_.engine_count);
+    state_.bus_volts=damage.bus_short?0.:std::max(0.,voltage-resistance*load)/(1.+limiter);
+    state_.surge_heat_j*=std::exp(-fixed_dt/.091);
     state_.bus_current=state_.bus_volts>.1?load:0.;
     for(auto& branch:state_.generator_load)branch*=std::min(1.,(state_.bus_current+charging)/std::max(1.,amps));
     state_.powered=state_.bus_volts>=20;

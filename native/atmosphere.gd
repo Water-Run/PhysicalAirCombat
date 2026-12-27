@@ -15,7 +15,15 @@ var sun:=DirectionalLight3D.new()
 var environment:=Environment.new()
 var volume:=ImageTexture3D.new()
 var surface:Texture2D
-var weather_map:Texture2D
+const ATLAS_WIDTH:=640000.
+var weather_map:ImageTexture
+var grid_image:Image
+var cloud_scale:=1.
+var local_cover:=0.
+var local_base:=0.
+var local_top:=0.
+var local_storm:=0.
+var grid_key:=[]
 var moon_albedo:Texture2D
 var moon_normal:Texture2D
 var sky:=ShaderMaterial.new()
@@ -80,7 +88,8 @@ func open(root:String,quality:int) -> bool:
     fidelity=quality
     if not _load_volume(root):
         return false
-    weather_map=field(root,"weather.rg",1024,Image.FORMAT_RG8)
+    grid_image=Image.create_empty(256,256,false,Image.FORMAT_RGBA8)
+    weather_map=ImageTexture.create_from_image(grid_image)
     surface=field(root,"roughness.rgba",512,Image.FORMAT_RGBA8)
     moon_albedo=webp_texture(root,"moon_albedo.webp")
     moon_normal=webp_texture(root,"moon_normal.webp")
@@ -177,18 +186,32 @@ func open(root:String,quality:int) -> bool:
     return true
 
 func setup(config:Dictionary) -> void:
-    preset=clampi(int(config.get("weather",1)),0,3)
-    base_height=[7020.,3280.,1150.,626.][preset]
-    top_height=[7830.,4860.,2600.,3350.][preset]
-    weather_cover=[0.,.462,.935,1.][preset]
-    if config.has("cover") and preset>0:
-        weather_cover=clampf(config.cover,[0.,.17,.77,.85][preset],1.)
+    preset=clampi(int(config.get("weather",1)),0,5)
+    var seed:=int(config.get("weatherSeed",config.get("seed",20)))
+    var runway:=int(config.get("runway",0))
+    if grid_key!=[preset,seed,runway]:
+        var source=ClassDB.instantiate("FlightRuntime")
+        var pixels:PackedByteArray=source.weather_grid(preset,seed,runway)
+        if pixels.size()!=256*256*4:
+            push_error("Missing weather field")
+            return
+        grid_image=Image.create_from_data(256,256,false,Image.FORMAT_RGBA8,pixels)
+        weather_map.update(grid_image)
+        grid_key=[preset,seed,runway]
+    # Global integration bounds. Local ceilings come from the shared atlas.
+    base_height=[7020.,2050.,570.,190.,170.,170.][preset]
+    top_height=[7830.,6800.,3750.,8850.,14900.,14900.][preset]
+    var nominal:float=[0.,.462,.935,1.,.76,.87][preset]
+    weather_cover=clampf(float(config.get("cover",nominal)),0.,1.) if preset>0 else 0.
+    cloud_scale=weather_cover/maxf(.01,nominal)
+    for solver in integrators:
+        solver.set_shader_parameter("coverage_scale",cloud_scale)
     date=int(config.get("day",EPHEMERIS.today()))
     hour=float(config.get("hour",16.5))
     cloud.set_shader_parameter("cloud_floor",base_height)
     cloud.set_shader_parameter("cloud_top",top_height)
-    wave=[.4,.968,1.31,1.68][preset]
-    var breeze:float=[0.,1.14,3.28,7.51][preset]
+    wave=[.4,.968,1.31,1.68,1.58,1.63][preset]
+    var breeze:float=[0.,1.14,3.28,7.51,5.4,4.6][preset]
     shift_wind=Vector2(-.671*breeze,-.741*breeze)
     if config.has("wind_east"):
         shift_wind=Vector2(-float(config.wind_east),float(config.wind_north))
@@ -196,8 +219,42 @@ func setup(config:Dictionary) -> void:
     prev={}
     last_reflection=-99.
 
+var weather_time:=0.
+
+func _column(wind_uv:Vector2)->Color:
+    var texel:=wind_uv*256.-Vector2(.5,.5)
+    var start:=Vector2i(texel.floor())
+    var t:=texel-Vector2(start)
+    var x0:=start.x&255
+    var z0:=start.y&255
+    var x1:=(start.x+1)&255
+    var z1:=(start.y+1)&255
+    return grid_image.get_pixel(x0,z0).lerp(grid_image.get_pixel(x1,z0),t.x).lerp(
+        grid_image.get_pixel(x0,z1).lerp(grid_image.get_pixel(x1,z1),t.x),t.y)
+
+func local_column(lon:float,lat:float)->Dictionary:
+    var uv:=(Vector2((lon-119.)*100120.,(26.-lat)*110790.)+shift_wind*weather_time)/ATLAS_WIDTH
+    var cell:=_column(uv)
+    var cover:=clampf(cell.b*cloud_scale,0.,1.)
+    var base:=cell.r*5100.
+    var evolution:=.87+.13*sin(weather_time*.0033+cell.a*6.2+cell.b*4.7)
+    var lift:=cell.a*evolution
+    var top:=base+maxf(80.,cell.g*15300.-base)*(.8+.2*evolution) if preset>0 else 0.
+    return {"base":base,"top":top,"cover":cover,"convection":lift*cover,"uv":uv,
+        "rain":cover*(1.7+39.*lift*lift) if preset>=3 else 0.}
+
+func surface_wetness(lon:float,lat:float)->float:
+    return 1.-exp(-.15*float(local_column(lon,lat).rain)) if preset>=3 else 0.
+
 func sync(geo:GEO,time:float) -> void:
+    weather_time=time
     frame_id+=1
+    var column:=local_column(geo.lon,geo.lat)
+    var wind_uv:Vector2=column.uv
+    local_cover=column.cover
+    local_base=column.base
+    local_top=column.top
+    local_storm=column.convection
     current_hour=fposmod(hour+time/3600.,24.)
     var positions:=EPHEMERIS.solve(date,hour+time/3600.,geo.lat,geo.lon)
     var sun_dir:Vector3=positions.sun
@@ -208,8 +265,8 @@ func sync(geo:GEO,time:float) -> void:
     moonlight=positions.glow
     day=smoothstep(-.136,.066,sy)
     dusk=day*(1.-smoothstep(.01,.358,sy))
-    var overhead:=1.-smoothstep(base_height,top_height,geo.alt)
-    var muted:=smoothstep(.56,1.,weather_cover)*overhead
+    var overhead:=1.-smoothstep(local_base,local_top,geo.alt) if local_top>local_base else 0.
+    var muted:=smoothstep(.4,1.,local_cover)*overhead
     var sun_ink:=Vector3(1.,.948,.883).lerp(Vector3(1.,.392,.143),dusk)
     var horizon:=Vector3(.567,.704,.831).lerp(Vector3(.56,.31,.195),dusk*.804)
     horizon=horizon.lerp(Vector3(.326,.391,.461),muted*.73)
@@ -228,7 +285,6 @@ func sync(geo:GEO,time:float) -> void:
     environment.ambient_light_sky_contribution=lerpf(.69-.27*bounce,1.,day)
     environment.ambient_light_energy=lerpf(.69+.25*moonlight,.947,day)
     environment.tonemap_exposure=lerpf(1.48,.956,day)
-    var wind_uv:=geo.phase(65536.)/65536.+time/65536.*shift_wind
     # Sky lighting updates at a lower rate. Do not invalidate the environment
     # radiance map for every metre travelled by the aircraft.
     if absf(time-last_reflection)>1.61:
@@ -246,7 +302,7 @@ func sync(geo:GEO,time:float) -> void:
         sky.set_shader_parameter("dusk",dusk)
         sky.set_shader_parameter("origin_uv",wind_uv)
         sky.set_shader_parameter("overcast",muted)
-    var attenuation:float=[.0000178,.000025,.000054,.000095][preset]
+    var attenuation:float=[.0000178,.000025,.000054,.000095,.000058,.000072][preset]+local_storm*.00019
     environment.volumetric_fog_density=attenuation*.59*exp(-maxf(0.,geo.alt)/5400.)
     cloud.set_shader_parameter("altitude",geo.alt)
     cloud.set_shader_parameter("sunlight",direction)
@@ -256,8 +312,8 @@ func sync(geo:GEO,time:float) -> void:
     cloud.set_shader_parameter("extinction",attenuation)
     cloud.set_shader_parameter("haze",horizon)
     if shell.visible and is_visible_in_tree():_integrate(geo,time,direction,wind_uv)
-    parameters={"sunlight":sun_dir,"haze":horizon,"cloud_cover":weather_cover,
-        "cloud_floor":base_height,"cloud_top":top_height,"weather_uv":wind_uv,"night":1.-day,"extinction":attenuation}
+    parameters={"surface_wetness":surface_wetness,"sunlight":sun_dir,"haze":horizon,"cloud_cover":weather_cover,
+        "cloud_floor":local_base,"cloud_top":local_top,"weather_uv":wind_uv,"coverage_scale":cloud_scale,"night":1.-day,"extinction":attenuation}
 
 func adapt(delta:float)->void:
     if not adaptive or not shell.visible or delta<.001 or delta>.12:return
@@ -300,7 +356,7 @@ func _integrate(geo:GEO,t:float,sun_dir:Vector3,uv:Vector2)->void:
     var reuse:bool=not prev.is_empty() and absf(prev.time-t)<.21 and forward.dot(prev.forward)>.887 and slope.distance_to(prev.slope)<.182
     if reuse:
         var delta:=uv-Vector2(prev.uv)
-        var shifted:=Vector3(wrapf(delta.x,-.5,.5)*65536.,0.,wrapf(delta.y,-.5,.5)*65536.)+eye-Vector3(prev.eye)
+        var shifted:=Vector3(wrapf(delta.x,-.5,.5)*ATLAS_WIDTH,0.,wrapf(delta.y,-.5,.5)*ATLAS_WIDTH)+eye-Vector3(prev.eye)
         reuse=shifted.length()<284.
         if reuse:
             solver.set_shader_parameter("prior",maps[1-buf].get_texture())

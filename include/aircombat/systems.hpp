@@ -72,6 +72,7 @@ struct SystemsState {
     std::array<double,2> hydraulic{};
     std::array<double,2> reserve_l{}, pump_l_s{}, outlet_l_s{};
     double bus_volts = 0;
+    double surge_heat_j=0.;
     double charge = 1;
     double trim = 0;
     GearLock gear_lock = GearLock::none;
@@ -87,6 +88,7 @@ public:
     explicit Systems(const Start& start);
     const Actuators& update(const FlightState& s, const Commands& in, const DamageEffects& damage = {});
     const SystemsState& state() const noexcept { return state_; }
+    void receive_surge(double joules);
     void actuator_flow(double litres_per_s) { actuator_flow_=litres_per_s; }
     static Commands initial(const Start& start);
     void retire(){state_=SystemsState{};state_.charge=0.;state_.controls.gear=0.;}

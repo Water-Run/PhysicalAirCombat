@@ -11,37 +11,7 @@ double sat(double v) {return std::clamp(v,-1.,1.);}
 double move(double x,double target,double speed) {
     return x+std::clamp(target-x,-speed*fixed_dt,speed*fixed_dt);
 }
-double variate(double phase) {
-    // Band-limited gusts, with co-located aircraft sharing the same air.
-    return .51*std::sin(phase)+.27*std::sin(2.764*phase+1.87)+
-           .148*std::sin(6.213*phase+1.221)+.072*std::sin(10.541*phase+.7);
-}
 } // namespace
-
-WeatherSample wind_at(const Mission& mission,Geo pos,double time) {
-    constexpr double strengths[]={0.,.49,1.87,4.1};
-    const double strength=strengths[static_cast<int>(mission.weather)];
-    const double x=(pos.lon-120.)*105.,y=(pos.lat-25.)*111.;
-    const double p=time*.304+x*.161-y*.19+mission.seed;
-    const double a=variate(3.19*p+x+2.73*y);
-    const double b=variate(2.34*p-y);
-    const double shear=variate(time*5.18+x*27.-y*13.);
-    return {strength*(.7*a+.3*b),strength*b,strength*variate(2.11*p+2.*x-y),
-            strength*.18*shear};
-}
-
-double visibility(const Mission& mission,Geo a,Geo b) {
-    const double d=Vec::between(a,b).length();
-    if (mission.weather==Weather::clear) return std::exp(-d/84000.);
-    const bool storm=mission.weather==Weather::squall;
-    const double base=storm?626.:mission.weather==Weather::overcast?1150.:3280.;
-    const double top=storm?3350.:mission.weather==Weather::overcast?2600.:4860.;
-    const double lo=std::min(a.alt,b.alt),hi=std::max(a.alt,b.alt);
-    const double layer=hi-lo>1. ? std::max(0.,std::min(hi,top)-std::max(lo,base))/(hi-lo) :
-                                    (lo>=base && lo<top?1.:0.);
-    const double extinction=storm?1./280.:mission.weather==Weather::overcast?1./530.:1./3900.;
-    return std::exp(-d*(1./(storm?12600.:58500.)+layer*extinction));
-}
 
 AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string& root,
                            const Start& start,const Mission& mission)
@@ -65,6 +35,7 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     crew_count=spec.role==Role::liner || model()=="F-14B" || model()=="F-4E" || model()=="JH-7A" || model()=="MiG-31B"?2:1;
     if(model()=="C-130H"||model()=="Tu-154")crew_count=3;
     ambient=mission.temperature;
+    pressure_msl=mission.pressure_msl;
     tire_temperature.fill(ambient);
     structure.reliability(mission.seed+static_cast<unsigned>(index)*3221U,mission.reliability);
     structure.pilot_limit(mission.pilot_tolerance);
@@ -169,7 +140,7 @@ void AircraftSlot::command(std::string_view key,double value) {
 double Mission::temperature_at(double seconds)const{
     // Solar heating is a smooth diurnal anomaly around the initial reported
     // field temperature. Wind sampling and dynamics keep their own time.
-    constexpr double amplitude[]={5.7,4.4,2.,1.2};
+    constexpr double amplitude[]={5.7,4.4,2.,1.2,1.35,.93};
     const auto heat=[](double h){return std::cos((h-14.4)*std::numbers::pi/12.);};
     return temperature+amplitude[int(weather)]*(heat(hour+seconds*environment_rate/3600.)-heat(hour));
 }
@@ -342,7 +313,14 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     update_gear(a);
     a.gust_north=gust.north;a.gust_east=gust.east;a.gust_up=gust.up;
     const double elevation=atlas.surface(flight.latitude_deg,flight.longitude_deg);
-    const double next_temperature=mission.temperature_at(life);
+    // The airframe, instruments and map sample the same advected column.
+    const double next_temperature=mission.temperature_at(life)-gust.cooling;
+    if(std::abs(pressure_msl-gust.pressure_hpa)>.03){
+        pressure_msl=gust.pressure_hpa;
+        dynamics.weather_pressure(pressure_msl);
+    }
+    // Equivalent parasitic drag of droplets striking exposed surfaces.
+    a.aero.drag+=.00017*gust.rain;
     if(std::abs(ambient-next_temperature)>.1){
         ambient=next_temperature;
         dynamics.weather_temperature(ambient,initial.ground_m);

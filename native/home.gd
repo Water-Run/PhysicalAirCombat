@@ -2,7 +2,7 @@
 extends Control
 const C=preload("res://carbon.gd")
 const MISSION:=["自由飞行","冷舱启动","跑道起飞","进近着陆","编队飞行","空中拦截","对地训练","受损返航","双机对抗"]
-const WEATHER:=["晴空","疏云","阴天","阵雨"]
+const WEATHER:=["晴空","疏云","阴天","阵雨","强对流","台风"]
 const STORES:=["混合训练挂载","近程训练挂载","对地训练挂载","无外挂"]
 const FIGHTERS:=["F-20","MiG-29A","F-15C","J-7G","J-10A"]
 const CARD=preload("res://module_card.gd")

@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/interface.h>
+#include <aircombat/atmosphere.hpp>
+#include <godot_cpp/variant/packed_byte_array.hpp>
 #include <aircombat/peripherals.hpp>
 #include <aircombat/acoustics.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
@@ -25,6 +27,7 @@ protected:
         ClassDB::bind_method(D_METHOD("exchange","payload"), &FlightRuntime::exchange);
         ClassDB::bind_method(D_METHOD("fragments","slot"),&FlightRuntime::fragments);
         ClassDB::bind_method(D_METHOD("skin_field","slot"),&FlightRuntime::skin_field);
+        ClassDB::bind_method(D_METHOD("weather_grid","preset","seed","runway"),&FlightRuntime::weather_grid);
         ClassDB::bind_method(D_METHOD("close"), &FlightRuntime::close);
     }
 public:
@@ -42,6 +45,14 @@ public:
         if(count>0 && instances.resize(count*16)==OK)
             ac_fragments(session,slot,instances.ptrw(),count);
         return instances;
+    }
+    PackedByteArray weather_grid(int preset,int seed,int runway)const{
+        PackedByteArray result;
+        try{
+            const auto& pixels=aircombat::climate_grid(aircombat::Weather(preset),unsigned(seed),runway).pixels;
+            if(result.resize(pixels.size())==OK)std::copy(pixels.begin(),pixels.end(),result.ptrw());
+        }catch(const std::exception&){return {};}
+        return result;
     }
     PackedFloat32Array skin_field(int slot)const{
         PackedFloat32Array values;

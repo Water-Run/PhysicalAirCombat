@@ -20,13 +20,13 @@ var active:=false
 var rain:=0.
 var strip:MeshInstance3D
 
-func open(runway:Dictionary,detail:Texture2D,home:bool,weather:int=0) -> void:
+func open(runway:Dictionary,detail:Texture2D,home:bool,_weather:int=0) -> void:
     name="Airport_"+str(runway.id)+"_"+str(runway.end)
     state=runway
     active=home
     direction=GEO.bearing(runway.heading)
     basis=Basis.looking_at(direction,Vector3.UP)
-    rain=[0.,.05,.33,.92][weather]
+    rain=0.
     var ground:=PlaneMesh.new()
     var l:=float(state.length)
     ground.size=Vector2(338.,l+104.)
@@ -173,6 +173,12 @@ func sync(geo:GEO,atmosphere:Dictionary) -> void:
     position=geo.delta(state.lat,state.lon,state.alt,false)
     visible=position.length_squared()<pow(28500.,2)
     if not visible:return
+    if atmosphere.has("surface_wetness"):
+        var next:float=atmosphere.surface_wetness.call(state.lon,state.lat)
+        if absf(next-rain)>.001:
+            rain=next
+            tarmac.set_shader_parameter("rain",rain)
+            if active:structures.set_shader_parameter("wet",rain)
     for parameter in ["extinction","haze","night"]:
         tarmac.set_shader_parameter(parameter,atmosphere[parameter])
         if active:

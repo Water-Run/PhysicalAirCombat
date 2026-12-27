@@ -4,6 +4,7 @@ uniform sampler2D atlas:filter_linear,repeat_disable;
 uniform vec2 center;
 uniform vec2 extent;
 uniform int mode=0;
+uniform int weather_mode=0;
 uniform sampler2D clouds:filter_linear,repeat_disable;
 uniform sampler2D aerial:filter_linear_mipmap,repeat_disable;
 uniform sampler2D detail:filter_linear_mipmap,repeat_disable;
@@ -47,8 +48,16 @@ void fragment(){
     if(mode==4) {
         vec3 radar=texture(clouds,UV).rgb;
         result=mix(result*.674,vec3(.153,.226,.285),.145);
-        vec3 cloud=mix(vec3(.195,.32,.45),vec3(.811,.91,1.),clamp(radar.r*.41+radar.g*.43+radar.b*.38,0.,1.));
-        result=mix(result,cloud,radar.r*.954);
+        vec3 cloud=mix(vec3(.195,.32,.45),vec3(.811,.91,1.),clamp(radar.r*.67+radar.g*.48+radar.b*.12,0.,1.));
+        if(weather_mode==1){
+            vec3 low=mix(vec3(.07,.28,.41),vec3(.08,.68,.71),smoothstep(.0,.31,radar.g));
+            vec3 high=mix(vec3(.94,.76,.39),vec3(.94,.31,.19),smoothstep(.60,.97,radar.g));
+            result=mix(result,mix(low,high,smoothstep(.31,.6,radar.g)),.88*smoothstep(.0,.19,radar.r));
+        }else if(weather_mode==2){
+            vec3 weak=mix(vec3(.11,.45,.79),vec3(.07,.68,.42),smoothstep(.0,.23,radar.b));
+            vec3 strong=mix(vec3(.98,.72,.21),vec3(.88,.11,.17),smoothstep(.55,.89,radar.b));
+            result=mix(result,mix(weak,strong,smoothstep(.23,.56,radar.b)),.84*smoothstep(.0,.055,radar.b));
+        }else result=mix(result,cloud,radar.r*.91);
     }
     if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))result=vec3(.013,.02,.032);
     COLOR=vec4(result,1.);

@@ -7,6 +7,7 @@ const LAYERS:=["地形","卫星影像","夜航","分层设色","实时云图"]
 var air:AIR
 var weather_view:SubViewport
 var weather_shader:ShaderMaterial
+var weather_mode:=0
 var last_cloud:=-999.
 var cloud_geometry:=[]
 const MAP=preload("res://shaders/chart.gdshader")
@@ -78,7 +79,13 @@ func recenter()->void:
 func readout(point:Vector2)->String:
     var delta:Vector2=(point-center)*span/maxf(1.,size.y)
     var ll:=geo.geo(Vector3(delta.x,0.,delta.y),false)
-    return "N %.5f°    E %.5f°"%[ll[0],ll[1]]
+    var value:="N %.5f°    E %.5f°"%[ll[0],ll[1]]
+    if layer_index==4 and air!=null and not air.parameters.is_empty():
+        var local:=air.local_column(float(ll[1]),float(ll[0]))
+        if weather_mode==2:value+="    %.1f mm/h"%local.rain
+        elif local.cover>.02:value+="    %d – %d m"%[local.base,local.top]
+        else:value+="    晴空"
+    return value
 
 func sync(frame:Dictionary)->void:
     packet=frame
@@ -101,6 +108,11 @@ func sync(frame:Dictionary)->void:
     coordinates.emit(readout(cursor if pointing else size*.5))
     canvas.queue_redraw()
 
+func weather_layer(index:int)->void:
+    weather_mode=clampi(index,0,2)
+    chart.set_shader_parameter("weather_mode",weather_mode)
+    refresh()
+
 func _clouds()->void:
     if not is_instance_valid(air) or air.parameters.is_empty():return
     if not is_instance_valid(weather_view):
@@ -118,7 +130,7 @@ func _clouds()->void:
         weather_shader.set_shader_parameter("volume",air.volume)
         chart.set_shader_parameter("clouds",weather_view.get_texture())
     var geometry:=[size,span,offset]
-    var t:=float(packet.tick)/maxf(30.,float(packet.get("hz",120.)))
+    var t:=float(packet.state.get("environmentTime",float(packet.tick)/maxf(30.,float(packet.get("hz",120.)))))
     if geometry==cloud_geometry and absf(t-last_cloud)<.24:return
     last_cloud=t
     cloud_geometry=geometry
@@ -131,6 +143,8 @@ func _clouds()->void:
     weather_shader.set_shader_parameter("cloud_floor",air.base_height)
     weather_shader.set_shader_parameter("cloud_top",air.top_height)
     weather_shader.set_shader_parameter("cloud_cover",air.weather_cover)
+    weather_shader.set_shader_parameter("coverage_scale",air.cloud_scale)
+    weather_shader.set_shader_parameter("wet",air.preset>=3)
     weather_shader.set_shader_parameter("humidity",air.wave)
     weather_shader.set_shader_parameter("clock_s",t)
     weather_view.render_target_update_mode=SubViewport.UPDATE_ONCE

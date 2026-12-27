@@ -3,6 +3,7 @@
 
 #include <aircombat/aircraft.hpp>
 #include <aircombat/airfields.hpp>
+#include <aircombat/atmosphere.hpp>
 #include <aircombat/motion.hpp>
 #include <aircombat/breakup.hpp>
 #include <aircombat/scenery.hpp>
@@ -13,7 +14,6 @@
 namespace aircombat {
 
 enum class Scenario { free, cold, runway, approach, formation, intercept, range, damage, duel };
-enum class Weather { clear, scattered, overcast, squall };
 enum class Control { pilot, computer, remote };
 enum class End { flying, wreck, water, ejected, outside, invalid, shattered };
 enum class Intent { automatic, join, follow, patrol, observe, evade, return_home, land };
@@ -40,6 +40,8 @@ struct Mission {
     std::optional<std::array<Weapon,max_stations>> fit;
     std::string opponent="MiG-29A", wingman="F-5A";
     unsigned seed=20;
+    std::optional<unsigned> weather_seed;
+    double cover=-1.;
     bool assist=true;
     double initial_health=1.,life_hours=0.;
     int wear_mode=0;
@@ -108,13 +110,6 @@ struct Avionics {
     std::array<double,max_stations> suspended() const;
     void power_down(bool clear_visual=true);
 };
-
-struct WeatherSample {
-    double north=0,east=0,up=0,shear=0;
-};
-
-WeatherSample wind_at(const Mission&,Geo,double now);
-double visibility(const Mission&,Geo source,Geo dest);
 
 enum class InputSource { keyboard,mouse,stick,gamepad,touch,inertial,agent };
 struct InputFrame {
@@ -214,7 +209,7 @@ struct AircraftSlot {
     int crew_count=1;
     Escape escape;
     double hours_at_start=0.,condition_at_start=1.;
-    double ambient=15.,prior_nz=1.,average_rate=0.;
+    double ambient=15.,pressure_msl=1013.25,prior_nz=1.,average_rate=0.;
     void update_gear(Actuators& controls);
     void update_wheels();
     void condition_crew();
@@ -301,6 +296,7 @@ public:
     double step_dt=1.0/double(default_physics_hz);
     std::vector<std::unique_ptr<AircraftSlot>> slots;
     std::vector<FlightEvent> history;
+    std::vector<Discharge> flashes;
     std::vector<Debris> debris;
     std::vector<FragmentSet> wreckage;
     std::vector<Effector> objects;
@@ -321,6 +317,10 @@ public:
 private:
     const std::string root_;
     Scenery scenery_;
+    std::vector<StormCell> charge_;
+    double storm_clock_=0.;
+    unsigned flash_id_=0;
+    void weather_step();
     std::vector<SkinCell> obstacles_;
     void static_contact(AircraftSlot&);
     void advance_actor(AircraftSlot&);

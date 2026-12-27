@@ -26,6 +26,7 @@ var sunshield:=MeshInstance3D.new()
 var sound:=SOUND.new()
 var fx:=VFX.new()
 var burn_sites:=preload("res://burns.gd").new()
+var precipitation:=preload("res://precipitation.gd").new()
 var deck_sun:=DirectionalLight3D.new()
 var deck_fill:=OmniLight3D.new()
 var setup_ok:=false
@@ -100,6 +101,7 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
     ownship=_prepare(packet.own,true)
     if ownship==null:return false
     fx.open(air.surface,quality,air.volume)
+    add_child(precipitation)
     add_child(burn_sites)
     burn_sites.setup(air.volume,ground.ground_material,quality)
     settings(preferences)
@@ -352,6 +354,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
         deck_fill.light_energy=.123*air.day+.021*float(p.get("panelLights",s.powered))
     fx.sync(frame,geo,aircraft,ownship,camera,dt)
     burn_sites.sync(frame,geo)
+    precipitation.update_weather(frame,geo,camera,air.day)
     if enable_audio and not packet.is_empty():
         sound.submit(packet,camera.position-ownship.position,camera.basis.x,camera.receiver_velocity,camera.inside())
     last_tick=int(frame.tick)

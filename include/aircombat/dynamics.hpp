@@ -173,6 +173,7 @@ public:
     const FlightState& state() const noexcept;
     const FlightState& step(const Actuators&, double ground_m);
     void impulse(Vec offset, Vec newton_seconds);
+    void weather_pressure(double hpa);
     void weather_temperature(double temperature_c,double surface_m);
     void attach(double mass,Vec center,Vec half);
     void shed(double mass_kg, Vec center_m, Vec extent_m, int tank=-1);

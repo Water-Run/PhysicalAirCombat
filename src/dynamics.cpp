@@ -400,6 +400,9 @@ const FlightState& Dynamics::step(const Actuators& a, double ground) {
     return state();
 }
 
+void Dynamics::weather_pressure(double hpa){
+    impl_->exec.GetAtmosphere()->SetPressureSL(JSBSim::FGAtmosphere::eMillibars,hpa);
+}
 void Dynamics::weather_temperature(double temperature_c,double surface_m){
     impl_->exec.GetAtmosphere()->SetTemperature(temperature_c,surface_m/foot,JSBSim::FGAtmosphere::eCelsius);
 }

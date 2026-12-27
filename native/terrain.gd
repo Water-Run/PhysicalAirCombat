@@ -271,7 +271,7 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     m.set_shader_parameter("scales",Vector2(geo.east_scale,geo.north_scale))
     m.set_shader_parameter("latitude_factor",tan(deg_to_rad(geo.lat))*.5*PI/180.)
     m.set_shader_parameter("sim_clock",time)
-    for key in ["sunlight","night","cloud_cover","haze","extinction","weather_uv","cloud_floor"]:
+    for key in ["sunlight","night","cloud_cover","haze","extinction","weather_uv","cloud_floor","coverage_scale"]:
         m.set_shader_parameter(key,atmosphere[key])
     var origin_pt:=geo.delta(field.lat,field.lon,field.alt,false)
     var direction:=GEO.bearing(field.heading)

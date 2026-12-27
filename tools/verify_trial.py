@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Verify a Godot project or a staged desktop build with an isolated profile."""
+from __future__ import annotations
+import argparse
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+from time import monotonic
+
+ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_WINDOWS = ROOT / "local/toolchains/godot/Godot_v4.8-stable_win64_console.exe"
+ERROR = re.compile(r"^(?:SCRIPT ERROR|SHADER ERROR|ERROR|WARNING|FATAL):", re.MULTILINE)
+TRIAL = re.compile(r"^TRIAL (\w+) at ([\d.]+) part ([-\d.]+)", re.MULTILINE)
+
+
+def routes():
+    yield "workflow", []
+    for preset in range(7):
+        yield f"trial-{preset}", [f"--trial-qa={preset}", "--step-qa"]
+    yield "dry", ["--trial-qa=1", "--step-qa", "--dry-trial"]
+    for model in ("MiG-29A", "F-5A", "B737-800"):
+        yield model, ["--trial-qa=4", f"--trial-model={model}", "--step-qa"]
+    for preset, seed in ((0, 20), (1, 20), (2, 20), (3, 20), (4, 3), (4, 4), (5, 8727)):
+        yield f"sky-{preset}-{seed}", [f"--weather-qa={preset},{seed}"]
+
+
+def validate(name, log):
+    error = ERROR.search(log)
+    if error:
+        raise RuntimeError(log[error.start():error.start()+450])
+    if name == "workflow":
+        if "QA route complete, errors 0" not in log or "QA meter" not in log:
+            raise RuntimeError("menu / flight / replay route incomplete")
+        return {"screens": len(re.findall(r"^QA .*? FPS ", log, re.MULTILINE))}
+    if name.startswith("sky-"):
+        sample = re.search(r"STORM (\d+) (\d+) base ([\d.]+) top ([\d.]+) nearest ([\d.]+) ([\d.]+)", log)
+        if not sample or "WEATHER COMPLETE" not in log:
+            raise RuntimeError("no verified atmosphere and replay sample")
+        preset, seed, base, top, drawn_base, drawn_top = map(float, sample.groups())
+        if name != f"sky-{int(preset)}-{int(seed)}" or abs(base-drawn_base)>2 or abs(top-drawn_top)>6:
+            raise RuntimeError("different weather in renderer and simulator")
+        return {"base_m": base, "top_m": top}
+    done = re.search(r"TRIAL COMPLETE (\d+) frames (\d+) hz 360 errors 0", log)
+    if not done or int(done[2]) < 60:
+        raise RuntimeError("incomplete 360 Hz contact recording")
+    events = [(key, float(when), int(float(part))) for key, when, part in TRIAL.findall(log)]
+    if [e[1] for e in events] != sorted(e[1] for e in events):
+        raise RuntimeError("contact events are out of physical-time order")
+    if name in {"dry","trial-1"}:
+        contact = next((e for e in events if e[0] == "scrape"), None)
+        if not contact:
+            raise RuntimeError("missing initial wing contact")
+        gone = next((e for e in events if e[0]=="separation" and e[2]==contact[2]), None)
+        if gone and gone[1] <= contact[1]:
+            raise RuntimeError("contact instantly removed the entire assembly")
+    if name in {"trial-4","B737-800"} and not re.search(r"TRIAL opened [1-9]",log):
+        raise RuntimeError("contact produced no surface response")
+    return {"frames": int(done[2]), "events": events}
+
+
+def run():
+    arg = argparse.ArgumentParser(description=__doc__)
+    target = arg.add_mutually_exclusive_group()
+    target.add_argument("--exe", type=Path, help="standalone Windows or Linux binary")
+    target.add_argument("--godot", type=Path, default=DEFAULT_WINDOWS if os.name=="nt" else Path("godot"))
+    arg.add_argument("--project", type=Path, default=ROOT/"native")
+    arg.add_argument("--output", type=Path, default=ROOT/"local"/"diagnostics")
+    arg.add_argument("--timeout", type=float, default=240)
+    names = dict(routes())
+    arg.add_argument("--case", dest="cases", choices=list(names), action="append")
+    cfg = arg.parse_args()
+    cfg.output.mkdir(parents=True, exist_ok=True)
+    report = Path(tempfile.mkdtemp(prefix="trial-",dir=cfg.output)).resolve()
+    print(f"Results {report}",flush=True)
+    summary = {}
+    failed = False
+    if cfg.exe:
+        command = [str(cfg.exe.resolve())]
+        cwd = cfg.exe.resolve().parent
+    else:
+        command = [str(cfg.godot.resolve() if cfg.godot.exists() else cfg.godot), "--path",str(cfg.project.resolve())]
+        cwd = cfg.project.resolve().parent
+    for name in cfg.cases or names:
+        start = monotonic()
+        profile = report/name
+        profile.mkdir()
+        log = profile/"client.log"
+        env = {**os.environ,"APPDATA":str(profile),"XDG_DATA_HOME":str(profile),
+               "XDG_CONFIG_HOME":str(profile),"XDG_CACHE_HOME":str(profile),"JSBSIM_DEBUG":"0"}
+        if sys.platform=="darwin":
+            env["HOME"]=str(profile)
+        # Only the child process uses this profile. Never read or mutate a player's save.
+        cmd = command+["--audio-driver","Dummy","--position","-3200,-2000",
+                       "--quit-after","10000","--","--qa","--offline",*names[name]]
+        try:
+            with log.open("wb") as out:
+                child = subprocess.run(cmd,env=env,cwd=cwd,timeout=cfg.timeout,
+                    stdout=out,stderr=subprocess.STDOUT,creationflags=getattr(subprocess,"CREATE_NO_WINDOW",0))
+            result=validate(name,log.read_text(encoding="utf8",errors="replace"))
+            if child.returncode:
+                raise RuntimeError(f"exit {child.returncode}")
+            summary[name]={"ok":True,**result}
+        except (OSError,subprocess.TimeoutExpired,RuntimeError) as err:
+            summary[name]={"ok":False,"error":str(err)}
+            failed=True
+        summary[name]["seconds"]=round(monotonic()-start,2)
+        print(name, "OK" if summary[name]["ok"] else summary[name]["error"], flush=True)
+        (report/"summary.json").write_text(json.dumps(summary,ensure_ascii=False,indent=2),encoding="utf8")
+    return int(failed)
+
+
+if __name__=="__main__":
+    sys.exit(run())

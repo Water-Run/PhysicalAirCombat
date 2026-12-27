@@ -605,7 +605,17 @@ struct Scene::Impl {
                 part>=0?(part%2?-.17:.17):0.,listener.inside?4150.:16600.);
             else pending.push_back({clip,pos,t,gain,rate*jitter});
         };
-        if(key=="touchdown")effect(Tyre,.34+.714*ease(.11,6.5,val),1.13-std::min(.34,val*.047));
+        if(key=="lightning"){
+            // Stagger the pressure arrivals using the existing delayed
+            // wavefront queue, including when the observer is moving.
+            if(pending.size()<124){
+                const double intensity=.36+1.79*val;
+                pending.push_back({Shock,pos,t,intensity,.61});
+                pending.push_back({Blast,pos+Vec{0.,390.,0.},t,.76*intensity,.44});
+                pending.push_back({Shock,pos+Vec{0.,900.,0.},t,.58*intensity,.38});
+            }
+        }
+        else if(key=="touchdown")effect(Tyre,.34+.714*ease(.11,6.5,val),1.13-std::min(.34,val*.047));
         else if(key=="impact" || key=="collision") {
             effect(Crush,.88,.94);
             if(val>14.)effect(Metal,.642,.659);

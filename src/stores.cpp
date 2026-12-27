@@ -345,7 +345,7 @@ void World::update_objects(){
                 const Vec relative=Vec::between(shot.pos,subject.geo());
                 const bool beam=radio(shot.type);
                 const bool visible=beam ? source.avionics.locked && source.avionics.track==subject.id :
-                  visibility(mission,shot.pos,subject.geo())>.11;
+                  transmission(mission,shot.pos,subject.geo(),time()).infrared>.11;
                 if(!subject.alive() || !visible)shot.grace+=fixed_dt;
                 else shot.grace=0;
                 if(shot.grace>.7) {

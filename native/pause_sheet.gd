@@ -30,6 +30,8 @@ var seconds:=60.
 var overview:Control
 var saved_offset:=Vector2.ZERO
 var saved_span:=81000.
+var weather_layer:=0
+var weather_switch:OptionButton
 signal action(name:String,value:float)
 var model:CHART
 var display:CHART
@@ -341,9 +343,9 @@ func _overview()->void:
             ["当地时间",current],["飞行时长",HISTORY.stamp(s.time)]]
     elif attention==5:
         var air:=model.air
-        var wind:=air.shift_wind
+        var wind:=Vector2(-s.wind[1],s.wind[0]) if s.has("wind") else air.shift_wind
         rows=[["天气",PLAN.WEATHER[int(mission.weather)]],["风速","%.1f m/s"%wind.length()],
-            ["云底","%d m"%air.base_height if air.weather_cover>.01 else "晴空"],["月面照明","%d %%"%roundi(air.phase*100.)]]
+            ["云底","%d m"%air.local_base if air.local_cover>.01 else "晴空"],["月面照明","%d %%"%roundi(air.phase*100.)]]
     elif attention==3:
         var motors:Array=packet.own.motors
         var slots:=mini(motors.size(),10)
@@ -701,13 +703,25 @@ func _weather(x:float,y:float,w:float,h:float)->void:
     coords=C.label(ui,"",x,y+h-60.,width-126.,43.,15,C.PALE,2)
     C.button(ui,"本机",x+width-116.,y+h-59.,116.,42.,display.recenter,"default","center--circle",15)
     display.sync(packet)
-    C.label(ui,"实时云图  /  模拟",x+18.,y+13.,252.,32.,17,C.INK,1).add_theme_stylebox_override("normal",C.rect(Color("10161ad2"),8.))
+    display.weather_layer(weather_layer)
+    var legend:=C.label(ui,"",x+18.,y+13.,212.,35.,15,C.INK,1)
+    legend.add_theme_stylebox_override("normal",C.rect(Color("10161ad2"),8.))
+    var keys:=["垂直云量  ·  模拟","蓝 < 4   黄 9   红 14 km","蓝 2   黄 22   红 38 mm/h"]
+    legend.text=keys[weather_layer]
+    weather_switch=C.field(ui,["云量","云顶高度","地面降水"],weather_layer,x+width-158.,y+13.,142.,35.,func(i):
+        weather_layer=i
+        legend.text=keys[i]
+        display.weather_layer(i))
+    var local:Dictionary=packet.state.get("atmosphere",{})
     var wind:=air.shift_wind
+    if packet.state.has("wind"):
+        wind=Vector2(-packet.state.wind[1],packet.state.wind[0])
     var wind_from:=fposmod(rad_to_deg(atan2(wind.x,-wind.y)),360.)
     var head:=str(PLAN.WEATHER[int(mission.weather)])
-    var deck:="无明显云层" if air.weather_cover<.02 else "%d — %d m"%[air.base_height,air.top_height]
+    var cover:=float(local.get("cover",air.local_cover))
+    var deck:="无明显云层" if cover<.02 else "%d — %d m"%[local.get("base",air.local_base),local.get("top",air.local_top)]
     var altitude:=float(packet.state.altitude)
-    var msl:=float(mission.get("pressure_msl",1013.25))
+    var msl:=float(local.get("msl",mission.get("pressure_msl",1013.25)))
     var field_alt:=float(model.fields[mission.runway].alt)
     var temperature:=float(packet.state.get("tempC",mission.get("temperature",15.-.0065*field_alt)))
     var aboard:=temperature-.0065*(clampf(altitude,0.,11000.)-field_alt)
@@ -718,10 +732,13 @@ func _weather(x:float,y:float,w:float,h:float)->void:
     C.label(ui,head,rx,y,right,42.,24,C.INK,1)
     C.label(ui,source,rx+right-127.,y,127.,42.,15,C.MUTED).horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     var lines:=[["风向 / 风速","%03d°  %.1f m/s"%[roundi(wind_from),wind.length()] if wind.length()>.1 else "静风"],
-        ["云层海拔",deck],["云量参数","%d %%"%roundi(air.weather_cover*100.)],
+        ["当地云底 / 云顶",deck],["局地云量","%d %%"%roundi(cover*100.)],
         ["海平面气压","%.1f hPa"%msl],["本机气温估算","%+.1f °C"%aboard],
         ["太阳高度角","%+.1f°"%rad_to_deg(asin(air.sun_direction.y))],
         ["月面照明","%.1f %%"%(air.phase*100.)],["月方位 / 高度",lunar]]
+    if not local.is_empty():
+        lines.insert(3,["降水强度","%.1f mm/h"%local.rain])
+        lines.insert(4,["垂直气流","%+.1f m/s"%packet.state.wind[2]])
     if mission.has("humidity"):lines.insert(4,["场面相对湿度","%d %%"%roundi(mission.humidity)])
     var gap:=minf(51.,(h-70.)/lines.size())
     for i in lines.size():

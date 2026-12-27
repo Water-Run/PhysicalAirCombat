@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 shader_type canvas_item;
 render_mode blend_disabled,unshaded;
-uniform sampler2D climate:filter_linear_mipmap,repeat_enable;
+uniform sampler2D climate:filter_linear,repeat_enable;
 uniform sampler3D volume:filter_linear,repeat_enable;
 uniform sampler2D jitter_map:filter_nearest,repeat_enable;
 uniform sampler2D prior:filter_linear,repeat_disable;

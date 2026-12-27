@@ -54,7 +54,7 @@ func sync(data:Dictionary,world:Node,settings:Dictionary)->void:
             var hit:bool=event.key in ["direct","proximity"]
             var mine:bool=event.actor==data.slot
             var threat:bool=hit and event.target==data.slot
-            var critical:bool=event.key in ["separation","fire","impact","structural_loss","breakup","water_breakup","strut_loss","eject","seat_failed","crew_lost","device_failed","fuel_starvation"]
+            var critical:bool=event.key in ["lightning_contact","separation","fire","impact","structural_loss","breakup","water_breakup","strut_loss","eject","seat_failed","crew_lost","device_failed","fuel_starvation"]
             if not threat and not (mine and (hit or critical or event.key in ["shedding","failure","ingestion","ditched","water","collision","structure","bridge","mount_lost","inert_contact","power_loss","motor_loss"])):continue
             var condition:=int(options.get("feedback_condition",0))
             if condition==1 and not (threat or (mine and not hit)):continue

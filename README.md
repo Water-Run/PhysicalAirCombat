@@ -1,6 +1,6 @@
 # PhysicalAirCombat
 
-**基于物理的飞行战斗模拟器**　·　[Windows 试玩版说明](docs/2026.12.27.6.md)　·　[历次更新](docs/releases.md)　·　[飞行速查](docs/quick-flight.md)　·　[从源码构建](#从源码构建)
+**基于物理的飞行战斗模拟器**　·　[Windows 试玩版说明](docs/2026.12.27.7.md)　·　[历次更新](docs/releases.md)　·　[飞行速查](docs/quick-flight.md)　·　[从源码构建](#从源码构建)
 
 ![米格-29A 在海峡沿岸编队飞行，机外视角显示操纵输入与舵面位置](docs/media/orbit.webp)
 
@@ -45,6 +45,19 @@ PhysicalAirCombat 使用 Godot 和 C++。FlightGear 源码中的 JSBSim 推进�
 | ![737 的局部轻损与日志](docs/media/airframe-report.webp) | ![性能趋势和引线标签](docs/media/monitor-labels.webp) |
 
 回放里按 F 固定世界机位，Shift + F 锁定相对机体的观察角度，Tab 折叠，H 隐藏面板。飞行时 Ctrl + L 切换标签，Alt + Shift + F 开关性能面板。截图中的帧率来自采集时的运行环境。
+
+## 看一条雨带如何影响飞行
+
+飞行计划里选择强对流或台风。Esc 打开天气页，右上角可切换云量、云顶和地面降水。移动指针查看某点数据，右边保留当前位置的读数。这些图来自模拟器里的天气场。新开架次会改变种子，重开同一架次或回放时可以复看相同的云场。
+
+| 台风云顶高度 | 同一时刻的地面降水 |
+| --- | --- |
+| ![台风风眼和外围云带](docs/media/cyclone-top.webp) | ![同一气象场内雨带并不覆盖全部高云](docs/media/cyclone-precip.webp) |
+| ![强对流云体附近的米格](docs/media/storm-orbit.webp) | ![另一次强对流飞行，在座舱观察降水](docs/media/storm-nose.webp) |
+
+回放里点「问这一帧」。智能体读取光标处的遥测与此前的事件，回答里的模拟器链接可定位到物理步。回放工具只提供查询，附图随提问发送至配置的模型服务。下图来自本地模拟服务的界面测试。
+
+![只读回放问答和站内时间链接](docs/media/agent-review.webp)
 
 ## 机体与设备
 

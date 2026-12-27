@@ -30,7 +30,7 @@ func check(filename:String,output:String)->bool:
     var tape:=TAPE.new()
     if not tape.load_index(filename) or tape.header.get("stream","physics")!="physics":return false
     var cfg:Dictionary=tape.header.config.duplicate(true)
-    for key in ["scenario","weather","runway","seed","players","loadout","reliability","assistLevel","wearMode","physicsHz","day","sandbox","testDirection"]:
+    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","reliability","assistLevel","wearMode","physicsHz","day","sandbox","testDirection"]:
         if cfg.has(key):cfg[key]=int(cfg[key])
     cfg["physicsHz"]=int(tape.header.hz)
     if cfg.has("stations"):cfg.stations=cfg.stations.map(func(x):return int(x))

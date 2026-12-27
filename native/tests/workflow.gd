@@ -28,6 +28,10 @@ func run(subject:Node) -> void:
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
     for flag in app.arguments:
+        if flag.begins_with("--weather-qa="):
+            var p:=str(flag).get_slice("=",1).split(",")
+            await _storm(int(p[0]),int(p[1]) if p.size()>1 else 20)
+            return
         if flag.begins_with("--trial-qa="):
             await _trial(int(flag.get_slice("=",1)))
             return
@@ -508,4 +512,47 @@ func _trial(which:int)->void:
     await grab("trial-%d-return"%which,10)
     ensure(app.home.section==9,"trial back did not return to editor")
     print("TRIAL COMPLETE ",which," frames ",count," hz ",hz," errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _storm(preset:int,seed_id:int)->void:
+    var folder_name:="storm-%d-%d"%[preset,seed_id]
+    app.home._select_model("MiG-29A")
+    app.selection.merge({"weather":preset,"weatherSeed":seed_id,"scenario":0,"hour":15.8,"loadout":3},true)
+    app._start()
+    for i in 4000:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL,"weather start"):return
+    app.flight.switch(1)
+    await grab(folder_name+"-orbit",29)
+    app.flight.switch(0)
+    await grab(folder_name+"-nose",20)
+    app._toggle_pause()
+    var air=app.flight.air
+    var sample:Dictionary=app.frame.state.atmosphere
+    var tick:=int(app.frame.tick)
+    print("STORM ",preset," ",seed_id," base ",sample.base," top ",sample.top," nearest ",air.local_base," ",air.local_top," cover ",sample.cover," ",air.local_cover," rain ",sample.rain)
+    if not ensure(absf(sample.base-air.local_base)<2. and absf(sample.top-air.local_top)<6. and absf(sample.cover-air.local_cover)<.002,"weather mismatch"):return
+    var sheet=app.hud.pause_sheet
+    sheet._change(2)
+    sheet.display.span=236000.
+    sheet.display.sync(app.frame)
+    await grab(folder_name+"-map",15)
+    sheet.weather_switch.select(1)
+    sheet.weather_switch.item_selected.emit(1)
+    await grab(folder_name+"-tops",5)
+    sheet.weather_switch.select(2)
+    sheet.weather_switch.item_selected.emit(2)
+    await grab(folder_name+"-rain",5)
+    app._replay()
+    if not ensure(app.tape.header.config.get("weatherSeed",-1)==seed_id,"missing weather seed on disk"):return
+    air.setup(app.tape.header.config)
+    var viewer=app.playback
+    viewer.playing=false
+    viewer.seek(viewer.tape.at_tick(tick))
+    if not ensure(viewer.frame.state.atmosphere==sample and absf(sample.base-air.local_base)<2.,"weather tape drift"):return
+    viewer.seek(0)
+    if not ensure(absf(viewer.frame.state.atmosphere.top-air.local_top)<6.,"weather rewind drift"):return
+    print("WEATHER COMPLETE ",preset," seed ",seed_id)
+    app._end_replay()
     app._quit(0 if app.error_count==0 else 1)

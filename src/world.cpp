@@ -6,7 +6,6 @@
 
 namespace aircombat {
 namespace {
-constexpr double wind[]={0.,1.14,3.28,7.51};
 double speed(const FlightState& f){return std::hypot(f.east_mps,f.north_mps);}
 }
 
@@ -15,12 +14,14 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
       scenery_(root_,std::clamp(config.runway,0,int(runways().size())-1)) {
     if (mission.runway<0 || mission.runway>=int(runways().size()) ||
         mission.players<1 || mission.players>8 || mission.hour<0 || mission.hour>=24 ||
-        mission.fuel<0 || mission.fuel>1 || unsigned(mission.weather)>3 || unsigned(mission.scenario)>8)
+        mission.fuel<0 || mission.fuel>1 || unsigned(mission.weather)>unsigned(Weather::cyclone) || unsigned(mission.scenario)>8)
         throw std::invalid_argument("Invalid scenario");
     hz=std::clamp(mission.physics_hz,min_physics_hz,max_physics_hz);
     step_dt=1.0/double(hz);
     mission.physics_hz=hz;
     set_physics_hz(hz);
+    if(mission.weather>=Weather::thunder)
+        charge_=climate_grid(mission.weather,mission.weather_seed.value_or(mission.seed),mission.runway).cells;
     const auto& runway=runways()[mission.runway];
     const auto scenario=mission.scenario;
     const bool from_ground=scenario==Scenario::cold || scenario==Scenario::runway;
@@ -38,7 +39,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         if(approach)s.altitude_m=runway.threshold.alt+alt;
         s.fuel=mission.fuel;
         s.tas_mps=std::min(tas,spec.reference_speed*1.058);
-        const double breeze=wind[int(mission.weather)];
+        const double breeze=prevailing_speed(mission.weather);
         s.wind_north_mps=mission.measured?mission.wind_north:-.741*breeze;
         s.wind_east_mps=mission.measured?mission.wind_east:.671*breeze;
         s.observed_air=mission.measured;
@@ -934,6 +935,7 @@ void World::step(){
             }
         }
     }
+    if(!charge_.empty())weather_step();
     for(auto& a:slots)if(a->alive())avionics(*a);
     update_objects();
     update_debris(previous_serial);

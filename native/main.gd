@@ -446,9 +446,9 @@ func _pick_view()->void:
     var hours:=[6.5,9.5,12.,15.,17.5,20.]
     var sun:=int(preferences.scene_hour)-1
     if sun<0:sun=rng.randi_range(0,4)
-    preview_air={"weather":clampi(forecast,0,3),"hour":hours[clampi(sun,0,5)]}
+    preview_air={"weather":clampi(forecast,0,5),"hour":hours[clampi(sun,0,5)],"weatherSeed":rng.randi_range(0,10000000),"runway":int(selection.runway)}
     # Preview and mission share the active weather and time.
-    var base:float=[7020.,3280.,1150.,626.][int(preview_air.weather)]
+    var base:float=[7020.,3280.,1150.,626.,610.,455.][int(preview_air.weather)]
     if loc!=5:preview_point[2]=minf(float(preview_point[2]),base*.68)
     if preferences.scene_weather>0 and not live_weather:selection.weather=preview_air.weather
     if preferences.scene_hour>0 and not auto_hour:selection.hour=preview_air.hour
@@ -640,7 +640,7 @@ func _normalize(config:Dictionary)->Dictionary:
     result.physicsHz=360
     if result.has("stations"):
         result.stations=result.stations.map(func(value):return int(value))
-    for key in ["scenario","weather","runway","seed","players","loadout","sandbox","testDirection","physicsHz"]:
+    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","sandbox","testDirection","physicsHz"]:
         if result.has(key):result[key]=int(result[key])
     return result
 
@@ -649,6 +649,7 @@ func _start(restarting:=false)->void:
     if not restarting:
         if live_weather and auto_hour:_local_clock()
         run_config=_normalize(selection)
+        if not script_test:run_config.weatherSeed=randi_range(0,10000000)
         if not script_test and (run_config.wearMode>0 or run_config.reliability>0):
             run_config.seed=randi_range(0,10000000)
     _unlock_pointer()
