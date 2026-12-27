@@ -2,6 +2,13 @@
 extends RefCounted
 ## Physical results are immutable. All reads are independent of the live
 ## solver. A partial last record can be discarded after an interrupted run.
+# A retired parent has no airspeed, altitude or accelerometer. Zero in
+# the retired FDM is a sentinel and must not be plotted as a deceleration.
+static func flight_sample(frame:Dictionary)->Vector4:
+    if int(frame.own.end)==6:return Vector4(NAN,NAN,NAN,NAN)
+    var s:Dictionary=frame.state
+    return Vector4(s.nz,s.integrity,s.altitude,s.tas*3.6)
+
 const MAGIC:=0x33434150
 const HZ:=120
 const LIMIT:=64*1024*1024
@@ -157,7 +164,7 @@ func _write_loop()->void:
             if sequence>=0 and sequence<=last_event:continue
             last_event=maxi(last_event,sequence)
             events.append(event)
-        overview.append(Vector4(s.nz,s.integrity,s.altitude,s.tas*3.6))
+        overview.append(flight_sample(frame))
         sensor_history.append(preload("res://store_meter.gd").channels_at(s))
         for ev in events:marks.append([overview.size()-1,ev])
         event_count+=events.size()

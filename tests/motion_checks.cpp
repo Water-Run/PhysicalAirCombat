@@ -62,6 +62,30 @@ void slide(){
     const auto contact=strike_floor(body,floor,{-1.,-.5,.7},.54,.37,.001);
     check(contact.impulse.y>0 && contact.impulse.x<0 && body.omega.z<0,"ground contact signs");
     check(energy(body)<energy_in,"friction did work on the body");
+    // The same taper seen from both ends must have the same area
+    // and available compression stroke.
+    SkinCell tip,other;
+    for(int k=0;k<8;++k){
+        const double chord=(k&1)?.7:1.92;
+        const double height=(k&1)?.044:.186;
+        tip.point[k]={(k&1)?1.:0.,(k&2)?height:-height,(k&4)?chord:0.};
+        other.point[k^1]=tip.point[k];
+    }
+    tip.fit(WingL);other.fit(WingR);
+    check(std::abs(tip.area-other.area)<1.e-10 && std::abs(tip.depth-other.depth)<1.e-10,
+          "mirrored taper changed crush stroke");
+    auto coupon=[&](double gap,double pressure){
+        Motion sample{{25.,119.,4.+gap},Frame(0,0,0),{0.,-4.,0.},{},{100.,100.,100.},200.};
+        const auto before=energy(sample);
+        const auto result=strike_floor(sample,floor,{},.034,.22,.002,pressure);
+        check(sample.velocity.y<=1.e-7 && energy(sample)<=before,"sheet rebound added energy");
+        check(std::abs(before-energy(sample)-result.dissipated)<1.e-6,"indentation work ledger");
+        return result.impulse.y;
+    };
+    const auto near=coupon(.004,1.e5);
+    const auto full=coupon(.0,1.e5);
+    check(coupon(.02,1.e5)==0. && near>0. && near<full &&
+          full<coupon(-.044,1.e5) && full<coupon(.0,2.e5),"plastic contact order or compaction");
     auto fluid=body;
     fluid.velocity={13.,-3.,19.};fluid.omega={};
     fluid.pos.alt=3.8; floor.water=true;

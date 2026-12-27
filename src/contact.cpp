@@ -60,9 +60,15 @@ void SkinCell::fit(int id){
         hi={std::max(hi.x,p.x),std::max(hi.y,p.y),std::max(hi.z,p.z)};
     }
     bounds={(lo+hi)*.5,(hi-lo)*.5,id};
-    const auto e=point[1]-point[0],f=point[4]-point[0];
-    area=std::max(.0001,e.cross(f).length()*.125);
-    depth=std::max(.012,(point[2]-point[0]).length()*.5);
+    // Measure the midsurface on both ends of a taper. Choosing the
+    // first edge made pressure depend on the direction of enumeration,
+    // and treated one side of a curved fuselage as almost zero thickness.
+    const auto a=(point[0]+point[2])*.5,b=(point[1]+point[3])*.5;
+    const auto c=(point[4]+point[6])*.5,d=(point[5]+point[7])*.5;
+    area=std::max(.0001,(d-a).cross(c-b).length()/16.);
+    depth=0.;
+    for(int k:{0,1,4,5})depth+=(point[k+2]-point[k]).length()*.125;
+    depth=std::max(.012,depth);
 }
 
 namespace {

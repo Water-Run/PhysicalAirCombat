@@ -33,6 +33,70 @@ void erosion(Terrain&){
     check(!gentle.material.lost && bow.material.lost>0 && bow.material.lost<96,"partial erosion");
     check(bow.removed_center.z>0. && stern.removed_center.z<0.,"fracture follows contact");
 }
+void connected_pieces(Terrain& atlas){
+    std::array<bool,patch_count> mask{};
+    mask[24*12+11]=mask[25*12]=mask[24*12+4]=mask[25*12+4]=true;
+    auto group=aircombat::components<12,50>(mask);
+    check(group[24*12+4]==group[25*12+4],"mesh seam incorrectly cut a wing");
+    check(group[24*12+11]!=group[25*12],"end of chord wrapped to next row");
+    std::array<bool,MaterialGrid::size> solid{};
+    solid[0]=solid[5]=solid[16]=solid[1]=true;
+    auto a=aircombat::components<4,4,12>(solid);
+    check(a[0]==a[5] && a[0]==a[16],"lost a face neighbour");
+    solid[1]=false;
+    auto b=aircombat::components<4,4,12>(solid);
+    check(b[0]!=b[5] && b[0]==b[16],"diagonal material path survived a void");
+
+    for(int part:{int(Keel),int(WingL)}){
+        Debris d{0,part,{26.,119.,630.},{70.,-15.,-106.},{},{0.,0.,2.}};
+        for(int i=0;i<5;++i){
+            int tile=part==Keel?16*i:12*(i+23);
+            d.cluster.push_back({tile,Vec{.2*(i-2),0.,0.},{.1,.026,.064},1.,100.});
+        }
+        d.measure_cluster();
+        const auto initial=d.mass;
+        Motion body{d.pos,Frame(0,0,0),d.vel,d.spin,d.cluster_inertia,d.mass};
+        auto p=body.velocity*body.mass;
+        auto touch=d.erode(body,{.4,0.,0.},{0.,1.,0.},4.,false);
+        check(touch.shards.empty() && d.work_capacity<500. && d.mass==initial,"elastic history or premature chips");
+        auto chips=d.erode(body,{.4,0.,0.},{0.,1.,0.},170.,false);
+        check(d.mass>0. && d.mass<initial && d.removed_center.x<0.,"wrong end of the free sheet failed");
+        check(std::abs(d.mass+chips.mass()-initial)<1.e-8,"cluster mass not closed");
+        check((p-body.velocity*body.mass-chips.momentum()).length()<1.e-7,"cluster lost linear momentum");
+        check(chips.work<=170. && d.work_capacity<=400.,"paid contact work twice");
+        for(int corner=0;corner<8;++corner)
+            check(d.contact_corner(corner).x+d.removed_center.x<.4,"lost tip retained a contact arm");
+    }
+    // Find the first connected material by state, not a particular tick.
+    Mission m;m.aircraft="J-12";m.physics_hz=360;m.weather=Weather::clear;m.fuel=.75;m.loadout=3;
+    m.test.kind=TestConditions::Kind::flight;
+    m.test.height=26.;m.test.speed=142.;m.test.sink=23.;m.test.bank=46.;m.test.pitch=-13.;
+    World w("data/fdm",atlas,m);
+    int largest=0;
+    bool across=false;
+    for(int k=0;k<440;++k){
+        w.step();
+        for(const auto& d:w.debris)if(!d.cluster.empty()){
+            Vec moment{};
+            double mass=0.;
+            bool root=false,tip=false;
+            for(const auto& cell:d.cluster){
+                moment+=(cell.center-d.removed_center)*cell.mass;
+                mass+=cell.mass;
+                root|=cell.tile<patch_count/2;tip|=cell.tile>=patch_count/2;
+            }
+            check(moment.length()<1.e-6 && std::abs(mass-d.mass)<1.e-6,"wrong island mass centre");
+            if(!d.sheet_rails.empty()){
+                check(d.sheet_rails.size()==66,"missing frozen wing shape");
+                largest=std::max(largest,int(d.cluster.size()));
+                across|=root&&tip;
+            }
+        }
+    }
+    check(across && largest>1,"airframe split on mesh seam instead of material paths");
+    std::cout<<"connected wing cells "<<largest<<" over mesh seam "<<across<<'\n';
+    set_physics_hz(120);
+}
 void fracture(Terrain& atlas){
     for(auto id:{"F-20","MiG-29A","F-15C","J-7G","J-10A","B-36J"}){
         const auto& spec=airframe(id);
@@ -457,7 +521,7 @@ int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int fail=0;
-    for(auto fun:{erosion,fracture,railway,airliner_skin,fragment_view,receipts,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
+    for(auto fun:{erosion,connected_pieces,fracture,railway,airliner_skin,fragment_view,receipts,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;
 }

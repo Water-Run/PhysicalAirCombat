@@ -266,19 +266,33 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
         if(k%4<3)seed(k+1);
     }
     int lost=0;
+    // A broken fastener can release an intact connected region. Only
+    // the material that reached its own limit becomes individual chips.
+    std::array<bool,count> loose{};
+    for(int i=0;i<count;++i)loose[i]=!seen[i] && grid.strain[i]<1.f;
+    const auto labels=components<4,4,12>(loose);
+    std::array<int,count> members{},first_loss{};
+    for(int label:labels)if(label>=0)++members[label];
     const auto first=skin_loss_.size();
+    unsigned crushed=0;
     for(int i=0;i<count;++i){
         if(!torn[i] && (seen[i]||grid.strain[i]>=1.f))continue;
+        const int group=labels[i];
+        auto& loss=skin_loss_.emplace_back(SkinLoss{id,material_point(id,center(i)),cell_half,kg,0.});
+        if(group>=0 && members[group]>1){
+            if(group==i)first_loss[group]=int(skin_loss_.size())-1;
+            loss.island=first_loss[group];
+            loss.tile=i;
+            loss.capacity=joules*(i/16%3==0?1.16:1.)*(1.-grid.strain[i]);
+        }else ++crushed;
         grid.strain[i]=1.f;
-        // Transfer the original material coordinates. Disjoint islands
-        // must not be merged into an artificial box spanning the opening.
-        skin_loss_.push_back({id,material_point(id,center(i)),cell_half,kg,0.});
         ++lost;
     }
     update_stock();
     if(!lost)return spent;
     grid.lost+=lost;
-    for(auto i=first;i<skin_loss_.size();++i)skin_loss_[i].work=spent/lost;
+    if(crushed)for(auto i=first;i<skin_loss_.size();++i)
+        if(skin_loss_[i].island<0)skin_loss_[i].work=spent/crushed;
     const double mass=grid.lost==count?p.mass:std::min(p.mass,kg*lost);
     removed_[id]+=mass;
     remass(id,std::max(0.,p.mass-mass));

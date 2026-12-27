@@ -503,6 +503,18 @@ void Structure::prune_span(int side){
         if(i%depth_cells>0)seed(i-1);
         if(i%depth_cells<depth_cells-1)seed(i+1);
     }
+    // Loss of a path to the root does not itself break any bonds
+    // between the free cells. Find those islands across the full span,
+    // excluding the crushed cells and the failed bending section.
+    std::array<bool,patch_count> loose{};
+    for(int i=0;i<patch_count;++i){
+        const int owner=(i<patch_count/2?RootL:WingL)+side;
+        loose[i]=!parts_[owner].detached && !reachable[i] &&
+            !ruptured[i/depth_cells] && w.damage[i]<1.f;
+    }
+    const auto labels=components<depth_cells,span_cells>(loose);
+    std::array<int,patch_count> count{},first{};
+    for(int group:labels)if(group>=0)++count[group];
     const auto& plan=spec_.plan;
     for(int panel=0;panel<2;panel++){
         const int part=(panel?WingL:RootL)+side;
@@ -524,6 +536,7 @@ void Structure::prune_span(int side){
             for(int j=0;j<depth_cells;++j){
                 const int index=i*depth_cells+j;
                 if(reachable[index]||w.damage[index]>=1.f)continue;
+                const double residual=1.-w.damage[index];
                 w.damage[index]=1.f;
                 const int section=i/5;
                 w.area_loss[section]=saturate(w.area_loss[section]+1./(5*depth_cells));
@@ -532,7 +545,18 @@ void Structure::prune_span(int side){
                 const Vec at=material_point(part,r.point(side,(j+.5)/depth_cells));
                 const double mass=density*size;
                 missing+=mass;
-                skin_loss_.push_back({part,at,{.5*dx,.5*r.depth,.5*r.chord()/depth_cells},mass,0.});
+                auto& loss=skin_loss_.emplace_back(SkinLoss{part,at,{.5*dx,.5*r.depth,.5*r.chord()/depth_cells},mass,0.});
+                const int group=labels[index];
+                if(group>=0 && count[group]>1){
+                    // Several cuts can arrive before the collector drains
+                    // skin_loss_. Index the island by its first actual loss.
+                    if(index==group)first[group]=int(skin_loss_.size())-1;
+                    loss.island=first[group];
+                    loss.tile=index;
+                    const double stock=(j==3 || j==7)?1.87:j<2 || j>=9?.667:1.;
+                    loss.capacity=mass*section_material(spec_,part).specific_work()*stock*
+                                  residual*std::max(.19,p.integrity())*(1.-.68*p.fire);
+                }
             }
         }
         if(missing>.000001){
@@ -631,12 +655,18 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
             const double deflection=u<.115?wing.slat.angle:u<plan.hinge?0.:
                                     part<WingL?wing.flap.angle:wing.aileron.angle;
             const auto center=surface_point(side,rib.point(side,u),hinge,deflection);
-            const auto distance=(center-point).squared();
+            // Pressure acts on the face, not only its centre. In
+            // particular, a chordwise bay on a large aircraft can be
+            // wider than the contact footprint.
+            const Vec d=center-point;
+            const auto half=Vec{span/(2.*across),rib.depth*.5,rib.chord()/(2.*depth_cells)};
+            const Vec gap{std::max(0.,std::abs(d.x)-half.x),std::max(0.,std::abs(d.y)-half.y),
+                          std::max(0.,std::abs(d.z)-half.z)};
+            const auto distance=gap.squared();
             if(distance>r2*6.25 && interval!=row/5)continue;
             const int index=row*depth_cells+j;
             if(wing.damage[index]>=1.f)continue;
             const double material=(j==3 || j==7)?1.87:j<2 || j>=9?.667:1.;
-            const auto half=Vec{span/(2.*across),rib.depth*.5,rib.chord()/(2.*depth_cells)};
             const double weight=std::exp(-1.78*distance/r2);
             const double match=panel<0 || (u<.115?0:u<plan.hinge?1:2)==panel?1.:.37;
             const double kg=.634*initial_mass*8.*half.x*half.y*half.z/volume;

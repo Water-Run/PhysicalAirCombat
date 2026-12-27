@@ -238,8 +238,10 @@ void Structure::retire(){
         item.applied_load={};item.load_factor=item.stress=item.fire=0.;
     }
     for(auto& wing:lifting_){
-        wing={};wing.damage.fill(1.f);wing.area_loss.fill(1.);
-        wing.fraction=wing.control=0.;wing.pierced=true;
+        // A later replay seek may first encounter a detached object
+        // after the parent retired. Preserve the last material map.
+        wing.area_loss.fill(1.);
+        wing.fraction=wing.control=0.;
     }
     debris_.clear();skin_loss_.clear();
     pilot_.incapacitated=true;

@@ -132,7 +132,7 @@ func _part(d:Dictionary,aircraft:Dictionary) -> Node3D:
     add_child(group)
     var item:Node3D
     if aircraft.has(int(d.owner)) and d.part>=0:
-        item=aircraft[int(d.owner)].fragment(int(d.part))
+        item=aircraft[int(d.owner)].fragment(int(d.part),d.get("panel",[]),d.get("panelRails",[]))
     if item!=null:
         item.position-=RIG.vec(d.get("pivot",[0,0,0]))
     else:
@@ -150,6 +150,22 @@ func _update_piece(node:Node3D,d:Dictionary)->void:
     item.position=Vector3(node.get_meta("base"))-RIG.vec(d.get("shift",[0,0,0]))
     if not item.has_meta("detached_field"):return
     var cells:Array=d.get("cells",[])
+    if d.has("panel"):
+        var panel:Array=d.panel
+        if item.get_meta("panel_rows",[])==panel:return
+        item.set_meta("panel_rows",panel)
+        var grid:PackedFloat32Array=item.get_meta("surface_data")
+        var row:=36+12*((int(d.part)-3)%2)
+        for j in 12:
+            for i in 50:grid[((row+j)*64+i)*4+3]=1.
+        for bits in panel:
+            var i:=int(bits)>>12
+            if i<0 or i>=50:continue
+            for j in 12:
+                if int(bits)&(1<<j):grid[((row+j)*64+i)*4+3]=0.
+        var tex:ImageTexture=item.get_meta("detached_field")
+        tex.update(Image.create_from_data(64,64,false,Image.FORMAT_RGBAF,grid.to_byte_array()))
+        return
     if cells==node.get_meta("last_cells",[]):return
     node.set_meta("last_cells",cells)
     var data:PackedFloat32Array=item.get_meta("surface_data")
@@ -157,8 +173,8 @@ func _update_piece(node:Node3D,d:Dictionary)->void:
     var start:=63*64*4
     if cells.size()==48:
         for i in 3:
-            data[start+i]=d.pivot[i]
-            data[start+4+i]=d.half[i]
+            data[start+i]=d.get("cellOrigin",d.pivot)[i]
+            data[start+4+i]=d.get("cellHalf",d.half)[i]
         data[start+3]=d.axis
         data[start+7]=1.
         for i in 48:data[start+8+i]=cells[i]

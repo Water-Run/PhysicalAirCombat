@@ -615,6 +615,15 @@ func _trial(which:int)->void:
         if not ensure(get_viewport().get_texture().get_image().save_png(dir+"%04d.png"%count)==OK,"trial frame"):return
         count+=1
     viewer.visible=true
+    if which<3:
+        for row in viewer.events:
+            if row[1].key not in ["breakup","water_breakup"]:continue
+            viewer.seek(mini(int(row[0])+1,viewer.ticks.size()-1))
+            if int(viewer.frame.own.end)!=6:continue
+            if not ensure(not is_finite(viewer.chart_data[viewer.cursor].w),"retired airspeed still plotted"):return
+            if not ensure(viewer.info.text.begins_with("残件") or viewer.info.text.begins_with("仅余碎片"),"inactive airframe readout"):return
+            await grab("trial-%d-survivor"%which,5)
+            break
     app._end_replay()
     app._command("exit")
     await grab("trial-%d-return"%which,10)

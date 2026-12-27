@@ -28,6 +28,7 @@ uniform bool interior=false;
 uniform bool structure_active=false;
 uniform bool openings_only=false;
 uniform bool detached_piece=false;
+uniform bool panel_only=false;
 uniform bool rigid_link=false;
 uniform bool under_skin=false;
 varying float local_damage;
@@ -251,9 +252,34 @@ float tear_noise(vec3 q) {
     }
     return k;
 }
+// Reconstruct a shared contour between surviving cell centres. Use the
+// same material coordinates on the parent and loose sheet. The small
+// roughness term perturbs a boundary only, never an intact patch.
+vec2 sheet_sample(ivec2 index,int side){
+    ivec2 cell=clamp(index,ivec2(0),ivec2(49,11));
+    float strain=texelFetch(skeleton,cell+ivec2(0,36+12*side),0).a;
+    return vec2(step(1.,strain),strain);
+}
+vec2 sheet_contour(vec2 uv,int side,vec3 material){
+    vec2 address=uv*vec2(5.,12.)-.5;
+    ivec2 index=ivec2(floor(address));
+    vec2 f=fract(address);
+    vec2 a=sheet_sample(index,side);
+    vec2 b=sheet_sample(index+ivec2(1,0),side);
+    vec2 c=sheet_sample(index+ivec2(0,1),side);
+    vec2 d=sheet_sample(index+ivec2(1,1),side);
+    vec2 field=mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
+    if(field.x>0. && field.x<1.){
+        vec2 fringe=vec2(tear_noise(material*32.)-.5,tear_noise(material.zyx*23.+vec3(3.))-.5);
+        vec2 t=clamp(f+fringe*vec2(.41,.23),vec2(0.),vec2(1.));
+        field=mix(mix(a,b,t.x),mix(c,d,t.x),t.y);
+    }
+    return field;
+}
 void fragment(){
     if(cabin_cut.w>.5 && abs(location.x-cabin_cut.x)<.69 && abs(location.z-cabin_cut.z)<2.03)discard;
     float rupture=.0;
+    if(panel_only && (rib_count<2 || abs(location.x)<spar.x || grid.y<-.002 || grid.y>1.002))discard;
     if(detached_piece){
         vec4 h=texelFetch(skeleton,ivec2(1,63),0);
         if(h.w>.5){
@@ -269,9 +295,9 @@ void fragment(){
     }
     if(structure_active && rib_count>1 && abs(location.x)>=spar.x && grid.y>=-.002 && grid.y<=1.002){
         int side=location.x<0.?0:1;
-        ivec2 cell=ivec2(clamp(int(grid.x*5.),0,49),36+12*side+clamp(int(grid.y*12.),0,11));
-        rupture=max(rupture,texelFetch(skeleton,cell,0).a);
-        if(rupture>.999)discard;
+        vec2 sheet=sheet_contour(grid,side,location);
+        if(sheet.x>=.5)discard;
+        rupture=max(rupture,max(sheet.y,smoothstep(.12,.54,sheet.x)));
     }
     if(structure_active && member>=0 && rib_count==0 && !detached_piece){
         vec4 origin=texelFetch(skeleton,ivec2(0,member),0);

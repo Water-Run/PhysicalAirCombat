@@ -476,15 +476,33 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     for(const auto& part:w.debris)if(can_see(part.pos)){
         debris.push_back({{"serial",part.serial},{"pivot",vector(part.source_center)},{"mass",rounded(part.mass,10.)},{"half",vector(part.half)},{"owner",part.owner},{"part",part.part},{"rest",part.stopped},{"position",location(part.pos)},
                           {"angles",vector(part.attitude)},{"velocity",vector(part.vel)},{"age",rounded(part.age)}});
-        if(part.material.changed){
+        if(!part.sheet_rails.empty()){
             auto& item=debris.back();
             item["shift"]=vector(part.removed_center);
-            item["axis"]=MaterialGrid::axis(part.half);
+            // Each row is an index and twelve membership bits. No
+            // vertex arrays or mesh names need to travel with the tape.
+            std::array<unsigned,span_cells> rows{};
+            for(const auto& cell:part.cluster)rows[cell.tile/depth_cells]|=1u<<(cell.tile%depth_cells);
+            item["panelRails"]=part.sheet_rails;
+            auto& sheet=item["panel"]=json::array();
+            for(int i=0;i<span_cells;++i)if(rows[i])sheet.push_back((i<<depth_cells)|rows[i]);
+        }else if(!part.cluster.empty() || part.material.changed){
+            auto& item=debris.back();
+            item["shift"]=vector(part.removed_center);
+            const bool cluster=!part.cluster.empty();
+            std::array<bool,MaterialGrid::size> available{};
+            if(cluster){
+                const auto& member=w.at(part.owner).structure.part(part.part);
+                item["axis"]=MaterialGrid::axis(member.half);
+                item["cellOrigin"]=vector(member.center);
+                item["cellHalf"]=vector(member.half);
+                for(const auto& cell:part.cluster)available[cell.tile]=true;
+            }else item["axis"]=MaterialGrid::axis(part.half);
             auto& cuts=item["cells"]=json::array();
             for(int i=0;i<MaterialGrid::size;i+=4){
                 unsigned bits=0;
                 for(int j=0;j<4;++j){
-                    float v=part.material.strain[i+j];
+                    float v=cluster?(available[i+j]?0.f:1.f):part.material.strain[i+j];
                     bits|=(v>=1.f?15u:static_cast<unsigned>(v*14))<<(4*j);
                 }
                 cuts.push_back(bits);

@@ -576,10 +576,33 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     if in_pit and not telemetry.is_empty():
         flight_deck.pose(telemetry,p)
 
-func fragment(index: int) -> Node3D:
+func fragment(index: int,panel:Array=[],rails:Array=[]) -> Node3D:
     if index<0 or index>=parts.size() or parts[index]==null:
         return null
-    var clone:Node3D=parts[index].duplicate(0)
+    var clone:Node3D
+    var frozen_rails:ImageTexture
+    if panel.is_empty():
+        clone=parts[index].duplicate(0)
+    else:
+        # A connected sheet may cross the mesh seam. Duplicate only the
+        # contributing wing meshes, with one mask and one transform.
+        clone=Node3D.new()
+        var side:=(index-3)%2
+        var used:={}
+        for bits in panel:
+            var source:=3+side+(2 if int(bits)>>12>=25 else 0)
+            if used.has(source) or parts[source]==null:continue
+            var layer:Node3D=parts[source].duplicate(0)
+            layer.visible=true
+            used[source]=true
+            clone.add_child(layer)
+        if rails.size()==66:
+            var values:=PackedFloat32Array()
+            values.resize(11*4*4)
+            for i in 11:
+                for edge in 2:
+                    for k in 3:values[4*(i+11*(side*2+edge))+k]=float(rails[6*i+3*edge+k])*.0001
+            frozen_rails=ImageTexture.create_from_image(Image.create_from_data(11,4,false,Image.FORMAT_RGBAF,values.to_byte_array()))
     clone.visible=true
     # Private snapshot. Keep the actual holes and deformation after
     # separation without continuing to follow the parent's changing skin.
@@ -588,18 +611,22 @@ func fragment(index: int) -> Node3D:
     var tex:=ImageTexture.create_from_image(Image.create_from_data(64,64,false,Image.FORMAT_RGBAF,surface_data.to_byte_array()))
     clone.set_meta("detached_field",tex)
     clone.set_meta("surface_data",surface_data)
-    _strip_detached(clone,index,tex)
+    if frozen_rails==null and field!=null and index in [3,4,5,6]:frozen_rails=ImageTexture.create_from_image(field.get_image())
+    _strip_detached(clone,index,tex,frozen_rails,not panel.is_empty())
     return clone
 
-func _strip_detached(node:Node3D,index:int,tex:ImageTexture=null)->void:
+func _strip_detached(node:Node3D,index:int,tex:ImageTexture=null,rails:ImageTexture=null,panel:bool=false)->void:
     for child in node.get_children():
         if not child is Node3D:continue
         var label:=str(child.get_meta("label",""))
         if child is Light3D or label in ["plume","lamp","beacon"] or (child.has_meta("pylon") and int(child.get_meta("part",-1))!=index):
             child.free()
         else:
-            _strip_detached(child,index,tex)
+            _strip_detached(child,index,tex,rails,panel)
     if node is MeshInstance3D:
+        if panel and (not node.get_meta("spar",false) or node.get_meta("inside_part",false)):
+            node.visible=false
+            return
         var material:Material=node.get_active_material(0)
         if material is ShaderMaterial and material.shader==SKIN:
             node.set_instance_shader_parameter("hot",Vector4.ZERO)
@@ -611,6 +638,7 @@ func _strip_detached(node:Node3D,index:int,tex:ImageTexture=null)->void:
             frozen.set_shader_parameter("detached_piece",tex!=null)
             frozen.set_shader_parameter("structure_active",tex!=null)
             if tex==null:frozen.set_shader_parameter("member",-1)
-            if node.get_meta("spar",false) and field!=null:
-                frozen.set_shader_parameter("rails",ImageTexture.create_from_image(field.get_image()))
+            frozen.set_shader_parameter("panel_only",panel)
+            if node.get_meta("spar",false) and rails!=null:
+                frozen.set_shader_parameter("rails",rails)
             node.set_surface_override_material(0,frozen)

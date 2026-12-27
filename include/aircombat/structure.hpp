@@ -86,11 +86,45 @@ inline constexpr int depth_cells=12;
 inline constexpr int span_cells=section_count*5;
 inline constexpr int patch_count=span_cells*depth_cells;
 
+// Label surviving material through shared faces, never diagonal
+// neighbours. On a wing the span index is continuous across mesh seams.
+template<int width,int height,int depth=1>
+std::array<int,width*height*depth> components(const std::array<bool,width*height*depth>& present){
+    constexpr int slab=width*height,count=slab*depth;
+    std::array<int,count> label{},queue{};
+    label.fill(-1);
+    for(int start=0;start<count;++start){
+        if(!present[start] || label[start]>=0)continue;
+        int tail=0;
+        const auto add=[&](int tile){
+            if(label[tile]<0 && present[tile]){
+                label[tile]=start;
+                queue[tail++]=tile;
+            }
+        };
+        add(start);
+        for(int head=0;head<tail;++head){
+            const int tile=queue[head];
+            if(tile%width)add(tile-1);
+            if(tile%width<width-1)add(tile+1);
+            if(tile%slab>=width)add(tile-width);
+            if(tile%slab<slab-width)add(tile+width);
+            if constexpr(depth>1){
+                if(tile>=slab)add(tile-slab);
+                if(tile+slab<count)add(tile+slab);
+            }
+        }
+    }
+    return label;
+}
+
 struct SkinLoss {
     int part;
     Vec center,half;
     double mass,work;
     Vec impulse{}; // relative momentum, paired with carrier recoil
+    int island=-1, tile=-1;
+    double capacity=0.; // remaining plastic work for a connected sheet
 };
 
 struct WingEdge {

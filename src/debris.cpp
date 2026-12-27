@@ -17,8 +17,110 @@ Vec cell_half(Vec half){
 }
 }
 
+void Debris::measure_cluster(){
+    half={};cluster_inertia={};
+    mass=work_capacity=0.;
+    for(const auto& cell:cluster){
+        const Vec q=cell.center-removed_center;
+        const auto h=cell.half;
+        half.x=std::max(half.x,std::abs(q.x)+h.x);
+        half.y=std::max(half.y,std::abs(q.y)+h.y);
+        half.z=std::max(half.z,std::abs(q.z)+h.z);
+        cluster_inertia+=Motion::box_tensor(cell.mass,h)+
+            Vec{q.y*q.y+q.z*q.z,q.z*q.z+q.x*q.x,q.x*q.x+q.y*q.y}*cell.mass;
+        mass+=cell.mass;
+        work_capacity+=cell.capacity;
+    }
+}
+
+FragmentSet Debris::erode_cluster(Motion& body,Vec point,Vec normal,double work,bool water){
+    FragmentSet chips;
+    chips.origin=body.pos;chips.owner=owner;chips.wet=water;
+    const auto contact=point+removed_center;
+    std::array<double,patch_count> weight{};
+    double total=0.;
+    for(const auto& cell:cluster){
+        const Vec gap=cell.center-contact;
+        const double depth=gap.dot(normal);
+        const double d2=(gap.squared()+depth*depth)/std::max(.0001,cell.half.squared());
+        if(d2>9.)continue;
+        weight[cell.tile]=std::exp(-.72*d2);
+        total+=weight[cell.tile];
+    }
+    if(total<=0.)return chips;
+    bool torn=false;
+    std::array<bool,patch_count> present{};
+    for(auto& cell:cluster){
+        const double paid=std::min(cell.capacity,work*weight[cell.tile]/total);
+        cell.capacity-=paid;
+        chips.work+=paid;
+        present[cell.tile]=cell.capacity>0.;
+        torn|=cell.capacity<=0.;
+    }
+    work_capacity=std::max(0.,work_capacity-chips.work);
+    if(!torn)return chips;
+
+    std::array<int,patch_count> labels{};
+    if(part>=RootL && part<=WingR)labels=components<depth_cells,span_cells>(present);
+    else{
+        std::array<bool,MaterialGrid::size> solid{};
+        std::copy_n(present.begin(),solid.size(),solid.begin());
+        auto cells=components<4,4,12>(solid);
+        std::copy(cells.begin(),cells.end(),labels.begin());
+    }
+    std::array<double,patch_count> kg{};
+    int largest=-1;
+    for(const auto& cell:cluster){
+        const int group=labels[cell.tile];
+        if(group<0)continue;
+        kg[group]+=cell.mass;
+        if(largest<0 || kg[group]>kg[largest])largest=group;
+    }
+    // Keep the largest connected set under the same tracking number.
+    // On secondary separation, carry each loose cell's actual share of
+    // momentum. Do not generate another launch impulse on fracture.
+    Vec first{};
+    std::erase_if(cluster,[&](const LooseCell& cell){
+        const auto arm=cell.center-removed_center;
+        if(largest>=0 && labels[cell.tile]==largest){
+            first+=arm*cell.mass;
+            return false;
+        }
+        auto& chip=chips.shards.emplace_back();
+        chip.part=part;
+        if(part>=RootL && part<=WingR)chip.part=(cell.tile<patch_count/2?RootL:WingL)+(part-RootL)%2;
+        chip.mass=cell.mass;chip.half=cell.half;
+        chip.center=body.basis.world(arm);
+        chip.velocity=body.point_velocity(arm);
+        chip.omega=body.basis.world(body.omega);
+        chip.axes=body.basis;
+        chip.seed=double((cell.tile*137+serial*19u)%997u)/997.;
+        return true;
+    });
+    if(largest>=0){
+        const auto delta=first/kg[largest];
+        body.velocity=body.point_velocity(delta);
+        body.pos=body.basis.world(delta).added_to(body.pos);
+        removed_center+=delta;
+    }
+    measure_cluster();
+    body.mass=mass;body.inertia=cluster_inertia;
+    return chips;
+}
+
 Vec Debris::contact_corner(int corner) const {
     const Vec extreme=Shape{{},half,part}.corner(corner);
+    if(!cluster.empty()){
+        Vec result{};
+        double best=1.e30;
+        // A missing tip cannot act as a long rigid strut on landing.
+        for(const auto& cell:cluster){
+            const Vec q=cell.center-removed_center+Shape{{},cell.half,part}.corner(corner);
+            const double distance=(q-extreme).squared();
+            if(distance<best){result=q;best=distance;}
+        }
+        return result;
+    }
     if(!material.lost)return extreme;
     const auto step=cell_half(half);
     const auto offset=Shape{{},step,part}.corner(corner);
@@ -36,6 +138,7 @@ Vec Debris::contact_corner(int corner) const {
 FragmentSet Debris::erode(Motion& body,Vec point,Vec normal,double work,bool water){
     FragmentSet chips;
     if(!(work>0.) || !(work_capacity>0.) || body.mass<=0.)return chips;
+    if(!cluster.empty())return erode_cluster(body,point,normal,work,water);
     constexpr int count=MaterialGrid::size;
     const int available=count-material.lost;
     if(available<=0)return chips;

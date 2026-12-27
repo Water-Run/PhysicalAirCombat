@@ -28,6 +28,7 @@ var ticks:PackedInt64Array
 
 var hz_rate:=120.
 const TRACE=preload("res://replay_trace.gd")
+const OBSERVER=preload("res://observer.gd")
 var plot:TRACE
 var metric:=0
 var by_tick:=false
@@ -185,7 +186,34 @@ func advance(step:int)->void:
 func _readout()->void:
     var s:Dictionary=frame.state
     stamp.text=HISTORY.event_stamp({"tick":frame.tick},hz_rate)+" / "+HISTORY.event_stamp({"tick":ticks[-1]},hz_rate)
-    info.text="%d km/h     %d m     %+.2f g     %.1f %%"%[roundi(3.6*s.tas),roundi(s.altitude),s.nz,100.*s.get("integrity",1.)]
+    var piece:Dictionary={}
+    if scene.observer.current.begins_with("d"):
+        for d in frame.debris:
+            if scene.observer.current=="d"+str(int(d.serial)):
+                piece=d
+                break
+    elif scene.observer.current=="own":
+        piece=OBSERVER.survivor(frame)
+    if not piece.is_empty():
+        var v:Array=piece.velocity
+        var speed:=Vector3(v[0],v[1],v[2]).length()
+        info.text="残件 #%d   速率 %d km/h   %.1f kg"%[int(piece.serial),roundi(3.6*speed),piece.mass]
+    elif int(frame.own.end)==6:
+        info.text="仅余碎片    整机仪表已停止"
+    else:
+        var opened:=0.
+        for part in frame.own.damage:
+            if not part.detached:opened+=float(part.get("openedM2",0.))
+        info.text="%d km/h   %d m   %+.2f g   %.1f %%"%[roundi(3.6*s.tas),roundi(s.altitude),s.nz,100.*s.get("integrity",1.)]
+        if opened>0.:
+            var cut:="破口 "+HISTORY.area(opened)
+            var support:="承载 %.2f%%"%(100.*s.get("integrity",1.))
+            var whole:="%d km/h   %d m   %s   %s"%[roundi(3.6*s.tas),roundi(s.altitude),support,cut]
+            if C.font(2).get_string_size(whole,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x>info.size.x:
+                whole="%d km/h   %s   %s"%[roundi(3.6*s.tas),support,cut]
+            if C.font(2).get_string_size(whole,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x>info.size.x:
+                whole=support+"  "+cut
+            info.text=whole
     notices.text=message if int(frame.tick)<=until else "空格 播放    ← → 逐帧    F 固定机位    Shift + F 跟机    H 隐藏    Esc 退出"
     play.text="暂停" if playing else "播放"
     if by_tick:stamp.text="Tick %d / %d  ·  %d Hz"%[ticks[cursor],ticks[-1],int(hz_rate)]
@@ -300,11 +328,11 @@ func _process(dt:float)->void:
             var i:=chart_data.size()
             var item:=tape.result(i)
             if item.is_empty():
-                chart_data.append(Vector4.ZERO)
+                chart_data.append(Vector4(NAN,NAN,NAN,NAN))
                 sensor_data.append(Vector4(0.,0.,0.,-1.))
                 continue
             var s:Dictionary=item.frame.state
-            chart_data.append(Vector4(s.nz,s.integrity,s.altitude,s.tas*3.6))
+            chart_data.append(TAPE.flight_sample(item.frame))
             sensor_data.append(preload("res://store_meter.gd").channels_at(s))
             for ev in item.frame.events:
                 if ev.seq>next_seq:

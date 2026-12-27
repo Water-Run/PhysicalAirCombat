@@ -94,24 +94,26 @@ func cycle(scene:Node,view:int,step:int)->String:
     var next:=posmod(maxi(0,idx)+step,rows.size())
     return choose(scene,view,rows[next].key)
 
+# The observer and the replay readout resolve the same surviving body.
+# Small isolated material from the nose does not represent an intact cabin.
+static func survivor(frame:Dictionary)->Dictionary:
+    if int(frame.own.end)==0:return {}
+    var separated:=false
+    for member in frame.own.damage:
+        if member.id==1 and member.detached:separated=true
+    var mass:=float(frame.state.mass) if int(frame.own.end)!=6 else 0.
+    var part:Dictionary={}
+    for d in frame.debris:
+        if d.owner!=frame.slot or d.part<0 or d.mass<=0.:continue
+        if d.part==1 and separated and not d.has("cellOrigin"):return d
+        if (separated or int(frame.own.end)==6) and d.mass>mass:
+            mass=d.mass
+            part=d
+    return part
+
 func focus(scene:Node,frame:Dictionary)->Node3D:
     if current=="own":
-        # Follow the cabin while it exists. A crushed cabin hands over
-        # to the largest connected survivor, then to a fixed site.
-        if int(frame.own.end)==0:return scene.ownship
-        var separated:=false
-        for member in frame.own.damage:
-            if member.id==1 and member.detached:separated=true
-        var mass:=float(frame.state.mass) if int(frame.own.end)!=6 else 0.
-        var part:Dictionary={}
-        for d in frame.debris:
-            if d.owner!=frame.slot or d.part<0 or d.mass<=0.:continue
-            if d.part==1 and separated:
-                part=d
-                break
-            if (separated or int(frame.own.end)==6) and d.mass>mass:
-                mass=d.mass
-                part=d
+        var part:=survivor(frame)
         if part.is_empty():return scene.ownship
         carrier.position=scene.geo.local(part.position)
         carrier.basis=Basis.from_euler(RIG.vec(part.angles))

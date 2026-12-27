@@ -255,8 +255,35 @@ void World::separate(AircraftSlot& a,double fraction) {
         cloud.shards.reserve(losses.size());
         std::array<double,part_count> removed{};
         std::array<Vec,part_count> first{},second{};
+        std::vector<int> index;
+        std::vector<Debris> sheets;
         for(const auto& loss:losses){
             if(loss.mass<1.e-8)continue;
+            const auto c=loss.center,d=loss.half;
+            removed[loss.part]+=loss.mass;
+            first[loss.part]+=c*loss.mass;
+            second[loss.part]+=Vec{c.x*c.x+d.x*d.x/3.,c.y*c.y+d.y*d.y/3.,c.z*c.z+d.z*d.z/3.}*loss.mass;
+            if(loss.island>=0){
+                if(index.empty())index.resize(losses.size(),-1);
+                auto& n=index.at(loss.island);
+                if(n<0){
+                    n=int(sheets.size());
+                    Debris sheet{a.id,loss.part,{}, {},motion.attitude(),motion.omega};
+                    sheet.serial=++serial;
+                    sheet.mass=0.;
+                    if(loss.part>=RootL && loss.part<=WingR){
+                        const auto& wing=a.structure.wing_state((loss.part-RootL)%2);
+                        for(const auto& edge:wing.edge)for(Vec v:{edge.front,edge.rear})
+                            for(double q:{v.x,v.y,v.z})sheet.sheet_rails.push_back(int(std::round(q*10000.)));
+                    }
+                    sheets.push_back(std::move(sheet));
+                }
+                auto& plate=sheets[n];
+                plate.source_center+=c*loss.mass;
+                plate.mass+=loss.mass;
+                plate.cluster.push_back({loss.tile,c,d,loss.mass,loss.capacity});
+                continue;
+            }
             // The lost voxel already has a location and volume. Creating a
             // separate random cloud inside its bounding box discards both.
             auto& chip=cloud.shards.emplace_back();
@@ -280,10 +307,14 @@ void World::separate(AircraftSlot& a,double fraction) {
             chip.seed=std::fmod(double(cloud.shards.size())*.61803398875,1.);
             chip.heat=a.structure.part(loss.part).fire;
             cloud.work+=loss.work;
-            removed[loss.part]+=loss.mass;
-            first[loss.part]+=loss.center*loss.mass;
-            const auto c=loss.center,d=loss.half;
-            second[loss.part]+=Vec{c.x*c.x+d.x*d.x/3.,c.y*c.y+d.y*d.y/3.,c.z*c.z+d.z*d.z/3.}*loss.mass;
+        }
+        for(auto& plate:sheets){
+            plate.source_center=plate.source_center/plate.mass;
+            for(auto& cell:plate.cluster)cell.center-=plate.source_center;
+            plate.measure_cluster();
+            plate.pos=frame.world(plate.source_center).added_to(a.geo());
+            plate.vel=motion.point_velocity(plate.source_center);
+            debris.push_back(std::move(plate));
         }
         if(!cloud.shards.empty())wreckage.push_back(std::move(cloud));
         f.east_mps=remainder.velocity.x;f.climb_mps=remainder.velocity.y;f.north_mps=-remainder.velocity.z;
@@ -510,7 +541,7 @@ void World::update_debris(unsigned previous_serial){
         if(d.stopped)continue;
         if(!d.serial)d.serial=++serial;
         Motion body{d.pos,Frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians),
-                    d.vel,d.spin,Motion::box_tensor(d.mass,d.half),d.mass};
+                    d.vel,d.spin,d.cluster.empty()?Motion::box_tensor(d.mass,d.half):d.cluster_inertia,d.mass};
         const Vec half=d.half;
         const auto& start=at(d.owner).initial;
         const auto gust=wind_at(mission,d.pos,time());

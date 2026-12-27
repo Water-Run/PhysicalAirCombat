@@ -115,7 +115,7 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
                                    v.length()/body.inverse_mass(local,dir));
         patch.impulse=n*lift-dir*drag;
     }else{
-        const double bounce=vn<-.65?-.075*vn:0.;
+        const double bounce=crush_pa==0. && vn<-.65?-.075*vn:0.;
         const double bias=gap>0 ? -gap/h : std::min(1.6,.095*std::max(0.,-gap-.005)/h);
         double j=std::max(0.,std::max(bounce+(gap>0?bias:0.),bias)-vn)/inverse;
         if(crush_pa>0. && vn<0.){
@@ -123,8 +123,28 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
             // the fraction of this step spent in contact. Compaction
             // raises resistance as the remaining depth closes.
             const double active=std::clamp(h-std::max(0.,gap)/-vn,0.,h);
-            const double densification=1.+std::max(0.,-gap)/std::max(.01,depth);
-            j=std::min(j,crush_pa*area*active*densification);
+            const double limit=crush_pa*area*active;
+            // Solve the bounded normal impulse against its own midpoint
+            // closing speed. Plastic pressure grows as void space closes.
+            // Half-depth stroke and 5% remaining compliance are fits for
+            // the coarse skin, not a measured force law for a given type.
+            if(j>limit){
+                const auto capacity=[&](double trial){
+                    const double closing=std::max(0.,-vn-.5*trial*inverse);
+                    const double compression=std::max(0.,-gap)+.5*closing*active;
+                    const double free=std::clamp(1.-compression/std::max(.01,.5*depth),.05,1.);
+                    return limit/free;
+                };
+                if(j>capacity(j)){
+                    double low=limit,high=j;
+                    for(int step=0;step<14;++step){
+                        const double trial=.5*(low+high);
+                        if(trial<capacity(trial))low=trial;
+                        else high=trial;
+                    }
+                    j=low;
+                }
+            }
         }
         if(j<=0)return patch;
         const Vec tangent=v-n*vn;

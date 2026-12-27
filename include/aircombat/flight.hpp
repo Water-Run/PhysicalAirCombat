@@ -247,6 +247,12 @@ struct AircraftSlot {
     void command(std::string_view key,double value);
 };
 
+struct LooseCell {
+    int tile;
+    Vec center,half; // relative to the original sheet centroid
+    double mass,capacity;
+};
+
 struct Debris {
     int owner,part;
     Geo pos;
@@ -264,6 +270,11 @@ struct Debris {
     // cannot touch the ground again or be drawn at the next replay seek.
     MaterialGrid material{};
     Vec removed_center{};
+    std::vector<LooseCell> cluster{};
+    std::vector<int> sheet_rails{};
+    Vec cluster_inertia{};
+    void measure_cluster();
+    FragmentSet erode_cluster(Motion& body,Vec point,Vec normal,double work,bool water);
     Vec contact_corner(int corner) const;
     FragmentSet erode(Motion& body,Vec point,Vec normal,double work,bool water);
 };
