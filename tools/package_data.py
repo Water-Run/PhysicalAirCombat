@@ -6,6 +6,8 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 import argparse
 import json
 import shutil
+import re
+from urllib.parse import urljoin
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT/"data"
@@ -14,6 +16,31 @@ LICENSES = ["LICENSE","third_party/Godot-LICENSE.txt","third_party/Godot-COPYRIG
     "third_party/godot-cpp-LICENSE.md","third_party/simgear-COPYING","third_party/simgear-xml-COPYING",
     "third_party/AUTHORS","third_party/json/LICENSE.MIT","third_party/Three-LICENSE",
     "native/fonts/OFL-IBM-Plex.txt","native/fonts/OFL-NotoSC.txt","native/icons/Carbon-LICENSE.txt","native/icons/LobeIcons-LICENSE.txt"]
+
+
+NOTES = "更新说明.md"
+
+
+def release_notes(version=None):
+    """Ship the same versioned text as the repository, with usable portable links."""
+    version = version or (ROOT/"VERSION").read_text("utf8").strip()
+    if not re.fullmatch(r"\d{4}\.\d{2}\.\d{2}\.\d+", version):
+        raise ValueError("Invalid release number")
+    source = ROOT/"docs"/f"{version}.md"
+    text = source.read_text("utf8")
+    if text.splitlines()[0].strip() != f"# PhysicalAirCombat {version}":
+        raise ValueError(f"Release heading must match VERSION in {source}")
+    base = "https://github.com/Water-Run/PhysicalAirCombat/blob/main/docs/"
+    def portable(match):
+        link = match.group(1)
+        if link == "quick-flight.md":
+            link = "Flight.md"
+        elif link.startswith("file:///") and "/PhysicalAirCombat/" in link:
+            link = "../"+link.split("/PhysicalAirCombat/",1)[1]
+        if link != "Flight.md" and not link.startswith(("#", "https:", "http:")):
+            link = urljoin(base, link)
+        return "]("+link+")"
+    return re.sub(r"\]\(([^)]+)\)", portable, text)
 
 
 def records():
@@ -38,6 +65,9 @@ def bundle():
             entry=ZipInfo(name,(2026,1,1,0,0,0))
             entry.compress_type=ZIP_STORED if path.suffix==".webp" else ZIP_DEFLATED
             archive.writestr(entry,data)
+        notes=release_notes().encode("utf8")
+        tag.update(NOTES.encode("utf8")+b"\0"+sha256(notes).digest())
+        archive.writestr(NOTES,notes)
         archive.writestr("version.txt",tag.hexdigest()[:16])
     BUNDLE.with_suffix(".version").write_text(tag.hexdigest()[:16],encoding="ascii")
     print("Bundled",BUNDLE.stat().st_size,"bytes")
@@ -55,6 +85,7 @@ def desktop(target):
             shutil.copy2(source,dest)
     shutil.copy2(ROOT/"docs/quick-flight.md", root/"Flight.md")
     shutil.copy2(ROOT/"LICENSE",root/"LICENSE")
+    (root/NOTES).write_text(release_notes(),encoding="utf8")
 
 
 def mac():
@@ -69,6 +100,7 @@ def mac():
         for source,name in records():result.write(source,"data/"+name)
         result.write(ROOT/"docs/quick-flight.md","Flight.md")
         result.write(ROOT/"LICENSE","LICENSE")
+        result.writestr(NOTES,release_notes().encode("utf8"))
     print(out)
 
 
