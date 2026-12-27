@@ -8,7 +8,7 @@ import * as T from "three";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "./bays";
 import {batch,box,bulb,clamp,color,disc,foil,group,hoop,lerp,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,line,verticalHinge,type Station,type Rib,type V} from "./geometry";
-import {Paints} from "./livery";
+import {Paints,wingletPaint} from "./livery";
 import {equipment} from "./aircraft";
 import {glaze,type Window} from "./glazing";
 import {smoothLoft} from "./sections";
@@ -453,6 +453,12 @@ export class Boeing {
         for(let j=0;j<32;j++){
           const z=-12.08+j*.786;
           if(z<z0||z>=z1)continue;
+          // Passenger service units belong to this specific ceiling bay.
+          const unit=group(cabin,"oxygen station",[side*binWidth*.69,1.288,z-.237]);
+          unit.userData.slot=i===2?2:3;
+          unit.userData.side=side;
+          box(cabin,p.frame,[side*binWidth*.69,1.29,z-.237],[.253,.016,.173],.005);
+          for(const edge of [-1,1])bulb(cabin,p.plain,[side*binWidth*.69+edge*.075,1.28,z-.067],[.03,.01,.03],8);
           for(let a=0;a<(i==2?2:3);a++){
             const x=side*(.481+a*.471);
             box(cabin,fabric,[x,.381,z+.201],[.437,.82,.109]).rotation.x=.104;
@@ -483,6 +489,12 @@ export class Boeing {
         foil(carrier,mat,slice,side,{front:.125,rear:hinge-.002,uvScale:17.9,chordUV:true});
         panel("leading edge",0,.122,.123);
         panel(j?"aileron":"flap",hinge+.002,1.,hinge);
+        // A hollow gap between flap and rear spar must not expose the
+        // wheel well from above. The spar web runs just inside the skin.
+        for(let k=1;k<slice.length;k++){
+          const point=(r:Rib):V=>[side*r[0],r[3],lerp(r[1],r[2],hinge)];
+          rod(carrier,p.darkMetal,point(slice[k-1]),point(slice[k]),.013,.013,10);
+        }
       }
       // 3 distinctive canoe-shaped Fowler flap track fairings per wing.
       for(const fx of [5.15,8.65,12.15]){
@@ -502,7 +514,7 @@ export class Boeing {
       winglet.userData.followsWing=true;
       const wRows=shape.tip.map(([rise,front,rear,span,depth])=>
         [rise,end[1]+front,end[2]+rear,span,depth] as Rib);
-      foil(winglet,p.stripe,wRows,side,{vertical:true,uvScale:2.5});
+      foil(winglet,wingletPaint(),wRows,side,{vertical:true,uvScale:2.5});
       const light=wRows.at(-1)!;
       const cap=group(winglet,"tip fairing");
       loft(cap,p.chrome,[[light[1]-.046,.012,light[0]-.036,light[0]-.013,side*light[3]],

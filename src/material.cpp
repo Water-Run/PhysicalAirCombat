@@ -293,7 +293,7 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
     update_stock();
     if(!lost)return spent;
     grid.lost+=lost;
-    if(id==Keel || id==Tail || p.contained)topology_dirty_=true;
+    topology_dirty_=true;
     if(crushed)for(auto i=first;i<skin_loss_.size();++i)
         if(skin_loss_[i].island<0)skin_loss_[i].work=spent/crushed;
     const double mass=grid.lost==count?p.mass:std::min(p.mass,kg*lost);
@@ -301,14 +301,17 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
     remass(id,std::max(0.,p.mass-mass));
     for(auto& c:links_)if(!c.broken){
         if(nodes_[c.a].part!=id && nodes_[c.b].part!=id)continue;
-        if(c.joint){
-            auto index=nodes_[c.a].part==id?c.a:c.b;
-            if(grid.strain[MaterialGrid::at(p,nodes_[index].base)]>=1.f)fracture(c);
-        }else{
-            for(int j=0;j<=12;j++){
-                const Vec a=nodes_[c.a].base,b=nodes_[c.b].base;
-                if(grid.strain[MaterialGrid::at(p,a+(b-a)*(j/12.))]>=1.f){fracture(c);break;}
-            }
+        // Check the complete path through this member. A long joint
+        // diagonal used to bridge a missing fuselage bay if both end
+        // nodes survived. Ignore portions outside this member's box.
+        const Vec a=nodes_[c.a].base,b=nodes_[c.b].base;
+        const Vec d=b-a;
+        const int steps=std::clamp(int(std::ceil(std::max({std::abs(d.x)/cell_half.x,
+            std::abs(d.y)/cell_half.y,std::abs(d.z)/cell_half.z}))),1,128);
+        for(int j=0;j<=steps;++j){
+            const Vec point=a+d*(double(j)/steps);
+            if(c.joint && p.distance(point)>1.e-6)continue;
+            if(grid.strain[MaterialGrid::at(p,point)]>=1.f){fracture(c);break;}
         }
     }
     return spent;

@@ -227,11 +227,11 @@ func _performance(margin:float)->void:
     performance.configure(charts[model],float(data.mass[0])+float(data.mass[1]),float(config.fuel),mode)
 
 func _view_buttons()->void:
-    var names:=["color-palette","cube","grid","temperature","windy","layers","pressure"]
+    var names:=RIG.STATIC_ICONS
     mode_buttons.clear()
     for i in names.size():
-        var btn:=C.button(page,"",28.+i*49.,89.,46.,45.,_inspection.bind(i),"selected" if inspection==i else "dark",names[i])
-        btn.tooltip_text=RIG.MODES[i]
+        var btn:=C.button(page,"",28.+i*49.,89.,46.,45.,_inspection.bind(RIG.STATIC_MODES[i]),"selected" if inspection==RIG.STATIC_MODES[i] else "dark",names[i])
+        btn.tooltip_text=RIG.MODES[RIG.STATIC_MODES[i]]
         btn.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
         mode_buttons.append(btn)
 
@@ -484,6 +484,7 @@ var searches:={3:"",4:""}
 var entry:="start"
 var wiki:=preload("res://wiki_catalog.gd").new()
 var wiki_history:Array[String]=[]
+var guide_display:=0
 var atlas_image:Texture2D
 var shelf:DIR
 var reader:Control
@@ -699,7 +700,8 @@ func _hangar()->void:
         var btn:=C.button(page,VIEW[i],x+(i%3)*(w+3.)/3.,size.y-241.+(i/3)*51.,
              (w-6.)/3.,48.,_select_view.bind(i),"active" if i==display else "default","",17)
         btn.disabled=i in [1,2] and model not in FIGHTERS
-    C.field(page,RIG.MODES,inspection,x,size.y-132.,w,43.,_inspection)
+    C.field(page,RIG.STATIC_MODES.map(func(m):return RIG.MODES[m]),RIG.STATIC_MODES.find(inspection),
+        x,size.y-132.,w,43.,func(i):_inspection(RIG.STATIC_MODES[i]))
     primary=C.button(page,"选择这架飞机" if model in FIGHTERS else "返回飞行计划",side,size.y-76.,width_,76.,
         func():
             if model in FIGHTERS and config.aircraft!=model:
@@ -834,16 +836,21 @@ func _read_entry()->void:
                 if e is InputEventMouseButton and e.pressed:
                     if e.double_click:stage.reset_view()
                     elif e.button_index in [4,5]:stage.tick(0.,{},[],Vector2.ZERO,-1. if e.button_index==4 else 1.))
-            var icons:=["color-palette","cube","grid","temperature","windy","layers","pressure"]
+            stage.name="GuideStage"
+            stage.rig.inspect(guide_display)
+            stage.repaint()
+            var icons:=RIG.STATIC_ICONS
             var modes:Array[Button]=[]
-            for i in RIG.MODES.size():
-                var btn:=C.button(page,"",side-340.+42.*i,103.,40.,40.,func():
-                    stage.rig.inspect(i)
+            for i in RIG.STATIC_MODES.size():
+                var btn:=C.button(page,"",side-216.+42.*i,103.,40.,40.,func():
+                    guide_display=RIG.STATIC_MODES[i]
+                    stage.rig.inspect(guide_display)
                     stage.repaint()
                     for j in modes.size():C.skin(modes[j],"selected" if i==j else "dark"),
-                    "selected" if i==0 else "dark",icons[i])
+                    "selected" if RIG.STATIC_MODES[i]==guide_display else "dark",icons[i])
+                btn.name="Display"+str(RIG.STATIC_MODES[i])
                 btn.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-                btn.tooltip_text=RIG.MODES[i]
+                btn.tooltip_text=RIG.MODES[RIG.STATIC_MODES[i]]
                 modes.append(btn)
         C.label(page,"机体图鉴    /    "+("可驾驶" if code in aircraft_options else "AI")+"    /    "+desc[1],inset,80.,side-371.,32.,15,C.PALE,2)
         var fullname:=LABELS.full_name(code,info.name)
@@ -933,7 +940,7 @@ func _hero()->void:
         C.place(page,display_bay,panel_x,64.,side-panel_x,size.y-64.)
         _resize_preview()
         if section in [2,6]:
-            var setting:=C.field(page,preload("res://bay.gd").BACKDROPS,int(preferences.get("backdrop",0)),(389. if section==6 else 28.),89.,160.,45.,
+            var setting:=C.field(page,preload("res://bay.gd").BACKDROPS,int(preferences.get("backdrop",0)),(242. if section==6 else 28.),89.,160.,45.,
                 func(i):
                     preferences.backdrop=i
                     settings_changed.emit()
@@ -941,7 +948,7 @@ func _hero()->void:
                     preview.emit(model,display))
             setting.name="Backdrop"
             setting.tooltip_text="预览场景"
-            if setting.selected==2:_sea_controls(563. if section==6 else 203.)
+            if setting.selected==2:_sea_controls(416. if section==6 else 203.)
         if section==7:
             var sample:=preload("res://awareness.gd").new()
             sample.options=preferences
@@ -981,17 +988,22 @@ func _hero()->void:
         var choose:=C.button(page,LABELS.STRAIT_TITLE if expanded_map else "",24.,137.,256. if expanded_map else 54.,52.,func():
             expanded_map=not expanded_map
             redraw_page(),"dark","arrow--left" if expanded_map else "map",17)
+        choose.name="MapPicker"
         choose.tooltip_text="收起地图" if expanded_map else "展开地图 · "+LABELS.STRAIT_TITLE
         C.button(page,"收起" if expanded_fleet else "机型",side-129.,size.y-119. if expanded_fleet else size.y-77.,102.,43.,
             func():expanded_fleet=not expanded_fleet;redraw_page(),"dark","chevron--down" if expanded_fleet else "plane",15)
         if expanded_map:
+            var tour_button:=C.button(page,"地图巡游",24.,190.,256.,47.,
+                func():tour_requested.emit(int(config.runway)),"secondary","map",17)
+            tour_button.name="MapTour"
+            tour_button.tooltip_text="从当前地点进入巡游    ·    "+location
             for i in PLACES.size():
                 var index:=i
-                C.button(page,PLACES[i][0],24.,190.+i*48.,256.,47.,func():
+                C.button(page,PLACES[i][0],24.,238.+i*48.,256.,47.,func():
                     preferences.scene_location=index+1
                     soundtrack.emit("strait")
                     settings_changed.emit(),"selected" if i==site_index else "dark","checkmark" if i==site_index else "location",16)
-            C.button(page,"跟随机场",24.,190.+PLACES.size()*48.,256.,46.,func():
+            C.button(page,"跟随机场",24.,238.+PLACES.size()*48.,256.,46.,func():
                 preferences.scene_location=0
                 settings_changed.emit(),"dark","renew",16)
         else:
@@ -1190,7 +1202,6 @@ func redraw_page()->void:
             editor.runtime=runtime
             C.place(page,editor,0.,64.,size.x,size.y-64.)
             editor.back.connect(_navigate.bind(0))
-            editor.tour.connect(func():tour_requested.emit(int(trial.runway)))
             editor.run_trial.connect(func(v):run_trial.emit(v))
             editor.setup(trial,catalog,fields,charts,_light_scheme())
     _last_light=_light_scheme()
@@ -1220,8 +1231,9 @@ func clear_connection()->void:
     if section==1:redraw_page()
 
 func _inspection(index:int)->void:
+    if index not in RIG.STATIC_MODES:return
     inspection=index
-    for i in mode_buttons.size():C.skin(mode_buttons[i],"selected" if i==index else "dark")
+    for i in mode_buttons.size():C.skin(mode_buttons[i],"selected" if RIG.STATIC_MODES[i]==index else "dark")
     if bay!=null and bay.awake and is_instance_valid(bay.rig):
         bay.rig.inspect(inspection)
         bay.repaint()
@@ -1311,7 +1323,7 @@ func _configure()->void:
         preferences.mirror=not preferences.mirror
         if preferences.mirror:
             config.stations=data.stations.duplicate()
-            for s in [0,2,4]:
+            for s in range(0,data.stations.size(),2):
                 if config.stations[s] in data.options[s+1]:config.stations[s+1]=config.stations[s]
             preview.emit(model,display)
         settings_changed.emit()
@@ -1319,10 +1331,10 @@ func _configure()->void:
     lock.disabled=required
     lock.tooltip_text="本机型按左右成对挂载，修改左侧同步右侧" if required else "左右同位置的挂点联动"
     half=(w-42.)*.5
-    var order:=[0,2,4] if model=="MiG-29A" else [0,4,2]
+    var order:=[0,2,6,4] if model=="F-15C" and data.stations.size()==8 else [0,2,4] if model=="MiG-29A" else [0,4,2]
     order=order.filter(func(k):return data.options[k].size()>1 or data.options[k+1].size()>1)
     for row in order.size():
-        var y:=326.+row*89.
+        var y:=319.+row*(71. if order.size()==4 else 89.)
         if linked:
             var link:=TextureRect.new()
             link.texture=C.icon("link")
@@ -1339,11 +1351,12 @@ func _configure()->void:
             var kg:float=data.weights[data.stations[i]]
             var px:=x+s*(half+42.)
             var level:="内" if row==0 else "外" if row==order.size()-1 else "中"
+            if model=="F-15C":level=["翼内轨","翼外轨","机身前","机身后"][row]
             var text_:="%02d   %s%s"%[i+1,"左" if s==0 else "右",level]
             _field_title(text_,px,y,half)
             var mass:=C.label(page,"%.0f kg"%kg,px+half-91.,y,89.,25.,15,C.MUTED,2)
             mass.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-            var box:=C.field(page,labels,idx,px,y+28.,half,46.,func(j):_fit_station(i,opts[j]))
+            var box:=C.field(page,labels,idx,px,y+26.,half,41. if order.size()==4 else 46.,func(j):_fit_station(i,opts[j]))
             box.name="station_"+str(i)
             box.disabled=linked and s==1
             box.tooltip_text="跟随左侧挂点 %02d，不能单独设置"%i if box.disabled else LABELS.title(labels[idx],preferences.naming)
@@ -1352,7 +1365,7 @@ func _configure()->void:
     C.label(page,"外挂合计",x,615.,w*.5,35.,17,C.MUTED)
     var amount:=C.label(page,"%.0f kg"%total,x+w*.5,614.,w*.5,37.,24,C.INK,2)
     amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-    C.label(page,"左翼 %.0f kg      右翼 %.0f kg"%data.mass,x,651.,w,32.,16,C.MUTED,2)
+    C.label(page,"左侧 %.0f kg      右侧 %.0f kg"%data.mass,x,651.,w,32.,16,C.MUTED,2)
     _field_title("机型模板",x,704.,w)
     C.field(page,["模板 1","模板 2","模板 3","模板 4"],template_slot,x,734.,w*.407,47.,func(i):template_slot=i)
     C.button(page,"保存",x+w*.426,734.,w*.274,47.,_template.bind(true),"secondary","",17)

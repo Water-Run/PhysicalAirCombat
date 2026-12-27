@@ -1,10 +1,15 @@
 # 飞行控制台与本机 MCP
 
-按反引号键打开控制台。Tab 补全命令、参数或可选值，Shift+Tab 反向选择。上、下方向键翻阅本次会话历史，Enter 执行，Esc 关闭，Ctrl+L 清屏。控制台打开时，Tab 留给补全。
+按反引号键打开全屏控制台。输入行固定在底部，补全列表向上展开，可点选候选项。打开期间本地仿真和回放暂停，联机房间由主机继续推进。Tab 补全命令、参数或可选值，Shift+Tab 反向选择。上、下方向键翻阅本次会话历史，Enter 执行，Esc 关闭，Ctrl+L 清屏。控制台打开时，Tab 留给补全。
 
 ```text
 Get-Command
+Get-Command 配平
 Get-Help Set-FlightPlan
+Get-SimRate
+Set-SimRate 0.25
+Set-PitchTrim -Value -0.12
+Set-LandingLights on
 Get-Aircraft -Aircraft F-15C
 Get-Runway -Query 厦门
 Find-Manual -Query "副翼"
@@ -15,6 +20,8 @@ Set-CameraView -Camera 2
 ```
 
 语法采用动词和对象名，每次只接受一条模拟器命令。参数和命令名不区分大小写。可以输入带引号的文字、负数、布尔值与 JSON 数据。命令只调用本项目注册的操作，无法执行系统脚本、文件路径、管道或任意程序。内置 DSH 也通过这套命令接口工作。可继续配置模型服务与多模态输入。
+
+所有座舱指令都有可查找的简写。比如 `Set-Gear 1` 和 `Invoke-Aircraft -Key gear -Value 1` 经过相同的检查、确认和执行流程。通过 `Get-Command` 按名称或中文说明过滤，通过 `Get-Help` 查看单条命令允许的数值。飞行计划的 `-Stations` 参数使用数组，F-15C 为 8 项，读取旧 6 项时保留前六项并让新增两项空载。
 
 ## 连接本机客户端
 

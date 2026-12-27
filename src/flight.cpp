@@ -18,6 +18,11 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     : id(index),team(faction),control(pilot),spec(airframe(start.aircraft)),initial(start),
       dynamics(root,start),systems(start),elastic(spec),structure(spec),
       commands(Systems::initial(start)),flight(dynamics.state()),equipment(spec,flight,start.hot) {
+    if(spec.role==Role::liner){
+        const auto h=structure.part(Keel).half;
+        cabin.volume=std::numbers::pi*h.x*h.y*.65*spec.length_m;
+        cabin.pressure_pa=std::max(flight.static_pressure_pa,75000.);
+    }
     Registry registry;
     register_initial_aircraft(registry);
     const auto* profile=registry.find(start.aircraft);
@@ -147,15 +152,56 @@ double Mission::temperature_at(double seconds)const{
     return temperature+amplitude[int(weather)]*(heat(hour+seconds*environment_rate/3600.)-heat(hour));
 }
 
+void PassengerCabin::integrate(double ambient,double opening,double supply,Vec proper,double dt){
+    if(volume<=0. || dt<=0.)return;
+    constexpr double rt=287.05*293.;
+    aperture=std::max(0.,opening);
+    // Bound the orifice jet at acoustic velocity. The outflow control
+    // valve regulates a single pressure zone, with inward relief below
+    // ambient. Volume, temperature and supply are simulation fits.
+    ambient=std::clamp(ambient,5000.,110000.);
+    const double target=std::max(ambient,75000.);
+    const double diff=std::max(0.,pressure_pa-ambient);
+    const double density=std::max(pressure_pa,ambient)/rt;
+    const double speed=std::min(std::sqrt(1.4*rt),std::sqrt(2.*diff/density));
+    const double vent=.66*(aperture+.0008)*speed*density;
+    const double feed=std::clamp((target-pressure_pa)*volume/(rt*dt)+vent,0.,std::max(0.,supply));
+    pressure_pa=std::max(ambient,pressure_pa+(feed-vent)*dt*rt/volume);
+    if(pressure_pa>target)pressure_pa=target+(pressure_pa-target)*std::exp(-dt*.41);
+    // Automatic doors latch open on cabin pressure altitude, not when a
+    // collision is reported. The mask still needs gravity to pay out.
+    released|=pressure_pa<59500.;
+    if(!released)return;
+    rate+=(-proper-rate*2.15)*dt;
+    drop+=rate*dt;
+    if(drop.y>0.){drop.y=0.;rate.y=std::min(0.,rate.y);}
+    if(drop.squared()>.58*.58){
+        const Vec line=drop.normalized();
+        drop=line*.58;
+        rate-=line*std::max(0.,rate.dot(line));
+    }
+}
+
 void AircraftSlot::condition_crew(){
     const auto& f=flight;
-    const auto& cabin=structure.part(Nose);
+    if(cabin.volume>0.){
+        double area=0.,feed=0.;
+        for(int id:{Nose,Keel,Tail}){
+            const auto& part=structure.part(id);
+            const double section=std::numbers::pi*part.half.x*part.half.y;
+            area+=part.detached?section:part.opened_m2+section*structure.missing(id);
+        }
+        for(int k=0;k<spec.engine_count;++k)
+            if(f.engines[k].running)feed+=.52*saturate(f.engines[k].n2*.014);
+        cabin.integrate(f.static_pressure_pa,area,feed,f.acceleration,fixed_dt);
+    }
+    const auto& nose_section=structure.part(Nose);
     const double submerged=water.contact?saturate(water.underwater*3.)*
         saturate(water.fill[Nose]*2.+canopy+structure.missing(Nose)*1.8):0.;
     for(int i=0;i<crew_count;++i){
         if(i==0 && escape.launched)continue;
         auto& person=i?additional_crew[i-1]:structure.pilot();
-        person.exposure_step(submerged,cabin.fire);
+        person.exposure_step(submerged,nose_section.fire);
         if(i==0)continue;
         const double lateral=(i%2==0?-.52:.52);
         const double longitudinal=spec.role==Role::liner?spec.eye.z+.32:spec.eye.z+1.116*i;
@@ -417,17 +463,38 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     const double h=fixed_dt/steps;
     const bool near=f.agl_m<spec.length_m+spec.span_m*.6;
     const Floor floor=near ? Floor::sample(atlas,geo()) : Floor{f.ground_m,{0,1,0},false};
-    const Vec initial_vel=body.velocity;
+    const Vec initial_vel=body.velocity,initial_omega=body.omega;
     bool grounded=false;
     auto skin=collision_skin(structure,f,systems.state().controls.gear);
     bool remesh=false;
-    std::array<Vec,part_count> sum{},location{};
-    std::array<double,part_count> weights{};
+    // A cut changes the number of collision cells. Interior faces
+    // behind other cells do not encounter an independent free stream.
+    // Bound the projection on each axis by the surviving section's
+    // silhouette. Otherwise crushing one cell into four multiplies lift.
+    std::array<Vec,part_count> exposed{};
+    auto project=[&]{
+        exposed={};
+        for(const auto& cell:skin){
+            const auto h=cell.bounds.half;
+            exposed[cell.bounds.part]+=Vec{h.y*h.z,h.x*h.z,h.x*h.y};
+        }
+        for(int id=0;id<part_count;++id){
+            const auto& p=structure.part(id);
+            const Vec h=p.half;
+            auto& s=exposed[id];
+            s={saturate(h.y*h.z/std::max(1.e-9,s.x)),
+               saturate(h.x*h.z/std::max(1.e-9,s.y)),
+               saturate(h.x*h.y/std::max(1.e-9,s.z))};
+        }
+    };
+    project();
+    Structure::AirLoads flow;
     for(int sub=0;sub<steps;++sub){
         body.velocity.y-=gravity*h;
         MountReactions reactions{};
         if(remesh){
             skin=collision_skin(structure,f,systems.state().controls.gear);
+            project();
             remesh=false;
         }
         for(const auto& cell:skin){
@@ -438,8 +505,9 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
             if(gear && systems.state().controls.gear<.43)continue;
             const bool panel=(id>=RootL && id<=WingR) || (id>=StabL && id<=FinR);
             const Vec half=cell.bounds.half;
-            const Vec area{half.y*half.z*3.13,half.x*half.z*(panel?4.12:2.54),
-                           half.x*half.y*(panel?.571:.489)};
+            const auto e=exposed[id];
+            const Vec area{half.y*half.z*3.13*e.x,half.x*half.z*(panel?4.12:2.54)*e.y,
+                           half.x*half.y*(panel?.571:.489)*e.z};
             for(int k=0;k<8;++k) {
                 if(p.detached)break;
                 const Vec local=cell.point[k];
@@ -462,10 +530,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                         grounded=true;
                     }
                 }
-                const double magnitude=transmitted.length();
-                sum[id]+=body.basis.body(transmitted);
-                location[id]+=local*magnitude;
-                weights[id]+=magnitude;
+                flow.add(id,local-p.center,body.basis.body(transmitted));
             }
         }
         if(near && floor.water) {
@@ -473,13 +538,31 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
             grounded|=water.contact;
         }
         body.integrate(h);
-    }
-    for(int part=0;part<part_count;++part){
-        if(weights[part]>.01 && sum[part].length()>2.){
-            const auto& p=structure.part(part);
-            // The whole-body impulse has already changed translation and
-            // rotation. Supply its local component to the truss for crushing.
-            structure.strike(part,location[part]/weights[part],sum[part],.25+.21*p.half.length());
+        if(near && !floor.water && grounded){
+            // Split position projection. Resolve overlap of the remaining
+            // support after crushing, without turning positional error into
+            // a rebound impulse or paying for the same work twice.
+            double overlap=0.;
+            if(remesh){
+                skin=collision_skin(structure,f,systems.state().controls.gear);
+                project();
+                remesh=false;
+            }
+            const double altitude=(body.pos.alt-floor.elevation)*floor.normal.y;
+            const Vec up=body.basis.body(floor.normal);
+            for(const auto& cell:skin){
+                const auto id=cell.bounds.part;
+                if(structure.part(id).detached || (id>=NoseGear && id<=GearR && systems.state().controls.gear<.43))continue;
+                for(const auto arm:cell.point){
+                    const double gap=altitude+arm.dot(up);
+                    if(gap<0. && body.point_velocity(arm).dot(floor.normal)>-1.)
+                        overlap=std::max(overlap,-gap);
+                }
+            }
+            if(overlap>.003){
+                const double step=(overlap-.003)*(-std::expm1(-h*54.));
+                body.pos=(floor.normal*step).added_to(body.pos);
+            }
         }
     }
     water_contact=grounded&&floor.water;
@@ -495,9 +578,15 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     // True body-frame normal load factor (proper acceleration along body up),
     // instead of world vertical climb rate which breaks under roll/pitch.
     const Vec proper=(body.velocity-initial_vel)/fixed_dt+Vec{0.,gravity,0.};
-    f.nz=proper.dot(body.basis.up)/gravity;
+    f.acceleration=body.basis.body(proper);
+    f.angular_accel=(body.omega-initial_omega)/fixed_dt;
+    f.nz=f.acceleration.y/gravity;
+    const auto air=body.basis.body(body.velocity-wind);
+    f.alpha_deg=std::atan2(-air.y,-air.z)/radians;
+    f.beta_deg=std::atan2(air.x,std::hypot(air.y,air.z))/radians;
     f.tas_mps=(body.velocity-wind).length();
     f.cas_mps=f.tas_mps*std::sqrt(density/1.225);
+    f.static_pressure_pa=gust.pressure_hpa*100.*std::pow(std::max(.05,1.-f.altitude_m/44330.),5.2559);
     f.qbar_pa=.5*density*f.tas_mps*f.tas_mps;
     f.mach=f.tas_mps/std::sqrt(401.87*std::max(216.65,288.15-.0065*f.altitude_m));
     f.wow=grounded;f.wheels={};
@@ -519,9 +608,12 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
         e.fuel_kg_h=e.thrust_n=0.;
         e.running=e.afterburner=false;
     }
-    f.aero_normal_n=f.aero_roll_nm=f.aero_pitch_nm=0;
+    f.aero_force={};
+    for(const auto& applied:flow.force)f.aero_force+=applied;
+    f.aero_normal_n=f.aero_force.y;
+    f.aero_roll_nm=f.aero_pitch_nm=0.;
     elastic.step(f,controls,structure.wing_integrity(),gust.shear);
-    structure.residual(f,systems.state());
+    structure.residual(f,systems.state(),flow);
     condition_crew();
     update_wheels();
 }

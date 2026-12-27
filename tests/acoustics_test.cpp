@@ -2,6 +2,7 @@
 #include <aircombat/acoustics.hpp>
 #include <aircombat/interface.h>
 #include <aircombat/instruments.hpp>
+#include <aircombat/structure.hpp>
 #include <json.hpp>
 #include <filesystem>
 #include <fstream>
@@ -134,16 +135,18 @@ void startup(bool output) {
 }
 
 void panel_and_pass(){
-    auto render=[](bool inside,bool feedback,int mode,const char* event="gear"){
+    auto render=[](bool inside,bool feedback,int mode,const char* event="gear",int rate=120,int offset=0){
         Scene scene("data");
         Capture capture(false);
         const Geo here{25.,119.,1350.};
         Json body={{"slot",0},{"id","MiG-29A"},{"angles",{0,0,0}},{"velocity",{0,0,0}},
                    {"position",{here.lat,here.lon,here.alt}},{"motors",Json::array()}};
         for(int i=0;i<80;++i){
-            Json data={{"tick",i*2},{"own",body},{"state",Json::object()}};
+            const int tick=offset+rate*i/60;
+            Json data={{"tick",tick},{"hz",rate},{"own",body},{"state",Json::object()}};
             if(!mode && i==3){
-                data["events"]=Json::array({{{"actor",0},{"key",event},{"position",body["position"]},{"tick",6}}});
+                data["events"]=Json::array({{{"actor",0},{"key",event},{"position",body["position"]},{"tick",tick},{"timeMs",std::llround(1000.*tick/rate)}}});
+                if(std::string_view(event)=="mount_lost")data["events"][0]["vibration"]={120.,14.,28.};
             }else if(mode && i<52){
                 const auto point=Vec{9.,15.,(i-32)*10.}.added_to(here);
                 data["objects"]=Json::array({{{"id",1},{"type",mode},{"position",{point.lat,point.lon,point.alt}}}});
@@ -155,9 +158,25 @@ void panel_and_pass(){
         if(mode)require(scene.metrics().flybys==1 && capture.energy>.005,"missing or duplicated passing sound");
         return capture.energy;
     };
+    const auto light=JointPulse::measure(2.e7,35.,16000.,.04);
+    const auto heavy=JointPulse::measure(2.e7,140.,16000.,.04);
+    const auto hard=JointPulse::measure(2.e7,35.,32000.,.04);
+    require(std::abs(light.frequency-2.*heavy.frequency)<1.e-8 && light.loss>heavy.loss &&
+            std::abs(hard.joules-4.*light.joules)<1.e-9,"joint mode not coupled to mass and force");
     const double jet=render(true,false,0,"eject"), jet_out=render(false,false,0,"eject");
     std::cout<<"Seat jet energy in/out "<<jet<<"/"<<jet_out<<'\n';
     require(jet>.05 && jet_out>.01,"seat launch inaudible from inside or outside");
+    for(int rate:{480,720}){
+        const auto launch=render(false,false,0,"eject",rate,rate*75);
+        require(launch>.01,"delayed external seat sound expired on high-rate tape");
+        std::cout<<"MiG-29A late ejection at "<<rate<<" Hz energy "<<launch<<'\n';
+    }
+    for(bool interior:{false,true}){
+        const auto snap=render(interior,false,0,"mount_lost",live_physics_hz,live_physics_hz*75);
+        const auto free=render(interior,false,0,"release",live_physics_hz,live_physics_hz*75);
+        std::cout<<"Rack fracture / commanded release "<<snap<<" / "<<free<<'\n';
+        require(snap>.001 && std::abs(snap-free)>.001,"rack tear inaudible or identical to release");
+    }
     const double cabin=render(true,false,0),outside=render(false,false,0),monitor=render(false,true,0);
     std::cout<<"console energy "<<cabin<<" "<<outside<<" "<<monitor<<"\n";
     require(outside<cabin*.001 && cabin>.01 && monitor>cabin*.6,"panel feedback path");

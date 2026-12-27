@@ -5,7 +5,7 @@ extends SceneTree
 ## Optional --series before / --series after matches the Python command.
 const STUDIO=preload("res://bay.gd")
 const MODELS=["F-20","MiG-29A","F-5A","J-7G","B737-800","F-15C","J-12","A340-313"]
-const BELOW={"bottom":Vector3.DOWN,"oblique-left":Vector3(-.68,-1.,-.34),"oblique-right":Vector3(.68,-1.,-.34)}
+const VIEWS={"top":Vector3.UP,"above-left":Vector3(-.68,1.,-.34),"above-right":Vector3(.68,1.,-.34),"bottom":Vector3.DOWN,"oblique-left":Vector3(-.68,-1.,-.34),"oblique-right":Vector3(.68,-1.,-.34)}
 var stage:=STUDIO.new()
 var sim:RefCounted
 var data:=ProjectSettings.globalize_path("res://../data")
@@ -44,7 +44,7 @@ func shot(label:String,aim:Vector3,from:Vector3,span:float)->void:
     var camera:=stage.camera
     camera.keep_aspect=Camera3D.KEEP_HEIGHT
     camera.set_orthogonal(span,.02,4.*distance_m)
-    var up:=Vector3.FORWARD if from==Vector3.DOWN else Vector3.UP
+    var up:=Vector3.FORWARD if absf(from.y)>.999 and is_zero_approx(from.x) else Vector3.UP
     camera.look_at_from_position(aim+from.normalized()*distance_m,aim,up)
     stage.repaint()
     for _frame in 4:await RenderingServer.frame_post_draw
@@ -76,12 +76,15 @@ func inspect_model(id:String,chart:Dictionary)->void:
     distance_m=reach*.65+3.
     var off:=lights(false)
     await shot("front",centre,Vector3.FORWARD,maxf(hi.x-lo.x,hi.y-lo.y)*1.09)
-    for angle in BELOW:
-        await shot(angle,centre,BELOW[angle],reach*1.06)
+    for angle in VIEWS:
+        await shot(angle,centre,VIEWS[angle],reach*1.06)
+    await shot("rear",centre,Vector3.BACK,maxf(hi.x-lo.x,hi.y-lo.y)*1.09)
+    await shot("port",centre,Vector3.LEFT,(hi.z-lo.z)*1.09)
+    await shot("starboard",centre,Vector3.RIGHT,(hi.z-lo.z)*1.09)
     for leg in plan.bays:
         var pos:=Vector3(leg.centre[0],leg.centre[1],leg.centre[2])
-        for angle in BELOW:
-            await shot("bay-%d-%s"%[leg.leg,angle],pos,BELOW[angle],float(leg["size"]))
+        for angle in VIEWS:
+            await shot("bay-%d-%s"%[leg.leg,angle],pos,VIEWS[angle],float(leg["size"]))
     var on:=0
     for i in plan.ports.size():
         var port:Dictionary=plan.ports[i]
@@ -94,6 +97,27 @@ func inspect_model(id:String,chart:Dictionary)->void:
             elif active!=0:
                 fail(id+" navigation light still on")
             await shot("intake-%d-%s"%[i,tag],aim,Vector3.FORWARD,float(port["size"]))
+    if id=="B737-800":
+        var rig=stage.rig
+        if rig.overhead.size()<50:fail("passenger banks missing")
+        var deployed:Dictionary=packet.own.duplicate(true)
+        deployed.oxygenMasks=true
+        deployed.maskDrop=[.05,-.571,.07]
+        rig.inspect(5)
+        rig.pose(deployed,1.,packet.state)
+        if rig.masks==null or rig.masks.deployed<150:fail("missing cabin equipment")
+        await shot("cabin-masks",Vector3(.91,.71,1.1),Vector3(1.,-.09,.22),3.54)
+        var damaged:=sim.skin_field(0) as PackedFloat32Array
+        for i in range(52,64):
+            for j in 4:damaged[4*i+j]=65535.
+        var before:int=rig.masks.deployed
+        rig.load_field(damaged)
+        rig.pose(deployed,1.1,packet.state)
+        if rig.masks.deployed>=before or rig.masks.deployed<1:fail("unsupported mask row")
+        rig.load_field(sim.skin_field(0))
+        rig.pose(packet.own,0.,packet.state)
+        if rig.masks.visible or rig.masks.deployed>0:fail("cabin equipment persisted on rewind")
+        rig.inspect(0)
     if failed:return
     var receipt:=FileAccess.open(output+"capture.json",FileAccess.WRITE)
     if receipt==null:

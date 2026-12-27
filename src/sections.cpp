@@ -172,7 +172,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double sweep_rad=sweep*spec_.sweep_range*radians;
     const double projection=std::cos(sweep_rad);
     const double lever=std::clamp(1.-.325*(1.-projection),.44,1.);
-    const double lift_fraction=std::clamp(.91-.71*plan.ribs[0].span/width,.673,.875);
+    const double lift_fraction=ElasticAirframe::wing_fraction(spec_);
     const double flap_stop=plan.flap_angle*radians;
     const double elevator_stop=.406;
     // The F-5E spring stop follows the gear linkage. The same family
@@ -193,7 +193,16 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     auto& aero=a.aero;
     const double system_drag=std::max(0.,aero.drag-.081*(2.-wing_integrity()[0]-wing_integrity()[1]));
     const double system_yaw=aero.yaw_bias-.022*(wing_integrity()[0]-wing_integrity()[1]);
-    aero.lift=1.-lift_fraction;
+    // The centrebody continues to generate lift after an outer panel
+    // departs. Venting the pressure shell reduces only its own contribution.
+    double body=0.,whole=0.;
+    for(int i:{Keel,Nose,Tail}){
+        const auto& part=parts_[i];
+        const double projected=4.*part.half.x*part.half.z;
+        whole+=projected;
+        if(!part.detached)body+=std::max(0.,projected*(1.-missing(i))-part.opened_m2);
+    }
+    aero.lift=(1.-lift_fraction)*body/std::max(.01,whole);
     aero.roll_bias=aero.lift_delta=aero.roll_delta=aero.side_delta=0.;
     aero.drag=system_drag;
     aero.yaw_bias=system_yaw;
@@ -281,7 +290,33 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double tail_lift=.097*tail_slope*std::sin(wing.elevator.angle)*stabilator.integrity();
             aero.roll_delta-=tail_lift*stabilator.center.x/width;
         }
-        effective_yaw+=.5*wing.rudder.angle/rudder_stop;
+        // Account for each remaining fin independently. The FDM table
+        // describes the intact aircraft, including the destabilizing
+        // forebody. Subtract only the absent fin's force and moment.
+        // Use the local transverse airspeed, including roll and yaw rates.
+        const auto& vertical=parts_[fin];
+        const Vec arm=vertical.center;
+        const double live=section_health(Tail)*section_health(fin);
+        const double removed=.5*(1.-live);
+        effective_yaw+=.5*live*wing.rudder.angle/rudder_stop;
+        if(removed>0.){
+            const auto local=air+angular.cross(arm-f.mass_center);
+            const double local_beta=std::atan2(local.x,std::max(1.,std::hypot(local.y,local.z)));
+            const double ratio=std::clamp(local.squared()/(tas*tas),0.,3.);
+            const double side_force=.201*std::tanh(.62*local_beta/.201);
+            const double relief=removed*ratio*side_force;
+            // The torn edge adds form drag at the original span station.
+            // Subtract the induced component of the absent surface.
+            const double base_area=4.*vertical.half.x*vertical.half.z;
+            const double count=spec_.twin_fin?2.:1.;
+            const double drag=removed*ratio*(.52*count*base_area/area-
+                side_force*std::sin(local_beta));
+            aero.side_delta+=relief;
+            aero.roll_delta+=relief*arm.y/width;
+            aero.yaw_bias+=(drag*arm.x-relief*arm.z)/width;
+            aero.pitch_bias-=drag*arm.y/std::max(.05,plan.mean_chord);
+            aero.drag+=std::max(0.,drag);
+        }
         weighted_flap+=.5*flap*inner;
         wing.normal=wing.drag=wing.fraction=wing.moment=wing.control=0.;
         double total=0.,outer_arm=0.;
@@ -316,7 +351,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             strip.previous=center.y;
             strip.point=center;
             strip.velocity=std::lerp(strip.velocity,local_up,-std::expm1(-fixed_dt/.042));
-            strip.airflow=air+angular.cross(center)+Vec{0.,strip.velocity-port*eta*shear,0.};
+            strip.airflow=air+angular.cross(center-f.mass_center)+Vec{0.,strip.velocity-port*eta*shear,0.};
             const double through=-strip.airflow.dot(normal);
             const double horizontal=std::sqrt(std::max(.01,strip.airflow.squared()-through*through));
             const double forward=strip.airflow.z<0.?horizontal:-horizontal;
@@ -576,9 +611,26 @@ void Structure::prune_span(int side){
             if(!connected){fracture(c);break;}
         }
     }
+    // Podded engines hang from the spars at a specific span station.
+    // The truss's nearest inboard joint can still exist on a wing stump
+    // after the complete pylon footprint has left with a torn panel.
+    for(int i=0;i<spec_.engine_count;++i){
+        const int id=engine_part(i);
+        const auto& pod=parts_[id];
+        if(pod.detached || (pod.parent!=RootL+side && pod.parent!=WingL+side))continue;
+        const auto station=std::abs(spec_.units[i].point.x);
+        const double width=std::min(pod.half.x*.28,plan.at(station).chord()*.1);
+        bool supported=false;
+        for(double span:{station-width,station,station+width}){
+            const int k=std::clamp(int(5.*index_at(plan,span)),0,span_cells-1);
+            supported|=!w.hole(k,3)||!w.hole(k,7);
+        }
+        if(!supported)for(auto& tie:links_)if(tie.joint && tie.part==id)fracture(tie);
+    }
     // A bending rupture can sever the wing inboard of an intact rack;
     // release any pylon whose supporting bay or lugs no longer exist.
     for(int rack=side;rack<max_stations;rack+=2){
+        if(spec_.body_station(rack))continue;
         const int id=Pylon0+rack;
         if(!parts_[id].active || parts_[id].detached)continue;
         const Vec center=spec_.stations[rack];

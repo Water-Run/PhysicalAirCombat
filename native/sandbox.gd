@@ -22,7 +22,7 @@ const PRESETS:=[
     ["倒飞触地",1,22.,121.,13.,180.,-5.,0.,0.,0,130.],
     ["擦过翼尖",2,1250.,179.,0.,0.,1.,1.,.1,3,430.],
     ["上方掠过",2,1250.,179.,0.,0.,1.,0.,3.8,0,420.],
-    ["斜向近炸",3,1250.,179.,0.,0.,1.,2.5,1.8,1,260.,{"azimuth":55.,"elevation":26.}],
+    ["斜向近炸",3,1250.,179.,0.,0.,1.,2.5,1.8,1,260.],
     ["偏置近炸",4,1250.,179.,0.,0.,1.,4.2,.9,2,245.],
     ["低速接触",5,1150.,160.,0.,0.,0.,0.,0.,0,19.],
     ["平缓入水",1,4.,67.,1.2,0.,5.,0.,0.,0,130.,{"sea":true}],
@@ -69,7 +69,6 @@ const FIELDS:=["sandbox","testHeight","testSpeed","testSink","testBank","testPit
     "testOffset","testVertical","testDirection","testRelative"]
 signal run_trial(config:Dictionary)
 signal back
-signal tour
 var draft:Dictionary
 var aircraft:Array
 var bases:Array
@@ -95,7 +94,7 @@ var settings:Control
 
 func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,light:bool)->void:
     draft=values
-    draft.physicsHz=720
+    draft.physicsHz=480
     aircraft=options
     bases=runways
     shapes=profiles
@@ -108,6 +107,9 @@ func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,lig
 
 func _apply(i:int)->void:
     for k in FIELDS.size():draft[FIELDS[k]]=PRESETS[i][k+1]
+    # Extend only the preset run-in. User edits, saved conditions and
+    # replay frames are already in absolute units and are never rescaled.
+    if i in [0,1,2,7,8,9,10,11,17,18,19,20,21,22]:draft.testHeight*=1.5
     draft["trialPreset"]=i
     for g in GROUPS.size():
         if i in GROUPS[g][1]:group_index=g
@@ -123,11 +125,20 @@ func _apply(i:int)->void:
         draft.testPeerPitch=flags.get("pitch",1.)
         draft.testPeerSink=flags.get("sink",0.)
         draft.testAspect=flags.get("aspect",180.)
-        draft.testLead=flags.get("lead",1.)
+        draft.testLead=1.5*float(flags.get("lead",1.))
     elif draft.sandbox>1:
-        draft.testAzimuth=flags.get("azimuth",[-90.,90.,0.,180.][draft.testDirection])
-        draft.testElevation=flags.get("elevation",0.)
-        draft.testRange=13. if draft.sandbox==5 else 105. if draft.sandbox==2 else 78.
+        # Distinct, repeatable oblique views. These are scenario layouts,
+        # independent of either the selected model or its damage state.
+        var approach:Array={
+            3:[-66.,9.,.3,.28],4:[119.,-8.,-1.2,.6],5:[-38.,14.,1.6,.85],
+            6:[-79.,4.,-.35,.55],12:[157.,6.,3.8,.1],13:[-61.,-18.,1.2,6.4],
+            14:[55.,26.,2.5,1.8],15:[-128.,-11.,4.2,.9],
+            16:[108.,-3.,.45,.7],45:[68.,-6.,.52,.58]}[i]
+        draft.testAzimuth=approach[0]
+        draft.testElevation=approach[1]
+        draft.testOffset=approach[2]
+        draft.testVertical=approach[3]
+        draft.testRange=1.5*(13. if draft.sandbox==5 else 105. if draft.sandbox==2 else 78.)
         if draft.sandbox!=2:
             draft.testWeapon=7 if draft.sandbox==4 else 3
             draft.testContact=flags.get("contact",false)
@@ -146,6 +157,7 @@ func _number(title:String,key:String,x:float,y:float,w:float,lo:float,hi:float,s
     b.max_value=hi
     b.step=step
     b.value=draft[key]
+    b.update_on_text_changed=true
     b.value_changed.connect(func(v):_value(key,v))
     b.get_line_edit().add_theme_font_override("font",C.font(2))
     C.place(settings,b,x,y+23.,w,38.)
@@ -170,7 +182,6 @@ func _build()->void:
         C.button(panel,GROUPS[g][0],28.+g*width,20.,width-3.,43.,_apply.bind(GROUPS[g][1][0]),
             "selected" if g==group_index else "dark","",16).name="group_"+str(g)
     C.label(panel,group[0]+"    /    "+PRESETS[draft.trialPreset][0],32.,76.,left-218.,49.,28,C.INK,1)
-    C.button(panel,"地图巡游",left-325.,80.,149.,40.,tour.emit,"secondary","map",16).name="MapTour"
     C.button(panel,"恢复本组",left-172.,80.,141.,40.,func():_apply(draft.trialPreset),"ghost","renew",16)
     C.label(panel,group[2],34.,126.,left-66.,32.,16,C.MUTED)
     var cols:=5 if group[1].size()>8 else 4 if group[1].size() in [4,7,8] else mini(3,group[1].size())
@@ -282,7 +293,7 @@ func _build()->void:
         _number("横向间隔  /  m","testOffset",0.,y,half,-60.,60.,.05)
         _number("高度差  /  m" if draft.testPair else "垂直偏移  /  m","testVertical",right,y,half,-60.,60.,.05)
         y+=row
-        if draft.testPair:_number("交会前置时间  /  s","testLead",0.,y,half,.1,4.,.05)
+        if draft.testPair:_number("交会前置时间  /  s","testLead",0.,y,half,.1,4.,.025)
         else:_number("初始距离  /  m","testRange",0.,y,half,1.,1000.,.5)
     else:right=0.
     C.label(settings,"初始模拟倍率",right,y,half,22.,15,C.MUTED)

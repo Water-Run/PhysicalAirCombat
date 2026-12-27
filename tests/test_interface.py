@@ -55,8 +55,8 @@ class Contract(unittest.TestCase):
 
     def test_clock_and_log(self):
         self.sim.start(aircraft="F-20",environmentRate=0,pilotTolerance=0)
-        a=self.sim.frame(720,archive=True)
-        self.assertEqual(a["hz"],720)
+        a=self.sim.frame(480,archive=True)
+        self.assertEqual(a["hz"],480)
         self.assertEqual(a["state"]["time"],1)
         self.assertEqual(a["state"]["environmentTime"],0)
         self.assertEqual(a["state"]["crew"][0]["tolerance"],0)
@@ -89,7 +89,7 @@ class Contract(unittest.TestCase):
                 self.sim.start(aircraft="MiG-29A",stations=bad)
 
     def test_station_choices_round_trip(self):
-        for aircraft in ("F-20","MiG-29A","J-7G"):
+        for aircraft in ("F-20","MiG-29A","J-7G","F-15C"):
             for preset in range(4):
                 cfg={"aircraft":aircraft,"loadout":preset}
                 fit=self.sim.request("loadout",config=cfg)
@@ -107,6 +107,22 @@ class Contract(unittest.TestCase):
         for op in ("stand","start"):
             data=self.sim.request(op,config={"aircraft":"MiG-29A","stations":[15,15,4,4,5,5]})
             self.assertEqual([r[0] for r in data["own"]["mounts"]],[15,15,4,4,5,5])
+
+    def test_eagle_stations(self):
+        cfg = dict(aircraft="F-15C", loadout=0)
+        default = self.sim.request("loadout", config=cfg)
+        self.assertEqual(default["stations"], [3]*4+[6]*4)
+        old = self.sim.request("loadout", config=dict(cfg,stations=[6,6,3,3,6,6]))
+        self.assertEqual(old["stations"], [6,6,3,3,6,6,0,0])
+        for op in ("stand","start"):
+            f = self.sim.request(op, config=cfg)
+            self.assertEqual([int(m[0]) for m in f["own"]["mounts"]], default["stations"])
+            self.assertEqual(len({tuple(m[7]) for m in f["own"]["mounts"]}), 8)
+        members = self.sim.request("inspection")["members"]
+        parents={int(m["id"]):m["parent"] for m in members}
+        self.assertEqual([parents[k] for k in range(28,32)], [0]*4)
+        with self.assertRaises(Rejected):
+            self.sim.start(aircraft="MiG-29A",stations=[0]*8)
 
     def test_sandbox(self):
         for mode in (1,2,3,4,5):

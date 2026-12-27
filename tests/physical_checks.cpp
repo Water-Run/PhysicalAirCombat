@@ -317,6 +317,84 @@ void torn_wing() {
           "wing loss did not produce asymmetric lift, roll and drag");
 }
 
+void recovered_airloads(){
+    const auto& spec=airframe("F-15C");
+    for(double beta:{-15.,0.,15.}){
+        auto f=steady();
+        f.aero_force={-1800.*beta,138000.,9800.};
+        f.aero_normal_n=f.aero_force.y;
+        f.aero_pitch_nm=-2100.;f.aero_yaw_nm=2400.*beta;f.aero_roll_nm=8200.;
+        f.beta_deg=beta;
+        Structure frame(spec);
+        SystemsState sys;sys.hydraulic={1.,1.};
+        ElasticAirframe elastic(spec);
+        Actuators cmd;
+        frame.aerodynamics(f,sys,{},cmd,0.,0.);
+        elastic.step(f,cmd);
+        frame.update(f,sys,elastic.state());
+        Vec force{},moment{};
+        for(const auto& p:frame.parts()){
+            force+=p.air_force;moment+=p.center.cross(p.air_force)+p.air_moment;
+        }
+        check((force-f.aero_force).length()<1.e-5,"aerodynamic force allocated twice");
+        check((moment-Vec{f.aero_pitch_nm,-f.aero_yaw_nm,-f.aero_roll_nm}).length()<1.e-5,"body pressure moment balance");
+        check(std::abs(frame.part(Keel).air_force.y)>1000.,"centrebody carried no load");
+        for(int id:{FinL,FinR}){
+            const double force=frame.part(id).air_force.x;
+            check(beta?force*beta<0.:std::abs(force)<.01,"fin pressure does not follow slip");
+        }
+    }
+    for(int spin:{0,1}){
+        auto f=steady();
+        f.r_rad_s=spin?18.:0.;
+        Structure hull(spec);
+        Structure::AirLoads flow;
+        for(int i=0;i<60;++i)hull.residual(f,{},flow);
+        check(hull.part(FinL).detached==bool(spin),"rotation load lost on residual body");
+    }
+    for(bool ignition:{false,true}){
+        Structure frame(spec);
+        auto f=steady();
+        frame.breach_fuel(Keel,{},.5,ignition?.86:0.);
+        for(int i=0;i<40;++i)frame.update(f,{},{});
+        check((frame.part(Keel).fire>.001)==ignition,"fuel leaked without heat or ignition failed");
+    }
+    auto start=mig();Systems hardware(start);auto controls=Systems::initial(start);
+    controls.elevator_trim=.6;controls.aileron_trim=-.3;controls.rudder_trim=.25;
+    hardware.update(steady(),controls,{});
+    const Vec column=hardware.state().column;
+    check(column.x<0. && column.y>0. && column.z>0.,"manual trim did not move cockpit controls");
+    controls.elevator_trim=controls.aileron_trim=controls.rudder_trim=0.;
+    hardware.update(steady(),controls,{});
+    check(hardware.state().column.squared()<1.e-8,"neutral trim did not restore controls");
+    const auto& liner=airframe("B737-800");
+    ElasticAirframe wet( liner ),dry( liner );
+    auto f=steady();f.nz=1.;f.aero_normal_n=585000.;
+    f.tanks_kg={4400.,4400.,3200.};
+    for(int i=0;i<300;++i){
+        wet.step(f,{});
+        auto empty=f;empty.tanks_kg={};dry.step(empty,{});
+    }
+    check(wet.state().wing[0].root_moment_nm<dry.state().wing[0].root_moment_nm &&
+        wet.state().wing[0].bend_m<dry.state().wing[0].bend_m,"wing tank inertia relief");
+}
+void cabin_check(){
+    PassengerCabin sealed,breached,low;
+    for(auto cabin:{&sealed,&breached,&low}){
+        cabin->pressure_pa=75000.;cabin->volume=255.;
+    }
+    for(int i=0;i<live_physics_hz*4;i++){
+        const auto h=1./live_physics_hz;
+        sealed.integrate(28500.,0.,.94,{0,gravity,0},h);
+        breached.integrate(28500.,1.,.94,{0,gravity,0},h);
+        low.integrate(85200.,1.,.94,{0,gravity,0},h);
+    }
+    check(!sealed.released && !low.released && low.pressure_pa>=85200.,"cabin pressure false trip");
+    check(breached.released && breached.drop.y<-.57 && breached.pressure_pa>=28500.,"open ceiling did not release masks");
+    breached.integrate(98000.,0.,1.,{},1./live_physics_hz);
+    check(breached.released && breached.drop.length()<=.58001,"oxygen door reset or cord overstretch");
+}
+
 void rudder_cycles(){
     auto sweep=[](double q, bool reverse) {
         Structure frame(airframe("F-20"));
@@ -412,6 +490,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{pilot_injury();escape_tests();tanks();wet_walls();local_clock();low_fuel_and_pressure();joints();components();surface_work();volume_cut();torn_wing();rudder_cycles();}
+    try{pilot_injury();escape_tests();tanks();wet_walls();local_clock();low_fuel_and_pressure();joints();components();surface_work();volume_cut();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

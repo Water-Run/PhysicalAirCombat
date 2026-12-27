@@ -57,43 +57,7 @@ varying vec2 grid;
 varying float diagnostic;
 varying float material_heat;
 
-vec3 lattice(vec3 p,int id) {
-    vec4 center=texelFetch(skeleton,ivec2(0,id),0);
-    vec3 half_dim=texelFetch(skeleton,ivec2(1,id),0).xyz;
-    if(half_dim.x<=0.)return vec3(0.);
-    int dir=int(center.w);
-    vec3 uvw=clamp((p-center.xyz)/(2.*max(half_dim,vec3(.001)))+.5,vec3(0.),vec3(1.));
-    if(dir==1)uvw=uvw.yzx;
-    else if(dir==2)uvw=uvw.zxy;
-    float k=uvw.x*5.;
-    int j=clamp(int(k),0,4);
-    float ratio=k-float(j);
-    vec3 shift=vec3(0.);
-    float wsum=0.;
-    for(int i=0;i<8;i++){
-        float live=texelFetch(skeleton,ivec2(28+4*j+i,id),0).w;
-        if(live<=0.001)continue;
-        float w=((i&1)!=0?uvw.y:1.-uvw.y)*((i&2)!=0?uvw.z:1.-uvw.z)*((i&4)!=0?ratio:1.-ratio);
-        vec3 dp=texelFetch(skeleton,ivec2(3+4*j+i,id),0).xyz;
-        shift+=dp*w;
-        wsum+=w;
-    }
-    return wsum>0.0001 ? shift/wsum : vec3(0.);
-}
-
-vec3 airframe(vec3 p,int id){
-    vec3 local=lattice(p,id);
-    if(id>2 || detached_piece)return local;
-    // Identical overlap field at the seams of the three fuselage meshes.
-    // A disconnected end never pulls the remaining centre section.
-    vec4 keel=texelFetch(skeleton,ivec2(0,0),0);
-    vec3 extent_=texelFetch(skeleton,ivec2(1,0),0).xyz;
-    int neighbour=p.z<keel.z?1:2;
-    vec3 size_=texelFetch(skeleton,ivec2(1,neighbour),0).xyz;
-    if(size_.x<=0.||extent_.z<=0.)return local;
-    float t=smoothstep(.70,1.14,abs(p.z-keel.z)/extent_.z);
-    return mix(id==0?local:lattice(p,0),id==neighbour?local:lattice(p,neighbour),t);
-}
+#include "res://shaders/airframe.gdshaderinc"
 
 vec3 analytic_colour(float value){
     float x=clamp(value,0.,1.);
@@ -217,7 +181,13 @@ void vertex(){
         vec4 sample_=texelFetch(skeleton,ivec2(2,member),0);
         material_heat=sample_.a;
         if(inspection==6)diagnostic=clamp(sample_.x*.5,0.,1.);
-        if(inspection==4 && rib_count==0)diagnostic=.5;
+        if(inspection==4 && (rib_count==0 || abs(p.x)<spar.x)){
+            vec4 field=texelFetch(skeleton,ivec2(10+member,32),0);
+            // Surface pressure in Pa, signed in the member's normal
+            // direction. A missing record from a legacy tape is neutral.
+            float normal_load=(member==11 || member==12)?field.x:field.y;
+            diagnostic=.5+.47*tanh(0.000078*normal_load/max(.001,field.w));
+        }
     }
     if((structure_active || openings_only) && member>=0 && member<24 && !under_skin){
         opening_count=clamp(int(texelFetch(skeleton,ivec2(27,member),0).w),0,14);
@@ -238,26 +208,6 @@ void vertex(){
     cavity=COLOR.a;
 }
 
-float hash31(vec3 p) {
-    p=fract(p*0.1031);
-    p+=dot(p,p.zyx+31.27);
-    return fract((p.x+p.y)*p.z);
-}
-float tear_noise(vec3 q) {
-    vec3 base=floor(q);
-    vec3 f=fract(q);
-    f=f*f*(3.-2.*f);
-    float k=0.;
-    for(int j=0;j<8;j++){
-        vec3 bit=vec3(float(j&1),float((j>>1)&1),float((j>>2)&1));
-        vec3 w=mix(1.-f,f,bit);
-        k+=hash31(base+bit)*w.x*w.y*w.z;
-    }
-    return k;
-}
-// Reconstruct a shared contour between surviving cell centres. Use the
-// same material coordinates on the parent and loose sheet. The small
-// roughness term perturbs a boundary only, never an intact patch.
 vec2 sheet_sample(ivec2 index,int side){
     ivec2 cell=clamp(index,ivec2(0),ivec2(49,11));
     float strain=texelFetch(skeleton,cell+ivec2(0,36+12*side),0).a;
@@ -302,39 +252,7 @@ void fragment(){
         if(sheet.x>=.5)discard;
         rupture=max(rupture,max(sheet.y,smoothstep(.12,.54,sheet.x)));
     }
-    if(structure_active && member>=0 && rib_count==0 && !detached_piece){
-        vec4 origin=texelFetch(skeleton,ivec2(0,member),0);
-        vec3 h=texelFetch(skeleton,ivec2(1,member),0).xyz;
-        vec3 f=clamp(.5+.5*(location-origin.xyz)/max(h,vec3(.001)),vec3(0.),vec3(.99999));
-        vec3 cell=origin.w<.5?f:(origin.w<1.5?f.yzx:f.zxy);
-        ivec3 coord=ivec3(cell*vec3(12.,4.,4.));
-        vec4 bits=texelFetch(skeleton,ivec2(52+coord.x,member),0);
-        int packed_bits=int(coord.y==0?bits.r:(coord.y==1?bits.g:(coord.y==2?bits.b:bits.a)));
-        int damage=(packed_bits>>(coord.z*4))&15;
-        if(damage==15)discard;
-        rupture=float(damage)/15.;
-    }
-    // The outer sheet can open before the support underneath fails.
-    // The local reference position follows the same lattice on detached
-    // pieces and when seeking back and forth through a recording.
-    if(opening_count>0) {
-        vec3 origin=texelFetch(skeleton,ivec2(0,member),0).xyz;
-        for(int k=0;k<opening_count;k++){
-            vec4 patch=texelFetch(skeleton,ivec2(50+k,36+member),0);
-            vec3 d=location-patch.xyz;
-            // Resolve the radial difference between the simulation shell
-            // and the curved fuselage paint in the same angular sector.
-            if(member<=2 && dot(location.xy-origin.xy,patch.xy-origin.xy)>0.){
-                vec2 radial=patch.xy-origin.xy;
-                d.xy-=radial*dot(d.xy,radial)/max(.0001,dot(radial,radial));
-            }
-            float distance_m=length(d);
-            if(distance_m>=patch.w*1.52)continue;
-            float edge=patch.w*(.86+.28*tear_noise(location*39.));
-            if(distance_m<edge)discard;
-            rupture=max(rupture,1.-smoothstep(edge,edge+patch.w*.45,distance_m));
-        }
-    }
+    if(removed_surface(location,member,structure_active && member>=0 && rib_count==0 && !detached_piece,opening_count,rupture))discard;
     vec4 ink=texture(paint,UV);
     vec3 dye=pow(max(COLOR.rgb,vec3(0.0)),vec3(2.2))*pigment;
     float dust=has_grain ? texture(grain,UV).r-0.675 : 0.0;

@@ -50,12 +50,21 @@ FragmentSet Debris::erode_cluster(Motion& body,Vec point,Vec normal,double work,
     if(total<=0.)return chips;
     bool torn=false;
     std::array<bool,patch_count> present{};
-    for(auto& cell:cluster){
-        const double paid=std::min(cell.capacity,work*weight[cell.tile]/total);
-        cell.capacity-=paid;
-        chips.work+=paid;
-        present[cell.tile]=cell.capacity>0.;
-        torn|=cell.capacity<=0.;
+    for(size_t pass=0;pass<cluster.size() && total>1.e-10 && work>chips.work;++pass){
+        const double share=(work-chips.work)/total;
+        bool saturated=false;
+        for(auto& cell:cluster){
+            auto& w=weight[cell.tile];
+            const double paid=std::min(cell.capacity,share*w);
+            cell.capacity-=paid;
+            chips.work+=paid;
+            present[cell.tile]=cell.capacity>0.;
+            if(!present[cell.tile] && w>0.){
+                total-=w; w=0.;
+                torn=saturated=true;
+            }
+        }
+        if(!saturated)break;
     }
     work_capacity=std::max(0.,work_capacity-chips.work);
     if(!torn)return chips;
@@ -163,13 +172,21 @@ FragmentSet Debris::erode(Motion& body,Vec point,Vec normal,double work,bool wat
     if(total<=0.)return chips;
     std::array<bool,count> torn{};
     int broken=0;
-    for(int i=0;i<count;++i)if(weights[i]>0.){
-        auto& strain=material.strain[i];
-        const float before=strain;
-        strain=float(saturate(double(strain)+work*weights[i]/(total*cost)));
-        chips.work+=(strain-before)*cost;
-        material.changed=true;
-        if(strain>=1.f){torn[i]=true;++broken;}
+    for(int pass=0;pass<available && total>1.e-10 && work>chips.work;++pass){
+        const double share=(work-chips.work)/total;
+        const int prior=broken;
+        for(int i=0;i<count;++i)if(weights[i]>0.){
+            auto& strain=material.strain[i];
+            const double paid=std::min(share*weights[i],cost*(1.-strain));
+            strain=float(saturate(strain+paid/cost));
+            chips.work+=paid;
+            material.changed=true;
+            if(strain>=1.f){
+                total-=weights[i];weights[i]=0.;
+                torn[i]=true;++broken;
+            }
+        }
+        if(prior==broken)break;
     }
     if(!broken)return chips;
     // A severed bridge must not leave floating islands in one rigid body.

@@ -285,13 +285,30 @@ void World::separate(AircraftSlot& a,double fraction) {
     const auto frame=a.frame();
     const bool fdm_active=a.alive() && !a.structure.exhausted() && !a.structure.lost() &&
                           !a.structure.part(Nose).detached;
+    // Use the surviving sections as a lower estimate of the second
+    // moment. A sequence of tapered boxes must not subtract the same
+    // inertia repeatedly and drive the angular mass to zero.
+    auto support_inertia=[&](Motion& body){
+        Vec inner{};
+        for(const auto& p:a.structure.parts()){
+            if(!p.active || p.detached || p.mass<=0.)continue;
+            const auto arm=p.center-body.mass_center;
+            inner+=Motion::box_tensor(p.mass,p.half)+Motion::box_tensor(3.*p.mass,arm);
+        }
+        // Limit by the calibrated principal moments. The section boxes
+        // include empty corners and overlap through the fillets.
+        const auto& nominal=a.spec.inertia;
+        body.inertia={std::max(body.inertia.x,std::min(nominal[1],inner.x)),
+                      std::max(body.inertia.y,std::min(nominal[2],inner.y)),
+                      std::max(body.inertia.z,std::min(nominal[0],inner.z))};
+    };
     const auto losses=a.structure.take_skin();
     if(!losses.empty()){
         auto& f=a.flight;
         const auto motion=Motion::flight(f);
         auto remainder=motion;
-        for(const auto& loss:losses)remainder.mass-=loss.mass;
-        remainder.mass=std::max(.001,remainder.mass);
+        for(const auto& loss:losses)remainder.remove_mass(loss.mass,loss.center,loss.half);
+        support_inertia(remainder);
         FragmentSet cloud;
         cloud.serial=++serial;cloud.owner=a.id;
         cloud.origin=a.geo();cloud.wet=a.water_contact;
@@ -360,8 +377,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             debris.push_back(std::move(plate));
         }
         if(!cloud.shards.empty())wreckage.push_back(std::move(cloud));
-        f.east_mps=remainder.velocity.x;f.climb_mps=remainder.velocity.y;f.north_mps=-remainder.velocity.z;
-        f.q_rad_s=remainder.omega.x;f.r_rad_s=-remainder.omega.y;f.p_rad_s=-remainder.omega.z;
+        remainder.write_mass(f);
         for(int id=0;id<part_count;++id){
             const auto kg=removed[id];
             if(kg<=0.)continue;
@@ -383,10 +399,18 @@ void World::separate(AircraftSlot& a,double fraction) {
         const int tank=event.part==RootL?0:event.part==RootR?1:-1;
         const double fuel=tank<0?0.:f.tanks_kg[tank];
         auto motion=Motion::flight(f);
-        const auto kick=frame.world(event.impulse);
         const double mass=event.mass+fuel;
+        const auto inherited=motion.point_velocity(event.offset);
+        motion.remove_mass(mass,event.offset,part.half);
+        support_inertia(motion);
+        // Lattice velocity is relative motion at the joint. Accelerating
+        // the departing object by that full amount AND recoiling the
+        // parent used to create kinetic energy, especially at long arms.
+        const auto kick=frame.world(event.impulse);
+        const double recoil_ratio=mass*motion.inverse_mass(event.offset,kick.normalized());
+        const auto separation=kick/std::sqrt(1.+recoil_ratio);
         Debris piece{a.id,event.part,frame.world(event.offset).added_to(a.geo()),
-                     motion.point_velocity(event.offset)+kick,motion.attitude(),event.spin+motion.omega};
+                     inherited+separation,motion.attitude(),event.spin+motion.omega};
         piece.half=part.half;piece.mass=mass;piece.serial=++serial;piece.source_center=part.center;
         // The detachable tank and the inboard line share a single fuel
         // inventory. Only the charged, open side of a severed coupling
@@ -410,20 +434,23 @@ void World::separate(AircraftSlot& a,double fraction) {
             f.fuel_kg=std::max(0.,f.fuel_kg-fuel);
             a.systems.clamp_tank(tank,0.);
             if(spray>0.){
-                const auto seam=part.center;
-                a.structure.breach_fuel(Keel,seam,spray,part.heat);
+                const auto& trunk=a.structure.part(Keel);
+                const Vec seam{std::copysign(trunk.half.x,part.center.x),part.center.y,part.center.z};
+                // Heat at the broken coupling is shared by the wet spray
+                // and the surrounding metal. No ignition without fuel.
+                const double rise=event.release.joules/(460.*std::max(.001,spray));
+                const double heat=std::max(trunk.heat,part.heat)+rise/480.;
+                if(!a.water_contact)a.structure.breach_fuel(Keel,seam,spray,heat);
                 record("spill",a,-1,event.part,spray,Weapon::none,frame.world(seam).added_to(a.geo()),fraction);
             }
         }
         f.mass_kg=std::max(1.,f.mass_kg-mass);
         // The relative velocity of a separated shard entails the equal and
         // opposite impulse on what remains of the connected airframe.
-        const auto recoil=-kick*mass;
-        if(a.alive())a.dynamics.impulse(event.offset,frame.body(recoil));
-        motion.mass=f.mass_kg;
+        const auto recoil=-separation*mass;
+        if(fdm_active)a.dynamics.impulse(event.offset,frame.body(recoil));
         motion.apply(event.offset,recoil);
-        f.east_mps=motion.velocity.x;f.climb_mps=motion.velocity.y;f.north_mps=-motion.velocity.z;
-        f.q_rad_s=motion.omega.x;f.r_rad_s=-motion.omega.y;f.p_rad_s=-motion.omega.z;
+        motion.write_mass(f);
         if(event.part>=NoseGear && event.part<=GearR){
             const int wheel=event.part-NoseGear;
             a.leg_travel[wheel]=0.;
@@ -431,14 +458,16 @@ void World::separate(AircraftSlot& a,double fraction) {
             a.impact_load[wheel]=0.;
             record("strut_loss",a,-1,event.part,mass,Weapon::none,{},fraction);
         }
-        if(event.part>=Pylon0 && event.part<=Pylon5) {
+        if(event.part>=Pylon0 && event.part<part_count) {
             const auto number=event.part-Pylon0;
             auto& mount=a.avionics.mounts[number];
             mount.state=Rack::damaged;
             if(a.avionics.rack==number)a.avionics.cycle_weapon();
-            record("mount_lost",a,-1,number,part.load_factor,mount.store,{},fraction);
+            record("mount_lost",a,-1,number,part.load_factor,mount.store,piece.pos,fraction);
+            history.back().sound=event.release;
         }
-        record("separation",a,-1,event.part,0.,Weapon::none,{},fraction);
+        record("separation",a,-1,event.part,0.,Weapon::none,piece.pos,fraction);
+        if(event.part<Pylon0)history.back().sound=event.release;
     }
     if(a.structure.exhausted()){finish_wreck(a,fraction);return;}
     if((a.structure.lost() || a.structure.part(Nose).detached) && a.alive()){
@@ -796,8 +825,12 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
                        std::hypot(b.spec.span_m,b.spec.length_m)*.74+rate*fixed_dt;
     if(gap.squared()>limit*limit)return;
     auto body_a=Motion::flight(a.flight),body_b=Motion::flight(b.flight);
-    const auto contacts=manifold(body_a,collision_skin(a.structure,a.flight,a.systems.state().controls.gear),
-                                 body_b,collision_skin(b.structure,b.flight,b.systems.state().controls.gear),fixed_dt);
+    // Sweep the full tick once. Only colliding pairs need the finer clock.
+    const auto search=[&](double dt){
+        return manifold(body_a,collision_skin(a.structure,a.flight,a.systems.state().controls.gear),
+                        body_b,collision_skin(b.structure,b.flight,b.systems.state().controls.gear),dt);
+    };
+    auto contacts=search(fixed_dt);
     if(contacts.empty())return;
     const auto transfer=[&](FlightEvent& report,AircraftSlot& actor,const Motion& body,int id,
                              Vec point,Vec j,double energy,double radius,int interval,int panel){
@@ -817,59 +850,96 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
         f.east_mps=body.velocity.x;f.climb_mps=body.velocity.y;f.north_mps=-body.velocity.z;
         f.p_rad_s=-body.omega.z;f.r_rad_s=-body.omega.y;f.q_rad_s=body.omega.x;
     };
-    const Vec initial_velocity=body_a.velocity;
-    const Crossing* first=nullptr;
+    std::optional<Crossing> first;
+    Geo point{};
     FlightEvent report_a,report_b;
     double entry_speed=0.;
-    std::array<double,part_count> used_a{},used_b{};
-    for(const auto& hit:contacts) {
-        const auto n=hit.normal;
-        const auto approach=body_a.point_velocity(hit.arm_a)-body_b.point_velocity(hit.arm_b);
-        const double closing=approach.dot(n);
-        if(closing<=.005)continue;
-        const auto limit_impulse=[&](const AircraftSlot& actor,int part,Vec pt,double used){
-            const auto& p=actor.structure.part(part);
-            const double supported=std::sqrt(std::max(.02,p.integrity()));
-            // The material outboard of the contact is accelerated first.
-            // The rest can only transmit the attachment force during the
-            // available crushing interval, shared by all overlapping faces.
-            const bool wing=part>=RootL && part<=WingR;
-            const bool rack=part>=Pylon0;
-            if(part==Keel || part==Nose || part==Tail)
-                return std::max(0.,(part==Keel?actor.flight.mass_kg:p.mass*3.91)*(closing+15.)*supported-used);
-            const double reach=wing?saturate((std::abs(p.center.x)+p.half.x-std::abs(pt.x))/
-                                             (2.*p.half.x)):1.;
-            const double affected=p.mass*(wing?.127+.873*reach:1.);
-            const double section=actor.spec.dry_mass*gravity*actor.spec.limit_g*
-                                 (wing?.479:rack?.041:.25);
-            const double duration=std::min(fixed_dt,2.*p.half.z/closing);
-            return std::max(0.,(.572*affected*closing+section*duration*1.6)*supported-used);
-        };
-        const double max_j=std::min(limit_impulse(a,hit.id_a,hit.arm_a,used_a[hit.id_a]),
-                                    limit_impulse(b,hit.id_b,hit.arm_b,used_b[hit.id_b]));
-        const auto impulse=exchange_impulse(body_a,body_b,hit,.11/(1.+.037*closing),.306,max_j);
-        if(impulse.squared()<1.e-7)continue;
-        used_a[hit.id_a]+=impulse.length();
-        used_b[hit.id_b]+=impulse.length();
-        const auto after=body_a.point_velocity(hit.arm_a)-body_b.point_velocity(hit.arm_b);
-        const double dissipated=std::max(0.,.5*impulse.dot(approach+after));
-        // Both faces see the same traction and footprint. Approximate
-        // plastic compliance by the reciprocal local collapse pressure.
-        // Rigid translation and rotation already enter exchange_impulse.
-        const double pa=std::max(1.,a.structure.collapse_pressure(hit.id_a));
-        const double pb=std::max(1.,b.structure.collapse_pressure(hit.id_b));
-        const double left=dissipated*pb/(pa+pb);
-        const double right=dissipated-left;
-        const auto ha=a.structure.part(hit.id_a).half,hb=b.structure.part(hit.id_b).half;
-        const double radius=.118+.062*std::min(ha.length(),hb.length());
-        transfer(report_a,a,body_a,hit.id_a,hit.arm_a,-impulse,left,radius,hit.interval_a,hit.panel_a);
-        transfer(report_b,b,body_b,hit.id_b,hit.arm_b,impulse,right,radius,hit.interval_b,hit.panel_b);
-        if(!first){first=&hit;entry_speed=closing;}
+    // Common local clock for 480 Hz and legacy 720 Hz. Rebuild contact
+    // faces after each crush so empty space cannot transmit the next load.
+    // Only the predictor advances here. The flight solver integrates once.
+    const int steps=std::clamp(int(std::ceil(fixed_dt*std::max(1440.,rate/.31)-1.e-9)),1,48);
+    const double h=fixed_dt/steps;
+    for(int sub=0;sub<steps;++sub){
+        if(sub)contacts=search(h);
+        std::array<double,part_count> used_a{},used_b{};
+        for(auto hit:contacts) {
+            if(!sub)hit.fraction*=steps;
+            if(hit.fraction>1.)continue;
+            const auto n=hit.normal;
+            const auto approach=body_a.point_velocity(hit.arm_a)-body_b.point_velocity(hit.arm_b);
+            const double closing=approach.dot(n);
+            if(closing<=.005)continue;
+            const auto ha=a.structure.part(hit.id_a).half,hb=b.structure.part(hit.id_b).half;
+            const auto axis=approach.normalized();
+            // Compression across aligned bulkheads engages their common
+            // cross section. An oblique cut sweeps only a narrow strip.
+            const double alignment=std::abs(axis.dot(body_a.basis.back)*axis.dot(body_b.basis.back));
+            const double overlap=std::max(0.,std::min(ha.x,hb.x)*std::min(ha.y,hb.y));
+            const double radius=std::max(.118+.062*std::min(ha.length(),hb.length()),
+                std::sqrt(overlap)*alignment*alignment*std::abs(axis.dot(n)));
+            const auto limit_impulse=[&](const AircraftSlot& actor,int part,Vec pt,double used){
+                const auto& p=actor.structure.part(part);
+                const double supported=std::sqrt(std::max(.02,p.integrity()));
+                // The material outboard of the contact is accelerated first.
+                // The rest can only transmit the attachment force during the
+                // available crushing interval, shared by all overlapping faces.
+                const bool wing=part>=RootL && part<=WingR;
+                const bool rack=part>=Pylon0;
+                if(p.detached || p.mass<=0.)return 0.;
+                if(part==Keel || part==Nose || part==Tail){
+                    // A side impact sweeps a strip through a bulkhead. Its
+                    // collapsing ligaments and the mass in the swept volume
+                    // limit the transmitted impulse before either body stops.
+                    const double dt=h*(1.-hit.fraction);
+                    const double slip=(approach-n*closing).length();
+                    const auto h=p.half;
+                    const double volume=8.*h.x*h.y*h.z;
+                    const double density=p.mass/std::max(.001,volume*(1.-actor.structure.missing(part)));
+                    // When two local crush zones meet, the loaded section
+                // includes both radii. Clip it to the local projected area.
+                const double reach=std::min(2.*radius,std::sqrt(h.x*h.y));
+                const double patch=reach*(std::numbers::pi*reach+2.*slip*dt);
+                    const double pressure=actor.structure.collapse_pressure(part)+density*closing*closing;
+                    const double limit=std::min(p.mass*closing,patch*pressure*dt);
+                    return std::max(0.,limit*std::sqrt(saturate(p.mount))-used);
+                }
+                const double reach=wing?saturate((std::abs(p.center.x)+p.half.x-std::abs(pt.x))/
+                                                 (2.*p.half.x)):1.;
+                const double affected=p.mass*(wing?.127+.873*reach:1.);
+                const double section=actor.spec.dry_mass*gravity*actor.spec.limit_g*
+                                     (wing?.479:rack?.041:.25);
+                const double duration=std::min(h*(1.-hit.fraction),2.*p.half.z/closing);
+                return std::max(0.,(.572*affected*closing+section*duration*1.6)*supported-used);
+            };
+            const double max_j=std::min(limit_impulse(a,hit.id_a,hit.arm_a,used_a[hit.id_a]),
+                                        limit_impulse(b,hit.id_b,hit.arm_b,used_b[hit.id_b]));
+            const auto v_start=body_a.velocity;
+            const auto impulse=exchange_impulse(body_a,body_b,hit,.11/(1.+.037*closing),.306,max_j);
+            if(impulse.squared()<1.e-7)continue;
+            used_a[hit.id_a]+=impulse.length();
+            used_b[hit.id_b]+=impulse.length();
+            const auto after=body_a.point_velocity(hit.arm_a)-body_b.point_velocity(hit.arm_b);
+            const double dissipated=std::max(0.,.5*impulse.dot(approach+after));
+            // Both faces see the same traction and footprint. Approximate
+            // plastic compliance by the reciprocal local collapse pressure.
+            // Rigid translation and rotation already enter exchange_impulse.
+            const double pa=std::max(1.,a.structure.collapse_pressure(hit.id_a));
+            const double pb=std::max(1.,b.structure.collapse_pressure(hit.id_b));
+            const double left=dissipated*pb/(pa+pb);
+            const double right=dissipated-left;
+            transfer(report_a,a,body_a,hit.id_a,hit.arm_a,-impulse,left,radius,hit.interval_a,hit.panel_a);
+            transfer(report_b,b,body_b,hit.id_b,hit.arm_b,impulse,right,radius,hit.interval_b,hit.panel_b);
+            if(!first){
+                point=(body_a.basis.world(hit.arm_a)+v_start*(hit.fraction*h)).added_to(body_a.pos);
+                first=hit;first->fraction=(sub+hit.fraction)/steps;entry_speed=closing;
+            }
+        }
+        body_a.integrate(h);
+        body_b.integrate(h);
     }
     if(!first)return;
     // One pair of receipts for this step, including every participating
     // patch. The first crossing gives the time and initial material IDs.
-    const auto point=(body_a.basis.world(first->arm_a)+initial_velocity*(first->fraction*fixed_dt)).added_to(a.geo());
     record("collision",a,b.id,first->id_a,entry_speed,Weapon::none,point,first->fraction);
     history.back().deposited=report_a.deposited;
     history.back().received=std::move(report_a.received);
@@ -972,7 +1042,9 @@ void World::step(){
     for(auto& a:slots){
         std::array<double,part_count> before{};
         for(int i=0;i<part_count;i++)before[i]=a->structure.part(i).fire;
+        const bool masks=a->cabin.released;
         advance_actor(*a);
+        if(!masks && a->cabin.released)record("cabin_masks",*a,-1,Keel,a->cabin.pressure_pa);
         for(int i=0;i<part_count;i++){
             const auto& p=a->structure.part(i);
             if(p.fire>=.04 && before[i]<.04 && !p.detached)

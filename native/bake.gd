@@ -204,5 +204,72 @@ func bake_model(key: String) -> void:
         push_error("Asset compile failed " + path + " " + error_string(error))
     else:
         print("Baked %s   %d nodes   %d surfaces"%[key,nodes.size(),meshes])
+    if not wing.is_empty() and not pit:
+        _plan(key,nodes,doc.nodes)
     nodes[0].free()
     textures.clear()
+
+
+# Orthographic triangle coverage in the model frame. Exclude retracted
+# hardware, internals and optional stores, then downsample the alpha mask.
+func _plan(key:String,nodes:Array,descriptors:Array)->void:
+    var polygons:=[]
+    var low:=Vector2(INF,INF)
+    var high:=-low
+    for i in nodes.size():
+        var item=nodes[i]
+        var desc:Dictionary=descriptors[i]
+        if not item is MeshInstance3D or desc.props.get("inside_part",false):continue
+        if int(desc.part) in [13,14,15] or int(desc.part)>=24:continue
+        var to_model:=pose(desc.absolute)
+        var arrays:Array=item.mesh.surface_get_arrays(0)
+        var vertices:=PackedVector2Array()
+        for pt:Vector3 in arrays[Mesh.ARRAY_VERTEX]:
+            var v:=to_model*pt
+            var flat:=Vector2(v.z,-v.x)
+            low=low.min(flat)
+            high=high.max(flat)
+            vertices.append(flat)
+        polygons.append([vertices,arrays[Mesh.ARRAY_INDEX]])
+    var d:=high-low
+    if d.x<=0. or d.y<=0.:
+        push_error("Empty plan "+key)
+        failed=true
+        return
+    var factor:=1024./maxf(d.x,d.y)
+    var dim:=Vector2i((d*factor).ceil())+Vector2i(4,4)
+    var img:=Image.create_empty(dim.x,dim.y,false,Image.FORMAT_LA8)
+    img.fill(Color(1.,1.,1.,0.))
+    for data in polygons:
+        var v:PackedVector2Array=data[0]
+        var idx:PackedInt32Array=data[1]
+        for j in v.size():v[j]=(v[j]-low)*factor+Vector2(2.,2.)
+        for j in range(0,idx.size(),3):
+            var a:=v[idx[j]]
+            var b:=v[idx[j+1]]
+            var c:=v[idx[j+2]]
+            if a.y>b.y:
+                var tmp:=a
+                a=b
+                b=tmp
+            if c.y<b.y:
+                var tmp:=c
+                c=b
+                b=tmp
+            if a.y>b.y:
+                var tmp:=a
+                a=b
+                b=tmp
+            for y in range(ceili(a.y-.5),ceili(c.y-.5)):
+                var mid:=y+.5
+                var q:=a if mid<b.y else b
+                var r:=b if mid<b.y else c
+                var u:=a.x+(mid-a.y)*(c.x-a.x)/maxf(.000001,c.y-a.y)
+                var t:=q.x+(mid-q.y)*(r.x-q.x)/maxf(.000001,r.y-q.y)
+                for x in range(ceili(minf(t,u)-.5),ceili(maxf(t,u)-.5)):
+                    img.set_pixel(x,y,Color.WHITE)
+    img.resize(dim.x/2,dim.y/2,Image.INTERPOLATE_BILINEAR)
+    img.generate_mipmaps()
+    if ResourceSaver.save(ImageTexture.create_from_image(img),"res://generated/"+key+".plan.res",ResourceSaver.FLAG_COMPRESS)!=OK:
+        failed=true
+        push_error("Could not save menu plan "+key)

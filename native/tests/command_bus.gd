@@ -15,12 +15,14 @@ class Host:
 var host:=Host.new()
 var dsh:=preload("res://dsh/dsh_runtime.gd").new()
 var calls:=0
+var failed:=false
 
 func _initialize():
     call_deferred("_test")
 
 func check(flag:bool,note:String)->void:
     if not flag:
+        failed=true
         push_error(note)
         quit(2)
 
@@ -41,6 +43,16 @@ func _test()->void:
     dsh.boot(host,true)
     var cmd=dsh.commands
     check(cmd.complete("GeT-A").has("Get-Aircraft"),"command suggestion")
+    for k in dsh.tools.VALID_COMMANDS:
+        check(cmd.SWITCHES.has(k),"missing command "+k)
+        var name_:String=cmd.SWITCHES[k][0]
+        var example:Dictionary=cmd.help_for(name_)
+        check(example.ok and cmd.parse(example.example).ok,"bad direct command "+name_)
+    check(cmd.parse("Invoke-Ejection").confirm,"alias bypassed approval")
+    check(cmd.parse("Set-RollTrim -Value -0.38").args.commands[0].value==-.38,"trim alias")
+    check(not cmd.parse("Set-Gear 2").ok,"out of range value")
+    check(cmd.parse("Set-SimRate 0.25").ok and not cmd.parse("Set-SimRate 48").ok,"sim rate "+str(cmd.parse("Set-SimRate 0.25"))+" "+str(cmd.parse("Set-SimRate 48")))
+    check(cmd.parse("Get-Command 配平").info.commands.size()>=3,"help filter")
     check(cmd.complete("Set-FlightPlan -air").has("-Aircraft"),"flag suggestion")
     check(cmd.complete("Set-FlightPlan -Aircraft F").has("F-15C"),"fleet completion")
     check(cmd.parse("Set-FlightControl -Pitch -0.31").ok,"signed number")
@@ -73,4 +85,4 @@ func _test()->void:
     dsh.agent_link.stop()
     print("Command bus OK ",cmd.executed)
     host.home.free()
-    quit()
+    quit(2 if failed else 0)

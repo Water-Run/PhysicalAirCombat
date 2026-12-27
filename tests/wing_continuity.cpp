@@ -8,7 +8,7 @@ using namespace aircombat;
 int main(int argc,char** argv){
     if(argc!=2)return 1;
     std::filesystem::current_path(argv[1]);
-    for(int rate:{360,720}){
+    for(int rate:{360,480,720}){
     set_physics_hz(rate);
     Terrain ground("data/terrain/strait.acd");
     bool ok=true;

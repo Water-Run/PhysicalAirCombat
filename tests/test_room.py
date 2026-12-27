@@ -45,7 +45,7 @@ class RoomTests(unittest.IsolatedAsyncioTestCase):
         await b.input({"roll":.5})
         self.assertEqual((await owner.call("step",steps=10))["tick"],10)
         self.assertEqual((await a.call("observe"))["state"]["axes"][1],0)
-        self.assertEqual(self.room.hz,720)
+        self.assertEqual(self.room.hz,480)
         await owner.call("step",steps=round(.3*self.room.hz))
         first=await a.call("observe")
         second=await b.call("observe")

@@ -46,9 +46,23 @@ var next_seq:=-1
 var clock_mode:Button
 var camera_lock:Button
 var event_cursor:=-1
+var inspection:=preload("res://inspect_menu.gd").new()
+var held_code:=0
+var previous_mode:=0
+
+func _model(which:int)->void:
+    scene.inspect_mode=which
+    if not frame.is_empty():scene.present(frame,0.,"",false)
+
 
 func open(source:TAPE,flight:Node,first:bool=false)->void:
     scene=flight
+    previous_mode=scene.inspect_mode
+    C.full(self,inspection)
+    inspection.z_index=1950
+    inspection.setup("模型显示",preload("res://rig.gd").MODES,["color-palette","cube","grid","temperature","windy","layers","pressure"])
+    inspection.choice=previous_mode
+    inspection.changed.connect(_model)
     tape=source
     hz_rate=maxf(30.,float(tape.header.get("hz",TAPE.HZ)))
     ticks=tape.ticks
@@ -60,7 +74,7 @@ func open(source:TAPE,flight:Node,first:bool=false)->void:
     scene.reset_camera()
     var config:Dictionary=tape.header.get("config",{})
     var encounter:bool=config.get("testPair",false) or int(config.get("sandbox",0))>1
-    scene.switch(2 if encounter else 1)
+    scene.switch(2 if int(config.get("sandbox",0))>0 else 1)
     if encounter and not ticks.is_empty():
         var initial:Dictionary=tape.result(0).get("frame",{})
         if not initial.is_empty():scene.camera.frame_trial(initial)
@@ -72,6 +86,7 @@ func open(source:TAPE,flight:Node,first:bool=false)->void:
 
 func build()->void:
     for child in get_children():
+        if child==inspection:continue
         remove_child(child)
         child.queue_free()
     original.clear()
@@ -133,7 +148,8 @@ func build()->void:
     notices=C.label(self,"",x+419.,y+72.,w-566.,43.,16,C.MUTED)
     var assistant:=C.button(self,"问这一帧",x+w-145.,y+74.,131.,38.,ask.emit,"ghost","connection-signal",15)
     assistant.tooltip_text="暂停并询问飞行智能体  ·  Ctrl + Shift + A"
-    for child in get_children():original[child]=[child.position,child.size]
+    for child in get_children():
+        if child!=inspection:original[child]=[child.position,child.size]
     _panel(panel_mode)
     if not frame.is_empty():_readout()
 
@@ -279,7 +295,7 @@ func seek(i:int)->void:
     time_pos=float(ticks[i])
     _show(i,true)
 
-func _show(i:int,jump:bool)->void:
+func _show(i:int,jump:bool,wall:float=0.)->void:
     var row:=tape.result(i)
     if row.is_empty():
         playing=false
@@ -320,11 +336,12 @@ func _show(i:int,jump:bool)->void:
         if frame.events.size()>1:message+="    共 %d 条事件"%frame.events.size()
         until=int(frame.tick)+int(round(1.5*hz_rate))
     # The photographer moves in wall time, independently of tape speed.
-    scene.present(frame,0. if scene.observer.photo else delta,row.packet,not jump and playing)
+    scene.present(frame,0. if scene.observer.photo else delta,row.packet,not jump and playing,wall)
     scene.pause(not playing)
     _readout()
 
 func _process(dt:float)->void:
+    inspection.update(Time.get_ticks_msec(),held_code!=0)
     # Legacy result tapes have no in-memory overview. Decode in bounded
     # batches on idle frames, keeping arbitrary seeks available immediately.
     if chart_data.size()<ticks.size():
@@ -354,13 +371,13 @@ func _process(dt:float)->void:
     if cursor<0:return
     if playing:time_pos+=minf(dt,.15)*hz_rate*speed
     var next:=tape.at_tick(floori(time_pos)) if playing else cursor
-    if scene.observer.photo:
-        if next>cursor:scene.observer.move(scene,minf(dt,.1))
-        else:scene.present(frame,dt,"",false)
+    if next<=cursor:
+        if scene.observer.photo:scene.present(frame,0.,"",false,dt)
+        else:scene.present_camera(frame,dt)
     if not playing:return
     if next>cursor:
         event_cursor=-1
-        _show(next,false)
+        _show(next,false,dt)
     if cursor==ticks.size()-1:
         playing=false
         scene.pause(true)
@@ -402,6 +419,19 @@ func control(e:InputEvent)->bool:
     if is_instance_valid(jump) and jump.has_focus() and e is InputEventKey:
         if e.keycode==KEY_ESCAPE:jump.release_focus();return true
         return false
+    if inspection.receive(e):return true
+    if e is InputEventKey:
+        var code:=int(e.physical_keycode if e.physical_keycode else e.keycode)
+        if not e.pressed and held_code!=0 and code==held_code:
+            held_code=0
+            inspection.update(Time.get_ticks_msec(),false)
+            return true
+        if e.pressed and shortcuts.get(KEYS._sample_key(e),"")=="inspection":
+            if not e.echo:
+                held_code=code
+                inspection.press(Time.get_ticks_msec())
+            return true
+    if inspection.opened:return e is InputEventKey
     if scene.observer.photo:
         if e is InputEventMouse and panel_mode<2 and e.position.y>size.y-(286. if panel_mode==0 else 132.):return false
         if scene.observer.input(e):return true
@@ -427,10 +457,10 @@ func control(e:InputEvent)->bool:
             drag=e.pressed
         elif e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
             scene.camera.zoom(-1. if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.)
-            scene.present(frame,.01,"",false)
+            scene.present_camera(frame,0.)
         return true
     if drag and e is InputEventMouseMotion:
         scene.camera.pan(e.relative)
-        scene.present(frame,.01,"",false)
+        scene.present_camera(frame,0.)
         return true
     return false

@@ -274,8 +274,10 @@ class Exterior:
                                np.arange(lo[2]-pad, hi[2]+pad, PITCH))
             targets = np.stack([x, np.full(x.shape, centre[1]), z], axis=2)
             rays = {}
-            for sign in (0, -1, 1):
-                direction = np.array([sign*.68, 1., abs(sign)*.34])
+            # An unbroken door below a strut says nothing about clearance
+            # above the wing. Inspect both skins, including oblique views.
+            for sign, up in ((0,1),(-1,1),(1,1),(0,-1),(-1,-1),(1,-1)):
+                direction = np.array([sign*.68, float(up), abs(sign)*.34])
                 direction /= np.linalg.norm(direction)
                 ids, points = self.cast(targets-direction*float(self.hi[1]-self.lo[1]+2.), direction)
                 hit = hardware[ids]
@@ -283,8 +285,12 @@ class Exterior:
                 # exception to the measured cylindrical opening and floor.
                 for code, (cx, cz, radius, floor) in exposed.items():
                     inside = np.hypot(points[..., 0]-cx, points[..., 2]-cz) <= radius
+                    if up < 0:
+                        continue
                     hit &= ~(hub[ids] & (part[ids] == int(code)) & inside & (points[..., 1] >= floor))
                 tag = {0: "vertical", 1: "from_left", -1: "from_right"}[sign]
+                if up < 0:
+                    tag = "top_" + tag
                 fit = fittings[ids]
                 rays[tag] = dict(samples=int(ids.size), hardware=int(hit.sum()),
                                  exposed_nodes=np.unique(ids[hit]).tolist(),
@@ -293,7 +299,7 @@ class Exterior:
                                  fitting_bounds_m=bounds(points[fit]) if fit.any() else None)
                 if hit.any():
                     issues.append(f"leg {k} {tag}: {hit.sum()} rays reach retracted hardware")
-                if sign == 0:
+                if sign == 0 and up > 0:
                     mask = (self.leg[ids] == k) & ~fit
                     require(mask.any(), f"leg {k}: no visible closed door")
                     joins = []
@@ -454,10 +460,10 @@ def verify(root, key, dest, baseline=None):
                 f"blank or wrong-sized view {name}")
         return values
 
-    for name in ("front", "bottom", "oblique-left", "oblique-right"):
+    for name in ("front", "top", "rear", "port", "starboard", "bottom", "oblique-left", "oblique-right", "above-left", "above-right"):
         pixels(name)
     for bay in plan["bays"]:
-        for angle in ("bottom", "oblique-left", "oblique-right"):
+        for angle in ("top", "bottom", "oblique-left", "oblique-right", "above-left", "above-right"):
             pixels(f"bay-{bay['leg']}-{angle}")
     lights = []
     for i, port in enumerate(plan["ports"]):

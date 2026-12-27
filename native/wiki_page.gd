@@ -87,7 +87,7 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
 
 func _measurements(rows:Array,w:float,y:float)->float:
     C.divider(sheet,0.,y,w)
-    _heading(0.,y+7.,w,"游戏实测    /    720 Hz","analytics")
+    _heading(0.,y+7.,w,"游戏实测    /    480 Hz","analytics")
     y+=58.
     var items:=[["初始条件","人椅分离","主伞张开","最大升高"]]
     var labels:=["地面静止","低速平飞","高速平飞"]

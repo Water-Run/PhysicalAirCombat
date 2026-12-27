@@ -14,7 +14,7 @@ SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45.
        "Su-17M4":33., "Su-22M4":33.}
 FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet"}
 NO_TAIL={"mirage","firebird","charger","blackbird","nighthawk"}
-PILOT_EYE={"F-5A":[-2.744,0.,.796],"F-15C":[-6.355,0,1.361],"J-12":[-3.083,0.,.839],"J-7G":[-2.817,0,.96],"J-10A":[-3.53,0,1.256]}
+PILOT_EYE={"F-5A":[-2.744,0.,.796],"F-15C":[-6.355,0,1.361],"J-12":[-3.083,0.,.839],"J-7G":[-3.534,0,.891],"J-10A":[-3.53,0,1.256]}
 # Positive lift is up. The negative-alpha and post-stall branches are
 # independent. Curves are continuous beyond 90 degrees for departures.
 PLAYER_AERO={

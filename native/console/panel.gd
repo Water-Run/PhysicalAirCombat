@@ -5,7 +5,11 @@ const COMMANDS=preload("res://console/commands.gd")
 var router:COMMANDS
 var host:Node
 var sheet:=Panel.new()
-var command:=LineEdit.new()
+var command:=preload("res://console/prompt.gd").new()
+var picks:Array[Button]=[]
+var offered:=PackedStringArray()
+var inserted:=""
+var first_pick:=0
 var transcript:=RichTextLabel.new()
 var hint:=Label.new()
 var more:=Label.new()
@@ -51,15 +55,26 @@ func setup(runtime:Node)->void:
     C.place(sheet,transcript,23.,58.,100.,100.)
     command.name="Command"
     command.placeholder_text="输入命令，例如 Find-Manual -Query 副翼"
-    command.add_theme_font_override("font",C.font(2))
-    command.add_theme_font_size_override("font_size",18)
-    command.add_theme_stylebox_override("normal",C.rect(C.LAYER,12.,2.,C.RULE))
-    command.add_theme_stylebox_override("focus",C.rect(C.LAYER,12.,2.,C.PALE))
-    command.max_length=8192
+    for kind in ["normal","focus"]:
+        var surface:=C.rect(C.LAYER,12.,2.,C.PALE if kind=="focus" else C.RULE)
+        surface.content_margin_top=10.
+        surface.content_margin_bottom=6.
+        command.add_theme_stylebox_override(kind,surface)
+    for i in 6:
+        var pick:=C.button(sheet,"",55.,0.,120.,32.,_choose.bind(i),"dark","",15)
+        pick.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        pick.add_theme_font_override("font",C.font(2))
+        pick.focus_mode=Control.FOCUS_NONE
+        pick.clip_text=true
+        pick.hide()
+        picks.append(pick)
     C.place(sheet,command,55.,200.,120.,45.)
     C.label(sheet,">",24.,200.,30.,45.,22,C.PALE,2).name="Prompt"
-    command.text_changed.connect(_changed)
-    command.text_submitted.connect(_submit)
+    command.text_changed.connect(func():
+        if command.text!=inserted:_changed(command.text))
+    command.caret_changed.connect(func():
+        if command.text!=inserted or (cursor>=0 and command.caret_column!=start_col+candidates[cursor].length()):
+            _changed(command.text))
     for label in [hint,more]:
         C.place(sheet,label,24.,0.,100.,29.)
         label.clip_text=true
@@ -83,21 +98,47 @@ func _badge()->void:
 func _layout()->void:
     var span:=get_viewport().get_visible_rect().size
     var w:=span.x
-    var h:=minf(span.y,maxf(336.,span.y*.57))
-    sheet.size=Vector2(w,h)
+    var h:=span.y
+    sheet.size=span
     sheet.get_node("CopyMCP").position.x=w-345.
     sheet.get_node("ClearConsole").position.x=w-155.
     sheet.get_node("Dismiss").position.x=w-61.
     state.size.x=maxf(0.,w-552.)
-    transcript.size=Vector2(w-46.,h-201.)
-    command.position.y=h-128.
+    var bottom:=h-67.
+    command.position.y=bottom
     command.size.x=w-80.-(151. if confirm.visible else 0.)
-    confirm.position=Vector2(w-169.,h-128.)
-    sheet.get_node("Prompt").position.y=h-128.
-    hint.position.y=h-74.
-    more.position.y=h-43.
-    hint.size.x=w-52.
-    more.size.x=w-52.
+    confirm.position=Vector2(w-169.,bottom)
+    sheet.get_node("Prompt").position.y=bottom
+    var n:=mini(offered.size(),clampi(int((h-292.)/33.),1,picks.size()))
+    var start:=bottom-68.-33.*n
+    transcript.size=Vector2(w-46.,maxf(24.,start-67.))
+    hint.position=Vector2(55.,start)
+    more.position=Vector2(55.,bottom-35.)
+    hint.size.x=w-85.
+    more.size.x=w-85.
+    var index:=cursor
+    first_pick=clampi(index-n+1,0,maxi(0,offered.size()-n))
+    for k in picks.size():
+        var button:=picks[k]
+        button.visible=k<n
+        if k>=n:continue
+        var at:=first_pick+k
+        var token:=offered[at]
+        button.position=Vector2(55.,start+30.+k*33.)
+        button.size=Vector2(w-80.,32.)
+        var info:=router.help_for(token) if token.contains("-") and not token.begins_with("-") else {}
+        var desc:=str(info.get("description",""))
+        button.text="  "+token.rpad(29)+"   "+desc
+        C.skin(button,"selected" if index==at else "dark")
+        button.add_theme_font_override("font",C.font(2))
+
+func _choose(slot:int)->void:
+    var at:=first_pick+slot
+    if at>=offered.size():return
+    if cursor<0:_parts()
+    cursor=at
+    _replace()
+    command.grab_focus()
 
 func _out(text:String,ink:=C.INK)->void:
     if log_entries>128:
@@ -129,6 +170,11 @@ func show_console()->void:
         var app=router.sim.app
         app._unlock_pointer()
         app.driver.clear_held()
+        if app.mode==app.State.REPLAY and is_instance_valid(app.playback):
+            app.playback.held_code=0
+            app.playback.inspection.cancel()
+            app.playback.set_process(false)
+        if app.mode in [app.State.LOCAL,app.State.REPLAY] and is_instance_valid(app.flight):app.flight.pause(true)
     show()
     _layout()
     history_pos=history.size()
@@ -136,6 +182,11 @@ func show_console()->void:
     command.grab_focus.call_deferred()
 
 func hide_console()->void:
+    var app=router.sim.app
+    if is_instance_valid(app) and app.mode in [app.State.LOCAL,app.State.REPLAY] and is_instance_valid(app.flight):
+        var replaying:bool=app.mode==app.State.REPLAY and is_instance_valid(app.playback)
+        if replaying:app.playback.set_process(true)
+        app.flight.pause(replaying and not app.playback.playing)
     command.release_focus()
     hide()
     _drop_confirmation()
@@ -148,40 +199,47 @@ func _drop_confirmation()->void:
 
 func _changed(value:String)->void:
     _drop_confirmation()
+    inserted=""
     cursor=-1
-    var words:=value.split(" ",false)
-    var id:=COMMANDS.lookup(words[0]) if not words.is_empty() else ""
-    var hits:=router.complete(value)
-    hint.text="    ".join(hits)
-    if id=="":
-        more.text="输入 Get-Help 和命令名查看示例。支持引号、负数和 JSON 数组。"
-    else:
-        var help:=router.describe(id)
-        if hits.is_empty():hint.text=help.syntax
-        more.text=help.description
-        if words.size()>1 and help.parameters.has(words[-1]):more.text=help.parameters[words[-1]]
+    var left:=value.left(command.caret_column)
+    var words:=left.split(" ",false)
+    var help:=router.help_for(words[0]) if not words.is_empty() else {}
+    offered=router.complete(left) if not left.strip_edges().is_empty() else PackedStringArray()
+    hint.text=help.get("syntax","")
+    more.text=help.get("description","Tab 补全    Shift+Tab 反向补全    ↑ ↓ 历史    Ctrl+L 清屏    Esc 退出")
+    if words.size()>1 and help.get("parameters",{}).has(words[-1]):more.text=help.parameters[words[-1]]
+    if not offered.is_empty():
+        hint.text=("%d 个匹配    "%offered.size())+hint.text
+    _layout()
+
+func _parts()->void:
+    var left:=command.text.left(command.caret_column)
+    candidates=router.complete(left)
+    start_col=left.rfind(" ")+1
+    stem=left.left(start_col)
+    var end:=command.text.find(" ",command.caret_column)
+    tail=command.text.substr(end) if end>=0 else ""
 
 func _complete(reverse:bool)->void:
     if cursor<0:
-        var left:=command.text.left(command.caret_column)
-        candidates=router.complete(left)
+        _parts()
         if candidates.is_empty():return
-        start_col=left.rfind(" ")+1
-        stem=left.left(start_col)
-        tail=command.text.substr(command.caret_column)
         cursor=candidates.size()-1 if reverse else 0
     else:cursor=posmod(cursor+(-1 if reverse else 1),candidates.size())
-    var token:=candidates[cursor]
-    command.text=stem+token+tail
-    command.caret_column=start_col+token.length()
-    _changed_suggestion()
+    _replace()
 
-func _changed_suggestion()->void:
+func _replace()->void:
     _drop_confirmation()
-    var pos:=cursor
-    _changed(command.text)
-    cursor=pos
-    hint.text="%d / %d    %s"%[cursor+1,candidates.size(),"    ".join(candidates.slice(cursor,cursor+6))]
+    var token:=candidates[cursor]
+    inserted=stem+token+tail
+    command.text=inserted
+    command.caret_column=start_col+token.length()
+    offered=candidates
+    var name_:=inserted.get_slice(" ",0)
+    var help:=router.help_for(name_)
+    hint.text="%d / %d    %s"%[cursor+1,candidates.size(),help.get("syntax",name_)]
+    more.text=help.get("parameters",{}).get(token,help.get("description",""))
+    _layout()
 
 func receive(e:InputEvent)->bool:
     if not e is InputEventKey:return false
@@ -193,6 +251,8 @@ func receive(e:InputEvent)->bool:
     if not visible or not e.pressed:return false
     match e.keycode:
         KEY_ESCAPE:hide_console()
+        KEY_ENTER,KEY_KP_ENTER:
+            if not e.echo:_submit(command.text)
         KEY_TAB:_complete(e.shift_pressed)
         KEY_UP,KEY_DOWN:
             if history_pos==history.size():unfinished=command.text

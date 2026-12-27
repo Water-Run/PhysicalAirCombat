@@ -104,6 +104,7 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
     const auto x=forward.cross(std::abs(forward.y)<.9?Vec{0,1,0}:Vec{1,0,0}).normalized();
     const auto y=forward.cross(x);
     constexpr unsigned segments=32;
+    constexpr int samples=384;
     if(ring>0.){out.first_axis=x;out.arc.fill(reach);}
     auto trace=[&](Vec dir,double allocation,double width,int sector){
         if(allocation<=0.)return;
@@ -112,6 +113,7 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
         const auto& part=structure.part(hit.part);
         if(part.detached)return;
         const auto cosine=std::abs(dir.dot(hit.normal));
+        if(sector<0)width=std::max(width,2.*hit.fraction*reach/std::sqrt(double(samples)));
         const double work=allocation*saturate(1.-.68*hit.fraction)*(.35+.65*cosine);
         const double area_mass=part.mass*std::min(1.,width*width/std::max(.01,part.half.squared()));
         // Most incident work goes into local tearing and heat, not bulk
@@ -128,7 +130,6 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
         const double angle=2.*std::numbers::pi*j/segments;
         trace(x*std::cos(angle)+y*std::sin(angle),energy*ring/segments,.116,int(j));
     }
-    constexpr int samples=96;
     // Rotate the equal-area sphere so the first patch covers the known
     // closest point. A narrow nose can fall between fixed global rays.
     const Vec pole=nearest.squared()>1.e-10?nearest.normalized():forward;
@@ -138,7 +139,7 @@ BurstWork transfer(Structure& structure,const std::vector<SkinCell>& skin,Vec or
         const double u=1.-2.*j/(samples-1.);
         const double angle=std::numbers::pi*(3.-std::sqrt(5.))*j;
         const Vec radial=tangent*std::cos(angle)+bitangent*std::sin(angle);
-        trace(pole*u+radial*std::sqrt(1.-u*u),energy*(1.-ring)/samples,.238,-1);
+        trace(pole*u+radial*std::sqrt(1.-u*u),energy*(1.-ring)/samples,.156,-1);
     }
     return out;
 }

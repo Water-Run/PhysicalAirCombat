@@ -50,7 +50,7 @@
       },
       "pivot": [
         -1.505,
-        -0.048,
+        -0.021,
         1.011
       ],
       "axle": [
@@ -59,7 +59,7 @@
         0.801
       ],
       "retract": {
-        "pitch_deg": 83.65,
+        "pitch_deg": 86.36,
         "roll_deg": -11.82,
         "roll_sine_deg": -7.0,
         "swivel_deg": -90,
@@ -111,7 +111,7 @@
       },
       "pivot": [
         1.505,
-        -0.048,
+        -0.021,
         1.011
       ],
       "axle": [
@@ -120,7 +120,7 @@
         0.801
       ],
       "retract": {
-        "pitch_deg": 83.65,
+        "pitch_deg": 86.36,
         "roll_deg": 11.82,
         "roll_sine_deg": 7.0,
         "swivel_deg": 90,

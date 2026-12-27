@@ -25,7 +25,7 @@ var loading:Label
 var mouse_drag:=false
 var height:=0.
 
-func setup(flight:Node3D,runways:Array,index:int)->void:
+func setup(flight:Node3D,runways:Array,index:int,preview:Array=[])->void:
     name="MapTour"
     scene=flight
     mouse_filter=MOUSE_FILTER_IGNORE
@@ -36,6 +36,10 @@ func setup(flight:Node3D,runways:Array,index:int)->void:
     places.append_array([[24.4385,118.060,716.,13.],[26.057,119.31,1170.,130.],[23.47,120.96,5100.,345.],
         [25.103,121.532,1600.,210.],[24.55,119.62,1400.,92.]])
     names.append_array(["厦门 · 鼓浪屿","福州 · 闽江","台湾 · 玉山","台北 · 盆地","台湾海峡 · 海面"])
+    if preview.size()==4:
+        index=places.size()
+        places.append([preview[1],preview[2],preview[3],0.])
+        names.append(preview[0])
     info=Control.new()
     C.place(self,info,22.,22.,size.x-44.,54.)
     C.divider(info,0.,0.,info.size.x,54.,Color("0e151de8"))

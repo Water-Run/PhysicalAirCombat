@@ -428,14 +428,17 @@ func _cinema(geo:GEO,focus:Node3D,state:Dictionary,velocity:Vector3,dt:float,syn
         receiver_velocity=received_last
     previous_eye=last_lag
 
-func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:=false) -> void:
+func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:=false,wall:float=-1.) -> void:
+    # User-controlled orbit, zoom and head tracking follow display time.
+    # Body attitude, vibration and cinema shots still use simulation time.
+    var elapsed:=dt if wall<0. else clampf(wall,0.,.1)
     var sync:bool=force_sync or forced
     force_sync=false
     time=state.time
     var goal:=rad_to_deg(2.*atan(tan(deg_to_rad(fov_target*.5))*lens_zoom)) if view in [1,2] else fov_target
-    fov=lerpf(fov,goal,1.-exp(-dt*16.)) if not sync else goal
+    fov=lerpf(fov,goal,1.-exp(-elapsed*16.)) if not sync else goal
     var a:=Vector2(azimuth,elevation)
-    smooth_head=smooth_head.lerp(a,1.-exp(-dt*24.)) if not sync else a
+    smooth_head=smooth_head.lerp(a,1.-exp(-elapsed*24.)) if not sync else a
     var rotation_:=Basis.from_euler(Vector3(smooth_head.y,smooth_head.x,0.))
     var velocity:=Vector3(own.velocity[0],own.velocity[1],own.velocity[2])
     receiver_velocity=velocity
@@ -470,7 +473,7 @@ func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:
         if sync:
             last_lag=behind
         else:
-            last_lag=last_lag.lerp(behind,1.-exp(-dt*(10.84 if view==1 else 21.)))
+            last_lag=last_lag.lerp(behind,1.-exp(-elapsed*(10.84 if view==1 else 21.)))
         var relative:=last_lag.normalized()*distance
         position=target+relative
         _clearance(geo,target,state.agl)

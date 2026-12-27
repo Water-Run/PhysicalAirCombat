@@ -152,6 +152,8 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             body.apply(arm,impulse);
             const auto local=body.basis.body(impulse);
             if(live)dynamics.impulse(arm,local);
+            const int support=id>=RootL && id<=WingR?id:piece.parent;
+            if(support>=RootL && support<=WingR)structure.water_impulse((support-RootL)%2,arm,local);
             const double work=std::max(0.,-.5*reaction.dot(initial_v+body.point_velocity(arm)));
             // Friction heats water. Only the normal impact and the
             // intercepted frontal flow are available to deform the shell.
@@ -168,11 +170,15 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
             // loaded in a shallow entry. Through-flow over the elastic
             // face transfers very little work until the skin folds.
             const double folded=saturate(1.-3.8*capacity/std::max(load,1.));
+            // Once panel supports yield, newly exposed frames intercept
+            // the stream too. Bound the extra work by the face's own
+            // drag work, including shallow entry of a banked wing.
+            const double edge_load=saturate(std::abs(facing.dot(dir))*plastic+lateral);
             const double intercepted=std::lerp(std::min(work,normal_work),work,
-                                                exposure*std::lerp(rake,1.,folded));
+                                                exposure*std::lerp(std::max(rake,edge_load),1.,folded));
             // Longitudinal flow primarily leaves as spray and wake.
             // Broadside impact couples a much larger share to the shell.
-            const double transferred=intercepted*plastic*plastic*std::lerp(solid?.23:.36,.66,rake);
+            const double transferred=intercepted*plastic*plastic*std::lerp(solid?.23:.36,.71,rake);
             const auto d=arm-piece.center;
             const double along=(panel?std::abs(arm.x)-std::abs(piece.center.x):d.z)/
                 std::max(.01,panel?piece.half.x:piece.half.z);

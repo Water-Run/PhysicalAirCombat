@@ -48,7 +48,7 @@ const NODES:={"flap":"后缘襟翼","aileron":"副翼","leading edge":"前缘缝
     "forward leaf":"前舱门","inner leaf":"内舱门","gear swing":"收放支柱","oleo":"油气减震支柱",
     "wheel":"轮轴与轮胎","airframe frames":"内部承力骨架","canopy hinge":"活动座舱盖","cockpit sill":"座舱围框",
     "exterior cockpit":"座舱设备","ejection seat":"弹射座椅","landing fixture":"着陆灯组件",
-    "taxi fixture":"滑行灯组件","airbrake":"减速板","dorsal brake":"尾部减速板","fan case":"风扇机匣",
+    "taxi fixture":"滑行灯组件","airbrake":"减速板","dorsal brake":"机背减速板","inlet cowl":"活动进气口","brake piston":"减速板活塞杆","brake cylinder":"减速板作动筒","fan case":"风扇机匣",
     "compressor":"压气机","combustor":"燃烧室","turbine":"涡轮","afterburner":"加力筒",
     "drive shaft":"传动轴","store":"挂载与释放机构","jet pipe":"尾喷管","hub":"轮毂"}
 var components:Dictionary={}
@@ -58,7 +58,7 @@ var wreck:MultiMeshInstance3D
 static func label(idx:int,model:String)->String:
     if idx==-1:return "整机概览"
     if idx>=CREW:return "飞行员" if idx==CREW else "机组成员 %d"%(idx-CREW+1)
-    if model in ["F-20","F-5A","J-7G","J-12"] and idx==11:return "垂尾"
+    if model in ["F-20","F-5A","J-7G","J-12","B737-800"] and idx==11:return "垂尾"
     if model in ["F-20","J-7G","J-12"] and idx==7:return "发动机"
     if idx>=24:return "挂点 %02d"%(idx-23)
     if idx>=16:return "发动机 %d"%(idx-13)
@@ -79,6 +79,22 @@ static func overall(packet:Dictionary,parts:Dictionary)->Dictionary:
     var s:Dictionary=packet.state
     var report:={"health":s.get("integrity",p.get("integrity",1.)),"destroyed":int(p.end)==6}
     if report.destroyed:return report
+    # Structural integrity is mass weighted. A light control surface
+    # carries authority out of proportion to its share of empty mass.
+    var critical:=[]
+    for idx in [3,4,5,6,9,10,11,12,2,1,0,7,8]:
+        var piece:Dictionary=parts.get(idx,{})
+        var removed:bool=piece.get("detached",false)
+        var remaining:=minf(piece.get("health",1.),piece.get("mount",1.))
+        var area_left:=1.-float(piece.get("lostSkin",0.))
+        if not removed and minf(remaining,area_left)>=.54:continue
+        var effect:="升力与滚转" if idx in [3,4,5,6] else "俯仰操纵" if idx in [9,10] else "方向稳定与舵效" if idx in [11,12] else "动力" if idx in [7,8] else "主承力结构"
+        var problem:="脱落" if removed else "失效" if remaining<.18 else "重损"
+        critical.append([label(idx,p.id)+problem,effect])
+    if not critical.is_empty():
+        report.issue=critical[0][0]
+        report.function_loss=critical[0][1]
+        if critical.size()>1:report.issue+=" 等%d处"%critical.size()
     var cause:=control_loss(p,s)
     if not cause.is_empty():
         report.reason=cause
@@ -93,9 +109,22 @@ static func overall(packet:Dictionary,parts:Dictionary)->Dictionary:
     elif parts.values().any(func(item):return item.get("fire",0.)>.01):
         report.verdict="起火"
         report.level=6
-    elif parts.get(3,{}).get("detached",false) or parts.get(4,{}).get("detached",false):
+    elif not critical.is_empty():
         report.verdict="重损"
+        report.reason=report.issue
         report.level=3
+    elif s.get("crew",[]).any(func(person):return person.get("incapacitated",false) or person.get("dead",false)):
+        report.verdict="机组失能"
+        report.level=4
+    elif parts.get(1,{}).get("openedM2",0.)>.0:
+        var nose:Dictionary=parts[1]
+        var area:float=nose.openedM2
+        var half:Array=nose.get("half",[.6,.6,1.])
+        var cross_section:=PI*float(half[0])*float(half[1])
+        var major:bool=area>=.1*cross_section or float(nose.get("health",1.))<.54
+        report.issue="前机身破口"
+        report.verdict="重损" if major else "受损"
+        report.level=3 if major else 2
     elif report.health>.995 and (s.get("broken",0)>0 or p.get("damage",[]).any(
         func(part):return part.get("plastic",0.)>0. or part.get("lostSkin",0.)>0. or part.get("openedM2",0.)>0.)):
         report.verdict="轻损"
@@ -251,7 +280,11 @@ func _detached_outline()->void:
     material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
     material.cull_mode=BaseMaterial3D.CULL_DISABLED
     for id in inventory:
-        if id<0 or id>=mesh.parts.size() or mesh.parts[id]==null or not inventory[id].get("detached",false):continue
+        if id<0 or id>=mesh.parts.size() or mesh.parts[id]==null:continue
+        var removed:bool=inventory[id].get("detached",false)
+        # Keep whole-part outlines. For eroded solid sections draw just
+        # the original cells that have actually left the carrier.
+        if not removed and (not mesh.active_field or id in [3,4,5,6] or id>=24 or float(inventory[id].get("lostSkin",0.))<=0.):continue
         if reference_stage==null:
             reference_stage=SubViewport.new()
             reference_stage.own_world_3d=true
@@ -271,7 +304,15 @@ func _detached_outline()->void:
             var shell:=MeshInstance3D.new()
             shell.mesh=child.mesh
             shell.transform=mesh.asset.global_transform.affine_inverse()*child.global_transform
-            shell.material_override=material
+            if removed:
+                shell.material_override=material
+            else:
+                var mask:=ShaderMaterial.new()
+                mask.shader=preload("res://shaders/missing_surface.gdshader")
+                mask.set_shader_parameter("skeleton",mesh.skeleton)
+                mask.set_shader_parameter("member",id)
+                mask.set_shader_parameter("reference",Projection(shell.transform))
+                shell.material_override=mask
             shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             reference_stage.add_child(shell)
     if reference_stage==null:return

@@ -328,7 +328,29 @@ func landscape(seconds:float,time:float,solar_time:float)->void:
     city.sync(geo,air.parameters)
     for airport in airports:airport.sync(geo,air.parameters)
 
-func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->void:
+func present_camera(frame:Dictionary,wall:float,dt:=0.,discontinuity:=false)->void:
+    if not setup_ok or frame.is_empty():return
+    var p:Dictionary=frame.own
+    var s:Dictionary=frame.state
+    if reviewing and not replay_anchor.is_empty():
+        camera.position=geo.local(replay_anchor)
+        camera.basis=replay_basis
+        camera.fov=replay_fov
+        camera.receiver_velocity=Vector3.ZERO
+    elif reviewing and follow_replay:
+        camera.global_transform=ownship.global_transform*follow_transform
+        camera.fov=replay_fov
+        camera.receiver_velocity=Vector3(p.velocity[0],p.velocity[1],p.velocity[2])
+    elif not observer.photo:
+        var focus:Node3D=aircraft[target] if target>=0 else observer.focus(self,frame)
+        var pilot_id:=observer.current.substr(5).to_int() if observer.current.begins_with("pilot") else -1
+        var source=aircraft.get(pilot_id)
+        if source!=null and escapes.has(source) and escapes[source].tracking and camera.view in [1,2]:
+            _follow_crew(escapes[source])
+        elif int(p.end)==6 and focus==ownship:_settle_view(p,s)
+        else:camera.place(geo,focus,s,focus.last_pose,dt,discontinuity,wall)
+
+func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wall:float=-1.)->void:
     if not setup_ok:return
     reviewing=frame.has("recorded_fields")
     recorded_fields=frame.get("recorded_fields",{})
@@ -337,9 +359,11 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
     current_qbar=float(s.get("qbar",0.))
     var time:float=float(frame.tick)/maxf(30.,float(frame.get("hz",120.)))
     var dt:=maxf(0.,minf(seconds,.1))
+    var input_dt:=dt if wall<0. else clampf(wall,0.,.1)
+    var was_out:bool=observer.last_packet.get("own",{}).get("escape",{}).get("launched",false)
     observer.last_packet=frame
     if observer.photo:
-        observer.move(self,dt)
+        observer.move(self,input_dt)
         tracked.set_origin(observer.anchor)
     else:
         tracked.set_origin(p.position)
@@ -356,22 +380,13 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true)->v
     for k in aircraft:
         if k!=slot and not seen.has(k):
             aircraft[k].visible=false
+            if escapes.has(aircraft[k]):escapes[aircraft[k]].hide()
+    # Only transfer once at separation. Manual subject selection must
+    # survive all subsequent frames, including the parachute landing.
+    if p.get("escape",{}).get("launched",false) and not was_out and observer.current=="own" and target<0 and not observer.photo and not fixed_view and not follow_replay and replay_anchor.is_empty():
+        observer.choose(self,2 if camera.view==2 else 1,"pilot"+str(int(p.slot)))
     if target>=0 and not seen.has(target):target=-1
-    if reviewing and not replay_anchor.is_empty():
-        camera.position=geo.local(replay_anchor)
-        camera.basis=replay_basis
-        camera.fov=replay_fov
-        camera.receiver_velocity=Vector3.ZERO
-    elif reviewing and follow_replay:
-        camera.global_transform=ownship.global_transform*follow_transform
-        camera.fov=replay_fov
-        camera.receiver_velocity=Vector3(p.velocity[0],p.velocity[1],p.velocity[2])
-    elif not observer.photo:
-        var focus:Node3D=aircraft[target] if target>=0 else observer.focus(self,frame)
-        if focus==ownship and escapes.has(ownship) and escapes[ownship].tracking and camera.view in [1,2]:
-            _follow_crew(escapes[ownship])
-        elif int(p.end)==6 and focus==ownship:_settle_view(p,s)
-        else:camera.place(geo,focus,s,focus.last_pose,dt,discontinuity)
+    present_camera(frame,input_dt,dt,discontinuity)
     landscape(seconds,time,s.get("environmentTime",time))
     if is_instance_valid(mirrors) and camera.inside():mirrors.sync(camera)
     deck_sun.visible=camera.inside()

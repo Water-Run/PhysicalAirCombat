@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
-import { canvas, color, randomSource, texture, unlit } from "./geometry";
+import { canvas, tau, color, randomSource, texture, unlit } from "./geometry";
 
 export type AircraftId="F-20"|"F-5E"|"MiG-29A";
 /** AI 机队外模的涂装参数：色板名、机身与垂尾字样。省略时沿用各机既有写法。 */
@@ -144,9 +144,37 @@ function warning(c:Context,x:number,y:number,s:number) {
 
 // Civil finish. The doors, cabin lights and exits are separate physical
 // borders in the loft, so this layer only carries paint and service marks.
+// Original path construction for the red-and-white Fuzhou scheme.
+// The knot is drawn at texture resolution for the fin and the winglets.
+function fortune(c:Context,x:number,y:number,r:number,reverse=false){
+  c.save();c.translate(x,y);c.scale((reverse?-1:1)*r,r);
+  c.fillStyle="#fffaf1";c.beginPath();c.arc(0,0,1,0,tau);c.fill();
+  c.lineCap="round";c.lineJoin="round";c.lineWidth=.099;c.strokeStyle="#c60c32";
+  const curve=(a:number,b:number,p:number[][])=>{
+    c.beginPath();c.moveTo(a,b);
+    for(const [x1,y1,x2,y2,u,v] of p)c.bezierCurveTo(x1,y1,x2,y2,u,v);
+    c.stroke();
+  };
+  curve(-.23,-.464,[[.31,-.77,.69,-.226,.481,.231],[.275,.659,-.261,.576,-.24,.206],
+    [-.235,-.067,.144,-.102,.175,.128],[.217,.302,-.015,.332,-.027,.174]]);
+  curve(-.394,-.32,[[-.245,-.478,.107,-.428,.133,-.311],[.166,-.165,-.344,-.255,-.372,.132],
+    [-.41,.694,.312,.723,.484,.268]]);
+  curve(-.435,.255,[[-.617,.093,-.54,-.178,-.429,-.197],[-.292,-.23,-.19,-.157,-.26,-.091]]);
+  curve(-.087,-.524,[[.042,-.547,.187,-.539,.291,-.46],[.45,-.339,.324,-.262,.248,-.274]]);
+  c.restore();
+}
+
+export function wingletPaint(){
+  const ctx=canvas(512,512);
+  ctx.fillStyle="#c7092c";ctx.fillRect(0,0,512,512);
+  ctx.save();ctx.translate(245,254);ctx.scale(.56,1);ctx.rotate(-Math.PI*.5);
+  fortune(ctx,0,0,187);ctx.restore();
+  return new T.MeshStandardMaterial({map:texture(ctx),side:T.DoubleSide,roughness:.422,metalness:.153});
+}
+
 function narrowBody(c:Context,type:Sheet,side:number){
   const w=c.canvas.width,h=c.canvas.height;
-  const ocean="#113b66",water="#047895",ice="#4dcec8";
+  const red="#c90931",ink="#25303a";
   c.fillStyle="#e5e9ec";c.fillRect(0,0,w,h);
   if(type==="body"){
     for(const s of [-1,1]){
@@ -159,21 +187,40 @@ function narrowBody(c:Context,type:Sheet,side:number){
         c.strokeStyle=i%5?"#253b4c12":"#253b4c28";
         c.beginPath();c.moveTo(at,-385);c.lineTo(at,385);c.stroke();
       }
-      // Sweep the lower livery up to meet the fin fillet. Keep it below
-      // the window belt and taper both ends around the pressure shell.
-      const stripe=(a:number,b:number,tint:string)=>{
-        c.fillStyle=tint;c.beginPath();c.moveTo(x(.086),53.);
-        c.bezierCurveTo(x(.124),a,x(.326),a,x(.585),a);
-        c.bezierCurveTo(x(.74),a,x(.837),a-23,x(.937),-191.+.38*a);
-        c.bezierCurveTo(x(.843),b,x(.771),b,x(.586),b);
-        c.bezierCurveTo(x(.28),b,x(.143),b,x(.086),53.);
-        c.fill();
-      };
-      stripe(36,85,ocean);stripe(23,34,ice);
-      c.save();c.translate(x(.265),-134);c.scale(.94,1.);
-      lettering(c,"STRAIT AIR",0,0,56,ocean);c.restore();
-      lettering(c,"B-3872",x(.737),-127,24,ocean);
-      lettering(c,"737-800",x(.087),12,11,"#354958");
+      // The aft red panel wraps the barrel. The sweeping white return
+      // lines stay registered across the mid-body and tail meshes.
+      c.fillStyle=red;c.beginPath();c.moveTo(x(.187),22);
+      c.bezierCurveTo(x(.253),7,x(.56),24,x(.735),-146);
+      c.bezierCurveTo(x(.779),-185,x(.814),-315,x(.838),-391);
+      c.lineTo(x(1.01),-391);c.lineTo(x(1.01),399);c.lineTo(x(.574),399);
+      c.bezierCurveTo(x(.543),231,x(.532),79,x(.365),54);
+      c.bezierCurveTo(x(.277),34,x(.246),66,x(.187),66);
+      c.closePath();c.fill();
+      c.save();c.translate(x(.189),27);c.scale(-s,1.);
+      c.fillStyle=red;c.beginPath();c.moveTo(48,-7);
+      c.bezierCurveTo(0,-26,-49,6,-49,32);
+      c.bezierCurveTo(-43,52,5,38,19,34);
+      c.bezierCurveTo(1,34,-29,29,-25,15);
+      c.bezierCurveTo(-21,-1,-7,7,-12,16);
+      c.bezierCurveTo(14,20,2,-13,30,0);c.fill();
+      for(const [a,b,r] of [[-35,1,14],[-14,-12,12],[7,-12,9]]){c.beginPath();c.arc(a,b,r,0,tau);c.fill();}
+      c.restore();
+      for(let i=0;i<3;i++){
+        c.strokeStyle="#fffaf4";c.lineWidth=7.+i*3.;
+        c.beginPath();c.moveTo(x(.348),38.+i*4.);
+        c.bezierCurveTo(x(.61),29-i*15,x(.712+i*.029),113+i*8,x(.753+i*.037),398);c.stroke();
+      }
+      // Map the inscription back to a constant height above the real
+      // cut-out windows. Both sides have legible lettering.
+      c.save();c.translate(x(.366),-138);c.scale(.85,1.);
+      c.font="italic 500 67px Arial, sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillStyle=ink;
+      c.fillText("FUZHOU AIRLINES",0,0);c.restore();
+      c.save();c.translate(x(.258),-138);c.scale(.92,1.);
+      c.fillStyle=ink;c.font='bold 68px "Microsoft YaHei","Noto Sans CJK SC",sans-serif';
+      c.textAlign="center";c.textBaseline="middle";c.fillText(s===1?"空航州福":"福州航空",0,0);c.restore();
+      c.save();c.translate(x(.193),-139);c.scale(.69,1.);fortune(c,0,0,71,s<0);c.restore();
+      lettering(c,"B-1348",x(.723),-112,28,ink);
+      lettering(c,"737-800",x(.089),36,11,ink);
       for(const u of [.1285,.807]){
         lettering(c,"EXIT",x(u),-147,7,"#822e29");
         c.strokeStyle="#9a3e39";c.lineWidth=1.2;
@@ -188,15 +235,10 @@ function narrowBody(c:Context,type:Sheet,side:number){
       c.restore();
     }
   }else if(type==="fin"){
-    const gradient=c.createLinearGradient(0,0,w,h);
-    gradient.addColorStop(0,water);gradient.addColorStop(1,ocean);
-    c.fillStyle=gradient;c.fillRect(0,0,w,h);
-    for(const [offset,ink] of [[0,"#eff6f7"],[119,ice]] as const){
-      c.fillStyle=ink;c.beginPath();c.moveTo(10,910+offset);
-      c.bezierCurveTo(422,904+offset,690,485+offset,986,106+offset);
-      c.bezierCurveTo(812,526+offset,541,931+offset,10,958+offset);
-      c.fill();
-    }
+    c.fillStyle=red;c.fillRect(0,0,w,h);
+    // Fixed fin and moving rudder share a planar projection in metres.
+    c.save();c.translate(w*(17.862-10.94)/9.91,h*(1.-(5.408-1.68)/7.85));
+    c.scale(7.85/9.91,1.);fortune(c,0,0,h*.298);c.restore();
     for(let i=1;i<8;i++)seam(c,0,i*h/8,w,i*h/8);
   }else if(type==="wing" || type==="tail"){
     c.fillStyle="#bbc5cc";c.fillRect(0,0,w,h);
@@ -216,7 +258,7 @@ function narrowBody(c:Context,type:Sheet,side:number){
     for(const a of [.13,.36,.65,.79,.90])seam(c,0,h*a,w,h*a);
     if(top){
       c.save();c.translate(.655*w,.633*h);c.scale(side,1.85);
-      lettering(c,"B-3872",0,0,34,"#374350");c.restore();
+      lettering(c,"B-1348",0,0,34,"#374350");c.restore();
     }
   }
   return new T.MeshStandardMaterial({map:texture(c),roughness:.392,metalness:.184,side:T.DoubleSide});
@@ -244,6 +286,11 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       for(const f of [0,.15,.29,.71,.85,1])shade.addColorStop(f,palette[3]+(f>=.29&&f<=.71?"00":"ff"));
       c.fillStyle=shade;c.fillRect(0,0,w,h);
     }
+  }else if(id==="J-7G"){
+    c.fillStyle="#c7cdd0";c.fillRect(0,0,w,h);
+    const wash=c.createLinearGradient(0,0,0,h);
+    wash.addColorStop(0,"#8692983e");wash.addColorStop(.47,"#e1e4e442");wash.addColorStop(1,"#89969d30");
+    c.fillStyle=wash;c.fillRect(0,0,w,h);
   }else scheme(c,palette,r,type);
   // UV x points aft on the fuselage; transverse surfaces have span as U.
   const cols=main ? 27 : type==="shoulder"?21:fin ? 7 : 11, rows=main ? 14 : 9;
@@ -305,6 +352,16 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
         c.restore();
         continue;
       }
+      if(id==="J-7G"){
+        c.restore();
+        c.save();c.translate(x(.133),9);c.scale(.74,1.);
+        lettering(c,"50586",0,0,144,"#b0372a","#f4eeea");c.restore();
+        warning(c,x(.272),-57,.87);
+        for(const f of [.367,.407,.574,.73,.753])service(c,x(f),83,56,35);
+        c.strokeStyle="#4c5969aa";c.lineWidth=2.3;
+        c.strokeRect(x(.061)-12,-23,20,54);
+        c.restore();continue;
+      }
       if(id==="J-12"){
         lettering(c,"01",0,0,174,palette[4]);
         c.restore();starBar(c,x(.772),0,117);
@@ -314,7 +371,6 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       if(mig) mark(c,0,0,81,palette[5]);
       else if (shark) lettering(c,"F-20  Tigershark",0,0,47,"#f4f7f7","#3e4449");
       else if(id==="F-5A")lettering(c,"A  15",0,0,87,"#142632","#e7e8e6");
-      else if(id==="J-7G")lettering(c,"81034",0,0,82,"#b92b24","#e8ebee");
       else lettering(c,marks?.body??"05",0,0,marks?.size??129,"#192d40","#e8eee8");
       c.restore();
       warning(c,x(.273),-43,.96);
@@ -335,6 +391,11 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       c.save(); c.translate(w*.897,h*(s<0?.25:.75));c.scale(-s*1.04,s*1.185);
       lettering(c,"| 82-0062",0,0,31,palette[5]);c.restore();
     }
+  } else if(type==="fin"&&id==="J-7G"){
+    c.save();c.translate(.625*w,h*.5);c.rotate(-Math.PI*.5);c.scale(.575,-1.);
+    starBar(c,0,0,103);c.restore();
+    seam(c,.272*w,h*.49,.825*w,h*.30,true);
+    c.fillStyle="#54795d";c.fillRect(.966*w,0,.034*w,h);
   } else if(type==="fin"&&id==="J-12"){
     seam(c,0,h*.351,w*.79,h*.47,true);
     c.fillStyle="#595c61";c.fillRect(.974*w,0,.026*w,h);
@@ -363,14 +424,17 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
     const airliner=!!marks?.liner;
     c.save();c.translate(w*(airliner?.430:.469),h*(airliner?.284:.5));c.rotate(-Math.PI*.5);c.scale(airliner?.64:.82,-1);
     const ink=shark?"#e5eaea":palette[5];
-    lettering(c,mig?"217":shark?"F-20":id==="F-5A"?"015":id==="J-7G"?"7G":marks?.fin??"085",0,0,shark?139:88,ink);
-    const sub=id==="F-5A"?"F-5A":id==="J-7G"?"PLAAF":marks?.sub??"AC   /   07";
+    lettering(c,mig?"217":shark?"F-20":id==="F-5A"?"015":marks?.fin??"085",0,0,shark?139:88,ink);
+    const sub=id==="F-5A"?"F-5A":marks?.sub??"AC   /   07";
     if(!shark&&sub)lettering(c,sub,0,68,28,ink);c.restore();
     seam(c,0,h*.24,w*.7,h*.24,true);
   } else if(type==="wing" || type==="tail") {
     c.fillStyle=palette[0];c.fillRect(w*.966,0,w*.034,h);
     c.fillStyle=palette[5];c.fillRect(w*.957,0,.002*w,h);
-    if(type==="wing"&&id==="J-12"){
+    if(type==="wing"&&id==="J-7G"){
+      c.save();c.translate(w*.703,h*(.5+1.234/6));c.scale(side,.694);
+      starBar(c,0,0,73);c.restore();
+    }else if(type==="wing"&&id==="J-12"){
       c.save();c.translate(w*.743,h*(.5+1.48/5.2));c.scale(1.,3.596/5.2);
       starBar(c,0,0,82);c.restore();
     }else if(type==="wing"){
@@ -484,6 +548,6 @@ export class Paints<I extends ExteriorId=AircraftId> {
     this.belly=color(p[3]);
     this.covers=(id==="MiG-29A"||id==="J-7G"||id==="J-12"||id==="F-20"||id==="F-5A"||id==="F-15C"||id==="B737-800")?
       [true,false].map(nose=>gearCover(p[3],nose,id==="F-5A")):[this.belly,this.belly];
-    this.radome=color(mig ? "#5d5e64" : id==="F-20"?"#a1a6aa":id==="F-15C"?"#667888":"#30393f",.516,.24);
+    this.radome=color(mig ? "#5d5e64" : id==="F-20"?"#a1a6aa":id==="F-15C"?"#667888":id==="J-7G"?"#32623a":"#30393f",.516,.24);
   }
 }

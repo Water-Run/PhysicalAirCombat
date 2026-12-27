@@ -377,7 +377,11 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
             "x":RIG.vec(e.arcStart),"axis":RIG.vec(e.axis),"arc":e.arc,"reach":e.reach})
     match e.key:
         "proximity","direct","surface":
-            intensity=clampf(sqrt(maxf(0.,float(e.get("workJ",150000.)))/280000.),.16,1.16) if e.weapon!=1 else .12
+            # The flash follows the source. Only absorbed work appears in
+            # the damage report. A miss in open air must not ignite a tank.
+            var source:=float(e.get("sourceJ",0.))
+            intensity=clampf(pow(source/16000000.,1./3.),.16,2.45) if source>0. else clampf(sqrt(maxf(0.,float(e.get("workJ",150000.)))/280000.),.16,1.16)
+            if e.weapon==1:intensity=.12
             hot=.44 if e.weapon==1 else 1.02
         "structure","bridge":
             intensity=clampf(absf(e.value)*.019,.27,1.67)
@@ -410,6 +414,13 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
         _:return
     var rng:=RandomNumberGenerator.new()
     rng.seed=int(e.tick)*71+int(e.actor)+518
+    if e.get("sourceJ",0.)>0.:
+        var origin:=RIG.vec(e.get("axis",[0,0,0]))
+        for n in 5:
+            var drift:=Vector3(rng.randf_range(-1.,1.),rng.randf_range(-.5,1.),rng.randf_range(-1.,1.))
+            var count_before:=clouds.size()
+            _cloud(e.position,(origin*1.4+drift)*intensity*1.7,intensity*rng.randf_range(5.,7.5),.53+.071*n,1.52,rng.randf()*5.)
+            if clouds.size()>count_before:clouds.back().age=maxf(0.,clock-instant)
     for i in clampi(int(intensity*18.),3,37):
         var v:=Vector3(rng.randf_range(-1.,1.),rng.randf_range(-.18,1.),rng.randf_range(-1.,1.))
         var speed:=rng.randf_range(4.69,21.7)*intensity

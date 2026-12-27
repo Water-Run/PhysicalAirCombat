@@ -98,11 +98,12 @@ Mission parse_mission(const json& j) {
     m.seed=optional_index(j,"seed",20,10000000);
     m.aircraft=j.value("aircraft",m.aircraft);
     if(auto it=j.find("stations");it!=j.end()){
-        if(!it->is_array() || it->size()!=max_stations)
-            throw std::invalid_argument("Expected six stations");
+        const auto& spec=airframe(m.aircraft);
+        if(!it->is_array() || (it->size()!=standard_stations && int(it->size())!=spec.station_count()))
+            throw std::invalid_argument("Station count incompatible with airframe");
         auto& fit=m.fit.emplace();
-        auto& spec=airframe(m.aircraft);
-        for(int i=0;i<max_stations;++i){
+        fit.fill(Weapon::none);
+        for(int i=0;i<int(it->size());++i){
             const auto w=Weapon(integer(it->at(i),0,int(Weapon::count)-1));
             if(!Avionics::accepts(spec,i,w))
                 throw std::invalid_argument("Store incompatible with selected station");
@@ -124,7 +125,7 @@ Mission parse_mission(const json& j) {
     m.reliability=optional_index(j,"reliability",0,3);
     m.environment_rate=scalar(j.value("environmentRate",1.),0.,200.);
     m.pilot_tolerance=scalar(j.value("pilotTolerance",1.),0.,2.5);
-    m.physics_hz=std::clamp(j.contains("physicsHz")?integer(j.at("physicsHz"),min_physics_hz,max_physics_hz):max_physics_hz,min_physics_hz,max_physics_hz);
+    m.physics_hz=std::clamp(j.contains("physicsHz")?integer(j.at("physicsHz"),min_physics_hz,max_physics_hz):live_physics_hz,min_physics_hz,max_physics_hz);
     if(m.pilot_tolerance>0. && m.pilot_tolerance<.5)throw std::invalid_argument("Invalid pilot tolerance");
     if(j.contains("wind_north") && j.contains("wind_east")){
         m.measured=true;
@@ -207,7 +208,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     auto& flex=a.elastic.state();
     auto& v=a.avionics;
     json mounts=json::array(), damage=json::array(), engines=json::array();
-    for(int j=0;j<max_stations;++j){
+    for(int j=0;j<a.spec.station_count();++j){
         const auto& m=v.mounts[j];
         const auto& p=a.structure.part(Pylon0+j);
         mounts.push_back({int(m.store),int(m.state),rounded(m.phase),rounded(p.load_factor),
@@ -285,7 +286,10 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
                         rounded(wing.aileron.torque,10.),wing.aileron.jammed});
     }
     return {
+        {"cabinPa",rounded(a.cabin.pressure_pa,1.)},{"oxygenMasks",a.cabin.released},{"maskDrop",vector(a.cabin.drop)},
         {"qbar",rounded(f.qbar_pa,10.)},{"recoveryHeat",recovery_heat(f.static_air_c,f.tas_mps*f.tas_mps)},
+        {"finSupport",{rounded(a.structure.section_health(Tail)*a.structure.section_health(FinL)),
+                       a.spec.twin_fin?rounded(a.structure.section_health(Tail)*a.structure.section_health(FinR)):-1.}},
         {"slot",a.id},{"id",a.model()},{"escape",escape_results(a)},{"team",a.team},{"end",int(a.end)},
         {"crush",rounded(a.end==End::shattered?a.impact_kj_kg:a.crush_joules/std::max(1.,f.mass_kg)*.001)},
         {"water",a.water_contact},{"waterline",rounded(a.water.surface)},{"waterPeakPa",rounded(a.water.peak_pa)},
@@ -383,7 +387,7 @@ json instruments(const AircraftSlot& a) {
         {"beta",rounded(f.beta_deg)},{"climb",rounded(f.climb_mps)},{"nz",rounded(f.nz)},
         {"fuel",rounded(f.fuel_kg,100.)},{"fuelReleasedKg",rounded(a.fuel_released_kg,10000.)},{"mass",rounded(f.mass_kg,100.)},{"brake",rounded(s.controls.brake)},
         {"pedal",{rounded(s.controls.pedal[0]),rounded(s.controls.pedal[1])}},{"vent",c.ventilation},{"runup",c.runup},{"split",rounded(c.split)},{"parking",c.parking},{"wow",f.wow},{"throttle",rounded(c.stick.throttle)},
-        {"rollTrim",rounded(c.aileron_trim)},{"yawTrim",rounded(c.rudder_trim)},{"trim",rounded(s.trim)},{"stalls",s.stall},{"overload",s.over_g},{"lowFuel",s.low_fuel},
+        {"column",vector(s.column)},{"rollTrim",rounded(c.aileron_trim)},{"yawTrim",rounded(c.rudder_trim)},{"trim",rounded(s.trim)},{"stalls",s.stall},{"overload",s.over_g},{"lowFuel",s.low_fuel},
         {"mode",int(v.mode)},{"bearing",rounded(waypoint.bearing_deg())},{"range",rounded(waypoint.distance(),10.)},
         {"cursor",{rounded(v.cursor_x),rounded(v.cursor_y)}},{"radar",v.radar},{"irst",v.irst},{"cooling",rounded(v.sensor_cooling)},
         {"tanks",std::move(fuel_cells)},{"current",rounded(s.bus_current)},{"generated",s.generator_load},
@@ -418,7 +422,8 @@ json inspect_components(const AircraftSlot& a){
             {"cycles",rounded(a.structure.cycle_damage(i),1.e7)},{"volumetric",rounded(a.structure.max_strain(i),1.e6)},
             {"voids",a.structure.volume(i).lost},
             {"payload",rounded(p.payload)},{"peakG",rounded(a.peak_load[i])},{"water",rounded(a.water.fill[i])},
-            {"load",vector(p.applied_load)},{"center",vector(p.center)},{"half",vector(p.half)}};
+            {"load",vector(p.applied_load)},{"airForce",vector(p.air_force)},{"airMoment",vector(p.air_moment)},
+            {"airflow",vector(p.incident)},{"rootRatio",rounded(p.bending_ratio)},{"center",vector(p.center)},{"half",vector(p.half)}};
         auto& children=row["equipment"]=json::object();
         for(const auto& unit:a.structure.installed())if(unit.fit->carrier==i){
             children[unit.fit->key]={{"health",p.detached?0.:rounded(unit.health,10000.)},
@@ -432,6 +437,8 @@ json inspect_components(const AircraftSlot& a){
 json event_json(const FlightEvent& e,double dt){
     json result{{"tick",e.tick},{"seq",e.sequence},{"fraction",rounded(e.fraction,10000.)},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
+    if(e.source_energy>0.)result["sourceJ"]=rounded(e.source_energy,1.);
+    if(e.sound.joules>0.)result["vibration"]={rounded(e.sound.frequency),rounded(e.sound.joules,1.e6),rounded(e.sound.loss)};
     if(!e.received.empty()){
         auto& work=result["received"]=json::array();
         for(const auto& r:e.received)
@@ -744,7 +751,7 @@ struct Session {
             json options=json::array(),stations=json::array(),weights=json::array();
             for(int w=0;w<int(Weapon::count);++w)
                 weights.push_back(Avionics::weight_of(Weapon(w)));
-            for(int i=0;i<max_stations;++i){
+            for(int i=0;i<spec.station_count();++i){
                 stations.push_back(int(v.mounts[i].store));
                 json allowed=json::array();
                 for(int w=0;w<int(Weapon::count);++w)
@@ -759,7 +766,7 @@ struct Session {
             register_initial_aircraft(registry);
             for(const auto& entry:registry.all())
                 aircraft.push_back({{"id",entry.id},{"player",entry.seat==Seat::player},{"modes",entry.modes}});
-            return {{"ok",true},{"version",protocol},{"hz",max_physics_hz},{"aircraft",std::move(aircraft)}};
+            return {{"ok",true},{"version",protocol},{"hz",live_physics_hz},{"aircraft",std::move(aircraft)}};
         }
         if(op=="start"){
             auto m=parse_mission(request.at("config"));

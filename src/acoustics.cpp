@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/acoustics.hpp>
 #include <aircombat/dynamics.hpp>
+#include <aircombat/structure.hpp>
 #include <aircombat/instruments.hpp>
 #include <json.hpp>
 #include <array>
@@ -101,6 +102,7 @@ struct Clip {
 struct Stream {
     int key=-1,clip=-1;
     bool once=false;
+    float ring=1.f,decay=1.f;
     double phase=0,rate=1,next_rate=1;
     float l=0,r=0,tl=0,tr=0;
     float filter=1,tf=1,low=0;
@@ -124,11 +126,15 @@ struct Stream {
         const float smooth=once?.019f:.00146f;
         for(auto& f:output) {
             if(phase>=n){
-                if(once)return false;
+                if(once && decay>=1.f)return false;
                 phase-=n;
             }
             const auto i=static_cast<std::size_t>(phase);
-            const float raw=std::lerp(data[i],data[i+1],float(phase-double(i)));
+            const float raw=std::lerp(data[i],data[i+1],float(phase-double(i)))*ring;
+            if(decay<1.f){
+                ring*=decay;
+                if(ring<.0001f)return false;
+            }
             rate+=.00112*(next_rate-rate);
             phase+=rate;
             filter+=.0026f*(tf-filter);
@@ -171,7 +177,7 @@ struct Emitter {
 struct Event {
     int clip;
     Vec pos;
-    double at,gain,rate;
+    double at,gain,rate,loss=0.;
 };
 Geo geo(const Json& p){return {p.at(0),p.at(1),p.at(2)};}
 Vec vector(const Json& v){return {v.at(0),v.at(1),v.at(2)};}
@@ -223,7 +229,7 @@ struct Scene::Impl {
     // One producer (presentation) and one consumer (audio callback).
     // The audio thread never parses JSON, locks a mutex, or waits on a
     // render frame. A stall simply prolongs the current continuous source.
-    struct Command {int slot,clip;double gain,rate,pan,cutoff;};
+    struct Command {int slot,clip;double gain,rate,pan,cutoff,loss=0.;};
     struct Packet {
         std::array<Command,192> items{};
         unsigned size=0,epoch=0;
@@ -271,9 +277,9 @@ struct Scene::Impl {
         staging.size=0;
         generation.fetch_add(1,std::memory_order_release);
     }
-    void play(int clip,double gain,double rate=1.,double pan=0.,double cutoff=18000.) {
+    void play(int clip,double gain,double rate=1.,double pan=0.,double cutoff=18000.,double loss=0.) {
         if(gain>=.001 && staging.size<staging.items.size())
-            staging.items[staging.size++]={-1,clip,gain,rate,pan,cutoff};
+            staging.items[staging.size++]={-1,clip,gain,rate,pan,cutoff,loss};
     }
     void sustain(int slot,int clip,double gain,double rate,double pan,double cutoff){
         if(gain>=.00034 && staging.size<staging.items.size()-16)
@@ -290,10 +296,11 @@ struct Scene::Impl {
         std::copy_n(staging.items.begin(),entry.size,entry.items.begin());
         head.store(next,std::memory_order_release);
     }
-    void trigger_voice(int clip,double gain,double rate,double pan,double cutoff){
+    void trigger_voice(int clip,double gain,double rate,double pan,double cutoff,double loss){
         if(gain<.001 || streams.size()>=156)return;
         auto& s=streams.emplace_back();
         s.clip=clip;s.once=true;
+        if(loss>0.)s.decay=float(std::exp(-std::clamp(loss,4.,3500.)/sample_rate));
         s.set(gain,rate,pan,cutoff);
         s.rate=s.next_rate;s.filter=s.tf;
         s.position=s.pan;
@@ -607,6 +614,26 @@ struct Scene::Impl {
                 part>=0?(part%2?-.17:.17):0.,listener.inside?4150.:16600.);
             else pending.push_back({clip,pos,t,gain,rate*jitter});
         };
+        if((key=="mount_lost" || key=="separation") && e.contains("vibration")){
+            const auto& v=e.at("vibration");
+            if(v.is_array() && v.size()==3 && v[0].is_number() && v[1].is_number() && v[2].is_number()){
+                const double frequency=v.at(0),energy=v.at(1),loss=v.at(2);
+                // Damped elastic modes. Ratios approximate the bending
+                // modes of a cantilever. Modal radiation is a game fit.
+                const auto emit=[&](double ratio,double weight){
+                    const double f=frequency*ratio;
+                    if(!(f>8. && f<13000. && energy>0. && loss>0.))return;
+                    const double gain=weight*std::sqrt(energy/(energy+4.));
+                    const double damping=loss*std::sqrt(ratio);
+                    if(near && listener.inside){
+                        const double side=(pos-eye).dot(listener.right);
+                        play(Tone,gain,f,std::tanh(side*.31),4300.,damping);
+                    }else if(pending.size()<128)pending.push_back({Tone,pos,t,gain,f,damping});
+                };
+                emit(1.,1.47);emit(6.267,.93);emit(17.55,.62);emit(34.39,.38);
+                if(energy>0. && frequency>0.)return;
+            }
+        }
         if(key=="lightning"){
             // Stagger the pressure arrivals using the existing delayed
             // wavefront queue, including when the observer is moving.
@@ -629,7 +656,14 @@ struct Scene::Impl {
         } else if(key=="breakup" || key=="water_breakup") {
             effect(Crush,.87,.746);
             if(key=="breakup")effect(Blast,.84+.48*ease(1.,6.,val),.799);
-        } else if(key=="separation")effect(Metal,.526,.629+.17*(part%4));
+        } else if(key=="mount_lost"){
+            // The mount and its separation share a tick. One joint snap
+            // and a short bending tail, spatialised at the broken rack.
+            const double loaded=e.value("weapon",0)>0?1.:.48;
+            const double strain=ease(.4,2.6,val);
+            effect(Lock,.66*loaded,1.21);
+            effect(Metal,loaded*(.71+.3*strain),.72-.19*strain);
+        } else if(key=="separation" && (part<Pylon0 || part>=part_count))effect(Metal,.526,.629+.17*(part%4));
         else if(key=="part_impact")effect(Crush,.541,.997);
         else if(key=="spill")effect(Blast,.224+.26*ease(5.,475.,val),1.143);
         else if(key=="water" || key=="water_fragment")effect(Air,.314,1.37);
@@ -701,7 +735,7 @@ struct Scene::Impl {
         std::erase_if(flybys,[](const auto& track){return track.second.history.empty();});
     }
     void receive(const Json& j,const Observer& obs){
-        hz=std::clamp(j.value("hz",120.),30.,360.);
+        hz=std::clamp(j.value("hz",120.),double(min_physics_hz),double(max_physics_hz));
         const auto tick=j.at("tick").get<int>();
         const double time=tick/hz;
         const auto& pose=j.at("own");
@@ -775,7 +809,7 @@ struct Scene::Impl {
             if((now-e.at)*c<d)return false;
             const double factor=listener.inside?.49:1.;
             play(e.clip,e.gain*spread(d*.446)*factor,e.rate,
-                 listener.right.dot(rel.normalized())*.81,16900.*factor/(1.+d*.0021));
+                 listener.right.dot(rel.normalized())*.81,16900.*factor/(1.+d*.0021),e.loss);
             return true;
         });
     }
@@ -795,7 +829,7 @@ struct Scene::Impl {
             for(auto& s:streams)if(!s.once)s.tl=s.tr=0;
             for(unsigned i=0;i<p.size;++i){
                 const auto& cmd=p.items[i];
-                if(cmd.slot<0)trigger_voice(cmd.clip,cmd.gain,cmd.rate,cmd.pan,cmd.cutoff);
+                if(cmd.slot<0)trigger_voice(cmd.clip,cmd.gain,cmd.rate,cmd.pan,cmd.cutoff,cmd.loss);
                 else set_voice(cmd.slot,cmd.clip,cmd.gain,cmd.rate,cmd.pan,cmd.cutoff);
             }
         }

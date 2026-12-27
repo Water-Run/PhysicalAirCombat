@@ -73,7 +73,7 @@ function wheel(parent:Parent,p:Paints,r:number,t:number,x:number,mig:boolean) {
 export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
                             pos:V, height:number, skinY?:(wx:number,wz:number)=>number):Animate {
   const side=[0,-1,1][index], nose=index===0;
-  const f20=p.id==="F-20",eagle=p.id==="F-15C";
+  const f20=p.id==="F-20",eagle=p.id==="F-15C",freedom=p.id==="F-5A",compact=f20||freedom;
   const nan=p.id==="J-12";
   const link=(mig?fulcrumLegs:nan?nanLegs:eagle?eagleLegs:f20?sharkLegs:freedomLegs).legs[index];
   const r=link.wheel.radius,t=link.wheel.width;
@@ -83,7 +83,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const slider=group(main,"oleo",[cx,-l,cz]);
   slider.userData.extension=l;
   const discSet=group(slider,"wheel");
-  const fat=nan?(nose?.041:.052):nose?.056:.072;
+  const fat=nan?(nose?.041:.052):nose?.056:compact?.049:.072;
   rod(main,p.strut,[0,0,0],[cx*.86,-l*.53,cz],fat*1.19,fat,16);
   rod(main,p.strut,[cx*.86,-l*.53,cz],[cx,-l*.74,cz],fat,fat*1.05,16);
   rod(main,p.darkMetal,[cx,-l*.708,cz],[cx,-l*.774,cz],fat*1.15);
@@ -93,17 +93,17 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const transverse=mig?side*t*.64:0;
   main.position.x-=transverse;
   // Fold the drag link toward the inside of the forward-retracting nose bay.
-  const brace=(z:number)=>nose&&!mig?-z:z;
+  const brace=(z:number)=>nose&&!mig?-z:mig&&!nose?z*.69:z;
   panelMount();
   function panelMount(){
-    const aft=nose?-.22:.25;
+    const aft=nose?-.22:mig?.174:.25;
     const drop=.51*l;
     rod(main,p.strut,[cx*.74,-drop,cz],[cx*.28,.064,cz+aft],.036,.046,12);
     rod(main,p.darkMetal,[cx*.49,-drop*.49,cz+aft*.56],[cx*.469,-drop*.41,cz+aft*.63],.053);
     for(const j of [-1,1]){
-      const link=j*(nose?.04:.064);
+      const link=j*(nose?.04:compact||nan?.033:.064);
       rod(main,p.strut,[cx*.878+link,-l*.61,cz],[cx*.82+link,-l*.398,cz+brace(.187)],.018,.022,9);
-      rod(main,p.chrome,[cx*.82+link,-l*.398,cz+brace(.187)],[link,0,cz+brace(.36)],.012,.016,9);
+      rod(main,p.chrome,[cx*.82+link,-l*.398,cz+brace(.187)],[link,0,cz+brace(freedom?.31:.36)],.012,.016,9);
       rod(main,p.steel,[cx*.82+link-.027,-l*.398,cz+brace(.187)],[cx*.82+link+.027,-l*.398,cz+brace(.187)],.022);
     }
     rod(main,p.darkMetal,[cx*.874,-l*.51,cz],[cx*.88,-l*.585,cz],fat*1.17);
@@ -139,7 +139,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   rod(main,p.strut,[cx*.93,-l*.55,cz],[cx*.38,-l*.31,cz+brace(.28)],fat*.49);
   rod(main,p.steel,[cx*.38,-l*.31,cz+brace(.28)],[0,0,cz+brace(.255)],fat*.42);
   rod(main,p.strut,[0,0,cz+brace(.255)],[cx*.2,-l*.196,cz+brace(.226)],fat*.56);
-  const pin=nan?.051:mig||nose?.14:.074;
+  const pin=nan?.051:mig||nose?.14:compact?.042:.074;
   rod(main,p.darkMetal,[-pin,0,-.015],[pin,0,-.015],fat*.83);
   for (const f of [.18,.36,.54]) {
     const x=cx*1.62*f;
@@ -181,11 +181,15 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     // Wheel and folding link share the same door outline, but sit at
     // different depths. Follow the strut line into the outer bearing and
     // preserve the continuous rolled lip around the two moving leaves.
-    const middle=f20?.738:.669,tyreDepth=f20?-.436:-.413;
+    const middle=f20?.849:.669,tyreDepth=f20?-.535:-.464;
     const rim=Math.hypot((x-middle)/.554,z/.532);
-    const tyre=tyreDepth+.118*rim*rim;
+    const tyre=tyreDepth+(f20?.215:.222)*rim*rim;
     const along=clamp((x-middle)/(Math.abs(hx)-middle));
-    const brace=(f20?-.379:-.357)+.088*along+.54*(wz-hz-.076)**2;
+    // Roll the cover around the support at the trunnion. Its outer
+    // margin returns to the undisturbed contour at the door hinge.
+    const dz=wz-hz-.076;
+    const brace=f20?-.455+.097*along+1.32*dz*dz-.073*Math.exp(-((x-1.742)**2/.026+(dz-.247)**2/.015)):
+      -.417+.093*along+1.52*dz*dz-.085*Math.exp(-((x-1.58)**2/.025+(dz-.228)**2/.015));
     const crown=(a:number,b:number)=>.5*(a+b-Math.hypot(a-b,.039));
     const pocket=crown(tyre,brace);
     const outboard=smooth((Math.abs(hx)-x)/.177);

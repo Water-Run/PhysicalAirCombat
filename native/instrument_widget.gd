@@ -11,6 +11,11 @@ func read(hud:Control)->void:
     if s.is_empty():return
     var p:Dictionary=hud.p
     match kind:
+        "sim_rate":
+            var selected:float=hud.apps.requested_rate
+            var real:float=hud.apps.achieved_rate
+            rows=[["设定 "+("1/%d×"%roundi(1./selected) if selected<1. else "%d×"%int(selected)),
+                "联机同步" if hud.network else ("实测 %.3f×"%real if real>=0. else "采样中")]]
         "readings":
             rows=[["指示空速","%.0f km/h"%(s.cas*3.6)],["气压高度","%.0f m"%s.altitude],
                 ["垂直速度","%+.1f m/s"%s.climb],["马赫数","%.3f"%s.mach]]

@@ -9,14 +9,18 @@
 
 namespace aircombat {
 
+// Menu stand / legacy solver fixtures use the historical 120 Hz clock.
+// New interactive sessions use one fixed rate, old tapes retain their own.
 inline constexpr int default_physics_hz = 120;
+inline constexpr int live_physics_hz = 480;
 inline constexpr int min_physics_hz = 30;
 inline constexpr int max_physics_hz = 720;
 extern int physics_hz;
 extern double fixed_dt;
 void set_physics_hz(int hz);
 inline constexpr int max_engines = 10;
-inline constexpr int max_stations=6;
+inline constexpr int standard_stations=6;
+inline constexpr int max_stations=8;
 
 enum class PropulsionType { jet,piston,turboprop };
 enum class Role { fighter,attack,liner,transport,recon,bomber };
@@ -53,6 +57,8 @@ struct Planform {
 };
 
 struct Airframe {
+    constexpr int station_count() const {return id=="F-15C"?8:standard_stations;}
+    constexpr bool body_station(int slot) const {return id=="F-15C" && slot>=4;}
     std::string_view id;
     int engine_count;
     double length_m, span_m, area_m2, fuel_capacity_kg, gear_seconds;
@@ -154,6 +160,8 @@ struct FlightState {
     double cas_mps = 0, tas_mps = 0, mach = 0, qbar_pa = 0;
     double static_air_c=15.,static_pressure_pa=101325.,sound_mps=340.29;
     double alpha_deg = 0, beta_deg = 0, nz = 0;
+    Vec mass_center{}; // local offset of the remaining mass centre from the model origin
+    Vec aero_force{}; // total applied aircraft-axis aerodynamic force, right/up/aft [N]
     double aero_normal_n = 0, aero_roll_nm = 0, aero_pitch_nm = 0;
     double aero_drag_n = 0, aero_yaw_nm = 0;
     double fuel_kg = 0, mass_kg = 0;

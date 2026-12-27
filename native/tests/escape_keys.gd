@@ -28,7 +28,7 @@ func _run()->void:
     for plane in request({"op":"info"}).aircraft:
         if not ResourceLoader.exists("res://generated/"+plane.id+".pit.scn") or plane.id=="F-5E":continue
         for ctrl in [false,true]:
-            var initial:=request({"op":"start","config":{"aircraft":plane.id,"scenario":0,"physicsHz":720}})
+            var initial:=request({"op":"start","config":{"aircraft":plane.id,"scenario":0,"physicsHz":480}})
             check(initial.own.escape.available,"missing seat "+plane.id)
             input.start(initial.state)
             input.hotas.active=true
@@ -69,12 +69,12 @@ func _run()->void:
                     key.pressed=false
                     input.key_event(key)
                     input.advance_escape_hold(start+6000,true)
-            var seat:=request({"op":"frame","steps":214}).own.escape as Dictionary
+            var seat:=request({"op":"frame","steps":143}).own.escape as Dictionary
             check(seat.launched and float(seat.get("boost",0.))>0.,"seat launch/rocket")
-            var end:=request({"op":"frame","steps":1200}).own.escape as Dictionary
+            var end:=request({"op":"frame","steps":800}).own.escape as Dictionary
             check(end.released and end.boost==0.,"seat release")
             count+=1
     check(count>=8,"missing flyable aircraft")
-    print("Ejection controls ",count," verified at 720 Hz")
+    print("Ejection controls ",count," verified at 480 Hz")
     sim.close()
     quit(1 if failed else 0)

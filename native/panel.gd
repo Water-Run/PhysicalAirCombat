@@ -197,14 +197,15 @@ func pose(s:Dictionary,p:Dictionary) -> void:
             hand.angle=lerpf(hand.angle,angle,ratio)
         hand.node.rotation.z=hand.angle
     clock=s.time
+    var column:Array=s.get("column",s.axes)
     for part in moving:
         var base:Transform3D=part.base
         var node:Node3D=part.node
         match part.label:
-            "stick pivot": node.rotation=Vector3(s.axes[1]*.266,0.,-s.axes[0]*.284)
+            "stick pivot": node.rotation=Vector3(column[1]*.266,0.,-column[0]*.284)
             "throttle lever": node.rotation.x=.454-s.throttle*.93
             "rudder pedal":
-                node.position.z=base.origin.z-.037*s.axes[2]*signf(base.origin.x)
+                node.position.z=base.origin.z-.037*column[2]*signf(base.origin.x)
                 node.rotation.x=-.31*s.brake
             "undercarriage lever": node.rotation.x=(p.gear-1.)*1.06
             "canopy arch": node.rotation.x=.72*p.canopy

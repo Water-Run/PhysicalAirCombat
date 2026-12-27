@@ -32,10 +32,11 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
                  std::clamp(69.5/a.span_m,.81,10.4)),
       sweep_(std::clamp((a.plan.ribs[a.plan.count-1].leading-a.plan.ribs[0].leading)/
                (a.span_m*.5),.01,1.21)) {
+    wing_share_=wing_fraction(a);
     // Single-cell closed box. Integrate GJ (d mode/dx)^2 on the same
     // material stations as the lifting surface. Stock fraction, box
     // dimensions and Poisson ratio are estimates, not manufacturer data.
-    for(int j=0;j<max_stations;++j)arms_[j]=std::abs(a.stations[j].x);
+    for(int j=0;j<max_stations;++j)arms_[j]=a.body_station(j)?-1.:std::abs(a.stations[j].x);
     const auto alloy=section_material(a,RootL);
     const double shear=alloy.young/(2.*(1.+.33));
     const double inner=a.plan.ribs[0].span;
@@ -60,7 +61,7 @@ void ElasticAirframe::step(const FlightState& s,const Actuators& a,
                            std::array<double,2> integrity,double gust_shear_mps) {
     const double q=std::clamp(s.qbar_pa,0.,175000.);
     const double aeroLoad=std::clamp(s.aero_normal_n,-1.6e7,1.6e7);
-    const double common=aeroLoad*.427;
+    const double common=aeroLoad*.5*wing_share_;
     // A restoring rolling moment both unloads one wing and loads the other.
     // Positive body roll moment = a larger upward load on the left.
     const double differential=.5*s.aero_roll_nm/(.213*span_) +
@@ -70,21 +71,25 @@ void ElasticAirframe::step(const FlightState& s,const Actuators& a,
         auto& sample=state_.wing[i];
         const double sign=i==0?1.:-1.;
         const double intact=std::clamp(integrity[i],0.,1.);
-        const double suspended=i==0?a.left_store_kg:a.right_store_kg;
+        double suspended=i==0?a.left_store_kg:a.right_store_kg;
+        for(int j=i;j<max_stations;j+=2)if(arms_[j]<0.)suspended=std::max(0.,suspended-a.mounts_kg[j]);
         const double storeLoad=std::clamp(s.nz,-8.,20.)*g*suspended;
-        const double inertia=std::clamp(s.nz,-8.,20.)*g*wing_mass_;
+        const double fuel=std::max(0.,s.tanks_kg[i])*intact;
+        const double proper=std::clamp(s.nz,-8.,20.)*g;
+        const double inertia=proper*(wing_mass_*intact+fuel);
         const double lift=(common+sign*differential)*intact;
         // Different spanwise moment arms for lift, distributed structure and
         // removable stores. On the ground lift disappears and the wing sags.
         double carried=0.,first=0.;
         for(int j=i;j<max_stations;j+=2){
+            if(arms_[j]<0.)continue;
             carried+=a.mounts_kg[j];first+=a.mounts_kg[j]*arms_[j];
         }
         const double store_arm=carried>0.?first/carried:.3305*span_;
-        const double moment=.5*span_*(.424*lift-.344*inertia)-store_arm*storeLoad;
+        const double moment=.5*span_*(.424*lift-.344*inertia+.107*proper*fuel)-store_arm*storeLoad;
         const double stiffness=std::max(.165,intact*intact);
         const double target=std::clamp(moment/(.212*span_*bending_*stiffness),-.054*span_,.079*span_);
-        const double mass_factor=std::sqrt(wing_mass_/(wing_mass_+suspended*.84));
+        const double mass_factor=std::sqrt(wing_mass_/(wing_mass_+suspended*.84+fuel*.54));
         const double hz=frequency_*mass_factor*std::sqrt(stiffness);
         const double damping=.073+.116*std::min(1.,q/32000.);
         const double second=(.08*lift-.153*storeLoad)*.39/(bending_*stiffness);
@@ -94,6 +99,7 @@ void ElasticAirframe::step(const FlightState& s,const Actuators& a,
         sample.bend_m=spar.primary.advance(target,hz,damping);
         sample.second_m=spar.secondary.advance(std::clamp(second,-.003*span_,.003*span_),hz*3.34,.106);
         sample.twist_rad=spar.torsion.advance(std::clamp(torque,-.057,.057),hz*2.41,.137);
+        sample.air_normal_n=lift;
         sample.load_n=lift-inertia-storeLoad;
         sample.root_moment_nm=moment;
         sample.torsion_nm=a.aero.twist_torque_nm[i];

@@ -95,7 +95,7 @@ int exercise_fault(const Mission& m,int serial,Weapon type,double condition){
     return 1+int(3.*draw());
 }
 bool Avionics::accepts(const Airframe& a,int k,Weapon w){
-    if(k<0 || k>=max_stations)return false;
+    if(k<0 || k>=a.station_count())return false;
     if(w==Weapon::none)return true;
     // Only game components with a matching rail are offered. Index order
     // remains compatible with old four-station scenarios and telemetry.
@@ -136,12 +136,15 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
                 else if(m.loadout==1)w=k<4?Weapon::pl5e:Weapon::none;
                 else w=k<2?Weapon::pl8:k<4?Weapon::pl5e:Weapon::none;
             }
+            else if(a.id=="F-15C"){
+                if(k<4)w=m.loadout==1?Weapon::aim9l:Weapon::aim9m;
+                else if(m.loadout==0)w=Weapon::aim7;
+            }
             else if(k<2){
                 if(preset_ground)w=k==0?Weapon::practice:Weapon::pod;
                 else if(m.loadout==1 || a.id=="F-5E")w=mig?Weapon::r60:Weapon::aim9l;
                 else w=mig?Weapon::r27:Weapon::aim7;
             }else if(k<4 || (mig&&!preset_ground))w=mig?Weapon::r73:Weapon::aim9m;
-            else if(a.id=="F-15C"&&m.loadout==0)w=Weapon::aim7;
         }
         if(w==Weapon::none || !accepts(a,k,w))continue;
         slot.store=w;
@@ -429,7 +432,9 @@ void World::update_objects(){
             bool proximity=false;
             if(armed<=1. && !(shot.test_body && mission.test.contact_only)){
                 const double begin=std::max(0.,armed);
-                const double reach=radio(shot.type)?3.6:2.3;
+                // The swept body is referenced at its centre. Trigger the
+                // game proximity effect just clear of the displayed nose.
+                const double reach=nose+.32;
                 auto field=sweep_skin(skin,old+(now-old)*begin,now,reach);
                 if(field.part>=0){
                     field.fraction=begin+(1.-begin)*field.fraction;
@@ -464,7 +469,12 @@ void World::update_objects(){
             const double initial_sheet=material.opened_m2;
             if(work>0.){
                 target->structure.crush(part,point,impulse,patch,work,first.interval,first.panel);
-                target->dynamics.impulse(point,impulse);
+                if(target->alive())target->dynamics.impulse(point,impulse);
+                auto rigid=Motion::flight(target->flight);
+                rigid.apply(point,frame.world(impulse));
+                auto& f=target->flight;
+                f.east_mps=rigid.velocity.x;f.climb_mps=rigid.velocity.y;f.north_mps=-rigid.velocity.z;
+                f.p_rad_s=-rigid.omega.z;f.q_rad_s=rigid.omega.x;f.r_rad_s=-rigid.omega.y;
                 target->absorb(part,point,impulse,work);
             }
             const double initial_opening=std::max(0.,material.opened_m2-initial_sheet);
@@ -498,26 +508,35 @@ void World::update_objects(){
                 event.account(part,work,initial_opening);
             }else{
                 BurstWork blast;
-                double reach=0.;
+                double reach=0.,source_energy=0.;
                 if(seek){
                     // Entertainment-scale effect budgets. Ring and pressure
                     // share a single budget. Neither assigns a breakup state.
-                    reach=radio(shot.type)?4.4:2.9;
-                    const double energy=radio(shot.type)?3.4e6:shot.type==Weapon::r60?1.35e6:2.2e6;
+                    // The old values were local damage budgets but were
+                    // divided across the entire sphere as source energy.
+                    // These are game effect tiers, not ordnance data.
+                    const double scale=radio(shot.type)?1.:shot.type==Weapon::r60?.21:.38;
+                    source_energy=1.76e8*scale;
+                    reach=10.*std::cbrt(scale);
                     const auto origin=nearby?first.local:point-direction*.01;
                     const double ring=radio(shot.type)||shot.type==Weapon::r27t?.58:0.;
-                    blast=target->structure.burst(origin,direction,reach,energy,ring,point-origin);
+                    blast=target->structure.burst(origin,direction,reach,source_energy,ring,point-origin);
                     // The nearest surface triggers the event. Each intersected
                     // patch contributes its own moment and transmitted work.
+                    auto motion=Motion::flight(target->flight);
                     for(const auto& hit:blast.samples){
-                        target->dynamics.impulse(hit.point,hit.impulse);
+                        if(target->alive())target->dynamics.impulse(hit.point,hit.impulse);
+                        motion.apply(hit.point,frame.world(hit.impulse));
                         target->absorb(hit.part,hit.point,hit.impulse,hit.work);
                     }
+                    auto& f=target->flight;
+                    f.east_mps=motion.velocity.x;f.climb_mps=motion.velocity.y;f.north_mps=-motion.velocity.z;
+                    f.p_rad_s=-motion.omega.z;f.q_rad_s=motion.omega.x;f.r_rad_s=-motion.omega.y;
                 }
                 if(!shot.test_body && work+blast.work>0.){++source.task.hits;source.task.score+=nearby?35:65;}
                 record(nearby?"proximity":"direct",source,target->id,part,age,shot.type,event_pos,fraction);
                 auto& event=history.back();
-                event.effect_axis=axis;event.reach=reach;event.sectors=blast.contacts;
+                event.effect_axis=axis;event.reach=reach;event.sectors=blast.contacts;event.source_energy=source_energy;
                 event.account(part,work,initial_opening);
                 for(const auto& hit:blast.samples)event.account(hit.part,hit.work,hit.opening);
                 event.first_axis=frame.world(blast.first_axis);event.arc=blast.arc;

@@ -12,6 +12,9 @@ struct Motion {
     Frame basis{0,0,0};
     Vec velocity{}, omega{}, inertia{1,1,1};
     double mass=1;
+    Vec mass_center{}; // pos is the model origin, velocity is at the CG
+    void remove_mass(double kg,Vec local,Vec half);
+    void write_mass(FlightState&)const;
     Vec point_velocity(Vec local) const;
     double kinetic_energy() const;
     double inverse_mass(Vec local,Vec world_axis) const;

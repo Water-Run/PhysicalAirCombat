@@ -259,6 +259,146 @@ void receipts(Terrain& atlas){
     check((local.impulse-impulse).length()<1.e-8 && (local.moment-moment).length()<1.e-8,"incomplete contact moment");
 }
 
+void partition(Terrain&){
+    // Spinning beam, free end removed without an additional impulse.
+    Motion body{{26.,119.,4000.},Frame(47.,12.,7.),{131.,8.,23.},{0.,1.7,0.},
+                {18000.,24000.,6100.},4600.};
+    const auto initial=body;
+    const Vec r{0,0,-5.},h{.6,.6,1.2};
+    const double kg=420.;
+    Motion nose{body.pos,body.basis,body.point_velocity(r),body.omega,Motion::box_tensor(kg,h),kg};
+    body.remove_mass(kg,r,h);
+    check((body.velocity*body.mass+nose.velocity*kg-initial.velocity*initial.mass).length()<1.e-7,"CG split momentum");
+    check((body.mass_center*body.mass+r*kg).length()<1.e-9,"first mass moment");
+    check(std::abs(body.kinetic_energy()+nose.kinetic_energy()-initial.kinetic_energy())<1.e-6,"spin split energy");
+    check((body.point_velocity(r)-nose.velocity).length()<1.e-9,"artificial kick at separation");
+    check(body.inertia.x<initial.inertia.x && body.inertia.y<initial.inertia.y,"inertia retained after split");
+}
+
+void local_response(Terrain& atlas){
+    for(const auto* name:{"F-20","F-15C"})for(int shot=0;shot<4;++shot){
+        Mission m;m.aircraft=name;m.assist=false;m.assist_level=0;m.loadout=3;
+        m.weather=Weather::clear;m.physics_hz=live_physics_hz;
+        auto& t=m.test;
+        t={TestConditions::Kind::ring,1250.,179.,0.,0.,1.,.2,.45,245.,2};
+        t.distance=78.;
+        if(shot){
+            t.distance=117.;t.azimuth=-38.;t.elevation=14.;t.offset=1.6;t.vertical=.85;
+            if(shot==2)t.contact_only=true;
+            if(shot==3)t.offset=26.;
+        }
+        World w("data/fdm",atlas,m);
+        auto& a=w.at(0);
+        const double initial=a.flight.mass_kg;
+        w.advance(w.hz);
+        double work=0.,area=0.,heat=0.;
+        for(const auto& e:w.history)if(e.name=="direct" || e.name=="proximity"){
+            work+=e.deposited;
+            for(const auto& r:e.received)area+=r.opening;
+        }
+        for(const auto& p:a.structure.parts())heat=std::max(heat,p.fire);
+        if(shot==3)check(work==0. && area==0. && a.structure.integrity()>.999,"clear pass damaged aircraft");
+        else check(work>0. && area>0. && a.structure.broken_links()>0,"blast left skin and lattice intact");
+        if(shot==1)check(initial-a.flight.mass_kg>50. && a.structure.broken_links()>20,"oblique blast was only cosmetic");
+        if(shot==2)check(heat>.005 && a.structure.integrity()<.83,"severe contact had no system response");
+        std::cout<<"blast "<<name<<" "<<shot<<" received "<<work<<" m2 "<<area<<" health "
+                 <<a.structure.integrity()<<" kg "<<initial-a.flight.mass_kg<<" breaks "<<a.structure.broken_links()
+                 <<" fire "<<heat<<" end "<<int(a.end)<<std::endl;
+    }
+    for(int scenario=0;scenario<3;++scenario){
+        Mission m;m.aircraft="F-20";m.loadout=3;m.assist=false;m.assist_level=0;m.physics_hz=live_physics_hz;
+        m.test={TestConditions::Kind::flight,4.,91.,2.,18.,3.};
+        m.test.sea=true;m.weather=Weather::clear;
+        if(scenario==1){m.test.speed=155.;m.test.bank=56.;}
+        if(scenario==2){m.test.speed=66.;m.test.bank=0.;m.test.sink=.7;m.test.pitch=5.;}
+        World w("data/fdm",atlas,m);
+        auto& a=w.at(0);
+        w.advance(2*w.hz);
+        check(a.water.wet_time>0. && a.water.crush_work>0.,"water entry missing");
+        if(scenario==1)check(a.structure.broken_links()>20,"high-speed wing immersion did no work");
+        if(scenario==2)check(a.structure.integrity()>.95,"gentle ditching lost");
+        std::cout<<"water entry "<<scenario<<" pressure "<<a.water.peak_pa<<" J "<<a.water.crush_work
+                 <<" integrity "<<a.structure.integrity()<<" breaks "<<a.structure.broken_links()
+                 <<" end "<<int(a.end)<<std::endl;
+    }
+}
+void liner_trial(Terrain& atlas){
+    for(int profile:{0,1,2,3,4}){
+        Mission m;m.aircraft="B737-800";m.loadout=3;m.weather=Weather::clear;m.physics_hz=live_physics_hz;
+        m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;
+        auto& t=m.test;
+        t.kind=TestConditions::Kind::flight;t.speed=130.;t.height=70.;t.sink=0.;t.pitch=1.;t.offset=-5.;
+        t.crossing=profile<3;
+        if(profile==0)t.peer=TestConditions::Peer{"F-15C",400.,0.,90.,0.,1.,.4};
+        if(profile==1){t.peer=TestConditions::Peer{"B737-800",176.,0.,90.,0.,1.,1.5};t.height=150.;}
+        if(profile==2){t.peer=TestConditions::Peer{"F-20",176.,0.,90.,0.,1.,.45};t.height=1250.;}
+        if(profile==3){t.height=26.;t.bank=46.;t.pitch=-13.;t.speed=142.;t.sink=6.;}
+        if(profile==4){t.height=62.;t.bank=70.;t.pitch=-22.;t.speed=385.;t.sink=136.;}
+        World w("data/fdm",atlas,m);
+        auto& a=w.at(0);
+        double peak=0.,spin=0.,initial=a.flight.mass_kg;
+        for(int i=0;i<3*w.hz && a.end!=End::shattered;++i){
+            w.step();
+            if(a.end==End::wreck && !t.crossing)peak=std::max(peak,a.flight.climb_mps);
+            spin=std::max(spin,Motion::flight(a.flight).omega.length());
+        }
+        check(a.flight.mass_kg>=0. && spin<36.,"airliner mass or angular instability");
+        if(profile<3)check(a.last_collision>=0 && a.structure.integrity()<1.,"liner crossing missed");
+        if(profile==3)check(peak<4. && a.flight.mass_kg<.8*initial,"liner recoiled as rigid hull");
+        if(profile==4)check(a.end==End::shattered,"high-energy impact preserved the parent");
+        for(int k=0;k<a.spec.engine_count;++k){
+            auto& pod=a.structure.part(engine_part(k));
+            check(pod.detached || !a.structure.part(pod.parent).detached,"engine on missing wing");
+        }
+        std::cout<<"liner "<<profile<<" end "<<int(a.end)<<" rebound "<<peak<<" spin "<<spin
+                 <<" remaining "<<a.flight.mass_kg/initial<<" breaks ";
+        for(int j:{0,1,2,3,4,7,8,11,14,15}){
+            auto& p=a.structure.part(j);
+            if(p.detached)std::cout<<j<<"x ";
+            else if(p.integrity()<.99||a.structure.missing(j)>.01)
+                std::cout<<j<<":"<<int(a.structure.missing(j)*100)<<"/"<<int(p.mount*100)<<" ";
+        }
+        std::cout<<std::endl;
+    }
+}
+void transverse_pass(Terrain& atlas){
+    for(int rate:{live_physics_hz,720})for(const char* opponent:{"J-12","F-5A","B737-800"}){
+        Mission m;
+        m.aircraft="F-15C"; m.loadout=3; m.weather=Weather::clear;
+        m.physics_hz=rate; m.assist=false; m.assist_level=0; m.pilot_tolerance=0.;
+        auto& t=m.test;
+        t.kind=TestConditions::Kind::flight; t.crossing=true;
+        t.height=1250.; t.speed=230.; t.sink=0.; t.pitch=1.; t.offset=7.;
+        t.peer=TestConditions::Peer{opponent,276.,0.,90.,0.,1.,1.};
+        World w("data/fdm",atlas,m);
+        auto& a=w.at(0);
+        double spin=0.,forward=1.,gap=0.,loss=0.,n=0.;
+        Vec path{};
+        bool initial=true;
+        for(int i=0;i<w.hz*3/2;++i){
+            const Motion before=Motion::flight(a.flight);
+            w.step();
+            if(a.last_collision<0)continue;
+            if(initial){path=before.velocity;initial=false;}
+            const Motion after=Motion::flight(a.flight);
+            spin=std::max(spin,after.omega.length());
+            forward=std::min(forward,after.velocity.dot(path)/path.squared());
+            loss=std::max(loss,a.structure.missing(Nose));
+            for(const auto& d:w.debris)if(d.owner==0 && d.part==Nose && d.mass>n){
+                n=d.mass;
+                gap=(d.vel-before.point_velocity(d.source_center)).length();
+            }
+        }
+        std::cout<<"oblique pass "<<opponent<<" spin "<<spin<<" retained "<<forward
+                 <<" nose "<<loss<<" section "<<n<<" dv "<<gap<<" end "<<int(a.end)
+                 <<" fins "<<a.structure.section_health(FinL)<<"/"<<a.structure.section_health(FinR)<<'\n';
+        check(!initial && spin<35. && forward>.52,"transverse contact lost inertia");
+        if(std::string_view(opponent)!="B737-800")
+            check(spin<5. && forward>.86 && gap<6.,"light crossing spun whole aircraft");
+        if(rate==live_physics_hz && std::string_view(opponent)=="J-12")
+            check(loss>.5 && n>20.,"no forward section released");
+    }
+}
 void midair(Terrain& atlas){
     auto pass=pair(atlas,9.8,0.,23.,178.);
     pass.advance(24);
@@ -318,7 +458,12 @@ void midair(Terrain& atlas){
         const auto& p=lethal.at(i);
         std::cout<<"direct "<<i<<" end "<<int(p.end)<<" part "<<p.impact_part<<" fragments "<<sum_masses(lethal,i)
                  <<" vented "<<p.fuel_released_kg<<" J/kg "<<p.crush_joules/mass<<'\n';
-        check(p.end==End::shattered && p.impact_part==Nose,"high-energy head-on impact");
+        const auto first=std::find_if(lethal.history.begin(),lethal.history.end(),[&](const auto& event){
+            return event.name=="collision" && event.actor==i;
+        });
+        // The peak pulse may follow the first cut as the two bulkheads meet.
+        check(first!=lethal.history.end() && first->part==Nose && p.end==End::shattered,
+              "high-energy head-on impact");
         check(p.fuel_released_kg>=0. && p.fuel_released_kg<=p.spec.fuel_capacity_kg,
               "invalid liquid inventory");
         check(std::abs(sum_masses(lethal,i)+p.fuel_released_kg-mass)<.5,"missing mass after head-on");
@@ -349,7 +494,7 @@ void midair(Terrain& atlas){
 void water(Terrain& atlas){
     // Same F-15C, sea and mass. Change entry vector, with the sustained
     // G effect off. Check work, crew and submerged contact independently.
-    for(const int rate:{120,360,720})for(const bool steep:{false,true}){
+    for(const int rate:{120,360,480,720})for(const bool steep:{false,true}){
         Mission m;m.aircraft="F-15C";m.loadout=3;m.weather=Weather::clear;
         m.physics_hz=rate;m.pilot_tolerance=0.;m.test.kind=TestConditions::Kind::flight;
         m.test.sea=true;m.test.height=steep?11.46:4.;m.test.speed=steep?115.7:67.;
@@ -596,6 +741,11 @@ int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int fail=0;
+    if(argc>2 && std::string_view(argv[2])=="encounters"){
+        for(auto fun:{partition,local_response,liner_trial,transverse_pass})try{fun(t);}
+            catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
+        return fail;
+    }
     for(auto fun:{erosion,connected_pieces,fracture,railway,airliner_skin,fragment_view,receipts,midair,rack_ground,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;

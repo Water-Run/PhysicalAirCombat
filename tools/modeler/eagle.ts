@@ -2,12 +2,12 @@
 // Original single-seat Eagle exterior. Stations in metres, right/up/aft.
 // Station choices and registration to the simulation are in docs/geometry.md.
 import * as T from "three";
-import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,
-        sectionPoint,station,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
+import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
+        sectionPoint,station,surface,tau,verticalHinge,type V,type Rib,type Station} from "./geometry";
 import {openWell,handed,noseWell,stationBottomY} from "./bays";
 import {eagleBrake} from "./eagle_brake";
 import {smoothLoft} from "./sections";
-import {ejectionSeat,jetPipe,landingGear,stores,type Animate,type JetPose} from "./mechanics";
+import {ejectionSeat,jetPipe,landingGear,type Animate,type JetPose} from "./mechanics";
 import {equipment} from "./aircraft";
 import {Paints} from "./livery";
 import fleet from "../../data/fleet.json";
@@ -125,30 +125,59 @@ export class Eagle {
       const glass=p.glass.clone();
       glass.opacity=.282;glass.color.set("#607986");glass.roughness=.094;
       loft(parent,glass,smoothLoft(section,5),56,arc,center);
+      // The fixed windscreen ends in a single bow. The moving
+      // hood closes onto a separate seal immediately aft of the bow.
       for(const edge of [section[0],section.at(-1)!]){
         const path:V[]=[];
         for(let i=0;i<=48;i++){
           const q=sectionPoint(edge,arc[0]+Math.PI*i/48);
           path.push([q[0],q[1]-center[1],q[2]-center[2]]);
         }
-        line(parent,p.black,path,.028,10,1);
-        line(parent,p.plain,path.map(([x,y,z])=>[x*1.015,y+.012,z] as V),.023,10,1);
+        const shift=moving && edge===section[0]?.032:0.;
+        line(parent,p.black,path.map(([x,y,z])=>[x,y,z+shift] as V),.019,12,1);
+        line(parent,p.plain,path.map(([x,y,z])=>[x*1.009,y+.01,z+shift] as V),.016,12,1);
       }
       for(const side of [-1,1]){
-        const foot=section.map(([z,w,y,t])=>[side*w,(y+t)*.5-center[1],z-center[2]] as V);
-        line(parent,p.frame,foot,.034,9,3);
-        line(parent,p.plain,foot.map(([x,y,z])=>[x,y-.026,z] as V),.041,10,4);
+        const foot=smoothLoft(section,6).map(([z,w,y,t])=>[side*w,(y+t)*.5-center[1],z-center[2]] as V);
+        line(parent,p.frame,foot,.021,10,1);
+        line(parent,p.plain,foot.map(([x,y,z])=>[x,y-.022,z] as V),.027,12,1);
       }
     }
     // The tub walls meet the sill. The canopy, seat and occupant have
     // independent actuators in the native rig.
     for(const side of [-1,1]){
-      for(let i=1;i<lip.length;i++){
-        const point=(j:number,k:number):V=>{
-          const [z,w,y]=lip[j];return [side*(w+.032*k),y-k*.239,z];
-        };
-        quad(body,p.plain,[point(i-1,0),point(i,0),point(i,1),point(i-1,1)]);
+      const pos:number[]=[],uv:number[]=[],faces:number[]=[];
+      const frame=smoothLoft(arcs,6);
+      for(const [j,r] of frame.entries()){
+        const [x,y,z]=sectionPoint(r,side*Math.PI*.5);
+        const hull=station(rows,z);
+        const shoulder=sectionPoint(hull,side*Math.asin(clamp(Math.abs(x)/hull[1])));
+        const end=sectionPoint(hull,side*1.238);
+        const fillet:V[]=[
+          [x*.95,y-.026,z],[x+side*.025,y-.036,z],[x+side*.038,y-.081,z],
+          [lerp(x,end[0],.52),lerp(y,shoulder[1],.79)-.035,z],
+          [end[0]-side*.021,end[1]-.022,z]
+        ];
+        for(const [k,v] of fillet.entries()){
+          pos.push(...v);
+          uv.push((z-bodyRange[0])/(bodyRange[1]-bodyRange[0]),.5-side*(.109+k*.022));
+          const n=j*5+k;
+          if(j&&k)faces.push(n-6,n-5,n,n-6,n,n-1);
+        }
+        if(j%3===1 && j>4 && j<frame.length-3)
+          bulb(body,p.steel,[x+side*.038,y-.072,z],[.006,.009,.009],8);
       }
+      if(side<0)faces.reverse();
+      mesh(body,surface(pos,uv,faces),p.body);
+      const channel=frame.map(r=>sectionPoint(r,side*Math.PI*.5));
+      line(body,p.black,channel.map(([x,y,z])=>[x*.965,y-.038,z] as V),.013,8);
+      line(body,p.steel,channel.map(([x,y,z])=>[x*.935,y-.056,z] as V),.009,8);
+      for(const z of [-6.714,-6.215,-5.446,-4.936]){
+        const arm=sectionPoint(station(frame,z),side*Math.PI*.5);
+        box(body,p.frame,[arm[0]*.951,arm[1]-.036,z],[.042,.052,.083],.009);
+      }
+      rod(body,p.steel,[side*.084,1.185,-4.23],[side*.225,1.189,-4.236],.022,.022);
+      box(body,p.frame,[side*.198,1.168,-4.268],[.043,.073,.181],.014);
       box(body,p.darkMetal,[side*.357,.589,-6.39],[.058,.622,1.744],.022);
       rod(body,p.frame,[side*.27,1.029,-5.229],[side*.285,1.186,-5.106],.024);
       box(body,p.black,[side*.15,1.125,-5.076],[.243,.093,.497],.026);
@@ -304,10 +333,39 @@ export class Eagle {
     bulb(tip,p.plain,[0,0,0],[.019,.036,.762],20);
     const l=group(tip,"lamp",[s*.013,.016,-.568]);
     bulb(l,i?p.starboard:p.port,[0,0,0],[.024,.019,.081],12);
-    for(let j=0;j<3;j++){
-      const at=spec.stations[2*j+i] as V;
-      const owner=Math.abs(at[0])<wing[split][0]?inner:outer;
-      this.animate.push(stores(owner,p,s,j,at,false,j===2?.578:j===1?.684:.886));
+    // A common wing pylon carries two outboard launch rails. The
+    // fuselage launchers use their own body axes and never flex with a wing.
+    for(let j=0;j<spec.stations.length/2;j++){
+      const index=2*j+i,at=spec.stations[index] as V;
+      const owner=j>=2?this.parts[0]:inner;
+      const rack=group(owner,"station",at);
+      rack.userData.pylon=index;
+      rack.userData.followsWing=j<2;
+      const store=group(rack,"store");
+      store.userData.slot=index;
+      if(j<2){
+        const toward=s*(j?-.333:.333);
+        // Each half shares the centre shear web without duplicating the
+        // moving store or letting the outer rail hang from an empty slot.
+        const x=toward*.792;
+        const half=loft(rack,p.plain,[[-.988,.008,.084,.26,x],[-.625,.052,.063,.507,x],
+          [-.26,.064,.066,.587,x],[.54,.064,.086,.649,x],[1.075,.023,.329,.66,x]],16);
+        half.name="pylon cheek";
+        box(rack,p.steel,[toward*.415,.109,0],[.29,.091,1.162],.017);
+        for(const dz of [-.478,.383]){
+          rod(rack,p.darkMetal,[0,.097,dz],[x,.321,dz+.03],.032,.025,10);
+          box(rack,p.frame,[0,.079,dz],[.106,.044,.144],.008);
+        }
+        box(rack,p.strut,[0,.104,.005],[.094,.058,1.795],.009);
+      }else{
+        const inward=-s*.104;
+        box(rack,p.steel,[inward,.074,.073],[.102,.077,1.634],.014);
+        for(const z of [-.523,.56]){
+          box(rack,p.frame,[inward,.103,z],[.16,.183,.213],.019);
+          rod(rack,p.strut,[0,.043,z],[inward*2.52,.222,z],.031,.036);
+        }
+      }
+      this.animate.push(state=>{store.visible=!!(state.stores[i]&(1<<j));});
     }
   }
 

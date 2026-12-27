@@ -231,7 +231,7 @@ struct Dynamics::Impl {
         }
         if(stores==weights)return;
         double total=0;
-        for(int i=0;i<max_stations;++i){
+        for(int i=0;i<type->station_count();++i){
             stores[i]=weights[i];
             exec.SetPropertyValue("inertia/pointmass-weight-lbs["+std::to_string(i)+"]",weights[i]/pound);
             total+=weights[i];
@@ -277,7 +277,9 @@ struct Dynamics::Impl {
         }
         exec.SetPropertyValue("ac/lift-scale", a.aero.lift);
         exec.SetPropertyValue("ac/tail-eff", a.aero.tail);
-        exec.SetPropertyValue("ac/fin-eff", a.aero.fin);
+        // A sectional pass has already removed the missing fin's load
+        // and servo contribution, while retaining the fuselage response.
+        exec.SetPropertyValue("ac/fin-eff", a.aero.sectional ? 1. : a.aero.fin);
         exec.SetPropertyValue("ac/roll-eff", a.aero.sectional ? 0. : a.aero.roll);
         exec.SetPropertyValue("ac/damage-drag", a.aero.drag);
         exec.SetPropertyValue("ac/roll-bias", a.aero.roll_bias);
@@ -310,6 +312,7 @@ struct Dynamics::Impl {
         s.roll_deg = p->GetEulerDeg(1);
         s.pitch_deg = p->GetEulerDeg(2);
         s.heading_deg = p->GetEulerDeg(3);
+        s.mass_center=cg+gear_shift;
         s.p_rad_s = p->GetPQR(1);
         s.q_rad_s = p->GetPQR(2);
         s.r_rad_s = p->GetPQR(3);
@@ -327,7 +330,9 @@ struct Dynamics::Impl {
         auto* accel=exec.GetAccelerations();
         s.acceleration={accel->GetBodyAccel(2)*foot,-accel->GetBodyAccel(3)*foot,-accel->GetBodyAccel(1)*foot};
         s.angular_accel={accel->GetPQRdot(2),-accel->GetPQRdot(3),-accel->GetPQRdot(1)};
-        s.aero_normal_n = -exec.GetAerodynamics()->GetForces(3)*force;
+        const auto& aero=exec.GetAerodynamics()->GetForces();
+        s.aero_force={aero(2)*force,-aero(3)*force,-aero(1)*force};
+        s.aero_normal_n=s.aero_force.y;
         s.aero_roll_nm = exec.GetAerodynamics()->GetMoments(1)*force*foot;
         s.aero_pitch_nm = exec.GetAerodynamics()->GetMoments(2)*force*foot;
         s.aero_yaw_nm = exec.GetAerodynamics()->GetMoments(3)*force*foot;
@@ -450,8 +455,20 @@ void Dynamics::transfer_mass(double mass,Vec center,Vec half,int tank) {
     j[1]-=reduced*(x*x+z*z)+mass*(half.z*half.z+half.y*half.y)/3.;
     j[2]-=reduced*(x*x+y*y)+mass*(half.z*half.z+half.x*half.x)/3.;
     p[0]+=reduced*x*y;p[1]+=reduced*x*z;p[2]+=reduced*y*z;
+    const auto old_cg=d.cg;
     d.cg=(d.cg*d.dry_mass-center*mass)/remaining;
     d.dry_mass=remaining;
+    if(mass>0.){
+        // Re-evaluate translation at the new mass centre. The velocity
+        // of every point still attached is continuous at release.
+        auto* body=d.exec.GetPropagate();
+        const Vec omega{body->GetPQR(2),-body->GetPQR(3),-body->GetPQR(1)};
+        const auto correction=omega.cross(d.cg-old_cg);
+        const auto v=body->GetUVW();
+        body->SetUVW(1,v(1)-correction.z/foot);
+        body->SetUVW(2,v(2)+correction.x/foot);
+        body->SetUVW(3,v(3)-correction.y/foot);
+    }
     // A low-order box can overestimate the inertia near a tapered tip.
     // Keep the calibrated residual tensor strictly positive definite.
     for(int k=0;k<3;++k) j[k]=std::max(.15*d.baseline[k],j[k]);

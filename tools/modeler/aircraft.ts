@@ -199,10 +199,41 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
   }
   animate.push(s=>{hub.rotation.z=side*s.time*s.power[shark?0:i]*87;});
   if(mig) {
-    const lower=group(parent,"intake ramp",[.932*side,.056,-3.47]);
-    box(lower,p.darkMetal,[0,-.035,.396],[.62,.046,.76],.018);
-    for(let k=0;k<9;k++) box(lower,p.black,[(k-4)*.064,-.066,.195],[.005,.014,.305]);
-    animate.push(s=>{lower.rotation.x=.789*(s.gear>.95 && s.power[i]>.39?.96:.084);});
+    // Fit the closing door to the canted, rounded rectangle of this
+    // duct. Work back from the closed contour to the unrotated mesh.
+    const hinge:V=[.926*side,.056,-3.257],travel=.98;
+    const lower=group(parent,"intake ramp",hinge);
+    lower.userData.engine=i;
+    const back=(x:number,y:number,z:number):V=>{
+      y-=hinge[1];z-=hinge[2];
+      return [x-hinge[0],y*Math.cos(travel)+z*Math.sin(travel),-y*Math.sin(travel)+z*Math.cos(travel)];
+    };
+    const pt=(u:number,t:number,d=0):V=>{
+      const taper=1.-.139*t;
+      const x=.424*u*taper*(1.-.049*Math.pow(Math.abs(2*t-1),8));
+      return back(side*(.934+x-.047*t),.069-.793*t+x*.131,-3.248+.638*t+.03*Math.cos(u*1.571)+d);
+    };
+    const plate=group(lower,"inlet guard leaf");
+    for(let a=0;a<24;a++)for(let b=0;b<8;b++){
+      const x=a/12-1,y=b/8;
+      const v=[pt(x,y),pt(x+1/12,y),pt(x+1/12,y+.125),pt(x,y+.125)] as [V,V,V,V];
+      if(side<0)v.reverse();
+      quad(plate,p.frame,v);
+    }
+    for(const sign of [-1,1]){
+      const edge=(q:number)=>pt(sign,q,-.003);
+      line(plate,p.darkMetal,Array.from({length:17},(_,j)=>edge(j/16)),.013);
+      const pin=pt(sign*.75,.026,-.007);
+      rod(plate,p.steel,[pin[0]-.044,pin[1],pin[2]],[pin[0]+.044,pin[1],pin[2]],.017);
+    }
+    for(const t of [.025,.415,.973])
+      line(plate,p.darkMetal,Array.from({length:17},(_,j)=>pt(j/8-1,t,-.006)),.008);
+    for(let j=-6;j<=6;j++){
+      const x=j*.142;
+      rod(plate,p.darkMetal,pt(x,.115,-.006),pt(x,.346,-.006),.007,.006,8);
+      rod(plate,p.steel,pt(x,.51,-.004),pt(x,.912,-.004),.0034,.0034,6);
+    }
+    animate.push(s=>{lower.rotation.x=.056+.924*(s.inlet?.[i]??(s.gear>.95 && s.power[i]>.39?.96:0));});
     hoop(parent,p.darkMetal,rows[9],.008);
     hoop(parent,p.steel,rows[10],.01);
   } else {
@@ -541,19 +572,30 @@ export function equipment(parts:T.Group[],p:Paints<any>,id:AircraftId|"F-15C"|"J
     const unit=group(parts[carrier],key,position);
     unit.userData.internals=true;
     if(key==="radar"){
-      const r=Math.min(w,h)*.945;
-      const plate=group(unit,"antenna",[0,0,-d*.53]);
-      rod(plate,p.darkMetal,[0,0,0],[0,0,.046],r,r,36);
-      rod(plate,p.heat,[0,0,-.013],[0,0,0],r*.968,r*.968,36);
-      for(let j=-7;j<=7;j++){
-        const y=r*j/8,x=Math.sqrt(r*r*.926-y*y);
-        rod(plate,p.steel,[-x,y,-.016],[x,y,-.016],.004,.004,6);
+      // The trunnions belong to the rotating yoke and sit behind the
+      // aperture. A fixed through-shaft would sweep across the array.
+      const r=Math.min(w,h)*.88;
+      const bearingFrame=group(unit,"antenna pedestal",[0,0,-d*.24]);
+      const plate=group(bearingFrame,"antenna");
+      const face=-r*.24;
+      const bearing=r*.078;
+      rod(plate,p.darkMetal,[0,0,face],[0,0,face+r*.108],r,r*.96,48);
+      rod(plate,p.heat,[0,0,face-r*.029],[0,0,face],r*.962,r*.962,48);
+      ring(plate,p.frame,[0,0,face],r*.975,r*.021,56);
+      for(let j=-10;j<=10;j++){
+        const y=r*j/11,x=Math.sqrt(r*r*.909-y*y);
+        rod(plate,p.steel,[-x,y,face-.03*r],[x,y,face-.03*r],r*.009,r*.009,6);
       }
       for(const side of [-1,1]){
-        rod(unit,p.frame,[side*r*.87,0,-d*.45],[side*r*.61,0,d*.4],.029,.046);
-        rod(unit,p.chrome,[0,0,-d*.48],[side*r,0,-d*.48],.029);
+        const x=side*r*.49;
+        rod(plate,p.steel,[x,0,face+.07*r],[x,0,0],bearing*.65,bearing,14);
+        rod(plate,p.chrome,[side*r*.37,0,0],[side*r*.635,0,0],bearing,bearing,16);
+        rod(plate,p.frame,[side*r*.60,0,0],[side*r*.07,0,r*.065],bearing,bearing*1.43,14);
+        rod(bearingFrame,p.frame,[0,side*r*.624,0],[0,side*r*.49,d*.75],r*.076,r*.11,12);
+        bulb(bearingFrame,p.steel,[0,side*r*.624,0],[r*.108,r*.078,r*.108],16);
       }
-      box(unit,p.seat,[0,0,.58*d],[1.21*w,1.37*h,.83*d],.032);
+      rod(plate,p.darkMetal,[0,-.621*r,0],[0,.621*r,0],r*.089,r*.089,18);
+      box(unit,p.seat,[0,0,.701*d],[1.21*w,1.37*h,.508*d],.032);
     }else if(key==="irst"){
       const optic=group(unit,"tracking head");
       bulb(optic,p.frame,[0,0,0],[w,h,d*.74]);
@@ -648,18 +690,17 @@ export class Jet {
         return wingBottomY(planRibs,Math.abs(wx),.282)??-.236;
       const underside=ys.length?Math.min(...ys):station(bodyLoft,wz)[2];
       if(mig&&Math.abs(wx)>1.3){
-        // Two intersecting shells follow the tyre and drag brace. Their
-        // contours run across the door cuts into the fixed root fillet.
+        // The main wheel lies flat beside the intake. Blend one long
+        // root fairing over the wheel and the retracted shock absorber.
         const x=Math.abs(wx);
-        const dome=(u:number,v:number,h:number)=>h*Math.max(0,1-u*u-v*v)**1.45;
-        const tyre=dome((x-1.864)/.797,(wz+.659)/.989,.382);
-        const strut=dome((x-1.465)/.615,(wz-.627)/1.408,.329);
-        // A long secondary ridge joins the wheel crown to the knuckle.
-        const keel=dome((x-1.49)/.672,(wz+.128)/1.731,.287);
-        const crown=(a:number,b:number)=>.5*(a+b+Math.hypot(a-b,.053));
-        const arc=.062-crown(crown(tyre,strut),keel);
+        const along=clamp((wz+.76)/1.77);
+        const center=1.812-.339*along;
+        const u=(x-center)/(.801-.189*along);
+        const v=(wz+.028)/1.817;
+        const weight=Math.max(0,1-u*u-v*v);
+        const arc=.062-(.339-.035*along)*weight**1.20;
         const native=wy??underside;
-        const blend=clamp((Math.max(tyre,strut,keel)-.004)/.041);
+        const blend=clamp(weight/.25);
         return lerp(native+.012,Math.min(native,arc),blend*blend*(3-2*blend));
       }
       return underside;
@@ -693,7 +734,7 @@ export class Jet {
         };
         patch(1.355,2.475,-1.710,-1.319,36,12);
         patch(2.475,2.746,-1.319,.157,10,32);
-        patch(2.077,2.746,.157,.46,22,10);
+        patch(2.077,2.746,.157,1.167,22,26);
         patch(1.355,2.077,1.167,2.014,18,24);
       }
       if(mig || i===0) verticalTail(parts[Part.FinL+i],p,mig,side,anim);

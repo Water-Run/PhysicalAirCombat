@@ -226,7 +226,7 @@ func _telemetry()->void:
     if p.get("water",false):damage="进水  %d L"%int(p.floodedLitres)
     var result:=VIEW.overall(packet,parts)
     if result.has("verdict"):
-        damage="%s  ·  %.2f %%"%[result.verdict,100.*quality]
+        damage=result.verdict+" · "+result.issue if result.has("issue") else "%s  ·  %.2f %%"%[result.verdict,100.*quality]
         if result.verdict=="轻损" and quality>=.99995:damage="局部受损"
     if int(packet.own.end)==6:damage="解体  ·  0.0 %"
     var cells:=[["天气 / 当地时间","%s  %s"%[weather,local]],
@@ -497,13 +497,19 @@ func _select_part(part:int,child:=-1)->void:
             if idx>=VIEW.CREW:continue
             if parts[idx].get("detached",false):detached+=1
             elif VIEW.code(parts[idx])>0:impaired+=1
-        values=[["结构完整度","%.1f %%"%(100.*data.health)],["当前总质量","%.1f kg"%s.mass],
+        values=[["结构完整度（按质量）","%.1f %%"%(100.*data.health)],["当前总质量","%.1f kg"%s.mass],
             ["受损 / 脱落","%d / %d"%[impaired,detached]],["结构断裂","%d 处"%int(s.broken)],
             ["实时过载","%+.2f g"%s.nz],["最大 / 最小","%+.2f / %+.2f g"%[s.get("peakG",s.nz),s.get("minG",s.nz)]],
             ["设计正过载","%.1f g"%s.get("maxG",0.)],
             ["已飞 / 设计","%.1f / %d h"%[s.get("lifeHours",0.),int(s.get("serviceLife",0))]],
             ["寿命消耗","%.1f %%"%(100.*s.get("lifeHours",0.)/maxf(1.,s.get("serviceLife",1.)))],
             ["机组",""]]
+        if data.has("issue"):
+            values.push_front(["主要损伤",data.issue])
+            if data.has("function_loss"):values.insert(1,["受影响功能",data.function_loss])
+            if p.has("finSupport") and minf(p.finSupport[0],p.finSupport[1] if p.finSupport[1]>=0. else 1.)<.995:
+                var support:float=.5*(p.finSupport[0]+p.finSupport[1]) if p.finSupport[1]>=0. else p.finSupport[0]
+                values.insert(2,["垂尾有效占比","%.1f %%"%(100.*support)])
         if data.destroyed:
             var total:=0
             for n in model_view.piece_counts.values():total+=int(n)
@@ -599,9 +605,10 @@ func _combat_readings()->void:
     summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     var status:=["在架","解锁中","离架","空挂点","损坏"]
     var col:=(left-36.)*.5
-    var row:=minf(77.,(h-228.)/3.)
-    var pairs:=[0,2,4] if p.id=="MiG-29A" else [0,4,2]
-    for i in 3:
+    var pairs:=[0,2,6,4] if p.mounts.size()==8 else [0,2,4] if p.id=="MiG-29A" else [0,4,2]
+    var rows:=["翼内轨","翼外轨","机身前","机身后"] if pairs.size()==4 else ["内","中","外"]
+    var row:=minf(77.,(h-228.)/float(pairs.size()))
+    for i in pairs.size():
         for k in 2:
             var slot:int=pairs[i]+k
             var station:Array=p.mounts[slot]
@@ -615,7 +622,7 @@ func _combat_readings()->void:
                 "selected" if active else "default")
             b.disabled=not parts.has(24+slot)
             b.tooltip_text="检查安装部件" if not b.disabled else "无挂载连接"
-            C.label(b,"%02d  %s%s"%[slot+1,"左" if not k else "右",["内","中","外"][i]],11.,1.,col*.44,(row-7.)*.49,14,C.MUTED)
+            C.label(b,"%02d  %s%s"%[slot+1,"左" if not k else "右",rows[i]],11.,1.,col*.44,(row-7.)*.49,14,C.MUTED)
             C.label(b,item,11.,(row-7.)*.42,col*.61,(row-7.)*.51,17,C.INK if loaded else C.MUTED,2)
             var condition:=C.label(b,"已选" if active else status[state],col*.61,1.,col*.39-12.,(row-7.)*.49,14,
                 C.WARN if state==4 else C.PALE if active else C.MUTED)
@@ -623,7 +630,7 @@ func _combat_readings()->void:
             if loaded:
                 var mass:=C.label(b,"%.0f kg"%station[6],col*.54,(row-7.)*.42,col*.46-12.,(row-7.)*.51,15,C.MUTED,2)
                 mass.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-    var start:=72.+row*3.
+    var start:=72.+row*pairs.size()
     var meter:Dictionary=s.get("storeMeter",{})
     if not meter.is_empty():
         var marker:="挂点 %02d    %s    %s"%[int(meter.slot)+1,LABELS.STORES[int(meter.code)],"通电" if meter.active else "待机"]

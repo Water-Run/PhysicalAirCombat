@@ -5,7 +5,10 @@ extends Node3D
 
 const PLUME = preload("res://shaders/plume.gdshader")
 const PILOT_VIEW = preload("res://panel.gd")
+const GLASS=preload("res://shaders/glass.gdshader")
 const SKIN=preload("res://shaders/skin.gdshader")
+const STATIC_MODES:=[0,1,2,5]
+const STATIC_ICONS:=["color-palette","cube","grid","layers"]
 const MODES:=["标准","白模","几何面","热分布","气动载荷","透明结构","材料应力"]
 static var transparent_skin:Shader
 static var components:Dictionary={}
@@ -105,6 +108,9 @@ var seam:=0
 var displacements:=PackedFloat32Array()
 var field:ImageTexture
 var rails_live:=false
+var load_view:MeshInstance3D
+var overhead:Array=[]
+var masks:Node3D
 var skeleton:ImageTexture
 var materials:Array[ShaderMaterial]=[]
 var shells:Array[MeshInstance3D]=[]
@@ -150,7 +156,7 @@ func open(model: String, pilot := false) -> bool:
         seam=int(plan.division)
         displacements.resize(11*4*4)
         field=ImageTexture.create_from_image(_field_map())
-    parts.resize(30)
+    parts.resize(32)
     for node in asset.get_children():
         var section:=int(node.get_meta("part",-1))
         if section>=0:
@@ -187,10 +193,11 @@ func _index(node: Node3D,in_duct:=false) -> void:
     var label:=str(node.get_meta("label",""))
     var part:=int(node.get_meta("part",-1))
     var engine:=int(node.get_meta("engine",1 if part==8 else (2+part-16 if part>=16 and part<24 else 0)))
-    in_duct=in_duct or label in ["intake duct","front fan","intake collar","bypass vent"] or (id=="F-15C" and part in [7,8])
+    in_duct=in_duct or label in ["intake duct","front fan","intake collar","bypass vent","intake ramp"] or (id=="F-15C" and part in [7,8])
+    if label=="oxygen station":overhead.append(node)
     if node.has_meta("pylon"):parts[part]=node
     if node.get_meta("internals",false):internal.append(node)
-    var side:=int(node.get_meta("side",-1 if part in [3,5,7,9,11,14,24,26,28] else 1))
+    var side:=int(node.get_meta("side",-1 if part in [3,5,7,9,11,14,24,26,28,30] else 1))
     if node is MeshInstance3D:
         # Navigation lamps have no path through the opaque intake walls.
         if in_duct:node.layers=16
@@ -198,6 +205,18 @@ func _index(node: Node3D,in_duct:=false) -> void:
             surfaces[part]=[]
         surfaces[part].append(node)
         var current:Material=node.mesh.surface_get_material(0)
+        if current is ShaderMaterial and current.shader==GLASS and part>=0 and part<=2:
+            var pane:ShaderMaterial=current.duplicate()
+            var local:=Transform3D.IDENTITY
+            var parent:Node3D=node
+            while parent!=asset:
+                local=parent.transform*local
+                parent=parent.get_parent()
+            pane.set_shader_parameter("reference",Projection(local))
+            pane.set_shader_parameter("skeleton",skeleton)
+            pane.set_shader_parameter("member",part)
+            materials.append(pane)
+            node.set_surface_override_material(0,pane)
         if current is ShaderMaterial and current.shader==SKIN:
             var coat:ShaderMaterial=current.duplicate()
             # Older packed resources lost their origin on import. Read the
@@ -247,7 +266,7 @@ func _index(node: Node3D,in_duct:=false) -> void:
         beam.light_specular=.16
         # The projector starts just ahead of the actual optical glass.
         beam.position.z=-.035
-        beam.light_cull_mask=0xfffff & ~4
+        beam.light_cull_mask=0xfffff & ~(4|16)
         beam.light_volumetric_fog_energy=.27
         beam.distance_fade_enabled=true
         beam.distance_fade_begin=370.
@@ -538,7 +557,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var servo:Array=servos[0 if side<0 else 1] if servos.size()==2 else []
         match action.label:
             "station":
-                node.visible=not broken.has(part) and (part<24 or int(p.mounts[part-24][0])>0)
+                node.visible=not broken.has(part) and (part<24 or (part-24<p.mounts.size() and int(p.mounts[part-24][0])>0))
             "tip":
                 node.visible=not broken.has(part) and _tip_attached(side)
             "gear swing":
@@ -556,7 +575,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.visible=true
             "runway lens":
                 var taxi:=mig and part==13
-                node.visible=travel>=.998 and not broken.has(part) and (p.get("landing",false) or (part==13 and p.get("taxi",false)))
+                node.visible=mode==0 and travel>=.998 and not broken.has(part) and (p.get("landing",false) or (part==13 and p.get("taxi",false)))
                 if node.visible:
                     var projector:SpotLight3D=node.get_child(-1)
                     var aim:=Vector3(-5.9,0.,0.)
@@ -620,6 +639,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 for flap in node.get_children():
                     if flap is MeshInstance3D:flap.set_instance_shader_parameter("modal",Vector3(opening,0.,0.))
             "store":
+                if action.slot>=p.mounts.size():
+                    node.hide()
+                    continue
                 var mount: Array=p.mounts[action.slot]
                 _fit_store(node,int(mount[0]) if mount[1]<2 else 0)
                 node.visible=int(mount[0])>0 and mount[1]<2
@@ -628,14 +650,14 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     var heat:=float(p.get("recoveryHeat",-1.))
                     inspect_store(node.get_child(0),mode,heat,q,float(mount[3]) if mount.size()>3 else -1.)
                 node.position.z=base.origin.z-(.083*mount[2] if int(mount[1])==1 else 0.)
-            "lamp": node.visible=p.lamps and _tip_attached(side)
-            "beacon": node.visible=p.lamps and fmod(time,1.25)<.095
+            "lamp": node.visible=mode==0 and p.lamps and _tip_attached(side)
+            "beacon": node.visible=mode==0 and p.lamps and fmod(time,1.25)<.095
             "sweep hinge": node.transform=base
             "propeller": node.rotation.z=float(power[10]) if power.size()>10 else 0.
             "front fan": node.rotation.z=side*fmod(time*maxf(0.,power[0])*87.,TAU)
             "intake cone":
                 var mach_val:=float(telemetry.get("mach",0.))
-                node.position.z=base.origin.z+clampf((mach_val-1.0)*.16,0.,.24)
+                node.position.z=base.origin.z-clampf((mach_val-1.0)*.16,0.,.24)
             "droop nose": node.rotation.x=-.196*gear
     for entry in nozzles:
         if entry.index>=motors.size():
@@ -651,13 +673,24 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         if jet.index>=motors.size():
             continue
         var e:Array=motors[jet.index]
-        jet.node.visible=e[2]>.005
+        jet.node.visible=mode==0 and e[2]>.005
         if jet.node.visible:
             jet.node.set_instance_shader_parameter("level",float(e[2]))
             jet.node.set_instance_shader_parameter("clock_s",time)
             jet.node.set_instance_shader_parameter("rotor",float(e[0]))
-        jet.lamp.light_energy=e[2]*2.44
+        jet.lamp.light_energy=e[2]*2.44 if mode==0 else 0.
     _wear(p.damage)
+    if not overhead.is_empty() and p.get("oxygenMasks",false) and masks==null:
+        masks=preload("res://cabin_masks.gd").new()
+        add_child(masks)
+        masks.setup(overhead)
+    if masks!=null:masks.update(p,last_lattice if active_field else PackedFloat32Array(),broken)
+    if mode in [4,6] and active_field and not in_pit:
+        if load_view==null:
+            load_view=preload("res://load_view.gd").new()
+            add_child(load_view)
+        load_view.paint(last_lattice,mode,time,framing_radius)
+    elif load_view!=null:load_view.hide()
     if in_pit and not telemetry.is_empty():
         flight_deck.pose(telemetry,p)
 
@@ -713,6 +746,11 @@ func _strip_detached(node:Node3D,index:int,tex:ImageTexture=null,rails:ImageText
             node.visible=false
             return
         var material:Material=node.get_active_material(0)
+        if material is ShaderMaterial and material.shader==GLASS:
+            var pane:ShaderMaterial=material.duplicate()
+            pane.set_shader_parameter("member",-1)
+            pane.set_shader_parameter("detached_piece",true)
+            node.set_surface_override_material(0,pane)
         if material is ShaderMaterial and material.shader==SKIN:
             node.set_instance_shader_parameter("hot",Vector4.ZERO)
             node.set_instance_shader_parameter("cabin_cut",Vector4.ZERO)

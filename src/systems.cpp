@@ -375,12 +375,16 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
             pitch -= .78*f.q_rad_s;
         }
     }
-    state_.trim = norm(in.elevator_trim)*.38 + pitch_integral_;
-    pitch += norm(in.elevator_trim)*.38;
+    // Separate manual trim at the inceptor from automatic stability
+    // augmentation and from the actual hydraulic surface response.
+    const Vec trim{in.aileron_trim*.192,norm(in.elevator_trim)*.38,in.rudder_trim*.25};
+    state_.column={norm(x+trim.x),norm(y+trim.y),norm(rudder+trim.z)};
+    state_.trim = trim.y + pitch_integral_;
+    pitch += trim.y;
     // Metered control reversion with both hydraulic systems down.
-    a.roll = approach(a.roll,norm(roll + in.aileron_trim*.192 + dmg.roll_jam), 4.25*actuation+.033);
+    a.roll = approach(a.roll,norm(roll + trim.x + dmg.roll_jam), 4.25*actuation+.033);
     a.pitch = approach(a.pitch,norm(pitch + dmg.pitch_jam), 3.4*actuation+.028);
-    a.yaw = approach(a.yaw,norm(yaw + in.rudder_trim*.25), 2.9*actuation+.03);
+    a.yaw = approach(a.yaw,norm(yaw + trim.z), 2.9*actuation+.03);
     // Steering follows rolling speed, not airspeed. A stationary aircraft
     // in a headwind retains full travel. The centring cam aligns the fork
     // when the nose strut is unloaded or begins retraction.

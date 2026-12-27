@@ -49,8 +49,8 @@
         "axle_spacing": 0
       },
       "pivot": [
-        -1.775,
-        -0.158,
+        -1.797,
+        -0.263,
         0.694
       ],
       "axle": [
@@ -60,10 +60,10 @@
       ],
       "retract": {
         "pitch_deg": 3.44,
-        "roll_deg": 90,
+        "roll_deg": 88.2,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.118
+        "shorten_m": 0.034
       },
       "door": {
         "hinge": [
@@ -99,8 +99,8 @@
         "axle_spacing": 0
       },
       "pivot": [
-        1.775,
-        -0.158,
+        1.797,
+        -0.263,
         0.694
       ],
       "axle": [
@@ -110,10 +110,10 @@
       ],
       "retract": {
         "pitch_deg": 3.44,
-        "roll_deg": -90,
+        "roll_deg": -88.2,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0.118
+        "shorten_m": 0.034
       },
       "door": {
         "hinge": [

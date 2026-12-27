@@ -32,7 +32,7 @@ func setup(title:String,names:Array,icons:Array,panels:=false)->void:
     tag.hide()
     pane=Control.new()
     pane.name="DisplayModes"
-    var h:=42. if layouts else 48.
+    var h:=48.
     C.place(self,pane,0.,0.,338.,(161. if layouts else 116.)+titles.size()*h)
     C.divider(pane,0.,0.,pane.size.x,pane.size.y,Color("11171efa"))
     C.divider(pane,0.,0.,pane.size.x,3.,C.BLUE)
@@ -41,6 +41,8 @@ func setup(title:String,names:Array,icons:Array,panels:=false)->void:
         var button:=C.button(pane,"",11.,60.+i*h,316.,h-2.,select.bind(i),"dark",icons[i],17)
         button.alignment=HORIZONTAL_ALIGNMENT_LEFT
         button.focus_mode=Control.FOCUS_NONE
+        button.mouse_entered.connect(func():
+            if opened:_highlight(i))
         buttons.append(button)
     if layouts:
         C.button(pane,"编辑小程序与快捷键",11.,pane.size.y-95.,316.,42.,_customize,"primary","settings--adjust",16)
@@ -132,6 +134,9 @@ func receive(e:InputEvent)->bool:
         else:return false
         return true
     if opened and e is InputEventMouseButton:
+        if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+            if e.pressed:_highlight(selected+(-1 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1))
+            return true
         if e.button_index==MOUSE_BUTTON_LEFT and not pane.get_global_rect().has_point(e.position):
             if e.pressed:cancel()
             return true

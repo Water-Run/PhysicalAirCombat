@@ -19,7 +19,7 @@ Json measure(Terrain& atlas,const std::string& aircraft,int profile){
     m.aircraft=aircraft;
     m.weather=Weather::clear;
     m.loadout=3;
-    m.physics_hz=720;
+    m.physics_hz=live_physics_hz;
     m.fuel=.5;
     m.assist=false;
     m.scenario=profile?Scenario::free:Scenario::runway;

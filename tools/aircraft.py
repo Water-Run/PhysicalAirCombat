@@ -131,6 +131,12 @@ def racks(name, a):
         "MiG-29A":[4.794,-.519,1.774],"F-15C":[1.458,-.671,3.794],
         "J-7G":[2.542,-.656,1.313],"J-10A":[4.383,-.566,2.222],
     }.get(name,[.414*scale,-.31,1.66]))
+    if name=="F-15C":
+        # Two launch rails under each wing plus the fore and aft
+        # fuselage pairs. Preserve indices 0..5 of existing loadouts.
+        rows[0]=[2.871,-.629,.348]
+        rows[1]=[3.537,-.619,.348]
+        rows.append([1.626,-.829,-2.004])
     return [[s*x,y,z] for x,y,z in rows for s in (-1,1)]
 
 
@@ -152,7 +158,7 @@ def airframe(name, a):
         child(balance, label, inertia * FT * LBF, "SLUG*FT2")
     child(balance, "emptywt", a["mass_empty_equipped_kg"] * LB, "LBS")
     loc(balance, (0, 0, 0), name="CG")
-    # Six independent masses. Outer stations affect roll inertia more
+    # Independent station masses. Outer stations affect roll inertia more
     # strongly per kilogram and keep their own moment arm after a release.
     for i,(x,y,z) in enumerate(racks(name,a)):
         mass = child(balance, "pointmass", name="station-"+str(i+1))

@@ -26,12 +26,31 @@ var captured:Dictionary={}
 var legacy_mask:=0
 var legacy_axes:=false
 var previous_assists:Dictionary={}
+var requested_rate:=1.
+var achieved_rate:=-1.
+var rate_window:=0.
+var solved_time:=0.
+
+func rate_sample(wall:float,solved:float,selected:float)->void:
+    if requested_rate!=selected or wall==0.:
+        requested_rate=selected
+        rate_window=0.
+        solved_time=0.
+        achieved_rate=-1.
+    rate_window+=wall
+    solved_time+=solved
+    if rate_window>=.48:
+        achieved_rate=solved_time/rate_window
+        rate_window=0.
+        solved_time=0.
+
 
 func _initial(index:int)->Dictionary:
     var out:={"title":SPEC.LAYOUTS[index][0],"items":{}}
     for key in SPEC.ITEMS:
         var enabled:bool=key in SPEC.LAYOUTS[index][1]
         if index==0 and key=="axes":enabled=prefs.axes
+        if index==0 and key=="sim_rate":enabled=int(hud.mission.get("sandbox",0))>0
         var mask:=4095 if enabled else 0
         if index==0 and key=="view_strip":mask=int(prefs.view_strip)
         out.items[key]={"enabled":enabled,"views":mask,"scale":1.,"anchor":SPEC.ITEMS[key][4]}
@@ -204,7 +223,7 @@ func sync()->void:
     for key in applets:
         var node:Control=applets[key]
         if key=="fps":continue
-        node.visible=not gone and enabled(key)
+        node.visible=(not gone or key=="sim_rate") and enabled(key)
         if node.visible:node.read(hud)
 
 func selector_key(key:String)->bool:

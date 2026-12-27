@@ -496,13 +496,14 @@ func _trial(which:int)->void:
             if not ensure(model in editor.aircraft,"model absent in sandbox"):return
             editor._value("aircraft",model)
             editor._build()
-    if not ensure(int(editor.draft.physicsHz)==720,"sandbox clock drift"):return
+    if not ensure(int(editor.draft.physicsHz)==480,"sandbox clock drift"):return
     await grab("trial-%d"%which,8)
     editor.panel.get_node("LaunchTrial").pressed.emit()
     for i in 3600:
         if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
         await get_tree().process_frame
     if not ensure(app.mode==app.State.LOCAL,"sandbox did not open"):return
+    if not ensure(app.flight.camera.view==2,"trial did not start in F2 orbit"):return
     var hz:=int(app.frame.hz)
     var last:=ceili(hz*(3.7 if which<3 else 1.8))
     for i in 2000:
@@ -552,6 +553,29 @@ func _trial(which:int)->void:
     viewer.playing=false
     if app.run_config.get("testPair",false) or app.run_config.sandbox>1:
         if not ensure(app.flight.camera.view==2,"lost approach camera"):return
+    var pause_tick=viewer.frame.tick
+    var key_mode:=InputEventKey.new()
+    key_mode.keycode=KEY_SLASH
+    key_mode.pressed=true
+    viewer.control(key_mode)
+    key_mode.pressed=false
+    viewer.control(key_mode)
+    if not ensure(app.flight.ownship.mode==1 and viewer.frame.tick==pause_tick,"replay model key moved paused tick"):return
+    key_mode.pressed=true
+    viewer.control(key_mode)
+    key_mode.pressed=false
+    viewer.control(key_mode)
+    if not ensure(app.flight.ownship.mode==0,"replay model double tap"):return
+    key_mode.pressed=true
+    viewer.control(key_mode)
+    viewer.inspection.update(Time.get_ticks_msec()+500,true)
+    if not ensure(viewer.inspection.opened,"replay model selector"):return
+    viewer.inspection.select(5)
+    key_mode.pressed=false
+    viewer.control(key_mode)
+    viewer.seek(0)
+    if not ensure(app.flight.ownship.mode==5,"replay seek lost inspection"):return
+    viewer.inspection.select(0)
     if not ensure(viewer.ticks.size()==viewer.chart_data.size(),"missing trial plot"):return
     var strike:=-1
     var ledger:=false
@@ -937,6 +961,9 @@ func _guide_check()->void:
     for model in app.home.catalog:
         app.home._pick_entry("air/"+model)
         var guide=app.home.reader.get_node("AircraftGuide")
+        var stage=app.home.reader.find_child("GuideStage",true,false)
+        if not ensure(stage!=null and stage.rig.mode==app.home.guide_display,"guide display did not persist"):return
+        app.home.reader.get_node("Display0").pressed.emit()
         if not ensure(guide.tabs.size()==5 and guide.sections[0][1].size()==6,"missing aircraft guide"):return
         if model in app.home.aircraft_options:
             if not ensure(guide.sections[4][1].size()==6,"no seat data for "+model):return
@@ -945,6 +972,8 @@ func _guide_check()->void:
             if not ensure(guide.current==i,"inactive aircraft tabs"):return
             await RenderingServer.frame_post_draw
             if i==0 or model=="F-15C":await grab("guide-"+model+"-"+str(i),5)
+        app.home.reader.get_node("Display5").pressed.emit()
+        if not ensure(stage.rig.mode==5,"guide cutaway switch"):return
         print("Guide verified ",model)
     app._quit(0 if app.error_count==0 else 1)
 
@@ -1072,8 +1101,11 @@ func _wiki()->void:
 func _tour_test()->void:
     var before:Dictionary=app.selection.duplicate(true)
     app.home._navigate(9)
-    var editor=app.home.page.get_node("Sandbox")
-    editor.panel.get_node("MapTour").pressed.emit()
+    if not ensure(app.home.page.find_child("MapTour",true,false)==null,"duplicate tour button"):return
+    app.home._navigate(0)
+    if not app.home.expanded_map:app.home.page.get_node("MapPicker").pressed.emit()
+    await grab("tour-map",6)
+    app.home.page.get_node("MapTour").pressed.emit()
     var view=app.tour
     if not ensure(app.mode==app.State.TOUR and not app.home.visible,"tour start"):return
     var ratios:=[]
@@ -1137,13 +1169,18 @@ func _tour_test()->void:
     escape.keycode=KEY_ESCAPE
     escape.pressed=true
     view.receive(escape)
-    if not ensure(app.mode==app.State.MENU and app.home.section==9 and app.selection==before,"tour state leaked"):return
+    if not ensure(app.mode==app.State.MENU and app.home.section==0 and app.home.expanded_map and app.selection==before,"tour state leaked"):return
     app.home._navigate(0)
     await grab("tour-exit",14)
     if not ensure(app.flight.ownship.visible,"plane missing after tour"):return
     var panel=app.command_console
     panel.show_console()
     await get_tree().process_frame
+    panel.command.text="Set-"
+    panel.command.caret_column=4
+    panel._changed(panel.command.text)
+    if not ensure(panel.sheet.size==get_viewport().get_visible_rect().size and panel.picks[0].visible and panel.picks[0].position.y<panel.command.position.y,"console completion geometry"):return
+    await grab("console-hints",3)
     panel.command.text="Set-Fl"
     panel.command.caret_column=6
     panel._complete(false)
@@ -1183,7 +1220,7 @@ func _inspect_test()->void:
     for i in 3200:
         if app.mode==app.State.LOCAL:break
         await get_tree().process_frame
-    if not ensure(app.mode==app.State.LOCAL and int(app.frame.hz)==720,"new sortie clock"):return
+    if not ensure(app.mode==app.State.LOCAL and int(app.frame.hz)==480,"new sortie clock"):return
     for pair in [[KEY_COMMA,.5],[KEY_COMMA,.25],[KEY_COMMA,.125],[KEY_COMMA,.0625],[KEY_COMMA,.03125],[KEY_COMMA,.03125],
         [KEY_PERIOD,.0625],[KEY_PERIOD,.125],[KEY_PERIOD,.25],[KEY_PERIOD,.5],[KEY_PERIOD,1.],[KEY_PERIOD,2.],[KEY_PERIOD,2.]]:
         var adjust:=InputEventKey.new()
@@ -1192,9 +1229,25 @@ func _inspect_test()->void:
         app._input(adjust)
         adjust.pressed=false
         app._input(adjust)
-        if not ensure(app.runtime_speed==pair[1] and app.frame.hz==720,"live speed keys"):return
-    app.runtime_speed=.125
+        if not ensure(app.runtime_speed==pair[1] and app.frame.hz==480,"live speed keys"):return
+    var console_tick:int=app.frame.tick
+    app.command_console.show_console()
+    await app.command_console._submit("Set-SimRate 0.125")
+    for _step in 3:await get_tree().process_frame
+    if not ensure(app.frame.tick==console_tick and app.runtime_speed==.125,"terminal did not freeze solver"):return
+    app.command_console.hide_console()
     app.flight.switch(2)
+    # Hold the same frame and apply one physical pointer displacement.
+    var orbit=[]
+    var cam=app.flight.camera
+    for factor in [.03125,1.,2.]:
+        cam.azimuth=0.
+        cam.elevation=0.
+        app.flight.present_camera(app.frame,.016,0.,true)
+        cam.pan(Vector2(63.,19.))
+        app.flight.present_camera(app.frame,.016,.016*factor)
+        orbit.append(cam.smooth_head)
+    if not ensure(orbit[0].is_equal_approx(orbit[1]) and orbit[0].is_equal_approx(orbit[2]),"camera follows time scale"):return
     var menu=app.inspection_menu
     var apps=app.hud.apps
     var tab:=InputEventKey.new()
@@ -1264,6 +1317,9 @@ func _inspect_test()->void:
         menu.buttons[n].pressed.emit()
         await grab("inspectmode-"+str(n),4)
         if not ensure(app.flight.ownship.mode==n,"inspection changed in flight"):return
+        var preview=app.flight.ownship.load_view
+        if n in [4,6] and not ensure(is_instance_valid(preview) and preview.visible and preview.samples>2,"no physical load samples"):return
+        if n in [0,3,5] and is_instance_valid(preview) and not ensure(not preview.visible,"load overlay leaked"):return
         var count:=0
         for actuator in app.flight.ownship.actuators:
             if actuator.label!="store" or actuator.node.get_child_count()==0:continue
@@ -1277,7 +1333,34 @@ func _inspect_test()->void:
         if not ensure(count>=2,"missing mounted store samples"):return
     app._toggle_pause()
     await grab("inspectmode-pause",3)
+    app._guide()
+    if not ensure(app.guide.matches>=app.driver.hotas.buttons.size(),"partial controls guide"):return
+    for q in ["Shift+F2","弹射","配平","回放","Tab"]:
+        app.guide.query.text=q
+        app.guide.refresh()
+        if not ensure(app.guide.matches>0,"missing control "+q):return
+    await grab("inspectmode-search",4)
+    app._guide()
     app._toggle_pause()
+    app.runtime_speed=1.
+    for _pull in 3:
+        app.driver.order("eject",1.)
+        app._local(.009)
+    for _wait in 240:
+        if app.frame.own.escape.get("launched",false):break
+        await get_tree().process_frame
+    var observer=app.flight.observer
+    if not ensure(observer.current=="pilot0" and app.frame.own.escape.get("launched",false),"ejection did not select pilot"):return
+    await grab("inspectmode-pilot",5)
+    var next_view:=InputEventKey.new()
+    next_view.keycode=KEY_F2
+    next_view.shift_pressed=true
+    next_view.pressed=true
+    app._input(next_view)
+    next_view.pressed=false
+    app._input(next_view)
+    if not ensure(observer.current=="own" and app.flight.camera.view==2,"Shift+F2 did not return to hull"):return
+    await grab("inspectmode-original",6)
     app._menu()
     await get_tree().process_frame
     print("FLIGHT MODES COMPLETE errors ",app.error_count)

@@ -90,11 +90,12 @@ struct FlightEvent {
     int sequence=0;
     double fraction=0.;
     Vec effect_axis{};
-    double reach=0.,deposited=0.;
+    double reach=0.,deposited=0.,source_energy=0.;
     unsigned sectors=0;
     std::array<double,32> arc{};
     Vec first_axis{};
     std::vector<ReceivedWork> received{};
+    JointPulse sound{};
     void account(int receiver_part,double joules,double opening);
 };
 
@@ -210,6 +211,15 @@ struct Escape {
     bool terminal()const{return phase==EscapePhase::landed||phase==EscapePhase::lost||phase==EscapePhase::jammed;}
 };
 
+// Single-zone, isothermal cabin. The deployed state and relative cord
+// displacement are carried on the same clock as the parent airframe.
+struct PassengerCabin {
+    double pressure_pa=0.,volume=0.,aperture=0.;
+    bool released=false;
+    Vec drop{},rate{};
+    void integrate(double ambient_pa,double opening_m2,double supply_kg_s,Vec proper,double dt);
+};
+
 struct AircraftSlot {
     int id,team;
     Control control;
@@ -219,6 +229,7 @@ struct AircraftSlot {
     Systems systems;
     ElasticAirframe elastic;
     Structure structure;
+    PassengerCabin cabin;
     MobileControls mobile;
     Commands commands;
     InputFrame input;

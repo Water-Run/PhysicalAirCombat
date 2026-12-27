@@ -168,7 +168,7 @@ func _preferences()->void:
     C.accent(preferences.accent)
     layer.theme=C.theme()
     for k in HOME.SIM_DEFAULTS:selection[k]=preferences[k]
-    selection.physicsHz=720
+    selection.physicsHz=480
     selection.assist=int(selection.assistLevel)>0
     preferences.quality=clampi(preferences.quality,0,3)
     preferences.volume=clampf(preferences.volume,0.,1.)
@@ -693,7 +693,7 @@ func _normalize(config:Dictionary)->Dictionary:
     var result:=selection.duplicate(true)
     if not config.has("stations"):result.erase("stations")
     result.merge(config,true)
-    result.physicsHz=720
+    result.physicsHz=480
     if result.has("stations"):
         result.stations=result.stations.map(func(value):return int(value))
     for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","sandbox","testWeapon","testDirection","physicsHz"]:
@@ -711,7 +711,7 @@ func _start(restarting:=false)->void:
     _unlock_pointer()
     tape.finish()
     offline_playback=false
-    run_config.physicsHz=720
+    run_config.physicsHz=480
     if not _read({"op":"start","config":run_config,"archive":true}):return
     _fly(false)
 
@@ -722,7 +722,7 @@ func _fly(remote:bool)->void:
     bay.suspend(true)
     Engine.max_fps=previous_cap
     last_axes.clear()
-    Engine.physics_ticks_per_second=clampi(int(frame.get("hz",run_config.get("physicsHz",720))),30,720)
+    Engine.physics_ticks_per_second=clampi(int(frame.get("hz",run_config.get("physicsHz",480))),30,720)
     # Keep Godot's wall-time clamp in step with the 160 ms accumulator.
     Engine.max_physics_steps_per_frame=ceili(Engine.physics_ticks_per_second*.16)
     if flight!=null:
@@ -776,7 +776,7 @@ func _fly(remote:bool)->void:
     flight.camera.projection=Camera3D.PROJECTION_PERSPECTIVE
     flight.reset_camera()
     var encounter:bool=run_config.get("testPair",false) or int(run_config.get("sandbox",0))>1
-    flight.switch(2 if encounter else 1 if run_config.get("sandbox",0)>0 else preferences.view)
+    flight.switch(2 if run_config.get("sandbox",0)>0 else preferences.view)
     if encounter:flight.camera.frame_trial(frame)
     flight.show()
     flight.camera.current=true
@@ -790,6 +790,7 @@ func _fly(remote:bool)->void:
     hud=OVERLAY.new()
     C.full(layer,hud)
     hud.open(driver,run_config,preferences,flight.camera,remote)
+    hud.apps.rate_sample(0.,0.,runtime_speed)
     hud.command.connect(_command)
     map=CHART.new()
     C.full(layer,map)
@@ -830,7 +831,7 @@ func _finish_loading(id:int)->void:
     if is_instance_valid(cover) and cover.get_instance_id()==id:
         _clear_cover()
 
-func _present(dt:float)->void:
+func _present(dt:float,wall:float=-1.)->void:
     if flight==null or hud==null:return
     driver.state=frame.state
     driver.state["canopy"]=frame.own.canopy
@@ -839,7 +840,7 @@ func _present(dt:float)->void:
     driver.look=Vector2.ZERO
     if not frame.get("wreckage",[]).is_empty() and not run_config.has("generation") and not frame.has("recorded_fields"):
         frame["shards"]=runtime.fragments(int(frame.slot))
-    flight.present(frame,dt,packet)
+    flight.present(frame,dt,packet,true,wall)
     hud.sync(frame,dt)
     map.sync(frame)
 
@@ -848,13 +849,25 @@ func _present(dt:float)->void:
 const LOCAL_BUDGET_US:=16000
 var step_cost_us:=0.
 func _local(dt:float)->void:
-    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",720))),30,720)
+    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",480))),30,720)
     var inv_hz:=1./float(sim_hz)
-    accumulator=minf(accumulator+maxf(0.,dt)*sim_hz,ceil(.16*sim_hz))
+    # Apply the rate to the sustainable unscaled work, so changing speed
+    # still matters when recording or a large debris field is CPU-bound.
+    # Keep the fractional tick even at 1/32, never stretch a physics step.
+    var wanted:=maxf(0.,dt)*sim_hz
+    var limit:=maxf(1.,LOCAL_BUDGET_US/maxf(step_cost_us,1.))
+    accumulator=minf(accumulator+minf(wanted,limit)*runtime_speed,ceil(.16*sim_hz))
     var steps:=int(accumulator)
-    if steps==0:return
-    if step_cost_us>0.:
-        steps=mini(steps,maxi(1,int(LOCAL_BUDGET_US/step_cost_us)))
+    if steps==0:
+        # Even a 1/32-speed tick may span multiple display frames.
+        flight.camera.pan_head=driver.down("pan_head")
+        if not driver.look.is_zero_approx():flight.camera.pan(driver.look)
+        driver.look=Vector2.ZERO
+        if flight.observer.photo:flight.observer.move(flight,dt)
+        else:flight.present_camera(frame,dt)
+        hud.apps.rate_sample(dt,0.,runtime_speed)
+        return
+    var budget:=int(LOCAL_BUDGET_US*maxf(runtime_speed,1.))
     var started:=Time.get_ticks_usec()
     var axes:=driver.sample(steps*inv_hz)
     var buttons:=driver.drain()
@@ -879,7 +892,7 @@ func _local(dt:float)->void:
             meter.sample(frame)
             tape.capture(frame,packet,runtime,req)
             crossed.append_array(frame.events)
-            if Time.get_ticks_usec()-started>=LOCAL_BUDGET_US:
+            if Time.get_ticks_usec()-started>=budget:
                 steps=sub+1
                 break
         if steps>1 and crossed.size()!=frame.events.size():
@@ -888,19 +901,20 @@ func _local(dt:float)->void:
             audio_frame.erase("burnSites")
             packet=JSON.stringify(audio_frame,"",false,true)
     accumulator-=steps
+    hud.apps.rate_sample(dt,steps*inv_hz,runtime_speed)
     var elapsed:=Time.get_ticks_usec()-started
     var cost:=float(elapsed)/steps
     step_cost_us=cost if step_cost_us<=0. else lerpf(step_cost_us,cost,.23)
     last_axes=axes.duplicate()
     if is_instance_valid(monitor):monitor.sample_simulation(elapsed,steps,sim_hz,frame)
-    _present(steps*inv_hz)
+    _present(steps*inv_hz,dt)
 
 func _begin_record(remote:bool)->void:
     tape.finish()
     dump_alert=false
     var version:=str(ProjectSettings.get_setting("application/config/version"))
     var build:=str(ProjectSettings.get_setting("application/config/build_id","development"))
-    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",720))),30,720)
+    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",480))),30,720)
     if not tape.begin(run_config,version,remote,"user://dumps",build,sim_hz):
         _notice(tape.error)
         dump_alert=true
@@ -948,6 +962,7 @@ func _end_replay()->void:
     if mode!=State.REPLAY:return
     flight.pin_replay(false)
     flight.lock_airframe(false)
+    flight.inspect_mode=playback.previous_mode
     playback.set_process(false)
     playback.hide()
     playback.queue_free()
@@ -1011,7 +1026,8 @@ func _tour_open(index:int)->void:
     tour=TOUR_VIEW.new()
     C.full(layer,tour)
     tour.closed.connect(_tour_close)
-    tour.setup(flight,fields,index)
+    var preview:Array=HOME.PLACES[home.site_index] if home.site_index>=0 else []
+    tour.setup(flight,fields,index,preview)
 
 func _tour_close()->void:
     if not is_instance_valid(tour):return
@@ -1023,9 +1039,14 @@ func _tour_close()->void:
     mode=State.MENU
     driver.clear_held()
     home.show()
+    _preview(home.model,home.display)
 
 func _process(delta:float)->void:
     if frozen:return
+    if command_console.visible and mode in [State.LOCAL,State.REPLAY,State.TOUR]:
+        if mode==State.TOUR:tour.clear()
+        if is_instance_valid(hud):hud.apps.cancel()
+        return
     if driver.hold_start>=0 or driver.hold_fill>0.:
         var can_hold:=mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud) and get_window().has_focus() and not command_console.visible and not is_instance_valid(binding_sheet) and not is_instance_valid(hud.apps.editor)
         if can_hold:
@@ -1051,7 +1072,7 @@ func _process(delta:float)->void:
                 _unlock_pointer()
                 tour.clear()
             tour.advance(delta)
-        State.LOCAL:_local(delta*runtime_speed)
+        State.LOCAL:_local(delta)
         State.REMOTE:_remote(delta)
         State.PAUSE:
             if last_mode==State.REMOTE:_remote(delta)
@@ -1150,26 +1171,10 @@ func _guide()->void:
         guide.queue_free()
         guide=null
         return
-    guide=Control.new()
-    C.full(layer,guide)
-    guide.mouse_filter=Control.MOUSE_FILTER_STOP
-    C.divider(guide,0.,0.,layer.size.x,layer.size.y,Color("080b10ed"))
-    var x:=layer.size.x*.5-497.
-    C.label(guide,"飞行操纵",x,89.,720.,63.,34,C.INK,1)
-    var list:=[
-        ["俯仰与滚转","W S  /  Q E"],["偏航与轮刹","A D  /  V"],["增减油门","PgUp / PgDn  ·  Z / X"],
-        ["慢车、军推、加力","0   8   9"],["电源与舱盖","Y  /  K"],["启动与关车","Home / End"],
-        ["驻车与起落架","H  /  G"],["襟翼与减速板","F  /  B"],["键鼠辅助与平飞","Ctrl+U  /  Shift+A"],
-        ["主模式","1 – 7"],["雷达与锁定","R  /  Enter"],["切换挂载与航迹","C  /  Ctrl + Tab"],
-        ["总保险与发射","Shift+S  /  Space"],["热焰弹与箔条","Alt+D / Ctrl+D"],["座舱与外视角","F1 – F12"],
-        ["控制面板、地图","\\  /  Ctrl+M"],["操纵轴、界面显隐","Alt+X  /  Shift+I"],["视线与回中","右键拖动  /  Num 5"]]
-    for i in list.size():
-        var off:=x+(i/9)*522.
-        var y:=193.+(i%9)*57.
-        C.label(guide,list[i][0],off,y,218.,44.,18)
-        C.label(guide,list[i][1],off+220,y,274.,44.,18,C.PALE,2)
-        C.divider(guide,off,y+45.,462.)
-    C.button(guide,"返回",x,757.,219.,57.,_guide,"primary","arrow--left")
+    var page:=preload("res://control_guide.gd").new()
+    guide=page
+    C.full(layer,page)
+    page.setup(driver.hotas,_guide)
 
 func _configure_inputs()->void:
     if is_instance_valid(binding_sheet):return
@@ -1182,7 +1187,7 @@ func _configure_inputs()->void:
 
 func _command(key:String,value:=1.) -> void:
     if mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud) and hud.apps.trigger(key):
-        if key in ["inspection","flight_layout","edit_apps"]:_unlock_pointer()
+        if key=="edit_apps":_unlock_pointer()
         return
     if mode==State.MENU and key=="zoom":
         home.wheel+=value
@@ -1221,6 +1226,8 @@ func _command(key:String,value:=1.) -> void:
         "time_down","time_up","time_normal":
             if mode==State.LOCAL:
                 runtime_speed=1. if key=="time_normal" else clampf(runtime_speed*(.5 if key=="time_down" else 2.),1./32.,2.)
+                accumulator=fmod(accumulator,1.)
+                hud.apps.rate_sample(0.,0.,runtime_speed)
                 _notice("实时模拟    "+("1/%d ×"%roundi(1./runtime_speed) if runtime_speed<1. else "%d ×"%int(runtime_speed)))
         "end_flight":_menu()
         "mirrors","reset_mirror","lamp","visor":flight.cockpit_control(key)
@@ -1351,6 +1358,11 @@ func _attach_viewport_screenshot()->void:
         agent_panel.add_image_attachment(att)
 
 func _input(e:InputEvent)->void:
+    if is_instance_valid(guide):
+        if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
+            _guide()
+            get_viewport().set_input_as_handled()
+        return
     if command_console.is_inside_tree() and not is_instance_valid(exit_dialog):
         if command_console.receive(e):
             get_viewport().set_input_as_handled()
@@ -1362,6 +1374,9 @@ func _input(e:InputEvent)->void:
             return
         if is_instance_valid(hud.apps.editor):return
         if hud.apps.picker.opened or hud.apps.inspection.opened:
+            if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT and not e.pressed:
+                right_start=-1
+                driver.head_drag=free_look
             if not e is InputEventKey or e.pressed:return
     if is_instance_valid(exit_dialog):
         if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:

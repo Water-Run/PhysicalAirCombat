@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <numbers>
 
 #include <aircombat/flex.hpp>
 #include <aircombat/math.hpp>
@@ -15,7 +16,7 @@ namespace aircombat {
 enum Part {
     Keel, Nose, Tail, RootL, RootR, WingL, WingR, MotorL, MotorR,
     StabL, StabR, FinL, FinR, NoseGear, GearL, GearR, ExtraMotor,
-    Pylon0=ExtraMotor+max_engines-2, Pylon1, Pylon2, Pylon3, Pylon4, Pylon5,
+    Pylon0=ExtraMotor+max_engines-2, Pylon1, Pylon2, Pylon3, Pylon4, Pylon5, Pylon6, Pylon7,
     part_count
 };
 
@@ -41,12 +42,26 @@ struct BurstWork {
     Vec impulse{},moment{};
 };
 
+// A passive measurement of the release of bending energy at a joint.
+// It changes neither the mechanical work budget nor the departing velocity.
+struct JointPulse {
+    double frequency=0.,joules=0.,loss=0.;
+    static JointPulse measure(double stiffness,double mass,double force,double damping){
+        if(stiffness<=0. || mass<=0. || force<=0.)return {};
+        const double natural=std::sqrt(stiffness/mass);
+        const double zeta=std::clamp(damping,.003,.5);
+        return {natural*std::sqrt(1.-zeta*zeta)/(2.*std::numbers::pi),
+                .5*force*force/stiffness,natural*zeta};
+    }
+};
 struct PartState {
     Vec center{}, half{};
     int parent=-1;
     double mass=0;
     double payload=0, load_factor=0;
     Vec applied_load{},payload_half{};
+    Vec air_force{},air_moment{},incident{};
+    double reference_area=0.,bending_ratio=0.;
     double stress=0, fatigue=0, mount=1, fire=0;
     Vec breach{};
     double mist=0.,heat=0.,local_work=0.;
@@ -71,6 +86,7 @@ struct Separation {
     int part;
     Vec offset, impulse, spin;
     double mass;
+    JointPulse release{};
 };
 
 struct Physiology {
@@ -239,7 +255,14 @@ public:
     BurstWork burst(Vec origin,Vec axis,double radius,double energy_j,double ring_fraction,Vec nearest={});
     void breach_fuel(int part,Vec point,double mist,double heat,bool keep_site=false);
     int closest(Vec point) const;
-    void update(const FlightState&, const SystemsState&, const ElasticState&);
+    struct AirLoads {
+        std::array<Vec,part_count> force{}, moment{};
+        void add(int part,Vec arm,Vec impulse){
+            force[part]+=impulse/fixed_dt;
+            moment[part]+=arm.cross(impulse)/fixed_dt;
+        }
+    };
+    void update(const FlightState&, const SystemsState&, const ElasticState&,const AirLoads* residual=nullptr);
     void aerodynamics(const FlightState&, const SystemsState&, const ElasticState&,
                       Actuators&,double gust_shear,double sweep);
     const LiftingSurface& wing_state(int side) const {return lifting_.at(side);}
@@ -255,7 +278,8 @@ public:
     bool lost() const;
     double solve_rate()const{return solve_hz_;}
     bool exhausted() const {return volumes_[Keel].lost==MaterialGrid::size;}
-    void residual(const FlightState& f, const SystemsState& sys);
+    void residual(const FlightState& f, const SystemsState& sys,const AirLoads&);
+    void water_impulse(int side,Vec point,Vec local);
     void suppress(int engine);
     std::array<double,2> wing_integrity() const;
 private:
@@ -331,6 +355,7 @@ private:
     void damage_equipment(int id,Vec hit,double radius,double work);
     struct FeedLine {double charge=0.,temperature=0.,inhibitor=0.;};
     std::array<FeedLine,max_engines> lines_{};
+    std::array<Vec,2> water_moment_{};
     void feed_fire(const FlightState&,const SystemsState&);
     void age_equipment(const FlightState&);
     void route_equipment();
@@ -341,7 +366,8 @@ private:
     void fracture(Link&);
     void connectivity();
     void detach(int part);
-    void load(const FlightState&, const ElasticState&);
+    void load(const FlightState&, const ElasticState&, const AirLoads*);
+    void distribute_air(const FlightState&,const ElasticState&,const AirLoads*);
     void recover_shape();
     void frame_rails(int side,const ElasticState&,double sweep);
     void refresh();

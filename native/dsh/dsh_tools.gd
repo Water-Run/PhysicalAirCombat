@@ -160,7 +160,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "update_flight_plan",
 		"category": "plan",
-		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-8或中文名)、机场 runway(索引或名称/ICAO)、天气 weather(0晴空/1疏云/2阴天/3阵雨/4强对流/5台风或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6项整数武器码)、僚机 wingman、对方长机或编队三号 opponent、拦截场景对方僚机 opposingWingman。",
+		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-8或中文名)、机场 runway(索引或名称/ICAO)、天气 weather(0晴空/1疏云/2阴天/3阵雨/4强对流/5台风或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6 项，F-15C 8 项整数挂载码)、僚机 wingman、对方长机或编队三号 opponent、拦截场景对方僚机 opposingWingman。",
 		"parameters": {
 			"type": "object",
 			"properties": {
@@ -172,7 +172,7 @@ func _register_all(k: Node, scope) -> void:
 				"fuel": {"type": "number", "description": "内油比例 0.0 - 1.0"},
 				"fuel_kg": {"type": "number", "description": "按公斤指定内油量"},
 				"loadout": {"type": "integer", "description": "挂载预设 0-3"},
-				"stations": {"type": "array", "items": {"type": "integer"}, "description": "6 个挂点的武器编码数组"},
+				"stations": {"type": "array", "items": {"type": "integer"}, "description": "逐挂点编码，F-15C 8 项，其他机型 6 项"},
 				"wingman": {"type": "string"},
 				"opponent": {"type": "string"},
 				"opposingWingman": {"type": "string"}
@@ -283,6 +283,25 @@ func _register_all(k: Node, scope) -> void:
 		"handler": Callable(self, "_tool_inject_fault")
 	})
 
+	k.register_tool(scope, {
+		"name":"get_simulation_rate","category":"query","description":"查询本地仿真倍率与物理步频",
+		"parameters":{"type":"object","properties":{}},"handler":Callable(self,"_rate")
+	})
+	k.register_tool(scope, {
+		"name":"set_simulation_rate","category":"aircraft","description":"设置本地架次的仿真倍率，视角不变",
+		"parameters":{"type":"object","properties":{"rate":{"type":"number","enum":[.03125,.0625,.125,.25,.5,1.,2.]}},"required":["rate"]},
+		"handler":Callable(self,"_rate")
+	})
+
+func _rate(args:Dictionary)->Dictionary:
+	var local:bool=app.mode==app.State.LOCAL or (app.mode==app.State.PAUSE and app.last_mode==app.State.LOCAL)
+	if not local:return {"ok":false,"error":"请在本地飞行或试验中使用"}
+	if args.has("rate"):
+		app.runtime_speed=float(args.rate)
+		app.accumulator=0.
+		app.hud.apps.rate_sample(0.,0.,app.runtime_speed)
+	return {"ok":true,"rate":app.runtime_speed,"physicsHz":app.frame.get("hz",480)}
+
 func requires_approval_for(tool_name: String, arguments: Dictionary) -> Dictionary:
 	if tool_name == "inject_fault":
 		return {"required": true, "reason": "将向机体注入真实物理损伤/火情 (%s)" % str(arguments.get("part", ""))}
@@ -318,7 +337,7 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 	lines.append("根据问题可在回答中选用相关的站内 Markdown 链接。可用链接为 "+" ".join(links))
 	if app.mode==app.State.REPLAY:
 		lines.append("只读回放。所有读数对应光标所在物理步，不能操纵飞机或改变设置。")
-	lines.append("- 状态: %s | 物理主频: %d Hz" % [mode_str, int(sample.get("hz",720))])
+	lines.append("- 状态: %s | 物理主频: %d Hz" % [mode_str, int(sample.get("hz",480))])
 	if app.mode == app.State.MENU:
 		var r: Dictionary = app.fields[clampi(int(app.selection.runway), 0, maxi(0, app.fields.size() - 1))] if not app.fields.is_empty() else {}
 		lines.append("- 主页计划: 机型=%s, 任务=%s, 机场=%s(%s), 天气=%s, 时间=%.2fh, 内油=%.0f%%" % [
@@ -405,7 +424,7 @@ func _tool_get_sim_context(_args: Dictionary) -> Dictionary:
 			"hour": float(app.selection.hour),
 			"fuel_ratio": float(app.selection.fuel),
 			"loadout": int(app.selection.loadout),
-			"physics_hz": int(sample.get("hz",720))
+			"physics_hz": int(sample.get("hz",480))
 		}
 	}
 
@@ -434,7 +453,7 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 	var result := {
 		"ok": true,
 		"tick": int(sample.get("tick", 0)),
-		"hz": int(sample.get("hz", 120)),
+		"hz": int(sample.get("hz", 480)),
 		"time_s": float(s.get("time", 0.)),
 		"aircraft": str(own.get("id", "")),
 		"end_state": int(own.get("end", 0)),
@@ -894,8 +913,8 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		var st_arr: Array = []
 		for v in args.stations:
 			st_arr.append(int(v))
-		if st_arr.size() != 6:
-			return {"ok": false, "error": "stations 必须是 6 项整数数组"}
+		if st_arr.size() != 6 and not (next_plan.get("aircraft","")=="F-15C" and st_arr.size()==8):
+			return {"ok": false, "error": "挂载数组须与机型匹配，F-15C 8 项，其他机型 6 项"}
 		var trial: Dictionary = next_plan.duplicate(true)
 		trial["stations"] = st_arr
 		var check: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "loadout", "config": trial})))
@@ -1064,7 +1083,7 @@ func _tool_set_flight_controls(args: Dictionary) -> Dictionary:
 		buttons.append(["level", 1.0 if bool(args.level_autopilot) else 0.0])
 
 	var adv_sec := clampf(float(args.get("advance_seconds", 0.0)), 0.0, 5.0)
-	var sim_hz := clampi(int(app.frame.get("hz", 120)), 30, 720)
+	var sim_hz := clampi(int(app.frame.get("hz", 480)), 30, 720)
 	var steps := mini(roundi(adv_sec * float(sim_hz)), 1800)
 	if steps > 0:
 		if app.tape.running:

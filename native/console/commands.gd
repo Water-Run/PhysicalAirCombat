@@ -9,7 +9,8 @@ const NAMES:={
     "capture_screenshot":"Get-Screenshot","update_settings":"Set-Settings","update_flight_plan":"Set-FlightPlan",
     "start_or_restart_sortie":"Invoke-Sortie","aircraft_command":"Invoke-Aircraft",
     "set_flight_controls":"Set-FlightControl","set_camera_view":"Set-CameraView",
-    "assign_ai_order":"Set-AIOrder","inject_fault":"Set-Fault"}
+    "assign_ai_order":"Set-AIOrder","inject_fault":"Set-Fault",
+    "get_simulation_rate":"Get-SimRate","set_simulation_rate":"Set-SimRate"}
 const EXAMPLES:={
     "get_sim_context":"Get-SimContext","get_flight_telemetry":"Get-FlightTelemetry -IncludePeers true",
     "get_damage_report":"Get-DamageReport -OnlyDamaged true -EventLimit 8",
@@ -20,7 +21,70 @@ const EXAMPLES:={
     "start_or_restart_sortie":"Invoke-Sortie -Action start","aircraft_command":"Invoke-Aircraft -Key gear -Value 1",
     "set_flight_controls":"Set-FlightControl -Throttle 0.55 -Pitch -0.1",
     "set_camera_view":"Set-CameraView -Camera 2","assign_ai_order":"Set-AIOrder -Slot 1 -Intent follow",
-    "inject_fault":"Set-Fault -Part engine1 -Severity 0.3 -Fire false"}
+    "inject_fault":"Set-Fault -Part engine1 -Severity 0.3 -Fire false",
+    "get_simulation_rate":"Get-SimRate","set_simulation_rate":"Set-SimRate -Rate 0.25"}
+# Short forms of the same typed aircraft command. They have no handlers or
+# extra privileges of their own and are visible to both completion clients.
+const SWITCHES:={
+    "power":["Set-Power","主电源"], "start":["Set-EngineRun","启动或关闭发动机"],
+    "engine1":["Set-LeftEngine","左发开关"], "engine2":["Set-RightEngine","右发开关"],
+    "parking":["Set-ParkingBrake","驻车制动"], "canopy":["Set-Canopy","座舱盖"],
+    "gear":["Set-Gear","起落架"], "flaps":["Set-Flaps","襟翼","0 / 0.5 / 1"],
+    "airbrake":["Set-Airbrake","减速板"], "trim":["Set-PitchTrim","俯仰配平","-1 … 1"],
+    "roll_trim":["Set-RollTrim","横滚配平","-1 … 1"], "yaw_trim":["Set-YawTrim","方向舵配平","-1 … 1"],
+    "vent":["Set-Ventilation","座舱通风"], "silence":["Confirm-Alarm","确认当前告警",""],
+    "nav_lights":["Set-NavLights","航行灯"], "irst":["Set-IRST","红外搜索跟踪"],
+    "landing_lights":["Set-LandingLights","着陆灯"],"taxi_lights":["Set-TaxiLights","滑行灯"],
+    "panel_lights":["Set-PanelLights","仪表照明"],"lamp_test":["Test-Lamps","告警灯测试",""],
+    "assist":["Set-Assist","增稳"], "split":["Set-ThrottleSplit","左右油门差","-1 … 1"],
+    "radar":["Set-Radar","雷达开关"], "arm":["Set-MasterArm","总保险"], "lock":["Set-TrackLock","目标锁定"],
+    "mode":["Set-AvionicsMode","航电主模式","1 … 7"], "next_weapon":["Select-NextStore","下一挂载",""],
+    "next_track":["Select-NextTrack","下一航迹",""], "cursor_x":["Set-CursorX","水平游标","-1 … 1"],
+    "cursor_y":["Set-CursorY","垂直游标","-1 … 1"],"level":["Set-LevelHold","保持平飞"],
+    "extinguish":["Invoke-Extinguisher","发动机灭火","1 / 2"], "center":["Reset-Cursor","游标回中",""],
+    "flare":["Invoke-Flare","释放热焰弹",""], "chaff":["Invoke-Chaff","释放箔条",""],
+    "home":["Select-Home","返航",""], "waypoint":["Select-Waypoint","下一航点",""],
+    "jettison":["Invoke-Jettison","抛弃外挂",""],"eject":["Invoke-Ejection","请求弹射",""]}
+
+static func _switch(name_:String)->String:
+    for key in SWITCHES:
+        if _norm(name_)==_norm(SWITCHES[key][0]):return key
+    return ""
+
+func catalog()->Array:
+    var items:=NAMES.values()
+    for key in sim.VALID_COMMANDS:
+        if SWITCHES.has(key):items.append(SWITCHES[key][0])
+    return items
+
+func help_for(name_:String)->Dictionary:
+    var key:=_switch(name_)
+    if key.is_empty():return describe(lookup(name_))
+    var row:Array=SWITCHES[key]
+    var choices:String=row[2] if row.size()>2 else "0 关闭或收起 / 1 打开或放下"
+    var flag:="" if choices=="" else " -Value"
+    var example:String=row[0]+flag+("" if flag=="" else " -0.1" if choices.begins_with("-") else " 1")
+    return {"ok":true,"command":row[0],"description":row[1],"syntax":row[0]+flag,
+        "parameters":{} if flag=="" else {"-Value":choices},"example":example}
+
+func _switch_command(key:String,words:PackedStringArray)->Dictionary:
+    var row:Array=SWITCHES[key]
+    var value:=1.
+    if row.size()==3 and row[2]=="":
+        if words.size()!=1:return fail(str(row[0])+" 无需参数")
+    else:
+        if words.size()!=2 and not (words.size()==3 and words[1].to_lower()=="-value"):
+            return fail("用法  "+str(help_for(words[0]).example))
+        var token:=words[-1].to_lower()
+        if row.size()==2 and token in ["on","off","true","false"]:token="1" if token in ["on","true"] else "0"
+        if not token.is_valid_float():return fail("请输入有效数值")
+        value=float(token)
+        var rule:=str(row[2]) if row.size()>2 else ""
+        if (rule=="" and not value in [0.,1.]) or (rule.begins_with("-") and absf(value)>1.) or \
+                (key=="flaps" and not value in [0.,.5,1.]) or (key=="extinguish" and not value in [1.,2.]) or \
+                (key=="mode" and (value!=floor(value) or value<1. or value>7.)):
+            return fail("允许值  "+str(help_for(words[0]).parameters["-Value"]))
+    return prepare("aircraft_command",{"commands":[{"key":key,"value":value}]})
 const RANGES:={"camera":[0,11],"hour":[0.,23.99999],"fuel":[0.,1.],"loadout":[0,3],"pitch":[-1,1],
     "roll":[-1,1],"yaw":[-1,1],"throttle":[0,1],"brake":[0,1],"event_limit":[0,40],
     "duration":[1,120],"advance_seconds":[0,5],"severity":[.1,2.]}
@@ -117,8 +181,18 @@ func complete(input:String)->PackedStringArray:
     var prefix:="" if more or pieces.is_empty() else pieces[-1].to_lower()
     var n:=pieces.size()-(0 if more else 1)
     if n<=0 or (n==1 and pieces[0].to_lower()=="get-help"):
-        for name_ in ["Get-Command","Get-Help"]+NAMES.values():
+        for name_ in ["Get-Command","Get-Help"]+catalog():
             if name_.to_lower().begins_with(prefix):result.append(name_)
+        return result
+    var alias:=_switch(pieces[0])
+    if alias!="":
+        var row:Array=SWITCHES[alias]
+        if row.size()==3 and row[2]=="":return result
+        if n==1 and "-value".begins_with(prefix):result.append("-Value")
+        if n!=1 and (n!=2 or pieces[1].to_lower()!="-value"):return result
+        var values:Array=["0","1","on","off"] if row.size()==2 else ["1","2"] if alias=="extinguish" else ["0","0.5","1"] if alias=="flaps" else ["1","2","3","4","5","6","7"] if alias=="mode" else ["-1","0","1"]
+        for v in values:
+            if v.begins_with(prefix):result.append(v)
         return result
     var id:=lookup(pieces[0])
     if id=="":return result
@@ -153,13 +227,19 @@ func parse(command:String)->Dictionary:
     if words.is_empty():return fail("请输入命令")
     var name_:=words[0].to_lower()
     if name_=="get-command" or (name_=="get-help" and words.size()==1):
-        if words.size()>1:return fail("Get-Command 不接受参数")
-        return {"ok":true,"info":{"ok":true,"commands":NAMES.values(),"help":"Get-Help Set-FlightPlan"}}
+        if words.size()>2:return fail("用法  Get-Command [关键词]")
+        var items:=catalog()
+        if words.size()==2:
+            var pattern:=words[1].replace("*","").to_lower()
+            items=items.filter(func(item):return item.to_lower().contains(pattern) or str(help_for(item).get("description","")).contains(pattern))
+        return {"ok":true,"info":{"ok":true,"commands":items,"help":"共 %d 条    Get-Help 命令名 查看参数和示例"%items.size()}}
     if name_=="get-help":
         if words.size()!=2:return fail("用法  Get-Help 命令名")
-        var help:=describe(lookup(words[1]))
+        var help:=help_for(words[1])
         if not help.ok:return help
         return {"ok":true,"info":help}
+    var alias:=_switch(words[0])
+    if not alias.is_empty():return _switch_command(alias,words)
     var id:=lookup(words[0])
     if id=="":return fail("无法识别命令。使用 Tab 补全或 Get-Command 查看列表")
     var props:=_props(id)

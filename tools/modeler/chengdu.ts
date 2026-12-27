@@ -11,6 +11,7 @@ import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,ring,rod,
 import {Paints} from "./livery";
 import {smoothLoft} from "./sections";
 import {ejectionSeat,jetPipe,type Animate,type JetPose} from "./mechanics";
+import shell from "../../data/shells/J-7G.json";
 import linkage from "../../data/gear/J-7G.json";
 import fleet from "../../data/fleet.json";
 import plans from "../../data/planforms.json";
@@ -24,16 +25,7 @@ const names=["centre barrel","forward barrel","rear deck","left root","right roo
 
 // Tubular Fishbed-derived fuselage with slim forward intake lip, widened
 // spine behind the rear-hinged canopy, and waisted aft nozzle collar.
-const fuselage:Station[]=[
-  [-6.65,.475,-.44,.47,0,.97],[-6.35,.505,-.48,.51,0,.97],
-  [-5.75,.555,-.53,.56,0,.96],[-4.85,.605,-.57,.60,0,.95],
-  [-3.85,.635,-.59,.62,0,.94],[-2.85,.650,-.60,.62,0,.94],
-  [-1.80,.660,-.61,.61,0,.95],[-.60,.665,-.62,.59,0,.95],
-  [.60,.660,-.62,.57,0,.95],[1.80,.645,-.60,.54,0,.96],
-  [2.95,.620,-.56,.51,0,.97],[3.95,.585,-.51,.48,0,.98],
-  [4.75,.527,-.422,.482,0,.98],[5.16,.454,-.338,.461,0,.99],
-  [5.32,.39,-.289,.455,0,1],[5.365,.36,-.273,.447,0,1]
-];
+const fuselage=shell.barrel as Station[];
 const limits:[number,number]=[fuselage[0][0],fuselage.at(-1)![0]];
 const ribs=smoothLoft(fuselage,4);
 const toStation=(z:number)=>station(ribs,z);
@@ -165,9 +157,9 @@ export class Chengdu {
   barrel(){
     const [center,fore,aft]=this.parts,p=this.paint;
     const arc:[number,number]=[-Math.PI,Math.PI];
-    const noseSkin=loft(fore,p.body,ribs.slice(0,22),52,arc,[0,0,0],limits);
-    const midSkin=loft(center,p.body,ribs.slice(21,45),52,arc,[0,0,0],limits);
-    const aftSkin=loft(aft,p.body,ribs.slice(44),52,arc,[0,0,0],limits);
+    const noseSkin=loft(fore,p.body,ribs.slice(0,21),52,arc,[0,0,0],limits);
+    const midSkin=loft(center,p.body,ribs.slice(20,41),52,arc,[0,0,0],limits);
+    const aftSkin=loft(aft,p.body,ribs.slice(40),52,arc,[0,0,0],limits);
     // Lower-only wheel wells — keep upper cheeks and fuselage flanks intact.
     openWell(noseSkin,[[-.18,-.72,-4.70],[.18,-.38,-3.305]],true);
     noseWell(this.parts[13],p,false,[[-.18,-.58,-4.70],[.18,.09,-3.305]],-.414);
@@ -196,10 +188,12 @@ export class Chengdu {
     // with a tapered solid front bulkhead cap closing cleanly behind the canopy.
     // Both barrels cross the cockpit. Remove the top skin inside the tub
     // so the seat does not pass through a painted deck.
-    for(const skin of [noseSkin,midSkin])openWell(skin,[[-.309,.24,-3.42],[.309,.83,-2.13]]);
+    for(const skin of [noseSkin,midSkin])openWell(skin,[[-.316,.27,-4.263],[.316,.95,-3.046]]);
     const spine:Station[]=[
-      [-1.652,.317,.156,.944,0,.90],[-1.52,.318,.24,.952,0,.89],[-1.25,.30,.40,.95,0,.88],[-.45,.25,.42,.89],
-      [.65,.20,.43,.82],[1.85,.16,.42,.74],[2.95,.12,.40,.66],[3.85,.08,.39,.60]
+      [-2.904,.305,.374,1.047,0,.9],[-2.78,.309,.428,1.041,0,.92],
+      [-2.113,.296,.472,.998,0,.95],[-1.38,.283,.489,.974],
+      [-.584,.281,.494,.963],[.628,.272,.487,.955],[1.268,.269,.503,.945],
+      [1.965,.244,.464,.944],[2.545,.203,.449,.963],[3.312,.137,.415,.958],[4.058,.087,.42,.836]
     ];
     loft(center,p.body,smoothLoft(spine,4),28,[-Math.PI,Math.PI],[0,0,0],limits);
     const bulkhead=group(center,"rear pressure frame");
@@ -213,14 +207,29 @@ export class Chengdu {
     mesh(bulkhead,surface(fan,uv,tri),p.frame);
     hoop(bulkhead,p.black,spine[0],.009,-Math.PI/2,Math.PI/2,48);
     // Parabrake housing bullet at the base of the fin trailing edge.
-    bulb(aft,p.plain,[0,.58,5.15],[.14,.16,.68],16);
+    loft(aft,p.plain,[[3.51,.025,.625,.663],[3.974,.121,.548,.768],[4.48,.139,.525,.79],[5.24,.128,.534,.773],[5.472,.082,.574,.732],[5.532,.018,.63,.673]],32);
+    ring(aft,p.steel,[0,.653,5.179],.13,.008,32);
+    for(const x of [-.231,.231]){
+      line(center,p.steel,[[x,.764,-2.96],[x,.803,-2.33],[x,.782,1.32],[x*.72,.772,2.71]],.009);
+      rod(fore,p.darkMetal,[x,.595,-5.01],[x*1.19,.581,-4.852],.017,.009,12);
+      for(const z of [-2.77,-2.53,-2.29,-2.05])
+        rod(center,p.darkMetal,[x,.812,z],[x,.839,z+.012],.008,.008,8);
+    }
+    rod(center,p.plain,[0,.925,-2.077],[0,1.211,-1.983],.045,.021,12);
     // Ventral Type 30-1 30 mm cannon fairing (right belly forward of wing root).
     bulb(center,p.darkMetal,[.32,-.55,-2.35],[.075,.07,.88],14);
     rod(center,p.steel,[.32,-.55,-3.30],[.32,-.55,-2.80],.024,.024,12);
-    // Offset nose pitot boom mounted below the intake lip to the right with collar pylon.
-    rod(fore,p.plain,[.10,-.40,-6.44],[.10,-.48,-6.52],.028,.018,10);
-    rod(fore,p.darkMetal,[.10,-.48,-6.50],[.10,-.48,-7.45],.024,.014,12);
-    rod(fore,p.chrome,[.10,-.48,-7.45],[.10,-.48,spec.nose_m],.012,.005,12);
+    // Upper port boom, mounting shoe and incidence vanes.
+    loft(fore,p.plain,[[-6.754,.037,.409,.482,-.099],[-6.572,.052,.395,.506,-.098],
+      [-6.199,.056,.413,.538,-.087],[-5.957,.014,.459,.511,-.073]],20);
+    rod(fore,p.steel,[-.099,.45,-6.68],[-.099,.45,-7.415],.031,.019,14);
+    rod(fore,p.chrome,[-.099,.45,-7.415],[-.099,.45,spec.nose_m],.018,.004,14);
+    for(const sign of [-1,1]){
+      rod(fore,p.darkMetal,[-.099,.45,-7.74],[-.099,.45+sign*.087,-7.641],.009,.004);
+      rod(fore,p.chrome,[-.099,.45,-7.74],[-.099+sign*.079,.45,-7.641],.008,.004);
+      rod(fore,p.steel,[sign*.528,.038,-5.71],[sign*.603,.05,-5.737],.027,.023);
+      rod(fore,p.darkMetal,[sign*.603,.05,-5.737],[sign*.604,.05,-5.864],.014,.003);
+    }
     // Contoured split belly airbrakes conformed flush to the fuselage barrel.
     for(const side of [-1,1]){
       const bx=side*.30,bz=1.55,by=j7SkinY(bx,bz);
@@ -256,32 +265,34 @@ export class Chengdu {
     const cone=group(fore,"intake cone",[0,.015,-6.20]);
     cone.userData.axis=[0,0,1];
     const coneRows:Station[]=[
-      [-.82,.008,-.008,.008],[-.56,.092,-.092,.092],[-.24,.185,-.185,.185],
+      [-.916,.004,-.004,.004],[-.592,.115,-.115,.115],[-.24,.205,-.205,.205],
       [.08,.250,-.250,.250],[.38,.275,-.275,.275],[.82,.260,-.260,.260],[1.42,.190,-.190,.190]
     ];
     loft(cone,p.radome,coneRows,36);
-    rod(cone,p.chrome,[0,0,-.82],[0,0,-.96],.014,.004,12);
+    disc(cone,p.radome,[0,0,-.9161],.0041,18).rotation.y=Math.PI;
+    ring(cone,p.steel,[0,0,.384],.274,.004,28);
     // Boundary layer / inlet guide struts holding the cone inside the duct.
     for(let k=0;k<3;k++){
       const a=(k*2+1)*Math.PI/3;
       rod(fore,p.steel,[Math.cos(a)*.21,.015+Math.sin(a)*.21,-5.55],
         [Math.cos(a)*.38,.015+Math.sin(a)*.38,-5.55],.016,.016,8);
     }
-    this.animate.push(s=>{cone.position.z=-6.20+clamp(s.power[0]*.08,0,.18);});
+    // Runtime cone travel follows air data. Park at the retracted stop.
   }
   greenhouse(){
     const fore=this.parts[1],p=this.paint;
     // Single-piece wraparound windscreen + rear-hinged one-piece bubble canopy
     // (signature external cue of the J-7G vs framed J-7E / early MiG-21).
     const profile:Station[]=[
-      [-4.22,.16,.54,.58],[-3.96,.30,.55,.73],[-3.66,.37,.56,.925],
-      [-3.35,.40,.57,1.082],[-3.05,.413,.58,1.192],[-2.65,.417,.58,1.226],
-      [-2.25,.395,.57,1.177],[-1.90,.35,.56,1.052],[-1.68,.312,.55,.944]
+      [-4.918,.105,.65,.675],[-4.738,.242,.649,.747],[-4.467,.323,.648,.873],
+      [-4.188,.354,.648,1.018],[-4.071,.364,.65,1.076],[-3.874,.375,.655,1.117],
+      [-3.63,.382,.663,1.144],[-3.372,.373,.672,1.137],[-3.151,.349,.687,1.106],
+      [-2.932,.301,.698,1.048]
     ];
     const glass:Station[]=smoothLoft(profile.map(([z,w,b,h])=>[z,w,2*b-h,h,0,.90] as Station),5);
     const arc:[number,number]=[-Math.PI*.5,Math.PI*.5];
     // Windscreen (fixed forward bow, NO center vertical mullion).
-    const bow=17;
+    const bow=20;
     const screen=group(fore,"windscreen");
     loft(screen,p.glass,glass.slice(0,bow+1),48,arc);
     // Place the hinge at the rear crown. The rear hoop clears the fixed
@@ -290,10 +301,13 @@ export class Chengdu {
     const pivot=group(fore,"canopy hinge",[0,end[3],end[0]]);
     const moving=group(pivot,"bubble canopy",[0,-end[3],-end[0]]);
     loft(moving,p.glass,glass.slice(bow),48,arc);
-    hoop(screen,p.frame,glass[bow],.016,...arc,48);
+    hoop(screen,p.plain,glass[bow],.023,...arc,48);
+    hoop(screen,p.frame,[glass[bow][0]-.014,...glass[bow].slice(1)] as Station,.011,...arc,48);
     hoop(moving,p.black,[glass[bow][0]+.024,...glass[bow].slice(1)] as Station,.009,...arc,48);
     hoop(moving,p.plain,end,.017,...arc,48);
     const sill=group(fore,"canopy sill");
+    const inner=group(moving,"rear seal");
+    for(const u of [.011,.038])hoop(inner,u<.02?p.frame:p.plain,[end[0]-u,...end.slice(1)] as Station,.017,...arc,48);
     for(const side of [-1,1]){
       const edge=glass.map(g=>sectionPoint(g,side*Math.PI*.5));
       const pos:number[]=[],tex:number[]=[],faces:number[]=[];
@@ -304,7 +318,7 @@ export class Chengdu {
         const row:V[]=[[x*.94,y-.013,z],[x+side*.016,y-.012,z],
           [lerp(x,a[0],.53),lerp(y,a[1],.42),z],[a[0]+side*.006,a[1],z],[b[0]-side*.012,b[1],z]];
         for(const [i,point] of row.entries()){
-          pos.push(...point);tex.push((z-limits[0])/(limits[1]-limits[0]),.5-side*(.24+.022*i));
+          pos.push(...point);tex.push((z-limits[0])/(limits[1]-limits[0]),.5-side*(.084+.021*i));
           const k=j*row.length+i;
           if(i&&j)faces.push(k-6,k-1,k,k-6,k,k-5);
         }
@@ -314,7 +328,14 @@ export class Chengdu {
       line(sill,p.black,edge.map(([x,y,z])=>[x,y-.012,z] as V),.011);
       line(screen,p.frame,edge.slice(0,bow+1),.014);
       line(moving,p.frame,edge.slice(bow),.014);
-      line(sill,p.black,[[side*.279,.536,-3.4],[side*.32,.547,-3.03],[side*.31,.53,-2.15],[side*.27,.516,-1.66]],.028);
+      line(sill,p.steel,edge.map(([x,y,z])=>[x*.98,y-.042,z] as V),.014);
+      for(let j=3;j<edge.length-1;j+=3){
+        const [x,y,z]=edge[j];
+        bulb(sill,p.steel,[x+side*.011,y-.032,z],[.007,.009,.009],8);
+      }
+      line(moving,p.frame,edge.slice(bow).map(([x,y,z])=>[x*.974,y+.01,z] as V),.019);
+      rod(fore,p.frame,[side*.298,.571,-3.064],[side*.259,.775,-2.93],.019,.027);
+      rod(pivot,p.steel,[side*.147,0,0],[side*.231,0,0],.024,.024,12);
     }
     // Exterior pilot tub & HTY-5/6 ejection seat.
     const deck=group(fore,"pilot tub",this.eye);
@@ -344,7 +365,12 @@ export class Chengdu {
           foil(g,mat,slice,side,{front:f0,rear:f1,pivot:at,uvScale:4.165});
         };
         const skin=foil(carrier,mat,slice,side,{front:.142,rear:hinge-.002,uvScale:4.165});
-        if(j===0)openWell(skin,handed(side,[.58,-.52,.26],[1.46,-.22,1.16]),true);
+        if(j===0){
+          openWell(skin,handed(side,[.58,-.52,.26],[1.46,-.22,1.16]),true);
+          // The retracted fork passes through the inboard rib inside the
+          // fuselage. Remove its end cap without opening the upper airfoil.
+          openWell(skin,handed(side,[.586,-.52,.26],[.604,-.214,1.16]));
+        }
         panel("leading edge",0,.139,.140);
         panel(j?"aileron":"flap",hinge+.002,1.,hinge);
       }
@@ -370,11 +396,11 @@ export class Chengdu {
         box(main,p.darkMetal,[0,.08,0],[.078,.032,1.18],.008);
       }
       // All-moving horizontal stabilators rooted cleanly inside the aft fuselage.
-      const piv:V=[side*.46,-.14,4.18];
-      rod(this.parts[9+i],p.steel,[side*.36,-.14,4.18],[side*.50,-.14,4.18],.034,.032,12);
+      const piv:V=[side*shell.tailPin[0],shell.tailPin[1],shell.tailPin[2]];
+      rod(this.parts[9+i],p.steel,[side*.36,.035,4.196],[side*.50,.035,4.196],.034,.032,12);
       const stab=group(this.parts[9+i],"stabilator",piv);
-      stab.userData.axis=[1,-side*.052,side*.02];
-      const hRows:Rib[]=[[.40,3.10,5.10,-.14,.120],[.72,3.26,5.08,-.16,.106],[1.10,3.58,5.04,-.19,.088],[1.92,4.35,4.96,-.25,.046],[2.04,4.48,4.93,-.26,.032]];
+      stab.userData.axis=[1,side*shell.tailSlope,0];
+      const hRows=shell.tailplane as Rib[];
       foil(stab,p.tail,hRows,side,{pivot:piv,uvScale:2.04});
       this.animate.push(s=>{stab.rotation.x=-.38*s.pitch;});
     }
@@ -382,18 +408,25 @@ export class Chengdu {
   empennage(){
     const p=this.paint,base=this.parts[11];
     // Tall swept vertical tail (overall height 4.10 m above ground with gear 1.59 m -> y=2.51 m).
-    const vRows:Rib[]=[
-      [.40,1.72,5.38,0,.158],[.88,2.62,5.32,0,.136],[1.52,3.52,5.20,0,.104],
-      [2.16,4.28,5.05,0,.068],[2.54,4.68,4.96,0,.044]
-    ];
-    const rudder=verticalHinge(base,p.fins[0],p.steel,vRows,1,.74,.55,2.40);
+    const rows=shell.fin as Rib[];
+    const [ratio,bottom,top]=shell.rudder;
+    const rudder=verticalHinge(base,p.fins[0],p.steel,rows,1,ratio,bottom,top,[4.43,4.36]);
     const axis=new T.Vector3(...rudder.userData.axis);
     this.animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.38*s.yaw);});
-    rod(base,p.stripe,[0,2.52,4.65],[0,2.53,5.06],.030,.024,12);
-    const beacon=bulb(base,p.light,[0,2.57,4.96],[.030,.032,.058],10);
+    rod(base,p.plain,[0,2.485,5.713],[0,2.503,6.47],.048,.042,14);
+    rod(base,p.steel,[0,2.506,6.399],[0,2.508,6.527],.026,.007,12);
+    const beacon=bulb(base,p.light,[0,2.55,6.194],[.028,.035,.052],10);
     beacon.userData.live=true;
-    // Signature J-7G ventral fin beneath the aft fuselage.
-    foil(base,p.plain,[[-1.12,4.15,4.82,0,.042],[-.76,3.25,4.95,0,.056],[-.44,2.55,5.02,0,.068]],1,{vertical:true,uvScale:1.4});
+    const fair=group(this.parts[2],"ventral keel");
+    // The shallow swept underside is fixed to the aft barrel. Its
+    // rounded leading edge blends into a narrow trailing wedge.
+    const ventral=shell.ventral as Rib[];
+    foil(fair,p.radome,ventral.slice(0,5),1,{vertical:true,uvScale:1.4});
+    foil(fair,p.plain,ventral.slice(4),1,{vertical:true,uvScale:1.4});
+    for(const s of [-1,1]){
+      line(fair,p.steel,[[s*.045,-.587,2.219],[s*.049,-.552,3.18],[s*.038,-.458,4.655]],.009);
+      rod(base,p.steel,[s*.031,2.47,6.087],[s*.084,2.575,6.121],.014,.009,10);
+    }
   }
   internals(){
     const p=this.paint;
@@ -403,16 +436,71 @@ export class Chengdu {
       const g=r[0]<-2.85?f:r[0]>2.5?a:c;
       hoop(g,p.steel,[r[0],r[1]*.84,r[2]+.06,r[3]-.06],.014,-Math.PI,Math.PI,18);
     }
+    // Continuous stringers tie the ring frames together. Follow the
+    // curved barrel and split them at the same stations as the hull.
+    for(const [group_,from,to] of [[f,0,5],[c,5,10],[a,10,14]] as const){
+      for(let k=0;k<14;k++){
+        const angle=tau*(k+.5)/14;
+        if(group_===f && Math.cos(angle)>.48)continue;
+        const segments=fuselage.slice(from,to+1).map(r=>sectionPoint([r[0],r[1]*.887,r[2]+.072,r[3]-.073],angle));
+        line(group_,p.steel,segments,.011,6);
+      }
+    }
+    for(const s of [-1,1]){
+      // Intake divides around the pressure cell and rejoins ahead of
+      // the compressor. Section widths are an internal volume estimate.
+      const channel:Station[]=[[-4.794,.145,-.342,.312,s*.183],[-4.546,.147,-.364,.264,s*.294],
+        [-4.147,.114,-.401,.246,s*.418],[-3.48,.123,-.418,.249,s*.465],
+        [-2.85,.127,-.411,.27,s*.456],[-2.27,.151,-.412,.291,s*.426],
+        [-1.38,.17,-.416,.256,s*.375],[.476,.18,-.421,.214,s*.299],[1.384,.154,-.287,.331,s*.162]];
+      loft(f,p.darkMetal,channel.slice(0,5),24);
+      loft(c,p.darkMetal,channel.slice(4),24);
+      for(const q of channel.slice(1,-1))hoop(q[0]<-2.85?f:c,p.steel,q,.008);
+      for(let k=0;k<3;k++){
+        const y=-.131+k*.077;
+        line(c,k===2?p.harness:p.chrome,[[s*.497,y,-2.835],[s*.522,y,-1.856],[s*.536,y,.371],
+          [s*.438,y,1.39],[s*.39,y+.07,2.928]],.011,8);
+      }
+      const root=make(3+(s>0?1:0)),tip=make(5+(s>0?1:0));
+      const row=(r:Rib,u:number):V=>[r[0]*s,r[3],lerp(r[1],r[2],u)];
+      const ribs=plan.ribs as Rib[];
+      for(let i=0;i+1<ribs.length;i++){
+        const section=i<plan.division?root:tip;
+        for(const u of [.26,.62])rod(section,p.steel,row(ribs[i],u),row(ribs[i+1],u),.021,.012,8);
+        for(let k=0;k<3;k++){
+          const q=ribs[i].map((v,j)=>lerp(v,ribs[i+1][j],k/3)) as Rib;
+          rod(section,p.frame,row(q,.15),row(q,.751),.014,.011,8);
+        }
+      }
+    }
     // Single WP-13F internal engine core.
     const m=make(7);
     rod(m,p.frame,[0,.087,1.40],[0,.087,2.40],.36,.35,24);
     rod(m,p.steel,[0,.087,2.40],[0,.087,3.60],.35,.33,24);
     rod(m,p.heat,[0,.087,3.60],[0,.087,4.45],.33,.36,24);
     rod(m,p.darkMetal,[0,.087,4.45],[0,.087,5.128],.36,.308,24);
-    // Registered installations (radar, fuel tanks, hydraulics, battery, generator).
+    for(let j=0;j<15;j++){
+      const z=1.419+j*.199;
+      ring(m,j<6?p.steel:p.heat,[0,.087,z],j<6?.358:.346,.012,32);
+    }
+    for(let i=0;i<12;i++){
+      const b=i*tau/12,x=Math.sin(b),y=Math.cos(b);
+      rod(m,p.heat,[.287*x,.087+.287*y,2.489],[.299*x,.087+.299*y,3.436],.072,.062,12);
+      rod(m,p.steel,[.372*x,.087+.372*y,2.604],[.372*x,.087+.372*y,3.239],.012);
+    }
+    const dish=group(f,"antenna drive");
+    rod(dish,p.frame,[0,.015,-5.32],[0,.015,-5.86],.121,.097,24);
+    disc(dish,p.harness,[0,.015,-5.913],.161,40).rotation.y=Math.PI;
+    ring(dish,p.steel,[0,.015,-5.916],.163,.009,40);
+    for(let j=-5;j<=5;j++){
+      const y=.025*j,w=Math.sqrt(.15**2-y*y);
+      rod(dish,p.darkMetal,[-w,.015+y,-5.918],[w,.015+y,-5.918],.004,.004,6);
+    }
+    // Registered installations (fuel tanks, hydraulics, battery, generator).
     const fit=installations["J-7G" as keyof typeof installations];
     if(fit)for(const row of fit){
       const [key,carrier,pos,sz]=row as [string,number,V,V];
+      if(key==="radar")continue;
       const u=group(this.parts[carrier],key,pos);u.userData.internals=true;
       box(u,key.startsWith("tank")?p.harness:p.seat,[0,0,0],[sz[0]*1.8,sz[1]*1.8,sz[2]*1.8],.018);
     }

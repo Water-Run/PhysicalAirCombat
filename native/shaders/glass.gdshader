@@ -6,7 +6,27 @@ uniform vec3 tint=vec3(.061,.112,.129);
 uniform float weight=0.31;
 uniform float polish=0.12;
 uniform bool exterior=false;
+uniform mat4 reference;
+uniform sampler2D skeleton : filter_nearest, repeat_disable;
+uniform int member=-1;
+uniform bool detached_piece=false;
+varying vec3 location;
+#include "res://shaders/airframe.gdshaderinc"
+uniform bool structure_active=false;
+uniform bool openings_only=false;
+uniform int inspection=0;
+void vertex(){
+    location=(reference*vec4(VERTEX,1.)).xyz;
+    if(structure_active && member>=0 && !detached_piece)
+        VERTEX+=transpose(mat3(reference))*airframe(location,member);
+}
 void fragment(){
+    if(member>=0 && !detached_piece && (structure_active || openings_only)){
+        int count=clamp(int(texelFetch(skeleton,ivec2(27,member),0).w),0,14);
+        float damage=0.;
+        if(removed_surface(location,member,structure_active,count,damage))discard;
+    }
+    if(inspection==3 || inspection==4 || inspection==6)discard;
     float f=pow(1.0-clamp(abs(dot(VIEW,NORMAL)),.0,1.0),3.3);
     ALBEDO=tint*.6;
     ROUGHNESS=clamp(polish,.057,.26);

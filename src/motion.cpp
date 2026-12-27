@@ -20,23 +20,47 @@ Motion Motion::flight(const FlightState& f){
     const auto& j=f.inertia_kg_m2;
     return {{f.latitude_deg,f.longitude_deg,f.altitude_m},{f.heading_deg,f.pitch_deg,f.roll_deg},
             {f.east_mps,f.climb_mps,-f.north_mps},{f.q_rad_s,-f.r_rad_s,-f.p_rad_s},
-            {std::max(1.,j[1]),std::max(1.,j[2]),std::max(1.,j[0])},std::max(1.,f.mass_kg)};
+            {std::max(1.,j[1]),std::max(1.,j[2]),std::max(1.,j[0])},std::max(1.,f.mass_kg),f.mass_center};
 }
 Vec Motion::box_tensor(double m,Vec h){
     const Vec j=multiply(h,h);
     return Vec{j.y+j.z,j.x+j.z,j.x+j.y}*(m/3.);
 }
-Vec Motion::point_velocity(Vec r) const{return velocity+basis.world(omega.cross(r));}
+Vec Motion::point_velocity(Vec r) const{return velocity+basis.world(omega.cross(r-mass_center));}
+
+void Motion::remove_mass(double kg,Vec local,Vec half){
+    if(kg<=0. || mass<=kg+.001)return;
+    const Vec r=local-mass_center;
+    const double remaining=mass-kg;
+    const Vec shift=r*(-kg/remaining);
+    velocity+=basis.world(omega.cross(shift));
+    mass_center+=shift;
+    // Remove both the object's own moment and the parallel-axis term.
+    // Preserve a finite core if a bounding box overestimates tip mass.
+    const Vec removed=box_tensor(kg,half)+box_tensor(3.*kg*mass/remaining,r);
+    const double floor=.15*remaining/mass;
+    inertia={std::max(inertia.x*floor,inertia.x-removed.x),
+             std::max(inertia.y*floor,inertia.y-removed.y),
+             std::max(inertia.z*floor,inertia.z-removed.z)};
+    mass=remaining;
+}
+
+void Motion::write_mass(FlightState& f)const{
+    f.mass_center=mass_center;
+    f.inertia_kg_m2={inertia.z,inertia.x,inertia.y};
+    f.east_mps=velocity.x;f.climb_mps=velocity.y;f.north_mps=-velocity.z;
+    f.q_rad_s=omega.x;f.r_rad_s=-omega.y;f.p_rad_s=-omega.z;
+}
 double Motion::kinetic_energy()const{
     return .5*(mass*velocity.squared()+inertia.dot(multiply(omega,omega)));
 }
 double Motion::inverse_mass(Vec r,Vec axis) const{
-    const auto torque=r.cross(basis.body(axis));
+    const auto torque=(r-mass_center).cross(basis.body(axis));
     return 1./mass+torque.dot(divide(torque,inertia));
 }
 void Motion::apply(Vec r,Vec impulse){
     velocity+=impulse/mass;
-    omega+=divide(r.cross(basis.body(impulse)),inertia);
+    omega+=divide((r-mass_center).cross(basis.body(impulse)),inertia);
 }
 Vec Motion::attitude() const{
     const double pitch=std::asin(std::clamp(-basis.back.y,-1.,1.));
@@ -46,6 +70,7 @@ Vec Motion::attitude() const{
 }
 void Motion::integrate(double h) {
     pos=(velocity*h).added_to(pos);
+    const Vec centre=basis.world(mass_center);
     const Vec momentum=basis.world(multiply(inertia,omega));
     const double w=omega.length();
     if(w<1.e-11)return;
@@ -67,6 +92,7 @@ void Motion::integrate(double h) {
     basis.right=rotated(basis.right,turn).normalized();
     basis.up=basis.back.cross(basis.right).normalized();
     basis.right=basis.up.cross(basis.back);
+    if(centre.squared()>1.e-18)pos=(centre-basis.world(mass_center)).added_to(pos);
     omega=divide(basis.body(momentum),inertia);
 }
 Floor Floor::sample(Terrain& ground,Geo p){
@@ -115,9 +141,12 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
                                    v.length()/body.inverse_mass(local,dir));
         patch.impulse=n*lift-dir*drag;
     }else{
+        // Plastic contact cannot repay accumulated penetration as a
+        // launch velocity. Only an approaching face can transfer momentum.
+        if(vn>=0.)return patch;
         const double bounce=crush_pa==0. && vn<-.65?-.075*vn:0.;
-        const double bias=gap>0 ? -gap/h : std::min(1.6,.095*std::max(0.,-gap-.005)/h);
-        double j=std::max(0.,std::max(bounce+(gap>0?bias:0.),bias)-vn)/inverse;
+        const double bias=gap>0 ? -gap/h : 0.;
+        double j=std::max(0.,bounce+bias-vn)/inverse;
         if(crush_pa>0. && vn<0.){
             // A thin skin can only transmit its local limit force for
             // the fraction of this step spent in contact. Compaction
@@ -149,9 +178,20 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
         if(j<=0)return patch;
         const Vec tangent=v-n*vn;
         const Vec axis=tangent.normalized();
+        // The normal pulse also changes tangential speed at an off-axis
+        // contact. Use the coupled point compliance so friction cannot
+        // launch a tilted wing out of the runway or reverse its slide.
+        const auto arm=local-body.mass_center;
+        const Vec normal_arm=arm.cross(body.basis.body(n));
+        const Vec tangent_arm=arm.cross(body.basis.body(axis));
+        const double cross=normal_arm.dot(divide(tangent_arm,body.inertia));
+        const double slide=std::max(0.,tangent.length()+cross*j);
         const double friction=std::min(j*(tangent.squared()<.5?.638:.426),
-                                       tangent.length()/body.inverse_mass(local,axis));
-        patch.impulse=n*j-axis*friction;
+                                       slide/body.inverse_mass(local,axis));
+        const double separation=inverse*j-cross*friction;
+        const double limit=std::max(0.,bounce+bias-vn);
+        const double share=separation>limit?limit/separation:1.;
+        patch.impulse=(n*j-axis*friction)*share;
     }
     body.apply(local,patch.impulse);
     patch.dissipated=std::max(0.,-.5*patch.impulse.dot(v+body.point_velocity(local)));
@@ -244,8 +284,9 @@ Vec exchange_impulse(Motion& a,Motion& b,const Crossing& pair,double restitution
     // Coulomb friction is evaluated after the normal impulse. Coupling via
     // off-axis inertia can otherwise make a glancing contact add energy.
     const Vec jn=n*j;
-    const auto sliding_after_normal=rel+a.basis.world(divide(pair.arm_a.cross(a.basis.body(jn)),a.inertia).cross(pair.arm_a))+
-                                b.basis.world(divide(pair.arm_b.cross(b.basis.body(jn)),b.inertia).cross(pair.arm_b));
+    const auto ra=pair.arm_a-a.mass_center,rb=pair.arm_b-b.mass_center;
+    const auto sliding_after_normal=rel+a.basis.world(divide(ra.cross(a.basis.body(jn)),a.inertia).cross(ra))+
+                                b.basis.world(divide(rb.cross(b.basis.body(jn)),b.inertia).cross(rb));
     const double allowed=std::max(0.,sliding_after_normal.dot(t))/
                               (a.inverse_mass(pair.arm_a,t)+b.inverse_mass(pair.arm_b,t));
     const Vec impulse=jn-t*std::min(tangent,allowed);

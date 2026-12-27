@@ -13,7 +13,7 @@ namespace {
 constexpr bool wing(int part){return part>=RootL && part<=WingR;}
 constexpr bool gear(int part){return part>=NoseGear && part<=GearR;}
 constexpr bool engine(int part){return part==MotorL || part==MotorR || (part>=ExtraMotor && part<Pylon0);}
-constexpr bool pylon(int part){return part>=Pylon0 && part<=Pylon5;}
+constexpr bool pylon(int part){return part>=Pylon0 && part<part_count;}
 
 int principal(Vec h) {
     return h.x>h.y && h.x>h.z ? 0 : h.y>h.z ? 1 : 2;
@@ -349,7 +349,8 @@ void Structure::station(int index,double kg,Vec envelope){
         const double hardware=tip?13.7:index<2?32.8:21.6;
         const Vec position=spec_.stations[index]+Vec{tip?(index%2?-.086:.086):0.,tip?0.:.157,.011};
         const int base=std::abs(position.x)<spec_.plan.ribs[spec_.plan.division].span?RootL:WingL;
-        module(id,base+(index%2),position,{tip?.083:.072,tip?.055:.167,.79});
+        const int support=spec_.body_station(index)?Keel:base+(index%2);
+        module(id,support,position,{tip?.083:.072,tip?.055:.167,.79});
         // The station frame is part of empty equipped mass. Its store is
         // an additional JSBSim point mass, never counted in the dry tensor.
         remass(Keel,parts_[Keel].mass-hardware);
@@ -472,6 +473,10 @@ void Structure::connectivity() {
         changed=false;
         for(const auto& c:links_){
             if(c.broken || reached[c.a]==reached[c.b])continue;
+            // Support travels from the carrier to its attachment. A
+            // surviving wheel or engine bracket is not a substitute spar
+            // between two disconnected parts of the parent structure.
+            if(c.joint && !reached[c.b])continue;
             reached[c.a]=reached[c.b]=true;
             changed=true;
         }
@@ -549,7 +554,21 @@ void Structure::detach(int part) {
         j+=Vec{r.y*r.y+r.z*r.z,r.x*r.x+r.z*r.z,r.x*r.x+r.y*r.y}*n.mass;
     }
     spin={spin.x/std::max(.01,j.x),spin.y/std::max(.01,j.y),spin.z/std::max(.01,j.z)};
-    debris_.push_back({part,center,velocity,spin,section.mass});
+    // Estimate the joint's lowest mode just before release. Project
+    // the axial and transverse stiffnesses into the local load direction.
+    const auto dir=section.applied_load.normalized();
+    double stiffness=0.,limit=0.;
+    for(const auto& c:links_)if(c.part==part && c.joint){
+        const double cos=dir.dot(c.tangent);
+        const double soundness=std::max(0.,1.-c.fatigue-3.56*c.plastic);
+        stiffness+=soundness*(cos*cos/c.compliance+(1.-cos*cos)/c.transverse);
+        limit+=c.strength*soundness;
+    }
+    const double parent_mass=parts_[section.parent].mass;
+    const double reduced=section.mass*parent_mass/std::max(.001,section.mass+parent_mass);
+    const auto pulse=JointPulse::measure(stiffness,reduced,std::min(limit,section.applied_load.length()),
+                                      .025+.055*section.fatigue+.095*section.fire);
+    debris_.push_back({part,center,velocity,spin,section.mass,pulse});
 }
 
 void Structure::strike(int part,Vec point,Vec impulse,double radius) {
@@ -666,11 +685,96 @@ void Structure::nearby(Vec point,double severity) {
         if(amount>.025)hit(i,{point,offset,amount,engine(i)&&amount>.42});
     }
 }
-void Structure::load(const FlightState& f,const ElasticState& flex) {
+void Structure::distribute_air(const FlightState& f,const ElasticState& flex,const AirLoads* flow){
+    const double alpha=f.alpha_deg*radians,beta=f.beta_deg*radians;
+    const Vec air=Vec{std::sin(beta),-std::sin(alpha)*std::cos(beta),-std::cos(alpha)*std::cos(beta)}*f.tas_mps;
+    const Vec rate{f.q_rad_s,-f.r_rad_s,-f.p_rad_s};
+    for(int id=0;id<part_count;++id){
+        auto& p=parts_[id];
+        p.air_force=p.air_moment=p.incident={};
+        p.reference_area=p.bending_ratio=0.;
+        if(!p.active || p.detached)continue;
+        p.incident=air+rate.cross(p.center-f.mass_center);
+        p.reference_area=4.*p.half.z*((id==FinL||id==FinR)?p.half.y:p.half.x)*(1.-missing(id));
+        if(flow){p.air_force=flow->force[id];p.air_moment=flow->moment[id];}
+    }
+    if(flow)return;
+    for(int side=0;side<2;++side){
+        const auto& wing=lifting_[side];
+        auto& fin=parts_[FinL+side];
+        if(fin.active && !fin.detached){
+            const auto v=fin.incident;
+            const double local=std::atan2(v.x,std::max(1.,std::hypot(v.y,v.z)));
+            const double pressure=f.qbar_pa*v.squared()/std::max(1.,f.tas_mps*f.tas_mps);
+            const double cy=.201*std::tanh((.62*local+.147*wing.rudder.angle/.417)/.201);
+            fin.air_force.x=-pressure*spec_.area_m2*cy*(1.-missing(FinL+side))/(spec_.twin_fin?2.:1.);
+        }
+        if(!aero_sampled_)continue;
+        double alive=0.;
+        for(const auto& strip:wing.strip)alive+=strip.fraction*strip.area;
+        if(alive<1.e-7)continue;
+        for(int i=0;i<section_count;++i){
+            const auto& strip=wing.strip[i];
+            auto& panel=parts_[(i<rings-1?RootL:WingL)+side];
+            if(panel.detached)continue;
+            const auto share=strip.area*strip.fraction/alive;
+            const Vec force{0.,strip.normal+(flex.wing[side].air_normal_n-wing.normal)*share,strip.drag};
+            panel.air_force+=force;
+            panel.air_moment+=(strip.point-panel.center).cross(force);
+        }
+    }
+    if(!aero_sampled_)return;
+    // Reconcile with the applied whole-body wrench, in right/up/aft
+    // axes. The rigid-body solution already includes fin and wing terms.
+    // Only its residual goes to the fuselage and horizontal stabilizers.
+    Vec residual=f.aero_force;
+    residual.y=f.aero_normal_n;
+    Vec moment{f.aero_pitch_nm,-f.aero_yaw_nm,-f.aero_roll_nm};
+    for(const auto& p:parts_){
+        residual-=p.air_force;
+        moment-=(p.center-f.mass_center).cross(p.air_force)+p.air_moment;
+    }
+    Vec centroid{};
+    double area=0.;
+    for(int id:{Keel,Nose,Tail,StabL,StabR}){
+        const auto& p=parts_[id];
+        area+=p.reference_area;centroid+=p.center*p.reference_area;
+    }
+    if(area<1.e-7)return;
+    centroid=centroid/area;
+    moment-=(centroid-f.mass_center).cross(residual);
+    double lever=0.;
+    for(int id:{Keel,Nose,Tail,StabL,StabR}){
+        const auto& p=parts_[id];
+        lever+=p.reference_area*(p.center.z-centroid.z)*(p.center.z-centroid.z);
+    }
+    Vec unbalanced=moment;
+    for(int id:{Keel,Nose,Tail,StabL,StabR}){
+        auto& p=parts_[id];
+        if(p.reference_area<=0.)continue;
+        const Vec arm=p.center-centroid;
+        const Vec couple=Vec{moment.y,-moment.x,0.}*(arm.z*p.reference_area/std::max(.001,lever));
+        p.air_force=residual*(p.reference_area/area)+couple;
+        unbalanced-=arm.cross(couple);
+    }
+    parts_[Keel].air_moment=unbalanced;
+}
+
+void Structure::water_impulse(int side,Vec point,Vec local){
+    const auto& root=spec_.plan.ribs[0];
+    const auto seat=root.point(side,.383);
+    // Save angular impulse only. The hydrodynamic solver already applied
+    // the net force to the body and debited local crushing work.
+    water_moment_[side]+=(point-seat).cross(local);
+}
+
+void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoads* flow) {
+    distribute_air(f,flex,flow);
     std::array<Vec,part_count> loads{};
     const double g=std::clamp(f.nz,-40.,58.)*gravity;
     const Vec omega{f.q_rad_s,-f.r_rad_s,-f.p_rad_s};
     const auto rotating=[&](Vec arm){
+        arm-=f.mass_center;
         return f.angular_accel.cross(arm)+omega.cross(omega.cross(arm));
     };
     const double stress_decay=std::exp(-fixed_dt*7.425);
@@ -704,18 +808,21 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
         // fuel/store mass here silently strengthened the structure at high
         // takeoff mass. Estimate the cap area from the reference design load.
         const double denominator=std::max(1.,ElasticAirframe::design_moment(spec_));
-        bending_load_[i]=flex.wing[i].root_moment_nm/denominator;
+        const auto water=water_moment_[i]/fixed_dt;
+        water_moment_[i]={};
+        const double bending=flex.wing[i].root_moment_nm+(i?water.z:-water.z);
+        bending_load_[i]=bending/denominator;
         const auto mat=section_material(spec_,RootL+i);
         const auto root=spec_.plan.ribs[0];
         const double gauge=.32*.076*spec_.dry_mass/(mat.density*spec_.area_m2);
         const double box=.48*root.chord()*.79*root.depth;
-        torsional_shear_[i]=flex.wing[i].torsion_nm/std::max(1.e-9,2.*box*gauge);
-        const double overMoment=std::max(0.,std::abs(flex.wing[i].root_moment_nm)/denominator-1.);
+        torsional_shear_[i]=(flex.wing[i].torsion_nm+water.x)/std::max(1.e-9,2.*box*gauge);
+        const double overMoment=std::max(0.,std::abs(bending)/denominator-1.);
         // Bending work is charged to the spar cap below. Do not charge
         // the same section another interval of fuselage nz fatigue.
         fatigue_load_[WingL+i]=overMoment*.27;
         fatigue_load_[RootL+i]=0.;
-        loads[StabL+i].y+=f.aero_pitch_nm/(.85*spec_.length_m);
+        if(!aero_sampled_ && !flow)loads[StabL+i].y+=f.aero_pitch_nm/(.85*spec_.length_m);
     }
     for(int i=0;i<max_stations;++i){
         auto& store=parts_[Pylon0+i];
@@ -735,8 +842,10 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
         loads[Pylon0+i]=reaction;
         // The modal solution already subtracts store inertia, whereas the
         // truss now contains the actual store. Return that term exactly once.
-        loads[RootL+i%2].y+=.59*store.payload*g;
-        loads[WingL+i%2].y+=.41*store.payload*g;
+        if(!spec_.body_station(i)){
+            loads[RootL+i%2].y+=.59*store.payload*g;
+            loads[WingL+i%2].y+=.41*store.payload*g;
+        }
         const double nominal=station_strength(i);
         const Vec eccentric=arm-store.center;
         const double moment=eccentric.cross(reaction).length();
@@ -754,21 +863,28 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
     for(int i=0;i<(spec_.twin_fin?2:1);++i){
         auto& fin=parts_[FinL+i];
         if(fin.detached)continue;
-        const auto velocity=omega.cross(fin.center);
-        const double beta=f.beta_deg*radians+std::atan2(velocity.x,std::max(1.,f.tas_mps));
-        const double deflection=lifting_[i].rudder.angle;
-        const double area=spec_.area_m2/(spec_.twin_fin?2.:1.);
-        // Match the small-angle side-force derivatives from aircraft.py.
-        // The local tail sees the rate term in beta already.
-        const double coefficient=.201*std::tanh((.62*beta+.147*deflection/.417)/.201);
-        const double force=-f.qbar_pa*area*coefficient*(1.-missing(FinL+i));
+        const double force=fin.air_force.x;
         loads[FinL+i].x+=force;
         const double lever=std::max(.1,fin.half.y);
-        const double bending=std::abs(force)*lever;
+        const Vec inertia=(rotating(fin.center)+Vec{f.acceleration.x,g,f.acceleration.z})*fin.mass;
+        const double twist=flow?flow->moment[FinL+i].z:0.;
+        const double bending=std::abs((force-inertia.x)*lever-twist);
         const double design=(spec_.dry_mass+.75*spec_.fuel_capacity_kg)*gravity*
             std::clamp(.14*spec_.limit_g,.62,1.48)*lever/(spec_.twin_fin?2.:1.);
-        const double excess=std::max(0.,bending/std::max(1.,design)-1.);
+        fin.bending_ratio=bending/std::max(1.,design*std::max(.05,fin.mount*(1.-.79*fin.fire)));
+        const double excess=std::max(0.,fin.bending_ratio-1.);
         fatigue_load_[FinL+i]=std::max(fatigue_load_[FinL+i],excess);
+    }
+    if(aero_sampled_ && !flow)
+        for(int id:{Keel,Nose,Tail,StabL,StabR})loads[id]+=parts_[id].air_force;
+    if(flow){
+        // After loss of flight control use the same distributed pressures
+        // that accelerated the free body. There is no intact-wing solution.
+        for(int id=0;id<part_count;++id){
+            if(!parts_[id].active || parts_[id].detached)continue;
+            loads[id]=flow->force[id]-Vec{0.,g,0.}*parts_[id].mass;
+            if(pylon(id))loads[id]-=(rotating(parts_[id].center)+Vec{f.acceleration.x,0.,f.acceleration.z})*parts_[id].mass;
+        }
     }
     for(int id=0;id<part_count;++id)if(!parts_[id].detached)parts_[id].applied_load=loads[id];
     for(auto& n:nodes_) {
@@ -784,12 +900,32 @@ void Structure::load(const FlightState& f,const ElasticState& flex) {
             n.force*=std::clamp(1.-(n.base.y-part.center.y)/part.half.y,0.,2.);
         }
     }
+    for(int id=0;id<part_count;++id){
+        if(!flow && id!=Keel)continue;
+        if(!parts_[id].active || parts_[id].detached || parts_[id].air_moment.squared()<1.e-9)continue;
+        // Distribute the pressure couple as balanced forces on the frame
+        // about the surviving node centroid. Principal-axis approximation.
+        Vec centre{},inertia{};int count=0;
+        auto* first=&nodes_[begin_[id]];
+        for(int j=0;j<cell_nodes;++j)if(first[j].connected){centre+=first[j].base;++count;}
+        if(count<2)continue;
+        centre=centre/count;
+        for(int j=0;j<cell_nodes;++j)if(first[j].connected){
+            auto r=first[j].base-centre;
+            inertia+=Vec{r.y*r.y+r.z*r.z,r.x*r.x+r.z*r.z,r.x*r.x+r.y*r.y};
+        }
+        Vec moment=parts_[id].air_moment+(parts_[id].center-centre).cross(parts_[id].air_force);
+        Vec couple{moment.x/std::max(.001,inertia.x),moment.y/std::max(.001,inertia.y),
+                   moment.z/std::max(.001,inertia.z)};
+        for(int j=0;j<cell_nodes;++j)if(first[j].connected)
+            first[j].force+=couple.cross(first[j].base-centre);
+    }
     if(aero_sampled_)for(int side=0;side<2;++side){
         const auto& wing= lifting_[side];
         const auto& mode=flex.wing[side];
         double hang=0.;
-        for(int station=Pylon0+side;station<=Pylon5;station+=2)
-            if(!parts_[station].detached)hang+=parts_[station].payload*g;
+        for(int station=Pylon0+side;station<part_count;station+=2)
+            if(!parts_[station].detached && !spec_.body_station(station-Pylon0))hang+=parts_[station].payload*g;
         const double target=mode.load_n+hang;
         // Preserve total lift from the rigid-body solve and distribute its
         // pressure by local area, incidence and load path. This allows one
@@ -1077,7 +1213,12 @@ void Structure::field(float* buffer,const FlightState& f)const{
         double heat=p.fire;
         if(engine(id))for(int i=0;i<spec_.engine_count;++i)
             if(id==engine_part(i))heat=std::max(heat,saturate((f.engines[i].egt_c-15.)/830.));
-        set(2,id,{p.stress,p.fatigue,missing(id)},heat);
+        set(2,id,{std::max(p.stress,p.bending_ratio),p.fatigue,missing(id)},heat);
+        // Unused columns in the strip rows carry local flow and pressure.
+        // Keep recording dimensions unchanged and leave old tapes readable.
+        static_assert(part_count+section_count<=surface_width);
+        set(section_count+id,32,p.air_force,p.reference_area);
+        set(section_count+id,33,p.incident,p.bending_ratio);
         // Wing fields occupy columns 0..49 of rows 36..59. Record
         // surface openings alongside them, including in replay snapshots.
         static_assert(36+Pylon0<=60 && span_cells+openings_per_part<=surface_width);
@@ -1115,6 +1256,7 @@ void Structure::field(float* buffer,const FlightState& f)const{
             set(i,32+side,{strip.normal/std::max(.001,strip.area),strip.drag/std::max(.001,strip.area),
                 strip.incidence},strip.attached);
             set(i,34+side,strip.point,strip.fraction);
+            set(i+section_count,34+side,strip.airflow,strip.area);
         }
         if(!wing.pierced)continue;
         for(int i=0;i<span_cells;++i)
@@ -1169,6 +1311,22 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
             }
         }
         if(branch.inhibitor>0.){bay.fire=0.;bay.heat*=std::exp(-fixed_dt*4.);}
+        // Advection toward a hot exposed powerplant. Evaluate distance to
+        // the casing, not the distance to the centre of a named fuselage.
+        if(!motor.detached && branch.inhibitor<=0. && branch.temperature>0.)
+            for(int id:{Keel,RootL,RootR,Tail}){
+                auto& wet=parts_[id];
+                if(wet.detached || wet.mist<=0. || !wet.breached)continue;
+                const auto ray=motor.center-wet.breach;
+                const Vec downstream=-motor.incident.normalized();
+                const auto pass=wet.breach+downstream*std::max(0.,ray.dot(downstream));
+                const double distance=motor.distance(pass);
+                const double plume=std::max(.03,motor.half.x*.33)+.08*ray.length();
+                const double exposed=motor.internal_engine?1.-section_health(id):1.;
+                const double contact=exposed*std::exp(-distance*distance/(plume*plume));
+                const double heat=std::max(branch.temperature,motor.fire);
+                if(heat>wet.heat)wet.heat=std::lerp(wet.heat,heat,-std::expm1(-fixed_dt*contact*14.));
+            }
         if(powered&&motor.fire>0.){
             const double escaped=std::min(feed*1.36,1.1*motor.fire);
             bay.mist=std::min(1.,bay.mist+fixed_dt*escaped);
@@ -1196,12 +1354,12 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
     }
 }
 
-void Structure::update(const FlightState& f,const SystemsState& sys,const ElasticState& flex) {
+void Structure::update(const FlightState& f,const SystemsState& sys,const ElasticState& flex,const AirLoads* flow) {
     for(int i=0;i<2;++i)intake_[i]=sys.intake[i].ramp;
     speed_brake_=sys.controls.speed_brake;
     pilot_.update(f.nz);
     progress_crush();
-    load(f,flex);
+    load(f,flex,flow);
     // The flight clock, contact search and input processing never skip a
     // tick. Only collect elastic reactions while the individual lattice is
     // far from contact, onset of yield and changes in angular velocity.
@@ -1217,9 +1375,9 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
         urgent|=part.fire>.001 || part.stress>.58 || part.load_factor>.8;
     }
     refine_=urgent;
-    // The live 720 Hz world resolves every load step. Retain the
+    // The live 480 Hz world resolves every load step. Retain the
     // former cadence for offline comparisons and previous tape inputs.
-    const int desired=physics_hz==max_physics_hz || urgent || last_excitation_>.83 ? physics_hz :
+    const int desired=physics_hz>=live_physics_hz || urgent || last_excitation_>.83 ? physics_hz :
             last_excitation_>.31 ? 180 : last_excitation_>.047 ? 90 : 30;
     const int stride=std::max(1,physics_hz/desired);
     solve_hz_=double(physics_hz)/stride;
@@ -1240,15 +1398,9 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
     feed_fire(f,sys);
 }
 
-void Structure::residual(const FlightState& f,const SystemsState& sys){
-    // Panel pressures and local ground loads are supplied as impulses by
-    // the free-body solver. Avoid another application of the intact wing.
-    FlightState unloaded=f;
-    unloaded.nz=0.;unloaded.aero_pitch_nm=0.;unloaded.wow=false;
-    unloaded.wheels={};unloaded.acceleration={};unloaded.angular_accel={};unloaded.qbar_pa=0.;
-    for(auto& e:unloaded.engines)e.thrust_n=0.;
+void Structure::residual(const FlightState& f,const SystemsState& sys,const AirLoads& flow){
     aero_sampled_=false;
-    update(unloaded,sys,{});
+    update(f,sys,{},&flow);
     for(int side=0;side<2;++side)frame_rails(side,{},last_sweep_);
 }
 
@@ -1320,7 +1472,7 @@ std::vector<Separation> Structure::take_detached() {
     return out;
 }
 bool Structure::lost() const {
-    return parts_[Keel].integrity()<.102 || parts_[Tail].detached ||
+    return section_health(Keel)<.102 || parts_[Tail].detached ||
            (parts_[RootL].detached && parts_[RootR].detached);
 }
 std::array<double,2> Structure::wing_integrity() const {

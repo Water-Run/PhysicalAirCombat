@@ -87,6 +87,7 @@ struct SystemsState {
     double surge_heat_j=0.;
     double charge = 1;
     double trim = 0;
+    Vec column{}; // equivalent roll, pitch and pedal deflection after manual trim
     GearLock gear_lock = GearLock::none;
     bool powered = false;
     bool generator = false;

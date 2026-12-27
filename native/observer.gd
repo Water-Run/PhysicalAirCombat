@@ -33,9 +33,14 @@ func options(frame:Dictionary)->Array:
     if frame.is_empty():return list
     for p in [frame.own]+frame.peers:
         var pilot:bool=p.slot==frame.slot
-        if int(p.end)==6:continue
+        var escape:Dictionary=p.get("escape",{})
+        if escape.get("launched",false) and escape.has("person"):
+            list.append({"key":"pilot"+str(int(p.slot)),"name":"离机飞行员    "+str(p.id)+"    #"+str(int(p.slot)+1),
+                "slot":int(p.slot),"kind":"crew","p":{"position":escape.person,"velocity":escape.get("speed",[0.,0.,0.])}})
+        if int(p.end)==6 and (not pilot or survivor(frame).is_empty()):continue
         var key:="own" if pilot else "a"+str(int(p.slot))
         var prefix:="本机" if pilot else ("友机" if p.team==frame.own.team else "其他飞机")
+        if escape.get("launched",false):prefix="原机身" if int(p.end)!=6 else "机身残件"
         var name:=LABEL.title(p.id,int(config.get("naming",2)))
         list.append({"key":key,"name":prefix+"    "+name+"    #"+str(int(p.slot)+1),"slot":int(p.slot),"kind":"aircraft","p":p})
         if not config.get("observe_attached",false):continue

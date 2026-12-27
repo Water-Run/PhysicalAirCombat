@@ -3,6 +3,7 @@ extends RefCounted
 ## Single inventory for the panel editor and physical input binding table.
 ## Entries are [title, initial key, icon, design size, normalized anchor].
 const ITEMS:={
+    "sim_rate":["模拟倍率","","activity",Vector2(250,75),Vector2(.5,0.)],
     "axes":["操纵轴","Alt+X","game--console",Vector2(231,176),Vector2(0,1)],
     "view_strip":["飞行数据条","Ctrl+Shift+I","analytics",Vector2(0,70),Vector2(.5,1)],
     "fps":["性能监视器","Alt+Shift+F","chart--line",Vector2(354,197),Vector2(1,0)],
@@ -29,7 +30,7 @@ const LAYOUTS:=[
     ["默认",[]],["基础飞行",["readings","view_strip"]],["起降",["landing_info","motors","view_strip"]],
     ["操纵",["axes","aero_info","view_strip"]],["机体",["crew_status","supply","alerts"]],
     ["动力",["motors","aero_info"]],["导航",["position_info","view_strip"]],
-    ["性能",["fps","view_strip"]],["试验",["axes","readings","motors","fps","aero_info"]],
+    ["性能",["fps","view_strip"]],["试验",["axes","sim_rate","readings","motors","fps","aero_info"]],
     ["纯景",[]]
 ]
 

@@ -52,7 +52,7 @@ func setup(which:String,data:Dictionary,choices:Array,map_mode:bool,change:Calla
         target.alignment=HORIZONTAL_ALIGNMENT_LEFT
         target.add_theme_font_override("font",C.font(2))
         var outline:=preload("res://silhouette.gd").new()
-        outline.chart=catalog.get(key,{})
+        outline.model=key
         outline.mouse_filter=Control.MOUSE_FILTER_IGNORE
         outline.active=current
         C.place(target,outline,space*.49,10.,space*.45,75.)
