@@ -161,7 +161,7 @@ def runs(nodes,edges,adjacent):
     assert len(used)==len(edges)
 
 
-def clear_infill(buckets,out,sheds,column):
+def clear_infill(buckets,out,sheds,column,city):
     """Exclude only generated infill overlapping a visible right of way.
 
     Keep original district records intact. Both runtime readers consume
@@ -191,9 +191,9 @@ def clear_infill(buckets,out,sheds,column):
         shelters.append((roof.centroid.x,roof.centroid.y,roof.area,
                          max(docks[i][1][7] for i in covered)+9.0,covered))
     ignore={}
-    for district in json.loads((DATA/"city/districts.json").read_text("utf8")):
+    for district in json.loads((city/"districts.json").read_text("utf8")):
         key=district["key"]
-        with (DATA/"city"/(key+".blocks")).open("rb") as f:
+        with (city/(key+".blocks")).open("rb") as f:
             tag,count,lon,lat,e,n=struct.unpack("<4sIdddd",f.read(40))
             assert tag==b"BL01"
             bld=np.fromfile(f,dtype="<f4",count=10*count).reshape(-1,10)
@@ -237,7 +237,7 @@ def clear_infill(buckets,out,sheds,column):
     return sum(len(v["skip"]) for v in ignore.values())
 
 
-def generate(source,out):
+def generate(source,out,city=DATA/"city"):
     nodes,edges,adjacent,info,platforms,routes,stations,sheds=collect(source)
     distance=distance_to_land(edges,adjacent)
     points=[]
@@ -344,7 +344,7 @@ def generate(source,out):
             posts=posts[~free]
         info["omitted_conflicting_masts"]=len(posts)
     out.parent.mkdir(parents=True,exist_ok=True)
-    info["excluded_infill"]=clear_infill(buckets,out.with_name("rail-clearance.json"),sheds,column)
+    info["excluded_infill"]=clear_infill(buckets,out.with_name("rail-clearance.json"),sheds,column,city)
     with out.open("wb") as dst:
         dst.write(struct.pack("<4sI",b"RR01",len(buckets)))
         for key,rows in sorted(buckets.items()):

@@ -28,7 +28,7 @@ python -B tests/test_plan_terrain.py
 
 ## 离线高程包
 
-[随仓高程包](../data/terrain/strait.acd)来自 [AWS 的 Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，采用 [Skadi](https://github.com/tilezen/joerd/blob/master/docs/formats.md) 的 80 个 3,601 × 3,601 高程块。[原始数据的校验清单](../data/terrain/source.sha256)记录每个文件的 SHA-256。机场数据按 [OurAirports 的公开数据](https://ourairports.com/data/)整理，14 条跑道分布于 12 座机场。展示采用设计标高与平整后的跑道，花莲两条相邻跑道共享标高。仅用于游戏。
+[随仓高程包](../data/terrain/strait.acd)来自 [AWS 的 Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/)，采用 [Skadi](https://github.com/tilezen/joerd/blob/master/docs/formats.md) 的 80 个 3,601 × 3,601 高程块。[原始数据的校验清单](../data/terrain/source.sha256)记录每个文件的 SHA-256。机场数据按 [OurAirports 的公开数据](https://ourairports.com/data/)整理，15 条场景跑道记录分布于 12 座机场。展示采用设计标高与平整后的跑道，花莲两条相邻跑道共享标高。仅用于游戏。
 
 重建时在独立 Python 环境安装 NumPy，执行 `python tools/bake_terrain.py`。工具从公共数据源拉取缺少的原始块并缓存在 `local/cache/`，检验哈希后才重建。若修改[机场数据](../data/airfields.json)，还应执行 `python tools/aircraft.py` 以同步 C++ 跑道定义。
 
@@ -75,7 +75,7 @@ Mapzen Terrain Tiles. Global ETOPO1 terrain data from the U.S. National Oceanic 
 
 ## 闽东和莆田沿海扩展
 
-这次合入已有的宁德、三都澳、霞浦、嵛山岛、莆田、秀屿、湄洲岛和南日岛数据。全图共 118 个碰撞和绘制分区，20 个城镇影像页，另有福州主城。用 `tools/coast_municipal.py` 生成，输入的 OSM 和遥感数据分别见[城市许可](../data/city/NOTICE.txt)与[地表许可](../data/surface/NOTICE.txt)。以下统计包含福州，程序补建和有轮廓记录的建筑分列。
+这次合入已有的宁德、三都澳、霞浦、嵛山岛、莆田、秀屿、湄洲岛和南日岛数据。该阶段全图共 118 个碰撞和绘制分区，20 个城镇影像页，另有福州主城。用 `tools/coast_municipal.py` 生成，输入的 OSM 和遥感数据分别见[城市许可](../data/city/NOTICE.txt)与[地表许可](../data/surface/NOTICE.txt)。以下统计包含福州，程序补建和有轮廓记录的建筑分列。
 
 | 有轮廓记录 | 连片城区补建 | 郊区补建 | 村镇补建 | 山地补建 |
 | ---: | ---: | ---: | ---: | ---: |
@@ -84,3 +84,28 @@ Mapzen Terrain Tiles. Global ETOPO1 terrain data from the U.S. National Oceanic 
 水面接触和地表着色现在共用 `metro.water` 的 WT01 文件头。西北角、经纬度采样率和行列数决定覆盖范围。着色器用的 `metro.grid` 每个像素来自 2×2 个接触格，数值为湿格数乘 63。远景仍会按距离滤波，河岸有约一个显示像素的混合区。NL01 灯光图的旧版和扩展版分别按各自的地理范围投影，压缩画质不改变边界。
 
 运行 `python -B tests/test_settlements.py` 可逐格复核水域、城镇遮罩分页、分区原点、连续碰撞索引与补建统计。最后一项补建重算需要本机地类缓存。自动检查不能证实每座桥的高度，也不能替代低空日夜飞越。
+
+## 厦门湾、泉州与金门
+
+厦门岛、高崎与集美、海沧、翔安、同安、金城与烈屿、金湖与金沙、泉州老城、洛江、晋江、石狮和水头共新增 12 页。另有 21 块周边分区衔接道路和桥梁。全图共 151 个分区、32 个城镇页和福州主城。33 个新增分区合计 19,656 个轮廓建筑、470,132 个估算建筑，另重建泉州湾北侧两个旧分区。统计为铁路净空剔除之前的数值。全图场景按记录跳过与轨道相交的 3,966 栋补楼。
+
+| 鼓浪屿与厦门岛 | 金门 |
+| --- | --- |
+| ![鼓浪屿上空](media/bay-island.webp) | ![金门西部](media/bay-kinmen.webp) |
+| ![厦门湾白天](media/bay-harbor.webp) | ![厦门湾灯光](media/bay-harbor-night.webp) |
+| ![泉州沿江](media/bay-river.webp) | ![金门大桥附近](media/bay-strait.webp) |
+| ![厦门高崎](media/bay-ZSAM.webp) | ![晋江跑道反向进近](media/bay-ZSQZ-opposite.webp) |
+
+[福建](https://download.geofabrik.de/asia/china/fujian.html)和[台湾](https://download.geofabrik.de/asia/taiwan.html)取自 Geofabrik 2026-12-25 同日提取。两份数据互补，金门使用后者。只提取游戏需要的公开地物。相同记录去重，按已建分区和跑道预留道路与建筑空间。按游戏跑道轴线、横向偏移、楼体包围半径和地面标高限制自动推测的楼高，保留标注的楼高与楼层。倾斜面仅是场景补建规则。楼层、岸线、桥墩、灯光密度和低空接触仍受数据分辨率限制，地景不能用于导航。
+
+岛间海面在原始高程中有几米的正值，导致水面和接触属性同时出错。利用 [ESA WorldCover 2021](https://esa-worldcover.org/en/data-access) 的地类概览，在覆盖块里查找同时连到东边和南边的最大水域。仅在厦门湾及附近的校正范围将这些格位写入高程的海面编码，再按跑道标高整平。306,608 个采样点覆盖这片海面，包含已有负值。公开的 `bay.sea` 供离线烘焙，`strait.acd` 中的负值只表示海水，绝对值无水深意义。90 至 120 米量级的高程网格仍会简化窄水道、小岛和堤岸。内河掩膜与灯图覆盖经度 117.75 至 120.75、纬度 24.125 至 27.125。原水域掩膜重叠区域逐字节相同。
+
+离线重建使用 NumPy、SciPy、rasterio、tifffile、osmium 和 Shapely。备好原城市生成的 `local/bake/metro/public.jsonl`、哈希清单对应的地形、地类缓存和两份 PBF 后，按顺序执行以下命令。更换海岸遮罩时重跑第一行。仅重新生成高程时可直接使用库内的 `bay.sea`。
+
+```sh
+python tools/bay_water.py
+python tools/bake_terrain.py
+python tools/bay_municipal.py --refresh
+```
+
+候选在 `local/bake/bay-ready`。复核 `manifest.json` 后，按清单将 `towns.webp` 放到 `data/surface`，其余文件放到 `data/city`。再运行 `tests/test_settlements.py` 与 `terrain_atlas`。用 `native/tests/land.gd` 依次传入 `-- 2 bay ZSAM`、`-- 2 bay ZSQZ`、`-- 2 bay RCBS` 复拍三座机场正反两端、岛间水面和夜景。

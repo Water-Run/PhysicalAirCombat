@@ -44,6 +44,13 @@ int main(int argc,char** argv) {
                 "Fuzhou Yixu is the default");
         require(t.surface(23.47,120.956)>3300, "Yushan high ground");
         require(t.elevation(24.0,119.1)<0, "strait water");
+        // The old DEM put open water between the islands several metres
+        // above sea level. Sample the physical surface and render grid.
+        require(t.surface(24.454,118.046)==0. && t.surface(24.444,118.045)==0., "west channel");
+        require(t.surface(24.467,118.057)==0. && t.surface(24.48,118.224)==0., "bay channels");
+        require(t.surface(24.450,118.061)>2., "Gulangyu land");
+        const auto bay=t.region(118,24,1,1);
+        require(bay[409*901+41]<0. && bay[405*901+55]>0., "bay in render grid");
         require(t.elevation(23.57,119.63)>0, "Penghu");
         require(t.elevation(22.047,121.548)>0, "Lanyu");
         require(t.elevation(27.84,117.73)>400, "Wuyi hills");

@@ -1,0 +1,14 @@
+[
+  {"key":"xiamen","name":"厦门 · 思明与鼓浪屿","lat":24.4690,"lon":118.1000,"width":16000,"height":13600},
+  {"key":"gaoqi","name":"厦门 · 高崎与集美","lat":24.5940,"lon":118.0970,"width":16000,"height":14400},
+  {"key":"haicang","name":"厦门 · 海沧","lat":24.5010,"lon":117.9570,"width":13600,"height":15200},
+  {"key":"xiangan","name":"厦门 · 翔安","lat":24.5890,"lon":118.2480,"width":16000,"height":16000},
+  {"key":"tongan","name":"厦门 · 同安","lat":24.7210,"lon":118.1430,"width":17600,"height":14800},
+  {"key":"jincheng","name":"金门 · 金城与烈屿","lat":24.4330,"lon":118.2910,"width":14000,"height":12000},
+  {"key":"jinhu","name":"金门 · 金湖与金沙","lat":24.4620,"lon":118.4260,"width":14000,"height":13200},
+  {"key":"quanzhou","name":"泉州 · 鲤城与丰泽","lat":24.9050,"lon":118.5820,"width":16800,"height":14400},
+  {"key":"luojiang","name":"泉州 · 洛江与城东","lat":24.9330,"lon":118.7380,"width":16000,"height":14400},
+  {"key":"jinjiang","name":"晋江 · 青阳","lat":24.7900,"lon":118.5670,"width":16000,"height":14000},
+  {"key":"shishi","name":"石狮","lat":24.7440,"lon":118.7150,"width":15200,"height":14400},
+  {"key":"shuitou","name":"南安 · 水头与安海","lat":24.7070,"lon":118.4030,"width":15600,"height":12800}
+]

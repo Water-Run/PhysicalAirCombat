@@ -13,7 +13,7 @@
   "height_m": 18832,
   "patch_m": 2000,
   "stats": {
-    "buildings": 31,
+    "buildings": 30,
     "bridge_m": 5276,
     "decks": 395,
     "piers": 82,
@@ -21,13 +21,13 @@
     "max_joint_error_mm": 0.0,
     "max_open_error_mm": 0.0,
     "bridge_runs": 57,
-    "infill": 28492
+    "infill": 28442
   },
   "settlements": {
     "model": "settlement-2",
-    "urban": 18600,
-    "suburbs": 9746,
-    "rural": 119,
-    "hills": 27
+    "urban": 18598,
+    "suburbs": 9706,
+    "rural": 112,
+    "hills": 26
   }
 }

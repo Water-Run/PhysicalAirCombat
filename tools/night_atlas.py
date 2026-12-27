@@ -10,8 +10,8 @@ import numpy as np
 from scipy.ndimage import gaussian_filter
 
 CITY=Path(__file__).resolve().parents[1]/"data"/"city"
-W,H=4096,3840
-WEST,NORTH,LON_SPAN,LAT_SPAN=118.25,27.125,2.5,2.25
+W,H=5120,5120
+WEST,NORTH,LON_SPAN,LAT_SPAN=117.75,27.125,3.,3.
 
 def generate(city=CITY):
     buildings=np.zeros((H,W),np.float32)

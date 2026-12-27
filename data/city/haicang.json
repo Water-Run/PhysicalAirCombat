@@ -1,0 +1,37 @@
+{
+  "extract": [
+    "fujian-261225.osm.pbf",
+    "taiwan-261225.osm.pbf"
+  ],
+  "origin": [
+    24.501,
+    117.957
+  ],
+  "scale": [
+    101353.98203334301,
+    110765.5112318799
+  ],
+  "cell_m": 4,
+  "width_m": 13600,
+  "height_m": 15200,
+  "patch_m": 2000,
+  "stats": {
+    "buildings": 575,
+    "tagged": 42,
+    "bridge_m": 99384,
+    "decks": 8575,
+    "piers": 2110,
+    "road_m": 928501,
+    "max_joint_error_mm": 0.0,
+    "max_open_error_mm": 0.0,
+    "bridge_runs": 357,
+    "infill": 23757
+  },
+  "settlements": {
+    "model": "settlement-2",
+    "urban": 20570,
+    "suburbs": 3083,
+    "rural": 34,
+    "hills": 70
+  }
+}

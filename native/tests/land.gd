@@ -27,6 +27,18 @@ func _initialize() -> void:
     scene.add_child(land)
     var fields:Array=JSON.parse_string(FileAccess.get_file_as_string(data+"/airfields.json"))
     airport=fields[0]
+    var params:=OS.get_cmdline_user_args()
+    if params.has("bay"):
+        var selected:="ZSAM"
+        if params.size()>2:selected=params[2]
+        for item in fields:
+            if item.id==selected:
+                airport=item
+                break
+        if airport.id!=selected:
+            push_error("Missing requested field "+selected)
+            quit(1)
+            return
     geo.set_origin(GEO.field_location(airport,144.,0.,1.41))
     var quality:=2
     if not OS.get_cmdline_user_args().is_empty():
@@ -116,6 +128,29 @@ func run() -> void:
             for shade in [false,true]:
                 var suffix:=("-flight" if moving else "-drift")+("-on" if shade else "-off")
                 await _sequence(key+suffix,631. if moving else 1041.,moving,shade,method)
+        quit()
+        return
+    if parameters.has("bay"):
+        var approach:=GEO.field_location(airport,-1050.,0.,115.)
+        var prefix:="bay-"+str(airport.id)
+        await photo(prefix,approach,airport.heading,-4.6,0,11.5)
+        var other:=GEO.field_location(airport,airport.length+1050.,0.,115.)
+        await photo(prefix+"-opposite",other,airport.heading+180.,-4.6,0,11.5)
+        if airport.id=="ZSAM":
+            await photo("bay-island",[24.4385,118.0600,716.],13.,-33.,0,15.5)
+            await photo("bay-harbor",[24.4500,118.051,264.],57.,-16.,0,11.9)
+            await photo("bay-harbor-night",[24.4500,118.051,735.],57.,-16.,0,21.9)
+            await photo("bay-rail",[24.6400,118.07082,213.],-116.,-26.,0,15.)
+            await photo("bay-strait",[24.4684,118.2437,709.],139.,-17.,0,14.)
+        elif airport.id=="RCBS":
+            await photo("bay-kinmen",[24.4193,118.304,407.],42.,-28.,0,12.5)
+        elif airport.id=="ZSQZ":
+            await photo("bay-river",[24.8886,118.5706,695.],31.,-22.,0,10.8)
+        if land.regions.size()<32 or land.city_glow==null or city.districts.is_empty():
+            push_error("Missing district, lights or geometry")
+            quit(2)
+            return
+        print("Districts ",land.regions.size()," near ",city.districts.keys())
         quit()
         return
     if parameters.has("rail"):

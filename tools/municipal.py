@@ -38,12 +38,12 @@ def sectors(zone):
             yield dict(key=f"fz{ix:02}{iy:02}",lon=round(x,6),lat=round(y,6),
                        width=int(math.ceil(w/8.)*8),height=int(math.ceil(h/8.)*8))
 
-def partition(sections):
+def partition(sections, source=None):
     bounds=[extent(s).buffer(.0004) for s in sections]
     tree=shapely.STRtree(bounds)
     files=[(STAGE/(i["key"]+".data")).open("w",encoding="utf8") for i in sections]
-    with (STAGE/"public.jsonl").open(encoding="utf8") as source:
-        for line in source:
+    with (source or STAGE/"public.jsonl").open(encoding="utf8") as records:
+        for line in records:
             values=json.loads(line)
             array=np.asarray(values[1],np.float64)
             if not len(array):continue

@@ -11,20 +11,25 @@ from metro_source import STAGE,admin_area
 from city import OUTPUT,polygon
 import shapely
 
-WEST,SOUTH,EAST,NORTH=118.25,24.875,120.75,27.125
+WEST,SOUTH,EAST,NORTH=117.75,24.125,120.75,27.125
 STEP=6144
 W,H=int((EAST-WEST)*STEP),int((NORTH-SOUTH)*STEP)
-def bake():
+def bake(extra=None):
+    if extra is None:
+        regions=json.loads((OUTPUT/"regions.json").read_text("utf8"))
+        extended=any(r["key"]=="xiamen" for r in regions)
+        extra=[STAGE.parent/name/"public.jsonl" for name in ("bay","kinmen")] if extended else []
     zone=admin_area()
     print("Registry",zone.bounds,flush=True)
     (STAGE/"boundary.geojson").write_text(shapely.to_geojson(zone),encoding="utf8")
     shapes=[]
-    with (STAGE/"public.jsonl").open(encoding="utf8") as input_file:
-        for line in input_file:
-            if not line.startswith(('["water"', '["line_water"')):continue
-            tag,pts,extra,*rest=json.loads(line)
-            p=polygon(pts,extra) if tag=="water" else LineString(pts).buffer(extra/213000.,quad_segs=2)
-            if not p.is_empty:shapes.append((p,1))
+    for path in [STAGE/"public.jsonl",*extra]:
+        with path.open(encoding="utf8") as input_file:
+            for line in input_file:
+                if not line.startswith(('["water"', '["line_water"')):continue
+                tag,pts,extra,*rest=json.loads(line)
+                p=polygon(pts,extra) if tag=="water" else LineString(pts).buffer(extra/213000.,quad_segs=2)
+                if not p.is_empty:shapes.append((p,1))
     transform=from_bounds(WEST,SOUTH,EAST,NORTH,W,H)
     bitmap=rasterize(shapes,out_shape=(H,W),transform=transform,dtype="uint8")
     def sample(lon,lat):

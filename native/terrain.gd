@@ -104,14 +104,18 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
         if stream.get_buffer(4).get_string_from_ascii()=="NL01":
             var w:=stream.get_32()
             var h:=stream.get_32()
-            if w==4096 and (h==3840 or h==3072):
+            var bay:=w==5120 and h==5120
+            if bay or (w==4096 and (h==3840 or h==3072)):
                 var lit:=stream.get_buffer(stream.get_length()-12).decompress(w*h*2,FileAccess.COMPRESSION_DEFLATE)
                 if lit.size()==w*h*2:
                     var nights:=Image.create_from_data(w,h,false,Image.FORMAT_RG8,lit)
                     if low:nights.resize(w/2,h/2,Image.INTERPOLATE_BILINEAR)
                     nights.generate_mipmaps()
                     result["lamps"]=nights
-                    result["light_bounds"]=Rect2(118.25,27.125,2.5,-2.25) if h==3840 else Rect2(118.25,26.75,2.5,-1.75)
+                    if bay:
+                        result["light_bounds"]=Rect2(117.75,27.125,3.,-3.)
+                    else:
+                        result["light_bounds"]=Rect2(118.25,27.125,2.5,-2.25) if h==3840 else Rect2(118.25,26.75,2.5,-1.75)
     for region in ["fuzhou","towns"]:
         var photo:=load_map(root+"/surface/"+region+".webp")
         if photo==null:return {}

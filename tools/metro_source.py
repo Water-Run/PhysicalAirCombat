@@ -39,22 +39,23 @@ def admin_area():
 def points(seq):
     return [(round(p.lon,7),round(p.lat,7)) for p in seq if p.location.valid()]
 
-def extract(source=city.SOURCE):
-    STAGE.mkdir(exist_ok=True,parents=True)
+def extract(source=city.SOURCE, *, folder=STAGE, bounds=(117.9,24.7,120.9,27.2), fuzhou=True):
+    west,south,east,north=bounds
+    folder.mkdir(exist_ok=True,parents=True)
     factory=osmium.geom.GeoJSONFactory()
     municipal=None
     boundary=[]
     count=defaultdict(int)
     def close(seq):
-        return seq and 117.9<seq[0][0]<120.9 and 24.7<seq[0][1]<27.2
-    with (STAGE/"public.jsonl").open("w",encoding="utf8") as stream:
+        return seq and west<seq[0][0]<east and south<seq[0][1]<north
+    with (folder/"public.jsonl").open("w",encoding="utf8") as stream:
         def remember(kind,pts,*rest):
             count[kind]+=1
             stream.write(json.dumps([kind,pts,*rest],separators=(",",":"))+"\n")
         for obj in osmium.FileProcessor(str(source)).with_locations().with_areas():
             tags=obj.tags
             if obj.is_area():
-                if not obj.from_way() and obj.orig_id()==ZONE:
+                if fuzhou and not obj.from_way() and obj.orig_id()==ZONE:
                     municipal=shapely.make_valid(shapely.from_geojson(factory.create_multipolygon(obj)))
                     print("Boundary",obj.orig_id(),municipal.bounds,flush=True)
                 kind=None
@@ -93,6 +94,7 @@ def extract(source=city.SOURCE):
                     width=width or {"river":14.,"canal":8.,"stream":3.}[flow]
                     remember("line_water",p,min(width,300.))
     print("Extracted",dict(count),flush=True)
+    if not fuzhou:return
     if municipal is None:municipal=admin_area()
-    (STAGE/"boundary.geojson").write_text(shapely.to_geojson(municipal),encoding="utf8")
+    (folder/"boundary.geojson").write_text(shapely.to_geojson(municipal),encoding="utf8")
 if __name__=="__main__":extract()

@@ -2,16 +2,17 @@
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 
-Fuzhou, Ningde, Xiapu, Putian and Fujian coastal island civil scenery database,
-derived from the Fujian extract distributed by Geofabrik (fujian-261225.osm.pbf).
-https://download.geofabrik.de/asia/china/fujian.html
+Civil scenery for Fuzhou, Ningde, Xiapu, Putian, Quanzhou, Xiamen, Kinmen
+and nearby coastal islands. Derived from Geofabrik extracts dated 2026-12-25.
+fujian-261225.osm.pbf  https://download.geofabrik.de/asia/china/fujian.html
+taiwan-261225.osm.pbf https://download.geofabrik.de/asia/taiwan.html
 
 The derived district files (*.blocks, *.cells, *.roads, *.sfc, *.spans, *.walls,
 *.json), bridges.batches, metro.water, metro.grid, towns.grid, districts.json,
 railways.rls, railway-map.rlm and rail-clearance.json
 are available under the Open Database License 1.0. The corresponding generation
 code in tools/city.py, tools/municipal.py, tools/coast_municipal.py,
-tools/railways.py, tools/roadways.py, tools/metro_batches.py, tools/metro_water.py and
+tools/bay_municipal.py, tools/metro_source.py, tools/railways.py, tools/roadways.py, tools/metro_batches.py, tools/metro_water.py and
 tools/county_masks.py documents the transformations. Scope and density are
 limited. Heights, missing buildings and bridge elevations include procedural
 estimates. This scenery is for entertainment, not navigation.

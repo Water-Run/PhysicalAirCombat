@@ -13,22 +13,22 @@
   "height_m": 18832,
   "patch_m": 2000,
   "stats": {
-    "buildings": 361,
+    "buildings": 360,
     "tagged": 9,
     "bridge_m": 80390,
-    "decks": 7127,
-    "piers": 1596,
+    "decks": 7126,
+    "piers": 1597,
     "road_m": 1114643,
     "max_joint_error_mm": 0.0,
     "max_open_error_mm": 0.0,
     "bridge_runs": 373,
-    "infill": 40645
+    "infill": 40872
   },
   "settlements": {
     "model": "settlement-2",
-    "urban": 27695,
-    "suburbs": 12661,
-    "rural": 226,
-    "hills": 63
+    "urban": 27788,
+    "suburbs": 12800,
+    "rural": 213,
+    "hills": 71
   }
 }

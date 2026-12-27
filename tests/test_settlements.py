@@ -41,6 +41,49 @@ class Districts(unittest.TestCase):
             np.testing.assert_allclose(info["origin"],[region["lat"],region["lon"]],atol=1e-6)
             self.assertEqual((info["width_m"],info["height_m"]),(region["width"],region["height"]))
 
+    def test_bay_approaches(self):
+        airports = json.loads((ROOT/"data/airfields.json").read_text("utf8"))
+        districts = json.loads((CITY/"districts.json").read_text("utf8"))
+        fields = [a for a in airports if a["id"] in ("ZSAM", "ZSQZ", "RCBS")]
+        self.assertEqual(len(fields), 3)
+        for a in fields:
+            angle = np.deg2rad(a["heading"])
+            c, s = np.cos(angle), np.sin(angle)
+            nearby = 0
+            for r in districts:
+                if abs(a["lon"]-r["lon"])>.21 or abs(a["lat"]-r["lat"])>.21:
+                    continue
+                with (CITY/(r["key"]+".blocks")).open("rb") as f:
+                    _, count, lon, lat, east, north = struct.unpack("<4sI4d", f.read(40))
+                    rows = np.fromfile(f, dtype="<f4").reshape(count, 10)
+                x, z, base, w, h, d, yaw, style, _, mode = rows.T
+                dx = x + (lon-a["lon"])*east
+                dz = z + (a["lat"]-lat)*north
+                forward = dx*s-dz*c
+                cross = np.abs(dx*c+dz*s)
+                outside = np.maximum(-forward, forward-a["length"])
+                radius = np.hypot(w,d)*.5
+                # Leave a margin for each box. Surveyed buildings outside
+                # the strip retain their heights and are checked in flight.
+                runway = (cross < 45.+radius) & (outside < 30.+radius)
+                self.assertFalse(runway.any(), (a["id"],r["key"],int(runway.sum())))
+                corridor = (mode==1) & (cross < 82.+.07*outside+radius) & (outside<3000.)
+                nearby += int(((mode==1)&(cross < 2400.)&(outside<3000.)).sum())
+                high = corridor & (base+h+1. > a["alt"]+.04*(outside-radius))
+                self.assertFalse(high.any(), (a["id"],r["key"],int(high.sum())))
+            self.assertGreater(nearby, 30, a["id"])
+
+    def test_light_atlas_covers_bay(self):
+        data = (CITY/"night.atlas").read_bytes()
+        tag, w, h = struct.unpack_from("<4sII", data)
+        self.assertEqual((tag,w,h),(b"NL01",5120,5120))
+        intensity = np.frombuffer(zlib.decompress(data[12:]), np.uint8).reshape(h,w,2)
+        for lon,lat in [(118.06,24.45),(118.32,24.43),(118.58,24.91),(119.31,26.06)]:
+            i, j = int((27.125-lat)*h/3.), int((lon-117.75)*w/3.)
+            patch = intensity[i-28:i+28,j-28:j+28]
+            self.assertGreater(np.count_nonzero(patch[:,:,0]), 24)
+            self.assertGreater(np.count_nonzero(patch[:,:,1]), 12)
+
     def test_density(self):
         summary=Counter()
         for record in json.loads((CITY/"districts.json").read_text("utf8")):

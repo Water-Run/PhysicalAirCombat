@@ -223,7 +223,32 @@ class District:
         self.spans=[]
         self.stats=Counter()
         self.rand=np.random.default_rng(350100)
+        self.strips=[]
+        for site in json.loads((ROOT/"data/airfields.json").read_text("utf8")):
+            x,z=xy(site["lon"],site["lat"])
+            if abs(x)>HALF_W+8500 or abs(z)>HALF_H+8500:continue
+            t=math.radians(site["heading"])
+            self.strips.append((x,z,math.sin(t),math.cos(t),site["length"],site["alt"]))
+
+    def estimated_height(self,x,z,base,w,h,d):
+        # Keep synthetic roofs out of game approach corridors. No changes
+        # to measured heights, runway levels or the original DEM slope.
+        for u,v,s,c,length,alt in self.strips:
+            forward=(x-u)*s-(z-v)*c
+            radius=math.hypot(w,d)*.5
+            beyond=max(0.,-forward,forward-length)
+            cross=abs((x-u)*c+(z-v)*s)-radius
+            if cross>175.+.13*beyond:continue
+            ceiling=alt+max(0.,beyond-radius)*.035+max(0.,cross-110.-.09*beyond)*.19
+            h=min(h,ceiling-base-3.)
+        return h
+
     def block(self,x,z,base,w,h,d,yaw,style,seed,mode):
+        if mode==1:
+            h=self.estimated_height(x,z,base,w,h,d)
+            if h<3.:
+                self.stats["approach_omitted"]+=1
+                return
         self.boxes.append((x,z,base,w,h,d,yaw,style,seed,mode))
     def walls(self,poly,x,z,base,h,style,seed):
         # A real footprint, including enclosed courtyards. Walls have their
@@ -284,6 +309,10 @@ class District:
                     height=1.4+3.14*n
                 height=min(360.,max(2.8,height))
                 seed=self.rand.random()
+                if tag<=.5 and floors<=.5:
+                    reduced=self.estimated_height(x,z,base,w,height,d)
+                    if reduced<height:self.stats["approach_limited"]+=1
+                    height=max(2.8,reduced)
                 if height>85. or (style==0 and height>65. and seed<.32):style=1
                 self.block(x,z,base,w,height,d,yaw,style,seed,0)
                 self.walls(poly,x,z,base,height,style,seed)

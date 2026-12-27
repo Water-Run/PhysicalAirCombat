@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Build a random-access elevation atlas for the simulator. Requires NumPy."""
 import argparse
+from functools import lru_cache
 from concurrent.futures import ThreadPoolExecutor
 import gzip
 from hashlib import sha256
@@ -58,6 +59,15 @@ def flatten(h, lon, lat):
         window[:] = np.rint(r["alt"]*(1-t)+window*t)
 
 
+@lru_cache(maxsize=1)
+def bay_sea():
+    n = (R+1)*(2*R+1)
+    data = np.fromfile(DEST/"bay.sea", dtype=np.uint8)
+    if data.size != (n+7)//8:
+        raise ValueError("Invalid coastal elevation mask")
+    return np.unpackbits(data, count=n, bitorder="little").reshape(R+1, 2*R+1).astype(bool)
+
+
 def grid(path, lon, lat):
     h = np.frombuffer(gzip.decompress(path.read_bytes()),">i2").reshape(3601,3601)[::-1,:]
     if np.any(h==-32768):
@@ -69,6 +79,12 @@ def grid(path, lon, lat):
     height = h[::4,::4].astype("<i2")
     height[1:-1,1:-1] = np.rint(core*.125)
     np.maximum(height,SEA,out=height)
+    # Coastal DEM returns can be above mean sea level. Correct the shared
+    # terrain lattice before grading airfields, roads or the physics atlas.
+    if lat == 24 and lon in (117,118):
+        start = (lon-117)*R
+        ocean = bay_sea()[:, start:start+R+1]
+        height[ocean] = SEA
     flatten(height,lon,lat)
     return height
 
