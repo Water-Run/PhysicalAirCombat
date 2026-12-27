@@ -120,6 +120,33 @@ void airliner_skin(Terrain&){
     }
     check(sweep_skin(skin,{0.,8.,13.},{0.,8.,22.}).part==FinL,"missing fin sweep");
 }
+void fragment_view(Terrain& atlas){
+    World w("data/fdm",atlas,Mission{});
+    const auto p=w.at(0).geo();
+    FragmentSet cloud;
+    cloud.owner=0;cloud.origin=p;
+    Shard first;
+    first.half={.21,.34,.52};
+    first.mass=11.;first.center={1.,2.,3.};
+    cloud.shards.push_back(first);
+    w.wreckage.push_back(cloud);
+    FragmentSet spill;
+    spill.owner=0;spill.origin=p;
+    spill.marks.push_back({{},120000.,3.,0.});
+    w.wreckage.push_back(spill);
+    cloud.shards[0].mass=9.;
+    cloud.shards[0].center={4.,5.,6.};
+    w.wreckage.push_back(cloud);
+    FragmentView stream;
+    stream.collect(w,0);
+    check(stream.ranges.size()==3 && stream.ranges[1].count==0,"empty burn site lost");
+    check(stream.copy(w,nullptr,0)==2,"burn site truncated the fragment count");
+    std::array<float,32> values{};
+    check(stream.copy(w,values.data(),1)==1 && values[15]==11.f && values[31]==0.f,"fragment write capacity");
+    check(stream.copy(w,values.data(),2)==2 && values[15]==11.f && values[31]==9.f &&
+          values[3]==1.f && values[19]==4.f,"fragment order after empty site");
+}
+
 void receipts(Terrain& atlas){
     using Kind=TestConditions::Kind;
     for(const auto& id:{"J-7G","MiG-29A","B737-800"}){
@@ -428,7 +455,7 @@ int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int fail=0;
-    for(auto fun:{erosion,fracture,railway,airliner_skin,receipts,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
+    for(auto fun:{erosion,fracture,railway,airliner_skin,fragment_view,receipts,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;
 }

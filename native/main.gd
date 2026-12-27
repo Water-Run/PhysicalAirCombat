@@ -243,12 +243,14 @@ func _fail(message:String)->void:
     if script_test:get_tree().quit(1)
 
 func _read(request:Dictionary)->bool:
+    if request.get("op")=="frame":request["packedDebris"]=true
     packet=runtime.exchange(JSON.stringify(request,"",false,true))
     var result=JSON.parse_string(packet)
     if not result is Dictionary or not result.get("ok",false):
         _fail("仿真请求失败  "+str(result.get("error","")) if result is Dictionary else "仿真响应不可读")
         return false
     frame=result
+    if frame.has("siteCount"):frame["burnSites"]=runtime.burn_sites()
     return true
 
 func _boot()->void:
@@ -807,7 +809,9 @@ func _local(dt:float)->void:
             crossed.append_array(frame.events)
         if steps>1 and crossed.size()!=frame.events.size():
             frame.events=crossed
-            packet=JSON.stringify(frame,"",false,true)
+            var audio_frame:=frame.duplicate()
+            audio_frame.erase("burnSites")
+            packet=JSON.stringify(audio_frame,"",false,true)
     last_axes=axes.duplicate()
     if is_instance_valid(monitor):monitor.sample_simulation(Time.get_ticks_usec()-started,steps,sim_hz,frame)
     _present(steps*inv_hz)

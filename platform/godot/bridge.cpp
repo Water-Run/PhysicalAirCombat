@@ -5,6 +5,7 @@
 #include <aircombat/peripherals.hpp>
 #include <aircombat/acoustics.hpp>
 #include <godot_cpp/variant/packed_float32_array.hpp>
+#include <godot_cpp/variant/packed_float64_array.hpp>
 #include <godot_cpp/classes/audio_stream.hpp>
 #include <godot_cpp/classes/audio_stream_playback_resampled.hpp>
 #include <atomic>
@@ -26,6 +27,7 @@ protected:
         ClassDB::bind_method(D_METHOD("open","data_root"), &FlightRuntime::open);
         ClassDB::bind_method(D_METHOD("exchange","payload"), &FlightRuntime::exchange);
         ClassDB::bind_method(D_METHOD("fragments","slot"),&FlightRuntime::fragments);
+        ClassDB::bind_method(D_METHOD("burn_sites"),&FlightRuntime::burn_sites);
         ClassDB::bind_method(D_METHOD("skin_field","slot"),&FlightRuntime::skin_field);
         ClassDB::bind_method(D_METHOD("weather_grid","preset","seed","runway"),&FlightRuntime::weather_grid);
         ClassDB::bind_method(D_METHOD("close"), &FlightRuntime::close);
@@ -38,6 +40,12 @@ public:
     }
     String exchange(const String& message) {
         return String::utf8(ac_request(session,message.utf8().get_data()));
+    }
+    PackedFloat64Array burn_sites() const {
+        PackedFloat64Array data;
+        const int size=ac_burn_sites(session,nullptr,0);
+        if(size>0 && data.resize(size)==OK)ac_burn_sites(session,data.ptrw(),size);
+        return data;
     }
     PackedFloat32Array fragments(int slot) const {
         PackedFloat32Array instances;

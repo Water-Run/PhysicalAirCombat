@@ -323,6 +323,7 @@ public:
                 Weapon weapon=Weapon::none,std::optional<Geo> point={},double fraction=0.);
     void assign(int id, Intent intent, double duration=20.);
     bool terrain_masked(Geo a,Geo b) const;
+    bool visible_from(int slot,Geo target) const;
 private:
     const std::string root_;
     Scenery scenery_;
@@ -349,4 +350,14 @@ private:
     void contact(AircraftSlot& a,AircraftSlot& b);
 };
 
+// A single ordered view for the native instance buffer and the metadata
+// used by the inspector. Empty burn sites remain entries of length zero.
+struct FragmentView {
+    struct Range {size_t index;Vec shift;int count;};
+    static constexpr int limit=24576;
+    std::vector<Range> ranges;
+    int count=0,slot=-1,tick=-1;
+    void collect(const World& world,int seat,bool director=false);
+    int copy(const World& world,float* buffer,int capacity)const;
+};
 } // namespace aircombat

@@ -600,7 +600,13 @@ func _trial(which:int)->void:
         step=1
     for i in range(first,until,step):
         if i>first:viewer._show(i,false)
-        if not viewer.frame.get("shards",PackedFloat32Array()).is_empty():
+        var sites:PackedFloat64Array=viewer.frame.get("burnSites",PackedFloat64Array())
+        if not ensure(sites.size()==10*int(viewer.frame.get("siteCount",0)),"lost replay burn site"):return
+        var pieces:PackedFloat32Array=viewer.frame.get("shards",PackedFloat32Array())
+        var reported:=0
+        for cloud in viewer.frame.wreckage:reported+=int(cloud.count)
+        if not ensure(pieces.size()==16*reported,"incomplete fragment stream"):return
+        if not pieces.is_empty():
             if not ensure(app.flight.fx.fragments_batch.position.is_equal_approx(app.flight.ownship.position),"fragment origin drifted from recording aircraft"):return
         await RenderingServer.frame_post_draw
         if not ensure(get_viewport().get_texture().get_image().save_png(dir+"%04d.png"%count)==OK,"trial frame"):return

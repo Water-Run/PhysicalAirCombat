@@ -686,6 +686,42 @@ void World::finish_wreck(AircraftSlot& a,double fraction){
     f.engines={};f.wheels={};
 }
 
+bool World::visible_from(int slot,Geo target)const{
+    const auto here=slots.at(slot)->geo();
+    return relative(here,target).distance()<12000.*visibility(mission,here,target,time()) &&
+           !terrain_masked(here,target);
+}
+
+void FragmentView::collect(const World& world,int seat,bool director){
+    ranges.clear();
+    count=0;
+    slot=seat;
+    tick=world.tick;
+    const auto origin=world.slots.at(seat)->geo();
+    for(size_t i=0;i<world.wreckage.size();++i){
+        const auto& cloud=world.wreckage[i];
+        const auto delta=Vec::between(origin,cloud.origin);
+        if(delta.squared()>15000.*15000.)continue;
+        if(!director && cloud.owner!=seat && !world.visible_from(seat,cloud.origin))continue;
+        const int n=std::min(limit-count,int(cloud.shards.size()));
+        ranges.push_back({i,delta,n});
+        count+=n;
+    }
+}
+
+int FragmentView::copy(const World& world,float* dst,int capacity)const{
+    if(!dst)return count;
+    int written=0;
+    for(const auto& range:ranges){
+        if(written>=capacity)break;
+        if(!range.count)continue;
+        const int n=std::min(range.count,capacity-written);
+        world.wreckage[range.index].write(dst+written*16,range.shift,n);
+        written+=n;
+    }
+    return written;
+}
+
 void World::update_wreckage(unsigned previous_serial){
     for(auto& cloud:wreckage){
         if(cloud.serial>previous_serial)continue;

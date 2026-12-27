@@ -33,9 +33,17 @@ func _add_source()->MeshInstance3D:
 
 func sync(packet:Dictionary,geo:RefCounted)->void:
     var groups:Array=packet.get("wreckage",[])
-    if not marked and groups.is_empty():return
+    var sites:PackedFloat64Array=packet.get("burnSites",PackedFloat64Array())
+    if not marked and groups.is_empty() and sites.is_empty():return
     var marks:=[]
+    for i in range(0,sites.size()-9,10):
+        var point:Vector3=geo.delta(sites[i+1],sites[i+2],sites[i+3])+Vector3(sites[i+4],sites[i+5],sites[i+6])
+        if point.length_squared()>7500.*7500.:continue
+        var radius:=sites[i+7]
+        var strength:=sites[i+8]
+        marks.append([int(sites[i]),point,radius,strength,sites[i+9],radius*strength])
     for group in groups:
+        if group.get("rangeOnly",false):continue
         var pos:Vector3=geo.local(group.at)
         for m in group.get("marks",[]):
             var point:=pos+Vector3(m[1],m[2],m[3])

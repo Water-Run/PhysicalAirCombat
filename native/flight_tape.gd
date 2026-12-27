@@ -99,6 +99,7 @@ func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary)
         if request.has(k):controls[k]=request[k]
     var result:={"tick":last_tick,"packet":text,"fields":fields,"shards":shards,"input":controls.duplicate(true)}
     if frame.state.has("storeMeter"):result["storeMeter"]=frame.state.storeMeter
+    if frame.has("burnSites"):result["burnSites"]=frame.burnSites
     # The scalar telemetry dictionaries are immutable for the lifetime
     # of this sample. The display may replace frame.events or add shards.
     # Keep those top-level keys private to the recorder. Never parse the
@@ -248,6 +249,7 @@ func result(i:int)->Dictionary:
     frame.shards=row.shards
     frame.recorded_fields=row.fields
     if row.has("storeMeter"):frame.state["storeMeter"]=row.storeMeter
+    if row.has("burnSites"):frame["burnSites"]=row.burnSites
     return {"frame":frame,"input":row.input,"packet":row.packet}
 
 func at_tick(tick:int)->int:

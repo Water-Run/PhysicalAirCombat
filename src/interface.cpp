@@ -396,7 +396,7 @@ json event_json(const FlightEvent& e,double dt){
     return result;
 }
 
-json view(World& w,int id,bool director,int since,bool remote=false) {
+json view(World& w,int id,bool director,int since,FragmentView& visible,bool remote=false,std::vector<double>* sites=nullptr) {
     const auto& a=w.at(id);
     json frame{{"ok",true},{"tick",w.tick},{"hz",w.hz},{"slot",a.id},{"own",pose(a,true,remote)},{"state",instruments(a)},
                {"objective",w.objective},{"practice",location(w.practice)},{"hit",w.practice_hit}};
@@ -464,9 +464,7 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
     auto& events=frame["events"]=json::array();
     auto& rubble=frame["wreckage"]=json::array();
     const auto can_see=[&](Geo target) {
-        if(director)return true;
-        const double d=relative(a.geo(),target).distance();
-        return d<12000.*visibility(w.mission,a.geo(),target,w.time()) && !w.terrain_masked(a.geo(),target);
+        return director || w.visible_from(id,target);
     };
     for(const auto& other:w.slots){
         if(other->id==a.id || !can_see(other->geo()))continue;
@@ -499,16 +497,40 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
                           {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.vel.normalized()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
     for(const auto& d:w.decoys)if(can_see(d.pos))
         decoys.push_back({{"hot",d.hot},{"position",location(d.pos)},{"age",rounded(d.age)}});
-    int shown=0;
-    for(const auto& cloud:w.wreckage){
-        if(!director && cloud.owner!=id && !can_see(cloud.origin))continue;
-        const auto& parts=cloud.shards;
-        const int count=int(parts.size());
+    int shown=0,owner=-1,consecutive=0;
+    // Local clients already transfer each piece in a packed array. Collapse
+    // adjacent, effect-free runs without changing the order of any piece.
+    auto flush=[&](){
+        if(consecutive>0)rubble.push_back({{"owner",owner},{"count",consecutive},{"rangeOnly",true}});
+        consecutive=0;
+    };
+    visible.collect(w,id,director);
+    for(const auto& range:visible.ranges){
+        const auto& cloud=w.wreckage[range.index];
+        const int count=range.count;
+        if(sites){
+            for(size_t i=0;i<cloud.marks.size();++i){
+                const auto& m=cloud.marks[i];
+                const double radius=m.radius();
+                if(radius<1.1 && m.hot_mass<2.5)continue;
+                sites->insert(sites->end(),{
+                    double(cloud.serial)*64.+double(i),rounded(cloud.origin.lat,1.e8),rounded(cloud.origin.lon,1.e8),rounded(cloud.origin.alt,1000.),
+                    rounded(m.point.x,100.),rounded(m.point.y,100.),rounded(m.point.z,100.),
+                    rounded(radius,100.),rounded(m.burning(cloud.age),1000.),rounded(cloud.age)});
+            }
+        }
+        if(sites && (cloud.age>14.751 || cloud.work<109999.)){
+            if(cloud.owner!=owner)flush();
+            owner=cloud.owner;
+            consecutive+=count;
+            continue;
+        }
+        flush();
         json group{{"at",location(cloud.origin)},{"owner",cloud.owner},{"id",cloud.serial},{"count",count},
                    {"wet",cloud.wet},{"age",rounded(cloud.age)},{"fuel",rounded(cloud.fuel,10.)},
                    {"work",rounded(cloud.work,1.)}};
         auto& marks=group["marks"]=json::array();
-        for(unsigned i=0;i<cloud.marks.size();++i){
+        if(!sites)for(unsigned i=0;i<cloud.marks.size();++i){
             const auto& mark=cloud.marks[i];
             if(mark.radius()<1.1 && mark.hot_mass<2.5)continue;
             marks.push_back({i,rounded(mark.point.x,100.),rounded(mark.point.y,100.),
@@ -526,6 +548,8 @@ json view(World& w,int id,bool director,int since,bool remote=false) {
         }
         rubble.push_back(std::move(group));
     }
+    flush();
+    if(sites && !sites->empty())frame["siteCount"]=sites->size()/10;
     for(const auto& e:w.history)if(e.tick>=since &&
         (director || e.name=="lightning" || e.actor==a.id || e.target==a.id ||
         ((e.name=="impact" || e.name=="breakup" || e.name=="water_breakup" ||
@@ -540,6 +564,8 @@ struct Session {
     std::unique_ptr<World> world;
     std::unique_ptr<AircraftSlot> stand;
     int bench_tick=0;
+    FragmentView visible;
+    std::vector<double> sites;
     std::string result;
     explicit Session(const std::string& root):model_root(root+"/fdm"),terrain(root+"/terrain/strait.acd"){}
 
@@ -612,6 +638,8 @@ struct Session {
     }
 
     json process(const json& request) {
+        visible.slot=-1;
+        sites.clear();
         if(!request.is_object())throw std::invalid_argument("Expected request object");
         auto op=request.at("op").get<std::string>();
         if(op=="stand")return exercise(request);
@@ -645,7 +673,7 @@ struct Session {
             set_physics_hz(m.physics_hz);
             world=std::make_unique<World>(model_root,terrain,m);
             stand.reset();
-            auto result=view(*world,0,false,0);
+            auto result=view(*world,0,false,0,visible);
             if(request.value("archive",false))result["members"]=inspect_components(world->at(0));
             return result;
         }
@@ -725,7 +753,8 @@ struct Session {
         } else if(op=="control"){
             w.set_control(id,Control(integer(request.at("mode"),0,2)));
         } else if(op!="observe")throw std::invalid_argument("Unsupported operation");
-        auto snapshot=view(w,id,request.value("director",false),since,op=="observe");
+        const bool pack=op=="frame" && request.value("packedDebris",false);
+        auto snapshot=view(w,id,request.value("director",false),since,visible,op=="observe",pack?&sites:nullptr);
         if(op=="frame" && request.value("archive",false))snapshot["members"]=inspect_components(a);
         return snapshot;
     }
@@ -755,21 +784,24 @@ extern "C" AC_API int ac_skin_field(void* opaque,int slot,float* dst,int floats)
     if(dst && floats>=n)object->structure.field(dst,object->flight);
     return n;
 }
+extern "C" AC_API int ac_burn_sites(void* opaque,double* dst,int capacity){
+    const auto* session=static_cast<const aircombat::Session*>(opaque);
+    if(!session)return 0;
+    const int n=int(session->sites.size());
+    if(!dst)return n;
+    if(capacity<n)return 0;
+    std::copy(session->sites.begin(),session->sites.end(),dst);
+    return n;
+}
 extern "C" AC_API int ac_fragments(void* opaque,int slot,float* dst,int capacity){
     auto* session=static_cast<aircombat::Session*>(opaque);
     if(!session || !session->world || slot<0 || slot>=int(session->world->slots.size()))return 0;
     const auto& w=*session->world;
-    const auto origin=w.slots[slot]->geo();
-    int count=0;
-    for(const auto& cloud:w.wreckage){
-        const auto shift=aircombat::Vec::between(origin,cloud.origin);
-        if(shift.squared()>15000.*15000.)continue;
-        const int n=std::min(24576-count,int(cloud.shards.size()));
-        if(n<=0)break;
-        if(dst && count<capacity)cloud.write(dst+count*16,shift,std::min(n,capacity-count));
-        count+=n;
-    }
-    return dst?std::min(count,std::max(0,capacity)):count;
+    try {
+        auto& view=session->visible;
+        if(view.slot!=slot || view.tick!=w.tick)view.collect(w,slot);
+        return view.copy(w,dst,capacity);
+    }catch(...){session->visible.slot=-1;return 0;}
 }
 extern "C" AC_API const char* ac_request(void* opaque,const char* input){
     auto* session=static_cast<aircombat::Session*>(opaque);

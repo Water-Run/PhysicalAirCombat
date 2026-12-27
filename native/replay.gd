@@ -277,6 +277,7 @@ func _show(i:int,jump:bool)->void:
             var copy:Dictionary=row.frame.duplicate()
             copy.erase("recorded_fields")
             copy.erase("shards")
+            copy.erase("burnSites")
             row.packet=JSON.stringify(copy,"",false,true)
     cursor=i
     frame=row.frame

@@ -83,6 +83,7 @@ func _shatter(packet:Dictionary,geo:GEO)->void:
     var seen:={}
     var data:PackedFloat32Array=packet.get("shards",PackedFloat32Array())
     for group in packet.get("wreckage",[]):
+        if group.get("rangeOnly",false):continue
         var key:=int(group.id)
         var t:=float(group.age)
         if group.has("instances"):
