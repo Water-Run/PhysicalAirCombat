@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 shader_type spatial;
-render_mode unshaded,cull_disabled;
+render_mode unshaded,cull_disabled,world_vertex_coords;
+uniform float convergence;
 uniform vec3 haze;
 uniform float extinction;
 uniform float night;
@@ -9,9 +10,10 @@ uniform float end_lod=61000.;
 varying float beyond;
 varying float width;
 void vertex(){
-    vec3 p=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    VERTEX.x+=VERTEX.x*VERTEX.z*convergence;
+    vec3 p=VERTEX;
     float d=length(p.xz);
-    beyond=length((MODELVIEW_MATRIX*vec4(VERTEX,1.)).xyz);
+    beyond=length(p-CAMERA_POSITION_WORLD);
     // Offset below the detailed deck. Far geometry is always resident,
     // so a newly visible sector has bridges while street pages stream.
     float level=smoothstep(start_lod*.75,start_lod,d);

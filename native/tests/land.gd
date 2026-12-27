@@ -114,8 +114,44 @@ func _sequence(tag:String,elevation:float,move:bool,shade:bool,mode:String)->voi
             if capture.save_png(folder+"%03d.png"%i)!=OK:quit(2);return
     print(tag," view ",camera.rotation_degrees," shadow ",shade," m/pixel ",step)
 
+func _deck_registration(point:Array)->bool:
+    geo.set_origin(point)
+    air.setup({"weather":0,"hour":13.})
+    air.sync(geo,0.)
+    city.decks.sync(geo,air.parameters)
+    var offset:=0.
+    var checked:=0
+    var factor:float=city.decks.material.get_shader_parameter("convergence")
+    for batch in city.decks.get_children():
+        var raw:PackedVector3Array=batch.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+        for i in range(0,raw.size(),32):
+            var b:=raw[i]
+            var lat:=26.057-b.z/110788.866478
+            var lon:=119.31+b.x/100069.349705
+            var ref:=geo.delta(lat,lon,b.y,false)
+            if ref.length()>21000.:continue
+            var drawn:Vector3=batch.global_transform*b
+            drawn.x+=drawn.x*drawn.z*factor
+            offset=maxf(offset,ref.distance_to(drawn))
+            checked+=1
+    print("Bridge registration ",point," samples ",checked," max m ",offset)
+    return checked>20 and offset<.15
+
 func run() -> void:
     var parameters:=OS.get_cmdline_user_args()
+    if parameters.has("gulangyu"):
+        for test in [[24.452,118.070,2500.],[26.02,119.31,1800.],[24.872,118.58,300.]]:
+            if not _deck_registration(test):
+                push_error("Bridge registration failed")
+                quit(1)
+                return
+        # One unchanged .11 viewpoint plus a vertical and a night pass.
+        await photo("ferry-south",[24.4385,118.0600,716.],13.,-33.,0,15.5)
+        await photo("ferry-strait",[24.452,118.070,2840.],0.,-89.9,0,13.2)
+        await photo("ferry-night",[24.4500,118.051,735.],57.,-16.,0,21.9)
+        await photo("ferry-east",[24.449,118.066,456.],105.,-14.,0,15.1)
+        quit()
+        return
     if parameters.has("shadows"):
         if parameters.size()<3:quit(2);return
         var key:=parameters[2]

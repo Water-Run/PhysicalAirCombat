@@ -52,6 +52,9 @@ func open(root:String,low:bool)->void:
         count+=n
 
 func sync(geo:RefCounted,air:Dictionary)->void:
-    position=geo.delta(26.057,119.31,0.,false)
+    # BR01 spans a whole region. Its storage origin can be hundreds of
+    # kilometres away. Project the vertex latitude, never the file origin.
+    position=Vector3((119.31-geo.lon)*geo.east_scale,-geo.alt,(geo.lat-26.057)*geo.north_scale)
+    material.set_shader_parameter("convergence",tan(deg_to_rad(geo.lat))*.5*PI/(180.*geo.north_scale))
     scale=Vector3(geo.east_scale/100069.349705,1.,geo.north_scale/110788.866478)
     for key in ["night","extinction","haze"]:material.set_shader_parameter(key,air[key])
