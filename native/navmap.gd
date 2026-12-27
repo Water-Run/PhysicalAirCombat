@@ -3,11 +3,12 @@ extends Control
 const GEO=preload("res://geo.gd")
 const C=preload("res://carbon.gd")
 const AIR=preload("res://atmosphere.gd")
-const LAYERS:=["地形","卫星影像","夜航","分层设色","实时云图"]
+const LAYERS:=["地形","卫星影像","夜航","分层设色","实时云图","铁路网"]
 var air:AIR
 var weather_view:SubViewport
 var weather_shader:ShaderMaterial
 var weather_mode:=0
+var rail_map:=preload("res://rail_map.gd").new()
 var last_cloud:=-999.
 var cloud_geometry:=[]
 const MAP=preload("res://shaders/chart.gdshader")
@@ -105,6 +106,7 @@ func sync(frame:Dictionary)->void:
         chart.set_shader_parameter("detail",ground.city)
         chart.set_shader_parameter("has_image",true)
     if layer_index==4:_clouds()
+    if layer_index==5 and is_instance_valid(ground):rail_map.open(ground.data_root)
     coordinates.emit(readout(cursor if pointing else size*.5))
     canvas.queue_redraw()
 
@@ -171,6 +173,7 @@ func _paint()->void:
     for i in ceili(size.y/d)+1:
         var y:=fposmod(center.y,d)+i*d
         canvas.draw_line(Vector2(0,y),Vector2(size.x,y),grid_color)
+    if layer_index==5:rail_map.draw(canvas,geo,center,unit)
     var seen:={}
     for site in fields:
         var t:=_point([site.lat,site.lon,site.alt])

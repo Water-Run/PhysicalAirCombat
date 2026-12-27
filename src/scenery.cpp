@@ -55,6 +55,9 @@ struct Sector {
     std::string path;
     double lat=0.,lon=0.,width=0.,depth=0.,east=100000.,north=110800.;
     double pitch=1600.;
+    unsigned original_count=0;
+    std::vector<uint32_t> rail_clearance;
+    std::unordered_map<uint32_t,float> canopies;
     bool ready=false;
     std::unordered_map<int,Tile> tiles;
     std::unordered_map<int,std::vector<Deck>> spans;
@@ -64,6 +67,7 @@ struct Sector {
         ready=true;
         if(!map || !data)return;
         const auto n=header(data,"BL01");
+        if(original_count && original_count!=n)throw std::runtime_error("Stale rail clearance data");
         lon=get<double>(data);lat=get<double>(data);east=get<double>(data);north=get<double>(data);
         const auto step=header(map,"CX01"),count=get<uint32_t>(map);
         if(n>2000000||step<1||step>16000||count>200000)
@@ -75,7 +79,9 @@ struct Sector {
             const auto h=get<float>(map),radius=get<float>(map);
             if(first>n || num>n-first || std::abs(double(x))>500 || std::abs(double(z))>500)
                 throw std::runtime_error("Invalid city page bounds");
-            tiles[(x+1000)*4096+z+1000].layers.push_back({first,num,h,radius});
+            float top=h;
+            for(const auto& [index,height]:canopies)if(index>=first && index-first<num)top=std::max(top,height);
+            tiles[(x+1000)*4096+z+1000].layers.push_back({first,num,top,radius});
             (void)tier;
         }
         std::ifstream bank(path+".spans",std::ios::binary);
@@ -99,6 +105,23 @@ struct Sector {
             source.seekg(40+std::streamoff(batch.first)*40);
             if(!source.read(reinterpret_cast<char*>(tile.records.data()+position),std::streamsize(batch.count)*40))
                 throw std::runtime_error("Invalid scenery chunk");
+            for(const auto& [index,height]:canopies){
+                if(index<batch.first || index-batch.first>=batch.count)continue;
+                auto& roof=tile.records[position+index-batch.first];
+                if(roof[9]!=0.)throw std::runtime_error("Invalid station canopy");
+                roof[2]=height-1.35f;roof[4]=1.35f;roof[9]=4.;
+            }
+            auto omit=std::lower_bound(rail_clearance.begin(),rail_clearance.end(),batch.first);
+            if(omit!=rail_clearance.end() && *omit<batch.first+batch.count){
+                auto dst=position;
+                for(unsigned i=0;i<batch.count;++i){
+                    if(omit!=rail_clearance.end() && *omit==batch.first+i){
+                        if(tile.records[position+i][9]!=1.)throw std::runtime_error("Unexpected measured rail exclusion");
+                        ++omit;
+                    }else tile.records[dst++]=tile.records[position+i];
+                }
+                tile.records.resize(dst);
+            }
         }
     }
     void collect(Geo point,double range,std::vector<SkinCell>& out,unsigned long long stamp){
@@ -126,7 +149,7 @@ struct Sector {
                 const double u=type==0?3.7:type==1?3.2:0.;
                 const Frame turn(-v[6]/radians,0.,0.);
                 const auto cell=solid({dx,v[2]+(v[4]-u)*.5-point.alt,dz},{v[3],v[4]+u,v[5]},turn,
-                                       type==0?SolidKind::footprint:type==1?SolidKind::infill:SolidKind::pier);
+                                       type==0?SolidKind::footprint:type==1?SolidKind::infill:type==4?SolidKind::platform:SolidKind::pier);
                 if(includes(cell,{},range))out.push_back(cell);
                 if(type==1 && v[4]>34.){
                     const auto roof=solid({dx,v[2]+v[4]+1.13-point.alt,dz},
@@ -150,10 +173,96 @@ struct Sector {
         }
     }
 };
+
+// RR01 uses the same twelve transform floats and four custom values as
+// a Godot MultiMesh. Keep a directory resident and read only nearby tiles.
+struct RailIndex {
+    using Segment=std::array<float,16>;
+    struct Page {
+        std::streamoff offset;
+        unsigned kind,count;
+        unsigned long long used=0;
+        std::vector<Segment> rows;
+    };
+    static constexpr double pitch=4000.,east=100120.,north=110790.;
+    std::string file;
+    std::unordered_map<int,std::vector<Page>> pages;
+    void open(const std::string& path){
+        file=path;
+        std::ifstream input(file,std::ios::binary);
+        if(!input)return;
+        const auto size=header(input,"RR01");
+        if(size>120000)throw std::runtime_error("Rail page count");
+        for(unsigned i=0;i<size;i++){
+            const auto x=get<int>(input),z=get<int>(input);
+            const auto kind=get<unsigned>(input),n=get<unsigned>(input);
+            if(x< -900 || x>900 || z< -900 || z>900 || kind>4 || n>250000 || n==0)
+                throw std::runtime_error("Invalid rail page");
+            auto& page=pages[grid((x+.5)*pitch,(z+.5)*pitch,pitch)].emplace_back();
+            page.offset=input.tellg();page.kind=kind;page.count=n;
+            input.seekg(std::streamoff(sizeof(Segment))*n,std::ios::cur);
+        }
+    }
+    void collect(Geo origin,double range,std::vector<SkinCell>& out,unsigned long long now){
+        if(pages.empty())return;
+        const double x=(origin.lon-119.)*east,z=(26.-origin.lat)*north;
+        const double reach=range+54.;
+        const auto east_unit=Vec::between(origin,{origin.lat,origin.lon+1./east,origin.alt}).x;
+        const auto north_unit=Vec::between(origin,{origin.lat-1./north,origin.lon,origin.alt}).z;
+        for(int i=int(std::floor((x-reach)/pitch));i<=std::floor((x+reach)/pitch);i++)
+        for(int j=int(std::floor((z-reach)/pitch));j<=std::floor((z+reach)/pitch);j++){
+            const double cx=(i+.5)*pitch,cz=(j+.5)*pitch;
+            auto it=pages.find(grid(cx,cz,pitch));
+            if(it==pages.end())continue;
+            for(auto& page:it->second){
+                if(page.rows.empty()){
+                    std::ifstream input(file,std::ios::binary);
+                    input.seekg(page.offset);
+                    page.rows.resize(page.count);
+                    if(!input.read(reinterpret_cast<char*>(page.rows.data()),page.count*sizeof(Segment)))
+                        throw std::runtime_error("Truncated railway batch");
+                    for(const auto& q:page.rows)for(float f:q)if(!std::isfinite(f))
+                        throw std::runtime_error("Invalid railway coordinates");
+                }
+                page.used=now;
+                for(const auto& r:page.rows){
+                    const Vec a{r[3]+cx-x,r[7]-origin.alt,r[11]+cz-z};
+                    if(std::abs(a.x)>reach || std::abs(a.z)>reach || std::abs(a.y)>reach+40.)continue;
+                    const Vec right{r[0],0.,r[8]},end{r[2],r[6],r[10]};
+                    auto add=[&](double offset,double half,double low,double high,SolidKind kind,bool column){
+                        SkinCell patch;
+                        for(int k=0;k<8;++k){
+                            const double t=(k&4)?1.:0.;
+                            const Vec normal=right+Vec{r[14],0.,r[15]}*t;
+                            Vec q=a+normal*(offset+((k&1)?half:-half))+end*(column?t-.5:t);
+                            q.y+=(k&2)?high:low;
+                            patch.point[k]={q.x*east_unit,q.y,q.z*north_unit};
+                        }
+                        patch.fit(int(kind));
+                        if(includes(patch,{},range))out.push_back(patch);
+                    };
+                    if(page.kind==2 || page.kind==3){
+                        add(0.,.5,0.,r[5],page.kind==2?SolidKind::rail_pier:SolidKind::rail_post,true);
+                        if(page.kind==3)add(-7.38,7.85,r[5]*.955,r[5]*.973,SolidKind::rail_post,true);
+                    }else if(page.kind==4){
+                        add(0.,1.,-1.05,0.,SolidKind::platform,false);
+                    }else{
+                        add(0.,2.08,page.kind==1?-1.09:-.32,0.,SolidKind::track,false);
+                        for(double side:{-1.,1.})add(.7175*side,.044,0.,.192,SolidKind::track,false);
+                        if(r[13]<0.)add(0.,.011,5.435,5.465,SolidKind::rail_post,false);
+                    }
+                }
+            }
+        }
+        if(now%8192==0)for(auto& [key,batch]:pages)for(auto& p:batch)
+            if(!p.rows.empty() && now-p.used>50000)std::vector<Segment>().swap(p.rows);
+    }
+};
 }
 
 struct Scenery::Impl {
     std::vector<Sector> zones;
+    RailIndex railway;
     std::vector<SkinCell> fixtures;
     Geo threshold;
     struct Neighbours {
@@ -169,6 +278,10 @@ struct Scenery::Impl {
         threshold=airfield.threshold;
         fixtures=Scenery::airport(airfield);
         const auto directory=root+"/../city/";
+        railway.open(directory+"railways.rls");
+        json exclusions=json::object();
+        std::ifstream clear(directory+"rail-clearance.json");
+        if(clear && !railway.pages.empty())exclusions=json::parse(clear);
         std::ifstream file(directory+"districts.json");
         if(!file)return;
         auto registry=json::parse(file);
@@ -179,6 +292,15 @@ struct Scenery::Impl {
             auto& zone=zones.emplace_back();
             zone.lat=entry.at("lat");zone.lon=entry.at("lon");zone.path=directory+name;
             zone.width=entry.at("width");zone.depth=entry.at("height");
+            if(exclusions.contains(name)){
+                const auto& skipped=exclusions.at(name);
+                zone.original_count=skipped.at("count").get<unsigned>();
+                if(skipped.contains("covers"))for(const auto& roof:skipped.at("covers"))
+                    zone.canopies.emplace(roof.at(0).get<unsigned>(),roof.at(2).get<float>());
+                zone.rail_clearance=skipped.at("skip").get<std::vector<uint32_t>>();
+                if(!std::is_sorted(zone.rail_clearance.begin(),zone.rail_clearance.end()))
+                    throw std::runtime_error("Invalid railway clearance index");
+            }
         }
     }
 };
@@ -242,6 +364,7 @@ void Scenery::nearby(Geo center,double range,std::vector<SkinCell>& out){
     out.clear();
     auto& scene=*impl_;
     ++scene.stamp;
+    scene.railway.collect(center,range,out,scene.stamp);
     const auto d=Vec::between(scene.threshold,center);
     if(std::abs(d.y)<range+42. && d.squared()<36.e6){
         for(const auto& fixture:scene.fixtures)if(includes(fixture,d,range)){

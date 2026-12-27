@@ -18,6 +18,7 @@ var cells:Dictionary={}
 var chunks:=0
 var started:=false
 var code:=""
+var rail_clearance:Dictionary={}
 var road:ShaderMaterial
 var pages:Array[Dictionary]=[]
 var road_path:=""
@@ -78,6 +79,21 @@ func _chunk(file:FileAccess,desc:Dictionary,network:bool)->void:
     arrays[Mesh.ARRAY_TEX_UV]=_data_block(payload,nv*24,PackedVector2Array(),nv,8)
     arrays[Mesh.ARRAY_TEX_UV2]=_data_block(payload,nv*32,PackedVector2Array(),nv,8)
     arrays[Mesh.ARRAY_INDEX]=payload.slice(nv*40).to_int32_array()
+    # A large station shell should leave its rail approaches open. Match
+    # measured faces by the per-building seed within the source tile.
+    if not network and rail_clearance.has("covers"):
+        var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
+        var flags:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV2]
+        for canopy in rail_clearance.covers:
+            var where_:=Vector2(canopy[3]+.5,canopy[4]+.5)*2000.
+            if not where_.is_equal_approx(desc.point):continue
+            for i in points.size():
+                if absf(flags[i].y-canopy[1])>.00000003:continue
+                var top:bool=arrays[Mesh.ARRAY_NORMAL][i].y>.5 or arrays[Mesh.ARRAY_TEX_UV][i].y>0.
+                points[i].y=float(canopy[2])-(0. if top else 1.35)
+                flags[i].x=3.
+        arrays[Mesh.ARRAY_VERTEX]=points
+        arrays[Mesh.ARRAY_TEX_UV2]=flags
     var geometry:=ArrayMesh.new()
     geometry.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
     var item:=MeshInstance3D.new()
@@ -123,6 +139,9 @@ func _blocks(path:String) -> bool:
     if src==null or src.get_buffer(4).get_string_from_ascii()!="BL01":return false
     var entries:=src.get_32()
     if entries>2000000 or src.get_length()!=entries*40+40:return false
+    if rail_clearance.get("count",entries)!=entries:
+        push_error("Stale rail clearance index for "+code)
+        return false
     var lon:=src.get_double()
     var lat:=src.get_double()
     origin=[lat,lon,0.]
@@ -172,6 +191,20 @@ func buildings(budget:int)->int:
         var page:Dictionary=pending_blocks.pop_back()
         src.seek(40+int(page.first)*40)
         var values:=src.get_buffer(int(page.n)*40).to_float32_array()
+        if not rail_clearance.is_empty():
+            var skip:Array=rail_clearance.skip
+            var at:=skip.bsearch(int(page.first))
+            var a:=0
+            var retained:=PackedFloat32Array()
+            while at<skip.size() and int(skip[at])<page.first+page.n:
+                var b:=(int(skip[at])-int(page.first))*10
+                retained.append_array(values.slice(a,b))
+                a=b+10
+                at+=1
+            if a>0:
+                retained.append_array(values.slice(a))
+                values=retained
+        if values.is_empty():continue
         var packed:PackedFloat32Array=bridge.city_batch(values,not compact)
         if packed.is_empty():continue
         var batch:=MultiMesh.new()

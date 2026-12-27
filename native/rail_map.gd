@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends RefCounted
+const C=preload("res://carbon.gd")
+const GEO=preload("res://geo.gd")
+const COLORS:=[Color("fbd37a"),Color("6ce0fa"),Color("a89acb")]
+const KEY:=["地面","高架","隧道"]
+var cells:Array=[]
+var stops:Array=[]
+var initialized:=false
+
+func open(root:String)->void:
+    if initialized:return
+    initialized=true
+    var file:=FileAccess.open(root+"/city/railway-map.rlm",FileAccess.READ)
+    if file==null or file.get_buffer(4).get_string_from_ascii()!="RM01":return
+    var n:=file.get_32()
+    if n>20000:return
+    for i in n:
+        var x:=file.get_32()
+        var z:=file.get_32()
+        if x>=2147483648:x-=4294967296
+        if z>=2147483648:z-=4294967296
+        var type:=int(file.get_32())
+        var count:=int(file.get_32())
+        if type>=3 or count<=0 or count>250000:return
+        var bytes:=var_to_bytes(PackedVector2Array())
+        bytes.encode_u32(4,2*count)
+        bytes.append_array(file.get_buffer(16*count))
+        var coords:Variant=bytes_to_var(bytes)
+        if not coords is PackedVector2Array or coords.size()!=2*count:return
+        cells.append([Vector2(x+.5,z+.5)*20000.,type,coords])
+    var length:=file.get_32()
+    if length>1000000 or file.get_position()+length!=file.get_length():return
+    var names:Variant=JSON.parse_string(file.get_buffer(length).get_string_from_utf8())
+    if names is Array:stops=names
+
+func draw(canvas:Control,geo:GEO,origin:Vector2,scale:float)->void:
+    var at:=Vector2(geo.world_x,geo.world_z)
+    var width:=Vector2(geo.east_scale/100120.,geo.north_scale/110790.)*scale
+    var view:=Rect2(-origin/width+at,canvas.size/width).grow(15400.)
+    var pixel:=clampf(scale*54.,1.25,3.)
+    canvas.draw_set_transform(origin-at*width,0.,width)
+    for row in cells:
+        if view.has_point(row[0]):
+            canvas.draw_multiline(row[2],COLORS[row[1]],pixel/scale,true)
+    canvas.draw_set_transform(Vector2.ZERO)
+    var font:=C.font(0)
+    var labels:Array[Rect2]=[Rect2(origin-Vector2(77.,29.),Vector2(154.,58.))]
+    for stop in stops:
+        var loc:=geo.delta(stop[0],stop[1],0.,false)
+        var point:=origin+Vector2(loc.x,loc.z)*scale
+        if not Rect2(Vector2(12.,40.),canvas.size-Vector2(24.,115.)).has_point(point):continue
+        var box:=Rect2(point-Vector2(4.,12.),Vector2(16.+font.get_string_size(stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13).x,23.))
+        if box.end.x>canvas.size.x or labels.any(func(other):return box.intersects(other)):continue
+        labels.append(box)
+        canvas.draw_circle(point,4.,Color("17242d"))
+        canvas.draw_circle(point,2.6,Color("ffe098"))
+        canvas.draw_string_outline(font,point+Vector2(7.,5.),stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13,4,Color("121923"))
+        canvas.draw_string(font,point+Vector2(7.,5.),stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13,C.INK)
+    canvas.draw_rect(Rect2(17,15,207,32),Color("0b1420df"))
+    for i in 3:
+        var p:=Vector2(24.+67*i,31.)
+        canvas.draw_line(p,p+Vector2(17.,0.),COLORS[i],2.7)
+        canvas.draw_string(font,p+Vector2(22.,5.),KEY[i],HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.INK)

@@ -9,7 +9,7 @@ const COLORS:=[Color("78a9ff"),Color("42be65"),Color("ffac63")]
 const EVENTS:={"lightning":"雷电放电","lightning_contact":"雷击接触","spawn":"任务开始","start":"启动","power":"供电","gear":"起落架","flaps":"襟翼","arm":"总控",
     "irst":"红外搜索跟踪","taxi_lights":"滑行灯","landing_lights":"着陆灯","escape_handle":"弹射拉环","canopy_release":"座舱盖分离","seat_release":"人椅分离","parachute":"主伞张开",
     "crew_safe":"机组着陆","crew_lost":"机组遇难","seat_failed":"座椅受阻","strut_loss":"支柱脱落",
-    "power_loss":"挂载失电","motor_loss":"动力段未启动","inert_contact":"未爆 · 滞留机体","structure":"建筑接触","bridge":"桥梁接触","eject":"座椅离轨","scrape":"擦碰","touchdown":"接地","landed":"着陆","ditched":"水上迫降","water":"触水",
+    "power_loss":"挂载失电","motor_loss":"动力段未启动","inert_contact":"未爆 · 滞留机体","structure":"建筑接触","bridge":"桥梁接触","railway":"铁路设施接触","eject":"座椅离轨","scrape":"擦碰","touchdown":"接地","landed":"着陆","ditched":"水上迫降","water":"触水",
     "ingestion":"发动机进水","water_breakup":"撞水解体","breakup":"机体解体","liftoff":"离地","gun":"机炮",
     "impact":"撞地","collision":"碰撞","canopy":"舱盖","separation":"部件脱离","shedding":"蒙皮剥落",
     "spill":"燃油泄出受热","part_impact":"残件撞地","water_fragment":"残件入水","failure":"故障","structural_loss":"结构失效","direct":"直接命中","proximity":"近距冲击","inert_exit":"未爆接触","ricochet":"擦离","surface":"撞击地表",

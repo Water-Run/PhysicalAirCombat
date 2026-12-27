@@ -11,6 +11,7 @@ var noise_tex:Texture2D
 var compact:=false
 var first:=true
 var terrain:MeshInstance3D
+var railway:=preload("res://railways.gd").new()
 var decks:=preload("res://bridges.gd").new()
 
 func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
@@ -21,6 +22,8 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
     road.shader=ROAD
     road.set_shader_parameter("grain",detail)
     road.set_shader_parameter("range_m",4510. if low else 11660.)
+    add_child(railway)
+    if not railway.open(root,low):return false
     add_child(decks)
     decks.open(root,compact)
     var places:=root+"/city/districts.json"
@@ -37,6 +40,7 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
 func sync(geo:GEO,air:Dictionary) -> void:
     if terrain==null:return
     decks.sync(geo,air)
+    railway.sync(geo,air,terrain)
     var batch_budget:=82 if first else (5 if compact else 14)
     var budget:=13 if first else 1 if compact else 3
     var candidates:=[]
@@ -55,6 +59,7 @@ func sync(geo:GEO,air:Dictionary) -> void:
         var key:String=v[1]
         if not districts.has(key) and birth>0:
             var region:=DISTRICT.new()
+            region.rail_clearance=railway.clearance.get(key,{})
             add_child(region)
             if region.open(path,noise_tex,compact,key,road,terrain.provider):
                 districts[key]=region

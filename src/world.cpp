@@ -796,7 +796,7 @@ void World::static_contact(AircraftSlot& a){
         const auto& member=a.structure.part(h.id_a);
         const bool sheet=h.interval_a>=0;
         const bool support=h.id_a==Keel || h.id_a==Tail || h.id_a==Nose;
-        const bool pole=h.id_b==int(SolidKind::light)||h.id_b==int(SolidKind::rail)||h.id_b==int(SolidKind::sign);
+        const bool pole=h.id_b==int(SolidKind::light)||h.id_b==int(SolidKind::rail)||h.id_b==int(SolidKind::sign)||h.id_b==int(SolidKind::rail_post);
         const double span=sheet?saturate((std::abs(member.center.x)+member.half.x-std::abs(h.arm_a.x))/
                                               (2.*member.half.x)):1.;
         const double mass=support?f.mass_kg:member.mass*(.108+.792*span);
@@ -814,7 +814,7 @@ void World::static_contact(AircraftSlot& a){
         a.absorb(h.id_a,h.arm_a,local,work);
         if(tick-a.last_collision>std::max(1,int(std::round(.06*hz)))) {
             const bool bridge=h.id_b==int(SolidKind::deck) || h.id_b==int(SolidKind::pier) || h.id_b==int(SolidKind::rail);
-            record(bridge?"bridge":"structure",a,-1,h.id_a,closing,Weapon::none,body.basis.world(h.arm_a).added_to(a.geo()),h.fraction);
+            record(h.id_b>=int(SolidKind::track)?"railway":bridge?"bridge":"structure",a,-1,h.id_a,closing,Weapon::none,body.basis.world(h.arm_a).added_to(a.geo()),h.fraction);
             a.last_collision=tick;
         }
     }

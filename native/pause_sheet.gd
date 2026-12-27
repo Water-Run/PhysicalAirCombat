@@ -32,6 +32,7 @@ var saved_offset:=Vector2.ZERO
 var saved_span:=81000.
 var weather_layer:=0
 var weather_switch:OptionButton
+var map_switch:OptionButton
 signal action(name:String,value:float)
 var model:CHART
 var display:CHART
@@ -61,6 +62,7 @@ func open(map:CHART,data:Dictionary,settings:Dictionary,remote:bool,world:Node)-
 
 func _layer(index:int)->void:
     layer_idx=index
+    if is_instance_valid(map_switch):map_switch.select(index)
     display.layer(index)
 
 func _setting(key:String,value)->void:
@@ -170,7 +172,7 @@ func build()->void:
     elif tab==4:
         _simulation(right,y+78.,w,table_y-y-88.)
     else:
-        C.field(ui,CHART.LAYERS,layer_idx,right+w-420.,y+16.,205.,45.,_layer)
+        map_switch=C.field(ui,CHART.LAYERS,layer_idx,right+w-420.,y+16.,205.,45.,_layer)
         display=CHART.new()
         display.embedded=true
         display.ground=model.ground

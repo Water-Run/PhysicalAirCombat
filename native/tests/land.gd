@@ -70,6 +70,19 @@ func photo(key_:String,point:Array,azimuth:float,pitch:float,forecast:int=1,hour
     print(key_," frames ms ",snappedf(ms,.01)," draws ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 
 func run() -> void:
+    if OS.get_cmdline_user_args().has("rail"):
+        await photo("rail-eye",[26.040993,119.3649,11.55],127.,-7.8,0,15.)
+        await photo("rail-viaduct",[26.058363,119.36640,25.1],-10.,-16.,0,13.)
+        await photo("rail-under",[26.058263,119.36677,10.1],-76.,4.,0,13.)
+        await photo("rail-urban",[26.058363,119.36640,252.],-9.,-37.,0,15.3)
+        await photo("rail-platform",[25.98758,119.3862,152.],-19.,-51.,0,15.)
+        await photo("rail-concourse",[25.987593,119.386237,17.8],-20.,-9.,0,15.)
+        await photo("rail-north",[26.11648,119.31689,55.],114.,-23.,0,15.)
+        await photo("rail-east",[25.35264,119.0574,109.],-156.,-33.,0,15.)
+        await photo("rail-xm",[24.6400,118.07082,74.],-116.,-19.,0,15.)
+        print("Railway pages ",city.railway.loaded.size()," instances ",city.railway.instances)
+        quit(0 if city.railway.instances>0 else 2)
+        return
     if OS.get_cmdline_user_args().has("lighting"):
         await photo("night-overhead",[26.044,119.311,9600.],-4.,-81.,0,21.)
         await photo("night-middle",[26.014,119.311,3100.],-4.,-55.,0,21.)

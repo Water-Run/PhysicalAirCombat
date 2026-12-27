@@ -82,6 +82,26 @@ World pair(Terrain& atlas,double lateral,double vertical,double apart,double spe
     }
     return w;
 }
+void railway(Terrain&){
+    Scenery scenery("data/fdm",0);
+    std::vector<SkinCell> near;
+    auto probe=[&](Geo p,SolidKind type){
+        scenery.nearby(p,2.,near);
+        check(std::any_of(near.begin(),near.end(),[&](const SkinCell& s){
+            return s.bounds.part==int(type);
+        }),"track and physics atlas disagree");
+    };
+    probe({26.040993,119.36490,8.2486},SolidKind::track);
+    probe({26.058363,119.36640,15.1063},SolidKind::track);
+    probe({26.058197,119.36644,7.},SolidKind::rail_pier);
+    probe({26.058193,119.36641,17.},SolidKind::rail_post);
+    probe({26.046976,119.315575,19.3749},SolidKind::platform);
+    // Test the actual deck, including the gap below its midspan.
+    const auto at=scenery.sweep({26.058363,119.36640,18.1063},{0.,-6.,0.},.015);
+    check(at.part==int(SolidKind::track) && std::abs(at.fraction-.5)<.05,"rail deck sweep");
+    const auto under=scenery.sweep({26.058363,119.36640,10.1063},{.15,.35,.35},.04);
+    check(under.part<0,"filled space under railway");
+}
 void airliner_skin(Terrain&){
     const auto& type=airframe("B737-800");
     Structure structure(type);
@@ -357,7 +377,7 @@ int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
     Terrain t("data/terrain/strait.acd");
     int fail=0;
-    for(auto fun:{erosion,fracture,airliner_skin,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
+    for(auto fun:{erosion,fracture,railway,airliner_skin,midair,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;
 }

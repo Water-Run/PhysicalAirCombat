@@ -6,7 +6,7 @@
 #include <string>
 
 namespace aircombat {
-enum class SolidKind:int { footprint=100,infill,deck,pier,hangar,light,tower,rail,sign };
+enum class SolidKind:int { footprint=100,infill,deck,pier,hangar,light,tower,rail,sign,track,rail_pier,rail_post,platform };
 // World-space convex hulls relative to the querying aircraft's tangent
 // origin. The broad phase is independent of visibility and visual LOD.
 class Scenery {
