@@ -20,10 +20,6 @@ var upper:Texture2D
 var seam:Texture2D
 var muted:=false
 
-static func artwork(name_:String)->Texture2D:
-    var path:="res://posters/"+name_+".png"
-    return load(path) if ResourceLoader.exists(path) else load("res://posters/strait.png")
-
 static func gradient(a:Color,b:Color,vertical:=true)->GradientTexture2D:
     var g:=GradientTexture2D.new()
     g.gradient=Gradient.new()

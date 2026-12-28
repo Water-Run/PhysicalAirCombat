@@ -1,0 +1,38 @@
+{
+  "boeing-cloud": {
+    "start": {"aircraft":"B737-800","runway":0,"hour":18.31,"day":20635,"weather":2,"weatherSeed":69,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":8,"testHeight":10030,"testSpeed":216,"testSink":0,"testGear":false,"loadout":3,"fuel":0.7,"humidity":95,"cover":0.72},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[-68.73,20.54,27.255,2.765,-2.37,0,23,7]],
+    "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:B737-800","caption":"巡航高度","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["B737-800"],"position":[26.00244039,119.30379835,10036.053],"angles":[7.988,4.0018,80.0167],"speed":215.4999,"mach":0.7198,"image_sha256":"a9979a996ce0cd2c6ff231fa259da3379d40fc475833637322b74d90e1f0c722"}
+  },
+  "boeing-gear": {
+    "start": {"aircraft":"B737-800","runway":0,"hour":5.68,"day":20636,"weather":3,"weatherSeed":50,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":5.1,"testBank":1.2,"testHeight":15,"testSpeed":86,"testSink":2.4,"testGear":true,"loadout":3,"fuel":0.7,"cover":0.72},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[-23.2655,5.9645,-40.369,0.9085,-2.4885,-3.4365,29,7]],
+    "inputs": [[0,{"throttle":0.44},[["nav_lights",1],["landing_lights",1]]]],
+    "gallery": {"subject":"air:B737-800","caption":"黎明时的跑道","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["B737-800"],"position":[26.00239338,119.30354379,20.503],"angles":[1.2022,5.1269,79.9897],"speed":86.1255,"mach":0.2532,"image_sha256":"6f67f6905034b5d85cb2e95f5424f4121dcd344f066e63a0d542f787ac6ea05a"}
+  },
+  "boeing-turn": {
+    "start": {"aircraft":"B737-800","runway":1,"hour":15.2,"day":20643,"weather":1,"weatherSeed":34,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":6,"testBank":24,"testHeight":2535,"testSpeed":142,"testSink":0,"testGear":false,"loadout":3,"fuel":0.7,"cover":0.344},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[-30.81,10.3885,56.09,0.632,-1.58,3.555,24,11]],
+    "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:B737-800","caption":"转向海湾","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["B737-800"],"position":[24.53610337,118.11708196,2549.324],"angles":[23.9305,5.9849,51.7361],"speed":141.9025,"mach":0.4295,"image_sha256":"58b6f46e1bcba56da84a683166c59be975fae044e9c8a57fc2cc421d1f54da8a"}
+  },
+  "boeing-night": {
+    "start": {"aircraft":"B737-800","runway":1,"hour":19.01,"day":20636,"weather":0,"weatherSeed":32,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":-12,"testHeight":872,"testSpeed":117,"testSink":0,"testGear":false,"loadout":3,"fuel":0.7},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[33.733,18.1305,44.1215,1.1455,-1.817,1.1455,23,5]],
+    "inputs": [[0,{"throttle":1},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:B737-800","caption":"夜色下的岛城","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["B737-800"],"position":[24.53607502,118.11704227,886.031],"angles":[-12.0008,4.03,51.639],"speed":117.0467,"mach":0.3474,"image_sha256":"b56ebccdf2d738daf5bd091de3531b4f9b4d764bb71b522e2616834cdbf8d22d"}
+  }
+}

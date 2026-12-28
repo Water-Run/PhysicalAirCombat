@@ -418,6 +418,9 @@ struct Effector {
     Vec local{},axis{};
     double retained_kg=0.;
     bool test_body=false;
+    // Display-only derivative of the actual flight direction. Include it
+    // in each snapshot so a paused or reverse-seek view has the same pose.
+    Vec direction_rate{};
 };
 
 int exercise_fault(const Mission&,int serial,Weapon,double condition);

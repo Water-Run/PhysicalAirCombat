@@ -4,7 +4,7 @@
 import * as T from "three";
 import {prime,joint,hatch,painted} from "./finish";
 import {dropTank,tankIds} from "./external_stores";
-import {batch,box,bulb,canvas,color,loft,mesh,rod,type Station,type V} from "./geometry";
+import {batch,box,bulb,canvas,color,group,loft,mesh,rod,type Station,type V} from "./geometry";
 
 const body=color(0xdbddda,.46,.24),porcelain=color(0xe9e4d9,.34,.12);
 const pewter=color(0x949a9d,.42,.69),steel=color(0x62696d,.37,.75);
@@ -196,7 +196,29 @@ export function component(id:number) {
       cruciform([[.819,.154],[.849,.20],[.96,.20],[.955,.143]],graphite);
       seams([-.822,-.448,.233,.834]);stencils(-.416,.57);
     }
-    exhaust(tail);
+    if(archer){
+      // The exhibit, carrier and replay share this original exterior.
+      // The dark recess, lip highlight and four silhouettes must remain
+      // readable from both a parked rear view and the flight camera.
+      const rim=group(p,"exit collar");
+      const soot=color("#27252a",.74,.34);
+      loft(rim,steel,[[tail-.063,r+.0006,-r-.0006,r+.0006],[tail-.031,r,-r,r],
+        [tail-.006,r*.91,-r*.91,r*.91],[tail,r*.765,-r*.765,r*.765]],48);
+      loft(rim,soot,[[tail,r*.765,-r*.765,r*.765],[tail-.01,r*.703,-r*.703,r*.703],
+        [tail-.042,r*.57,-r*.57,r*.57]],48);
+      tube(black,tail-.044,tail-.042,r*.571);
+      strip(tail-.062,.005,alloy,r+.0005);
+      for(let j=0;j<4;j++){
+        const angle=j*Math.PI*.5,u=Math.cos(angle),v=Math.sin(angle);
+        const housing=group(rim,"exit fairing",[u*r*.845,v*r*.845,tail-.011]);
+        housing.rotation.z=angle;
+        box(housing,pewter,[.005,0,-.015],[.019,.033,.049],.004);
+        rod(housing,alloy,[0,-.018,0],[0,.018,0],.007,.007,16);
+        for(const side of [-1,1])rod(housing,graphite,[0,side*.018,0],[0,side*.019,0],.004,.004,12);
+        const vane=group(housing,"plume vane");
+        box(vane,soot,[-.017,0,.009],[.038,.021,.006],.002);
+      }
+    }else exhaust(tail);
   }else if(id===13||id===14){
     // PL-5E (2.893 m x 0.127 m, span 0.617 m) and PL-8 (2.95 m x 0.160 m, span 0.805 m).
     const pl8=id===14;

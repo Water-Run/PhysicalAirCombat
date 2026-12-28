@@ -1,0 +1,46 @@
+{
+  "rcqc-lagoon": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":6,"hour":17.44,"weather":1,"weatherSeed":39,"day":20621,"physicsHz":240,"airStart":{"height":800,"speed":158},"cover":0.28},
+    "stride": 12,
+    "ticks": [72],
+    "cameras": [[-239.28,340.974,-38.883,170.487,-3,-2991,24,0,{"field":"RCQC"}]],
+    "gallery": {"subject":"field:RCQC","caption":"海湾与跑道","focus":[0.5,0.44]},
+    "capture": {"width":2112,"quality":3,"settle":17,"field":"RCQC","aircraft":["F-20"],"position":[23.59573775,119.63798278,821.999],"angles":[-0.0815,2.309,17.9155],"speed":158.2365,"mach":0.4694,"image_sha256":"ade9703b31fe34bd7676c510701b38d2f60f17f6a7610dac16329a64b1b08b98"}
+  },
+  "storm-l0": {
+    "start": {"aircraft":"F-20","day":20620,"hour":18.99,"weather":4,"weatherSeed":820,"environmentRate":75,"runway":0,"scenario":0,"physicsHz":120,"airStart":{"height":525,"speed":143}},
+    "inputs": [[0,{"throttle":0.69}]],
+    "ticks": [164],
+    "stride": 10,
+    "cameras": [[21.515213,0.802688,-8.129921,-0.593838,0.8,-1.571546,28,5,{"level":true}]],
+    "gallery": {"subject":"air:F-20","caption":"雷雨中的跑道","focus":[0.5,0.42]},
+    "capture": {"width":2112,"quality":3,"settle":17,"field":"YIXU","aircraft":["F-20"],"position":[26.00946957,119.34824646,530.871],"angles":[0.607,4.1356,79.1413],"speed":146.0813,"mach":0.4333,"lightning":[[5,0.075],[6,0.04167],[7,0.01667],[8,0.00833]],"image_sha256":"389e7b6a3c7073b27ac7412659d2a9c5e77801fdf2af854e05f404152710219b"}
+  },
+  "storm-l1": {
+    "start": {"aircraft":"MiG-29A","day":20620,"hour":5.45,"weather":4,"weatherSeed":17,"environmentRate":75,"runway":0,"scenario":0,"physicsHz":120,"airStart":{"height":785,"speed":143}},
+    "inputs": [[0,{"throttle":0.69}]],
+    "ticks": [209],
+    "stride": 10,
+    "cameras": [[-18.258755,-3.896847,-21.227761,0.379067,2,-0.326049,31,7,{"level":true}]],
+    "gallery": {"subject":"air:MiG-29A","caption":"山谷上空的雷暴","focus":[0.5,0.42]},
+    "capture": {"width":2112,"quality":3,"settle":17,"field":"YIXU","aircraft":["MiG-29A"],"position":[26.00954273,119.34879907,791.634],"angles":[-0.409,3.9479,79.8023],"speed":144.3173,"mach":0.4279,"lightning":[[10,0.2],[11,0.15833],[12,0.03333],[13,0.03333],[14,0.00833]],"image_sha256":"60dfd63776ea6296653ae42d3bf74044dc0545de238317893c2299ed2d7032ae"}
+  },
+  "storm-l2": {
+    "start": {"aircraft":"J-10A","day":20620,"hour":16.9,"weather":4,"weatherSeed":38,"environmentRate":75,"runway":0,"scenario":0,"physicsHz":120,"airStart":{"height":588,"speed":143}},
+    "inputs": [[0,{"throttle":0.69}]],
+    "ticks": [47],
+    "stride": 10,
+    "cameras": [[-22.109019,0.802688,6.339659,0.463071,0.8,1.61492,28,5,{"level":true}]],
+    "gallery": {"subject":"air:J-10A","caption":"穿过阵雨边缘","focus":[0.5,0.42]},
+    "capture": {"width":2112,"quality":3,"settle":17,"field":"YIXU","aircraft":["J-10A"],"position":[26.00928521,119.34682738,593.894],"angles":[-0.0452,3.9864,79.9841],"speed":142.433,"mach":0.4226,"lightning":[[1,0.14167],[2,0.00833]],"image_sha256":"1dbe5efd40c8eddb200e16a4a3306eec32b93a24acd8144c738a3a90f8c368c6"}
+  },
+  "storm-l3": {
+    "start": {"aircraft":"F-15C","day":20620,"hour":18.89,"weather":4,"weatherSeed":35,"environmentRate":75,"runway":0,"scenario":0,"physicsHz":120,"airStart":{"height":640,"speed":143},"cover":0.67},
+    "inputs": [[0,{"throttle":0.69}]],
+    "ticks": [121],
+    "stride": 10,
+    "cameras": [[34.974202,-2.441477,1.343573,-0.115163,3,2.997789,30,0,{"level":true}]],
+    "gallery": {"subject":"air:F-15C","caption":"雷暴云下的双垂尾","focus":[0.5,0.42]},
+    "capture": {"width":2112,"quality":3,"settle":17,"field":"YIXU","aircraft":["F-15C"],"position":[26.00940187,119.34772337,646.671],"angles":[0.0164,1.9063,79.8733],"speed":144.6112,"mach":0.4284,"image_sha256":"099a5949fbc58a0342a2445da3fb7b73aec8e1362c960c00d44c565146f12629"}
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "tupolev-ridge": {
+    "start": {"aircraft":"Tu-154","day":20633,"scenario":0,"loadout":3,"fuel":0.62,"physicsHz":240,"seed":2131,"assist":false,"sandbox":1,"runway":0,"hour":5.738,"weather":1,"weatherSeed":21,"cover":0.235,"testHeight":1348,"testSpeed":169,"testPitch":2.12,"testBank":19.25},
+    "stride": 8,
+    "ticks": [48],
+    "inputs": [[0,{"throttle":0.69}]],
+    "cameras": [[51.09,15.41,54.32,-1.537,0.93,-0.921,25.31,-9.22]],
+    "gallery": {"subject":"air:Tu-154","caption":"山脊上方  ·  爬升","focus":[0.5,0.49]},
+    "capture": {"width":2560,"quality":3,"settle":18,"field":"YIXU","aircraft":["Tu-154"],"position":[26.00242793,119.30370173,1354.131],"angles":[19.221,2.1293,80.0538],"speed":169.0742,"mach":0.5046,"image_sha256":"abf916ccd4ea6a1106da1280841ecc3b689c67d9edda28dbcf96a2b02920fc63"}
+  },
+  "tupolev-wheels": {
+    "start": {"aircraft":"Tu-154","day":20633,"scenario":0,"loadout":3,"fuel":0.62,"physicsHz":240,"seed":2131,"assist":false,"sandbox":1,"runway":9,"hour":11.73,"weather":1,"weatherSeed":16,"cover":0.35,"testHeight":8.84,"testSpeed":89,"testPitch":5.16,"testGear":true,"testSink":2.8,"testBank":-1.8},
+    "stride": 8,
+    "ticks": [48],
+    "inputs": [[0,{"throttle":0.69}]],
+    "cameras": [[37.25,-4.83,-52.33,0.98,-1.64,0.691,28.11,1.91]],
+    "gallery": {"subject":"air:Tu-154","caption":"轮影与跑道","focus":[0.5,0.49]},
+    "capture": {"width":2560,"quality":3,"settle":18,"field":"RCTP","aircraft":["Tu-154"],"position":[25.06236647,121.22542433,39.284],"angles":[-1.7994,5.1414,49.1259],"speed":89.0986,"mach":0.2619,"image_sha256":"37878d5cc62bcfd01be08322d0d41d8bf14246cbd3a4cc442090e5dc8b267817"}
+  },
+  "tupolev-cirrus": {
+    "start": {"aircraft":"Tu-154","day":20633,"scenario":0,"loadout":3,"fuel":0.62,"physicsHz":240,"seed":2131,"assist":false,"sandbox":1,"runway":5,"hour":15.84,"weather":1,"weatherSeed":134,"cover":0.6,"testHeight":4981,"testSpeed":223,"testPitch":1.14,"testBank":-16.2},
+    "stride": 8,
+    "ticks": [48],
+    "inputs": [[0,{"throttle":0.69}]],
+    "cameras": [[-42.61,30.56,-39.83,-1.02,-0.39,-1.981,29.42,12.7]],
+    "gallery": {"subject":"air:Tu-154","caption":"云间巡航","focus":[0.5,0.49]},
+    "capture": {"width":2560,"quality":3,"settle":18,"field":"RCBS","aircraft":["Tu-154"],"position":[24.4229685,118.34851118,5000.083],"angles":[-16.184,1.172,63.0064],"speed":222.8021,"mach":0.6951,"image_sha256":"f31e9319cc529acf4cfccb97696b1e6e96a55e7e1c8ad6076da4974dde4ab147"}
+  },
+  "tupolev-evening": {
+    "start": {"aircraft":"Tu-154","day":20633,"scenario":0,"loadout":3,"fuel":0.62,"physicsHz":240,"seed":2131,"assist":false,"sandbox":1,"runway":10,"hour":18.989,"weather":1,"weatherSeed":118,"cover":0.39,"testHeight":320,"testSpeed":130,"testPitch":6.94,"testBank":-3.4},
+    "stride": 8,
+    "ticks": [48],
+    "inputs": [[0,{"throttle":0.69}]],
+    "cameras": [[-48.61,8.535,-37.39,1.32,-1.18,-1.141,30.61,1.06]],
+    "gallery": {"subject":"air:Tu-154","caption":"城市灯海","focus":[0.5,0.49]},
+    "capture": {"width":2560,"quality":3,"settle":18,"field":"RCSS","aircraft":["Tu-154"],"position":[25.06981819,121.54264268,324.228],"angles":[-3.3904,6.9054,91.9277],"speed":129.6382,"mach":0.3824,"image_sha256":"118b3e46f3faa58992f3a1f368ddd81ea7d3c1f883611d13118df1363f8219b7"}
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "dragon-cloud": {
+    "start": {"aircraft":"J-10A","runway":1,"hour":17.97,"day":20634,"weather":1,"weatherSeed":57,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":5,"testHeight":9804,"testSpeed":277,"testSink":0,"testGear":false,"loadout":3,"fuel":0.7,"humidity":95,"cover":0.72},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[11.22,2.805,-24.255,0.33,-0.396,-1.386,19,-6]],
+    "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:J-10A","caption":"高空巡航","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["J-10A"],"position":[24.53625776,118.11729398,9818.093],"angles":[4.8227,3.9,51.7136],"speed":276.7219,"mach":0.9214,"image_sha256":"fe620a9bfba209cfa7106f012af9b641a6528d0fd48eedbd2e8e4c25a27e8d8e"}
+  },
+  "dragon-gear": {
+    "start": {"aircraft":"J-10A","runway":1,"hour":8.2,"day":20635,"weather":1,"weatherSeed":42,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":5.1,"testBank":1.2,"testHeight":9.2,"testSpeed":100,"testSink":2.4,"testGear":true,"loadout":3,"fuel":0.7,"cover":0.23},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[-9.7185,2.4915,-16.863,0.3795,-1.0395,-1.4355,29,7]],
+    "inputs": [[0,{"throttle":0.44},[["nav_lights",1],["landing_lights",1]]]],
+    "gallery": {"subject":"air:J-10A","caption":"越过跑道","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["J-10A"],"position":[24.53605625,118.11701524,22.72],"angles":[1.1868,5.0124,51.6575],"speed":100.2938,"mach":0.2948,"image_sha256":"673801555d57692b1001762429b5904c69acdd2ad8951faf73c6a830a2928524"}
+  },
+  "dragon-turn": {
+    "start": {"aircraft":"J-10A","runway":0,"hour":10.51,"day":20642,"weather":0,"weatherSeed":33,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":6,"testBank":62,"testHeight":1120,"testSpeed":207,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7,"cover":0.344},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[-4.752,14.5695,22.968,-1.122,-0.2145,1.0725,28,-14]],
+    "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:J-10A","caption":"福州上空  ·  大坡度","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["J-10A"],"position":[26.00247216,119.30376797,1128.395],"angles":[61.9525,6.09,80.2466],"speed":206.473,"mach":0.6146,"image_sha256":"cf086a4a1095da3a71c8454d80b7d1576492ea787e00e0462d6b4f3b69f1489e"}
+  },
+  "dragon-night": {
+    "start": {"aircraft":"J-10A","runway":0,"hour":19.07,"day":20635,"weather":1,"weatherSeed":30,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":14,"testHeight":632,"testSpeed":190,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[14.091,7.5735,18.4305,0.4785,-0.759,0.4785,24.955,5]],
+    "inputs": [[0,{"throttle":1},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:J-10A","caption":"夜航  ·  航灯初亮","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["J-10A"],"position":[26.00243475,119.30374384,638.209],"angles":[13.6692,4.1467,80.241],"speed":189.8952,"mach":0.5621,"image_sha256":"f4d28518ad19a39c1f7fd675ee2e312c682cb0d0c05280548180368d029158fc"}
+  }
+}

@@ -14,6 +14,9 @@ import {FirebirdCockpit} from "./firebird_cockpit";
 import {Eagle} from "./eagle";
 import {Boeing} from "./boeing";
 import {Trident} from "./trident";
+import {Tupolev} from "./tupolev";
+import {Shenyang} from "./shenyang";
+import {ShenyangCockpit} from "./shenyang_cockpit";
 import {Jet} from "./aircraft";
 import {Cockpit} from "./cockpit";
 import {parked} from "./mechanics";
@@ -184,12 +187,23 @@ export function bakeSelected(entries:string[]) {
     cabin.update(initialPanel("J-7G"));
     bake("J-7G.pit",cabin.root,[],[0,0,0]);
   }
-  if(!entries.length||entries.includes("Trident-1E")){
-    const liner=new Trident();
+  if(!entries.length||entries.includes("J-8I")){
+    const plane=new Shenyang();
+    const pose=parked();pose.compression=[0,0,0];
+    plane.pose(pose);
+    bake("J-8I",plane.root,plane.parts,plane.eye);
+  }
+  if(!entries.length||entries.includes("J-8I.pit")){
+    const cabin=new ShenyangCockpit();
+    bake("J-8I.pit",cabin.root,[],[0,0,0]);
+  }
+  for(const [id,Liner] of [["Trident-1E",Trident],["Tu-154",Tupolev]] as const){
+    if(entries.length&&!entries.includes(id))continue;
+    const liner=new Liner();
     const pose=parked();
     pose.compression=[0,0,0];
     liner.pose(pose);
-    bake("Trident-1E",liner.root,liner.parts,liner.eye);
+    bake(id,liner.root,liner.parts,liner.eye);
   }
   if(!entries.length||entries.includes("B737-800")){
     const liner=new Boeing();

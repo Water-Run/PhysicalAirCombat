@@ -360,6 +360,7 @@ void World::update_objects(){
             continue;
         }
         const Geo prior=shot.pos;
+        const Vec prior_heading=shot.vel.normalized();
         const bool seek=infrared(shot.type)||radio_store(shot.type);
         shot.age+=fixed_dt;
         // Game projectiles use a stylized attraction to a visible marker;
@@ -438,6 +439,7 @@ void World::update_objects(){
             if(shot.type==Weapon::pod && shot.fault!=2 && shot.age<1.12)shot.vel+=shot.vel.normalized()*(fixed_dt*318.);
         }
         shot.pos=(shot.vel*fixed_dt).added_to(shot.pos);
+        shot.direction_rate=(shot.vel.normalized()-prior_heading)/fixed_dt;
         bool resolved=false;
         const auto axis=(shot.vel-(shot.test_body?source.velocity():Vec{})).normalized();
         const double nose=nose_extent.at(int(shot.type));

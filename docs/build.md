@@ -86,9 +86,16 @@ python tools/motion_clips.py "$source/crossing" 0 264 688 8 15 824 build/pair.we
 python tools/motion_clips.py "$source/fulcrum-gear" 1 30 1920 30 16 736 build/bays.png --indexed
 python tools/motion_clips.py "$source/fulcrum-gear" 0 30 1920 30 16 736 build/main.webp
 python tools/motion_clips.py "$source/fulcrum-gear" 2 30 1920 30 16 736 build/nose.webp
+foreach ($scene in "launch", "bend") {
+    godot --path native -s res://tests/flight_stills.gd -- $shots $scene motion 1072 3 6
+}
+python tools/motion_clips.py "$source/launch" 0 586 730 4 15 796 build/archer.png --indexed
+python tools/motion_clips.py "$source/bend" 0 689 753 4 15 812 build/archer-bank.webp
 ```
 
 [编码工具](../tools/motion_clips.py)依次接收帧目录、机位、起止步、步数间隔、播放帧率、输出宽度和文件名。输出倍率等于步数间隔乘以播放帧率，再除以物理步率。循环末尾短暂停留。APNG 文件采用 PNG 扩展名和统一调色板，静态阅读器会显示首帧。需查看放轮中途的原画时，打开 `build/captures/motion/fulcrum-gear/00900-00.png` 即可。
+
+[按飞机或地区重拍加载图](photographs.md)可以单独生成选中的照片，核对旧版和新版的实际位置。
 
 ## 开源基础与设计
 

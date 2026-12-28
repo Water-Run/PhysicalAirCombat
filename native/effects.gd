@@ -230,7 +230,13 @@ func _sample(key:String,start:Array,half:float,strength:float,tint:Color,max_age
     if not tracks.has(key):tracks[key]={"points":[],"life":max_age,"time":-100.}
     var track:Dictionary=tracks[key]
     var points:Array=track.points
-    if clock-track.time<min_interval:return
+    # Preserve the current exit point even when the renderer samples
+    # faster than the wake history. Never modify already emitted points.
+    if clock-track.time<min_interval:
+        if key.begins_with("object") and clock>track.time:
+            track.tip=[start,clock,half,strength,tint,drift]
+        return
+    track.erase("tip")
     if clock-track.time>float(track.life):points.clear()
     track.life=max_age
     points.append([start,clock,half,strength,tint,drift])
@@ -248,6 +254,10 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
         if points.is_empty():
             tracks.erase(key)
             continue
+        var plume:=str(key).begins_with("object")
+        if plume and path.has("tip"):
+            points=points.duplicate()
+            points.append(path.tip)
         if points.size()<2:continue
         ribbons.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP,wake_material)
         var prior:=Vector3.ZERO
@@ -260,24 +270,41 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
             pos+=Vector3(point[5])*age
             if i==0:prior=pos-(geo.local(points[1][0])-pos)
             var ray:Vector3=(pos-view.position).normalized()
-            var side:Vector3=(pos-prior).cross(ray).normalized()
+            var chord:=pos-prior
+            var direction:=chord
+            if plume and i+1<points.size():
+                var right:Array=points[i+1]
+                direction=geo.local(right[0])+Vector3(right[5])*(clock-float(right[1]))-prior
+            var across:=direction.normalized().cross(ray)
+            var side:=across.normalized()
             if side.length_squared()<.69:side=tangent
             if side.dot(tangent)<0.:side=-side
             tangent=side
             prior=pos
             var radius:float=point[2]*(1.+t*(1.6 if key.begins_with("lift_") else 7.43))
             var color:Color=point[4]
-            if key.begins_with("object"):
-                # Advect emitted material in world space. A wind-sheared
-                # trail grows with age and loses optical depth as it widens.
-                var spread:=1.+2.81*sqrt(age)
+            if plume:
+                # Project the optical path through a spreading tube. The
+                # axial view sees a longer column than the broadside view.
+                # Bound this at shallow angles where curvature limits it.
+                var spread:=1.+2.21*sqrt(age)
+                var column:=1./sqrt(.088+across.length_squared())
                 radius=point[2]*spread
-                color.a=point[3]*(1.-t)*(1.-t)*smoothstep(.0,.028,age)/sqrt(spread)
+                var tau:float=-log(maxf(.02,1.-float(point[3])))*(1.-t)*(1.-t)*column/sqrt(spread)
+                color.a=1.-exp(-tau)
+                if i==points.size()-1 and chord.length_squared()>.04:
+                    # The final taper is measured in metres rather than
+                    # taking a complete frame, which can span many metres.
+                    var f:=minf(.64,.49/chord.length())
+                    for j in 2:
+                        ribbons.surface_set_color(color)
+                        ribbons.surface_set_uv(Vector2(j,point[1]*7.5))
+                        ribbons.surface_add_vertex(pos-chord*f+side*(radius*(2.*j-1.)))
             else:
                 color.a=point[3]*(1.-t)*(1.-t)*smoothstep(.006,.092,t+.017)
             # Blend the cut ends into the plume and air. Coarse capture
             # intervals can otherwise put a flat cap across the wake.
-            if key.begins_with("object") and (i==0 or i==points.size()-1):color.a=0.
+            if plume and (i==0 or i==points.size()-1):color.a=0.
             for j in 2:
                 ribbons.surface_set_color(color)
                 ribbons.surface_set_uv(Vector2(j,point[1]*7.5))
@@ -645,14 +672,26 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
             var width:float=(.493+.19*smoke)*expansion*sqrt(power)
             var depth:float=(2.625+.305*sin(clock*161.+id))*power*sqrt(expansion)
             jet.visible=power>.005 and mode==0
+            # Visual articulation is driven only by the change of direction
+            # recorded at the physics step. No camera history, free-running
+            # actuator clock or extra force is applied to the flight object.
+            var stream:=Vector3.BACK
+            if item.has_meta("plume_vanes"):
+                var rate:=item.basis.transposed()*RIG.vec(entry.get("directionRate",[0.,0.,0.]))
+                rate.z=0.
+                var offset:Vector3=rate.limit_length(1.)*power
+                for vane in item.get_meta("plume_vanes"):
+                    var hinge:Node3D=vane.get_parent()
+                    vane.rotation.y=-.36*offset.dot(hinge.basis.x)
+                stream=(Vector3.BACK-offset*.21).normalized()
             if jet.visible:
-                jet.scale=Vector3(width,width,depth)
-                jet.position.z=length_+depth*.5
+                jet.basis=Basis(Quaternion(Vector3.BACK,stream)).scaled_local(Vector3(width,width,depth))
+                jet.position=Vector3.BACK*length_+stream*(depth*.5)
                 jet.set_instance_shader_parameter("motor",Vector4(power,clock,expansion,float(id%31)*.127))
             if smoke>.01:
-                var origin:=item.position+item.basis.z*(length_+depth*.17)
-                _sample("object"+str(id),geo.geo(origin),(.147+.188*smoke)*expansion,
-                    (1.-exp(-smoke*2.52))/sqrt(expansion),Color(.747,.762,.781),1.71+smoke*3.9,.012)
+                var origin:=item.position+item.basis*(Vector3.BACK*length_+stream*(depth*.17))
+                _sample("object"+str(id),geo.geo(origin),(.15+.205*smoke)*expansion,
+                    (1.-exp(-smoke*2.52))/sqrt(expansion),Color(.89,.901,.926),1.71+smoke*3.9,.012)
     var i:=0
     for lure in packet.decoys:
         var id:=-100-i

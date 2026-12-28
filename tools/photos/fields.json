@@ -1,0 +1,90 @@
+{
+  "yixu-apron": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":0,"hour":17.99,"weather":1,"weatherSeed":14,"day":20566,"physicsHz":240,"airStart":{"height":800,"speed":158},"cover":0.28},
+    "stride": 12,
+    "ticks": [72],
+    "cameras": [[284,74,-1512,3,0,-595.2,19,4,{"field":"YIXU"}]],
+    "gallery": {"subject":"field:YIXU","caption":"闽江南岸  ·  停机坪暮色","focus":[0.36,0.52]},
+    "capture": {"width":1936,"quality":3,"settle":15,"field":"YIXU","aircraft":["F-20"],"position":[26.00928299,119.34672506,805.992],"angles":[0.0209,2.3091,79.9975],"speed":158.046,"mach":0.4687,"image_sha256":"d067dab67b45ca882c1b070eda394cb3a4ae6b3a990d0eae9cc1589f7e992cb3"}
+  },
+  "zsam-lights": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":1,"hour":5.54,"weather":0,"weatherSeed":19,"day":20566,"physicsHz":240,"airStart":{"height":800,"speed":158},"cover":0.28},
+    "stride": 12,
+    "ticks": [72],
+    "cameras": [[-268.56,382.698,-43.641,191.349,-3,-3357,24,0,{"field":"ZSAM"}]],
+    "gallery": {"subject":"field:ZSAM","caption":"海湾破晓  ·  05 跑道","focus":[0.47,0.52]},
+    "capture": {"width":1936,"quality":3,"settle":15,"field":"ZSAM","aircraft":["F-20"],"position":[24.56063534,118.15097598,813.996],"angles":[-0.0002,2.3064,51.6503],"speed":157.9982,"mach":0.4686,"image_sha256":"142b753f20583e421c20e4ab1369179c679283f03f956700be6be8c24b01b562"}
+  },
+  "zsfz-shore": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":2,"hour":8.71,"weather":0,"weatherSeed":24,"day":20645,"physicsHz":240},
+    "stride": 12,
+    "ticks": [72],
+    "cameras": [[1223.66,899.75,-4030.88,-215.94,0,-1367.62,34,-7,{"field":"ZSFZ"}]],
+    "gallery": {"subject":"field:ZSFZ","caption":"滨海跑道  ·  长乐","focus":[0.47,0.51]},
+    "capture": {"width":2048,"quality":3,"settle":18,"field":"ZSFZ","aircraft":["F-20"],"position":[25.95779959,119.67638732,2419.991],"angles":[-0.0002,2.3597,26.9902],"speed":169.9981,"mach":0.5138,"image_sha256":"7484194e5d6e35a2ec4fd764f5bc39556188ce4af32a7c6fbfa474a1cae30c5c"}
+  },
+  "zsqz-rise": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":4,"hour":5.74,"weather":1,"weatherSeed":29,"day":20566,"physicsHz":240,"airStart":{"height":800,"speed":158},"cover":0.28},
+    "stride": 12,
+    "ticks": [72],
+    "cameras": [[-4,13,386,-3,14,-450,14,0,{"field":"ZSQZ"}]],
+    "gallery": {"subject":"field:ZSQZ","caption":"清晨进近  ·  03 跑道","focus":[0.48,0.44]},
+    "capture": {"width":1936,"quality":3,"settle":15,"field":"ZSQZ","aircraft":["F-20"],"position":[24.82324416,118.60597502,804.991],"angles":[-0.0211,2.3151,30.4146],"speed":158.006,"mach":0.4686,"image_sha256":"827c9609735d63a7f7630d08e370fd28e4d1103ec8ba416b2679a26fa3dd2b19"}
+  },
+  "rcbs-cliff": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":5,"hour":11,"weather":0,"weatherSeed":34,"day":20645,"physicsHz":240},
+    "stride": 12,
+    "ticks": [72],
+    "cameras": [[1005.04,739,-3310.72,-177.36,0,-1123.28,34,-7,{"field":"RCBS"}]],
+    "gallery": {"subject":"field:RCBS","caption":"金门  ·  岸线与跑道","focus":[0.51,0.52]},
+    "capture": {"width":2048,"quality":3,"settle":18,"field":"RCBS","aircraft":["F-20"],"position":[24.44084074,118.38688619,2428.991],"angles":[-0.0002,2.3587,63.0403],"speed":169.9981,"mach":0.5138,"image_sha256":"0eea995489c3c6217dab64060b0baf798e65c4017226b74a79493a1ca7565519"}
+  },
+  "rcmq-blue": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":7,"hour":18.51,"weather":1,"weatherSeed":44,"day":20566,"physicsHz":240,"airStart":{"height":800,"speed":158},"cover":0.28},
+    "stride": 12,
+    "ticks": [72],
+    "cameras": [[-4,13,386,-3,14,-450,14,0,{"field":"RCMQ"}]],
+    "gallery": {"subject":"field:RCMQ","caption":"日落后的进近灯","focus":[0.52,0.45]},
+    "capture": {"width":1936,"quality":3,"settle":15,"field":"RCMQ","aircraft":["F-20"],"position":[24.23959799,120.62254444,1000.997],"angles":[0.0267,2.3881,176.8102],"speed":158.1034,"mach":0.4699,"image_sha256":"cdb75425b8154fd4b18f45153f362862517078fb649c0b9e34c009bd0caf5a2d"}
+  },
+  "rctp-axis": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":8,"hour":18.94,"weather":0,"weatherSeed":49,"day":20566,"physicsHz":240,"airStart":{"height":800,"speed":158},"cover":0.28},
+    "stride": 12,
+    "ticks": [72],
+    "cameras": [[-4,13,386,-3,14,-450,14,0,{"field":"RCTP"}]],
+    "gallery": {"subject":"field:RCTP","caption":"夜航  ·  05L 跑道","focus":[0.5,0.45]},
+    "capture": {"width":1936,"quality":3,"settle":15,"field":"RCTP","aircraft":["F-20"],"position":[25.10036819,121.25083454,820.996],"angles":[-0.0002,2.3096,49.1103],"speed":157.9982,"mach":0.4687,"image_sha256":"23394b1a82f25fb84fd934091e29bb07f6b3c97f827ddadaaff6b3b0bde93ece"}
+  },
+  "rcss-river": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":10,"hour":16.89,"weather":1,"weatherSeed":54,"day":20645,"physicsHz":240},
+    "stride": 12,
+    "ticks": [72],
+    "cameras": [[891.82,655.75,-2937.76,-157.38,0,-996.74,34,-7,{"field":"RCSS"}]],
+    "gallery": {"subject":"field:RCSS","caption":"松山  ·  河湾之间","focus":[0.5,0.51]},
+    "capture": {"width":2048,"quality":3,"settle":18,"field":"RCSS","aircraft":["F-20"],"position":[25.06847709,121.58608182,2413.989],"angles":[0.0219,2.3542,91.9239],"speed":169.8513,"mach":0.5133,"image_sha256":"8992716aa3625b221bd08182ea982cca8aa7fcd9a1de0e86f1bcaea95865500d"}
+  },
+  "rckh-sunset": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":11,"hour":17.98,"weather":1,"weatherSeed":59,"day":20566,"physicsHz":240,"airStart":{"height":800,"speed":158},"cover":0.28},
+    "stride": 12,
+    "ticks": [72],
+    "cameras": [[438.07,419.56,-3331.8,-215.95,0,-1095.175,28,-4,{"field":"RCKH"}]],
+    "gallery": {"subject":"field:RCKH","caption":"港湾落日  ·  向西回望","focus":[0.4,0.46]},
+    "capture": {"width":1936,"quality":3,"settle":15,"field":"RCKH","aircraft":["F-20"],"position":[22.5760889,120.38016927,808.001],"angles":[0.0229,2.2956,92.0607],"speed":158.1575,"mach":0.4691,"image_sha256":"de8226828d7f94a862fbb17b977841f3b223a836e78870ff38238061a711cc5f"}
+  },
+  "rcyu-range": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":12,"hour":5.76,"weather":0,"weatherSeed":64,"day":20566,"physicsHz":240,"airStart":{"height":800,"speed":158},"cover":0.28},
+    "stride": 12,
+    "ticks": [72],
+    "cameras": [[100,66,-2570.9,22,0,400,14,0,{"field":"RCYU"}]],
+    "gallery": {"subject":"field:RCYU","caption":"山海之间  ·  晨光","focus":[0.54,0.48]},
+    "capture": {"width":1936,"quality":3,"settle":15,"field":"RCYU","aircraft":["F-20"],"position":[24.0501597,121.63138026,814.997],"angles":[-0.0002,2.3096,26.4902],"speed":157.9982,"mach":0.4686,"image_sha256":"e7537277463b969566dedc3c78562bb7fbe12247c95b8c0221be7d9aaca6a401"}
+  },
+  "rcfn-before": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":14,"hour":5.25,"weather":0,"weatherSeed":69,"day":20566,"physicsHz":240,"airStart":{"height":800,"speed":158},"cover":0.28},
+    "stride": 12,
+    "ticks": [72],
+    "cameras": [[-4,13,386,-3,14,-450,14,0,{"field":"RCFN"}]],
+    "gallery": {"subject":"field:RCFN","caption":"山前灯带  ·  拂晓","focus":[0.48,0.49]},
+    "capture": {"width":1936,"quality":3,"settle":15,"field":"RCFN","aircraft":["F-20"],"position":[22.77904731,121.12244704,841.997],"angles":[-0.0001,2.3184,38.9402],"speed":157.9982,"mach":0.4688,"image_sha256":"1b43c05f59aa3b520a4b94e88a58427dfa58655b3033737aa86c6dafac92844b"}
+  }
+}

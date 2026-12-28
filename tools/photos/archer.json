@@ -1,0 +1,46 @@
+{
+  "archer-turn": {
+    "start": {"aircraft":"MiG-29A","weather":1,"weatherSeed":9,"hour":13.89,"day":20633,"scenario":8,"opponent":"F-15C","stations":[5,5,5,5,5,5],"physicsHz":240,"airStart":{"height":5670,"speed":240,"separation":3100,"offset":-2380},"assist":false},
+    "stride": 3,
+    "inputs": [[0,{"throttle":0.93},[["arm",1],["mode",5],["look_az",-40],["lock",1]]],[1,{"trigger":true,"throttle":0.93}],[592,{"trigger":false,"throttle":1,"roll":0.49,"pitch":0.25}]],
+    "release": 5,
+    "minAngle": 25,
+    "ticks": [728],
+    "cameras": [[-16.85846,-19.48828,-41.08056,-3.32962,-0.43961,1.41334,19.77262,-16.75878]],
+    "gallery": {"subject":"store:5","caption":"离架转弯  ·  云顶交会","focus":[0.53,0.43],"requires":"MiG-29A:5","scene":"fulcrum-launch"},
+    "capture": {"width":2128,"quality":3,"settle":19,"field":"YIXU","aircraft":["MiG-29A","F-15C"],"position":[26.01034546,119.35355871,5685.251],"angles":[24.1269,10.4998,80.3871],"speed":250.402,"mach":0.7881,"storePosition":[26.0105891,119.35388041,5682.665],"storeAxis":[0.9142,0.0183,-0.4048],"turnDeg":14.103,"image_sha256":"bd65b6d0a8bdb5a59cf525de7fc58afb45ed7fa000c5220beb43c43965454060"}
+  },
+  "archer-flight": {
+    "start": {"aircraft":"MiG-29A","weather":1,"weatherSeed":9,"hour":17.96,"day":20633,"scenario":8,"opponent":"F-15C","stations":[5,5,5,5,5,5],"physicsHz":240,"airStart":{"height":5670,"speed":240,"separation":3100,"offset":-2380},"assist":false},
+    "stride": 3,
+    "inputs": [[0,{"throttle":0.93},[["arm",1],["mode",5],["look_az",-40],["lock",1]]],[1,{"trigger":true,"throttle":0.93}],[592,{"trigger":false,"throttle":1,"roll":0.49,"pitch":0.25}]],
+    "release": 5,
+    "minAngle": 25,
+    "ticks": [753],
+    "cameras": [[-24.559,-33.048,-54.659,4.029,-3.249,-0.091,14.4,-13]],
+    "gallery": {"subject":"store:5","caption":"机翼下方  ·  近景","focus":[0.48,0.45],"requires":"MiG-29A:5","scene":"fulcrum-launch"},
+    "capture": {"width":2128,"quality":3,"settle":19,"field":"YIXU","aircraft":["MiG-29A","F-15C"],"position":[26.01038309,119.35381578,5686.708],"angles":[32.1817,12.6629,81.1674],"speed":250.6402,"mach":0.7888,"storePosition":[26.01075998,119.35426978,5683.491],"storeAxis":[0.8848,0.0197,-0.4655],"turnDeg":17.9679,"image_sha256":"2416b9cbae1f083461992c8b1feb8c9f23d0dde017b8b2298b9d99a2769f6435"}
+  },
+  "archer-break": {
+    "start": {"aircraft":"MiG-29A","weather":1,"weatherSeed":9,"hour":17.96,"day":20633,"scenario":8,"opponent":"F-15C","stations":[5,5,5,5,5,5],"physicsHz":240,"airStart":{"height":5670,"speed":240,"separation":3100,"offset":-2380},"assist":false},
+    "stride": 3,
+    "inputs": [[0,{"throttle":0.93},[["arm",1],["mode",5],["look_az",-40],["lock",1]]],[1,{"trigger":true,"throttle":0.93}],[592,{"trigger":false,"throttle":1,"roll":0.49,"pitch":0.25}]],
+    "release": 5,
+    "minAngle": 25,
+    "ticks": [753],
+    "cameras": [[-26.64444,-36.35928,-71.07879,-2.92764,-5.97645,3.74443,11.29808,-50.44704]],
+    "gallery": {"subject":"store:5","caption":"俯看云层  ·  弧线","focus":[0.5,0.46],"requires":"MiG-29A:5","scene":"fulcrum-launch"},
+    "capture": {"width":2128,"quality":3,"settle":19,"field":"YIXU","aircraft":["MiG-29A","F-15C"],"position":[26.01038309,119.35381578,5686.708],"angles":[32.1817,12.6629,81.1674],"speed":250.6402,"mach":0.7888,"storePosition":[26.01075998,119.35426978,5683.491],"storeAxis":[0.8848,0.0197,-0.4655],"turnDeg":17.9679,"image_sha256":"6b072983f2af0cdbc0a051532cd83bf3e3963f2ed825debabc457e8f2cd2deff"}
+  },
+  "archer-trail": {
+    "start": {"aircraft":"MiG-29A","weather":1,"weatherSeed":9,"hour":17.21,"day":20633,"scenario":8,"opponent":"F-15C","stations":[5,5,5,5,5,5],"physicsHz":240,"airStart":{"height":5670,"speed":240,"separation":3100,"offset":-2380},"assist":false},
+    "stride": 3,
+    "inputs": [[0,{"throttle":0.93},[["arm",1],["mode",5],["look_az",-40],["lock",1]]],[1,{"trigger":true,"throttle":0.93}],[592,{"trigger":false,"throttle":1,"roll":0.49,"pitch":0.25}]],
+    "release": 5,
+    "minAngle": 25,
+    "ticks": [783],
+    "cameras": [[0.44,0.51,3.09,0,0,0.91,18,10,{"object":5}]],
+    "gallery": {"subject":"store:5","caption":"沿途的烟迹","focus":[0.51,0.41],"scene":"fulcrum-launch"},
+    "capture": {"width":2128,"quality":3,"settle":19,"field":"YIXU","aircraft":["MiG-29A","F-15C"],"position":[26.01042594,119.35412479,5688.824],"angles":[41.8835,14.9071,82.746],"speed":250.9226,"mach":0.7897,"storePosition":[26.01101027,119.35474524,5684.627],"storeAxis":[0.8431,0.0214,-0.5374],"turnDeg":22.7316,"image_sha256":"f5346e27b58f964498a9872488f1f57c9570b7849797dfc81b92a475eb5ef10c"}
+  }
+}

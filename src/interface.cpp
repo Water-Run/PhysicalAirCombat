@@ -726,6 +726,8 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
                           {"qbar",rounded(.5*density*v2,10.)},{"recoveryHeat",recovery_heat(owner.flight.static_air_c,v2)},
                           {"battery",rounded(o.charge)},{"attached",o.attached_to},{"part",o.attachment},
                           {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.vel.normalized()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});
+        if(o.type==Weapon::r73 && o.attached_to<0 && o.motor>0.)
+            objects.back()["directionRate"]=vector(o.direction_rate);
     }
     for(const auto& d:w.decoys)if(can_see(d.pos))
         decoys.push_back({{"hot",d.hot},{"position",location(d.pos)},{"age",rounded(d.age)}});

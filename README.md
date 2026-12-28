@@ -4,7 +4,7 @@
 
 ![米格-29 9.12 在闽江上空滚转，R-73 在近景转向，云层下露出山谷](docs/media/flight/fulcrum-turn.webp)
 
-*米格-29 9.12「支点-A」与 R-73，离架后 0.70 秒。换到[沿航迹的机位](docs/simulation/sensors.md)可以看到这次大离轴发射后，弹体怎样转弯。*
+*米格-29 9.12「支点-A」与 R-73，离架后 0.70 秒。换到[沿航迹的机位](docs/simulation/sensors.md)可以看[离架后转向的连续慢放](docs/simulation/sensors.md#从机翼下方到云层上方)。*
 
 从福州义序出发，沿闽江飞向海峡。压杆进入转弯时，你可以从座舱看地平线倾斜，也可以换到机外，看副翼、平尾和翼尖怎样响应。要是飞机比预想中多滚了一圈，暂停，回到第一次偏离航向的那一刻。那时你给了多少杆量，舵面实际偏了多少，两边机翼遇到的风一样吗？
 
@@ -20,7 +20,7 @@ PhysicalAirCombat 让这些问题可以在同一段飞行里逐一核对。每�
 
 `Q` / `E` 左右滚转，`W` / `S` 推拉杆，`A` / `D` 控制方向舵，`Page Up` / `Page Down` 调整油门。按 `Esc` 打开飞行菜单，点「模拟 → 回放」重看刚才的动作。完整流程见[第一次飞行](docs/simulation/flight.md)。
 
-**版本与机队**　[2026.12.28.3 试玩包](docs/2026.12.28.3.md)可驾驶 F-20、米格-29 9.12、F-15C 和歼-7G，另有 737-800、F-5A 和歼-12 改进原型机由 AI 驾驶。本文展示开发分支，新增可驾驶的[歼-10A「猛龙」](docs/firebird.md)和 AI 驾驶的[三叉戟 1E 256 号机](docs/trident.md)。各版本开放范围见[更新记录](docs/releases.md)。
+**版本与机队**　[2026.12.28.3 试玩包](docs/2026.12.28.3.md)可驾驶 F-20、米格-29 9.12、F-15C 和歼-7G，另有 737-800、F-5A 和歼-12 改进原型机由 AI 驾驶。本文展示开发分支，新增可驾驶的[歼-10A「猛龙」](docs/firebird.md)，另有 AI 驾驶的[三叉戟 1E 256 号机](docs/trident.md)、[歼-8I](docs/shenyang.md)及[图-154M](docs/tupolev.md)。各版本开放范围见[更新记录](docs/releases.md)。
 
 ## 云层上方与机翼下面
 
@@ -99,7 +99,7 @@ cmake --build build-sim --parallel
 ctest --test-dir build-sim --output-on-failure
 ```
 
-[完整构建与画面复现](docs/build.md)　·　[架构](docs/architecture.md)　·　[房间服务](server/README.md)　·　[第三方清单](third_party/README.md)　·　[开发记录](docs/development-log.md)
+[完整构建与画面复现](docs/build.md)　·　[加载图与重拍](docs/photographs.md)　·　[架构](docs/architecture.md)　·　[房间服务](server/README.md)　·　[第三方清单](third_party/README.md)　·　[开发记录](docs/development-log.md)
 
 ## 许可和数据
 

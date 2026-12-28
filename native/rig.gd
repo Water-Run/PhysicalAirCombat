@@ -41,6 +41,7 @@ static func component(number:int)->Node3D:
     # Cache only the original shells, before adding internal groups, glow
     # or the tracer. Never mutate a shared PackedScene material.
     sample.set_meta("shells",sample.find_children("*","MeshInstance3D",true,false))
+    if number==5:sample.set_meta("plume_vanes",sample.find_children("*_plume_vane","Node3D",true,false))
     return sample
 
 static var bare_store:ShaderMaterial
