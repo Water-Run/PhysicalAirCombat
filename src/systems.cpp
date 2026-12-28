@@ -21,6 +21,39 @@ void enter(Powerplant& plant, EngineStage next) {
     plant.stage = next;
     plant.time = 0;
 }
+
+// Existing 11 Ah equivalent pack. Integrating the fitted open-circuit
+// voltage over charge gives chemical energy, not the terminal voltage
+// multiplied by the remaining charge.
+constexpr double capacity_c=11.*3600.;
+constexpr double empty_v=19.2, span_v=5.6;
+double stored_charge_j(double soc){
+    return capacity_c*soc*(empty_v+.5*span_v*soc);
+}
+
+// Gas accumulator and compliant line share a pressure. Below the gas
+// precharge only the line expands. Integrate p dV exactly across both
+// regions so that crossing the precharge within one step loses no energy.
+struct Accumulator {
+    static constexpr double exponent=1.3;
+    static constexpr double full_j_per_l=21.e3; // 21 MPa × 1 litre
+    double scale,precharge,shell,line,capacity;
+    explicit Accumulator(const Airframe& spec):
+        scale(std::clamp(std::sqrt(spec.area_m2/38.),.45,3.8)),
+        precharge(spec.id=="MiG-29A"?8./21.:.36),
+        shell(1.45*scale),line(.046*scale),
+        capacity(line+shell*(1.-std::pow(precharge,1./exponent))){}
+
+    double pressure(double litres)const{
+        if(litres>=capacity)return 1.;
+        if(litres<line)return precharge*litres/line;
+        return precharge*std::pow(shell/(shell+line-litres),exponent);
+    }
+    double energy(double litres,double p)const{
+        if(litres<=line)return .5*full_j_per_l*p*litres;
+        return full_j_per_l*(.5*line*precharge+(p*(shell+line-litres)-precharge*shell)/(exponent-1.));
+    }
+};
 } // namespace
 
 void Inlet::step(const EngineState& engine,double cas,double gear,double pressure,double health){
@@ -51,6 +84,7 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     pitch_integral_ = start.elevator_bias;
     fit_={installation(spec_.id,"tank1"),installation(spec_.id,"tank2"),installation(spec_.id,"tank3")};
     const auto in = initial(start);
+    state_.electrical.stored_j=stored_charge_j(state_.charge);
     state_.controls.gear = in.gear_down ? 1 : 0;
     state_.controls.flaps = in.flaps;
     state_.controls.pitch = start.elevator_bias;
@@ -70,11 +104,15 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
         state_.bus_volts = 28;
         state_.powered = state_.generator = true;
         state_.hydraulic = {1,1};
+        const Accumulator accumulator(spec_);
+        state_.reserve_l.fill(accumulator.capacity);
+        state_.hydraulics.stored_j.fill(accumulator.energy(accumulator.capacity,1.));
     } else if (start.hot) {
         // Hot airborne spawn with empty fuel still starts on live battery bus.
         state_.bus_volts = 24.8;
         state_.powered = true;
     }
+    state_.electrical.source_v=state_.bus_volts;
 }
 
 Commands Systems::initial(const Start& start) {
@@ -208,7 +246,7 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         double driven=0.;
         for(int e=0;e<spec_.engine_count;++e)
             if(i==2 || e%2==i || spec_.engine_count==1)
-                driven=std::max(driven,saturate((f.engines[e].n2-9.)/33.));
+                driven=std::max(driven,saturate((f.engines[e].n2-9.)/33.)*unit(damage.engine_health[e]));
         const double electric=state_.powered?1.:0.;
         const double pump=std::max(electric,driven*.91)*damage.fuel_path[i];
         const double inflow=flow_scale*(i==2?3.48:2.34)*pump*tank.wet;
@@ -412,7 +450,8 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     const bool grounded=nose.down && nose.load_n>0. && in.gear_down && a.gear>.99;
     const double demand=grounded?rudder*unit(1.1-road_speed/62.):0.;
     a.steer=approach(a.steer,demand,grounded?2.8*actuation:3.6);
-    const double effectiveness=.2+.8*actuation;
+    const double gear_drive=unit((gear_pressure()-.14)/.66);
+    const double effectiveness=.2+.8*gear_drive;
     const double pressure_demand=in.runup && f.wow ? 1. : unit(in.brake);
     a.brake = approach(a.brake,in.parking?1.:pressure_demand*effectiveness,6.);
     for(int side=0;side<2;++side)
@@ -426,8 +465,8 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         if (!in.gear_down && (f.wow || f.agl_m<spec_.gear_height_m+.75))
             state_.gear_lock = GearLock::wheels;
         else if (in.gear_down && f.cas_mps>155) state_.gear_lock = GearLock::speed;
-        else if (actuation==0) state_.gear_lock = GearLock::pressure;
-        else a.gear = approach(a.gear,requested,actuation/gear_duration(spec_,in.gear_down));
+        else if (gear_drive==0) state_.gear_lock = GearLock::pressure;
+        else a.gear = approach(a.gear,requested,gear_drive/gear_duration(spec_,in.gear_down));
     }
     if (dmg.gear_fault)state_.gear_lock=GearLock::broken;
     a.aero = dmg.aero;
@@ -442,7 +481,12 @@ void Systems::receive_surge(double joules){
     if(std::isfinite(joules) && joules>0.)state_.surge_heat_j+=joules;
 }
 
-void Systems::hydraulics(const FlightState&,const DamageEffects& damage,std::array<double,2> rpm){
+double Systems::gear_pressure() const noexcept{
+    // The MiG's gear cylinders are charged to the main circuit below.
+    return spec_.id=="MiG-29A"?state_.hydraulic[0]:std::max(state_.hydraulic[0],state_.hydraulic[1]);
+}
+
+void Systems::hydraulics(const DamageEffects& damage,std::array<double,2> rpm){
     const bool common=spec_.id=="MiG-29A";
     const double lower=std::min(rpm[0],rpm[1]);
     if(common)rpm.fill(std::max(rpm[0],rpm[1]));
@@ -450,8 +494,9 @@ void Systems::hydraulics(const FlightState&,const DamageEffects& damage,std::arr
     const bool backup=common && lower>=85. && state_.hydraulic[0]<10./21. &&
         state_.hydraulic[1]<10./21. && state_.feed[0]>.5 && state_.feed[1]>.5;
     auto& ctrl=state_.controls;
-    const double scale=std::clamp(std::sqrt(spec_.area_m2/38.),.45,3.8);
-    const double gear=std::abs(ctrl.gear-last_gear_)/fixed_dt;
+    const Accumulator accumulator(spec_);
+    const double scale=accumulator.scale;
+    const double gear=leg_rate_>=0.?leg_rate_:std::abs(ctrl.gear-last_gear_)/fixed_dt;
     const double brakes=std::max(0.,ctrl.brake-last_brake_)/fixed_dt;
     last_gear_=ctrl.gear;last_brake_=ctrl.brake;
     std::array<double,3> axes{ctrl.roll,ctrl.pitch,ctrl.yaw};
@@ -459,75 +504,122 @@ void Systems::hydraulics(const FlightState&,const DamageEffects& damage,std::arr
     for(int i=0;i<3;++i)stroke+=std::abs(axes[i]-last_axes_[i])/fixed_dt;
     last_axes_=axes;
     const double flight_flow=actuator_flow_>=0.?actuator_flow_:.089*stroke;
-    actuator_flow_=-1.;
-    // For the MiG use an 8 MPa nitrogen precharge and a nominal 21 MPa
-    // regulator within the 19..22 MPa band (GAF T.O. 1F-MIG29-1, hydraulic power supply).
-    constexpr double exponent=1.3;
-    const double precharge=common?8./21.:.36;
-    const double shell=1.45*scale,line=.046*scale;
-    const double max_stock=line+shell*(1.-std::pow(precharge,1./exponent));
+    actuator_flow_=leg_rate_=-1.;
+    // The shuttle shares control-cylinder displacement between active
+    // supplies. A depressurised line cannot do half the work for free.
+    const double p0=state_.hydraulic[0],p1=state_.hydraulic[1];
+    const double left=p0+p1>1.e-9?p0/(p0+p1):.5;
+    auto& balance=state_.hydraulics;
     for(int i=0;i<2;++i){
         const double health=unit(damage.hydro_health[i]);
         double& pressure=state_.hydraulic[i];
-        const double before=pressure<precharge?line*pressure/precharge:
-            line+shell*(1.-std::pow(precharge/pressure,1./exponent));
-        const double cycle=common?(i==0?1.:0.):.5;
-        const double work=scale*(.5*flight_flow+cycle*(1.9*gear+.065*brakes));
+        const double before=state_.reserve_l[i];
+        const double share=i==0?left:1.-left;
+        const double cycle=common?(i==0?1.:0.):share;
+        const double work=scale*(share*std::max(0.,flight_flow)+cycle*(1.9*gear+.065*brakes));
         // A stalled accessory drive supplies nothing. A windmilling rotor
         // can still turn the pump, with poor low-speed volumetric efficiency.
         const double speed=std::clamp(rpm[i]/60.,0.,1.32);
         const double volume=1.08*scale*speed*unit((rpm[i]-6.)/19.)*health;
-        const double emergency=(backup && i==1)?.12*scale:0.;
+        const double emergency=(backup && i==1)?.12*scale*health:0.;
         const double leak=scale*(.0048*pressure+1.65*(1.-health)*std::sqrt(pressure));
         const double outlet=work+leak;
-        const double pump=std::min(volume+emergency,outlet+(max_stock-before)/fixed_dt);
-        const double after=std::clamp(before+fixed_dt*(pump-outlet),0.,max_stock);
-        pressure=after<line?precharge*after/line:
-            precharge*std::pow(shell/(shell+line-after),exponent);
+        const double pump=std::min(volume+emergency,outlet+(accumulator.capacity-before)/fixed_dt);
+        const double after=std::clamp(before+fixed_dt*(pump-outlet),0.,accumulator.capacity);
+        const double next=accumulator.pressure(after);
+        const double stored=accumulator.energy(after,next);
+        const double joules_per_litre=std::abs(after-before)>1.e-9?
+            (stored-balance.stored_j[i])/(after-before):.5*(pressure+next)*Accumulator::full_j_per_l;
+        const double delivered=std::clamp(pump+(before-after)/fixed_dt,0.,outlet);
+        balance.return_l_s[i]=std::min(leak,delivered);
+        balance.actuator_l_s[i]=delivered-balance.return_l_s[i];
+        balance.unmet_l_s[i]=std::max(0.,work-balance.actuator_l_s[i]);
+        balance.stored_j[i]=stored;
+        balance.pump_w[i]=pump*joules_per_litre;
+        balance.return_w[i]=balance.return_l_s[i]*joules_per_litre;
+        balance.actuator_w[i]=balance.actuator_l_s[i]*joules_per_litre;
+        pressure=next;
         state_.reserve_l[i]=after;
         state_.pump_l_s[i]=pump;
-        state_.outlet_l_s[i]=pump+(before-after)/fixed_dt;
+        state_.outlet_l_s[i]=delivered;
     }
 }
 
+void Systems::electrical(const Commands& in,const DamageEffects& damage,double amps,bool starting){
+    // Equivalent DC network. The generators regulate a common terminal
+    // up to their available current. The switched battery can contribute
+    // or absorb current on that terminal. A damaged feeder lies downstream.
+    constexpr double regulated=28.;
+    const double load=7.5+(starting?68.:0.)+(in.light_load?6.5:0.)+(in.ventilation?2.4:0.)
+        +(in.radar_load?17.5:0.)+(in.infrared_load?4.6:0.)+2.4*spec_.engine_count;
+    const double device_r=regulated/load;
+    const double health=unit(damage.distribution);
+    const double feeder_r=.25*(1.-health)/std::max(health,1.e-9)
+        +device_r*state_.surge_heat_j/(95.+18.*spec_.engine_count);
+    constexpr double fault_r=.025;
+    const double conductance=health>0.?1./(feeder_r+(damage.bus_short?fault_r:device_r)):0.;
+    state_.surge_heat_j*=std::exp(-fixed_dt/.091);
+
+    // Integrate the linear battery voltage at the midpoint of this step.
+    // The current limit also respects the exact remaining charge/headroom.
+    const double pack=in.battery?unit(damage.battery_health):0.;
+    const double before=state_.charge;
+    const double charge_limit=std::min(21.5*pack,(1.-before)*capacity_c/fixed_dt);
+    const double draw_limit=std::min(155.*pack,before*capacity_c/fixed_dt);
+    const double cell_r=.025/std::max(pack*pack,1.e-9)+.5*span_v*fixed_dt/capacity_c;
+    const double open_v=empty_v+span_v*before;
+    const auto battery_at=[&](double volts){
+        return std::clamp((open_v-volts)/cell_r,-charge_limit,draw_limit);
+    };
+    double terminal=regulated;
+    double battery=battery_at(terminal);
+    if(terminal*conductance-battery>amps){
+        // Current-limited source. First solve the two linear branches,
+        // then clamp the battery and recompute voltage from current balance.
+        terminal=(open_v+cell_r*amps)/(1.+cell_r*conductance);
+        battery=battery_at(terminal);
+        if(conductance>0.)terminal=(amps+battery)/conductance;
+    }else if(amps==0. && conductance==0.){
+        terminal=pack>0.?open_v:0.;
+    }
+    const double delivered=terminal*conductance;
+    const double generated=std::clamp(delivered-battery,0.,amps);
+    for(auto& branch:state_.generator_load)branch*=amps>0.?generated/amps:0.;
+    state_.charge=unit(before-battery*fixed_dt/capacity_c);
+    state_.bus_volts=damage.bus_short?0.:delivered*device_r;
+    state_.bus_current=damage.bus_short?0.:delivered;
+    state_.generator=amps>1.;
+    state_.powered=state_.bus_volts>=20;
+    auto& balance=state_.electrical;
+    balance.source_v=terminal;
+    balance.battery_a=battery;
+    balance.fault_a=damage.bus_short?delivered:0.;
+    balance.stored_j=stored_charge_j(state_.charge);
+    balance.generator_w=generated*terminal;
+    balance.load_w=state_.bus_volts*state_.bus_current;
+    const double midpoint_v=empty_v+.5*span_v*(before+state_.charge);
+    balance.cell_heat_w=std::max(0.,(midpoint_v-terminal)*battery);
+    balance.feeder_heat_w=feeder_r*delivered*delivered;
+    balance.fault_heat_w=fault_r*balance.fault_a*balance.fault_a;
+}
+
 const Actuators& Systems::update(const FlightState& f, const Commands& in, const DamageEffects& damage) {
-    state_.generator = false;
     double amps=0.;
     state_.generator_load.fill(0.);
     std::array<double,2> pumps{};
     int starter=-1;
     for (int i=0;i<spec_.engine_count;++i) {
         const auto& e=f.engines[i];
-        if(e.running && damage.engine_health[i]>.36){
-            const double available=148.*unit((e.n2-40.)/16.)*damage.generator_health[i%2];
+        const double drive=unit(damage.engine_health[i]);
+        if(e.running){
+            const double available=148.*unit((e.n2-40.)/16.)*unit(damage.generator_health[i%2])*drive;
             amps+=available;state_.generator_load[i%2]+=available;
         }
-        pumps[i%2]=std::max(pumps[i%2],e.n2);
+        pumps[i%2]=std::max(pumps[i%2],e.n2*drive);
         if (state_.controls.engines[i].starter && in.run[i]) starter=i;
     }
-    hydraulics(f,damage,pumps);
-    const bool starting = starter>=0;
-    // Equivalent DC loads. The generator carries excess load first. A
-    // partially severed feeder raises the voltage drop across the trunk.
-    state_.generator=amps>1.;
-    const double load=7.5+(starting?68.:0.)+(in.light_load?6.5:0.)+(in.ventilation?2.4:0.)
-        +(in.radar_load?17.5:0.)+(in.infrared_load?4.6:0.)+2.4*spec_.engine_count;
-    const double available=in.battery?damage.battery_health*unit(state_.charge*25.):0.;
-    const double battery_draw=std::min(load, std::max(0.,load-amps));
-    const double charging=std::min(std::max(0.,amps-load),21.5)*available;
-    state_.charge=unit(state_.charge+fixed_dt*(charging-battery_draw*available)/(3600.*11.));
-    const double battery_voltage=available*(19.2+5.6*state_.charge-.025*battery_draw);
-    const double generator_voltage=28.*unit(amps/load);
-    const double voltage=std::max(battery_voltage,generator_voltage);
-    const double resistance=(1.-damage.distribution)/std::max(.01,damage.distribution)*.25;
-    // Equivalent heated current limiter with exponential heat rejection.
-    // This is an installation-scale game proxy, not aircraft certification data.
-    const double limiter=state_.surge_heat_j/(95.+18.*spec_.engine_count);
-    state_.bus_volts=damage.bus_short?0.:std::max(0.,voltage-resistance*load)/(1.+limiter);
-    state_.surge_heat_j*=std::exp(-fixed_dt/.091);
-    state_.bus_current=state_.bus_volts>.1?load:0.;
-    for(auto& branch:state_.generator_load)branch*=std::min(1.,(state_.bus_current+charging)/std::max(1.,amps));
-    state_.powered=state_.bus_volts>=20;
+    hydraulics(damage,pumps);
+    electrical(in,damage,amps,starter>=0);
     fuel_network(f,in,damage);
     // The active starter keeps ownership if the second switch is changed.
     for(int i=0; i<spec_.engine_count; ++i) {

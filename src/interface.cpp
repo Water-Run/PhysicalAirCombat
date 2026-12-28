@@ -360,6 +360,8 @@ json instruments(const AircraftSlot& a) {
     }
     const auto waypoint=relative(a.geo(),task.waypoint);
     auto fuel_cells=json::array();
+    const auto& electric=s.electrical;
+    const auto& fluid=s.hydraulics;
     for(int i=0;i<3;i++){
         const auto& tank=s.tanks[i];
         fuel_cells.push_back({{"kg",rounded(f.tanks_kg[i],100.)},{"pickup",rounded(tank.wet)},
@@ -377,7 +379,14 @@ json instruments(const AircraftSlot& a) {
         {"targetSpeed",rounded(a.initial.tas_mps)},{"targetHeight",rounded(task.waypoint.alt)},
         {"approach",a.task.waypoint_index<0},
         {"reserveL",s.reserve_l},{"pumpLps",s.pump_l_s},{"outletLps",s.outlet_l_s},
-        {"volts",rounded(s.bus_volts,10.)},{"pressure",{rounded(s.hydraulic[0]),rounded(s.hydraulic[1])}},
+        {"electrical",{{"charge",s.charge},{"sourceV",electric.source_v},{"batteryA",electric.battery_a},
+            {"faultA",electric.fault_a},{"storedJ",electric.stored_j},{"generatorW",electric.generator_w},
+            {"loadW",electric.load_w},{"cellHeatW",electric.cell_heat_w},
+            {"feederHeatW",electric.feeder_heat_w},{"faultHeatW",electric.fault_heat_w}}},
+        {"hydraulics",{{"storedJ",fluid.stored_j},{"pumpW",fluid.pump_w},{"actuatorW",fluid.actuator_w},
+            {"returnW",fluid.return_w},{"actuatorLps",fluid.actuator_l_s},
+            {"returnLps",fluid.return_l_s},{"unmetLps",fluid.unmet_l_s}}},
+        {"volts",rounded(s.bus_volts,1.e6)},{"pressure",{rounded(s.hydraulic[0]),rounded(s.hydraulic[1])}},
         {"roll",rounded(f.roll_deg)},{"pitch",rounded(f.pitch_deg)},{"heading",rounded(f.heading_deg)},
         {"structureHz",rounded(a.structure.solve_rate())},{"pDegS",rounded(f.p_rad_s/radians)},{"qDegS",rounded(f.q_rad_s/radians)},{"rDegS",rounded(f.r_rad_s/radians)},
         {"sectionLoads",{rounded(a.elastic.state().wing[0].root_moment_nm,1.),
@@ -391,7 +400,7 @@ json instruments(const AircraftSlot& a) {
         {"rollTrim",rounded(s.manual_trim.x)},{"yawTrim",rounded(s.manual_trim.z)},{"trim",rounded(s.trim)},{"stalls",s.stall},{"overload",s.over_g},{"lowFuel",s.low_fuel},
         {"mode",int(v.mode)},{"bearing",rounded(waypoint.bearing_deg())},{"range",rounded(waypoint.distance(),10.)},
         {"cursor",{rounded(v.cursor_x),rounded(v.cursor_y)}},{"radar",v.radar},{"irst",v.irst},{"cooling",rounded(v.sensor_cooling)},
-        {"tanks",std::move(fuel_cells)},{"current",rounded(s.bus_current)},{"generated",s.generator_load},
+        {"tanks",std::move(fuel_cells)},{"current",s.bus_current},{"generated",s.generator_load},
         {"feed",s.feed},{"scanAngle",rounded(v.scan,10.)},{"tracks",std::move(contacts)},{"engines",std::move(engines)},
         {"navigationLights",a.nav_lights},{"landingLights",a.landing_lights},{"taxiLights",a.taxi_lights},{"backlight",a.panel_lights},
         {"battery",c.battery},{"gearDown",c.gear_down},{"gearLock",int(s.gear_lock)},{"flaps",c.flaps},

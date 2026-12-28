@@ -218,8 +218,7 @@ void AircraftSlot::condition_crew(){
 
 void AircraftSlot::update_gear(Actuators& a){
     double drag=0.,yaw=0.;
-    const auto& pressure=systems.state().hydraulic;
-    const double supply=std::max(pressure[0],pressure[1]);
+    const double supply=systems.gear_pressure();
     for(int i=0;i<3;++i){
         const auto& strut=structure.part(NoseGear+i);
         const double side=i==0?0.:i==1?-1.:1.;
@@ -371,9 +370,13 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
             .069*std::abs(w.rudder.rate)*(spec.twin_fin?1.:.5)+
             .127*std::abs(w.flap.rate)+.046*std::abs(w.slat.rate);
     }
-    systems.actuator_flow(litres);
+    const auto previous_legs=leg_travel;
     if(escape.hood_lost)a.aero.drag+=.019;
     update_gear(a);
+    double stroke=0.;
+    for(int i=0;i<3;++i)if(!structure.part(NoseGear+i).detached)
+        stroke+=(i==0?.2:.4)*std::abs(leg_travel[i]-previous_legs[i]);
+    systems.actuator_flow(litres,stroke/fixed_dt);
     a.gust_north=gust.north;a.gust_east=gust.east;a.gust_up=gust.up;
     const double elevation=atlas.surface(flight.latitude_deg,flight.longitude_deg);
     // The airframe, instruments and map sample the same advected column.

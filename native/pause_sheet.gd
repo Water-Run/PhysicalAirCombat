@@ -428,6 +428,40 @@ func _structure(x:float,y:float,w:float,h:float)->void:
     C.place(ui,info,x+w-b,y,b,h)
     _select_part(detail)
 
+# Do not replace a missing channel on a legacy recording with a live
+# reading or a zero. The source and units match the archived state.
+static func _supply_readings(tag:String,s:Dictionary)->Array:
+    var rows:=[]
+    if tag.begins_with("hydraulic"):
+        var i:=int(tag.right(1))-1
+        if s.has("pressure"):rows.append(["回路压力","%.1f %%"%(100.*s.pressure[i])])
+        if s.has("reserveL"):rows.append(["蓄液余量","%.3f L"%s.reserveL[i]])
+        if s.has("pumpLps"):rows.append(["泵供液","%.3f L/s"%s.pumpLps[i]])
+        if s.has("hydraulics"):
+            var flow:Dictionary=s.hydraulics
+            rows.append_array([["作动流量","%.3f L/s"%flow.actuatorLps[i]],
+                ["回流与泄漏","%.3f L/s"%flow.returnLps[i]],["蓄压储能","%.2f kJ"%(flow.storedJ[i]*.001)],
+                ["液压泵输出","%.2f kW"%(flow.pumpW[i]*.001)]])
+            if flow.unmetLps[i]>.0005:rows.append(["流量缺口","%.3f L/s"%flow.unmetLps[i]])
+        return rows
+    if s.has("volts"):rows.append(["母线电压","%.1f V"%s.volts])
+    if s.has("current"):rows.append(["负载电流","%.1f A"%s.current])
+    if tag.begins_with("generator") and s.has("generated"):
+        var amps:float=s.generated[int(tag.right(1))-1]
+        rows.append(["本路发电电流","%.1f A"%amps])
+        if s.has("electrical"):rows.append(["本路输出","%.1f W"%(amps*s.electrical.sourceV)])
+    elif s.has("electrical"):
+        var bus:Dictionary=s.electrical
+        if tag=="battery":
+            var action:="电瓶电流" if absf(bus.batteryA)<.005 else "放电电流" if bus.batteryA>0. else "充电电流"
+            rows.append_array([["电瓶电量","%.2f %%"%(100.*bus.charge)],[action,"%.2f A"%absf(bus.batteryA)],
+                ["电瓶储能","%.2f kJ"%(bus.storedJ*.001)],["电瓶与限流损耗","%.1f W"%bus.cellHeatW]])
+        else:
+            rows.append_array([["供电端电压","%.1f V"%bus.sourceV],["用电功率","%.1f W"%bus.loadW],
+                ["线路损耗","%.1f W"%bus.feederHeatW]])
+            if bus.faultA>.005:rows.append(["短路电流","%.2f A"%bus.faultA])
+    return rows
+
 func _select_part(part:int,child:=-1)->void:
     if not parts.has(part) and part!=-1:return
     detail=part
@@ -481,12 +515,8 @@ func _select_part(part:int,child:=-1)->void:
             values.append_array([["接收机","工作" if powered else "离线"],["本机观测","%d 条"%observed],
                 ["母线电压","%.1f V"%s.volts]])
             if tag=="irst":values.append(["冷却","%.1f %%"%(s.cooling*100.)])
-        elif tag.begins_with("hydraulic"):
-            values.append(["回路压力","%.1f %%"%(100.*s.pressure[int(tag.right(1))-1])])
         else:
-            values.append_array([["母线电压","%.1f V"%s.volts],["负载电流","%.1f A"%s.get("current",0.)]])
-            if tag.begins_with("generator"):
-                values.append(["发电电流","%.1f A"%s.generated[int(tag.right(1))-1]])
+            values.append_array(_supply_readings(tag,s))
         if device.has("center"):
             var a:Array=device.center
             values.append_array([["横向 / 高度","%+.2f / %+.2f m"%[a[0],a[1]]],["纵向位置","%+.2f m"%a[2]]])

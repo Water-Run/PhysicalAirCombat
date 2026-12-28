@@ -74,6 +74,19 @@ struct Inlet {
     void step(const EngineState&,double cas,double gear,double hydraulic,double damage);
 };
 
+// Instantaneous balances over the most recent fixed step. The electrical
+// boundary is the regulated generator terminal. Hydraulic pressure is a
+// fraction of the regulator pressure and all hydraulic flows are L/s.
+struct ElectricalBalance {
+    double source_v{}, battery_a{}, fault_a{}; // battery positive on discharge
+    double stored_j{}, generator_w{}, load_w{};
+    double cell_heat_w{}, feeder_heat_w{}, fault_heat_w{};
+};
+struct HydraulicBalance {
+    std::array<double,2> stored_j{}, pump_w{}, actuator_w{}, return_w{};
+    std::array<double,2> actuator_l_s{}, return_l_s{}, unmet_l_s{};
+};
+
 struct SystemsState {
     std::array<Inlet,2> intake{};
     std::array<TankFeed,3> tanks{};
@@ -84,6 +97,8 @@ struct SystemsState {
     std::array<Powerplant,max_engines> engines{};
     std::array<double,2> hydraulic{};
     std::array<double,2> reserve_l{}, pump_l_s{}, outlet_l_s{};
+    ElectricalBalance electrical{};
+    HydraulicBalance hydraulics{};
     double bus_volts = 0;
     double surge_heat_j=0.;
     double charge = 1;
@@ -104,7 +119,11 @@ public:
     const Actuators& update(const FlightState& s, const Commands& in, const DamageEffects& damage = {});
     const SystemsState& state() const noexcept { return state_; }
     void receive_surge(double joules);
-    void actuator_flow(double litres_per_s) { actuator_flow_=litres_per_s; }
+    void actuator_flow(double litres_per_s,double leg_rate=-1.) {
+        actuator_flow_=litres_per_s;
+        leg_rate_=leg_rate;
+    }
+    double gear_pressure() const noexcept;
     static Commands initial(const Start& start);
     void retire(){state_=SystemsState{};state_.charge=0.;state_.controls.gear=0.;}
     void clamp_tank(int tank,double kg){
@@ -126,9 +145,10 @@ private:
     double rudder_compensation_ = 0;
     double roll_hold_ = 0;
     bool pedal_coupling_=false;
-    double actuator_flow_=-1.,last_gear_=0.,last_brake_=0.;
+    double actuator_flow_=-1.,leg_rate_=-1.,last_gear_=0.,last_brake_=0.;
     std::array<double,3> last_axes_{};
-    void hydraulics(const FlightState&,const DamageEffects&,std::array<double,2> rpm);
+    void hydraulics(const DamageEffects&,std::array<double,2> rpm);
+    void electrical(const Commands&,const DamageEffects&,double capacity_a,bool starter);
 };
 
 } // namespace aircombat
