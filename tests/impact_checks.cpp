@@ -763,7 +763,10 @@ void ground(Terrain& atlas){
             check(p.structure.volume(Keel).lost>0,"uncrushed centre after vertical impact");
             if(p.end!=End::shattered)check(p.flight.mass_kg>0. && p.structure.section_health(Keel)>0.,
                                           "missing residual mass or dead load path");
-        }else check(p.end!=End::shattered && p.structure.integrity()>.94,"light drop destroyed aircraft");
+        }else{
+            check(p.end!=End::shattered && p.structure.integrity()>.94,"light drop destroyed aircraft");
+            check(p.structure.part(Tail).mount>.80,"short landing pulse weakened the remote aft mounting");
+        }
     }
 }
 void damaged_aero_and_visual_power(Terrain& atlas){

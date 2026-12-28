@@ -39,6 +39,7 @@ public:
         const auto [i,j,k]=moment;
         q_=Vec{a*i+b*j+c*k,b*i+d*j+e*k,c*i+e*j+f*k}/det;
     }
+    Vec center() const {return center_;}
     Vec reaction(Vec point) const {return q_.cross(point-center_);}
 };
 } // namespace aircombat
