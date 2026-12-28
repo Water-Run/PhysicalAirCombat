@@ -17,6 +17,53 @@ double energy(const Motion& a) {
 Vec momentum(const Motion& a){
     return a.basis.world({a.inertia.x*a.omega.x,a.inertia.y*a.omega.y,a.inertia.z*a.omega.z});
 }
+void retained_surfaces() {
+    // Same geometric section and polar as the normal flight model. None of
+    // these cases is tied to a scenario number or a scripted release time.
+    for(const auto* name:{"F-20","MiG-29A","Tu-154","B737-800"}){
+        const auto& spec=airframe(name);
+        Structure aircraft(spec);
+        const auto run=[&](Vec velocity,Vec spin,Vec wind,double density){
+            Motion body;
+            body.mass=spec.dry_mass;
+            body.inertia={spec.inertia[1],spec.inertia[2],spec.inertia[0]};
+            body.velocity=velocity;body.omega=spin;
+            const auto initial=body;
+            Structure::AirLoads flow;
+            constexpr int divisions=3;
+            for(int i=0;i<divisions;++i)
+                surviving_airfoils(body,aircraft,flow,wind,density,fixed_dt/divisions);
+            Vec force{},torque{};
+            for(int id=0;id<part_count;++id){
+                force+=flow.force[id];
+                torque+=flow.moment[id]+(aircraft.part(id).center-body.mass_center).cross(flow.force[id]);
+            }
+            const auto impulse=body.basis.body(body.velocity-initial.velocity)*body.mass;
+            const auto spin_change=body.omega-initial.omega;
+            const Vec angular{spin_change.x*body.inertia.x,spin_change.y*body.inertia.y,spin_change.z*body.inertia.z};
+            check((impulse-force*fixed_dt).length()<1.e-6,"surface impulse does not balance");
+            check((angular-torque*fixed_dt).length()<1.e-6,"surface torque does not balance");
+            check(energy(body)<=energy(initial)+wind.dot(body.velocity-initial.velocity)*body.mass+1.e-5,
+                  "passive surface added energy relative to the air");
+            return std::pair{force,torque};
+        };
+        const auto steady=run({0.,-6.,-160.},{},{},1.);
+        check(steady.first.y>0. && std::abs(steady.second.z)<steady.first.y*1.e-7,"left/right lift mismatch");
+        const auto thin=run({0.,-6.,-160.},{},{},.5);
+        check(thin.first.y>steady.first.y*.47 && thin.first.y<steady.first.y*.53,"pressure does not track density");
+        const auto reduced=run({0.,-3.,-80.},{},{},1.);
+        check(reduced.first.y>steady.first.y*.23 && reduced.first.y<steady.first.y*.27,"dynamic pressure scaling");
+        const auto coasting=run({8.,0.,1.},{},{8.,0.,1.},1.);
+        check(coasting.first.squared()==0.,"force without relative flow");
+        check(run({0.,0.,60.},{},{},1.).first.squared()==0.,"reversed section retained attached lift");
+        check(run({0.,-6.,-160.},{},{},0.).first.squared()==0.,"surface force in vacuum");
+        const auto left=run({0.,-3.,-150.},{0.,0.,.2},{},.9);
+        const auto right=run({0.,-3.,-150.},{0.,0.,-.2},{},.9);
+        check(left.second.z<0. && right.second.z>0.,"roll rate not damped by local incidence");
+        check(std::abs(left.second.z+right.second.z)<.001*std::abs(left.second.z),"order-dependent roll response");
+    }
+}
+
 void free_rotation(){
     Motion a;
     a.pos={26.,119.,1400.};a.mass=435.;
@@ -258,6 +305,6 @@ void slide(){
 }
 }
 int main(){
-    try{free_rotation();bearing_balance();swept();split_interval();worn_face();slope_contact();slide();}
+    try{retained_surfaces();free_rotation();bearing_balance();swept();split_interval();worn_face();slope_contact();slide();}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

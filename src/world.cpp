@@ -1045,9 +1045,22 @@ int encounter_steps(const AircraftSlot& a,const AircraftSlot& b,double dt){
     if(gap.squared()>reach*reach)return 0;
     if(a.flight.wow && b.flight.wow && speed<.004 &&
        (Motion::flight(a.flight).omega.length()+Motion::flight(b.flight).omega.length())*reach<.004)return 0;
-    // Both supported high rates divide the same local contact clock.
-    // Keep a bound on distance travelled even in a faster crossing.
-    return std::clamp(int(std::ceil(dt*std::max(1440.,speed/.31)-1.e-9)),1,48);
+    // Do not cross an entire bulkhead interval between two pressure
+    // solves. Project the axial advance of each fuselage onto the other's
+    // longitudinal axis and resolve at least twice per common station.
+    // Transverse encounters remain bounded by total surface travel.
+    const auto relative=a.velocity()-b.velocity();
+    const auto axis_a=a.frame().back,axis_b=b.frame().back;
+    const auto stations=[&](const AircraftSlot& actor,Vec axis){
+        const double dz=std::min({actor.structure.part(Nose).half.z,actor.structure.part(Keel).half.z,
+                                  actor.structure.part(Tail).half.z});
+        return std::abs(relative.dot(axis))*MaterialGrid::length/std::max(.001,dz);
+    };
+    const double axial=std::abs(axis_a.dot(axis_b))*std::max(stations(a,axis_a),stations(b,axis_b));
+    // Integer multiples keep common substep boundaries at 480/720 Hz.
+    constexpr double quantum=1440.;
+    const double rate=quantum*std::ceil(std::max({1.,speed/(.31*quantum),axial/quantum}));
+    return std::clamp(int(std::ceil(dt*rate-1.e-9)),1,48);
 }
 
 // Published rates integrate back to the mass spent in the entire user
@@ -1373,6 +1386,19 @@ void World::step(){
         if(!count)active=0;
         else if(!active)active=!crossings(a,b,step_dt).empty();
         if(active)intervals=std::max(intervals,count);
+    }
+    // During compaction, motion is integrated at the contact points.
+    // Resolve connectivity and the change of mass centre on that same
+    // time scale, before a large spinning section can leave as one batch.
+    for(const auto& item:slots){
+        if(item->end!=End::wreck || !item->flight.wow)continue;
+        const auto body=Motion::flight(item->flight);
+        const auto size=item->structure.part(Keel).half;
+        const auto distance=std::min({size.x/MaterialGrid::across,size.y/MaterialGrid::across,
+                                      size.z/MaterialGrid::length});
+        const auto speed=body.velocity.length()+body.omega.length()*size.length();
+        const auto scale=std::max(1.,std::ceil(speed/(1440.*std::max(.01,distance))));
+        intervals=std::max(intervals,std::clamp(int(std::ceil(step_dt*1440.*scale-1.e-9)),1,24));
     }
     if(intervals==1)airframe_step(false);
     else{

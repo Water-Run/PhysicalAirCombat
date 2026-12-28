@@ -579,6 +579,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                 flow.add(id,local-p.center,body.basis.body(transmitted));
             }
         }
+        surviving_airfoils(body,structure,flow,wind,density,h);
         if(near && floor.water) {
             interact_water(body,floor,skin,h,false);
             grounded|=water.contact;
@@ -634,9 +635,15 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
         e.running=e.afterburner=false;
     }
     f.aero_force={};
-    for(const auto& applied:flow.force)f.aero_force+=applied;
+    Vec torque{};
+    for(int i=0;i<part_count;++i){
+        f.aero_force+=flow.force[i];
+        torque+=flow.moment[i]+(structure.part(i).center-body.mass_center).cross(flow.force[i]);
+    }
     f.aero_normal_n=f.aero_force.y;
-    f.aero_roll_nm=f.aero_pitch_nm=0.;
+    f.aero_roll_nm=-torque.z;
+    f.aero_pitch_nm=torque.x;
+    f.aero_yaw_nm=-torque.y;
     elastic.step(f,controls,structure.wing_integrity());
     structure.residual(f,systems.state(),flow);
     condition_crew();

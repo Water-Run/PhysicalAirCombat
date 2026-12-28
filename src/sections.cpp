@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include <aircombat/structure.hpp>
+#include <aircombat/motion.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -48,6 +48,164 @@ double Planform::lift(double alpha) const {
     while(hi<samples-1 && alpha>polar[hi].alpha)++hi;
     const auto& a=polar[hi-1];const auto& b=polar[hi];
     return std::lerp(a.cl,b.cl,saturate((alpha-a.alpha)/(b.alpha-a.alpha)));
+}
+
+namespace {
+// A material strip has the same geometry, pressure recovery and force
+// application point on either side of the change of rigid-body integrator.
+struct SurfaceStrip {
+    Vec rest,center,axis,normal;
+    double chord,loss,connected,chord_shift;
+};
+SurfaceStrip surface_strip(const Structure& structure,int side,int k,double span,double area) {
+    const auto& plan=structure.spec().plan;
+    const auto& wing=structure.wing_state(side);
+    const auto& lo=wing.edge[k];const auto& hi=wing.edge[k+1];
+    const int id=(k>=split?WingL:RootL)+side;
+    const auto& part=structure.part(id);
+    const auto rib=plan.at(span);
+    const double chord=rib.chord();
+    const auto rest=rib.point(side,.285);
+    const auto front=(lo.front+hi.front)*.5;
+    const auto rear=(lo.rear+hi.rear)*.5;
+    const Vec center=rest+mix(front,rear,.285);
+    const auto axis=Vec{0.,0.,chord}+rear-front;
+    const auto run=plan.at(span_at(plan,k+1)).point(side,.285)+mix(hi.front,hi.rear,.285)-
+                   plan.at(span_at(plan,k)).point(side,.285)-mix(lo.front,lo.rear,.285);
+    const auto normal=(axis.cross(run)*(side?1.:-1.)).normalized();
+    const double loss=1.-.5*(lo.skin+hi.skin);
+    // Adjacent holes vent pressure on the surviving chord.
+    double pressure_area=1.,centre_shift=0.;
+    if(wing.pierced){
+        double sum=0.,moment=0.,reference_sum=0.,reference_moment=0.;
+        for(int i=k*5;i<(k+1)*5;i++)for(int j=0;j<depth_cells;j++){
+            const double x=(j+.5)/depth_cells;
+            const double weight=std::sqrt((1.-x)/x);
+            reference_sum+=weight;reference_moment+=x*weight;
+            if(wing.hole(i,j))continue;
+            // Partial buckling degrades pressure recovery on the
+            // loaded strip before a through-hole forms.
+            const double dent=wing.damage[i*depth_cells+j];
+            double seal=1.-.47*dent*dent;
+            if(j>0 && wing.hole(i,j-1))seal*=.55;
+            if(j+1<depth_cells && wing.hole(i,j+1))seal*=.55;
+            if(i>0 && wing.hole(i-1,j))seal*=.68;
+            if(i+1<span_cells && wing.hole(i+1,j))seal*=.68;
+            sum+=seal*weight;moment+=x*seal*weight;
+        }
+        pressure_area=sum/reference_sum;
+        if(sum>0.)centre_shift=(moment/sum-reference_moment/reference_sum)*chord;
+    }
+    // A perforated sheet vents pressure before the web has failed.
+    // Intersect each disk with the strip so that a cut straddling a
+    // rib is counted once. Through-cells have already been removed.
+    for(const auto& cut:structure.openings(id)){
+        const double x=std::abs(cut.center.x),r=cut.radius;
+        const double lo_x=span_at(plan,k)-x,hi_x=span_at(plan,k+1)-x;
+        if(lo_x>=r || hi_x<=-r)continue;
+        const auto station=plan.at(x);
+        const int row=std::clamp(int(index_at(plan,x)*5),0,span_cells-1);
+        const int col=std::clamp(int(depth_cells*(cut.center.z-station.leading)/station.chord()),0,depth_cells-1);
+        if(wing.hole(row,col))continue;
+        auto segment=[r](double t){
+            const double u=std::clamp(t/r,-1.,1.);
+            return r*r*(u*std::sqrt(1.-u*u)+std::asin(u));
+        };
+        pressure_area=std::max(0.,pressure_area-(segment(hi_x)-segment(lo_x))/area);
+    }
+    const double surviving=part.detached?0.:std::clamp(1.-1.12*loss,0.,1.)*
+        std::sqrt((1.-wing.area_loss[k])*pressure_area);
+    return {rest,center,axis,normal,chord,loss,surviving,centre_shift};
+}
+}
+
+// Once the normal flight model relinquishes the body, the broadside
+// pressure model still accounts for cross-flow drag. At small incidence it
+// gives essentially zero lift, even when one intact wing is still moving
+// forward. Retain the circulating part of the load on the surviving ribs.
+// Integrate the component perpendicular to the local wind only here, and
+// charge its induced drag to the same impulse as the lift.
+void surviving_airfoils(Motion& body,const Structure& structure,Structure::AirLoads& flow,
+                        Vec wind,double density,double dt) {
+    const auto& spec=structure.spec();
+    const auto& plan=spec.plan;
+    if(density<=0. || dt<=0. || plan.count<2 || plan.samples<2)return;
+    // Evaluate the pressure field in one pose. In-place updates inside
+    // the loop let the first wing alter the inflow seen by its mirror.
+    struct Pulse {int part;Vec location,impulse;};
+    std::array<Pulse,2*section_count+4> pulses{};
+    int count=0;
+    Vec total{},moment{};
+    double work=0.;
+    auto panel=[&](int id,Vec origin,Vec normal,double surface,double aspect,bool wing) {
+        if(surface<=0.)return;
+        const auto& part=structure.part(id);
+        if(!part.active || part.detached)return;
+        const Vec arm=origin-body.mass_center;
+        const auto velocity=body.basis.body(body.velocity-wind)+body.omega.cross(arm)-flow.gradient.at(arm);
+        const double speed2=velocity.squared();
+        if(velocity.z>=0. || speed2<1.e-6)return;
+        const auto stream=velocity/std::sqrt(speed2);
+        const double incidence=-stream.dot(normal);
+        const double alpha=std::atan2(incidence,-stream.z);
+        const double limit=spec.critical_aoa_deg*radians;
+        // Let separated or spanwise flow transition to the pressure model.
+        const double attached=1.-smooth(limit*.7,limit*1.7,std::abs(alpha));
+        if(attached<=0.)return;
+        const double induced=wing?plan.induced:1./(std::numbers::pi*std::max(.1,aspect));
+        const double cl=wing?plan.lift(alpha/radians):
+            2.*std::numbers::pi*aspect/(2.+std::hypot(2.,aspect))*alpha;
+        const double lift=cl*attached*stream.z*stream.z;
+        if(std::abs(lift)<1.e-10)return;
+        const auto perpendicular=(normal+stream*incidence).normalized();
+        Vec impulse=(perpendicular*lift-stream*(induced*lift*lift))*(.5*density*speed2*surface*dt);
+        pulses[count++]={id,origin,impulse};
+        total+=impulse;
+        moment+=arm.cross(impulse);
+        work-=velocity.dot(impulse);
+    };
+
+    double reference=0.;
+    for(int k=0;k<section_count;++k){
+        const double a=span_at(plan,k),b=span_at(plan,k+1);
+        reference+=(b-a)*plan.at(.5*(a+b)).chord();
+    }
+    const double scale=.5*spec.area_m2*ElasticAirframe::wing_fraction(spec)/std::max(1.e-7,reference);
+    for(int side=0;side<2;++side){
+        for(int k=0;k<section_count;++k){
+            const int id=(k<split?RootL:WingL)+side;
+            const auto& part=structure.part(id);
+            if(!part.active || part.detached)continue;
+            const double a=span_at(plan,k),b=span_at(plan,k+1);
+            const double span=.5*(a+b);
+            const double area=(b-a)*plan.at(span).chord();
+            const auto strip=surface_strip(structure,side,k,span,area);
+            const auto point=strip.center+Vec{0.,0.,strip.chord_shift};
+            panel(id,point,strip.normal,scale*area*strip.connected,0.,true);
+        }
+        for(const int id:{StabL+side,FinL+side}){
+            const auto& p=structure.part(id);
+            if(!p.active || p.detached)continue;
+            const bool fin=id>=FinL;
+            const double extent=fin?p.half.y:p.half.x;
+            const double area=std::max(0.,4.*extent*p.half.z*(1.-structure.missing(id))-p.opened_m2);
+            const double ar=(fin?1.:2.)*extent/std::max(.01,p.half.z);
+            panel(id,p.center,fin?Vec{1.,0.,0.}:Vec{0.,1.,0.},area*p.integrity(),ar,false);
+        }
+    }
+    // Limit the finite-step kinetic-energy increment using the combined
+    // wrench. Preserve both angular and translational momentum transfer
+    // and apply exactly the same bound to the load seen by the structure.
+    const auto& inertia=body.inertia;
+    const Vec rotation{moment.x/inertia.x,moment.y/inertia.y,moment.z/inertia.z};
+    const double quadratic=total.squared()/body.mass+moment.dot(rotation);
+    const double limiter=quadratic>work?saturate(work/quadratic):1.;
+    body.velocity+=body.basis.world(total)*(limiter/body.mass);
+    body.omega+=rotation*limiter;
+    for(int k=0;k<count;++k){
+        const auto& p=pulses[k];
+        flow.add(p.part,p.location-structure.part(p.part).center,p.impulse*limiter);
+    }
 }
 
 namespace {
@@ -399,19 +557,9 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         }
         for(int k=0;k<section_count;++k){
             auto& strip=wing.strip[k];
-            const auto& lo=wing.edge[k];const auto& hi=wing.edge[k+1];
             const bool outboard=k>=split;
-            const auto& part=parts_[(outboard?WingL:RootL)+side];
-            const auto rib=plan.at(strip.span);
-            const double chord=rib.chord();
-            const auto rest=rib.point(side,.285);
-            const auto front=(lo.front+hi.front)*.5;
-            const auto rear=(lo.rear+hi.rear)*.5;
-            const Vec center=rest+mix(front,rear,.285);
-            const auto axis=Vec{0.,0.,chord}+rear-front;
-            const auto run=plan.at(span_at(plan,k+1)).point(side,.285)+mix(hi.front,hi.rear,.285)-
-                           plan.at(span_at(plan,k)).point(side,.285)-mix(lo.front,lo.rear,.285);
-            const auto normal=(axis.cross(run)*sign).normalized();
+            const auto [rest,center,axis,normal,chord,loss,surviving,centre_shift]=
+                surface_strip(*this,side,k,strip.span,strip.area);
             const double dz=std::hypot(axis.x,axis.z);
             const double twist=std::atan2(-axis.y,std::max(.05,dz));
             const double eta=strip.span/(width*.5);
@@ -433,48 +581,6 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double reference=f.q_rad_s*rest.z/(tas*radians)
                 +sign*std::sin(static_dihedral)*f.beta_deg;
             const double incidence=base+std::remainder(local_angle-base-reference,360.);
-            const double loss=1.-.5*(lo.skin+hi.skin);
-            // Adjacent holes vent pressure on the surviving chord.
-            double pressure_area=1.,centre_shift=0.;
-            if(wing.pierced){
-                double sum=0.,moment=0.,reference_sum=0.,reference_moment=0.;
-                for(int i=k*5;i<(k+1)*5;i++)for(int j=0;j<depth_cells;j++){
-                    const double x=(j+.5)/depth_cells;
-                    const double weight=std::sqrt((1.-x)/x);
-                    reference_sum+=weight;reference_moment+=x*weight;
-                    if(wing.hole(i,j))continue;
-                    // Partial buckling degrades pressure recovery on the
-                    // loaded strip before a through-hole forms.
-                    const double dent=wing.damage[i*depth_cells+j];
-                    double seal=1.-.47*dent*dent;
-                    if(j>0 && wing.hole(i,j-1))seal*=.55;
-                    if(j+1<depth_cells && wing.hole(i,j+1))seal*=.55;
-                    if(i>0 && wing.hole(i-1,j))seal*=.68;
-                    if(i+1<span_cells && wing.hole(i+1,j))seal*=.68;
-                    sum+=seal*weight;moment+=x*seal*weight;
-                }
-                pressure_area=sum/reference_sum;
-                if(sum>0.)centre_shift=(moment/sum-reference_moment/reference_sum)*chord;
-            }
-            // A perforated sheet vents pressure before the web has failed.
-            // Intersect each disk with the strip so that a cut straddling a
-            // rib is counted once. Through-cells have already been removed.
-            for(const auto& cut:openings_[(outboard?WingL:RootL)+side]){
-                const double x=std::abs(cut.center.x),r=cut.radius;
-                const double lo_x=span_at(plan,k)-x,hi_x=span_at(plan,k+1)-x;
-                if(lo_x>=r || hi_x<=-r)continue;
-                const auto station=plan.at(x);
-                const int row=std::clamp(int(index_at(plan,x)*5),0,span_cells-1);
-                const int col=std::clamp(int(depth_cells*(cut.center.z-station.leading)/station.chord()),0,depth_cells-1);
-                if(wing.hole(row,col))continue;
-                auto segment=[r](double t){
-                    const double u=std::clamp(t/r,-1.,1.);
-                    return r*r*(u*std::sqrt(1.-u*u)+std::asin(u));
-                };
-                pressure_area=std::max(0.,pressure_area-(segment(hi_x)-segment(lo_x))/strip.area);
-            }
-            const double surviving=part.detached?0.:std::clamp(1.-1.12*loss,0.,1.)*
-                std::sqrt((1.-wing.area_loss[k])*pressure_area);
             const double slat=strip.span>=plan.slat_start_m?wing.slat.angle:0.;
             const double stall=spec_.critical_aoa_deg-6.7*loss-eta*eta*1.43-7.4*wing.leading_loss[k]-
                                slat*6.34;
