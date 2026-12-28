@@ -76,29 +76,49 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
   oleo.userData.extension=l;
   const carrier=nose?oleo:group(oleo,"upright fork");
   const wheelGrp=group(carrier,"wheel",link);
-  const fat=nose?.046:.043;
-  if(!nose){
-    const elbow:V=[-side*.023,link[1],0];
-    rod(carrier,p.strut,[0,0,0],elbow,.033,.036,12);
-    rod(carrier,p.steel,elbow,link,.038,.038,14);
-    rod(swing,p.steel,[0,0,-.088],[0,0,.088],.052,.052,16);
-  }
-  rod(swing,p.strut,[0,0,0],[0,-l*.72,cz*.6],fat*1.12,fat,14);
-  rod(swing,p.darkMetal,[0,-l*.68,cz*.58],[0,-l*.78,cz*.64],fat*1.18);
-  rod(oleo,p.chrome,[0,0,0],[0,nose?.42:.36,0],fat*.72,fat*.72,14);
-  rod(oleo,p.strut,[0,.05,0],[0,.15,0],fat*1.1);
-  // Drag brace
-  rod(swing,p.steel,[0,-l*.48,cz*.4],[0,-.04,nose?cz-.36:0],.024,.024,8);
-  gearWheel(wheelGrp,p,r,t);
-  // Landing/taxi projector on nose leg (hidden when gear retracted).
+  // Only the axle journal meets the wheel. The front fork straddles
+  // the tyre. The main leg folds forward of the tyre plane and the
+  // short return rotates with the upright instead of sweeping the rim.
   let lamp:T.Group|undefined;
   if(nose){
-    const fixture=group(swing,"taxi fixture",[0,-.45,-.12]);
-    rod(fixture,p.frame,[0,0,.04],[0,0,-.04],.055,.068,20);
-    lamp=group(fixture,"runway lens",[0,0,-.048]);
-    disc(lamp,p.light,[0,0,0],.048,20).rotation.y=Math.PI;
+    const crown=r+.061;
+    const half=.5*t+.033;
+    for(const sign of [-1,1]){
+      const foot:V=[sign*half,0.,0.],top:V=[sign*half,r*.88,-.016];
+      rod(oleo,p.strut,foot,top,.022,.024,14);
+      rod(oleo,p.strut,top,[sign*.044,crown,0],.024,.025,14);
+      rod(oleo,p.darkMetal,foot,[sign*t*.572,0.,0.],.038,.032,16);
+      bulb(oleo,p.steel,foot,[.021,.038,.038],12);
+    }
+    rod(oleo,p.strut,[-.055,crown,0],[.055,crown,0],.031,.031,16);
+    rod(oleo,p.chrome,[0,crown,0],[0,.606,0],.027,.027,16);
+    rod(swing,p.strut,[0,0,cz],[0,-.268,cz],.048,.044,18);
+    rod(swing,p.darkMetal,[0,-.23,cz],[0,-.268,cz],.052,.052,16);
+    rod(swing,p.steel,[0,0,0],[0,0,cz],.042,.042,18);
+    rod(swing,p.steel,[0,-.203,cz],[0,-.026,cz-.32],.019,.023,10);
+    const fixture=group(swing,"taxi fixture",[0,-.18,cz-.08]);
+    rod(fixture,p.frame,[0,0,.043],[0,0,-.036],.047,.061,20);
+    lamp=group(fixture,"runway lens",[0,0,-.039]);
+    disc(lamp,p.light,[0,0,0],.045,28).rotation.y=Math.PI;
     lamp.visible=false;
+  }else{
+    const lead=-r-.061,inner=-side*.063;
+    const hinge:V=[0,0,lead],elbow:V=[inner,link[1],0];
+    const bearing:V=[inner,.021,lead+.029];
+    rod(carrier,p.strut,hinge,bearing,.031,.033,14);
+    rod(carrier,p.strut,bearing,elbow,.028,.032,14);
+    rod(carrier,p.darkMetal,elbow,[link[0]-side*(t*.573),link[1],0],.041,.036,18);
+    bulb(carrier,p.steel,elbow,[.028,.042,.042],12);
+    line(carrier,p.darkMetal,[[inner-side*.027,.026,lead+.031],[inner-side*.03,.071,-.219],
+      [inner-side*.031,.131,-.036],elbow],.006,7);
+    rod(swing,p.steel,[0,0,lead-.04],[0,0,.069],.04,.04,16);
+    rod(swing,p.strut,[0,0,lead],[cx*.72,-l*.72,lead],.046,.042,14);
+    rod(swing,p.darkMetal,[cx*.68,-l*.68,lead],[cx*.762,-l*.762,lead],.05,.049,14);
+    rod(oleo,p.chrome,[0,0,lead],[0,.359,lead],.03,.03,16);
+    rod(oleo,p.strut,[0,.035,lead],[0,.106,lead],.043,.043,14);
+    rod(swing,p.steel,[cx*.51,-l*.51,lead],[0,-.04,lead+.17],.017,.021,12);
   }
+  gearWheel(wheelGrp,p,r,t);
   // Contoured bay doors matched to the exact fuselage & wing underside skin.
   const doorW=leg.door.width,doorLen=leg.door.length;
   const [dx,,dz]=leg.door.hinge;
@@ -163,6 +183,8 @@ export class Chengdu {
     // Lower-only wheel wells — keep upper cheeks and fuselage flanks intact.
     openWell(noseSkin,[[-.18,-.72,-4.70],[.18,-.38,-3.305]],true);
     noseWell(this.parts[13],p,false,[[-.18,-.58,-4.70],[.18,.09,-3.305]],-.414);
+    // Keep the upper return down to the first full wing rib. Removing
+    // the barrel to the top of the fork slot left a slit above the wing.
     for(const side of [-1,1])openWell(midSkin,handed(side,[.06,-.72,.26],[1.40,-.22,1.16]),true);
     // Carry the inboard rolled lip past the door end frames. Matching
     // the last door cross section closes the notch below the wing root.
@@ -180,6 +202,20 @@ export class Chengdu {
         if(i&&j)idx.push(...(side*end>0?[n-26,n-25,n,n-26,n,n-1]:[n-26,n,n-25,n-26,n-1,n]));
       }
       mesh(center,surface(xyz,uv,idx),p.belly);
+      // Short end web under the rolled lip, outside the door travel.
+      // The vertical fork pocket ends behind this web, just inboard
+      // of the wing's first rib.
+      const z=edge+end*.012,face:number[]=[],tex:number[]=[],tri:number[]=[];
+      for(let i=0;i<=16;i++){
+        const x=.538+.087*i/16;
+        const bottom=j7SkinY(x,edge)+.005;
+        const top=stationBottomY(ribs,x,z)!+.033;
+        face.push(side*x,bottom,z,side*x,Math.max(top,bottom+.005),z);
+        tex.push(i/16,0,i/16,1);
+        const n=i*2;
+        if(i)tri.push(...(side*end>0?[n-2,n,n+1,n-2,n+1,n-1]:[n-2,n+1,n,n-2,n-1,n+1]));
+      }
+      mesh(center,surface(face,tex,tri),p.belly);
     }
     // Barrel laps are flush and live in the finish map. A tube at a row
     // of skin vertices occludes the entire neighbouring strip in the bake.
@@ -378,6 +414,18 @@ export class Chengdu {
         };
         const skin=foil(carrier,mat,slice,side,{front:.142,rear:hinge-.002,uvScale:4.165});
         if(j===0){
+          // A shallow crown at the wing root bridges the top of the
+          // fork pocket without lowering a rigid web through the oleo.
+          const {position,normal}=skin.geometry.attributes;
+          for(let k=0;k<position.count;k++){
+            const x=Math.abs(position.getX(k)),z=position.getZ(k),y=position.getY(k);
+            if(y<-.3 || normal.getY(k)<.1)continue;
+            const span=1-T.MathUtils.smoothstep(x,.661,1.047);
+            const fore=T.MathUtils.smoothstep(z,-.647,.203);
+            const aft=1-T.MathUtils.smoothstep(z,1.174,1.597);
+            position.setY(k,lerp(y,Math.max(y,-.196),span*fore*aft));
+          }
+          skin.geometry.computeVertexNormals();
           openWell(skin,handed(side,[.58,-.52,.26],[1.46,-.22,1.16]),true);
           // The retracted fork passes through the inboard rib inside the
           // fuselage. Remove its end cap without opening the upper airfoil.
