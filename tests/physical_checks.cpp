@@ -392,6 +392,25 @@ void wing_collision_fuel(){
                 std::abs(e.source_energy-e.value*jet_fuel_heat_j_kg)<.001,"invalid fuel flash energy");
         }
         check((debit>0.)==(fuel>0.) && flash==(fuel>0.),"wrong wet-wing response");
+        // Inspect separation in space. The winglet can occult the tail
+        // break in a chase camera for several tenths of a second.
+        const auto after=std::find_if(w.debris.begin(),w.debris.end(),[](const Debris& d){
+            return d.owner==0 && d.part==Tail && d.cluster.empty();
+        });
+        check(after!=w.debris.end() && a.structure.part(Tail).detached,"aft body still anchored");
+        check(w.at(1).structure.part(Nose).detached,"crossing nose retained");
+        const Vec predicted=a.frame().world(after->source_center);
+        check((Vec::between(a.geo(),after->pos)-predicted).length()>.15,"aft part follows parent pose");
+        int carried=0;
+        for(const auto& loose:w.debris)if(loose.carrier==after->serial){
+            const auto offset=loose.source_center-loose.removed_center-after->source_center+after->removed_center;
+            const Frame basis(-after->attitude.y/radians,after->attitude.x/radians,-after->attitude.z/radians);
+            const double drift=(Vec::between(after->pos,loose.pos)-basis.world(offset)).length();
+            check(loose.joint_load>0. && !loose.fasteners.empty() && drift<.12,"detached fin drifts off bearing");
+            ++carried;
+        }
+        check(carried>0,"intact empennage attachments all released");
+        std::cout<<"independent aft body, attached members "<<carried<<'\n';
         check(debit<=released+.001 && released<=initial+.005,"overdrawn wing fuel");
         check(a.flight.fuel_kg+debit<=initial+.005,"lost mass debit");
         std::cout<<"wing collision, fuel "<<fuel<<" escaped "<<released<<" burning peak "<<peak<<'\n';

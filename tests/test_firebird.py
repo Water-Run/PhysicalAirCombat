@@ -96,6 +96,34 @@ class Firebird(unittest.TestCase):
                 self.assertLess(own["flex"][0][0], previous["flex"][0][0])
             previous = own
 
+    def test_running_steering_and_unpowered_contrast(self):
+        for scenario in (1, 2):
+            self.sim.start(**dict(CONFIG, scenario=scenario))
+            for sign in (-1., 1.):
+                t = self.sim.frame(288, buttons=[["parking", 0]],
+                                   axes={"yaw": .8 * sign, "throttle": .10})
+                self.assertTrue(t["state"]["wow"])
+                if scenario == 1:
+                    self.assertAlmostEqual(t["own"]["noseSteer"], 0., places=4)
+                else:
+                    self.assertGreater(sign * t["own"]["noseSteer"], .28)
+                    self.assertGreater(abs(t["own"]["wheel"][0]), .003)
+
+    def test_detached_mass_and_dry_airframe_balance(self):
+        self.sim.start(**CONFIG)
+        cmd = {"pitch": .55, "throttle": .8}
+        initial = self.sim.frame(120, axes=cmd, archive=True)
+        for _ in range(2):
+            self.sim.request("fault", part=9, severity=2.)
+            result = self.sim.frame(60, axes=cmd, archive=True)
+        component = next(p for p in result["members"] if p["id"] == 9)
+        self.assertTrue(component["detached"])
+        pieces = [p for p in result["debris"] if p["owner"] == 0]
+        self.assertEqual([p["part"] for p in pieces], [9])
+        self.assertAlmostEqual(pieces[0]["mass"], component["mass"], delta=.05)
+        dry = lambda f: f["state"]["mass"] - f["state"]["fuel"]
+        self.assertAlmostEqual(dry(initial), dry(result) + sum(p["mass"] for p in pieces), delta=.05)
+
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and not sys.argv[1].startswith("-"):

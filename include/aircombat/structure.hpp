@@ -106,11 +106,19 @@ struct Impact {
     double footprint=0.; // distributed proof load, 0 for point contact
 };
 
+// A group of structural ties on one fastener location. Material-space
+// anchors are measured before the carrier leaves the main body.
+struct Fastener {
+    Vec anchor{};
+    double stiffness=0.,limit=0.,stroke=0.;
+};
+
 struct Separation {
     int part;
     Vec offset, impulse, spin;
     double mass;
     JointPulse release{};
+    std::vector<Fastener> retained{};
 };
 
 struct Physiology {

@@ -340,6 +340,12 @@ struct Debris {
     unsigned support_mask=0;
     FuelSpray spray{};
     Vec leak_point{};
+    // A detached parent can still carry its own control surfaces. Each
+    // constraint is solved once, on its child, keyed by the parent's serial.
+    unsigned carrier=0;
+    std::vector<Fastener> fasteners{};
+    double joint_load=0.;
+    JointPulse constrain(Debris& support,double h);
     void advance_spray(double air,double density,double speed,bool submerged);
     void measure_cluster();
     FragmentSet erode_cluster(Motion& body,Vec point,Vec normal,double work,bool water);

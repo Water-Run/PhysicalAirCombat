@@ -58,17 +58,42 @@ func _request(payload:Dictionary)->Dictionary:
         return {}
     return f
 
-func _camera(row:Array)->void:
+func _camera(row:Array,frame:Dictionary={})->void:
     var from:=Vector3(row[0],row[1],row[2])
     var aim:=Vector3(row[3],row[4],row[5])
     var basis:=Basis.looking_at(aim-from,Vector3.UP)
     if row.size()>7:basis=basis*Basis(Vector3.BACK,deg_to_rad(row[7]))
     scene.follow_transform=Transform3D(basis,from)
+    if row.size()>8 and not frame.is_empty():
+        var target:Dictionary=row[8]
+        var focus:Vector3=scene.ownship.global_position
+        var pose:Basis=scene.ownship.global_basis
+        if target.has("peer"):
+            for peer in frame.peers:
+                if int(peer.slot)!=int(target.peer):continue
+                focus=scene.geo.local(peer.position)
+                pose=scene.aircraft[int(peer.slot)].global_basis
+                break
+        if target.has("part"):
+            var largest:=-1.
+            for piece in frame.debris:
+                if int(piece.owner)!=int(target.get("peer",frame.slot)) or int(piece.part)!=int(target.part):continue
+                if float(piece.mass)<=largest:continue
+                largest=float(piece.mass)
+                focus=scene.geo.local(piece.position)
+                pose=Basis.from_euler(Vector3(piece.angles[0],piece.angles[1],piece.angles[2]))
+            if largest<0. and target.get("required",false):
+                push_error("No detached part at frame %d"%int(frame.tick))
+                quit(8)
+                return
+        if target.get("level",false):pose=Basis.IDENTITY
+        var camera_pose:=Transform3D(pose,focus)*Transform3D(basis,from)
+        scene.follow_transform=scene.ownship.global_transform.affine_inverse()*camera_pose
     scene.replay_fov=float(row[6])
     scene.follow_replay=true
 
 func _shot(frame:Dictionary,label:String,camera:Array)->void:
-    _camera(camera)
+    _camera(camera,frame)
     scene.air.prev={}
     for _i in desired_frames:
         # Integrate cloud history at a frozen physics time as in paused replay.
@@ -84,6 +109,8 @@ func _shot(frame:Dictionary,label:String,camera:Array)->void:
         "width":width,"quality":quality,"camera":camera,"attitude":frame.own.angles,
         "position":frame.own.position,"speed":frame.state.tas,"mach":frame.state.mach,
         "peers":frame.peers.size(),"objects":frame.objects.size(),"releaseAngle":airborne_angle}
+    if not frame.debris.is_empty():
+        metadata.debris=frame.debris.map(func(d):return [d.serial,d.owner,d.part,d.get("carrier",0),d.position,d.angles])
     output.store_line(JSON.stringify(metadata))
     output.flush()
     print("Capture ",label," tick ",frame.tick," angle ",airborne_angle," peers ",frame.peers.size(),

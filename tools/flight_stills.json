@@ -215,5 +215,165 @@
         -8
       ]
     ]
+  },
+  "crossing": {
+    "start": {
+      "aircraft": "B737-800",
+      "assist": false,
+      "fuel": 0.75,
+      "loadout": 3,
+      "physicsHz": 480,
+      "runway": 0,
+      "weather": 0,
+      "sandbox": 1,
+      "testGear": false,
+      "testCold": false,
+      "testBank": 0,
+      "testHeight": 1250,
+      "testPitch": 1,
+      "testSink": 0,
+      "testSpeed": 130,
+      "testPair": true,
+      "testOffset": -5,
+      "testLead": 0.675,
+      "testAspect": 90,
+      "testPeer": "J-7G",
+      "testPeerPitch": 1,
+      "testPeerSpeed": 176,
+      "testRelative": 176,
+      "hour": 12.4,
+      "day": 20633
+    },
+    "stride": 18,
+    "ticks": [
+      395,
+      526,
+      680,
+      1240,
+      2310
+    ],
+    "cameras": [
+      [
+        3,
+        8,
+        49,
+        0,
+        0,
+        0,
+        50,
+        -1,
+        {
+          "level": true
+        }
+      ],
+      [
+        -2,
+        6.8,
+        23,
+        0,
+        -0.5,
+        1,
+        50,
+        3,
+        {
+          "part": 2,
+          "required": true,
+          "level": true
+        }
+      ],
+      [
+        -14,
+        8,
+        16,
+        0,
+        0,
+        0,
+        47,
+        5,
+        {
+          "peer": 1
+        }
+      ]
+    ]
+  },
+  "crossing_dry": {
+    "start": {
+      "aircraft": "B737-800",
+      "assist": false,
+      "fuel": 0,
+      "loadout": 3,
+      "physicsHz": 480,
+      "runway": 0,
+      "weather": 0,
+      "sandbox": 1,
+      "testGear": false,
+      "testCold": false,
+      "testBank": 0,
+      "testHeight": 1250,
+      "testPitch": 1,
+      "testSink": 0,
+      "testSpeed": 130,
+      "testPair": true,
+      "testOffset": -5,
+      "testLead": 0.675,
+      "testAspect": 90,
+      "testPeer": "J-7G",
+      "testPeerPitch": 1,
+      "testPeerSpeed": 176,
+      "testRelative": 176,
+      "hour": 12.4,
+      "day": 20633
+    },
+    "stride": 18,
+    "ticks": [
+      395,
+      526,
+      680,
+      1240,
+      2310
+    ],
+    "cameras": [
+      [
+        3,
+        8,
+        49,
+        0,
+        0,
+        0,
+        50,
+        -1,
+        {
+          "level": true
+        }
+      ],
+      [
+        -2,
+        6.8,
+        23,
+        0,
+        -0.5,
+        1,
+        50,
+        3,
+        {
+          "part": 2,
+          "required": true,
+          "level": true
+        }
+      ],
+      [
+        -14,
+        8,
+        16,
+        0,
+        0,
+        0,
+        47,
+        5,
+        {
+          "peer": 1
+        }
+      ]
+    ]
   }
 }

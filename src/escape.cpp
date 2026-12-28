@@ -8,7 +8,10 @@ namespace aircombat {
 EscapeFit fit_for(const Airframe& spec){
     if(spec.id=="MiG-29A")return {"K-36DM",106.,91.,34.,16.1,8.7,1.19,45.,5.9,.264,3.82,.39,.65,.15,4877.,5400.,2};
     if(spec.id=="F-15C")return {"ACES II",92.,89.,31.,15.2,7.9,1.03,43.,5.7,.235,3.64,.45,1.25,1.35,4572.,9900.,1};
-    if(spec.id=="J-7G")return {"国产零零型 · 拟合",87.,88.,28.,14.9,7.4,.91,39.,5.2,.224,3.08,.41,.65,.18,5800.,6800.,1};
+    // Both domestic profiles use a fitted zero-zero seat until an
+    // independently supported sequencer fit is available. Position,
+    // hood clearance, velocity and crew loads remain aircraft-specific.
+    if(spec.id=="J-7G" || spec.id=="J-10A")return {"国产零零型 · 拟合",87.,88.,28.,14.9,7.4,.91,39.,5.2,.224,3.08,.41,.65,.18,5800.,6800.,1};
     if(spec.id=="F-20")return {"Stencel S-III-S · 参考",83.,89.,26.,14.4,6.4,.89,41.,5.6,.22,3.20,.38,.74,.28,6000.,6900.,1};
     return {"通用火箭座椅 · 拟合",87.,89.,28.,14.7,7.1,.94,41.,5.5,.23,3.15};
 }

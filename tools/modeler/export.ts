@@ -7,6 +7,9 @@ import {component,storeCount} from "./stores";
 import {Freedom} from "./freedom";
 import {Nanchang} from "./nanchang";
 import {Chengdu} from "./chengdu";
+import {Firebird} from "./firebird";
+import {DragonFinish} from "./firebird_finish";
+import {FirebirdCockpit} from "./firebird_cockpit";
 import {Eagle} from "./eagle";
 import {Boeing} from "./boeing";
 import {Jet} from "./aircraft";
@@ -127,60 +130,73 @@ export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
   console.log(key,{nodes:nodes.length,materials:mats.length,paint:paintIndex.size,verts,faces});
 }
 
-const entries=process.argv.slice(2);
-for(let id=2;id<storeCount;id++){
-  const key="store-"+id;
-  if(!entries.length||entries.includes(key))bake(key,component(id),[],[0,0,0]);
-}
-if(!entries.length||entries.includes("F-5A")){
-  const plane=new Freedom();
-  const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
-  plane.pose(pose);
-  bake("F-5A",plane.root,plane.parts,plane.eye);
-}
-if(!entries.length||entries.includes("J-12")){
-  const plane=new Nanchang();
-  const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
-  plane.pose(pose);
-  bake("J-12",plane.root,plane.parts,plane.eye);
-}
-if(!entries.length||entries.includes("F-15C")){
-  const plane=new Eagle();
-  const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
-  plane.pose(pose);
-  bake("F-15C",plane.root,plane.parts,plane.eye);
-}
-if(!entries.length||entries.includes("J-7G")){
-  const plane=new Chengdu();
-  const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
-  plane.pose(pose);
-  bake("J-7G",plane.root,plane.parts,plane.eye);
-}
-if(!entries.length||entries.includes("F-15C.pit")){
-  const cabin=new Cockpit("F-15C");
-  cabin.update(initialPanel("F-15C"));
-  bake("F-15C.pit",cabin.root,[],[0,0,0]);
-}
-if(!entries.length||entries.includes("J-7G.pit")){
-  const cabin=new Cockpit("J-7G");
-  cabin.update(initialPanel("J-7G"));
-  bake("J-7G.pit",cabin.root,[],[0,0,0]);
-}
-if(!entries.length||entries.includes("B737-800")){
-  const liner=new Boeing();
-  const pose=parked();pose.compression=[0,0,0];
-  liner.pose(pose);
-  bake("B737-800",liner.root,liner.parts,liner.eye);
-}
-for(const id of ["F-20","MiG-29A","F-5E"] as AircraftId[]){
-  if(!entries.length || entries.includes(id)){
-    const jet=new Jet(id);
-    const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
-    jet.pose(pose);bake(id,jet.root,jet.parts,jet.eye);
+// The fleet exporter also imports bake(). Only the main CLI dispatches these models.
+export function bakeSelected(entries:string[]) {
+  for(let id=2;id<storeCount;id++){
+    const key="store-"+id;
+    if(!entries.length||entries.includes(key))bake(key,component(id),[],[0,0,0]);
   }
-  if(id!=="F-5E" && (!entries.length || entries.includes(id+".pit"))){
-    const cabin=new Cockpit(id as PlayerId);
-    cabin.update(initialPanel(id));
-    bake(id+".pit",cabin.root,[],[0,0,0]);
+  if(!entries.length||entries.includes("F-5A")){
+    const plane=new Freedom();
+    const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
+    plane.pose(pose);
+    bake("F-5A",plane.root,plane.parts,plane.eye);
+  }
+  if(!entries.length||entries.includes("J-12")){
+    const plane=new Nanchang();
+    const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
+    plane.pose(pose);
+    bake("J-12",plane.root,plane.parts,plane.eye);
+  }
+  if(!entries.length||entries.includes("F-15C")){
+    const plane=new Eagle();
+    const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
+    plane.pose(pose);
+    bake("F-15C",plane.root,plane.parts,plane.eye);
+  }
+  if(!entries.length||entries.includes("J-10A")){
+    const plane=new Firebird();
+    const pose=parked();
+    pose.compression=[0,0,0];
+    plane.pose(pose);
+    bake("J-10A",plane.root,plane.parts,plane.eye);
+  }
+  if(!entries.length||entries.includes("J-10A.pit")){
+    const cabin=new FirebirdCockpit(new DragonFinish());
+    bake("J-10A.pit",cabin.root,[],[0,0,0]);
+  }
+  if(!entries.length||entries.includes("J-7G")){
+    const plane=new Chengdu();
+    const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
+    plane.pose(pose);
+    bake("J-7G",plane.root,plane.parts,plane.eye);
+  }
+  if(!entries.length||entries.includes("F-15C.pit")){
+    const cabin=new Cockpit("F-15C");
+    cabin.update(initialPanel("F-15C"));
+    bake("F-15C.pit",cabin.root,[],[0,0,0]);
+  }
+  if(!entries.length||entries.includes("J-7G.pit")){
+    const cabin=new Cockpit("J-7G");
+    cabin.update(initialPanel("J-7G"));
+    bake("J-7G.pit",cabin.root,[],[0,0,0]);
+  }
+  if(!entries.length||entries.includes("B737-800")){
+    const liner=new Boeing();
+    const pose=parked();pose.compression=[0,0,0];
+    liner.pose(pose);
+    bake("B737-800",liner.root,liner.parts,liner.eye);
+  }
+  for(const id of ["F-20","MiG-29A","F-5E"] as AircraftId[]){
+    if(!entries.length || entries.includes(id)){
+      const jet=new Jet(id);
+      const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
+      jet.pose(pose);bake(id,jet.root,jet.parts,jet.eye);
+    }
+    if(id!=="F-5E" && (!entries.length || entries.includes(id+".pit"))){
+      const cabin=new Cockpit(id as PlayerId);
+      cabin.update(initialPanel(id));
+      bake(id+".pit",cabin.root,[],[0,0,0]);
+    }
   }
 }
