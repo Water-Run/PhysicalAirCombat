@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/flight.hpp>
 #include <cmath>
+#include <algorithm>
 
 namespace aircombat {
 // Public descriptions identify the families. All dynamic coefficients
@@ -16,6 +17,39 @@ EscapeFit fit_for(const Airframe& spec){
     if(spec.id=="F-20")return {"Stencel S-III-S · 参考",83.,89.,26.,14.4,6.4,.89,41.,5.6,.22,3.20,.38,.74,.28,6000.,6900.,1};
     return {"通用火箭座椅 · 拟合",87.,89.,28.,14.7,7.1,.94,41.,5.5,.23,3.15};
 }
+namespace {
+// Local guide support is sampled around the modelled seat in body space.
+// A radome loss, previous hours or the departing canopy's own mass must
+// not silently lower the rocket's impulse or obstruct surviving rails.
+bool guides_clear(const AircraftSlot& a,Vec seat,bool hood){
+    const auto& nose=a.structure.part(Nose);
+    const auto& grid=a.structure.volume(Nose);
+    if(!nose.active || nose.detached)return false;
+    const double half=std::clamp(nose.half.x*.32,.13,.23);
+    const Vec axis=Vec{0.,.988,.153}.normalized();
+    Vec last{};
+    for(int j=0;j<3;++j){
+        Vec point=seat+axis*(hood?.49:-.30+.31*j)+Vec{0.,0.,hood?-.22+.22*j:.18};
+        const auto left=point-Vec{half,0.,0.},right=point+Vec{half,0.,0.};
+        const auto l=a.structure.material_point(Nose,left);
+        const auto r=a.structure.material_point(Nose,right);
+        const double rem_l=1.-grid.strain[MaterialGrid::at(nose,left)];
+        const double rem_r=1.-grid.strain[MaterialGrid::at(nose,right)];
+        if(rem_l<=0. && rem_r<=0.)return false;
+        // Model a two-sided runner and an allowed fraction of guide play.
+        // Compare the relative displacements, cancelling rigid translation.
+        if(!hood){
+            const auto delta=(r+l)*.5-point;
+            const auto warp=delta-last;
+            if((r-l).x<half*1.74 || std::abs((r-l).z)>half*.24 ||
+               (j>0 && (warp-axis*warp.dot(axis)).length()>half*.24))return false;
+            last=delta;
+        }
+    }
+    return true;
+}
+}
+
 void World::trigger_escape(AircraftSlot& a,bool held){
     auto& e=a.escape;
     if(e.phase!=EscapePhase::seated||!e.fitted||!a.escape_supported()||a.structure.pilot().incapacitated||a.structure.pilot().dead)return;
@@ -90,12 +124,11 @@ void World::advance_escape(AircraftSlot& a){
         return;
     }
     if(e.phase==EscapePhase::handle){
-        const double quality=a.structure.section_health(Nose);
         e.handle=saturate(e.handle+fixed_dt*12.);
         if(e.handle<1.)return;
-        Vec impulse{0.,10.1*std::sqrt(quality),3.03};
+        Vec impulse{0.,10.1,3.03};
         const Vec pivot=a.spec.eye+Vec{0.,.142,.061};
-        if(quality<.115 || !separate(fit.hood,pivot,impulse,{.397,.183,.942})){
+        if(!guides_clear(a,spot,true) || !separate(fit.hood,pivot,impulse,{.397,.183,.942})){
             e.phase=EscapePhase::jammed;
             record("seat_failed",a,-1,Nose);
             return;
@@ -115,9 +148,8 @@ void World::advance_escape(AircraftSlot& a){
             }
             return;
         }
-        const double quality=a.structure.section_health(Nose);
-        const Vec impulse=Vec{0.,.988,.153}.normalized()*(fit.rail_speed*std::sqrt(quality));
-        if(quality<.21 || !separate(fit.chair+fit.pack,spot,impulse,{.26,.61,.254})){
+        const Vec impulse=Vec{0.,.988,.153}.normalized()*fit.rail_speed;
+        if(!guides_clear(a,spot,false) || !separate(fit.chair+fit.pack,spot,impulse,{.26,.61,.254})){
             e.phase=EscapePhase::jammed;
             record("seat_failed",a,-1,Nose);return;
         }

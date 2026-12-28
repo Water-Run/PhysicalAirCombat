@@ -6,7 +6,7 @@
     "cameras": [[-60.4,18.8,-89.6,2.88,-6.14,-1.22,28.0,6.0]],
     "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:A340-313","caption":"云海之上","focus":[0.5,0.45]},
-    "capture": {"width":2112,"quality":3,"settle":22,"field":"YIXU","aircraft":["A340-313"],"position":[26.00244045,119.30379835,10036.002],"angles":[7.9933,3.989,80.0082],"speed":215.5133,"mach":0.7199,"image_sha256":"5ca90a110efadb31b899ac61ea6c0f2b14aaafa697fec9323c1118de7c759d1e"}
+    "capture": {"width":2112,"quality":3,"settle":22,"field":"YIXU","aircraft":["A340-313"],"position":[26.00244045,119.30379835,10036.002],"angles":[7.9939,3.9884,80.0074],"speed":215.5132,"mach":0.7199,"image_sha256":"10d9420977fdb67d4a5c1b0c5bd0561d74caa8c7d4859480f29c196f1ec6a342"}
   },
   "rhine-gear": {
     "start": {"aircraft":"A340-313","runway":0,"hour":5.68,"day":20636,"weather":3,"weatherSeed":50,"physicsHz":240,"seed":128,"scenario":0,"sandbox":1,"assist":false,"testPitch":5.1,"testBank":1.2,"testHeight":19.4,"testSpeed":86,"testSink":2.4,"testGear":true,"loadout":3,"fuel":0.7,"cover":0.72},
@@ -15,7 +15,7 @@
     "cameras": [[-35.0,7.6,-91.0,1.0,-3.0,-8.9,24.0,-5.0]],
     "inputs": [[0,{"throttle":0.44},[["nav_lights",1],["landing_lights",1]]]],
     "gallery": {"subject":"air:A340-313","caption":"四条支柱放下","focus":[0.5,0.45]},
-    "capture": {"width":2112,"quality":3,"settle":22,"field":"YIXU","aircraft":["A340-313"],"position":[26.00239339,119.30354384,24.892],"angles":[1.2037,5.0985,79.9926],"speed":86.0226,"mach":0.2529,"image_sha256":"7c7bd677d6548e241c669a77e4b3366c873a908379adf50e7aa89a56ca5d8f71"}
+    "capture": {"width":2112,"quality":3,"settle":22,"field":"YIXU","aircraft":["A340-313"],"position":[26.00239339,119.30354384,24.894],"angles":[1.2025,5.0981,79.9944],"speed":86.0226,"mach":0.2529,"image_sha256":"4a62e81adf99591c4bae5efe839294cb43c0c7a2f7089b5a46ffb294dd391e46"}
   },
   "rhine-turn": {
     "start": {"aircraft":"A340-313","runway":1,"hour":15.2,"day":20643,"weather":1,"weatherSeed":34,"physicsHz":240,"seed":128,"scenario":0,"sandbox":1,"assist":false,"testPitch":6,"testBank":24,"testHeight":2535,"testSpeed":142,"testSink":0,"testGear":false,"loadout":3,"fuel":0.7,"cover":0.344},
@@ -24,7 +24,7 @@
     "cameras": [[-21.0,32.0,86.0,3.3,-3.0,5.0,28.0,-9.0]],
     "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:A340-313","caption":"高空转向厦门湾","focus":[0.5,0.45]},
-    "capture": {"width":2112,"quality":3,"settle":22,"field":"ZSAM","aircraft":["A340-313"],"position":[24.5361035,118.11708184,2549.272],"angles":[23.9671,5.9707,51.6899],"speed":141.8891,"mach":0.4295,"image_sha256":"88567b8dc9a7c86ed305eb71ef91d305d6b39f7f255bfad81c91e94ab94c4be2"}
+    "capture": {"width":2112,"quality":3,"settle":22,"field":"ZSAM","aircraft":["A340-313"],"position":[24.5361035,118.11708184,2549.272],"angles":[23.9672,5.9706,51.6901],"speed":141.8891,"mach":0.4295,"image_sha256":"9d94722859d205283f9322b76da1ee81d6cacbdf46f17ea7361d21255d2dc545"}
   },
   "rhine-night": {
     "start": {"aircraft":"A340-313","runway":1,"hour":18.74,"day":20636,"weather":0,"weatherSeed":32,"physicsHz":240,"seed":128,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":-12,"testHeight":1190,"testSpeed":156,"testSink":0,"testGear":false,"loadout":3,"fuel":0.7},
@@ -33,6 +33,6 @@
     "cameras": [[-74.8,16.0,71.1,4.0,-4.61,3.4,25.0,-7.0]],
     "inputs": [[0,{"throttle":1},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:A340-313","caption":"沿岸灯火","focus":[0.5,0.45]},
-    "capture": {"width":2112,"quality":3,"settle":22,"field":"ZSAM","aircraft":["A340-313"],"position":[24.53611883,118.11710439,1204.115],"angles":[-12.0004,3.9883,51.6492],"speed":155.932,"mach":0.4646,"image_sha256":"0132c939a8581747ab57b91c02e56d316cb4ece0a67378266548db406759d940"}
+    "capture": {"width":2112,"quality":3,"settle":22,"field":"ZSAM","aircraft":["A340-313"],"position":[24.53611883,118.11710439,1204.115],"angles":[-12.0004,3.9883,51.6492],"speed":155.932,"mach":0.4646,"image_sha256":"2c7e84dd311b86739e007a002c277790141b423a463f452e0be37bebfb41a21e"}
   }
 }

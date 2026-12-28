@@ -187,3 +187,9 @@ Esc 暂停后，「模拟」日志的第二行显示接收能量最多的部位�
 - 地图数据来自 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，福州衍生数据库适用 ODbL 1.0。
 - © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium，CC BY 4.0。
 - 高程来自 Mapzen Terrain Tiles，含 NOAA ETOPO1、USGS GMTED2010 与 SRTM。跑道资料参考 OurAirports。地景数据的单独署名见 data 各子目录。
+
+## 试验与模型显示
+
+单击 Tab 切换面板，双击回到默认面板。按住 Tab 加数字 0–9 可直达对应面板。按住 / 加 1–7 对应标准、气动载荷、透明结构、材料应力、热分布、几何面、白模。长按任一键，移动鼠标或按方向键选中后松开确认，Esc 取消。短按配平键走一步，按住可连续调整。
+
+在「测试」页选择本机状态。双机试验可单独选对象机状态，两机共享高度基准。俯视拖动改变平面位置，侧视可改高度差。下沉率为负表示爬升。输入完整数字后按回车、点击另一个输入框或启动试验。试验窗口的轨迹是初始速度外推，实际接触取决于运行时受力。

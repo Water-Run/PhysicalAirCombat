@@ -230,7 +230,7 @@ func _sample(key:String,start:Array,half:float,strength:float,tint:Color,max_age
     # Preserve the current exit point even when the renderer samples
     # faster than the wake history. Never modify already emitted points.
     if clock-track.time<min_interval:
-        if key.begins_with("object") and clock>track.time:
+        if clock>track.time:
             track.tip=[start,clock,half,strength,tint,drift]
         return
     track.erase("tip")
@@ -251,8 +251,10 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
         if points.is_empty():
             tracks.erase(key)
             continue
-        var plume:=str(key).begins_with("object")
-        if plume and path.has("tip"):
+        var exhaust:=str(key).begins_with("soot")
+        var fire:=str(key).begins_with("fire") or str(key).begins_with("loose-")
+        var plume:=str(key).begins_with("object") or exhaust or fire
+        if path.has("tip") and clock-float(path.tip[1])<.045:
             points=points.duplicate()
             points.append(path.tip)
         if points.size()<2:continue
@@ -269,6 +271,10 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
             var ray:Vector3=(pos-view.position).normalized()
             var chord:=pos-prior
             var direction:=chord
+            if fire:
+                # Follow the wind after emission. Buoyancy lifts the older,
+                # cooler smoke even after the outlet stops supplying heat.
+                pos.y+=1.15*age*age/(1.+.31*age)
             if plume and i+1<points.size():
                 var right:Array=points[i+1]
                 direction=geo.local(right[0])+Vector3(right[5])*(clock-float(right[1]))-prior
@@ -284,11 +290,12 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
                 # Project the optical path through a spreading tube. The
                 # axial view sees a longer column than the broadside view.
                 # Bound this at shallow angles where curvature limits it.
-                var spread:=1.+2.21*sqrt(age)
+                var spread:=1.+(1.87 if fire else 2.13 if exhaust else 2.5)*sqrt(age)
                 var column:=1./sqrt(.088+across.length_squared())
                 radius=point[2]*spread
+                if fire:radius*=1.+.13*sin(29.*float(point[1])+age*2.2)
                 var tau:float=-log(maxf(.02,1.-float(point[3])))*(1.-t)*(1.-t)*column/sqrt(spread)
-                color.a=1.-exp(-tau)
+                color.a=1.-exp(-tau*(1.8 if fire else 1.))
                 if i==points.size()-1 and chord.length_squared()>.04:
                     # The final taper is measured in metres rather than
                     # taking a complete frame, which can span many metres.
@@ -400,7 +407,11 @@ func _fuel_wake(packet:Dictionary,geo:GEO,view:Camera3D)->void:
         var area:=radius*radius
         var power:=maxf(0.,float(p.burnW))
         var heat:=power+float(p.thermalKg)*10.4e6
-        var temperature:=heat/(heat+area*4.1e6)
+        var temperature:=heat/(heat+area*10.8e6)
+        # Entrainment dilutes the hot products. As the parcel cools the
+        # remaining optical depth belongs to soot instead of another flare.
+        var cooling:=float(p.thermalKg)*42.8e6/maxf(1.,power)
+        temperature*=clampf(1./(1.+cooling*3.2),.04,1.)
         var gas:=_volume("wake%d"%int(p.id))
         gas.position=row[1]
         gas.scale=Vector3.ONE*radius*2.06
@@ -409,7 +420,7 @@ func _fuel_wake(packet:Dictionary,geo:GEO,view:Camera3D)->void:
         var phase:=float(p.age)
         gas.set_instance_shader_parameter("plume",Vector4(phase,radius,temperature,float(int(p.id)%67)*.317))
         gas.set_instance_shader_parameter("jet",Vector4(axis.x,axis.y,axis.z,maxf(.0001,phase)))
-        var light:=area*temperature*5.2
+        var light:=area*temperature*2.98
         if hazard.light_energy<light:
             hazard.light_energy=light
             hazard.omni_range=radius*3.5
@@ -448,6 +459,25 @@ func _combustion(subject:RIG,geo:GEO)->void:
     var frame:=RIG.orientation(p.angles)
     var origin:=geo.local(p.position)
     var velocity:=RIG.vec(p.velocity)
+    if subject.mig and int(p.end)==0:
+        # Early RD-33 engines can leave two soot columns at dry power.
+        # Fitted opacity follows measured fuel per metre and N1, fades
+        # with reheating. Hot metal or windmilling alone makes no smoke.
+        var speed:=maxf(26.,(velocity-drift).length())
+        for jet in subject.emitters:
+            var k:int=jet.index
+            if k>=p.motors.size() or subject.broken.has(7+k) or not jet.frame.is_visible_in_tree():continue
+            var motor:Array=p.motors[k]
+            if motor.size()<8 or motor[5]<=0. or motor[7]<=0.:continue
+            var flow:=float(motor[5])/3600.
+            var dry:=1.-smoothstep(.035,.48,float(motor[2]))
+            var column:=flow/speed*sqrt(clampf(float(motor[0]),0.,1.2))
+            var opacity:=(1.-exp(-column*222.))*dry
+            if opacity<.008:continue
+            var outlet:Node3D=jet.frame
+            var emitted:=outlet.global_position+outlet.global_basis.z*.32
+            _sample("soot%d-%d"%[p.slot,k],geo.geo(emitted),.34+.19*opacity,
+                minf(.79,opacity),Color(.026,.028,.032),4.7,.018)
     for hit in p.damage:
         if hit.detached:continue
         var fire:=float(hit.get("fire",0.))
@@ -469,7 +499,9 @@ func _combustion(subject:RIG,geo:GEO)->void:
         var id:="fire%d-%d"%[p.slot,hit.id]
         var radius:=_burning_gas(id,hit,geo.local(site),velocity,float(site[2]))
         if fire>.018:
-            _sample(id,site,maxf(.55+.85*fire,radius*.78),minf(.95,.52+fire),Color("282524"),4.2,.020)
+            var flow:=maxf(0.,float(hit.get("burnKgS",fire)))
+            var opacity:=(1.-exp(-2.7*flow))*.77+.21*fire
+            _sample(id,site,maxf(.42+fire*.84,radius*.94),minf(.98,opacity),Color(.012,.011,.013),6.7,.016)
             var t:=floori(clock*45.)
             if int(last_flame.get(id,-1))==t:continue
             last_flame[id]=t
@@ -704,8 +736,9 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
             var power:=float(entry.get("power",0.))
             var smoke:=float(entry.get("smoke",0.))
             var jet:MeshInstance3D=item.get_node("Burn")
-            var lengths:=[0.,0.,1.43,1.43,1.047,1.445,1.83,1.989,.92,1.06,1.366,1.39,1.412,1.446,1.475,1.993]
-            var length_:float=lengths[clampi(int(entry.type),0,lengths.size()-1)]
+            var lengths:=[0.,0.,1.43,1.43,1.047,1.445,1.83,1.989,.92,1.06,1.366,1.39,1.412,1.446,1.475,1.993,1.755]
+            var kind:=int(entry.type)
+            var length_:float=lengths[kind] if kind>=0 and kind<lengths.size() else {26:1.815,29:1.419,30:1.755,31:1.419}.get(kind,1.5)
             var pressure:float=entry.get("ambientPa",101325.*exp(-maxf(0.,entry.position[2])/8160.))
             var expansion:=clampf(pow(101325./maxf(1000.,pressure),.22),.95,1.85)
             var width:float=(.493+.19*smoke)*expansion*sqrt(power)
@@ -729,8 +762,8 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
                 jet.set_instance_shader_parameter("motor",Vector4(power,clock,expansion,float(id%31)*.127))
             if smoke>.01:
                 var origin:=item.position+item.basis*(Vector3.BACK*length_+stream*(depth*.17))
-                _sample("object"+str(id),geo.geo(origin),(.15+.205*smoke)*expansion,
-                    (1.-exp(-smoke*2.52))/sqrt(expansion),Color(.89,.901,.926),1.71+smoke*3.9,.012)
+                _sample("object"+str(id),geo.geo(origin),(.17+.22*smoke)*expansion,
+                    (1.-exp(-smoke*3.06))/sqrt(expansion),Color(.89,.901,.926),2.28+smoke*4.2,.009)
     var i:=0
     for lure in packet.decoys:
         var id:=-100-i

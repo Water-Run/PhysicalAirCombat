@@ -4,7 +4,7 @@
 
 ![A340-313 在云上飞行，近侧的机翼下有两具发动机](../native/gallery/rhine-cloud.webp)
 
-*图 1　A340-313 飞越云顶。机翼下方的四个吊舱分别连接对应的动力单元。STRAIT AIR 是项目虚构涂装。*
+*图 1　A340-313 飞越云顶。机翼下方的四个吊舱分别连接对应的动力单元。涂装按[汉莎 D-AIGO 侧面照片](https://commons.wikimedia.org/wiki/File%3ALufthansa%2C_D-AIGO%2C_Airbus_A340-313_%2853212374837%29.jpg)拟合，固定垂尾与方向舵共用一套图案坐标。*
 
 ## 轮位、行程与受力
 

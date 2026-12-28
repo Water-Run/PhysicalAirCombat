@@ -6,7 +6,7 @@
     "cameras": [[-68.73,20.54,27.255,2.765,-2.37,0,23,7]],
     "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:B737-800","caption":"巡航高度","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["B737-800"],"position":[26.00244039,119.30379835,10036.053],"angles":[7.988,4.0018,80.0167],"speed":215.4999,"mach":0.7198,"image_sha256":"98320f56d09ffa013e0375da10c6a6979b955e8d5a7e9dc011be583b6f5495ae"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["B737-800"],"position":[26.00244039,119.30379835,10036.053],"angles":[7.988,4.0018,80.0167],"speed":215.4999,"mach":0.7198,"image_sha256":"bdfcbc0df02aed18dabda14122d2cfa1cf75801f2cb4edff6a3610873c059357"}
   },
   "boeing-gear": {
     "start": {"aircraft":"B737-800","runway":0,"hour":5.68,"day":20636,"weather":3,"weatherSeed":50,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":5.1,"testBank":1.2,"testHeight":15,"testSpeed":86,"testSink":2.4,"testGear":true,"loadout":3,"fuel":0.7,"cover":0.72},
@@ -15,7 +15,7 @@
     "cameras": [[-23.2655,5.9645,-40.369,0.9085,-2.4885,-3.4365,29,7]],
     "inputs": [[0,{"throttle":0.44},[["nav_lights",1],["landing_lights",1]]]],
     "gallery": {"subject":"air:B737-800","caption":"黎明时的跑道","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["B737-800"],"position":[26.00239338,119.30354379,20.503],"angles":[1.2022,5.1269,79.9897],"speed":86.1255,"mach":0.2532,"image_sha256":"9ab4cc868460a04ce03b12a7e3362fb6676bee76c23b3f4d6d568c5734009619"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["B737-800"],"position":[26.00239338,119.30354379,20.503],"angles":[1.2022,5.1269,79.9897],"speed":86.1254,"mach":0.2532,"image_sha256":"fcccdab8aa8d5d30e28bda4a2136b6e0326a47cd0af64cc30135fafa5b829932"}
   },
   "boeing-turn": {
     "start": {"aircraft":"B737-800","runway":1,"hour":15.2,"day":20643,"weather":1,"weatherSeed":34,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":6,"testBank":24,"testHeight":2535,"testSpeed":142,"testSink":0,"testGear":false,"loadout":3,"fuel":0.7,"cover":0.344},
@@ -24,7 +24,7 @@
     "cameras": [[-30.81,10.3885,56.09,0.632,-1.58,3.555,24,11]],
     "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:B737-800","caption":"转向海湾","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["B737-800"],"position":[24.53610337,118.11708196,2549.324],"angles":[23.9305,5.9849,51.7361],"speed":141.9025,"mach":0.4295,"image_sha256":"595cc3fc1ccc0d707caea34eaadd7607b639a8816686d7311c3029f8164af7f7"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["B737-800"],"position":[24.53610337,118.11708196,2549.324],"angles":[23.9305,5.9848,51.7361],"speed":141.9025,"mach":0.4295,"image_sha256":"510c981bd630f449e6d192097cd4eb93d6ed274f170c2690a83b5dea807507fa"}
   },
   "boeing-night": {
     "start": {"aircraft":"B737-800","runway":1,"hour":19.01,"day":20636,"weather":0,"weatherSeed":32,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":-12,"testHeight":872,"testSpeed":117,"testSink":0,"testGear":false,"loadout":3,"fuel":0.7},
@@ -33,6 +33,6 @@
     "cameras": [[33.733,18.1305,44.1215,1.1455,-1.817,1.1455,23,5]],
     "inputs": [[0,{"throttle":1},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:B737-800","caption":"夜色下的岛城","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["B737-800"],"position":[24.53607502,118.11704227,886.031],"angles":[-12.0008,4.03,51.639],"speed":117.0467,"mach":0.3474,"image_sha256":"eda5c0697c4ad612e3c888d39f5c6c24dfb861706b87cb893284a3fb88a848ea"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["B737-800"],"position":[24.53607502,118.11704227,886.031],"angles":[-12.0008,4.03,51.639],"speed":117.0467,"mach":0.3474,"image_sha256":"a3a23981cbd7a40e4acb78344b178dd55cfd07a5c15c02f237d6b8a3abca5240"}
   }
 }

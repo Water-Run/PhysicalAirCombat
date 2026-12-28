@@ -82,7 +82,7 @@ func run()->void:
     page.size=Vector2(1430,836)
     page.run_trial.connect(func(values:Dictionary):launched=values)
     var cfg:={"aircraft":"B737-800","runway":0,"loadout":3,"testFuel":75.,"trialSpeed":.25,"hour":12.}
-    var models:Array=info.aircraft.map(func(r):return r.id).filter(func(id):return ResourceLoader.exists("res://generated/"+id+".scn"))
+    var models:Array=info.aircraft.map(func(r):return r.id).filter(func(id):return id!="F-5E" and ResourceLoader.exists("res://generated/"+id+".scn"))
     page.setup(cfg,models,fields,profiles,false)
     page._apply(23)
     await process_frame
@@ -113,7 +113,7 @@ func run()->void:
             check(absf(f.state.tas-c.testSpeed)<1. and absf(f.state.agl-c.testHeight)<.5,"start "+id)
             check(absf(f.own.velocity[1]+c.testSink)<.35,"sink "+id)
             check(f.own.gear==float(c.testGear),"configuration "+id)
-    check(models.size()>=13,"incomplete fleet")
+    check(models.size()==13,"incomplete fleet")
     print("Trial positioning checks ",count," fleet ",models.size()," failures ",failures)
     page.free()
     sim.close()

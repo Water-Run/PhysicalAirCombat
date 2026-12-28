@@ -69,6 +69,8 @@
 
 ## 版本与历史
 
+[本版试飞说明](2026.12.28.5.md)列出新增的 BVR、ACM 和试验操作。[来弹资料](simulation/stores.md)可对照手册展品的分组与质量来源。
+
 文中实机画面取自项目原生客户端。测量图使用模拟数据，外部照片与三视资料只用于核对机型，机场照片按各自[署名和许可](../data/airfield-guide/NOTICE.md)使用。当前源码和旧试玩包可能有不同的机型、操作与物理步率。找旧版本的问题请先查[历次交付说明](releases.md)。
 
 [立项稿](project.md)、[早期开发大纲](development.md)和[桌面 FlightGear 桥接记录](flightgear.md)保留了早期实验。今天运行原生客户端不需要单独启动 FlightGear 桌面程序。

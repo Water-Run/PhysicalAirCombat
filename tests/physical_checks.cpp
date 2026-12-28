@@ -956,6 +956,29 @@ void escape_tests(){
     }
 }
 
+void residual_escape(){
+    const int original_rate=physics_hz;
+    Terrain ground("data/terrain/strait.acd");
+    for(bool hold:{false,true}){
+        Mission m;
+        m.aircraft="J-7G";
+        m.weather=Weather::clear;
+        m.test={TestConditions::Kind::flight,2250.,140.,45.,23.,-9.};
+        m.physics_hz=480;
+        World w("data/fdm",ground,m);
+        auto& a=w.at(0);
+        a.enter_wreck(End::wreck);
+        const double initial=a.flight.mass_kg;
+        if(hold)w.command(0,"eject_hold");
+        else for(int j=0;j<3;++j){w.command(0,"eject");w.advance(3);}
+        w.advance(170);
+        check(a.escape.launched && a.escape.hood_lost,"supported seat retained on an uncontrolled J-7G");
+        check(a.flight.mass_kg<initial-140.,"seat retained on free-body mass");
+        check(a.escape.seat.velocity.finite(),"invalid detached seat velocity");
+    }
+    set_physics_hz(original_rate);
+}
+
 void components(){
     const auto& spec=airframe("MiG-29A");
     check(installation("F-20","irst")==nullptr && installation(spec.id,"irst")!=nullptr,"sensor fitted to wrong model");
@@ -974,6 +997,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{pilot_injury();seat_load_path();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

@@ -6,8 +6,9 @@ uniform float seconds=0.;
 void fragment(){
     float t=UV.x*2.-1.;
     float n=texture(noise_tex,vec2(t*.244,UV.y*.091-seconds*.031)).r;
-    float t2=abs(t)+(n-.48)*.32;
-    float falloff=(1.-smoothstep(.028,.948,t2))*(.31+n);
-    ALBEDO=COLOR.rgb;
+    float detail=texture(noise_tex,vec2(t*.61+n*.2,UV.y*.48-seconds*.074)).g;
+    float t2=abs(t+(detail-.5)*.19)+(n-.48)*.43;
+    float falloff=(1.-smoothstep(.028,.98,t2))*(.30+n)*(.64+.76*detail);
+    ALBEDO=COLOR.rgb*(.85+.31*detail);
     ALPHA=clamp(COLOR.a*falloff,0.,.94);
 }

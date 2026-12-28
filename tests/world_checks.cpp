@@ -252,9 +252,15 @@ void impact(Terrain& t){
     w.advance(18);
     require(w.at(0).flight.mass_kg<initial_mass-300. &&
             w.at(0).flight.inertia_kg_m2[0]<initial_tensor*.87,"lost mass and reduced roll inertia");
-    require(w.debris.size()==4 && w.at(0).structure.part(Pylon0).detached &&
-            w.at(0).structure.part(Pylon2).detached && !w.at(0).structure.part(Pylon1).detached,
-            "damaged wing must carry away its own stations");
+    // This fighter stows the main leg on the wing trunnion. Resolve each
+    // released part by ID so a missing rack cannot be hidden by another chip.
+    for(int id:{RootL,WingL,GearL,Pylon0,Pylon2}){
+        int bodies=0;
+        for(const auto& piece:w.debris)if(piece.owner==0 && piece.part==id)++bodies;
+        require(bodies==1 && h.part(id).detached,"damaged wing failed to carry one attached member");
+    }
+    require(w.debris.size()==5 && !h.part(Pylon1).detached && !h.part(GearR).detached &&
+            !h.part(NoseGear).detached,"wing removed unsupported sibling or duplicated a part");
     const auto before=w.debris[0].pos;
     w.advance(120);
     require(relative(before,w.debris.front().pos).distance()>50 && std::abs(w.at(0).flight.roll_deg)>1.,
