@@ -47,4 +47,11 @@ python -B tools/crossing.py Trident-1E sweep --only "gear swing,oleo,wheel,inner
 python -B tests/test_trident.py build/libaircombat_host.dll -v
 ```
 
-最后一条按本机原生库调整路径。另在隔离图形环境运行 `native/tests/trident_views.gd`，当前共保留 89 个原生实渲画面。专用入口验证通过后，仍须核对公共导出与安装包清单。
+最后一条按本机原生库调整路径。另在隔离图形环境运行 `native/tests/trident_views.gd`，当前共保留 89 个原生实渲画面。开发版的公共导出已生成外形和俯视缩略图。手册按机队注册、飞行文件和已安装的模型显示 256 号机。安装包另行复验。
+
+| 机侧与垂尾标志 | 高置平尾和发动机 |
+| --- | --- |
+| ![256 号机侧面](media/trident-profile.webp) | ![机尾](media/trident-tail.webp) |
+| ![向右收起的偏置前轮](media/trident-nose-gear.webp) | ![每侧四胎，中间留出支柱位置](media/trident-undercarriage.webp) |
+
+[在手册中观察客舱与机体](media/trident-guide.webp)。切换到内部视图可以分别观察三台发动机、机翼承力件和客舱结构。

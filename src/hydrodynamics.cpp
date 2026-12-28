@@ -36,6 +36,10 @@ Vec mouth(const Airframe& spec,const Structure& hull,int i) {
     if(spec.id=="F-5E")return {i?.75:-.75,-.052,-2.73};
     if(spec.id=="F-20")return {i?.827:-.827,-.182,-2.35};
     if(spec.id=="J-7G")return {0.,.015,-6.65};
+    if(spec.id=="J-12")return {0.,.02,-5.679};
+    // The centre engine breathes through the dorsal S-duct. The two
+    // side nacelles can be immersed while that lip remains dry.
+    if(spec.id=="Trident-1E")return i==2?Vec{0.,2.0575,5.352}:spec.units[i].point+Vec{0.,0.,-2.236};
     if(spec.id=="B737-800")return spec.units[i].point+Vec{0,0,-1.886};
     const auto& section=hull.part(engine_part(i));
     return section.center-Vec{0.,0.,section.half.z};

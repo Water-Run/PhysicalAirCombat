@@ -231,7 +231,7 @@ def check(key):
     require(all(set(row["matrices"]) == ids for row in poses), f"{key}: disappearing actuator")
     for i in ids:
         require(int(i) < len(nodes) and (nodes[int(i)].get("binding") or nodes[int(i)]["name"]), f"{key} unknown actuator {i}")
-    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C","J-12","A340-313"):
+    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C","J-12","A340-313","J-10A","Trident-1E"):
         legs = json.loads((ROOT/"data/gear"/(key+".json")).read_text("utf8"))["legs"]
         axle_check(key, legs, nodes, poses)
 
@@ -410,7 +410,7 @@ def check(key):
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("models",nargs="*",default=["F-20","MiG-29A","F-5A","J-7G","F-15C","J-12","B737-800"])
+    cli.add_argument("models",nargs="*",default=["F-20","MiG-29A","F-5A","J-7G","F-15C","J-12","B737-800","J-10A","Trident-1E"])
     failures=[]
     for key in cli.parse_args().models:
         try:

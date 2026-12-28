@@ -1776,7 +1776,7 @@ func _scenarios()->void:
     C.place(page,library,0.,64.,size.x,size.y-64.)
     library.notice.connect(notice.emit)
     library.apply_plan.connect(_use_plan)
-    library.setup(config,task_state,aircraft_options,catalog,fields,MISSION,side,_light_scheme())
+    library.setup(config,task_state,aircraft_options,catalog,fields,MISSION,side,_light_scheme(),charts)
     primary=library.primary
     _call_to_action(primary)
 

@@ -365,7 +365,7 @@ static func exhaust_volume(r:float,depth:float,variation:float)->MeshInstance3D:
     return plume
 
 func _jet(frame: Node3D,index: int) -> void:
-    if id=="B737-800":return
+    if asset.get_meta("role","")=="liner" or id in ["B737-800","Trident-1E","A340-313"]:return
     var r:=.579 if id=="F-15C" else .499 if mig else (.435 if id=="F-20" else .335 if id=="J-7G" else .282 if id=="F-5A" else .313)
     if frame.has_meta("extension"):
         r=float(frame.get_meta("extension"))

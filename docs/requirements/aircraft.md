@@ -54,7 +54,7 @@
 | H-5 | 轰-5 | U008 | 参数 | 机鼻玻璃、翼上结构与双发 |
 | H-6K | 轰-6 | U008 | 参数 | 保留 K 型参数。第四轮新增机型见 H-6N。 |
 | H-6N | 轰-6N | U502 | 待建 | 第 4 轮。以[公开披露的受油型](https://www.81.cn/zt/2025nzt/fhzjhsshhp/ybfz_251632/kztd_251636/16407668.html)为参考，复核机首、机腹和翼根。 |
-| Trident-1E | 三叉戟 256 号机 | U501 | 待建 | 七机修订后优先。[HS.121 Trident 1E](https://www.planespotters.net/airframe/hawker-siddeley-trident-1-256-peoples-liberation-army-air-force-chinese-air-force/rmd7kg)，核实历史编号、涂装、三发布局、偏置前轮和主轮。 |
+| Trident-1E | 三叉戟 256 号机 | U501 | 待建 | 七机修订后优先。开发分支已接入[外形与轮组](../trident.md)，保留 AI 席位。[HS.121 Trident 1E](https://www.planespotters.net/airframe/hawker-siddeley-trident-1-256-peoples-liberation-army-air-force-chinese-air-force/rmd7kg)，核实历史编号、涂装、三发布局、偏置前轮和主轮。 |
 | Lightning-F6 | 英国闪电 | U501 | 待建 | 第 5 轮。暂按[英国皇家空军博物馆 F.6](https://www.rafmuseum.org.uk/london/exhibition-items/british-aircraft-corporation-lightning-f6/)复核，上下双发，腹部油箱，机翼布局。 |
 | SH-5 | 水轰-5 | U008 | 参数 | 船身、浮筒、四发、水上起降，与陆基机水上迫降分别验收 |
 | F-111F | F-111 | U010 | 参数 | 并排座舱、变后掠及挂点旋转 |
