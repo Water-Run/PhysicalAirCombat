@@ -48,12 +48,12 @@ func options(frame:Dictionary)->Array:
             var m:Array=p.mounts[i]
             if m[0]<=0 or m[1]>=2:continue
             list.append({"key":key+"/"+str(i),"kind":"store","p":p,"index":i,"slot":int(p.slot),
-                "name":"挂架    %s  /  %02d   %s"%[LABEL.short_name(p.id),i+1,LABEL.title(LABEL.STORES[int(m[0])],config.get("naming",2))]})
+                "name":"挂架    %s  /  %02d   %s"%[LABEL.short_name(p.id),i+1,LABEL.store_title(int(m[0]),true)]})
     if config.get("observe_objects",true):
         for o in frame.objects:
             if int(o.type)<2:continue
             list.append({"key":"o"+str(int(o.id)),"kind":"object","p":o,
-                "name":"离架    %s   #%d"%[LABEL.title(LABEL.STORES[int(o.type)],config.get("naming",2)),o.id]})
+                "name":"离架    %s   #%d"%[LABEL.store_title(int(o.type)),o.id]})
     if config.get("observe_fragments",false):
         for o in frame.debris:
             if o.get("mass",0.)<12.:continue
@@ -147,7 +147,9 @@ func focus(scene:Node,frame:Dictionary)->Node3D:
     var velocity:=RIG.vec(p.velocity)
     if entry.kind=="store":
         var aircraft:RIG=scene.aircraft[entry.slot]
-        var point:Node3D=aircraft.parts[24+int(entry.index)]
+        var part:=24+int(entry.index)
+        if part>=aircraft.parts.size():return aircraft
+        var point:Node3D=aircraft.parts[part]
         if point==null:return aircraft
         carrier.global_transform=point.global_transform
     else:

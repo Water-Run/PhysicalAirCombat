@@ -25,6 +25,7 @@ var profiles:Array=[]
 var lattice:PackedFloat32Array
 var parts:Dictionary={}
 var battle:Control
+var tank_details:=false
 var graph_group:=0
 var seconds:=60.
 var overview:Control
@@ -241,6 +242,8 @@ func _telemetry()->void:
     var cells:=[["天气 / 当地时间","%s  %s"%[weather,local]],
         ["真空速","%d km/h"%roundi(p.tas*3.6)],["气压高度","%d m"%roundi(p.altitude)],["航向  /  最大过载","%03d°   %+.2f g"%[roundi(p.heading),p.get("peakG",p.nz)]],
         ["机体",damage],["燃油","%d kg"%roundi(p.fuel)],["母线电压","%.1f V"%p.volts],["液压  1 / 2","%d / %d %%"%[p.pressure[0]*100,p.pressure[1]*100]]]
+    if packet.own.get("externalCapacityKg",0.)>0.:
+        cells[5]=["内油 / 外油","%.0f / %.0f kg"%[p.fuel,packet.own.externalFuelKg]]
     for i in cells.size():
         var x:=(i%4)*w*.25
         var y:=(i/4)*87.
@@ -352,7 +355,7 @@ func _overview()->void:
         if flight_crew.size()==1:C.label(btn,"%+.1f g"%s.get("peakG",0.),w*.65,h-101.,w*.34,30.,16,C.MUTED,2)
         return
     if attention==1:
-        rows=[["真空速","%d km/h"%roundi(s.tas*3.6)],["剩余燃油","%d kg"%roundi(s.fuel)],
+        rows=[["真空速","%d km/h"%roundi(s.tas*3.6)],["机内燃油","%d kg"%roundi(s.fuel)],
             ["当地时间",current],["飞行时长",HISTORY.stamp(s.time)]]
     elif attention==5:
         var air:=model.air
@@ -379,7 +382,7 @@ func _overview()->void:
             var reading:="%.1f %%"%(100.*e[0])
             if condition>=5 or condition==4:reading=VIEW.status_text(damage)
             C.label(btn,"%02d  %s"%[i+1,reading],8.,maxf(1.,row_h-36.),tile-14.,29.,16,C.contrast(VIEW.tint(damage)) if warn else C.INK,2)
-        C.label(overview,"燃油  %d kg"%roundi(s.fuel),3.,h-33.,w*.53,29.,15,C.WARN if s.lowFuel else C.MUTED)
+        C.label(overview,"内油  %d kg"%roundi(s.fuel),3.,h-33.,w*.53,29.,15,C.WARN if s.lowFuel else C.MUTED)
         C.label(overview,"母线  %.1f V"%s.volts,w*.55,h-33.,w*.45,29.,15,C.WARN if s.volts<15. else C.MUTED)
         return
     elif attention==6:
@@ -588,8 +591,12 @@ func _select_part(part:int,child:=-1)->void:
                 values.append_array([["低压 / 高压","%.1f / %.1f %%"%[motor[0]*100.,motor[3]*100.]],
                     ["推力","%.2f kN"%(motor[7]*.001)],["耗油率","%.1f kg/h"%motor[5]],["供油压力","%.1f %%"%(s.feed[m]*100.)],
                     ["进水影响","%.0f %%"%(100.*data.get("ingestion",0.))]])
-        elif detail>=24:
-            values.append(["挂载",LABELS.store_title(int(p.mounts[detail-24][0]))])
+        elif detail>=24 and detail-24<p.mounts.size():
+            var attachment:Array=p.mounts[detail-24]
+            values.append(["挂载",LABELS.store_title(int(attachment[0]),true)])
+            if attachment.size()>=11 and attachment[9]>0.:
+                values.append(["剩余外油","%.1f kg"%attachment[8]])
+                values.append(["输油流量","%.2f kg/s"%attachment[10]])
         elif detail in [3,4,5,6,9,10,11,12]:
             var side:=(detail-3)%2
             var wing:Array=p.servos[side]
@@ -625,7 +632,9 @@ func _combat(x:float,y:float,w:float,h:float)->void:
 
 func _combat_readings()->void:
     if not is_instance_valid(battle):return
-    for child in battle.get_children():child.queue_free()
+    for child in battle.get_children():
+        battle.remove_child(child)
+        child.queue_free()
     var w:=battle.size.x
     var h:=battle.size.y-10.
     var left:=w*.568
@@ -633,8 +642,7 @@ func _combat_readings()->void:
     var right:=w-x
     var s:Dictionary=packet.state
     var p:Dictionary=packet.own
-    var rack:=int(s.rack)
-    var title:="本机挂载"
+    var has_tanks:bool=p.get("externalCapacityKg",0.)>0. or tank_details or p.mounts.any(func(a):return int(a[0]) in LABELS.TANK_TYPES)
     var installed:=0
     var total:=0.
     for a in p.mounts:
@@ -642,21 +650,97 @@ func _combat_readings()->void:
             installed+=1
             total+=a[6]
     C.divider(battle,0.,0.,left,h,C.BASE)
-    C.label(battle,title,18.,11.,left-200.,38.,22,C.INK,1)
+    if has_tanks:
+        var bw:=minf(119.,(left-202.)*.5)
+        for i in 2:
+            var switch:=C.button(battle,["本机挂载","副油箱"][i],14.+i*bw,10.,bw-3.,40.,func():
+                tank_details=i==1
+                _combat_readings(),"selected" if tank_details==(i==1) else "default","",16)
+            switch.name=["StoresTab","FuelTab"][i]
+    else:C.label(battle,"本机挂载",18.,11.,left-200.,38.,22,C.INK,1)
     var summary:=C.label(battle,"%d 件    %.0f kg"%[installed,total],left-215.,12.,196.,37.,17,C.PALE,2)
     summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    if tank_details:_external_readings(p,left,h)
+    else:_station_readings(p,s,left,h)
+    C.label(battle,"交战记录",x+3.,9.,right-110.,40.,22,C.INK,1)
+    C.button(battle,"飞行日志",x+right-111.,9.,110.,38.,_change.bind(4),"ghost","",16)
+    var scroll:=ScrollContainer.new()
+    C.place(battle,scroll,x,58.,right,h-60.)
+    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    var feed:=VBoxContainer.new()
+    feed.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    scroll.add_child(feed)
+    for event in history.logs:
+        if event.key not in ["direct","proximity","gun","release","latch","flare","chaff","decoy","arm","radar",
+            "irst","power_loss","motor_loss","inert_contact","break_lock","mount_lost","expired","impact","collision","breakup","fire","eject"]:continue
+        var card:=Control.new()
+        var detail_:=HISTORY.receipt(event,packet)
+        var lines:PackedStringArray=detail_.get("lines",PackedStringArray())
+        card.custom_minimum_size.y=55.+lines.size()*25.
+        feed.add_child(card)
+        var mine:bool=event.actor==packet.slot
+        var note:=HISTORY.describe(event,int(packet.slot))
+        if not event.has("workJ"):note=("本机   " if mine else "来向   ")+note
+        if int(event.weapon)>0:note+="    "+LABELS.store_title(int(event.weapon))
+        C.divider(card,0.,0.,right-12.)
+        C.label(card,HISTORY.event_stamp(event,packet.hz),3.,3.,124.,47.,14,C.PALE,2)
+        C.label(card,note,130.,3.,right-152.,47.,16,C.INK if mine else C.WARN)
+        for k in lines.size():
+            C.label(card,lines[k],12.,45.+25.*k,right-33.,25.,14,C.PALE)
+    if feed.get_child_count()==0:
+        C.divider(battle,x,58.,right)
+        C.label(battle,"本架次尚无交战记录",x+3.,69.,right-8.,41.,16,C.MUTED)
+
+func _external_readings(p:Dictionary,left:float,h:float)->void:
+    var remaining:=float(p.get("externalFuelKg",0.))
+    var capacity:=float(p.get("externalCapacityKg",0.))
+    var rate:=float(p.get("externalFlowKgS",0.))
+    C.label(battle,"在架外油    /    容量",16.,64.,left*.58,30.,15,C.MUTED)
+    C.label(battle,"流入机内",left*.64,64.,left*.32,30.,15,C.MUTED)
+    var amount:=C.label(battle,"%.1f / %.1f kg"%[remaining,capacity],16.,96.,left*.61,38.,20,C.PALE,2)
+    amount.name="ExternalReading"
+    C.label(battle,"%.2f kg/s"%rate,left*.64,96.,left*.34,38.,18,C.INK,2)
+    var width:=left-34.
+    C.divider(battle,16.,142.,width,5.,C.RULE)
+    if capacity>0.:C.divider(battle,16.,142.,width*clampf(remaining/capacity,0.,1.),5.,C.PALE)
+    var yy:=162.
+    var regular:=8 if p.id=="F-15C" else 6
+    for i in p.mounts.size():
+        var a:Array=p.mounts[i]
+        var code:=int(a[0])
+        if code not in LABELS.TANK_TYPES:continue
+        var where_:="挂点 %02d"%(i+1) if i<regular else "机身中线"
+        if regular==8 and i in [8,9]:where_="左翼箱" if i==8 else "右翼箱"
+        var present:bool=int(a[1])<2
+        C.label(battle,where_+"    /    "+LABELS.store_title(code,true),16.,yy,width-96.,31.,16,C.INK,1)
+        var status:=C.label(battle,"在架" if present else "已离架",left-109.,yy,90.,31.,15,C.GOOD if present else C.MUTED)
+        status.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+        var detail_:="—"
+        if present and a.size()>=11:
+            detail_="%.1f / %.1f kg      %.2f kg/s"%[a[8],a[9],a[10]]
+        C.label(battle,detail_,16.,yy+28.,width,31.,15,C.MUTED,2)
+        C.divider(battle,16.,yy+63.,width)
+        yy+=69.
+    if yy==162.:C.label(battle,"当前没有在架副油箱。",16.,yy,width,38.,16,C.MUTED)
+    if h-yy>68.:
+        var note:=C.label(battle,"流量为当前物理步向机内输送的燃油质量。已离架的油箱不再计入在架容量。",16.,h-66.,width,61.,15,C.MUTED)
+        note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+
+func _station_readings(p:Dictionary,s:Dictionary,left:float,h:float)->void:
+    var rack:=int(s.rack)
     var status:=["在架","解锁中","离架","空挂点","损坏"]
     var col:=(left-36.)*.5
-    var pairs:=[0,2,6,4] if p.mounts.size()==8 else [0,2,4] if p.id=="MiG-29A" else [0,4,2]
+    var pairs:=[0,2,6,4] if p.id=="F-15C" and p.mounts.size()>=8 else [0,2,4] if p.id=="MiG-29A" else [0,4,2]
     var rows:=["翼内轨","翼外轨","机身前","机身后"] if pairs.size()==4 else ["内","中","外"]
     var row:=minf(77.,(h-228.)/float(pairs.size()))
     for i in pairs.size():
         for k in 2:
             var slot:int=pairs[i]+k
+            if slot>=p.mounts.size():continue
             var station:Array=p.mounts[slot]
             var state:=int(station[1])
             var loaded:=int(station[0])>0 and state<2
-            var item:=LABELS.store_title(int(station[0])) if loaded else "—"
+            var item:=LABELS.store_title(int(station[0]),true) if loaded else "—"
             var active:=loaded and rack==slot
             var yy:=63.+row*i
             var xx:=14.+(col+8.)*k
@@ -695,34 +779,6 @@ func _combat_readings()->void:
         C.divider(battle,xx,yy,(left-25.)/3.-7.)
         C.label(battle,values[i][0],xx,yy+3.,left*.29,slot_h*.4,15,C.MUTED)
         C.label(battle,values[i][1],xx,yy+slot_h*.393,left*.29,slot_h*.54,19,C.WARN if i==3 and s.armed else C.INK,2)
-    C.label(battle,"交战记录",x+3.,9.,right-110.,40.,22,C.INK,1)
-    C.button(battle,"飞行日志",x+right-111.,9.,110.,38.,_change.bind(4),"ghost","",16)
-    var scroll:=ScrollContainer.new()
-    C.place(battle,scroll,x,58.,right,h-60.)
-    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-    var feed:=VBoxContainer.new()
-    feed.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-    scroll.add_child(feed)
-    for event in history.logs:
-        if event.key not in ["direct","proximity","gun","release","latch","flare","chaff","decoy","arm","radar",
-            "irst","power_loss","motor_loss","inert_contact","break_lock","mount_lost","expired","impact","collision","breakup","fire","eject"]:continue
-        var card:=Control.new()
-        var detail_:=HISTORY.receipt(event,packet)
-        var lines:PackedStringArray=detail_.get("lines",PackedStringArray())
-        card.custom_minimum_size.y=55.+lines.size()*25.
-        feed.add_child(card)
-        var mine:bool=event.actor==packet.slot
-        var note:=HISTORY.describe(event,int(packet.slot))
-        if not event.has("workJ"):note=("本机   " if mine else "来向   ")+note
-        if int(event.weapon)>0:note+="    "+LABELS.store_title(int(event.weapon))
-        C.divider(card,0.,0.,right-12.)
-        C.label(card,HISTORY.event_stamp(event,packet.hz),3.,3.,124.,47.,14,C.PALE,2)
-        C.label(card,note,130.,3.,right-152.,47.,16,C.INK if mine else C.WARN)
-        for k in lines.size():
-            C.label(card,lines[k],12.,45.+25.*k,right-33.,25.,14,C.PALE)
-    if feed.get_child_count()==0:
-        C.divider(battle,x,58.,right)
-        C.label(battle,"本架次尚无交战记录",x+3.,69.,right-8.,41.,16,C.MUTED)
 
 func _simulation(x:float,y:float,w:float,h:float)->void:
     C.field(ui,HISTORY.GROUPS,graph_group,x+w-334.,y-61.,149.,45.,func(i):graph_group=i;build())

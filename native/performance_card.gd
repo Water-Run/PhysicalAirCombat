@@ -14,12 +14,11 @@ var metric_buttons:Array[Button]=[]
 var icons:Dictionary={}
 var heading:Button
 const TITLES:=["升力系数  /  迎角","俯仰力矩系数  /  迎角","阻力系数  /  迎角"]
-func configure(source:Dictionary,kg:float,ratio:float,style:int)->void:
+func configure(source:Dictionary,kg:float,ratio:float,style:int,external_fuel:=0.)->void:
     aircraft=source
-    stores=kg
     estimate.setup(aircraft,kg)
     detail=style
-    update_mass(ratio)
+    update_external(kg,external_fuel,ratio)
     mouse_filter=MOUSE_FILTER_STOP
     heading=C.button(self,["机体参数","机体参数 · 简洁","机体参数 · 详细"][detail],
         0.,0.,size.x-48.,41.,func():changed.emit((detail+1)%3),"dark","analytics",16)
@@ -45,6 +44,12 @@ func configure(source:Dictionary,kg:float,ratio:float,style:int)->void:
         C.field(self,["100 m/s","150 m/s","200 m/s","250 m/s","300 m/s","350 m/s"],2,16.+half,size.y-196.,half,34.,
             func(i):sample_speed=100.+50.*i;queue_redraw())
     tooltip_text="标准大气、最大可用推力、平飞等效阻力估算。计入当前内油和外挂。未计爬升角配平、风、推力过渡和机体损伤。"
+
+func update_external(kg:float,external_fuel:float,ratio:float)->void:
+    stores=kg
+    estimate.external=kg
+    estimate.external_fuel=external_fuel
+    update_mass(ratio)
 
 func update_mass(ratio:float)->void:
     fuel=float(aircraft.get("fuel_capacity_kg",0.))*ratio
@@ -97,7 +102,7 @@ func _draw()->void:
         if plot!=3 and (a< -20. or a>45.):continue
         var v:=float(sample[1])
         if plot==0 or plot==2:v*=preload("res://performance.gd").curve(preload("res://performance.gd").COMPRESS,sample_speed/estimate.sound)
-        if plot==2:v=aircraft.parasite_cd+aircraft.induced_factor*v*v+preload("res://performance.gd").curve(preload("res://performance.gd").WAVE,sample_speed/estimate.sound)+stores*.000009
+        if plot==2:v=aircraft.parasite_cd+aircraft.induced_factor*v*v+preload("res://performance.gd").curve(preload("res://performance.gd").WAVE,sample_speed/estimate.sound)+maxf(0.,stores-estimate.external_fuel)*.000009
         path.append(Vector2(a,v))
         low=minf(low,v)
         high=maxf(high,v)

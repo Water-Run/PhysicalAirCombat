@@ -4,7 +4,7 @@ const C=preload("res://carbon.gd")
 const VIEW=preload("res://inspection.gd")
 const GROUPS:=["运动","操纵","系统"]
 const KEYS:=[["tas","altitude","nz"],["roll","pitch","alpha"],["fuel","volts","qbar"]]
-const LABELS:=[["真空速","气压高度","法向过载"],["滚转角","俯仰角","迎角"],["剩余燃油","母线电压","动压"]]
+const LABELS:=[["真空速","气压高度","法向过载"],["滚转角","俯仰角","迎角"],["机内燃油","母线电压","动压"]]
 const UNITS:=[["km/h","m","g"],["°","°","°"],["kg","V","kPa"]]
 
 const EVENTS:={"lightning":"雷电放电","lightning_contact":"雷击接触","spawn":"任务开始","start":"启动","power":"供电","gear":"起落架","flaps":"襟翼","arm":"总控",

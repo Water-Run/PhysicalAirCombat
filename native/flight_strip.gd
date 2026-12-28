@@ -49,6 +49,8 @@ func _draw()->void:
     _ink(CAM.NAMES[cam],24.,55.,14,accent,0)
     var n2:=str(roundi(s.engines[0].n2))
     if s.engines.size()==2:n2+="/"+str(roundi(s.engines[1].n2))
+    var has_external:bool=pose.get("externalCapacityKg",0.)>0.
+    var remaining:=float(s.fuel)+float(pose.get("externalFuelKg",0.))
     var fields:=[
         ["IAS   "+speed_unit,str(roundi(s.cas*speed))],
         ["TAS   "+speed_unit,str(roundi(s.tas*speed))],
@@ -56,7 +58,7 @@ func _draw()->void:
         ["AGL   "+high_unit,str(roundi(s.agl*height))],
         ["VSI   "+("m/s" if metric else "ft/min"),climb],["HDG","%03d°"%heading],
         ["AoA","%.1f°"%s.alpha],["G","%+.2f"%s.nz],["N2   %",n2],
-        ["FUEL   "+("kg" if metric else "lb"),str(roundi(s.fuel*(1. if metric else 2.20462)))]]
+        [("总油  " if has_external else "内油  ")+("kg" if metric else "lb"),str(roundi(remaining*(1. if metric else 2.20462)))]]
     var left:=164.
     var right:=248. if fine else 138.
     var shown:=0

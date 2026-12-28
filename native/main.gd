@@ -585,7 +585,7 @@ func _preview(model:String,view:int,prepared:=false) -> void:
     preview_model=""
     if home.section not in [0,2,6,7]:return
     run_config=_normalize(selection)
-    if model!=selection.aircraft:run_config.erase("stations")
+    if model!=selection.aircraft:HOME.FIT.clear(run_config)
     run_config.aircraft=model
     if int(run_config.scenario)==6 and run_config.loadout==0:run_config.loadout=2
     run_config.scenario=0
@@ -696,12 +696,12 @@ func _menu_frame(delta:float)->void:
 
 func _normalize(config:Dictionary)->Dictionary:
     var result:=selection.duplicate(true)
-    if not config.has("stations"):result.erase("stations")
+    HOME.FIT.clear(result)
     result.merge(config,true)
     result.physicsHz=480
-    if result.has("stations"):
-        result.stations=result.stations.map(func(value):return int(value))
-    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","sandbox","testWeapon","testDirection","physicsHz"]:
+    for key in ["stations","wingTanks"]:
+        if result.has(key):result[key]=HOME.FIT.integers(result[key])
+    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","centerTank","sandbox","testWeapon","testDirection","physicsHz"]:
         if result.has(key):result[key]=int(result[key])
     return result
 

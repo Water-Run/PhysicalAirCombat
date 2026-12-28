@@ -3,8 +3,17 @@ extends "res://wiki_model.gd"
 ## Interactive museum display. Photometry and wheel motion are illustrative,
 ## with no real guidance constants, control output or engineering drawings.
 const NAMES=preload("res://designations.gd")
-const TYPES:=[10,11,12,13,14,2,3,4,5,6,7,15,8,9]
+const CANDIDATES:=[10,11,12,13,14,2,3,4,5,6,7,15,16,8,9,17,18,19,20,21,22,23]
+static var TYPES:Array=CANDIDATES.filter(func(code):return ResourceLoader.exists("res://generated/store-%d.scn"%code))
 const NOTES:={
+    16:["美国","雷达训练挂载","本展品用于 F-15C 的模拟雷达训练。外形和内部功能区域是游戏近似，未复现实物制导算法或真实工作参数。","项目模拟训练挂载与配置表"],
+    17:["F-15C","副油箱","610 美制加仑级副油箱。在中线和左右翼下可用的位置分别选择，观察重量和左右分配。","项目机队挂点与外置燃油表"],
+    18:["MiG-29A","副油箱","1500 L 机身中线油箱，安装位置在两台发动机舱之间，翼下导轨保持独立。","项目机队挂点与外置燃油表"],
+    19:["F-20","副油箱","275 美制加仑级副油箱。可在中心线或翼下兼容站位试装，外油滑块同时调整已装油箱的初始充填比例。","项目机队挂点与外置燃油表"],
+    20:["F-5A","副油箱","150 美制加仑级副油箱。中线和翼下各有相应的连接位置。选择机型可查看本项目的装配表。","项目机队挂点与外置燃油表"],
+    21:["J-7G","副油箱","720 L 中线油箱。它位于机腹，和机翼下的 480 L 油箱分开登记。","项目机队挂点与外置燃油表"],
+    22:["J-7G","副油箱","480 L 翼下油箱。左右可用位置与其他外挂共用挂点，可对照两侧加挂后的质量分布。","项目机队挂点与外置燃油表"],
+    23:["J-12","副油箱","400 L 翼下油箱。手册标明游戏采用的容量和安装位置，原型机批次与服役构型须分开理解。","项目机队挂点与外置燃油表"],
     15:["苏联","红外","R-27 系列的红外型。对照 R-27R，头部改为光学窗口。模拟器中可在米格的内侧挂点选用，质量及热响应采用拟合值。","DCS MiG-29 系列公开介绍，批次适配待核"],
     10:["美国","早期红外","F-5A 的翼尖挂载。早期响尾蛇使用非制冷硫化铅探测器与旋转调制盘。","NASA 试验机三视图   /   NTRS 19750004862"],
     11:["苏联","早期红外","K-13 系列的红外型。博物馆记录将该系列的起源与 1958 年台海一次未爆事件联系起来。","Smithsonian   /   NASM A19930363000"],
@@ -20,6 +29,7 @@ const NOTES:={
     9:["训练器材","练习弹","无动力训练模型。离架后保留原有速度，继续受重力作用。","项目机队资料   /   练习弹"],
     7:["苏联","半主动雷达","展品展示雷达整流罩和特征明显的中央翼面。","项目机队资料   /   R-27R"]}
 const ORIGINS:={
+    16:"模拟采用统一的雷达训练类别。这里的外形和能量演示仅用于展台观察，不对现实装备的探测距离或飞行包线作判断。",
     10:"响尾蛇系列的早期量产型之一。后续改型逐步采用不同的探测和冷却方式。",
     11:"R-3S 属于 K-13 家族。保留下来的展品可以用来比较早期几种小型红外挂载的外形。",
     12:"早期霹雳系列的一支。与 R-3S 对照，可以看到相近的总体布局。",
@@ -48,27 +58,34 @@ var refrigeration:Button
 var pause:Button
 var intensity:HSlider
 
-func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={})->void:
+func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[],capacity:Array=[])->void:
     name="StoreManual"
     choice=index
     var code:int=TYPES[choice]
     var note:Array=NOTES[code]
     lab=LAB.new(code)
-    open_view(NAMES.store_title(code),"挂载图鉴    /    %02d"%(choice+1),note[0]+"    ·    "+note[1],back,303. if lab.enabled else 218.)
+    var tank:=code in NAMES.TANK_TYPES
+    var source:String=NAMES.title(note[0]) if tank else note[0]
+    open_view(NAMES.store_title(code),"挂载图鉴    /    "+note[1],source+"    ·    "+note[1],back,303. if lab.enabled else 218.)
     bind_model(RIG.component(code),[["外观","color-palette"],["内构","layers"]],Vector2(-1.285,.133))
     var values:=[["cube","类别",note[1]],["activity","模拟质量","%.1f kg"%weights[code] if code<weights.size() else "—"],
         ["expand-all","模型全长","%.2f m"%(frame_half.z*2.)]]
-    if lab.enabled:
+    if tank:
+        values[1][1]="满油质量"
+        values.append_array([["layers","空箱质量","%.1f kg"%dry[code] if code<dry.size() else "暂无数据"],
+            ["opacity","可用外油","%.1f kg"%capacity[code] if code<capacity.size() else "暂无数据"],
+            ["link","供油原理","燃油、油箱与供油","wiki/fuel"]])
+    elif lab.enabled:
         values.append_array([["connection-signal","探测演示",LAB.MODELS[code][0]],["settings--adjust","信号示意",LAB.PATTERNS[lab.pattern]],
             ["windy","散热演示",LAB.COOLING[lab.cooling]]])
     else:
         values.append_array([["layers","安装","挂点连接" if code==8 else "无动力"],["connection-signal","探测器","无"],["power","冷却","不适用"]])
-    add_tab("参数","analytics",note[2],values,"质量来自挂载配置，全长取自展品模型。内部功能分区和信号响应仅用于讲解。")
+    add_tab("参数","analytics",note[2],values,"标称容积与模拟燃油质量的单位不同。空箱质量只含副油箱结构，满油质量还包含外油。" if tank else "质量来自挂载配置，全长取自展品模型。内部功能分区和信号响应仅用于讲解。")
     if lab.enabled:custom[add_tab("演示","activity","")]=_bench
     var fits:=[]
     for id in aircraft:
         var stations:PackedStringArray=[]
-        for slot in aircraft[id]:stations.append("%02d"%slot)
+        for slot in aircraft[id]:stations.append(NAMES.station_label(slot))
         fits.append(["plane","挂点    "+" / ".join(stations),NAMES.title(id),"air/"+id])
     add_tab("适用机型","plane","本机队暂未登记该型号的可用挂点。" if fits.is_empty() else "可选挂点来自模拟器的装配表。点选机型可检查它的其他挂载。",fits,
         "编号与配置页一致。对称约束和预设组合以该机型的配置页为准。")
@@ -76,12 +93,16 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={})->void:
     for k in TYPES:
         if k!=code:switcher.append(["cube",NOTES[k][1],NAMES.store_title(k),"load/"+str(k)])
     add_tab("其他挂载","grid","选择另一件展品，对照外形、质量和内部功能分区。",switcher)
-    finish([["沿革" if lab.enabled else "用途",ORIGINS[code]],["资料",note[3]]])
+    if tank:
+        finish([["用途","机内油箱容量有限时，外挂油箱可以增加燃油储量。满油、空箱和离架后的重量及阻力条件不同。"],
+            ["模拟范围","手册说明采用游戏配置。装机时外油按实际剩余量参与总重，抛掉油箱也会带走箱体及剩余燃油。"],["资料",note[3]]])
+    else:finish([["沿革" if lab.enabled else "用途",ORIGINS[code]],["资料",note[3]]])
 
 func _set_view(which:int)->void:
     super._set_view(which)
     hint.text="前端为探测区，紫色为控制，黄色为储能，灰色为动力" if which==1 and lab.enabled else (
         "训练载荷    /    支撑结构" if which==1 else "拖动旋转    滚轮缩放    双击复位")
+    if which==1 and TYPES[choice] in NAMES.TANK_TYPES:hint.text="湿舱    /    挡板    /    连接与输油部件"
     if lab.enabled and which==1:
         var core:=specimen.get_node_or_null("FunctionalGroups")
         if core!=null:core.display(lab)

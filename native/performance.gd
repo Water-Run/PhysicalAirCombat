@@ -8,6 +8,7 @@ const COMPRESS:=[[0.,1.],[.52,1.01],[.9,1.085],[1.06,1.055],[1.25,.93],[1.8,.77]
 var a:Dictionary
 var mass:=0.
 var external:=0.
+var external_fuel:=0.
 var fuel:=0.
 var altitude:=0.
 var temperature:=288.15
@@ -27,6 +28,7 @@ static func install(data_root:String)->void:
 func setup(profile:Dictionary,kg:float)->void:
     a=profile
     external=kg
+    external_fuel=0.
     engines.clear()
     for engine in a.engines:
         if maps.has(engine.id):engines.append(maps[engine.id])
@@ -71,7 +73,7 @@ func point(speed:float)->Vector3:
     var q:=.5*density*speed*speed
     var mach:=speed/sound
     var cl:=weight/maxf(1.,q*a.area_m2)
-    var cd:=float(a.parasite_cd)+.000009*external+curve(WAVE,mach)+float(a.induced_factor)*cl*cl
+    var cd:=float(a.parasite_cd)+.000009*maxf(0.,external-external_fuel)+curve(WAVE,mach)+float(a.induced_factor)*cl*cl
     var drag:=q*float(a.area_m2)*cd
     var available:=thrust(speed)
     var rate:=clampf((available-drag)/maxf(weight,1.),-1.,1.)*speed

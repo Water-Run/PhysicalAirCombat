@@ -42,7 +42,8 @@ func read(hud:Control)->void:
             rows=[["动压","%.2f kPa"%(s.qbar*.001)],["迎角","%+.2f°"%s.alpha],
                 ["过载","%+.2f g"%s.nz],["滚转角速度","%+.1f °/s"%s.get("pDegS",0.)]]
         "supply":
-            rows=[["剩余燃油","%.0f kg"%s.fuel],["母线电压","%.1f V"%s.volts],
+            var fuel:=["内油 / 外油","%.0f / %.0f kg"%[s.fuel,p.externalFuelKg]] if p.get("externalCapacityKg",0.)>0. else ["机内燃油","%.0f kg"%s.fuel]
+            rows=[fuel,["母线电压","%.1f V"%s.volts],
                 ["液压 1","%.0f %%"%(s.pressure[0]*100.)],["液压 2","%.0f %%"%(s.pressure[1]*100.)]]
         "avionics":
             var list:=preload("res://designations.gd").STORES

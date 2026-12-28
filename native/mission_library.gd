@@ -262,7 +262,7 @@ func _list(width:float)->void:
 func draft()->Dictionary:
     if selected.is_empty():return {}
     var plan:=source.duplicate(true)
-    if selected.aircraft!=plan.aircraft:plan.erase("stations")
+    if selected.aircraft!=plan.aircraft:preload("res://loadout.gd").clear(plan)
     plan.erase("opposingWingman")
     plan.merge(selected,true)
     return plan

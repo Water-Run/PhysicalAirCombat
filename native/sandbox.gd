@@ -154,6 +154,9 @@ func _apply(i:int)->void:
     _build()
 
 func _value(key:String,v:Variant)->void:
+    if key=="aircraft" and draft.aircraft!=v:
+        preload("res://loadout.gd").clear(draft)
+        draft.loadout=3
     draft[key]=v
     _refresh()
 
@@ -250,8 +253,6 @@ func _build()->void:
     C.label(settings,"初始位置",right,0.,half,22.,15,C.MUTED)
     var choices:=aircraft.map(func(id):return DESIGN.title(id) if ResourceLoader.exists("res://generated/"+id+".pit.scn") else DESIGN.short_name(id)+"  ·  AI")
     var model_choice:=C.field(settings,choices,aircraft.find(draft.aircraft),0.,23.,half,38.,func(i):
-        draft.erase("stations")
-        draft.loadout=3
         _value("aircraft",aircraft[i]))
     model_choice.add_theme_font_size_override("font_size",16)
     if draft.testSea:

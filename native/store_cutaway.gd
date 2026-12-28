@@ -54,6 +54,9 @@ func build(id:int,extent:Array)->void:
     start=extent[0][2]
     var rim:=_finish("a6b8c9")
     var case_:=_finish("41566b")
+    if id in preload("res://designations.gd").TANK_TYPES:
+        _tank(extent,case_,rim)
+        return
     # Suppress all detector parts in the two inert exhibits.
     if not LAB.MODELS.has(id):
         _barrel(.5,.795,.011,case_)
@@ -64,13 +67,13 @@ func build(id:int,extent:Array)->void:
     optics=_finish(LAB.MODELS[id][1])
     cell=_finish("f4bb55")
     var board:=_finish("b39afb")
-    var radius:=.017 if id in [6,7,15] else .014
+    var radius:=.017 if id in [6,7,15,16] else .014
     # Outer attachment bands, a lens or receiver exhibit and a rotating
     # indicator in the aperture colour used by the instrument graph.
     _barrel(.188,.112,radius*.91,case_)
     _barrel(.114,.042,radius*.84,optics,.57)
     for z in [.14,.187,.219,.251]:_barrel(z,.007,radius,rim)
-    if id not in [6,7]:
+    if id not in [6,7,16]:
         dial=Node3D.new()
         add_child(dial)
         for i in 4:_board(dial,.164,TAU*i/4.,radius*.94,.023,.009,optics)
@@ -89,6 +92,26 @@ func build(id:int,extent:Array)->void:
     for i in 4:_board(self,.709,i*PI*.5,radius*.93,.274,.006,case_)
     _barrel(.898,.078,radius*1.09,case_,.7)
     _barrel(.934,.008,radius*1.14,rim)
+
+func _tank(extent:Array,shell:StandardMaterial3D,metal:StandardMaterial3D)->void:
+    var radius:=clampf(.32*(extent[1][0]-extent[0][0])/length_m,.033,.066)
+    var fill:=_finish("286a83")
+    var pipe:=_finish("c69e62")
+    _barrel(.5,.56,radius,fill)
+    _barrel(.164,.112,radius*.4,shell,2.5)
+    _barrel(.836,.112,radius,shell,.4)
+    for i in 5:_barrel(.225+.137*i,.009,radius*1.035,metal)
+    _board(self,.49,PI*.5,radius*1.055,.61,.011,pipe)
+    for u in [.37,.62]:
+        var lug:=BoxMesh.new()
+        lug.size=Vector3(.025,.034,.044)*length_m
+        var hook:=_shape(self,lug,metal,u)
+        hook.position.y=radius*length_m
+    var drain:=CylinderMesh.new()
+    drain.top_radius=.009*length_m
+    drain.bottom_radius=drain.top_radius
+    drain.height=.017*length_m
+    _shape(self,drain,metal,.53).position.y=-radius*length_m
 
 func display(lab:LAB)->void:
     if optics==null or not visible:return
