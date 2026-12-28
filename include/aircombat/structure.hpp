@@ -292,6 +292,7 @@ public:
     BurstWork rod_slice(Vec origin,Vec axis,double radius,double energy_j,int skip_part=-1);
     BurstWork burst(Vec origin,Vec axis,double radius,double energy_j,double ring_fraction,Vec nearest={});
     void breach_fuel(int part,Vec point,double mist,double heat,bool keep_site=false);
+    void spill_external(int index,Vec point,double opening,double mass,double mist);
     int leak_carrier(int tank,Vec exit_point) const;
     FuelSpray release_spray(int id){return parts_.at(id).take(1.);}
     int closest(Vec point) const;
@@ -411,7 +412,7 @@ private:
     void module(int id,int parent,Vec center,Vec half);
     void join(int a,int b,int part,bool joint);
     void remass(int part,double mass);
-    void solve(double elapsed);
+    void solve(double elapsed,bool free_body,const FlightState&);
     void fracture(Link&);
     void connectivity();
     void detach(int part);

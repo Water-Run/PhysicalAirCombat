@@ -29,10 +29,15 @@ static func present(file:FileAccess,frame:Dictionary,packet:String,events:Array)
 
 func record(runtime:RefCounted,model:String)->bool:
     var contact:=model=="B737-800"
+    var drop:=model=="F-15C"
+    var wet_impact:=false
     var config:={"aircraft":model,"runway":0,"scenario":0,"weather":0 if contact else 3,
         "assist":false,"assistLevel":0,"physicsHz":RATE,"loadout":3,"fuel":.75,"hour":11.,
         "sandbox":1,"testHeight":26. if contact else 1700.,"testSpeed":142. if contact else 119.,
         "testSink":23. if contact else 0.,"testBank":46. if contact else 0.,"testPitch":-13. if contact else 2.}
+    if drop:
+        config.merge({"centerTank":17,"externalFuel":.5,"weather":0,
+            "testHeight":12.,"testSpeed":126.,"testPitch":4.},true)
     var raw:String=runtime.exchange(JSON.stringify({"op":"start","config":config,"archive":true}))
     var data:Dictionary=JSON.parse_string(raw)
     if not data.get("ok",false):return false
@@ -45,7 +50,9 @@ func record(runtime:RefCounted,model:String)->bool:
     var events:=[]
     for tick in range(1,FRAMES*STEP+1):
         var req:={"op":"frame","steps":1,"archive":true,"packedDebris":true}
-        if not contact:
+        if drop:
+            if tick==32:req["buttons"]=[["jettison_tanks",1]]
+        elif not contact:
             if tick==32:req["buttons"]=[["gear",1],["flaps",.5]]
             if tick==128:req["axes"]={"roll":.4,"throttle":.68}
             if tick==432:req["axes"]={"roll":-.34,"throttle":.34}
@@ -56,6 +63,10 @@ func record(runtime:RefCounted,model:String)->bool:
             tape.finish()
             return false
         if data.has("siteCount"):data["burnSites"]=runtime.burn_sites()
+        if drop:
+            for e in data.events:
+                if e.key=="part_impact" and e.weapon==17 and e.get("resonator",{}).get("liquidKg",0.)>0.:
+                    wet_impact=true
         tape.capture(data,raw,runtime,req)
         events.append_array(data.events)
         if tick%STEP==0:
@@ -63,7 +74,7 @@ func record(runtime:RefCounted,model:String)->bool:
             events.clear()
     tape.finish()
     live.close()
-    if not tape.error.is_empty():return false
+    if not tape.error.is_empty() or (drop and not wet_impact):return false
     # Use a fresh reader. No in-memory event index from the writer survives.
     var playback:=TAPE.new()
     if not playback.load_index(tape.template+".acr") or playback.ticks.size()!=FRAMES*STEP+1:return false

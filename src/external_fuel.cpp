@@ -45,21 +45,86 @@ double Station::drag_area(const Airframe& a) const {
 
 void Station::dent(Vec local,double joules){
     const auto* fit=external_tank(store);
-    if(!fit || !attached() || joules<=0.)return;
-    const auto p=local-location;
-    if(std::abs(p.z)>.51*fit->length || std::abs(p.x)>1.1*fit->radius ||
-       std::abs(p.y)>1.1*fit->radius)return;
+    if(fit && attached())wall.dent(*fit,local-location,joules);
+}
+
+void TankWall::settle(Vec local){
+    apparent+=(local-apparent)*(-std::expm1(-3.8*fixed_dt));
+}
+
+void TankWall::dent(const ExternalTank& fit,Vec p,double joules){
+    if(joules<=0. || std::abs(p.z)>.51*fit.length || std::abs(p.x)>1.1*fit.radius ||
+       std::abs(p.y)>1.1*fit.radius)return;
     // The fraction crushing the wetted shell comes from the existing
     // contact budget. No part of this work is booked as chemical energy.
-    const double area=2.*std::numbers::pi*fit->radius*fit->length;
-    const double gauge=.63*fit->dry_kg/(2700.*area);
-    const double fracture_per_area=.5*265.e6*.12*gauge;
-    const double patch=std::numbers::pi*fit->radius*fit->radius;
-    wall_work_j+=.17*joules;
-    const double open=std::clamp(wall_work_j/fracture_per_area-.035*patch,0.,.067*patch);
-    if(open<=aperture_m2)return;
-    aperture+=(p-aperture)*((open-aperture_m2)/open);
-    aperture_m2=open;
+    const double area=2.*std::numbers::pi*fit.radius*fit.length;
+    const double gauge=fit.shell_mass()/(fit.skin.density*area);
+    const double fracture_per_area=.5*fit.skin.yield*fit.skin.ductility*gauge;
+    const double patch=std::numbers::pi*fit.radius*fit.radius;
+    work_j+=.17*joules;
+    const double open=remaining*std::clamp(work_j/fracture_per_area-.035*patch,0.,.067*patch);
+    if(open<=area_m2)return;
+    aperture+=(p-aperture)*((open-area_m2)/open);
+    area_m2=open;
+}
+
+TankWall::Spill TankWall::discharge(const ExternalTank& fit,double kg,double qbar)const{
+    if(area_m2<=0. || kg<=0. || remaining<=0.)return {};
+    const double g=apparent.length();
+    if(g<=1.e-5)return {};
+    const auto down=apparent/g;
+    const Vec half{fit.radius,fit.radius,.5*fit.length};
+    const double level=surface_coordinate(down,half,saturate(kg/(remaining*fit.capacity())));
+    const double head=down.dot(aperture)-level;
+    if(head<=0.)return {};
+    const double jet=std::sqrt(2.*gravity*g*head);
+    const double lost=std::min(kg,.54*fit.density*area_m2*jet*fixed_dt);
+    // Only the dispersed fraction is immediately available for combustion.
+    const double dispersed=-std::expm1(-(.042+.014*jet+.000038*std::max(0.,qbar)));
+    return {lost,lost*dispersed};
+}
+
+void Structure::spill_external(int index,Vec point,double opening,double mass,double mist){
+    auto& p=parts_.at(Pylon0+index);
+    if(!p.active || p.detached || mass<=0.)return;
+    p.vented_kg+=mass-mist;
+    p.vent_area=std::max(p.vent_area,opening);
+    breach_fuel(Pylon0+index,point,mist,p.heat);
+}
+
+void Debris::inherit_store(const Station& m,int index,Vec center){
+    store=m.store;station=index;
+    const auto* fit=external_tank(store);
+    if(!fit)return;
+    // A retained rack is steel. Its liquid payload does not strengthen the
+    // aluminium skin or provide an additional crushing-work reservoir.
+    const double steel=std::max(0.,mass-m.weight_kg);
+    const double bracket=work_capacity*steel/std::max(.001,mass);
+    work_capacity=bracket+std::max(.001,fit->skin.specific_work()*fit->shell_mass()-m.wall.work_j);
+    fuel=m.fuel_kg;
+    wall=m.wall;tank_center=center;
+    leak_point=tank_center+wall.aperture;
+    spray.vent_area=wall.area_m2;
+}
+
+void Debris::strike_tank(Vec point,double joules){
+    const auto* fit=external_tank(store);
+    if(!fit)return;
+    wall.dent(*fit,point+removed_center-tank_center,joules);
+    leak_point=tank_center+wall.aperture;
+    spray.vent_area=wall.area_m2;
+}
+
+void Debris::settle_tank(const Motion& body){
+    if(fuel<=0. || !external_tank(store))return;
+    const auto dv=stopped?Vec{}:(body.velocity-vel)/fixed_dt;
+    const auto angular=stopped?Vec{}:(body.omega-spin)/fixed_dt;
+    const auto arm=tank_center-removed_center;
+    // No permanent 1 g head in free fall. Rolling and a ground reaction
+    // can re-wet a previously dry opening without another contact.
+    const auto local=body.basis.body(Vec{0.,-gravity,0.}-dv)-angular.cross(arm)-
+                     body.omega.cross(body.omega.cross(arm));
+    wall.settle(local/gravity);
 }
 
 double Avionics::drag(const Airframe& a) const {
@@ -98,21 +163,19 @@ void AircraftSlot::external_fuel(const DamageEffects& damage){
         if(!m.attached() || support.detached || m.fuel_kg<=0.)continue;
         const auto offset=m.location-f.mass_center;
         const Vec local=-(load+f.angular_accel.cross(offset)+omega.cross(omega.cross(offset)))/gravity;
-        m.apparent+=(local-m.apparent)*(-std::expm1(-3.8*fixed_dt));
-        const double g=m.apparent.length();
+        m.wall.settle(local);
+        const double g=m.wall.apparent.length();
         const auto* fit=external_tank(m.store);
         const Vec envelope=Avionics::envelope(m.store);
         const double fill=saturate(m.fuel_kg/m.capacity_kg);
-        if(m.aperture_m2>0. && g>1.e-5){
-            const Vec down=m.apparent/g;
-            const double head=std::max(0.,down.dot(m.aperture)-surface_coordinate(down,envelope,fill));
-            const double leaked=std::min(m.fuel_kg,.54*790.*m.aperture_m2*std::sqrt(2.*gravity*g*head)*fixed_dt);
+        if(m.wall.area_m2>0.){
+            const auto [leaked,mist]=m.wall.discharge(*fit,m.fuel_kg,f.qbar_pa);
             if(leaked>0.){
                 m.fuel_kg-=leaked;
                 m.leak_kg_s=leaked/fixed_dt;
                 m.weight_kg=fit->dry_kg+m.fuel_kg;
                 fuel_released_kg+=leaked;
-                if(!water_contact)structure.breach_fuel(Pylon0+i,m.location+m.aperture,leaked,support.heat);
+                if(!water_contact)structure.spill_external(i,m.location+m.wall.aperture,m.wall.area_m2,leaked,mist);
                 if(!alive()){
                     auto motion=Motion::flight(f);
                     motion.remove_mass(leaked,m.location,{});
@@ -126,10 +189,10 @@ void AircraftSlot::external_fuel(const DamageEffects& damage){
         // The internal and external pickups share a free-surface integral.
         // A short baffled bay around the drain limits fore/aft runout.
         const Vec bay{envelope.x,envelope.y,.29*envelope.z};
-        const double threshold=tank_level_at(m.apparent,bay,{0.,-.992*bay.y,0.});
+        const double threshold=tank_level_at(m.wall.apparent,bay,{0.,-.992*bay.y,0.});
         const double wet=saturate(g*3.)*saturate((fill-threshold)/.025);
         const double port=.0048*fit->radius*fit->radius;
-        const double flow=.66*port*std::sqrt(2.*790.*pressure)*wet*support.integrity();
+        const double flow=.66*port*std::sqrt(2.*fit->density*pressure)*wet*support.integrity();
         request[i]=std::min(m.fuel_kg,flow*fixed_dt);
         total+=request[i];
     }

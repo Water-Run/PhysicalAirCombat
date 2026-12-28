@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/motion.hpp>
+#include <aircombat/bearing.hpp>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -34,6 +35,79 @@ void free_rotation(){
         a.integrate(.2);
         check(std::abs(a.attitude().z-.2*spin)<1.e-6,"uncommanded rotation");
     }
+    for(int hz:{120,480,720})for(double spin:{-18.,18.}){
+        a.basis=Frame(0.,0.,0.);
+        a.omega={0.,-spin,0.};
+        a.mass_center={.415,-.27,1.733};
+        const auto cg=a.basis.world(a.mass_center).added_to(a.pos);
+        const auto start=momentum(a);
+        for(int k=0;k<hz/2;++k)a.integrate(1./hz);
+        const Frame expected(.5*spin/radians,0.,0.);
+        check((a.basis.right-expected.right).length()<1.e-10 &&
+              (momentum(a)-start).length()<1.e-6,"yaw spin changed across clocks");
+        check(Vec::between(cg,a.basis.world(a.mass_center).added_to(a.pos)).length()<1.e-4,
+              "off-axis spin displaced stationary mass centre");
+    }
+}
+
+void bearing_balance(){
+    const Vec torque{117.,-283.,149.};
+    const std::array<Vec,5> seat{{{.2,-.3,.17},{.26,.4,-.13},{-.27,.4,-.16},
+                                 {-.2,-.3,.17},{.2,-.3,.17}}};
+    for(auto shift:{Vec{},Vec{16.8,-32.5,7.82}})for(int n:{3,4,5}){
+        BearingCouple joint;
+        for(int i=0;i<n;++i)joint.anchor(seat[i]+shift);
+        joint.resolve(torque);
+        Vec force{},moment{};
+        for(int i=0;i<n;++i){
+            const auto point=seat[i]+shift;
+            const auto f=joint.reaction(point);
+            force+=f;moment+=point.cross(f);
+        }
+        check(force.length()<1.e-9 && (moment-torque).length()<1.e-8,
+              "bearing redistribution changed force or lost a moment");
+    }
+    BearingCouple hinge;
+    hinge.anchor({0.,0.,1.});
+    hinge.anchor({0.,0.,-1.});
+    hinge.resolve({0.,0.,95.});
+    check(hinge.reaction({0.,0.,1.}).squared()<1.e-10,"a pin line resisted free twist");
+    hinge.resolve({0.,80.,0.});
+    check(std::abs(hinge.reaction({0.,0.,1.}).x-40.)<1.e-9,"a pin line lost bending");
+}
+
+void split_interval(){
+    Motion probe{{25.,119.,100.},Frame(0,0,0),{0.,8.,0.},{},{2.,2.,2.},7.};
+    Motion target{{25.,119.,102.},Frame(0,0,0),{},{},{3.,3.,3.},12.};
+    const auto slab=[](double lower,double upper,int id){
+        SkinCell cell;
+        const Shape shape{{0.,.5*(lower+upper),0.},{.15,.5*(upper-lower),.15},id};
+        for(int i=0;i<8;++i)cell.point[i]=shape.corner(i);
+        cell.fit(id);
+        return cell;
+    };
+    const std::vector<SkinCell> actor{slab(-.1,.1,Nose)};
+    for(double shift:{0.,.03125,.0925}){
+        auto moving=probe;
+        moving.pos.alt+=8.*shift;
+        for(int pieces:{1,2,4,8}){
+            std::vector<SkinCell> panels;
+            for(int i=0;i<pieces;++i)panels.push_back(slab(-.1+.2*i/pieces,-.1+.2*(i+1)/pieces,Tail));
+            auto hits=manifold(moving,actor,target,panels,.33);
+            check(hits.size()==1,"subdivision duplicated a material contact");
+            check(std::abs(hits.front().fraction*.33+shift-.225)<1.e-8,"sweep start drifted");
+            check(std::abs(hits.front().duration_s-.05)<1.e-8,"seam changed pressure duration");
+        }
+    }
+    const std::vector<SkinCell> separated{slab(-.3,-.2,Tail),slab(.2,.3,Tail)};
+    const auto split=manifold(probe,actor,target,separated,.4);
+    check(!split.empty() && std::abs(split.front().duration_s-.0375)<1.e-8,"interval bridged a material gap");
+    auto adjacent=slab(-.05,.1,Tail);
+    for(auto& p:adjacent.point)p.x+=.06;
+    adjacent.fit(Tail);
+    const auto paths=manifold(probe,actor,target,{slab(-.1,-.05,Tail),adjacent},.33);
+    check(!paths.empty() && std::abs(paths.front().duration_s-.03125)<1.e-8,
+          "nearby parallel paths were mistaken for a subdivision seam");
 }
 
 void swept(){
@@ -105,6 +179,6 @@ void slide(){
 }
 }
 int main(){
-    try{free_rotation();swept();slide();}
+    try{free_rotation();bearing_balance();swept();split_interval();slide();}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

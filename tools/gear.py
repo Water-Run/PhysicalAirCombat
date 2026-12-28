@@ -15,6 +15,8 @@ mass centre) with angles in degrees:
   pivot    trunnion position
   axle     centre of the first axle at full extension; y must equal
            -contact_m[0] + radius from data/fleet.json
+  bogie    optional longitudinal carrier. journal_height_m is above
+           the middle axle; pitch_deg is relative to the folding leg.
   retract  pitch_deg > 0 swings the hanging wheel forward (about +X),
            roll_deg > 0 toward +x (about +Z), roll_sine_deg adds
            sin(pi * folded), swivel_deg turns a main wheel about the
@@ -85,7 +87,7 @@ def radians(degrees):
 
 
 def leg(source, name, data, height):
-    fields(source, data, name, ("wheel", "pivot", "axle", "retract", "door", "leaves", "upright_link"))
+    fields(source, data, name, ("wheel", "pivot", "axle", "retract", "door", "leaves", "upright_link", "bogie"))
     w = data.get("wheel")
     fields(source, w, f"{name}.wheel",
            ("radius", "width", "count", "spacing", "centre_spacing", "axles", "axle_spacing"))
@@ -116,6 +118,20 @@ def leg(source, name, data, height):
     extension = pivot[1] - axle[1] + link[1]
     if extension <= 0:
         fail(source, f"{name}.axle must sit below the pivot")
+    carrier=None
+    if "bogie" in data:
+        b=data["bogie"]
+        fields(source,b,f"{name}.bogie",("journal_height_m","pitch_deg","pitch_start","pitch_end"))
+        if count!=2 or axles!=3 or axle_spacing<=2.*radius or any(link):
+            fail(source,f"{name}.bogie requires three separated twin axles and a free hinge")
+        carrier={
+            "journal_height_m": number(source,b.get("journal_height_m"),f"{name}.bogie.journal_height_m",0.,extension*.4),
+            "pitch_deg": number(source,b.get("pitch_deg"),f"{name}.bogie.pitch_deg",-180.,180.),
+            "pitch_start": number(source,b.get("pitch_start"),f"{name}.bogie.pitch_start",0.,.9),
+            "pitch_end": number(source,b.get("pitch_end"),f"{name}.bogie.pitch_end",.1,1.)}
+        if carrier["pitch_start"]>=carrier["pitch_end"]:
+            fail(source,f"{name}.bogie hinge needs positive travel")
+        extension-=carrier["journal_height_m"]
     r = data.get("retract")
     fields(source, r, f"{name}.retract",
            ("pitch_deg", "roll_deg", "roll_sine_deg", "swivel_deg", "shorten_m", "extend_m",
@@ -128,6 +144,8 @@ def leg(source, name, data, height):
     roll_start = number(source, r.get("roll_start", 0.), f"{name}.retract.roll_start", 0, .9)
     leaf_start = number(source, r.get("leaf_start", 0.), f"{name}.retract.leaf_start", 0, .09)
     swivel = number(source, r.get("swivel_deg"), f"{name}.retract.swivel_deg", -180, 180)
+    if carrier and swivel:
+        fail(source,f"{name}.bogie pitch and swivel cannot share an axis")
     shorten = number(source, r.get("shorten_m"), f"{name}.retract.shorten_m",
                      0, extension * .54)
     extend = number(source, r.get("extend_m",0.), f"{name}.retract.extend_m", 0, extension * .54)
@@ -169,7 +187,7 @@ def leg(source, name, data, height):
               "retract": {"pitch_deg": pitch, "roll_deg": roll, "roll_sine_deg": roll_sine,
                           "swivel_deg": swivel, "shorten_m": shorten,
                           "pitch_sine_deg":pitch_sine, "roll_start":roll_start, "leaf_start":leaf_start},
-              "door": door, "leaves": leaves}
+              "door": door, "leaves": leaves, "bogie":carrier}
     row = pivot + [radians(pitch), radians(roll), radians(roll_sine), radians(swivel),
                    shorten, radians(door["angle_deg"] if door else 0.),
                    radians(leaves[0]["angle_deg"] if leaves else 0.), radius] + link
@@ -249,6 +267,8 @@ def generate(source):
            "    double width{},spacing{};",
            "    int transverse_count{};",
            "    double centre_spacing{};",
+           "    int axles=1;",
+           "    double axle_spacing{},journal_height{},bogie_pitch{},pitch_start{},pitch_end=1.;",
            "};",
            "struct GearSetData {",
            "    std::string_view id;",
@@ -261,9 +281,10 @@ def generate(source):
         for name, rows in sets:
             out.append(f"    // {name}")
             out.append(f'    {{"{name}", {len(rows)}, {{')
+            has_bogie=any(record["bogie"] for row,record in rows)
             for index,(row,record) in enumerate(rows):
                 wheel=record["wheel"]
-                transverse=wheel["count"]==4 or (index==0 and record["axle"][0]!=0.)
+                transverse=wheel["count"]==4 or record["bogie"] or (index==0 and (record["axle"][0]!=0. or has_bogie))
                 # The three-component fork offset has a fixed position
                 # even when a trailing scalar is omitted on older gear.
                 extra = ", {" + fmt(row[11:14]) + "}" if any(row[11:]) or transverse else ""
@@ -272,6 +293,10 @@ def generate(source):
                     extra+=", "+fmt(controls)+", {"+fmt(record["axle"])+"}, "
                     extra+=fmt([wheel["width"],wheel["spacing"],wheel["count"]])
                     if wheel["count"]==4:extra+=", "+fmt([wheel["centre_spacing"]])
+                    if record["bogie"]:
+                        b=record["bogie"]
+                        extra+=", 0., "+fmt([wheel["axles"],wheel["axle_spacing"],b["journal_height_m"],
+                            radians(b["pitch_deg"]),b["pitch_start"],b["pitch_end"]])
                 elif any(row[14:]):
                     extra+=", "+fmt(row[14:])
                 out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:11]) + extra + "},")

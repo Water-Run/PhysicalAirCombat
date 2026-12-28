@@ -324,18 +324,21 @@ export class Instruments3D {
     }
   }
 
-  scope(x:number,y:number,w:number,z=0,nav=false){
+  scope(x:number,y:number,w:number,z=0,nav=false,round=false){
     const f=this.panel;
     box(f,this.dark,[x,y,z+.006],[w+.044,w+.04,.062],.014);
     box(f,this.bezel,[x,y,z+.037],[w+.018,w+.018,.021],.011);
-    const screen=rect(f,this.moving,[x,y,z+.0481],w,w);
+    if(round)disc(f,this.dark,[x,y,z+.04795],w*.55,52);
+    const screen=round?disc(f,this.moving,[x,y,z+.0481],w*.5,64):
+      rect(f,this.moving,[x,y,z+.0481],w,w);
     assignUV(screen.geometry,nav?3:2,2,2);
     box(f,this.dark,[x,y+w*.5+.016,z+.05],[w+.033,.008,.043],.003);
     for(const s of [-1,1]){
       box(f,this.dark,[x+s*(w*.5+.012),y,z+.049],[.011,w+.008,.022],.004);
       for(const v of [-1,1])this.fastener([x+s*(w*.5+.016),y+v*(w*.5+.011),z+.039]);
     }
-    rect(f,this.lens,[x,y,z+.049],w,w);
+    if(round)disc(f,this.lens,[x,y,z+.049],w*.5,64);
+    else rect(f,this.lens,[x,y,z+.049],w,w);
   }
 
   update(s:Instruments,brightness:number) {

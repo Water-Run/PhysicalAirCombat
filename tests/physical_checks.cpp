@@ -338,6 +338,52 @@ void joints(){
     check(!high.empty() && high.size()==low.size(),"missing T-tail contact cells");
     for(size_t i=0;i<high.size();i++)
         check((high[i]-low[i]-Vec{0.,.072,0.}).length()<.00015,"fixed stabilizer and elevator disagree");
+    const auto& soviet=airframe("Tu-154");
+    const Structure tupolev(soviet);
+    check(soviet.plan.flap_at(3.) && !soviet.plan.flap_at(5.75) && soviet.plan.flap_at(8.),
+          "moving flap entered a fixed wheel pod");
+    for(int i:{1,2}){
+        const auto* leg=gear_leg(soviet.id,i);
+        check(leg && leg->axles==3 && leg->transverse_count==2,"missing six-tyre bogie");
+        std::array<Vec,3> previous{};
+        double prior=0.;
+        for(int step=0;step<=800;++step){
+            const auto pose=gear_pose(soviet,i,1.-step/800.);
+            const double angle=pose.pitch+pose.bogie_pitch;
+            check(angle<=prior+.00001 && angle>=-std::numbers::pi-.00001,"folding linkage reversed");
+            prior=angle;
+            std::array<Vec,3> point{};
+            for(int row=0;row<3;++row){
+                point[row]=pose.point(pose.axle(*leg,row));
+                if(step)check((point[row]-previous[row]).length()<.042,"jump in carrier path");
+                if(row)check(std::abs((point[row]-point[row-1]).length()-leg->axle_spacing)<.00001,
+                           "changing axle separation");
+                if(!step)check(std::abs(point[row].y-leg->radius+soviet.gear_height_m)<.00001,
+                             "one axle did not reach the ground");
+            }
+            if(step==800){
+                check(std::abs(angle+std::numbers::pi)<.00001 && point[0].z>point[2].z &&
+                      std::abs(point[0].y-point[2].y)<.00001,"rear bogie not inverted inside pod");
+            }
+            previous=point;
+        }
+    }
+    for(double stroke:{0.,.129}){
+        FlightState level{};
+        for(auto& wheel:level.wheels)wheel.compression_m=stroke;
+        const auto skin=collision_skin(tupolev,level,1.);
+        for(int i=0;i<3;++i){
+            const auto* leg=gear_leg(soviet.id,i);
+            int contacts=0;
+            for(const auto& cell:skin){
+                if(cell.bounds.part!=NoseGear+i)continue;
+                if(std::abs(cell.bounds.center.y-cell.bounds.half.y+soviet.gear_height_m-stroke)<.0001)
+                    ++contacts;
+            }
+            // Both halves of the tread meet at its bottom point.
+            check(contacts==2*leg->transverse_count*leg->axles,"incomplete multi-axle footprint");
+        }
+    }
 }
 void panel_and_spray(){
     const auto& jet=airframe("B737-800");
@@ -503,6 +549,29 @@ void surface_work(){
         check(body.opened_m2>original,"new site inherited opposite opening");
     }
 }
+void t_tail_cut(){
+    for(auto id:{"Trident-1E","Tu-154"}){
+        Structure model(airframe(id));
+        const auto& tail=model.part(Tail);
+        const double work=tail.mass*section_material(model.spec(),Tail).specific_work()/MaterialGrid::size;
+        // Remove the forward frames of the aft barrel. Both horizontal
+        // stabilizers are bolted to the fin, outside the crushed station.
+        for(double x:{.5,1.5,2.5})for(int j=0;j<4;++j)for(int k=0;k<4;++k){
+            const auto site=MaterialGrid::point(tail,x,j+.5,k+.5);
+            model.crush(Tail,site,{},.04,work);
+        }
+        bool fin=false;
+        int panels=0;
+        for(const auto& piece:model.take_detached()){
+            if(piece.part==FinL)fin=true;
+            if(piece.part!=StabL && piece.part!=StabR)continue;
+            check(fin && !piece.retained.empty(),"T-tail lost intact fin attachments before carrier release");
+            ++panels;
+        }
+        check(panels==2,"missing T-tail stabilizers after a barrel cut");
+    }
+}
+
 void volume_cut(){
     const auto& spec=airframe("F-20");
     auto f=steady();
@@ -615,14 +684,47 @@ void recovered_airloads(){
             check(beta?force*beta<0.:std::abs(force)<.01,"fin pressure does not follow slip");
         }
     }
-    for(int spin:{0,1}){
+    const int save=physics_hz;
+    for(double offset:{-.425,.425}){
         auto f=steady();
-        f.r_rad_s=spin?18.:0.;
+        f.mass_center={offset,-.12,1.861};f.r_rad_s=4.1;
+        f.angular_accel={.3,1.2,-.8};
         Structure hull(spec);
-        Structure::AirLoads flow;
-        for(int i=0;i<60;++i)hull.residual(f,{},flow);
-        check(hull.part(FinL).detached==bool(spin),"rotation load lost on residual body");
+        hull.residual(f,{},{});
+        const Vec omega{0.,-f.r_rad_s,0.};
+        for(int id:{FinL,FinR}){
+            const auto& fin=hull.part(id);
+            const auto r=fin.center-f.mass_center;
+            const auto acceleration=omega.cross(omega.cross(r))+f.angular_accel.cross(r)+Vec{0.,gravity,0.};
+            check((fin.applied_load+acceleration*fin.mass).length()<1.e-6,
+                  "rotating load did not follow the actual mass centre and angular acceleration");
+        }
     }
+    struct Turn { double spin; bool released; };
+    constexpr Turn cases[]={{0.,false},{8.,false},{18.,true},{-18.,true},{20.,true}};
+    for(const auto [spin,released]:cases){
+        double first=-1.;
+        for(int hz:{120,480,720}){
+            set_physics_hz(hz);
+            auto f=steady();
+            f.r_rad_s=spin;
+            Structure hull(spec);
+            Structure::AirLoads flow;
+            double when=-1.;
+            for(int i=0;i<hz/2;++i){
+                hull.residual(f,{},flow);
+                const auto& fin=hull.part(FinL);
+                if(!i)check(std::abs(fin.applied_load.x-fin.mass*spin*spin*(fin.center.x-f.mass_center.x))<1.e-6,
+                            "centripetal demand did not follow the mass centre");
+                if(fin.detached){when=(i+1.)/hz;break;}
+            }
+            check(hull.part(FinL).detached==released,"rotation load lost on residual body");
+            if(first>0.)check(std::abs(when-first)<=1./120.,"rotation separation diverged between clocks");
+            if(hz==120)first=when;
+            std::cout<<"residual yaw "<<spin<<" rad/s at "<<hz<<" Hz, release "<<when<<" s\n";
+        }
+    }
+    set_physics_hz(save);
     for(bool ignition:{false,true}){
         Structure frame(spec);
         auto f=steady();
@@ -765,6 +867,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{pilot_injury();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();separated_spray();wing_collision_fuel();surface_work();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{pilot_injury();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

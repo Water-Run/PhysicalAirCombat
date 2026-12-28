@@ -321,6 +321,8 @@ def exterior_sections(profiles):
             arrays["centre_engine"]=shell["centreEngine"]
         if "dorsalLoft" in shell:
             arrays["dorsal_duct"]=shell["dorsalLoft"]
+        if "gearPod" in shell:
+            arrays["gear_pod"]=shell["gearPod"]
         if shell.get("tip"):
             arrays["tip"]=shell["tip"]
         out.append(f'    if(spec.id=="{model}")'+"{")
@@ -362,6 +364,8 @@ def exterior_sections(profiles):
             out.append("        case MotorL:case MotorR:return {nacelle,Body,spec.units[id-MotorL].point,id==MotorL?-1.:1.};")
         if "centre_engine" in arrays:
             out.append("        case ExtraMotor:return {centre_engine,Body,spec.units[2].point};")
+        if "gear_pod" in arrays:
+            out.append("        case RootL:case RootR:return {gear_pod,Body,{(id==RootL?-1.:1.)*spec.main_y_m,0.,0.}};")
         sides="case FinL:case FinR:" if profiles[model]["form"] in fleet.FINS else "case FinL:"
         out.append("        "+sides+"return {fin,Upright,{},id==FinL?-1.:1.,{},0.,{"+fin+"}};")
         if "tip" in arrays:
@@ -451,13 +455,23 @@ def generate():
                 gauge_mm,width_mm,framed=wing["panel_support"][skin]
                 assert 0.<gauge_mm<width_mm and 0.<=framed<=1.
                 plan+=", {"+", ".join(map(val,(gauge_mm*.001,width_mm*.001,framed)))+"}"
-        if "flap_start_m" in wing or "slat_start_m" in wing:
+        stops=("flap_start_m","slat_start_m","aileron_end_m")
+        last=max((i for i,k in enumerate(stops) if k in wing),default=-1)
+        for key in stops[:last+1]:
             assert "panel_support" in wing
-            for key in ("flap_start_m","slat_start_m"):
-                if key=="slat_start_m" and key not in wing:break
-                x=wing.get(key,0.)
-                assert x==0. or wing["ribs"][0][0]<=x<wing["ribs"][wing["division"]][0]
-                plan+=", "+val(x)
+            x=wing.get(key,0.)
+            split=wing["ribs"][wing["division"]][0]
+            if key=="aileron_end_m":
+                assert split<x<=wing["ribs"][-1][0]
+            else:
+                assert x==0. or wing["ribs"][0][0]<=x<split
+            plan+=", "+val(x)
+        if "flap_gap_m" in wing:
+            assert "slat_start_m" in wing
+            if "aileron_end_m" not in wing:plan+=", "+val(0.)
+            inside,outside=wing["flap_gap_m"]
+            assert wing["flap_start_m"]<inside<outside<wing["ribs"][wing["division"]][0]
+            plan+=", "+val(inside)+", "+val(outside)
         fit=[a.get("service",{}).get("hours",0)]
         if "reference_compression_m" in a:fit.append(a["reference_compression_m"])
         if not fit[0] and len(fit)==1:fit=[]

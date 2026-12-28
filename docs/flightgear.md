@@ -1,4 +1,6 @@
-# FlightGear 接入与移动端移植
+# 早期 FlightGear 接入与移动端移植
+
+此页保留桌面联调时期的方案。当前原生程序使用内嵌 JSBSim，见[架构](architecture.md)和[构建方法](build.md)。
 
 桌面联调用 [FlightGear 2024.1.8](https://www.flightgear.org/download/) 运行飞行模型和场景，AirCombat 发送操纵量、显示遥测。移动端目标是让同一套操纵输入驱动本机仿真，断网也能起飞。当前仓库提供桌面协议与桥接代码，移动端移植、机型数据和图形后端仍待实现。
 

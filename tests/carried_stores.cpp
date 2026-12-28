@@ -170,9 +170,9 @@ void leak_and_fracture(Terrain& terrain){
     const double kg=tank.fuel_kg;
     const auto bottom=tank.location-Vec{0.,Avionics::envelope(tank.store).y,0.};
     a.absorb(id,bottom,{0.,1.,0.},1.);
-    require(tank.aperture_m2==0.,"small tap perforated shell");
+    require(tank.wall.area_m2==0.,"small tap perforated shell");
     a.absorb(id,bottom,{0.,1.,0.},5200.);
-    require(tank.aperture_m2>0.,"contact work did not open wetted wall");
+    require(tank.wall.area_m2>0.,"contact work did not open wetted wall");
     w.advance(1);
     require(tank.leak_kg_s>0. && a.fuel_released_kg>0.,"low breach remained dry");
     near(kg-tank.fuel_kg,(tank.leak_kg_s+tank.transfer_kg_s)*fixed_dt,1.e-8,"leak debit counted twice");
@@ -188,6 +188,76 @@ void leak_and_fracture(Terrain& terrain){
     require(piece!=w.debris.end() && piece->store==Weapon::fulcrum_tank,"detached tank lost its identity");
     near(piece->fuel,retained,1.e-7,"fracture created or discarded fuel");
     near(remaining(a),0.,1.e-9,"severed tank still connected");
+    near(piece->wall.area_m2,tank.wall.area_m2,1.e-10,"fracture sealed an existing hole");
+    require(piece->spray.mist_kg>0.,"source mist did not move to the severed shell");
+    const auto dry=piece->mass-piece->fuel;
+    w.advance(1);
+    const auto later=std::find_if(w.debris.begin(),w.debris.end(),[=](const auto& d){return d.part==id;});
+    require(later!=w.debris.end() && later->leak_kg_s>0. && later->fuel<retained,
+            "detached shell stopped draining");
+    near(later->mass-later->fuel,dry,1.e-8,"lost metal with spray");
+}
+void loose_tank(Terrain& terrain){
+    const auto& fit=*external_tank(Weapon::fulcrum_tank);
+    const Vec low{0.,-fit.radius,0.};
+    double baseline=-1.;
+    for(double fill:{0.,.65,1.}){
+        const auto cfg=setup(examples[1],fill);
+        World w("data/fdm",terrain,cfg);
+        w.command(0,"jettison_tanks");
+        require(w.debris.size()==1,"missing centre tank");
+        auto& d=w.debris.front();
+        if(baseline<0.)baseline=d.work_capacity;
+        near(d.work_capacity,baseline,1.e-6,"liquid counted as structural metal");
+        const double stock=d.fuel;
+        d.advance_spray(1.,1.2,80.,false);
+        near(d.fuel,stock,1.e-8,"intact coupling leaked");
+        d.strike_tank(low,18000.);
+        require(d.wall.area_m2>0.,"secondary contact did not open skin");
+        d.advance_spray(1.,1.2,80.,false);
+        near(d.mass-d.fuel,fit.dry_kg,1.e-8,"secondary leakage eroded dry wall");
+        require(d.spray.burned_kg==0. && d.spray.flash_kg==0.,"cold impact ignited fuel");
+        if(fill==0.){
+            require(d.leak_kg_s==0. && d.spray.mist_kg==0.,"dry tank produced vapour");
+            continue;
+        }
+        require(d.leak_kg_s>0. && d.spray.mist_kg>0.,"wet low outlet gave no flow");
+        near(d.fuel+d.spray.mist_kg+d.spray.vented_kg,stock,1.e-7,"spray balance");
+        auto damaged=d;
+        Motion loose{d.pos,Frame(0.,0.,0.),{0.,-12.,80.},{},
+                     Motion::box_tensor(d.mass,d.half),d.mass};
+        auto chips=damaged.erode(loose,low,{0.,1.,0.},d.work_capacity*.24,false);
+        require(!chips.shards.empty() && damaged.mass>0. && damaged.wall.remaining<1.,
+                "wall erosion did not leave a partially opened tank");
+        near(damaged.mass+chips.mass(),d.mass,1.e-7,"eroded mass");
+        near(damaged.fuel+damaged.spray.mist_kg+chips.fuel+chips.spray.mist_kg,
+             d.fuel+d.spray.mist_kg,1.e-7,"tank and fragments duplicated liquid or mist");
+        near(damaged.fuel/damaged.wall.remaining,d.fuel,1.e-7,"fill changed without drainage");
+        if(fill<1.){
+            const auto gauge=d.fuel;
+            d.wall.apparent={0.,1.,0.};
+            d.advance_spray(1.,1.2,80.,false);
+            near(d.fuel,gauge,1.e-9,"upward opening remained wet");
+            d.wall.apparent={};
+            d.advance_spray(1.,1.2,80.,false);
+            near(d.fuel,gauge,1.e-9,"unloaded liquid retained a 1g head");
+        }
+        d.wall.apparent={0.,-1.,0.};
+        d.spray.heat=.87;
+        double integral=0.,flash=0.;
+        for(int i=0;i<120;++i){
+            d.advance_spray(1.,1.2,80.,false);
+            integral+=d.spray.burn_kg_s*fixed_dt;
+            flash+=d.spray.flash_kg;
+        }
+        require(integral>0. && flash>0. && flash<=integral,"missing or duplicated light-off");
+        near(integral,d.spray.burned_kg,1.e-9,"burn rate not derived from lost mass");
+        near(d.fuel+d.spray.mist_kg+d.spray.vented_kg+d.spray.burned_kg,stock,1.e-7,
+             "detached liquid, vapour and burned mass do not balance");
+        d.advance_spray(1.,1.2,80.,true);
+        require(d.leak_kg_s==0. && d.spray.flash_kg==0. && d.spray.burn_kg_s==0.,
+                "submerged opening emitted airborne combustion");
+    }
 }
 void rate(Terrain& terrain){
     double reference=0.;
@@ -213,6 +283,7 @@ int main(int argc,char** argv){
         fit_and_drop(terrain);
         first_moment(terrain);
         leak_and_fracture(terrain);
+        loose_tank(terrain);
         rate(terrain);
         return 0;
     }catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}

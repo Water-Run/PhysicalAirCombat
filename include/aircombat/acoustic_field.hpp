@@ -46,7 +46,7 @@ struct Resonance {
 // than a solid block occupying the same bounds. Ductility and the yielded
 // fraction set the loss factor. Absolute radiation efficiency is fitted.
 inline Resonance bending_mode(SectionMaterial material,Vec half,double kg,
-                              double work_j,double opened_m2=0.,double plastic=0.) {
+                              double work_j,double opened_m2=0.,double plastic=0.,double liquid_kg=0.) {
     if(!(kg>0. && work_j>0. && material.young>0. && material.density>0. && material.yield>0.))return {};
     std::array<double,3> axes{2.*half.x,2.*half.y,2.*half.z};
     std::sort(axes.begin(),axes.end());
@@ -57,7 +57,10 @@ inline Resonance bending_mode(SectionMaterial material,Vec half,double kg,
     const double radius=depth*std::sqrt(fill/12.);
     const double c_solid=std::sqrt(material.young/material.density);
     const double base=(1.875104*1.875104)/(2.*std::numbers::pi)*c_solid*radius/(length*length);
-    const double hz=std::clamp(base*std::sqrt(std::max(.05,1.-damage)),.25,5400.);
+    // Contents move with the low-order bending mode. Only metal is able
+    // to store recoverable elastic work or set the effective gauge.
+    const double loading=kg/(kg+std::max(0.,liquid_kg));
+    const double hz=std::clamp(base*std::sqrt(std::max(.05,1.-damage)*loading),.25,5400.);
     const double limit=.5*material.yield*material.yield/material.young*kg/material.density;
     const double fraction=std::clamp(.5*material.yield/material.young/
         (.5*material.yield/material.young+material.ductility),.003,.35);
@@ -79,7 +82,7 @@ struct PanelSound {
 // Frequencies are computed independently in both directions. In particular,
 // changing the material at constant gauge need not change pitch very much.
 inline PanelSound plate_modes(SectionMaterial mat,Vec half,Vec impact,double kg,
-                              double opening,double plastic,const Medium& air) {
+                              double opening,double plastic,const Medium& air,double liquid_kg=0.) {
     PanelSound result;
     if(!(mat.young>0. && mat.density>0. && kg>0.))return result;
     struct Axis{double length,offset;};
@@ -92,6 +95,8 @@ inline PanelSound plate_modes(SectionMaterial mat,Vec half,Vec impact,double kg,
     const double shell_area=2.*(a*b+b*h+a*h);
     const double gauge=std::min(.5*h,kg/(shell_area*mat.density));
     result.gauge_m=gauge;
+    const double stock=gauge*mat.density;
+    const double wet_depth=std::max(0.,liquid_kg)/(fuel_density_kg_m3*shell_area);
     const double damage=saturate(plastic+std::max(0.,opening)/(a*b));
     constexpr double pi=std::numbers::pi,poisson=.31;
     const double bending=gauge*std::sqrt(mat.young*(1.-.84*damage)/(12.*mat.density*(1.-poisson*poisson)));
@@ -107,7 +112,13 @@ inline PanelSound plate_modes(SectionMaterial mat,Vec half,Vec impact,double kg,
         const double along=std::sin(v*n);
         for(int m=1;m<=12;++m){
             const double k2=pi*pi*(m*m/(a*a)+n*n/(b*b));
-            const double omega=k2*bending;
+            // A short wave entrains a shallower layer of liquid. Use a
+            // finite-depth, pressure-release layer as a modal approximation,
+            // with an oscillatory boundary-layer loss on the wet side.
+            const double k=std::sqrt(k2);
+            const double wet=wet_depth>0.?std::tanh(k*wet_depth):0.;
+            const double inertia=stock+fuel_density_kg_m3*wet/k;
+            const double omega=k2*bending*std::sqrt(stock/inertia);
             const double hz=omega/(2.*pi);
             if(hz<65.)continue;
             if(hz>11200.)break;
@@ -121,7 +132,9 @@ inline PanelSound plate_modes(SectionMaterial mat,Vec half,Vec impact,double kg,
             // Internal losses and radiation into the surrounding medium
             // damp each mode separately. Damaged edges shorten the ring.
             const double eta=.001+.014*mat.ductility+.031*damage;
-            const double loss=omega*eta+air.impedance*radiation/(2.*gauge*mat.density);
+            constexpr double viscosity=.0014; // fitted effective dynamic viscosity [Pa s]
+            const double drag=wet*std::sqrt(.5*fuel_density_kg_m3*viscosity*omega);
+            const double loss=omega*eta+(air.impedance*radiation+drag)/(2.*inertia);
             PanelMode candidate{hz,loss,score};
             for(auto& mode:result.modes){
                 if(mode.hz>0. && std::abs(mode.hz-candidate.hz)<std::max(mode.loss_per_s,candidate.loss_per_s)/pi){

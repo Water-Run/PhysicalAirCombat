@@ -54,8 +54,8 @@ export function eagleBrake(root:T.Group,body:T.Mesh,p:Paints<"F-15C">,uvRange:[n
   patch(panel,liner,36,46,(u,v)=>inner(2*u-1,distance(v)),true);
   const depth=(u:number,z:number,t:number):V=>[u*width(z),lerp(outer(u,z)[1],inner(u,z)[1],t),z];
   for(const s of [-1,1]){
-    patch(panel,p.steel,1,46,(u,v)=>depth(s,distance(v),u),s>0);
-    patch(panel,rib,36,1,(u,v)=>depth(2*u-1,s<0?0:length,v),s>0);
+    patch(panel,p.steel,1,46,(u,v)=>depth(s,distance(v),u),s<0);
+    patch(panel,rib,36,1,(u,v)=>depth(2*u-1,s<0?0:length,v),s<0);
   }
 
   // Recess the centre of the original loft. The saddle is continuous

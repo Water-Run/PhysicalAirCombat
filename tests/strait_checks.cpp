@@ -43,6 +43,22 @@ void water(const std::string& root){
         require(!ground.river(q.latitude,q.bank),"River extends onto bank");
     }
     require(!ground.river(20.9,119.31) && !ground.river(25.,125.),"River beyond map");
+    // Six former positive DEM samples on open water. Exercise the actual
+    // physics floor and the raw page supplied to the renderer separately.
+    struct Channel {int lon,lat,x,y;};
+    for(const auto q:std::array<Channel,6>{{
+            {119,23,513,503}, {119,23,507,469}, {119,25,615,818},
+            {121,22,434,571}, {121,22,501,12}, {116,23,638,295}}}){
+        const Geo site{q.lat+q.y/900.,q.lon+q.x/900.,0.};
+        const auto grid=ground.region(q.lon,q.lat,1,1);
+        const auto floor=Floor::sample(ground,site);
+        require(grid[901*q.y+q.x]<0.f && ground.elevation(site.lat,site.lon)<0. &&
+                floor.water && floor.elevation==0.,"Coastal water became dry at "+std::to_string(site.lat));
+    }
+    const Geo inlet{23.559029,119.569938,0.};
+    const Geo bank{23.573830,119.570304,0.};
+    require(Floor::sample(ground,inlet).water && !Floor::sample(ground,bank).water &&
+            ground.surface(bank.lat,bank.lon)>1.,"Penghu harbour and dry bank merged");
 }
 
 void islands(const std::string& root){

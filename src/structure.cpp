@@ -2,6 +2,7 @@
 #include <aircombat/structure.hpp>
 #include <aircombat/gear.hpp>
 #include <aircombat/shell.hpp>
+#include <aircombat/bearing.hpp>
 
 #include <algorithm>
 #include <array>
@@ -520,11 +521,22 @@ void Structure::connectivity() {
     }
     // Only the actual graph can release a carrier. A severed branch does
     // not imply that every bearing on a neighbouring carrier has failed.
+    std::array<bool,part_count> releasing{};
     for(int id=1;id<part_count;++id){
         if(!parts_[id].active || parts_[id].detached)continue;
         const auto first=reached.begin()+begin_[id];
-        if(std::none_of(first,first+cell_nodes,[](auto v){return v!=0;}))detach(id);
+        releasing[id]=std::none_of(first,first+cell_nodes,[](auto v){return v!=0;});
     }
+    // A T-tail's stabilizers have lower public IDs than their supporting
+    // fin. Release the parent first so both children can retain their
+    // undamaged ties by serial. Keep sibling event order deterministic.
+    const auto release=[&](auto& visit,int id)->void{
+        if(id<=Keel || !releasing[id])return;
+        releasing[id]=false;
+        visit(visit,parts_[id].parent);
+        detach(id);
+    };
+    for(int id=1;id<part_count;++id)release(release,id);
     for(auto& c:links_)c.releasing=false;
     for(auto& n:nodes_)if(!n.connected){n.velocity={};n.force={};}
 }
@@ -1046,13 +1058,19 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
     }
 }
 
-void Structure::solve(double elapsed) {
+void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
     // Use a common internal XPBD step for 30, 90 and 180 Hz packets.
     // Taking 4 steps at 30 Hz but 2 at 90 Hz made the constraint
     // compliance jump back and forth in steady flight.
     const bool awake=awake_s_>0.;
     const bool stressed=refine_ || std::max(std::abs(bending_load_[0]),std::abs(bending_load_[1]))>.64;
-    const int substeps=std::clamp(int(std::ceil((awake?480.:stressed?360.:180.)*elapsed-1.e-9)),1,24);
+    // When centripetal acceleration on the envelope exceeds design
+    // load, resolve the short transient on a common internal clock.
+    const double radius=.5*std::max(spec_.span_m,spec_.length_m);
+    const Vec omega{flight.q_rad_s,-flight.r_rad_s,-flight.p_rad_s};
+    const bool rapid_rotation=omega.squared()*radius>spec_.limit_g*gravity;
+    const double rate=rapid_rotation?1440.:awake?480.:stressed?360.:180.;
+    const int substeps=std::clamp(int(std::ceil(rate*elapsed-1.e-9)),1,48);
     const int iterations=awake?8:4;
     const double h=elapsed/substeps,inv_h2=1./(h*h);
     const double damping=std::exp(-h*(awake?8.5:16.));
@@ -1093,16 +1111,73 @@ void Structure::solve(double elapsed) {
             }
             if(pass+1==iterations || (awake && pass%3==1))volume_projection(inv_h2,pass+1==iterations);
         }
+        // The free body has individual patch loads in place of the
+        // whole-aircraft moment closure. Recover the reaction at each
+        // fuselage cut, including attached branches. Axial ties are
+        // central. A transverse pair on an internal web forms a couple
+        // that the reference axes cannot carry. XPBD multipliers are
+        // still in kg m here. Convert to N only once, below.
+        std::array<BearingCouple,2> seats{};
+        if(free_body){
+            std::array<Vec,part_count> couple{};
+            std::array<Bearing,part_count> spin{};
+            for(const auto& n:nodes_){
+                if(!n.connected || n.part==Keel || parts_[n.part].detached)continue;
+                const auto r=n.base-flight.mass_center;
+                const auto force=omega.cross(omega.cross(r))*n.mass;
+                spin[n.part].force+=force;
+                spin[n.part].moment+=r.cross(force);
+            }
+            for(const auto& c:links_){
+                if(c.broken || parts_[c.part].detached)continue;
+                const auto& a=nodes_[c.a];
+                const auto& b=nodes_[c.b];
+                if(!a.connected || !b.connected)continue;
+                if(b.part!=Keel)couple[b.part]+=(a.pos-b.pos).cross(c.shear);
+                if(c.joint && (c.part==Nose || c.part==Tail))seats[c.part-Nose].anchor(a.base);
+            }
+            // Material groups are built parent first, unlike public
+            // part numbers (the stabilizers on a T-tail precede the fin).
+            // The reaction at the cut is external to the branch beyond it.
+            for(size_t end=nodes_.size();end>cell_nodes;end-=cell_nodes){
+                const int id=nodes_[end-1].part;
+                const auto& part=parts_[id];
+                if(part.detached || part.parent<=Keel)continue;
+                couple[part.parent]+=couple[id];
+                spin[part.parent].force+=spin[id].force;
+                spin[part.parent].moment+=spin[id].moment;
+            }
+            // Restore only the part aligned with, and bounded by, the
+            // instantaneous centripetal demand. Impact shear and angular
+            // acceleration already enter the transient lattice response.
+            for(int id:{Nose,Tail}){
+                auto& seat=seats[id-Nose];
+                const auto arm=seat.center()-flight.mass_center;
+                const auto target=(spin[id].moment-arm.cross(spin[id].force))*(h*h);
+                const auto direction=target.normalized();
+                const double share=std::clamp(couple[id].dot(direction),0.,target.length());
+                seat.resolve(direction*share);
+            }
+        }
         for(auto& c:links_) {
             if(c.broken || parts_[c.part].detached)continue;
             auto& cell=parts_[c.part];
-            const double force=std::sqrt(c.accumulated*c.accumulated+1.4*c.shear.squared())*inv_h2;
+            double axial=c.accumulated;
+            Vec transverse=c.shear;
+            if(free_body && c.joint && (c.part==Nose || c.part==Tail)){
+                if(!nodes_[c.a].connected || !nodes_[c.b].connected)continue;
+                const auto reaction=seats[c.part-Nose].reaction(nodes_[c.a].base);
+                const auto normal=reaction.dot(c.tangent);
+                axial+=normal;
+                transverse+=reaction-c.tangent*normal;
+            }
+            const double force=std::sqrt(axial*axial+1.4*transverse.squared())*inv_h2;
             const double thermal=1.-.79*cell.fire;
             const double capacity=c.capacity(cell.fire);
-            const double compression=c.accumulated>0?.81:1.;
+            const double compression=axial>0?.81:1.;
             const double resolved=force/(capacity*compression);
             double level=resolved;
-            double signed_load=std::copysign(level,-c.accumulated-.68*(c.shear.x+c.shear.y+c.shear.z));
+            double signed_load=std::copysign(level,-axial-.68*(transverse.x+transverse.y+transverse.z));
             if(c.joint && (c.part==RootL || c.part==RootR)){
                 // The modal root moment is distributed over cap/skin ties.
                 // Take the larger of resolved and modal stress: the two
@@ -1544,7 +1619,7 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
     const int desired=physics_hz>=live_physics_hz || urgent || last_excitation_>.83 ? physics_hz :
             last_excitation_>.31 ? 180 : last_excitation_>.047 ? 90 : 30;
     const int stride=std::max(1,physics_hz/desired);
-    solve_hz_=double(physics_hz)/stride;
+    solve_hz_=1./(fixed_dt*stride);
     pending_s_+=fixed_dt;
     const bool due=pending_s_>=fixed_dt*(stride-.00001);
     if(stride>1 || pending_s_>fixed_dt){
@@ -1554,7 +1629,7 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
         }
     }
     if(due){
-        solve(pending_s_);
+        solve(pending_s_,flow!=nullptr,f);
         pending_s_=0.;
     }
     age_equipment(f);

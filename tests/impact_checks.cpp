@@ -449,7 +449,12 @@ void transverse_pass(Terrain& atlas){
         bool initial=true;
         for(int i=0;i<w.hz*3/2;++i){
             const Motion before=Motion::flight(a.flight);
+            const double start=a.life;
+            const bool live=a.alive();
             w.step();
+            check(std::abs(fixed_dt-w.step_dt)<1.e-12,"local contact clock escaped its step");
+            if(live && a.alive())check(std::abs(a.life-start-w.step_dt)<1.e-10,
+                                      "contact advanced the flight clock twice");
             if(a.last_collision<0)continue;
             if(initial){path=before.velocity;initial=false;}
             const Motion after=Motion::flight(a.flight);
@@ -463,6 +468,7 @@ void transverse_pass(Terrain& atlas){
         }
         double nose_work=0.,aft_work=0.;
         for(const auto& e:w.history)if(e.actor==0 && e.name=="collision"){
+            check(e.fraction>=0. && e.fraction<=1.,"reported contact outside parent interval");
             for(const auto& item:e.received){
                 if(item.part==Nose)nose_work+=item.work;
                 else aft_work+=item.work;
@@ -757,7 +763,10 @@ void ground(Terrain& atlas){
             check(p.structure.volume(Keel).lost>0,"uncrushed centre after vertical impact");
             if(p.end!=End::shattered)check(p.flight.mass_kg>0. && p.structure.section_health(Keel)>0.,
                                           "missing residual mass or dead load path");
-        }else check(p.end!=End::shattered && p.structure.integrity()>.94,"light drop destroyed aircraft");
+        }else{
+            check(p.end!=End::shattered && p.structure.integrity()>.94,"light drop destroyed aircraft");
+            check(p.structure.part(Tail).mount>.80,"short landing pulse weakened the remote aft mounting");
+        }
     }
 }
 void damaged_aero_and_visual_power(Terrain& atlas){

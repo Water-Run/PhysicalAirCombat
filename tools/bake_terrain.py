@@ -10,6 +10,7 @@ import math
 from pathlib import Path
 import struct
 from urllib.request import urlopen
+import zlib
 
 import numpy as np
 
@@ -68,7 +69,55 @@ def bay_sea():
     return np.unpackbits(data, count=n, bitorder="little").reshape(R+1, 2*R+1).astype(bool)
 
 
-def grid(path, lon, lat):
+@lru_cache(maxsize=1)
+def coast_bits():
+    # Leave the survey bit-packed. Decode one degree at a time so city
+    # and rail bakes do not have to hold the whole expanded grid.
+    raw = (DEST/"strait.sea").read_bytes()
+    size = struct.calcsize("<4s5H")
+    header = struct.unpack("<4s5H", raw[:size])
+    width, height = (EAST-WEST)*R+1, (NORTH-SOUTH)*R+1
+    if header != (b"OC01", WEST, SOUTH, R, width, height):
+        raise ValueError("Unexpected ocean elevation lattice")
+    data = np.frombuffer(zlib.decompress(raw[size:]), dtype=np.uint8)
+    if data.size != (width*height+7)//8:
+        raise ValueError("Truncated ocean elevation lattice")
+    return data
+
+
+@lru_cache(maxsize=1)
+def shore_support():
+    path = DATA/"city/shore-foundations.json"
+    record = json.loads(path.read_text("utf8"))
+    if record["survey_sha256"] != sha256((DEST/"strait.sea").read_bytes()).hexdigest():
+        raise ValueError("Rebuild the shore supports after changing strait.sea")
+    ids = np.asarray(record["cells"],dtype=np.int64)
+    width, height = (EAST-WEST)*R+1, (NORTH-SOUTH)*R+1
+    if ids.ndim!=1 or np.any(ids<0) or np.any(ids>=width*height) or np.any(np.diff(ids)<=0):
+        raise ValueError("Invalid shore support nodes")
+    return np.divmod(ids, width)
+
+
+def strait_sea(lon, lat, *, supports=True):
+    if not (WEST <= lon < EAST and SOUTH <= lat < NORTH):
+        return np.zeros((R+1, R+1), bool)
+    width = (EAST-WEST)*R+1
+    start = ((lat-SOUTH)*R+np.arange(R+1))[:,None]*width+(lon-WEST)*R
+    offsets = start%8
+    nbytes = (R+15)//8
+    packed = coast_bits()
+    block = packed[np.minimum(start//8+np.arange(nbytes), len(packed)-1)]
+    samples = np.unpackbits(block, axis=1, bitorder="little")
+    ocean = np.take_along_axis(samples, offsets+np.arange(R+1), axis=1).astype(bool)
+    if supports:
+        rows, cols = shore_support()
+        y, x = rows-(lat-SOUTH)*R, cols-(lon-WEST)*R
+        on_page = (y>=0) & (y<=R) & (x>=0) & (x<=R)
+        ocean[y[on_page],x[on_page]] = False
+    return ocean
+
+
+def grid(path, lon, lat, *, ocean=None):
     h = np.frombuffer(gzip.decompress(path.read_bytes()),">i2").reshape(3601,3601)[::-1,:]
     if np.any(h==-32768):
         raise ValueError("Void samples in "+path.name)
@@ -81,6 +130,9 @@ def grid(path, lon, lat):
     np.maximum(height,SEA,out=height)
     # Coastal DEM returns can be above mean sea level. Correct the shared
     # terrain lattice before grading airfields, roads or the physics atlas.
+    if ocean is None:
+        ocean = strait_sea(lon,lat)
+    height[ocean] = SEA
     if lat == 24 and lon in (117,118):
         start = (lon-117)*R
         ocean = bay_sea()[:, start:start+R+1]

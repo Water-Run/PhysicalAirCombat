@@ -9,6 +9,7 @@ const SCREENS = preload("res://screens.gd")
 const REGIONS = {"alpha_g":Vector4(0,2./3.,.328125,336./1536.),
     "rpm_pair":Vector4(.5,1./3.,.5,1./3.), "checks":Vector4(.556640625,2./3.,.421875,1./3.),
     "tape":Vector4(.34765625,2./3.,.1953125,1./3.),"primary":Vector4(0,0,1,2./3.),"powerplant":Vector4(0,2./3.,.5,1./3.),
+    "eagle_repeat":Vector4(.5,1184./1536.,.5,104./1536.),
     "alerts":Vector4(.5,2./3.,.5,118./1536.)}
 var collimator:SubViewport
 var symbology:DISPLAY_OPTICS
@@ -64,7 +65,7 @@ func _scan(node:Node3D) -> void:
     var mat:=str(node.get_meta("surface",""))
     if node is VisualInstance3D:
         node.layers=4
-    if tag.begins_with("switch ") or tag in ["throttle lever","stick pivot","rudder pedal","undercarriage lever","canopy arch",
+    if tag.begins_with("switch ") or tag in ["throttle lever","stick pivot","rudder pedal","undercarriage lever","canopy arch","ejection seat",
             "trim hat","pitch trim","roll trim","yaw trim","flap selector"]:
         moving.append({"label":tag,"node":node,"base":node.transform,
             "key":tag.trim_prefix("switch "),"engine":int(node.get_meta("engine",0))})
@@ -253,7 +254,10 @@ func pose(s:Dictionary,p:Dictionary) -> void:
             "undercarriage lever":
                 var down:float=float(s.gearDown) if s.has("gearDown") else p.gear
                 node.rotation.x=(down-1.)*1.06
-            "canopy arch":node.rotation.x=.72*p.canopy
+            "canopy arch":
+                node.rotation.x=.72*p.canopy
+                node.visible=not p.get("escape",{}).get("hoodAway",false)
+            "ejection seat":node.visible=not p.get("escape",{}).get("launched",false)
             _:
                 var key:String=part.key
                 var active:=false

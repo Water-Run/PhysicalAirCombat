@@ -1,6 +1,19 @@
 # 模块边界与开发约定
 
-## 当前实现
+[文档目录](README.md)　·　[构建与复现](build.md)　·　[物理世界](physical-world.md)
+
+## 当前原生客户端
+
+1. [主程序](../native/main.gd)处理菜单、设备和输入。单机架次将飞行计划和按时间排序的操纵交给[模拟接口](../src/interface.cpp)。联机由[房间](../server/README.md)主持时钟和席位。
+2. [世界](../src/world.cpp)按物理步更新各机、天气、地表、碰撞和散落部件。[刚体](../src/dynamics.cpp)使用内嵌的 JSBSim。额外的[局部气动](../src/flex.cpp)、[结构](../src/structure.cpp)和[接触](../src/contact.cpp)通过实际形变、载荷和耗散功交互。
+3. [场景](../native/flight_scene.gd)、[机体机构](../native/rig.gd)和[混音器](../src/acoustics.cpp)消费已经结算的状态。显示帧率、声音采样率和飞行步率相互独立。当前原生新架次为 480 Hz，声场为 48 kHz 双声道。
+4. [录制](../native/flight_tape.gd)保留初始条件、实际步率和飞行记录。[回放](../native/replay.gd)允许在同一物理步换机位。比较两个版本时应保留原录制，并另外运行相同输入的试验。
+
+日常运行无需浏览器、Python 服务或外部 FlightGear 进程。离线资产工具在 [tools](../tools/) 下。参与开发前请先看[交接入口](HANDOFF.md)。
+
+## 早期输入实验台
+
+下文记录控制器、浏览器面板与独立 FlightGear 进程之间的试验方案。文中的插件职责、坐标和交付条件属于当时的设计。
 
 ```text
 设备融合姿态、触控、键盘

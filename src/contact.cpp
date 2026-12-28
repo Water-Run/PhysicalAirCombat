@@ -86,7 +86,7 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
     // On a tapered barrel that leaves intact corner cells unrepresented
     // until the last patch vanishes and the inner frame suddenly appears.
     const int strips=shell.axis==ShellProfile::Body?(damage.lost?2*MaterialGrid::across:6):3;
-    const bool tip=wing(id);
+    const bool tip=id==WingL || id==WingR;
     const auto& rail=structure.wing_state((id==StabR || id==FinR || id==WingR)?1:0);
     if(tip && rail.area_loss.back()>=.999)return;
     auto pose=[&](Vec p){
@@ -184,8 +184,9 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                     const int panel=(lo+hi)*.5<.115?0:(lo+hi)*.5<plan.hinge?1:2;
                     const double cut=panel==0?.115:plan.hinge;
                     const double mid=std::lerp(xl,xr,(k+(row+.5)/divisions)/(ring_count-1.));
-                    const double rot=panel==0?(mid<plan.slat_start_m?0.:skin.slat.angle):panel==1?0.:outer?skin.aileron.angle:
-                                     mid<plan.flap_start_m?0.:skin.flap.angle;
+                    const double rot=panel==0?(mid<plan.slat_start_m?0.:skin.slat.angle):panel==1?0.:
+                                     outer?(plan.movable_tip(mid)?skin.aileron.angle:0.):
+                                     plan.flap_at(mid)?skin.flap.angle:0.;
                     cell.interval=strip_index;cell.panel=panel;
                     for(int bit=0;bit<8;++bit){
                         const double index=k+double(row+(bit&1))/divisions;
@@ -240,7 +241,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             if(set && set->transverse_count){
                 constexpr int slices=6;
                 const double steering=leg?hinge.swivel:-f.wheels[0].steer_rad;
-                for(int tyre=0;tyre<set->transverse_count;++tyre){
+                for(int row=0;row<set->axles;++row)for(int tyre=0;tyre<set->transverse_count;++tyre){
                     const double x=set->transverse_count==4?
                         (tyre<2?-1.:1.)*(.5*set->centre_spacing+((tyre==0||tyre==3)?set->spacing:0.)):
                         (tyre-.5*(set->transverse_count-1))*set->spacing;
@@ -250,7 +251,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                             const double a=std::numbers::pi*((j+(bit>>2))/double(slices)-.5);
                             const Vec q{x+((bit&1)?.5:-.5)*set->width,
                                 (bit&2?1.:-1.)*set->radius*std::cos(a),set->radius*std::sin(a)};
-                            const auto rest=set->axle+rotate(q,{0.,1.,0.},steering);
+                            const auto rest=hinge.axle(*set,row)+rotate(q,{0.,1.,0.},steering);
                             cell.point[bit]=hinge.point(structure.material_point(id,rest),f.wheels[leg].compression_m)+load;
                         }
                         cell.fit(id);
@@ -457,7 +458,8 @@ std::optional<Crossing> intersect(const Motion& a,const SkinCell& x,const Motion
         common+=direction-normal*normal.dot(direction);
     }
     return Crossing{begin/std::max(1.e-9,dt),std::max(0.,depth),normal,a.basis.body(common),
-                    b.basis.body(common-offset-shift),ax.part,by.part,x.interval,y.interval,x.panel,y.panel};
+                    b.basis.body(common-offset-shift),ax.part,by.part,x.interval,y.interval,x.panel,y.panel,
+                    std::max(0.,end-begin)};
 }
 
 std::vector<Crossing> manifold(const Motion& a,const std::vector<SkinCell>& x,
@@ -484,14 +486,26 @@ std::vector<Crossing> manifold(const Motion& a,const std::vector<SkinCell>& x,
     // Only the first layer shares load at this instant. Keep spatially
     // distinct contacts on the same module, discard duplicated seam faces.
     for(const auto& hit:contacts){
-        if(hit.fraction>contacts.front().fraction+.12)break;
         bool duplicate=false;
-        for(const auto& previous:reduced){
-            if((previous.arm_a-hit.arm_a).squared()<.16 &&
-               previous.normal.dot(hit.normal)>.89){duplicate=true;break;}
+        for(auto& previous:reduced){
+            if((previous.arm_a-hit.arm_a).squared()>=.16 || previous.normal.dot(hit.normal)<=.89)continue;
+            // The proximity test above suppresses redundant bearing points.
+            // Joining durations requires stricter evidence: the very same
+            // material path and normal, with no physical gap between cells.
+            const double lag=(hit.fraction-previous.fraction)*dt;
+            const auto across=[&](Vec offset){return offset.cross(previous.normal).squared();};
+            if(previous.id_a==hit.id_a && previous.id_b==hit.id_b &&
+               previous.normal.dot(hit.normal)>1.-1.e-8 && lag<=previous.duration_s+1.e-10 &&
+               across(a.basis.world(hit.arm_a-previous.arm_a))<4.e-8 &&
+               across(b.basis.world(hit.arm_b-previous.arm_b))<4.e-8)
+                previous.duration_s=std::max(previous.duration_s,lag+hit.duration_s);
+            duplicate=true;
+            break;
         }
-        if(!duplicate)reduced.push_back(hit);
-        if(reduced.size()==8)break;
+        // Later hits can extend an existing interval. Admit a new one
+        // only in the current surface layer, as for the intact shell.
+        if(!duplicate && reduced.size()<8 && hit.fraction<=contacts.front().fraction+.12)
+            reduced.push_back(hit);
     }
     return reduced;
 }

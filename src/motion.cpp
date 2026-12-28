@@ -275,8 +275,10 @@ std::optional<Crossing> intersect(const Motion& a,const Shape& x,const Motion& b
     Vec p=a.basis.world(local_projection(x.half,a.basis.body(diff)));
     Vec q=diff+b.basis.world(local_projection(y.half,b.basis.body(-diff)));
     const Vec mid=(p+q)*.5;
-    return Crossing{begin/std::max(1.e-8,dt),std::max(0.,depth),normal,
+    Crossing result{begin/std::max(1.e-8,dt),std::max(0.,depth),normal,
         x.center+a.basis.body(mid),y.center+b.basis.body(mid-diff),x.part,y.part};
+    result.duration_s=std::max(0.,end-begin);
+    return result;
 }
 
 Vec exchange_impulse(Motion& a,Motion& b,const Crossing& pair,double restitution,double friction,double limit) {

@@ -27,7 +27,7 @@ def main():
     parser.add_argument("renderer", type=Path, help="acoustic_sources executable")
     parser.add_argument("--output", type=Path, default=ROOT / "local/acoustic-review")
     args = parser.parse_args()
-    for model in ("MiG-29A", "B737-800"):
+    for model in ("MiG-29A", "B737-800", "F-15C"):
         with tempfile.TemporaryDirectory(prefix="pac-sound-") as profile:
             run([args.godot, "--headless", "--disable-crash-handler", "--path", str(ROOT / "native"),
                  "-s", "res://tests/audio_tape.gd", "--", model], profile)
