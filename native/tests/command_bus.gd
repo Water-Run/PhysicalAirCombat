@@ -43,14 +43,25 @@ func _test()->void:
     dsh.boot(host,true)
     var cmd=dsh.commands
     check(cmd.complete("GeT-A").has("Get-Aircraft"),"command suggestion")
-    for k in dsh.tools.VALID_COMMANDS:
-        check(cmd.SWITCHES.has(k),"missing command "+k)
+    var actions:Array=dsh.kernel.get_tool("aircraft_command").parameters.properties.commands.items.properties.key["enum"]
+    check(actions==cmd.SWITCHES.keys(),"tool and console action lists differ")
+    for k in actions:
         var name_:String=cmd.SWITCHES[k][0]
         var example:Dictionary=cmd.help_for(name_)
         check(example.ok and cmd.parse(example.example).ok,"bad direct command "+name_)
     check(cmd.parse("Invoke-Ejection").confirm,"alias bypassed approval")
     check(cmd.parse("Set-RollTrim -Value -0.38").args.commands[0].value==-.38,"trim alias")
     check(not cmd.parse("Set-Gear 2").ok,"out of range value")
+    check(cmd.parse("Get-FlightTelemetry false").args.include_peers==false,"legacy positional peer filter")
+    check(cmd.parse("Invoke-Aircraft -Key GEAR -Value on").args==cmd.parse("Set-Gear on").args,"generic switch alias")
+    check(cmd.complete("Invoke-Aircraft -Key flaps -Value ").has("0.5"),"generic switch completion")
+    check(cmd.complete("Set-FlightPlan -Weather 台").has("台风"),"weather completion")
+    check(cmd.parse("Get-Help Set-SimRate").ok,"numeric enum help")
+    for bad in ["Invoke-Aircraft -Key gear -Value 2","Invoke-Aircraft -Key flaps -Value 0.2",
+            "Invoke-Aircraft -Key mode -Value 1.5","Invoke-Aircraft -Key eject -Value 0",
+            'Invoke-Aircraft -Commands [{"key":"gear","value":2}]',"Invoke-Aircraft -Commands []",
+            "Set-Settings -Changes {bad}"]:
+        check(not cmd.parse(bad).ok,"generic validation accepted "+bad)
     check(cmd.parse("Set-SimRate 0.25").ok and not cmd.parse("Set-SimRate 48").ok,"sim rate "+str(cmd.parse("Set-SimRate 0.25"))+" "+str(cmd.parse("Set-SimRate 48")))
     check(cmd.parse("Get-Command 配平").info.commands.size()>=3,"help filter")
     check(cmd.complete("Set-FlightPlan -air").has("-Aircraft"),"flag suggestion")
@@ -69,6 +80,10 @@ func _test()->void:
     var old:Dictionary=host.selection.duplicate(true)
     var invalid:Dictionary=await cmd.line("Set-FlightPlan -Aircraft J-7G -Runway INVALID")
     check(not invalid.ok and old==host.selection,"invalid transaction")
+    for invalid_plan in ['Set-FlightPlan -Runway ""','Set-FlightPlan -Weather ""',
+            "Set-FlightPlan -Fuel 0.5 -FuelKg 300","Set-FlightPlan -FuelKg -0.5","Set-FlightPlan"]:
+        var invalid_result:Dictionary=await cmd.line(invalid_plan)
+        check(not invalid_result.ok and old==host.selection,"partial change "+invalid_plan)
     host.mode=Host.State.REPLAY
     var fail:Dictionary=await cmd.line("Set-FlightPlan -Hour 7")
     check(not fail.ok,"replay mutated")

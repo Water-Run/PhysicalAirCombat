@@ -366,6 +366,7 @@ json instruments(const AircraftSlot& a) {
         const auto& tank=s.tanks[i];
         fuel_cells.push_back({{"kg",rounded(f.tanks_kg[i],100.)},{"pickup",rounded(tank.wet)},
             {"wallM2",rounded(tank.vent_m2,1.e7)},{"wallKgS",rounded(tank.outflow_kg_s,10000.)},
+            {"apparentG",vector(tank.apparent)},
             {"ports",tank.ports},{"collector",rounded(tank.collector)},{"pressure",rounded(tank.pressure)},{"open",tank.open}});
     }
     return {

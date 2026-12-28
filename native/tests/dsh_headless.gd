@@ -22,6 +22,7 @@ class Host extends Node:
 	var home = preload("res://home.gd").new()
 	var llm_modal: Control
 	var command_console: Control
+	var agent_panel: Control
 	var binding_sheet: Control
 	var guide: Control
 	var flight: Node
@@ -33,7 +34,7 @@ class Host extends Node:
 	var tape := TAPE.new()
 	var driver := {"throttle": 0.0}
 	var meter := preload("res://store_meter.gd").new()
-	var models := ["F-20", "J-7G"]
+	var models := ["F-20", "J-7G", "F-15C"]
 	var fields := []
 	var preferences := {"fov": 64}
 	var selection := {"aircraft": "F-20", "hour": 12, "runway": 0, "weather": 0, "scenario": 0, "fuel": 0.75, "loadout": 3}
@@ -43,6 +44,9 @@ class Host extends Node:
 
 	func close_agent_panel() -> void:
 		panel_closed = true
+
+	func _save_settings() -> void:
+		pass
 
 	static func marks(n: int) -> Image:
 		var img := Image.create(64, 48, false, Image.FORMAT_RGB8)
@@ -137,6 +141,7 @@ func _run() -> void:
 	check(image_one.get("mimeType") == "image/png" and image_one != image_two, "lossless sample encoding")
 	_check_projection()
 	_check_responses()
+	await _check_commands()
 	await _check_keys()
 	await _check_links()
 	await _check_capture()
@@ -245,6 +250,27 @@ func _check_keys() -> void:
 	app.driver.erase("hotas")
 	var defaults := await dsh.commands.line("Find-Manual -Query gear_up")
 	check(defaults.binding_source == "default", "unconfigured test host announced a custom profile")
+
+func _check_commands() -> void:
+	var executed := dsh.commands.executed
+	for row in [["gear", 2], ["flaps", .2], ["mode", 2.5], ["eject", 0], ["trim", -1.2]]:
+		var args := {"commands": [{"key": row[0], "value": row[1]}]}
+		var response := await dsh.loop._execute_tool("aircraft_command", args, "validation", dsh.config)
+		check(not response.ok, "DSH accepted invalid switch " + row[0])
+	check(dsh.commands.executed == executed, "invalid switch reached handler")
+	var command := {"key": "gear", "value": 1}
+	var too_many := []
+	too_many.resize(33)
+	too_many.fill(command)
+	check(not dsh.commands.prepare("aircraft_command", {"commands": too_many}).ok, "accepted more controls than the physical interface")
+	app.mode = Host.State.PAUSE
+	app.preferences["labels"] = true
+	app.preferences["quality"] = 2
+	var off := await dsh.commands.line('Set-Settings -Changes {"labels":"false"}')
+	check(off.ok and not app.preferences.labels, "the string false enabled a setting")
+	var invalid := await dsh.commands.line('Set-Settings -Changes {"labels":"maybe","quality":1.5}')
+	check(not invalid.ok and app.preferences.quality == 2 and not app.preferences.labels, "mistyped setting changed the profile")
+	app.mode = Host.State.MENU
 
 func _check_links() -> void:
 	var home = app.home
@@ -427,6 +453,14 @@ func _check_recording() -> void:
 		check(false, "opening local simulation data")
 		return
 	app.mode = Host.State.PAUSE
+	var original := app.selection.duplicate(true)
+	var legacy := await dsh.commands.line("Set-FlightPlan -Aircraft F-15C -Stations [0,0,0,0,0,0]")
+	check(legacy.ok and legacy.selection.stations.size() == 8 and app.selection.stations.size() == 8, "legacy configuration did not use actual station count")
+	var invalid := await dsh.commands.line("Set-FlightPlan -Aircraft F-20 -Stations [0,0,0]")
+	check(not invalid.ok and app.selection == legacy.selection, "failed plan changed the aircraft")
+	var preset := await dsh.commands.line("Set-FlightPlan -Loadout 3")
+	check(preset.ok and not app.selection.has("stations") and app.selection == preset.selection, "old station overrides survived preset selection")
+	app.selection = original
 	var config := {"aircraft": "F-20", "scenario": 0, "runway": 0, "weather": 1, "assist": false,
 		"assistLevel": 0, "physicsHz": 480, "loadout": 3, "fuel": .75, "hour": 11., "sandbox": 1,
 		"testHeight": 1200., "testSpeed": 142., "testSink": 0., "testBank": 0., "testPitch": 1.}
@@ -439,6 +473,8 @@ func _check_recording() -> void:
 	var initial := app.frame.duplicate(true)
 	var gear := await dsh.commands.line("Set-Gear 1")
 	check(gear.ok and gear.state_after.gear_down and gear.state_after.gear_extension == 0., "selector moved the actuator without a physics step")
+	var second_engine := await dsh.commands.line('Invoke-Aircraft -Commands [{"key":"gear","value":0},{"key":"engine2","value":1}]')
+	check(not second_engine.ok and app.frame.state.gearDown, "single engine accepted a partial command group")
 	var rejected := await dsh.commands.line("Set-FlightControl -Pitch 2")
 	check(not rejected.ok, "out-of-range paused controls accepted")
 	var trim := await dsh.commands.line("Set-PitchTrim -Value 0.08")
@@ -480,6 +516,9 @@ func _check_recording() -> void:
 		"instrument and load readings")
 	check(readings.systems.pump_lps == final.state.pumpLps and readings.systems.bus_current_a == final.state.current,
 		"hydraulic and electrical readings")
+	check(readings.engines[0].stage_name == "运行" and readings.engines[0].start_inhibited_by == "" and
+		readings.engines[0].actual_lever == final.state.engines[0].lever, "engine stage and inhibit did not match the flight instruments")
+	check(readings.flight.tanks[2].apparentG == final.state.tanks[2].apparentG, "apparent gravity did not reach telemetry")
 	_check_accessories(initial, final, readings)
 	var future := await dsh.commands.line("Get-FlightTelemetry -CompareTick 49")
 	check(not future.ok and viewer.cursor == 48 and viewer.frame == app.tape.result(48).frame, "comparison changed cursor or accepted future data")
@@ -499,6 +538,9 @@ func _check_recording() -> void:
 	check(one.advanced_steps == 1 and one.advanced_seconds == 1.0 / 480.0, "single tick rounded to zero")
 	var tick_now := int(app.frame.tick)
 	app.last_mode = Host.State.REMOTE
+	var watch := await dsh.commands.line("Set-Gear 0")
+	var restart := await dsh.commands.line("Invoke-Sortie -Action restart", "player", true)
+	check(not watch.ok and not restart.ok, "observer queued controls or restarted the local world")
 	var remote := await dsh.commands.line("Set-FlightControl -Throttle 0.05 -AdvanceSeconds 1")
 	check(not remote.ok and app.driver.throttle == .67 and app.frame.tick == tick_now, "paused remote session changed local controls")
 	app.last_mode = Host.State.LOCAL

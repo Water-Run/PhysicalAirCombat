@@ -36,7 +36,7 @@ func report(label_:String,f:Dictionary,field:PackedFloat32Array)->void:
     var craft:RIG=studio.rig
     craft.restore_structure()
     craft.load_field(field)
-    craft.pose(f.own,float(f.tick)/120.,f.state)
+    craft.pose(f.own,float(f.tick)/maxf(1.,float(f.get("hz",record.header.hz))),f.state)
     for kind in ["aft","oblique","underside"]:
         var eye:Vector3={"aft":Vector3(4.,2.4,13.),"oblique":Vector3(-8.1,9.3,6.3),"underside":Vector3(-4.,-7.3,.7)}[kind]
         var aim:Vector3={"aft":Vector3(0.,.12,3.6),"oblique":Vector3(0.,0.,1.9),"underside":Vector3(0.,-.2,-.7)}[kind]
@@ -49,11 +49,7 @@ func report(label_:String,f:Dictionary,field:PackedFloat32Array)->void:
 func run()->void:
     var last:=record.at_tick(int(flags[1]))
     var saved:=record.result(last)
-    var cfg:Dictionary=record.header.config
-    for key in ["scenario","weather","runway","seed","players","loadout","reliability","assistLevel","wearMode"]:
-        if cfg.has(key):cfg[key]=int(cfg[key])
-    if cfg.has("stations"):cfg.stations=cfg.stations.map(func(index):return int(index))
-    if cfg.has("wind_north") and not cfg.has("pressure_msl"):cfg["pressure_msl"]=cfg.get("pressure",1013.25)
+    var cfg:=record.rerun_config()
     if "no-render" not in flags:
         studio=STUDIO.new()
         root.add_child(studio)

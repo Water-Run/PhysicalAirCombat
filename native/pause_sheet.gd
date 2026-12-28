@@ -509,6 +509,9 @@ func _select_part(part:int,child:=-1)->void:
             values.append_array([["余油","%.2f kg"%tank.kg],["集油余量","%.2f kg"%tank.collector],
                 ["吸油口浸没","%.0f %%"%(100.*tank.pickup)],["供油压力","%.0f %%"%(100.*tank.pressure)],
                 ["供油通路","可用" if tank.open else "中断"]])
+            if tank.has("apparentG"):
+                var pull:Array=tank.apparentG
+                values.append(["右 / 上 / 后","%+.2f %+.2f %+.2f g"%pull])
             if tank.has("wallM2"):
                 values.append_array([["油箱壁破口","%.2f cm²"%(float(tank.wallM2)*10000.)],
                     ["破口流量","%.3f kg/s"%float(tank.wallKgS)]])

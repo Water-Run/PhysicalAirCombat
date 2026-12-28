@@ -169,6 +169,17 @@ def main():
             assert server.verified == {"openai", "anthropic", "gemini"}
             sessions = list(Path(tmp).rglob("*.jsonl"))
             assert sessions and all(KEY.encode() not in f.read_bytes() for f in sessions)
+            archives = list(Path(tmp).rglob("*.acr"))
+            assert len(archives) == 1
+            trace = [*cmd[:cmd.index("-s")], "-s", "res://tests/supply_trace.gd", "--",
+                     str(archives[0]), "--rerun"]
+            probe = subprocess.run(trace, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                   text=True, encoding="utf8", errors="replace", timeout=30, creationflags=flags)
+            assert probe.returncode == 0 and "ERROR:" not in probe.stdout, probe.stdout[-1500:]
+            report = json.loads(next(line for line in probe.stdout.splitlines() if line.startswith("{")))
+            assert report["frames"] == 49 and report["hz"] == 480 and not report["first_difference"]
+            assert report["recorded"] == report["rerun"]
+            print("DSH recorded supply and independent rerun agree")
             print("DSH loopback image counter passed for all three adapters")
         finally:
             server.shutdown()

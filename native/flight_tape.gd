@@ -134,6 +134,19 @@ static func _instant_input(request:Dictionary)->Dictionary:
 static func _number(value:Variant)->bool:
     return (value is float or value is int) and is_finite(value)
 
+# JSON headers decode integral settings as floats. Keep the archived clock
+# and legacy pressure mapping identical for every input-based comparison.
+func rerun_config()->Dictionary:
+    var config:Dictionary=header.config.duplicate(true)
+    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","reliability",
+            "assistLevel","wearMode","day","sandbox","testWeapon","testDirection"]:
+        if config.has(key):config[key]=int(config[key])
+    config["physicsHz"]=int(header.hz)
+    if config.has("stations"):config.stations=config.stations.map(func(x):return int(x))
+    if config.has("wind_north") and not config.has("pressure_msl"):
+        config["pressure_msl"]=config.get("pressure",1013.25)
+    return config
+
 func accepted_input(request:Dictionary,tick:int)->void:
     if not running or header.stream!="physics" or tick!=last_tick:return
     var action:=_instant_input(request)

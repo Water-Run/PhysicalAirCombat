@@ -29,6 +29,7 @@ static func replay_coverage(app:Node)->Dictionary:
         "first_tick":int(viewer.ticks[0]) if not viewer.ticks.is_empty() else null}
 
 static func recent(app:Node,limit:int)->Array:
+    if limit<=0:return []
     var sample:=snapshot(app)
     if sample.is_empty():return []
     if app.mode!=app.State.REPLAY:
