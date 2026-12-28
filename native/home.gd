@@ -232,6 +232,9 @@ func _performance(margin:float)->void:
 
 func _view_buttons()->void:
     var names:=RIG.STATIC_ICONS
+    _last_light=_light_scheme()
+    C.apply_palette(_last_light,preferences.accent)
+    theme=C.theme()
     mode_buttons.clear()
     for i in names.size():
         var btn:=C.button(page,"",28.+i*49.,89.,46.,45.,_inspection.bind(RIG.STATIC_MODES[i]),"selected" if inspection==RIG.STATIC_MODES[i] else "dark",names[i])
@@ -315,7 +318,7 @@ func _title(value:String,x:float,y:float,w:float) -> void:
     C.label(page,value,x,y,w,48,32,C.INK,1)
 
 func _field_title(value:String,x:float,y:float,w:float) -> void:
-    C.label(page,value,x,y,w,25,16,Color("c6cbd2"))
+    C.label(page,value,x,y,w,25,16,C.MUTED)
 
 func _settings_line(label_:String,key:String,y:float,media:=false)->void:
     var x:=60. if media else side+34.
@@ -516,8 +519,6 @@ func _content()->void:
     page=reader
     _hero()
     page=parent
-    reader.set_meta("fixed_preview",section==4 and entry.get_slice("/",0) in ["air","load"])
-    if _light_scheme():C._light(reader)
 
 
 func _focus_mark(target:String,x:float,y:float,w:float,h:float)->void:
@@ -526,7 +527,7 @@ func _focus_mark(target:String,x:float,y:float,w:float,h:float)->void:
     mark.mouse_filter=MOUSE_FILTER_IGNORE
     var box:=StyleBoxFlat.new()
     box.bg_color=Color(C.BLUE,.09)
-    box.border_color=C.BLUE.lightened(.35)
+    box.border_color=C.PALE
     box.set_border_width_all(2)
     box.set_corner_radius_all(3)
     mark.add_theme_stylebox_override("panel",box)
@@ -685,7 +686,7 @@ func _load_selector()->void:
     var width:=minf(412.,side-left-15.)
     tip_readout=C.label(page,"",left,y,width,45.,15,C.INK,2)
     tip_readout.name="WingOffsets"
-    tip_readout.add_theme_stylebox_override("normal",C.rect(Color("16191fdf"),12.))
+    tip_readout.add_theme_stylebox_override("normal",C.rect(C.FLOATING,12.))
     tip_readout.tooltip_text="左右翼尖相对各自翼根的垂直位移，沿机体向上为正。扣除原始上反角，小翼取根部。"
     tip_readout.mouse_filter=Control.MOUSE_FILTER_PASS
 
@@ -725,7 +726,6 @@ func _hangar()->void:
         b.tooltip_text=LABELS.full_name(name_)
         if not name_ in aircraft_options:
             var badge:=C.label(b,"AI",0.,0.,42.,24.,14,Color.WHITE,2)
-            badge.set_meta("fixed_preview",true)
             badge.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
             badge.offset_left=-63.
             badge.offset_right=-16.
@@ -882,7 +882,7 @@ func _sea_controls(offset:float)->void:
         offset=28.
         y+=51.
     var w:=minf(381.,side-offset-20.)
-    C.divider(page,offset,y,w,45.,Color("171b20e8"))
+    C.divider(page,offset,y,w,45.,C.FLOATING)
     var label:=C.label(page,"",offset+12.,y,76.,45.,17,C.INK,2)
     var bar:=HSlider.new()
     bar.name="SkyTime"
@@ -935,9 +935,9 @@ func _toggle_music()->void:
     redraw_page()
 
 func _blueprint(parent:Control,w:float,h:float)->void:
-    C.divider(parent,0.,64.,w,h,Color("0a121c"))
-    for i in 16:C.divider(parent,w*(i+.5)/16.,64.,1.,h,Color("9bc3e80b"))
-    for i in 12:C.divider(parent,0.,64.+h*(i+.5)/12.,w,1.,Color("9bc3e80b"))
+    C.divider(parent,0.,64.,w,h,C.CANVAS)
+    for i in 16:C.divider(parent,w*(i+.5)/16.,64.,1.,h,C.GRID)
+    for i in 12:C.divider(parent,0.,64.+h*(i+.5)/12.,w,1.,C.GRID)
 
 func _hero()->void:
     if section in [2,6,7]:
@@ -967,10 +967,10 @@ func _hero()->void:
             sample.frame={"id":model}
             sample.preview=true
             C.place(page,sample,panel_x,64.,side-panel_x,size.y-64.)
-            C.label(page,"Ctrl + L    切换画面内标签",panel_x+24.,size.y-65.,360.,36.,16,C.INK)
+            C.label(page,"Ctrl + L    切换画面内标签",panel_x+24.,size.y-65.,267.,36.,16,C.INK).add_theme_stylebox_override("normal",C.rect(C.FLOATING,12.))
             return
         if display not in [1,2]:
-            _shade(0,size.y-246.,side,246.,Color("060a0f00"),Color("05090ef1"),true)
+            _shade(0,size.y-246.,side,246.,Color(C.BASE,0.),Color(C.BASE,.96),true)
             var short_title:=LABELS.short_name(model)
             C.label(page,short_title,45.,size.y-147.,side-90.,83.,58,C.INK,1)
             var alias_name:=LABELS.alias(model,preferences.naming)
@@ -1002,6 +1002,9 @@ func _hero()->void:
             expanded_map=not expanded_map
             redraw_page(),"dark","arrow--left" if expanded_map else "map",17)
         choose.name="MapPicker"
+        choose.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT if expanded_map else HORIZONTAL_ALIGNMENT_CENTER
+        choose.alignment=HORIZONTAL_ALIGNMENT_LEFT if expanded_map else HORIZONTAL_ALIGNMENT_CENTER
+        choose.add_theme_constant_override("icon_max_width",23)
         choose.tooltip_text="收起地图" if expanded_map else "展开地图 · "+LABELS.STRAIT_TITLE
         C.button(page,"收起" if expanded_fleet else "机型",side-129.,size.y-119. if expanded_fleet else size.y-77.,102.,43.,
             func():expanded_fleet=not expanded_fleet;redraw_page(),"dark","chevron--down" if expanded_fleet else "plane",15)
@@ -1022,10 +1025,10 @@ func _hero()->void:
         else:
             var summary:=C.label(page,"%s    /    %s   %s"%[location,forecast,preload("res://flight_history.gd").stamp(roundi(time_of_day*3600.))],
                 93.,144.,484.,36.,16,C.INK)
-            summary.add_theme_color_override("font_shadow_color",Color("000000cf"))
-            summary.add_theme_constant_override("shadow_offset_y",1)
+            summary.add_theme_stylebox_override("normal",C.rect(C.FLOATING,12.))
+            summary.size.x=minf(484.,C.font().get_string_size(summary.text,HORIZONTAL_ALIGNMENT_LEFT,-1.,16).x+26.)
         return
-    C.divider(page,0.,64.,side if section in [3,4] else size.x,size.y-64.,Color("101318"))
+    C.divider(page,0.,64.,side if section in [3,4] else size.x,size.y-64.,C.CANVAS)
     if section==4:
         _read_entry()
     elif section==1:
@@ -1099,8 +1102,6 @@ func _view_settings()->void:
         C.place(page,appearance,0.,64.,side,size.y-64.)
         appearance.apply.connect(func(key,v):
             preferences[key]=v
-            C.accent(preferences.accent)
-            theme=C.theme()
             settings_changed.emit()
             redraw_page())
         appearance.back.connect(func():appearance_open=false;redraw_page())
@@ -1171,6 +1172,9 @@ func _view_settings()->void:
 
 func redraw_page()->void:
     if not ready_ui or size.x<430. or size.y<320.:return
+    _last_light=_light_scheme()
+    C.apply_palette(_last_light,preferences.accent)
+    theme=C.theme()
     mode_buttons.clear()
     performance=null
     fuel_slider=null
@@ -1194,16 +1198,16 @@ func redraw_page()->void:
         page.add_child(view_area)
         view_area.hide()
         _content()
-        C.divider(page,0.,64.,width_,size.y-64.,Color("17191dfb"))
-        C.divider(page,width_-1.,64.,1.,size.y-64.,Color("ffffff17"))
+        C.divider(page,0.,64.,width_,size.y-64.,C.BASE)
+        C.divider(page,width_-1.,64.,1.,size.y-64.,C.RULE)
     else:
         var offset:=_nav_width() if section==7 else 0.
         C.place(page,view_area,offset,64.,side-offset,size.y-64.)
         _hero()
-        if section!=8:C.divider(page,side,62.,width_,size.y-62.,Color("17191dfb"))
-        C.divider(page,side,64.,1.,size.y-64.,Color("ffffff17"))
+        if section!=8:C.divider(page,side,62.,width_,size.y-62.,C.BASE)
+        C.divider(page,side,64.,1.,size.y-64.,C.RULE)
     C.divider(page,0.,.0,size.x,64.,C.BASE)
-    C.divider(page,0.,63.,size.x,1.,Color("41454c"))
+    C.divider(page,0.,63.,size.x,1.,C.RULE)
     var brand:=TextureRect.new()
     brand.texture=preload("res://aircombat.svg")
     brand.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -1215,7 +1219,7 @@ func redraw_page()->void:
         var brand_end:=80.+C.font(1).get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
         C.label(page,title,79.,7.,brand_end-73.,48.,24,C.INK,1)
         dx=brand_end+40.
-        C.divider(page,brand_end+18.,18.,1.,27.,Color("515256"))
+        C.divider(page,brand_end+18.,18.,1.,27.,C.RULE)
     var w:=minf(117.,floorf((size.x-dx-15.)/10.))
     var icons:=w>=108.
     var right_x:=size.x-4.*w-15.
@@ -1244,10 +1248,6 @@ func redraw_page()->void:
             C.divider(page,0.,64.,_nav_width(),size.y-64.,C.BASE)
             _directory(PREFS,"labels",SETTING_ITEMS)
             _labels()
-            if _light_scheme():
-                for child in page.get_children():
-                    if child is Control and child.position.x<_nav_width() and child.position.y>=64. and child.size.x<=_nav_width():
-                        C._light(child)
         9:
             if trial.is_empty():
                 trial=config.duplicate(true)
@@ -1255,13 +1255,11 @@ func redraw_page()->void:
                 trial["trialSpeed"]=.25
             var editor:=preload("res://sandbox.gd").new()
             editor.name="Sandbox"
-            editor.runtime=runtime
+            editor.data_root=bay.data_root
             C.place(page,editor,0.,64.,size.x,size.y-64.)
             editor.back.connect(_navigate.bind(0))
             editor.run_trial.connect(func(v):run_trial.emit(v))
             editor.setup(trial,catalog,fields,charts,_light_scheme())
-    _last_light=_light_scheme()
-    if _last_light:C.daylight(page,side if section in [0,2,6,7] else 0.)
 
 var _last_light:=false
 var _last_check_ms:=0
@@ -1276,11 +1274,14 @@ func _light_scheme()->bool:
     return false
 
 func _process(_dt:float)->void:
-    if not ready_ui or not is_visible_in_tree() or int(preferences.palette)<2:return
+    if not ready_ui or int(preferences.palette)<2:return
     var now:=Time.get_ticks_msec()
     if now<_last_check_ms:return
     _last_check_ms=now+(2500 if preferences.palette==2 else 15000)
-    if _light_scheme()!=_last_light:redraw_page()
+    var day:=_light_scheme()
+    if not is_visible_in_tree():
+        C.apply_palette(day,preferences.accent)
+    elif day!=_last_light:redraw_page()
 
 func clear_connection()->void:
     connection.key=""

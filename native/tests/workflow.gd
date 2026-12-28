@@ -27,6 +27,9 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
+    if app.arguments.has("--interface-qa") or app.arguments.has("--interface-flight-qa"):
+        await preload("res://tests/interface.gd").new().run(self)
+        return
     if app.arguments.has("--overlay-qa"):
         await _overlays()
         return
@@ -1097,15 +1100,24 @@ func _trial_library()->void:
             var cfg:Dictionary=editor.conditions()
             var result=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"start","config":cfg})))
             if not ensure(result!=null and result.get("ok",false),"cannot start "+str(i)+" "+str(result).left(100)):return
+            var preview:Dictionary=editor.studio.rig.last_pose
+            for key in ["gear","legs","mechanism","compression","motors","intake","mounts","angles"]:
+                if not ensure(preview[key]==result.own[key],"trial pose "+str(i)+" diverged for "+key):return
+            if not ensure(preview.gear==float(cfg.testGear) and editor.studio.frame.state.engines[0].run!=cfg.testCold,"configuration not applied"):return
             if cfg.testSea and not ensure(absf(result.own.position[0]-24.)<.0001,"sea location"):return
             if cfg.testPair and not ensure(result.peers.size()==1,"second body absent"):return
             if cfg.testPair:
+                if not ensure(editor.other.last_pose.angles==result.peers[0].angles and editor.other.last_pose.mechanism==result.peers[0].mechanism,"peer pose mismatch"):return
                 if not ensure(editor.other.id==cfg.testPeer,"different object in preview"):return
                 if not ensure(result.peers[0].id==cfg.testPeer,"different object in trial"):return
             if cfg.sandbox>1:
                 if not ensure(result.objects.size()==1 and int(result.objects[0].type)==int(editor.path.model),"wrong trial object"):return
             if i==group[1][0] or i in [5,6,41,42,44,45]:await grab("test-page-"+str(i),5)
             else:await get_tree().process_frame
+            if i==7:
+                var image:Image=editor.studio.get_texture().get_image()
+                var footprint:=image.get_used_rect()
+                if not ensure(footprint.size.x>image.get_width()*.25 and footprint.size.x>footprint.size.y*1.4,"unsettled landing preview"):return
     if not ensure(seen.size()==editor.PRESETS.size() and app.selection==original,"missing trial or changed plan"):return
     print("Independent trials ",seen.size()," groups ",editor.GROUPS.size()," errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

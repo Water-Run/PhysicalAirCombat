@@ -3,7 +3,6 @@ extends Control
 const C=preload("res://carbon.gd")
 const DRIVER=preload("res://input.gd")
 const CAMERA=preload("res://camera.gd")
-const WINDOW=Color("10151deb")
 const MODES:=["导航","搜索","垂扫","轴向","头瞄","导引","对地"]
 const BRIEF:=["","接通电源启动发动机，起飞后收轮","解除驻车，起飞并收轮","进近着陆并减速脱离",
     "保持编队","完成空中拦截","到达训练区并命中标志","控制受损飞机返航","完成双机对抗"]
@@ -97,6 +96,7 @@ func layout()->void:
     for i in controls.size():
         var values:Array=controls[i]
         var btn:=C.button(above,"",right-(i+1)*55.,top,50.,47.,_dispatch.bind(values[1]),"dark",values[0])
+        btn.add_to_group("flight_overlay_panels")
         btn.tooltip_text=values[2]
         btn.focus_mode=Control.FOCUS_NONE
     if on_glass:
@@ -114,14 +114,15 @@ func layout()->void:
         fire.button_up.connect(func():input.trigger_touch=false)
         fire.focus_mode=Control.FOCUS_NONE
     panel=Control.new()
-    C.place(above,panel,size.x-428.,83.,404.,762.)
+    C.place(above,panel,size.x-428.,83.,404.,724.)
+    panel.add_to_group("flight_overlay_panels")
     _build_panel()
     panel.visible=panel_open
     above.visible=not clean or panel_open
     queue_redraw()
 
 func _build_panel()->void:
-    C.divider(panel,0.,0.,404.,756.,Color("15171bf6"))
+    C.divider(panel,0.,0.,404.,panel.size.y,C.FLOATING)
     C.label(panel,"控制面板",22,15,271,39,23,C.INK,1)
     C.button(panel,"",340.,8.,53.,48.,_dispatch.bind("panel"),"ghost","close").focus_mode=Control.FOCUS_NONE
     C.divider(panel,0,64,404,1)
@@ -132,7 +133,7 @@ func _build_panel()->void:
         item.focus_mode=Control.FOCUS_NONE
         nav.append(item)
     _key_button("回中","center",295.,158.,90.,47.)
-    _key_button("弹射 ×3","eject",213.,11.,112.,45.,"danger").tooltip_text="连续三次确认 · Ctrl + E 或 J"
+    _key_button("弹射 ×3","eject",213.,11.,112.,45.,"danger").tooltip_text="按住 Ctrl 连按三次 E，或按住 J 三秒"
     var sections:=[
         ["动力与地面", [["电源","power"],["启动","start"],["停车","stop"],
             ["左发","engine1"],["右发","engine2"],["座舱盖","canopy"],
@@ -270,7 +271,7 @@ func _text(t:String,at:Vector2,px:=16,color:=C.INK,weight:=2,align:=0) -> void:
 func _line(a:Vector2,b:Vector2,c:Color,w:=1.)->void:draw_line(a,b,c,w,true)
 
 func _touch_controls()->void:
-    draw_rect(lever_rect,WINDOW)
+    draw_rect(lever_rect,C.FLOATING)
     var y:=lever_rect.end.y-lever_rect.size.y*input.throttle
     _line(Vector2(77.,lever_rect.position.y+6),Vector2(77.,lever_rect.end.y-5.),C.RULE,6.)
     _line(Vector2(77.,lever_rect.end.y-6),Vector2(77.,y),C.BLUE,6.)
@@ -278,24 +279,24 @@ func _touch_controls()->void:
         Vector2(118.,lerpf(lever_rect.end.y,lever_rect.position.y,.84)),C.WARN,2.)
     draw_rect(Rect2(42.,y-8.,72.,16.),C.PALE)
     _text("THR %02d"%roundi(input.throttle*100.),Vector2(37.,lever_rect.position.y-12),18)
-    draw_circle(pad_center,116.,Color("11191e70"))
-    draw_arc(pad_center,116.,0.,TAU,64,Color("f4f4f488"),2.,true)
+    draw_circle(pad_center,116.,Color(C.BASE,.59))
+    draw_arc(pad_center,116.,0.,TAU,64,C.MUTED,2.,true)
     var stick:=input.touch_stick if input.touching else Vector2(state.axes[0],state.axes[1])
     draw_circle(pad_center+stick*107.,32.,Color(C.BLUE,.6))
-    draw_arc(pad_center+stick*107.,31.,0.,TAU,32,Color("ffffffac"),2.,true)
-    _line(pad_center+Vector2(-153.,140.),pad_center+Vector2(153.,140.),WINDOW,28.)
+    draw_arc(pad_center+stick*107.,31.,0.,TAU,32,C.INK,2.,true)
+    _line(pad_center+Vector2(-153.,140.),pad_center+Vector2(153.,140.),C.FLOATING,28.)
     draw_circle(pad_center+Vector2(input.yaw_touch*138.,140.),16.,C.PALE)
 
 func _hold_ring(fill:float)->void:
     var o:=size*.5
     var tint:=C.WARN
-    draw_circle(o,48.,Color("09131eeb"))
-    draw_arc(o,42.,0.,TAU,96,Color("435161"),4.,true)
+    draw_circle(o,48.,C.FLOATING)
+    draw_arc(o,42.,0.,TAU,96,C.RULE,4.,true)
     draw_arc(o,42.,-PI*.5,-PI*.5+TAU*fill,96,tint,5.,true)
     draw_string(C.font(2),o+Vector2(-40,13),str(ceili(3.*(1.-fill))),HORIZONTAL_ALIGNMENT_CENTER,80.,35,C.INK)
     # A pilot, bucket seat and upward escape arrow, below the ring.
     var b:=o+Vector2(0.,76.)
-    draw_circle(b,23.,Color("09131ed9"))
+    draw_circle(b,23.,C.FLOATING)
     draw_polyline(PackedVector2Array([b+Vector2(-14,-6),b+Vector2(-9,9),b+Vector2(6,9)]),C.INK,2.6,true)
     draw_circle(b+Vector2(-5,-6),3.,C.INK)
     draw_polyline(PackedVector2Array([b+Vector2(-5,-2),b+Vector2(-2,4),b+Vector2(7,4),b+Vector2(10,11)]),C.INK,2.4,true)

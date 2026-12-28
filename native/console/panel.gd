@@ -26,7 +26,8 @@ var cursor:=-1
 var stem:=""
 var start_col:=0
 var tail:=""
-var log_entries:=0
+var output_rows:Array=[]
+var heading:Label
 
 func setup(runtime:Node)->void:
     name="CommandConsole"
@@ -34,10 +35,9 @@ func setup(runtime:Node)->void:
     host=runtime
     router=host.commands
     sheet.theme=C.theme()
-    sheet.add_theme_stylebox_override("panel",C.rect(Color("10151bf8"),0.,2.,C.PALE))
     add_child(sheet)
     sheet.mouse_filter=Control.MOUSE_FILTER_STOP
-    C.label(sheet,"飞行控制台",23.,8.,175.,42.,22,C.INK,1)
+    heading=C.label(sheet,"飞行控制台",23.,8.,175.,42.,22,C.INK,1)
     C.place(sheet,state,201.,10.,490.,38.)
     state.add_theme_font_override("font",C.font(2))
     state.add_theme_font_size_override("font_size",14)
@@ -56,11 +56,6 @@ func setup(runtime:Node)->void:
     C.place(sheet,transcript,23.,58.,100.,100.)
     command.name="Command"
     command.placeholder_text="输入命令，例如 Find-Manual -Query 副翼"
-    for kind in ["normal","focus"]:
-        var surface:=C.rect(C.LAYER,12.,2.,C.PALE if kind=="focus" else C.RULE)
-        surface.content_margin_top=10.
-        surface.content_margin_bottom=6.
-        command.add_theme_stylebox_override(kind,surface)
     for i in 6:
         var pick:=C.button(sheet,"",55.,0.,120.,32.,_choose.bind(i),"dark","",15)
         pick.alignment=HORIZONTAL_ALIGNMENT_LEFT
@@ -88,6 +83,8 @@ func setup(runtime:Node)->void:
     host.config_changed.connect(func(_cfg):_badge())
     router.ran.connect(_invoked)
     host.show_console.connect(show_console)
+    _palette()
+    C.palette_events.changed.connect(_palette)
     _badge()
     _layout()
     clear()
@@ -141,14 +138,33 @@ func _choose(slot:int)->void:
     _replace()
     command.grab_focus()
 
-func _out(text:String,ink:=C.INK)->void:
-    if log_entries>128:
-        transcript.clear()
-        log_entries=0
-    transcript.push_color(ink)
-    transcript.add_text(text.left(16000)+("  …" if text.length()>16000 else "")+"\n")
+func _palette()->void:
+    sheet.add_theme_stylebox_override("panel",C.rect(C.PANEL,0.,2.,C.PALE))
+    for item in [heading,sheet.get_node("Prompt"),hint,more,state]:
+        item.add_theme_color_override("font_color",C.INK if item==heading else C.MUTED if item==more else C.PALE)
+    command.add_theme_color_override("caret_color",C.INK)
+    command.syntax_highlighter.clear_highlighting_cache()
+    for kind in ["normal","focus"]:
+        var surface:=C.rect(C.FIELD,12.,2.,C.PALE if kind=="focus" else C.RULE)
+        surface.content_margin_top=10.
+        surface.content_margin_bottom=6.
+        command.add_theme_stylebox_override(kind,surface)
+    transcript.clear()
+    for row in output_rows:_write(row)
+
+func _write(row:Array)->void:
+    transcript.push_color([C.INK,C.PALE,C.MUTED,C.WARN,C.DANGER][row[1]])
+    transcript.add_text(row[0])
     transcript.pop()
-    log_entries+=1
+
+func _out(text:String,ink:=C.INK)->void:
+    if output_rows.size()>128:
+        transcript.clear()
+        output_rows.clear()
+    var tone:=[C.INK,C.PALE,C.MUTED,C.WARN,C.DANGER].find(ink)
+    var row:=[text.left(16000)+("  …" if text.length()>16000 else "")+"\n",maxi(0,tone)]
+    output_rows.append(row)
+    _write(row)
 
 func _invoked(name_:String,source:String,ok:bool)->void:
     if source=="player":return
@@ -156,7 +172,7 @@ func _invoked(name_:String,source:String,ok:bool)->void:
 
 func clear()->void:
     transcript.clear()
-    log_entries=0
+    output_rows.clear()
     _out("Get-Command    列出命令      Get-Help Set-FlightPlan    查看参数和示例",C.PALE)
     _out("Tab / Shift+Tab    补全      ↑ ↓    历史      Enter    执行      Esc    关闭",C.MUTED)
 

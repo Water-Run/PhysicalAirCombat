@@ -77,11 +77,15 @@ var layout_width:=0.
 const STUDIO=preload("res://bay.gd")
 const RIG=preload("res://rig.gd")
 var studio:STUDIO
+# Use a separate session so the preview can read the exact initial frame
+# without resetting the main world's aircraft, snapshots or bench.
 var runtime:RefCounted
+var data_root:=""
+var pose_key:Dictionary={}
+var initial:Dictionary={}
 var preview:Control
 var summary:Label
 var panel:Control
-var day:=false
 var other:Node3D
 var other_id:=""
 var path:Dictionary={}
@@ -92,13 +96,17 @@ var relative_marker:=Vector3.ZERO
 var settings:Control
 
 
-func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,light:bool)->void:
+func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_light:bool)->void:
+    runtime=ClassDB.instantiate("FlightRuntime")
+    if runtime==null or not runtime.open(data_root):
+        C.label(self,"无法读取试验数据，请检查安装目录。",32.,32.,size.x-64.,52.,20,C.DANGER)
+        C.button(self,"返回飞行计划",32.,98.,187.,48.,back.emit,"secondary","arrow--left",16)
+        return
     draft=values
     draft.physicsHz=480
     aircraft=options
     bases=runways
     shapes=profiles
-    day=light
     if not draft.has("sandbox"):_apply(GROUPS[0][1][0])
     else:
         for g in GROUPS.size():
@@ -174,8 +182,8 @@ func _build()->void:
     C.full(self,panel)
     layout_width=clampf(size.x*.33,472.,555.)
     var left:=size.x-layout_width
-    C.divider(panel,0.,0.,left,size.y,Color("0c131c"))
-    C.divider(panel,left,0.,layout_width,size.y,Color("17191d"))
+    C.divider(panel,0.,0.,left,size.y,C.BASE)
+    C.divider(panel,left,0.,layout_width,size.y,C.PANEL)
     var group:Array=GROUPS[group_index]
     var width:=(left-58.)/GROUPS.size()
     for g in GROUPS.size():
@@ -194,7 +202,6 @@ func _build()->void:
     preview=Control.new()
     var above:=291. if group[1].size()>cols else 243.
     C.place(panel,preview,34.,above,left-68.,size.y-above-118.)
-    preview.set_meta("fixed_preview",true)
     preview.draw.connect(_plot)
     studio=STUDIO.new()
     preview.add_child(studio)
@@ -242,10 +249,11 @@ func _build()->void:
     C.label(settings,"本机型号",0.,0.,half,22.,15,C.MUTED)
     C.label(settings,"初始位置",right,0.,half,22.,15,C.MUTED)
     var choices:=aircraft.map(func(id):return DESIGN.title(id) if ResourceLoader.exists("res://generated/"+id+".pit.scn") else DESIGN.short_name(id)+"  ·  AI")
-    C.field(settings,choices,aircraft.find(draft.aircraft),0.,23.,half,38.,func(i):
+    var model_choice:=C.field(settings,choices,aircraft.find(draft.aircraft),0.,23.,half,38.,func(i):
         draft.erase("stations")
         draft.loadout=3
         _value("aircraft",aircraft[i]))
+    model_choice.add_theme_font_size_override("font_size",16)
     if draft.testSea:
         C.label(settings,"台湾海峡 · 海面",right,23.,half,38.,17,C.PALE,1)
     else:
@@ -258,7 +266,7 @@ func _build()->void:
     _number("坡度  /  °","testBank",0.,3.*row,half,-180.,180.,.01)
     _number("俯仰  /  °","testPitch",right,3.*row,half,-85.,85.,.01)
     var y:=4.*row
-    C.divider(settings,0.,y-5.,w,1.,Color("394452"))
+    C.divider(settings,0.,y-5.,w,1.,C.RULE)
     if draft.testPair:
         C.label(settings,"对象机",0.,y,half,22.,15,C.PALE)
         C.field(settings,aircraft.map(DESIGN.short_name),aircraft.find(draft.testPeer),0.,y+23.,half,38.,func(i):_value("testPeer",aircraft[i])).name="PeerType"
@@ -301,19 +309,43 @@ func _build()->void:
         right,y+23.,half,38.,func(i):_value("trialSpeed",RATES[i]))
     settings.custom_minimum_size=Vector2(w,y+64.)
     C.button(panel,"开始试验",left,size.y-68.,layout_width,68.,_start,"primary","arrow--right",21).name="LaunchTrial"
-    if day:C._light(panel)
     _refresh()
+    # A newly added SubViewport can render before its initial camera state
+    # reaches the renderer. Draw the settled state once without moving it.
+    if not RenderingServer.frame_post_draw.is_connected(_settle_preview):
+        RenderingServer.frame_post_draw.connect(_settle_preview,CONNECT_ONE_SHOT)
+
+func _settle_preview()->void:
+    if is_inside_tree() and is_instance_valid(studio) and preview.visible:_redraw()
+
+func _preview_frame()->bool:
+    var cfg:=conditions()
+    cfg.erase("trialSpeed")
+    if cfg!=pose_key:
+        var frame:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"start","config":cfg})))
+        if not frame.get("ok",false) or frame.get("tick",-1)!=0:return false
+        if draft.testPair and frame.peers.is_empty():return false
+        initial=frame
+        pose_key=cfg
+    var pose:Dictionary=initial.own
+    if studio.subject!=pose.id:
+        if is_instance_valid(studio.rig):
+            studio.remove_child(studio.rig)
+            studio.rig.queue_free()
+        studio.rig=RIG.new()
+        studio.add_child(studio.rig)
+        if not studio.rig.open(pose.id):return false
+        studio.subject=pose.id
+    studio.frame=initial
+    studio.rig.load_field(runtime.skin_field(0))
+    studio.rig.pose(pose,0.,initial.state)
+    # Trial paths use runway-relative coordinates. Keep the solved bank and
+    # pitch and remove only the absolute runway heading from both aircraft.
+    studio.rig.basis=RIG.orientation([pose.angles[0],pose.angles[1],0.])
+    return true
 
 func _refresh()->void:
     var profile:Dictionary=shapes[draft.aircraft]
-    if studio.subject!=draft.aircraft:
-        var cfg={"aircraft":draft.aircraft,"loadout":draft.loadout,"fuel":draft.testFuel*.01}
-        if draft.has("stations"):cfg["stations"]=draft.stations
-        if not studio.inspect(runtime,cfg,draft.aircraft,0,profile,"plan"):
-            push_error("Failed to prepare trial aircraft")
-            return
-    studio.rig.position=Vector3.ZERO
-    studio.rig.basis=RIG.orientation([draft.testBank,draft.testPitch,0.])
     var issue:=""
     if draft.testSink>draft.testSpeed*.97:
         issue="本机下沉速度过大，请降低至真空速的 97% 以内。"
@@ -321,6 +353,7 @@ func _refresh()->void:
         issue="对象机垂直速度过大，请降低至真空速的 97% 以内。"
     elif draft.sandbox>1 and draft.testRange>draft.testRelative*9.:
         issue="初始距离过大，请缩短距离或提高相对速度。"
+    if issue.is_empty() and not _preview_frame():issue="无法读取初始状态，请检查试验条件和挂载。"
     if is_instance_valid(scrub) and issue.is_empty():
         path=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"trial_path","config":conditions()})))
         if not path.get("ok",false):
@@ -331,11 +364,19 @@ func _refresh()->void:
             _place_pair()
             if draft.testPair and RIG.vec(path.start).length()<.42*(_extent(draft.aircraft)+_extent(draft.testPeer)):
                 issue="两机起点过近，请增加交会前置时间、速度差或间隔。"
-    elif not is_instance_valid(scrub):
-        var y_scale:=maxf(_extent(draft.aircraft)*1.07,profile.length_m*preview.size.y/preview.size.x*1.36)
-        studio.camera.look_at_from_position(Vector3(60.,6.,12.),Vector3.ZERO,Vector3.UP)
-        studio.camera.set_orthogonal(y_scale,.03,185.)
+    elif issue.is_empty():
+        var ground:=float(initial.state.agl)
+        var aircraft_height:=_extent(draft.aircraft)*1.07
+        var y_scale:=maxf(aircraft_height,profile.length_m*preview.size.y/preview.size.x*1.36)
+        var centre:=Vector3.ZERO
+        if ground<y_scale*.78:
+            centre.y=minf(0.,y_scale*.41-ground)
+            y_scale=maxf(y_scale,ground+aircraft_height*.61)
+        var distance:=_extent(draft.aircraft)*2.
+        studio.camera.look_at_from_position(centre+Vector3.RIGHT*distance,centre,Vector3.UP)
+        studio.camera.set_orthogonal(y_scale,.03,distance*2.)
         _redraw()
+    preview.visible=issue.is_empty()
     panel.get_node("LaunchTrial").disabled=not issue.is_empty()
     var title:String=GROUPS[group_index][0]
     if draft.testPair:title="%s    ·    %+.1f°    ·    %.0f km/h"%[DESIGN.short_name(draft.testPeer),draft.testAspect,draft.testPeerSpeed*3.6]
@@ -351,7 +392,9 @@ func _extent(id:String)->float:
 
 func _prepare_other()->bool:
     var id:String=draft.testPeer if draft.testPair else "store-%d"%int(path.model)
-    if other_id==id and is_instance_valid(other):return true
+    if other_id==id and is_instance_valid(other):
+        if draft.testPair:_pose_peer(other)
+        return true
     if is_instance_valid(other):
         studio.remove_child(other)
         other.queue_free()
@@ -359,18 +402,22 @@ func _prepare_other()->bool:
         var peer:=RIG.new()
         studio.add_child(peer)
         other=peer
-        var config:={"aircraft":id,"fuel":draft.testFuel*.01,"loadout":draft.loadout}
-        var state:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"stand","config":config,"steps":4,"parked":false})))
-        if not state.get("ok",false) or not peer.open(id):return false
-        peer.load_field(runtime.skin_field(0))
-        peer.pose(state.own,0.,state.state)
+        if not peer.open(id):return false
+        _pose_peer(peer)
     else:
         other=RIG.component(int(path.model))
         studio.add_child(other)
     other_id=id
     return true
 
+func _pose_peer(peer:RIG)->void:
+    var pose:Dictionary=initial.peers[0]
+    peer.load_field(runtime.skin_field(int(pose.slot)))
+    peer.pose(pose,0.)
+    peer.basis=RIG.orientation([pose.angles[0],pose.angles[1],pose.angles[2]-initial.own.angles[2]])
+
 func _redraw()->void:
+    studio.camera.force_update_transform()
     studio.render_target_update_mode=SubViewport.UPDATE_ONCE
     preview.queue_redraw()
     preview.get_meta("overlay").queue_redraw()
@@ -385,8 +432,7 @@ func _place_pair()->void:
     var point:=start.lerp(relative_marker,scrub.value)
     var centre:=point*.5
     other.position=point
-    if draft.testPair:other.basis=RIG.orientation([draft.testPeerBank,draft.testPeerPitch,draft.testAspect])
-    else:other.basis=Basis(Quaternion(Vector3.FORWARD,line.normalized()))
+    if not draft.testPair:other.basis=Basis(Quaternion(Vector3.FORWARD,line.normalized()))
     var size_m:=_extent(draft.aircraft)
     if draft.testPair:size_m=maxf(size_m,_extent(draft.testPeer))
     var lateral:=absf(point.y if side_view else point.x)
@@ -418,31 +464,40 @@ func _start()->void:
 func _plot()->void:
     var w:=preview.size.x
     var h:=preview.size.y
-    preview.draw_rect(Rect2(0.,0.,w,h),Color("121e2a"))
-    var centre:=Vector2(.5*w,.5*h)
+    preview.draw_rect(Rect2(0.,0.,w,h),C.CANVAS)
+    var centre:=Vector2(.5*w,.5*h) if is_instance_valid(scrub) else _screen(Vector3.ZERO)
+    if initial.is_empty():return
     var scale:=h/studio.camera.size
     var unit:=scale
     while unit<18.:unit*=2.
     while unit>76.:unit*=.5
     for j in range(-int(w/unit),int(w/unit)+1):
         var a:=centre.x+j*unit
-        if a>0. and a<w:preview.draw_line(Vector2(a,0),Vector2(a,h),Color("213042"))
+        if a>0. and a<w:preview.draw_line(Vector2(a,0),Vector2(a,h),C.GRID)
     for j in range(-int(h/unit),int(h/unit)+1):
         var a:=centre.y+j*unit
-        if a>0. and a<h:preview.draw_line(Vector2(0,a),Vector2(w,a),Color("213042"))
+        if a>0. and a<h:preview.draw_line(Vector2(0,a),Vector2(w,a),C.GRID)
     if not is_instance_valid(scrub):
         var angle:=asin(clampf(draft.testSink/draft.testSpeed,0.,1.))
         var slope:=Vector2(cos(angle),sin(angle))
-        preview.draw_line(centre,centre+slope*minf(w*.42,h*.45/maxf(.01,slope.y)),Color("ffad72"),2.,true)
-        preview.draw_line(Vector2(0,h-16),Vector2(w,h-16),C.MUTED,2.)
-        preview.draw_string(C.font(2),Vector2(15,23),"初始姿态示意",HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.PALE)
+        preview.draw_line(centre,centre+slope*minf(w*.42,h*.45/maxf(.01,slope.y)),C.TRAJECTORY,2.,true)
+        var agl:=float(initial.state.agl)
+        var ground_y:=centre.y+agl*scale
+        var surface:="海面" if draft.testSea else "地面"
+        if ground_y<=h-12.:
+            preview.draw_line(Vector2(0,ground_y),Vector2(w,ground_y),C.TEAL if draft.testSea else C.MUTED,2.)
+        else:surface+="在视野下方"
+        var gear:="放下" if initial.own.gear>.99 else "收起"
+        var engine:="运转" if initial.state.engines[0].run else "关闭"
+        preview.draw_string(C.font(),Vector2(15,25),"初始姿态    /    起落架%s    /    发动机%s"%[gear,engine],HORIZONTAL_ALIGNMENT_LEFT,-1,15,C.PALE)
+        preview.draw_string(C.font(),Vector2(15,minf(h-15.,ground_y-9.)),"%s    ·    离地 %.1f m"%[surface,agl],HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.MUTED)
 
 func _screen(p:Vector3)->Vector2:
     return studio.camera.unproject_position(p)*preview.size/Vector2(studio.size)
 
 func _overlay(target:Control)->void:
     if not is_instance_valid(scrub) or not path.get("ok",false) or not is_instance_valid(other):return
-    var color:=Color("ffb784")
+    var color:=C.TRAJECTORY
     var p:=_screen(other.position)
     var t:=_screen(relative_marker)
     var a:=_screen(Vector3.ZERO)

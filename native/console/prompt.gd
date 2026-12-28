@@ -17,13 +17,13 @@ class Syntax extends SyntaxHighlighter:
         var source:=get_text_edit().get_line(line)
         for token in words.search_all(source):
             var value:=token.get_string()
-            var color:=Color("e3eaf4")
-            if spans.is_empty():color=Color("7fb7ff")
-            elif value.begins_with('"') or value.begins_with("'"):color=Color("82ddbb")
-            elif value.is_valid_float():color=Color("ffc58a")
-            elif value.begins_with("-"):color=Color("d4aaff")
-            elif value.to_lower() in ["true","false","$true","$false","null"]:color=Color("58d5ec")
-            elif value in ["{","}","[","]",":",","]:color=Color("9cb4ca")
+            var color:=C.INK
+            if spans.is_empty():color=C.PALE
+            elif value.begins_with('"') or value.begins_with("'"):color=C.GOOD
+            elif value.is_valid_float():color=C.TRAJECTORY
+            elif value.begins_with("-"):color=C.contrast(Color("d4aaff"))
+            elif value.to_lower() in ["true","false","$true","$false","null"]:color=C.TEAL
+            elif value in ["{","}","[","]",":",","]:color=C.MUTED
             spans[token.get_start()]={"color":color}
         return spans
 

@@ -79,6 +79,7 @@ func open(dsh_runtime: Node, main_app: Node, ctx_tag: String, day_mode: bool) ->
 	app = main_app
 	context_tag = ctx_tag
 	light = day_mode
+	if not C.palette_events.changed.is_connected(_palette):C.palette_events.changed.connect(_palette)
 	history_open = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if dsh != null and not _connected_dsh:
@@ -92,6 +93,11 @@ func open(dsh_runtime: Node, main_app: Node, ctx_tag: String, day_mode: bool) ->
 	_rebuild()
 	if is_instance_valid(_input):
 		_input.grab_focus()
+
+func _palette() -> void:
+	light = C.LIGHT
+	if is_inside_tree() and visible:
+		_rebuild()
 
 func step_back() -> void:
 	if is_instance_valid(_file_dialog) and _file_dialog.visible:
@@ -176,7 +182,7 @@ func _rebuild() -> void:
 
 	# Backdrop scrim (click outside closes when not running)
 	var scrim := Button.new()
-	scrim.flat = true
+	scrim.flat = false
 	scrim.focus_mode = Control.FOCUS_NONE
 	scrim.add_theme_stylebox_override("normal", C.rect(Color("06090cb8"), 0.))
 	scrim.add_theme_stylebox_override("hover", C.rect(Color("06090cb8"), 0.))
@@ -195,7 +201,7 @@ func _rebuild() -> void:
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	C.place(self, _panel, px, py, pw, ph)
 
-	# Frame background + top blue accent
+	# Frame background and accent
 	C.divider(_panel, 0., 0., pw, ph, _bg())
 	C.divider(_panel, 0., 0., pw, 4., C.BLUE)
 	C.divider(_panel, 0., 0., 1., ph, _rule())
@@ -340,8 +346,6 @@ func _toggle_history() -> void:
 
 func _small_btn(parent: Control, text_: String, x: float, y: float, w: float, h: float, fn: Callable, kind: String, sym: String) -> Button:
 	var b := C.button(parent, text_, x, y, w, h, fn, kind, sym, 14)
-	if light and kind in ["default", "ghost", "selected"]:
-		C._light(b)
 	_compact_btn_pad(b)
 	return b
 
@@ -389,8 +393,6 @@ func _build_history_drawer(x: float, y: float, w: float, h: float) -> void:
 		row.clip_text = true
 		row.add_theme_font_size_override("font_size", 14)
 		C.skin(row, "selected" if is_cur else "default")
-		if light:
-			C._light(row)
 		_compact_btn_pad(row)
 		row.pressed.connect(func():
 			if dsh != null and not dsh.loop.is_running() and sid != dsh.session.session_id:
@@ -407,8 +409,6 @@ func _build_history_drawer(x: float, y: float, w: float, h: float) -> void:
 		del_b.custom_minimum_size = Vector2(34., 42.)
 		del_b.add_theme_font_size_override("font_size", 15)
 		C.skin(del_b, "ghost")
-		if light:
-			C._light(del_b)
 		_compact_btn_pad(del_b)
 		del_b.pressed.connect(func():
 			if dsh != null and not dsh.loop.is_running():
@@ -455,8 +455,6 @@ func _build_attachment_strip(x: float, y: float, w: float, h: float) -> void:
 				_rebuild(), "ghost", "", 15)
 		_compact_btn_pad(rm)
 		rm.tooltip_text = "移除附图"
-		if light:
-			C._light(rm)
 		cx += 220.
 	sc.set_deferred("scroll_horizontal", int(maxf(0., cx - w)))
 
@@ -546,9 +544,7 @@ func _add_welcome_and_prompts(w: float) -> void:
 		b.custom_minimum_size = Vector2((w - 56.) * 0.5, 50.)
 		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		b.add_theme_font_size_override("font_size", 14)
-		C.skin(b, "default")
-		if light:
-			C._light(b)
+		C.skin(b, "secondary")
 		b.pressed.connect(func():
 			if is_instance_valid(_input):
 				_input.text = prompt_str
@@ -657,8 +653,6 @@ func _add_assistant_card(_w: float, ev: Dictionary) -> void:
 		rbtn.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		rbtn.add_theme_font_size_override("font_size", 13)
 		C.skin(rbtn, "inline")
-		if light:
-			C._light(rbtn)
 		rbtn.pressed.connect(func():
 			expanded_reasoning[seq_key] = not open_r
 			_rebuild())
@@ -704,8 +698,6 @@ func _add_tool_card(_w: float, call_ev: Dictionary, res_ev: Dictionary) -> void:
 	tog.text = "收起详情" if is_exp else "详情"
 	tog.add_theme_font_size_override("font_size", 12)
 	C.skin(tog, "inline")
-	if light:
-		C._light(tog)
 	tog.pressed.connect(func():
 		expanded_tools[cid] = not is_exp
 		_rebuild())

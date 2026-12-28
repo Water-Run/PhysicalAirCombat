@@ -12,7 +12,6 @@ var query:LineEdit
 var scroll:ScrollContainer
 var list:VBoxContainer
 var count:Label
-var light:=false
 var first:=""
 signal toggle_requested
 var hidden_groups:Dictionary={}
@@ -63,9 +62,8 @@ static func score(entry:Array,query_:String)->int:
         total+=points
     return total
 
-func setup(title:String,rows:Array,selection:String,value:String,day:bool)->void:
+func setup(title:String,rows:Array,selection:String,value:String,_day:bool)->void:
     name="Directory"
-    light=day
     entries=rows
     active=selection
     toggle=C.button(self,"",8. if compact else size.x-54.,11.,44.,43.,
@@ -80,9 +78,6 @@ func setup(title:String,rows:Array,selection:String,value:String,day:bool)->void
     query.placeholder_text="搜索名称、缩写或关键词"
     query.clear_button_enabled=true
     query.text=value
-    query.add_theme_stylebox_override("normal",C.rect(Color("e0e0e0") if light else Color("303238"),11.,1,C.MUTED))
-    query.add_theme_color_override("font_color",Color("161616") if light else C.INK)
-    query.add_theme_color_override("font_placeholder_color",Color("555555") if light else C.MUTED)
     C.place(self,query,14.,62.,size.x-28.,42.)
     query.text_changed.connect(func(text_:String):query_changed.emit(text_);render())
     query.text_submitted.connect(func(_s):if not first.is_empty():picked.emit(first))
@@ -104,7 +99,6 @@ func select(key:String)->void:
         var chosen:bool=id==key
         C.skin(button,"selected" if chosen else "ghost")
         button.icon=C.icon("checkmark") if chosen else null
-        if light:C._light(button)
 
 func _flip(category:String)->void:
     var y:=scroll.scroll_vertical
@@ -159,6 +153,5 @@ func render()->void:
         btn.tooltip_text=row[2]
         items[row[0]]=btn
     count.text=("%d 项匹配" if searching else "%d 项")%filtered.size() if filtered.size() else "没有匹配项，试试更短的关键词"
-    if light:C._light(list)
     select(active)
     scroll.scroll_vertical=0

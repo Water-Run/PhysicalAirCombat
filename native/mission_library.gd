@@ -25,7 +25,6 @@ var pilots:Array
 var fleet:Array
 var fields:Array
 var side:float
-var theme_light:bool
 var choices:Array=[]
 var selected:Dictionary={}
 var primary:Button
@@ -35,7 +34,7 @@ var pick_kind:=""
 var body:Control
 
 func setup(plan:Dictionary,state:Dictionary,options:Array,models:Array,sites:Array,
-           names:Array,left:float,light:bool)->void:
+           names:Array,left:float,_light:bool)->void:
     name="MissionLibrary"
     source=plan
     filters=state
@@ -44,7 +43,6 @@ func setup(plan:Dictionary,state:Dictionary,options:Array,models:Array,sites:Arr
     fields=sites
     side=left
     titles=names
-    theme_light=light
     limit=maxi(3,floori((size.y-347.)/72.))
     saved.load(save_path)
     primary=C.button(self,"使用此场景",side,size.y-76.,size.x-side,76.,_apply,"primary","arrow--right",22)
@@ -164,7 +162,6 @@ func _refresh()->void:
     if pick_kind.is_empty():_list(width)
     else:_picker(width)
     _brief()
-    if theme_light:C._light(body)
 
 func _reset_all()->void:
     _reset()

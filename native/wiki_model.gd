@@ -38,17 +38,16 @@ var custom:Dictionary={}
 var scene_aircraft:=false
 
 func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=218.)->void:
-    set_meta("fixed_preview",true)
     inset=clampf(size.x*.038,24.,56.)
     span=size.x-inset*2.
     data_h=clampf(size.y*.347,minf(min_panel,maxf(185.,size.y-315.)),366.)
     data_y=size.y-data_h-16.
-    C.divider(self,0,0,size.x,size.y,Color("0c131c"))
+    C.divider(self,0,0,size.x,size.y,C.CANVAS)
     var pitch:=clampf(size.x/19.,42.,77.)
     for i in ceili(size.x/pitch):
-        C.divider(self,pitch*(i+.5),0.,1.,data_y,Color("84b9fa0c"))
+        C.divider(self,pitch*(i+.5),0.,1.,data_y,C.GRID)
     for j in ceili(data_y/pitch):
-        C.divider(self,0.,pitch*(j+.5),size.x,1.,Color("84b9fa0c"))
+        C.divider(self,0.,pitch*(j+.5),size.x,1.,C.GRID)
     C.label(self,"飞行百科    /    "+group,inset,13.,span-150.,34.,16,C.PALE,2)
     if back:C.button(self,"返回上页",size.x-inset-137.,10.,137.,39.,follow.emit.bind("back"),"ghost","arrow--left",16).name="ArticleBack"
     var title_w:=span-(185. if scene_aircraft or span<628. else 338.)
@@ -70,8 +69,8 @@ func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=21
     model_view.gui_input.connect(_input_model)
     C.place(self,model_view,0.,126.,size.x,maxf(60.,data_y-176.))
     stage.resize_for(model_view.size*1.5)
-    hint=C.label(self,"拖动旋转    滚轮缩放    双击复位",inset,data_y-40.,span-85.,28.,14,C.MUTED)
-    C.button(self,"复位",size.x-inset-82.,data_y-44.,82.,34.,_reset_view,"ghost","renew",14).name="ResetView"
+    hint=C.label(self,"拖动旋转    滚轮缩放    双击复位",inset,data_y-40.,span-119.,28.,14,C.MUTED)
+    C.button(self,"复位",size.x-inset-108.,data_y-45.,108.,36.,_reset_view,"ghost","renew",14).name="ResetView"
 
 func bind_model(model:Node3D,buttons:Array,view:Vector2)->void:
     specimen=model
@@ -169,7 +168,7 @@ func add_tab(title:String,symbol:String,text:String,values:Array=[],footnote:=""
 func finish(story:Array)->void:
     history=story
     if not history.is_empty():add_tab("历史","renew","")
-    C.divider(self,inset,data_y,span,data_h,Color("101923fa"))
+    C.divider(self,inset,data_y,span,data_h,C.PANEL)
     var w:=span/float(titles.size())
     for i in titles.size():
         var button:=C.button(self,titles[i],inset+i*w,data_y,w-2.,43.,show_section.bind(i),"dark",symbols[i] if w>98. else "",16)

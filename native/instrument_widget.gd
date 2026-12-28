@@ -55,7 +55,7 @@ func read(hud:Control)->void:
     queue_redraw()
 
 func _draw()->void:
-    draw_rect(Rect2(Vector2.ZERO,size),Color("0e151de8"))
+    draw_rect(Rect2(Vector2.ZERO,size),C.FLOATING)
     draw_rect(Rect2(0,0,3,size.y),C.PALE)
     draw_texture_rect(C.icon(REGISTRY.ITEMS[kind][2]),Rect2(16,10,18,18),false,C.PALE)
     draw_string(C.font(1),Vector2(44,26),REGISTRY.ITEMS[kind][0],HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.INK)

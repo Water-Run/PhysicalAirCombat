@@ -36,7 +36,7 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
     var record:Dictionary=catalog.articles[code]
     var pad:=clampf(size.x*.04,26.,64.)
     var span:=size.x-pad*2.
-    C.divider(self,0.,0.,size.x,size.y,Color("0e1319"))
+    C.divider(self,0.,0.,size.x,size.y,C.CANVAS)
     C.label(self,"飞行百科     /     "+record.group,pad,17.,span-126.,32.,16,C.PALE,2)
     if has_back:C.button(self,"返回上页",size.x-pad-141.,13.,141.,40.,follow.emit.bind("back"),"ghost","arrow--left",16)
     C.label(self,record.title,pad-2.,51.,span,56.,36,C.INK,1)

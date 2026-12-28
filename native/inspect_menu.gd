@@ -27,19 +27,21 @@ func setup(title:String,names:Array,icons:Array,panels:=false)->void:
     name="PanelSwitcher" if layouts else "InspectMode"
     mouse_filter=MOUSE_FILTER_IGNORE
     tag=C.label(self,"",0.,0.,390.,38.,16,C.PALE,1)
-    tag.add_theme_stylebox_override("normal",C.rect(Color("0c1520ec"),14.,2.,C.BLUE))
+    _color_tag()
+    C.palette_events.changed.connect(_color_tag)
     tag.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     tag.hide()
     pane=Control.new()
     pane.name="DisplayModes"
     var h:=48.
     C.place(self,pane,0.,0.,338.,(161. if layouts else 116.)+titles.size()*h)
-    C.divider(pane,0.,0.,pane.size.x,pane.size.y,Color("11171efa"))
+    C.divider(pane,0.,0.,pane.size.x,pane.size.y,C.FLOATING)
     C.divider(pane,0.,0.,pane.size.x,3.,C.BLUE)
     C.label(pane,heading,19.,10.,250.,45.,22,C.INK,1)
     for i in titles.size():
         var button:=C.button(pane,"",11.,60.+i*h,316.,h-2.,select.bind(i),"dark",icons[i],17)
         button.alignment=HORIZONTAL_ALIGNMENT_LEFT
+        button.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
         button.focus_mode=Control.FOCUS_NONE
         button.mouse_entered.connect(func():
             if opened:_highlight(i))
@@ -50,6 +52,9 @@ func setup(title:String,names:Array,icons:Array,panels:=false)->void:
     pane.hide()
     resized.connect(_position)
     _position()
+
+func _color_tag()->void:
+    tag.add_theme_stylebox_override("normal",C.rect(C.FLOATING,14.,2.,C.BLUE))
 
 func _position()->void:
     var ratio:=minf(1.,(size.y-30.)/pane.size.y)

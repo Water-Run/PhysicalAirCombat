@@ -60,7 +60,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     name="AircraftGuide"
     scene_aircraft=true
     var d:=description(code,a)
-    open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+d[1],LABELS.short_name(code)+"    /    "+str(a.engine_count)+" × "+str(a.engines[0].id),back)
+    open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+d[1],"%d × %s    /    %s"%[a.engine_count,a.engines[0].id,d[3]],back)
     stage.name="GuideStage"
     var seat:Dictionary={}
     links=related
