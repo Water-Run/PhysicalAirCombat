@@ -179,7 +179,9 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                     const double hi=pierced?double(strip+1)/depth_cells:cuts[strip+1];
                     const int panel=(lo+hi)*.5<.115?0:(lo+hi)*.5<plan.hinge?1:2;
                     const double cut=panel==0?.115:plan.hinge;
-                    const double rot=panel==0?skin.slat.angle:panel==1?0.:outer?skin.aileron.angle:skin.flap.angle;
+                    const double mid=std::lerp(xl,xr,(k+(row+.5)/divisions)/(ring_count-1.));
+                    const double rot=panel==0?skin.slat.angle:panel==1?0.:outer?skin.aileron.angle:
+                                     mid<plan.flap_start_m?0.:skin.flap.angle;
                     cell.interval=strip_index;cell.panel=panel;
                     for(int bit=0;bit<8;++bit){
                         const double index=k+double(row+(bit&1))/divisions;

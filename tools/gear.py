@@ -18,6 +18,8 @@ mass centre) with angles in degrees:
            roll_deg > 0 toward +x (about +Z), roll_sine_deg adds
            sin(pi * folded), swivel_deg turns a main wheel about the
            vertical axis while it retracts, shorten_m shortens the strut
+           leaf_start sets the travel at which the inboard linkage
+           unlocks, after the outside door starts to clear the seal
   door     one hinged door: hinge is the hinge-line midpoint, the plate
            extends along x toward -sign(angle_deg), and angle_deg is the
            signed rotation about +Z
@@ -109,13 +111,14 @@ def leg(source, name, data, height):
         fail(source, f"{name}.axle must sit below the pivot")
     r = data.get("retract")
     fields(source, r, f"{name}.retract",
-           ("pitch_deg", "roll_deg", "roll_sine_deg", "swivel_deg", "shorten_m", "pitch_sine_deg", "roll_start"))
+           ("pitch_deg", "roll_deg", "roll_sine_deg", "swivel_deg", "shorten_m", "pitch_sine_deg", "roll_start", "leaf_start"))
     pitch = number(source, r.get("pitch_deg"), f"{name}.retract.pitch_deg", -180, 180)
     roll = number(source, r.get("roll_deg"), f"{name}.retract.roll_deg", -180, 180)
     roll_sine = number(source, r.get("roll_sine_deg"), f"{name}.retract.roll_sine_deg",
                        -90, 90)
     pitch_sine = number(source, r.get("pitch_sine_deg", 0.), f"{name}.retract.pitch_sine_deg", -45, 45)
     roll_start = number(source, r.get("roll_start", 0.), f"{name}.retract.roll_start", 0, .9)
+    leaf_start = number(source, r.get("leaf_start", 0.), f"{name}.retract.leaf_start", 0, .09)
     swivel = number(source, r.get("swivel_deg"), f"{name}.retract.swivel_deg", -180, 180)
     shorten = number(source, r.get("shorten_m"), f"{name}.retract.shorten_m",
                      0, extension * .54)
@@ -152,12 +155,14 @@ def leg(source, name, data, height):
               "pivot": pivot, "axle": axle, "upright_link":link,
               "retract": {"pitch_deg": pitch, "roll_deg": roll, "roll_sine_deg": roll_sine,
                           "swivel_deg": swivel, "shorten_m": shorten,
-                          "pitch_sine_deg":pitch_sine, "roll_start":roll_start},
+                          "pitch_sine_deg":pitch_sine, "roll_start":roll_start, "leaf_start":leaf_start},
               "door": door, "leaves": leaves}
     row = pivot + [radians(pitch), radians(roll), radians(roll_sine), radians(swivel),
                    shorten, radians(door["angle_deg"] if door else 0.),
                    radians(leaves[0]["angle_deg"] if leaves else 0.), radius] + link
-    return record, row + [radians(pitch_sine), roll_start]
+    if leaf_start and not leaves:
+        fail(source, f"{name}: no inboard leaf for staggered opening")
+    return record, row + [radians(pitch_sine), roll_start] + ([leaf_start] if leaf_start else [])
 
 
 def mirrored(record, flip):
@@ -226,7 +231,7 @@ def generate(source):
            "    Vec pivot;",
            "    double pitch,roll,roll_sine,swivel,shorten,door,leaves,radius;",
            "    Vec upright_link{};",
-           "    double pitch_sine=0.,roll_start=0.;",
+           "    double pitch_sine=0.,roll_start=0.,leaf_start=0.;",
            "};",
            "struct GearSetData {",
            "    std::string_view id;",
@@ -240,9 +245,11 @@ def generate(source):
             out.append(f"    // {name}")
             out.append(f'    {{"{name}", {len(rows)}, {{')
             for row in rows:
-                extra = ", {" + fmt(row[-5:-2]) + "}" if any(row[-5:]) else ""
-                if any(row[-2:]):extra += ", " + fmt(row[-2:])
-                out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:-5]) + extra + "},")
+                # The three-component fork offset has a fixed position
+                # even when a trailing scalar is omitted on older gear.
+                extra = ", {" + fmt(row[11:14]) + "}" if any(row[11:]) else ""
+                if any(row[14:]):extra += ", " + fmt(row[14:])
+                out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:11]) + extra + "},")
             out.append("    }},")
         out.append("};")
         out += ["inline const GearLegData* gear_leg(std::string_view id,int i) noexcept {",

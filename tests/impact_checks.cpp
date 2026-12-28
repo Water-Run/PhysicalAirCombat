@@ -407,13 +407,19 @@ void liner_trial(Terrain& atlas){
     }
 }
 void transverse_pass(Terrain& atlas){
-    for(int rate:{live_physics_hz,720})for(const char* opponent:{"J-12","F-5A","B737-800"}){
+    // The revised J-12 fin has more sweep and a shorter root. Retain
+    // the 7 m reference pass and sample a second track across the same
+    // fin. Measure local work: a subsequent nacelle strike must not
+    // count towards the forward section's fracture budget.
+    struct Track {const char* id;double offset;};
+    constexpr Track tracks[]={{"J-12",7.},{"J-12",8.},{"F-5A",7.},{"B737-800",7.}};
+    for(int rate:{live_physics_hz,720})for(const auto& [opponent,offset]:tracks){
         Mission m;
         m.aircraft="F-15C"; m.loadout=3; m.weather=Weather::clear;
         m.physics_hz=rate; m.assist=false; m.assist_level=0; m.pilot_tolerance=0.;
         auto& t=m.test;
         t.kind=TestConditions::Kind::flight; t.crossing=true;
-        t.height=1250.; t.speed=230.; t.sink=0.; t.pitch=1.; t.offset=7.;
+        t.height=1250.; t.speed=230.; t.sink=0.; t.pitch=1.; t.offset=offset;
         t.peer=TestConditions::Peer{opponent,276.,0.,90.,0.,1.,1.};
         World w("data/fdm",atlas,m);
         auto& a=w.at(0);
@@ -434,14 +440,25 @@ void transverse_pass(Terrain& atlas){
                 gap=(d.vel-before.point_velocity(d.source_center)).length();
             }
         }
-        std::cout<<"oblique pass "<<opponent<<" spin "<<spin<<" retained "<<forward
+        double nose_work=0.,aft_work=0.;
+        for(const auto& e:w.history)if(e.actor==0 && e.name=="collision"){
+            for(const auto& item:e.received){
+                if(item.part==Nose)nose_work+=item.work;
+                else aft_work+=item.work;
+            }
+        }
+        std::cout<<"oblique pass "<<opponent<<" offset "<<offset<<" nose_J "<<nose_work
+                 <<" other_J "<<aft_work<<" spin "<<spin<<" retained "<<forward
                  <<" nose "<<loss<<" section "<<n<<" dv "<<gap<<" end "<<int(a.end)
                  <<" fins "<<a.structure.section_health(FinL)<<"/"<<a.structure.section_health(FinR)<<'\n';
         check(!initial && spin<35. && forward>.52,"transverse contact lost inertia");
         if(std::string_view(opponent)!="B737-800")
             check(spin<5. && forward>.86 && gap<6.,"light crossing spun whole aircraft");
-        if(rate==live_physics_hz && std::string_view(opponent)=="J-12")
-            check(loss>.5 && n>20.,"no forward section released");
+        if(std::string_view(opponent)=="J-12"){
+            check(nose_work>0. && loss>0.,"no local damage in oblique pass");
+            if(offset>7.)check(loss>.5 && n>20.,"no forward section released");
+            else check(aft_work>nose_work && loss<.5 && !n,"aft deposit fractured an unloaded nose");
+        }
     }
 }
 void midair(Terrain& atlas){

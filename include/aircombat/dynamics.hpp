@@ -58,6 +58,7 @@ struct Planform {
     // Equivalent gauge, unsupported width (m), fraction carried by frames.
     struct Support { double gauge=0.,width=0.,framed=1.; };
     Support hull_support{},wing_support{};
+    double flap_start_m=0.; // fixed trailing edge between the fuselage and the flap
     Rib at(double x) const;
     double lift(double alpha) const;
 };

@@ -195,7 +195,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double aileron_up=linkage*(spring_stop?35.*radians:.391);
     const double aileron_down=linkage*(spring_stop?25.*radians:.391);
     const double rudder_stop=.417;
-    const bool slats=spec_.id!="F-15C" && spec_.id!="F-5E";
+    const bool slats=spec_.id!="F-15C" && spec_.id!="F-5E" && spec_.id!="J-12";
     const double leading=slats?std::max(a.flaps,smooth(275.,1300.,q)*smooth(spec_.critical_aoa_deg*.35,
                 spec_.critical_aoa_deg*.79,base)*(1.-smooth(.89,1.21,f.mach))):0.;
     const double alpha=base*radians,beta=f.beta_deg*radians;
@@ -825,7 +825,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
             const double u=(j+.5)/depth_cells;
             const double hinge=u<.115?.115:plan.hinge;
             const double deflection=u<.115?wing.slat.angle:u<plan.hinge?0.:
-                                    part<WingL?wing.flap.angle:wing.aileron.angle;
+                                    part<WingL?(x<plan.flap_start_m?0.:wing.flap.angle):wing.aileron.angle;
             const auto center=surface_point(side,rib.point(side,u),hinge,deflection);
             // Pressure acts on the face, not only its centre. In
             // particular, a chordwise bay on a large aircraft can be

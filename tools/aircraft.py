@@ -410,6 +410,11 @@ def generate():
                 gauge_mm,width_mm,framed=wing["panel_support"][skin]
                 assert 0.<gauge_mm<width_mm and 0.<=framed<=1.
                 plan+=", {"+", ".join(map(val,(gauge_mm*.001,width_mm*.001,framed)))+"}"
+        if "flap_start_m" in wing:
+            assert "panel_support" in wing
+            x=wing["flap_start_m"]
+            assert wing["ribs"][0][0]<=x<wing["ribs"][wing["division"]][0]
+            plan+=", "+val(x)
         fit=[a.get("service",{}).get("hours",0)]
         if "reference_compression_m" in a:fit.append(a["reference_compression_m"])
         if not fit[0] and len(fit)==1:fit=[]
