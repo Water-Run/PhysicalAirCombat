@@ -64,6 +64,10 @@ def check(godot, project, exe, readonly):
                 assert not cmd("Set-FlightPlan -Hour 6; Get-Settings")["ok"]
                 assert not cmd("Set-Fault -Part engine2")["ok"]
                 assert not cmd("Get-Screenshot")["ok"]
+                for invalid in ("Set-Gear 2", "Invoke-Aircraft -Key gear -Value 2",
+                                'Invoke-Aircraft -Commands [{"key":"gear","value":2}]'):
+                    response=cmd(invalid)
+                    assert not response["ok"] and "Set-Gear" in response["error"],response
                 assert cmd("Get-Settings")["selection"]["hour"]==16.5
                 assert cmd("Set-FlightPlan -Hour 8.5 -Aircraft J-7G")["ok"]!=readonly
                 assert cmd("Get-Settings")["selection"]["hour"]==(16.5 if readonly else 8.5)

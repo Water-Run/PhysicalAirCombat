@@ -53,8 +53,7 @@ static func _switch(name_:String)->String:
 
 func catalog()->Array:
     var items:=NAMES.values()
-    for key in sim.VALID_COMMANDS:
-        if SWITCHES.has(key):items.append(SWITCHES[key][0])
+    for row in SWITCHES.values():items.append(row[0])
     return items
 
 func help_for(name_:String)->Dictionary:
@@ -79,12 +78,34 @@ func _switch_command(key:String,words:PackedStringArray)->Dictionary:
         if row.size()==2 and token in ["on","off","true","false"]:token="1" if token in ["on","true"] else "0"
         if not token.is_valid_float():return fail("请输入有效数值")
         value=float(token)
-        var rule:=str(row[2]) if row.size()>2 else ""
-        if (rule=="" and not value in [0.,1.]) or (rule.begins_with("-") and absf(value)>1.) or \
-                (key=="flaps" and not value in [0.,.5,1.]) or (key=="extinguish" and not value in [1.,2.]) or \
-                (key=="mode" and (value!=floor(value) or value<1. or value>7.)):
-            return fail("允许值  "+str(help_for(words[0]).parameters["-Value"]))
     return prepare("aircraft_command",{"commands":[{"key":key,"value":value}]})
+
+static func _switch_error(key:String,value:float)->String:
+    if not SWITCHES.has(key):return "无法识别座舱指令 "+key
+    var row:Array=SWITCHES[key]
+    var valid:=false
+    match key:
+        "mode":valid=value==floorf(value) and value>=1. and value<=7.
+        "extinguish":valid=value in [1.,2.]
+        "flaps":valid=value in [0.,.5,1.]
+        "trim","roll_trim","yaw_trim","split","cursor_x","cursor_y":valid=absf(value)<=1.
+        _:
+            if row.size()==3 and row[2]=="":
+                return "" if value==1. else str(row[0])+" 是一次性动作，请省略数值或填 1"
+            valid=value in [0.,1.]
+    if valid:return ""
+    return "%s 允许值  %s"%[row[0],row[2] if row.size()>=3 else "0 / 1"]
+
+static func _switch_values(key:String)->Array:
+    if not SWITCHES.has(key):return []
+    var row:Array=SWITCHES[key]
+    if row.size()==2:return ["0","1","on","off"]
+    if row[2]=="":return []
+    match key:
+        "extinguish":return ["1","2"]
+        "flaps":return ["0","0.5","1"]
+        "mode":return ["1","2","3","4","5","6","7"]
+        _:return ["-1","0","1"]
 const RANGES:={"camera":[0,11],"hour":[0.,23.99999],"fuel":[0.,1.],"loadout":[0,3],"pitch":[-1,1],
     "roll":[-1,1],"yaw":[-1,1],"throttle":[0,1],"brake":[0,1],"event_limit":[0,40],
     "duration":[1,120],"advance_seconds":[0,5],"severity":[.1,2.]}
@@ -153,7 +174,7 @@ func _props(id:String)->Dictionary:
     var schema:Dictionary=kernel.get_tool(id).get("parameters",{})
     var fields:Dictionary=schema.get("properties",{}).duplicate(true)
     if id=="aircraft_command":
-        fields.key={"type":"string","enum":sim.VALID_COMMANDS}
+        fields.key={"type":"string","enum":SWITCHES.keys()}
         fields.value={"type":"number"}
     return fields
 
@@ -162,15 +183,17 @@ func describe(id:String)->Dictionary:
     var entry:Dictionary=kernel.get_tool(id)
     var syntax:String=NAMES[id]
     var options:={}
-    for key in _props(id):
-        var f:Dictionary=_props(id)[key]
+    var fields:=_props(id)
+    for key in fields:
+        var f:Dictionary=fields[key]
         var arg:=param(key)
         var type:=str(f.get("type","编号或名称"))
         var note:=str(f.get("description",""))
-        if f.has("enum"):note+="   "+" / ".join(f["enum"])
+        if f.has("enum"):note+="   "+" / ".join(f["enum"].map(func(v):return str(v)))
         var required:bool=key in entry.parameters.get("required",[])
         options[arg]=(type+"    "+note).strip_edges()
         syntax+=" "+(arg if required else "["+arg+"]")
+    if id=="aircraft_command":syntax="Invoke-Aircraft -Key 名称 [-Value 数值] 或 Invoke-Aircraft -Commands 数组"
     return {"ok":true,"command":NAMES[id],"description":entry.description,"syntax":syntax,
         "parameters":options,"example":EXAMPLES[id]}
 
@@ -190,8 +213,7 @@ func complete(input:String)->PackedStringArray:
         if row.size()==3 and row[2]=="":return result
         if n==1 and "-value".begins_with(prefix):result.append("-Value")
         if n!=1 and (n!=2 or pieces[1].to_lower()!="-value"):return result
-        var values:Array=["0","1","on","off"] if row.size()==2 else ["1","2"] if alias=="extinguish" else ["0","0.5","1"] if alias=="flaps" else ["1","2","3","4","5","6","7"] if alias=="mode" else ["-1","0","1"]
-        for v in values:
+        for v in _switch_values(alias):
             if v.begins_with(prefix):result.append(v)
         return result
     var id:=lookup(pieces[0])
@@ -203,11 +225,14 @@ func complete(input:String)->PackedStringArray:
         if _norm(key)!=prior or not pieces[n-1].begins_with("-"):continue
         var p:Dictionary=props[key]
         if p.has("enum"):values=p["enum"]
+        elif id=="aircraft_command" and key=="value":
+            for i in range(1,n-1):
+                if pieces[i].to_lower()=="-key":values=_switch_values(pieces[i+1].to_lower())
         elif p.get("type")=="boolean":values=["true","false"]
         elif key in ["aircraft","opponent","wingman","opposingWingman"] and is_instance_valid(sim.app.home):
             values=sim.app.home.aircraft_options if key=="aircraft" and id=="update_flight_plan" else sim.app.home.catalog
         elif key=="runway":values=sim.app.fields.map(func(f):return f.id)
-        elif key=="weather":values=["晴空","疏云","阴天","阵雨","强对流","台风"]
+        elif key=="weather":values=sim.HOME.WEATHER
         elif key=="part":values=sim.PART_ALIASES.keys()
         if not values.is_empty():
             for val in values:
@@ -215,6 +240,10 @@ func complete(input:String)->PackedStringArray:
             return result
     for key in props:
         var token:=param(key)
+        if id=="aircraft_command":
+            var selected:=" "+input.to_lower()+" "
+            if selected.contains(" -commands ") and key in ["key","value"]:continue
+            if selected.contains(" -key ") and key=="commands":continue
         if not token.to_lower().begins_with(prefix):continue
         if (" "+input.to_lower()+" ").contains(" "+token.to_lower()+" "):continue
         result.append(token)
@@ -253,6 +282,7 @@ func parse(command:String)->Dictionary:
             if name=="":return fail("未知参数 "+words[i])
             i+=1
         elif props.size()==1:name=props.keys()[0]
+        elif id=="get_flight_telemetry":name="include_peers"
         else:return fail("参数名前应有短横线，例如 -Aircraft")
         if args.has(name):return fail("重复参数 "+param(name))
         var kind:String=props[name].get("type","")
@@ -266,7 +296,9 @@ func parse(command:String)->Dictionary:
             if raw.length()<2 or raw.right(1)!=raw.left(1):return fail("引号没有配对")
             raw=raw.substr(1,raw.length()-2)
         if kind=="array" or kind=="object":
-            args[name]=JSON.parse_string(raw)
+            var json:=JSON.new()
+            if json.parse(raw)!=OK:return fail("参数 "+param(name)+" 需要有效的 JSON")
+            args[name]=json.data
         elif kind=="boolean":
             if not raw.to_lower() in ["true","false","$true","$false","1","0"]:return fail("布尔值应为 true 或 false")
             args[name]=raw.to_lower() in ["true","$true","1"]
@@ -274,6 +306,8 @@ func parse(command:String)->Dictionary:
             if not raw.is_valid_int():return fail("参数 "+param(name)+" 需要整数")
             args[name]=int(raw)
         elif kind=="number":
+            if id=="aircraft_command" and name=="value" and raw.to_lower() in ["on","off","true","false","$true","$false"]:
+                raw="1" if raw.to_lower() in ["on","true","$true"] else "0"
             if not raw.is_valid_float():return fail("参数 "+param(name)+" 需要数字")
             args[name]=float(raw)
         else:args[name]=raw
@@ -319,8 +353,10 @@ func prepare(id:String,args:Dictionary)->Dictionary:
     var invalid:=_validate(args,entry.parameters,"")
     if invalid!="":return fail(invalid)
     if id=="aircraft_command":
+        if args.commands.is_empty() or args.commands.size()>32:return fail("座舱指令每次需要 1 至 32 项")
         for command in args.commands:
-            if not command.key in sim.VALID_COMMANDS:return fail("无法识别座舱指令 "+command.key)
+            var issue:=_switch_error(command.key,float(command.get("value",1.)))
+            if issue!="":return fail(issue)
     if id=="update_settings":
         for v in args.changes.values():
             if not (v is bool or v is int or v is float or v is String):return fail("设置值需要标量")

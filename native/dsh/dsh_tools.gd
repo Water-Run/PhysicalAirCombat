@@ -1,11 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node
 ## PhysicalAirCombat domain tool & context plugin for the DeepSeek Harness (DSH)
-## kernel. Registers 16 simulator tools spanning telemetry, inspection, manuals,
+## kernel. Registers simulator tools spanning telemetry, inspection, manuals,
 ## multimodal screenshot capture, settings, flight planning, cockpit/system
 ## commands, flight controls, camera views, AI orders, and fault injection.
 
 const SCENE_CONTEXT = preload("res://dsh/scene_context.gd")
+const COMMANDS = preload("res://console/commands.gd")
 const CONTROL_GUIDE = preload("res://control_guide.gd")
 const ENGINE_STATUS = preload("res://status_widget.gd")
 const HOME = preload("res://home.gd")
@@ -13,7 +14,6 @@ const VIEW = preload("res://inspection.gd")
 const LABELS = preload("res://designations.gd")
 const EXHIBIT = preload("res://store_manual.gd")
 const CAMERA = preload("res://camera.gd")
-const HISTORY = preload("res://flight_history.gd")
 
 const MODE_NAMES := ["STARTUP", "MENU", "OPENING", "LOCAL", "REMOTE", "PAUSE", "REPLAY", "TOUR"]
 const INTENT_NAMES := ["automatic", "join", "follow", "patrol", "observe", "evade", "return_home", "land"]
@@ -36,15 +36,6 @@ const PART_ALIASES := {
 	"left_gear": 14, "左主起落架": 14,
 	"right_gear": 15, "右主起落架": 15
 }
-
-const VALID_COMMANDS := [
-	"power", "start", "engine1", "engine2", "parking", "canopy", "gear", "flaps",
-	"airbrake", "trim", "roll_trim", "yaw_trim", "vent", "silence",
-	"nav_lights", "irst", "landing_lights", "taxi_lights", "panel_lights",
-	"lamp_test", "assist", "split", "radar", "arm", "lock", "mode",
-	"next_weapon", "next_track", "cursor_x", "cursor_y", "level", "extinguish",
-	"center", "flare", "chaff", "home", "waypoint", "jettison", "eject"
-]
 
 var app: Node
 var kernel: Node
@@ -188,7 +179,7 @@ func _register_all(k: Node, scope) -> void:
 				"fuel": {"type": "number", "description": "内油比例 0.0 - 1.0"},
 				"fuel_kg": {"type": "number", "description": "按公斤指定内油量"},
 				"loadout": {"type": "integer", "description": "挂载预设 0-3"},
-				"stations": {"type": "array", "items": {"type": "integer"}, "description": "逐挂点编码，F-15C 8 项，其他机型 6 项"},
+				"stations": {"type": "array", "items": {"type": "integer"}, "description": "逐挂点编码，先通过 get_aircraft_catalog 查询当前机型允许的挂点和选项"},
 				"wingman": {"type": "string"},
 				"opponent": {"type": "string"},
 				"opposingWingman": {"type": "string"}
@@ -222,7 +213,7 @@ func _register_all(k: Node, scope) -> void:
 					"items": {
 						"type": "object",
 						"properties": {
-							"key": {"type": "string"},
+							"key": {"type": "string", "enum": COMMANDS.SWITCHES.keys()},
 							"value": {"type": "number"}
 						},
 						"required": ["key"]
@@ -662,7 +653,7 @@ func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 	if app == null or sample.is_empty() or not sample.has("own"):
 		return {"ok": false, "error": "当前未处于飞行或暂停状态，无法生成受损报告。"}
 	var only_damaged := bool(args.get("only_damaged", false))
-	var event_limit := clampi(int(args.get("event_limit", 15)), 1, 40)
+	var event_limit := clampi(int(args.get("event_limit", 15)), 0, 40)
 	var events_out: Array = []
 	for event in SCENE_CONTEXT.recent(app,event_limit):
 		events_out.append(SCENE_CONTEXT.receipt(event,sample))
@@ -983,15 +974,23 @@ func _tool_update_settings(args: Dictionary) -> Dictionary:
 			var mask := int(app.preferences.view_strip)
 			parsed = (mask | (1 << cur_view)) if val else (mask & ~(1 << cur_view))
 		elif expected_type == TYPE_BOOL:
-			parsed = bool(val)
+			if val is bool:
+				parsed = val
+			elif val is String and val.to_lower() in ["true", "false", "on", "off", "1", "0"]:
+				parsed = val.to_lower() in ["true", "on", "1"]
+			elif (val is int or val is float) and val in [0, 1]:
+				parsed = val == 1
+			else:
+				rejected[key] = "需要布尔值"
+				continue
 		elif expected_type == TYPE_INT:
-			if val is int or val is float:
-				parsed = int(round(float(val)))
+			if (val is int or val is float) and is_finite(val) and float(val) == floorf(float(val)):
+				parsed = int(val)
 			else:
 				rejected[key] = "需要整数"
 				continue
 		elif expected_type == TYPE_FLOAT:
-			if val is int or val is float:
+			if (val is int or val is float) and is_finite(val):
 				parsed = float(val)
 			else:
 				rejected[key] = "需要数值"
@@ -1048,6 +1047,10 @@ func _tool_update_settings(args: Dictionary) -> Dictionary:
 func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 	if app == null:
 		return {"ok": false, "error": "模拟器未就绪"}
+	if args.is_empty():
+		return {"ok": false, "error": "请指定至少一项飞行计划更改"}
+	if args.has("fuel") and args.has("fuel_kg"):
+		return {"ok": false, "error": "内油比例和内油千克数只能指定一项"}
 	var next_plan:Dictionary=app.selection.duplicate(true)
 	var changed: Array[String] = []
 	var reason := "restore"
@@ -1090,15 +1093,16 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		if reason == "restore":
 			reason = "hour"
 		changed.append("hour=%.2f" % float(next_plan.hour))
-	if args.has("fuel_kg") and is_instance_valid(app.home) and app.home.charts.has(next_plan.aircraft):
+	if args.has("fuel_kg"):
+		if not is_instance_valid(app.home) or not app.home.charts.has(next_plan.aircraft):
+			return {"ok": false, "error": "当前机型没有可核实的燃油容量"}
 		var cap := maxf(1.0, float(app.home.charts[next_plan.aircraft].fuel_capacity_kg))
-		next_plan.fuel = clampf(float(args.fuel_kg) / cap, 0.0, 1.0)
+		if float(args.fuel_kg) < 0. or float(args.fuel_kg) > cap:
+			return {"ok": false, "error": "此机型内油应为 0 至 %.1f kg" % cap}
+		next_plan.fuel = float(args.fuel_kg) / cap
 		changed.append("fuel=%.1f%%" % (float(next_plan.fuel) * 100.0))
 	elif args.has("fuel"):
-		var f := float(args.fuel)
-		if f > 1.0:
-			f = f * 0.01
-		next_plan.fuel = clampf(f, 0.0, 1.0)
+		next_plan.fuel = float(args.fuel)
 		changed.append("fuel=%.1f%%" % (float(next_plan.fuel) * 100.0))
 	if args.has("loadout"):
 		next_plan.loadout = clampi(int(args.loadout), 0, 3)
@@ -1108,30 +1112,26 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		var st_arr: Array = []
 		for v in args.stations:
 			st_arr.append(int(v))
-		if st_arr.size() != 6 and not (next_plan.get("aircraft","")=="F-15C" and st_arr.size()==8):
-			return {"ok": false, "error": "挂载数组须与机型匹配，F-15C 8 项，其他机型 6 项"}
+		if not is_instance_valid(app.get("runtime")):
+			return {"ok": false, "error": "无法校验该机型的挂点配置"}
 		var trial: Dictionary = next_plan.duplicate(true)
 		trial["stations"] = st_arr
 		var check: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "loadout", "config": trial})))
 		if not check is Dictionary or not bool(check.get("ok", false)):
 			return {"ok": false, "error": "挂点配置不兼容该机型: " + str(check.get("error", "") if check is Dictionary else "")}
-		next_plan["stations"] = st_arr
-		changed.append("stations=" + str(st_arr))
-	if args.has("wingman") and str(args.wingman) in app.models:
-		next_plan.wingman = str(args.wingman)
-		changed.append("wingman=" + str(args.wingman))
-	if args.has("opponent") and str(args.opponent) in app.models:
-		next_plan.opponent = str(args.opponent)
-		changed.append("opponent=" + str(args.opponent))
-	if args.has("opposingWingman") and str(args.opposingWingman) in app.models:
-		next_plan.opposingWingman = str(args.opposingWingman)
-		changed.append("opposingWingman=" + str(args.opposingWingman))
+		next_plan["stations"] = check.stations.map(func(v): return int(v))
+		changed.append("stations=" + str(next_plan.stations))
 
 	# Validate the entire plan before publishing any field.
 	for key in ["wingman","opponent","opposingWingman"]:
-		if args.has(key) and not str(args[key]) in app.models:
+		if not args.has(key):
+			continue
+		if not str(args[key]) in app.models:
 			return {"ok":false,"error":"机型不可用 "+str(args[key])}
-	if args.has("aircraft"):app.selection.erase("stations")
+		next_plan[key] = str(args[key])
+		changed.append(key + "=" + str(args[key]))
+	if not next_plan.has("stations"):
+		app.selection.erase("stations")
 	app.selection.merge(next_plan,true)
 	if is_instance_valid(app.home) and app.mode == app.State.MENU:
 		if args.has("aircraft"):app.home.model=next_plan.aircraft
@@ -1155,7 +1155,7 @@ func _tool_start_or_restart(args: Dictionary) -> Dictionary:
 		app.call_deferred("_start", false)
 		return {"ok": true, "message": "正在按当前飞行计划进入飞行: " + str(app.selection.aircraft)}
 	if act == "restart":
-		if app.mode not in [app.State.LOCAL, app.State.PAUSE]:
+		if not _local_flight():
 			return {"ok": false, "error": "仅本地飞行或暂停中支持重新开始"}
 		if app.has_method("close_agent_panel"):
 			app.close_agent_panel()
@@ -1175,39 +1175,39 @@ func _tool_aircraft_command(args: Dictionary) -> Dictionary:
 	if cmds.is_empty():
 		return {"ok": false, "error": "commands 列表为空"}
 	var buttons: Array = []
-	var invalid: Array[String] = []
+	var sample := SCENE_CONTEXT.snapshot(app)
+	var engines: Array = sample.get("state", {}).get("engines", [])
 	for item in cmds:
-		if not item is Dictionary:
-			continue
-		var k := str(item.get("key", "")).strip_edges()
-		if not k in VALID_COMMANDS:
-			invalid.append(k)
-			continue
+		var k := str(item.key)
 		var val := float(item.get("value", 1.0))
+		if not engines.is_empty() and (k=="engine2" or (k=="extinguish" and val==2.)) and engines.size()<2:
+			return {"ok": false, "error": "当前机型没有第二台发动机"}
 		buttons.append([k, val])
-	if buttons.is_empty():
-		return {"ok": false, "error": "没有有效的座舱指令", "invalid": invalid}
 
 	# In MENU hangar/preview stand, apply supported stand commands to preview aircraft.
 	if app.mode == app.State.MENU:
-		if app.runtime == null:
+		if not is_instance_valid(app.get("runtime")):
 			return {"ok": false, "error": "当前未处于飞行状态"}
-		var stand_buttons: Array = []
+		if buttons.size() > 24:
+			return {"ok": false, "error": "预览台每次最多接收 24 条指令"}
 		for b in buttons:
-			if str(b[0]) in ["gear", "airbrake", "flaps", "trim", "roll_trim", "yaw_trim", "nav_lights", "landing_lights", "taxi_lights", "panel_lights", "lamp_test", "silence", "canopy"]:
-				stand_buttons.append(b)
-		if stand_buttons.is_empty():
-			return {"ok": false, "error": "当前在主页，仅预览动作面/灯光/座舱盖指令有效；要操纵全系统请先进入飞行。"}
-		var r: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "stand", "buttons": stand_buttons, "steps": 6})))
+			if str(b[0]) not in ["gear", "airbrake", "flaps", "trim", "roll_trim", "yaw_trim", "nav_lights", "landing_lights", "taxi_lights", "panel_lights", "lamp_test", "silence", "canopy"]:
+				return {"ok": false, "error": "预览台不支持 %s，本批指令未执行" % b[0]}
+		var r: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "stand", "buttons": buttons, "steps": 6})))
 		if r is Dictionary and bool(r.get("ok", false)):
-			return {"ok": true, "mode": "MENU_STAND", "executed": stand_buttons}
+			return {"ok": true, "mode": "MENU_STAND", "executed": buttons}
 		return {"ok": false, "error": "预览台执行失败"}
 
 	# Remote flight: queue through driver so server stays authoritative.
 	if app.mode == app.State.REMOTE or (app.mode == app.State.PAUSE and app.last_mode == app.State.REMOTE):
+		var room = app.get("room")
+		if not is_instance_valid(room) or not room.live or not room.controlled:
+			return {"ok": false, "error": "当前没有联机驾驶权"}
+		if app.driver.requests.size() + buttons.size() > 24:
+			return {"ok": false, "error": "联机指令队列容量不足，本批未加入"}
 		for b in buttons:
 			app.driver.order(str(b[0]), float(b[1]))
-		return {"ok": true, "mode": "REMOTE_QUEUED", "executed": buttons, "invalid": invalid}
+		return {"ok": true, "mode": "REMOTE_QUEUED", "queued": buttons, "note": "已排队，恢复联机操纵后按房间实际快照核对"}
 
 	# Local flight or Local Pause: apply directly to C++ World via op:input and refresh state!
 	if not _local_flight():
@@ -1244,7 +1244,6 @@ func _tool_aircraft_command(args: Dictionary) -> Dictionary:
 	return {
 		"ok": true,
 		"executed": buttons,
-		"invalid": invalid,
 		"state_after": after
 	}
 
@@ -1355,6 +1354,17 @@ func _advance_steps(steps: int, axes: Dictionary, buttons: Array, eject := false
 func _tool_set_camera_view(args: Dictionary) -> Dictionary:
 	if app == null:
 		return {"ok": false, "error": "模拟器未就绪"}
+	var paused: bool = app.mode == app.State.PAUSE and is_instance_valid(app.hud) and is_instance_valid(app.hud.pause_sheet)
+	if (args.has("pause_tab") or args.has("inspect_part") or args.get("resume_flight", false)) and not paused:
+		return {"ok": false, "error": "当前没有可用的暂停面板"}
+	if args.has("camera") and not is_instance_valid(app.flight):
+		return {"ok": false, "error": "飞行镜头未就绪"}
+	if args.has("inspect_part"):
+		var part := _resolve_part(args.inspect_part)
+		if part == -1 and str(args.inspect_part) not in ["-1", "-1.0"]:
+			return {"ok": false, "error": "无法识别机体部件"}
+		if part != -1 and SCENE_CONTEXT.part_link(app, part).is_empty():
+			return {"ok": false, "error": "当前机型没有此部件"}
 	var done: Array[String] = []
 	if args.has("camera") and is_instance_valid(app.flight):
 		var cam_idx := clampi(int(args.camera), 0, CAMERA.NAMES.size() - 1)
@@ -1377,7 +1387,7 @@ func _tool_set_camera_view(args: Dictionary) -> Dictionary:
 			app.close_agent_panel()
 		app.call_deferred("_toggle_pause")
 		done.append("resuming_flight")
-	return {"ok": true, "actions": done}
+	return {"ok": true, "actions": done} if not done.is_empty() else {"ok": false, "error": "未指定镜头或检查操作"}
 
 func _tool_assign_ai_order(args: Dictionary) -> Dictionary:
 	if not _local_flight():
@@ -1471,9 +1481,11 @@ func _compact_state_after() -> Dictionary:
 
 static func _resolve_named_index(val: Variant, table: Array) -> int:
 	if val is int or val is float:
+		if float(val) != floorf(float(val)): return -1
 		var i := int(val)
 		return i if i >= 0 and i < table.size() else -1
 	var s := str(val).strip_edges().to_lower()
+	if s.is_empty(): return -1
 	if s.is_valid_int():
 		var i := s.to_int()
 		return i if i >= 0 and i < table.size() else -1
@@ -1484,9 +1496,11 @@ static func _resolve_named_index(val: Variant, table: Array) -> int:
 
 func _resolve_runway(val: Variant) -> int:
 	if val is int or val is float:
+		if float(val) != floorf(float(val)): return -1
 		var i := int(val)
 		return i if i >= 0 and i < app.fields.size() else -1
 	var s := str(val).strip_edges().to_lower()
+	if s.is_empty(): return -1
 	if s.is_valid_int():
 		var i := s.to_int()
 		return i if i >= 0 and i < app.fields.size() else -1
@@ -1498,6 +1512,7 @@ func _resolve_runway(val: Variant) -> int:
 
 static func _resolve_part(val: Variant) -> int:
 	if val is int or val is float:
+		if float(val) != floorf(float(val)): return -1
 		return int(val)
 	var s := str(val).strip_edges().to_lower()
 	if s.is_valid_int():
