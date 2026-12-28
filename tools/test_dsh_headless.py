@@ -111,6 +111,27 @@ class Model(BaseHTTPRequestHandler):
             response = answer(proto, tools=["set_flight_controls"])
             response["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"] = '{"advance_seconds":5}'
             return 200, response
+        if model == "tank_replay":
+            self.server.wet_requests += 1
+            assert images == [3] and "只读回放" in text and "TANK_CASE" in text
+            assert "update_settings" not in text and "inject_fault" not in text
+            results = {m["tool_call_id"]: json.loads(m["content"])
+                       for m in body["messages"] if m["role"] == "tool"}
+            if not results:
+                response = answer(proto, tools=["get_flight_telemetry", "get_damage_report"])
+                calls = response["choices"][0]["message"]["tool_calls"]
+                calls[1]["function"]["arguments"] = '{"only_damaged":true,"event_limit":4}'
+                return 200, response
+            flight = results["get_flight_telemetry"]
+            damage = results["get_damage_report"]
+            assert flight["tick"] == damage["recorded_tick"] == 40
+            assert flight["source"] == damage["source"] == "replay"
+            tanks = flight["flight"]["visible_detached_tanks"]
+            assert len(tanks) == 1 and tanks == damage["visible_remains"]["visible_detached_tanks"]
+            assert tanks[0]["opening_m2"] == 0 and tanks[0]["fuel_kg"] > 0
+            assert not flight["flight"]["mounted_tanks"]
+            assert all(row["key"] != "part_impact" for row in damage["recent_events"])
+            return 200, answer(proto, "TANK/40")
         if model == "replay":
             assert images == [3] and "只读回放" in text and "9999" not in text
             assert "update_settings" not in text and "inject_fault" not in text
@@ -152,6 +173,7 @@ def main():
             ThreadingHTTPServer(("127.0.0.1", 0), Model) as server:
         server.failures = []
         server.verified = set()
+        server.wet_requests = 0
         thread = threading.Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
@@ -169,10 +191,12 @@ def main():
             assert server.verified == {"openai", "anthropic", "gemini"}
             sessions = list(Path(tmp).rglob("*.jsonl"))
             assert sessions and all(KEY.encode() not in f.read_bytes() for f in sessions)
+            assert server.wet_requests == 2
             archives = list(Path(tmp).rglob("*.acr"))
-            assert len(archives) == 1
+            assert len(archives) == 2 and {f.parent.name for f in archives} == {"qa-physics", "qa-tanks"}
+            supply = next(f for f in archives if f.parent.name == "qa-physics")
             trace = [*cmd[:cmd.index("-s")], "-s", "res://tests/supply_trace.gd", "--",
-                     str(archives[0]), "--rerun"]
+                     str(supply), "--rerun"]
             probe = subprocess.run(trace, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
                                    text=True, encoding="utf8", errors="replace", timeout=30, creationflags=flags)
             assert probe.returncode == 0 and "ERROR:" not in probe.stdout, probe.stdout[-1500:]

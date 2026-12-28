@@ -32,7 +32,7 @@
 
 带破口的油箱继续携带液面方向、受损面积和已逸出但仍随行的雾滴。火焰、雾滴和漏油各有独立读数。脱离后改用残件的平动与转动更新局部表观重力，不再从发动机取压。近似自由落体时液柱压头衰减，静止在地面后仍可从浸湿的破口流出。再次撞击能扩大开口，未接触热源的冷油不会由这一步机械功直接点燃。已脱落材料按同一质量比例转移其携带的液体和雾滴。回放从记录的剩余容量、油量和损失网格更新液位与缺口。
 
-离架油箱的弯曲和板面振动使用铝合金箱壳的材料与干质量。液体只增加振动惯量和湿侧损耗，未把油重等效成更厚的金属。低阶近似整箱同动，板面按波长估计参与振动的液层厚度。破口、二次冲击、泄漏及持续燃烧各自沿残件的位置传播。声学模型和有效黏度均未用实机录音标定。可用 [离线波形测试](../tests/acoustic_sources.cpp) 比较同功空箱和半箱，并用 [落盘回放测试](../tools/test_sound_replay.py) 检验新录 F-15C 抛箱、MiG-29A 运动与 737 触地三组双声道样本。
+离架油箱的弯曲和板面振动使用铝合金箱壳的材料与干质量。液体只增加振动惯量和湿侧损耗，未把油重等效成更厚的金属。低阶近似整箱同动，板面按波长估计参与振动的液层厚度。破口、二次冲击、泄漏及持续燃烧各自沿残件的位置传播。声学模型和有效黏度均未用实机录音标定。可用 [离线波形测试](../tests/acoustic_sources.cpp) 比较同功空箱和半箱，并用 [落盘回放测试](../tools/test_sound_replay.py) 检验新录 F-15C 抛箱、MiG-29A 运动与 737 在 26 m、39 m 高度开始的两组触地，共四组双声道样本。
 
 ## 配置、回放与回归
 
@@ -40,7 +40,7 @@
 
 - `stations` 保持六项或 F-15C 的八项。旧六项 F-15C 配置补空位，普通翼下油箱直接占用兼容位置。`centerTank` 指定独立中线箱，`wingTanks` 只指定独立左右湿支架，`externalFuel` 为 0 至 1，默认 1。未指定的独立箱位为空。
 - `loadout` 返回 `dryWeights`、`capacity`、`weights` 三组以 kg 为单位的数组，分别表示结构质量、可用油量上限和当前充填后的总质量。`options`、`centerOptions`、`wingOptions` 分别对应可用选择。
-- `state.fuel` 只表示内油。`own.externalFuelKg`、`externalCapacityKg`、`externalFlowKgS`、`externalLeakKgS` 对应仍在机上的外油、容量、转输和泄漏。`own.mounts` 的原八列保留。外箱行末追加剩油、容量、转输和泄漏。离架残件携带原始型号、站位和余油。
+- `state.fuel` 只表示内油。`own.externalFuelKg`、`externalCapacityKg`、`externalFlowKgS`、`externalLeakKgS` 对应仍在机上的外油、容量、转输和泄漏。`own.mounts` 的原八列保留。外箱行末追加剩油、容量、转输和泄漏。本机在架外箱的详细记录还可附带破口面积、开口处的油箱局部坐标与表观重力。离架残件携带原始型号、站位和余油。旧录制和联机简化记录没有的字段按未知处理。
 - DSH 和控制台均先校验整份配置。示例命令为 `Set-FlightPlan -Aircraft F-15C -Stations [16,16,16,16,16,16,16,16] -CenterTank 17 -WingTanks [17,17] -ExternalFuel 0.5`。仅抛箱的 `Invoke-TankJettison` 沿用危险操作确认。
 
 核验入口为 `ctest -R "carried_stores|interface|world|wing_continuity|encounters|physical_systems"`、[房间测试](../tests/test_room.py)和 [DSH 本机回归](../tools/test_dsh_headless.py)。先按项目流程烘焙机体、挂载和原生库，再在项目根目录用下列命令复测装配和回放。测试只生成合成架次和本机中间几何数据。

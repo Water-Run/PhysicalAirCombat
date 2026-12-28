@@ -40,6 +40,7 @@ const PART_ALIASES := {
 var app: Node
 var kernel: Node
 var _replay_view: WeakRef
+var _replay_source: WeakRef
 var _replay_id := ""
 var _advancing := false
 
@@ -71,7 +72,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "get_flight_telemetry",
 		"category": "query",
-		"description": "读取当前飞行、暂停或回放光标所在帧的遥测。包括空速、高度、姿态、过载、发动机阶段和当下重启受阻原因、油箱余量、集油和供压。apparentG 为各油箱按右、上、后顺序的局部表观重力分量。另有母线、液压、真实作动位置、航电、机组和告警。区分当前启动条件与此前停车原因。",
+		"description": "读取当前飞行、暂停或回放光标所在帧的遥测。包括空速、高度、姿态、过载、发动机阶段和当下重启受阻原因、油箱余量、集油和供压。apparentG 为各油箱按右、上、后顺序的局部表观重力分量。内油、在架外油和本帧可见的离架副油箱分开报告。对照仅计算同一残件序号的变化。另有供电、液压、实际作动量与仪表。区分当前启动条件与此前停车原因。",
 		"parameters": {
 			"type": "object",
 			"properties": {
@@ -84,7 +85,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "get_damage_report",
 		"category": "query",
-		"description": "查询本机逐部件结构受损报告（完整度、脱落、蒙皮损失、疲劳、载荷、火情、进水、设备健康度）以及近期飞行与交战事件日志。",
+		"description": "查询本机结构、载荷、设备、供油、泄漏、可见残件和近期事件。接触功包含横框剪切分项。闪燃放热、燃烧功率与机械耗散分开报告。旧记录缺项按未知处理。",
 		"parameters": {
 			"type": "object",
 			"properties": {
@@ -339,8 +340,15 @@ func replay_context() -> Dictionary:
 		return {}
 	# A rewind or a different recording starts a separate conversation. Do
 	# not put archive paths or personal sortie names in HTTP requests or logs.
-	if _replay_view == null or _replay_view.get_ref() != app.playback:
+	var source: Object = app.playback
+	var tape = app.playback.get("tape")
+	if is_instance_valid(tape):
+		var reader = tape.get("reader")
+		source = reader if is_instance_valid(reader) else tape
+	if _replay_view == null or _replay_view.get_ref() != app.playback or \
+			_replay_source == null or _replay_source.get_ref() != source:
 		_replay_view = weakref(app.playback)
+		_replay_source = weakref(source)
 		_replay_id = Crypto.new().generate_random_bytes(12).hex_encode()
 	return {"id": _replay_id, "tick": int(app.playback.frame.tick)}
 
@@ -379,35 +387,27 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 	elif not sample.is_empty() and sample.has("state"):
 		var s: Dictionary = sample.state
 		var own: Dictionary = sample.own
-		lines.append("- 当前帧本机: %s | CAS=%d km/h TAS=%d km/h M=%.2f | 气压高=%d m AGL=%d m | 航向=%03d° 俯仰=%+.1f° 滚转=%+.1f° 迎角=%+.1f° G=%+.2f" % [
-			str(own.get("id", "")),
-			roundi(float(s.get("cas", 0.)) * 3.6),
-			roundi(float(s.get("tas", 0.)) * 3.6),
-			float(s.get("mach", 0.)),
-			roundi(float(s.get("altitude", 0.))),
-			roundi(float(s.get("agl", 0.))),
-			roundi(float(s.get("heading", 0.))),
-			float(s.get("pitch", 0.)),
-			float(s.get("roll", 0.)),
-			float(s.get("alpha", 0.)),
-			float(s.get("nz", 1.))
-		])
-		if float(own.get("externalCapacityKg",0.))>0.:
-			lines.append("- 外油 %.1f / %.1f kg，转入内箱 %.2f kg/s，外漏 %.2f kg/s" % [
+		var summary:=PackedStringArray([LABELS.title(str(own.id))])
+		for reading in [["cas","CAS %.0f km/h",3.6],["tas","TAS %.0f km/h",3.6],["mach","M %.2f",1.],
+				["altitude","气压高 %.0f m",1.],["agl","离地 %.0f m",1.],["heading","航向 %03.0f°",1.],
+				["pitch","俯仰 %+.1f°",1.],["roll","滚转 %+.1f°",1.],["alpha","迎角 %+.1f°",1.],
+				["nz","过载 %+.2f g",1.]]:
+			if s.has(reading[0]):
+				var measured:=float(s[reading[0]])*float(reading[2])
+				summary.append(str(reading[1])%measured)
+		lines.append("当前帧本机 · "+" | ".join(summary))
+		if float(own.get("externalCapacityKg",0.))>0. and own.has_all(["externalFuelKg","externalFlowKgS","externalLeakKgS"]):
+			lines.append("外油 %.1f / %.1f kg，转入内箱 %.2f kg/s，外漏 %.2f kg/s" % [
 				own.externalFuelKg,own.externalCapacityKg,own.externalFlowKgS,own.externalLeakKgS])
-		lines.append("- 系统摘要: 内油=%.0f kg | 完整度=%.1f%% 断裂=%d | 母线=%.1f V | 电源=%s 起落架指令=%s 襟翼指令=%.0f%% 减速板指令=%s 平飞=%s 雷达=%s 总保险=%s" % [
-			float(s.get("fuel", 0.)),
-			float(s.get("integrity", 1.)) * 100.0,
-			int(s.get("broken", 0)),
-			float(s.get("volts", 0.)),
-			"开" if bool(s.get("powered", false)) else "关",
-			"放下" if bool(s.get("gearDown", false)) else "收起",
-			float(s.get("flaps", 0.)) * 100.0,
-			"开" if bool(s.get("airbrake", false)) else "收",
-			"开" if bool(s.get("level", false)) else "关",
-			"开" if bool(s.get("radar", false)) else "关",
-			"接通" if bool(s.get("armed", false)) else "安全"
-		])
+		var equipment:=PackedStringArray()
+		for reading in [["fuel","内油 %.1f kg",1.],["integrity","完整度 %.1f%%",100.],
+				["broken","断裂 %d",1.],["volts","母线 %.1f V",1.],["flaps","襟翼指令 %.0f%%",100.]]:
+			if s.has(reading[0]):equipment.append(str(reading[1])%(float(s[reading[0]])*float(reading[2])))
+		for setting in [["powered","电源","开","关"],["gearDown","起落架指令","放下","收起"],
+				["airbrake","减速板指令","开","收"],["level","平飞","开","关"],
+				["radar","雷达","开","关"],["armed","总保险","接通","安全"]]:
+			if s.has(setting[0]):equipment.append(setting[1]+(" "+setting[2] if s[setting[0]] else " "+setting[3]))
+		if not equipment.is_empty():lines.append("系统摘要 · "+" | ".join(equipment))
 		if own.has("legs"):
 			lines.append("支柱实际行程（前、左、右，0 收起、1 放下）%s。操纵指令不保证机构已到位。" % JSON.stringify(own.legs))
 		if s.has("pressure"):
@@ -419,8 +419,14 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 				lines.append("发动机 %d · %s · N2 %.1f%%。请区分当前启动受阻与此前停车原因。" % [
 					i + 1, ENGINE_STATUS.REASON[inhibit], engine.get("n2", 0.)])
 	if not sample.is_empty():
-		var status:=VIEW.overall(sample,VIEW.group_data(sample,sample.get("members",[])))
-		lines.append("本机状态 · "+VIEW.status_text(status)+" "+str(status.get("reason","")))
+		var loose:Variant=SCENE_CONTEXT.loose_tanks(sample)
+		if loose!=null and not loose.is_empty():
+			lines.append("当前可见本机离架副油箱 %d 个。离架时仍在箱内的油不属于泄漏量。可用 get_damage_report 查各箱序号、液态燃油、油雾与燃烧。"%loose.size())
+		if sample.get("state",{}).has("integrity") or not sample.own.get("damage",[]).is_empty() or int(sample.own.end)==6:
+			var status:=VIEW.overall(sample,VIEW.group_data(sample,sample.get("members",[])))
+			lines.append("本机状态 · "+VIEW.status_text(status)+" "+str(status.get("reason","")))
+		else:
+			lines.append("本帧缺少完整度记录，缺项不能按完好或零值推断。")
 		for event in SCENE_CONTEXT.recent(app,6):
 			var item:=SCENE_CONTEXT.receipt(event,sample)
 			var stamp:String=item.time
@@ -499,7 +505,8 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 		var retired := {"ok": true, "source": source, "tick": int(sample.tick), "hz": int(sample.hz),
 			"aircraft": str(own.id), "end_state": 6, "flight_readings_available": false,
 			"note": "原机体已解体，不再提供母体空速、高度或过载。残件读数仅代表本帧可见的独立部分。",
-			"visible_remains": _visible_remains(sample)}
+			"visible_remains": _visible_remains(sample),
+			"cumulative_surface_work": SCENE_CONTEXT.surface_work(s)}
 		if not comparison.is_empty():
 			retired["comparison"] = comparison
 		return retired
@@ -511,19 +518,19 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 		var inhibit := int(e.get("inhibit", -1))
 		engines_out.append({
 			"index": i + 1,
-			"run_switch": bool(e.get("run", false)),
+			"run_switch": e.get("run"),
 			"stage": e.get("stage"),
 			"stage_name": ENGINE_STATUS.STAGES[stage] if stage >= 0 and stage < ENGINE_STATUS.STAGES.size() else null,
 			"inhibit": e.get("inhibit"),
 			"start_inhibited_by": ENGINE_STATUS.REASON[inhibit] if inhibit >= 0 and inhibit < ENGINE_STATUS.REASON.size() else null,
 			"actual_lever": e.get("lever"),
-			"n1_pct": float(e.get("n1", 0.)),
-			"n2_pct": float(e.get("n2", 0.)),
-			"egt_c": float(e.get("egt", 0.)),
-			"thrust_kn": snappedf(float(e.get("thrust", 0.)) * 0.001, 0.01),
-			"fuel_flow_kgh": float(e.get("flow", 0.)),
-			"health_pct": snappedf(float(e.get("health", 1.)) * 100.0, 0.1),
-			"fire": float(e.get("fire", 0.))
+			"n1_pct": e.get("n1"),
+			"n2_pct": e.get("n2"),
+			"egt_c": e.get("egt"),
+			"thrust_kn": snappedf(float(e.thrust) * 0.001, 0.01) if e.has("thrust") else null,
+			"fuel_flow_kgh": e.get("flow"),
+			"health_pct": snappedf(float(e.health) * 100.0, 0.1) if e.has("health") else null,
+			"fire": e.get("fire")
 		})
 	var result := {
 		"ok": true,
@@ -531,27 +538,27 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 		"flight_readings_available": true,
 		"tick": int(sample.get("tick", 0)),
 		"hz": int(sample.get("hz", 480)),
-		"time_s": float(s.get("time", 0.)),
+		"time_s": s.get("time"),
 		"aircraft": str(own.get("id", "")),
-		"end_state": int(own.get("end", 0)),
+		"end_state": own.get("end"),
 		"flight": {
-			"cas_kmh": roundi(float(s.get("cas", 0.)) * 3.6),
-			"tas_kmh": roundi(float(s.get("tas", 0.)) * 3.6),
-			"mach": float(s.get("mach", 0.)),
-			"altitude_m": roundi(float(s.get("altitude", 0.))),
-			"agl_m": roundi(float(s.get("agl", 0.))),
-			"climb_mps": float(s.get("climb", 0.)),
-			"heading_deg": float(s.get("heading", 0.)),
-			"pitch_deg": float(s.get("pitch", 0.)),
-			"roll_deg": float(s.get("roll", 0.)),
-			"alpha_deg": float(s.get("alpha", 0.)),
-			"beta_deg": float(s.get("beta", 0.)),
-			"nz_g": float(s.get("nz", 1.)),
-			"peak_g": float(s.get("peakG", 1.)),
-			"min_g": float(s.get("minG", 1.)),
-			"wow_on_ground": bool(s.get("wow", false)),
-			"mass_kg": float(s.get("mass", 0.)),
-			"fuel_kg": float(s.get("fuel", 0.)),
+			"cas_kmh": roundi(float(s.cas) * 3.6) if s.has("cas") else null,
+			"tas_kmh": roundi(float(s.tas) * 3.6) if s.has("tas") else null,
+			"mach": s.get("mach"),
+			"altitude_m": roundi(float(s.altitude)) if s.has("altitude") else null,
+			"agl_m": roundi(float(s.agl)) if s.has("agl") else null,
+			"climb_mps": s.get("climb"),
+			"heading_deg": s.get("heading"),
+			"pitch_deg": s.get("pitch"),
+			"roll_deg": s.get("roll"),
+			"alpha_deg": s.get("alpha"),
+			"beta_deg": s.get("beta"),
+			"nz_g": s.get("nz"),
+			"peak_g": s.get("peakG"),
+			"min_g": s.get("minG"),
+			"wow_on_ground": s.get("wow"),
+			"mass_kg": s.get("mass"),
+			"fuel_kg": s.get("fuel"),
 			"fuel_released_kg": s.get("fuelReleasedKg"),
 			"external_fuel_kg":own.get("externalFuelKg"),
 			"external_capacity_kg":own.get("externalCapacityKg"),
@@ -559,10 +566,12 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 			"external_leak_kg_s":own.get("externalLeakKgS"),
 			"mass_center_m":own.get("massCenter"),
 			"stores_cd":own.get("storesCd"),
-			"mounted_tanks":_tank_readings(own),
+			"mounted_tanks":SCENE_CONTEXT.mounted_tanks(own),
+			"visible_detached_tanks":SCENE_CONTEXT.loose_tanks(sample),
+			"cumulative_surface_work":SCENE_CONTEXT.surface_work(s),
 			"dynamic_pressure_pa": s.get("qbar"),
 			"root_moment_nm": s.get("sectionLoads"),
-			"tanks": s.get("tanks", [])
+			"tanks": s.get("tanks")
 		},
 		"environment": {
 			"static_pressure_pa": s.get("staticPa"), "static_air_c": s.get("airC"), "humidity_fraction": s.get("humidity"),
@@ -574,12 +583,13 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 			"attitude_valid": s.get("gyroReady"), "radar_altimeter_valid": s.get("radarValid")
 		},
 		"systems": {
-			"powered": bool(s.get("powered", false)),
-			"battery": bool(s.get("battery", false)),
-			"volts": float(s.get("volts", 0.)),
+			"powered": s.get("powered"),
+			"battery": s.get("battery"),
+			"volts": s.get("volts"),
 			"bus_current_a": s.get("current"),
 			"generator": s.get("generator"),
 			"generator_branch_a": s.get("generated"),
+			"supply_substeps":s.get("supplySamples"),
 			"electrical_balance": s.get("electrical"),
 			"hydraulic_balance": s.get("hydraulics"),
 			"feed": s.get("feed"),
@@ -588,48 +598,48 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 			"outlet_lps": s.get("outletLps"),
 			"cabin_pressure_pa": own.get("cabinPa"),
 			"oxygen_masks": own.get("oxygenMasks"),
-			"hydraulics": s.get("pressure", []),
-			"gear_down": bool(s.get("gearDown", false)),
+			"hydraulics": s.get("pressure"),
+			"gear_down": s.get("gearDown"),
 			"gear_down_command": s.get("gearDown"),
 			"gear_extension": own.get("gear"),
 			"gear_lock": s.get("gearLock"),
 			"leg_extension": own.get("legs"),
 			"surface_positions": _surface_positions(own.get("surfaces", [])),
-			"flaps": float(s.get("flaps", 0.)),
-			"airbrake": bool(s.get("airbrake", false)),
-			"parking_brake": bool(s.get("parking", false)),
-			"canopy": float(own.get("canopy", 0.)),
-			"throttle": float(s.get("throttle", 0.)),
-			"level_autopilot": bool(s.get("level", false)),
-			"assist": bool(s.get("assist", false)),
-			"integrity_pct": snappedf(float(s.get("integrity", 1.)) * 100.0, 0.1),
-			"broken_links": int(s.get("broken", 0)),
+			"flaps": s.get("flaps"),
+			"airbrake": s.get("airbrake"),
+			"parking_brake": s.get("parking"),
+			"canopy": own.get("canopy"),
+			"throttle": s.get("throttle"),
+			"level_autopilot": s.get("level"),
+			"assist": s.get("assist"),
+			"integrity_pct": snappedf(float(s.integrity) * 100.0, 0.1) if s.has("integrity") else null,
+			"broken_links": s.get("broken"),
 			"warnings": {
-				"master_warning": bool(s.get("warning", false)),
-				"master_caution": bool(s.get("caution", false)),
-				"stall": bool(s.get("stalls", false)),
-				"overload": bool(s.get("overload", false)),
-				"low_fuel": bool(s.get("lowFuel", false)),
-				"water_contact": bool(s.get("water", false)),
-				"flooded_litres": float(s.get("floodedLitres", 0.))
+				"master_warning": s.get("warning"),
+				"master_caution": s.get("caution"),
+				"stall": s.get("stalls"),
+				"overload": s.get("overload"),
+				"low_fuel": s.get("lowFuel"),
+				"water_contact": s.get("water"),
+				"flooded_litres": s.get("floodedLitres")
 			}
 		},
-		"engines": engines_out,
+		"engines": engines_out if s.has("engines") else null,
 		"avionics": {
-			"mode": int(s.get("mode", 1)),
-			"radar": bool(s.get("radar", false)),
-			"irst": bool(s.get("irst", false)),
-			"armed": bool(s.get("armed", false)),
-			"locked": bool(s.get("locked", false)),
-			"selected_weapon": LABELS.STORES[clampi(int(s.get("weapon", 0)), 0, LABELS.STORES.size() - 1)],
-			"gun_rounds": int(s.get("rounds", 0)),
-			"flares": int(s.get("flares", 0)),
-			"chaff": int(s.get("chaff", 0)),
-			"waypoint_bearing_deg": float(s.get("bearing", 0.)),
-			"waypoint_range_km": snappedf(float(s.get("range", 0.)) * 0.001, 0.1),
-			"tracks": s.get("tracks", [])
+			"mode": s.get("mode"),
+			"radar": s.get("radar"),
+			"irst": s.get("irst"),
+			"armed": s.get("armed"),
+			"locked": s.get("locked"),
+			"selected_weapon": LABELS.store_title(int(s.weapon)) if s.has("weapon") else null,
+			"gun_rounds": s.get("rounds"),
+			"flares": s.get("flares"),
+			"chaff": s.get("chaff"),
+			"waypoint_bearing_deg": s.get("bearing"),
+			"waypoint_range_km": snappedf(float(s.range) * 0.001, 0.1) if s.has("range") else null,
+			"tracks": s.get("tracks")
 		},
-		"crew": s.get("crew", [])
+		"crew": s.get("crew")
 	}
 	if not comparison.is_empty():
 		result["comparison"] = comparison
@@ -640,9 +650,9 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 				peers_out.append({
 					"slot": int(p.get("slot", -1)),
 					"aircraft": str(p.get("id", "")),
-					"team": int(p.get("team", 0)),
-					"end": int(p.get("end", 0)),
-					"integrity_pct": snappedf(float(p.get("integrity", 1.)) * 100.0, 0.1),
+					"team": p.get("team"),
+					"end": p.get("end"),
+					"integrity_pct": snappedf(float(p.integrity) * 100.0, 0.1) if p.has("integrity") else null,
 					"position": p.get("position", [])
 				})
 		result["peers"] = peers_out
@@ -656,14 +666,22 @@ static func _surface_positions(values: Array) -> Dictionary:
 	return positions
 
 static func _visible_remains(sample: Dictionary) -> Dictionary:
+	if not sample.get("debris") is Array:
+		return {"count":null,"largest":[],"visible_detached_tanks":null}
 	var parts := []
 	for item in sample.get("debris", []):
 		if int(item.get("owner", -1)) != int(sample.slot):
 			continue
-		parts.append({"serial": item.get("serial"), "part": item.get("part"), "mass_kg": item.get("mass"),
-			"rest": item.get("rest"), "velocity": item.get("velocity")})
-	parts.sort_custom(func(a, b): return float(a.mass_kg) > float(b.mass_kg))
-	return {"count": parts.size(), "largest": parts.slice(0, 6)}
+		var row:={"serial": item.get("serial"), "part": item.get("part"), "mass_kg": item.get("mass"),
+			"rest": item.get("rest"), "velocity": item.get("velocity"),"carrier_serial":item.get("carrier"),
+			"remaining_ties":item.get("ties"),"joint_load_n":item.get("jointN"),"fire_level":item.get("fire")}
+		if int(item.get("part",-1))>=0:
+			row["part_name"]=VIEW.label(int(item.part),str(sample.own.id))
+		row.merge(SCENE_CONTEXT.combustion(item))
+		parts.append(row)
+	parts.sort_custom(func(a, b): return a.mass_kg!=null and (b.mass_kg==null or a.mass_kg>b.mass_kg))
+	return {"count": parts.size(), "largest": parts.slice(0, 6),
+		"visible_detached_tanks":SCENE_CONTEXT.loose_tanks(sample)}
 
 func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 	var sample:=SCENE_CONTEXT.snapshot(app)
@@ -679,7 +697,8 @@ func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 			"source": "replay" if reviewing() else "live", "event_index": SCENE_CONTEXT.replay_coverage(app),
 			"full_inspection": false, "destroyed": true, "overall_integrity_pct": null,
 			"note": "母体已解体，不能将旧连接和完整度读数套给残件。",
-			"parts": [], "visible_remains": _visible_remains(sample), "recent_events": events_out}
+			"parts": [], "visible_remains": _visible_remains(sample),
+			"cumulative_surface_work": SCENE_CONTEXT.surface_work(sample.get("state",{})), "recent_events": events_out}
 	var rows: Array = sample.get("members",[])
 	if rows.is_empty() and _local_flight() and not sample.has("recorded_fields"):
 		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "inspection", "slot": int(sample.get("slot", 0))})))
@@ -706,7 +725,8 @@ func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 		var det := bool(r.get("detached", false))
 		var fire := float(r.get("fire", 0.0))
 		var water := float(r.get("water", 0.0))
-		var impaired := det or h < 0.999 or fire > 0.001 or water > 0.001 or VIEW.code(r)>0
+		var impaired := det or h < 0.999 or fire > 0.001 or water > 0.001 or VIEW.code(r)>0 or \
+			float(r.get("mistKg",0.))>0. or float(r.get("burnW",0.))>0. or float(r.get("frameShearJ",0.))>0.
 		if impaired:
 			damaged_count += 1
 		if det:
@@ -719,16 +739,18 @@ func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 			"id": pid,
 			"name": VIEW.label(pid, model_id),
 			"link": SCENE_CONTEXT.part_link(app, pid),
-			"health_pct": snappedf(h * 100.0, 0.1),
-			"detached": det,
-			"fire": snappedf(fire, 0.01),
-			"lost_skin_pct": snappedf(float(r.get("lostSkin", 0.0)) * 100.0, 0.001),
+			"health_pct": snappedf(h * 100.0, 0.1) if r.has("health") else null,
+			"detached": r.get("detached"),
+			"fire": snappedf(fire, 0.01) if r.has("fire") else null,
+			"lost_skin_pct": snappedf(float(r.lostSkin) * 100.0, 0.001) if r.has("lostSkin") else null,
 			"opening_cm2": snappedf(float(r.openedM2)*10000.,.01) if r.has("openedM2") else null,
 			"plastic_loss_pct": snappedf(float(r.plastic)*100.,.001) if r.has("plastic") else null,
 			"fatigue_pct": snappedf(float(r.fatigue) * 100.0, 0.01) if r.has("fatigue") else null,
 			"peak_g": snappedf(float(r.peakG), 0.1) if r.has("peakG") else null,
 			"water_pct": snappedf(water * 100.0, 0.1) if r.has("water") else null,
 			"mount_fraction": r.get("mount"),
+			"included_frame_shear_j":r.get("frameShearJ"),
+			"combustion":SCENE_CONTEXT.combustion(r),
 			"bending_ratio": r.get("rootRatio"),
 			"applied_load_n": r.get("load"),
 			"air_force_n": r.get("airForce"),
@@ -742,24 +764,17 @@ func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 		"source":"replay" if app.mode==app.State.REPLAY else "live",
 		"event_index":SCENE_CONTEXT.replay_coverage(app),
 		"full_inspection":has_details,
-		"overall_integrity_pct": snappedf(float(sample.state.get("integrity", 1.0)) * 100.0, 0.1),
-		"broken_links": int(sample.state.get("broken", 0)),
+		"overall_integrity_pct": snappedf(float(sample.state.integrity) * 100.0, 0.1) if sample.state.has("integrity") else null,
+		"broken_links": sample.state.get("broken"),
 		"damaged_parts": damaged_count,
 		"detached_parts": detached_count,
 		"burning_parts": fire_count,
+		"visible_remains":_visible_remains(sample),
+		"mounted_tanks":SCENE_CONTEXT.mounted_tanks(sample.own),
+		"cumulative_surface_work":SCENE_CONTEXT.surface_work(sample.get("state",{})),
 		"parts": parts_out,
 		"recent_events": events_out
 	}
-
-func _tank_readings(own:Dictionary)->Array:
-	var rows: Array=[]
-	var mounts:Array=own.get("mounts",[])
-	for i in mounts.size():
-		var m:Array=mounts[i]
-		if m.size()<12 or int(m[1])>1:continue
-		rows.append({"station":i,"code":int(m[0]),"mass_kg":m[6],"position_m":m[7],
-			"fuel_kg":m[8],"capacity_kg":m[9],"transfer_kg_s":m[10],"leak_kg_s":m[11]})
-	return rows
 
 func _load_options(codes:Array,data:Dictionary)->Array:
 	var rows: Array=[]

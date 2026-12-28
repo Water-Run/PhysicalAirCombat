@@ -13,7 +13,7 @@ const EVENTS:={"lightning":"雷电放电","lightning_contact":"雷击接触","sp
     "cabin_masks":"客舱失压 · 氧气面罩释放","power_loss":"挂载失电","motor_loss":"动力段未启动","inert_contact":"未爆 · 滞留机体","structure":"建筑接触","bridge":"桥梁接触","railway":"铁路设施接触","eject":"座椅离轨","scrape":"擦碰","touchdown":"接地","landed":"着陆","ditched":"水上迫降","water":"触水",
     "ingestion":"发动机进水","water_breakup":"撞水解体","breakup":"机体解体","liftoff":"离地","gun":"机炮",
     "impact":"撞地","collision":"碰撞","canopy":"舱盖","separation":"部件脱离","shedding":"蒙皮剥落",
-    "spill":"燃油泄出","part_impact":"残件撞地","water_fragment":"残件入水","failure":"故障","structural_loss":"结构失效","direct":"直接命中","proximity":"近距冲击","inert_exit":"未爆接触","ricochet":"擦离","surface":"撞击地表",
+    "spill":"燃油泄出","fuel_flash":"燃油雾闪燃","carried":"随支座脱离","part_impact":"残件撞地","water_fragment":"残件入水","failure":"故障","structural_loss":"结构失效","direct":"直接命中","proximity":"近距冲击","inert_exit":"未爆接触","ricochet":"擦离","surface":"撞击地表",
     "radar":"雷达","latch":"挂架开启","release":"离架","mount_lost":"挂架断裂","engine_on":"发动机启动",
     "jettison":"抛弃全部外挂","jettison_tanks":"抛弃副油箱",
     "engine_off":"发动机熄火","parking":"驻车","airbrake":"减速板","level":"平飞","mode":"模式切换",
@@ -57,6 +57,10 @@ func record(frame:Dictionary)->void:
 # a measurement. In particular a missing field does not imply a miss.
 static func describe(event:Dictionary,slot:=-1)->String:
     var title:String=EVENTS.get(event.key,event.key)
+    if event.key=="fuel_flash":
+        if event.has("value"):title+=" · %.3f kg"%float(event.value)
+        if event.has("sourceJ"):title+=" · 放热 "+energy(float(event.sourceJ))
+        return title
     if not event.has("workJ"):return title
     var received:bool=_receiver(event)==slot
     var subject:="" if slot<0 else ("本机" if received else "对方")

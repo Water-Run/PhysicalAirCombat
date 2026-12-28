@@ -4,6 +4,7 @@ extends RefCounted
 ## events, or the runtime inspection result for an archived sample.
 const HISTORY=preload("res://flight_history.gd")
 const VIEW=preload("res://inspection.gd")
+const NAMES=preload("res://designations.gd")
 const HOME:={"plan":0,"hangar":2,"settings":3,"manual":4,"missions":5,"loadout":6,"sandbox":9}
 const PAUSE:={"map":0,"airframe":1,"weather":2,"combat":3,"log":4}
 const TITLES:={"plan":"飞行计划","hangar":"机库","settings":"设置","manual":"飞行百科","missions":"任务库","loadout":"配置",
@@ -66,6 +67,90 @@ static func recent(app:Node,limit:int)->Array:
         if out.size()>=limit:break
     return out
 
+# Only publish observed channels. A missing field in an earlier tape is
+# different from a measured zero, especially after a tank has separated.
+static func _fields(row:Dictionary,keys:Dictionary)->Dictionary:
+    var out:={}
+    for key in keys:
+        if row.has(key):out[keys[key]]=row[key]
+    return out
+
+static func combustion(row:Dictionary)->Dictionary:
+    return _fields(row,{"heat":"heat_level","mist":"mist_level","mistKg":"mist_kg",
+        "burnKgS":"burn_rate_kg_s","burnW":"heat_release_w","hotGasKg":"hot_products_kg",
+        "ventedKg":"vented_kg","burnedKg":"burned_kg","vent":"outlet_local_m","breach":"breach_local_m"})
+
+static func surface_work(state:Dictionary)->Variant:
+    if not state.get("surfaceWork") is Dictionary:return null
+    var source:Dictionary=state.surfaceWork
+    var out:=_fields(source,{"slideJ":"sliding_j","normalJ":"normal_j","point":"point_local_m","part":"part"})
+    if source.has("speedWork") and float(source.get("slideJ",0.))>0.:
+        out["work_weighted_sliding_mps"]=float(source.speedWork)/float(source.slideJ)
+    return out
+
+static func mounted_tanks(own:Dictionary)->Variant:
+    if not own.get("mounts") is Array:return null
+    var rows:=[]
+    for i in own.mounts.size():
+        if not own.mounts[i] is Array:continue
+        var m:Array=own.mounts[i]
+        if m.size()<12 or int(m[1])>1:continue
+        var code:=int(m[0])
+        var row:={"station":i,"code":code,"name":NAMES.store_title(code),"mass_kg":m[6],
+            "position_m":m[7],"fuel_kg":m[8],"capacity_kg":m[9],"transfer_kg_s":m[10],
+            "leak_kg_s":m[11],"support_fraction":m[4],"support_load_n":m[5]}
+        if m.size()>12 and m[12] is Dictionary:
+            row.merge(_fields(m[12],{"openingM2":"opening_m2","outlet":"outlet_tank_m","apparentG":"apparent_g"}))
+        rows.append(row)
+    return rows
+
+static func loose_tanks(frame:Dictionary)->Variant:
+    if not frame.get("debris") is Array:return null
+    var rows:=[]
+    for d in frame.debris:
+        if not d is Dictionary or int(d.get("owner",-1))!=int(frame.slot):continue
+        var code:=int(d.get("store",-1))
+        if code not in NAMES.TANK_TYPES and not d.has("capacityKg"):continue
+        var row:=_fields(d,{"serial":"serial","part":"part","station":"station","store":"code",
+            "carrier":"carrier_serial","ties":"remaining_ties","jointN":"joint_load_n","age":"age_s",
+            "mass":"mass_kg","fuelKg":"fuel_kg","capacityKg":"capacity_kg","leakKgS":"leak_kg_s",
+            "openingM2":"opening_m2","fire":"fire_level","rest":"rest","qbar":"dynamic_pressure_pa"})
+        if code in NAMES.TANK_TYPES:row["name"]=NAMES.store_title(code)
+        row.merge(combustion(d))
+        rows.append(row)
+    return rows
+
+static func _loose_changes(previous:Dictionary,current:Dictionary)->Variant:
+    var start:Variant=loose_tanks(previous)
+    var finish:Variant=loose_tanks(current)
+    if start==null or finish==null:return null
+    var index:={}
+    for d in start:
+        if d.has("serial"):index[d.serial]=d
+    var changes:=[]
+    for d in finish:
+        if not d.has("serial") or not index.has(d.serial):continue
+        var old:Dictionary=index[d.serial]
+        if d.get("code")!=old.get("code") or d.get("station")!=old.get("station"):continue
+        var row:={"serial":d.serial,"station":d.get("station"),"code":d.get("code")}
+        for key in ["fuel_kg","capacity_kg","mist_kg","burned_kg","vented_kg","opening_m2"]:
+            if old.has(key) and d.has(key):
+                row[key]=snappedf(float(d[key])-float(old[key]),.00000001)
+        if row.size()>3:changes.append(row)
+    return changes
+
+static func _contact_changes(previous:Dictionary,current:Dictionary)->Dictionary:
+    var delta:={}
+    if previous.get("surfaceWork") is Dictionary and current.get("surfaceWork") is Dictionary:
+        var a:Dictionary=previous.surfaceWork
+        var b:Dictionary=current.surfaceWork
+        for key in ["slideJ","normalJ"]:
+            if a.has(key) and b.has(key) and b[key]>=a[key]:
+                delta["sliding_j" if key=="slideJ" else "normal_j"]=float(b[key])-float(a[key])
+        if a.has("speedWork") and b.has("speedWork") and float(delta.get("sliding_j",0.))>0.:
+            delta["work_weighted_sliding_mps"]=(float(b.speedWork)-float(a.speedWork))/float(delta.sliding_j)
+    return delta
+
 static func receipt(ev:Dictionary,frame:Dictionary)->Dictionary:
     var part:=int(ev.get("part",-1))
     var target:=int(ev.get("target",-1))
@@ -84,13 +169,25 @@ static func receipt(ev:Dictionary,frame:Dictionary)->Dictionary:
         result["replay_link"]="pac://replay/%d"%int(ev.recordedTick)
     if ev.has("sourceJ"):result["source_j"]=ev.sourceJ
     if ev.has("workJ"):result["work_j"]=ev.workJ
+    if ev.key=="fuel_flash":
+        if ev.has("value"):result["flash_fuel_kg"]=ev.value
+        if ev.has("sourceJ"):result["source_kind"]="fuel_heat"
+    if ev.key=="spill" and ev.has("value"):result["initial_spill_kg"]=ev.value
+    if ev.has("vibration") and ev.vibration is Array and ev.vibration.size()>=3:
+        result["joint_vibration"]={"frequency_hz":ev.vibration[0],"elastic_j":ev.vibration[1],
+            "decay_per_s":ev.vibration[2]}
+    if ev.get("resonator") is Dictionary:
+        result["impact_material"]=_fields(ev.resonator,{"part":"part","half":"half_extents_m",
+            "impact":"impact_local_m","massKg":"effective_mass_kg","liquidKg":"liquid_kg","openingM2":"opening_m2",
+            "fractureJ":"fracture_work_j","density":"density_kg_m3","youngPa":"young_pa",
+            "yieldPa":"yield_pa","ductility":"ductility","plastic":"plastic_fraction"})
     if ev.has("received"):
         var affected:=[]
         for sample in ev.received:
             affected.append({"part":int(sample.part),"name":VIEW.label(int(sample.part),owner),
                 "work_j":sample.workJ,"new_opening_m2":sample.openingM2})
         result["receiving_sections"]=affected
-    if part>=0 and ev.key in ["shedding","scrape","impact","collision","separation","strut_loss","fire","failure","structure","direct","inert_contact"]:
+    if part>=0 and ev.key in ["shedding","scrape","impact","collision","separation","carried","strut_loss","fire","fuel_flash","spill","part_impact","water_fragment","failure","structure","direct","inert_contact"]:
         result["part"]=part
         result["part_name"]=VIEW.label(part,owner)
     # Proximity has a nearest surface, not necessarily the damaged member.
@@ -112,6 +209,34 @@ static func reference_frame(app:Node,tick:int)->Dictionary:
         return {"ok":false,"error":"无法读取相同机型、机位和步率的对照帧"}
     return {"ok":true,"frame":other}
 
+# One interval's mean powers can explain only that exact interval.
+# Never extrapolate them through a seek or a sparse server recording.
+static func _supply_step(previous:Dictionary,current:Dictionary)->Dictionary:
+    if int(current.tick)-int(previous.tick)!=1 or not current.state.has("supplySamples"):return {}
+    var hz:=float(current.get("hz",0))
+    if hz<=0. or int(current.own.end)==6 or int(previous.own.end)==6:return {}
+    var out:={}
+    var e:Dictionary=current.state.get("electrical",{})
+    var old:Dictionary=previous.state.get("electrical",{})
+    if old.has("storedJ") and e.has_all(["storedJ","generatorW","loadW","cellHeatW","feederHeatW","faultHeatW"]):
+        var net:float=(e.generatorW-e.loadW-e.cellHeatW-e.feederHeatW-e.faultHeatW)/hz
+        out["electrical_net_j"]=net
+        out["electrical_residual_j"]=float(e.storedJ-old.storedJ)-net
+    var h:Dictionary=current.state.get("hydraulics",{})
+    var prior:Dictionary=previous.state.get("hydraulics",{})
+    var lines:=[prior.get("storedJ"),h.get("storedJ"),h.get("pumpW"),h.get("actuatorW"),h.get("returnW")]
+    if lines.all(func(a):return a is Array and a.size()==2):
+        var net:=[]
+        var residual:=[]
+        for i in 2:
+            var joules:float=(h.pumpW[i]-h.actuatorW[i]-h.returnW[i])/hz
+            net.append(joules)
+            residual.append(float(h.storedJ[i]-prior.storedJ[i])-joules)
+        out["hydraulic_net_j"]=net
+        out["hydraulic_residual_j"]=residual
+    if not out.is_empty():out["substeps"]=int(current.state.supplySamples)
+    return out
+
 static func compare(previous:Dictionary,current:Dictionary)->Dictionary:
     # Use only the two archived packets. Missing channels in an older
     # recording do not denote zero pressure, no rain or an intact aircraft.
@@ -127,6 +252,10 @@ static func compare(previous:Dictionary,current:Dictionary)->Dictionary:
     for key in fields:
         if previous.state.has(key) and current.state.has(key):
             changes[fields[key]]=snappedf(float(current.state[key])-float(previous.state[key]),.000001)
+    var contact:=_contact_changes(previous.state,current.state)
+    if not contact.is_empty():changes["surface_work"]=contact
+    var loose:Variant=_loose_changes(previous,current)
+    if loose!=null:changes["same_visible_tanks"]=loose
     var old_power:Dictionary=previous.state.get("electrical",{})
     var power:Dictionary=current.state.get("electrical",{})
     if active and old_power.has("storedJ") and power.has("storedJ"):
@@ -157,19 +286,26 @@ static func compare(previous:Dictionary,current:Dictionary)->Dictionary:
             for i in a.size():delta.append(snappedf(float(b[i])-float(a[i]),.000001))
             changes[vectors[key]]=delta
     var detached:=[]
+    var shear:=[]
     var before:={}
     for row in previous.get("members",[]):before[int(row.id)]=row
     for row in current.get("members",[]):
         var part:=int(row.id)
+        if before.has(part) and before[part].has("frameShearJ") and row.has("frameShearJ"):
+            var work:=float(row.frameShearJ)-float(before[part].frameShearJ)
+            if work>0.:shear.append({"part":part,"work_j":snappedf(work,.01)})
         if before.has(part) and before[part].get("detached")==false and row.get("detached",false):
             detached.append({"id":part,"name":VIEW.label(part,current.own.id)})
-    return {"from_tick":int(previous.tick),"to_tick":int(current.tick),"elapsed_s":float(current.tick-previous.tick)/hz,
+    if not shear.is_empty():changes["included_frame_shear"]=shear
+    var result:={"from_tick":int(previous.tick),"to_tick":int(current.tick),"elapsed_s":float(current.tick-previous.tick)/hz,
         "from_link":"pac://replay/%d"%int(previous.tick),"to_link":"pac://replay/%d"%int(current.tick),
         "delta":changes,"flight_readings_comparable":active,
         "newly_detached":detached if not before.is_empty() and not current.get("members",[]).is_empty() else null}
+    var supply:=_supply_step(previous,current)
+    if not supply.is_empty():result["supply_step"]=supply
+    return result
 
 static func describe(app:Node)->String:
-    const NAMES=preload("res://designations.gd")
     if app.mode==app.State.MENU:
         var section:int=app.home.section if is_instance_valid(app.home) else 0
         if section==9 and not app.home.trial.is_empty():

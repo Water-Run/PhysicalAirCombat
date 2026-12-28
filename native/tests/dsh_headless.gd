@@ -434,6 +434,7 @@ func _check_replay() -> void:
 	dsh.update_config(cfg, false)
 	var earlier := await dsh.loop.run_turn("EARLIER", [], "replay")
 	check(earlier.ok and earlier.text == "EARLIER" and id != dsh.session.session_id, "later question or image leaked after rewind")
+	await _check_residual_reports()
 	app.playback.frame.own.end = 6
 	app.playback.frame.debris = [{"owner": 0, "mass": 20., "serial": 10}, {"owner": 1, "mass": 30., "serial": 11}]
 	var retired := await dsh.commands.line("Get-FlightTelemetry")
@@ -443,6 +444,66 @@ func _check_replay() -> void:
 	var rate := await dsh.commands.line("Get-SimRate")
 	check(not rate.playing and rate.physicsHz == 480 and rate.rate == .25, "replay rate mixed with local controls")
 	check(not dsh.tools._tool_get_sim_context({}).has("flight_plan") and not dsh.tools._tool_get_settings({}).has("selection"), "mixed live plan into replay")
+
+func _check_residual_reports() -> void:
+	var legacy: Dictionary = app.playback.frame
+	check(CONTEXT.surface_work(legacy.state)==null and CONTEXT.loose_tanks(legacy)==null and
+		CONTEXT.mounted_tanks(legacy.own)==null, "legacy tape invented missing meters")
+	var incomplete := await dsh.commands.line("Get-FlightTelemetry")
+	check(incomplete.flight.fuel_kg==1800. and incomplete.flight.cas_kmh==null and
+		incomplete.systems.volts==null and incomplete.systems.powered==null and
+		incomplete.systems.integrity_pct==null,"missing legacy channels were turned into plausible readings")
+	var old_scope: String = dsh.tools.replay_context().id
+	app.playback.tape = TAPE.new()
+	check(dsh.tools.replay_context().id!=old_scope,"reusing the viewer carried context to another recording")
+	app.playback.tape = null
+	var before := legacy.duplicate(true)
+	before.own.id = "F-15C"
+	before.own.damage = [{"id":0,"health":1.,"heat":.55,"mist":.35}]
+	before.members = [{"id":0,"health":1.,"detached":false,"frameShearJ":6.5}]
+	before.state.surfaceWork = {"slideJ":10.,"normalJ":20.,"part":0,"speedWork":50.}
+	before.debris = [
+		{"owner":0,"serial":71,"station":10,"part":-1,"store":17,"mass":50.,"fuelKg":4.,
+			"capacityKg":38.,"burnedKg":.05,"ventedKg":.1,"mistKg":.2,"openingM2":.0001},
+		{"owner":1,"serial":83,"station":10,"part":-1,"store":17,"mass":75.,"fuelKg":7.},
+		{"owner":0,"serial":72,"station":2,"part":-1,"store":5,"mass":12.,"fuelKg":0.}]
+	var current := before.duplicate(true)
+	current.tick = int(before.tick)+1
+	current.state.surfaceWork.merge({"slideJ":16.,"normalJ":42.,"speedWork":98.},true)
+	current.own.damage[0].merge({"mistKg":.09,"burnKgS":.1,"burnW":4280000.})
+	current.members[0].frameShearJ = 11.
+	current.debris[0].merge({"fuelKg":3.,"burnedKg":.15,"ventedKg":.8,"mistKg":.4,"burnW":8500.},true)
+	var delta: Dictionary = CONTEXT.compare(before,current).delta
+	check(delta.included_frame_shear[0].work_j==4.5 and delta.surface_work.sliding_j==6. and
+		delta.surface_work.normal_j==22. and delta.surface_work.work_weighted_sliding_mps==8.,
+		"contact work or measured slide speed did not follow the two samples")
+	check(delta.same_visible_tanks.size()==1 and delta.same_visible_tanks[0].serial==71 and
+		delta.same_visible_tanks[0].fuel_kg==-1. and is_equal_approx(delta.same_visible_tanks[0].burned_kg,.1),
+		"wrong loose fuel inventory")
+	var swapped := current.duplicate(true)
+	swapped.debris[0].serial = 99
+	check(CONTEXT.compare(before,swapped).delta.same_visible_tanks.is_empty(),
+		"two detached tanks at the same station were treated as one")
+	app.playback.frame = current
+	var damage := await dsh.commands.line("Get-DamageReport -OnlyDamaged true")
+	check(damage.ok and damage.parts.size()==1 and damage.parts[0].included_frame_shear_j==11. and
+		damage.parts[0].combustion.mist_kg==.09 and damage.parts[0].combustion.heat_release_w==4280000.,
+		"mechanical and thermal readings mixed")
+	check(damage.visible_remains.count==2 and damage.visible_remains.visible_detached_tanks.size()==1 and
+		damage.visible_remains.visible_detached_tanks[0].fuel_kg==3.,"other aircraft entered remaining stores")
+	var receipt := CONTEXT.receipt({"tick":7,"fraction":.25,"key":"fuel_flash","actor":0,"target":-1,
+		"part":0,"value":.02,"sourceJ":856000.},current)
+	check(receipt.source_kind=="fuel_heat" and receipt.source_j==856000. and receipt.flash_fuel_kg==.02 and
+		not receipt.has("work_j") and "放热" in receipt.label,"flash reported as contact energy")
+	var hit := CONTEXT.receipt({"tick":8,"fraction":.125,"key":"part_impact","actor":0,"target":-1,
+		"part":-1,"workJ":32.,"resonator":{"liquidKg":3.,"openingM2":.002,"yieldPa":260000000.},
+		"vibration":[93.,2.5,11.]},current)
+	check(hit.work_j==32. and hit.impact_material.liquid_kg==3. and hit.joint_vibration.frequency_hz==93.,
+		"contact material and vibration lost")
+	var unmetered := CONTEXT.combustion(before.own.damage[0])
+	check(unmetered.mist_level==.35 and not unmetered.has("mist_kg") and not unmetered.has("heat_release_w"),
+		"dimensionless legacy mist or heat treated as measured quantities")
+	app.playback.frame = legacy
 
 func _check_recording() -> void:
 	if not ClassDB.class_exists("FlightRuntime"):
@@ -557,7 +618,91 @@ func _check_recording() -> void:
 	check(not unpiloted.ok and app.driver.throttle == .67 and app.frame.tick == tick_now, "reported success for unavailable seat")
 	app.home.aircraft_options = app.models
 	await _check_stop(tick_now)
+	await _check_wet_archive()
 	app.runtime.close()
+
+func _check_wet_archive() -> void:
+	# Generate a second short, sparse tape. The simulated aircraft keeps
+	# flying while the dropped tank receives its own ground contact.
+	var config := {"aircraft":"F-15C","scenario":0,"runway":0,"weather":0,"assist":false,
+		"assistLevel":0,"physicsHz":480,"loadout":3,"fuel":.75,"externalFuel":.5,
+		"centerTank":17,"hour":11.,"sandbox":1,"testHeight":12.,"testSpeed":126.,
+		"testSink":0.,"testBank":0.,"testPitch":4.}
+	var tape := TAPE.new()
+	var request := {"op":"start","config":config,"archive":true}
+	var raw: String = app.runtime.exchange(JSON.stringify(request))
+	app.frame = JSON.parse_string(raw)
+	if not app.frame.get("ok") or not tape.begin(config,"dsh",false,"user://qa-tanks","",480):
+		check(false,"starting the wet archive")
+		return
+	tape.capture(app.frame,raw,app.runtime,request)
+	var installed := await dsh.commands.line("Get-FlightTelemetry")
+	check(installed.source=="live" and installed.flight.mounted_tanks.size()==1 and
+		installed.flight.mounted_tanks[0].station==10 and installed.flight.mounted_tanks[0].code==17 and
+		installed.flight.mounted_tanks[0].opening_m2==0. and installed.flight.mounted_tanks[0].apparent_g.size()==3,
+		"installed tank was not measured in the live source")
+	var impact := false
+	for i in range(1,145):
+		request={"op":"frame","steps":8,"archive":true,"packedDebris":true}
+		if i==4:request.buttons=[["jettison_tanks",1]]
+		raw=app.runtime.exchange(JSON.stringify(request))
+		app.frame=JSON.parse_string(raw)
+		if not app.frame.get("ok"):
+			tape.finish()
+			check(false,"wet recording frame")
+			return
+		tape.capture(app.frame,raw,app.runtime,request)
+		for event in app.frame.events:
+			if event.key=="part_impact" and event.weapon==17 and event.get("resonator",{}).get("liquidKg",0.)>0.:
+				impact=true
+		if impact:break
+	tape.finish()
+	check(impact,"a loose wet tank produced no independent contact")
+	if not tape.load_index(tape.template+".acr") or tape.ticks.size()<6:
+		check(false,"reread the wet recording")
+		return
+	var viewer = app.playback
+	viewer.ticks=tape.ticks
+	viewer.tape=tape
+	viewer.events=tape.marks
+	viewer.chart_data=tape.overview
+	app.mode=Host.State.REPLAY
+	viewer.cursor=5
+	viewer.frame=tape.result(5).frame
+	var later := await dsh.commands.line("Get-FlightTelemetry -CompareTick 32")
+	if not later.get("ok") or later.flight.visible_detached_tanks.size()!=1:
+		check(false,"tank missing one sample after release")
+		return
+	var detached:Dictionary=later.flight.visible_detached_tanks[0]
+	check(later.tick==40 and later.flight.mounted_tanks.is_empty() and later.flight.external_fuel_kg==0. and
+		detached.station==10 and detached.code==17 and detached.fuel_kg>0. and detached.opening_m2==0.,
+		"replay substituted the live rupture or retained the tank on the aircraft")
+	check(later.comparison.delta.same_visible_tanks.size()==1 and
+		later.comparison.delta.same_visible_tanks[0].serial==detached.serial and
+		later.comparison.delta.same_visible_tanks[0].fuel_kg==0. and not later.comparison.has("supply_step"),
+		"sparse tank comparison or power scope")
+	var lost := await dsh.commands.line("Get-FlightTelemetry -CompareTick 33")
+	check(not lost.ok and viewer.cursor==5,"sparse tape accepted a neighbouring tick")
+	var cfg := _config("openai","tank_replay")
+	cfg.auto_screenshot=true
+	dsh.update_config(cfg,false)
+	var response := await dsh.loop.run_turn("TANK_CASE",[],"replay")
+	check(response.ok and response.text=="TANK/40" and viewer.cursor==5,
+		"loopback screenshot, physical telemetry and damage cursor did not agree")
+	viewer.cursor=0
+	viewer.frame=tape.result(0).frame
+	var earlier := await dsh.commands.line("Get-FlightTelemetry")
+	check(earlier.flight.mounted_tanks.size()==1 and earlier.flight.visible_detached_tanks.is_empty(),
+		"turning back before release retained a future tank")
+	viewer.cursor=tape.ticks.size()-1
+	viewer.frame=tape.result(viewer.cursor).frame
+	var struck := await dsh.commands.line("Get-DamageReport -OnlyDamaged true -EventLimit 40")
+	var measured := false
+	for event in struck.recent_events:
+		if event.key=="part_impact" and event.get("impact_material",{}).get("liquid_kg",0.)>0.:
+			measured=measured or event.get("work_j",0.)>0.
+	check(measured,"recorded wet impact lost liquid mass or mechanical work")
+	print("DSH detached tank ticks=",tape.ticks.size()," impact=",viewer.frame.tick," first_kg=",detached.fuel_kg)
 
 func _check_rerun(config: Dictionary) -> void:
 	var first: Dictionary = app.tape.result(1)
@@ -589,6 +734,12 @@ func _check_accessories(initial: Dictionary, final: Dictionary, readings: Dictio
 		"missing stored energy comparison")
 	check(readings.systems.gear_down_command and readings.systems.gear_extension > 0. and readings.systems.gear_extension < .1,
 		"gear feedback came from the command rather than travel")
+	check(not readings.comparison.has("supply_step"), "final instantaneous powers extrapolated over 48 ticks")
+	var last_step := CONTEXT.compare(app.tape.result(47).frame,final)
+	check(last_step.has("supply_step") and last_step.supply_step.substeps==1 and
+		absf(last_step.supply_step.electrical_residual_j)<1.e-5 and
+		absf(last_step.supply_step.hydraulic_residual_j[0])<1.e-5 and
+		absf(last_step.supply_step.hydraulic_residual_j[1])<1.e-5, "single-tick accessory accounting")
 	var previous: Dictionary = initial.state
 	var error_e := 0.
 	var error_h := 0.
