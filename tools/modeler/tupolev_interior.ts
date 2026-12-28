@@ -95,7 +95,17 @@ export function tupolevInterior(parts:T.Group[],p:TupolevPaint,hull:Station[],pl
       }
     }
     const tail=inside(9+index);
-    rod(tail,p.gear,[side*.41,6.832,15.978],[side*6.849,6.414,20.888],.067,.037,14);
+    for(const fraction of [.28,.596]){
+      for(let k=1;k<shape.tailplane.length;k++){
+        const r=shape.tailplane[k-1] as Rib,s=shape.tailplane[k] as Rib;
+        // A slant cut through a round spar projects beyond its centre.
+        // Reserve the last 40 mm for the closed tip and paint layer.
+        const end=k===shape.tailplane.length-1
+          ?r.map((a,j)=>lerp(a,s[j],1.-.04/(s[0]-r[0]))) as Rib:s;
+        rod(tail,p.gear,pressure(r,fraction),pressure(end,fraction),
+          Math.min(r[4]*.129,.054),Math.min(s[4]*.129,.054),12);
+      }
+    }
     const frame=inside(0);
     for(let j=0;j<5;j++){
       const y=-.684-.083*j;
@@ -104,8 +114,8 @@ export function tupolevInterior(parts:T.Group[],p:TupolevPaint,hull:Station[],pl
     }
   }
   const fin=inside(11);
-  rod(fin,p.steel,[0,1.495,14.311],[0,6.817,16.43],.164,.108,18);
-  rod(fin,p.gear,[0,1.479,15.753],[0,6.792,17.141],.127,.077,18);
+  rod(fin,p.steel,[0,1.495,14.311],[0,6.817,17.547],.164,.108,18);
+  rod(fin,p.gear,[0,1.479,15.753],[0,6.792,18.489],.127,.077,18);
   for(const [label,id,x,h] of equipment["Tu-154"]){
     const key=String(label),half=h as V;
     const carrier=group(inside(Number(id)),key,x as V);

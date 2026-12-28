@@ -139,9 +139,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>528.9370079</x>
+          <x>408.3858268</x>
           <y>-127.992126</y>
-          <z>0.5511811024</z>
+          <z>3.188976378</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -155,9 +155,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>528.9370079</x>
+          <x>408.3858268</x>
           <y>127.992126</y>
-          <z>0.5511811024</z>
+          <z>3.188976378</z>
         </location>
         <orient unit="DEG">
           <x>0</x>

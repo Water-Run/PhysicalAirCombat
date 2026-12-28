@@ -6,7 +6,7 @@ func airliner_id()->String:
     return "Tu-154"
 
 func elevator_length()->float:
-    return 7.836
+    return 7.293509
 
 func sample(packet:Dictionary,phase:="travel")->void:
     super.sample(packet,phase)

@@ -77,8 +77,8 @@ export function tupolevPower(parts:T.Group[],p:TupolevPaint){
       [-3.183,.702,-.702,.702],sections[0]],64);
     loft(inlet,p.trim,[[-2.291,.647,-.647,.647],[-2.614,.664,-.664,.664]],64);
     rotor(inlet,p,id,.649,-2.304,32);
-    burner(casing,p,id,-2.257,1.087,.652);
-    turbine(casing,p,2.974,.521);
+    burner(casing,p,id,-2.174,1.814,.652);
+    turbine(casing,p,shape.fanTail.at(-1)![0],.521);
     for(const s of [-1,1]){
       const mount=group(casing,"reverser fairing",[side*.721,s*.331,.793]);
       box(mount,p.bare,[0,0,.36],[.136,.256,.847],.036).rotation.y=-side*.147;
@@ -96,8 +96,8 @@ export function tupolevPower(parts:T.Group[],p:TupolevPaint){
   const outside=smoothLoft(shape.dorsalLoft as Station[],5);
   const channel=smoothLoft(shape.sDuct as Station[],5);
   loft(spine,p.silver,outside.slice(0,6),64);
-  loft(spine,p.spine,outside.slice(5),64,[-Math.PI,Math.PI],[0,0,0],[8.635,17.811]);
-  loft(throat,p.silver,[channel[0],outside[0]],64,[-Math.PI,Math.PI],[0,0,0],[8.635,8.764]);
+  loft(spine,p.spine,outside.slice(5),64,[-Math.PI,Math.PI],[0,0,0],[outside[0][0],17.811]);
+  loft(throat,p.silver,[channel[0],outside[0]],64,[-Math.PI,Math.PI],[0,0,0],[outside[0][0],outside[5][0]]);
   loft(throat,p.wall,channel.slice(0,8).reverse(),64);
   loft(throat,p.dark,channel.slice(7).reverse(),64);
   const [z,x,y]=jets[2].point;

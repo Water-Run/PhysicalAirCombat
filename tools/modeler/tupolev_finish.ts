@@ -8,11 +8,11 @@ import shell from "../../data/shells/Tu-154.json";
 
 type Sheet=CanvasRenderingContext2D;
 export const range:[number,number]=[shell.barrel[0][0],shell.barrel.at(-1)![0]];
-export const sections=[...Array.from({length:18},(_,k)=>-14.986+.517*k),
-  ...Array.from({length:9},(_,k)=>-4.118+.545*k),
-  ...Array.from({length:12},(_,k)=>2.451+.526*k),9.641];
+export const sections=[...Array.from({length:18},(_,k)=>-15.542+.491*k),
+  ...Array.from({length:9},(_,k)=>-5.42+.476*k),
+  ...Array.from({length:12},(_,k)=>-.111+.49*k),6.938];
 const snow="#e2ebed",navy="#142e50",deep="#122143",blue="#276190";
-export const finUV:[number,number]=[9.84,20.52];
+export const finUV:[number,number]=[9.84,22.3];
 function field(w:number,h:number,paint:string){
   const c=canvas(w,h);
   prime(c);c.fillStyle=paint;c.fillRect(0,0,w,h);return c;
@@ -51,8 +51,8 @@ function fuselage(){
     cut(c,0,h*v,w,h*v);
   for(const side of [-1,1]){
     c.save();c.translate(0,h*(side<0?.25:.75));c.scale(1,side);
-    for(const [z,half,y,ht] of [[-16.492,.41,-124,258],[-5.039,.424,-127,261],
-                                [1.417,.348,-95,178],[8.845,.428,-126,248]]){
+    for(const [z,half,y,ht] of [[-16.492,.41,-124,258],[-6.237,.424,-127,261],
+                                [-.797,.348,-95,178],[6.114,.428,-126,248]]){
       const x=u(z),r=half*w/span;
       c.strokeStyle=navy;c.lineWidth=2.5;c.beginPath();c.roundRect(x-r,y,r*2,ht,16);c.stroke();
       hatch(c,x-r,y,r*2,ht);
@@ -124,7 +124,7 @@ function tail(){
       c.lineTo(x(7.137),z(20.84));c.closePath();c.fillStyle=tint;c.fill();
     }
     c.restore();
-    c.save();c.translate(x(5.195),h*(.5+sign*(16.296-finUV[0])/finUV[1]));
+    c.save();c.translate(x(5.047),h*(.5+sign*(16.978-finUV[0])/finUV[1]));
     c.transform(0,-.948*h/finUV[1],-.948*w/6.926,0,0,0);
     diamond(c);c.restore();
   }

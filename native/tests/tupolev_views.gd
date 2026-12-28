@@ -61,8 +61,8 @@ func shoot()->void:
     await snap("windshield",Vector3(-7.191,2.421,-27.563),Vector3(-.062,.061,-21.237),38.)
     await snap("cabin",Vector3(-18.049,3.289,-15.77),Vector3(-1.854,.352,-11.509),29.)
     await snap("trijet",Vector3(.022,.683,30.74),Vector3(0.,.616,13.779),24.)
-    await snap("duct",Vector3(-.036,2.689,3.167),Vector3(0.,2.546,9.441),23.)
-    await snap("inlet",Vector3(-3.887,.498,6.745),Vector3(-3.251,.014,10.217),32.)
+    await snap("duct",Vector3(-.036,2.689,1.623),Vector3(0.,2.546,7.848),23.)
+    await snap("inlet",Vector3(-3.887,.565,3.683),Vector3(-3.251,.081,7.155),32.)
     await snap("fairings",Vector3(-8.419,-3.416,9.524),Vector3(-5.573,-1.278,4.045),29.)
     await snap("belly",Vector3(8.154,-17.416,12.216),Vector3(.764,-1.197,2.816),38.)
     await snap("fin",Vector3(-13.399,4.764,11.688),Vector3(0.,4.328,14.886),34.)
@@ -98,6 +98,8 @@ func shoot()->void:
             await snap("rollout-2016",Vector3(29.381,3.87,57.152),Vector3(0.,.704,1.524),30.)
             await long_lens("port-2018",Vector3(-146.257,7.681,-149.954),Vector3(-1.015,.146,.997),7.287,-.01211)
             await long_lens("starboard-2016",Vector3(96.619,.946,171.076),Vector3(-4.791,-.491,2.708),7.611,-.01114)
+            await long_lens("side-2012",Vector3(71.647,-3.057,-29.506),Vector3(-1.048,-1.243,-2.415),22.298,.02199)
+            await long_lens("oblique-2012",Vector3(116.913,1.363,-138.646),Vector3(-1.721,.214,-1.45),6.747,.00227)
             for side in [-1.,1.]:
                 await snap("serial-port" if side<0. else "serial-starboard",
                     Vector3(side*3.881,-2.641,-16.902),Vector3(0.,-2.381,-16.57),31.)

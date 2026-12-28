@@ -18709,9 +18709,9 @@
         "display_name": "Soloviev D-30KU-154 II",
         "drive": "jet",
         "point": [
-          13.435,
+          10.373,
           -3.251,
-          0.014
+          0.081
         ],
         "aug": false,
         "rated_kw": 0.0,
@@ -18726,9 +18726,9 @@
         "display_name": "Soloviev D-30KU-154 II",
         "drive": "jet",
         "point": [
-          13.435,
+          10.373,
           3.251,
-          0.014
+          0.081
         ],
         "aug": false,
         "rated_kw": 0.0,

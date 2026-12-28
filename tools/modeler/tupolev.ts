@@ -120,7 +120,7 @@ export class Tupolev {
     well(front,0);
     segment(middle,noseBreak,tailBreak);
     const stern=segment(tail,tailBreak,range[1]);
-    openWell(stern,[[-.763,.713,8.636],[.763,2.172,13.55]]);
+    openWell(stern,[[-.763,.713,shape.dorsalLoft[0][0]+.001],[.763,2.172,13.55]]);
     for(const side of [-1,1]){
       const probe=group(nose,"air probe");
       rod(probe,p.silver,[side*1.247,.065,-22.076],[side*1.474,.011,-22.366],.037,.022,12);
@@ -243,10 +243,12 @@ export class Tupolev {
   private tail(){
     const p=this.p,fin=this.parts[11];
     fitRudder(fin,p,shape,this.motions,finUV);
-    fitElevators(this.parts,p,shape,this.motions,7.262,7.836,.088);
-    const crest=smoothLoft([[13.084,.051,6.896,7.015],[13.371,.212,6.723,7.118],
-      [14.468,.359,6.574,7.24],[16.395,.386,6.483,7.181],[18.612,.308,6.521,7.106],
-      [19.987,.126,6.693,6.947],[20.391,.025,6.749,6.799]],4);
+    const span=shape.tailplane.at(-1)![0];
+    const shaft=(span-shape.tailPin[0])*Math.hypot(1,shape.tailSlope,shape.elevatorSweep);
+    fitElevators(this.parts,p,shape,this.motions,span,shaft,.088);
+    const crest=smoothLoft([[15.027,.051,6.896,7.015],[15.241,.212,6.723,7.118],
+      [16.468,.359,6.574,7.24],[17.395,.386,6.483,7.181],[18.712,.308,6.521,7.106],
+      [20.051,.126,6.693,6.947],[20.673,.025,6.749,6.799]],4);
     loft(fin,p.midnight,crest,32);
     const flash=bulb(fin,p.beacon,[0,7.124,17.212],[.089,.069,.153]);
     flash.userData.live=true;

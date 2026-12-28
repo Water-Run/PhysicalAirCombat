@@ -18,6 +18,7 @@ DLL=None
 KEY="Tu-154"
 SPEC=json.loads((ROOT/"data/fleet.json").read_text("utf8"))[KEY]
 LEGS=json.loads((ROOT/"data/gear/Tu-154.json").read_text("utf8"))["legs"]
+BODY=json.loads((ROOT/"data/shells/Tu-154.json").read_text("utf8"))
 TRIAL=dict(aircraft=KEY,weather=0,scenario=0,sandbox=1,testHeight=1900.,testSpeed=147.,
            loadout=3,assist=False,assistLevel=0,physicsHz=480,seed=2131)
 
@@ -45,6 +46,34 @@ class Tu154(unittest.TestCase):
                 self.assertAlmostEqual(actual,expected,places=5)
         self.assertAlmostEqual(SPEC["contact_m"][2]-SPEC["contact_m"][1],18.92)
         self.assertAlmostEqual(SPEC["contact_m"][3]*2,11.50)
+
+    def test_independent_empennage_measurements(self):
+        # Nominal station areas, before chamfers and bearing relief. A
+        # correct bounding box alone let an oversized tailplane slip by.
+        def area(rows):
+            return sum((s[0]-r[0])*.5*(s[2]-s[1]+r[2]-r[1]) for r,s in zip(rows,rows[1:]))
+        tail=BODY["tailplane"]
+        self.assertAlmostEqual(tail[-1][0]*2,13.4)
+        self.assertAlmostEqual(area(tail)*2,42.22,delta=.001)
+        px,py,pz=BODY["tailPin"]
+        self.assertEqual([px,py],[tail[1][0],tail[1][3]])
+        elevator=[]
+        for row in tail[1:]:
+            x,leading,trailing,y,_=row
+            hinge=pz+(x-px)*BODY["elevatorSweep"]
+            self.assertTrue(leading<hinge<trailing)
+            self.assertAlmostEqual(y,py+(x-px)*BODY["tailSlope"],delta=.00001)
+            elevator.append((x,hinge,trailing))
+        self.assertAlmostEqual(2*area(elevator),9.80,delta=.001)
+        quarter=lambda r:.75*r[1]+.25*r[2]
+        sweep=math.degrees(math.atan2(quarter(tail[-1])-quarter(tail[0]),tail[-1][0]))
+        self.assertAlmostEqual(sweep,40.,delta=.001)
+        fin=[r for r in BODY["fin"] if r[0]>=BODY["finDatumM"]]
+        self.assertAlmostEqual(fin[-1][0]-fin[0][0],5.65)
+        self.assertAlmostEqual(area(fin),31.725,delta=.001)
+        fraction,low,high=BODY["rudder"]
+        self.assertAlmostEqual((1.-fraction)*area([r for r in fin if low<=r[0]<=high]),7.53,delta=.001)
+        self.assertAlmostEqual(math.degrees(math.atan2(fin[-1][1]-fin[0][1],5.65)),45.)
 
     def test_carrier_stops_and_protocol(self):
         for model in ("Trident-1E",KEY):

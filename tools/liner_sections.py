@@ -2,7 +2,8 @@
 """Plot the measured liner silhouette and folding paths in the same frame.
 
 Use the installed geometry and the actual, time-ordered stand traces. The
-profile has no raster overlay and never reads third-party pictures.
+profile never reads third-party pictures. Optional public sketch stations
+use one common scale, with no independent chord or height correction.
 """
 import argparse
 from html import escape
@@ -14,9 +15,41 @@ from exterior_check import Exterior, ROOT, require
 from orthographic import project
 
 
+def stations(fixture,name,nose):
+    """Register the public three-view's pixel stations to the body axes."""
+    view=fixture[name]
+    scale=fixture["source_px_per_m"]
+    require(scale>0,"reference grid")
+    data=np.asarray(view["trace"],float)
+    require(data.ndim==2 and data.shape[1]==2 and len(data)>2 and
+            np.all(data>=0.) and np.all(data<=fixture["preview_px"]),"reference stations")
+    z=nose+float(fixture.get("nose_offset_m",0.))
+    u,v=((data-view["origin_px"])/scale).T
+    if name=="side":return [np.column_stack((z+u,-v))]
+    if name=="plan":return [np.column_stack((z+v,sign*u)) for sign in (-1,1)]
+    require(name=="front","unknown survey")
+    return [np.column_stack((sign*u,-v)) for sign in (-1,1)]
+
+
+def edge_miss(plane,points,ppm):
+    """Nearest silhouette-edge distance at each surveyed point, in metres."""
+    occupied=np.zeros((plane["height"],plane["width"]),bool)
+    for i,intervals in enumerate(plane["lines"]):
+        for a,b in zip(intervals[::2],intervals[1::2]):occupied[i,a:b]=True
+    # Include horizontal edges. Endpoints of the scan lines alone would
+    # count a wide straight roof as empty between the two side edges.
+    along_y=np.argwhere(np.diff(occupied.astype(int),axis=0,prepend=0,append=0))
+    along_x=np.argwhere(np.diff(occupied.astype(int),axis=1,prepend=0,append=0))
+    require(len(along_y)>0 and len(along_x)>0,"empty footprint")
+    edges=np.concatenate((along_y+[0,.5],along_x+[.5,0]))[:,::-1]
+    return np.array([np.sqrt(((edges-point)**2).sum(axis=1).min())/ppm for point in points])
+
+
 def render(key):
     require(key in ("Trident-1E","Tu-154"),"expected a rear-engined liner")
     model=Exterior(ROOT,key,phase="clean")
+    fixture=ROOT/"tools/route_outlines"/(key+".json")
+    reference=json.loads(fixture.read_text("utf8")) if fixture.is_file() else None
     meta=json.loads((ROOT/"data/fleet.json").read_text("utf8"))[key]
     source=ROOT/"build/pictures/motion"/(key+"-sweep.jsonl")
     rows=[json.loads(line) for line in source.open(encoding="utf8")]
@@ -62,8 +95,23 @@ def render(key):
             for a,b in zip(row[::2],row[1::2]):
                 sections.append(f'M{x+a} {y+i}h{b-a}')
         commands.append(f'<path stroke="{body}" stroke-width="1.2" d="{"".join(sections)}"/>')
+        if reference:
+            groups=stations(reference,title.lower(),nose)
+            distances=[]
+            for group in groups:
+                local=(group-np.array([bounds[0],bounds[3]]))*[ppm,-ppm]
+                distances.extend(edge_miss(plane,local,ppm))
+                line(local+[x,y],hot,2)
+                for u,v in local:
+                    commands.append(f'<circle cx="{x+u:.2f}" cy="{y+v:.2f}" r="2.1" fill="{hot}"/>')
+            value=f"{len(distances)} sampled edge distances   /   median {np.median(distances):.2f} m   /   max {max(distances):.2f} m"
+            text(548,y-12,value,17,light)
+            print(title,value)
     text(62,44,meta["name"],30)
     text(64,76,f"Retracted     /     {length:.2f} m overall     /     {width:.2f} m span     /     1 m grid",20,light)
+    if reference:
+        text(766,43,reference["source"],17,hot)
+        text(766,72,f"Orange trace, {1./reference['source_px_per_m']:.2f} m per source pixel. No local stretching.",17,light)
     silhouette("Side",120,0,2,1,[z0,low,z1,high])
     silhouette("Plan",top_y,1,2,0,[z0,-front,z1,front])
     silhouette("Front",front_y,2,0,1,[-front,low,front,high])

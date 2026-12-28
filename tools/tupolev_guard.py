@@ -57,17 +57,17 @@ def survey(model,legs,report):
         report[name]={"rays":len(ids),"unexpected":len(invalid),"nodes":sorted(set(invalid))}
     disk=[(r*np.sin(a),r*np.cos(a)) for r in np.linspace(.015,.371,16) for a in np.arange(64)*np.pi/32.]
     for sign in [-1,1]:
-        probe("intake"+str(sign),[[sign*3.251+x,.014+y,9.913] for x,y in disk],
+        probe("intake"+str(sign),[[sign*3.251+x,.081+y,6.84] for x,y in disk],
               [0,0,1],["intake duct","front fan"])
-        probe("exhaust"+str(sign),[[sign*3.251+x,.014+y,17.121] for x,y in disk],[0,0,-1],["jet pipe"])
-        z=np.linspace(-15.397,9.836,7801)
+        probe("exhaust"+str(sign),[[sign*3.251+x,.081+y,14.721] for x,y in disk],[0,0,-1],["jet pipe"])
+        z=np.linspace(-15.837,7.289,7801)
         ids,_=model.cast(np.column_stack([np.full_like(z,sign*2.26),np.full_like(z,.31),z]),[-sign,0,0])
         glazing=model.lookup(lambda i,n,path:"glazing" in path)[ids]
         spans=np.flatnonzero(np.diff(np.r_[0,glazing.astype(int),0])).reshape(-1,2)
         count=int(sum((b-a)*(z[1]-z[0])>.115 for a,b in spans))
         report["windows"+str(sign)]=count
         require(count==40,"cabin glazing")
-    probe("centre_intake",[[x,2.61+y,8.106] for x,y in disk],[0,0,1],["intake duct"])
+    probe("centre_intake",[[x,2.61+y,6.436] for x,y in disk],[0,0,1],["intake duct"])
     probe("centre_exit",[[x,.013+y,20.486] for x,y in disk],[0,0,-1],["jet pipe"])
     for i,leg in enumerate(legs):
         x=leg["axle"][0]
