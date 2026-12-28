@@ -6,6 +6,7 @@ extends Node
 ## commands, flight controls, camera views, AI orders, and fault injection.
 
 const SCENE_CONTEXT = preload("res://dsh/scene_context.gd")
+const CONTROL_GUIDE = preload("res://control_guide.gd")
 const HOME = preload("res://home.gd")
 const VIEW = preload("res://inspection.gd")
 const LABELS = preload("res://designations.gd")
@@ -135,7 +136,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "search_manual",
 		"category": "query",
-		"description": "检索模拟器内置快捷键、操作指南、机场、场景跑道与挂载图鉴参数。",
+		"description": "检索当前用户绑定的快捷键、操作说明、机场、跑道与挂载图鉴。按键相关问题优先采用此工具的实际绑定，未绑定时不要套用默认键。可用空格组合动作名与设备名。",
 		"parameters": {
 			"type": "object",
 			"properties": {
@@ -360,6 +361,7 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 	for key in SCENE_CONTEXT.routes(app):
 		links.append("[%s](pac://%s)"%[SCENE_CONTEXT.TITLES[key],key])
 	lines.append("根据问题可在回答中选用相关的站内 Markdown 链接。可用链接为 "+" ".join(links))
+	lines.append("查询按键先用 search_manual 核对当前绑定。工具结果中的 link 可直接跳到对应词条或部件，勿自行拼接。")
 	if app.mode==app.State.REPLAY:
 		lines.append("只读回放。所有读数对应光标所在物理步，不能操纵飞机或改变设置。")
 		var coverage := SCENE_CONTEXT.replay_coverage(app)
@@ -695,6 +697,7 @@ func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 		parts_out.append({
 			"id": pid,
 			"name": VIEW.label(pid, model_id),
+			"link": SCENE_CONTEXT.part_link(app, pid),
 			"health_pct": snappedf(h * 100.0, 0.1),
 			"detached": det,
 			"fire": snappedf(fire, 0.01),
@@ -760,6 +763,7 @@ func _tool_get_aircraft_catalog(args: Dictionary) -> Dictionary:
 		return {
 			"ok": true,
 			"id": matched,
+			"link": SCENE_CONTEXT.manual_link(app, "air/" + matched),
 			"playable": matched in playable,
 			"name": str(info.get("name", matched)),
 			"length_m": float(info.get("length_m", 0.)),
@@ -777,6 +781,7 @@ func _tool_get_aircraft_catalog(args: Dictionary) -> Dictionary:
 		var info: Dictionary = charts.get(id, {})
 		list.append({
 			"id": str(id),
+			"link": SCENE_CONTEXT.manual_link(app, "air/" + str(id)),
 			"name": str(info.get("name", id)),
 			"playable": id in playable,
 			"engines": int(info.get("engine_count", 1)),
@@ -797,6 +802,7 @@ func _tool_get_runways(args: Dictionary) -> Dictionary:
 			continue
 		out.append({
 			"index": i,
+			"link": SCENE_CONTEXT.manual_link(app, "map/" + str(i)),
 			"name": str(f.get("name", "")),
 			"icao": str(f.get("id", "")),
 			"runway": str(f.get("end", "")),
@@ -821,42 +827,58 @@ func _tool_search_manual(args: Dictionary) -> Dictionary:
 	var q := str(args.get("query", "")).strip_edges().to_lower()
 	var articles: Array = []
 	if is_instance_valid(app) and is_instance_valid(app.home):
-		for article in app.home.wiki.articles.values():
+		for article_id in app.home.wiki.articles:
+			var article: Dictionary = app.home.wiki.articles[article_id]
 			var match_text:String=(article.title+" "+article.term+" "+article.group+" "+article.lead).to_lower()
 			if not q.is_empty() and not match_text.contains(q):continue
 			var item:Dictionary={"title":article.title,"group":article.group,"term":article.term,"summary":article.lead,
 				"principle":article.principle,"observation":article.observe,"limits":article.limits}
+			item["link"] = SCENE_CONTEXT.manual_link(app, "wiki/" + str(article_id))
 			if article.title.to_lower()==q:articles.push_front(item)
 			else:articles.append(item)
+	# Use the same profile and gesture notes as the in-game control guide.
+	# Only matching rows are returned, never the user's entire device map.
+	var driver = app.get("driver") if is_instance_valid(app) else null
+	var profile = driver.get("hotas") if driver != null else null
+	var buttons: Dictionary = profile.buttons if profile != null else CONTROL_GUIDE.ROUTER.STICK_PRESET
+	var terms := PackedStringArray()
+	for term in q.split(" ", false):
+		if term not in ["按键", "快捷键", "键位", "binding", "bindings", "keys"]:
+			terms.append(term)
 	var shortcuts: Array = []
-	var group := ""
-	for row in HOME.SHORTCUT_ROWS:
-		if str(row[1]).is_empty():
-			group = str(row[0])
+	for row in CONTROL_GUIDE.profile_rows(buttons):
+		if not CONTROL_GUIDE.matches_terms(row, terms):
 			continue
-		var hay := (group + " " + str(row[0]) + " " + str(row[1])).to_lower()
-		if q.is_empty() or hay.contains(q):
-			shortcuts.append({"group": group, "action": str(row[0]), "keys": str(row[1])})
+		var shortcut := {"group": row[0], "action": row[1], "keys": row[2]}
+		if not str(row[3]).is_empty():
+			shortcut["usage"] = row[3]
+		if not str(row[4]).is_empty():
+			shortcut["action_id"] = str(row[4]).get_slice(" ", 0)
+		shortcuts.append(shortcut)
 	var stores: Array = []
 	for code in EXHIBIT.TYPES:
 		var name_: String = LABELS.STORES[int(code)]
 		var note: Array = EXHIBIT.NOTES.get(int(code), [])
 		var joined := (name_ + " " + " ".join(PackedStringArray(note.map(func(x): return str(x))))).to_lower()
 		if q.is_empty() or joined.contains(q):
-			stores.append({"code": int(code), "name": name_, "notes": note})
+			stores.append({"code": int(code), "name": name_, "notes": note, "link": SCENE_CONTEXT.manual_link(app, "load/" + str(code))})
 	var airfields: Array = []
 	if is_instance_valid(app):
-		for f in app.fields:
+		for i in app.fields.size():
+			var f: Dictionary = app.fields[i]
 			if not q.is_empty() and not HOME.AIRFIELD_GUIDE.keywords(f).to_lower().contains(q):
 				continue
 			var a := HOME.AIRFIELD_GUIDE.article(f)
 			airfields.append({"name": f.name, "id": f.id, "runway": f.end, "opposite": f.opposite,
+				"link": SCENE_CONTEXT.manual_link(app, "map/" + str(i)),
 				"sim_length_m": f.length, "sim_width_m": f.width, "sim_alt_m": f.alt,
 				"location": a.place, "intro": a.story, "scene": a.note})
 	return {
 		"ok": true,
 		"query": q,
 		"articles":articles.slice(0,5),
+		"binding_source": "active" if profile != null else "default",
+		"shortcut_count": shortcuts.size(),
 		"shortcuts": shortcuts.slice(0, 20),
 		"weapons": stores.slice(0, 10),
 		"airfields": airfields.slice(0, 6)

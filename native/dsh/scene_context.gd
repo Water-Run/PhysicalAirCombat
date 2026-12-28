@@ -4,10 +4,10 @@ extends RefCounted
 ## events, or the runtime inspection result for an archived sample.
 const HISTORY=preload("res://flight_history.gd")
 const VIEW=preload("res://inspection.gd")
-const HOME:={"plan":0,"settings":3,"manual":4,"missions":5,"loadout":6,"sandbox":9}
+const HOME:={"plan":0,"hangar":2,"settings":3,"manual":4,"missions":5,"loadout":6,"sandbox":9}
 const PAUSE:={"map":0,"airframe":1,"weather":2,"combat":3,"log":4}
-const TITLES:={"plan":"飞行计划","settings":"设置","manual":"手册","missions":"任务库","loadout":"配置",
-    "sandbox":"损伤沙盒","map":"航图","airframe":"机体","weather":"天气","combat":"战斗","log":"飞行日志",
+const TITLES:={"plan":"飞行计划","hangar":"机库","settings":"设置","manual":"飞行百科","missions":"任务库","loadout":"配置",
+    "sandbox":"试验","map":"航图","airframe":"机体","weather":"天气","combat":"战斗","log":"飞行日志",
     "replay":"回放","bindings":"外设与按键","previous":"上一事件","next":"下一事件"}
 const ROUTE:="pac://"
 
@@ -161,8 +161,12 @@ static func describe(app:Node)->String:
         if section==9 and not app.home.trial.is_empty():
             var t:Dictionary=app.home.trial
             return "沙盒草稿 · %s · %d m/s · 内油 %.1f%%"%[t.aircraft,t.testSpeed,t.testFuel]
+        if section==4 and app.home.entry.begins_with("wiki/"):
+            var article:Dictionary=app.home.wiki.articles.get(app.home.entry.get_slice("/",1),{})
+            if article.has("title"):return "飞行百科 · "+str(article.title)
         var page=HOME.find_key(section)
-        return str(TITLES.get(page,"主页"))+" · "+str(app.selection.aircraft)
+        var model:String=app.home.model if section in [2,6] else app.selection.aircraft
+        return str(TITLES.get(page,"主页"))+" · "+model
     var sample:=snapshot(app)
     if sample.is_empty():return "暂无飞行数据"
     var title:="回放" if app.mode==app.State.REPLAY else "飞行"
@@ -183,26 +187,87 @@ static func routes(app:Node)->Array:
     return []
 
 static func valid_route(uri:String)->bool:
-    if not uri.begins_with(ROUTE) or uri.length()>32:return false
+    if not uri.begins_with(ROUTE) or uri.length()>80:return false
     var key:=uri.trim_prefix(ROUTE)
     if TITLES.has(key):return true
-    var n:=key.trim_prefix("replay/")
-    return key.begins_with("replay/") and n.length()<=10 and n.is_valid_int() and int(n)>=0 and str(int(n))==n
+    if key.begins_with("manual/"):
+        if key.get_slice_count("/")!=3 or key.get_slice("/",1) not in ["wiki","air","map","load"]:return false
+        var code:=key.get_slice("/",2)
+        if key.get_slice("/",1) in ["map","load"]:return _index(code)
+        if code.is_empty():return false
+        for c in code:
+            if not "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-".contains(c):return false
+        return true
+    return key.get_slice_count("/")==2 and key.get_slice("/",0) in ["replay","airframe"] and _index(key.get_slice("/",1))
 
-static func jump(app:Node,uri:String)->bool:
+static func _index(value:String)->bool:
+    return value.length()<=10 and value.is_valid_int() and int(value)>=0 and str(int(value))==value
+
+static func manual_link(app:Node,entry:String)->String:
+    var uri:=ROUTE+"manual/"+entry
+    if not valid_route(uri) or not is_instance_valid(app) or app.mode!=app.State.MENU or not is_instance_valid(app.home):return ""
+    var code:=entry.get_slice("/",1)
+    match entry.get_slice("/",0):
+        "wiki":
+            if app.home.wiki.articles.has(code):return uri
+        "air":
+            if code in app.home.catalog and app.home.charts.has(code):return uri
+        "map":
+            if int(code)<app.fields.size():return uri
+        "load":
+            if int(code) in preload("res://store_manual.gd").TYPES:return uri
+    return ""
+
+static func part_link(app:Node,part:int)->String:
+    if not is_instance_valid(app) or app.mode!=app.State.PAUSE or not is_instance_valid(app.hud):return ""
+    var sheet=app.hud.pause_sheet
+    if part<0 or not is_instance_valid(sheet) or not sheet.parts.has(part):return ""
+    return ROUTE+"airframe/"+str(part)
+
+static func available_link(app:Node,uri:String)->bool:
     if not valid_route(uri) or not is_instance_valid(app):return false
     var key:=uri.trim_prefix(ROUTE)
+    if key.begins_with("manual/"):return manual_link(app,key.trim_prefix("manual/"))==uri
+    if key.begins_with("airframe/"):return part_link(app,int(key.get_slice("/",1)))==uri
+    if key.begins_with("replay/"):
+        var frame:=snapshot(app)
+        var tick:=int(key.get_slice("/",1))
+        if frame.is_empty() or tick>int(frame.tick):return false
+        if app.mode==app.State.REPLAY:
+            var ticks:PackedInt64Array=app.playback.ticks
+            var i:=ticks.bsearch(tick)
+            return i<ticks.size() and ticks[i]==tick
+        key="replay"
+    return key in routes(app) or (key=="replay" and app.mode==app.State.REPLAY)
+
+static func jump(app:Node,uri:String)->bool:
+    if not available_link(app,uri):return false
+    var key:=uri.trim_prefix(ROUTE)
+    if key.begins_with("manual/"):
+        var entry:=key.trim_prefix("manual/")
+        if app.home.section!=HOME.manual:
+            app.home.wiki_history.clear()
+            app.home.entry=entry
+            app.home._navigate(HOME.manual)
+        elif app.home.entry!=entry:
+            app.home._wiki_follow(entry)
+        app.close_agent_panel()
+        return true
+    if key.begins_with("airframe/"):
+        var part:=int(key.get_slice("/",1))
+        app.hud.pause_sheet._jump_to(part)
+        app.close_agent_panel()
+        return true
     var tick:=-1
     if key.begins_with("replay/"):
         tick=int(key.get_slice("/",1))
-        var frame:=snapshot(app)
-        if frame.is_empty() or tick>int(frame.tick):return false
         key="replay"
-    if key not in routes(app) and not (key=="replay" and app.mode==app.State.REPLAY):return false
     if key=="replay":
-        if app.mode==app.State.PAUSE:app._replay()
+        var from_pause:bool=app.mode==app.State.PAUSE
+        if from_pause:app._replay()
         if app.mode!=app.State.REPLAY:return false
         if tick>=0 and (app.playback.ticks.is_empty() or app.playback.ticks[app.playback.tape.at_tick(tick)]!=tick):
+            if from_pause:app._end_replay()
             return false
         app.playback.playing=false
         if tick>=0:app.playback.seek(app.playback.tape.at_tick(tick))
