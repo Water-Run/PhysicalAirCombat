@@ -755,6 +755,10 @@ void World::update_debris(unsigned previous_serial){
             const auto outlet=body.basis.world(point).added_to(d.pos);
             d.advance_spray(pressure,density,(body.point_velocity(point)-wind).length(),
                             floor.water && outlet.alt<=z);
+            if(const double kg=d.spray.discharge();kg>0.){
+                wake.release(d.owner,d.part,d.serial,outlet,body.point_velocity(point),wind,density,
+                    kg,std::max(d.spray.heat,d.spray.fire),d.spray.vent_area);
+            }
             if(d.spray.flash_kg>0.){
                 record("fuel_flash",at(d.owner),-1,d.part,d.spray.flash_kg,Weapon::none,outlet,1.);
                 history.back().source_energy=d.spray.flash_kg*jet_fuel_heat_j_kg;
@@ -1298,6 +1302,7 @@ void World::update_objectives() {
 }
 
 void World::airframe_step(bool interacting){
+    wake.advance(fixed_dt,ground);
     for(auto& actor:slots){
         if(actor->end==End::shattered)continue;
         actor->crush_joules*=std::exp(-fixed_dt/.161);
@@ -1315,6 +1320,16 @@ void World::airframe_step(bool interacting){
         if(!masks && a->cabin.released)record("cabin_masks",*a,-1,Keel,a->cabin.pressure_pa);
         for(int i=0;i<part_count;i++){
             const auto& p=a->structure.part(i);
+            const double kg=a->structure.discharge(i);
+            if(kg>0. && !a->water_contact && a->end!=End::shattered){
+                const auto arm=p.breached?p.breach:p.center;
+                const auto site=a->frame().world(arm).added_to(a->geo());
+                const auto gust=wind_at(mission,site,time());
+                const Vec wind{a->initial.wind_east_mps+gust.east,gust.up,-a->initial.wind_north_mps-gust.north};
+                const double density=1.225*gust.pressure_hpa/1013.25*std::exp(-std::max(0.,site.alt)/9200.);
+                wake.release(a->id,i,0,site,Motion::flight(a->flight).point_velocity(arm),wind,density,
+                    kg,std::max(p.heat,p.fire),std::max(p.vent_area,p.opened_m2));
+            }
             if(p.fire>=.04 && before[i]<.04 && !p.detached){
                 const auto location=a->frame().world(p.breached?p.breach:p.center).added_to(a->geo());
                 record("fire",*a,-1,i,p.fire,Weapon::none,location,1.);

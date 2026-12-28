@@ -126,8 +126,6 @@ func _shatter(packet:Dictionary,geo:GEO)->void:
         if not seen.has(key):
             blasts[key].queue_free()
             blasts.erase(key)
-    if flash.is_empty() and hazard.light_energy>0.:
-        hazard.light_energy=maxf(0.,hazard.light_energy*.796-.08)
     var count:=data.size()>>4
     if count!=breakup_field.instance_count:breakup_field.instance_count=count
     if count:
@@ -366,6 +364,57 @@ func _legacy_wake(geo:GEO,actor:RIG,origin:Vector3,frame:Basis,s:Dictionary,pose
             _sample("ice%d"%i,geo.geo(tail),1.24,smoothstep(7540.,9840.,s.altitude)*.85,
                 Color(.86,.892,.936),12.,.06)
 
+func _volume(key:String)->MeshInstance3D:
+    active_fuel[key]=true
+    if not fuel_volumes.has(key):
+        var item:=MeshInstance3D.new()
+        item.name="HotProducts"
+        item.mesh=BoxMesh.new()
+        item.material_override=blast_gas
+        item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        item.ignore_occlusion_culling=true
+        add_child(item)
+        fuel_volumes[key]=item
+    var gas:MeshInstance3D=fuel_volumes[key]
+    return gas
+
+# Parcel positions, expansion and residual heat belong to the solver, so
+# a replay seek can restore a cloud even after its parent has disappeared.
+func _fuel_wake(packet:Dictionary,geo:GEO,view:Camera3D)->void:
+    var visible_plumes:Array=[]
+    for plume in packet.get("plumes",[]):
+        var point:=geo.local(plume.position)
+        var mass:=float(plume.thermalKg)
+        if mass<=.0005 or not view.is_position_in_frustum(point):continue
+        var radius:=minf(float(plume.radius)*1.42,pow(mass*21.*exp(maxf(.0,float(plume.position[2]))/8500.),1./3.))
+        if radius<.19:continue
+        var screen_area:=radius*radius/maxf(1.,view.global_position.distance_squared_to(point))
+        if screen_area<.000002:continue
+        visible_plumes.push_back([screen_area,point,radius,plume])
+    visible_plumes.sort_custom(func(a,b):return a[0]>b[0])
+    # Limit fill cost for distant tiny parcels, never the physical release.
+    for n in mini(visible_plumes.size(),[8,16,28][clampi(quality,0,2)]):
+        var row:Array=visible_plumes[n]
+        var p:Dictionary=row[3]
+        var radius:float=row[2]
+        var area:=radius*radius
+        var power:=maxf(0.,float(p.burnW))
+        var heat:=power+float(p.thermalKg)*10.4e6
+        var temperature:=heat/(heat+area*4.1e6)
+        var gas:=_volume("wake%d"%int(p.id))
+        gas.position=row[1]
+        gas.scale=Vector3.ONE*radius*2.06
+        var relative:=RIG.vec(p.velocity)-drift
+        var axis:=-relative.normalized()*(1.-exp(-relative.length()*.025))
+        var phase:=float(p.age)
+        gas.set_instance_shader_parameter("plume",Vector4(phase,radius,temperature,float(int(p.id)%67)*.317))
+        gas.set_instance_shader_parameter("jet",Vector4(axis.x,axis.y,axis.z,maxf(.0001,phase)))
+        var light:=area*temperature*5.2
+        if hazard.light_energy<light:
+            hazard.light_energy=light
+            hazard.omni_range=radius*3.5
+            hazard.position=gas.position
+
 # Follow the instantaneous burning mass and hot products recorded on
 # each part, including when seeking directly to the middle of a replay.
 func _burning_gas(key:String,hit:Dictionary,point:Vector3,velocity:Vector3,altitude:float)->float:
@@ -379,17 +428,7 @@ func _burning_gas(key:String,hit:Dictionary,point:Vector3,velocity:Vector3,altit
     var volume:=mass*42.8e6*.56/(density*1050.*930.)*3.78
     var radius:=pow(.75*volume/PI,1./3.)
     if radius<.35:return 0.
-    active_fuel[key]=true
-    if not fuel_volumes.has(key):
-        var item:=MeshInstance3D.new()
-        item.name="HotProducts"
-        item.mesh=BoxMesh.new()
-        item.material_override=blast_gas
-        item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-        item.ignore_occlusion_culling=true
-        add_child(item)
-        fuel_volumes[key]=item
-    var gas:MeshInstance3D=fuel_volumes[key]
+    var gas:=_volume(key)
     var vent:=1.-exp(-relative.length()/58.)
     gas.position=point-relative.normalized()*radius*.58*vent+Vector3.UP*radius*(.48-.31*vent)
     gas.scale=Vector3.ONE*radius*2.06
@@ -420,9 +459,9 @@ func _combustion(subject:RIG,geo:GEO)->void:
             if hit.has("vent"):site=geo.geo(origin+frame*RIG.vec(hit.vent))
             var idx:=int(hit.id)
             var motor:=idx-7 if idx in [7,8] else (idx-14 if idx>=16 and idx<24 else -1)
-            if motor>=0:
+            if motor>=0 and hit.get("openedM2",0.)<.0001:
                 for jet in subject.emitters:
-                    if jet.index!=motor:continue
+                    if jet.index!=motor or not jet.frame.is_visible_in_tree():continue
                     var outlet:Node3D=jet.frame
                     site=geo.geo(outlet.global_position+outlet.global_basis.z*.18)
                     jet.lamp.light_energy=maxf(jet.lamp.light_energy,fire*(2.4+.69*sin(clock*31.)))
@@ -447,7 +486,7 @@ func _combustion(subject:RIG,geo:GEO)->void:
                 var before:=clouds.size()
                 _cloud(geo.geo(geo.local(site)-velocity*lag),hot_velocity,
                     (.37+fire*1.05)*(.8+.3*sin(seed)),depth,1.54*sqrt(fire),seed)
-                if clouds.size()>before:clouds.back().age=lag
+                if clouds.size()>before:clouds.back().born=clock-lag
         elif fuel>.04:
             _sample(id,site,.22+.38*fuel,.48*fuel,Color("c4bab0"),1.25,.018)
 
@@ -461,7 +500,7 @@ func _cloud(center:Array,velocity:Vector3,diameter:float,duration:float,heat:flo
     mesh.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     mesh.extra_cull_margin=diameter*2.
     add_child(mesh)
-    clouds.append({"origin":center,"vel":velocity,"diameter":diameter,"age":0.,"life":duration,
+    clouds.append({"origin":center,"vel":velocity,"diameter":diameter,"born":clock,"age":0.,"life":duration,
         "heat":heat,"seed":random,"node":mesh})
 
 func _event(e:Dictionary,packet:Dictionary) -> void:
@@ -509,7 +548,7 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
                     break
             var n:=clouds.size()
             _cloud(e.position,flow,dust,.127+.047*dust,-.38,float(e.get("seq",0)))
-            if clouds.size()>n:clouds.back().age=maxf(0.,clock-instant)
+            if clouds.size()>n:clouds.back().born=instant
             return
         "impact":
             var energy:=float(e.get("workJ",packet.state.contactEnergy if e.actor==packet.slot else .0))
@@ -546,7 +585,7 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
             var drift:=Vector3(rng.randf_range(-1.,1.),rng.randf_range(-.5,1.),rng.randf_range(-1.,1.))
             var count_before:=clouds.size()
             _cloud(e.position,(origin*1.4+drift)*intensity*1.7,intensity*rng.randf_range(5.,7.5),.53+.071*n,1.52,rng.randf()*5.)
-            if clouds.size()>count_before:clouds.back().age=maxf(0.,clock-instant)
+            if clouds.size()>count_before:clouds.back().born=instant
     for i in clampi(int(intensity*18.),3,37):
         var v:=Vector3(rng.randf_range(-1.,1.),rng.randf_range(-.18,1.),rng.randf_range(-1.,1.))
         var speed:=rng.randf_range(4.69,21.7)*intensity
@@ -554,7 +593,7 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
         if e.key=="gun":life=.091
         var before:=clouds.size()
         _cloud(e.position,v*speed,rng.randf_range(1.7,8.2)*intensity,life,hot,rng.randf()*5.)
-        if clouds.size()>before:clouds.back().age=maxf(0.,clock-instant)
+        if clouds.size()>before:clouds.back().born=instant
     if hot>.78:
         flash={"p":e.position,"at":instant,"level":intensity}
 
@@ -597,10 +636,10 @@ func _arcs(geo:GEO)->void:
                     geometry.surface_add_vertex(point)
         geometry.surface_end()
 
-func _particles(geo:GEO,dt:float)->void:
+func _particles(geo:GEO)->void:
     for i in range(clouds.size()-1,-1,-1):
         var p:Dictionary=clouds[i]
-        p.age+=dt
+        p.age=maxf(0.,clock-float(p.born))
         if p.age>=p.life:
             p.node.queue_free()
             clouds.remove_at(i)
@@ -612,11 +651,12 @@ func _particles(geo:GEO,dt:float)->void:
         var scale_:float=p.diameter*(.113+.927*sqrt(t)+.43*(1.-exp(-11.*p.age)))
         p.node.set_instance_shader_parameter("timing",Vector4(t,scale_,p.heat,p.seed))
     if not flash.is_empty():
-        hazard.position=geo.local(flash.p)
-        hazard.light_energy=flash.level*183.*exp(-maxf(.0,clock-flash.at)*10.32)
-        if clock-flash.at>1.3:
-            flash.clear()
-            hazard.light_energy=0.
+        var energy:float=flash.level*183.*exp(-maxf(.0,clock-flash.at)*10.32)
+        if clock-flash.at>1.3:flash.clear()
+        elif energy>hazard.light_energy:
+            hazard.position=geo.local(flash.p)
+            hazard.omni_range=52.
+            hazard.light_energy=energy
 
 func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
     var seen:={}
@@ -715,13 +755,21 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
         sources[id].queue_free()
         sources.erase(id)
 
-func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,dt:float)->void:
+func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,_dt:float)->void:
     var breeze:Array=packet.state.get("wind",[0.,0.,0.])
     drift=Vector3(breeze[1],breeze[2],-breeze[0])
     var next:float=float(packet.tick)/maxf(30.,float(packet.get("hz",120.)))
     if next<clock:
         last_event=-1
         tracks.clear()
+        last_flame.clear()
+        for cloud in clouds:cloud.node.queue_free()
+        for ring in rings:ring.node.queue_free()
+        rings.clear()
+        clouds.clear()
+        flash.clear()
+        clock=-1.
+    hazard.light_energy=0.
     emission_dt=maxf(0.,next-clock) if clock>=0. else 0.
     clock=next
     var newest:=last_event
@@ -731,6 +779,7 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
         newest=maxi(newest,sequence)
     last_event=newest
     active_fuel.clear()
+    _fuel_wake(packet,geo,view)
     _pieces(packet,geo,aircraft,actor.mode)
     _moving(packet,geo,actor.mode)
     for subject in aircraft.values():
@@ -743,5 +792,5 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
         _air(geo,actor,packet.state,packet.own)
     orient_trails(geo,view)
     _arcs(geo)
-    _particles(geo,dt)
+    _particles(geo)
     _shatter(packet,geo)

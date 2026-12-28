@@ -1485,6 +1485,14 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
     for(auto& part:parts_){
         part.runoff_kg=0.;
         part.vent_area=0.;
+        part.expelled_kg=0.;
+    }
+    // Heat in a torn lip is local and transient. The effective cooling
+    // length grows with aperture size. Several cold punctures do not
+    // combine into a single hot spot at the tank centroid.
+    for(auto& cuts:openings_)for(auto& cut:cuts)if(cut.rim_heat>0.){
+        cut.rim_heat*=std::exp(-fixed_dt*(1.1+.009*speed/std::max(.12,cut.radius)));
+        if(cut.rim_heat<.001)cut.rim_heat=0.;
     }
     double supplied=0.,demanded=0.;
     for(int i=0;i<3;++i){
@@ -1501,7 +1509,18 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
             const double spray=mass*entrained;
             p.runoff_kg+=mass-spray;
             p.vent_area+=tank.vent_m2;
-            breach_fuel(id,material_point(id,tank.exit_point),spray,0.);
+            const Vec outlet=material_point(id,tank.exit_point);
+            const Vec drift=-p.incident.normalized();
+            double exposure=0.;
+            for(const auto& cut:openings_[id])if(cut.rim_heat>.0){
+                const auto delta=material_point(id,cut.center)-outlet;
+                const double downstream=std::max(0.,delta.dot(drift));
+                const double radius=cut.radius+std::sqrt(tank.vent_m2/std::numbers::pi)+.11*downstream;
+                const double gap=(delta-drift*downstream).length();
+                const double cover=std::max(0.,gap-radius)/std::max(.05,radius);
+                exposure=std::max(exposure,cut.rim_heat*std::exp(-cover*cover-.25*downstream));
+            }
+            breach_fuel(id,outlet,spray,exposure);
         }
     }
     for(const auto& branch:lines_)demanded+=branch.requested_kg_s;
@@ -1517,7 +1536,12 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
         // the centreline, but its feed does not run through the tail.
         const bool aft_mount=motor.parent==Tail || motor.internal_engine;
         const double path=aft_mount?intact:motor.integrity();
-        const double opening=saturate((.64-path)*2.05);
+        // A line crosses the casing before reaching the core. Large
+        // perforations can open that route while its main mounts still
+        // carry weight. Scale by the exposed side of this installation.
+        const double casing=4.*std::max(.01,motor.half.z*std::max(motor.half.x,motor.half.y));
+        const double uncovered=saturate(motor.opened_m2/casing);
+        const double opening=std::max(saturate((.64-path)*2.05),uncovered*uncovered);
         const bool powered=drive.running && !sys.controls.engines[i].cutoff && f.fuel_kg>0.;
         const double feed=powered?std::max(.12,sys.feed[i]):0.;
         if(powered&&opening<.02)branch.charge=std::min(1.,branch.charge+fixed_dt*1.7);
@@ -1584,7 +1608,7 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
 
 void FuelSpray::react(double air,double density,double speed,double opening,double surface){
     const double sweep=std::min(3.,speed*.006);
-    burn_kg_s=flash_kg=0.;
+    expelled_kg=burn_kg_s=flash_kg=0.;
     hot_products_kg*=std::exp(-fixed_dt*(1.7+2.5*sweep));
     if(mist_kg<=0. && heat<=0. && fire<=0.)return;
     // One bounded budget, with competing washout and oxidation.
@@ -1609,6 +1633,7 @@ void FuelSpray::react(double air,double density,double speed,double opening,doub
     // and 0.39 MJ/m² to strip paint and char the exposed patch.
     scorch_m2+=oxidized*jet_fuel_heat_j_kg*(.01/390000.);
     vented_kg+=vented;
+    expelled_kg=vented;
     burn_kg_s=oxidized/fixed_dt;
     hot_products_kg+=oxidized;
     mist=saturate(mist_kg);
@@ -1759,7 +1784,7 @@ void FuelSpray::immerse(double submerged,double h){
     mist=saturate(mist_kg);
     hot_products_kg*=wash;
     lightoff_kg*=wash;
-    flash_kg=burn_kg_s=0.;
+    expelled_kg=flash_kg=burn_kg_s=0.;
     fire*=wash;
     heat*=std::sqrt(wash);
     if(fire<.001)fire=0.;

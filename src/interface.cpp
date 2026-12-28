@@ -311,7 +311,9 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
             if(p.fire>.001){
                 Vec vent=p.breached?p.breach:p.center;
                 if(!p.breached || p.opened_m2<.0001)vent.z=p.center.z+p.half.z;
-                for(int k=0;k<a.spec.engine_count;++k)if(i==engine_part(k)){
+                // A broken casing vents at the recorded opening. Only
+                // an enclosed installation routes fire to its outlet.
+                if(!p.breached || p.opened_m2<.0001)for(int k=0;k<a.spec.engine_count;++k)if(i==engine_part(k)){
                     const auto ref=a.spec.units[k].point;
                     vent=p.internal_engine?ref:p.center+Vec{0.,0.,p.half.z};
                     break;
@@ -666,6 +668,17 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         {"cover",rounded(gust.cover)},{"density",rounded(gust.condensate)},{"convection",rounded(gust.convection)},
         {"rain",rounded(gust.rain)},{"msl",rounded(gust.pressure_hpa)},{"shear",rounded(gust.shear)},
         {"wingWindDelta",rounded(2.*gust.shear)},{"cooling",rounded(gust.cooling)}};
+    if(!w.wake.parcels.empty()){
+        auto& plumes=frame["plumes"]=json::array();
+        for(const auto& gas:w.wake.parcels){
+            if(gas.thermal<.0005 && gas.rate<.002)continue;
+            plumes.push_back({{"id",gas.id},{"owner",gas.owner},{"part",gas.part},
+                {"position",location(gas.position)},{"velocity",vector(gas.velocity)},
+                {"age",rounded(gas.age,1.e5)},{"radius",rounded(gas.radius,1.e4)},
+                {"thermalKg",rounded(gas.thermal,1.e6)},{"burnW",rounded(gas.rate*jet_fuel_heat_j_kg,1.)}});
+        }
+        if(plumes.empty())frame.erase("plumes");
+    }
     if(!w.flashes.empty()){
         auto& flashes=frame["lightning"]=json::array();
         for(const auto& flash:w.flashes){

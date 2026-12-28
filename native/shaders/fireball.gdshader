@@ -53,7 +53,9 @@ void fragment(){
     finish=min(finish,solid);
     if(finish<=start)discard;
     bool flowing=jet.w>0.;
-    float t=flowing?jet.w:plume.x;
+    // Turbulence advances in simulation seconds, with faster eddies in
+    // the moving slipstream. No wall-clock animation during a pause.
+    float t=flowing?jet.w*3.65:plume.x;
     float wet=plume.z<0.?1.:0.;
     float fuel=max(0.,plume.z);
     float thermal=(1.-smoothstep(.281,1.1+fuel*1.41,t))*smoothstep(.001,.18,fuel);
@@ -73,6 +75,7 @@ void fragment(){
             float along=dot(p,jet.xyz);
             at+=.23*(p-jet.xyz*along)*length(jet.xyz);
             at.y-=.12*along;
+            at+=jet.xyz*(.074*sin(t*3.7+plume.w+along*4.));
         }
         vec3 sample_=density(at,t,thermal,wet,plume.w);
         float gas=sample_.x;

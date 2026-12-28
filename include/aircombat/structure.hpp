@@ -88,6 +88,10 @@ struct FuelSpray {
     // and oxidation separately so the renderer never spends it twice.
     double mist_kg=0.,vented_kg=0.,burned_kg=0.,burn_kg_s=0.,flash_kg=0.;
     double hot_products_kg=0.,lightoff_kg=0.,runoff_kg=0.,vent_area=0.;
+    // A transfer receipt within vented_kg. Excludes liquid runoff, water
+    // wash and already oxidised fuel. Consume at most once per substep.
+    double expelled_kg=0.;
+    double discharge(){const double kg=expelled_kg;expelled_kg=0.;return kg;}
     void react(double pressure_ratio,double density,double speed,double opening,double surface);
     void immerse(double fraction,double seconds);
     FuelSpray take(double fraction);
@@ -275,7 +279,7 @@ public:
     double contact_limit(int id,Vec point,Vec demand,Bearing& carried);
     double station_strength(int index) const;
     void age(double condition,double consumed,unsigned seed);
-    struct Opening { Vec center; double radius; };
+    struct Opening { Vec center; double radius; double rim_heat=0.; };
     static constexpr int openings_per_part=14;
     const std::vector<Opening>& openings(int id)const{return openings_.at(id);}
     const std::vector<InstalledUnit>& installed()const{return equipment_;}
@@ -311,6 +315,7 @@ public:
     void spill_external(int index,Vec point,double opening,double mass,double mist);
     int leak_carrier(int tank,Vec exit_point) const;
     FuelSpray release_spray(int id){return parts_.at(id).take(1.);}
+    double discharge(int id){return parts_.at(id).discharge();}
     int closest(Vec point) const;
     struct AirLoads {
         AirGradient gradient{};

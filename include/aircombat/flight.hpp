@@ -451,6 +451,27 @@ struct Decoy {
 
 FlightSurface sweep_surface(const Structure&,Vec start, Vec end, double pad);
 
+// A drifting control volume after liquid droplets have left their source.
+// Masses of product are expressed as the fuel consumed, not fuel plus air.
+struct AirborneFuel {
+    int id=0,owner=0,part=0,source=0;
+    Geo position{};
+    Vec velocity{},wind{};
+    double age=0.,mass=0.,air=0.,burned=0.,thermal=0.,rate=0.,heat=0.;
+    double density=1.225,radius=0.,width=0.,travel=0.;
+    void add(double kg,Geo site,Vec incoming,double temperature,double aperture);
+    void advance(double dt);
+};
+
+struct FuelWake {
+    std::vector<AirborneFuel> parcels;
+    int serial=0;
+    double incoming=0.,oxidized=0.,dispersed=0.;
+    void release(int owner,int part,int source,Geo site,Vec velocity,Vec wind,double density,
+                 double kg,double heat,double area);
+    void advance(double dt,Terrain& ground);
+};
+
 class World {
 public:
     World(std::string model_root,Terrain& terrain,const Mission& mission);
@@ -466,6 +487,7 @@ public:
     std::vector<Discharge> flashes;
     std::vector<Debris> debris;
     std::vector<FragmentSet> wreckage;
+    FuelWake wake;
     std::vector<Effector> objects;
     std::vector<Decoy> decoys;
     Geo practice{};

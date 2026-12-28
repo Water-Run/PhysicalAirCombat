@@ -568,10 +568,14 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     var mechanism:Array=p.get("mechanism",[])
     var escape:Dictionary=p.get("escape",{})
     _rails(p.get("rails",[]),servos)
+    _wear(p.damage)
     for action in actuators:
         var node: Node3D=action.node
         var side: int=action.side
         var part: int=action.part
+        if broken.has(part) and action.label in ["gear swing","hinged door","inner leaf","forward leaf","sliding door","runway lens"]:
+            node.hide()
+            continue
         var power: Array=motors[mini(action.engine,motors.size()-1)] if motors.size()>0 else [0,1,0]
         var base: Transform3D=action.base
         var leg:=int(node.get_meta("leg",part-32 if part>=35 else part-13))
@@ -614,6 +618,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.rotation.z=leaf*side*(-1. if action.label=="inner leaf" else 1.)
                 node.visible=true
             "sliding door":
+                node.visible=true
                 # Linkage travel comes from the same hydraulic actuator as
                 # the outer bay. Unseat the seal before withdrawing the panel.
                 var guide:Array=node.get_meta("motion")
@@ -739,7 +744,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var burn:=Vector4(.145*glow+wet*2.9,.019*glow+wet*1.08,.002*glow+wet*.43,0.)
         entry.node.set_instance_shader_parameter("hot",burn*(.83 if entry.ring else 1.4))
     for jet in emitters:
-        if jet.index>=motors.size():
+        var part:int=7+jet.index if jet.index<2 else 14+jet.index
+        if jet.index>=motors.size() or broken.has(part) or not jet.frame.is_visible_in_tree():
+            jet.node.visible=false
+            jet.lamp.light_energy=0.
             continue
         var e:Array=motors[jet.index]
         jet.node.visible=mode==0 and e[2]>.005
@@ -748,7 +756,6 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             jet.node.set_instance_shader_parameter("clock_s",time)
             jet.node.set_instance_shader_parameter("rotor",float(e[0]))
         jet.lamp.light_energy=e[2]*2.44 if mode==0 else 0.
-    _wear(p.damage)
     if not overhead.is_empty() and p.get("oxygenMasks",false) and masks==null:
         masks=preload("res://cabin_masks.gd").new()
         add_child(masks)

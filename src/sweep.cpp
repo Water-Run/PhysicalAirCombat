@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <limits>
 
 namespace aircombat {
 namespace {
@@ -148,6 +149,29 @@ BurstWork Structure::rod_slice(Vec origin,Vec axis,double radius,double energy_j
     return transfer(*this,collision_skin(*this,{},0.),origin,axis,radius,energy_j,1.,skip_part);
 }
 BurstWork Structure::burst(Vec origin,Vec axis,double radius,double energy_j,double ring_fraction,Vec nearest){
-    return transfer(*this,collision_skin(*this,{},0.),origin,axis,radius,energy_j,saturate(ring_fraction),-1,nearest);
+    auto result=transfer(*this,collision_skin(*this,{},0.),origin,axis,radius,energy_j,saturate(ring_fraction),-1,nearest);
+    // A hot pulse leaves a heated strip on a newly torn edge. Track a
+    // fitted share of the dissipated work there, not a second impulse.
+    // The cold mechanical slice above never supplies this heat.
+    for(const auto& sample:result.samples){
+        if(sample.opening<=0. || sample.part>=Pylon0)continue;
+        const auto& part=parts_[sample.part];
+        const auto h=part.half;
+        const auto material=section_material(spec_,sample.part);
+        const double sheet=std::min((part.mass+removed_[sample.part])*.12/
+            std::max(.01,8.*(h.x*h.y+h.y*h.z+h.z*h.x)),material.density*.0024);
+        auto& cuts=openings_[sample.part];
+        double gap=std::numeric_limits<double>::max();
+        Opening* edge=nullptr;
+        for(auto& cut:cuts){
+            const double d=(material_point(sample.part,cut.center)-sample.point).length();
+            if(d<gap){edge=&cut;gap=d;}
+        }
+        if(!edge || gap>edge->radius+.04)continue;
+        const double rim_kg=std::max(.001,2.*std::numbers::pi*edge->radius*.009*sheet);
+        const double capacity=material.density>5000.?480.:890.;
+        edge->rim_heat=saturate(edge->rim_heat+.055*sample.work/(rim_kg*capacity*480.));
+    }
+    return result;
 }
 } // namespace aircombat

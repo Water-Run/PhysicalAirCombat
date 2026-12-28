@@ -429,6 +429,47 @@ void panel_and_spray(){
              <<", hot spray oxidised "<<nominal_burn<<" kg\n";
 }
 
+void airborne_spray(){
+    Terrain ground("data/terrain/strait.acd");
+    const Geo site{26.,119.,5000.};
+    double previous=0.;
+    for(int hz:{120,480,720}){
+        set_physics_hz(hz);
+        FuelSpray leg;
+        leg.mist_kg=2.5;leg.heat=.93;
+        FuelWake wake,dry,cold;
+        cold.release(0,0,0,site,{148.,0.,0.},{},1.2,1.,0.,.1);
+        dry.release(0,0,0,site,{148.,0.,0.},{},1.2,0.,1.,.1);
+        double largest=0.,drift=0.;
+        for(int i=0;i<hz;++i){
+            wake.advance(fixed_dt,ground);
+            cold.advance(fixed_dt,ground);
+            leg.react(.85,1.04,148.,1.65,9.);
+            const auto kg=leg.discharge();
+            check(leg.discharge()==0.,"mist received twice");
+            wake.release(0,4,0,Vec{148.*i*fixed_dt,0.,0.}.added_to(site),{148.,0.,0.},{4.,0.,0.},
+                         1.04,kg,leg.heat,1.65);
+            double remaining=0.;
+            for(const auto& p:wake.parcels){
+                remaining+=p.mass;
+                check(p.thermal<=p.burned+1.e-9 && p.mass>=0. && p.burned*14.7<=p.air+1.e-9,
+                      "free spray exceeded fuel or air");
+                largest=std::max(largest,p.radius);
+                drift=std::max(drift,148.*i*fixed_dt-Vec::between(site,p.position).x);
+            }
+            check(std::abs(leg.vented_kg-wake.incoming)<1.e-7,"delivery drift");
+            check(std::abs(2.5-leg.mist_kg-leg.burned_kg-remaining-wake.dispersed-wake.oxidized)<1.e-7,
+                  "local and free cloud double counted fuel");
+        }
+        check(dry.parcels.empty() && cold.oxidized==0. && cold.dispersed==1.,"dry or unheated cloud burned");
+        check(wake.oxidized>.05 && largest>.75 && drift>18.,"plume did not expand or drift");
+        if(previous>0.)check(std::abs(wake.oxidized-previous)<.055,"airborne fuel timestep sensitivity");
+        previous=wake.oxidized;
+        std::cout<<"airborne spray "<<hz<<" Hz, oxidized "<<wake.oxidized<<", radius "<<largest<<" m, lag "<<drift<<" m\n";
+    }
+    set_physics_hz(120);
+}
+
 void separated_spray(){
     set_physics_hz(480);
     for(bool hot:{false,true}){
@@ -890,6 +931,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{pilot_injury();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{pilot_injury();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }
