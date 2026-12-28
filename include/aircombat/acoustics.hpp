@@ -43,6 +43,7 @@ struct Metrics {
     double closest_m=0,doppler=0,peak=0;
     double impedance=0,mode_hz=0,plate_hz=0,plate_loss=0,pulse_s=0,wheel_w=0,actuator_w=0,burning_w=0;
     double sliding_w=0,normal_w=0,loose_sliding_w=0,slide_speed=0;
+    double arrived_slide_j=0.; // mechanical drive newly reaching the air path this update
 };
 
 class Scene {

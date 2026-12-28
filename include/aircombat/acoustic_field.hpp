@@ -163,4 +163,53 @@ inline double level_from_power(double value,double reference){
     return value>0.?std::sqrt(value/(value+reference)):0.;
 }
 
+// The same simply supported plate used for impulsive ringing, evaluated
+// on a square between supports. This is a local surface mode; do not
+// substitute the overall airframe dimensions for missing panel data.
+inline PanelMode sliding_panel(SectionMaterial mat,Planform::Support support,const Medium& air){
+    const double w=support.width,t=support.gauge;
+    if(!(w>0. && t>0. && mat.density>0. && mat.young>0.))return {};
+    constexpr double pi=std::numbers::pi,poisson=.31;
+    const double k2=2.*pi*pi/(w*w);
+    const double omega=k2*t*std::sqrt(mat.young/(12.*mat.density*(1.-poisson*poisson)));
+    const double hz=omega/(2.*pi);
+    if(hz<42. || hz>9000.)return {};
+    const double radiation=omega*omega/(omega*omega+air.c*air.c*k2);
+    const double fixed=saturate(support.framed);
+    const double eta=.004+.08*mat.ductility+.028*fixed;
+    const double loss=omega*eta+air.impedance*radiation/(2.*t*mat.density);
+    return {hz,loss,std::sqrt(1.-fixed)};
+}
+
+// Effective rubbing patch, not a measured runway finish. Sliding power
+// divided by slip speed estimates tangential force. Use the floor solver's
+// sliding Coulomb coefficient, with three times yield as a fitted contact
+// pressure. A broader patch averages short wavelengths out of the excitation.
+// The loss partition follows the same elastic/plastic strain ratio used by
+// bending_mode. No acoustic power is fed back into the mechanical work.
+struct Abrasion {
+    double grain{},rumble{},rate{},cutoff{};
+};
+
+inline Abrasion abrasion(SectionMaterial material,double watts,double normal_w,
+                         double speed,double mass) {
+    if(!(watts>0. && speed>0. && mass>0. && material.density>0. &&
+         material.young>0. && material.yield>0. && material.ductility>=0.))return {};
+    const double drag=level_from_power(watts,mass*gravity*54.);
+    const double rough=level_from_power(normal_w,mass*gravity*.68);
+    const double drive=drag*level_from_power(speed*speed,870.);
+    const double mu=speed*speed<.5?.638:.426;
+    const double area=watts/(speed*mu*3.*material.yield);
+    const double radius=std::sqrt(area/std::numbers::pi);
+    const double elastic=saturate(.5*material.yield/material.young/material.work_strain());
+    // The short-scale texture length and radiation efficiency are fits.
+    // Drive a broad band, not a fixed-pitch oscillator or rolling-tyre clip.
+    const double scale=std::hypot(radius,.0025);
+    const double cutoff=speed/(2.*std::numbers::pi*scale);
+    const double hard=level_from_power(elastic,.022);
+    const double speed_ratio=std::sqrt((material.young/material.density)/(72.4e9/2780.));
+    return {drive*(.19+.29*rough)*hard,drive*(.26+.29*rough)*std::sqrt(1.-.5*hard*hard),
+            std::clamp((.072+speed/165.)*speed_ratio,.06,2.35),std::clamp(cutoff,110.,15700.)};
+}
+
 } // namespace aircombat::audio

@@ -186,6 +186,35 @@ struct Partial {
         return float(value);
     }
 };
+// A continuously driven, damped panel. The broadband excitation comes
+// from the moving contact patch, so no work means no steady whistle.
+// Trapezoidal integration avoids ringing instability while a source moves.
+struct DrivenPanel {
+    double g=0.,k=1.,mix=0.,target_g=0.,target_k=1.,target_mix=0.;
+    double i1=0.,i2=0.;
+    void tune(PanelMode m){
+        target_mix=m.weight;
+        if(m.weight<=0.)return;
+        target_g=std::tan(.5*tau*m.hz/sample_rate);
+        target_k=std::clamp(2.*m.loss_per_s/(tau*m.hz),.025,.65);
+        if(g==0.){g=target_g;k=target_k;}
+    }
+    float filter(float x){
+        if(target_mix==0. && mix<1.e-5){
+            if(g>0.)*this={};
+            return x;
+        }
+        constexpr double follow=.00146;
+        g+=follow*(target_g-g);
+        k+=follow*(target_k-k);
+        mix+=follow*(target_mix-mix);
+        const double high=(x-(k+g)*i1-i2)/(1.+g*(g+k));
+        const double band=i1+g*high;
+        i1=band+g*high;
+        i2+=2.*g*band;
+        return float(std::lerp(double(x),std::sqrt(k)*band,mix));
+    }
+};
 struct Stream {
     int key=-1,clip=-1;
     unsigned delay_samples=0;
@@ -201,6 +230,7 @@ struct Stream {
     float pan=0,position=0,shadow=0;
     std::array<Partial,Spectrum::limit> modes{};
     unsigned partials=0;
+    DrivenPanel panel;
     void set(double gain,double speed,double balance,double cutoff) {
         balance=std::clamp(balance,-.997,.997);
         tl=float(gain*std::sqrt(.5-.5*balance));
@@ -241,6 +271,7 @@ struct Stream {
                 rate+=.00112*(next_rate-rate);
                 phase+=rate;
             }
+            if(!once && clip==Fracture)raw=panel.filter(raw);
             filter+=.0026f*(tf-filter);
             low+=filter*(raw-low);
             l+=smooth*(tl-l);r+=smooth*(tr-r);
@@ -267,14 +298,50 @@ struct Motor {
 struct ContactDrive {
     double watts=0.,normal=0.,speed=0.,mass=0.;
     Vec offset{};
+    int part=-1;
 };
 ContactDrive interval(const SurfaceWork& current,const SurfaceWork& prior,double seconds,double mass){
     if(seconds<=0.)return {};
     const double work=std::max(0.,current.sliding_j-prior.sliding_j);
     const double normal=std::max(0.,current.normal_j-prior.normal_j);
     const double speed=work>1.e-6?std::max(0.,(current.speed_work-prior.speed_work)/work):0.;
-    return {work/seconds,normal/seconds,speed,mass,current.point};
+    return {work/seconds,normal/seconds,speed,mass,current.point,current.part};
 }
+// The counter delta contains the work since the previous sample, including
+// contacts that have already ended. Keep that interval separate from the
+// decimated engine history. Its two endpoints follow the same material
+// point so a change from wing to belly cannot become a fictitious velocity.
+struct Slide {
+    Vec end,velocity,drift; // world position, air-relative velocity, wind
+    double at,duration,watts;
+    Medium air;
+    Abrasion bands;
+    PanelMode panel;
+    double received=0.,moment=0.;
+
+    struct Interval { double length=0.,centre=0.; };
+    // Intersect the emission interval with the receiver's past sound cone.
+    // u counts backwards from the newest endpoint. The interval inside the
+    // cone is convex, including a supersonic sweep through both boundaries.
+    Interval reached(Vec relative,double age) const {
+        const auto inside=[&](double u){
+            const double path=air.c*(age+u);
+            return (relative-velocity*u).squared()<=path*path;
+        };
+        const bool recent=inside(0.),old=inside(duration);
+        if(recent && old)return {duration,.5*duration};
+        if(!old && !recent && velocity.squared()<=air.c*air.c)return {};
+        const auto paths=propagate(relative,velocity,{},air.c,age,age+duration);
+        double start=0.;
+        for(int i=0;i<=paths.count;++i){
+            const double stop=i==paths.count?duration:std::clamp(paths.wave[i].age-age,0.,duration);
+            const double mid=.5*(start+stop);
+            if(stop>start && inside(mid))return {stop-start,mid};
+            start=stop;
+        }
+        return {};
+    }
+};
 struct Source {
     double time=0,gear=0,brake=0,canopy=0,flap=0;
     int struts=3;
@@ -287,7 +354,6 @@ struct Source {
     double shear=0.,rain=0.,water_speed=0.,wet_work=0.,power_draw=0.,wheel_brake=0.;
     double burn_w=0.,burn_kg_s=0.,mist_kg=0.,spray_w=0.;
     SurfaceWork surface{};
-    ContactDrive scrape{};
     bool retired=false,vent=true,has_wheels=false,has_fluid=false;
     int alarm=0;
     double age=0.;
@@ -488,14 +554,24 @@ struct Scene::Impl {
     struct FuelDrive {
         double fire=0.,mist=0.,burn_kg_s=0.,mist_kg=0.,escape_flow=0.,spray_w=0.,qbar=0.;
     };
-    struct TrackPoint {Vec pos; double time; double burn; ContactDrive rub{}; FuelDrive spray{};};
+    // Local rubbing and spray fade out before the track horizon.
+    static constexpr double near_range=520.;
+    static constexpr int airframe_rubbing=24000;
+    std::map<int,std::deque<Slide>> slides;
+    struct TrackPoint {Vec pos; double time; double burn; FuelDrive spray{};};
     struct Pass {
         std::deque<TrackPoint> history;
         bool round=false,passed=false;
-        SurfaceWork meter{};
-        double last=-1.;
         int channel=0;
     };
+    struct ContactPose {
+        SurfaceWork meter{};
+        Vec centre;
+        Frame attitude{0.,0.,0.};
+        double time=-1.;
+        int channel=0;
+    };
+    std::map<int,ContactPose> patches;
     int pass_channel=0;
     std::map<int,Pass> flybys;
     Metrics status;
@@ -518,7 +594,7 @@ struct Scene::Impl {
         pending.reserve(384);
     }
     void reset(){
-        emitters.clear();pending.clear();flybys.clear();
+        emitters.clear();pending.clear();flybys.clear();slides.clear();patches.clear();
         status={};before=now=-1;event_tick=event_sequence=-1;own=-1;
         pass_channel=0;
         staging.size=0;
@@ -537,9 +613,13 @@ struct Scene::Impl {
         if(weakest->gain<gain)*weakest=hit;
         ++status.dropped;
     }
-    void sustain(int slot,int clip,double gain,double rate,double pan,double cutoff){
-        if(gain>=.00034 && std::isfinite(gain+rate+pan+cutoff) && staging.size<staging.items.size()-32)
-            staging.items[staging.size++]={slot,clip,gain,rate,pan,cutoff};
+    void sustain(int slot,int clip,double gain,double rate,double pan,double cutoff,unsigned offset=0,
+                 PanelMode panel={}){
+        if(gain>=.00034 && std::isfinite(gain+rate+pan+cutoff) && staging.size<staging.items.size()-32){
+            auto& entry=staging.items[staging.size++];
+            entry={slot,clip,gain,rate,pan,cutoff,0.,offset};
+            if(panel.weight>0.)entry.modes.add(panel.hz,panel.loss_per_s,panel.weight);
+        }
     }
     void publish() {
         const auto current=head.load(std::memory_order_relaxed);
@@ -582,18 +662,22 @@ struct Scene::Impl {
         s.rate=s.next_rate;s.filter=s.tf;
         s.position=s.pan;
     }
-    void set_voice(int slot,int clip,double gain,double rate,double pan,double cutoff) {
-        if(gain<.00034)return;
-        const int key=slot*Count+clip;
+    void set_voice(const Command& cmd) {
+        if(cmd.gain<.00034)return;
+        const int clip=cmd.clip,key=cmd.slot*Count+clip;
+        const auto tune=[&](Stream& s){
+            s.set(cmd.gain,cmd.rate,cmd.pan,cmd.cutoff);
+            if(clip==Fracture)s.panel.tune(cmd.modes.modes[0]);
+        };
         for(auto& s:streams) if(!s.once && s.key==key) {
-            s.set(gain,rate,pan,cutoff);return;
+            tune(s);return;
         }
-        auto* voice=allocate(gain);
+        auto* voice=allocate(cmd.gain);
         if(!voice)return;
         auto& s=*voice;
-        s.key=key;s.clip=clip;
-        s.set(gain,rate,pan,cutoff);
-        s.rate=rate;s.filter=s.tf;s.position=s.pan;
+        s.key=key;s.clip=clip;s.delay_samples=cmd.offset;
+        tune(s);
+        s.rate=s.next_rate;s.filter=s.tf;s.position=s.pan;
         std::uint32_t x=std::uint32_t(key)*0x9e3779b9u;
         x=(x^(x>>16))*0x85ebca6bu;
         s.phase=(bank[clip].wave.size()-1)*(double(x)/4294967296.);
@@ -925,18 +1009,94 @@ struct Scene::Impl {
         a.primed=true;a.front=front;
     }
 
-    void friction(int channel,const ContactDrive& contact,double gain,double pan,double pitch,double cutoff){
-        if(!(contact.watts>0.) || !(contact.mass>0.) || !(contact.speed>0.))return;
-        // Compare surface work to the power of hauling the surviving mass
-        // against its weight. Abrasion rate follows measured slip velocity.
-        const double drag=level_from_power(contact.watts,contact.mass*gravity*54.);
-        const double rough=level_from_power(contact.normal,contact.mass*gravity*.68);
-        const double speed=contact.speed;
-        const double level=gain*drag*level_from_power(speed*speed,870.);
-        const double scrape=std::clamp((.072+speed/165.)*pitch,.06,2.35);
-        sustain(channel,Fracture,level*(.103+.29*rough),scrape,pan,cutoff*.56);
-        sustain(channel,Turbulence,level*(.29+.22*rough),scrape*.85,pan,910.);
-        sustain(channel,Rolling,level*(.12+.35*rough),scrape*.89,pan,760.);
+    void rub(int channel,const ContactDrive& contact,const Airframe* model,Vec from,Vec to,
+             double dt,double scale,bool connected=false) {
+        if(!(contact.watts>0. && contact.speed>0. && contact.mass>0. && dt>0. && now>before))return;
+        const auto material=model && contact.part>=0 && contact.part<part_count
+            ?section_material(*model,contact.part):SectionMaterial{2780.,72.4e9,325.e6,.109};
+        auto bands=abrasion(material,contact.watts,contact.normal,contact.speed,contact.mass);
+        PanelMode panel;
+        if(model && contact.part>=Keel && contact.part<=WingR)
+            panel=sliding_panel(material,contact.part>=RootL?model->plan.wing_support:model->plan.hull_support,air);
+        if(connected && listener.inside){
+            // Solid-borne vibration bypasses the exterior air path.
+            const auto side=(to-eye).normalized().dot(listener.right)*.38;
+            sustain(channel,Fracture,.96*bands.grain,bands.rate,side,std::min(bands.cutoff,3470.),0,panel);
+            sustain(channel,Turbulence,.96*bands.rumble,.85*bands.rate,side,910.);
+            return;
+        }
+        if(!(air.impedance>0.) || (to-eye).squared()>near_range*near_range)return;
+        bands.grain*=scale;
+        bands.rumble*=scale;
+        slides[channel].push_back({to,(to-from)/dt-wind,wind,now,dt,contact.watts,air,bands,panel});
+    }
+
+    void receive_rubbing(){
+        if(!(now>before && before>=0.))return;
+        for(auto& [channel,trail]:slides){
+            double grain=0.,rumble=0.,weight=0.,balance=0.,rate=0.,filter=0.;
+            unsigned offset=onset(now);
+            double dominant=0.;
+            PanelMode panel;
+            std::erase_if(trail,[&](Slide& s){
+                const double age=now-s.at;
+                if(age>near_range/s.air.c+.35)return true;
+                const Vec relative=s.end+s.drift*age-eye;
+                const auto band=s.reached(relative,age);
+                const double dt=band.length-s.received;
+                if(dt<=1.e-10)return false;
+                const double mid=std::clamp((band.centre*band.length-s.moment)/dt,0.,s.duration);
+                // The difference of first moments gives the centroid of
+                // the newly arrived part, even when both edges expand.
+                const double old=s.received;
+                s.received=band.length;
+                s.moment=band.centre*band.length;
+                const bool done=band.length>=s.duration-1.e-10;
+                const Vec rel=relative-s.velocity*mid;
+                const double range=rel.length();
+                if(range>=near_range)return done;
+                // Each measured joule drives at most one received interval.
+                // Use duration weighting when multiple source steps arrive
+                // together; a compressed pass is both shorter and louder.
+                status.arrived_slide_j+=dt*s.watts;
+                const double gain=(1.-.62*seal)*s.air.radiation()*spread(range)*ease(near_range,270.,range);
+                const double power=gain*gain*dt/(now-before);
+                const double high=power*s.bands.grain*s.bands.grain;
+                const double low=power*s.bands.rumble*s.bands.rumble;
+                const double total=high+low;
+                const Vec ray=-rel.normalized();
+                const double slope=1.-s.velocity.dot(ray)/s.air.c;
+                const double pitch=std::clamp(std::abs(1.-(listener.velocity-s.drift).dot(ray)/s.air.c)/
+                                              std::max(.01,std::abs(slope)),.34,2.42);
+                if(high>dominant){
+                    dominant=high;
+                    panel={s.panel.hz*pitch,s.panel.loss_per_s*pitch,s.panel.weight};
+                }
+                grain+=high;rumble+=low;
+                weight+=total;
+                balance-=total*ray.dot(listener.right)*.94;
+                rate+=total*s.bands.rate*pitch;
+                const double cutoff=std::min(s.air.cutoff(range),s.bands.cutoff*pitch);
+                filter+=total*std::lerp(cutoff,std::min(cutoff,1570.),seal);
+                if(old>0.)offset=0;
+                else{
+                    const double first=slope<0.?0.:s.duration;
+                    const double reach=age+first;
+                    const Vec position=relative-s.velocity*first;
+                    const double end_gap=position.length()-reach*s.air.c;
+                    const double start_gap=(position+eye-prior_eye-s.drift*(now-before)).length()-
+                                           (reach-(now-before))*s.air.c;
+                    const double f=start_gap>0.?saturate(start_gap/std::max(1.e-8,start_gap-end_gap)):0.;
+                    offset=std::min(offset,onset(std::lerp(before,now,f)));
+                }
+                return done;
+            });
+            if(weight<=0.)continue;
+            const double pan=balance/weight, speed=rate/weight, cutoff=filter/weight;
+            sustain(channel,Fracture,std::sqrt(grain),speed,pan,cutoff,offset,panel);
+            sustain(channel,Turbulence,std::sqrt(rumble),.85*speed,pan,std::min(cutoff,910.),offset);
+        }
+        std::erase_if(slides,[](const auto& t){return t.second.empty();});
     }
     void airframe(const Source& s,const Source* prev,const Airframe* model){
         const bool cabin=listener.inside;
@@ -1057,11 +1217,6 @@ struct Scene::Impl {
             const double drive=level_from_power(s.water_speed,45.);
             sustain(19,Drops,w*.39*spray,.59+.63*drive,0.,filter);
             sustain(19,Turbulence,w*.48*spray,.41+.66*drive,0.,760.);
-        }
-        if(s.scrape.watts>0. && s.water_speed<=0.){
-            const auto rel=s.point(s.scrape.offset)-eye;
-            const double pan=rel.normalized().dot(listener.right)*(cabin?.38:.93);
-            friction(21,s.scrape,w,pan,1.,filter);
         }
         if(s.cabin_pa>0. && s.cabin_opening>0.){
             const double drop=std::abs(s.cabin_pa-air.pressure_pa);
@@ -1312,34 +1467,53 @@ struct Scene::Impl {
             const double fog=std::max(0.,piece.value("mistKg",0.));
             const double flow=std::max(0.,piece.value("leakKgS",0.));
             const bool wet=watts>0. || fog>0. || flow>0.;
-            const bool moving=piece.contains("surfaceWork") && !piece.value("rest",false);
-            if(!moving && !wet)continue;
-            status.burning_w+=watts;
-            Vec position=Vec::between(anchor,geo(piece.at("position")));
-            if(wet && piece.contains("angles") && piece.contains("vent")){
-                const auto attitude=vector(piece.at("angles"));
-                const Frame frame(-attitude.y/radians,attitude.x/radians,-attitude.z/radians);
-                position+=frame.world(vector(piece.at("vent")));
-            }
             const int id=-1-piece.at("serial").get<int>();
-            if((position-eye).squared()>520.*520. || (flybys.size()>=192 && !flybys.contains(id)))continue;
+            const bool resting=piece.value("rest",false);
+            if(resting && !wet && !patches.contains(id))continue;
+            status.burning_w+=watts;
+            const Vec centre=Vec::between(anchor,geo(piece.at("position")));
+            const auto attitude=piece.contains("angles")?vector(piece.at("angles")):Vec{};
+            const Frame frame(-attitude.y/radians,attitude.x/radians,-attitude.z/radians);
+            if((centre-eye).squared()<=near_range*near_range && (!resting || patches.contains(id))){
+                // The first recorded surface meter can coincide with the
+                // final step before rest. A previous visible airborne pose
+                // establishes the zero counter without replaying old work
+                // when the camera switches to an already stopped piece.
+                auto& patch=patches[id];
+                const double dt=now-patch.time;
+                const auto measured=piece.find("surfaceWork");
+                const auto meter=measured!=piece.end()?surface_work(*measured):SurfaceWork{};
+                if(measured!=piece.end() && patch.time>=0. && dt>0. && dt<.18){
+                    const auto contact=interval(meter,patch.meter,dt,piece.value("mass",0.));
+                    if(contact.watts>0.){
+                        if(!patch.channel)patch.channel=30000+2*(pass_channel++%2048);
+                        const auto owner=emitters.find(piece.value("owner",-1));
+                        const double area=std::sqrt(std::max(0.,contact.mass));
+                        rub(patch.channel,contact,owner!=emitters.end()?owner->second.spec:nullptr,
+                            patch.centre+patch.attitude.world(contact.offset),centre+frame.world(contact.offset),
+                            dt,area/(area+15.));
+                        status.loose_sliding_w+=contact.watts;
+                    }
+                }
+                if(resting)patches.erase(id);
+                else patch={meter,centre,frame,now,patch.channel};
+            }
+            if(!wet)continue;
+            Vec position=centre;
+            if(piece.contains("angles") && piece.contains("vent"))
+                position+=frame.world(vector(piece.at("vent")));
+            if((position-eye).squared()>near_range*near_range || (flybys.size()>=192 && !flybys.contains(id)))continue;
             auto& track=flybys[id];
-            if(now<=track.last)continue;
             auto& points=track.history;
             if(points.empty())track.channel=30000+2*(pass_channel++%2048);
-            const auto meter=piece.contains("surfaceWork")?surface_work(piece.at("surfaceWork")):SurfaceWork{};
-            auto rub=ContactDrive{};
-            if(track.last>=0. && now-track.last<.18){
-                if(moving)rub=interval(meter,track.meter,now-track.last,piece.value("mass",0.));
-                status.loose_sliding_w+=rub.watts;
-            }else points.clear();
+            if(!points.empty() && now<=points.front().time)continue;
+            if(!points.empty() && now-points.front().time>.18)points.clear();
             if(points.size()>=2 && now-points[1].time<.022)points.pop_front();
             const FuelDrive spray{watts/5.e6,fog/.48,watts/jet_fuel_heat_j_kg,fog,flow,0.,
                                   std::max(0.,piece.value("qbar",0.))};
-            points.push_front({position,now,0.,rub,spray});
-            track.meter=meter;
-            track.last=now;
+            points.push_front({position,now,0.,spray});
         }
+        std::erase_if(patches,[&](const auto& p){return now-p.second.time>=.18;});
         for(auto& [id,pass]:flybys){
             auto& h=pass.history;
             while(!h.empty() && now-h.back().time>1.65)h.pop_back();
@@ -1359,9 +1533,6 @@ struct Scene::Impl {
                 const double pitch=path.doppler;
                 const double level=(1.-.62*seal)*air.radiation()*ease(530.,270.,range);
                 if(id<0){
-                    const double area=std::sqrt(std::max(0.,a.rub.mass));
-                    const double scale=area/(area+15.);
-                    friction(pass.channel,a.rub,level*spread(range)*scale,side,pitch,air.cutoff(range));
                     fuel_sound(pass.channel+1,a.spray,level*spread(range),pitch,side,side,
                                std::lerp(air.cutoff(range),3120.,seal));
                     break;
@@ -1401,7 +1572,7 @@ struct Scene::Impl {
         if((next_eye-eye).length()>256. || listener.inside!=was_inside){
             // Teleporting between cameras is not the arrival of a new wave.
             for(auto& [_,p]:emitters)p.primed=false;
-            flybys.clear();
+            flybys.clear();slides.clear();patches.clear();
             if(now>=0 && (next_eye-eye).length()>256.)pending.clear();
         }
         prior_eye=eye;eye=next_eye;was_inside=listener.inside;
@@ -1424,6 +1595,7 @@ struct Scene::Impl {
         status.impedance=air.impedance;
         status.wheel_w=status.actuator_w=status.burning_w=0.;
         status.sliding_w=status.normal_w=status.loose_sliding_w=status.slide_speed=0.;
+        status.arrived_slide_j=0.;
         staging.size=0;
         status.closest_m=1.e8;status.doppler=0.;
         auto update=[&](const Json& p) {
@@ -1436,10 +1608,12 @@ struct Scene::Impl {
                 try{actor.spec=&aircombat::airframe(actor.model);}
                 catch(const std::invalid_argument&){actor.spec=nullptr;}
                 actor.history.clear();
+                slides.erase(airframe_rubbing+id);
             }
             auto& h=actor.history;
             const Json* readings=id==own?&state:(p.contains("state")?&p.at("state"):nullptr);
             Source newest=decode(p,now,anchor,readings,air);
+            ContactDrive scrape{};
             status.burning_w+=newest.burn_w;
             if(id==own)enclosure(newest,actor.spec);
             const auto* prev=h.empty()?nullptr:&h.front();
@@ -1447,20 +1621,28 @@ struct Scene::Impl {
             if(readings && readings->contains("surfaceWork")){
                 newest.surface=surface_work(readings->at("surfaceWork"));
                 if(prev && now-prev->time<.35)
-                    newest.scrape=interval(newest.surface,prev->surface,now-prev->time,newest.mass);
+                    scrape=interval(newest.surface,prev->surface,now-prev->time,
+                                    newest.mass>0.?newest.mass:prev->mass);
             }else if(readings && readings->value("wow",false)){
                 // Legacy packets have no tangential/normal split.
-                newest.scrape={std::max(0.,readings->value("contactEnergy",0.))*hz,0.,
+                scrape={std::max(0.,readings->value("contactEnergy",0.))*hz,0.,
                     std::hypot(newest.vel.x,newest.vel.z),newest.mass,{}};
             }
             if(prev && prev->time<now && now-prev->time<.35 && h.front().time<now){
                 for(int i=0;i<newest.struts;++i)newest.leg_speed[i]=(newest.legs[i]-prev->legs[i])/(now-prev->time);
                 mechanical(*prev,newest,id==own,actor.spec);
+                // Unlike cockpit fittings, the sound of metal sliding on
+                // ground does not disappear when the observer stops following.
+                if(scrape.watts>0. && (newest.water_speed<=0. || newest.surface.part>=0)){
+                    const Vec offset=scrape.offset;
+                    rub(airframe_rubbing+id,scrape,actor.spec,prev->point(offset),newest.point(offset),
+                        now-prev->time,.72,id==own);
+                }
             }
             if(id==own){
-                status.sliding_w=newest.scrape.watts;
-                status.normal_w=newest.scrape.normal;
-                status.slide_speed=newest.scrape.speed;
+                status.sliding_w=scrape.watts;
+                status.normal_w=scrape.normal;
+                status.slide_speed=scrape.speed;
                 if(listener.inside)airframe(newest,prev,actor.spec);
                 feedback(actor,newest,j.at("state"));
             }
@@ -1475,6 +1657,7 @@ struct Scene::Impl {
         for(auto& [_,actor]:emitters)arrival(actor);
         std::erase_if(emitters,[&](const auto& e){return now-e.second.history.front().time>retention;});
         moving_objects(j);
+        receive_rubbing();
         int last_tick=event_tick;
         if(j.contains("events"))for(const auto& e:j.at("events")){
             if(e.contains("seq")){
@@ -1505,7 +1688,7 @@ struct Scene::Impl {
             for(unsigned i=0;i<p.size;++i){
                 const auto& cmd=p.items[i];
                 if(cmd.slot<0)trigger_voice(cmd);
-                else set_voice(cmd.slot,cmd.clip,cmd.gain,cmd.rate,cmd.pan,cmd.cutoff);
+                else set_voice(cmd);
             }
         }
         tail.store(current,std::memory_order_release);

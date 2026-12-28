@@ -27,7 +27,7 @@ void require(bool ok,const char* reason){
 
 struct Recording{
     std::vector<Stereo> samples;
-    double left{},right{},peak{},slope{};
+    double left{},right{},peak{},slope{},received{};
     long first=-1;
     Metrics metrics{};
 
@@ -48,6 +48,7 @@ struct Recording{
             }
         }
         metrics=scene.metrics();
+        received+=metrics.arrived_slide_j;
     }
     double rms()const{return std::sqrt((left+right)/(2.*samples.size()));}
     bool same(const Recording& other)const{
@@ -300,6 +301,141 @@ void mechanisms(Scene& scene){
             std::abs(rapid.metrics.sliding_w-5300000.)<.01,"lost inter-frame sliding work");
 }
 
+// A fixed microphone beside the flight path. Only the contact meter
+// changes: no turbine, gear, wind, event sample or explosion is present.
+void runway_pass(Scene& scene){
+    auto pass=[&](const char* name,int part,double pa,double speed,double power){
+        return render(scene,name,[&](int i,Json& p,Observer& eye){
+            const double x=speed*(i/60.-1.);
+            p["own"]["position"]=position({x,0.,0.});
+            p["own"]["velocity"]={speed,0.,0.};
+            eye.offset={-x,0.,27.};
+            p["state"]["mass"]=9900.;
+            p["state"]["staticPa"]=pa;
+            const auto joules=std::clamp(i-10,0,90)*power/60.;
+            p["state"]["surfaceWork"]={{"slideJ",joules},{"normalJ",.08*joules},
+                {"speedWork",92.*joules},{"part",part},{"point",{2.,-.4,0.}}};
+        },150);
+    };
+    const auto& fighter=airframe("F-20");
+    const auto support=fighter.plan.wing_support;
+    const auto alloy=section_material(fighter,WingR);
+    const auto mode=sliding_panel(alloy,support,{});
+    auto wider=support;
+    wider.width*=2.;
+    auto thicker=support;
+    thicker.gauge*=1.25;
+    const auto liner=sliding_panel(alloy,airframe("B737-800").plan.wing_support,{});
+    require(mode.hz>liner.hz && liner.hz>60. && mode.loss_per_s>0.,"support mode lacks measured spacing");
+    require(std::abs(sliding_panel(alloy,wider,{}).hz/mode.hz-.25)<1.e-10 &&
+            std::abs(sliding_panel(alloy,thicker,{}).hz/mode.hz-1.25)<1.e-10 &&
+            sliding_panel(alloy,{},{}).weight==0.,"support spacing/gauge or missing-panel fallback");
+    require(sliding_panel(alloy,support,Medium::local(0.,15.,0.,340.)).loss_per_s<mode.loss_per_s,
+            "atmospheric damping missing from the sliding panel");
+    const auto steel=section_material(fighter,MotorL);
+    const auto grain=abrasion(alloy,5.3e6,0.,92.,9900.);
+    const auto hard=abrasion(steel,5.3e6,0.,92.,9900.);
+    require(hard.cutoff>grain.cutoff && hard.grain!=grain.grain &&
+            abrasion(alloy,5.3e6,0.,0.,9900.).grain==0.,"rubbing response ignored local material or slip");
+    std::cout<<"Patches F-20 / 737 wing Hz "<<mode.hz<<" / "<<liner.hz<<" grain corner "
+             <<grain.cutoff<<" / "<<hard.cutoff<<'\n';
+    const auto wing=pass("slide-runway-wing",WingR,101325.,120.,5.3e6);
+    const auto motor=pass("slide-runway-cowl",MotorL,101325.,120.,5.3e6);
+    const auto thin=pass("slide-runway-thin",WingR,34000.,120.,5.3e6);
+    const auto vacuum=pass("slide-runway-vacuum",WingR,0.,120.,5.3e6);
+    const auto stopped=pass("slide-runway-cold",WingR,101325.,120.,0.);
+    const auto below=pass("slide-runway-34",WingR,101325.,34.,5.3e6);
+    const auto above=pass("slide-runway-36",WingR,101325.,36.,5.3e6);
+    const auto fast=pass("slide-runway-front",WingR,101325.,383.,5.3e6);
+    require(std::abs(wing.received-7.95e6)<.001 && std::abs(fast.received-wing.received)<.001,
+            "receiver omitted or duplicated moving interval work");
+    require(wing.rms()>.001 && motor.rms()>.001,"moving airframe lost its contact sound at a fixed observer");
+    require(!wing.same(motor),"surface material had no influence");
+    require(vacuum.peak==0. && stopped.peak==0. && thin.rms()>0. && thin.rms()<.7*wing.rms(),
+            "missing surface work or pressure response");
+    require(above.rms()>.84*below.rms() && above.rms()<1.16*below.rms(),"camera speed gated scrape noise");
+    const auto energy=[](const Recording& r,int begin,int end){
+        double side=0.;
+        for(int j=begin;j<end;++j){
+            const auto& sample=r.samples[j];
+            side+=sample.left*sample.left-sample.right*sample.right;
+        }
+        return side;
+    };
+    require(energy(wing,sample_rate/2,sample_rate)>0. && energy(wing,sample_rate*5/4,sample_rate*7/4)<0.,
+            "fixed listener failed to hear the passing airframe cross");
+    const double delay=std::sqrt(98.*98.+27.*27.+.16)/340.;
+    require(std::abs(wing.first-sample_rate*(10./60.+delay))<5.,
+            "initial ground contact arrived before its displaced patch");
+    if(!output.empty()){
+        std::vector<Stereo> group;
+        for(const Recording* take:{&wing,&motor,&thin}){
+            group.insert(group.end(),take->samples.begin(),take->samples.end());
+            group.resize(group.size()+sample_rate/2);
+        }
+        sound_test::write_wav(output/"runway-abrasion.wav",group);
+    }
+}
+
+void work_intervals(Scene& scene){
+    // Exactly one 1/60 s rub, followed by a constant meter. Any extra
+    // publication (or a step of rest just after the rub) must neither
+    // lose the final increment nor charge it again from the running sum.
+    constexpr double work=78000.;
+    const auto burst=[&](int stride,int source,double wind,double offset,bool cabin=false){
+        scene.clear();
+        double delivered=0.;
+        Recording rec;
+        const int start=120,stop=128;
+        for(int tick=0;tick<=480;tick+=stride){
+            auto p=base(tick);
+            p["state"]["wind"]={0.,0.,wind};
+            if(cabin)p["state"]["staticPa"]=0.;
+            p["state"]["mass"]=6200.;
+            const auto amount=work*std::clamp((tick-start)/double(stop-start),0.,1.);
+            const Json meter={{"slideJ",amount},{"normalJ",0.},{"speedWork",84.*amount},
+                              {"part",WingR},{"point",{0.,offset,0.}}};
+            if(source==0)p["state"]["surfaceWork"]=meter;
+            else if(source==1){
+                auto other=p["own"];
+                other["slot"]=1;
+                other["state"]={{"surfaceWork",meter},{"mass",6200.}};
+                p["peers"]=Json::array({other});
+            }else{
+                Json piece={{"serial",42},{"mass",6200.},{"owner",0},{"part",WingR},
+                            {"angles",{0.,0.,0.}},{"position",position()},{"rest",tick>=stop}};
+                if(tick>start)piece["surfaceWork"]=meter;
+                p["debris"]=Json::array({piece});
+            }
+            scene.listen(p.dump(),{{0.,68.,0.},{1.,0.,0.},{},cabin});
+            if(tick==0)scene.mix({});
+            else rec.capture(scene,stride*(sample_rate/480));
+            delivered+=scene.metrics().arrived_slide_j;
+        }
+        std::cout<<"Surface interval "<<source<<" stride "<<stride<<" wind "<<wind<<" received "<<delivered
+                 <<" J onset "<<rec.first<<" samples rms "<<rec.rms()<<'\n';
+        require(rec.rms()>.0001,"short rub lost between updates");
+        if(cabin)require(delivered==0. && rec.first>=12000 && rec.first<12024,"structure used exterior air");
+        else{
+            require(std::abs(delivered-work)<1.e-6,"omitted or repeated rubbing work");
+            const double expected=sample_rate*(.25+(68.-offset)/(340.+wind));
+            // The gain smoother starts at zero. Allow up to 0.5 ms to
+            // cross the audible-sample threshold, never an early block.
+            require(rec.first>=std::floor(expected) && rec.first-expected<24.,
+                    "one-step contact ignored flight time");
+        }
+        return rec;
+    };
+    const auto full=burst(8,0,0.,0.);
+    burst(4,0,0.,0.);
+    burst(1,0,0.,0.);
+    burst(12,0,0.,0.);
+    burst(8,1,25.,.2);
+    burst(8,2,-21.,.2);
+    burst(8,0,0.,0.,true);
+    require(full.same(burst(8,0,0.,0.)),"independent rescan altered surface waveform");
+}
+
 void systems(Scene& scene){
     auto motor=[&](const char* name,bool left,bool right,double flow,double core,double diameter){
         return render(scene,name,[&](int,Json& p,Observer& eye){
@@ -383,11 +519,11 @@ void weather(Scene& scene){
     require(thunder.metrics.thunder_sources==3 && thunder.first>int(.44*sample_rate) && thunder.rms()>0.,"discharge channel timing");
 }
 
-void contact_flight(Scene& scene,bool rollout=false,bool high=false){
+void contact_flight(Scene& scene,bool rollout=false,bool high=false,bool fixed=false){
     std::unique_ptr<void,decltype(&ac_close)> sim(ac_open("data"),&ac_close);
     require(bool(sim),"flight setup");
     constexpr auto start=R"({"op":"start","config":{"aircraft":"B737-800","scenario":0,"runway":0,"weather":0,"assist":false,"physicsHz":480,"loadout":3,"fuel":0.75,"hour":11,"sandbox":1,"testHeight":26,"testSpeed":142,"testSink":23,"testBank":46,"testPitch":-13}})";
-    const std::string name=rollout?"rollout-737":high?"contact-737-39m":"contact-737";
+    const std::string name=fixed?"sideline-737":rollout?"rollout-737":high?"contact-737-39m":"contact-737";
     auto setup=Json::parse(start);
     if(high)setup["config"]["testHeight"]=39.;
     std::vector<std::string> packets{ac_request(sim.get(),setup.dump().c_str())};
@@ -421,6 +557,16 @@ void contact_flight(Scene& scene,bool rollout=false,bool high=false){
     }
     require(contacts>0 && sliding>0. && normal>0.,"no resolved airframe contact");
     std::cout<<"Flight contact slip="<<sliding<<" J normal="<<normal<<" J secondary impacts past 3 s="<<late_contacts<<'\n';
+    const auto first=Json::parse(packets.front());
+    const auto location=[](const Json& p){
+        const auto& a=p.at("own").at("position");
+        return Geo{a.at(0),a.at(1),a.at(2)};
+    };
+    const auto initial=location(first);
+    const Frame facing(first.at("own").at("angles").at(2),0.,0.);
+    // Microphone on the right of the runway, facing left. It stays
+    // fixed in world space through the first contact and later breakup.
+    const Vec point=facing.right*35.-facing.back*156.+Vec{0.,3.-double(first.at("state").at("agl")),0.};
     auto play=[&](bool trace){
         scene.clear();
         Recording result;
@@ -435,7 +581,8 @@ void contact_flight(Scene& scene,bool rollout=false,bool high=false){
         for(const auto& text:packets){
             const auto packet=Json::parse(text);
             const auto& v=packet.at("own").at("velocity");
-            scene.listen(text,{{0.,6.,31.},{1.,0.,0.},{v[0],v[1],v[2]},false});
+            if(fixed)scene.listen(text,{point-Vec::between(initial,location(packet)),-facing.back,{},false});
+            else scene.listen(text,{{0.,6.,31.},{1.,0.,0.},{v[0],v[1],v[2]},false});
             if(updates==0)scene.mix({});
             else result.capture(scene);
             if(trace && !output.empty()){
@@ -457,6 +604,10 @@ void contact_flight(Scene& scene,bool rollout=false,bool high=false){
     original.report(name);
     require(original.same(replay) && original.metrics.contacts>0 && original.rms()>.001,"contact replay mismatch");
     require(original.metrics.dropped==0,"commands lost in contact flight");
+    if(fixed){
+        require(original.received>0. && replay.received==original.received,"lost sideline rubbing work on replay");
+        std::cout<<"Runway edge microphone received "<<original.received<<" J of contact drive\n";
+    }
 }
 
 Recording from_recording(Scene& scene,const fs::path& path,std::string& model){
@@ -503,6 +654,12 @@ int main(int argc,char** argv){
             contact_flight(scene,std::string_view(argv[3])=="--rollout",std::string_view(argv[3])=="--height39");
             return 0;
         }
+        if(argc==4 && std::string_view(argv[3])=="--runway"){
+            runway_pass(scene);
+            work_intervals(scene);
+            contact_flight(scene,false,false,true);
+            return 0;
+        }
         if(argc==5){
             std::string model;
             const auto live=from_recording(scene,argv[3],model);
@@ -516,8 +673,11 @@ int main(int argc,char** argv){
         external_tanks(scene);
         propagation(scene);
         mechanisms(scene);
+        runway_pass(scene);
+        work_intervals(scene);
         systems(scene);
         weather(scene);
         contact_flight(scene);
+        if(output.empty())contact_flight(scene,false,false,true);
     }catch(const std::exception& error){std::cerr<<error.what()<<'\n';return 1;}
 }
