@@ -6,6 +6,7 @@ import numpy as np
 from embreex.rtcore_scene import EmbreeScene
 from embreex.mesh_construction import TriangleMesh
 from model_guard import axle_check, gear_clearance, require
+from crossing import scan, validate_samples
 from check_external_stores import Surface, combine, meshes, overlaps
 from shell_audit import build_posed_scene, ancestor_names, MOTION
 from skin import BAKE, ROOT, gather
@@ -118,6 +119,13 @@ def check():
     require("ventral fin" not in hit([[0,-1.85,4.93]],[0,1,0])[0],"incorrect centreline ventral fin")
     print("Verified inlet, twin exhausts and two offset keels",flush=True)
     # Both directions and all actuators are retained. Hidden wheels count.
+    free = {"canopy hinge", "flap", "aileron", "front fan"}
+    movers = validate_samples(nodes, regular)
+    require(max(row["canopy"] for row in regular) > .95, "insufficient canopy travel")
+    require({nodes[i]["name"] for i in movers} >= free, "missing actuator")
+    collisions = scan(nodes, frames, xyz, regular, movers, only=free)
+    require(not collisions, f"canopy, wing or fan crossing {collisions[:1]}")
+    print("Verified canopy, fore and aft seals, wing roots and compressor clearances.", flush=True)
     check_clearances(nodes,sweep)
     gear_clearance(doc,frames,sweep)
     print("Wheel, oleo and fork separation verified over",len(sweep),"samples.",flush=True)

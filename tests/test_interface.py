@@ -257,6 +257,30 @@ class Contract(unittest.TestCase):
             self.assertGreater(slow[i][0],idle[i][0])
             self.assertAlmostEqual(slow[i][0]*.411,slow[i][3][0],delta=.001)
 
+    def test_finback_main_gear_under_weight(self):
+        # This is a contact rig. All runs start above the same runway,
+        # with the same pitch, sink, speed and cold engines.
+        height, compression = [], []
+        for fuel in (.25, .75, 1.):
+            cfg = dict(aircraft="J-8I", sandbox=1, testHeight=4., testSpeed=25., testSink=1.7,
+                       testPitch=0., testGear=True, testCold=True, weather=0, physicsHz=480,
+                       fuel=fuel, loadout=3, weatherSeed=22, seed=382)
+            start = self.sim.request("start", config=cfg)
+            self.assertFalse(start["state"]["wow"])
+            self.sim.request("advance", steps=1392)
+            trial = self.sim.request("observe")
+            self.assertTrue(trial["state"]["wow"])
+            self.assertLess(abs(trial["state"]["climb"]), .1)
+            left, right = trial["own"]["compression"][1:3]
+            self.assertAlmostEqual(left, right, delta=.002)
+            height.append(trial["state"]["agl"])
+            compression.append((left + right) / 2)
+        self.assertGreater(height[0], height[1])
+        self.assertGreater(height[1], height[2])
+        self.assertLess(compression[0], compression[1])
+        self.assertLess(compression[1], compression[2])
+        self.assertAlmostEqual(height[0] - height[2], compression[2] - compression[0], delta=.003)
+
     def test_reject_invalid_wet_adapters(self):
         for model,entry in [
             ("J-8I",{"centerTank":26}),("J-10A",{"centerTank":27}),
