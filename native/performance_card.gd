@@ -75,6 +75,18 @@ func _draw()->void:
     for i in entries.size():
         var y:=43.+(i/2)*47.
         var x:=11.+(size.x*.5-4.)*(i%2)
+        if detail==2 and size.y<568.:
+            var step:=(size.y-282.)/6.
+            var label_:String={2:"平飞估速",3:"爬升估计",5:"内油 / 外挂"}.get(i,entries[i][0])
+            var text_:String=entries[i][1]
+            var space:=size.x*.5-17.
+            var span:=C.font().get_string_size(label_,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
+            var digits:=clampi(floori(14.*(space-span-5.)/maxf(1.,C.font(2).get_string_size(text_,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)),12,14)
+            if i==5 and digits==12:text_=text_.replace(" / ","/")
+            var at:=46.+(i/2)*step+step*.5+5.
+            _ink(label_,Vector2(x,at),13,C.MUTED)
+            draw_string(C.font(2),Vector2(x+span+4.,at),text_,HORIZONTAL_ALIGNMENT_RIGHT,space-span-4.,digits,C.INK)
+            continue
         if detail==2:
             if not icons.has(entries[i][2]):icons[entries[i][2]]=C.icon(entries[i][2])
             draw_texture_rect(icons[entries[i][2]],Rect2(x,y+5.,16.,16.),false,C.PALE)

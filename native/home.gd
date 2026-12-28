@@ -239,11 +239,28 @@ func _performance(margin:float)->void:
         bay.stats_cover=Vector2((panel_w+43.)/side if mode==2 else 0.,.18 if mode==1 else .093)
         bay.repaint()
     var panel_h:=float([41.,192.,574.][mode])
+    if section==0 and mode==2:panel_h=minf(panel_h,maxf(415.,size.y-margin-137.))
     performance=CARD_INFO.new()
     C.place(page,performance,side-panel_w-29.,size.y-margin-panel_h,panel_w,panel_h)
+    performance.visible=not (section==0 and expanded_map)
     performance.changed.connect(func(index):preferences.stats_mode=index;settings_changed.emit();redraw_page())
     var info:=FIT.summary(data)
     performance.configure(charts[model],info.total,float(config.fuel),mode,info.fuel,float(data.get("storesCd",-1.)))
+
+var preview_corner:=Vector2.ZERO
+
+func preview_bounds()->Rect2:
+    # The folded card, the numerical summary and the tall chart leave
+    # different portions of the live aircraft visible. The map drawer
+    # temporarily replaces the card and keeps its previous detail setting.
+    var x:=292. if expanded_map else 24.
+    var y:=136. if expanded_map or preview_corner!=Vector2.ZERO else 187.
+    var right:=side-24.
+    var lower:=size.y-(292. if expanded_fleet else 207.)
+    if is_instance_valid(performance) and performance.visible:
+        if performance.detail==2:right=performance.position.x-14.
+        elif performance.detail==1:lower=minf(lower,performance.position.y-12.)
+    return Rect2(x,y,maxf(160.,right-x),maxf(165.,lower-y))
 
 func _view_buttons()->void:
     var names:=RIG.STATIC_ICONS
@@ -526,16 +543,64 @@ func _toggle_index()->void:
     directory_states[idx].collapsed=not directory_states[idx].collapsed
     redraw_page()
 
+var pane_layer:Control
+var scroll_positions:Dictionary={}
+
+func _scroll_page(parent:Control,sheet:Control,key:String,window:Rect2,origin:Vector2,content_h:float)->ScrollContainer:
+    var scroll:=ScrollContainer.new()
+    scroll.name="SettingsReader"
+    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.follow_focus=true
+    C.place(parent,scroll,window.position.x,window.position.y,window.size.x,window.size.y)
+    var body:=Control.new()
+    body.custom_minimum_size.y=content_h-window.position.y
+    body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    body.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    scroll.add_child(body)
+    C.place(body,sheet,origin.x,origin.y,window.size.x-origin.x,content_h)
+    scroll.get_v_scroll_bar().value_changed.connect(func(position):scroll_positions[key]=int(position))
+    _restore_scroll.call_deferred(scroll,sheet,int(scroll_positions.get(key,0)))
+    return scroll
+
+func _restore_scroll(scroll:ScrollContainer,sheet:Control,offset:int)->void:
+    if not is_instance_valid(scroll) or not scroll.is_inside_tree():return
+    scroll.scroll_vertical=offset
+    var mark:=sheet.get_node_or_null("SettingFocus") as Control
+    if mark!=null:scroll.ensure_control_visible(mark)
+
+func _side_sheet(labels:bool)->void:
+    # Keep the CTA outside the scrollbar. The right-hand form still uses
+    # the same logical coordinates as the full-size flight planner.
+    var height:float=[807.,859.,828.][label_page] if labels else 766.
+    var parent:=page
+    if height>size.y-76.:
+        page=Control.new()
+        page.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        _scroll_page(parent,page,"labels"+str(label_page) if labels else "room",
+            Rect2(side,64.,width_,size.y-140.),Vector2(-side,-64.),height)
+    if labels:_labels()
+    else:_network()
+    page=parent
+    primary=C.button(page,"返回设置" if labels else "加入房间",side,size.y-76.,width_,76.,
+        _navigate.bind(3) if labels else _join,"primary","arrow--left" if labels else "connection-signal",22)
+    _call_to_action(primary)
+
 func _content()->void:
     # Only the reading pane changes on selection. In particular the selected
     # list item, scroll offset and keyboard focus stay on the same control.
-    if is_instance_valid(reader) and reader.get_parent()==page:
-        page.remove_child(reader)
-        reader.queue_free()
+    if is_instance_valid(pane_layer) and pane_layer.get_parent()==page:
+        page.remove_child(pane_layer)
+        pane_layer.queue_free()
     reader=Control.new()
     reader.name="Content"
     reader.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    C.place(page,reader,width_,0.,side,size.y)
+    var group:="media" if media_open else "physics" if flight_options else "appearance" if appearance_open else "language" if language_open else "view"
+    var height:float={"media":832.,"physics":876.,"appearance":738.,"language":738.,"view":892.}[group]
+    if section==3 and not agent_open and height>size.y:
+        pane_layer=_scroll_page(page,reader,group,Rect2(width_,64.,side,size.y-64.),Vector2(0.,-64.),height)
+    else:
+        pane_layer=reader
+        C.place(page,reader,width_,0.,side,size.y)
     var parent:=page
     page=reader
     _hero()
@@ -545,6 +610,7 @@ func _content()->void:
 func _focus_mark(target:String,x:float,y:float,w:float,h:float)->void:
     if focused_setting.is_empty() or focused_setting!=target:return
     var mark:=Panel.new()
+    mark.name="SettingFocus"
     mark.mouse_filter=MOUSE_FILTER_IGNORE
     var box:=StyleBoxFlat.new()
     box.bg_color=Color(C.BLUE,.09)
@@ -616,7 +682,7 @@ func _pick_entry(key:String,related:=false)->void:
         shelf.select(key)
         _content()
         # The content's top backdrop must stay behind the tab bar.
-        page.move_child(reader,0)
+        page.move_child(pane_layer,0)
     else:redraw_page()
 
 func _settings()->void:
@@ -681,8 +747,6 @@ func _network()->void:
         func(i):connection.slot=i)
     var hint:=C.label(page,"本机房间可使用 ws://127.0.0.1:8777。连接远程服务器时请使用 wss://。",x,659,w,92,17,C.MUTED)
     hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    primary=C.button(page,"加入房间",side,size.y-76.,width_,76.,_join,"primary","connection-signal",22)
-    _call_to_action(primary)
 
 func _join()->void:
     var url:String=connection.url.strip_edges()
@@ -1082,6 +1146,7 @@ func _hero()->void:
             C.label(page,"飞行员座舱" if model in aircraft_options else "AI 机型",49.,size.y-59.,410.,33.,18,C.MUTED)
         return
     if section==0:
+        preview_corner=Vector2.ZERO
         var cover:=CARD.new()
         cover.catalog=charts
         cover.naming=int(preferences.naming)
@@ -1117,9 +1182,17 @@ func _hero()->void:
             var summary:=C.label(page,"%s    /    %s   %s"%[location,forecast,preload("res://flight_history.gd").stamp(roundi(time_of_day*3600.))],
                 93.,144.,484.,36.,16,C.INK)
             summary.add_theme_stylebox_override("normal",C.rect(C.FLOATING,12.))
-            summary.size.x=minf(484.,C.font().get_string_size(summary.text,HORIZONTAL_ALIGNMENT_LEFT,-1.,16).x+26.)
+            var available:=484.
+            if is_instance_valid(performance) and performance.detail==2 and performance.position.y<190.:
+                available=minf(available,performance.position.x-104.)
+            var text_w:=C.font().get_string_size(summary.text,HORIZONTAL_ALIGNMENT_LEFT,-1.,16).x
+            summary.size.x=minf(available,text_w+26.)
+            if text_w+26.>available:
+                summary.add_theme_font_size_override("font_size",clampi(floori(16.*(available-25.)/text_w),12,16))
+            if is_instance_valid(performance) and performance.detail!=2:
+                preview_corner=summary.get_rect().end+Vector2(9.,11.)
         return
-    C.divider(page,0.,64.,side if section in [3,4] else size.x,size.y-64.,C.CANVAS)
+    C.divider(page,0.,64.,side if section in [3,4] else size.x,page.size.y-64. if section==3 else size.y-64.,C.CANVAS)
     if section==4:
         _read_entry()
     elif section==1:
@@ -1144,42 +1217,47 @@ func _name_option(key:String,value:Variant)->void:
     LABELS.configure(preferences)
     settings_changed.emit()
     _content()
-    page.move_child(reader,0)
+    page.move_child(pane_layer,0)
 
 func _languages(x:float,w:float)->void:
     var half:=(w-16.)*.5
-    C.label(page,"语言与命名",x,102.,w-246.,58.,34,C.INK,1)
-    C.button(page,"返回视角与界面",x+w-222.,105.,222.,48.,_pick_entry.bind("view"),"secondary","arrow--left",17)
-    _field_title("名称语言",x,188.,half)
-    _focus_mark("localized_names",x+half+16.,188.,half,78.)
-    _field_title("机型、厂商与代号",x+half+16.,188.,half)
-    C.field(page,LABELS.LANGUAGES,LABELS.LOCALES.find(preferences.get("language","system")),x,218.,half,46.,
+    var gap:=clampf((page.size.y-738.)/101.,0.,1.)
+    var first:=lerpf(158.,188.,gap)
+    var second:=lerpf(252.,296.,gap)
+    var row:=lerpf(44.,51.,gap)
+    var preview:=lerpf(442.,510.,gap)
+    C.label(page,"语言与命名",x,lerpf(81.,102.,gap),w-246.,58.,34,C.INK,1)
+    C.button(page,"返回视角与界面",x+w-222.,lerpf(85.,105.,gap),222.,48.,_pick_entry.bind("view"),"secondary","arrow--left",17)
+    _field_title("名称语言",x,first,half)
+    _focus_mark("localized_names",x+half+16.,first,half,78.)
+    _field_title("机型、厂商与代号",x+half+16.,first,half)
+    C.field(page,LABELS.LANGUAGES,LABELS.LOCALES.find(preferences.get("language","system")),x,first+30.,half,46.,
         func(i):_name_option("language",LABELS.LOCALES[i])).name="NameLanguage"
-    C.field(page,["保留原文","跟随语言"],int(preferences.localized_names),x+half+16.,218.,half,46.,
+    C.field(page,["保留原文","跟随语言"],int(preferences.localized_names),x+half+16.,first+30.,half,46.,
         func(i):_name_option("localized_names",bool(i))).name="LocalizeNames"
-    _field_title("机型与挂载代号",x,296.,half)
-    _focus_mark("naming",x,296.,half,78.)
-    C.field(page,LABELS.OPTIONS,preferences.naming,x,326.,half,46.,
+    _field_title("机型与挂载代号",x,second,half)
+    _focus_mark("naming",x,second,half,78.)
+    C.field(page,LABELS.OPTIONS,preferences.naming,x,second+30.,half,46.,
         func(i):_name_option("naming",i)).name="NameScheme"
-    _focus_mark("domestic_aliases",x+half+16.,296.,half,78.)
-    _field_title("仅本国机体使用本国别名，其他使用北约",x+half+16.,296.,half)
+    _focus_mark("domestic_aliases",x+half+16.,second,half,78.)
+    _field_title("仅本国机体使用本国别名，其他使用北约",x+half+16.,second,half)
     var domestic:=bool(preferences.get("domestic_aliases",true))
-    var toggle:=C.button(page,"已启用" if domestic else "关闭",x+half+16.,326.,half,46.,
+    var toggle:=C.button(page,"已启用" if domestic else "关闭",x+half+16.,second+30.,half,46.,
         _name_option.bind("domestic_aliases",not domestic),"selected" if domestic else "default","checkmark" if domestic else "",17)
     toggle.name="DomesticAliases"
     toggle.disabled=preferences.naming!=LABELS.Scheme.NATO
     toggle.tooltip_text="选择北约代号时可用。按名称语言判断本国，挂载代号不受影响。"
-    C.label(page,"本国别名只用于北约方案。缺少对应译名时保留原文，未确认别名时只显示型号。",x,380.,w,34.,16,C.MUTED)
-    C.divider(page,x,435.,w)
-    C.label(page,"名称预览",x,451.,w,43.,22,C.INK,1)
+    C.label(page,"本国别名只用于北约方案。缺少对应译名时保留原文，未确认别名时只显示型号。",x,second+84.,w,34.,16,C.MUTED)
+    C.divider(page,x,lerpf(380.,435.,gap),w)
+    C.label(page,"名称预览",x,lerpf(391.,451.,gap),w,43.,22,C.INK,1)
     var examples:=["MiG-29A","J-10A","F-5A","B737-800","AIM-9B"]
     for i in examples.size():
         var key:String=examples[i]
-        var y:=510.+i*51.
-        C.divider(page,x,y,w,50.,C.LAYER if i%2==0 else C.PANEL)
-        C.label(page,key,x+16.,y,w*.22-20.,50.,16,C.MUTED,2)
-        C.label(page,LABELS.full_name(key),x+w*.22,y,w*.78-20.,50.,17,C.INK)
-    C.label(page,"左栏为存档和联机使用的标识。预览包含示例机型，实际可选范围以飞行计划为准。",x,775.,w,44.,16,C.MUTED)
+        var y:=preview+i*row
+        C.divider(page,x,y,w,row-1.,C.LAYER if i%2==0 else C.PANEL)
+        C.label(page,key,x+16.,y,w*.22-20.,row-1.,16,C.MUTED,2)
+        C.label(page,LABELS.full_name(key),x+w*.22,y,w*.78-20.,row-1.,17,C.INK)
+    C.label(page,"左栏为存档和联机使用的标识。预览包含示例机型，实际可选范围以飞行计划为准。",x,preview+5.*row+10.,w,44.,16,C.MUTED)
 
 func _view_settings()->void:
     var x:=60.
@@ -1190,7 +1268,7 @@ func _view_settings()->void:
         return
     if appearance_open:
         var appearance:=preload("res://appearance.gd").new()
-        C.place(page,appearance,0.,64.,side,size.y-64.)
+        C.place(page,appearance,0.,64.,side,page.size.y-64.)
         appearance.apply.connect(func(key,v):
             preferences[key]=v
             settings_changed.emit()
@@ -1259,7 +1337,7 @@ func _view_settings()->void:
     C.field(page,sites,preferences.scene_location,x+3.*(col+12.),715.,col,45.,
         func(i):preferences.scene_location=i;settings_changed.emit())
     C.label(page,"Shift + P    独立摄影      Ctrl + M    航图      Shift + N    电影机位",x,779.,width,38.,16,C.MUTED)
-    C.label(page,RenderingServer.get_video_adapter_name()+"     /     "+str(ProjectSettings.get_setting("application/config/version")),x,size.y-60.,width,32.,15,C.PALE,2)
+    C.label(page,RenderingServer.get_video_adapter_name()+"     /     "+str(ProjectSettings.get_setting("application/config/version")),x,page.size.y-60.,width,32.,15,C.PALE,2)
 
 func redraw_page()->void:
     if not ready_ui or size.x<430. or size.y<320.:return
@@ -1332,7 +1410,7 @@ func redraw_page()->void:
     close.tooltip_text="退出模拟器"
     match section:
         0:_flight()
-        1:_network()
+        1:_side_sheet(false)
         2:_hangar()
         3:_settings()
         4:
@@ -1344,7 +1422,7 @@ func redraw_page()->void:
         7:
             C.divider(page,0.,64.,_nav_width(),size.y-64.,C.BASE)
             _directory(PREFS,"labels",SETTING_ITEMS)
-            _labels()
+            _side_sheet(true)
         9:
             if trial.is_empty():
                 trial=config.duplicate(true)
@@ -1788,5 +1866,3 @@ func _labels()->void:
         _focus_mark("strip_fields",x,512.,w,238.)
         _options_row("strip_fields",["表速","真空速","马赫数","海拔高度","离地高度","升降率","航向","迎角","过载","发动机","燃油"],x,547.,w,3)
         C.label(page,"Ctrl + Shift + I    切换当前视角信息条",x,759.,w,49.,16,C.MUTED)
-    primary=C.button(page,"返回设置",side,size.y-76.,width_,76.,_navigate.bind(3),"primary","arrow--left",22)
-    _call_to_action(primary)

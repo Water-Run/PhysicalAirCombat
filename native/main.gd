@@ -698,9 +698,10 @@ func _menu_frame(delta:float)->void:
     var cam:=flight.camera
     if drag.length_squared()>.0:cam.pan(drag)
     if wheel!=0.:cam.zoom(wheel)
-    var fraction:=home.width_/maxf(1.,layer.size.x)
-    cam.composition=Vector2(-fraction+.054,.123 if home.expanded_fleet else .057)
-    cam.preview_area=Rect2(26.,138.,maxf(120.,home.side-52.),maxf(220.,layer.size.y-(436. if home.expanded_fleet else 351.)))
+    cam.preview_area=home.preview_bounds()
+    cam.preview_corner=home.preview_corner
+    var center:=cam.preview_area.get_center()*2./layer.size-Vector2.ONE
+    cam.composition=Vector2(center.x,-center.y)
     flight.present(frame,delta,"",false)
     home.preview_axes=driver.desired
 

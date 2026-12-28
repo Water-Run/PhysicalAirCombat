@@ -31,6 +31,8 @@ func _initialize()->void:
     old.language="zh_TW"
     N.configure(old)
     check(N.title("MiG-29A")=="米格-29 9.12 支點-A" and N.title("J-10A")=="殲-10A 火鳥","traditional Chinese")
+    check(N.TRADITIONAL.length()==N.HANT.length() and N.full_name("A340-313")=="空中巴士 A340-313","traditional manufacturer")
+    check(N.full_name("J-12").contains("製造廠") and N.full_name("B-52H").ends_with("同溫層堡壘"),"traditional variants")
     old.localized_names=false
     N.configure(old)
     check(N.full_name("F-5A")=="Northrop F-5A Freedom Fighter","original form")

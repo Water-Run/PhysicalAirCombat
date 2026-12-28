@@ -26,15 +26,15 @@ func _draw()->void:
     origin=Vector2(division*.5,size.y*.453)
     var r:=radius
     draw_circle(origin,r+3.,C.RULE)
-    draw_circle(origin,r,Color("0a1017"))
+    draw_circle(origin,r,C.CANVAS)
     if lab.radar():
         # Show external illumination as a bar graph, never an optical mask.
         for j in range(-4,5):
             var xx:=float(j)*.2
             var height:=r*sqrt(.92-xx*xx)
-            var ink:=Color("384e54").lerp(lab.tint,lab.transmitted)
+            var ink:=C.RULE.lerp(C.contrast(lab.tint),lab.transmitted)
             draw_line(origin+Vector2(xx*r,-height),origin+Vector2(xx*r,height),ink,4.,true)
-        for ring in 3:draw_circle(origin,r*(ring+1)/3.,Color("638b9e"),false,1.,true)
+        for ring in 3:draw_circle(origin,r*(ring+1)/3.,C.MUTED,false,1.,true)
     else:
         for band in lab.bands:
             var rad:=.5*(float(band[0])+float(band[1]))*r
@@ -42,12 +42,12 @@ func _draw()->void:
             var amount:=int(band[2])
             for n in amount:
                 var a:=lab.phase+TAU*n/amount+float(band[4])
-                draw_arc(origin,rad,a,a+TAU/amount*float(band[3]),26,lab.tint,thick,true)
+                draw_arc(origin,rad,a,a+TAU/amount*float(band[3]),26,C.contrast(lab.tint),thick,true)
         draw_circle(origin,4.,C.MUTED)
         var spot:=origin+lab.spot*r
         draw_circle(spot,8.,C.BLACK)
-        draw_circle(spot,6.,Color("ffb45d") if lab.illuminated else C.MUTED)
-        draw_circle(spot,10.,Color.WHITE,false,1.,true)
+        draw_circle(spot,6.,C.TRAJECTORY if lab.illuminated else C.MUTED)
+        draw_circle(spot,10.,C.INK,false,1.,true)
     var caption:="外部照射" if lab.radar() else "拖动光点"
     _write(Vector2(origin.x-32.,size.y-13.),caption,C.MUTED)
     var x:=division+22.

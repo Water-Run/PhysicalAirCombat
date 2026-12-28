@@ -98,19 +98,25 @@ const ZH:={
 const LOCAL:={
     "ja":{"Northrop":"ノースロップ","Boeing":"ボーイング","Airbus":"エアバス","Mikoyan":"ミコヤン","Chengdu":"成都飛機工業",
         "Nanchang":"南昌飛機製造廠","McDonnell Douglas":"マクドネル・ダグラス","Mitsubishi":"三菱","Tupolev":"ツポレフ",
+        "Shenyang":"瀋陽飛機工業","Hawker Siddeley":"ホーカー・シドレー","AIDC":"漢翔","No. 256":"256号機",
+        "Trident 1E":"トライデント 1E","Finback":"フィンバック","Stratofortress":"ストラトフォートレス","Ching-kuo":"経国号",
         "Tigershark":"タイガーシャーク","Fulcrum-A":"フルクラム-A","Freedom Fighter":"フリーダムファイター","Eagle":"イーグル",
         "Fishcan":"フィッシュキャン","Firebird":"ファイアバード","Revised Prototype":"改良試作機","Sidewinder":"サイドワインダー","Sparrow":"スパロー"},
     "ko":{"Northrop":"노스럽","Boeing":"보잉","Airbus":"에어버스","Mikoyan":"미코얀","Chengdu":"청두","Nanchang":"난창",
         "McDonnell Douglas":"맥도널 더글러스","Tupolev":"투폴레프","Tigershark":"타이거샤크","Fulcrum-A":"펄크럼-A",
+        "Shenyang":"선양","Hawker Siddeley":"호커 시들리","No. 256":"256호기","Trident 1E":"트라이던트 1E",
+        "Finback":"핀백","Stratofortress":"스트래토포트리스","Ching-kuo":"징궈","Sidewinder":"사이드와인더","Sparrow":"스패로",
         "Freedom Fighter":"프리덤 파이터","Eagle":"이글","Fishcan":"피시캔","Firebird":"파이어버드","Revised Prototype":"개량 시제기"},
     "ru":{"Northrop":"Нортроп","Boeing":"Боинг","Airbus":"Эйрбас","Mikoyan":"Микоян","Chengdu":"Чэнду","Nanchang":"Наньчан",
         "McDonnell Douglas":"Макдоннелл Дуглас","Tupolev":"Туполев","Sukhoi":"Сухой","Tigershark":"Тайгершарк","Eagle":"Игл",
+        "Shenyang":"Шэньян","Hawker Siddeley":"Хокер Сиддли","No. 256":"борт № 256","Trident 1E":"Трайдент 1E",
+        "Stratofortress":"Стратофортресс","Ching-kuo":"Цзинго","Sidewinder":"Сайдвиндер","Sparrow":"Спэрроу",
         "Firebird":"Жар-птица","Freedom Fighter":"Фридом Файтер","Revised Prototype":"Доработанный прототип"},
-    "de":{"Firebird":"Feuervogel","Revised Prototype":"Überarbeiteter Prototyp"},"fr":{"Firebird":"Oiseau de feu","Revised Prototype":"Prototype modifié"},"es":{"Firebird":"Pájaro de fuego","Revised Prototype":"Prototipo modificado"}
+    "de":{"No. 256":"Nr. 256","Firebird":"Feuervogel","Revised Prototype":"Überarbeiteter Prototyp"},"fr":{"No. 256":"n° 256","Firebird":"Oiseau de feu","Revised Prototype":"Prototype modifié"},"es":{"No. 256":"n.º 256","Firebird":"Pájaro de fuego","Revised Prototype":"Prototipo modificado"}
 }
 # Only the characters used in this catalogue. Keep Taiwan-specific names intact.
-const TRADITIONAL:="诺罗麦纳达苏图扬飞业厂阳滨汉翔东维尔克洛歼强轰电闪进机优号国鹰鲨战点鱼龙鸟经云响环蚜雳罐猫黄盗枪骑侧卫挞猎装摊獾产层喷气垒级舰涡订贝长须鲸闪"
-const HANT:="諾羅麥納達蘇圖揚飛業廠陽濱漢翔東維爾克洛殲強轟電閃進機優號國鷹鯊戰點魚龍鳥經雲響環蚜靂罐貓黃盜槍騎側衛撻獵裝攤獾產層噴氣壘級艦渦訂貝長鬚鯨閃"
+const TRADITIONAL:="诺罗麦纳达苏图扬飞业厂阳滨汉翔东维尔克洛歼强轰电闪进机优号国鹰鲨战点鱼龙鸟经云响环蚜雳罐猫黄盗枪骑侧卫挞猎装摊獾产层喷气垒级舰涡订贝长须鲸车温制费韦鲁动"
+const HANT:="諾羅麥納達蘇圖揚飛業廠陽濱漢翔東維爾克洛殲強轟電閃進機優號國鷹鯊戰點魚龍鳥經雲響環蚜靂罐貓黃盜槍騎側衛撻獵裝攤獾產層噴氣壘級艦渦訂貝長鬚鯨車溫製費韋魯動"
 const NICKNAMES:={"J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
     "B737-800":"波音 七三七 738 B738","MiG-29A":"米格29A 米格二十九 МиГ-29А 9-12","MiG-29M":"米格29M МиГ-29М 9-15","F-CK-1A":"IDF 經國號"}
 static var builders:Dictionary={}
@@ -126,6 +132,8 @@ static func _translate(source:String,lang:String)->String:
     if lang.begins_with("zh"):
         var value:String=MAKERS_ZH.get(source,ZH.get(source,source))
         if lang!="zh_TW":return value
+        if value=="空中客车":return "空中巴士"
+        if value=="沈阳飞机工业":return "瀋陽飛機工業"
         var result:=""
         for ch in value:
             var i:=TRADITIONAL.find(ch)
@@ -144,6 +152,7 @@ static func _designation(id:String,lang:String)->String:
         if id in MODELS_ZH:raw=MODELS_ZH[id]
         elif prefix in SERIES_ZH:raw=SERIES_ZH[prefix]+raw.substr(prefix.length())
         return _translate(raw,lang)
+    if LOCAL.get(lang,{}).has(raw):return _translate(raw,lang)
     if lang=="ru":
         var translated:String={"MiG":"МиГ","Tu":"Ту","Su":"Су","An":"Ан"}.get(prefix,prefix)
         if translated!=prefix:return translated+raw.substr(prefix.length()).replace("29A","29А").replace("29M","29М")
@@ -194,7 +203,8 @@ static func store_title(code:int,compact:=false)->String:
     if code<0 or code>=STORES.size():return "—"
     if code in TANK_TYPES:
         var capacity:=str(STORES[code]).trim_suffix(" 副油箱")
-        var tank:=capacity+(" 副油箱" if locale.begins_with("zh") else " tank")
+        var suffix:String={"zh_CN":"副油箱","zh_TW":"副油箱","ja":"増槽","ko":"보조 연료 탱크","ru":"ПТБ","de":"Zusatztank","fr":"réservoir","es":"depósito"}.get(locale,"tank")
+        var tank:=capacity+" "+suffix
         return tank if compact else short_name(TANK_TYPES[code])+" "+tank
     return title(STORES[code])
 

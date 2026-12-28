@@ -161,9 +161,31 @@ static func _knob(fill:Color)->Texture2D:
 static func _step_icon(direction:String,ink:Color)->Texture2D:
     var points:="3,9 8,4 13,9" if direction=="up" else "3,3 8,8 13,3"
     var svg:='<svg xmlns="http://www.w3.org/2000/svg" width="16" height="12"><polyline points="%s" stroke="#%s" stroke-width="1.7" fill="none"/></svg>'%[points,ink.to_html(false)]
+    return _mark(svg)
+
+static func _mark(svg:String)->Texture2D:
     var bitmap:=Image.new()
     if bitmap.load_svg_from_string(svg)!=OK:return null
     return ImageTexture.create_from_image(bitmap)
+
+static func _radio(selected:bool,ink:Color)->Texture2D:
+    var code:=ink.to_html(false)
+    var dot:='<circle cx="8" cy="8" r="3.5" fill="#%s"/>'%code if selected else ""
+    return _mark('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><circle cx="8" cy="8" r="6.5" fill="none" stroke="#%s" stroke-width="1.5"/>%s</svg>'%[code,dot])
+
+static func _embedded_window(t:Theme)->void:
+    # Preserve the title and resize margins of the active engine version.
+    for key in ["embedded_border","embedded_unfocused_border"]:
+        var base:=ThemeDB.get_default_theme().get_stylebox(key,"Window") as StyleBoxFlat
+        if base==null:continue
+        var frame:=base.duplicate() as StyleBoxFlat
+        frame.bg_color=PANEL
+        frame.border_color=FIELD if key=="embedded_border" else LAYER
+        frame.shadow_color=Color(0.,0.,0.,.23)
+        t.set_stylebox(key,"Window",frame)
+    for key in ["close","close_pressed"]:
+        var ink:=INK if key=="close" else PALE
+        t.set_icon(key,"Window",_mark('<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16"><path d="M3 3L13 13M3 13L13 3" stroke="#%s" stroke-width="1.6"/></svg>'%ink.to_html(false)))
 
 static func _build_theme()->Theme:
     var t:=Theme.new()
@@ -205,7 +227,12 @@ static func _build_theme()->Theme:
             t.set_color("guide_color",type,RULE)
     for type in ["Panel","PanelContainer","PopupPanel","AcceptDialog","PopupMenu"]:
         t.set_stylebox("panel",type,rect(PANEL,4. if type=="PopupMenu" else 0.))
+    _embedded_window(t)
     t.set_color("title_color","Window",INK)
+    t.set_icon("radio_checked","PopupMenu",_radio(true,PALE))
+    t.set_icon("radio_unchecked","PopupMenu",_radio(false,MUTED))
+    t.set_icon("radio_checked_disabled","PopupMenu",_radio(true,disabled))
+    t.set_icon("radio_unchecked_disabled","PopupMenu",_radio(false,disabled))
     for key in ["folder_icon_color","file_icon_color"]:t.set_color(key,"FileDialog",PALE)
     t.set_color("file_disabled_color","FileDialog",disabled)
     t.set_constant("h_separation","Button",9)

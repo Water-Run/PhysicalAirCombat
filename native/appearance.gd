@@ -12,16 +12,19 @@ func setup(settings:Dictionary)->void:
     mouse_filter=MOUSE_FILTER_IGNORE
     var x:=clampf(size.x*.052,32.,60.)
     var w:=size.x-x*2.
-    C.label(self,"外观",x,38.,w-235.,58.,34,C.INK,1)
-    C.button(self,"返回视角与界面",x+w-222.,40.,222.,48.,back.emit,"secondary","arrow--left",17)
-    C.label(self,"深浅色策略",x,130.,w,39.,22,C.INK,1)
+    # Compress vertical gaps before allowing the surrounding settings
+    # viewport to scroll. The samples and touch targets retain their size.
+    var gap:=clampf((size.y-674.)/108.,0.,1.)
+    C.label(self,"外观",x,lerpf(17.,38.,gap),w-235.,58.,34,C.INK,1)
+    C.button(self,"返回视角与界面",x+w-222.,lerpf(20.,40.,gap),222.,48.,back.emit,"secondary","arrow--left",17)
+    C.label(self,"深浅色策略",x,lerpf(82.,130.,gap),w,39.,22,C.INK,1)
     var width:=(w-3.*14.)*.25
     var order_ids:=[2,3,1,0]
     for order in order_ids.size():
         var i:int=order_ids[order]
         var px:=x+order*(width+14.)
         var selected:bool=settings.palette==i
-        var box:=C.button(self,"",px,188.,width,176.,apply.emit.bind("palette",i),
+        var box:=C.button(self,"",px,lerpf(130.,188.,gap),width,176.,apply.emit.bind("palette",i),
             "selected" if selected else "default","",16)
         box.name="Scheme_%d"%i
         box.tooltip_text=MODES[i]
@@ -29,21 +32,21 @@ func setup(settings:Dictionary)->void:
         var title:=C.label(box,MODES[i],12.,131.,width-23.,37.,16,C.INK,1)
         title.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
     var captions:=["一直使用深色界面","一直使用浅色界面","与设备的外观设置同步","按电脑当前时间和所选机场的日出日落切换"]
-    C.label(self,captions[int(settings.palette)],x,376.,w,36.,16,C.MUTED)
-    C.divider(self,x,436.,w)
-    C.label(self,"主题色",x,463.,w,39.,22,C.INK,1)
-    C.label(self,"应用于选择状态、主要操作和焦点。告警与机体损伤保留独立颜色。",x,507.,w,37.,16,C.MUTED)
+    C.label(self,captions[int(settings.palette)],x,lerpf(311.,376.,gap),w,36.,16,C.MUTED)
+    C.divider(self,x,lerpf(357.,436.,gap),w)
+    C.label(self,"主题色",x,lerpf(368.,463.,gap),w,39.,22,C.INK,1)
+    C.label(self,"应用于选择状态、主要操作和焦点。告警与机体损伤保留独立颜色。",x,lerpf(407.,507.,gap),w,37.,16,C.MUTED)
     for i in C.ACCENTS.size():
         var selected:bool=settings.accent==i
-        var b:=C.button(self,C.NAMES[i],x+(i%4)*(width+14.),570.+(i/4)*72.,width,61.,
+        var b:=C.button(self,C.NAMES[i],x+(i%4)*(width+14.),lerpf(454.,570.,gap)+(i/4)*72.,width,61.,
             apply.emit.bind("accent",i),"selected" if selected else "default","",16)
         b.name="Accent_%d"%i
         b.tooltip_text="#"+C.ACCENTS[i].to_html(false).to_upper()
         b.draw.connect(_swatch.bind(b,i,selected))
     var code:="  #"+C.BLUE.to_html(false).to_upper()
     C.label(self,"当前    "+MODES[int(settings.palette)]+"   /   "+C.NAMES[int(settings.accent)]+code,
-        x,724.,w-176.,40.,16,C.PALE,2)
-    C.button(self,"恢复 IBM 蓝",x+w-165.,722.,165.,44.,apply.emit.bind("accent",0),"ghost","renew",16)
+        x,lerpf(606.,724.,gap),w-176.,40.,16,C.PALE,2)
+    C.button(self,"恢复 IBM 蓝",x+w-165.,lerpf(604.,722.,gap),165.,44.,apply.emit.bind("accent",0),"ghost","renew",16)
 
 func _swatch(b:Button,i:int,selected:bool)->void:
     var pos:=Vector2(26.,b.size.y*.5)

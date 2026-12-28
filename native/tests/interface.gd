@@ -29,6 +29,15 @@ func run(workflow:Node)->void:
     qa=workflow
     app=qa.app
     h=app.home
+    if qa.mobile:
+        app.get_window().content_scale_size=Vector2i(1300,740)
+        await app.get_tree().process_frame
+    if "--framing-qa" in app.arguments:
+        await _framing_route()
+        return
+    if "--names-qa" in app.arguments:
+        await _language_route()
+        return
     if "--landing-qa" in app.arguments:
         await _landing_route()
         return
@@ -140,7 +149,6 @@ func run(workflow:Node)->void:
     app._quit(0 if app.error_count==0 else 1)
 
 func _flight_route()->void:
-    if qa.mobile:app.get_window().content_scale_size=Vector2i(1300,740)
     await app.get_tree().process_frame
     app.preferences.language="zh_CN"
     app.preferences.palette=1
@@ -204,7 +212,6 @@ func _reader_route()->void:
     app.preferences.palette=1
     app.preferences.accent=0
     app._save_settings()
-    if qa.mobile:app.get_window().content_scale_size=Vector2i(1300,740)
     await app.get_tree().process_frame
     var plan:Dictionary=app.selection.duplicate(true)
     h._navigate(4)
@@ -359,7 +366,6 @@ func _firebird_route()->void:
     app.preferences.accent=0
     app.preferences.stats_mode=0
     app._save_settings()
-    if qa.mobile:app.get_window().content_scale_size=Vector2i(1300,740)
     await app.get_tree().process_frame
     h.redraw_page()
     if not qa.ensure(ID in h.aircraft_options and ID in h.catalog,"J-10A player/exterior not installed"):return
@@ -484,7 +490,6 @@ func _tank_route(eagle:bool)->void:
     app.preferences.merge({"language":"zh_CN","palette":0 if eagle else 1,"accent":4 if eagle else 0,
         "stats_mode":1,"backdrop":3,"mirror":true},true)
     app._save_settings()
-    if qa.mobile:app.get_window().content_scale_size=Vector2i(1300,740)
     await app.get_tree().process_frame
     app.selection.merge({"scenario":4,"weather":0,"fuel":.5,"loadout":3,"hour":10.},true)
     h._navigate(6)
@@ -610,7 +615,6 @@ func _landing_route()->void:
     app.preferences.palette=1 if qa.mobile else 0
     app.preferences.accent=0
     app._save_settings()
-    if qa.mobile:app.get_window().content_scale_size=Vector2i(1300,740)
     await app.get_tree().process_frame
     var plan:Dictionary=app.selection.duplicate(true)
     h._navigate(4)
@@ -679,4 +683,133 @@ func _landing_route()->void:
         if not qa.ensure(page.landing.sim==null,"inactive landing session survived"):return
     if not qa.ensure(app.selection==plan,"landing test changed plan"):return
     print("LANDING UI COMPLETE  errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _choose_index(field:OptionButton,index:int)->void:
+    field.select(index)
+    field.item_selected.emit(index)
+
+func _language_route()->void:
+    var plan:Dictionary=app.selection.duplicate(true)
+    await app.get_tree().process_frame
+    app.preferences.merge({"palette":1 if qa.mobile else 0,"accent":5 if qa.mobile else 2,
+        "language":"system","naming":2,"domestic_aliases":true,"localized_names":true},true)
+    app._save_settings()
+    h._navigate(3)
+    h._pick_entry("appearance")
+    for palette in [2,3,1,0,1 if qa.mobile else 0]:
+        h.reader.find_child("Scheme_"+str(palette),true,false).pressed.emit()
+        if not qa.ensure(C.LIGHT==h._light_scheme() and int(app.preferences.palette)==palette,"automatic colour mode"):return
+    h._pick_entry("language")
+    var menu:OptionButton=h.reader.get_node("NameLanguage")
+    var popup:=menu.get_popup()
+    if popup.is_embedded():
+        menu.show_popup()
+        await _shot("name-menu")
+        if not qa.ensure(popup.visible and popup.get_theme_stylebox("panel","PopupMenu").bg_color==C.PANEL,"popup background"):return
+        popup.hide()
+    for index in N.LOCALES.size():
+        _choose_index(h.reader.get_node("NameLanguage"),index)
+        if not qa.ensure(app.preferences.language==N.LOCALES[index] and N.locale==N.language(N.LOCALES[index]),"language not applied"):return
+        var key:String=N.LOCALES[index]
+        var field:OptionButton=h.reader.get_node("NameLanguage")
+        if not qa.ensure(field.text==N.LANGUAGES[index],"wrong language selector"):return
+        if h.pane_layer is ScrollContainer:h.pane_layer.scroll_vertical=1000
+        await _shot("names-"+key,3)
+        h._navigate(0)
+        var choice:OptionButton=h.page.get_node("PilotAircraft")
+        for n in choice.item_count:
+            var code:String=choice.get_item_metadata(n)
+            if not qa.ensure(choice.get_item_text(n)==N.title(code),"stale menu title "+code):return
+        if key in ["zh_TW","ru","ko","ja","en"]:await _shot("name-home-"+key,5)
+        h._navigate(2)
+        for id in h.catalog:
+            var row:Button=h.page.find_child("Catalogue_"+id,true,false)
+            if not qa.ensure(row!=null and row.text==N.title(id) and row.tooltip_text.begins_with(N.full_name(id)),"stale aircraft row "+id):return
+        if key in ["ko","ru","en"]:await _shot("name-catalogue-"+key,4)
+        h._navigate(4)
+        for query in ["미코얀","支點","Fulcrum","米格29","МиГ-29А"]:
+            h.shelf.query.text=query
+            h.shelf.render()
+            if not qa.ensure(h.shelf.first=="air/MiG-29A","wrong multilingual search "+query+" / "+key):return
+        h.shelf.query.clear()
+        h.shelf.render()
+        h._pick_entry("air/MiG-29A")
+        await _shot("name-observe-"+key,5)
+        h._navigate(3)
+        h._pick_entry("language")
+    _choose_index(h.reader.get_node("NameLanguage"),1)
+    for i in N.OPTIONS.size():
+        _choose_index(h.reader.get_node("NameScheme"),i)
+        if not qa.ensure(h.reader.get_node("DomesticAliases").disabled==(i!=2),"domestic scope"):return
+    _choose_index(h.reader.get_node("NameScheme"),2)
+    _choose_index(h.reader.get_node("LocalizeNames"),0)
+    if not qa.ensure(N.full_name("MiG-29A")=="Mikoyan MiG-29A 9.12 Fulcrum-A","original names switch"):return
+    _choose_index(h.reader.get_node("LocalizeNames"),1)
+    for key in ["view:scene_location","media:ui_gain","physics:environmentRate","appearance","labels/1","labels/2"]:
+        h._pick_entry(key)
+        await _shot("page-"+key.replace(":","-").replace("/","-"),5)
+        var scroll:=h.page.get_node_or_null("SettingsReader") as ScrollContainer
+        if key=="appearance":
+            var swatch:=h.reader.find_child("Accent_7",true,false) as Button
+            if not qa.ensure(swatch!=null and swatch.get_global_rect().end.y<h.size.y-45.,"bottom accent hidden"):return
+        elif qa.mobile:
+            if not qa.ensure(scroll!=null,"non-scrollable compact form "+key):return
+            if key.contains(":"):
+                var mark:=scroll.find_child("SettingFocus",true,false)
+                if not qa.ensure(mark!=null and scroll.get_global_rect().grow(1.).encloses(mark.get_global_rect()),"setting outside viewport "+key):return
+            scroll.scroll_vertical=1000
+            await _shot("end-"+key.replace(":","-").replace("/","-"),3)
+    h._navigate(1)
+    if qa.mobile:h.page.get_node("SettingsReader").scroll_vertical=1000
+    await _shot("network-short",4)
+    if not qa.ensure(app.selection==plan,"language switch changed live plan"):return
+    print("NAME UI COMPLETE  ",N.LOCALES.size()," options, errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _framing_route()->void:
+    app.preferences.merge({"language":"zh_CN","palette":1 if qa.mobile else 0,"accent":0,"stats_mode":1},true)
+    app._save_settings()
+    await app.get_tree().process_frame
+    h.redraw_page()
+    for id in h.aircraft_options:
+        if not _select(h.page.get_node("PilotAircraft"),id):return
+        for setup in [[true,1,false],[true,2,false],[true,0,false],[false,1,false],[false,2,false],[false,0,true]]:
+            h.expanded_fleet=setup[0]
+            app.preferences.stats_mode=setup[1]
+            h.expanded_map=setup[2]
+            h.redraw_page()
+            for t in 6:await RenderingServer.frame_post_draw
+            var eye:Camera3D=app.flight.camera
+            var craft:Node3D=app.flight.ownship
+            var area:Rect2=eye.preview_area
+            var bounds:=Rect2()
+            var first:=true
+            for point in craft.framing_points:
+                var p:=eye.unproject_position(craft.to_global(point))
+                if h.preview_corner!=Vector2.ZERO and p.x<h.preview_corner.x-1. and p.y<h.preview_corner.y-1.:
+                    qa.ensure(false,"upper itinerary obscured aircraft")
+                    return
+                if first:
+                    bounds.position=p
+                    first=false
+                else:bounds=bounds.expand(p)
+            var used:=maxf(bounds.size.x/area.size.x,bounds.size.y/area.size.y)
+            print("Framing ",id," ",setup," used ",used," projected ",bounds," room ",area)
+            if not qa.ensure(not first and area.grow(1.).encloses(bounds) and used>.76,"aircraft crop or excess room"):return
+            if h.performance.visible:
+                if not qa.ensure(not h.performance.get_global_rect().intersects(bounds),"card obscured wing or nose"):return
+                if not qa.ensure(h.performance.position.y>=132. and h.performance.get_global_rect().end.y<=h.size.y-82.,"card hidden by navigation"):return
+            if setup[0] or setup[2]:
+                var key:String="framing-"+id+"-"+("map" if setup[2] else str(setup[1]))
+                await _shot(key,2)
+        h.expanded_map=false
+        h.expanded_fleet=true
+    var cam:Camera3D=app.flight.camera
+    cam.zoom(-1.)
+    var manual:float=cam.distance*cam.lens_zoom/cam.fit_reference
+    h.page.get_node("MapPicker").pressed.emit()
+    for i in 5:await RenderingServer.frame_post_draw
+    if not qa.ensure(is_equal_approx(manual,cam.distance*cam.lens_zoom/cam.fit_reference),"interface lost user zoom"):return
+    print("FRAMING UI COMPLETE  ",h.aircraft_options.size()," cockpits, errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)
