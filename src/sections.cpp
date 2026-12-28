@@ -313,14 +313,18 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         drive(wing.slat,-leading,.246,.184,root*leading_support,.043,.113,supply,-.069*alpha);
         const int fin=spec_.twin_fin?FinL+side:FinL;
         const double differential=spec_.twin_fin?.207:0.;
-        drive(wing.elevator,-a.pitch+port*differential*a.roll,elevator_stop,1.57,
+        // A forward all-moving surface develops a nose-up couple at the
+        // opposite incidence to an aft stabilator. Keep its hinge state
+        // physical and apply the arm sign when returning pilot authority.
+        const double arm_sign=spec_.canard?1.:-1.;
+        drive(wing.elevator,arm_sign*a.pitch+port*differential*a.roll,elevator_stop,1.57,
               parts_[StabL+side].integrity(),.097,.443,supply,.028*alpha);
         drive(wing.rudder,a.yaw,rudder_stop,1.46,parts_[fin].integrity(),.039,.241,supply,.074*beta);
         wing.actuator_watts=wing.aileron.power+wing.flap.power+wing.slat.power+
                             wing.elevator.power+wing.rudder.power*(spec_.twin_fin?1.:.5);
         const auto flap=std::clamp(wing.flap.angle/flap_stop,0.,1.);
         if(side)right_flap=flap;else left_flap=flap;
-        effective_pitch-=.5*wing.elevator.angle/elevator_stop;
+        effective_pitch+=.5*arm_sign*wing.elevator.angle/elevator_stop;
         // Differential stabilators also contribute a roll couple. The
         // symmetric component is already included in the pitch derivative.
         const auto& stabilator=parts_[StabL+side];

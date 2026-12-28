@@ -55,9 +55,9 @@ func sample(packet:Dictionary,phase:="travel")->void:
         if action.label in ["brake cylinder","brake piston"]:
             var data_:Dictionary=n.get_meta("motion")
             var foot:=RIG.vec(data_.base)
-            var end:=RIG.vec(data_.eye).rotated(Vector3.RIGHT,-data_.stroke*packet.own.surfaces[5])
+            var end:=RIG.vec(data_.eye).rotated(action.axis,-data_.stroke*packet.own.surfaces[5])
             var contact:float=foot.distance_to(end)
-            check(contact>1.04 and contact<2.0,"brake cylinder exceeded overlap")
+            check(contact>data_.get("minLength",1.04) and contact<data_.get("maxLength",2.0),"brake cylinder exceeded overlap")
             var point:=foot if action.label=="brake cylinder" else end
             check(n.position.distance_to(point)<.00015 and n.basis.y.dot(foot.direction_to(end))>.99999,"brake bearing slip")
         if action.label=="variable nozzle":
