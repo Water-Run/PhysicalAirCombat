@@ -5,6 +5,7 @@ const DISTRICT=preload("res://district.gd")
 const ROAD=preload("res://shaders/road.gdshader")
 var road:=ShaderMaterial.new()
 var locations:Array=[]
+var neighbours:Dictionary={}
 var districts:Dictionary={}
 var path:=""
 var noise_tex:Texture2D
@@ -25,7 +26,7 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
     add_child(railway)
     if not railway.open(root,low):return false
     add_child(decks)
-    decks.open(root,compact)
+    if not decks.open(root,compact):return false
     var places:=root+"/city/districts.json"
     if FileAccess.file_exists(places):
         locations=JSON.parse_string(FileAccess.get_file_as_string(places))
@@ -34,8 +35,17 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
         locations.push_front({"key":"fuzhou","lat":26.057,"lon":119.31,"width":32000.,"height":24000.})
     for entry in locations:
         entry["radius"]=Vector2(entry.width,entry.height).length()*.5
-        entry["ready"]=FileAccess.file_exists(root+"/city/"+entry.key+".roads")
-    return locations[0].ready
+        # Keep a margin for local curvature and the hysteresis of loaded
+        # districts. Do not stat every file or project the whole map per frame.
+        var r:float=entry.radius+26000.
+        var dx:=r/95500.
+        var dy:=r/110000.
+        for i in range(floori((entry.lon-dx)*4.),floori((entry.lon+dx)*4.)+1):
+            for j in range(floori((entry.lat-dy)*4.),floori((entry.lat+dy)*4.)+1):
+                var key:=Vector2i(i,j)
+                if not neighbours.has(key):neighbours[key]=[]
+                neighbours[key].append(entry)
+    return not locations.is_empty() and FileAccess.file_exists(root+"/city/"+locations[0].key+".roads")
 
 func sync(geo:GEO,air:Dictionary) -> void:
     if terrain==null:return
@@ -44,15 +54,17 @@ func sync(geo:GEO,air:Dictionary) -> void:
     var batch_budget:=82 if first else (5 if compact else 14)
     var budget:=13 if first else 1 if compact else 3
     var candidates:=[]
-    for zone in districts.values():zone.visible=false
-    for entry in locations:
-        if not entry.ready:continue
+    var retained:={}
+    for entry in neighbours.get(Vector2i(floori(geo.lon*4.),floori(geo.lat*4.)),[]):
         var cost:=geo.delta(entry.lat,entry.lon,geo.alt,false).length()-float(entry.radius)
-        if cost<(.0+12600. if compact else 23600.):
+        if cost<(12600. if compact else 23600.):
             candidates.append([cost,entry.key])
-        elif cost>(15800. if compact else 25800.) and districts.has(entry.key):
-            districts[entry.key].queue_free()
-            districts.erase(entry.key)
+        if cost<=(15800. if compact else 25800.):retained[entry.key]=true
+    for key in districts.keys():
+        districts[key].visible=false
+        if not retained.has(key):
+            districts[key].queue_free()
+            districts.erase(key)
     candidates.sort_custom(func(a,b):return a[0]<b[0])
     var birth:=1
     for v in candidates:
@@ -71,8 +83,7 @@ func sync(geo:GEO,air:Dictionary) -> void:
         var zone:DISTRICT=districts[key]
         zone.sync(geo,air)
         batch_budget-=zone.buildings(batch_budget)
-        if v[0]<(7700. if compact else 14500.):
-            budget-=zone.stream(Vector3.ZERO,budget)
+        budget-=zone.stream(Vector3.ZERO,budget)
     if not candidates.is_empty():
         road.set_shader_parameter("detailed",terrain.detailed)
         road.set_shader_parameter("rim",float(terrain.size_m))

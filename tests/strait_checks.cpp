@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+#include <aircombat/scenery.hpp>
+#include <json.hpp>
+#include <algorithm>
+#include <array>
+#include <cmath>
+#include <fstream>
+#include <iostream>
+#include <stdexcept>
+#include <unordered_set>
+
+namespace {
+using namespace aircombat;
+using Json=nlohmann::json;
+
+void require(bool condition,const std::string& name){
+    if(!condition)throw std::runtime_error(name);
+}
+
+template<typename T>
+T get(std::istream& source){
+    T value{};
+    if(!source.read(reinterpret_cast<char*>(&value),sizeof(value)))
+        throw std::runtime_error("Truncated district");
+    return value;
+}
+
+unsigned records(std::istream& source,const std::string& tag){
+    const auto name=get<std::array<char,4>>(source);
+    require(std::string(name.begin(),name.end())==tag,"Unexpected "+tag+" entry");
+    return get<std::uint32_t>(source);
+}
+
+void water(const std::string& root){
+    Terrain ground(root+"/terrain/strait.acd");
+    // Wet sample and dry cell immediately west of the same mapped run.
+    struct Sample {double latitude,water,bank;};
+    for(const Sample q: std::array<Sample,5>{{
+        {25.06,121.5058594,121.5034993}, {22.60,120.2966309,120.2948405},
+        {25.946,119.2378743,119.2354329}, {26.26,117.6268717,117.6257324},
+        {24.14,120.6201172,120.6195475}}}){
+        require(ground.river(q.latitude,q.water),"River absent");
+        require(!ground.river(q.latitude,q.bank),"River extends onto bank");
+    }
+    require(!ground.river(20.9,119.31) && !ground.river(25.,125.),"River beyond map");
+}
+
+void objects(const std::string& root){
+    Scenery world(root+"/fdm",0);
+    const auto city=root+"/city/";
+    const Json registry=Json::parse(std::ifstream(city+"districts.json"));
+    const Json cleared=Json::parse(std::ifstream(city+"rail-clearance.json"));
+    std::vector<SkinCell> hits;
+    std::array<unsigned,4> tested{};
+    unsigned decks=0,island=0;
+    for(const auto& district:registry){
+        const std::string key=district.at("key");
+        if(key.starts_with("tw"))++island;
+        std::ifstream blocks(city+key+".blocks",std::ios::binary);
+        const auto count=records(blocks,"BL01");
+        const auto info=get<std::array<double,4>>(blocks);
+        require(count==district.at("boxes") && info[0]==district.at("lon") &&
+                info[1]==district.at("lat"),"District datum "+key);
+        const auto point=[&](double x,double y,double z){
+            return Geo{info[1]-z/info[3],info[0]+x/info[2],y};
+        };
+        std::unordered_set<unsigned> omit;
+        if(cleared.contains(key)){
+            const auto& record=cleared.at(key);
+            for(unsigned k:record.at("skip"))omit.insert(k);
+            if(record.contains("covers"))
+                for(const auto& roof:record.at("covers"))omit.insert(roof.at(0).get<unsigned>());
+        }
+        std::array<bool,4> sampled{};
+        for(unsigned index=0;index<count;++index){
+            const auto q=get<std::array<float,10>>(blocks);
+            const int type=int(q[9]);
+            require(type>=0 && type<=3,"District material "+key);
+            if(type==2 || sampled[type] || omit.contains(index))continue;
+            const auto position=point(q[0],q[2]+q[4]*.5,q[1]);
+            world.nearby(position,.10,hits);
+            const auto kind=type==0?SolidKind::footprint:type==1?SolidKind::infill:SolidKind::pier;
+            require(std::any_of(hits.begin(),hits.end(),[&](const auto& cell){
+                const auto& b=cell.bounds;
+                return b.part==int(kind) && std::hypot(b.center.x,b.center.z)<.02;
+            }),"Collision missing at "+key+" record "+std::to_string(index));
+            sampled[type]=true;
+            ++tested[type];
+            if(sampled[0] && sampled[1] && sampled[3])break;
+        }
+        std::ifstream spans(city+key+".spans",std::ios::binary);
+        const auto n=records(spans,"SP01");
+        require(n==district.at("spans"),"Deck count "+key);
+        if(n){
+            const auto d=get<std::array<float,25>>(spans);
+            Vec p{};
+            for(int i=0;i<8;++i)p+=Vec{d[i*3],d[i*3+1],d[i*3+2]}*.125;
+            world.nearby(point(p.x,p.y+.066,p.z),.1,hits);
+            require(std::any_of(hits.begin(),hits.end(),[](const auto& cell){
+                return cell.bounds.part==int(SolidKind::deck);
+            }),"Deck collision missing "+key);
+            ++decks;
+        }
+    }
+    std::cout<<"districts="<<registry.size()<<" Taiwan="<<island<<" footprints="<<tested[0]
+             <<" infill="<<tested[1]<<" pier="<<tested[3]<<" deck="<<decks<<'\n';
+    require(island==233 && decks>200 && tested[0]>200 && tested[1]>200,"Incomplete strait coverage");
+}
+}
+
+int main(int argc,char** argv){
+    if(argc!=2)return 2;
+    try {
+        water(argv[1]);
+        objects(argv[1]);
+    }catch(const std::exception& e){
+        std::cerr<<e.what()<<'\n';
+        return 1;
+    }
+}

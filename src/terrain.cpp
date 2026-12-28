@@ -67,10 +67,13 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
     std::ifstream file(water,std::ios::binary|std::ios::ate);
     if(!file)return;
     const auto bytes=static_cast<std::size_t>(file.tellg());
-    if(bytes<36)throw std::runtime_error("Invalid inland water mask length");
+    if(bytes<36 || bytes>100'000'000)throw std::runtime_error("Invalid inland water mask length");
     file.seekg(0);
     std::array<char,36> header{};
-    if(!file.read(header.data(),header.size()) || std::memcmp(header.data(),"WT01",4))
+    if(!file.read(header.data(),header.size()))
+        throw std::runtime_error("Truncated inland water header");
+    const bool indexed=!std::memcmp(header.data(),"WT02",4);
+    if(!indexed && std::memcmp(header.data(),"WT01",4))
         throw std::runtime_error("Invalid inland water mask");
     std::uint32_t w=0,h=0;
     double west_deg=0.,north_deg=0.,step_deg=0.;
@@ -79,25 +82,52 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
     std::memcpy(&west_deg,header.data()+12,8);
     std::memcpy(&north_deg,header.data()+20,8);
     std::memcpy(&step_deg,header.data()+28,8);
-    const std::size_t row_bytes=(std::size_t(w)+7U)/8U;
     if(!w || !h || !std::isfinite(west_deg) || !std::isfinite(north_deg) ||
-       !std::isfinite(step_deg) || !(step_deg>0.) ||
-       row_bytes>(bytes-36)/h || bytes-36!=row_bytes*std::size_t(h))
+       !std::isfinite(step_deg) || !(step_deg>0.))
         throw std::runtime_error("Invalid inland water mask length");
     inland_w_=w;inland_h_=h;
     inland_west_=west_deg;inland_north_=north_deg;inland_step_=step_deg;
+    if(indexed){
+        if(w>65535 || h>65535 || bytes<36+4*(h+1) || (bytes-36)%4)
+            throw std::runtime_error("Invalid water interval directory");
+        const auto directory_bytes=4*(h+1);
+        const auto edge_bytes=bytes-36-directory_bytes;
+        water_rows_.resize(h+1);
+        water_edges_.resize(edge_bytes/2);
+        if(!file.read(reinterpret_cast<char*>(water_rows_.data()),directory_bytes) ||
+           (edge_bytes && !file.read(reinterpret_cast<char*>(water_edges_.data()),edge_bytes)) ||
+           water_rows_.front()!=0 || water_rows_.back()!=water_edges_.size())
+            throw std::runtime_error("Truncated water intervals");
+        for(unsigned i=0;i<h;++i){
+            const auto a=water_rows_[i],b=water_rows_[i+1];
+            if(a>b || b>water_edges_.size() || b%2)
+                throw std::runtime_error("Invalid water row");
+            for(auto k=a;k<b;++k)
+                if(water_edges_[k]>w || (k>a && water_edges_[k]<=water_edges_[k-1]))
+                    throw std::runtime_error("Invalid water interval");
+        }
+        return;
+    }
+    const std::size_t row_bytes=(std::size_t(w)+7U)/8U;
+    if(row_bytes>(bytes-36)/h || bytes-36!=row_bytes*std::size_t(h))
+        throw std::runtime_error("Invalid inland water bitmap");
     inland_.resize(row_bytes*std::size_t(h));
     if(!file.read(reinterpret_cast<char*>(inland_.data()),static_cast<std::streamsize>(inland_.size())))
         throw std::runtime_error("Truncated inland water mask");
 }
 
 bool Terrain::river(double lat,double lon)const{
-    if(inland_.empty() || inland_w_==0 || inland_h_==0)return false;
+    if(inland_w_==0 || inland_h_==0)return false;
     const double fx=(lon-inland_west_)*inland_step_;
     const double fz=(inland_north_-lat)*inland_step_;
     if(!(fx>=0. && fx<inland_w_ && fz>=0. && fz<inland_h_))return false;
     const unsigned x=static_cast<unsigned>(fx);
     const unsigned z=static_cast<unsigned>(fz);
+    if(!water_rows_.empty()){
+        const auto first=water_edges_.begin()+water_rows_[z];
+        const auto last=water_edges_.begin()+water_rows_[z+1];
+        return ((std::upper_bound(first,last,x)-first)&1)!=0;
+    }
     const std::size_t row_bytes=(std::size_t(inland_w_)+7U)/8U;
     const std::size_t byte_idx=std::size_t(z)*row_bytes+(x>>3);
     return (inland_[byte_idx]>>(x&7U))&1U;

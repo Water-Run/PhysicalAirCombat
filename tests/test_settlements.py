@@ -8,6 +8,7 @@ import numpy as np
 ROOT=Path(__file__).resolve().parents[1]
 CITY=ROOT/"data/city"
 sys.path.insert(0,str(ROOT/"tools"))
+from strait_pages import WEST, SOUTH, NORTH, WIDTH, HEIGHT, STEP, Reader
 
 class Districts(unittest.TestCase):
     def test_water_visual_matches_contact_grid(self):
@@ -15,13 +16,41 @@ class Districts(unittest.TestCase):
         # Unpack in strips to keep the peak memory low on smaller hosts.
         raw=(CITY/"metro.water").read_bytes()
         magic,w,h,west,north,scale=struct.unpack_from("<4sII3d",raw)
-        self.assertEqual((magic,w%2,h%2),(b"WT01",0,0))
-        bits=np.frombuffer(raw,dtype=np.uint8,offset=36).reshape(h,(w+7)//8)
-        grid=np.frombuffer(zlib.decompress((CITY/"metro.grid").read_bytes()),np.uint8).reshape(h//2,w//2)
+        self.assertEqual((magic,w,h,west,north,scale),
+                         (b"WT02",WIDTH*STEP,HEIGHT*STEP,WEST,NORTH,STEP))
+        offsets=np.frombuffer(raw,dtype="<u4",count=h+1,offset=36)
+        edges=np.frombuffer(raw,dtype="<u2",offset=36+(h+1)*4)
+        self.assertEqual((offsets[0],offsets[-1]),(0,len(edges)))
+        self.assertTrue((offsets[1:]>=offsets[:-1]).all())
+        self.assertFalse((offsets%2).any())
+        self.assertTrue((edges[::2]<edges[1::2]).all() and edges.max()<=w)
+        grid=Reader(CITY/"metro.grid")
+        self.assertEqual((grid.tag,grid.edge,grid.channels,grid.divisions),(b"WG02",STEP//2,1,1))
+        samples=0
         for j in range(0,h,128):
-            strip=np.unpackbits(bits[j:j+128],axis=1,count=w,bitorder="little")
-            expected=strip.reshape(-1,2,w//2,2).sum(axis=(1,3),dtype=np.uint8)*63
-            np.testing.assert_array_equal(grid[j//2:j//2+64],expected,err_msg=f"contact row {j}")
+            if j%STEP==0:
+                pages=[grid.read(i,HEIGHT-1-j//STEP) for i in range(WIDTH)]
+            rows=offsets[j:j+129]
+            local=edges[rows[0]:rows[-1]]
+            indices=np.repeat(np.arange(128),np.diff(rows).astype(int))
+            self.assertTrue(((indices[1:]!=indices[:-1])|(local[1:]>local[:-1])).all())
+            # Decode only populated columns. Empty pages must have no
+            # physical intervals, even when a river crosses the page seam.
+            strip=np.zeros((128,w+1),np.uint8)
+            strip[indices,local]=1
+            np.bitwise_xor.accumulate(strip,axis=1,out=strip)
+            self.assertFalse(strip[:,-1].any())
+            y=(j%STEP)//2
+            for i,page in enumerate(pages):
+                part=strip[:,i*STEP:(i+1)*STEP]
+                if page is None:
+                    self.assertFalse(part.any(),(j,i))
+                    continue
+                expected=(part[0::2,0::2]+part[0::2,1::2]+part[1::2,0::2]+part[1::2,1::2])*63
+                np.testing.assert_array_equal(page[y:y+64,:,0],expected,err_msg=f"contact row {j} page {i}")
+                samples+=int(part.sum())
+        self.assertEqual(samples,int(np.sum(edges[1::2]-edges[::2])))
+        self.assertGreater(samples,8_000_000)
         regions=json.loads((CITY/"regions.json").read_text("utf8"))
         self.assertEqual(len(regions),len({x["key"] for x in regions}))
         for r in regions:
@@ -41,11 +70,12 @@ class Districts(unittest.TestCase):
             np.testing.assert_allclose(info["origin"],[region["lat"],region["lon"]],atol=1e-6)
             self.assertEqual((info["width_m"],info["height_m"]),(region["width"],region["height"]))
 
-    def test_bay_approaches(self):
+    def test_strait_approaches(self):
         airports = json.loads((ROOT/"data/airfields.json").read_text("utf8"))
         districts = json.loads((CITY/"districts.json").read_text("utf8"))
-        fields = [a for a in airports if a["id"] in ("ZSAM", "ZSQZ", "RCBS")]
-        self.assertEqual(len(fields), 3)
+        fields = [a for a in airports if a["id"] in
+                  ("ZSAM","ZSQZ","RCBS","RCMQ","RCTP","RCSS","RCKH","RCYU","RCFN")]
+        self.assertEqual(len(fields), 11)
         for a in fields:
             angle = np.deg2rad(a["heading"])
             c, s = np.cos(angle), np.sin(angle)
@@ -73,16 +103,17 @@ class Districts(unittest.TestCase):
                 self.assertFalse(high.any(), (a["id"],r["key"],int(high.sum())))
             self.assertGreater(nearby, 30, a["id"])
 
-    def test_light_atlas_covers_bay(self):
-        data = (CITY/"night.atlas").read_bytes()
-        tag, w, h = struct.unpack_from("<4sII", data)
-        self.assertEqual((tag,w,h),(b"NL01",5120,5120))
-        intensity = np.frombuffer(zlib.decompress(data[12:]), np.uint8).reshape(h,w,2)
-        for lon,lat in [(118.06,24.45),(118.32,24.43),(118.58,24.91),(119.31,26.06)]:
-            i, j = int((27.125-lat)*h/3.), int((lon-117.75)*w/3.)
+    def test_light_atlas_covers_strait(self):
+        grid=Reader(CITY/"night.atlas")
+        self.assertEqual((grid.tag,grid.edge,grid.channels,grid.divisions),(b"NL02",1706,2,1))
+        for lon,lat in [(118.06,24.45),(118.32,24.43),(118.58,24.91),(119.31,26.06),
+                        (121.53,25.05),(120.30,22.64),(120.66,24.15),(121.61,23.98)]:
+            intensity=grid.read(int(lon)-WEST,int(lat)-SOUTH)
+            self.assertIsNotNone(intensity,(lon,lat))
+            i, j = int((1.-lat%1)*grid.edge), int((lon%1)*grid.edge)
             patch = intensity[i-28:i+28,j-28:j+28]
-            self.assertGreater(np.count_nonzero(patch[:,:,0]), 24)
-            self.assertGreater(np.count_nonzero(patch[:,:,1]), 12)
+            self.assertGreater(np.count_nonzero(patch[:,:,0]), 24,(lon,lat))
+            self.assertGreater(np.count_nonzero(patch[:,:,1]), 12,(lon,lat))
 
     def test_density(self):
         summary=Counter()

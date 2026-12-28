@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends SceneTree
+## Headless archive and streaming checks. Pass a packaged data directory
+## after "--" to test the installation without opening an interactive window.
+const GEO=preload("res://geo.gd")
+const LAND=preload("res://terrain.gd")
+const CITY=preload("res://city.gd")
+const DISTRICT=preload("res://district.gd")
+const AIR={"night":.75,"extinction":.00004,"haze":Vector3(.2,.3,.4)}
+var data:=ProjectSettings.globalize_path("res://../data")
+var geo:=GEO.new()
+var ground:=LAND.new()
+var city:=CITY.new()
+var grain:ImageTexture
+
+func _initialize()->void:
+    if not OS.get_cmdline_user_args().is_empty():data=OS.get_cmdline_user_args()[0]
+    root.add_child(ground)
+    root.add_child(city)
+    call_deferred("run")
+
+func fail(message:String)->void:
+    push_error(message)
+    quit(1)
+
+func directory_scan()->bool:
+    var pages:=0
+    var blocks:=0
+    var island:=0
+    for entry in city.locations:
+        var district:=DISTRICT.new()
+        district.rail_clearance=city.railway.clearance.get(entry.key,{})
+        var ok:=district.open(data,grain,false,entry.key,city.road,ground.provider)
+        pages+=district.pages.size()
+        blocks+=district.block_pages.size()
+        if entry.key.begins_with("tw"):island+=1
+        district.free()
+        if not ok:
+            push_error("Could not open "+str(entry.key))
+            return false
+    print("Districts ",city.locations.size()," Taiwan grid ",island," roads and facades ",pages,
+          " instance batches ",blocks," far decks ",city.decks.total)
+    return island==233 and pages>10000 and blocks>10000
+
+func probe(lon:float,lat:float,alt:float)->bool:
+    geo.set_origin([lat,lon,alt])
+    var frames:=0
+    while ground.prepare_position(geo.origin)==0:
+        await process_frame
+        frames+=1
+        if frames>6000:return false
+    if ground.origin!=ground._key(geo):return false
+    # Run long enough to cover both the initial batch and subsequent
+    # per-frame budgets, including a rebase between disjoint cities.
+    for i in 64:
+        city.sync(geo,AIR)
+        if i%8==7:await process_frame
+    var roads:=0
+    var facades:=0
+    var buildings:=0
+    for zone in city.districts.values():
+        for page in zone.pages:
+            if page.node==null:continue
+            if page.network:roads+=1
+            else:facades+=1
+        for page in zone.block_pages:
+            if page.object!=null:buildings+=1
+    var glow:=ground.urban_light(geo)
+    print("Near ",lat,", ",lon," terrain ",ground.origin," road pages ",roads,
+          " facades ",facades," buildings ",buildings," deck segments ",city.decks.count,
+          " glow ",glow," districts ",city.districts.size())
+    return roads>0 and facades>0 and buildings>0 and glow>0. and city.decks.count>0 and city.decks.count<city.decks.total
+
+func run()->void:
+    grain=ImageTexture.create_from_image(Image.create_empty(4,4,false,Image.FORMAT_RGBA8))
+    var fields:Array=JSON.parse_string(FileAccess.get_file_as_string(data+"/airfields.json"))
+    geo.set_origin([25.05,121.53,280.])
+    var low:=OS.get_cmdline_user_args().has("compact")
+    var decoded:=ground.prepare(data,geo.origin,low)
+    if decoded.is_empty() or not decoded.get("paged_civil",false):
+        fail("No paged civil terrain")
+        return
+    var water:Image=decoded.tiles.water
+    var cell:=Vector2(121.5058594-decoded.tiles.origin.x,decoded.tiles.origin.y+3.-25.06)/3.
+    var wet:=water.get_pixel(int(cell.x*water.get_width()),int(cell.y*water.get_height())).r
+    if wet<.7:
+        fail("Water page registration")
+        return
+    if not ground.setup(data,geo,fields[0],grain,grain,low,decoded):
+        fail("Ground setup")
+        return
+    decoded.clear()
+    water=null
+    if not city.open(data,grain,low,ground) or not directory_scan():
+        fail("City directory")
+        return
+    for point in [[121.53,25.05],[120.30,22.64],[120.66,24.15],[118.06,24.45],[119.31,26.06],[121.53,25.05]]:
+        if not await probe(point[0],point[1],280.):
+            fail("No civil scenery in "+str(point))
+            return
+    print("Strait checks passed, compact=",low)
+    quit(0)

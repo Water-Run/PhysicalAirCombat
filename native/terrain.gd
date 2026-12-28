@@ -4,6 +4,7 @@ extends MeshInstance3D
 ## when travelling between sectors. The mesh is never replaced mid-flight.
 const GROUND=preload("res://shaders/ground.gdshader")
 const GEO=preload("res://geo.gd")
+const CIVIL=preload("res://civil_pages.gd")
 var provider:RefCounted
 var data_root:String
 var ground_material:=ShaderMaterial.new()
@@ -20,6 +21,7 @@ var regions:Array=[]
 var city_glow:Image
 var water_bounds:=Rect2()
 var light_bounds:=Rect2()
+var paged_civil:=false
 
 # The bit mask and the visual downsample are one grid. The NL01 light
 # atlas has no geographic header, so identify legacy footprints before LOD.
@@ -103,6 +105,9 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
         if low:raster.resize(2500,2000,Image.INTERPOLATE_BILINEAR)
         raster.generate_mipmaps()
         result["strait"]=raster
+    var water_file:=FileAccess.open(root+"/city/metro.water",FileAccess.READ)
+    paged_civil=water_file!=null and water_file.get_buffer(4).get_string_from_ascii()=="WT02"
+    result["paged_civil"]=paged_civil
     var night_file:=root+"/city/night.atlas"
     if FileAccess.file_exists(night_file):
         var stream:=FileAccess.open(night_file,FileAccess.READ)
@@ -154,7 +159,8 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
     var location:=GEO.new()
     location.set_origin(point)
     result["tiles"]=_pages(_key(location))
-    if FileAccess.file_exists(root+"/city/metro.grid"):
+    if result.tiles.is_empty():return {}
+    if not paged_civil and FileAccess.file_exists(root+"/city/metro.grid"):
         var compressed:=FileAccess.get_file_as_bytes(root+"/city/metro.grid")
         var grid:=_water_layout(root+"/city/metro.water")
         if grid.is_empty():return {}
@@ -177,6 +183,7 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     var pages:=decoded if not decoded.is_empty() else prepare(root,geo.origin,low)
     if pages.is_empty():return false
     provider=pages.atlas
+    paged_civil=pages.get("paged_civil",false)
     if pages.has("strait"):
         preload("res://navmap.gd").install_satellite(pages.strait)
         pages.erase("strait")
@@ -234,7 +241,17 @@ func _pages(start:Vector2i) -> Dictionary:
                 src.resize(edge,edge,Image.INTERPOLATE_BILINEAR)
             tiles.blit_rect(src,Rect2i(0,0,edge,edge),Vector2i(x*edge,(2-y)*edge))
     tiles.generate_mipmaps()
-    return {"map":tiles,"height":data,"origin":start}
+    var images:={"map":tiles,"height":data,"origin":start}
+    if paged_civil:
+        var water:=CIVIL.read(data_root+"/city/metro.grid","WG02",start,compact)
+        var lights:=CIVIL.read(data_root+"/city/night.atlas","NL02",start,compact)
+        if water==null or lights==null:return {}
+        var glow:Image=lights.duplicate()
+        glow.resize(160,120,Image.INTERPOLATE_TRILINEAR)
+        images["water"]=water
+        images["lights"]=lights
+        images["glow"]=glow
+    return images
 
 func _commit(data:Dictionary) -> void:
     if data.is_empty():
@@ -248,6 +265,12 @@ func _commit(data:Dictionary) -> void:
     ground_material.set_shader_parameter("detailed",detailed)
     ground_material.set_shader_parameter("satellite",far_color)
     ground_material.set_shader_parameter("coarse_offset",Vector2(origin-Vector2i(115,21)))
+    if paged_civil:
+        water_bounds=Rect2(origin.x,origin.y+3,3.,-3.)
+        light_bounds=water_bounds
+        city_glow=data.glow
+        ground_material.set_shader_parameter("rivers",ImageTexture.create_from_image(data.water))
+        ground_material.set_shader_parameter("night_atlas",ImageTexture.create_from_image(data.lights))
     for layer in ["water","light"]:
         var area:=water_bounds if layer=="water" else light_bounds
         var delta:=Vector2(origin)-area.position

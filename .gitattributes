@@ -18,6 +18,9 @@
 *.walls binary
 *.roads binary
 *.grid binary
+*.atlas binary
+*.rlm binary
+*.rls binary
 *.rgba binary
 *.rg binary
 *.bin binary

@@ -121,3 +121,40 @@ python tools/bay_municipal.py --refresh
 `python tools/strait_satellite.py` 从已生成的 52 个陆地素材格和 WorldCover 原分类格构建 `data/surface/strait.webp`。底层使用 NASA GIBS 的 [Blue Marble 带地形和水深晕渲图](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/)，补足海面和缺测区域。全球底图在本区的请求窗口为 2400 × 1920 像素，合成成果为 5000 × 4000 像素，覆盖 10 × 8 个经纬格。陆地样本来自 [ESA WorldCover](https://esa-worldcover.org/en/data-access) 的 2021 年 Sentinel-2 合成反射率。海面含水深晕渲，各层成像日期不同。
 
 旧版只有本机旁的 3 × 3 经度纬度块覆盖粗地形。远海无值黑色被画到了航图上，近海浑浊水面还会显出遥感分块的边界。现在先按独立水体分类计算面积比例，再合成全图。缩近后叠加周边高分辨率页，空像素保留全图颜色。复查 `--qa --offline --chart-qa`，包括大比例尺的福州机场和缩小后的福建海岸。
+
+## 台湾岛地景开发记录
+
+在原有 151 区上接入台湾岛网格 233 区。台北、高雄和台中附近细分为半边长分区。新增 569,957 栋有平面轮廓的建筑，其中 71,303 条含楼高或层数标签。另有 493,958 栋按邻域筛选的补建楼。公路表面按实际生成的中心线累加约 66,122 km，高架和桥面约 4,250 km。平行车道和交叉口分别计长，不能当作实地里程。233 区不包括澎湖群岛及所有外围小岛。
+
+道路、墙面和远景桥梁只在接近时读入。桥梁远景按 12 km 方格建立目录，桥面顶点仍取自物理接触截面。碰撞按查询位置独立筛选分区，不依赖画面是否完成加载。旧版 32 页城镇高分辨率影像继续使用。台湾岛地表目前读取全图的一度遥感页，已有的分区地类掩膜与后续近景细化分开验收。
+
+### 内陆水域与夜景
+
+两个 Geofabrik 提取的复制时间均为 2026-12-25 21:21:35 UTC，摘要见[校验清单](../data/city/source.sha256)，使用许可见[城市数据说明](../data/city/NOTICE.txt)。从两份同日提取生成 9,226,554 个内陆水体格。每度 6,144 个格，水面总览每个像素仍取相邻 2 × 2 个格子的湿格数乘 63。
+
+- `metro.water` 保留原西北角、宽高和每度采样数。WT02 逐行存储湿区间的开始列和结束列，左闭右开，行目录中记录端点序号。物理查询按行二分检索。支持读取 WT01 位图。
+- `metro.grid` 与 `night.atlas` 分别用 WG02、NL02 存储一度影像。每个格子独立压缩。当前 3 × 3 度窗口与卫星和高度页同时切换。夜间两通道来自可见建筑和路面密度，已按几何记录跳过补建楼净空剔除项。灯光为显示估算。
+- 水域边界受地物精度和格子大小限制。溪流、桥下地物和道路转接还需逐段复查。海面沿用高程网格及厦门湾校正。
+
+### 离线复现
+
+使用已校验的福建、台湾公开 PBF、高程、WorldCover 与 Sentinel 缓存。将源文件放入 `local/cache`。Python 另需 NumPy、SciPy、rasterio、tifffile、osmium 与 Shapely。没有原始缓存时，可以直接验证随仓数据。重新生成前保留旧目录，更新来源后使用空的候选输出目录，避免沿用上次烘焙的完成标记。
+
+```sh
+python -B tools/taiwan_municipal.py --extract --partition --bake
+python -B tools/strait_municipal.py --install local/bake/tw-ready/island.json
+python -B tools/strait_municipal.py --extract
+python -B tools/strait_water.py
+python -B tools/night_atlas.py
+```
+
+复查 `python -B tests/test_settlements.py`、`ctest --test-dir build-sim -R "terrain_atlas|strait_contacts"`。打包地景数据后可用以下命令检查部署目录，最后两条分别检查标准和紧凑档。将示例的绝对路径替换为实际部署目录。
+
+```sh
+python -B tools/package_data.py windows
+python -B tools/verify_strait.py --data out/windows/data --compare
+godot --headless --path native -s res://tests/strait.gd -- /absolute/path/out/windows/data
+godot --headless --path native -s res://tests/strait.gd -- /absolute/path/out/windows/data compact
+```
+
+首批 384 区已核对 15,628 个道路页、8,083 个建筑外墙页和 645,374 个远景桥面段。C++ 按含对应物件的区域各抽一个样本，复查轮廓建筑 363 区、补建楼 316 区、桥墩 312 区、桥面 341 区。无窗口客户端在台北、高雄、台中、厦门、福州间切换后返回台北，复查时读取了原生网格、分区与夜间数据。上述检查没有测量 GPU 画面、实际飞行帧时间或各地物与实拍的误差。
