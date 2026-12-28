@@ -13,7 +13,15 @@
 
 namespace aircombat {
 
-enum class Scenario { free, cold, runway, approach, formation, intercept, range, damage, duel };
+// Values are persisted in plans and ACR headers. Append new scenarios.
+enum class Scenario { free, cold, runway, approach, formation, intercept, range, damage, duel,
+                      bvr=9, formation_bvr=10, acm=11 };
+constexpr bool paired_encounter(Scenario s) {
+    return s==Scenario::intercept || s==Scenario::formation_bvr;
+}
+constexpr bool air_encounter(Scenario s) {
+    return paired_encounter(s) || s==Scenario::duel || s==Scenario::bvr || s==Scenario::acm;
+}
 enum class Control { pilot, computer, remote };
 enum class End { flying, wreck, water, ejected, outside, invalid, shattered };
 enum class Intent { automatic, join, follow, patrol, observe, evade, return_home, land };
@@ -106,6 +114,7 @@ struct AirStart {
 struct Mission {
     std::string aircraft="F-20";
     Scenario scenario=Scenario::free;
+    bool original_duel=false; // Input reruns of recordings predating the wider start.
     Weather weather=Weather::scattered;
     double fuel=.75, hour=16.5;
     int physics_hz=default_physics_hz;

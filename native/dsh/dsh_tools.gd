@@ -168,12 +168,12 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "update_flight_plan",
 		"category": "plan",
-		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-8或中文名)、机场 runway(索引或名称/ICAO)、天气 weather(0晴空/1疏云/2阴天/3阵雨/4强对流/5台风或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6 项，F-15C 与 F-CK-1A 为 8 项整数挂载码，经国号最后两项为中线前后位)、中线副油箱 centerTank、独立翼箱 wingTanks、外油比例 externalFuel、僚机 wingman、对方长机或编队三号 opponent、拦截场景对方僚机 opposingWingman。",
+		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-11或名称)、机场 runway(索引或名称/ICAO)、天气 weather(0晴空/1疏云/2阴天/3阵雨/4强对流/5台风或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6 项，F-15C 与 F-CK-1A 为 8 项整数挂载码，经国号最后两项为中线前后位)、中线副油箱 centerTank、独立翼箱 wingTanks、外油比例 externalFuel、僚机 wingman、对方长机或编队三号 opponent、拦截或编队 BVR 对方僚机 opposingWingman。",
 		"parameters": {
 			"type": "object",
 			"properties": {
 				"aircraft": {"type": "string"},
-				"scenario": {"description": "任务编号 0-8 或名称（自由飞行/冷舱启动/跑道起飞/进近着陆/编队飞行/空中拦截/对地训练/受损返航/双机对抗）"},
+				"scenario": {"description": "任务编号 0-11 或名称（自由飞行/冷舱启动/跑道起飞/进近着陆/编队飞行/空中拦截/对地训练/受损返航/双机对抗/超视距 BVR/编队 BVR/近距 ACM）"},
 				"runway": {"description": "机场索引、ICAO 或中文名称"},
 				"weather": {"description": "天气编号 0-5 或名称（晴空/疏云/阴天/阵雨/强对流/台风）"},
 				"hour": {"type": "number", "description": "当地时间小时数 0.0 - 23.99"},
@@ -377,7 +377,7 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 		var r: Dictionary = app.fields[clampi(int(app.selection.runway), 0, maxi(0, app.fields.size() - 1))] if not app.fields.is_empty() else {}
 		lines.append("- 主页计划: 机型=%s, 任务=%s, 机场=%s(%s), 天气=%s, 时间=%.2fh, 内油=%.0f%%" % [
 			str(app.selection.aircraft),
-			str(HOME.MISSION[clampi(int(app.selection.scenario), 0, HOME.MISSION.size() - 1)]),
+			HOME.TASK.name_for(int(app.selection.scenario)),
 			str(r.get("name", "")), str(r.get("id", "")),
 			str(HOME.WEATHER[clampi(int(app.selection.weather), 0, HOME.WEATHER.size() - 1)]),
 			float(app.selection.hour), float(app.selection.fuel) * 100.0
@@ -471,7 +471,7 @@ func _tool_get_sim_context(_args: Dictionary) -> Dictionary:
 		"flight_plan": {
 			"aircraft": str(app.selection.aircraft),
 			"scenario_index": int(app.selection.scenario),
-			"scenario_name": str(HOME.MISSION[clampi(int(app.selection.scenario), 0, HOME.MISSION.size() - 1)]),
+			"scenario_name": HOME.TASK.name_for(int(app.selection.scenario)),
 			"runway_index": int(app.selection.runway),
 			"runway_name": str(r.get("name", "")),
 			"runway_icao": str(r.get("id", "")),
@@ -1120,12 +1120,13 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		next_plan.aircraft = matched
 		changed.append("aircraft=" + matched)
 	if args.has("scenario"):
-		var idx := _resolve_named_index(args.scenario, HOME.MISSION)
+		var idx := HOME.TASK.resolve_name(str(args.scenario))
+		if idx < 0: idx = _resolve_named_index(args.scenario, HOME.MISSION)
 		if idx < 0:
 			return {"ok": false, "error": "无效任务: " + str(args.scenario)}
 		next_plan.scenario = idx
 		reason = "scenario"
-		changed.append("scenario=" + HOME.MISSION[idx])
+		changed.append("scenario=" + HOME.TASK.name_for(idx))
 	if args.has("runway"):
 		var ridx := _resolve_runway(args.runway)
 		if ridx < 0:
@@ -1189,6 +1190,13 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 			return {"ok":false,"error":"机型不可用 "+str(args[key])}
 		next_plan[key] = str(args[key])
 		changed.append(key + "=" + str(args[key]))
+	if int(next_plan.scenario) in HOME.TASK.EXERCISES and is_instance_valid(app.home):
+		for role in HOME.TASK.roles(next_plan.scenario):
+			var model: String = next_plan.get(role, next_plan.get("wingman",next_plan.aircraft))
+			if app.home.charts.get(model, {}).get("role", "") == "liner":
+				if args.has(role):
+					return {"ok": false, "error": "空中对抗场景不接受客机 " + model}
+				next_plan[role] = next_plan.aircraft
 	for field in fit_fields:
 		if not next_plan.has(field):app.selection.erase(field)
 	app.selection.merge(next_plan,true)

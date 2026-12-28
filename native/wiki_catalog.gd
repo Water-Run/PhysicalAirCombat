@@ -173,11 +173,12 @@ func _power()->void:
         "在有机载搜索设备的模拟座舱切换 R，观察搜索方位、接触点、航迹和航电供电状态。外部辅助标签可以独立存在。",
         "模拟以抽象的扫描、信号、设备健康度和刷新周期表示探测。资料页列出的实机型号不代表逐脉冲复现了硬件。",
         "track doppler weatherRadar electric","radar")
+    _air_exercises()
     _add(g,"track","扫描、接触点与航迹","Scan · Plot · Track","接触点是一次观测，航迹把不同时刻的相关观测关联起来。",
         "天线扫到某个方向时获得回波。下一次扫描前，显示的状态可能是上次量测或短时估计。量测间隔、目标运动和观测误差都会影响估计。",
         "在双机场景保持外部观察和座舱画面交替，记录扫描线经过前后的屏幕变化。暂停后核对实际位置与上次扫描结果的时间差。",
         "视觉、红外和共享数据也可能提供目标信息。屏幕上出现标记时，应先区分它来自哪个观测通道。",
-        "radar doppler infrared","radar")
+        "radar doppler infrared airExercises","radar")
     _add(g,"doppler","多普勒效应","Doppler effect","波源与接收者之间的距离发生变化时，接收到的频率也会变化。",
         "径向速度是相对速度沿视线方向的分量。单站反射往返两程都产生频移。沿视线接近与远离的频移符号相反，横向运动主要改变方位。",
         "观察一架飞机从远处接近、经过、远离。留意声音音高和距离变化，同时比较地速读数。声波传播较慢，听到的时刻会明显落后。",
@@ -193,6 +194,23 @@ func _power()->void:
         "在支持红外搜索的机型中，观察传感器通电和冷却状态。比较光电窗口、雷达罩和普通航行灯在机身上的位置。",
         "红外显示是游戏热状态的可视化。颜色由显示映射决定，不能拿屏幕颜色直接当作真实温度计。",
         "track spool fire")
+
+func _air_exercises()->void:
+    const TASK=preload("res://mission_types.gd")
+    _add("雷达","airExercises",TASK.text("空中对抗场景","空中對抗場景","Air exercises"),"BVR · ACM",
+        TASK.text("在飞行计划里选任务，或打开场景页筛选 BVR、ACM。双机对抗从约 5.8 km 开始，近距 ACM 从约 1.8 km 开始。",
+            "在飛行計畫裡選任務，或開啟場景頁篩選 BVR、ACM。雙機對抗從約 5.8 km 開始，近距 ACM 從約 1.8 km 開始。",
+            "Choose a mission in the flight plan, or filter the library by BVR or ACM. A duel starts about 5.8 km apart. Air combat manoeuvring (ACM) starts at about 1.8 km."),
+        TASK.text("超视距 BVR 是一对一。编队 BVR 为两队各两架，双方长机起始间隔约 32 km。飞行计划可以分别选择本方僚机、对方长机和对方僚机。",
+            "超視距 BVR 是一對一。編隊 BVR 為兩隊各兩架，雙方長機起始間隔約 32 km。飛行計畫可分別選擇本方僚機、對方長機和對方僚機。",
+            "Beyond visual range (BVR) starts with the leads about 32 km apart. Choose 1 vs 1 or 2 vs 2. The flight plan lets you choose your wingman and both opposing aircraft independently."),
+        TASK.text("把方案存入本地飞行计划。重载后检查双方机型，再对比座舱航迹、外部视野和回放中各自出现的时刻。",
+            "把方案存入本地飛行計畫。重新載入後檢查雙方機型，再比較座艙航跡、外部視野和重播中各自出現的時刻。",
+            "Save a local plan. After loading it, check each aircraft type. Compare when an aircraft appears in the cockpit, the outside view and the replay."),
+        TASK.text("距离是单人场景的近似初始值。出场不会直接生成航迹，探测结果随设备、环境与相对位置变化。",
+            "距離是單人場景的近似初始值。出場不會直接產生航跡，探測結果隨設備、環境與相對位置變化。",
+            "These distances are approximate single-player starting conditions. Tracks depend on equipment, environment and relative position. The scenario does not create a track at spawn."),
+        "track radar doppler","radar")
 
 func _safety()->void:
     var g:="救生系统"
@@ -387,6 +405,7 @@ func title_for(id:String)->String:
     return articles[id].title
 
 func rows()->Array:
+    if articles.has("airExercises"):_air_exercises()
     var list:=[]
     for group in GROUPS:
         for id in articles:

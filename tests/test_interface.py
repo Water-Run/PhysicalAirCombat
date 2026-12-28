@@ -31,6 +31,46 @@ class Contract(unittest.TestCase):
     def tearDownClass(cls):
         cls.sim.close()
 
+    def test_air_exercise_slots_and_starts(self):
+        cfg = dict(aircraft="F-20", wingman="F-5A", opponent="J-8I", opposingWingman="F-CK-1A",
+                   physicsHz=120, weather=0, runway=0)
+        for scenario, distance in [(5, 22500), (8, 5750), (9, 32000), (10, 32000), (11, 1725)]:
+            with self.subTest(scenario=scenario):
+                player = self.sim.start(**cfg, scenario=scenario)
+                view = self.sim.request("observe", director=True)
+                peers = view["peers"]
+                expected = [(1, "J-8I")]
+                if scenario in (5, 10):
+                    expected = [(0, "F-5A"), (1, "J-8I"), (1, "F-CK-1A")]
+                self.assertEqual([(p["team"], p["id"]) for p in peers], expected)
+                self.assertEqual([p["slot"] for p in peers], list(range(1, len(expected)+1)))
+                own = view["own"]["position"]
+                other = next(p for p in peers if p["team"] == 1)["position"]
+                # Approximate horizontal distance is enough to distinguish
+                # the starts. The runway projection includes a 475 m offset.
+                north = (other[0]-own[0])*111100
+                east = (other[1]-own[1])*111100*math.cos(math.radians(own[0]))
+                self.assertAlmostEqual(math.hypot(north, east), math.hypot(distance, 475),
+                                       delta=.006*distance)
+                if scenario in (9, 10):
+                    self.assertFalse(any(p["team"] for p in player["peers"]))
+                frame = self.sim.frame(120)
+                self.assertEqual(frame["objective"], 0)
+                self.assertTrue(any(not t["friendly"] for t in frame["state"]["tracks"]))
+                if scenario == 10:
+                    self.assertTrue(any(t["friendly"] for t in frame["state"]["tracks"]))
+
+    def test_air_exercise_compatibility(self):
+        legacy = self.sim.start(scenario=8, duelLayout=0)
+        current = self.sim.start(scenario=8)
+        self.assertEqual(legacy["own"]["position"], current["own"]["position"])
+        self.assertNotEqual(legacy["peers"][0]["position"], current["peers"][0]["position"])
+        for wrong in (dict(scenario=12), dict(scenario=8, duelLayout=2), dict(scenario=9, players=2),
+                      dict(scenario=10, opposingWingman="Trident-1E"),
+                      dict(scenario=10, wingman="Tu-154"), dict(scenario=11, opponent="B737-800")):
+            with self.subTest(config=wrong), self.assertRaises(Rejected):
+                self.sim.start(**wrong)
+
     def test_inspect_does_not_advance(self):
         self.sim.start(aircraft="MiG-29A")
         a=self.sim.frame(12)

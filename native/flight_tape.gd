@@ -54,6 +54,13 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
     var safe:={}
     for key in CONFIG:
         if config.has(key) and not config[key] is Dictionary:safe[key]=config[key]
+    if int(safe.get("scenario",0))==preload("res://mission_types.gd").DUEL:
+        safe.duelLayout=int(config.get("duelLayout",1))
+    if config.get("airStart") is Dictionary:
+        var start:={}
+        for k in ["height","speed","lateral","trail","step","separation","offset"]:
+            if _number(config.airStart.get(k)):start[k]=config.airStart[k]
+        safe.airStart=start
     var stamp:=Time.get_datetime_string_from_system().replace(":","-")
     var folder:=ProjectSettings.globalize_path(root)
     if DirAccess.make_dir_recursive_absolute(folder)!=OK:
@@ -147,6 +154,10 @@ func rerun_config()->Dictionary:
             "assistLevel","wearMode","day","sandbox","testWeapon","testDirection"]:
         if config.has(key):config[key]=int(config[key])
     config["physicsHz"]=int(header.hz)
+    # The solver used a closer opening pair before layout 1. Old ACR
+    # results remain immutable. Only input reruns need that initial pose.
+    if int(config.get("scenario",0))==preload("res://mission_types.gd").DUEL:
+        config.duelLayout=int(config.get("duelLayout",0))
     for field in ["stations","wingTanks"]:
         if config.has(field):config[field]=config[field].map(func(x):return int(x))
     if config.has("wind_north") and not config.has("pressure_msl"):

@@ -3,7 +3,8 @@ extends Control
 const C=preload("res://carbon.gd")
 const AIRCRAFT_GUIDE=preload("res://aircraft_guide.gd")
 const AIRFIELD_GUIDE=preload("res://airfield_guide.gd")
-const MISSION:=["自由飞行","冷舱启动","跑道起飞","进近着陆","编队飞行","空中拦截","对地训练","受损返航","双机对抗"]
+const TASK=preload("res://mission_types.gd")
+const MISSION:=TASK.CN
 const WEATHER:=["晴空","疏云","阴天","阵雨","强对流","台风"]
 const STORES:=["混合训练挂载","近程训练挂载","对地训练挂载","无外挂"]
 const INVENTORY=preload("res://aircraft_inventory.gd")
@@ -377,8 +378,12 @@ func _flight() -> void:
         func(i):_select_model(aircraft_options[i]))
     pilot_choice.name="PilotAircraft"
     for i in aircraft_options.size():pilot_choice.set_item_metadata(i,aircraft_options[i])
-    _field_title("任务",x,top+1.*interval,w)
-    C.field(page,MISSION,int(config.scenario),x,top+1.*interval+label_h,w,box,func(i):config.scenario=i;plan_changed.emit("scenario"))
+    _field_title(TASK.text("任务","任務","Mission"),x,top+1.*interval,w)
+    var scenario_menu:=C.field(page,TASK.names(),int(config.scenario),x,top+1.*interval+label_h,w,box,func(i):
+        config.scenario=i
+        plan_changed.emit("scenario"))
+    scenario_menu.name="Scenario"
+    scenario_menu.tooltip_text=TASK.brief(int(config.scenario))
     _field_title("起降机场",x,top+2.*interval,w)
     var names:=[]
     for r in fields:
@@ -403,22 +408,34 @@ func _flight() -> void:
         if i==4:_navigate(6)
         else:_preset(i))
     C.button(page,"%.1f %%"%(config.fuel*100.),x+w*.7,top+4.*interval+label_h,w*.3,box,_navigate.bind(6),"default","",17).tooltip_text="内油 %.3f kg · 点击调整"%(config.fuel*charts[model].fuel_capacity_kg)
-    if int(config.scenario)==5:
+    var task:=int(config.scenario)
+    var pool:=TASK.participants(task,catalog,charts)
+    if task in TASK.EXERCISES:
+        # A previous escort can contain airliners. The selector and the
+        # actual plan must agree before the start button becomes active.
+        for role in TASK.roles(task):
+            if config.get(role,"") not in pool:
+                config[role]=config.wingman if role=="opposingWingman" else config.aircraft
+    if task in TASK.PAIRS:
         var width:=(w-16.)/3.
+        var roles:=[TASK.text("本方僚机","本方僚機","Wingman"),TASK.text("对方长机","對方長機","Opp. lead"),
+            TASK.text("对方僚机","對方僚機","Opp. wing")]
         for i in 3:
             var key:String=["wingman","opponent","opposingWingman"][i]
             var xx:=x+i*(width+8.)
-            _field_title(["本方僚机","对方长机","对方僚机"][i],xx,top+5.*interval,width)
-            var selected:=catalog.find(config.get(key,config.wingman))
-            var field:=C.field(page,catalog.map(LABELS.short_name),selected,xx,top+5.*interval+label_h,width,box,func(j):
+            _field_title(roles[i],xx,top+5.*interval,width)
+            var selected:=pool.find(config.get(key,config.wingman))
+            var field:=C.field(page,pool.map(LABELS.short_name),selected,xx,top+5.*interval+label_h,width,box,func(j):
                 if key=="wingman" and not config.has("opposingWingman"):config.opposingWingman=config.wingman
-                config[key]=catalog[j])
+                config[key]=pool[j])
+            field.name="Scenario"+key.capitalize()
             field.add_theme_font_size_override("font_size",15)
-    elif int(config.scenario) in [4,8]:
-        _field_title("编队二号" if int(config.scenario)==4 else "对手",x,top+5.*interval,half)
-        _field_title("编队三号" if int(config.scenario)==4 else "飞控",x+half+14,top+5.*interval,half)
-        if int(config.scenario)==8:
-            C.field(page,catalog.map(LABELS.short_name),catalog.find(config.opponent),x,top+5.*interval+label_h,half,box,func(i):config.opponent=catalog[i])
+    elif task==TASK.FORMATION or task in TASK.SINGLES:
+        _field_title("编队二号" if task==TASK.FORMATION else TASK.text("对手","對手","Opponent"),x,top+5.*interval,half)
+        _field_title("编队三号" if task==TASK.FORMATION else TASK.text("飞控","飛控","Flight controls"),x+half+14,top+5.*interval,half)
+        if task in TASK.SINGLES:
+            C.field(page,pool.map(LABELS.short_name),pool.find(config.opponent),x,top+5.*interval+label_h,half,box,
+                func(i):config.opponent=pool[i]).name="ScenarioOpponent"
             C.field(page,HELP_NAMES,config.assistLevel,x+half+14,top+5.*interval+label_h,half,box,func(i):_value("assistLevel",i))
         else:
             C.field(page,catalog.map(LABELS.short_name),catalog.find(config.wingman),x,top+5.*interval+label_h,half,box,func(i):config.wingman=catalog[i])
@@ -1787,7 +1804,7 @@ func _scenarios()->void:
     C.place(page,library,0.,64.,size.x,size.y-64.)
     library.notice.connect(notice.emit)
     library.apply_plan.connect(_use_plan)
-    library.setup(config,task_state,aircraft_options,catalog,fields,MISSION,side,_light_scheme(),charts)
+    library.setup(config,task_state,aircraft_options,catalog,fields,TASK.names(),side,_light_scheme(),charts)
     primary=library.primary
     _call_to_action(primary)
 

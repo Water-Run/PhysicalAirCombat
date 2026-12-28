@@ -6,6 +6,12 @@ const CAMERA=preload("res://camera.gd")
 const MODES:=["导航","搜索","垂扫","轴向","头瞄","导引","对地"]
 const BRIEF:=["","接通电源启动发动机，起飞后收轮","解除驻车，起飞并收轮","进近着陆并减速脱离",
     "保持编队","完成空中拦截","到达训练区并命中标志","控制受损飞机返航","完成双机对抗"]
+
+static func briefing(scenario:int)->String:
+    var message:=preload("res://mission_types.gd").notice(scenario)
+    if not message.is_empty():return message
+    return BRIEF[scenario] if scenario>=0 and scenario<BRIEF.size() else ""
+
 signal command(name:String,value:float)
 var input:DRIVER
 var state:Dictionary={}

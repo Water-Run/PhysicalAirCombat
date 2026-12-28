@@ -153,7 +153,7 @@ func build()->void:
     var px:=clampi(floori(20.*(rail-46.)/C.font(1).get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x),13,20)
     var identity:=C.label(ui,tag,x+26.,y+(59. if compact else 81.),rail-42.,43.,px,C.PALE,1)
     identity.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    C.label(ui,PLAN.MISSION[int(mission.scenario)]+("  ·  房间仍在运行" if online else "  ·  模拟时间已冻结"),
+    C.label(ui,PLAN.TASK.name_for(int(mission.scenario))+("  ·  房间仍在运行" if online else "  ·  模拟时间已冻结"),
         x+26.,y+(100. if compact else 124.),rail-43.,29.,16,C.MUTED)
     _controls(x,y+(136. if compact else 163.),rail,compact)
     var overview_top:=421. if compact else 494.

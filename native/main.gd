@@ -182,7 +182,7 @@ func _preferences()->void:
         if item=="--mig":selection.aircraft="MiG-29A"
         elif item=="--mobile":preferences.merge({"quality":0,"touch":true,"gyro":true,"resolution":.8,"taa":false},true)
         elif item.begins_with("--view="):preferences.view=clampi(item.get_slice("=",1).to_int(),0,11)
-        elif item.begins_with("--mission="):selection.scenario=clampi(item.get_slice("=",1).to_int(),0,8)
+        elif item.begins_with("--mission="):selection.scenario=clampi(item.get_slice("=",1).to_int(),0,HOME.MISSION.size()-1)
         elif item.begins_with("--field="):selection.runway=maxi(0,item.get_slice("=",1).to_int())
         elif item.begins_with("--quality="):preferences.quality=clampi(item.get_slice("=",1).to_int(),0,3)
         elif item.begins_with("--hour="):selection.hour=clampf(item.get_slice("=",1).to_float(),0.,23.99)
@@ -841,7 +841,7 @@ func _fly(remote:bool)->void:
     _present(0.)
     if preferences.photo:flight.observer.toggle(flight)
     if int(run_config.scenario)>0:
-        hud.announce(OVERLAY.BRIEF[run_config.scenario],5.)
+        hud.announce(OVERLAY.briefing(int(run_config.scenario)),5.)
     cover.advance(6,"飞行准备完成")
     while is_instance_valid(cover) and not cover.can_close(.97):
         await get_tree().process_frame
@@ -963,7 +963,7 @@ func _load_replay(filename:String)->void:
     if first.is_empty():
         _fail("回放首帧无法读取")
         return
-    run_config=_normalize(tape.header.config)
+    run_config=_normalize(tape.rerun_config())
     run_config.physicsHz=int(tape.header.hz)
     if not models.has(run_config.aircraft) or not models.has(first.frame.own.id):
         _fail("缺少回放机型资源")

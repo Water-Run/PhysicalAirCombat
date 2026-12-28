@@ -44,7 +44,8 @@ int optional_index(const json& j,const char* key,int fallback,int hi) {
 Mission parse_mission(const json& j) {
     if(!j.is_object()) throw std::invalid_argument("Expected mission settings");
     Mission m;
-    m.scenario=Scenario(optional_index(j,"scenario",0,8));
+    m.scenario=Scenario(optional_index(j,"scenario",0,int(Scenario::acm)));
+    if(m.scenario==Scenario::duel)m.original_duel=optional_index(j,"duelLayout",1,1)==0;
     m.weather=Weather(optional_index(j,"weather",1,int(Weather::cyclone)));
     if(j.contains("weatherSeed"))m.weather_seed=optional_index(j,"weatherSeed",0,10000000);
     if(j.contains("cover"))m.cover=scalar(j.at("cover"),0.,1.);

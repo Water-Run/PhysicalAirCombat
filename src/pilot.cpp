@@ -129,7 +129,7 @@ void World::decide(AircraftSlot& a){
     const double peak=terrain_ahead(ground,a);
     const bool avoid=peak+std::max(126.,-f.climb_mps*6.)>f.altitude_m && !f.wow;
     const bool slow=f.cas_mps<85. || f.alpha_deg>a.spec.critical_aoa_deg-3;
-    const bool practice=mission.scenario==Scenario::intercept || mission.scenario==Scenario::duel;
+    const bool practice=air_encounter(mission.scenario);
     Intent next=task.assigned;
     if(next==Intent::automatic) {
         if(needs_home) next=Intent::return_home;

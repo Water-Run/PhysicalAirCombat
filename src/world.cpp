@@ -62,7 +62,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
       scenery_(root_,std::clamp(config.runway,0,int(runways().size())-1)) {
     if (mission.runway<0 || mission.runway>=int(runways().size()) ||
         mission.players<1 || mission.players>8 || mission.hour<0 || mission.hour>=24 ||
-        mission.fuel<0 || mission.fuel>1 || unsigned(mission.weather)>unsigned(Weather::cyclone) || unsigned(mission.scenario)>8)
+        mission.fuel<0 || mission.fuel>1 || unsigned(mission.weather)>unsigned(Weather::cyclone) || unsigned(mission.scenario)>unsigned(Scenario::acm))
         throw std::invalid_argument("Invalid scenario");
     hz=std::clamp(mission.physics_hz,min_physics_hz,max_physics_hz);
     step_dt=1.0/double(hz);
@@ -72,10 +72,15 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         charge_=climate_grid(mission.weather,mission.weather_seed.value_or(mission.seed),mission.runway).cells;
     const auto& runway=runways()[mission.runway];
     const auto scenario=mission.scenario;
+    const bool exercise=scenario==Scenario::bvr || scenario==Scenario::formation_bvr || scenario==Scenario::acm;
+    if(exercise && (mission.players!=1 || mission.test.kind!=TestConditions::Kind::off || mission.airborne))
+        throw std::invalid_argument("These air exercises use a single local pilot and a fixed start");
     const bool from_ground=scenario==Scenario::cold || scenario==Scenario::runway;
     auto add_slot=[&](const std::string& model,Control control,int team,double ahead,
                       double right,double alt,double course,double tas,bool approach=false) -> AircraftSlot& {
         const auto& spec=airframe(model);
+        if(exercise && spec.role==Role::liner)
+            throw std::invalid_argument("Passenger aircraft cannot occupy an air exercise slot");
         Start s;
         s.aircraft=model;
         const auto g=mission.test.sea?Geo{24.,120.,0.}:runway.point(ahead,right);
@@ -141,7 +146,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             obj->task.waypoint=runway.point(ahead+34000.,4500.,2100.);
         }
         obj->avionics.radar=s.hot;
-        if(scenario==Scenario::intercept || scenario==Scenario::duel)obj->command("mode",2.);
+        if(air_encounter(scenario))obj->command("mode",2.);
         if(scenario==Scenario::range)obj->command("mode",7.);
         slots.push_back(std::move(obj));
         return *slots.back();
@@ -170,7 +175,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     practice=runway.point(12700.,-460.);
     practice.alt=ground.surface(practice.lat,practice.lon)+2.;
     if(scenario==Scenario::range) slots.front()->task.waypoint=practice;
-    if(scenario==Scenario::formation || scenario==Scenario::intercept) {
+    if(scenario==Scenario::formation || paired_encounter(scenario)) {
         const auto& s=mission.airborne;
         const double speed=s?s->speed:170.;
         auto& wing=add_slot(mission.wingman,Control::computer,0,s?4600.-s->trail:4450.,
@@ -182,14 +187,22 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             wing2.task.leader=0;
         }
     }
-    if(scenario==Scenario::intercept || (scenario==Scenario::duel && mission.players==1)) {
+    if(air_encounter(scenario) && (scenario!=Scenario::duel || mission.players==1)) {
+        // Along-track offsets in runway coordinates. The initial altitude
+        // and lateral difference also contribute to displayed slant range.
         const auto& s=mission.airborne;
-        auto& opponent=add_slot(mission.opponent,Control::computer,1,
-            s?4600.+s->separation:scenario==Scenario::duel?9625.:27100.,
+        double separation=22500.;
+        if(scenario==Scenario::duel)separation=mission.original_duel?5025.:5750.;
+        if(scenario==Scenario::acm)separation=1725.;
+        if(scenario==Scenario::bvr || scenario==Scenario::formation_bvr)separation=32000.;
+        const double lead=4600.+(s?s->separation:separation);
+        auto& opponent=add_slot(mission.opponent,Control::computer,1,lead,
             s?s->offset:475.,s?s->height+170.:2580.,runway.heading_deg+180.,s?s->speed:175.);
-        if(scenario==Scenario::intercept) {
+        if(paired_encounter(scenario)) {
             const auto& type=mission.opposing_wingman.empty()?mission.wingman:mission.opposing_wingman;
-            auto& two=add_slot(type,Control::computer,1,27400.,-545.,2480.,runway.heading_deg+180.,175.);
+            const bool pair=scenario==Scenario::formation_bvr;
+            auto& two=add_slot(type,Control::computer,1,lead+(pair?150.:300.),
+                pair?328.:-545.,pair?2588.:2480.,runway.heading_deg+180.,175.);
             two.task.leader=opponent.id;
         }
     }
@@ -1314,6 +1327,7 @@ void World::update_objectives() {
         break;
     case Scenario::range: if(practice_hit)objective=1; break;
     case Scenario::intercept: case Scenario::duel:
+    case Scenario::bvr: case Scenario::formation_bvr: case Scenario::acm:
         if(std::none_of(slots.begin(),slots.end(),[](const auto& obj){return obj->team==1 && obj->alive();}))objective=1;
         break;
     case Scenario::damage: if(p.task.landed)objective=1; break;

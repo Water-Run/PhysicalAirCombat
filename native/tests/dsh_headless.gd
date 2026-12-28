@@ -379,12 +379,16 @@ func _check_panel() -> void:
 			check(panel._input.get_rect().end.y <= panel._panel.size.y, "composer clipped")
 			check(panel._scroll.get_rect().end.y < panel._input.position.y - 75, "attachment strip covers history")
 			var buttons := []
+			var actions := []
 			for node in panel._panel.get_children():
 				if node is Button and node.position.y < 50:
 					for box in buttons:
 						check(not node.get_rect().intersects(box), "header controls overlap")
 					buttons.append(node.get_rect())
-			check(buttons.size() == 5, "missing header controls")
+					actions.append(node.accessibility_name)
+			# Close belongs to the shared console/agent frame, outside this panel.
+			check(actions.size() == 4 and ["新对话","历史","压缩","设置"].all(func(name_):return actions.has(name_)),
+				"incorrect agent header actions "+str(actions))
 			panel._do_new_session()
 			check(panel._input.text.is_empty() and panel.pending_images.is_empty(), "new session retained a previous draft")
 		var settings := SETTINGS.new()
@@ -515,6 +519,12 @@ func _check_recording() -> void:
 		return
 	app.mode = Host.State.PAUSE
 	var original := app.selection.duplicate(true)
+	for item in [["BVR",9],["编队BVR",10],["編隊BVR",10],["BVR2v2",10],["ACM",11],["双机对抗",8]]:
+		var plan := await dsh.commands.line("Set-FlightPlan -Scenario "+item[0])
+		check(plan.ok and plan.selection.scenario==item[1], "mission alias "+str(item))
+	var wrong_mission := await dsh.commands.line("Set-FlightPlan -Scenario 12")
+	check(not wrong_mission.ok and app.selection.scenario==8,"invalid mission ID changed plan")
+	app.selection = original.duplicate(true)
 	var legacy := await dsh.commands.line("Set-FlightPlan -Aircraft F-15C -Stations [0,0,0,0,0,0]")
 	check(legacy.ok and legacy.selection.stations.size() == 8 and app.selection.stations.size() == 8, "legacy configuration did not use actual station count")
 	var invalid := await dsh.commands.line("Set-FlightPlan -Aircraft F-20 -Stations [0,0,0]")
