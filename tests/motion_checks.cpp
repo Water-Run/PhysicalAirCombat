@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/motion.hpp>
+#include <aircombat/bearing.hpp>
 #include <cmath>
 #include <iostream>
 #include <stdexcept>
@@ -34,6 +35,45 @@ void free_rotation(){
         a.integrate(.2);
         check(std::abs(a.attitude().z-.2*spin)<1.e-6,"uncommanded rotation");
     }
+    for(int hz:{120,480,720})for(double spin:{-18.,18.}){
+        a.basis=Frame(0.,0.,0.);
+        a.omega={0.,-spin,0.};
+        a.mass_center={.415,-.27,1.733};
+        const auto cg=a.basis.world(a.mass_center).added_to(a.pos);
+        const auto start=momentum(a);
+        for(int k=0;k<hz/2;++k)a.integrate(1./hz);
+        const Frame expected(.5*spin/radians,0.,0.);
+        check((a.basis.right-expected.right).length()<1.e-10 &&
+              (momentum(a)-start).length()<1.e-6,"yaw spin changed across clocks");
+        check(Vec::between(cg,a.basis.world(a.mass_center).added_to(a.pos)).length()<1.e-4,
+              "off-axis spin displaced stationary mass centre");
+    }
+}
+
+void bearing_balance(){
+    const Vec torque{117.,-283.,149.};
+    const std::array<Vec,5> seat{{{.2,-.3,.17},{.26,.4,-.13},{-.27,.4,-.16},
+                                 {-.2,-.3,.17},{.2,-.3,.17}}};
+    for(auto shift:{Vec{},Vec{16.8,-32.5,7.82}})for(int n:{3,4,5}){
+        BearingCouple joint;
+        for(int i=0;i<n;++i)joint.anchor(seat[i]+shift);
+        joint.resolve(torque);
+        Vec force{},moment{};
+        for(int i=0;i<n;++i){
+            const auto point=seat[i]+shift;
+            const auto f=joint.reaction(point);
+            force+=f;moment+=point.cross(f);
+        }
+        check(force.length()<1.e-9 && (moment-torque).length()<1.e-8,
+              "bearing redistribution changed force or lost a moment");
+    }
+    BearingCouple hinge;
+    hinge.anchor({0.,0.,1.});
+    hinge.anchor({0.,0.,-1.});
+    hinge.resolve({0.,0.,95.});
+    check(hinge.reaction({0.,0.,1.}).squared()<1.e-10,"a pin line resisted free twist");
+    hinge.resolve({0.,80.,0.});
+    check(std::abs(hinge.reaction({0.,0.,1.}).x-40.)<1.e-9,"a pin line lost bending");
 }
 
 void split_interval(){
@@ -139,6 +179,6 @@ void slide(){
 }
 }
 int main(){
-    try{free_rotation();swept();split_interval();slide();}
+    try{free_rotation();bearing_balance();swept();split_interval();slide();}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

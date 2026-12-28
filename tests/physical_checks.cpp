@@ -661,14 +661,47 @@ void recovered_airloads(){
             check(beta?force*beta<0.:std::abs(force)<.01,"fin pressure does not follow slip");
         }
     }
-    for(int spin:{0,1}){
+    const int save=physics_hz;
+    for(double offset:{-.425,.425}){
         auto f=steady();
-        f.r_rad_s=spin?18.:0.;
+        f.mass_center={offset,-.12,1.861};f.r_rad_s=4.1;
+        f.angular_accel={.3,1.2,-.8};
         Structure hull(spec);
-        Structure::AirLoads flow;
-        for(int i=0;i<60;++i)hull.residual(f,{},flow);
-        check(hull.part(FinL).detached==bool(spin),"rotation load lost on residual body");
+        hull.residual(f,{},{});
+        const Vec omega{0.,-f.r_rad_s,0.};
+        for(int id:{FinL,FinR}){
+            const auto& fin=hull.part(id);
+            const auto r=fin.center-f.mass_center;
+            const auto acceleration=omega.cross(omega.cross(r))+f.angular_accel.cross(r)+Vec{0.,gravity,0.};
+            check((fin.applied_load+acceleration*fin.mass).length()<1.e-6,
+                  "rotating load did not follow the actual mass centre and angular acceleration");
+        }
     }
+    struct Turn { double spin; bool released; };
+    constexpr Turn cases[]={{0.,false},{8.,false},{18.,true},{-18.,true},{20.,true}};
+    for(const auto [spin,released]:cases){
+        double first=-1.;
+        for(int hz:{120,480,720}){
+            set_physics_hz(hz);
+            auto f=steady();
+            f.r_rad_s=spin;
+            Structure hull(spec);
+            Structure::AirLoads flow;
+            double when=-1.;
+            for(int i=0;i<hz/2;++i){
+                hull.residual(f,{},flow);
+                const auto& fin=hull.part(FinL);
+                if(!i)check(std::abs(fin.applied_load.x-fin.mass*spin*spin*(fin.center.x-f.mass_center.x))<1.e-6,
+                            "centripetal demand did not follow the mass centre");
+                if(fin.detached){when=(i+1.)/hz;break;}
+            }
+            check(hull.part(FinL).detached==released,"rotation load lost on residual body");
+            if(first>0.)check(std::abs(when-first)<=1./120.,"rotation separation diverged between clocks");
+            if(hz==120)first=when;
+            std::cout<<"residual yaw "<<spin<<" rad/s at "<<hz<<" Hz, release "<<when<<" s\n";
+        }
+    }
+    set_physics_hz(save);
     for(bool ignition:{false,true}){
         Structure frame(spec);
         auto f=steady();
