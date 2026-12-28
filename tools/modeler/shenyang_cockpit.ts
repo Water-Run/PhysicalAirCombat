@@ -14,7 +14,8 @@ const profile=fleet["J-8I"];
 const pilot:V=[0,profile.eye_m[2],profile.eye_m[0]];
 const crown=smoothLoft(shell.hood as Station[],6);
 const rows:Station[]=crown.map(([z,w,lo,hi])=>[z,w,2*lo-hi,hi]);
-const bow=-6.694;
+const bow=-6.694,rake=.267,frontEnd=bow-.028,hoodStart=bow+.028,hoodEnd=-5.371;
+const hingeAxis:V=[0,.98,-5.357];
 const arc:[number,number]=[-Math.PI/2,Math.PI/2];
 
 function named(m:T.MeshStandardMaterial,name:string){
@@ -23,7 +24,7 @@ function named(m:T.MeshStandardMaterial,name:string){
 export function finbackCanopy(carrier:T.Group,p:ShenyangFinish,inside:boolean):Animate{
   const shell=group(carrier,"canopy sill",inside?[0,-pilot[1],-pilot[2]]:[0,0,0]);
   const front=group(shell,"fixed windshield");
-  const pin:V=[0,.955,-5.294];
+  const pin=hingeAxis;
   const hinge=group(shell,inside?"canopy arch":"canopy hinge",pin);
   const hood=group(hinge,"hood frame",[0,-pin[1],-pin[2]]);
   const shade=p.glass.clone();
@@ -34,15 +35,16 @@ export function finbackCanopy(carrier:T.Group,p:ShenyangFinish,inside:boolean):A
     const a=piece.geometry.attributes.position;
     for(let i=0;i<a.count;i++){
       const z=a.getZ(i);
-      a.setZ(i,z-.121*Math.max(0.,a.getY(i)-.611)*Math.max(0.,1.-Math.abs(z-bow)));
+      a.setZ(i,z-rake*Math.max(0.,a.getY(i)-.611)*Math.max(0.,1.-Math.abs(z-bow)));
     }
     piece.geometry.computeVertexNormals();
   };
-  const frontRows=[...rows.filter(r=>r[0]<bow-.016),station(rows,bow-.016)];
-  const rearRows=[station(rows,bow+.017),...rows.filter(r=>r[0]>bow+.017)];
+  const frontRows=[...rows.filter(r=>r[0]<frontEnd),station(rows,frontEnd)];
+  const rearRows=[station(rows,hoodStart),...rows.filter(r=>r[0]>hoodStart&&r[0]<hoodEnd),
+    station(rows,hoodEnd)];
   const bend=(r:Station,a:number):V=>{
     const v=sectionPoint(r,a);
-    v[2]-=.121*Math.max(0.,v[1]-.611)*Math.max(0.,1.-Math.abs(v[2]-bow));
+    v[2]-=rake*Math.max(0.,v[1]-.611)*Math.max(0.,1.-Math.abs(v[2]-bow));
     return v;
   };
   const frame=(node:T.Group,z:number,thick:number)=>{
@@ -60,17 +62,38 @@ export function finbackCanopy(carrier:T.Group,p:ShenyangFinish,inside:boolean):A
     line(front,p.dark,frontRows.map(r=>bend(r,s*.466)),.017,9,1);
     line(front,inside?p.cockpit:p.plain,frontRows.map(r=>bend(r,s*.466)).map(([x,y,z])=>[x,y+.011,z]),.013,9,1);
     for(const [q,section] of [[front,frontRows],[hood,rearRows]] as const){
-      const bottom=section.map(r=>sectionPoint(r,s*Math.PI*.5));
+      const bottom=section.map(r=>bend(r,s*Math.PI*.5));
       const rail:V[]=bottom.map(([x,y,z])=>[inside?x*1.077:x,y,z]);
       line(q,p.dark,rail,inside?.011:.023,10,1);
       line(q,inside?p.cockpit:p.plain,rail.map(([x,y,z])=>[x*1.041,y-.013,z]),inside?.013:.024,10,1);
     }
     for(const z of [-6.418,-5.759]){
-      const u=sectionPoint(station(rows,z),s*Math.PI*.5);
+      const u=bend(station(rows,z),s*Math.PI*.5);
       box(hood,p.blueSteel,u,[.059,.052,.103],.009);
       rod(hood,p.steel,[u[0],u[1]+.019,z-.051],[u[0],u[1]+.019,z+.051],.012);
     }
-    rod(shell,p.steel,[s*.215,.796,-5.327],[s*.289,.941,-5.293],.027);
+    // Fixed sill follows the skin below the rail. The glazing and
+    // its seals clear this raised lip as the hood unlocks.
+    const skirt=group(shell,"sill skirt");
+    const apron:Station[]=crown.map(([z,w,low])=>{
+      const half=Math.min(.074,w*.22);
+      return [z,half,low-.188,low-.041,s*(w-.036),.48];
+    });
+    loft(skirt,inside?p.cockpit:p.plain,apron,22);
+    if(!inside){
+      for(let i=6;i<crown.length;i+=4){
+        const [z,w,lo]=crown[i];
+        bulb(skirt,p.steel,[s*(w+.036),lo-.063,z],[.004,.004,.004],8);
+      }
+    }
+    const support=group(shell,"hood bearing");
+    const trunnion=group(support,"trunnion",[s*.061,pin[1],pin[2]]);
+    rod(trunnion,p.blueSteel,[-.019,0,0],[.019,0,0],.019,.019,20,true);
+    rod(trunnion,p.steel,[-.019,0,0],[.019,0,0],.013,.013,20,true);
+    for(const x of [-.019,.019])
+      ring(trunnion,p.bright,[x,0,0],.016,.0028,20).rotation.y=Math.PI/2;
+    rod(support,p.steel,[s*.094,.825,-5.298],[s*.061,pin[1]-.016,pin[2]],.021,.011);
+    rod(hinge,p.steel,[s*.108,0,0],[s*.103,.043,-.022],.011,.013);
     if(inside){
       const mirror=group(hood,"mirror housing",[s*.214,1.132,-6.583]);
       mirror.rotation.z=-s*.375;
@@ -78,10 +101,18 @@ export function finbackCanopy(carrier:T.Group,p:ShenyangFinish,inside:boolean):A
       box(mirror,p.blueSteel,[0,0,.01],[.139,.057,.005],.008);
     }
   }
-  frame(front,bow-.016,.016);
-  frame(hood,bow+.017,.018);
-  frame(hood,-5.326,.023);
-  rod(hinge,p.steel,[-.245,0,0],[.245,0,0],.027,.027,24);
+  frame(front,frontEnd,.016);
+  frame(hood,hoodStart,.018);
+  frame(hood,hoodEnd,.023);
+  rod(hinge,p.steel,[-.123,0,0],[.123,0,0],.009,.009,24);
+  const aft=group(shell,"rear bulkhead");
+  const cap=disc(aft,inside?p.cockpit:p.dark,[0,.78,-5.296],1.,58);
+  cap.rotation.y=Math.PI;
+  cap.scale.set(.348,.219,1.);
+  for(const s of [-1,1]){
+    box(aft,p.cockpit,[s*.19,.802,-5.305],[.122,.149,.017],.008);
+    for(let j=0;j<5;j++)box(aft,p.dark,[s*.19,.769+j*.017,-5.315],[.086,.008,.004]);
+  }
   return state=>{hinge.rotation.x=state.canopy*.72;};
 }
 
@@ -89,9 +120,9 @@ export function exteriorCockpit(front:T.Group,p:ShenyangFinish){
   const sill=group(front,"cockpit sill",pilot);
   box(sill,p.cavity,[0,-.619,-.081],[.667,.052,1.612],.021);
   for(const s of [-1,1]){
-    box(sill,p.cockpit,[.314*s,-.475,-.045],[.071,.32,1.462],.018);
-    box(sill,p.dark,[.28*s,-.326,-.095],[.095,.031,1.318],.011);
-    for(let j=0;j<9;j++)box(sill,p.steel,[.286*s,-.304,-.531+j*.101],[.047,.014,.027],.005);
+    box(sill,p.cockpit,[.301*s,-.527,-.045],[.065,.292,1.462],.018);
+    box(sill,p.dark,[.287*s,-.383,-.095],[.075,.031,1.318],.011);
+    for(let j=0;j<9;j++)box(sill,p.steel,[.286*s,-.359,-.531+j*.101],[.047,.014,.027],.005);
   }
   const seat=group(sill,"ejection seat",[0,-.464,.212]);
   box(seat,p.seat,[0,.099,.015],[.465,.619,.112],.051).rotation.x=.18;
@@ -111,7 +142,12 @@ export function exteriorCockpit(front:T.Group,p:ShenyangFinish){
     const band:V[]=[[s*.094,-.114,-.019],[s*.128,-.059,-.064],[s*.101,.018,-.12]];
     line(crew,p.black,band,.009,7,4);
     rod(crew,p.bright,[s*.113,-.007,-.083],[s*.127,-.007,-.085],.013,.011,14);
-    bulb(crew,p.seat,[s*.196,-.248,-.014],[.089,.143,.098],18);
+    bulb(crew,p.seat,[s*.179,-.248,-.014],[.068,.128,.088],18);
+    const elbow:V=[s*.207,-.378,-.087],wrist:V=[s<0?-.211:.055,-.428,-.299];
+    rod(crew,p.seat,[s*.19,-.241,-.007],elbow,.068,.054,15);
+    bulb(crew,p.seat,elbow,[.052,.054,.067],15);
+    rod(crew,p.seat,elbow,wrist,.051,.043,16);
+    bulb(crew,p.dark,wrist,[.042,.037,.057],14);
     rod(crew,p.belt,[s*.103,-.146,.038],[s*.092,-.38,-.173],.022);
     rod(crew,p.belt,[s*.1,-.137,.038],[s*.163,-.172,-.068],.017);
     box(crew,p.steel,[s*.119,-.15,-.081],[.045,.04,.012],.006);
@@ -209,7 +245,7 @@ function pressureTub(root:T.Group,p:ShenyangFinish){
   box(tub,p.dark,[0,-.306,-.921],[.947,.176,.324],.046);
   box(tub,p.black,[0,-.228,-.874],[.884,.052,.294],.023);
   for(const s of [-1,1]){
-    const rim:V[]=crown.map(([z,w,y])=>[s*w*1.085,y-pilot[1]-.009,z-pilot[2]]);
+    const rim:V[]=crown.map(([z,w,y])=>[s*w*1.085,y-pilot[1]-.048,z-pilot[2]]);
     const outer=rim.map(([,y,z])=>[s*.51,Math.max(-.39,y-.045),z] as V);
     const bottom=rim.map(([,,z])=>[s*.51,-1.059,z] as V);
     for(let i=1;i<rim.length;i++){

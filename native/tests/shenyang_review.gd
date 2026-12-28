@@ -171,6 +171,15 @@ func _run()->void:
         _check(bay.rig.parts[30]!=null and bay.rig.parts[30].visible,"centre support hidden")
         await _take("wet-core",Vector3(-6.32,-2.824,-3.786),Vector3(0.,-.828,.25),0.,43.)
         bay.rig.inspect(0)
+        var raised:=wet
+        for i in 80:
+            raised=_call({"op":"stand","steps":12,"buttons":[["canopy",1]]})
+            if raised.own.canopy>.997:break
+        print("Shenyang open hood ",raised.own.canopy," legs ",raised.own.legs)
+        _check(raised.own.canopy>.97 and raised.own.legs.min()>.99,"parked hood state")
+        _paint(raised)
+        await _take("loaded-open",Vector3(21.,.394,-1.16),Vector3(0.,.394,-1.16),23.)
+        await _take("rim-open",Vector3(3.691,1.71,-7.935),Vector3(0.,.998,-6.367),0.,36.)
     var profile:={"aircraft":ID,"scenario":0,"sandbox":1,"testHeight":2100.,"testSpeed":194.,
         "testGear":false,"testPitch":3.,"testSink":0.,"weather":0,"loadout":3,"assist":false,
         "assistLevel":0,"fuel":.75,"physicsHz":480,"weatherSeed":2026,"seed":82}

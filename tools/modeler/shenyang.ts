@@ -191,7 +191,9 @@ export class Shenyang {
       if(inner){
         // Trim the buried root skin inside the engine compartment.
         openWell(fixed,handed(s,[.671,-.279,1.803],[.979,.213,3.714]));
-        const fair=foil(owner,color,rows.slice(0,fixedEnd+1),s,{front:hinge-.0013,uvScale:4.672,depthUV:8.5});
+        const fillet=rows.slice(0,fixedEnd+1).map(r=>r.slice() as Rib);
+        fillet.at(-1)![0]-=.004;
+        const fair=foil(owner,color,fillet,s,{front:hinge-.0013,uvScale:4.672,depthUV:8.5});
         openWell(fair,handed(s,[.671,-.279,1.803],[.979,.213,4.625]));
       }
       const moving=rows.slice(fixedEnd);
