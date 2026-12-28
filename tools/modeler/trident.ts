@@ -6,7 +6,7 @@ import fleet from "../../data/fleet.json";
 import shape from "../../data/shells/Trident-1E.json";
 import landing from "../../data/gear/Trident-1E.json";
 import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,quad,rod,
-  station,vec,verticalHinge,type Rib,type Station,type V} from "./geometry";
+  station,vec,type Rib,type Station,type V} from "./geometry";
 import {smoothLoft} from "./sections";
 import {contourPanel,handed,openWell,stationBottomY,wingBottomY} from "./bays";
 import {glaze,type Window} from "./glazing";
@@ -15,6 +15,7 @@ import {TridentPaint,bounds,rows} from "./trident_finish";
 import {tridentLeg} from "./trident_gear";
 import {tridentInterior} from "./trident_interior";
 import {speys} from "./trident_power";
+import {fitElevators,fitRudder} from "./liner_parts";
 
 const spec=fleet["Trident-1E"];
 const plan=spec.plan.ribs as Rib[],cut=spec.plan.division;
@@ -256,73 +257,13 @@ export class Trident {
 
   private tail(){
     const p=this.p,fin=this.parts[11];
-    const [fraction,lo,hi]=shape.rudder;
-    const rudder=verticalHinge(fin,p.fin,p.trim,shape.fin as Rib[],1,fraction,lo,hi,[10.,13.]);
-    const axis=vec(rudder.userData.axis as V).normalize();
-    // Round the leading face around its swept shaft. A blunt planar
-    // face would drive its corner into the fin during yaw.
-    for(const leaf of rudder.children)if(leaf instanceof T.Mesh){
-      const pos=leaf.geometry.attributes.position;
-      for(let i=0;i<pos.count;i++){
-        const x=Math.abs(pos.getX(i)),y=pos.getY(i),z=pos.getZ(i);
-        const relief=(1.-2.*y/(hi-lo))*(.019+.218*x);
-        const gap=(.013+.486*x)*clamp(1.-(z-y*axis.z/axis.y)/.88);
-        pos.setY(i,y+relief);
-        pos.setZ(i,z+relief*axis.z/axis.y+gap);
-      }
-      leaf.geometry.computeVertexNormals();
-    }
-    this.motions.push(s=>rudder.setRotationFromAxisAngle(axis,s.yaw*.361));
-    // Narrow fixed return flanges behind the rudder end clearances.
-    for(const h of [lo,hi]){
-      const row=shape.fin.find(r=>r[0]===h)!;
-      const skirt=[-.008,.008].map(d=>[h+d,row[1],row[2]-.014,0,row[4]*.53] as Rib);
-      foil(fin,p.trim,skirt,1,{vertical:true,front:fraction-.04});
-    }
+    fitRudder(fin,p,shape,this.motions,[10.,13.]);
     loft(fin,p.white,[[10.613,.035,4.38,4.431],[10.875,.185,4.243,4.61],
       [11.235,.266,4.144,4.68],[11.976,.289,4.111,4.657],[13.754,.247,4.151,4.624],
       [14.72,.158,4.176,4.439],[15.163,.052,4.197,4.295]],32);
     const beacon=bulb(fin,p.beacon,[0,4.636,11.465],[.071,.044,.064],16);
     beacon.userData.live=true;
-    for(const [i,side] of [-1,1].entries()){
-      const tail=this.parts[9+i];
-      const [x,y,z]=shape.tailPin;
-      const pin:V=[side*x,y,z],axis=new T.Vector3(1.,side*shape.tailSlope,side*shape.elevatorSweep).normalize();
-      const elevator=group(tail,"stabilator",pin);
-      elevator.userData.axis=axis.toArray();elevator.userData.side=side;
-      const split=.716;
-      const stock=shape.tailplane as Rib[];
-      const root=stock[1];
-      const cap=[...root] as Rib;
-      cap[0]-=.028;
-      foil(tail,p.silver,[stock[0],cap],side,{uvScale:6.757});
-      foil(tail,p.silver,[cap,root],side,{rear:.703,uvScale:6.757});
-      for(const moving of [false,true]){
-        const pivot:V=moving?pin:[0,0,0];
-        const mesh=foil(moving?elevator:tail,moving?p.bare:p.silver,stock.slice(1),side,
-          {front:moving?split+.004:0,rear:moving?1.:split-.004,pivot,uvScale:6.757});
-        // Use one straight spar through both bearings. Correct a curved
-        // constant-chord cut without shifting the leading or trailing edge.
-        const pos=mesh.geometry.attributes.position;
-        for(let j=0;j<pos.count;j++){
-          const radius=Math.abs(pos.getX(j)+pivot[0]);
-          let k=1;while(k<shape.tailplane.length-1&&shape.tailplane[k][0]<radius)k++;
-          const a=shape.tailplane[k-1],b=shape.tailplane[k],u=(radius-a[0])/(b[0]-a[0]);
-          const front=lerp(a[1],b[1],u),rear=lerp(a[2],b[2],u),q=pos.getZ(j)+pivot[2];
-          const nominal=lerp(front,rear,split);
-          const exact=z+(radius-x)*shape.elevatorSweep;
-          const weight=moving?(rear-q)/(rear-nominal):(q-front)/(nominal-front);
-          const corrected=q+clamp(weight)*(exact-nominal);
-          const dy=pos.getY(j)+pivot[1]-y-(radius-x)*shape.tailSlope;
-          const z0=moving?corrected+clamp(weight)*(.009+.481*Math.abs(dy)):corrected;
-          pos.setZ(j,z0-pivot[2]);
-        }
-        mesh.geometry.computeVertexNormals();
-      }
-      const shaft=group(tail,"elevator journal");
-      rod(shaft,p.trim,pin,vec(pin).addScaledVector(axis,side*6.609).toArray(),.029,.022,14);
-      this.motions.push(s=>elevator.setRotationFromAxisAngle(axis,s.pitch*-.338));
-    }
+    fitElevators(this.parts,p,shape,this.motions,6.757,6.609);
   }
 
   private bays(){

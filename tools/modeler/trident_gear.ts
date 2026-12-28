@@ -2,43 +2,15 @@
 // A single transverse row of tyres turns fore/aft as each main leg
 // retracts. The port nose gear folds across the centreline to starboard.
 import * as T from "three";
-import {box,clamp,deg,disc,group,line,mesh,ring,rod,smooth,tau,type V} from "./geometry";
+import {box,clamp,deg,disc,group,line,ring,rod,smooth,type V} from "./geometry";
 import {contourPanel} from "./bays";
 import type {TridentPaint} from "./trident_finish";
 import type {Animate} from "./mechanics";
+import {tyreRow} from "./liner_parts";
 import landing from "../../data/gear/Trident-1E.json";
 
-type Leg=(typeof landing.legs)[number];
-type Skin=(x:number,z:number)=>number;
 
-export function tyreRow(axle:T.Group,p:TridentPaint,w:Leg["wheel"]){
-  const r=w.radius,b=w.width;
-  const section=[[-.494,.532],[-.514,.65],[-.496,.789],[-.413,.916],[-.331,.968],[-.268,.986],
-    [-.247,.958],[-.226,.989],[-.102,.996],[-.082,.971],[-.066,1.],[.066,1.],[.082,.971],
-    [.102,.996],[.226,.989],[.247,.958],[.268,.986],[.331,.968],[.413,.916],
-    [.496,.789],[.514,.65],[.494,.532]];
-  const tyre=new T.LatheGeometry(section.map(([x,y])=>new T.Vector2(y*r,x*b)),48);
-  tyre.rotateZ(-Math.PI*.5);
-  const inner=.5*(w.centre_spacing??w.spacing);
-  const centres=w.count===4?[-inner-w.spacing,-inner,inner,inner+w.spacing]:[-inner,inner];
-  for(const x of centres){
-    const wheel=group(axle,"hub",[x,0,0]);
-    mesh(wheel,tyre,p.tire);
-    rod(wheel,p.alloy,[-b*.498,0,0],[b*.498,0,0],r*.564,r*.564,36);
-    for(const side of [-1,1]){
-      const d=b*.502*side;
-      ring(wheel,p.silver,[d,0,0],r*.496,r*.026,36).rotation.y=Math.PI*.5;
-      ring(wheel,p.wall,[d,0,0],r*.386,r*.023,36).rotation.y=Math.PI*.5;
-      rod(wheel,p.bare,[d*.971,0,0],[d*1.086,0,0],r*.306,r*.266,24);
-      rod(wheel,p.trim,[d*1.075,0,0],[d*1.097,0,0],r*.158,r*.13,18);
-      for(let j=0;j<12;j++){
-        const a=j*tau/12,y=r*.426*Math.cos(a),z=r*.426*Math.sin(a);
-        rod(wheel,p.dark,[d*.969,y,z],[d*1.019,y,z],.043*r,.034*r,8);
-        rod(wheel,p.piston,[d*1.079,y*.51,z*.51],[d*1.093,y*.51,z*.51],.022*r,.025*r,6);
-      }
-    }
-  }
-}
+type Skin=(x:number,z:number)=>number;
 
 export function tridentLeg(parent:T.Group,p:TridentPaint,index:number,skin:Skin):Animate{
   const leg=landing.legs[index],nose=index===0,side=index===1?-1:1;
