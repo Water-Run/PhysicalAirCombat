@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends SceneTree
+## Exercise the real number editor, orthographic camera and flight library.
+const EDITOR=preload("res://sandbox.gd")
+const C=preload("res://carbon.gd")
+const PROFILE=preload("res://trial_profiles.gd")
+const DATA="res://../data"
+var failures:=0
+var count:=0
+var page:=EDITOR.new()
+var launched:Dictionary={}
+var sim:RefCounted
+
+func _initialize()->void:call_deferred("run")
+
+func check(ok:bool,what:String)->void:
+    count+=1
+    if not ok:
+        failures+=1
+        push_error(what)
+
+func type_value(field:String,value:String,commit:int)->void:
+    var control:SpinBox=page.number_boxes[field]
+    var edit:=control.get_line_edit()
+    edit.grab_focus()
+    await process_frame
+    edit.select_all()
+    var typed:=""
+    for letter in value:
+        var event:=InputEventKey.new()
+        event.pressed=true
+        event.keycode=letter.unicode_at(0)
+        event.unicode=event.keycode
+        root.push_input(event,true)
+        typed+=letter
+        await process_frame
+        check(edit.text==typed,"intermediate %s expected %s got %s"%[field,typed,edit.text])
+    if commit==0:
+        var enter:=InputEventKey.new()
+        enter.keycode=KEY_ENTER
+        enter.pressed=true
+        root.push_input(enter,true)
+    elif commit==1:edit.release_focus()
+    else:
+        launched.clear()
+        page._start()
+        check(is_equal_approx(launched.get(field,-999.),value.to_float()),"launch retained stale "+field)
+    await process_frame
+    check(is_equal_approx(page.draft[field],value.to_float()),"committed "+field)
+    edit.release_focus()
+
+func slide(side:bool,object:bool)->void:
+    page.side_view=side
+    page._place_pair()
+    var node:Node3D=page.other
+    var point:=page._screen(node.position if object else page.relative_marker)
+    var delta:=Vector2(5.,-14.)
+    var start:Dictionary=page.path.duplicate(true)
+    check(page._begin_shift(point),"could not grab target")
+    page._shift(point+delta)
+    var moved:=page._screen(node.position if object else page.relative_marker)
+    check((moved-point).distance_to(delta)<1.4,"drag did not follow pointer "+str(moved-point))
+    if side and page.draft.testPair:check(page.draft.testVertical>0.,"height sign reversed")
+    page._finish_shift()
+    check(page.path.velocity==start.velocity and page.path.duration==start.duration,"drag changed velocity")
+    check(page.path.start!=start.start,"drag lost")
+    page._start()
+    var solved:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"trial_path","config":launched})))
+    check(solved==page.path,"launch and preview diverged")
+
+func run()->void:
+    sim=ClassDB.instantiate("FlightRuntime")
+    var path:=ProjectSettings.globalize_path(DATA)
+    if not sim.open(path):quit(2);return
+    var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path+"/fleet.json"))
+    var fields:Array=JSON.parse_string(FileAccess.get_file_as_string(path+"/airfields.json"))
+    var info:Dictionary=JSON.parse_string(sim.exchange('{"op":"info"}'))
+    page.stores.install(info.trialStores)
+    page.data_root=path
+    root.add_child(page)
+    page.theme=C.theme()
+    page.size=Vector2(1430,836)
+    page.run_trial.connect(func(values:Dictionary):launched=values)
+    var cfg:={"aircraft":"B737-800","runway":0,"loadout":3,"testFuel":75.,"trialSpeed":.25,"hour":12.}
+    var models:Array=info.aircraft.map(func(r):return r.id).filter(func(id):return ResourceLoader.exists("res://generated/"+id+".scn"))
+    page.setup(cfg,models,fields,profiles,false)
+    page._apply(23)
+    await process_frame
+    await type_value("testHeight","11000",0)
+    await type_value("testHeight","11001",1)
+    await type_value("testHeight","11000",2)
+    await type_value("testSink","-3.25",1)
+    await type_value("testPeerBank","-17.5",0)
+    await type_value("testOffset","-2.5",2)
+    for preset in [23,41,43,44,4,5,45,6]:
+        page._apply(preset)
+        await process_frame
+        slide(false,true)
+        slide(true,false)
+    page._apply(23)
+    page._phase(4,false)
+    page._phase(1,true)
+    check(page.initial.own.gear>.99 and page.initial.peers[0].gear>.99,"gear did not extend")
+    page._phase(5,false)
+    check(page.initial.own.gear<.01 and page.initial.peers[0].gear>.99,"peer gear not independent")
+    for id in models:
+        for phase in range(1,PROFILE.LABELS.size()):
+            var c:Dictionary={"aircraft":id,"testFuel":75.,"sandbox":1,"loadout":3,"physicsHz":480,"weather":0}
+            PROFILE.apply(c,profiles,phase,false)
+            var f:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"start","config":c})))
+            check(f.get("ok",false),"phase "+id+" "+str(phase))
+            if not f.get("ok",false):continue
+            check(absf(f.state.tas-c.testSpeed)<1. and absf(f.state.agl-c.testHeight)<.5,"start "+id)
+            check(absf(f.own.velocity[1]+c.testSink)<.35,"sink "+id)
+            check(f.own.gear==float(c.testGear),"configuration "+id)
+    check(models.size()>=13,"incomplete fleet")
+    print("Trial positioning checks ",count," fleet ",models.size()," failures ",failures)
+    page.free()
+    sim.close()
+    quit(1 if failures else 0)
