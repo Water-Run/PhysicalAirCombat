@@ -4,6 +4,22 @@ extends "res://tests/movement.gd"
 ## conditions and the normal integrator without exposing a new pilot seat.
 const TAPE=preload("res://flight_tape.gd")
 var tape:=TAPE.new()
+var elevator_slip:=0.
+var elevator_samples:=0
+
+func sample(packet:Dictionary,phase:="travel")->void:
+    super.sample(packet,phase)
+    for item in stage.rig.actuators:
+        if item.label!="stabilator":continue
+        var parent:Node3D=item.node.get_parent()
+        check(parent.get_meta("carries_elevator",false),"missing high-tail carrier")
+        check(absf(parent.position.y-float(packet.own.tailFlex))<.00001,"untransferred tail mode")
+        var pivot:Transform3D=parent.global_transform*item.base
+        for point in [Vector3.ZERO,item.axis*6.6]:
+            var delta:float=(pivot*point).distance_to(item.node.global_transform*point)
+            elevator_slip=maxf(elevator_slip,delta)
+            check(delta<.00015,"elevator left its bearing")
+        elevator_samples+=1
 
 func request(payload:Dictionary)->Dictionary:
     var reply:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify(payload,"",false,true)))
@@ -106,7 +122,9 @@ func run()->void:
         check(kinds.has(label),"missing "+label)
     trial.testPitch=1.
     sequence(trial)
-    print(model," ",frames," poses, g ",range_g," maximum rudder bearing slip ",max_slip," m")
+    check(elevator_samples==2*frames,"incomplete elevator sweep")
+    print(model," ",frames," poses, g ",range_g," maximum rudder bearing slip ",max_slip,
+        " m, elevator ",elevator_slip," m")
     stage.free()
     sim.close()
     await process_frame

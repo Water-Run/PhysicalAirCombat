@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Individually painted HS.121 1E-103, serial 2131, later Chinese 256.
 // All markings and panel joints are procedural. No reference bitmap is used.
-import * as T from "three";
-import {canvas,clamp,color,station,tau,unlit,type Station} from "./geometry";
+import {LinerMaterials} from "./liner_parts";
+import {canvas,clamp,station,tau,type Station} from "./geometry";
 import {hatch,joint,painted,prime} from "./finish";
 import shape from "../../data/shells/Trident-1E.json";
 
@@ -177,32 +177,9 @@ function wing(side:number){
   return painted(top,.446,.489,bottom);
 }
 
-export class TridentPaint {
+export class TridentPaint extends LinerMaterials {
   readonly body=fuselage();
   readonly wing=[wing(-1),wing(1)];
   readonly fin=fin();
   readonly spine=spine();
-  readonly white=color("#e7e6df",.396,.152);
-  readonly light=color("#b9c4c8",.434,.269);
-  readonly bare=color("#aaafb1",.375,.62);
-  readonly silver=color("#d0d6d4",.337,.599);
-  readonly steel=color("#777f83",.381,.664);
-  readonly wall=color("#546068",.613,.34);
-  readonly cream=color("#c6c3a9",.745,.064);
-  readonly gear=color("#b4b4ab",.469,.381);
-  readonly alloy=color("#777f82",.391,.76);
-  readonly tire=color("#222427",.785,.055);
-  readonly piston=color("#d6d7d2",.217,.902);
-  readonly rubber=color("#323538",.715,.147);
-  readonly seat=color("#597580",.758,.061);
-  readonly dark=color("#20272b",.546,.227);
-  readonly trim=color("#3e4a51",.467,.593);
-  readonly brass=color("#9f825c",.415,.55);
-  readonly cavity=color("#1a1c1d",.763,.12);
-  readonly glass=new T.MeshStandardMaterial({transparent:true,opacity:.556,color:"#294353",side:T.DoubleSide,
-    depthWrite:false,metalness:.21,roughness:.174});
-  readonly port=unlit("#ff4425");
-  readonly starboard=unlit("#56eb87");
-  readonly beacon=unlit("#ff4639");
-  readonly lamp=unlit("#fff9e6");
 }
