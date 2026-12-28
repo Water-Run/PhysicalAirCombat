@@ -51,6 +51,13 @@ struct TestConditions {
     Path path(const Airframe& own) const;
 };
 
+// Optional air-start geometry, in local runway axes. The solver owns
+// attitude and velocity from the first integration step onward.
+struct AirStart {
+    double height=2410.,speed=170.;
+    double lateral=145.,trail=154.,step=9.;
+    double separation=5025.,offset=475.;
+};
 struct Mission {
     std::string aircraft="F-20";
     Scenario scenario=Scenario::free;
@@ -74,6 +81,7 @@ struct Mission {
     bool measured=false;
     double wind_north=0.,wind_east=0.,temperature=15.,pressure_msl=1013.25;
     TestConditions test{};
+    std::optional<AirStart> airborne;
 };
 
 struct ReceivedWork {

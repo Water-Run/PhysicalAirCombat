@@ -113,6 +113,19 @@ Mission parse_mission(const json& j) {
     m.opponent=j.value("opponent",m.opponent);
     m.wingman=j.value("wingman",m.wingman);
     m.opposing_wingman=j.value("opposingWingman",std::string{});
+    if(auto it=j.find("airStart");it!=j.end()){
+        if(!it->is_object() || m.players!=1 || test.kind!=TestConditions::Kind::off ||
+            (m.scenario!=Scenario::free && m.scenario!=Scenario::formation && m.scenario!=Scenario::duel))
+            throw std::invalid_argument("Air start is incompatible with this mission");
+        auto& start=m.airborne.emplace();
+        start.height=scalar(it->value("height",2410.),480.,14600.);
+        start.speed=scalar(it->value("speed",170.),105.,405.);
+        start.lateral=scalar(it->value("lateral",145.),14.,980.);
+        start.trail=scalar(it->value("trail",154.),0.,1400.);
+        start.step=scalar(it->value("step",9.),-85.,85.);
+        start.separation=scalar(it->value("separation",5025.),600.,32000.);
+        start.offset=scalar(it->value("offset",475.),-12500.,12500.);
+    }
     m.hour=j.value("hour",16.5);
     m.fuel=j.value("fuel",.75);
     if(j.contains("humidity"))m.humidity=scalar(j.at("humidity"),0.,100.);

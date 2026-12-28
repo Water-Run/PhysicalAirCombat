@@ -66,7 +66,8 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         s.altitude_m=std::max(s.ground_m+320.,runway.threshold.alt+alt);
         if(approach)s.altitude_m=runway.threshold.alt+alt;
         s.fuel=mission.fuel;
-        s.tas_mps=std::min(tas,spec.reference_speed*1.058);
+        s.tas_mps=mission.airborne?std::min(tas,spec.reference_speed*1.48):
+                                      std::min(tas,spec.reference_speed*1.058);
         const double breeze=prevailing_speed(mission.weather);
         s.wind_north_mps=mission.measured?mission.wind_north:-.741*breeze;
         s.wind_east_mps=mission.measured?mission.wind_east:.671*breeze;
@@ -121,11 +122,12 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         const double ahead=mission.test.kind!=TestConditions::Kind::off?240.:from_ground ? 150.+i*62. : landing ? -6800.-i*1360. :
                              opposing ? 32100.+i*407. : 4600.-i*516.;
         const double right=from_ground||landing ? 0. : (i%2?1.:-1.)*i*171.;
-        const double height=from_ground ? 0. : landing ? 365.+i*80. : 2410.+i*76.;
+        const double height=mission.airborne?mission.airborne->height:
+                            from_ground ? 0. : landing ? 365.+i*80. : 2410.+i*76.;
         add_slot(i%2?(mission.aircraft=="F-20"?"MiG-29A":"F-20"):mission.aircraft,
                  mission.test.kind!=TestConditions::Kind::off && !airframe(mission.aircraft).player?
                     Control::computer:(i?Control::remote:Control::pilot),opposing?1:0,ahead,right,height,
-                 runway.heading_deg+(opposing?180:0),landing?115.:170.,landing);
+                 runway.heading_deg+(opposing?180:0),mission.airborne?mission.airborne->speed:landing?115.:170.,landing);
     }
     // Paired trials differ only in their initial geometry. Both bodies
     // use the normal integrator with the manoeuvre controller disabled.
@@ -139,16 +141,22 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     practice.alt=ground.surface(practice.lat,practice.lon)+2.;
     if(scenario==Scenario::range) slots.front()->task.waypoint=practice;
     if(scenario==Scenario::formation || scenario==Scenario::intercept) {
-        auto& wing=add_slot(mission.wingman,Control::computer,0,4450.,147.,2418.,runway.heading_deg,170.);
+        const auto& s=mission.airborne;
+        const double speed=s?s->speed:170.;
+        auto& wing=add_slot(mission.wingman,Control::computer,0,s?4600.-s->trail:4450.,
+            s?s->lateral:147.,s?s->height+s->step:2418.,runway.heading_deg,speed);
         wing.task.leader=0;
         if(scenario==Scenario::formation) {
-            auto& wing2=add_slot(mission.opponent,Control::computer,0,4410.,-163.,2412.,runway.heading_deg,170.);
+            auto& wing2=add_slot(mission.opponent,Control::computer,0,s?4600.-s->trail:4410.,
+                s?-s->lateral:-163.,s?s->height-s->step:2412.,runway.heading_deg,speed);
             wing2.task.leader=0;
         }
     }
     if(scenario==Scenario::intercept || (scenario==Scenario::duel && mission.players==1)) {
-        auto& opponent=add_slot(mission.opponent,Control::computer,1,scenario==Scenario::duel?9625.:27100.,
-             475.,2580.,runway.heading_deg+180.,175.);
+        const auto& s=mission.airborne;
+        auto& opponent=add_slot(mission.opponent,Control::computer,1,
+            s?4600.+s->separation:scenario==Scenario::duel?9625.:27100.,
+            s?s->offset:475.,s?s->height+170.:2580.,runway.heading_deg+180.,s?s->speed:175.);
         if(scenario==Scenario::intercept) {
             const auto& type=mission.opposing_wingman.empty()?mission.wingman:mission.opposing_wingman;
             auto& two=add_slot(type,Control::computer,1,27400.,-545.,2480.,runway.heading_deg+180.,175.);
