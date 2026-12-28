@@ -144,9 +144,11 @@ function panel(side:number,span:number,extent:number,wing:boolean){
   for(let i=0;i<48;i++)access(c,96+random()*966,170+random()*1650,27+random()*72,19+random()*35);
   if(wing){
     const u=1152/span,v=2048/extent;
-    const x=u*3.065,y=1024+v*2.012;
+    // Place the entire stripe inboard of the fence and aft of the
+    // leading edge, retaining the same registration on the two skins.
+    const x=u*2.423,y=1024+v*2.36;
     c.save();c.translate(x,y);c.scale(u/240,v/240);
-    emblem(c,0,0,69);c.restore();
+    emblem(c,0,0,64);c.restore();
   }
   return painted(c,.466,.106);
 }

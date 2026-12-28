@@ -8,7 +8,7 @@ const MODES_EN:=["NAV","RWS","VSL","BST","HMS","SKR","A/G"]
 const MODES_RU:=["МРШ","ДВБ","ВЕРТ","ОПТ","ШЛМ","ТО","ЗМЛ"]
 const MODES_ZH:=["导航","搜索","竖扫","格斗","头瞄","截获","对地"]
 const STORES:=["—","GUN","9L","9M","R60","R73","7","27R","POD","TRN","9B","R3S","PL2","PL5E","PL8","27T","120",
-    "EXT","EXT","EXT","EXT","EXT","EXT","EXT","EXT","EXT","PL12"]
+    "EXT","EXT","EXT","EXT","EXT","EXT","EXT","EXT","EXT","PL12","EXT"]
 var ink:=Color.WHITE
 var glow:=Color(1.,1.,1.,.141)
 var own:Dictionary
@@ -56,8 +56,8 @@ func sync(pose:Dictionary,state:Dictionary) -> void:
     own=pose
     time=s.time
     active=s.powered and int(pose.end)==0
-    mig=s.id in ["MiG-29A","J-7G","J-10A"]
-    chinese=s.id in ["J-7G","J-10A"]
+    chinese=s.id in ["J-7G","J-8I","J-10A"]
+    mig=chinese or s.id=="MiG-29A"
     var head:float=deg_to_rad(s.heading)
     world=Basis.from_euler(Vector3(deg_to_rad(s.pitch),-head,-deg_to_rad(s.roll)))
     var actual:=Vector3(pose.velocity[0],pose.velocity[1],pose.velocity[2])
@@ -184,7 +184,7 @@ func _tracking() -> void:
         _ring(q,45.*unit)
     if int(s.mode)>1:
         _text(STORES[clampi(int(s.weapon),0,STORES.size()-1)],Vector2(208.,272.)*unit,17.)
-        if not s.armed:_text("SAFE",Vector2(208.,291.)*unit,15.)
+        if not s.armed:_text("保险" if chinese else "SAFE",Vector2(208.,291.)*unit,15.)
 
 func _draw() -> void:
     if s.is_empty() or not active:return

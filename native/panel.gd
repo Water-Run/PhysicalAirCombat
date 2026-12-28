@@ -168,7 +168,10 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
         return d.lo
     match key:
         "ias": return s.cas*(.036 if metric else .0194384)
-        "alt": return 5.+s.altitude*(.01 if metric else .0328084)*(.1 if minor else 1.)
+        "alt":
+            # This face has an absolute zero and a single non-cyclic hand.
+            if finback_panel:return s.altitude*.01
+            return 5.+s.altitude*(.01 if metric else .0328084)*(.1 if minor else 1.)
         "vsi": return s.climb*(.1 if metric else .19685)
         "aoa": return s.alpha
         "g": return s.nz
@@ -182,7 +185,7 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
     var engine:Dictionary=s.engines[index]
     if key.begins_with("rpm"):return engine.n2
     if key.begins_with("egt"):return engine.egt*.01
-    if key.begins_with("oil"):return engine.oil
+    if key.begins_with("oil"):return engine.oil*(.6894757 if finback_panel else 1.)
     if key.begins_with("hyd"):return s.pressure[index]*(210. if metric else 30.)
     if key.begins_with("flow"):return engine.flow*(.001 if metric else .0022046)
     return d.lo

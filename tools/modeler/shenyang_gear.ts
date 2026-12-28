@@ -43,7 +43,7 @@ function throat(parent:T.Group,p:ShenyangFinish,left:number,right:number,fore:nu
       const a=xAt(i),b=xAt(i+1);
       const lo=lower((a+b)*.5,z)+.032,hi=roof((a+b)*.5);
       if(hi<=lo)continue;
-      box(lip,p.cover,[(a+b)*.5,(hi+lo)*.5,z],[Math.abs(b-a)*1.014,hi-lo,.013]);
+      box(lip,p.cover,[(a+b)*.5,(hi+lo)*.5,z],[Math.abs(b-a)*1.014,hi-lo,.007]);
     }
   }
   for(const x of [left,right]){
@@ -121,7 +121,9 @@ export function shenyangGear(parent:T.Group,p:ShenyangFinish,index:number,lower:
   const lens=group(light,"runway lens",[0,0,-.068]);
   disc(lens,p.white,[0,0,0],.049,26).rotation.y=Math.PI;
   const plate=leg.door,len=plate.length,front=plate.hinge[2]-len*.5,back=front+len;
-  const inner=nose?-.204:.279*s,outer=nose?.204:2.109*s;
+  // The curved door seats at |x|=.279. Recess the inner wall to
+  // accommodate the counter-rotating axle end behind that seat.
+  const inner=nose?-.204:.251*s,outer=nose?.204:2.109*s;
   const ceiling=(u:number)=>nose?.192:.507-.556*clamp((Math.abs(u)-.67)/.345)-.052*clamp((Math.abs(u)-1.89)/.2);
   throat(parent,p,Math.min(inner,outer),Math.max(inner,outer),front,back,lower,ceiling);
   const doors:T.Group[]=[];
@@ -142,7 +144,8 @@ export function shenyangGear(parent:T.Group,p:ShenyangFinish,index:number,lower:
     doors.push(moving);
   }
   return state=>{
-    const t=clamp(1-state.gear);
+    const travel=clamp(state.gear);
+    const t=1-T.MathUtils.smoothstep(travel,.105,.901);
     const angle=t*leg.retract.roll_deg*Math.PI/180;
     swing.rotation.set(t*leg.retract.pitch_deg*Math.PI/180,0,angle,"XYZ");
     if(!nose)fork.rotation.z=-angle;
@@ -151,7 +154,11 @@ export function shenyangGear(parent:T.Group,p:ShenyangFinish,index:number,lower:
     wheel.rotation.x=-state.wheel[index];
     const down=T.MathUtils.smoothstep(state.gear,0,.104);
     doors[0].rotation.z=plate.angle_deg*Math.PI/180*down;
-    if(doors.length>1)doors[1].rotation.z=-s*leg.leaves[0].angle_deg*Math.PI/180*down*T.MathUtils.smoothstep(t,0,.143);
+    if(doors.length>1){
+      const lead=leg.retract.leaf_start??0;
+      const inner=T.MathUtils.smoothstep(travel,lead,.104)*T.MathUtils.smoothstep(1-travel,0,.143);
+      doors[1].rotation.z=-s*leg.leaves[0].angle_deg*Math.PI/180*inner;
+    }
     lens.visible=state.lamps&&state.gear>.995;
   };
 }

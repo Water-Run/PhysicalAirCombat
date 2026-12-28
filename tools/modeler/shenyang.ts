@@ -112,7 +112,7 @@ export class Shenyang {
       flap.userData.axis=[0,0,1];
       flap.userData.side=s;
       flap.userData.extension=.411;
-      box(flap,p.plain,[0,-.151,-.003],[.016,.282,.207],.007);
+      box(flap,p.plain,[0,-.155,-.003],[.016,.282,.207],.007);
       rod(port,p.steel,[s*.014,.151,-.125],[s*.014,.151,.125],.011);
       const fairing=group(front,"forward service fairing");
       bulb(fairing,p.belly,[s*.353,-.596,-5.776],[.079,.058,.465],22);
@@ -184,15 +184,26 @@ export class Shenyang {
         openWell(fixed,handed(s,[.279,-.905,.631],[2.109,-.121,1.775]),true);
         openWell(fixed,handed(s,[.691,-.187,1.084],[.89,-.029,1.322]));
       }
-      const web=rows.map(q=>[q[0],q[1],q[2],q[3],q[4]*.71] as Rib);
-      foil(owner,p.blueSteel,web,s,{front:hinge-.0013,rear:hinge+.0013,uvScale:4.672});
-      const first=rows[0],last=rows.at(-1)!;
+      // Close the fuselage fillet separately. Only the exposed portion
+      // aft of the spar travels with the hydraulic ram.
+      const fixedEnd=inner?rows.findIndex(r=>r[0]===plan.flap_start_m):0;
+      if(fixedEnd<0)throw Error("J-8I: flap start is not a rib");
+      if(inner){
+        // Trim the buried root skin inside the engine compartment.
+        openWell(fixed,handed(s,[.671,-.279,1.803],[.979,.213,3.714]));
+        const fair=foil(owner,color,rows.slice(0,fixedEnd+1),s,{front:hinge-.0013,uvScale:4.672,depthUV:8.5});
+        openWell(fair,handed(s,[.671,-.279,1.803],[.979,.213,4.625]));
+      }
+      const moving=rows.slice(fixedEnd);
+      const web=moving.map(q=>[q[0],q[1],q[2],q[3],q[4]*.64] as Rib);
+      foil(owner,p.blueSteel,web,s,{front:hinge-.0013,rear:hinge+.00047,uvScale:4.672});
+      const first=moving[0],last=moving.at(-1)!;
       const start:V=[s*first[0],first[3],lerp(first[1],first[2],hinge)];
       const axis=new T.Vector3(last[0]-first[0],s*(last[3]-first[3]),
         s*(lerp(last[1],last[2],hinge)-start[2])).normalize();
       const panel=group(owner,inner?"flap":"aileron",start);
       panel.userData.hinge=hinge;panel.userData.side=s;panel.userData.axis=axis.toArray();
-      foil(panel,color,rows,s,{uvScale:4.672,depthUV:8.5,front:hinge+.0013,pivot:start});
+      foil(panel,color,moving,s,{uvScale:4.672,depthUV:8.5,front:hinge+.0013,pivot:start});
       const spars=group(owner,"wing ribs");spars.userData.internals=true;
       for(const q of rows){
         if(q[0]<2.15)continue;
@@ -204,7 +215,7 @@ export class Shenyang {
     // A short chordwise fence and tip blister on the original delta.
     // Their roots are carried by the same outboard rib as the skin.
     const pad=group(tip,"wing fence");
-    const fence=3.4;
+    const fence=plan.fence_m;
     const first=wing[6],second=wing[7];
     const blend=(fence-first[0])/(second[0]-first[0]);
     const lead=lerp(first[1],second[1],blend),h=lerp(first[3],second[3],blend);
@@ -215,7 +226,7 @@ export class Shenyang {
     const end=wing.at(-1)!;
     const cap=group(tip,"tip",[s*end[0],end[3],(end[1]+end[2])*.5]);
     cap.userData.followsWing=true;
-    bulb(cap,p.belly,[-s*.009,0,0],[.012,.021,.224],22);
+    bulb(cap,p.belly,[-s*.009,0,-.039],[.012,.021,.182],22);
     const beacon=group(cap,"lamp");
     bulb(beacon,index?p.starboard:p.port,[-s*.005,.003,-.143],[.012,.015,.051]).userData.live=true;
     // Only the two physical pairs are modelled. The legacy third pair

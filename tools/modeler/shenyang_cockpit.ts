@@ -2,7 +2,7 @@
 // J-8I: fixed three-piece windscreen and rear-hinged hood. The instrument
 // and switch layout is a period-informed interpretation, not a surveyed tub.
 import * as T from "three";
-import {batch,box,bulb,canvas,color,disc,group,line,loft,rect,ring,rod,sectionPoint,station,
+import {batch,box,bulb,canvas,color,disc,group,line,loft,quad,rect,ring,rod,sectionPoint,station,
         texture,type Station,type V} from "./geometry";
 import {screen,ShenyangFinish} from "./shenyang_finish";
 import {smoothLoft} from "./sections";
@@ -97,7 +97,7 @@ export function exteriorCockpit(front:T.Group,p:ShenyangFinish){
   box(seat,p.seat,[0,.099,.015],[.465,.619,.112],.051).rotation.x=.18;
   box(seat,p.black,[0,.464,.037],[.263,.202,.107],.037);
   for(const s of [-1,1]){
-    rod(seat,p.blueSteel,[s*.23,-.127,-.029],[s*.217,.522,.082],.018);
+    rod(seat,p.blueSteel,[s*.23,-.127,-.029],[s*.187,.508,.082],.018);
     rod(seat,p.caution,[s*.135,.513,.019],[s*.123,.571,.014],.009);
   }
   const crew=group(sill,"crew member");
@@ -128,6 +128,10 @@ function legend(parent:T.Group,text:string,pos:V,width:number,height:number,top=
   if(top)mark.rotation.x=-Math.PI/2;
 }
 
+const dialUnits:Record<string,string>={
+  ias:"×100 km/h",alt:"×100 m",mach:"×0.1",vsi:"×10 m/s",g:"g",aoa:"°",
+  fuel:"×100 kg",volts:"V",rpm:"%",egt:"×100 °C",hyd:"bar",oil:"×10 kPa",
+};
 function dial(parent:T.Group,p:ShenyangFinish,key:string,text:string,x:number,y:number,r:number,
               low:number,high:number,major=6){
   const unit=group(parent,"dial "+key,[x,y,.021]);
@@ -135,7 +139,9 @@ function dial(parent:T.Group,p:ShenyangFinish,key:string,text:string,x:number,y:
   ring(unit,p.blueSteel,[0,0,.009],r*1.052,.0019,44);
   const face=canvas(320,320);face.fillStyle="#131a18";face.fillRect(0,0,320,320);face.translate(160,160);
   face.textAlign="center";face.textBaseline="middle";
-  face.fillStyle="#edecd8";face.font="bold 22px Noto Sans SC";face.fillText(text,0,76,145);
+  face.fillStyle="#edecd8";face.font="bold 22px Noto Sans SC";face.fillText(text,0,61,125);
+  face.font="bold 18px Noto Sans SC";face.fillStyle="#c1cec6";
+  face.fillText(dialUnits[key.replace(/[01]$/,"")],0,87,124);
   const count=5*major;
   for(let i=0;i<=count;i++){
     const a=(i/count-.5)*Math.PI*1.5;
@@ -190,14 +196,56 @@ function optical(parent:T.Group,p:ShenyangFinish){
     rod(frame,p.blueSteel,[side*.107,.009,-.528],[side*.089,-.157,-.68],.0049);
     rod(frame,p.steel,[side*.097,-.089,-.511],[side*.121,-.089,-.511],.013,.013);
   }
-  ring(frame,p.brass,[0,-.117,-.563],.052,.005,40).rotation.x=Math.PI/2;
-  disc(frame,p.glass,[0,-.115,-.563],.049,40).rotation.x=-Math.PI/2;
+  rod(frame,p.dark,[0,-.135,-.556],[0,-.104,-.556],.057,.054,40);
+  ring(frame,p.brass,[0,-.104,-.556],.052,.004,40).rotation.x=Math.PI/2;
+  disc(frame,p.glass,[0,-.102,-.556],.049,40).rotation.x=-Math.PI/2;
+}
+
+// The inside view masks the outer skin to avoid a duplicate windscreen.
+// Form the fixed tub and the two returns at the base of the real canopy.
+function pressureTub(root:T.Group,p:ShenyangFinish){
+  const tub=group(root,"cockpit tub");
+  box(tub,p.cavity,[0,-.692,-1.04],[1.061,.761,.084],.021);
+  box(tub,p.dark,[0,-.306,-.921],[.947,.176,.324],.046);
+  box(tub,p.black,[0,-.228,-.874],[.884,.052,.294],.023);
+  for(const s of [-1,1]){
+    const rim:V[]=crown.map(([z,w,y])=>[s*w*1.085,y-pilot[1]-.009,z-pilot[2]]);
+    const outer=rim.map(([,y,z])=>[s*.51,Math.max(-.39,y-.045),z] as V);
+    const bottom=rim.map(([,,z])=>[s*.51,-1.059,z] as V);
+    for(let i=1;i<rim.length;i++){
+      const ledge=[rim[i-1],rim[i],outer[i],outer[i-1]];
+      const wall=[outer[i-1],bottom[i-1],bottom[i],outer[i]];
+      if(s<0){ledge.reverse();wall.reverse();}
+      quad(tub,p.dark,ledge as [V,V,V,V]);
+      quad(tub,p.cavity,wall as [V,V,V,V]);
+    }
+    line(tub,p.cockpit,rim,.013,11,1);
+    box(tub,p.dark,[s*.436,-.536,-.756],[.152,.434,.248],.018);
+    box(tub,p.black,[s*.439,-.336,-.744],[.139,.06,.252],.016);
+    const vent=group(tub,"defroster outlet",[s*.419,-.385,-.617]);
+    vent.rotation.y=-s*.319;
+    rod(vent,p.black,[0,0,-.026],[0,0,.012],.036,.039,24);
+    ring(vent,p.blueSteel,[0,0,.015],.032,.004,28);
+    for(let k=-2;k<=2;k++)box(vent,p.steel,[0,.009*k,.016],[.052,.002,.005]);
+    const conduit:V[]=[[s*.435,-.716,-.827],[s*.471,-.513,-.599],[s*.451,-.414,-.532],
+      [s*.455,-.403,-.303],[s*.445,-.397,-.119],[s*.463,-.415,.342]];
+    line(tub,p.black,conduit,.018,9,3);
+    for(let i=0;i<3;i++){
+      const z=-.369+i*.182;
+      box(tub,p.blueSteel,[s*.464,-.408,z],[.058,.055,.021],.006);
+      rod(tub,p.bright,[s*.44,-.386,z],[s*.44,-.376,z],.004,.003,9);
+    }
+    line(tub,p.steel,[[s*.195,-.72,-.909],[s*.201,-.787,-.914],[s*.209,-.869,-.946]],.018,9,4);
+    for(let i=0;i<9;i++)box(tub,p.dark,[s*(.105+i*.032),-.196,-.905],[.019,.017,.111],.005);
+    box(tub,p.cockpit,[s*.305,-.879,-.949],[.16,.191,.136],.015);
+  }
 }
 
 export class ShenyangCockpit{
   readonly root=new T.Group();
   constructor(p=new ShenyangFinish()){
     this.root.name="J-8I.pit";
+    pressureTub(this.root,p);
     finbackCanopy(this.root,p,true);
     optical(this.root,p);
     const main=group(this.root,"forward panel",[0,-.413,-.653]);
@@ -222,9 +270,9 @@ export class ShenyangCockpit{
       dial(main,p,"rpm"+i,prefix+"转速",x,.134,.045,0,120);
       dial(main,p,"egt"+i,prefix+"排温",x,.02,.045,0,12);
       dial(main,p,"hyd"+i,prefix+"液压",x,-.096,.045,0,240);
-      dial(main,p,"oil"+i,prefix+"油压",x,-.208,.039,0,120);
+      dial(main,p,"oil"+i,prefix+"油压",x,-.208,.039,0,80,4);
     }
-    legend(main,"起落架",[-.271,-.224,.021],.076,.022);
+    legend(main,"起落架",[-.247,-.224,.021],.073,.02);
     const lights=named(color("#286c32"),"green lights");
     for(const [x,y] of [[0,.009],[.015,-.007],[-.015,-.007]])disc(main,lights,[-.235+x,-.249+y,.019],.006,16);
     const gear=group(main,"undercarriage lever",[-.263,-.251,.03]);
@@ -273,7 +321,7 @@ export class ShenyangCockpit{
       rod(ped,p.steel,[0,0,0],[0,.147,.015],.018);
       box(ped,p.black,[0,.144,0],[.132,.166,.03],.011);
       for(let j=0;j<9;j++)box(ped,p.steel,[0,.078+j*.016,.016],[.114,.003,.006]);
-      const shelf=group(this.root,"side console",[s*.37,-.679,.006]);
+      const shelf=group(this.root,"side console",[s*.37,-.693,.061]);
       box(shelf,p.cockpit,[0,-.21,0],[.245,.422,1.308],.019);
       box(shelf,p.dark,[s*.109,.126,0],[.047,.338,1.285],.015);
       box(shelf,p.cockpit,[s*.105,.299,0],[.054,.024,1.264],.007);

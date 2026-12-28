@@ -63,7 +63,8 @@
         "roll_deg": 90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0,
+        "leaf_start": 0.016
       },
       "door": {
         "hinge": [
@@ -118,7 +119,8 @@
         "roll_deg": -90,
         "roll_sine_deg": 0,
         "swivel_deg": 0,
-        "shorten_m": 0
+        "shorten_m": 0,
+        "leaf_start": 0.016
       },
       "door": {
         "hinge": [

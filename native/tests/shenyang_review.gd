@@ -83,6 +83,59 @@ func _positions(f:Dictionary)->Dictionary:
         map[name]=motion.node.transform
     return map
 
+func _flight_readouts(packet:Dictionary)->void:
+    var deck=bay.rig.flight_deck
+    var state:Dictionary=packet.state.duplicate()
+    state.merge(packet.state.get("indicated",{}),true)
+    _check(deck.symbology.chinese and deck.symbology.mig,"non-metric flight display")
+    var scales:={"ias":float(state.cas)*3.6/100.,"alt":float(state.altitude)/100.,
+        "vsi":float(state.climb)/10.,"fuel":float(state.fuel)/100.,"mach":float(state.mach)*10.}
+    for i in 2:
+        scales["oil"+str(i)]=float(state.engines[i].oil)*.6894757
+        scales["rpm"+str(i)]=float(state.engines[i].n2)
+        scales["egt"+str(i)]=float(state.engines[i].egt)/100.
+    for hand in deck.needles:
+        var name:String=hand.dial.key
+        if not scales.has(name):continue
+        var shown:float=deck.value(hand.dial,state,packet.own,hand.minor)
+        _check(is_equal_approx(shown,float(scales[name])),"scale "+name)
+        scales.erase(name)
+    _check(scales.is_empty(),"missing gauge "+str(scales.keys()))
+    print("Shenyang cockpit indications ",snappedf(float(state.cas)*3.6,.1)," km/h, ",snappedf(float(state.altitude),.1)," m")
+
+func _inlet_trials()->void:
+    var cfg:={"aircraft":ID,"sandbox":1,"testHeight":1500.,"testGear":false,"testPitch":1.,"testSink":0.,
+        "weather":0,"loadout":0,"centerTank":27,"externalFuel":.75,"fuel":.575,"physicsHz":480,
+        "weatherSeed":20,"seed":82}
+    var series:=[]
+    for trial in ["slow","fast","cold"]:
+        cfg.testSpeed=180. if trial=="fast" else 35.
+        cfg.testCold=trial=="cold"
+        var start:=_call({"op":"start","config":cfg})
+        var pose:=start
+        for i in 24:pose=_call({"op":"frame","steps":12})
+        _paint(pose)
+        var measured:=[-1.,-1.]
+        for a in bay.rig.actuators:
+            if a.label!="inlet cowl":continue
+            var side:float=-1. if int(a.engine)==0 else 1.
+            var turn:float=-side*a.node.rotation.z
+            measured[a.engine]=turn
+            _check(absf(turn-float(pose.own.intake[a.engine][3][0]))<.001,"inlet hinge "+trial+str(a.engine))
+            var tip:Vector3=a.node.transform*Vector3(0.,-.292,0.)
+            _check(side*(tip.x-a.base.origin.x)<.0001,"inlet opened outwards "+trial)
+        var transfer:float=start.own.externalFuelKg-pose.own.externalFuelKg
+        var debit:float=start.state.mass-pose.state.mass
+        var fuel:float=start.state.fuel+transfer-pose.state.fuel
+        _check(absf(debit-fuel)<.025,"inner and external inventory "+trial)
+        _check(is_zero_approx(transfer) if cfg.testCold else transfer>0.,"pressure transfer "+trial)
+        print("Shenyang ",trial," inlet radians ",measured," transfer kg ",transfer," burn kg ",debit)
+        series.append(measured)
+        await _take("cowl-"+trial,Vector3(1.33,-.251,-4.488),Vector3(.74,.051,-3.876),0.,37.)
+    for i in 2:
+        _check(series[0][i]>series[1][i] and series[0][i]>series[2][i] and minf(series[1][i],series[2][i])>=0.,
+            "auxiliary intake response "+str(i))
+
 func _run()->void:
     engine=ClassDB.instantiate("FlightRuntime")
     if engine==null or not engine.open(path):
@@ -138,6 +191,7 @@ func _run()->void:
         bay.camera.cull_mask=1|4
         var airborne:=_call({"op":"frame","steps":8})
         _paint(airborne)
+        _flight_readouts(airborne)
         var before:=_call({"op":"stand","config":{"aircraft":ID,"loadout":3},"steps":8,
             "buttons":[["panel_lights",0],["nav_lights",0],["flaps",0]]})
         await _take("pit-eye",eye,eye+Vector3(0,-.18,-1.),0.,62.)
@@ -169,6 +223,7 @@ func _run()->void:
         bay.rig.inside(false)
         lamp.queue_free()
     else:_check(false,"cockpit missing")
+    if not "--pit" in OS.get_cmdline_user_args():await _inlet_trials()
     var loads:=[]
     for sign_ in [-1.,1.]:
         # AI trials accept initial conditions, not manual pilot axes.
@@ -178,14 +233,12 @@ func _run()->void:
         _call({"op":"start","config":profile})
         var peak:=0.
         var moment:=0.
-        for i in 46:
-            var packet:=_call({"op":"frame","steps":12})
-            var g:=float(packet.state.nz)
-            if i==2:
-                peak=g
-                moment=float(packet.state.sectionLoads[0])
-                _paint(packet)
-                await _take("pull" if sign_>0. else "push",Vector3(12.6,-5.082,-17.847),Vector3(0.,.23,-2.374),0.,35.)
+        var packet:Dictionary
+        for i in 3:packet=_call({"op":"frame","steps":12})
+        peak=float(packet.state.nz)
+        moment=float(packet.state.sectionLoads[0])
+        _paint(packet)
+        await _take("pull" if sign_>0. else "push",Vector3(12.6,-5.082,-17.847),Vector3(0.,.23,-2.374),0.,35.)
         loads.append([peak,moment])
     print("Shenyang initial pitch -8 / +8 deg at tick 36 [nz, root Nm] ",loads)
     _check(loads[0][0]<0. and loads[1][0]>0. and loads[0][1]*loads[1][1]<0.,"load or bending sign")
