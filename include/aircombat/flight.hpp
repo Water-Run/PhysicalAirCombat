@@ -471,8 +471,10 @@ private:
     unsigned flash_id_=0;
     void weather_step();
     std::vector<SkinCell> obstacles_;
+    std::vector<unsigned char> encounters_;
     void static_contact(AircraftSlot&);
     void advance_actor(AircraftSlot&);
+    void airframe_step(bool interacting);
     void examine_ground(AircraftSlot&, const FlightState& before);
     void update_debris(unsigned previous_serial);
     void finish_wreck(AircraftSlot&,double fraction);

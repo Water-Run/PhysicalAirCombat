@@ -66,6 +66,7 @@ struct Powerplant {
 };
 
 struct TankFeed {
+    double last_loss_kg=0.;
     Vec apparent{0.,-1.,0.};
     double last_kg=-1.,collector=0.,wet=0.,pressure=0.;
     double vent_m2=0.,outflow_kg_s=0.;
@@ -133,6 +134,10 @@ public:
     double gear_pressure() const noexcept;
     static Commands initial(const Start& start);
     void retire(){state_=SystemsState{};state_.charge=0.;state_.controls.gear=0.;}
+    void report_flow(int tank,double port,double total){
+        state_.tanks.at(tank).outflow_kg_s=port;
+        state_.controls.leak_kg_s.at(tank)=total;
+    }
     void credit_transfer(int tank,double kg){
         auto& t=state_.tanks.at(tank);
         // The transfer is not negative engine consumption: keep the

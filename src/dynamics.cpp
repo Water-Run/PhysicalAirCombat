@@ -304,6 +304,7 @@ struct Dynamics::Impl {
     }
 
     void step(const Actuators& a, double ground) {
+        if(exec.GetDeltaT()!=fixed_dt)exec.Setdt(fixed_dt);
         exec.GetPropagate()->SetTerrainElevation(ground / foot);
         exec.GetWinds()->SetGustNED(a.gust_north/foot,a.gust_east/foot,-a.gust_up/foot);
         if((a.moving_cg-gear_shift).squared()>1.e-13){

@@ -78,6 +78,7 @@ struct Crossing {
     Vec normal,arm_a,arm_b; // normal from A to B, contact arms in local axes
     int id_a=-1,id_b=-1;
     int interval_a=-1,interval_b=-1,panel_a=-1,panel_b=-1;
+    double duration_s=0.; // time shared by both faces during the sweep
 };
 
 // Small deformed convex patches. Corner bits are the three material axes.

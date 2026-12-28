@@ -217,9 +217,12 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         // Baffles delay migration. No change of Euler angle alone can
         // uncover a port during a coordinated positive-g roll.
         tank.apparent+=(local-tank.apparent)*(-std::expm1(-fixed_dt*(i==2?3.3:4.6)));
-        const double prior_loss=state_.controls.leak_kg_s[i]*fixed_dt;
+        const double prior_loss=tank.last_loss_kg;
         discharge(tank,damage,i,center,half,fuel,capacity);
         state_.controls.leak_kg_s[i]=std::clamp(tank.outflow_kg_s+damage.leak_kg_s[i],0.,std::max(0.,fuel/fixed_dt));
+        // The previous sample may have used a different integration
+        // interval. Retain its true mass debit, not a rate at the new dt.
+        tank.last_loss_kg=state_.controls.leak_kg_s[i]*fixed_dt;
         const bool dual=spec_.id=="MiG-29A" && i==2;
         // In the MiG, the two pickups are in the feed compartment, not
         // at mid-length in a single unbaffled tank running fore to aft.
