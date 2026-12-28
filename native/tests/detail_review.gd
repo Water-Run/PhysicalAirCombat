@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends SceneTree
+## A common lens for detail comparisons. Always work in aircraft metres
+## and render the imported production rig. Save the poses with the frames.
+const STAGE=preload("res://bay.gd")
+const SWEEP=preload("res://tests/gear_sweep.gd")
+const TYPES:=["MiG-29A","J-8I","F-CK-1A","J-10A","B737-800","Trident-1E","Tu-154","A340-313"]
+var bay:=STAGE.new()
+var path:=ProjectSettings.globalize_path("res://../data")
+var sim:RefCounted
+var folder:String
+var book:FileAccess
+var model:String
+var failed:=false
+var packet:Dictionary
+var views:PackedStringArray=[]
+
+func _initialize()->void:
+    var args:=OS.get_cmdline_user_args()
+    if not args.size() or not args[0].is_valid_filename() or args[0] in [".",".."]:
+        quit(2)
+        return
+    folder=ProjectSettings.globalize_path("res://../build/pictures/detail/")+args[0]+"/"
+    if DirAccess.make_dir_recursive_absolute(folder)!=OK:quit(3);return
+    book=FileAccess.open(folder+"poses.jsonl",FileAccess.WRITE)
+    sim=ClassDB.instantiate("FlightRuntime")
+    if book==null or sim==null or not sim.open(path):quit(4);return
+    root.add_child(bay)
+    bay.size=Vector2i(1360,850)
+    var models:Array=[]
+    for i in range(1,args.size()):
+        if args[i].begins_with("--views="):views=args[i].get_slice("=",1).split(",")
+        else:models.append(args[i])
+    call_deferred("run",TYPES if models.is_empty() else models)
+
+func shoot(key:String,focus:Vector3,offset:Vector3,fov:=33.)->void:
+    if views.size() and not key in views:return
+    var camera:=bay.camera
+    var at:=focus+offset
+    camera.set_perspective(fov,.012,160.)
+    camera.look_at_from_position(at,focus)
+    camera.force_update_transform()
+    bay.render_target_update_mode=SubViewport.UPDATE_ALWAYS
+    bay.repaint()
+    for delay in 4:await RenderingServer.frame_post_draw
+    var name:=model+"-"+key+".png"
+    if bay.get_texture().get_image().save_png(folder+name)!=OK:failed=true
+    book.store_line(JSON.stringify({"file":name,"type":model,"camera_m":[at.x,at.y,at.z],
+        "aim_m":[focus.x,focus.y,focus.z],"fov":fov,"gear":packet.own.gear,
+        "canopy":packet.own.canopy,"tick":packet.tick,"pose":packet.own.get("mechanism",[]),
+        "width":bay.size.x,"height":bay.size.y,"exposure":bay.studio.environment.tonemap_exposure}))
+    book.flush()
+
+func paint()->void:
+    bay.rig.restore_structure()
+    bay.rig.load_field(sim.skin_field(0))
+    bay.rig.pose(packet.own,float(packet.state.time),packet.state)
+
+func run(models:Array)->void:
+    bay.choose_backdrop(2)
+    bay.component_lighting()
+    bay.studio.environment.tonemap_exposure=.672
+    var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path+"/fleet.json"))
+    for id in models:
+        model=id
+        if not profiles.has(model) or not bay.inspect(sim,{"loadout":3,"fuel":.75},model,0,profiles[model],"guide"):
+            quit(5);return
+        var data:Dictionary=profiles[model]
+        packet=SWEEP.seek(sim,model,bay.frame,1.)
+        if packet.is_empty() or packet.own.id!=model or packet.own.gear<.995:quit(6);return
+        paint()
+        var liner:bool=data.role=="liner"
+        var eye:=Vector3(0.,data.eye_m[2],data.eye_m[0])
+        if model=="A340-313":eye=Vector3(0,1.217,-26.215)
+        var pin:Array=data.contact_m
+        var motor:Array=data.engines[0].point
+        var near:=Vector3(-absf(motor[1]),motor[2],motor[0])
+        if liner:
+            var view:=float(data.body_radius)/2.
+            if model=="B737-800":
+                for side in [-1.,1.]:
+                    await shoot("titles-port" if side<0 else "titles-starboard",Vector3(1.8*side,.48,-6.5),Vector3(side*20.,.5,0.),29.)
+                    await shoot("profile-port" if side<0 else "profile-starboard",Vector3(0.,1.5,0.),Vector3(side*61.,.46,0.),25.)
+            await shoot("front",eye+Vector3(0,-.49,.14),Vector3(-6.,1.94,-6.83)*view,34.)
+            await shoot("deck",eye+Vector3(-.34,-.16,-.35),Vector3(-2.99,.62,-2.71)*view)
+            await shoot("fan",near,Vector3(-1.6,-.835,-5.7))
+            await shoot("pod",near,Vector3(-4.67,-.983,-4.82))
+            await shoot("cabin",Vector3(-1.,.5,pin[2]-2.75),Vector3(-4.86,-.23,-1.52)*view)
+        else:
+            await shoot("front",eye+Vector3(0,-.188,-.176),Vector3(-2.88,.98,-2.38),34.)
+            await shoot("deck",eye+Vector3(0,-.13,-.055),Vector3(-1.36,.4,-.52),35.)
+            await shoot("sill",eye+Vector3(0,-.1,.12),Vector3(2.05,.22,1.063))
+            var nozzle:Node3D
+            for joint in bay.rig.actuators:
+                if joint.label=="variable nozzle" and joint.engine==0:
+                    nozzle=joint.node
+                    break
+            if is_instance_valid(nozzle):
+                var centre:Vector3=nozzle.global_position+Vector3.BACK*float(nozzle.get_meta("extension",.7))*.66
+                await shoot("petals",centre,Vector3(-1.615,.737,2.204),37.)
+                await shoot("aft",centre,Vector3(-.34,-.19,2.48),34.)
+            await shoot("exhaust",near,Vector3(-1.46,.741,2.37),38.)
+            await shoot("fin",near+Vector3(0,1.108,-.84),Vector3(-4.821,1.817,3.56),40.)
+        var ratio:=1. if not liner else 1.55
+        var strut:=Vector3(0.,-float(pin[0])*.728,float(pin[1]))
+        var main:=Vector3(-float(pin[3]),-.67*float(pin[0]),float(pin[2]))
+        await shoot("nose",strut,Vector3(-2.62,-.4,-1.11)*ratio,36.)
+        await shoot("main",main,Vector3(-2.65,-.88,1.687)*ratio,36.)
+        await shoot("bearing",main,Vector3(1.284,-1.02,-1.648)*ratio,39.)
+        if not liner and (not views.size() or "open" in views):
+            for step in 80:
+                packet=JSON.parse_string(sim.exchange(JSON.stringify({"op":"stand","steps":12,"buttons":[["canopy",1.]]})))
+                if packet.own.canopy>.998:break
+            if packet.own.canopy<.95:push_error("Could not raise "+model+" hood");failed=true
+            paint()
+            await shoot("open",eye+Vector3(0,-.2,.03),Vector3(-1.32,1.28,-1.26),37.)
+        print("Reviewed ",id,"  ",bay.size)
+    book.close()
+    bay.free()
+    sim.close()
+    await process_frame
+    quit(1 if failed else 0)

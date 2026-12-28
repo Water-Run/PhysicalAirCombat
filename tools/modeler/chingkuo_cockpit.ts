@@ -2,11 +2,12 @@
 // Single-seat production aircraft. The windscreen frame lifts with the
 // bubble, unlike the side-opening development and dual-seat airframes.
 import * as T from "three";
-import {batch,box,bulb,canvas,color,disc,group,line,loft,quad,rect,ring,rod,sectionPoint,station,
+import {flightCrew,retainers} from "./flight_crew";
+import {lerp,mesh,surface,batch,box,bulb,canvas,color,disc,group,line,loft,quad,rect,ring,rod,sectionPoint,station,
   texture,type Station,type V} from "./geometry";
 import {smoothLoft} from "./sections";
 import type {Animate} from "./mechanics";
-import {ChingKuoFinish,label,live} from "./chingkuo_finish";
+import {BARREL,ChingKuoFinish,label,live} from "./chingkuo_finish";
 import shell from "../../data/shells/F-CK-1A.json";
 import fleet from "../../data/fleet.json";
 
@@ -43,10 +44,44 @@ export function idfCanopy(parent:T.Group,p:ChingKuoFinish,inside:boolean):Animat
   for(const s of [-1,1]){
     const rail:V[]=sections.map(q=>pt(q,s*Math.PI*.5));
     const seal=inside?p.cockpit:p.pale;
+    if(!inside)retainers(hood,rail,s,.016);
     line(hood,p.black,rail,.015,9,1);
     line(hood,seal,rail.map(([x,y,z])=>[x*1.018,y-.008,z]),.018,10,2);
-    const web:Station[]=crown.map(([z,w,y])=>[z,Math.min(w*.246,.069),y-.139,y-.031,s*(w-.022),.53]);
-    if(!inside)loft(sill,seal,web,20);
+    if(!inside){
+      // A tapered return under the one-piece hood. The previous tube
+      // ended above the forebody, leaving a see-through gap at its tip.
+      const fillet=group(sill,"pressure shell return");
+      const xyz:number[]=[],tex:number[]=[],tri:number[]=[];
+      const body=smoothLoft(shell.barrel as Station[],5);
+      for(let j=0;j<crown.length;j++){
+        const [z,w,y]=crown[j],r=station(body,z);
+        const foot=sectionPoint(r,s*1.065);
+        const row:V[]=[
+          [s*Math.min(.229,w*.73),y-.189,z],[s*(w-.021),y-.028,z],
+          [s*(w+.013),y-.031,z],[s*(w+.027),y-.062,z],
+          [lerp(s*w,foot[0],.75),lerp(y,foot[1],.64),z],
+          [foot[0]*.983,foot[1]-.015,z]];
+        for(const [i,a] of row.entries()){
+          xyz.push(...a);tex.push((z-BARREL[0])/(BARREL[1]-BARREL[0]),.5-s*(.093+.0151*i));
+          if(j&&i){const k=j*row.length+i;tri.push(k-7,k-1,k,k-7,k,k-6);}
+        }
+      }
+      if(s<0)tri.reverse();
+      mesh(fillet,surface(xyz,tex,tri),p.hull);
+      const start=rail[0];
+      bulb(hood,seal,[start[0],start[1]-.008,start[2]],[.019,.018,.018],13);
+      // The outer edge of the pressure sill needs a smooth return
+      // below the moving windshield, including the front point.
+      const ahead=rail.slice(0,15);
+      for(let n=0;n<ahead.length-1;n++){
+        const a=ahead[n],b=ahead[n+1];
+        const q=(v:V):V=>[0,v[1]-.022,v[2]];
+        const f=(v:V):V=>[v[0]*.899,v[1]-.031,v[2]];
+        quad(sill,p.cockpit,[q(a),f(a),f(b),q(b)]);
+      }
+      const rim=rail.slice(2,-2).map(([x,y,z])=>[x*.992,y-.041,z] as V);
+      line(fillet,p.dark,rim,.006,7,1);
+    }
     const bearing=group(sill,"hood trunnion",[s*.155,pin[1]-.079,pin[2]+.027]);
     box(bearing,p.steel,[0,0,0],[.046,.121,.034],.009);
     for(const k of [0,1,2]){
@@ -64,6 +99,13 @@ export function idfCanopy(parent:T.Group,p:ChingKuoFinish,inside:boolean):Animat
       box(collar,p.blueMetal,[0,0,.009],[.106,.046,.006],.009);
     }
   }
+  if(!inside){
+    // Fixed contour fills the leading plinth; leave the moving lower
+    // edge free to lift. The open end of the bow turns onto the glazing.
+    loft(sill,p.upper,smoothLoft([[-5.523,.019,.124,.176],[-5.405,.094,.162,.239],
+      [-5.332,.112,.162,.258],[-5.164,.162,.128,.263],[-5.052,.205,.107,.248]],4),32);
+    line(hood,p.black,[[-.046,.283,-5.348],[0,.285,-5.349],[.046,.283,-5.348]],.012,9,3);
+  }
   rod(axis,p.blueMetal,[-.118,0,0],[.118,0,0],.013,.013,24);
   return state=>{axis.rotation.x=state.canopy*.72;};
 }
@@ -73,33 +115,9 @@ export function idfPilot(front:T.Group,p:ChingKuoFinish){
   box(pit,p.cavity,[0,-.531,.069],[.669,.123,1.807],.038);
   for(const s of [-1,1]){
     box(pit,p.cockpit,[s*.271,-.405,.104],[.087,.249,1.338],.022);
-    for(let j=0;j<10;j++)box(pit,p.steel,[s*.27,-.272,.471-j*.088],[.036,.02,.042],.008);
   }
-  box(pit,p.black,[0,-.284,-.66],[.564,.228,.298],.034);
-  box(pit,p.cavity,[0,-.114,-.596],[.143,.076,.203],.021);
-  rect(pit,p.canopy,[0,-.012,-.557],.195,.153).rotation.x=-.217;
-  const seat=group(pit,"ejection seat",[0,-.541,.057]);
-  box(seat,p.olive,[0,.263,.026],[.427,.623,.116],.045).rotation.x=.362;
-  box(seat,p.black,[0,.55,.181],[.233,.182,.144],.031);
-  for(const s of [-1,1]){
-    rod(seat,p.steel,[s*.207,.029,-.083],[s*.144,.597,.149],.018,.017,12);
-    rod(seat,p.orange,[s*.103,.578,.124],[s*.115,.631,.121],.007);
-  }
-  const pilot=group(pit,"crew member");
-  bulb(pilot,p.olive,[0,-.284,-.069],[.19,.242,.152],21);
-  bulb(pilot,p.pale,[0,-.024,.011],[.115,.135,.132],24);
-  bulb(pilot,p.black,[0,.006,-.084],[.105,.071,.067],21);
-  bulb(pilot,p.olive,[0,-.067,-.115],[.061,.058,.047],16);
-  line(pilot,p.hose,[[0,-.093,-.133],[.042,-.137,-.191],[.141,-.255,-.191],[.174,-.298,-.113]],.015,10,3);
-  for(const s of [-1,1]){
-    bulb(pilot,p.dark,[s*.111,-.04,.017],[.019,.039,.033],15);
-    line(pilot,p.harness,[[s*.11,-.129,.013],[s*.122,-.182,-.122],[s*.059,-.355,-.214]],.02,8,5);
-    box(pilot,p.steel,[s*.123,-.19,-.124],[.038,.034,.018],.004);
-    const elbow:V=[s*.189,-.341,-.058];
-    rod(pilot,p.olive,[s*.169,-.202,-.054],elbow,.059,.048,13);
-    rod(pilot,p.olive,elbow,[s*.228,-.317,-.274],.048,.035,13);
-    bulb(pilot,p.black,[s*.231,-.309,-.274],[.037,.039,.048],14);
-  }
+  optics(pit,p);
+  flightCrew(pit,"F-CK-1A");
 }
 
 function placard(parent:T.Group,text:string,at:V,w:number,h:number,faceUp=false){

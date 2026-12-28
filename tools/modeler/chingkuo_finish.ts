@@ -84,20 +84,35 @@ function fuselage(){
       panel(c,u(z),-201+rng()*402,18+34*rng(),15+14*rng());
     }
     c.fillStyle="#9c433b";c.fillRect(u(3.65),-392,17,798);
-    c.fillStyle="#394452";c.fillRect(u(-5.174),-81,127,9);
-    c.fillStyle="#b38b32";c.fillRect(u(-4.976),-42,67,16);
-    c.save();c.translate(u(-4.329),-34);c.scale(-s,1);
-    c.fillStyle="#863831";c.beginPath();c.moveTo(-43,46);c.lineTo(0,-40);c.lineTo(43,46);c.closePath();c.fill();
-    c.fillStyle="#ded9c6";c.font="bold 12px Noto Sans SC";c.textAlign="center";c.fillText("救援",0,27);
+    // Port and starboard lettering read nose-to-tail in the physical view.
+    c.save();c.translate(u(-4.628),-67);c.scale(-s,1);
+    c.fillStyle="#292d2b";c.fillRect(-71,-33,142,25);
+    c.fillStyle="#d6c697";
+    for(let j=0;j<4;j++)c.fillRect(-62,-29+j*5,56+13*(j%3),2);
+    c.fillStyle="#c08f2d";c.strokeStyle="#53492b";c.lineWidth=1.65;
+    c.beginPath();c.roundRect(-18,6,36,44,5);c.fill();c.stroke();
+    c.beginPath();
+    for(const [x,y] of [[-28,26],[-51,11],[-51,20],[-119,20],[-119,32],[-51,32],[-51,41]])c.lineTo(x,y);
+    c.closePath();c.fill();c.stroke();
+    c.fillStyle="#443921";c.font="bold 9px IBM Plex Sans, Noto Sans SC";
+    c.textAlign="center";c.fillText("RESCUE",-83,29,61);
     c.restore();
-    roundel(c,u(-2.909),22,40);
-    // The induction warning is printed, not a rod standing clear of the skin.
-    c.strokeStyle="#813530";c.lineWidth=8;
-    c.beginPath();c.moveTo(u(-2.365),32);c.lineTo(u(-2.738),94);
-    c.lineTo(u(-2.365),156);c.stroke();
-    c.save();c.translate(u(-2.484),97);c.scale(-s,1);
-    c.fillStyle="#5f3029";c.font="bold 14px IBM Plex Sans, Noto Sans SC";
-    c.textAlign="center";c.fillText("DANGER",0,4,58);c.restore();
+    c.save();c.translate(u(-4.086),-95);
+    c.fillStyle="#963a32";c.beginPath();c.moveTo(-31,-29);c.lineTo(31,-29);c.lineTo(0,25);c.closePath();c.fill();
+    c.fillStyle="#e2e1c4";c.font="bold 11px Noto Sans SC";c.textAlign="center";c.fillText("救援",0,-10);
+    c.restore();
+    roundel(c,u(-2.947),29,47);
+    c.save();c.translate(u(-2.706),45);
+    c.strokeStyle="#813530";c.lineWidth=18;c.beginPath();c.moveTo(121,0);c.lineTo(0,61);
+    c.lineTo(121,131);c.stroke();
+    for(const k of [-1,1]){
+      c.save();c.translate(64,61+34*k);c.rotate(k*.49);c.scale(-s,1);
+      c.fillStyle="#e8dcc9";c.font="bold 10px Noto Sans SC";c.textAlign="center";
+      c.fillText(k<0?"進 氣 口":"JET INTAKE",0,4,83);c.restore();
+    }
+    c.translate(76,65);c.scale(-s,1);
+    c.fillStyle="#813530";c.font="bold 15px Noto Sans SC";c.textAlign="center";c.fillText("危 險",0,5);
+    c.restore();
     c.restore();
   }
   // One radome surface for the upper and lower halves of the tapered nose.
@@ -105,6 +120,16 @@ function fuselage(){
   for(let n=0;n<8;n++)seam(c,.14*u(-6.473),h*(n+.5)/8,u(-6.473),h*(n+.5)/8);
   seam(c,u(-6.473),0,u(-6.473),h,true);
   return painted(c,.473,.104);
+}
+function strake(){
+  const c=field(2048,512,blue);
+  for(const z of [-4.024,-3.04,-2.184,-1.53,-.991,-.08,.773,1.552,2.33]){
+    const x=(z+4.417)*2048/7.017;
+    seam(c,x,0,x,512);
+    for(const y of [74,316])panel(c,x+12,y,36,31);
+  }
+  for(const y of [38,105,139,231,309,377,405,470])seam(c,14,y,2031,y);
+  return painted(c,.437,.107);
 }
 function wing(s:number,top:boolean){
   const w=1536,h=1792,c=field(w,h,top?blue:under);
@@ -160,6 +185,7 @@ export function label(text:string,w:number,h:number,background:string,ink:string
 }
 export class ChingKuoFinish{
   readonly hull=fuselage();
+  readonly strake=strake();
   readonly wings=[-1,1].map(s=>painted(wing(s,true),.486,.099,wing(s,false)));
   readonly fin=painted(tail(1),.482,.093,tail(-1));
   readonly upper=color(blue,.492,.126);

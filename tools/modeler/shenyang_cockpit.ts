@@ -2,6 +2,7 @@
 // J-8I: fixed three-piece windscreen and rear-hinged hood. The instrument
 // and switch layout is a period-informed interpretation, not a surveyed tub.
 import * as T from "three";
+import {flightCrew,retainers} from "./flight_crew";
 import {batch,box,bulb,canvas,color,disc,group,line,loft,quad,rect,ring,rod,sectionPoint,station,
         texture,type Station,type V} from "./geometry";
 import {screen,ShenyangFinish} from "./shenyang_finish";
@@ -64,6 +65,7 @@ export function finbackCanopy(carrier:T.Group,p:ShenyangFinish,inside:boolean):A
     for(const [q,section] of [[front,frontRows],[hood,rearRows]] as const){
       const bottom=section.map(r=>bend(r,s*Math.PI*.5));
       const rail:V[]=bottom.map(([x,y,z])=>[inside?x*1.077:x,y,z]);
+      if(!inside)retainers(q,rail,s,.038);
       line(q,p.dark,rail,inside?.011:.023,10,1);
       line(q,inside?p.cockpit:p.plain,rail.map(([x,y,z])=>[x*1.041,y-.013,z]),inside?.013:.024,10,1);
     }
@@ -122,40 +124,9 @@ export function exteriorCockpit(front:T.Group,p:ShenyangFinish){
   for(const s of [-1,1]){
     box(sill,p.cockpit,[.301*s,-.527,-.045],[.065,.292,1.462],.018);
     box(sill,p.dark,[.287*s,-.383,-.095],[.075,.031,1.318],.011);
-    for(let j=0;j<9;j++)box(sill,p.steel,[.286*s,-.359,-.531+j*.101],[.047,.014,.027],.005);
   }
-  const seat=group(sill,"ejection seat",[0,-.464,.212]);
-  box(seat,p.seat,[0,.099,.015],[.465,.619,.112],.051).rotation.x=.18;
-  box(seat,p.black,[0,.464,.037],[.263,.202,.107],.037);
-  for(const s of [-1,1]){
-    rod(seat,p.blueSteel,[s*.23,-.127,-.029],[s*.187,.508,.082],.018);
-    rod(seat,p.caution,[s*.135,.513,.019],[s*.123,.571,.014],.009);
-  }
-  const crew=group(sill,"crew member");
-  bulb(crew,p.seat,[0,-.306,.001],[.228,.272,.181]);
-  bulb(crew,p.plain,[0,-.024,0],[.123,.148,.143],28);
-  bulb(crew,p.dark,[0,.003,-.091],[.12,.071,.072],24);
-  bulb(crew,p.hub,[0,-.075,-.133],[.064,.067,.043]);
-  line(crew,p.black,[[0,-.099,-.146],[.042,-.177,-.194],[.15,-.24,-.188],[.184,-.362,-.108]],.019,9);
-  for(const s of [-1,1]){
-    bulb(crew,p.blueSteel,[s*.117,-.054,0],[.022,.046,.036]);
-    const band:V[]=[[s*.094,-.114,-.019],[s*.128,-.059,-.064],[s*.101,.018,-.12]];
-    line(crew,p.black,band,.009,7,4);
-    rod(crew,p.bright,[s*.113,-.007,-.083],[s*.127,-.007,-.085],.013,.011,14);
-    bulb(crew,p.seat,[s*.179,-.248,-.014],[.068,.128,.088],18);
-    const elbow:V=[s*.207,-.378,-.087],wrist:V=[s<0?-.211:.055,-.428,-.299];
-    rod(crew,p.seat,[s*.19,-.241,-.007],elbow,.068,.054,15);
-    bulb(crew,p.seat,elbow,[.052,.054,.067],15);
-    rod(crew,p.seat,elbow,wrist,.051,.043,16);
-    bulb(crew,p.dark,wrist,[.042,.037,.057],14);
-    rod(crew,p.belt,[s*.103,-.146,.038],[s*.092,-.38,-.173],.022);
-    rod(crew,p.belt,[s*.1,-.137,.038],[s*.163,-.172,-.068],.017);
-    box(crew,p.steel,[s*.119,-.15,-.081],[.045,.04,.012],.006);
-  }
-  box(sill,p.dark,[0,-.348,-.602],[.597,.261,.109],.029);
-  box(sill,p.black,[0,-.203,-.652],[.543,.032,.301],.012);
-  box(sill,p.steel,[0,-.126,-.55],[.149,.117,.063],.012);
-  rect(sill,p.glass,[0,-.029,-.54],.181,.134).rotation.x=-.277;
+  flightCrew(sill,"J-8I");
+  optical(sill,p);
 }
 
 function legend(parent:T.Group,text:string,pos:V,width:number,height:number,top=false){

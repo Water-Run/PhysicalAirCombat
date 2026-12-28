@@ -113,22 +113,40 @@ export class ChingKuo {
     openWell(fixedRoot,handed(s,[.67,-.392,1.272],[.981,.379,2.693]));
     const strake=group(root,"leading edge extension");
     const wedge:Station[]=shell.strake.map(([z,width,y])=>{
-      const b=station(skin,z)[1]*.797;
+      const inner=station(skin,z)[1];
+      const b=Math.min(width-.048,inner*lerp(.317,.776,Math.max(0,Math.min(1,(z+5.32)/2.58))));
       const half=Math.max(.022,(width-b)*.5);
-      const t=.021+.126*half;
+      const t=.016+.127*half;
       return [z,half,y-t,y+t,s*(width-half),.816];
     });
-    const shelf=loft(strake,p.upper,smoothLoft(wedge,4),34);
+    const shape=smoothLoft(wedge,4);
+    const shelf=loft(strake,p.strake,shape,44);
     openWell(shelf,handed(s,[.636,-.384,-.738],[1.244,.222,1.18]));
     const blade=group(strake,"formation strip");
     const mark=sectionPoint(station(wedge,-1.551),s*Math.PI*.488);
     bulb(blade,p.dark,mark,[.03,.035,.091],15);
     if(s<0){
       const housing=group(strake,"port service shroud");
-      const pts:Station[]=[[-3.039,.028,.232,.276,-.81],[-2.921,.081,.19,.326,-.827],
-        [-2.654,.102,.177,.342,-.868],[-2.318,.101,.177,.308,-.885],[-1.836,.088,.15,.258,-.92]];
-      loft(housing,p.dark,smoothLoft(pts,4),24);
-      disc(housing,p.cavity,[-.81,.254,-3.04],.025).rotation.y=Math.PI;
+      const pts:Station[]=[[-3.062,.055,.236,.322,-.81],[-3.012,.071,.217,.339,-.82],
+        [-2.921,.089,.198,.355,-.833],[-2.654,.111,.174,.343,-.865],
+        [-2.318,.103,.164,.312,-.885],[-1.836,.088,.15,.248,-.92]];
+      const rows=smoothLoft(pts,5);
+      loft(housing,p.dark,rows,32);
+      const rim=pts[0];
+      loft(housing,p.blueMetal,[rim,[-3.067,.052,.24,.319,-.81],[-3.061,.046,.245,.314,-.81],
+        [-3.005,.043,.242,.317,-.812]],32);
+      const mouth=disc(housing,p.cavity,[-.812,.279,-3.006],.045,28);
+      mouth.rotation.y=Math.PI;mouth.scale.y=.866;
+      for(let j=0;j<6;j++){
+        const z=-2.947+.082*j;
+        const edge=(theta:number,d:number):V=>{
+          const v=sectionPoint(station(rows,z+.042*(theta-1.)),s*theta);
+          return [v[0]-d*Math.sin(theta),v[1]+d*Math.cos(theta),v[2]];
+        };
+        const groove=Array.from({length:8},(_,i)=>edge(.275+i*.166,.001));
+        line(housing,p.cavity,groove,.011,8,2);
+        line(housing,p.blueMetal,groove.map(([x,y,z])=>[x-.001,y+.002,z+.013]),.005,7,2);
+      }
     }
     for(const [part,ribs] of [[root,wing.slice(start,plan.division+1)],[tip,wing.slice(plan.division)]] as const){
       const inner=part===root;

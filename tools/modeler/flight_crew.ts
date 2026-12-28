@@ -1,0 +1,334 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Exterior pilot, pressure equipment and cockpit furniture, in metres
+// relative to the same eye used by the flight deck. The three fits describe
+// the visible envelope. Harness and seat fittings are visual approximations.
+import * as T from "three";
+import {box,bulb,color,group,lerp,line,mesh,quad,rod,surface,tau,vec,
+        type Paint,type V} from "./geometry";
+
+export type SeatType = "J-8I"|"F-CK-1A"|"J-10A";
+const charcoal=color("#232930",.68,.102),rubber=color("#151a1e",.89,.023),
+  steel=color("#8c989f",.38,.76),pale=color("#d4d8d5",.46,.32),
+  enamel=color("#576463",.445,.232),alloy=color("#435158",.355,.74),
+  web=color("#a89e79",.834,.018),leather=color("#373e31",.81,.02),
+  warning=color("#e2ae37",.652,.071),oxide=color("#b23824",.438,.183);
+const lens=color("#182934",.108,.53);
+// Retain the optically smooth highlight rather than using the general dark rubber batch.
+lens.name="visor";lens.userData.dynamic=true;
+type Slice=[number,number,number,number,number?];
+
+// Horizontal rings, over a vertical centreline. Vary both radii with
+// height and shift the centres fore/aft. Keep continuous normals at the back.
+function form(parent:T.Group,mat:Paint,rows:Slice[],count=22){
+  const xyz:number[]=[],uv:number[]=[],faces:number[]=[];
+  for(let i=0;i<rows.length;i++){
+    const [y,rx,rz,z,exp=1]=rows[i];
+    const signed=(a:number)=>Math.sign(a)*Math.pow(Math.abs(a),exp);
+    for(let j=0;j<count;j++){
+      const a=tau*j/count;
+      xyz.push(rx*signed(Math.sin(a)),y,z-rz*signed(Math.cos(a)));
+      uv.push(j/count,i/(rows.length-1));
+      if(!i)continue;
+      const b=i*count+j,c=i*count+(j+1)%count;
+      faces.push(b-count,b,c,c,c-count,b-count);
+    }
+  }
+  for(const [n,first] of [[0,true],[(rows.length-1)*count,false]] as const)
+    for(let j=1;j<count-1;j++)faces.push(...(first?[n,n+j,n+j+1]:[n,n+j+1,n+j]));
+  return mesh(parent,surface(xyz,uv,faces),mat);
+}
+
+function sleeve(parent:T.Group,mat:Paint,from:V,to:V,r0:number,r1:number){
+  const segment=vec(to).sub(vec(from)),length=segment.length();
+  const rows:Slice[]=[[0,r0*.78,r0*.78,0],[.16*length,r0,r0*.98,0],[.46*length,r0*.93,r0*.955,.003],
+    [.69*length,r1*1.12,r1*1.13,0],[.79*length,r1*1.23,r1*1.19,-.003],[.86*length,r1,r1,0],
+    [.91*length,r1*1.11,r1*1.15,0],[length,r1*.92,r1*.94,0]];
+  const shape=form(parent,mat,rows,14);
+  shape.position.set(...from);
+  shape.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),segment.normalize());
+}
+
+function tape(parent:T.Group,mat:Paint,path:V[],width:number){
+  const arc=new T.CatmullRomCurve3(path.map(vec),false);
+  const left:V[]=[],right:V[]=[];
+  for(let i=0;i<=16;i++){
+    const p=arc.getPoint(i/16);
+    left.push([p.x-width*.5,p.y,p.z]);
+    right.push([p.x+width*.5,p.y,p.z]);
+    if(i)quad(parent,mat,[left[i-1],right[i-1],right[i],left[i]]);
+  }
+  for(const edge of [left,right])line(parent,leather,edge,.00145,5,1);
+}
+
+function oxygen(parent:T.Group,shell:Paint,side:number){
+  // Moulded mask. The two side straps return to the visor pivots.
+  form(parent,shell,[[-.122,.024,.02,-.143],[-.098,.053,.041,-.141,.78],
+    [-.072,.061,.042,-.139,.825],[-.054,.05,.032,-.14],
+    [-.032,.023,.017,-.149],[-.02,.008,.011,-.147]],16);
+  for(const s of [-1,1]){
+    line(parent,rubber,[[s*.043,-.066,-.164],[s*.078,-.056,-.114],[s*.11,-.057,-.051]],.006,7,3);
+    line(parent,leather,[[s*.046,-.103,-.139],[s*.084,-.098,-.092],[s*.113,-.074,-.044]],.006,7,3);
+    box(parent,alloy,[s*.086,-.077,-.096],[.011,.026,.023],.003).rotation.y=s*.662;
+  }
+  rod(parent,charcoal,[0,-.088,-.159],[0,-.112,-.193],.029,.022,22);
+  const curve=new T.CatmullRomCurve3([[0,-.112,-.193],[.032*side,-.159,-.225],
+    [.124*side,-.217,-.224],[.176*side,-.294,-.172],[.155*side,-.391,-.13]].map(a=>vec(a as V)));
+  mesh(parent,new T.TubeGeometry(curve,44,.0154,10),rubber);
+  const up=new T.Vector3(0,1,0);
+  for(let i=0;i<=29;i++){
+    const a=i/29,tip=i<2||i>27;
+    const c=new T.CylinderGeometry(tip?.019:.0173,tip?.019:.0173,tip?.0105:.0044,11,1,true);
+    const ridge=mesh(parent,c,tip?steel:shell);
+    ridge.position.copy(curve.getPointAt(a));
+    ridge.quaternion.setFromUnitVectors(up,curve.getTangentAt(a));
+  }
+}
+
+function helmet(member:T.Group,id:SeatType){
+  const idf=id==="F-CK-1A",early=id==="J-8I";
+  const shell=color(idf?"#abb5b6":early?"#eae4cc":"#c4ced1",.39,.18);
+  const trim=color(early?"#515c48":"#4c574e",.82,.018);
+  form(member,shell,[[-.128,.078,.089,.028,.827],[-.111,.106,.108,.019,.829],
+    [-.071,.122,.129,.015,.907],[-.012,.126,.139,.012],
+    [.028,.12,.13,.012],[.061,.107,.12,.015],[.091,.086,.097,.017],
+    [.108,.064,.076,.02],[.12,.034,.041,.023],[.124,.003,.004,.024]],32);
+  const xyz:number[]=[],uv:number[]=[],tri:number[]=[],seal:V[][]=[[],[]];
+  const count=30;
+  for(let j=0;j<=9;j++){
+    const v=j/9;
+    for(let i=0;i<=count;i++){
+      const half=early?1.204:idf?1.312:1.39;
+      const a=(i/count-.5)*half,edge=Math.pow(Math.abs(a)/half,3);
+      const y=lerp((early?.043:idf?.054:.059)-.036*edge,-.056+.031*edge+.014*Math.exp(-a*a*16),v);
+      const r=1-.091*(2*v-1)**2;
+      const p:V=[.137*Math.sin(a)*r,y,-.164*Math.cos(a)*r-.006];
+      xyz.push(...p);uv.push(i/count,v);
+      if(j===0||j===9)seal[j===0?0:1].push(p);
+      const n=j*(count+1)+i;
+      if(i&&j)tri.push(n-count-2,n-count-1,n,n-count-2,n,n-1);
+    }
+  }
+  mesh(member,surface(xyz,uv,tri),lens);
+  for(const edge of seal)line(member,rubber,edge,.004,7,1);
+  for(const s of [-1,1]){
+    const axis=(x:number,y=-.021,z=-.029):V=>[s*x,y,z];
+    bulb(member,shell,axis(.107,-.045,.012),[.024,.059,.063],17);
+    line(member,charcoal,[axis(.133,.019,-.045),axis(.135,-.034,-.041),axis(.119,-.078,-.025)],.006,8,2);
+    rod(member,charcoal,axis(.107),axis(.14),.021,.019,18);
+    rod(member,steel,axis(.139),axis(.143),.012,.012,12);
+    rod(member,rubber,axis(.143),axis(.145),.005,.005,10);
+    line(member,trim,[axis(.104,-.083,-.067),axis(.108,-.106,.014),axis(.061,-.119,.108)],.009,8,2);
+    const clip=box(member,early?oxide:alloy,axis(.126,-.044,.029),[.007,.018,.025],.002);
+    clip.rotation.x=.215;
+    for(let j=0;j<3;j++)bulb(member,alloy,axis(.11-.005*j,.03+.012*j,.052),[.003,.003,.004],7);
+  }
+  oxygen(member,trim,idf?-1:1);
+}
+
+function headBox(seat:T.Group,id:SeatType){
+  const idf=id==="F-CK-1A",early=id==="J-8I";
+  const pad=color(idf?"#474935":early?"#374033":"#655f3c",.845,.022);
+  const width=early?.262:idf?.288:.305;
+  const h=early?.104:idf?.11:.146;
+  const rear=idf?.312:.347;
+  box(seat,charcoal,[0,h-.128,rear-.074],[width,.247,.143],.024);
+  box(seat,pad,[0,h-.125,.173],[width*.827,.204,.054],.023);
+  for(const side of [-1,1]){
+    const x=side*(width*.5+.002);
+    box(seat,alloy,[x,h-.122,rear-.052],[.008,.179,.082],.004);
+    for(const y of [h-.05,h-.187])rod(seat,steel,[x,y,rear-.042],[x+side*.006,y,rear-.042],.006,.006,8);
+    for(const z of [rear-.08,rear-.029])line(seat,leather,[[x,h-.219,z],[x,h-.012,z],[x*.91,h,z],[0,h,z]],.007,6,2);
+    for(let j=0;j<4;j++)box(seat,steel,[x+side*.005,h-.14+.013*j,rear-.046],[.004,.004,.04]);
+    // The two families use different headrests. Keep the upper envelope
+    // clear of both the glazing and the rolling edge of the canopy.
+    if(!idf){
+      const loop=new T.CatmullRomCurve3([[side*.056,h-.038,.191],[side*.069,h+.006,.202],
+        [side*.091,h+.01,.23],[side*.104,h-.04,.259]].map(p=>vec(p as V)));
+      const samples=loop.getPoints(12);
+      for(let i=0;i<12;i++)rod(seat,i%2?rubber:warning,samples[i].toArray(),samples[i+1].toArray(),.006,.006,8);
+    }
+    const label=box(seat,warning,[x+side*.005,h-.076,rear-.053],[.005,.023,.043],.001);
+    label.rotation.x=.077;
+    box(seat,rubber,[x+side*.008,h-.076,rear-.054],[.002,.006,.032]);
+    box(seat,pale,[side*.083,h-.066,rear-.002],[.046,.033,.007]);
+    for(let i=0;i<3;i++)box(seat,charcoal,[side*.083,h-.075+i*.008,rear+.002],[.036,.003,.002]);
+  }
+}
+
+export function flightCrew(pit:T.Group,id:SeatType){
+  const idf=id==="F-CK-1A",early=id==="J-8I",lean=idf?.301:early?.159:.189;
+  coaming(pit,id);
+  const seat=group(pit,"ejection seat"),pilot=group(pit,"crew member");
+  const canvas=color(idf?"#354438":early?"#515943":"#43483c",.852,.019);
+  const nylon=color(idf?"#687263":early?"#787657":"#6c765e",.734,.054);
+  const dark=color(idf?"#34403b":"#454a35",.91,.014);
+  const floor=early?-.602:idf?-.61:-.771;
+  box(seat,alloy,[0,floor+.016,-.038],[.453,.086,.435],.024);
+  box(seat,dark,[0,floor+.066,-.082],[.424,.079,.398],.033);
+  box(seat,charcoal,[0,-.307,.206],[.406,.607,.086],.037).rotation.x=lean;
+  box(seat,dark,[0,-.34,.127],[.372,.49,.111],.036).rotation.x=lean;
+  headBox(seat,id);
+  for(const s of [-1,1]){
+    const rail:V=[s*.169,.031,.306],base:V=[s*.204,floor+.027,.117];
+    rod(seat,alloy,rail,base,.018,.026,12);
+    rod(seat,steel,[rail[0],rail[1]+.032,rail[2]],[rail[0],-.133,rail[2]-.033],.012,.012,10);
+    box(seat,enamel,[s*.204,-.316,.166],[.034,.399,.162],.012).rotation.x=lean;
+    for(let i=0;i<4;i++){
+      const y=-.17-i*.067, z=.166+(y+.316)*Math.tan(lean);
+      rod(seat,rubber,[s*.219,y,z],[s*.222,y,z],.021,.021,14);
+      rod(seat,steel,[s*.222,y,z],[s*.223,y,z],.015,.015,12);
+      rod(seat,charcoal,[s*.223,y,z],[s*.224,y,z],.012,.012,10);
+    }
+    line(seat,rubber,[base,[s*.192,-.251,.313],[s*.16,-.075,.341],[s*.116,-.051,.29]],.009,6,4);
+    for(const k of [-.13,-.192,-.39])box(seat,steel,[s*.202,k,.165],[.029,.028,.122],.006);
+  }
+  form(pilot,canvas,[[floor+.049,.146,.12,-.073],[floor+.151,.177,.154,-.078,.86],
+    [-.362,.178,.148,-.069,.79],[-.232,.198,.142,-.048,.75],[-.18,.185,.117,-.039,.867],
+    [-.138,.123,.087,-.018],[-.119,.096,.078,-.018]],24);
+  bulb(pilot,rubber,[0,-.133,0],[.096,.099,.092],16);
+  helmet(pilot,id);
+  for(const s of [-1,1]){
+    const shoulder:V=[s*.169,-.217,-.044],elbow:V=[s*.19,-.389,-.046],wrist:V=[s<0?-.221:idf?.206:.062,-.401,-.289];
+    bulb(pilot,canvas,shoulder,[.068,.073,.095],17);
+    sleeve(pilot,canvas,shoulder,elbow,.066,.053);
+    bulb(pilot,canvas,elbow,[.056,.056,.06],13);
+    sleeve(pilot,canvas,elbow,wrist,.053,.037);
+    bulb(pilot,charcoal,wrist,[.042,.038,.051],13);
+    for(let k=0;k<4;k++)rod(pilot,rubber,[wrist[0]-.023+k*.014,-.397,-.308],
+      [wrist[0]-.022+k*.014,-.417,-.332],.008,.006,7);
+    const thigh:V=[s*.107,floor+.117,-.091],knee:V=[s*.124,floor+.148,-.433];
+    sleeve(pilot,canvas,thigh,knee,.077,.066);
+    bulb(pilot,dark,knee,[.065,.072,.068],14);
+    // Collar, yoke, two webbing layers and the metal adjustment slides.
+    line(pilot,nylon,[[s*.076,-.169,.056],[s*.124,-.14,.006],[s*.155,-.204,-.1],[s*.154,-.28,-.15]],.027,10,3);
+    tape(pilot,web,[[s*.091,-.17,.114],[s*.114,-.129,.023],[s*.126,-.154,-.096],
+      [s*.112,-.207,-.184],[s*.092,-.334,-.208],[s*.038,-.452,-.208]],.039);
+    for(const y of [-.209,-.252]){
+      const x=s*(y<-.221?.102:.113),z=y<-.221?-.209:-.194;
+      box(pilot,alloy,[x,y,z],[.054,.027,.013],.004);
+      box(pilot,web,[x,y,z-.007],[.037,.018,.006]);
+      rod(pilot,steel,[x-.021,y+.001,z-.012],[x+.021,y+.001,z-.012],.003,.003,8);
+    }
+    box(pilot,nylon,[s*.124,-.349,-.187],[.077,.106,.041],.012).rotation.y=-s*.253;
+    box(pilot,dark,[s*.124,-.317,-.207],[.077,.023,.013],.005);
+    box(pilot,nylon,[s*.226,-.252,-.058],[.027,.065,.093],.01);
+    for(let j=0;j<3;j++)box(pilot,j===1?web:dark,[s*.241,-.238-.011*j,-.05],[.003,.006,.053]);
+  }
+  rod(pilot,steel,[0,-.45,-.198],[0,-.45,-.223],.033,.033,12);
+  rod(pilot,charcoal,[0,-.45,-.224],[0,-.45,-.23],.023,.023,12);
+  // Rear instrument shelf and restrained looms, fixed to the airframe.
+  const rearEnd=early?.875:idf?1.384:1.146;
+  const deck=early?-.304:idf?-.193:-.209;
+  box(pit,charcoal,[0,deck-.126,(rearEnd+.318)/2],[.512,.213,rearEnd-.318],.033);
+  for(const s of [-1,1]){
+    box(pit,alloy,[s*.131,deck-.001,.56],[.183,.102,.314],.014);
+    for(let k=0;k<8;k++)box(pit,rubber,[s*.136,deck+.052,.443+.031*k],[.13,.004,.009]);
+    for(let k=0;k<3;k++)line(pit,k===2?enamel:rubber,[[s*(.036+.017*k),deck+.015,.331],
+      [s*(.111+.024*k),deck+.058,.384],[s*(.235+.008*k),deck+.03,.456],
+      [s*(.234+.009*k),deck+.024,.696],[s*.179,deck-.065,rearEnd-.05]],.007,6,5);
+  }
+  for(const z of [.405,.718]){
+    rod(pit,alloy,[-.236,deck-.004,z],[.236,deck-.004,z],.015,.016,12);
+    for(const s of [-1,1])bulb(pit,steel,[s*.229,deck+.004,z],[.013,.008,.014],9);
+  }
+}
+
+
+// Fixed light shield and equipment between sill and glare glass. No baked
+// symbology: the separate first-person instruments read the live state.
+function coaming(tub:T.Group,id:SeatType){
+  const idf=id==="F-CK-1A",old=id==="J-8I";
+  const z=idf?-.666:old?-.632:-.691;
+  const top=idf?-.124:old?-.174:-.181;
+  const width=idf?.302:old?.29:.337;
+  const fascia=color(old?"#425755":idf?"#414955":"#3b4346",.583,.245);
+  const shroud=color("#1a222b",.844,.067);
+  const lip:V[]=[];
+  const at=(t:number,f:number):V=>{
+    const a=Math.abs(t),curve=.037*t*t+(idf?.073:old?.03:.048)*Math.pow(a,5);
+    return [t*width*(1-.11*f),top-curve-.052*f*f,z+.103-f*(.326-.073*t*t)];
+  };
+  for(let i=0;i<=24;i++){
+    const t=i/12-1,t0=(i-1)/12-1;
+    const q=at(t,0);lip.push(q);
+    if(i){
+      const foot=(u:number):V=>[u*width*.937,top-.303,z+.091];
+      quad(tub,fascia,[foot(t0),foot(t),q,at(t0,0)]);
+      for(let j=0;j<6;j++){
+        const f=j/6,g=(j+1)/6;
+        quad(tub,shroud,[at(t0,f),at(t,f),at(t,g),at(t0,g)]);
+      }
+    }
+  }
+  line(tub,rubber,lip,.01,8,1);
+  for(const s of [-1,1]){
+    const board:V=[width*s*.932,top-.142,z-.031];
+    box(tub,shroud,board,[.025,.156,.206],.012);
+    for(let j=0;j<5;j++){
+      const x=s*(.528+.077*j);
+      const slot=(t:number):V=>{const [x_,y,z_]=at(x,t);return [x_,y+.003,z_];};
+      line(tub,charcoal,[slot(.182),slot(.325),slot(.475),slot(.616)],.0052,6,1);
+      bulb(tub,steel,slot(.706),[.0032,.0029,.0032],7);
+    }
+    if(idf){
+      const x=s*.201;
+      box(tub,shroud,[x,top-.018,z+.045],[.085,.07,.077],.009);
+      for(const dx of [-.018,.018]){
+        const k=dx<0?warning:oxide;
+        box(tub,rubber,[x+dx,top-.019,z+.085],[.029,.025,.01],.003);
+        box(tub,k,[x+dx,top-.02,z+.091],[.024,.019,.003]);
+      }
+    }
+    const tube=old?1:0;
+    for(let row=0;row<2+tube;row++)for(let k=0;k<3;k++){
+      const x=s*(.048+(width-.086)*k/2);
+      const y=top-.103-.065*row;
+      if(!old && row===0)continue;
+      rod(tub,rubber,[x,y,z+.089],[x,y,z+.11],.03,.03,18);
+      rod(tub,alloy,[x,y,z+.11],[x,y,z+.112],.027,.026,18);
+      rod(tub,charcoal,[x,y,z+.112],[x,y,z+.115],.024,.024,18);
+    }
+    if(!old){
+      box(tub,rubber,[s*.157,top-.107,z+.109],[.151,.113,.022],.008);
+      box(tub,color("#182731",.29,.42),[s*.157,top-.107,z+.122],[.124,.093,.006]);
+      for(let i=0;i<6;i++)box(tub,alloy,[s*(.098+.024*i),top-.056,z+.13],[.014,.007,.01]);
+    }
+    // Side console combs, stepped switch rails and a throttle quadrant.
+    const ry=old?-.35:idf?-.268:-.425;
+    for(let n=0;n<5;n++){
+      const x=s*(old?.291:idf?.276:.298),base=.16-.131*n;
+      box(tub,fascia,[x,ry-.018,base],[.085,.068,.122],.006);
+      box(tub,charcoal,[x,ry+.018,base],[.079,.006,.114],.003);
+      for(const dz of [-.031,0,.031]){
+        box(tub,steel,[x+s*.014,ry+.022,base+dz],[.022,.004,.003]);
+        const pin:V=[x-s*.016,ry+.036,base+dz-.004];
+        rod(tub,n===1?oxide:pale,[pin[0],ry+.018,pin[2]+.004],pin,.004,.0035,6);
+      }
+    }
+    const x=s===1?(idf?.203:.059):-.216;
+    rod(tub,alloy,[x,ry-.191,-.276],[x,-.412,-.306],.016,.012,10);
+    box(tub,shroud,[x,-.391,-.307],[.041,.09,.055],.012).rotation.x=.122;
+  }
+  const w=idf?.145:old?.093:.144;
+  for(const s of [-1,1]){
+    line(tub,rubber,[[w*s,top+.005,z+.06],[w*s*1.01,top+.018,z+.028],
+      [w*s*.92,top+.008,z-.098],[w*s*.765,top-.027,z-.191]],.0065,7,3);
+  }
+}
+
+// The fasteners follow each moving rim rather than remaining on the body
+// when the hood is lifted. Pass physical points in the parent frame.
+export function retainers(node:T.Group,points:V[],s:number,gauge:number){
+  const count=Math.max(2,Math.round(Math.abs(points.at(-1)![2]-points[0][2])/.091));
+  const arc=new T.CatmullRomCurve3(points.map(vec));
+  const gasket:V[]=[];
+  for(let k=0;k<=count;k++){
+    const q=arc.getPointAt(k/count);
+    gasket.push([q.x-s*gauge*.72,q.y-.009,q.z]);
+    if(k===0||k===count)continue;
+    const x=q.x+s*gauge;
+    rod(node,alloy,[x-s*.003,q.y,q.z],[x+s*.002,q.y,q.z],.0053,.0053,8);
+    rod(node,pale,[x+s*.002,q.y,q.z],[x+s*.0027,q.y,q.z],.00275,.00275,6);
+  }
+  line(node,rubber,gasket,.0048,7,2);
+}

@@ -2,6 +2,7 @@
 // Single-seat J-10A. All cockpit devices are relative to the design eye.
 // Native screen and switch tags connect to the existing physical state.
 import * as T from "three";
+import {flightCrew,retainers} from "./flight_crew";
 import {batch,box,bulb,canvas,color,disc,group,hoop,lerp,line,loft,mesh,rect,ring,rod,smooth,
   sectionPoint,station,surface,texture,type V,type Station} from "./geometry";
 import {smoothLoft} from "./sections";
@@ -73,6 +74,10 @@ export function dragonCanopy(parent:T.Group,p:DragonFinish,eye:V,inside:boolean,
     line(base,p.dark,edge.map(([x,y,z])=>[x*.983,y-.029,z] as V),.009,8);
     const sill=back.map(row=>sectionPoint(row,side*Math.PI*.5));
     lean(line(wind,p.frame,front.map(row=>sectionPoint(row,side*Math.PI*.5)),.016,8));
+    if(!inside){
+      // Use the same rake as the rail for small fittings too.
+      retainers(bubble,sill.map(([x,y,z])=>[x,y,z-.246*(y-.991)*(1.-smooth((Math.abs(z-split)-.065)/.53))]),side,.017);
+    }
     lean(line(bubble,p.black,sill,.018,8));
     lean(line(bubble,p.frame,sill.map(([x,y,z])=>[x*.978,y+.012,z] as V),.016,8));
     rod(base,p.steel,[side*.072,rear[1]-.007,rear[2]],[side*.183,rear[1]-.007,rear[2]],.021,.021);
@@ -109,58 +114,8 @@ export function dragonSeat(parent:T.Group,p:DragonFinish,eye:V){
     box(tube,p.wall,[side*.318,-.601,-.134],[.038,.568,1.432],.015);
     rod(tube,p.dark,[side*.245,-.9,.244],[side*.249,.091,.389],.023,.017);
   }
-  box(tube,p.black,[0,-.308,-.564],[.687,.178,.135],.051).rotation.x=-.135;
-  box(tube,p.frame,[0,-.144,-.595],[.276,.044,.124],.012);
-  box(tube,p.glass,[0,-.025,-.603],[.249,.176,.005],.001).rotation.x=-.275;
-  const chair=group(parent,"ejection seat",eye);
-  box(chair,p.black,[0,-.51,.188],[.493,.853,.131],.051).rotation.x=.188;
-  box(chair,p.olive,[0,-.421,.098],[.445,.619,.123],.049).rotation.x=.178;
-  box(chair,p.frame,[0,-.749,-.106],[.541,.104,.543],.034);
-  box(chair,p.seat,[0,-.677,-.109],[.512,.084,.494],.036);
-  box(chair,p.black,[0,.021,.27],[.335,.296,.174],.04);
-  box(chair,p.olive,[0,.031,.192],[.261,.228,.065],.029);
-  line(chair,p.ochre,[[-.09,-.69,-.347],[-.064,-.603,-.365],[0,-.587,-.358],
-    [.063,-.603,-.365],[.09,-.69,-.347]],.011,8,3);
-  for(const side of [-1,1]){
-    rod(chair,p.steel,[side*.209,-.825,.171],[side*.191,.09,.342],.026);
-    rod(chair,p.dark,[side*.164,-.718,.25],[side*.164,-.152,.349],.024,.021);
-    line(chair,p.ochre,[[.059*side,.114,.221],[.112*side,.17,.236],[.146*side,.147,.239],[.158*side,.076,.219]],.009);
-  }
-  const crew=group(chair,"crew member");
-  bulb(crew,p.seat,[0,-.356,-.013],[.216,.32,.144],20);
-  bulb(crew,p.light,[0,-.011,.018],[.136,.156,.16],32);
-  const visor=color("#161f27",.196,.43);
-  for(const side of [-1,1]){
-    bulb(crew,p.dark,[side*.124,-.031,.008],[.024,.068,.053],16);
-    rod(crew,p.steel,[side*.135,.019,-.016],[side*.149,.019,-.016],.018,.018,14);
-    line(crew,p.black,[[side*.115,-.018,-.034],[side*.088,-.094,-.084],[side*.036,-.121,-.133]],.008);
-  }
-  const visorXYZ:number[]=[],visorUV:number[]=[],visorTri:number[]=[];
-  for(let j=0;j<=9;j++)for(let i=0;i<=32;i++){
-    const a=-1.34+2.68*i/32;
-    const y=.068-.115*j/9-.018*Math.abs(Math.sin(a));
-    const r=Math.sqrt(Math.max(.01,1.-((y+.011)/.159)**2));
-    visorXYZ.push(.149*r*Math.sin(a),y,.01-.179*r*Math.cos(a));
-    visorUV.push(i/32,j/9);
-    const k=j*33+i;
-    if(i&&j)visorTri.push(k-34,k-33,k,k-34,k,k-1);
-  }
-  mesh(crew,surface(visorXYZ,visorUV,visorTri),visor);
-  bulb(crew,p.frame,[0,-.078,-.127],[.072,.064,.064],20);
-  rod(crew,p.dark,[0,-.116,-.133],[.018,-.123,-.188],.036,.028,16);
-  for(let j=0;j<5;j++)rod(crew,p.black,[-.029,-.062-.007*j,-.181],
-    [.029,-.062-.007*j,-.181],.002,.002,6);
-  line(crew,p.dark,[[.018,-.094,-.175],[.073,-.19,-.214],[.154,-.289,-.193],[.162,-.451,-.134]],.014);
-  for(const side of [-1,1]){
-    rod(crew,p.seat,[side*.15,-.253,-.023],[side*.221,-.503,-.094],.073,.056);
-    rod(crew,p.seat,[side*.221,-.503,-.094],[side*.115,-.487,-.302],.059,.044);
-    bulb(crew,p.black,[side*.115,-.49,-.329],[.051,.056,.075],14);
-    rod(crew,p.seat,[side*.107,-.578,-.086],[side*.152,-.537,-.454],.075,.07);
-    rod(crew,p.olive,[side*.152,-.537,-.454],[side*.130,-.84,-.548],.071,.052);
-    box(crew,p.black,[side*.13,-.828,-.609],[.092,.084,.178],.017);
-    rod(crew,p.olive,[side*.138,-.149,-.091],[side*.062,-.563,-.156],.024,.028);
-    ring(crew,p.steel,[side*.107,-.296,-.147],.025,.004,14);
-  }
+  new Sight(tube,"J-10A");
+  flightCrew(tube,"J-10A");
 }
 
 function caption(parent:T.Group,text:string,pos:V,width:number,height:number,angle=0.){

@@ -248,36 +248,38 @@ function narrowBody(c:Context,type:Sheet,side:number){
       }
       // The aft red panel wraps the barrel. The sweeping white return
       // lines stay registered across the mid-body and tail meshes.
-      c.fillStyle=red;c.beginPath();c.moveTo(x(.187),22);
-      c.bezierCurveTo(x(.253),7,x(.56),24,x(.735),-146);
-      c.bezierCurveTo(x(.779),-185,x(.814),-315,x(.838),-391);
-      c.lineTo(x(1.01),-391);c.lineTo(x(1.01),399);c.lineTo(x(.574),399);
-      c.bezierCurveTo(x(.543),231,x(.532),79,x(.365),54);
-      c.bezierCurveTo(x(.277),34,x(.246),66,x(.187),66);
+      // Positions in fractions of the painted fuselage length. The
+      // forward scroll rises into the first cabin windows. Its lower
+      // contour thins as it meets the overwing exits.
+      c.fillStyle=red;c.beginPath();c.moveTo(x(.201),58);
+      c.bezierCurveTo(x(.262),92,x(.323),-17,x(.495),-23);
+      c.bezierCurveTo(x(.603),-31,x(.667),-76,x(.741),-157);
+      c.bezierCurveTo(x(.779),-199,x(.814),-315,x(.838),-391);
+      c.lineTo(x(1.01),-391);c.lineTo(x(1.01),399);c.lineTo(x(.589),399);
+      c.bezierCurveTo(x(.548),196,x(.549),31,x(.475),9);
+      c.bezierCurveTo(x(.329),8,x(.265),146,x(.191),117);
+      c.bezierCurveTo(x(.151),98,x(.168),-52,x(.184),-56);
+      c.bezierCurveTo(x(.184),-84,x(.199),-87,x(.199),-57);
+      c.bezierCurveTo(x(.214),-63,x(.219),-15,x(.207),2);
+      c.bezierCurveTo(x(.199),-39,x(.181),31,x(.201),58);
       c.closePath();c.fill();
-      c.save();c.translate(x(.189),27);c.scale(-s,1.);
-      c.fillStyle=red;c.beginPath();c.moveTo(48,-7);
-      c.bezierCurveTo(0,-26,-49,6,-49,32);
-      c.bezierCurveTo(-43,52,5,38,19,34);
-      c.bezierCurveTo(1,34,-29,29,-25,15);
-      c.bezierCurveTo(-21,-1,-7,7,-12,16);
-      c.bezierCurveTo(14,20,2,-13,30,0);c.fill();
-      for(const [a,b,r] of [[-35,1,14],[-14,-12,12],[7,-12,9]]){c.beginPath();c.arc(a,b,r,0,tau);c.fill();}
-      c.restore();
       for(let i=0;i<3;i++){
         c.strokeStyle="#fffaf4";c.lineWidth=7.+i*3.;
-        c.beginPath();c.moveTo(x(.348),38.+i*4.);
-        c.bezierCurveTo(x(.61),29-i*15,x(.712+i*.029),113+i*8,x(.753+i*.037),398);c.stroke();
+        c.beginPath();c.moveTo(x(.498),-6.);
+        c.bezierCurveTo(x(.676),-18-i*15,x(.697+i*.029),47+i*8,x(.768+i*.037),398);c.stroke();
       }
-      // Map the inscription back to a constant height above the real
-      // cut-out windows. Both sides have legible lettering.
-      c.save();c.translate(x(.366),-138);c.scale(.85,1.);
-      c.font="italic 500 67px Arial, sans-serif";c.textAlign="center";c.textBaseline="middle";c.fillStyle=ink;
-      c.fillText("FUZHOU AIRLINES",0,0);c.restore();
-      c.save();c.translate(x(.258),-138);c.scale(.92,1.);
-      c.fillStyle=ink;c.font='bold 68px "Microsoft YaHei","Noto Sans CJK SC",sans-serif';
-      c.textAlign="center";c.textBaseline="middle";c.fillText(s===1?"空航州福":"福州航空",0,0);c.restore();
-      c.save();c.translate(x(.193),-139);c.scale(.69,1.);fortune(c,0,0,71,s<0);c.restore();
+      // Constrain the two alphabets independently by the measured advance
+      // of the selected font. This also works with the Linux font fallback.
+      const title=(text:string,start:number,end:number,font:string)=>{
+        c.save();c.font=font;c.textAlign="center";c.textBaseline="middle";c.fillStyle=ink;
+        const width=c.measureText(text).width;
+        if(!(width>0))throw new Error("Missing airline title font");
+        c.translate(x((start+end)/2),-160);c.scale((end-start)*w/width,1);
+        c.fillText(text,0,0);c.restore();
+      };
+      title("FUZHOU AIRLINES",.311,.510,"italic 500 68px Arial, sans-serif");
+      title(s===1?"空航州福":"福州航空",.219,.302,'600 59px "Microsoft YaHei","Noto Sans CJK SC",sans-serif');
+      c.save();c.translate(x(.194),-160);c.scale(.62,1.);fortune(c,0,0,65);c.restore();
       lettering(c,"B-1348",x(.723),-112,28,ink);
       lettering(c,"737-800",x(.089),36,11,ink);
       for(const u of [.1285,.807]){
