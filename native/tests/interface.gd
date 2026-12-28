@@ -29,6 +29,9 @@ func run(workflow:Node)->void:
     qa=workflow
     app=qa.app
     h=app.home
+    if "--tank-qa" in app.arguments:
+        await _tank_route("--tank-eagle" in app.arguments)
+        return
     if "--firebird-ui-qa" in app.arguments:
         await _firebird_route()
         return
@@ -134,6 +137,8 @@ func run(workflow:Node)->void:
     app._quit(0 if app.error_count==0 else 1)
 
 func _flight_route()->void:
+    if qa.mobile:app.get_window().content_scale_size=Vector2i(1300,740)
+    await app.get_tree().process_frame
     app.preferences.language="zh_CN"
     app.preferences.palette=1
     app.preferences.accent=3
@@ -448,4 +453,151 @@ func _firebird_route()->void:
     await _shot("j10-replay")
     app._end_replay()
     print("FIREBIRD UI COMPLETE  ",tick," ticks, errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _compare_tanks(rig:Node,own:Dictionary,count:int,section:bool)->bool:
+    var seen:=[]
+    for action in rig.actuators:
+        if action.label!="store" or not action.node.visible or action.node.get_child_count()==0:continue
+        var slot:int=action.slot
+        var item:Node3D=action.node.get_child(0)
+        var id:=str(item.get_meta("type","")).trim_prefix("store-").to_int()
+        if id not in N.TANK_TYPES:continue
+        if not qa.ensure(slot<own.mounts.size() and slot not in seen,"duplicate tank slot "+str(slot)):return false
+        var mount:Array=own.mounts[slot]
+        if not qa.ensure(id==int(mount[0]) and mount[1]<2 and mount.size()>=12 and mount[9]>0.,"tank id or telemetry mismatch "+str(slot)):return false
+        if section:
+            var core=item.get_node_or_null("FunctionalGroups")
+            if not qa.ensure(core!=null and core.visible and is_equal_approx(core.fuel_fill,float(mount[8])/float(mount[9])),
+                    "tank gauge mismatch at slot %d (expected %.5f, got %.5f)"%[slot,mount[8]/mount[9],core.fuel_fill if core!=null else -1.]):return false
+            if not qa.ensure(core.transferring==(mount[10]>0.) and core.leaking==(mount[11]>0.),"tank flow mismatch"):return false
+        seen.append(slot)
+    return qa.ensure(seen.size()==count,"physical tank mesh count %s should be %d"%[seen,count])
+
+func _tank_route(eagle:bool)->void:
+    const FIT=preload("res://loadout.gd")
+    var id:="F-15C" if eagle else "J-10A"
+    var prefix:="tank-"+id+"-"
+    app.preferences.merge({"language":"zh_CN","palette":0 if eagle else 1,"accent":4 if eagle else 0,
+        "stats_mode":1,"backdrop":3,"mirror":true},true)
+    app._save_settings()
+    if qa.mobile:app.get_window().content_scale_size=Vector2i(1300,740)
+    await app.get_tree().process_frame
+    app.selection.merge({"scenario":4,"weather":0,"fuel":.5,"loadout":3,"hour":10.},true)
+    h._navigate(6)
+    var cases:=[["J-7G",21,22],["MiG-29A",18,0],["F-20",19,19],["F-15C",17,17],["J-10A",24,25]]
+    if eagle:cases.reverse()
+    for row in cases:
+        if not _select(h.page.get_node("LoadoutAircraft"),row[0]):return
+        if not qa.ensure(FIT.KEYS.all(func(k):return not app.selection.has(k)),"old loadout followed selection"):return
+        if not qa.ensure(h.page.has_node("TankTab"),"no tank compatibility "+row[0]):return
+        if h.tank_page:h.page.get_node("StationTab").pressed.emit()
+        if row[0]=="J-10A":
+            if not _select(h.page.get_node("station_2"),26) or not _select(h.page.get_node("station_4"),14):return
+        elif row[0]=="F-15C":
+            for k in [0,2,4,6]:
+                if not _select(h.page.get_node("station_"+str(k)),16):return
+        h.page.get_node("TankTab").pressed.emit()
+        if not _select(h.page.get_node("CenterTank"),row[1]):return
+        if row[2]!=0:
+            if not _select(h.page.get_node("WingTank0"),row[2]):return
+            var right:OptionButton=h.page.get_node("WingTank1")
+            if not qa.ensure(right.disabled and right.get_item_metadata(right.selected)==row[2],"mirror choice"):return
+        h.page.get_node("ExternalFuelValue").value=75.
+        var fit:Dictionary=h._stores_for(app.selection)
+        var summary:=FIT.summary(fit)
+        if not qa.ensure(h.external_percent.value==75. and h.load_total.text=="%.1f kg"%summary.total,"fuel selector mismatch"):return
+        if not qa.ensure(app.bay.frame.own.id==row[0] and int(app.bay.frame.own.centerTank)==row[1],"bay type or centre mismatch"):return
+        await _shot("tank-config-"+row[0],6)
+        var footer:Label=h.page.get_node("StoresSummary")
+        for line in footer.text.split("\n"):
+            var measured:=C.font(2).get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,footer.get_theme_font_size("font_size"))
+            if not qa.ensure(measured.x<=footer.size.x,"clipped stores summary"):return
+        if not _compare_tanks(app.bay.rig,app.bay.frame.own,summary.tanks,false):return
+        if row[0] in ["J-10A","F-15C"]:
+            h.page.get_node("StationTab").pressed.emit()
+            if not qa.ensure(fit.stations==([16,16,16,16,16,16,16,16] if row[0]=="F-15C" else [25,25,26,26,14,14]),"training loadout mismatch"):return
+            await _shot("tank-stations-"+row[0],5)
+            h._inspection(5)
+            await _shot("tank-core-"+row[0],6)
+            if not _compare_tanks(app.bay.rig,app.bay.frame.own,summary.tanks,true):return
+            h._inspection(0)
+        if row[0]==id:
+            h.performance.heading.pressed.emit()
+            await _shot("tank-performance-"+id,6)
+            h.performance.heading.pressed.emit()
+            break
+    var loaded:=FIT.summary(h._stores_for(app.selection))
+    var saved:Dictionary=app.selection.duplicate(true)
+    h._navigate(0)
+    if not qa.ensure(saved==app.selection,"home discarded loadout"):return
+    await _shot(prefix+"home",12)
+    h.primary.pressed.emit()
+    for i in 3800:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
+        await app.get_tree().process_frame
+    if not qa.ensure(app.mode==app.State.LOCAL and app.frame.own.id==id,"tank flight unavailable"):return
+    app._command("camera",2.)
+    await _shot(prefix+"airborne",14)
+    app.inspection_menu.select(5)
+    await _shot(prefix+"section",10)
+    if not _compare_tanks(app.flight.ownship,app.frame.own,loaded.tanks,true):return
+    app.inspection_menu.select(0)
+    app._command("pause")
+    var tick:int=app.frame.tick
+    var own:Dictionary=app.frame.own
+    var pause=app.hud.pause_sheet
+    pause._change(3)
+    await _shot(prefix+"pause",5)
+    if not qa.ensure(pause.overview.size.y>=165.,"overlapping pause rail"):return
+    for child in pause.battle.get_children():
+        if child is Button and (child.tooltip_text.contains("挂载连接") or child.tooltip_text.contains("检查安装部件")):
+            if not qa.ensure(child.size.y>40.,"overlapping station label"):return
+    pause.battle.get_node("FuelTab").pressed.emit()
+    var kg:String=pause.battle.get_node("ExternalReading").text
+    if not qa.ensure(kg=="%.1f / %.1f kg"%[own.externalFuelKg,own.externalCapacityKg] and own.externalFuelKg<=loaded.fuel+.01 and absf(own.externalCapacityKg-loaded.capacity)<.02,"pause fuel mismatch"):return
+    await _shot(prefix+"fuel",5)
+    app._command("replay")
+    if not qa.ensure(app.mode==app.State.REPLAY,"missing tank replay"):return
+    app.playback.playing=false
+    var rerun:Dictionary=app.tape.rerun_config()
+    if not qa.ensure(rerun.get("centerTank",0) is int and rerun.get("wingTanks",[]).all(func(v):return v is int),"tank ids lost type"):return
+    if not qa.ensure(FIT.matches(saved,h._stores_for(rerun)),"tank replay config mismatch"):return
+    app.playback.inspection.select(5)
+    app.playback.seek(0)
+    await _shot(prefix+"replay-initial")
+    if not _compare_tanks(app.flight.ownship,app.playback.frame.own,loaded.tanks,true):return
+    app.playback.seek(app.playback.ticks.size()-1)
+    await _shot(prefix+"replay")
+    var replay:Dictionary=app.playback.frame
+    if not qa.ensure(tick==int(replay.tick) and replay.own.mounts==own.mounts and replay.own.externalFuelKg==own.externalFuelKg,"replay result mismatch"):return
+    if not _compare_tanks(app.flight.ownship,replay.own,loaded.tanks,true):return
+    app._end_replay()
+    app._command("pause")
+    app.driver.button("jettison_tanks")
+    for i in 50:
+        await app.get_tree().process_frame
+        if app.frame.own.externalCapacityKg<=0.:break
+    await _shot(prefix+"released",5)
+    var released:Dictionary=app.frame.own
+    if not qa.ensure(released.externalFuelKg==0. and released.externalCapacityKg==0.,"released fuel still on board"):return
+    for i in own.mounts.size():
+        if int(own.mounts[i][0]) in N.TANK_TYPES or int(own.mounts[i][0])==0:continue
+        if not qa.ensure(released.mounts[i][0]==own.mounts[i][0] and released.mounts[i][1]<2,"tank release cleared other stores"):return
+    if not _compare_tanks(app.flight.ownship,released,0,false):return
+    app._command("pause")
+    pause=app.hud.pause_sheet
+    pause._change(3)
+    if pause.battle.has_node("FuelTab"):pause.battle.get_node("FuelTab").pressed.emit()
+    await _shot(prefix+"after-release",4)
+    app._command("replay")
+    if not qa.ensure(app.mode==app.State.REPLAY,"missing tank release replay"):return
+    app.playback.playing=false
+    app.playback.inspection.select(5)
+    for end in [true,false,true]:
+        app.playback.seek(app.playback.ticks.size()-1 if end else 0)
+        await app.get_tree().process_frame
+        if not _compare_tanks(app.flight.ownship,app.playback.frame.own,0 if end else loaded.tanks,true):return
+    app._end_replay()
+    print("TANK UI COMPLETE  ",id," ",kg," at tick ",tick," errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

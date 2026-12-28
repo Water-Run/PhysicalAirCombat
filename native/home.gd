@@ -235,6 +235,9 @@ func _performance(margin:float)->void:
     if data.is_empty():return
     var mode:=int(preferences.get("stats_mode",1))
     var panel_w:=minf(372.,side*.44) if mode else 196.
+    if section==6:
+        bay.stats_cover=Vector2((panel_w+43.)/side if mode==2 else 0.,.18 if mode==1 else .093)
+        bay.repaint()
     var panel_h:=float([41.,192.,574.][mode])
     performance=CARD_INFO.new()
     C.place(page,performance,side-panel_w-29.,size.y-margin-panel_h,panel_w,panel_h)
@@ -1007,6 +1010,27 @@ func _blueprint(parent:Control,w:float,h:float)->void:
     for i in 16:C.divider(parent,w*(i+.5)/16.,64.,1.,h,C.GRID)
     for i in 12:C.divider(parent,0.,64.+h*(i+.5)/12.,w,1.,C.GRID)
 
+func _store_summary(parts:PackedStringArray)->void:
+    var width:=side-207.
+    var lines:PackedStringArray=[]
+    var px:=17
+    var all:="  /  ".join(parts)
+    if C.font(2).get_string_size(all,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:
+        px=15
+    var row:=""
+    for part in parts:
+        var next:=row+"  /  "+part if not row.is_empty() else part
+        if C.font(2).get_string_size(next,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:
+            lines.append(row)
+            row=part
+        else:row=next
+    lines.append(row)
+    var summary:=C.label(page,"\n".join(lines),171.,size.y-73.,width,58.,px,C.INK,2)
+    summary.name="StoresSummary"
+    summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    summary.tooltip_text=all
+    summary.mouse_filter=Control.MOUSE_FILTER_PASS
+
 func _hero()->void:
     if section in [2,6,7]:
         if section!=7 and int(preferences.get("backdrop",0))==3:
@@ -1054,8 +1078,7 @@ func _hero()->void:
                         if kind>0:counts[kind]=int(counts.get(kind,0))+1
                     var parts:=PackedStringArray()
                     for kind in counts:parts.append("%s × %d"%[LABELS.store_title(kind,true) if kind in LABELS.TANK_TYPES else LABELS.STORES[kind],counts[kind]])
-                    var stores_text:=C.label(page,"    /    ".join(parts),side*.39,size.y-60.,side*.61-35.,33.,17,C.INK,2)
-                    stores_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+                    _store_summary(parts)
             C.label(page,"飞行员座舱" if model in aircraft_options else "AI 机型",49.,size.y-59.,410.,33.,18,C.MUTED)
         return
     if section==0:
@@ -1659,7 +1682,11 @@ func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)
             var mass:=C.label(page,"%.0f kg"%kg,px+half-91.,y,89.,25.,15,C.MUTED,2)
             mass.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
             var box:=C.field(page,labels,idx,px,y+line,half,field_h,func(j):_fit_station(i,opts[j]))
-            box.add_theme_font_size_override("font_size",15)
+            var px_size:=clampi(floori(15.*(half-72.)/maxf(1.,C.font().get_string_size(labels[idx],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x)),13,15)
+            if C.font().get_string_size(labels[idx],HORIZONTAL_ALIGNMENT_LEFT,-1,px_size).x>half-69.:
+                var code:int=opts[idx]
+                box.text=LABELS.STORES[code] if code>0 else labels[idx]
+            box.add_theme_font_size_override("font_size",px_size)
             for j in opts.size():box.set_item_metadata(j,opts[j])
             box.name="station_"+str(i)
             box.disabled=linked and s==1

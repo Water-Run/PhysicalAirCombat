@@ -27,7 +27,8 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
-    if app.arguments.has("--interface-qa") or app.arguments.has("--interface-flight-qa") or app.arguments.has("--reader-qa") or app.arguments.has("--equipment-qa") or app.arguments.has("--firebird-ui-qa"):
+    var ui_routes:=["--interface-qa","--interface-flight-qa","--reader-qa","--equipment-qa","--firebird-ui-qa","--tank-qa"]
+    if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
     if app.arguments.has("--overlay-qa"):

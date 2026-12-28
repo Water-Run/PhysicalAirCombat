@@ -23,6 +23,7 @@ var length_m:=14.
 var span_m:=8.
 var height_m:=1.82
 var major:=14.
+var stats_cover:=Vector2.ZERO
 var frame:Dictionary={}
 var accumulator:=0.
 var awake:=false
@@ -340,8 +341,15 @@ func _position(dt:float)->void:
         travel=minf(travel,(major*.915-target.y)/maxf(.01,sin(elevation)))
     var direction:=horizontal*cos(elevation)+Vector3.UP*sin(elevation)
     var lens:=rad_to_deg(2.*atan(tan_half*zoom*base/travel))
+    if mode=="stores" and stats_cover.x>0.:
+        # The expanded performance panel fills almost the entire right
+        # side. The eye stays in the hall while the lens covers both panes.
+        lens=rad_to_deg(2.*atan(tan_half*zoom*base/travel/(1.-stats_cover.x)))
     camera.set_perspective(lens,.043,1250.)
     camera.look_at_from_position(target+direction*travel,target)
+    if mode=="stores":
+        camera.composition=Vector2(-stats_cover.x,stats_cover.y)
+        camera.compose()
 
 func tick(dt:float,axes:Dictionary,commands:Array,drag:Vector2,wheel:float)->void:
     if not awake or not is_instance_valid(rig):return
