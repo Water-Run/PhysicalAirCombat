@@ -30,7 +30,9 @@ const TOOL_LABELS := {
 	"set_flight_controls": "设置飞行控制与推进",
 	"set_camera_view": "切换视角 / 检查视图",
 	"assign_ai_order": "下达 AI 僚机战术指令",
-	"inject_fault": "注入特情故障"
+	"inject_fault": "注入特情故障",
+	"get_simulation_rate": "查询仿真速率",
+	"set_simulation_rate": "设置仿真速率"
 }
 
 const HOME_PROMPTS := [
@@ -69,6 +71,8 @@ var _att_strip: Control
 var _file_dialog: FileDialog
 var _history_drawer: Control
 var _connected_dsh: bool = false
+var _draft_service := ""
+var _refresh_queued := false
 
 func open(dsh_runtime: Node, main_app: Node, ctx_tag: String, day_mode: bool) -> void:
 	dsh = dsh_runtime
@@ -79,7 +83,8 @@ func open(dsh_runtime: Node, main_app: Node, ctx_tag: String, day_mode: bool) ->
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if dsh != null and not _connected_dsh:
 		dsh.dsh_event.connect(_on_dsh_event)
-		dsh.config_changed.connect(func(_c): if visible: _rebuild())
+		_draft_service = DSH_CFG.service_scope(dsh.config)
+		dsh.config_changed.connect(_on_config_changed)
 		_connected_dsh = true
 	if not resized.is_connected(_rebuild):
 		resized.connect(_rebuild)
@@ -89,15 +94,40 @@ func open(dsh_runtime: Node, main_app: Node, ctx_tag: String, day_mode: bool) ->
 		_input.grab_focus()
 
 func close_panel() -> void:
+	if is_instance_valid(_file_dialog) and _file_dialog.visible:
+		_file_dialog.hide()
+		return
 	visible = false
 	closed.emit()
 
+func _on_config_changed(_cfg: Dictionary) -> void:
+	var scope_id := DSH_CFG.service_scope(dsh.config)
+	if scope_id != _draft_service:
+		_draft_service = scope_id
+		_clear_draft()
+		status_text = "服务已切换，旧对话仅供查阅"
+	if visible:
+		_rebuild()
+
+func _clear_draft() -> void:
+	pending_images.clear()
+	expanded_tools.clear()
+	expanded_reasoning.clear()
+	_last_error = ""
+	if is_instance_valid(_input):
+		_input.text = ""
+
+func _image_limit() -> int:
+	return int(dsh.config.get("max_context_images", 4)) if dsh != null else 4
+
 func add_image_attachment(att: Dictionary) -> void:
 	if att.is_empty():
-		return
-	if pending_images.size() >= 4:
-		pending_images.pop_front()
-	pending_images.append(att)
+		status_text = "未能读取图片"
+	elif pending_images.size() >= _image_limit():
+		status_text = "最多 %d 张，请先移除一张或修改图片上限" % _image_limit()
+	else:
+		pending_images.append(att)
+		status_text = ""
 	_rebuild()
 
 func _bg() -> Color:
@@ -122,10 +152,13 @@ func _rule() -> Color:
 	return Color("c6c6c6") if light else C.RULE
 
 func _rebuild() -> void:
+	_refresh_queued = false
 	if not visible or size.x < 360. or size.y < 280.:
 		return
 	var saved_text := _input.text if is_instance_valid(_input) else ""
 	var had_focus := is_instance_valid(_input) and _input.has_focus()
+	var line := _input.get_caret_line() if had_focus else 0
+	var column := _input.get_caret_column() if had_focus else 0
 
 	for ch in get_children():
 		if ch == _file_dialog:
@@ -145,8 +178,8 @@ func _rebuild() -> void:
 			close_panel())
 	C.place(self, scrim, 0., 0., size.x, size.y)
 
-	var pw := minf(size.x - 64., 1120.)
-	var ph := minf(size.y - 52., 856.)
+	var pw := minf(size.x - (64. if size.x > 820. else 12.), 1120.)
+	var ph := minf(size.y - (52. if size.y > 600. else 12.), 856.)
 	var px := (size.x - pw) * 0.5
 	var py := (size.y - ph) * 0.5
 
@@ -166,37 +199,42 @@ func _rebuild() -> void:
 	C.divider(_panel, 0., 70., pw, 1., _rule())
 	var ctx_label:=CONTEXT.describe(app)
 	C.label(_panel, "飞行智能体", 22., 10., 143., 34., 24, _ink(), 1)
-	var location:=C.label(_panel, ctx_label, 168., 14., maxf(70.,pw-682.), 28., 15, _accent_text(), 2)
+	var compact := pw < 840.
+	var action_width := 263. if compact else 514.
+	var location:=C.label(_panel, ctx_label, 168., 14., maxf(0., pw - action_width - 172.), 28., 15, _accent_text(), 2)
 	location.tooltip_text=ctx_label
 	var badge: String = str(dsh.status_badge(context_tag=="replay")) if dsh != null else "DSH 内核"
-	C.label(_panel, badge, 22., 43., pw - 500., 22., 13, _muted(), 2)
+	C.label(_panel, badge, 22., 43., pw - action_width - 18., 22., 13, _muted(), 2).tooltip_text = badge
 
 	var rx := pw - 16.
-	var close_b := _hdr_btn("关闭", rx - 94., 16., 94., 38., close_panel, "ghost", "close")
-	close_b.tooltip_text = "关闭智能体面板 (Esc)"
-	rx -= 100.
-	_hdr_btn("设置", rx - 96., 16., 96., 38., func():
-		open_settings.emit(), "default", "settings")
-	rx -= 102.
-	_hdr_btn("压缩", rx - 76., 16., 76., 38., _do_compact, "default", "")
-	rx -= 82.
-	_hdr_btn("历史", rx - 96., 16., 96., 38., func():
-		history_open = not history_open
-		_rebuild(), "selected" if history_open else "default", "layers")
-	rx -= 102.
-	_hdr_btn("新对话", rx - 112., 16., 112., 38., _do_new_session, "default", "renew")
+	var busy: bool = dsh != null and bool(dsh.loop.is_running())
+	var actions := [
+		["关闭", 94., close_panel, "ghost", "close"],
+		["设置", 96., func(): open_settings.emit(), "default", "settings"],
+		["压缩", 76., _do_compact, "default", ""],
+		["历史", 96., _toggle_history, "selected" if history_open else "default", "layers"],
+		["新对话", 112., _do_new_session, "default", "renew"]
+	]
+	for action in actions:
+		var width := (42. if action[4] else 58.) if compact else float(action[1])
+		var caption := "" if compact and action[4] else str(action[0])
+		var control := _small_btn(_panel, caption, rx - width, 16., width, 38., action[2], action[3], action[4])
+		control.tooltip_text = "关闭智能体面板 (Esc)" if action[0] == "关闭" else action[0]
+		control.accessibility_name = control.tooltip_text
+		control.disabled = busy and action[0] in ["新对话", "设置", "压缩"]
+		rx -= width + 6.
 
 	# --- Composer geometry ---
 	var has_atts := not pending_images.is_empty()
-	var composer_h := 196. if has_atts else 132.
+	var composer_h := 207. if has_atts else 132.
 	var feed_top := 71.
-	var feed_h := maxf(140., ph - feed_top - composer_h)
+	var feed_h := maxf(0., ph - feed_top - composer_h)
 
 	# --- Optional left history drawer ---
 	var feed_x := 0.
 	var feed_w := pw
 	if history_open:
-		var hw := minf(300., pw * 0.34)
+		var hw := clampf(pw * 0.34, 224., 300.)
 		feed_x = hw
 		feed_w = pw - hw
 		_build_history_drawer(0., feed_top, hw, feed_h)
@@ -218,26 +256,34 @@ func _rebuild() -> void:
 
 	var iy := cy + 10.
 	if has_atts:
-		_build_attachment_strip(18., iy, pw - 36., 58.)
-		iy += 64.
+		_build_attachment_strip(18., iy, pw - 36., 68.)
+		iy += 75.
 
 	# Action buttons row
-	var cap_btn := _small_btn(_panel, "截屏附图", 18., iy, 134., 34., func(): request_capture.emit(), "default", "camera")
-	cap_btn.tooltip_text = "隐藏面板并截取当前 3D 画面附给智能体"
-	var up_btn := _small_btn(_panel, "上传图片", 160., iy, 134., 34., _open_file_picker, "default", "view")
-	up_btn.tooltip_text = "选择本机 PNG / JPG / WebP 图片"
-	var sx := 302.
+	var button_w := 92. if compact else 134.
+	var sx := 18.
+	var cap_btn := _small_btn(_panel, "截屏" if compact else "截屏附图", sx, iy, button_w, 34., func(): request_capture.emit(), "default", "camera")
+	cap_btn.disabled = busy or dsh == null or not dsh.tools.capture_allowed() or pending_images.size() >= _image_limit()
+	cap_btn.tooltip_text = "隐藏问答面板后截取当前画面" if not cap_btn.disabled else "需要开启视觉、留有附图位置并离开连接设置和联机大厅"
+	sx += button_w + 8.
+	var up_btn := _small_btn(_panel, "选图" if compact else "选择图片", sx, iy, button_w, 34., _open_file_picker, "default", "view")
+	up_btn.tooltip_text = "选择一张或多张 PNG、JPG 或 WebP 图片。单张不超过 32 MiB。"
+	up_btn.disabled = pending_images.size() >= _image_limit()
+	sx += button_w + 8.
 	if has_atts:
-		_small_btn(_panel, "清空附图", sx, iy, 122., 34., func():
+		_small_btn(_panel, "清空" if compact else "清空附图", sx, iy, button_w, 34., func():
 			pending_images.clear()
+			status_text = ""
 			_rebuild(), "ghost", "close")
-		sx += 130.
-	var busy: bool = dsh != null and bool(dsh.loop.is_running())
+		sx += button_w + 8.
 	var hint_msg := "Enter 发送 · Shift+Enter 换行 · Ctrl+V 粘贴图片"
 	if context_tag=="replay":hint_msg="只读回放 · "+hint_msg
-	if busy and not status_text.is_empty():hint_msg=status_text
+	if has_atts:
+		hint_msg = "已选 %d/%d 张 · 按排列顺序发送" % [pending_images.size(), _image_limit()] if dsh.config.supports_vision else "仅文本 · 图片留在本机，不发送像素"
+	if not status_text.is_empty():hint_msg=status_text
 	_status_lbl = C.label(_panel, hint_msg, sx + 4., iy, pw - sx - 24., 34., 13, _accent_text() if busy else _muted(), 0)
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_status_lbl.tooltip_text = hint_msg
 	iy += 42.
 
 	# TextEdit + Send/Stop button
@@ -264,8 +310,8 @@ func _rebuild() -> void:
 
 	if had_focus and is_instance_valid(_input):
 		_input.grab_focus()
-		_input.set_caret_line(_input.get_line_count() - 1)
-		_input.set_caret_column(_input.get_line(_input.get_line_count() - 1).length())
+		_input.set_caret_line(line)
+		_input.set_caret_column(column)
 
 	_scroll_to_bottom.call_deferred()
 
@@ -280,12 +326,9 @@ func _compact_btn_pad(b: Button) -> void:
 			dup.content_margin_right = 10.
 			b.add_theme_stylebox_override(st, dup)
 
-func _hdr_btn(text_: String, x: float, y: float, w: float, h: float, fn: Callable, kind: String, sym: String) -> Button:
-	var b := C.button(_panel, text_, x, y, w, h, fn, kind, sym, 14)
-	if light and kind in ["default", "ghost", "selected"]:
-		C._light(b)
-	_compact_btn_pad(b)
-	return b
+func _toggle_history() -> void:
+	history_open = not history_open
+	_rebuild()
 
 func _small_btn(parent: Control, text_: String, x: float, y: float, w: float, h: float, fn: Callable, kind: String, sym: String) -> Button:
 	var b := C.button(parent, text_, x, y, w, h, fn, kind, sym, 14)
@@ -299,11 +342,12 @@ func _build_history_drawer(x: float, y: float, w: float, h: float) -> void:
 	C.place(_panel, _history_drawer, x, y, w, h)
 	C.divider(_history_drawer, 0., 0., w, h, _surface())
 	C.divider(_history_drawer, w - 1., 0., 1., h, _rule())
-	C.label(_history_drawer, "DSH v4 会话历史", 14., 10., w - 142., 30., 16, _ink(), 1)
+	C.label(_history_drawer, "会话历史", 14., 10., w - 142., 30., 16, _ink(), 1)
 	_small_btn(_history_drawer, "导出", w - 128., 8., 58., 32., _do_export_md, "ghost", "")
 	_small_btn(_history_drawer, "分支", w - 66., 8., 58., 32., func():
-		if dsh != null and not dsh.session.events.is_empty():
+		if dsh != null and not dsh.loop.is_running() and not dsh.session.events.is_empty():
 			dsh.session.fork_session()
+			_clear_draft()
 			_rebuild(), "ghost", "")
 	var sc := ScrollContainer.new()
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -341,8 +385,12 @@ func _build_history_drawer(x: float, y: float, w: float, h: float) -> void:
 			C._light(row)
 		_compact_btn_pad(row)
 		row.pressed.connect(func():
-			if dsh != null and not dsh.loop.is_running():
-				dsh.session.load_session(sid)
+			if dsh != null and not dsh.loop.is_running() and sid != dsh.session.session_id:
+				if dsh.session.load_session(sid):
+					_clear_draft()
+					status_text = ""
+				else:
+					status_text = "无法读取此记录"
 				_rebuild())
 		item_box.add_child(row)
 		var del_b := Button.new()
@@ -356,17 +404,22 @@ func _build_history_drawer(x: float, y: float, w: float, h: float) -> void:
 		_compact_btn_pad(del_b)
 		del_b.pressed.connect(func():
 			if dsh != null and not dsh.loop.is_running():
-				dsh.session.delete_session(sid)
-				if sid == str(dsh.session.session_id):
-					dsh.session.session_id = ""
-					dsh.session.title = "新对话"
-					dsh.session.events.clear()
+				if not dsh.session.delete_session(sid):
+					status_text = "无法删除此记录"
+				elif sid == str(dsh.session.session_id):
+					dsh.session.reset_session()
+					_clear_draft()
 				_rebuild())
 		item_box.add_child(del_b)
 
 func _build_attachment_strip(x: float, y: float, w: float, h: float) -> void:
+	var sc := ScrollContainer.new()
+	sc.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	C.place(_panel, sc, x, y, w, h)
 	_att_strip = Control.new()
-	C.place(_panel, _att_strip, x, y, w, h)
+	h -= 12.
+	_att_strip.custom_minimum_size = Vector2(220. * pending_images.size() - 8., h)
+	sc.add_child(_att_strip)
 	var cx := 0.
 	for i in pending_images.size():
 		var att: Dictionary = pending_images[i]
@@ -380,20 +433,27 @@ func _build_attachment_strip(x: float, y: float, w: float, h: float) -> void:
 			tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			C.place(card, tr, 4., 4., 84., h - 8.)
-		C.label(card, str(att.get("label", "image")).left(14), 94., 6., 88., 22., 13, _ink(), 1)
+		var name_ := str(att.get("label", "图片"))
+		var stamp: Dictionary = att.get("observation", {})
+		if not stamp.is_empty():
+			name_ = "第 %d 步" % stamp.tick if stamp.has("tick") else "现场画面"
+		C.label(card, "%d · %s" % [i+1, name_], 94., 6., 88., 22., 13, _ink(), 1).tooltip_text = name_
 		C.label(card, "%d×%d" % [int(att.get("width", 0)), int(att.get("height", 0))], 94., 28., 88., 22., 12, _muted(), 2)
 		var idx := i
 		var rm := C.button(card, "×", 184., 4., 24., 24., func():
 			if idx < pending_images.size():
 				pending_images.remove_at(idx)
+				status_text = ""
 				_rebuild(), "ghost", "", 15)
 		_compact_btn_pad(rm)
 		rm.tooltip_text = "移除附图"
 		if light:
 			C._light(rm)
 		cx += 220.
-	if dsh != null and not bool(dsh.config.get("supports_vision", false)):
-		C.label(_att_strip, "提示：当前模型未启用视觉，附图将按 DSH 文本降级策略处理", cx + 6., 0., maxf(160., w - cx - 6.), h, 13, C.WARN)
+	sc.set_deferred("scroll_horizontal", int(maxf(0., cx - w)))
+
+static func _tool_id(ev: Dictionary) -> String:
+	return "%s/%s/%s" % [ev.get("turnId", ""), ev.get("stepIndex", 0), ev.get("callId", "")]
 
 func _populate_transcript(w: float) -> void:
 	if dsh == null:
@@ -401,13 +461,15 @@ func _populate_transcript(w: float) -> void:
 	var ready := DSH_CFG.is_ready(dsh.config)
 	if not bool(ready.ok):
 		_add_notice_card(w, "尚未完成 LLM 服务配置", str(ready.reason), true)
+	if dsh.session.needs_new_session(DSH_CFG.service_scope(dsh.config)):
+		_add_notice_card(w, "当前记录仅供查阅", "服务已变化或旧版记录没有服务信息。继续发送将新建对话，保留原记录。", false)
 
 	var evs: Array = dsh.session.events
 	var visible_count := 0
 	var results_by_call: Dictionary = {}
 	for ev in evs:
 		if str(ev.get("type", "")) == "tool/result":
-			results_by_call[str(ev.get("callId", ""))] = ev
+			results_by_call[_tool_id(ev)] = ev
 
 	for ev in evs:
 		var et := str(ev.get("type", ""))
@@ -419,8 +481,7 @@ func _populate_transcript(w: float) -> void:
 			_add_assistant_card(w, ev)
 		elif et == "tool/call":
 			visible_count += 1
-			var cid := str(ev.get("callId", ""))
-			_add_tool_card(w, ev, results_by_call.get(cid, {}))
+			_add_tool_card(w, ev, results_by_call.get(_tool_id(ev), {}))
 		elif et == "surface/replace":
 			visible_count += 1
 			_add_notice_card(w, "已压缩上下文 (DSH surface/replace)", str(ev.get("summary", "")).left(240), false)
@@ -433,7 +494,7 @@ func _populate_transcript(w: float) -> void:
 
 	if not pending_approval.is_empty():
 		_add_approval_card(w, pending_approval)
-	elif not _last_error.is_empty() and visible_count == 0:
+	elif not _last_error.is_empty() and (evs.is_empty() or not evs.any(func(ev): return ev.get("type") == "turn/error" and ev.get("error") == _last_error)):
 		_add_error_card(w, _last_error)
 
 func _add_welcome_and_prompts(w: float) -> void:
@@ -451,7 +512,7 @@ func _add_welcome_and_prompts(w: float) -> void:
 
 	var sub := Label.new()
 	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	sub.text = "回放已暂停。回答依据当前帧及之前的事件。点击回答中的时间可以跳转，按 Ctrl + Shift + A 再次提问。" if context_tag=="replay" else "可以直接问这一页或当前机况。需要看画面时，选择「截屏附图」或上传图片。发送的内容由所选模型服务处理。"
+	sub.text = "回放已暂停。回答依据当前帧及之前的事件。点击回答中的时间可以跳转，按反引号再次提问。" if context_tag=="replay" else "可以直接问这一页或当前机况。需要看画面时，选择「截屏附图」或「选择图片」。发送的内容由所选模型服务处理。"
 	sub.add_theme_font_size_override("font_size", 15)
 	sub.add_theme_color_override("font_color", _muted())
 	vbox.add_child(sub)
@@ -537,15 +598,15 @@ func _add_user_card(_w: float, ev: Dictionary) -> void:
 	head.add_theme_color_override("font_color", _accent_text())
 	vbox.add_child(head)
 
-	var img_row: HBoxContainer = null
+	var img_row: HFlowContainer = null
 	var texts := PackedStringArray()
 	for blk in ev.get("content", []):
 		if not blk is Dictionary:
 			continue
 		if str(blk.get("type", "")) == "image":
 			if img_row == null:
-				img_row = HBoxContainer.new()
-				img_row.add_theme_constant_override("separation", 8)
+				img_row = HFlowContainer.new()
+				img_row.add_theme_constant_override("h_separation", 8)
 				vbox.add_child(img_row)
 			_append_image_thumb(img_row, blk)
 		else:
@@ -607,7 +668,7 @@ func _add_assistant_card(_w: float, ev: Dictionary) -> void:
 	_feed.add_child(card)
 
 func _add_tool_card(_w: float, call_ev: Dictionary, res_ev: Dictionary) -> void:
-	var cid := str(call_ev.get("callId", ""))
+	var cid := _tool_id(call_ev)
 	var tname := str(call_ev.get("name", ""))
 	var label_cn: String = str(TOOL_LABELS.get(tname, tname))
 	var has_res := not res_ev.is_empty()
@@ -618,11 +679,12 @@ func _add_tool_card(_w: float, call_ev: Dictionary, res_ev: Dictionary) -> void:
 	vbox.add_theme_constant_override("separation", 6)
 	card.add_child(vbox)
 
-	var status_word := "✓ 完成" if (has_res and ok_res) else "✗ 失败" if has_res else "… 执行中"
+	var status_word := "✓ 完成" if (has_res and ok_res) else "✗ 失败" if has_res else "… 执行中" if dsh.loop.is_running() else "未取得结果"
 	var top := HBoxContainer.new()
 	vbox.add_child(top)
 	var title := Label.new()
 	title.text = "工具 · %s (%s)   [%s]" % [label_cn, tname, status_word]
+	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	title.add_theme_font_override("font", C.font(2))
 	title.add_theme_font_size_override("font_size", 13)
@@ -644,8 +706,8 @@ func _add_tool_card(_w: float, call_ev: Dictionary, res_ev: Dictionary) -> void:
 	if has_res:
 		var atts: Array = res_ev.get("attachments", []) if res_ev.get("attachments", []) is Array else []
 		if not atts.is_empty():
-			var row := HBoxContainer.new()
-			row.add_theme_constant_override("separation", 8)
+			var row := HFlowContainer.new()
+			row.add_theme_constant_override("h_separation", 8)
 			vbox.add_child(row)
 			for att in atts:
 				if att is Dictionary and str(att.get("type", "")) == "image":
@@ -710,7 +772,7 @@ func _add_approval_card(_w: float, req: Dictionary) -> void:
 	btns.add_child(deny)
 	_feed.add_child(card)
 
-func _append_image_thumb(parent: HBoxContainer, blk: Dictionary) -> void:
+func _append_image_thumb(parent: Container, blk: Dictionary) -> void:
 	var box := PanelContainer.new()
 	var sb := C.rect(_bg(), 4., 1, _rule())
 	sb.content_margin_top = 4.
@@ -729,6 +791,18 @@ func _append_image_thumb(parent: HBoxContainer, blk: Dictionary) -> void:
 		vb.add_child(tr)
 	var cap := Label.new()
 	cap.text = "%s (%d×%d)" % [str(blk.get("label", "image")).left(16), int(blk.get("width", 0)), int(blk.get("height", 0))]
+	if blk.has("observation"):
+		var stamp: Dictionary = blk.observation
+		cap.text = str(stamp.get("scene", "现场画面"))
+		if stamp.has("tick"):
+			cap.text += "\n第 %d 步 · %d Hz" % [stamp.tick, stamp.hz]
+	if blk.get("localOnly", false):
+		cap.text += "\n图片留在本机"
+	if tex == null:
+		cap.text += "\n附件缺失或已损坏"
+	cap.tooltip_text = cap.text
+	cap.clip_text = true
+	cap.custom_minimum_size.x = 168.
 	cap.add_theme_font_override("font", C.font(2))
 	cap.add_theme_font_size_override("font_size", 11)
 	cap.add_theme_color_override("font_color", _muted())
@@ -802,6 +876,11 @@ func _do_send() -> void:
 	var text := _input.text.strip_edges() if is_instance_valid(_input) else ""
 	if text.is_empty() and pending_images.is_empty():
 		return
+	var ready: Dictionary = dsh.loop.validate_request(text, pending_images)
+	if not ready.ok:
+		_last_error = ready.error
+		_rebuild()
+		return
 	_last_error = ""
 	var imgs: Array = pending_images.duplicate(true)
 	pending_images.clear()
@@ -826,12 +905,10 @@ func _do_stop() -> void:
 func _do_new_session() -> void:
 	if dsh == null or dsh.loop.is_running():
 		return
-	dsh.session.session_id = ""
-	dsh.session.title = "新对话"
-	dsh.session.events.clear()
-	pending_images.clear()
+	dsh.session.reset_session()
+	_clear_draft()
 	pending_approval.clear()
-	_last_error = ""
+	status_text = ""
 	_rebuild()
 
 func _do_compact() -> void:
@@ -846,7 +923,7 @@ func _do_export_md() -> void:
 		status_text = "当前对话为空，无法导出"
 		_rebuild()
 		return
-	var dir_path := ProjectSettings.globalize_path("user://dsh/exports")
+	var dir_path := ProjectSettings.globalize_path(dsh.session._root_dir() + "/exports")
 	DirAccess.make_dir_recursive_absolute(dir_path)
 	var dest := dir_path + "/" + str(dsh.session.session_id) + ".md"
 	var f := FileAccess.open(dest, FileAccess.WRITE)
@@ -861,17 +938,34 @@ func _do_export_md() -> void:
 func _open_file_picker() -> void:
 	if not is_instance_valid(_file_dialog):
 		_file_dialog = FileDialog.new()
-		_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILE
+		_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
 		_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
-		_file_dialog.title = "选择要发送给智能体的图片"
+		_file_dialog.title = "选择附图"
 		_file_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; 图像文件"])
-		_file_dialog.file_selected.connect(func(path: String):
-			if dsh != null:
-				var att: Dictionary = dsh.session.store_image_file(path)
-				if not att.is_empty():
-					add_image_attachment(att))
+		_file_dialog.files_selected.connect(_on_files_selected)
 		add_child(_file_dialog)
 	_file_dialog.popup_centered_ratio(0.65)
+
+func _on_files_selected(paths: PackedStringArray) -> void:
+	if dsh == null:
+		return
+	if paths.size() + pending_images.size() > _image_limit():
+		status_text = "还可选择 %d 张，本次未添加" % maxi(0, _image_limit() - pending_images.size())
+		_rebuild()
+		return
+	var failed := 0
+	for path in paths:
+		var att: Dictionary = dsh.session.store_image_file(path)
+		if att.is_empty():
+			failed += 1
+		else:
+			pending_images.append(att)
+	status_text = "%d 张未读入，请检查文件格式或大小" % failed if failed > 0 else ""
+	_rebuild()
+
+func _refresh_feed() -> void:
+	if _refresh_queued:
+		_rebuild()
 
 func _on_dsh_event(event_name: String, payload: Dictionary) -> void:
 	match event_name:
@@ -891,5 +985,6 @@ func _on_dsh_event(event_name: String, payload: Dictionary) -> void:
 		"turn/end":
 			pending_approval.clear()
 			status_text = ""
-	if visible:
-		_rebuild()
+	if visible and not _refresh_queued:
+		_refresh_queued = true
+		_refresh_feed.call_deferred()

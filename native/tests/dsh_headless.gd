@@ -7,6 +7,8 @@ const CONFIG = preload("res://dsh/dsh_config.gd")
 const ADAPTER = preload("res://dsh/dsh_llm.gd")
 const RUNTIME = preload("res://dsh/dsh_runtime.gd")
 const PANEL = preload("res://agent_panel.gd")
+const SETTINGS = preload("res://llm_settings.gd")
+const C = preload("res://carbon.gd")
 const TEST_KEY := "pac-isolated-test-value"
 
 class Host extends Node:
@@ -95,6 +97,8 @@ func _run() -> void:
 	await _check_capture()
 	await _check_protocols()
 	await _check_cancel()
+	await _check_approval()
+	await _check_panel()
 	await _check_replay()
 	check(not dsh.llm.is_busy() and not dsh.loop.is_running(), "unfinished requests")
 	app.home.free()
@@ -213,6 +217,73 @@ func _check_cancel() -> void:
 	dsh.update_config(_config("openai", "ping"), false)
 	var ping := await dsh.test_connection()
 	check(ping.ok and ping.text == "OK", "retry after cancellation")
+
+func _check_approval() -> void:
+	var cfg := _config("openai", "limits")
+	cfg.max_steps = 1
+	dsh.update_config(cfg, false)
+	var result_ := await dsh.loop.run_turn("LIMIT")
+	check(not result_.ok and result_.status == "max_steps" and not result_.error.is_empty(), "tool limit reported as a completed answer")
+	var on_request := func(name, _payload):
+		if name == "tool/approval_required":
+			dsh.loop.approve_pending(false)
+	dsh.dsh_event.connect(on_request)
+	var denied := await dsh.loop._execute_tool("inject_fault", {"part": "nose"}, "approval", cfg)
+	dsh.dsh_event.disconnect(on_request)
+	check(not denied.ok and denied.output.denied_by_user and not dsh.loop.is_awaiting_approval(), "immediate rejection was lost")
+
+func _check_panel() -> void:
+	var cfg := _config()
+	cfg.max_context_images = 2
+	dsh.update_config(cfg, false)
+	dsh.session.reset_session()
+	var panel := PANEL.new()
+	panel.theme = C.theme()
+	root.add_child(panel)
+	for day in [true, false]:
+		for extent in [Vector2(1600,900), Vector2(900,600), Vector2(720,400)]:
+			panel.size = extent
+			panel.open(dsh, app, "menu", day)
+			panel._input.text = "pending text"
+			panel.add_image_attachment(image_one)
+			panel.add_image_attachment(image_two)
+			panel.add_image_attachment(image_two)
+			check(panel.pending_images == [image_one, image_two], "attachment limit silently replaced an earlier image")
+			check(panel._input.text == "pending text" and panel._input.get_theme_color("font_color") == panel._ink(), "composer draft or contrast lost")
+			panel._toggle_history()
+			await process_frame
+			check(panel._input.get_rect().end.y <= panel._panel.size.y, "composer clipped")
+			check(panel._scroll.get_rect().end.y < panel._input.position.y - 75, "attachment strip covers history")
+			var buttons := []
+			for node in panel._panel.get_children():
+				if node is Button and node.position.y < 50:
+					for box in buttons:
+						check(not node.get_rect().intersects(box), "header controls overlap")
+					buttons.append(node.get_rect())
+			check(buttons.size() == 5, "missing header controls")
+			panel._do_new_session()
+			check(panel._input.text.is_empty() and panel.pending_images.is_empty(), "new session retained a previous draft")
+		var settings := SETTINGS.new()
+		settings.theme = C.theme()
+		settings.size = Vector2(940, 760)
+		root.add_child(settings)
+		settings.setup(dsh, day)
+		check(settings._key_edit.secret, "settings reveal the key by default")
+		settings.queue_free()
+		await process_frame
+	var sample := ProjectSettings.globalize_path("user://sample.png")
+	Host.marks(2).save_png(sample)
+	panel._on_files_selected(PackedStringArray([sample, sample]))
+	check(panel.pending_images.size() == 2 and panel.pending_images[0].attachmentId == image_two.attachmentId, "file chooser did not retain both images")
+	cfg.supports_vision = false
+	dsh.update_config(cfg, false)
+	await panel._do_send()
+	check(panel.pending_images.size() == 2 and not panel._last_error.is_empty(), "invalid send discarded draft")
+	panel._input.text = "not for another service"
+	dsh.update_config(_config("gemini"), false)
+	check(panel.pending_images.is_empty() and panel._input.text.is_empty(), "a draft crossed providers")
+	panel.queue_free()
+	await process_frame
 
 func _check_replay() -> void:
 	app.mode = Host.State.REPLAY

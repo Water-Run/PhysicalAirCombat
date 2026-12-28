@@ -217,7 +217,14 @@ func _build() -> void:
 	C.button(body, "已启用" if vis_on else "仅文本", iw - 130., y + 4., 130., 38., func():
 		draft["supports_vision"] = not bool(draft.get("supports_vision", false))
 		_commit(true), "active" if vis_on else "default", "checkmark" if vis_on else "", 15)
-	y += 62.
+	y += 51.
+	C.label(body, "每次请求最多包含的图片数（含历史和工具截屏）", 0., y, iw - 148., 46., 16)
+	_spin(body, iw - 130., y, 130., 1., 8., 1., float(draft.max_context_images), " 张", func(v):
+		draft.max_context_images = int(v)
+		_commit(false))
+	y += 54.
+	C.label(body, "仅文本时图片保留在本机。切换服务会新开对话，原记录可查阅。", 0., y, iw, 32., 14, C.MUTED)
+	y += 43.
 	C.divider(body, 0., y, iw)
 	y += 18.
 
@@ -258,9 +265,11 @@ func _build() -> void:
 
 	C.label(body, "提问时自动附带当前 3D 画面截屏（需开启多模态视觉）", 0., y, iw - 140., 44., 17)
 	var auto_cap := bool(draft.get("auto_screenshot", false))
-	C.button(body, "自动截屏" if auto_cap else "手动附图", iw - 130., y + 3., 130., 38., func():
+	var auto_btn := C.button(body, "自动截屏" if auto_cap and vis_on else "手动附图" if vis_on else "仅文本", iw - 130., y + 3., 130., 38., func():
 		draft["auto_screenshot"] = not bool(draft.get("auto_screenshot", false))
-		_commit(true), "active" if auto_cap else "default", "checkmark" if auto_cap else "", 15)
+		_commit(true), "active" if auto_cap and vis_on else "default", "checkmark" if auto_cap and vis_on else "", 15)
+	auto_btn.disabled = not vis_on
+	auto_btn.tooltip_text = "本轮已有手动附图时，跳过自动截屏。" if vis_on else "先开启图片输入"
 	y += 60.
 
 	# Custom System Prompt

@@ -24,6 +24,7 @@ var commands:RefCounted
 var running: bool = false
 var _cancelled: bool = false
 var _awaiting_approval: bool = false
+var _approval_result: bool = false
 var _turn_counter: int = 0
 
 func dsh_apply(k: Node, scope, _options: Dictionary = {}) -> void:
@@ -42,6 +43,7 @@ func approve_pending(approved: bool) -> void:
 	if not _awaiting_approval:
 		return
 	_awaiting_approval = false
+	_approval_result = approved
 	approval_decided.emit(approved)
 
 func cancel_turn() -> void:
@@ -54,25 +56,34 @@ func cancel_turn() -> void:
 	if llm != null and llm.is_busy():
 		llm.cancel()
 
-func run_turn(user_text: String, attached_images: Array = [], context_tag: String = "menu") -> Dictionary:
+func validate_request(user_text: String, attached_images: Array) -> Dictionary:
 	if running:
 		return {"ok": false, "error": "当前已有对话回合正在执行"}
 	var cfg := CONFIG.sanitize(kernel.get_config())
 	var ready := CONFIG.is_ready(cfg)
 	if not bool(ready.ok):
-		kernel.emit_event("turn/error", {"error": str(ready.reason)})
 		return {"ok": false, "error": str(ready.reason)}
-
-	var sess = kernel.inject("session")
 	var llm = kernel.inject("llm")
-	if sess == null or llm == null:
+	if kernel.inject("session") == null or llm == null:
 		return {"ok": false, "error": "DSH 内核服务未完整挂载"}
 	if llm.is_busy():
 		return {"ok": false, "error": "正在测试模型连接，请稍后再试"}
 	if user_text.strip_edges().is_empty() and attached_images.is_empty():
 		return {"ok": false, "error": "请输入问题或添加图片"}
+	if user_text.strip_edges().is_empty() and not cfg.supports_vision:
+		return {"ok": false, "error": "当前为仅文本模式。请补充问题或先启用图片输入，附图仍保留在本机。"}
 	if bool(cfg.supports_vision) and attached_images.size() > int(cfg.max_context_images):
 		return {"ok": false, "error": "附图超过上下文图片上限，请移除部分图片或调整设置"}
+	return {"ok": true}
+
+func run_turn(user_text: String, attached_images: Array = [], context_tag: String = "menu") -> Dictionary:
+	var ready := validate_request(user_text, attached_images)
+	if not ready.ok:
+		kernel.emit_event("turn/error", {"error": ready.error})
+		return ready
+	var cfg := CONFIG.sanitize(kernel.get_config())
+	var sess = kernel.inject("session")
+	var llm = kernel.inject("llm")
 
 	running = true
 	_read_only=context_tag=="replay"
@@ -230,12 +241,15 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 			break
 		if step_idx == max_steps and final_status == "ok":
 			final_status = "max_steps"
+			last_error = "本轮已达到工具步数上限，尚未生成最终答复。请先核对已执行的操作。"
+			sess.append_event("turn/error", {"turnId": turn_id, "stepIndex": step_idx, "error": last_error})
+			kernel.emit_event("turn/error", {"turnId": turn_id, "stepIndex": step_idx, "error": last_error})
 
 	sess.append_event("turn/end", {"turnId": turn_id, "status": final_status})
 	running = false
 	kernel.emit_event("turn/end", {"turnId": turn_id, "status": final_status, "error": last_error})
 	return {
-		"ok": final_status in ["ok", "max_steps"],
+		"ok": final_status == "ok",
 		"status": final_status,
 		"text": final_text,
 		"error": last_error,
@@ -268,7 +282,7 @@ func _execute_tool(tool_name: String, tool_args: Dictionary, call_id: String, cf
 			"arguments": tool_args,
 			"reason": reason
 		})
-		var approved: bool = await approval_decided
+		var approved: bool = await approval_decided if _awaiting_approval else _approval_result
 		if not approved:
 			return {"ok": false, "output": {"ok": false, "denied_by_user": true, "error": "用户已拒绝执行高风险操作: " + tool_name}}
 

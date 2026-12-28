@@ -101,6 +101,8 @@ class Model(BaseHTTPRequestHandler):
             return 200, answer(proto, "OK")
         if model == "errors":
             return 401, {"error": {"message": "credential rejected: " + KEY}}
+        if model == "limits":
+            return 200, answer(proto, tools=["get_settings"])
         if model == "replay":
             assert images == [3] and "只读回放" in text and "9999" not in text
             assert "update_settings" not in text and "inject_fault" not in text
