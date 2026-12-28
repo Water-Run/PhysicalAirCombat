@@ -3,9 +3,10 @@ extends "res://wiki_model.gd"
 ## Interactive museum display. Photometry and wheel motion are illustrative,
 ## with no real guidance constants, control output or engineering drawings.
 const NAMES=preload("res://designations.gd")
-const CANDIDATES:=[10,11,12,13,14,2,3,4,5,6,7,15,16,8,9,26,17,18,19,20,21,22,23,24,25]
+const CANDIDATES:=[10,11,12,13,14,2,3,4,5,6,7,15,16,8,9,26,17,18,19,20,21,22,23,24,25,27]
 static var TYPES:Array=CANDIDATES.filter(func(code):return ResourceLoader.exists("res://generated/store-%d.scn"%code))
 const NOTES:={
+    27:["J-8I","副油箱","在这架机头进气的全天候型上，油箱安装在机身中线，位于两侧主轮舱之间。手册按 800 L 估算，容量和空箱质量均为游戏拟合。","1985 年 Air Force Magazine 4 月号，早期歼-8 概述与 72063 号机侧照"],
     24:["J-10A","副油箱","机腹 800 L 副油箱独立于左右机翼的挂点。装到机腹后检查机体中线和两侧挂载的相对位置。","项目机队挂点与外置燃油表"],
     25:["J-10A","副油箱","翼下油箱在模拟器中采用 1600 L 的拟合值。不同资料对容量的记述有差异，展品数据只对应当前游戏配置。","项目机队挂点与外置燃油表"],
     26:["中国","雷达训练挂载","用于歼-10A 的模拟雷达训练挂载。展品可与 PL-8 做外形对照，内部功能区和演示读数采用游戏通用模型。","项目机队挂点表与歼-10A 外观资料"],

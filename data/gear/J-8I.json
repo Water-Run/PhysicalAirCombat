@@ -1,0 +1,156 @@
+{
+  "id": "J-8I",
+  "legs": [
+    {
+      "wheel": {
+        "radius": 0.259,
+        "width": 0.156,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        0,
+        -0.32,
+        -6.32
+      ],
+      "axle": [
+        0,
+        -1.706,
+        -6.057
+      ],
+      "retract": {
+        "pitch_deg": 107,
+        "roll_deg": 0,
+        "roll_sine_deg": 0,
+        "swivel_deg": 0,
+        "shorten_m": 0
+      },
+      "door": {
+        "hinge": [
+          -0.204,
+          -0.673,
+          -6.924
+        ],
+        "width": 0.408,
+        "length": 2.398,
+        "angle_deg": -99
+      },
+      "leaves": []
+    },
+    {
+      "wheel": {
+        "radius": 0.428,
+        "width": 0.244,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        -1.78,
+        -0.178,
+        1.203
+      ],
+      "axle": [
+        -1.886,
+        -1.537,
+        1.203
+      ],
+      "retract": {
+        "pitch_deg": 0,
+        "roll_deg": 90,
+        "roll_sine_deg": 0,
+        "swivel_deg": 0,
+        "shorten_m": 0,
+        "leaf_start": 0.016
+      },
+      "door": {
+        "hinge": [
+          -2.109,
+          -0.273,
+          1.203
+        ],
+        "width": 0.977,
+        "length": 1.144,
+        "angle_deg": -88
+      },
+      "leaves": [
+        {
+          "label": "inner leaf",
+          "hinge": [
+            -0.279,
+            -0.783311,
+            1.203
+          ],
+          "width": 0.849,
+          "length": 1.144,
+          "angle_deg": 100
+        }
+      ],
+      "upright_link": [
+        -0.153,
+        0.106,
+        0
+      ]
+    },
+    {
+      "wheel": {
+        "radius": 0.428,
+        "width": 0.244,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        1.78,
+        -0.178,
+        1.203
+      ],
+      "axle": [
+        1.886,
+        -1.537,
+        1.203
+      ],
+      "retract": {
+        "pitch_deg": 0,
+        "roll_deg": -90,
+        "roll_sine_deg": 0,
+        "swivel_deg": 0,
+        "shorten_m": 0,
+        "leaf_start": 0.016
+      },
+      "door": {
+        "hinge": [
+          2.109,
+          -0.273,
+          1.203
+        ],
+        "width": 0.977,
+        "length": 1.144,
+        "angle_deg": 88
+      },
+      "leaves": [
+        {
+          "label": "inner leaf",
+          "hinge": [
+            0.279,
+            -0.783311,
+            1.203
+          ],
+          "width": 0.849,
+          "length": 1.144,
+          "angle_deg": 100
+        }
+      ],
+      "upright_link": [
+        0.153,
+        0.106,
+        0
+      ]
+    }
+  ],
+  "reference_compression_m": 0.1
+}

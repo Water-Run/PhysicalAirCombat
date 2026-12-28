@@ -14,7 +14,8 @@ SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45.
        "Su-17M4":33., "Su-22M4":33.}
 FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet"}
 NO_TAIL={"mirage","firebird","charger","blackbird","nighthawk"}
-PILOT_EYE={"F-5A":[-2.744,0.,.796],"F-15C":[-6.355,0,1.361],"J-12":[-3.083,0.,.839],"J-7G":[-3.534,0,.891],"J-10A":[-4.862,0,1.061]}
+PILOT_EYE={"F-5A":[-2.744,0.,.796],"F-15C":[-6.355,0,1.361],"J-12":[-3.083,0.,.839],"J-7G":[-3.534,0,.891],"J-10A":[-4.862,0,1.061],
+           "J-8I":[-6.338,0,1.056]}
 # Positive lift is up. The negative-alpha and post-stall branches are
 # independent. Curves are continuous beyond 90 degrees for departures.
 PLAYER_AERO={
@@ -188,6 +189,12 @@ def generate(original,power):
             # NASA NTRS 19750004862, three-view of the instrumented test aircraft.
             profile.update(nose_m=-8.342,contact_m=[1.596,-3.938,.748,1.684],
                            chord_m=2.356,full_flap_deg=25.)
+        if name=="J-8I":
+            # The stated overall length includes the low pitot boom. The
+            # physical annular lip and the tail tip are separate stations.
+            # Wheelbase, airfoil and body inertias remain visual/FDM fits.
+            profile.update(contact_m=[1.965,-6.057,1.203,1.886],chord_m=5.704,
+                           inertia_kg_m2=[16780.,162300.,173900.])
         if name=="Trident-1E":
             x,y,z=json.loads((DATA/"shells/Trident-1E.json").read_text(encoding="utf8"))["eye"]
             profile["eye_m"]=[z,x,y]

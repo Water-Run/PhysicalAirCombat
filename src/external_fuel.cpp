@@ -2,6 +2,7 @@
 #include <aircombat/flight.hpp>
 #include <aircombat/motion.hpp>
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <numbers>
 
@@ -10,17 +11,23 @@ namespace {
 constexpr ExternalTank tanks[]{
 #include "aircraft/external-stores.inc"
 };
-constexpr int first_tank=int(Weapon::eagle_tank);
-static_assert(first_tank==17 && first_tank+int(std::size(tanks))==int(Weapon::pl12));
-static_assert([](){
-    for(int i=0;i<int(std::size(tanks));++i)if(int(tanks[i].type)!=first_tank+i)return false;
-    return true;
-}());
+// Store numbers are shared with existing recordings. Equipment may be
+// inserted between tanks, so the table order is not the mounted store ID.
+static_assert(int(Weapon::eagle_tank)==17 && int(Weapon::pl12)==26 && int(Weapon::j8_belly)==27);
+constexpr auto by_store=[](){
+    std::array<const ExternalTank*,int(Weapon::count)> entries{};
+    for(const auto& tank:tanks){
+        const auto id=std::size_t(tank.type);
+        if(id>=entries.size() || entries[id])throw "Invalid external fuel index";
+        entries[id]=&tank;
+    }
+    return entries;
+}();
 }
 
 const ExternalTank* external_tank(Weapon w){
-    const int index=int(w)-first_tank;
-    return index>=0 && index<int(std::size(tanks))?&tanks[index]:nullptr;
+    const auto id=std::size_t(w);
+    return id<by_store.size()?by_store[id]:nullptr;
 }
 
 double ExternalTank::drag_area() const {

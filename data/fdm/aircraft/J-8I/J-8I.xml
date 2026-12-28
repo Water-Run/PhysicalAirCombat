@@ -9,7 +9,7 @@
   <metrics>
     <wingarea unit="FT2">454.2370196</wingarea>
     <wingspan unit="FT">30.65616798</wingspan>
-    <chord unit="FT">16.78772966</chord>
+    <chord unit="FT">18.71391076</chord>
     <wing_incidence unit="DEG">0</wing_incidence>
     <location name="AERORP" unit="IN">
       <x>0</x>
@@ -17,9 +17,9 @@
       <z>0</z>
     </location>
     <location name="EYEPOINT" unit="IN">
-      <x>-238.9228346</x>
+      <x>-249.5275591</x>
       <y>0</y>
-      <z>44.78456693</z>
+      <z>41.57480315</z>
     </location>
     <location name="VRP" unit="IN">
       <x>0</x>
@@ -28,9 +28,9 @@
     </location>
   </metrics>
   <mass_balance>
-    <ixx unit="SLUG*FT2">11869.07137</ixx>
-    <iyy unit="SLUG*FT2">145118.0081</iyy>
-    <izz unit="SLUG*FT2">150975.6529</izz>
+    <ixx unit="SLUG*FT2">12376.29286</ixx>
+    <iyy unit="SLUG*FT2">119706.3368</iyy>
+    <izz unit="SLUG*FT2">128262.0578</izz>
     <emptywt unit="LBS">21649.39415</emptywt>
     <location name="CG" unit="IN">
       <x>0</x>
@@ -40,94 +40,102 @@
     <pointmass name="station-1">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>14.17322835</x>
-        <y>-70.26393701</y>
-        <z>-18.8976378</z>
+        <x>62.67716535</x>
+        <y>-100.3149606</y>
+        <z>-20.59055118</z>
       </location>
     </pointmass>
     <pointmass name="station-2">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>14.17322835</x>
-        <y>70.26393701</y>
-        <z>-18.8976378</z>
+        <x>62.67716535</x>
+        <y>100.3149606</y>
+        <z>-20.59055118</z>
       </location>
     </pointmass>
     <pointmass name="station-3">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>44.48818898</x>
-        <y>-123.9735433</y>
-        <z>-14.96062992</z>
+        <x>102.3622047</x>
+        <y>-140.1968504</y>
+        <z>-19.84251969</z>
       </location>
     </pointmass>
     <pointmass name="station-4">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>44.48818898</x>
-        <y>123.9735433</y>
-        <z>-14.96062992</z>
+        <x>102.3622047</x>
+        <y>140.1968504</y>
+        <z>-19.84251969</z>
       </location>
     </pointmass>
     <pointmass name="station-5">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>65.35433071</x>
-        <y>-152.2998425</y>
-        <z>-12.20472441</z>
+        <x>133.503937</x>
+        <y>-166.1417323</y>
+        <z>-15.66929134</z>
       </location>
     </pointmass>
     <pointmass name="station-6">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>65.35433071</x>
-        <y>152.2998425</y>
-        <z>-12.20472441</z>
+        <x>133.503937</x>
+        <y>166.1417323</y>
+        <z>-15.66929134</z>
+      </location>
+    </pointmass>
+    <pointmass name="station-7">
+      <weight unit="LBS">0</weight>
+      <location unit="IN">
+        <x>12.44094488</x>
+        <y>0</y>
+        <z>-49.33070866</z>
       </location>
     </pointmass>
   </mass_balance>
   <ground_reactions>
     <contact type="BOGEY" name="Nose">
       <location unit="IN">
-        <x>-204.4448819</x>
+        <x>-238.4645669</x>
         <y>0</y>
-        <z>-73.50393701</z>
+        <z>-77.36220472</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">13784.66986</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">1885.623633</damping_coeff>
+      <spring_coeff unit="LBS/FT">15318.55324</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">1980.009993</damping_coeff>
       <max_steer unit="DEG">31</max_steer>
       <brake_group>NONE</brake_group>
       <retractable>1</retractable>
     </contact>
     <contact type="BOGEY" name="Left">
       <location unit="IN">
-        <x>40.98818898</x>
+        <x>47.36220472</x>
         <y>-74.2519685</y>
-        <z>-73.50393701</z>
+        <z>-77.36220472</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">34378.2596</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">4702.648623</damping_coeff>
+      <spring_coeff unit="LBS/FT">38563.78926</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">4984.588748</damping_coeff>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>LEFT</brake_group>
       <retractable>1</retractable>
     </contact>
     <contact type="BOGEY" name="Right">
       <location unit="IN">
-        <x>40.98818898</x>
+        <x>47.36220472</x>
         <y>74.2519685</y>
-        <z>-73.50393701</z>
+        <z>-77.36220472</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">34378.2596</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">4702.648623</damping_coeff>
+      <spring_coeff unit="LBS/FT">38563.78926</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">4984.588748</damping_coeff>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>RIGHT</brake_group>
       <retractable>1</retractable>
@@ -139,8 +147,8 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>243.6614173</x>
-          <y>-22.28346457</y>
+          <x>197.2834646</x>
+          <y>-21.25984252</y>
           <z>0.6692913386</z>
         </location>
         <orient unit="DEG">
@@ -155,8 +163,8 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>243.6614173</x>
-          <y>22.28346457</y>
+          <x>197.2834646</x>
+          <y>21.25984252</y>
           <z>0.6692913386</z>
         </location>
         <orient unit="DEG">

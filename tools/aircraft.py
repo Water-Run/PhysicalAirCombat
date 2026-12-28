@@ -128,11 +128,13 @@ def racks(name, a):
         "J-7G": [[1.873,-.748,.489],[3.139,-.704,1.669]],
         "J-12": [[1.978,-.645,.903],[.337*scale,-.38,1.13]],
         "J-10A": [[2.38,-.947,1.43],[3.56,-.732,2.16]],
+        "J-8I": [[2.548,-.523,1.592],[3.561,-.504,2.60]],
     }.get(name, [[.191*scale,-.48,.36],[.337*scale,-.38,1.13]])
     rows.append({
         "F-20":[3.182,-.535,1.206],"F-5E":[2.734,-.486,1.15],"F-5A":[3.012,-.474,.968],
         "MiG-29A":[4.794,-.519,1.774],"F-15C":[1.458,-.671,3.794],
         "J-7G":[2.542,-.656,1.313],"J-10A":[4.383,-.731,2.86],
+        "J-8I":[4.22,-.398,3.391],
     }.get(name,[.414*scale,-.31,1.66]))
     if name=="F-15C":
         # Two launch rails under each wing plus the fore and aft
@@ -468,8 +470,10 @@ def generate():
 
     out = ["// SPDX-License-Identifier: GPL-3.0-or-later",
            "// Generated from data/external-stores.json by tools/aircraft.py."]
-    for i,t in enumerate(TANKS,17):
-        assert t["id"] == i and t["aircraft"] in profiles
+    tank_ids = [t["id"] for t in TANKS]
+    assert len(set(tank_ids)) == len(tank_ids) and len({t["type"] for t in TANKS}) == len(TANKS)
+    for t in TANKS:
+        assert isinstance(t["id"], int) and t["id"] >= 17 and t["aircraft"] in profiles
         assert t["litres"] > 0 and t["dryKg"] > 0 and t["radius"] > 0 and t["length"] > 0
         allowed = [str(bool(t.get(k))).lower() for k in ("paired","wing","center")]
         props = [val(t[k]) for k in ("litres","dryKg","radius","length")]

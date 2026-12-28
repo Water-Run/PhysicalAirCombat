@@ -665,7 +665,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.position=pivot if action.label=="brake cylinder" else eye_end
                 node.basis=Basis(Quaternion(Vector3.UP,axis))
             "inlet cowl":
-                node.rotation.x=-action.extension*float(p.intake[action.engine][0]) if p.has("intake") else 0.
+                var angle:float=action.extension*float(p.intake[action.engine][0]) if p.has("intake") else 0.
+                if id=="J-8I":node.basis=Basis(action.axis,-side*angle)*base.basis
+                else:node.rotation.x=-angle
             "intake ramp":
                 var ramp:float=p.intake[action.engine][0] if p.has("intake") else (.96 if gear>.95 and power[0]>.39 else .0)
                 node.rotation.x=lerpf(.025,action.extension,ramp)

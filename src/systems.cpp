@@ -637,6 +637,27 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
             inlet.step(f.engines[i],f.cas_mps,state_.controls.gear,state_.hydraulic[0],damage.engine_health[i]);
             state_.controls.engines[i].power*=.31+.69*inlet.delivery;
         }
+    }else if(spec_.id=="J-8I"){
+        // One passive auxiliary shoulder flap per duct. A fitted pressure
+        // deficit acts against a preloaded, damped hinge. The installed
+        // engine map already accounts for inlet losses.
+        constexpr double travel=.411,area=.207*.282,arm=.141;
+        for(int i=0;i<2;++i){
+            const double draw=unit((f.engines[i].n2-20.)/72.)*unit(damage.engine_health[i]);
+            auto& inlet=state_.intake[i];
+            const double deficit=unit(draw*draw/(1.+2.*inlet.ramp)-f.qbar_pa/1900.);
+            inlet.depression+=(-std::expm1(-fixed_dt*18.))*(deficit-inlet.depression);
+            auto& theta=inlet.angle[0];
+            auto& rate=inlet.rate[0];
+            const double moment=1420.*inlet.depression*area*arm*std::cos(theta)-.64-13.5*theta-1.45*rate;
+            rate+=fixed_dt*moment/.043;
+            theta+=fixed_dt*rate;
+            if(theta<0. || theta>travel){
+                theta=std::clamp(theta,0.,travel);
+                rate=0.;
+            }
+            inlet.ramp=theta/travel;
+        }
     }else if(spec_.canard && spec_.engine_count==1){
         // Fitted splitter motion. The inlet load follows dynamic pressure
         // and core suction, with the existing hydraulic supply limiting

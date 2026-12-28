@@ -13,7 +13,13 @@ const black=color(0x15191d,.47,.25),red=color(0xa23527,.63),amber=color(0xd5a132
 const sand=color(0x976130,.732),lens=color(0x253834,.19,.66);
 const paint=color(0xb8c2c8,.5,.19),blue=color(0x386c98,.51,.26);
 const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTICE","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T",
-  "AIM-120",...tankIds.map(id=>"EXT "+id),"PL-12"];
+  "AIM-120"];
+ids[26]="PL-12";
+for(const id of tankIds){
+  if(ids[id]!==undefined)throw Error("Duplicate store id "+id);
+  ids[id]="EXT "+id;
+}
+for(let id=2;id<ids.length;id++)if(!ids[id])throw Error("Missing store id "+id);
 export const storeCount=ids.length;
 
 type XY=[number,number];
