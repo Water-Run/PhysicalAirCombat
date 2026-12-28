@@ -15,6 +15,10 @@ var tag:Label
 var fade_at:=0
 var selected:=0
 var buttons:Array[Button]=[]
+# Keep persisted renderer IDs unchanged. Only selection and numbering
+# follow this presentation order (loads and structure first).
+const MODEL_ORDER:=[0,4,5,6,3,2,1]
+var order:Array=[]
 var layouts:=false
 var heading:=""
 var titles:Array
@@ -24,6 +28,7 @@ func setup(title:String,names:Array,icons:Array,panels:=false)->void:
     layouts=panels
     heading=title
     titles=names
+    order=range(names.size()) if layouts or names.size()!=MODEL_ORDER.size() else MODEL_ORDER
     name="PanelSwitcher" if layouts else "InspectMode"
     mouse_filter=MOUSE_FILTER_IGNORE
     tag=C.label(self,"",0.,0.,390.,38.,16,C.PALE,1)
@@ -39,16 +44,16 @@ func setup(title:String,names:Array,icons:Array,panels:=false)->void:
     C.divider(pane,0.,0.,pane.size.x,3.,C.BLUE)
     C.label(pane,heading,19.,10.,250.,45.,22,C.INK,1)
     for i in titles.size():
-        var button:=C.button(pane,"",11.,60.+i*h,316.,h-2.,select.bind(i),"dark",icons[i],17)
+        var button:=C.button(pane,"",11.,60.+order.find(i)*h,316.,h-2.,select.bind(i),"dark",icons[i],17)
         button.alignment=HORIZONTAL_ALIGNMENT_LEFT
         button.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
         button.focus_mode=Control.FOCUS_NONE
         button.mouse_entered.connect(func():
-            if opened:_highlight(i))
+            if opened:_highlight(order.find(i)))
         buttons.append(button)
     if layouts:
         C.button(pane,"编辑小程序与快捷键",11.,pane.size.y-95.,316.,42.,_customize,"primary","settings--adjust",16)
-    C.label(pane,"↑ ↓ 选择     Enter 确认     Esc 取消",21.,pane.size.y-51.,301.,44.,15,C.MUTED)
+    C.label(pane,"↑ ↓ 选择    松开确认    Esc 取消",21.,pane.size.y-51.,301.,44.,15,C.MUTED)
     pane.hide()
     resized.connect(_position)
     _position()
@@ -75,15 +80,18 @@ func update(now:int,held:bool)->void:
             last=-1000
             opened=true
             pane.show()
-            _highlight(choice)
+            _highlight(order.find(choice))
+            if not held:select(order[selected])
         elif not held:
             start=-1
             if now-last<=DOUBLE_MS:
                 last=-1000
                 select(0)
             else:
-                select((choice+1)%titles.size())
+                select(order[(order.find(choice)+1)%order.size()])
                 last=now
+    elif opened and not held:
+        select(order[selected])
     if now>=fade_at:tag.hide()
     elif tag.visible:_caption()
 
@@ -112,8 +120,9 @@ func select(i:int)->void:
 func _highlight(i:int)->void:
     selected=posmod(i,buttons.size())
     for j in buttons.size():
-        buttons[j].text="%d    %s"%[j if layouts else j+1,titles[j]]
-        C.skin(buttons[j],"selected" if selected==j else "dark")
+        var idx:int=order[j]
+        buttons[idx].text="%d    %s"%[j if layouts else j+1,titles[idx]]
+        C.skin(buttons[idx],"selected" if selected==j else "dark")
 
 static func number(e:InputEventKey)->int:
     var key:=e.physical_keycode if e.physical_keycode else e.keycode
@@ -122,17 +131,17 @@ static func number(e:InputEventKey)->int:
     return -1
 
 func receive(e:InputEvent)->bool:
-    if not opened and not (layouts and start>=0):return false
+    if not opened and start<0:return false
     if e is InputEventKey:
         if not e.pressed:return false
         var digit:=number(e)
         if digit>=0:
             if not e.echo:
                 if layouts:select(digit)
-                elif digit>=1 and digit<=buttons.size():select(digit-1)
+                elif digit>=1 and digit<=buttons.size():select(order[digit-1])
             return true
         if not opened:return false
-        if e.keycode in [KEY_ENTER,KEY_KP_ENTER]:select(selected)
+        if e.keycode in [KEY_ENTER,KEY_KP_ENTER]:select(order[selected])
         elif e.keycode==KEY_ESCAPE:cancel()
         elif e.keycode in [KEY_DOWN,KEY_TAB]:_highlight(selected+(-1 if e.shift_pressed else 1))
         elif e.keycode==KEY_UP:_highlight(selected-1)

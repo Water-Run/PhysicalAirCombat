@@ -275,8 +275,10 @@ func receive(e:InputEvent)->bool:
         if digit>=0 and captured.has(digit):
             if not e.pressed:captured.erase(digit)
             return true
-        if e.pressed and digit>=0 and inputs.down("flight_layout"):
-            captured[digit]=true
-            if not e.echo:picker.select(digit)
-            return true
+        if e.pressed and digit>=0:
+            var held_menu:=picker if inputs.down("flight_layout") else inspection if inputs.down("inspection") else null
+            if held_menu!=null:
+                captured[digit]=true
+                if not e.echo:held_menu.receive(e)
+                return true
     return picker.receive(e) or inspection.receive(e)

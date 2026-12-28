@@ -288,14 +288,18 @@ void Structure::age(double condition,double consumed,unsigned seed){
     if(condition>=1. && consumed<=0.)return;
     // Initial defects affect the installed cross-section. Prior service
     // accumulates load cycles on joints, not a scripted time-to-break.
-    const double usage=std::min(1.8,std::max(0.,consumed));
+    const double usage=std::max(0.,consumed);
+    // Prior hours represent an inspected airframe with a finite residual
+    // strength margin. The clock does not impose impact strain, holes or
+    // disconnected nodes. Only loads in flight accumulate fracture damage.
+    const double exposure=-std::expm1(-usage*usage*.61);
     for(auto& link:links_){
         seed=1664525u*seed+1013904223u;
         const double scatter=.74+.52*(double(seed>>8)/16777216.);
-        const double cycles=usage*usage*usage*(link.joint?.462:.293);
+        const double cycles=exposure*(link.joint?.48:.32);
         const double strength_left=std::clamp(condition,.01,1.);
-        link.fatigue=std::min(.993,1.-std::sqrt(strength_left)+cycles*scatter);
-        link.strength*=std::sqrt(strength_left)*std::max(.12,1.-cycles*scatter*.81);
+        link.fatigue=std::min(.993,1.-std::sqrt(strength_left));
+        link.strength*=std::sqrt(strength_left)*(1.-cycles*scatter);
     }
     awake_s_=std::max(awake_s_,.035);
     recover_shape();

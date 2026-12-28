@@ -69,7 +69,15 @@ static func label(idx:int,model:String)->String:
 
 static func control_loss(p:Dictionary,s:Dictionary)->String:
     if int(p.end)==6 or p.get("escape",{}).get("launched",false):return ""
+    var lost_left:=false
+    var lost_right:=false
+    for part in p.get("damage",[]):
+        if not part.detached:continue
+        if int(part.id)==3:lost_left=true
+        if int(part.id)==4:lost_right=true
+    if lost_left and lost_right:return "双侧主翼脱落"
     if int(p.end)==1:
+        if lost_left or lost_right:return "左主翼脱落" if lost_left else "右主翼脱落"
         for piece in p.get("damage",[]):
             if piece.detached and int(piece.id) in [1,2]:return label(int(piece.id),p.id)+"脱离"
         return "机体已失去飞行能力"
@@ -99,6 +107,10 @@ static func overall(packet:Dictionary,parts:Dictionary)->Dictionary:
         report.function_loss=critical[0][1]
         if critical.size()>1:report.issue+=" 等%d处"%critical.size()
     var cause:=control_loss(p,s)
+    if cause.contains("主翼"):
+        report.issue=cause
+        report.function_loss="升力与滚转"
+        report.primary=3 if parts.get(3,{}).get("detached",false) else 4
     if not cause.is_empty():
         report.reason=cause
         report.verdict="失控"
@@ -288,7 +300,9 @@ func _detached_outline()->void:
         var removed:bool=inventory[id].get("detached",false)
         # Keep whole-part outlines. For eroded solid sections draw just
         # the original cells that have actually left the carrier.
-        if not removed and (not mesh.active_field or id in [3,4,5,6] or id>=24 or float(inventory[id].get("lostSkin",0.))<=0.):continue
+        var wing:bool=id in [3,4,5,6]
+        if not removed and (not mesh.active_field or id>=24):continue
+        if not removed and not wing and inventory[id].get("lostSkin",0.)<=0. and inventory[id].get("openedM2",0.)<=0.:continue
         if reference_stage==null:
             reference_stage=SubViewport.new()
             reference_stage.own_world_3d=true
@@ -316,6 +330,14 @@ func _detached_outline()->void:
                 mask.set_shader_parameter("skeleton",mesh.skeleton)
                 mask.set_shader_parameter("member",id)
                 mask.set_shader_parameter("reference",Projection(shell.transform))
+                if wing and mesh.rib_stations.size()>=2:
+                    var ribs:Array=mesh.rib_stations
+                    var table:=PackedVector4Array()
+                    for rib in ribs:table.append(Vector4(rib[0],rib[1],rib[2],rib[3]))
+                    table.resize(10)
+                    mask.set_shader_parameter("rib_count",ribs.size())
+                    mask.set_shader_parameter("ribs",table)
+                    mask.set_shader_parameter("spar",Vector3(ribs[0][0],ribs[mesh.seam][0],ribs.back()[0]))
                 shell.material_override=mask
             shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             reference_stage.add_child(shell)

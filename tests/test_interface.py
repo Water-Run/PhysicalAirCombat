@@ -39,6 +39,16 @@ class Contract(unittest.TestCase):
         self.assertEqual([p["id"] for p in report["members"] if p["payload"]>0],[24,25,26,27,28,29])
         self.assertEqual(self.sim.frame(1)["tick"],a["tick"]+1)
 
+    def test_hours_do_not_tear_paint(self):
+        poses=[self.sim.request("stand",config=dict(aircraft="MiG-29A",lifeHours=h,
+                initialHealth=1.,scenario=0),steps=3) for h in [0,2500,5000]]
+        self.assertEqual(poses[0]["own"]["finishAge"],0)
+        self.assertLess(poses[1]["own"]["finishAge"],poses[2]["own"]["finishAge"])
+        for f in poses:
+            self.assertGreater(f["state"]["integrity"],.99)
+            self.assertFalse(any(p["detached"] or p.get("openedM2",0)>0 or
+                                 p["lostSkin"]>0 for p in f["own"]["damage"]))
+
     def test_design_life_and_seed(self):
         for aircraft, hours in (("MiG-29A",2500),("F-20",4000)):
             old=self.sim.start(aircraft=aircraft,wearMode=2,seed=3,serviceLife=12)["state"]

@@ -136,6 +136,7 @@ var emitters: Array[Dictionary]=[]
 var landing_beams:Array[SpotLight3D]=[]
 var nozzles: Array[Dictionary]=[]
 var broken: Dictionary={}
+var finish_age:=-1.
 var flight_deck: Node3D
 var hide_for_pit: Array[Node3D]=[]
 var in_pit := false
@@ -538,7 +539,9 @@ func _wear(damage: Array) -> void:
                 if int(item.get_meta("part",-1))==part:item.visible=true
         var center:=vec(state.get("center",[0,0,0]))
         var half:=vec(state.get("half",[1,1,1]))
-        var value:=Vector4(center.x,center.y,center.z,clampf(1.0-state.health+state.fire*.33,.0001,1.0))
+        # Reduced load capacity by itself cannot tear visible paint.
+        var marked:bool=state.get("lostSkin",0.)>0. or state.get("openedM2",0.)>0. or state.get("plastic",0.)>0. or state.fire>.0
+        var value:=Vector4(center.x,center.y,center.z,clampf(1.0-state.health+state.fire*.33,.0001,1.0) if marked else .0)
         for mesh in surfaces[part]:
             mesh.set_instance_shader_parameter("failure",value)
             mesh.set_instance_shader_parameter("extent",half)
@@ -556,6 +559,10 @@ func _tip_attached(side:int)->bool:
 
 func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     last_pose=p
+    var age:=clampf(float(p.get("finishAge",0.)),0.,1.)
+    if finish_age!=age:
+        finish_age=age
+        for surface in materials:surface.set_shader_parameter("finish_age",age)
     var gear:=float(p.gear)
     var a:Array=p.surfaces
     var motors:Array=p.motors

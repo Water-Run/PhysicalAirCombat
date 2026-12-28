@@ -373,6 +373,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"finSupport",{rounded(a.structure.section_health(Tail)*a.structure.section_health(FinL)),
                        a.spec.twin_fin?rounded(a.structure.section_health(Tail)*a.structure.section_health(FinR)):-1.}},
         {"slot",a.id},{"id",a.model()},{"escape",escape_results(a)},{"team",a.team},{"end",int(a.end)},
+        {"finishAge",rounded(-std::expm1(-a.hours_at_start/std::max(1.,a.spec.service_hours>0.?a.spec.service_hours:10000.)))},
         {"crush",rounded(a.end==End::shattered?a.impact_kj_kg:a.crush_joules/std::max(1.,f.mass_kg)*.001)},
         {"water",a.water_contact},{"waterline",rounded(a.water.surface)},{"waterPeakPa",rounded(a.water.peak_pa)},
         {"integrity",rounded(a.structure.integrity(),10000.)},{"impact",vector(a.impact_site)},{"entry",vector(a.entry_velocity)},

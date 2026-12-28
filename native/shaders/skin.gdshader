@@ -10,6 +10,7 @@ uniform float metal : hint_range(0,1) = 0.2;
 uniform float rough : hint_range(0,1) = 0.56;
 uniform float panel_scale = 0.0;
 uniform float lacquer = 0.0;
+uniform float finish_age = 0.0;
 uniform float backlight = 0.0;
 uniform bool cockpit = false;
 uniform bool stencilled = false;
@@ -209,27 +210,7 @@ void vertex(){
     cavity=COLOR.a;
 }
 
-vec2 sheet_sample(ivec2 index,int side){
-    ivec2 cell=clamp(index,ivec2(0),ivec2(49,11));
-    float strain=texelFetch(skeleton,cell+ivec2(0,36+12*side),0).a;
-    return vec2(step(1.,strain),strain);
-}
-vec2 sheet_contour(vec2 uv,int side,vec3 material){
-    vec2 address=uv*vec2(5.,12.)-.5;
-    ivec2 index=ivec2(floor(address));
-    vec2 f=fract(address);
-    vec2 a=sheet_sample(index,side);
-    vec2 b=sheet_sample(index+ivec2(1,0),side);
-    vec2 c=sheet_sample(index+ivec2(0,1),side);
-    vec2 d=sheet_sample(index+ivec2(1,1),side);
-    vec2 field=mix(mix(a,b,f.x),mix(c,d,f.x),f.y);
-    if(field.x>0. && field.x<1.){
-        vec2 fringe=vec2(tear_noise(material*32.)-.5,tear_noise(material.zyx*23.+vec3(3.))-.5);
-        vec2 t=clamp(f+fringe*vec2(.41,.23),vec2(0.),vec2(1.));
-        field=mix(mix(a,b,t.x),mix(c,d,t.x),t.y);
-    }
-    return field;
-}
+#include "res://shaders/wing_sheet.gdshaderinc"
 void fragment(){
     if(cabin_cut.w>.5 && abs(location.x-cabin_cut.x)<.69 && abs(location.z-cabin_cut.z)<2.03)discard;
     float rupture=.0;
@@ -271,6 +252,14 @@ void fragment(){
     }
     float reflection=clamp(rough+dust*(finish_map?.88:.23)+micro*.115,0.075,0.987);
     vec3 albedo=ink.rgb*dye*max(0.61,1.0+dust*.096);
+    if(finish_age>0. && !cockpit && !under_skin && metal<.7 && inspection==0){
+        float fade=finish_age*(.69+.24*tear_noise(location*1.51)+.07*near_detail);
+        float grey=dot(albedo,vec3(.23,.68,.09));
+        albedo=mix(albedo,vec3(grey),.12*fade);
+        albedo=mix(albedo,vec3(.46,.45,.418),.058*fade);
+        albedo*=1.-.065*fade*(1.-cavity);
+        reflection=mix(reflection,.83,.24*fade);
+    }
     float light=clamp(cavity,0.0,1.0);
     float luminance=dot(ink.rgb,vec3(.2126,.7152,.0722));
     float detail=panel_scale*(finish_map?finish.b:luminance)+dust*.000086+micro*.000063;

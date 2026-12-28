@@ -22,6 +22,9 @@ var roll:=0.
 var pitch:=0.
 var yaw:=0.
 var trim:=0.
+const TRIM_PAIRS:=[["trim_l","trim_r","roll_trim",.043],["trim_down","trim_up","trim",.047],["rudder_l","rudder_r","yaw_trim",.047]]
+var trim_duration:=[.0,.0,.0]
+var trim_direction:=[0,0,0]
 var gyro:=false
 var gyro_live:=false
 var mobile:=OS.has_feature("mobile")
@@ -108,6 +111,8 @@ func _controller(device_id:int,connected:bool) -> void:
         notice.emit("已接入控制器" if connected else "控制器已断开")
 
 func clear_held() -> void:
+    trim_duration.fill(0.)
+    trim_direction.fill(0)
     reset_escape_hold()
     hotas.release()
     roll=0.
@@ -136,7 +141,7 @@ func start(s:Dictionary) -> void:
     idle_left=false
     idle_right=false
     throttle=clampf(s.throttle,0.,1.)
-    trim=0.
+    trim=s.get("pitchTrim",0.)
     requests.clear()
     center_pending=true
     flight_active=true
@@ -380,7 +385,27 @@ func _sensor(dt:float) -> bool:
 func down(key:String) -> bool:
     return hotas.down(key)
 
+# Taps use the same detent as the hat. Holding adds smoothly metered
+# travel after the tap window, independent of keyboard repeat settings.
+func _trim_hold(dt:float)->void:
+    for axis in 3:
+        var pair:Array=TRIM_PAIRS[axis]
+        var sign_:=int(down(pair[1]))-int(down(pair[0]))
+        if sign_!=trim_direction[axis] or not sign_:
+            trim_duration[axis]=0.
+            trim_direction[axis]=sign_
+        if sign_==0:continue
+        var before:=float(trim_duration[axis])
+        trim_duration[axis]+=dt
+        var active:=maxf(0.,trim_duration[axis]-.31)-maxf(0.,before-.31)
+        if active<=0.:continue
+        var prior:float=trim if axis==1 else state.get("rollTrim" if axis==0 else "yawTrim",0.)
+        var next:=clampf(prior+sign_*float(pair[3])*active*8.,-1.,1.)
+        if axis==1:trim=next
+        if next!=prior:order(pair[2],next)
+
 func sample(dt:float) -> Dictionary:
+    _trim_hold(dt)
     var x:=float(down("right"))-float(down("left"))
     var y:=float(down("pitch_up"))-float(down("pitch_down"))
     var z:=float(down("yaw_r"))-float(down("yaw_l"))+yaw_touch

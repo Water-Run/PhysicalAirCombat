@@ -6,6 +6,11 @@ const C=preload("res://carbon.gd")
 const RATES:=[.03125,.0625,.125,.25,.5,1.,2.]
 const DESIGN=preload("res://designations.gd")
 const STORES=preload("res://trial_stores.gd")
+const PROFILE=preload("res://trial_profiles.gd")
+const OFFSET_FIELDS:=["testOffset","testVertical","testAlong"]
+var drag_state:Dictionary={}
+var phase_pickers:Dictionary={}
+var number_boxes:Dictionary={}
 var stores:=STORES.new()
 const PRESETS:=[
     ["机腹擦地",1,9.,119.,6.,-3.,-2.,0.,0.,0,130.],
@@ -105,6 +110,7 @@ func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_li
         return
     draft=values
     draft.physicsHz=480
+    draft.testAlong=draft.get("testAlong",0.)
     aircraft=options
     bases=runways
     shapes=profiles
@@ -133,6 +139,9 @@ func _apply(i:int)->void:
     # replay frames are already in absolute units and are never rescaled.
     if i in [0,1,2,7,8,9,10,11,17,18,19,20,21,22]:draft.testHeight*=1.5
     draft["trialPreset"]=i
+    draft.testAlong=0.
+    for opt in ["ownPhase","peerPhase","testPower","testFlaps","testPeerPower","testPeerGear","testPeerFlaps"]:
+        draft.erase(opt)
     for g in GROUPS.size():
         if i in GROUPS[g][1]:group_index=g
     var flags:=_flags(i)
@@ -176,7 +185,34 @@ func _value(key:String,v:Variant)->void:
         preload("res://loadout.gd").clear(draft)
         draft.loadout=3
     draft[key]=v
+    if key in ["aircraft","testPeer","testFuel"]:
+        if key!="testPeer" and draft.get("ownPhase",0)>0:PROFILE.apply(draft,shapes,draft.ownPhase,false)
+        if key!="aircraft" and draft.testPair and draft.get("peerPhase",0)>0:PROFILE.apply(draft,shapes,draft.peerPhase,true)
+        _sync_controls()
+    elif key in ["testHeight","testSpeed","testSink","testBank","testPitch","testCold","testGear","testPower","testFlaps",
+            "testPeerSpeed","testPeerSink","testPeerPitch","testPeerBank","testPeerGear","testPeerPower","testPeerFlaps"]:
+        var phase_key:="peerPhase" if key.begins_with("testPeer") else "ownPhase"
+        draft[phase_key]=0
+        if phase_pickers.has(phase_key):phase_pickers[phase_key].select(0)
     _refresh()
+
+func _sync_controls()->void:
+    for key in number_boxes:
+        if draft.has(key):number_boxes[key].set_value_no_signal(draft[key])
+    if settings.has_node("TrialGear"):settings.get_node("TrialGear").select(int(draft.testGear))
+    if settings.has_node("TrialEngine"):settings.get_node("TrialEngine").select(int(draft.testCold))
+
+func _phase(index:int,peer:bool)->void:
+    PROFILE.apply(draft,shapes,index,peer)
+    _sync_controls()
+    _refresh()
+
+func _phase_picker(peer:bool,x:float,y:float,w:float)->void:
+    var key:="peerPhase" if peer else "ownPhase"
+    C.label(settings,"对象机状态" if peer else "本机状态",x,y,w,22.,15,C.MUTED)
+    var selector:=C.field(settings,PROFILE.LABELS,int(draft.get(key,0)),x,y+23.,w,38.,_phase.bind(peer))
+    selector.name=key
+    phase_pickers[key]=selector
 
 func _store_picker(y:float,half:float)->void:
     var choices:=stores.choices(draft.sandbox,draft.testContact)
@@ -233,7 +269,11 @@ func _number(title:String,key:String,x:float,y:float,w:float,lo:float,hi:float,s
     b.max_value=hi
     b.step=step
     b.value=draft[key]
-    b.update_on_text_changed=true
+    # Keep unfinished numbers such as "-", "-0." and a pasted decimal
+    # intact until the edit is submitted or focus leaves the control.
+    b.update_on_text_changed=false
+    b.get_line_edit().select_all_on_focus=true
+    number_boxes[key]=b
     b.value_changed.connect(func(v):_value(key,v))
     b.get_line_edit().add_theme_font_override("font",C.font(2))
     C.place(settings,b,x,y+23.,w,38.)
@@ -242,6 +282,9 @@ func _build()->void:
     if is_instance_valid(panel):
         remove_child(panel)
         panel.queue_free()
+    drag_state.clear()
+    number_boxes.clear()
+    phase_pickers.clear()
     other=null
     other_id=""
     scrub=null
@@ -286,8 +329,10 @@ func _build()->void:
     reticle.draw.connect(_overlay.bind(reticle))
     preview.set_meta("overlay",reticle)
     summary=C.label(panel,"",35.,size.y-104.,left-72.,34.,18,C.PALE,2)
-    C.label(panel,"拖动滑块查看匀速相对轨迹。实际接触由仿真计算，Esc 可重试或回放。" if draft.testPair or draft.sandbox>1 else "按 Esc 重试或查看回放。图中显示初始姿态，损伤和飞行结果由仿真计算。",35.,size.y-66.,left-72.,35.,15,C.MUTED)
+    C.label(panel,"拖动橙圈或对象调位置，侧视调高度。滑块预览相对运动，实际接触由仿真计算。" if draft.testPair or draft.sandbox>1 else "按 Esc 重试或查看回放。图中显示初始姿态，损伤和飞行结果由仿真计算。",35.,size.y-66.,left-72.,35.,15,C.MUTED)
     if draft.testPair or draft.sandbox>1:
+        preview.gui_input.connect(_preview_input)
+        preview.mouse_filter=Control.MOUSE_FILTER_STOP
         var change:=C.button(preview,"侧视",preview.size.x-84.,9.,74.,32.,Callable(),"dark","",15)
         change.pressed.connect(func():
             side_view=not side_view
@@ -327,13 +372,15 @@ func _build()->void:
     else:
         C.field(settings,bases.map(func(r):return r.name+" "+str(r.end)),draft.runway,right,23.,half,38.,
             func(i):_value("runway",i))
-    _number("离地高度  /  m","testHeight",0.,row,half,4.,12000.,.01)
-    _number("真空速  /  m/s","testSpeed",right,row,half,25.,470.,.01)
-    _number("下沉速度  /  m/s","testSink",0.,2.*row,half,0.,180.,.01)
-    _number("内油  /  %","testFuel",right,2.*row,half,0.,100.,.1)
-    _number("坡度  /  °","testBank",0.,3.*row,half,-180.,180.,.01)
-    _number("俯仰  /  °","testPitch",right,3.*row,half,-85.,85.,.01)
-    var y:=4.*row
+    _phase_picker(false,0.,row,half if draft.testPair else w)
+    if draft.testPair:_phase_picker(true,right,row,half)
+    _number("离地高度  /  m","testHeight",0.,2.*row,half,4.,12000.,.01)
+    _number("真空速  /  m/s","testSpeed",right,2.*row,half,25.,470.,.01)
+    _number("下沉速度  /  m/s","testSink",0.,3.*row,half,-180.,180.,.01)
+    _number("内油  /  %","testFuel",right,3.*row,half,0.,100.,.1)
+    _number("坡度  /  °","testBank",0.,4.*row,half,-180.,180.,.01)
+    _number("俯仰  /  °","testPitch",right,4.*row,half,-85.,85.,.01)
+    var y:=5.*row
     C.divider(settings,0.,y-5.,w,1.,C.RULE)
     if draft.testPair:
         C.label(settings,"对象机",0.,y,half,22.,15,C.PALE)
@@ -371,6 +418,10 @@ func _build()->void:
         y+=row
         if draft.testPair:_number("交会前置时间  /  s","testLead",0.,y,half,.1,4.,.025)
         else:_number("初始距离  /  m","testRange",0.,y,half,1.,1000.,.5)
+        _number("沿航迹偏移  /  m","testAlong",right,y,half,-60.,60.,.05)
+        y+=row
+        right=0.
+        C.button(settings,"间隔归零",half+14.,y+23.,half,38.,_zero_offsets,"secondary","renew",15)
     else:right=0.
     C.label(settings,"初始模拟倍率",right,y,half,22.,15,C.MUTED)
     C.field(settings,["1/32 ×","1/16 ×","1/8 ×","1/4 ×","1/2 ×","1 ×","2 ×"],RATES.find(draft.trialSpeed),
@@ -415,8 +466,8 @@ func _preview_frame()->bool:
 func _refresh()->void:
     var profile:Dictionary=shapes[draft.aircraft]
     var issue:=_show_store() if draft.sandbox>2 else ""
-    if draft.testSink>draft.testSpeed*.97:
-        issue="本机下沉速度过大，请降低至真空速的 97% 以内。"
+    if absf(draft.testSink)>draft.testSpeed*.97:
+        issue="本机垂直速度过大，请降低至真空速的 97% 以内。"
     elif draft.testPair and absf(draft.testPeerSink)>draft.testPeerSpeed*.97:
         issue="对象机垂直速度过大，请降低至真空速的 97% 以内。"
     elif draft.sandbox>1 and draft.testRange>draft.testRelative*9.:
@@ -527,8 +578,9 @@ func _place_pair()->void:
     var lateral:=absf(point.y if side_view else point.x)
     var extent:=maxf((absf(point.z)+size_m*1.34)*preview.size.y/preview.size.x,(lateral+size_m*.96)*1.38)
     var height:=maxf(100.,point.length()+size_m*2.)
-    studio.camera.look_at_from_position(centre+(Vector3.RIGHT if side_view else Vector3.UP)*height,centre,Vector3.UP if side_view else Vector3.LEFT)
-    studio.camera.set_orthogonal(extent,.03,height*2.)
+    if drag_state.is_empty():
+        studio.camera.look_at_from_position(centre+(Vector3.RIGHT if side_view else Vector3.UP)*height,centre,Vector3.UP if side_view else Vector3.LEFT)
+        studio.camera.set_orthogonal(extent,.03,height*2.)
     readout.text="匀速预览   %.2f / %.2f s"%[scrub.value*path.duration,path.duration]
     _redraw()
 
@@ -544,11 +596,14 @@ func conditions()->Dictionary:
     params.weather=draft.weather
     params.weatherSeed=20
     params.seed=20
-    for key in ["temperature","wind_east","wind_north","pressure_msl","pressure","testFuel","trialPreset"]:params.erase(key)
+    for key in ["temperature","wind_east","wind_north","pressure_msl","pressure","testFuel","trialPreset","ownPhase","peerPhase"]:params.erase(key)
     return params
 
 func _start()->void:
     # Guard shortcuts and stale button callbacks as well as pointer clicks.
+    if not drag_state.is_empty():_finish_shift()
+    for box in number_boxes.values():
+        if box.get_line_edit().has_focus():box.apply()
     if panel.get_node("LaunchTrial").disabled:return
     if draft.sandbox>2:
         var cfg:=conditions()
@@ -575,7 +630,7 @@ func _plot()->void:
         var a:=centre.y+j*unit
         if a>0. and a<h:preview.draw_line(Vector2(0,a),Vector2(w,a),C.GRID)
     if not is_instance_valid(scrub):
-        var angle:=asin(clampf(draft.testSink/draft.testSpeed,0.,1.))
+        var angle:=asin(clampf(draft.testSink/draft.testSpeed,-1.,1.))
         var slope:=Vector2(cos(angle),sin(angle))
         preview.draw_line(centre,centre+slope*minf(w*.42,h*.45/maxf(.01,slope.y)),C.TRAJECTORY,2.,true)
         var agl:=float(initial.state.agl)
@@ -613,7 +668,12 @@ func _overlay(target:Control)->void:
         target.draw_dashed_line(p,end,color,1.5,5.)
         for sign_ in [-1.,1.]:
             target.draw_line(end,end-dir*9.+dir.orthogonal()*sign_*5.,color,2.,true)
-    if bounds.has_point(t):target.draw_circle(t,6.,color,false,1.5,true)
+    if bounds.has_point(t):
+        target.draw_circle(t,9.,Color(C.BASE,.48))
+        target.draw_circle(t,7.,color,false,1.8,true)
+        target.draw_circle(t,2.,color)
+    if not drag_state.is_empty():
+        target.draw_string(C.font(2),Vector2(16.,54.),"横向 %+.2f m    高度 %+.2f m    沿程 %+.2f m"%[draft.testOffset,draft.testVertical,draft.testAlong],HORIZONTAL_ALIGNMENT_LEFT,-1,15,color)
     if draft.testPair:
         for entry in [[a,C.PALE,studio.rig],[p,color,other]]:
             var tip:=_screen(entry[2].position-entry[2].basis.z*3.)
@@ -623,3 +683,73 @@ func _overlay(target:Control)->void:
             target.draw_line(dot,dot+head*35.,entry[1],1.7,true)
             for sign_ in [-1.,1.]:
                 target.draw_line(dot+head*35.,dot+head*27.+head.orthogonal()*sign_*4.,entry[1],1.7,true)
+
+func _zero_offsets()->void:
+    for key in OFFSET_FIELDS:draft[key]=0.
+    drag_state.clear()
+    _sync_controls()
+    _refresh()
+
+func _begin_shift(point:Vector2)->bool:
+    if not path.get("ok",false) or not is_instance_valid(other) or not is_instance_valid(scrub):return false
+    var distance:=point.distance_to(_screen(relative_marker))
+    var radius:=clampf(_extent(other_id)*.41*preview.size.y/studio.camera.size,18.,94.) if draft.testPair else 22.
+    if distance>22. and point.distance_to(_screen(other.position))>radius:return false
+    # Ask the native path solver for the three axes at this pose. It
+    # already owns the bearing, body bank, inclination and pair velocity.
+    # Invert once, so an edge-on or end-on view has no special case.
+    var cfg:=conditions()
+    var axes:Array[Vector3]=[]
+    for key in OFFSET_FIELDS:
+        var base:=float(cfg[key])
+        var step:float=1. if base<=59. else -1.
+        cfg[key]=base+step
+        var result:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"trial_path","config":cfg})))
+        cfg[key]=base
+        if not result.get("ok",false):return false
+        axes.append((RIG.vec(result.start)-RIG.vec(path.start))/step)
+    var basis:=Basis(axes[0],axes[1],axes[2])
+    if absf(basis.determinant())<.5:return false
+    var camera:=studio.camera
+    drag_state={"screen":point,"offset":Vector3(draft.testOffset,draft.testVertical,draft.testAlong),
+        "axes":basis.inverse()*camera.global_basis,"factor":camera.size/preview.size.y,
+        "path":path.duplicate(true)}
+    preview.mouse_default_cursor_shape=Control.CURSOR_DRAG
+    return true
+
+func _shift(point:Vector2)->void:
+    if drag_state.is_empty():return
+    var delta:Vector2=(point-drag_state.screen)*float(drag_state.factor)
+    var values:Vector3=drag_state.offset+drag_state.axes*Vector3(delta.x,-delta.y,0.)
+    for i in 3:
+        var key:String=OFFSET_FIELDS[i]
+        draft[key]=snappedf(clampf(values[i],-60.,60.),.05)
+        number_boxes[key].set_value_no_signal(draft[key])
+    # Do not restart a simulation or rebuild the aircraft per mouse event.
+    path=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"trial_path","config":conditions()})))
+    _place_pair()
+
+func _finish_shift()->void:
+    if drag_state.is_empty():return
+    drag_state.clear()
+    preview.mouse_default_cursor_shape=Control.CURSOR_ARROW
+    _refresh()
+
+func _preview_input(event:InputEvent)->void:
+    if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
+        if event.pressed:
+            if not _begin_shift(event.position):return
+        else:_finish_shift()
+    elif event is InputEventScreenTouch:
+        if event.pressed:
+            if not _begin_shift(event.position):return
+        else:_finish_shift()
+    elif event is InputEventMouseMotion or event is InputEventScreenDrag:
+        if drag_state.is_empty():
+            if path.get("ok",false) and is_instance_valid(other):
+                var near:=minf(event.position.distance_to(_screen(relative_marker)),event.position.distance_to(_screen(other.position)))
+                preview.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if near<23. else Control.CURSOR_ARROW
+            return
+        _shift(event.position)
+    else:return
+    preview.accept_event()

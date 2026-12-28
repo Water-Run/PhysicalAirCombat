@@ -596,7 +596,7 @@ func _trial(which:int)->void:
     viewer.control(key_mode)
     key_mode.pressed=false
     viewer.control(key_mode)
-    if not ensure(app.flight.ownship.mode==1 and viewer.frame.tick==pause_tick,"replay model key moved paused tick"):return
+    if not ensure(app.flight.ownship.mode==4 and viewer.frame.tick==pause_tick,"replay model key moved paused tick"):return
     key_mode.pressed=true
     viewer.control(key_mode)
     key_mode.pressed=false
@@ -1478,7 +1478,7 @@ func _inspect_test()->void:
     key.pressed=false
     app._input(key)
     menu.update(menu.start+50,false)
-    if not ensure(menu.choice==1 and app.flight.ownship.mode==1,"tap failed"):return
+    if not ensure(menu.choice==4 and app.flight.ownship.mode==4,"tap failed"):return
     var t:int=menu.last
     menu.press(t+70)
     menu.update(t+120,false)

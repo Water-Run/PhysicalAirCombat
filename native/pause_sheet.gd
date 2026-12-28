@@ -341,14 +341,14 @@ func _overview()->void:
     var rows:Array=[]
     var current:=HISTORY.stamp(fposmod(roundf(float(mission.hour)*3600.)+float(s.get("environmentTime",s.time)),86400.))
     if attention==2:
-        var part:=alert if alert>=0 and alert<VIEW.CREW else -1
+        var verdict:=VIEW.overall(packet,parts)
+        var part:=int(verdict.get("primary",alert if alert>=0 and alert<VIEW.CREW else -1))
         var btn:=C.button(overview,"",0.,48.,w,h-54.,_jump_to.bind(part),"dark","")
         btn.tooltip_text="打开机体并检查"+VIEW.label(part,packet.own.id)
         var overview_name:="整机 · %.1f %%"%(s.get("integrity",1.)*100.)
         if int(packet.own.end)==6:overview_name="机体解体 · 0 %"
         elif part>=0:overview_name=VIEW.label(part,packet.own.id)+" · "+VIEW.status_text(parts[part])
-        var verdict:=VIEW.overall(packet,parts)
-        if verdict.get("verdict","")=="失控":overview_name="失控 · "+(VIEW.label(part,packet.own.id) if part>=0 else "操纵失效")
+        if verdict.get("verdict","")=="失控":overview_name="失控 · "+str(verdict.get("reason","操纵失效"))
         C.label(btn,overview_name,9.,2.,w-37.,32.,16,C.contrast(VIEW.tint(verdict) if verdict.has("verdict") else VIEW.OK if part<0 else VIEW.tint(parts[part])),1)
         C.label(btn,"↗",w-31.,2.,26.,31.,17,C.MUTED)
         var height:=maxf(32.,h-144.)
@@ -564,8 +564,8 @@ func _select_part(part:int,child:=-1)->void:
             ["受损 / 脱落","%d / %d"%[impaired,detached]],["结构断裂","%d 处"%int(s.broken)],
             ["实时过载","%+.2f g"%s.nz],["最大 / 最小","%+.2f / %+.2f g"%[s.get("peakG",s.nz),s.get("minG",s.nz)]],
             ["设计正过载","%.1f g"%s.get("maxG",0.)],
-            ["已飞 / 设计","%.1f / %d h"%[s.get("lifeHours",0.),int(s.get("serviceLife",0))]],
-            ["寿命消耗","%.1f %%"%(100.*s.get("lifeHours",0.)/maxf(1.,s.get("serviceLife",1.)))],
+            ["已飞 / 参考","%.1f / %s h"%[s.get("lifeHours",0.),str(int(s.serviceLife)) if s.get("serviceLife",0.)>0. else "—"]],
+            ["参考寿命占比","%.1f %%"%(100.*s.get("lifeHours",0.)/s.serviceLife) if s.get("serviceLife",0.)>0. else "未记录"],
             ["机组",""]]
         if data.has("issue"):
             values.push_front(["主要损伤",data.issue])
