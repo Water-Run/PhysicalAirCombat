@@ -135,6 +135,8 @@ def generate(original,power):
     for spec in read("powerplants.csv"):
         if spec["id"]=="Spey511-5":
             spec["display_name"]="Rolls-Royce Spey 511-5 (RB.163-25)"
+        if spec["id"]=="D30KU154-II":
+            spec["display_name"]="Soloviev D-30KU-154 II"
         if spec["drive"]=="jet":
             spec["mil_kn"]=spec["dry_kn"]
             jet_maps(spec)
@@ -188,9 +190,10 @@ def generate(original,power):
             # NASA NTRS 19750004862, three-view of the instrumented test aircraft.
             profile.update(nose_m=-8.342,contact_m=[1.596,-3.938,.748,1.684],
                            chord_m=2.356,full_flap_deg=25.)
-        if name=="Trident-1E":
-            x,y,z=json.loads((DATA/"shells/Trident-1E.json").read_text(encoding="utf8"))["eye"]
+        if name in ("Trident-1E","Tu-154"):
+            x,y,z=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))["eye"]
             profile["eye_m"]=[z,x,y]
+        if name=="Tu-154":profile["full_flap_deg"]=45.
         profile.update(PLAYER_AERO.get(name,{}))
         original[name]=profile
     stations=json.loads((DATA/"planforms.json").read_text(encoding="utf8"))

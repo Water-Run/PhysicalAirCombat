@@ -11,6 +11,7 @@ struct GearPose {
     double pitch,roll,swivel,shortening,door,leaves,exposed;
     Vec pivot;
     Vec upright_link{};
+    double bogie_pitch{};
     Vec point(Vec p,double compression=0.)const{
         Vec a=p-pivot-upright_link;
         a.y+=shortening+compression;
@@ -20,6 +21,15 @@ struct GearPose {
                          a.z*std::cos(pitch)+y*std::sin(pitch)};
     }
     std::array<double,7> angles()const{return {pitch,roll,swivel,shortening,door,leaves,exposed};}
+    // Wheel centres rotate as a rigid beam about the journal, not as
+    // three points attached to the same moving strut.
+    Vec axle(const GearLegData& leg,int row)const{
+        const double half=.5*(leg.axles-1)*leg.axle_spacing;
+        const double z=row*leg.axle_spacing-half;
+        const double sine=std::sin(bogie_pitch),cosine=std::cos(bogie_pitch);
+        return leg.axle+Vec{0.,leg.journal_height*(1.-cosine)-z*sine,
+                            half-leg.journal_height*sine+z*cosine};
+    }
 };
 
 inline double gear_duration(const Airframe& spec,bool extending) {
@@ -45,7 +55,8 @@ inline GearPose gear_pose(const Airframe& spec,int i,double travel){
         const double tuck=leg->roll_start>0.?ramp((folded-leg->roll_start)/(1.-leg->roll_start)):folded;
         return {leg->pitch*folded+leg->pitch_sine*reach,leg->roll*tuck+leg->roll_sine*reach,
                 leg->swivel*ramp((folded-.08)/.74),leg->shorten*ramp((folded-.055)/.82),
-                leg->door*doors,leg->leaves*leaves,std::cos(folded*std::numbers::pi*.5),leg->pivot,leg->upright_link};
+                leg->door*doors,leg->leaves*leaves,std::cos(folded*std::numbers::pi*.5),leg->pivot,leg->upright_link,
+                leg->bogie_pitch*ramp((folded-leg->pitch_start)/(leg->pitch_end-leg->pitch_start))};
     }
     // Auxiliary legs exist only in the table; without data they stay stowed.
     if(i>2)return {};

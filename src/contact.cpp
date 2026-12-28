@@ -86,7 +86,7 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
     // On a tapered barrel that leaves intact corner cells unrepresented
     // until the last patch vanishes and the inner frame suddenly appears.
     const int strips=shell.axis==ShellProfile::Body?(damage.lost?2*MaterialGrid::across:6):3;
-    const bool tip=wing(id);
+    const bool tip=id==WingL || id==WingR;
     const auto& rail=structure.wing_state((id==StabR || id==FinR || id==WingR)?1:0);
     if(tip && rail.area_loss.back()>=.999)return;
     auto pose=[&](Vec p){
@@ -185,7 +185,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                     const double cut=panel==0?.115:plan.hinge;
                     const double mid=std::lerp(xl,xr,(k+(row+.5)/divisions)/(ring_count-1.));
                     const double rot=panel==0?(mid<plan.slat_start_m?0.:skin.slat.angle):panel==1?0.:outer?skin.aileron.angle:
-                                     mid<plan.flap_start_m?0.:skin.flap.angle;
+                                     plan.flap_at(mid)?skin.flap.angle:0.;
                     cell.interval=strip_index;cell.panel=panel;
                     for(int bit=0;bit<8;++bit){
                         const double index=k+double(row+(bit&1))/divisions;
@@ -239,7 +239,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             if(set && set->transverse_count){
                 constexpr int slices=6;
                 const double steering=leg?hinge.swivel:-f.wheels[0].steer_rad;
-                for(int tyre=0;tyre<set->transverse_count;++tyre){
+                for(int row=0;row<set->axles;++row)for(int tyre=0;tyre<set->transverse_count;++tyre){
                     const double x=set->transverse_count==4?
                         (tyre<2?-1.:1.)*(.5*set->centre_spacing+((tyre==0||tyre==3)?set->spacing:0.)):
                         (tyre-.5*(set->transverse_count-1))*set->spacing;
@@ -249,7 +249,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                             const double a=std::numbers::pi*((j+(bit>>2))/double(slices)-.5);
                             const Vec q{x+((bit&1)?.5:-.5)*set->width,
                                 (bit&2?1.:-1.)*set->radius*std::cos(a),set->radius*std::sin(a)};
-                            const auto rest=set->axle+rotate(q,{0.,1.,0.},steering);
+                            const auto rest=hinge.axle(*set,row)+rotate(q,{0.,1.,0.},steering);
                             cell.point[bit]=hinge.point(structure.material_point(id,rest),f.wheels[leg].compression_m)+load;
                         }
                         cell.fit(id);

@@ -90,15 +90,30 @@ def axle_check(key, legs, nodes, samples):
             roll=np.deg2rad(rotation["roll_deg"])*tuck
             roll+=np.deg2rad(rotation["roll_sine_deg"])*np.sin(np.pi*folded)
             basis = wheel_basis(sample, k, folded, pitch, roll, rotation, link)
-            x, y, z = axle-pivot-link
+            carrier=leg.get("bogie")
+            station=axle.copy()
+            basis_shift=0.
+            if carrier:
+                t=np.clip((folded-carrier["pitch_start"])/(carrier["pitch_end"]-carrier["pitch_start"]),0.,1.)
+                basis_shift=np.deg2rad(carrier["pitch_deg"])*t*t*(3.-2.*t)
+                station[1]+=carrier["journal_height_m"]
+                station[2]+=.5*(tyre["axles"]-1)*tyre["axle_spacing"]
+                if basis is not None:basis=basis @ rotation_matrix(0,basis_shift)
+            x, y, z = station-pivot-link
             u = np.clip((folded-.055)/.82, 0., 1.)
             compression = sample.get("compression", [0.]*3)[k] if k < 3 else 0.
             delta=(rotation["shorten_m"]-rotation.get("extend_m",0.))*u*u*(3-2*u)
             y += np.clip(delta+compression, min(0.,delta), -y*.54)
             x, y = x*np.cos(roll)-y*np.sin(roll), y*np.cos(roll)+x*np.sin(roll)
             for j, wheel in enumerate(wheels):
-                aft = z + j*tyre["axle_spacing"]
-                expected = pivot + [x, y*np.cos(pitch)-aft*np.sin(pitch), y*np.sin(pitch)+aft*np.cos(pitch)] + link
+                aft=z+j*tyre["axle_spacing"]
+                right,up=x,y
+                if carrier:
+                    offset=rotation_matrix(0,basis_shift) @ [0.,-carrier["journal_height_m"],
+                            (j-.5*(tyre["axles"]-1))*tyre["axle_spacing"]]
+                    dx,dy,dz=rotation_matrix(2,roll) @ offset
+                    right+=dx;up+=dy;aft=z+dz
+                expected = pivot + [right, up*np.cos(pitch)-aft*np.sin(pitch), up*np.sin(pitch)+aft*np.cos(pitch)] + link
                 matrix = sample["matrices"][str(wheel)]
                 if basis is not None:
                     actual = np.reshape(matrix[:9], (3, 3)).T

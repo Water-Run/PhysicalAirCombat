@@ -297,6 +297,8 @@ def exterior_sections(profiles):
             arrays["centre_engine"]=shell["centreEngine"]
         if "dorsalLoft" in shell:
             arrays["dorsal_duct"]=shell["dorsalLoft"]
+        if "gearPod" in shell:
+            arrays["gear_pod"]=shell["gearPod"]
         if shell.get("tip"):
             arrays["tip"]=shell["tip"]
         out.append(f'    if(spec.id=="{model}")'+"{")
@@ -338,6 +340,8 @@ def exterior_sections(profiles):
             out.append("        case MotorL:case MotorR:return {nacelle,Body,spec.units[id-MotorL].point,id==MotorL?-1.:1.};")
         if "centre_engine" in arrays:
             out.append("        case ExtraMotor:return {centre_engine,Body,spec.units[2].point};")
+        if "gear_pod" in arrays:
+            out.append("        case RootL:case RootR:return {gear_pod,Body,{(id==RootL?-1.:1.)*spec.main_y_m,0.,0.}};")
         sides="case FinL:case FinR:" if profiles[model]["form"] in fleet.FINS else "case FinL:"
         out.append("        "+sides+"return {fin,Upright,{},id==FinL?-1.:1.,{},0.,{"+fin+"}};")
         if "tip" in arrays:
@@ -434,6 +438,11 @@ def generate():
                 x=wing.get(key,0.)
                 assert x==0. or wing["ribs"][0][0]<=x<wing["ribs"][wing["division"]][0]
                 plan+=", "+val(x)
+        if "flap_gap_m" in wing:
+            assert "slat_start_m" in wing
+            inside,outside=wing["flap_gap_m"]
+            assert wing["flap_start_m"]<inside<outside<wing["ribs"][wing["division"]][0]
+            plan+=", "+val(inside)+", "+val(outside)
         fit=[a.get("service",{}).get("hours",0)]
         if "reference_compression_m" in a:fit.append(a["reference_compression_m"])
         if not fit[0] and len(fit)==1:fit=[]
