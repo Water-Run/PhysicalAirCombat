@@ -67,16 +67,18 @@ def render(key):
     silhouette("Side",120,0,2,1,[z0,low,z1,high])
     silhouette("Plan",top_y,1,2,0,[z0,-front,z1,front])
     silhouette("Front",front_y,2,0,1,[-front,low,front,high])
-    text(63,path_y-68,"Wheel centres and lower skin     /     Transverse projection, +x starboard",25)
-    text(63,path_y-39,"Half-metre grid    /    Orange tracks follow the simulated axles from extension to stowage.",18,light)
+    text(63,path_y-68,"Wheel centres and lower skin     /     +x starboard, +z aft",25)
+    text(63,path_y-39,"Half-metre grid     /     Orange, teal and purple follow each axle from extension to stowage.",18,light)
     reverse=int(np.argmax([min(row["legs"]) for row in rows]))
     for leg in range(3):
         indices=[i for i,n in enumerate(model.nodes) if n["part"]==13+leg and n["name"]=="wheel"]
         require(len(indices)>0,"missing wheel spin centre")
         group_x=66+leg*458
         positions=[np.array([r["matrices"][str(i)][9:] for r in rows[:reverse+1]][::-1]) for i in indices]
-        lo=min(q[:,0].min() for q in positions)
-        hi=max(q[:,0].max() for q in positions)
+        axis=2 if np.ptp(positions[0][:,2])>np.ptp(positions[0][:,0]) else 0
+        other=2-axis
+        lo=min(q[:,axis].min() for q in positions)
+        hi=max(q[:,axis].max() for q in positions)
         w=425
         s=min(scale,w/(hi-lo+1.04))
         x0=.5*(lo+hi)-w/(2.*s)
@@ -85,17 +87,20 @@ def render(key):
             return group_x+s*(x-x0),path_y+scale*.2-s*y
         pos=positions[0]
         x=np.linspace(x0,x0+w/s,440)
-        probe=np.stack([x,np.full_like(x,low-2.),np.full_like(x,pos[-1,2])],axis=1)
+        probe=np.empty((len(x),3))
+        probe[:,axis]=x
+        probe[:,other]=pos[-1,other]
+        probe[:,1]=low-2.
         ids,xyz=model.cast(probe,[0,1,0])
-        line([xy(v[0],v[1]) for i,v in zip(ids,xyz) if i>=0],body,2)
-        for p in positions:
-            line([xy(*v[:2]) for v in p[::3]],hot,3)
+        line([xy(v[axis],v[1]) for i,v in zip(ids,xyz) if i>=0],body,2)
+        for p,colour in zip(positions,(hot,"#008a85","#8055ab")):
+            line([xy(v[axis],v[1]) for v in p[::3]],colour,3)
             for point in p[[0,-1]]:
-                u,v=xy(*point[:2])
-                commands.append(f'<circle cx="{u:.2f}" cy="{v:.2f}" r="5" fill="{hot}"/>')
+                u,v=xy(point[axis],point[1])
+                commands.append(f'<circle cx="{u:.2f}" cy="{v:.2f}" r="5" fill="{colour}"/>')
         text(group_x,path_y-10,["Nose","Port main","Starboard main"][leg])
-        text(group_x,path_y+path_height+28,f"x {pos[0,0]:+.3f} to {pos[-1,0]:+.3f} m",19)
-        text(group_x,path_y+path_height+54,f"Stowed section at z = {pos[-1,2]:+.3f} m",17,light)
+        text(group_x,path_y+path_height+28,f"Axle 1    {'xyz'[axis]} {pos[0,axis]:+.3f} to {pos[-1,axis]:+.3f} m",19)
+        text(group_x,path_y+path_height+54,f"Stowed section at {'xyz'[other]} = {pos[-1,other]:+.3f} m",17,light)
     return "\n".join([*commands,"</g></svg>"])+"\n"
 
 
