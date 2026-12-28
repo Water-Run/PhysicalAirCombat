@@ -6,6 +6,7 @@ uniform sampler3D volume:filter_linear,repeat_enable;
 uniform sampler2D jitter_map:filter_nearest,repeat_enable;
 uniform sampler2D prior:filter_linear,repeat_disable;
 uniform bool reproject=false;
+uniform float pixel_motion=0.;
 uniform vec3 eye;
 uniform vec3 right;
 uniform vec3 up;
@@ -43,39 +44,49 @@ vec4 optical(vec3 dir,vec2 pixel){
     float base_step=clamp((limit-start)/float(ray_steps),8.,496.);
     float jitter=fract(textureLod(jitter_map,pixel/512.,0.).a+jitter_frame);
     float t=start+base_step*jitter;
+    bool refined=false;
     float transmission=1., indirect=0., sunlight_factor=0., depth=0., energy=.96;
     int hits=0;
-    for(int k=0;k<98;k++){
-        if(k>=ray_steps+13 || t>=limit || transmission<.012)break;
+    for(int k=0;k<112;k++){
+        if(k>=ray_steps+24 || t>=limit || transmission<.01)break;
         vec3 point=eye+dir*t;
-        float rho=density(point,quality>.1 && t<29900.);
+        float rho=density(point,quality>.1 && t<29900.,t);
         if(rho<.0009){
             t+=base_step*(hits==0?1.31:1.03);
             continue;
         }
-        float stride=min(base_step,limit-t);
+        // Re-enter the first occupied interval with a smaller step.
+        // The entry point drives both silver lining and parallax.
+        if(!refined && quality>1.5){
+            refined=true;
+            t=max(start,t-base_step*(.91-.32*jitter));
+            continue;
+        }
+        float detail_stride=quality>1.5 && hits<8?mix(.326,.78,smoothstep(900.,12200.,t)):1.;
+        float stride=min(base_step*detail_stride,limit-t);
         float absorb=1.-exp(-rho*stride*humidity*.0063);
-        if((hits%3)==0){
+        if(hits==0 || (quality>1.5 && hits<5) || (hits%3)==0){
             float tau=0.;
-            float r=45.;
+            float r=quality>1.5?31.:45.;
             for(int j=0;j<6;j++){
                 if(j>=scatter_steps)break;
                 if(tau*humidity>493.)break;
-                tau+=density(point+sunlight*r,false)*r;
-                r*=2.39;
+                float delta=r*1.41;
+                tau+=density(point+sunlight*r,j==0 && quality>1.5,t)*delta;
+                r+=delta;
             }
             float extinction=tau*humidity;
-            energy=.849*exp(-extinction*.00818)+.247*exp(-extinction*.0016);
+            energy=.963*exp(-extinction*.00649)+.228*exp(-extinction*.00117);
         }
         float weight=transmission*absorb;
         float powder=1.-exp(-rho*6.1);
         float height=clamp((point.y-cloud_floor)/(cloud_top-cloud_floor),0.,1.);
-        indirect+=weight*(.18+.82*smoothstep(.021,.91,height))*(.72+.28*energy);
+        indirect+=weight*(.186+.814*smoothstep(.03,.88,height))*(.641+.359*energy);
         sunlight_factor+=weight*energy*(.64+.36*powder);
         depth+=weight*t;
         transmission*=1.-absorb;
         ++hits;
-        t+=base_step;
+        t+=stride;
     }
     float alpha=1.-transmission;
     if(alpha<.002)return vec4(0.);
@@ -100,7 +111,7 @@ vec4 solve_clouds(vec2 screen_uv,vec2 coord){
             vec2 corrected=.5+.5*vec2(dot(ray,old_right),-dot(ray,old_up))/(max(.001,z)*old_slope);
             if(z>0. && distance(coords,corrected)<.011 && all(greaterThan(corrected,vec2(.001))) && all(lessThan(corrected,vec2(.999)))){
                 vec4 sample_=textureLod(prior,corrected,0.);
-                if(abs(sample_.a-old.a)<.34 && abs(old.b-sample_.b)<.042){
+                if(abs(sample_.a-old.a)<.16 && abs(old.b-sample_.b)<.021){
                     sample_.b=max(0.,sample_.b-sample_.a*dot(dir,shift)/max_range);
                     return sample_;
                 }
@@ -115,9 +126,14 @@ vec4 solve_clouds(vec2 screen_uv,vec2 coord){
         if(z>0. && all(greaterThan(uv,vec2(.001))) && all(lessThan(uv,vec2(.999)))){
             vec4 old=textureLod(prior,uv,0.);
             float far_z=abs(old.b/max(.003,old.a)-now.b/now.a);
-            float history=.812*(1.-smoothstep(.08,.46,abs(old.a-now.a)))*
-                               (1.-smoothstep(.001,.027,far_z));
-            now=mix(now,old,history);
+            float history=mix(.775,.429,smoothstep(.7,7.,pixel_motion))*
+                            (1.-smoothstep(.046,.37,abs(old.a-now.a)))*
+                            (1.-smoothstep(.001,.024,far_z));
+            // Reprojection may smooth noise, but cannot import a bright
+            // cloud edge from another depth or its old scattering range.
+            old.b=max(0.,old.b-old.a*dot(dir,shift)/max_range);
+            vec4 radius=vec4(.215,.244,.016,.201);
+            now=mix(now,clamp(old,now-radius,now+radius),history);
         }
     }
     return now;

@@ -371,6 +371,8 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     m.set_shader_parameter("sim_clock",time)
     for key in ["sunlight","night","cloud_cover","haze","extinction","weather_uv","cloud_floor","coverage_scale"]:
         m.set_shader_parameter(key,atmosphere[key])
+    var wet:float=atmosphere.surface_wetness.call(geo.lon,geo.lat) if atmosphere.has("surface_wetness") else 0.
+    m.set_shader_parameter("surface_wetness",wet)
     var origin_pt:=geo.delta(field.lat,field.lon,field.alt,false)
     var direction:=GEO.bearing(field.heading)
     m.set_shader_parameter("runway_origin",Vector2(origin_pt.x,origin_pt.z))

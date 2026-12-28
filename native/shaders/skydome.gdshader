@@ -18,6 +18,36 @@ uniform float altitude=0.;
 uniform sampler2D climate : filter_linear_mipmap,repeat_enable;
 uniform vec2 origin_uv;
 uniform float overcast=0.;
+uniform sampler3D cloud_noise:filter_linear,repeat_enable;
+uniform float reflected_cover=0.;
+uniform float reflection_floor=2450.;
+uniform float reflection_top=4850.;
+
+// The full cloud pass is composited after opaque lighting. Estimate its
+// large lobes in the environment probe too, so sunlit cloud decks reflect
+// off the undersides of aircraft instead of an empty dark hemisphere.
+vec3 cloud_radiance(vec3 ray,vec3 clear_sky){
+    if(reflected_cover<=.0)return clear_sky;
+    float slab=reflection_top-reflection_floor;
+    float y=mix(reflection_floor,reflection_top,ray.y<.0?.77:.28);
+    float path=(y-altitude)/(abs(ray.y)>.025?ray.y:sign(ray.y+.00001)*.025);
+    float inside=smoothstep(reflection_floor,reflection_floor+max(slab*.22,1.),altitude)*
+        (1.-smoothstep(reflection_top-max(slab*.2,1.),reflection_top,altitude));
+    if(path<.0 && inside<.01)return clear_sky;
+    float s=clamp(abs(path),90.,58000.);
+    vec2 st=origin_uv+ray.xz*s/640000.;
+    vec4 cell=textureLod(climate,st,0.);
+    vec3 p=vec3(st.x,y/640000.,st.y)*82.;
+    vec3 warp=textureLod(cloud_noise,p*.137+vec3(.013,.423,.17),0.).rgb;
+    vec4 n=textureLod(cloud_noise,p+.65*(warp-.5),0.);
+    float cover=clamp(cell.b*reflected_cover,0.,1.);
+    float visibility=smoothstep(.796,1.118,.66*n.r+.53*n.g+.56*cover)*sqrt(cover);
+    visibility=max(inside*cover,visibility*(1.-.76*smoothstep(29000.,58000.,s)));
+    float phase=.52+.48*max(0.,dot(ray,sun_dir));
+    vec3 diffuse=mix(vec3(.134,.194,.285),vec3(.431,.527,.693),smoothstep(-.7,.1,-ray.y));
+    vec3 reflected=daylight*(diffuse+sun_color*phase*mix(.188,.83,n.g)*smoothstep(-.04,.19,sun_dir.y));
+    return mix(clear_sky,reflected+.008*moonlight,clamp(visibility,0.,1.));
+}
 
 // The inspection stage is over open water. Intersect a ray with the
 // curved sea and use the same two bands of wave slopes as ground.gdshader.
@@ -155,5 +185,6 @@ void sky(){
         color+=sun_color*daylight*(glare+sun*17.)*smoothstep(-.018,.024,y);
     }
     if(offshore)color=sea_light(ray,color);
+    else if(AT_CUBEMAP_PASS)color=cloud_radiance(ray,color);
     COLOR=max(color,vec3(0.));
 }

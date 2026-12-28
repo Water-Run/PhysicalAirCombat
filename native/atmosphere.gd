@@ -98,6 +98,7 @@ func open(root:String,quality:int,offshore:=false) -> bool:
         sky.set_shader_parameter("offshore",true)
         sky.set_shader_parameter("sea_detail",surface)
     sky.set_shader_parameter("climate",weather_map)
+    if not offshore:sky.set_shader_parameter("cloud_noise",volume)
     if moon_albedo!=null:
         sky.set_shader_parameter("moon_albedo",moon_albedo)
         sky.set_shader_parameter("has_moon_maps",true)
@@ -105,7 +106,7 @@ func open(root:String,quality:int,offshore:=false) -> bool:
         sky.set_shader_parameter("moon_normal",moon_normal)
     environment.sky=Sky.new()
     environment.sky.sky_material=sky
-    environment.sky.radiance_size=Sky.RADIANCE_SIZE_128
+    environment.sky.radiance_size=Sky.RADIANCE_SIZE_256 if fidelity>=2 else Sky.RADIANCE_SIZE_128
     environment.sky.process_mode=Sky.PROCESS_MODE_INCREMENTAL
     environment.background_mode=Environment.BG_SKY
     environment.ambient_light_source=Environment.AMBIENT_SOURCE_SKY
@@ -115,13 +116,13 @@ func open(root:String,quality:int,offshore:=false) -> bool:
     environment.tonemap_exposure=.956
     environment.tonemap_white=4.2
     environment.ssao_enabled=fidelity>0
-    environment.ssao_radius=1.17
-    environment.ssao_intensity=1.48
+    environment.ssao_radius=.86
+    environment.ssao_intensity=1.29
     environment.ssao_light_affect=.32
-    environment.ssao_detail=1.3
+    environment.ssao_detail=1.54
     environment.glow_enabled=fidelity>=1
-    environment.glow_intensity=.387
-    environment.glow_bloom=.024
+    environment.glow_intensity=.283
+    environment.glow_bloom=.009
     environment.glow_hdr_threshold=1.34
     environment.volumetric_fog_enabled=fidelity>=2
     environment.volumetric_fog_density=.000017
@@ -139,13 +140,13 @@ func open(root:String,quality:int,offshore:=false) -> bool:
     sun.shadow_enabled=true
     sun.directional_shadow_mode=DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
     sun.directional_shadow_max_distance=3350. if fidelity>0 else 980.
-    sun.directional_shadow_split_1=.014
-    sun.directional_shadow_split_2=.087
+    sun.directional_shadow_split_1=.0105 if fidelity>=2 else .016
+    sun.directional_shadow_split_2=.067
     sun.directional_shadow_split_3=.372
     sun.directional_shadow_blend_splits=true
     sun.shadow_bias=.021
-    sun.shadow_normal_bias=1.18
-    sun.light_angular_distance=.328 if fidelity>=2 else 0.
+    sun.shadow_normal_bias=.87
+    sun.light_angular_distance=.49 if fidelity>=2 else 0.
     sun.light_cull_mask=0xfffff & ~4
     add_child(sun)
     if offshore:
@@ -170,6 +171,7 @@ func open(root:String,quality:int,offshore:=false) -> bool:
     cloud.shader=CLOUDS
     max_range=[36800.,53900.,67700.,83900.][fidelity]
     cloud.set_shader_parameter("max_range",max_range)
+    cloud.set_shader_parameter("detail_level",float(fidelity))
     for i in 2:
         var pass_view:=SubViewport.new()
         pass_view.name="CloudPass%d"%i
@@ -187,8 +189,8 @@ func open(root:String,quality:int,offshore:=false) -> bool:
         solver.set_shader_parameter("volume",volume)
         solver.set_shader_parameter("jitter_map",surface)
         solver.set_shader_parameter("climate",weather_map)
-        solver.set_shader_parameter("ray_steps",[19,29,41,57][fidelity])
-        solver.set_shader_parameter("scatter_steps",[2,3,4,5][fidelity])
+        solver.set_shader_parameter("ray_steps",[19,31,47,65][fidelity])
+        solver.set_shader_parameter("scatter_steps",[2,3,5,6][fidelity])
         solver.set_shader_parameter("max_range",max_range)
         solver.set_shader_parameter("quality",float(fidelity))
         rect.material=solver
@@ -282,24 +284,30 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     dusk=day*(1.-smoothstep(.01,.358,sy))
     var overhead:=1.-smoothstep(local_base,local_top,focus.alt) if local_top>local_base else 0.
     var muted:=smoothstep(.4,1.,local_cover)*overhead
+    # The visible sun and aircraft shadow share the same slant through
+    # the moving cloud column. Low sun can be blocked by a remote cloud.
+    var path:=clampf((local_base-focus.alt)/maxf(.12,sy),0.,34000.)
+    var upwind:=_column(Vector2(column.uv)+Vector2(sun_dir.x,sun_dir.z)*path/ATLAS_WIDTH)
+    var scatter:=smoothstep(.37,.995,upwind.b*cloud_scale)*overhead
+    var high:=smoothstep(1300.,12500.,focus.alt)
     var sun_ink:=Vector3(1.,.948,.883).lerp(Vector3(1.,.392,.143),dusk)
-    var horizon:=Vector3(.567,.704,.831).lerp(Vector3(.56,.31,.195),dusk*.804)
+    var horizon:=Vector3(.504,.658,.825).lerp(Vector3(.56,.31,.195),dusk*.804)
     horizon=horizon.lerp(Vector3(.326,.391,.461),muted*.73)
     horizon=(Vector3(.003,.005,.012)+Vector3(.013,.021,.037)*moonlight*(1.-.62*muted)).lerp(horizon,day)
-    var blue:=Vector3(.054,.183,.41).lerp(Vector3(.083,.125,.21),dusk).lerp(Vector3(.18,.269,.367),muted)
+    var blue:=Vector3(.038,.145,.372).lerp(Vector3(.083,.125,.21),dusk).lerp(Vector3(.18,.269,.367),muted)
     blue=(Vector3(.0008,.0018,.005)+Vector3(.003,.006,.017)*moonlight).lerp(blue,day)
     var sunlight:=sun_dir if sy>0. else moon_direction
     var direction:=sunlight if sunlight.y>0. else Vector3(sunlight.x,.01,sunlight.z).normalized()
     sun.basis=Basis.looking_at(-direction,Vector3.UP if absf(direction.y)<.99999 else Vector3.RIGHT)
     sun.light_color=Color(sun_ink.x,sun_ink.y,sun_ink.z).linear_to_srgb() if sy>0. else Color("90b7ff")
-    sun.light_energy=1.582*smoothstep(0.,.152,sy)*(1.-.81*muted)+.074*moonlight*(1.-.96*muted)*(1.-day)
+    sun.light_energy=(1.956+.346*high)*smoothstep(-.033,.21,sy)*(1.-.804*scatter)+.074*moonlight*(1.-.96*muted)*(1.-day)
     # Reflected urban skyglow depends on the local footprint density and
     # cloud deck, independent of the direction of the external camera.
     var bounce:=urban_glow*(.68+.32*muted)
     environment.ambient_light_color=Color("404e69").lerp(Color("887965"),bounce)
     environment.ambient_light_sky_contribution=lerpf(.69-.27*bounce,1.,day)
-    environment.ambient_light_energy=lerpf(.69+.25*moonlight,.947,day)
-    environment.tonemap_exposure=lerpf(1.48,.956,day)
+    environment.ambient_light_energy=lerpf(.69+.25*moonlight,.886+.092*muted-.08*high,day)
+    environment.tonemap_exposure=lerpf(1.48,.917+.058*dusk-.032*high,day)
     # Sky lighting updates at a lower rate. Do not invalidate the environment
     # radiance map for every metre travelled by the aircraft.
     if absf(time-last_reflection)>1.61:
@@ -317,6 +325,9 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
         sky.set_shader_parameter("dusk",dusk)
         sky.set_shader_parameter("origin_uv",wind_uv)
         sky.set_shader_parameter("overcast",muted)
+        sky.set_shader_parameter("reflected_cover",cloud_scale if clouds_enabled and weather_cover>.0 else 0.)
+        sky.set_shader_parameter("reflection_floor",local_base)
+        sky.set_shader_parameter("reflection_top",local_top)
     var attenuation:float=[.0000178,.000025,.000054,.000095,.000058,.000072][preset]+local_storm*.00019
     environment.volumetric_fog_density=attenuation*.59*exp(-maxf(0.,focus.alt)/5400.)
     cloud.set_shader_parameter("altitude",geo.alt)
@@ -353,9 +364,9 @@ func _integrate(geo:GEO,t:float,sun_dir:Vector3,uv:Vector2)->void:
     var pixels:=Vector2(viewport.get_texture().get_size())
     if minf(pixels.x,pixels.y)<8.:return
     var aspect:=pixels.x/pixels.y
-    var detail:float=[.307,.353,.461,.534][fidelity]
-    var max_width:float=[456.,640.,896.,1224.][fidelity]
-    var factor:float=[1.,.854,.729,.61][budget]
+    var detail:float=[.313,.393,.563,.707][fidelity]
+    var max_width:float=[480.,736.,1184.,1680.][fidelity]
+    var factor:float=[1.,.872,.764,.678][budget]
     var width:=maxi(256,roundi(minf(pixels.x*detail,max_width)*ceiling*factor/8.)*8)
     var dims:=Vector2i(width,roundi(width/aspect))
     if dims!=world_size:
@@ -381,10 +392,14 @@ func _integrate(geo:GEO,t:float,sun_dir:Vector3,uv:Vector2)->void:
             solver.set_shader_parameter("old_slope",prev.slope)
             solver.set_shader_parameter("shift",shifted)
     solver.set_shader_parameter("reproject",reuse)
-    solver.set_shader_parameter("interleave",adaptive and reuse and forward.dot(prev.forward)>.996 and slope.distance_to(prev.slope)<.028)
+    var drift:=0.
+    if reuse:
+        drift=acos(clampf(forward.dot(prev.forward),-1.,1.))*dims.y/maxf(.12,2.*tan_half)
+    solver.set_shader_parameter("pixel_motion",drift)
+    solver.set_shader_parameter("interleave",adaptive and reuse and drift<3.3 and slope.distance_to(prev.slope)<.007)
     solver.set_shader_parameter("parity",float(buf))
-    solver.set_shader_parameter("ray_steps",maxi(17,[19,29,41,57][fidelity]-budget*4))
-    solver.set_shader_parameter("scatter_steps",maxi(2,[2,3,4,5][fidelity]-int(budget>=2)))
+    solver.set_shader_parameter("ray_steps",maxi(17,[19,31,47,65][fidelity]-budget*4))
+    solver.set_shader_parameter("scatter_steps",maxi(2,[2,3,5,6][fidelity]-int(budget>=2)))
     solver.set_shader_parameter("cloud_floor",base_height)
     solver.set_shader_parameter("cloud_top",top_height)
     solver.set_shader_parameter("cloud_cover",weather_cover)

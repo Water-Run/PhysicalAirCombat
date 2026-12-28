@@ -63,8 +63,8 @@ void fragment(){
         float glass_lighting=textureLod(grain,fract(tile/512.+seed*7.3),0.).a;
         color*=1.-ledge*.24;
         color=mix(color,mix(vec3(.026,.046,.061),vec3(.107,.148,.196),glass_lighting),glass);
-        rough=mix(rough,.181,glass);
-        metal=mix(metal,.37,glass);
+        rough=mix(rough,.139+.086*stains.r,glass);
+        metal=mix(metal,.036,glass);
         float lit=smoothstep(.606,.723,glass_lighting);
         bulb=night*glass*mix(vec3(1.,.534,.189),vec3(.618,.734,.963),stains.r)*lit;
         color*=.69+.31*smoothstep(-1.,4.1,UV.y);

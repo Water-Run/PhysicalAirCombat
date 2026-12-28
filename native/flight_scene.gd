@@ -349,6 +349,10 @@ func present_camera(frame:Dictionary,wall:float,dt:=0.,discontinuity:=false)->vo
             _follow_crew(escapes[source])
         elif int(p.end)==6 and focus==ownship:_settle_view(p,s)
         else:camera.place(geo,focus,s,focus.last_pose,dt,discontinuity,wall)
+    # Paused replay can rotate the camera without advancing the clock.
+    # Update view-facing strips only, without emitting another sample.
+    if dt==0. and last_tick==int(frame.tick) and not fx.tracks.is_empty():
+        fx.orient_trails(geo,camera)
 
 func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wall:float=-1.)->void:
     if not setup_ok:return

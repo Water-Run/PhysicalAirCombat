@@ -233,7 +233,7 @@ func _sample(key:String,start:Array,half:float,strength:float,tint:Color,max_age
     track.time=clock
     if points.size()>450:points.pop_front()
 
-func _stream(geo:GEO,view:Camera3D)->void:
+func orient_trails(geo:GEO,view:Camera3D)->void:
     ribbons.clear_surfaces()
     wake_material.set_shader_parameter("seconds",clock)
     for key in tracks.keys():
@@ -268,9 +268,12 @@ func _stream(geo:GEO,view:Camera3D)->void:
                 # trail grows with age and loses optical depth as it widens.
                 var spread:=1.+2.81*sqrt(age)
                 radius=point[2]*spread
-                color.a=point[3]*(1.-t)*(1.-t)*smoothstep(.0,.028,age+.005)/sqrt(spread)
+                color.a=point[3]*(1.-t)*(1.-t)*smoothstep(.0,.028,age)/sqrt(spread)
             else:
                 color.a=point[3]*(1.-t)*(1.-t)*smoothstep(.006,.092,t+.017)
+            # Blend the cut ends into the plume and air. Coarse capture
+            # intervals can otherwise put a flat cap across the wake.
+            if key.begins_with("object") and (i==0 or i==points.size()-1):color.a=0.
             for j in 2:
                 ribbons.surface_set_color(color)
                 ribbons.surface_set_uv(Vector2(j,point[1]*7.5))
@@ -696,7 +699,7 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
         fuel_volumes.erase(key)
     if int(packet.own.end)==0:
         _air(geo,actor,packet.state,packet.own)
-    _stream(geo,view)
+    orient_trails(geo,view)
     _arcs(geo)
     _particles(geo,dt)
     _shatter(packet,geo)
