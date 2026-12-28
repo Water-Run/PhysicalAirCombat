@@ -180,7 +180,7 @@ func _run()->void:
     var cfg:Dictionary=config.start.duplicate(true)
     # Godot reads numbers from a JSON shot list as floats. Restore the
     # integer IDs required by the same strict parser used in normal flight.
-    for field in ["weather","weatherSeed","day","loadout","scenario","runway","sandbox","physicsHz","seed","assistLevel"]:
+    for field in ["weather","weatherSeed","day","loadout","scenario","runway","sandbox","physicsHz","seed","assistLevel","centerTank"]:
         if cfg.has(field):cfg[field]=int(cfg[field])
     for field in ["stations","wingTanks"]:
         if cfg.has(field):

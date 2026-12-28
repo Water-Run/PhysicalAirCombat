@@ -5,8 +5,9 @@ extends RefCounted
 const STRAIT_TITLE:="台湾海峡"
 const STORES:=["空挂点","机炮","AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","训练吊舱","练习弹","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T",
     "AIM-120","610 US gal 副油箱","1500 L 副油箱","275 US gal 副油箱","150 US gal 副油箱",
-    "720 L 副油箱","480 L 副油箱","400 L 副油箱","800 L 副油箱","1600 L 副油箱","PL-12","800 L 副油箱"]
-const TANK_TYPES:={17:"F-15C",18:"MiG-29A",19:"F-20",20:"F-5A",21:"J-7G",22:"J-7G",23:"J-12",24:"J-10A",25:"J-10A",27:"J-8I"}
+    "720 L 副油箱","480 L 副油箱","400 L 副油箱","800 L 副油箱","1600 L 副油箱","PL-12","800 L 副油箱",
+    "275 US gal 副油箱","TC-1","TC-2","AIM-9P4"]
+const TANK_TYPES:={17:"F-15C",18:"MiG-29A",19:"F-20",20:"F-5A",21:"J-7G",22:"J-7G",23:"J-12",24:"J-10A",25:"J-10A",27:"J-8I",28:"F-CK-1A"}
 enum Scheme { OFF, ORIGIN, NATO, WARSAW, CHINA }
 const OPTIONS:=["无","跟随类别","北约","华约","中国"]
 const LOCALES:=["system","zh_CN","zh_TW","en","fr","de","ja","ko","ru","es"]
@@ -77,9 +78,9 @@ const NAMES:={
         "Su-17M4":"Fitter-K","Su-22M4":"Fitter-K","Tu-95MS":"Bear","Tu-22K":"Blinder","Tu-22M3":"Backfire",
         "F-CK-1A":"Ching-kuo","J-8II-PC":"Peace Pearl","Q-5A":"Fantan","JH-7A":"Flounder","H-5":"Beagle","H-6K":"Badger",
         "R-27R":"AA-10 Alamo","R-27T":"AA-10 Alamo","R-73":"AA-11 Archer","R-60M":"AA-8 Aphid",
-        "AIM-9B":"Sidewinder","R-3S":"Atoll","PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","PL-12":"霹雳-12","AIM-9L":"Sidewinder","AIM-9M":"Sidewinder","AIM-7M":"Sparrow","AIM-120":"AMRAAM"},
+        "TC-1":"Sky Sword I","TC-2":"Sky Sword II","AIM-9P4":"Sidewinder","AIM-9B":"Sidewinder","R-3S":"Atoll","PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","PL-12":"霹雳-12","AIM-9L":"Sidewinder","AIM-9M":"Sidewinder","AIM-7M":"Sparrow","AIM-120":"AMRAAM"},
     Scheme.WARSAW:{"MiG-29A":"Изделие 9.12","MiG-29M":"Изделие 9.15","R-27R":"Р-27Р","R-27T":"Р-27Т","R-73":"Р-73","R-60M":"Р-60М"},
-    Scheme.CHINA:{"PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","PL-12":"霹雳-12","J-10A":"猛龙","F-CK-1A":"经国号",
+    Scheme.CHINA:{"TC-1":"天剑一型","TC-2":"天剑二型","PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","PL-12":"霹雳-12","J-10A":"猛龙","F-CK-1A":"经国号",
         "JH-7A":"飞豹","J-8II-PC":"和平典范","F-20":"虎鲨","F-5A":"自由战士","F-5E":"虎 II","F-15C":"鹰"}
 }
 const ZH:={
@@ -90,7 +91,7 @@ const ZH:={
     "Peacemaker":"和平缔造者","Stratojet":"同温层喷气机","Stratofortress":"同温层堡垒","Lancer":"枪骑兵","Dragon Lady":"蛟龙夫人",
     "Blackbird":"黑鸟","Nighthawk":"夜鹰","Fishbed":"鱼窝","Flagon":"酒壶","Flanker":"侧卫","Flogger":"鞭挞者",
     "Flogger-J":"鞭挞者-J","Foxbat":"狐蝠","Foxhound":"猎狐犬","Fitter-K":"装配匠-K","Bear":"熊","Blinder":"眼罩","Backfire":"逆火",
-    "Ching-kuo":"经国号","Peace Pearl":"和平典范","Fantan":"番摊","Flounder":"比目鱼","Beagle":"小猎犬","Badger":"獾",
+    "Ching-kuo":"经国号","Sky Sword I":"天剑一型","Sky Sword II":"天剑二型","Peace Pearl":"和平典范","Fantan":"番摊","Flounder":"比目鱼","Beagle":"小猎犬","Badger":"獾",
     "AA-10 Alamo":"AA-10 阿拉莫","AA-11 Archer":"AA-11 射手","AA-8 Aphid":"AA-8 蚜虫",
     "Sidewinder":"响尾蛇","Atoll":"环礁","Sparrow":"麻雀","Revised Prototype":"改进原型机","Advanced":"先进型","No. 256":"256 号机",
     "Р-27Р":"R-27R","Р-27Т":"R-27T","Р-73":"R-73","Р-60М":"R-60M"
@@ -118,7 +119,7 @@ const LOCAL:={
 const TRADITIONAL:="诺罗麦纳达苏图扬飞业厂阳滨汉翔东维尔克洛歼强轰电闪进机优号国鹰鲨战点鱼龙鸟经云响环蚜雳罐猫黄盗枪骑侧卫挞猎装摊獾产层喷气垒级舰涡订贝长须鲸车温制费韦鲁动"
 const HANT:="諾羅麥納達蘇圖揚飛業廠陽濱漢翔東維爾克洛殲強轟電閃進機優號國鷹鯊戰點魚龍鳥經雲響環蚜靂罐貓黃盜槍騎側衛撻獵裝攤獾產層噴氣壘級艦渦訂貝長鬚鯨車溫製費韋魯動"
 const NICKNAMES:={"J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
-    "B737-800":"波音 七三七 738 B738","MiG-29A":"米格29A 米格二十九 МиГ-29А 9-12","MiG-29M":"米格29M МиГ-29М 9-15","F-CK-1A":"IDF 經國號"}
+    "B737-800":"波音 七三七 738 B738","MiG-29A":"米格29A 米格二十九 МиГ-29А 9-12","MiG-29M":"米格29M МиГ-29М 9-15","F-CK-1A":"IDF 經國號 经国号 汉翔 漢翔 1435","TC-1":"TC-I 天剑一型 天劍一型","TC-2":"TC-II 天剑二型 天劍二型"}
 static var builders:Dictionary={}
 static var terms:Dictionary={}
 

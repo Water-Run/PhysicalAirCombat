@@ -14,6 +14,7 @@ constexpr ExternalTank tanks[]{
 // Store numbers are shared with existing recordings. Equipment may be
 // inserted between tanks, so the table order is not the mounted store ID.
 static_assert(int(Weapon::eagle_tank)==17 && int(Weapon::pl12)==26 && int(Weapon::j8_belly)==27);
+static_assert(int(Weapon::idf_tank)==28 && int(Weapon::tc1)==29 && int(Weapon::tc2)==30 && int(Weapon::aim9p4)==31);
 constexpr auto by_store=[](){
     std::array<const ExternalTank*,int(Weapon::count)> entries{};
     for(const auto& tank:tanks){

@@ -5,7 +5,7 @@ import * as T from "three";
 import data from "../../data/external-stores.json";
 import fleet from "../../data/fleet.json";
 import dragonGear from "../../data/gear/J-10A.json";
-import {batch,box,bulb,canvas,color,disc,group,line,loft,ring,rod,type Station,type V} from "./geometry";
+import {batch,box,bulb,canvas,color,disc,group,line,loft,mesh,ring,rod,type Station,type V} from "./geometry";
 import {hatch,joint,painted,prime} from "./finish";
 
 const alloy=color(0x849096,.41,.74),light=color(0xb9c0bd,.385,.64);
@@ -20,7 +20,7 @@ function skin(t:Tank){
   const c=canvas(1536,512);
   prime(c);
   c.fillStyle=({17:"#89959d",18:"#acb4ad",19:"#9eaab4",20:"#b7bcbd",21:"#b4bdc0",
-      22:"#b1b9ba",23:"#c6ccca",24:"#a1aeb5",25:"#a1aeb5",27:"#d2d2c6"} as Record<number,string>)[t.id];
+      22:"#b1b9ba",23:"#c6ccca",24:"#a1aeb5",25:"#a1aeb5",27:"#d2d2c6",28:"#9ea7af"} as Record<number,string>)[t.id];
   c.fillRect(0,0,1536,512);
   for(const x of [185,437,644,918,1077,1336]){
     joint(c,x,0,0,512,false);
@@ -30,7 +30,9 @@ function skin(t:Tank){
     joint(c,186,y,1150,0,false);
     c.save();
     c.translate(773,y);
-    if(y>256)c.scale(-1,-1);
+    // The right side reads toward the nose and the left side toward
+    // the tail. The two loft quadrants have opposite vertical directions.
+    if(y>256)c.scale(-1,1);else c.scale(1,-1);
     c.fillStyle="#192630b8";c.font="bold 15px monospace";
     c.fillText("EXT   "+Math.round(t.litres)+" L",-167,25);
     c.font="12px monospace";c.fillText("SIM  /  "+t.id+"-03",-165,42);
@@ -42,6 +44,13 @@ function skin(t:Tank){
     hatch(c,221,-36,59,29);
     c.strokeStyle="#24343b70";c.beginPath();c.roundRect(221,-36,59,29,5);c.stroke();
     c.restore();
+  }
+  if(t.id===28){
+    // Two narrow, interrupted service straps visible on the 1448 wing tank.
+    for(const u of [.39,.643])for(const y of [128,384]){
+      c.fillStyle="#303941cc";c.fillRect(u*1536-4,y-63,8,117);
+      joint(c,u*1536-6,y-65,0,120,false);
+    }
   }
   return painted(c,.49,.29);
 }
@@ -66,9 +75,15 @@ export function dropTank(id:number){
   // More axial rings at the poles. Keep the service collars out of the
   // volume integral, which must enclose the nominal liquid inventory.
   const rows:Station[]=[];
+  const joints=[.12,.285,.419,.598,.701,.87];
+  const samples=Array.from({length:65},(_,i)=>.5-.5*Math.cos(i*Math.PI/64))
+    .filter(u=>joints.every(at=>Math.abs(u-at)*l>.011));
+  // The low relief of a flush fastener should affect its seat, not a
+  // long surrounding skin triangle. Fit both sides of each printed seam.
+  for(const u of joints)samples.push(u-.006/l,u+.006/l);
   let volume=0.;
-  for(let i=0;i<=64;i++){
-    const u=.5-.5*Math.cos(i*Math.PI/64),w=Math.max(.002,r*section(u));
+  for(const [i,u] of samples.sort((a,b)=>a-b).entries()){
+    const w=Math.max(.002,r*section(u));
     const z=l*(u-.5);
     if(i>0){
       const [last,r0]=rows[i-1];
@@ -80,13 +95,13 @@ export function dropTank(id:number){
   loft(root,skin(t),rows,48);
   disc(root,alloy,[0,0,-.5*l],.002,12).rotation.y=Math.PI;
   disc(root,steel,[0,0,.5*l],.002,12);
-  for(const u of [.12,.285,.419,.598,.701,.87]){
-    const z=l*(u-.5),w=r*section(u);
-    ring(root,u===.12?light:alloy,[0,0,z],w,.0021,48);
+  for(const u of joints){
+    const z=l*(u-.5),w=.5*r*(section(u-.006/l)+section(u+.006/l));
+    ring(root,u===.12?light:alloy,[0,0,z],w,.0012,48);
     if(u<.2 || u>.82)continue;
     for(let i=0;i<12;i++){
       const a=i*Math.PI/6,dx=Math.cos(a),dy=Math.sin(a);
-      rod(root,steel,[dx*(w-.002),dy*(w-.002),z],[dx*(w+.0027),dy*(w+.0027),z],.0034,.0032,6);
+      rod(root,steel,[dx*(w-.001),dy*(w-.001),z],[dx*(w+.0013),dy*(w+.0013),z],.0034,.0032,8);
     }
   }
   for(const z of [-.371,.371]){
@@ -110,6 +125,22 @@ export function dropTank(id:number){
   rod(root,dull,[0,-r-.004,.081*l],[0,-r-.006,.081*l],.011,.011,6);
   rod(root,alloy,[0,r-.012,0],[0,r+.025,0],.043,.033,18);
   rod(root,hose,[0,r+.025,0],[0,r+.029,0],.028,.028,14);
+  if(id===28){
+    const tail=group(root,"tank tail fairing");
+    // Shallow tail ribs remain inside the same measured contact envelope.
+    const finish=color(0x939fa8,.482,.184);
+    for(let k=0;k<4;k++){
+      const blade=group(tail,"aft tab",[0,0,.359*l]);
+      blade.rotation.z=k*Math.PI*.5;
+      const geo=new T.Shape();
+      geo.moveTo(.12,0);geo.lineTo(.243,0);
+      geo.lineTo(.317,.138);geo.lineTo(.312,.268);
+      geo.lineTo(.11,.491);geo.lineTo(.075,.469);geo.closePath();
+      const g=new T.ExtrudeGeometry(geo,{depth:.009,bevelEnabled:false});
+      g.translate(0,0,-.0045);g.rotateX(Math.PI*.5);
+      mesh(blade,g,finish);
+    }
+  }
   // A removable fairing over the service connection on the centre tank.
   if(t.center)bulb(root,cradle,[0,r-.024,-.201],[.066,.046,.109],20);
   batch(root);

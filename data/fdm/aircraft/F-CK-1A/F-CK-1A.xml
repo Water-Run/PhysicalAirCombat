@@ -9,7 +9,7 @@
   <metrics>
     <wingarea unit="FT2">260.4866321</wingarea>
     <wingspan unit="FT">31.03674541</wingspan>
-    <chord unit="FT">9.509186352</chord>
+    <chord unit="FT">9.593175853</chord>
     <wing_incidence unit="DEG">0</wing_incidence>
     <location name="AERORP" unit="IN">
       <x>0</x>
@@ -17,9 +17,9 @@
       <z>0</z>
     </location>
     <location name="EYEPOINT" unit="IN">
-      <x>-161.1212598</x>
+      <x>-144.7637795</x>
       <y>0</y>
-      <z>34.74838583</z>
+      <z>25.03937008</z>
     </location>
     <location name="VRP" unit="IN">
       <x>0</x>
@@ -28,9 +28,9 @@
     </location>
   </metrics>
   <mass_balance>
-    <ixx unit="SLUG*FT2">8035.223323</ixx>
-    <iyy unit="SLUG*FT2">41791.7465</iyy>
-    <izz unit="SLUG*FT2">47620.18387</izz>
+    <ixx unit="SLUG*FT2">5760.360386</ixx>
+    <iyy unit="SLUG*FT2">38537.6223</iyy>
+    <izz unit="SLUG*FT2">43457.16184</izz>
     <emptywt unit="LBS">14299.18233</emptywt>
     <location name="CG" unit="IN">
       <x>0</x>
@@ -40,94 +40,110 @@
     <pointmass name="station-1">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>14.17322835</x>
-        <y>-71.13622047</y>
-        <z>-18.8976378</z>
+        <x>14.72440945</x>
+        <y>-83.26771654</y>
+        <z>-26.69291339</z>
       </location>
     </pointmass>
     <pointmass name="station-2">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>14.17322835</x>
-        <y>71.13622047</y>
-        <z>-18.8976378</z>
+        <x>14.72440945</x>
+        <y>83.26771654</y>
+        <z>-26.69291339</z>
       </location>
     </pointmass>
     <pointmass name="station-3">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>44.48818898</x>
-        <y>-125.5125984</y>
-        <z>-14.96062992</z>
+        <x>31.65354331</x>
+        <y>-126.6929134</y>
+        <z>-12.63779528</z>
       </location>
     </pointmass>
     <pointmass name="station-4">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>44.48818898</x>
-        <y>125.5125984</y>
-        <z>-14.96062992</z>
+        <x>31.65354331</x>
+        <y>126.6929134</y>
+        <z>-12.63779528</z>
       </location>
     </pointmass>
     <pointmass name="station-5">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>65.35433071</x>
-        <y>-154.1905512</y>
-        <z>-12.20472441</z>
+        <x>38.66141732</x>
+        <y>-191.3779528</y>
+        <z>1.88976378</z>
       </location>
     </pointmass>
     <pointmass name="station-6">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>65.35433071</x>
-        <y>154.1905512</y>
-        <z>-12.20472441</z>
+        <x>38.66141732</x>
+        <y>191.3779528</y>
+        <z>1.88976378</z>
+      </location>
+    </pointmass>
+    <pointmass name="station-7">
+      <weight unit="LBS">0</weight>
+      <location unit="IN">
+        <x>-73.85826772</x>
+        <y>0</y>
+        <z>-34.17322835</z>
+      </location>
+    </pointmass>
+    <pointmass name="station-8">
+      <weight unit="LBS">0</weight>
+      <location unit="IN">
+        <x>67.63779528</x>
+        <y>0</y>
+        <z>-33.22834646</z>
       </location>
     </pointmass>
   </mass_balance>
   <ground_reactions>
     <contact type="BOGEY" name="Nose">
       <location unit="IN">
-        <x>-150.5629921</x>
+        <x>-171.023622</x>
         <y>0</y>
-        <z>-71.25984252</z>
+        <z>-66.49606299</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">8437.485457</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">1154.175046</damping_coeff>
+      <spring_coeff unit="LBS/FT">10136.73804</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">1222.102075</damping_coeff>
       <max_steer unit="DEG">31</max_steer>
       <brake_group>NONE</brake_group>
       <retractable>1</retractable>
     </contact>
     <contact type="BOGEY" name="Left">
       <location unit="IN">
-        <x>30.18503937</x>
-        <y>-59.72440945</y>
-        <z>-71.25984252</z>
+        <x>31.57480315</x>
+        <y>-38.81889764</y>
+        <z>-66.49606299</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">21043.09093</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">2878.512867</damping_coeff>
+      <spring_coeff unit="LBS/FT">27452.61224</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">3309.732801</damping_coeff>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>LEFT</brake_group>
       <retractable>1</retractable>
     </contact>
     <contact type="BOGEY" name="Right">
       <location unit="IN">
-        <x>30.18503937</x>
-        <y>59.72440945</y>
-        <z>-71.25984252</z>
+        <x>31.57480315</x>
+        <y>38.81889764</y>
+        <z>-66.49606299</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">21043.09093</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">2878.512867</damping_coeff>
+      <spring_coeff unit="LBS/FT">27452.61224</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">3309.732801</damping_coeff>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>RIGHT</brake_group>
       <retractable>1</retractable>
@@ -139,9 +155,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>158.2677165</x>
-          <y>-19.33070866</y>
-          <z>-4.566929134</z>
+          <x>138.7401575</x>
+          <y>-19.60629921</y>
+          <z>2.559055118</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -155,9 +171,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>158.2677165</x>
-          <y>19.33070866</y>
-          <z>-4.566929134</z>
+          <x>138.7401575</x>
+          <y>19.60629921</y>
+          <z>2.559055118</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -226,23 +242,27 @@
             <independentVar lookup="row">aero/alpha-deg</independentVar>
             <tableData>
            -180  0
-           -138  0.569
+           -138  0.548
+           -92  0.026
            -90  0
-           -46  -0.747
-           -27  -0.89
-           -16  -0.977
-           -8  -0.43682
-           0  0.093
-           4  0.35791
-           15.384  1.11456
-           20.712  1.36512
+           -52  -0.663
+           -31  -0.821
+           -18  -0.959
+           -11  -0.661
+           -6  -0.344
+           0  0.078
+           4  0.355
+           8  0.637
+           12  0.883
+           16  1.103
+           20  1.315
            24  1.44
-           28  1.1808
-           34  0.97056
-           46  0.817
-           66  0.53
+           27  1.346
+           31  1.16
+           37  0.951
+           49  0.802
            90  0
-           133  -0.561
+           140  -0.564
            180  0
           </tableData>
           </table>
@@ -346,7 +366,7 @@
           <property>aero/qbar-psf</property>
           <property>metrics/Sw-sqft</property>
           <product>
-            <value>0.11523</value>
+            <value>0.112</value>
             <property>ac/CL</property>
             <property>ac/CL</property>
             <property>ac/induced-scale</property>
@@ -454,7 +474,7 @@
           <property>metrics/bw-ft</property>
           <sum>
             <product>
-              <value>0.075</value>
+              <value>0.083</value>
               <property>fcs/aileron-cmd-norm</property>
               <property>ac/roll-eff</property>
               <table>
@@ -510,21 +530,22 @@
               <independentVar lookup="row">aero/alpha-deg</independentVar>
               <tableData>
            -180  0
-           -90  0.113
-           -40  0.229
-           -17  0.116
-           -8  0.066
-           0  0.008
-           8  -0.043
-           16  -0.086
-           24  -0.136
-           36  -0.221
-           75  -0.098
+           -90  0.102
+           -40  0.183
+           -26  0.144
+           -11  0.07
+           0  0.011
+           8  -0.031
+           15  -0.063
+           23  -0.097
+           29  -0.132
+           43  -0.214
+           92  -0.108
            180  0
           </tableData>
             </table>
             <product>
-              <value>-0.257</value>
+              <value>-0.283</value>
               <property>fcs/elevator-cmd-norm</property>
               <property>ac/tail-eff</property>
             </product>
@@ -577,7 +598,7 @@
                   <property>aero/beta-rad</property>
                 </product>
                 <product>
-                  <value>-0.044</value>
+                  <value>-0.052</value>
                   <property>fcs/rudder-cmd-norm</property>
                 </product>
                 <product>

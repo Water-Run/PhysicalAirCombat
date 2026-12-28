@@ -5,6 +5,7 @@
     registry.add({"F-15C", Seat::player, common | bit(Mode::vertical)});
     registry.add({"J-7G", Seat::player, common | bit(Mode::vertical)});
     registry.add({"J-10A", Seat::player, common | bit(Mode::vertical) | bit(Mode::helmet)});
+    registry.add({"F-CK-1A", Seat::player, common | bit(Mode::vertical)});
     registry.add({"F-5E", Seat::ai_only, 0});
     registry.add({"B707-320B", Seat::ai_only, 0});
     registry.add({"B737-800", Seat::ai_only, 0});
@@ -43,7 +44,6 @@
     registry.add({"Tu-22K", Seat::ai_only, 0});
     registry.add({"Tu-22M3", Seat::ai_only, 0});
     registry.add({"Mirage-2000C", Seat::ai_only, 0});
-    registry.add({"F-CK-1A", Seat::ai_only, 0});
     registry.add({"J-8I", Seat::ai_only, 0});
     registry.add({"J-8II-PC", Seat::ai_only, 0});
     registry.add({"J-12", Seat::ai_only, 0});

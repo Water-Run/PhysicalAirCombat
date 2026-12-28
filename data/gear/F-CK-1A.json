@@ -1,0 +1,119 @@
+{
+  "id": "F-CK-1A",
+  "legs": [
+    {
+      "wheel": {
+        "radius": 0.203,
+        "width": 0.135,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        0,
+        -0.284,
+        -4.28
+      ],
+      "axle": [
+        0,
+        -1.486,
+        -4.344
+      ],
+      "retract": {
+        "pitch_deg": 90,
+        "roll_deg": 0,
+        "roll_sine_deg": 0,
+        "swivel_deg": 0,
+        "shorten_m": 0
+      },
+      "door": {
+        "hinge": [
+          0.175,
+          -0.599,
+          -4.915
+        ],
+        "width": 0.35,
+        "length": 1.79,
+        "angle_deg": 93
+      },
+      "leaves": []
+    },
+    {
+      "wheel": {
+        "radius": 0.317,
+        "width": 0.191,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        -0.811,
+        -0.197,
+        0.948
+      ],
+      "axle": [
+        -0.986,
+        -1.372,
+        0.802
+      ],
+      "retract": {
+        "pitch_deg": 84,
+        "roll_deg": 5.2,
+        "roll_sine_deg": 0,
+        "swivel_deg": 0,
+        "shorten_m": 0
+      },
+      "door": {
+        "hinge": [
+          -1.242,
+          -0.398,
+          0.221
+        ],
+        "width": 0.603,
+        "length": 1.922,
+        "angle_deg": -103
+      },
+      "leaves": []
+    },
+    {
+      "wheel": {
+        "radius": 0.317,
+        "width": 0.191,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        0.811,
+        -0.197,
+        0.948
+      ],
+      "axle": [
+        0.986,
+        -1.372,
+        0.802
+      ],
+      "retract": {
+        "pitch_deg": 84,
+        "roll_deg": -5.2,
+        "roll_sine_deg": 0,
+        "swivel_deg": 0,
+        "shorten_m": 0
+      },
+      "door": {
+        "hinge": [
+          1.242,
+          -0.398,
+          0.221
+        ],
+        "width": 0.603,
+        "length": 1.922,
+        "angle_deg": 103
+      },
+      "leaves": []
+    }
+  ]
+}

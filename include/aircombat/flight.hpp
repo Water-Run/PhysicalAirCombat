@@ -20,9 +20,9 @@ enum class Intent { automatic, join, follow, patrol, observe, evade, return_home
 // Persistent IDs in tapes and saved loadouts. Append before count.
 enum class Weapon { none, gun, aim9l, aim9m, r60, r73, aim7, r27, pod, practice, aim9b, r3s, pl2, pl5e, pl8, r27t,
     aim120, eagle_tank, fulcrum_tank, tiger_tank, freedom_tank, j7_belly, j7_wing, j12_tank,
-    j10_belly, j10_wing, pl12, j8_belly, count };
+    j10_belly, j10_wing, pl12, j8_belly, idf_tank, tc1, tc2, aim9p4, count };
 constexpr bool radio_store(Weapon w){
-    return w==Weapon::aim7 || w==Weapon::r27 || w==Weapon::aim120 || w==Weapon::pl12;
+    return w==Weapon::aim7 || w==Weapon::r27 || w==Weapon::aim120 || w==Weapon::pl12 || w==Weapon::tc2;
 }
 struct ExternalTank {
     Weapon type;

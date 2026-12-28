@@ -473,12 +473,16 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             aileron_volume+=stock*chord;
             aileron_inertia+=stock*chord*chord*(mass/area)*.104/3.;
         }
+        // The A-series IDF has a drooping outboard roll surface. The
+        // inner ram provides the camber reference. The outer ram remains
+        // subject to its own support, rate, pressure and moment limits.
+        drive(wing.flap,a.flaps,flap_stop,.189,inner,.059,.292,supply,.041*alpha);
+        const double droop=spec_.id=="F-CK-1A"?.58*std::clamp(wing.flap.angle,0.,flap_stop):0.;
         const double aileron_stop=port*a.roll<0.?aileron_up:aileron_down;
         const double ram=area*.028*plan.mean_chord*.177*(spec_.limit_g<4.?2510.:5120.);
-        wing.aileron.drive(port*a.roll*aileron_stop,std::max(aileron_up,aileron_down),
+        wing.aileron.drive(std::clamp(port*a.roll*aileron_stop+droop,-aileron_up,aileron_down),std::max(aileron_up,aileron_down),
             1.84,std::max(.069,aileron_inertia),ram,supply,outer,
             q*aileron_volume*.84,.078*alpha);
-        drive(wing.flap,a.flaps,flap_stop,.189,inner,.059,.292,supply,.041*alpha);
         drive(wing.slat,-leading,.246,.184,root*leading_support,.043,.113,supply,-.069*alpha);
         const int fin=spec_.twin_fin?FinL+side:FinL;
         const double differential=spec_.twin_fin?.207:0.;
@@ -638,7 +642,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         }
         live_roll+=.5*wing.control;
         const double authority=wing.control;
-        roll+=port*authority*wing.aileron.angle/aileron_stop;
+        roll+=port*authority*(wing.aileron.angle-droop)/aileron_stop;
         weight+=authority;
     }
     a.roll=weight>.001?std::clamp(roll/weight,-1.,1.):0.;

@@ -15,7 +15,7 @@ WASM = None
 
 
 def flight_trace(sim):
-    for aircraft in ["F-20", "MiG-29A", "F-15C", "J-7G", "J-10A"]:
+    for aircraft in ["F-20", "MiG-29A", "F-15C", "J-7G", "J-10A", "F-CK-1A"]:
         sim.start(aircraft=aircraft, weather=1)
         for axes in [{}, {"roll":.15,"pitch":.12},{"roll":-.13,"pitch":.05},{"throttle":.7},{}]:
             f=sim.frame(60,axes=axes)
@@ -193,7 +193,8 @@ class Contract(unittest.TestCase):
     def test_wet_stations_are_distinct_from_legacy_missile_slots(self):
         choices={
             "F-15C":(17,0), "MiG-29A":(18,0), "F-20":(19,19), "F-5A":(20,20),
-            "J-7G":(21,22), "J-12":(0,23), "J-10A":(24,25), "J-8I":(27,0), "B737-800":(0,0)
+            "J-7G":(21,22), "J-12":(0,23), "J-10A":(24,25), "J-8I":(27,0),
+            "F-CK-1A":(0,28), "B737-800":(0,0)
         }
         for aircraft,(center,paired) in choices.items():
             with self.subTest(aircraft=aircraft):
@@ -210,7 +211,7 @@ class Contract(unittest.TestCase):
                     cfg["wingTanks"]=[17,17]
                 fit=self.sim.request("loadout",config=cfg)
                 pose=self.sim.request("stand",config=cfg)["own"]
-                n=8 if aircraft=="F-15C" else 6
+                n=8 if aircraft in ("F-15C","F-CK-1A") else 6
                 self.assertEqual(len(fit["stations"]),n)
                 self.assertEqual(fit["stations"],[row[0] for row in pose["mounts"][:n]])
                 self.assertAlmostEqual(sum(fit["mass"]),sum(row[6] for row in pose["mounts"]),places=6)
@@ -233,6 +234,30 @@ class Contract(unittest.TestCase):
         self.assertEqual(j8["centerTank"],27)
         self.assertAlmostEqual(j8["capacity"][27],632.)
         self.assertAlmostEqual(sum(j8["mass"]),4*75+59+.75*632)
+
+    def test_idf_tandem_belly_stations(self):
+        cfg = dict(aircraft="F-CK-1A", physicsHz=480, loadout=0, weather=0)
+        stock = self.sim.request("loadout", config=cfg)
+        self.assertEqual(stock["stations"], [0, 0, 0, 0, 29, 29, 30, 30])
+        self.assertEqual(stock["options"][6:], [[0, 30], [0, 30]])
+        self.assertEqual(stock["centerOptions"], [0])
+        for slot in (6, 7):
+            rails = [0] * 8
+            rails[slot] = 30
+            single = self.sim.request("loadout", config=dict(cfg, stations=rails))
+            self.assertEqual(single["mass"], [79., 79.])
+        legacy = self.sim.request("loadout", config=dict(cfg, stations=[0, 0, 31, 31, 29, 29]))
+        self.assertEqual(legacy["stations"], [0, 0, 31, 31, 29, 29, 0, 0])
+        cfg.update(stations=[28, 28, 31, 31, 29, 29, 30, 30], externalFuel=.75)
+        start = self.sim.request("start", config=cfg)
+        self.assertAlmostEqual(start["own"]["externalFuelKg"], .75 * .79 * 1041 * 2, places=4)
+        self.assertEqual(len(start["own"]["mounts"]), 8)
+        for _ in range(40):
+            end = self.sim.frame(12)
+        moved = start["own"]["externalFuelKg"] - end["own"]["externalFuelKg"]
+        self.assertGreater(moved, 0.)
+        self.assertAlmostEqual(start["state"]["mass"] - end["state"]["mass"],
+                               start["state"]["fuel"] + moved - end["state"]["fuel"], delta=.025)
 
     def test_finback_cowl_and_external_inventory(self):
         def sample(speed, cold):
