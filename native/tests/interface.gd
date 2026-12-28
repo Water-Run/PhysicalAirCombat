@@ -57,11 +57,19 @@ func run(workflow:Node)->void:
         await _shot("sandbox",7)
         if not qa.ensure(trial.studio.rig.last_pose.gear>.99 and trial.studio.rig.last_pose.legs.min()>.99,"preview gear not deployed"):return
         var mechanism:Array=trial.studio.rig.last_pose.mechanism
-        trial._value("testGear",false)
+        var gear:OptionButton=trial.settings.get_node("TrialGear")
+        if not qa.ensure(gear.selected==1 and gear.text=="放下" and trial.conditions().testGear,"gear selector does not match landing preset"):return
+        gear.select(0)
+        gear.item_selected.emit(0)
+        if not qa.ensure(gear.text=="收起" and not trial.conditions().testGear,"gear selector does not match launch config"):return
         if not qa.ensure(trial.studio.rig.last_pose.gear<.01 and trial.studio.rig.last_pose.legs.max()<.01 and trial.studio.rig.last_pose.mechanism!=mechanism,"gear switch left stale legs or doors"):return
         await _shot("sandbox-up")
-        trial._value("testCold",true)
+        var engine:OptionButton=trial.settings.get_node("TrialEngine")
+        engine.select(1)
+        engine.item_selected.emit(1)
+        if not qa.ensure(engine.text=="关闭" and trial.conditions().testCold,"engine selector does not match launch config"):return
         if not qa.ensure(not trial.studio.frame.state.engines[0].run,"engine switch left preview hot"):return
+        await _shot("sandbox-cold")
         trial._apply(41)
         await _shot("sandbox-pair",6)
         trial._apply(7)
