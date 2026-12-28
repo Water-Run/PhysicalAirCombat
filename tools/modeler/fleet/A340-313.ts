@@ -1213,8 +1213,8 @@ export class Model {
       // The two bevels meet along the same transverse weather seal. The
       // forward pair peels away as it rotates about its steeper hinge.
       const noseJoint = -23.45;
-      add({leg: 0, part: nose, tau: 1, flip: s > 0, panels: [{rows: noseRows(s, noseJoint, -21.602), paint: p.body, uv: bodyUv}]});
-      add({leg: 0, part: nose, tau: s, leaf: true, side: -s, panels: [{rows: noseRows(s, -25.643, noseJoint), paint: p.body, uv: bodyUv}]});
+      add({leg: 0, part: nose, tau: 1, flip: s > 0, panels: [{rows: noseRows(s, noseJoint+.002, -21.602), paint: p.body, uv: bodyUv}]});
+      add({leg: 0, part: nose, tau: s, leaf: true, side: -s, panels: [{rows: noseRows(s, -25.643, noseJoint-.002), paint: p.body, uv: bodyUv}]});
       add({leg, part: main, tau: 1, panels: [{rows: legRows(s), paint: p.wings[s < 0 ? 0 : 1], uv: wingUv}]});
       const tab = tabRows(s), strip = tabWingRows(s);
       add({leg, part: main, tau: -s, leaf: true, panels: [

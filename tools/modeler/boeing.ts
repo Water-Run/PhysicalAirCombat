@@ -90,10 +90,20 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
   const oleo=group(swing,"oleo",[cx,-l,cz]);
   oleo.userData.extension=l;
   const wheels=group(oleo,"wheel");
-  const fat=nose?.085:.14;
-  rod(swing,p.strut,[0,0,0],[0,-l*.72,cz*.5],fat*1.12,fat,16);
-  rod(oleo,p.chrome,[0,0,0],[0,.48+leg.retract.shorten_m,0],fat*.74,fat*.74,16);
-  rod(swing,p.steel,[0,-l*.45,cz*.3],[side*.055,-.05,nose?cz-.55:-.45],.04,.04,12);
+  // The main journal is outboard of the trunnion. Keep the fixed
+  // sleeve over the sliding piston rather than offset inside a tyre.
+  const fat=nose?.073:.108;
+  const end=l-r-Math.max(leg.retract.shorten_m,.315)-.085;
+  const knee:V=[cx,-.70*end,cz];
+  rod(swing,p.strut,[0,0,0],knee,fat*1.12,fat,22);
+  rod(swing,p.strut,knee,[cx,-end,cz],fat,fat,22);
+  rod(swing,p.darkMetal,[cx,-end+.086,cz],[cx,-end,cz],fat*1.12,fat*1.12,22);
+  rod(oleo,p.chrome,[0,0,0],[0,l-end+.127,0],fat*.74,fat*.74,22);
+  for(const sign of [-1,1]){
+    const heel:V=[sign*.062,-.084,nose?-.11:-.406];
+    rod(swing,p.steel,knee,heel,.031,.041,14);
+    rod(swing,p.darkMetal,[heel[0]-.038,heel[1],heel[2]],[heel[0]+.038,heel[1],heel[2]],.043,.043,18);
+  }
   dualWheel(wheels,p,r,t,span*.5);
   let lamp:T.Group|undefined;
   if(nose){
@@ -109,16 +119,34 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
   //   NO inner belly doors covering the tires; the tires nest flush into the
   //   recessed circular belly rubber wheel-well seals!).
   const {width:doorW,length:doorLen,hinge,angle_deg:angle}=leg.door;
-  const [dx,dy,dz]=hinge;
-  const door=group(parent,"hinged door",[dx,dy,dz]);
+  const [dx,heightAtPin,dz]=hinge;
   const dSide=nose?1:-side;
   const panelY=nose?b737SkinY:shoulderY;
-  contourPanel(door,p.covers[nose?0:1],p.strut,[dx,dy,dz],dx,dx+dSide*doorW,dz-doorLen*.5,dz+doorLen*.5,panelY,.026,nose?24:84,34);
+  const dy=nose?heightAtPin:Math.min(...Array.from({length:43},(_,j)=>
+    panelY(dx,dz+doorLen*(j/42-.5))))-.018;
+  const door=group(parent,"hinged door",[dx,dy,dz]);
+  const start=dx+dSide*.006,finish=dx+dSide*(doorW-.006);
+  const front=dz-doorLen*.5+.012,back=dz+doorLen*.5-.012;
+  contourPanel(door,p.covers[nose?0:1],p.strut,[dx,dy,dz],start,finish,front,back,panelY,.018,nose?24:84,42);
+  if(!nose){
+    // The recess must open outboard for the axle to pass. The narrow
+    // return follows the moving door and wraps around the exposed tyre.
+    const [wx,wz]=shape.openWells[index===1?"14":"15"];
+    const flange=group(door,"outer axle return",[-dx,-dy,-dz]);
+    for(let k=0;k<36;++k){
+      const edge=(j:number,out:boolean):V=>{
+        const delta=-.593+1.186*j/36;
+        const x=out?1.829:Math.abs(wx)+Math.sqrt(.610**2-delta*delta);
+        return [x*side,b737SkinY(x,wz+delta)-.002,wz+delta];
+      };
+      quad(flange,p.belly,[edge(k,false),edge(k+1,false),edge(k+1,true),edge(k,true)]);
+    }
+  }
   const opposite=nose?group(parent,"hinged door",[-dx,dy,dz]):null;
   if(opposite){
     opposite.userData.side=1;
     door.userData.side=-1;
-    contourPanel(opposite,p.covers[0],p.strut,[-dx,dy,dz],-dx,-dx-doorW,dz-doorLen*.5,dz+doorLen*.5,panelY,.026,24,34);
+    contourPanel(opposite,p.covers[0],p.strut,[-dx,dy,dz],-start,-finish,front,back,panelY,.018,24,42);
   }
   return s=>{
     const lift=1-T.MathUtils.smoothstep(s.gear,.105,.901);
@@ -256,7 +284,9 @@ export class Boeing {
     for(const side of [-1,1]){
       const [wx,wz,linerRadius]=shape.openWells[side<0?"14":"15"],half=.66;
       openWell(fair,handed(side,[1.1-half,-2.3,wz-half],[1.1+half,-.88,wz+half]),true);
-      openWell(fair,handed(side,[1.832,-2.36,1.093],[2.98,-1.012,2.651]),true);
+      // Continuous passage from the circular tyre recess into the
+      // strut slot. There is no rigid plate between these openings.
+      openWell(fair,handed(side,[1.751,-2.36,1.079],[3.003,-.793,2.665]),true);
       for(const end of [-1,1]){
         const xyz:number[]=[],uv:number[]=[],idx:number[]=[];
         for(let j=0;j<=18;j++)for(let i=0;i<=84;i++){
@@ -285,11 +315,17 @@ export class Boeing {
           const n=j*4+k;idx.push(n-4,n,n+1,n-4,n+1,n-3);
         }
       }
-      mesh(well,surface(pos,uv,idx),p.belly);
+      const barrel=mesh(well,surface(pos,uv,idx),p.belly);
+      // The outboard wall returns around the axle instead of crossing
+      // the folded piston. The rubber weather strip remains at the lip.
+      const slot=handed(side,[1.12,-2.32,wz-.600],[1.78,-.40,wz+.600]);
+      openWell(barrel,slot);
       const liner=disc(well,p.cavity,[wx,-.45,wz],.59,48);
       liner.rotation.x=Math.PI*.5;
       const seal=ring(well,p.rubber,[wx,b737SkinY(wx,wz)+.035,wz],.58,.024,48);
       seal.rotation.x=Math.PI*.5;
+      openWell(seal,slot);
+
     }
     // APU exhaust at tailcone tip.
     rod(aft,p.darkMetal,[0,.92,20.1],[0,.92,20.27],.19,.15,24);
@@ -447,7 +483,14 @@ export class Boeing {
       const cabin=group(this.parts[i],"passenger cabin",[0,-.37,0]);
       const width=i==0?1.56:i==1?1.27:1.09;
       const binWidth=i==0?1.332:.91;
-      box(cabin,p.frame,[0,-.46,(z0+z1)/2],[2*width,.09,z1-z0]);
+      // Locally raise the floor structure over the wheel crown.
+      // Preserve the cabin datum, seats and the neighbouring frames.
+      const floor=(a:number,b:number,y:number)=>box(cabin,p.frame,[0,y,(a+b)*.5],[2*width,.09,b-a]);
+      if(i===0){
+        floor(z0,1.19,-.46);
+        floor(1.19,2.56,-.377);
+        floor(2.56,z1,-.46);
+      }else floor(z0,z1,-.46);
       box(cabin,p.strut,[0,1.645,(z0+z1)/2],[binWidth*1.39,.077,z1-z0]);
       for(const side of [-1,1]){
         box(cabin,p.strut,[side*binWidth*.69,1.445,(z0+z1)/2],[.312,.298,z1-z0],.033);
@@ -485,9 +528,15 @@ export class Boeing {
           const at=piv(fh),g=group(carrier,label,at);
           g.userData.hinge=fh;
           g.userData.axis=new T.Vector3(b[0]-a[0],side*(b[3]-a[3]),side*(lerp(b[1],b[2],fh)-at[2])).normalize().toArray();
-          foil(g,mat,slice,side,{front:f0,rear:f1,pivot:at,uvScale:17.9,chordUV:true});
+          const sheet=foil(g,mat,slice,side,{front:f0,rear:f1,pivot:at,uvScale:17.9,chordUV:true});
+          if(!j&&label==="flap"){
+            const [lo,hi]=handed(side,[1.88,-1.72,1.079],[3.005,-.779,2.665]);
+            openWell(sheet,[[lo[0]-at[0],lo[1]-at[1],lo[2]-at[2]],
+                            [hi[0]-at[0],hi[1]-at[1],hi[2]-at[2]]],true);
+          }
         };
-        foil(carrier,mat,slice,side,{front:.125,rear:hinge-.002,uvScale:17.9,chordUV:true});
+        const fixed=foil(carrier,mat,slice,side,{front:.125,rear:hinge-.002,uvScale:17.9,chordUV:true});
+        if(!j)openWell(fixed,handed(side,[1.88,-1.72,1.079],[3.009,-.793,2.665]));
         panel("leading edge",0,.122,.123);
         panel(j?"aileron":"flap",hinge+.002,1.,hinge);
         // A hollow gap between flap and rear spar must not expose the

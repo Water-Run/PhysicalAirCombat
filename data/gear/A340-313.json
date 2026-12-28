@@ -14,7 +14,7 @@
     },
     {
       "wheel": {"radius": 0.7, "width": 0.53, "count": 2, "spacing": 1.397, "axles": 2, "axle_spacing": 1.981},
-      "pivot": [-5.342, -0.46, 3.0576],
+      "pivot": [-5.403, -0.416, 3.0576],
       "axle": [-5.342, -4.02, 2.0671],
       "retract": {"pitch_deg": 0, "roll_deg": 76.5, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0},
       "door": {"hinge": [-6.12, -0.7, 3.3], "width": 2.42, "length": 1.796, "angle_deg": -90},
@@ -24,7 +24,7 @@
     },
     {
       "wheel": {"radius": 0.7, "width": 0.53, "count": 2, "spacing": 1.397, "axles": 2, "axle_spacing": 1.981},
-      "pivot": [5.342, -0.46, 3.0576],
+      "pivot": [5.403, -0.416, 3.0576],
       "axle": [5.342, -4.02, 2.0671],
       "retract": {"pitch_deg": 0, "roll_deg": -76.5, "roll_sine_deg": 0, "swivel_deg": 0, "shorten_m": 0},
       "door": {"hinge": [6.12, -0.7, 3.3], "width": 2.42, "length": 1.796, "angle_deg": 90},

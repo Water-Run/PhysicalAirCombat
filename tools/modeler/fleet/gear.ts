@@ -95,7 +95,10 @@ function buildLeg(part:T.Group,p:Paints<ExteriorId>,set:GearSet,index:number,sid
   // Leave room for the inner tyre shoulders, the gland and the brake line.
   const clearance=w.spacing*.5-w.width*.51;
   if(w.count===2&&clearance<=0)throw new Error(`${set.id} leg ${index}: twin tyres overlap`);
-  const fat=w.count===2&&w.axles===1?Math.min(w.radius*.245,(clearance-.002)/1.65):w.radius*.245;
+  // The bogie beam carries the paired wheel loads. Its cylinder and
+  // side links fit between the door liner and the lower spar cap.
+  const fat=g.bogie?w.radius*.179:w.count===2&&w.axles===1?
+    Math.min(w.radius*.245,(clearance-.002)/1.65):w.radius*.245;
   if(!(fat>0))throw new Error(`${set.id} leg ${index}: no space for strut`);
   const tag=(node:T.Group)=>{
     if(aux){node.userData.leg=index;node.userData.side=side;}
@@ -127,9 +130,12 @@ function buildLeg(part:T.Group,p:Paints<ExteriorId>,set:GearSet,index:number,sid
   for(const f of [.3,.62,.94])
     rod(swing,p.steel,[sx*.86*f,-l*.56*f,sz*.86*f],[sx*.86*f,-l*.56*f-fat*.35,sz*.86*f],fat*1.23);
   // The cross pin lies along the trunnion axis, so it stays put when the leg retracts.
-  if(Math.abs(g.retract.pitch_deg)>Math.abs(g.retract.roll_deg))
-    rod(swing,p.darkMetal,[-fat*2,0,-fat*.2],[fat*2,0,-fat*.2],fat*.83);
-  else rod(swing,p.darkMetal,[0,-fat*.2,-fat*2],[0,-fat*.2,fat*2],fat*.83);
+  if(Math.abs(g.retract.pitch_deg)>Math.abs(g.retract.roll_deg)){
+    // End the centre pin at the two fixed clevis faces. Offsetting
+    // the pin from the axis made it orbit inside a solid journal.
+    const reach=aux?.186:fat*2;
+    rod(swing,p.darkMetal,[-reach,0,0],[reach,0,0],fat*.83);
+  }else rod(swing,p.darkMetal,[0,0,-fat*2],[0,0,fat*2],fat*.83);
   // Chrome piston and its collar ride on the oleo.
   rod(oleo,p.chrome,[0,0,0],[0,l*.46,0],fat*.71,fat*.71,16);
   rod(oleo,p.strut,[0,l*.012,0],[0,shoulder,0],fat*1.1);
