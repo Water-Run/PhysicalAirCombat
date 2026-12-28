@@ -280,9 +280,9 @@ func _build()->void:
         y+=row
     elif draft.sandbox==1:
         C.label(settings,"起落架",0.,y,half,22.,15,C.MUTED)
-        C.field(settings,["收起","放下"],int(draft.testGear),0.,y+23.,half,38.,func(i):_value("testGear",i==1))
+        C.field(settings,["收起","放下"],int(draft.testGear),0.,y+23.,half,38.,func(i):_value("testGear",i==1)).name="TrialGear"
         C.label(settings,"发动机",right,y,half,22.,15,C.MUTED)
-        C.field(settings,["运转","关闭"],int(draft.testCold),right,y+23.,half,38.,func(i):_value("testCold",i==1))
+        C.field(settings,["运转","关闭"],int(draft.testCold),right,y+23.,half,38.,func(i):_value("testCold",i==1)).name="TrialEngine"
         y+=row
     else:
         if draft.sandbox==2:

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
 const C=preload("res://carbon.gd")
+const BOOK=preload("res://handbook.gd")
 const CATALOG=preload("res://wiki_catalog.gd")
 const FIGURE=preload("res://wiki_figure.gd")
 signal follow(key:String)
@@ -9,18 +10,7 @@ var content_width:=0.
 var heights:Array[Label]=[]
 
 func _paragraph(note:String,w:float,x:float,y:float,px:int,ink:Color)->float:
-    var wrapped:=C.font(0).get_multiline_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,w-12.,px)
-    var h:=ceilf(wrapped.y)+10.
-    var text:=C.label(sheet,note,x,y,w,h,px,ink)
-    text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    text.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-    text.add_theme_constant_override("line_spacing",3)
-    # Godot may break CJK and Latin words differently once font fallback
-    # and display scaling have been applied. Size from the shaped Label.
-    h=maxf(h,(text.get_line_height()+3.)*text.get_line_count()+10.)
-    text.size.y=h
-    heights.append(text)
-    return y+h
+    return BOOK.paragraph(sheet,note,x,y,w,px,ink,heights)
 
 func _heading(x:float,y:float,w:float,value:String,symbol:String)->void:
     var icon:=TextureRect.new()
@@ -34,18 +24,14 @@ func _heading(x:float,y:float,w:float,value:String,symbol:String)->void:
 func setup(catalog:CATALOG,code:String,has_back:bool)->void:
     name="WikiPage"
     var record:Dictionary=catalog.articles[code]
-    var pad:=clampf(size.x*.04,26.,64.)
+    var pad:=clampf(size.x*.036,26.,56.)
     var span:=size.x-pad*2.
-    C.divider(self,0.,0.,size.x,size.y,C.CANVAS)
-    C.label(self,"飞行百科     /     "+record.group,pad,17.,span-126.,32.,16,C.PALE,2)
-    if has_back:C.button(self,"返回上页",size.x-pad-141.,13.,141.,40.,follow.emit.bind("back"),"ghost","arrow--left",16)
-    C.label(self,record.title,pad-2.,51.,span,56.,36,C.INK,1)
-    C.label(self,record.term,pad,108.,span,27.,15,C.MUTED,2)
-    C.divider(self,pad,149.,span)
+    C.divider(self,0.,0.,size.x,size.y,C.BASE)
+    BOOK.header(self,record.title,"原理    /    "+record.group,record.term,has_back,pad,span)
     var scroller:=ScrollContainer.new()
     scroller.name="Article"
     scroller.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-    C.place(self,scroller,pad,150.,size.x-pad-7.,size.y-154.)
+    C.place(self,scroller,pad,119.,size.x-pad-7.,size.y-123.)
     sheet=Control.new()
     sheet.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     scroller.add_child(sheet)
@@ -82,15 +68,21 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
             var button:=C.button(sheet,title,x,aux,aside,42.,follow.emit.bind(("air/" if air else "wiki/")+target),"dark","arrow--right",16)
             button.alignment=HORIZONTAL_ALIGNMENT_LEFT
             button.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-            aux+=44.
+            BOOK.fit(button,aside,16)
+            button.tooltip_text=title
+            aux+=button.size.y+3.
         aux+=19.
     sheet.custom_minimum_size.y=maxf(y,aux)+20.
 
 func save_reader()->Dictionary:
     var slider:=find_child("DiagramPosition",true,false) as Range
-    return {"scroll":get_node("Article").scroll_vertical,"position":slider.value if slider!=null else 0.}
+    var figure:=find_child("Diagram",true,false) as FIGURE
+    return {"scroll":get_node("Article").scroll_vertical,"position":slider.value if slider!=null else 0.,
+        "swept":figure.swept if figure!=null else false}
 
 func restore_reader(state:Dictionary)->void:
     var slider:=find_child("DiagramPosition",true,false) as Range
     if slider!=null:slider.value=state.position
+    var sweep:=find_child("Sweep",true,false) as Button
+    if sweep!=null and state.get("swept",false):sweep.pressed.emit()
     get_node("Article").set_deferred("scroll_vertical",state.scroll)

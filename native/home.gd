@@ -494,6 +494,12 @@ var searches:={3:"",4:""}
 var entry:="start"
 var wiki:=preload("res://wiki_catalog.gd").new()
 var wiki_history:Array[Dictionary]=[]
+var book:=preload("res://handbook.gd").new()
+var manual_saved:Dictionary={}
+var bookmarked:Button
+var store_links:Dictionary={}
+var aircraft_links:Dictionary={}
+var store_weights:Array=[]
 var guide_display:=0
 var atlas_image:Texture2D
 var shelf:DIR
@@ -540,6 +546,7 @@ func _directory(rows:Array,selection:String,deep:Array=[])->void:
     var idx:=3 if section==7 else section
     var nav_width:=_nav_width() if section==7 else width_
     shelf=DIR.new()
+    if section==4:shelf.book=book
     shelf.deep_rows=deep
     var settings:Dictionary=directory_states[idx]
     shelf.compact=settings.collapsed
@@ -563,7 +570,9 @@ func _directory(rows:Array,selection:String,deep:Array=[])->void:
     else:_call_to_action(primary)
 
 func _pick_entry(key:String,related:=false)->void:
-    if section==4 and not related:wiki_history.clear()
+    if section==4 and not related:
+        if key!=entry:_wiki_follow(key)
+        return
     var from_labels:=section==7
     if section==3 or from_labels:
         var group:=key
@@ -586,7 +595,7 @@ func _pick_entry(key:String,related:=false)->void:
     elif section==4:
         entry=key
     if section in [3,4] and is_instance_valid(shelf) and shelf.is_inside_tree():
-        if not shelf.compact and searches[section]!=shelf.query.text:
+        if not shelf.compact and section==3 and searches[section]!=shelf.query.text:
             shelf.query.text=searches[section]
             shelf.render()
         shelf.select(key)
@@ -753,34 +762,41 @@ func _hangar()->void:
         "primary","arrow--right",22)
     _call_to_action(primary)
 
-const SHORTCUT_ROWS:=[
-        ["机动",""],["俯仰 / 横滚","W S  /  Q E"],["方向舵 / 轮刹","A D   /   V"],
-        ["增减油门","PgUp · PgDn / Z · X"],["慢车 / 军推 / 加力","0  /  8  /  9"],
-        ["键鼠辅助 / 平飞","Ctrl+U / Shift+A"],["俯仰 / 横滚配平","↑ ↓  /  ← →"],
-        ["方向舵配平","Ctrl + ← / →"],["全部 / 横滚配平回中","Ctrl + ↑ / ↓"],
-        ["俯仰 / 方向舵回中","Ctrl + Page Up / Page Down"],
-        ["航行灯 / 着陆灯","Shift+L / Alt+L"],["滑行灯 / 红外搜索","Ctrl+Alt+L / Alt+I"],["仪表灯 / 手电","Ctrl+Shift+L / L"],["地面操作",""],["电源 / 座舱盖","Y  /  K"],["自动启动 / 关车","Home  /  End"],
-        ["左发 / 右发","Shift + 1 / 2"],["驻车 / 起落架","H  /  G"],
-        ["襟翼 / 减速板","F  /  B"],["灭火 / 弹射","Ctrl + 1 / 2    Ctrl + E ×3 或 J 按住三秒"],
-        ["航电与训练",""],["主模式","1  –  7"],["导航点 / 返航","N  /  Ctrl+I"],["雷达 / 锁定","R  /  Enter"],
-        ["切换航迹 / 挂载","Ctrl + Tab  /  C"],["总保险 / 发射","Shift+S  /  Space"],["热焰弹 / 箔条","Alt+D / Ctrl+D"],
-        ["抛弃外挂","Ctrl + J"],["观察和界面",""],["界面面板","Tab 轮换，Tab + 0–9 直达"],["小程序管理","Ctrl + Shift + U"],["机体显示","/ 点按轮换，双击还原，长按选择"],["飞行控制台","Alt + `"],["座舱 / 环视 / 尾随","F1   F2   F3"],
-        ["飞越 / 仪表 / 翼尖","F4   F5   F6"],["电影 / 长焦 / 伴飞","F7   F8   F9"],["俯瞰 / 塔台 / 机腹","F10   F11   F12"],["主体前进 / 后退","Shift / Ctrl + F键"],["主体列表","Ctrl+Shift + F键"],["摄影 / 电影切镜","Shift+P / Shift+N"],["环视 / 缩放","右键单击 / 滚轮"],["退出环视","长按右键 / Esc"],["控制面板 / 地图","\\  /  Ctrl+M"],
-        ["全屏 / 操纵轴","Alt+Enter  /  Alt+X"],["界面显隐 / 截图","Shift+I  /  Ctrl+K"],["鼠标操纵 / 回中","Alt+J  /  Num 5"],
-        ["智能体面板","反引号  `"],
-        ["暂停","Esc  /  P"],["手柄",""],["飞行 / 视线","左摇杆 / 右摇杆"],["方向舵 / 油门","肩键 / 十字键上下"],
-        ["发射 / 轮刹","RT  /  LT"],["锁定 / 热焰弹","A  /  B"],["切换挂载 / 航迹","X  /  Y"],
-        ["起落架 / 襟翼","十字键左右"],["暂停 / 视角","Start / Back"]]
+var input_profile:Node
+var controls:Dictionary={}
+var manual_rows:Array=[]
 
-func _guide()->void:
-    var rows:=[["start","操作","快速入门","新手 起飞 滑行 入门 飞行"]]
-    var current:=-1
-    for i in SHORTCUT_ROWS.size():
-        var item:Array=SHORTCUT_ROWS[i]
-        if item[1]=="":
-            current=rows.size()
-            rows.append(["key/"+str(i),"操作",item[0],"按键 快捷键"])
-        else:rows[current][3]+=" "+item[0]+" "+item[1]
+func _bindings()->Dictionary:
+    if is_instance_valid(input_profile):return input_profile.buttons
+    return preload("res://hardware.gd").STICK_PRESET
+
+func _index_stores()->void:
+    if not aircraft_links.is_empty():return
+    # One read-only loadout query per installed airframe. The index is
+    # rebuilt on startup and does not inherit any saved custom stations.
+    for id in catalog:
+        var fit:=_stores_for({"aircraft":id,"loadout":3})
+        if fit.is_empty():continue
+        aircraft_links[id]={}
+        store_weights=fit.weights
+        for station in fit.options.size():
+            for kind in fit.options[station]:
+                if kind not in EXHIBIT.TYPES:continue
+                if not aircraft_links[id].has(kind):aircraft_links[id][kind]=[]
+                aircraft_links[id][kind].append(station+1)
+                if not store_links.has(kind):store_links[kind]={}
+                store_links[kind][id]=aircraft_links[id][kind]
+
+func _guide_index()->void:
+    controls.clear()
+    var rows:=[["start","操作","首页与快速入门","新手 起飞 滑行 入门 飞行"]]
+    for item in preload("res://control_guide.gd").profile_rows(_bindings()):
+        if not controls.has(item[0]):controls[item[0]]=[]
+        controls[item[0]].append(item)
+    for group in controls:
+        var words:=PackedStringArray(["按键","快捷键","手柄"])
+        for item in controls[group]:words.append(" ".join(item))
+        rows.append(["key/"+group,"操作",group," ".join(words)])
     for id in catalog:
         rows.append(["air/"+id,"机体",LABELS.full_name(id,charts[id].name),
             LABELS.keywords(id)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴 历史 沿革 内构"])
@@ -791,7 +807,21 @@ func _guide()->void:
         var airport:Dictionary=fields[i]
         rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 台湾海峡 图鉴 "+AIRFIELD_GUIDE.keywords(airport)])
     rows.append_array(wiki.rows())
-    _directory(rows,entry)
+    manual_rows=rows
+    book.index(rows,wiki)
+
+func _reader_state()->Dictionary:
+    if not is_instance_valid(reader):return {}
+    for child in reader.get_children():
+        if child.has_method("save_reader"):return child.save_reader()
+    return {}
+
+func _restore_reader(state:Dictionary)->void:
+    if state.is_empty():return
+    for child in reader.get_children():
+        if child.has_method("restore_reader"):
+            child.restore_reader(state)
+            return
 
 func _wiki_follow(key:String)->void:
     var state:Dictionary={}
@@ -800,36 +830,51 @@ func _wiki_follow(key:String)->void:
         var item:Dictionary=wiki_history.pop_back()
         key=item.key
         state=item.state
+    elif key=="start":
+        wiki_history.clear()
     else:
-        if wiki_history.size()>31:wiki_history.pop_front()
-        for child in reader.get_children():
-            if child.has_method("save_reader"):
-                state=child.save_reader()
-                break
-        wiki_history.append({"key":entry,"state":state})
-        state={}
+        if key==entry:return
+        if wiki_history.size()>=32:wiki_history.pop_front()
+        wiki_history.append({"key":entry,"state":_reader_state()})
     _pick_entry(key,true)
-    if not state.is_empty():
-        for child in reader.get_children():
-            if child.has_method("restore_reader"):child.restore_reader(state)
+    _restore_reader(state)
+
+func manual_back()->bool:
+    if section!=4:return false
+    for child in reader.get_children():
+        if child.has_method("step_back") and child.step_back():return true
+    if not wiki_history.is_empty():_wiki_follow("back")
+    elif not shelf.compact and not shelf.query.text.is_empty():
+        shelf.query.clear()
+        searches[4]=""
+        shelf.render()
+    elif book.filter!=book.Filter.ALL and not shelf.compact:shelf._filter(book.Filter.ALL)
+    elif entry!="start":_wiki_follow("start")
+    else:return false
+    return true
+
+func _bookmark()->void:
+    book.toggle(entry)
+    _bookmark_title()
+    if book.filter==book.Filter.SAVED:shelf.refresh_preserving_position()
+
+func _bookmark_title()->void:
+    var saved:=entry in book.starred
+    bookmarked.text="已收藏" if saved else "收藏"
+    bookmarked.icon=C.icon("checkmark") if saved else null
+    bookmarked.tooltip_text="从收藏移除" if saved else "加入手册收藏"
+    C.skin(bookmarked,"selected" if saved else "secondary")
 
 func _read_entry()->void:
     var code:=entry.get_slice("/",1)
+    _index_stores()
+    book.visit(entry)
     if entry=="start":
-        C.label(page,"快速入门",63.,117.,654.,62.,36.,C.INK,1)
-        var steps:=[
-            ["选择飞行任务","选择飞机和起降机场。自由飞行直接从空中开始，冷舱启动从断电状态开始。"],
-            ["启动与滑行","Home 启动，H 释放驻车，Page Up / Down 或 Z / X 调整油门。"],
-            ["空中操纵","Q / E 控制滚转，A / D 控制方向舵，W / S 控制俯仰。方向键调节配平。"],
-            ["按需显示界面","Shift+I 切换辅助界面，Alt+X 切换操纵轴，反斜杠打开控制面板。触屏双指轻点切换。"]]
-        for i in steps.size():
-            var y:=216.+134.*i
-            C.label(page,"%02d"%(i+1),64.,y,81.,46.,21,C.PALE,2)
-            C.label(page,steps[i][0],134.,y,side-201.,47.,22,C.INK,1)
-            var brief:=C.label(page,steps[i][1],134.,y+44.,side-215.,62.,18,C.MUTED)
-            brief.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-            C.divider(page,65.,y+118.,side-125.)
-        C.button(page,"外设与按键",64.,size.y-103.,231.,57.,func():configure_inputs.emit(),"primary","settings--adjust")
+        var start:=preload("res://handbook_start.gd").new()
+        C.place(page,start,0.,64.,side,size.y-64.)
+        start.follow.connect(_wiki_follow)
+        start.configure.connect(configure_inputs.emit)
+        start.setup(book,config,fields[config.runway],wiki,_bindings())
     elif entry.begins_with("wiki/") and wiki.articles[code].has("model"):
         var model_page:=preload("res://equipment_manual.gd").new()
         C.place(page,model_page,0.,64.,side,size.y-64.)
@@ -841,40 +886,41 @@ func _read_entry()->void:
         article.follow.connect(_wiki_follow)
         article.setup(wiki,code,not wiki_history.is_empty())
     elif entry.begins_with("key/"):
-        var i:=int(code)
-        _title(SHORTCUT_ROWS[i][0],56.,99.,side-105.)
-        var scroll:=ScrollContainer.new()
-        C.place(page,scroll,56.,175.,side-106.,size.y-265.)
-        var panel:=VBoxContainer.new()
-        panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-        scroll.add_child(panel)
-        for j in range(i+1,SHORTCUT_ROWS.size()):
-            var item:Array=SHORTCUT_ROWS[j]
-            if item[1]=="":break
-            var line:=Control.new()
-            line.custom_minimum_size.y=54.
-            panel.add_child(line)
-            C.label(line,item[0],0.,0.,side*.45,52.,18,C.INK)
-            C.label(line,item[1],side*.48,0.,side*.47-110.,52.,18,C.PALE,2)
-            C.divider(line,0.,53.,side-135.)
-        C.button(page,"外设与按键",56.,size.y-80.,207.,48.,func():configure_inputs.emit(),"secondary","settings--adjust")
+        var key_page:=preload("res://handbook_keys.gd").new()
+        C.place(page,key_page,0.,64.,side,size.y-64.)
+        key_page.follow.connect(_wiki_follow)
+        key_page.configure.connect(configure_inputs.emit)
+        key_page.setup(code,controls.get(code,[]),not wiki_history.is_empty())
     elif entry.begins_with("load/"):
         var manual:=EXHIBIT.new()
         C.place(page,manual,0.,64.,side,size.y-64.)
         manual.follow.connect(_wiki_follow)
-        var stores:=_stores_for(config)
-        manual.setup(EXHIBIT.TYPES.find(int(code)),stores.get("weights",[]),not wiki_history.is_empty())
+        manual.setup(EXHIBIT.TYPES.find(int(code)),store_weights,not wiki_history.is_empty(),store_links.get(int(code),{}))
     elif entry.begins_with("map/"):
         var guide:=AIRFIELD_GUIDE.new()
         C.place(page,guide,0.,64.,side,size.y-64.)
         guide.select.connect(func(i):_pick_entry("map/"+str(i)))
+        guide.expanded.connect(func(full:bool):
+            for action in ["ArticleBack","BookmarkArticle"]:
+                var control:=reader.get_node_or_null(action)
+                if control!=null:control.visible=not full)
         guide.setup(fields,int(code),atlas_image)
     else:
         var specs:=AIRCRAFT_GUIDE.new()
         C.place(page,specs,0.,64.,side,size.y-64.)
         specs.follow.connect(_wiki_follow)
         specs.display_changed.connect(func(value:int):guide_display=value)
-        specs.setup(code,charts[code],runtime,code in aircraft_options,wiki.equipment.get(code,{}),not wiki_history.is_empty(),guide_display)
+        specs.setup(code,charts[code],runtime,code in aircraft_options,wiki.equipment.get(code,{}),not wiki_history.is_empty(),guide_display,aircraft_links.get(code,{}),store_weights)
+
+    if entry!="start":
+        var pad:=clampf(side*.036,26.,56.)
+        bookmarked=C.button(page,"收藏",side-pad-106.,70.,106.,34.,_bookmark,"secondary","",15)
+        bookmarked.name="BookmarkArticle"
+        _bookmark_title()
+        if entry.begins_with("map/"):
+            if not wiki_history.is_empty():
+                C.button(page,"返回上页",side-pad-245.,70.,132.,34.,_wiki_follow.bind("back"),"ghost","arrow--left",15).name="ArticleBack"
+    reader.set_meta("entry",entry)
 
 func _sea_controls(offset:float)->void:
     var y:=89.
@@ -1179,6 +1225,8 @@ func redraw_page()->void:
     performance=null
     fuel_slider=null
     fuel_kg=null
+    if is_instance_valid(reader) and reader.get_meta("entry","")==entry:
+        manual_saved={"key":entry,"state":_reader_state()}
     if is_instance_valid(shelf) and shelf.is_inside_tree() and is_instance_valid(shelf.scroll):
         directory_states[int(shelf.get_meta("section"))].y=shelf.scroll.scroll_vertical
     if page!=null:
@@ -1195,6 +1243,7 @@ func redraw_page()->void:
     view_area.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     view_area.gui_input.connect(_view_input)
     if section in [3,4]:
+        if section==4:_guide_index()
         page.add_child(view_area)
         view_area.hide()
         _content()
@@ -1241,7 +1290,10 @@ func redraw_page()->void:
         1:_network()
         2:_hangar()
         3:_settings()
-        4:_guide()
+        4:
+            _directory(manual_rows,entry)
+            if manual_saved.get("key","")==entry:_restore_reader(manual_saved.state)
+            manual_saved.clear()
         5:_scenarios()
         6:_configure()
         7:
@@ -1415,6 +1467,7 @@ func _configure()->void:
             mass.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
             var box:=C.field(page,labels,idx,px,y+26.,half,41. if order.size()==4 else 46.,func(j):_fit_station(i,opts[j]))
             box.add_theme_font_size_override("font_size",15)
+            for j in opts.size():box.set_item_metadata(j,opts[j])
             box.name="station_"+str(i)
             box.disabled=linked and s==1
             box.tooltip_text="跟随左侧挂点 %02d，不能单独设置"%i if box.disabled else LABELS.store_title(opts[idx])

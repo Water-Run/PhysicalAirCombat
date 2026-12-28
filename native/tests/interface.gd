@@ -29,6 +29,9 @@ func run(workflow:Node)->void:
     qa=workflow
     app=qa.app
     h=app.home
+    if "--reader-qa" in app.arguments:
+        await _reader_route()
+        return
     if "--interface-flight-qa" in app.arguments:
         await _flight_route()
         return
@@ -57,11 +60,19 @@ func run(workflow:Node)->void:
         await _shot("sandbox",7)
         if not qa.ensure(trial.studio.rig.last_pose.gear>.99 and trial.studio.rig.last_pose.legs.min()>.99,"preview gear not deployed"):return
         var mechanism:Array=trial.studio.rig.last_pose.mechanism
-        trial._value("testGear",false)
+        var gear:OptionButton=trial.settings.get_node("TrialGear")
+        if not qa.ensure(gear.selected==1 and gear.text=="放下" and trial.conditions().testGear,"gear selector does not match landing preset"):return
+        gear.select(0)
+        gear.item_selected.emit(0)
+        if not qa.ensure(gear.text=="收起" and not trial.conditions().testGear,"gear selector does not match launch config"):return
         if not qa.ensure(trial.studio.rig.last_pose.gear<.01 and trial.studio.rig.last_pose.legs.max()<.01 and trial.studio.rig.last_pose.mechanism!=mechanism,"gear switch left stale legs or doors"):return
         await _shot("sandbox-up")
-        trial._value("testCold",true)
+        var engine:OptionButton=trial.settings.get_node("TrialEngine")
+        engine.select(1)
+        engine.item_selected.emit(1)
+        if not qa.ensure(engine.text=="关闭" and trial.conditions().testCold,"engine selector does not match launch config"):return
         if not qa.ensure(not trial.studio.frame.state.engines[0].run,"engine switch left preview hot"):return
+        await _shot("sandbox-cold")
         trial._apply(41)
         await _shot("sandbox-pair",6)
         trial._apply(7)
@@ -172,4 +183,93 @@ func _flight_route()->void:
     if not qa.ensure(app.playback.frame.tick==tick and app.frame.tick==tick,"replay changed source tick"):return
     app._end_replay()
     print("FLIGHT INTERFACE COMPLETE  errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _reader_route()->void:
+    app.preferences.language="zh_CN"
+    app.preferences.palette=1
+    app.preferences.accent=0
+    app._save_settings()
+    if qa.mobile:app.get_window().content_scale_size=Vector2i(1300,740)
+    await app.get_tree().process_frame
+    var plan:Dictionary=app.selection.duplicate(true)
+    h._navigate(4)
+    await _shot("manual-home",5)
+    if not qa.ensure(h.book.file.is_empty(),"QA book should stay private"):return
+    h.reader.get_node("HandbookHome").find_child("PlannedAircraft",true,false).pressed.emit()
+    if not qa.ensure(h.entry=="air/"+app.selection.aircraft,"plan link"):return
+    var profile=h.reader.get_node("AircraftGuide")
+    var card=profile.get_node("ResetView")
+    if not _button(card) or not qa.ensure(card.size.x>=96.,"clipped reset"):return
+    profile.get_node("ExpandModel").pressed.emit()
+    profile.get_node("ZoomIn").pressed.emit()
+    if not qa.ensure(profile.scale_view<1. and not profile.scroll.visible,"expand and zoom"):return
+    await _shot("manual-expand")
+    if not qa.ensure(h.manual_back() and profile.scroll.visible,"restore model split"):return
+    if profile.has_node("ViewPreset2"):
+        profile.get_node("ViewPreset2").pressed.emit()
+        if not qa.ensure(profile.tilt>1.56,"plan view"):return
+    profile.get_node("ResetView").pressed.emit()
+    h.reader.get_node("BookmarkArticle").pressed.emit()
+    h.shelf.get_node("Filter3").pressed.emit()
+    if not qa.ensure(h.shelf.items.size()==1 and h.shelf.items.has(h.entry),"favourites selection"):return
+    h.shelf.get_node("Filter1").pressed.emit()
+    if not qa.ensure(h.shelf.items.has("air/MiG-29A") and not h.shelf.items.has("wiki/aileron"),"model filter"):return
+    h.shelf.get_node("Search").text="支点"
+    h.shelf.render()
+    if not qa.ensure(h.shelf.first=="air/MiG-29A","Chinese alias search"):return
+    h._pick_entry(h.shelf.first)
+    profile=h.reader.get_node("AircraftGuide")
+    var lab:int=profile.titles.find("试算")
+    profile.show_section(lab)
+    profile.lab_sliders.altitude.value=5000.
+    profile.lab_sliders.load.value=2.5
+    var pose:Transform3D=profile.camera.transform
+    await _shot("manual-lab")
+    h.shelf.toggle.pressed.emit()
+    profile=h.reader.get_node("AircraftGuide")
+    if not qa.ensure(profile.current==lab and profile.lab_values.load==2.5 and profile.lab_values.altitude==5000.,"lost experiment when collapsing index"):return
+    h.shelf.toggle.pressed.emit()
+    profile=h.reader.get_node("AircraftGuide")
+    if not qa.ensure(profile.camera.transform.is_equal_approx(pose),"camera changed after resize"):return
+    profile.show_section(profile.titles.find("挂载"))
+    var items=profile.sections[profile.current][1]
+    if not qa.ensure(not items.is_empty(),"missing compatible stores"):return
+    var target:String=items[0][3]
+    profile.follow.emit(target)
+    var exhibit=h.reader.get_node("StoreManual")
+    exhibit.show_section(exhibit.titles.find("适用机型"))
+    if not qa.ensure(exhibit.sections[exhibit.current][1].any(func(row):return row[3]=="air/MiG-29A"),"reverse store link"):return
+    await _shot("manual-fit")
+    h.reader.get_node("StoreManual/ArticleBack").pressed.emit()
+    profile=h.reader.get_node("AircraftGuide")
+    if not qa.ensure(profile.titles[profile.current]=="挂载","return lost current tab"):return
+    profile.get_node("ExpandSpecs").pressed.emit()
+    if not qa.ensure(not profile.model_view.visible and profile.scroll.visible,"reading expansion"):return
+    await _shot("manual-read")
+    h.manual_back()
+    h.shelf.get_node("Filter2").pressed.emit()
+    if not qa.ensure(h.shelf.items.has("wiki/aileron") and not h.shelf.items.has("air/MiG-29A"),"concept filter"):return
+    h._pick_entry("wiki/spoileron")
+    var diagram=h.reader.get_node("WikiPage")
+    diagram.find_child("Sweep",true,false).pressed.emit()
+    diagram.find_child("DiagramPosition",true,false).value=.32
+    h._wiki_follow("wiki/aileron")
+    h.manual_back()
+    if not qa.ensure(h.reader.find_child("Diagram",true,false).swept and is_equal_approx(h.reader.find_child("DiagramPosition",true,false).value,.32),"lost diagram state"):return
+    h.shelf.get_node("Filter4").pressed.emit()
+    if not qa.ensure(h.shelf.first=="wiki/spoileron","recent ordering"):return
+    await _shot("manual-recent")
+    h.shelf.get_node("ManualHome").pressed.emit()
+    h._pick_entry("key/辅助与系统")
+    await _shot("manual-keys")
+    if not qa.ensure(h.reader.get_node("HandbookKeys").heights.size()>5,"missing current assignments"):return
+    h._pick_entry("map/9")
+    var field=h.reader.get_node("AirfieldGuide")
+    field._display(2)
+    if not qa.ensure(not h.reader.get_node("BookmarkArticle").visible and h.manual_back() and field.readout.visible,"full map did not consume Esc"):return
+    h._pick_entry("air/F-15C")
+    await _shot("manual-air",6)
+    if not qa.ensure(app.selection==plan,"manual changed flight plan"):return
+    print("HANDBOOK COMPLETE  errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

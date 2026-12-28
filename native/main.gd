@@ -300,6 +300,7 @@ func _boot()->void:
     add_child(bay)
     home=HOME.new()
     home.bay=bay
+    home.input_profile=driver.hotas
     home.runtime=runtime
     dsh=DSH_RUNTIME.new()
     dsh.name="DshRuntime"
@@ -1187,7 +1188,8 @@ func _configure_inputs()->void:
     binding_sheet.open(driver.hotas,is_instance_valid(home) and home._light_scheme())
     binding_sheet.closed.connect(func():
         binding_sheet.queue_free()
-        binding_sheet=null)
+        binding_sheet=null
+        if mode==State.MENU and home.section==4:home.redraw_page())
 
 func _command(key:String,value:=1.) -> void:
     if mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud) and hud.apps.trigger(key):
@@ -1448,7 +1450,7 @@ func _input(e:InputEvent)->void:
             elif map!=null and map.visible:map.hide()
             elif mode==State.PAUSE:_toggle_pause()
             elif mode in [State.LOCAL,State.REMOTE]:_toggle_pause()
-            elif mode==State.MENU and home.section!=0:home._navigate(4 if home.section==8 else 0)
+            elif mode==State.MENU and home.section!=0 and not home.manual_back():home._navigate(4 if home.section==8 else 0)
             get_viewport().set_input_as_handled()
             return
         if mode==State.PAUSE and e.keycode==KEY_P and guide==null:
