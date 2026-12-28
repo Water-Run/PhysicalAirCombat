@@ -416,6 +416,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             }
         }
     }
+    std::array<unsigned,part_count> departing{};
     for(const auto& event:a.structure.take_detached()){
         auto& f=a.flight;
         const auto& part=a.structure.part(event.part);
@@ -455,7 +456,14 @@ void World::separate(AircraftSlot& a,double fraction) {
         piece.material=a.structure.volume(event.part);
         piece.work_capacity=section_material(a.spec,event.part).specific_work()*event.mass*
             std::max(.024,.183*(1.-part.fatigue)*(1.-.74*part.fire));
-        if(mass>1.e-6 && piece.material.lost<MaterialGrid::size)debris.push_back(piece);
+        if(mass>1.e-6 && piece.material.lost<MaterialGrid::size){
+            departing[event.part]=piece.serial;
+            if(part.parent>=0 && departing[part.parent] && !event.retained.empty()){
+                piece.carrier=departing[part.parent];
+                piece.fasteners=event.retained;
+            }
+            debris.push_back(piece);
+        }
         const double dry=event.mass-part.payload;
         if(fdm_active && dry>1.e-6)a.dynamics.shed(dry,part.center,part.half,tank);
         if(tank>=0){
@@ -495,7 +503,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             record("mount_lost",a,-1,number,part.load_factor,mount.store,piece.pos,fraction);
             history.back().sound=event.release;
         }
-        record("separation",a,-1,event.part,0.,Weapon::none,piece.pos,fraction);
+        record(piece.carrier?"carried":"separation",a,-1,event.part,0.,Weapon::none,piece.pos,fraction);
         if(event.part<Pylon0)history.back().sound=event.release;
     }
     if(a.structure.exhausted()){finish_wreck(a,fraction);return;}
@@ -818,6 +826,22 @@ void World::update_debris(unsigned previous_serial){
         const double speed=d.vel.squared()+d.spin.squared()*half.squared();
         d.rest_time=contact && speed<.0625?d.rest_time+fixed_dt:0.;
         d.stopped=d.rest_time>.76 || (floor.water && d.pos.alt<z-12.);
+    }
+    for(auto& d:debris)if(d.carrier && d.serial<=previous_serial){
+        auto mate=std::find_if(debris.begin(),debris.end(),[&](const Debris& x){return x.serial==d.carrier;});
+        if(mate==debris.end()){
+            d.fasteners.clear();d.carrier=0;
+            continue;
+        }
+        if(d.stopped && mate->stopped)continue;
+        const auto pulse=d.constrain(*mate,fixed_dt);
+        if(d.carrier && d.stopped!=mate->stopped && d.joint_load>std::min(d.mass,mate->mass)*gravity){
+            mate->stopped=d.stopped=false;
+        }
+        if(!d.carrier && d.mass>0.){
+            record("separation",at(d.owner),-1,d.part,0.,Weapon::none,d.pos,1.);
+            history.back().sound=pulse;
+        }
     }
     // Bound resident debris on long sessions while retaining nearby wreckage.
     std::erase_if(debris,[&](const Debris& d){

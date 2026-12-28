@@ -581,6 +581,29 @@ void Structure::detach(int part) {
     const auto pulse=JointPulse::measure(stiffness,reduced,std::min(limit,section.applied_load.length()),
                                       .025+.055*section.fatigue+.095*section.fire);
     debris_.push_back({part,center,velocity,spin,section.mass,pulse});
+    // An orphaned assembly differs from a failed bearing. A stabilizer
+    // whose tail detached can still be bolted to that tail. Preserve the
+    // original ties, never the ones broken by an impact or an empty cell.
+    if(!parts_[section.parent].detached)return;
+    auto& out=debris_.back();
+    const auto material=section_material(spec_,part);
+    for(const auto& link:links_){
+        if(link.part!=part || !link.joint || link.broken)continue;
+        const auto point=nodes_[link.a].base;
+        auto it=std::find_if(out.retained.begin(),out.retained.end(),[&](const Fastener& f){
+            return (f.anchor-point).squared()<1.e-10;
+        });
+        if(it==out.retained.end()){
+            out.retained.push_back({point});
+            it=out.retained.end()-1;
+        }
+        const double k=1./(link.softening()*link.compliance);
+        const double stroke=material.ductility*link.nominal;
+        it->stroke=(it->stroke*it->stiffness+k*stroke)/(it->stiffness+k);
+        it->stiffness+=k;
+        it->limit+=link.capacity(section.fire);
+    }
+    if(!out.retained.empty())out.release={};
 }
 
 void Structure::strike(int part,Vec point,Vec impulse,double radius) {

@@ -14,6 +14,45 @@ double sum_masses(const World& w,int owner){
     for(const auto& c:w.debris)if(c.owner==owner)mass+=c.mass;
     return mass;
 }
+void coupled_debris(Terrain&){
+    for(int hz:{120,480,720}){
+        const double h=1./hz;
+        const Geo origin{26.,119.,1250.};
+        for(int load:{0,1,2}){
+            Debris boom{0,Tail,origin,{0,0,-128.},{},{}};
+            boom.serial=45;boom.half={.8,.8,2.};boom.mass=630.;
+            Debris plane{0,StabR,Vec{2.,0.,0.}.added_to(origin),{0,load==1?120.:.8,-128.},{},{}};
+            plane.mass=132.;plane.half={1.2,.16,1.};
+            plane.source_center={2.,0.,0.};plane.carrier=boom.serial;
+            for(double z:{-.55,.55})for(double y:{-.09,.09})
+                plane.fasteners.push_back({{.8,y,z},2.1e7,85000.,.026});
+            if(load==2){
+                boom.material.lost=MaterialGrid::size;
+                boom.material.strain.fill(1.f);
+            }
+            const Vec offset=Vec::between(boom.pos,plane.pos);
+            auto linear=[&]{return plane.vel*plane.mass+boom.vel*boom.mass;};
+            const auto rotational=[](const Debris& d){
+                const auto j=Motion::box_tensor(d.mass,d.half);
+                return Vec{j.x*d.spin.x,j.y*d.spin.y,j.z*d.spin.z};
+            };
+            auto angular=[&]{return rotational(boom)+rotational(plane)+offset.cross(plane.vel*plane.mass);};
+            auto energy=[&]{return .5*(plane.mass*plane.vel.squared()+boom.mass*boom.vel.squared()+
+                                        rotational(plane).dot(plane.spin)+rotational(boom).dot(boom.spin));};
+            const auto l=angular(),p=linear();
+            const double before=energy();
+            const auto pulse=plane.constrain(boom,h);
+            check((linear()-p).length()<1.e-6 && (angular()-l).length()<1.e-5,
+                  "separated joint changes system momentum");
+            check(energy()<=before+1.e-4,"separated joint creates kinetic energy");
+            if(!load)check(plane.carrier && boom.vel.y>0. && plane.joint_load>0. &&
+                           !pulse.joules,"lost a lightly loaded surviving mount");
+            else check(!plane.carrier && plane.fasteners.empty() && ((pulse.joules>0.)==(load==1)),
+                       "failed or eroded support still carries a member");
+        }
+    }
+}
+
 void erosion(Terrain&){
     auto test_piece=[](Vec point,double work){
         Debris d{0,Nose,{26,119,100},{120,-2,0},{},{0,0,2}};
@@ -752,7 +791,7 @@ int main(int argc,char** argv){
             catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
         return fail;
     }
-    for(auto fun:{erosion,connected_pieces,fracture,railway,airliner_skin,fragment_view,receipts,midair,rack_ground,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
+    for(auto fun:{coupled_debris,erosion,connected_pieces,fracture,railway,airliner_skin,fragment_view,receipts,midair,rack_ground,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;
 }

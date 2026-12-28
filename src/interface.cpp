@@ -597,6 +597,12 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         debris.push_back({{"serial",part.serial},{"pivot",vector(part.source_center)},{"mass",rounded(part.mass,10.)},{"half",vector(part.half)},{"owner",part.owner},{"part",part.part},{"rest",part.stopped},{"position",location(part.pos)},
                           {"angles",vector(part.attitude)},{"velocity",vector(part.vel)},{"age",rounded(part.age)}});
         if(part.surface_work.part>=0)debris.back()["surfaceWork"]=surface_meter(part.surface_work);
+        if(part.carrier){
+            auto& item=debris.back();
+            item["carrier"]=part.carrier;
+            item["ties"]=part.fasteners.size();
+            item["jointN"]=rounded(part.joint_load,10.);
+        }
         if(part.spray.fire>.001 || part.spray.mist_kg>.0001){
             auto& item=debris.back();
             item["vent"]=vector(part.leak_point-part.removed_center);
