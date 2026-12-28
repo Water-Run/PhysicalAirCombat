@@ -411,12 +411,29 @@ def generate():
             tank_arm=a["span_m"]*.171-wing["ribs"][0][0]
             assert sag>0. and tank_arm>0.
             plan+=", "+val(.225*a["fuel_capacity_kg"]*9.80665*tank_arm/sag)
-        if "slat_start_m" in wing or "flap_start_m" in wing:
+        if "wet_box" in wing:
+            box=wing["wet_box"]
+            x0,x1=box["inner_m"],box["outer_m"]
+            u0,u1,k=box["front"],box["back"],box["depth_fraction"]
+            assert wing["ribs"][0][0] <= x0 < x1 <= wing["ribs"][-1][0]
+            assert 0. < u0 < u1 < wing["hinge"] and 0. < k <= 1.
             if "full_wing_fuel_sag_m" not in wing:plan+=", 0."
-            for key in ("slat_start_m","flap_start_m"):
-                start=wing.get(key,0.)
-                assert 0.<=start<wing["ribs"][wing["division"]][0]
-                plan+=", "+val(start)
+            plan+=", {"+", ".join(map(val,(x0,x1,u0,u1,k)))+"}"
+        if "panel_support" in wing:
+            if "wet_box" not in wing:
+                if "full_wing_fuel_sag_m" not in wing:plan+=", 0."
+                plan+=", {}"
+            for skin in ("hull","wing"):
+                gauge_mm,width_mm,framed=wing["panel_support"][skin]
+                assert 0.<gauge_mm<width_mm and 0.<=framed<=1.
+                plan+=", {"+", ".join(map(val,(gauge_mm*.001,width_mm*.001,framed)))+"}"
+        if "flap_start_m" in wing or "slat_start_m" in wing:
+            assert "panel_support" in wing
+            for key in ("flap_start_m","slat_start_m"):
+                if key=="slat_start_m" and key not in wing:break
+                x=wing.get(key,0.)
+                assert x==0. or wing["ribs"][0][0]<=x<wing["ribs"][wing["division"]][0]
+                plan+=", "+val(x)
         fit=[a.get("service",{}).get("hours",0)]
         if "reference_compression_m" in a:fit.append(a["reference_compression_m"])
         if not fit[0] and len(fit)==1:fit=[]

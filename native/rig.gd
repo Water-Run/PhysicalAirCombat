@@ -594,7 +594,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 # compensation the offset fork sweeps the tyre through
                 # the bay liner while the contact solver keeps it fixed.
                 if mig and part!=13:
-                    var offset:=side*.406*.68*.64
+                    var offset:=float(node.get_meta("origin",[side*.406*.68*.64])[0])
                     node.position.x=base.origin.x+offset*(1.-cos(node.rotation.y))
                     node.position.z=base.origin.z+offset*sin(node.rotation.y)
             "upright fork":

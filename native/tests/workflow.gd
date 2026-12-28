@@ -27,6 +27,9 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
+    if app.arguments.has("--interface-qa") or app.arguments.has("--interface-flight-qa") or app.arguments.has("--reader-qa"):
+        await preload("res://tests/interface.gd").new().run(self)
+        return
     if app.arguments.has("--overlay-qa"):
         await _overlays()
         return
@@ -114,7 +117,9 @@ func run(subject:Node) -> void:
         await grab("j7-loadout")
         for i in range(4):
             var item:OptionButton=app.home.page.get_node("station_"+str(i))
-            ensure(item.text==("PL-8" if i<2 else "PL-5E"),"J7 preset hidden in station "+str(i))
+            var store:=14 if i<2 else 13
+            if not ensure(item.get_item_metadata(item.selected)==store and item.text==preload("res://designations.gd").store_title(store) and
+                    app.bay.frame.own.mounts[i][0]==store,"J7 preset hidden in station "+str(i)):return
         app.preferences.stats_mode=1
         app.home._select_model("MiG-29A")
         app.home._fit_station(4,4)
@@ -998,14 +1003,22 @@ func _guide_check()->void:
         var stage=app.home.reader.find_child("GuideStage",true,false)
         if not ensure(stage!=null and stage.rig.mode==app.home.guide_display,"guide display did not persist"):return
         guide.get_node("Display0").pressed.emit()
-        if not ensure(guide.tabs.size()==6 and guide.sections[0][1].size()==6,"missing aircraft guide"):return
+        if not ensure(guide.tabs.size()>=6 and "历史" in guide.titles and "试算" in guide.titles and guide.sections[0][1].size()==6,"missing aircraft guide"):return
         if model in app.home.aircraft_options:
             if not ensure(guide.sections[4][1].size()==6,"no seat data for "+model):return
-        for i in 6:
+        for i in guide.tabs.size():
             guide.tabs[i].pressed.emit()
             if not ensure(guide.current==i,"inactive aircraft tabs"):return
             await RenderingServer.frame_post_draw
             if i==0 or model=="F-15C":await grab("guide-"+model+"-"+str(i),5)
+            if guide.titles[i]=="试算":
+                var q0:String=guide.lab_readings[0].text
+                var mass0:float=guide.performance.mass
+                guide.lab_sliders.speed.value=250.
+                if not ensure(q0!=guide.lab_readings[0].text and mass0==guide.performance.mass,"speed/pressure coupling"):return
+                var q1:String=guide.lab_readings[0].text
+                guide.lab_sliders.fuel.value=32.
+                if not ensure(guide.performance.mass<mass0 and q1==guide.lab_readings[0].text,"fuel changed dynamic pressure"):return
             if i==0:
                 # Read the actual viewport, not just the requested orbit.
                 var pixels:Image=stage.get_texture().get_image()
@@ -1097,15 +1110,24 @@ func _trial_library()->void:
             var cfg:Dictionary=editor.conditions()
             var result=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"start","config":cfg})))
             if not ensure(result!=null and result.get("ok",false),"cannot start "+str(i)+" "+str(result).left(100)):return
+            var preview:Dictionary=editor.studio.rig.last_pose
+            for key in ["gear","legs","mechanism","compression","motors","intake","mounts","angles"]:
+                if not ensure(preview[key]==result.own[key],"trial pose "+str(i)+" diverged for "+key):return
+            if not ensure(preview.gear==float(cfg.testGear) and editor.studio.frame.state.engines[0].run!=cfg.testCold,"configuration not applied"):return
             if cfg.testSea and not ensure(absf(result.own.position[0]-24.)<.0001,"sea location"):return
             if cfg.testPair and not ensure(result.peers.size()==1,"second body absent"):return
             if cfg.testPair:
+                if not ensure(editor.other.last_pose.angles==result.peers[0].angles and editor.other.last_pose.mechanism==result.peers[0].mechanism,"peer pose mismatch"):return
                 if not ensure(editor.other.id==cfg.testPeer,"different object in preview"):return
                 if not ensure(result.peers[0].id==cfg.testPeer,"different object in trial"):return
             if cfg.sandbox>1:
                 if not ensure(result.objects.size()==1 and int(result.objects[0].type)==int(editor.path.model),"wrong trial object"):return
             if i==group[1][0] or i in [5,6,41,42,44,45]:await grab("test-page-"+str(i),5)
             else:await get_tree().process_frame
+            if i==7:
+                var image:Image=editor.studio.get_texture().get_image()
+                var footprint:=image.get_used_rect()
+                if not ensure(footprint.size.x>image.get_width()*.25 and footprint.size.x>footprint.size.y*1.4,"unsettled landing preview"):return
     if not ensure(seen.size()==editor.PRESETS.size() and app.selection==original,"missing trial or changed plan"):return
     print("Independent trials ",seen.size()," groups ",editor.GROUPS.size()," errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

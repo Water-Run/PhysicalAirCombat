@@ -5,6 +5,8 @@ uniform sampler3D eddies:filter_linear,repeat_enable;
 uniform sampler2D depth_tex:hint_depth_texture,filter_nearest,repeat_disable;
 instance uniform vec4 plume; // time s, radius m, fuel fraction or water (<0), seed
 uniform int samples=36;
+instance uniform vec4 jet=vec4(0.); // advection vector and flight time
+
 varying vec3 v;
 varying vec3 origin;
 void vertex(){
@@ -50,18 +52,29 @@ void fragment(){
     float solid=length(clip.xyz/max(clip.w,1.e-7))/plume.y;
     finish=min(finish,solid);
     if(finish<=start)discard;
-    float t=plume.x;
+    bool flowing=jet.w>0.;
+    float t=flowing?jet.w:plume.x;
     float wet=plume.z<0.?1.:0.;
     float fuel=max(0.,plume.z);
     float thermal=(1.-smoothstep(.281,1.1+fuel*1.41,t))*smoothstep(.001,.18,fuel);
     float fade=1.-smoothstep(4.3,7.7+fuel*6.8,t);
+    if(flowing){
+        thermal=smoothstep(.0,.38,fuel)*(.82+.66*fuel);
+        fade=1.;
+    }
     float step_m=(finish-start)/float(samples);
     float jitter=fract(52.982*fract(dot(FRAGCOORD.xy,vec2(.06711056,.00583715))));
     vec3 p=eye+d*(start+step_m*jitter);
     vec3 illumination=vec3(0.);
     float trans=1.;
     for(int i=0;i<samples;i++){
-        vec3 sample_=density(p,t,thermal,wet,plume.w);
+        vec3 at=p;
+        if(flowing){
+            float along=dot(p,jet.xyz);
+            at+=.23*(p-jet.xyz*along)*length(jet.xyz);
+            at.y-=.12*along;
+        }
+        vec3 sample_=density(at,t,thermal,wet,plume.w);
         float gas=sample_.x;
         if(gas>.006){
             float k=step_m*gas*fade*(5.2+fuel*4.5);

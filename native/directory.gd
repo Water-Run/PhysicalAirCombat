@@ -3,6 +3,10 @@ extends Control
 ## Search and browse large manuals and preferences without recreating the
 ## active text field, losing keyboard focus, or changing the active sortie.
 const C=preload("res://carbon.gd")
+const BOOK=preload("res://handbook.gd")
+var book:BOOK
+var filters:Array[Button]=[]
+var normalized:Dictionary={}
 signal picked(key:String)
 signal query_changed(value:String)
 var entries:Array=[]
@@ -12,7 +16,6 @@ var query:LineEdit
 var scroll:ScrollContainer
 var list:VBoxContainer
 var count:Label
-var light:=false
 var first:=""
 signal toggle_requested
 var hidden_groups:Dictionary={}
@@ -54,18 +57,42 @@ static func rank(value:String,key:String)->int:
             if i+1<key.length() and value.contains(key.left(i)+key[i+1]+key[i]+key.substr(i+2)):return 150
     return -1
 
-static func score(entry:Array,query_:String)->int:
+static func _score(title:String,terms:String,words:PackedStringArray)->int:
     var total:=0
-    for token in query_.strip_edges().split(" ",false):
-        var key:=folded(token)
-        var points:=maxi(rank(folded(entry[2]),key)+1,rank(folded(entry[1]+" "+entry[3]),key))
+    for key in words:
+        if key.is_empty():continue
+        var main:=rank(title,key)
+        var secondary:=rank(terms,key)
+        var points:=maxi(main+1,secondary)
         if points<=0:return -1
-        total+=points
+        # A direct title or short model match takes precedence over a
+        # passing mention in a related device or history paragraph.
+        total+=points+(300 if main>=500 else 0)
     return total
 
-func setup(title:String,rows:Array,selection:String,value:String,day:bool)->void:
+static func _words(text:String)->PackedStringArray:
+    var out:=PackedStringArray()
+    for word in text.strip_edges().replace("　"," ").split(" ",false):out.append(folded(word))
+    return out
+
+static func score(entry:Array,query_:String)->int:
+    return _score(folded(entry[2]),folded(entry[1]+" "+entry[3]),_words(query_))
+
+func _filter(which:int)->void:
+    book.filter=which
+    if query.text!="":
+        query.text=""
+        query_changed.emit("")
+    render()
+
+func refresh_preserving_position()->void:
+    if compact:return
+    var y:=scroll.scroll_vertical
+    render()
+    scroll.set_deferred("scroll_vertical",y)
+
+func setup(title:String,rows:Array,selection:String,value:String,_day:bool)->void:
     name="Directory"
-    light=day
     entries=rows
     active=selection
     toggle=C.button(self,"",8. if compact else size.x-54.,11.,44.,43.,
@@ -74,22 +101,31 @@ func setup(title:String,rows:Array,selection:String,value:String,day:bool)->void
     toggle.tooltip_text="展开"+title+"目录" if compact else "收起目录"
     toggle.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
     if compact:return
-    C.label(self,title,19.,8.,size.x-84.,47.,23,C.INK,1)
+    C.label(self,title,19.,8.,size.x-133. if book!=null else size.x-84.,47.,23,C.INK,1)
+    if book!=null:
+        C.button(self,"首页",size.x-125.,11.,68.,43.,func():
+            _filter(BOOK.Filter.ALL)
+            picked.emit("start"),"ghost","",15).name="ManualHome"
     query=LineEdit.new()
     query.name="Search"
     query.placeholder_text="搜索名称、缩写或关键词"
     query.clear_button_enabled=true
     query.text=value
-    query.add_theme_stylebox_override("normal",C.rect(Color("e0e0e0") if light else Color("303238"),11.,1,C.MUTED))
-    query.add_theme_color_override("font_color",Color("161616") if light else C.INK)
-    query.add_theme_color_override("font_placeholder_color",Color("555555") if light else C.MUTED)
     C.place(self,query,14.,62.,size.x-28.,42.)
     query.text_changed.connect(func(text_:String):query_changed.emit(text_);render())
     query.text_submitted.connect(func(_s):if not first.is_empty():picked.emit(first))
-    count=C.label(self,"",18.,106.,size.x-34.,31.,14,C.MUTED,2)
+    var head:=106.
+    if book!=null:
+        var width:=(size.x-26.)/BOOK.FILTERS.size()
+        for i in BOOK.FILTERS.size():
+            var filter_btn:=C.button(self,BOOK.FILTERS[i],14.+width*i,112.,width-2.,35.,_filter.bind(i),"ghost","",14)
+            filter_btn.name="Filter"+str(i)
+            filters.append(filter_btn)
+        head=149.
+    count=C.label(self,"",18.,head,size.x-34.,31.,14,C.MUTED,2)
     scroll=ScrollContainer.new()
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-    C.place(self,scroll,10.,139.,size.x-14.,size.y-146.)
+    C.place(self,scroll,10.,head+33.,size.x-14.,size.y-head-40.)
     list=VBoxContainer.new()
     list.size_flags_horizontal=SIZE_EXPAND_FILL
     list.add_theme_constant_override("separation",1)
@@ -104,7 +140,6 @@ func select(key:String)->void:
         var chosen:bool=id==key
         C.skin(button,"selected" if chosen else "ghost")
         button.icon=C.icon("checkmark") if chosen else null
-        if light:C._light(button)
 
 func _flip(category:String)->void:
     var y:=scroll.scroll_vertical
@@ -119,11 +154,21 @@ func render()->void:
         list.remove_child(b)
         b.queue_free()
     var filtered:=[]
-    var searching:=not query.text.strip_edges().is_empty()
+    var words:=_words(query.text)
+    var searching:=not words.is_empty()
     var source:=entries+deep_rows if searching else entries
+    var grouped:=not searching
+    if book!=null:
+        source=book.filtered(source)
+        grouped=grouped and book.filter not in [BOOK.Filter.RECENT,BOOK.Filter.SAVED]
+        for i in filters.size():C.skin(filters[i],"selected" if i==book.filter else "ghost")
     var counts:={}
     for row in source:
-        var score_:=score(row,query.text)
+        var score_:=0
+        if searching:
+            if not normalized.has(row[0]):normalized[row[0]]=[folded(row[2]),folded(row[1]+" "+row[3])]
+            var match_fields:Array=normalized[row[0]]
+            score_=_score(match_fields[0],match_fields[1],words)
         if score_<0:continue
         filtered.append([score_,row])
         counts[row[1]]=counts.get(row[1],0)+1
@@ -132,7 +177,7 @@ func render()->void:
     var category:=""
     for match_ in filtered:
         var row:Array=match_[1]
-        if not searching and category!=row[1]:
+        if grouped and category!=row[1]:
             category=row[1]
             var collapsed:=bool(hidden_groups.get(category,false))
             var head:=C.button(list,category+"    "+str(counts[category]),0.,0.,size.x-36.,34.,
@@ -141,11 +186,11 @@ func render()->void:
             head.alignment=HORIZONTAL_ALIGNMENT_LEFT
             head.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
             head.tooltip_text="展开" if collapsed else "收起"
-        if not searching and hidden_groups.get(category,false):continue
-        var label_:String=row[1]+"  /  "+row[2] if searching else row[2]
+        if grouped and hidden_groups.get(category,false):continue
+        var label_:String=row[1]+"  /  "+row[2] if not grouped else row[2]
         if first.is_empty():first=row[0]
         var btn:=C.button(list,label_,0.,0.,size.x-36.,39.,picked.emit.bind(row[0]),"ghost","",16)
-        if row[0].begins_with("air/"):
+        if book!=null or searching:
             var limit:=size.x-90.
             var font_size:=16
             while font_size>13 and C.font(0).get_string_size(label_,HORIZONTAL_ALIGNMENT_LEFT,-1,font_size).x>limit:font_size-=1
@@ -159,6 +204,7 @@ func render()->void:
         btn.tooltip_text=row[2]
         items[row[0]]=btn
     count.text=("%d 项匹配" if searching else "%d 项")%filtered.size() if filtered.size() else "没有匹配项，试试更短的关键词"
-    if light:C._light(list)
+    if book!=null and filtered.is_empty() and not searching:
+        count.text="尚未收藏词条" if book.filter==BOOK.Filter.SAVED else "暂无阅读记录"
     select(active)
     scroll.scroll_vertical=0

@@ -58,7 +58,11 @@ func open(map:CHART,data:Dictionary,settings:Dictionary,remote:bool,world:Node)-
     detail=-1
     mouse_filter=Control.MOUSE_FILTER_STOP
     resized.connect(build)
+    C.palette_events.changed.connect(_refresh_palette)
     build()
+
+func _refresh_palette()->void:
+    if is_inside_tree() and is_visible_in_tree():build()
 
 func _layer(index:int)->void:
     layer_idx=index
@@ -335,7 +339,7 @@ func _overview()->void:
         elif part>=0:overview_name=VIEW.label(part,packet.own.id)+" · "+VIEW.status_text(parts[part])
         var verdict:=VIEW.overall(packet,parts)
         if verdict.get("verdict","")=="失控":overview_name="失控 · "+(VIEW.label(part,packet.own.id) if part>=0 else "操纵失效")
-        C.label(btn,overview_name,9.,2.,w-37.,32.,16,VIEW.tint(verdict) if verdict.has("verdict") else VIEW.OK if part<0 else VIEW.tint(parts[part]),1)
+        C.label(btn,overview_name,9.,2.,w-37.,32.,16,C.contrast(VIEW.tint(verdict) if verdict.has("verdict") else VIEW.OK if part<0 else VIEW.tint(parts[part])),1)
         C.label(btn,"↗",w-31.,2.,26.,31.,17,C.MUTED)
         var height:=maxf(32.,h-144.)
         if int(packet.own.end)!=6:
@@ -374,7 +378,7 @@ func _overview()->void:
                 VIEW.icon(btn,profiles,parts,i+2,Rect2(9.,1.,tile-22.,maxf(20.,row_h-36.)))
             var reading:="%.1f %%"%(100.*e[0])
             if condition>=5 or condition==4:reading=VIEW.status_text(damage)
-            C.label(btn,"%02d  %s"%[i+1,reading],8.,maxf(1.,row_h-36.),tile-14.,29.,16,VIEW.tint(damage) if warn else C.INK,2)
+            C.label(btn,"%02d  %s"%[i+1,reading],8.,maxf(1.,row_h-36.),tile-14.,29.,16,C.contrast(VIEW.tint(damage)) if warn else C.INK,2)
         C.label(overview,"燃油  %d kg"%roundi(s.fuel),3.,h-33.,w*.53,29.,15,C.WARN if s.lowFuel else C.MUTED)
         C.label(overview,"母线  %.1f V"%s.volts,w*.55,h-33.,w*.45,29.,15,C.WARN if s.volts<15. else C.MUTED)
         return
@@ -409,9 +413,9 @@ func _jump_to(part:int)->void:
 func _structure(x:float,y:float,w:float,h:float)->void:
     var b:=clampf(w*.31,306.,376.)
     var left:=w-b-15.
-    C.divider(ui,x,y,left,h-45.,Color("10161d"))
-    for i in 12:C.divider(ui,x+left*(i+.5)/12.,y,1.,h-45.,Color("a5d5ef0a"))
-    for i in 8:C.divider(ui,x,y+(h-45.)*(i+.5)/8.,left,1.,Color("a5d5ef0a"))
+    C.divider(ui,x,y,left,h-45.,C.CANVAS)
+    for i in 12:C.divider(ui,x+left*(i+.5)/12.,y,1.,h-45.,C.GRID)
+    for i in 8:C.divider(ui,x,y+(h-45.)*(i+.5)/8.,left,1.,C.GRID)
     model_view=VIEW.new()
     C.place(ui,model_view,x,y,left,h-45.)
     model_view.open(packet,parts,lattice,detail)
@@ -423,7 +427,7 @@ func _structure(x:float,y:float,w:float,h:float)->void:
         var pos:=x+12.+i%stride*(left-16.)/stride
         var top:=y+(i/stride)*26.
         C.divider(ui,pos,top+15.,10.,10.,order[idx])
-        C.label(ui,VIEW.CAPTIONS[idx],pos+16.,top+5.,54.,30.,14,order[idx])
+        C.label(ui,VIEW.CAPTIONS[idx],pos+16.,top+5.,54.,30.,14,C.contrast(order[idx]))
     C.label(ui,"旋转 / 缩放    点选部件    再点看内层    点空白还原" if int(packet.own.end)!=6 else "残骸分布    拖动旋转    滚轮缩放    列表筛选来源",x,y+h-41.,left,36.,15,C.MUTED)
     var names:Array=[]
     for item in part_numbers:names.append(VIEW.label(item,packet.own.id))
@@ -482,7 +486,7 @@ func _select_part(part:int,child:=-1)->void:
     C.label(info,VIEW.label(detail,p.id),16.,9.,w-92.,39.,22,C.INK,1)
     if detail>=VIEW.CREW:
         _crew_display(info,Rect2(w-125.,7.,109.,40.),[data])
-    else:C.label(info,VIEW.status_text(data),w-66.,10.,62.,36.,17,VIEW.tint(data),1)
+    else:C.label(info,VIEW.status_text(data),w-66.,10.,62.,36.,17,C.contrast(VIEW.tint(data)),1)
     var offset:=55.
     var choices:Array=[-1]
     var names:Array=["整个部件"]
@@ -535,7 +539,7 @@ func _select_part(part:int,child:=-1)->void:
             if idx>=VIEW.CREW:continue
             if parts[idx].get("detached",false):detached+=1
             elif VIEW.code(parts[idx])>0:impaired+=1
-        values=[["结构完整度（按质量）","%.1f %%"%(100.*data.health)],["当前总质量","%.1f kg"%s.mass],
+        values=[["质量加权完整度","%.1f %%"%(100.*data.health)],["当前总质量","%.1f kg"%s.mass],
             ["受损 / 脱落","%d / %d"%[impaired,detached]],["结构断裂","%d 处"%int(s.broken)],
             ["实时过载","%+.2f g"%s.nz],["最大 / 最小","%+.2f / %+.2f g"%[s.get("peakG",s.nz),s.get("minG",s.nz)]],
             ["设计正过载","%.1f g"%s.get("maxG",0.)],
@@ -585,7 +589,7 @@ func _select_part(part:int,child:=-1)->void:
                     ["推力","%.2f kN"%(motor[7]*.001)],["耗油率","%.1f kg/h"%motor[5]],["供油压力","%.1f %%"%(s.feed[m]*100.)],
                     ["进水影响","%.0f %%"%(100.*data.get("ingestion",0.))]])
         elif detail>=24:
-            values.append(["挂载",LABELS.STORES[int(p.mounts[detail-24][0])]])
+            values.append(["挂载",LABELS.store_title(int(p.mounts[detail-24][0]))])
         elif detail in [3,4,5,6,9,10,11,12]:
             var side:=(detail-3)%2
             var wing:Array=p.servos[side]
@@ -652,7 +656,7 @@ func _combat_readings()->void:
             var station:Array=p.mounts[slot]
             var state:=int(station[1])
             var loaded:=int(station[0])>0 and state<2
-            var item:=str(LABELS.STORES[int(station[0])]) if loaded else "—"
+            var item:=LABELS.store_title(int(station[0])) if loaded else "—"
             var active:=loaded and rack==slot
             var yy:=63.+row*i
             var xx:=14.+(col+8.)*k
@@ -661,7 +665,9 @@ func _combat_readings()->void:
             b.disabled=not parts.has(24+slot)
             b.tooltip_text="检查安装部件" if not b.disabled else "无挂载连接"
             C.label(b,"%02d  %s%s"%[slot+1,"左" if not k else "右",rows[i]],11.,1.,col*.44,(row-7.)*.49,14,C.MUTED)
-            C.label(b,item,11.,(row-7.)*.42,col*.61,(row-7.)*.51,17,C.INK if loaded else C.MUTED,2)
+            var px:=clampi(floori(16.*(col-98.)/maxf(1.,C.font(0).get_string_size(item,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)),13,16)
+            C.label(b,item,11.,(row-7.)*.42,col-90.,(row-7.)*.51,px,C.INK if loaded else C.MUTED)
+            if loaded:b.tooltip_text=item+"    /    "+b.tooltip_text
             var condition:=C.label(b,"已选" if active else status[state],col*.61,1.,col*.39-12.,(row-7.)*.49,14,
                 C.WARN if state==4 else C.PALE if active else C.MUTED)
             condition.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -671,7 +677,7 @@ func _combat_readings()->void:
     var start:=72.+row*pairs.size()
     var meter:Dictionary=s.get("storeMeter",{})
     if not meter.is_empty():
-        var marker:="挂点 %02d    %s    %s"%[int(meter.slot)+1,LABELS.STORES[int(meter.code)],"通电" if meter.active else "待机"]
+        var marker:="挂点 %02d    %s    %s"%[int(meter.slot)+1,LABELS.store_title(int(meter.code)),"通电" if meter.active else "待机"]
         C.divider(battle,14.,start,left-28.)
         C.label(battle,marker,14.,start+4.,left*.53,32.,15,C.PALE)
         var values_:="%.1f °C   电量 %.1f %%   响应 %.1f %%"%[meter.temperature,100.*meter.charge,100.*meter.reading]
@@ -708,7 +714,7 @@ func _combat_readings()->void:
         var mine:bool=event.actor==packet.slot
         var note:=HISTORY.describe(event,int(packet.slot))
         if not event.has("workJ"):note=("本机   " if mine else "来向   ")+note
-        if int(event.weapon)>0:note+="    "+str(LABELS.STORES[int(event.weapon)])
+        if int(event.weapon)>0:note+="    "+LABELS.store_title(int(event.weapon))
         C.divider(card,0.,0.,right-12.)
         C.label(card,HISTORY.event_stamp(event,packet.hz),3.,3.,124.,47.,14,C.PALE,2)
         C.label(card,note,130.,3.,right-152.,47.,16,C.INK if mine else C.WARN)
@@ -782,7 +788,7 @@ func _weather(x:float,y:float,w:float,h:float)->void:
     display.sync(packet)
     display.weather_layer(weather_layer)
     var legend:=C.label(ui,"",x+18.,y+13.,212.,35.,15,C.INK,1)
-    legend.add_theme_stylebox_override("normal",C.rect(Color("10161ad2"),8.))
+    legend.add_theme_stylebox_override("normal",C.rect(C.FLOATING,8.))
     var keys:=["垂直云量  ·  模拟","蓝 < 4   黄 9   红 14 km","蓝 2   黄 22   红 38 mm/h"]
     legend.text=keys[weather_layer]
     weather_switch=C.field(ui,["云量","云顶高度","地面降水"],weather_layer,x+width-158.,y+13.,142.,35.,func(i):

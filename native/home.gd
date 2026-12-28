@@ -79,6 +79,7 @@ const CLOCK_SPEED:=[0.,.5,1.,3.,10.,60.,200.]
 const HELP_NAMES:=["直接操纵","增稳","增稳与过载保护"]
 var flight_options:=false
 var appearance_open:=false
+var language_open:=false
 const CARD_INFO=preload("res://performance_card.gd")
 var performance:CARD_INFO
 var mode_buttons:Array[Button]=[]
@@ -136,7 +137,7 @@ func _physics_options(x:float,w:float)->void:
     C.field(page,["绝对可靠","真实","高故障率","极不可靠"],config.reliability,b,453.,cell,46.,
         func(i):_value("reliability",i))
     _field_title("已飞小时",x,525.,cell)
-    _field_title("设计寿命  ·  "+config.aircraft,b,525.,cell)
+    _field_title("设计寿命  ·  "+LABELS.short_name(config.aircraft),b,525.,cell)
     _focus_mark("lifeHours",x,525.,cell,76.)
     if automatic:C.label(page,"随机 · 临近退役" if config.wearMode==2 else "随机 · 全寿命区间",x,555.,cell,46.,17,C.PALE)
     else:_numeric("lifeHours",x,555.,cell,0.,300000.,"h")
@@ -231,6 +232,9 @@ func _performance(margin:float)->void:
 
 func _view_buttons()->void:
     var names:=RIG.STATIC_ICONS
+    _last_light=_light_scheme()
+    C.apply_palette(_last_light,preferences.accent)
+    theme=C.theme()
     mode_buttons.clear()
     for i in names.size():
         var btn:=C.button(page,"",28.+i*49.,89.,46.,45.,_inspection.bind(RIG.STATIC_MODES[i]),"selected" if inspection==RIG.STATIC_MODES[i] else "dark",names[i])
@@ -314,7 +318,7 @@ func _title(value:String,x:float,y:float,w:float) -> void:
     C.label(page,value,x,y,w,48,32,C.INK,1)
 
 func _field_title(value:String,x:float,y:float,w:float) -> void:
-    C.label(page,value,x,y,w,25,16,Color("c6cbd2"))
+    C.label(page,value,x,y,w,25,16,C.MUTED)
 
 func _settings_line(label_:String,key:String,y:float,media:=false)->void:
     var x:=60. if media else side+34.
@@ -342,7 +346,7 @@ func _flight() -> void:
         func():plan_changed.emit("environment"),"selected" if live else "default","cloud",16)
     source.tooltip_text="按所选机场获取 Open-Meteo 天气和当地时间。点击切换手动或联网。"
     _field_title("驾驶机型",x,top,w)
-    C.field(page,aircraft_options,aircraft_options.find(config.aircraft),x,top+label_h,w,box,
+    C.field(page,aircraft_options.map(LABELS.title),aircraft_options.find(config.aircraft),x,top+label_h,w,box,
         func(i):_select_model(aircraft_options[i]))
     _field_title("任务",x,top+1.*interval,w)
     C.field(page,MISSION,int(config.scenario),x,top+1.*interval+label_h,w,box,func(i):config.scenario=i;plan_changed.emit("scenario"))
@@ -377,7 +381,7 @@ func _flight() -> void:
             var xx:=x+i*(width+8.)
             _field_title(["本方僚机","对方长机","对方僚机"][i],xx,top+5.*interval,width)
             var selected:=catalog.find(config.get(key,config.wingman))
-            var field:=C.field(page,catalog,selected,xx,top+5.*interval+label_h,width,box,func(j):
+            var field:=C.field(page,catalog.map(LABELS.short_name),selected,xx,top+5.*interval+label_h,width,box,func(j):
                 if key=="wingman" and not config.has("opposingWingman"):config.opposingWingman=config.wingman
                 config[key]=catalog[j])
             field.add_theme_font_size_override("font_size",15)
@@ -385,11 +389,11 @@ func _flight() -> void:
         _field_title("编队二号" if int(config.scenario)==4 else "对手",x,top+5.*interval,half)
         _field_title("编队三号" if int(config.scenario)==4 else "飞控",x+half+14,top+5.*interval,half)
         if int(config.scenario)==8:
-            C.field(page,catalog,catalog.find(config.opponent),x,top+5.*interval+label_h,half,box,func(i):config.opponent=catalog[i])
+            C.field(page,catalog.map(LABELS.short_name),catalog.find(config.opponent),x,top+5.*interval+label_h,half,box,func(i):config.opponent=catalog[i])
             C.field(page,HELP_NAMES,config.assistLevel,x+half+14,top+5.*interval+label_h,half,box,func(i):_value("assistLevel",i))
         else:
-            C.field(page,catalog,catalog.find(config.wingman),x,top+5.*interval+label_h,half,box,func(i):config.wingman=catalog[i])
-            C.field(page,catalog,catalog.find(config.opponent),x+half+14.,top+5.*interval+label_h,half,box,func(i):config.opponent=catalog[i])
+            C.field(page,catalog.map(LABELS.short_name),catalog.find(config.wingman),x,top+5.*interval+label_h,half,box,func(i):config.wingman=catalog[i])
+            C.field(page,catalog.map(LABELS.short_name),catalog.find(config.opponent),x+half+14.,top+5.*interval+label_h,half,box,func(i):config.opponent=catalog[i])
     else:
         _field_title("键鼠飞行辅助",x,top+5.*interval,half)
         _field_title("飞行员过载耐受",x+half+14.,top+5.*interval,half)
@@ -419,6 +423,7 @@ const DIR=preload("res://directory.gd")
 const EXHIBIT=preload("res://store_manual.gd")
 const PREFS:=[
     ["view","界面","视角与界面","镜头 视野 红视 黑视 摄影 单位 飞行信息条 主体 残件 机型代号 观察 主页预览 相机 camera view HUD"],
+    ["language","界面","语言与命名","机型 型号 别名 代号 中文 英语 北约 华约 本国 猛龙 支点 language name NATO"],
     ["appearance","界面","外观","主题色 深浅色 系统 日出日落 IBM 蓝 深色 浅色 皮肤 theme color"],
     ["labels","界面","标记与信息","标签 其他飞机 传感器航迹 仅显示 敌我 距离 屏外 提示 消息 本机 marker labels"],
     ["media","设备","画面与声音","视场角 画质 分辨率 渲染比例 TAA 体积云 抗锯齿 操纵轴 振动 触屏 陀螺仪 音量 音乐 音效 提示音 声场 FOV audio"],
@@ -433,8 +438,9 @@ const SETTING_ITEMS:=[
     ["view:observe_attached","界面","视角与界面 · 观察挂架上的挂载","挂架 观察主体"],
     ["view:observe_fragments","界面","视角与界面 · 观察残件","残片 碎片 残骸"],
     ["view:photo","界面","视角与界面 · 摄影模式启动","摄影 Shift+P 巡游"],
-    ["view:localized_names","界面","视角与界面 · 代号语言","原文 原语言 翻译 自由战士"],
-    ["view:naming","界面","视角与界面 · 机型与挂载代号","北约 华约 中国 代号 别名 NATO"],
+    ["language:localized_names","界面","语言与命名 · 机型语言","原文 原语言 翻译 自由战士"],
+    ["language:domestic_aliases","界面","语言与命名 · 本国别名","仅本国机体使用本国别名 其他使用北约 火鸟 猛龙 歼十"],
+    ["language:naming","界面","语言与命名 · 机型与挂载代号","北约 华约 中国 代号 别名 NATO"],
     ["view:external_cabin","界面","视角与界面 · 机外视角的舱内反馈声","真实 座舱 开关声 听音"],
     ["view:scene_location","界面","视角与界面 · 主页预览位置","预览 福州 机场 地点"],
     ["appearance:palette","界面","外观 · 深浅色策略","系统 日出日落 浅色 深色 theme palette"],
@@ -488,6 +494,12 @@ var searches:={3:"",4:""}
 var entry:="start"
 var wiki:=preload("res://wiki_catalog.gd").new()
 var wiki_history:Array[Dictionary]=[]
+var book:=preload("res://handbook.gd").new()
+var manual_saved:Dictionary={}
+var bookmarked:Button
+var store_links:Dictionary={}
+var aircraft_links:Dictionary={}
+var store_weights:Array=[]
 var guide_display:=0
 var atlas_image:Texture2D
 var shelf:DIR
@@ -513,8 +525,6 @@ func _content()->void:
     page=reader
     _hero()
     page=parent
-    reader.set_meta("fixed_preview",section==4 and entry.get_slice("/",0) in ["air","load"])
-    if _light_scheme():C._light(reader)
 
 
 func _focus_mark(target:String,x:float,y:float,w:float,h:float)->void:
@@ -523,7 +533,7 @@ func _focus_mark(target:String,x:float,y:float,w:float,h:float)->void:
     mark.mouse_filter=MOUSE_FILTER_IGNORE
     var box:=StyleBoxFlat.new()
     box.bg_color=Color(C.BLUE,.09)
-    box.border_color=C.BLUE.lightened(.35)
+    box.border_color=C.PALE
     box.set_border_width_all(2)
     box.set_corner_radius_all(3)
     mark.add_theme_stylebox_override("panel",box)
@@ -536,6 +546,7 @@ func _directory(rows:Array,selection:String,deep:Array=[])->void:
     var idx:=3 if section==7 else section
     var nav_width:=_nav_width() if section==7 else width_
     shelf=DIR.new()
+    if section==4:shelf.book=book
     shelf.deep_rows=deep
     var settings:Dictionary=directory_states[idx]
     shelf.compact=settings.collapsed
@@ -559,7 +570,9 @@ func _directory(rows:Array,selection:String,deep:Array=[])->void:
     else:_call_to_action(primary)
 
 func _pick_entry(key:String,related:=false)->void:
-    if section==4 and not related:wiki_history.clear()
+    if section==4 and not related:
+        if key!=entry:_wiki_follow(key)
+        return
     var from_labels:=section==7
     if section==3 or from_labels:
         var group:=key
@@ -575,13 +588,14 @@ func _pick_entry(key:String,related:=false)->void:
             return
         flight_options=group=="physics"
         appearance_open=group=="appearance"
+        language_open=group=="language" or focused_setting in ["naming","localized_names","domestic_aliases"]
         media_open=group=="media"
         agent_open=group=="agent"
         if from_labels:_navigate(3);return
     elif section==4:
         entry=key
     if section in [3,4] and is_instance_valid(shelf) and shelf.is_inside_tree():
-        if not shelf.compact and searches[section]!=shelf.query.text:
+        if not shelf.compact and section==3 and searches[section]!=shelf.query.text:
             shelf.query.text=searches[section]
             shelf.render()
         shelf.select(key)
@@ -591,7 +605,7 @@ func _pick_entry(key:String,related:=false)->void:
     else:redraw_page()
 
 func _settings()->void:
-    _directory(PREFS,"agent" if agent_open else "appearance" if appearance_open else "physics" if flight_options else "media" if media_open else "view",SETTING_ITEMS)
+    _directory(PREFS,"agent" if agent_open else "language" if language_open else "appearance" if appearance_open else "physics" if flight_options else "media" if media_open else "view",SETTING_ITEMS)
 
 func _media()->void:
     var x:=60.
@@ -681,7 +695,7 @@ func _load_selector()->void:
     var width:=minf(412.,side-left-15.)
     tip_readout=C.label(page,"",left,y,width,45.,15,C.INK,2)
     tip_readout.name="WingOffsets"
-    tip_readout.add_theme_stylebox_override("normal",C.rect(Color("16191fdf"),12.))
+    tip_readout.add_theme_stylebox_override("normal",C.rect(C.FLOATING,12.))
     tip_readout.tooltip_text="左右翼尖相对各自翼根的垂直位移，沿机体向上为正。扣除原始上反角，小翼取根部。"
     tip_readout.mouse_filter=Control.MOUSE_FILTER_PASS
 
@@ -713,15 +727,14 @@ func _hangar()->void:
     list.add_theme_constant_override("separation",2)
     scroll.add_child(list)
     for name_ in catalog:
-        var b:=C.button(list,str(name_),0,0,w,51.,
+        var b:=C.button(list,LABELS.title(name_),0,0,w,51.,
             _select_model.bind(name_),"selected" if name_==model else "default",
             "checkmark" if name_==model else "plane",17)
         b.custom_minimum_size.y=52.
         b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        b.add_theme_font_override("font",C.font(2))
+        b.tooltip_text=LABELS.full_name(name_)
         if not name_ in aircraft_options:
             var badge:=C.label(b,"AI",0.,0.,42.,24.,14,Color.WHITE,2)
-            badge.set_meta("fixed_preview",true)
             badge.set_anchors_preset(Control.PRESET_CENTER_RIGHT)
             badge.offset_left=-63.
             badge.offset_right=-16.
@@ -732,7 +745,7 @@ func _hangar()->void:
             chip.set_corner_radius_all(13)
             chip.anti_aliasing=true
             badge.add_theme_stylebox_override("normal",chip)
-            b.tooltip_text="仅 AI 驾驶 · 可查看三维外形"
+            b.tooltip_text+="    /    仅 AI 驾驶 · 可查看三维外形"
     _field_title("查看视角",x,size.y-276.,w)
     for i in VIEW.size():
         var btn:=C.button(page,VIEW[i],x+(i%3)*(w+3.)/3.,size.y-241.+(i/3)*51.,
@@ -749,46 +762,66 @@ func _hangar()->void:
         "primary","arrow--right",22)
     _call_to_action(primary)
 
-const SHORTCUT_ROWS:=[
-        ["机动",""],["俯仰 / 横滚","W S  /  Q E"],["方向舵 / 轮刹","A D   /   V"],
-        ["增减油门","PgUp · PgDn / Z · X"],["慢车 / 军推 / 加力","0  /  8  /  9"],
-        ["键鼠辅助 / 平飞","Ctrl+U / Shift+A"],["俯仰 / 横滚配平","↑ ↓  /  ← →"],
-        ["方向舵配平","Ctrl + ← / →"],["全部 / 横滚配平回中","Ctrl + ↑ / ↓"],
-        ["俯仰 / 方向舵回中","Ctrl + Page Up / Page Down"],
-        ["航行灯 / 着陆灯","Shift+L / Alt+L"],["滑行灯 / 红外搜索","Ctrl+Alt+L / Alt+I"],["仪表灯 / 手电","Ctrl+Shift+L / L"],["地面操作",""],["电源 / 座舱盖","Y  /  K"],["自动启动 / 关车","Home  /  End"],
-        ["左发 / 右发","Shift + 1 / 2"],["驻车 / 起落架","H  /  G"],
-        ["襟翼 / 减速板","F  /  B"],["灭火 / 弹射","Ctrl + 1 / 2    Ctrl + E ×3 或 J 按住三秒"],
-        ["航电与训练",""],["主模式","1  –  7"],["导航点 / 返航","N  /  Ctrl+I"],["雷达 / 锁定","R  /  Enter"],
-        ["切换航迹 / 挂载","Ctrl + Tab  /  C"],["总保险 / 发射","Shift+S  /  Space"],["热焰弹 / 箔条","Alt+D / Ctrl+D"],
-        ["抛弃外挂","Ctrl + J"],["观察和界面",""],["界面面板","Tab 轮换，Tab + 0–9 直达"],["小程序管理","Ctrl + Shift + U"],["机体显示","/ 点按轮换，双击还原，长按选择"],["飞行控制台","Alt + `"],["座舱 / 环视 / 尾随","F1   F2   F3"],
-        ["飞越 / 仪表 / 翼尖","F4   F5   F6"],["电影 / 长焦 / 伴飞","F7   F8   F9"],["俯瞰 / 塔台 / 机腹","F10   F11   F12"],["主体前进 / 后退","Shift / Ctrl + F键"],["主体列表","Ctrl+Shift + F键"],["摄影 / 电影切镜","Shift+P / Shift+N"],["环视 / 缩放","右键单击 / 滚轮"],["退出环视","长按右键 / Esc"],["控制面板 / 地图","\\  /  Ctrl+M"],
-        ["全屏 / 操纵轴","Alt+Enter  /  Alt+X"],["界面显隐 / 截图","Shift+I  /  Ctrl+K"],["鼠标操纵 / 回中","Alt+J  /  Num 5"],
-        ["智能体面板","反引号  `"],
-        ["暂停","Esc  /  P"],["手柄",""],["飞行 / 视线","左摇杆 / 右摇杆"],["方向舵 / 油门","肩键 / 十字键上下"],
-        ["发射 / 轮刹","RT  /  LT"],["锁定 / 热焰弹","A  /  B"],["切换挂载 / 航迹","X  /  Y"],
-        ["起落架 / 襟翼","十字键左右"],["暂停 / 视角","Start / Back"]]
+var input_profile:Node
+var controls:Dictionary={}
+var manual_rows:Array=[]
 
-func _guide()->void:
-    var rows:=[["start","操作","快速入门","新手 起飞 滑行 入门 飞行"]]
-    var current:=-1
-    for i in SHORTCUT_ROWS.size():
-        var item:Array=SHORTCUT_ROWS[i]
-        if item[1]=="":
-            current=rows.size()
-            rows.append(["key/"+str(i),"操作",item[0],"按键 快捷键"])
-        else:rows[current][3]+=" "+item[0]+" "+item[1]
+func _bindings()->Dictionary:
+    if is_instance_valid(input_profile):return input_profile.buttons
+    return preload("res://hardware.gd").STICK_PRESET
+
+func _index_stores()->void:
+    if not aircraft_links.is_empty():return
+    # One read-only loadout query per installed airframe. The index is
+    # rebuilt on startup and does not inherit any saved custom stations.
     for id in catalog:
-        var aliases:String={"J-7G":"歼七 歼七G","J-12":"歼十二","F-15C":"F15 鹰","B737-800":"波音 七三七"}.get(id,"")
+        var fit:=_stores_for({"aircraft":id,"loadout":3})
+        if fit.is_empty():continue
+        aircraft_links[id]={}
+        store_weights=fit.weights
+        for station in fit.options.size():
+            for kind in fit.options[station]:
+                if kind not in EXHIBIT.TYPES:continue
+                if not aircraft_links[id].has(kind):aircraft_links[id][kind]=[]
+                aircraft_links[id][kind].append(station+1)
+                if not store_links.has(kind):store_links[kind]={}
+                store_links[kind][id]=aircraft_links[id][kind]
+
+func _guide_index()->void:
+    controls.clear()
+    var rows:=[["start","操作","首页与快速入门","新手 起飞 滑行 入门 飞行"]]
+    for item in preload("res://control_guide.gd").profile_rows(_bindings()):
+        if not controls.has(item[0]):controls[item[0]]=[]
+        controls[item[0]].append(item)
+    for group in controls:
+        var words:=PackedStringArray(["按键","快捷键","手柄"])
+        for item in controls[group]:words.append(" ".join(item))
+        rows.append(["key/"+group,"操作",group," ".join(words)])
+    for id in catalog:
         rows.append(["air/"+id,"机体",LABELS.full_name(id,charts[id].name),
-            id+" "+aliases+" "+str(LABELS.HANDBOOK_NAMES.get(id,""))+" "+str(LABELS.HANDBOOK_ZH.get(id,""))+" "+LABELS.alias(id,4)+" "+LABELS.alias(id,2)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴 历史 沿革 内构"])
+            LABELS.keywords(id)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴 历史 沿革 内构"])
     for code in EXHIBIT.TYPES:
         var note:Array=EXHIBIT.NOTES[code]
-        rows.append(["load/"+str(code),"挂载",LABELS.STORES[code],"导弹 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.alias(LABELS.STORES[code],2)])
+        rows.append(["load/"+str(code),"挂载",LABELS.store_title(code),"导弹 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.keywords(LABELS.STORES[code])])
     for i in fields.size():
         var airport:Dictionary=fields[i]
         rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 台湾海峡 图鉴 "+AIRFIELD_GUIDE.keywords(airport)])
     rows.append_array(wiki.rows())
-    _directory(rows,entry)
+    manual_rows=rows
+    book.index(rows,wiki)
+
+func _reader_state()->Dictionary:
+    if not is_instance_valid(reader):return {}
+    for child in reader.get_children():
+        if child.has_method("save_reader"):return child.save_reader()
+    return {}
+
+func _restore_reader(state:Dictionary)->void:
+    if state.is_empty():return
+    for child in reader.get_children():
+        if child.has_method("restore_reader"):
+            child.restore_reader(state)
+            return
 
 func _wiki_follow(key:String)->void:
     var state:Dictionary={}
@@ -797,36 +830,51 @@ func _wiki_follow(key:String)->void:
         var item:Dictionary=wiki_history.pop_back()
         key=item.key
         state=item.state
+    elif key=="start":
+        wiki_history.clear()
     else:
-        if wiki_history.size()>31:wiki_history.pop_front()
-        for child in reader.get_children():
-            if child.has_method("save_reader"):
-                state=child.save_reader()
-                break
-        wiki_history.append({"key":entry,"state":state})
-        state={}
+        if key==entry:return
+        if wiki_history.size()>=32:wiki_history.pop_front()
+        wiki_history.append({"key":entry,"state":_reader_state()})
     _pick_entry(key,true)
-    if not state.is_empty():
-        for child in reader.get_children():
-            if child.has_method("restore_reader"):child.restore_reader(state)
+    _restore_reader(state)
+
+func manual_back()->bool:
+    if section!=4:return false
+    for child in reader.get_children():
+        if child.has_method("step_back") and child.step_back():return true
+    if not wiki_history.is_empty():_wiki_follow("back")
+    elif not shelf.compact and not shelf.query.text.is_empty():
+        shelf.query.clear()
+        searches[4]=""
+        shelf.render()
+    elif book.filter!=book.Filter.ALL and not shelf.compact:shelf._filter(book.Filter.ALL)
+    elif entry!="start":_wiki_follow("start")
+    else:return false
+    return true
+
+func _bookmark()->void:
+    book.toggle(entry)
+    _bookmark_title()
+    if book.filter==book.Filter.SAVED:shelf.refresh_preserving_position()
+
+func _bookmark_title()->void:
+    var saved:=entry in book.starred
+    bookmarked.text="已收藏" if saved else "收藏"
+    bookmarked.icon=C.icon("checkmark") if saved else null
+    bookmarked.tooltip_text="从收藏移除" if saved else "加入手册收藏"
+    C.skin(bookmarked,"selected" if saved else "secondary")
 
 func _read_entry()->void:
     var code:=entry.get_slice("/",1)
+    _index_stores()
+    book.visit(entry)
     if entry=="start":
-        C.label(page,"快速入门",63.,117.,654.,62.,36.,C.INK,1)
-        var steps:=[
-            ["选择飞行任务","选择飞机和起降机场。自由飞行直接从空中开始，冷舱启动从断电状态开始。"],
-            ["启动与滑行","Home 启动，H 释放驻车，Page Up / Down 或 Z / X 调整油门。"],
-            ["空中操纵","Q / E 控制滚转，A / D 控制方向舵，W / S 控制俯仰。方向键调节配平。"],
-            ["按需显示界面","Shift+I 切换辅助界面，Alt+X 切换操纵轴，反斜杠打开控制面板。触屏双指轻点切换。"]]
-        for i in steps.size():
-            var y:=216.+134.*i
-            C.label(page,"%02d"%(i+1),64.,y,81.,46.,21,C.PALE,2)
-            C.label(page,steps[i][0],134.,y,side-201.,47.,22,C.INK,1)
-            var brief:=C.label(page,steps[i][1],134.,y+44.,side-215.,62.,18,C.MUTED)
-            brief.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-            C.divider(page,65.,y+118.,side-125.)
-        C.button(page,"外设与按键",64.,size.y-103.,231.,57.,func():configure_inputs.emit(),"primary","settings--adjust")
+        var start:=preload("res://handbook_start.gd").new()
+        C.place(page,start,0.,64.,side,size.y-64.)
+        start.follow.connect(_wiki_follow)
+        start.configure.connect(configure_inputs.emit)
+        start.setup(book,config,fields[config.runway],wiki,_bindings())
     elif entry.begins_with("wiki/") and wiki.articles[code].has("model"):
         var model_page:=preload("res://equipment_manual.gd").new()
         C.place(page,model_page,0.,64.,side,size.y-64.)
@@ -838,40 +886,41 @@ func _read_entry()->void:
         article.follow.connect(_wiki_follow)
         article.setup(wiki,code,not wiki_history.is_empty())
     elif entry.begins_with("key/"):
-        var i:=int(code)
-        _title(SHORTCUT_ROWS[i][0],56.,99.,side-105.)
-        var scroll:=ScrollContainer.new()
-        C.place(page,scroll,56.,175.,side-106.,size.y-265.)
-        var panel:=VBoxContainer.new()
-        panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
-        scroll.add_child(panel)
-        for j in range(i+1,SHORTCUT_ROWS.size()):
-            var item:Array=SHORTCUT_ROWS[j]
-            if item[1]=="":break
-            var line:=Control.new()
-            line.custom_minimum_size.y=54.
-            panel.add_child(line)
-            C.label(line,item[0],0.,0.,side*.45,52.,18,C.INK)
-            C.label(line,item[1],side*.48,0.,side*.47-110.,52.,18,C.PALE,2)
-            C.divider(line,0.,53.,side-135.)
-        C.button(page,"外设与按键",56.,size.y-80.,207.,48.,func():configure_inputs.emit(),"secondary","settings--adjust")
+        var key_page:=preload("res://handbook_keys.gd").new()
+        C.place(page,key_page,0.,64.,side,size.y-64.)
+        key_page.follow.connect(_wiki_follow)
+        key_page.configure.connect(configure_inputs.emit)
+        key_page.setup(code,controls.get(code,[]),not wiki_history.is_empty())
     elif entry.begins_with("load/"):
         var manual:=EXHIBIT.new()
         C.place(page,manual,0.,64.,side,size.y-64.)
         manual.follow.connect(_wiki_follow)
-        var stores:=_stores_for(config)
-        manual.setup(EXHIBIT.TYPES.find(int(code)),stores.get("weights",[]),not wiki_history.is_empty())
+        manual.setup(EXHIBIT.TYPES.find(int(code)),store_weights,not wiki_history.is_empty(),store_links.get(int(code),{}))
     elif entry.begins_with("map/"):
         var guide:=AIRFIELD_GUIDE.new()
         C.place(page,guide,0.,64.,side,size.y-64.)
         guide.select.connect(func(i):_pick_entry("map/"+str(i)))
+        guide.expanded.connect(func(full:bool):
+            for action in ["ArticleBack","BookmarkArticle"]:
+                var control:=reader.get_node_or_null(action)
+                if control!=null:control.visible=not full)
         guide.setup(fields,int(code),atlas_image)
     else:
         var specs:=AIRCRAFT_GUIDE.new()
         C.place(page,specs,0.,64.,side,size.y-64.)
         specs.follow.connect(_wiki_follow)
         specs.display_changed.connect(func(value:int):guide_display=value)
-        specs.setup(code,charts[code],runtime,code in aircraft_options,wiki.equipment.get(code,{}),not wiki_history.is_empty(),guide_display)
+        specs.setup(code,charts[code],runtime,code in aircraft_options,wiki.equipment.get(code,{}),not wiki_history.is_empty(),guide_display,aircraft_links.get(code,{}),store_weights)
+
+    if entry!="start":
+        var pad:=clampf(side*.036,26.,56.)
+        bookmarked=C.button(page,"收藏",side-pad-106.,70.,106.,34.,_bookmark,"secondary","",15)
+        bookmarked.name="BookmarkArticle"
+        _bookmark_title()
+        if entry.begins_with("map/"):
+            if not wiki_history.is_empty():
+                C.button(page,"返回上页",side-pad-245.,70.,132.,34.,_wiki_follow.bind("back"),"ghost","arrow--left",15).name="ArticleBack"
+    reader.set_meta("entry",entry)
 
 func _sea_controls(offset:float)->void:
     var y:=89.
@@ -879,7 +928,7 @@ func _sea_controls(offset:float)->void:
         offset=28.
         y+=51.
     var w:=minf(381.,side-offset-20.)
-    C.divider(page,offset,y,w,45.,Color("171b20e8"))
+    C.divider(page,offset,y,w,45.,C.FLOATING)
     var label:=C.label(page,"",offset+12.,y,76.,45.,17,C.INK,2)
     var bar:=HSlider.new()
     bar.name="SkyTime"
@@ -932,9 +981,9 @@ func _toggle_music()->void:
     redraw_page()
 
 func _blueprint(parent:Control,w:float,h:float)->void:
-    C.divider(parent,0.,64.,w,h,Color("0a121c"))
-    for i in 16:C.divider(parent,w*(i+.5)/16.,64.,1.,h,Color("9bc3e80b"))
-    for i in 12:C.divider(parent,0.,64.+h*(i+.5)/12.,w,1.,Color("9bc3e80b"))
+    C.divider(parent,0.,64.,w,h,C.CANVAS)
+    for i in 16:C.divider(parent,w*(i+.5)/16.,64.,1.,h,C.GRID)
+    for i in 12:C.divider(parent,0.,64.+h*(i+.5)/12.,w,1.,C.GRID)
 
 func _hero()->void:
     if section in [2,6,7]:
@@ -964,13 +1013,14 @@ func _hero()->void:
             sample.frame={"id":model}
             sample.preview=true
             C.place(page,sample,panel_x,64.,side-panel_x,size.y-64.)
-            C.label(page,"Ctrl + L    切换画面内标签",panel_x+24.,size.y-65.,360.,36.,16,C.INK)
+            C.label(page,"Ctrl + L    切换画面内标签",panel_x+24.,size.y-65.,267.,36.,16,C.INK).add_theme_stylebox_override("normal",C.rect(C.FLOATING,12.))
             return
         if display not in [1,2]:
-            _shade(0,size.y-246.,side,246.,Color("060a0f00"),Color("05090ef1"),true)
-            C.label(page,model,45.,size.y-147.,side-90.,83.,58,C.INK,1)
+            _shade(0,size.y-246.,side,246.,Color(C.BASE,0.),Color(C.BASE,.96),true)
+            var short_title:=LABELS.short_name(model)
+            C.label(page,short_title,45.,size.y-147.,side-90.,83.,58,C.INK,1)
             var alias_name:=LABELS.alias(model,preferences.naming)
-            var title_end:=C.font(1).get_string_size(model,HORIZONTAL_ALIGNMENT_LEFT,-1,58).x+68.
+            var title_end:=C.font(1).get_string_size(short_title,HORIZONTAL_ALIGNMENT_LEFT,-1,58).x+68.
             C.label(page,alias_name,title_end,size.y-128.,side-title_end-35.,58.,29,C.MUTED)
             if section==6:
                 _view_buttons()
@@ -998,6 +1048,9 @@ func _hero()->void:
             expanded_map=not expanded_map
             redraw_page(),"dark","arrow--left" if expanded_map else "map",17)
         choose.name="MapPicker"
+        choose.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT if expanded_map else HORIZONTAL_ALIGNMENT_CENTER
+        choose.alignment=HORIZONTAL_ALIGNMENT_LEFT if expanded_map else HORIZONTAL_ALIGNMENT_CENTER
+        choose.add_theme_constant_override("icon_max_width",23)
         choose.tooltip_text="收起地图" if expanded_map else "展开地图 · "+LABELS.STRAIT_TITLE
         C.button(page,"收起" if expanded_fleet else "机型",side-129.,size.y-119. if expanded_fleet else size.y-77.,102.,43.,
             func():expanded_fleet=not expanded_fleet;redraw_page(),"dark","chevron--down" if expanded_fleet else "plane",15)
@@ -1018,10 +1071,10 @@ func _hero()->void:
         else:
             var summary:=C.label(page,"%s    /    %s   %s"%[location,forecast,preload("res://flight_history.gd").stamp(roundi(time_of_day*3600.))],
                 93.,144.,484.,36.,16,C.INK)
-            summary.add_theme_color_override("font_shadow_color",Color("000000cf"))
-            summary.add_theme_constant_override("shadow_offset_y",1)
+            summary.add_theme_stylebox_override("normal",C.rect(C.FLOATING,12.))
+            summary.size.x=minf(484.,C.font().get_string_size(summary.text,HORIZONTAL_ALIGNMENT_LEFT,-1.,16).x+26.)
         return
-    C.divider(page,0.,64.,side if section in [3,4] else size.x,size.y-64.,Color("101318"))
+    C.divider(page,0.,64.,side if section in [3,4] else size.x,size.y-64.,C.CANVAS)
     if section==4:
         _read_entry()
     elif section==1:
@@ -1041,17 +1094,60 @@ func _hero()->void:
         elif media_open:_media()
         else:_view_settings()
 
+func _name_option(key:String,value:Variant)->void:
+    preferences[key]=value
+    LABELS.configure(preferences)
+    settings_changed.emit()
+    _content()
+    page.move_child(reader,0)
+
+func _languages(x:float,w:float)->void:
+    var half:=(w-16.)*.5
+    C.label(page,"语言与命名",x,102.,w-246.,58.,34,C.INK,1)
+    C.button(page,"返回视角与界面",x+w-222.,105.,222.,48.,_pick_entry.bind("view"),"secondary","arrow--left",17)
+    _field_title("名称语言",x,188.,half)
+    _focus_mark("localized_names",x+half+16.,188.,half,78.)
+    _field_title("机型、厂商与代号",x+half+16.,188.,half)
+    C.field(page,LABELS.LANGUAGES,LABELS.LOCALES.find(preferences.get("language","system")),x,218.,half,46.,
+        func(i):_name_option("language",LABELS.LOCALES[i])).name="NameLanguage"
+    C.field(page,["保留原文","跟随语言"],int(preferences.localized_names),x+half+16.,218.,half,46.,
+        func(i):_name_option("localized_names",bool(i))).name="LocalizeNames"
+    _field_title("机型与挂载代号",x,296.,half)
+    _focus_mark("naming",x,296.,half,78.)
+    C.field(page,LABELS.OPTIONS,preferences.naming,x,326.,half,46.,
+        func(i):_name_option("naming",i)).name="NameScheme"
+    _focus_mark("domestic_aliases",x+half+16.,296.,half,78.)
+    _field_title("仅本国机体使用本国别名，其他使用北约",x+half+16.,296.,half)
+    var domestic:=bool(preferences.get("domestic_aliases",true))
+    var toggle:=C.button(page,"已启用" if domestic else "关闭",x+half+16.,326.,half,46.,
+        _name_option.bind("domestic_aliases",not domestic),"selected" if domestic else "default","checkmark" if domestic else "",17)
+    toggle.name="DomesticAliases"
+    toggle.disabled=preferences.naming!=LABELS.Scheme.NATO
+    toggle.tooltip_text="选择北约代号时可用。按名称语言判断本国，挂载代号不受影响。"
+    C.label(page,"本国别名只用于北约方案。缺少对应译名时保留原文，未确认别名时只显示型号。",x,380.,w,34.,16,C.MUTED)
+    C.divider(page,x,435.,w)
+    C.label(page,"名称预览",x,451.,w,43.,22,C.INK,1)
+    var examples:=["MiG-29A","J-10A","F-5A","B737-800","AIM-9B"]
+    for i in examples.size():
+        var key:String=examples[i]
+        var y:=510.+i*51.
+        C.divider(page,x,y,w,50.,C.LAYER if i%2==0 else C.PANEL)
+        C.label(page,key,x+16.,y,w*.22-20.,50.,16,C.MUTED,2)
+        C.label(page,LABELS.full_name(key),x+w*.22,y,w*.78-20.,50.,17,C.INK)
+    C.label(page,"左栏为存档和联机使用的标识。预览包含示例机型，实际可选范围以飞行计划为准。",x,775.,w,44.,16,C.MUTED)
+
 func _view_settings()->void:
     var x:=60.
     var width:=side-120.
     var third:=(width-24.)/3.
+    if language_open:
+        _languages(x,width)
+        return
     if appearance_open:
         var appearance:=preload("res://appearance.gd").new()
         C.place(page,appearance,0.,64.,side,size.y-64.)
         appearance.apply.connect(func(key,v):
             preferences[key]=v
-            C.accent(preferences.accent)
-            theme=C.theme()
             settings_changed.emit()
             redraw_page())
         appearance.back.connect(func():appearance_open=false;redraw_page())
@@ -1102,9 +1198,11 @@ func _view_settings()->void:
             settings_changed.emit()
             redraw_page(),"selected" if enabled else "default","checkmark" if enabled else "",16)
     var col:=(width-36.)*.25
-    _field_title("机型与挂载代号",x,685.,col)
-    _focus_mark("naming",x,685.,col,75.)
-    C.field(page,LABELS.OPTIONS,preferences.naming,x,715.,col,45.,func(i):preferences.naming=i;settings_changed.emit())
+    _field_title("机型与挂载代号",x,685.,col*2.)
+    var names_link:=C.button(page,LABELS.title("MiG-29A"),x,715.,col*2.+12.,45.,_pick_entry.bind("language"),"default","arrow--right",17)
+    names_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+    names_link.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    names_link.tooltip_text="语言与命名"
     _field_title("机外视角的舱内反馈声",x+2.*(col+12.),685.,col)
     _focus_mark("external_cabin",x+2.*(col+12.),685.,col,75.)
     C.field(page,["真实","座舱"],int(preferences.external_cabin),x+2.*(col+12.),715.,col,45.,
@@ -1115,19 +1213,20 @@ func _view_settings()->void:
     _focus_mark("scene_location",x+3.*(col+12.),685.,col,75.)
     C.field(page,sites,preferences.scene_location,x+3.*(col+12.),715.,col,45.,
         func(i):preferences.scene_location=i;settings_changed.emit())
-    _field_title("机型与代号语言",x+col+12.,685.,col)
-    _focus_mark("localized_names",x+col+12.,685.,col,75.)
-    C.field(page,["原语言","翻译为界面语言"],int(preferences.localized_names),x+col+12.,715.,col,45.,
-        func(i):preferences.localized_names=bool(i);settings_changed.emit())
     C.label(page,"Shift + P    独立摄影      Ctrl + M    航图      Shift + N    电影机位",x,779.,width,38.,16,C.MUTED)
     C.label(page,RenderingServer.get_video_adapter_name()+"     /     "+str(ProjectSettings.get_setting("application/config/version")),x,size.y-60.,width,32.,15,C.PALE,2)
 
 func redraw_page()->void:
     if not ready_ui or size.x<430. or size.y<320.:return
+    _last_light=_light_scheme()
+    C.apply_palette(_last_light,preferences.accent)
+    theme=C.theme()
     mode_buttons.clear()
     performance=null
     fuel_slider=null
     fuel_kg=null
+    if is_instance_valid(reader) and reader.get_meta("entry","")==entry:
+        manual_saved={"key":entry,"state":_reader_state()}
     if is_instance_valid(shelf) and shelf.is_inside_tree() and is_instance_valid(shelf.scroll):
         directory_states[int(shelf.get_meta("section"))].y=shelf.scroll.scroll_vertical
     if page!=null:
@@ -1144,19 +1243,20 @@ func redraw_page()->void:
     view_area.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     view_area.gui_input.connect(_view_input)
     if section in [3,4]:
+        if section==4:_guide_index()
         page.add_child(view_area)
         view_area.hide()
         _content()
-        C.divider(page,0.,64.,width_,size.y-64.,Color("17191dfb"))
-        C.divider(page,width_-1.,64.,1.,size.y-64.,Color("ffffff17"))
+        C.divider(page,0.,64.,width_,size.y-64.,C.BASE)
+        C.divider(page,width_-1.,64.,1.,size.y-64.,C.RULE)
     else:
         var offset:=_nav_width() if section==7 else 0.
         C.place(page,view_area,offset,64.,side-offset,size.y-64.)
         _hero()
-        if section!=8:C.divider(page,side,62.,width_,size.y-62.,Color("17191dfb"))
-        C.divider(page,side,64.,1.,size.y-64.,Color("ffffff17"))
+        if section!=8:C.divider(page,side,62.,width_,size.y-62.,C.BASE)
+        C.divider(page,side,64.,1.,size.y-64.,C.RULE)
     C.divider(page,0.,.0,size.x,64.,C.BASE)
-    C.divider(page,0.,63.,size.x,1.,Color("41454c"))
+    C.divider(page,0.,63.,size.x,1.,C.RULE)
     var brand:=TextureRect.new()
     brand.texture=preload("res://aircombat.svg")
     brand.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -1168,7 +1268,7 @@ func redraw_page()->void:
         var brand_end:=80.+C.font(1).get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,24).x
         C.label(page,title,79.,7.,brand_end-73.,48.,24,C.INK,1)
         dx=brand_end+40.
-        C.divider(page,brand_end+18.,18.,1.,27.,Color("515256"))
+        C.divider(page,brand_end+18.,18.,1.,27.,C.RULE)
     var w:=minf(117.,floorf((size.x-dx-15.)/10.))
     var icons:=w>=108.
     var right_x:=size.x-4.*w-15.
@@ -1190,17 +1290,16 @@ func redraw_page()->void:
         1:_network()
         2:_hangar()
         3:_settings()
-        4:_guide()
+        4:
+            _directory(manual_rows,entry)
+            if manual_saved.get("key","")==entry:_restore_reader(manual_saved.state)
+            manual_saved.clear()
         5:_scenarios()
         6:_configure()
         7:
             C.divider(page,0.,64.,_nav_width(),size.y-64.,C.BASE)
             _directory(PREFS,"labels",SETTING_ITEMS)
             _labels()
-            if _light_scheme():
-                for child in page.get_children():
-                    if child is Control and child.position.x<_nav_width() and child.position.y>=64. and child.size.x<=_nav_width():
-                        C._light(child)
         9:
             if trial.is_empty():
                 trial=config.duplicate(true)
@@ -1208,13 +1307,11 @@ func redraw_page()->void:
                 trial["trialSpeed"]=.25
             var editor:=preload("res://sandbox.gd").new()
             editor.name="Sandbox"
-            editor.runtime=runtime
+            editor.data_root=bay.data_root
             C.place(page,editor,0.,64.,size.x,size.y-64.)
             editor.back.connect(_navigate.bind(0))
             editor.run_trial.connect(func(v):run_trial.emit(v))
             editor.setup(trial,catalog,fields,charts,_light_scheme())
-    _last_light=_light_scheme()
-    if _last_light:C.daylight(page,side if section in [0,2,6,7] else 0.)
 
 var _last_light:=false
 var _last_check_ms:=0
@@ -1229,11 +1326,14 @@ func _light_scheme()->bool:
     return false
 
 func _process(_dt:float)->void:
-    if not ready_ui or not is_visible_in_tree() or int(preferences.palette)<2:return
+    if not ready_ui or int(preferences.palette)<2:return
     var now:=Time.get_ticks_msec()
     if now<_last_check_ms:return
     _last_check_ms=now+(2500 if preferences.palette==2 else 15000)
-    if _light_scheme()!=_last_light:redraw_page()
+    var day:=_light_scheme()
+    if not is_visible_in_tree():
+        C.apply_palette(day,preferences.accent)
+    elif day!=_last_light:redraw_page()
 
 func clear_connection()->void:
     connection.key=""
@@ -1287,7 +1387,7 @@ func _template(save:bool)->void:
         var data:=_stores_for(config)
         if data.is_empty():return
         ini.set_value(model,key,{"stations":data.stations,"fuel":config.fuel})
-        notice.emit("已保存  "+model+"  /  模板 "+str(template_slot+1) if ini.save(path)==OK else "无法保存挂载模板")
+        notice.emit("已保存  "+LABELS.title(model)+"  /  模板 "+str(template_slot+1) if ini.save(path)==OK else "无法保存挂载模板")
     else:
         var entry:Variant=ini.get_value(model,key,{})
         if not entry is Dictionary or not entry.has("stations"):
@@ -1318,7 +1418,7 @@ func _configure()->void:
     if data.is_empty():
         C.label(page,"无法读取机型数据",x,187.,w,35.,18,C.WARN)
         return
-    C.field(page,aircraft_options,aircraft_options.find(config.aircraft),x+w-180.,81.,180.,45.,func(i):_select_model(aircraft_options[i]))
+    C.field(page,aircraft_options.map(LABELS.short_name),aircraft_options.find(config.aircraft),x+w-205.,81.,205.,45.,func(i):_select_model(aircraft_options[i]))
     _fuel_control(x,w)
     _field_title("挂载预设",x,229.,w)
     var automatic:=2 if int(config.scenario)==6 and config.loadout==0 else int(config.loadout)
@@ -1355,7 +1455,7 @@ func _configure()->void:
             var i:int=order[row]+s
             var opts:Array=data.options[i]
             var labels:Array=[]
-            for value in opts:labels.append(LABELS.STORES[value])
+            for value in opts:labels.append(LABELS.store_title(value))
             var idx:=opts.find(data.stations[i])
             var kg:float=data.weights[data.stations[i]]
             var px:=x+s*(half+42.)
@@ -1366,9 +1466,11 @@ func _configure()->void:
             var mass:=C.label(page,"%.0f kg"%kg,px+half-91.,y,89.,25.,15,C.MUTED,2)
             mass.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
             var box:=C.field(page,labels,idx,px,y+26.,half,41. if order.size()==4 else 46.,func(j):_fit_station(i,opts[j]))
+            box.add_theme_font_size_override("font_size",15)
+            for j in opts.size():box.set_item_metadata(j,opts[j])
             box.name="station_"+str(i)
             box.disabled=linked and s==1
-            box.tooltip_text="跟随左侧挂点 %02d，不能单独设置"%i if box.disabled else LABELS.title(labels[idx],preferences.naming)
+            box.tooltip_text="跟随左侧挂点 %02d，不能单独设置"%i if box.disabled else LABELS.store_title(opts[idx])
     C.divider(page,x,604.,w)
     var total:float=data.mass[0]+data.mass[1]
     C.label(page,"外挂合计",x,615.,w*.5,35.,17,C.MUTED)

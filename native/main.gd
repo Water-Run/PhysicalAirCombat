@@ -46,7 +46,7 @@ var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
     "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
-    "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
+    "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"language":"system","domestic_aliases":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
     "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_view":0,"feedback_life":4,
     "stats_mode":1,"feedback":true,"marker_fields":3,"label_view":0,"label_filter":0,"label_objects":true,
@@ -163,9 +163,11 @@ func _preferences()->void:
         for key in default_options:
             var v=store.get_value("flight",key,default_options[key])
             if typeof(v)==typeof(default_options[key]):preferences[key]=v
+    preferences.naming=clampi(int(preferences.naming),0,HOME.LABELS.OPTIONS.size()-1)
+    if preferences.language not in HOME.LABELS.LOCALES:preferences.language="system"
     preferences.accent=clampi(int(preferences.accent),0,C.ACCENTS.size()-1)
-    HOME.LABELS.localized=preferences.localized_names
-    C.accent(preferences.accent)
+    HOME.LABELS.configure(preferences)
+    C.apply_palette(home._light_scheme() if is_instance_valid(home) and home.ready_ui else preferences.palette==1,preferences.accent)
     layer.theme=C.theme()
     for k in HOME.SIM_DEFAULTS:selection[k]=preferences[k]
     selection.physicsHz=480
@@ -186,8 +188,8 @@ func _preferences()->void:
     menu_audio.apply(preferences)
 
 func _save_settings()->void:
-    HOME.LABELS.localized=preferences.localized_names
-    C.accent(preferences.accent)
+    HOME.LABELS.configure(preferences)
+    C.apply_palette(home._light_scheme() if is_instance_valid(home) and home.ready_ui else preferences.palette==1,preferences.accent)
     layer.theme=C.theme()
     if not script_test:
         var store:=ConfigFile.new()
@@ -298,6 +300,7 @@ func _boot()->void:
     add_child(bay)
     home=HOME.new()
     home.bay=bay
+    home.input_profile=driver.hotas
     home.runtime=runtime
     dsh=DSH_RUNTIME.new()
     dsh.name="DshRuntime"
@@ -591,7 +594,7 @@ func _preview(model:String,view:int,prepared:=false) -> void:
         if home.section==2 and home.exhibit_fill>=0.:run_config.fuel=home.exhibit_fill
         bay.choose_backdrop(preferences.backdrop if home.section!=7 else 2)
         if not bay.inspect(runtime,run_config,model,view,home.charts.get(model,{}),activity):
-            _notice("无法加载机型  "+model)
+            _notice("无法加载机型  "+HOME.LABELS.title(model))
             return
         bay.rig.inspect(home.inspection if home.section in [2,6] else 0)
         driver.preview(true,bay.frame.state)
@@ -733,7 +736,7 @@ func _fly(remote:bool)->void:
     menu_audio.enter_flight()
     _dispose_controls()
     home.hide()
-    _loading("准备飞行   /   "+str(frame.own.id))
+    _loading("准备飞行   /   "+HOME.LABELS.title(frame.own.id))
     await get_tree().process_frame
     if mode!=State.OPENING:return
     cover.advance(1,"飞行模型已就绪")
@@ -1136,7 +1139,7 @@ func _notice(message:String)->void:
     var w:=clampf(C.font(0).get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+50.,235.,770.)
     banner=C.label(layer,message,24.,83.,w,45.,16)
     banner.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-    banner.add_theme_stylebox_override("normal",C.rect(Color("12181ef5"),15.,2,C.PALE))
+    banner.add_theme_stylebox_override("normal",C.rect(C.FLOATING,15.,2,C.PALE))
     get_tree().create_timer(3.7).timeout.connect(_expire_notice.bind(banner.get_instance_id()))
 
 func _expire_notice(id:int)->void:
@@ -1185,7 +1188,8 @@ func _configure_inputs()->void:
     binding_sheet.open(driver.hotas,is_instance_valid(home) and home._light_scheme())
     binding_sheet.closed.connect(func():
         binding_sheet.queue_free()
-        binding_sheet=null)
+        binding_sheet=null
+        if mode==State.MENU and home.section==4:home.redraw_page())
 
 func _command(key:String,value:=1.) -> void:
     if mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud) and hud.apps.trigger(key):
@@ -1291,7 +1295,7 @@ func _open_agent()->void:
         agent_panel.request_capture.connect(_attach_viewport_screenshot)
     else:
         layer.move_child(agent_panel,layer.get_child_count()-1)
-    var day_mode:bool=home._light_scheme() if (mode==State.MENU and is_instance_valid(home)) else false
+    var day_mode:=C.LIGHT
     var context:="replay" if mode==State.REPLAY else "pause" if mode==State.PAUSE else "menu"
     agent_panel.open(dsh,self,context,day_mode)
 
@@ -1305,6 +1309,7 @@ func _open_agent_settings()->void:
         home.agent_open=true
         home.flight_options=false
         home.appearance_open=false
+        home.language_open=false
         home.media_open=false
         if home.section==3:home.redraw_page()
         else:home._navigate(3)
@@ -1328,7 +1333,7 @@ func _open_llm_modal()->void:
     C.place(llm_modal,settings_view,x,y+6.,w,h-64.)
     settings_view.open_agent.connect(func():_close_llm_modal();_open_agent())
     settings_view.notice.connect(_notice)
-    settings_view.setup(dsh,false,"")
+    settings_view.setup(dsh,C.LIGHT,"")
     C.button(llm_modal,"返回智能体",x+w-204.,y+h-52.,184.,42.,func():_close_llm_modal();_open_agent(),"primary","arrow--left",16)
 
 func _close_llm_modal()->void:
@@ -1445,7 +1450,7 @@ func _input(e:InputEvent)->void:
             elif map!=null and map.visible:map.hide()
             elif mode==State.PAUSE:_toggle_pause()
             elif mode in [State.LOCAL,State.REMOTE]:_toggle_pause()
-            elif mode==State.MENU and home.section!=0:home._navigate(4 if home.section==8 else 0)
+            elif mode==State.MENU and home.section!=0 and not home.manual_back():home._navigate(4 if home.section==8 else 0)
             get_viewport().set_input_as_handled()
             return
         if mode==State.PAUSE and e.keycode==KEY_P and guide==null:
@@ -1550,7 +1555,6 @@ func _confirm_exit()->void:
     card.offset_top=-103.
     card.offset_right=245.
     card.offset_bottom=103.
-    var light:bool=is_instance_valid(home) and home._light_scheme()
     C.divider(card,0,0,490,206,C.PANEL)
     C.label(card,"退出模拟器？",22,15,418,43,23,C.INK,1)
     var text:="当前飞行将结束，已录制的回放会保留。" if mode in [State.PAUSE,State.REMOTE] else "回放将停止，录制文件会保留。" if mode==State.REPLAY else "即将关闭 PhysicalAirCombat。"
@@ -1576,7 +1580,6 @@ func _confirm_exit()->void:
         button.focus_neighbor_right=button.focus_next
         button.focus_neighbor_top=button.focus_previous
         button.focus_neighbor_bottom=button.focus_next
-    if light:C._light(card)
     cancel.grab_focus()
 
 func _cancel_exit()->void:

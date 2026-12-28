@@ -17,6 +17,111 @@ Vec cell_half(Vec half){
 }
 }
 
+JointPulse Debris::constrain(Debris& support,double h){
+    joint_load=0.;
+    if(!carrier || carrier!=support.serial || owner!=support.owner || h<=0.)return {};
+    if(mass<=0. || support.mass<=0. || fasteners.empty()){
+        carrier=0;
+        fasteners.clear();
+        return {};
+    }
+    const auto motion=[](const Debris& d){
+        const Frame frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians);
+        return Motion{d.pos,frame,d.vel,d.spin,Motion::box_tensor(d.mass,d.half),d.mass};
+    };
+    auto a=motion(*this),b=motion(support);
+    const double reduced=mass*support.mass/(mass+support.mass);
+    const Vec base=Vec::between(pos,support.pos);
+    struct Row {Vec r,s,bias,impulse{}; double soft=0.;};
+    // Up to five independent locations on a joint. An implicit damped
+    // spring acts at a common world point, with equal opposite impulses.
+    // Use the current mass centres, including shifts from local erosion.
+    std::array<Row,5> rows{};
+    const auto lost=[](const Debris& body,Vec local){
+        if(!body.material.lost)return false;
+        PartState box;
+        box.half=body.half;
+        return body.material.strain[MaterialGrid::at(box,local)]>=1.f;
+    };
+    std::size_t n=0;
+    for(auto& link:fasteners){
+        const Vec r=link.anchor-source_center,s=link.anchor-support.source_center;
+        if(n==rows.size() || lost(*this,r) || lost(support,s) || link.stiffness<=0.){
+            link.limit=0.;
+            continue;
+        }
+        const Vec p=a.basis.world(r-removed_center);
+        const Vec q=base+b.basis.world(s-support.removed_center);
+        const Vec common=(p+q)*.5;
+        auto& row=rows[n++];
+        row.r=a.basis.body(common);
+        row.s=b.basis.body(common-base);
+        const double damping=std::sqrt(link.stiffness*reduced);
+        row.soft=1./(h*(damping+h*link.stiffness));
+        row.bias=(p-q)*(h*link.stiffness*row.soft);
+    }
+    const auto relative=[&](const Row& r){return a.point_velocity(r.r)-b.point_velocity(r.s);};
+    for(int pass=0;pass<8;++pass){
+        std::size_t i=0;
+        for(const auto& pad:fasteners)if(pad.limit>0.){
+            auto& row=rows[i++];
+            for(const Vec axis:{a.basis.up,a.basis.right,a.basis.back}){
+                const auto inv=a.inverse_mass(row.r,axis)+b.inverse_mass(row.s,axis);
+                const auto error=relative(row)+row.bias+row.impulse*row.soft;
+                Vec next=row.impulse-axis*(axis.dot(error)/(inv+row.soft));
+                if(next.squared()>pad.limit*pad.limit*h*h)next=next.normalized()*(pad.limit*h);
+                const auto impulse=next-row.impulse;
+                a.apply(row.r,impulse);
+                b.apply(row.s,-impulse);
+                row.impulse=next;
+            }
+        }
+    }
+    vel=a.velocity;spin=a.omega;
+    support.vel=b.velocity;support.spin=b.omega;
+    JointPulse released;
+    std::size_t i=0;
+    for(auto& pad:fasteners)if(pad.limit>0.){
+        const auto& row=rows[i++];
+        const double force=row.impulse.length()/h;
+        joint_load+=force;
+        if(force<pad.limit*(1.-1.e-7))continue;
+        // Beyond yield, irreversible slip consumes the remaining
+        // ductile stroke. Solver passes themselves cause no fatigue.
+        pad.stroke-=h*std::max(0.,-row.impulse.normalized().dot(relative(row)));
+        if(pad.stroke>0.)continue;
+        auto pulse=JointPulse::measure(pad.stiffness,reduced,force,.065);
+        if(pulse.joules>released.joules)released=pulse;
+        pad.limit=0.;
+    }
+    std::erase_if(fasteners,[](const Fastener& p){return p.limit<=0.;});
+    if(fasteners.empty())carrier=0;
+    return released;
+}
+
+void Debris::advance_spray(double air,double density,double speed,bool submerged){
+    if(submerged){
+        spray.immerse(1.,fixed_dt);
+        return;
+    }
+    const double area=4.*(half.x*half.y+half.z*(half.x+half.y));
+    // The loose compartment has no pressure pump. Rotational acceleration
+    // and airflow at the open coupling still expel carried liquid.
+    if(fuel>0. && spray.vent_area>0.){
+        constexpr double rho=790.;
+        const double head=std::min(half.y*2.,std::cbrt(fuel/rho));
+        const double acceleration=gravity+spin.cross(spin.cross(leak_point-removed_center)).length();
+        const double jet=std::sqrt(2.*head*acceleration+density*speed*speed/rho);
+        const double paid=std::min({fuel,std::max(0.,mass-.001),rho*jet*spray.vent_area*.61*fixed_dt});
+        fuel-=paid;
+        mass-=paid;
+        const double fine=-std::expm1(-(.042+.014*jet+.000019*density*speed*speed));
+        spray.mist_kg+=paid*fine;
+        spray.vented_kg+=paid*(1.-fine);
+    }
+    spray.react(air,density,speed,0.,area);
+}
+
 void Debris::measure_cluster(){
     half={};cluster_inertia={};
     mass=work_capacity=0.;
@@ -214,8 +319,11 @@ FragmentSet Debris::erode(Motion& body,Vec point,Vec normal,double work,bool wat
     chips.origin=body.pos;
     chips.wet=water;
     const double fraction=double(available-kept)/available;
-    chips.fuel=water?0.:fuel*fraction;
-    fuel*=1.-fraction;
+    chips.fuel=fuel*fraction;
+    fuel-=chips.fuel;
+    chips.spray=spray.take(fraction);
+    chips.ground_contact=true;
+    chips.disperse(chips.spray.heat,chips.work,4.*cell.x*cell.z);
     Vec displaced{};
     for(int i=0;i<count;++i){
         if(!torn[i]&&(!label[i]||label[i]==largest))continue;
@@ -224,6 +332,7 @@ FragmentSet Debris::erode(Motion& body,Vec point,Vec normal,double work,bool wat
         const auto arm=center(half,i)-removed_center;
         auto& chip=chips.shards.emplace_back();
         chip.part=part;chip.mass=kg;chip.center=body.basis.world(arm);
+        chip.heat=water?0.:chips.spray.fire;
         chip.half=cell;chip.axes=body.basis;
         chip.velocity=body.point_velocity(arm);
         chip.omega=body.basis.world(body.omega);

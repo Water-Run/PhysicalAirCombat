@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
+const C=preload("res://carbon.gd")
 ## The clean orthographic projection uses the packed model geometry.
 static var cache:Dictionary={}
 var model:=""
@@ -14,4 +15,4 @@ func _draw()->void:
     var texture:Texture2D=cache[model]
     var extent:=texture.get_size()
     var span:=extent*minf(size.x/extent.x,size.y/extent.y)
-    draw_texture_rect(texture,Rect2((size-span)*.5,span),false,Color("eff6ff") if active else Color("a8bbcd"))
+    draw_texture_rect(texture,Rect2((size-span)*.5,span),false,C.PALE if active else C.MUTED)

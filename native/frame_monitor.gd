@@ -105,7 +105,7 @@ func _text(s:String,x:float,y:float,tint:Color,weight:=0,px:=14)->void:
     draw_string(C.font(weight),Vector2(x,y),s,HORIZONTAL_ALIGNMENT_LEFT,-1,px,tint)
 
 func _draw()->void:
-    draw_rect(Rect2(Vector2.ZERO,size),Color("10151dea"))
+    draw_rect(Rect2(Vector2.ZERO,size),C.FLOATING)
     draw_rect(Rect2(0,0,size.x,2.),C.BLUE)
     _text("性能",14,25,C.INK,1,16)
     _text("最近 %.1f 秒"%minf(10.,span*.001),68,25,C.MUTED)
@@ -116,7 +116,7 @@ func _draw()->void:
     var area:=Rect2(14,78,size.x-28,59)
     for i in 3:
         var h:=area.position.y+area.size.y*i*.5
-        draw_line(Vector2(area.position.x,h),Vector2(area.end.x,h),Color("394150"))
+        draw_line(Vector2(area.position.x,h),Vector2(area.end.x,h),C.RULE)
     for pair in [[peaks,C.PALE],[physics,C.GOOD]]:
         var points:=PackedVector2Array()
         for i in BUCKETS:

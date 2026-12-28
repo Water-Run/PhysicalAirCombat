@@ -50,6 +50,18 @@ double Planform::lift(double alpha) const {
     return std::lerp(a.cl,b.cl,saturate((alpha-a.alpha)/(b.alpha-a.alpha)));
 }
 
+namespace {
+constexpr double elevator_stop=.406;
+}
+
+void Structure::initialize_trim(double pitch){
+    // At air-start the FDM and control system have already balanced the
+    // aircraft with its actual stores. Start both hinges at that incidence,
+    // otherwise the first servo stroke injects an artificial pitch pulse.
+    const double incidence=(spec_.canard?1.:-1.)*std::clamp(pitch,-1.,1.)*elevator_stop;
+    for(auto& wing:lifting_)wing.elevator.angle=incidence;
+}
+
 void Hinge::drive(double demand,double stop,double max_rate,double inertia,double capacity,
                   double supply,double integrity,double restoring,double flow_angle) {
     pressure=saturate(supply);
@@ -94,7 +106,7 @@ Vec Structure::surface_point(int side,Vec p,double fraction,double angle) const 
     const auto warped=[&](Vec v){return v+wing.offset(plan,v);};
     const auto pivot=[&](double r){return warped(plan.at(r).point(side,fraction));};
     const Vec position=warped(p);
-    if(std::abs(angle)<1.e-9 || x<(fraction<.5?plan.slat_start_m:plan.flap_start_m))return position;
+    if(std::abs(angle)<1.e-9)return position;
     const auto center=pivot(x);
     const double h=.006*spec_.span_m;
     const auto axis=(pivot(x+h)-pivot(x-h)).normalized()*(side?1.:-1.);
@@ -175,7 +187,6 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double lever=std::clamp(1.-.325*(1.-projection),.44,1.);
     const double lift_fraction=ElasticAirframe::wing_fraction(spec_);
     const double flap_stop=plan.flap_angle*radians;
-    const double elevator_stop=.406;
     // The F-5E spring stop follows the gear linkage. The same family
     // geometry for the F-5A and F-20 is an estimate. A normalized keyboard
     // command supplies the ordinary stick force, without a stop override.
@@ -184,7 +195,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double aileron_up=linkage*(spring_stop?35.*radians:.391);
     const double aileron_down=linkage*(spring_stop?25.*radians:.391);
     const double rudder_stop=.417;
-    const bool slats=spec_.id!="F-15C" && spec_.id!="F-5E";
+    const bool slats=spec_.id!="F-15C" && spec_.id!="F-5E" && spec_.id!="J-12";
     const double leading=slats?std::max(a.flaps,smooth(275.,1300.,q)*smooth(spec_.critical_aoa_deg*.35,
                 spec_.critical_aoa_deg*.79,base)*(1.-smooth(.89,1.21,f.mach))):0.;
     const double alpha=base*radians,beta=f.beta_deg*radians;
@@ -704,6 +715,56 @@ void Structure::prune_span(int side){
     }
 }
 
+// A through-tear removes both facing sheets of a wet bay. Track only
+// intersections with the actual fuel box. The pressure work that tore the
+// sheets has already been charged by crush(), not by the fuel network.
+void Structure::route_wet_box(int side){
+    const auto& plan=spec_.plan;
+    const auto& box=plan.wet;
+    const auto& skin=lifting_[side];
+    if(!skin.pierced && !parts_[WingL+side].detached)return;
+    // Each rib bay is a baffle. All bays still draw from one recorded tank
+    // on that side, so a lost outer section cannot duplicate its contents.
+    for(int i=0;i<span_cells;++i){
+        const bool outer=i>=span_cells/2;
+        const int first=outer?split:0;
+        const double start=span_at(plan,first),end=span_at(plan,first+split);
+        const double dx=(end-start)/(span_cells/2);
+        const double x0=std::max(box.inner,start+dx*(i%(span_cells/2)));
+        const double x1=std::min(box.outer,start+dx*(i%(span_cells/2)+1));
+        if(x0>=x1)continue;
+        const double x=.5*(x0+x1);
+        const auto rib=plan.at(x);
+        const auto half=Vec{(x1-x0)*.5,.5*rib.depth*box.depth,.5*(box.back-box.front)*rib.chord()};
+        auto centre=rib.point(side,(box.front+box.back)*.5);
+        const bool severed=outer&&parts_[WingL+side].detached;
+        if(severed){
+            // At a broken transverse spar only the inboard cross section
+            // can drain. Do not count the absent downstream walls.
+            const double flow_area=4.*half.y*half.z;
+            effects_.apertures.push_back({side,{(side?-1.:1.)*half.x,-.5*half.y,0.},
+                                           flow_area*.5,centre,half});
+            break;
+        }
+        double area=0.,moment=0.;
+        for(int j=0;j<depth_cells;++j){
+            if(!skin.hole(i,j))continue;
+            const double u0=std::max(box.front,double(j)/depth_cells);
+            const double u1=std::min(box.back,double(j+1)/depth_cells);
+            if(u1<=u0)continue;
+            const double face=(x1-x0)*(u1-u0)*rib.chord();
+            area+=face;
+            moment+=face*rib.chord()*.5*(u0+u1-box.front-box.back);
+        }
+        if(area==0.)continue;
+        // Folded edges and ribs throttle discharge through a torn sheet.
+        // Effective flow cannot exceed the supply cross-section of the bay.
+        const double clear=std::min(area,4.*half.y*half.z);
+        for(double surface:{-1.,1.})
+            effects_.apertures.push_back({side,{0.,surface*half.y,moment/area},clear,centre,half});
+    }
+}
+
 void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,int interval,int panel){
     if(!(work>=0.) || !std::isfinite(work))throw std::invalid_argument("Invalid contact work");
     if(part<0 || part>=part_count || !point.finite() || !impulse.finite() ||
@@ -737,6 +798,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
     const double cut=std::clamp(radius,.08,1.32*depth);
     const double r2=cut*cut;
     const double initial_mass=module.mass+removed_[part];
+    const double post_buckling=compressive_fraction(part);
     constexpr int across=span_cells/2;
     // Use exactly the same material mass in both the erosion and the
     // disconnected-patch pass, including changes of taper at a rib.
@@ -763,8 +825,8 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
         for(int j=0;j<depth_cells;++j){
             const double u=(j+.5)/depth_cells;
             const double hinge=u<.115?.115:plan.hinge;
-            const double deflection=u<.115?wing.slat.angle:u<plan.hinge?0.:
-                                    part<WingL?wing.flap.angle:wing.aileron.angle;
+            const double deflection=u<.115?(x<plan.slat_start_m?0.:wing.slat.angle):u<plan.hinge?0.:
+                                    part<WingL?(x<plan.flap_start_m?0.:wing.flap.angle):wing.aileron.angle;
             const auto center=surface_point(side,rib.point(side,u),hinge,deflection);
             // Pressure acts on the face, not only its centre. In
             // particular, a chordwise bay on a large aircraft can be
@@ -782,7 +844,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
             const double match=panel<0 || (u<.115?0:u<plan.hinge?1:2)==panel?1.:.37;
             const double kg=.634*initial_mass*8.*half.x*half.y*half.z/volume;
             // Estimated specific plastic work for the game's shell and webs.
-            const double required=kg*material*section_material(spec_,part).specific_work()*
+            const double required=kg*material*section_material(spec_,part).specific_work()*post_buckling*
                                   std::max(.19,module.integrity())*(1.-.68*module.fire);
             candidates[count++]={center,half,weight*match,kg,required,row,j};
             total+=weight*match;

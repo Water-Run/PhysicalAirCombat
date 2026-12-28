@@ -107,12 +107,12 @@ func _label(text:String,where_:Vector2,col:Color,px:=16)->void:
             break
     if not found:return
     occupied.append(region)
-    draw_rect(region,Color("10151ce6"))
+    draw_rect(region,C.FLOATING)
     draw_rect(Rect2(region.position,Vector2(3.,height)),col)
-    draw_string(font,region.position+Vector2(13.,height*.5+px*.36),text,HORIZONTAL_ALIGNMENT_LEFT,int(width-20.),px,Color("f4f4f4"))
+    draw_string(font,region.position+Vector2(13.,height*.5+px*.36),text,HORIZONTAL_ALIGNMENT_LEFT,int(width-20.),px,C.INK)
 
 func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,alt:float,speed:float,friend_:bool,object_:bool,ident:="",bounds:=Rect2())->void:
-    var hue:=Color("f1c21b") if object_ else Color("78a9ff") if friend_ else Color("ff8389")
+    var hue:=C.WARN if object_ else C.PALE if friend_ else C.DANGER
     var fields:=PackedStringArray()
     var f:int=options.marker_fields
     if f&1:fields.append(title)
@@ -154,7 +154,7 @@ func _draw()->void:
         var hide_enemy:bool=int(options.label_filter)==2
         if not hide_friend:_marker(size*Vector2(.557,.304),Vector2.UP,true,NAMES.title(frame.id,options.naming),1784.,2610.,197.,true,false)
         if not hide_enemy:_marker(Vector2.ZERO,Vector2(1.,-.322),false,"目标 02",5040.,3230.,229.,false,false)
-        if options.get("own_marker",true):_marker(size*Vector2(.5,.53),Vector2.ZERO,true,"本机  "+frame.id,0.,1780.,142.,true,false,"preview",preview_box)
+        if options.get("own_marker",true):_marker(size*Vector2(.5,.53),Vector2.ZERO,true,"本机  "+NAMES.title(frame.id,options.naming),0.,1780.,142.,true,false,"preview",preview_box)
         if options.feedback:
             var sample:String=["本机受损","本机受损  右外翼","03:10.125   本机受损  右外翼   整机 93.5 %"][int(options.get("feedback_level",1))]
             _toast(sample,C.WARN)
@@ -180,7 +180,7 @@ func _draw()->void:
     if options.get("own_marker",true) and int(frame.own.end)!=6:
         if eye.inside() and scene.target<0:
             if options.labels and int(options.label_filter)!=1:
-                _label("本机  "+NAMES.title(frame.own.id,options.naming),Vector2(size.x*.5,36.),Color("84dfff"),15)
+                _label("本机  "+NAMES.title(frame.own.id,options.naming),Vector2(size.x*.5,36.),C.TEAL,15)
         else:sheets.push_front([frame.own])
     for sheet in sheets:
         for other in sheet:
@@ -258,7 +258,7 @@ func _toast(note:String,color:Color,bar:float=-1.)->void:
             top_line=other.end.y+5.
             rect.position.y=top_line
     occupied.append(rect)
-    draw_rect(rect,Color("10151cde"))
+    draw_rect(rect,C.FLOATING)
     draw_rect(Rect2(rect.position,Vector2(3.,33.)),color)
     draw_string(font,rect.position+Vector2(15,22),note,HORIZONTAL_ALIGNMENT_LEFT,int(w-23),16,C.INK)
     if bar>=0.:draw_rect(Rect2(rect.position+Vector2(0,31),Vector2(w*bar,2)),color)
@@ -376,6 +376,6 @@ func _callout(text:String,pos:Vector2,tint:Color,ident:String,box:Rect2)->void:
     draw_line(anchor,end,line,1.,true)
     draw_arc(pos,4.,0.,TAU,20,Color("08111abf"),2.6,true)
     draw_arc(pos,4.,0.,TAU,20,tint,1.35,true)
-    draw_rect(selected,Color("080f19b0"))
+    draw_rect(selected,C.FLOATING)
     draw_rect(Rect2(selected.position,Vector2(2.,23.)),tint)
-    draw_string(font,selected.position+Vector2(10.,16.5),text,HORIZONTAL_ALIGNMENT_LEFT,int(w-15.),px,Color("f4f4f4"))
+    draw_string(font,selected.position+Vector2(10.,16.5),text,HORIZONTAL_ALIGNMENT_LEFT,int(w-15.),px,C.INK)

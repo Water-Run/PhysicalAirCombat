@@ -6,7 +6,7 @@ const GROUPS:=["运动","操纵","系统"]
 const KEYS:=[["tas","altitude","nz"],["roll","pitch","alpha"],["fuel","volts","qbar"]]
 const LABELS:=[["真空速","气压高度","法向过载"],["滚转角","俯仰角","迎角"],["剩余燃油","母线电压","动压"]]
 const UNITS:=[["km/h","m","g"],["°","°","°"],["kg","V","kPa"]]
-const COLORS:=[Color("78a9ff"),Color("42be65"),Color("ffac63")]
+
 const EVENTS:={"lightning":"雷电放电","lightning_contact":"雷击接触","spawn":"任务开始","start":"启动","power":"供电","gear":"起落架","flaps":"襟翼","arm":"总控",
     "irst":"红外搜索跟踪","taxi_lights":"滑行灯","landing_lights":"着陆灯","escape_handle":"弹射拉环","canopy_release":"座舱盖分离","seat_release":"人椅分离","parachute":"主伞张开",
     "crew_safe":"机组着陆","crew_lost":"机组遇难","seat_failed":"座椅受阻","strut_loss":"支柱脱落",
@@ -56,8 +56,8 @@ func record(frame:Dictionary)->void:
 # a measurement. In particular a missing field does not imply a miss.
 static func describe(event:Dictionary,slot:=-1)->String:
     var title:String=EVENTS.get(event.key,event.key)
-    if event.key not in ["direct","proximity","collision","inert_contact","inert_exit","ricochet"] or not event.has("workJ"):return title
-    var received:bool=event.actor==slot if event.key=="collision" else event.target==slot
+    if not event.has("workJ"):return title
+    var received:bool=_receiver(event)==slot
     var subject:="" if slot<0 else ("本机" if received else "对方")
     var joules:=float(event.workJ)
     if event.key=="proximity":title="近炸"
@@ -72,12 +72,15 @@ static func area(square_m:float)->String:
     if square_m>=.1:return "%.3f m²"%square_m
     return "%.1f cm²"%(square_m*10000.)
 
+static func _receiver(event:Dictionary)->int:
+    return int(event.target if event.key in ["direct","proximity","inert_contact","inert_exit","ricochet"] else event.actor)
+
 # The first surface at trigger time can differ from the receiving surfaces.
 # Older tapes lack this breakdown. Do not infer it from later damage.
 static func receipt(event:Dictionary,frame:Dictionary)->Dictionary:
     var received:Array=event.get("received",[])
     if received.is_empty():return {}
-    var slot:=int(event.actor if event.key=="collision" else event.target)
+    var slot:=_receiver(event)
     var model:=str(frame.own.id) if int(frame.slot)==slot else ""
     for peer in frame.get("peers",[]):
         if int(peer.slot)==slot:model=str(peer.id)
@@ -124,8 +127,9 @@ func graph(surface:Control,group:int,interval:float)->void:
         for point in points:
             if absf(mark-point[0])<absf(mark-nearest[0]):nearest=point
         var x:float=140.+(nearest[0]-start)/span*(w-153.)
-        surface.draw_line(Vector2(x,0.),Vector2(x,surface.size.y-38.),Color("ffffff80"),1.3)
+        surface.draw_line(Vector2(x,0.),Vector2(x,surface.size.y-38.),C.MUTED,1.3)
         surface.draw_string(C.font(2),Vector2(2,surface.size.y-9.),stamp(nearest[0]),HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.PALE)
+    var colors:=[C.PALE,C.GOOD,C.TRAJECTORY]
     for i in 3:
         var y:=i*h
         var k:=1+group*3+i
@@ -143,20 +147,20 @@ func graph(surface:Control,group:int,interval:float)->void:
             var v:float=mid-range_*.5*sign_
             var level:="%.2f"%v if absf(v)<30. else "%.1f"%v
             var height:float=y+h*.54+(h-52.)*.5*sign_
-            surface.draw_line(Vector2(140.,height),Vector2(w-13.,height),Color("ffffff27"))
+            surface.draw_line(Vector2(140.,height),Vector2(w-13.,height),C.RULE)
             surface.draw_string(C.font(2),Vector2(81.,height+4.),level,HORIZONTAL_ALIGNMENT_RIGHT,54.,12,C.MUTED)
         for j in pixels.size():
             pixels[j].y=y+h*.54-(pixels[j].y-(high+low)*.5)/range_*(h-52.)
         surface.draw_line(Vector2(0,y),Vector2(w,y),C.RULE,1.)
         for column in 5:
             var x:=140.+(w-153.)*column*.25
-            surface.draw_line(Vector2(x,y+15.),Vector2(x,y+h-12.),Color("ffffff1a"))
+            surface.draw_line(Vector2(x,y+15.),Vector2(x,y+h-12.),C.GRID)
             if i==2:
                 surface.draw_string(C.font(2),Vector2(x-21.,y+h+24.),stamp(start+span*column*.25),
                     HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.MUTED)
         surface.draw_string(C.font(),Vector2(0,y+29.),LABELS[group][i],HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.MUTED)
         var text:="%.2f"%nearest[k] if absf(nearest[k])<100. else "%.0f"%nearest[k]
-        surface.draw_string(C.font(2),Vector2(0,y+61.),text,HORIZONTAL_ALIGNMENT_LEFT,-1,22,COLORS[i])
+        surface.draw_string(C.font(2),Vector2(0,y+61.),text,HORIZONTAL_ALIGNMENT_LEFT,-1,22,colors[i])
         surface.draw_string(C.font(2),Vector2(0,y+88.),UNITS[group][i],HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.MUTED)
-        if pixels.size()>1:surface.draw_polyline(pixels,COLORS[i],2.,true)
-        if pixels.size()>0:surface.draw_circle(pixels[-1],3.4,COLORS[i])
+        if pixels.size()>1:surface.draw_polyline(pixels,colors[i],2.,true)
+        if pixels.size()>0:surface.draw_circle(pixels[-1],3.4,colors[i])

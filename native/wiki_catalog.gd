@@ -3,6 +3,7 @@ extends RefCounted
 ## Local, searchable aircraft handbook. All drawings are qualitative unless
 ## explicitly labelled as a calculation. References are in docs/handbook.md.
 const AIRCRAFT=preload("res://aircraft_guide.gd")
+const LABELS=preload("res://designations.gd")
 const PERF=preload("res://performance.gd")
 const GROUPS:={
     "操纵面":"settings--adjust","飞行原理":"windy","发动机":"power",
@@ -368,5 +369,5 @@ func rows()->Array:
         for id in articles:
             var a:Dictionary=articles[id]
             if a.group!=group:continue
-            list.append(["wiki/"+id,group,a.title,a.term+(" 历史 沿革 三维 模型 参数" if a.has("model") else " "+preload("res://wiki_history.gd").concept(id))+" "+a.lead+" "+a.principle+" "+a.observe+" "+a.limits+" "+" ".join(a.aircraft)])
+            list.append(["wiki/"+id,group,a.title,a.term+(" 历史 沿革 三维 模型 参数" if a.has("model") else " "+preload("res://wiki_history.gd").concept(id))+" "+a.lead+" "+a.principle+" "+a.observe+" "+a.limits+" "+" ".join(a.aircraft.map(LABELS.keywords))])
     return list

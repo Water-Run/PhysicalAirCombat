@@ -47,6 +47,6 @@ func _draw()->void:
     for i in mini(4,lines.size()):
         var row:Array=lines[i]
         var y:=39.*i
-        draw_rect(Rect2(0.,y,size.x,37.),Color("10151deb"))
+        draw_rect(Rect2(0.,y,size.x,37.),C.FLOATING)
         draw_rect(Rect2(0.,y,3.,37.),row[1])
         draw_string(C.font(0),Vector2(13.,y+25.),row[0],HORIZONTAL_ALIGNMENT_LEFT,size.x-22.,16,row[1])

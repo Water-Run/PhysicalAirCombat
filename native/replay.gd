@@ -94,7 +94,7 @@ func build()->void:
     var x:=maxf(20.,(size.x-1232.)*.5)
     var y:=size.y-282.
     var w:=size.x-2.*x
-    C.divider(self,x,y,w,261.,Color("10161ef5"))
+    C.divider(self,x,y,w,261.,C.FLOATING)
     C.divider(self,x,y,w,3.,C.BLUE)
     C.label(self,"飞行回放",x+19.,y+9.,132.,37.,21,C.INK,1)
     stamp=C.label(self,"",x+137.,y+9.,284.,37.,16,C.PALE,2)

@@ -212,6 +212,22 @@ class Contract(unittest.TestCase):
         for bad in (dict(testHeight=-1),dict(testSpeed=40,testSink=50),dict(players=2),dict(testDirection=4)):
             with self.assertRaises(Rejected):self.sim.request("start",config=dict(sandbox=1,**bad))
 
+    def test_air_start(self):
+        cfg=dict(aircraft="F-15C",wingman="F-15C",opponent="F-15C",scenario=4,weather=0,
+                 airStart=dict(height=9300,speed=298,lateral=22,trail=26,step=4))
+        f=self.sim.start(**cfg)
+        self.assertEqual([v["id"] for v in f["peers"]],["F-15C","F-15C"])
+        self.assertAlmostEqual(f["state"]["tas"],298.,delta=.1)
+        self.assertGreater(f["own"]["position"][2],9300.)
+        for a,dy in zip(f["peers"],[4,-4]):
+            self.assertAlmostEqual(a["position"][2]-f["own"]["position"][2],dy,delta=.01)
+            self.assertGreater(sum(x*x for x in a["velocity"]),290.**2)
+        self.assertGreater(self.sim.frame(45)["state"]["tas"],293.)
+        for invalid in [dict(scenario=1),dict(players=2),dict(airStart=[]),
+                        dict(airStart=dict(lateral=0)),dict(airStart=dict(height=-1))]:
+            with self.assertRaises(Rejected):
+                self.sim.start(**{**cfg,**invalid})
+
     def test_pair_editor(self):
         cfg=dict(aircraft="F-15C",loadout=3,weather=0,sandbox=1,testHeight=1250,testSpeed=130,
                  testPitch=1,testPair=True,testPeer="MiG-29A",testPeerSpeed=176,

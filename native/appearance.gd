@@ -75,7 +75,7 @@ func _card(b:Button,kind:int,active:bool)->void:
             b.draw_rect(Rect2(x+8.,y+41.,w*.38,27.),panel)
             var path:=PackedVector2Array()
             for j in 5:path.append(Vector2(x+12.+(w*.38-8.)*j/4.,y+[63.,57.,60.,50.,46.][j]))
-            b.draw_polyline(path,C.BLUE if white else C.PALE,2.,true)
+            b.draw_polyline(path,C.BLUE if white else C.MEDIA_ACCENT,2.,true)
             b.draw_rect(Rect2(x+8.,y+76.,w*.28,3.),ink)
             if kind==2:b.draw_texture_rect(SCREEN,Rect2(x+w*.5-29.,y+84.,21.,21.),false,ink)
             if kind==3:

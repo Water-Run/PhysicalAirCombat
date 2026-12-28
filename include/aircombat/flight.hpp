@@ -51,6 +51,13 @@ struct TestConditions {
     Path path(const Airframe& own) const;
 };
 
+// Optional air-start geometry, in local runway axes. The solver owns
+// attitude and velocity from the first integration step onward.
+struct AirStart {
+    double height=2410.,speed=170.;
+    double lateral=145.,trail=154.,step=9.;
+    double separation=5025.,offset=475.;
+};
 struct Mission {
     std::string aircraft="F-20";
     Scenario scenario=Scenario::free;
@@ -74,11 +81,18 @@ struct Mission {
     bool measured=false;
     double wind_north=0.,wind_east=0.,temperature=15.,pressure_msl=1013.25;
     TestConditions test{};
+    std::optional<AirStart> airborne;
 };
 
 struct ReceivedWork {
     int part;
     double work, opening;
+};
+
+struct ResonatorSample {
+    int part=-1;
+    Vec half{},strike{}; // metres in the struck member's axes
+    double mass_kg=0.,plastic=0.,fracture_j=0.;
 };
 
 struct FlightEvent {
@@ -96,6 +110,7 @@ struct FlightEvent {
     Vec first_axis{};
     std::vector<ReceivedWork> received{};
     JointPulse sound{};
+    ResonatorSample resonator{};
     void account(int receiver_part,double joules,double opening);
 };
 
@@ -244,6 +259,7 @@ struct AircraftSlot {
     double canopy=0,canopy_target=0,life=0,ground_time=0,impact_time=0,previous_sink=0;
     double sweep=0;
     double contact_energy=0.;
+    SurfaceWork surface_work{};
     std::array<double,part_count> contact_work{};
     // Outflow leaves the rigid bodies as a continuum. Do not also
     // count the same kilograms in the mass of a loose tank.
@@ -320,6 +336,17 @@ struct Debris {
     std::vector<LooseCell> cluster{};
     std::vector<int> sheet_rails{};
     Vec cluster_inertia{};
+    SurfaceWork surface_work{};
+    unsigned support_mask=0;
+    FuelSpray spray{};
+    Vec leak_point{};
+    // A detached parent can still carry its own control surfaces. Each
+    // constraint is solved once, on its child, keyed by the parent's serial.
+    unsigned carrier=0;
+    std::vector<Fastener> fasteners{};
+    double joint_load=0.;
+    JointPulse constrain(Debris& support,double h);
+    void advance_spray(double air,double density,double speed,bool submerged);
     void measure_cluster();
     FragmentSet erode_cluster(Motion& body,Vec point,Vec normal,double work,bool water);
     Vec contact_corner(int corner) const;

@@ -29,7 +29,9 @@ struct FragmentSet {
     int owner=-1;
     unsigned serial=0;
     double age=0., fuel=0., work=0.;
-    bool wet=false;
+    bool wet=false,ground_contact=false;
+    FuelSpray spray{};
+    void disperse(double heat,double work_j,double area);
     std::vector<Shard> shards;
     std::vector<GroundMark> marks;
     // Aggregate statistics are also available to deterministic QA clients.

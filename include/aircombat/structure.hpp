@@ -26,6 +26,15 @@ constexpr int engine_part(int i) { return i<2 ? MotorL+i : ExtraMotor+i-2; }
 struct SectionMaterial {
     double density,young,yield,ductility; // SI, terminal plastic strain
     double specific_work()const{return (yield*.5/young+ductility)*yield/density;}
+    // Simply supported rectangular sheet, uniaxial compression. Frames
+    // keep carrying load after the stock between them has buckled.
+    double effective_width(Planform::Support panel) const {
+        if(panel.width<=0. || panel.gauge<=0.)return 1.;
+        const double ratio=panel.gauge/panel.width;
+        constexpr double nu=.33, pi=std::numbers::pi;
+        const double elastic=4.*pi*pi*young*ratio*ratio/(12.*(1.-nu*nu));
+        return std::lerp(std::sqrt(saturate(elastic/yield)),1.,panel.framed);
+    }
 };
 SectionMaterial section_material(const Airframe&,int);
 
@@ -55,7 +64,21 @@ struct JointPulse {
                 .5*force*force/stiffness,natural*zeta};
     }
 };
-struct PartState {
+inline constexpr double jet_fuel_heat_j_kg=42.8e6;
+// One control volume per wet location. The same mass balance follows
+// a tank into a loose piece or a packet of smaller fragments.
+struct FuelSpray {
+    double mist=0.,heat=0.,fire=0.,scorch_m2=0.;
+    // Released mass is already absent from the tank. Integrate dispersion
+    // and oxidation separately so the renderer never spends it twice.
+    double mist_kg=0.,vented_kg=0.,burned_kg=0.,burn_kg_s=0.,flash_kg=0.;
+    double hot_products_kg=0.,lightoff_kg=0.,runoff_kg=0.,vent_area=0.;
+    void react(double pressure_ratio,double density,double speed,double opening,double surface);
+    void immerse(double fraction,double seconds);
+    FuelSpray take(double fraction);
+};
+
+struct PartState : FuelSpray {
     Vec center{}, half{};
     int parent=-1;
     double mass=0;
@@ -63,9 +86,9 @@ struct PartState {
     Vec applied_load{},payload_half{};
     Vec air_force{},air_moment{},incident{};
     double reference_area=0.,bending_ratio=0.;
-    double stress=0, fatigue=0, mount=1, fire=0;
+    double stress=0, fatigue=0, mount=1;
     Vec breach{};
-    double mist=0.,heat=0.,local_work=0.;
+    double local_work=0.;
     double residual_strain=0.,opened_m2=0.;
     double plastic_loss=0.; // Mass-weighted part of the surviving stock already yielded
     bool breached=false,contained=false,internal_engine=false;
@@ -83,11 +106,19 @@ struct Impact {
     double footprint=0.; // distributed proof load, 0 for point contact
 };
 
+// A group of structural ties on one fastener location. Material-space
+// anchors are measured before the carrier leaves the main body.
+struct Fastener {
+    Vec anchor{};
+    double stiffness=0.,limit=0.,stroke=0.;
+};
+
 struct Separation {
     int part;
     Vec offset, impulse, spin;
     double mass;
     JointPulse release{};
+    std::vector<Fastener> retained{};
 };
 
 struct Physiology {
@@ -213,6 +244,7 @@ struct InstalledUnit {
 class Structure {
 public:
     explicit Structure(const Airframe&);
+    void initialize_trim(double pitch);
     const std::array<PartState,part_count>& parts() const { return parts_; }
     const Airframe& spec() const {return spec_;}
     const PartState& part(int i) const {return parts_.at(i);}
@@ -250,11 +282,14 @@ public:
     double missing(int part)const;
     double residual_work(int part)const;
     double collapse_pressure(int part)const;
+    double compressive_fraction(int part)const;
     double collapse_work()const;
     void nearby(Vec point,double severity);
     BurstWork rod_slice(Vec origin,Vec axis,double radius,double energy_j,int skip_part=-1);
     BurstWork burst(Vec origin,Vec axis,double radius,double energy_j,double ring_fraction,Vec nearest={});
     void breach_fuel(int part,Vec point,double mist,double heat,bool keep_site=false);
+    int leak_carrier(int tank,Vec exit_point) const;
+    FuelSpray release_spray(int id){return parts_.at(id).take(1.);}
     int closest(Vec point) const;
     struct AirLoads {
         AirGradient gradient{};
@@ -361,12 +396,13 @@ private:
     std::vector<Front> fronts_;
     bool propagating_=false;
     void damage_equipment(int id,Vec hit,double radius,double work);
-    struct FeedLine {double charge=0.,temperature=0.,inhibitor=0.;};
+    struct FeedLine {double charge=0.,temperature=0.,inhibitor=0.,requested_kg_s=0.;};
     std::array<FeedLine,max_engines> lines_{};
     std::array<Vec,2> water_moment_{};
     void feed_fire(const FlightState&,const SystemsState&);
     void age_equipment(const FlightState&);
     void route_equipment();
+    void route_wet_box(int side);
     void module(int id,int parent,Vec center,Vec half);
     void join(int a,int b,int part,bool joint);
     void remass(int part,double mass);

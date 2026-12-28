@@ -71,7 +71,7 @@ func setup(devices:ROUTER,back:Callable)->void:
     width=minf(size.x-108.,1192.)
     var left:=(size.x-width)*.5
     var top:=clampf(size.y*.062,14.,76.)
-    C.divider(self,0.,0.,size.x,size.y,Color("080b10fb"))
+    C.divider(self,0.,0.,size.x,size.y,C.BASE)
     C.label(self,"飞行操纵",left,top,340.,57.,32,C.INK,1)
     C.button(self,"返回",left+width-141.,top+3.,141.,48.,back,"secondary","arrow--left")
     query.name="ControlSearch"
@@ -103,7 +103,7 @@ func refresh()->void:
         if not matches_terms(row,terms):continue
         if current!=row[0]:
             current=row[0]
-            C.divider(table,0.,y,w,33.,Color("172334"))
+            C.divider(table,0.,y,w,33.,C.TINT)
             C.label(table,current,14.,y,w-22.,33.,15,C.PALE,1)
             y+=33.
         var name_label:=C.label(table,row[1],14.,y+4.,w*.34-18.,39.,17)

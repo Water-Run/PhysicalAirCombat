@@ -11,4 +11,5 @@ fs.mkdirSync("local/bake",{recursive:true});
 const tool = path.resolve("local/bake/export.mjs");
 await build({entryPoints:["tools/modeler/export.ts"],bundle:true,platform:"node",target:"node22",
   format:"esm",outfile:tool,packages:"external",logLevel:"warning",sourcemap:true});
-await import(pathToFileURL(tool).href);
+const {bakeSelected} = await import(pathToFileURL(tool).href);
+bakeSelected(process.argv.slice(2));

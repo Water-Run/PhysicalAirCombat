@@ -3,6 +3,7 @@ extends Control
 ## Single reader for model-backed exhibits. The index owns selection and
 ## navigation. The reader owns a private viewport and never steps the sortie.
 const C=preload("res://carbon.gd")
+const BOOK=preload("res://handbook.gd")
 const RIG=preload("res://rig.gd")
 const STUDIO=preload("res://bay.gd")
 signal follow(key:String)
@@ -37,25 +38,45 @@ var data_h:=0.
 var custom:Dictionary={}
 var scene_aircraft:=false
 
-func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=218.)->void:
-    set_meta("fixed_preview",true)
-    inset=clampf(size.x*.038,24.,56.)
+var controls_span:=0.
+var tools:Array[Control]=[]
+var bar:ColorRect
+var table:ColorRect
+var magnification:Label
+var stage_toggle:Button
+var reading_toggle:Button
+var pane_mode:=0
+var default_height:=0.
+var section_offsets:Dictionary={}
+var chapters:Dictionary={}
+var reading_note:Label
+var finger_points:Dictionary={}
+var pinch_distance:=0.
+
+func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=228.)->void:
+    inset=clampf(size.x*.036,26.,56.)
     span=size.x-inset*2.
-    data_h=clampf(size.y*.347,minf(min_panel,maxf(185.,size.y-315.)),366.)
-    data_y=size.y-data_h-16.
-    C.divider(self,0,0,size.x,size.y,Color("0c131c"))
-    var pitch:=clampf(size.x/19.,42.,77.)
-    for i in ceili(size.x/pitch):
-        C.divider(self,pitch*(i+.5),0.,1.,data_y,Color("84b9fa0c"))
-    for j in ceili(data_y/pitch):
-        C.divider(self,0.,pitch*(j+.5),size.x,1.,Color("84b9fa0c"))
-    C.label(self,"飞行百科    /    "+group,inset,13.,span-150.,34.,16,C.PALE,2)
-    if back:C.button(self,"返回上页",size.x-inset-137.,10.,137.,39.,follow.emit.bind("back"),"ghost","arrow--left",16).name="ArticleBack"
-    var title_w:=span-(185. if scene_aircraft or span<628. else 338.)
-    var px:=clampi(floori(35.*title_w/maxf(1.,C.font(1).get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,35).x)),19,35)
-    var label:=C.label(self,title,inset-2.,46.,title_w,53.,px,C.INK,1)
-    label.tooltip_text=title
-    C.label(self,subtitle,inset,100.,span,26.,15,C.MUTED,2)
+    default_height=clampf(size.y*.35,minf(min_panel,maxf(190.,size.y-318.)),355.)
+    data_h=default_height
+    data_y=size.y-data_h
+    var count:=4 if scene_aircraft else 3
+    var available:=span-C.font(1).get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,27).x-35.
+    controls_span=126.*count if available>=126.*count else 46.*count
+    C.divider(self,0.,0.,size.x,size.y,C.CANVAS)
+    var grid:=Control.new()
+    grid.mouse_filter=MOUSE_FILTER_IGNORE
+    grid.draw.connect(func():
+        var pitch:=clampf(size.x/20.,42.,72.)
+        var centre:=grid.size*.5
+        for i in range(-ceili(centre.x/pitch),ceili(centre.x/pitch)+1):
+            var x:=floorf(centre.x+pitch*i)
+            grid.draw_line(Vector2(x,0.),Vector2(x,grid.size.y),C.GRID)
+        for i in range(-ceili(centre.y/pitch),ceili(centre.y/pitch)+1):
+            var y:=floorf(centre.y+pitch*i)
+            grid.draw_line(Vector2(0.,y),Vector2(grid.size.x,y),C.GRID))
+    grid.name="Blueprint"
+    C.place(self,grid,0.,119.,size.x,data_y-162.)
+    BOOK.header(self,title,"三维模型    /    "+group,subtitle,back,inset,span,controls_span+15.)
     stage=STUDIO.new()
     add_child(stage)
     stage.choose_backdrop(3)
@@ -68,10 +89,112 @@ func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=21
     model_view.mouse_filter=MOUSE_FILTER_STOP
     model_view.texture=stage.get_texture()
     model_view.gui_input.connect(_input_model)
-    C.place(self,model_view,0.,126.,size.x,maxf(60.,data_y-176.))
+    C.place(self,model_view,0.,119.,size.x,maxf(60.,data_y-165.))
     stage.resize_for(model_view.size*1.5)
-    hint=C.label(self,"拖动旋转    滚轮缩放    双击复位",inset,data_y-40.,span-85.,28.,14,C.MUTED)
-    C.button(self,"复位",size.x-inset-82.,data_y-44.,82.,34.,_reset_view,"ghost","renew",14).name="ResetView"
+    bar=C.divider(self,0.,data_y-46.,size.x,46.,C.BASE)
+    reading_note=C.label(self,"连续阅读    /    选择下方页签定位章节",inset,122.,span-245.,38.,15,C.MUTED)
+    reading_note.hide()
+    var x:=inset
+    var presets:=["正侧","正前","俯视","仰视"]
+    var compact:=span<920.
+    if not compact:
+        for i in presets.size():
+            var preset:=C.button(self,presets[i],x,data_y-42.,64.,37.,_snap.bind(i),"ghost","",15)
+            preset.name="ViewPreset"+str(i)
+            tools.append(preset)
+            x+=65.
+    else:
+        var menu:=C.field(self,["观察角度"]+presets,0,x,data_y-42.,138.,37.,func(i):if i>0:_snap(i-1))
+        menu.name="ViewPresets"
+        tools.append(menu)
+        x+=150.
+    hint=C.label(self,"拖动旋转    滚轮缩放    双击复位",x+10.,data_y-43.,maxf(0.,span-(x-inset)-(363. if compact else 474.)),38.,14,C.MUTED)
+    tools.append(hint)
+    var right:=size.x-inset
+    var cursor:=right-(346. if compact else 452.)
+    for i in 2:
+        var zoom:=C.button(self,"",cursor,data_y-42.,36.,37.,_zoom.bind(1./.84 if i==0 else .84),"ghost","zoom--out" if i==0 else "zoom--in",15)
+        zoom.name="ZoomOut" if i==0 else "ZoomIn"
+        zoom.tooltip_text="缩小" if i==0 else "放大"
+        tools.append(zoom)
+        if i==0:
+            magnification=C.label(self,"100%",cursor+37.,data_y-42.,56.,37.,14,C.INK,2)
+            magnification.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
+            tools.append(magnification)
+            cursor+=94.
+        else:cursor+=42.
+    var reset:=C.button(self,"复位",cursor,data_y-42.,103.,37.,_reset_view,"secondary","renew",15)
+    reset.name="ResetView"
+    reset.tooltip_text="恢复默认视角和倍率"
+    tools.append(reset)
+    cursor+=106.
+    stage_toggle=C.button(self,"" if compact else "看模型",cursor,data_y-42.,50. if compact else 114.,37.,_layout.bind(1),"ghost","expand-all",15)
+    stage_toggle.name="ExpandModel"
+    stage_toggle.tooltip_text="展开模型"
+    tools.append(stage_toggle)
+    cursor+=53. if compact else 117.
+    reading_toggle=C.button(self,"" if compact else "阅读",cursor,data_y-42.,50. if compact else 91.,37.,_layout.bind(2),"ghost","layers",15)
+    reading_toggle.name="ExpandSpecs"
+    reading_toggle.tooltip_text="展开资料"
+    tools.append(reading_toggle)
+
+func _snap(index:int)->void:
+    yaw=[-PI*.5,0.,0.,0.][index]
+    tilt=[0.,0.,1.5706,-1.5706][index]
+    scale_view=1.
+    _position()
+
+func _zoom(factor:float)->void:
+    scale_view=clampf(scale_view*factor,.15,2.5)
+    _position()
+
+func _layout(request:int)->void:
+    var previous:=pane_mode
+    pane_mode=0 if request==pane_mode else request
+    reading_note.visible=pane_mode==2
+    data_h=0. if pane_mode==1 else maxf(120.,size.y-165.) if pane_mode==2 else default_height
+    data_y=size.y-data_h
+    model_view.visible=pane_mode!=2
+    for button in controls:button.visible=pane_mode!=2
+    for button in tabs:
+        button.visible=pane_mode!=1
+        button.position.y=data_y
+    table.visible=pane_mode!=1
+    table.position.y=data_y
+    table.size.y=data_h
+    scroll.visible=pane_mode!=1
+    scroll.position.y=data_y+45.
+    scroll.size.y=maxf(0.,data_h-45.)
+    bar.position.y=data_y-46.
+    for item in tools:
+        item.position.y=data_y-42.
+        item.visible=pane_mode!=2 or item in [reading_toggle,stage_toggle]
+    C.skin(stage_toggle,"selected" if pane_mode==1 else "ghost")
+    C.skin(reading_toggle,"selected" if pane_mode==2 else "ghost")
+    if span>=920.:
+        stage_toggle.text="收起" if pane_mode==1 else "看模型"
+        reading_toggle.text="还原" if pane_mode==2 else "阅读"
+    stage_toggle.tooltip_text="收起模型" if pane_mode==1 else "展开模型"
+    reading_toggle.tooltip_text="还原分栏" if pane_mode==2 else "展开资料"
+    var grid:=get_node("Blueprint") as Control
+    grid.visible=model_view.visible
+    if model_view.visible and is_instance_valid(specimen):
+        model_view.size.y=maxf(60.,data_y-165.)
+        grid.size.y=model_view.size.y
+        stage.resize_for(model_view.size*1.5)
+        _position()
+    if previous!=2 and pane_mode==2:
+        section_offsets[current]=scroll.scroll_vertical
+        _read_all()
+    elif previous==2 and pane_mode!=2:
+        var which:=current
+        current=-1
+        show_section(which)
+
+func step_back()->bool:
+    if pane_mode==0:return false
+    _layout(0)
+    return true
 
 func bind_model(model:Node3D,buttons:Array,view:Vector2)->void:
     specimen=model
@@ -83,11 +206,11 @@ func bind_model(model:Node3D,buttons:Array,view:Vector2)->void:
         frame_centre=(low+high)*.5
         frame_half=(high-low)*.5
     home_view=view
-    var w:=42. if scene_aircraft or span<628. else 108.
+    var w:=controls_span/(4. if scene_aircraft else 3.)
     var x:=size.x-inset-w*buttons.size()
     for i in buttons.size():
         var item:Array=buttons[i]
-        var b:=C.button(self,"" if w<50. else item[0],x+w*i,50.,w-3.,40.,_set_view.bind(i),"selected" if i==0 else "dark",item[1],15)
+        var b:=C.button(self,"" if w<50. else item[0],x+w*i,55.,w-3.,42.,_set_view.bind(i),"selected" if i==0 else "dark",item[1],15)
         b.name="Display"+str(RIG.STATIC_MODES[i]) if scene_aircraft else item[0]
         b.tooltip_text=item[0]
         if w<50.:b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -122,6 +245,8 @@ func _set_view(which:int)->void:
     stage.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _position()->void:
+    if not is_instance_valid(specimen):return
+    magnification.text="%d%%"%roundi(100./scale_view)
     var arm:=Vector3(sin(yaw)*cos(tilt),sin(tilt),-cos(yaw)*cos(tilt))
     var distance:=maxf(2.,frame_half.length()*3.5)
     camera.look_at_from_position(frame_centre+arm*distance,frame_centre,Vector3.UP)
@@ -132,18 +257,30 @@ func _position()->void:
     var width:=frame_half.dot(b.x.abs())
     var height:=frame_half.dot(b.y.abs())
     var fit:=maxf(height,width/ratio)*2.25
-    if scene_aircraft:
-        var extent:=0.
+    if scene_aircraft and not stage.rig.framing_points.is_empty():
+        var min_xy:=Vector2(INF,INF)
+        var max_xy:=Vector2(-INF,-INF)
         for p in stage.rig.framing_points:
-            var rel:=p-frame_centre
-            extent=maxf(extent,maxf(absf(rel.dot(b.x))/ratio,absf(rel.dot(b.y))))
-        if extent>.01:fit=extent*2.21
+            var projected:=Vector2(p.dot(b.x),p.dot(b.y))
+            min_xy=min_xy.min(projected)
+            max_xy=max_xy.max(projected)
+        var mid:=(min_xy+max_xy)*.5
+        camera.position+=b.x*(mid.x-frame_centre.dot(b.x))+b.y*(mid.y-frame_centre.dot(b.y))
+        fit=maxf((max_xy.x-min_xy.x)/ratio,max_xy.y-min_xy.y)*1.16
     camera.set_orthogonal(maxf(.01,fit)*scale_view,.005,distance*2.2)
     camera.force_update_transform()
     stage.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _input_model(e:InputEvent)->void:
+    if not is_instance_valid(specimen):return
     var delta:=Vector2.ZERO
+    if e is InputEventScreenTouch:
+        if e.double_tap:_reset_view()
+        if e.pressed:finger_points[e.index]=e.position
+        else:finger_points.erase(e.index)
+        pinch_distance=0.
+        accept_event()
+        return
     if e is InputEventMouseButton and e.pressed:
         if e.double_click:_reset_view();return
         if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
@@ -151,8 +288,16 @@ func _input_model(e:InputEvent)->void:
         else:return
     elif e is InputEventMouseMotion and e.button_mask&(MOUSE_BUTTON_MASK_LEFT|MOUSE_BUTTON_MASK_RIGHT):
         delta=e.relative
-    elif e is InputEventScreenDrag:delta=e.relative
-    elif e is InputEventScreenTouch and e.double_tap:_reset_view();return
+    elif e is InputEventScreenDrag:
+        finger_points[e.index]=e.position
+        if finger_points.size()>1:
+            var points:=finger_points.values()
+            var apart:float=points[0].distance_to(points[1])
+            if pinch_distance>1. and apart>1.:_zoom(pinch_distance/apart)
+            pinch_distance=apart
+            accept_event()
+            return
+        delta=e.relative
     elif e is InputEventMagnifyGesture:scale_view=clampf(scale_view/maxf(.01,e.factor),.15,2.5)
     else:return
     yaw=wrapf(yaw-delta.x*.008,-PI,PI)
@@ -169,10 +314,11 @@ func add_tab(title:String,symbol:String,text:String,values:Array=[],footnote:=""
 func finish(story:Array)->void:
     history=story
     if not history.is_empty():add_tab("历史","renew","")
-    C.divider(self,inset,data_y,span,data_h,Color("101923fa"))
+    table=C.divider(self,0.,data_y,size.x,data_h,C.PANEL)
     var w:=span/float(titles.size())
     for i in titles.size():
-        var button:=C.button(self,titles[i],inset+i*w,data_y,w-2.,43.,show_section.bind(i),"dark",symbols[i] if w>98. else "",16)
+        var text_w:=C.font().get_string_size(titles[i],HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
+        var button:=C.button(self,titles[i],inset+i*w,data_y,w-2.,43.,show_section.bind(i),"secondary",symbols[i] if w>text_w+65. else "",16)
         tabs.append(button)
     scroll=ScrollContainer.new()
     scroll.name="Specs"
@@ -184,48 +330,73 @@ func finish(story:Array)->void:
     show_section(0)
 
 func _paragraph(note:String,y:float,small:=false,x:=20.)->float:
-    if note.is_empty():return y
-    var w:=span-39.-x
-    var px:=15 if small else 17
-    var h:=ceilf(C.font(0).get_multiline_string_size(note,HORIZONTAL_ALIGNMENT_LEFT,w-8.,px).y)+8.
-    var text:=C.label(panel,note,x,y,w,h,px,C.MUTED if small else C.INK)
-    text.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    text.vertical_alignment=VERTICAL_ALIGNMENT_TOP
-    text.add_theme_constant_override("line_spacing",3)
-    h=maxf(h,(text.get_line_height()+3.)*text.get_line_count()+6.)
-    text.size.y=h
-    heights.append(text)
-    return y+h
+    return BOOK.paragraph(panel,note,x,y,span-39.-x,15 if small else 17,C.MUTED if small else C.INK,heights)
 
-func _story()->float:
-    var y:=14.
-    var col:=clampf(span*.19,134.,194.)
+func _story(y:=14.)->float:
+    var col:=clampf(span*.19,160.,211.)
     for row in history:
-        C.label(panel,row[0],20.,y-3.,col-36.,30.,15,C.PALE,2).tooltip_text=row[0]
+        var dot:=C.divider(panel,21.,y+8.,7.,7.,C.PALE)
+        dot.tooltip_text=row[0]
+        if row!=history.back():C.divider(panel,24.,y+16.,1.,37.,C.RULE)
+        C.label(panel,row[0],40.,y-3.,col-52.,30.,15,C.PALE,1).tooltip_text=row[0]
         y=_paragraph(row[1],y,row[0]=="资料",col)+8.
         C.divider(panel,20.,y,span-55.)
         y+=12.
     return y
 
-func show_section(which:int)->void:
-    if current==which or which<0 or which>=tabs.size():return
-    current=which
-    for i in tabs.size():C.skin(tabs[i],"selected" if i==which else "dark")
+func _clear_table()->void:
     for child in panel.get_children():
         panel.remove_child(child)
         child.queue_free()
     heights.clear()
     scroll.scroll_vertical=0
-    if not history.is_empty() and which==tabs.size()-1:
-        panel.custom_minimum_size.y=_story()
+
+func _highlight(which:int)->void:
+    current=which
+    for i in tabs.size():C.skin(tabs[i],"selected" if i==which else "secondary")
+
+func show_section(which:int)->void:
+    if which<0 or which>=tabs.size():return
+    if pane_mode==2:
+        if custom.has(which):
+            _layout(0)
+            show_section(which)
+        else:
+            _highlight(which)
+            scroll.scroll_vertical=int(chapters[which])
         return
-    if custom.has(which):
-        panel.custom_minimum_size.y=float(custom[which].call())
-        return
+    if current==which:return
+    if current>=0:section_offsets[current]=scroll.scroll_vertical
+    _highlight(which)
+    _clear_table()
+    if section_offsets.has(which):scroll.set_deferred("scroll_vertical",int(section_offsets[which]))
+    if custom.has(which):panel.custom_minimum_size.y=float(custom[which].call())
+    else:panel.custom_minimum_size.y=_section(which,13.)
+
+func _read_all()->void:
+    _clear_table()
+    chapters.clear()
+    var y:=6.
+    for i in tabs.size():
+        chapters[i]=y
+        C.divider(panel,20.,y+16.,4.,22.,C.PALE)
+        C.label(panel,titles[i],36.,y+4.,span-85.,43.,21,C.INK,1)
+        if custom.has(i):
+            var action:=C.button(panel,"打开"+titles[i]+"演示" if titles[i]!="演示" else "打开交互演示",span-206.,y+5.,165.,42.,show_section.bind(i),"secondary","arrow--up-right",15)
+            action.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+            y+=67.
+        else:y=_section(i,y+53.)+16.
+        if i+1<tabs.size():C.divider(panel,20.,y,span-57.)
+    panel.custom_minimum_size.y=y+13.
+    scroll.set_deferred("scroll_vertical",int(chapters.get(current,0.)))
+
+func _section(which:int,y:float)->float:
+    if not history.is_empty() and which==tabs.size()-1:return _story(y)
     var page:Array=sections[which]
-    var y:=_paragraph(page[0],13.)+7.
+    y=_paragraph(page[0],y)+7.
     var cols:=3 if span>=760. else 2
     var w:=(span-53.)/cols
+    var row_h:=68. if page[1].size()<=6 else 60.
     for i:int in range(page[1].size()):
         var row:Array=page[1][i]
         var x:=20.+(i%cols)*w
@@ -236,26 +407,35 @@ func show_section(which:int)->void:
         icon.mouse_filter=Control.MOUSE_FILTER_IGNORE
         icon.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
         C.place(panel,icon,x,y+10.,18.,18.)
-        C.label(panel,row[1],x+26.,y+3.,w-34.,30.,14,C.MUTED)
+        var key_size:=clampi(floori(14.*(w-34.)/maxf(1.,C.font().get_string_size(row[1],HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)),12,14)
+        var title:=C.label(panel,row[1],x+26.,y+3.,w-34.,30.,key_size,C.MUTED)
+        title.tooltip_text=row[1]
+        title.mouse_filter=MOUSE_FILTER_PASS
         var val:=str(row[2])
         var px:=clampi(floori(18.*(w-10.)/maxf(1.,C.font(2).get_string_size(val,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x)),13,18)
         var to:String=row[3] if row.size()>3 else ("wiki/"+links[which] if i==0 and links.has(which) else "")
         if not to.is_empty():
-            var item:=C.button(panel,val,x,y+28.,w-12.,33.,follow.emit.bind(to),"inline","arrow--up-right",mini(px,16))
+            var cap:=clampi(floori(16.*(w-62.)/maxf(1.,C.font().get_string_size(val,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)),13,16)
+            var item:=C.button(panel,val,x,y+28.,w-12.,33.,follow.emit.bind(to),"inline","arrow--up-right",cap)
             item.alignment=HORIZONTAL_ALIGNMENT_LEFT
             item.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
             item.tooltip_text="查看独立词条    "+val
         else:C.label(panel,val,x,y+27.,w-7.,32.,px,C.INK,2)
-        if (i+1)%cols==0 or i==page[1].size()-1:y+=64.
-    if page.size()>2:y=_paragraph(page[2],y+6.,true)
-    panel.custom_minimum_size.y=y+10.
+        if (i+1)%cols==0 or i==page[1].size()-1:y+=row_h
+    if page.size()>2 and not page[2].is_empty():
+        C.divider(panel,20.,y,span-53.)
+        y=_paragraph(page[2],y+8.,true)
+    return y+10.
 
 func save_reader()->Dictionary:
-    return {"tab":current,"mode":mode,"rotation":Vector2(yaw,tilt),"zoom":scale_view,"scroll":scroll.scroll_vertical}
+    return {"tab":current,"mode":mode,"rotation":Vector2(yaw,tilt),"zoom":scale_view,"scroll":scroll.scroll_vertical,
+        "offsets":section_offsets.duplicate(),"layout":pane_mode}
 
 func restore_reader(saved:Dictionary)->void:
     if saved.is_empty():return
+    section_offsets=saved.get("offsets",{}).duplicate()
     show_section(int(saved.tab))
+    if saved.get("layout",0)!=pane_mode:_layout(int(saved.get("layout",0)))
     _set_view(int(saved.mode))
     yaw=saved.rotation.x
     tilt=saved.rotation.y

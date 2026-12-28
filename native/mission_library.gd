@@ -2,6 +2,7 @@
 extends Control
 ## Drafts are independent of the live plan. Only apply / restore commits one.
 const C=preload("res://carbon.gd")
+const LABELS=preload("res://designations.gd")
 const FILTERS:=["全部","编队","拦截","对抗","单机"]
 const TASKS:=[0,4,5,8,1,2,3,6,7]
 var save_path:="user://sorties.ini"
@@ -24,7 +25,6 @@ var pilots:Array
 var fleet:Array
 var fields:Array
 var side:float
-var theme_light:bool
 var choices:Array=[]
 var selected:Dictionary={}
 var primary:Button
@@ -34,7 +34,7 @@ var pick_kind:=""
 var body:Control
 
 func setup(plan:Dictionary,state:Dictionary,options:Array,models:Array,sites:Array,
-           names:Array,left:float,light:bool)->void:
+           names:Array,left:float,_light:bool)->void:
     name="MissionLibrary"
     source=plan
     filters=state
@@ -43,7 +43,6 @@ func setup(plan:Dictionary,state:Dictionary,options:Array,models:Array,sites:Arr
     fields=sites
     side=left
     titles=names
-    theme_light=light
     limit=maxi(3,floori((size.y-347.)/72.))
     saved.load(save_path)
     primary=C.button(self,"使用此场景",side,size.y-76.,size.x-side,76.,_apply,"primary","arrow--right",22)
@@ -129,9 +128,9 @@ func _title(plan:Dictionary)->String:
 
 func _team(plan:Dictionary)->String:
     match int(plan.scenario):
-        4:return "编队    %s    %s"%[plan.wingman,plan.opponent]
-        5:return "%s    /    %s  +  %s"%[plan.wingman,plan.opponent,plan.get("opposingWingman",plan.wingman)]
-        8:return "对手    "+str(plan.opponent)
+        4:return "编队    %s    %s"%[LABELS.short_name(plan.wingman),LABELS.short_name(plan.opponent)]
+        5:return "%s    /    %s  +  %s"%[LABELS.short_name(plan.wingman),LABELS.short_name(plan.opponent),LABELS.short_name(plan.get("opposingWingman",plan.wingman))]
+        8:return "对手    "+LABELS.title(plan.opponent)
     return "单机"
 
 func _refresh()->void:
@@ -144,9 +143,9 @@ func _refresh()->void:
     var width:=side-80.
     C.label(body,"任务库",40.,17.,width-201.,64.,35,C.INK,1)
     var col:=(width-160.)*.5
-    var models:String="未选择" if filters.models.is_empty() else "  /  ".join(filters.models)
-    var all_models:=models
-    if filters.models.size()>2:models=str(filters.models[0])+"  等 %d 种机型"%filters.models.size()
+    var models:String="未选择" if filters.models.is_empty() else "  /  ".join(filters.models.map(LABELS.short_name))
+    var all_models:="  /  ".join(filters.models.map(LABELS.title))
+    if filters.models.size()>2:models=LABELS.short_name(filters.models[0])+"  等 %d 种机型"%filters.models.size()
     var bases:String="未选择" if filters.bases.is_empty() else _site(filters.bases[0])
     if filters.bases.size()>1:bases+="  等 %d 条跑道"%filters.bases.size()
     C.label(body,"机型   ·   多选",40.,88.,col,25.,15,C.MUTED)
@@ -163,7 +162,6 @@ func _refresh()->void:
     if pick_kind.is_empty():_list(width)
     else:_picker(width)
     _brief()
-    if theme_light:C._light(body)
 
 func _reset_all()->void:
     _reset()
@@ -202,13 +200,14 @@ func _picker(width:float)->void:
     var values:Array=fleet if aircraft else range(fields.size())
     for value in values:
         var active:bool=filters[pick_kind].has(value)
-        var title:String=value if aircraft else _site(value)
+        var title:String=LABELS.title(value) if aircraft else _site(value)
         if aircraft and value not in pilots:title+="   ·   AI"
         var btn:=C.button(grid,title,0.,0.,0.,0.,_toggle.bind(pick_kind,value),
             "selected" if active else "default","checkmark" if active else "",17)
         btn.custom_minimum_size.y=51.
         btn.size_flags_horizontal=Control.SIZE_EXPAND_FILL
         btn.name="Pick"+str(value)
+        if aircraft:btn.tooltip_text=LABELS.full_name(value)
     C.label(body,"已选 %d 项    ·    %d 个任务"%[filters[pick_kind].size(),choices.size()],40.,size.y-74.,width-211.,48.,17,C.PALE)
     C.button(body,"查看任务",side-211.,size.y-78.,171.,53.,_choose.bind(""),"primary","arrow--right",17).name="ShowTasks"
 
@@ -249,11 +248,12 @@ func _list(width:float)->void:
         var row:=C.button(body,"",40.,278.+(i-start)*72.,width,69.,_select.bind(p),
             "selected" if active else "default")
         row.name="Mission"+str(i)
-        var values:=[_title(p),str(p.aircraft),_site(p.runway),_team(p)]
+        var values:=[_title(p),LABELS.short_name(p.aircraft),_site(p.runway),_team(p)]
         row.tooltip_text="   ·   ".join(values)
         for k in 4:
-            C.label(row,values[k],x[k],0.,lens[k],67.,16 if k==3 or width<830. else 18,
+            var cell:=C.label(row,values[k],x[k],0.,lens[k],67.,16 if k==3 or width<830. else 18,
                 C.PALE if active and k==0 else C.MUTED if k==3 else C.INK,1 if k==0 else 0)
+            cell.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     var yy:=size.y-62.
     C.label(body,"第 %d / %d 页"%[filters.page+1,_pages()],40.,yy,width-292.,44.,16,C.MUTED)
     C.button(body,"上一页",side-288.,yy,119.,44.,_page.bind(filters.page-1),"default","arrow--left",16).disabled=filters.page<=0
@@ -294,18 +294,18 @@ func _brief()->void:
     if not selected.is_empty():
         var f:Dictionary=fields[selected.runway]
         C.label(body,_title(selected),x,92.,w,48.,26,C.PALE,1)
-        C.label(body,"%s    %s    %s / %s"%[selected.aircraft,f.name,f.end,f.opposite],x,143.,w,41.,18,C.INK)
+        C.label(body,"%s    %s    %s / %s"%[LABELS.title(selected.aircraft),f.name,f.end,f.opposite],x,143.,w,41.,18,C.INK)
         var intro:=C.label(body,BRIEFS[selected.scenario],x,193.,w,75.,17,C.MUTED)
         intro.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         intro.vertical_alignment=VERTICAL_ALIGNMENT_TOP
         if selected.scenario in [4,5,8]:
-            var ally:String="本机   "+selected.aircraft
-            if selected.scenario!=8:ally+="    +    "+selected.wingman
-            if selected.scenario==4:ally+="    +    "+selected.opponent
+            var ally:String="本机   "+LABELS.short_name(selected.aircraft)
+            if selected.scenario!=8:ally+="    +    "+LABELS.short_name(selected.wingman)
+            if selected.scenario==4:ally+="    +    "+LABELS.short_name(selected.opponent)
             C.label(body,ally,x,263.,w,36.,17,C.INK)
             if selected.scenario!=4:
-                var red:String="对方   "+selected.opponent
-                if selected.scenario==5:red+="    +    "+str(selected.get("opposingWingman",selected.wingman))
+                var red:String="对方   "+LABELS.short_name(selected.opponent)
+                if selected.scenario==5:red+="    +    "+LABELS.short_name(str(selected.get("opposingWingman",selected.wingman)))
                 C.label(body,red,x,301.,w,36.,17,C.WARN)
     else:C.label(body,"选择任务后查看出场机型",x,112.,w,48.,18,C.MUTED)
     var yy:=maxf(350.,size.y-418.)
@@ -315,7 +315,7 @@ func _brief()->void:
     for i in 3:
         var stored:Dictionary=saved.get_value("tasks","plan"+str(i),{})
         var offset:=yy+56.+i*spacing
-        var text_:="空存档" if not _available(stored) else str(stored.aircraft)+"    "+_title(stored)
+        var text_:="空存档" if not _available(stored) else LABELS.short_name(stored.aircraft)+"    "+_title(stored)
         var title:=C.label(body,text_,x,offset,w-187.,spacing-3.,16,C.MUTED if stored.is_empty() else C.INK)
         title.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
         if _available(stored):title.tooltip_text=text_+"   "+_site(stored.runway)

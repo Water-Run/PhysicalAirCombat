@@ -48,13 +48,13 @@ var refrigeration:Button
 var pause:Button
 var intensity:HSlider
 
-func setup(index:int,weights:Array,back:bool)->void:
+func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={})->void:
     name="StoreManual"
     choice=index
     var code:int=TYPES[choice]
     var note:Array=NOTES[code]
     lab=LAB.new(code)
-    open_view(NAMES.STORES[code],"挂载图鉴    /    %02d"%(choice+1),note[0]+"    ·    "+note[1],back,303. if lab.enabled else 218.)
+    open_view(NAMES.store_title(code),"挂载图鉴    /    %02d"%(choice+1),note[0]+"    ·    "+note[1],back,303. if lab.enabled else 218.)
     bind_model(RIG.component(code),[["外观","color-palette"],["内构","layers"]],Vector2(-1.285,.133))
     var values:=[["cube","类别",note[1]],["activity","模拟质量","%.1f kg"%weights[code] if code<weights.size() else "—"],
         ["expand-all","模型全长","%.2f m"%(frame_half.z*2.)]]
@@ -65,11 +65,17 @@ func setup(index:int,weights:Array,back:bool)->void:
         values.append_array([["layers","安装","挂点连接" if code==8 else "无动力"],["connection-signal","探测器","无"],["power","冷却","不适用"]])
     add_tab("参数","analytics",note[2],values,"质量来自挂载配置，全长取自展品模型。内部功能分区和信号响应仅用于讲解。")
     if lab.enabled:custom[add_tab("演示","activity","")]=_bench
+    var fits:=[]
+    for id in aircraft:
+        var stations:PackedStringArray=[]
+        for slot in aircraft[id]:stations.append("%02d"%slot)
+        fits.append(["plane","挂点    "+" / ".join(stations),NAMES.title(id),"air/"+id])
+    add_tab("适用机型","plane","本机队暂未登记该型号的可用挂点。" if fits.is_empty() else "可选挂点来自模拟器的装配表。点选机型可检查它的其他挂载。",fits,
+        "编号与配置页一致。对称约束和预设组合以该机型的配置页为准。")
     var switcher:=[]
     for k in TYPES:
-        if k!=code:switcher.append(["cube",NOTES[k][1],NAMES.STORES[k],"load/"+str(k)])
-    switcher.append(["arrow--left","飞行手册","快速入门","start"])
-    add_tab("其他挂载","grid","选择同一系列的其他型号，对照展品外观。",switcher)
+        if k!=code:switcher.append(["cube",NOTES[k][1],NAMES.store_title(k),"load/"+str(k)])
+    add_tab("其他挂载","grid","选择另一件展品，对照外形、质量和内部功能分区。",switcher)
     finish([["沿革" if lab.enabled else "用途",ORIGINS[code]],["资料",note[3]]])
 
 func _set_view(which:int)->void:
@@ -176,6 +182,20 @@ func _read()->void:
         core.display(lab)
         stage.render_target_update_mode=SubViewport.UPDATE_ONCE
     plate.queue_redraw()
+
+func save_reader()->Dictionary:
+    var saved:=super.save_reader()
+    # One independent lab belongs to each history entry. It does not run
+    # while the article is absent, so charge and cooling stay at that step.
+    saved["lab"]=lab
+    saved["animated"]=animated
+    return saved
+
+func restore_reader(saved:Dictionary)->void:
+    if saved.has("lab"):
+        lab=saved.lab
+        animated=saved.animated
+    super.restore_reader(saved)
 
 func _process(delta:float)->void:
     if not animated or not is_instance_valid(plate) or not plate.is_inside_tree():return

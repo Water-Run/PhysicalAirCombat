@@ -54,7 +54,7 @@ func refresh()->void:
     rail=Control.new()
     rail.set_meta("tab",tab)
     C.place(self,rail,x,22.,w,h)
-    C.divider(rail,0.,0.,w,h,Color("11171ef9"))
+    C.divider(rail,0.,0.,w,h,C.FLOATING)
     C.divider(rail,0.,0.,w,3.,C.BLUE)
     C.label(rail,"飞行小程序",18.,11.,190.,41.,22,C.INK,1)
     C.button(rail,"换边",w-118.,9.,102.,40.,func():left=not left;refresh(),"dark","renew",15)
@@ -195,4 +195,4 @@ func _draw()->void:
         var item:Control=manager.applets[key]
         if not item.visible:continue
         var bounds:=Rect2(item.position,item.size*item.scale).grow(4.)
-        draw_rect(bounds,C.PALE if key==selected else Color("8daed090"),false,2.)
+        draw_rect(bounds,C.PALE if key==selected else Color(C.MUTED,.67),false,2.)

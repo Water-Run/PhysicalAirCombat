@@ -66,6 +66,18 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
 
 void ElasticAirframe::step(const FlightState& s,const Actuators& a,
                            std::array<double,2> integrity) {
+    solve(s,a,integrity,false);
+}
+void ElasticAirframe::equilibrate(const FlightState& s,const Actuators& a,std::array<double,2> integrity){
+    solve(s,a,integrity,true);
+}
+void ElasticAirframe::solve(const FlightState& s,const Actuators& a,
+                            std::array<double,2> integrity,bool equilibrium){
+    const auto settle=[&](Mode& mode,double target,double frequency,double damping){
+        if(!equilibrium)return mode.advance(target,frequency,damping);
+        mode.position=target;mode.rate=0.;
+        return target;
+    };
     const double q=std::clamp(s.qbar_pa,0.,175000.);
     const double aeroLoad=std::clamp(s.aero_normal_n,-1.6e7,1.6e7);
     const double common=aeroLoad*.5*wing_share_;
@@ -74,13 +86,16 @@ void ElasticAirframe::step(const FlightState& s,const Actuators& a,
     // Local wind is already in the strip contributions to this moment.
     // A second, independent gust term would double-load the two spars.
     const double differential=.5*s.aero_roll_nm/(.213*span_);
+    const bool resolved=std::any_of(a.mounts_kg.begin(),a.mounts_kg.end(),[](double kg){return kg>0.;});
     for(int i=0;i<2;++i) {
         auto& spar=spars_[i];
         auto& sample=state_.wing[i];
         const double sign=i==0?1.:-1.;
         const double intact=std::clamp(integrity[i],0.,1.);
-        double suspended=i==0?a.left_store_kg:a.right_store_kg;
-        for(int j=i;j<max_stations;j+=2)if(arms_[j]<0.)suspended=std::max(0.,suspended-a.mounts_kg[j]);
+        double suspended=resolved?0.:(i==0?a.left_store_kg:a.right_store_kg);
+        // Side totals alone do not distinguish rail loads from fuselage
+        // fittings. Resolve the actual spar load when arms are known.
+        if(resolved)for(int j=i;j<max_stations;j+=2)if(arms_[j]>=0.)suspended+=a.mounts_kg[j];
         const double storeLoad=std::clamp(s.nz,-8.,20.)*g*suspended;
         const double fuel=std::max(0.,s.tanks_kg[i])*intact;
         const double proper=std::clamp(s.nz,-8.,20.)*g;
@@ -108,16 +123,16 @@ void ElasticAirframe::step(const FlightState& s,const Actuators& a,
         const double torque=-sweep_*target/span_*.91
            + a.aero.twist_torque_nm[i]/(torsional_stiffness_*stiffness)
            + .008*a.flaps*q/21000.;
-        sample.bend_m=spar.primary.advance(target,hz,damping);
-        sample.second_m=spar.secondary.advance(std::clamp(second,-.003*span_,.003*span_),hz*3.34,.106);
-        sample.twist_rad=spar.torsion.advance(std::clamp(torque,-.057,.057),hz*2.41,.137);
+        sample.bend_m=settle(spar.primary,target,hz,damping);
+        sample.second_m=settle(spar.secondary,std::clamp(second,-.003*span_,.003*span_),hz*3.34,.106);
+        sample.twist_rad=settle(spar.torsion,std::clamp(torque,-.057,.057),hz*2.41,.137);
         sample.air_normal_n=lift;
         sample.load_n=lift-inertia-storeLoad;
         sample.root_moment_nm=moment;
         sample.torsion_nm=a.aero.twist_torque_nm[i];
     }
     const double tail_eq=std::clamp(-s.aero_pitch_nm*3.45e-7 - a.pitch*q*2.e-7,-.054,.054);
-    state_.tail_m=stabilizer_.advance(tail_eq,frequency_*1.6,.148);
+    state_.tail_m=settle(stabilizer_,tail_eq,frequency_*1.6,.148);
 }
 
 void ElasticAirframe::couple(AeroCondition& a) const {

@@ -126,6 +126,11 @@ void Structure::route_equipment(){
             // lumped structural leak is only for airframes without a fit.
             effects_.leak_kg_s[tank]=0.;
             if(terminal_ || parts_[fit.carrier].detached)continue;
+            if(tank<2 && spec_.plan.wet.outer>0.){
+                const auto old=effects_.apertures.size();
+                route_wet_box(tank);
+                if(effects_.apertures.size()>old)continue;
+            }
             for(const auto& cut:openings_[fit.carrier]){
                 auto port=wet_wall(fit,tank,cut);
                 if(port.area_m2>0.)effects_.apertures.push_back(port);

@@ -261,7 +261,7 @@ void joints(){
     const auto& spec=airframe("MiG-29A");
     auto position=[&](int i,double k){
         auto pose=gear_pose(spec,i,k);
-        const auto rest=Vec{i?(i==1?-1.:1.)*spec.main_y_m:0.,-spec.gear_height_m+(i?.406:.276),i?spec.main_x_m:spec.nose_x_m};
+        const auto rest=Vec{i?(i==1?-1.:1.)*spec.main_y_m:0.,-spec.gear_height_m+gear_wheel_radius(spec,i),i?spec.main_x_m:spec.nose_x_m};
         return pose.point(rest);
     };
     for(int i=0;i<3;i++){
@@ -269,6 +269,12 @@ void joints(){
         check(up.y>down.y+1.,"gear did not clear its ground station");
         check(i?up.z<down.z-1.:up.z>down.z+1.,"gear folded in wrong direction");
         check(gear_pose(spec,i,0.).door==0.,"stowed fairing not closed");
+        if(i){
+            const auto duct=std::abs(spec.units[i-1].point.x);
+            check(std::abs(up.x)>duct-.12 && std::abs(up.x)+gear_wheel_radius(spec,i)<spec.plan.ribs[0].span,
+                  "retracted main wheel outside intake shoulder");
+            check(up.y>.11 && up.y<.22,"retracted tyre centre outside upper recess");
+        }
         auto last=up;
         for(int n=1;n<=240;n++){
             const auto next=position(i,n/240.);
@@ -316,6 +322,140 @@ void joints(){
     for(const auto& cell:collision_skin(assembly,weight,0.))
         check(cell.bounds.part<NoseGear || cell.bounds.part>GearR,"hidden wheel contact");
 }
+void panel_and_spray(){
+    const auto& jet=airframe("B737-800");
+    const auto metal=section_material(jet,RootL);
+    auto sheet=jet.plan.wing_support;
+    const auto nominal=metal.effective_width(sheet);
+    sheet.gauge*=.62;
+    const auto thin=metal.effective_width(sheet);
+    sheet.width*=.46;
+    const auto braced=metal.effective_width(sheet);
+    check(nominal<1. && thin<nominal && nominal<braced,"gauge or support spacing ignored");
+    const auto fighter=airframe("F-15C").plan.wing_support;
+    check(metal.effective_width(fighter)>nominal,"test panels have no effective-width contrast");
+    double nominal_burn=0.;
+    for(int hz:{120,480,720}){
+        set_physics_hz(hz);
+        for(int profile=0;profile<4;++profile){
+            Structure frame(jet);
+            auto f=steady();
+            f.static_pressure_pa=profile==3?35000.:100000.;
+            const double initial=profile==1?0.:2.48;
+            frame.breach_fuel(WingL,{-7.,0.,1.65},initial,profile==2?0.:.94);
+            double burn=0.,flashes=0.;
+            for(int n=0;n<hz/2;++n){
+                frame.update(f,{},{});const auto& wet=frame.part(WingL);
+                burn+=wet.burn_kg_s*fixed_dt;
+                flashes+=wet.flash_kg;
+                check(std::abs(initial-wet.mist_kg-wet.vented_kg-wet.burned_kg)<1.e-8,
+                      "spray inventory drift");
+                check(wet.mist_kg>=0. && wet.burn_kg_s>=0. && burn<=initial+1.e-9,"negative fuel pool");
+                check(std::abs(burn-wet.burned_kg)<1.e-8 && flashes<=burn+1.e-9,"double combustion energy");
+            }
+            if(profile==0){
+                check(burn>.01 && flashes>0.,"no combustion in the supplied hot plume");
+                if(nominal_burn)check(std::abs(burn-nominal_burn)<.06,"spray timestep drift");
+                nominal_burn=burn;
+            }else if(profile==3)check(burn<nominal_burn,"ambient pressure ignored by flame");
+            else check(burn==0. && flashes==0.,"cold or empty source ignited");
+        }
+    }
+    set_physics_hz(120);
+    std::cout<<"panel effective widths "<<thin<<" / "<<nominal<<" / "<<braced
+             <<", hot spray oxidised "<<nominal_burn<<" kg\n";
+}
+
+void separated_spray(){
+    set_physics_hz(480);
+    for(bool hot:{false,true}){
+        FuelSpray initial;
+        initial.heat=hot?.82:0.;
+        initial.mist_kg=1.4;
+        initial.vent_area=.003;
+        for(int i=0;i<80;i++)initial.react(1.,1.18,115.,.12,1.8);
+        Debris d{0,RootL,{26.,119.,1200.},{130.,0.,0.},{},{}};
+        d.spray=initial.take(.75);
+        d.mass=55.; d.fuel=5.;
+        d.half={1.,.24,1.6};
+        check(d.spray.flash_kg==0. && d.spray.burned_kg==0.,"copied historical burn");
+        double pulse=0.;
+        for(int i=0;i<300;i++){
+            d.advance_spray(.9,1.,117.,false);
+            pulse+=d.spray.flash_kg;
+            initial.react(1.,1.18,115.,.12,1.8);
+        }
+        const auto accounted=[](const FuelSpray& s){return s.vented_kg+s.burned_kg+s.mist_kg;};
+        check(std::abs(6.4-accounted(initial)-accounted(d.spray)-d.fuel)<1.e-8,
+              "loose tank lost liquid or vapour");
+        check(std::abs(d.mass-d.fuel-50.)<1.e-8 && d.mass<55.,"loose mass mismatch");
+        check(pulse==0. && (d.spray.burned_kg>0.)==hot,"false ignition after separation");
+        FragmentSet packet;
+        packet.spray=d.spray.take(1.);
+        packet.fuel=d.fuel;
+        packet.disperse(packet.spray.heat,5.e6,2.);
+        packet.spray.react(1.,1.18,110.,0.,3.);
+        check((packet.spray.burned_kg>0.)==hot,"work alone ignited loose liquid");
+        d.advance_spray(1.,1.,115.,true);
+        check(d.spray.burn_kg_s==0. && d.spray.flash_kg==0.,"submerged fragment flash");
+    }
+    set_physics_hz(120);
+}
+
+void wing_collision_fuel(){
+    Terrain terrain("data/terrain/strait.acd");
+    for(double fuel:{.75,0.}){
+        Mission m;m.aircraft="B737-800";m.fuel=fuel;m.assist=false;m.physics_hz=480;
+        m.loadout=3;m.weather=Weather::clear;
+        auto& t=m.test;t.kind=TestConditions::Kind::flight;
+        t.height=1250.;t.speed=130.;t.sink=0.;t.pitch=1.;t.crossing=true;t.offset=-5.;
+        t.peer=TestConditions::Peer{"J-7G",176.,0.,90.,0.,1.,.675};
+        World w("data/fdm",terrain,m);
+        const auto& a=w.at(0);
+        const auto initial=a.flight.fuel_kg;
+        double debit=0.,released=0.,peak=0.;
+        for(int i=0;i<540;++i){
+            w.step();
+            for(int k=0;k<3;k++)debit+=a.systems.state().tanks[k].outflow_kg_s*fixed_dt;
+            const auto& wing=a.structure.part(WingL);
+            peak=std::max(peak,wing.burn_kg_s);
+            released=std::max(released,a.fuel_released_kg);
+        }
+        bool flash=false;
+        for(const auto& e:w.history)if(e.actor==0 && e.name=="fuel_flash"){
+            flash|=e.part==RootL || e.part==WingL;
+            check(e.part==RootL || e.part==WingL || e.part==MotorL,"flash on wrong side");
+            check(a.structure.part(e.part).burned_kg>=e.value,"event lacked a burning source");
+            check(e.value>0. && e.source_energy>0. &&
+                std::abs(e.source_energy-e.value*jet_fuel_heat_j_kg)<.001,"invalid fuel flash energy");
+        }
+        check((debit>0.)==(fuel>0.) && flash==(fuel>0.),"wrong wet-wing response");
+        // Inspect separation in space. The winglet can occult the tail
+        // break in a chase camera for several tenths of a second.
+        const auto after=std::find_if(w.debris.begin(),w.debris.end(),[](const Debris& d){
+            return d.owner==0 && d.part==Tail && d.cluster.empty();
+        });
+        check(after!=w.debris.end() && a.structure.part(Tail).detached,"aft body still anchored");
+        check(w.at(1).structure.part(Nose).detached,"crossing nose retained");
+        const Vec predicted=a.frame().world(after->source_center);
+        check((Vec::between(a.geo(),after->pos)-predicted).length()>.15,"aft part follows parent pose");
+        int carried=0;
+        for(const auto& loose:w.debris)if(loose.carrier==after->serial){
+            const auto offset=loose.source_center-loose.removed_center-after->source_center+after->removed_center;
+            const Frame basis(-after->attitude.y/radians,after->attitude.x/radians,-after->attitude.z/radians);
+            const double drift=(Vec::between(after->pos,loose.pos)-basis.world(offset)).length();
+            check(loose.joint_load>0. && !loose.fasteners.empty() && drift<.12,"detached fin drifts off bearing");
+            ++carried;
+        }
+        check(carried>0,"intact empennage attachments all released");
+        std::cout<<"independent aft body, attached members "<<carried<<'\n';
+        check(debit<=released+.001 && released<=initial+.005,"overdrawn wing fuel");
+        check(a.flight.fuel_kg+debit<=initial+.005,"lost mass debit");
+        std::cout<<"wing collision, fuel "<<fuel<<" escaped "<<released<<" burning peak "<<peak<<'\n';
+    }
+    set_physics_hz(120);
+}
+
 void surface_work(){
     for(auto model:{"J-7G","MiG-29A","B737-800"}){
         Structure test(airframe(model));
@@ -608,6 +748,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{pilot_injury();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();surface_work();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{pilot_injury();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();separated_spray();wing_collision_fuel();surface_work();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

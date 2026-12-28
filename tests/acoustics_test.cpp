@@ -3,6 +3,7 @@
 #include <aircombat/interface.h>
 #include <aircombat/instruments.hpp>
 #include <aircombat/structure.hpp>
+#include "audio_capture.hpp"
 #include <json.hpp>
 #include <filesystem>
 #include <fstream>
@@ -40,6 +41,7 @@ struct Capture {
         std::cout<<name<<"  peak="<<peak<<" RMS="<<std::sqrt(energy/count)<<"  L/R="
                  <<std::sqrt(l/count*2)<<"/"<<std::sqrt(r/count*2)<<'\n';
         if(output){
+            sound_test::write_wav(std::filesystem::path("local/acoustic-review")/(name+".wav"),frames);
             std::ofstream file("local/"+name+".f32",std::ios::binary);
             file.write(reinterpret_cast<const char*>(frames.data()),std::streamsize(frames.size()*sizeof(Stereo)));
         }
@@ -80,7 +82,9 @@ void pass(double speed,bool inside,bool output,double breeze=0.,double sound=0.)
         if(t<4.5)before+=power;
         if(t>6.)after+=power;
     }
-    cap.report(inside?"inside":speed>340?"sonic":"pass");
+    const auto suffix=(breeze==0. && sound==0.)?std::string{}:
+        "-V"+std::to_string(int(speed))+"-wind"+std::to_string(int(breeze))+"-c"+std::to_string(int(sound));
+    cap.report(std::string(inside?"inside":speed>340?"sonic":"pass")+suffix);
     require(cap.peak>.08 && after>0.3,"audible pass");
     const double c=std::sqrt((sound>0.?sound*sound:401.87*(288.15-.0065*103.))+.0065*103.*401.87);
     std::cout<<"pass Vg="<<speed<<" wind="<<breeze<<" c="<<c<<" front="<<front<<" pre="<<before<<'\n';
@@ -114,12 +118,13 @@ void startup(bool output) {
     Observer cockpit{{0,1.,-1.98},{.12,0.,.993},{},true};
     std::string_view start=ac_request(sim,R"({"op":"start","config":{"scenario":1,"weather":0}})");
     s.listen(start,cockpit);
+    const int steps=Json::parse(start).at("hz").get<int>()/60;
     double off=0,crank=0,idle=0;
     for(int i=0;i<(output?2020:1300);++i){
-        const char* request=i==60?R"({"op":"frame","steps":2,"buttons":[["start",1]]})":
-            i==1470?R"({"op":"frame","steps":2,"axes":{"throttle":1},"buttons":[["parking",0]]})":
-            R"({"op":"frame","steps":2})";
-        auto packet=ac_request(sim,request);
+        Json request={{"op","frame"},{"steps",steps}};
+        if(i==60)request["buttons"]=Json::array({Json::array({"start",1})});
+        if(i==1470){request["axes"]={{"throttle",1}};request["buttons"]=Json::array({Json::array({"parking",0})});}
+        auto packet=ac_request(sim,request.dump().c_str());
         s.listen(packet,cockpit);
         double rms=cap.append(s);
         if(i<59)off+=rms;

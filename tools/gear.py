@@ -19,6 +19,8 @@ mass centre) with angles in degrees:
            sin(pi * folded), swivel_deg turns a main wheel about the
            vertical axis while it retracts, shorten_m shortens the strut.
            A telescoping extension uses extend_m with zero shorten_m.
+           leaf_start sets the travel at which the inboard linkage
+           unlocks, after the outside door starts to clear the seal
   door     one hinged door: hinge is the hinge-line midpoint, the plate
            extends along x toward -sign(angle_deg), and angle_deg is the
            signed rotation about +Z
@@ -112,11 +114,15 @@ def leg(source, name, data, height):
         fail(source, f"{name}.axle must sit below the pivot")
     r = data.get("retract")
     fields(source, r, f"{name}.retract",
-           ("pitch_deg", "roll_deg", "roll_sine_deg", "swivel_deg", "shorten_m", "extend_m"))
+           ("pitch_deg", "roll_deg", "roll_sine_deg", "swivel_deg", "shorten_m", "extend_m",
+            "pitch_sine_deg", "roll_start", "leaf_start"))
     pitch = number(source, r.get("pitch_deg"), f"{name}.retract.pitch_deg", -180, 180)
     roll = number(source, r.get("roll_deg"), f"{name}.retract.roll_deg", -180, 180)
     roll_sine = number(source, r.get("roll_sine_deg"), f"{name}.retract.roll_sine_deg",
                        -90, 90)
+    pitch_sine = number(source, r.get("pitch_sine_deg", 0.), f"{name}.retract.pitch_sine_deg", -45, 45)
+    roll_start = number(source, r.get("roll_start", 0.), f"{name}.retract.roll_start", 0, .9)
+    leaf_start = number(source, r.get("leaf_start", 0.), f"{name}.retract.leaf_start", 0, .09)
     swivel = number(source, r.get("swivel_deg"), f"{name}.retract.swivel_deg", -180, 180)
     shorten = number(source, r.get("shorten_m"), f"{name}.retract.shorten_m",
                      0, extension * .54)
@@ -156,12 +162,15 @@ def leg(source, name, data, height):
                         "spacing": spacing, "axles": axles, "axle_spacing": axle_spacing},
               "pivot": pivot, "axle": axle, "upright_link":link,
               "retract": {"pitch_deg": pitch, "roll_deg": roll, "roll_sine_deg": roll_sine,
-                          "swivel_deg": swivel, "shorten_m": shorten},
+                          "swivel_deg": swivel, "shorten_m": shorten,
+                          "pitch_sine_deg":pitch_sine, "roll_start":roll_start, "leaf_start":leaf_start},
               "door": door, "leaves": leaves}
     row = pivot + [radians(pitch), radians(roll), radians(roll_sine), radians(swivel),
                    shorten, radians(door["angle_deg"] if door else 0.),
                    radians(leaves[0]["angle_deg"] if leaves else 0.), radius] + link
-    return record, row
+    if leaf_start and not leaves:
+        fail(source, f"{name}: no inboard leaf for staggered opening")
+    return record, row + [radians(pitch_sine), roll_start] + ([leaf_start] if leaf_start else [])
 
 
 def mirrored(record, flip):
@@ -230,6 +239,7 @@ def generate(source):
            "    Vec pivot;",
            "    double pitch,roll,roll_sine,swivel,shorten,door,leaves,radius;",
            "    Vec upright_link{};",
+           "    double pitch_sine=0.,roll_start=0.,leaf_start=0.;",
            "    Vec axle{};",
            "    double width{},spacing{};",
            "    int transverse_count{};",
@@ -248,10 +258,16 @@ def generate(source):
             for index,(row,record) in enumerate(rows):
                 wheel=record["wheel"]
                 transverse=wheel["count"]==4 or (index==0 and record["axle"][0]!=0.)
-                extra = ", {" + fmt(row[-3:]) + "}" if any(row[-3:]) or transverse else ""
+                # The three-component fork offset has a fixed position
+                # even when a trailing scalar is omitted on older gear.
+                extra = ", {" + fmt(row[11:14]) + "}" if any(row[11:]) or transverse else ""
                 if transverse:
-                    extra+=", {"+fmt(record["axle"])+"}, "+fmt([wheel["width"],wheel["spacing"],wheel["count"]])
-                out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:-3]) + extra + "},")
+                    controls=row[14:]+[0.]*(17-len(row))
+                    extra+=", "+fmt(controls)+", {"+fmt(record["axle"])+"}, "
+                    extra+=fmt([wheel["width"],wheel["spacing"],wheel["count"]])
+                elif any(row[14:]):
+                    extra+=", "+fmt(row[14:])
+                out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:11]) + extra + "},")
             out.append("    }},")
         out.append("};")
         out += ["inline const GearLegData* gear_leg(std::string_view id,int i) noexcept {",
