@@ -8,6 +8,7 @@ uniform float night=0.;
 uniform float wet=0.;
 uniform float fade_start=13000.;
 uniform float fade_end=22400.;
+uniform float convergence;
 varying vec3 dimensions;
 varying vec3 local;
 varying vec3 axis;
@@ -25,6 +26,7 @@ void vertex() {
     axis=NORMAL;
     style=INSTANCE_CUSTOM.a;
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    world.x+=world.x*world.z*convergence;
     float d=length(world.xz);
     float drop=smoothstep(fade_start,fade_end,d);
     world.y-=dot(world.xz,world.xz)/12742000.+drop*(dimensions.y+8.);
@@ -41,7 +43,21 @@ void fragment() {
     vec3 light=vec3(0.);
     float rough=.747;
     float metal=.094;
-    if(roof){
+    if(style>5.5){
+        if(style<6.5){
+            // Reflective edge panels on tunnel piers and retaining wings.
+            bool upright=dimensions.y>dimensions.z;
+            float bands=step(.5,fract((metres.x+metres.y)*1.45));
+            vec3 stripe=mix(vec3(.038,.036,.033),vec3(.83,.57,.09),bands);
+            c=mix(vec3(.31,.297,.267),stripe,(!roof && upright && local.y<3.7)?fine:0.);
+        }else if(style<7.5){
+            c=mix(vec3(.38,.36,.32),vec3(.86,.54,.08),step(.42,abs(local.z/dimensions.z-.5)));
+        }else{
+            c=roof?vec3(.078,.213,.267):vec3(.20,.265,.285);
+            metal=.47;
+            light=vec3(.96,.82,.62)*night*step(.2,dimensions.z)*(roof?0.:.60);
+        }
+    }else if(roof){
         vec2 pat=metres/vec2(.613,8.414);
         float rib=1.-frame_edge(pat,vec2(.451,.489));
         c*=1.-rib*.23*fine;

@@ -159,7 +159,13 @@ void railway(Terrain&){
     probe({26.058363,119.36640,15.1063},SolidKind::track);
     probe({26.058197,119.36644,7.},SolidKind::rail_pier);
     probe({26.058193,119.36641,17.},SolidKind::rail_post);
-    probe({26.046976,119.315575,19.3749},SolidKind::platform);
+    // Both tracks serving Shangteng are underground. An untagged height
+    // on the platform polygon must not create a wall on the street.
+    scenery.nearby({26.046976,119.315575,19.3749},2.,near);
+    check(std::none_of(near.begin(),near.end(),[](const SkinCell& s){
+        return s.bounds.part==int(SolidKind::platform);
+    }),"underground station blocks the street");
+    probe({26.11606747,119.31787835,8.84043},SolidKind::platform);
     // Test the actual deck, including the gap below its midspan.
     const auto at=scenery.sweep({26.058363,119.36640,18.1063},{0.,-6.,0.},.015);
     check(at.part==int(SolidKind::track) && std::abs(at.fraction-.5)<.05,"rail deck sweep");

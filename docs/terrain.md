@@ -2,6 +2,8 @@
 
 首批规划覆盖福建全境、台湾本岛和海峡，包含金门、马祖、澎湖、绿岛、兰屿、彭佳屿等离岛。[区域定义](../data/strait.json)采用 WGS84，经度范围为 `[115°E, 125°E)`，纬度为 `[21°N, 29°N)`。西、南边界计入，东、北边界排除。按整度向外留出余量，便于分包，邻近陆地和海面也会进入清单。
 
+最新交通层、道路分段方法及复查见[高速、快速路、公交和桥隧](transport.md)与[铁路、地铁和轻轨](railways.md)。下文的分区数、里程和桥面段数按当时的烘焙批次保留。
+
 范围参考[福建省农业农村厅的地理概况](https://nynct.fj.gov.cn/zjnyt/fjny/)与[国土测绘中心的 WGS84 坐标表，第 2 页](https://ws.moi.gov.tw/Download.ashx?icon=..pdf&n=QlIyMTIyNzYucGRm&u=LzAwMS9VcGxvYWQvT2xkRmlsZV9OTFNDL3VwbG9hZGZpbGUvQlIyMTIyNzYucGRm#page=2)。七星岩和小兰屿都在北纬 22° 以南，裁到 22° 会漏掉南端。
 
 ## 生成离线清单

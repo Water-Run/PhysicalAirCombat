@@ -76,6 +76,67 @@ void islands(const std::string& root){
     std::cout<<"island pages="<<groups<<" triangles="<<triangles<<'\n';
 }
 
+void railways(const std::string& root){
+    std::ifstream file(root+"/city/railways.rls",std::ios::binary);
+    const auto pages=records(file,"RR02");
+    std::unordered_set<unsigned> tested;
+    Scenery scene(root+"/fdm",0);
+    std::vector<SkinCell> hits;
+    for(unsigned i=0;i<pages;++i){
+        const double cx=(get<std::int32_t>(file)+.5)*4000.;
+        const double cz=(get<std::int32_t>(file)+.5)*4000.;
+        const auto code=get<unsigned>(file),n=get<unsigned>(file);
+        if((code&7U)>1 || !tested.insert(code).second){
+            file.seekg(std::streamoff(n)*64,std::ios::cur);
+            continue;
+        }
+        const auto r=get<std::array<float,16>>(file);
+        const double half=((code>>8)&4095U)*.0005,inner=(code>>20)*.001;
+        std::vector<double> offsets{-half,half};
+        if(inner>0.)offsets.push_back(inner-half);
+        for(double offset:offsets){
+            const double x=cx+r[3]+.5*r[2]+offset*(r[0]+.5*r[14]);
+            const double z=cz+r[11]+.5*r[10]+offset*(r[8]+.5*r[15]);
+            const Geo p{26.-z/110790.,119.+x/100120.,double(r[7])+.5*r[6]+.096};
+            scene.nearby(p,.025,hits);
+            require(std::any_of(hits.begin(),hits.end(),[](const SkinCell& cell){
+                if(cell.bounds.part!=int(SolidKind::track))return false;
+                Vec centre{};
+                for(const auto& point:cell.point)centre+=point*.125;
+                return centre.length()<.01;
+            }),"Track centre not at its declared gauge");
+        }
+        file.seekg(std::streamoff(n-1)*64,std::ios::cur);
+    }
+    require(tested.size()>8,"Missing mixed railway geometry");
+    std::cout<<"track profiles="<<tested.size()<<"\n";
+}
+
+void road_fittings(const std::string& root){
+    Scenery scene(root+"/fdm",0);
+    std::vector<SkinCell> cells;
+    auto occupied=[&](Geo point){
+        scene.nearby(point,.06,cells);
+        return std::any_of(cells.begin(),cells.end(),[](const auto& cell){
+            return cell.bounds.part==int(SolidKind::footprint);
+        });
+    };
+    // The same vertical probe should encounter the bus platform and its
+    // canopy, with a usable gap between them. Portal lintels also leave
+    // the centre of the entry open.
+    Geo station{24.4646097,118.0671119,13.19};
+    require(occupied(station),"Bus station slab absent");
+    station.alt+=2.;
+    require(!occupied(station),"Bus platform lacks headroom");
+    station.alt+=1.775;
+    require(occupied(station),"Bus shelter roof absent");
+    for(Geo entry:std::array<Geo,2>{{{26.1517874,119.1519817,21.58},{25.0052655,121.4472664,17.98}}}){
+        require(occupied(entry),"Tunnel portal header absent");
+        entry.alt-=2.;
+        require(!occupied(entry),"Tunnel entrance obstructed");
+    }
+}
+
 void objects(const std::string& root){
     Scenery world(root+"/fdm",0);
     const auto city=root+"/city/";
@@ -107,7 +168,7 @@ void objects(const std::string& root){
             const auto q=get<std::array<float,10>>(blocks);
             const int type=int(q[9]);
             require(type>=0 && type<=3,"District material "+key);
-            if(type==2 || sampled[type] || omit.contains(index))continue;
+            if(type==2 || (type==3 && q[7]>5.5f) || sampled[type] || omit.contains(index))continue;
             const auto position=point(q[0],q[2]+q[4]*.5,q[1]);
             world.nearby(position,.10,hits);
             const auto kind=type==0?SolidKind::footprint:type==1?SolidKind::infill:SolidKind::pier;
@@ -144,6 +205,8 @@ int main(int argc,char** argv){
     try {
         water(argv[1]);
         islands(argv[1]);
+        railways(argv[1]);
+        road_fittings(argv[1]);
         objects(argv[1]);
     }catch(const std::exception& e){
         std::cerr<<e.what()<<'\n';

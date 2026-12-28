@@ -1,0 +1,26 @@
+[
+  {
+    "id":"J-10A", "round":3, "pilot":true, "reference":"歼-10A 单座",
+    "dimensions_m":[16.43,9.75,5.43], "basis":"family", "engines":1, "layout":"single"
+  },
+  {
+    "id":"Tu-154", "round":3, "pilot":false, "reference":"图-154M，暂按 RA-85684 对照",
+    "dimensions_m":[47.90,37.55,11.40], "basis":"candidate", "engines":3, "layout":"rear_three"
+  },
+  {
+    "id":"H-6N", "round":4, "pilot":true, "reference":"轰-6N，单列受油探管",
+    "dimensions_m":[34.8,33.0,10.36], "basis":"family", "engines":2, "layout":"paired"
+  },
+  {
+    "id":"B-52H", "round":4, "pilot":false, "reference":"波音 B-52H",
+    "dimensions_m":[48.5,56.4,12.4], "basis":"type", "engines":8, "layout":"four_twin_pods"
+  },
+  {
+    "id":"Mirage-2000-5", "round":5, "pilot":true, "reference":"幻影 2000-5 单座",
+    "dimensions_m":[14.3,9.1,5.2], "basis":"type", "engines":1, "layout":"single"
+  },
+  {
+    "id":"Lightning-F6", "round":5, "pilot":false, "reference":"英国闪电 F.6，暂按 XS925 对照",
+    "dimensions_m":[16.8402,10.6172,5.969], "basis":"candidate", "engines":2, "layout":"stacked"
+  }
+]

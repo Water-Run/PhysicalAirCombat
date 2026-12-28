@@ -14,14 +14,15 @@
   "patch_m": 2000,
   "stats": {
     "buildings": 1,
-    "bridge_m": 16240,
-    "decks": 1371,
-    "piers": 363,
-    "road_m": 94649,
-    "max_joint_error_mm": 0.0,
-    "max_open_error_mm": 0.0,
+    "bridge_m": 16228.13,
+    "decks": 1369,
+    "piers": 341,
+    "road_m": 94718.71,
     "bridge_runs": 55,
-    "infill": 32
+    "infill": 32,
+    "piers_omitted": 25,
+    "transport_fittings": 133,
+    "busway_m": 0.0
   },
   "settlements": {
     "model": "settlement-2",

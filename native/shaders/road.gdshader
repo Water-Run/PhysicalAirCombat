@@ -35,6 +35,10 @@ float triangle_height(vec2 p,float width){
 }
 void vertex(){
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    // Project the actual station, including across a district boundary.
+    float shift=world.x*world.z*latitude_factor/scales.y;
+    VERTEX.x+=shift/MODEL_MATRIX[0].x;
+    world.x+=shift;
     float farthest=max(abs(world.x),abs(world.z));
     float step_m=stride*exp2(max(0.,ceil(log2(max(.001,farthest/(stride*rim))))));
     // Use the same grid diagonal and LOD transition as the ground. A
@@ -68,18 +72,27 @@ void fragment(){
     vec2 aa=clamp(fwidth(UV)*.53,vec2(.0017),vec2(2.));
     if (style>0.){
         NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(.0,1.,.0));
-        float lanes=max(1.,round(style/3.483));
-        float shoulder=min(.59,style*.043);
-        float tyre_width=(style-shoulder*2.)/lanes;
+        float flags=floor(style/64.);
+        float pavement=style-64.*flags;
+        float marked=floor(mod(flags,64.)/4.);
+        float lanes=marked>0.?marked:max(1.,round(pavement/3.483));
+        bool dedicated=mod(flags,4.)>2.5;
+        float shoulder=min(.59,pavement*.043);
+        float tyre_width=(pavement-shoulder*2.)/lanes;
         float x=UV.x;
-        float edge=style*.5-shoulder;
+        float edge=pavement*.5-shoulder;
         float boundary=stripe(abs(x)-edge,.111,aa.x);
         float separation=abs(mod(x+edge+tyre_width*.5,tyre_width)-tyre_width*.5);
         float dash=stripe(mod(UV.y,9.)-4.5,1.794,aa.y);
         float division=stripe(separation,.08,aa.x)*dash*step(abs(x),edge-.36);
-        float center=stripe(x,.089,aa.x)*step(2.,lanes)*(1.-step(3.,lanes));
+        float center=stripe(x,.089,aa.x)*step(2.,lanes)*(1.-step(3.,lanes))*(1.-step(64.,flags));
         float groove=exp(-pow(abs(separation-tyre_width*.266)/.37,2.));
         color=vec3(.081,.084,.086)*(1.012-.113*groove+.165*(grain_a.r-.5));
+        if(dedicated){
+            float band=stripe(abs(x)-edge+.23,.088,aa.x);
+            color=mix(color,vec3(.17,.052,.031),.68);
+            color=mix(color,vec3(.84,.47,.09),band);
+        }
         color=mix(color,vec3(.668,.668,.608),max(boundary,division)*(.92-.218*grain_a.b));
         color=mix(color,vec3(.849,.563,.079),.91*center);
         color*=1.-.32*rain;

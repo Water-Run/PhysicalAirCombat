@@ -6,6 +6,7 @@ uniform vec3 haze;
 uniform float extinction;
 uniform float night;
 uniform float view_range=21700.;
+uniform float convergence;
 varying float style;
 varying float seed;
 varying float up;
@@ -13,6 +14,9 @@ varying float drop;
 
 void vertex(){
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
+    float shift=world.x*world.z*convergence;
+    VERTEX.x+=shift/MODEL_MATRIX[0].x;
+    world.x+=shift;
     style=UV2.x;
     seed=UV2.y;
     up=step(.53,NORMAL.y);

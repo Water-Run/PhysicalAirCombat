@@ -10,14 +10,17 @@ taiwan-261225.osm.pbf https://download.geofabrik.de/asia/taiwan.html
 
 The derived district files (*.blocks, *.cells, *.roads, *.sfc, *.spans, *.walls,
 *.json), bridges.batches, metro.water, metro.grid, towns.grid, streets.grid, districts.json,
-islets.shore, railways.rls, railway-map.rlm and rail-clearance.json
+islets.shore, railways.rls, railway-map.rlm, roads-map.rlm, transport.json
+and rail-clearance.json
 are available under the Open Database License 1.0. The corresponding generation
 code in tools/city.py, tools/municipal.py, tools/coast_municipal.py,
 tools/bay_municipal.py, tools/taiwan_municipal.py, tools/strait_municipal.py,
 tools/metro_source.py, tools/filter_estates.py, tools/railways.py,
 tools/roadways.py, tools/metro_batches.py, tools/metro_water.py,
 tools/strait_water.py, tools/strait_streets.py, tools/strait_islets.py,
-tools/strait_pages.py and tools/county_masks.py
+tools/strait_pages.py, tools/county_masks.py, tools/transport_source.py,
+tools/road_network.py, tools/road_surface.py, tools/road_furniture.py
+and tools/transport_bake.py
 documents the transformations. Scope and density are
 limited. Heights, missing buildings and bridge elevations include procedural
 estimates. This scenery is for entertainment, not navigation.
@@ -29,6 +32,10 @@ perceived density and is not measured light emission.
 The small-island surface combines OSM shoreline contours and the positive
 Skadi elevation samples where present. See ../terrain/NOTICE.txt for Mapzen,
 NOAA and USGS attribution. Unsampled relief is fitted to shore distance.
+
+The transport overlay uses filtered motorway, trunk, busway, rail and bus
+route data from those extracts. Cross sections, portal shapes, supports,
+bus platforms and vertical clearances are simplified game geometry.
 
 The independent flight simulation software is licensed under GPL-3.0-or-later.
 Satellite imagery and the terrain height grid are credited separately.

@@ -85,13 +85,13 @@ def ribbon(points,width,spacing):
     return sampled
 
 
-def chains(roads):
+def chains(roads, extra_anchors=()):
     # Weld compatible elevated ways at a through joint. At a true branch
     # preserve the common centre and leave room for turning traffic.
     graph=defaultdict(list)
     spans=[]
     flat=[]
-    anchors=set()
+    anchors=set(extra_anchors)
     for points,width,elevated,kind in roads:
         if len(points)<2:continue
         if elevated:
@@ -113,7 +113,10 @@ def chains(roads):
                 candidates=[k for k in graph[current[-1]] if k not in used]
                 if len(candidates)!=1:break
                 k=candidates[0]
-                nxt,thick,_=spans[k]
+                nxt,thick,other=spans[k]
+                # The full-strait input carries lane, service and layer
+                # metadata. A change of profile needs a new cross-section.
+                if isinstance(kind,tuple) and other!=kind:break
                 if abs(thick-w)>max(1.,.22*w):break
                 used.add(k)
                 seq=nxt if current[-1]==nxt[0] else nxt[::-1]

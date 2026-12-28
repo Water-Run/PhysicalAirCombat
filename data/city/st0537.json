@@ -13,12 +13,15 @@
   "height_m": 17736,
   "patch_m": 2000,
   "stats": {
-    "bridge_m": 13,
-    "road_m": 11963,
-    "max_joint_error_mm": 0.0,
-    "max_open_error_mm": 0.0,
+    "bridge_m": 13.44,
+    "road_m": 12018.64,
     "bridge_runs": 1,
-    "infill": 447
+    "infill": 447,
+    "decks": 0,
+    "piers": 0,
+    "piers_omitted": 0,
+    "transport_fittings": 0,
+    "busway_m": 0.0
   },
   "settlements": {
     "model": "settlement-2",
