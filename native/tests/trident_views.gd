@@ -99,6 +99,8 @@ func shoot()->void:
                 var caption:="unload" if attitude<0. else "lift"
                 print(caption," ",i," g=",packet.state.nz," tip=",packet.own.rails[0][-5]*.0001)
                 await snap(caption+"-"+str(i),Vector3(.311,.014,-48.),Vector3(0.,.253,-.126),31.)
+                if i==8:
+                    await snap("elevator-"+caption,Vector3(-7.528,5.713,19.145),Vector3(-3.003,4.372,14.59),30.)
     trial.testPitch=1.
     request({"op":"start","config":trial})
     for k in 3:

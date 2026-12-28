@@ -289,8 +289,16 @@ func _index(node: Node3D,in_duct:=false) -> void:
     if label=="plume":
         _jet(node,engine)
         return
+    # A separate elevator is hinged to a flexible carrier. Apply the
+    # vertical mode once, to the carrier bearing both fixed skin and flap.
+    if part in [9,10] and node==parts[part]:
+        for child in node.get_children():
+            if child.get_meta("label","")=="elevator journal":
+                label="tail carrier"
+                node.set_meta("carries_elevator",true)
+                break
     if label in ["gear swing","hinged door","oleo","upright fork","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
-            "aileron","stabilator","rudder","airbrake","dorsal brake","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
+            "aileron","stabilator","tail carrier","rudder","airbrake","dorsal brake","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
             "lamp","beacon","store","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose"] or node.get_meta("followsWing",false):
         var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
@@ -613,9 +621,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 if telemetry.get("irst",false) and telemetry.get("powered",false):
                     node.rotation.y=-deg_to_rad(telemetry.get("scanAngle",0.))*.7
             "flap","leading edge","aileron":node.transform=base
+            "tail carrier":node.position=base.origin+Vector3.UP*float(p.tailFlex)
             "stabilator":
                 node.basis=Basis(action.axis,servo[3] if not servo.is_empty() else 0.)*base.basis
-                node.position=base.origin+Vector3.UP*float(p.tailFlex)
+                node.position=base.origin if node.get_parent().get_meta("carries_elevator",false) else base.origin+Vector3.UP*float(p.tailFlex)
             "rudder": node.basis=Basis(action.axis,servo[4] if not servo.is_empty() else 0.)*base.basis
             "airbrake": node.rotation.x=.91*a[5]
             "dorsal brake":

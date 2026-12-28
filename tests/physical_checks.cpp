@@ -322,6 +322,22 @@ void joints(){
     }
     for(const auto& cell:collision_skin(assembly,weight,0.))
         check(cell.bounds.part<NoseGear || cell.bounds.part>GearR,"hidden wheel contact");
+    auto deformed_tail=[&](double shift){
+        Structure body(transport);
+        ElasticState flex{};
+        flex.tail_m=shift;
+        auto state=steady();
+        body.update(state,{},flex);
+        std::vector<Vec> points;
+        for(const auto& cell:collision_skin(body,state,0.))
+            if(cell.bounds.part==StabL || cell.bounds.part==StabR)
+                points.insert(points.end(),cell.point.begin(),cell.point.end());
+        return points;
+    };
+    const auto high=deformed_tail(.036),low=deformed_tail(-.036);
+    check(!high.empty() && high.size()==low.size(),"missing T-tail contact cells");
+    for(size_t i=0;i<high.size();i++)
+        check((high[i]-low[i]-Vec{0.,.072,0.}).length()<.00015,"fixed stabilizer and elevator disagree");
 }
 void panel_and_spray(){
     const auto& jet=airframe("B737-800");

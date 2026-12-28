@@ -104,6 +104,7 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
             if(shell.elevator_sweep==0. || (std::abs(p.x)>=std::abs(pin.x) &&
                                           p.z>pin.z+(p.x-pin.x)*axis.z/axis.x))
                 q=pin+rotate(q-pin,axis,rail.elevator.angle);
+            if(shell.elevator_sweep!=0.)q.y+=structure.tail_displacement();
         }else if(id==FinL || id==FinR){
             const auto on_hinge=[&](double y){
                 for(size_t k=1;k<rows.size();++k)if(rows[k].station>=y){

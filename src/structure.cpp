@@ -1506,6 +1506,7 @@ FuelSpray FuelSpray::take(double fraction){
 void Structure::update(const FlightState& f,const SystemsState& sys,const ElasticState& flex,const AirLoads* flow) {
     for(int i=0;i<2;++i)intake_[i]=sys.intake[i].ramp;
     speed_brake_=sys.controls.speed_brake;
+    tail_displacement_m_=flex.tail_m;
     pilot_.update(f.nz);
     progress_crush();
     load(f,flex,flow);

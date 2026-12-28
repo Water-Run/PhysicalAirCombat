@@ -47,4 +47,6 @@ python -B tools/crossing.py Trident-1E sweep --only "gear swing,oleo,wheel,inner
 python -B tests/test_trident.py build/libaircombat_host.dll -v
 ```
 
-最后一条按本机原生库调整路径。另在隔离图形环境运行 `native/tests/trident_views.gd`，当前共保留 89 个原生实渲画面。专用入口验证通过后，仍须核对公共导出与安装包清单。
+高平尾形变取自共用弹性状态，固定平尾、升降舵和碰撞面一起移动。每个状态分别检查两侧升降舵的内外轴承。将模拟挠度从负 36 毫米改变到正 36 毫米时，平尾与舵面接触网格应共同移动 72 毫米。刚体相交复核保留轮轴、套筒和销轴的配合记录。
+
+最后一条按本机原生库调整路径。另在隔离图形环境运行 `native/tests/trident_views.gd`，含升降舵受载特写共 91 个画面。专用入口验证通过后，仍须核对公共导出与安装包清单。
