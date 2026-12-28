@@ -502,12 +502,51 @@ void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
     // airframe impact to a seat which has already left the aircraft.
     const auto& bay=structure.part(Nose);
     const double extent=std::max(.7,bay.half.length());
-    const double distance=(point-spec.eye).length()/extent;
-    const double share=(part==Nose?1.:path)/(1.+distance*distance);
+    const auto fit=fit_for(spec);
+    const double occupied=crew_count*(fit.chair+fit.pack);
+    const double mass=std::max({1.,occupied,flight.mass_kg});
+    const double local_mass=std::clamp(std::max(occupied,bay.mass),1.,mass);
+    // A local patch initially accelerates its carrier, not all the fuel
+    // and cargo. Blend this response into the rigid-body estimate over a
+    // bay width. Both are fractions of the same dissipated work.
+    const double width=2.*std::min(bay.half.x,bay.half.y);
     for(int i=0;i<crew_count;++i){
         if(i==0 && escape.launched)continue;
         auto& person=i?additional_crew[i-1]:structure.pilot();
-        person.trauma(joules*share/std::max(1.,flight.mass_kg));
+        auto eye=spec.eye;
+        if(i){
+            eye.x=i%2==0?-.52:.52;
+            eye.z+=spec.role==Role::liner?.32:1.116*i;
+        }
+        const Vec seat=eye+Vec{0.,-.37,.045};
+        const double distance=(point-eye).length()/extent;
+        const double chassis=(part==Nose?1.:path)/(1.+distance*distance);
+        double response=chassis/mass;
+        if((part==Nose || part==Keel) && !bay.detached && width>0.){
+            const Vec arm=structure.material_point(Nose,seat)-point;
+            const double approach=saturate(normal.normalized().dot(arm.normalized()));
+            // Integrate surviving structure only along this seat's load
+            // path. A remote hole in the same nose does not remove cover.
+            const auto& stock=structure.volume(part);
+            const auto& carrier=structure.part(part);
+            double shield=0.;
+            for(int j=0;j<MaterialGrid::length;++j){
+                const double t=(j+.5)/MaterialGrid::length;
+                const Vec x=point+arm*t;
+                const Vec local=x-(structure.material_point(part,x)-x);
+                const auto cell=MaterialGrid::at(carrier,local);
+                double solid=1.-saturate(stock.strain[cell]);
+                for(const auto& cut:structure.openings(part)){
+                    if((local-cut.center).squared()<cut.radius*cut.radius){solid=0.;break;}
+                }
+                shield+=solid/MaterialGrid::length;
+            }
+            const double span=arm.length()/width;
+            const double reach=(.5+.5*approach*approach)/(1.+span*span);
+            const double coupled=reach*std::exp(-shield*span);
+            response=std::lerp(response,1./local_mass,coupled);
+        }
+        person.trauma(joules*response);
     }
     if(joules*path>worst_patch){
         impact_site=point;impact_normal=normal.normalized();

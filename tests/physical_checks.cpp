@@ -878,6 +878,49 @@ void pilot_injury(){
     for(int i=0;i<35*physics_hz;++i){wet.exposure_step(1.,0.);wet.update(1.);}
     check(wet.condition()==3,"submersion ignored when tolerance disabled");
 }
+void seat_load_path(){
+    Mission cfg;cfg.aircraft="J-8I";cfg.assist=false;
+    Start initial;initial.aircraft=cfg.aircraft;
+    auto rig=std::make_unique<AircraftSlot>(0,0,Control::pilot,"data/fdm",initial,cfg);
+    const auto& bay=rig->structure.part(Nose);
+    const auto seat=rig->spec.eye+Vec{0.,-.37,.045};
+    const auto tip=bay.center-Vec{0.,0.,bay.half.z};
+    const auto patch=seat+Vec{.21,0.,-.18};
+    const auto work=bay.mass*gravity*18.;
+    auto observe=[&](Vec point,Vec load,double energy,int steps,bool released=false){
+        auto& p=rig->structure.pilot();
+        p={};p.tolerance=0.;
+        rig->escape.launched=released;
+        const auto before=rig->contact_energy;
+        for(int i=0;i<steps;++i)rig->absorb(Nose,point,load/double(steps),energy/steps);
+        check(std::abs(rig->contact_energy-before-energy)<1.e-7,"seat response counted more airframe work");
+        p.update(1.);
+        return p;
+    };
+    const auto distant=observe(tip,{1.,0.,0.},work,1);
+    const auto direct=observe(patch,seat-patch,work,1);
+    const auto shear=observe(patch,{0.,1.,0.},work,1);
+    const auto split=observe(patch,seat-patch,work,8);
+    const auto blocked=observe(patch,seat-patch,work*4.,1);
+    const auto gone=observe(patch,seat-patch,work*4.,1,true);
+    check(distant.condition()==0 && distant.authority()==1.,"a remote nose graze disabled the seat");
+    check(direct.condition()==1 && direct.authority()<shear.authority(),"seat impulse ignored direction");
+    check(std::abs(split.authority()-direct.authority())<1.e-10,"splitting a seat load changed control");
+    check(blocked.incapacitated && blocked.authority()==0.,"lost support retained full control");
+    check(gone.condition()==0 && gone.shock==0.,"released seat received a later carrier shock");
+    rig->escape.launched=false;
+    rig->structure.crush(Nose,patch,seat-patch,.18,.18*work);
+    const auto exposed=observe(patch,seat-patch,work,1);
+    check(!rig->structure.openings(Nose).empty() && exposed.shock>direct.shock*1.03,
+          "removing the intervening wall did not change the response");
+    cfg.aircraft=initial.aircraft="B737-800";
+    auto cabin=std::make_unique<AircraftSlot>(0,0,Control::computer,"data/fdm",initial,cfg);
+    cabin->absorb(Nose,cabin->spec.eye+Vec{.55,-.37,.365},{-1.,0.,0.},work);
+    check(cabin->additional_crew[0].shock>cabin->structure.pilot().shock,
+          "both seats measured an impact at the captain's station");
+    std::cout<<"seat response near/shear/tip/released "<<direct.authority()<<"/"
+             <<shear.authority()<<"/"<<distant.authority()<<"/"<<gone.authority()<<"\n";
+}
 void escape_tests(){
     Terrain ground("data/terrain/strait.acd");
     for(const auto& model:{"MiG-29A","F-20","F-15C","J-7G","J-10A","J-8I","F-CK-1A"}){
@@ -931,6 +974,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{pilot_injury();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{pilot_injury();seat_load_path();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }
