@@ -47,6 +47,7 @@ signal launch
 signal run_trial(values:Dictionary)
 signal tour_requested(runway:int)
 var trial:Dictionary={}
+var trial_stores:=preload("res://trial_stores.gd").new()
 var task_state:Dictionary={}
 signal soundtrack(key:String)
 var map_selected:=false
@@ -991,7 +992,8 @@ func _read_entry()->void:
         var manual:=EXHIBIT.new()
         C.place(page,manual,0.,64.,side,size.y-64.)
         manual.follow.connect(_wiki_follow)
-        manual.setup(EXHIBIT.TYPES.find(int(code)),store_weights,not wiki_history.is_empty(),store_links.get(int(code),{}),store_dry,store_capacity)
+        manual.setup(EXHIBIT.TYPES.find(int(code)),store_weights,not wiki_history.is_empty(),
+            store_links.get(int(code),{}),store_dry,store_capacity,trial_stores.entries.get(int(code),{}))
     elif entry.begins_with("map/"):
         var guide:=AIRFIELD_GUIDE.new()
         C.place(page,guide,0.,64.,side,size.y-64.)
@@ -1443,6 +1445,7 @@ func redraw_page()->void:
             editor.name="Sandbox"
             editor.data_root=bay.data_root
             editor.pilots=aircraft_options
+            editor.stores=trial_stores
             C.place(page,editor,0.,64.,size.x,size.y-64.)
             editor.back.connect(_navigate.bind(0))
             editor.run_trial.connect(func(v):run_trial.emit(v))

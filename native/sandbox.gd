@@ -5,15 +5,15 @@ extends Control
 const C=preload("res://carbon.gd")
 const RATES:=[.03125,.0625,.125,.25,.5,1.,2.]
 const DESIGN=preload("res://designations.gd")
-const MISSILES:=[2,3,4,5,6,7,10,11,12,13,14,15]
-const RINGS:=[6,7,15]
+const STORES=preload("res://trial_stores.gd")
+var stores:=STORES.new()
 const PRESETS:=[
     ["机腹擦地",1,9.,119.,6.,-3.,-2.,0.,0.,0,130.],
     ["翼尖撞地",1,26.,142.,23.,46.,-13.,0.,0.,0,130.],
     ["机鼻撞地",1,42.,178.,68.,0.,-25.,0.,0.,0,130.],
     ["机炮贯穿",2,1250.,179.,0.,0.,1.,.1,0.,0,715.],
-    ["高爆近炸",3,1250.,179.,0.,0.,1.,-.5,.3,0,265.],
-    ["连续杆近炸",4,1250.,179.,0.,0.,1.,.2,.45,2,245.],
+    ["高爆破片近炸",3,1250.,179.,0.,0.,1.,-.5,.3,0,265.],
+    ["杆式近炸",4,1250.,179.,0.,0.,1.,.2,.45,2,245.],
     ["未爆嵌入",5,1150.,160.,0.,0.,0.,0.,0.,0,60.],
     ["主轮接地",1,6.,76.,1.5,0.,4.,0.,0.,0,130.,{"gear":true}],
     ["侧倾接地",1,9.,84.,3.5,12.,4.,0.,0.,0,130.,{"gear":true}],
@@ -22,8 +22,8 @@ const PRESETS:=[
     ["倒飞触地",1,22.,121.,13.,180.,-5.,0.,0.,0,130.],
     ["擦过翼尖",2,1250.,179.,0.,0.,1.,1.,.1,3,430.],
     ["上方掠过",2,1250.,179.,0.,0.,1.,0.,3.8,0,420.],
-    ["斜向近炸",3,1250.,179.,0.,0.,1.,2.5,1.8,1,260.],
-    ["偏置近炸",4,1250.,179.,0.,0.,1.,4.2,.9,2,245.],
+    ["斜向破片近炸",3,1250.,179.,0.,0.,1.,2.5,1.8,1,260.],
+    ["偏置杆式近炸",4,1250.,179.,0.,0.,1.,4.2,.9,2,245.],
     ["低速接触",5,1150.,160.,0.,0.,0.,0.,0.,0,19.],
     ["平缓入水",1,4.,67.,1.2,0.,5.,0.,0.,0,130.,{"sea":true}],
     ["带坡度入水",1,4.,91.,2.,18.,3.,0.,0.,0,130.,{"sea":true}],
@@ -108,11 +108,24 @@ func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_li
     aircraft=options
     bases=runways
     shapes=profiles
-    if not draft.has("sandbox"):_apply(GROUPS[0][1][0])
-    else:
-        for g in GROUPS.size():
-            if int(draft.get("trialPreset",1)) in GROUPS[g][1]:group_index=g
-        _build()
+    var preset:=int(draft.get("trialPreset",-1))
+    if not draft.has("sandbox") or preset<0 or preset>=PRESETS.size():
+        _apply(GROUPS[0][1][0])
+        return
+    for g in GROUPS.size():
+        if preset in GROUPS[g][1]:group_index=g
+    # A cached editor belongs to the chosen preset, independently of the
+    # last page's language. Never repair an invalid ID with a different missile.
+    var mode:=int(PRESETS[preset][1])
+    if mode>2:
+        draft.sandbox=mode
+        draft.testContact=_flags(preset).get("contact",false)
+        if not stores.select(draft,int(draft.get("testWeapon",-1))):draft.erase("testWeapon")
+    _build()
+
+func _flags(preset:int)->Dictionary:
+    var last:Variant=PRESETS[preset].back()
+    return last if last is Dictionary else {}
 
 func _apply(i:int)->void:
     for k in FIELDS.size():draft[FIELDS[k]]=PRESETS[i][k+1]
@@ -122,7 +135,7 @@ func _apply(i:int)->void:
     draft["trialPreset"]=i
     for g in GROUPS.size():
         if i in GROUPS[g][1]:group_index=g
-    var flags:Dictionary=PRESETS[i].back() if PRESETS[i].back() is Dictionary else {}
+    var flags:=_flags(i)
     for item in ["Sea","Gear","Pair","Cold"]:draft["test"+item]=flags.get(item.to_lower(),false)
     draft["weather"]=flags.get("weather",0)
     for key in ["testPeer","testPeerSpeed","testPeerBank","testPeerPitch","testPeerSink","testAspect","testLead",
@@ -149,17 +162,68 @@ func _apply(i:int)->void:
         draft.testVertical=approach[3]
         draft.testRange=1.5*(13. if draft.sandbox==5 else 105. if draft.sandbox==2 else 78.)
         if draft.sandbox!=2:
-            draft.testWeapon=7 if draft.sandbox==4 else 3
             draft.testContact=flags.get("contact",false)
+            stores.select(draft,stores.preferred(draft.sandbox,draft.testContact))
     side_view=false
     _build()
 
 func _value(key:String,v:Variant)->void:
+    if key=="testWeapon":
+        if not stores.select(draft,int(v)):draft.erase("testWeapon")
+        _refresh()
+        return
     if key=="aircraft" and draft.aircraft!=v:
         preload("res://loadout.gd").clear(draft)
         draft.loadout=3
     draft[key]=v
     _refresh()
+
+func _store_picker(y:float,half:float)->void:
+    var choices:=stores.choices(draft.sandbox,draft.testContact)
+    var mixed:bool=draft.testContact or draft.sandbox==STORES.INERT
+    var names:=choices.map(func(code):
+        var name_:String=DESIGN.store_title(code)
+        return name_+" · "+STORES.LABELS[stores.entries[code].kind] if mixed else name_)
+    var selected:=choices.find(int(draft.get("testWeapon",-1)))
+    if choices.is_empty():names.append("暂无可用型号")
+    var menu:=C.field(settings,names,maxi(selected,0),0.,y+23.,half,38.,func(i):
+        if i>=0 and i<choices.size():_value("testWeapon",choices[i]))
+    menu.name="TrialType"
+    menu.disabled=choices.is_empty()
+    for i in choices.size():
+        var row:Dictionary=stores.entries[choices[i]]
+        menu.set_item_metadata(i,choices[i])
+        menu.get_popup().set_item_tooltip(i,"%s · 战斗部总质量 %s"%[row.family,STORES.mass(row)])
+    if selected<0 and not choices.is_empty():
+        menu.select(-1)
+        menu.text="请重新选择型号"
+
+func _store_readout(y:float,w:float)->void:
+    for i in 2:
+        var label:=C.label(settings,"",0.,y+i*24.,w,23.,14,C.PALE if i==0 else C.MUTED)
+        label.name=["TrialFamily","TrialSource"][i]
+        label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+        label.mouse_filter=MOUSE_FILTER_PASS
+
+func _show_store()->String:
+    var menu:OptionButton=settings.get_node("TrialType")
+    var a:Label=settings.get_node("TrialFamily")
+    var b:Label=settings.get_node("TrialSource")
+    if not stores.matches(draft):
+        a.text=""
+        b.text=""
+        a.tooltip_text=""
+        b.tooltip_text=""
+        return "当前类别没有可用型号，请检查资料和模型。" if menu.disabled else "原型号不适用于这项试验，请重新选择。"
+    var code:=int(draft.testWeapon)
+    if menu.selected<0 or menu.get_item_metadata(menu.selected)!=code:
+        return "型号与试验条件不符，请重新选择。"
+    var entry:Dictionary=stores.entries[code]
+    a.text="战斗部总质量 %s    ·    %s"%[STORES.mass(entry),entry.family]
+    b.text=STORES.source_note(entry)
+    a.tooltip_text=a.text+"\n"+("只计弹体接触，不起爆。" if draft.sandbox==STORES.INERT else "总质量包括壳体等构件，不等于装药量。损伤响应采用模拟拟合。")
+    b.tooltip_text=b.text
+    return ""
 
 func _number(title:String,key:String,x:float,y:float,w:float,lo:float,hi:float,step:float)->void:
     C.label(settings,title,x,y,w,22.,15,C.MUTED)
@@ -194,7 +258,7 @@ func _build()->void:
         C.button(panel,GROUPS[g][0],28.+g*width,20.,width-3.,43.,_apply.bind(GROUPS[g][1][0]),
             "selected" if g==group_index else "dark","",16).name="group_"+str(g)
     C.label(panel,group[0]+"    /    "+PRESETS[draft.trialPreset][0],32.,76.,left-218.,49.,28,C.INK,1)
-    C.button(panel,"恢复本组",left-172.,80.,141.,40.,func():_apply(draft.trialPreset),"ghost","renew",16)
+    C.button(panel,"恢复本组",left-172.,80.,141.,40.,func():_apply(draft.trialPreset),"ghost","renew",16).name="RestoreTrial"
     C.label(panel,group[2],34.,126.,left-66.,32.,16,C.MUTED)
     var cols:=5 if group[1].size()>8 else 4 if group[1].size() in [4,7,8] else mini(3,group[1].size())
     width=(left-64.)/cols
@@ -249,7 +313,8 @@ func _build()->void:
     scroll.add_child(settings)
     var half:=(w-14.)*.5
     var right:=half+14.
-    var row:=clampf((size.y-148.)/(9. if draft.testPair else 8.),66.,81.)
+    var store_h:=54. if draft.sandbox>2 else 0.
+    var row:=clampf((size.y-148.-store_h)/(9. if draft.testPair else 8.),63. if store_h>0. else 66.,81.)
     C.label(settings,"本机型号",0.,0.,half,22.,15,C.MUTED)
     C.label(settings,"初始位置",right,0.,half,22.,15,C.MUTED)
     var choices:=aircraft.map(func(id):return DESIGN.title(id) if id in pilots else DESIGN.short_name(id)+"  ·  AI")
@@ -293,10 +358,10 @@ func _build()->void:
             C.label(settings,"机炮弹丸",0.,y+23.,half,38.,17,C.INK,1)
         else:
             C.label(settings,"来弹型号",0.,y,half,22.,15,C.PALE)
-            C.field(settings,MISSILES.map(func(index):return DESIGN.store_title(index)),MISSILES.find(draft.testWeapon),
-                0.,y+23.,half,38.,func(i):_value("testWeapon",MISSILES[i])).name="TrialType"
+            _store_picker(y,half)
+            _store_readout(y+row+1.,w)
         _number("相对速度  /  m/s","testRelative",right,y,half,5.,900.,1.)
-        y+=row
+        y+=row+store_h
         _number("来袭方位  /  °","testAzimuth",0.,y,half,-180.,180.,.5)
         _number("来袭仰角  /  °","testElevation",right,y,half,-90.,90.,.5)
         y+=row
@@ -349,7 +414,7 @@ func _preview_frame()->bool:
 
 func _refresh()->void:
     var profile:Dictionary=shapes[draft.aircraft]
-    var issue:=""
+    var issue:=_show_store() if draft.sandbox>2 else ""
     if draft.testSink>draft.testSpeed*.97:
         issue="本机下沉速度过大，请降低至真空速的 97% 以内。"
     elif draft.testPair and absf(draft.testPeerSink)>draft.testPeerSpeed*.97:
@@ -361,6 +426,8 @@ func _refresh()->void:
         path=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"trial_path","config":conditions()})))
         if not path.get("ok",false):
             issue="请检查试验条件和型号。"
+        elif draft.sandbox>2 and int(path.get("model",-1))!=int(draft.testWeapon):
+            issue="预览型号与所选型号不一致，试验未启动。"
         elif not _prepare_other():
             issue="无法载入对象模型。"
         else:
@@ -384,9 +451,10 @@ func _refresh()->void:
     var title:String=GROUPS[group_index][0]
     if draft.testPair:title="%s    ·    %+.1f°    ·    %.0f km/h"%[DESIGN.short_name(draft.testPeer),draft.testAspect,draft.testPeerSpeed*3.6]
     elif draft.sandbox==2:title="机炮弹丸"
-    elif draft.sandbox>2:
-        var effect:="连续杆" if draft.testWeapon in RINGS else "高爆"
-        title=DESIGN.store_title(draft.testWeapon)+"    ·    "+("未起爆" if draft.sandbox==5 else effect+("接触" if draft.testContact else "近炸"))
+    elif draft.sandbox>2 and issue.is_empty():
+        var entry:Dictionary=stores.entries[int(draft.testWeapon)]
+        title="%s · %s · %s"%[DESIGN.store_title(draft.testWeapon),STORES.LABELS[entry.kind],
+            STORES.effect(draft.sandbox,draft.testContact)]
     var own:=DESIGN.title(draft.aircraft)
     var caption:="%s   %.0f km/h   /   %s    ·    %d Hz"%[own,draft.testSpeed*3.6,title,draft.physicsHz]
     var px:=18
@@ -398,7 +466,8 @@ func _refresh()->void:
     summary.text=caption if issue.is_empty() else issue
     summary.add_theme_font_size_override("font_size",px if issue.is_empty() else 18)
     C.fit_choice(settings.get_node("TrialAircraft"),16,DESIGN.short_name(draft.aircraft))
-    if settings.has_node("TrialType"):C.fit_choice(settings.get_node("TrialType"),17,DESIGN.STORES[int(draft.testWeapon)])
+    if settings.has_node("TrialType") and stores.matches(draft):
+        C.fit_choice(settings.get_node("TrialType"),17,DESIGN.short_name(DESIGN.STORES[int(draft.testWeapon)]))
     if settings.has_node("PeerType"):C.fit_choice(settings.get_node("PeerType"),17)
     summary.add_theme_color_override("font_color",C.PALE if issue.is_empty() else C.WARN)
 
@@ -421,6 +490,11 @@ func _prepare_other()->bool:
         _pose_peer(peer)
     else:
         other=RIG.component(int(path.model))
+        if not other.has_meta("shells") or other.get_meta("shells").is_empty():
+            other.free()
+            other=null
+            other_id=""
+            return false
         studio.add_child(other)
     other_id=id
     return true
@@ -474,6 +548,14 @@ func conditions()->Dictionary:
     return params
 
 func _start()->void:
+    # Guard shortcuts and stale button callbacks as well as pointer clicks.
+    if panel.get_node("LaunchTrial").disabled:return
+    if draft.sandbox>2:
+        var cfg:=conditions()
+        cfg.erase("trialSpeed")
+        if not stores.matches(cfg) or cfg!=pose_key or not path.get("ok",false) or int(path.get("model",-1))!=int(cfg.testWeapon):
+            _refresh()
+            return
     run_trial.emit(conditions())
 
 func _plot()->void:

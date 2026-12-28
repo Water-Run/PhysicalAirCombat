@@ -14,6 +14,8 @@ var play:Button
 var stamp:Label
 var info:Label
 var notices:Label
+var trial_note:=""
+const SHORTCUTS:="空格 播放    ← → 逐帧    F 固定机位    Shift + F 跟机    H 隐藏    Esc 退出"
 var speed:=1.
 var cursor:=-1
 var time_pos:=0.
@@ -64,6 +66,7 @@ func open(source:TAPE,flight:Node,first:bool=false)->void:
     inspection.choice=previous_mode
     inspection.changed.connect(_model)
     tape=source
+    trial_note=preload("res://trial_stores.gd").replay_note(tape.header)
     hz_rate=maxf(30.,float(tape.header.get("hz",TAPE.HZ)))
     ticks=tape.ticks
     if tape.overview.size()==ticks.size():
@@ -146,6 +149,10 @@ func build()->void:
     C.field(self,["1/16 ×","1/8 ×","1/4 ×","1/2 ×","1 ×","2 ×","4 ×"],SPEED.find(speed),
         x+276.,y+73.,121.,41.,func(i):speed=SPEED[i])
     notices=C.label(self,"",x+419.,y+72.,w-566.,43.,16,C.MUTED)
+    if not trial_note.is_empty():
+        notices.mouse_filter=MOUSE_FILTER_PASS
+        notices.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+        notices.tooltip_text=trial_note+"\n"+SHORTCUTS
     var assistant:=C.button(self,"问这一帧",x+w-145.,y+74.,131.,38.,ask.emit,"ghost","connection-signal",15)
     assistant.tooltip_text="暂停并询问飞行智能体  ·  反引号  `"
     for child in get_children():
@@ -235,7 +242,7 @@ func _readout()->void:
             if C.font(2).get_string_size(whole,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x>info.size.x:
                 whole=support+"  "+cut
             info.text=whole
-    notices.text=message if int(frame.tick)<=until else "空格 播放    ← → 逐帧    F 固定机位    Shift + F 跟机    H 隐藏    Esc 退出"
+    notices.text=message if int(frame.tick)<=until else (SHORTCUTS if trial_note.is_empty() else trial_note)
     play.text="暂停" if playing else "播放"
     if by_tick:stamp.text="Tick %d / %d  ·  %d Hz"%[ticks[cursor],ticks[-1],int(hz_rate)]
     slider.set_value_no_signal(ticks[cursor])

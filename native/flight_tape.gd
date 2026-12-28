@@ -47,7 +47,8 @@ var overview:=PackedVector4Array()
 var sensor_history:=PackedVector4Array()
 var marks:Array=[]
 
-func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",build:="",hz:=HZ)->bool:
+func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",build:="",hz:=HZ,
+        trial_store:Dictionary={})->bool:
     finish()
     error=""
     var safe:={}
@@ -70,6 +71,9 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
     header={"format":3,"version":version,"build":build,"hz":clampi(hz,30,720),"created":stamp,"config":safe,
         "stream":"server" if remote else "physics","platform":OS.get_name(),
         "renderer":RenderingServer.get_current_rendering_method(),"runtime":Engine.get_version_info().string}
+    # Optional readout is kept outside the numerical rerun configuration.
+    if not trial_store.is_empty() and trial_store.get("id",-1)==safe.get("testWeapon",0):
+        header.trialStore=trial_store.duplicate(true)
     file.store_32(MAGIC)
     file.store_pascal_string(JSON.stringify(header))
     log_file.store_line(JSON.stringify(header))

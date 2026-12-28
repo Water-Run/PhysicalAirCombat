@@ -318,6 +318,7 @@ func _boot()->void:
     home.input_profile=driver.hotas
     home.runtime=runtime
     home.charts=fleet
+    home.trial_stores.install(info.get("trialStores",[]))
     home.aircraft_options.assign(inventory.pilots)
     dsh=DSH_RUNTIME.new()
     dsh.name="DshRuntime"
@@ -945,7 +946,8 @@ func _begin_record(remote:bool)->void:
     var version:=str(ProjectSettings.get_setting("application/config/version"))
     var build:=str(ProjectSettings.get_setting("application/config/build_id","development"))
     var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",480))),30,720)
-    if not tape.begin(run_config,version,remote,"user://dumps",build,sim_hz):
+    var trial_store:Dictionary={} if remote else home.trial_stores.snapshot(run_config)
+    if not tape.begin(run_config,version,remote,"user://dumps",build,sim_hz,trial_store):
         _notice(tape.error)
         dump_alert=true
     else:print("Dump ",tape.path)

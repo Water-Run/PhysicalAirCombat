@@ -3,6 +3,7 @@ extends "res://wiki_model.gd"
 ## Interactive museum display. Photometry and wheel motion are illustrative,
 ## with no real guidance constants, control output or engineering drawings.
 const NAMES=preload("res://designations.gd")
+const STORES=preload("res://trial_stores.gd")
 const CANDIDATES:=[10,11,12,13,14,2,3,4,5,6,7,15,16,8,9,26,29,30,31,17,18,19,20,21,22,23,24,25,27,28]
 static var TYPES:Array=CANDIDATES.filter(func(code):return ResourceLoader.exists("res://generated/store-%d.scn"%code))
 const NOTES:={
@@ -77,7 +78,8 @@ var tank_caption:Label
 var tank_kg:Label
 var tank_total:Label
 
-func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[],capacity:Array=[])->void:
+func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[],capacity:Array=[],
+        trial_store:Dictionary={})->void:
     name="StoreManual"
     choice=index
     var code:int=TYPES[choice]
@@ -103,7 +105,16 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
             ["windy","散热演示",LAB.COOLING[lab.cooling]]])
     else:
         values.append_array([["layers","安装","挂点连接" if code==8 else "无动力"],["connection-signal","探测器","无"],["power","冷却","不适用"]])
-    add_tab("参数","analytics",note[2],values,"标称容积与模拟燃油质量的单位不同。空箱质量只含副油箱结构，满油质量还包含外油。" if tank else "质量来自挂载配置，全长取自展品模型。内部功能分区和信号响应仅用于讲解。")
+    var detail:="标称容积与模拟燃油质量的单位不同。空箱质量只含副油箱结构，满油质量还包含外油。" if tank else "质量来自挂载配置，全长取自展品模型。内部功能分区和信号响应仅用于讲解。"
+    if not trial_store.is_empty() and trial_store.id==code:
+        var kind:String=trial_store.kind
+        var status:="已核实" if trial_store.massVerified else "模拟拟合" if trial_store.massKg>0. else "未核实"
+        values.append_array([["layers","战斗部类别",STORES.LABELS[kind]],
+            ["activity","战斗部总质量",STORES.mass(trial_store)],["settings--adjust","质量依据",status]])
+        detail="战斗部结构　%s。战斗部总质量包含壳体等构件，不等于装药量。整件挂载的质量已包含战斗部，损伤响应是模拟估算。"%trial_store.family
+        if kind=="unknown":detail+="类别尚未核实，试验中只可选择未爆接触。"
+        detail+="\n"+STORES.source_note(trial_store)
+    add_tab("参数","analytics",note[2],values,detail)
     if lab.enabled:custom[add_tab("演示","activity","")]=_bench
     elif tank and fuel_capacity>0.:custom[add_tab("充填","opacity","")]=_fill_panel
     var fits:=[]
