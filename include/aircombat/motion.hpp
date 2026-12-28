@@ -80,13 +80,24 @@ struct Shape {
     Vec corner(int i) const;
     static Shape deformed(const Structure&,int id);
 };
+// The short half-axis of the deformed sheet at the actual contact.
+// A zero vector denotes a bulk surface with no thin-edge restriction.
+struct BearingFace {
+    Vec thickness{};
+    int stock=-1;
+};
+struct ContactBand {
+    double radius=0.,area=0.,width=0.;
+};
 struct Crossing {
     double fraction=2,depth=0;
     Vec normal,arm_a,arm_b; // normal from A to B, contact arms in local axes
     int id_a=-1,id_b=-1;
     int interval_a=-1,interval_b=-1,panel_a=-1,panel_b=-1;
     double duration_s=0.; // time shared by both faces during the sweep
+    BearingFace face_a{},face_b{};
 };
+ContactBand contact_band(const Crossing&,Vec relative,double radius,double dt);
 
 // Small deformed convex patches. Corner bits are the three material axes.
 // For wings they are span, thickness, chord. Each patch is used by both
@@ -100,6 +111,7 @@ struct SkinCell {
     // the material supporting the sampled face independently of the
     // wing panel and of an interpolated aircraft-to-aircraft contact.
     int bearing_cell=-1;
+    int chord_bit=0; // convex sheet only, bit mask of a chordwise edge
     void fit(int id);
 };
 using MountReactions=std::array<Structure::Bearing,max_stations>;

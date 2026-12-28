@@ -1128,7 +1128,7 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
     const auto contacts=crossings(a,b,h);
     if(contacts.empty())return;
     const auto transfer=[&](FlightEvent& report,AircraftSlot& actor,const Motion& body,int id,
-                             Vec point,Vec j,double energy,double radius,int interval,int panel){
+                             Vec point,Vec j,double energy,double radius,int interval,int panel,int stock){
         const Vec momentum=body.basis.body(j);
         const auto& cell=actor.structure.part(id);
         const double relative=saturate(1.-cell.mass*body.inverse_mass(point,j.normalized()));
@@ -1137,7 +1137,7 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
         const double available=std::sqrt(2.*energy*cell.mass*.264);
         const double before=cell.opened_m2;
         actor.structure.crush(id,point,momentum.normalized()*std::min(j.length()*relative,available),
-                               radius,energy,interval,panel);
+                               radius,energy,interval,panel,stock);
         report.account(id,energy,std::max(0.,cell.opened_m2-before));
         actor.absorb(id,point,momentum,energy);
         if(actor.alive())actor.dynamics.impulse(point,momentum);
@@ -1165,7 +1165,10 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
         const double radius=std::max(.118+.062*std::min(ha.length(),hb.length()),
             std::sqrt(overlap)*alignment*alignment*std::abs(axis.dot(n)));
         const double dt=std::min(h*(1.-hit.fraction),hit.duration_s);
-        const auto limit_impulse=[&](const AircraftSlot& actor,int part,Vec pt,double used){
+        const auto band=contact_band(hit,approach,radius,dt);
+        const bool sheet=hit.face_a.thickness.squared()>0. || hit.face_b.thickness.squared()>0.;
+        const double crush_radius=sheet?band.radius:radius;
+        const auto limit_impulse=[&](const AircraftSlot& actor,int part,Vec pt,double used,const BearingFace& face){
             const auto& p=actor.structure.part(part);
             const double supported=std::sqrt(std::max(.02,p.integrity()));
             // The material outboard of the contact is accelerated first.
@@ -1174,6 +1177,9 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
             const bool wing=part>=RootL && part<=WingR;
             const bool rack=pylon(part);
             if(p.detached || p.mass<=0.)return 0.;
+            // Several contacts can reach the same material in one
+            // subdivision. Do not charge a cell eroded by an earlier one.
+            if(face.stock>=0 && actor.structure.volume(part).strain[face.stock]>=1.f)return 0.;
             if(part==Keel || part==Nose || part==Tail){
                 // A side impact sweeps a strip through a bulkhead. Its
                 // collapsing ligaments and the mass in the swept volume
@@ -1198,10 +1204,19 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
             const double section=actor.spec.dry_mass*gravity*actor.spec.limit_g*
                                  (wing?.479:rack?.041:.25);
             const double duration=std::min(dt,2.*p.half.z/closing);
-            return std::max(0.,(.572*affected*closing+section*duration*1.6)*supported-used);
+            double budget=(.572*affected*closing+section*duration*1.6)*supported;
+            if(face.thickness.squared()>0.){
+                // The assembly limit above already accounts for the
+                // mobile mass and reactions at the attachment. The
+                // contacting ligament has its own upper bound before
+                // local yield; it cannot act as a rigid cutting tool.
+                const double yield=actor.structure.compaction(part).dense_pa;
+                budget=std::min(budget,band.area*yield*duration);
+            }
+            return std::max(0.,budget-used);
         };
-        const double max_j=std::min(limit_impulse(a,hit.id_a,hit.arm_a,used_a[hit.id_a]),
-                                    limit_impulse(b,hit.id_b,hit.arm_b,used_b[hit.id_b]));
+        const double max_j=std::min(limit_impulse(a,hit.id_a,hit.arm_a,used_a[hit.id_a],hit.face_a),
+                                    limit_impulse(b,hit.id_b,hit.arm_b,used_b[hit.id_b],hit.face_b));
         const auto v_start=body_a.velocity;
         const auto impulse=exchange_impulse(body_a,body_b,hit,.11/(1.+.037*closing),.306,max_j);
         if(impulse.squared()<1.e-7)continue;
@@ -1216,8 +1231,8 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
         const double pb=std::max(1.,b.structure.collapse_pressure(hit.id_b));
         const double left=dissipated*pb/(pa+pb);
         const double right=dissipated-left;
-        transfer(report_a,a,body_a,hit.id_a,hit.arm_a,-impulse,left,radius,hit.interval_a,hit.panel_a);
-        transfer(report_b,b,body_b,hit.id_b,hit.arm_b,impulse,right,radius,hit.interval_b,hit.panel_b);
+        transfer(report_a,a,body_a,hit.id_a,hit.arm_a,-impulse,left,crush_radius,hit.interval_a,hit.panel_a,hit.face_a.stock);
+        transfer(report_b,b,body_b,hit.id_b,hit.arm_b,impulse,right,crush_radius,hit.interval_b,hit.panel_b,hit.face_b.stock);
         if(!first){
             point=(body_a.basis.world(hit.arm_a)+v_start*(hit.fraction*h)).added_to(body_a.pos);
             first=hit;entry_speed=closing;

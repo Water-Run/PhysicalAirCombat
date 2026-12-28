@@ -154,6 +154,7 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
                     const double chord=saturate((center.z-rib.leading)/rib.chord());
                     if(rail.hole(span_cells-1,std::min(depth_cells-1,int(chord*depth_cells))))continue;
                 }
+                if(shell.axis!=ShellProfile::Body)cell.chord_bit=1;
                 for(auto& q:cell.point)q=pose(q);
                 cell.fit(id);
                 cells.push_back(cell);
@@ -239,7 +240,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                     const double rot=panel==0?(mid<plan.slat_start_m?0.:skin.slat.angle):panel==1?0.:
                                      outer?(plan.movable_tip(mid)?skin.aileron.angle:0.):
                                      plan.flap_at(mid)?skin.flap.angle:0.;
-                    cell.interval=strip_index;cell.panel=panel;
+                    cell.interval=strip_index;cell.panel=panel;cell.chord_bit=4;
                     for(int bit=0;bit<8;++bit){
                         const double index=k+double(row+(bit&1))/divisions;
                         const double x=std::lerp(xl,xr,index/(ring_count-1.));
@@ -451,6 +452,54 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
     return result;
 }
 
+namespace {
+BearingFace bearing_face(const SkinCell& patch,const Motion& body,Vec point){
+    BearingFace result{{},patch.bearing_cell};
+    const int chord=patch.chord_bit;
+    if(chord==0)return result;
+    // Thickness is bit 1. For a wing bit 2 follows the chord, whereas
+    // a lofted tail uses bit 0. Interpolate in the actual deformed cell
+    // so a swept or deflected edge does not inherit the root thickness.
+    const auto& v=patch.point;
+    const int span=chord^5;
+    const auto mid=[&](int i){return (v[i]+v[i|2])*.5;};
+    const auto along=[](Vec x,Vec a,Vec b){
+        const Vec d=b-a;
+        return saturate((x-a).dot(d)/std::max(1.e-12,d.squared()));
+    };
+    const double s=along(point,mid(0),mid(span));
+    const auto blend=[&](int i){return mid(i)*(1.-s)+mid(i|span)*s;};
+    const double c=along(point,blend(0),blend(chord));
+    const auto depth=[&](int i){
+        return (v[i|2]-v[i])*(1.-s)+(v[i|2|span]-v[i|span])*s;
+    };
+    result.thickness=body.basis.world(depth(0)*(1.-c)+depth(chord)*c)*.5;
+    return result;
+}
+}
+
+ContactBand contact_band(const Crossing& hit,Vec relative,double radius,double dt){
+    // The edge sweeps a narrow strip. A broad-side strike occupies the
+    // full circular footprint. Slip changes the swept area, never the
+    // available energy, which is measured after impulse exchange.
+    const auto n=hit.normal;
+    double width=radius;
+    for(const auto& f:{hit.face_a,hit.face_b}){
+        const double h=f.thickness.length();
+        if(h<=1.e-8 || h>=radius)continue;
+        const double cosine=std::clamp(f.thickness.dot(n)/h,-1.,1.);
+        const double projected=std::sqrt(h*h+(radius*radius-h*h)*cosine*cosine);
+        width=std::min(width,projected);
+    }
+    const auto slip=(relative-n*relative.dot(n)).length();
+    const double sweep=slip*std::max(0.,dt);
+    const double area=width*(std::numbers::pi*radius+2.*sweep);
+    // Spread the work on the instantaneous area only. Adjacent substeps
+    // move this patch along the path, so inflating its radius by travelled
+    // distance here would smear the same sweep a second time.
+    return {std::sqrt(width*radius),area,width};
+}
+
 std::optional<Crossing> intersect(const Motion& a,const SkinCell& x,const Motion& b,const SkinCell& y,double dt) {
     const auto& ax=x.bounds;const auto& by=y.bounds;
     const auto offset=Vec::between(a.pos,b.pos);
@@ -516,9 +565,10 @@ std::optional<Crossing> intersect(const Motion& a,const SkinCell& x,const Motion
         const auto direction=(p+q)*.5-common;
         common+=direction-normal*normal.dot(direction);
     }
-    return Crossing{begin/std::max(1.e-9,dt),std::max(0.,depth),normal,a.basis.body(common),
-                    b.basis.body(common-offset-shift),ax.part,by.part,x.interval,y.interval,x.panel,y.panel,
-                    std::max(0.,end-begin)};
+    const auto arm_a=a.basis.body(common),arm_b=b.basis.body(common-offset-shift);
+    return Crossing{begin/std::max(1.e-9,dt),std::max(0.,depth),normal,arm_a,arm_b,
+                    ax.part,by.part,x.interval,y.interval,x.panel,y.panel,std::max(0.,end-begin),
+                    bearing_face(x,a,arm_a),bearing_face(y,b,arm_b)};
 }
 
 std::vector<Crossing> manifold(const Motion& a,const std::vector<SkinCell>& x,

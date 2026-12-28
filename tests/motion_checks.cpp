@@ -157,6 +157,65 @@ void split_interval(){
           "nearby parallel paths were mistaken for a subdivision seam");
 }
 
+void thin_edge(){
+    const auto slab=[](double half){
+        Shape box{{},{.70,half,.55},WingR};
+        SkinCell cell;
+        for(int j=0;j<8;++j)cell.point[j]=box.corner(j);
+        cell.fit(WingR);
+        cell.chord_bit=4;
+        return cell;
+    };
+    const auto thin=slab(.032),thick=slab(.084);
+    SkinCell block;
+    const Shape target{{},{.4,.5,.2},Nose};
+    for(int j=0;j<8;++j)block.point[j]=target.corner(j);
+    block.fit(Nose);
+    block.bearing_cell=26;
+    for(int hz:{240,480,720}){
+        const double dt=1./hz;
+        Motion tube{{25.,119.,1300.},Frame(0,0,0),{},{},{1300.,1000.,1400.},2100.};
+        Motion plate{Vec{0.,0.,-.85}.added_to(tube.pos),Frame(0,0,0),{0.,0.,148.},
+                     {},{145.,186.,201.},430.};
+        const auto line=intersect(plate,thin,tube,block,dt);
+        const auto wide=intersect(plate,thick,tube,block,dt);
+        const auto reversed=intersect(tube,block,plate,thin,dt);
+        check(line && wide && reversed && line->face_b.stock==26 && reversed->face_a.stock==26,
+              "thin edge missed the supporting cell");
+        check(std::abs(line->fraction*dt*plate.velocity.z-.10)<1.e-6,"thin-edge sweep depends on step");
+        const auto band=contact_band(*line,plate.velocity,.21,dt);
+        const auto fat=contact_band(*wide,plate.velocity,.21,dt);
+        const auto back=contact_band(*reversed,-plate.velocity,.21,dt);
+        check(std::abs(band.width-.032)<1.e-8 && fat.width>band.width &&
+              std::abs(back.area-band.area)<1.e-8,"edge thickness or reciprocity lost");
+        auto broad=*line;
+        broad.normal={0.,1.,0.};
+        const auto flat=contact_band(broad,{0.,148.,0.},.21,dt);
+        check(flat.area>fat.area && flat.radius<=.2100001,"broad-side strike treated as an edge");
+        const auto slip=contact_band(*line,{34.,0.,148.},.21,dt);
+        check(slip.area>band.area,"sliding distance disappeared from footprint");
+        // Integrate the same sweep in either order. A local pressure
+        // limit must never manufacture energy, momentum or a free kick.
+        auto impact=[&](double slide,double speed){
+            auto a=plate,b=tube;
+            a.velocity={slide,0.,speed};
+            const double start=energy(a)+energy(b);
+            const Vec linear=a.velocity*a.mass+b.velocity*b.mass;
+            const Vec rel=a.point_velocity(line->arm_a)-b.point_velocity(line->arm_b);
+            const Vec j=exchange_impulse(a,b,*line,.04,.306,1900.);
+            const Vec after=a.point_velocity(line->arm_a)-b.point_velocity(line->arm_b);
+            const double work=start-energy(a)-energy(b);
+            check((linear-a.velocity*a.mass-b.velocity*b.mass).length()<1.e-8,
+                  "edge impulse lost momentum");
+            check(work>=0. && std::abs(work-.5*j.dot(rel+after))<1.e-6,
+                  "edge impulse and dissipated work disagree");
+            return work;
+        };
+        check(impact(0.,0.)==0. && impact(0.,5.)<impact(0.,148.) && impact(0.,148.)<impact(34.,148.),
+              "glancing, normal and sliding work did not diverge");
+    }
+}
+
 void swept(){
     Shape tip{{.5,0.,0.},{.2,.053,.13},WingL};
     Shape tail{{-.4,0.,0.},{.1,.31,.15},FinL};
@@ -305,6 +364,6 @@ void slide(){
 }
 }
 int main(){
-    try{retained_surfaces();free_rotation();bearing_balance();swept();split_interval();worn_face();slope_contact();slide();}
+    try{retained_surfaces();free_rotation();bearing_balance();swept();thin_edge();split_interval();worn_face();slope_contact();slide();}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

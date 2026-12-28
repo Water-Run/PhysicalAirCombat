@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/structure.hpp>
+#include <aircombat/gear.hpp>
 #include <algorithm>
 #include <iostream>
 #include <stdexcept>
@@ -84,6 +85,48 @@ void residual_wing(const char* name,double radius,double low,double high,double 
     balance(s,initial);
 }
 
+void retained_case(){
+    // Pull two engines with the same differential load after a local
+    // crush. A surviving inner ring can retain the buried core. Empty
+    // cells around an exposed case do not supply a circumferential tie.
+    for(bool buried:{false,true}){
+        Structure s(airframe(buried?"F-20":"F-15C"));
+        const int id=buried?MotorL:MotorR;
+        const auto& motor=s.part(id);
+        const double initial=attached_mass(s);
+        const double energy=motor.mass*section_material(s.spec(),id).specific_work();
+        s.crush(id,motor.center+Vec{0.,0.,-.3*motor.half.z},{},.8,.23*energy);
+        Structure::AirLoads flow{};
+        flow.force[id]={0.,1.e6,0.};
+        FlightState f;
+        f.agl_m=f.altitude_m=1400.;
+        f.nz=0.;
+        for(int k=0;k<18 && !motor.detached && !motor.contained;++k)s.update(f,{},{},&flow);
+        test(s.volume(id).lost>0 && motor.mass>0. && motor.contained==buried && motor.detached!=buried,
+             "engine containment ignored remaining case or surrounding shell");
+        balance(s,initial);
+    }
+}
+void trunnion(){
+    for(const auto* name:{"B737-800","A340-313","Trident-1E"}){
+        const auto& spec=airframe(name);
+        const auto* leg=gear_leg(name,2);
+        test(leg,"missing main gear geometry");
+        const auto rib=spec.plan.at(leg->pivot.x);
+        for(bool seat:{false,true}){
+            Structure s(spec);
+            const double initial=attached_mass(s);
+            const double chord=seat?(leg->pivot.z-rib.leading)/rib.chord():.15;
+            s.crush(RootR,rib.point(1,chord),{},.085*rib.chord(),.075*work(s,RootR));
+            FlightState f;
+            f.nz=0.;
+            s.update(f,{},{});
+            test(s.part(GearR).detached==seat && !s.part(GearL).detached && !s.part(RootR).detached,
+                 "stowed main gear did not follow damaged trunnion");
+            balance(s,initial);
+        }
+    }
+}
 void rear_saddle(){
     const auto& spec=airframe("MiG-29A");
     for(double where:{-.47,.84}){
@@ -168,6 +211,8 @@ void residual_support(){
     residual_wing("Trident-1E",.097,8000.,17000.);
     residual_wing("MiG-29A",.165,2500.,8000.);
     residual_wing("B737-800",.097,2500.,8000.);
+    retained_case();
+    trunnion();
     rear_saddle();
     residual_mount();
     severed_box();
@@ -208,7 +253,16 @@ void exercise(const char* id) {
         gravity*spec.limit_g*spec.span_m*.074;
     for(int k=0;k<32;k++)s.update(state,sys,rupture);
     test(s.part(RootL).detached && panel.detached && !s.part(RootR).detached,"hierarchical failure");
-    test(s.take_detached().size()==2 && s.take_detached().empty(),"single separation notification");
+    // F-20's main trunnion lies in the torn wing, outside the keel.
+    // The other two samples keep their inboard bearing. Count every
+    // released ID exactly once, including the wheel when it left.
+    std::array<int,part_count> notifications{};
+    for(const auto& event:s.take_detached())++notifications[event.part];
+    for(int part=0;part<part_count;++part){
+        const bool released=part==RootL || part==WingL || (spec.id=="F-20" && part==GearL);
+        test(notifications[part]==int(released),"missing, extra or repeated separation notification");
+    }
+    test(s.take_detached().empty(),"separation queue not drained");
     test(s.effects().fuel_path[0]==0. && s.effects().leak_kg_s[0]==0. &&
          s.effects().hydro_health[0]<.1,"detached tank pumping or bleeding from parent");
     // Apply a couple without changing measured normal acceleration. A

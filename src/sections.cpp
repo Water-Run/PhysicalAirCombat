@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/motion.hpp>
+#include <aircombat/gear.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -879,6 +880,37 @@ void Structure::prune_span(int side,bool reload){
             supported|=!w.hole(k,3)||!w.hole(k,7);
         }
         if(!supported)for(auto& tie:links_)if(tie.joint && tie.part==id)fracture(tie);
+    }
+    // A retracted bogie still hangs from its trunnion. Several legacy
+    // installations have one reaction on the keel, even though the
+    // actual pivot is outboard in the wing box. Test the material at
+    // that bearing before accepting its long diagonal to the keel.
+    for(int leg=1;leg<spec_.leg_count;++leg){
+        const auto* fit=gear_leg(spec_.id,leg);
+        if(!fit || int(fit->pivot.x>0.)!=side)continue;
+        const auto id=gear_part(leg);
+        const auto& wheel=parts_[id];
+        if(!wheel.active || wheel.detached)continue;
+        const auto x=std::abs(fit->pivot.x);
+        if(x<plan.ribs[0].span || x>plan.ribs[plan.count-1].span)continue;
+        const bool explicit_wing=wheel.parent==RootL+side || wheel.parent==WingL+side;
+        if(!explicit_wing && (wheel.parent!=Keel || fit->support.active() ||
+                             x<=parts_[Keel].half.x))continue;
+        const auto seat=plan.at(x);
+        if(fit->pivot.z<seat.leading || fit->pivot.z>seat.trailing)continue;
+        const auto reach=.5*std::max(fit->width,fit->radius);
+        bool known=false,bearing=false;
+        for(double span:{x-reach,x,x+reach}){
+            const int k=std::clamp(int(5.*index_at(plan,span)),0,span_cells-1);
+            const auto rib=plan.at(span);
+            for(double z:{fit->pivot.z-reach,fit->pivot.z,fit->pivot.z+reach}){
+                const int j=int((z-rib.leading)*depth_cells/rib.chord());
+                if(j<0 || j>=depth_cells || device[k*depth_cells+j])continue;
+                known=true;
+                bearing|=reachable[k*depth_cells+j];
+            }
+        }
+        if(known && !bearing)for(auto& tie:links_)if(tie.joint && tie.part==id)fracture(tie);
     }
     // A bending rupture can sever the wing inboard of an intact rack;
     // release any pylon whose supporting bay or lugs no longer exist.

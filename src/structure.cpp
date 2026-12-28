@@ -584,15 +584,22 @@ void Structure::detach(int part) {
         for(int hull:{Keel,Tail}){
             const auto& shell=parts_[hull];
             if(!shell.active || shell.detached)continue;
-            for(int station=-2;station<=2 && !enclosed;++station){
-                const auto at=section.center+Vec{0.,0.,station*.34*section.half.z};
+            // Test the remaining case at each material station. A
+            // complete ring in the *original* envelope cannot trap a
+            // disconnected fragment after that part of the case is gone.
+            const int stations=MaterialGrid::axis(section.half)==2?MaterialGrid::length:MaterialGrid::across;
+            for(int station=0;station<stations && !enclosed;++station){
+                const double z=((2.*station+1.)/stations-1.)*section.half.z;
+                const auto at=section.center+Vec{0.,0.,z};
                 if(std::abs(at.z-shell.center.z)>shell.half.z ||
                    std::abs(at.x-shell.center.x)>shell.half.x+section.half.x*.5)continue;
                 unsigned mask=0;
                 for(int i=0;i<8;++i){
                     const auto angle=i*std::numbers::pi/4.;
                     const auto q=at+Vec{section.half.x*std::cos(angle),section.half.y*std::sin(angle),0.};
-                    if(volumes_[hull].strain[MaterialGrid::at(shell,q)]>=1.f)continue;
+                    if(volumes_[part].strain[MaterialGrid::at(section,q)]>=1.f ||
+                       shell.distance(q)>1.e-6 ||
+                       volumes_[hull].strain[MaterialGrid::at(shell,q)]>=1.f)continue;
                     bool open=false;
                     for(const auto& cut:openings_[hull])if((q-cut.center).length()<cut.radius){open=true;break;}
                     if(!open)mask|=1u<<i;
