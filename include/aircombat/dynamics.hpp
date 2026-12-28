@@ -53,6 +53,7 @@ struct Planform {
     int samples=0;
     std::array<Point,32> polar{};
     double moment_per_bend_n=0.; // fitted root N m per metre of wing-tip travel
+    double slat_start_m=0.,flap_start_m=0.; // fixed wing/body fairing ends
     Rib at(double x) const;
     double lift(double alpha) const;
 };

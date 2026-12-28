@@ -94,7 +94,7 @@ Vec Structure::surface_point(int side,Vec p,double fraction,double angle) const 
     const auto warped=[&](Vec v){return v+wing.offset(plan,v);};
     const auto pivot=[&](double r){return warped(plan.at(r).point(side,fraction));};
     const Vec position=warped(p);
-    if(std::abs(angle)<1.e-9)return position;
+    if(std::abs(angle)<1.e-9 || x<(fraction<.5?plan.slat_start_m:plan.flap_start_m))return position;
     const auto center=pivot(x);
     const double h=.006*spec_.span_m;
     const auto axis=(pivot(x+h)-pivot(x-h)).normalized()*(side?1.:-1.);
@@ -464,8 +464,9 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             }
             const double surviving=part.detached?0.:std::clamp(1.-1.12*loss,0.,1.)*
                 std::sqrt((1.-wing.area_loss[k])*pressure_area);
+            const double slat=strip.span>=plan.slat_start_m?wing.slat.angle:0.;
             const double stall=spec_.critical_aoa_deg-6.7*loss-eta*eta*1.43-7.4*wing.leading_loss[k]-
-                               wing.slat.angle*6.34;
+                               slat*6.34;
             const double separation=smooth(stall-5.,stall+6.,std::abs(local_angle));
             const double attached=1.-separation;
             const double convective=chord/tas*(attached<strip.attached?3.1:5.4);

@@ -411,6 +411,12 @@ def generate():
             tank_arm=a["span_m"]*.171-wing["ribs"][0][0]
             assert sag>0. and tank_arm>0.
             plan+=", "+val(.225*a["fuel_capacity_kg"]*9.80665*tank_arm/sag)
+        if "slat_start_m" in wing or "flap_start_m" in wing:
+            if "full_wing_fuel_sag_m" not in wing:plan+=", 0."
+            for key in ("slat_start_m","flap_start_m"):
+                start=wing.get(key,0.)
+                assert 0.<=start<wing["ribs"][wing["division"]][0]
+                plan+=", "+val(start)
         fit=[a.get("service",{}).get("hours",0)]
         if "reference_compression_m" in a:fit.append(a["reference_compression_m"])
         if not fit[0] and len(fit)==1:fit=[]

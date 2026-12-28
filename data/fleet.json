@@ -18439,9 +18439,11 @@
       ]
     ],
     "plan": {
-      "division": 4,
+      "division": 6,
       "hinge": 0.739,
       "full_wing_fuel_sag_m": 0.094,
+      "slat_start_m": 2.031,
+      "flap_start_m": 3.265,
       "ribs": [
         [
           0.84,
