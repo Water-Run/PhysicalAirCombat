@@ -103,6 +103,14 @@ class Model(BaseHTTPRequestHandler):
             return 401, {"error": {"message": "credential rejected: " + KEY}}
         if model == "limits":
             return 200, answer(proto, tools=["get_settings"])
+        if model == "earlier":
+            assert "REPLAY" not in text.replace("状态: REPLAY", "") and not images
+            assert "第 140 步" in text and "第 150 步" not in text
+            return 200, answer(proto, "EARLIER")
+        if model == "advance":
+            response = answer(proto, tools=["set_flight_controls"])
+            response["choices"][0]["message"]["tool_calls"][0]["function"]["arguments"] = '{"advance_seconds":5}'
+            return 200, response
         if model == "replay":
             assert images == [3] and "只读回放" in text and "9999" not in text
             assert "update_settings" not in text and "inject_fault" not in text
@@ -157,6 +165,7 @@ def main():
             print(proc.stdout.rstrip())
             assert not server.failures, server.failures
             assert proc.returncode == 0 and "ERROR:" not in proc.stdout and "failures=0" in proc.stdout
+            assert "leaked at exit" not in proc.stdout
             assert server.verified == {"openai", "anthropic", "gemini"}
             sessions = list(Path(tmp).rglob("*.jsonl"))
             assert sessions and all(KEY.encode() not in f.read_bytes() for f in sessions)

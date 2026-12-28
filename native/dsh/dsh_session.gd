@@ -57,8 +57,16 @@ func needs_new_session(scope_id: String) -> bool:
 		return events.any(func(ev): return ev.get("type") == "user/message")
 	return scope_id != service_scope
 
-func bind_service(scope_id: String) -> void:
-	if session_id.is_empty() or needs_new_session(scope_id):
+func timeline_changed(timeline: Dictionary) -> bool:
+	for i in range(events.size() - 1, -1, -1):
+		if events[i].get("type") != "turn/start":
+			continue
+		var prior: Dictionary = events[i].get("replay", {})
+		return prior.get("id") != timeline.get("id") or int(prior.get("tick", -1)) > int(timeline.get("tick", -1))
+	return false
+
+func bind_service(scope_id: String, timeline: Dictionary = {}) -> void:
+	if session_id.is_empty() or needs_new_session(scope_id) or timeline_changed(timeline):
 		create_session()
 	if service_scope.is_empty():
 		service_scope = scope_id

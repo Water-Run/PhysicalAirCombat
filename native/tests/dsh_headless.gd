@@ -9,11 +9,14 @@ const RUNTIME = preload("res://dsh/dsh_runtime.gd")
 const PANEL = preload("res://agent_panel.gd")
 const SETTINGS = preload("res://llm_settings.gd")
 const C = preload("res://carbon.gd")
+const TAPE = preload("res://flight_tape.gd")
+const CONTEXT = preload("res://dsh/scene_context.gd")
 const TEST_KEY := "pac-isolated-test-value"
 
 class Host extends Node:
 	enum State { STARTUP, MENU, OPENING, LOCAL, REMOTE, PAUSE, REPLAY }
 	var mode := State.MENU
+	var last_mode := State.LOCAL
 	var home = preload("res://home.gd").new()
 	var llm_modal: Control
 	var command_console: Control
@@ -24,6 +27,10 @@ class Host extends Node:
 	var runtime: RefCounted
 	var playback: Node
 	var frame := {}
+	var packet := ""
+	var tape := TAPE.new()
+	var driver := {"throttle": 0.0}
+	var meter := preload("res://store_meter.gd").new()
 	var models := ["F-20", "J-7G"]
 	var fields := []
 	var preferences := {"fov": 64}
@@ -50,6 +57,11 @@ class Playback extends Node:
 	var frame: Dictionary
 	var cursor := 0
 	var events := []
+	var playing := false
+	var speed := .25
+	var ticks := PackedInt64Array([150])
+	var chart_data := PackedVector4Array([Vector4.ZERO])
+	var tape: RefCounted
 
 var app := Host.new()
 var dsh := RUNTIME.new()
@@ -83,6 +95,7 @@ func _config(proto := "openai", model := "observe") -> Dictionary:
 
 func _run() -> void:
 	root.add_child(app)
+	app.home.aircraft_options = app.models
 	root.add_child(dsh)
 	dsh.boot(app, true)
 	dsh.dsh_event.connect(func(name, payload):
@@ -100,6 +113,7 @@ func _run() -> void:
 	await _check_approval()
 	await _check_panel()
 	await _check_replay()
+	await _check_recording()
 	check(not dsh.llm.is_busy() and not dsh.loop.is_running(), "unfinished requests")
 	app.home.free()
 	print("DSH headless checks=", assertions, " failures=", failures)
@@ -298,3 +312,123 @@ func _check_replay() -> void:
 	var replay := await dsh.loop.run_turn("REPLAY", [], "replay")
 	check(replay.ok and replay.text == "150/480", "wrong screenshot stamp or replay telemetry")
 	check(app.frame.tick == 9999 and app.playback.frame.tick == 150, "reading replay advanced a source")
+	var id := dsh.session.session_id
+	var picture: Dictionary = dsh.session.events.filter(func(e):return e.type == "user/message").back().content[0]
+	app.playback.frame.tick = 140
+	app.playback.ticks[0] = 140
+	check(not dsh.loop.validate_request("EARLIER", [picture]).ok, "future screenshot accepted")
+	cfg.auto_screenshot = false
+	cfg.model = "earlier"
+	dsh.update_config(cfg, false)
+	var earlier := await dsh.loop.run_turn("EARLIER", [], "replay")
+	check(earlier.ok and earlier.text == "EARLIER" and id != dsh.session.session_id, "later question or image leaked after rewind")
+	app.playback.frame.own.end = 6
+	app.playback.frame.debris = [{"owner": 0, "mass": 20., "serial": 10}, {"owner": 1, "mass": 30., "serial": 11}]
+	var retired := await dsh.commands.line("Get-FlightTelemetry")
+	check(not retired.flight_readings_available and not retired.has("flight") and retired.visible_remains.count == 1, "retired parent supplied valid flight readings")
+	var remains := await dsh.commands.line("Get-DamageReport")
+	check(remains.destroyed and remains.overall_integrity_pct == null and remains.visible_remains.count == 1, "retired parent reported intact structure")
+	var rate := await dsh.commands.line("Get-SimRate")
+	check(not rate.playing and rate.physicsHz == 480 and rate.rate == .25, "replay rate mixed with local controls")
+	check(not dsh.tools._tool_get_sim_context({}).has("flight_plan") and not dsh.tools._tool_get_settings({}).has("selection"), "mixed live plan into replay")
+
+func _check_recording() -> void:
+	if not ClassDB.class_exists("FlightRuntime"):
+		check(false, "build and import the current FlightRuntime extension before testing")
+		return
+	app.runtime = ClassDB.instantiate("FlightRuntime")
+	if not app.runtime.open(ProjectSettings.globalize_path("res://../data")):
+		check(false, "opening local simulation data")
+		return
+	app.mode = Host.State.PAUSE
+	var config := {"aircraft": "F-20", "scenario": 0, "runway": 0, "weather": 1, "assist": false,
+		"assistLevel": 0, "physicsHz": 480, "loadout": 3, "fuel": .75, "hour": 11., "sandbox": 1,
+		"testHeight": 1200., "testSpeed": 142., "testSink": 0., "testBank": 0., "testPitch": 1.}
+	app.packet = app.runtime.exchange(JSON.stringify({"op": "start", "config": config, "archive": true}))
+	app.frame = JSON.parse_string(app.packet)
+	if not app.frame.get("ok") or not app.tape.begin(config, "dsh", false, "user://qa-physics", "", 480):
+		check(false, "creating an isolated 480 Hz recording")
+		return
+	app.tape.capture(app.frame, app.packet, app.runtime, {"op": "start"})
+	var initial := app.frame.duplicate(true)
+	var advance := await dsh.commands.line("Set-FlightControl -Throttle 0.67 -AdvanceSeconds 0.1")
+	app.tape.finish()
+	check(advance.ok and app.frame.tick == 48 and app.driver.throttle == .67, "48-step simulator advance")
+	if not app.tape.load_index(app.tape.template + ".acr"):
+		check(false, "reading the new result recording")
+		return
+	check(app.tape.ticks.size() == 49 and app.tape.ticks[48] == 48, "dropped recorded frames")
+	for i in app.tape.ticks.size():
+		check(app.tape.ticks[i] == i, "gap at tick %d" % i)
+	var viewer = app.playback
+	viewer.frame = app.tape.result(48).frame
+	viewer.cursor = 48
+	viewer.events = app.tape.marks
+	viewer.chart_data = app.tape.overview
+	viewer.ticks = app.tape.ticks
+	viewer.tape = app.tape
+	var final := app.frame.duplicate(true)
+	app.mode = Host.State.REPLAY
+	var readings := await dsh.commands.line("Get-FlightTelemetry -CompareTick 0 -IncludePeers false")
+	if not readings.get("ok") or not readings.has("comparison"):
+		check(false, "missing recorded comparison")
+		return
+	var comparison: Dictionary = readings.comparison
+	check(is_equal_approx(float(comparison.elapsed_s), .1) and comparison.from_link == "pac://replay/0", "comparison clock")
+	check(is_equal_approx(comparison.delta.fuel_kg, float(final.state.fuel - initial.state.fuel)), "archived fuel change")
+	check(is_equal_approx(comparison.delta.root_moment_nm[1], float(final.state.sectionLoads[1] - initial.state.sectionLoads[1])), "archived wing load change")
+	check(readings.environment.local == final.state.atmosphere and readings.environment.static_pressure_pa == final.state.staticPa,
+		"weather did not come from the cursor frame")
+	check(readings.systems.surface_positions.flaps == final.own.surfaces[4] and readings.systems.gear_extension == final.own.gear,
+		"actuator positions came from cockpit commands")
+	check(readings.indicated.values == final.state.indicated and readings.flight.root_moment_nm == final.state.sectionLoads,
+		"instrument and load readings")
+	check(readings.systems.pump_lps == final.state.pumpLps and readings.systems.bus_current_a == final.state.current,
+		"hydraulic and electrical readings")
+	var future := await dsh.commands.line("Get-FlightTelemetry -CompareTick 49")
+	check(not future.ok and viewer.cursor == 48 and viewer.frame == app.tape.result(48).frame, "comparison changed cursor or accepted future data")
+	var receipt := CONTEXT.receipt({"tick": 7, "fraction": .5, "recordedTick": 8, "seq": 3, "key": "scrape",
+		"actor": 0, "target": -1, "part": 4, "sourceJ": 40., "workJ": 20.}, viewer.frame)
+	check(receipt.replay_link == "pac://replay/8" and receipt.time_s == 7.5 / 480. and receipt.source_j == 40. and receipt.work_j == 20., "subtick hierarchy")
+	viewer.chart_data.resize(16)
+	var progress := CONTEXT.replay_coverage(app)
+	check(not progress.complete_through_cursor and progress.through_tick == 15, "partial event index reported as complete")
+	app.tape.finish()
+	app.mode = Host.State.PAUSE
+	var five := await dsh.commands.line("Set-FlightControl -Throttle 0.67 -AdvanceSeconds 5")
+	check(five.ok and app.frame.tick == 2448 and five.advanced_seconds == 5., "five seconds were silently clipped at 480 Hz")
+	print("DSH physical record ticks=", viewer.ticks.size(), " start=", initial.tick, " finish=", final.tick,
+		" unrecorded_advance=", app.frame.tick - final.tick, " hz=", app.frame.hz)
+	var one := await dsh.commands.line("Set-FlightControl -AdvanceSeconds 0.002083333")
+	check(one.advanced_steps == 1 and one.advanced_seconds == 1.0 / 480.0, "single tick rounded to zero")
+	var tick_now := int(app.frame.tick)
+	app.last_mode = Host.State.REMOTE
+	var remote := await dsh.commands.line("Set-FlightControl -Throttle 0.05 -AdvanceSeconds 1")
+	check(not remote.ok and app.driver.throttle == .67 and app.frame.tick == tick_now, "paused remote session changed local controls")
+	app.last_mode = Host.State.LOCAL
+	app.home.aircraft_options = []
+	var unpiloted := await dsh.commands.line("Set-FlightControl -Throttle 0.2 -AdvanceSeconds 0.2")
+	check(not unpiloted.ok and app.driver.throttle == .67 and app.frame.tick == tick_now, "reported success for unavailable seat")
+	app.home.aircraft_options = app.models
+	await _check_stop(tick_now)
+	app.runtime.close()
+
+func _start_advance() -> void:
+	result = await dsh.loop.run_turn("ADVANCE", [], "pause")
+
+func _check_stop(start: int) -> void:
+	dsh.update_config(_config("openai", "advance"), false)
+	result = {}
+	_start_advance()
+	for _n in 120:
+		await process_frame
+		if dsh.tools._advancing or not result.is_empty():
+			break
+	check(dsh.tools._advancing and app.frame.tick > start, "long advance never yielded control")
+	var partial := int(app.frame.tick)
+	var overlap := await dsh.commands.line("Set-FlightControl -Throttle 0.1")
+	check(not overlap.ok, "accepted overlapping controls")
+	dsh.loop.cancel_turn()
+	await process_frame
+	check(result.get("status") == "cancelled" and not dsh.tools._advancing and app.frame.tick == partial,
+		"cancelled simulation continued stepping")

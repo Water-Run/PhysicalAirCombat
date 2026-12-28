@@ -136,7 +136,7 @@ func run(subject: Node) -> void:
 	var eng0: Dictionary = app.frame.state.engines[0]
 	if not ensure(float(eng0.get("fire", 1.0)) < 0.05, "extinguish engine 1 did not suppress fire: %s" % str(eng0)): return
 	# Verify real 3-press ejection handle engages when approved!
-	var eject_res: Dictionary = app.dsh.tools._tool_aircraft_command({"commands": [{"key": "eject", "value": 1.0}]})
+	var eject_res: Dictionary = await app.dsh.commands.dispatch("aircraft_command", {"commands": [{"key": "eject", "value": 1.0}]}, "dsh", true)
 	if not ensure(bool(eject_res.get("ok", false)) and int(app.frame.own.escape.phase) >= 1, "3-press eject sequence failed: %s" % str(eject_res)): return
 
 	print("DSH-TEST 6/8: Anthropic Messages & Gemini GenerateContent multimodal/tool adapters")

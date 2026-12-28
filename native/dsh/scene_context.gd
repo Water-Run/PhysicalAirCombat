@@ -18,6 +18,16 @@ static func snapshot(app:Node)->Dictionary:
     if app.mode in [app.State.LOCAL,app.State.PAUSE,app.State.REMOTE]:return app.frame
     return {}
 
+static func replay_coverage(app:Node)->Dictionary:
+    if app.mode!=app.State.REPLAY or not is_instance_valid(app.playback):return {}
+    var viewer=app.playback
+    var indexed:int=viewer.chart_data.size()
+    var cursor:int=viewer.cursor
+    var end:=mini(indexed-1,cursor)
+    return {"complete_through_cursor":end==cursor and cursor>=0,
+        "through_tick":int(viewer.ticks[end]) if end>=0 and end<viewer.ticks.size() else null,
+        "first_tick":int(viewer.ticks[0]) if not viewer.ticks.is_empty() else null}
+
 static func recent(app:Node,limit:int)->Array:
     var sample:=snapshot(app)
     if sample.is_empty():return []
@@ -28,6 +38,17 @@ static func recent(app:Node,limit:int)->Array:
     var out:=[]
     var viewer=app.playback
     var upper:int=viewer.cursor
+    # The index for an older file is filled over several draw frames. Until
+    # it reaches the cursor, use the current packet's own receipts as well.
+    var seen:={}
+    if viewer.chart_data.size()<=upper:
+        var now:Array=sample.get("events",[])
+        for i in range(now.size()-1,-1,-1):
+            var ev:Dictionary=now[i]
+            if int(ev.tick)>int(sample.tick) or sample.slot not in [ev.actor,ev.target]:continue
+            out.append(ev)
+            if ev.has("seq"):seen[ev.seq]=true
+            if out.size()>=limit:return out
     var lo:=0
     var hi:int=viewer.events.size()
     while lo<hi:
@@ -36,8 +57,11 @@ static func recent(app:Node,limit:int)->Array:
         else:hi=mid
     for i in range(lo-1,-1,-1):
         var event:Dictionary=viewer.events[i][1]
-        if sample.slot not in [event.actor,event.target]:continue
-        out.append(event)
+        if int(event.tick)>int(sample.tick) or sample.slot not in [event.actor,event.target] or seen.has(event.get("seq")):continue
+        var copy:=event.duplicate()
+        var index:=int(viewer.events[i][0])
+        if index>=0 and index<viewer.ticks.size():copy["recordedTick"]=viewer.ticks[index]
+        out.append(copy)
         if out.size()>=limit:break
     return out
 
@@ -49,9 +73,15 @@ static func receipt(ev:Dictionary,frame:Dictionary)->Dictionary:
     var owner:String=frame.own.id if receiver==frame.slot else ""
     for peer in frame.get("peers",[]):
         if int(peer.slot)==receiver:owner=str(peer.id)
-    var result:={"time":HISTORY.event_stamp(ev,frame.get("hz",120.)),"tick":int(ev.tick),
-        "subtick":float(ev.get("fraction",0.)),"key":ev.key,"actor":actor,"target":target,
+    var hz:=maxf(1.,float(frame.get("hz",120.)))
+    var result:={"time":HISTORY.event_stamp(ev,hz),"tick":int(ev.tick),
+        "subtick":ev.get("fraction"),"key":ev.key,"actor":actor,"target":target,
         "label":HISTORY.describe(ev,int(frame.slot)),"receiver":receiver}
+    if ev.has("seq"):result["sequence"]=int(ev.seq)
+    if ev.has("fraction"):result["time_s"]=(float(ev.tick)+float(ev.fraction))/hz
+    if ev.has("recordedTick") and int(ev.recordedTick)<=int(frame.tick):
+        result["replay_link"]="pac://replay/%d"%int(ev.recordedTick)
+    if ev.has("sourceJ"):result["source_j"]=ev.sourceJ
     if ev.has("workJ"):result["work_j"]=ev.workJ
     if ev.has("received"):
         var affected:=[]
@@ -65,6 +95,57 @@ static func receipt(ev:Dictionary,frame:Dictionary)->Dictionary:
     # Proximity has a nearest surface, not necessarily the damaged member.
     if ev.key=="proximity" and part>=0:result["nearest_part"]=VIEW.label(part,owner)
     return result
+
+static func reference_frame(app:Node,tick:int)->Dictionary:
+    if app.mode!=app.State.REPLAY or not is_instance_valid(app.playback):
+        return {"ok":false,"error":"对照物理步只适用于回放"}
+    var viewer=app.playback
+    var current:Dictionary=viewer.frame
+    if tick<0 or tick>int(current.tick) or viewer.ticks.is_empty() or tick<int(viewer.ticks[0]):
+        return {"ok":false,"error":"只能对照本段录像覆盖的当前或更早物理步"}
+    var index:int=viewer.tape.at_tick(tick)
+    if index>viewer.cursor or viewer.ticks[index]!=tick:
+        return {"ok":false,"error":"该物理步没有记录，未用邻近帧替代"}
+    var other:Dictionary=viewer.tape.result(index).get("frame",{})
+    if other.is_empty() or other.get("slot")!=current.slot or other.own.id!=current.own.id or other.get("hz")!=current.get("hz"):
+        return {"ok":false,"error":"无法读取相同机型、机位和步率的对照帧"}
+    return {"ok":true,"frame":other}
+
+static func compare(previous:Dictionary,current:Dictionary)->Dictionary:
+    # Use only the two archived packets. Missing channels in an older
+    # recording do not denote zero pressure, no rain or an intact aircraft.
+    var hz:=maxf(1.,float(current.get("hz",120)))
+    var active:=int(previous.own.end)!=6 and int(current.own.end)!=6
+    var fields:={"integrity":"integrity_fraction","broken":"broken_connections","fuelReleasedKg":"released_fuel_kg",
+        "floodedLitres":"flooded_litres","waterWorkJ":"water_work_j","surgeHeatJ":"surge_heat_j"}
+    if active:
+        fields.merge({"tas":"tas_mps","altitude":"altitude_m","fuel":"fuel_kg","mass":"mass_kg","nz":"nz_g",
+            "qbar":"dynamic_pressure_pa","volts":"bus_volts","staticPa":"static_pressure_pa","humidity":"humidity_fraction",
+            "airC":"static_air_c"})
+    var changes:={}
+    for key in fields:
+        if previous.state.has(key) and current.state.has(key):
+            changes[fields[key]]=snappedf(float(current.state[key])-float(previous.state[key]),.000001)
+    if active:
+        var vectors:={"sectionLoads":"root_moment_nm","pressure":"hydraulic_fraction","wind":"wind_north_east_up_mps"}
+        for key in vectors:
+            var a:Array=previous.state.get(key,[])
+            var b:Array=current.state.get(key,[])
+            if a.is_empty() or a.size()!=b.size():continue
+            var delta:=[]
+            for i in a.size():delta.append(snappedf(float(b[i])-float(a[i]),.000001))
+            changes[vectors[key]]=delta
+    var detached:=[]
+    var before:={}
+    for row in previous.get("members",[]):before[int(row.id)]=row
+    for row in current.get("members",[]):
+        var part:=int(row.id)
+        if before.has(part) and before[part].get("detached")==false and row.get("detached",false):
+            detached.append({"id":part,"name":VIEW.label(part,current.own.id)})
+    return {"from_tick":int(previous.tick),"to_tick":int(current.tick),"elapsed_s":float(current.tick-previous.tick)/hz,
+        "from_link":"pac://replay/%d"%int(previous.tick),"to_link":"pac://replay/%d"%int(current.tick),
+        "delta":changes,"flight_readings_comparable":active,
+        "newly_detached":detached if not before.is_empty() and not current.get("members",[]).is_empty() else null}
 
 static func describe(app:Node)->String:
     if app.mode==app.State.MENU:
@@ -113,6 +194,8 @@ static func jump(app:Node,uri:String)->bool:
     if key=="replay":
         if app.mode==app.State.PAUSE:app._replay()
         if app.mode!=app.State.REPLAY:return false
+        if tick>=0 and (app.playback.ticks.is_empty() or app.playback.ticks[app.playback.tape.at_tick(tick)]!=tick):
+            return false
         app.playback.playing=false
         if tick>=0:app.playback.seek(app.playback.tape.at_tick(tick))
     elif key in ["previous","next"]:

@@ -46,13 +46,26 @@ const VALID_COMMANDS := [
 
 var app: Node
 var kernel: Node
+var _replay_view: WeakRef
+var _replay_id := ""
+var _advancing := false
 
 func dsh_apply(k: Node, scope, options: Dictionary = {}) -> void:
 	kernel = k
 	app = options.get("app", null)
 	k.provide(scope, "sim_tools", self)
 	k.add_hook(scope, "before_request", _inject_live_context, 20)
+	k.add_hook(scope, "before_tool", _check_advance, 20)
 	_register_all(k, scope)
+
+func _check_advance(ctx: Dictionary) -> Dictionary:
+	if _advancing and kernel.get_tool(ctx.name).get("category") != "query":
+		ctx["blocked"] = true
+		ctx["reason"] = "正在逐步推进仿真，请稍后再操作"
+	return ctx
+
+func _local_flight() -> bool:
+	return app != null and app.runtime != null and (app.mode == app.State.LOCAL or (app.mode == app.State.PAUSE and app.last_mode == app.State.LOCAL))
 
 func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
@@ -69,7 +82,8 @@ func _register_all(k: Node, scope) -> void:
 		"parameters": {
 			"type": "object",
 			"properties": {
-				"include_peers": {"type": "boolean", "description": "是否包含附近友机/敌机位置与状态（默认 true）"}
+				"include_peers": {"type": "boolean", "description": "是否包含附近友机/敌机位置与状态（默认 true）"},
+				"compare_tick": {"type": "integer", "description": "仅回放。读取当前或更早的一个精确物理步，返回当前减去该步的读数差、期间脱落的部位和跳转链接。不改变播放光标。"}
 			}
 		},
 		"handler": Callable(self, "_tool_get_flight_telemetry")
@@ -294,8 +308,9 @@ func _register_all(k: Node, scope) -> void:
 	})
 
 func _rate(args:Dictionary)->Dictionary:
-	var local:bool=app.mode==app.State.LOCAL or (app.mode==app.State.PAUSE and app.last_mode==app.State.LOCAL)
-	if not local:return {"ok":false,"error":"请在本地飞行或试验中使用"}
+	if reviewing() and not args.has("rate") and is_instance_valid(app.playback):
+		return {"ok":true, "source":"replay", "playing":app.playback.playing, "rate":app.playback.speed, "physicsHz":app.playback.frame.get("hz",120)}
+	if not _local_flight():return {"ok":false,"error":"请在本地飞行或试验中使用"}
 	if args.has("rate"):
 		app.runtime_speed=float(args.rate)
 		app.accumulator=0.
@@ -323,6 +338,16 @@ func requires_approval_for(tool_name: String, arguments: Dictionary) -> Dictiona
 func reviewing()->bool:
 	return app!=null and app.mode==app.State.REPLAY
 
+func replay_context() -> Dictionary:
+	if not reviewing() or not is_instance_valid(app.playback) or app.playback.frame.is_empty():
+		return {}
+	# A rewind or a different recording starts a separate conversation. Do
+	# not put archive paths or personal sortie names in HTTP requests or logs.
+	if _replay_view == null or _replay_view.get_ref() != app.playback:
+		_replay_view = weakref(app.playback)
+		_replay_id = Crypto.new().generate_random_bytes(12).hex_encode()
+	return {"id": _replay_id, "tick": int(app.playback.frame.tick)}
+
 func _inject_live_context(ctx: Dictionary) -> Dictionary:
 	var sample:=SCENE_CONTEXT.snapshot(app)
 	if app == null:
@@ -337,6 +362,11 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 	lines.append("根据问题可在回答中选用相关的站内 Markdown 链接。可用链接为 "+" ".join(links))
 	if app.mode==app.State.REPLAY:
 		lines.append("只读回放。所有读数对应光标所在物理步，不能操纵飞机或改变设置。")
+		var coverage := SCENE_CONTEXT.replay_coverage(app)
+		if not coverage.get("complete_through_cursor", false):
+			lines.append("事件索引仍在生成，日志可能不完整。不能据此断言没有发生事件。")
+		if not sample.is_empty():
+			lines.append("光标在第 %d 步。可用 get_flight_telemetry 的 compare_tick 与本段录像中较早的物理步比较。只引用实际返回的链接。" % int(sample.tick))
 	lines.append("- 状态: %s | 物理主频: %d Hz" % [mode_str, int(sample.get("hz",480))])
 	if app.mode == app.State.MENU:
 		var r: Dictionary = app.fields[clampi(int(app.selection.runway), 0, maxi(0, app.fields.size() - 1))] if not app.fields.is_empty() else {}
@@ -347,6 +377,8 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 			str(HOME.WEATHER[clampi(int(app.selection.weather), 0, HOME.WEATHER.size() - 1)]),
 			float(app.selection.hour), float(app.selection.fuel) * 100.0
 		])
+	elif not sample.is_empty() and int(sample.own.end) == 6:
+		lines.append("原机体已解体，母体空速、高度、过载和仪表示数不再有效。请查看可见残件和已记录的受损部位。")
 	elif not sample.is_empty() and sample.has("state"):
 		var s: Dictionary = sample.state
 		var own: Dictionary = sample.own
@@ -382,7 +414,9 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 		for event in SCENE_CONTEXT.recent(app,6):
 			var item:=SCENE_CONTEXT.receipt(event,sample)
 			var stamp:String=item.time
-			if app.mode==app.State.REPLAY or "replay" in SCENE_CONTEXT.routes(app):
+			if item.has("replay_link"):
+				stamp="[%s](%s)"%[stamp,item.replay_link]
+			elif "replay" in SCENE_CONTEXT.routes(app):
 				stamp="[%s](pac://replay/%d)"%[stamp,mini(int(item.tick)+1,int(sample.tick))]
 			lines.append("%s %s %s"%[stamp,item.label,item.get("part_name","")])
 		lines.append("附近爆炸与直接接触有区别。按日志和局部损伤回答，不能仅由整机百分比推断无伤。若要细查请读取 get_damage_report。")
@@ -396,6 +430,12 @@ func _tool_get_sim_context(_args: Dictionary) -> Dictionary:
 	var sample:=SCENE_CONTEXT.snapshot(app)
 	if app == null:
 		return {"ok": false, "error": "模拟器主节点未就绪"}
+	if reviewing():
+		if sample.is_empty():
+			return {"ok": false, "error": "回放帧还未加载"}
+		return {"ok": true, "mode": "REPLAY", "scene": SCENE_CONTEXT.describe(app), "read_only": true,
+			"aircraft": str(sample.own.id), "recorded_tick": int(sample.tick), "physics_hz": int(sample.hz),
+			"event_index": SCENE_CONTEXT.replay_coverage(app)}
 	var mode_str: String = MODE_NAMES[clampi(int(app.mode), 0, MODE_NAMES.size() - 1)]
 	var r: Dictionary = app.fields[clampi(int(app.selection.runway), 0, maxi(0, app.fields.size() - 1))] if not app.fields.is_empty() else {}
 	var playable: Array = app.home.aircraft_options.duplicate() if is_instance_valid(app.home) else []
@@ -434,6 +474,21 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 		return {"ok": false, "error": "当前不在飞行或暂停状态，无法读取飞行遥测。可先查询主页计划或进入飞行。"}
 	var s: Dictionary = sample.state
 	var own: Dictionary = sample.own
+	var comparison := {}
+	if args.has("compare_tick"):
+		var previous := SCENE_CONTEXT.reference_frame(app, int(args.compare_tick))
+		if not previous.ok:
+			return previous
+		comparison = SCENE_CONTEXT.compare(previous.frame, sample)
+	var source := "replay" if reviewing() else "live"
+	if int(own.end) == 6:
+		var retired := {"ok": true, "source": source, "tick": int(sample.tick), "hz": int(sample.hz),
+			"aircraft": str(own.id), "end_state": 6, "flight_readings_available": false,
+			"note": "原机体已解体，不再提供母体空速、高度或过载。残件读数仅代表本帧可见的独立部分。",
+			"visible_remains": _visible_remains(sample)}
+		if not comparison.is_empty():
+			retired["comparison"] = comparison
+		return retired
 	var engines_out: Array = []
 	var eng_list: Array = s.get("engines", [])
 	for i in eng_list.size():
@@ -452,6 +507,8 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 		})
 	var result := {
 		"ok": true,
+		"source": source,
+		"flight_readings_available": true,
 		"tick": int(sample.get("tick", 0)),
 		"hz": int(sample.get("hz", 480)),
 		"time_s": float(s.get("time", 0.)),
@@ -475,14 +532,39 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 			"wow_on_ground": bool(s.get("wow", false)),
 			"mass_kg": float(s.get("mass", 0.)),
 			"fuel_kg": float(s.get("fuel", 0.)),
+			"fuel_released_kg": s.get("fuelReleasedKg"),
+			"dynamic_pressure_pa": s.get("qbar"),
+			"root_moment_nm": s.get("sectionLoads"),
 			"tanks": s.get("tanks", [])
+		},
+		"environment": {
+			"static_pressure_pa": s.get("staticPa"), "static_air_c": s.get("airC"), "humidity_fraction": s.get("humidity"),
+			"wind_north_east_up_mps": s.get("wind"), "local": s.get("atmosphere"), "surge_heat_j": s.get("surgeHeatJ"),
+			"environment_time_s": s.get("environmentTime")
+		},
+		"indicated": {
+			"values": s.get("indicated"), "air_data_valid": s.get("airData"),
+			"attitude_valid": s.get("gyroReady"), "radar_altimeter_valid": s.get("radarValid")
 		},
 		"systems": {
 			"powered": bool(s.get("powered", false)),
 			"battery": bool(s.get("battery", false)),
 			"volts": float(s.get("volts", 0.)),
+			"bus_current_a": s.get("current"),
+			"generator": s.get("generator"),
+			"feed": s.get("feed"),
+			"hydraulic_reserve_l": s.get("reserveL"),
+			"pump_lps": s.get("pumpLps"),
+			"outlet_lps": s.get("outletLps"),
+			"cabin_pressure_pa": own.get("cabinPa"),
+			"oxygen_masks": own.get("oxygenMasks"),
 			"hydraulics": s.get("pressure", []),
 			"gear_down": bool(s.get("gearDown", false)),
+			"gear_down_command": s.get("gearDown"),
+			"gear_extension": own.get("gear"),
+			"gear_lock": s.get("gearLock"),
+			"leg_extension": own.get("legs"),
+			"surface_positions": _surface_positions(own.get("surfaces", [])),
 			"flaps": float(s.get("flaps", 0.)),
 			"airbrake": bool(s.get("airbrake", false)),
 			"parking_brake": bool(s.get("parking", false)),
@@ -519,6 +601,8 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 		},
 		"crew": s.get("crew", [])
 	}
+	if not comparison.is_empty():
+		result["comparison"] = comparison
 	if bool(args.get("include_peers", true)):
 		var peers_out: Array = []
 		for p in sample.get("peers", []):
@@ -534,16 +618,42 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 		result["peers"] = peers_out
 	return result
 
+static func _surface_positions(values: Array) -> Dictionary:
+	var keys := ["steering", "roll", "pitch", "yaw", "flaps", "airbrake"]
+	var positions := {}
+	for i in mini(values.size(), keys.size()):
+		positions[keys[i]] = values[i]
+	return positions
+
+static func _visible_remains(sample: Dictionary) -> Dictionary:
+	var parts := []
+	for item in sample.get("debris", []):
+		if int(item.get("owner", -1)) != int(sample.slot):
+			continue
+		parts.append({"serial": item.get("serial"), "part": item.get("part"), "mass_kg": item.get("mass"),
+			"rest": item.get("rest"), "velocity": item.get("velocity")})
+	parts.sort_custom(func(a, b): return float(a.mass_kg) > float(b.mass_kg))
+	return {"count": parts.size(), "largest": parts.slice(0, 6)}
+
 func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 	var sample:=SCENE_CONTEXT.snapshot(app)
 	if app == null or sample.is_empty() or not sample.has("own"):
 		return {"ok": false, "error": "当前未处于飞行或暂停状态，无法生成受损报告。"}
 	var only_damaged := bool(args.get("only_damaged", false))
 	var event_limit := clampi(int(args.get("event_limit", 15)), 1, 40)
+	var events_out: Array = []
+	for event in SCENE_CONTEXT.recent(app,event_limit):
+		events_out.append(SCENE_CONTEXT.receipt(event,sample))
+	if int(sample.own.end) == 6:
+		return {"ok": true, "aircraft": str(sample.own.id), "recorded_tick": int(sample.tick),
+			"source": "replay" if reviewing() else "live", "event_index": SCENE_CONTEXT.replay_coverage(app),
+			"full_inspection": false, "destroyed": true, "overall_integrity_pct": null,
+			"note": "母体已解体，不能将旧连接和完整度读数套给残件。",
+			"parts": [], "visible_remains": _visible_remains(sample), "recent_events": events_out}
 	var rows: Array = sample.get("members",[])
-	if rows.is_empty() and app.runtime != null and (app.mode==app.State.LOCAL or (app.mode==app.State.PAUSE and app.last_mode==app.State.LOCAL)) and not sample.has("recorded_fields"):
+	if rows.is_empty() and _local_flight() and not sample.has("recorded_fields"):
 		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "inspection", "slot": int(sample.get("slot", 0))})))
-		if resp is Dictionary and bool(resp.get("ok", false)):
+		if resp is Dictionary and resp.get("ok", false) and resp.get("tick") == sample.tick:
 			rows = resp.get("members", [])
 	var has_details:=not rows.is_empty()
 	var grouped:Dictionary={}
@@ -586,17 +696,20 @@ func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 			"plastic_loss_pct": snappedf(float(r.plastic)*100.,.001) if r.has("plastic") else null,
 			"fatigue_pct": snappedf(float(r.fatigue) * 100.0, 0.01) if r.has("fatigue") else null,
 			"peak_g": snappedf(float(r.peakG), 0.1) if r.has("peakG") else null,
-			"water_pct": snappedf(water * 100.0, 0.1),
+			"water_pct": snappedf(water * 100.0, 0.1) if r.has("water") else null,
+			"mount_fraction": r.get("mount"),
+			"bending_ratio": r.get("rootRatio"),
+			"applied_load_n": r.get("load"),
+			"air_force_n": r.get("airForce"),
+			"air_moment_nm": r.get("airMoment"),
 			"equipment": r.get("equipment", {})
 		})
-	var events_out: Array = []
-	for event in SCENE_CONTEXT.recent(app,event_limit):
-		events_out.append(SCENE_CONTEXT.receipt(event,sample))
 	return {
 		"ok": true,
 		"aircraft": model_id,
 		"recorded_tick":sample.tick,
 		"source":"replay" if app.mode==app.State.REPLAY else "live",
+		"event_index":SCENE_CONTEXT.replay_coverage(app),
 		"full_inspection":has_details,
 		"overall_integrity_pct": snappedf(float(sample.state.get("integrity", 1.0)) * 100.0, 0.1),
 		"broken_links": int(sample.state.get("broken", 0)),
@@ -689,6 +802,8 @@ func _tool_get_runways(args: Dictionary) -> Dictionary:
 func _tool_get_settings(_args: Dictionary) -> Dictionary:
 	if app == null:
 		return {"ok": false, "error": "模拟器未就绪"}
+	if reviewing():
+		return {"ok": true, "source": "replay", "read_only": true, "note": "回放只反映已记录的现场，当前菜单的计划和设置不会代替录像数据。"}
 	return {
 		"ok": true,
 		"preferences": app.preferences.duplicate(true),
@@ -790,6 +905,8 @@ func _tool_capture_screenshot(args: Dictionary) -> Dictionary:
 	if att.is_empty():
 		return {"ok": false, "error": "图像编码失败"}
 	att["observation"] = stamp
+	if reviewing():
+		att["replay"] = replay_context()
 	return {
 		"ok": true,
 		"output": {
@@ -1051,8 +1168,10 @@ func _tool_aircraft_command(args: Dictionary) -> Dictionary:
 		return {"ok": true, "mode": "REMOTE_QUEUED", "executed": buttons, "invalid": invalid}
 
 	# Local flight or Local Pause: apply directly to C++ World via op:input and refresh state!
-	if app.runtime == null:
-		return {"ok": false, "error": "飞行核心未就绪"}
+	if not _local_flight():
+		return {"ok": false, "error": "本机座舱未就绪"}
+	if not _has_pilot():
+		return {"ok": false, "error": "当前是无玩家座舱的试验机，无法写入座舱操作"}
 	var slot := int(app.frame.get("slot", 0))
 	var regular_buttons: Array = []
 	var want_eject := false
@@ -1061,30 +1180,22 @@ func _tool_aircraft_command(args: Dictionary) -> Dictionary:
 			want_eject = true
 		else:
 			regular_buttons.append(b)
-	if not regular_buttons.is_empty():
+	if not regular_buttons.is_empty() and not want_eject:
 		var req := {"op": "input", "slot": slot, "buttons": regular_buttons}
 		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify(req)))
 		if not resp is Dictionary or not bool(resp.get("ok", false)):
 			return {"ok": false, "error": "指令被物理核心拒绝: " + str(resp.get("error", "") if resp is Dictionary else "")}
-		for b in regular_buttons:
-			if str(b[0]) == "start" and float(b[1]) > 0.5:
-				app.driver.throttle = 0.0
 	if want_eject:
 		# C++ trigger_escape enforces 3 distinct-tick pulls of the escape handle.
 		# After explicit DSH user approval, step 3 real ticks so the handle sequence engages.
-		for _pull in 3:
-			var ereq := {"op": "frame", "slot": slot, "steps": 1, "archive": app.tape.running, "buttons": [["eject", 1.0]]}
-			var eraw: String = app.runtime.exchange(JSON.stringify(ereq))
-			var eresp: Variant = JSON.parse_string(eraw)
-			if not eresp is Dictionary or not bool(eresp.get("ok", false)):
-				return {"ok": false, "error": "弹射指令执行失败"}
-			app.packet = eraw
-			app.frame = eresp
-			if app.tape.running:
-				app.tape.capture(eresp, eraw, app.runtime, ereq)
-		_sync_visuals()
+		var outcome := await _advance_steps(3, {}, regular_buttons, true)
+		if not outcome.ok:
+			return outcome
 	else:
 		_refresh_local_snapshot(slot)
+	for b in regular_buttons:
+		if str(b[0]) == "start" and float(b[1]) > 0.5:
+			app.driver.throttle = 0.0
 	var after := _compact_state_after()
 	if want_eject and app.frame.has("own") and app.frame.own.has("escape"):
 		after["escape"] = app.frame.own.escape
@@ -1095,68 +1206,109 @@ func _tool_aircraft_command(args: Dictionary) -> Dictionary:
 		"state_after": after
 	}
 
-func _tool_set_flight_controls(args: Dictionary) -> Dictionary:
-	if app == null or app.mode not in [app.State.LOCAL, app.State.PAUSE]:
-		return {"ok": false, "error": "仅可在本地飞行或飞行暂停中设定飞行控制量"}
-	if app.last_mode == app.State.REMOTE and app.mode == app.State.PAUSE:
-		return {"ok": false, "error": "联机模式下请直接手控操纵"}
-	var slot := int(app.frame.get("slot", 0))
-	var axes: Dictionary = {}
-	if args.has("throttle"):
-		var t := clampf(float(args.throttle), 0.0, 1.0)
-		axes["throttle"] = t
-		app.driver.throttle = t
-	if args.has("pitch"):
-		axes["pitch"] = clampf(float(args.pitch), -1.0, 1.0)
-	if args.has("roll"):
-		axes["roll"] = clampf(float(args.roll), -1.0, 1.0)
-	if args.has("yaw"):
-		axes["yaw"] = clampf(float(args.yaw), -1.0, 1.0)
-	if args.has("brake"):
-		axes["brake"] = clampf(float(args.brake), 0.0, 1.0)
-	var buttons: Array = []
-	if args.has("level_autopilot"):
-		buttons.append(["level", 1.0 if bool(args.level_autopilot) else 0.0])
+func _has_pilot() -> bool:
+	if app.frame.is_empty() or not app.frame.has("own"):
+		return false
+	var available: Array = app.home.aircraft_options if is_instance_valid(app.home) else HOME.FIGHTERS
+	return str(app.frame.own.id) in available and int(app.frame.own.end) != 6
 
-	var adv_sec := clampf(float(args.get("advance_seconds", 0.0)), 0.0, 5.0)
-	var sim_hz := clampi(int(app.frame.get("hz", 480)), 30, 720)
-	var steps := mini(roundi(adv_sec * float(sim_hz)), 1800)
+func _tool_set_flight_controls(args: Dictionary) -> Dictionary:
+	if not _local_flight():
+		return {"ok": false, "error": "仅可在本地飞行或暂停时设定飞行控制量"}
+	var axes := {}
+	for key in ["throttle", "pitch", "roll", "yaw", "brake"]:
+		if args.has(key):
+			axes[key] = clampf(float(args[key]), 0.0 if key in ["brake", "throttle"] else -1.0, 1.0)
+	var buttons := []
+	if args.has("level_autopilot"):
+		buttons.append(["level", 1.0 if args.level_autopilot else 0.0])
+	if not _has_pilot() and (not axes.is_empty() or not buttons.is_empty()):
+		return {"ok": false, "error": "当前没有可操纵的玩家座舱，可以只推进试验时间"}
+	var sim_hz := clampi(int(app.frame.hz), 30, 720)
+	var steps := roundi(clampf(float(args.get("advance_seconds", 0.0)), 0.0, 5.0) * sim_hz)
 	if steps > 0:
-		if app.tape.running:
-			for sub in steps:
-				var sub_req := {"op": "frame", "slot": slot, "steps": 1, "archive": true}
-				if sub == 0:
-					sub_req["axes"] = axes
-					sub_req["buttons"] = buttons
-				var sraw: String = app.runtime.exchange(JSON.stringify(sub_req))
-				var sresp: Variant = JSON.parse_string(sraw)
-				if not sresp is Dictionary or not bool(sresp.get("ok", false)):
-					return {"ok": false, "error": "仿真推进失败: " + str(sresp.get("error", "") if sresp is Dictionary else "")}
-				app.packet = sraw
-				app.frame = sresp
-				app.tape.capture(sresp, sraw, app.runtime, sub_req)
-		else:
-			var req := {"op": "frame", "slot": slot, "steps": steps, "axes": axes, "buttons": buttons}
-			var raw: String = app.runtime.exchange(JSON.stringify(req))
-			var resp: Variant = JSON.parse_string(raw)
-			if not resp is Dictionary or not bool(resp.get("ok", false)):
-				return {"ok": false, "error": "仿真推进失败: " + str(resp.get("error", "") if resp is Dictionary else "")}
-			app.packet = raw
-			app.frame = resp
-		_sync_visuals()
+		var outcome := await _advance_steps(steps, axes, buttons)
+		if not outcome.ok:
+			return outcome
 	else:
-		var req := {"op": "input", "slot": slot, "axes": axes, "buttons": buttons}
+		if axes.is_empty() and buttons.is_empty():
+			return {"ok": false, "error": "请提供操纵量或至少半个物理步的推进时间"}
+		var slot := int(app.frame.slot)
+		var req := {"op": "input", "slot": slot, "buttons": buttons}
+		if not axes.is_empty():
+			req["axes"] = axes
 		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify(req)))
-		if not resp is Dictionary or not bool(resp.get("ok", false)):
-			return {"ok": false, "error": "写入操纵量失败: " + str(resp.get("error", "") if resp is Dictionary else "")}
+		if not resp is Dictionary or not resp.get("ok", false):
+			return {"ok": false, "error": "写入操纵量失败 " + str(resp.get("error", "") if resp is Dictionary else "")}
+		if axes.has("throttle"):
+			app.driver.throttle = axes.throttle
 		_refresh_local_snapshot(slot)
-	return {
-		"ok": true,
-		"applied_axes": axes,
-		"buttons": buttons,
-		"advanced_seconds": snappedf(float(steps) / float(sim_hz), 0.01),
-		"state_after": _compact_state_after()
-	}
+	return {"ok": true, "applied_axes": axes, "buttons": buttons, "advanced_steps": steps,
+		"advanced_seconds": float(steps) / sim_hz, "state_after": _compact_state_after()}
+
+func _advance_steps(steps: int, axes: Dictionary, buttons: Array, eject := false) -> Dictionary:
+	if _advancing:
+		return {"ok": false, "error": "正在推进上一条指令"}
+	_advancing = true
+	var recording: bool = app.tape.running
+	var origin: int = app.mode
+	var start := int(app.frame.tick)
+	var slot := int(app.frame.slot)
+	var hz := int(app.frame.hz)
+	var crossed := []
+	var count := 0
+	var error := ""
+	var loop = kernel.inject("loop")
+	var budget := Time.get_ticks_usec() + 10000
+	# The pause sheet and the full-screen console already suspend the main
+	# integrator. Yield there to keep cancellation and the UI responsive.
+	var suspended: bool = origin == app.State.PAUSE or (is_instance_valid(app.command_console) and app.command_console.visible)
+	while count < steps:
+		if loop != null and loop.is_cancelling():
+			error = "已停止推进，已完成的物理步保留"
+			break
+		if app.mode != origin or not _local_flight() or app.tape.running != recording or app.frame.get("tick") != start + count:
+			error = "仿真或记录状态已改变，停止推进"
+			break
+		var batch := 1 if recording or eject else mini(steps - count, 16 if suspended else steps)
+		var request := {"op": "frame", "slot": slot, "steps": batch, "archive": recording, "packedDebris": true}
+		if count == 0:
+			if not axes.is_empty():
+				request["axes"] = axes
+			if not buttons.is_empty():
+				request["buttons"] = buttons
+		if eject:
+			request["buttons"] = request.get("buttons", []) + [["eject", 1.0]]
+		var raw: String = app.runtime.exchange(JSON.stringify(request, "", false, true))
+		var frame: Variant = JSON.parse_string(raw)
+		if not frame is Dictionary or not frame.get("ok", false):
+			error = "仿真推进失败 " + str(frame.get("error", "") if frame is Dictionary else "")
+			break
+		app.frame = frame
+		app.packet = raw
+		if count == 0 and axes.has("throttle"):
+			app.driver.throttle = axes.throttle
+		if frame.has("siteCount"):
+			frame["burnSites"] = app.runtime.burn_sites()
+		if not frame.get("wreckage", []).is_empty():
+			frame["shards"] = app.runtime.fragments(slot)
+		app.meter.sample(frame)
+		if recording:
+			app.tape.capture(frame, raw, app.runtime, request)
+		crossed.append_array(frame.get("events", []))
+		count += batch
+		if int(frame.tick) != start + count:
+			count = maxi(0, int(frame.tick) - start)
+			error = "仿真步数与请求不一致，停止推进"
+			break
+		if suspended and not eject and count < steps and Time.get_ticks_usec() >= budget:
+			await get_tree().process_frame
+			budget = Time.get_ticks_usec() + 10000
+	_advancing = false
+	if count > 0 and app.mode == origin and app.frame.get("tick") == start + count:
+		app.frame.events = crossed
+		_sync_visuals()
+	return {"ok": error.is_empty(), "error": error, "advanced_steps": count, "advanced_seconds": float(count) / hz}
 
 func _tool_set_camera_view(args: Dictionary) -> Dictionary:
 	if app == null:
@@ -1186,7 +1338,7 @@ func _tool_set_camera_view(args: Dictionary) -> Dictionary:
 	return {"ok": true, "actions": done}
 
 func _tool_assign_ai_order(args: Dictionary) -> Dictionary:
-	if app == null or app.runtime == null or app.mode not in [app.State.LOCAL, app.State.PAUSE]:
+	if not _local_flight():
 		return {"ok": false, "error": "仅可在本地飞行或暂停中向 AI 机位下达意图指令"}
 	var slot := int(args.get("slot", -1))
 	if slot < 1:
@@ -1207,7 +1359,7 @@ func _tool_assign_ai_order(args: Dictionary) -> Dictionary:
 	return {"ok": true, "slot": slot, "intent": intent_name, "duration_s": dur}
 
 func _tool_inject_fault(args: Dictionary) -> Dictionary:
-	if app == null or app.runtime == null or app.mode not in [app.State.LOCAL, app.State.PAUSE]:
+	if not _local_flight():
 		return {"ok": false, "error": "仅可在本地飞行或暂停中注入特情故障"}
 	var pid := _resolve_part(args.get("part", 7))
 	if pid < 0 or pid >= 30:
@@ -1261,8 +1413,14 @@ func _sync_visuals() -> void:
 func _compact_state_after() -> Dictionary:
 	if app.frame.is_empty() or not app.frame.has("state"):
 		return {}
+	if int(app.frame.own.end) == 6:
+		return {"tick": int(app.frame.tick), "hz": int(app.frame.hz), "flight_readings_available": false}
 	var s: Dictionary = app.frame.state
 	return {
+		"tick": int(app.frame.tick),
+		"hz": int(app.frame.hz),
+		"gear_extension": app.frame.own.get("gear"),
+		"surface_positions": _surface_positions(app.frame.own.get("surfaces", [])),
 		"cas_kmh": roundi(float(s.get("cas", 0.)) * 3.6),
 		"altitude_m": roundi(float(s.get("altitude", 0.))),
 		"heading_deg": roundi(float(s.get("heading", 0.))),

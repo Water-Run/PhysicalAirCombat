@@ -36,6 +36,9 @@ func dsh_apply(k: Node, scope, _options: Dictionary = {}) -> void:
 func is_running() -> bool:
 	return running
 
+func is_cancelling() -> bool:
+	return running and _cancelled
+
 func is_awaiting_approval() -> bool:
 	return _awaiting_approval
 
@@ -74,6 +77,13 @@ func validate_request(user_text: String, attached_images: Array) -> Dictionary:
 		return {"ok": false, "error": "当前为仅文本模式。请补充问题或先启用图片输入，附图仍保留在本机。"}
 	if bool(cfg.supports_vision) and attached_images.size() > int(cfg.max_context_images):
 		return {"ok": false, "error": "附图超过上下文图片上限，请移除部分图片或调整设置"}
+	var timeline: Dictionary = kernel.inject("sim_tools").replay_context()
+	for att in attached_images:
+		if not att is Dictionary or att.get("type") != "image":
+			return {"ok": false, "error": "附图格式无效"}
+		var recorded: Dictionary = att.get("replay", {})
+		if not recorded.is_empty() and (recorded.get("id") != timeline.get("id") or int(recorded.tick) > int(timeline.tick)):
+			return {"ok": false, "error": "附图来自其他录像或光标之后，请先移除该图"}
 	return {"ok": true}
 
 func run_turn(user_text: String, attached_images: Array = [], context_tag: String = "menu") -> Dictionary:
@@ -84,9 +94,11 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 	var cfg := CONFIG.sanitize(kernel.get_config())
 	var sess = kernel.inject("session")
 	var llm = kernel.inject("llm")
+	var sim_tools = kernel.inject("sim_tools")
+	var timeline: Dictionary = sim_tools.replay_context()
 
 	running = true
-	_read_only=context_tag=="replay"
+	_read_only = context_tag == "replay" or not timeline.is_empty()
 	_cancelled = false
 	_turn_counter += 1
 	var turn_id := "turn_%d_%d" % [Time.get_ticks_msec(), _turn_counter]
@@ -119,8 +131,11 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 	elif not blocks.is_empty():
 		blocks.append({"type": "text", "text": "请按顺序分析附图，并说明可以确认和无法确认的内容。"})
 
-	sess.bind_service(CONFIG.service_scope(cfg))
-	sess.append_event("turn/start", {"turnId": turn_id, "contextTag": context_tag})
+	if timeline != sim_tools.replay_context():
+		running = false
+		return {"ok": false, "error": "提问时回放帧已改变，请重新提问"}
+	sess.bind_service(CONFIG.service_scope(cfg), timeline)
+	sess.append_event("turn/start", {"turnId": turn_id, "contextTag": context_tag, "replay": timeline})
 	sess.append_event("user/message", {"turnId": turn_id, "content": blocks})
 	kernel.emit_event("turn/start", {"turnId": turn_id, "contextTag": context_tag})
 	kernel.emit_event("user/message", {"turnId": turn_id, "content": blocks})
@@ -131,6 +146,11 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 	var last_error := ""
 
 	for step_idx in range(1, max_steps + 1):
+		if timeline != sim_tools.replay_context():
+			last_error = "回放光标已变化，本次问答已停止"
+			final_status = "error"
+			sess.append_event("turn/error", {"turnId": turn_id, "error": last_error})
+			break
 		if _cancelled:
 			final_status = "cancelled"
 			break
@@ -157,6 +177,8 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 		_read_only = _read_only or hook_ctx.get("read_only", false)
 		var tools_schema := available_tools(cfg, _read_only)
 		var resp: Dictionary = await llm.request_completion(system_prompt, model_msgs, tools_schema, cfg)
+		if timeline != sim_tools.replay_context():
+			resp = {"ok": false, "error": "回放光标已变化，本次答复已丢弃"}
 
 		if _cancelled or bool(resp.get("cancelled", false)):
 			final_status = "cancelled"
@@ -199,7 +221,8 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 
 		# Execute each requested tool call through DshKernel registry + ApprovalPolicy
 		for tc in tool_calls:
-			if _cancelled:
+			if _cancelled or timeline != sim_tools.replay_context():
+				_cancelled = true
 				final_status = "cancelled"
 				break
 			var call_id := str(tc.get("id", "call_%d" % step_idx))
