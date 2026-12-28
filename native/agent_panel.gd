@@ -937,11 +937,8 @@ func _do_export_md() -> void:
 
 func _open_file_picker() -> void:
 	if not is_instance_valid(_file_dialog):
-		_file_dialog = FileDialog.new()
-		_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
+		_file_dialog = preload("res://attachment_picker.gd").new()
 		_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
-		_file_dialog.title = "选择附图"
-		_file_dialog.filters = PackedStringArray(["*.png, *.jpg, *.jpeg, *.webp ; 图像文件"])
 		_file_dialog.files_selected.connect(_on_files_selected)
 		add_child(_file_dialog)
 	_file_dialog.popup_centered_ratio(0.65)

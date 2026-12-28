@@ -1154,6 +1154,8 @@ func _hero()->void:
         cover.expanded=expanded_fleet
         cover.setup(model,charts.get(model,{}),aircraft_options,false,_select_model,_toggle_music,preferences.bgm)
         _performance(156. if expanded_fleet else 87.)
+        if expanded_map:
+            C.divider(page,24.,137.,256.,147.+PLACES.size()*48.,C.BASE)
         var choose:=C.button(page,LABELS.STRAIT_TITLE if expanded_map else "",24.,137.,256. if expanded_map else 54.,52.,func():
             expanded_map=not expanded_map
             redraw_page(),"dark","arrow--left" if expanded_map else "map",17)

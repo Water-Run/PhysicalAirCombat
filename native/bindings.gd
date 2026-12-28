@@ -7,6 +7,8 @@ var devices:ROUTER
 var tab:=0
 var left:=0.
 var top:=0.
+var table_width:=1297.
+var axis_scale:=1.
 var panel:Control
 var scroller:ScrollContainer
 var table:Control
@@ -70,8 +72,14 @@ func _filter()->void:
 
 func _layout()->void:
     if devices==null:return
-    left=(size.x-1376.)*.5
-    top=(size.y-814.)*.5
+    var width:=minf(1376.,size.x-48.)
+    var height:=minf(814.,size.y-38.)
+    left=(size.x-width)*.5
+    top=(size.y-height)*.5
+    table_width=width-79.
+    axis_scale=table_width/1297.
+    var search_width:=clampf(width-961.,243.,415.)
+    var presets:=maxf(135.,minf(185.,(width-785.)*.5))
     if panel!=null:
         old_scroll=scroller.scroll_vertical
         panel.hide()
@@ -80,12 +88,12 @@ func _layout()->void:
     panel=Control.new()
     C.full(self,panel)
     C.divider(panel,0,0,size.x,size.y,Color("05080c99"))
-    C.divider(panel,left,top,1376,814,C.BASE)
+    C.divider(panel,left,top,width,height,C.BASE)
     C.label(panel,"外设与按键",left+32,top+14,375,59,31,C.INK,1)
     C.button(panel,"按键绑定",left+333,top+11,168,60,_tab.bind(0),"nav" if tab==0 else "ghost","keyboard")
     C.button(panel,"轴与校准",left+502,top+11,168,60,_tab.bind(1),"nav" if tab==1 else "ghost","settings--adjust")
-    C.button(panel,"",left+1299,top+10,62,58,_finish,"ghost","close")
-    C.divider(panel,left,top+71,1376)
+    C.button(panel,"",left+width-77.,top+10,62,58,_finish,"ghost","close").name="CloseBindings"
+    C.divider(panel,left,top+71,width)
     if tab==0:
         var query:=LineEdit.new()
         query.name="BindingSearch"
@@ -94,41 +102,41 @@ func _layout()->void:
         query.placeholder_text="搜索动作、按键或设备"
         query.add_theme_stylebox_override("normal",C.rect(C.LAYER,12.,1,C.MUTED))
         query.text_changed.connect(func(v):query_text=v;_filter())
-        C.place(panel,query,left+29.,top+89.,415.,45.)
-        C.field(panel,GROUPS,filter_group,left+452.,top+89.,215.,45.,func(i):filter_group=i;_filter())
-        var blank:=C.button(panel,"仅未绑定",left+675.,top+89.,168.,45.,Callable(),"selected" if only_blank else "default","",16)
+        C.place(panel,query,left+29.,top+89.,search_width,45.)
+        C.field(panel,GROUPS,filter_group,left+37.+search_width,top+89.,215.,45.,func(i):filter_group=i;_filter())
+        var blank:=C.button(panel,"仅未绑定",left+260.+search_width,top+89.,168.,45.,Callable(),"selected" if only_blank else "default","",16)
         blank.pressed.connect(func():
             only_blank=not only_blank
             C.skin(blank,"selected" if only_blank else "default")
             _filter())
-        C.button(panel,"WASDQE 预设",left+963,top+89,186,45,_restore.bind(false),
+        C.button(panel,"WASDQE 预设",left+width-2.*presets-44.,top+89,presets,45,_restore.bind(false),
             "active" if devices.selected_mode=="WASDQE" else "default","",17)
-        C.button(panel,"WASD 预设",left+1157,top+89,183,45,_restore.bind(true),
+        C.button(panel,"WASD 预设",left+width-presets-36.,top+89,presets,45,_restore.bind(true),
             "active" if devices.selected_mode=="WASD" else "default","",17)
     else:
-        C.label(panel,"选择动作，点击识别轴后移动对应手柄。",left+33,top+87,495,47,17,C.MUTED)
-        C.field(panel,ROUTER.AXIS_NAMES,chosen,left+634,top+87.,280,47,func(n):chosen=n)
-        C.button(panel,"识别轴",left+924,top+87,193,47,_listen_axis,"primary","settings--adjust")
-        C.button(panel,"重新扫描",left+1126,top+87,216,47,_refresh,"default","renew")
-    C.divider(panel,left+29.,top+155,1319.,46.,C.PANEL)
+        C.label(panel,"选择动作，点击识别轴后移动对应手柄。",left+33,top+87,width-783.,47,17,C.MUTED)
+        C.field(panel,ROUTER.AXIS_NAMES,chosen,left+width-742.,top+87.,280,47,func(n):chosen=n)
+        C.button(panel,"识别轴",left+width-452.,top+87,193,47,_listen_axis,"primary","settings--adjust")
+        C.button(panel,"重新扫描",left+width-250.,top+87,216,47,_refresh,"default","renew")
+    C.divider(panel,left+29.,top+155,width-57.,46.,C.PANEL)
     if tab==0:
-        for pair in [["动作",44],["当前绑定",353],["编辑",1197]]:
-            C.label(panel,pair[0],left+pair[1],top+159,265,37,15,C.MUTED,1)
+        for pair in [["动作",44.],["当前绑定",353.],["编辑",width-179.]]:
+            C.label(panel,pair[0],left+pair[1],top+159,125,37,15,C.MUTED,1)
     else:
         for pair in [["物理轴",43],["响应",248],["分配",435],["死区",601],["曲线",728],["方向",864],["行程",993],["校准",1110]]:
-            C.label(panel,pair[0],left+pair[1],top+159,149,37,15,C.MUTED,1)
+            C.label(panel,pair[0],left+29.+(pair[1]-29.)*axis_scale,top+159,135.,37,15,C.MUTED,1)
     scroller=ScrollContainer.new()
     scroller.follow_focus=true
     scroller.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-    C.place(panel,scroller,left+29,top+201,1319,528)
+    C.place(panel,scroller,left+29,top+201,width-57.,height-286.)
     table=Control.new()
     table.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     scroller.add_child(table)
     if tab==0:_make_rows()
     else:_axes()
-    C.divider(panel,left,top+733,1376)
-    footer=C.label(panel,"",left+33,top+753,995,42,16,C.MUTED)
-    C.button(panel,"完成",left+1148,top+734,228,80,_finish,"primary","checkmark",20)
+    C.divider(panel,left,top+height-81.,width)
+    footer=C.label(panel,"",left+33,top+height-61.,width-288.,42,16,C.MUTED)
+    C.button(panel,"完成",left+width-228.,top+height-80.,228,80,_finish,"primary","checkmark",20).name="FinishBindings"
     if old_scroll>0:scroller.set_deferred("scroll_vertical",old_scroll)
 
 func _make_rows()->void:
@@ -146,7 +154,7 @@ func _make_rows()->void:
         if FIND.score([action,GROUPS[index],ROUTER.ACTIONS[action],tags],query_text)<0:continue
         if group!=index:
             group=index
-            C.divider(table,0.,y,1296.,31.,C.TINT)
+            C.divider(table,0.,y,table_width-1.,31.,C.TINT)
             C.label(table,GROUPS[index],16.,y,380.,31.,15,C.PALE,1)
             y+=32.
         matches+=1
@@ -156,7 +164,7 @@ func _make_rows()->void:
         for v in devices.buttons.get(action,[]):
             var title:=ROUTER.caption(v)
             var width:=minf(332.,maxf(93.,C.font(2).get_string_size(title,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x+64.))
-            if col+width>1120.:
+            if col+width>table_width-177.:
                 col=322.
                 row+=49.
             var b:=C.button(table,title,col,row+7.,width,43.,_remove.bind(action,v),"default","close",16)
@@ -165,13 +173,13 @@ func _make_rows()->void:
             b.add_theme_constant_override("icon_max_width",14)
             b.tooltip_text="移除此绑定  "+title
             col+=width+6.
-        C.button(table,"添加绑定",1151.,y+6.,139.,43.,_listen_button.bind(action),"inline","",16)
+        C.button(table,"添加绑定",table_width-146.,y+6.,139.,43.,_listen_button.bind(action),"inline","",16)
         y=row+57.
-        C.divider(table,0.,y,1296.,1.,C.RULE)
+        C.divider(table,0.,y,table_width-1.,1.,C.RULE)
     if matches==0:
         C.label(table,"没有匹配的操作。调整分类或输入其他按键名称。",16.,15.,790.,45.,18,C.MUTED)
         y+=72.
-    table.custom_minimum_size=Vector2(1297,y)
+    table.custom_minimum_size=Vector2(table_width,y)
 
 func _axes()->void:
     var y:=.0
@@ -181,17 +189,19 @@ func _axes()->void:
     order.sort_custom(func(a,b):return int(devices.raw.has(a))>int(devices.raw.has(b)))
     for id in order:
         var active:bool=devices.raw.has(id)
-        C.label(table,id,14,y+3,199.,53.,16,C.INK if active else C.MUTED,2)
-        C.divider(table,218,y+25.,155.,8.,C.RULE)
-        C.divider(table,295.,y+16.,1.,26.,C.MUTED)
-        var bar:=C.divider(table,295.,y+19.,5.,21.,C.PALE if active else C.RULE)
-        var raw:=C.divider(table,297.,y+32.,2.,9.,C.INK)
+        var title:=C.label(table,id,14,y+3,210.*axis_scale-14.,53.,15,C.INK if active else C.MUTED,2)
+        title.tooltip_text=id
+        title.mouse_filter=Control.MOUSE_FILTER_PASS
+        C.divider(table,218.*axis_scale,y+25.,155.*axis_scale,8.,C.RULE)
+        C.divider(table,295.*axis_scale,y+16.,1.,26.,C.MUTED)
+        var bar:=C.divider(table,295.*axis_scale,y+19.,5.,21.,C.PALE if active else C.RULE)
+        var raw:=C.divider(table,297.*axis_scale,y+32.,2.,9.,C.INK)
         meters[id]=[bar,raw]
         var b:Dictionary=devices.axes.get(id,{})
         var options:=["未分配"]+ROUTER.AXIS_NAMES
         var current:=ROUTER.CHANNELS.find(b.get("channel",""))+1
-        var choice:=C.field(table,options,current,404.,y+7.,154.,44.,_set_axis.bind(id))
-        choice.add_theme_font_size_override("font_size",15)
+        var choice:=C.field(table,options,current,404.*axis_scale,y+7.,154.*axis_scale,44.,_set_axis.bind(id))
+        choice.add_theme_font_size_override("font_size",14 if axis_scale<.96 else 15)
         if current>0:
             for pair in [["deadzone",567.,0.,.94],["curve",696.,-.99,.99],["output",954.,.06,1.]]:
                 var spin:=SpinBox.new()
@@ -199,16 +209,17 @@ func _axes()->void:
                 spin.max_value=pair[3]
                 spin.step=.01
                 spin.value=float(b.get(pair[0],1.))
+                spin.get_line_edit().add_theme_font_size_override("font_size",15)
                 spin.value_changed.connect(_adjust.bind(id,pair[0]))
-                C.place(table,spin,pair[1],y+7.,117.,44.)
-            C.button(table,"反向" if b.invert else "正向",822.,y+7.,118.,44.,_invert.bind(id),
+                C.place(table,spin,pair[1]*axis_scale,y+7.,117.*axis_scale,44.)
+            C.button(table,"反向" if b.invert else "正向",822.*axis_scale,y+7.,118.*axis_scale,44.,_invert.bind(id),
                 "active" if b.invert else "default","",16)
-            var btn:=C.button(table,"校准",1080.,y+7.,101.,44.,_calibrate.bind(id),"default","",16)
+            var btn:=C.button(table,"校准",1080.*axis_scale,y+7.,101.*axis_scale,44.,_calibrate.bind(id),"default","",16)
             btn.disabled=not active
-            C.button(table,"清除",1191.,y+7.,99.,44.,_set_axis.bind(0,id),"inline","",16)
+            C.button(table,"清除",1191.*axis_scale,y+7.,99.*axis_scale,44.,_set_axis.bind(0,id),"inline","",16)
         y+=59.
-        C.divider(table,0.,y,1295.,1.,C.RULE)
-    table.custom_minimum_size=Vector2(1297,y)
+        C.divider(table,0.,y,table_width-2.,1.,C.RULE)
+    table.custom_minimum_size=Vector2(table_width,y)
 
 func _set_axis(index:int,id:String)->void:
     if index==0:
@@ -327,8 +338,8 @@ func _process(_dt:float)->void:
         if not data.is_empty():
             out=ROUTER.curve(value,data)
             if data.channel in ROUTER.FULL_TRAVEL:out=out*2.-1.
-        meters[id][0].position.x=293.+out*76.
-        meters[id][1].position.x=295.+value*76.
+        meters[id][0].position.x=(293.+out*76.)*axis_scale
+        meters[id][1].position.x=(295.+value*76.)*axis_scale
     if Time.get_ticks_msec()>show_until:
         var count:=devices.connected.size()
         var reported:="  /  ".join(devices.connected.values())

@@ -80,6 +80,7 @@ func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=22
     stage=STUDIO.new()
     add_child(stage)
     stage.choose_backdrop(3)
+    if not scene_aircraft:stage.component_lighting()
     camera=stage.camera
     camera.keep_aspect=Camera3D.KEEP_HEIGHT
     model_view=TextureRect.new()
