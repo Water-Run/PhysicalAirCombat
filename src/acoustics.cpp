@@ -808,7 +808,7 @@ struct Scene::Impl {
                 // a fitted tip speed; N1 and N2 retain independent phases.
                 const double diameter=std::clamp(e.diameter>0.?e.diameter:
                     (a.spec?.19*std::sqrt(a.spec->area_m2/std::max(1,s.count)):1.),.39,3.8);
-                const double shaft=.92*s.medium.c/(std::numbers::pi*diameter);
+                const double shaft=jet_reference_hz(s.medium.c,diameter);
                 const double fan_hz=shaft*n;
                 const double core_hz=shaft*core*1.61;
                 const double timbre=std::clamp(std::sqrt(.91/diameter),.57,1.42);

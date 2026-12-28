@@ -151,7 +151,7 @@ void fracture(Terrain& atlas){
     check(clear.marks.empty() && skid.marks.size()==1 && skid.marks.front().work>0. &&
           std::abs(skid.marks.front().work+skid.energy()-clear.energy())<1.e-6,
           "ground scar charged for kinetic energy retained by a sliding fragment");
-    for(auto id:{"F-20","MiG-29A","F-15C","J-7G","J-10A","B-36J"}){
+    for(auto id:{"F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","B-36J"}){
         const auto& spec=airframe(id);
         FlightState f;
         f.mass_kg=spec.dry_mass+800;f.fuel_kg=800;f.tanks_kg={140.,140.,520.};

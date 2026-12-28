@@ -16,6 +16,8 @@ import {Boeing} from "./boeing";
 import {Trident} from "./trident";
 import {Tupolev} from "./tupolev";
 import {Shenyang} from "./shenyang";
+import {ChingKuo} from "./chingkuo";
+import {ChingKuoCockpit} from "./chingkuo_cockpit";
 import {ShenyangCockpit} from "./shenyang_cockpit";
 import {Jet} from "./aircraft";
 import {Cockpit} from "./cockpit";
@@ -186,6 +188,17 @@ export function bakeSelected(entries:string[]) {
     const cabin=new Cockpit("J-7G");
     cabin.update(initialPanel("J-7G"));
     bake("J-7G.pit",cabin.root,[],[0,0,0]);
+  }
+  if(!entries.length||entries.includes("F-CK-1A")){
+    const plane=new ChingKuo();
+    const pose=parked();
+    pose.compression=[0,0,0];
+    plane.pose(pose);
+    bake("F-CK-1A",plane.root,plane.parts,plane.eye);
+  }
+  if(!entries.length||entries.includes("F-CK-1A.pit")){
+    const cabin=new ChingKuoCockpit();
+    bake("F-CK-1A.pit",cabin.root,[],[0,0,0]);
   }
   if(!entries.length||entries.includes("J-8I")){
     const plane=new Shenyang();

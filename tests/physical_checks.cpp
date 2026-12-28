@@ -839,7 +839,7 @@ void pilot_injury(){
 }
 void escape_tests(){
     Terrain ground("data/terrain/strait.acd");
-    for(const auto& model:{"MiG-29A","F-20","F-15C","J-7G","J-10A"}){
+    for(const auto& model:{"MiG-29A","F-20","F-15C","J-7G","J-10A","J-8I","F-CK-1A"}){
         Mission cfg;cfg.aircraft=model;cfg.weather=Weather::clear;cfg.assist=false;
         for(int mode:{0,1,2}){
             cfg.scenario=mode==2?Scenario::runway:Scenario::free;

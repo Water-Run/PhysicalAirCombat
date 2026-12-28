@@ -27,9 +27,12 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
-    var ui_routes:=["--interface-qa","--interface-flight-qa","--reader-qa","--equipment-qa","--firebird-ui-qa","--idf-ui-qa","--tank-qa","--landing-qa","--names-qa","--framing-qa","--modal-ui-qa"]
+    var ui_routes:=["--interface-qa","--interface-flight-qa","--reader-qa","--equipment-qa","--firebird-ui-qa","--idf-ui-qa","--finback-ui-qa","--pilot-qa","--tank-qa","--landing-qa","--names-qa","--framing-qa","--modal-ui-qa"]
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
+        return
+    if app.arguments.has("--delivery-qa"):
+        await _delivery()
         return
     if app.arguments.has("--overlay-flight-qa"):
         await _command_flight()
@@ -1737,3 +1740,64 @@ func _overlays()->void:
     if not ensure(not agent.visible and app.home.section==4,"agent toggle"):return
     print("Overlay hotkeys, confirmation, nested layers, focus and back passed")
     app._quit()
+
+# The release candidate must match the reviewed roster even in a workspace
+# that also holds prototypes. Test the mounted PCK, not just source files.
+func _delivery()->void:
+    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A"]
+    const COMPANIONS:=["B737-800","F-5A","J-12","Trident-1E","Tu-154"]
+    const ALBUM=preload("res://flight_album.gd")
+    const N=preload("res://designations.gd")
+    var version:String=ProjectSettings.get_setting("application/config/version","")
+    for arg in app.arguments:
+        if arg.begins_with("--release=") and not ensure(version==arg.get_slice("=",1),"wrong build "+version):return
+    var models:Array=PILOTS+COMPANIONS
+    var installed:Array=Array(app.models)
+    var seats:Array=Array(app.home.aircraft_options)
+    if not ensure(installed.size()==models.size() and models.all(func(id):return id in installed),
+            "unexpected roster "+str(installed)):return
+    if not ensure(seats.size()==PILOTS.size() and PILOTS.all(func(id):return id in seats),
+            "unexpected pilot seats "+str(seats)):return
+    var accepted:={}
+    # Historical identity retained solely for playing old tapes.
+    for id in models+["F-5E"]:
+        accepted[id+".scn"]=true
+        accepted[id+".plan.res"]=true
+        if id in PILOTS:accepted[id+".pit.scn"]=true
+    for k in range(2,N.STORES.size()):
+        var file:="store-%d.scn"%k
+        accepted[file]=true
+        var store:=ResourceLoader.load("res://generated/"+file) as PackedScene
+        if not ensure(store!=null and store.get_state().get_node_count()>1,"missing attachment "+file):return
+    var directory:=DirAccess.open("res://generated")
+    if not ensure(directory!=null,"missing model directory"):return
+    for file in directory.get_files():
+        var path:=file.trim_suffix(".remap")
+        if path.get_extension() in ["scn","res"] and not ensure(accepted.has(path),"unreviewed asset "+path):return
+    var photos:={}
+    for p in ALBUM.PHOTOS:
+        var file:="res://gallery/"+str(p.id)+".webp"
+        if not ensure(ResourceLoader.exists(file,"Texture2D"),"missing photograph "+file):return
+        if not p.subject.begins_with("air:"):continue
+        var craft:String=p.subject.substr(4)
+        if not ensure(craft in installed,"gallery mentions unavailable model "+craft):return
+        if not photos.has(craft):photos[craft]={}
+        photos[craft][p.scene]=true
+    await get_tree().process_frame
+    app.home._navigate(2)
+    for id in models:
+        if not ensure(photos.get(id,{}).size()>=4,"missing independent scenes for "+id):return
+        if not ensure(ResourceLoader.exists("res://generated/"+id+".plan.res"),"missing plan "+id):return
+        if id in seats and not ensure(app.home.wiki.trials.get(id,[]).size()==5,"missing seat trials "+id):return
+        app.home._select_model(id)
+        for i in 4:await RenderingServer.frame_post_draw
+        var rig=app.bay.rig
+        if not ensure(is_instance_valid(rig) and rig.id==id and app.bay.frame.own.id==id,"wrong rendered model "+id):return
+        if not ensure((rig.flight_deck!=null)==(id in seats),"cockpit mismatch "+id):return
+        if not ensure(app.bay.frame.own.motors.size()==app.home.charts[id].engine_count,"missing engine "+id):return
+        if not ensure(not rig.actuators.is_empty() and rig.parts.size()>=16,"no rig "+id):return
+        print("Checked ",id,"  seat ",id in seats,"  joints ",rig.actuators.size(),"  scenes ",photos[id].size())
+        if "--show-fleet" in app.arguments:await grab("delivery-"+id,3)
+    print("DELIVERY COMPLETE  version ",version,"  models ",installed.size(),"  pilots ",seats.size(),
+        "  stores ",N.STORES.size()-2,"  photos ",ALBUM.PHOTOS.size(),"  errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)

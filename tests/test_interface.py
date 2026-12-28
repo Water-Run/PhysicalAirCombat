@@ -15,7 +15,7 @@ WASM = None
 
 
 def flight_trace(sim):
-    for aircraft in ["F-20", "MiG-29A", "F-15C", "J-7G", "J-10A", "F-CK-1A"]:
+    for aircraft in ["F-20", "MiG-29A", "F-15C", "J-7G", "J-10A", "J-8I", "F-CK-1A"]:
         sim.start(aircraft=aircraft, weather=1)
         for axes in [{}, {"roll":.15,"pitch":.12},{"roll":-.13,"pitch":.05},{"throttle":.7},{}]:
             f=sim.frame(60,axes=axes)
@@ -53,6 +53,28 @@ class Contract(unittest.TestCase):
         first=next(a for a in frame["peers"] if a["id"]=="F-5A")
         self.assertEqual([m[0] for m in first["mounts"]],[0,0,10,10,0,0])
         self.assertEqual(len(first["motors"]),2)
+
+    def test_jet_fan_phase(self):
+        # The same engine drives both intakes of the F-20. Its phase is
+        # independent of snapshot cadence, and repeats on a fresh flight.
+        def capture(group):
+            self.sim.start(aircraft="F-20", scenario=0, weather=0, seed=28, physicsHz=480)
+            values = []
+            for _ in range(96 // group):
+                m = self.sim.frame(group, axes={"throttle": .12})["own"]["motors"][0]
+                self.assertTrue(-math.pi-.00001 <= m[14] <= math.pi+.00001)
+                values.append(m[14])
+            return values
+        dense = capture(1)
+        self.assertEqual(dense[11::12], capture(12))
+        steps = [math.remainder(b-a, math.tau) for a,b in zip(dense, dense[1:])]
+        self.assertTrue(all(0. < step < math.pi for step in steps))
+        # At equal throttle both engines of a 737 use the same mounting sense.
+        self.sim.start(aircraft="B737-800", sandbox=1, testHeight=1500, testSpeed=138,
+                       testPitch=0., testSink=0., testGear=False, physicsHz=480, weather=0)
+        fans = self.sim.frame(1)["own"]["motors"]
+        self.assertEqual(len(fans),2)
+        self.assertTrue(all(0. < fan[14] < math.pi for fan in fans))
 
     def test_clock_and_log(self):
         self.sim.start(aircraft="F-20",environmentRate=0,pilotTolerance=0)
@@ -258,6 +280,48 @@ class Contract(unittest.TestCase):
         self.assertGreater(moved, 0.)
         self.assertAlmostEqual(start["state"]["mass"] - end["state"]["mass"],
                                start["state"]["fuel"] + moved - end["state"]["fuel"], delta=.025)
+
+    def test_chingkuo_flaperon_differential(self):
+        def response(speed, roll):
+            self.sim.start(aircraft="F-CK-1A", weather=0, scenario=0, seed=82, physicsHz=480,
+                           assist=False, airStart={"height": 1800, "speed": speed}, loadout=3)
+            for i in range(25):
+                packet = self.sim.frame(12, axes={"roll": roll},
+                                        buttons=[["flaps", 1]] if not i else [])
+            return packet["own"]["servos"], packet["own"]["angles"][0]
+
+        low, _ = response(105, 0.)
+        high, _ = response(229, 0.)
+        for side in range(2):
+            self.assertGreater(low[side][0], high[side][0] + .03)
+            self.assertGreater(low[side][1], high[side][1] + .02)
+            self.assertLess(low[side][2], high[side][2] - .02)
+        right, bank = response(105, .7)
+        left, reverse = response(105, -.7)
+        self.assertGreater(bank, 8.)
+        self.assertLess(reverse, -8.)
+        self.assertAlmostEqual(bank, -reverse, delta=.6)
+        self.assertAlmostEqual(right[0][1], left[1][1], delta=.002)
+        self.assertAlmostEqual(right[1][1], left[0][1], delta=.002)
+        self.assertAlmostEqual(sum(s[1] for s in right), 2 * low[0][1], delta=.003)
+
+    def test_chingkuo_cold_ground_load(self):
+        contacts = []
+        for fraction in (.25, .75, 1.):
+            self.sim.start(aircraft="F-CK-1A", scenario=1, weather=0, weatherSeed=20,
+                           seed=82, physicsHz=480, fuel=fraction, loadout=3)
+            self.sim.request("advance", steps=960)
+            sample = self.sim.request("observe")
+            self.assertTrue(sample["state"]["wow"])
+            self.assertFalse(sample["own"]["damage"])
+            compression = sample["own"]["compression"]
+            self.assertAlmostEqual(compression[1], compression[2], delta=.0007)
+            self.assertGreater(min(compression), 0.)
+            contacts.append((sample["state"]["agl"], compression[1]))
+        for light, heavy in zip(contacts, contacts[1:]):
+            self.assertLess(light[1], heavy[1])
+            self.assertGreater(light[0], heavy[0])
+            self.assertAlmostEqual(light[0] - heavy[0], heavy[1] - light[1], delta=.0015)
 
     def test_finback_cowl_and_external_inventory(self):
         def sample(speed, cold):

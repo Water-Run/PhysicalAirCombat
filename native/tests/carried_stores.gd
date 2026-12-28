@@ -204,9 +204,17 @@ func _replay()->void:
                 cells[0]=15
                 hit["cells"]=cells
                 hit["axis"]=2
+                const LAST_PYLON:=63*64*4
+                var sample:PackedFloat32Array
+                sample.resize(64*64*4)
+                sample[LAST_PYLON+7]=1.
+                sample[LAST_PYLON+8]=.3125
+                RIG.bind_fragment(shell,-1,sample)
+                check(shell.get_meta("surface_data")[RIG.FRAGMENT_MASK+7]==0.,"pylon activated detached damage")
                 fx._update_piece(obj,hit)
-                check(shell.has_meta("detached_field") and shell.get_meta("surface_data")[63*64*4+8]==15.,
+                check(shell.has_meta("detached_field") and shell.get_meta("surface_data")[RIG.FRAGMENT_MASK+8]==15.,
                     "eroded shell ignored detached grid")
+                check(shell.get_meta("surface_data")[LAST_PYLON+8]==.3125,"detached grid changed the last pylon")
                 obj.free()
     fx.free()
     viewer.finish()

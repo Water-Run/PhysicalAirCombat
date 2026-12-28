@@ -124,7 +124,9 @@ export function idfGear(parent:T.Group,p:ChingKuoFinish,i:number,skin:Station[])
     return y;
   };
   liner(parent,p,from,to,lo,hi,floor,nose?.195:.222);
-  const doorPin:V=[a,Math.min(...Array.from({length:65},(_,n)=>floor(a,lo+d.length*n/64)))-.002,z];
+  const doorPin=d.hinge as V;
+  const seat=Math.min(...Array.from({length:65},(_,n)=>floor(a,lo+d.length*n/64)))-.002;
+  if(Math.abs(seat-doorPin[1])>.00002)throw Error("F-CK-1A: revise hinge height against the actual bay lip");
   const door=group(parent,"hinged door",doorPin);
   door.userData.side=s;
   const plate=group(door,"door plate");

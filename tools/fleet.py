@@ -9,7 +9,7 @@ import math
 import json
 
 DATA=Path(__file__).resolve().parents[1]/"data"
-PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","F-CK-1A")
+PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A")
 SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45., "B-1B":52.5,
        "Su-17M4":33., "Su-22M4":33.}
 FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet"}
@@ -128,7 +128,10 @@ def unit_fit(spec,point,index):
             "aug":spec.get("wet_kn",0)>spec.get("dry_kn",0)+.01,
             "rated_kw":spec.get("shaft_kw",0.),"rpm":spec.get("prop_rpm",0.),
             "diameter":spec.get("diameter_m",0.),"blades":int(spec.get("blades",0)),
-            "ratio":spec.get("ratio",1.),"sense":1 if index%2==0 else -1}
+            # A matched jet pair shares a rotor design, even when its nacelles
+            # are mirrored. Retain counter-rotation on the propeller drives.
+            "ratio":spec.get("ratio",1.),"sense":spec.get("fan_sense",1) if spec.get("drive","jet")=="jet"
+                    else (1 if index%2==0 else -1)}
 
 
 def generate(original,power):

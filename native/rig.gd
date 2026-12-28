@@ -703,7 +703,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "beacon": node.visible=mode==0 and p.lamps and fmod(time,1.25)<.095
             "sweep hinge": node.transform=base
             "propeller": node.rotation.z=float(power[10]) if power.size()>10 else 0.
-            "front fan": node.rotation.z=side*fmod(time*maxf(0.,power[0])*87.,TAU)
+            "front fan":
+                # New frames carry integrated rotor phase even on replay seeks.
+                # Preserve the original approximation for older recordings.
+                node.rotation.z=float(power[14]) if power.size()>14 else side*fmod(time*maxf(0.,power[0])*87.,TAU)
             "intake cone":
                 var mach_val:=float(telemetry.get("mach",0.))
                 node.position.z=base.origin.z-clampf((mach_val-1.0)*.16,0.,.24)
@@ -786,8 +789,13 @@ func fragment(index: int,panel:Array=[],rails:Array=[],carried:int=0) -> Node3D:
     bind_fragment(clone,index,last_lattice.duplicate(),frozen_rails,not panel.is_empty())
     return clone
 
+# Last 16 columns of the scorch row are reserved for a detached object's
+# local erosion mask. Its copy of the parent keeps pylon rows 61..63.
+const FRAGMENT_MASK:=(60*64+48)*4
+
 static func bind_fragment(clone:Node3D,index:int,surface_data:=PackedFloat32Array(),frozen_rails:ImageTexture=null,panel:=false)->void:
     if surface_data.size()!=64*64*4:surface_data.resize(64*64*4)
+    surface_data[FRAGMENT_MASK+7]=0.
     var tex:=ImageTexture.create_from_image(Image.create_from_data(64,64,false,Image.FORMAT_RGBAF,surface_data.to_byte_array()))
     clone.set_meta("detached_field",tex)
     clone.set_meta("surface_data",surface_data)

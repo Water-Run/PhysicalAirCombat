@@ -1347,12 +1347,17 @@ void Structure::field(float* buffer,const FlightState& f)const{
     for(int id=0;id<part_count;++id){
         const auto& p=parts_[id];
         if(!p.active)continue;
-        set(0,id,p.center,principal(p.half));
-        set(1,id,p.half,p.integrity());
+        // Rows 32..35 carry pressure/flow, 36..59 store wing damage,
+        // 60 carries scorch marks. The three additional wet stations
+        // need their own lattice rows in both the live and recorded texture.
+        static_assert(part_count<=35);
+        const int row=id<32?id:61+(id-32);
+        set(0,row,p.center,principal(p.half));
+        set(1,row,p.half,p.integrity());
         double heat=p.fire;
         if(engine(id))for(int i=0;i<spec_.engine_count;++i)
             if(id==engine_part(i))heat=std::max(heat,saturate((f.engines[i].egt_c-15.)/830.));
-        set(2,id,{std::max(p.stress,p.bending_ratio),p.fatigue,missing(id)},heat);
+        set(2,row,{std::max(p.stress,p.bending_ratio),p.fatigue,missing(id)},heat);
         // A torn sheet can expose metal without charring its paint.
         // Separate material-space fire exposure from structural fatigue.
         if(p.scorch_m2>0.)set(id,60,p.breached?p.breach:p.center,p.scorch_m2);
@@ -1365,7 +1370,7 @@ void Structure::field(float* buffer,const FlightState& f)const{
         // surface openings alongside them, including in replay snapshots.
         static_assert(36+Pylon0<=60 && span_cells+openings_per_part<=surface_width);
         if(id<Pylon0){
-            set(27,id,{},double(openings_[id].size()));
+            set(27,row,{},double(openings_[id].size()));
             int column=span_cells;
             for(const auto& cut:openings_[id])set(column++,36+id,cut.center,cut.radius);
         }
@@ -1373,7 +1378,7 @@ void Structure::field(float* buffer,const FlightState& f)const{
         // Four transverse samples packed in four nibbles of an exactly
         // representable float. Leaves the existing 64x64 stream unchanged.
         if(grid.changed)for(int slice=0;slice<12;++slice){
-            auto dest=buffer+4*(id*surface_width+52+slice);
+            auto dest=buffer+4*(row*surface_width+52+slice);
             for(int b=0;b<4;++b){
                 unsigned bits=0;
                 for(int c=0;c<4;++c){
@@ -1387,8 +1392,8 @@ void Structure::field(float* buffer,const FlightState& f)const{
         for(int j=0;j<cell_nodes;++j){
             const auto& n=nodes_[begin_[id]+j];
             const bool visible=n.connected || p.detached;
-            set(3+j,id,visible?(n.pos-n.base):Vec{},n.connected?n.force.length():0.);
-            set(28+j,id,visible?n.pos:n.base,visible?continuity_[id][j]:0.);
+            set(3+j,row,visible?(n.pos-n.base):Vec{},n.connected?n.force.length():0.);
+            set(28+j,row,visible?n.pos:n.base,visible?continuity_[id][j]:0.);
         }
     }
     for(int side=0;side<2;++side){

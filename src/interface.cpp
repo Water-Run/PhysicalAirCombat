@@ -273,7 +273,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
                            rounded(f.engines[i].fuel_kg_h,10.),rounded(a.structure.effects().engine_health[i]),
                            rounded(f.engines[i].thrust_n,10.),rounded(f.engines[i].shaft_rpm,10.),
                            rounded(f.engines[i].blade_deg,10.),rounded(f.engines[i].prop_angle),rounded(f.engines[i].egt_c,10.),
-                           rounded(2.*mount.half.x),mount.detached});
+                           rounded(2.*mount.half.x),mount.detached,rounded(a.fan_phase[i],1.e5)});
     }
     for (int i=0;i<part_count;++i) {
         const auto& p=a.structure.part(i);
@@ -884,6 +884,7 @@ struct Session {
             a.leg_travel.fill(a.systems.state().controls.gear);
             a.condition_crew();
             a.structure.update(a.flight,a.systems.state(),a.elastic.state());
+            a.advance_fans();
             a.equipment.update(a.flight,a.systems.state(),a.structure,a.commands.gear_down);
         }
         json out={{"ok",true},{"tick",bench_tick},{"own",pose(a)},{"state",instruments(a)}};

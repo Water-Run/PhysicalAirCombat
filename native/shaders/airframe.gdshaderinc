@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Shared by paint, glazing and the missing-material mask. All positions
 // are in the undamaged airframe reference frame, including angled panes.
-vec3 lattice(vec3 p,int id) {
+// Keep the strip and damage fields independent of the last three
+// stations. Old tapes have empty spare rows and yield zero displacement.
+int structure_row(int id){return id<32?id:id+29;}
+vec3 lattice(vec3 p,int member_id) {
+    int id=structure_row(member_id);
     vec4 center=texelFetch(skeleton,ivec2(0,id),0);
     vec3 half_dim=texelFetch(skeleton,ivec2(1,id),0).xyz;
     if(half_dim.x<=0.)return vec3(0.);
@@ -61,12 +65,12 @@ float tear_noise(vec3 q) {
 // roughness term perturbs a boundary only, never an intact patch.
 bool removed_surface(vec3 rest_pos,int body_id,bool has_grid,int cut_count,inout float rupture){
     if(has_grid){
-        vec4 origin=texelFetch(skeleton,ivec2(0,body_id),0);
-        vec3 h=texelFetch(skeleton,ivec2(1,body_id),0).xyz;
+        vec4 origin=texelFetch(skeleton,ivec2(0,structure_row(body_id)),0);
+        vec3 h=texelFetch(skeleton,ivec2(1,structure_row(body_id)),0).xyz;
         vec3 f=clamp(.5+.5*(rest_pos-origin.xyz)/max(h,vec3(.001)),vec3(0.),vec3(.99999));
         vec3 cell=origin.w<.5?f:(origin.w<1.5?f.yzx:f.zxy);
         ivec3 coord=ivec3(cell*vec3(12.,4.,4.));
-        vec4 bits=texelFetch(skeleton,ivec2(52+coord.x,body_id),0);
+        vec4 bits=texelFetch(skeleton,ivec2(52+coord.x,structure_row(body_id)),0);
         int packed_bits=int(coord.y==0?bits.r:(coord.y==1?bits.g:(coord.y==2?bits.b:bits.a)));
         int damage=(packed_bits>>(coord.z*4))&15;
         if(damage==15)return true;
@@ -76,7 +80,7 @@ bool removed_surface(vec3 rest_pos,int body_id,bool has_grid,int cut_count,inout
     // The local reference position follows the same lattice on detached
     // pieces and when seeking back and forth through a recording.
     if(cut_count>0) {
-        vec3 origin=texelFetch(skeleton,ivec2(0,body_id),0).xyz;
+        vec3 origin=texelFetch(skeleton,ivec2(0,structure_row(body_id)),0).xyz;
         for(int k=0;k<cut_count;k++){
             vec4 patch=texelFetch(skeleton,ivec2(50+k,36+body_id),0);
             vec3 d=rest_pos-patch.xyz;

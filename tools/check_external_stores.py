@@ -73,6 +73,27 @@ def payload(code):
     return Surface(combine((p,f,m) for _,_,p,f,m in meshes("store-"+str(code))))
 
 
+def check_skin_sampling():
+    """Fasteners must not bury the ambient probes on either side of a seam."""
+    from skin import gather, visibility
+    tanks = json.loads((BAKE.parents[1]/"data/external-stores.json").read_text("utf8"))["tanks"]
+    for tank in tanks:
+        name = "store-" + str(tank["id"])
+        doc = json.loads((BAKE/(name+".json")).read_text("utf8"))
+        groups, points, normals, indices = gather(doc, (BAKE/(name+".bin")).read_bytes())
+        skin = max((g for g in groups if doc["materials"][g[0]["mat"]].get("map")), key=lambda g: len(g[1]))
+        _, vertices, _, offset = skin
+        ao = visibility(points, normals, indices, 32, False)[offset:offset+len(vertices)]
+        # Lower skin, away from shackle tabs, filler, plug and any tail ribs.
+        # A sampling point inside a solid head once turned an entire strip
+        # black. Check both sides of the joint with ordinary export settings.
+        for station in (.285, .419, .598, .701):
+            z = tank["length"]*(station-.5)
+            band = (np.abs(vertices[:, 2]-z) < .008) & (vertices[:, 1] < -.02)
+            if band.sum() < 32 or np.min(ao[band]) < .78:
+                raise ValueError(f"{name} dark shell or sparse seam at {station}")
+
+
 def check_faces():
     # A longitudinal pair of thin decorative bands once contributed
     # opposite, coincident cap triangles through the entire article.
@@ -185,4 +206,5 @@ if __name__=="__main__":
     cli.add_argument("models",nargs="*",default=MODELS)
     args=cli.parse_args()
     check_faces()
+    check_skin_sampling()
     raise SystemExit(int(bool(sum(inspect(model) for model in args.models))))

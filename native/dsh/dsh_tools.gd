@@ -102,7 +102,7 @@ func _register_all(k: Node, scope) -> void:
 		"parameters": {
 			"type": "object",
 			"properties": {
-				"aircraft": {"type": "string", "description": "可选机型 ID（如 F-20、MiG-29A、J-7G、F-15C、J-10A、F-5A、B737-800）；留空返回全机队列表"}
+				"aircraft": {"type": "string", "description": "可选机型 ID（如 F-20、MiG-29A、J-7G、F-15C、J-10A、F-CK-1A、F-5A、J-8I、B737-800）；留空返回全机队列表"}
 			}
 		},
 		"handler": Callable(self, "_tool_get_aircraft_catalog")
@@ -168,7 +168,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "update_flight_plan",
 		"category": "plan",
-		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-8或中文名)、机场 runway(索引或名称/ICAO)、天气 weather(0晴空/1疏云/2阴天/3阵雨/4强对流/5台风或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6 项，F-15C 8 项整数挂载码)、中线副油箱 centerTank、独立翼箱 wingTanks、外油比例 externalFuel、僚机 wingman、对方长机或编队三号 opponent、拦截场景对方僚机 opposingWingman。",
+		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-8或中文名)、机场 runway(索引或名称/ICAO)、天气 weather(0晴空/1疏云/2阴天/3阵雨/4强对流/5台风或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6 项，F-15C 与 F-CK-1A 为 8 项整数挂载码，经国号最后两项为中线前后位)、中线副油箱 centerTank、独立翼箱 wingTanks、外油比例 externalFuel、僚机 wingman、对方长机或编队三号 opponent、拦截场景对方僚机 opposingWingman。",
 		"parameters": {
 			"type": "object",
 			"properties": {

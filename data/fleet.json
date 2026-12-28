@@ -484,7 +484,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 230.0,
@@ -776,7 +776,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 230.0,
@@ -964,7 +964,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "JT3D-3B",
@@ -996,7 +996,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 221.0,
@@ -1298,7 +1298,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 223.0,
@@ -1628,7 +1628,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "CF6-80C2",
@@ -1660,7 +1660,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 237.0,
@@ -1962,7 +1962,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 221.0,
@@ -2264,7 +2264,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "CFM56-5C4",
@@ -2296,7 +2296,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 226.0,
@@ -3790,7 +3790,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 234.0,
@@ -4092,7 +4092,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 254.0,
@@ -4745,7 +4745,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 239.0,
@@ -5047,7 +5047,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 234.0,
@@ -5349,7 +5349,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 212.0,
@@ -6247,7 +6247,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 151.0,
@@ -6645,7 +6645,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "J47-GE-19",
@@ -6677,7 +6677,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 124.0,
@@ -6979,7 +6979,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "J47-GE-25",
@@ -7011,7 +7011,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "J47-GE-25",
@@ -7043,7 +7043,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 208.0,
@@ -7345,7 +7345,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "TF33-P-3",
@@ -7377,7 +7377,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "TF33-P-3",
@@ -7409,7 +7409,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "TF33-P-3",
@@ -7441,7 +7441,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 217.0,
@@ -7743,7 +7743,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "F101-GE-102",
@@ -7775,7 +7775,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 224.0,
@@ -8363,7 +8363,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 253.0,
@@ -8665,7 +8665,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 199.0,
@@ -9253,7 +9253,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 248.0,
@@ -9555,7 +9555,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 248.0,
@@ -10143,7 +10143,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 268.0,
@@ -10445,7 +10445,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 266.0,
@@ -11033,7 +11033,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 252.0,
@@ -11335,7 +11335,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "RD36-51A",
@@ -11367,7 +11367,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 245.0,
@@ -12003,7 +12003,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 241.0,
@@ -12305,7 +12305,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 236.0,
@@ -12893,7 +12893,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 237.0,
@@ -13503,7 +13503,7 @@
     "name": "Shenyang J-8I all-weather",
     "form": "finback",
     "role": "fighter",
-    "player": false,
+    "player": true,
     "length_m": 21.52,
     "span_m": 9.344,
     "area_m2": 42.2,
@@ -13562,7 +13562,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 245.0,
@@ -13893,7 +13893,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 246.0,
@@ -14838,7 +14838,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 203.0,
@@ -15140,7 +15140,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 232.0,
@@ -15442,7 +15442,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 195.0,
@@ -15744,7 +15744,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 213.0,
@@ -16380,7 +16380,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "Trent-970B-84",
@@ -16412,7 +16412,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 250.0,
@@ -16714,7 +16714,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 225.0,
@@ -17874,7 +17874,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 252.0,
@@ -18176,7 +18176,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       }
     ],
     "speed": 245.0,
@@ -18480,7 +18480,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "Spey511-5",
@@ -18832,7 +18832,7 @@
         "diameter": 0.0,
         "blades": 0,
         "ratio": 1.0,
-        "sense": -1
+        "sense": 1
       },
       {
         "id": "D30KU154-II",

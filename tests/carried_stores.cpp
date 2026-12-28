@@ -21,7 +21,7 @@ struct Case {
 };
 constexpr Case examples[]{
     {"F-15C",17,17,11},{"MiG-29A",18,0,7},{"F-20",19,19,7},{"J-7G",21,22,7},
-    {"J-10A",24,25,7},{"F-5A",20,20,7},{"J-12",0,23,6},{"J-8I",27,0,7},{"B737-800",0,0,6}
+    {"J-10A",24,25,7},{"F-5A",20,20,7},{"J-12",0,23,6},{"J-8I",27,0,7},{"F-CK-1A",0,28,8},{"B737-800",0,0,6}
 };
 Mission setup(const Case& c,double fill=.64){
     Mission m;
@@ -35,6 +35,11 @@ Mission setup(const Case& c,double fill=.64){
     }else{
         fit[0]=fit[1]=Weapon(c.wing);
         if(m.aircraft=="J-8I")std::fill_n(fit.begin(),4,Weapon::pl2);
+        if(m.aircraft=="F-CK-1A"){
+            fit[2]=fit[3]=Weapon::aim9p4;
+            fit[4]=fit[5]=Weapon::tc1;
+            fit[6]=fit[7]=Weapon::tc2;
+        }
         if(m.aircraft=="J-10A"){
             fit[2]=fit[3]=Weapon::pl12;
             fit[4]=fit[5]=Weapon::pl8;
@@ -84,6 +89,20 @@ void fit_and_drop(Terrain& terrain){
         auto& a=w.at(0);
         const auto& v=a.avionics;
         const auto totals=v.weight();
+        if(a.spec.carrier_count()>8){
+            std::array<float,Structure::surface_width*Structure::surface_height*4> field{};
+            a.structure.field(field.data(),a.flight);
+            for(int i=8;i<a.spec.carrier_count();++i){
+                const auto& mount=a.structure.part(Pylon0+i);
+                const int row=61+i-8;
+                const auto* out=field.data()+row*Structure::surface_width*4;
+                require(mount.active && !mount.detached,"wet pylon absent at setup");
+                near(out[0],mount.center.x,1.e-5,"wet station lattice lateral");
+                near(out[1],mount.center.y,1.e-5,"wet station lattice height");
+                near(out[2],mount.center.z,1.e-5,"wet station lattice longitudinal");
+                near(out[4],mount.half.x,1.e-5,"wet station extent overwritten by airloads");
+            }
+        }
         near(totals[0],totals[1],1.e-9,"symmetric weigh-in");
         near(a.flight.mass_kg,a.spec.dry_mass+a.flight.fuel_kg+totals[0]+totals[1],.003,"initial inventory");
         const auto initial_cd=v.drag(a.spec);

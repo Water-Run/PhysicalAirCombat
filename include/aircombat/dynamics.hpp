@@ -22,6 +22,11 @@ inline constexpr int max_engines = 10;
 inline constexpr int standard_stations=6;
 inline constexpr int max_stations=11; // eight legacy rails, two wing tanks and centreline
 
+// N1 is a fraction of a reference speed. In the absence of measured
+// fan RPM, share the fitted reference tip speed with the acoustic model.
+inline double jet_reference_hz(double sound_mps,double diameter_m) {
+    return .92*sound_mps/(std::numbers::pi*std::clamp(diameter_m,.39,3.8));
+}
 enum class PropulsionType { jet,piston,turboprop };
 enum class Role { fighter,attack,liner,transport,recon,bomber };
 struct EngineFit {

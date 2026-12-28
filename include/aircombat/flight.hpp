@@ -329,6 +329,8 @@ struct AircraftSlot {
     void update_gear(Actuators& controls);
     void external_fuel(const DamageEffects&);
     void align_stores(Actuators&);
+    std::array<double,max_engines> fan_phase{};
+    void advance_fans();
     void update_wheels();
     void condition_crew();
     std::optional<ModePanel> modes;

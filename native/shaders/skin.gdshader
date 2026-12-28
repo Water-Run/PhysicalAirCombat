@@ -179,7 +179,7 @@ void vertex(){
         }
     }
     if(structure_active && member>=0){
-        vec4 sample_=texelFetch(skeleton,ivec2(2,member),0);
+        vec4 sample_=texelFetch(skeleton,ivec2(2,structure_row(member)),0);
         material_heat=sample_.a;
         if(inspection==6)diagnostic=clamp(sample_.x*.5,0.,1.);
         if(inspection==4 && (rib_count==0 || abs(p.x)<spar.x)){
@@ -194,7 +194,7 @@ void vertex(){
         opening_count=clamp(int(texelFetch(skeleton,ivec2(27,member),0).w),0,14);
     }
     if(structure_active && failure.w>.012 && member>=0 && !under_skin && !rigid_link){
-        local_damage=material_loss(p,member);
+        local_damage=material_loss(p,structure_row(member));
         float buckle=smoothstep(.17,.88,local_damage);
         float wrinkle=.59*sin(21.*p.z+13.*p.x)+.41*sin(39.*p.z-14.*p.y);
         offset+=normalize(mat3(reference)*NORMAL)*buckle*(wrinkle*.026-.019);
@@ -235,13 +235,14 @@ void fragment(){
     float rupture=.0;
     if(panel_only && (rib_count<2 || abs(location.x)<spar.x || grid.y<-.002 || grid.y>1.002))discard;
     if(detached_piece){
-        vec4 h=texelFetch(skeleton,ivec2(1,63),0);
+        // Detached mask at (48..61,60), matching Rig.FRAGMENT_MASK.
+        vec4 h=texelFetch(skeleton,ivec2(49,60),0);
         if(h.w>.5){
-            vec4 origin=texelFetch(skeleton,ivec2(0,63),0);
+            vec4 origin=texelFetch(skeleton,ivec2(48,60),0);
             vec3 f=clamp(.5+.5*(location-origin.xyz)/max(h.xyz,vec3(.001)),vec3(0.),vec3(.99999));
             vec3 cell=origin.w<.5?f:(origin.w<1.5?f.yzx:f.zxy);
             ivec3 coord=ivec3(cell*vec3(12.,4.,4.));
-            vec4 bits=texelFetch(skeleton,ivec2(2+coord.x,63),0);
+            vec4 bits=texelFetch(skeleton,ivec2(50+coord.x,60),0);
             int damage=(int(bits[coord.y])>>(coord.z*4))&15;
             if(damage==15)discard;
             rupture=float(damage)/15.;

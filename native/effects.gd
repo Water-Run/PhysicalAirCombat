@@ -183,8 +183,7 @@ func _update_piece(node:Node3D,d:Dictionary)->void:
     if cells==node.get_meta("last_cells",[]):return
     node.set_meta("last_cells",cells)
     var data:PackedFloat32Array=item.get_meta("surface_data")
-    # Reserve the final row for the detached object's own material frame.
-    var start:=63*64*4
+    var start:=RIG.FRAGMENT_MASK
     if cells.size()==48:
         for i in 3:
             data[start+i]=d.get("cellOrigin",d.pivot)[i]

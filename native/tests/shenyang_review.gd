@@ -235,9 +235,8 @@ func _run()->void:
     if not "--pit" in OS.get_cmdline_user_args():await _inlet_trials()
     var loads:=[]
     for sign_ in [-1.,1.]:
-        # AI trials accept initial conditions, not manual pilot axes.
-        # Alter only initial incidence and read the signed load at the
-        # corresponding step, without changing the seat's classification.
+        # Hold pilot input neutral. Change only the initial incidence and
+        # compare the sign of root bending at the same solver step.
         profile.testPitch=sign_*8.
         _call({"op":"start","config":profile})
         var peak:=0.

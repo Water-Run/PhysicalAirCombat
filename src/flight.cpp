@@ -268,6 +268,19 @@ void AircraftSlot::update_gear(Actuators& a){
     for(int i=1;i<3;++i)if(!a.strut_connected[i])a.pedal[i-1]=0.;
 }
 
+void AircraftSlot::advance_fans(){
+    // Integrate with the simulation clock. Multiplying the current RPM
+    // by elapsed time made a decelerating fan turn backwards on long flights.
+    for(int i=0;i<spec.engine_count;++i){
+        const auto& mount=structure.part(engine_part(i));
+        if(spec.units[i].type!=PropulsionType::jet || mount.detached)continue;
+        const double n1=std::clamp(flight.engines[i].n1*.01,0.,1.4);
+        const double hz=jet_reference_hz(flight.sound_mps,2.*mount.half.x)*n1;
+        const double turn=2.*std::numbers::pi;
+        fan_phase[i]=std::remainder(fan_phase[i]+turn*hz*fixed_dt*spec.units[i].sense,turn);
+    }
+}
+
 void AircraftSlot::update_wheels(){
     for(int i=0;i<3;i++){
         auto& wheel=flight.wheels[i];
@@ -438,6 +451,7 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     elastic.step(flight,a,structure.wing_integrity());
     structure.update(flight,systems.state(),elastic.state());
     equipment.update(flight,systems.state(),structure,commands.gear_down);
+    advance_fans();
     update_wheels();
     condition_crew();
     life+=fixed_dt;
@@ -646,6 +660,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.aero_yaw_nm=-torque.y;
     elastic.step(f,controls,structure.wing_integrity());
     structure.residual(f,systems.state(),flow);
+    advance_fans();
     condition_crew();
     update_wheels();
 }

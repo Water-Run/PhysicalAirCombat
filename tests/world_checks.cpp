@@ -26,7 +26,7 @@ void trace(World& w) {
     }
 }
 void scenario_grid(Terrain& terrain) {
-    for (const char* model:{"F-20","MiG-29A","F-15C","J-7G","J-10A"}) for (int weather=0;weather<4;++weather) {
+    for (const char* model:{"F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A"}) for (int weather=0;weather<4;++weather) {
         Mission m;m.aircraft=model;m.weather=Weather(weather);
         World w("data/fdm",terrain,m);
         auto& f=w.at(0).flight;
@@ -48,7 +48,7 @@ void scenario_grid(Terrain& terrain) {
         require(std::abs(f.roll_deg)<2 &&
                 std::abs(f.altitude_m-2410.-runways().front().threshold.alt)<3,"wind regression");
     }
-    for (const char* model:{"F-20","MiG-29A","F-15C","J-7G","J-10A"})for (int kind=0;kind<9;++kind) {
+    for (const char* model:{"F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A"})for (int kind=0;kind<9;++kind) {
         Mission m; m.aircraft=model;m.scenario=Scenario(kind);m.weather=Weather::clear;
         World w("data/fdm",terrain,m);
         require(w.at(0).model()==model,"wrong player");
@@ -72,7 +72,7 @@ void scenario_grid(Terrain& terrain) {
     require(rejected,"direct AI seat");
 }
 void departure(Terrain& terrain) {
-    for (const char* model:{"F-20","MiG-29A","F-15C","J-7G","J-10A"}) {
+    for (const char* model:{"F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A"}) {
         Mission m;m.scenario=Scenario::cold;m.weather=Weather::clear;m.aircraft=model;
         World w("data/fdm",terrain,m);
         auto& p=w.at(0);

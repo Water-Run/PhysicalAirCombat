@@ -205,7 +205,7 @@ void recovery(Start start) {
 int main(int argc, char** argv){
     if(argc>1) std::filesystem::current_path(argv[1]);
     int failed=0;
-    for (auto id : {"F-20","F-5E","MiG-29A","F-15C","J-7G","J-10A"}) {
+    for (auto id : {"F-20","F-5E","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A"}) {
         std::cout << "\n" << id << '\n';
         Start start;
         start.aircraft=id;
