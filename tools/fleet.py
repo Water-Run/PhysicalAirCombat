@@ -186,6 +186,8 @@ def generate(original,power):
               (crit+4,round(.82*clmax,5)),(crit+10,round(.674*clmax,5)),(46,.817),(66,.53),(90,0),
               (133,-.561),(180,0)]
         main=r["wheelbase"]*(.12 if big else .167)
+        # Keep the A340 wing trunnions in the existing fuselage datum.
+        if name=="A340-313":main=3.0576
         nose=-length*r["nose"]
         eye=PILOT_EYE.get(name,[nose+length*(.097 if big else .272),0.,r["body"]*(.39 if big else 1.281)])
         profile=dict(name=r["variant"],form=r["form"],role=r["role"],player=name in PLAYERS,

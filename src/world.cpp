@@ -461,7 +461,7 @@ void World::separate(AircraftSlot& a,double fraction) {
         const double fuel=tank<0?0.:f.tanks_kg[tank];
         auto motion=Motion::flight(f);
         const double mass=event.mass+fuel;
-        Station* carried=event.part>=Pylon0 && part.payload>0.?&a.avionics.mounts[event.part-Pylon0]:nullptr;
+        Station* carried=pylon(event.part) && part.payload>0.?&a.avionics.mounts[event.part-Pylon0]:nullptr;
         const auto shift=carried?(carried->location-part.center)*(part.payload/mass):Vec{};
         const auto offset=event.offset+shift;
         const auto inherited=motion.point_velocity(offset);
@@ -540,14 +540,16 @@ void World::separate(AircraftSlot& a,double fraction) {
         if(fdm_active)a.dynamics.impulse(offset,frame.body(recoil));
         motion.apply(offset,recoil);
         motion.write_mass(f);
-        if(event.part>=NoseGear && event.part<=GearR){
-            const int wheel=event.part-NoseGear;
+        if(gear_part_id(event.part)){
+            const int wheel=gear_index(event.part);
             a.leg_travel[wheel]=0.;
+            a.rotation[wheel]=a.wheel_rate[wheel]=a.strut_travel[wheel]=0.;
+            a.flight.leg_fraction[wheel]=0.;
             a.flight.wheels[wheel]={};
             a.impact_load[wheel]=0.;
             record("strut_loss",a,-1,event.part,mass,Weapon::none,piece.pos,fraction);
         }
-        if(event.part>=Pylon0 && event.part<part_count) {
+        if(pylon(event.part)) {
             const auto number=event.part-Pylon0;
             auto& mount=a.avionics.mounts[number];
             mount.state=Rack::damaged;
@@ -557,7 +559,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             history.back().sound=event.release;
         }
         record(piece.carrier?"carried":"separation",a,-1,event.part,0.,Weapon::none,piece.pos,fraction);
-        if(event.part<Pylon0)history.back().sound=event.release;
+        if(!pylon(event.part))history.back().sound=event.release;
     }
     if(a.structure.exhausted()){finish_wreck(a,fraction);return;}
     if((a.structure.lost() || a.structure.part(Nose).detached) && a.alive()){
@@ -626,7 +628,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
     MountReactions reactions{};
     for(const auto& cell:cells){
         const int part=cell.bounds.part;
-        if(part>=NoseGear && part<=GearR && !surface.water)continue;
+        if(gear_part_id(part) && !surface.water)continue;
         const auto& section=a.structure.part(part);
         const Vec base=body.basis.world(cell.bounds.center);
         if(f.agl_m*surface.normal.y+base.dot(surface.normal)>cell.bounds.half.length()+
@@ -1154,7 +1156,7 @@ void World::contact(AircraftSlot& a,AircraftSlot& b) {
             // The rest can only transmit the attachment force during the
             // available crushing interval, shared by all overlapping faces.
             const bool wing=part>=RootL && part<=WingR;
-            const bool rack=part>=Pylon0;
+            const bool rack=pylon(part);
             if(p.detached || p.mass<=0.)return 0.;
             if(part==Keel || part==Nose || part==Tail){
                 // A side impact sweeps a strip through a bulkhead. Its

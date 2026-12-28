@@ -612,11 +612,16 @@ func _select_part(part:int,child:=-1)->void:
             if detail<7 and p.get("loads",[]).size()>side:
                 values.append(["蒙皮损失","%.1f %%"%(100.*data.get("lostSkin",0.))])
                 values.append(["单侧升力","%+.2f kN"%(p.loads[side][1]*.001)])
-        elif detail in [13,14,15] and p.has("legs"):
-            var i:=detail-13
+        elif detail in [13,14,15,35] and p.has("legs") and (detail!=35 or p.legs.size()>3):
+            var i:=3 if detail==35 else detail-13
             values.append_array([["伸出行程","%.1f %%"%(100.*p.legs[i])],["轮速","%.0f rpm"%(p.wheelRate[i]*60./TAU)],
                 ["支柱压缩","%.0f mm"%(p.compression[i]*1000.)],["轮胎温度","%.1f °C"%s.tireC[i]],
                 ["支撑载荷","%.2f kN"%(s.gearLoad[i]*.001)]])
+            if i<s.get("struts",[]).size() and i<p.get("strutMotion",[]).size() and p.strutMotion[i].size()==4:
+                var stroke:Dictionary=s.struts[i]
+                values[-3]=["活塞行程","%.0f / %.0f mm"%[1000.*stroke.pistonM,1000.*stroke.strokeM]]
+                values.append_array([["轮胎压缩","%.0f mm"%(1000.*stroke.tyreM)],["端部缓冲","%.0f mm"%(1000.*stroke.bufferM)],
+                    ["弹性储能","%.1f kJ"%(stroke.springJ*.001)],["阻尼耗散","%.1f kW"%(stroke.lossW*.001)]])
         else:values.append(["进水比例","%.1f %%"%(100.*data.get("water",0.))])
         if data.get("fire",0.)>0.:values.append(["火情","%.1f %%"%(data.fire*100.)])
     var gap:=minf(51.,(info.size.y-19.-offset)/values.size())

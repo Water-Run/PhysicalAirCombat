@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <cfloat>
 #include <aircombat/dynamics.hpp>
+#include <aircombat/gear.hpp>
+#include <aircombat/oleo.hpp>
 #include <aircombat/math.hpp>
 
 #include <FGFDMExec.h>
 #include <initialization/FGInitialCondition.h>
+#include <input_output/FGPropertyManager.h>
 #include <models/FGAccelerations.h>
 #include <models/FGAerodynamics.h>
 #include <models/FGAtmosphere.h>
@@ -49,6 +52,20 @@ const Airframe& airframe(std::string_view id) {
 }
 
 struct Dynamics::Impl {
+    // FGFunction invokes this getter in ComputeVerticalStrutForce, after
+    // computing contact compression and before resolving normal friction.
+    // It is deliberately pure: reading a property twice cannot add energy.
+    struct OleoPatch {
+        Oleo spring;
+        JSBSim::FGLGear* contact=nullptr;
+        StrutResponse sample()const{
+            if(!contact)return {};
+            return spring.evaluate(contact->GetCompLen()*foot,contact->GetCompVel()*foot);
+        }
+        double reaction()const{return -sample().load_n/force;}
+    };
+    // The property manager unties the getters before their storage expires.
+    std::array<OleoPatch,max_legs*max_tyres_per_leg> suspension{};
     JSBSim::FGFDMExec exec;
     FlightState s{};
     std::array<JSBSim::FGTurbine*, max_engines> turbines{};
@@ -56,6 +73,11 @@ struct Dynamics::Impl {
     std::array<JSBSim::FGTurboProp*,max_engines> shaft{};
     std::array<JSBSim::FGPropeller*,max_engines> rotors{};
     const Airframe* type=nullptr;
+    struct Strut {
+        const GearLegData* geometry=nullptr;
+        int first=0,count=1;
+    };
+    std::array<Strut,max_legs> supports{};
     int engine_count = 0;
     std::array<double,max_stations> stores{-1,-1,-1,-1,-1,-1};
     double stores_cd=-1.;
@@ -142,15 +164,39 @@ struct Dynamics::Impl {
         exec.SetEnginePath(SGPath("engine"));
         exec.SetSystemsPath(SGPath("systems"));
         exec.Setdt(fixed_dt);
+        if(spec.leg_count<3 || spec.leg_count>max_legs)throw std::runtime_error("Invalid landing gear count");
+        int contacts=0;
+        for(int i=0;i<spec.leg_count;++i){
+            const auto* leg=gear_leg(spec.id,i);
+            const bool detailed=leg && leg->support.active();
+            const int count=tyre_count(spec,i);
+            if((i>=3 && !detailed) || count<1 || count>max_tyres_per_leg)
+                throw std::runtime_error("Incomplete landing gear layout");
+            supports[i]={detailed?leg:nullptr,contacts,count};
+            if(detailed && leg->stroke>0.){
+                const double share=(spec.dry_mass+.75*spec.fuel_capacity_kg)*leg->support.spring_share/count;
+                for(int k=0;k<count;++k){
+                    auto& patch=suspension[contacts+k];
+                    patch.spring=Oleo(share,spec.reference_compression_m,
+                        spec.static_compression(spec.dry_mass+spec.fuel_capacity_kg),
+                        leg->stroke,leg->radius,leg->width,leg->tyre_pa);
+                    exec.GetPropertyManager()->Tie("gear/oleo-"+std::to_string(contacts+k)+"/reaction-lbf",
+                                                   &patch,&OleoPatch::reaction);
+                }
+            }
+            contacts+=count;
+        }
         if (!exec.LoadModel(setup.aircraft))
             throw std::runtime_error("Loading flight model failed: " + setup.aircraft);
-
         auto prop = exec.GetPropulsion();
         engine_count=spec.engine_count;
         if (engine_count<1 || engine_count>max_engines || int(prop->GetNumEngines())!=engine_count ||
             prop->GetNumTanks()!=3 ||
-            exec.GetGroundReactions()->GetNumGearUnits()!=3)
+            int(exec.GetGroundReactions()->GetNumGearUnits())!=contacts)
             throw std::runtime_error("Unexpected powerplant or gear layout");
+        for(int j=0;j<contacts;++j)
+            if(suspension[j].spring.bottom()>0.)
+                suspension[j].contact=exec.GetGroundReactions()->GetGearUnit(j);
         for (int i=0; i<engine_count; ++i) {
             auto* e=prop->GetEngine(i);
             turbines[i]=dynamic_cast<JSBSim::FGTurbine*>(e);
@@ -321,8 +367,28 @@ struct Dynamics::Impl {
         fcs->SetRBrake(unit(std::max(a.brake,a.pedal[1])));
         fcs->SetGearCmd(unit(a.gear));
         fcs->SetGearPos(unit(a.gear));
-        for(int i=0;i<3;++i)
-            exec.GetGroundReactions()->GetGearUnit(i)->SetStrutConnected(a.strut_connected[i]);
+        for(int i=0;i<type->leg_count;++i){
+            const auto& support=supports[i];
+            const auto* leg=support.geometry;
+            for(int k=0;k<support.count;++k){
+                auto wheel=exec.GetGroundReactions()->GetGearUnit(support.first+k);
+                wheel->SetStrutConnected(a.strut_connected[i]);
+                if(!leg)continue;
+                const auto& fit=leg->support;
+                const double steering=norm(a.steer)*fit.steer+
+                    std::clamp(a.strut_steer_rad[i],-fit.crosswind,fit.crosswind);
+                wheel->SetSteerAngleDeg(steering*degrees);
+                const int row=k/leg->transverse_count;
+                const double x=tyre_offset(*leg,k%leg->transverse_count);
+                // Use the last measured compression to articulate a truck.
+                // The solver applies this step's strut compression itself.
+                const double stroke=a.strut_compression_m[i]<0.?s.wheels[i].compression_m:a.strut_compression_m[i];
+                const auto pose=gear_pose(*type,i,1.,stroke);
+                const auto at=pose.axle(*leg,row)+a.strut_shift_m[i]+Vec{x*std::cos(steering),
+                    -leg->radius,x*std::sin(steering)};
+                wheel->SetLocation(at.z*12./foot,at.x*12./foot,at.y*12./foot);
+            }
+        }
         fcs->SetDfCmd(unit(a.flaps));
         fcs->SetDsbCmd(unit(a.speed_brake));
         for (int i=0; i<engine_count; ++i) {
@@ -408,15 +474,50 @@ struct Dynamics::Impl {
         const auto& inertia = exec.GetMassBalance()->GetJ();
         for (int i=0; i<3; ++i) s.inertia_kg_m2[i]=inertia(i+1,i+1)*force*foot;
         s.wow = gear->GetWOW();
-        s.fuel_kg = 0;
-        for (int i=0; i<3; ++i) {
-            auto wheel = gear->GetGearUnit(i);
-            // FGLGear computes StrutForce only for a load-bearing contact.
-            // In free flight it may still contain the previous touchdown's
-            // force, or have no value yet for an airborne initial condition.
-            const bool loaded=wheel->GetWOW() && wheel->GetCompLen()>0.;
-            s.wheels[i] = {loaded ? wheel->GetCompLen()*foot : 0., wheel->GetWheelRollVel()*foot,
-                           loaded ? std::abs(wheel->GetCompForce())*force : 0., loaded, wheel->GetSteerAngleDeg()*radians};
+        for(int i=0;i<type->leg_count;++i){
+            const auto& support=supports[i];
+            auto& leg=s.wheels[i];
+            if(!support.geometry){
+                auto wheel=gear->GetGearUnit(support.first);
+                const bool loaded=wheel->GetWOW() && wheel->GetCompLen()>0.;
+                leg={loaded?wheel->GetCompLen()*foot:0.,wheel->GetWheelRollVel()*foot,
+                     loaded?std::abs(wheel->GetCompForce())*force:0.,loaded,wheel->GetSteerAngleDeg()*radians};
+                continue;
+            }
+            // Resolve individual reaction arms. A tilted truck can have
+            // only its rear axle in contact. Do not copy that load to the
+            // other tyres or another strut sharing the brake circuit.
+            leg={};
+            leg.count=support.count;
+            for(int k=0;k<support.count;++k){
+                auto tyre=gear->GetGearUnit(support.first+k);
+                auto& patch=leg.tyres[k];
+                const bool loaded=tyre->GetWOW() && tyre->GetCompLen()>0.;
+                patch.compression_m=loaded?tyre->GetCompLen()*foot:0.;
+                patch.speed_mps=loaded?tyre->GetWheelRollVel()*foot:0.;
+                patch.load_n=loaded?std::abs(tyre->GetCompForce())*force:0.;
+                if(loaded && support.geometry->stroke>0.){
+                    const auto response=suspension[support.first+k].sample();
+                    leg.piston_m+=response.piston_m/support.count;
+                    leg.tyre_m+=response.tyre_m/support.count;
+                    leg.buffer_m+=response.buffer_m/support.count;
+                    leg.elastic_j+=response.elastic_j;
+                    leg.dissipation_w+=response.dissipation_w;
+                    leg.buffer_n+=response.buffer_n;
+                }
+                const auto& q=loaded?tyre->GetActingLocation():tyre->GetLocation();
+                patch.point=Vec{q(2),q(3),q(1)}*(foot/12.);
+                if(loaded)patch.force=Vec{tyre->GetBodyYForce(),-tyre->GetBodyZForce(),-tyre->GetBodyXForce()}*force;
+                leg.down|=loaded;
+                leg.compression_m+=patch.compression_m/support.count;
+                leg.load_n+=patch.load_n;
+                leg.speed_mps+=patch.speed_mps*patch.load_n;
+                leg.steer_rad=tyre->GetSteerAngleDeg()*radians;
+            }
+            if(leg.load_n>0.)leg.speed_mps/=leg.load_n;
+        }
+        s.fuel_kg=0.;
+        for(int i=0;i<3;++i){
             s.tanks_kg[i] = prop->GetTank(i)->GetContents()*pound;
             s.fuel_kg += s.tanks_kg[i];
         }

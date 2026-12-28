@@ -65,7 +65,11 @@ func sample(packet:Dictionary,phase:="travel")->void:
         if action.label=="runway lens" and n.visible:
             check(packet.own.gear>.99,"exposed lamp before downlock")
 
-    motion.store_line(JSON.stringify({"matrices":transforms,"gear":packet.own.gear,"nz":packet.state.nz,"frame":frames,
+    var bogies:=[]
+    for index in packet.own.legs.size():
+        var channel:Array=packet.own.mechanism[index]
+        bogies.append(float(channel[7]) if channel.size()>7 else 0.)
+    motion.store_line(JSON.stringify({"legSteer":packet.own.get("legSteer",[]),"carrierPitch":bogies,"matrices":transforms,"gear":packet.own.gear,"nz":packet.state.nz,"frame":frames,
         "noseSteer":packet.own.get("noseSteer",null),"steer":packet.own.surfaces[0],
         "wheel":packet.own.wheel,"compression":packet.own.compression,
         "legs":packet.own.legs,"phase":phase,"canopy":packet.own.canopy,"motors":packet.own.motors}))
@@ -121,6 +125,10 @@ func _details(prefix:String)->void:
         await shot(prefix+"-exhaust",Vector3(.3,.16,10.43),Vector3(.03,-.03,5.38))
         await shot(prefix+"-eagle-tail",Vector3(-5.56,1.736,6.93),Vector3(-1.612,1.772,5.71))
         await shot(prefix+"-hood",Vector3(-3.95,1.912,-5.606),Vector3(.0,1.04,-6.236))
+    if model=="A340-313":
+        await shot(prefix+"-belly",Vector3(.01,-14.,2.9),Vector3(0.,-1.7,3.05))
+        await shot(prefix+"-truck",Vector3(-9.2,-5.8,.87),Vector3(-5.342,-3.3,3.0576))
+        await shot(prefix+"-fan",Vector3(-9.28,-1.85,-10.4),Vector3(-9.28,-1.79,-3.73))
     if model=="B737-800":
         await shot(prefix+"-approach",Vector3(-34.,-6.2,-51.),Vector3(0.,1.46,-1.36))
         await shot(prefix+"-profile",Vector3(-62.,1.6,1.96),Vector3(0.,2.64,1.96))
@@ -154,7 +162,7 @@ func run()->void:
     var models:=OS.get_cmdline_user_args()
     var clean_only:=models.has("--geometry-only")
     if clean_only:models.remove_at(models.find("--geometry-only"))
-    if models.is_empty():models=PackedStringArray(["F-20","MiG-29A","F-5A","J-7G","B737-800","F-15C","J-12","J-10A","Trident-1E"])
+    if models.is_empty():models=PackedStringArray(["F-20","MiG-29A","F-5A","J-7G","B737-800","F-15C","J-12","J-10A","Trident-1E","A340-313"])
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
     for id in models:
         model=id

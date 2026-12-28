@@ -13,6 +13,7 @@ import {DragonFinish} from "./firebird_finish";
 import {FirebirdCockpit} from "./firebird_cockpit";
 import {Eagle} from "./eagle";
 import {Boeing} from "./boeing";
+import {Model as A340} from "./fleet/A340-313";
 import {Trident} from "./trident";
 import {Tupolev} from "./tupolev";
 import {Shenyang} from "./shenyang";
@@ -210,7 +211,7 @@ export function bakeSelected(entries:string[]) {
     const cabin=new ShenyangCockpit();
     bake("J-8I.pit",cabin.root,[],[0,0,0]);
   }
-  for(const [id,Liner] of [["Trident-1E",Trident],["Tu-154",Tupolev]] as const){
+  for(const [id,Liner] of [["Trident-1E",Trident],["Tu-154",Tupolev],["A340-313",A340]] as const){
     if(entries.length&&!entries.includes(id))continue;
     const liner=new Liner();
     const pose=parked();

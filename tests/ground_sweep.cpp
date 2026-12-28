@@ -60,7 +60,7 @@ Run sweep(Terrain& terrain,const char* model,const TestConditions& test,int hz){
         double depth=0.;
         for(const auto& cell:collision_skin(aircraft.structure,f,aircraft.systems.state().controls.gear)){
             const int part=cell.bounds.part;
-            if(part>=NoseGear && part<=GearR)continue;
+            if(gear_part_id(part))continue;
             for(const auto point:cell.point){
                 if(!point.finite())throw std::runtime_error("nonfinite contact point");
                 const double overlap=-f.agl_m-body.world(point).y;

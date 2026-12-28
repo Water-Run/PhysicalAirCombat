@@ -87,49 +87,220 @@
     </pointmass>
   </mass_balance>
   <ground_reactions>
-    <contact type="BOGEY" name="Nose">
+    <contact type="BOGEY" name="Leg1-Axle1-Tyre1">
       <location unit="IN">
-        <x>-882.7716535</x>
-        <y>0</y>
+        <x>-878.6377953</x>
+        <y>-13.97637795</y>
         <z>-185.8267717</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">157044.5492</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">21482.33627</damping_coeff>
+      <strut_force>
+        <function>
+          <property>gear/oleo-0/reaction-lbf</property>
+        </function>
+      </strut_force>
       <max_steer unit="DEG">31</max_steer>
       <brake_group>NONE</brake_group>
       <retractable>1</retractable>
     </contact>
-    <contact type="BOGEY" name="Left">
+    <contact type="BOGEY" name="Leg1-Axle1-Tyre2">
       <location unit="IN">
-        <x>120.3779528</x>
-        <y>-210.2362205</y>
+        <x>-878.6377953</x>
+        <y>13.97637795</y>
         <z>-185.8267717</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">575830.0139</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">78768.56634</damping_coeff>
+      <strut_force>
+        <function>
+          <property>gear/oleo-1/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">31</max_steer>
+      <brake_group>NONE</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg2-Axle1-Tyre1">
+      <location unit="IN">
+        <x>81.38188976</x>
+        <y>-237.8149606</y>
+        <z>-185.8267717</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-2/reaction-lbf</property>
+        </function>
+      </strut_force>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>LEFT</brake_group>
       <retractable>1</retractable>
     </contact>
-    <contact type="BOGEY" name="Right">
+    <contact type="BOGEY" name="Leg2-Axle1-Tyre2">
       <location unit="IN">
-        <x>120.3779528</x>
-        <y>210.2362205</y>
+        <x>81.38188976</x>
+        <y>-182.8149606</y>
         <z>-185.8267717</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">575830.0139</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">78768.56634</damping_coeff>
+      <strut_force>
+        <function>
+          <property>gear/oleo-3/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">0</max_steer>
+      <brake_group>LEFT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg2-Axle2-Tyre1">
+      <location unit="IN">
+        <x>159.3740157</x>
+        <y>-237.8149606</y>
+        <z>-185.8267717</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-4/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">0</max_steer>
+      <brake_group>LEFT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg2-Axle2-Tyre2">
+      <location unit="IN">
+        <x>159.3740157</x>
+        <y>-182.8149606</y>
+        <z>-185.8267717</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-5/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">0</max_steer>
+      <brake_group>LEFT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg3-Axle1-Tyre1">
+      <location unit="IN">
+        <x>81.38188976</x>
+        <y>182.8149606</y>
+        <z>-185.8267717</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-6/reaction-lbf</property>
+        </function>
+      </strut_force>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>RIGHT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg3-Axle1-Tyre2">
+      <location unit="IN">
+        <x>81.38188976</x>
+        <y>237.8149606</y>
+        <z>-185.8267717</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-7/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">0</max_steer>
+      <brake_group>RIGHT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg3-Axle2-Tyre1">
+      <location unit="IN">
+        <x>159.3740157</x>
+        <y>182.8149606</y>
+        <z>-185.8267717</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-8/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">0</max_steer>
+      <brake_group>RIGHT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg3-Axle2-Tyre2">
+      <location unit="IN">
+        <x>159.3740157</x>
+        <y>237.8149606</y>
+        <z>-185.8267717</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-9/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">0</max_steer>
+      <brake_group>RIGHT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg4-Axle1-Tyre1">
+      <location unit="IN">
+        <x>159.6299213</x>
+        <y>-18.99606299</y>
+        <z>-185.8267717</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-10/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">0</max_steer>
+      <brake_group>NONE</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg4-Axle1-Tyre2">
+      <location unit="IN">
+        <x>159.6299213</x>
+        <y>18.99606299</y>
+        <z>-185.8267717</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-11/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">0</max_steer>
+      <brake_group>NONE</brake_group>
       <retractable>1</retractable>
     </contact>
   </ground_reactions>

@@ -95,10 +95,10 @@ Mapzen Terrain Tiles. Global ETOPO1 terrain data from the U.S. National Oceanic 
 
 | 鼓浪屿与厦门岛 | 金门 |
 | --- | --- |
-| ![鼓浪屿上空](media/bay-island.webp) | ![金门西部](media/bay-kinmen.webp) |
-| ![厦门湾白天](media/bay-harbor.webp) | ![厦门湾灯光](media/bay-harbor-night.webp) |
-| ![泉州沿江](media/bay-river.webp) | ![金门大桥附近](media/bay-strait.webp) |
-| ![厦门高崎](media/bay-ZSAM.webp) | ![晋江跑道反向进近](media/bay-ZSQZ-opposite.webp) |
+| ![鼓浪屿上空](media/bay-island.webp)<br>*图 1　鼓浪屿周围的水道与厦门岛岸线。* | ![金门西部](media/bay-kinmen.webp)<br>*图 2　从金门西部向海面观察低矮岸坡。* |
+| ![厦门湾白天](media/bay-harbor.webp)<br>*图 3　白天的厦门湾，近处港区和远岸同时可见。* | ![厦门湾灯光](media/bay-harbor-night.webp)<br>*图 4　入夜后，沿岸灯光勾出港区与道路。* |
+| ![泉州沿江](media/bay-river.webp)<br>*图 5　泉州沿江城区，桥面跨过主河道。* | ![金门大桥附近](media/bay-strait.webp)<br>*图 6　金门大桥附近，跨海桥面与两端的陆地相接。* |
+| ![厦门高崎](media/bay-ZSAM.webp)<br>*图 7　高崎机场，沿跑道向海湾辨认起降方向。* | ![晋江跑道反向进近](media/bay-ZSQZ-opposite.webp)<br>*图 8　从反方向接近晋江机场，跑道两端的视野不同。* |
 
 [福建](https://download.geofabrik.de/asia/china/fujian.html)和[台湾](https://download.geofabrik.de/asia/taiwan.html)取自 Geofabrik 2026-12-25 同日提取。两份数据互补，金门使用后者。只提取游戏需要的公开地物。相同记录去重，按已建分区和跑道预留道路与建筑空间。按游戏跑道轴线、横向偏移、楼体包围半径和地面标高限制自动推测的楼高，保留标注的楼高与楼层。倾斜面仅是场景补建规则。楼层、岸线、桥墩、灯光密度和低空接触仍受数据分辨率限制，地景不能用于导航。
 

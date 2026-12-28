@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "docs"
 LINK = re.compile(r'(!?)\[[^\]\n]*\]\(([^)\s]+)(?:\s+"[^"]*")?\)')
 FENCE = re.compile(r"(?ms)^\s*```[^\n]*\n.*?^```\s*$")
+CAPTION = re.compile(r"(?:<br>|\n\n)\*图 ([1-9]\d*)　[^\s|][^|\n]*?\*(?= *\||\n|$)")
 ERRORS = []
 
 
@@ -83,7 +84,14 @@ def main():
     images, sounds = set(), set()
     for file in files:
         doc = FENCE.sub("", file.read_text(encoding="utf8"))
-        for image, uri in LINK.findall(doc):
+        number = 0
+        for link in LINK.finditer(doc):
+            image, uri = link.groups()
+            if image:
+                number += 1
+                caption = CAPTION.match(doc, link.end())
+                if not caption or int(caption[1]) != number:
+                    fail(file, f"Expected caption {number} after {uri}")
             parts = urlsplit(uri.strip("<>"))
             if parts.scheme in ("https", "http", "mailto"):
                 continue

@@ -26,6 +26,10 @@ func _initialize()->void:
 ## Also used by gear_closeup.gd. Follow the actual travel in both directions
 ## and keep each intermediate frame, including the reversal at the downlock.
 static func seek(runtime:RefCounted,id:String,packet:Dictionary,target:float,record:=Callable(),pedal:=0.)->Dictionary:
+    var count:int=packet.own.legs.size()
+    if count<3 or count>6:
+        push_error(id+" unsupported support count")
+        return {}
     var extending:=target>float(packet.own.gear)
     var command:=1. if extending else 0.
     var request:=JSON.stringify({"op":"stand","axes":{"yaw":pedal,"pitch":0.,"roll":0.},"buttons":[["gear",command]],"steps":1})
@@ -36,7 +40,7 @@ static func seek(runtime:RefCounted,id:String,packet:Dictionary,target:float,rec
         if target==1. and minf(travel,float(legs.min()))>=.9995:return packet
         if target>0. and target<1. and (travel>=target if extending else travel<=target):return packet
         var next:Variant=JSON.parse_string(runtime.exchange(request))
-        if not (next is Dictionary) or not next.get("ok",false) or next.own.id!=id or next.own.legs.size()!=3:
+        if not (next is Dictionary) or not next.get("ok",false) or next.own.id!=id or next.own.legs.size()!=count:
             push_error(id+" stand rejected gear request")
             return {}
         packet=next
@@ -61,8 +65,13 @@ func sample(packet:Dictionary)->bool:
             return false
         transforms[key]=[a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,m.origin.x,m.origin.y,m.origin.z]
     if transforms.is_empty():return false
+    var beam:=[]
+    for i in packet.own.legs.size():
+        var channel:Array=packet.own.mechanism[i]
+        beam.append(channel[7] if channel.size()>7 else 0.)
     motion.store_line(JSON.stringify({"matrices":transforms,"gear":packet.own.gear,"legs":packet.own.legs,
         "wheel":packet.own.wheel,"steer":packet.own.surfaces[0],"noseSteer":packet.own.get("noseSteer",null),
+        "legSteer":packet.own.get("legSteer",[]),"carrierPitch":beam,
         "compression":packet.own.compression,"canopy":packet.own.canopy,"tick":packet.tick,
         "phase":"clean" if float(packet.own.gear)<=.0005 else "travel","nz":packet.state.nz,"frame":frames}))
     frames+=1

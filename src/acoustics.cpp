@@ -277,7 +277,8 @@ ContactDrive interval(const SurfaceWork& current,const SurfaceWork& prior,double
 }
 struct Source {
     double time=0,gear=0,brake=0,canopy=0,flap=0;
-    std::array<double,3> legs{},wheel{},rolling{},compression{},normal{},leg_speed{};
+    int struts=3;
+    std::array<double,max_legs> legs{},wheel{},rolling{},compression{},normal{},leg_speed{};
     std::array<double,2> root_moment{},bending{},hydraulic_w{},actuator_flow{},supply{},brakes{};
     Vec pos,vel,aft,right,up,seat,fire_site,leak_site;
     Medium medium{};
@@ -320,10 +321,10 @@ SurfaceWork surface_work(const Json& data){
     if(data.contains("point"))value.point=vector(data.at("point"));
     return value;
 }
-template<std::size_t N> bool readings(const Json& owner,const char* key,std::array<double,N>& values){
+template<std::size_t N> bool readings(const Json& owner,const char* key,std::array<double,N>& values,std::size_t count=N){
     const auto entry=owner.find(key);
-    if(entry==owner.end() || !entry->is_array() || entry->size()<N)return false;
-    for(std::size_t i=0;i<N;++i)if(entry->at(i).is_number())values[i]=entry->at(i).get<double>();
+    if(entry==owner.end() || !entry->is_array() || count>N || entry->size()<count)return false;
+    for(std::size_t i=0;i<count;++i)if(entry->at(i).is_number())values[i]=entry->at(i).get<double>();
     return true;
 }
 
@@ -343,12 +344,15 @@ Source decode(const Json& pose,double now,Geo origin,const Json* state,const Med
     src.cabin_pa=std::max(0.,pose.value("cabinPa",0.));
     src.gear=pose.value("gear",0.);
     src.legs.fill(src.gear);
-    if(pose.contains("legs")&&pose.at("legs").size()==3)src.legs=pose.at("legs").get<std::array<double,3>>();
+    if(pose.contains("legs") && pose.at("legs").is_array()){
+        src.struts=std::clamp(int(pose.at("legs").size()),3,max_legs);
+        readings(pose,"legs",src.legs,src.struts);
+    }
     src.canopy=pose.value("canopy",0.);
     src.qbar=std::max(0.,pose.value("qbar",0.));
-    readings(pose,"wheelRate",src.wheel);
-    readings(pose,"compression",src.compression);
-    src.has_wheels=readings(pose,"wheelMps",src.rolling);
+    readings(pose,"wheelRate",src.wheel,src.struts);
+    readings(pose,"compression",src.compression,src.struts);
+    src.has_wheels=readings(pose,"wheelMps",src.rolling,src.struts);
     if(pose.contains("flex") && pose.at("flex").size()>=2)
         for(int i=0;i<2;++i)if(pose.at("flex")[i].size()>0)src.bending[i]=pose.at("flex")[i].at(0);
     if(pose.contains("damage"))for(const auto& p:pose.at("damage")){
@@ -391,7 +395,7 @@ Source decode(const Json& pose,double now,Geo origin,const Json* state,const Med
         src.volts=state->value("volts",0.);
         src.vent=state->value("vent",true);
         src.wheel_brake=saturate(state->value("brake",0.));
-        readings(*state,"gearLoad",src.normal);
+        readings(*state,"gearLoad",src.normal,src.struts);
         readings(*state,"pedal",src.brakes);
         readings(*state,"sectionLoads",src.root_moment);
         readings(*state,"pressure",src.supply);
@@ -663,7 +667,7 @@ struct Scene::Impl {
     }
     void mechanical(const Source& prev,const Source& next,bool local,const Airframe* spec) {
         if(next.retired || !spec)return;
-        for(int i=0;i<3;++i){
+        for(int i=0;i<next.struts;++i){
             const double leg=next.legs[i];
             if((leg!=0. && leg!=1.) || prev.legs[i]==leg || std::abs(prev.legs[i]-leg)>.35)continue;
             const auto* geometry=gear_leg(spec->id,i);
@@ -671,7 +675,7 @@ struct Scene::Impl {
                 -spec->gear_height_m*.47,i==0?spec->nose_x_m:spec->main_x_m};
             const double stroke=std::max(std::abs(prev.leg_speed[i]),std::abs(next.leg_speed[i]));
             const double speed=stroke*spec->gear_height_m;
-            const double mass=spec->dry_mass*(i==0?.004:.009);
+            const double mass=spec->dry_mass*(geometry && geometry->support.active()?geometry->support.mass_share:i==0?.004:.009);
             const double energy=.5*mass*speed*speed;
             const double pitch=std::clamp(.44/gear_wheel_radius(*spec,i),.53,1.47);
             queue(Lock,next.point(mount),now,.45*level_from_power(energy,1.8),pitch,0.,11200.,local);
@@ -1017,20 +1021,23 @@ struct Scene::Impl {
             sustain(3+side,Rotor,gain*.14*loaded,61.+124.*valve+22.*s.supply[side],pan,1920.);
         }
 
-        for(int i=0;i<3;++i){
+        for(int i=0;i<s.struts;++i){
             const double load=std::max(0.,s.normal[i]);
             if(load<=0. || s.legs[i]<.65)continue;
             const double radius=model?gear_wheel_radius(*model,i):.32;
             const double rim=s.wheel[i]*radius;
             const double speed=std::abs(s.has_wheels?s.rolling[i]:std::hypot(s.vel.x,s.vel.z));
             const double slip=std::abs(speed-std::abs(rim));
-            const double brake=i==0?0.:std::max(s.wheel_brake,s.brakes[i-1]);
+            const int circuit=model?brake_channel(*model,i):i==1?0:i==2?1:-1;
+            const double brake=circuit<0?0.:std::max(s.wheel_brake,s.brakes[circuit]);
             const double rolling_w=.014*load*speed;
             const double friction_w=load*(.24*slip+.046*speed*brake);
             status.wheel_w+=rolling_w+friction_w;
             const auto* leg=model?gear_leg(model->id,i):nullptr;
-            const double side=i==0?0.:(i==1?-1.:1.);
-            const Vec point=leg?leg->pivot:Vec{side*span*.125,-.73,i==0?-2.4:.67};
+            const bool physical=leg && leg->support.active();
+            const double side=physical?(leg->axle.x<0.?-1.:leg->axle.x>0.?1.:0.):i==0?0.:(i==1?-1.:1.);
+            const Vec point=physical?leg->axle+Vec{0.,s.compression[i],.5*(leg->axles-1)*leg->axle_spacing}:
+                leg?leg->pivot:Vec{side*span*.125,-.73,i==0?-2.4:.67};
             const Vec rel=s.point(point)-eye;
             const double pan=cabin?side*.32:rel.normalized().dot(listener.right);
             const double rolling=level_from_power(speed*speed+rim*rim,.14);
@@ -1038,10 +1045,11 @@ struct Scene::Impl {
             const double spin=std::abs(s.wheel[i])/tau;
             const double roll=level_from_power(rolling_w,13400.);
             const double rub=level_from_power(friction_w,41200.);
-            sustain(16+i,Rolling,.236*roll*gain,.29+.83*level_from_power(spin,15.),pan,1350.);
-            sustain(16+i,Rattle,.172*rub*gain,.49+.92*level_from_power(slip,9.),pan,filter*.72);
-            sustain(16+i,Rotor,.124*roll*gain,2.*spin,pan,880.);
-            sustain(16+i,Tone,.064*rub*gain,145.+.38*air.c/radius+2.7*spin,pan,filter*.48);
+            const int channel=i<3?16+i:22+i-3;
+            sustain(channel,Rolling,.236*roll*gain,.29+.83*level_from_power(spin,15.),pan,1350.);
+            sustain(channel,Rattle,.172*rub*gain,.49+.92*level_from_power(slip,9.),pan,filter*.72);
+            sustain(channel,Rotor,.124*roll*gain,2.*spin,pan,880.);
+            sustain(channel,Tone,.064*rub*gain,145.+.38*air.c/radius+2.7*spin,pan,filter*.48);
         }
         if(s.water_speed>0.){
             const double energy=moving?std::max(0.,s.wet_work-prev->wet_work)/dt:0.;
@@ -1235,7 +1243,7 @@ struct Scene::Impl {
         else if(key=="parachute")queue(Turbulence,pos,t,.73*level_from_power(val,2.),.69,6.,5900.,connected);
         else if(key=="touchdown"){
             double work=0.;
-            if(mine)for(int i=0;i<3;++i)work+=.5*std::max(0.,aircraft.normal[i]*aircraft.compression[i]);
+            if(mine)for(int i=0;i<aircraft.struts;++i)work+=.5*std::max(0.,aircraft.normal[i]*aircraft.compression[i]);
             if(work<=0.)work=.5*dry*val*val;
             const double level=level_from_power(work,3800.);
             queue(Turbulence,pos,t,.77*level,.85,12.,1380.,connected);
@@ -1253,7 +1261,7 @@ struct Scene::Impl {
             resonance(e,spec,part,pos,t,work,connected && key!="part_impact");
             if(key=="part_impact" && work>0.)++status.loose_contacts;
         }else if(key=="shedding" || key=="separation" || key=="mount_lost" || key=="strut_loss"){
-            if(key=="separation" && part>=Pylon0)return;
+            if(key=="separation" && pylon(part))return;
             const double q=found==emitters.end()?0.:found->second.history.front().qbar;
             // Dynamic pressure on an exposed piece can excite a torn edge.
             // Do not infer a gas detonation or repeat cumulative crush work.
@@ -1446,7 +1454,7 @@ struct Scene::Impl {
                     std::hypot(newest.vel.x,newest.vel.z),newest.mass,{}};
             }
             if(prev && prev->time<now && now-prev->time<.35 && h.front().time<now){
-                for(int i=0;i<3;++i)newest.leg_speed[i]=(newest.legs[i]-prev->legs[i])/(now-prev->time);
+                for(int i=0;i<newest.struts;++i)newest.leg_speed[i]=(newest.legs[i]-prev->legs[i])/(now-prev->time);
                 mechanical(*prev,newest,id==own,actor.spec);
             }
             if(id==own){

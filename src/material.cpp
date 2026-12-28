@@ -125,7 +125,7 @@ double Structure::cycle_damage(int id)const{
 // load. Fit the areal mass from the stock on the carrier. The shell
 // allowance is part of its original mass, never a second payload.
 double Structure::shear_skin(int id,Vec point,Vec impulse,double radius,double work){
-    if(id>=Pylon0 || (id>=NoseGear && id<=GearR) || work<=0.)return 0.;
+    if(pylon(id) || gear_part_id(id) || work<=0.)return 0.;
     auto& p=parts_[id];
     if(p.detached || !p.active || p.mass<=0.)return 0.;
     const auto h=p.half;
@@ -191,7 +191,7 @@ double Structure::shear_skin(int id,Vec point,Vec impulse,double radius,double w
 double Structure::crush_solid(int id,Vec hit,double radius,double work,Vec impulse,double* motion_work,
                               int bearing_cell){
     auto& p=parts_[id];
-    if(!p.active||p.detached||work<=0.||id>=Pylon0)return 0.;
+    if(!p.active||p.detached||work<=0.||pylon(id))return 0.;
     auto& grid=volumes_[id];
     constexpr int count=MaterialGrid::size;
     const double material_mass=p.mass+removed_[id];
@@ -368,7 +368,7 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work,Vec impul
 // Travel is set by the crush plateau speed sqrt(stress / density), not
 // the speed of the elastic wave. Stored joules can be spent only once.
 void Structure::transfer_work(int id,Vec point,Vec axis,double energy){
-    if(propagating_ || energy<1. || axis.squared()<1.e-15 || id>=Pylon0)return;
+    if(propagating_ || energy<1. || axis.squared()<1.e-15 || pylon(id))return;
     axis=axis.normalized();
     const auto& part=parts_[id];
     const double radius=std::max(.06,std::min({part.half.x,part.half.y,part.half.z}));

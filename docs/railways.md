@@ -4,10 +4,12 @@
 
 ![铁路航图及站名](media/pause-railway.webp)
 
+*图 1　铁路航图。线路颜色区分地面、高架和地下区间。*
+
 | 福州站附近 | 高架区间 |
 | --- | --- |
-| ![多组站台和线路](media/rail-north.webp) | ![道床、轨面和接触网](media/rail-viaduct.webp) |
-| ![桥下净空和支柱](media/rail-under.webp) | ![上空俯看铁路走廊](media/rail-urban.webp) |
+| ![多组站台和线路](media/rail-north.webp)<br>*图 2　福州站附近，站台分布在成组的轨道之间。* | ![道床、轨面和接触网](media/rail-viaduct.webp)<br>*图 3　高架段的轨面、道床与接触网分别建模。* |
+| ![桥下净空和支柱](media/rail-under.webp)<br>*图 4　从桥下检查支柱是否挡住下层通道。* | ![上空俯看铁路走廊](media/rail-urban.webp)<br>*图 5　俯视城市铁路走廊，检查沿线建筑退让空间。* |
 
 ## 生成与检查
 

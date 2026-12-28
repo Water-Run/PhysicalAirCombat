@@ -53,7 +53,7 @@ python -B tests/test_trident.py build/libaircombat_host.dll -v
 
 | 机侧与垂尾标志 | 高置平尾和发动机 |
 | --- | --- |
-| ![256 号机侧面](media/trident-profile.webp) | ![机尾](media/trident-tail.webp) |
-| ![向右收起的偏置前轮](media/trident-nose-gear.webp) | ![每侧四胎，中间留出支柱位置](media/trident-undercarriage.webp) |
+| ![256 号机侧面](media/trident-profile.webp)<br>*图 1　256 号机侧面。银白机身保留中国民航字样与机号。* | ![机尾](media/trident-tail.webp)<br>*图 2　机尾两侧短舱和中间进气口构成三发布局。* |
+| ![向右收起的偏置前轮](media/trident-nose-gear.webp)<br>*图 3　前支柱向右折入轮舱，轮组偏离机身中线。* | ![每侧四胎，中间留出支柱位置](media/trident-undercarriage.webp)<br>*图 4　主轮并排布置，支柱从内侧两轮之间穿过。* |
 
 [在手册中观察客舱与机体](media/trident-guide.webp)。切换到内部视图可以分别观察三台发动机、机翼承力件和客舱结构。

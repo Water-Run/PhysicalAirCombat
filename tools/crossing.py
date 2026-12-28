@@ -214,6 +214,9 @@ def validate_samples(nodes, samples, sweep=False):
     if not samples or not samples[0].get("matrices"):
         raise ValueError("no sampled actuators")
     expected = set(samples[0]["matrices"])
+    leg_count = len(samples[0].get("legs", []))
+    if sweep and not 3 <= leg_count <= 6:
+        raise ValueError("incomplete gear support channels")
     for name in expected:
         if not name.isdecimal() or str(int(name)) != name or int(name) >= len(nodes):
             raise ValueError(f"unknown actuator {name}")
@@ -229,7 +232,7 @@ def validate_samples(nodes, samples, sweep=False):
         for name, matrix in row["matrices"].items():
             if len(matrix) != 12 or not all(map(math.isfinite, matrix)):
                 raise ValueError(f"invalid matrix for actuator {name} at sample {i}")
-        if sweep and (len(row.get("legs", [])) != 3 or
+        if sweep and (len(row.get("legs", [])) != leg_count or
                       not all(0 <= v <= 1 for v in row["legs"]) or
                       (i > 0 and row["frame"] != samples[i-1]["frame"] + 1) or
                       (i > 0 and "tick" in samples[0] and row["tick"] != samples[i-1]["tick"] + 1)):

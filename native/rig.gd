@@ -171,6 +171,7 @@ func open(model: String, pilot := false) -> bool:
     for node in asset.get_children():
         var section:=int(node.get_meta("part",-1))
         if section>=0:
+            if section>=parts.size():parts.resize(section+1)
             parts[section]=node
             if section in [0,1]:
                 hide_for_pit.append(node)
@@ -254,7 +255,7 @@ func _index(node: Node3D,in_duct:=false) -> void:
             coat.set_shader_parameter("member",-1 if node.get_meta("supported",false) else part)
             # Rotating meshes are rigid in the bearing. Elastic displacement
             # belongs to the trunnion, never to a point on the rolling tyre.
-            if part>=13 and part<=15:
+            if (part>=13 and part<=15) or part>=35:
                 coat.set_shader_parameter("rigid_link",true)
             coat.set_shader_parameter("under_skin",node.get_meta("inside_part",false))
             coat.set_shader_parameter("skeleton",skeleton)
@@ -560,6 +561,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     var motors:Array=p.motors
     var servos:Array=p.get("servos",[])
     var legs:Array=p.get("legs",[gear,gear,gear])
+    var spin:Array=p.get("wheel",[])
+    var compression:Array=p.get("compression",[])
+    var suspension:Array=p.get("strutMotion",[])
+    var steering:Array=p.get("legSteer",[])
     var mechanism:Array=p.get("mechanism",[])
     var escape:Dictionary=p.get("escape",{})
     _rails(p.get("rails",[]),servos)
@@ -569,8 +574,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var part: int=action.part
         var power: Array=motors[mini(action.engine,motors.size()-1)] if motors.size()>0 else [0,1,0]
         var base: Transform3D=action.base
-        var leg:=int(node.get_meta("leg", part-13))
-        var travel:=float(legs[leg]) if leg>=0 and leg<3 else gear
+        var leg:=int(node.get_meta("leg",part-32 if part>=35 else part-13))
+        var travel_parts:Array=suspension[leg] if leg>=0 and leg<suspension.size() else []
+        var travel:=float(legs[leg]) if leg>=0 and leg<legs.size() else gear
         var k:Array=mechanism[leg] if leg>=0 and leg<mechanism.size() else []
         var lift:=1.-smoothstep(.105,.901,travel)
         if action.follow:
@@ -593,6 +599,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.visible=not broken.has(part) and _tip_attached(side)
             "gear swing":
                 node.visible=true
+                if parts.size()>35:node.position.y=base.origin.y+(float(travel_parts[2]) if travel_parts.size()==4 else 0.)
                 var pitch:=float(k[0]) if not k.is_empty() else lift*((-1.55 if mig else 1.53) if part==13 else (1.54 if mig else .28))
                 var roll:=float(k[1]) if not k.is_empty() else (0. if mig or part==13 else -side*lift*1.4)
                 node.basis=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
@@ -626,8 +633,11 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 var shorten:=float(k[3]) if not k.is_empty() else (.36*lift if mig and part==13 else 0.)
                 # A negative shortening is a telescoping extension commanded
                 # by the mechanical linkage during retraction.
-                node.position.y=-action.extension+clampf((p.compression[leg] if leg<3 else 0.)+shorten,minf(shorten,0.),action.extension*.54)
-                node.rotation.y=-float(p.get("noseSteer",a[0]*.52*(1.-lift))) if part==13 else float(k[2]) if not k.is_empty() else side*lift*PI*.5 if mig else 0.
+                var piston:=float(travel_parts[0]) if travel_parts.size()==4 else (float(compression[leg]) if leg>=0 and leg<compression.size() else 0.)
+                node.position.y=-action.extension+clampf(piston+shorten,minf(shorten,0.),action.extension*.54)
+                var steer:=float(steering[leg]) if leg>=0 and leg<steering.size() else (float(p.get("noseSteer",a[0]*.52*(1.-lift))) if part==13 else 0.)
+                var swivel:=float(k[2]) if not k.is_empty() else side*lift*PI*.5 if mig and part!=13 else 0.
+                node.rotation.y=swivel-steer
                 # The swivel is about the axle centre. Without this
                 # compensation the offset fork sweeps the tyre through
                 # the bay liner while the contact solver keeps it fixed.
@@ -640,7 +650,14 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.rotation.z=-float(k[1]) if not k.is_empty() else side*lift*PI*.5
             "bogie hinge":
                 node.rotation.x=float(k[7]) if k.size()>7 else 0.
-            "wheel": node.rotation.x=-(p.wheel[leg] if leg<3 else 0.)
+            "wheel":
+                var turn:float=-(spin[leg] if leg>=0 and leg<spin.size() else 0.)
+                if parts.size()>35:
+                    # Keep the loaded radius vertical in the axle frame while
+                    # the tread turns. Older poses have no radial deflection.
+                    var ratio:=1.-float(travel_parts[1])/float(travel_parts[3]) if travel_parts.size()==4 and float(travel_parts[3])>0. else 1.
+                    node.basis=Basis.from_scale(Vector3(1.,ratio,1.))*Basis(Vector3.RIGHT,turn)
+                else:node.rotation.x=turn
             "canopy hinge":
                 node.visible=not escape.get("hoodAway",false)
                 node.rotation.x=p.canopy*.72
@@ -753,7 +770,7 @@ func fragment(index: int,panel:Array=[],rails:Array=[],carried:int=0) -> Node3D:
     var frozen_rails:ImageTexture
     if panel.is_empty():
         clone=parts[index].duplicate(0)
-        if index>=24 and carried>1:
+        if index>=24 and index<35 and carried>1:
             # A seek can load a broken carrier before its attached frame.
             # Restore its payload from the debris record, never the current
             # active station (which is already empty).

@@ -1745,7 +1745,7 @@ func _overlays()->void:
 # that also holds prototypes. Test the mounted PCK, not just source files.
 func _delivery()->void:
     const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A"]
-    const COMPANIONS:=["B737-800","F-5A","J-12","Trident-1E","Tu-154"]
+    const COMPANIONS:=["B737-800","F-5A","J-12","Trident-1E","Tu-154","A340-313"]
     const ALBUM=preload("res://flight_album.gd")
     const N=preload("res://designations.gd")
     var version:String=ProjectSettings.get_setting("application/config/version","")

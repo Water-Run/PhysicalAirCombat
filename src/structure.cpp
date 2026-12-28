@@ -13,9 +13,8 @@
 namespace aircombat {
 namespace {
 constexpr bool wing(int part){return part>=RootL && part<=WingR;}
-constexpr bool gear(int part){return part>=NoseGear && part<=GearR;}
+constexpr bool gear(int part){return gear_part_id(part);}
 constexpr bool engine(int part){return part==MotorL || part==MotorR || (part>=ExtraMotor && part<Pylon0);}
-constexpr bool pylon(int part){return part>=Pylon0 && part<part_count;}
 
 int principal(Vec h) {
     return h.x>h.y && h.x>h.z ? 0 : h.y>h.z ? 1 : 2;
@@ -169,6 +168,8 @@ Structure::Structure(const Airframe& a):spec_(a) {
     const bool mig=a.id=="MiG-29A";
     const double h=a.gear_height_m;
     const double cy=mig?.718:0;
+    const auto* nose_leg=gear_leg(a.id,0);
+    const bool detailed=nose_leg && nose_leg->support.active();
     const bool rear_trijet=a.role==Role::liner && a.engine_count==3 &&
         a.units[0].point.z>.17*l && a.units[1].point.z>.17*l && a.units[2].point.z>.17*l;
     module(Keel,-1, {0,cy*.55,-l*.047},{b*.162,h*.291,l*.218});
@@ -202,11 +203,32 @@ Structure::Structure(const Airframe& a):spec_(a) {
         if(!rear_trijet && (a.twin_fin || i==0))
             module(FinL+i,Tail,{a.twin_fin?d*(mig?1.745:b*.301):0.,h*.732,l*.261},
                    {.108*size,h*.523,l*.07});
-        module(GearL+i,rear_trijet?RootL+i:Keel,{d*a.main_y_m,-h*.65,a.main_x_m},{.152,h*.341,.265});
+        if(!detailed)module(GearL+i,rear_trijet?RootL+i:Keel,{d*a.main_y_m,-h*.65,a.main_x_m},{.152,h*.341,.265});
     }
-    const auto* nose_leg=gear_leg(a.id,0);
-    const double offset=nose_leg?nose_leg->axle.x:0.;
-    module(NoseGear,rear_trijet?Nose:Keel,{offset,-h*.52,a.nose_x_m},{.125,h*.469,.22});
+    if(detailed){
+        for(int i=0;i<a.leg_count;++i){
+            const auto* link=gear_leg(a.id,i);
+            if(!link || !link->support.active())throw std::invalid_argument("Missing gear support");
+            const auto& leg=*link;
+            int parent=Keel;
+            if(leg.support.mount==GearMount::nose)parent=Nose;
+            if(leg.support.mount==GearMount::tail)parent=Tail;
+            if(leg.support.mount==GearMount::wingL || leg.support.mount==GearMount::wingR){
+                const bool outer=std::abs(leg.pivot.x)>a.plan.ribs[a.plan.division].span;
+                parent=(outer?WingL:RootL)+int(leg.support.mount==GearMount::wingR);
+            }
+            const double width=.5*leg.width+std::abs(tyre_offset(leg,0));
+            const double length=(leg.axles-1)*leg.axle_spacing;
+            const Vec low{std::min(leg.pivot.x,leg.axle.x-width),leg.axle.y-leg.radius,
+                          std::min(leg.pivot.z,leg.axle.z-leg.radius)};
+            const Vec high{std::max(leg.pivot.x,leg.axle.x+width),std::max(leg.pivot.y,leg.axle.y+leg.radius),
+                           std::max(leg.pivot.z,leg.axle.z+length+leg.radius)};
+            module(gear_part(i),parent,(low+high)*.5,(high-low)*.5);
+        }
+    }else{
+        const double offset=nose_leg?nose_leg->axle.x:0.;
+        module(NoseGear,rear_trijet?Nose:Keel,{offset,-h*.52,a.nose_x_m},{.125,h*.469,.22});
+    }
     for (int i=0;i<a.engine_count;++i) {
         const auto& fit=a.units[i];
         const Vec mount=fit.point;
@@ -375,6 +397,8 @@ void Structure::station(int index,double kg,Vec envelope,double drag_m2,double t
     if(p.detached)return;
     if(!p.active){
         if(kg<=0.)return;
+        if(id>=Pylon8 && parts_[AuxGear0+id-Pylon8].active)
+            throw std::invalid_argument("Hardpoint overlaps an auxiliary landing gear field");
         const bool tip=(index==2 || index==3) && (spec_.id=="F-20" || spec_.id=="F-5A" || spec_.id=="F-5E");
         const bool cradle=tank_seat>0.;
         const double hardware=cradle?18.+56.*envelope.x:tip?13.7:index<2?32.8:21.6;
@@ -416,7 +440,9 @@ void Structure::module(int id,int parent,Vec center,Vec half) {
     const double fraction=id==Keel?.38:id==Nose?.075:id==Tail?.049:
         (id==RootL||id==RootR)?.053:wing(id)?.023:gear(id)?(id==NoseGear?.011:.018):
         engine(id)?.176/spec_.engine_count:(id==FinL||id==FinR)?.013:.014;
-    state.mass=spec_.dry_mass*fraction;
+    const auto* leg=gear(id)?gear_leg(spec_.id,gear_index(id)):nullptr;
+    const bool detailed=leg && leg->support.active();
+    state.mass=spec_.dry_mass*(detailed?leg->support.mass_share:fraction);
     const int axis=wing(id)?0:principal(half);
     for(int ring=0;ring<rings;++ring){
         for(int n=0;n<4;++n) {
@@ -449,7 +475,8 @@ void Structure::module(int id,int parent,Vec center,Vec half) {
     std::array<std::pair<double,int>,cell_nodes> candidates{};
     for(int k=0;k<cell_nodes;++k){
         const int index=begin_[id]+k;
-        candidates[k]={(nodes_[index].base-parts_[parent].center).squared(),index};
+        const Vec attachment=detailed?leg->pivot:parts_[parent].center;
+        candidates[k]={(nodes_[index].base-attachment).squared(),index};
     }
     std::sort(candidates.begin(),candidates.end());
     for(int k=0;k<5;++k){
@@ -932,7 +959,13 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
     for(int i=0;i<spec_.engine_count;++i){
         loads[engine_part(i)].z=-f.engines[i].thrust_n;
     }
-    for(int i=0;i<3;++i)loads[NoseGear+i].y=f.wheels[i].load_n;
+    for(int i=0;i<spec_.leg_count;++i){
+        const auto& wheel=f.wheels[i];
+        auto& load=loads[gear_part(i)];
+        if(!wheel.count){load.y=wheel.load_n;continue;}
+        load={};
+        for(int k=0;k<wheel.count;++k)load+=wheel.tyres[k].force;
+    }
     // Signed lateral aerodynamic reaction at each fin. Flow seen at the
     // tail includes rotational velocity; reversing the rudder while still
     // yawing can add to existing sideslip. Feed actual hinge deflection.
@@ -976,6 +1009,28 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
             n.force*=std::clamp(1.-(n.base.y-part.center.y)/part.half.y,0.,2.);
         }
     }
+    // The tyre reactions already accelerated the JSBSim rigid body.
+    // Carry their resultant and off-axis moment into each surviving
+    // lower bearing without applying another impulse to that body.
+    if(!flow)for(int i=0;i<spec_.leg_count;++i){
+        const auto& wheel=f.wheels[i];
+        const int id=gear_part(i);
+        if(!wheel.count || parts_[id].detached)continue;
+        auto* first=&nodes_[begin_[id]];
+        BearingCouple seat;
+        int count=0;
+        const auto loaded=[&](const Node& n){return n.connected && n.base.y<=parts_[id].center.y;};
+        for(int j=0;j<cell_nodes;++j)if(loaded(first[j])){seat.anchor(first[j].base);++count;}
+        if(!count)continue;
+        Vec torque{};
+        for(int k=0;k<wheel.count;++k){
+            const auto& patch=wheel.tyres[k];
+            torque+=(patch.point-seat.center()).cross(patch.force);
+        }
+        seat.resolve(torque);
+        for(int j=0;j<cell_nodes;++j)
+            first[j].force=loaded(first[j])?loads[id]/count+seat.reaction(first[j].base):Vec{};
+    }
     for(int id=0;id<part_count;++id){
         if(!flow && id!=Keel)continue;
         if(!parts_[id].active || parts_[id].detached || parts_[id].air_moment.squared()<1.e-9)continue;
@@ -1000,7 +1055,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
         const auto& wing= lifting_[side];
         const auto& mode=flex.wing[side];
         double hang=0.;
-        for(int station=Pylon0+side;station<part_count;station+=2)
+        for(int station=Pylon0+side;station<AuxGear0;station+=2)
             if(!parts_[station].detached && !spec_.body_station(station-Pylon0))hang+=parts_[station].payload*g;
         const double target=mode.load_n+hang;
         // Preserve total lift from the rigid-body solve and distribute its
@@ -1347,11 +1402,8 @@ void Structure::field(float* buffer,const FlightState& f)const{
     for(int id=0;id<part_count;++id){
         const auto& p=parts_[id];
         if(!p.active)continue;
-        // Rows 32..35 carry pressure/flow, 36..59 store wing damage,
-        // 60 carries scorch marks. The three additional wet stations
-        // need their own lattice rows in both the live and recorded texture.
-        static_assert(part_count<=35);
-        const int row=id<32?id:61+(id-32);
+        const int row=material_row(id);
+        static_assert(material_row(part_count-1)<surface_height);
         set(0,row,p.center,principal(p.half));
         set(1,row,p.half,p.integrity());
         double heat=p.fire;
@@ -1688,7 +1740,7 @@ void Structure::refresh() {
     }
     effects_.leak_kg_s[2]=5.8*saturate(.79-health(Keel));
     effects_.bus_short=health(Keel)<.32 || health(Nose)<.11;
-    effects_.gear_fault=health(NoseGear)<.42 || health(GearL)<.42 || health(GearR)<.42;
+    for(int i=0;i<spec_.leg_count;++i)effects_.gear_fault|=health(gear_part(i))<.42;
     route_equipment();
     // Actual locks are at the affected bearings in Hinge::drive. Do not
     // introduce a second artificial stick offset on the undamaged side.

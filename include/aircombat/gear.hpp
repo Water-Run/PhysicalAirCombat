@@ -40,7 +40,20 @@ inline double gear_wheel_radius(const Airframe& spec,int i){
     if(const auto* leg=gear_leg(spec.id,i))return leg->radius;
     return i==0?.228:.33;
 }
-inline GearPose gear_pose(const Airframe& spec,int i,double travel){
+inline int tyre_count(const Airframe& spec,int index){
+    const auto* leg=gear_leg(spec.id,index);
+    return leg && leg->support.active()?leg->transverse_count*leg->axles:1;
+}
+inline int brake_channel(const Airframe& spec,int index){
+    const auto* leg=gear_leg(spec.id,index);
+    return leg && leg->support.active()?leg->support.brake:index==1?0:index==2?1:-1;
+}
+inline double tyre_offset(const GearLegData& leg,int tyre){
+    if(leg.transverse_count==4)return (tyre<2?-1.:1.)*
+        (.5*leg.centre_spacing+((tyre==0 || tyre==3)?leg.spacing:0.));
+    return (tyre-.5*(leg.transverse_count-1))*leg.spacing;
+}
+inline GearPose gear_pose(const Airframe& spec,int i,double travel,double compression=0.){
     if(const auto* leg=gear_leg(spec.id,i)){
         const auto ramp=[](double t){ t=saturate(t);return t*t*(3.-2.*t); };
         const double folded=1.-ramp((travel-.105)/.796);
@@ -52,13 +65,19 @@ inline GearPose gear_pose(const Airframe& spec,int i,double travel){
         // A compound link can swing clear of the duct before it draws the
         // tyre inward. Every axis is a function of the same measured stroke.
         const double reach=std::sin(folded*std::numbers::pi);
+        // A lightly loaded two-axle truck hangs rear-low. Close its
+        // trimmer stroke with the measured leg compression and remove
+        // trailing pitch before the truck enters the wheel well.
+        const double free_stroke=.5*(leg->axles-1)*leg->axle_spacing*std::abs(std::sin(leg->trail_pitch));
+        const double trail=free_stroke>0.?leg->trail_pitch*ramp((travel-.8)/.105)*
+            (1.-ramp(compression/free_stroke)):0.;
         const double tuck=leg->roll_start>0.?ramp((folded-leg->roll_start)/(1.-leg->roll_start)):folded;
         return {leg->pitch*folded+leg->pitch_sine*reach,leg->roll*tuck+leg->roll_sine*reach,
                 leg->swivel*ramp((folded-.08)/.74),leg->shorten*ramp((folded-.055)/.82),
                 leg->door*doors,leg->leaves*leaves,std::cos(folded*std::numbers::pi*.5),leg->pivot,leg->upright_link,
-                leg->bogie_pitch*ramp((folded-leg->pitch_start)/(leg->pitch_end-leg->pitch_start))};
+                trail+leg->bogie_pitch*ramp((folded-leg->pitch_start)/(leg->pitch_end-leg->pitch_start))};
     }
-    // Auxiliary legs exist only in the table; without data they stay stowed.
+    // An auxiliary leg with no geometry stays stowed.
     if(i>2)return {};
     const bool nose=!i;
     const bool f20=spec.id=="F-20",f5a=spec.id=="F-5A";

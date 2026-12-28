@@ -19,6 +19,7 @@ extern int physics_hz;
 extern double fixed_dt;
 void set_physics_hz(int hz);
 inline constexpr int max_engines = 10;
+inline constexpr int max_legs=6, max_tyres_per_leg=6;
 inline constexpr int standard_stations=6;
 inline constexpr int max_stations=11; // eight legacy rails, two wing tanks and centreline
 
@@ -104,6 +105,7 @@ struct Airframe {
     Planform plan{};
     double service_hours=0.; // uncalibrated models have no assigned life
     double reference_compression_m=.112;
+    int leg_count=3;
     double static_compression(double mass_kg)const{
         return reference_compression_m*mass_kg/(dry_mass+.75*fuel_capacity_kg);
     }
@@ -168,7 +170,9 @@ struct Actuators {
     std::array<Vec,max_stations> mount_shift{};
     std::array<double, 3> leak_kg_s{};
     std::array<int,3> tank_priority{1,1,2};
-    std::array<bool,3> strut_connected{true,true,true};
+    std::array<bool,max_legs> strut_connected{true,true,true,true,true,true};
+    std::array<double,max_legs> strut_steer_rad{},strut_compression_m{-1.,-1.,-1.,-1.,-1.,-1.};
+    std::array<Vec,max_legs> strut_shift_m{};
     Vec moving_cg{};
     double gust_north = 0, gust_east = 0, gust_up = 0; // gust relative to steady wind, m/s
 };
@@ -181,10 +185,21 @@ struct EngineState {
     double manifold_inhg=0,head_temp_c=0,shaft_kw=0;
 };
 
+struct TyrePatch {
+    Vec point{},force{}; // loaded contact in model axes (right, up, aft)
+    double compression_m=0.,speed_mps=0.,load_n=0.;
+};
+
 struct Wheel {
     double compression_m = 0, speed_mps = 0, load_n = 0;
     bool down = false;
     double steer_rad = 0.;
+    int count=0;
+    std::array<TyrePatch,max_tyres_per_leg> tyres{};
+    // Stroke components are averaged over tyre patches, work and force
+    // are summed. Old single-resultant supports have no resolved parts.
+    double piston_m=0.,tyre_m=0.,buffer_m=0.;
+    double elastic_j=0.,dissipation_w=0.,buffer_n=0.;
 };
 
 struct FlightState {
@@ -204,8 +219,8 @@ struct FlightState {
     double fuel_kg = 0, mass_kg = 0;
     std::array<double,3> inertia_kg_m2{};
     std::array<EngineState, max_engines> engines{};
-    std::array<double,3> leg_fraction{-1.,-1.,-1.};
-    std::array<Wheel, 3> wheels{}; // nose, left, right
+    std::array<double,max_legs> leg_fraction{-1.,-1.,-1.,-1.,-1.,-1.};
+    std::array<Wheel,max_legs> wheels{}; // one resultant per mechanical support
     std::array<double, 3> tanks_kg{};
     bool wow = false;
 };

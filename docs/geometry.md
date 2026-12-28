@@ -48,8 +48,8 @@ F-20 的 8.53 米为含翼尖挂载的公开构型宽度，空载几何按 NASA 
 
 | 侧面与后机身 | 机背、舱盖与轮舱 |
 | --- | --- |
-| ![侧面轮廓](media/eagle-side.webp) | ![前机身](media/eagle-hood.webp) |
-| ![双喷口外部连杆](media/eagle-exhaust.webp) | ![主轮机构](media/eagle-wells.webp) |
+| ![侧面轮廓](media/eagle-side.webp)<br>*图 1　F-15C 侧视，沿机鼻、座舱到垂尾检查纵向比例。* | ![前机身](media/eagle-hood.webp)<br>*图 2　从斜前方看固定风挡与活动罩之间的弓框。* |
+| ![双喷口外部连杆](media/eagle-exhaust.webp)<br>*图 3　喷口外露的作动连杆与收缩瓣。* | ![主轮机构](media/eagle-wells.webp)<br>*图 4　放轮时，轮架从两侧短舱之间的舱口伸出。* |
 
 ### 机械基准
 
@@ -63,7 +63,7 @@ F-20 的 8.53 米为含翼尖挂载的公开构型宽度，空载几何按 NASA 
 
 | 正常座舱 | 关闭左发 |
 | --- | --- |
-| ![F-15C 试飞](media/eagle-flight.webp) | ![两个独立转速表](media/eagle-left-off.webp) |
+| ![F-15C 试飞](media/eagle-flight.webp)<br>*图 5　从驾驶席检查平显与机头轴线。* | ![两个独立转速表](media/eagle-left-off.webp)<br>*图 6　左发停机后，两组转速读数分开变化。* |
 
 `--qa --offline --eagle-qa` 经过选机、挂载和三机编队。关掉左发后核对两台发动机的运行开关与两个仪表指针。再检查回放关车前后的状态。用 `native/tests/optics.gd` 检查设计眼点周围的投影。冷舱启动和离地另见 `world_checks`。试验不能证明实机性能或完整操作能力。
 
@@ -105,11 +105,11 @@ node tools/outline_chart.mjs build/outline.json build/outline.png
 
 | 进气口、风挡和机号 | 翼刀和翼根 |
 | --- | --- |
-| ![歼-12 前机身](media/nanchang-nose-145.webp) | ![歼-12 外翼上表面](media/nanchang-wing-fence.webp) |
-| ![进气道轴向观察](media/nanchang-inlet.webp) | ![尾段](media/nanchang-aft.webp) |
-| ![前轮折叠过程中](media/nanchang-travel.webp) | ![主轮在舱门之间穿过](media/nanchang-gear.webp) |
-| ![俯视](media/nanchang-top.webp) | ![侧前方](media/nanchang-three-quarter.webp) |
-| ![混编中的歼-12](media/nanchang-flight.webp) | ![半透明机身下的舱段](media/nanchang-report.webp) |
+| ![歼-12 前机身](media/nanchang-nose-145.webp)<br>*图 7　歼-12 以银色 145 号为外观基准，进气锥位于中央。* | ![歼-12 外翼上表面](media/nanchang-wing-fence.webp)<br>*图 8　翼刀沿上翼面延伸，根部随翼型起伏。* |
+| ![进气道轴向观察](media/nanchang-inlet.webp)<br>*图 9　沿进气道中心线观察唇口和中央锥的相对位置。* | ![尾段](media/nanchang-aft.webp)<br>*图 10　从后方看单发喷口、垂尾和平尾的间距。* |
+| ![前轮折叠过程中](media/nanchang-travel.webp)<br>*图 11　前支柱折叠中途，轮胎正在通过舱口。* | ![主轮在舱门之间穿过](media/nanchang-gear.webp)<br>*图 12　两侧主轮和门板的收放间隙。* |
+| ![俯视](media/nanchang-top.webp)<br>*图 13　俯视检查主翼与平尾的前后位置和后掠角。* | ![侧前方](media/nanchang-three-quarter.webp)<br>*图 14　侧前方能同时看到短机身、风挡和翼根。* |
+| ![混编中的歼-12](media/nanchang-flight.webp)<br>*图 15　混合编队里，由 AI 驾驶的歼-12 跟随飞行。* | ![半透明机身下的舱段](media/nanchang-report.webp)<br>*图 16　透明外壳下可以观察舱段和内部部件。* |
 
 ### 不同原型机的证据
 
@@ -127,6 +127,8 @@ node tools/outline_chart.mjs build/outline.json build/outline.png
 
 ![歼-12 实际收轮外形与三视示意的差异](media/nanchang-orthographic.png)
 
+*图 17　收轮状态的三向正投影。蓝色为模型轮廓，橙色为稀疏参考线。*
+
 ### 收放与受载
 
 外壳射线从十个方向检查闭合姿态。另以 1,129 个状态检查从收起到放下、再收起的全过程。第一轮发现折叠轮胎会碰内舱门，前支柱还会穿进座椅靠背下方。改用纵向主轮耳轴、独立轮叉、前轮斜支柱和延迟打开的内侧门后，复查中没有轮胎穿舱门、轮胎穿机体或支柱碰座椅的交线。双向检查保留 40 组候选，涉及轮轴与轴套、滑动筒、舱门周缘以及完全关闭时的两扇门接缝。刚性三角面取样没有覆盖相邻物理步之间的全部位置和着色器形变。
@@ -139,3 +141,20 @@ node tools/outline_chart.mjs build/outline.json build/outline.png
 - 两侧进气口参考[同系列飞行中的进气口动作](https://www.twz.com/f-15-eagles-tilting-air-intakes-showcased-in-awesome-video)。口框、入口内壁、旁通格栅一起转动，后段固定。迎角、动压、转速、各自液压和损伤决定模拟位移。固定段的伸缩接缝、压力响应和行程为近似。动力表已经反映装机推力，不再叠加推力增益。
 - MiG-29A 主轮舱的轮胎与斜撑有不同的收纳空间。前后盖板与固定翼根共用连续截面。F-20 与 F-5A 保持放轮轮轴位置，调整折叠支点和收纳时的支柱行程。歼-7G 使用机腹截面与机翼下表面的过渡曲线。歼-12 调整上方空速管固定端。轮舱内衬和舱门截面为配合现有机体的拟合。
 - 737-800 保留收起后外侧轮毂可见的布置，参照[起落架系统图与实拍](https://static1.1.sqspcdn.com/static/f/1003521/25183824/1405303299463/B_NG-Landing_Gear.pdf#page=2)。两扇前轮舱门沿左右铰轴对开，主轮舱口的圆形密封圈与外侧支柱盖板分开。收放铰点与门角为游戏几何估计。
+
+## 从侧影到蒙皮接缝
+
+| 机体 | 对照图与修订 |
+| --- | --- |
+| F-20 | 对照 [82-0062 空中侧照](https://commons.wikimedia.org/wiki/File%3AF-20_flying.jpg)，重新做垂尾根部前开口、卷边和内壁。检查鼻侧字样与尾号，保持前机身防眩涂层的边界。开口深度与内部连接属于外观拟合。 |
+| F-5A | 先看[战雷的 F-5A](https://wiki.warthunder.com/unit/f-5a)。[DCS 的 F-5E](https://www.digitalcombatsimulator.com/en/products/planes/f-5e_flaming_cliffs/) 属于后续型号，只作同系列的动作参照。再以 [130 号机侧面](https://commons.wikimedia.org/wiki/File%3ANorthrop_F-5A_Freedom_Fighter_%E2%80%98130%E2%80%99_%2844321288314%29.jpg)复核前机身和进气口。去掉机身外侧的凸环，保留内框。 |
+| 歼-7G | [战雷的歼-7E](https://wiki.warthunder.com/unit/j_7e)可以对照双三角翼。风挡、后机身和涂装另据[歼-7G 照片](https://mil.news.sina.com.cn/2005-04-27/1616283959.html)和 [E/G 系列图集](https://photo.sina.cn/album_8_60922_32284.htm?ch=8)检查。收窄并上移侧方内管，进气口第一框改成贴合内外壁的薄环，主轮舱上方的加强框和纵梁绕开收纳空间。 |
+| 737-800 | 按[福州航空 B-1348 实拍](https://commons.wikimedia.org/wiki/File%3A20240420_Boeing_737-8AL%28WL%29_of_Fuzhou_Airlines_%28B-1348%29_at_CGO_01.jpg)检查涂装，以[同系列发动机近照](https://commons.wikimedia.org/wiki/File%3ACFM_International_CFM56-7B24E_engine_mounted_on_Qantas_%28VH-XZP%29_Boeing_737-838%28WL%29_01.jpg)对照下唇和内壁。风扇罩分缝、下缘锁扣和内侧小翼分别建模。锁扣位置和进气口过渡曲线采用拟合。 |
+
+此前，金属管一样的凸环压在歼-7G 蒙皮上。计算环境遮蔽时，接缝恰好挡住一排顶点，渲染插值又把阴影铺到了相邻的钣金上。现在接缝位置按机身纵向站位映射，细小凹陷、粗糙度和紧固件反射由材质表达。轮舱盖、真正的进气唇口和舱内骨架仍有厚度。
+
+F-15C 的活动罩向后上方转动时，前框下角会先靠近固定风挡。检查发现活动框、压条与侧壁在刚开启时接触。调整前框倾斜、锁钩余量和固定侧壁上沿后，537 个开合样本中，正向、反向及活动件互查均未发现穿越。内外视角另外对比了 610 个姿态。这个结果只覆盖所测网格、行程和精度。
+
+| 虎鲨的转弯 | 福州航空进近 |
+| --- | --- |
+| ![云层上方转弯的 F-20，翼尖挂载和座舱都在画面中](../native/gallery/tiger-turn.webp)<br>*图 18　从右前方看 F-20，留意进气道、机翼与后机身交界处的高光。* | ![福州航空 737-800 在黎明飞过跑道入口](../native/gallery/boeing-gear.webp)<br>*图 19　放轮的 737-800，主轮、吊舱与翼下整流罩分处不同高度。* |

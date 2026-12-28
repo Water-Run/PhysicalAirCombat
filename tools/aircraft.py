@@ -8,6 +8,7 @@ are game model estimates. See docs/flight-model.md for the calibration plan.
 import argparse
 import math
 import fleet
+import gear as landing_gear
 import shaft_power
 from collections import defaultdict
 import json
@@ -165,7 +166,7 @@ def mass_stations(name, a):
     return positions
 
 
-def airframe(name, a):
+def airframe(name, a, legs=None):
     root = ET.Element("fdm_config", name=name, version="2.0", release="ALPHA")
     header = child(root, "fileheader")
     child(header, "author", "AirCombat")
@@ -196,21 +197,38 @@ def airframe(name, a):
     compression=a.get("reference_compression_m",.112)
     offset=a.get("nose_offset_m",0.)
     assert 0.<compression<.5*height
-    for index,side in enumerate([0, -1, 1]):
-        wheel = child(gear, "contact", type="BOGEY", name=["Nose", "Left", "Right"][index])
-        loc(wheel, (main if side else nose, side*track if side else offset, -height))
-        # Balance both pitch and roll of the nominal static reactions.
-        # A port nose contact carries part of the port-side weight.
-        load = gross * ((.5*(-nose-side*offset*main/track) if side else main)/(main-nose))
+    if legs:
+        # The spring and damper are distributed over the physical tyres
+        # of the support. A reaction applied twice would double stiffness.
+        contacts = landing_gear.tyre_contacts(legs)
+    else:
+        contacts = []
+        for index,side in enumerate([0, -1, 1]):
+            # A port nose contact carries part of the port-side weight.
+            share = (.5*(-nose-side*offset*main/track) if side else main)/(main-nose)
+            point = (main if side else nose, side*track if side else offset, -height)
+            contacts.append((["Nose", "Left", "Right"][index],point,share,0 if side else 31,
+                             ["NONE", "LEFT", "RIGHT"][index]))
+    charged = bool(legs and legs[0].get("oleo"))
+    for index,(label,point,share,steer,brake_group) in enumerate(contacts):
+        wheel = child(gear, "contact", type="BOGEY", name=label)
+        loc(wheel, point)
+        load = gross * share
         assert load>0.
         stiffness = load * 9.80665 / compression
         child(wheel, "static_friction", .83)
         child(wheel, "dynamic_friction", .65)
         child(wheel, "rolling_friction", .017)
-        child(wheel, "spring_coeff", stiffness * LBF / FT, "LBS/FT")
-        child(wheel, "damping_coeff", 1.28 * (load * stiffness)**.5 * LBF / FT, "LBS/FT/SEC")
-        child(wheel, "max_steer", 0 if side else 31, "DEG")
-        child(wheel, "brake_group", ["NONE", "LEFT", "RIGHT"][index])
+        if charged:
+            # The native property reads this reaction's instantaneous
+            # compression and velocity during JSBSim's contact solve.
+            law = child(child(wheel, "strut_force"), "function")
+            child(law, "property", f"gear/oleo-{index}/reaction-lbf")
+        else:
+            child(wheel, "spring_coeff", stiffness * LBF / FT, "LBS/FT")
+            child(wheel, "damping_coeff", 1.28 * (load * stiffness)**.5 * LBF / FT, "LBS/FT/SEC")
+        child(wheel, "max_steer", steer, "DEG")
+        child(wheel, "brake_group", brake_group)
         child(wheel, "retractable", 1)
 
     prop = child(root, "propulsion")
@@ -378,12 +396,16 @@ def generate():
     profiles = json.loads((DATA / "aircraft.json").read_text("utf-8"))
     engines = json.loads((DATA / "engines.json").read_text("utf-8"))
     profiles,engines=fleet.generate(profiles,engines)
+    supports={}
     for gear_file in (DATA/"gear").glob("*.json"):
         gear=json.loads(gear_file.read_text("utf8"))
         stroke=gear.get("reference_compression_m")
         if stroke is not None:profiles[gear_file.stem]["reference_compression_m"]=stroke
-        lateral=gear["legs"][0]["axle"][0]
-        if lateral:profiles[gear_file.stem]["nose_offset_m"]=lateral
+        records=[row for _,row in landing_gear.load(gear_file,profiles,with_records=True)]
+        if records[0]["support"]:
+            supports[gear_file.stem]=records
+        elif records[0]["axle"][0]:
+            profiles[gear_file.stem]["nose_offset_m"]=records[0]["axle"][0]
     yield ROOT/"src/aircraft/shells.inc",exterior_sections(profiles)
     eagle = json.loads((DATA/"shells/F-15C.json").read_text("utf8"))
     pivots = ["// SPDX-License-Identifier: GPL-3.0-or-later",
@@ -405,7 +427,7 @@ def generate():
             definition=engine(name,spec)
         yield MODEL / "engine" / (name + ".xml"), xml(definition)
     for name, spec in profiles.items():
-        yield MODEL / "aircraft" / name / (name + ".xml"), xml(airframe(name, spec))
+        yield MODEL / "aircraft" / name / (name + ".xml"), xml(airframe(name, spec, supports.get(name)))
 
     out = ["// SPDX-License-Identifier: GPL-3.0-or-later",
            "// Generated from data/aircraft.json by tools/aircraft.py.",
@@ -473,7 +495,8 @@ def generate():
             assert wing["flap_start_m"]<inside<outside<wing["ribs"][wing["division"]][0]
             plan+=", "+val(inside)+", "+val(outside)
         fit=[a.get("service",{}).get("hours",0)]
-        if "reference_compression_m" in a:fit.append(a["reference_compression_m"])
+        if "reference_compression_m" in a or name in supports:fit.append(a.get("reference_compression_m",.112))
+        if name in supports:fit.append(len(supports[name]))
         if not fit[0] and len(fit)==1:fit=[]
         out.append('    {"'+name+'", '+", ".join(map(val,nums))+", {"+inertia+"}, {{"+stations+
             "}},\n     {{"+", ".join(modules)+"}}, Role::"+a["role"]+", {"+

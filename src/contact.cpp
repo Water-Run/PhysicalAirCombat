@@ -249,20 +249,22 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             }
             continue;
         }
-        const bool wheel=id>=NoseGear && id<=GearR;
-        const auto leg=wheel?id-NoseGear:0;
+        const bool wheel=gear_part_id(id);
+        const auto leg=wheel?gear_index(id):0;
         const double travel=wheel&&f.leg_fraction[leg]>=0.?f.leg_fraction[leg]:gear;
         if(wheel && travel<.105)continue;
-        const auto hinge=wheel?gear_pose(spec,leg,travel):GearPose{};
+        const auto hinge=wheel?gear_pose(spec,leg,travel,f.wheels[leg].compression_m):GearPose{};
         const bool fuselage=id==Nose||id==Keel||id==Tail;
         const int count=fuselage?4:1;
         Vec load{};
         if(wing(p.parent)){
             const int side=(p.parent-RootL)%2;
-            load=id>=Pylon0?structure.station_point(id-Pylon0)-spec.stations[id-Pylon0]:
-                structure.wing_state(side).offset(plan,p.center);
+            const auto* support=wheel?gear_leg(spec.id,leg):nullptr;
+            if(!support || !support->support.active())
+                load=pylon(id)?structure.station_point(id-Pylon0)-spec.stations[id-Pylon0]:
+                    structure.wing_state(side).offset(plan,p.center);
         }
-        if(id>=Pylon0 && p.payload>0. && p.payload_half.z>0.){
+        if(pylon(id) && p.payload>0. && p.payload_half.z>0.){
             // Tapered store envelope under the rail. It shares its carrier's
             // deformation, attachment and load budget, not an extra mass.
             const auto half=p.payload_half;
@@ -287,11 +289,9 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             const auto* set=gear_leg(spec.id,leg);
             if(set && set->transverse_count){
                 constexpr int slices=6;
-                const double steering=leg?hinge.swivel:-f.wheels[0].steer_rad;
+                const double steering=hinge.swivel-f.wheels[leg].steer_rad;
                 for(int row=0;row<set->axles;++row)for(int tyre=0;tyre<set->transverse_count;++tyre){
-                    const double x=set->transverse_count==4?
-                        (tyre<2?-1.:1.)*(.5*set->centre_spacing+((tyre==0||tyre==3)?set->spacing:0.)):
-                        (tyre-.5*(set->transverse_count-1))*set->spacing;
+                    const double x=tyre_offset(*set,tyre);
                     for(int j=0;j<slices;++j){
                         auto& cell=result.emplace_back();
                         for(int bit=0;bit<8;++bit){
@@ -304,6 +304,9 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                         cell.fit(id);
                     }
                 }
+                // The detailed group already supplies its own tyre
+                // patches. Its bounding box must not add a rigid foot.
+                if(set->support.active())continue;
             }
         }
         if(shell){

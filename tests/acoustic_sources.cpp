@@ -246,6 +246,21 @@ void mechanisms(Scene& scene){
     require(free.peak==0. && roll.rms()>0. && skid.metrics.wheel_w>roll.metrics.wheel_w && skid.rms()>roll.rms(),
             "tyre load and slip did not modulate contact");
     require(skid.left>skid.right && right.right>right.left,"wheel location lost");
+    auto centre=[&](const char* name,double brake,double load){
+        return render(scene,name,[&](int,Json& p,Observer& eye){
+            eye.inside=true;eye.offset={0.,.46,-2.};
+            auto& own=p["own"];auto& s=p["state"];
+            own["id"]="A340-313";own["legs"]={1.,1.,1.,1.};
+            own["wheelMps"]={0.,0.,0.,25.};
+            own["wheelRate"]={0.,0.,0.,25./gear_wheel_radius(airframe("A340-313"),3)};
+            s["gearLoad"]={0.,0.,0.,load};s["brake"]=brake;s["pedal"]={brake,brake};
+        });
+    };
+    const auto underbody=centre("centre-rolling",0.,299000.);
+    const auto pedal=centre("centre-no-brakes",1.,299000.);
+    const auto lifted=centre("centre-unloaded",1.,0.);
+    require(underbody.rms()>0. && std::abs(underbody.metrics.wheel_w-.014*299000.*25.)<.1 &&
+            underbody.same(pedal) && lifted.peak==0.,"unbraked centre wheels lost load or inherited a pedal");
     auto actuator=[&](const char* name,double watts){
         return render(scene,name,[&](int,Json& p,Observer& eye){
             eye.inside=true;eye.offset={0.,0.,0.};

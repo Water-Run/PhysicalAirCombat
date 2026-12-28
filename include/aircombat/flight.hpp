@@ -317,8 +317,8 @@ struct AircraftSlot {
     Immersion water;
     bool wheels=false;
     bool nav_lights=true, landing_lights=true, taxi_lights=false, panel_lights=true;
-    std::array<double,3> rotation{},wheel_rate{},strut_travel{},leg_travel{},impact_load{};
-    std::array<double,3> tire_temperature{18.,18.,18.},tire_wear{};
+    std::array<double,max_legs> rotation{},wheel_rate{},strut_travel{},leg_travel{},impact_load{};
+    std::array<double,max_legs> tire_temperature{},tire_wear{};
     double pitch_limit=1.,positive_g_limit=0.,negative_g_limit=0.;
     std::array<Physiology,3> additional_crew{};
     std::array<double,part_count> peak_load{};

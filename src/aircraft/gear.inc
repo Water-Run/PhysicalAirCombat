@@ -3,7 +3,14 @@
 // Landing gear per airframe: trunnion position, wheel radius and signed
 // retraction angles in radians. Body axes are right / up / aft; positive
 // pitch swings the hanging wheel forward, positive roll toward +x.
-// Legs: 0 nose, 1 left main, 2 right main, 3-5 auxiliary (animation only).
+// Detailed installations map one ground reaction per physical tyre.
+enum class GearMount {keel,nose,tail,wingL,wingR};
+struct GearSupport {
+    double share{},spring_share{},mass_share{},steer{},crosswind{},clearance{};
+    int brake=-1; // 0 left, 1 right, -1 unbraked
+    GearMount mount=GearMount::keel;
+    bool active() const {return spring_share>0.;}
+};
 struct GearLegData {
     Vec pivot;
     double pitch,roll,roll_sine,swivel,shorten,door,leaves,radius;
@@ -15,6 +22,9 @@ struct GearLegData {
     double centre_spacing{};
     int axles=1;
     double axle_spacing{},journal_height{},bogie_pitch{},pitch_start{},pitch_end=1.;
+    double trail_pitch{};
+    GearSupport support{};
+    double stroke{},tyre_pa{};
 };
 struct GearSetData {
     std::string_view id;
@@ -24,10 +34,10 @@ struct GearSetData {
 inline constexpr GearSetData gear_sets[] = {
     // A340-313
     {"A340-313", 4, {
-        {{0.0, -1.2, -22.4224}, 1.5707963267948966, 0.0, 0.0, 0.0, 0.35, -1.2566370614359172, 1.2566370614359172, 0.525},
-        {{-5.34, -0.46, 3.0576}, 0.0, 1.4311699866353502, 0.0, 0.0, 0.0, -1.5707963267948966, 1.5707963267948966, 0.7},
-        {{5.34, -0.46, 3.0576}, 0.0, -1.4311699866353502, 0.0, 0.0, 0.0, 1.5707963267948966, 1.5707963267948966, 0.7},
-        {{0.0, -2.0, 4.76}, 1.5707963267948966, 0.0, 0.0, 0.0, 0.2, 1.5009831567151235, 0.0, 0.7},
+        {{0.0, -1.2, -22.3174}, 1.5707963267948966, 0.0, 0.0, 0.0, 0.35, -1.2566370614359172, 1.2566370614359172, 0.525, {0.0, 0.0, 0.0}, 0.0, 0.0, 0.0, {0.0, -4.195, -22.3174}, 0.395, 0.71, 2, 0., 1, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, {0.12602297662251627, 0.12602297662251627, 0.004725922783198983, 0.5410520681182421, 0.0, 0.0, -1, GearMount::nose}, 0.565, 1210000.0},
+        {{-5.342, -0.46, 3.0576}, 0.0, 1.335176877775662, 0.0, 0.0, 0.0, -1.5707963267948966, 1.5707963267948966, 0.7, {0.0, 0.0, 0.0}, 0.0, 0.0, 0.0, {-5.342, -4.02, 2.0671}, 0.53, 1.397, 2, 0., 2, 1.981, 0.25, 0.0, 0.1, 0.9, 0.15707963267948966, {0.3666610132953868, 0.3666610132953868, 0.01690963088672041, 0.0, 0.0, 0.0, 0, GearMount::wingL}, 0.62, 1420000.0},
+        {{5.342, -0.46, 3.0576}, 0.0, -1.335176877775662, 0.0, 0.0, 0.0, 1.5707963267948966, 1.5707963267948966, 0.7, {0.0, 0.0, 0.0}, 0.0, 0.0, 0.0, {5.342, -4.02, 2.0671}, 0.53, 1.397, 2, 0., 2, 1.981, 0.25, 0.0, 0.1, 0.9, 0.15707963267948966, {0.3666610132953868, 0.3666610132953868, 0.01690963088672041, 0.0, 0.0, 0.0, 1, GearMount::wingR}, 0.62, 1420000.0},
+        {{0.0, -2.0, 4.0546}, 1.5707963267948966, 0.0, 0.0, 0.0, 0.2, 1.5707963267948966, 0.0, 0.7, {0.0, 0.0, 0.0}, 0.0, 0.0, 0.0, {0.0, -4.02, 4.0546}, 0.53, 0.965, 2, 0., 1, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, {0.14065499678671015, 0.14065499678671015, 0.008454815443360205, 0.0, 0.0, 0.0, -1, GearMount::keel}, 0.38, 1090000.0},
     }},
     // B737-200
     {"B737-200", 3, {

@@ -83,7 +83,7 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     }
     leg_travel.fill(commands.gear_down?1.:0.);
     flight.leg_fraction=leg_travel;
-    for(int i=0;i<3;i++)strut_travel[i]=flight.wheels[i].compression_m;
+    for(int i=0;i<spec.leg_count;i++)strut_travel[i]=flight.wheels[i].compression_m;
     input.touch.throttle=commands.stick.throttle;
     task.hold_height=flight.altitude_m;
     task.hold_heading=flight.heading_deg;
@@ -237,9 +237,14 @@ void AircraftSlot::condition_crew(){
 void AircraftSlot::update_gear(Actuators& a){
     double drag=0.,yaw=0.;
     const double supply=systems.gear_pressure();
-    for(int i=0;i<3;++i){
-        const auto& strut=structure.part(NoseGear+i);
-        const double side=i==0?0.:i==1?-1.:1.;
+    std::array<bool,2> braking{};
+    for(int i=0;i<spec.leg_count;++i){
+        const auto& strut=structure.part(gear_part(i));
+        const auto* geometry=gear_leg(spec.id,i);
+        const bool detailed=geometry && geometry->support.active();
+        const double lateral=detailed?geometry->pivot.x:i==0?0.:i==1?-spec.main_y_m:spec.main_y_m;
+        const int channel=brake_channel(spec,i);
+        a.strut_compression_m[i]=strut_travel[i];
         auto& travel=leg_travel[i];
         if(strut.detached){
             a.strut_connected[i]=false;
@@ -250,22 +255,23 @@ void AircraftSlot::update_gear(Actuators& a){
             // attachment and pressure can transmit load. A jam freezes one leg.
             travel=move(travel,a.gear,speed*saturate((strut.integrity()-.29)/.59));
             a.strut_connected[i]=travel>.99;
-            const auto pose=gear_pose(spec,i,travel);
+            if(channel>=0 && a.strut_connected[i])braking[channel]=true;
+            const auto pose=gear_pose(spec,i,travel,strut_travel[i]);
             const auto nested=gear_pose(spec,i,0.);
             const auto delta=pose.point(strut.center,strut_travel[i]*.5)-nested.point(strut.center);
             a.moving_cg+=delta*(strut.mass/std::max(spec.dry_mass,1.));
         }
         const auto pose=gear_pose(spec,i,travel);
         const double relative=pose.exposed-a.gear+.13*std::abs(pose.door)/1.33+.18*pose.leaves/1.41;
-        const double contribution=(i==0?.0046:.0074)*relative;
+        const double contribution=(detailed?.0194*geometry->support.mass_share/.047:i==0?.0046:.0074)*relative;
         drag+=contribution;
-        yaw+=side*contribution*spec.main_y_m/spec.span_m;
+        yaw+=lateral*contribution/spec.span_m;
         if(!i)yaw+=strut.center.x*.0046*(relative+a.gear)/spec.span_m;
     }
     a.aero.drag+=drag;
     a.aero.yaw_bias+=yaw;
     if(!a.strut_connected[0])a.steer=0.;
-    for(int i=1;i<3;++i)if(!a.strut_connected[i])a.pedal[i-1]=0.;
+    for(int i=0;i<2;++i)if(!braking[i])a.pedal[i]=0.;
 }
 
 void AircraftSlot::advance_fans(){
@@ -282,13 +288,14 @@ void AircraftSlot::advance_fans(){
 }
 
 void AircraftSlot::update_wheels(){
-    for(int i=0;i<3;i++){
+    for(int i=0;i<spec.leg_count;i++){
         auto& wheel=flight.wheels[i];
-        const bool present=!structure.part(NoseGear+i).detached;
+        const bool present=!structure.part(gear_part(i)).detached;
         if(!present)wheel={};
         const double radius=gear_wheel_radius(spec,i);
-        const double brake=leg_travel[i]<.995 && !commands.gear_down?1.:
-            i==0?0.:std::max(commands.brake,commands.pedal[i-1]);
+        const int channel=brake_channel(spec,i);
+        const double brake=channel<0 && wheel.count?0.:leg_travel[i]<.995 && !commands.gear_down?1.:
+            channel<0?0.:std::max(commands.brake,commands.pedal[channel]);
         const double ground_rate=wheel.speed_mps/radius;
         if(wheel.down && present) {
             const double contact=saturate(wheel.load_n/(flight.mass_kg*gravity*.18));
@@ -421,8 +428,11 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     if(escape.hood_lost)a.aero.drag+=.019;
     update_gear(a);
     double stroke=0.;
-    for(int i=0;i<3;++i)if(!structure.part(NoseGear+i).detached)
-        stroke+=(i==0?.2:.4)*std::abs(leg_travel[i]-previous_legs[i]);
+    for(int i=0;i<spec.leg_count;++i)if(!structure.part(gear_part(i)).detached){
+        const auto* leg=gear_leg(spec.id,i);
+        const double share=leg && leg->support.active()?leg->support.mass_share/.047:(i==0?.2:.4);
+        stroke+=share*std::abs(leg_travel[i]-previous_legs[i]);
+    }
     systems.actuator_flow(litres,stroke/fixed_dt);
     a.gust_north=gust.north;a.gust_east=gust.east;a.gust_up=gust.up;
     const double elevation=atlas.surface(flight.latitude_deg,flight.longitude_deg);
@@ -472,7 +482,7 @@ void AircraftSlot::enter_wreck(End why) {
 
 void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
     if(!(joules>0.) || !std::isfinite(joules))return;
-    if(part>=Pylon0 && part<part_count){
+    if(pylon(part)){
         auto& mount=avionics.mounts[part-Pylon0];
         if(mount.attached() && mount.tank())mount.dent(point,joules);
     }
@@ -482,7 +492,7 @@ void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
     double path=1.;
     for(int section=part;section>Keel;section=structure.part(section).parent){
         const auto& support=structure.part(section);
-        const double transfer=section>=Pylon0?.081:section>=WingL && section<=WingR?.187:
+        const double transfer=pylon(section)?.081:section>=WingL && section<=WingR?.187:
             section==Nose || section==Tail?.865:section==RootL || section==RootR?.628:
             section==MotorL || section==MotorR?.613:.377;
         path*=transfer*std::sqrt(support.integrity());
@@ -558,7 +568,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
             const int id=cell.bounds.part;
             const auto& p=structure.part(id);
             if(!p.active || p.detached)continue;
-            const bool gear=id>=NoseGear && id<=GearR;
+            const bool gear=gear_part_id(id);
             if(gear && systems.state().controls.gear<.43)continue;
             const bool panel=(id>=RootL && id<=WingR) || (id>=StabL && id<=FinR);
             const Vec half=cell.bounds.half;

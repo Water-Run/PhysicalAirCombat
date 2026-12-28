@@ -228,6 +228,13 @@ json escape_results(const AircraftSlot& a) {
 double recovery_heat(double ambient_c,double airspeed_squared){
     return rounded(saturate((ambient_c+50.+.85*airspeed_squared/2010.)/700.));
 }
+template<typename T>
+json leg_series(const AircraftSlot& a,const T& values){
+    json out=json::array();
+    for(int i=0;i<a.spec.leg_count;++i)out.push_back(values[i]);
+    return out;
+}
+
 json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     auto& f=a.flight;
     auto& s=a.systems.state();
@@ -322,9 +329,14 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     const auto mode=[](const WingFlex& wing){
         return json::array({rounded(wing.bend_m,1.e5),rounded(wing.second_m,1.e5),rounded(wing.twist_rad,1.e5)});
     };
-    json kinematics=json::array();
-    for(int i=0;i<6;i++){
-        const auto pose=gear_pose(a.spec,i,i<3?a.leg_travel[i]:ctrl.gear);
+    json kinematics=json::array(),spin=json::array(),steering=json::array(),rolling=json::array();
+    for(int i=0;i<max_legs;i++){
+        if(i<a.spec.leg_count){
+            spin.push_back(rounded(a.rotation[i]));
+            steering.push_back(rounded(f.wheels[i].steer_rad,1.e6));
+            rolling.push_back(rounded(f.wheels[i].speed_mps));
+        }
+        const auto pose=gear_pose(a.spec,i,i<a.spec.leg_count?a.leg_travel[i]:ctrl.gear,a.strut_travel[i]);
         json angles=pose.angles();
         if(const auto* leg=gear_leg(a.spec.id,i);leg && leg->axles>1)angles.push_back(pose.bogie_pitch);
         kinematics.push_back(std::move(angles));
@@ -346,7 +358,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
                         rounded(wing.actuator_watts,1.),rounded(wing.aileron.moment,10.),
                         rounded(wing.aileron.torque,10.),wing.aileron.jammed});
     }
-    return {
+    json result={
         {"cabinPa",rounded(a.cabin.pressure_pa,1.)},{"oxygenMasks",a.cabin.released},{"maskDrop",vector(a.cabin.drop)},
         {"qbar",rounded(f.qbar_pa,10.)},{"recoveryHeat",recovery_heat(f.static_air_c,f.tas_mps*f.tas_mps)},
         {"finSupport",{rounded(a.structure.section_health(Tail)*a.structure.section_health(FinL)),
@@ -364,10 +376,10 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"angles",{rounded(f.roll_deg),rounded(f.pitch_deg),rounded(f.heading_deg)}},
         {"intake",{{rounded(s.intake[0].ramp),rounded(s.intake[0].depression),rounded(s.intake[0].delivery),s.intake[0].angle},
                     {rounded(s.intake[1].ramp),rounded(s.intake[1].depression),rounded(s.intake[1].delivery),s.intake[1].angle}}},
-        {"gear",rounded(ctrl.gear)},{"wheel",{rounded(a.rotation[0]),rounded(a.rotation[1]),rounded(a.rotation[2])}},
-        {"noseSteer",rounded(f.wheels[0].steer_rad,1.e6)},
-        {"compression",a.strut_travel},{"legs",a.leg_travel},{"mechanism",std::move(kinematics)},{"wheelRate",a.wheel_rate},
-        {"wheelMps",{rounded(f.wheels[0].speed_mps),rounded(f.wheels[1].speed_mps),rounded(f.wheels[2].speed_mps)}},
+        {"gear",rounded(ctrl.gear)},{"wheel",std::move(spin)},
+        {"noseSteer",rounded(f.wheels[0].steer_rad,1.e6)},{"legSteer",std::move(steering)},
+        {"compression",leg_series(a,a.strut_travel)},{"legs",leg_series(a,a.leg_travel)},
+        {"mechanism",std::move(kinematics)},{"wheelRate",leg_series(a,a.wheel_rate)},{"wheelMps",std::move(rolling)},
         {"surfaces",{rounded(ctrl.steer),rounded(ctrl.roll),rounded(ctrl.pitch),rounded(ctrl.yaw),
               rounded(ctrl.flaps),rounded(ctrl.speed_brake)}},
         {"canopy",rounded(a.canopy)},{"sweep",rounded(a.sweep)},{"lamps",a.nav_lights&&s.powered&&a.alive()},
@@ -381,6 +393,21 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"externalLeakKgS",rounded(leak_kg_s,1.e5)},{"storesCd",rounded(v.drag(a.spec),1.e8)},
         {"flex",{mode(flex.wing[0]),mode(flex.wing[1])}},{"tailFlex",rounded(flex.tail_m)}
     };
+    if(a.spec.leg_count>3){
+        // The peer rig and ACR require the same piston, tyre and end-buffer
+        // movement as the local view, even when no instruments are requested.
+        auto& struts=result["strutMotion"]=json::array();
+        for(int i=0;i<a.spec.leg_count;++i){
+            const auto& wheel=f.wheels[i];
+            const auto* fit=gear_leg(a.spec.id,i);
+            if(fit && fit->stroke>0. && wheel.count>0 &&
+               std::abs(wheel.piston_m+wheel.tyre_m+wheel.buffer_m-wheel.compression_m)<1.e-6){
+                struts.push_back({rounded(wheel.piston_m,1.e6),rounded(wheel.tyre_m,1.e6),
+                                  rounded(wheel.buffer_m,1.e6),fit->radius});
+            }else struts.push_back(json::array());
+        }
+    }
+    return result;
 }
 json instruments(const AircraftSlot& a) {
     const auto& s=a.systems.state();
@@ -479,7 +506,7 @@ json instruments(const AircraftSlot& a) {
         {"water",a.water_contact},{"waterWorkJ",rounded(a.water.crush_work)},{"ingestion",a.water.ingestion},
         {"floodedLitres",rounded(a.water.flooded*1000.)},{"displacementM3",rounded(a.water.displaced)},
         {"peakG",rounded(crew.peak_positive)},{"minG",rounded(crew.peak_negative)},{"crew",std::move(seats)},
-        {"maxG",a.spec.limit_g},{"tempC",rounded(a.ambient)},{"gearLoad",a.impact_load},{"tireC",a.tire_temperature},{"tireWear",a.tire_wear},
+        {"maxG",a.spec.limit_g},{"tempC",rounded(a.ambient)},{"gearLoad",leg_series(a,a.impact_load)},{"tireC",leg_series(a,a.tire_temperature)},{"tireWear",leg_series(a,a.tire_wear)},
         {"integrity",rounded(a.structure.integrity(),10000.)},{"destroyed",a.end==End::shattered},
         {"limitG",rounded(a.positive_g_limit)},{"negativeG",rounded(a.negative_g_limit)},
         {"contactEnergy",rounded(a.contact_energy)},{"sink",rounded(a.previous_sink)},{"blackout",rounded(crew.blackout)},{"redout",rounded(crew.redout)},
@@ -582,6 +609,25 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         wind_across(w.mission,a.geo(),w.time(),a.frame(),a.spec.span_m,a.spec.length_m);
     auto& state=frame["state"];
     if(a.surface_work.part>=0)state["surfaceWork"]=surface_meter(a.surface_work);
+    if(a.spec.leg_count>3 && a.end!=End::shattered){
+        auto& groups=state["tyres"]=json::array();
+        auto& struts=state["struts"]=json::array();
+        for(int i=0;i<a.spec.leg_count;++i){
+            const auto& wheel=a.flight.wheels[i];
+            const auto* fit=gear_leg(a.spec.id,i);
+            struts.push_back({{"pistonM",rounded(wheel.piston_m,1.e6)},{"strokeM",fit?fit->stroke:0.},
+                {"tyreM",rounded(wheel.tyre_m,1.e6)},{"bufferM",rounded(wheel.buffer_m,1.e6)},
+                {"springJ",rounded(wheel.elastic_j,100.)},{"lossW",rounded(wheel.dissipation_w,100.)},
+                {"bufferN",rounded(wheel.buffer_n,100.)}});
+            auto& rows=groups.emplace_back(json::array());
+            for(int k=0;k<wheel.count;++k){
+                const auto& patch=wheel.tyres[k];
+                rows.push_back({{"point",vector(patch.point)},{"force",vector(patch.force)},
+                    {"loadN",rounded(patch.load_n,100.)},{"stroke",rounded(patch.compression_m,1.e6)},
+                    {"speed",rounded(patch.speed_mps)}});
+            }
+        }
+    }
     const auto& flight=a.flight;
     const double rh=moisture(w.mission,gust,flight.altitude_m);
     state["airC"]=rounded(flight.static_air_c,100.);
@@ -836,7 +882,7 @@ struct Session {
             controls.mounts_kg=s.mounts_kg;
             next->elastic.equilibrate(f,controls,next->structure.wing_integrity());
             // A static display does not run the JSB suspension transient.
-            // Resolve the same three spring reactions at the selected mass.
+            // Resolve the same support compression at the selected mass.
             const double stroke=s.airborne?0.:next->spec.static_compression(f.mass_kg);
             next->strut_travel.fill(stroke);
             for(auto& leg:f.wheels)leg.compression_m=stroke;

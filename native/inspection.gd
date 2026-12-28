@@ -62,6 +62,7 @@ static func label(idx:int,model:String)->String:
     if model=="J-10A" and idx in [9,10]:return "左鸭翼" if idx==9 else "右鸭翼"
     if model in SINGLE_FIN and idx==11:return "垂尾"
     if model in ["F-20","J-7G","J-10A","J-12"] and idx==7:return "发动机"
+    if idx==35 and model=="A340-313":return "中央起落架"
     if idx>=24:return preload("res://aircraft_inventory.gd").role_name(model,idx-24)
     if idx>=16:return "发动机 %d"%(idx-13)
     return PARTS[idx] if idx>=0 and idx<PARTS.size() else "组件 %d"%idx
@@ -171,6 +172,7 @@ static func group_data(data:Dictionary,rows:Array)->Dictionary:
         if not parts.has(i):parts[i]={}
         parts[i].merge(row,true)
     if rows.is_empty():
+        if data.own.get("legs",[]).size()>3 and not parts.has(35):parts[35]={"id":35}
         for i in 16:
             if (data.own.motors.size()==1 and i==8) or (i==12 and data.own.id in SINGLE_FIN):continue
             if not parts.has(i):parts[i]={"id":i}
@@ -193,7 +195,7 @@ static func warning(parts:Dictionary)->int:
         var level:float=[0.,11.,25.,48.,65.,60.,99.,71.,112.][kind]+(1.-float(row.get("health",1.)))*8.
         if i<3:level+=5.
         if i>=CREW:level+=39.
-        elif i>=24:level-=15.
+        elif i>=24 and i<35:level-=15.
         if level>score:
             score=level
             worst=int(i)

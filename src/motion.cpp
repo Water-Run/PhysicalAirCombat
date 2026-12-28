@@ -217,7 +217,7 @@ Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const 
     // The first corner may already have destroyed the shared support.
     if(cell.bearing_cell>=0 && structure.volume(id).strain.at(cell.bearing_cell)>=1.f)return {};
     const auto law=structure.compaction(id);
-    if(id<Pylon0 || floor.water)return strike_floor(body,floor,local,cell.area,cell.depth,h,law);
+    if(!pylon(id) || floor.water)return strike_floor(body,floor,local,cell.area,cell.depth,h,law);
     // The unconstrained response is a demand only. Apply the bounded
     // impulse exactly once, and recompute work from actual point speeds.
     auto candidate=body;

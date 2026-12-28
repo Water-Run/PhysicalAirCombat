@@ -6,6 +6,8 @@
 
 ![三架 F-15C 在清晨的云层上方编队，阳光映在座舱和垂尾上](media/flight/eagle-00540-04.webp)
 
+*图 1　清晨的 F-15C 编队。三架飞机在同一时刻飞过云顶。*
+
 从[第一次飞行](simulation/flight.md)顺读，每篇末尾都能翻到下一篇。准备做试验，可以直接去[接地](simulation/gear.md)或[回放](simulation/replay.md)。想先听一听，打开[四次敲击](media/listen/panels.wav)，再到[声音与传播](simulation/sound.md)对着频谱找区别。
 
 **看动作**　[离架后的转弯](simulation/sensors.md#从机翼下方到云层上方)　·　[米格放轮与近景](simulation/gear.md#从关着的轮舱看到放下的机轮)　·　[双机交会慢放](../README.md#断口之后时间还在走)　·　[空油和带油对照](simulation/damage.md#为什么有时能看到火球)
@@ -60,7 +62,7 @@
 | 飞行动力学与机载系统 | [物理设计](physical-world.md) · [动力学来源](flight-model.md) · [电力与液压](accessory-power.md) · [挂架与外油](external-stores.md) |
 | 结构、碰撞与声音 | [翼段与接触](structural-flight.md) · [飞行与碰撞验收](flight-regressions.md) · [声场与录音](physical-audio.md) · [基础音效库](sound.md) |
 | 机型、资料和验证 | [机型总表](requirements/aircraft.md) · [批次计划](fleet-plan.md) · [原型核查](route-models.md) · [加载图与重拍](photographs.md) · [几何记录](geometry.md) · [活动件、受力与破坏](model-verification.md) |
-| 逐机记录 | [歼-10A](firebird.md) · [三叉戟 1E](trident.md) · [歼-8I](shenyang.md) · [图-154M](tupolev.md) · [米格、歼-12 与 F-15C 等机型](geometry.md) |
+| 逐机记录 | [歼-10A](firebird.md) · [三叉戟 1E](trident.md) · [歼-8I](shenyang.md) · [经国号](chingkuo.md) · [图-154M](tupolev.md) · [A340-313](a340-gear.md) · [米格、歼-12 与 F-15C 等机型](geometry.md) |
 | 地图、地物和机场 | [海峡地景](terrain.md) · [近岸水域与地基](coast.md) · [铁路、地铁与轻轨](railways.md) · [道路与桥隧](transport.md) · [机场和照片](airfields.md) |
 | 跨进程与协作 | [房间服务与角色](../server/README.md) · [命令和 MCP](console.md) · [飞行问答、附图与数据范围](flight-agent.md) |
 | 参与开发 | [构建与复现](build.md) · [架构与目录](architecture.md) · [开源依赖](../third_party/README.md) · [开发记录](development-log.md) · [交接入口](HANDOFF.md) · [需求索引](requirements/inputs.md) |

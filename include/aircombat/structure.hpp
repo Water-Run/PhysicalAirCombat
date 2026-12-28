@@ -18,9 +18,18 @@ enum Part {
     Keel, Nose, Tail, RootL, RootR, WingL, WingR, MotorL, MotorR,
     StabL, StabR, FinL, FinR, NoseGear, GearL, GearR, ExtraMotor,
     Pylon0=ExtraMotor+max_engines-2, Pylon1, Pylon2, Pylon3, Pylon4, Pylon5, Pylon6, Pylon7,
-    Pylon8, Pylon9, Pylon10, part_count
+    Pylon8, Pylon9, Pylon10, AuxGear0, AuxGear1, AuxGear2, part_count
 };
-static_assert(part_count-Pylon0==max_stations);
+static_assert(AuxGear0-Pylon0==max_stations && part_count-AuxGear0==max_legs-3);
+constexpr bool pylon(int part){return part>=Pylon0 && part<AuxGear0;}
+constexpr int gear_part(int index){return index<3?NoseGear+index:AuxGear0+index-3;}
+constexpr int gear_index(int id){
+    return id>=NoseGear && id<=GearR?id-NoseGear:id>=AuxGear0 && id<part_count?3+id-AuxGear0:-1;
+}
+constexpr bool gear_part_id(int id){return gear_index(id)>=0;}
+// Rows 32..60 carry the wing grid, loads and thermal overlays. The three
+// spare rows can carry wet stations or additional legs on separate aircraft.
+constexpr int material_row(int id){return id<32?id:id<AuxGear0?id+29:id+26;}
 
 constexpr int engine_part(int i) { return i<2 ? MotorL+i : ExtraMotor+i-2; }
 

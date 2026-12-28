@@ -74,11 +74,11 @@ void AircraftSlot::interact_water(Motion& body,const Floor& floor,const std::vec
         const auto& piece=structure.part(id);
         if(!piece.active || piece.detached)continue;
         auto& part=sum[id];
-        const bool gear=id>=NoseGear&&id<=GearR;
+        const bool gear=gear_part_id(id);
         const bool fin=id==FinL||id==FinR;
         const bool panel=id>=RootL&&id<=WingR;
         const bool engine=motor(id);
-        const bool solid=gear || id>=Pylon0 || engine;
+        const bool solid=gear || pylon(id) || engine;
         const double capacity=panel_limit(section_material(spec,id),piece,solid,panel);
         // Four columns per cell, sampled about the midpoints of the faces.
         // Corner order is span, thickness, chord, shared with collision_skin.

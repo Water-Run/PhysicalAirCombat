@@ -31,7 +31,8 @@ def wheel_basis(sample, k, folded, pitch, roll, rotation, link):
     aircraft frame (-Z forward), and forward wheel rotation is about -X."""
     if "wheel" not in sample:
         return None  # Older motion records only support the axle check.
-    if k == 0:
+    individual = sample.get("legSteer") or []
+    if k == 0 and not individual:
         steer = sample.get("noseSteer")
         if steer is None:
             if "steer" not in sample:
@@ -41,19 +42,37 @@ def wheel_basis(sample, k, folded, pitch, roll, rotation, link):
     else:
         u = np.clip((folded-.08)/.74, 0., 1.)
         swivel = np.deg2rad(rotation["swivel_deg"])*u*u*(3-2*u)
+        if individual:
+            require(k<len(individual),f"missing steering channel for leg {k}")
+            swivel -= individual[k]
     basis = rotation_matrix(0, pitch) @ rotation_matrix(2, roll) @ rotation_matrix(1, swivel)
     if np.any(link):
         basis = basis @ rotation_matrix(2, -roll)
-    spin = -sample["wheel"][k] if k < 3 else 0.
+    spin = -sample["wheel"][k] if k < len(sample["wheel"]) else 0.
     return basis @ rotation_matrix(0, spin)
+
+
+def gear_member(index):
+    return 13+index if index<3 else 35+index-3
 
 
 def axle_check(key, legs, nodes, samples):
     """The first axle is registered in body coordinates. Each following
     axle must have a separate spin centre aft of it, even when retracted."""
+    independent=any("support" in leg for leg in legs) or any(
+        n["name"]=="wheel" and 35<=n["part"]<=37 for n in nodes)
+    channels=len(legs) if independent else 3
+    for row in samples:
+        require(len(row["legs"])==channels,f"{key}: incomplete support travel")
+        for field in ("wheel","compression","legSteer","carrierPitch"):
+            if field in row and (field not in ("legSteer","carrierPitch") or row[field]):
+                require(len(row[field])==channels,f"{key}: incomplete {field}")
     for k, leg in enumerate(legs):
+        member=gear_member(k)
         wheels = [i for i, n in enumerate(nodes) if n["name"] == "wheel" and
-                  (n["part"] == 13+k if k < 3 else n["props"].get("leg") == k)]
+                  (n["part"] == member or (not independent and k>=3 and n["props"].get("leg")==k))]
+        require(all(nodes[i]["props"].get("leg",k)==k for i in wheels),
+                f"{key} leg {k}: wheel belongs to another support")
         tyre = leg["wheel"]
         require(len(wheels) == tyre["axles"], f"{key} leg {k}: expected {tyre['axles']} axles, found {len(wheels)}")
         if len(wheels) > 1:
@@ -78,7 +97,8 @@ def axle_check(key, legs, nodes, samples):
         for sample in samples:
             if sample["phase"] == "flight" and "compression" not in sample:
                 continue
-            travel = sample["legs"][k] if k < 3 else sample["gear"]
+            travel = sample["legs"][k] if k < channels else sample["gear"]
+            compression = sample.get("compression", [0.]*channels)[k] if k < channels else 0.
             f = np.clip((travel-.105)/.796, 0., 1.)
             folded = 1-f*f*(3-2*f)
             tuck=folded
@@ -96,12 +116,20 @@ def axle_check(key, legs, nodes, samples):
             if carrier:
                 t=np.clip((folded-carrier["pitch_start"])/(carrier["pitch_end"]-carrier["pitch_start"]),0.,1.)
                 basis_shift=np.deg2rad(carrier["pitch_deg"])*t*t*(3.-2.*t)
+                trail=np.deg2rad(carrier.get("trail_deg",0.))
+                if trail and independent:
+                    extension=.5*(tyre["axles"]-1)*tyre["axle_spacing"]*abs(np.sin(trail))
+                    u=np.clip((travel-.8)/.105,0.,1.)
+                    v=np.clip(compression/extension,0.,1.)
+                    basis_shift+=trail*(u*u*(3.-2.*u))*(1.-v*v*(3.-2.*v))
+                if sample.get("carrierPitch") and k<channels:
+                    require(abs(sample["carrierPitch"][k]-basis_shift)<.0001,
+                            f"{key} leg {k}: bogie sensor disagrees with linkage")
                 station[1]+=carrier["journal_height_m"]
                 station[2]+=.5*(tyre["axles"]-1)*tyre["axle_spacing"]
                 if basis is not None:basis=basis @ rotation_matrix(0,basis_shift)
             x, y, z = station-pivot-link
             u = np.clip((folded-.055)/.82, 0., 1.)
-            compression = sample.get("compression", [0.]*3)[k] if k < 3 else 0.
             delta=(rotation["shorten_m"]-rotation.get("extend_m",0.))*u*u*(3-2*u)
             y += np.clip(delta+compression, min(0.,delta), -y*.54)
             x, y = x*np.cos(roll)-y*np.sin(roll), y*np.cos(roll)+x*np.sin(roll)
@@ -425,7 +453,7 @@ def check(key):
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("models",nargs="*",default=["F-20","MiG-29A","F-5A","J-7G","F-15C","J-12","B737-800","J-10A","Trident-1E"])
+    cli.add_argument("models",nargs="*",default=["F-20","MiG-29A","F-5A","J-7G","F-15C","J-12","B737-800","J-10A","Trident-1E","A340-313"])
     failures=[]
     for key in cli.parse_args().models:
         try:

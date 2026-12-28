@@ -6,8 +6,11 @@ mass centre) with angles in degrees:
   id       airframe id, equal to the file stem and listed in data/fleet.json
   reference_compression_m   optional equivalent tyre and strut compression
            at empty mass plus 75% internal fuel (used by tools/aircraft.py)
-  legs     3 to 6 entries: 0 nose, 1 left main, 2 right main, then optional
-           auxiliary legs that only animate
+  legs     3 to 6 entries. Existing three-contact models keep their layout.
+  support  optional per-leg static share, spring_share, brake, mount,
+           steer_deg, crosswind_deg, clearance_m and dry mass_share.
+           A four-leg centreline installation can instead supply one
+           center_to_main_load_ratio for all four legs.
   wheel    radius, width, count (1, 2 or 4 side by side; spacing is the lateral
            distance within each pair, centre_spacing is the centre-to-centre
            separation across the strut for rows with four tyres), axles (1-3; further
@@ -15,8 +18,13 @@ mass centre) with angles in degrees:
   pivot    trunnion position
   axle     centre of the first axle at full extension; y must equal
            -contact_m[0] + radius from data/fleet.json
+  oleo     optional pressure and usable piston travel. tyre_bar is
+           gauge pressure in bar. stroke_m is mechanical travel before
+           contact with the end buffer, excluding radial tyre deflection.
+           All legs in a fitted set need per-tyre reactions.
   bogie    optional longitudinal carrier. journal_height_m is above
-           the middle axle; pitch_deg is relative to the folding leg.
+           the axle group centre; pitch_deg is relative to the folding leg.
+           Positive trail_deg lowers the rear axle in the unloaded position.
   retract  pitch_deg > 0 swings the hanging wheel forward (about +X),
            roll_deg > 0 toward +x (about +Z), roll_sine_deg adds
            sin(pi * folded), swivel_deg turns a main wheel about the
@@ -86,8 +94,87 @@ def radians(degrees):
     return degrees * (math.pi / 180.)
 
 
+BRAKES = {"NONE": -1, "LEFT": 0, "RIGHT": 1}
+MOUNTS = ("keel", "nose", "tail", "wingL", "wingR")
+
+
+def support(source, name, spec):
+    fields(source, spec, name, ("share", "spring_share", "mass_share", "steer_deg",
+                                "crosswind_deg", "brake", "mount", "clearance_m"))
+    share = number(source, spec.get("share"), name + ".share", 0., 1.)
+    spring = number(source, spec.get("spring_share", share), name + ".spring_share", .00001, 1.)
+    brake, mount = spec.get("brake"), spec.get("mount")
+    if brake not in tuple(BRAKES) or mount not in MOUNTS:
+        fail(source, f"{name} requires a brake group and a structural mount")
+    mass = number(source, spec["mass_share"], name + ".mass_share", .00001, .1) if "mass_share" in spec else None
+    return dict(share=share, spring_share=spring, mass_share=mass, brake=brake, mount=mount,
+                steer_deg=number(source, spec.get("steer_deg", 0.), name + ".steer_deg", 0., 90.),
+                crosswind_deg=number(source, spec.get("crosswind_deg", 0.), name + ".crosswind_deg", 0., 90.),
+                clearance_m=number(source, spec.get("clearance_m", 0.), name + ".clearance_m", 0., 5.))
+
+
+def station(record):
+    w = record["wheel"]
+    return record["axle"][2] + .5 * (w["axles"] - 1) * w["axle_spacing"]
+
+
+def bearings(source, gear, legs):
+    """Resolve static reference loads without constraining the moving CG."""
+    if "center_to_main_load_ratio" in gear:
+        if len(legs) != 4 or any(row["support"] for row in legs):
+            fail(source, "centre/main ratio requires nose, left, right and centre without explicit shares")
+        ratio = number(source, gear["center_to_main_load_ratio"], "center_to_main_load_ratio", .01, 4.)
+        nose, left, right, middle = legs
+        if nose["axle"][0] or middle["axle"][0] or station(nose) >= 0. or station(left) <= 0.:
+            fail(source, "expected a forward nose and a symmetric rear group")
+        # Only use the centre/main ratio from the same reference condition.
+        # The front gear is a reaction to the moment about the design CG.
+        aft = (2. * station(left) + ratio * station(middle)) / (2. + ratio)
+        front = aft / (aft - station(nose))
+        main = (1. - front) / (2. + ratio)
+        for record, share, mount, brake in ((nose, front, "nose", "NONE"), (left, main, "wingL", "LEFT"),
+                                            (right, main, "wingR", "RIGHT"), (middle, ratio * main, "keel", "NONE")):
+            record["support"] = support(source, mount, dict(share=share, mount=mount, brake=brake,
+                                                           steer_deg=31. if record is nose else 0.))
+    if not any(row["support"] for row in legs):
+        return
+    if not all(row["support"] for row in legs):
+        fail(source, "independent tyre reactions require support on every leg")
+    if abs(sum(row["support"]["share"] for row in legs) - 1.) > 1.e-6:
+        fail(source, "static leg shares must total one")
+    # Approximate installed hardware by the projected area of the wheels
+    # when no measured dry mass fraction is available. Preserve the prior
+    # total gear allowance and take it out of the basic airframe only once.
+    def weight(row):
+        w = row["wheel"]
+        return w["count"] * w["axles"] * w["radius"] * w["width"]
+    area = sum(weight(row) for row in legs)
+    for row in legs:
+        fit = row["support"]
+        if fit["mass_share"] is None:
+            fit["mass_share"] = .047 * weight(row) / area
+
+
+def tyre_contacts(legs):
+    """Leg, axle and tyre order matches the native gear table."""
+    for i, leg in enumerate(legs):
+        w, fit = leg["wheel"], leg["support"]
+        x, y, z = leg["axle"]
+        n = w["count"]
+        for row in range(w["axles"]):
+            for k in range(n):
+                lateral = (k - .5 * (n - 1)) * w["spacing"]
+                if n == 4:
+                    lateral = (-1 if k < 2 else 1) * (.5*w["centre_spacing"] + (w["spacing"] if k in (0, 3) else 0.))
+                point = (z + row*w["axle_spacing"], x + lateral, y - w["radius"])
+                yield (f"Leg{i+1}-Axle{row+1}-Tyre{k+1}", point, fit["spring_share"] / (n*w["axles"]),
+                       fit["steer_deg"] + fit["crosswind_deg"], fit["brake"])
+
+
 def leg(source, name, data, height):
-    fields(source, data, name, ("wheel", "pivot", "axle", "retract", "door", "leaves", "upright_link", "bogie"))
+    fields(source, data, name, ("wheel", "pivot", "axle", "retract", "door", "leaves", "upright_link", "bogie", "support", "oleo"))
+    support_data = support(source, name + ".support", data["support"]) if "support" in data else None
+    clearance = support_data["clearance_m"] if support_data else 0.
     w = data.get("wheel")
     fields(source, w, f"{name}.wheel",
            ("radius", "width", "count", "spacing", "centre_spacing", "axles", "axle_spacing"))
@@ -110,9 +197,9 @@ def leg(source, name, data, height):
         fail(source, f"{name}.wheel.axle_spacing must be 0 for a single axle")
     pivot = vector(source, data.get("pivot"), f"{name}.pivot")
     axle = vector(source, data.get("axle"), f"{name}.axle")
-    if abs(axle[1] + height - radius) > 1.e-3:
-        fail(source, f"{name}.axle y={axle[1]} must equal -contact_m[0] + radius "
-                     f"= {radius - height:.4f}")
+    if abs(axle[1] + height - radius - clearance) > 1.e-3:
+        fail(source, f"{name}.axle y={axle[1]} must equal -contact_m[0] + radius + clearance "
+                     f"= {radius + clearance - height:.4f}")
     # A parallel-link fork holds its axle upright as the strut folds.
     link = vector(source, data.get("upright_link", [0,0,0]), f"{name}.upright_link")
     extension = pivot[1] - axle[1] + link[1]
@@ -121,10 +208,11 @@ def leg(source, name, data, height):
     carrier=None
     if "bogie" in data:
         b=data["bogie"]
-        fields(source,b,f"{name}.bogie",("journal_height_m","pitch_deg","pitch_start","pitch_end"))
-        if count!=2 or axles!=3 or axle_spacing<=2.*radius or any(link):
-            fail(source,f"{name}.bogie requires three separated twin axles and a free hinge")
+        fields(source,b,f"{name}.bogie",("journal_height_m","pitch_deg","pitch_start","pitch_end","trail_deg"))
+        if count!=2 or axles not in (2,3) or axle_spacing<=2.*radius or any(link):
+            fail(source,f"{name}.bogie requires two or three separated twin axles and a free hinge")
         carrier={
+            "trail_deg": number(source,b.get("trail_deg",0.),f"{name}.bogie.trail_deg",-45.,45.),
             "journal_height_m": number(source,b.get("journal_height_m"),f"{name}.bogie.journal_height_m",0.,extension*.4),
             "pitch_deg": number(source,b.get("pitch_deg"),f"{name}.bogie.pitch_deg",-180.,180.),
             "pitch_start": number(source,b.get("pitch_start"),f"{name}.bogie.pitch_start",0.,.9),
@@ -180,6 +268,13 @@ def leg(source, name, data, height):
                        "width": number(source, leaf.get("width"), f"{tag}.width", .05, 8),
                        "length": number(source, leaf.get("length"), f"{tag}.length", .05, 12),
                        "angle_deg": angle})
+    oleo = None
+    if "oleo" in data:
+        damping=data["oleo"]
+        length=extension-(carrier or {}).get("journal_height_m",0.)
+        fields(source,damping,f"{name}.oleo",("stroke_m","tyre_bar"))
+        oleo={"stroke_m":number(source,damping.get("stroke_m"),f"{name}.oleo.stroke_m",.02,length*.45),
+              "tyre_bar":number(source,damping.get("tyre_bar"),f"{name}.oleo.tyre_bar",1.,30.)}
     record = {"wheel": {"radius": radius, "width": width, "count": count,
                         "spacing": spacing, "axles": axles, "axle_spacing": axle_spacing,
                         "centre_spacing": centre},
@@ -187,7 +282,7 @@ def leg(source, name, data, height):
               "retract": {"pitch_deg": pitch, "roll_deg": roll, "roll_sine_deg": roll_sine,
                           "swivel_deg": swivel, "shorten_m": shorten,
                           "pitch_sine_deg":pitch_sine, "roll_start":roll_start, "leaf_start":leaf_start},
-              "door": door, "leaves": leaves, "bogie":carrier}
+              "door": door, "leaves": leaves, "bogie":carrier, "support":support_data, "oleo":oleo}
     row = pivot + [radians(pitch), radians(roll), radians(roll_sine), radians(swivel),
                    shorten, radians(door["angle_deg"] if door else 0.),
                    radians(leaves[0]["angle_deg"] if leaves else 0.), radius] + link
@@ -204,7 +299,7 @@ def mirrored(record, flip):
         return [v[0] * s, v[1], v[2]]
 
     r, door = record["retract"], record["door"]
-    return {"wheel": record["wheel"], "pivot": point(record["pivot"]),
+    return {"wheel": record["wheel"], "bogie":record["bogie"], "oleo":record["oleo"], "pivot": point(record["pivot"]),
             "axle": point(record["axle"]), "upright_link":point(record["upright_link"]),
             "retract": {**r, "roll_deg": r["roll_deg"] * s,
                         "roll_sine_deg": r["roll_sine_deg"] * s,
@@ -219,7 +314,7 @@ def load(path, fleet, *, with_records=False):
         data = json.loads(path.read_text("utf-8"))
     except (OSError, ValueError) as error:
         fail(path, str(error))
-    fields(path, data, "root", ("id", "legs", "reference_compression_m"))
+    fields(path, data, "root", ("id", "legs", "reference_compression_m", "center_to_main_load_ratio"))
     name = data.get("id")
     if name != path.stem or not re.fullmatch(r"[A-Za-z0-9._-]+", str(name)):
         fail(path, f"id {name!r} does not match the file name")
@@ -239,8 +334,24 @@ def load(path, fleet, *, with_records=False):
         record, row = leg(path, f"legs[{index}]", item, height)
         records.append(record)
         rows.append(row)
-    if mirrored(records[1], True) != mirrored(records[2], False):
+    tandem = len(records)>=4 and all(r["support"] and r["support"]["crosswind_deg"]>0. for r in records[:4])
+    if tandem:
+        # The two sides can fold in opposite longitudinal directions.
+        # Only their deployed footprints have to reflect across the datum.
+        pairs=[(0,3),(1,2)] + ([(4,5)] if len(records)==6 else [])
+        for a,b in pairs:
+            left,right=mirrored(records[a],True),mirrored(records[b],False)
+            if any(left[k]!=right[k] for k in ("wheel","axle")):
+                fail(path, f"tyre footprints of legs {a} and {b} are not mirrored")
+    elif mirrored(records[1], True) != mirrored(records[2], False):
         fail(path, "legs 1 and 2 must be mirror images about the centre plane")
+    bearings(path, data, records)
+    if any(row["oleo"] for row in records):
+        if not all(row["oleo"] and row["support"] for row in records):
+            fail(path, "every tyre needs a registered pressure and strut when oleos are present")
+        reference=data.get("reference_compression_m",.112)
+        if any(row["oleo"]["stroke_m"]<=reference for row in records):
+            fail(path, "usable oleo stroke must exceed reference compression")
     return list(zip(rows,records)) if with_records else rows
 
 
@@ -257,7 +368,14 @@ def generate(source):
            "// Landing gear per airframe: trunnion position, wheel radius and signed",
            "// retraction angles in radians. Body axes are right / up / aft; positive",
            "// pitch swings the hanging wheel forward, positive roll toward +x.",
-           "// Legs: 0 nose, 1 left main, 2 right main, 3-5 auxiliary (animation only).",
+           "// Detailed installations map one ground reaction per physical tyre.",
+           "enum class GearMount {keel,nose,tail,wingL,wingR};",
+           "struct GearSupport {",
+           "    double share{},spring_share{},mass_share{},steer{},crosswind{},clearance{};",
+           "    int brake=-1; // 0 left, 1 right, -1 unbraked",
+           "    GearMount mount=GearMount::keel;",
+           "    bool active() const {return spring_share>0.;}",
+           "};",
            "struct GearLegData {",
            "    Vec pivot;",
            "    double pitch,roll,roll_sine,swivel,shorten,door,leaves,radius;",
@@ -269,6 +387,9 @@ def generate(source):
            "    double centre_spacing{};",
            "    int axles=1;",
            "    double axle_spacing{},journal_height{},bogie_pitch{},pitch_start{},pitch_end=1.;",
+           "    double trail_pitch{};",
+           "    GearSupport support{};",
+           "    double stroke{},tyre_pa{};",
            "};",
            "struct GearSetData {",
            "    std::string_view id;",
@@ -284,7 +405,8 @@ def generate(source):
             has_bogie=any(record["bogie"] for row,record in rows)
             for index,(row,record) in enumerate(rows):
                 wheel=record["wheel"]
-                transverse=wheel["count"]==4 or record["bogie"] or (index==0 and (record["axle"][0]!=0. or has_bogie))
+                fit=record["support"]
+                transverse=fit or wheel["count"]==4 or record["bogie"] or (index==0 and (record["axle"][0]!=0. or has_bogie))
                 # The three-component fork offset has a fixed position
                 # even when a trailing scalar is omitted on older gear.
                 extra = ", {" + fmt(row[11:14]) + "}" if any(row[11:]) or transverse else ""
@@ -292,11 +414,20 @@ def generate(source):
                     controls=row[14:]+[0.]*(17-len(row))
                     extra+=", "+fmt(controls)+", {"+fmt(record["axle"])+"}, "
                     extra+=fmt([wheel["width"],wheel["spacing"],wheel["count"]])
+                    b=record["bogie"] or {}
                     if wheel["count"]==4:extra+=", "+fmt([wheel["centre_spacing"]])
-                    if record["bogie"]:
-                        b=record["bogie"]
-                        extra+=", 0., "+fmt([wheel["axles"],wheel["axle_spacing"],b["journal_height_m"],
-                            radians(b["pitch_deg"]),b["pitch_start"],b["pitch_end"]])
+                    if fit or b:
+                        if wheel["count"]!=4:extra+=", 0."
+                        extra+=", "+fmt([wheel["axles"],wheel["axle_spacing"],b.get("journal_height_m",0.),
+                            radians(b.get("pitch_deg",0.)),b.get("pitch_start",0.),b.get("pitch_end",1.)])
+                    if fit or b.get("trail_deg"):
+                        extra+=", "+fmt([radians(b.get("trail_deg",0.))])
+                    if fit:
+                        extra+=", {"+fmt([fit["share"],fit["spring_share"],fit["mass_share"],radians(fit["steer_deg"]),
+                            radians(fit["crosswind_deg"]),fit["clearance_m"],BRAKES[fit["brake"]]])
+                        extra+=", GearMount::"+fit["mount"]+"}"
+                        if (oleo:=record["oleo"]):
+                            extra+=", "+fmt([oleo["stroke_m"],oleo["tyre_bar"]*1.e5])
                 elif any(row[14:]):
                     extra+=", "+fmt(row[14:])
                 out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:11]) + extra + "},")

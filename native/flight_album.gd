@@ -3,6 +3,10 @@
 extends RefCounted
 const REGIONS:={"fuzhou":["福州",[[26.057,119.31,12000.0,16000.0],[25.96604,119.51856,6200.0,6400.0],[25.98086,119.62761,7400.0,6400.0],[25.935,119.75,9420.0,10020.0]]],"hualien":["花莲",[[23.96,121.6,8864.0,8144.0]]],"taipei":["台北",[[25.04,121.56,4432.0,4040.0]]],"xiamen":["厦门",[[24.594,118.097,7200.0,8000.0],[24.469,118.1,6800.0,8000.0],[24.501,117.957,7600.0,6800.0],[24.589,118.248,8000.0,8000.0],[24.721,118.143,7400.0,8800.0]]]}
 const PHOTOS:=[
+    {"id":"rhine-cloud","subject":"air:A340-313","caption":"云海之上","scene":"rhine-cloud","weather":2,"hour":18.31,"day":20635,"lat":26.002,"lon":119.301,"focus":Vector2(0.5,0.45)},
+    {"id":"rhine-gear","subject":"air:A340-313","caption":"四条支柱放下","scene":"rhine-gear","weather":3,"hour":5.68,"day":20636,"lat":26.002,"lon":119.301,"focus":Vector2(0.5,0.45)},
+    {"id":"rhine-turn","subject":"air:A340-313","caption":"高空转向厦门湾","scene":"rhine-turn","weather":1,"hour":15.2,"day":20643,"lat":24.534599,"lon":118.114998,"focus":Vector2(0.5,0.45)},
+    {"id":"rhine-night","subject":"air:A340-313","caption":"沿岸灯火","scene":"rhine-night","weather":0,"hour":18.74,"day":20636,"lat":24.534599,"lon":118.114998,"focus":Vector2(0.5,0.45)},
     {"id":"archer-turn","subject":"store:5","caption":"离架转弯  ·  云顶交会","scene":"fulcrum-launch","weather":1,"hour":13.89,"day":20633,"lat":26.002,"lon":119.301,"requires":"MiG-29A:5","focus":Vector2(0.53,0.43)},
     {"id":"archer-flight","subject":"store:5","caption":"机翼下方  ·  近景","scene":"fulcrum-launch","weather":1,"hour":17.96,"day":20633,"lat":26.002,"lon":119.301,"requires":"MiG-29A:5","focus":Vector2(0.48,0.45)},
     {"id":"archer-break","subject":"store:5","caption":"俯看云层  ·  弧线","scene":"fulcrum-launch","weather":1,"hour":17.96,"day":20633,"lat":26.002,"lon":119.301,"requires":"MiG-29A:5","focus":Vector2(0.5,0.46)},

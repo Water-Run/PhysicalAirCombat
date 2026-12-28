@@ -81,7 +81,7 @@ struct Fracture {
         const double step=pitch*(sheet?.81:1.);
         const auto count=[&](double d){return std::clamp(int(std::ceil(d/step)),1,18);};
         const int nx=count(length),ny=count(height),nz=count(depth),size=nx*ny*nz;
-        const bool reinforced=part==Keel || part==GearL || part==GearR || part==MotorL || part==MotorR ||
+        const bool reinforced=part==Keel || (gear_part_id(part)&&part!=NoseGear) || part==MotorL || part==MotorR ||
                               (part>=ExtraMotor && part<Pylon0);
         const double toughness=(reinforced?1.25:sheet?.83:.92)*(.23+.77*integrity)*(1.-.47*fire);
         const Vec half{length/(2.*nx),height/(2.*ny),depth/(2.*nz)};
