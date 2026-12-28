@@ -7,6 +7,7 @@ import math
 import os
 import sys
 import unittest
+from tempfile import TemporaryDirectory
 from xml.etree import ElementTree
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -54,6 +55,10 @@ class Trident(unittest.TestCase):
     def test_retract_and_four_abreast(self):
         self.assertEqual([leg["wheel"]["count"] for leg in LEGS],[2,4,4])
         self.assertEqual([leg["wheel"]["axles"] for leg in LEGS],[1,1,1])
+        for leg in LEGS[1:]:
+            row=leg["wheel"]
+            self.assertGreater(row["centre_spacing"],2*row["spacing"])
+            self.assertAlmostEqual(row["centre_spacing"]+2*row["spacing"],1.25)
         config={**CONFIG,"sandbox":0}
         up=self.sim.request("stand",config=config,steps=4)["own"]["mechanism"]
         self.assertAlmostEqual(up[0][1],math.pi/2)
@@ -65,6 +70,10 @@ class Trident(unittest.TestCase):
         sample["wheel"]["spacing"]=sample["wheel"]["width"]*.95
         with self.assertRaises(SystemExit):
             gear.leg(Path("four.json"),"main",sample,SPEC["contact_m"][0])
+        sample=copy.deepcopy(LEGS[1])
+        sample["wheel"]["centre_spacing"]=.2
+        with self.assertRaises(SystemExit):
+            gear.leg(Path("clearance.json"),"main",sample,SPEC["contact_m"][0])
         sample=copy.deepcopy(LEGS[1])
         sample["retract"]["shorten_m"]=.1
         with self.assertRaises(SystemExit):
@@ -88,6 +97,19 @@ class Trident(unittest.TestCase):
         self.assertGreater(layout[8]["center"][0],2.)
         self.assertAlmostEqual(layout[16]["center"][0],0.)
         self.assertGreater(layout[16]["center"][2],layout[8]["center"][2])
+
+    def test_compound_linkage_fields_do_not_shift_the_axle(self):
+        rows=copy.deepcopy(LEGS)
+        for leg in rows[1:]:
+            leg["retract"].update(pitch_sine_deg=13.,roll_start=.22,leaf_start=.012)
+        with TemporaryDirectory() as tmp:
+            base=Path(tmp)
+            source=base/(KEY+".json")
+            source.write_text(json.dumps({"id":KEY,"legs":rows}),encoding="utf8")
+            values=gear.load(source,FLEET)
+            self.assertEqual(values[1][14:],[math.radians(13.),.22,.012])
+            line=gear.generate(base)
+            self.assertIn("0.22, 0.012, {-2.915, -3.1055, 1.6092}, 0.267, 0.3, 4, 0.65",line)
 
     def test_load_reversal(self):
         for sign,pitch in [(-1,-4.),(1,5.)]:

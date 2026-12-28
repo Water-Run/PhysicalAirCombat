@@ -62,6 +62,10 @@ def axle_check(key, legs, nodes, samples):
         # would orbit the axle as the tyres rolled.
         if len(legs) > 3 or len(wheels) > 1 or tyre["count"]==4 or (k==0 and leg["axle"][0]!=0.):
             offsets = [(j-.5*(tyre["count"]-1))*tyre["spacing"] for j in range(tyre["count"])]
+            if tyre["count"]==4:
+                inner=.5*tyre.get("centre_spacing",tyre["spacing"])
+                outer=inner+tyre["spacing"]
+                offsets=[-outer,-inner,inner,outer]
             for i in wheels:
                 hubs = sorted(n["local"][9:] for n in nodes if n["parent"] == i and n["name"] == "hub")
                 require(len(hubs) == len(offsets) and

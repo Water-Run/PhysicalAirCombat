@@ -239,7 +239,9 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                 constexpr int slices=6;
                 const double steering=leg?hinge.swivel:-f.wheels[0].steer_rad;
                 for(int tyre=0;tyre<set->transverse_count;++tyre){
-                    const double x=(tyre-.5*(set->transverse_count-1))*set->spacing;
+                    const double x=set->transverse_count==4?
+                        (tyre<2?-1.:1.)*(.5*set->centre_spacing+((tyre==0||tyre==3)?set->spacing:0.)):
+                        (tyre-.5*(set->transverse_count-1))*set->spacing;
                     for(int j=0;j<slices;++j){
                         auto& cell=result.emplace_back();
                         for(int bit=0;bit<8;++bit){

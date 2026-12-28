@@ -9,7 +9,8 @@ mass centre) with angles in degrees:
   legs     3 to 6 entries: 0 nose, 1 left main, 2 right main, then optional
            auxiliary legs that only animate
   wheel    radius, width, count (1, 2 or 4 side by side; spacing is the lateral
-           distance between the two wheel centres), axles (1-3; further
+           distance within each pair, centre_spacing is the centre-to-centre
+           separation across the strut for rows with four tyres), axles (1-3; further
            axles sit axle_spacing aft of the first)
   pivot    trunnion position
   axle     centre of the first axle at full extension; y must equal
@@ -87,11 +88,14 @@ def leg(source, name, data, height):
     fields(source, data, name, ("wheel", "pivot", "axle", "retract", "door", "leaves", "upright_link"))
     w = data.get("wheel")
     fields(source, w, f"{name}.wheel",
-           ("radius", "width", "count", "spacing", "axles", "axle_spacing"))
+           ("radius", "width", "count", "spacing", "centre_spacing", "axles", "axle_spacing"))
     radius = number(source, w.get("radius"), f"{name}.wheel.radius", .05, 1.5)
     width = number(source, w.get("width"), f"{name}.wheel.width", .05, 1.5)
     count = choice(source, w.get("count"), f"{name}.wheel.count", (1, 2, 4))
     spacing = number(source, w.get("spacing"), f"{name}.wheel.spacing", 0, 3)
+    centre = number(source, w.get("centre_spacing",spacing), f"{name}.wheel.centre_spacing", 0, 3)
+    if ("centre_spacing" in w and count!=4) or (count==4 and centre<=width):
+        fail(source, f"{name}.wheel.centre_spacing must clear the two middle tyres of a four-wheel row")
     axles = choice(source, w.get("axles"), f"{name}.wheel.axles", (1, 2, 3))
     axle_spacing = number(source, w.get("axle_spacing"), f"{name}.wheel.axle_spacing", 0, 3)
     if count > 1 and spacing <= width:
@@ -159,7 +163,8 @@ def leg(source, name, data, height):
                        "length": number(source, leaf.get("length"), f"{tag}.length", .05, 12),
                        "angle_deg": angle})
     record = {"wheel": {"radius": radius, "width": width, "count": count,
-                        "spacing": spacing, "axles": axles, "axle_spacing": axle_spacing},
+                        "spacing": spacing, "axles": axles, "axle_spacing": axle_spacing,
+                        "centre_spacing": centre},
               "pivot": pivot, "axle": axle, "upright_link":link,
               "retract": {"pitch_deg": pitch, "roll_deg": roll, "roll_sine_deg": roll_sine,
                           "swivel_deg": swivel, "shorten_m": shorten,
@@ -191,7 +196,7 @@ def mirrored(record, flip):
             "leaves": [{**leaf, "hinge": point(leaf["hinge"])} for leaf in record["leaves"]]}
 
 
-def load(path, fleet):
+def load(path, fleet, *, with_records=False):
     try:
         data = json.loads(path.read_text("utf-8"))
     except (OSError, ValueError) as error:
@@ -218,7 +223,7 @@ def load(path, fleet):
         rows.append(row)
     if mirrored(records[1], True) != mirrored(records[2], False):
         fail(path, "legs 1 and 2 must be mirror images about the centre plane")
-    return list(zip(rows,records))
+    return list(zip(rows,records)) if with_records else rows
 
 
 def fmt(values):
@@ -243,13 +248,14 @@ def generate(source):
            "    Vec axle{};",
            "    double width{},spacing{};",
            "    int transverse_count{};",
+           "    double centre_spacing{};",
            "};",
            "struct GearSetData {",
            "    std::string_view id;",
            "    int count;",
            f"    GearLegData legs[{LEGS}];",
            "};"]
-    sets = [(path.stem, load(path, fleet)) for path in sorted(source.glob("*.json"))]
+    sets = [(path.stem, load(path, fleet, with_records=True)) for path in sorted(source.glob("*.json"))]
     if sets:
         out.append("inline constexpr GearSetData gear_sets[] = {")
         for name, rows in sets:
@@ -265,6 +271,7 @@ def generate(source):
                     controls=row[14:]+[0.]*(17-len(row))
                     extra+=", "+fmt(controls)+", {"+fmt(record["axle"])+"}, "
                     extra+=fmt([wheel["width"],wheel["spacing"],wheel["count"]])
+                    if wheel["count"]==4:extra+=", "+fmt([wheel["centre_spacing"]])
                 elif any(row[14:]):
                     extra+=", "+fmt(row[14:])
                 out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:11]) + extra + "},")

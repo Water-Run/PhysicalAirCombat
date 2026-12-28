@@ -315,7 +315,8 @@ void joints(){
                 }
             check(std::abs(bottom+transport.gear_height_m-stroke)<.001,"wheel contact stroke");
             check(std::abs(.5*(x1+x0)-data->axle.x)<.001,"wheel footprint offset");
-            check(std::abs(x1-x0-data->width-data->spacing*(data->transverse_count-1))<.001,
+            const double row=leg?data->centre_spacing+2.*data->spacing:data->spacing;
+            check(std::abs(x1-x0-data->width-row)<.001,
                   "missing transverse tyre");
         }
     }
