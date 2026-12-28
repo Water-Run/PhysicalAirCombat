@@ -641,7 +641,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
             const double prior=section.opened_m2;
             a.dynamics.impulse(arm,local);
             a.structure.crush(part,arm,local,.134+.05*section.half.length(),
-                              patch.dissipated,cell.interval,cell.panel);
+                              patch.dissipated,cell.interval,cell.panel,cell.bearing_cell);
             a.absorb(part,arm,local,patch.dissipated);
             work[part]+=patch.dissipated;
             opened[part]+=std::max(0.,section.opened_m2-prior);
@@ -769,11 +769,12 @@ void World::update_debris(unsigned previous_serial){
         for(int j=0;j<8;++j)support[j]=d.contact_corner(j);
         for(int sub=0;sub<steps;++sub) {
             body.velocity.y-=gravity*h;
+            const auto local_floor=close && sub?floor.shifted(Vec::between(d.pos,body.pos)):floor;
             for(int j=0;j<8;++j){
                 const auto local=support[(j+sub)%8];
                 airflow(body,local,area,wind,density,h/8.);
                 if(close){
-                    auto p=strike_floor(body,floor,local,half.x*half.z*.47,half.y*1.2,h);
+                    auto p=strike_floor(body,local_floor,local,half.x*half.z*.47,half.y*1.2,h);
                     if(p.dissipated>0.){
                         auto& site=exposure[(j+sub)%8];
                         site.work+=p.dissipated;
@@ -948,6 +949,14 @@ void World::finish_wreck(AircraftSlot& a,double fraction){
         f.latitude_deg=where.lat;f.longitude_deg=where.lon;
         f.altitude_m=f.ground_m=where.alt;
         f.agl_m=0.;
+    }else if(!a.water_contact && f.agl_m<0.){
+        // A fracture front can finish after the last contact. Recenter
+        // the retired camera at the final mass, never move the packet.
+        const auto center=a.frame().world(f.mass_center).added_to(a.geo());
+        f.latitude_deg=center.lat;f.longitude_deg=center.lon;
+        f.ground_m=ground.surface(center.lat,center.lon);
+        f.altitude_m=std::max(f.ground_m,center.alt);
+        f.agl_m=f.altitude_m-f.ground_m;
     }
     f.mass_center={};
     a.structure.retire();

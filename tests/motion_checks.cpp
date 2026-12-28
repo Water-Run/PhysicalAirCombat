@@ -129,6 +129,85 @@ void swept(){
     check(energy(a)+energy(b)<e,"collision supplied energy");
     check(exchange_impulse(a,b,*hit,.091,.217).squared()<1.e-8,"double contact");
 }
+void worn_face(){
+    Structure shell(airframe("B737-800"));
+    const auto& body=shell.part(Keel);
+    const auto at=MaterialGrid::point(body,5.5,.5,3.5);
+    const int hole=MaterialGrid::at(body,at);
+    const auto& grid=shell.volume(Keel);
+    const double work=section_material(shell.spec(),Keel).specific_work()*body.mass/MaterialGrid::size;
+    shell.crush(Keel,at,{},.035,work*2.);
+    check(grid.strain[hole]>=1.f && grid.lost==1,"isolated surface opening");
+    // A stale face in the same substep cannot continue to carry load.
+    SkinCell stale;
+    stale.bounds.part=Keel;
+    stale.area=.07;stale.depth=.18;stale.bearing_cell=hole;
+    Motion sample{{25.,119.,0.},Frame(0,0,0),{0.,-5.,0.},{},{240.,250.,260.},500.};
+    MountReactions bearings{};
+    check(ground_contact(sample,{},shell,stale,{},1./480.,bearings).impulse.squared()==0.,
+          "an empty cell still supplied a support reaction");
+    // The backing cell of an adjacent patch carries a corner over the
+    // opening. The contact must stay local even with a small footprint.
+    const auto skin=collision_skin(shell,{},0.);
+    int next=-1;
+    double distance=1.e30;
+    for(const auto& cell:skin)if(cell.bounds.part==Keel && cell.bearing_cell>=0){
+        const auto gap=(cell.bounds.center-at).squared();
+        if(gap<distance){distance=gap;next=cell.bearing_cell;}
+    }
+    check(next>=0 && next!=hole,"damaged loft did not retain a supporting cell");
+    const auto before=grid.strain;
+    shell.crush(Keel,at,{},.035,1000.,-1,-1,next);
+    check(grid.strain[next]>before[next] && grid.lost==1,"backing panel was not charged");
+    for(int i=0;i<MaterialGrid::size;++i)if(i!=next)
+        check(grid.strain[i]==before[i],"one contact was charged to multiple remote cells");
+}
+
+void slope_contact(){
+    for(double grade:{-.3,-.08,0.,.08,.3})for(int hz:{120,360,480,720}){
+        const Floor floor{17.,Vec{-grade,1.,0.}.normalized(),false};
+        const Vec across{floor.normal.y,-floor.normal.x,0.};
+        const auto next=floor.shifted(across*9.);
+        check(std::abs(next.elevation-floor.elevation-9.*across.y)<1.e-10,"slope did not follow the moving origin");
+        for(double sink:{.35,5.,32.})for(double speed:{-46.,-.15,.15,46.}){
+            Motion body{{25.,119.,17.},Frame(0,0,0),across*speed-floor.normal*sink,{},{183.,267.,252.},510.};
+            body.mass_center={.13,-.06,.09};
+            const Vec local{-.75,-.5,.32};
+            body.pos.alt-=floor.normal.dot(local)/floor.normal.y;
+            const auto in=body.velocity;
+            const double initial=energy(body);
+            // A dense test block gives a coupled hard constraint. Change
+            // only the contact slope, incoming motion or clock resolution.
+            const auto patch=strike_floor(body,floor,local,.41,.28,1./hz,{3.e8,3.e8,.1});
+            check((body.velocity*body.mass-in*body.mass-patch.impulse).length()<1.e-7,
+                  "ground impulse and momentum disagree");
+            const Vec velocity=body.point_velocity(local);
+            check(std::abs(velocity.dot(floor.normal))<1.e-7,"support failed to arrest normal approach");
+            check(velocity.dot(across)*speed>=-1.e-7,"friction reversed slope travel");
+            check(std::abs(initial-energy(body)-patch.dissipated)<1.e-6 && patch.slide_j>=0. &&
+                  patch.slide_j<=patch.dissipated && patch.dissipated>0.,"inclined contact work balance");
+        }
+    }
+    const auto& spec=airframe("B737-800");
+    Structure skin(spec);
+    for(int id:{Keel,Nose,WingR,MotorR}){
+        const auto alloy=section_material(spec,id);
+        const auto crush=skin.compaction(id);
+        check(crush.plateau_pa>0. && crush.plateau_pa<=crush.dense_pa &&
+              std::abs(crush.dense_pa*crush.stroke_fraction-alloy.density*alloy.specific_work())<1.e-5,
+              "material work, terminal strain and pressure disagree");
+        Motion sample{{25.,119.,0.},Frame(0,0,0),{0.,-22.,0.},{},{200.,200.,200.},1200.};
+        auto deep=sample;
+        const double h=1./480.;
+        deep.pos.alt-=.5;
+        const auto touch=strike_floor(sample,{}, {},.003,.6,h,crush);
+        const auto compressed=strike_floor(deep,{}, {},.003,.6,h,crush);
+        check(compressed.impulse.y>touch.impulse.y &&
+              std::abs(compressed.impulse.y/(h*.003*crush.dense_pa)-1.)<.001,
+              "compaction exceeded or failed to develop the remaining metal strength");
+    }
+}
+
 void slide(){
     Motion body{{25.,119.,4.5},Frame(0,0,0),{39.,-13.,5.},{},{160.,390.,350.},460.};
     Floor floor{4.,{0,1,0},false};
@@ -157,7 +236,7 @@ void slide(){
     auto coupon=[&](double gap,double pressure){
         Motion sample{{25.,119.,4.+gap},Frame(0,0,0),{0.,-4.,0.},{},{100.,100.,100.},200.};
         const auto before=energy(sample);
-        const auto result=strike_floor(sample,floor,{},.034,.22,.002,pressure);
+        const auto result=strike_floor(sample,floor,{},.034,.22,.002,{pressure,20.*pressure,.5});
         check(result.slide_j==0. && result.slide_mps==0.,"vertical compression generated abrasion");
         if(gap>0. && gap<.008)check(std::abs(result.fraction-gap/.008)<1.e-9,"lost in-step contact time");
         check(sample.velocity.y<=1.e-7 && energy(sample)<=before,"sheet rebound added energy");
@@ -179,6 +258,6 @@ void slide(){
 }
 }
 int main(){
-    try{free_rotation();bearing_balance();swept();split_interval();slide();}
+    try{free_rotation();bearing_balance();swept();split_interval();worn_face();slope_contact();slide();}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

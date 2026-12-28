@@ -26,7 +26,8 @@ constexpr int engine_part(int i) { return i<2 ? MotorL+i : ExtraMotor+i-2; }
 
 struct SectionMaterial {
     double density,young,yield,ductility; // SI, terminal plastic strain
-    double specific_work()const{return (yield*.5/young+ductility)*yield/density;}
+    double work_strain()const{return yield*.5/young+ductility;}
+    double specific_work()const{return work_strain()*yield/density;}
     // Simply supported rectangular sheet, uniaxial compression. Frames
     // keep carrying load after the stock between them has buckled.
     double effective_width(Planform::Support panel) const {
@@ -38,6 +39,10 @@ struct SectionMaterial {
     }
 };
 SectionMaterial section_material(const Airframe&,int);
+
+struct Compaction {
+    double plateau_pa=0.,dense_pa=0.,stroke_fraction=0.;
+};
 
 struct ContactSample {
     int part;
@@ -278,14 +283,16 @@ public:
     // Apply a local change of momentum. Distribution uses the cell geometry
     // and contact radius, not a damage percentage or an animation timer.
     void strike(int part, Vec point, Vec impulse, double radius);
-    void crush(int part,Vec point,Vec impulse,double radius,double work,int interval=-1,int panel=-1);
+    void crush(int part,Vec point,Vec impulse,double radius,double work,
+               int interval=-1,int panel=-1,int bearing_cell=-1);
     std::vector<SkinLoss> take_skin();
     Vec material_point(int part,Vec) const;
     static constexpr int surface_width=64,surface_height=64;
     void field(float* rgba,const FlightState& state)const;
     double missing(int part)const;
     double residual_work(int part)const;
-    double collapse_pressure(int part)const;
+    Compaction compaction(int part)const;
+    double collapse_pressure(int part)const{return compaction(part).plateau_pa;}
     double compressive_fraction(int part)const;
     double collapse_work()const;
     void nearby(Vec point,double severity);
@@ -371,7 +378,8 @@ private:
     // exposed area independently of the deeper load-bearing volume.
     std::array<std::vector<Opening>,Pylon0> openings_;
     double shear_skin(int id,Vec hit,Vec impulse,double radius,double work);
-    double crush_solid(int id,Vec hit,double radius,double work,Vec impulse={},double* motion_work=nullptr);
+    double crush_solid(int id,Vec hit,double radius,double work,Vec impulse={},double* motion_work=nullptr,
+                       int bearing_cell=-1);
     void prune_span(int side);
     void count_cycle(Link& link,double signed_ratio);
     std::vector<SkinLoss> skin_loss_;

@@ -122,6 +122,9 @@ struct Fracture {
         }
     }
     FragmentSet release(const Motion& motion,std::array<double,part_count> mass){
+        // Positions below are relative to the surviving centre of mass.
+        // The model datum can be metres away after an asymmetric loss.
+        out.origin=motion.basis.world(motion.mass_center).added_to(motion.pos);
         auto& pieces=out.shards;
         if(pieces.empty())return std::move(out);
         // Allocate each panel's dry mass and remaining tank contents once.
@@ -178,7 +181,7 @@ FragmentSet disintegrate(const Structure& structure,const FlightState& f,double 
     Fracture fracture;
     fracture.random.value=seed;
     fracture.site=site;fracture.normal=normal;
-    fracture.out.origin=motion.pos;fracture.out.work=std::max(0.,work);
+    fracture.out.work=std::max(0.,work);
     fracture.out.fuel=f.fuel_kg;fracture.out.wet=wet;
     fracture.severity=std::sqrt(work/std::max(1.,structure.collapse_work()));
     fracture.scale=structure.spec().length_m*.487;
@@ -214,7 +217,7 @@ FragmentSet splinter(const Motion& body,Vec half,int part,double work,bool wet,u
     fracture.severity=std::sqrt(work/(body.mass*1650.));
     fracture.site=body.basis.body({0,-half.y,0});
     fracture.normal=body.basis.body({0,1,0});
-    fracture.out.origin=body.pos;fracture.out.work=work;fracture.out.wet=wet;
+    fracture.out.work=work;fracture.out.wet=wet;
     fracture.out.fuel=fuel;
     fracture.pitch=std::clamp(std::cbrt(8.*half.x*half.y*half.z/71.),.075,1.6);
     const auto id=part>=0&&part<part_count?part:Keel;
@@ -333,10 +336,23 @@ void FragmentSet::advance(Terrain& ground,Vec wind,Scenery* world){
                 if(s.center.y<floor-3.)s.sleeping=true;
             }else{
                 s.center.y=floor+radius;
-                if(!s.struck){
+                const auto kinetic=[&]{return .5*(s.mass*s.velocity.squared()+s.inertia()*s.omega.squared());};
+                const double before=kinetic();
+                const double rebound=.121+.16*s.seed;
+                const double dv=std::max(0.,-s.velocity.y)*(1.+rebound);
+                // Share the friction impulse between slip and spin.
+                // An unloaded corner cannot damp spin once per tick.
+                const double slip=std::sqrt(s.velocity.x*s.velocity.x+s.velocity.z*s.velocity.z+
+                    s.inertia()*s.omega.squared()/s.mass);
+                const double grip=std::max(0.,1.-dv*(.428+.19*s.seed)/std::max(.001,slip));
+                s.velocity.x*=grip;s.velocity.z*=grip;s.velocity.y+=dv;
+                s.omega*=grip;
+                if(!s.struck && dv>0.){
                     s.struck=true;
                     const auto patch=Vec{s.center.x,floor,s.center.z};
-                    const double energy=.5*s.mass*s.velocity.squared();
+                    // Keep energy still carried away by a glancing or
+                    // bouncing fragment out of the ground scar.
+                    const double energy=std::max(0.,before-kinetic());
                     if(energy>670.||s.heat>.16){
                         const auto site=std::find_if(marks.begin(),marks.end(),[&](const auto& previous){
                             return (patch-previous.point).squared()<31.36;
@@ -352,12 +368,6 @@ void FragmentSet::advance(Terrain& ground,Vec wind,Scenery* world){
                         }
                     }
                 }
-                const double rebound=.121+.16*s.seed;
-                const double dv=std::max(0.,-s.velocity.y)*(1.+rebound);
-                const double horizontal=std::hypot(s.velocity.x,s.velocity.z);
-                const double grip=std::max(0.,1.-dv*(.428+.19*s.seed)/std::max(.001,horizontal));
-                s.velocity.x*=grip;s.velocity.z*=grip;s.velocity.y+=dv;
-                s.omega*=std::max(.37,.931-.182*dv);
                 if(s.velocity.squared()+s.omega.squared()*s.half.squared()<.086)s.dwell+=fixed_dt;
                 else s.dwell=0.;
                 s.sleeping=s.dwell>.162;

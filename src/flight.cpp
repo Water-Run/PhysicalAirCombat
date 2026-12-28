@@ -503,7 +503,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                                        *fixed_dt/.44)),2,12);
     const double h=fixed_dt/steps;
     const bool near=f.agl_m<spec.length_m+spec.span_m*.6;
-    const Floor floor=near ? Floor::sample(atlas,geo()) : Floor{f.ground_m,{0,1,0},false};
+    const Floor plane=near ? Floor::sample(atlas,geo()) : Floor{f.ground_m,{0,1,0},false};
     const Vec initial_vel=body.velocity,initial_omega=body.omega;
     bool grounded=false;
     auto skin=collision_skin(structure,f,systems.state().controls.gear);
@@ -533,6 +533,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     flow.gradient=gust.gradient;
     for(int sub=0;sub<steps;++sub){
         body.velocity.y-=gravity*h;
+        const auto floor=near && sub?plane.shifted(Vec::between(geo(),body.pos)):plane;
         MountReactions reactions{};
         if(remesh){
             skin=collision_skin(structure,f,systems.state().controls.gear);
@@ -569,7 +570,8 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                         // a single blow at the centre of the named part.
                         const double radius=std::clamp(std::sqrt(cell.area)*.36,.062,.42);
                         const double before=p.mass;
-                        structure.crush(id,local,impulse_body,radius,contact.dissipated,cell.interval,cell.panel);
+                        structure.crush(id,local,impulse_body,radius,contact.dissipated,
+                                        cell.interval,cell.panel,cell.bearing_cell);
                         remesh|=p.mass!=before || p.detached;
                         grounded=true;
                     }
@@ -581,40 +583,12 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
             interact_water(body,floor,skin,h,false);
             grounded|=water.contact;
         }
+        // A yielding patch may still be closing. Its penetration is
+        // part of the next pressure solve. Moving the entire aircraft
+        // up by that distance would silently bypass the load path.
         body.integrate(h);
-        if(near && !floor.water && grounded){
-            // Split position projection. Resolve overlap of the remaining
-            // support after crushing, without turning positional error into
-            // a rebound impulse or paying for the same work twice.
-            double overlap=0.;
-            if(remesh){
-                skin=collision_skin(structure,f,systems.state().controls.gear);
-                project();
-                remesh=false;
-            }
-            const double altitude=(body.pos.alt-floor.elevation)*floor.normal.y;
-            const Vec up=body.basis.body(floor.normal);
-            for(const auto& cell:skin){
-                const auto id=cell.bounds.part;
-                if(structure.part(id).detached || (id>=NoseGear && id<=GearR && systems.state().controls.gear<.43))continue;
-                for(const auto arm:cell.point){
-                    const double gap=altitude+arm.dot(up);
-                    if(gap>=0.)continue;
-                    // Turn only excess travel into a position correction.
-                    // The impulse has already paid for plastic deformation.
-                    // Retain elastic compression, not another whole stroke
-                    // of uncompensated closing travel at every new point.
-                    const auto alloy=section_material(spec,id);
-                    const double strain=alloy.yield/alloy.young;
-                    overlap=std::max(overlap,-gap-cell.depth*strain);
-                }
-            }
-            if(overlap>0.){
-                body.pos=(floor.normal*overlap).added_to(body.pos);
-            }
-        }
     }
-    water_contact=grounded&&floor.water;
+    water_contact=grounded&&plane.water;
     if(water_contact && end==End::wreck)end=End::water;
     const Vec angles=body.attitude();
     f.time=life+=fixed_dt;
