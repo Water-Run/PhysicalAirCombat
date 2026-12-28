@@ -79,7 +79,25 @@ F-20 的 8.53 米为含翼尖挂载的公开构型宽度，空载几何按 NASA 
 
 位置采用相对参考重心的米制坐标。数据与[手册](https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-1.pdf#page=17)及[公开技术数据](https://www.mo.gov.cz/avis/publikace/pulstoleti_migu/komplet.pdf#page=21)比对。左右出口中心距中线 0.912 米、安装俯仰 2.15°、舱门回转中心、轮胎收纳行程与内构均为本项目拟合值。这个角度一并用于内构轴线与 JSBSim 的力矩计算。接触、显示共用机身、尾翼及发动机截面，唇口剪切、平滑插值和小整流罩保留渲染细节。蒙皮使用独立的粗糙度、金属暴露与凹凸通道，贴花不再改变接缝深度。
 
-复查以 343 个姿态和 86 个执行器节点为基础。收轮样本中，两侧各 34,698 条入口射线均通过。对从前方投影到唇口的机鼻轮廓，在唇口前重新发射同一条射线。370 像素正交扫描没有检出内构或收起的轮组外露，也没有检出舱门缝隙。两侧翼根有 70 个背面候选像素。78 个活动组中 65 组存在边与固定表面的相交候选，含转轴、支座和密封条。该检查不能排除全行程的所有干涉。侧向双机试验按接触步内插值，分别核对首碰点落在 F-15C 左内翼与米格机鼻。
+复查以 343 个姿态和 86 个执行器节点为基础。收轮样本中，两侧各 34,698 条入口射线均通过。对从前方投影到唇口的机鼻轮廓，在唇口前重新发射同一条射线。370 像素正交扫描没有检出内构或收起的轮组外露，也没有检出舱门缝隙。最新收轮帧的背面候选也为零。78 个活动组中 65 组存在边与固定表面的相交候选，含转轴、支座和密封条。该检查不能排除全行程的所有干涉。侧向双机试验按接触步内插值，分别核对首碰点落在 F-15C 左内翼与米格机鼻。
+
+
+## 机构和三维资料补查
+
+复杂机构需要同时满足放下时的接地几何、收起时的空间约束和中间行程的净空。首先识别机型与批次，然后分开记录轮轴、上铰点、减震支柱、斜撑、转向机构和各片舱门。截面不清晰时，在相同机位多比较一组角度或另一批实拍。测量值、从图上读取的比例、拟合运动曲线要分别说明。
+
+**米格-29A。** [DCS 的起落架说明，第 17 页](https://steamcdn-a.akamaihd.net/steam/apps/957110/manuals/DCS_MIG-29_Flight_Manual_EN.pdf?t=1562746628#page=17)给出的主轮规格为 840 × 290 mm。主轮向前转收 90°，最后位于进气通道上方。可在[捷克军事历史研究所与 3DČesko 的 8003 号展机](https://3dcesko.cz/mig29)查看具体机体。另有[JD24 的三维复原](https://sketchfab.com/3d-models/mikoyan-gurevich-mig-29a-fulcrum-f97323349d2f4d83bef2607235112f08)和[Pierre Drolet 的活动件说明](https://pmdrolet.artstation.com/store/56dmX/russian-fighter-jet-mikoyan-mig-29-fulcrum)供比较。后两者属于作者制作的模型，不能据此认定实物尺寸。
+
+以本次首次提交的轮组位置为基准，拟合后正向主轮中心距纵轴从 1.906 m 变为 1.184 m，轮心上移到参考面上方 0.162 m。前缘、转弯和内收共用同一支柱行程。轮组展开、收起及中间帧都保留实际轮胎。距参考重心前方 0.64 m 的截面上，距中线 1.90 m 处的下表面从 −0.269 m 变为 −0.040 m。读数只用于对比模型，不代表实机测量精度。切换到空载中立帧后才检查尾翼，单看起落架收好的一帧，平尾和方向舵可能还没回中。
+
+```sh
+python tools/orthographic.py MiG-29A --out build/outline.json
+node tools/outline_chart.mjs build/outline.json build/outline.png
+```
+
+`--baseline` 接收保留旧烘焙文件和运动日志的第二份项目根目录，用于输出轮舱截面对照。三视均以米为单位，按[Kaboldy 的三视图](https://commons.wikimedia.org/wiki/File:Mikoyan_MiG-29_3-view.svg)外轮廓选取稀疏参照点。三向不做独立缩放、仿射拉伸或局部对齐。探头、灯罩、间隙和尾段批次差异需另看特写。
+
+**米格-23MLD。** 目前仅有参数。先用[战争雷霆的 MLD 条目](https://wiki.warthunder.com/unit/mig_23mld)识别批次。[DCS 的 ML 机型](https://files.digitalcombatsimulator.com/en/files/3332941/)和[M 型公告](https://www.digitalcombatsimulator.com/en/news/2026-10-23/)只作近型线索。进一步可对照[MLD 实机](https://commons.wikimedia.org/wiki/File%3AMiG-23MLD_%2812142277663%29.jpg)、[主起落架细节](https://commons.wikimedia.org/wiki/File%3AMig-23_no._28_MW_landing_gear.JPG)、[轮舱三维资料](https://sketchfab.com/3d-models/mig-23-landing-gear-bay-6081af5b8c1b4f7db9867b21e3775d52)及[机构演示](https://www.youtube.com/watch?v=WUZfgNnz5OY)。这些是待核对来源，尚未逐帧核实该批次的运动。后续需将翼套与后掠翼分开，保留各铰点、支杆和轮轴不同步的运动，检查在收放、压缩、故障停留及断裂过程中是否穿插。
 
 ## 南昌歼-12 改进原型
 

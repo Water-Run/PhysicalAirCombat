@@ -99,7 +99,7 @@ def input_files(root, key):
 
 
 class Exterior:
-    def __init__(self, root, key):
+    def __init__(self, root, key, *, phase="clean"):
         meta, raw, log, *scene = input_files(root, key)
         latest = max(meta.stat().st_mtime_ns, raw.stat().st_mtime_ns)
         if scene:
@@ -113,10 +113,16 @@ class Exterior:
         with log.open(encoding="utf8") as stream:
             for line in stream:
                 row = json.loads(line)
-                if (row.get("phase") == "clean" and 0. <= row["gear"] < .01 and len(row["legs"]) == 3
+                if (row.get("phase") == phase and 0. <= row["gear"] < .01 and len(row["legs"]) == 3
                         and all(0. <= v < .01 for v in row["legs"]) and row["canopy"] < .01):
                     clean = row
-        require(clean is not None, f"{key} no clean retracted sample")
+        require(clean is not None, f"{key} no {phase} retracted sample")
+        if phase=="bare":
+            for i,node in enumerate(self.nodes):
+                if node["name"] in ("stabilator","rudder"):
+                    registered=np.asarray(node["absolute"])[:9]
+                    observed=np.asarray(clean["matrices"][str(i)])[:9]
+                    require(np.max(abs(registered-observed))<.005, f"{key}: {node['name']} not neutral")
         self.frame = clean["frame"]
         self.leg = np.full(len(self.nodes)+1, -1, int)
         poses = clean["matrices"]

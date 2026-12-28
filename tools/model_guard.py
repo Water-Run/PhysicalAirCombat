@@ -77,7 +77,13 @@ def axle_check(key, legs, nodes, samples):
             travel = sample["legs"][k] if k < 3 else sample["gear"]
             f = np.clip((travel-.105)/.796, 0., 1.)
             folded = 1-f*f*(3-2*f)
-            pitch, roll = np.deg2rad([rotation["pitch_deg"], rotation["roll_deg"]])*folded
+            tuck=folded
+            start=rotation.get("roll_start",0.)
+            if start:
+                u=np.clip((folded-start)/(1.-start),0.,1.)
+                tuck=u*u*(3-2*u)
+            pitch=np.deg2rad(rotation["pitch_deg"]*folded+rotation.get("pitch_sine_deg",0.)*np.sin(np.pi*folded))
+            roll=np.deg2rad(rotation["roll_deg"])*tuck
             roll+=np.deg2rad(rotation["roll_sine_deg"])*np.sin(np.pi*folded)
             basis = wheel_basis(sample, k, folded, pitch, roll, rotation, link)
             x, y, z = axle-pivot-link

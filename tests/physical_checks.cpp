@@ -261,7 +261,7 @@ void joints(){
     const auto& spec=airframe("MiG-29A");
     auto position=[&](int i,double k){
         auto pose=gear_pose(spec,i,k);
-        const auto rest=Vec{i?(i==1?-1.:1.)*spec.main_y_m:0.,-spec.gear_height_m+(i?.406:.276),i?spec.main_x_m:spec.nose_x_m};
+        const auto rest=Vec{i?(i==1?-1.:1.)*spec.main_y_m:0.,-spec.gear_height_m+gear_wheel_radius(spec,i),i?spec.main_x_m:spec.nose_x_m};
         return pose.point(rest);
     };
     for(int i=0;i<3;i++){
@@ -269,6 +269,12 @@ void joints(){
         check(up.y>down.y+1.,"gear did not clear its ground station");
         check(i?up.z<down.z-1.:up.z>down.z+1.,"gear folded in wrong direction");
         check(gear_pose(spec,i,0.).door==0.,"stowed fairing not closed");
+        if(i){
+            const auto duct=std::abs(spec.units[i-1].point.x);
+            check(std::abs(up.x)>duct-.12 && std::abs(up.x)+gear_wheel_radius(spec,i)<spec.plan.ribs[0].span,
+                  "retracted main wheel outside intake shoulder");
+            check(up.y>.11 && up.y<.22,"retracted tyre centre outside upper recess");
+        }
         auto last=up;
         for(int n=1;n<=240;n++){
             const auto next=position(i,n/240.);
