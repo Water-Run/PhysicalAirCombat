@@ -8,12 +8,14 @@ static func install_satellite(image:Image)->void:
     if satellite==null or satellite.get_width()!=image.get_width():
         satellite=ImageTexture.create_from_image(image)
 
-const LAYERS:=["地形","卫星影像","夜航","分层设色","实时云图","铁路网","地铁与轻轨","高速铁路"]
+const LAYERS:=["地形","卫星影像","夜航","分层设色","实时云图","铁路网","地铁与轻轨","高速铁路",
+    "高速公路","快速路与干线","快速公交 BRT"]
 var air:AIR
 var weather_view:SubViewport
 var weather_shader:ShaderMaterial
 var weather_mode:=0
 var rail_map:=preload("res://rail_map.gd").new()
+var road_map:=preload("res://rail_map.gd").new()
 var last_cloud:=-999.
 var cloud_geometry:=[]
 const MAP=preload("res://shaders/chart.gdshader")
@@ -115,6 +117,7 @@ func sync(frame:Dictionary)->void:
         chart.set_shader_parameter("has_image",true)
     if layer_index==4:_clouds()
     if layer_index in [5,6,7] and is_instance_valid(ground):rail_map.open(ground.data_root)
+    if layer_index in [8,9,10] and is_instance_valid(ground):road_map.open(ground.data_root,"roads-map.rlm")
     coordinates.emit(readout(cursor if pointing else size*.5))
     canvas.queue_redraw()
 
@@ -182,6 +185,7 @@ func _paint()->void:
         var y:=fposmod(center.y,d)+i*d
         canvas.draw_line(Vector2(0,y),Vector2(size.x,y),grid_color)
     if layer_index in [5,6,7]:rail_map.draw(canvas,geo,center,unit,-1 if layer_index==5 else layer_index-5)
+    if layer_index in [8,9,10]:road_map.draw(canvas,geo,center,unit,layer_index-8)
     var seen:={}
     var chosen:=int(packet.get("selected_runway",-1))
     for i in fields.size():

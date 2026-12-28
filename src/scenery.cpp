@@ -150,8 +150,11 @@ struct Sector {
                 if(std::abs(dx)>bound || std::abs(dz)>bound)continue;
                 const double u=type==0?3.7:type==1?3.2:0.;
                 const Frame turn(-v[6]/radians,0.,0.);
-                const auto cell=solid({dx,v[2]+(v[4]-u)*.5-point.alt,dz},{v[3],v[4]+u,v[5]},turn,
-                                       type==0?SolidKind::footprint:type==1?SolidKind::infill:type==4?SolidKind::platform:SolidKind::pier);
+                // Tunnel portals and bus platforms share the rigid box
+                // format with supports, but are ordinary structures.
+                const auto kind=type==1?SolidKind::infill:type==4?SolidKind::platform:
+                                type==3 && v[7]<5.5f?SolidKind::pier:SolidKind::footprint;
+                const auto cell=solid({dx,v[2]+(v[4]-u)*.5-point.alt,dz},{v[3],v[4]+u,v[5]},turn,kind);
                 if(includes(cell,{},range))out.push_back(cell);
                 if(type==1 && v[4]>34.){
                     const auto roof=solid({dx,v[2]+v[4]+1.13-point.alt,dz},

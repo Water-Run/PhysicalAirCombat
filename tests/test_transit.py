@@ -123,5 +123,39 @@ class Railways(unittest.TestCase):
         self.assertEqual(size,counts["excluded_infill"])
 
 
+class Roads(unittest.TestCase):
+    def test_routes(self):
+        pages,labels=chart(CITY/"roads-map.rlm")
+        self.assertEqual({c for x,y,c in pages},{0,1,2,4,5,6,8,9,10})
+        report=json.loads((CITY/"transport.json").read_text("utf8"))
+        self.assertEqual(report["labels"],len(labels))
+        self.assertGreater(sum(1 for q in labels if q[3]&4),40)
+        self.assertEqual(report["flat_segments"]+report["bridge_segments"],
+                         report["total_segments"]+report["excluded_segments"])
+        self.assertGreater(report["bridge_seams"],500)
+        self.assertGreater(report["bus_seams"],0)
+        self.assertGreater(report["road_portals"],0)
+        self.assertGreater(report["rail_portals"],0)
+        self.assertGreater(report["raised_bus_platforms"],0)
+
+    def test_portals_and_platforms(self):
+        report=json.loads((CITY/"transport.json").read_text("utf8"))
+        records=json.loads((CITY/"districts.json").read_text("utf8"))
+        portals=platforms=canopies=0
+        for record in records:
+            with (CITY/(record["key"]+".blocks")).open("rb") as f:
+                f.seek(40)
+                values=np.fromfile(f,"<f4").reshape(-1,10)
+            frame=values[values[:,7]==6.]
+            self.assertEqual(len(frame)%7,0)
+            self.assertTrue(np.all(frame[:,9]==3.))
+            portals+=len(frame)//7
+            platforms+=int(np.sum(values[:,7]==7.))
+            canopies+=int(np.sum((values[:,7]==8.) & (values[:,5]>2.)))
+        self.assertEqual(portals,report["rail_portals"]+report["road_portals"])
+        self.assertEqual(platforms,report["bus_platforms"])
+        self.assertEqual(platforms,canopies)
+
+
 if __name__=="__main__":
     unittest.main()

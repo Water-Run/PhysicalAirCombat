@@ -7,11 +7,12 @@ const KEY:=["地面","高架","隧道","层位待核"]
 var cells:Array=[]
 var stops:Array=[]
 var initialized:=false
+var unknown:=false
 
-func open(root:String)->void:
+func open(root:String,filename:String="railway-map.rlm")->void:
     if initialized:return
     initialized=true
-    var file:=FileAccess.open(root+"/city/railway-map.rlm",FileAccess.READ)
+    var file:=FileAccess.open(root+"/city/"+filename,FileAccess.READ)
     if file==null:return
     var tag:=file.get_buffer(4).get_string_from_ascii()
     if tag not in ["RM01","RM02"]:return
@@ -31,6 +32,7 @@ func open(root:String)->void:
         var coords:Variant=bytes_to_var(bytes)
         if not coords is PackedVector2Array or coords.size()!=2*count:return
         cells.append([Vector2(x+.5,z+.5)*20000.,type%4,coords,type/4])
+        if type%4==3:unknown=true
     var length:=file.get_32()
     if length>1000000 or file.get_position()+length!=file.get_length():return
     var names:Variant=JSON.parse_string(file.get_buffer(length).get_string_from_utf8())
@@ -61,7 +63,7 @@ func draw(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int=-1)->voi
         canvas.draw_circle(point,2.6,Color("ffe098"))
         canvas.draw_string_outline(font,point+Vector2(7.,5.),stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13,4,Color("121923"))
         canvas.draw_string(font,point+Vector2(7.,5.),stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13,C.INK)
-    var entries:=4 if service in [-1,1] else 3
+    var entries:=4 if unknown and service in [-1,1] else 3
     canvas.draw_rect(Rect2(17,15,297 if entries==4 else 207,32),Color("0b1420df"))
     for i in entries:
         var p:=Vector2(24.+67*i,31.)

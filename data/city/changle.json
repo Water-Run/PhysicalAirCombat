@@ -15,18 +15,20 @@
   "stats": {
     "buildings": 232,
     "tagged": 3,
-    "bridge_m": 53092,
-    "decks": 4387,
-    "piers": 1035,
-    "road_m": 562600,
-    "max_joint_error_mm": 0.0,
-    "max_open_error_mm": 0.0,
-    "bridge_runs": 331,
-    "infill": 10846
+    "bridge_m": 53081.4,
+    "decks": 4389,
+    "piers": 947,
+    "road_m": 574178.22,
+    "bridge_runs": 287,
+    "infill": 10845,
+    "transport_clearance": 1,
+    "piers_omitted": 94,
+    "transport_fittings": 532,
+    "busway_m": 0.0
   },
   "settlements": {
     "model": "settlement-2",
-    "urban": 8645,
+    "urban": 8644,
     "suburbs": 2039,
     "rural": 44,
     "hills": 118

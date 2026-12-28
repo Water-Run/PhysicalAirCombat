@@ -61,18 +61,29 @@ func probe(lon:float,lat:float,alt:float)->bool:
     var roads:=0
     var facades:=0
     var buildings:=0
+    var sampled:=0
+    var offset:=0.
+    var curvature:=tan(deg_to_rad(geo.lat))*.5*PI/(180.*geo.north_scale)
     for zone in city.districts.values():
         for page in zone.pages:
             if page.node==null:continue
             if page.network:roads+=1
             else:facades+=1
+            var points:PackedVector3Array=page.node.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+            if points.is_empty():return false
+            var local:=points[points.size()/2]
+            var actual:Vector3=zone.global_transform*local
+            actual.x+=actual.x*actual.z*curvature
+            var target:=geo.delta(zone.origin[0]-local.z/zone.north,zone.origin[1]+local.x/zone.east,local.y,false)
+            offset=maxf(offset,actual.distance_to(target))
+            sampled+=1
         for page in zone.block_pages:
             if page.object!=null:buildings+=1
     var glow:=ground.urban_light(geo)
     print("Near ",lat,", ",lon," terrain ",ground.origin," road pages ",roads,
           " facades ",facades," buildings ",buildings," deck segments ",city.decks.count,
-          " glow ",glow," districts ",city.districts.size())
-    return roads>0 and facades>0 and buildings>0 and glow>0. and city.decks.count>0 and city.decks.count<city.decks.total
+          " glow ",glow," districts ",city.districts.size()," projected ",sampled," worst m ",offset)
+    return roads>0 and facades>0 and buildings>0 and glow>0. and city.decks.count>0 and city.decks.count<city.decks.total and offset<.15
 
 func offshore(point:Array)->bool:
     geo.set_origin(point)
@@ -126,6 +137,19 @@ func railway_archive()->bool:
     print("Railway chart ",chart.cells.size()," pages ",chart.stops.size()," stations, rail pairs ",gauges.size())
     return gauges.size()==6 and chart.stops.size()>1000
 
+func road_archive()->bool:
+    var chart:=preload("res://rail_map.gd").new()
+    chart.open(data,"roads-map.rlm")
+    var modes:={}
+    for row in chart.cells:modes[int(row[3])*4+int(row[1])]=true
+    for mode in [0,1,2,4,5,6,8,9,10]:
+        if not modes.has(mode):return false
+    var transit:=0
+    for stop in chart.stops:
+        if int(stop[3])&4:transit+=1
+    print("Road chart ",chart.cells.size()," pages, ",transit," bus stops")
+    return transit>40 and chart.stops.size()>1000
+
 func run()->void:
     grain=ImageTexture.create_from_image(Image.create_empty(4,4,false,Image.FORMAT_RGBA8))
     var fields:Array=JSON.parse_string(FileAccess.get_file_as_string(data+"/airfields.json"))
@@ -151,6 +175,9 @@ func run()->void:
         return
     if not railway_archive():
         fail("Rail profiles or chart")
+        return
+    if not road_archive():
+        fail("Road and transit chart")
         return
     for rock in [[21.75849331,120.82506384,50.],[25.21839912,119.66889202,40.]]:
         if not offshore(rock):

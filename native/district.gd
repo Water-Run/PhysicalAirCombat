@@ -270,11 +270,16 @@ func open(path:String,detail:Texture2D,low:bool,key_:String,surface_:ShaderMater
 func sync(geo:GEO,air:Dictionary) -> void:
     if not started:
         return
-    position=geo.local(origin,false)
+    # Apply convergence per vertex in all three district materials.
+    # Applying it only to the district centre displaces the bridge edges.
+    position=Vector3((origin[1]-geo.lon)*geo.east_scale,-geo.alt,(geo.lat-origin[0])*geo.north_scale)
     visible=position.length()<reach+21000.
     if not visible:
         return
     scale=Vector3(geo.east_scale/east,1.,geo.north_scale/north)
+    var convergence:=tan(deg_to_rad(geo.lat))*.5*PI/(180.*geo.north_scale)
+    facades.set_shader_parameter("convergence",convergence)
+    for mat in lod_materials:mat.set_shader_parameter("convergence",convergence)
     for key in ["night","extinction","haze"]:
         facades.set_shader_parameter(key,air[key])
         box_surface.set_shader_parameter(key,air[key])

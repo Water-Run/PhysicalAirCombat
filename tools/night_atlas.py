@@ -52,7 +52,8 @@ def raster(city,records,west,north,span_x,span_y,w_px,h_px,clearance):
                 b=xyz[mask,2:].mean(axis=1)
                 length=np.linalg.norm((b-a)[:,[0,2]],axis=1)
                 mid=(a+b)*.5
-                add(network,mid[:,0],mid[:,2],length*np.minimum(width[mask],36.)/1920.)
+                # Higher bits carry lane and direction tags for shading.
+                add(network,mid[:,0],mid[:,2],length*np.mod(width[mask],64.)/1920.)
     # Retain individual luminous clusters close to the camera. Mipmaps
     # preserve integrated coverage when the building geometry is culled.
     glow=gaussian_filter(buildings,.92)*.48+gaussian_filter(buildings,2.9)*.24+buildings*.28
