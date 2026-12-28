@@ -76,80 +76,63 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const f20=p.id==="F-20",eagle=p.id==="F-15C",freedom=p.id==="F-5A",compact=f20||freedom;
   const link=(mig?fulcrumLegs:eagle?eagleLegs:f20?sharkLegs:freedomLegs).legs[index];
   const r=link.wheel.radius,t=link.wheel.width;
-  const pivot:V=[link.pivot[0]+(mig?side*t*.64:0),link.pivot[1],link.pivot[2]];
+  const pivot:V=[link.pivot[0],link.pivot[1],link.pivot[2]];
   const main=group(parent,"gear swing",pivot);
-  const cx=pos[0]-pivot[0], cz=pos[2]-pivot[2], l=height+pivot[1]-r;
+  const cx=pos[0]-pivot[0],cz=pos[2]-pivot[2],l=height+pivot[1]-r;
   const slider=group(main,"oleo",[cx,-l,cz]);
   slider.userData.extension=l;
-  if(mig&&!nose)slider.userData.origin=[side*t*.64,0,0];
+  // Rotate the complete lower fork about the axle centre. Its chrome
+  // piston is coaxial with the sleeve even when folded through 90 deg.
+  if(mig&&!nose)slider.userData.origin=[0,0,0];
   const discSet=group(slider,"wheel");
-  const fat=nose?.056:compact?.049:.072;
-  const elbow=mig&&!nose?.37:.86;
-  rod(main,p.strut,[0,0,0],[cx*elbow,-l*.53,cz],fat*1.19,fat,16);
-  rod(main,p.strut,[cx*elbow,-l*.53,cz],[cx,-l*.74,cz],fat,fat*1.05,16);
-  rod(main,p.darkMetal,[cx,-l*.708,cz],[cx,-l*.774,cz],fat*1.15);
-  rod(slider,p.chrome,[0,0,0],[0,.48,0],fat*.71,fat*.71,16);
-  rod(slider,p.strut,[0,.04,0],[0,.168,0],fat*1.1);
-  // On the Fulcrum the contact point lies outboard of the swivelling fork.
-  const transverse=mig?side*t*.64:0;
-  main.position.x-=transverse;
-  // Fold the drag link toward the inside of the forward-retracting nose bay.
-  const brace=(z:number)=>nose&&!mig?-z:mig&&!nose?z*.316:z;
-  panelMount();
-  function panelMount(){
-    const aft=nose?-.22:mig?.119:.25;
-    const drop=.51*l;
-    const yoke=(f:number):number=>cx*(mig&&!nose?f*.376:f);
-    rod(main,p.strut,[yoke(.74),-drop,cz],[cx*.28,.064,cz+aft],.036,.046,12);
-    rod(main,p.darkMetal,[cx*.49,-drop*.49,cz+aft*.56],[cx*.469,-drop*.41,cz+aft*.63],.053);
-    for(const j of [-1,1]){
-      const link=j*(nose?.04:compact?.033:.064);
-      rod(main,p.strut,[yoke(.878)+link,-l*.61,cz],[yoke(.82)+link,-l*.398,cz+brace(.187)],.018,.022,9);
-      rod(main,p.chrome,[yoke(.82)+link,-l*.398,cz+brace(.187)],[link,0,cz+brace(freedom?.31:.36)],.012,.016,9);
-      rod(main,p.steel,[yoke(.82)+link-.027,-l*.398,cz+brace(.187)],[yoke(.82)+link+.027,-l*.398,cz+brace(.187)],.022);
-    }
-    rod(main,p.darkMetal,[yoke(.874),-l*.51,cz],[yoke(.88),-l*.585,cz],fat*1.17);
-    if(nose && mig){
-      for(const sign of [-1,1]){
-        rod(main,p.strut,[sign*.036,-.542,.007],[sign*.145,.005,-.187],.024,.034,9);
-        rod(slider,p.steel,[sign*.035,.038,0],[sign*.129,.123,-.226],.025);
-        rod(slider,p.strut,[sign*.129,.123,-.226],[sign*.076,.304,-.043],.022);
-      }
-    }
-  }
-  if(nose && mig) {
-    for (const sign of [-1,1]) wheel(discSet,p,r,t,sign*t*.82,mig);
-    rod(slider,p.steel,[-t*1.45,0,0],[t*1.45,0,0],fat*.77);
-  } else {
-    const offset=transverse;
-    if(mig)discSet.position.x=offset;
-    wheel(discSet,p,r,t,mig?0:offset,mig);
-    if(Math.abs(offset)>.01){
-      rod(slider,p.strut,[0,0,0],[offset*1.84,0,0],fat);
-    } else {
-      rod(slider,p.steel,[-t*.64,0,0],[t*.64,0,0],fat*.68);
-      for(const s of [-1,1])rod(slider,p.strut,[0,.15,0],[s*t*.62,0,0],fat*.44,fat*.38,10);
+  const fat=nose?.044:compact?.042:.058;
+  const stroke=Math.max(link.retract.shorten_m,Math.min(.345,.328*l));
+  const crown=r+fat*1.39;
+  const cuff=l-stroke-crown-.018;
+  const axis=(f:number):V=>[cx*clamp(f/.63),-cuff*f,cz*clamp(f/.63)];
+  rod(main,p.strut,axis(0),axis(.63),fat*1.19,fat,20);
+  rod(main,p.strut,axis(.60),axis(1.),fat,fat*1.05,20);
+  rod(main,p.darkMetal,axis(.915),axis(1.),fat*1.15,fat*1.15,21);
+  for(const f of [.087,.524,.741,.942])rod(main,p.steel,axis(f-.018),axis(f+.018),fat*1.19,fat*1.19,20);
+  // The fork rises clear of the shoulder before returning to the
+  // piston. A post drawn to the axle directly would pierce the tread.
+  const neck:V=[0,crown,0];
+  rod(slider,p.chrome,neck,[0,l-cuff+.055,0],fat*.71,fat*.71,22);
+  rod(slider,p.strut,neck,[0,crown+.054,0],fat*.92,fat*.96,21);
+  const twin=nose&&mig;
+  if(twin){
+    for(const sign of [-1,1])wheel(discSet,p,r,t,sign*t*.82,mig);
+    // The nose wheels run on either side of a single central post.
+    rod(slider,p.strut,[0.,0.,0.],neck,.036,.041,19);
+    rod(slider,p.steel,[-t*1.45,0,0],[t*1.45,0,0],fat*.77,fat*.77,20);
+  }else{
+    wheel(discSet,p,r,t,0,mig);
+    const arm=nose?.018:compact?.023:.033;
+    for(const sign of nose?[-1,1]:[-side]){
+      const x=sign*(t*.513+arm+.009);
+      const bend:V=[x,crown-arm*.76,.017],end:V=[x,.083,.014];
+      rod(slider,p.strut,neck,bend,arm*1.11,arm,18);
+      rod(slider,p.strut,bend,end,arm,arm*1.04,18);
+      rod(slider,p.strut,end,[x,0,0],arm*1.04,arm*1.18,16);
+      rod(slider,p.steel,[x,0,0],[0.,0.,0.],arm*1.37,arm*1.12,22);
+      line(slider,p.black,[[x,.052,.044],[x,crown*.54,.054],[x,crown,.066],[0,crown+.03,.034]],.0054,7,3);
     }
   }
-  // Folding torque links, shock collars, brake line, drag brace.
-  for (const s of [-1,1]) {
-    const x=s*fat*.68;
-    rod(slider,p.darkMetal,[x,.09,.045],[x,.21,.122],.014);
-    rod(slider,p.strut,[x,.21,.122],[x,.31,.038],.017);
-    rod(slider,p.chrome,[x-.012,.21,.122],[x+.012,.21,.122],.018);
+  const pin=mig||nose?.14:compact?.053:.074;
+  rod(main,p.darkMetal,[-pin,0,-.015],[pin,0,-.015],fat*.94,fat*.94,20);
+  const aft=nose?-.185:mig?.094:compact?.158:.226;
+  for(const sign of [-1,1]){
+    const x=sign*fat*.84;
+    const brace:V=[cx*.62+x,-cuff*.48,cz+aft*.54];
+    rod(main,p.strut,[sign*pin*.79,0,aft*.27],brace,fat*.29,fat*.38,13);
+    rod(main,p.chrome,brace,[cx+x,-cuff*.78,cz],fat*.37,fat*.31,13);
+    rod(main,p.steel,[brace[0]-.018,brace[1],brace[2]],[brace[0]+.018,brace[1],brace[2]],.017,.017,12);
   }
-  rod(main,p.strut,[cx*(mig?.36:.93),-l*.55,cz],[cx*.38,-l*.31,cz+brace(.28)],fat*.49);
-  rod(main,p.steel,[cx*.38,-l*.31,cz+brace(.28)],[0,0,cz+brace(.255)],fat*.42);
-  rod(main,p.strut,[0,0,cz+brace(.255)],[cx*.2,-l*.196,cz+brace(.226)],fat*.56);
-  const pin=mig||nose?.14:compact?.042:.074;
-  rod(main,p.darkMetal,[-pin,0,-.015],[pin,0,-.015],fat*.83);
-  for (const f of [.18,.36,.54]) {
-    const x=cx*(mig&&!nose?.554:1.62)*f;
-    rod(main,p.steel,[x,-l*f,cz*f*1.88],[x,-l*f-.025,cz*f*1.88],fat*1.23);
-  }
-  const hose=mig&&!nose?(f:number)=>side*.061+cx*f:(f:number)=>cx+.052+f*.03;
-  line(main,p.black,[[mig&&!nose?side*.047:.047,0,0],[hose(.353),-l*.505,cz],[hose(.846),-l*.785,cz+.067],
-    [hose(1.),-l+.09,cz+.056]],.009,6,4);
+  const hose:V[]=[.083,.39,.63,.83,.968].map(f=>{
+    const [x,y,z]=axis(f);
+    return [x+(side||1)*fat*.87,y,z+fat*.83];
+  });
+  line(main,p.black,hose,.006,7,3);
   // Shock strut / wheel yoke. The wheel bearings swivel with the
   // bogie, independently of rotation about the axle.
   function fixture(parent:Parent,where:V,taxi=false){
@@ -184,15 +167,15 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     // Wheel and folding link share the same door outline, but sit at
     // different depths. Follow the strut line into the outer bearing and
     // preserve the continuous rolled lip around the two moving leaves.
-    const middle=f20?.849:.669,tyreDepth=f20?-.535:-.464;
+    const middle=f20?.786:.669,tyreDepth=f20?-.555:-.485;
     const rim=Math.hypot((x-middle)/.554,z/.532);
-    const tyre=tyreDepth+(f20?.215:.222)*rim*rim;
+    const tyre=tyreDepth+.102*rim**2+.10*rim**4;
     const along=clamp((x-middle)/(Math.abs(hx)-middle));
     // Roll the cover around the support at the trunnion. Its outer
     // margin returns to the undisturbed contour at the door hinge.
     const dz=wz-hz-.076;
-    const brace=f20?-.455+.097*along+1.32*dz*dz-.073*Math.exp(-((x-1.742)**2/.026+(dz-.247)**2/.015)):
-      -.417+.093*along+1.52*dz*dz-.085*Math.exp(-((x-1.58)**2/.025+(dz-.228)**2/.015));
+    const brace=f20?-.472+.097*along+1.32*dz*dz-.073*Math.exp(-((x-1.742)**2/.026+(dz-.247)**2/.015)):
+      -.438+.093*along+1.52*dz*dz-.085*Math.exp(-((x-1.58)**2/.025+(dz-.228)**2/.015));
     const crown=(a:number,b:number)=>.5*(a+b-Math.hypot(a-b,.039));
     const pocket=crown(tyre,brace);
     const outboard=smooth((Math.abs(hx)-x)/.177);
@@ -214,23 +197,33 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
       box(lip,p.frame,[side*(u+.175),(depth+y1)*.5,z],[.35,y1-depth,.018]);
     }
   }
-  panel.position.set(hx,envelope(hx,hz),hz);
+  // A straight pin sits below the lowest point of its curved sill.
+  // Otherwise a corner sweeps outwards through the fixed cheek.
+  const pinLevel=nose&&compact?Math.min(...Array.from({length:33},(_,i)=>
+    envelope(hx,hz+doorLength*(i/32-.5))))-.004:envelope(hx,hz);
+  panel.position.set(hx,pinLevel,hz);
   for(const entry of link.leaves){
     const [lx,,lz]=entry.hinge;
     const ly=envelope(lx,lz);
     const leaf=group(parent,entry.label,[lx,ly,lz]);
     const dir=entry.label==="inner leaf"?1:-1;
+    // The two forward Fulcrum covers need their butt line near the
+    // middle of the curved rise, not at the outer edge of the duct.
+    // This lets the inner leaf turn inward clear of the rotating tyre.
     const xB=lx+side*dir*entry.width;
-    contourPanel(leaf,p.covers[1],p.strut,[lx,ly,lz],lx,xB,lz-entry.length*.5,lz+entry.length*.5,
-                 envelope,.014,18,32,mig?bayForward:undefined);
-    if(mig)for(const z of (entry.label==="forward leaf"?[-.193,.086,.53]:[-.53,0,.53])){
+    const seam=compact?.016:mig?.010:.006;
+    const endGap=compact?.038:mig?.012:.006;
+    contourPanel(leaf,p.covers[1],p.strut,[lx,ly,lz],lx+side*dir*seam,xB-side*dir*.006,
+                 lz-entry.length*.5+endGap,lz+entry.length*.5-endGap,
+                 envelope,.014,28,34,mig?(x=>bayForward(x)+.018):undefined);
+    if(mig)for(const z of (entry.label==="forward leaf"?[-.126,.086,.53]:[-.53,0,.53])){
       // The outer hinge barrels follow the curved perimeter. Their
       // knuckles stay inside the skin, clear of the aerodynamic face.
       const pin=(s:number):V=>[side*dir*.018,envelope(lx+side*dir*.018,lz+s)-ly+.023,s];
       rod(leaf,p.darkMetal,pin(z-.048),pin(z+.048),.010);
     }
   }
-  if(mig&&!nose)lamp=fixture(panel,[-side*.269,.073,-.348]);
+  if(mig&&!nose)lamp=fixture(panel,[-side*.159,.041,.172]);
   if(nose){
     // Mount to the strut below the fuselage, so it retracts with the leg.
     const y=mig?-.615:-.46;
@@ -242,8 +235,12 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   // The forward outside corner of the F-20 door follows the sweep of
   // the leading edge. Keep a strip of fixed skin ahead of the cut.
   const leading=f20&&!nose?(x:number)=>-.141+.584*(Math.abs(x)-1.467)+.076:undefined;
-  contourPanel(door,p.covers[nose?0:1],p.strut,[px,py,pz],px,px+doorSide*w,pz-doorLength*.5,pz+doorLength*.5,
-               envelope,.020,22,32,leading);
+  const gap=compact&&!nose?.015:.006;
+  const endGap=nose?.008:compact?.036:mig?.012:.006;
+  const cut=nose&&freedom?.046:0.;
+  contourPanel(door,p.covers[nose?0:1],p.strut,[px,py,pz],px+doorSide*gap,px+doorSide*(w-(mig&&!nose?.039:compact&&!nose?.018:.007)),
+               pz-doorLength*.5+endGap-cut,pz+doorLength*.5-endGap,
+               envelope,.016,32,40,leading);
   return s=>{
     const lift=1-smooth((s.gear-.105)/.796);
     const r=link.retract as typeof link.retract & {pitch_sine_deg?:number,roll_start?:number};
@@ -253,10 +250,6 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     panel.rotation.z=T.MathUtils.degToRad(link.door.angle_deg)*smooth(s.gear/.104);
     slider.position.y=-l+clamp(s.compression[index]+link.retract.shorten_m*smooth((lift-.055)/.82),0,l*.54);
     slider.rotation.y=nose?-(s.noseSteer??s.steer*.52*(1-lift)):T.MathUtils.degToRad(link.retract.swivel_deg)*smooth((lift-.08)/.74);
-    if(mig&&!nose) {
-      slider.position.x=cx+transverse*(1-Math.cos(slider.rotation.y));
-      slider.position.z=cz+transverse*Math.sin(slider.rotation.y);
-    }
     discSet.rotation.x=-s.wheel[index];
     if(lamp)lamp.visible=s.lamps&&s.gear>.995;
   };

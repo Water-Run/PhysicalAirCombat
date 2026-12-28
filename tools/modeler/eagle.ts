@@ -83,7 +83,7 @@ export class Eagle {
     openWell(deck,[[-.361,.332,-7.434],[.361,1.44,-5.629]]);
     openWell(deck,[[-.338,.701,-5.629],[.338,1.44,-4.771]]);
     openWell(deck,[[-.242,-.94,-6.86],[.242,-.05,-4.463]],true);
-    noseWell(this.parts[13],p,false,[[-.235,-.39,-6.86],[.235,.23,-4.463]],-.315);
+    noseWell(this.parts[13],p,false,[[-.235,-.39,-6.86],[.235,.379,-4.463]],-.315);
     for(const side of [-1,1])openWell(shell,handed(side,[.492,-1.,-1.071],[1.634,-.121,1.473]),true);
     for(const z of [-8.995,-8.962,-7.81,-4.106,.369,2.31])
       hoop(z<shape.seams[0]?nose:keel,z===-8.995?p.black:p.steel,station(rows,z),.004);
@@ -172,7 +172,11 @@ export class Eagle {
         box(body,p.darkMetal,[side*.262,.949,z],[.027,.042,.052],.005);
       }
     }
-    box(body,p.black,[0,.307,-6.311],[.785,.072,1.996],.015);
+    // Bridge over the raised nose-wheel well, retaining both side
+    // rails and the floor fore and aft of the wheel crown.
+    for(const s of [-1,1])box(body,p.black,[s*.317,.307,-6.311],[.151,.072,1.996],.009);
+    box(body,p.black,[0,.408,-6.311],[.483,.031,1.996],.008);
+    for(const s of [-1,1])box(body,p.black,[s*.249,.366,-6.311],[.018,.094,1.996],.004);
     const dash=group(body,"instrument coaming");
     box(dash,p.black,[0,.845,-7.217],[.764,.257,.485],.066).rotation.x=.114;
     for(const side of [-1,1]){

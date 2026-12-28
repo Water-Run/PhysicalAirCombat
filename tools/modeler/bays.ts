@@ -17,6 +17,29 @@ export function stationBottomY(rows:Station[],x:number,z:number):number|null{
   return cy-ry*Math.pow(c,k);
 }
 
+// Fair the top of a shallow wheel pocket into the neighbouring ribs.
+// Move the existing surface and transform its vertex normals with the
+// same local derivative. The opening below is cut separately.
+export function wheelRoof(panel:T.Mesh,z0:number,rise:number){
+  const {position,normal}=panel.geometry.attributes;
+  const offset=(x:number,z:number)=>{
+    const d=Math.abs(x),u=(d-.83)/.727,v=(z-z0)/.449;
+    const t=clamp((1.82-d)/.376);
+    return rise*Math.exp(-(u**4+v**4))*t*t*(3-2*t);
+  };
+  for(let i=0;i<position.count;++i){
+    const x=position.getX(i),z=position.getZ(i),y=position.getY(i);
+    const dy=offset(x,z);
+    if(dy<.00001)continue;
+    const step=.0005,n=new T.Vector3().fromBufferAttribute(normal,i);
+    n.x-=n.y*(offset(x+step,z)-offset(x-step,z))/(2*step);
+    n.z-=n.y*(offset(x,z+step)-offset(x,z-step))/(2*step);
+    n.normalize();
+    position.setY(i,y+dy);
+    normal.setXYZ(i,n.x,n.y,n.z);
+  }
+}
+
 export function wingBottomY(ribs:Rib[],xAbs:number,z:number):number|null{
   if(xAbs<ribs[0][0]-.02||xAbs>ribs[ribs.length-1][0]+.02)return null;
   let j=0;
@@ -304,7 +327,7 @@ export function openSlot(skin:T.Mesh,cut:Cut,side:number,xAt:(z:number)=>number)
 export const handed=(side:number,lo:V,hi:V):Cut=>side>0?[lo,hi]:[[-hi[0],lo[1],lo[2]],[-lo[0],hi[1],hi[2]]];
 
 export function noseOpening(mig:boolean):Cut{
-  return mig?[[-.3095,-.57,-3.665],[.3155,.458,-1.205]]:[[-.241,-.831,-6.059],[.241,.088,-4.114]];
+  return mig?[[-.3095,-.57,-3.665],[.3155,.458,-1.205]]:[[-.241,-.831,-6.059],[.241,.121,-4.114]];
 }
 export function noseWell(parent:T.Group,p:Paints<ExteriorId>,mig:boolean,opening?:Cut,floorY?:number){
   const [lo,hi]=opening??noseOpening(mig);

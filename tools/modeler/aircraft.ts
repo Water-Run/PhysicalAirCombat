@@ -2,7 +2,7 @@
 import * as T from "three";
 import {batch,box,bulb,clamp,disc,ring,foil,group,hoop,lerp,line,loft,verticalHinge,quad,rod,station,surface,mesh,
         type Station,type Rib,type V} from "./geometry";
-import {contourPanel,openSlot,openWell,handed,noseOpening,noseWell,stationBottomY,wingBottomY} from "./bays";
+import {contourPanel,openSlot,openWell,handed,noseOpening,noseWell,stationBottomY,wingBottomY,wheelRoof} from "./bays";
 import {hull,smoothLoft} from "./sections";
 import fulcrum from "../../data/shells/MiG-29A.json";
 import {bayEdge,deck,extension,exhaust,gearSkin,intakeRows} from "./fulcrum";
@@ -102,7 +102,7 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
                            [s*.218,-.702,4.683],[s*.213,-.71,4.46]]);
   if (!shark) {
     // Keep the ventral blade antenna clear of the aft-retracting nose gear bay.
-    const az=mig?-3.68:-1.425;
+    const az=mig?-3.8:-1.425;
     const cut=station(rows,az)[2];
     rod(base,paint.steel,[0,cut,az],[0,cut-.208,az+.101],.019,.008);
   }
@@ -383,8 +383,8 @@ function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
   // Stop the wing fillet before both exposed exhaust jackets.
   openWell(shoulder,handed(side,[exhaust.x-.414,-.74,3.889],[exhaust.x+.414,.428,5.348]));
   openWell(shoulder,handed(side,[.43,-.62,-1.65],[1.38,.241,.974]),true);
-  openWell(shoulder,handed(side,[1.379,-.62,-1.248],[1.696,.209,.129]),true);
-  openWell(shoulder,handed(side,[1.382,-.62,.126],[1.696,.203,.98]),true);
+  openWell(shoulder,handed(side,[1.379,-.62,-1.252],[1.696,.209,.139]),true);
+  openWell(shoulder,handed(side,[1.382,-.62,.12],[1.696,.203,.98]),true);
   openWell(shoulder,handed(side,[1.675,-.174,-1.156],[1.707,.264,.061]));
   const duct=group(root,"upper intake duct");
   for(const x of [.887,1.352]){
@@ -431,7 +431,7 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   if(mig)fulcrumShoulder(root,p,side);
   else {
     const filletSkin=foil(root,mat,fillet,side,{uvScale:span});
-    if(shark)openWell(filletSkin,handed(side,[.326,-.81,.087],[1.89,-.14,1.167]),true);
+    if(shark)openWell(filletSkin,handed(side,[.326,-.81,.087],[1.89,-.14,1.167]));
   }
   const plan=plans[p.id];
   const shape=plan.ribs as Rib[], split=plan.division;
@@ -440,15 +440,16 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   for(const [g,ribs,character] of [[root,inner,"flap"],[wing,outer,"aileron"]] as const) {
     const begin=ribs[0], last=ribs[ribs.length-1];
     const mainSkin=foil(g,mat,ribs,side,{front:slatLine+.001,rear:end,uvScale:span,
-      underside:mig&&g===root?gearSkin:undefined});
+      underside:g===root&&mig?gearSkin:g===root&&shark?(_x,_z,y)=>y:undefined});
     if(shark && g===root){
       // Cut only the lower wing skin above the retracting main strut/oleo.
-      openWell(mainSkin,handed(side,[.326,-.81,.159],[1.98,-.13,1.15]),true);
+      openWell(mainSkin,handed(side,[.326,-.81,.149],[1.98,-.13,1.167]),true);
       // Open the internal rib end cap without cutting through the upper shell.
-      openWell(mainSkin,handed(side,[.84,-.292,.244],[.858,-.221,.987]),true);
+      openWell(mainSkin,handed(side,[.84,-.40,.244],[.858,-.202,.987]),true);
+      wheelRoof(mainSkin,.624,.067);
     }
-    if(mig&&g===root)openSlot(mainSkin,handed(side,[1.68,-.37,-1.241],[2.45,.149,.126]),side,bayEdge);
-    if(mig&&g===root)openWell(mainSkin,handed(side,[1.68,-.4,.127],[1.895,.179,.977]),true);
+    if(mig&&g===root)openSlot(mainSkin,handed(side,[1.68,-.37,-1.25],[2.45,.149,.137]),side,bayEdge);
+    if(mig&&g===root)openWell(mainSkin,handed(side,[1.68,-.4,.116],[1.895,.179,.977]),true);
     if(mig&&g===root)openWell(mainSkin,handed(side,[1.677,.101,-1.17],[1.7,.263,.081]));
     const anchor:V=[begin[0]*side,begin[3],lerp(begin[1],begin[2],end)];
     const hinge=group(g,character,anchor);
