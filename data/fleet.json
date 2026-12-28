@@ -1442,6 +1442,11 @@
         0
       ]
     ],
+    "service": {
+      "hours": 66000,
+      "estimated": true,
+      "reference": "Aircraft Commerce 70, 737-800 utilisation 3300 FH per year over a simulated 20-year example. Not the FAA cycle limit"
+    },
     "plan": {
       "panel_support": {
         "hull": [
@@ -2440,6 +2445,11 @@
         0
       ]
     ],
+    "service": {
+      "hours": 80000,
+      "estimated": true,
+      "reference": "FAA 2010-28363, standard non-enhanced A340-300 excluding WV027 and WV050. Hour-side publication limit used as a proxy"
+    },
     "plan": {
       "division": 5,
       "hinge": 0.78,
@@ -4265,6 +4275,11 @@
         0
       ]
     ],
+    "service": {
+      "hours": 8000,
+      "estimated": false,
+      "reference": "USAF Air Combat Command, Nellis F-15 flight-hours report, 2017. F-15C extended limit after structural testing"
+    },
     "plan": {
       "panel_support": {
         "hull": [
@@ -13059,6 +13074,11 @@
       ]
     ],
     "reference_compression_m": 0.087,
+    "service": {
+      "hours": 8000,
+      "estimated": true,
+      "reference": "IDF family design hours reported in the NCSIST interview, Liberty Times 5290130. No A-batch certification assumed"
+    },
     "plan": {
       "panel_support": {
         "hull": [
@@ -13400,6 +13420,11 @@
         0
       ]
     ],
+    "service": {
+      "hours": 3000,
+      "estimated": true,
+      "reference": "J-7 family fatigue programme, Aviation News profile of Lu Yingyu, 2005. Family proxy, no G-specific limit"
+    },
     "plan": {
       "panel_support": {
         "hull": [
@@ -13707,6 +13732,11 @@
         0
       ]
     ],
+    "service": {
+      "hours": 2000,
+      "estimated": true,
+      "reference": "Early J-8A structural-life estimate, Sina Military, 2017. Pre-extension family proxy"
+    },
     "plan": {
       "panel_support": {
         "hull": [
@@ -14352,6 +14382,11 @@
         0
       ]
     ],
+    "service": {
+      "hours": 4000,
+      "estimated": true,
+      "reference": "Conservative lower figure from the J-10 family design-life discussion, Sina Military, 2020"
+    },
     "plan": {
       "division": 4,
       "hinge": 0.806,
@@ -14653,6 +14688,11 @@
         0
       ]
     ],
+    "service": {
+      "hours": 1800,
+      "estimated": true,
+      "reference": "Prototype with no verified fleet life. Early J-7 programme figure as a contemporary light-fighter proxy"
+    },
     "plan": {
       "panel_support": {
         "hull": [
@@ -18642,6 +18682,11 @@
         0
       ]
     ],
+    "service": {
+      "hours": 23000,
+      "estimated": true,
+      "reference": "Farnborough Air Sciences Trust, G-AWZI Trident 3 accumulated hours rounded down. Family proxy for the 1E"
+    },
     "plan": {
       "panel_support": {
         "hull": [
@@ -18994,6 +19039,11 @@
         0
       ]
     ],
+    "service": {
+      "hours": 30000,
+      "estimated": true,
+      "reference": "Polish state aviation commission, Tu-154M No. 101 technical annex 4, p. 84. Individual allocation used as a family proxy"
+    },
     "plan": {
       "panel_support": {
         "hull": [

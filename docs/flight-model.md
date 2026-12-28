@@ -19,6 +19,30 @@ PhysicalAirCombat 编译了 [FlightGear 2024.1 的 JSBSim 源码](https://gitlab
 
 取 NASA 表 II 的飞机全尺寸基准工况 1，无外挂、55% 内油、机炮弹药用尽。用已知载荷扣除模型油箱贡献，反算空机惯量，再通过 JSBSim 的质量平衡模块读回。三轴参考值分别为 4,610、52,063、55,317 kg·m²。求解器加载油箱后分别为 4,609.36、52,062.6、55,315.9 kg·m²。相对差均小于 0.1%。该数据用于拟合，无法独立验证其他挂载或失速行为。
 
+## 机体寿命的小时基准
+
+设置页的「设计寿命」给每种机体提供一个飞行小时基准。「已飞小时」表示当前机体的使用经历。相同的 2,000 小时，对米格-29A 相当于基准的 80%，对 F-15C 相当于 25%。达到基准不会在那一刻自动折翼。具体损伤仍由材料、载荷和连接状态决定。
+
+表中「资料」采用公开的同型小时数，注明具体口径。「估算」包括同系列类比、运营记录和模拟假设。一个起降循环、一个飞行小时和一个日历年分别计量。大型客机有时同时给出小时和循环限制，模拟这里只用小时作为参考。所有数值仅用于游戏，不能判断现实飞机能否继续运行。
+
+| 机体 | 基准（飞行小时） | 取值和依据 |
+| --- | ---: | --- |
+| F-20 | 4,000 | 估算。原型机缺少运营定寿数据，沿用 [F-5E 结构疲劳试验中的原设计值](https://www.mnd.gov.tw/en/File/30487#page=10)。 |
+| MiG-29A | 2,500 | 资料。[《Take-Off》2011 年印度航展专刊第 24 页](https://firangionindia.wordpress.com/wp-content/uploads/2012/07/to-feb11-aero-india-2011.pdf#page=24)列明基本型的指定寿命，升级型的 4,000 小时另计。 |
+| F-15C | 8,000 | 资料。[美国空军空战司令部](https://www.acc.af.mil/News/Article/1073678/nellis-f-15s-odometer-hits-10000-flight-hours/)记载早期要求为 4,000 小时。这里采用结构试验后延至 8,000 小时的标准，未套用个别机体突破一万小时的记录。 |
+| 歼-7G | 3,000 | 估算。[《航空报》对陆英育的报道](https://news.sohu.com/20051019/n227243545.shtml)记载歼七系列总寿命由 1,800 小时增至 3,000 小时。这里借用系列值，大修间隔另计。 |
+| 歼-10A | 4,000 | 估算。按[歼十系列结构寿命报道](https://mil.news.sina.com.cn/zhengming/2020-12-01/doc-iiznezxs4582212.shtml)提到的下限取整，未把疲劳试验的多倍加载当作可飞小时。 |
+| 歼-8I | 2,000 | 估算。参考[早期歼-8A 的结构寿命报道](https://mil.sina.cn/sd/2017-12-04/detail-ifypikwt6770692.d.html)，取延寿前的量级。 |
+| F-CK-1A 经国号 | 8,000 | 估算。[航空所所长邱祖湘受访时](https://def.ltn.com.tw/article/breakingnews/5290130)给出 IDF 系列设计小时数。未单独核实 A 型各批次。 |
+| F-5A | 4,000 | 估算。参考 [Northrop 的 F-5E 疲劳试验计划](https://www.abbottaerospace.com/downloads/usdc-ad-a032-403-northrop-u-s-air-force-f-5e-aircraft-fatigue-structural-integrity-program/)和[原设计值](https://www.mnd.gov.tw/en/File/30487#page=10)，未套用加强型延寿数据。 |
+| 歼-12 | 1,800 | 估算。[南京航空航天大学航空航天馆](https://njhkhtg.nuaa.edu.cn/2023/0805/c18250a316764/page.htm)记载该型只有试验机和原型机。采用[同期歼七系列早期值](https://news.sohu.com/20051019/n227243545.shtml)作为轻型机参照。 |
+| 737-800 | 66,000 | 估算。按 [Aircraft Commerce 第 70 期的 737-800 利用率](https://www.aircraft-commerce.com/wp-content/uploads/aircraft-commerce-docs/Aircraft%20guides/737NG-600-700-800-900/ISSUE70_737NG_MTCE.pdf#page=1)，以年均 3,300 飞行小时和游戏假设的 20 年运营期相乘。[FAA 表格](https://www.govinfo.gov/content/pkg/FR-2010-11-15/html/2010-28363.htm)给 737NG 的 75,000 指循环数。 |
+| 三叉戟 1E | 23,000 | 估算。[法恩伯勒航空科学信托的 G-AWZI 记录](https://airsciences.org.uk/aircraft-on-display-hawker-siddeley-trident-3-g-awzi/)列出这架三叉戟 3 累计飞行约 23,210 小时，着陆 19,482 次。将飞行小时向下取整用作同系列参照。 |
+| 图-154M | 30,000 | 估算。[波兰调查报告的航空技术附件 4 第 84 页](https://www.gov.pl/attachment/38bb9575-3840-48ca-ae15-6bd39fe7efef#page=84)列出 101 号机适用的 30,000 飞行小时和 15,000 个航次。仅借用前一项。 |
+| A340-313 | 80,000 | 估算。依据 [FAA 表中普通 A340-300 的默认有效范围](https://www.govinfo.gov/content/pkg/FR-2010-11-15/html/2010-28363.htm)，取 80,000 飞行小时，另有 20,000 循环。未采用 WV027 短程或 WV050 增强构型的数值。 |
+
+[机型小时表](../data/service.json)逐条记录 `hours`、`estimated` 和 `reference`。修改后用 `python tools/aircraft.py` 同步[界面机队表](../data/fleet.json)与[原生常量](../src/aircraft/specs.inc)，再用 `python tools/aircraft.py --check` 核对。缺少已收录机型、非正整数小时、没有估算标志或依据为空时，生成器会报告具体机型。未收录的试验机可以保留未知值。
+
 ## 计算路径
 
 - 升力系数按迎角表插值，结合跨声速修正、襟翼、地效、尾翼偏转、俯仰速率与剩余结构面积。阻力包括基础阻力、诱导阻力、波阻、侧滑、分离、外挂、起落架与损伤。滚转、俯仰和偏航采用独立力矩系数。大迎角和反向气流段是连续外推的模拟值。

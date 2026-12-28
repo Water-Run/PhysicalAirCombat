@@ -394,10 +394,31 @@ def exterior_sections(profiles):
     return "\n".join(out)+"\n"
 
 
+def validate_service(profiles):
+    """Check published aircraft before emitting any FDM files.
+
+    Unfinished models may have no service data. The six companion models
+    mirror the aircraft exercised in native/tests/workflow.gd.
+    """
+    required = set(fleet.PLAYERS) | {"B737-800", "F-5A", "J-12", "Trident-1E", "Tu-154", "A340-313"}
+    missing = required - {name for name, model in profiles.items() if "service" in model}
+    if missing:
+        raise ValueError("Missing flight-hour reference in data/service.json for " + ", ".join(sorted(missing)))
+    for name, model in profiles.items():
+        if "service" not in model:
+            continue
+        record = model["service"]
+        if (not isinstance(record, dict) or type(record.get("hours")) is not int or record["hours"] <= 0
+                or type(record.get("estimated")) is not bool or not isinstance(record.get("reference"), str)
+                or not record["reference"].strip()):
+            raise ValueError(f"{name} needs positive flight hours, an estimate flag and a source in data/service.json")
+
+
 def generate():
     profiles = json.loads((DATA / "aircraft.json").read_text("utf-8"))
     engines = json.loads((DATA / "engines.json").read_text("utf-8"))
     profiles,engines=fleet.generate(profiles,engines)
+    validate_service(profiles)
     supports={}
     for gear_file in (DATA/"gear").glob("*.json"):
         gear=json.loads(gear_file.read_text("utf8"))
