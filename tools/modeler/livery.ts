@@ -27,7 +27,7 @@ type Context = CanvasRenderingContext2D;
 type Sheet = "body"|"wing"|"fin"|"tail"|"intake"|"shoulder";
 export type Livery="strait"|"tiger"|"aluminum";
 const swatches={
-  nanchang: ["#c8cbd0","#c6c9cd","#d4d7d8","#dadcdd","#a92924","#27313b"],
+  nanchang: ["#b0b3b1","#a9aeae","#bbc0bd","#b8bcb8","#bd3b29","#333a39"],
   eagle: ["#8595a9","#75889e","#98a9bd","#aebacc","#344e68","#223549"],
   fulcrum: ["#93a5a7","#657a80","#aebdbe","#c7d0cc","#b32420","#273437"],
   shark: ["#8b9296","#888f93","#8d9394","#a7acac","#4b545a","#222b2e"],
@@ -131,6 +131,26 @@ function service(c:Context,x:number,y:number,w:number,h:number) {
   c.fillRect(x+w*.32,y+6,w*.36,1.5);
   c.fillStyle="#f2e6d3af";c.fillRect(x+w*.32,y+8,w*.36,1.1);
 }
+// Slab-sided red numerals on the unpainted Nanchang test machine.
+function nanchangNumber(c:Context,ink:string){
+  c.save();
+  c.translate(-143,-94);
+  c.lineWidth=18;
+  c.lineJoin="miter";
+  c.lineCap="butt";
+  c.strokeStyle=ink;
+  for(const path of [
+    [[4,29],[39,10],[39,159]],
+    [[132,159],[132,0]],[[75,0],[75,100],[159,100]],
+    [[269,10],[189,10],[189,77],[255,77],[266,91],[266,140],[254,151],[190,151],[190,121]]
+  ]){
+    c.beginPath();
+    for(const [i,[x,y]] of path.entries())if(i)c.lineTo(x,y);else c.moveTo(x,y);
+    c.stroke();
+  }
+  c.restore();
+}
+
 function lettering(c:Context,text:string,x:number,y:number,size:number,ink:string,outline="") {
   c.font="900 "+size+"px Arial, sans-serif";c.textAlign="center";c.textBaseline="middle";
   if (outline) {c.strokeStyle=outline;c.lineWidth=Math.max(1,size*.066);c.strokeText(text,x,y);}
@@ -367,8 +387,9 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
         c.restore();continue;
       }
       if(id==="J-12"){
-        lettering(c,"01",0,0,174,palette[4]);
-        c.restore();starBar(c,x(.772),0,117);
+        if(marks?.body==="145")nanchangNumber(c,palette[4]);
+        else lettering(c,marks?.body??"145",0,-14,180,palette[4]);
+        c.restore();starBar(c,x(.759),0,112);
         for(const f of [.388,.46,.524])service(c,x(f),36,95,76);
         c.restore();continue;
       }
@@ -402,7 +423,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
     c.fillStyle="#54795d";c.fillRect(.966*w,0,.034*w,h);
   } else if(type==="fin"&&id==="J-12"){
     seam(c,0,h*.351,w*.79,h*.47,true);
-    c.fillStyle="#595c61";c.fillRect(.974*w,0,.026*w,h);
+    c.fillStyle="#354c40";c.fillRect(.945*w,0,.055*w,h);
   } else if(type==="fin"&&id==="F-15C"){
     c.fillStyle=palette[5];c.fillRect(.959*w,0,.041*w,h);
     c.fillStyle="#a2b8c7";c.fillRect(.954*w,0,.005*w,h);
@@ -439,7 +460,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       c.save();c.translate(w*.703,h*(.5+1.234/6));c.scale(side,.694);
       starBar(c,0,0,73);c.restore();
     }else if(type==="wing"&&id==="J-12"){
-      c.save();c.translate(w*.743,h*(.5+1.48/5.2));c.scale(1.,3.596/5.2);
+      c.save();c.translate(w*.757,h*(.5+1.085/5.2));c.scale(side,3.596/5.2);
       starBar(c,0,0,82);c.restore();
     }else if(type==="wing"){
       c.save();c.translate(w*.665,h*(mig?.624:.689));c.scale(side,mig?.943:.717);
@@ -569,9 +590,11 @@ export class Paints<I extends ExteriorId=AircraftId> {
     this.fins=[-1,1].map(s=>surfacePaint("fin",p,id,s,marks));
     this.wings=[-1,1].map(s=>surfacePaint("wing",p,id,s,marks));
     if(id==="F-5A"||id==="F-15C"||id==="J-12")for(const sheet of [this.body,this.intake,...this.wings,...this.fins,this.tail]){
-      sheet.roughness=id==="F-15C"?.507:.439;sheet.metalness=id==="F-15C"?.069:.135;
+      sheet.roughness=id==="F-15C"?.507:id==="J-12"?.416:.439;
+      sheet.metalness=id==="F-15C"?.069:id==="J-12"?.562:.135;
     }
     this.plain=color(p[0]);
+    if(id==="J-12"){this.plain.roughness=.422;this.plain.metalness=.553;}
     this.stripe=color(p[4]);
     this.belly=color(p[3]);
     this.covers=(id==="MiG-29A"||id==="J-7G"||id==="J-12"||id==="F-20"||id==="F-5A"||id==="F-15C"||id==="B737-800")?

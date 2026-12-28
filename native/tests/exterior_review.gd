@@ -97,6 +97,22 @@ func inspect_model(id:String,chart:Dictionary)->void:
             elif active!=0:
                 fail(id+" navigation light still on")
             await shot("intake-%d-%s"%[i,tag],aim,Vector3.FORWARD,float(port["size"]))
+    if id=="J-12":
+        if not stage.inspect(sim,{"loadout":3},id,0,chart,"guide"):
+            fail("could not inspect clean J-12")
+            return
+        stage.choose_backdrop(3)
+        await shot("profile-clean",Vector3(0.,.68,-.992),Vector3.LEFT,12.98)
+        await shot("wing-fence",Vector3(-2.45,.014,.257),Vector3(-1.,.328,-.525),2.76)
+        await shot("nose-145",Vector3(0.,.135,-4.71),Vector3(-.715,.214,-.71),3.93)
+        await shot("pressure-rail",Vector3(0.,.637,-3.217),Vector3(-1.,.271,-.197),2.92)
+        await shot("inlet-axis",Vector3(0.,.035,-5.497),Vector3.FORWARD,1.29)
+        await shot("three-quarter",Vector3(0.,.386,-.473),Vector3(-.72,.415,-.709),10.61)
+        await shot("empennage",Vector3(.0,.584,3.469),Vector3(-.875,.31,.72),4.9)
+        stage.rig.inspect(5)
+        await shot("core",Vector3(0.,.174,-.397),Vector3(-.92,.23,-.15),11.94)
+        stage.rig.inspect(0)
+        stage.choose_backdrop(2)
     if id=="J-7G":
         # Compare the actual clean silhouette with the underside in three
         # projections. Stores in side elevation can obscure a shallow fin.
