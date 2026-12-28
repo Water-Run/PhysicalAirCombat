@@ -137,8 +137,10 @@ func _part(d:Dictionary,aircraft:Dictionary) -> Node3D:
     group.name="Fragment_%d"%int(d.serial)
     add_child(group)
     var item:Node3D
-    if aircraft.has(int(d.owner)) and d.part>=0:
-        item=aircraft[int(d.owner)].fragment(int(d.part),d.get("panel",[]),d.get("panelRails",[]))
+    if d.part<0 and int(d.get("store",0))>1:
+        item=RIG.component(int(d.store))
+    elif aircraft.has(int(d.owner)) and d.part>=0:
+        item=aircraft[int(d.owner)].fragment(int(d.part),d.get("panel",[]),d.get("panelRails",[]),int(d.get("store",0)))
     if item!=null:
         item.position-=RIG.vec(d.get("pivot",[0,0,0]))
     else:
@@ -188,7 +190,7 @@ func _update_piece(node:Node3D,d:Dictionary)->void:
     var texture:ImageTexture=item.get_meta("detached_field")
     texture.update(Image.create_from_data(64,64,false,Image.FORMAT_RGBAF,data.to_byte_array()))
 
-func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary) -> void:
+func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary,mode:int=0) -> void:
     var seen:={}
     for d in packet.debris:
         var key:=int(d.serial)
@@ -197,6 +199,8 @@ func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary) -> void:
         seen[key]=true
         var node:Node3D=fragments[key]
         _update_piece(node,d)
+        if d.part<0 and int(d.get("store",0))>1:
+            RIG.inspect_store(node.get_child(0),mode,d.get("recoveryHeat",-1.),d.get("qbar",-1.))
         node.position=geo.local(d.position)
         node.basis=Basis.from_euler(RIG.vec(d.angles))
     for key in fragments.keys():
@@ -669,7 +673,7 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
         if sequence>last_event:_event(e,packet)
         newest=maxi(newest,sequence)
     last_event=newest
-    _pieces(packet,geo,aircraft)
+    _pieces(packet,geo,aircraft,actor.mode)
     _moving(packet,geo,actor.mode)
     active_fuel.clear()
     for subject in aircraft.values():

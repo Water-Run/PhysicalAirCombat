@@ -31,9 +31,11 @@ static func component(number:int)->Node3D:
         round_.add_child(body)
         round_.set_meta("shells",[body])
         return round_
-    if number<2 or number>=preload("res://designations.gd").STORES.size():return Node3D.new()
+    if number<2:return Node3D.new()
     if not components.has(number):
-        components[number]=load("res://generated/store-%d.scn"%number)
+        var path:="res://generated/store-%d.scn"%number
+        if not ResourceLoader.exists(path):return Node3D.new()
+        components[number]=load(path)
     var packed:PackedScene=components[number]
     var sample:Node3D=packed.instantiate() if packed!=null else Node3D.new()
     # Cache only the original shells, before adding internal groups, glow
@@ -156,7 +158,9 @@ func open(model: String, pilot := false) -> bool:
         seam=int(plan.division)
         displacements.resize(11*4*4)
         field=ImageTexture.create_from_image(_field_map())
-    parts.resize(32)
+    # Legacy damage IDs are stable. The two wet wing supports and the
+    # centreline extend the existing eight rails through member 34.
+    parts.resize(35)
     for node in asset.get_children():
         var section:=int(node.get_meta("part",-1))
         if section>=0:
@@ -197,7 +201,7 @@ func _index(node: Node3D,in_duct:=false) -> void:
     if label=="oxygen station":overhead.append(node)
     if node.has_meta("pylon"):parts[part]=node
     if node.get_meta("internals",false):internal.append(node)
-    var side:=int(node.get_meta("side",-1 if part in [3,5,7,9,11,14,24,26,28,30] else 1))
+    var side:=int(node.get_meta("side",-1 if part in [3,5,7,9,11,14] or (part>=24 and part%2==0) else 1))
     if node is MeshInstance3D:
         # Navigation lamps have no path through the opaque intake walls.
         if in_duct:node.layers=16
@@ -291,7 +295,7 @@ func _index(node: Node3D,in_duct:=false) -> void:
         return
     if label in ["gear swing","hinged door","oleo","upright fork","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
             "aileron","stabilator","rudder","airbrake","dorsal brake","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
-            "lamp","beacon","store","variable nozzle","sweep hinge","propeller","front fan","intake cone",
+            "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose"] or node.get_meta("followsWing",false):
         var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
         actuators.append({"node":node,"label":label,"part":part,"side":side,"axis":axis.normalized(),
@@ -560,6 +564,16 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         match action.label:
             "station":
                 node.visible=not broken.has(part) and (part<24 or (part-24<p.mounts.size() and int(p.mounts[part-24][0])>0))
+            "tank adapter","dry adapter","tank latch":
+                if action.slot>=p.mounts.size():
+                    node.hide()
+                    continue
+                var fitting:Array=p.mounts[action.slot]
+                var tank:=fitting.size()>9 and float(fitting[9])>0.
+                node.visible=tank if action.label!="dry adapter" else not tank
+                if action.label=="tank latch":
+                    var open:=int(fitting[1]) in [2,3]
+                    node.basis=base.basis*Basis(Vector3.RIGHT,side*.86 if open else 0.)
             "tip":
                 node.visible=not broken.has(part) and _tip_attached(side)
             "gear swing":
@@ -575,6 +589,13 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 var leaf:=float(k[5]) if not k.is_empty() else 1.41*smoothstep(0.,.154,travel)*smoothstep(0.,.143,1.-travel)
                 node.rotation.z=leaf*side*(-1. if action.label=="inner leaf" else 1.)
                 node.visible=true
+            "sliding door":
+                # Linkage travel comes from the same hydraulic actuator as
+                # the outer bay. Unseat the seal before withdrawing the panel.
+                var guide:Array=node.get_meta("motion")
+                var stroke:=clampf(absf(float(k[5]))/float(guide[0]),0.,1.) if k.size()>5 else 0.
+                node.position=base.origin+Vector3(0.,-float(guide[1])*minf(1.,stroke/.14),
+                    float(guide[2])*maxf(0.,(stroke-.14)/.86))
             "runway lens":
                 var taxi:=mig and part==13
                 node.visible=mode==0 and travel>=.998 and not broken.has(part) and (p.get("landing",false) or (part==13 and p.get("taxi",false)))
@@ -647,6 +668,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 var mount: Array=p.mounts[action.slot]
                 _fit_store(node,int(mount[0]) if mount[1]<2 else 0)
                 node.visible=int(mount[0])>0 and mount[1]<2
+                if node.visible and mode==5 and mount.size()>=12 and float(mount[9])>0. and node.get_child_count()>0:
+                    var inset:=node.get_child(0).get_node_or_null("FunctionalGroups")
+                    if inset!=null and inset.has_method("set_fuel_fraction"):
+                        inset.call("set_fuel_fraction",float(mount[8])/float(mount[9]),float(mount[10]),float(mount[11]))
                 if node.visible and mode in [3,4,6] and node.get_child_count()>0:
                     var q:=float(p.get("qbar",telemetry.get("qbar",-1.)))
                     var heat:=float(p.get("recoveryHeat",-1.))
@@ -696,13 +721,22 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     if in_pit and not telemetry.is_empty():
         flight_deck.pose(telemetry,p)
 
-func fragment(index: int,panel:Array=[],rails:Array=[]) -> Node3D:
+func fragment(index: int,panel:Array=[],rails:Array=[],carried:int=0) -> Node3D:
     if index<0 or index>=parts.size() or parts[index]==null:
         return null
     var clone:Node3D
     var frozen_rails:ImageTexture
     if panel.is_empty():
         clone=parts[index].duplicate(0)
+        if index>=24 and carried>1:
+            # A seek can load a broken carrier before its attached frame.
+            # Restore its payload from the debris record, never the current
+            # active station (which is already empty).
+            for child in clone.get_children():
+                if child.get_meta("label","")!="store":continue
+                child.set_meta("installed",0)
+                _fit_store(child,carried)
+                child.visible=true
     else:
         # A connected sheet may cross the mesh seam. Duplicate only the
         # contributing wing meshes, with one mask and one transform.
