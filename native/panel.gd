@@ -19,6 +19,7 @@ var mig:=false
 var metric:=false
 var foreplane_panel:=false
 var finback_panel:=false
+var chingkuo_panel:=false
 var sheet:SubViewport
 var instrument:Control
 var asset:Node3D
@@ -37,6 +38,7 @@ func open(model:String) -> void:
     mig=model=="MiG-29A"
     foreplane_panel=model=="J-10A"
     finback_panel=model=="J-8I"
+    chingkuo_panel=model=="F-CK-1A"
     metric=model in ["MiG-29A","J-7G","J-10A"] or finback_panel
     sheet=SubViewport.new()
     sheet.size=Vector2i(1024,1536)
@@ -82,6 +84,14 @@ func _scan(node:Node3D) -> void:
             match mat:
                 "primary":region=Vector4(0,1./3.,.5,1./3.)
                 "rpm_pair":region=Vector4(0,0,.5,1./3.)
+                "powerplant":region=Vector4(.5,0,.5,1./3.)
+        if chingkuo_panel:
+            # Left radar and right navigation displays, independent of
+            # the mechanical standby stack and twin engine indicators.
+            match mat:
+                "primary":region=Vector4(0,1./3.,.5,1./3.)
+                "rpm_pair":region=Vector4(.5,1./3.,.5,1./3.)
+                "alpha_g":region=Vector4(0,0,.5,1./3.)
                 "powerplant":region=Vector4(.5,0,.5,1./3.)
         shader.set_shader_parameter("screen_rect",region)
     if mat in ["engraving","legend"] and node is MeshInstance3D:
@@ -171,6 +181,7 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
         "alt":
             # This face has an absolute zero and a single non-cyclic hand.
             if finback_panel:return s.altitude*.01
+            if chingkuo_panel:return s.altitude*.0328084
             return 5.+s.altitude*(.01 if metric else .0328084)*(.1 if minor else 1.)
         "vsi": return s.climb*(.1 if metric else .19685)
         "aoa": return s.alpha

@@ -219,7 +219,7 @@ export function component(id:number) {
     }
     stencils(-.35,.68);
     exhaust(aft);
-  }else if(id>=10){
+  }else if(id>=10&&id<=12){
     // Early exercise rounds. Display housings, bands and nonfunctional
     // tail rollers are drawn independently of the later double-delta fit.
     const finish=[porcelain,alloy,body][id-10];

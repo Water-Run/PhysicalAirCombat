@@ -1505,7 +1505,7 @@ func _fit_station(index:int,store:int)->void:
     var stations:Array=data.stations.duplicate()
     stations[index]=store
     if model=="MiG-29A" and index%2==1:return
-    if (model=="MiG-29A" or preferences.mirror) and store in data.options[index^1]:stations[index^1]=store
+    if not INVENTORY.tandem(model,index) and (model=="MiG-29A" or preferences.mirror) and store in data.options[index^1]:stations[index^1]=store
     var trial:=config.duplicate(true)
     trial.stations=stations
     _apply_stores(trial)
@@ -1732,6 +1732,7 @@ func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)
         if preferences.mirror:
             config.stations=data.stations.duplicate()
             for s in range(0,data.stations.size(),2):
+                if INVENTORY.tandem(model,s):continue
                 if config.stations[s] in data.options[s+1]:config.stations[s+1]=config.stations[s]
             if config.has("wingTanks"):config.wingTanks[1]=config.wingTanks[0]
             var joined:=_stores_for(config)
@@ -1749,7 +1750,8 @@ func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)
     var field_h:=clampf(step-line-4.,28.,45.)
     for row in order.size():
         var y:=top+row*step
-        if linked:
+        var paired:=linked and not INVENTORY.tandem(model,order[row])
+        if paired:
             var link:=TextureRect.new()
             link.texture=C.icon("link")
             link.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
@@ -1766,7 +1768,9 @@ func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)
             var px:=x+s*(half+42.)
             var level:="内" if row==0 else "外" if row==order.size()-1 else "中"
             if model=="F-15C":level={0:"翼内轨",2:"翼外轨",6:"机身前",4:"机身后"}.get(order[row],level)
-            var text_:="%02d   %s%s"%[i+1,"左" if s==0 else "右",level]
+            if model=="F-CK-1A":level={0:"内翼",2:"外翼",4:"翼尖"}.get(order[row],level)
+            var side_label:=INVENTORY.role_name(model,i) if INVENTORY.tandem(model,i) else ("左" if s==0 else "右")+level
+            var text_:="%02d   %s"%[i+1,side_label]
             _field_title(text_,px,y,half)
             var mass:=C.label(page,"%.0f kg"%kg,px+half-91.,y,89.,25.,15,C.MUTED,2)
             mass.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -1775,7 +1779,7 @@ func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)
             C.fit_choice(box,15,str(LABELS.STORES[code]).trim_suffix(" 副油箱") if code>0 else "")
             for j in opts.size():box.set_item_metadata(j,opts[j])
             box.name="station_"+str(i)
-            box.disabled=linked and s==1
+            box.disabled=paired and s==1
             box.tooltip_text="跟随左侧挂点 %02d，不能单独设置"%i if box.disabled else LABELS.store_title(opts[idx])
 
 func _scenarios()->void:

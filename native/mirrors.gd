@@ -9,9 +9,20 @@ var sequence:=0
 var dimensions:=Vector2(.107,.048)
 var position_adjust:=Vector2.ZERO
 
+func _frame_for(node:Node3D,side:float)->Node3D:
+    if node.get_meta("label","")=="mirror support" and node.position.x*side>0.:
+        return node
+    for child in node.get_children():
+        if child is Node3D:
+            var target:=_frame_for(child,side)
+            if is_instance_valid(target):return target
+    return null
+
 func open(id:String) -> void:
     var mig:=id=="MiG-29A"
     for sign_ in [-1.,1.]:
+        # The production IDF carries the mirrors on the lifting bow.
+        var anchor:=_frame_for(get_parent(),sign_) if id=="F-CK-1A" else null
         var center:=Vector3(.225*sign_,.048 if mig else .035,-.589 if mig else -.542)
         var normal:=((-center).normalized()+Vector3(sign_*.153,-.052,1.).normalized()).normalized()
         var frame:=Basis.looking_at(-normal,Vector3.UP)
@@ -43,7 +54,9 @@ func open(id:String) -> void:
         support.mesh=rod
         support.position=center+Vector3(0.,.024,-.019)
         support.rotation.x=-.93
-        add_child(support)
+        if is_instance_valid(anchor):
+            support.free()
+        else:add_child(support)
         var vp:=SubViewport.new()
         vp.size=Vector2i(268,120) if OS.has_feature("mobile") else Vector2i(468,210)
         vp.world_3d=get_viewport().world_3d
@@ -56,7 +69,7 @@ func open(id:String) -> void:
         vp.add_child(eye)
         eye.current=true
         coating.set_shader_parameter("reflection",vp.get_texture())
-        panels.append({"mirror":screen,"view":vp,"camera":eye,"material":coating,"rest":frame})
+        panels.append({"mirror":screen,"view":vp,"camera":eye,"material":coating,"rest":frame,"carrier":anchor})
     visible=false
 
 func toggle(value:bool) -> void:
@@ -77,6 +90,8 @@ func sync(observer:Camera3D)->void:
     for i in panels.size():
         var panel:Dictionary=panels[i]
         var surface:MeshInstance3D=panel.mirror
+        if is_instance_valid(panel.carrier):
+            surface.global_transform=panel.carrier.global_transform.translated_local(Vector3(0.,0.,.014))
         var offset:=surface.to_local(observer.global_position)
         if offset.z<.025 or not observer.is_position_in_frustum(surface.global_position):
             continue
