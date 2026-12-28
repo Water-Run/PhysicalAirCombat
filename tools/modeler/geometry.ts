@@ -164,7 +164,9 @@ export function station(sections:Station[],z:number):Required<Station> {
 }
 export function sectionPoint(row:Station, angle:number):V {
   const [z,w,b,t,c=0,k=1]=row;
-  const p=(n:number) => Math.sign(n)*Math.pow(Math.abs(n),k);
+  // Both copies of the longitudinal UV seam must have identical XYZ.
+  // sin(+/-pi) leaves a crack, especially on a superellipse.
+  const p=(n:number) => Math.abs(n)<1.e-12 ? 0 : Math.sign(n)*Math.pow(Math.abs(n),k);
   return [c+w*p(Math.sin(angle)), (b+t)*.5+(t-b)*.5*p(Math.cos(angle)),z];
 }
 export function hoop(p:T.Object3D,m:Paint,row:Station,radius:number,start=-Math.PI,end=Math.PI,steps=36) {
@@ -264,8 +266,10 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
           flip ? idx.push(u,w,v,u,d,w) : idx.push(u,v,w,u,w,d);
         const reverse=vertical ? true : side<0;
         if (i && j) face(a-1,a,n,n-1,reverse!==(sign<0));
+        // The two cap edges must oppose the adjacent upper and lower
+        // faces. The leading cap points forward, the trailing cap aft.
         if (sign<0 && j && (i===0 || i===cols-1))
-          face(a-cols,a,n,n-cols,reverse!==(i!==0));
+          face(a-cols,a,n,n-cols,reverse!==(i===0));
         if (sign<0 && i && (j===0 || j===ribs.length-1))
           face(n-cols-1,n-cols,n,n-1,reverse!==(j===0));
       }

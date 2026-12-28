@@ -363,6 +363,8 @@ static func exhaust_volume(r:float,depth:float,variation:float)->MeshInstance3D:
 func _jet(frame: Node3D,index: int) -> void:
     if id=="B737-800":return
     var r:=.579 if id=="F-15C" else .499 if mig else (.435 if id=="F-20" else .335 if id=="J-7G" else .282 if id=="F-5A" else .313)
+    if frame.has_meta("extension"):
+        r=float(frame.get_meta("extension"))
     var depth:=4.15 if id=="F-15C" else 3.81 if mig else 3.52 if id=="F-20" else 2.95 if id=="J-7G" else 2.55
     var plume:=exhaust_volume(r,depth,index*1.748)
     frame.basis=Basis.IDENTITY
@@ -590,7 +592,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 # compensation the offset fork sweeps the tyre through
                 # the bay liner while the contact solver keeps it fixed.
                 if mig and part!=13:
-                    var offset:=side*.406*.68*.64
+                    var offset:=float(node.get_meta("origin",[side*.406*.68*.64])[0])
                     node.position.x=base.origin.x+offset*(1.-cos(node.rotation.y))
                     node.position.z=base.origin.z+offset*sin(node.rotation.y)
             "upright fork":
@@ -616,11 +618,11 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "airbrake": node.rotation.x=.91*a[5]
             "dorsal brake":
                 var sweep:float=action.extension if action.extension>0. else .935
-                node.rotation.x=-side*sweep*a[5]
+                node.basis=Basis(action.axis,-side*sweep*a[5])*base.basis
             "brake cylinder","brake piston":
                 var motion:Dictionary=node.get_meta("motion")
                 var pivot:=vec(motion.base)
-                var eye_end:=vec(motion.eye).rotated(Vector3.RIGHT,-motion.stroke*a[5])
+                var eye_end:=vec(motion.eye).rotated(action.axis,-motion.stroke*a[5])
                 var axis:=pivot.direction_to(eye_end)
                 node.position=pivot if action.label=="brake cylinder" else eye_end
                 node.basis=Basis(Quaternion(Vector3.UP,axis))

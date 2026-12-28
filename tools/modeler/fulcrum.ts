@@ -43,11 +43,17 @@ export function deck(z:number) {
     const f=clamp((w-x)/(w-inner));
     const hump=.202*clamp((z+.875)/2.15)*clamp((4.436-z)/1.097)*
       Math.exp(-(((x-exitX)/.462)**2))*4*f*(1-f);
-    const top=lerp(edge+depth,crown,f**1.31)+hump;
+    // The well is in the thick extension over the duct. A shallow
+    // crown joins the roof to the fuselage, leaving the outer wing clean.
+    const arch=.043*clamp((z+1.672)/.52)*clamp((.517-z)/.672)*4*f*(1-f);
+    const crest=.378-.086*((x-1.164)/.49)**2;
+    const upperY=lerp(edge+depth,crown,f**1.31)+hump+arch;
+    const top=lerp(upperY,Math.max(upperY,crest),
+      clamp((z+1.464)/.346)*clamp((.157-z)/.344)*clamp((w-x)/.097));
     let y=upper?top:lerp(edge-depth,base,f**.72);
     if(!upper && z<=.85 && z>=-4.36){
       // Clear the canted roof ahead of the auxiliary doors.
-      const a=clamp((z+4.36)/.396)*clamp((.85-z)/.72)*clamp((w-x)/.109);
+      const a=clamp((z+4.36)/.396)*clamp((-1.163-z)/.396)*clamp((w-x)/.109);
       const roof=Math.min(top-.016,.136+.116*(x-.85));
       y=lerp(y,Math.max(y,roof),a);
     }
@@ -69,20 +75,23 @@ export function deck(z:number) {
 }
 
 // Sweep the corner beside the slat instead of crossing its hinge.
-export const bayForward=(x:number)=>-1.128+.781*(Math.abs(x)-2.036);
-export const bayEdge=(z:number)=>2.036+(z+1.128)/.781;
+export const bayForward=(x:number)=>-1.237+.811*(Math.abs(x)-1.888);
+// Return lip inside the closed door. Leave room for the sampled corner
+// between the diagonal and the transverse front frame.
+export const bayEdge=(z:number)=>1.888+(z+1.226)/.811;
 
-// The wheel lies flat alongside the inlet. The trunnion has a different
-// cross-section. Both contours feed the doors and their fixed perimeter.
+// A swept return from the lower wing into the duct flank. It has no
+// wheel-shaped pocket; the tyre now stows above the air passage.
 export function gearSkin(x:number,z:number,wing:number|null) {
-  const low=x<x0?deck(z).at(x,false):wing??h;
-  if(x<1.21||x>2.685||z< -1.53||z>1.51)return low;
-  const f=clamp((z+.67)/1.28);
-  const wheel=((x-1.888)/.718)**2+((z+.523)/.96)**2;
-  const link=((x-(1.879-.379*f))/.514)**2+((z-.389)/1.021)**2;
-  const blend=(a:number,b:number)=>.5*(a+b-Math.hypot(a-b,.045));
-  const cover=blend(-.267+.254*wheel,-.192+.198*link);
-  const tuck=clamp((2.681-x)/.373)*clamp((z+1.467)/.355)*clamp((1.468-z)/.514)*
-    clamp((x-1.21)/.13)*clamp((z-bayForward(x)+.232)/.231);
-  return lerp(low,blend(low,cover),tuck*tuck*(3-2*tuck));
+  const low=wing??deck(z).at(x,false);
+  if(x<.89||x>2.48||z< -1.578||z>1.55)return low;
+  const f=clamp((x-1.254)/.93);
+  const wingY=deck(z).at(x0,false);
+  // All butt lines from the duct to the undisturbed outer foil are
+  // monotone. The root carries the trunnion, without an outboard blister.
+  const fillet=low-(.305+.048*clamp((z+.35)/.72))*(1-f)**2-.093*(1-f);
+  const skin=x<x0?fillet+wingY-low:fillet;
+  const fade=clamp((z+1.578)/.422)*clamp((1.55-z)/.635)*clamp((x-.89)/.259)*
+    clamp((z-bayForward(x)+.125)/.225);
+  return lerp(low,skin,fade*fade*(3-2*fade));
 }

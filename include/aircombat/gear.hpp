@@ -36,7 +36,11 @@ inline GearPose gear_pose(const Airframe& spec,int i,double travel){
         const double folded=1.-ramp((travel-.105)/.796);
         const double doors=ramp(travel/.104);
         const double leaves=doors*ramp((1.-travel)/.143);
-        return {leg->pitch*folded,leg->roll*folded+leg->roll_sine*std::sin(folded*std::numbers::pi),
+        // A compound link can swing clear of the duct before it draws the
+        // tyre inward. Every axis is a function of the same measured stroke.
+        const double reach=std::sin(folded*std::numbers::pi);
+        const double tuck=leg->roll_start>0.?ramp((folded-leg->roll_start)/(1.-leg->roll_start)):folded;
+        return {leg->pitch*folded+leg->pitch_sine*reach,leg->roll*tuck+leg->roll_sine*reach,
                 leg->swivel*ramp((folded-.08)/.74),leg->shorten*ramp((folded-.055)/.82),
                 leg->door*doors,leg->leaves*leaves,std::cos(folded*std::numbers::pi*.5),leg->pivot,leg->upright_link};
     }

@@ -27,4 +27,8 @@ void fragment(){
     vec3 flame=mix(vec3(1.72,.186,.014),vec3(4.31,3.27,1.11),smoothstep(.51,1.22,energy));
     ALBEDO=mix(rose,flame,smoothstep(.17,.77,energy))*(.572+.514*smoke);
     ALPHA=gas*(1.-smoothstep(.38,1.,life))*clamp((1.42-r)*.927,.02,1.);
+    if(hot<0.){
+        ALBEDO=vec3(.47,.49,.51)*(.79+.31*smoke);
+        ALPHA*=.17;
+    }
 }

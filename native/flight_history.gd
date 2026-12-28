@@ -56,8 +56,8 @@ func record(frame:Dictionary)->void:
 # a measurement. In particular a missing field does not imply a miss.
 static func describe(event:Dictionary,slot:=-1)->String:
     var title:String=EVENTS.get(event.key,event.key)
-    if event.key not in ["direct","proximity","collision","inert_contact","inert_exit","ricochet"] or not event.has("workJ"):return title
-    var received:bool=event.actor==slot if event.key=="collision" else event.target==slot
+    if not event.has("workJ"):return title
+    var received:bool=_receiver(event)==slot
     var subject:="" if slot<0 else ("本机" if received else "对方")
     var joules:=float(event.workJ)
     if event.key=="proximity":title="近炸"
@@ -72,12 +72,15 @@ static func area(square_m:float)->String:
     if square_m>=.1:return "%.3f m²"%square_m
     return "%.1f cm²"%(square_m*10000.)
 
+static func _receiver(event:Dictionary)->int:
+    return int(event.target if event.key in ["direct","proximity","inert_contact","inert_exit","ricochet"] else event.actor)
+
 # The first surface at trigger time can differ from the receiving surfaces.
 # Older tapes lack this breakdown. Do not infer it from later damage.
 static func receipt(event:Dictionary,frame:Dictionary)->Dictionary:
     var received:Array=event.get("received",[])
     if received.is_empty():return {}
-    var slot:=int(event.actor if event.key=="collision" else event.target)
+    var slot:=_receiver(event)
     var model:=str(frame.own.id) if int(frame.slot)==slot else ""
     for peer in frame.get("peers",[]):
         if int(peer.slot)==slot:model=str(peer.id)

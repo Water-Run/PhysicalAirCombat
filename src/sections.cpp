@@ -313,14 +313,18 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         drive(wing.slat,-leading,.246,.184,root*leading_support,.043,.113,supply,-.069*alpha);
         const int fin=spec_.twin_fin?FinL+side:FinL;
         const double differential=spec_.twin_fin?.207:0.;
-        drive(wing.elevator,-a.pitch+port*differential*a.roll,elevator_stop,1.57,
+        // A forward all-moving surface develops a nose-up couple at the
+        // opposite incidence to an aft stabilator. Keep its hinge state
+        // physical and apply the arm sign when returning pilot authority.
+        const double arm_sign=spec_.canard?1.:-1.;
+        drive(wing.elevator,arm_sign*a.pitch+port*differential*a.roll,elevator_stop,1.57,
               parts_[StabL+side].integrity(),.097,.443,supply,.028*alpha);
         drive(wing.rudder,a.yaw,rudder_stop,1.46,parts_[fin].integrity(),.039,.241,supply,.074*beta);
         wing.actuator_watts=wing.aileron.power+wing.flap.power+wing.slat.power+
                             wing.elevator.power+wing.rudder.power*(spec_.twin_fin?1.:.5);
         const auto flap=std::clamp(wing.flap.angle/flap_stop,0.,1.);
         if(side)right_flap=flap;else left_flap=flap;
-        effective_pitch-=.5*wing.elevator.angle/elevator_stop;
+        effective_pitch+=.5*arm_sign*wing.elevator.angle/elevator_stop;
         // Differential stabilators also contribute a roll couple. The
         // symmetric component is already included in the pitch derivative.
         const auto& stabilator=parts_[StabL+side];
@@ -699,6 +703,56 @@ void Structure::prune_span(int side){
     }
 }
 
+// A through-tear removes both facing sheets of a wet bay. Track only
+// intersections with the actual fuel box. The pressure work that tore the
+// sheets has already been charged by crush(), not by the fuel network.
+void Structure::route_wet_box(int side){
+    const auto& plan=spec_.plan;
+    const auto& box=plan.wet;
+    const auto& skin=lifting_[side];
+    if(!skin.pierced && !parts_[WingL+side].detached)return;
+    // Each rib bay is a baffle. All bays still draw from one recorded tank
+    // on that side, so a lost outer section cannot duplicate its contents.
+    for(int i=0;i<span_cells;++i){
+        const bool outer=i>=span_cells/2;
+        const int first=outer?split:0;
+        const double start=span_at(plan,first),end=span_at(plan,first+split);
+        const double dx=(end-start)/(span_cells/2);
+        const double x0=std::max(box.inner,start+dx*(i%(span_cells/2)));
+        const double x1=std::min(box.outer,start+dx*(i%(span_cells/2)+1));
+        if(x0>=x1)continue;
+        const double x=.5*(x0+x1);
+        const auto rib=plan.at(x);
+        const auto half=Vec{(x1-x0)*.5,.5*rib.depth*box.depth,.5*(box.back-box.front)*rib.chord()};
+        auto centre=rib.point(side,(box.front+box.back)*.5);
+        const bool severed=outer&&parts_[WingL+side].detached;
+        if(severed){
+            // At a broken transverse spar only the inboard cross section
+            // can drain. Do not count the absent downstream walls.
+            const double flow_area=4.*half.y*half.z;
+            effects_.apertures.push_back({side,{(side?-1.:1.)*half.x,-.5*half.y,0.},
+                                           flow_area*.5,centre,half});
+            break;
+        }
+        double area=0.,moment=0.;
+        for(int j=0;j<depth_cells;++j){
+            if(!skin.hole(i,j))continue;
+            const double u0=std::max(box.front,double(j)/depth_cells);
+            const double u1=std::min(box.back,double(j+1)/depth_cells);
+            if(u1<=u0)continue;
+            const double face=(x1-x0)*(u1-u0)*rib.chord();
+            area+=face;
+            moment+=face*rib.chord()*.5*(u0+u1-box.front-box.back);
+        }
+        if(area==0.)continue;
+        // Folded edges and ribs throttle discharge through a torn sheet.
+        // Effective flow cannot exceed the supply cross-section of the bay.
+        const double clear=std::min(area,4.*half.y*half.z);
+        for(double surface:{-1.,1.})
+            effects_.apertures.push_back({side,{0.,surface*half.y,moment/area},clear,centre,half});
+    }
+}
+
 void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,int interval,int panel){
     if(!(work>=0.) || !std::isfinite(work))throw std::invalid_argument("Invalid contact work");
     if(part<0 || part>=part_count || !point.finite() || !impulse.finite() ||
@@ -732,6 +786,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
     const double cut=std::clamp(radius,.08,1.32*depth);
     const double r2=cut*cut;
     const double initial_mass=module.mass+removed_[part];
+    const double post_buckling=compressive_fraction(part);
     constexpr int across=span_cells/2;
     // Use exactly the same material mass in both the erosion and the
     // disconnected-patch pass, including changes of taper at a rib.
@@ -777,7 +832,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
             const double match=panel<0 || (u<.115?0:u<plan.hinge?1:2)==panel?1.:.37;
             const double kg=.634*initial_mass*8.*half.x*half.y*half.z/volume;
             // Estimated specific plastic work for the game's shell and webs.
-            const double required=kg*material*section_material(spec_,part).specific_work()*
+            const double required=kg*material*section_material(spec_,part).specific_work()*post_buckling*
                                   std::max(.19,module.integrity())*(1.-.68*module.fire);
             candidates[count++]={center,half,weight*match,kg,required,row,j};
             total+=weight*match;

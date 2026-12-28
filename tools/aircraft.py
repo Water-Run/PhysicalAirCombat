@@ -394,6 +394,22 @@ def generate():
             tank_arm=a["span_m"]*.171-wing["ribs"][0][0]
             assert sag>0. and tank_arm>0.
             plan+=", "+val(.225*a["fuel_capacity_kg"]*9.80665*tank_arm/sag)
+        if "wet_box" in wing:
+            box=wing["wet_box"]
+            x0,x1=box["inner_m"],box["outer_m"]
+            u0,u1,k=box["front"],box["back"],box["depth_fraction"]
+            assert wing["ribs"][0][0] <= x0 < x1 <= wing["ribs"][-1][0]
+            assert 0. < u0 < u1 < wing["hinge"] and 0. < k <= 1.
+            if "full_wing_fuel_sag_m" not in wing:plan+=", 0."
+            plan+=", {"+", ".join(map(val,(x0,x1,u0,u1,k)))+"}"
+        if "panel_support" in wing:
+            if "wet_box" not in wing:
+                if "full_wing_fuel_sag_m" not in wing:plan+=", 0."
+                plan+=", {}"
+            for skin in ("hull","wing"):
+                gauge_mm,width_mm,framed=wing["panel_support"][skin]
+                assert 0.<gauge_mm<width_mm and 0.<=framed<=1.
+                plan+=", {"+", ".join(map(val,(gauge_mm*.001,width_mm*.001,framed)))+"}"
         fit=[a.get("service",{}).get("hours",0)]
         if "reference_compression_m" in a:fit.append(a["reference_compression_m"])
         if not fit[0] and len(fit)==1:fit=[]

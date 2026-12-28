@@ -37,6 +37,28 @@ struct Patch {
     double speed=0,penetration=0;
     bool wet=false;
     double dissipated=0.;
+    double slide_j=0.,slide_mps=0.,fraction=0.;
+    void measure(Vec before,Vec after,Vec normal);
+};
+
+// Passive counters at the physical step rate. A display or replay frame
+// may cover many contacts. Differencing counters preserves their work even
+// when the last step of the interval happens to be airborne.
+struct SurfaceWork {
+    double sliding_j=0.,normal_j=0.,speed_work=0.,peak_j=0.;
+    int part=-1;
+    Vec point{};
+    void sample(int id,const Patch& patch){
+        if(patch.wet || patch.dissipated<=0.)return;
+        sliding_j+=patch.slide_j;
+        normal_j+=patch.dissipated-patch.slide_j;
+        speed_work+=patch.slide_mps*patch.slide_j;
+        if(patch.dissipated>peak_j){
+            peak_j=patch.dissipated;
+            part=id;
+            point=patch.point;
+        }
+    }
 };
 
 // Ground interaction evaluated at a point on the deformed skin. Drag and

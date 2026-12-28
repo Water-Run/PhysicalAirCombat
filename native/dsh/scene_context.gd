@@ -70,7 +70,7 @@ static func receipt(ev:Dictionary,frame:Dictionary)->Dictionary:
     var part:=int(ev.get("part",-1))
     var target:=int(ev.get("target",-1))
     var actor:=int(ev.get("actor",-1))
-    var receiver:=target if ev.key in ["direct","proximity","inert_contact","inert_exit","ricochet"] else actor
+    var receiver:=HISTORY._receiver(ev)
     var owner:String=frame.own.id if receiver==frame.slot else ""
     for peer in frame.get("peers",[]):
         if int(peer.slot)==receiver:owner=str(peer.id)

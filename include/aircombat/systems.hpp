@@ -17,6 +17,9 @@ struct TankAperture {
     int tank;
     Vec offset;
     double area_m2;
+    // A baffled wing bay has its own local level and exit location.
+    // Empty extents retain the original single-cell model.
+    Vec bay_center{},bay_half{};
 };
 
 struct DamageEffects {

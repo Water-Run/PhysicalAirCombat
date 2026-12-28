@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Measure clean, posed airframes directly, in metres, without a pinhole camera.
+
+Usage after movement.gd:
+  python tools/orthographic.py MiG-29A --out build/outline.json
+  node tools/outline_chart.mjs build/outline.json build/overview.png
+The optional baseline is a second bake root, including its original motion log.
+No photographs or illustration files are read or distributed by this tool.
+"""
+import argparse
+from pathlib import Path
+import json
+import numpy as np
+from exterior_check import Exterior, ROOT
+
+
+def project(model,axis,horizontal,vertical,bounds,pixels_per_m):
+    """Cast parallel rays on a common metric grid, encode occupied scan lines."""
+    x0,y0,x1,y1=bounds
+    width,height=(round(pixels_per_m*n) for n in (x1-x0,y1-y0))
+    x=x0+(np.arange(width)+.5)/pixels_per_m
+    y=y1-(np.arange(height)+.5)/pixels_per_m
+    direction=np.eye(3)[axis]
+    result=[]
+    # Bounded working set for large airliners.
+    for i in range(0,height,32):
+        yy=y[i:i+32]
+        origins=np.zeros((len(yy),width,3),np.float32)
+        origins[:,:,axis]=model.lo[axis]-1.
+        origins[:,:,horizontal]=x
+        origins[:,:,vertical]=yy[:,None]
+        ids,_=model.cast(origins,direction)
+        for line in ids>=0:
+            changes=np.flatnonzero(np.diff(line,prepend=False,append=False))
+            result.append(changes.tolist())
+    return dict(bounds=bounds,width=width,height=height,lines=result)
+
+
+def section(model,station,start,stop):
+    # Keep the upper and lower *exterior* intercepts. Include the stowed gear
+    # in both tests, even if the native renderer were to suppress it.
+    probe=np.linspace(start,stop,600)
+    sample=[]
+    for sign in [1,-1]:
+        points=np.column_stack((probe,np.full_like(probe,-sign*12.),np.full_like(probe,station)))
+        ids,xyz=model.cast(points,[0,sign,0])
+        sample.append([None if owner<0 else round(float(p[1]),4) for owner,p in zip(ids,xyz)])
+    wheel=[]
+    for k,v in model.vertices.items():
+        if model.nodes[k]["part"]==15 and "wheel" in model.paths[k]:
+            wheel.append(v)
+    tire=np.concatenate(wheel)
+    mid=(tire.min(0)+tire.max(0))*.5
+    def sample_at(x):
+        return int(round((x-start)/(stop-start)*(len(probe)-1)))
+    return dict(station=station,left=start,right=stop,lower=sample[0],upper=sample[1],
+                wheel=np.round(mid.astype(float),4).tolist(),
+                tyre_extent=np.round(np.ptp(tire,axis=0).astype(float),4).tolist(),
+                ordinates={str(x):sample[0][sample_at(x)] for x in [1.5,1.7,1.9,2.1,2.3]})
+
+
+def survey(model,entry):
+    out={}
+    for view,v in entry["views"].items():
+        out[view]=project(model,*v["xyz"],v["bounds"],entry["ppm"])
+    if "section" in entry:
+        out["section"]=section(model,*entry["section"])
+    return out
+
+
+def main():
+    ap=argparse.ArgumentParser()
+    ap.add_argument("id")
+    ap.add_argument("--root",type=Path,default=ROOT)
+    ap.add_argument("--out",type=Path,required=True)
+    ap.add_argument("--baseline",type=Path)
+    opts=ap.parse_args()
+    fixture=Path(__file__).resolve().parent/"projections"/(opts.id+".json")
+    if not fixture.is_file():ap.error("No independent station survey for "+opts.id)
+    entry=json.loads(fixture.read_text(encoding="utf8"))
+    model=Exterior(opts.root,opts.id,phase="bare")
+    result=dict(id=opts.id,frame=model.frame,reference=entry,sample=survey(model,entry))
+    if opts.baseline:
+        result["baseline"]=survey(Exterior(opts.baseline,opts.id,phase="bare"),entry)
+    opts.out.parent.mkdir(parents=True,exist_ok=True)
+    opts.out.write_text(json.dumps(result,separators=(",",":"),allow_nan=False),encoding="utf8")
+    for name in ["baseline","sample"]:
+        if name in result and "section" in result[name]:
+            row=result[name]["section"]
+            print(opts.id,name,"axle envelope centre",row["wheel"],"lower ordinate m",row["ordinates"])
+
+
+if __name__=="__main__":main()

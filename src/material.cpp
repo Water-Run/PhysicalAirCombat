@@ -198,7 +198,7 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
     const double kg=p.mass/(count-grid.lost);
     const auto alloy=section_material(spec_,id);
     const double stock=std::min({p.half.x,p.half.y,p.half.z})/std::max({p.half.x,p.half.y,p.half.z});
-    const double joules=std::max(1.,kg*alloy.specific_work()*std::clamp(.12+.52*std::sqrt(stock),.16,.61)
+    const double joules=std::max(1.,kg*alloy.specific_work()*compressive_fraction(id)*std::clamp(.12+.52*std::sqrt(stock),.16,.61)
                                      *std::max(.065,1.-.78*p.fatigue-.68*p.fire));
     std::array<double,count> weights{};
     const auto center=[&](int i){return MaterialGrid::point(p,i/16+.5,i/4%4+.5,i%4+.5);};

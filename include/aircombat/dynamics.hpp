@@ -53,6 +53,11 @@ struct Planform {
     int samples=0;
     std::array<Point,32> polar{};
     double moment_per_bend_n=0.; // fitted root N m per metre of wing-tip travel
+    // Game fit of a baffled integral tank, in rib coordinates.
+    struct WetBox { double inner=0.,outer=0.,front=0.,back=0.,depth=0.; } wet{};
+    // Equivalent gauge, unsupported width (m), fraction carried by frames.
+    struct Support { double gauge=0.,width=0.,framed=1.; };
+    Support hull_support{},wing_support{};
     Rib at(double x) const;
     double lift(double alpha) const;
 };

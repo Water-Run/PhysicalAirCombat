@@ -177,18 +177,20 @@ void discharge(TankFeed& tank,const DamageEffects& damage,int index,Vec center,V
         if(cut.tank!=index || cut.area_m2<=0.)continue;
         tank.vent_m2+=cut.area_m2;
         if(fuel<=0. || g<=1.e-5 || capacity<=0.)continue;
-        if(!sampled){
+        const bool compartment=cut.bay_half.y>0.;
+        if(!compartment && !sampled){
             level=surface_coordinate(down,half,saturate(fuel/capacity));
             sampled=true;
         }
-        const double head=down.dot(cut.offset)-level;
+        const double local_level=compartment?surface_coordinate(down,cut.bay_half,saturate(fuel/capacity)):level;
+        const double head=down.dot(cut.offset)-local_level;
         if(head<=0.)continue;
         // Vented orifice. Effective contraction includes folded sheet.
         // The pump pressure is downstream, not the ullage pressure.
         constexpr double contraction=.54,density=790.;
         const double flow=contraction*density*cut.area_m2*std::sqrt(2.*gravity*g*head);
         tank.outflow_kg_s+=flow;
-        centroid+=cut.offset*flow;
+        centroid+=(cut.offset+(compartment?cut.bay_center-center:Vec{}))*flow;
     }
     if(tank.outflow_kg_s>0.)tank.exit_point+=centroid/tank.outflow_kg_s;
     tank.outflow_kg_s=std::min(tank.outflow_kg_s,fuel/fixed_dt);
@@ -632,6 +634,17 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
             inlet.step(f.engines[i],f.cas_mps,state_.controls.gear,state_.hydraulic[0],damage.engine_health[i]);
             state_.controls.engines[i].power*=.31+.69*inlet.delivery;
         }
+    }else if(spec_.canard && spec_.engine_count==1){
+        // Fitted splitter motion. The inlet load follows dynamic pressure
+        // and core suction, with the existing hydraulic supply limiting
+        // the actuator. The engine map already contains its inlet losses.
+        auto& inlet=state_.intake[0];
+        const double ram=unit(f.qbar_pa/(f.qbar_pa+16400.));
+        const double flow=unit((f.engines[0].n2-25.)/70.);
+        const double goal=unit(ram*(.83+.17*std::sin(f.alpha_deg*rad))+
+                               (1.-ram)*flow*flow*.34);
+        const double drive=unit((state_.hydraulic[0]-.08)/.75)*unit(damage.engine_health[0]);
+        inlet.ramp=approach(inlet.ramp,goal,1.31*drive);
     }else if(spec_.id=="F-15C"){
         // Fitted kinematics, not an inlet controller schedule. The lip
         // follows local incidence as ram pressure replaces static suction.

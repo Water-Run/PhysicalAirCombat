@@ -135,8 +135,8 @@ struct Fracture {
         centroid=centroid/std::max(.001,total);
         const double ratio=motion.mass/std::max(.001,total);
         Tensor tensor;
-        const double fuel=saturate(out.fuel/(motion.mass*.225));
-        const double flame=out.wet?0.:fuel*saturate((severity-.48)*.839);
+        // Fragment velocities come from fracture work alone. Liquid
+        // inventory by itself is neither an ignition nor a second impulse.
         for(auto& s:pieces){
             s.mass*=ratio;
             const auto arm=s.center-site;
@@ -146,7 +146,7 @@ struct Fracture {
             s.omega=random.unit()*(scatter/std::max(.09,s.half.length())*.52);
             s.center=motion.basis.world(s.center-centroid);
             s.axes=motion.basis;
-            s.heat=out.wet?0.:saturate(s.heat+flame*(.14+random.next()*1.546)*std::exp(-arm.length()/scale));
+            if(out.wet)s.heat=0.;
             tensor.add(s);
         }
         const Vec extra_v=out.momentum()/motion.mass;
@@ -158,7 +158,7 @@ struct Fracture {
         const auto spin=tensor.solve(motion.basis.world({motion.inertia.x*motion.omega.x,
                      motion.inertia.y*motion.omega.y,motion.inertia.z*motion.omega.z}));
         const double raw=out.energy();
-        const double available=out.work*(out.wet?.023:.104+.067*flame);
+        const double available=out.work*(out.wet?.023:.104);
         const double multiplier=std::sqrt(available/std::max(1.e-9,raw));
         for(auto& s:pieces){
             s.velocity=motion.velocity+spin.cross(s.center)+s.velocity*multiplier;
@@ -183,6 +183,13 @@ FragmentSet disintegrate(const Structure& structure,const FlightState& f,double 
     fracture.severity=std::sqrt(work/std::max(1.,structure.collapse_work()));
     fracture.scale=structure.spec().length_m*.487;
     auto skin=collision_skin(structure,f,gear);
+    double hottest=0.;
+    for(int i:{Keel,RootL,RootR,WingL,WingR}){
+        const auto& p=structure.part(i);
+        if(!p.detached)hottest=std::max(hottest,std::max(p.fire,p.heat));
+    }
+    fracture.out.ground_contact=f.wow;
+    fracture.out.disperse(hottest,work,structure.spec().area_m2);
     double volume=0.;
     for(const auto& c:skin)volume+=16.*c.area*c.depth;
     fracture.pitch=std::clamp(std::cbrt(volume/1040.)/(.76+std::min(2.7,fracture.severity)*.166),.18,2.46);
@@ -208,7 +215,7 @@ FragmentSet splinter(const Motion& body,Vec half,int part,double work,bool wet,u
     fracture.site=body.basis.body({0,-half.y,0});
     fracture.normal=body.basis.body({0,1,0});
     fracture.out.origin=body.pos;fracture.out.work=work;fracture.out.wet=wet;
-    fracture.out.fuel=wet?0.:fuel;
+    fracture.out.fuel=fuel;
     fracture.pitch=std::clamp(std::cbrt(8.*half.x*half.y*half.z/71.),.075,1.6);
     const auto id=part>=0&&part<part_count?part:Keel;
     const Shape box{{},half,id};
@@ -218,6 +225,23 @@ FragmentSet splinter(const Motion& body,Vec half,int part,double work,bool wet,u
     fracture.divide(cell,.45,0.);
     std::array<double,part_count> mass{};mass[id]=body.mass;
     return fracture.release(body,mass);
+}
+
+void FragmentSet::disperse(double heat,double work_j,double area){
+    // Fuel is a tracer in the fragment control volume. Transferring a
+    // portion to droplets cannot allocate that mass to a second body.
+    if(wet){
+        spray.immerse(1.,1.);
+        return;
+    }
+    spray.heat=std::max(spray.heat,saturate(heat));
+    if(fuel<=0. || work_j<=0. || area<=0.)return;
+    const double share=-std::expm1(-work_j/std::max(1.,fuel*24500.));
+    const double fine=fuel*share;
+    spray.mist_kg+=fine;
+    fuel-=fine;
+    spray.mist=saturate(spray.mist_kg);
+    spray.vent_area+=area*share;
 }
 
 double FragmentSet::mass()const{
@@ -254,6 +278,10 @@ double GroundMark::burning(double age) const {
 void FragmentSet::advance(Terrain& ground,Vec wind,Scenery* world){
     age+=fixed_dt;
     const double rho=1.225*std::exp(-std::max(0.,origin.alt)/9200.);
+    if(!wet && (spray.mist_kg>0. || spray.fire>0. || spray.hot_products_kg>.00001)){
+        const double speed=(wind-(shards.empty()?Vec{}:shards.front().velocity)).length();
+        spray.react(std::exp(-std::max(0.,origin.alt)/8500.),rho,speed,0.,spray.vent_area);
+    }
     for(auto& s:shards){
         if(s.sleeping)continue;
         const Vec v=s.velocity-wind;

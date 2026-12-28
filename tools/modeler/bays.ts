@@ -73,7 +73,8 @@ export function contourPanel(
     const k=iPos.length/3;
     iPos.push(...a0,...a1,...b1,...b0);
     iUv.push(0,0,1,0,1,1,0,1);
-    iIdx.push(k,k+1,k+2,k,k+2,k+3);
+    // Traverse the boundary opposite to the outer face.
+    iIdx.push(k,k+2,k+1,k,k+3,k+2);
   };
   for(let i=0;i<nx;++i){
     addSkirt(gridO[0][i],gridO[0][i+1],gridI[0][i+1],gridI[0][i]);
@@ -160,7 +161,10 @@ export function profilePanel(
     const k=iPos.length/3;
     iPos.push(...a0,...a1,...b1,...b0);
     iUv.push(0,0,1,0,1,1,0,1);
-    iIdx.push(k,k+1,k+2,k,k+2,k+3,k,k+2,k+1,k,k+3,k+2);
+    // An opposite coincident face cancels the computed vertex normals.
+    // Pick a single outward winding from the measured section instead.
+    if(forward)iIdx.push(k,k+2,k+1,k,k+3,k+2);
+    else iIdx.push(k,k+1,k+2,k,k+2,k+3);
   };
   for(let i=0;i<cols-1;++i){
     addSkirt(gridO[0][i],gridO[0][i+1],gridI[0][i+1],gridI[0][i]);
