@@ -3,6 +3,8 @@ extends "res://wiki_model.gd"
 ## The stand supplies the seat data. Dimensions, weights and thrust come
 ## from the flight model and its performance tables.
 const LABELS=preload("res://designations.gd")
+const ARCHIVE=preload("res://wiki_history.gd")
+var story_code:=""
 const PERFORMANCE=preload("res://performance.gd")
 const LANDING=preload("res://landing_lab.gd")
 var performance:=PERFORMANCE.new()
@@ -75,8 +77,13 @@ const MODELS:={
         "两台发动机位于后机身两侧，第三台藏在尾段内。中间发动机的进气口在垂尾前缘下方，水平尾翼则安装在垂尾顶部。",
         "低涵道比涡扇","三台斯贝 511-5 共用同一套性能表。左右发动机直接通过短舱进气，中间发动机通过弯曲的进气通道供气，安装位置和推力线各自独立。",
         "机载气象雷达","民航气象观测","雷达罩位于机鼻。该架飞机的具体设备清单仍待核实，手册链接到气象雷达原理。"],
+    "Tu-154":[
+        "图波列夫 · 图-154M  RA-85684","三发中程客机",
+        "从侧后方观察伊日马号的 T 形尾翼和三台尾置发动机。主轮架每侧有三根轮轴，收起时分别转入机翼后缘的长整流罩。",
+        "低涵道比涡扇","左右发动机装在机身外侧，中央发动机经垂尾根部的进气道吸气。图-154M 在模拟中使用三台 D30KU154-II 的动力表。",
+        "机载气象雷达","民航气象观测","机头装有气象雷达罩。当前 AI 客机没有独立雷达显示器，具体设备批次仍待核实。"],
     "A340-313":[
-        "空客 · A340-313","四发远程宽体客机",
+        "空客 · A340-313  D-AIGO","四发远程宽体客机",
         "全机 12 条轮胎分属 4 条支柱。左右主轮梁各有前后两轴，悬空时后轴下垂，承重后回平。机腹中央的双轮支柱参与承重，无机轮刹车。减震行程和阻尼为模拟拟合。",
         "高涵道比涡扇","四台 CFM56 分列两翼。外侧发动机离中线更远，相同的推力变化会产生更大的偏航力矩。",
         "机载气象雷达","民航气象观测","机头天线用于观察降水区，具体设备随运营方选装变化。当前 AI 客机没有独立的气象雷达显示器。"]
@@ -87,7 +94,7 @@ static func description(code:String,info:Dictionary)->Array:
 
 static func keywords(code:String,info:Dictionary)->String:
     var d:=description(code,info)
-    return "发动机 雷达 救生 弹射座椅 翼展 内油 接地 着陆 轮载 试算 结构 损坏 "+" ".join(d)+" "+str(info.engines[0].id)
+    return "发动机 雷达 救生 弹射座椅 翼展 内油 接地 着陆 轮载 试算 结构 损坏 "+" ".join(d)+" "+str(info.engines[0].id)+" "+ARCHIVE.keywords(code)
 
 func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictionary,back:bool,display:int,stores:Dictionary={},weights:Array=[],data_root:="")->void:
     name="AircraftGuide"
@@ -168,8 +175,62 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
         custom[add_tab("试算","chart--line","")]=_compute_panel
     if not experiment_root.is_empty() and is_instance_valid(stage.rig):
         custom[add_tab("接地","activity","")]=_landing_panel
-    var story:Array=preload("res://wiki_history.gd").AIR.get(code,[])
-    finish(story)
+    _finish_aircraft(code)
+
+func _finish_aircraft(code:String)->void:
+    story_code=code
+    finish(ARCHIVE.aircraft(code,LABELS.locale))
+    # Preserve the stable tab key used for navigation and saved reader state.
+    if not history.is_empty():
+        tabs.back().text="历史" if LABELS.locale=="zh_CN" else "歷史" if LABELS.locale=="zh_TW" else "History"
+
+func _still()->Texture2D:
+    if not ARCHIVE.STILLS.has(story_code):return null
+    var path:="res://gallery/"+str(ARCHIVE.STILLS[story_code][0])+".webp"
+    if not ResourceLoader.exists(path):return null
+    return load(path) as Texture2D
+
+func _story(y:=14.)->float:
+    if not ARCHIVE.STILLS.has(story_code):return super._story(y)
+    # Keep the uncut aspect ratio and use the actual measured caption
+    # height. The first two paragraphs wrap alongside the photo on desktop.
+    var available:=span-58.
+    var col:=20.
+    var bottom:=y
+    var tex:=_still()
+    if tex!=null:
+        var wide:=available>=710.
+        var w:=minf(416.,available*.41) if wide else minf(available,368.)
+        var h:=w*tex.get_height()/float(tex.get_width())
+        var x:=20. if wide else 20.+(available-w)*.5
+        var picture:=TextureRect.new()
+        picture.name="HistoryStill"
+        picture.texture=tex
+        picture.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        picture.mouse_filter=MOUSE_FILTER_IGNORE
+        C.place(panel,picture,x,y,w,h)
+        var caption:=ARCHIVE.still_caption(story_code,LABELS.locale)
+        bottom=BOOK.paragraph(panel,caption,x,y+h+8.,w,15,C.MUTED,heights)+14.
+        heights.back().name="HistoryCaption"
+        if wide:col+=w+26.
+        else:y=bottom
+    for i in history.size():
+        if i==2:
+            y=maxf(y,bottom)
+            col=20.
+        var row:Array=history[i]
+        var reference:=i+1==history.size()
+        var width:=available-(col-20.)
+        if i>0:
+            C.divider(panel,col,y,width)
+            y+=12.
+        y=BOOK.paragraph(panel,row[0],col,y,width,16 if reference else 18,C.PALE,heights)
+        heights.back().name="HistoryTitle"+str(i)
+        y=BOOK.paragraph(panel,row[1],col,y+2.,width,15 if reference else 17,C.MUTED if reference else C.INK,heights)
+        heights.back().name="HistoryText"+str(i)
+        y+=14.
+    return maxf(y,bottom)
 
 func _landing_panel()->float:
     landing=LANDING.new()

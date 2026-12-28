@@ -3,6 +3,7 @@ extends RefCounted
 ## Local, searchable aircraft handbook. All drawings are qualitative unless
 ## explicitly labelled as a calculation. References are in docs/handbook.md.
 const AIRCRAFT=preload("res://aircraft_guide.gd")
+const ARCHIVE=preload("res://wiki_history.gd")
 const LABELS=preload("res://designations.gd")
 const PERF=preload("res://performance.gd")
 const ENGINE=preload("res://engine_exhibit.gd")
@@ -391,5 +392,12 @@ func rows()->Array:
         for id in articles:
             var a:Dictionary=articles[id]
             if a.group!=group:continue
-            list.append(["wiki/"+id,group,title_for(id),a.title+" "+a.term+(" 历史 沿革 三维 模型 参数" if a.has("model") else " "+preload("res://wiki_history.gd").concept(id))+" "+a.lead+" "+a.principle+" "+a.observe+" "+a.limits+" "+" ".join(a.aircraft.map(LABELS.keywords))])
+            var terms:=[a.title,a.term,a.lead,a.principle,a.observe,a.limits]
+            if a.has("model"):
+                terms.append("历史 歷史 沿革 history 三维 模型 参数")
+                for event in ARCHIVE.EQUIPMENT.get(id,[]):terms.append_array(event)
+            else:
+                terms.append(ARCHIVE.concept(id))
+            terms.append_array(a.aircraft.map(LABELS.keywords))
+            list.append(["wiki/"+id,group,title_for(id)," ".join(terms)])
     return list

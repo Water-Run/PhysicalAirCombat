@@ -48,6 +48,7 @@ var reading_toggle:Button
 var pane_mode:=0
 var default_height:=0.
 var section_offsets:Dictionary={}
+var pending_scroll:=-1
 var chapters:Dictionary={}
 var reading_note:Label
 var finger_points:Dictionary={}
@@ -345,7 +346,22 @@ func _story(y:=14.)->float:
         y+=12.
     return y
 
+# A rebuilt article may be much taller than the previous tab. Scroll only
+# after the container has updated its range. Discard stale tab/return requests.
+func _read_position(offset:int)->void:
+    if not is_inside_tree():
+        scroll.set_deferred("scroll_vertical",offset)
+        return
+    pending_scroll=offset
+    if not get_tree().process_frame.is_connected(_apply_read_position):
+        get_tree().process_frame.connect(_apply_read_position,CONNECT_ONE_SHOT)
+
+func _apply_read_position()->void:
+    if pending_scroll>=0 and is_inside_tree():scroll.scroll_vertical=pending_scroll
+    pending_scroll=-1
+
 func _clear_table()->void:
+    pending_scroll=-1
     for child in panel.get_children():
         panel.remove_child(child)
         child.queue_free()
@@ -364,13 +380,13 @@ func show_section(which:int)->void:
             show_section(which)
         else:
             _highlight(which)
-            scroll.scroll_vertical=int(chapters[which])
+            _read_position(int(chapters[which]))
         return
     if current==which:return
     if current>=0:section_offsets[current]=scroll.scroll_vertical
     _highlight(which)
     _clear_table()
-    if section_offsets.has(which):scroll.set_deferred("scroll_vertical",int(section_offsets[which]))
+    if section_offsets.has(which):_read_position(int(section_offsets[which]))
     if custom.has(which):panel.custom_minimum_size.y=float(custom[which].call())
     else:panel.custom_minimum_size.y=_section(which,13.)
 
@@ -381,7 +397,7 @@ func _read_all()->void:
     for i in tabs.size():
         chapters[i]=y
         C.divider(panel,20.,y+16.,4.,22.,C.PALE)
-        C.label(panel,titles[i],36.,y+4.,span-85.,43.,21,C.INK,1)
+        C.label(panel,tabs[i].text,36.,y+4.,span-85.,43.,21,C.INK,1)
         if custom.has(i):
             var action:=C.button(panel,"打开"+titles[i]+"演示" if titles[i]!="演示" else "打开交互演示",span-206.,y+5.,165.,42.,show_section.bind(i),"secondary","arrow--up-right",15)
             action.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
@@ -389,7 +405,7 @@ func _read_all()->void:
         else:y=_section(i,y+53.)+16.
         if i+1<tabs.size():C.divider(panel,20.,y,span-57.)
     panel.custom_minimum_size.y=y+13.
-    scroll.set_deferred("scroll_vertical",int(chapters.get(current,0.)))
+    _read_position(int(chapters.get(current,0.)))
 
 func _section(which:int,y:float)->float:
     if not history.is_empty() and which==tabs.size()-1:return _story(y)
@@ -442,4 +458,4 @@ func restore_reader(saved:Dictionary)->void:
     tilt=saved.rotation.y
     scale_view=saved.zoom
     _position()
-    scroll.set_deferred("scroll_vertical",int(saved.scroll))
+    _read_position(int(saved.scroll))

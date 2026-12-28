@@ -58,15 +58,47 @@ ACES II 的低速对照采用 [美国空军《TAC Attack》1985 年 2 月号图 
 
 机体、挂载和设备共用三维页面。左键或右键拖动、触屏拖动都能旋转，滚轮或双指缩放，双击复位。机型之间切换保留标准、白模、几何面或透明结构。通过型号链接进入另一页后点「返回上页」，会恢复标签、视角、缩放和阅读位置。原理词条仍使用文字和可操作的示意图。
 
+### 从展台读一架飞机的经历
+
+进入一架飞机的「历史」，先看它为什么被研制出来，再看原型机、生产型和具体运营机队各自经历了什么。最后一段回到展台，说明这里选用的动力、外观或航电批次。需要对照外形时，切回「概览」旋转模型。想连着阅读时，点「阅读」再选「历史」。从其他章节回来，分栏页会回到上次读到的位置。
+
+13 型机体均提供简体中文、繁体中文和英文沿革。其余界面语言暂用英文沿革。机型名称仍遵循独立的名称和别名设置。搜索 `D-AIGO`、`RA-85684` 或 `9.12` 可以找到对应条目。历史配图取自本项目的飞行画面。图注说明画面中能看到的结构，史料链接另列在下表。
+
+![清晨云层上方的三架 F-15C](../native/gallery/eagle-formation.webp)
+
+*图 1　F-15C 编队从云顶飞过。三架飞机都能看到双垂尾和并列的双喷口。图中的飞行地点与手册所述首批交付地点无关。*
+
+读到“首飞”时，先确认是哪一架飞机。例如，歼-8I 的全天候型试飞与歼-8II 的研制有一段重叠。歼-7G 在 2004 年 11 月的报道则讲述首批接装部队的飞行。对照两架飞机的机鼻，可以看到它们都让进气口与雷达共用机头空间。后来采用两侧进气的歼-8II 改变了这种布局。
+
+![侧转中的 145 号歼-12 改进原型机](../native/gallery/prototype-turn.webp)
+
+*图 2　从斜上方观察歼-12，短翼刀在银色翼面上投下暗线。展台参照 145 号机的外观，图中的飞行由模拟器生成。*
+
+歼-12 的资料还有一处分歧。南京航空航天大学馆藏说明把原型机首飞记为 1969 年 12 月 26 日，辽宁省公开资料和中国新闻网记为 1970 年 12 月 26 日。手册采用两者都能支持的小型机研制背景，另列改进型在 1975 年 7 月 1 日的试飞。馆藏说明将静力试验机计入六架试验机，其中五架用于试飞。
+
+![阿尔罗萨航空图-154M 在跑道上方放下起落架](../native/gallery/tupolev-wheels.webp)
+
+*图 3　图-154M 的两组主轮架在机翼下方展开，每组有三根轮轴。涂装参照 RA-85684，图中为模拟进近。*
+
+### 机型史与设备来源
+
+下表按机型列出主要时间依据，设备栏说明具体型号与项目构型的对应关系。座椅、发动机与雷达分项的补充资料见后文。
+
 | 机型 | 机型沿革 | 动力与设备比对 |
 | --- | --- | --- |
 | F-20 | [美国空军寿命周期管理中心的原型机回顾](https://www.aflcmc.af.mil/NEWS/Article/3142483/this-week-in-aflcmc-history-august-29-september-4-2022/) | [F404 试车外观](https://commons.wikimedia.org/wiki/File%3AGE_F404_engine.jpg)、[APG-67 研制记录](https://saemobilus.sae.org/papers/apg-67-multimode-radar-development-program-841453)、[Stencel 座椅](https://ejectionsite.com/siiisseat.htm)。未能确定每架原型机的座椅配置。 |
-| MiG-29A | [德国联邦国防军回顾](https://www.bundeswehr.de/de/meldungen/armee-der-einheit/mig-29-russische-jaeger-gesamtdeutscher-himmel-2961952) | [布拉格军事历史研究所的 RD-33](https://www.vhu.cz/exhibit/letecky-motor-klimov-rd-33/)、[RD-33 机匣外观](https://commons.wikimedia.org/wiki/File%3AKlimov_RD-33_turbofan_engine.JPG)、[K-36DM](https://www.ejectionsite.com/k36dmseat.htm)与[米格-29 公开手册](https://server.3rd-wing.net/public/Spider_/MiG-29_petit_manuel.pdf#page=7)。 |
-| F-15C | [卢克空军基地的服役记录](https://www.luke.af.mil/About-Us/Fact-Sheets/Air-Park/) | [F100-PW-220 馆藏](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196437/USAFmuseum/pratt-whitney-f100-pw-220/)、[APG-63 机械扫描天线](https://www.radartutorial.eu/19.kartei/08.airborne/en/karte030.en.html)、[改型记录](https://www.ang.af.mil/Media/Article-Display/Article/436008/air-guard-rolls-out-new-radar-for-f-15/)和[ACES II 服役回顾](https://www.safety.af.mil/Portals/71/documents/Magazines/FSM/1980s/198208%20-%20FlyingSafetyMagazine.pdf#page=10)。 |
-| 歼-7G | [歼-7G 接装报道](https://news.sohu.com/20041201/n223273267.shtml) | [歼-7E、G 与涡喷-13F](https://news.sohu.com/20041215/n223502035.shtml)。采用机头中央锥内的模拟安装空间和国产零零型座椅类别。 |
-| 737-800 | [波音首飞公告](https://boeing.mediaroom.com/1997-07-31-Longest-Boeing-737-Makes-First-Flight)和[交付记录](https://boeing.mediaroom.com/1998-04-23-First-Boeing-Next-Generation-737-800-Goes-To-Hapag-Lloyd) | [CFM56-7 取证记录](https://www.cfmaeroengines.com/press-articles/cfm56-7-jointly-certified-by-faa-and-dgac)。风扇、核心和排气锥均为展示用近似。 |
-| F-5A | [YF-5A 馆藏](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196074/northrop-yf-5a-freedom-fighter/) | [通用电气的 J85 发展回顾](https://www.geaerospace.com/news/articles/100-year-anniversary-product-technology/long-live-j85-ges-little-tough-guy)及[J85-GE-13C 近型展品](https://commons.wikimedia.org/wiki/File%3AGeneral_Electric_J85-GE-13C_at_the_RoCAF_Museum._10-3-2026_%2855300892827%29.jpg)。 |
-| 歼-12 | [南京航空航天大学航空航天馆](https://njhkhtg.nuaa.edu.cn/2023/0805/c18250a316764/page.htm) | [涡喷-6 系列馆藏说明](https://www.mike1927.com/show/20210907/2485.html)。未将系列资料当作特定批次的零件图。 |
+| MiG-29A | [美国空军国家博物馆的研制背景](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/197174/mikoyan-gurevich-mig-29a/)、[布拉格军事历史研究所的出口型号记录](https://www.vhu.cz/mikojan-gurjevic-mig-29-a/)、[产品编号对照](https://www.historic-aircraft-infoweb.de/media/files/version-der-mig-29.pdf#page=1)和[德国联邦国防军回顾](https://www.bundeswehr.de/de/meldungen/armee-der-einheit/mig-29-russische-jaeger-gesamtdeutscher-himmel-2961952) | [布拉格军事历史研究所的 RD-33](https://www.vhu.cz/exhibit/letecky-motor-klimov-rd-33/)、[RD-33 机匣外观](https://commons.wikimedia.org/wiki/File%3AKlimov_RD-33_turbofan_engine.JPG)、[K-36DM](https://www.ejectionsite.com/k36dmseat.htm)与[米格-29 公开手册](https://server.3rd-wing.net/public/Spider_/MiG-29_petit_manuel.pdf#page=7)。 |
+| F-15C | [美国空军的 F-15 系列史](https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104501/f-15-eagle/level/f-15-eagle/)和[卢克空军基地的服役记录](https://www.luke.af.mil/About-Us/Fact-Sheets/Air-Park/) | [F100-PW-220 馆藏](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196437/USAFmuseum/pratt-whitney-f100-pw-220/)、[APG-63 机械扫描天线](https://www.radartutorial.eu/19.kartei/08.airborne/en/karte030.en.html)、[改型记录](https://www.ang.af.mil/Media/Article-Display/Article/436008/air-guard-rolls-out-new-radar-for-f-15/)和[ACES II 服役回顾](https://www.safety.af.mil/Portals/71/documents/Magazines/FSM/1980s/198208%20-%20FlyingSafetyMagazine.pdf#page=10)。 |
+| 歼-7G | [中国军网的歼-7E 研制回顾](https://www.81.cn/kj_208559/9876715.html?big=fan)、[系列与出口构型图集](https://photo.81.cn/bqtk/2012-07/16/content_5573570_7.htm)和[歼-7G 接装报道](https://news.sohu.com/20041201/n223273267.shtml) | [歼-7E、G 与涡喷-13F](https://news.sohu.com/20041215/n223502035.shtml)。采用机头中央锥内的模拟安装空间和国产零零型座椅类别。 |
+| 737-800 | [波音首飞公告](https://boeing.mediaroom.com/1997-07-31-Longest-Boeing-737-Makes-First-Flight)和[交付记录](https://boeing.mediaroom.com/1998-04-23-First-Boeing-Next-Generation-737-800-Goes-To-Hapag-Lloyd)、[福州航空首航日期](https://zx.fuzhou.gov.cn/zz/csfz/tpxw/202311/t20231113_4715699.htm) | [CFM56-7 取证记录](https://www.cfmaeroengines.com/press-articles/cfm56-7-jointly-certified-by-faa-and-dgac)。风扇、核心和排气锥均为展示用近似。 |
+| F-5A | [YF-5A 馆藏](https://www.nationalmuseum.af.mil/Visit/Museum-Exhibits/Fact-Sheets/Display/Article/196074/northrop-yf-5a-freedom-fighter/)和[美国空军寿命周期管理中心的 F-5E 回顾](https://www.aflcmc.af.mil/NEWS/Article-Display/Article/3476495/this-week-in-aflcmc-history-july-31-august-4-2023/) | [通用电气的 J85 发展回顾](https://www.geaerospace.com/news/articles/100-year-anniversary-product-technology/long-live-j85-ges-little-tough-guy)及[J85-GE-13C 近型展品](https://commons.wikimedia.org/wiki/File%3AGeneral_Electric_J85-GE-13C_at_the_RoCAF_Museum._10-3-2026_%2855300892827%29.jpg)。 |
+| 歼-12 | [南京航空航天大学航空航天馆](https://njhkhtg.nuaa.edu.cn/2023/0805/c18250a316764/page.htm)、[辽宁省的改进型试飞记录](https://rfb.ln.gov.cn/rfb/rfzs/AC91BF8A429446108B4FB9593A0204CC/index.shtml)和[中国新闻网的研制回顾](https://www.chinanews.com/gn/news/2009/12-14/2016927.shtml) | [涡喷-6 系列馆藏说明](https://www.mike1927.com/show/20210907/2485.html)。未将系列资料当作特定批次的零件图。 |
+| 歼-8I | [中国航空报的全天候型试飞与定型记录](https://www.thepaper.cn/newsDetail_forward_26951948)、[歼-8 与歼-8II 两次系列首飞](https://m.thepaper.cn/newsDetail_forward_30434425) | [人民网](https://military.people.com.cn/n/2014/0623/c1011-25184596.html)所述早期涡喷-7甲与项目的 WP7B 动力表分开标注。 |
+| 歼-10A | [国防部的首飞、列装与公开表演回顾](https://www.mod.gov.cn/gfbw/gfjy_index/4861902.html)、[新华网的歼-10CE 交付报道](https://www.news.cn/mil/2022-03/11/c_1211604335.htm) | 手册选择早期单座 A 型。AL-31FN 及雷达拟合范围见下文。 |
+| F-CK-1A | 汉翔的[安翔计划回顾](https://www.aidc.com.tw/tw/news20190529.asp)和[原型机、先导机及量产记录](https://www.aidc.com.tw/tw/military/idf) | [空军的翔展项目简介](https://air.mnd.gov.tw/TW/Weapon/Weapon_Detail.aspx?CID=55&ID=89)。展台按早期单座型组织资料，1435 为外观标识。 |
+| A340-313 | [空客 A330 与 A340 机族资料](https://www.airbus.com/sites/g/files/jlcbta136/files/2021-07/eads-ipo-en.pdf#page=71)、[CFM 国际的汉莎运营记录](https://www.cfmaeroengines.com/press-articles/lufthansa-cfm56-5c-engine-achieves-100000-flight-hours)和 [EASA 型号合格证第 26 页](https://www.easa.europa.eu/en/downloads/19823/en#page=26) | 1993 年为汉莎 A340 系列投入运营的年份，1995 年为 -313 获批的年份。涂装另据[汉莎新版视觉设计](https://newsroom.lufthansagroup.com/en/heritage-meets-the-future-lufthansa-presents-a-new-brand-design/)及 [D-AIGO 实机照片](https://commons.wikimedia.org/wiki/File%3ALufthansa%2C_D-AIGO%2C_Airbus_A340-313_%2853212374837%29.jpg)。 |
+| 三叉戟 1E | [BAE Systems 厂史](https://heritage.baesystems.com/page/hawker-siddeley-hs121-trident)、[256 号和 AP-ATL 的机籍对照](https://www.planespotters.net/airframe/hawker-siddeley-trident-1-256-peoples-liberation-army-air-force-chinese-air-force/rmd7kg)、[人民网的相关记录](https://dangshi.people.com.cn/n/2014/0225/c85037-24456924.html) | 1C 的首飞、1E 的出口和 3B 的助推发动机分属不同构型。 |
+| 图-154M | 俄罗斯国家技术集团的[研制与定期航班回顾](https://www.rostec.ru/media/news/tu-154-sovershil-posledniy-passazhirskiy-polet-v-rossii/)及[改型记录](https://rostec.ru/media/news/aleksandr-shengardt-i-ego-tu-154/)、[塔斯社的伊日马着陆记录](https://tass.ru/info/6766495) | [托尔马切沃机场馆藏名录](https://tolmachevo.ru/mediacenter/news/425257/)区分 RA-85684 与同馆另一架图-154M。[联合发动机集团装机试飞](https://www.uecrus.com/about/structure/ao-odk-aviadvigatel/history/1953-1982/)和[量产记录](https://www.uecrus.com/about/structure/pao-odk-saturn/history/1981-1996/)对应 D-30KU-154 系列。 |
 
 设备模型在本地用几何曲面、剖面和紧固件生成。网上的照片仅用于比对。机匣、导轨和机箱为辨识性外形，叶片数量、级数、内部管线和座椅附件均有简化。发动机静推力、涵道比及慢车百分比从与飞行相同的涡轮表生成。雷达显示的是安装包围盒及模拟方位运动，座椅显示当前救生模型和试验中的实际读数。挂载质量来自配置服务，全长来自展品边界，训练载荷为通用模型。系列史和光电演示的来源与限制见[物理世界设计](physical-world.md)。
 
@@ -93,6 +125,8 @@ ACES II 的低速对照采用 [美国空军《TAC Attack》1985 年 2 月号图 
 | 三叉戟 1E · 斯贝 511-5 | [BAE Systems Heritage](https://heritage.baesystems.com/page/hawker-siddeley-hs121-trident)核对三发家族和 1E 与 3B 的区别。[256 号机档案](https://www.planespotters.net/airframe/hawker-siddeley-trident-1-256-peoples-liberation-army-air-force-chinese-air-force/rmd7kg)、[1E 动力资料](https://alexoloughlin.org/the-hawker-siddeley-hs121-trident.html)和[英国皇家空军博物馆的同系列 505-5 馆藏](https://www.rafmuseum.org.uk/research/collections/engine-rolls-royce-r-b-163-spey-505-5/)分开引用。附件按系列外观估计。 |
 
 ## 回归方法
+
+全机队安装后，可在项目根目录运行 `godot --headless --path native --audio-driver Dummy -s res://tests/aircraft_history.gd -- --qa`。它依次打开 13 型手册，用简体中文、繁体中文和英文检查两种宽度，核对照片归属、图注、完整段落、滚动到底、返回位置和连续阅读。测试使用独立展台，不读写用户飞行记录。
 
 在隔离用户数据目录中使用原生图形后端执行 `--qa --offline`。下列参数每次追加一项，检查退出码、完整日志和输出图片。
 
