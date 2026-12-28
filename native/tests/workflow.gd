@@ -27,7 +27,8 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
-    if app.arguments.has("--interface-qa") or app.arguments.has("--interface-flight-qa") or app.arguments.has("--reader-qa"):
+    var ui_routes:=["--interface-qa","--interface-flight-qa","--reader-qa","--equipment-qa","--firebird-ui-qa","--tank-qa","--landing-qa","--names-qa","--framing-qa"]
+    if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
     if app.arguments.has("--overlay-qa"):
@@ -874,8 +875,29 @@ func _exhibits()->void:
         var exhibit=app.home.reader.get_node("StoreManual")
         if not ensure(exhibit.specimen.has_meta("extent") and exhibit.camera.size>0.,"unframed exhibit"):return
         await grab("overview-"+str(code),2)
-        if code in [8,9]:
+        if code in [8,9] or code in preload("res://designations.gd").TANK_TYPES:
             if not ensure(not exhibit.lab.enabled and exhibit.plate==null,"sensor on inert exhibit"):return
+            if code in preload("res://designations.gd").TANK_TYPES:
+                if not ensure("充填" in exhibit.titles,"missing tank mass table for "+str(code)):return
+                exhibit.tabs[exhibit.titles.find("充填")].pressed.emit()
+                var core:Node=exhibit.specimen.get_node("FunctionalGroups")
+                for percent in [0,1,25,50,75,99,100,36]:
+                    exhibit.tank_slider.value=percent
+                    var h:float=core.fuel_level
+                    var f:=(acos(-h)+h*sqrt(1.-h*h))/PI
+                    var expected:float=app.home.store_dry[code]+percent*.01*app.home.store_capacity[code]
+                    if not ensure(absf(f-percent*.01)<.00001 and exhibit.tank_total.text=="%.1f kg"%expected,
+                            "tank volume or mass drift for "+str(code)):return
+                core.set_fuel_fraction(.36,1.,.5)
+                if not ensure(core.transferring and core.leaking,"missing tank flow state"):return
+                exhibit.controls[0].pressed.emit()
+                exhibit.controls[1].pressed.emit()
+                if not ensure(not core.transferring and not core.leaking and is_equal_approx(core.fuel_fill,.36),"tank state leaked"):return
+                var saved:Dictionary=exhibit.save_reader()
+                exhibit.show_section(0)
+                exhibit.fuel_fraction=.9
+                exhibit.restore_reader(saved)
+                if not ensure(exhibit.tank_slider.value==36.,"tank history did not restore"):return
         else:
             exhibit.show_section(1)
             if not ensure(exhibit.plate!=null and exhibit.plate.lab==exhibit.lab,"inactive exhibit graph"):return
@@ -885,7 +907,7 @@ func _exhibits()->void:
             for i in 1080:fast.advance(1./360.)
             if not ensure(slow.trace==fast.trace and slow.element==fast.element and slow.phase==fast.phase,"step-dependent graph"):return
             if not ensure(absf(fast.balance_error())<.00001 and absf(fast.energy+fast.joules_used-240.)<.000001,"bench energy drift"):return
-            if not ensure(fast.radar()==(code in [6,7]),"wrong sensor family"):return
+            if not ensure(fast.radar()==(code in [6,7,16,26]),"wrong sensor family"):return
             if fast.radar():
                 if not ensure(fast.phase==0. and fast.transmitted>0.,"unexpected radar wheel"):return
             else:
@@ -913,7 +935,7 @@ func _exhibits()->void:
             if not ensure(exhibit.lab.phase==angle,"bench pause ignored"):return
             exhibit._pause()
         await grab("exhibit-"+str(code),4)
-        if code in [2,5,7,15,8]:
+        if code in [2,5,7,15,8,16,26] or code in preload("res://designations.gd").TANK_TYPES:
             exhibit.get_node("内构").pressed.emit()
             await grab("exhibit-core-"+str(code),3)
         exhibit.show_section(exhibit.tabs.size()-1)
@@ -1003,7 +1025,10 @@ func _guide_check()->void:
         var stage=app.home.reader.find_child("GuideStage",true,false)
         if not ensure(stage!=null and stage.rig.mode==app.home.guide_display,"guide display did not persist"):return
         guide.get_node("Display0").pressed.emit()
-        if not ensure(guide.tabs.size()>=6 and "历史" in guide.titles and "试算" in guide.titles and guide.sections[0][1].size()==6,"missing aircraft guide"):return
+        var archived:bool=preload("res://wiki_history.gd").AIR.has(model)
+        var table:bool=preload("res://performance.gd").maps.has(app.home.charts[model].engines[0].id)
+        if not ensure(guide.tabs.size()>=6 and ("历史" in guide.titles)==archived and ("试算" in guide.titles)==table
+            and "接地" in guide.titles and guide.sections[0][1].size()==6,"missing aircraft guide "+model):return
         if model in app.home.aircraft_options:
             if not ensure(guide.sections[4][1].size()==6,"no seat data for "+model):return
         for i in guide.tabs.size():
@@ -1199,7 +1224,20 @@ func _wiki()->void:
             await grab("wiki-swept",3)
         if id in ["aileron","elevator","thrust","seat-F-15C","radar","ditching","aoa"]:
             await grab("wiki-"+str(id),3)
-    if not ensure(seen.get("engine")==7 and seen.get("seat")==4 and seen.get("sensor")==4,"missing equipment exhibit"):return
+    var engine_ids:={}
+    for plane in h.catalog:
+        var engine_id:String=h.charts[plane].engines[0].id
+        if engine_id in preload("res://engine_exhibit.gd").FORMS:engine_ids[engine_id]=true
+    var scanners:=0
+    var seats:=0
+    for plane in h.catalog:
+        if plane in preload("res://scanner_exhibit.gd").FINISHES:scanners+=1
+        if h.wiki.articles.has("seat-"+plane):seats+=1
+        if plane in h.aircraft_options:
+            var related:Dictionary=h.wiki.equipment.get(plane,{})
+            for kind in [2,3,4]:
+                if not ensure(related.has(kind) and h.wiki.articles.has(related[kind]),"absent cockpit device "+plane+" / "+str(kind)):return
+    if not ensure(seen.get("engine",0)==engine_ids.size() and seen.get("seat",0)==seats and seen.get("sensor",0)==scanners,"missing equipment exhibit"):return
     h._pick_entry("air/F-15C")
     var specs=h.reader.get_node("AircraftGuide")
     specs.show_section(2)

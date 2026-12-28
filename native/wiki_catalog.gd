@@ -5,6 +5,7 @@ extends RefCounted
 const AIRCRAFT=preload("res://aircraft_guide.gd")
 const LABELS=preload("res://designations.gd")
 const PERF=preload("res://performance.gd")
+const ENGINE=preload("res://engine_exhibit.gd")
 const GROUPS:={
     "操纵面":"settings--adjust","飞行原理":"windy","发动机":"power",
     "雷达":"connection-signal","救生系统":"pilot","机载系统":"layers",
@@ -38,7 +39,12 @@ func _controls()->void:
         "转轴一般位于翼弦内部，整片尾翼改变安装角。高速时局部激波可能削弱单独后缘舵的效能，全动布局能调节整个尾翼的气动力。部分机型还把左右平尾差动用于辅助滚转。",
         "在 F-15C 或米格-29 的侧后方观察俯仰输入，注意前缘和后缘绕同一轴反向运动。与升降舵图中的固定安定面比较。",
         "双侧独立作动的平尾可能出现不同偏角。单侧卡住后，上下不对称的尾部载荷还会附加滚转力矩。不同飞机的混控逻辑各有差异。",
-        "spoileron elevator roll hydraulic mach","stabilator")
+        "spoileron elevator roll hydraulic mach canard","stabilator")
+    _add(g,"canard","鸭翼与俯仰力矩","Canard · Foreplane","鸭翼是主翼前方的一对小翼。在歼-10A 的布局中，鸭翼靠近主翼前缘，位置在重心之前。",
+        "只看前翼引起的力矩。当前翼向上的作用力增大时，机头一端被抬起。常规平尾在重心后方，产生同向俯仰力矩所需的力方向恰好相反。实际运动还取决于主翼、机身和速度。",
+        "在展台切到正侧和俯视，找出前翼转轴。飞行时暂停，进入部件页分别选左鸭翼、右鸭翼，比较偏角和受力。若只有一侧受损，另一侧产生的力还会引入滚转力矩。",
+        "滑块只改变图中的前翼偏转和力的方向。实际偏角受操纵、作动器和气动力共同影响，图中没有计算前翼涡流对主翼的影响。",
+        "stabilator elevator aoa mixer flex","canard")
     _add(g,"rudder","方向舵","Rudder","方向舵位于垂直尾翼后缘。它改变尾部侧向气动力，产生偏航力矩。",
         "右舵使常规方向舵后缘向右，气流向右偏转，机尾受力向左，机头向右。侧滑使垂尾产生回复力。机身朝向、相对气流和地面航迹是三个不同的方向。",
         "使用 A 和 D 作小幅输入，比较空中的方向舵与地面的前轮动作。双垂尾飞机可以从正后方同时看到两套方向舵。",
@@ -308,6 +314,8 @@ func _equipment(profiles:Dictionary,fleet:Array)->void:
             "德国空军米格-29 飞行手册记录了两具稳定伞及由头靠伞包带出主伞的过程。模拟中两侧稳定伞随气流张开，高空延时依据高度近似。风挡、约束带和穿盖备份尚未逐件模拟。"],
         "F-20":["Stencel S-III-S","原型机参考方案","本条目按虎鲨原型机的一种公开方案介绍。不同试验架次的座椅装配记录存在差异。",
             "公开机型资料将这一系列归入零高度零速度救生座椅。仿真独立计算导轨离座、短时助推、座椅稳定与伞具展开，下面展示的是项目试验数据。尚没有逐架次的实测时序用于校准。"],
+        "J-10A":["国产零零型座椅（歼-10A 拟合）","救生系统拟合","歼-10A 展台采用国产火箭助推座椅的类别示意。零零能力描述特定条件下从静止地面起始的救生能力。",
+            "本项目独立读取该机型配置的座椅质量、乘员质量、离轨速度和助推时长。模拟中能否完成分离和开伞还取决于姿态、气流和净空。该批次的具体座椅型号未核实。"],
         "J-7G":["国产零零型座椅","具体批次待核实","用于歼-7G 的国产火箭座椅类别近似。零零能力描述特定条件下从静止地面起始的救生能力。",
             "国内型的资料与出口机的座椅编号要分开看。现有资料支持采用国产零零型作为参考，尚未确认这一批歼-7G 的具体编号。模拟使用独立的座椅质量、助推和伞面参数。"]}
     for code in fleet:
@@ -317,15 +325,19 @@ func _equipment(profiles:Dictionary,fleet:Array)->void:
         var eid:="engine-"+str(engine.id)
         var data:Dictionary=PERF.maps.get(engine.id,{})
         var thrust:=float(data.get("thrust_n",0.))*.001
-        var spec:=str(d[3])+"   ·   单台"+("加力" if engine.aug else "额定")+"静推力 %.1f kN"%thrust
+        var spec:=str(d[3])+"   ·   单台"+("加力" if engine.aug else "额定")+"静推力 %.1f kN"%thrust if thrust>0. else "当前数据包未提供单台静推力"
+        var equipment_type:="turbojet" if "涡喷" in d[3] else "turbofan"
         var keys:={2:eid}
         if not articles.has(eid):
             _add("发动机",eid,engine.id,str(d[3]),d[4],spec+"。装机数量、推力线位置和进气布置共同影响整机响应。推力数值取自游戏当前的海平面静态性能表。",
                 "进入机型页核对发动机数量、整机推力和满油推重比。再选择相同的飞行环境，对比油门变化前后的转速与燃油流量。",
                 "本页描述项目采用的发动机配置。实际飞行推力按高度、速度和发动机状态计算，不能把静推力直接当作空中读数。",
-                "thrust spool inlet "+("burner" if engine.aug else "turbofan"),"turbojet" if "涡喷" in d[3] else "jet")
+                "thrust spool inlet "+equipment_type+(" burner" if engine.aug else ""),"turbojet" if "涡喷" in d[3] else "jet")
+            if ENGINE.FORMS.has(engine.id):articles[eid]["model"]="engine"
+            else:articles[eid].limits+=" 当前资料包没有该型号的独立外形，右图展示同类动力的工作原理。"
         articles[eid].aircraft.append(code)
-        if d[5] not in ["未装火控雷达","待核实","机载气象雷达"]:
+        if code=="J-10A":articles.canard.aircraft.append(code)
+        if code in preload("res://scanner_exhibit.gd").FINISHES:
             var rid:="sensor-"+str(code)
             keys[3]=rid
             _add("雷达",rid,d[5],code+"   ·   "+d[6],d[7],
@@ -334,9 +346,13 @@ func _equipment(profiles:Dictionary,fleet:Array)->void:
                 "机型采用通用航电模拟。安装位置、供电与设备损伤可以参与仿真，实机不同批次的信号处理和工作模式未逐项实现。",
                 "radar doppler track electric","radar")
             articles[rid].aircraft.append(code)
+            articles[rid]["model"]="scanner"
         elif a.role=="liner":
             keys[3]="weatherRadar"
             articles.weatherRadar.aircraft.append(code)
+        elif d[5] not in ["未装火控雷达","待核实"]:
+            keys[3]="radar"
+            articles.radar.aircraft.append(code)
         if seats.has(code):
             var sid:="seat-"+str(code)
             keys[4]=sid
@@ -347,10 +363,8 @@ func _equipment(profiles:Dictionary,fleet:Array)->void:
                 "座椅质量、离轨速度、燃烧持续时间和伞具数据为仿真拟合，未按实机安全包线验证。不可据此制定现实救生操作。",
                 "escape canopy chute crew","seat")
             articles[sid].aircraft.append(code)
+            articles[sid]["model"]="seat"
             if trials.has(code):articles[sid]["bench"]=trials[code]
-        for slot in keys:
-            var id:String=keys[slot]
-            if id!="weatherRadar":articles[id]["model"]={2:"engine",3:"scanner",4:"seat"}[slot]
         equipment[code]=keys
 
 func build(profiles:Dictionary,fleet:Array)->void:
@@ -363,11 +377,15 @@ func build(profiles:Dictionary,fleet:Array)->void:
     _systems()
     _equipment(profiles,fleet)
 
+func title_for(id:String)->String:
+    if id.begins_with("engine-"):return LABELS.engine_name(id.trim_prefix("engine-"))
+    return articles[id].title
+
 func rows()->Array:
     var list:=[]
     for group in GROUPS:
         for id in articles:
             var a:Dictionary=articles[id]
             if a.group!=group:continue
-            list.append(["wiki/"+id,group,a.title,a.term+(" 历史 沿革 三维 模型 参数" if a.has("model") else " "+preload("res://wiki_history.gd").concept(id))+" "+a.lead+" "+a.principle+" "+a.observe+" "+a.limits+" "+" ".join(a.aircraft.map(LABELS.keywords))])
+            list.append(["wiki/"+id,group,title_for(id),a.title+" "+a.term+(" 历史 沿革 三维 模型 参数" if a.has("model") else " "+preload("res://wiki_history.gd").concept(id))+" "+a.lead+" "+a.principle+" "+a.observe+" "+a.limits+" "+" ".join(a.aircraft.map(LABELS.keywords))])
     return list

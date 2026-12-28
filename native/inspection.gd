@@ -43,7 +43,7 @@ const EQUIPMENT:={"radar":"机首雷达","irst":"红外搜索与跟踪","power":
     "generator1":"左路发电机","generator2":"右路发电机","tank1":"左翼油箱","tank2":"右翼油箱",
     "tank3":"中央油箱","hydraulic1":"一号液压管路","hydraulic2":"二号液压管路"}
 const NODES:={"flap":"后缘襟翼","aileron":"副翼","leading edge":"前缘缝翼","tip":"翼尖端板与灯具",
-    "flap actuator":"襟翼作动器","rudder":"方向舵","stabilator":"全动平尾","intake ramp":"进气调节板",
+    "flap actuator":"襟翼作动器","rudder":"方向舵","stabilator":"全动平尾","canard":"鸭翼","foreplane":"前翼","intake ramp":"进气调节板",
     "louvre":"辅助进气门","front fan":"进气风扇","variable nozzle":"可调喷管","hinged door":"支柱舱门",
     "forward leaf":"前舱门","inner leaf":"内舱门","gear swing":"收放支柱","oleo":"油气减震支柱",
     "wheel":"轮轴与轮胎","airframe frames":"内部承力骨架","canopy hinge":"活动座舱盖","cockpit sill":"座舱围框",
@@ -55,12 +55,14 @@ var components:Dictionary={}
 var piece_counts:Dictionary={}
 var wreck:MultiMeshInstance3D
 
+const SINGLE_FIN:=["F-20","F-5A","J-7G","J-10A","J-12","B737-800","A340-313","Trident-1E","F-CK-1A","J-8I","B-52H"]
 static func label(idx:int,model:String)->String:
     if idx==-1:return "整机概览"
     if idx>=CREW:return "飞行员" if idx==CREW else "机组成员 %d"%(idx-CREW+1)
-    if model in ["F-20","F-5A","J-7G","J-12","B737-800"] and idx==11:return "垂尾"
-    if model in ["F-20","J-7G","J-12"] and idx==7:return "发动机"
-    if idx>=24:return "挂点 %02d"%(idx-23)
+    if model=="J-10A" and idx in [9,10]:return "左鸭翼" if idx==9 else "右鸭翼"
+    if model in SINGLE_FIN and idx==11:return "垂尾"
+    if model in ["F-20","J-7G","J-10A","J-12"] and idx==7:return "发动机"
+    if idx>=24:return preload("res://aircraft_inventory.gd").role_name(model,idx-24)
     if idx>=16:return "发动机 %d"%(idx-13)
     return PARTS[idx] if idx>=0 and idx<PARTS.size() else "组件 %d"%idx
 
@@ -170,7 +172,7 @@ static func group_data(data:Dictionary,rows:Array)->Dictionary:
         parts[i].merge(row,true)
     if rows.is_empty():
         for i in 16:
-            if (data.own.motors.size()==1 and i==8) or (data.own.id in ["F-20","F-5A","J-7G","J-12"] and i==12):continue
+            if (data.own.motors.size()==1 and i==8) or (i==12 and data.own.id in SINGLE_FIN):continue
             if not parts.has(i):parts[i]={"id":i}
     if int(data.own.end)==6:
         for idx in parts:parts[idx].merge({"destroyed":true,"detached":true,"health":0.,"mount":0.,"mass":0.},true)
@@ -382,7 +384,9 @@ func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1)->void:
         component=-1
     elif (NODES.has(tag) or EQUIPMENT.has(tag)) and inventory.has(part):
         component=CHILD+components.size()
-        components[component]={"owner":part,"label":NODES.get(tag,EQUIPMENT.get(tag,"")),"tag":tag,"node":node}
+        var caption:String=NODES.get(tag,EQUIPMENT.get(tag,""))
+        if tag=="stabilator" and state.own.id=="J-10A":caption="全动鸭翼"
+        components[component]={"owner":part,"label":caption,"tag":tag,"node":node}
     elif part!=parent_part:component=-1
     var inner:bool=inside or bool(node.get_meta("internals",false)) or part>=CREW
     if node is Light3D:

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends "res://equipment_model.gd"
 ## Visual arrangement only. No beam-forming or sensor simulation here.
+const FINISHES:={"F-15C":"b58751","F-20":"9c8667","J-7G":"929d71","MiG-29A":"758e86","J-10A":"9a8167"}
 var sweep:=0.
 var frequency:=0.
 var dish:=false
@@ -15,12 +16,14 @@ func build(code:String,fit:Dictionary)->void:
     frequency=fit.rate
     dish=code=="MiG-29A"
     var small:=code=="J-7G"
-    var face:={"F-15C":"b58751","F-20":"9c8667","J-7G":"929d71","MiG-29A":"758e86"}
-    var plating:String=face[code]
+    var plating:String=FINISHES[code]
     labels=["反射面" if dish else "天线面","俯仰支承","方位转台"]
     # Scale the complete assembly to its fitted installation envelope.
     var box:=Vector3(fit.size[0],fit.size[1],fit.size[2])
-    var r:=minf(box.x,box.y)*.452
+    # A shallow installation (e.g. the foreplane fighter) cannot contain
+    # both a full-width aperture and the same electronics depth. Reserve
+    # room behind the swept array before sizing the display geometry.
+    var r:=minf(minf(box.x,box.y)*.452,box.z/(2.23 if dish else 2.02))
     var depth:=box.z/r
     var tail:=depth-(.65 if dish else .39)
     var front:=1.03
@@ -41,7 +44,7 @@ func build(code:String,fit:Dictionary)->void:
         _rod(moving,DARK,Vector3(0,0,-.224),Vector3(0,0,-.15),.978,.953,64)
         _rod(moving,plating,Vector3(0,0,-.252),Vector3(0,0,-.225),.95,.966,64)
         _ring(moving,LIGHT,Vector3(0,0,-.233),.973,.026)
-        var lines:=7 if small else 13 if code=="F-20" else 17
+        var lines:=7 if small else 13 if code=="F-20" else 15 if code=="J-10A" else 17
         for j in range(-lines,lines+1):
             var h:=j*.906/lines
             var span:=sqrt(.876-h*h)
@@ -66,7 +69,7 @@ func build(code:String,fit:Dictionary)->void:
         _rod(chassis,LIGHT,Vector3(0,s*.915,.667),Vector3(0,s*.657,front+.105),.06)
     var width:=1.12 if small else 1.34
     _box(chassis,DARK,Vector3(0,0,front+.047),Vector3(width+.061,1.34,.094))
-    var n:=3 if small else 5
+    var n:=3 if small else 4 if code=="J-10A" else 5
     var w:=width/n
     for i in n:
         var x:=w*(i-(n-1)*.5)

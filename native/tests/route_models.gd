@@ -2,7 +2,7 @@
 extends SceneTree
 ## Read-only aircraft scene inventory. Run from the source project so the
 ## reference list and the same generated assets as the client are available.
-const HOME=preload("res://home.gd")
+const INVENTORY=preload("res://aircraft_inventory.gd")
 
 func scene_meshes(key:String)->int:
     var path:="res://generated/"+key+".scn"
@@ -28,6 +28,8 @@ func _initialize()->void:
         push_error("Aircraft catalogue unavailable")
         quit(1)
         return
+    var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
+    var available_seats:=INVENTORY.scan(info.aircraft,profiles,data)
     var seats:={}
     for row in info.aircraft:seats[row.id]=row.player
     var file:=ProjectSettings.globalize_path("res://../tools/route_models.json")
@@ -48,8 +50,8 @@ func _initialize()->void:
         var exterior:=scene_meshes(id)
         var cockpit:=scene_meshes(id+".pit") if item.pilot else 0
         var registered:=seats.has(id)
-        var visible:=registered and id!="F-5E" and exterior>0
-        var selectable:=visible and id in HOME.FIGHTERS and cockpit>0
+        var visible:bool=id in available_seats.models and exterior>0
+        var selectable:bool=visible and id in available_seats.pilots and cockpit>0
         var available:bool=visible and (not item.pilot or selectable)
         var control:=controls and id in ["J-7G","B737-800"]
         var mismatched:=registered and bool(seats[id])!=bool(item.pilot)

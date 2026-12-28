@@ -105,4 +105,4 @@ func _draw()->void:
     for i in [cursor,hover]:
         if i<0:continue
         var x:=66.+_fraction(ticks[i])*(width-1)
-        draw_line(Vector2(x,20.),Vector2(x,size.y-5.),Color.WHITE if i==cursor else C.MUTED,1.5)
+        draw_line(Vector2(x,20.),Vector2(x,size.y-5.),C.INK if i==cursor else C.MUTED,1.5)

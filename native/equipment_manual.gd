@@ -13,6 +13,12 @@ var sweep_phase:=0.
 var sweep_active:=false
 var sweep_button:Button
 var test_rows:Array=[]
+var rotor:Node3D
+var rotor_angle:=0.
+var turning:=false
+var angle:Label
+var rotor_control:HSlider
+var turn_btn:Button
 
 func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
     name="WikiPage"
@@ -23,11 +29,12 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
     var caveat:String
     var view:Vector2
     var subtitle:String=record.term.replace(code,LABELS.title(code))
-    open_view(record.title,record.group,subtitle,back)
+    open_view(catalog.title_for(id),record.group,subtitle,back)
     if record.model=="engine":
         var jet:=ENGINE.new()
         var key:=id.trim_prefix("engine-")
         jet.build(key)
+        rotor=jet.moving
         equipment=jet
         view=jet.home
         var map:Dictionary=PERFORMANCE.maps.get(key,{})
@@ -36,10 +43,13 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
             ["layers","涵道比","%.2f"%map.bypass if map.has("bypass") else "暂无数据"],
             ["activity","慢车 N1","%.0f %%"%map.idle_n1 if map.has("idle_n1") else "暂无数据"],["activity","慢车 N2","%.0f %%"%map.idle_n2 if map.has("idle_n2") else "暂无数据"],
             ["plane","装机参考",LABELS.title(code),"air/"+code]]
-        caveat="推力与转速取自该型发动机的仿真表。N1、N2 为相对转速。剖面中的叶片、级数和附件布置为示意。"
+        caveat="推力与转速取自该型发动机的仿真表。N1、N2 为相对转速。剖面中的叶片、级数和附件布置为示意。" if not map.is_empty() else "性能表暂缺。展品为外形和功能分区示意。"
     else:
         var req:={"op":"stand","config":{"aircraft":code,"loadout":3},"parked":false,"steps":4}
         var data:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify(req)))
+        if not data.has(record.model):
+            _missing(record,id,code)
+            return
         if record.model=="scanner":
             var fit:Dictionary=data.scanner
             scanner=SCANNER.new()
@@ -66,6 +76,7 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
     bind_model(equipment,[["外观","color-palette"],["内构","layers"],["白模","cube"]],view)
     add_tab("参数","analytics",record.lead,specs,caveat)
     add_tab("构造","layers",record.principle+"\n"+record.observe,[],record.limits)
+    if rotor!=null:custom[add_tab("转子","renew","")]=_rotor_panel
     if scanner!=null:custom[add_tab("扫描","compass","")]=_scanner_panel
     if test_rows.size()>=3:custom[add_tab("试验","activity","")]=_bench
     var related:=[]
@@ -76,6 +87,53 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
         related.append([catalog.GROUPS[info.group],info.group,info.title,"wiki/"+target])
     add_tab("相关","link","选择型号查看装机位置，或打开相关原理图。",related)
     finish(ARCHIVE.EQUIPMENT.get(id,[]))
+
+func _missing(record:Dictionary,id:String,code:String)->void:
+    hint.text="当前数据包没有对应的安装参数。"
+    model_view.hide()
+    for tool in tools:tool.hide()
+    C.label(self,"这件设备的独立展台暂不可用。",inset,150.,span,48.,20,C.MUTED)
+    add_tab("说明","information",record.lead,[],record.limits)
+    add_tab("机型","plane","", [["plane","所属机型",LABELS.title(code),"air/"+code]])
+    finish(ARCHIVE.EQUIPMENT.get(id,[]))
+
+func _rotor_panel()->float:
+    var y:=_paragraph("从正前方观察叶片，或切到内构查看转轴。拖动滑块可以逐角度检查转子与固定机匣的相对位置。",13.)
+    turn_btn=C.button(panel,"停止慢转" if turning else "慢速转动",20.,y,130.,40.,_toggle_rotor,"secondary","",16)
+    rotor_control=HSlider.new()
+    rotor_control.name="RotorAngle"
+    rotor_control.min_value=0.
+    rotor_control.max_value=360.
+    rotor_control.step=.1
+    C.place(panel,rotor_control,173.,y+4.,span-339.,32.)
+    angle=C.label(panel,"",span-150.,y,112.,40.,18,C.PALE,2)
+    angle.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    rotor_control.value_changed.connect(func(value:float):
+        if turning:_toggle_rotor()
+        _turn(value))
+    _turn(rotor_angle)
+    var w:=(span-61.)/3.
+    for i in 3:
+        var btn:=C.button(panel,["正前观察","侧面剖视","尾部观察"][i],20.+i*w,y+53.,w-6.,39.,func():
+            _set_view(1 if i==1 else 0)
+            yaw=[0.,-PI*.5,PI][i]
+            tilt=0.
+            scale_view=1.
+            _position(),"secondary","",15)
+        btn.name="EngineView"+str(i)
+    C.divider(panel,20.,y+105.,span-64.)
+    return _paragraph("慢转只用于展示相对位置。为了便于观察，各转子组按同一角度移动，转速与真实 N1、N2 无关。",y+118.,true)+9.
+
+func _toggle_rotor()->void:
+    turning=not turning
+    turn_btn.text="停止慢转" if turning else "慢速转动"
+
+func _turn(value:float)->void:
+    rotor_angle=value
+    rotor.rotation.z=deg_to_rad(value)
+    rotor_control.set_value_no_signal(value)
+    angle.text="%.1f°"%value
+    stage.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _bench()->float:
     var w:=span-54.
@@ -139,6 +197,9 @@ func _toggle_scan()->void:
 
 func save_reader()->Dictionary:
     var saved:=super.save_reader()
+    if rotor!=null:
+        saved["rotor"]=rotor_angle
+        saved["turning"]=turning
     if scanner!=null:
         saved["angle"]=-rad_to_deg(scanner.moving.rotation.y)
         saved["phase"]=sweep_phase
@@ -146,6 +207,10 @@ func save_reader()->Dictionary:
     return saved
 
 func restore_reader(saved:Dictionary)->void:
+    if rotor!=null and saved.has("rotor"):
+        rotor_angle=saved.rotor
+        turning=saved.turning
+        rotor.rotation.z=deg_to_rad(rotor_angle)
     if scanner!=null and saved.has("angle"):
         scanner.aim(saved.angle)
         sweep_phase=saved.phase
@@ -153,6 +218,8 @@ func restore_reader(saved:Dictionary)->void:
     super.restore_reader(saved)
 
 func _process(delta:float)->void:
+    if turning and is_instance_valid(rotor_control) and rotor_control.is_inside_tree():
+        _turn(fposmod(rotor_angle+delta*45.,360.))
     if not sweep_active or not is_instance_valid(radar_control) or not radar_control.is_inside_tree():return
     sweep_phase=fposmod(sweep_phase+delta*scanner.frequency,TAU)
     _aim(sin(sweep_phase)*scanner.sweep)

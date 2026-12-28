@@ -1,6 +1,41 @@
 # 飞行百科资料与模拟边界
 
-从「手册」搜索中英文名称、机型编号或设备型号。机体页分概览、机体、发动机、雷达、救生和历史，带箭头的设备名称可以打开独立词条。示意图中的滑块只改变原理图，飞机本身由仿真驱动。
+## 从飞行计划进入手册
+
+打开「手册」，首页按当前机型和起降机场提供入口，还可以直接查看所装发动机、雷达和救生设备。快速入门和操作页读取当前按键绑定，暂停时的「操纵指南」使用同一张动作表。
+
+- 左栏的「全部」含操作、机场和分组词条。「模型」只看有三维展台的项目。「原理」集中展示飞行、机载系统、操纵面、仪表和结构知识。搜索接受型号、原文、译名和别名。可折叠整个目录或单独的分类。
+- 「收藏」在词条右上角切换。「最近」按阅读先后列出最多 32 项。两者保存在本机 `user://handbook.cfg`，不保存搜索文本。移除一个展品不会把另一个型号改成它的名字。自动验收使用独立配置。
+- 「返回上页」恢复原词条的阅读位置、视角和倍率。Esc 先关闭展开的模型、正文、航图或照片，再返回上一级。手册中的选择不会更换飞行计划中的机体、挂载、油量和机场。
+
+## 两种阅读方式
+
+三维页面用同一套标题、视角栏、资料页签和沿革记录。拖动旋转，滚轮或双指缩放，双击或点「复位」还原。正侧、正前、俯视和仰视便于检查进气、机翼和起落架。「看模型」放大展台，「阅读」将静态章节连成一页，点章节标题可跳转。模拟演示有单独的操作区。未提供独立外形时，相关条目展示文字和原理图。
+
+「机体」里的尺寸、质量和推力取自当前机型数据。带箭头的数值可进入具体设备或相关原理。「挂载」从装配表读取可用型号、挂点和质量。单件展品的「适用机型」可反查所装机体和站位。可选组合还受左右联动、批次和配置约束。发动机的「转子」可以手动转动或慢转，展示转子相对机匣的位置，各转子组按同一角度转动，不能据此读取飞行时的 N1、N2。
+
+「试算」改变海拔、真空速、内油和法向载荷。使用配置页的发动机性能表、标准大气和无外挂阻力估算。动压为 ½ρV²，所需升力系数为 nW/(qS)。剩余功率除以实际重量，超出参考升力范围时不报告这一项。总温按空气定压比热 1004.5 J/(kg·K) 估计，代表气流绝热减速的温度上限，不能代替蒙皮测温。试算忽略瞬态、配平阻力和实际受损几何。
+
+原理页将工作过程、模拟器中的观察方法、局限与沿革组织在一起。示意图中的滑块只改变图解。机场页优先展示项目航图，辅以带署名和使用许可的照片。
+
+## 复做接地试验
+
+在「手册 → 计划机型 → 接地」设真空速、下沉、内油和起落架。每次点「开始试验」都会建立独立的飞行实例，不会向当前飞行计划写入试验参数。固定初始条件为离地 6 m、抬头 4°、晴空、无外挂。用相同速度和内油重复试验，只改一项，比较本次和上次。
+
+- 试验持续 2 秒，共 960 个物理步。每 12 步记录一次各轮支撑力之和，加上初始点共 81 个样本。指向或触碰曲线可读两次试验在同一时刻的总轮载，单位为 kN。首次测到轮载的时刻不等于精确接触时刻，采样可能漏过很短的尖峰。
+- 座舱峰值使用乘员记录的最大正过载，最高胎温取采样时各轮温度的最大值。完整度和断链数来自试验末步的结构计算。断链数是失效连接数量，不能直接换算成损失面积。
+- 「看原机」与「看试验后」切换同一视角下的姿态、活动件和结构场。只展示仍与机体相连的部分，完全解体后保留原机供对照。要追踪飞出的残片或精查碰撞时刻，请用顶部「测试」和架次回放。
+- 在试验中按「停止试验」或切到其他章节，会放弃这一次尚未完成的测量。原机外观和结构场会还原。手册只临时保留最近两次完整测量，关闭程序后不保留试验档案。
+
+## 副油箱与挂点
+
+机型的「挂载」页和挂载的「适用机型」页共用装配表。普通挂架、中线与独立左右翼箱分别登记，站号沿用原有配置。机型和展品入口按已安装资源筛选。配置页、模板与飞行计划的实际用法见[飞行速查](quick-flight.md)。
+
+「充填」页中，空箱质量和可用外油取自当前飞行服务。合计质量为箱体质量加上按充填比例折算的外油质量。青色表示外油，剖面以水平圆筒等效。设无量纲液位为 h，底部取 −1，顶部取 1，圆弓形面积分数为 (acos(−h) + h√(1−h²)) / π。展示时反算对应液位，未模拟俯仰和加速度造成的自由液面晃动。
+
+飞行与回放的「透明结构」按每只在架油箱的剩余燃油与容量更新剖面。输油时管路发绿光，发生外漏时显示橙色标记。具体流量看「战斗 → 副油箱」。外形阻力采用当前服务返回的外挂阻力系数，同一套油箱的充填变化会改变质量，空箱仍有阻力。旧服务缺少独立阻力数据时，性能卡只按未计外油的外挂质量估算。
+
+歼-10A 的中线和翼下油箱分别按 800 L 与 1600 L 拟合，分开登记。雷达和零零型救生座椅采用游戏中的类别与参数。展示中的安装空间、转动和试验读数都不构成对实机具体批次的鉴定。
 
 ## 资料来源
 
@@ -42,3 +77,29 @@ ACES II 的低速对照采用 [美国空军《TAC Attack》1985 年 2 月号图 
 - 早期滑翔试验与测力天平见 NASA 的[风洞模型记录](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/wind-tunnel-models/)和[无动力飞行回顾](https://www.nasa.gov/aeronautics/aeronautics-stem/bga/unpowered-aircraft-1900-1902/)。数字电传操纵见[德莱顿 F-8 项目记录](https://www.nasa.gov/news-release/nasa-dryden-flight-research-center-news-room-news-releases-nasa-dryden-recognized-for-fly-by-wire-development/)。跨声速飞行见[第一代 X-1](https://www.nasa.gov/aeronautics/first-generation-x-1/)。
 - 喷气动力、电子显示与材料变化分别参考 NASA 的[早期喷气发动机](https://www.nasa.gov/special-projects-laboratory-early-jet-engines/)、[玻璃座舱](https://www.nasa.gov/image-article/nasa-contribution-glass-cockpits/)和[航空复合材料](https://www.nasa.gov/aeronautics/advanced-composites-coming-of-age-in-aviation-with-help-from-nasa/)。
 - 地面天气雷达沿革见[美国国家气象局](https://www.weather.gov/about/radar)。雷暴试飞见 [NASA F-106B 试验](https://ntrs.nasa.gov/citations/19830025567)。史料中的地面雷达和试验飞机与机载设备分开说明。
+
+
+## 新增设备的核对材料
+
+安装目录中须有对应外形及机型配置才会出现机体入口。下表记录型号和展台的比对资料，并不表示这些机型已开放驾驶。手册中的代码保留参数表原标识。展台管线、外壳分段与叶列是本项目自行绘制的简化结构，未引入外部模型、扫描图或照片。
+
+| 机型与展台 | 来源和适用范围 |
+| --- | --- |
+| 歼-8I · 涡喷-7 系列 | [歼-8 发展回顾](https://www.thepaper.cn/newsDetail_forward_26951948)记录了全天候型试飞和歼-8II 进气形式的变化。[南航航空航天馆](https://njhkhtg.nuaa.edu.cn/2023/0805/c18251a316773/page.htm)用于比对系列结构。[人民网资料](https://military.people.com.cn/n/2014/0623/c1011-25184596.html)称早期型号使用涡喷-7甲，游戏沿用动力表的 `WP7B`，未将其作为特定批次的鉴定结论。 |
+| 歼-10A · AL-31FN | [国家国防科技工业局首飞回顾](https://www.sastind.gov.cn/n10086200/n10086344/c10181430/content.html)与[俄文发动机报道](https://www.kommersant.ru/doc/833115)分别核对原型机时间和附件传动装置位置。 |
+| F-CK-1A · TFE1042-70 | 汉翔的[经国号发展记录](https://www.aidc.com.tw/tw/military/idf)、[发动机资料](https://www.aidc.com.tw/tw/engine/tfe1042)及[霍尼韦尔 F125](https://www.honeywellaerospace.com/us/en/products-and-services/products/power-and-propulsion/engines/turbofan-engines/f125-turbofan-engine)。汉翔所列 41.1 kN 与当前模型表 41.4 kN 分开显示。 |
+| A340-313 · CFM56-5C4 | [EASA 机型数据表](https://www.easa.europa.eu/en/downloads/19823/en#page=32)、[EASA 发动机数据表第 11 页](https://www.easa.europa.eu/en/downloads/7797/en#page=11)及 [CFM 国际的汉莎航空运营回顾](https://www.cfmaeroengines.com/press-articles/lufthansa-cfm56-5c-engine-achieves-100000-flight-hours)。2.622 m 为法兰间距，展品另含尾部混合器与排气锥。 |
+| B-52H · TF33-P-3 | [美国空军机型表](https://www.af.mil/About-Us/Fact-Sheets/Display/Article/104465/b-52-stratofortress/)、[廷克基地回顾](https://www.tinker.af.mil/News/Article-Display/Article/845791/tf33-still-powering-aircraft-after-54-years/)和[换发历史](https://www.aflcmc.af.mil/News/Article-Display/Article/2090666/history-in-two-new-power-for-an-old-soldierre-engining-the-b-52-stratofortress/)。仅按 TF33 动力批次展示。 |
+| 三叉戟 1E · 斯贝 511-5 | [BAE Systems Heritage](https://heritage.baesystems.com/page/hawker-siddeley-hs121-trident)核对三发家族和 1E 与 3B 的区别。[256 号机档案](https://www.planespotters.net/airframe/hawker-siddeley-trident-1-256-peoples-liberation-army-air-force-chinese-air-force/rmd7kg)、[1E 动力资料](https://alexoloughlin.org/the-hawker-siddeley-hs121-trident.html)和[英国皇家空军博物馆的同系列 505-5 馆藏](https://www.rafmuseum.org.uk/research/collections/engine-rolls-royce-r-b-163-spey-505-5/)分开引用。附件按系列外观估计。 |
+
+## 回归方法
+
+在隔离用户数据目录中使用原生图形后端执行 `--qa --offline`。下列参数每次追加一项，检查退出码、完整日志和输出图片。
+
+- `--reader-qa` 检查手册首页、模型和原理筛选、收藏与最近、连续阅读、缩放与复位、试算保存、挂点反查和跨页回退。加 `--mobile` 时按 1300 × 740 的逻辑画布复核。
+- `--guide-qa` 逐架检查原生视口首帧、显示模式和机型数据。只改速度时复查动压变化与质量不变，只改内油时复查质量变化与动压不变。
+- `--equipment-qa` 独立构造设备展台，检查几何边界、转子和参考资料，确认未建模的发动机有文本回退。单独的设备展台验收不代表整机已可驾驶。
+- `--wiki-qa`、`--exhibits-qa`、`--airfields-qa` 依次遍历已安装的原理与设备、挂载和机场。检查雷达左右极限、设备内构、光学演示能量收支、段落高度、航图图层和跨跑道切换。
+- `--landing-qa` 对每架已安装机型分别用 1.5 和 9 m/s 下沉，检查两组测量的初始质量相同、时标一致、轮载曲线不同。另测收轮、改油量和初速，核对停止、切页和恢复原机都不影响原计划。
+- `--firebird-ui-qa` 从实际选择器进入歼-10A 的计划、组件、配置、测试和手册，核对机型与别名搜索、设备返回、座舱、鸭翼检查及回放。
+- `--tank-qa` 检查歼-10A 的共用挂点，追加 `--tank-eagle` 检查 F-15C 的独立翼箱。两项均覆盖飞行、逐箱剖面、暂停页、仅抛油箱和回放前后跳转。需要配套的飞行库、挂架和展品文件。使用 `--headless --script res://tests/loadout_ui.gd -- --qa` 可单独核对五机配置、模板、燃油质量和阻力。

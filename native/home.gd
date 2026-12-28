@@ -6,7 +6,10 @@ const AIRFIELD_GUIDE=preload("res://airfield_guide.gd")
 const MISSION:=["自由飞行","冷舱启动","跑道起飞","进近着陆","编队飞行","空中拦截","对地训练","受损返航","双机对抗"]
 const WEATHER:=["晴空","疏云","阴天","阵雨","强对流","台风"]
 const STORES:=["混合训练挂载","近程训练挂载","对地训练挂载","无外挂"]
-const FIGHTERS:=["F-20","MiG-29A","F-15C","J-7G","J-10A"]
+const INVENTORY=preload("res://aircraft_inventory.gd")
+# Older command tools may ask for the fallback before a catalogue exists.
+# No unverified pilot id is available at that point.
+const FIGHTERS:=[]
 const CARD=preload("res://module_card.gd")
 const ILLUSTRATION=preload("res://scenery_mark.gd")
 const TABS:=["开始","联机","组件","设置","手册","场景","配置","","","测试"]
@@ -15,11 +18,18 @@ const PLACES:=[["福州 · 闽江",26.042,119.302,870.],["长乐 · 海岸",25.9
     ["台北 · 盆地",25.08,121.515,1760.],["玉山 · 山脉",23.51,120.91,4720.]]
 const LABELS=preload("res://designations.gd")
 const RIG=preload("res://rig.gd")
+const FIT=preload("res://loadout.gd")
 var runtime:RefCounted
 var manual_item:=0
 var inspection:=0
 var label_page:=0
 var template_slot:=0
+var tank_page:=false
+var external_percent:HSlider
+var external_value:SpinBox
+var external_caption:Label
+var load_total:Label
+var load_balance:Label
 var live:=false
 var connection_status:="正在同步天气"
 signal plan_changed(field:String)
@@ -52,7 +62,7 @@ var dsh:Node
 var config:Dictionary
 var preferences:Dictionary
 var fields:Array
-var catalog:Array=["F-20","MiG-29A","F-5A"]
+var catalog:Array=[]
 var section:=0
 var display:=0
 var model:="F-20"
@@ -182,7 +192,8 @@ func _commit_kg(text:String)->void:
 
 func _fuel_control(x:float,w:float)->void:
     var capacity:=float(charts[model].fuel_capacity_kg)
-    fuel_caption=C.label(page,"",x,139.,w*.61,27.,16,C.MUTED)
+    var offset:=-11. if size.y<820. else 0.
+    fuel_caption=C.label(page,"",x,139.+offset,w*.61,27.,16,C.MUTED)
     fuel_slider=HSlider.new()
     fuel_slider.name="FuelPercent"
     fuel_slider.min_value=0
@@ -191,7 +202,7 @@ func _fuel_control(x:float,w:float)->void:
     fuel_slider.value_changed.connect(func(percent):_set_fuel(capacity*percent/100.,not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT)))
     fuel_slider.drag_ended.connect(func(changed):
         if changed:preview.emit(model,display))
-    C.place(page,fuel_slider,x,177.,w-163.,30.)
+    C.place(page,fuel_slider,x,177.+offset,w-163.,30.)
     fuel_kg=LineEdit.new()
     fuel_kg.name="FuelKg"
     fuel_kg.select_all_on_focus=true
@@ -215,8 +226,8 @@ func _fuel_control(x:float,w:float)->void:
     fuel_kg.focus_exited.connect(func():
         if entry==fuel_kg:_commit_kg(entry.text))
     fuel_kg.tooltip_text="可手输公斤数，最大 %.0f kg"%capacity
-    C.place(page,fuel_kg,x+w-145.,169.,106.,45.)
-    C.label(page,"kg",x+w-33.,169.,35.,45.,16,C.MUTED,2)
+    C.place(page,fuel_kg,x+w-145.,169.+offset,106.,45.)
+    C.label(page,"kg",x+w-33.,169.+offset,35.,45.,16,C.MUTED,2)
     _set_fuel(config.fuel*capacity,false)
 
 func _performance(margin:float)->void:
@@ -224,17 +235,35 @@ func _performance(margin:float)->void:
     if data.is_empty():return
     var mode:=int(preferences.get("stats_mode",1))
     var panel_w:=minf(372.,side*.44) if mode else 196.
+    if section==6:
+        bay.stats_cover=Vector2((panel_w+43.)/side if mode==2 else 0.,.18 if mode==1 else .093)
+        bay.repaint()
     var panel_h:=float([41.,192.,574.][mode])
+    if section==0 and mode==2:panel_h=minf(panel_h,maxf(415.,size.y-margin-137.))
     performance=CARD_INFO.new()
     C.place(page,performance,side-panel_w-29.,size.y-margin-panel_h,panel_w,panel_h)
+    performance.visible=not (section==0 and expanded_map)
     performance.changed.connect(func(index):preferences.stats_mode=index;settings_changed.emit();redraw_page())
-    performance.configure(charts[model],float(data.mass[0])+float(data.mass[1]),float(config.fuel),mode)
+    var info:=FIT.summary(data)
+    performance.configure(charts[model],info.total,float(config.fuel),mode,info.fuel,float(data.get("storesCd",-1.)))
+
+var preview_corner:=Vector2.ZERO
+
+func preview_bounds()->Rect2:
+    # The folded card, the numerical summary and the tall chart leave
+    # different portions of the live aircraft visible. The map drawer
+    # temporarily replaces the card and keeps its previous detail setting.
+    var x:=292. if expanded_map else 24.
+    var y:=136. if expanded_map or preview_corner!=Vector2.ZERO else 187.
+    var right:=side-24.
+    var lower:=size.y-(292. if expanded_fleet else 207.)
+    if is_instance_valid(performance) and performance.visible:
+        if performance.detail==2:right=performance.position.x-14.
+        elif performance.detail==1:lower=minf(lower,performance.position.y-12.)
+    return Rect2(x,y,maxf(160.,right-x),maxf(165.,lower-y))
 
 func _view_buttons()->void:
     var names:=RIG.STATIC_ICONS
-    _last_light=_light_scheme()
-    C.apply_palette(_last_light,preferences.accent)
-    theme=C.theme()
     mode_buttons.clear()
     for i in names.size():
         var btn:=C.button(page,"",28.+i*49.,89.,46.,45.,_inspection.bind(RIG.STATIC_MODES[i]),"selected" if inspection==RIG.STATIC_MODES[i] else "dark",names[i])
@@ -249,9 +278,6 @@ func setup(mission:Dictionary,options:Dictionary,runways:Array,models:Array)->vo
     fields=runways
     catalog=models
     wiki.build(charts,catalog)
-    for id in FIGHTERS:
-        if id in catalog and ResourceLoader.exists("res://generated/"+id+".pit.scn"):
-            aircraft_options.append(id)
     theme=C.theme()
     model=config.aircraft
     section=0
@@ -281,7 +307,7 @@ func _shade(x:float,y:float,w:float,h:float,front:Color,end:Color,vertical:bool)
 
 func _navigate(index:int)->void:
     if index==8:
-        entry="load/"+str(EXHIBIT.TYPES[manual_item])
+        entry="load/"+str(EXHIBIT.TYPES[manual_item]) if manual_item<EXHIBIT.TYPES.size() else "start"
         index=4
     if index==section:return
     if index!=2:exhibit_fill=-1.
@@ -296,6 +322,7 @@ func _navigate(index:int)->void:
     preview.emit(model,display)
 
 func _select_model(id:String)->void:
+    if id!="strait" and (id not in catalog or (section in [0,6] and id not in aircraft_options)):return
     map_selected=id=="strait"
     if map_selected:
         redraw_page()
@@ -304,12 +331,13 @@ func _select_model(id:String)->void:
     model=id
     if section in [0,6] and config.aircraft!=id:
         config.aircraft=id
-        config.erase("stations")
-    if not id in FIGHTERS:display=0
+        FIT.clear(config)
+    if not id in aircraft_options:display=0
     redraw_page()
     preview.emit(model,display)
 
 func _select_view(index:int)->void:
+    if index in [1,2] and model not in aircraft_options:return
     display=index
     redraw_page()
     preview.emit(model,display)
@@ -346,8 +374,10 @@ func _flight() -> void:
         func():plan_changed.emit("environment"),"selected" if live else "default","cloud",16)
     source.tooltip_text="按所选机场获取 Open-Meteo 天气和当地时间。点击切换手动或联网。"
     _field_title("驾驶机型",x,top,w)
-    C.field(page,aircraft_options.map(LABELS.title),aircraft_options.find(config.aircraft),x,top+label_h,w,box,
+    var pilot_choice:=C.field(page,aircraft_options.map(LABELS.title),aircraft_options.find(config.aircraft),x,top+label_h,w,box,
         func(i):_select_model(aircraft_options[i]))
+    pilot_choice.name="PilotAircraft"
+    for i in aircraft_options.size():pilot_choice.set_item_metadata(i,aircraft_options[i])
     _field_title("任务",x,top+1.*interval,w)
     C.field(page,MISSION,int(config.scenario),x,top+1.*interval+label_h,w,box,func(i):config.scenario=i;plan_changed.emit("scenario"))
     _field_title("起降机场",x,top+2.*interval,w)
@@ -367,8 +397,8 @@ func _flight() -> void:
         hours.append(preload("res://flight_history.gd").stamp(roundi(config.hour*3600.)))
     C.field(page,hours,hour_at,x+half+14.,top+3.*interval+label_h,half,box,func(i):config.hour=float(i)*.5 if i<48 else config.hour;plan_changed.emit("hour"))
     _field_title("挂载",x,top+4.*interval,w*.667)
-    _field_title("燃油",x+w*.7,top+4.*interval,w*.3)
-    var custom:bool=config.has("stations")
+    _field_title("内油",x+w*.7,top+4.*interval,w*.3)
+    var custom:bool=config.has("stations") or config.get("centerTank",0)>0 or config.has("wingTanks")
     var preset:=2 if int(config.scenario)==6 and config.loadout==0 else int(config.loadout)
     C.field(page,STORES+["逐挂点配置…"],4 if custom else preset,x,top+4.*interval+label_h,w*.7-13.,box,func(i):
         if i==4:_navigate(6)
@@ -500,6 +530,8 @@ var bookmarked:Button
 var store_links:Dictionary={}
 var aircraft_links:Dictionary={}
 var store_weights:Array=[]
+var store_dry:Array=[]
+var store_capacity:Array=[]
 var guide_display:=0
 var atlas_image:Texture2D
 var shelf:DIR
@@ -511,16 +543,64 @@ func _toggle_index()->void:
     directory_states[idx].collapsed=not directory_states[idx].collapsed
     redraw_page()
 
+var pane_layer:Control
+var scroll_positions:Dictionary={}
+
+func _scroll_page(parent:Control,sheet:Control,key:String,window:Rect2,origin:Vector2,content_h:float)->ScrollContainer:
+    var scroll:=ScrollContainer.new()
+    scroll.name="SettingsReader"
+    scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    scroll.follow_focus=true
+    C.place(parent,scroll,window.position.x,window.position.y,window.size.x,window.size.y)
+    var body:=Control.new()
+    body.custom_minimum_size.y=content_h-window.position.y
+    body.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    body.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    scroll.add_child(body)
+    C.place(body,sheet,origin.x,origin.y,window.size.x-origin.x,content_h)
+    scroll.get_v_scroll_bar().value_changed.connect(func(position):scroll_positions[key]=int(position))
+    _restore_scroll.call_deferred(scroll,sheet,int(scroll_positions.get(key,0)))
+    return scroll
+
+func _restore_scroll(scroll:ScrollContainer,sheet:Control,offset:int)->void:
+    if not is_instance_valid(scroll) or not scroll.is_inside_tree():return
+    scroll.scroll_vertical=offset
+    var mark:=sheet.get_node_or_null("SettingFocus") as Control
+    if mark!=null:scroll.ensure_control_visible(mark)
+
+func _side_sheet(labels:bool)->void:
+    # Keep the CTA outside the scrollbar. The right-hand form still uses
+    # the same logical coordinates as the full-size flight planner.
+    var height:float=[807.,859.,828.][label_page] if labels else 766.
+    var parent:=page
+    if height>size.y-76.:
+        page=Control.new()
+        page.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        _scroll_page(parent,page,"labels"+str(label_page) if labels else "room",
+            Rect2(side,64.,width_,size.y-140.),Vector2(-side,-64.),height)
+    if labels:_labels()
+    else:_network()
+    page=parent
+    primary=C.button(page,"返回设置" if labels else "加入房间",side,size.y-76.,width_,76.,
+        _navigate.bind(3) if labels else _join,"primary","arrow--left" if labels else "connection-signal",22)
+    _call_to_action(primary)
+
 func _content()->void:
     # Only the reading pane changes on selection. In particular the selected
     # list item, scroll offset and keyboard focus stay on the same control.
-    if is_instance_valid(reader) and reader.get_parent()==page:
-        page.remove_child(reader)
-        reader.queue_free()
+    if is_instance_valid(pane_layer) and pane_layer.get_parent()==page:
+        page.remove_child(pane_layer)
+        pane_layer.queue_free()
     reader=Control.new()
     reader.name="Content"
     reader.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    C.place(page,reader,width_,0.,side,size.y)
+    var group:="media" if media_open else "physics" if flight_options else "appearance" if appearance_open else "language" if language_open else "view"
+    var height:float={"media":832.,"physics":876.,"appearance":738.,"language":738.,"view":892.}[group]
+    if section==3 and not agent_open and height>size.y:
+        pane_layer=_scroll_page(page,reader,group,Rect2(width_,64.,side,size.y-64.),Vector2(0.,-64.),height)
+    else:
+        pane_layer=reader
+        C.place(page,reader,width_,0.,side,size.y)
     var parent:=page
     page=reader
     _hero()
@@ -530,6 +610,7 @@ func _content()->void:
 func _focus_mark(target:String,x:float,y:float,w:float,h:float)->void:
     if focused_setting.is_empty() or focused_setting!=target:return
     var mark:=Panel.new()
+    mark.name="SettingFocus"
     mark.mouse_filter=MOUSE_FILTER_IGNORE
     var box:=StyleBoxFlat.new()
     box.bg_color=Color(C.BLUE,.09)
@@ -601,7 +682,7 @@ func _pick_entry(key:String,related:=false)->void:
         shelf.select(key)
         _content()
         # The content's top backdrop must stay behind the tab bar.
-        page.move_child(reader,0)
+        page.move_child(pane_layer,0)
     else:redraw_page()
 
 func _settings()->void:
@@ -666,8 +747,6 @@ func _network()->void:
         func(i):connection.slot=i)
     var hint:=C.label(page,"本机房间可使用 ws://127.0.0.1:8777。连接远程服务器时请使用 wss://。",x,659,w,92,17,C.MUTED)
     hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    primary=C.button(page,"加入房间",side,size.y-76.,width_,76.,_join,"primary","connection-signal",22)
-    _call_to_action(primary)
 
 func _join()->void:
     var url:String=connection.url.strip_edges()
@@ -731,6 +810,7 @@ func _hangar()->void:
             _select_model.bind(name_),"selected" if name_==model else "default",
             "checkmark" if name_==model else "plane",17)
         b.custom_minimum_size.y=52.
+        b.name="Catalogue_"+str(name_)
         b.alignment=HORIZONTAL_ALIGNMENT_LEFT
         b.tooltip_text=LABELS.full_name(name_)
         if not name_ in aircraft_options:
@@ -750,14 +830,14 @@ func _hangar()->void:
     for i in VIEW.size():
         var btn:=C.button(page,VIEW[i],x+(i%3)*(w+3.)/3.,size.y-241.+(i/3)*51.,
              (w-6.)/3.,48.,_select_view.bind(i),"active" if i==display else "default","",17)
-        btn.disabled=i in [1,2] and model not in FIGHTERS
+        btn.disabled=i in [1,2] and model not in aircraft_options
     C.field(page,RIG.STATIC_MODES.map(func(m):return RIG.MODES[m]),RIG.STATIC_MODES.find(inspection),
         x,size.y-132.,w,43.,func(i):_inspection(RIG.STATIC_MODES[i]))
-    primary=C.button(page,"选择这架飞机" if model in FIGHTERS else "返回飞行计划",side,size.y-76.,width_,76.,
+    primary=C.button(page,"选择这架飞机" if model in aircraft_options else "返回飞行计划",side,size.y-76.,width_,76.,
         func():
-            if model in FIGHTERS and config.aircraft!=model:
+            if model in aircraft_options and config.aircraft!=model:
                 config.aircraft=model
-                config.erase("stations")
+                FIT.clear(config)
             _navigate(0),
         "primary","arrow--right",22)
     _call_to_action(primary)
@@ -779,13 +859,22 @@ func _index_stores()->void:
         if fit.is_empty():continue
         aircraft_links[id]={}
         store_weights=fit.weights
+        store_dry=fit.get("dryWeights",[])
+        store_capacity=fit.get("capacity",[])
         for station in fit.options.size():
             for kind in fit.options[station]:
-                if kind not in EXHIBIT.TYPES:continue
-                if not aircraft_links[id].has(kind):aircraft_links[id][kind]=[]
-                aircraft_links[id][kind].append(station+1)
-                if not store_links.has(kind):store_links[kind]={}
-                store_links[kind][id]=aircraft_links[id][kind]
+                _link_store(id,kind,station+1)
+        for kind in fit.centerOptions:_link_store(id,kind,"中线")
+        for kind in fit.wingOptions:
+            _link_store(id,kind,"左翼箱")
+            _link_store(id,kind,"右翼箱")
+
+func _link_store(id:String,kind:int,slot:Variant)->void:
+    if kind not in EXHIBIT.TYPES:return
+    if not aircraft_links[id].has(kind):aircraft_links[id][kind]=[]
+    aircraft_links[id][kind].append(slot)
+    if not store_links.has(kind):store_links[kind]={}
+    store_links[kind][id]=aircraft_links[id][kind]
 
 func _guide_index()->void:
     controls.clear()
@@ -799,10 +888,10 @@ func _guide_index()->void:
         rows.append(["key/"+group,"操作",group," ".join(words)])
     for id in catalog:
         rows.append(["air/"+id,"机体",LABELS.full_name(id,charts[id].name),
-            LABELS.keywords(id)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴 历史 沿革 内构"])
+            LABELS.keywords(id)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴 历史 沿革 内构",LABELS.keywords(id)])
     for code in EXHIBIT.TYPES:
         var note:Array=EXHIBIT.NOTES[code]
-        rows.append(["load/"+str(code),"挂载",LABELS.store_title(code),"导弹 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.keywords(LABELS.STORES[code])])
+        rows.append(["load/"+str(code),"挂载",LABELS.store_title(code),"导弹 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.keywords(LABELS.STORES[code]),LABELS.keywords(LABELS.STORES[code])])
     for i in fields.size():
         var airport:Dictionary=fields[i]
         rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 台湾海峡 图鉴 "+AIRFIELD_GUIDE.keywords(airport)])
@@ -895,7 +984,7 @@ func _read_entry()->void:
         var manual:=EXHIBIT.new()
         C.place(page,manual,0.,64.,side,size.y-64.)
         manual.follow.connect(_wiki_follow)
-        manual.setup(EXHIBIT.TYPES.find(int(code)),store_weights,not wiki_history.is_empty(),store_links.get(int(code),{}))
+        manual.setup(EXHIBIT.TYPES.find(int(code)),store_weights,not wiki_history.is_empty(),store_links.get(int(code),{}),store_dry,store_capacity)
     elif entry.begins_with("map/"):
         var guide:=AIRFIELD_GUIDE.new()
         C.place(page,guide,0.,64.,side,size.y-64.)
@@ -910,7 +999,7 @@ func _read_entry()->void:
         C.place(page,specs,0.,64.,side,size.y-64.)
         specs.follow.connect(_wiki_follow)
         specs.display_changed.connect(func(value:int):guide_display=value)
-        specs.setup(code,charts[code],runtime,code in aircraft_options,wiki.equipment.get(code,{}),not wiki_history.is_empty(),guide_display,aircraft_links.get(code,{}),store_weights)
+        specs.setup(code,charts[code],runtime,code in aircraft_options,wiki.equipment.get(code,{}),not wiki_history.is_empty(),guide_display,aircraft_links.get(code,{}),store_weights,bay.data_root)
 
     if entry!="start":
         var pad:=clampf(side*.036,26.,56.)
@@ -985,6 +1074,27 @@ func _blueprint(parent:Control,w:float,h:float)->void:
     for i in 16:C.divider(parent,w*(i+.5)/16.,64.,1.,h,C.GRID)
     for i in 12:C.divider(parent,0.,64.+h*(i+.5)/12.,w,1.,C.GRID)
 
+func _store_summary(parts:PackedStringArray)->void:
+    var width:=side-207.
+    var lines:PackedStringArray=[]
+    var px:=17
+    var all:="  /  ".join(parts)
+    if C.font(2).get_string_size(all,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:
+        px=15
+    var row:=""
+    for part in parts:
+        var next:=row+"  /  "+part if not row.is_empty() else part
+        if C.font(2).get_string_size(next,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:
+            lines.append(row)
+            row=part
+        else:row=next
+    lines.append(row)
+    var summary:=C.label(page,"\n".join(lines),171.,size.y-73.,width,58.,px,C.INK,2)
+    summary.name="StoresSummary"
+    summary.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    summary.tooltip_text=all
+    summary.mouse_filter=Control.MOUSE_FILTER_PASS
+
 func _hero()->void:
     if section in [2,6,7]:
         if section!=7 and int(preferences.get("backdrop",0))==3:
@@ -1028,15 +1138,15 @@ func _hero()->void:
                 var summary:=_stores_for(config)
                 if not summary.is_empty():
                     var counts:Dictionary={}
-                    for kind in summary.stations:
+                    for kind in FIT.contents(summary):
                         if kind>0:counts[kind]=int(counts.get(kind,0))+1
                     var parts:=PackedStringArray()
-                    for kind in counts:parts.append("%s × %d"%[LABELS.STORES[kind],counts[kind]])
-                    var stores_text:=C.label(page,"    /    ".join(parts),side*.39,size.y-60.,side*.61-35.,33.,17,C.INK,2)
-                    stores_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-            C.label(page,"飞行员座舱" if model in FIGHTERS else "AI 机型",49.,size.y-59.,410.,33.,18,C.MUTED)
+                    for kind in counts:parts.append("%s × %d"%[LABELS.store_title(kind,true) if kind in LABELS.TANK_TYPES else LABELS.STORES[kind],counts[kind]])
+                    _store_summary(parts)
+            C.label(page,"飞行员座舱" if model in aircraft_options else "AI 机型",49.,size.y-59.,410.,33.,18,C.MUTED)
         return
     if section==0:
+        preview_corner=Vector2.ZERO
         var cover:=CARD.new()
         cover.catalog=charts
         cover.naming=int(preferences.naming)
@@ -1072,9 +1182,17 @@ func _hero()->void:
             var summary:=C.label(page,"%s    /    %s   %s"%[location,forecast,preload("res://flight_history.gd").stamp(roundi(time_of_day*3600.))],
                 93.,144.,484.,36.,16,C.INK)
             summary.add_theme_stylebox_override("normal",C.rect(C.FLOATING,12.))
-            summary.size.x=minf(484.,C.font().get_string_size(summary.text,HORIZONTAL_ALIGNMENT_LEFT,-1.,16).x+26.)
+            var available:=484.
+            if is_instance_valid(performance) and performance.detail==2 and performance.position.y<190.:
+                available=minf(available,performance.position.x-104.)
+            var text_w:=C.font().get_string_size(summary.text,HORIZONTAL_ALIGNMENT_LEFT,-1.,16).x
+            summary.size.x=minf(available,text_w+26.)
+            if text_w+26.>available:
+                summary.add_theme_font_size_override("font_size",clampi(floori(16.*(available-25.)/text_w),12,16))
+            if is_instance_valid(performance) and performance.detail!=2:
+                preview_corner=summary.get_rect().end+Vector2(9.,11.)
         return
-    C.divider(page,0.,64.,side if section in [3,4] else size.x,size.y-64.,C.CANVAS)
+    C.divider(page,0.,64.,side if section in [3,4] else size.x,page.size.y-64. if section==3 else size.y-64.,C.CANVAS)
     if section==4:
         _read_entry()
     elif section==1:
@@ -1099,42 +1217,47 @@ func _name_option(key:String,value:Variant)->void:
     LABELS.configure(preferences)
     settings_changed.emit()
     _content()
-    page.move_child(reader,0)
+    page.move_child(pane_layer,0)
 
 func _languages(x:float,w:float)->void:
     var half:=(w-16.)*.5
-    C.label(page,"语言与命名",x,102.,w-246.,58.,34,C.INK,1)
-    C.button(page,"返回视角与界面",x+w-222.,105.,222.,48.,_pick_entry.bind("view"),"secondary","arrow--left",17)
-    _field_title("名称语言",x,188.,half)
-    _focus_mark("localized_names",x+half+16.,188.,half,78.)
-    _field_title("机型、厂商与代号",x+half+16.,188.,half)
-    C.field(page,LABELS.LANGUAGES,LABELS.LOCALES.find(preferences.get("language","system")),x,218.,half,46.,
+    var gap:=clampf((page.size.y-738.)/101.,0.,1.)
+    var first:=lerpf(158.,188.,gap)
+    var second:=lerpf(252.,296.,gap)
+    var row:=lerpf(44.,51.,gap)
+    var preview:=lerpf(442.,510.,gap)
+    C.label(page,"语言与命名",x,lerpf(81.,102.,gap),w-246.,58.,34,C.INK,1)
+    C.button(page,"返回视角与界面",x+w-222.,lerpf(85.,105.,gap),222.,48.,_pick_entry.bind("view"),"secondary","arrow--left",17)
+    _field_title("名称语言",x,first,half)
+    _focus_mark("localized_names",x+half+16.,first,half,78.)
+    _field_title("机型、厂商与代号",x+half+16.,first,half)
+    C.field(page,LABELS.LANGUAGES,LABELS.LOCALES.find(preferences.get("language","system")),x,first+30.,half,46.,
         func(i):_name_option("language",LABELS.LOCALES[i])).name="NameLanguage"
-    C.field(page,["保留原文","跟随语言"],int(preferences.localized_names),x+half+16.,218.,half,46.,
+    C.field(page,["保留原文","跟随语言"],int(preferences.localized_names),x+half+16.,first+30.,half,46.,
         func(i):_name_option("localized_names",bool(i))).name="LocalizeNames"
-    _field_title("机型与挂载代号",x,296.,half)
-    _focus_mark("naming",x,296.,half,78.)
-    C.field(page,LABELS.OPTIONS,preferences.naming,x,326.,half,46.,
+    _field_title("机型与挂载代号",x,second,half)
+    _focus_mark("naming",x,second,half,78.)
+    C.field(page,LABELS.OPTIONS,preferences.naming,x,second+30.,half,46.,
         func(i):_name_option("naming",i)).name="NameScheme"
-    _focus_mark("domestic_aliases",x+half+16.,296.,half,78.)
-    _field_title("仅本国机体使用本国别名，其他使用北约",x+half+16.,296.,half)
+    _focus_mark("domestic_aliases",x+half+16.,second,half,78.)
+    _field_title("仅本国机体使用本国别名，其他使用北约",x+half+16.,second,half)
     var domestic:=bool(preferences.get("domestic_aliases",true))
-    var toggle:=C.button(page,"已启用" if domestic else "关闭",x+half+16.,326.,half,46.,
+    var toggle:=C.button(page,"已启用" if domestic else "关闭",x+half+16.,second+30.,half,46.,
         _name_option.bind("domestic_aliases",not domestic),"selected" if domestic else "default","checkmark" if domestic else "",17)
     toggle.name="DomesticAliases"
     toggle.disabled=preferences.naming!=LABELS.Scheme.NATO
     toggle.tooltip_text="选择北约代号时可用。按名称语言判断本国，挂载代号不受影响。"
-    C.label(page,"本国别名只用于北约方案。缺少对应译名时保留原文，未确认别名时只显示型号。",x,380.,w,34.,16,C.MUTED)
-    C.divider(page,x,435.,w)
-    C.label(page,"名称预览",x,451.,w,43.,22,C.INK,1)
+    C.label(page,"本国别名只用于北约方案。缺少对应译名时保留原文，未确认别名时只显示型号。",x,second+84.,w,34.,16,C.MUTED)
+    C.divider(page,x,lerpf(380.,435.,gap),w)
+    C.label(page,"名称预览",x,lerpf(391.,451.,gap),w,43.,22,C.INK,1)
     var examples:=["MiG-29A","J-10A","F-5A","B737-800","AIM-9B"]
     for i in examples.size():
         var key:String=examples[i]
-        var y:=510.+i*51.
-        C.divider(page,x,y,w,50.,C.LAYER if i%2==0 else C.PANEL)
-        C.label(page,key,x+16.,y,w*.22-20.,50.,16,C.MUTED,2)
-        C.label(page,LABELS.full_name(key),x+w*.22,y,w*.78-20.,50.,17,C.INK)
-    C.label(page,"左栏为存档和联机使用的标识。预览包含示例机型，实际可选范围以飞行计划为准。",x,775.,w,44.,16,C.MUTED)
+        var y:=preview+i*row
+        C.divider(page,x,y,w,row-1.,C.LAYER if i%2==0 else C.PANEL)
+        C.label(page,key,x+16.,y,w*.22-20.,row-1.,16,C.MUTED,2)
+        C.label(page,LABELS.full_name(key),x+w*.22,y,w*.78-20.,row-1.,17,C.INK)
+    C.label(page,"左栏为存档和联机使用的标识。预览包含示例机型，实际可选范围以飞行计划为准。",x,preview+5.*row+10.,w,44.,16,C.MUTED)
 
 func _view_settings()->void:
     var x:=60.
@@ -1145,7 +1268,7 @@ func _view_settings()->void:
         return
     if appearance_open:
         var appearance:=preload("res://appearance.gd").new()
-        C.place(page,appearance,0.,64.,side,size.y-64.)
+        C.place(page,appearance,0.,64.,side,page.size.y-64.)
         appearance.apply.connect(func(key,v):
             preferences[key]=v
             settings_changed.emit()
@@ -1214,7 +1337,7 @@ func _view_settings()->void:
     C.field(page,sites,preferences.scene_location,x+3.*(col+12.),715.,col,45.,
         func(i):preferences.scene_location=i;settings_changed.emit())
     C.label(page,"Shift + P    独立摄影      Ctrl + M    航图      Shift + N    电影机位",x,779.,width,38.,16,C.MUTED)
-    C.label(page,RenderingServer.get_video_adapter_name()+"     /     "+str(ProjectSettings.get_setting("application/config/version")),x,size.y-60.,width,32.,15,C.PALE,2)
+    C.label(page,RenderingServer.get_video_adapter_name()+"     /     "+str(ProjectSettings.get_setting("application/config/version")),x,page.size.y-60.,width,32.,15,C.PALE,2)
 
 func redraw_page()->void:
     if not ready_ui or size.x<430. or size.y<320.:return
@@ -1287,7 +1410,7 @@ func redraw_page()->void:
     close.tooltip_text="退出模拟器"
     match section:
         0:_flight()
-        1:_network()
+        1:_side_sheet(false)
         2:_hangar()
         3:_settings()
         4:
@@ -1299,7 +1422,7 @@ func redraw_page()->void:
         7:
             C.divider(page,0.,64.,_nav_width(),size.y-64.,C.BASE)
             _directory(PREFS,"labels",SETTING_ITEMS)
-            _labels()
+            _side_sheet(true)
         9:
             if trial.is_empty():
                 trial=config.duplicate(true)
@@ -1308,6 +1431,7 @@ func redraw_page()->void:
             var editor:=preload("res://sandbox.gd").new()
             editor.name="Sandbox"
             editor.data_root=bay.data_root
+            editor.pilots=aircraft_options
             C.place(page,editor,0.,64.,size.x,size.y-64.)
             editor.back.connect(_navigate.bind(0))
             editor.run_trial.connect(func(v):run_trial.emit(v))
@@ -1350,7 +1474,7 @@ func _inspection(index:int)->void:
 func _preset(index:int)->void:
     if index>=STORES.size():return
     config.loadout=index
-    config.erase("stations")
+    FIT.clear(config)
     if config.scenario==6 and index==0:
         var cfg:=config.duplicate(true)
         cfg.scenario=0
@@ -1362,10 +1486,7 @@ func _preset(index:int)->void:
 func _stores_for(cfg:Dictionary)->Dictionary:
     var response:Variant=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"loadout","config":cfg})))
     if not response is Dictionary or not response.get("ok",false):return {}
-    for i in response.stations.size():response.stations[i]=int(response.stations[i])
-    for list in response.options:
-        for i in list.size():list[i]=int(list[i])
-    return response
+    return FIT.normalize(response)
 
 func _fit_station(index:int,store:int)->void:
     var data:=_stores_for(config)
@@ -1374,7 +1495,19 @@ func _fit_station(index:int,store:int)->void:
     stations[index]=store
     if model=="MiG-29A" and index%2==1:return
     if (model=="MiG-29A" or preferences.mirror) and store in data.options[index^1]:stations[index^1]=store
-    config.stations=stations
+    var trial:=config.duplicate(true)
+    trial.stations=stations
+    _apply_stores(trial)
+
+func _apply_stores(trial:Dictionary)->void:
+    var fitted:=_stores_for(trial)
+    if not FIT.matches(trial,fitted):
+        notice.emit("这组挂点与当前机型不兼容")
+        return
+    FIT.compact(trial,fitted)
+    FIT.clear(config)
+    for key in FIT.KEYS:
+        if trial.has(key):config[key]=trial[key]
     redraw_page()
     preview.emit(model,display)
 
@@ -1386,7 +1519,10 @@ func _template(save:bool)->void:
     if save:
         var data:=_stores_for(config)
         if data.is_empty():return
-        ini.set_value(model,key,{"stations":data.stations,"fuel":config.fuel})
+        var record:={"stations":data.stations,"fuel":config.fuel}
+        for field in ["centerTank","wingTanks","externalFuel"]:
+            if config.has(field):record[field]=config[field]
+        ini.set_value(model,key,record)
         notice.emit("已保存  "+LABELS.title(model)+"  /  模板 "+str(template_slot+1) if ini.save(path)==OK else "无法保存挂载模板")
     else:
         var entry:Variant=ini.get_value(model,key,{})
@@ -1394,15 +1530,20 @@ func _template(save:bool)->void:
             notice.emit("这个机型的模板位为空")
             return
         var trial:=config.duplicate(true)
-        trial.stations=entry.stations
-        var fitted:=_stores_for(trial)
-        if fitted.is_empty():
-            notice.emit("挂载模板与机型不兼容")
+        FIT.clear(trial)
+        for field in FIT.KEYS:
+            if entry.has(field):trial[field]=entry[field]
+        trial.fuel=entry.get("fuel",config.fuel)
+        if not FIT.valid_fields(trial):
+            notice.emit("挂载模板的站位或油量无效，当前配置已保留")
             return
-        config.stations=fitted.stations
-        if model=="MiG-29A":
-            for i in [0,2,4]:config.stations[i+1]=config.stations[i]
-        config.fuel=clampf(float(entry.get("fuel",config.fuel)),0.,1.)
+        var fitted:=_stores_for(trial)
+        if not FIT.matches(trial,fitted):
+            notice.emit("挂载模板与机型或对称规则不兼容，当前配置已保留")
+            return
+        FIT.compact(trial,fitted)
+        FIT.clear(config)
+        config.merge(trial,true)
         redraw_page()
         preview.emit(model,display)
 
@@ -1412,77 +1553,222 @@ func _configure()->void:
     var half:=(w-12.)*.5
     _title("挂载与燃油",x,79.,w)
     var data:=_stores_for(config)
-    if data.is_empty() and config.has("stations"):
-        config.erase("stations")
+    if data.is_empty() and FIT.KEYS.any(func(key):return config.has(key)):
+        FIT.clear(config)
         data=_stores_for(config)
+        notice.emit("原挂载与机型不兼容，已恢复预设。")
     if data.is_empty():
         C.label(page,"无法读取机型数据",x,187.,w,35.,18,C.WARN)
         return
-    C.field(page,aircraft_options.map(LABELS.short_name),aircraft_options.find(config.aircraft),x+w-205.,81.,205.,45.,func(i):_select_model(aircraft_options[i]))
+    var pilot_choice:=C.field(page,aircraft_options.map(LABELS.short_name),aircraft_options.find(config.aircraft),x+w-205.,81.,205.,45.,func(i):_select_model(aircraft_options[i]))
+    pilot_choice.name="LoadoutAircraft"
+    pilot_choice.tooltip_text=LABELS.full_name(config.aircraft)
+    for i in aircraft_options.size():pilot_choice.set_item_metadata(i,aircraft_options[i])
     _fuel_control(x,w)
-    _field_title("挂载预设",x,229.,w)
+    var summary:=FIT.summary(data)
+    var compact:=size.y<820.
+    var top:=212. if compact else 229.
+    var footer:=size.y-(205. if compact else 226.)
+    var tanks:=FIT.possible(data)
+    if not tanks:tank_page=false
+    external_percent=null
+    external_value=null
+    external_caption=null
+    if tanks:
+        var tank_title:="副油箱与外油"+("    × %d"%summary.tanks if summary.tanks else "")
+        for i in 2:
+            var b:=C.button(page,["挂载与挂点",tank_title][i],x+i*(half+12.),top,half,37. if compact else 43.,
+                func():tank_page=i==1;redraw_page(),"selected" if tank_page==(i==1) else "default",["grid","opacity"][i],15)
+            b.name=["StationTab","TankTab"][i]
+        top+=45. if compact else 56.
+    if tank_page:_tanks(data,x,top,w,footer-top)
+    else:_stations(data,x,top,w,footer-top,tanks)
+    C.divider(page,x,footer,w)
+    C.label(page,"外挂合计",x,footer+4.,w*.5,35.,17,C.MUTED)
+    load_total=C.label(page,"",x+w*.42,footer+2.,w*.58,37.,23,C.INK,2)
+    load_total.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    load_total.name="ExternalMass"
+    load_balance=C.label(page,"",x,footer+38.,w,30.,14,C.MUTED,2)
+    load_balance.name="LoadBalance"
+    _mass_labels(data)
+    var row:=size.y-(129. if compact else 145.)
+    C.field(page,["模板 1","模板 2","模板 3","模板 4"],template_slot,x,row,w*.407,43.,func(i):template_slot=i).tooltip_text="当前机型的挂载和内外油模板"
+    C.button(page,"保存",x+w*.426,row,w*.274,43.,_template.bind(true),"secondary","",17)
+    C.button(page,"载入",x+w*.716,row,w*.284,43.,_template.bind(false),"default","",17)
+    primary=C.button(page,"应用并返回",side,size.y-76.,width_,76.,_navigate.bind(0),"primary","arrow--right",22)
+    _call_to_action(primary)
+
+func _mass_labels(data:Dictionary)->void:
+    var summary:=FIT.summary(data)
+    load_total.text="%.1f kg"%summary.total
+    load_balance.text="左 %.1f   右 %.1f   外油 %.1f kg"%[data.mass[0],data.mass[1],summary.fuel]
+    if is_instance_valid(external_caption):
+        external_caption.text="空箱 %.1f kg    +    外油 %.1f / %.1f kg"%[summary.dry,summary.fuel,summary.capacity]
+
+func _external_fuel(percent:float,from_slider:bool)->void:
+    if not is_instance_valid(external_percent) or not external_percent.editable:return
+    var trial:=config.duplicate(true)
+    trial.externalFuel=clampf(percent*.01,0.,1.)
+    var data:=_stores_for(trial)
+    if data.is_empty():return
+    config.externalFuel=data.externalFuel
+    external_percent.set_value_no_signal(config.externalFuel*100.)
+    external_value.set_value_no_signal(config.externalFuel*100.)
+    _mass_labels(data)
+    if is_instance_valid(performance):
+        var info:=FIT.summary(data)
+        performance.update_external(info.total,info.fuel,float(config.fuel),float(data.get("storesCd",-1.)))
+    if not from_slider or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):preview.emit(model,display)
+
+func _tank_selector(choices:Array,chosen:int,x:float,y:float,w:float,target:String,fn:Callable)->OptionButton:
+    var labels:=choices.map(func(code):return "不安装" if code==0 else LABELS.store_title(code,true))
+    var field:=C.field(page,labels,choices.find(chosen),x,y,w,39.,func(index):fn.call(choices[index]))
+    field.add_theme_font_size_override("font_size",15)
+    field.name=target
+    for j in choices.size():field.set_item_metadata(j,choices[j])
+    return field
+
+func _set_center(kind:int)->void:
+    var trial:=config.duplicate(true)
+    trial.centerTank=kind
+    _apply_stores(trial)
+
+func _set_wing(kind:int,side_index:int,independent:bool)->void:
+    if not independent:
+        _fit_station(side_index,kind)
+        return
+    var trial:=config.duplicate(true)
+    var pair:Array=trial.get("wingTanks",[0,0]).duplicate()
+    pair[side_index]=kind
+    if preferences.mirror:pair[side_index^1]=kind
+    trial.wingTanks=pair
+    _apply_stores(trial)
+
+func _tanks(data:Dictionary,x:float,y:float,w:float,height:float)->void:
+    var summary:=FIT.summary(data)
+    var half:=(w-32.)*.5
+    var mirror:=bool(preferences.mirror)
+    var independent:bool=data.wingOptions.size()>1
+    var row:=clampf(height*.245,67.,82.)
+    if data.centerOptions.size()>1:
+        _field_title("机身中线",x,y,w)
+        _tank_selector(data.centerOptions,data.centerTank,x,y+25.,w,"CenterTank",_set_center)
+        y+=row
+    var wings:=[[],[]]
+    for k in 2:
+        if independent:wings[k]=data.wingOptions
+        elif k<data.options.size():
+            wings[k]=data.options[k].filter(func(code):return code==0 or FIT.capacity(data,code)>0.)
+    if wings[0].size()>1 or wings[1].size()>1:
+        for k in 2:
+            var left:=x+k*(half+32.)
+            var caption:=("左翼" if k==0 else "右翼")+("独立油箱" if independent else "挂点 %02d"%(k+1))
+            _field_title(caption,left,y,half)
+            var chosen:int=data.wingTanks[k] if independent else data.stations[k]
+            var field:=_tank_selector(wings[k],chosen if chosen in wings[k] else 0,left,y+25.,half,
+                "WingTank"+str(k),_set_wing.bind(k,independent))
+            field.disabled=(mirror and k==1) or wings[k].size()<2
+            field.tooltip_text="与左翼同步。可在挂载与挂点页切换联动。" if field.disabled and mirror else (
+                "独立于相邻导轨" if independent else "选择副油箱会替换该挂点的原有外挂。")
+        if mirror:
+            var link:=TextureRect.new()
+            link.texture=C.icon("link")
+            link.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+            link.modulate=C.PALE
+            C.place(page,link,x+half+5.,y+34.,22.,22.)
+        y+=row
+    _field_title("初始充填比例    /    全部副油箱",x,y,w)
+    external_percent=HSlider.new()
+    external_percent.name="ExternalFuel"
+    external_percent.step=.1
+    external_percent.value=data.externalFuel*100.
+    external_percent.editable=summary.tanks>0
+    external_percent.value_changed.connect(_external_fuel.bind(true))
+    external_percent.drag_ended.connect(func(changed):if changed:preview.emit(model,display))
+    C.place(page,external_percent,x,y+30.,w-143.,30.)
+    external_value=SpinBox.new()
+    external_value.name="ExternalFuelValue"
+    external_value.suffix="%"
+    external_value.step=.1
+    external_value.value=data.externalFuel*100.
+    external_value.editable=summary.tanks>0
+    external_value.value_changed.connect(_external_fuel.bind(false))
+    C.place(page,external_value,x+w-130.,y+25.,130.,39.)
+    y+=row
+    external_caption=C.label(page,"",x,y,w,27.,15,C.PALE,2)
+    var note:="选择油箱后再设充填比例。未装油箱时外油为零。" if summary.tanks==0 else (
+        "中线和独立翼箱不占导轨。中线质量平分到左右两侧。" if independent else
+        "翼下油箱会占用相应挂点。中线质量平分到左右两侧。")
+    var tip:=C.label(page,note,x,y+26.,w,44.,14,C.MUTED)
+    tip.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    tip.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+
+func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)->void:
+    var half:=(w-42.)*.5
+    var top:=y0
+    if not tanks and height>376.:
+        _field_title("挂载预设",x,top,w)
+        top+=28.
     var automatic:=2 if int(config.scenario)==6 and config.loadout==0 else int(config.loadout)
-    var preset:=4 if config.has("stations") else automatic
+    var preset:=4 if config.has("stations") or config.has("centerTank") or config.has("wingTanks") else automatic
     var presets:=STORES.duplicate()
     if preset==4:presets.append("自定义挂载")
-    C.field(page,presets,preset,x,258.,w-151.,46.,_preset)
+    C.field(page,presets,preset,x,top,w-151.,41.,_preset).tooltip_text="选择挂载预设会同时清空已选副油箱。"
     var required:=model=="MiG-29A"
     var linked:=required or bool(preferences.mirror)
-    var lock:=C.button(page,"联动" if linked else "独立",x+w-139.,258.,139.,46.,func():
+    var lock:=C.button(page,"联动" if linked else "独立",x+w-139.,top,139.,41.,func():
         preferences.mirror=not preferences.mirror
         if preferences.mirror:
             config.stations=data.stations.duplicate()
             for s in range(0,data.stations.size(),2):
                 if config.stations[s] in data.options[s+1]:config.stations[s+1]=config.stations[s]
+            if config.has("wingTanks"):config.wingTanks[1]=config.wingTanks[0]
+            var joined:=_stores_for(config)
+            if not joined.is_empty():FIT.compact(config,joined)
             preview.emit(model,display)
         settings_changed.emit()
         redraw_page(),"active" if linked else "default","link",16)
     lock.disabled=required
     lock.tooltip_text="本机型按左右成对挂载，修改左侧同步右侧" if required else "左右同位置的挂点联动"
-    half=(w-42.)*.5
-    var order:=[0,2,6,4] if model=="F-15C" and data.stations.size()==8 else [0,2,4] if model=="MiG-29A" else [0,4,2]
-    order=order.filter(func(k):return data.options[k].size()>1 or data.options[k+1].size()>1)
+    top+=47. if height<322. else 52.
+    var order:=INVENTORY.station_order(model,charts[model].get("stations",[]),data.stations.size())
+    order=order.filter(func(k):return k+1<data.options.size() and (data.options[k].size()>1 or data.options[k+1].size()>1))
+    var step:=minf(90.,(y0+height-top)/maxi(1,order.size()))
+    var line:=21. if step<61. else 25.
+    var field_h:=clampf(step-line-4.,28.,45.)
     for row in order.size():
-        var y:=319.+row*(71. if order.size()==4 else 89.)
+        var y:=top+row*step
         if linked:
             var link:=TextureRect.new()
             link.texture=C.icon("link")
             link.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
             link.modulate=C.PALE
             link.tooltip_text="对称挂点 · 修改左侧同步右侧"
-            C.place(page,link,x+half+10.,y+40.,22.,22.)
+            C.place(page,link,x+half+10.,y+line+(field_h-22.)*.5,22.,22.)
         for s in 2:
             var i:int=order[row]+s
             var opts:Array=data.options[i]
             var labels:Array=[]
-            for value in opts:labels.append(LABELS.store_title(value))
+            for value in opts:labels.append(LABELS.store_title(value,true))
             var idx:=opts.find(data.stations[i])
             var kg:float=data.weights[data.stations[i]]
             var px:=x+s*(half+42.)
             var level:="内" if row==0 else "外" if row==order.size()-1 else "中"
-            if model=="F-15C":level=["翼内轨","翼外轨","机身前","机身后"][row]
+            if model=="F-15C":level={0:"翼内轨",2:"翼外轨",6:"机身前",4:"机身后"}.get(order[row],level)
             var text_:="%02d   %s%s"%[i+1,"左" if s==0 else "右",level]
             _field_title(text_,px,y,half)
             var mass:=C.label(page,"%.0f kg"%kg,px+half-91.,y,89.,25.,15,C.MUTED,2)
             mass.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-            var box:=C.field(page,labels,idx,px,y+26.,half,41. if order.size()==4 else 46.,func(j):_fit_station(i,opts[j]))
-            box.add_theme_font_size_override("font_size",15)
+            var box:=C.field(page,labels,idx,px,y+line,half,field_h,func(j):_fit_station(i,opts[j]))
+            var px_size:=clampi(floori(15.*(half-72.)/maxf(1.,C.font().get_string_size(labels[idx],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x)),13,15)
+            if C.font().get_string_size(labels[idx],HORIZONTAL_ALIGNMENT_LEFT,-1,px_size).x>half-69.:
+                var code:int=opts[idx]
+                box.text=LABELS.STORES[code] if code>0 else labels[idx]
+            box.add_theme_font_size_override("font_size",px_size)
             for j in opts.size():box.set_item_metadata(j,opts[j])
             box.name="station_"+str(i)
             box.disabled=linked and s==1
             box.tooltip_text="跟随左侧挂点 %02d，不能单独设置"%i if box.disabled else LABELS.store_title(opts[idx])
-    C.divider(page,x,604.,w)
-    var total:float=data.mass[0]+data.mass[1]
-    C.label(page,"外挂合计",x,615.,w*.5,35.,17,C.MUTED)
-    var amount:=C.label(page,"%.0f kg"%total,x+w*.5,614.,w*.5,37.,24,C.INK,2)
-    amount.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-    C.label(page,"左侧 %.0f kg      右侧 %.0f kg"%data.mass,x,651.,w,32.,16,C.MUTED,2)
-    _field_title("机型模板",x,704.,w)
-    C.field(page,["模板 1","模板 2","模板 3","模板 4"],template_slot,x,734.,w*.407,47.,func(i):template_slot=i)
-    C.button(page,"保存",x+w*.426,734.,w*.274,47.,_template.bind(true),"secondary","",17)
-    C.button(page,"载入",x+w*.716,734.,w*.284,47.,_template.bind(false),"default","",17)
-    primary=C.button(page,"应用并返回",side,size.y-76.,width_,76.,_navigate.bind(0),"primary","arrow--right",22)
-    _call_to_action(primary)
 
 func _scenarios()->void:
     var library:=preload("res://mission_library.gd").new()
@@ -1496,7 +1782,10 @@ func _scenarios()->void:
 func _use_plan(values:Dictionary)->void:
     if values.aircraft not in aircraft_options:return
     var moved:=int(config.runway)!=int(values.runway)
-    config.erase("stations")
+    if not FIT.valid_fields(values) or not FIT.matches(values,_stores_for(values)):
+        notice.emit("存档中的挂载或油量与当前机型不兼容，飞行计划未更改。")
+        return
+    FIT.clear(config)
     config.erase("opposingWingman")
     config.merge(values,true)
     model=config.aircraft
@@ -1577,5 +1866,3 @@ func _labels()->void:
         _focus_mark("strip_fields",x,512.,w,238.)
         _options_row("strip_fields",["表速","真空速","马赫数","海拔高度","离地高度","升降率","航向","迎角","过载","发动机","燃油"],x,547.,w,3)
         C.label(page,"Ctrl + Shift + I    切换当前视角信息条",x,759.,w,49.,16,C.MUTED)
-    primary=C.button(page,"返回设置",side,size.y-76.,width_,76.,_navigate.bind(3),"primary","arrow--left",22)
-    _call_to_action(primary)

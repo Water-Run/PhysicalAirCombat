@@ -14,12 +14,11 @@ var metric_buttons:Array[Button]=[]
 var icons:Dictionary={}
 var heading:Button
 const TITLES:=["升力系数  /  迎角","俯仰力矩系数  /  迎角","阻力系数  /  迎角"]
-func configure(source:Dictionary,kg:float,ratio:float,style:int)->void:
+func configure(source:Dictionary,kg:float,ratio:float,style:int,external_fuel:=0.,stores_cd:=-1.)->void:
     aircraft=source
-    stores=kg
     estimate.setup(aircraft,kg)
     detail=style
-    update_mass(ratio)
+    update_external(kg,external_fuel,ratio,stores_cd)
     mouse_filter=MOUSE_FILTER_STOP
     heading=C.button(self,["机体参数","机体参数 · 简洁","机体参数 · 详细"][detail],
         0.,0.,size.x-48.,41.,func():changed.emit((detail+1)%3),"dark","analytics",16)
@@ -46,6 +45,13 @@ func configure(source:Dictionary,kg:float,ratio:float,style:int)->void:
             func(i):sample_speed=100.+50.*i;queue_redraw())
     tooltip_text="标准大气、最大可用推力、平飞等效阻力估算。计入当前内油和外挂。未计爬升角配平、风、推力过渡和机体损伤。"
 
+func update_external(kg:float,external_fuel:float,ratio:float,stores_cd:=-1.)->void:
+    stores=kg
+    estimate.external=kg
+    estimate.external_fuel=external_fuel
+    estimate.stores_cd=stores_cd
+    update_mass(ratio)
+
 func update_mass(ratio:float)->void:
     fuel=float(aircraft.get("fuel_capacity_kg",0.))*ratio
     total=aircraft.get("mass_empty_equipped_kg",0.)+fuel+stores
@@ -69,6 +75,18 @@ func _draw()->void:
     for i in entries.size():
         var y:=43.+(i/2)*47.
         var x:=11.+(size.x*.5-4.)*(i%2)
+        if detail==2 and size.y<568.:
+            var step:=(size.y-282.)/6.
+            var label_:String={2:"平飞估速",3:"爬升估计",5:"内油 / 外挂"}.get(i,entries[i][0])
+            var text_:String=entries[i][1]
+            var space:=size.x*.5-17.
+            var span:=C.font().get_string_size(label_,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x
+            var digits:=clampi(floori(14.*(space-span-5.)/maxf(1.,C.font(2).get_string_size(text_,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)),12,14)
+            if i==5 and digits==12:text_=text_.replace(" / ","/")
+            var at:=46.+(i/2)*step+step*.5+5.
+            _ink(label_,Vector2(x,at),13,C.MUTED)
+            draw_string(C.font(2),Vector2(x+span+4.,at),text_,HORIZONTAL_ALIGNMENT_RIGHT,space-span-4.,digits,C.INK)
+            continue
         if detail==2:
             if not icons.has(entries[i][2]):icons[entries[i][2]]=C.icon(entries[i][2])
             draw_texture_rect(icons[entries[i][2]],Rect2(x,y+5.,16.,16.),false,C.PALE)
@@ -97,7 +115,7 @@ func _draw()->void:
         if plot!=3 and (a< -20. or a>45.):continue
         var v:=float(sample[1])
         if plot==0 or plot==2:v*=preload("res://performance.gd").curve(preload("res://performance.gd").COMPRESS,sample_speed/estimate.sound)
-        if plot==2:v=aircraft.parasite_cd+aircraft.induced_factor*v*v+preload("res://performance.gd").curve(preload("res://performance.gd").WAVE,sample_speed/estimate.sound)+stores*.000009
+        if plot==2:v=aircraft.parasite_cd+aircraft.induced_factor*v*v+preload("res://performance.gd").curve(preload("res://performance.gd").WAVE,sample_speed/estimate.sound)+estimate.stores_drag()
         path.append(Vector2(a,v))
         low=minf(low,v)
         high=maxf(high,v)

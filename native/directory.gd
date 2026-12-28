@@ -57,7 +57,7 @@ static func rank(value:String,key:String)->int:
             if i+1<key.length() and value.contains(key.left(i)+key[i+1]+key[i]+key.substr(i+2)):return 150
     return -1
 
-static func _score(title:String,terms:String,words:PackedStringArray)->int:
+static func _score(title:String,terms:String,words:PackedStringArray,aliases:PackedStringArray)->int:
     var total:=0
     for key in words:
         if key.is_empty():continue
@@ -67,7 +67,7 @@ static func _score(title:String,terms:String,words:PackedStringArray)->int:
         if points<=0:return -1
         # A direct title or short model match takes precedence over a
         # passing mention in a related device or history paragraph.
-        total+=points+(300 if main>=500 else 0)
+        total+=points+(300 if main>=500 else 0)+(620 if key in aliases else 0)
     return total
 
 static func _words(text:String)->PackedStringArray:
@@ -75,8 +75,13 @@ static func _words(text:String)->PackedStringArray:
     for word in text.strip_edges().replace("　"," ").split(" ",false):out.append(folded(word))
     return out
 
+static func _search_fields(row:Array)->Array:
+    var aliases:=_words(row[4]) if row.size()>4 else PackedStringArray()
+    return [folded(row[2]),folded(row[1]+" "+row[3]),aliases]
+
 static func score(entry:Array,query_:String)->int:
-    return _score(folded(entry[2]),folded(entry[1]+" "+entry[3]),_words(query_))
+    var fields:=_search_fields(entry)
+    return _score(fields[0],fields[1],_words(query_),fields[2])
 
 func _filter(which:int)->void:
     book.filter=which
@@ -166,9 +171,9 @@ func render()->void:
     for row in source:
         var score_:=0
         if searching:
-            if not normalized.has(row[0]):normalized[row[0]]=[folded(row[2]),folded(row[1]+" "+row[3])]
+            if not normalized.has(row[0]):normalized[row[0]]=_search_fields(row)
             var match_fields:Array=normalized[row[0]]
-            score_=_score(match_fields[0],match_fields[1],words)
+            score_=_score(match_fields[0],match_fields[1],words,match_fields[2])
         if score_<0:continue
         filtered.append([score_,row])
         counts[row[1]]=counts.get(row[1],0)+1

@@ -29,6 +29,27 @@ func run(workflow:Node)->void:
     qa=workflow
     app=qa.app
     h=app.home
+    if qa.mobile:
+        app.get_window().content_scale_size=Vector2i(1300,740)
+        await app.get_tree().process_frame
+    if "--framing-qa" in app.arguments:
+        await _framing_route()
+        return
+    if "--names-qa" in app.arguments:
+        await _language_route()
+        return
+    if "--landing-qa" in app.arguments:
+        await _landing_route()
+        return
+    if "--tank-qa" in app.arguments:
+        await _tank_route("--tank-eagle" in app.arguments)
+        return
+    if "--firebird-ui-qa" in app.arguments:
+        await _firebird_route()
+        return
+    if "--equipment-qa" in app.arguments:
+        await _equipment_route()
+        return
     if "--reader-qa" in app.arguments:
         await _reader_route()
         return
@@ -128,6 +149,7 @@ func run(workflow:Node)->void:
     app._quit(0 if app.error_count==0 else 1)
 
 func _flight_route()->void:
+    await app.get_tree().process_frame
     app.preferences.language="zh_CN"
     app.preferences.palette=1
     app.preferences.accent=3
@@ -190,7 +212,6 @@ func _reader_route()->void:
     app.preferences.palette=1
     app.preferences.accent=0
     app._save_settings()
-    if qa.mobile:app.get_window().content_scale_size=Vector2i(1300,740)
     await app.get_tree().process_frame
     var plan:Dictionary=app.selection.duplicate(true)
     h._navigate(4)
@@ -272,4 +293,523 @@ func _reader_route()->void:
     await _shot("manual-air",6)
     if not qa.ensure(app.selection==plan,"manual changed flight plan"):return
     print("HANDBOOK COMPLETE  errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _equipment_route()->void:
+    const CATALOG=preload("res://wiki_catalog.gd")
+    const ENGINE=preload("res://engine_exhibit.gd")
+    const ARCHIVE=preload("res://wiki_history.gd")
+    const EQUIPMENT=preload("res://equipment_manual.gd")
+    var profiles:=CATALOG.new()
+    var samples:=[]
+    var plan:Dictionary=app.selection.duplicate(true)
+    for key in h.charts:
+        if key=="strait" or not h.charts[key].has("engines"):continue
+        samples.append(key)
+    # A non-installed candidate must never appear in the playable roster.
+    profiles.build(h.charts,samples)
+    if not qa.ensure(profiles.articles.has("engine-F404-GE-100"),"missing baseline profile"):return
+    var fallback:=0
+    for id in profiles.articles:
+        var row:Dictionary=profiles.articles[id]
+        if id.begins_with("engine-") and not row.has("model"):fallback+=1
+    if not qa.ensure(fallback>0,"missing unmodelled profile guard"):return
+    var overlay:=Control.new()
+    C.full(app.layer,overlay)
+    for key in ENGINE.FORMS:
+        var id:="engine-"+str(key)
+        if not qa.ensure(ARCHIVE.EQUIPMENT.has(id),"missing source "+id):return
+        if not profiles.articles.has(id):
+            # Standalone geometry test before an airframe is installed.
+            var jet:=ENGINE.new()
+            jet.build(key)
+            var valid:=jet.parts>100 and jet.bounds.size.z>jet.length_m*.98
+            jet.free()
+            if not qa.ensure(valid,"unregistered engine failed "+id):return
+            print("Shape only ",key)
+            continue
+        var article:=EQUIPMENT.new()
+        C.full(overlay,article)
+        article.setup(profiles,id,h.runtime,false)
+        if not qa.ensure(article.specimen.parts>100 and article.specimen.bounds.size.z>article.specimen.length_m*.98,"bad engine extent "+id):return
+        if not qa.ensure(article.sections[0][1].size()==6 and article.history.size()>=2,"absent equipment data "+id):return
+        await _shot("test-engine-"+key,4)
+        article.show_section(article.titles.find("转子"))
+        article.panel.get_node("EngineView1").pressed.emit()
+        article.rotor_control.value=75.
+        if not qa.ensure(is_equal_approx(article.rotor.rotation.z,deg_to_rad(75.)) and not article.specimen.cover.visible,"rotor phase or cover "+id):return
+        article.turn_btn.pressed.emit()
+        article._process(.1)
+        if not qa.ensure(article.rotor_angle>75.,"rotor not moving "+id):return
+        await _shot("test-engine-core-"+key,4)
+        print("Engine verified ",key," pieces ",article.specimen.parts," extent ",article.specimen.bounds.size)
+        overlay.remove_child(article)
+        article.queue_free()
+        await app.get_tree().process_frame
+    if not qa.ensure(app.selection==plan,"engine inspection changed the plan"):return
+    print("EQUIPMENT COMPLETE  ",ENGINE.FORMS.size()," shapes, ",fallback," text fallbacks, errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _select(field:OptionButton,key:Variant)->bool:
+    for i in field.item_count:
+        if field.get_item_metadata(i)==key:
+            field.select(i)
+            field.item_selected.emit(i)
+            return true
+    return qa.ensure(false,"choice missing "+str(key)+" in "+field.name)
+
+func _firebird_route()->void:
+    const ID:="J-10A"
+    const VIEW=preload("res://inspection.gd")
+    app.preferences.language="zh_CN"
+    app.preferences.palette=1
+    app.preferences.accent=0
+    app.preferences.stats_mode=0
+    app._save_settings()
+    await app.get_tree().process_frame
+    h.redraw_page()
+    if not qa.ensure(ID in h.aircraft_options and ID in h.catalog,"J-10A player/exterior not installed"):return
+    var pilot:OptionButton=h.page.get_node("PilotAircraft")
+    if not _select(pilot,ID):return
+    if not qa.ensure(h.model==ID and app.selection.aircraft==ID and h.page.get_node("PilotAircraft").text=="歼-10A 猛龙","pilot/model title mismatch"):return
+    var current:Button=h.page.find_child(ID,true,false)
+    if not qa.ensure(current!=null and current.tooltip_text==N.full_name(ID),"aircraft strip missing"):return
+    await _shot("j10-home",15)
+    var eye:Camera3D=app.flight.camera
+    var craft:Node3D=app.flight.ownship
+    var visible_zone:Rect2=app.flight.camera.preview_area.grow(2.)
+    var projected:=Rect2(eye.unproject_position(craft.global_position),Vector2.ZERO)
+    for point in app.flight.ownship.framing_points:
+        projected=projected.expand(eye.unproject_position(craft.to_global(point)))
+    print("Preview area ",visible_zone," subject ",projected)
+    if not qa.ensure(visible_zone.encloses(projected),"cropped home preview"):return
+    h._navigate(2)
+    var catalog_item:Button=h.page.find_child("Catalogue_"+ID,true,false)
+    if not qa.ensure(catalog_item!=null and catalog_item.text==N.title(ID),"hangar id"):return
+    catalog_item.pressed.emit()
+    if not qa.ensure(h.primary.text=="选择这架飞机" and app.bay.rig.id==ID and app.bay.rig.flight_deck!=null,"hangar cockpit missing"):return
+    await _shot("j10-hangar",6)
+    h._navigate(6)
+    if not qa.ensure(h.page.get_node("LoadoutAircraft").text==N.short_name(ID),"loadout short name"):return
+    var fit:Dictionary=h._stores_for(app.selection)
+    var last_x:=-INF
+    for k in range(0,fit.options.size(),2):
+        var field:=h.page.get_node_or_null("station_"+str(k)) as OptionButton
+        if fit.options[k].size()<=1:continue
+        if not qa.ensure(field!=null and field.get_item_metadata(field.selected)==fit.stations[k],"station display "+str(k)):return
+        if not qa.ensure(field.position.y>last_x,"inner to outer station order"):return
+        last_x=field.position.y
+    await _shot("j10-loadout")
+    var snapshot:Dictionary=app.selection.duplicate(true)
+    h._navigate(9)
+    var trial=h.page.get_node("Sandbox")
+    if not _select(trial.settings.get_node("TrialAircraft"),ID):return
+    if not qa.ensure(trial.studio.rig.id==ID and trial.studio.frame.own.gear>.99,"J-10A trial gear"):return
+    await _shot("j10-trial",7)
+    h._navigate(4)
+    for word in ["歼十","猛龙","火鸟","Firebird","J10A","殲-10A"]:
+        h.shelf.query.text=word
+        h.shelf.render()
+        if not qa.ensure(h.shelf.first=="air/"+ID,"airframe search "+word+" -> "+h.shelf.first):return
+    h.shelf.query.clear()
+    h.shelf.render()
+    h._pick_entry("air/"+ID)
+    var guide=h.reader.get_node("AircraftGuide")
+    if not qa.ensure(guide.stage.rig.id==ID and guide.links.has(4) and guide.links.has(3) and guide.links.has(2),"J-10A equipment links"):return
+    await _shot("j10-guide",9)
+    for index in [2,3,4]:
+        var target:String=guide.links[index]
+        guide.show_section(index)
+        guide.follow.emit("wiki/"+target)
+        var article=h.reader.get_node("WikiPage")
+        if not qa.ensure(article.specimen!=null and article.specimen.parts>0,"missing J-10A device "+target):return
+        await _shot("j10-"+target)
+        article.follow.emit("back")
+        guide=h.reader.get_node("AircraftGuide")
+        if not qa.ensure(guide.current==index,"J-10A article lost its source tab"):return
+    h._pick_entry("wiki/canard")
+    await _shot("j10-canard")
+    h._navigate(0)
+    if not qa.ensure(snapshot==app.selection,"J-10A guide or trial changed plan"):return
+    app.selection.scenario=0
+    app.selection.weather=0
+    app.selection.hour=10.
+    h.primary.pressed.emit()
+    for i in 3800:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
+        await app.get_tree().process_frame
+    if not qa.ensure(app.mode==app.State.LOCAL and app.frame.own.id==ID and app.frame.hz==480,"J-10A flight unavailable"):return
+    var deck=app.flight.ownship.flight_deck
+    if not qa.ensure(deck!=null and deck.foreplane_panel and deck.metric and deck.instrument.chinese,"J-10A pilot panel"):return
+    if not qa.ensure(app.frame.own.motors.size()==app.home.charts[ID].engine_count,"J-10A engine count"):return
+    app._command("camera",0.)
+    await _shot("j10-cockpit",16)
+    app._command("camera",2.)
+    await _shot("j10-airborne",14)
+    app._command("pause")
+    var tick:int=app.frame.tick
+    var pause=app.hud.pause_sheet
+    pause._change(1)
+    for index in [9,10]:
+        pause._select_part(index)
+        if not qa.ensure(pause.part_numbers.has(index) and VIEW.label(index,ID).ends_with("鸭翼"),"foreplane in inspection"):return
+    await _shot("j10-controls",8)
+    app._command("replay")
+    if not qa.ensure(app.mode==app.State.REPLAY,"J-10A replay"):return
+    app.playback.playing=false
+    app.playback.seek(app.playback.ticks.size()-1)
+    if not qa.ensure(app.playback.frame.own.id==ID and app.playback.frame.tick==tick,"J-10A replay state"):return
+    await _shot("j10-replay")
+    app._end_replay()
+    print("FIREBIRD UI COMPLETE  ",tick," ticks, errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _compare_tanks(rig:Node,own:Dictionary,count:int,section:bool)->bool:
+    var seen:=[]
+    for action in rig.actuators:
+        if action.label!="store" or not action.node.visible or action.node.get_child_count()==0:continue
+        var slot:int=action.slot
+        var item:Node3D=action.node.get_child(0)
+        var id:=str(item.get_meta("type","")).trim_prefix("store-").to_int()
+        if id not in N.TANK_TYPES:continue
+        if not qa.ensure(slot<own.mounts.size() and slot not in seen,"duplicate tank slot "+str(slot)):return false
+        var mount:Array=own.mounts[slot]
+        if not qa.ensure(id==int(mount[0]) and mount[1]<2 and mount.size()>=12 and mount[9]>0.,"tank id or telemetry mismatch "+str(slot)):return false
+        if section:
+            var core=item.get_node_or_null("FunctionalGroups")
+            if not qa.ensure(core!=null and core.visible and is_equal_approx(core.fuel_fill,float(mount[8])/float(mount[9])),
+                    "tank gauge mismatch at slot %d (expected %.5f, got %.5f)"%[slot,mount[8]/mount[9],core.fuel_fill if core!=null else -1.]):return false
+            if not qa.ensure(core.transferring==(mount[10]>0.) and core.leaking==(mount[11]>0.),"tank flow mismatch"):return false
+        seen.append(slot)
+    return qa.ensure(seen.size()==count,"physical tank mesh count %s should be %d"%[seen,count])
+
+func _tank_route(eagle:bool)->void:
+    const FIT=preload("res://loadout.gd")
+    var id:="F-15C" if eagle else "J-10A"
+    var prefix:="tank-"+id+"-"
+    app.preferences.merge({"language":"zh_CN","palette":0 if eagle else 1,"accent":4 if eagle else 0,
+        "stats_mode":1,"backdrop":3,"mirror":true},true)
+    app._save_settings()
+    await app.get_tree().process_frame
+    app.selection.merge({"scenario":4,"weather":0,"fuel":.5,"loadout":3,"hour":10.},true)
+    h._navigate(6)
+    var cases:=[["J-7G",21,22],["MiG-29A",18,0],["F-20",19,19],["F-15C",17,17],["J-10A",24,25]]
+    if eagle:cases.reverse()
+    for row in cases:
+        if not _select(h.page.get_node("LoadoutAircraft"),row[0]):return
+        if not qa.ensure(FIT.KEYS.all(func(k):return not app.selection.has(k)),"old loadout followed selection"):return
+        if not qa.ensure(h.page.has_node("TankTab"),"no tank compatibility "+row[0]):return
+        if h.tank_page:h.page.get_node("StationTab").pressed.emit()
+        if row[0]=="J-10A":
+            if not _select(h.page.get_node("station_2"),26) or not _select(h.page.get_node("station_4"),14):return
+        elif row[0]=="F-15C":
+            for k in [0,2,4,6]:
+                if not _select(h.page.get_node("station_"+str(k)),16):return
+        h.page.get_node("TankTab").pressed.emit()
+        if not _select(h.page.get_node("CenterTank"),row[1]):return
+        if row[2]!=0:
+            if not _select(h.page.get_node("WingTank0"),row[2]):return
+            var right:OptionButton=h.page.get_node("WingTank1")
+            if not qa.ensure(right.disabled and right.get_item_metadata(right.selected)==row[2],"mirror choice"):return
+        h.page.get_node("ExternalFuelValue").value=75.
+        var fit:Dictionary=h._stores_for(app.selection)
+        var summary:=FIT.summary(fit)
+        if not qa.ensure(h.external_percent.value==75. and h.load_total.text=="%.1f kg"%summary.total,"fuel selector mismatch"):return
+        if not qa.ensure(app.bay.frame.own.id==row[0] and int(app.bay.frame.own.centerTank)==row[1],"bay type or centre mismatch"):return
+        await _shot("tank-config-"+row[0],6)
+        var footer:Label=h.page.get_node("StoresSummary")
+        for line in footer.text.split("\n"):
+            var measured:=C.font(2).get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,footer.get_theme_font_size("font_size"))
+            if not qa.ensure(measured.x<=footer.size.x,"clipped stores summary"):return
+        if not _compare_tanks(app.bay.rig,app.bay.frame.own,summary.tanks,false):return
+        if row[0] in ["J-10A","F-15C"]:
+            h.page.get_node("StationTab").pressed.emit()
+            if not qa.ensure(fit.stations==([16,16,16,16,16,16,16,16] if row[0]=="F-15C" else [25,25,26,26,14,14]),"training loadout mismatch"):return
+            await _shot("tank-stations-"+row[0],5)
+            h._inspection(5)
+            await _shot("tank-core-"+row[0],6)
+            if not _compare_tanks(app.bay.rig,app.bay.frame.own,summary.tanks,true):return
+            h._inspection(0)
+        if row[0]==id:
+            h.performance.heading.pressed.emit()
+            await _shot("tank-performance-"+id,6)
+            h.performance.heading.pressed.emit()
+            break
+    var loaded:=FIT.summary(h._stores_for(app.selection))
+    var saved:Dictionary=app.selection.duplicate(true)
+    h._navigate(0)
+    if not qa.ensure(saved==app.selection,"home discarded loadout"):return
+    await _shot(prefix+"home",12)
+    h.primary.pressed.emit()
+    for i in 3800:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
+        await app.get_tree().process_frame
+    if not qa.ensure(app.mode==app.State.LOCAL and app.frame.own.id==id,"tank flight unavailable"):return
+    app._command("camera",2.)
+    await _shot(prefix+"airborne",14)
+    app.inspection_menu.select(5)
+    await _shot(prefix+"section",10)
+    if not _compare_tanks(app.flight.ownship,app.frame.own,loaded.tanks,true):return
+    app.inspection_menu.select(0)
+    app._command("pause")
+    var tick:int=app.frame.tick
+    var own:Dictionary=app.frame.own
+    var pause=app.hud.pause_sheet
+    pause._change(3)
+    await _shot(prefix+"pause",5)
+    if not qa.ensure(pause.overview.size.y>=165.,"overlapping pause rail"):return
+    for child in pause.battle.get_children():
+        if child is Button and (child.tooltip_text.contains("挂载连接") or child.tooltip_text.contains("检查安装部件")):
+            if not qa.ensure(child.size.y>40.,"overlapping station label"):return
+    pause.battle.get_node("FuelTab").pressed.emit()
+    var kg:String=pause.battle.get_node("ExternalReading").text
+    if not qa.ensure(kg=="%.1f / %.1f kg"%[own.externalFuelKg,own.externalCapacityKg] and own.externalFuelKg<=loaded.fuel+.01 and absf(own.externalCapacityKg-loaded.capacity)<.02,"pause fuel mismatch"):return
+    await _shot(prefix+"fuel",5)
+    app._command("replay")
+    if not qa.ensure(app.mode==app.State.REPLAY,"missing tank replay"):return
+    app.playback.playing=false
+    var rerun:Dictionary=app.tape.rerun_config()
+    if not qa.ensure(rerun.get("centerTank",0) is int and rerun.get("wingTanks",[]).all(func(v):return v is int),"tank ids lost type"):return
+    if not qa.ensure(FIT.matches(saved,h._stores_for(rerun)),"tank replay config mismatch"):return
+    app.playback.inspection.select(5)
+    app.playback.seek(0)
+    await _shot(prefix+"replay-initial")
+    if not _compare_tanks(app.flight.ownship,app.playback.frame.own,loaded.tanks,true):return
+    app.playback.seek(app.playback.ticks.size()-1)
+    await _shot(prefix+"replay")
+    var replay:Dictionary=app.playback.frame
+    if not qa.ensure(tick==int(replay.tick) and replay.own.mounts==own.mounts and replay.own.externalFuelKg==own.externalFuelKg,"replay result mismatch"):return
+    if not _compare_tanks(app.flight.ownship,replay.own,loaded.tanks,true):return
+    app._end_replay()
+    app._command("pause")
+    app.driver.button("jettison_tanks")
+    for i in 50:
+        await app.get_tree().process_frame
+        if app.frame.own.externalCapacityKg<=0.:break
+    await _shot(prefix+"released",5)
+    var released:Dictionary=app.frame.own
+    if not qa.ensure(released.externalFuelKg==0. and released.externalCapacityKg==0.,"released fuel still on board"):return
+    for i in own.mounts.size():
+        if int(own.mounts[i][0]) in N.TANK_TYPES or int(own.mounts[i][0])==0:continue
+        if not qa.ensure(released.mounts[i][0]==own.mounts[i][0] and released.mounts[i][1]<2,"tank release cleared other stores"):return
+    if not _compare_tanks(app.flight.ownship,released,0,false):return
+    app._command("pause")
+    pause=app.hud.pause_sheet
+    pause._change(3)
+    if pause.battle.has_node("FuelTab"):pause.battle.get_node("FuelTab").pressed.emit()
+    await _shot(prefix+"after-release",4)
+    app._command("replay")
+    if not qa.ensure(app.mode==app.State.REPLAY,"missing tank release replay"):return
+    app.playback.playing=false
+    app.playback.inspection.select(5)
+    for end in [true,false,true]:
+        app.playback.seek(app.playback.ticks.size()-1 if end else 0)
+        await app.get_tree().process_frame
+        if not _compare_tanks(app.flight.ownship,app.playback.frame.own,0 if end else loaded.tanks,true):return
+    app._end_replay()
+    print("TANK UI COMPLETE  ",id," ",kg," at tick ",tick," errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _landing_route()->void:
+    app.preferences.language="zh_CN"
+    app.preferences.palette=1 if qa.mobile else 0
+    app.preferences.accent=0
+    app._save_settings()
+    await app.get_tree().process_frame
+    var plan:Dictionary=app.selection.duplicate(true)
+    h._navigate(4)
+    for id in (["F-20","J-10A"] if qa.mobile else h.catalog):
+        h._pick_entry("air/"+id)
+        var page=h.reader.get_node("AircraftGuide")
+        var index:int=page.titles.find("接地")
+        if not qa.ensure(index>=0,"landing trial missing for "+id):return
+        var pristine:Dictionary=page.stage.rig.last_pose.duplicate(true)
+        var original:PackedFloat32Array=page.stage.rig.last_lattice.duplicate()
+        page.tabs[index].pressed.emit()
+        var bench=page.landing
+        bench.run.pressed.emit()
+        if not qa.ensure(bench.sim!=null and bench.sim!=app.runtime,"shared landing instance"):return
+        bench.run.pressed.emit()
+        if not qa.ensure(bench.sim==null and bench.store.current.is_empty(),"cancelled run recorded"):return
+        for sink in [1.5,9.]:
+            bench.sliders.sink.value=sink
+            bench.run.pressed.emit()
+            for frame in 300:
+                await app.get_tree().process_frame
+                if bench.sim==null:break
+            if not qa.ensure(bench.last_error.is_empty() and not bench.store.current.is_empty() and bench.sim==null,"landing run failed "+bench.last_error):return
+            var record:Dictionary=bench.store.current
+            if not qa.ensure(record.tick==960 and record.trace.size()==81 and record.settings.sink==sink,"measurement clock drift "+id):return
+            if not qa.ensure(record.health>=0. and record.health<=1. and is_finite(record.heat),"invalid landing measurement"):return
+            if record.has("snapshot"):
+                if not qa.ensure(page.stage.rig.last_pose==record.snapshot.own and page.stage.rig.last_lattice==record.snapshot.field,"stale landing deformation"):return
+                bench.compare.pressed.emit()
+                if not qa.ensure(page.stage.rig.last_pose==pristine and page.stage.rig.last_lattice==original,"comparison did not restore geometry"):return
+                bench.compare.pressed.emit()
+            if sink==1.5:continue
+            var previous:Dictionary=bench.store.previous
+            if not qa.ensure(previous.mass==record.mass and previous.settings.sink==1.5 and previous.trace!=record.trace,"inconsistent landing comparison "+id):return
+            if id=="F-20" and not qa.ensure(record.health<previous.health and record.seat>previous.seat,"no damage response "+id):return
+            print("Landing measurement ",id," 1.5 / 9 m/s  g ",previous.seat," / ",record.seat," integrity ",previous.health," / ",record.health)
+            await _shot("landing-"+id,5)
+            var pointer:=InputEventMouseMotion.new()
+            var peak:=0
+            for sample in record.trace.size():
+                if record.trace[sample]>record.trace[peak]:peak=sample
+            pointer.position=Vector2(5.+(bench.plot.size.x-12.)*peak/(record.trace.size()-1.),32.)
+            bench.plot.gui_input.emit(pointer)
+            if not qa.ensure(bench.cursor==peak and bench.status.text.contains("%.2f kN"%record.trace[peak]) and bench.status.text.contains("%.2f kN"%previous.trace[peak]),"missing paired trace"):return
+            if id=="F-20":await _shot("landing-trace",4)
+            bench.plot.mouse_exited.emit()
+        if id=="F-20":
+            var full:Dictionary=bench.store.current.duplicate()
+            bench.sliders.fuel.value=30.
+            bench.sliders.speed.value=82.
+            bench.gear.select(0)
+            bench.gear.item_selected.emit(0)
+            bench.run.pressed.emit()
+            for frame in 300:
+                await app.get_tree().process_frame
+                if bench.sim==null:break
+            var bare:Dictionary=bench.store.current
+            if not qa.ensure(bare.mass<full.mass and bare.settings.speed==82. and not bare.settings.gear and bare.peak==0.,"stowed gear or fuel input ignored"):return
+            await _shot("landing-stowed",4)
+        page.tabs[0].pressed.emit()
+        if not qa.ensure(page.stage.rig.last_pose==pristine and page.stage.rig.last_lattice==original,"landing state escaped "+id):return
+        page.tabs[index].pressed.emit()
+        if not qa.ensure(page.landing.store.current.settings.sink==9.,"landing history not retained"):return
+        page.landing.run.pressed.emit()
+        page.tabs[0].pressed.emit()
+        if not qa.ensure(page.landing.sim==null,"inactive landing session survived"):return
+    if not qa.ensure(app.selection==plan,"landing test changed plan"):return
+    print("LANDING UI COMPLETE  errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _choose_index(field:OptionButton,index:int)->void:
+    field.select(index)
+    field.item_selected.emit(index)
+
+func _language_route()->void:
+    var plan:Dictionary=app.selection.duplicate(true)
+    await app.get_tree().process_frame
+    app.preferences.merge({"palette":1 if qa.mobile else 0,"accent":5 if qa.mobile else 2,
+        "language":"system","naming":2,"domestic_aliases":true,"localized_names":true},true)
+    app._save_settings()
+    h._navigate(3)
+    h._pick_entry("appearance")
+    for palette in [2,3,1,0,1 if qa.mobile else 0]:
+        h.reader.find_child("Scheme_"+str(palette),true,false).pressed.emit()
+        if not qa.ensure(C.LIGHT==h._light_scheme() and int(app.preferences.palette)==palette,"automatic colour mode"):return
+    h._pick_entry("language")
+    var menu:OptionButton=h.reader.get_node("NameLanguage")
+    var popup:=menu.get_popup()
+    if popup.is_embedded():
+        menu.show_popup()
+        await _shot("name-menu")
+        if not qa.ensure(popup.visible and popup.get_theme_stylebox("panel","PopupMenu").bg_color==C.PANEL,"popup background"):return
+        popup.hide()
+    for index in N.LOCALES.size():
+        _choose_index(h.reader.get_node("NameLanguage"),index)
+        if not qa.ensure(app.preferences.language==N.LOCALES[index] and N.locale==N.language(N.LOCALES[index]),"language not applied"):return
+        var key:String=N.LOCALES[index]
+        var field:OptionButton=h.reader.get_node("NameLanguage")
+        if not qa.ensure(field.text==N.LANGUAGES[index],"wrong language selector"):return
+        if h.pane_layer is ScrollContainer:h.pane_layer.scroll_vertical=1000
+        await _shot("names-"+key,3)
+        h._navigate(0)
+        var choice:OptionButton=h.page.get_node("PilotAircraft")
+        for n in choice.item_count:
+            var code:String=choice.get_item_metadata(n)
+            if not qa.ensure(choice.get_item_text(n)==N.title(code),"stale menu title "+code):return
+        if key in ["zh_TW","ru","ko","ja","en"]:await _shot("name-home-"+key,5)
+        h._navigate(2)
+        for id in h.catalog:
+            var row:Button=h.page.find_child("Catalogue_"+id,true,false)
+            if not qa.ensure(row!=null and row.text==N.title(id) and row.tooltip_text.begins_with(N.full_name(id)),"stale aircraft row "+id):return
+        if key in ["ko","ru","en"]:await _shot("name-catalogue-"+key,4)
+        h._navigate(4)
+        for query in ["미코얀","支點","Fulcrum","米格29","МиГ-29А"]:
+            h.shelf.query.text=query
+            h.shelf.render()
+            if not qa.ensure(h.shelf.first=="air/MiG-29A","wrong multilingual search "+query+" / "+key):return
+        h.shelf.query.clear()
+        h.shelf.render()
+        h._pick_entry("air/MiG-29A")
+        await _shot("name-observe-"+key,5)
+        h._navigate(3)
+        h._pick_entry("language")
+    _choose_index(h.reader.get_node("NameLanguage"),1)
+    for i in N.OPTIONS.size():
+        _choose_index(h.reader.get_node("NameScheme"),i)
+        if not qa.ensure(h.reader.get_node("DomesticAliases").disabled==(i!=2),"domestic scope"):return
+    _choose_index(h.reader.get_node("NameScheme"),2)
+    _choose_index(h.reader.get_node("LocalizeNames"),0)
+    if not qa.ensure(N.full_name("MiG-29A")=="Mikoyan MiG-29A 9.12 Fulcrum-A","original names switch"):return
+    _choose_index(h.reader.get_node("LocalizeNames"),1)
+    for key in ["view:scene_location","media:ui_gain","physics:environmentRate","appearance","labels/1","labels/2"]:
+        h._pick_entry(key)
+        await _shot("page-"+key.replace(":","-").replace("/","-"),5)
+        var scroll:=h.page.get_node_or_null("SettingsReader") as ScrollContainer
+        if key=="appearance":
+            var swatch:=h.reader.find_child("Accent_7",true,false) as Button
+            if not qa.ensure(swatch!=null and swatch.get_global_rect().end.y<h.size.y-45.,"bottom accent hidden"):return
+        elif qa.mobile:
+            if not qa.ensure(scroll!=null,"non-scrollable compact form "+key):return
+            if key.contains(":"):
+                var mark:=scroll.find_child("SettingFocus",true,false)
+                if not qa.ensure(mark!=null and scroll.get_global_rect().grow(1.).encloses(mark.get_global_rect()),"setting outside viewport "+key):return
+            scroll.scroll_vertical=1000
+            await _shot("end-"+key.replace(":","-").replace("/","-"),3)
+    h._navigate(1)
+    if qa.mobile:h.page.get_node("SettingsReader").scroll_vertical=1000
+    await _shot("network-short",4)
+    if not qa.ensure(app.selection==plan,"language switch changed live plan"):return
+    print("NAME UI COMPLETE  ",N.LOCALES.size()," options, errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _framing_route()->void:
+    app.preferences.merge({"language":"zh_CN","palette":1 if qa.mobile else 0,"accent":0,"stats_mode":1},true)
+    app._save_settings()
+    await app.get_tree().process_frame
+    h.redraw_page()
+    for id in h.aircraft_options:
+        if not _select(h.page.get_node("PilotAircraft"),id):return
+        for setup in [[true,1,false],[true,2,false],[true,0,false],[false,1,false],[false,2,false],[false,0,true]]:
+            h.expanded_fleet=setup[0]
+            app.preferences.stats_mode=setup[1]
+            h.expanded_map=setup[2]
+            h.redraw_page()
+            for t in 6:await RenderingServer.frame_post_draw
+            var eye:Camera3D=app.flight.camera
+            var craft:Node3D=app.flight.ownship
+            var area:Rect2=eye.preview_area
+            var bounds:=Rect2()
+            var first:=true
+            for point in craft.framing_points:
+                var p:=eye.unproject_position(craft.to_global(point))
+                if h.preview_corner!=Vector2.ZERO and p.x<h.preview_corner.x-1. and p.y<h.preview_corner.y-1.:
+                    qa.ensure(false,"upper itinerary obscured aircraft")
+                    return
+                if first:
+                    bounds.position=p
+                    first=false
+                else:bounds=bounds.expand(p)
+            var used:=maxf(bounds.size.x/area.size.x,bounds.size.y/area.size.y)
+            print("Framing ",id," ",setup," used ",used," projected ",bounds," room ",area)
+            if not qa.ensure(not first and area.grow(1.).encloses(bounds) and used>.76,"aircraft crop or excess room"):return
+            if h.performance.visible:
+                if not qa.ensure(not h.performance.get_global_rect().intersects(bounds),"card obscured wing or nose"):return
+                if not qa.ensure(h.performance.position.y>=132. and h.performance.get_global_rect().end.y<=h.size.y-82.,"card hidden by navigation"):return
+            if setup[0] or setup[2]:
+                var key:String="framing-"+id+"-"+("map" if setup[2] else str(setup[1]))
+                await _shot(key,2)
+        h.expanded_map=false
+        h.expanded_fleet=true
+    var cam:Camera3D=app.flight.camera
+    cam.zoom(-1.)
+    var manual:float=cam.distance*cam.lens_zoom/cam.fit_reference
+    h.page.get_node("MapPicker").pressed.emit()
+    for i in 5:await RenderingServer.frame_post_draw
+    if not qa.ensure(is_equal_approx(manual,cam.distance*cam.lens_zoom/cam.fit_reference),"interface lost user zoom"):return
+    print("FRAMING UI COMPLETE  ",h.aircraft_options.size()," cockpits, errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

@@ -16,6 +16,10 @@ var accident_target:=Vector3.ZERO
 var home_orbit:=Vector3.ZERO
 var lens_zoom:=1.
 var composition:=Vector2.ZERO
+var preview_area:=Rect2()
+var preview_corner:=Vector2.ZERO
+var fitted_corner:=Vector2.ZERO
+var fitted_area:=Rect2()
 var runway:Dictionary={}
 var view:=0
 var azimuth:=0.
@@ -59,6 +63,8 @@ func _ready() -> void:
 func switch(index:int) -> void:
     accident=false
     composition=Vector2.ZERO
+    preview_area=Rect2()
+    preview_corner=Vector2.ZERO
     h_offset=0.
     v_offset=0.
     view=clampi(index,0,NAMES.size()-1)
@@ -275,12 +281,14 @@ func _fit_subject(focus:Node3D,direction:Vector3,vertical:Vector3)->void:
     # Refit on a new subject or aspect ratio only, never fight hand zoom.
     var window:=get_viewport().get_visible_rect().size
     if focus.get("asset")==null or window.y<=0.:return
-    if current_focus==focus.get_instance_id() and fit_viewport==window and view==fit_view and is_equal_approx(fit_fov,fov_target):return
+    if current_focus==focus.get_instance_id() and fit_viewport==window and fitted_area==preview_area and fitted_corner==preview_corner and view==fit_view and is_equal_approx(fit_fov,fov_target):return
     var points:PackedVector3Array=focus.framing_points
     if points.is_empty():return
     var factor:=distance*lens_zoom/fit_reference if fit_reference>0. else (1.53 if trial_lead!=Vector3.ZERO else 1.)
     current_focus=focus.get_instance_id()
     fit_viewport=window
+    fitted_area=preview_area
+    fitted_corner=preview_corner
     fit_view=view
     fit_fov=fov_target
     fit_center=focus.framing_center
@@ -291,9 +299,53 @@ func _fit_subject(focus:Node3D,direction:Vector3,vertical:Vector3)->void:
     if absf(direction.dot(up))>.998:up=Vector3.FORWARD if absf(direction.z)<.99 else Vector3.RIGHT
     var local:=Basis.looking_at(-direction,up).inverse()*focus.basis
     var radius:=safe_distance
-    for point in points:
-        var p:=local*(point-fit_center)
-        radius=maxf(radius,p.z+maxf(absf(p.x)/width,absf(p.y)/height))
+    if preview_area.has_area() and composition!=Vector2.ZERO:
+        # compose() shifts the optical axis to leave room for the flight
+        # plan. Transform each real framing point into that same frustum
+        # and solve for the distance at which all four UI margins are met.
+        var half_fov:=Vector2(window.x/window.y,1.)*tan(deg_to_rad(fov_target*.5))
+        var axis:=Vector3(composition.x*half_fov.x,composition.y*half_fov.y,-1.).normalized()
+        var rotated:=Basis(Quaternion(axis,Vector3.FORWARD)).inverse()*local
+        var low:=(Vector2(preview_area.position.x,window.y-preview_area.end.y)*2./window-Vector2.ONE)*half_fov
+        var high:=(Vector2(preview_area.end.x,window.y-preview_area.position.y)*2./window-Vector2.ONE)*half_fov
+        var left:=maxf(.001,axis.x+low.x*axis.z)
+        var right:=maxf(.001,-axis.x-high.x*axis.z)
+        var bottom:=maxf(.001,axis.y+low.y*axis.z)
+        var top:=maxf(.001,-axis.y-high.y*axis.z)
+        # Let the target follow the projected centre rather than assuming
+        # the 3D bounding box is also the centre of the screen silhouette.
+        # Balance the opposing frustum planes along each axis to use all
+        # available space while keeping the real nose and wing tips inside.
+        # The itinerary is a short banner in the upper left. Compare a
+        # flat and a sloping supporting line through its lower-right
+        # corner so a high tail can use the free sky to its right.
+        var corner:=(Vector2(preview_corner.x,window.y-preview_corner.y)*2./window-Vector2.ONE)*half_fov
+        const SLOPE:=.21
+        var cap:=Vector2(corner.y,corner.y-SLOPE*corner.x)
+        var upper:=Vector2(-INF,-INF)
+        var near_side:=Vector2(-INF,-INF)
+        var far_side:=Vector2(-INF,-INF)
+        for point in points:
+            var p:=rotated*(point-fit_center)
+            var plane:=Vector2(p.x,p.y)
+            near_side=near_side.max(-plane-low*p.z)
+            far_side=far_side.max(plane+high*p.z)
+            if preview_corner!=Vector2.ZERO:upper=upper.max(Vector2(p.y,p.y-SLOPE*p.x)+cap*p.z)
+        var fit:=(near_side+far_side)/Vector2(left+right,bottom+top)
+        var offset:=Vector2(left,bottom)*fit-near_side
+        radius=maxf(radius,maxf(fit.x,fit.y))
+        if preview_corner!=Vector2.ZERO:
+            var gain:=Vector2(-axis.y,-axis.y+SLOPE*axis.x)-cap*axis.z
+            upper.y+=SLOPE*offset.x
+            var demand:=(upper+Vector2.ONE*near_side.y)/(gain+Vector2.ONE*bottom)
+            radius=maxf(radius,minf(demand.x,demand.y))
+            var lift:=upper-gain*radius
+            offset.y=maxf(offset.y,minf(lift.x,lift.y))
+        fit_center+=rotated.inverse()*Vector3(offset.x,offset.y,0.)
+    else:
+        for point in points:
+            var p:=local*(point-fit_center)
+            radius=maxf(radius,p.z+maxf(absf(p.x)/width,absf(p.y)/height))
     fit_reference=radius
     var desired:=clampf(fit_reference*factor,.289,17640.)
     distance=maxf(desired,safe_distance)

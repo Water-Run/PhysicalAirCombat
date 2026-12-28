@@ -61,7 +61,7 @@ func setup(book:BOOK,plan:Dictionary,runway:Dictionary,catalog:RefCounted,bindin
     for key in [2,3,4]:
         if not links.has(key):continue
         var target:String=links[key]
-        entries.append([["发动机","雷达","救生"][key-2],catalog.articles[target].title,"wiki/"+target])
+        entries.append([["发动机","雷达","救生"][key-2],catalog.title_for(target),"wiki/"+target])
     for row in entries:
         var b:=_link(row[0]+"    /    "+row[1],row[2],aside,y,right)
         b.size.y=53.

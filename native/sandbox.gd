@@ -71,6 +71,7 @@ signal run_trial(config:Dictionary)
 signal back
 var draft:Dictionary
 var aircraft:Array
+var pilots:Array=[]
 var bases:Array
 var shapes:Dictionary
 var layout_width:=0.
@@ -154,6 +155,9 @@ func _apply(i:int)->void:
     _build()
 
 func _value(key:String,v:Variant)->void:
+    if key=="aircraft" and draft.aircraft!=v:
+        preload("res://loadout.gd").clear(draft)
+        draft.loadout=3
     draft[key]=v
     _refresh()
 
@@ -248,11 +252,11 @@ func _build()->void:
     var row:=clampf((size.y-148.)/(9. if draft.testPair else 8.),66.,81.)
     C.label(settings,"本机型号",0.,0.,half,22.,15,C.MUTED)
     C.label(settings,"初始位置",right,0.,half,22.,15,C.MUTED)
-    var choices:=aircraft.map(func(id):return DESIGN.title(id) if ResourceLoader.exists("res://generated/"+id+".pit.scn") else DESIGN.short_name(id)+"  ·  AI")
+    var choices:=aircraft.map(func(id):return DESIGN.title(id) if id in pilots else DESIGN.short_name(id)+"  ·  AI")
     var model_choice:=C.field(settings,choices,aircraft.find(draft.aircraft),0.,23.,half,38.,func(i):
-        draft.erase("stations")
-        draft.loadout=3
         _value("aircraft",aircraft[i]))
+    model_choice.name="TrialAircraft"
+    for i in aircraft.size():model_choice.set_item_metadata(i,aircraft[i])
     model_choice.add_theme_font_size_override("font_size",16)
     if draft.testSea:
         C.label(settings,"台湾海峡 · 海面",right,23.,half,38.,17,C.PALE,1)

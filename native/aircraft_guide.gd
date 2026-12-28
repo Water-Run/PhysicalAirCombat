@@ -4,7 +4,11 @@ extends "res://wiki_model.gd"
 ## from the flight model and its performance tables.
 const LABELS=preload("res://designations.gd")
 const PERFORMANCE=preload("res://performance.gd")
+const LANDING=preload("res://landing_lab.gd")
 var performance:=PERFORMANCE.new()
+var landing:LANDING
+var landing_state:=LANDING.initial()
+var experiment_root:=""
 var lab_values:={"altitude":2000.,"speed":200.,"fuel":75.,"load":1.}
 var lab_readings:Dictionary={}
 var lab_sliders:Dictionary={}
@@ -46,6 +50,31 @@ const MODELS:={
         "这架改进型原型机有短小的机身、圆形机头进气口和大后掠机翼。轻量化让起飞重量很低，紧凑的机身也限制了内油和航电的空间。",
         "加力涡喷","单台涡喷-6B 安装在后机身，空气经机头进气口进入。缩短进气道和减少设备是这架小型原型机的布局特点。",
         "未装火控雷达","原型机","机头的圆形开口用来进气。前伸的细长探管用于采集气流参数，没有为大型机载搜索天线预留雷达罩。"],
+    "J-8I":[
+        "沈阳 · 歼-8I","双发全天候截击机",
+        "细长机身前方保留环形进气口，中央锥里要留出雷达的安装空间。沿翼根向后看，机尾分出两个喷口。后来的歼-8II 改为两侧进气。",
+        "加力涡喷","两台涡喷-7 系列发动机并列安装。项目以 WP7B 作为动力表标识，公开资料所述的早期涡喷-7甲与本表的对应批次仍待核实。",
+        "机头火控雷达","早期全天候型","从正面看，中央锥和周围的进气道共用机头截面。这里不套用后期侧进气型的雷达罩或改装设备。"],
+    "J-10A":[
+        "成都 · 猛龙","单发鸭式战斗机",
+        "从上方看，主翼之前有一对独立的前翼。转到侧前方，可以看到机头下方的进气口，后方通向一台发动机。",
+        "加力涡扇","本构型采用 AL-31FN 动力表。转到发动机的下方观察附件机匣，再沿喷管外侧查看调节机构。不能把后续机型使用的动力配置直接套到 A 型。",
+        "国产脉冲多普勒雷达（拟合）","机载火控雷达","机腹进气把机鼻空间留给航电设备。雷达展台按模拟器内的安装空间和方位运动绘制，未确定该批次的具体型号。"],
+    "F-CK-1A":[
+        "汉翔 · 经国号","双发轻型战斗机",
+        "座舱两侧的机身向外过渡至翼根，进气口分列两侧。转到尾部看，两个喷口靠得很近，垂尾在正中。",
+        "加力涡扇","两台 TFE1042-70 安装在后机身。单台推力和整机可用推力分开显示，只有两台处于同一工作状态时，推力才会左右对称。",
+        "机鼻火控雷达","早期单座型","机头雷达和机身两侧的进气口各占独立空间。展品以 A 型为准，后来的 C/D 试验机和服役改装资料另行区分。"],
+    "B-52H":[
+        "波音 · 同温层堡垒","八发远程轰炸机",
+        "从前方数吊舱，每侧机翼下有两个吊舱，每个吊舱装两台发动机。成组的主起落架靠近机身中线，外翼另有支撑轮。",
+        "低涵道比涡扇","机翼上四处吊点承受八台 TF33 的重量与推力。靠外的发动机离重心更远，相同推力差通常能产生更大的偏航力矩。",
+        "机鼻雷达","服役构型有变化","不同年代的机头设备和天线配置有变化。本项目按 TF33 动力的 H 型展示，未将后续换发与改装设备直接并入。"],
+    "Trident-1E":[
+        "霍克·西德利 · 256 号","三发窄体客机",
+        "两台发动机位于后机身两侧，第三台藏在尾段内。中间发动机的进气口在垂尾前缘下方，水平尾翼则安装在垂尾顶部。",
+        "低涵道比涡扇","三台斯贝 511-5 共用同一套性能表。左右发动机直接通过短舱进气，中间发动机通过弯曲的进气通道供气，安装位置和推力线各自独立。",
+        "机载气象雷达","民航气象观测","雷达罩位于机鼻。该架飞机的具体设备清单仍待核实，手册链接到气象雷达原理。"],
     "A340-313":[
         "空客 · A340-313","四发远程宽体客机",
         "沿机翼前缘可以依次看到内外两组吊架。机腹中线还有一组主起落架，与左右主轮共同承担较大着陆重量。",
@@ -58,14 +87,15 @@ static func description(code:String,info:Dictionary)->Array:
 
 static func keywords(code:String,info:Dictionary)->String:
     var d:=description(code,info)
-    return "发动机 雷达 救生 弹射座椅 翼展 内油 "+" ".join(d)+" "+str(info.engines[0].id)
+    return "发动机 雷达 救生 弹射座椅 翼展 内油 接地 着陆 轮载 试算 结构 损坏 "+" ".join(d)+" "+str(info.engines[0].id)
 
-func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictionary,back:bool,display:int,stores:Dictionary={},weights:Array=[])->void:
+func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictionary,back:bool,display:int,stores:Dictionary={},weights:Array=[],data_root:="")->void:
     name="AircraftGuide"
     scene_aircraft=true
+    experiment_root=data_root
     var d:=description(code,a)
     performance.setup(a,0.)
-    open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+d[1],"%d × %s    /    %s"%[a.engine_count,a.engines[0].id,d[3]],back)
+    open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+d[1],"%d × %s    /    %s"%[a.engine_count,LABELS.engine_name(a.engines[0].id),d[3]],back)
     stage.name="GuideStage"
     var seat:Dictionary={}
     links=related
@@ -89,8 +119,8 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     var power_note:="加力" if e.aug else "额定"
     var sensor:="机头雷达罩"
     if code in ["J-12","F-5A"]:sensor="无火控天线"
-    elif code=="J-7G":sensor="机头中央锥"
-    var related_power:=["power","发动机","%d × %s"%[count,e.id]]
+    elif code in ["J-7G","J-8I"]:sensor="机头中央锥"
+    var related_power:=["power","发动机","%d × %s"%[count,LABELS.engine_name(e.id)]]
     if links.has(2):related_power.append("wiki/"+links[2])
     var boundary:="尺寸和载荷为本机型的模拟参数。机体展台采用无外挂状态。"
     if not stores.is_empty():boundary+=" 可在挂载页查看本机型的 %d 种可选挂载。"%stores.size()
@@ -105,7 +135,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
             ["settings--adjust","襟翼最大偏角","%.1f°"%a.full_flap_deg],["renew","起落架行程时间","%.1f s"%a.gear_time_s,"wiki/gear"],
             ["power","满油静推重比",load_ratio]]],
         [d[4],[
-            ["power","发动机型号",e.id],["windy","动力类型",d[3],"wiki/"+("turbojet" if "涡喷" in d[3] else "turbofan" if "涡扇" in d[3] else "thrust")],["cube","装机数量","%d 台"%count],
+            ["power","发动机型号",LABELS.engine_name(e.id)],["windy","动力类型",d[3],"wiki/"+("turbojet" if "涡喷" in d[3] else "turbofan" if "涡扇" in d[3] else "thrust")],["cube","装机数量","%d 台"%count],
             ["activity","单台"+power_note+"推力",unit],["analytics","全机静推力",total],["chart--line","满油静推重比",load_ratio]],
             "推力取自模拟器海平面静推力表。实际飞行中，空气密度、速度、进气状态和转速都会改变推力。"],
         [d[7],[
@@ -113,6 +143,8 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
             ["grid","雷达原理","雷达与回波","wiki/radar"],["link","信号处理","接触点与航迹","wiki/track"],["power","供电","电源与母线","wiki/electric"]],
             "模拟采用通用扫描与航迹模型，供电和设备损伤会影响工作状态。未逐批次复现雷达波形和处理器。" if pilot else "AI 飞行逻辑和实机设备分开建模，机型资料仅描述对应的实机配置。"]
     ]
+    if code=="J-10A":
+        sections[1][1].append(["windy","纵向操纵","全动鸭翼","wiki/canard"])
     if not seat.is_empty():
         sections.append(["按住 J 满三秒或按住 Ctrl 连按三次 E。抛盖让出通道后，座椅沿导轨离开机体，火箭助推并稳定姿态，随后人椅分离、主伞充气。",[
             ["pilot","座椅参考",seat.label],["cube","座椅质量","%.0f kg"%seat.mass],
@@ -128,15 +160,24 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
         var choices:=[]
         for kind in stores:
             var slots:=PackedStringArray()
-            for station in stores[kind]:slots.append("%02d"%station)
+            for station in stores[kind]:slots.append(LABELS.station_label(station))
             var mass:="%.1f kg"%weights[kind] if kind<weights.size() else "暂无质量"
-            choices.append(["cube",mass+"    /    挂点 "+" · ".join(slots),LABELS.store_title(kind),"load/"+str(kind)])
+            choices.append(["cube",mass+"    /    挂点 "+" · ".join(slots),LABELS.store_title(kind,true),"load/"+str(kind)])
         add_tab("挂载","grid","点选型号查看单件展台。挂点编号和单件质量来自本机型的配置表。",choices,
             "这里仅展示兼容站位，实际可用组合还受左右联动与对称安装限制。")
     if not performance.engines.is_empty():
         custom[add_tab("试算","chart--line","")]=_compute_panel
+    if not experiment_root.is_empty() and is_instance_valid(stage.rig):
+        custom[add_tab("接地","activity","")]=_landing_panel
     var story:Array=preload("res://wiki_history.gd").AIR.get(code,[])
     finish(story)
+
+func _landing_panel()->float:
+    landing=LANDING.new()
+    var height:=clampf(data_h-47.,186.,219.)
+    C.place(panel,landing,20.,0.,span-57.,height)
+    landing.open(stage,experiment_root,landing_state)
+    return _paragraph("从离地 6 m、抬头 4° 开始，真空速和下沉速度均以 m/s 计。总轮载为各轮支撑力之和，每秒取样 40 次，短时尖峰可能落在采样间隔内。颜色较淡的曲线表示上一次试验。",height+1.,true)+11.
 
 func _compute_panel()->float:
     lab_readings.clear()
@@ -202,8 +243,10 @@ func _compute()->void:
 func save_reader()->Dictionary:
     var state:=super.save_reader()
     state["lab"]=lab_values.duplicate()
+    state["landing"]=landing_state
     return state
 
 func restore_reader(saved:Dictionary)->void:
     if saved.has("lab"):lab_values=saved.lab.duplicate()
+    if saved.has("landing"):landing_state=saved.landing
     super.restore_reader(saved)

@@ -6,6 +6,7 @@ const STYLE:={
     "F-15C":["585f42","515b62",.188,.155,.421,.304],
     "MiG-29A":["343937","4d565a",.226,.126,.49,.351],
     "F-20":["67674b","424b53",.177,.203,.398,.245],
+    "J-10A":["4d5946","4e5c67",.211,.189,.45,.315],
     "J-7G":["55654b","60736a",.202,.168,.438,.271]
 }
 func _pad(center:Vector3,dims:Vector3,tone:String,lean:float)->void:
@@ -104,6 +105,9 @@ func build(code:String,fit:Dictionary)->void:
         elif aces:
             _rod(chassis,STEEL,Vector3(s*.151,1.051,rear),Vector3(s*.221,1.174,rear-.098),.013)
             _box(chassis,DARK,Vector3(s*.184,1.084,rear-.123),Vector3(.032,.196,.157),Vector3(slope,0.,s*.164))
+        elif code=="J-10A":
+            _box(chassis,DARK,Vector3(s*.174,1.072,rear-.137),Vector3(.036,.203,.209),Vector3(slope,0,0))
+            _pad(Vector3(s*.137,1.081,rear-.207),Vector3(.055,.156,.081),fabric,slope)
         elif stencel:
             _loop(Vector3(.079*s,1.24,rear-.212),.061,.061,false)
         else:
