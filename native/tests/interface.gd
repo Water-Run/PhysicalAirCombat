@@ -32,6 +32,9 @@ func run(workflow:Node)->void:
     if qa.mobile:
         app.get_window().content_scale_size=Vector2i(1300,740)
         await app.get_tree().process_frame
+    if "--modal-ui-qa" in app.arguments:
+        await _modal_route()
+        return
     if "--framing-qa" in app.arguments:
         await _framing_route()
         return
@@ -812,4 +815,64 @@ func _framing_route()->void:
     for i in 5:await RenderingServer.frame_post_draw
     if not qa.ensure(is_equal_approx(manual,cam.distance*cam.lens_zoom/cam.fit_reference),"interface lost user zoom"):return
     print("FRAMING UI COMPLETE  ",h.aircraft_options.size()," cockpits, errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _modal_route()->void:
+    # Read-only profile fixture. It is intentionally never added to the
+    # device tree and cannot scan hardware, claim axes or save bindings.
+    var input:=preload("res://hardware.gd").new()
+    input.buttons=input.STICK_PRESET.duplicate(true)
+    for i in input.CHANNELS.size():
+        var id:="QA-"+str(i+1)
+        input.axes[id]={"channel":input.CHANNELS[i],"deadzone":.01,"curve":-.25,"output":1.,"input":1.,"invert":i%3==1}
+        input.raw[id]=sin(float(i))
+    for light in [true,false]:
+        app.preferences.palette=1 if light else 0
+        app.preferences.accent=1 if light else 3
+        app._save_settings()
+        h.redraw_page()
+        var sheet:=preload("res://bindings.gd").new()
+        C.full(app.layer,sheet)
+        sheet.open(input,light)
+        for page in 2:
+            sheet._tab(page)
+            await _shot("binding-page-"+str(page),5)
+            var frame:=Rect2(Vector2.ZERO,sheet.size)
+            for button in ["FinishBindings","CloseBindings"]:
+                var control:Button=sheet.panel.get_node(button)
+                if not qa.ensure(frame.encloses(control.get_global_rect()),"cut off "+button):return
+            if not qa.ensure(sheet.table.size.x<=sheet.scroller.size.x,"unreachable binding column"):return
+            for item in sheet.table.get_children():
+                if item is Button or item is SpinBox:
+                    if not qa.ensure(item.position.x>=0. and item.get_rect().end.x<=sheet.scroller.size.x,"clipped binding control"):return
+            if page==0:
+                sheet._restore(false)
+                await _shot("binding-confirm")
+                sheet._cancel()
+            else:
+                sheet.scroller.scroll_vertical=10000
+                await _shot("binding-end")
+                sheet._listen_axis()
+                await _shot("binding-axis")
+                sheet._cancel()
+        sheet._finish()
+        sheet.queue_free()
+        await app.get_tree().process_frame
+        # Only an embedded test dialog can be opened. No filesystem or
+        # native picker is used and the fixture never accepts a selection.
+        var dialog:=preload("res://attachment_picker.gd").new()
+        dialog.access=FileDialog.ACCESS_RESOURCES
+        dialog.use_native_dialog=false
+        app.layer.add_child(dialog)
+        if dialog.is_embedded():
+            dialog.current_dir="res://icons"
+            dialog.popup_centered_ratio(.65)
+            await _shot("embedded-dialog",7)
+            if not qa.ensure(dialog.get_ok_button().tr("Open")=="打开" and dialog.get_cancel_button().tr("Cancel")=="取消","attachment picker language"):return
+            if not qa.ensure(dialog.get_ok_button().size.y>=40.,"attachment button size"):return
+            dialog.hide()
+        dialog.queue_free()
+        await app.get_tree().process_frame
+    input.free()
+    print("MODAL UI COMPLETE  errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

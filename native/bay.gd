@@ -169,6 +169,12 @@ func _source(pos:Vector3,tint:Color,energy:float,shadows:bool)->void:
     sun.look_at_from_position(pos,Vector3.ZERO)
     _lights.append(sun)
 
+func component_lighting()->void:
+    # Fine, close-up cast shadows on a small exhibit need a narrower key
+    # than the area light used by the aircraft stand. Leave SSAO enabled.
+    for source in _lights:
+        if source.shadow_enabled:source.light_angular_distance=.28
+
 func _build_hall()->void:
     # The trusses and lamps are batched by material, never one light per strip.
     var pieces:=[[],[],[],[]]
