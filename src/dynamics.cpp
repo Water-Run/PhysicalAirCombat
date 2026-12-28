@@ -205,6 +205,7 @@ struct Dynamics::Impl {
         fcs->SetGearCmd(setup.airborne && !setup.gear_down ? 0 : 1);
         fcs->SetLBrake(setup.airborne ? 0 : 1);
         fcs->SetRBrake(setup.airborne ? 0 : 1);
+        set_aero(setup.steady_air);
         if (!exec.RunIC()) throw std::runtime_error("Invalid flight initial conditions");
 
         // FGTurbine uses its zero-step trim phase to seed both spool speeds.
@@ -244,6 +245,25 @@ struct Dynamics::Impl {
         exec.SetPropertyValue("ac/stores-drag",.000009*total);
     }
 
+    void set_aero(const AeroCondition& aero){
+        exec.SetPropertyValue("ac/lift-scale", aero.lift);
+        exec.SetPropertyValue("ac/tail-eff", aero.tail);
+        // A sectional pass has already removed the missing fin's load
+        // and servo contribution, while retaining the fuselage response.
+        exec.SetPropertyValue("ac/fin-eff", aero.sectional ? 1. : aero.fin);
+        exec.SetPropertyValue("ac/roll-eff", aero.sectional ? 0. : aero.roll);
+        exec.SetPropertyValue("ac/damage-drag", aero.drag);
+        exec.SetPropertyValue("ac/roll-bias", aero.roll_bias);
+        exec.SetPropertyValue("ac/yaw-bias", aero.yaw_bias);
+        exec.SetPropertyValue("ac/pitch-bias", aero.pitch_bias);
+        exec.SetPropertyValue("ac/lift-increment",aero.lift_delta);
+        exec.SetPropertyValue("ac/roll-increment",aero.roll_delta);
+        exec.SetPropertyValue("ac/side-increment",aero.side_delta);
+        exec.SetPropertyValue("ac/roll-damp",aero.roll_damping);
+        exec.SetPropertyValue("ac/pitch-damp",aero.pitch_damping);
+        exec.SetPropertyValue("ac/induced-scale",aero.induced_scale);
+    }
+
     void step(const Actuators& a, double ground) {
         exec.GetPropagate()->SetTerrainElevation(ground / foot);
         exec.GetWinds()->SetGustNED(a.gust_north/foot,a.gust_east/foot,-a.gust_up/foot);
@@ -280,22 +300,7 @@ struct Dynamics::Impl {
                 tank->SetContents(std::max(0., tank->GetContents()-a.leak_kg_s[i]*fixed_dt/pound));
             }
         }
-        exec.SetPropertyValue("ac/lift-scale", a.aero.lift);
-        exec.SetPropertyValue("ac/tail-eff", a.aero.tail);
-        // A sectional pass has already removed the missing fin's load
-        // and servo contribution, while retaining the fuselage response.
-        exec.SetPropertyValue("ac/fin-eff", a.aero.sectional ? 1. : a.aero.fin);
-        exec.SetPropertyValue("ac/roll-eff", a.aero.sectional ? 0. : a.aero.roll);
-        exec.SetPropertyValue("ac/damage-drag", a.aero.drag);
-        exec.SetPropertyValue("ac/roll-bias", a.aero.roll_bias);
-        exec.SetPropertyValue("ac/yaw-bias", a.aero.yaw_bias);
-        exec.SetPropertyValue("ac/pitch-bias", a.aero.pitch_bias);
-        exec.SetPropertyValue("ac/lift-increment",a.aero.lift_delta);
-        exec.SetPropertyValue("ac/roll-increment",a.aero.roll_delta);
-        exec.SetPropertyValue("ac/side-increment",a.aero.side_delta);
-        exec.SetPropertyValue("ac/roll-damp",a.aero.roll_damping);
-        exec.SetPropertyValue("ac/pitch-damp",a.aero.pitch_damping);
-        exec.SetPropertyValue("ac/induced-scale",a.aero.induced_scale);
+        set_aero(a.aero);
         if (!exec.Run()) throw std::runtime_error("Flight integration ended");
         read();
     }
@@ -490,7 +495,7 @@ void Dynamics::transfer_mass(double mass,Vec center,Vec half,int tank) {
     if(tank>=0 && tank<3)d.exec.GetPropulsion()->GetTank(tank)->SetContents(0);
 }
 
-std::optional<Start> Dynamics::trim(const std::string& model_root, const Start& start) {
+std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& start,TrimProfile profile) {
     if (!start.hot || !start.airborne || start.tas_mps<40 || start.fuel<=0 ||
         std::abs(start.climb_mps)>=start.tas_mps || std::abs(start.roll_deg)>.01)
         return std::nullopt;
@@ -511,13 +516,24 @@ std::optional<Start> Dynamics::trim(const std::string& model_root, const Start& 
         return {accelerations->GetUVWdot(3)*foot, accelerations->GetUVWdot(1)*foot,
                 accelerations->GetPQRdot(2)};
     };
-    for (int iteration=0; iteration<9; ++iteration) {
+    Start result=start;
+    bool corrected=false;
+    for (int iteration=0; iteration<(corrected?14:9); ++iteration) {
         auto error = residual(x);
         if (std::abs(error[0])<.0005 && std::abs(error[1])<.0005 && std::abs(error[2])<.00005) {
-            Start result = start;
             result.pitch_deg = x[0]+gamma;
             result.starting_power = x[1];
             result.elevator_bias = x[2];
+            if(profile && !corrected){
+                // Evaluate loaded equilibrium once after the rigid-body solve.
+                // Hold the resulting increments fixed while differentiating
+                // the same three equations again. No sortie time elapses.
+                probe.impl_->read();
+                result.steady_air=profile(result,probe.impl_->s);
+                probe.impl_->set_aero(result.steady_air);
+                corrected=true;
+                continue;
+            }
             return result;
         }
         // Forward difference Jacobian and a pivoted 3x3 solve.

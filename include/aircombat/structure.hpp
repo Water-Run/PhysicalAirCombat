@@ -244,6 +244,7 @@ struct InstalledUnit {
 class Structure {
 public:
     explicit Structure(const Airframe&);
+    void initialize_trim(double pitch);
     const std::array<PartState,part_count>& parts() const { return parts_; }
     const Airframe& spec() const {return spec_;}
     const PartState& part(int i) const {return parts_.at(i);}

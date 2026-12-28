@@ -34,6 +34,7 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     avionics.irst=installation(spec.id,"irst")!=nullptr;
     avionics.sensor_cooling=avionics.irst&&start.hot?1.:0.;
     commands.stores_kg=avionics.weight();
+    if(start.airborne && start.hot)structure.initialize_trim(start.elevator_bias);
     auto carried=avionics.suspended();
     for(int i=0;i<max_stations;++i)if(carried[i]>0.)structure.station(i,carried[i],Avionics::envelope(avionics.mounts[i].store));
     // All current player fighters have ejection seats. Derive support
@@ -63,6 +64,11 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
         condition_at_start=std::clamp(1.-duty*duty*(veteran?.31+.19*upkeep:.042+.125*upkeep),.22,1.);
     }
     structure.age(condition_at_start,spec.service_hours>0.?hours_at_start/spec.service_hours:0.,mission.seed+index);
+    if(start.airborne && start.hot){
+        auto controls=systems.state().controls;
+        controls.mounts_kg=carried;
+        elastic.equilibrate(flight,controls,structure.wing_integrity());
+    }
     leg_travel.fill(commands.gear_down?1.:0.);
     flight.leg_fraction=leg_travel;
     for(int i=0;i<3;i++)strut_travel[i]=flight.wheels[i].compression_m;
