@@ -10,11 +10,15 @@ with a historical, approximate Yixu layout and fictional service areas.
 https://ourairports.com/data/
 For simulated flight only. Unsuitable for navigation.
 
-Coastal masks and corrected samples of strait.acd in the Xiamen Bay area:
+Coastal masks and corrected samples of strait.acd:
 © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data
 (2021) processed by ESA WorldCover consortium. ESA WorldCover 2021 v200.
 https://esa-worldcover.org/en/data-access
 https://creativecommons.org/licenses/by/4.0/
-tools/bay_water.py selects sea-connected pixels from the WorldCover overview
-into bay.sea. tools/bake_terrain.py marks them as water before runway grading.
+tools/bay_water.py retains the original Xiamen Bay survey in bay.sea.
+tools/coast_water.py derives strait.sea across the region from eleven Map
+overviews. coast.sha256 covers the 4,500 x 4,500 unsigned class values of
+each overview in row-major order, excluding the NumPy file header.
+tools/bake_terrain.py applies the masks before runway grading. A sparse list
+of prior shoreline foundations is credited separately in ../city/NOTICE.txt.
 The negative values encode water coverage, not surveyed bathymetry.

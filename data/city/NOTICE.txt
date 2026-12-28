@@ -33,6 +33,11 @@ The small-island surface combines OSM shoreline contours and the positive
 Skadi elevation samples where present. See ../terrain/NOTICE.txt for Mapzen,
 NOAA and USGS attribution. Unsampled relief is fitted to shore distance.
 
+shore-foundations.json is an ODbL derivative of the BL01 building records.
+tools/coast_footings.py identifies existing ground supports at the coast.
+It stores only the lattice indices to retain when applying the WorldCover
+sea mask (see ../terrain/NOTICE.txt) and the survey checksum.
+
 The transport overlay uses filtered motorway, trunk, busway, rail and bus
 route data from those extracts. Cross sections, portal shapes, supports,
 bus platforms and vertical clearances are simplified game geometry.

@@ -4,6 +4,8 @@
 
 最新交通层、道路分段方法及复查见[高速、快速路、公交和桥隧](transport.md)与[铁路、地铁和轻轨](railways.md)。下文的分区数、里程和桥面段数按当时的烘焙批次保留。
 
+澎湖、台海及外围近岸的共同高程与碰撞校验见[海域与岸上基础](coast.md)。原厦门湾专用遮罩仍随全图一起生效。
+
 范围参考[福建省农业农村厅的地理概况](https://nynct.fj.gov.cn/zjnyt/fjny/)与[国土测绘中心的 WGS84 坐标表，第 2 页](https://ws.moi.gov.tw/Download.ashx?icon=..pdf&n=QlIyMTIyNzYucGRm&u=LzAwMS9VcGxvYWQvT2xkRmlsZV9OTFNDL3VwbG9hZGZpbGUvQlIyMTIyNzYucGRm#page=2)。七星岩和小兰屿都在北纬 22° 以南，裁到 22° 会漏掉南端。
 
 ## 生成离线清单
@@ -102,7 +104,7 @@ Mapzen Terrain Tiles. Global ETOPO1 terrain data from the U.S. National Oceanic 
 
 岛间海面在原始高程中有几米的正值，导致水面和接触属性同时出错。利用 [ESA WorldCover 2021](https://esa-worldcover.org/en/data-access) 的地类概览，在覆盖块里查找同时连到东边和南边的最大水域。仅在厦门湾及附近的校正范围将这些格位写入高程的海面编码，再按跑道标高整平。306,608 个采样点覆盖这片海面，包含已有负值。公开的 `bay.sea` 供离线烘焙，`strait.acd` 中的负值只表示海水，绝对值无水深意义。90 至 120 米量级的高程网格仍会简化窄水道、小岛和堤岸。内河掩膜与灯图覆盖经度 117.75 至 120.75、纬度 24.125 至 27.125。原水域掩膜重叠区域逐字节相同。
 
-离线重建使用 NumPy、SciPy、rasterio、tifffile、osmium 和 Shapely。备好原城市生成的 `local/bake/metro/public.jsonl`、哈希清单对应的地形、地类缓存和两份 PBF 后，按顺序执行以下命令。更换海岸遮罩时重跑第一行。仅重新生成高程时可直接使用库内的 `bay.sea`。
+离线重建使用 NumPy、SciPy、rasterio、tifffile、osmium 和 Shapely。备好原城市生成的 `local/bake/metro/public.jsonl`、哈希清单对应的地形、地类缓存和两份 PBF 后，按顺序执行以下命令。更换厦门湾遮罩时重跑第一行。仅重新生成高程时可直接使用库内的 `bay.sea`、`strait.sea` 和 `shore-foundations.json`。更换全图遮罩的顺序见[近岸重建](coast.md)。
 
 ```sh
 python tools/bay_water.py
