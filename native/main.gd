@@ -62,6 +62,7 @@ var home:HOME
 var hud:OVERLAY
 var map:CHART
 var cover:Control
+var gallery:=preload("res://flight_gallery.gd").new()
 const LOADER=preload("res://loading.gd")
 var banner:Label
 var guide:Control
@@ -209,11 +210,16 @@ func _loading(status:String) -> void:
         cover.hide()
     cover=LOADER.new()
     C.full(layer,cover)
-    var key:=str(run_config.get("aircraft","strait")) if mode==State.OPENING else "brand"
-    var location:=HOME.LABELS.STRAIT_TITLE
-    if mode==State.OPENING:location=fields[int(run_config.runway)].name+"    RWY "+fields[int(run_config.runway)].end
-    else:location="基于物理的飞行战斗模拟器    /    "+str(ProjectSettings.get_setting("application/config/version"))
-    cover.open(key,location,status,6,preferences.naming)
+    var photo:Dictionary={}
+    var location:="基于物理的飞行战斗模拟器    /    "+str(ProjectSettings.get_setting("application/config/version"))
+    if mode==State.OPENING:
+        var field:Dictionary=fields[int(run_config.runway)]
+        photo=gallery.choose(frame,field,run_config,not script_test)
+        if not photo.is_empty():
+            photo.title=gallery.title(photo,field,preferences.naming)
+            location=HOME.LABELS.short_name(frame.own.id)+"    /    "+str(field.name)+"    RWY "+str(field.end)
+            if script_test:print("QA flight photograph ",photo.id,"  ",photo.subject)
+    cover.open(photo,location,status,6)
 
 func _clear_cover()->void:
     if cover!=null:

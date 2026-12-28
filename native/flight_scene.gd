@@ -351,8 +351,10 @@ func present_camera(frame:Dictionary,wall:float,dt:=0.,discontinuity:=false)->vo
         else:camera.place(geo,focus,s,focus.last_pose,dt,discontinuity,wall)
     # Paused replay can rotate the camera without advancing the clock.
     # Update view-facing strips only, without emitting another sample.
-    if dt==0. and last_tick==int(frame.tick) and not fx.tracks.is_empty():
-        fx.orient_trails(geo,camera)
+    if dt==0. and last_tick==int(frame.tick):
+        if not fx.tracks.is_empty():fx.orient_trails(geo,camera)
+        if not frame.get("lightning",[]).is_empty() or precipitation.rain.visible:
+            precipitation.update_weather(frame,geo,camera,air.day,air.cloud)
 
 func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wall:float=-1.)->void:
     if not setup_ok:return
@@ -404,7 +406,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wal
         deck_fill.light_energy=.123*air.day+.021*float(p.get("panelLights",s.powered))
     fx.sync(frame,geo,aircraft,ownship,camera,dt)
     burn_sites.sync(frame,geo)
-    precipitation.update_weather(frame,geo,camera,air.day)
+    precipitation.update_weather(frame,geo,camera,air.day,air.cloud)
     if enable_audio and not packet.is_empty():
         sound.submit(packet,camera.position-ownship.position,camera.basis.x,camera.receiver_velocity,camera.inside())
     last_tick=int(frame.tick)

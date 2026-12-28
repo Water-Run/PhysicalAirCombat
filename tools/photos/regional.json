@@ -1,0 +1,62 @@
+{
+  "min-bridges": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":0,"hour":17.68,"weather":1,"cover":0.32,"weatherSeed":15,"day":20641,"physicsHz":240,"airStart":{"height":1300,"speed":149}},
+    "stride": 12,
+    "ticks": [84],
+    "cameras": [[2218,478,-1434,0,140,0,28,-2,{"world":[26.0385,119.344,0]}]],
+    "gallery": {"subject":"map:fuzhou","caption":"闽江  ·  越过桥梁","focus":[0.46,0.54]},
+    "capture": {"width":2048,"quality":3,"settle":18,"field":"YIXU","aircraft":["F-20"],"position":[26.00929,119.34677175,1305.996],"angles":[-0.0465,3.0466,80.0222],"speed":149.0724,"mach":0.4447,"image_sha256":"d445854f0b680c1ec62f5986f7abf90a45b01e6ed59c89126296686f9904f518"}
+  },
+  "basin-dusk": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":10,"hour":18.61,"weather":1,"cover":0.32,"weatherSeed":25,"day":20641,"physicsHz":240,"airStart":{"height":1300,"speed":149}},
+    "stride": 12,
+    "ticks": [84],
+    "cameras": [[2195,720,2341,0,65,0,38,-6,{"world":[25.079,121.538,0]}]],
+    "gallery": {"subject":"map:taipei","caption":"河畔夕照  ·  台北盆地","focus":[0.41,0.47]},
+    "capture": {"width":2048,"quality":3,"settle":18,"field":"RCSS","aircraft":["F-20"],"position":[25.06847638,121.58609281,1303.99],"angles":[0.0565,3.0575,91.9201],"speed":148.8935,"mach":0.4441,"image_sha256":"6e8a2dde54b0d71319ff3285b8290b602ee8493898aabaf54bfbb66171f69d2f"}
+  },
+  "hualien-mountains": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":12,"hour":6.23,"weather":1,"cover":0.32,"weatherSeed":27,"day":20641,"physicsHz":240,"airStart":{"height":1300,"speed":149}},
+    "stride": 12,
+    "ticks": [84],
+    "cameras": [[2195,720,2341,0,65,0,38,-6,{"world":[24.008,121.633,0]}]],
+    "gallery": {"subject":"map:hualien","caption":"晨雾下的海岸山地","focus":[0.56,0.42]},
+    "capture": {"width":2048,"quality":3,"settle":18,"field":"RCYU","aircraft":["F-20"],"position":[24.05019505,121.63140356,1314.992],"angles":[0.0385,3.0674,26.5131],"speed":148.7906,"mach":0.4439,"image_sha256":"e2ea5fd8cdfaa26d00d3338d822ee943a01f6e544eda9268351255da083de6dd"}
+  },
+  "xiamen-tide": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":1,"hour":6.1,"weather":1,"cover":0.29,"weatherSeed":16,"day":20626,"physicsHz":240,"airStart":{"height":1300,"speed":149}},
+    "stride": 12,
+    "ticks": [84],
+    "cameras": [[1840,1004,-1387,0,0,0,38,3,{"world":[24.4492,118.0681,0]}]],
+    "survey": [24.4492,118.0681,870],
+    "gallery": {"subject":"map:xiamen","caption":"鼓浪屿  ·  晨光中的水道","focus":[0.51,0.45]},
+    "capture": {"width":1952,"quality":3,"settle":18,"field":"ZSAM","aircraft":["F-20"],"position":[24.56065901,118.1510151,1313.992],"angles":[0.01,3.0593,51.6466],"speed":148.922,"mach":0.4443,"image_sha256":"449b728158cdfe62eb4beddc38d0f0f4f419b453b09a4cff3942dfce5d47fab2"}
+  },
+  "xiamen-sun": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":1,"hour":17.35,"weather":1,"cover":0.29,"weatherSeed":16,"day":20633,"physicsHz":240,"airStart":{"height":1300,"speed":149}},
+    "stride": 12,
+    "ticks": [84],
+    "cameras": [[1520,521,860,0,54,0,37,0,{"world":[24.4492,118.0681,0]}]],
+    "survey": [24.4492,118.0681,870],
+    "gallery": {"subject":"map:xiamen","caption":"鹭江  ·  波光与岛岸","focus":[0.48,0.46]},
+    "capture": {"width":1952,"quality":3,"settle":18,"field":"ZSAM","aircraft":["F-20"],"position":[24.56065901,118.1510151,1313.992],"angles":[0.01,3.0593,51.6466],"speed":148.922,"mach":0.4443,"image_sha256":"47d9822c00afe6910c6a44a804511d8f9cf89903966dec6415ca9112d4af9c16"}
+  },
+  "min-night": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":0,"hour":18.35,"weather":0,"cover":0.29,"weatherSeed":15,"day":20562,"physicsHz":240,"airStart":{"height":1300,"speed":149}},
+    "stride": 12,
+    "ticks": [84],
+    "cameras": [[1520,521,860,0,54,0,37,0,{"world":[26.042,119.306,0]}]],
+    "survey": [26.042,119.306,948],
+    "gallery": {"subject":"map:fuzhou","caption":"暮色里的闽江","focus":[0.55,0.45]},
+    "capture": {"width":1952,"quality":3,"settle":18,"field":"YIXU","aircraft":["F-20"],"position":[26.00929268,119.34676905,1305.994],"angles":[-0.0002,3.0485,80.0004],"speed":148.9984,"mach":0.4444,"image_sha256":"94e72773a5bca7c96bc51103aaf10a3a9dafe5ca2f7fdadc7e90d8743230ac01"}
+  },
+  "min-flow": {
+    "start": {"aircraft":"F-20","scenario":0,"loadout":3,"runway":0,"hour":10.35,"weather":1,"cover":0.29,"weatherSeed":15,"day":20618,"physicsHz":240,"airStart":{"height":1300,"speed":149}},
+    "stride": 12,
+    "ticks": [84],
+    "cameras": [[-2466,573,-34,0,52,0,25,0,{"world":[26.042,119.306,0]}]],
+    "survey": [26.042,119.306,948],
+    "gallery": {"subject":"map:fuzhou","caption":"闽江两岸  ·  上午","focus":[0.49,0.51]},
+    "capture": {"width":1952,"quality":3,"settle":18,"field":"YIXU","aircraft":["F-20"],"position":[26.00929,119.34677175,1305.996],"angles":[-0.0465,3.0466,80.0222],"speed":149.0724,"mach":0.4447,"image_sha256":"7d9818e5cc5bbdb82b031fa70ade659a87677df413fd669164901ec484eed843"}
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "tiger-cloud": {
+    "start": {"aircraft":"F-20","runway":1,"hour":5.48,"day":20630,"weather":1,"weatherSeed":9,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":-7,"testHeight":8900,"testSpeed":277,"testSink":0,"testGear":false,"loadout":3,"fuel":0.7,"humidity":95,"cover":0.72},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[-10.8,5.904,19.44,1.152,-1.224,-0.576,22,12]],
+    "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:F-20","caption":"晨光中的翼尖","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["F-20"],"position":[24.53625827,118.11729367,8914.184],"angles":[-6.6689,3.8147,51.5947],"speed":276.8052,"mach":0.9099,"image_sha256":"009ed55e2d05132561d74c0975b153b9fa9f8505d7051302aa8188ded178bba6"}
+  },
+  "tiger-gear": {
+    "start": {"aircraft":"F-20","runway":1,"hour":17.83,"day":20631,"weather":1,"weatherSeed":10,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":5.1,"testBank":1.2,"testHeight":6,"testSpeed":100,"testSink":2.4,"testGear":true,"loadout":3,"fuel":0.7,"cover":0.23},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[-8.4816,2.1744,-14.7168,0.3312,-0.9072,-1.2528,29,7]],
+    "inputs": [[0,{"throttle":0.44},[["nav_lights",1],["landing_lights",1]]]],
+    "gallery": {"subject":"air:F-20","caption":"越过跑道入口","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["F-20"],"position":[24.53605625,118.11701524,19.522],"angles":[1.1598,4.9814,51.6554],"speed":100.3552,"mach":0.295,"image_sha256":"690e0278ba8b96b4d846e6fa7f8d5d3c1035ff03d16aa92dc0fcc6e85f36a869"}
+  },
+  "tiger-turn": {
+    "start": {"aircraft":"F-20","runway":0,"hour":12.5,"day":20638,"weather":0,"weatherSeed":29,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":6,"testBank":42,"testHeight":719,"testSpeed":207,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7,"cover":0.344},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[18.432,4.5072,-18.1152,0,-0.6624,-1.152,23.87,8]],
+    "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:F-20","caption":"携弹爬升","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-20"],"position":[26.00246491,119.30377068,726.369],"angles":[41.9419,5.9578,79.9875],"speed":206.6579,"mach":0.6123,"image_sha256":"bfa3d20873b9102069cfb3604cbebbba6d29cdf513734b2a192ea17b36d9a836"}
+  },
+  "tiger-night": {
+    "start": {"aircraft":"F-20","runway":0,"hour":18.95,"day":20631,"weather":0,"weatherSeed":22,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":14,"testHeight":632,"testSpeed":190,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[4.8528,2.5632,17.1936,-0.1296,-0.4032,1.08,27,-4]],
+    "inputs": [[0,{"throttle":1},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:F-20","caption":"河谷晚风","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-20"],"position":[26.00244194,119.30374122,638.247],"angles":[13.9831,4.0519,80.0198],"speed":189.9189,"mach":0.5622,"image_sha256":"46a3b03657a4c03c8535c4516d70163fcc13a1b58423149438d63a1b56431d03"}
+  }
+}

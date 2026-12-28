@@ -1,0 +1,38 @@
+{
+  "fulcrum-cloud": {
+    "start": {"aircraft":"MiG-29A","runway":0,"hour":17.84,"day":20631,"weather":2,"weatherSeed":21,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":-4,"testHeight":9126,"testSpeed":277,"testSink":0,"testGear":false,"loadout":3,"fuel":0.7,"humidity":95,"cover":0.72},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[26.642,13.321,5.709,0.346,-0.692,0.865,24,-22]],
+    "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:MiG-29A","caption":"云隙之间","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["MiG-29A"],"position":[26.0024604,119.30392035,9132.184],"angles":[-4.0112,3.7438,80.0183],"speed":276.9843,"mach":0.9133,"image_sha256":"68eda85ac1f799ce4ce37803b98036cdc79ada7d3f0d0c0d10f73c19b67bf3bf"}
+  },
+  "fulcrum-gear": {
+    "start": {"aircraft":"MiG-29A","runway":0,"hour":7.19,"day":20632,"weather":1,"weatherSeed":18,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":5.1,"testBank":1.2,"testHeight":6.8,"testSpeed":100,"testSink":2.4,"testGear":true,"loadout":3,"fuel":0.7,"cover":0.23},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[4.2212,2.1798,21.9883,0.865,-0.2249,1.2802,25,-6]],
+    "inputs": [[0,{"throttle":0.44},[["nav_lights",1],["landing_lights",1]]]],
+    "gallery": {"subject":"air:MiG-29A","caption":"晨光进近","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["MiG-29A"],"position":[26.00240661,119.30356337,12.366],"angles":[1.1747,4.9615,80.0125],"speed":100.5073,"mach":0.2954,"image_sha256":"cb3b81f55baa7f22e2d01d82c33f506f83f10c18c661d18b2d19fd1078333448"}
+  },
+  "fulcrum-turn": {
+    "start": {"aircraft":"MiG-29A","runway":1,"hour":16.65,"day":20639,"weather":1,"weatherSeed":30,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":6,"testBank":-57,"testHeight":2540,"testSpeed":207,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7,"cover":0.344},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[-25.6905,12.975,-15.8468,-0.865,-0.4498,-1.1245,24,-19]],
+    "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:MiG-29A","caption":"滚转入弯","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["MiG-29A"],"position":[24.5361798,118.11718258,2555.965],"angles":[-56.311,5.6628,51.2469],"speed":206.9683,"mach":0.6265,"image_sha256":"e4ea3f389876b1e65282185c9b6d11a1944b4aa86aed725cc5890ecd5e937577"}
+  },
+  "fulcrum-night": {
+    "start": {"aircraft":"MiG-29A","runway":1,"hour":19.23,"day":20632,"weather":1,"weatherSeed":24,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":-12,"testHeight":632,"testSpeed":190,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[5.8301,3.0794,20.6562,-0.1557,-0.4844,1.2975,27,-4]],
+    "inputs": [[0,{"throttle":1},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:MiG-29A","caption":"厦门湾夜航","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["MiG-29A"],"position":[24.53615947,118.11715666,646.248],"angles":[-11.7608,3.9402,51.4961],"speed":189.8533,"mach":0.562,"image_sha256":"0d896357cce0e38f8042ab3e0ce5fb6ee702e934c61956a1f7d3b764fecc7d4b"}
+  }
+}

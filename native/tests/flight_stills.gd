@@ -71,6 +71,32 @@ func _camera(row:Array,frame:Dictionary={})->void:
         var target:Dictionary=row[8]
         var focus:Vector3=scene.ownship.global_position
         var pose:Basis=scene.ownship.global_basis
+        if target.has("field"):
+            # Offsets in the runway's right/up/back axes, relative to
+            # the threshold. Use the supplied field, never a proxy strip.
+            var runway:=int(config.start.get("runway",0))
+            if scene.fields[runway].id!=target.field:
+                push_error("Field does not match the active runway")
+                quit(8)
+                return
+            focus=scene.airports[runway].global_position
+            pose=scene.airports[runway].global_basis
+        if target.has("world"):
+            focus=scene.geo.local(target.world)
+            pose=Basis.IDENTITY
+        if target.has("object"):
+            var found:=false
+            for obj in frame.objects:
+                if int(obj.type)!=int(target.object) or int(obj.owner)!=int(target.get("owner",frame.slot)):continue
+                focus=scene.geo.local(obj.position)
+                var forward:=Vector3(obj.axis[0],obj.axis[1],obj.axis[2]).normalized()
+                pose=Basis.looking_at(forward,Vector3.UP if absf(forward.y)<.999 else Vector3.RIGHT)
+                found=true
+                break
+            if not found:
+                push_error("No such store in this frame")
+                quit(8)
+                return
         if target.has("peer"):
             for peer in frame.peers:
                 if int(peer.slot)!=int(target.peer):continue
@@ -121,6 +147,28 @@ func _shot(frame:Dictionary,label:String,camera:Array)->void:
             metadata.age=obj.age
             metadata.storePosition=obj.position
             metadata.storeAxis=obj.axis
+            metadata.directionRate=obj.get("directionRate",[])
+            var item:Node3D=scene.fx.sources.get(departing_id)
+            if is_instance_valid(item) and item.has_meta("plume_vanes"):
+                metadata.vanes=item.get_meta("plume_vanes").map(func(node):return node.rotation.y)
+                metadata.jetAxis=Array(PackedFloat32Array([item.get_node("Burn").basis.z.x,
+                    item.get_node("Burn").basis.z.y,item.get_node("Burn").basis.z.z]))
+    metadata.field=scene.fields[int(config.start.get("runway",0))].id
+    metadata.lightning=frame.get("lightning",[]).map(func(f):return [int(f.id),f.age])
+    metadata.gear=frame.own.gear
+    metadata.cameraPosition=scene.geo.geo(scene.camera.global_position)
+    metadata.settle=desired_frames
+    metadata.hour=scene.air.current_hour
+    metadata.wind=frame.state.wind
+    metadata.environmentTime=frame.state.environmentTime
+    metadata.subjects=[]
+    for craft in [frame.own]+frame.peers:
+        var stores:Array=[]
+        for row in craft.mounts:
+            if int(row[0])>1 and int(row[1]) in [0,1]:stores.append(int(row[0]))
+        for tank in [craft.centerTank]+craft.wingTanks:
+            if int(tank)>1 and not int(tank) in stores:stores.append(int(tank))
+        metadata.subjects.append({"id":craft.id,"slot":craft.slot,"stores":stores})
     if not frame.debris.is_empty():
         metadata.debris=frame.debris.map(func(d):return [d.serial,d.owner,d.part,d.get("carrier",0),d.position,d.angles])
     output.store_line(JSON.stringify(metadata))
@@ -134,8 +182,9 @@ func _run()->void:
     # integer IDs required by the same strict parser used in normal flight.
     for field in ["weather","weatherSeed","day","loadout","scenario","runway","sandbox","physicsHz","seed","assistLevel"]:
         if cfg.has(field):cfg[field]=int(cfg[field])
-    if cfg.has("stations"):
-        for i in cfg.stations.size():cfg.stations[i]=int(cfg.stations[i])
+    for field in ["stations","wingTanks"]:
+        if cfg.has(field):
+            for i in cfg[field].size():cfg[field][i]=int(cfg[field][i])
     var f:=_request({"op":"start","config":cfg})
     if f.is_empty():return
     var prefs:={"quality":quality,"taa":false,"volume":0.,"view":1,"head_motion":false}
@@ -145,6 +194,20 @@ func _run()->void:
         return
     scene.switch(1)
     scene.air.adaptive=false
+    if config.has("survey"):
+        # Scenic frames use the free-camera origin. Loading at the player's
+        # spawn can leave distant streets outside the resident city pages.
+        var location:Array=config.survey
+        var ready:=scene.ground.prepare_position(location)
+        while ready==0:
+            await process_frame
+            ready=scene.ground.prepare_position(location)
+        if ready<0:
+            push_error("Cannot load local scenery for this view")
+            quit(9)
+            return
+        scene.observer.photo=true
+        scene.observer.anchor=location.duplicate()
     var list:Array=config.ticks
     var angles:Array=config.cameras
     _camera(angles[0])

@@ -6,6 +6,7 @@ uniform sampler2D optical:filter_linear,repeat_disable;
 uniform vec3 sunlight=vec3(0.,1.,0.);
 uniform vec3 sun_color=vec3(1.);
 uniform vec3 haze;
+uniform vec4 discharge=vec4(0.);
 uniform float altitude;
 uniform float cloud_floor;
 uniform float cloud_top;
@@ -59,5 +60,15 @@ void fragment(){
         moonlight*vec3(.045,.067,.119)*(.41*slab.r+scatter*slab.g)/slab.a;
     float veil=exp(-average*extinction*.631*exp(-max(.0,y)*.000102));
     ALBEDO=mix(haze,mix(lunar,indirect+direct,daylight),veil);
+    // Approximate local multiple scattering in the cloud above a real
+    // discharge. Respect the same depth/coverage as the opaque cloud.
+    if(discharge.w>.0001){
+        vec3 diff=discharge.xyz-CAMERA_POSITION_WORLD;
+        float reach=clamp(dot(dir,diff),minimum,max(minimum,limit));
+        vec3 separation=diff-dir*reach;
+        float dist2=dot(separation,separation);
+        float lighting=.92*exp(-dist2/1822500.)+.21*exp(-dist2/15376000.);
+        ALBEDO+=vec3(.52,.70,1.)*lighting*discharge.w*(.84+.26*daylight);
+    }
     ALPHA=clamp(fade,0.,1.);
 }

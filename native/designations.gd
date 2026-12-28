@@ -63,7 +63,7 @@ const MAKERS_ZH:={
     "Mitsubishi":"三菱","Hawker Siddeley":"霍克·西德利","English Electric":"英国电气"
 }
 const SERIES_ZH:={"MiG":"米格","Su":"苏","Tu":"图","An":"安","J":"歼","Q":"强","H":"轰","SH":"水轰","JH":"歼轰"}
-const MODELS:={"MiG-29A":"MiG-29A 9.12","MiG-29M":"MiG-29M 9.15","FA-18A":"F/A-18A",
+const MODELS:={"Tu-154":"Tu-154M","MiG-29A":"MiG-29A 9.12","MiG-29M":"MiG-29M 9.15","FA-18A":"F/A-18A",
     "Mirage-2000C":"Mirage 2000C","Mirage-2000-5":"Mirage 2000-5","Trident-1E":"Trident 1E","Lightning-F6":"Lightning F.6"}
 const MODELS_ZH:={"MiG-29A":"米格-29 9.12","MiG-29M":"米格-29M 9.15","Mirage-2000C":"幻影 2000C",
     "Mirage-2000-5":"幻影 2000-5","Trident-1E":"三叉戟 1E","Lightning-F6":"闪电 F.6"}

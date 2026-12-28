@@ -1,0 +1,38 @@
+{
+  "trident-arrival": {
+    "start": {"aircraft":"Trident-1E","day":20633,"scenario":0,"loadout":3,"fuel":0.62,"physicsHz":240,"seed":2131,"assist":false,"sandbox":1,"runway":2,"weather":1,"weatherSeed":272,"hour":5.69,"cover":0.25,"testHeight":11.8,"testSpeed":82,"testBank":1.2,"testPitch":4.7,"testGear":true,"testSink":2.4},
+    "stride": 8,
+    "ticks": [48],
+    "inputs": [[0,{"throttle":0.69}]],
+    "cameras": [[-42.24,4.39,37.32,0.62,1.04,1.55,24.9,1.8]],
+    "gallery": {"subject":"air:Trident-1E","caption":"长乐  ·  晨光进近","focus":[0.5,0.49]},
+    "capture": {"width":2560,"quality":3,"settle":18,"field":"ZSFZ","aircraft":["Trident-1E"],"position":[25.9224484,119.6564766,21.312],"angles":[1.1985,4.6756,26.9942],"speed":81.7548,"mach":0.2403,"image_sha256":"4e7f7a857b209ff8e5bff2a28fdbe645793d37e49f714d58c172f7c09dea99bc"}
+  },
+  "trident-sea": {
+    "start": {"aircraft":"Trident-1E","day":20633,"scenario":0,"loadout":3,"fuel":0.62,"physicsHz":240,"seed":2131,"assist":false,"sandbox":1,"runway":6,"weather":1,"weatherSeed":7,"hour":14.07,"cover":0.24,"testHeight":234.3,"testSpeed":139,"testBank":19.52,"testPitch":2.15,"testSea":true},
+    "stride": 8,
+    "ticks": [48],
+    "inputs": [[0,{"throttle":0.69}]],
+    "cameras": [[-24.62,24.3,-41.01,0.21,-0.764,0.3,33.61,-12.68]],
+    "gallery": {"subject":"air:Trident-1E","caption":"海面上空  ·  俯视 256 号机","focus":[0.5,0.49]},
+    "capture": {"width":2560,"quality":3,"settle":18,"field":"RCQC","aircraft":["Trident-1E"],"position":[24.00024198,120.00008788,234.408],"angles":[19.4786,2.1455,17.9407],"speed":138.9752,"mach":0.4095,"image_sha256":"3a736b2507a2e08004f107061884e23405ac7cd3d0768a0e76745f7e85bfb4f5"}
+  },
+  "trident-cirrus": {
+    "start": {"aircraft":"Trident-1E","day":20633,"scenario":0,"loadout":3,"fuel":0.62,"physicsHz":240,"seed":2131,"assist":false,"sandbox":1,"runway":0,"weather":1,"weatherSeed":38,"hour":18.61,"cover":0.41,"testHeight":3271.4,"testSpeed":212,"testBank":12.62,"testPitch":3.13},
+    "stride": 8,
+    "ticks": [48],
+    "inputs": [[0,{"throttle":0.69}]],
+    "cameras": [[12.9,2.08,-56.06,2.56,0.55,-0.61,21.2,-7.7]],
+    "gallery": {"subject":"air:Trident-1E","caption":"薄暮云顶","focus":[0.5,0.49]},
+    "capture": {"width":2560,"quality":3,"settle":18,"field":"YIXU","aircraft":["Trident-1E"],"position":[26.00244144,119.30378771,3277.765],"angles":[12.553,3.0602,80.0668],"speed":211.5796,"mach":0.6461,"image_sha256":"725a34342f188bfa7419191a3976b7354f278d6d5e12ca32dfa5b511027a723a"}
+  },
+  "trident-night": {
+    "start": {"aircraft":"Trident-1E","day":20633,"scenario":0,"loadout":3,"fuel":0.62,"physicsHz":240,"seed":2131,"assist":false,"sandbox":1,"runway":1,"weather":0,"weatherSeed":19,"hour":19.16,"cover":0.14,"testHeight":58.9,"testSpeed":91,"testBank":-1.92,"testPitch":3.9,"testGear":true,"testSink":4.65},
+    "stride": 8,
+    "ticks": [48],
+    "inputs": [[0,{"throttle":0.69}]],
+    "cameras": [[-11.05,5.28,42.6,0.11,-1.021,2.785,28.61,-3.1]],
+    "gallery": {"subject":"air:Trident-1E","caption":"高崎  ·  跑道灯亮起","focus":[0.5,0.49]},
+    "capture": {"width":2560,"quality":3,"settle":18,"field":"ZSAM","aircraft":["Trident-1E"],"position":[24.53604684,118.11699953,72.006],"angles":[-1.9203,3.8645,51.6495],"speed":90.973,"mach":0.2676,"image_sha256":"a4c775a2f0fedcabbb7a181fa2936bb32ca700035308d816027920f394b56af8"}
+  }
+}

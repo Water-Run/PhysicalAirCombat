@@ -1,0 +1,38 @@
+{
+  "prototype-cloud": {
+    "start": {"aircraft":"J-12","runway":1,"hour":7.04,"day":20632,"weather":1,"weatherSeed":33,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":-1,"testHeight":9352,"testSpeed":277,"testSink":0,"testGear":false,"loadout":3,"fuel":0.7,"humidity":95,"cover":0.72},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[-7.9875,4.3665,14.3775,0.852,-0.9053,-0.426,22,12]],
+    "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:J-12","caption":"初上云海","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["J-12"],"position":[24.53625779,118.11729349,9366.357],"angles":[-0.9736,2.6506,51.6546],"speed":276.3535,"mach":0.9143,"image_sha256":"13306e47309cdd3d49b600e8950aec1c00f2ca172a3ed39c1acfb94615d64c63"}
+  },
+  "prototype-gear": {
+    "start": {"aircraft":"J-12","runway":1,"hour":16.99,"day":20633,"weather":3,"weatherSeed":26,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":5.1,"testBank":1.2,"testHeight":7.6,"testSpeed":100,"testSink":2.4,"testGear":true,"loadout":3,"fuel":0.7,"cover":0.72},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[-0.8307,0.1704,-15.155,0,-0.1384,0.0958,21,-4]],
+    "inputs": [[0,{"throttle":0.44},[["nav_lights",1],["landing_lights",1]]]],
+    "gallery": {"subject":"air:J-12","caption":"放轮进近","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["J-12"],"position":[24.53604735,118.1170236,21.246],"angles":[1.1767,4.5214,51.6776],"speed":101.9806,"mach":0.2998,"image_sha256":"e07b33533a2aef03b57ea76b1754069f30babe1124d8484143b39b855828a631"}
+  },
+  "prototype-turn": {
+    "start": {"aircraft":"J-12","runway":1,"hour":13.1,"day":20640,"weather":0,"weatherSeed":31,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":6,"testBank":49,"testHeight":986,"testSpeed":207,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7,"cover":0.344},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[13.845,11.715,0.8733,0.639,-0.6177,0,28.21,14]],
+    "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:J-12","caption":"侧转  ·  翼面反光","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["J-12"],"position":[24.53619713,118.11716493,1001.955],"angles":[48.8271,4.3226,49.9467],"speed":206.1413,"mach":0.6127,"image_sha256":"5e70d3912df576e2be3f2c7e0c1e33162372fd4be733f48fafe956c36c0d4678"}
+  },
+  "prototype-night": {
+    "start": {"aircraft":"J-12","runway":0,"hour":18.85,"day":20633,"weather":0,"weatherSeed":26,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":14,"testHeight":632,"testSpeed":190,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7},
+    "ticks": [48],
+    "stride": 12,
+    "cameras": [[10.0429,1.0756,-13.3125,-0.1598,-0.6497,-0.9691,23.87,6]],
+    "inputs": [[0,{"throttle":1},[["nav_lights",1],["landing_lights",0]]]],
+    "gallery": {"subject":"air:J-12","caption":"斜阳下的银翼","focus":[0.5,0.45]},
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["J-12"],"position":[26.00244132,119.3037409,638.5],"angles":[13.9821,2.6546,79.7145],"speed":189.5452,"mach":0.5611,"image_sha256":"35c8db548d85d0fac90f1e795b6bdb434a0eb2a68024132784b3c87bdd88426b"}
+  }
+}
