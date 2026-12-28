@@ -264,8 +264,10 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
           flip ? idx.push(u,w,v,u,d,w) : idx.push(u,v,w,u,w,d);
         const reverse=vertical ? true : side<0;
         if (i && j) face(a-1,a,n,n-1,reverse!==(sign<0));
+        // The two cap edges must oppose the adjacent upper and lower
+        // faces. The leading cap points forward, the trailing cap aft.
         if (sign<0 && j && (i===0 || i===cols-1))
-          face(a-cols,a,n,n-cols,reverse!==(i!==0));
+          face(a-cols,a,n,n-cols,reverse!==(i===0));
         if (sign<0 && i && (j===0 || j===ribs.length-1))
           face(n-cols-1,n-cols,n,n-1,reverse!==(j===0));
       }
