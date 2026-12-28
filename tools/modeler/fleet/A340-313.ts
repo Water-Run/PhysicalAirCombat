@@ -674,14 +674,14 @@ const legRows = (side: number): DoorRow[] => LEG_Z.map((z) => ({
 }));
 
 export const marks: FleetMarks = {
-  swatch: "liner", body: "STRAIT AIR", fin: "A-343", sub: "A340-300",
+  swatch: "liner", body: "Lufthansa", fin: "D-AIGO", sub: "Airbus A340-300",
   liner: {
     limits,
     profile: fuselage.map(([z, , b, t]) => [z, (b + t) / 2, (t - b) / 2] as [number, number, number]),
     band: [-27.4, 33, .62, .86],
     doors: [[-23.94, -22.67, .01, 2.21], [-11.8, -10.55, .01, 2.21], [6.58, 7.44, .03, 2.34], [19.77, 21.04, .03, 2.34]],
     windows: [], // Real apertures and glazing replace painted windows.
-    title: [-19.5, 2.45, 54],
+    title: [-18.18, 2.12, 49],
   },
 };
 
@@ -991,6 +991,19 @@ export class Model {
     this.rudders.push(finWithRudder(fin, p.fins[0], p.fins[0], rows, airframe.rudder[0], airframe.rudder[1], airframe.rudder[2]));
     foil(fin, p.fins[0], [[3.70, 21.60, 27.0, 0, .10], [4.10, 22.90, 27.0, 0, .14], [4.60, 24.00, 27.0, 0, .18],
       [5.30, 24.78, 27.0, 0, .22]], 1, {vertical: true, uvScale: 2.5});
+    // Map both sides of the moving rudder and fixed fin in metres
+    // across one continuous registration chart, including the root fillet.
+    fin.updateMatrixWorld(true);
+    const inverse=fin.matrixWorld.clone().invert();
+    fin.traverse(node=>{
+      if(!(node instanceof T.Mesh)||node.material!==p.fins[0])return;
+      const local=inverse.clone().multiply(node.matrixWorld);
+      const pts=node.geometry.getAttribute("position"),uv=node.geometry.getAttribute("uv"),q=new T.Vector3();
+      for(let i=0;i<pts.count;i++){
+        q.fromBufferAttribute(pts,i).applyMatrix4(local);
+        uv.setXY(i,(q.z-21)/15.,(q.y-3)/10.);
+      }
+    });
     // Anti-collision beacons live on the fin part so the rig binds them as beacons.
     bulb(fin, p.port, [0, 3.66, 6], [.08, .09, .14], 10).userData.live = true;
     bulb(fin, p.port, [0, -2.93, -2], [.08, .09, .14], 10).userData.live = true;

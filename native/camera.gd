@@ -504,7 +504,16 @@ func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:
         var offset:=Vector3(.124*sin(-smooth_head.x),.0,.071-absf(smooth_head.x)*.019)
         if view==4:
             offset=Vector3(0.,-.062,-.038)
-        position=optics_origin+focus.basis*(offset+head_offset+Vector3.UP*seat_adjust+_vibration(state,own,dt))
+        # Turning over a shoulder moves the eyes outboard and forward.
+        # Confine the eye to the seat envelope, including manual pan,
+        # head tracking and vibration. Keep the headrest behind the eye.
+        var shoulder:=smoothstep(1.04,2.48,absf(smooth_head.x)) if view==0 else 0.
+        offset+=Vector3(-signf(smooth_head.x)*.118, .037, -.105)*shoulder
+        var local:=offset+head_offset+Vector3.UP*seat_adjust+_vibration(state,own,dt)
+        local.y=clampf(local.y,-.168,.102)
+        local.x=clampf(local.x,-.212,.212)*(1.-.17*smoothstep(.018,.102,local.y))
+        local.z=clampf(local.z,-.145,.098)
+        position=optics_origin+focus.basis*local
         position.y=maxf(position.y,_floor(geo,position,state.agl)+.095)
         basis=focus.basis*rotation_
         near=.019

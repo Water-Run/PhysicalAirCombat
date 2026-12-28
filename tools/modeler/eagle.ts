@@ -378,12 +378,28 @@ export class Eagle {
         }
         box(rack,p.strut,[0,.104,.005],[.094,.058,1.795],.009);
       }else{
-        const inward=-s*.104;
+        // The forward and aft conformal stations are offset differently.
+        // Intersect each shoe with its own installed nacelle section.
+        const datum=nacelle(s),inward=-s*.104;
+        const root=(z:number):V=>{
+          const [,w,b,t,c=0,n=1]=station(datum,at[2]+z);
+          const cy=.5*(t+b),r=.5*(t-b),dx=at[0]-c,dy=at[1]-cy;
+          const exponent=2/n;
+          const fraction=.96/Math.pow(Math.pow(Math.abs(dx/w),exponent)+Math.pow(Math.abs(dy/r),exponent),1/exponent);
+          return [(fraction-1)*dx,(fraction-1)*dy,z];
+        };
         box(rack,p.steel,[inward,.074,.073],[.102,.077,1.634],.014);
         for(const z of [-.523,.56]){
-          box(rack,p.frame,[inward,.103,z],[.16,.183,.213],.019);
-          rod(rack,p.strut,[0,.043,z],[inward*2.52,.222,z],.031,.036);
+          const a=root(z);
+          const foot:V=[inward,.096,z];
+          box(rack,p.frame,foot,[.156,.113,.21],.017);
+          rod(rack,p.plain,foot,a,.081,.103,16);
+          rod(rack,p.steel,[inward,.103,z-.117],root(z-.218),.023,.042,12);
+          rod(rack,p.darkMetal,[inward,.103,z+.088],root(z+.127),.029,.048,12);
+          rod(rack,p.strut,[0,.043,z],foot,.031,.036);
         }
+        const lug=root(.02);
+        rod(rack,p.frame,[inward,.104,.02],lug,.056,.071,14);
       }
       this.animate.push(state=>{store.visible=!!(state.stores[i]&(1<<j));});
     }

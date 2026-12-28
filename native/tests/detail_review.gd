@@ -70,6 +70,8 @@ func run(models:Array)->void:
         if packet.is_empty() or packet.own.id!=model or packet.own.gear<.995:quit(6);return
         paint()
         var liner:bool=data.role=="liner"
+        if not liner:
+            await shoot("plan",Vector3(0.,.11,-.36),Vector3(0.,22.,-.1),47.)
         var eye:=Vector3(0.,data.eye_m[2],data.eye_m[0])
         if model=="A340-313":eye=Vector3(0,1.217,-26.215)
         var pin:Array=data.contact_m
@@ -77,6 +79,11 @@ func run(models:Array)->void:
         var near:=Vector3(-absf(motor[1]),motor[2],motor[0])
         if liner:
             var view:=float(data.body_radius)/2.
+            if model=="A340-313":
+                for side in [-1.,1.]:
+                    await shoot("titles-port" if side<0 else "titles-starboard",Vector3(2.46*side,1.,-18.),Vector3(side*23.,.4,0.),31.)
+                    await shoot("tail-port" if side<0 else "tail-starboard",Vector3(.0,6.,27.),Vector3(side*29.,.4,-3.),32.)
+                    await shoot("profile-port" if side<0 else "profile-starboard",Vector3(0.,2.,1.7),Vector3(side*97.,.4,0.),25.)
             if model=="B737-800":
                 for side in [-1.,1.]:
                     await shoot("titles-port" if side<0 else "titles-starboard",Vector3(1.8*side,.48,-6.5),Vector3(side*20.,.5,0.),29.)
@@ -101,6 +108,10 @@ func run(models:Array)->void:
                 await shoot("aft",centre,Vector3(-.34,-.19,2.48),34.)
             await shoot("exhaust",near,Vector3(-1.46,.741,2.37),38.)
             await shoot("fin",near+Vector3(0,1.108,-.84),Vector3(-4.821,1.817,3.56),40.)
+        if not liner:
+            await shoot("ventral",Vector3(0.,-.42,.6),Vector3(-.32,-12.,7.),46.)
+            await shoot("shoulder",Vector3(0.,.22,-3.39),Vector3(.02,6.,.13),33.)
+            await shoot("lips",Vector3(0.,-.17,eye.z*.34),Vector3(.46,-2.52,-11.6),23.)
         var ratio:=1. if not liner else 1.55
         var strut:=Vector3(0.,-float(pin[0])*.728,float(pin[1]))
         var main:=Vector3(-float(pin[3]),-.67*float(pin[0]),float(pin[2]))

@@ -50,12 +50,19 @@ function ventral(x:number,z:number){
 function fanBearing(p:DragonFinish,parent:T.Group,pin:V,side:number){
   const bearing=group(parent,"foreplane journal",pin);
   const along=(d:number):V=>[side*d,d*shell.tailSlope,0];
-  rod(bearing,p.steel,along(-.188),along(.063),.052,.052,22);
+  rod(bearing,p.steel,along(-.224),along(.101),.061,.061,28);
+  rod(bearing,p.slate,along(-.206),along(-.009),.116,.079,32);
+  rod(bearing,p.dark,along(-.009),along(.019),.077,.074,32);
   for(const d of [-.106,-.018])ring(bearing,p.dark,along(d),.048,.006).rotation.y=Math.PI/2;
   // A fixed fairing surrounds the journal. Leave room for the root's
   // radial excursion when the inclined bearing turns under load.
-  foil(parent,p.slate,[[.568,-4.343,-2.162,.389,.132],
-      [.694,-4.286,-2.178,.406,.124],[.734,-4.252,-2.214,.412,.107]],side);
+  foil(parent,p.slate,[[.495,-4.382,-2.118,.377,.184],
+      [.648,-4.358,-2.135,.401,.155],[.754,-4.302,-2.157,.413,.13],
+      [.795,-4.257,-2.186,.418,.112]],side);
+  for(const dz of [-.152,.152]){
+    const centre=along(-.019);
+    rod(bearing,p.steel,[centre[0],centre[1]+.037,dz],[centre[0],centre[1]-.037,dz],.008,.008,10);
+  }
 }
 
 function brake(parent:T.Group,p:DragonFinish,skin:T.Mesh,side:number,upper:boolean):Animate {

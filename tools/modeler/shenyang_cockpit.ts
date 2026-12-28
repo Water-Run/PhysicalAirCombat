@@ -321,8 +321,15 @@ export class ShenyangCockpit{
       for(let i=0;i<10;i++)box(this.root,p.blueSteel,[.164*side,-.993,-.73+i*.049],[.158,.006,.009],.002);
       rod(this.root,p.steel,[side*.249,-.99,-.678],[side*.249,-.709,-.671],.012);
     }
-    box(this.root,p.cockpit,[0,-.438,.458],[.731,1.039,.085],.03);
-    box(this.root,p.black,[0,-.034,.326],[.332,.249,.153],.025);
+    // Low shoulder shelf, tapered anti-glare pad and two head box rails.
+    box(this.root,p.cockpit,[0,-.552,.478],[.696,.817,.078],.025);
+    box(this.root,p.dark,[0,-.118,.403],[.288,.365,.123],.032);
+    box(this.root,p.black,[0,-.044,.327],[.265,.217,.064],.026);
+    for(const s of [-1,1]){
+      rod(this.root,p.steel,[s*.116,-.36,.349],[s*.116,.038,.367],.012,.013,14);
+      box(this.root,p.blueSteel,[s*.133,-.122,.333],[.029,.172,.036],.008);
+      for(const y of [-.167,-.073])rod(this.root,p.steel,[s*.133,y,.315],[s*.133,y,.31],.005,.005,12);
+    }
     for(const s of [-1,1]){
       const ped=group(this.root,"rudder pedal",[s*.152,-.988,-.753]);
       rod(ped,p.steel,[0,0,0],[0,.147,.015],.018);

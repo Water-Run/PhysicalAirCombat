@@ -333,6 +333,29 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
   const c=canvas(w,h);
   prime(c);
   if(id==="B737-800")return narrowBody(c,type,side);
+  if(id==="A340-313" && type==="fin"){
+    // D-AIGO, modern dark blue. One UV in the fin's local Y-Z plane
+    // keeps the disc round on both sides, including the moving rudder.
+    c.fillStyle="#081e41";c.fillRect(0,0,w,h);
+    c.save();c.translate(w*(30.42-21)/15.,h*(1.-(7.11-3)/10.));
+    c.scale(.909*w/15.,-.909*h/10.);
+    c.strokeStyle="#fafbfd";c.fillStyle="#fafbfd";c.lineWidth=.143;
+    c.beginPath();c.arc(0,0,2.384,0,tau);c.stroke();
+    c.beginPath();c.moveTo(-2.114,.146);c.lineTo(-1.342,.199);c.lineTo(-.824,.024);
+    c.lineTo(-.45,.102);c.bezierCurveTo(.11,.57,.63,1.06,1.805,1.106);
+    c.lineTo(1.716,1.004);c.bezierCurveTo(.935,.956,.43,.68,.24,.512);
+    c.bezierCurveTo(.884,.767,1.278,.854,1.846,.898);c.lineTo(1.737,.777);
+    c.bezierCurveTo(1.11,.686,.746,.585,.455,.413);
+    c.bezierCurveTo(.974,.578,1.434,.651,1.894,.681);c.lineTo(1.765,.55);
+    c.bezierCurveTo(.963,.414,.377,.29,.078,.001);
+    c.bezierCurveTo(.581,.107,1.279,.311,1.849,.386);
+    c.lineTo(1.508,.134);c.lineTo(.241,-.238);c.lineTo(.588,-.496);
+    c.lineTo(-.795,-.173);c.lineTo(-1.412,.062);c.closePath();c.fill();
+    c.restore();
+    for(let i=1;i<16;i++)seam(c,w*i/16,0,w*i/16,h);
+    return painted(c,.389,.047);
+  }
+  if(id==="A340-313" && type==="body")palette=["#f3f5f7","#edf1f5","#fcfcfc","#e2e6ed","#0c2543","#0c2543"];
   if(id==="F-15C"){
     c.fillStyle=palette[0];c.fillRect(0,0,w,h);
     for(let i=0;i<9;++i){
@@ -411,11 +434,26 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
           return h*(Math.acos(Math.min(1,Math.max(-1,(y-cy)/ry)))/(2*Math.PI)-.25);
         };
         const [b0,b1,by0,by1]=L.band;
+        if(id==="A340-313"){
+          c.fillStyle="#081e41";c.beginPath();
+          c.moveTo(px(21.61),-h*.251);
+          c.bezierCurveTo(px(23.11),-193,px(25.98),-17,px(27.77),h*.251);
+          c.lineTo(px(L.limits[1]+1),h*.251);c.lineTo(px(L.limits[1]+1),-h*.251);c.closePath();c.fill();
+          c.save();c.translate(px(17.42),py(17.42,.34));
+          c.fillStyle="#13243c";c.font="bold 23px Arial, sans-serif";c.textAlign="center";c.fillText("D-AIGO",0,0);c.restore();
+          for(let k=0;k<3;k++){
+            c.fillStyle=["#1c1e22","#de2329","#ffcb11"][k];
+            c.fillRect(px(16.20)-13,py(16.20,.42)-9+k*6,26,6);
+          }
+          c.save();c.translate(px(-25.33),py(-25.33,.52));c.fillStyle="#1f2940";c.font="bold 10px Arial, sans-serif";
+          c.textAlign="center";c.fillText("Airbus A340-300",0,0);c.restore();
+        }else{
         c.fillStyle=palette[4];c.beginPath();
         for(let i=0;i<=32;++i){const z=b0+(b1-b0)*i/32;if(i)c.lineTo(px(z),py(z,by0));else c.moveTo(px(z),py(z,by0));}
         for(let i=32;i>=0;--i){const z=b0+(b1-b0)*i/32;c.lineTo(px(z),py(z,by1));}
         c.closePath();c.fill();
-        c.strokeStyle="#263b4d";c.lineWidth=3.5;
+        }
+        c.strokeStyle="#516273";c.lineWidth=1.8;
         for(const [z0,z1,y0,y1] of L.doors){
           c.beginPath();c.moveTo(px(z0),py(z0,y0));c.lineTo(px(z1),py(z1,y0));
           c.lineTo(px(z1),py(z1,y1));c.lineTo(px(z0),py(z0,y1));c.closePath();c.stroke();
@@ -431,7 +469,13 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
           }
         }
         const [tz,ty,ts]=L.title;
-        c.save();c.translate(px(tz),py(tz,ty));lettering(c,marks.body,0,0,ts,palette[4]);c.restore();
+        c.save();c.translate(px(tz),py(tz,ty));
+        if(id==="A340-313"){
+          c.font='bold 74px Arial, sans-serif';c.textAlign="center";c.textBaseline="middle";
+          c.scale(Math.abs(px(-22.35)-px(-13.45))/c.measureText(marks.body).width,1.);
+          c.fillStyle="#071c3a";c.fillText(marks.body,0,0);
+        }else lettering(c,marks.body,0,0,ts,palette[4]);
+        c.restore();
         c.restore();
         continue;
       }
@@ -532,7 +576,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
       starBar(c,0,0,82);c.restore();
     }else if(type==="wing"){
       c.save();c.translate(w*.665,h*(mig?.624:.689));c.scale(side,mig?.943:.717);
-      if(!shark)mark(c,0,0,146,palette[5]);
+      if(!shark && !marks?.liner)mark(c,0,0,146,palette[5]);
       c.restore();
       c.strokeStyle="#38484eb8";c.lineWidth=3;c.strokeRect(.22*w,.308*h,.254*w,.42*h);
       for(let k=0;k<5;++k) {
