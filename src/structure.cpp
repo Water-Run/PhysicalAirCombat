@@ -521,11 +521,22 @@ void Structure::connectivity() {
     }
     // Only the actual graph can release a carrier. A severed branch does
     // not imply that every bearing on a neighbouring carrier has failed.
+    std::array<bool,part_count> releasing{};
     for(int id=1;id<part_count;++id){
         if(!parts_[id].active || parts_[id].detached)continue;
         const auto first=reached.begin()+begin_[id];
-        if(std::none_of(first,first+cell_nodes,[](auto v){return v!=0;}))detach(id);
+        releasing[id]=std::none_of(first,first+cell_nodes,[](auto v){return v!=0;});
     }
+    // A T-tail's stabilizers have lower public IDs than their supporting
+    // fin. Release the parent first so both children can retain their
+    // undamaged ties by serial. Keep sibling event order deterministic.
+    const auto release=[&](auto& visit,int id)->void{
+        if(id<=Keel || !releasing[id])return;
+        releasing[id]=false;
+        visit(visit,parts_[id].parent);
+        detach(id);
+    };
+    for(int id=1;id<part_count;++id)release(release,id);
     for(auto& c:links_)c.releasing=false;
     for(auto& n:nodes_)if(!n.connected){n.velocity={};n.force={};}
 }

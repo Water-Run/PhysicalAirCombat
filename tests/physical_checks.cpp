@@ -549,6 +549,29 @@ void surface_work(){
         check(body.opened_m2>original,"new site inherited opposite opening");
     }
 }
+void t_tail_cut(){
+    for(auto id:{"Trident-1E","Tu-154"}){
+        Structure model(airframe(id));
+        const auto& tail=model.part(Tail);
+        const double work=tail.mass*section_material(model.spec(),Tail).specific_work()/MaterialGrid::size;
+        // Remove the forward frames of the aft barrel. Both horizontal
+        // stabilizers are bolted to the fin, outside the crushed station.
+        for(double x:{.5,1.5,2.5})for(int j=0;j<4;++j)for(int k=0;k<4;++k){
+            const auto site=MaterialGrid::point(tail,x,j+.5,k+.5);
+            model.crush(Tail,site,{},.04,work);
+        }
+        bool fin=false;
+        int panels=0;
+        for(const auto& piece:model.take_detached()){
+            if(piece.part==FinL)fin=true;
+            if(piece.part!=StabL && piece.part!=StabR)continue;
+            check(fin && !piece.retained.empty(),"T-tail lost intact fin attachments before carrier release");
+            ++panels;
+        }
+        check(panels==2,"missing T-tail stabilizers after a barrel cut");
+    }
+}
+
 void volume_cut(){
     const auto& spec=airframe("F-20");
     auto f=steady();
@@ -844,6 +867,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{pilot_injury();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();separated_spray();wing_collision_fuel();surface_work();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{pilot_injury();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }
