@@ -64,7 +64,7 @@ func run(subject: Node) -> void:
 	sess.append_event("user/message", {"turnId": "t0", "content": [att, {"type": "text", "text": "检查样图"}]})
 	sess.append_event("assistant/message", {"turnId": "t0", "stepIndex": 1, "text": "收到样图", "reasoning": "分析完成", "toolCalls": []})
 	var vision_msgs: Array = sess.build_model_messages(true, 4)
-	if not ensure(vision_msgs.size() == 2 and vision_msgs[0].content[0].type == "image", "vision message keeps base64 image"): return
+	if not ensure(vision_msgs.size() == 2 and vision_msgs[0].content[1].type == "image", "vision message keeps base64 image"): return
 	var text_msgs: Array = sess.build_model_messages(false, 4)
 	if not ensure(text_msgs[0].content[0].type == "text" and "附图已省略" in str(text_msgs[0].content[0].text), "text-only model image fallback"): return
 	var forked_id: String = sess.fork_session()
@@ -184,7 +184,7 @@ func run(subject: Node) -> void:
 	if not ensure(sample.tick==viewer.frame.tick and brief.recorded_tick==viewer.frame.tick and brief.source=="replay","sample mixup"):return
 	for ev in brief.recent_events:
 		if not ensure(ev.tick<=viewer.frame.tick,"future event leaked"):return
-	var reject:Dictionary=await app.dsh.loop._execute_tool("update_settings",{"quality":1},"blocked",cfg,app.dsh.tools)
+	var reject:Dictionary=await app.dsh.loop._execute_tool("update_settings",{"quality":1},"blocked",cfg)
 	if not ensure(not reject.ok,"replay modified settings"):return
 	var response:Dictionary=await app.dsh.loop.run_turn("我在回放里提问时，你能看到哪些记录？",[],"replay")
 	if not ensure(response.ok and response.text.contains("pac://replay/0"),"missing internal link"):return

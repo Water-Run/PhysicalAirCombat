@@ -228,7 +228,7 @@ func _build() -> void:
 	C.field(body, ["关闭","仅查询","查询与控制"], int(draft.get("mcp_mode",0)), 0., y+28., half, 46., func(i):
 		draft["mcp_mode"]=i
 		_commit(false))
-	C.button(body,"打开控制台    `",half+16.,y+28.,half,46.,func():dsh.show_console.emit(),"secondary","activity",16)
+	C.button(body,"打开控制台    Alt + `",half+16.,y+28.,half,46.,func():dsh.show_console.emit(),"secondary","activity",16)
 	y+=84.
 	C.label(body,"MCP 仅供本机客户端使用。控制台可复制连接配置，回放期间只接受查询。",0.,y,iw,32.,14,C.MUTED)
 	y+=42.
@@ -278,9 +278,8 @@ func _build() -> void:
 
 	# Footer actions
 	C.button(body, "恢复默认配置", 0., y, 186., 44., func():
-		var keep_key := str(draft.get("api_key", ""))
-		draft = DSH_CFG.defaults()
-		draft["api_key"] = keep_key
+		draft = DSH_CFG.restore_defaults(draft)
+		reveal_key = false
 		test_status = ""
 		test_ok = 0
 		_commit(true)
@@ -355,9 +354,13 @@ func _run_test() -> void:
 	test_ok = 0
 	test_status = "正在连接测试，请稍候…"
 	_build()
-	var res: Dictionary = await dsh.test_connection(draft)
+	var candidate := draft.duplicate(true)
+	var res: Dictionary = await dsh.test_connection(candidate)
 	testing = false
-	if bool(res.get("ok", false)):
+	if candidate != draft:
+		test_ok = 0
+		test_status = "配置已变更，请重新测试连接"
+	elif bool(res.get("ok", false)):
 		test_ok = 1
 		var ms := int(res.get("latency_ms", 0))
 		var echo := str(res.get("text", "OK")).strip_edges().replace("\n", " ").left(48)

@@ -51,35 +51,37 @@ func boot(app: Node, is_qa: bool = false) -> void:
 	loop.name = "DshAgentLoop"
 	kernel.mount("dsh.agent_loop", loop, {"commands":commands})
 
-	# Start with a clean lazy session (will persist on first user message)
-	session.session_id = ""
-	session.events.clear()
-
 func update_config(next_cfg: Dictionary, persist: bool = true) -> Dictionary:
-	config = CONFIG.sanitize(next_cfg)
+	var next := CONFIG.sanitize(next_cfg)
+	# An in-flight turn owns a fixed model, endpoint, media and approval policy.
+	# Never send its next tool results using stale permissions or credentials.
+	for key in ["provider", "base_url", "protocol", "api_key", "model", "supports_vision", "confirm_dangerous"]:
+		if next.get(key) != config.get(key):
+			if loop != null and loop.is_running():
+				loop.cancel_turn()
+			elif llm != null and llm.is_busy():
+				llm.cancel()
+			break
+	config = next
 	if persist:
 		CONFIG.save_config(config, qa_mode)
 	if kernel != null:
 		kernel.patch_config(config)
-	config_changed.emit(config.duplicate(true))
-	return config
+	config_changed.emit(CONFIG.public_config(config))
+	return config.duplicate(true)
 
 func test_connection(candidate_cfg: Dictionary = {}) -> Dictionary:
 	var cfg := CONFIG.sanitize(config if candidate_cfg.is_empty() else candidate_cfg)
 	var ready := CONFIG.is_ready(cfg)
 	if not bool(ready.ok):
 		return {"ok": false, "error": str(ready.reason)}
-	llm.test_connection(cfg)
-	var res: Dictionary = await llm.completed
-	return res
+	if loop.is_running():
+		return {"ok": false, "error": "智能体正在处理本轮问题，请稍后再试"}
+	return await llm.test_connection(cfg)
 
 func status_badge(read_only:=false) -> String:
 	var mode_tag := "DSH"
 	var model_name := str(config.get("model", "未设模型"))
 	var vis := "视觉" if bool(config.get("supports_vision", false)) else "文本"
-	var tcount := kernel.tool_names().size() if kernel != null else 0
-	if read_only and kernel!=null:
-		tcount=0
-		for key in kernel.tool_names():
-			if kernel.get_tool(key).get("category","") in ["query","multimodal"]:tcount+=1
+	var tcount := loop.available_tools(config, read_only).size() if loop != null else 0
 	return "%s · %s · %s · %d工具" % [mode_tag, model_name, vis, tcount]

@@ -8,63 +8,37 @@ extends Node
 
 const CONFIG = preload("res://dsh/dsh_config.gd")
 
-signal completed(result: Dictionary)
+signal _reply_received(reply: Array)
 
-var kernel: Node
 var _http: HTTPRequest
-var _busy: bool = false
-var _cancelled: bool = false
-var _start_ms: int = 0
-var _active_protocol: String = "openai"
-var _active_cfg: Dictionary = {}
 
 func dsh_apply(k: Node, scope, _options: Dictionary = {}) -> void:
-	kernel = k
-	_http = HTTPRequest.new()
-	_http.use_threads = true
-	add_child(_http)
-	_http.request_completed.connect(_on_http_completed)
 	k.provide(scope, "llm", self)
 
 func is_busy() -> bool:
-	return _busy
+	return _http != null
 
 func cancel() -> void:
-	if not _busy:
+	if not is_busy():
 		return
-	_cancelled = true
-	if is_instance_valid(_http):
-		_http.cancel_request()
-	_busy = false
-	completed.emit({
-		"ok": false,
-		"cancelled": true,
-		"error": "请求已取消",
-		"latency_ms": Time.get_ticks_msec() - _start_ms
-	})
+	_http.cancel_request()
+	_reply_received.emit([])
 
-func request_completion(system_prompt: String, messages: Array, tools: Array, cfg: Dictionary) -> void:
-	if _busy:
-		completed.emit({"ok": false, "error": "上一个模型请求仍在进行中"})
-		return
+func request_completion(system_prompt: String, messages: Array, tools: Array, cfg: Dictionary) -> Dictionary:
+	# Return errors to this caller only. A connection check must never wake
+	# a conversation awaiting its own HTTP response (or miss a sync error).
+	if is_busy():
+		return {"ok": false, "error": "上一个模型请求仍在进行中"}
 	var clean := CONFIG.sanitize(cfg)
 	var ready := CONFIG.is_ready(clean)
 	if not bool(ready.ok):
-		completed.emit({"ok": false, "error": str(ready.reason)})
-		return
-
-	_active_cfg = clean
-	_cancelled = false
-	_busy = true
-	_start_ms = Time.get_ticks_msec()
-	_http.timeout = float(clean.timeout_sec)
+		return {"ok": false, "error": str(ready.reason)}
 
 	var url := ""
 	var headers := PackedStringArray(["Content-Type: application/json"])
 	var payload: Dictionary = {}
 
-	_active_protocol = str(clean.protocol)
-	match _active_protocol:
+	match clean.protocol:
 		"anthropic":
 			url = _endpoint(str(clean.base_url), "/messages")
 			headers.append("anthropic-version: 2023-06-01")
@@ -75,7 +49,7 @@ func request_completion(system_prompt: String, messages: Array, tools: Array, cf
 			var model_id := str(clean.model).trim_prefix("models/")
 			url = str(clean.base_url) + "/models/" + model_id + ":generateContent"
 			if not str(clean.api_key).is_empty():
-				url += "?key=" + str(clean.api_key).uri_encode()
+				headers.append("x-goog-api-key: " + str(clean.api_key))
 			payload = _build_gemini_body(system_prompt, messages, tools, clean)
 		_:
 			url = _endpoint(str(clean.base_url), "/chat/completions")
@@ -83,27 +57,42 @@ func request_completion(system_prompt: String, messages: Array, tools: Array, cf
 				headers.append("Authorization: Bearer " + str(clean.api_key))
 			payload = _build_openai_body(system_prompt, messages, tools, clean)
 
-	var body := JSON.stringify(payload)
-	var err := _http.request(url, headers, HTTPClient.METHOD_POST, body)
+	var start_ms := Time.get_ticks_msec()
+	_http = HTTPRequest.new()
+	_http.use_threads = true
+	_http.max_redirects = 0
+	_http.body_size_limit = 8 * 1024 * 1024
+	_http.timeout = float(clean.timeout_sec)
+	add_child(_http)
+	_http.request_completed.connect(_on_http_completed.bind(_http), CONNECT_ONE_SHOT)
+	var err := _http.request(url, headers, HTTPClient.METHOD_POST, JSON.stringify(payload))
+	var reply: Array = []
+	if err == OK:
+		reply = await _reply_received
+	_http.queue_free()
+	_http = null
+	var response: Dictionary
 	if err != OK:
-		_busy = false
-		completed.emit({
-			"ok": false,
-			"error": "无法发起 HTTP 请求（错误码 %d）" % err,
-			"latency_ms": Time.get_ticks_msec() - _start_ms
-		})
+		response = {"ok": false, "error": "无法发起 HTTP 请求（错误码 %d）" % err}
+	elif reply.is_empty():
+		response = {"ok": false, "cancelled": true, "error": "请求已取消"}
+	else:
+		response = _parse_response(reply[0], reply[1], reply[2], clean)
+		response["status_code"] = reply[1]
+	response["latency_ms"] = Time.get_ticks_msec() - start_ms
+	return response
 
-func test_connection(cfg: Dictionary) -> void:
-	if _busy:
-		completed.emit({"ok": false, "error": "当前正忙，请稍后再试"})
-		return
-	var clean := CONFIG.sanitize(cfg)
-	var probe_cfg := clean.duplicate(true)
-	probe_cfg["max_tokens"] = 32
-	probe_cfg["timeout_sec"] = mini(int(clean.timeout_sec), 30)
+func _on_http_completed(result: int, code: int, _headers: PackedStringArray, body: PackedByteArray, sender: HTTPRequest) -> void:
+	if sender == _http:
+		_reply_received.emit([result, code, body])
+
+func test_connection(cfg: Dictionary) -> Dictionary:
+	var probe_cfg := CONFIG.sanitize(cfg)
+	probe_cfg["max_tokens"] = 128
+	probe_cfg["timeout_sec"] = mini(int(probe_cfg.timeout_sec), 30)
 	var msgs: Array[Dictionary] = [{"role": "user", "content": [{"type": "text", "text": "Reply with OK only."}]}]
 	var empty_tools: Array[Dictionary] = []
-	request_completion("You are a connection health check.", msgs, empty_tools, probe_cfg)
+	return await request_completion("You are a connection health check.", msgs, empty_tools, probe_cfg)
 
 static func _opt_str(v: Variant) -> String:
 	return "" if v == null else str(v)
@@ -362,61 +351,53 @@ static func _sanitize_gemini_schema(schema: Variant) -> Variant:
 
 # --- Response parsers ---
 
-func _on_http_completed(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
-	if _cancelled:
-		return
-	_busy = false
-	var latency := Time.get_ticks_msec() - _start_ms
-	var raw_text := body.get_string_from_utf8()
-
+static func _parse_response(result: int, code: int, body: PackedByteArray, cfg: Dictionary) -> Dictionary:
 	if result != HTTPRequest.RESULT_SUCCESS:
-		completed.emit({
-			"ok": false,
-			"error": CONFIG.redact(_transport_error(result), _active_cfg),
-			"status_code": response_code,
-			"latency_ms": latency
-		})
-		return
-
-	var parsed: Variant = JSON.parse_string(raw_text)
-	if response_code < 200 or response_code >= 300:
-		var err_detail := _extract_api_error(parsed, raw_text)
-		completed.emit({
-			"ok": false,
-			"error": CONFIG.redact("HTTP %d: %s" % [response_code, err_detail], _active_cfg),
-			"status_code": response_code,
-			"latency_ms": latency
-		})
-		return
-
+		return {"ok": false, "error": _transport_error(result)}
+	var raw := body.get_string_from_utf8()
+	var json := JSON.new()
+	var parsed: Variant = json.data if json.parse(raw) == OK else null
+	if code < 200 or code >= 300:
+		var detail := _extract_api_error(parsed, raw)
+		return {"ok": false, "error": CONFIG.redact("HTTP %d: %s" % [code, detail], cfg).left(280)}
 	if not parsed is Dictionary:
-		completed.emit({
-			"ok": false,
-			"error": "服务端返回了非 JSON 响应",
-			"status_code": response_code,
-			"latency_ms": latency
-		})
-		return
-
+		return {"ok": false, "error": "服务端返回了非 JSON 响应"}
+	if parsed.has("error"):
+		return {"ok": false, "error": CONFIG.redact(_extract_api_error(parsed, raw), cfg).left(260)}
 	var out: Dictionary
-	match _active_protocol:
-		"anthropic":
-			out = _parse_anthropic(parsed)
-		"gemini":
-			out = _parse_gemini(parsed)
-		_:
-			out = _parse_openai(parsed)
-
-	out["status_code"] = response_code
-	out["latency_ms"] = latency
-	completed.emit(out)
+	match cfg.protocol:
+		"anthropic": out = _parse_anthropic(parsed)
+		"gemini": out = _parse_gemini(parsed)
+		_: out = _parse_openai(parsed)
+	if not out.get("ok", false):
+		return out
+	# Empty/truncated responses are not proof of vision, success or permission
+	# to dispatch a partial function call. Validate the entire batch first.
+	var reason := str(out.get("stop_reason", "")).to_lower()
+	if reason in ["length", "max_tokens", "max_output_tokens"]:
+		return {"ok": false, "error": "模型输出被截断，请提高单次最大输出或缩小问题范围"}
+	if str(out.text).strip_edges().is_empty() and out.tool_calls.is_empty():
+		return {"ok": false, "error": "模型没有返回有效答复或工具调用"}
+	var ids := {}
+	for call in out.tool_calls:
+		if str(call.id).is_empty() or str(call.name).is_empty() or ids.has(call.id):
+			return {"ok": false, "error": "模型返回无效或重复的工具调用标识"}
+		ids[call.id] = true
+	if not out.usage is Dictionary:
+		out.usage = {}
+	var key := str(cfg.api_key)
+	if key.length() >= 6 and JSON.stringify(out).contains(key):
+		return {"ok": false, "error": "服务端答复包含敏感配置，已丢弃"}
+	return out
 
 static func _parse_openai(data: Dictionary) -> Dictionary:
-	var choices: Array = data.get("choices", [])
-	if choices.is_empty() or not choices[0] is Dictionary:
+	var choices: Variant = data.get("choices")
+	if not choices is Array or choices.is_empty() or not choices[0] is Dictionary:
 		return {"ok": false, "error": "响应缺少 choices 字段"}
 	var first: Dictionary = choices[0]
-	var msg: Dictionary = first.get("message", {})
+	var msg: Variant = first.get("message")
+	if not msg is Dictionary:
+		return {"ok": false, "error": "响应缺少有效 message"}
 	var text := ""
 	var raw_content = msg.get("content", "")
 	if raw_content is String:
@@ -424,34 +405,32 @@ static func _parse_openai(data: Dictionary) -> Dictionary:
 	elif raw_content is Array:
 		var parts := PackedStringArray()
 		for item in raw_content:
-			if item is Dictionary and str(item.get("type", "")) == "text":
-				parts.append(str(item.get("text", "")))
+				if item is Dictionary and item.get("type") == "text" and item.get("text") is String:
+					parts.append(item.text)
 		text = "\n".join(parts)
 	var reasoning := _opt_str(msg.get("reasoning_content", null))
 	if reasoning.is_empty():
 		reasoning = _opt_str(msg.get("reasoning", null))
 	var tool_calls: Array = []
 	var raw_calls = msg.get("tool_calls", [])
+	if raw_calls != null and not raw_calls is Array:
+		return {"ok": false, "error": "无效的工具调用列表"}
 	if raw_calls is Array:
 		for i in raw_calls.size():
 			var tc = raw_calls[i]
-			if not tc is Dictionary:
-				continue
-			var fn: Dictionary = tc.get("function", {})
+			if not tc is Dictionary or not tc.get("function") is Dictionary:
+				return {"ok": false, "error": "工具调用缺少 function 字段"}
+			var fn: Dictionary = tc.function
 			var arg_raw = fn.get("arguments", "{}")
-			var args: Dictionary = {}
-			if arg_raw is Dictionary:
-				args = arg_raw
-			elif arg_raw is String and not arg_raw.strip_edges().is_empty():
-				var p: Variant = JSON.parse_string(arg_raw)
-				if p is Dictionary:
-					args = p
-				else:
-					args = {"_raw": arg_raw}
+			if arg_raw is String:
+				var parser := JSON.new()
+				arg_raw = parser.data if parser.parse(arg_raw) == OK else null
+			if not arg_raw is Dictionary:
+				return {"ok": false, "error": "模型返回的工具参数不是有效的 JSON 对象"}
 			tool_calls.append({
 				"id": _opt_str(tc.get("id", "call_%d" % i)),
 				"name": _opt_str(fn.get("name", "")),
-				"arguments": args
+				"arguments": arg_raw
 			})
 	return {
 		"ok": true,
@@ -463,7 +442,9 @@ static func _parse_openai(data: Dictionary) -> Dictionary:
 	}
 
 static func _parse_anthropic(data: Dictionary) -> Dictionary:
-	var blocks: Array = data.get("content", [])
+	var blocks: Variant = data.get("content")
+	if not blocks is Array:
+		return {"ok": false, "error": "Anthropic 响应缺少 content"}
 	var texts := PackedStringArray()
 	var reasonings := PackedStringArray()
 	var tool_calls: Array = []
@@ -471,16 +452,17 @@ static func _parse_anthropic(data: Dictionary) -> Dictionary:
 		if not b is Dictionary:
 			continue
 		var bt := str(b.get("type", ""))
-		if bt == "text":
-			texts.append(str(b.get("text", "")))
+		if bt == "text" and b.get("text") is String:
+			texts.append(b.text)
 		elif bt == "thinking":
 			reasonings.append(str(b.get("thinking", "")))
 		elif bt == "tool_use":
-			var inp = b.get("input", {})
+			if not b.get("input") is Dictionary:
+				return {"ok": false, "error": "Anthropic 工具参数不完整"}
 			tool_calls.append({
-				"id": str(b.get("id", "toolu_%d" % tool_calls.size())),
-				"name": str(b.get("name", "")),
-				"arguments": inp if inp is Dictionary else {}
+				"id": _opt_str(b.get("id", "toolu_%d" % tool_calls.size())),
+				"name": _opt_str(b.get("name")),
+				"arguments": b.input
 			})
 	return {
 		"ok": true,
@@ -492,30 +474,33 @@ static func _parse_anthropic(data: Dictionary) -> Dictionary:
 	}
 
 static func _parse_gemini(data: Dictionary) -> Dictionary:
-	var candidates: Array = data.get("candidates", [])
-	if candidates.is_empty() or not candidates[0] is Dictionary:
+	var candidates: Variant = data.get("candidates")
+	if not candidates is Array or candidates.is_empty() or not candidates[0] is Dictionary:
 		return {"ok": false, "error": "Gemini 响应缺少 candidates"}
 	var cand: Dictionary = candidates[0]
-	var content: Dictionary = cand.get("content", {})
-	var parts: Array = content.get("parts", [])
+	if not cand.get("content") is Dictionary or not cand.content.get("parts") is Array:
+		return {"ok": false, "error": "Gemini 响应缺少 content.parts"}
+	var parts: Array = cand.content.parts
 	var texts := PackedStringArray()
 	var reasonings := PackedStringArray()
 	var tool_calls: Array = []
 	for p in parts:
 		if not p is Dictionary:
 			continue
-		if p.has("text"):
+		if p.get("text") is String:
 			if bool(p.get("thought", false)):
 				reasonings.append(str(p.get("text", "")))
 			else:
 				texts.append(str(p.get("text", "")))
 		elif p.has("functionCall"):
-			var fc: Dictionary = p.get("functionCall", {})
+			var fc: Variant = p.functionCall
+			if not fc is Dictionary or not fc.get("args", {}) is Dictionary:
+				return {"ok": false, "error": "Gemini 工具参数不完整"}
 			var args = fc.get("args", {})
 			tool_calls.append({
 				"id": "gemini_%d_%d" % [Time.get_ticks_msec(), tool_calls.size()],
-				"name": str(fc.get("name", "")),
-				"arguments": args if args is Dictionary else {}
+				"name": _opt_str(fc.get("name")),
+				"arguments": args
 			})
 	return {
 		"ok": true,
@@ -532,13 +517,13 @@ static func _extract_api_error(parsed: Variant, raw_text: String) -> String:
 		if err is Dictionary:
 			var msg := _opt_str(err.get("message", null))
 			if not msg.is_empty():
-				return msg.left(260)
+				return msg
 		elif err is String and not err.is_empty():
-			return err.left(260)
+			return err
 		var detail := _opt_str(parsed.get("message", parsed.get("detail", null)))
 		if not detail.is_empty():
-			return detail.left(260)
-	return raw_text.strip_edges().left(240) if not raw_text.strip_edges().is_empty() else "未知错误"
+			return detail
+	return "未提供错误详情" if raw_text.strip_edges().is_empty() else "服务端未返回可识别的错误"
 
 static func _transport_error(code: int) -> String:
 	match code:
@@ -546,5 +531,7 @@ static func _transport_error(code: int) -> String:
 		HTTPRequest.RESULT_CANT_CONNECT: return "无法连接到服务器，请检查地址与端口"
 		HTTPRequest.RESULT_TLS_HANDSHAKE_ERROR: return "TLS/HTTPS 握手失败，请检查证书或协议"
 		HTTPRequest.RESULT_TIMEOUT: return "请求超时，请检查网络或适当调大超时秒数"
+		HTTPRequest.RESULT_REDIRECT_LIMIT_REACHED: return "服务地址发生重定向，请直接填写最终接口地址"
+		HTTPRequest.RESULT_BODY_SIZE_LIMIT_EXCEEDED: return "模型答复超过大小限制"
 		HTTPRequest.RESULT_CONNECTION_ERROR: return "连接意外中断"
 		_: return "网络传输错误（代码 %d）" % code

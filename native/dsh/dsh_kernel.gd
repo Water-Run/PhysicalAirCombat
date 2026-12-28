@@ -7,6 +7,7 @@ extends Node
 
 signal kernel_event(event_name: String, payload: Dictionary)
 
+const CONFIG = preload("res://dsh/dsh_config.gd")
 const KERNEL_NAME := "dsh-godot-cordis"
 const KERNEL_VERSION := "0.2.1-pac"
 
@@ -36,7 +37,7 @@ func get_config() -> Dictionary:
 
 func patch_config(patch: Dictionary) -> void:
 	_config.merge(patch, true)
-	emit_event("config/patched", {"config": _config.duplicate(true)})
+	emit_event("config/patched", {"config": CONFIG.public_config(_config)})
 
 func mount(plugin_id: String, plugin_obj: Object, options: Dictionary = {}) -> PluginScope:
 	if _scopes.has(plugin_id):

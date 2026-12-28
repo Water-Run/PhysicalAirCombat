@@ -64,7 +64,7 @@ func _test()->void:
         check(not cmd.parse(bad).ok,"accepted "+bad)
     var query:Dictionary=await cmd.line("Find-Manual -Query '副翼'")
     check(query.ok and query.articles[0].title=="副翼","wiki query")
-    var res:Dictionary=await dsh.loop._execute_tool("get_runways",{"query":"厦门"},"test",dsh.config,dsh.tools)
+    var res:Dictionary=await dsh.loop._execute_tool("get_runways",{"query":"厦门"},"test",dsh.config)
     check(res.ok and res.count==1 and cmd.executed==2,"DSH routing")
     var old:Dictionary=host.selection.duplicate(true)
     var invalid:Dictionary=await cmd.line("Set-FlightPlan -Aircraft J-7G -Runway INVALID")

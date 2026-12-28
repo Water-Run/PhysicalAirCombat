@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Run real DSH HTTP requests against a loopback-only image counter.
+
+This uses the editor binary in headless script mode. It does not start the
+game, read a user's profile, capture the screen, or contact an LLM provider.
+"""
+import argparse
+import base64
+import io
+import json
+import os
+import subprocess
+import tempfile
+import threading
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parents[1]
+KEY = "pac-isolated-test-value"
+
+
+def count_marks(encoded, mime):
+    raw = base64.b64decode(encoded, validate=True)
+    with Image.open(io.BytesIO(raw)) as image:
+        assert image.size == (64, 48) and mime == f"image/{image.format.lower()}"
+        scan = image.convert("RGB").crop((0, 24, image.width, 25))
+        pixels = [scan.getpixel((x, 0)) == (255, 0, 0) for x in range(scan.width)]
+    return sum(b and not a for a, b in zip([False] + pixels, pixels))
+
+
+def observations(node):
+    if isinstance(node, list):
+        for item in node:
+            yield from observations(item)
+    if not isinstance(node, dict):
+        return
+    if node.get("type") == "image_url":
+        prefix, data = node["image_url"]["url"].split(",", 1)
+        yield count_marks(data, prefix.removeprefix("data:").removesuffix(";base64"))
+    elif node.get("type") == "image":
+        src = node["source"]
+        yield count_marks(src["data"], src["media_type"])
+    elif "inlineData" in node:
+        src = node["inlineData"]
+        yield count_marks(src["data"], src["mimeType"])
+    else:
+        for child in node.values():
+            yield from observations(child)
+
+
+def answer(proto, text="", tools=()):
+    if proto == "anthropic":
+        parts = [{"type": "tool_use", "name": name, "input": {}, "id": name} for name in tools]
+        return {"content": parts or [{"type": "text", "text": text}]}
+    if proto == "gemini":
+        parts = [{"functionCall": {"name": name, "args": {}}} for name in tools]
+        return {"candidates": [{"content": {"parts": parts or [{"text": text}]}}]}
+    calls = [{"id": name, "type": "function", "function": {"name": name, "arguments": "{}"}}
+             for name in tools]
+    return {"choices": [{"message": {"content": text or None, "tool_calls": calls}}]}
+
+
+class Model(BaseHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+    def do_POST(self):
+        try:
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            status, reply = self.infer(body)
+        except Exception as exc:
+            self.server.failures.append(f"{self.path} {type(exc).__name__}: {exc}")
+            status, reply = 400, {"error": "Unexpected request"}
+        try:
+            data = json.dumps(reply, ensure_ascii=False).encode()
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass  # The slow request is deliberately cancelled while in flight.
+
+    def infer(self, body):
+        proto = self.path.split("/")[1]
+        key_header = {"openai": "Authorization", "gemini": "x-goog-api-key",
+                      "anthropic": "x-api-key"}[proto]
+        assert self.headers[key_header] == ("Bearer " if proto == "openai" else "") + KEY
+        text = json.dumps(body, ensure_ascii=False)
+        assert KEY not in self.path and KEY not in text and "filename.png" not in text
+        images = list(observations(body))
+        model = body.get("model", "observe")
+        if model == "slow":
+            time.sleep(0.3)
+            return 200, answer(proto, "LATE")
+        if model == "ping":
+            assert not images and "Reply with OK only" in text and "tools" not in body
+            return 200, answer(proto, "OK")
+        if model == "errors":
+            return 401, {"error": {"message": "credential rejected: " + KEY}}
+        if model == "replay":
+            assert images == [3] and "只读回放" in text and "9999" not in text
+            assert "update_settings" not in text and "inject_fault" not in text
+            assert 'tick\\":150' in text and 'hz\\":480' in text
+            if not any(m["role"] == "tool" for m in body["messages"]):
+                return 200, answer(proto, tools=["get_flight_telemetry"])
+            packet = json.loads(body["messages"][-1]["content"])
+            return 200, answer(proto, f'{int(packet["tick"])}/{int(packet["hz"])}')
+        if "TEXT_ONLY" in text:
+            assert not images and "仅文本" in text
+            if "RE_ENABLE" not in text:
+                names = {tool["function"]["name"] for tool in body["tools"]}
+                assert "capture_screenshot" not in names
+            return 200, answer(proto, "NO_IMAGES")
+        assert model == "observe" and "COUNT" in text and "当前模拟器实时上下文" in text
+        calls = ["capture_screenshot", "get_settings"]
+        if images == [1, 2]:
+            return 200, answer(proto, tools=calls)
+        assert images == [1, 2, 3] and "模拟器截屏" in text
+        if proto == "openai":
+            messages = body["messages"]
+            assert [m["role"] for m in messages[-3:]] == ["tool", "tool", "user"]
+            assert [m["tool_call_id"] for m in messages[-3:-1]] == calls
+        elif proto == "anthropic":
+            result = body["messages"][-1]["content"]
+            assert [x["tool_use_id"] for x in result[:2]] == calls
+        else:
+            result = body["contents"][-1]["parts"]
+            assert [x["functionResponse"]["name"] for x in result[:2]] == calls
+        self.server.verified.add(proto)
+        return 200, answer(proto, ",".join(map(str, images)))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("godot", nargs="?", default=os.environ.get("PAC_GODOT", "godot"))
+    args = parser.parse_args()
+    with tempfile.TemporaryDirectory(prefix="pac-dsh-isolated-") as tmp, \
+            ThreadingHTTPServer(("127.0.0.1", 0), Model) as server:
+        server.failures = []
+        server.verified = set()
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            env = dict(os.environ, HOME=tmp, APPDATA=tmp, LOCALAPPDATA=tmp, XDG_DATA_HOME=tmp,
+                       XDG_CACHE_HOME=tmp, XDG_CONFIG_HOME=tmp, PAC_DSH_TEST="isolated")
+            cmd = [args.godot, "--headless", "--disable-crash-handler", "--path", str(ROOT / "native"),
+                   "--max-fps", "60", "-s", "res://tests/dsh_headless.gd", "--", str(server.server_port)]
+            flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0)
+            proc = subprocess.run(cmd, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                  text=True, encoding="utf8", errors="replace", timeout=60, creationflags=flags)
+            print(proc.stdout.rstrip())
+            assert not server.failures, server.failures
+            assert proc.returncode == 0 and "ERROR:" not in proc.stdout and "failures=0" in proc.stdout
+            assert server.verified == {"openai", "anthropic", "gemini"}
+            sessions = list(Path(tmp).rglob("*.jsonl"))
+            assert sessions and all(KEY.encode() not in f.read_bytes() for f in sessions)
+            print("DSH loopback image counter passed for all three adapters")
+        finally:
+            server.shutdown()
+            thread.join()
+
+
+if __name__ == "__main__":
+    main()

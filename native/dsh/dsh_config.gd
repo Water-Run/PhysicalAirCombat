@@ -156,6 +156,23 @@ static func apply_provider_preset(cfg: Dictionary, provider_id: String) -> Dicti
 	out["supports_vision"] = bool(p.vision)
 	return out
 
+static func restore_defaults(cfg: Dictionary) -> Dictionary:
+	var clean := defaults()
+	if service_scope(cfg) == service_scope(clean):
+		clean.api_key = str(cfg.get("api_key", ""))
+	return clean
+
+static func service_scope(cfg: Dictionary) -> String:
+	# Session logs can be kept without keeping the address or credentials.
+	var address := str(cfg.get("base_url", "")).strip_edges().trim_suffix("/")
+	return JSON.stringify([cfg.get("provider", ""), cfg.get("protocol", ""), address]).sha256_text()
+
+static func public_config(cfg: Dictionary) -> Dictionary:
+	var fields := cfg.duplicate(true)
+	for key in ["api_key", "system_prompt", "base_url"]:
+		fields.erase(key)
+	return fields
+
 static func storage_path(qa_mode: bool = false) -> String:
 	return QA_CONFIG_PATH if qa_mode else CONFIG_PATH
 
@@ -221,18 +238,25 @@ static func masked_key(key: String) -> String:
 
 static func redact(text: String, cfg: Dictionary) -> String:
 	var key := str(cfg.get("api_key", "")).strip_edges()
-	if key.length() >= 6:
-		return text.replace(key, "[REDACTED]")
+	if not key.is_empty():
+		return text.replace(key, "[REDACTED]").replace(key.uri_encode(), "[REDACTED]")
 	return text
 
 static func is_ready(cfg: Dictionary) -> Dictionary:
 	var clean := sanitize(cfg)
 	if str(clean.base_url).is_empty():
 		return {"ok": false, "reason": "请先在「设置 → LLM 与智能体」填写服务地址 (Base URL)"}
+	var address := str(clean.base_url)
+	var authority := address.get_slice("://", 1).get_slice("/", 0)
+	if not (address.begins_with("https://") or address.begins_with("http://")) or authority.is_empty() or "@" in authority or "?" in address or "#" in address or " " in address:
+		return {"ok": false, "reason": "请填写完整的 HTTP 或 HTTPS 服务地址，不要包含账号、密钥或查询参数"}
+	for field in [address, str(clean.api_key), str(clean.model)]:
+		if "\r" in field or "\n" in field:
+			return {"ok": false, "reason": "服务地址、模型和密钥不能包含换行"}
 	if str(clean.model).is_empty():
 		return {"ok": false, "reason": "请先在「设置 → LLM 与智能体」填写模型名称"}
 	var info := provider_info(str(clean.provider))
-	var local_host: bool = clean.base_url.begins_with("http://127.0.0.1") or clean.base_url.begins_with("http://localhost")
+	var local_host := authority.get_slice(":", 0).to_lower() in ["localhost", "127.0.0.1"] or authority == "[::1]" or authority.begins_with("[::1]:")
 	if bool(info.get("requires_key", false)) and not local_host and str(clean.api_key).is_empty():
 		return {"ok": false, "reason": "请先在「设置 → LLM 与智能体」填写 API 密钥"}
 	return {"ok": true, "reason": ""}

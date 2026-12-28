@@ -7,14 +7,18 @@ extends RefCounted
 const SESSION_FORMAT_VERSION := 4
 const MAX_IMAGE_DIM := 1280
 const MAX_INLINE_BYTES := 900000
+const MAX_FILE_BYTES := 32 * 1024 * 1024
+const THUMB_LIMIT := 24
 
 var qa_mode: bool = false
 var session_id: String = ""
 var title: String = "新对话"
 var parent_session: String = ""
+var service_scope: String = ""
 var events: Array[Dictionary] = []
 var next_seq: int = 1
 var kernel: Node
+var _thumbnails: Dictionary = {}
 
 func dsh_apply(k: Node, scope, options: Dictionary = {}) -> void:
 	kernel = k
@@ -38,6 +42,28 @@ func _ensure_dirs() -> void:
 func _session_path(sid: String) -> String:
 	return _sessions_dir() + "/" + sid + ".jsonl"
 
+func reset_session() -> void:
+	session_id = ""
+	title = "新对话"
+	parent_session = ""
+	service_scope = ""
+	events.clear()
+	next_seq = 1
+
+func needs_new_session(scope_id: String) -> bool:
+	if service_scope.is_empty():
+		# Older v4 files did not record their provider. Keep them readable
+		# without implicitly uploading their contents to a different endpoint.
+		return events.any(func(ev): return ev.get("type") == "user/message")
+	return scope_id != service_scope
+
+func bind_service(scope_id: String) -> void:
+	if session_id.is_empty() or needs_new_session(scope_id):
+		create_session()
+	if service_scope.is_empty():
+		service_scope = scope_id
+		append_event("session/service", {"scope": service_scope})
+
 static func _now_ms() -> int:
 	return int(Time.get_unix_time_from_system() * 1000.0)
 
@@ -49,11 +75,10 @@ static func _new_id(prefix: String = "dsh") -> String:
 
 func create_session(initial_title: String = "新对话", parent_id: String = "", fork_seq: int = 0) -> String:
 	_ensure_dirs()
+	reset_session()
 	session_id = _new_id("dsh")
 	title = initial_title
 	parent_session = parent_id
-	events.clear()
-	next_seq = 1
 	append_event("session/header", {
 		"title": title,
 		"parentSession": parent_id,
@@ -100,6 +125,8 @@ func _append_line(path: String, line: String) -> void:
 		f.close()
 
 func load_session(sid: String) -> bool:
+	if not sid.is_valid_filename():
+		return false
 	var path := _session_path(sid)
 	if not FileAccess.file_exists(path):
 		return false
@@ -108,6 +135,7 @@ func load_session(sid: String) -> bool:
 	var max_seq := 0
 	var loaded_title := sid
 	var loaded_parent := ""
+	var loaded_scope := ""
 	for raw in text.split("\n", false):
 		var line := raw.strip_edges()
 		if line.is_empty():
@@ -122,9 +150,14 @@ func load_session(sid: String) -> bool:
 				loaded_parent = str(obj.get("parentSession", ""))
 			elif etype == "session/title":
 				loaded_title = str(obj.get("title", loaded_title))
+			elif etype == "session/service":
+				loaded_scope = str(obj.get("scope", ""))
+	if parsed.is_empty():
+		return false
 	session_id = sid
 	title = loaded_title
 	parent_session = loaded_parent
+	service_scope = loaded_scope
 	events = parsed
 	next_seq = max_seq + 1
 	if kernel != null:
@@ -145,6 +178,8 @@ func fork_session(up_to_seq: int = -1) -> String:
 	var new_id := create_session("分支 · " + old_title.left(18), old_id, cut)
 	for ev in seed_events:
 		var etype := str(ev.get("type", ""))
+		if etype == "session/service":
+			service_scope = str(ev.get("scope", ""))
 		var payload := ev.duplicate(true)
 		for reserved in ["version", "seq", "time", "sessionId", "type"]:
 			payload.erase(reserved)
@@ -220,6 +255,8 @@ func _peek_session(sid: String) -> Dictionary:
 	}
 
 func delete_session(sid: String) -> bool:
+	if not sid.is_valid_filename():
+		return false
 	var path := ProjectSettings.globalize_path(_session_path(sid))
 	if FileAccess.file_exists(path):
 		return DirAccess.remove_absolute(path) == OK
@@ -239,27 +276,33 @@ func store_image(image: Image, label: String = "screenshot") -> Dictionary:
 		img.resize(maxi(1, roundi(w * scale)), maxi(1, roundi(h * scale)), Image.INTERPOLATE_LANCZOS)
 		w = img.get_width()
 		h = img.get_height()
-	var bytes: PackedByteArray = img.save_jpg_to_buffer(0.86)
-	var mime := "image/jpeg"
-	var ext := "jpg"
+	# Small diagrams and instrument crops benefit from lossless edges. Never
+	# forward a source file directly (EXIF, filenames and location metadata).
+	var bytes := img.save_png_to_buffer() if w * h <= 262144 else PackedByteArray()
+	var ext := "png"
 	if bytes.is_empty() or bytes.size() > MAX_INLINE_BYTES:
-		bytes = img.save_jpg_to_buffer(0.72)
-	if bytes.is_empty():
-		bytes = img.save_png_to_buffer()
-		mime = "image/png"
-		ext = "png"
+		ext = "jpg"
+		for quality in [0.89, 0.76, 0.63, 0.50]:
+			bytes = img.save_jpg_to_buffer(quality)
+			if not bytes.is_empty() and bytes.size() <= MAX_INLINE_BYTES:
+				break
+	if bytes.is_empty() or bytes.size() > MAX_INLINE_BYTES:
+		return {}
 	var sha := _sha256_bytes(bytes)
 	var att_id := sha.left(20)
 	var file_path := _attachments_dir() + "/" + att_id + "." + ext
 	if not FileAccess.file_exists(file_path):
 		var f := FileAccess.open(file_path, FileAccess.WRITE)
-		if f != null:
-			f.store_buffer(bytes)
-			f.close()
+		if f == null:
+			return {}
+		f.store_buffer(bytes)
+		f.close()
+		if _sha256_bytes(FileAccess.get_file_as_bytes(file_path)) != sha:
+			return {}
 	return {
 		"type": "image",
 		"attachmentId": att_id,
-		"mimeType": mime,
+		"mimeType": "image/png" if ext == "png" else "image/jpeg",
 		"ext": ext,
 		"width": w,
 		"height": h,
@@ -268,33 +311,60 @@ func store_image(image: Image, label: String = "screenshot") -> Dictionary:
 	}
 
 func store_image_file(src_path: String) -> Dictionary:
+	if src_path.get_extension().to_lower() not in ["png", "jpg", "jpeg", "webp"]:
+		return {}
+	var source := FileAccess.open(src_path, FileAccess.READ)
+	if source == null or source.get_length() < 1 or source.get_length() > MAX_FILE_BYTES:
+		return {}
+	source.close()
 	var img := Image.new()
 	if img.load(src_path) != OK:
 		return {}
 	var base := src_path.get_file()
 	return store_image(img, base)
 
-func load_attachment_base64(block: Dictionary) -> String:
+func _attachment_bytes(block: Dictionary) -> PackedByteArray:
 	var path := attachment_path(block)
-	if path.is_empty() or not FileAccess.file_exists(path):
-		return ""
-	var bytes := FileAccess.get_file_as_bytes(path)
-	return Marshalls.raw_to_base64(bytes)
+	if path.is_empty():
+		return PackedByteArray()
+	var f := FileAccess.open(path, FileAccess.READ)
+	if f == null or f.get_length() > MAX_INLINE_BYTES or f.get_length() < 1:
+		return PackedByteArray()
+	var bytes := f.get_buffer(f.get_length())
+	if _sha256_bytes(bytes).left(20) != str(block.attachmentId):
+		return PackedByteArray()
+	return bytes
 
 func load_attachment_texture(block: Dictionary) -> ImageTexture:
-	var path := attachment_path(block)
-	if path.is_empty() or not FileAccess.file_exists(path):
+	var key := str(block.get("attachmentId", ""))
+	if _thumbnails.has(key):
+		return _thumbnails[key]
+	var data := _attachment_bytes(block)
+	if data.is_empty():
 		return null
 	var img := Image.new()
-	if img.load(path) != OK:
+	var err := ERR_INVALID_DATA
+	match block.get("mimeType"):
+		"image/jpeg": err = img.load_jpg_from_buffer(data)
+		"image/png": err = img.load_png_from_buffer(data)
+		"image/webp": err = img.load_webp_from_buffer(data)
+	if err != OK:
 		return null
-	return ImageTexture.create_from_image(img)
+	var scale := minf(336.0 / img.get_width(), 192.0 / img.get_height())
+	if scale < 1.0:
+		img.resize(maxi(1, roundi(img.get_width() * scale)), maxi(1, roundi(img.get_height() * scale)), Image.INTERPOLATE_BILINEAR)
+	if _thumbnails.size() >= THUMB_LIMIT:
+		_thumbnails.erase(_thumbnails.keys()[0])
+	_thumbnails[key] = ImageTexture.create_from_image(img)
+	return _thumbnails[key]
 
 func attachment_path(block: Dictionary) -> String:
 	var att_id := str(block.get("attachmentId", ""))
-	if att_id.is_empty():
+	if att_id.length() != 20 or not att_id.is_valid_hex_number(false) or not att_id.is_valid_filename():
 		return ""
 	var ext := str(block.get("ext", "jpg" if str(block.get("mimeType", "")).ends_with("jpeg") else "png"))
+	if ext not in ["jpg", "png", "webp"]:
+		return ""
 	var p := _attachments_dir() + "/" + att_id + "." + ext
 	if FileAccess.file_exists(p):
 		return p
@@ -323,7 +393,7 @@ static func _extract_first_text(blocks: Variant) -> String:
 
 # --- Active Surface Projection for Model Adapters ---
 
-func build_model_messages(supports_vision: bool, max_images: int = 4) -> Array[Dictionary]:
+func _active_events() -> Array[Dictionary]:
 	# Apply surface/replace compaction ranges first.
 	var hidden_ranges: Array[Dictionary] = []
 	for ev in events:
@@ -347,40 +417,88 @@ func build_model_messages(supports_vision: bool, max_images: int = 4) -> Array[D
 		if not hidden:
 			active.append(ev)
 
-	# Determine which image attachment indices stay inline under the image budget.
-	var all_image_locs: Array[Vector2i] = []
-	for ei in active.size():
-		var ev := active[ei]
-		var et := str(ev.get("type", ""))
-		if et == "user/message":
-			var blocks: Array = ev.get("content", [])
-			for bi in blocks.size():
-				if blocks[bi] is Dictionary and str(blocks[bi].get("type", "")) == "image":
-					all_image_locs.append(Vector2i(ei, bi))
-		elif et == "tool/result":
-			var atts: Array = ev.get("attachments", [])
-			for ai in atts.size():
-				if atts[ai] is Dictionary and str(atts[ai].get("type", "")) == "image":
-					all_image_locs.append(Vector2i(ei, 1000 + ai))
+	return active
 
-	var allowed_images: Dictionary = {}
-	if supports_vision and max_images > 0:
-		var keep_from := maxi(0, all_image_locs.size() - max_images)
-		for idx in range(keep_from, all_image_locs.size()):
-			var loc := all_image_locs[idx]
-			allowed_images["%d:%d" % [loc.x, loc.y]] = true
+func _inline_images(active: Array[Dictionary], budget: int) -> Dictionary:
+	# Only recent, readable attachments consume the budget. A missing file,
+	# text-only message or interrupted transfer cannot evict a readable image.
+	var selected := {}
+	if budget <= 0:
+		return selected
+	for ei in range(active.size() - 1, -1, -1):
+		var ev := active[ei]
+		if ev.type not in ["user/message", "tool/result"]:
+			continue
+		var images: Array = ev.get("content" if ev.type == "user/message" else "attachments", [])
+		for i in range(images.size() - 1, -1, -1):
+			var block = images[i]
+			if not block is Dictionary or block.get("type") != "image" or block.get("localOnly", false):
+				continue
+			var data := _attachment_bytes(block)
+			var loc := Vector2i(ei, i)
+			selected[loc] = ""
+			if data.is_empty():
+				continue
+			selected[loc] = Marshalls.raw_to_base64(data)
+			budget -= 1
+			if budget == 0:
+				return selected
+	return selected
+
+static func _project_blocks(out: Array[Dictionary], blocks: Array, ei: int, images: Dictionary, vision: bool) -> void:
+	var index := 0
+	for i in blocks.size():
+		var b = blocks[i]
+		if not b is Dictionary:
+			continue
+		if b.get("type") == "text":
+			out.append({"type": "text", "text": str(b.get("text", ""))})
+			continue
+		if b.get("type") != "image":
+			continue
+		index += 1
+		var location := Vector2i(ei, i)
+		var data: String = images.get(location, "")
+		var note := "图 %d · %d×%d" % [index, int(b.get("width", 0)), int(b.get("height", 0))]
+		if not vision or b.get("localOnly", false):
+			note += " · 附图已省略，仅文本模式。请勿推测画面。"
+		elif data.is_empty():
+			note += " · 附图缺失或校验失败" if images.has(location) else " · 较早附图已超出上下文图片上限"
+		elif b.get("observation") is Dictionary:
+			note += " · 模拟器截屏 " + JSON.stringify(b.observation)
+		else:
+			note += " · 用户附图，未核实拍摄时刻"
+		out.append({"type": "text", "text": "[" + note + "]"})
+		if not data.is_empty():
+			out.append({"type": "image", "mimeType": str(b.get("mimeType", "image/jpeg")), "data": data})
+
+static func _finish_tools(messages: Array[Dictionary], pending: Dictionary, observations: Array[Dictionary]) -> void:
+	# A cancelled turn or an old branch may end between two parallel calls.
+	# Preserve the logged results and report missing results without executing
+	# anything or mutating the original archive.
+	for id in pending:
+		messages.append({"role": "tool", "tool_call_id": id, "name": pending[id],
+			"content": JSON.stringify({"ok": false, "interrupted": true, "error": "操作中断，结果未知。先核对状态，不要自动重试。"})})
+	pending.clear()
+	if not observations.is_empty():
+		messages.append({"role": "user", "content": observations.duplicate()})
+		observations.clear()
+
+func build_model_messages(supports_vision: bool, max_images: int = 4) -> Array[Dictionary]:
+	var active := _active_events()
+	var images := _inline_images(active, max_images if supports_vision else 0)
 
 	var messages: Array[Dictionary] = []
 	var pending_obs: Array[Dictionary] = []
+	var pending_calls := {}
 	for ei in active.size():
 		var ev := active[ei]
 		var et := str(ev.get("type", ""))
 		# Flush deferred tool-captured image observations ONLY after all
 		# tool/call + tool/result pairs of the same assistant step finish,
 		# preventing HTTP 400 errors on OpenAI / DeepSeek / Anthropic / Gemini.
-		if et in ["user/message", "assistant/message", "surface/replace", "step/end", "turn/end"] and not pending_obs.is_empty():
-			messages.append({"role": "user", "content": pending_obs.duplicate(true)})
-			pending_obs.clear()
+		if et in ["user/message", "assistant/message", "surface/replace", "step/end", "turn/end"]:
+			_finish_tools(messages, pending_calls, pending_obs)
 		if et == "surface/replace":
 			messages.append({
 				"role": "user",
@@ -389,29 +507,7 @@ func build_model_messages(supports_vision: bool, max_images: int = 4) -> Array[D
 		elif et == "user/message":
 			var blocks: Array = ev.get("content", [])
 			var projected: Array[Dictionary] = []
-			for bi in blocks.size():
-				var b = blocks[bi]
-				if not b is Dictionary:
-					continue
-				if str(b.get("type", "")) == "image":
-					var key := "%d:%d" % [ei, bi]
-					if allowed_images.has(key):
-						var b64 := load_attachment_base64(b)
-						if not b64.is_empty():
-							projected.append({
-								"type": "image",
-								"mimeType": str(b.get("mimeType", "image/jpeg")),
-								"data": b64,
-								"label": str(b.get("label", "image"))
-							})
-							continue
-					# DSH projectImagesForTextModel / image-budget offload placeholder
-					projected.append({
-						"type": "text",
-						"text": _image_fallback_note(b, supports_vision)
-					})
-				else:
-					projected.append(b.duplicate(true))
+			_project_blocks(projected, blocks, ei, images, supports_vision)
 			if not projected.is_empty():
 				messages.append({"role": "user", "content": projected})
 		elif et == "assistant/message":
@@ -424,7 +520,11 @@ func build_model_messages(supports_vision: bool, max_images: int = 4) -> Array[D
 				"tool_calls": ev.get("toolCalls", [])
 			}
 			messages.append(msg)
+			for call in msg.tool_calls:
+				pending_calls[str(call.id)] = str(call.name)
 		elif et == "tool/result":
+			if not pending_calls.erase(str(ev.get("callId", ""))):
+				continue
 			var result_text := JSON.stringify(ev.get("output", {}))
 			messages.append({
 				"role": "tool",
@@ -434,34 +534,10 @@ func build_model_messages(supports_vision: bool, max_images: int = 4) -> Array[D
 			})
 			var atts: Array = ev.get("attachments", [])
 			if not atts.is_empty():
-				pending_obs.append({"type": "text", "text": "[工具 %s 返回的实时画面截图]" % str(ev.get("name", ""))})
-				for ai in atts.size():
-					var att = atts[ai]
-					if not att is Dictionary or str(att.get("type", "")) != "image":
-						continue
-					var key := "%d:%d" % [ei, 1000 + ai]
-					if allowed_images.has(key):
-						var b64 := load_attachment_base64(att)
-						if not b64.is_empty():
-							pending_obs.append({
-								"type": "image",
-								"mimeType": str(att.get("mimeType", "image/jpeg")),
-								"data": b64,
-								"label": str(att.get("label", "capture"))
-							})
-							continue
-					pending_obs.append({"type": "text", "text": _image_fallback_note(att, supports_vision)})
-	if not pending_obs.is_empty():
-		messages.append({"role": "user", "content": pending_obs})
+				pending_obs.append({"type": "text", "text": "[工具 %s · %s]" % [ev.name, ev.callId]})
+				_project_blocks(pending_obs, atts, ei, images, supports_vision)
+	_finish_tools(messages, pending_calls, pending_obs)
 	return messages
-
-static func _image_fallback_note(block: Dictionary, supports_vision: bool) -> String:
-	var lbl := str(block.get("label", "image"))
-	var w := int(block.get("width", 0))
-	var h := int(block.get("height", 0))
-	if not supports_vision:
-		return "[附图已省略：%s (%d×%d)。当前模型未启用视觉/多模态输入，请结合遥测工具回答或提醒用户开启支持视觉的模型。]" % [lbl, w, h]
-	return "[较早附图已卸载以节省上下文：%s (%d×%d)]" % [lbl, w, h]
 
 func export_markdown() -> String:
 	var lines := PackedStringArray()

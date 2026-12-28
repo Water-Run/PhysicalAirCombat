@@ -740,25 +740,61 @@ func _tool_search_manual(args: Dictionary) -> Dictionary:
 		"airfields": airfields.slice(0, 6)
 	}
 
+# Checked before capture, immediately before reading the viewport, and before
+# writing the image. A settings page can become visible during frame_post_draw.
+func capture_allowed() -> bool:
+	if not is_instance_valid(app) or not kernel.get_config().get("supports_vision", false):
+		return false
+	for field in ["llm_modal", "command_console", "binding_sheet", "guide"]:
+		var overlay = app.get(field)
+		if is_instance_valid(overlay) and overlay.visible:
+			return false
+	if app.mode == app.State.MENU:
+		if not is_instance_valid(app.home) or app.home.section == 1:
+			return false
+		return app.home.section != 3 or not app.home.agent_open
+	return app.mode in [app.State.LOCAL, app.State.PAUSE, app.State.REPLAY]
+
+func _capture_stamp() -> Dictionary:
+	var sample := SCENE_CONTEXT.snapshot(app)
+	var stamp := {"source": "menu", "scene": SCENE_CONTEXT.describe(app)}
+	if not sample.is_empty():
+		stamp["source"] = "replay" if reviewing() else "live"
+		stamp["tick"] = int(sample.tick)
+		stamp["hz"] = int(sample.get("hz", 120))
+		stamp["aircraft"] = str(sample.own.id)
+		stamp["slot"] = int(sample.slot)
+		if reviewing():
+			stamp["cursor"] = int(app.playback.cursor)
+	return stamp
+
 func _tool_capture_screenshot(args: Dictionary) -> Dictionary:
 	if app == null or not app.has_method("capture_agent_screenshot"):
 		return {"ok": false, "error": "当前环境不支持画面截屏"}
+	if not capture_allowed():
+		return {"ok": false, "error": "未截屏。请开启视觉并离开连接设置、联机大厅或其他遮挡画面的浮层。"}
+	var stamp := _capture_stamp()
+	var provider: Dictionary = kernel.get_config()
 	var label := str(args.get("label", "viewport")).strip_edges()
 	if label.is_empty():
 		label = "viewport"
 	var img: Image = await app.capture_agent_screenshot()
 	if img == null or img.is_empty():
 		return {"ok": false, "error": "截屏失败（可能处于无头渲染模式）"}
+	if not capture_allowed() or provider != kernel.get_config() or stamp != _capture_stamp():
+		return {"ok": false, "error": "截屏期间场景、物理步或服务配置已变化，画面已丢弃。"}
 	var sess = kernel.inject("session")
 	if sess == null:
 		return {"ok": false, "error": "DSH 会话存储未挂载"}
 	var att: Dictionary = sess.store_image(img, label)
 	if att.is_empty():
 		return {"ok": false, "error": "图像编码失败"}
+	att["observation"] = stamp
 	return {
 		"ok": true,
 		"output": {
 			"captured": true,
+			"observation": stamp,
 			"label": label,
 			"width": int(att.width),
 			"height": int(att.height),
