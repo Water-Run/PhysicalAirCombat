@@ -16,7 +16,7 @@ import numpy as np
 import osmium
 import shapely
 from shapely import Polygon
-from bake_terrain import CACHE, DATA, grid
+from bake_terrain import CACHE, DATA, R, foundation_grid, grid
 from strait_pages import verify_source
 
 SOURCE = CACHE/"fujian-261225.osm.pbf"
@@ -199,8 +199,8 @@ def distance_to_land(edges,adjacent):
     return d
 
 
-def ground(points):
-    """Bilinear interpolation on the same 900 samples/degree relief."""
+def ground(points, *, sample=grid):
+    """Bilinear interpolation in grid coordinates, clamped to sea level."""
     longitude=points[:,0]/EAST+119.
     latitude=26.-points[:,1]/NORTH
     code=np.floor(longitude).astype(int)*100+np.floor(latitude).astype(int)
@@ -208,13 +208,31 @@ def ground(points):
     for key in np.unique(code):
         use=(code==key)
         lon,lat=divmod(int(key),100)
-        page=grid(CACHE/f"N{lat:02}E{lon:03}.hgt.gz",lon,lat)
-        x=(longitude[use]-lon)*900.
-        y=(latitude[use]-lat)*900.
-        i,j=np.minimum(899,x.astype(int)),np.minimum(899,y.astype(int))
+        page=sample(CACHE/f"N{lat:02}E{lon:03}.hgt.gz",lon,lat)
+        x=(longitude[use]-lon)*R
+        y=(latitude[use]-lat)*R
+        i,j=np.minimum(R-1,x.astype(int)),np.minimum(R-1,y.astype(int))
         u,v=x-i,y-j
         answer[use]=(1.-v)*((1.-u)*page[j,i]+u*page[j,i+1])+v*((1.-u)*page[j+1,i]+u*page[j+1,i+1])
     return np.maximum(0.,answer)
+
+
+def align_decks(points):
+    """Rebase track and platform clearances onto the corrected shoreline.
+
+    At a low approach the rendered bed follows the terrain. At full bridge
+    height preserve the existing deck level, not the old pier footing. The
+    transition matches the grade blend in native/shaders/railway.gdshader.
+    Both endpoints of a shared chord read the same datum before batching.
+    """
+    floor_y = ground(points)
+    rise = points[:,2] + np.where(points[:,3] == PLATFORM, .87, .22)
+    elevated = (points[:,2] > 0.) & (rise > .8)
+    if np.any(elevated):
+        level = ground(points[elevated], sample=foundation_grid)
+        t = np.clip((rise[elevated]-.8) / (3.4-.8), 0., 1.)
+        rise[elevated] += (level-floor_y[elevated])*t*t*(3.-2.*t)
+    return floor_y, rise
 
 
 def runs(nodes,edges,adjacent):
@@ -375,7 +393,7 @@ def generate(source,out,city=DATA/"city"):
             points.append((*(center+axis*(k/count-.5)),rise,PLATFORM,width,0))
         paths.append((len(points)-count-1,len(points),False))
     xyz=np.asarray(points)
-    height=ground(xyz)
+    height,clearance=align_decks(xyz)
     # Angles and widths are physical metres. The fixed atlas scale is a
     # storage projection and differs by several percent across the strait.
     lat=np.deg2rad(26.-xyz[:,1]/NORTH)
@@ -428,14 +446,15 @@ def generate(source,out,city=DATA/"city"):
                 nx*=a[4]*.5
                 nz*=a[4]*.5
                 tx=tz=0.
-            extra=.87 if typ==PLATFORM else .22
-            rise_a=extra+a[2];rise_b=extra+b[2]
+            rise_a,rise_b=clearance[start+k:start+k+2]
             y=height[start+k]+rise_a;dy=height[start+k+1]+rise_b-y
             # The four CustomData values are endpoint offsets from grade
             # and the miter correction. Negative far-end rise marks an
             # electrified chord. The magnitude remains height above grade.
             write(typ|int(a[5]),x+dx*.5,z+dz*.5,[nx,0,dx,x, 0,1,dy,y, nz,0,dz,z, rise_a,(-rise_b if typ!=PLATFORM and a[4] else rise_b),tx,tz])
-            if typ==BRIDGE and pier_gap>=27. and rise_a>2.7:
+            # The ramp sets pier spacing. Extending a pier down to the
+            # waterline must not introduce an extra support on an approach.
+            if typ==BRIDGE and pier_gap>=27. and a[2]+.22>2.7:
                 rx,rz=sides[k]
                 column(PIER,x,z,height[start+k]-.48,rx,rz,1.87,1.59,rise_a-.61)
                 pier_gap=0.

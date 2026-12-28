@@ -92,21 +92,75 @@ void islands(const std::string& root){
     std::cout<<"island pages="<<groups<<" triangles="<<triangles<<'\n';
 }
 
+// Sweep through the game geometry, including the former ghost track
+// height, rather than querying the RR02 records directly a second time.
+void shoreline_tracks(Scenery& scene,Terrain& terrain){
+    const auto crossing=[&](Geo p,SolidKind kind,Vec a,Vec b){
+        std::vector<SkinCell> cells;
+        scene.nearby(p,42.,cells);
+        std::erase_if(cells,[&](const auto& c){return c.bounds.part!=int(kind);});
+        const auto hit=sweep_skin(cells,a,b);
+        require(hit.part==int(kind),"Missing coastal railway contact");
+        return hit.surface.y+p.alt;
+    };
+    const auto down=[&](Geo p,SolidKind kind){
+        return crossing(p,kind,{0.,15.,0.},{0.,-1.,0.});
+    };
+    // The ground bed moved down ~11 m. The platform and a low bridge
+    // approach also follow the corrected coastline.
+    const Geo flat{24.6084592,120.766374175,9.28};
+    require(std::abs(down(flat,SolidKind::track)-terrain.surface(flat.lat,flat.lon)-.22)<.01,
+            "Ground track still suspended above the shore");
+    require(std::abs(down({26.345172775,119.6962062,2.77},SolidKind::track)-2.765)<.02,
+            "Bridge ramp detached from the shoreline");
+    require(std::abs(down({24.978584528,121.946026682,19.45},SolidKind::platform)-19.453)<.02,
+            "Coastal platform has a stale elevation");
+    // Over the strait the deck must retain its height. Extend only the
+    // bottom of the pier to the water. Test both its head and its shaft.
+    const Geo pier{25.667559326,119.643705939,2.};
+    require(std::abs(down({25.667406763,119.64377352,36.62},SolidKind::track)-36.62)<.02,
+            "Sea correction lowered a high bridge deck");
+    require(std::abs(down({pier.lat,pier.lon,35.53},SolidKind::rail_pier)-35.53)<.02,
+            "Pier no longer meets bridge soffit");
+    crossing(pier,SolidKind::rail_pier,{-3.,0.,0.},{3.,0.,0.});
+}
+
 void railways(const std::string& root){
     std::ifstream file(root+"/city/railways.rls",std::ios::binary);
     const auto pages=records(file,"RR02");
     std::unordered_set<unsigned> tested;
     Scenery scene(root+"/fdm",0);
+    Terrain terrain(root+"/terrain/strait.acd");
     std::vector<SkinCell> hits;
+    double max_error=0.;
+    unsigned endpoints=0,footings=0;
     for(unsigned i=0;i<pages;++i){
         const double cx=(get<std::int32_t>(file)+.5)*4000.;
         const double cz=(get<std::int32_t>(file)+.5)*4000.;
         const auto code=get<unsigned>(file),n=get<unsigned>(file);
-        if((code&7U)>1 || !tested.insert(code).second){
-            file.seekg(std::streamoff(n)*64,std::ios::cur);
-            continue;
+        const auto kind=code&7U;
+        require(n && n<=250000,"Invalid railway batch length");
+        std::array<float,16> first{};
+        for(unsigned j=0;j<n;++j){
+            const auto r=get<std::array<float,16>>(file);
+            if(j==0)first=r;
+            // Piers use a 1.87 m lateral scale. The same batch also
+            // contains narrower station roof columns based on platforms.
+            const bool pier=kind==2 && std::hypot(r[0],r[8])>1.;
+            if(!pier && kind!=0 && kind!=1 && kind!=4)continue;
+            for(int k=0;k<(pier?1:2);++k){
+                const double lon=119.+(cx+r[3]+k*r[2])/100120.;
+                const double lat=26.-(cz+r[11]+k*r[10])/110790.;
+                const double height=double(r[7])+k*r[6];
+                const double rise=pier?-.48:std::abs(r[12+k]);
+                const double floor=terrain.surface(lat,lon);
+                require(std::isfinite(height) && std::isfinite(rise),"Non-finite railway elevation");
+                max_error=std::max(max_error,std::abs(height-floor-rise));
+                if(pier)++footings;else ++endpoints;
+            }
         }
-        const auto r=get<std::array<float,16>>(file);
+        if(kind>1 || !tested.insert(code).second)continue;
+        const auto& r=first;
         const double half=((code>>8)&4095U)*.0005,inner=(code>>20)*.001;
         std::vector<double> offsets{-half,half};
         if(inner>0.)offsets.push_back(inner-half);
@@ -122,10 +176,13 @@ void railways(const std::string& root){
                 return centre.length()<.01;
             }),"Track centre not at its declared gauge");
         }
-        file.seekg(std::streamoff(n-1)*64,std::ios::cur);
     }
+    require(endpoints>550000 && footings>70000,"Incomplete rail bed or pier coverage");
+    require(max_error<.01,"Rail atlas and terrain disagree by "+std::to_string(max_error)+" m");
+    shoreline_tracks(scene,terrain);
     require(tested.size()>8,"Missing mixed railway geometry");
-    std::cout<<"track profiles="<<tested.size()<<"\n";
+    std::cout<<"track profiles="<<tested.size()<<" endpoints="<<endpoints
+             <<" pier bases="<<footings<<" maximum grade error m="<<max_error<<"\n";
 }
 
 void road_fittings(const std::string& root){

@@ -13,7 +13,7 @@ import struct
 
 import numpy as np
 
-from bake_terrain import CACHE, DATA, DEST, EAST, NORTH, R, SOUTH, WEST, grid, strait_sea
+from bake_terrain import CACHE, DATA, DEST, EAST, NORTH, R, SOUTH, WEST, foundation_grid, grid, strait_sea
 
 CITY = DATA/"city"
 WIDTH = (EAST-WEST)*R+1
@@ -81,11 +81,10 @@ def near_water():
 def generate():
     retained = set()
     inspected = affected = 0
-    blank = np.zeros((R+1,R+1), dtype=bool)
     for (tx,ty),blocks in sorted(near_water().items()):
         lon,lat = WEST+tx,SOUTH+ty
         source = CACHE/f"N{lat:02d}E{lon:03d}.hgt.gz"
-        old = grid(source, lon, lat, ocean=blank)
+        old = foundation_grid(source, lon, lat)
         wet = grid(source, lon, lat, ocean=strait_sea(lon,lat,supports=False))
         y,x,base = np.vstack(blocks).T
         i,j = y.astype(int),x.astype(int)

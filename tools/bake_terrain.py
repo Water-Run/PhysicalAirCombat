@@ -141,6 +141,17 @@ def grid(path, lon, lat, *, ocean=None):
     return height
 
 
+def foundation_grid(path, lon, lat):
+    """The datum on which the existing estates and rail decks were fitted.
+
+    Preserve runway grading and the original Xiamen survey. The later
+    strait-wide sea mask encodes water at SEA, not a land slope or the
+    elevation of a bridge. A bare support grid must not itself depend on
+    the shore foundations built from it.
+    """
+    return grid(path, lon, lat, ocean=np.zeros((R+1, R+1), dtype=bool))
+
+
 def encode(h):
     # Delta from the preceding sample. -128 is an ocean run followed by
     # uint16 length. -127 is a signed 16-bit absolute height escape.

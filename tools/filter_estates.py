@@ -6,7 +6,7 @@ import json,struct
 import numpy as np
 import metro_batches as batches
 from scipy.ndimage import uniform_filter, maximum_filter, minimum_filter
-from bake_terrain import grid
+from bake_terrain import foundation_grid
 
 ROOT=Path(__file__).resolve().parents[1]
 CACHE=ROOT/"local/cache"
@@ -30,8 +30,10 @@ def image(lon,lat):
 
 @lru_cache(6)
 def hills(x,y):
-    # Relief over ~500m and local slope on the same DEM used for flight.
-    terrain=grid(CACHE/f"N{y}E{x}.hgt.gz",x,y).astype(np.float32)
+    # Measure relief on the foundation datum. A neighbouring ocean
+    # sentinel must not turn a level coastal street into a steep slope.
+    # Actual water and vegetation still fail the land-use checks below.
+    terrain=foundation_grid(CACHE/f"N{y}E{x}.hgt.gz",x,y).astype(np.float32)
     dy,dx=np.gradient(terrain,123.,111.)
     return maximum_filter(terrain,5)-minimum_filter(terrain,5),np.hypot(dx,dy)
 

@@ -38,6 +38,10 @@ tools/coast_footings.py identifies existing ground supports at the coast.
 It stores only the lattice indices to retain when applying the WorldCover
 sea mask (see ../terrain/NOTICE.txt) and the survey checksum.
 
+The rail segments and piers use the terrain and coastal masks credited
+in ../terrain/NOTICE.txt. Existing elevated decks retain a fitted reference
+grade while the approach and pier foundations follow the corrected terrain.
+
 The transport overlay uses filtered motorway, trunk, busway, rail and bus
 route data from those extracts. Cross sections, portal shapes, supports,
 bus platforms and vertical clearances are simplified game geometry.
