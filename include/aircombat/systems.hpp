@@ -8,6 +8,10 @@
 namespace aircombat {
 
 inline constexpr double fuel_density_kg_m3=790.;
+// Equivalent pump flow, tube area and inventory use the same size fit.
+inline double hydraulic_scale(const Airframe& spec){
+    return std::clamp(std::sqrt(spec.area_m2/38.),.45,3.8);
+}
 double tank_level_at(Vec pull,Vec half,Vec point);
 double surface_coordinate(Vec down,Vec half,double fill);
 
@@ -30,9 +34,11 @@ struct DamageEffects {
     AeroCondition aero{};
     std::array<double,max_engines> engine_health{1,1,1,1,1,1,1,1,1,1};
     std::array<double,3> fuel_path{1,1,1};
-    std::array<double,2> generator_health{1,1};
+    // Generators are separate machines. Only their downstream buses are paired.
+    std::array<double,max_engines> generator_health{1,1,1,1,1,1,1,1,1,1};
     double distribution=1.,battery_health=1.,radar_health=1.,infrared_health=1.;
     std::array<double,2> hydro_health{1,1};
+    std::array<double,2> hydraulic_opening_m2{};
     std::array<double,3> leak_kg_s{};
     std::vector<TankAperture> apertures;
     bool bus_short = false, gear_fault = false;
@@ -94,6 +100,9 @@ struct ElectricalBalance {
 struct HydraulicBalance {
     std::array<double,2> stored_j{}, pump_w{}, actuator_w{}, return_w{};
     std::array<double,2> actuator_l_s{}, return_l_s{}, unmet_l_s{};
+    // Inventory includes the charged accumulator. External loss is a subset
+    // of the legacy return + bypass channel, not an additional load.
+    std::array<double,2> inventory_l{}, opening_m2{}, leak_l_s{}, leak_w{};
 };
 
 struct SystemsState {
@@ -141,7 +150,7 @@ public:
     struct StepMeter {
         struct Circuit {
             double pump_j{},actuator_j{},return_j{};
-            double pumped_l{},actuator_l{},return_l{},unmet_l{};
+            double pumped_l{},actuator_l{},return_l{},unmet_l{},leaked_l{},leaked_j{};
         };
         std::array<Circuit,2> circuits{};
         double seconds{},generator_j{},load_j{},cell_heat_j{},feeder_heat_j{},fault_heat_j{};

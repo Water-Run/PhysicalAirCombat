@@ -39,7 +39,7 @@ struct Accumulator {
     static constexpr double full_j_per_l=21.e3; // 21 MPa × 1 litre
     double scale,precharge,shell,line,capacity;
     explicit Accumulator(const Airframe& spec):
-        scale(std::clamp(std::sqrt(spec.area_m2/38.),.45,3.8)),
+        scale(hydraulic_scale(spec)),
         precharge(spec.id=="MiG-29A"?8./21.:.36),
         shell(1.45*scale),line(.046*scale),
         capacity(line+shell*(1.-std::pow(precharge,1./exponent))){}
@@ -48,6 +48,29 @@ struct Accumulator {
         if(litres>=capacity)return 1.;
         if(litres<line)return precharge*litres/line;
         return precharge*std::pow(shell/(shell+line-litres),exponent);
+    }
+    // Implicit discharge into atmosphere. At low pressure the gas has
+    // already expanded and p is linear in volume. Solve that square root
+    // exactly so an open pipe never alternates between empty and full.
+    double vent(double supplied,double full_loss)const{
+        if(supplied<=0.)return 0.;
+        if(full_loss<=0.)return std::min(supplied,capacity);
+        if(supplied>=capacity+full_loss)return capacity;
+        if(supplied<=line+full_loss*std::sqrt(precharge)){
+            const double k=full_loss*std::sqrt(precharge/line);
+            const double root=2.*supplied/(std::sqrt(k*k+4.*supplied)+k);
+            return root*root;
+        }
+        // Charged gas gives a smooth monotone convex residual. Start on
+        // the high side and converge to V + k sqrt(p(V)) = supplied.
+        double v=std::min(capacity,supplied);
+        for(int i=0;i<8;++i){
+            const double loss=full_loss*std::sqrt(pressure(v));
+            const double step=(v+loss-supplied)/(1.+.5*exponent*loss/(shell+line-v));
+            v-=step;
+            if(std::abs(step)<1.e-13)break;
+        }
+        return v;
     }
     double energy(double litres,double p)const{
         if(litres<=line)return .5*full_j_per_l*p*litres;
@@ -81,6 +104,9 @@ void Inlet::step(const EngineState& engine,double cas,double gear,double pressur
 }
 
 Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
+    // Both cold and hot starts carry the same usable fluid. A hot
+    // accumulator already contains part of this inventory.
+    state_.hydraulics.inventory_l.fill(12.*hydraulic_scale(spec_));
     pitch_integral_ = start.elevator_bias;
     fit_={installation(spec_.id,"tank1"),installation(spec_.id,"tank2"),installation(spec_.id,"tank3")};
     const auto in = initial(start);
@@ -528,15 +554,28 @@ void Systems::hydraulics(const DamageEffects& damage,std::array<double,2> rpm){
         const double volume=1.08*scale*speed*unit((rpm[i]-6.)/19.)*health;
         const double emergency=(backup && i==1)?.12*scale*health:0.;
         const double leak=scale*(.0048*pressure+1.65*(1.-health)*std::sqrt(pressure));
-        const double outlet=work+leak;
-        const double pump=std::min(volume+emergency,outlet+(accumulator.capacity-before)/fixed_dt);
-        const double after=std::clamp(before+fixed_dt*(pump-outlet),0.,accumulator.capacity);
+        // Internal bypass returns to the reservoir. Only an actual
+        // opening expels liquid. The pump can draw the reservoir, never
+        // the volume currently compressed in the accumulator.
+        constexpr double density=850.,cd=.62;
+        constexpr double regulator_pa=Accumulator::full_j_per_l*1000.;
+        balance.opening_m2[i]=std::max(0.,damage.hydraulic_opening_m2[i]);
+        const double full_loss=1000.*cd*balance.opening_m2[i]*std::sqrt(2.*regulator_pa/density);
+        const auto suction=std::max(0.,balance.inventory_l[i]-before)/fixed_dt;
+        const double pump=std::min({volume+emergency,suction,
+            work+leak+full_loss+(accumulator.capacity-before)/fixed_dt});
+        const double after=accumulator.vent(before+fixed_dt*(pump-(work+leak)),fixed_dt*full_loss);
         const double next=accumulator.pressure(after);
+        const double discharge=full_loss*std::sqrt(next);
+        const double outlet=work+leak+discharge;
         const double stored=accumulator.energy(after,next);
         const double joules_per_litre=std::abs(after-before)>1.e-9?
             (stored-balance.stored_j[i])/(after-before):.5*(pressure+next)*Accumulator::full_j_per_l;
         const double delivered=std::clamp(pump+(before-after)/fixed_dt,0.,outlet);
-        balance.return_l_s[i]=std::min(leak,delivered);
+        balance.leak_l_s[i]=std::min(discharge,delivered);
+        balance.leak_w[i]=balance.leak_l_s[i]*joules_per_litre;
+        balance.inventory_l[i]=std::max(after,balance.inventory_l[i]-fixed_dt*balance.leak_l_s[i]);
+        balance.return_l_s[i]=std::min(leak+discharge,delivered);
         balance.actuator_l_s[i]=delivered-balance.return_l_s[i];
         balance.unmet_l_s[i]=std::max(0.,work-balance.actuator_l_s[i]);
         balance.stored_j[i]=stored;
@@ -625,6 +664,8 @@ void Systems::StepMeter::collect(const SystemsState& s,double dt){
         line.actuator_l+=h.actuator_l_s[i]*dt;
         line.return_l+=h.return_l_s[i]*dt;
         line.unmet_l+=h.unmet_l_s[i]*dt;
+        line.leaked_l+=h.leak_l_s[i]*dt;
+        line.leaked_j+=h.leak_w[i]*dt;
     }
     seconds+=dt;
     ++samples;
@@ -650,6 +691,8 @@ void Systems::StepMeter::publish(Systems& systems)const{
         h.actuator_l_s[i]=line.actuator_l/seconds;
         h.return_l_s[i]=line.return_l/seconds;
         h.unmet_l_s[i]=line.unmet_l/seconds;
+        h.leak_l_s[i]=line.leaked_l/seconds;
+        h.leak_w[i]=line.leaked_j/seconds;
         s.outlet_l_s[i]=h.actuator_l_s[i]+h.return_l_s[i];
     }
 }
@@ -664,7 +707,7 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
         const auto& e=f.engines[i];
         const double drive=unit(damage.engine_health[i]);
         if(e.running){
-            const double available=148.*unit((e.n2-40.)/16.)*unit(damage.generator_health[i%2])*drive;
+            const double available=148.*unit((e.n2-40.)/16.)*unit(damage.generator_health[i])*drive;
             amps+=available;state_.generator_load[i%2]+=available;
         }
         pumps[i%2]=std::max(pumps[i%2],e.n2*drive);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include <aircombat/systems.hpp>
+#include <aircombat/structure.hpp>
 #include <algorithm>
 #include <cmath>
 #include <iostream>
@@ -21,7 +21,7 @@ struct Bench {
     FlightState flight;
     DamageEffects damage;
     double electric_error{},fluid_error{},volume_error{};
-    explicit Bench(const char* id):start(make_start(id)),system(start),command(Systems::initial(start)){
+    explicit Bench(const char* id,bool hot=true):start(make_start(id,hot)),system(start),command(Systems::initial(start)){
         flight.fuel_kg=airframe(id).fuel_capacity_kg*.5;
         flight.mass_kg=airframe(id).dry_mass+flight.fuel_kg;
         flight.agl_m=flight.altitude_m=1000.;
@@ -34,10 +34,10 @@ struct Bench {
             flight.engines[i].n2=90.;
         }
     }
-    static Start make_start(const char* id){
+    static Start make_start(const char* id,bool hot){
         Start out;
         out.aircraft=id;
-        out.hot=out.airborne=true;
+        out.airborne=true;out.hot=hot;
         out.fuel=.5;
         return out;
     }
@@ -45,6 +45,7 @@ struct Bench {
         const auto previous=system.state().electrical.stored_j;
         const auto stored=system.state().hydraulics.stored_j;
         const auto stock=system.state().reserve_l;
+        const auto oil=system.state().hydraulics.inventory_l;
         system.actuator_flow(demand,leg_rate);
         system.update(flight,command,damage);
         const auto& s=system.state();
@@ -61,6 +62,9 @@ struct Bench {
         check(s.charge>=0. && s.charge<=1. && s.bus_volts>=0. && s.bus_volts<=28.00001,"bus range");
         check(e.cell_heat_w>=0. && e.feeder_heat_w>=0. && e.fault_heat_w>=0.,"negative electrical dissipation");
         for(int i=0;i<2;++i){
+            near(oil[i]-h.inventory_l[i],h.leak_l_s[i]*fixed_dt,1.e-9,"lost liquid balance");
+            check(h.inventory_l[i]>=s.reserve_l[i] && h.leak_l_s[i]>=0. &&
+                  h.leak_l_s[i]<=h.return_l_s[i] && h.leak_w[i]<=h.return_w[i],"line discharge bounds");
             const double net=s.pump_l_s[i]-h.return_l_s[i]-h.actuator_l_s[i];
             const double dv=s.reserve_l[i]-stock[i]-net*fixed_dt;
             near(dv,0.,1.e-9,"hydraulic volume balance");
@@ -80,6 +84,7 @@ void unequal_intervals(){
     const int save=physics_hz;
     Bench b("MiG-29A");
     Systems::StepMeter meter;
+    b.damage.hydraulic_opening_m2[1]=.000003;
     const auto before=b.system.state();
     for(int rate:{480,120,720}){
         set_physics_hz(rate);
@@ -100,6 +105,8 @@ void unequal_intervals(){
     near(e.stored_j-before.electrical.stored_j,joules,1.e-6,"unequal electrical samples");
     const auto& h=s.hydraulics;
     for(int j=0;j<2;++j){
+        near(before.hydraulics.inventory_l[j]-h.inventory_l[j],h.leak_l_s[j]*meter.seconds,
+             1.e-10,"unequal discharge samples");
         const double net=h.pump_w[j]-h.actuator_w[j]-h.return_w[j];
         near(h.stored_j[j]-before.hydraulics.stored_j[j],net*meter.seconds,1.e-6,"unequal hydraulic samples");
         near(s.reserve_l[j]-before.reserve_l[j],(s.pump_l_s[j]-s.outlet_l_s[j])*meter.seconds,
@@ -177,6 +184,165 @@ void separate_circuits(){
     const auto& travel=moving.step(0.,.12);
     check(held.hydraulics.actuator_w[0]<1.e-6 && travel.hydraulics.actuator_w[0]>100.,
           "stationary gear drew the same oil as moving gear");
+}
+
+// Compare nearby damage within the same carrier. No command forces
+// a failure. Move the same small patch from intact skin to the tube.
+DamageEffects local_tear(const char* id,int side,double work,double clearance,bool skin=false){
+    Bench b(id);
+    auto frame=std::make_unique<Structure>(airframe(id));
+    const int wing=WingL+side;
+    const auto& runs=frame->hydraulic_runs();
+    const auto line=std::find_if(runs.begin(),runs.end(),[&](const auto& r){return r.carrier==wing;});
+    check(line!=runs.end(),"outboard servo has no pressure feed");
+    const Vec v=(line->end-line->start).normalized();
+    const Vec mid=(line->start+line->end)*.5;
+    const auto rib=frame->spec().plan.at(std::abs(mid.x));
+    const Vec normal=v.cross({0.,0.,1.}).normalized();
+    const double radius=skin?.28*rib.depth:.022;
+    const Vec point=skin?mid+Vec{0.,-.28*rib.depth,clearance}:
+        mid+normal*(line->radius+.5*line->wall+clearance);
+    frame->crush(wing,point,{0.,std::sqrt(.36*work),0.},radius,work);
+    frame->update(b.flight,b.system.state(),{});
+    check(frame->section_health(wing)>.995 && !frame->part(wing).detached,"a local hit broke the entire wing");
+    const auto& fault=frame->effects();
+    check(fault.hydraulic_opening_m2[1-side]==0.,"line damage jumped sides");
+    check(fault.hydraulic_opening_m2[side]<=line->section(),"leak exceeded the supply section");
+    return fault;
+}
+
+void local_hydraulics(){
+    for(auto id:{"A340-313","B737-800","Tu-154","Trident-1E","F-20","F-15C","J-7G","MiG-29A",
+                 "J-12","J-8I","F-CK-1A","F-5A","J-10A"}){
+        const auto weak=local_tear(id,0,20.,0.);
+        const auto clear=local_tear(id,0,500.,.025);
+        const auto left=local_tear(id,0,500.,0.);
+        const auto right=local_tear(id,1,500.,0.);
+        check(weak.hydraulic_opening_m2[0]==0. && clear.hydraulic_opening_m2[0]==0.,
+              "untouched or elastic line was cut");
+        check(left.hydraulic_opening_m2[0]>0.,"contact failed to cut a pipe");
+        near(left.hydraulic_opening_m2[0],right.hydraulic_opening_m2[1],1.e-10,"mirror response");
+    }
+    const auto full=local_tear("A340-313",0,500.,0.);
+    const auto edge=local_tear("A340-313",0,500.,.02198);
+    const auto reach=local_tear("A340-313",0,7600.,0.,true);
+    const auto clear=local_tear("A340-313",0,7600.,-.47,true);
+    check(reach.hydraulic_opening_m2[0]>0. && clear.hydraulic_opening_m2[0]==0.,
+          "lower-skin patch lacked locality");
+    check(edge.hydraulic_opening_m2[0]>0. && edge.hydraulic_opening_m2[0]<full.hydraulic_opening_m2[0],
+          "grazing intersection has no effective aperture");
+    for(bool hot:{false,true}){
+        Bench b("A340-313",hot);
+        b.damage=full;
+        for(auto& e:b.flight.engines){e.running=false;e.n2=0.;}
+        const auto initial=b.system.state().hydraulics.inventory_l;
+        for(int n=0;n<physics_hz;++n)b.step();
+        const auto& s=b.system.state();
+        check(s.hydraulic[0]<.001 && s.hydraulics.inventory_l[1]==initial[1],"unpressurised branch leak");
+        check((s.hydraulics.inventory_l[0]<initial[0])==hot,"lost unpressurised inventory");
+    }
+    Bench shorted("A340-313"),fed("A340-313"),both("A340-313");
+    shorted.damage=both.damage=full;
+    both.damage.hydraulic_opening_m2[1]=full.hydraulic_opening_m2[0];
+    fed.damage=edge;
+    for(int n=0;n<physics_hz;++n){
+        shorted.step(.07);
+        fed.step(.07);
+        both.step(.07);
+    }
+    const auto& one=shorted.system.state();
+    const auto& two=both.system.state();
+    const auto& pin=fed.system.state();
+    check(one.hydraulic[0]<.05 && one.hydraulic[1]>.99,"first circuit did not lose pressure independently");
+    check(pin.hydraulic[0]>.99 && pin.hydraulics.leak_l_s[0]>0.,"running pump failed to cover a small leak");
+    check(two.hydraulic[0]<.05 && two.hydraulic[1]<.05,"both circuits leaking retained working pressure");
+    const auto deflection=[&](const SystemsState& sys,double q){
+        auto rig=std::make_unique<Structure>(airframe("A340-313"));
+        auto f=shorted.flight;
+        f.qbar_pa=q;
+        for(int n=0;n<physics_hz/3;++n){
+            Actuators command;command.roll=.9;
+            rig->aerodynamics(f,sys,{},command,{},0.);
+        }
+        return std::abs(rig->wing_state(0).aileron.angle);
+    };
+    const double high=deflection(one,40000.),low=deflection(one,1500.),lost=deflection(two,1500.);
+    std::cout<<"A340 line cut "<<1.e6*full.hydraulic_opening_m2[0]<<" mm2 P="<<one.hydraulic[0]
+             <<" reserve P="<<one.hydraulic[1]<<" small cut "<<1.e6*edge.hydraulic_opening_m2[0]
+             <<" mm2 Q="<<pin.hydraulics.leak_l_s[0]<<" L/s aileron high/low/lost "
+             <<high<<"/"<<low<<"/"<<lost<<" rad\n";
+    check(low>.02 && low>high && lost<.001,"hinge ignored pressure or air load");
+    for(int n=0;n<15*physics_hz;++n)shorted.step();
+    check(one.hydraulics.inventory_l[0]<1.e-6 && one.hydraulics.leak_l_s[0]<1.e-6 &&
+          one.pump_l_s[0]<1.e-6 && one.hydraulic[1]>.99,"pump drew from an empty reservoir");
+}
+
+void moving_line(){
+    constexpr auto id="A340-313";
+    Bench bench(id);
+    for(bool follow:{false,true}){
+        auto s=std::make_unique<Structure>(airframe(id));
+        ElasticState bend{};
+        bend.wing[0].bend_m=1.2;
+        Actuators controls{};
+        s->aerodynamics(bench.flight,bench.system.state(),bend,controls,{},0.);
+        const auto& runs=s->hydraulic_runs();
+        const auto line=std::find_if(runs.begin(),runs.end(),[](const auto& r){return r.carrier==WingL;});
+        check(line!=runs.end(),"missing flexing line");
+        const Vec point=(line->start+line->end)*.5;
+        const Vec bent=s->material_point(WingL,point);
+        check((point-bent).length()>.15,"wing did not move before contact");
+        s->crush(WingL,follow?bent:point,{0.,15.,0.},.022,500.);
+        s->update(bench.flight,bench.system.state(),bend);
+        check((s->effects().hydraulic_opening_m2[0]>0.)==follow,"tube stayed at its undeformed position");
+    }
+}
+
+void flow_rates(){
+    const auto full=local_tear("A340-313",0,500.,0.);
+    const int previous=physics_hz;
+    double reference=0.;
+    for(auto rate:{720,480,120,30}){
+        set_physics_hz(rate);
+        Bench b("A340-313");
+        b.damage=full;
+        // With one of two driving shafts offline on this side the
+        // remaining pump still pushes fluid through the opening.
+        b.flight.engines[0].n2=0.;
+        b.flight.engines[0].running=false;
+        for(int k=0;k<rate;++k)b.step();
+        const auto& s=b.system.state();
+        check(s.hydraulic[0]>0. && s.hydraulic[0]<.05 && s.hydraulic[1]>.99,"remaining shaft did not drive its pump");
+        if(rate==720)reference=s.hydraulic[0];
+        near(s.hydraulic[0],reference,1.e-7,"line equilibrium vs step rate");
+        b.flight.engines[2].n2=0.;
+        b.flight.engines[2].running=false;
+        for(int k=0;k<rate;++k)b.step();
+        check(s.hydraulic[0]<1.e-8 && s.pump_l_s[0]==0. && s.hydraulic[1]>.99,"lost both pumps on one side");
+        std::cout<<"hydraulic "<<rate<<" Hz worst energy "<<b.fluid_error
+                 <<" J volume "<<b.volume_error<<" L\n";
+    }
+    set_physics_hz(previous);
+}
+
+void generator_branches(){
+    for(auto id:{"Trident-1E","Tu-154"}){
+        Bench b(id);
+        auto frame=std::make_unique<Structure>(airframe(id));
+        const auto* third=installation(id,"generator3");
+        check(third!=nullptr,"missing third generator");
+        frame->crush(third->carrier,third->center,{0.,40.,0.},.04,18000.);
+        frame->update(b.flight,b.system.state(),{});
+        b.damage=frame->effects();
+        std::cout<<id<<" generator health 1/3, bus "<<b.damage.generator_health[0]<<"/"
+                 <<b.damage.generator_health[2]<<"/"<<b.damage.distribution<<"\n";
+        check(b.damage.generator_health[2]<.99 && b.damage.generator_health[0]==1. &&
+              b.damage.distribution==1.,"third generator damaged main bus or first generator");
+        b.damage.generator_health.fill(0.);
+        b.damage.generator_health[2]=1.;
+        b.command.battery=false;
+        check(b.step().generator && b.system.state().powered,"third generator was not independently wired");
+    }
 }
 
 void depletion(){
@@ -299,6 +465,10 @@ int main(){
         unequal_intervals();
         electrical_loads();
         separate_circuits();
+        local_hydraulics();
+        moving_line();
+        flow_rates();
+        generator_branches();
         depletion();
         const double supported=pickup_test(480,0.,1.6);
         const double uncovered=pickup_test(480,1.3,1.6);

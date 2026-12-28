@@ -256,6 +256,15 @@ struct MaterialGrid {
     static int at(const PartState&,Vec p);
 };
 
+// Fitted pressure tube in material coordinates. The aircraft model does
+// not encode OEM routes. Dimensions are bore radius and wall thickness (m).
+struct HydraulicRun {
+    int circuit,carrier;
+    Vec start,end;
+    double radius,wall;
+    double section()const{return std::numbers::pi*radius*radius;}
+};
+
 struct InstalledUnit {
     const Installation* fit;
     double health=1.,exposure=0.,threshold=1.;
@@ -283,6 +292,7 @@ public:
     static constexpr int openings_per_part=14;
     const std::vector<Opening>& openings(int id)const{return openings_.at(id);}
     const std::vector<InstalledUnit>& installed()const{return equipment_;}
+    const std::vector<HydraulicRun>& hydraulic_runs()const{return hydraulic_runs_;}
     void reliability(unsigned seed,int mode);
     void retire();
     void wet_section(int id,double submerged,double h);
@@ -418,6 +428,10 @@ private:
     bool refine_=false;
     bool topology_dirty_=false;
     std::vector<InstalledUnit> equipment_;
+    std::vector<HydraulicRun> hydraulic_runs_;
+    std::array<std::vector<Opening>,2> line_tears_;
+    void fit_hydraulics();
+    double damage_lines(int id,Vec hit,double radius,double work,double weights);
     double hazard_rate_=0.;
     void outfit();
     void transmit(int part, Vec point, Vec impulse, double radius, double budget=-1.);

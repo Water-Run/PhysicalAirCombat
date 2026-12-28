@@ -449,6 +449,13 @@ func _structure(x:float,y:float,w:float,h:float)->void:
 
 # Do not replace a missing channel on a legacy recording with a live
 # reading or a zero. The source and units match the archived state.
+static func _line_readings(flow:Dictionary,i:int)->Array:
+    var rows:=[]
+    if flow.has("inventoryL"):rows.append(["回路剩余液量","%.2f L"%flow.inventoryL[i]])
+    if flow.has("openingM2"):rows.append(["管路等效破口","%.2f mm²"%(flow.openingM2[i]*1000000.)])
+    if flow.has("leakLps"):rows.append(["外泄流量","%.3f L/s"%flow.leakLps[i]])
+    return rows
+
 static func _supply_readings(tag:String,s:Dictionary)->Array:
     var rows:=[]
     if tag.begins_with("hydraulic"):
@@ -461,12 +468,16 @@ static func _supply_readings(tag:String,s:Dictionary)->Array:
             rows.append_array([["作动流量","%.3f L/s"%flow.actuatorLps[i]],
                 ["回流与泄漏","%.3f L/s"%flow.returnLps[i]],["蓄压储能","%.2f kJ"%(flow.storedJ[i]*.001)],
                 ["液压泵输出","%.2f kW"%(flow.pumpW[i]*.001)]])
+            rows.append_array(_line_readings(flow,i))
             if flow.unmetLps[i]>.0005:rows.append(["流量缺口","%.3f L/s"%flow.unmetLps[i]])
         return rows
     if s.has("volts"):rows.append(["母线电压","%.1f V"%s.volts])
     if s.has("current"):rows.append(["负载电流","%.1f A"%s.current])
     if tag.begins_with("generator") and s.has("generated"):
-        var amps:float=s.generated[int(tag.right(1))-1]
+        # Older tapes expose aggregate current for just two buses.
+        var index:=int(tag.trim_prefix("generator"))-1
+        if index<0 or index>=s.generated.size():return rows
+        var amps:float=s.generated[index]
         rows.append(["本路发电电流","%.1f A"%amps])
         if s.has("electrical"):rows.append(["本路输出","%.1f W"%(amps*s.electrical.sourceV)])
     elif s.has("electrical"):
@@ -587,6 +598,10 @@ func _select_part(part:int,child:=-1)->void:
             values.append(["塑性损失","%.3f %%"%(data.plastic*100.)])
         if data.get("openedM2",0.)>0.:
             values.append(["蒙皮撕开面积","%.1f cm²"%(data.openedM2*10000.)])
+        if child<0 and detail in [3,4] and s.has("hydraulics"):
+            var line:=detail-3
+            if s.has("pressure"):values.append(["主供回路压力","%.1f %%"%(100.*s.pressure[line])])
+            values.append_array(_line_readings(s.hydraulics,line))
         if tag=="airframe frames" or (child<0 and detail<3):
             values.append_array([["循环损伤","%.4f %%"%(data.get("cycles",0.)*100.)],["体积应变","%.2f %%"%(data.get("volumetric",0.)*100.)],["破裂单元","%d"%int(data.get("voids",0))]])
         if data.get("destroyed",false):

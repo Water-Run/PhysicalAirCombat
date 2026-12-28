@@ -58,6 +58,105 @@ const Installation* installation(std::string_view aircraft,std::string_view name
 
 void Structure::outfit(){
     for(const auto& i:catalog)if(spec_.id==i.model)equipment_.push_back({&i});
+    fit_hydraulics();
+}
+
+// The aircraft data provides ribs, hinge travel and some valve positions,
+// not survey data for the tubing. Fit two separated longitudinal runs,
+// each feeding its own wing behind the box and ahead of the hinge. In
+// motion each span still follows the same material map as the skin.
+void Structure::fit_hydraulics(){
+    const auto& plan=spec_.plan;
+    if(plan.count<2 || plan.division<=0 || plan.division>=plan.count)return;
+    const auto& keel=parts_[Keel];
+    const auto& tail=parts_[Tail];
+    const double root=plan.ribs[0].span,seam=plan.ribs[plan.division].span;
+    const double tip=plan.ribs[plan.count-1].span;
+    const double end=std::lerp(seam,plan.aileron_end_m>seam?std::min(tip,plan.aileron_end_m):tip,.58);
+    // Constant design flow velocity, matching the installed pump scaling.
+    const double bore=.0052*std::sqrt(hydraulic_scale(spec_));
+    for(int side=0;side<2;++side){
+        auto add=[&](int parent,Vec a,Vec b){
+            if((b-a).squared()>1.e-10)
+                hydraulic_runs_.push_back({side,parent,a,b,bore,.00042+.083*bore});
+        };
+        const auto aft=[&](double span){return plan.at(span).point(side,plan.hinge-.058,-.44);};
+        const auto* valve=installation(spec_.id,side?"hydraulic2":"hydraulic1");
+        const double sign=side?1.:-1.;
+        const auto join=valve?valve->center:aft(root);
+        const double x=sign*.46*std::min(root,keel.half.x);
+        const Vec trunk{x,keel.center.y-.48*keel.half.y,join.z};
+        const Vec joint{x,tail.center.y-.48*tail.half.y,tail.center.z-tail.half.z};
+        const Vec boundary{sign*root,join.y,join.z};
+        add(Keel,trunk,boundary);
+        add(RootL+side,boundary,join);
+        add(Keel,trunk,joint);
+        add(Tail,joint,{x,tail.center.y-.41*tail.half.y,tail.center.z+.56*tail.half.z});
+        double station=std::clamp(std::abs(join.x),root,seam);
+        add(RootL+side,join,aft(station));
+        // Split at both taper changes and the flex solver's stations.
+        // A long line cannot cut across a bent wing as a rigid chord.
+        for(int i=1;i<plan.count && station<end;++i){
+            const double next=std::min(plan.ribs[i].span,end);
+            if(next<=station)continue;
+            const bool outer=next>seam;
+            const int id=(outer?WingL:RootL)+side;
+            for(int j=1;j<ring_count-1;++j){
+                const auto x=std::lerp(outer?seam:root,outer?tip:seam,j/double(ring_count-1));
+                if(x>station && x<next){add(id,aft(station),aft(x));station=x;}
+            }
+            add(id,aft(station),aft(next));
+            station=next;
+        }
+    }
+}
+
+// A contact is a finite patch. Its centre can miss the tube axis yet
+// tear a wall. Test the swept material position before sharing local work.
+// A bend may hit two adjacent segments; count only one patch per circuit.
+double Structure::damage_lines(int id,Vec hit,double radius,double work,double weights){
+    if(id!=Keel && id!=Tail && (id<RootL || id>WingR))return weights;
+    struct Patch {Vec point;double area{},share{},radius{},wall{};};
+    std::array<Patch,2> patch{};
+    constexpr auto pi=std::numbers::pi;
+    const double contact=pi*radius*radius;
+    for(const auto& run:hydraulic_runs_)if(run.carrier==id){
+        const Vec a=material_point(id,run.start),v=material_point(id,run.end)-a;
+        const double u=saturate((hit-a).dot(v)/std::max(1.e-12,v.squared()));
+        const double distance=(hit-a-v*u).length();
+        const double gap=distance-(run.radius+.5*run.wall);
+        if(std::abs(gap)>=radius)continue;
+        const double width=std::sqrt(radius*radius-gap*gap);
+        const double overlap=std::min(pi*width*width,4.*width*(run.radius+run.wall));
+        auto& p=patch[run.circuit];
+        if(overlap>p.area)p={run.start+(run.end-run.start)*u,overlap,overlap/contact,run.radius,run.wall};
+    }
+    weights+=patch[0].share+patch[1].share;
+    // Equivalent metallic line stock follows the fuselage alloy, even in
+    // a composite wing. A parabolic work density across the contact has
+    // twice the mean at its centre. Only the portion above fracture opens.
+    const auto metal=section_material(spec_,Keel);
+    for(int i=0;i<2;++i){
+        const auto& p=patch[i];
+        if(p.area<=0. || p.share<=0.)continue;
+        const double assigned=.28*work*p.share/weights;
+        const double cost=metal.specific_work()*metal.density*p.wall;
+        const double area=p.area*saturate(1.-cost*p.area/(2.*assigned));
+        if(area<=0.)continue;
+        Opening next{p.point,std::min(p.radius,std::sqrt(area/pi))};
+        auto& tears=line_tears_[i];
+        const auto found=std::find_if(tears.begin(),tears.end(),[&](const Opening& old){
+            const double reach=old.radius+next.radius;
+            return (old.center-next.center).squared()<reach*reach;
+        });
+        // Re-contacting an open cut does not duplicate its area.
+        if(found==tears.end())tears.push_back(next);
+        else if(next.radius>found->radius)*found=next;
+        double total=0.;
+        for(const auto& tear:tears)total+=tear.radius*tear.radius;
+        if(total>=p.radius*p.radius)tears.assign(1,{next.center,p.radius});
+    }
+    return weights;
 }
 void Structure::reliability(unsigned seed,int mode) {
     const double exposure_per_hour[]={0.,.000044,.92,24.};
@@ -83,6 +182,7 @@ void Structure::damage_equipment(int id,Vec hit,double radius,double work){
         return 1./std::pow(1.+gap.squared()/(range*range),2.);
     };
     for(const auto& item:equipment_)if(item.fit->carrier==id)denominator+=weight(*item.fit);
+    denominator=damage_lines(id,hit,radius,work,denominator);
     for(auto& item:equipment_)if(item.fit->carrier==id){
         const auto& fit=*item.fit;
         const auto h=fit.half;
@@ -109,6 +209,17 @@ void Structure::age_equipment(const FlightState&) {
 }
 
 void Structure::route_equipment(){
+    if(!terminal_){
+        // The pump sees a single equivalent feed section. A detached
+        // carrier leaves an open end at its last connected neighbour.
+        auto& area=effects_.hydraulic_opening_m2;
+        for(int i=0;i<2;++i)for(const auto& cut:line_tears_[i])
+            area[i]+=std::numbers::pi*cut.radius*cut.radius;
+        for(const auto& run:hydraulic_runs_){
+            auto& a=area[run.circuit];
+            a=parts_[run.carrier].detached?run.section():std::min(a,run.section());
+        }
+    }
     for(const auto& unit:equipment_){
         const auto& fit=*unit.fit;
         const double h=terminal_||parts_[fit.carrier].detached?0.:unit.health;
@@ -118,7 +229,10 @@ void Structure::route_equipment(){
         else if(name=="battery")effects_.battery_health=h;
         else if(name=="power")effects_.distribution=h;
         else if(name.starts_with("hydraulic"))effects_.hydro_health[name.back()-'1']*=h;
-        else if(name.starts_with("generator"))effects_.generator_health[name.back()-'1']=h;
+        else if(name.starts_with("generator")){
+            for(int i=0;i<spec_.engine_count;++i)if(engine_part(i)==fit.carrier)
+                effects_.generator_health[i]=h;
+        }
         else if(name.starts_with("tank")){
             const int tank=name.back()-'1';
             effects_.fuel_path[tank]=h;
