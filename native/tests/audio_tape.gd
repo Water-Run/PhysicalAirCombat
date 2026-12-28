@@ -9,12 +9,13 @@ const FRAMES:=144
 
 func _initialize()->void:
     var args:=OS.get_cmdline_user_args()
-    if DisplayServer.get_name()!="headless" or OS.get_environment("PAC_SOUND_TEST")!="isolated" or args.size()!=1:
+    var high:=args.size()==2 and args[0]=="B737-800" and args[1]=="--height39"
+    if DisplayServer.get_name()!="headless" or OS.get_environment("PAC_SOUND_TEST")!="isolated" or (args.size()!=1 and not high):
         quit(2)
         return
     var runtime:RefCounted=ClassDB.instantiate("FlightRuntime")
     if not runtime.open(ProjectSettings.globalize_path("res://../data")):quit(2);return
-    var ok:=record(runtime,args[0])
+    var ok:=record(runtime,args[0],high)
     runtime.close()
     quit(0 if ok else 3)
 
@@ -27,7 +28,7 @@ static func present(file:FileAccess,frame:Dictionary,packet:String,events:Array)
     audio.events=events.duplicate()
     file.store_line(JSON.stringify(audio,"",false,true))
 
-func record(runtime:RefCounted,model:String)->bool:
+func record(runtime:RefCounted,model:String,high:bool)->bool:
     var contact:=model=="B737-800"
     var drop:=model=="F-15C"
     var wet_impact:=false
@@ -35,6 +36,9 @@ func record(runtime:RefCounted,model:String)->bool:
         "assist":false,"assistLevel":0,"physicsHz":RATE,"loadout":3,"fuel":.75,"hour":11.,
         "sandbox":1,"testHeight":26. if contact else 1700.,"testSpeed":142. if contact else 119.,
         "testSink":23. if contact else 0.,"testBank":46. if contact else 0.,"testPitch":-13. if contact else 2.}
+    if high:
+        config.testHeight=39.
+        config.hour=10.16
     if drop:
         config.merge({"centerTank":17,"externalFuel":.5,"weather":0,
             "testHeight":12.,"testSpeed":126.,"testPitch":4.},true)
@@ -88,5 +92,6 @@ func record(runtime:RefCounted,model:String)->bool:
             events.clear()
     playback.finish()
     replay.close()
-    print("Acoustic tape ",model," steps=",FRAMES*STEP," updates=",FRAMES," events=",tape.event_count)
+    print("Acoustic tape ",model," height_m=",config.testHeight," steps=",FRAMES*STEP,
+        " updates=",FRAMES," events=",tape.event_count)
     return true

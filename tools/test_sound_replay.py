@@ -27,14 +27,17 @@ def main():
     parser.add_argument("renderer", type=Path, help="acoustic_sources executable")
     parser.add_argument("--output", type=Path, default=ROOT / "local/acoustic-review")
     args = parser.parse_args()
-    for model in ("MiG-29A", "B737-800", "F-15C"):
+    cases = [("MiG-29A", False), ("B737-800", False), ("B737-800", True), ("F-15C", False)]
+    for model, high in cases:
+        destination = args.output / "height39" if high else args.output
+        extra = ["--height39"] if high else []
         with tempfile.TemporaryDirectory(prefix="pac-sound-") as profile:
             run([args.godot, "--headless", "--disable-crash-handler", "--path", str(ROOT / "native"),
-                 "-s", "res://tests/audio_tape.gd", "--", model], profile)
+                 "-s", "res://tests/audio_tape.gd", "--", model, *extra], profile)
             live, = Path(profile).rglob("acoustic-fixture/live.txt")
-            run([str(args.renderer.resolve()), str(ROOT), str(args.output.resolve()),
+            run([str(args.renderer.resolve()), str(ROOT), str(destination.resolve()),
                  str(live), str(live.with_name("replay.txt"))], profile)
-            with wave.open(str(args.output / f"archive-{model}.wav"), "rb") as f:
+            with wave.open(str(destination / f"archive-{model}.wav"), "rb") as f:
                 assert f.getnchannels() == 2 and f.getframerate() == 48000 and f.getsampwidth() == 2
                 assert f.getnframes() == 115200
 
