@@ -6,7 +6,7 @@
     "cameras": [[29.876,14.938,6.402,0.388,-0.776,0.97,24,-22]],
     "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:F-15C","caption":"高空侧转","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-15C"],"position":[26.00246,119.30392033,9584.237],"angles":[1.9453,3.7921,80.0183],"speed":276.8672,"mach":0.9188,"image_sha256":"59cf98b9111e90a7f47610a7642b96890f56fc41553bfb26e0c73d0ebd4ef4a5"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-15C"],"position":[26.00246,119.30392033,9584.237],"angles":[1.9453,3.7921,80.0183],"speed":276.8672,"mach":0.9188,"image_sha256":"2e83bb8bc80316ec033faf4657d3c7fb616523173bd29dc2738f432c255cd113"}
   },
   "eagle-gear": {
     "start": {"aircraft":"F-15C","runway":0,"hour":18.18,"day":20634,"weather":1,"weatherSeed":34,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":5.1,"testBank":1.2,"testHeight":8.4,"testSpeed":100,"testSink":2.4,"testGear":true,"loadout":3,"fuel":0.7,"cover":0.23},
@@ -15,7 +15,7 @@
     "cameras": [[-11.4266,2.9294,-19.8268,0.4462,-1.2222,-1.6878,31.465,7]],
     "inputs": [[0,{"throttle":0.44},[["nav_lights",1],["landing_lights",1]]]],
     "gallery": {"subject":"air:F-15C","caption":"夕光落向跑道","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-15C"],"position":[26.00240663,119.30356359,14.003],"angles":[1.1839,5.0093,80.0064],"speed":100.1,"mach":0.2942,"image_sha256":"99c35b43cbf5a9f3422574ffebef15ce6163bb70bddc71396718dde060b45df6"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-15C"],"position":[26.00240663,119.30356359,14.003],"angles":[1.1839,5.0093,80.0064],"speed":100.1,"mach":0.2942,"image_sha256":"045f513d8770a4fb0c61fa85a6c088e28eda8a6ae1422cb3779f6da7ebde1e98"}
   },
   "eagle-turn": {
     "start": {"aircraft":"F-15C","runway":0,"hour":8.89,"day":20641,"weather":1,"weatherSeed":32,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":6,"testBank":-52,"testHeight":1473,"testSpeed":207,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7,"cover":0.344},
@@ -24,7 +24,7 @@
     "cameras": [[-28.809,14.55,-17.7704,-0.97,-0.5044,-1.261,24,-19]],
     "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:F-15C","caption":"山峦上空","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-15C"],"position":[26.00244308,119.30377714,1480.744],"angles":[-50.9692,5.5235,79.4165],"speed":206.6986,"mach":0.6178,"image_sha256":"f3e46558b9beac6d91d261acb80e668b957e95b08fa4f8d7c4df0667d8ecb438"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-15C"],"position":[26.00244308,119.30377714,1480.744],"angles":[-50.9692,5.5235,79.4165],"speed":206.6986,"mach":0.6178,"image_sha256":"f7b6ec7059f6c3d6f97468070a8469e79539d4a62b7085257a4ea1e942ee57cd"}
   },
   "eagle-night": {
     "start": {"aircraft":"F-15C","runway":1,"hour":18.89,"day":20634,"weather":0,"weatherSeed":28,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":-12,"testHeight":632,"testSpeed":190,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7},
@@ -33,7 +33,7 @@
     "cameras": [[-8.536,2.134,30.652,0,-0.2134,1.1252,21,9]],
     "inputs": [[0,{"throttle":1},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:F-15C","caption":"日落后的双发尾焰","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["F-15C"],"position":[24.53615718,118.11715825,646.341],"angles":[-11.9848,3.9952,51.6421],"speed":189.7052,"mach":0.5616,"image_sha256":"822bf0a46dd8d26deb366d1db172d11a7169c2cb04bae3320d5a242807fea0e1"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["F-15C"],"position":[24.53615718,118.11715825,646.341],"angles":[-11.9848,3.9952,51.6421],"speed":189.7052,"mach":0.5616,"image_sha256":"c41c11fd2d0100b1cacb97c5a93755752c5558c0437c3eccddf126fce73f1c8f"}
   },
   "eagle-formation": {
     "start": {"aircraft":"F-15C","scenario":4,"opponent":"F-15C","wingman":"F-15C","airStart":{"height":8620,"speed":316,"lateral":16.5,"trail":17.5,"step":3},"hour":5.76,"day":20620,"weather":1,"weatherSeed":33,"humidity":100,"physicsHz":240,"fuel":0.66,"cover":0.61},
@@ -43,6 +43,6 @@
     "ticks": [540],
     "cameras": [[12,8,71,-1,-3,14,31,12]],
     "gallery": {"subject":"air:F-15C","caption":"曙光  ·  三机高速编队","focus":[0.48,0.46]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-15C"],"position":[26.01029899,119.35321339,8630.982],"angles":[-0.0032,1.0612,80.0017],"speed":314.6465,"mach":1.0302,"image_sha256":"237a639d1a898ae40f4a4d2b6bff1092bdb6f42ddf46a66cad2fc3f65533ff41"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-15C"],"position":[26.01029899,119.35321339,8630.982],"angles":[-0.0032,1.0612,80.0017],"speed":314.6465,"mach":1.0302,"image_sha256":"27c5a0add936632fdefce5268a6efc3ac3672f00a625bc162a4eb010f6fac93a"}
   }
 }

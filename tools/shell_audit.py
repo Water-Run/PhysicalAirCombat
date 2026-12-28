@@ -247,6 +247,15 @@ def audit(key, res=180, strict=False):
             skin_tris = tris[skin_mask]
             skin_scene = EmbreeScene()
             TriangleMesh(skin_scene, verts, np.ascontiguousarray(skin_tris, np.int32))
+            # Guided panels meet another leaf at the ends and the outer
+            # seal along the side. Rays outside the panel bounds cannot
+            # hit that panel itself. Keep a separate static skin check so
+            # that two leaves floating together never validate each other.
+            leaves = None
+            if any(node["name"] == "sliding door" for node in nodes):
+                leaves = EmbreeScene()
+                mask = np.array([m[2] == "door" for m in meta], dtype=bool)
+                TriangleMesh(leaves, verts, np.ascontiguousarray(tris[mask], np.int32))
             for i, node in enumerate(nodes):
                 if node["name"] not in DOOR_LABELS:
                     continue
@@ -297,6 +306,11 @@ def audit(key, res=180, strict=False):
                         edge_y.append(pts[delta<=delta.min()+1.e-6,1].min())
                     gap = np.abs(hit_y-np.asarray(edge_y))
                     near = valid_e & (gap <= 0.09)
+                    if node["name"] == "sliding door" and np.any(near):
+                        adjacent = leaves.run(org, rays, query="DISTANCE")
+                        # Match the neighbouring leaf to 9 mm, one tenth
+                        # of the curved shell allowance at the 45 mm offset.
+                        near |= np.abs(ys + adjacent - np.asarray(edge_y)) <= .009
                     if np.count_nonzero(near) < 3:
                         gaps = gap[valid_e] if np.any(valid_e) else np.array([9.99])
                         door_gaps.append({

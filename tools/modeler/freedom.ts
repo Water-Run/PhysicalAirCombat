@@ -91,10 +91,8 @@ export class Freedom {
     loft(aft,p.body,ribs.slice(80),52,arc,[0,0,0],limits);
     rod(forward,p.chrome,[0,-.202,spec.nose_m],[0,-.202,-7.73],.009,.027,16);
     rod(forward,p.black,[0,-.202,-7.812],[0,-.202,-7.671],.026,.036,18);
-    for(const z of [-6.57,-5.367,-4.185,-1.82,2.68,5.318]){
-      const carrier=z<-4.19?forward:z>2?aft:center;
-      hoop(carrier,p.steel,toStation(z),.0047);
-    }
+    // Skin butt joints are engraved in the material. The load-bearing
+    // ring frames stay inside the shell and remain visible in cutaway.
     // Anti-glare insert conforms to the taper. No coplanar offset panels.
     const shield=ribs.filter(r=>r[0]>=-6.676&&r[0]<=-3.66)
       .map(r=>[r[0],r[1]+.003,r[2],r[3]+.004,0,r[5]] as Station);

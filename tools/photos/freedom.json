@@ -3,19 +3,19 @@
     "start": {"aircraft":"F-5A","runway":0,"hour":17.11,"day":20637,"weather":2,"weatherSeed":93,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":14,"testHeight":10482,"testSpeed":277,"testSink":0,"testGear":false,"loadout":3,"fuel":0.7,"humidity":95,"cover":0.72},
     "ticks": [48],
     "stride": 12,
-    "cameras": [[4.5792,2.592,19.2528,0.36,-0.8784,1.1952,24.955,6]],
+    "cameras": [[-8.15,1.84,-18.36,0.47,-0.273,-1.76,23.0,9.0]],
     "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:F-5A","caption":"海天之间","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-5A"],"position":[26.00245938,119.30392036,10488.265],"angles":[13.6071,3.5099,80.0812],"speed":276.2705,"mach":0.9289,"image_sha256":"705425dd48fa5dd0b2b9f11957f7eb5ae702b873648465ea0f8690ebe4f56a8d"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-5A"],"position":[26.00245938,119.30392036,10488.265],"angles":[13.6071,3.5099,80.0812],"speed":276.2705,"mach":0.9289,"image_sha256":"46a3933553223f0f6eeb8b8db79efd927b186fc8843963a308042ff35da98ee7"}
   },
   "freedom-gear": {
     "start": {"aircraft":"F-5A","runway":0,"hour":17.81,"day":20638,"weather":1,"weatherSeed":66,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":5.1,"testBank":1.2,"testHeight":11.6,"testSpeed":100,"testSink":2.4,"testGear":true,"loadout":3,"fuel":0.7,"cover":0.23},
     "ticks": [48],
     "stride": 12,
-    "cameras": [[3.5136,1.8144,18.3024,0.72,-0.1872,1.0656,25,-6]],
+    "cameras": [[-12.95,2.122,-14.3,0.4,-0.557,-0.94,26.0,-6.0]],
     "inputs": [[0,{"throttle":0.44},[["nav_lights",1],["landing_lights",1]]]],
     "gallery": {"subject":"air:F-5A","caption":"着陆前的最后一段","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-5A"],"position":[26.00240656,119.3035631,17.18],"angles":[1.154,4.8612,80.0077],"speed":100.0241,"mach":0.294,"image_sha256":"26fd1e3298cc168e1d8c1a83c7322eed00289e2776570b35f3c0ccfa96029178"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["F-5A"],"position":[26.00240656,119.3035631,17.18],"angles":[1.154,4.8612,80.0077],"speed":100.0241,"mach":0.294,"image_sha256":"373fef7b4090612f432730fb3923a6550cf0c46719ed28f3ea6cd6b02379880b"}
   },
   "freedom-turn": {
     "start": {"aircraft":"F-5A","runway":1,"hour":6.87,"day":20645,"weather":1,"weatherSeed":36,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":6,"testBank":-47,"testHeight":1236,"testSpeed":207,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7,"cover":0.344},
@@ -24,7 +24,7 @@
     "cameras": [[-4.1472,12.7152,20.0448,-0.9792,-0.1872,0.936,28,-14]],
     "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:F-5A","caption":"海岸转弯","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["F-5A"],"position":[24.53618028,118.11718197,1251.537],"angles":[-45.8582,5.0955,51.3725],"speed":206.762,"mach":0.6164,"image_sha256":"fc07e98f7b94fc245b590142d345c6e46cad94b01039ba7d6825ce62e6abf678"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["F-5A"],"position":[24.53618028,118.11718197,1251.537],"angles":[-45.8582,5.0955,51.3725],"speed":206.762,"mach":0.6164,"image_sha256":"dbfa78282b612821c1617a3ecff98ca4a2920b0b4140c628ae8bd2653f3226c0"}
   },
   "freedom-night": {
     "start": {"aircraft":"F-5A","runway":1,"hour":18.76,"day":20638,"weather":1,"weatherSeed":36,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":-12,"testHeight":632,"testSpeed":190,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7},
@@ -33,6 +33,6 @@
     "cameras": [[-6.336,1.584,22.752,0,-0.1584,0.8352,21,9]],
     "inputs": [[0,{"throttle":1},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:F-5A","caption":"落日余晖","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["F-5A"],"position":[24.53615951,118.11715644,646.34],"angles":[-11.7159,3.422,51.555],"speed":189.4921,"mach":0.561,"image_sha256":"51bb339a63bf9774e20212ad14c1793bef50f68ba8e4d72ffa4afb6b28b92242"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["F-5A"],"position":[24.53615951,118.11715644,646.34],"angles":[-11.7159,3.422,51.555],"speed":189.4921,"mach":0.561,"image_sha256":"96efc4c38c327b09cbbdee53d543752e71c5dda315022354e6f1f355158c7ede"}
   }
 }

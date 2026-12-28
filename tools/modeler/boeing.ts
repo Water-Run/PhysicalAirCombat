@@ -8,7 +8,7 @@ import * as T from "three";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "./bays";
 import {batch,box,bulb,clamp,color,disc,foil,group,hoop,lerp,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,line,verticalHinge,type Station,type Rib,type V} from "./geometry";
-import {Paints,wingletPaint} from "./livery";
+import {Paints,wingletPaint,nacellePaint} from "./livery";
 import {equipment} from "./aircraft";
 import {glaze,type Window} from "./glazing";
 import {smoothLoft} from "./sections";
@@ -531,6 +531,8 @@ export class Boeing {
   }
   engines(){
     const p=this.paint;
+    // The two fan cowls have the same access panels and share a paint atlas.
+    const enamel=nacellePaint(shape.fan[3][0],shape.fan.at(-1)![0]);
     for(const [i,side] of [-1,1].entries()){
       const pod=this.parts[7+i];
       const [cz,cx,cy]=spec.engines[i].point;
@@ -541,25 +543,46 @@ export class Boeing {
       // A complete annulus closes the bypass at its trailing edge.
       const lip=color("#bbc2c6",.238,.784);
       const composite=color("#52606c",.408,.471);
-      loft(fanCowl,lip,profile.slice(0,10),80);
-      loft(fanCowl,p.plain,profile.slice(9),80);
+      // The accessory gearbox bulges at the lower corners. The upper
+      // arc stays round. Preserve each measured width and lowest point.
+      const skin=(paint:T.Material,stations:Station[],inside=false)=>{
+        const surface_=loft(fanCowl,paint,stations,96);
+        const geometry=surface_.geometry,xyz=geometry.attributes.position;
+        for(let j=0;j<xyz.count;j++){
+          const r=stations[Math.floor(j/97)];
+          const angle=tau*(j%97)/96-Math.PI;
+          const lower=Math.max(0,-Math.cos(angle));
+          const taper=inside?clamp((cz-1.65-r[0])/.223):clamp((cz+1.296-r[0])/.91);
+          const bias=lower*lower*taper;
+          const q=sectionPoint([r[0],r[1],r[2],r[3],cx,(r[5]??1)-bias*.209],angle);
+          xyz.setXYZ(j,...q);
+        }
+        geometry.computeVertexNormals();
+        const normals=geometry.attributes.normal;
+        for(let i=0;i<xyz.count;i+=97){
+          const n=new T.Vector3().fromBufferAttribute(normals,i)
+            .add(new T.Vector3().fromBufferAttribute(normals,i+96)).normalize();
+          normals.setXYZ(i,n.x,n.y,n.z);normals.setXYZ(i+96,n.x,n.y,n.z);
+        }
+      };
+      skin(lip,profile.slice(0,10));
+      skin(enamel,profile.slice(9));
       const inner:Station[]=[
         rows[0],[cz-1.865,.786,cy-.709,cy+.800,cx,.953],
         [cz-1.819,.772,cy-.712,cy+.788,cx,.977],
         [cz-1.666,.768,cy-.738,cy+.786,cx,.986],
         [cz-1.24,.771,cy-.758,cy+.784,cx],
         [cz-.891,.767,cy-.757,cy+.777,cx]];
-      loft(fanCowl,lip,inner.slice(0,3),80);
-      loft(fanCowl,composite,inner.slice(2,4),80);
-      loft(fanCowl,p.darkMetal,inner.slice(3),80);
-      for(const r of [rows[3],rows[6],rows[7],rows[9]])hoop(fanCowl,p.steel,r,.006,-Math.PI,Math.PI,72);
-      for(const a of [1.57,3.0,4.71]){
-        line(fanCowl,p.steel,profile.slice(9).map(r=>sectionPoint(r,a)),.005,6,1);
-      }
-      for(let j=0;j<5;j++){
-        const r=station(profile,cz-1.37+.256*j);
-        const at=sectionPoint(r,side*1.985);
-        bulb(fanCowl,p.steel,at,[.016,.038,.081],10);
+      skin(lip,inner.slice(0,3),true);
+      skin(composite,inner.slice(2,4),true);
+      skin(p.darkMetal,inner.slice(3),true);
+      // Keep the rolled lip smooth across the split between its inner
+      // and outer wall. The closed latches sit on the lower split line.
+      for(const dz of [-1.178,-.732,-.31,.311,.811]){
+        const r=station(profile,cz+dz),y=r[2];
+        box(fanCowl,p.frame,[cx,y-.001,r[0]],[.142,.007,.055],.002);
+        box(fanCowl,p.steel,[cx,y-.005,r[0]],[.094,.008,.031],.003);
+        for(const s of [-1,1])bulb(fanCowl,p.chrome,[cx+s*.058,y-.006,r[0]],[.007,.003,.007],8);
       }
       const fan=group(pod,"front fan",[cx,cy+.009,cz-1.069]);
       fan.userData.engine=i;fan.userData.side=side;
@@ -591,7 +614,9 @@ export class Boeing {
         mesh(fan,surface(verts,uv,idx),composite);
         line(fan,p.steel,edge,.0035,5,1);
       }
-      this.animate.push(s=>{fan.rotation.z=side*s.time*s.power[i]*62;});
+      // Both inlets look into the same handed rotor. This pose is
+      // for the offline stand. The runtime consumes integrated N1 phase.
+      this.animate.push(s=>{fan.rotation.z=s.time*s.power[i]*62;});
       const rear=group(pod,"bypass and exhaust");
       const outer=rows.at(-1)!;
       const rearLip:Station=[cz+1.53,.876,cy-.795,cy+.846,cx,.96];
@@ -631,8 +656,16 @@ export class Boeing {
       // Short nacelle strake on the inboard face.
       const q=(dz:number,a:number)=>sectionPoint(station(profile,cz+dz),-side*a);
       const edgeA=q(-1.32,.973),edgeB=q(-.47,1.022);
-      quad(neck,p.plain,[edgeA,edgeB,[edgeB[0]-side*.256,edgeB[1]+.09,edgeB[2]-.048],
-                          [edgeA[0]-side*.052,edgeA[1]+.011,edgeA[2]+.062]]);
+      const lipA:V=[edgeA[0]-side*.052,edgeA[1]+.011,edgeA[2]+.062];
+      const lipB:V=[edgeB[0]-side*.256,edgeB[1]+.09,edgeB[2]-.048];
+      const lift=(p:V,h:number):V=>[p[0]+side*.004,p[1]+h,p[2]];
+      const upper:[V,V,V,V]=[lift(edgeA,.009),lift(edgeB,.012),lipB,lipA];
+      const lower:[V,V,V,V]=[lift(edgeA,-.012),lift(edgeB,-.014),lipB,lipA];
+      quad(neck,p.plain,upper);quad(neck,p.plain,[lower[3],lower[2],lower[1],lower[0]]);
+      for(const j of [0,1]){
+        const at=upper[j],base=lower[j],tip=j===0?lipA:lipB;
+        mesh(neck,surface([...at,...base,...tip],[0,0,0,1,1,0],[0,1,2]),p.plain);
+      }
     }
   }
   empennage(){

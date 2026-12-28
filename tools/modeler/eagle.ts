@@ -158,7 +158,10 @@ export class Eagle {
       }
       const sideSeal=group(body,"inner pressure rail");
       for(let j=1;j<channel.length;j++){
-        const a=channel[j-1],b=channel[j];
+        // Terminate the rigid tub at the underside of the fixed sill.
+        // The retainer and its locking lugs move above this return.
+        const seat=(t:V):V=>[t[0]-side*.021,t[1]-.052,t[2]];
+        const a=seat(channel[j-1]),b=seat(channel[j]);
         const low=(t:V):V=>[side*.334,.73,t[2]];
         const four:[V,V,V,V]=[a,b,low(b),low(a)];
         if(side>0)four.reverse();

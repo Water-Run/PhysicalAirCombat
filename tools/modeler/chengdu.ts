@@ -181,9 +181,8 @@ export class Chengdu {
       }
       mesh(center,surface(xyz,uv,idx),p.belly);
     }
-    for(const z of [-6.35,-4.85,-2.85,-.60,1.80,3.95,5.35]){
-      hoop(z<-2.85?fore:z>2.5?aft:center,p.steel,toStation(z),.0045);
-    }
+    // Barrel laps are flush and live in the finish map. A tube at a row
+    // of skin vertices occludes the entire neighbouring strip in the bake.
     // Raised dorsal spine running from the rear-hinged canopy to the fin root,
     // with a tapered solid front bulkhead cap closing cleanly behind the canopy.
     // Both barrels cross the cockpit. Remove the top skin inside the tub
@@ -479,25 +478,48 @@ export class Chengdu {
     const c=make(0),f=make(1),a=make(2);
     for(const r of fuselage.slice(1,-1)){
       const g=r[0]<-2.85?f:r[0]>2.5?a:c;
-      hoop(g,p.steel,[r[0],r[1]*.84,r[2]+.06,r[3]-.06],.014,-Math.PI,Math.PI,18);
+      // At the forward lip the frame is a thin annulus between the duct
+      // and the outer barrel, not a circular rib across the airflow.
+      if(r[0]<-6)hoop(g,p.steel,[r[0],r[1]-.034,r[2]+.034,r[3]-.034,0,r[5]],.012,-Math.PI,Math.PI,44);
+      else if(r[0]>.257 && r[0]<1.168){
+        // The main wheel pockets interrupt the lower arc. Close the web
+        // above the retracted gear instead of crossing the bay walls.
+        const halfWidth=r[1]*.84,top=r[3]-.06;
+        const run:V[]=[];
+        for(let j=0;j<=36;j++){
+          const a=2.01*(j/18-1);
+          run.push(sectionPoint([r[0],halfWidth,r[2]+.06,top],a));
+        }
+        line(g,p.steel,run,.014,8,1);
+        rod(g,p.steel,run[0],run[36],.014,.014,10);
+      }else hoop(g,p.steel,[r[0],r[1]*.84,r[2]+.06,r[3]-.06],.014,-Math.PI,Math.PI,18);
     }
     // Continuous stringers tie the ring frames together. Follow the
     // curved barrel and split them at the same stations as the hull.
-    for(const [group_,from,to] of [[f,0,5],[c,5,10],[a,10,14]] as const){
+    // The first full frame is aft of the annular inlet. Keep the
+    // pressure-shell stringers clear of its rolled, open front edge.
+    for(const [group_,from,to] of [[f,1,5],[c,5,10],[a,10,14]] as const){
       for(let k=0;k<14;k++){
         const angle=tau*(k+.5)/14;
         if(group_===f && Math.cos(angle)>.48)continue;
-        const segments=fuselage.slice(from,to+1).map(r=>sectionPoint([r[0],r[1]*.887,r[2]+.072,r[3]-.073],angle));
+        const segments=fuselage.slice(from,to+1).map(r=>{
+          const q=sectionPoint([r[0],r[1]*.887,r[2]+.072,r[3]-.073],angle);
+          // Run the side longerons above the inboard wheel pocket.
+          if(group_===c && Math.abs(q[0])>.486 && q[1]<-.165 && r[0]>=-.6 && r[0]<=1.8)q[1]=-.185;
+          return q;
+        });
         line(group_,p.steel,segments,.011,6);
       }
     }
     for(const s of [-1,1]){
       // Intake divides around the pressure cell and rejoins ahead of
       // the compressor. Section widths are an internal volume estimate.
-      const channel:Station[]=[[-4.794,.145,-.342,.312,s*.183],[-4.546,.147,-.364,.264,s*.294],
-        [-4.147,.114,-.401,.246,s*.418],[-3.48,.123,-.418,.249,s*.465],
-        [-2.85,.127,-.411,.27,s*.456],[-2.27,.151,-.412,.291,s*.426],
-        [-1.38,.17,-.416,.256,s*.375],[.476,.18,-.421,.214,s*.299],[1.384,.154,-.287,.331,s*.162]];
+      // The round barrel narrows towards its lower quadrant. Follow the
+      // inside wall around the cockpit and lift the return over the wells.
+      const channel:Station[]=[[-4.724,.145,-.322,.287,s*.181],[-4.546,.139,-.338,.264,s*.291],
+        [-4.147,.112,-.35,.246,s*.396],[-3.48,.118,-.355,.249,s*.424],
+        [-2.85,.125,-.364,.27,s*.425],[-2.27,.149,-.372,.291,s*.406],
+        [-1.38,.17,-.383,.256,s*.361],[.476,.18,-.183,.25,s*.297],[1.384,.154,-.19,.331,s*.162]];
       loft(f,p.darkMetal,channel.slice(0,5),24);
       loft(c,p.darkMetal,channel.slice(4),24);
       for(const q of channel.slice(1,-1))hoop(q[0]<-2.85?f:c,p.steel,q,.008);
@@ -507,13 +529,20 @@ export class Chengdu {
           [s*.438,y,1.39],[s*.39,y+.07,2.928]],.011,8);
       }
       const root=make(3+(s>0?1:0)),tip=make(5+(s>0?1:0));
-      const row=(r:Rib,u:number):V=>[r[0]*s,r[3],lerp(r[1],r[2],u)];
+      // Set the end of the web behind the rolled root seam. The
+      // transverse rods must finish inside the first rib, not on its edge.
+      const row=(r:Rib,u:number):V=>{
+        if(r!==ribs[0])return [r[0]*s,r[3],lerp(r[1],r[2],u)];
+        const v=.064;
+        return [lerp(r[0],ribs[1][0],v)*s,lerp(r[3],ribs[1][3],v),
+          lerp(lerp(r[1],r[2],u),lerp(ribs[1][1],ribs[1][2],u),v)];
+      };
       const ribs=plan.ribs as Rib[];
       for(let i=0;i+1<ribs.length;i++){
         const section=i<plan.division?root:tip;
         for(const u of [.26,.62])rod(section,p.steel,row(ribs[i],u),row(ribs[i+1],u),.021,.012,8);
         for(let k=0;k<3;k++){
-          const q=ribs[i].map((v,j)=>lerp(v,ribs[i+1][j],k/3)) as Rib;
+          const q=k===0?ribs[i]:ribs[i].map((v,j)=>lerp(v,ribs[i+1][j],k/3)) as Rib;
           rod(section,p.frame,row(q,.15),row(q,.751),.014,.011,8);
         }
       }

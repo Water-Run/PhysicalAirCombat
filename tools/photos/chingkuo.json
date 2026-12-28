@@ -6,7 +6,7 @@
     "inputs": [[0,{"throttle":1},[["nav_lights",1],["landing_lights",0]]]],
     "cameras": [[9.28,4.91,16.47,-0.297,-0.39,0.517,24.95,-1.12]],
     "gallery": {"subject":"air:F-CK-1A","caption":"破晓加力","focus":[0.49,0.462]},
-    "capture": {"width":2560,"quality":3,"settle":28,"field":"RCSS","position":[25.06943202,121.55552967,10077.738],"speed":335.3717,"mach":1.1209,"cameraPosition":[25.069355191253,121.555361440385,10082.3177014765],"hour":5.68109722222222,"environmentTime":3.95,"wind":[-2.6086,1.3619,0.2713],"angles":[-5.4205,4.0772,90.8949],"aircraft":["F-CK-1A"],"subjects":[{"id":"F-CK-1A","slot":0.0,"stores":[29,29,30,30]}],"image_sha256":"8a97a95d1317f085186166386426cf738e7dff34299e21a36aae89b904a0cd87"}
+    "capture": {"width":2560,"quality":3,"settle":28,"field":"RCSS","position":[25.06943202,121.55552967,10077.738],"speed":335.3717,"mach":1.1209,"cameraPosition":[25.069355191253,121.555361440385,10082.3177014765],"hour":5.68109722222222,"environmentTime":3.95,"wind":[-2.6086,1.3619,0.2713],"angles":[-5.4205,4.0772,90.8949],"aircraft":["F-CK-1A"],"subjects":[{"id":"F-CK-1A","slot":0.0,"stores":[29,29,30,30]}],"image_sha256":"28b75667d5240ed1e452bdd6becfc3fb3e53cf3c1d0163351cb7fccf2e2007e3"}
   },
   "chingkuo-coast": {
     "start": {"aircraft":"F-CK-1A","runway":6,"hour":12.4,"day":20633,"weather":1,"weatherSeed":14,"physicsHz":240,"seed":16,"scenario":0,"sandbox":1,"assist":false,"testPitch":5.4,"testBank":47.33,"testHeight":2274,"testSpeed":218,"testSink":0,"testGear":false,"loadout":0,"fuel":0.56,"humidity":87,"cover":0.27,"stations":[28,28,31,31,29,29,30,30],"externalFuel":0.6},
@@ -15,7 +15,7 @@
     "inputs": [[0,{"throttle":0.77},[["nav_lights",1]]]],
     "cameras": [[10.8,7.96,-10.37,0.1,-0.43,-1.844,34,-8]],
     "gallery": {"subject":"air:F-CK-1A","caption":"澎湖上空的转弯","focus":[0.516,0.44]},
-    "capture": {"width":2560,"quality":3,"settle":28,"field":"RCQC","position":[23.55824122,119.62485973,2297.363],"speed":217.9597,"mach":0.6578,"cameraPosition":[23.5582937451584,119.625015127806,2295.95336019826],"hour":12.4000555555556,"environmentTime":0.2,"wind":[-1.0547,0.6416,0.1002],"angles":[46.4089,5.0615,18.4334],"aircraft":["F-CK-1A"],"subjects":[{"id":"F-CK-1A","slot":0.0,"stores":[28,28,31,31,29,29,30,30]}],"image_sha256":"9c9229d76479486fc0e61517556e84c633e8e196a532c6b888144f7a57940bdc"}
+    "capture": {"width":2560,"quality":3,"settle":28,"field":"RCQC","position":[23.55824122,119.62485973,2297.363],"speed":217.9597,"mach":0.6578,"cameraPosition":[23.5582937451584,119.625015127806,2295.95336019826],"hour":12.4000555555556,"environmentTime":0.2,"wind":[-1.0547,0.6416,0.1002],"angles":[46.4089,5.0615,18.4334],"aircraft":["F-CK-1A"],"subjects":[{"id":"F-CK-1A","slot":0.0,"stores":[28,28,31,31,29,29,30,30]}],"image_sha256":"31ba50757a143fec0633af274ab645f1326fb8e3ad304a25abab15755ddea98a"}
   },
   "chingkuo-return": {
     "start": {"aircraft":"F-CK-1A","runway":7,"hour":18.165,"day":20633,"weather":1,"weatherSeed":33,"physicsHz":240,"seed":16,"scenario":0,"sandbox":1,"assist":false,"testPitch":5.44,"testBank":0,"testHeight":6.77,"testSpeed":86,"testSink":1.95,"testGear":true,"loadout":3,"fuel":0.56,"humidity":87,"cover":0.34},
@@ -24,7 +24,7 @@
     "inputs": [[0,{"throttle":0.43},[["nav_lights",1],["landing_lights",1]]]],
     "cameras": [[8.327,-0.81,-17.91,1.007,-0.371,-2.85,24.21,-3.6]],
     "gallery": {"subject":"air:F-CK-1A","caption":"暮色中的跑道","focus":[0.502,0.455]},
-    "capture": {"width":2560,"quality":3,"settle":28,"field":"RCMQ","position":[24.27917639,120.62014528,207.369],"speed":86.3816,"mach":0.2544,"cameraPosition":[24.2790107944053,120.620073152276,208.214463677984],"hour":18.1650555555556,"environmentTime":0.2,"wind":[-0.6132,1.0577,0.0903],"angles":[-0.0054,5.2878,176.8275],"aircraft":["F-CK-1A"],"subjects":[{"id":"F-CK-1A","slot":0.0,"stores":[]}],"image_sha256":"caac59dc829a19f346e207fbea841258eddbb562ad5b951a9cb0ac94b1166724"}
+    "capture": {"width":2560,"quality":3,"settle":28,"field":"RCMQ","position":[24.27917639,120.62014528,207.369],"speed":86.3816,"mach":0.2544,"cameraPosition":[24.2790107944053,120.620073152276,208.214463677984],"hour":18.1650555555556,"environmentTime":0.2,"wind":[-0.6132,1.0577,0.0903],"angles":[-0.0054,5.2878,176.8275],"aircraft":["F-CK-1A"],"subjects":[{"id":"F-CK-1A","slot":0.0,"stores":[]}],"image_sha256":"3a11d930c4afabb99742ae5ebe329900765bd6de0e0afd398eac144ae0bdca22"}
   },
   "chingkuo-formation": {
     "start": {"aircraft":"F-CK-1A","scenario":4,"wingman":"F-5A","opponent":"F-20","weather":1,"runway":12,"hour":7.64,"day":20619,"seed":18,"physicsHz":240,"weatherSeed":86,"cover":0.51,"humidity":92,"fuel":0.68,"airStart":{"height":8935,"speed":248,"lateral":16.8,"trail":28.3,"step":1.3}},
@@ -34,6 +34,6 @@
     "minPeers": 2,
     "cameras": [[1.03,3.96,-21.61,0.831,-0.653,1.182,32.85,2.15]],
     "gallery": {"subject":"air:F-CK-1A","caption":"花莲云上编队","focus":[0.525,0.437]},
-    "capture": {"width":2560,"quality":3,"settle":28,"field":"RCYU","position":[24.05007876,121.63133813,8949.971],"speed":247.7442,"mach":0.8148,"cameraPosition":[24.05024790363,121.631441239539,8954.74295822888],"hour":7.64004166666667,"environmentTime":0.15,"wind":[-0.5587,0.7959,-0.0502],"angles":[-0.0037,2.1613,26.4917],"aircraft":["F-CK-1A","F-5A","F-20"],"subjects":[{"id":"F-CK-1A","slot":0.0,"stores":[29,29,30,30]},{"id":"F-5A","slot":1.0,"stores":[10,10]},{"id":"F-20","slot":2.0,"stores":[6,6,3,3]}],"image_sha256":"dac3ef150fad5b62bd5e511276256ad556575783edacf1d416fd6f1a1d3075b9"}
+    "capture": {"width":2560,"quality":3,"settle":28,"field":"RCYU","position":[24.05007876,121.63133813,8949.971],"speed":247.7442,"mach":0.8148,"cameraPosition":[24.05024790363,121.631441239539,8954.74295822888],"hour":7.64004166666667,"environmentTime":0.15,"wind":[-0.5587,0.7959,-0.0502],"angles":[-0.0037,2.1613,26.4917],"aircraft":["F-CK-1A","F-5A","F-20"],"subjects":[{"id":"F-CK-1A","slot":0.0,"stores":[29,29,30,30]},{"id":"F-5A","slot":1.0,"stores":[10,10]},{"id":"F-20","slot":2.0,"stores":[6,6,3,3]}],"image_sha256":"ffb6b4858393c1e39868a5366efc7c699bed5a2aeb0a1bcda2de4f4432a3e7a7"}
   }
 }

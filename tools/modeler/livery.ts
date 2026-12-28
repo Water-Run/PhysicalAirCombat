@@ -195,6 +195,42 @@ export function wingletPaint(){
   return new T.MeshStandardMaterial({map:texture(ctx),side:T.DoubleSide,roughness:.422,metalness:.153});
 }
 
+// Draw on the unrolled nacelle. The circumferential join sits at
+// the bottom of the actual cowl. All positions are visual estimates.
+export function nacellePaint(front:number,rear:number){
+  const w=1024,h=2048,c=canvas(w,h);
+  const px=(z:number)=>w*(z-front)/(rear-front);
+  prime(c);
+  c.fillStyle="#e1e5e7";c.fillRect(0,0,w,h);
+  for(const z of [-1.386,-.178,.535,1.365]){
+    const x=px(z);
+    seam(c,x,0,x,h,z===-.178||z===1.365);
+    for(let y=12;y<h;y+=16){
+      c.fillStyle="#33445368";c.fillRect(x-6,y,1.8,1.8);
+    }
+  }
+  c.fillStyle="#74818c";c.fillRect(w-10,0,10,h);
+  for(const sign of [-1,1]){
+    const y=(a:number)=>h*(.5+a*sign/tau);
+    seam(c,px(-1.384),y(.41),w-12,y(.41));
+    seam(c,px(-.178),y(1.77),w-12,y(1.77));
+    for(const [z,a,sx,sy] of [[-1.038,1.114,79,58],[-.656,2.485,88,61],[.881,2.25,43,35]]){
+      service(c,px(z)-sx*.5,y(a)-sy*.5,sx,sy);
+    }
+    for(let i=0;i<3;i++){
+      const x=px(.733+i*.157);
+      c.fillStyle="#53606c";c.fillRect(x,y(2.776),18,6);
+      c.fillStyle="#cbd1d4";c.fillRect(x,y(2.776)+4,18,2);
+    }
+    for(let i=0;i<4;i++){
+      const x=px(-1.234+i*.315),yy=y(2.991);
+      c.fillStyle="#3a444963";c.fillRect(x-4,yy-3,9,7);
+    }
+  }
+  seam(c,px(-1.382),1,w,1,true);
+  return painted(c,.407,.066);
+}
+
 function narrowBody(c:Context,type:Sheet,side:number){
   const w=c.canvas.width,h=c.canvas.height;
   const red="#c90931",ink="#25303a";
@@ -334,6 +370,27 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
     }
   }
   if (main) {
+    // Project the real model stations onto the UV chart once. Paint, the
+    // metal/roughness layer and relief agree without raised cable-like hoops.
+    const laps:Partial<Record<ExteriorId,number[]>>={
+      "J-7G":[-6.65,-6.35,-4.85,-2.85,-.60,1.80,3.95,5.35,5.365],
+      "F-5A":[-7.734,-6.57,-5.367,-4.185,-1.82,2.68,5.318,5.579],
+      "F-20":[-8.18,-6.43,-4.784,-2.27,.05,2.24,3.413,4.99,5.318]
+    };
+    const stations=laps[id];
+    if(stations){
+      const distance=stations.at(-1)!-stations[0];
+      for(const z of stations.slice(1,-1)){
+        const x=w*(z-stations[0])/distance;
+        seam(c,x,0,x,h,true);
+        for(const v of [.204,.326,.672,.794]){
+          const cx=x-9,cy=h*v;
+          c.strokeStyle="#39424c75";c.lineWidth=1.2;
+          c.beginPath();c.arc(cx,cy,3.6,0,tau);c.stroke();
+          c.fillStyle="#21354466";c.fillRect(cx-2,cy-.6,4,1.2);
+        }
+      }
+    }
     for(const s of [-1,1]) {
       c.save();c.translate(0,h*(s<0?.25:.75));c.scale(1,s);
       // The right side is mirrored in longitudinal UV space.
@@ -394,7 +451,10 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
         c.restore();continue;
       }
       if(mig) mark(c,0,0,81,palette[5]);
-      else if (shark) lettering(c,"F-20  Tigershark",0,0,47,"#f4f7f7","#3e4449");
+      else if(shark){
+        c.transform(1,0,-.20,1.52,0,-34);
+        lettering(c,"F-20 Tigershark",0,0,51,"#f4f7f7","#4e5559");
+      }
       else if(id==="F-5A")lettering(c,"A  15",0,0,87,"#142632","#e7e8e6");
       else lettering(c,marks?.body??"05",0,0,marks?.size??129,"#192d40","#e8eee8");
       c.restore();
@@ -413,8 +473,9 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
     }
     c.fillStyle="#3d434c55";c.fillRect(w*.94,0,w*.06,h);
     if(shark) for(const s of [-1,1]){
-      c.save(); c.translate(w*.897,h*(s<0?.25:.75));c.scale(-s*1.04,s*1.185);
-      lettering(c,"| 82-0062",0,0,31,palette[5]);c.restore();
+      c.save();c.translate(w*.912,h*(s<0?.25:.75));c.scale(-s*.943,s*1.61);
+      lettering(c,"82-0062",0,-5,39,"#19232b");
+      c.fillStyle="#202c31";c.fillRect(-95,-24,4,38);c.restore();
     }
   } else if(type==="fin"&&id==="J-7G"){
     c.save();c.translate(.625*w,h*.5);c.rotate(-Math.PI*.5);c.scale(.575,-1.);
@@ -449,7 +510,12 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
     const airliner=!!marks?.liner;
     c.save();c.translate(w*(airliner?.430:.469),h*(airliner?.284:.5));c.rotate(-Math.PI*.5);c.scale(airliner?.64:.82,-1);
     const ink=shark?"#e5eaea":palette[5];
-    lettering(c,mig?"217":shark?"F-20":id==="F-5A"?"015":marks?.fin??"085",0,0,shark?139:88,ink);
+    if(shark)c.transform(1,0,-.18,1.,0,-16);
+    lettering(c,mig?"217":shark?"F-20":id==="F-5A"?"015":marks?.fin??"085",0,0,shark?151:88,ink);
+    if(shark){
+      c.fillStyle="#3f474b";c.fillRect(-47,-239,73,27);
+      c.fillStyle="#ae3332";c.fillRect(-42,-235,63,19);
+    }
     const sub=id==="F-5A"?"F-5A":marks?.sub??"AC   /   07";
     if(!shark&&sub)lettering(c,sub,0,68,28,ink);c.restore();
     seam(c,0,h*.24,w*.7,h*.24,true);

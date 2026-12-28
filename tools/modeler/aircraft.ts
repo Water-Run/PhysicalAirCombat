@@ -57,8 +57,10 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
   }
   loft(tail,paint.body,sections.slice(aft*3),48,undefined,undefined,uv);
   hoop(nose,paint.black,rows[radome],.007);
-  hoop(nose,paint.steel,rows[radome+1],.0035);
-  hoop(base,paint.frame,rows[split],.004);
+  if(!shark){
+    hoop(nose,paint.steel,rows[radome+1],.0035);
+    hoop(base,paint.frame,rows[split],.004);
+  }
   if(!shark) {
     const pitotStart:V=mig?[0,-.194,-9.538]:[0,-.159,-8.41];
     const pitotEnd:V=mig?[0,-.277,-10.425]:[0,-.159,-8.957];
@@ -528,12 +530,29 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
   ];
   const max=ribs.at(-1)![0], split=mig?fulcrum.rudder[0]:.752;
   if(!mig && p.id==="F-20"){
-    // Full-depth dorsal fillet rooted deep inside the fuselage crown so the
-    // fin and spine never look detached or floating above the tailcone.
-    loft(parent,p.body,smoothLoft([
-      [1.30,.12,.42,.74],[1.62,.16,.44,.83],[2.45,.15,.46,.82],
-      [3.45,.13,.48,.78],[4.45,.10,.46,.72],[5.08,.07,.44,.65],[5.28,.012,.48,.58]
-    ],3),24,undefined,undefined,[hull["F-20"][0][0],hull["F-20"].at(-1)![0]]);
+    // 82-0062 has a narrow, open scoop at the front of the fin base.
+    // Return the rolled lip into the duct rather than leaving a view
+    // straight through the unclosed first ring of the loft.
+    const fairing=group(parent,"fin-root scoop");
+    const mouth:Station=[1.504,.104,.588,.771,0,.77];
+    const contour:Station[]=[mouth,[1.536,.121,.557,.787,0,.78],
+      [1.652,.147,.473,.817,0,.81],[1.938,.152,.454,.826,0,.83],
+      [2.45,.148,.453,.819],[3.45,.129,.46,.789],[4.45,.107,.452,.737],
+      [4.923,.091,.421,.694],[5.17,.061,.445,.656],[5.299,.018,.502,.581],
+      [5.322,.002,.538,.542]];
+    loft(fairing,p.body,smoothLoft(contour,4),40,undefined,undefined,[hull["F-20"][0][0],hull["F-20"].at(-1)![0]]);
+    const throat:Station=[1.521,.089,.601,.757,0,.78];
+    loft(fairing,p.steel,[mouth,[1.502,.097,.594,.765,0,.773],throat],40);
+    loft(fairing,p.darkMetal,[throat,[1.579,.087,.604,.752,0,.8],[1.735,.082,.603,.74]],40);
+    const seal=disc(fairing,p.cavity,[0,.6715,1.734],.084,40);
+    seal.rotation.y=Math.PI;seal.scale.y=.843;
+    for(const sign of [-1,1]){
+      rod(fairing,p.frame,[sign*.094,.67,1.552],[sign*.112,.592,1.613],.005,.007,8);
+      for(const z of [1.86,2.05,2.24]){
+        const tab=station(contour,z);
+        bulb(fairing,p.steel,[sign*tab[1],.646,z],[.003,.009,.009],8);
+      }
+    }
   } else if(mig) {
     // Sloping tip cap. The pair of aerials sits on the fixed portion,
     // above the rudder and distinctly below the peak.

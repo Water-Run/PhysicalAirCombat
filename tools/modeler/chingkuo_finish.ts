@@ -93,10 +93,11 @@ function fuselage(){
     roundel(c,u(-2.909),22,40);
     // The induction warning is printed, not a rod standing clear of the skin.
     c.strokeStyle="#813530";c.lineWidth=8;
-    c.beginPath();c.moveTo(u(-2.794),46);c.lineTo(u(-2.457),94);
-    c.lineTo(u(-2.794),155);c.stroke();
+    c.beginPath();c.moveTo(u(-2.365),32);c.lineTo(u(-2.738),94);
+    c.lineTo(u(-2.365),156);c.stroke();
+    c.save();c.translate(u(-2.484),97);c.scale(-s,1);
     c.fillStyle="#5f3029";c.font="bold 14px IBM Plex Sans, Noto Sans SC";
-    c.textAlign="center";c.fillText("DANGER",u(-2.69),104,65);
+    c.textAlign="center";c.fillText("DANGER",0,4,58);c.restore();
     c.restore();
   }
   // One radome surface for the upper and lower halves of the tapered nose.
@@ -190,6 +191,6 @@ export class ChingKuoFinish{
   readonly starboard=unlit("#4bf19b");
   readonly core=live(color("#0b0c0f",.719,.257),"exhaust");
   readonly after=live(color("#813623",.547,.529),"hot ring");
-  readonly canopy=new T.MeshStandardMaterial({color:"#89a5b5",transparent:true,opacity:.207,depthWrite:false,
+  readonly canopy=new T.MeshStandardMaterial({color:"#8ba1aa",transparent:true,opacity:.307,depthWrite:false,
     side:T.DoubleSide,roughness:.086,metalness:.143});
 }

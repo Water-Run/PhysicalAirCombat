@@ -6,7 +6,7 @@
     "cameras": [[-3.6704,0.9768,-22.052,0,-0.888,-0.888,20,-4]],
     "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:J-7G","caption":"穿云而出","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["J-7G"],"position":[24.53625745,118.11729407,10270.176],"angles":[10.5803,3.7301,51.7281],"speed":276.5488,"mach":0.9269,"image_sha256":"c4dc3412c5127482b93af0c503a1e6d99940c04cc1d1d44d3f37119a201bc479"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["J-7G"],"position":[24.53625745,118.11729407,10270.176],"angles":[10.5803,3.7301,51.7281],"speed":276.5488,"mach":0.9269,"image_sha256":"e2857309df21a8080b43e4badf231133b436b664b7ad4a94f9175b524850ac56"}
   },
   "fishcan-gear": {
     "start": {"aircraft":"J-7G","runway":1,"hour":6.09,"day":20637,"weather":1,"weatherSeed":58,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":5.1,"testBank":1.2,"testHeight":10.8,"testSpeed":100,"testSink":2.4,"testGear":true,"loadout":3,"fuel":0.7,"cover":0.23},
@@ -15,7 +15,7 @@
     "cameras": [[-1.1544,0.2368,-21.0604,0,-0.1924,0.1332,22.785,-4]],
     "inputs": [[0,{"throttle":0.44},[["nav_lights",1],["landing_lights",1]]]],
     "gallery": {"subject":"air:J-7G","caption":"夕阳下的进近","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["J-7G"],"position":[24.53605613,118.11701507,24.342],"angles":[1.1479,4.8412,51.6639],"speed":100.0033,"mach":0.294,"image_sha256":"fcdb0a4ccc6d75cf0b7c529fa9c616906007f41326379f3811f0467da8264b17"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["J-7G"],"position":[24.53605613,118.11701507,24.342],"angles":[1.1479,4.8412,51.6639],"speed":100.0033,"mach":0.294,"image_sha256":"e865764c1c9ba675ae9b4505881c8ba4ed02b0eaa99cd1912aa1e5bf4c9109f5"}
   },
   "fishcan-turn": {
     "start": {"aircraft":"J-7G","runway":1,"hour":15.87,"day":20644,"weather":0,"weatherSeed":35,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":6,"testBank":-66,"testHeight":598,"testSpeed":207,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7,"cover":0.344},
@@ -24,7 +24,7 @@
     "cameras": [[-4.2624,13.0684,20.6016,-1.0064,-0.1924,0.962,28,-14]],
     "inputs": [[0,{"throttle":0.91},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:J-7G","caption":"双三角翼","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["J-7G"],"position":[24.53615416,118.11720128,614.675],"angles":[-65.8468,5.7965,52.0098],"speed":206.3612,"mach":0.6107,"image_sha256":"f054a15a28ced06ea1308a3ce7cd7318f0d626b6726218ff20db73ef899aae18"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"ZSAM","aircraft":["J-7G"],"position":[24.53615416,118.11720128,614.675],"angles":[-65.8468,5.7965,52.0098],"speed":206.3612,"mach":0.6107,"image_sha256":"02efcf6fd4e81bc5d292caad80301792bf0261493f95ba87592e91bd670e75d3"}
   },
   "fishcan-night": {
     "start": {"aircraft":"J-7G","runway":0,"hour":18.96,"day":20637,"weather":0,"weatherSeed":34,"physicsHz":240,"seed":78,"scenario":0,"sandbox":1,"assist":false,"testPitch":4,"testBank":14,"testHeight":632,"testSpeed":190,"testSink":0,"testGear":false,"loadout":0,"fuel":0.7},
@@ -33,6 +33,6 @@
     "cameras": [[4.9876,2.6344,17.6712,-0.1332,-0.4144,1.11,27,-4]],
     "inputs": [[0,{"throttle":1},[["nav_lights",1],["landing_lights",0]]]],
     "gallery": {"subject":"air:J-7G","caption":"夜幕下的山谷","focus":[0.5,0.45]},
-    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["J-7G"],"position":[26.00244184,119.30374104,638.28],"angles":[13.9714,3.8739,79.9789],"speed":189.7359,"mach":0.5616,"image_sha256":"368f56fb4b023890d8b8ce80b32667c0bf817555856edc91e5f84b06acb95adb"}
+    "capture": {"width":2256,"quality":3,"settle":21,"field":"YIXU","aircraft":["J-7G"],"position":[26.00244184,119.30374104,638.28],"angles":[13.9714,3.8739,79.9789],"speed":189.7359,"mach":0.5616,"image_sha256":"d2276fb621e0ba0b0081a752ee7d9d19ae6c791ec769a4248df7e8b9624a8541"}
   }
 }

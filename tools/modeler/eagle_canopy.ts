@@ -15,7 +15,7 @@ const hinge=shape.hoodAxis as V;
 function panePoint(r:Station,t:number,off:V):V{
   const p=sectionPoint(r,t);
   const crown=Math.cos(t);
-  const rake=.108*smooth(1-Math.abs(r[0]-separation)/.861)-
+  const rake=.057*smooth(1-Math.abs(r[0]-separation)/.861)-
              .058*smooth(1-Math.abs(r[0]-sample[brace][0])/.676);
   return [p[0]-off[0],p[1]-off[1],p[2]+rake*crown-off[2]];
 }
@@ -44,7 +44,7 @@ export function eagleCanopy(parent:T.Group,skin:T.MeshStandardMaterial,eye?:V){
       // The two pane edges terminate under their respective bows. Leave
       // room for the bottom corners to travel forward as the hood lifts.
       const row:Station=[...r];
-      row[0]+=(rear?.043:-.026)*smooth(1-Math.abs(row[0]-separation)/.162);
+      row[0]+=(rear?.052:-.026)*smooth(1-Math.abs(row[0]-separation)/.162);
       return row;
     });
     const off=rear?hinge:zero;
@@ -111,7 +111,7 @@ export function eagleCanopy(parent:T.Group,skin:T.MeshStandardMaterial,eye?:V){
   };
   arch(wind,"front seal",sample[0],zero,.022,0,false);
   arch(wind,"windscreen hoop",sample[bow],zero,.048,-.026,true);
-  arch(bubble,"hood catch",sample[bow],hinge,.026,.045,false);
+  arch(bubble,"hood catch",sample[bow],hinge,.026,.054,false);
   arch(bubble,"rear hoop",sample[brace],hinge,.026,0,true);
   arch(bubble,"aft seal",sample.at(-1)!,hinge,.044,-.004,false);
   // Narrow rails on each side. The locking hooks travel with the hood;
