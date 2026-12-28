@@ -67,6 +67,20 @@ F-20 的 8.53 米为含翼尖挂载的公开构型宽度，空载几何按 NASA 
 
 `--qa --offline --eagle-qa` 经过选机、挂载和三机编队。关掉左发后核对两台发动机的运行开关与两个仪表指针。再检查回放关车前后的状态。用 `native/tests/optics.gd` 检查设计眼点周围的投影。冷舱启动和离地另见 `world_checks`。试验不能证明实机性能或完整操作能力。
 
+## 米格-29 9.12 轮廓、动力与内构复核
+
+先对照《战争雷霆》的 [9.12](https://wiki.warthunder.com/unit/mig_29_9_12) 与 [9.12A](https://wiki.warthunder.com/unit/mig_29_9_12_germany)、[DCS 的单座 MiG-29A](https://www.digitalcombatsimulator.com/en/news/newsletters/becffd86caa2144cbf38545ccb163bdd/)，再以同代实机的不同视角交叉判断。游戏资产由项目自己的截面和网格生成。下表所列照片仅用于观察，涂装沿用虚构单位。
+
+| 机位和来源 | 原有偏差 | 本次修改与复查 |
+| --- | --- | --- |
+| [波兰 105 侧面](https://commons.wikimedia.org/wiki/File:105_Polish_Air_Force_MiG-29A_Fulcrum_ILA_Berlin_2016_12.jpg)与[俯视](https://commons.wikimedia.org/wiki/File:105_Polish_Air_Force_MiG-29A_Fulcrum_ILA_Berlin_2016_10.jpg) | 机头轴线偏高，垂尾顶端又窄又长，翼尖和平尾收束过尖 | 调低机鼻和风挡，重画机背过渡、垂尾顶斜切、方向舵、主翼外段和平尾。机长含空速管 17.32 米，翼展 11.36 米。以[三视图](https://commons.wikimedia.org/wiki/File:Mikoyan_MiG-29_3-view.svg)辅助区分透视与外形。 |
+| [正前](https://commons.wikimedia.org/wiki/File:Frontansicht_einer_MiG-29_im_Flug.jpg)、[斜前](https://commons.wikimedia.org/wiki/File:MiG-29_Fulcrum.jpg)和[后下方](https://commons.wikimedia.org/wiki/File:Mikoyan-Gurevich_MiG-29A_%289-12A%29%2C_Poland_-_Air_Force_AN2300140.jpg) | 进气道短，机腹外贴轮舱，尾喷口和推力线偏离 | 重建有倾斜唇口的长进气道、上方五片进气门、收腰机腹、翼根前角和喷口隔热段。三个舱口按轮组行程复验。主轮轮距 3.10 米，轴距 3.645 米。 |
+| [座舱全景](https://commons.wikimedia.org/wiki/File:MiG-29_cockpit_3.jpg)、[右侧台](https://commons.wikimedia.org/wiki/File:Polski_mig_29_kokpit.JPG)和[风挡](https://commons.wikimedia.org/wiki/File:MiG-29_cockpit_2.jpg) | 外部舱盖后缘断开，左右侧壁贴面绕序相同，内部脚舱与边台空白 | 重做后框过渡，调整观察点、台架、右上控制盒、安全拉环、踏板托盘和线束。杆、脚蹬、配平和两根油门仍由飞行状态驱动。部分开关和线束仅供外观观察。 |
+
+位置采用相对参考重心的米制坐标。数据与[手册](https://jasonblair.net/wp-content/uploads/2015/06/MIG29-Flight-Manual-Pt-1.pdf#page=17)及[公开技术数据](https://www.mo.gov.cz/avis/publikace/pulstoleti_migu/komplet.pdf#page=21)比对。左右出口中心距中线 0.912 米、安装俯仰 2.15°、舱门回转中心、轮胎收纳行程与内构均为本项目拟合值。这个角度一并用于内构轴线与 JSBSim 的力矩计算。接触、显示共用机身、尾翼及发动机截面，唇口剪切、平滑插值和小整流罩保留渲染细节。蒙皮使用独立的粗糙度、金属暴露与凹凸通道，贴花不再改变接缝深度。
+
+复查以 343 个姿态和 86 个执行器节点为基础。收轮样本中，两侧各 34,698 条入口射线均通过。对从前方投影到唇口的机鼻轮廓，在唇口前重新发射同一条射线。370 像素正交扫描没有检出内构或收起的轮组外露，也没有检出舱门缝隙。两侧翼根有 70 个背面候选像素。78 个活动组中 65 组存在边与固定表面的相交候选，含转轴、支座和密封条。该检查不能排除全行程的所有干涉。侧向双机试验按接触步内插值，分别核对首碰点落在 F-15C 左内翼与米格机鼻。
+
 ## 南昌歼-12 改进原型
 
 [南京航空航天馆的资料](https://njhkhtg.nuaa.edu.cn/2023/0805/c18250a316764/page.htm)与[展机照片](https://commons.wikimedia.org/wiki/File:Nanchang_J-12.jpg)用作比例和外形参考。另对照[早期机体照片](https://vintageaviationnews.com/warbird-articles/today-in-aviation-history-first-flight-of-the-namc-j-12.html)区分进气口、翼尖和尾段外形。原图均未用于制作贴图。游戏以不含前伸空速管的机身长 10.66 米、翼展 7.192 米拟合。保留圆形进气唇、上置空速管、单发尾管、低置后掠翼和独立平尾。编号、涂饰、管内构件、舱门运动和飞行参数是估算。该机用于 AI 席位和损伤沙盒。

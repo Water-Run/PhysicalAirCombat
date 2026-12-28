@@ -17,9 +17,9 @@
       <z>0</z>
     </location>
     <location name="EYEPOINT" unit="IN">
-      <x>-189.7637795</x>
+      <x>-195.4724409</x>
       <y>0</y>
-      <z>64.60629921</z>
+      <z>42.00787402</z>
     </location>
     <location name="VRP" unit="IN">
       <x>0</x>
@@ -89,45 +89,45 @@
   <ground_reactions>
     <contact type="BOGEY" name="Nose">
       <location unit="IN">
-        <x>-111.9685039</x>
+        <x>-125.5905512</x>
         <y>0</y>
-        <z>-86.22047244</z>
+        <z>-81.49606299</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">17884.87796</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">2446.496643</damping_coeff>
+      <spring_coeff unit="LBS/FT">10159.32518</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">1389.707831</damping_coeff>
       <max_steer unit="DEG">31</max_steer>
       <brake_group>NONE</brake_group>
       <retractable>1</retractable>
     </contact>
     <contact type="BOGEY" name="Left">
       <location unit="IN">
-        <x>31.53543307</x>
+        <x>17.91338583</x>
         <y>-61.02362205</y>
-        <z>-86.22047244</z>
+        <z>-81.49606299</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">31750.68222</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">4343.218759</damping_coeff>
+      <spring_coeff unit="LBS/FT">35613.4586</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">4871.613165</damping_coeff>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>LEFT</brake_group>
       <retractable>1</retractable>
     </contact>
     <contact type="BOGEY" name="Right">
       <location unit="IN">
-        <x>31.53543307</x>
+        <x>17.91338583</x>
         <y>61.02362205</y>
-        <z>-86.22047244</z>
+        <z>-81.49606299</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">31750.68222</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">4343.218759</damping_coeff>
+      <spring_coeff unit="LBS/FT">35613.4586</spring_coeff>
+      <damping_coeff unit="LBS/FT/SEC">4871.613165</damping_coeff>
       <max_steer unit="DEG">0</max_steer>
       <brake_group>RIGHT</brake_group>
       <retractable>1</retractable>
@@ -139,13 +139,13 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>210.2362205</x>
-          <y>-46.25984252</y>
-          <z>-8.661417323</z>
+          <x>203.3070866</x>
+          <y>-35.90551181</y>
+          <z>-18.38582677</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
-          <y>0</y>
+          <y>2.15</y>
           <z>0</z>
         </orient>
       </thruster>
@@ -155,13 +155,13 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>210.2362205</x>
-          <y>46.25984252</y>
-          <z>-8.661417323</z>
+          <x>203.3070866</x>
+          <y>35.90551181</y>
+          <z>-18.38582677</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
-          <y>0</y>
+          <y>2.15</y>
           <z>0</z>
         </orient>
       </thruster>

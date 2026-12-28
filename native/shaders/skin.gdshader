@@ -14,6 +14,7 @@ uniform float backlight = 0.0;
 uniform bool cockpit = false;
 uniform bool stencilled = false;
 uniform bool has_grain = false;
+uniform bool finish_map = false;
 uniform mat4 reference;
 uniform vec4 outlet=vec4(0.);
 uniform vec3 spar; // inboard, shared seam, outboard
@@ -255,12 +256,23 @@ void fragment(){
     if(removed_surface(location,member,structure_active && member>=0 && rib_count==0 && !detached_piece,opening_count,rupture))discard;
     vec4 ink=texture(paint,UV);
     vec3 dye=pow(max(COLOR.rgb,vec3(0.0)),vec3(2.2))*pigment;
-    float dust=has_grain ? texture(grain,UV).r-0.675 : 0.0;
-    float reflection=clamp(rough + dust*0.23,0.075,0.987);
+    // Packed sheet finish in linear space. Decals only change albedo.
+    vec3 finish=has_grain ? texture(grain,UV).rgb : vec3(.675,0.,.5);
+    float dust=finish.r-(finish_map?.502:.675);
+    float bare=finish_map?finish.g:0.;
+    float pitch_m=max(length(dFdx(location)),length(dFdy(location)));
+    float near_detail=1.-smoothstep(.0018,.013,pitch_m);
+    float micro=0.;
+    if(!cockpit && near_detail>.001){
+        // A six millimetre grain scale also works on unwrapped pylons
+        // and engines. Fade before the screen-space Nyquist limit.
+        micro=(tear_noise(location*148.)-.5)*near_detail;
+    }
+    float reflection=clamp(rough+dust*(finish_map?.88:.23)+micro*.115,0.075,0.987);
     vec3 albedo=ink.rgb*dye*max(0.61,1.0+dust*.096);
     float light=clamp(cavity,0.0,1.0);
     float luminance=dot(ink.rgb,vec3(.2126,.7152,.0722));
-    float detail=panel_scale*luminance + dust*.000086;
+    float detail=panel_scale*(finish_map?finish.b:luminance)+dust*.000086+micro*.000063;
     // Derivative bump mapping works even on parametric surfaces without
     // a tangent chart. Fade subpixel scratches with the texture mip chain.
     vec3 dx=dFdx(VERTEX), dy=dFdy(VERTEX);
@@ -286,10 +298,11 @@ void fragment(){
     AO=0.17+0.83*light;
     AO_LIGHT_AFFECT=0.43;
     ALBEDO=albedo*mix(cockpit?.63:.81,1.0,light)*(1.-.84*rupture);
-    METALLIC=stencilled?.036:metal;
-    ROUGHNESS=clamp(reflection+soot*.23+panel_scale*(.27-luminance)*290.0,.067,.966);
+    METALLIC=stencilled?.036:mix(metal,.87,bare)*(1.-soot*.91);
+    float stain=finish_map?.0:panel_scale*(.27-luminance)*290.0;
+    ROUGHNESS=clamp(mix(reflection,.32,bare)+soot*.23+stain,.067,.966);
     SPECULAR=cockpit?.354:.453;
-    CLEARCOAT=lacquer;
+    CLEARCOAT=lacquer*(1.-bare)*(1.-soot);
     CLEARCOAT_ROUGHNESS=clamp(rough*.78,.099,.65);
     EMISSION=lamp+hot.rgb+albedo*(backlight+hot.w);
     bool store=store_field.x>.5;

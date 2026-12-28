@@ -4,6 +4,7 @@ import nanLegs from "../../data/gear/J-12.json";
 import eagleLegs from "../../data/gear/F-15C.json";
 import sharkLegs from "../../data/gear/F-20.json";
 import freedomLegs from "../../data/gear/F-5A.json";
+import {bayForward,exhaust as fulcrumJet} from "./fulcrum";
 import fulcrumLegs from "../../data/gear/MiG-29A.json";
 import {contourPanel} from "./bays";
 import {batch,box,bulb,clamp,color,disc,group,lerp,line,mesh,quad,ring,rod,smooth,tau,type V} from "./geometry";
@@ -84,8 +85,9 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   slider.userData.extension=l;
   const discSet=group(slider,"wheel");
   const fat=nan?(nose?.041:.052):nose?.056:compact?.049:.072;
-  rod(main,p.strut,[0,0,0],[cx*.86,-l*.53,cz],fat*1.19,fat,16);
-  rod(main,p.strut,[cx*.86,-l*.53,cz],[cx,-l*.74,cz],fat,fat*1.05,16);
+  const elbow=mig&&!nose?.37:.86;
+  rod(main,p.strut,[0,0,0],[cx*elbow,-l*.53,cz],fat*1.19,fat,16);
+  rod(main,p.strut,[cx*elbow,-l*.53,cz],[cx,-l*.74,cz],fat,fat*1.05,16);
   rod(main,p.darkMetal,[cx,-l*.708,cz],[cx,-l*.774,cz],fat*1.15);
   rod(slider,p.chrome,[0,0,0],[0,.48,0],fat*.71,fat*.71,16);
   rod(slider,p.strut,[0,.04,0],[0,.168,0],fat*1.1);
@@ -219,8 +221,8 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const dir=entry.label==="inner leaf"?1:-1;
     const xB=lx+side*dir*entry.width;
     contourPanel(leaf,p.covers[1],p.strut,[lx,ly,lz],lx,xB,lz-entry.length*.5,lz+entry.length*.5,
-                 envelope,.014,18,32);
-    if(mig)for(const z of [-.56,0,.56]){
+                 envelope,.014,18,32,mig?bayForward:undefined);
+    if(mig)for(const z of (entry.label==="forward leaf"?[-.193,.086,.53]:[-.53,0,.53])){
       // The outer hinge barrels follow the curved perimeter. Their
       // knuckles stay inside the skin, clear of the aerodynamic face.
       const pin=(s:number):V=>[side*dir*.018,envelope(lx+side*dir*.018,lz+s)-ly+.023,s];
@@ -260,7 +262,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
 export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):Animate {
   const shark=p.id==="F-20", eagle=p.id==="F-15C";
   const i=side<0?0:1, r=eagle?.594:mig?.506:shark?.446:p.id==="F-5A"?.287:.309;
-  const depth=eagle?1.067:mig?.927:shark?.709:p.id==="F-5A"?.618:.644;
+  const depth=eagle?1.067:mig?fulcrumJet.depth:shark?.709:p.id==="F-5A"?.618:.644;
   const base=group(parent,"jet pipe",pos);
   const outside=group(base,"variable nozzle");
   if(mig){
@@ -403,7 +405,27 @@ export function stores(parent:Parent,p:Paints,side:number,index:number,pos:V,tip
     quad(main,p.plain,[[-.042,top,forward],[.042,top,forward],[.042,bottom,front],[-.042,bottom,front]]);
     quad(main,p.plain,[[-.042,bottom,back-.148],[.042,bottom,back-.148],[.042,top,rear],[-.042,top,rear]]);
     quad(main,p.plain,[[-.042,top,rear],[.042,top,rear],[.042,top,forward],[-.042,top,forward]]);
-    box(main,p.darkMetal,[0,.122,.028],[.086,.035,index===0?1.84:1.507],.009);
+    const length=index===0?1.84:1.507;
+    box(main,p.darkMetal,[0,.122,.028],[.086,.035,length],.009);
+    // Registration pads stay with the support after separation. Their
+    // length follows the actual inboard rail rather than a global scale.
+    for(const s of [-1,1]){
+      const x=s*.044;
+      box(main,p.frame,[x,.132,.018],[.009,.021,length-.084],.003);
+      for(const z of [front+.281,back-.298]){
+        const mid=lerp(top,bottom,.51);
+        box(main,p.strut,[x,mid,z],[.006,(top-bottom)*.596,.134],.002);
+        for(const v of [-1,1])for(const u of [-1,1]){
+          const y=mid+v*(top-bottom)*.218;
+          rod(main,p.steel,[x,y,z+.052*u],[x+s*.006,y,z+.052*u],.005,.005,6);
+        }
+        box(main,p.darkMetal,[x+.003*s,mid,z],[.006,.018,.063],.003);
+      }
+      for(let j=-3;j<=3;j++){
+        const z=length*.114*j;
+        rod(main,p.chrome,[x,.131,z],[x+s*.007,.131,z],.0047,.004,6);
+      }
+    }
   } else {
     box(main,p.darkMetal,[-side*.105,0,.186],[.092,.087,1.64],.018);
     for(const y of [-.046,.046])box(main,p.steel,[-side*.097,y,.187],[.068,.012,1.6],.004);

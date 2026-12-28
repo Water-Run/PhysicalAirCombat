@@ -2,8 +2,10 @@
 import * as T from "three";
 import {batch,box,bulb,clamp,disc,ring,foil,group,hoop,lerp,line,loft,verticalHinge,quad,rod,station,surface,mesh,
         type Station,type Rib,type V} from "./geometry";
-import {contourPanel,openWell,handed,noseOpening,noseWell,stationBottomY,wingBottomY} from "./bays";
+import {contourPanel,openSlot,openWell,handed,noseOpening,noseWell,stationBottomY,wingBottomY} from "./bays";
 import {hull,smoothLoft} from "./sections";
+import fulcrum from "../../data/shells/MiG-29A.json";
+import {bayEdge,deck,extension,exhaust,gearSkin,intakeRows} from "./fulcrum";
 import {canopy} from "./canopy";
 import fleet from "../../data/fleet.json";
 import plans from "../../data/planforms.json";
@@ -22,6 +24,13 @@ const groupNames=["keel","forward","tailcone","left root","right root","left win
   "left engine","right engine","left stabilator","right stabilator","port fin","starboard fin",
   "nose strut","left strut","right strut"];
 
+function tunnel(x:number,y:number,z:number) {
+  const d=Math.max(0,Math.abs(x)-.324);
+  const a=clamp((z+5.83)/1.76)*clamp((1.35-z)/1.1)*clamp((.295-y)/.235);
+  const turn=.324+.109*Math.tanh(d/.109);
+  return d>0?lerp(x,Math.sign(x)*turn,a*a*(3.-2.*a)):x;
+}
+
 function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[]) {
   const [base,nose,tail]=parts;
   const shark=paint.id==="F-20", rows=hull[paint.id];
@@ -32,8 +41,18 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
   const fore=loft(nose,paint.body,sections.slice(radome*3,split*3+1),48,undefined,undefined,uv);
   const barrel=loft(base,paint.body,sections.slice(split*3,aft*3+1),48,undefined,undefined,uv);
   if(mig||shark){
+    if(mig){
+      // Neck the cheek into the central tunnel. Cutting away a rectangular
+      // window here exposed the nose well ahead of the inclined inlet.
+      const v=barrel.geometry.attributes.position;
+      for(let i=0;i<v.count;i++){
+        const x=v.getX(i),y=v.getY(i),z=v.getZ(i);
+        v.setX(i,tunnel(x,y,z));
+      }
+      barrel.geometry.computeVertexNormals();
+    }
     openWell(fore,noseOpening(mig),true);openWell(barrel,noseOpening(mig),true);
-    noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?.154:-.44);
+    noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?-.104:-.44);
     if(shark)for(const side of [-1,1])openWell(barrel,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]),true);
   }
   loft(tail,paint.body,sections.slice(aft*3),48,undefined,undefined,uv);
@@ -41,10 +60,10 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
   hoop(nose,paint.steel,rows[radome+1],.0035);
   hoop(base,paint.frame,rows[split],.004);
   if(!shark) {
-    const pitotStart:V=mig?[0,.552,-9.515]:[0,-.159,-8.41];
-    const pitotEnd:V=mig?[0,.509,-10.425]:[0,-.159,-8.957];
+    const pitotStart:V=mig?[0,-.194,-9.538]:[0,-.159,-8.41];
+    const pitotEnd:V=mig?[0,-.277,-10.425]:[0,-.159,-8.957];
     rod(nose,paint.darkMetal,pitotStart,pitotEnd,mig?.052:.03,.012);
-    rod(nose,paint.chrome,pitotEnd,[0,pitotEnd[1]-.008,pitotEnd[2]-.255],.011,.004);
+    rod(nose,paint.chrome,pitotEnd,[0,pitotEnd[1]-(mig?.026:.008),pitotEnd[2]-.255],.011,.004);
   }
   for(const side of [-1,1]) {
     const port=mig?-6.86:shark?-5.38:-5.97;
@@ -58,10 +77,15 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
       bulb(nose,paint.darkMetal,[side*.216,yy,z],[.046,.027,.129]);
       rod(nose,paint.black,[side*.215,yy,z],[side*.223,yy+.012,z-.125],.028,.018);
     } else {
-      const z=-6.013;
-      line(nose,paint.steel,[[side*.505,.95,z+.026],[side*.586,.979,z],[side*.627,1.012,z+.126]],.009);
-      for(let j=0;j<4;++j)
-        box(nose,paint.darkMetal,[side*(.556+j*.011),.636,z+j*.145],[.014,.076,.053],.006);
+      // Flush pressure tabs and staggered vents at the real cheek height.
+      for(let j=0;j<4;++j) {
+        const z=-6.087+j*.181;
+        const [,w,b,h]=station(sections,z);
+        const y=lerp(b,h,.552);
+        const louvre=box(nose,paint.darkMetal,[side*(w-.003),y,z],[.009,.059,.073],.003);
+        louvre.rotation.x=-.103;
+        rod(nose,paint.strut,[side*w,y+.024,z-.036],[side*w,y+.024,z+.037],.004,.004,6);
+      }
     }
   }
   anim.push(canopy(nose,paint,eye));
@@ -79,9 +103,19 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
     const cut=station(rows,az)[2];
     rod(base,paint.steel,[0,cut,az],[0,cut-.208,az+.101],.019,.008);
   }
-  const z=mig?-3.57:.472, y=mig?1.68:.696;
+  const z=mig?-3.213:.472, y=mig?1.053:.696;
   box(base,paint.frame,[0,y,z],[.072,.046,.349],.017);
-  quad(base,paint.plain,[[0,y,z-.125],[0,y,z+.181],[0,y+.181,z+.156],[0,y+.19,z+.051]]);
+  const blade:V[]=[[0,y,z-.125],[0,y,z+.181],[0,y+.181,z+.156],[0,y+.19,z+.051]];
+  const point=(n:number,s:number):V=>[s*(n<2?.012:.006),blade[n][1],blade[n][2]];
+  for(const s of [-1,1]){
+    const face:[V,V,V,V]=[point(0,s),point(1,s),point(2,s),point(3,s)];
+    if(s>0)face.reverse();
+    quad(base,paint.plain,face);
+  }
+  for(let i=1;i<4;i++){
+    const j=(i+1)%4;
+    quad(base,paint.plain,[point(i,-1),point(i,1),point(j,1),point(j,-1)]);
+  }
 }
 
 // Intake lip sections are not perpendicular to the engine centreline.
@@ -89,14 +123,7 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
 function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,animate:Animate[]) {
   const shark=p.id==="F-20";
   const parent=parts[shark ? Part.Center : Part.MotorL+i];
-  const rows:Station[]=mig?[
-    [-3.59,.454,-.724,.131,side*.889,.304],[-3.42,.476,-.807,.146,.938*side,.32],
-    [-3.13,.508,-.868,.165,.968*side,.366],[-2.51,.529,-.904,.192,.98*side,.434],
-    [-1.85,.532,-.934,.201,.957*side,.478],[-.88,.535,-.973,.174,.914*side,.538],
-    [0,.546,-.985,.134,.89*side,.638],[.97,.569,-.999,.119,.88*side,.727],
-    [1.874,.553,-1.023,.082,.87*side,.858],[2.927,.556,-1.048,.06,.863*side,.979],
-    [3.961,.526,-1.036,.006,.86*side],[4.53,.513,-1.032,-.029,.861*side],
-  ]:shark?[
+  const rows:Station[]=mig?intakeRows(side):shark?[
     [-2.411,.226,-.541,.173,.828*side,.429],[-2.31,.247,-.561,.192,.835*side,.487],
     [-2.079,.274,-.572,.209,.839*side,.571],[-1.516,.299,-.571,.253,.821*side,.687],
     [-.87,.325,-.52,.274,.776*side,.789],[.07,.336,-.48,.304,.706*side,.88],
@@ -116,12 +143,12 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
   function point(row:Station,theta:number,scale=1):V {
     const [z,w,l,h,x=0,n=1]=row;
     const s=Math.sin(theta), c=Math.cos(theta);
-    const taper=Math.max(0,1-(z-nose)/(mig?2.3:1.45));
+    const taper=Math.max(0,1-(z-nose)/(mig?2.843:1.45));
     const exponent=shark && s<0 ? n-.25*taper : n;
     const u=spow(s,exponent)*w*scale,v=spow(c,n)*(h-l)*.5*scale;
-    const xoffset=(mig?.189:-.06)*taper*v;
-    const yoffset=(mig?.183:.034)*taper*u;
-    const shift=mig ? (.28-v*.746) : shark ? (.118+u*.414-v*.075) : 0;
+    const xoffset=(mig?.117:-.06)*taper*v;
+    const yoffset=(mig?.118:.034)*taper*u;
+    const shift=mig ? (.605-v*1.416) : shark ? (.118+u*.414-v*.075) : 0;
     return [x+side*(u+xoffset), (l+h)/2+v+yoffset, z+shift*taper];
   }
   function sweep(rows:Station[],scale:number[],mat:T.Material,carrier=parent,inward=false){
@@ -130,8 +157,19 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     for(const [i,row] of rows.entries()){
       for(let j=0;j<=resolution;j++){
         const theta=j*Math.PI*2/resolution-Math.PI;
-        points.push(...point(row,theta,scale[i]));
-        uv.push((row[0]-nose)/(back-nose),side<0?j/resolution:1-j/resolution);
+        const xyz=point(row,theta,scale[i]);
+        points.push(...xyz);
+        // Project the number onto the flank in metres. Ring index UVs
+        // sheared the digits along the raked lip and stretched the corners.
+        let v=j/resolution;
+        if(mig){
+          const edge=Math.abs(Math.sin(theta));
+          const sign=Math.sign(Math.sin(theta));
+          const centre=.5*(row[2]+row[3]);
+          const flank=.5+sign*(.25-(xyz[1]-centre)*.203);
+          v=lerp(v,flank,clamp((edge-.51)/.35));
+        }
+        uv.push(((mig?xyz[2]:row[0])-nose)/(back-nose),side<0?v:1-v);
         if(i&&j) {
           const k=points.length/3-1,a=k-resolution-1;
           // Mirroring across the keel reverses the triangle winding.
@@ -144,13 +182,18 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     return mesh(carrier,surface(points,uv,index),mat);
   }
   const shell=smoothLoft(rows,3);
-  const section=shark?shell.findIndex(row=>row[0]>=2.24):shell.length-1;
+  const section=shark?shell.findIndex(row=>row[0]>=2.24):
+    mig?shell.findIndex(row=>row[0]>=exhaust.z-1.313):shell.length-1;
   const outer=sweep(shell.slice(0,section+1),shell.map(()=>1),p.intake);
   if(shark){
     sweep(shell.slice(section),shell.map(()=>1),p.intake,parts[Part.Tail]);
     openWell(outer,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]),true);
   }
   if(mig){
+    const heatShield=group(parent,"exhaust heat shield");
+    sweep(shell.slice(section),shell.map(()=>1),p.heat,heatShield);
+    for(const k of [section,section+3,shell.length-1])
+      hoop(heatShield,k===section?p.darkMetal:p.steel,shell[k],.0065);
     // Keep the engine nacelle outer wall intact — only open the upper-inboard
     // auxiliary louver vent slot. Main gear retracts into the wing-root bay
     // outboard/above the lower engine barrel (sealed by flush doors in cruise).
@@ -160,29 +203,30 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     // Keep the trunnion sides inside the recess and carry the cross ribs
     // above the axle, including the wheel's 90 degree swivel.
     const roof:Station[]=[
-      [-1.297,.298,.171,.186,side*1.896,.64],[-1.154,.435,.192,.205,side*1.896,.57],
-      [-.685,.465,.198,.21,side*1.896,.61],[-.208,.432,.193,.205,side*1.896,.57],
-      [.081,.229,.169,.184,side*1.896,.69]];
+      [-1.127,.221,.142,.153,side*1.828,.58],[-.988,.335,.184,.193,side*1.831,.48],
+      [-.685,.465,.195,.207,side*1.896,.61],[-.208,.432,.192,.201,side*1.896,.57],
+      [.081,.229,.158,.166,side*1.896,.69]];
     loft(bay,p.darkMetal,smoothLoft(roof,3),32);
     for(let j=0;j<5;j++){
-      const z=-1.048+.187*j;
-      line(bay,p.steel,[[1.49*side,.18,z],[1.89*side,.19,z],[2.30*side,.18,z]],.006,6,3);
+      const z=-.886+.176*j;
+      line(bay,p.steel,[[1.49*side,.181,z],[1.89*side,.191,z],[2.30*side,.18,z]],.006,6,3);
     }
   }
   const lip=(d:number):Station=>[nose+d,rows[0][1],rows[0][2],rows[0][3],rows[0][4],rows[0][5]];
   sweep([lip(0),lip(-.009),lip(-.007),lip(.014)],[1,.987,.961,.946],p.plain,parent,true);
-  const throat=mig?1.69:1.271;
-  const throatWall=sweep([lip(.014),lip(.119),lip(.48),lip(.767),lip(throat)],
-    [.946,.943,.916,.858,.79],p.darkMetal,parent,true);
+  const throat=mig?3.946:1.271;
+  const passage=(d:number)=>mig?station(shell,nose+d):lip(d);
+  const throatWall=sweep([lip(.014),lip(.119),passage(.48),passage(.767),passage(throat*.58),passage(throat)],
+    [.946,.943,.914,.887,.824,.79],p.darkMetal,parent,true);
   if(mig)openWell(throatWall,handed(side,[.885,.04,-2.591],[1.354,.35,-1.594]));
   // The duct ends at a recessed compressor. A dark annulus seals the
   // circular blades into the rectangular throat without blocking the lip.
-  const end=lip(throat),mid=point(end,0,0);
+  const end=passage(throat),mid=point(end,0,0);
   const hub=group(parent,"front fan",mid);
   hub.userData.engine=shark?0:i;
   hub.userData.side=side;
   const radius=end[1]*.75;
-  sweep([end,lip(throat+.02)],[.79,.001],p.cavity,parent,true);
+  sweep([end,passage(throat+.02)],[.79,.001],p.cavity,parent,true);
   rod(hub,p.black,[0,0,.013],[0,0,.033],radius,radius,32);
   for(let j=0;j<27;j++){
     const at=(d:number,r:number,z:number):V=>{
@@ -193,25 +237,26 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
   }
   rod(hub,p.darkMetal,[0,0,-radius*.48],[0,0,-.007],.009,.259*radius,24);
   for(const s of [-1,1]){
-    const a=point(lip(.867),Math.PI*.5*s,.833);
-    const b=point(lip(throat-.128),Math.PI*.5*s,.783);
+    const a=point(passage(.867),Math.PI*.5*s,.833);
+    const b=point(passage(throat-.128),Math.PI*.5*s,.783);
     rod(parent,p.steel,a,b,.01,.012,8);
   }
   animate.push(s=>{hub.rotation.z=side*s.time*s.power[shark?0:i]*87;});
   if(mig) {
     // Fit the closing door to the canted, rounded rectangle of this
     // duct. Work back from the closed contour to the unrotated mesh.
-    const hinge:V=[.926*side,.056,-3.257],travel=.98;
+    const hinge:V=[.871*side,-.034,-3.612],travel=.528;
     const lower=group(parent,"intake ramp",hinge);
     lower.userData.engine=i;
+    lower.userData.extension=travel;
     const back=(x:number,y:number,z:number):V=>{
       y-=hinge[1];z-=hinge[2];
       return [x-hinge[0],y*Math.cos(travel)+z*Math.sin(travel),-y*Math.sin(travel)+z*Math.cos(travel)];
     };
     const pt=(u:number,t:number,d=0):V=>{
       const taper=1.-.139*t;
-      const x=.424*u*taper*(1.-.049*Math.pow(Math.abs(2*t-1),8));
-      return back(side*(.934+x-.047*t),.069-.793*t+x*.131,-3.248+.638*t+.03*Math.cos(u*1.571)+d);
+      const x=.363*u*taper*(1.-.049*Math.pow(Math.abs(2*t-1),8));
+      return back(side*(.871+x-.026*t),-.036-.704*t+x*.091,-3.604+1.132*t+.015*Math.cos(u*1.571)+d);
     };
     const plate=group(lower,"inlet guard leaf");
     for(let a=0;a<24;a++)for(let b=0;b<8;b++){
@@ -233,9 +278,8 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
       rod(plate,p.darkMetal,pt(x,.115,-.006),pt(x,.346,-.006),.007,.006,8);
       rod(plate,p.steel,pt(x,.51,-.004),pt(x,.912,-.004),.0034,.0034,6);
     }
-    animate.push(s=>{lower.rotation.x=.056+.924*(s.inlet?.[i]??(s.gear>.95 && s.power[i]>.39?.96:0));});
-    hoop(parent,p.darkMetal,rows[9],.008);
-    hoop(parent,p.steel,rows[10],.01);
+    animate.push(s=>{lower.rotation.x=.025+(travel-.025)*(s.inlet?.[i]??(s.gear>.95 && s.power[i]>.39?.96:0));});
+    for (const k of [4,8,10]) hoop(parent,p.steel,rows[k],.0035);
   } else {
     const x=shark?.579:.522;
     const z=shark?-2.469:-2.73;
@@ -251,7 +295,8 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
     }
   }
   const last=rows[rows.length-1];
-  if(!shark) animate.push(jetPipe(parent,p,mig,side,[last[4]!,mig?-.534:-.033,last[0]-.063]));
+  if(!shark) animate.push(jetPipe(parent,p,mig,side,
+    mig?[exhaust.x*side,exhaust.y,exhaust.z-exhaust.depth]:[last[4]!,-.033,last[0]-.063]));
   if(shark && i===0) {
     const motor=parts[Part.MotorL];
     animate.push(jetPipe(motor,p,false,-1,[0,.111,5.28]));
@@ -266,59 +311,24 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
 // the swept wing. The centreline side runs inside the fuselage instead of
 // stacking a flat fillet, a second fairing and an intersecting oval loft.
 function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
-  const [x0,le,te,h,t]=plans["MiG-29A"].ribs[0];
-  // z, half breadth, chine height, leading edge radius, deck crown, underside
-  const stations:Station[]=[
-    [-7.38,.417,.634,.004,.881,.532],[-6.95,.538,.571,.011,.915,.5],
-    [-6.3,.717,.492,.017,.921,.429],[-5.51,.956,.437,.021,.938,.35],
-    [-4.79,1.169,.371,.022,.946,.266],[-4.13,1.374,.307,.026,.941,.183],
-    [-3.55,1.523,.238,.025,.904,.078],[-3.04,1.624,.209,.019,.84,.019],
-    [le,x0,h,.003,.802,-.014],[-1.7,x0,h,.003,.735,-.041],
-    [-.49,x0,h,.003,.608,-.098],[.48,x0,h,.003,.492,-.148],
-    [1.54,x0,h,.003,.368,-.218],[te,x0,h,.003,.257,-.267],
-    [2.77,1.712,.086,.046,.193,-.274],[3.54,1.782,-.063,.067,.094,-.278],
-    [4.23,1.816,-.139,.073,.016,-.324],[4.6,1.77,-.191,.072,-.04,-.369],
-    [5.19,1.698,-.248,.03,-.174,-.33],[5.36,1.63,-.252,.003,-.243,-.26]
-  ];
-  const rows=smoothLoft(stations,5);
-  const body=smoothLoft(hull["MiG-29A"]);
+  const rows:Station[]=[];
+  for(const [i,row] of extension.entries()){
+    const next=extension[i+1];
+    rows.push(row);
+    if(next&&row[0]>=-1.82&&row[0]<1.59)for(const u of [.25,.5,.75])rows.push(station(extension,lerp(row[0],next[0],u)));
+  }
   const pts:number[]=[],uv:number[]=[],index:number[]=[];
-  const div=22;
+  const div=34;
   for(const [k,row] of rows.entries()){
-    const [z,w,edge,radius,crown,base]=row as Required<Station>;
-    const section=station(body,z);
-    const inboard=z>4.21?lerp(.313,1.535,Math.min(1,(z-4.21)/.435)):section[1]*.60;
-    const u=Math.max(0,Math.min(1,(z-le)/(te-le)));
-    const wingDepth=t*(1.49*Math.sqrt(u)-.63*u-1.758*u*u+1.421*u**3-.5075*u**4+.012);
-    const depth=z>=le&&z<=te?wingDepth:radius;
+    const z=row[0];
+    const {inner:inboard,w,at}=deck(z);
     for(const sign of [1,-1]){
       for(let j=0;j<=div;++j){
         const s=Math.sin(j*Math.PI*.5/div);
         const x=lerp(inboard,w,s);
-        const top=edge+depth,low=edge-depth;
-        let y=sign>0?lerp(top,crown,Math.pow(1.-s,1.46)):
-          lerp(low,base,Math.pow(1.-s,.66));
-        if(sign<0 && z<=-1.31 && z>=-4.13){
-          // Carry the chine over the top of the swept intake lip. The
-          // lower skin must clear the full bore up to the fan station.
-          const weight=clamp((z+4.13)/.5)*clamp((-1.31-z)/.5)*clamp((1.531-x)/.145);
-          const ceiling=lerp(top,crown,Math.pow(1.-s,1.46))-.012;
-          const target=Math.min(ceiling,.15+.155*(x-.889));
-          y=lerp(y,Math.max(y,target),weight);
-        }
-        // The shoulder used to extend down through the circular jet
-        // pipe and cross the visible flame holder. Wrap the lower surface
-        // onto the fixed sleeve upstream of the moving petals.
-        if(z>3.44&&z<4.78){
-          const lateral=x-.861;
-          const radius=.497;
-          if(Math.abs(lateral)<radius){
-            const clearance=-.534+Math.sqrt(radius*radius-lateral*lateral);
-            const lift=clamp((z-3.44)/.36);
-            y=Math.max(y,lerp(-.59,clearance+(sign>0?.019:0),lift));
-          }
-        }
-        pts.push(side*x,y,z);
+        const y=at(x,sign>0);
+        const skin=sign<0 && x>=1.24 && z>-1.62 && z<1.58 ? gearSkin(x,z,y) : y;
+        pts.push(side*x,skin,z);
         uv.push((z+7.41)/12.8,.5-sign*side*x*.25);
         const b=pts.length/3-1,a=b-2*(div+1);
         if(!k)continue;
@@ -329,33 +339,40 @@ function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
       }
     }
   }
-  const deck=mesh(root,surface(pts,uv,index),p.shoulder);
-  openWell(deck,handed(side,[.885,-.11,-2.591],[1.354,.95,-1.594]));
-  openWell(deck,handed(side,[1.358,-.61,-1.31],[1.69,.124,.16]),true);
+  const shoulder=mesh(root,surface(pts,uv,index),p.shoulder);
+  openWell(shoulder,handed(side,[.885,-.11,-2.591],[1.354,.95,-1.594]));
+  // The aft lip wraps around the fixed portion of the tailpipes.
+  // Stop the wing fillet before both exposed exhaust jackets.
+  openWell(shoulder,handed(side,[exhaust.x-.414,-.74,3.889],[exhaust.x+.414,.428,5.348]));
+  openWell(shoulder,handed(side,[1.473,-.61,-1.126],[1.69,.127,.136]),true);
+  openWell(shoulder,handed(side,[1.473,-.51,.136],[1.69,.127,.98]),true);
+  // Both station lofts close their ends. Bore through this duplicate
+  // spanwise web inside the wheel well, retaining the upper skin.
+  openWell(shoulder,handed(side,[1.677,.109,-1.014],[1.707,.215,.081]));
   const duct=group(root,"upper intake duct");
   for(const x of [.887,1.352]){
-    const h=x<1?.568:.359;
-    box(duct,p.darkMetal,[side*x,.5*h-.076,-2.092],[.006,h+.052,.995]);
+    for(let j=0;j<10;j++){
+      const z=-2.589+j*.099;
+      const lip=(v:number):V=>[side*x,deck(v).at(x,true)-.01,v];
+      quad(duct,p.darkMetal,[lip(z),lip(z+.099),[side*x,.003,z+.099],[side*x,.003,z]]);
+    }
   }
   for(const z of [-2.588,-1.598]){
-    quad(duct,p.darkMetal,[[.885*side,.527,z],[1.353*side,.319,z],[1.353*side,-.094,z],[.885*side,-.094,z]]);
+    quad(duct,p.darkMetal,[[.885*side,deck(z).at(.885,true)-.009,z],[1.353*side,deck(z).at(1.353,true)-.009,z],
+      [1.353*side,.003,z],[.885*side,.003,z]]);
   }
-  box(duct,p.cavity,[side*1.119,-.108,-2.092],[.468,.022,.996]);
   // Hinges sit on the same curved deck as the inboard air doors, outboard of the fuselage barrel.
   for(let j=0;j<5;j++){
     const z=-2.584+j*.198;
-    const [,w,edge,,crown]=station(rows,z);
-    const x=1.119,from=station(body,z)[1]*.60;
-    const u=Math.max(0,(z-le)/(te-le));
-    const outer=edge+(z<le?.01:t*(1.49*Math.sqrt(u)-.63*u-1.758*u*u+1.421*u**3-.5075*u**4+.012));
-    const y=(x:number)=>lerp(outer,crown,Math.pow((w-x)/(w-from),1.46));
+    const x=1.119,row=deck(z);
+    const y=(x:number)=>row.at(x,true);
     const high=y(.89),low=y(1.35);
     const cradle=group(root,"intake frame",[x*side,.5*(high+low)+.003,z]);
     cradle.rotation.z=side*Math.atan2(low-high,.46);
     const louvre=group(cradle,"louvre",[0,0,.004]);
     louvre.userData.engine=side<0?0:1;
     louvre.userData.slot=j;
-    const width=Math.hypot(.448,high-low);
+    const width=Math.hypot(.437,high-low);
     box(louvre,p.plain,[0,0,.092],[width,.012,.18],.005);
     rod(louvre,p.steel,[-width*.446,-.01,.149],[width*.446,-.01,.149],.004);
     rod(cradle,p.darkMetal,[-width*.51,0,0],[width*.51,0,0],.007,.007,9);
@@ -385,14 +402,17 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   const end=plan.hinge;
   for(const [g,ribs,character] of [[root,inner,"flap"],[wing,outer,"aileron"]] as const) {
     const begin=ribs[0], last=ribs[ribs.length-1];
-    const mainSkin=foil(g,mat,ribs,side,{front:.116,rear:end,uvScale:span});
+    const mainSkin=foil(g,mat,ribs,side,{front:.116,rear:end,uvScale:span,
+      underside:mig&&g===root?gearSkin:undefined});
     if(shark && g===root){
       // Cut only the lower wing skin above the retracting main strut/oleo.
       openWell(mainSkin,handed(side,[.326,-.81,.159],[1.98,-.13,1.15]),true);
       // Open the internal rib end cap without cutting through the upper shell.
       openWell(mainSkin,handed(side,[.84,-.292,.244],[.858,-.221,.987]),true);
     }
-    if(mig && g===root)openWell(mainSkin,handed(side,[1.68,-.37,-1.315],[2.47,.126,.15]),true);
+    if(mig&&g===root)openSlot(mainSkin,handed(side,[1.68,-.37,-1.126],[2.474,.149,.137]),side,bayEdge);
+    if(mig&&g===root)openWell(mainSkin,handed(side,[1.68,-.4,.136],[2.076,.179,.98]),true);
+    if(mig&&g===root)openWell(mainSkin,handed(side,[1.677,.11,-1.014],[1.707,.213,.081]));
     const anchor:V=[begin[0]*side,begin[3],lerp(begin[1],begin[2],end)];
     const hinge=group(g,character,anchor);
     foil(hinge,mat,ribs,side,{front:end+.004,pivot:anchor,uvScale:span});
@@ -418,26 +438,23 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   const endcap=group(wing,"tip",[side*tip[0],tip[3],(tip[1]+tip[2])*.5]);
   endcap.userData.followsWing=true;
   box(endcap,p.stripe,[0,0,0],[.052,.055,tip[2]-tip[1]+.014],.019);
-  const lamp=bulb(endcap,side<0?p.port:p.starboard,[side*.024,.021,(tip[1]-tip[2])*.5+.064],[.043,.031,.062],12);
+  const lamp=bulb(endcap,side<0?p.port:p.starboard,[side*(mig?-.007:.024),.021,(tip[1]-tip[2])*.5+.064],[mig?.033:.043,.031,.062],12);
   lamp.userData.live=true;
   anim.push(s=>{lamp.visible=s.lamps;});
-  const horizontal:Rib[]=mig?[
-    [1.886,3.32,5.57,-.234,.128],[1.94,3.39,5.61,-.236,.126],[2.02,3.58,5.64,-.244,.11],
-    [3.687,5.749,6.64,-.511,.078],[3.89,5.971,6.353,-.548,.04],
-  ]:shark?[
+  const horizontal:Rib[]=mig?fulcrum.tailplane as Rib[]:shark?[
     [.38,2.94,4.94,.020,.122],[.78,3.00,4.90,.020,.114],[1.06,3.16,4.86,.007,.092],
     [2.304,4.341,4.807,-.067,.046],
   ]:[
     [.524,3.383,5.237,.071,.115],[.98,3.732,5.21,.041,.084],
     [2.15,4.638,5.146,-.042,.027],
   ];
-  const pivot:V=[0,horizontal[0][3],mig?4.584:shark?4.001:4.388];
+  const pivot:V=[0,horizontal[0][3],mig?fulcrum.tailPin[2]:shark?4.001:4.388];
   if(shark)rod(stab,p.plain,[side*.34,.020,4.001],[side*.50,.020,4.001],.085,.068,14);
   const movable=group(stab,"stabilator",pivot);
   foil(movable,p.tail,horizontal,side,{pivot,uvScale:horizontal.at(-1)![0]});
   anim.push(s=>{
     movable.rotation.x= -.406*s.pitch-(mig?.084:0)*side*s.roll;
-    movable.rotation.z=s.tailFlex*side/(mig?3.89:2.3);
+    movable.rotation.z=s.tailFlex*side/(mig?fulcrum.tailplane.at(-1)![0]:2.3);
   });
   if(mig){
     // A single fairing seats the bottom edge of the fin on the engine
@@ -467,18 +484,14 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
 }
 
 function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:Animate[]) {
-  const ribs:Rib[]=mig?[
-    [.015,1.26,5.298,1.556,.202],[.252,2.426,5.345,1.597,.178],
-    [.694,3.118,5.381,1.644,.152],[1.854,4.522,5.467,1.763,.094],
-    [2.572,5.21,5.582,1.837,.058],[2.617,5.298,5.512,1.84,.036],
-  ]:p.id==="F-20"?[
+  const ribs:Rib[]=mig?fulcrum.fin as Rib[]:p.id==="F-20"?[
     [.36,1.56,4.90,0,.190],[.875,2.372,4.798,0,.145],[1.484,2.832,4.678,0,.101],
     [2.625,3.547,4.329,0,.067],
   ]:[
     [.239,1.886,5.531,0,.2],[.712,2.694,5.419,0,.153],
     [1.231,3.269,5.228,0,.129],[2.49,4.111,4.832,0,.076],
   ];
-  const max=ribs.at(-1)![0], split=mig?.732:.752;
+  const max=ribs.at(-1)![0], split=mig?fulcrum.rudder[0]:.752;
   if(!mig && p.id==="F-20"){
     // Full-depth dorsal fillet rooted deep inside the fuselage crown so the
     // fin and spine never look detached or floating above the tailcone.
@@ -487,14 +500,24 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
       [3.45,.13,.48,.78],[4.45,.10,.46,.72],[5.08,.07,.44,.65],[5.28,.012,.48,.58]
     ],3),24,undefined,undefined,[hull["F-20"][0][0],hull["F-20"].at(-1)![0]]);
   } else if(mig) {
-    // Sleek MiG-29A 9.12 dielectric fin-tip fairing cap and slender rear probe.
-    bulb(parent,p.plain,[1.836*side,2.54,5.42],[.042,.048,.22],12);
-    rod(parent,p.steel,[1.825*side,2.47,5.48],[1.825*side,2.47,5.88],.014,.005);
+    // Sloping tip cap. The pair of aerials sits on the fixed portion,
+    // above the rudder and distinctly below the peak.
+    for(const d of [0,.118]){
+      const y=2.305+d,x=side*(1.844+d*.105);
+      rod(parent,p.frame,[x,y,4.941],[x,y,5.236],.042,.037);
+      rod(parent,p.darkMetal,[x,y,5.23],[x,y,5.472],.018,.005);
+    }
   }
   const mat=p.fins[side>0 ? 1:0];
-  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,mig?.252:p.id==="F-20"?.865:ribs[0][0],mig?2.02:max-.08);
+  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,mig?fulcrum.rudder[1]:p.id==="F-20"?.865:ribs[0][0],mig?fulcrum.rudder[2]:max-.08);
   const axis=new T.Vector3(...rudder.userData.axis);
   animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.417*s.yaw);});
+  if(mig){
+    const light=bulb(parent,p.light,[1.866*side,2.49,5.142],[.029,.027,.052],10);
+    light.userData.live=true;
+    animate.push(s=>{light.visible=s.lamps && (s.time%1.25)<.095;});
+    return;
+  }
   const top=ribs[ribs.length-1];
   rod(parent,p.black,[top[3]*side,max-.009,top[1]],[top[3]*side,max-.009,top[2]],.044,.041);
   rod(parent,p.plain,[top[3]*side,max-.01,top[2]-.319],[top[3]*side,max-.01,top[2]+.277],.054,.022);
@@ -516,11 +539,21 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId){
     const r=members[j],next=members[j+1];
     const g=r[0]<body[wide?7:id==="F-20"?8:7][0]?nose:r[0]>body[wide||id==="F-20"?19:16][0]?tail:center;
     const half=r[1]*.9,h=(r[3]-r[2])*.43,y=(r[3]+r[2])*.5;
-    hoop(g,p.steel,[r[0],half,y-h,y+h],.014,-Math.PI,Math.PI,20);
+    if(wide&&r[0]>-5.98&&r[0]<1.45) {
+      const frame=Array.from({length:37},(_,j):V=>{
+        const a=j*Math.PI/18,py=y+Math.cos(a)*h;
+        const x=Math.sin(a)*half;
+        return [tunnel(x,py,r[0])*.923,py,r[0]];
+      });
+      line(g,p.steel,frame,.012,6,1);
+    }else hoop(g,p.steel,[r[0],half,y-h,y+h],.014,-Math.PI,Math.PI,20);
     for(const side of [-1,1])for(const lower of [-1,1]){
-      const x=half*.73*side;
-      rod(g,lower>0?p.frame:p.darkMetal,[x,y+h*lower*.557,r[0]],
-        [next[1]*.657*side,(next[2]+next[3])*.5+(next[3]-next[2])*.2395*lower,next[0]],.018,.018,6);
+      const spar=(row:Station):V=>{
+        const x=row[1]*.657*side;
+        const y=(row[2]+row[3])*.5+(row[3]-row[2])*.2395*lower;
+        return [wide?tunnel(x,y,row[0])*.925:x,y,row[0]];
+      };
+      rod(g,lower>0?p.frame:p.darkMetal,spar(r),spar(next),.018,.018,6);
     }
   }
   for(const s of [-1,1]){
@@ -531,12 +564,48 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId){
         lerp(lerp(a[1],a[2],q),lerp(b[1],b[2],q),f)];
       for(const q of [.185,.419,.686])rod(g,p.steel,at(0,q),at(1,q),.022,.017,8);
       for(const f of [0,.333,.667])rod(g,p.frame,at(f,.146),at(f,.725),.014,.014,6);
+      if(wide){
+        // Carry the spar webs into the root. The outboard flanges taper
+        // with the thinning wing section, clear of the tip light.
+        for(const q of [.185,.419,.686]){
+          const ends=(j:number,sign:number):V=>{
+            const f=b===plan.ribs.at(-1)&&j?.44:j;
+            const v=at(f,q);
+            v[1]+=sign*lerp(a[4],b[4],f)*(q>.55?.128:.216);
+            return v;
+          };
+          const flange=Math.min(q>.55?.008:.011,b[4]*.082);
+          for(const side of [-1,1])rod(g,p.frame,ends(0,side),ends(1,side),flange,flange*.91,6);
+          quad(g,p.steel,[ends(0,1),ends(1,1),ends(1,-1),ends(0,-1)]);
+        }
+        for(let k=0;k<3;k++){
+          const f=k/3;
+          const point=(d:number,q:number):V=>{
+            const v=at(f,q);v[1]+=d*lerp(a[4],b[4],f);return v;
+          };
+          for(const q of [.216,.503]){
+            const L=point(0,q),R=point(0,q+.118);
+            const centre:V=[L[0],L[1],(L[2]+R[2])*.5];
+            const radius=Math.min(.017,.115*lerp(a[4],b[4],f));
+            const hub=ring(g,p.steel,centre,radius,.003,12);
+            hub.rotation.y=Math.PI/2;
+            rod(g,p.frame,point(.21,q),point(-.21,q+.118),.005,.005,6);
+          }
+        }
+      }
     }
   }
   for(let i=0;i<(id==="F-20"?1:2);i++){
     const g=make(Part.MotorL+i);
-    const x=(i*2-1)*(wide?.87:id==="F-20"?0:.343),y=wide?-.51:id==="F-20"?.087:-.03;
-    const r=wide?.402:id==="F-20"?.392:.259,end=wide?4.24:5.096;
+    if(wide){
+      // Rotate about the exhaust, not the group origin. The same axis
+      // sets the line of thrust, including its moment about the CG.
+      const pivot=new T.Vector3(0,exhaust.y,exhaust.z);
+      g.rotation.x=exhaust.pitch;
+      g.position.copy(pivot).sub(pivot.clone().applyEuler(g.rotation));
+    }
+    const x=(i*2-1)*(wide?exhaust.x:id==="F-20"?0:.343),y=wide?exhaust.y:id==="F-20"?.087:-.03;
+    const r=wide?.402:id==="F-20"?.392:.259,end=wide?exhaust.z-exhaust.depth-.181:5.096;
     const station=(z:number):V=>[x,y,end+z];
     const rings=[-3.8,-3.59,-3.38,-3.08,-2.78,-2.47,-2.24,-2.,-1.72,-1.51,-1.24,-1.06,-.782,-.514,-.284,0.];
     const widths=[.96,1.,.975,.924,.867,.792,.823,.901,.972,.894,.872,.894,.88,.925,.974,.947];
@@ -544,8 +613,25 @@ function exposedStructure(parts:T.Group[],p:Paints,id:AircraftId){
     for(let j=0;j<rings.length-1;j++){
       const section=modules[j<2?0:j<6?1:j<9?2:j<11?3:4];
       const z=rings[j],w=r*widths[j];
-      rod(section,j>=11?p.darkMetal:j>=6?p.heat:j>=2?p.steel:p.frame,station(z),station(rings[j+1]),w,r*widths[j+1],28);
+      rod(section,j>=11?p.darkMetal:j>=6?p.heat:j>=2?p.steel:p.frame,station(z),station(rings[j+1]),w,r*widths[j+1],28,wide&&j>=11);
       hoop(section,p.chrome,[end+z,w,y-w,y+w,x],.011,-Math.PI,Math.PI,22);
+    }
+    if(wide){
+      // Annular joints behind the inlet and ahead of the visible mixer.
+      // Keep the rear casing open instead of covering the flameholders
+      // with the flat end of the last cylinder.
+      for(const z of [-3.94,-3.89,-3.83]){
+        rod(modules[0],p.darkMetal,station(z),station(z+.061),r*.92,r*.967,40,true);
+        hoop(modules[0],p.frame,[end+z,r*.966,y-r*.966,y+r*.966,x],.006);
+      }
+      rod(modules[4],p.heat,station(-.003),station(.061),r*.947,r*.982,40,true);
+      for(let j=0;j<12;j++){
+        const a=j*Math.PI/6;
+        const at=(z:number,k:number):V=>[x+Math.cos(a)*r*k,y+Math.sin(a)*r*k,end+z];
+        line(modules[3],p.heat,[at(-1.53,.917),at(-1.498,.974),at(-1.206,.978),
+             at(-1.15,.936),at(-.751,.922)],.009,6,4);
+        for(const z of [-1.472,-1.202])rod(modules[3],p.steel,at(z,.899),at(z,.996),.015,.011,8);
+      }
     }
     const core=group(g,"drive shaft");
     rod(core,p.chrome,station(-3.895),station(-.923),.073,.074,20);
@@ -660,12 +746,6 @@ export class Jet {
       [1.327,-1.954,1.97,-.282,.083],[1.51,-.589,1.905,-.242,.072],[1.652,-.37,1.898,-.226,.067],
     ];
     const f20DL=id==="F-20"?f20Duct(-1):[],f20DR=id==="F-20"?f20Duct(1):[];
-    const migShoulderStations=mig?smoothLoft([
-      [-3.55,1.523,.238,.025,.904,.078],[-3.04,1.624,.209,.019,.84,.019],
-      [-2.42,1.687,.178,.003,.802,-.014],[-1.7,1.687,.178,.003,.735,-.041],
-      [-.49,1.687,.178,.003,.608,-.098],[.48,1.687,.178,.003,.492,-.148],
-      [1.54,1.687,.178,.003,.368,-.218],[2.286,1.687,.178,.003,.257,-.267],
-    ],4):[];
     const skinY=(wx:number,wz:number):number=>{
       const ys:number[]=[];
       const fy=stationBottomY(bodyLoft,wx,wz);if(fy!==null)ys.push(fy);
@@ -673,36 +753,13 @@ export class Jet {
         const dy=stationBottomY(wx<0?f20DL:f20DR,wx,wz);if(dy!==null)ys.push(dy);
         const fiy=wingBottomY(f20Fillet,Math.abs(wx),wz);if(fiy!==null)ys.push(fiy);
       }
-      if(mig && Math.abs(wx)>=1.15 && Math.abs(wx)<=1.72 && wz>=-2.45 && wz<=2.25){
-        const row=station(migShoulderStations,wz);
-        const bodyRow=station(bodyLoft,wz);
-        const inboard=bodyRow[1]*.60, w=row[1], edge=row[2], base=row[5];
-        const s=clamp((Math.abs(wx)-inboard)/Math.max(1e-4,w-inboard));
-        const u=clamp((wz+2.42)/(2.286+2.42));
-        const wd=.241*(1.49*Math.sqrt(u)-.63*u-1.758*u*u+1.421*u**3-.5075*u**4+.012);
-        const sy=lerp(edge-wd,base,Math.pow(1-s,.66));
-        ys.push(sy);
-      }
       const wy=wingBottomY(planRibs,Math.abs(wx),wz);if(wy!==null)ys.push(wy);
       // The forward corner of the outer door reaches the swept edge.
       // Sample the wing root there, well clear of the centre barrel.
       if(!ys.length&&id==="F-20"&&Math.abs(wx)>1.8&&wz>0.&&wz<.32)
         return wingBottomY(planRibs,Math.abs(wx),.282)??-.236;
       const underside=ys.length?Math.min(...ys):station(bodyLoft,wz)[2];
-      if(mig&&Math.abs(wx)>1.3){
-        // The main wheel lies flat beside the intake. Blend one long
-        // root fairing over the wheel and the retracted shock absorber.
-        const x=Math.abs(wx);
-        const along=clamp((wz+.76)/1.77);
-        const center=1.812-.339*along;
-        const u=(x-center)/(.801-.189*along);
-        const v=(wz+.028)/1.817;
-        const weight=Math.max(0,1-u*u-v*v);
-        const arc=.062-(.339-.035*along)*weight**1.20;
-        const native=wy??underside;
-        const blend=clamp(weight/.25);
-        return lerp(native+.012,Math.min(native,arc),blend*blend*(3-2*blend));
-      }
+      if(mig&&Math.abs(wx)>1.3)return gearSkin(Math.abs(wx),wz,wy);
       return underside;
     };
     const [h,nose,main,track] = spec.contact_m;
@@ -710,33 +767,6 @@ export class Jet {
     for(const [i,side] of [-1,1].entries()){
       engines(parts,p,mig,side,i,anim);
       liftingSurfaces(parts,p,mig,side,i,anim);
-      if(mig){
-        // Continuous fairing beyond the moving boundaries. The aperture
-        // rims use exactly the same samples as the two door leaves.
-        const surround=group(parts[Part.RootL+i],"wheel fairing");
-        const patch=(x0:number,x1:number,z0:number,z1:number,nx:number,nz:number)=>{
-          const xyz:number[]=[],uv:number[]=[],faces:number[]=[];
-          for(let v=0;v<=nz;v++)for(let u=0;u<=nx;u++){
-            const z=lerp(z0,z1,v/nz), x=lerp(x0,x1,u/nx);
-            const le=lerp(-2.420,-1.508,clamp((x-1.687)/.873));
-            const off=Math.min(1,Math.max(0,(le+.27-z)/.21));
-            const y=skinY(x*side,z);
-            xyz.push(side*x,y-.002+off*.12,z);
-            uv.push((x-1.30)/1.48,(z+1.78)/3.91);
-            if(u&&v){
-              const k=v*(nx+1)+u;
-              if(z<le+.045)continue;
-              if(side>0)faces.push(k-nx-2,k-nx-1,k,k-nx-2,k,k-1);
-              else faces.push(k-nx-2,k,k-nx-1,k-nx-2,k-1,k);
-            }
-          }
-          mesh(surround,surface(xyz,uv,faces),p.belly);
-        };
-        patch(1.355,2.475,-1.710,-1.319,36,12);
-        patch(2.475,2.746,-1.319,.157,10,32);
-        patch(2.077,2.746,.157,1.167,22,26);
-        patch(1.355,2.077,1.167,2.014,18,24);
-      }
       if(mig || i===0) verticalTail(parts[Part.FinL+i],p,mig,side,anim);
       anim.push(landingGear(parts[Part.GearL+i],p,mig,i+1,[side*track,0,main],h,skinY));
       const panel=plans[id].ribs;

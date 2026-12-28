@@ -76,7 +76,9 @@ def openings(key, root=ROOT):
             elif key == "F-20":
                 yield (side*.828, -.184, .226*.946, .357*.946, .429, 0, -.06, .034)
             elif key == "MiG-29A":
-                yield (side*.889, -.2965, .454*.946, .4275*.946, .304, 7+i, .189, .183)
+                _, x, y = engines[i]["point"]
+                _, w, low, high, delta, k = load_json(root / "data/shells/MiG-29A.json")["fan"][0]
+                yield (x+side*delta, y+(low+high)*.5, w*.946, (high-low)*.473, k, 7+i, .117, .118)
 
 
 def in_lip(profile, x, y):
@@ -232,6 +234,13 @@ class Exterior:
             # A narrow strip of the F-20 nose projects over the lip from
             # several metres ahead. It cannot be inside the inlet channel.
             upstream = (self.key == "F-20") & self.lookup(lambda j, n, p: n["part"] == 1)[ids] & (points[:, 2] < -2.411)
+            if self.key=="MiG-29A":
+                # The real cheek falls below the upper inlet edge well
+                # forward of the lip. Recast those rays at the lip to ensure
+                # the passage behind it is open, not just hidden from view.
+                forward = (points[:, 2] < -3.966)
+                eye[forward, 2] = -3.966
+                ids[forward], points[forward] = self.cast(eye[forward], direction)
             bad = ~valid[ids]
             bad &= ~auxiliary[ids] & ~upstream
             seen_fan = fans[ids]

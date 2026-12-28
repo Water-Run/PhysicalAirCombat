@@ -116,6 +116,9 @@ func shoot() -> void:
             light.rotation_degrees=Vector3(-61,-21,0)
             await snap(id+"-eye",Vector3.ZERO,Vector3(0,-.149,-1.),58.)
             await snap(id+"-panel",Vector3(0,-.071,-.062),Vector3(0,-.404,-.655),48.)
+            for side in [-1,1]:
+                await snap(id+"-console-"+("L" if side<0 else "R"),Vector3(0,.007,.08),Vector3(side*.351,-.596,-.177),67.)
+            await snap(id+"-pedals",Vector3(0,-.062,.09),Vector3(0,-.687,-.328),69.)
         else:
             var mig:=id=="MiG-29A"
             var center:=Vector3(0,0,-2.01 if mig else -1.15)

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 from pathlib import Path
 import json
+import math
 import subprocess
 import sys
 import unittest
@@ -222,14 +223,39 @@ class Contract(unittest.TestCase):
             self.assertEqual(frame["peers"][0]["id"],cfg["testPeer"])
             self.assertAlmostEqual(frame["peers"][0]["position"][2]-frame["own"]["position"][2],above,delta=.1)
             hits=[]
-            for _ in range(16):
-                f=self.sim.frame(24)
-                hits.extend(e for e in f["events"] if e["key"]=="collision")
+            # Resolve the first contact against the actual poses bracketing
+            # the substep. The new lower radome meets the Eagle's left
+            # inboard panel before the old raised nose cleared it.
+            frame=self.sim.frame(264)
+            self.assertFalse(any(e["key"]=="collision" for e in frame["events"]))
+            for _ in range(120):
+                previous=frame
+                frame=self.sim.frame(1)
+                hits.extend(e for e in frame["events"] if e["key"]=="collision")
+                if hits:
+                    break
             if above:
                 self.assertFalse(hits)
             else:
-                self.assertEqual([(e["actor"],e["part"]) for e in hits[:2]],[(0,5),(1,0)])
+                self.assertEqual([(e["actor"],e["part"]) for e in hits[:2]],[(0,3),(1,1)])
                 self.assertTrue(all(e["workJ"]>0 for e in hits[:2]))
+                self.assertEqual(hits[0]["position"],hits[1]["position"])
+                self.assertEqual(hits[0]["fraction"],hits[1]["fraction"])
+                def local_hit(a,b,hit):
+                    u=hit["fraction"]
+                    lat,lon,height=[x+(y-x)*u for x,y in zip(a["position"],b["position"])]
+                    p,q,h=hit["position"]
+                    # Tangent plane over the few metres of separation.
+                    north=(p-lat)*110800.
+                    east=(q-lon)*111320.*math.cos(math.radians(lat))
+                    _,pitch,hdg=map(math.radians,a["angles"])
+                    along=east*math.sin(hdg)+north*math.cos(hdg)
+                    return (east*math.cos(hdg)-north*math.sin(hdg),
+                            h-height-along*math.sin(pitch),-along)
+                x,y,z=local_hit(previous["own"],frame["own"],hits[0])
+                self.assertTrue(-2.1<x<-1.55 and .1<y<.46 and -2.45<z<-1.86,(x,y,z))
+                x,y,z=local_hit(previous["peers"][0],frame["peers"][0],hits[1])
+                self.assertTrue(abs(x)<.18 and -.28<y<-.05 and -9.73<z<-9.37,(x,y,z))
         for field,bad in [("testPeer","missing"),("testAspect",190),("testPeerSink",-175),("testLead",0)]:
             with self.assertRaises(Rejected):self.sim.start(**{**cfg,field:bad})
 

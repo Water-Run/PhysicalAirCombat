@@ -88,6 +88,7 @@ func material(d: Dictionary, desc: Dictionary) -> ShaderMaterial:
     if d.grain:
         m.set_shader_parameter("grain",image(d.grain))
         m.set_shader_parameter("has_grain",true)
+        m.set_shader_parameter("finish_map",tag=="airframe finish")
     if tag in ["legend","engraving"]:
         m.set_shader_parameter("stencilled",true)
         m.set_shader_parameter("backlight",0.)

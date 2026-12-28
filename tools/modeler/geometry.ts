@@ -92,8 +92,13 @@ export function disc(p:T.Object3D,m:Paint,pos:V,r:number,segments=36) {
 // remain separate pivots for articulations, cameras and damaged assemblies.
 export function batch(parent:T.Object3D, recursive=true) {
   const bins=new Map<T.Material,T.Mesh[]>();
-  const flat=new T.MeshStandardMaterial({vertexColors:true,roughness:.68,metalness:.16,side:T.DoubleSide});
-  const metal=new T.MeshStandardMaterial({vertexColors:true,roughness:.36,metalness:.71,side:T.DoubleSide});
+  // Preserve the very different highlights of polymer boots, paint,
+  // brushed sleeves and polished rods without a draw call per fastener.
+  const finish=(roughness:number,metalness:number)=>
+    new T.MeshStandardMaterial({vertexColors:true,roughness,metalness,side:T.DoubleSide});
+  const flat=finish(.665,.141),metal=finish(.389,.72),chrome=finish(.193,.863);
+  const rubber=finish(.899,.032),enamel=finish(.445,.184);
+  const swatches=new Set<T.Material>([flat,metal,chrome,rubber,enamel]);
   for (const child of [...parent.children]) {
     if (recursive && child instanceof T.Group && !child.userData.batched) batch(child);
     if (!(child instanceof T.Mesh) || child instanceof T.InstancedMesh || child.userData.live ||
@@ -101,7 +106,8 @@ export function batch(parent:T.Object3D, recursive=true) {
     let key=child.material;
     if(key instanceof T.MeshStandardMaterial && !key.transparent && !key.bumpMap && !key.map && !key.vertexColors &&
         !key.userData.dynamic && !key.emissive.getHex() && !key.normalMap)
-      key=key.metalness>.5?metal:flat;
+      key=key.metalness>.5?(key.roughness<.264?chrome:metal):
+        key.roughness>.821?rubber:key.roughness<.54?enamel:flat;
     let list=bins.get(key);
     if (!list) bins.set(key,list=[]);
     list.push(child);
@@ -113,7 +119,7 @@ export function batch(parent:T.Object3D, recursive=true) {
       const geom=child.geometry.index ? child.geometry.toNonIndexed() : child.geometry.clone();
       geom.applyMatrix4(child.matrix);
       for (const key in geom.attributes) if(!["position","normal","uv"].includes(key)) geom.deleteAttribute(key);
-      if(mat===flat || mat===metal) {
+      if(swatches.has(mat)) {
         const n=geom.attributes.position.count;
         const colors=new Float32Array(n*3);
         for(let i=0;i<n;++i) (child.material as T.MeshStandardMaterial).color.toArray(colors,3*i);
@@ -198,15 +204,21 @@ export function loft(p:T.Object3D,m:Paint,rows:Station[],steps=36,
 // local height (or lateral coordinate on the fin), max full thickness].
 export type Rib=[number,number,number,number,number];
 export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
-                     opts:{vertical?:boolean,incline?:number[],depthUV?:number,chordUV?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number}={}) {
+                     opts:{vertical?:boolean,incline?:number[],depthUV?:number,chordUV?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number,underside?:(x:number,z:number,y:number)=>number}={}) {
   const {vertical=false,pivot=[0,0,0],front=0,rear=1,uvScale=1}=opts;
   const steps=[0,.012,.035,.092,.18,.3,.47,.68,.82,.95,1].map(x=>lerp(front,rear,x));
+  if(opts.underside) {
+    // Match the curved outline of a retracting wheel, including the web
+    // between the two door apertures. Keep the original end profiles.
+    for(let i=1;i<54;i++)steps.push(lerp(front,rear,i/54));
+    steps.sort((a,b)=>a-b);
+  }
   if(!vertical && uvScale>3.5) {
     // Additional span samples let the skin follow curvature instead of
     // folding at a handful of rigid hinge stations.
     const fine:Rib[]=[];
     for(let i=0;i<ribs.length-1;++i) {
-      const a=ribs[i],b=ribs[i+1],n=Math.ceil((b[0]-a[0])/.165);
+      const a=ribs[i],b=ribs[i+1],n=Math.ceil((b[0]-a[0])/(opts.underside&&a[0]<2.7?.042:.165));
       for(let j=0;j<n;++j) fine.push(a.map((x,k)=>lerp(x,b[k],j/n)) as Rib);
     }
     fine.push(ribs.at(-1)!);ribs=fine;
@@ -235,7 +247,8 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
         const x=vertical ? centre+Math.cos(tilt)*offset : side*span;
         const y=vertical ? span-side*Math.sin(tilt)*offset : height+offset;
         const z=lerp(le,te,u);
-        pos.push(x-pivot[0],y-pivot[1],z-pivot[2]);
+        const skinY=sign<0&&opts.underside?opts.underside(span,z,y):y;
+        pos.push(x-pivot[0],skinY-pivot[1],z-pivot[2]);
         if(opts.incline)uv.push(.012+.976*span/uvScale,.02+.96*u);
         else if(vertical) {
           const mid=opts.uvMid??(uvScale>2.7?4.58:4.093);
@@ -245,6 +258,7 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
         else if(opts.depthUV)uv.push(span/uvScale,.5-z/opts.depthUV);
         else if(uvScale>4. && !opts.chordUV) uv.push(span/uvScale, .5-z/6);
         else uv.push(span/uvScale,u);
+        if(m.userData.twoSurfaces)uv[uv.length-2]=(sign<0?.5:0)+.001+.498*span/uvScale;
         const n=pos.length/3-1,a=n-2*cols;
         const face=(u:number,v:number,w:number,d:number,flip:boolean) =>
           flip ? idx.push(u,w,v,u,d,w) : idx.push(u,v,w,u,w,d);

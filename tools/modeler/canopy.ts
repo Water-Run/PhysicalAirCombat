@@ -2,6 +2,7 @@
 import * as T from "three";
 import {noseOpening,openWell} from "./bays";
 import {box,bulb,color,group,hoop,line,loft,quad,rod,sectionPoint,station,surface,type Station,type V} from "./geometry";
+import installations from "../../data/installations.json";
 import {glazing,fairing,hull,smoothLoft} from "./sections";
 import type {Paints} from "./livery";
 import {ejectionSeat,type Animate} from "./mechanics";
@@ -12,7 +13,13 @@ const toArc=([z,w,sill,top]:Station):Station=>[z,w,2*sill-top,top,0,.927];
 // each fuselage station. This avoids a void behind the glass in oblique views.
 function joinSill(parent:T.Group,paint:Paints,side:number,glass:Station[]) {
   const rows=hull[paint.id], points:number[]=[],uv:number[]=[],indices:number[]=[];
-  for (const [i,row] of glass.entries()) {
+  // Behind the closing frame the sill flares back into the spine. End
+  // both rails inside the host shell, never on a visible vertical cut.
+  const blend=paint.id==="MiG-29A";
+  const limit=glass.at(-1)![0];
+  const rails=blend?[...glass,...smoothLoft([glass.at(-1)!,[-4.03,.381,.928,1.17],
+    [-3.748,.389,.843,1.075],[-3.449,.354,.756,.942],[-3.188,.325,.694,.895]],4).slice(1)]:glass;
+  for (const [i,row] of rails.entries()) {
     const [z,w,b]=row;
     const body=station(rows,z);
     const base=sectionPoint(body,side*1.355);
@@ -26,11 +33,20 @@ function joinSill(parent:T.Group,paint:Paints,side:number,glass:Station[]) {
       [side*(Math.abs(base[0])-.019),base[1],z],
     ];
     for(let j=0;j<ledge.length;++j) {
+      if(blend){
+        const f=Math.min(1,Math.max(0,(z-limit)/.988));
+        const r=Math.min(1,Math.max(0,(-6.25-z)/.378));
+        const k=Math.max(f*f*(3-2*f),r*r*(3-2*r));
+        const end=sectionPoint(body,side*(.458+j*.169));
+        ledge[j][0]+=(end[0]*.978-ledge[j][0])*k;
+        ledge[j][1]+=(end[1]-.018-ledge[j][1])*k;
+      }
       points.push(...ledge[j]);
       uv.push((z-rows[0][0])/(rows.at(-1)![0]-rows[0][0]),.5-side*(.101+.083*j/(ledge.length-1)));
       if (j && i) {
         const n=i*ledge.length+j,k=n-ledge.length;
-        indices.push(n,k,k-1,n,k-1,n-1);
+        if(side>0)indices.push(n,k,k-1,n,k-1,n-1);
+        else indices.push(n,k-1,k,n,n-1,k-1);
       }
     }
   }
@@ -48,7 +64,7 @@ export function canopy(parent:T.Group,paint:Paints,eye:V):Animate {
   const moving=group(parent,"canopy hinge",hinge);
   const frame=group(moving,"sliding canopy",[0,-hinge[1],-hinge[2]]);
   const clear=new T.MeshPhysicalMaterial({
-    color:mig?"#826d44":"#17303c",roughness:.11,metalness:.47,clearcoat:1,clearcoatRoughness:.049,
+    color:mig?"#43616d":"#17303c",roughness:.11,metalness:.47,clearcoat:1,clearcoatRoughness:.049,
     transparent:true,opacity:.41,envMapIntensity:1.03,depthWrite:false,side:T.FrontSide,
   });
   clear.onBeforeCompile=shader=>{
@@ -98,7 +114,9 @@ export function canopy(parent:T.Group,paint:Paints,eye:V):Animate {
     line(frame,seal,smoothLoft(rows.slice(5)).map(row=>rail(row,-.004,.021)),.011,6,1);
     for(let i=5;i<end;i++){
       const a=rows[i],b=rows[i+1];
-      quad(frame,rim,[rail(a,.014,.004),rail(b,.014,.004),rail(b,.013,.046),rail(a,.013,.046)]);
+      const rimFace:[V,V,V,V]=[rail(a,.014,.004),rail(b,.014,.004),rail(b,.013,.046),rail(a,.013,.046)];
+      if(side>0)rimFace.reverse();
+      quad(frame,rim,rimFace);
       bulb(frame,paint.steel,rail(a,.017,.021),[.005,.006,.006],6);
     }
     if(!shark&&!mig)line(parent,paint.frame,arcs.slice(0,6).map(row=>sectionPoint(row,side*.63)),.016);
@@ -114,16 +132,27 @@ export function canopy(parent:T.Group,paint:Paints,eye:V):Animate {
   }
   const spine=loft(parent,paint.body,smoothLoft(fairing[paint.id],5),36,undefined,undefined,
     [hull[paint.id][0][0],hull[paint.id].at(-1)![0]]);
-  if(mig)openWell(spine,noseOpening(true));
-  const glassBase=rows[0][0], noseStart=mig?-7.54:shark?-6.94:-6.83;
+  if(mig) {
+    openWell(spine,noseOpening(true));
+    const aft=rows.at(-1)!;
+    for(const side of [-1,1]){
+      const z=aft[0],x=side*(aft[1]+.008),y=aft[2]-.017;
+      rod(parent,paint.darkMetal,[x,y,z-.056],[x,y,z+.097],.021,.018,16);
+      rod(parent,paint.steel,[x,y,z-.018],[x,y,z+.024],.025,.025,16);
+      line(parent,paint.frame,[[x,y-.026,z-.24],[x,y-.026,z],[side*.384,y-.048,z+.135],
+        [side*.39,y-.102,z+.36]],.009,8,3);
+    }
+  }
+  const glassBase=rows[0][0], noseStart=mig?-7.762:shark?-6.94:-6.83;
   const screen:Station[]=smoothLoft(hull[paint.id]).filter(r=>r[0]>=noseStart && r[0]<=glassBase+.268)
     .map(r=>[r[0],r[1]+.003,r[2],r[3]+.005,r[4],r[5]]);
   loft(parent,paint.black,screen,22,[-.799,.799]);
   if(mig){
     // Offset spherical infrared search window and teardrop base.
-    bulb(parent,paint.plain,[.189,1.263,-6.721],[.162,.131,.314]);
-    bulb(parent,paint.darkMetal,[.188,1.299,-6.805],[.134,.12,.154]);
-    bulb(parent,paint.glass,[.182,1.335,-6.859],[.124,.104,.135]);
+    const [x,y,z]=installations["MiG-29A"].find(item=>item[0]==="irst")![2] as V;
+    bulb(parent,paint.plain,[x,y-.038,z+.049],[.159,.156,.279]);
+    bulb(parent,paint.darkMetal,[x,y-.006,z-.014],[.146,.139,.174]);
+    bulb(parent,paint.glass,[x,y+.012,z-.081],[.144,.132,.147]);
   }
   const layout=group(parent,"exterior cockpit",eye);
   const floor=mig?-.382:-.326;

@@ -310,7 +310,7 @@ function leftConsole(parent:T.Group,p:Trim,side:number,updates:FrameUpdate[]) {
     (side<0?["FLAPS","ENGINE","THROTTLE","FUEL","TRIM"]:["LIGHTS","POWER","RADIO","OXYGEN","INS"]);
   for(let n=0;n<5;n++) {
     const y=.347-n*.17;
-    moduleBox(g,p,0,y,0,.206,.161,n%3===0?p.panel:p.black);
+    moduleBox(g,p,0,y,0,.206,.161,p.mig?(n===2?p.panel:p.shell):n%3===0?p.panel:p.black);
     p.plate(g,labels[n],[0,y+.058,.001],.087,.019);
     if(n===4 && side<0){
       trimScales(g,p,y);
@@ -431,6 +431,15 @@ function controlStick(root:T.Group,p:Trim,updates:FrameUpdate[]) {
   rod(g,p.red,[-.021,.302,-.009],[-.021,.302,.003],.009);
   rod(g,p.black,[-.018,.321,-.026],[-.018,.341,-.021],.009);
   rod(g,p.ink,[-.018,.341,-.021],[-.018,.347,-.019],.01,.012);
+  if(p.mig){
+    const turquoise=color("#468890",.485,.192);
+    for(const [x,y] of [[-.021,.302],[.015,.321],[-.019,.279]]){
+      ring(g,p.steel,[x,y,-.002],.0099,.0018,18);
+      if(y!==.302)rod(g,y>.31?turquoise:p.knob,[x,y,-.004],[x,y,.007],.007,.006,16);
+    }
+    rod(g,p.rubber,[.035,.292,-.039],[.049,.298,-.035],.014,.012,18);
+    rod(g,turquoise,[.046,.297,-.035],[.051,.3,-.034],.008,.008,16);
+  }
   box(g,p.red,[.013,.263,-.091],[.039,.036,.012],.004);
   line(g,p.steel,[[-.025,.165,-.033],[-.037,.174,-.017],[-.038,.246,-.012],[-.028,.279,-.036]],.005);
   updates.push(s=>{g.rotation.x=s.controls.pitch*.266;g.rotation.z=-s.controls.roll*.284;});
@@ -510,6 +519,94 @@ function readout(g:T.Group,p:Trim,updates:FrameUpdate[],x:number,y:number,z:numb
     }
     map.needsUpdate=true;
   });
+}
+
+// Locations are fitted to the compact 9.12 tub. The glareshield controller,
+// insulated wiring, floor plates and the stepped lower panel surround the
+// live instruments; no extra, fictitious needle or warning state is drawn.
+function fulcrumTub(root:T.Group,p:Trim) {
+  const tub=group(root,"Fulcrum lining");
+  const lining=color("#87989b",.494,.146),chamfer=color("#687e80",.61,.206);
+  const khaki=color("#868370",.853,.047),woven=color("#776456",.855,.024);
+  const set=group(tub,"glare shield controller",[.221,-.088,-.734]);
+  set.rotation.y=-.207;
+  set.rotation.x=-.094;
+  box(set,p.black,[0,0,-.052],[.129,.148,.129],.009);
+  moduleBox(set,p,0,0,.017,.122,.136,p.panel);
+  for(const sign of signs){
+    const x=sign*.045;
+    rod(set,p.knob,[x,-.061,-.009],[x,-.119,.013],.008,.011,12);
+    rod(set,p.steel,[x,-.057,-.004],[x,-.057,.027],.0055);
+    screw(set,p,x,-.057,.028);
+    knob(set,p,sign*.027,-.023,.021,.012,sign<0);
+    for(let j=-3;j<4;j++){
+      const a=j*.61;
+      box(set,p.ink,[sign*.027+.018*Math.sin(a),-.023+.018*Math.cos(a),.019],
+        [.0014,.0036,.001]).rotation.z=-a;
+    }
+  }
+  for(let i=-2;i<=2;i++){
+    const x=i*.0191;
+    box(set,p.black,[x,.036,.019],[.0155,.018,.005],.0016);
+    box(set,p.knob,[x,.036,.024],[.011,.014,.006],.0015);
+    p.plate(set,String(i+3),[x,.036,.0274],.008,.009);
+  }
+  p.plate(set,"ИНД   ФИЛЬТР",[0,.054,.019],.079,.009);
+  p.plate(set,"ЯРК     КОНТР",[0,-.051,.019],.083,.01);
+  // Conduit and pressure pads follow the corner, inside the forward bow.
+  for(const side of signs){
+    const x=side*.348;
+    const wire=(offset:number):V[]=>[[x,-.198,-.669+offset],[side*.371,-.234,-.632+offset],
+      [side*.395,-.34,-.529+offset],[side*.404,-.378,-.423+offset],
+      [side*.409,-.388,-.106+offset],[side*.404,-.378,.058+offset]];
+    line(tub,p.rubber,wire(0),.009,9,6);
+    line(tub,khaki,wire(.014),.004,7,5);
+    for(const z of [-.38,-.239,-.123]){
+      box(tub,chamfer,[side*.41,-.387,z],[.028,.027,.015],.004);
+      screw(tub,p,side*.405,-.377,z+.01,.002);
+    }
+    const gutter=group(tub,"pedal well",[side*.134,-.883,-.445]);
+    gutter.rotation.x=-Math.PI*.5;
+    box(gutter,lining,[0,0,0],[.207,.53,.018],.006);
+    box(gutter,p.alloy,[0,-.006,.009],[.181,.495,.008],.004);
+    for(let j=-1;j<=1;j++)box(gutter,p.knob,[j*.047,0,.014],[.022,.324,.006],.002);
+    for(const a of signs){
+      box(gutter,chamfer,[a*.095,0,.018],[.011,.52,.028],.003);
+      for(let j=0;j<7;j++)screw(gutter,p,a*.086,-.224+.072*j,.014,.0031);
+    }
+    const cheek=group(tub,"outboard switches",[side*.362,-.607,-.454]);
+    cheek.rotation.x=-.464;
+    cheek.rotation.y=-side*.39;
+    moduleBox(cheek,p,0,0,0,.128,.137,chamfer);
+    if(side>0){
+      for(const y of [.033,-.016]){
+        box(cheek,p.black,[0,y,.002],[.107,.043,.006],.003);
+        box(cheek,p.orange,[0,y,.009],[.096,.034,.009],.003);
+        for(let j=-1;j<=1;j++)box(cheek,p.black,[j*.029,y,.013],[.017,.016,.006],.001);
+      }
+      p.plate(cheek,"ПРЕДОХР",[-.004,-.052,.005],.068,.011);
+    }else{
+      for(let j=0;j<3;j++)toggle(cheek,p,-.042+.04*j,.018,.011,j===1,j===2);
+      knob(cheek,p,-.034,-.029,.005,.013);
+      p.plate(cheek,"ШАССИ    ТОРМ",[0,.046,.004],.088,.012);
+      p.plate(cheek,"АВАР",[.024,-.029,.004],.043,.014);
+    }
+    // K-36 family seat pan, stitched bolsters and two red grips.
+    box(tub,p.rubber,[side*.205,-.739,.05],[.061,.156,.434],.018);
+    box(tub,woven,[side*.136,-.716,.042],[.124,.082,.378],.029);
+    for(let i=0;i<7;i++){
+      const z=-.12+i*.046;
+      rod(tub,khaki,[side*.179,-.68,z],[side*.179,-.68,z+.022],.0018,.0018,6);
+    }
+    const handle=group(tub,"seat pan grip",[side*.052,-.657,-.162]);
+    line(handle,p.red,[[0,-.038,0],[side*.04,-.016,-.008],[side*.038,.037,-.008],
+      [side*.015,.052,-.009],[-side*.023,.049,-.009],[-side*.036,.027,-.008],
+      [-side*.029,-.021,-.005],[-side*.011,-.042,0]],.009,10,5);
+    box(handle,p.steel,[0,-.044,0],[.066,.028,.03],.005);
+  }
+  box(tub,woven,[0,-.708,.042],[.323,.071,.385],.026);
+  box(tub,p.knob,[0,-.698,-.166],[.091,.04,.041],.008);
+  box(tub,p.orange,[0,-.69,-.144],[.044,.019,.003],.001);
 }
 
 function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
@@ -878,6 +975,7 @@ export class Cockpit {
     const root=this.root;
     root.name=id+" / flight deck";
     windshield(root,p);
+    if(mig)fulcrumTub(root,p);
     box(root,p.black,[0,-.679,-.757],[1.094,.694,.101]);
     box(root,p.rubber,[0,-.927,-.179],[1.076,.073,1.639]);
     box(root,p.black,[0,-.514,.477],[1.1,.825,.12]);
@@ -885,6 +983,7 @@ export class Cockpit {
     for(const s of signs) {
       leftConsole(root,p,s,this.moves);
       box(root,p.panel,[s*.47,-.622,-.053],[.071,.595,1.19],.014);
+      if(mig)continue;
       // Two independent rescue handle grips with physical metal fittings.
       const e=group(root,"seat release",[s*.233,-.714,-.141]);
       rod(e,p.stripes,[0,0,0],[0,.019,.109],.014);

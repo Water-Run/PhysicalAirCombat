@@ -198,7 +198,7 @@ def airframe(name, a):
         loc(thrust, unit["point"])
         orient = child(thrust, "orient", unit="DEG")
         for axis in "xyz":
-            child(orient, axis, 0)
+            child(orient, axis, a.get("engine_pitch_deg", 0) if axis == "y" else 0)
         if shaft:child(thrust,"sense",unit["sense"])
     for i,side in enumerate([-1, 1, 0]):
         tank = child(prop, "tank", type="FUEL", number=str(i))

@@ -251,6 +251,9 @@ def check(key):
         require(abs(wind[:,2].max()-bubble[:,2].min())<.001,"open seam at windscreen")
         require(abs(vertices("rear pressure frame")[:,2].min()-bubble[:,2].max())<.035,"open rear frame")
     if key=="MiG-29A":
+        tips=vertices("tip")
+        require(abs(np.ptp(tips[:,0])-11.36)<.025,"wrong wingtip station including lenses")
+        require(abs(np.ptp(vertices("rudder")[:,1])-1.603)<.036,"9.12 rudder height mismatch")
         sockets=vertices("tail socket")
         for side in [-1,1]:
             tail=vertices("stabilator")
@@ -258,7 +261,13 @@ def check(key):
             shaft=abs(sockets[sockets[:,0]*side>0,0]).max()
             require(shaft >= blade+.015,f"tail bearing is not seated on side {side}")
         sleeve=vertices("exhaust collar")
-        require(sleeve[:,2].min()<4.53<sleeve[:,2].max(),"collar does not bridge nacelle")
+        exit_z,exit_x,exit_y=json.loads((ROOT/"data/aircraft.json").read_text("utf8"))[key]["engine_offsets_m"]
+        collar=exit_z+json.loads((ROOT/"data/shells/MiG-29A.json").read_text("utf8"))["fan"][-1][0]
+        require(sleeve[:,2].min()<collar<sleeve[:,2].max(),"collar does not bridge nacelle")
+        for side in (-1,1):
+            ring=sleeve[sleeve[:,0]*side>0.]
+            require(np.max(abs((ring.min(0)+ring.max(0))[:2]*.5-[exit_x*side,exit_y]))<.002,
+                    "exhaust axis displaced from engine")
     if key=="B737-800":
         winglet=vertices("tip")
         outboard=json.loads((ROOT/"data/planforms.json").read_text("utf8"))[key]["ribs"][-1]
@@ -328,10 +337,11 @@ def check(key):
     if key=="MiG-29A":
         # Reject a shoulder, beam or cavity panel crossing a clear nozzle.
         # All these rays start aft of the petals and point into the duct.
+        z,x,y=json.loads((ROOT/"data/aircraft.json").read_text("utf8"))[key]["engine_offsets_m"]
         for side in [-1,1]:
             rings=np.linspace(.024,.336,18)
             a=np.arange(96)*(np.pi/48)
-            points=[[side*.861+r*np.cos(t),-.534+r*np.sin(t),6.4] for r in rings for t in a]
+            points=[[side*x+r*np.cos(t),y+r*np.sin(t),z+1.0] for r in rings for t in a]
             hits=cast(points,[0,0,-1])
             bad=[i for i in hits if i<0 or "jet pipe" not in names[i]]
             require(not bad,f"{side} blocked exhaust section, {len(bad)} rays")

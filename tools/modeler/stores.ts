@@ -2,7 +2,8 @@
 // Independent visual components. Coordinates are local to the suspension
 // datum, just like a fuselage, with the nose facing -Z. No flight parameters.
 import * as T from "three";
-import {batch,box,bulb,canvas,color,loft,mesh,rod,texture,type Station,type V} from "./geometry";
+import {prime,joint,hatch,painted} from "./finish";
+import {batch,box,bulb,canvas,color,loft,mesh,rod,type Station,type V} from "./geometry";
 
 const body=color(0xdbddda,.46,.24),porcelain=color(0xe9e4d9,.34,.12);
 const pewter=color(0x949a9d,.42,.69),steel=color(0x62696d,.37,.75);
@@ -69,16 +70,36 @@ export function component(id:number) {
     q.rotation.z=angle;
   }
   function window(z:number,w:number){
+    // A separate bezel and a dark recessed lens keep a grazing highlight
+    // on the glass rather than on the entire nose cap.
+    const shield=new T.MeshStandardMaterial({color:"#2d4849",roughness:.128,metalness:.344,
+      transparent:true,opacity:.62,depthWrite:false});
+    bulb(p,shield,[0,0,z-.004],[w*1.013,w*1.013,w*.953],24);
+    strip(z+.008,.004,graphite,w*1.034);
     const v=bulb(p,lens,[0,0,z],[w,w,w*.91],24);
     v.material=lens;
     strip(z-.009,.022,alloy,w);
   }
   function stencils(z:number,length:number){
     const c=canvas(1024,512);
+    prime(c);
     c.fillStyle=id===2||id===3||id===6?"#b8c2c8":"#dbddda";
     c.fillRect(0,0,1024,512);
+    for(const x of [18,212,747,981]){
+      joint(c,x,0,0,512,false);
+      c.fillStyle="#131e252a";c.fillRect(x,0,1.24,512);
+    }
+    for(let i=0;i<4;i++){
+      const y=44+128*i;
+      hatch(c,366,y,112,40);
+      c.strokeStyle="#14233052";c.lineWidth=1.6;
+      c.beginPath();c.roundRect(366,y,112,40,7);c.stroke();
+      for(const u of [373,471])for(const v of [y+7,y+33]){
+        c.fillStyle="#37444a9e";c.fillRect(u,v,3,3);
+      }
+    }
     for(const o of [121,377]){
-      c.save();c.translate(512,o);if(o>200)c.rotate(Math.PI);
+      c.save();c.translate(512,o);if(o>200)c.scale(-1,-1);
       c.fillStyle="#545956";c.font="bold 24px monospace";
       c.fillText(ids[id]+"   019  28",55,6);
       for(let i=0;i<4;i++)c.fillRect(56,14+i*5,96+((i*17)%41),2);
@@ -88,7 +109,7 @@ export function component(id:number) {
       c.font="bold 20px monospace";c.fillText(id===5||id===7||id===15?"УЧЕБНАЯ":"INERT",-275,8);
       c.restore();
     }
-    const material=color(0xffffff,.53,.22);material.map=texture(c);
+    const material=painted(c,.503,.097);
     shell(material,[[z,r+.00075],[z+length,r+.00075]]);
   }
   if(id===7||id===15){
@@ -233,6 +254,13 @@ export function component(id:number) {
     cruciform([[.231,.143],[.724,.257],[1.028,.257],[1.043,.024]],blue,.25,.012);
     strip(-.665,.057,porcelain);strip(.03,.023,porcelain);
     tube(steel,1.01,1.061,.031);
+  }
+  // The training stores use a common mechanical attachment datum.
+  for(const z of [-.12,.119]){
+    const pin=r*.188;
+    box(p,pewter,[0,r-.002,z],[pin*1.86,.014,.068],.003);
+    rod(p,graphite,[-pin,r+.009,z],[pin,r+.009,z],.0085,.0085,12);
+    for(const side of [-1,1])rod(p,alloy,[side*pin,r+.009,z],[side*(pin+.003),r+.009,z],.006,.006,8);
   }
   batch(p);
   return p;

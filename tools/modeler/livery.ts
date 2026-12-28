@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
+import {prime,joint,hatch,painted} from "./finish";
 import { canvas, tau, color, randomSource, texture, unlit } from "./geometry";
 
 export type AircraftId="F-20"|"F-5E"|"MiG-29A";
@@ -112,6 +113,7 @@ function scheme(c:Context,colors:string[],random:()=>number,type:Sheet) {
 
 function seam(c:Context,x1:number,y1:number,x2:number,y2:number,strong=false) {
   const length=Math.hypot(x2-x1,y2-y1);
+  joint(c,x1,y1,x2-x1,y2-y1,strong);
   c.save(); c.translate(x1,y1);c.rotate(Math.atan2(y2-y1,x2-x1));
   c.fillStyle=strong ? "#1a242a9d" : "#17263044";
   c.fillRect(0,-1,length,strong?2.6:1.25);
@@ -121,6 +123,7 @@ function seam(c:Context,x1:number,y1:number,x2:number,y2:number,strong=false) {
   c.restore();
 }
 function service(c:Context,x:number,y:number,w:number,h:number) {
+  hatch(c,x,y,w,h);
   c.strokeStyle="#2431365d"; c.lineWidth=1.2;
   c.beginPath();c.roundRect(x,y,w,h,Math.min(h*.18,8));c.stroke();
   c.fillStyle="#132026ae";
@@ -261,7 +264,7 @@ function narrowBody(c:Context,type:Sheet,side:number){
       lettering(c,"B-1348",0,0,34,"#374350");c.restore();
     }
   }
-  return new T.MeshStandardMaterial({map:texture(c),roughness:.392,metalness:.184,side:T.DoubleSide});
+  return painted(c,.413,.061);
 }
 
 function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:FleetMarks) {
@@ -270,6 +273,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
   const w=main ? 3072 : type==="shoulder"?2048:1024,h=main ? 1536 : 1024;
   const r=randomSource(22371+(mig ? 32:0)+type.length*7317+side);
   const c=canvas(w,h);
+  prime(c);
   if(id==="B737-800")return narrowBody(c,type,side);
   if(id==="F-15C"){
     c.fillStyle=palette[0];c.fillRect(0,0,w,h);
@@ -453,7 +457,7 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
     c.fillStyle=palette[5];
     c.fillRect(w*.006,0,3,h);
     if(mig) for (const s of [-1,1]) {
-      c.save();c.translate(w*.185,h*(s<0?.25:.75));c.scale(-s*.374,s);
+      c.save();c.translate(w*.224,h*(s<0?.25:.75));c.scale(-s*.536,s*.811);
       lettering(c,"08",0,0,146,"#283f63","#c6d3d6");c.restore();
     }
     for (let i=0;i<12;++i){
@@ -462,13 +466,39 @@ function surfacePaint(type:Sheet,palette:string[],id:ExteriorId,side=1,marks?:Fl
     }
   }
   wear(c,r);
-  const map=texture(c,8);
-  return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.0019,roughness:shark?.389:.605,metalness:shark?.385:.21,side:T.DoubleSide});
+  let belly:Context|undefined;
+  if(type==="wing"&&!marks?.liner) {
+    // The mirrored upper stencil and walkway must not bleed through the
+    // wing. Use a separate lower chart for wet bays and inspection plates.
+    belly=canvas(w,h);prime(belly);
+    belly.fillStyle=palette[3];belly.fillRect(0,0,w,h);
+    for(let j=0;j<10;j++){
+      const x=w*(.063+j*.098);
+      seam(belly,x,0,x,h);
+      if(j<8)for(let k=0;k<3;k++){
+        const y=(.36+.16*k)*h;
+        const d=19+8*r();
+        service(belly,x+18,y,d*1.46,d);
+      }
+    }
+    for(let j=1;j<8;j++)seam(belly,0,j*h/8,w,j*h/8);
+    if(mig||id==="F-5A") {
+      belly.save();belly.translate(w*.716,h*(mig?.67:.702));
+      belly.scale(-side,.946);mark(belly,0,0,128,palette[5]);belly.restore();
+    }
+    if(id==="J-7G"||id==="J-12") {
+      belly.save();belly.translate(w*.71,h*.732);belly.scale(1,.694);
+      starBar(belly,0,0,72);belly.restore();
+    }
+    wear(belly,r);
+  }
+  return painted(c,shark?.425:mig?.551:.499,.074,belly);
 }
 
 function gearCover(base:string,nose:boolean,polished:boolean){
   const w=nose?160:320,h=nose?640:416;
   const c=canvas(w,h);
+  prime(c);
   const random=randomSource(nose?733:901);
   c.fillStyle=base;
   c.fillRect(0,0,w,h);
@@ -494,9 +524,7 @@ function gearCover(base:string,nose:boolean,polished:boolean){
   seam(c,5,h*.67,w-5,h*.67);
   if(!nose)service(c,w*.66,h*.45,64,45);
   wear(c,random);
-  const map=texture(c,8);
-  return new T.MeshStandardMaterial({map,bumpMap:map,bumpScale:.0012,
-    roughness:polished?.414:.42,metalness:polished?.469:.36,side:T.DoubleSide});
+  return painted(c,polished?.434:.532,polished?.125:.086);
 }
 
 export class Paints<I extends ExteriorId=AircraftId> {
@@ -541,7 +569,7 @@ export class Paints<I extends ExteriorId=AircraftId> {
     this.fins=[-1,1].map(s=>surfacePaint("fin",p,id,s,marks));
     this.wings=[-1,1].map(s=>surfacePaint("wing",p,id,s,marks));
     if(id==="F-5A"||id==="F-15C"||id==="J-12")for(const sheet of [this.body,this.intake,...this.wings,...this.fins,this.tail]){
-      sheet.roughness=.414;sheet.metalness=.469;
+      sheet.roughness=id==="F-15C"?.507:.439;sheet.metalness=id==="F-15C"?.069:.135;
     }
     this.plain=color(p[0]);
     this.stripe=color(p[4]);

@@ -5,7 +5,7 @@
       "launch": 0.202,
       "open": 2.394,
       "release": 0.452,
-      "rise": 24.677,
+      "rise": 24.66,
       "touchdown": 5.733
     },
     {
@@ -47,7 +47,7 @@
       "launch": 0.202,
       "open": 1.654,
       "release": 0.404,
-      "rise": 19.22,
+      "rise": 19.213,
       "touchdown": 5.87
     },
     {
@@ -89,7 +89,7 @@
       "launch": 0.202,
       "open": 1.527,
       "release": 0.41,
-      "rise": 20.795,
+      "rise": 20.784,
       "touchdown": 5.982
     },
     {
@@ -129,9 +129,9 @@
     {
       "drogue": 0.0,
       "launch": 0.202,
-      "open": 1.431,
+      "open": 1.433,
       "release": 0.4,
-      "rise": 23.567,
+      "rise": 22.986,
       "touchdown": 5.669
     },
     {
@@ -139,7 +139,7 @@
       "launch": 0.202,
       "open": 1.235,
       "release": 0.392,
-      "rise": 16.324,
+      "rise": 15.774,
       "touchdown": 0.0
     },
     {
@@ -147,7 +147,7 @@
       "launch": 0.142,
       "open": 2.435,
       "release": 1.383,
-      "rise": 18.418,
+      "rise": 17.868,
       "touchdown": 0.0
     },
     {
@@ -155,7 +155,7 @@
       "launch": 0.167,
       "open": -1.0,
       "release": -1.0,
-      "rise": 15.538,
+      "rise": 14.973,
       "touchdown": 0.0
     },
     {
@@ -164,7 +164,7 @@
       "open": -1.0,
       "release": 0.406,
       "rise": 0.0,
-      "touchdown": 35.399
+      "touchdown": 34.376
     }
   ]
 }

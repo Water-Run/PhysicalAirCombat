@@ -628,7 +628,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.rotation.x=-action.extension*float(p.intake[action.engine][0]) if p.has("intake") else 0.
             "intake ramp":
                 var ramp:float=p.intake[action.engine][0] if p.has("intake") else (.96 if gear>.95 and power[0]>.39 else .0)
-                node.rotation.x=.056+.924*ramp
+                node.rotation.x=lerpf(.025,action.extension,ramp)
             "louvre":
                 node.rotation.x=p.intake[action.engine][3][action.slot] if p.has("intake") else (power[0]*.65 if gear>.95 else 0.)
             "variable nozzle":
