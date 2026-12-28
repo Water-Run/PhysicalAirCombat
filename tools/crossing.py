@@ -20,6 +20,7 @@ from pathlib import Path
 from time import perf_counter
 import argparse
 import collections
+import hashlib
 import json
 import math
 import sys
@@ -116,9 +117,11 @@ class Mover:
         self.vertices, self.triangles = self.local(xyz, np.concatenate([t for _, t in crossing]))
         self.shade = None if sum(map(len, shade)) == len(self.triangles) else self.local(xyz, np.concatenate(shade))
         edges = np.concatenate([self.triangles[:, [0, 1]], self.triangles[:, [1, 2]], self.triangles[:, [2, 0]]])
-        edges = np.unique(np.sort(edges, axis=1), axis=0)
-        self.lines = self.vertices[edges]
-        self.lines = self.lines[np.linalg.norm(self.lines[:, 0] - self.lines[:, 1], axis=1) > EDGE]
+        edges, first = np.unique(np.sort(edges, axis=1), axis=0, return_index=True)
+        lines = self.vertices[edges]
+        keep = np.linalg.norm(lines[:, 0] - lines[:, 1], axis=1) > EDGE
+        self.lines = lines[keep]
+        self.line_owners = self.owners[first[keep] % len(self.triangles)]
         lo, hi = self.vertices.min(0), self.vertices.max(0)
         self.corners = np.array([[x, y, z] for x in (lo[0], hi[0]) for y in (lo[1], hi[1]) for z in (lo[2], hi[2])])
         self.poses, self.unique, self.bounds = [], {}, {}
@@ -181,6 +184,7 @@ class Group:
 
     def __init__(self, poses):
         self.poses, self.points, self.samples, self.gear, self.open = poses, [], [], [], []
+        self.sources = []
 
 
 def expose(points, index, moving, cover):
@@ -244,6 +248,19 @@ def validate_samples(nodes, samples, sweep=False):
     return set(map(int, expected))
 
 
+def sample_rows(stream):
+    """Each articulation phase restarts with all transforms, then sparse deltas."""
+    rows = []
+    for line in stream:
+        row = json.loads(line)
+        if row.get("delta"):
+            if not rows or rows[-1]["phase"] != row["phase"]:
+                raise ValueError("missing key frame at start of phase")
+            row["matrices"] = rows[-1]["matrices"] | row["matrices"]
+        rows.append(row)
+    return rows
+
+
 def check(key, suffix, only, mutual, reverse, fail_exposed=False):
     mark = perf_counter()
     last = mark
@@ -269,11 +286,26 @@ def check(key, suffix, only, mutual, reverse, fail_exposed=False):
     if doc["key"] != key:
         raise ValueError(f"{key} mismatched model")
     with path.open(encoding="utf8") as stream:
-        samples = [json.loads(line) for line in stream]
+        samples = sample_rows(stream)
     nodes = doc["nodes"]
     movers = validate_samples(nodes, samples, suffix == "sweep")
     progress(f"{len(samples)} samples, {len(movers)} actuator tracks", True)
     gear_file = ROOT / "data/gear" / (key + ".json")
+    if suffix == "articulation":
+        from articulation import MECHANISMS, summarize_pairs
+        from model_guard import articulation_check
+        if only or fail_exposed or not mutual or not reverse:
+            raise ValueError("articulation requires all mechanisms and both directions")
+        if not scene.is_file():
+            raise ValueError(f"{key}: missing compiled scene")
+        legs = json.loads(gear_file.read_text("utf8"))["legs"]
+        required = {i for i, n in enumerate(nodes) if n["name"] in MECHANISMS}
+        if not required.issubset(movers):
+            raise ValueError(f"{key}: missing mechanism tracks {sorted(required-movers)}")
+        only = {nodes[i]["name"] for i in required}
+        if not {"gear swing", "oleo", "wheel", "hinged door"}.issubset(only):
+            raise ValueError(f"{key}: incomplete landing gear assembly")
+        coverage = articulation_check(key, legs, nodes, samples)
     if suffix == "sweep" and gear_file.exists():
         from model_guard import axle_check
         if not any(s.get("phase") == "clean" and max(s["legs"]) < .01 for s in samples):
@@ -281,6 +313,27 @@ def check(key, suffix, only, mutual, reverse, fail_exposed=False):
         axle_check(key, json.loads(gear_file.read_text("utf8"))["legs"], nodes, samples)
     frames, xyz, _, _ = gather(doc, blob.read_bytes())
     progress(f"{len(frames)} meshes, {len(xyz)} vertices, grouping rigid parts", True)
+    if suffix == "articulation":
+        def collect(tally, parts, actuator):
+            if required - parts.keys():
+                raise ValueError(f"{key}: mechanisms without geometry {sorted(required-parts.keys())}")
+            return summarize_pairs(nodes, samples, legs, tally, parts, actuator)
+
+        report = scan(nodes, frames, xyz, samples, movers, only, mutual, reverse, progress, collect)
+        report.update(model=key, frames=len(samples), coverage=coverage, test="discrete mesh edge/triangle",
+                      edgeMinM=EDGE, endpointM=NEAR, coordinates="body metres, right/up/aft",
+                      sha256={p.relative_to(ROOT).as_posix(): hashlib.sha256(p.read_bytes()).hexdigest()
+                              for p in (source, blob, scene, path, gear_file)})
+        dest = MOTION / (key + "-articulation-check.json")
+        dest.write_text(json.dumps(report, indent=2), encoding="utf8")
+        progress(f"{len(samples)} frames, {report['counts']}, {dest.name}", True)
+        for r in report["pairs"]:
+            if r["status"] == "joint":
+                continue
+            a, b, w = r["a"], r["b"], r["witness"]
+            print(f"  {r['status']}: {a['name']} #{a['node']} / {b['name']} #{b['node']} "
+                  f"{w['phase']} frame {w['frame']} gear={w['gear']:.4f} point={w['pointM']}")
+        return int(any(r["status"] != "joint" for r in report["pairs"]))
     out = scan(nodes, frames, xyz, samples, movers, only, mutual, reverse, progress)
     dest = MOTION / (key + "-" + suffix + "-crossings2.json")
     dest.write_text(json.dumps(out, indent=2), encoding="utf8")
@@ -290,7 +343,10 @@ def check(key, suffix, only, mutual, reverse, fail_exposed=False):
 
 
 def scan(nodes, frames, xyz, samples, movers, only=None, mutual=True, reverse=True,
-         progress=lambda message, force=False: None):
+         progress=lambda message, force=False: None, collect=None):
+    """Pairwise contacts are available before visibility sampling. The
+    mechanism gate also checks internal collisions in a closed wheel well."""
+
     index_of = {id(node): i for i, node in enumerate(nodes)}
     crossing, shade = collections.defaultdict(list), collections.defaultdict(list)
     actuator = {}
@@ -300,14 +356,15 @@ def scan(nodes, frames, xyz, samples, movers, only=None, mutual=True, reverse=Tr
         while which >= 0 and which not in movers:
             which = nodes[which]["parent"]
         triangles = index + offset
+        hardware = collect and node["part"] in {13, 14, 15, 35, 36, 37}
         if which < 0:
             still_shade.append(triangles)
-            if not node["props"].get("inside_part"):
+            if hardware or not node["props"].get("inside_part"):
                 still.append((index_of[id(node)], triangles))
         else:
             actuator[index_of[id(node)]] = which
             shade[which].append(triangles)
-            if not node["props"].get("inside_part"):
+            if hardware or not node["props"].get("inside_part"):
                 crossing[which].append((index_of[id(node)], triangles))
     parts = [Mover(which, nodes, xyz, crossing[which], shade[which]) for which in sorted(movers) if crossing[which]]
     for part in parts:
@@ -317,7 +374,7 @@ def scan(nodes, frames, xyz, samples, movers, only=None, mutual=True, reverse=Tr
         raise ValueError("missing fixed geometry or requested moving geometry")
     fixed = np.concatenate([t for _, t in still])
     still_ids = np.concatenate([np.full(len(t), owner) for owner, t in still])
-    shell, cover = make_scene(xyz, fixed), make_scene(xyz, np.concatenate(still_shade))
+    shell = make_scene(xyz, fixed)
     edges = np.concatenate([fixed[:, [0, 1]], fixed[:, [1, 2]], fixed[:, [2, 0]]])
     edges, first = np.unique(np.sort(edges, axis=1), axis=0, return_index=True)
     keep = np.linalg.norm(xyz[edges[:, 0]] - xyz[edges[:, 1]], axis=1) > EDGE
@@ -328,12 +385,15 @@ def scan(nodes, frames, xyz, samples, movers, only=None, mutual=True, reverse=Tr
     a, b = xyz[edges[:, 0]], xyz[edges[:, 1]]
     tally = {}
 
-    def record(kind, part, index, points, owners, poses):
+    def record(kind, part, index, points, owners, poses, sources):
         keys = []
         for owner in np.unique(owners):
             key = (kind, part.id, int(owner))
             group = tally.setdefault(key, Group(poses))
-            group.points.append(points[owners == owner]); group.samples.append(index)
+            mask = owners == owner
+            group.points.append(points[mask]); group.samples.append(index)
+            if collect:
+                group.sources.append(sources[mask])
             group.gear.append(float(samples[index]["gear"])); group.open.append(None)
             keys.append(key)
         return keys
@@ -344,9 +404,9 @@ def scan(nodes, frames, xyz, samples, movers, only=None, mutual=True, reverse=Tr
         for i, (index, mat) in enumerate(part.unique.items(), 1):
             progress(f"forward {number}/{len(chosen)} {part.node['name']} #{part.id}: pose {i}/{len(part.unique)}")
             p = part.lines[:, 0] @ mat[:3] + mat[3]
-            _, points, ids = pierce(shell, p, delta @ mat[:3])
+            hits, points, ids = pierce(shell, p, delta @ mat[:3])
             if len(points):
-                record("forward", part, index, points, still_ids[ids], len(part.unique))
+                record("forward", part, index, points, still_ids[ids], len(part.unique), part.line_owners[hits])
     if reverse:
         progress(f"reverse: {len(chosen)} movers, {len(edges)} fixed edges", True)
         low, high = np.minimum(a, b), np.maximum(a, b)
@@ -361,9 +421,9 @@ def scan(nodes, frames, xyz, samples, movers, only=None, mutual=True, reverse=Tr
                 keep = overlaps(local_low, local_high, *part.bounds[index])
                 if not keep.any():
                     continue
-                hits, points, _ = probe(part.solid, mat, p[keep], q[keep] - p[keep])
+                hits, points, ids = probe(part.solid, mat, p[keep], q[keep] - p[keep])
                 if len(points):
-                    record("reverse", part, index, points, owners[keep][hits], len(part.unique))
+                    record("reverse", part, index, points, owners[keep][hits], len(part.unique), part.owners[ids])
     if mutual:
         pairs = [(a, b) for a, b in combinations(parts, 2) if (a in chosen or b in chosen)
                  and (a.lo <= b.hi).all() and (b.lo <= a.hi).all()]
@@ -388,11 +448,15 @@ def scan(nodes, frames, xyz, samples, movers, only=None, mutual=True, reverse=Tr
                     keep = overlaps(np.minimum(p, q), np.maximum(p, q), *box)
                     if not keep.any():
                         continue
-                    _, points, ids = probe(target.solid, tmat, p[keep], (q - p)[keep])
+                    hits, points, ids = probe(target.solid, tmat, p[keep], (q - p)[keep])
                     if len(points):
-                        touched.update(record("mutual", edge, index, points, target.owners[ids], 0))
+                        touched.update(record("mutual", edge, index, points, target.owners[ids], 0,
+                                              edge.line_owners[keep][hits]))
             for entry in touched:
                 tally[entry].poses = len(seen)
+    if collect:
+        return collect(tally, {part.id: part for part in parts}, actuator)
+    cover = make_scene(xyz, np.concatenate(still_shade))
     batches = collections.defaultdict(list)
     for group in tally.values():
         for slot, index in enumerate(group.samples):
@@ -444,7 +508,8 @@ def summarize(out):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     cli.add_argument("key")
-    cli.add_argument("suffix", nargs="?", default="sweep")
+    cli.add_argument("suffix", nargs="?", default="sweep",
+                     help="sample set; use articulation for the complete headless mechanism gate")
     cli.add_argument("--only", help="comma separated mover names, including contacts against other movers")
     cli.add_argument("--no-mutual", action="store_true")
     cli.add_argument("--no-reverse", action="store_true")

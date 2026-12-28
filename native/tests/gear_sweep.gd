@@ -4,7 +4,8 @@ extends SceneTree
 ## motion scan steps the gear by about 1.6 % per frame, so a wheel rim can
 ## travel 18 cm between samples and skip a thin skin. This script advances
 ## one simulation step per sample and writes <model>-sweep.jsonl next to the
-## regular scan. No screenshots: run it headless.
+## regular scan. Pass --articulation for the fleet gate (reversals, canopy,
+## loaded steering envelope and touchdown). No screenshots: run it headless.
 const STUDIO=preload("res://bay.gd")
 const RIG=preload("res://rig.gd")
 var stage:=STUDIO.new()
@@ -14,6 +15,10 @@ var sim:RefCounted
 var model:String
 var frames:=0
 var motion:FileAccess
+var articulation:=false
+var phase:=""
+var previous:Dictionary={}
+var conditions:Dictionary={}
 
 func _initialize()->void:
     if DirAccess.make_dir_recursive_absolute(folder)!=OK:quit(2);return
@@ -69,25 +74,142 @@ func sample(packet:Dictionary)->bool:
     for i in packet.own.legs.size():
         var channel:Array=packet.own.mechanism[i]
         beam.append(channel[7] if channel.size()>7 else 0.)
-    motion.store_line(JSON.stringify({"matrices":transforms,"gear":packet.own.gear,"legs":packet.own.legs,
+    var row:={"matrices":transforms,"gear":packet.own.gear,"legs":packet.own.legs,
         "wheel":packet.own.wheel,"steer":packet.own.surfaces[0],"noseSteer":packet.own.get("noseSteer",null),
         "legSteer":packet.own.get("legSteer",[]),"carrierPitch":beam,
         "compression":packet.own.compression,"canopy":packet.own.canopy,"tick":packet.tick,
-        "phase":"clean" if float(packet.own.gear)<=.0005 else "travel","nz":packet.state.nz,"frame":frames}))
+        "phase":"clean" if float(packet.own.gear)<=.0005 else "travel","nz":packet.state.nz,"frame":frames}
+    if articulation:
+        row.phase=phase
+        row.strutMotion=packet.own.get("strutMotion",[])
+        row.load=packet.state.get("gearLoad",[])
+        row.hz=int(packet.get("hz",120))
+        if not conditions.is_empty():
+            row.conditions=conditions
+            conditions={}
+        # Store only changed matrices within a run. The first row of each
+        # phase is self contained, including all non-gear moving geometry.
+        if not previous.is_empty():
+            if transforms.size()!=previous.size():return false
+            var delta:Dictionary={}
+            for key in transforms:
+                if not previous.has(key):return false
+                if transforms[key]!=previous[key]:delta[key]=transforms[key]
+            row.matrices=delta
+            row.delta=true
+        previous=transforms
+    motion.store_line(JSON.stringify(row))
     frames+=1
     return motion.get_error()==OK
 
+func begin_phase(label:String,options:Dictionary={})->void:
+    phase=label
+    previous={}
+    conditions=options
+
+func exercise(request:Dictionary)->Dictionary:
+    var result:Variant=JSON.parse_string(sim.exchange(JSON.stringify(request)))
+    if not (result is Dictionary) or not result.get("ok",false) or result.own.id!=model:
+        push_error(model+" invalid "+phase+" response")
+        return {}
+    return result
+
+func sweep_hood(t:Dictionary)->bool:
+    for step in [["hood-partial",.62],["hood-reverse",.23],["hood-open",1.],["hood-close",0.]]:
+        var target:=float(step[1])
+        var opening:=target>float(t.own.canopy)
+        begin_phase(step[0])
+        for i in 1800:
+            var cmd:={"op":"stand","steps":1}
+            if i==0:cmd.buttons=[["canopy",1. if opening else 0.]]
+            t=exercise(cmd)
+            if t.is_empty() or not sample(t):return false
+            if (float(t.own.canopy)>=target if opening else float(t.own.canopy)<=target):break
+            if i==1799:return false
+    return true
+
+func loaded_steering()->bool:
+    # The native preview resolves static compression but does not taxi.
+    # Sweep the front steering joint of this *loaded pose* through its FDM
+    # limits. This is a geometric envelope, never a simulated pedal response.
+    var xml:=XMLParser.new()
+    if xml.open(data+"/fdm/aircraft/"+model+"/"+model+".xml")!=OK:return false
+    var limit:=0.
+    while xml.read()==OK:
+        if xml.get_node_type()!=XMLParser.NODE_ELEMENT or xml.get_node_name()!="max_steer":continue
+        if xml.get_named_attribute_value_safe("unit")!="DEG" or xml.read()!=OK:return false
+        limit=deg_to_rad(xml.get_node_data().to_float())
+        break
+    if limit<=0. or limit>=PI*.5:return false
+    var config:={"aircraft":model,"loadout":3,"fuel":.75}
+    var t:=exercise({"op":"stand","config":config,"parked":true,"steps":1})
+    if t.is_empty() or t.own.gear<.999 or t.own.compression.max()<=0.:return false
+    begin_phase("static-steer",{"config":config,"steerLimitRad":limit,"parked":true})
+    for i in 241:
+        var angle:=limit*(1.-absf(i-120.)/60.)
+        t.own.noseSteer=angle
+        t.own.legSteer[0]=angle
+        if not sample(t):return false
+    return true
+
+func touchdown()->bool:
+    # Start above the longest extended leg, including the tyres. The solver
+    # supplies actual normal loads, axle rotation and strut motion every tick.
+    var height:=4.
+    var gear:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/gear/"+model+".json"))
+    for leg in gear.legs:height=maxf(height,float(leg.wheel.radius)-float(leg.axle[1])+.6)
+    var cfg:={"aircraft":model,"sandbox":1,"scenario":0,"runway":2,"physicsHz":240,
+        "weather":0,"loadout":3,"testHeight":height,"testSink":1.2,"testSpeed":77.,
+        "testPitch":1.2,"testBank":0.,"testGear":true,"fuel":.75,"assist":false,"assistLevel":0}
+    begin_phase("touchdown",cfg)
+    var t:=exercise({"op":"start","config":cfg})
+    if t.is_empty() or not sample(t):return false
+    var first:=-1
+    for i in 720:
+        t=exercise({"op":"frame","steps":1})
+        if t.is_empty() or not sample(t):return false
+        if first<0 and t.state.gearLoad.max()>0.:first=i
+        if first>=0 and i>=first+240:return true
+    return false
+
+func full_scan(t:Dictionary)->bool:
+    begin_phase("clean",{"aircraft":model,"loadout":3})
+    if not sample(t):return false
+    for step in [["extend",1.],["retract",0.],["partial",.67],["reverse",.31],["resume",1.],["stow",0.]]:
+        begin_phase(step[0])
+        t=seek(sim,model,t,step[1],sample)
+        if t.is_empty():return false
+    for action in stage.rig.actuators:
+        if action.label=="canopy hinge":
+            if not sweep_hood(t):return false
+            break
+    return loaded_steering() and touchdown()
+
 func run()->void:
     var models:=OS.get_cmdline_user_args()
+    if models.has("--articulation"):
+        articulation=true
+        models.remove_at(models.find("--articulation"))
     if models.is_empty():models=PackedStringArray(["A340-313"])
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
     for id in models:
         model=id
-        if not profiles.has(model) or not stage.inspect(sim,{"loadout":0},model,0,profiles[model],"plan"):quit(3);return
+        if not profiles.has(model) or not stage.inspect(sim,{"loadout":3 if articulation else 0},model,0,profiles[model],"plan"):quit(3);return
         if stage.frame.own.id!=model:quit(3);return
         var t:=seek(sim,model,stage.frame,0.)
         if t.is_empty():quit(4);return
         frames=0
+        if articulation:
+            motion=FileAccess.open(folder+model+"-articulation.jsonl",FileAccess.WRITE)
+            if motion==null or not full_scan(t):
+                push_error(model+" incomplete articulation at "+phase)
+                quit(4)
+                return
+            motion.flush()
+            if motion.get_error()!=OK:quit(4);return
+            motion.close()
+            print(model," articulation samples ",frames)
+            continue
         motion=FileAccess.open(folder+model+"-sweep.jsonl",FileAccess.WRITE)
         if motion==null or not sample(t):quit(4);return
         t=seek(sim,model,t,1.,sample)

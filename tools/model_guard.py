@@ -26,7 +26,7 @@ def rotation_matrix(axis, angle):
     return result
 
 
-def wheel_basis(sample, k, folded, pitch, roll, rotation, link):
+def wheel_basis(sample, k, folded, pitch, roll, rotation, link, bogie=0., squash=1.):
     """Godot serializes basis columns. Positive steering is right in the
     aircraft frame (-Z forward), and forward wheel rotation is about -X."""
     if "wheel" not in sample:
@@ -48,6 +48,11 @@ def wheel_basis(sample, k, folded, pitch, roll, rotation, link):
     basis = rotation_matrix(0, pitch) @ rotation_matrix(2, roll) @ rotation_matrix(1, swivel)
     if np.any(link):
         basis = basis @ rotation_matrix(2, -roll)
+    if bogie:
+        basis = basis @ rotation_matrix(0, bogie)
+    if squash != 1.:
+        # Loaded radius is fixed to the axle frame, not the spinning tread.
+        basis = basis @ np.diag([1., squash, 1.])
     spin = -sample["wheel"][k] if k < len(sample["wheel"]) else 0.
     return basis @ rotation_matrix(0, spin)
 
@@ -109,7 +114,13 @@ def axle_check(key, legs, nodes, samples):
             pitch=np.deg2rad(rotation["pitch_deg"]*folded+rotation.get("pitch_sine_deg",0.)*np.sin(np.pi*folded))
             roll=np.deg2rad(rotation["roll_deg"])*tuck
             roll+=np.deg2rad(rotation["roll_sine_deg"])*np.sin(np.pi*folded)
-            basis = wheel_basis(sample, k, folded, pitch, roll, rotation, link)
+            piston, buffer, squash = compression, 0., 1.
+            deflection = sample.get("strutMotion", [])
+            if deflection and deflection[k]:
+                piston, bulge, buffer, radius = deflection[k]
+                require(radius > bulge >= 0 and piston >= 0 and buffer >= 0 and
+                        abs(radius-tyre["radius"]) < .0001, f"{key} leg {k}: invalid strut motion")
+                squash -= bulge/radius
             carrier=leg.get("bogie")
             station=axle.copy()
             basis_shift=0.
@@ -127,11 +138,11 @@ def axle_check(key, legs, nodes, samples):
                             f"{key} leg {k}: bogie sensor disagrees with linkage")
                 station[1]+=carrier["journal_height_m"]
                 station[2]+=.5*(tyre["axles"]-1)*tyre["axle_spacing"]
-                if basis is not None:basis=basis @ rotation_matrix(0,basis_shift)
+            basis = wheel_basis(sample, k, folded, pitch, roll, rotation, link, basis_shift, squash)
             x, y, z = station-pivot-link
             u = np.clip((folded-.055)/.82, 0., 1.)
             delta=(rotation["shorten_m"]-rotation.get("extend_m",0.))*u*u*(3-2*u)
-            y += np.clip(delta+compression, min(0.,delta), -y*.54)
+            y += np.clip(delta+piston, min(0.,delta), -y*.54)
             x, y = x*np.cos(roll)-y*np.sin(roll), y*np.cos(roll)+x*np.sin(roll)
             for j, wheel in enumerate(wheels):
                 aft=z+j*tyre["axle_spacing"]
@@ -141,7 +152,7 @@ def axle_check(key, legs, nodes, samples):
                             (j-.5*(tyre["axles"]-1))*tyre["axle_spacing"]]
                     dx,dy,dz=rotation_matrix(2,roll) @ offset
                     right+=dx;up+=dy;aft=z+dz
-                expected = pivot + [right, up*np.cos(pitch)-aft*np.sin(pitch), up*np.sin(pitch)+aft*np.cos(pitch)] + link
+                expected = pivot + [right, buffer+up*np.cos(pitch)-aft*np.sin(pitch), up*np.sin(pitch)+aft*np.cos(pitch)] + link
                 matrix = sample["matrices"][str(wheel)]
                 if basis is not None:
                     actual = np.reshape(matrix[:9], (3, 3)).T
@@ -159,6 +170,93 @@ def axle_check(key, legs, nodes, samples):
     direction=np.sign(rotation["roll_deg"] if lateral else -rotation["pitch_deg"])
     displacement=clean["matrices"][str(nose)][9+dim]-legs[0]["axle"][dim]
     require(displacement*direction>.4, f"{key}: nose wheel retracts away from bay")
+
+
+def articulation_check(key, legs, nodes, samples):
+    """Guard against a partial sweep, skipped ticks, frozen doors, or a
+    steering input that never changed the loaded wheel's real transform."""
+    from itertools import groupby
+    from xml.etree import ElementTree
+
+    hood = any(n["name"] == "canopy hinge" for n in nodes)
+    role = json.loads((ROOT / "data/fleet.json").read_text("utf8"))[key]["role"]
+    require(hood or role != "fighter", f"{key}: missing movable canopy")
+    for k, leg in enumerate(legs):
+        names = [n["name"] for n in nodes if n["part"] == gear_member(k)]
+        require({"gear swing", "oleo", "wheel", "hinged door"}.issubset(names),
+                f"{key} leg {k}: missing leg, piston, wheel or door")
+        for leaf in leg.get("leaves", []):
+            label = leaf["label"]
+            require(label in names or (label == "inner leaf" and names.count("sliding door") >= 2),
+                    f"{key} leg {k}: missing {label}")
+    targets = {"clean": 0., "extend": 1., "retract": 0., "partial": .67,
+               "reverse": .31, "resume": 1., "stow": 0.}
+    if hood:
+        targets.update({"hood-partial": .62, "hood-reverse": .23, "hood-open": 1., "hood-close": 0.})
+    phases = [(phase, list(group)) for phase, group in groupby(samples, key=lambda s: s["phase"])]
+    require([p for p, _ in phases] == [*targets, "static-steer", "touchdown"],
+            f"{key}: incomplete or reordered strokes")
+    require(len(phases[0][1]) == 1, f"{key}: missing clean baseline")
+    for i, s in enumerate(samples):
+        require(s["frame"] == i and len(s["legs"]) == len(legs) and
+                all(0 <= v <= 1 for v in [s["canopy"], *s["legs"]]),
+                f"{key}: invalid frame/position at {i}")
+        require(all(len(s[field]) == len(legs) and np.isfinite(s[field]).all()
+                    for field in ("compression", "load", "wheel", "legSteer", "carrierPitch")),
+                f"{key}: missing support measurements at {i}")
+        require(not s.get("strutMotion") or len(s["strutMotion"]) == len(legs),
+                f"{key}: incomplete strut motion at {i}")
+        if s["phase"] != "static-steer":
+            require(s["hz"] == (240 if s["phase"] == "touchdown" else 120),
+                    f"{key}: incorrect sample rate at {i}")
+            if i and samples[i-1]["phase"] != "static-steer":
+                require(s["tick"] == samples[i-1]["tick"]+1, f"{key}: skipped tick at frame {i}")
+    start = samples[0]
+    for p, rows in phases[:-2]:
+        values = [start, *rows]
+        trace = np.array([[r["canopy"]] if p.startswith("hood-") else [r["gear"], *r["legs"]]
+                          for r in values])
+        direction = np.sign(targets[p]-trace[0, 0])
+        step = np.diff(trace, axis=0)
+        require(np.max(abs(trace[-1]-targets[p])) < .003 and np.max(abs(step)) < .005
+                and np.min(direction*step) >= -.00001, f"{key}: incorrect or sparse {p} stroke")
+        start = rows[-1]
+    static = phases[-2][1]
+    fdm = ROOT / f"data/fdm/aircraft/{key}/{key}.xml"
+    front = ElementTree.parse(fdm).find(".//max_steer")
+    require(front is not None and front.get("unit") == "DEG", f"{key}: no front steering limit")
+    limit = np.deg2rad(float(front.text))
+    angles = np.array([s["legSteer"][0] for s in static])
+    require(len(static) == 241 and min(min(s["compression"]) for s in static) > 0 and
+            np.allclose(angles, limit*(1.-abs(np.arange(241)-120.)/60.), atol=1.e-5),
+            f"{key}: incomplete loaded steering envelope")
+    drop = phases[-1][1]
+    loads = np.array([r["load"] for r in drop])
+    travel = np.array([r["compression"] for r in drop])
+    require(drop[0]["tick"] == 0 and np.all(loads.max(0) > 0)
+            and np.all(travel.max(0) > .001) and np.all(np.ptp(travel, axis=0) > .001) and
+            len(drop)-np.argmax(loads.max(1)>0) > 240, f"{key}: no complete loaded touchdown")
+    channels = {"gear swing", "hinged door", "sliding door", "inner leaf", "forward leaf", "canopy hinge"}
+    for i, node in enumerate(nodes):
+        if node["name"] not in channels:
+            continue
+        name = node["name"]
+        track = np.array([s["matrices"][str(i)] for s in samples if s["phase"] in targets])
+        require(np.allclose(track[-1], track[0], atol=.0001),
+                f"{key}: {name} #{i} closure drift")
+        if name == "sliding door":
+            # First unseat vertically. Only then withdraw along the guide.
+            _, drop_m, stroke_m = node["props"]["motion"]
+            y, z = (track[:, 10:12]-track[0, 10:12]).T
+            require(abs(y.min()+drop_m)<.001 and abs(z[np.argmax(abs(z))]-stroke_m)<.002 and
+                    np.all(abs(y[abs(z)>.001]+drop_m)<.001),
+                    f"{key}: sliding door #{i} skipped its guide or seal release")
+        else:
+            require(np.max(np.ptp(track[:, :9], axis=0)) > .05, f"{key}: frozen {name} #{i}")
+    axle_check(key, legs, nodes, samples)
+    return {"phases": {p: len(rows) for p, rows in phases},
+            "conditions": {p: rows[0]["conditions"] for p, rows in phases if "conditions" in rows[0]},
+            "peakLoadN": loads.max(0).round(2).tolist(), "peakCompressionM": travel.max(0).round(5).tolist()}
 
 
 def rack_clearance(doc, frames, poses):
@@ -453,7 +551,8 @@ def check(key):
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("models",nargs="*",default=["F-20","MiG-29A","F-5A","J-7G","F-15C","J-12","B737-800","J-10A","Trident-1E","A340-313"])
+    from verify_fleet import FLEET
+    cli.add_argument("models",nargs="*",default=FLEET)
     failures=[]
     for key in cli.parse_args().models:
         try:
