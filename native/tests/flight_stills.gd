@@ -12,6 +12,9 @@ var config:Dictionary
 var output:FileAccess
 var airborne_angle:=0.
 var released:=false
+var release_step:=-1
+var departing_id:=-1
+var departure:=Vector3.ZERO
 var width:=1600
 var quality:=2
 var desired_frames:=12
@@ -109,6 +112,15 @@ func _shot(frame:Dictionary,label:String,camera:Array)->void:
         "width":width,"quality":quality,"camera":camera,"attitude":frame.own.angles,
         "position":frame.own.position,"speed":frame.state.tas,"mach":frame.state.mach,
         "peers":frame.peers.size(),"objects":frame.objects.size(),"releaseAngle":airborne_angle}
+    if released:
+        metadata.releaseTick=release_step
+        for obj in frame.objects:
+            if int(obj.id)!=departing_id:continue
+            var axis:=Vector3(obj.axis[0],obj.axis[1],obj.axis[2]).normalized()
+            metadata.turnDeg=rad_to_deg(departure.angle_to(axis))
+            metadata.age=obj.age
+            metadata.storePosition=obj.position
+            metadata.storeAxis=obj.axis
     if not frame.debris.is_empty():
         metadata.debris=frame.debris.map(func(d):return [d.serial,d.owner,d.part,d.get("carrier",0),d.position,d.angles])
     output.store_line(JSON.stringify(metadata))
@@ -145,6 +157,9 @@ func _run()->void:
         var dt:=0.
         if int(f.tick)<int(list[done]):
             var steps:=mini(int(config.get("stride",8)),int(list[done])-int(f.tick))
+            # Capture the first post-release pose before coarse sampling
+            # resumes. The sight angle and the trajectory bend are distinct.
+            if config.has("release") and not released:steps=1
             var buttons:Array=[]
             while index<events.size() and int(events[index][0])<=int(f.tick):
                 current=events[index][1]
@@ -164,8 +179,14 @@ func _run()->void:
         f.recorded_fields=fields
         scene.present(f,dt,"",false,0.)
         for e in f.events:
-            if e.key=="release" and int(e.actor)==int(f.slot) and e.weapon==config.get("release",-1):
+            if not released and e.key=="release" and int(e.actor)==int(f.slot) and e.weapon==config.get("release",-1):
                 released=true
+                release_step=int(e.tick)
+                for obj in f.objects:
+                    if int(obj.owner)!=int(f.slot) or int(obj.type)!=int(e.weapon):continue
+                    if int(obj.id)<=departing_id:continue
+                    departing_id=int(obj.id)
+                    departure=Vector3(obj.axis[0],obj.axis[1],obj.axis[2]).normalized()
                 for peer in f.peers:
                     if peer.slot!=e.target:continue
                     var direction:=scene.geo.local(peer.position)-scene.ownship.position

@@ -35,5 +35,8 @@ void fragment(){
         flux+=step_m*emission*(vec3(3.4,1.61,.322)*jet+vec3(3.15,4.31,5.39)*hot);
     }
     ALBEDO=flux*(2.37+.36*motor.z)*motor.x;
-    ALPHA=clamp(motor.x*2.,0.,1.);
+    // Remove the empty faces of the ray-march box in close-ups.
+    float glow=max(flux.r,max(flux.g,flux.b));
+    if(glow<.00001)discard;
+    ALPHA=smoothstep(.0,.012,glow)*clamp(motor.x*2.,0.,1.);
 }
