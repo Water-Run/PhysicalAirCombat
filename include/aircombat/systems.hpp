@@ -7,6 +7,7 @@
 
 namespace aircombat {
 
+inline constexpr double fuel_density_kg_m3=790.;
 double tank_level_at(Vec pull,Vec half,Vec point);
 double surface_coordinate(Vec down,Vec half,double fill);
 

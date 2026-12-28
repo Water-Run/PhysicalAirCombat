@@ -289,12 +289,11 @@ void World::command(int id,std::string_view name,double value) {
             if(a.structure.part(Pylon0+i).detached)continue;
             Debris object{a.id,-1,a.frame().world(r.location).added_to(a.geo()),
                           parent.point_velocity(r.location),parent.attitude(),parent.omega};
-            object.store=r.store;
-            object.station=i;
             object.serial=++serial;
             object.mass=r.weight_kg;
-            object.fuel=r.fuel_kg;
             object.half=Avionics::envelope(r.store);
+            if(r.tank() && r.wall.area_m2>0.)object.spray=a.structure.release_spray(Pylon0+i);
+            object.inherit_store(r,i,{});
             debris.push_back(object);
             // The FDM carries this store as a point load. Release it with
             // the local velocity of the rotating airframe, without a kick.
@@ -491,9 +490,6 @@ void World::separate(AircraftSlot& a,double fraction) {
         a.fuel_released_kg+=spray;
         piece.fuel=fuel-spray;
         if(carried){
-            piece.store=carried->store;
-            piece.station=event.part-Pylon0;
-            piece.fuel=carried->fuel_kg; // already included in event.mass
             piece.source_center+=shift;
             const auto d=carried->location-piece.source_center;
             const auto h=part.payload_half;
@@ -506,6 +502,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             std::max(.024,.183*(1.-part.fatigue)*(1.-.74*part.fire));
         piece.spray=a.structure.release_spray(event.part);
         piece.leak_point=part.breached?part.breach-part.center:Vec{};
+        if(carried)piece.inherit_store(*carried,event.part-Pylon0,carried->location-piece.source_center);
         if(tank>=0 && spray>0.){
             const auto& outlet=a.systems.state().tanks[tank];
             piece.spray.vent_area=std::max(piece.spray.vent_area,outlet.vent_m2);
@@ -727,7 +724,8 @@ void World::update_debris(unsigned previous_serial){
     for(auto& d:debris){
         if(d.serial>previous_serial)continue;
         d.age+=fixed_dt;
-        if(d.stopped && d.spray.mist_kg<=0. && d.spray.fire<=0. && d.fuel<=0.)continue;
+        if(d.stopped && d.spray.mist_kg<=0. && d.spray.fire<=0. && d.spray.hot_products_kg<=1.e-5 &&
+           (d.fuel<=0. || d.spray.vent_area<=0.))continue;
         if(!d.serial)d.serial=++serial;
         Motion body{d.pos,Frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians),
                     d.vel,d.spin,d.cluster.empty()?Motion::box_tensor(d.mass,d.half):d.cluster_inertia,d.mass};
@@ -740,6 +738,7 @@ void World::update_debris(unsigned previous_serial){
         const double z=ground.surface(body.pos.lat,body.pos.lon);
         const bool close=body.pos.alt-z<half.length()+body.velocity.length()*fixed_dt+.75;
         const auto floor=close?Floor::sample(ground,body.pos):Floor{z,{0,1,0},false};
+        if(d.stopped)d.settle_tank(body);
         if(d.spray.mist_kg>0. || d.spray.fire>0. || d.spray.hot_products_kg>1.e-5 || d.fuel>0.){
             const double pressure=gust.pressure_hpa/1013.25*std::exp(-std::max(0.,d.pos.alt)/8500.);
             const Vec point=d.leak_point-d.removed_center;
@@ -784,7 +783,7 @@ void World::update_debris(unsigned previous_serial){
                             site.fraction=(sub+p.fraction)/steps;
                             site.point=body.basis.world(local).added_to(body.pos);
                         }
-                        d.surface_work.sample(d.part,p);
+                        d.surface_work.sample(d.part<0 && d.station>=0?Pylon0+d.station:d.part,p);
                         site.normal+=body.basis.body(floor.normal)*p.dissipated;
                         patch_work+=p.dissipated;
                     }
@@ -835,6 +834,7 @@ void World::update_debris(unsigned previous_serial){
         for(int j=0;j<8;++j){
             const auto& site=exposure[j];
             if(site.work<=0.)continue;
+            d.strike_tank(support[j],site.work);
             d.support_mask|=1u<<j;
             if(previous_mask&(1u<<j))continue;
             strike_work+=floor.water?site.work:site.normal_work;
@@ -844,16 +844,18 @@ void World::update_debris(unsigned previous_serial){
         const bool new_strike=peak_corner>=0 && strike_work>d.mass*gravity*resolution;
         if(new_strike){
             const auto& hit=exposure[peak_corner];
-            record(floor.water?"water_fragment":"part_impact",at(d.owner),-1,d.part,strike_work,Weapon::none,hit.point,hit.fraction);
+            record(floor.water?"water_fragment":"part_impact",at(d.owner),-1,d.part,strike_work,d.store,hit.point,hit.fraction);
             history.back().deposited=strike_work;
-            history.back().resonator={d.part,half,support[peak_corner],d.mass,0.};
+            const double carried=external_tank(d.store)?d.fuel:0.;
+            history.back().resonator={d.part,half,support[peak_corner],d.mass-carried,0.,0.,carried,d.wall.area_m2};
         }
         if(patch_work>0. && d.work_capacity>0.){
             const auto origin=d.removed_center;
             for(int j=0;j<8 && d.mass>0.;++j){
                 const auto& site=exposure[j];
                 if(site.work<=0.)continue;
-                auto chips=d.erode(body,support[j]+origin-d.removed_center,site.normal.normalized(),site.work,floor.water);
+                const Vec point=support[j]+origin-d.removed_center;
+                auto chips=d.erode(body,point,site.normal.normalized(),site.work,floor.water);
                 if(chips.shards.empty())continue;
                 chips.serial=++serial;
                 chips.ground_contact=true;
@@ -862,6 +864,7 @@ void World::update_debris(unsigned previous_serial){
             if(d.mass<=0.)continue;
         }
         d.crush+=patch_work;
+        d.settle_tank(body);
         d.pos=body.pos;d.vel=body.velocity;d.attitude=body.attitude();d.spin=body.omega;
         const double capacity=d.work_capacity>0.?d.work_capacity:section_material(at(d.owner).spec,Pylon0).specific_work()*d.mass*.17;
         if(contact && !(d.work_capacity>0.) && d.crush>capacity){

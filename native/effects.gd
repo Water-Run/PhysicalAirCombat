@@ -160,6 +160,8 @@ func _part(d:Dictionary,aircraft:Dictionary) -> Node3D:
 func _update_piece(node:Node3D,d:Dictionary)->void:
     var item:Node3D=node.get_child(0)
     item.position=Vector3(node.get_meta("base"))-RIG.vec(d.get("shift",[0,0,0]))
+    if d.part<0 and d.has("cells") and item.has_meta("shells") and not item.has_meta("detached_field"):
+        RIG.bind_fragment(item,-1)
     if not item.has_meta("detached_field"):return
     var cells:Array=d.get("cells",[])
     if d.has("panel"):
@@ -205,6 +207,8 @@ func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary,mode:int=0) -> void
         _update_piece(node,d)
         if d.part<0 and int(d.get("store",0))>1:
             RIG.inspect_store(node.get_child(0),mode,d.get("recoveryHeat",-1.),d.get("qbar",-1.))
+            if mode==5 and d.has("capacityKg"):
+                RIG.tank_reading(node.get_child(0),d.fuelKg,d.capacityKg,0.,d.get("leakKgS",0.))
         node.position=geo.local(d.position)
         node.basis=Basis.from_euler(RIG.vec(d.angles))
         if d.has("vent"):

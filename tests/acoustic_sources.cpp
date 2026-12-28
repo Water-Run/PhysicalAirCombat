@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/acoustic_field.hpp>
 #include <aircombat/acoustics.hpp>
+#include <aircombat/flight.hpp>
 #include <aircombat/gear.hpp>
 #include <aircombat/interface.h>
 #include "audio_capture.hpp"
@@ -138,6 +139,51 @@ void impacts(Scene& scene){
             std::round(plate.modes[1].hz/plate.modes[0].hz))>.001,"plate collapsed to exact harmonics");
     const auto first=bending_mode(aluminium,{.5,.12,.25},24.,36000.);
     require(std::abs(first.elastic_j+first.friction_j-36000.)<1.e-8,"double-counted modal energy");
+}
+
+void external_tanks(Scene& scene){
+    const auto& tank=*external_tank(Weapon::eagle_tank);
+    const auto alloy=tank.skin;
+    const Vec half=Avionics::envelope(tank.type),point{.044,-.17,-.82};
+    const double dry=tank.dry_kg,liquid=tank.capacity()*.5;
+    const auto shell=bending_mode(alloy,half,dry,42000.);
+    const auto wet=bending_mode(alloy,half,dry,42000.,0.,0.,liquid);
+    require(std::abs(wet.hz/shell.hz-std::sqrt(dry/(dry+liquid)))<1.e-7,
+            "liquid did not load the shell");
+    require(wet.elastic_j==shell.elastic_j && wet.friction_j==shell.friction_j,
+            "liquid changed metal strength or impact budget");
+    auto a=plate_modes(alloy,half,point,dry,0.,0.,{});
+    auto b=plate_modes(alloy,half,point,dry,0.,0.,{},liquid);
+    require(a.gauge_m==b.gauge_m && a.modes[0].hz!=b.modes[0].hz,
+            "liquid was counted in the gauge or omitted from the modes");
+    auto knock=[&](const char* name,double fuel){
+        return render(scene,name,[&](int i,Json& packet,Observer&){
+            if(i!=16)return;
+            auto e=event("part_impact");
+            e["part"]=-1;e["workJ"]=42000.;e["weapon"]=int(tank.type);
+            e["resonator"]={{"density",alloy.density},{"youngPa",alloy.young},{"yieldPa",alloy.yield},
+                {"ductility",alloy.ductility},{"half",{half.x,half.y,half.z}},{"massKg",dry},
+                {"liquidKg",fuel},{"openingM2",.0001},{"impact",{point.x,point.y,point.z}}};
+            packet["events"]=Json::array({e});
+        });
+    };
+    const auto hollow=knock("tank-empty",0.);
+    const auto loaded=knock("tank-partial",liquid);
+    require(hollow.metrics.loose_contacts==1 && loaded.metrics.loose_contacts==1 &&
+            hollow.first>=0 && loaded.first>=0 && !loaded.same(hollow),"empty and loaded strikes became identical");
+    auto flow=[&](const char* name,double rate,double burn){
+        return render(scene,name,[&](int,Json& packet,Observer&){
+            packet["debris"]=Json::array({{{"serial",12},{"owner",0},{"part",-1},{"store",17},
+                {"mass",dry+liquid},{"rest",true},{"position",position({2.,0.,0.})},
+                {"angles",{0.,0.,0.}},{"vent",{.1,.2,.1}},{"qbar",900.},
+                {"leakKgS",rate},{"mistKg",rate*.07},{"burnW",burn}}});
+        });
+    };
+    const auto sealed=flow("tank-closed",0.,0.);
+    const auto cold=flow("tank-leaking",.85,0.);
+    const auto lit=flow("tank-burning",.85,3.e6);
+    require(cold.rms()>sealed.rms() && lit.rms()>cold.rms(),"loose tank lost spray or flame source");
+    require(cold.metrics.burning_w==0. && lit.metrics.burning_w==3.e6,"mechanical work became a flame");
 }
 
 void propagation(Scene& scene){
@@ -452,6 +498,7 @@ int main(int argc,char** argv){
             return 0;
         }
         impacts(scene);
+        external_tanks(scene);
         propagation(scene);
         mechanisms(scene);
         systems(scene);

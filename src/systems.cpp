@@ -187,7 +187,7 @@ void discharge(TankFeed& tank,const DamageEffects& damage,int index,Vec center,V
         if(head<=0.)continue;
         // Vented orifice. Effective contraction includes folded sheet.
         // The pump pressure is downstream, not the ullage pressure.
-        constexpr double contraction=.54,density=790.;
+        constexpr double contraction=.54,density=fuel_density_kg_m3;
         const double flow=contraction*density*cut.area_m2*std::sqrt(2.*gravity*g*head);
         tank.outflow_kg_s+=flow;
         centroid+=(cut.offset+(compartment?cut.bay_center-center:Vec{}))*flow;

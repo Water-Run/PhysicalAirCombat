@@ -29,10 +29,24 @@ struct ExternalTank {
     std::string_view aircraft;
     double litres,dry_kg,radius,length,clearance;
     bool paired,wing,center;
-    double capacity() const {return .79*litres;} // same 790 kg/m³ as the internal discharge model
+    static constexpr SectionMaterial skin{2700.,70.e9,265.e6,.12};
+    static constexpr double density=fuel_density_kg_m3;
+    double capacity() const {return .001*density*litres;}
+    double shell_mass() const {return dry_kg*.63;}
     double drag_area() const;
 };
 const ExternalTank* external_tank(Weapon);
+
+// Material coordinates and the state of the liquid survive separation.
+// Fuel mass remains in exactly one owner: a station or a loose body.
+struct TankWall {
+    Vec apparent{0.,-1.,0.},aperture{};
+    double area_m2=0.,work_j=0.,remaining=1.;
+    void settle(Vec local);
+    void dent(const ExternalTank&,Vec point,double joules);
+    struct Spill {double mass=0.,mist=0.;};
+    Spill discharge(const ExternalTank&,double fuel_kg,double qbar_pa)const;
+};
 enum class Rack { loaded, opening, departing, empty, damaged };
 enum class Seeker { safe, standby, preparing, searching, acquiring, tracking, lost };
 
@@ -110,6 +124,7 @@ struct ResonatorSample {
     int part=-1;
     Vec half{},strike{}; // metres in the struck member's axes
     double mass_kg=0.,plastic=0.,fracture_j=0.;
+    double liquid_kg=0.,aperture_m2=0.;
 };
 
 struct FlightEvent {
@@ -139,9 +154,7 @@ struct Station {
     double weight_kg=0;
     Vec location;
     double fuel_kg=0.,capacity_kg=0.,transfer_kg_s=0.,leak_kg_s=0.;
-    Vec apparent{0.,-1.,0.};
-    double aperture_m2=0.,wall_work_j=0.;
-    Vec aperture{};
+    TankWall wall{};
     bool attached() const {return state==Rack::loaded || state==Rack::opening;}
     bool tank() const {return capacity_kg>0.;}
     double drag_area(const Airframe&) const;
@@ -378,6 +391,12 @@ struct Debris {
     void advance_spray(double air,double density,double speed,bool submerged);
     Weapon store=Weapon::none;
     int station=-1;
+    TankWall wall{};
+    Vec tank_center{};
+    double leak_kg_s=0.;
+    void inherit_store(const Station&,int index,Vec center);
+    void strike_tank(Vec local,double joules);
+    void settle_tank(const Motion&);
     void measure_cluster();
     FragmentSet erode_cluster(Motion& body,Vec point,Vec normal,double work,bool water);
     Vec contact_corner(int corner) const;
