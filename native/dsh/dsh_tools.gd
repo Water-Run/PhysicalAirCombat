@@ -7,6 +7,7 @@ extends Node
 
 const SCENE_CONTEXT = preload("res://dsh/scene_context.gd")
 const CONTROL_GUIDE = preload("res://control_guide.gd")
+const ENGINE_STATUS = preload("res://status_widget.gd")
 const HOME = preload("res://home.gd")
 const VIEW = preload("res://inspection.gd")
 const LABELS = preload("res://designations.gd")
@@ -79,7 +80,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "get_flight_telemetry",
 		"category": "query",
-		"description": "读取当前飞行（或暂停冻结时刻）的完整实时遥测：空速/马赫/高度/爬升/姿态/迎角/过载、发动机 N1/N2/EGT/推力/火警、三油箱余油与供油压力、母线电压与液压、操纵面/起落架/襟翼/减速板/航电模式/雷达与红外航迹、武器余弹与干扰弹、机组耐受与黑视。",
+		"description": "读取当前飞行、暂停或回放光标所在帧的遥测。包括空速、高度、姿态、过载、发动机阶段和当下重启受阻原因、油箱余量、集油和供压。apparentG 为各油箱按右、上、后顺序的局部表观重力分量。另有母线、液压、真实作动位置、航电、机组和告警。区分当前启动条件与此前停车原因。",
 		"parameters": {
 			"type": "object",
 			"properties": {
@@ -414,6 +415,12 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 			lines.append("支柱实际行程（前、左、右，0 收起、1 放下）%s。操纵指令不保证机构已到位。" % JSON.stringify(own.legs))
 		if s.has("pressure"):
 			lines.append("两路液压相对压力 %s。检查供能和实际作动量时读取 get_flight_telemetry。" % JSON.stringify(s.pressure))
+		for i in s.get("engines", []).size():
+			var engine: Dictionary = s.engines[i]
+			var inhibit := int(engine.get("inhibit", 0))
+			if inhibit > 0 and inhibit < ENGINE_STATUS.REASON.size():
+				lines.append("发动机 %d · %s · N2 %.1f%%。请区分当前启动受阻与此前停车原因。" % [
+					i + 1, ENGINE_STATUS.REASON[inhibit], engine.get("n2", 0.)])
 	if not sample.is_empty():
 		var status:=VIEW.overall(sample,VIEW.group_data(sample,sample.get("members",[])))
 		lines.append("本机状态 · "+VIEW.status_text(status)+" "+str(status.get("reason","")))
@@ -499,10 +506,16 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 	var eng_list: Array = s.get("engines", [])
 	for i in eng_list.size():
 		var e: Dictionary = eng_list[i]
+		var stage := int(e.get("stage", -1))
+		var inhibit := int(e.get("inhibit", -1))
 		engines_out.append({
 			"index": i + 1,
 			"run_switch": bool(e.get("run", false)),
-			"stage": int(e.get("stage", 0)),
+			"stage": e.get("stage"),
+			"stage_name": ENGINE_STATUS.STAGES[stage] if stage >= 0 and stage < ENGINE_STATUS.STAGES.size() else null,
+			"inhibit": e.get("inhibit"),
+			"start_inhibited_by": ENGINE_STATUS.REASON[inhibit] if inhibit >= 0 and inhibit < ENGINE_STATUS.REASON.size() else null,
+			"actual_lever": e.get("lever"),
 			"n1_pct": float(e.get("n1", 0.)),
 			"n2_pct": float(e.get("n2", 0.)),
 			"egt_c": float(e.get("egt", 0.)),

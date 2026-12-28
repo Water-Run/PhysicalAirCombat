@@ -176,6 +176,67 @@ void depletion(){
           weak.electrical.cell_heat_w>healthy.electrical.cell_heat_w,"battery damage did not limit the loaded bus");
 }
 
+double pickup_test(int hz,double lateral,double kg_s) {
+    // Isolated supply rig. Keep angular velocity, normal acceleration,
+    // usable mass and demand fixed while changing lateral acceleration.
+    // Debit each collector's parent tank, never an extra mass reservoir.
+    set_physics_hz(hz);
+    Bench b("MiG-29A");
+    auto& f=b.flight;
+    f.tanks_kg={40.,40.,25.};
+    f.fuel_kg=105.;
+    f.mass_kg=airframe("MiG-29A").dry_mass+f.fuel_kg;
+    f.nz=.45;
+    f.p_rad_s=1.4;
+    f.acceleration.x=lateral;
+    b.command.stick.throttle=.6;
+    for(int i=0;i<2;++i)f.engines[i].fuel_kg_h=kg_s*3600.;
+    double withdrawn=0.;
+    int last_wet=-1;
+    for(int k=0;k<hz*8;++k){
+        const auto& s=b.step();
+        for(int i=0;i<3;++i){
+            check(s.tanks[i].collector>=0. && s.tanks[i].collector<=f.tanks_kg[i]+1.e-8,
+                  "collector outside parent fuel");
+            if(s.tanks[i].wet>0.)last_wet=k;
+        }
+        if(s.controls.engines[0].cutoff && s.controls.engines[1].cutoff){
+            check(lateral>0. && last_wet>=0 && k>last_wet+hz,"pickup exposure bypassed collector");
+            check(f.fuel_kg>70. && s.engines[0].blocked==Inhibit::fuel &&
+                  s.engines[1].blocked==Inhibit::fuel && s.powered && s.hydraulic[0]>.98,
+                  "lost feed confused with empty tanks, power loss or low pressure");
+            check(s.tanks[2].apparent.x<-.1 && !s.tanks[2].open,"no lateral free-surface response");
+            f.acceleration.x=0.;
+            f.p_rad_s=0.;
+            for(int i=0;i<2;++i){
+                f.engines[i].fuel_kg_h=0.;
+                f.engines[i].running=false;
+                f.engines[i].n2=42.;
+            }
+            for(int i=0;i<2*hz;++i)b.step();
+            check(s.feed[0]>.5 && s.engines[0].blocked==Inhibit::idle,
+                  "feed recovery confused with permitted restart");
+            b.command.stick.throttle=0.;
+            b.step();
+            check(s.controls.engines[0].starter && s.engines[1].blocked==Inhibit::waiting,
+                  "starter handoff bypassed after pressure recovery");
+            return k*fixed_dt;
+        }
+        for(int i=0;i<2;++i){
+            if(s.controls.engines[i].cutoff)continue;
+            const int tank=s.controls.tank_priority[i]>0?i:2;
+            const double drawn=std::min(f.tanks_kg[tank],kg_s*fixed_dt);
+            f.tanks_kg[tank]-=drawn;
+            f.fuel_kg-=drawn;
+            f.mass_kg-=drawn;
+            withdrawn+=drawn;
+        }
+        near(f.fuel_kg,f.tanks_kg[0]+f.tanks_kg[1]+f.tanks_kg[2],1.e-8,"fuel inventory");
+        near(f.fuel_kg+withdrawn,105.,1.e-8,"fuel conservation");
+    }
+    return 8.;
+}
+
 struct Trace {double charge,voltage,pressure,oil,energy;};
 Trace loss(int hz){
     set_physics_hz(hz);
@@ -205,8 +266,16 @@ int main(){
         electrical_loads();
         separate_circuits();
         depletion();
+        const double supported=pickup_test(480,0.,1.6);
+        const double uncovered=pickup_test(480,1.3,1.6);
+        check(supported==8. && uncovered<supported,"relative liquid motion had no effect");
+        std::cout<<"pickup window "<<supported<<" s supplied, lateral load interruption at "
+                 <<uncovered<<" s\n";
+        const double dry=pickup_test(720,1.3,2.);
+        check(dry<uncovered,"higher draw did not shorten collector endurance");
         const auto ref=loss(720);
         for(int hz:{30,120,360,480}){
+            near(pickup_test(hz,1.3,2.),dry,2./hz,"feed interruption dt");
             const auto t=loss(hz);
             near(t.charge,ref.charge,.000001,"charge dt");
             near(t.voltage,ref.voltage,.001,"bus voltage dt");

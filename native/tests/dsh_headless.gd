@@ -480,6 +480,9 @@ func _check_recording() -> void:
 		"instrument and load readings")
 	check(readings.systems.pump_lps == final.state.pumpLps and readings.systems.bus_current_a == final.state.current,
 		"hydraulic and electrical readings")
+	check(readings.engines[0].stage_name == "运行" and readings.engines[0].start_inhibited_by == "" and
+		readings.engines[0].actual_lever == final.state.engines[0].lever, "engine stage and inhibit did not match the flight instruments")
+	check(readings.flight.tanks[2].apparentG == final.state.tanks[2].apparentG, "apparent gravity did not reach telemetry")
 	_check_accessories(initial, final, readings)
 	var future := await dsh.commands.line("Get-FlightTelemetry -CompareTick 49")
 	check(not future.ok and viewer.cursor == 48 and viewer.frame == app.tape.result(48).frame, "comparison changed cursor or accepted future data")

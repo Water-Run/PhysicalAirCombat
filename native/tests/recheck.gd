@@ -34,12 +34,7 @@ func values(f:Dictionary)->Dictionary:
 func check(filename:String,output:String)->bool:
     var tape:=TAPE.new()
     if not tape.load_index(filename) or tape.header.get("stream","physics")!="physics":return false
-    var cfg:Dictionary=tape.header.config.duplicate(true)
-    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","reliability","assistLevel","wearMode","physicsHz","day","sandbox","testWeapon","testDirection"]:
-        if cfg.has(key):cfg[key]=int(cfg[key])
-    cfg["physicsHz"]=int(tape.header.hz)
-    if cfg.has("stations"):cfg.stations=cfg.stations.map(func(x):return int(x))
-    if cfg.has("wind_north") and not cfg.has("pressure_msl"):cfg["pressure_msl"]=cfg.get("pressure",1013.25)
+    var cfg:=tape.rerun_config()
     var result:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"start","config":cfg},"",false,true)))
     if not result.get("ok",false):push_error(str(result.get("error","start rejected")));return false
     var out:=FileAccess.open(output,FileAccess.WRITE)
