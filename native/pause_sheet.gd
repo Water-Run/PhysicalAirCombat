@@ -601,7 +601,7 @@ func _select_part(part:int,child:=-1)->void:
             var side:=(detail-3)%2
             var wing:Array=p.servos[side]
             var channel:=2 if tag=="leading edge" else 0 if detail<5 else 1 if detail<7 else 3 if detail<11 else 4
-            values.append([["襟翼","副翼","前缘缝翼","平尾","方向舵"][channel],"%+.1f°"%rad_to_deg(wing[channel])])
+            values.append([["襟翼","副翼","前缘缝翼","鸭翼" if p.id=="J-10A" else "平尾","方向舵"][channel],"%+.1f°"%rad_to_deg(wing[channel])])
             if detail<7 and p.get("loads",[]).size()>side:
                 values.append(["蒙皮损失","%.1f %%"%(100.*data.get("lostSkin",0.))])
                 values.append(["单侧升力","%+.2f kN"%(p.loads[side][1]*.001)])
@@ -704,13 +704,11 @@ func _external_readings(p:Dictionary,left:float,h:float)->void:
     C.divider(battle,16.,142.,width,5.,C.RULE)
     if capacity>0.:C.divider(battle,16.,142.,width*clampf(remaining/capacity,0.,1.),5.,C.PALE)
     var yy:=162.
-    var regular:=8 if p.id=="F-15C" else 6
     for i in p.mounts.size():
         var a:Array=p.mounts[i]
         var code:=int(a[0])
         if code not in LABELS.TANK_TYPES:continue
-        var where_:="挂点 %02d"%(i+1) if i<regular else "机身中线"
-        if regular==8 and i in [8,9]:where_="左翼箱" if i==8 else "右翼箱"
+        var where_:=PLAN.INVENTORY.role_name(p.id,i)
         var present:bool=int(a[1])<2
         C.label(battle,where_+"    /    "+LABELS.store_title(code,true),16.,yy,width-96.,31.,16,C.INK,1)
         var status:=C.label(battle,"在架" if present else "已离架",left-109.,yy,90.,31.,15,C.GOOD if present else C.MUTED)
@@ -730,7 +728,7 @@ func _station_readings(p:Dictionary,s:Dictionary,left:float,h:float)->void:
     var rack:=int(s.rack)
     var status:=["在架","解锁中","离架","空挂点","损坏"]
     var col:=(left-36.)*.5
-    var pairs:=[0,2,6,4] if p.id=="F-15C" and p.mounts.size()>=8 else [0,2,4] if p.id=="MiG-29A" else [0,4,2]
+    var pairs:=[0,2,6,4] if p.id=="F-15C" and p.mounts.size()>=8 else [0,2,4] if p.id in ["MiG-29A","J-10A"] else [0,4,2]
     var rows:=["翼内轨","翼外轨","机身前","机身后"] if pairs.size()==4 else ["内","中","外"]
     var row:=minf(77.,(h-228.)/float(pairs.size()))
     for i in pairs.size():

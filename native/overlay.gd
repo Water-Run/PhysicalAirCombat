@@ -150,9 +150,16 @@ func _build_panel()->void:
             var item:Array=group[1][i]
             _key_button(item[0],item[1],19.+123.*(i%3),y+49.*(i/3),121.,47.)
         y+=49.*ceilf(group[1].size()/3.)+11.
-    _key_button("陀螺仪","gyro",19.,y,121.,51.)
-    _key_button("抛挂","jettison",142.,y,121.,51.)
-    var fire:=_key_button("按住发射","fire",265.,y,121.,51.,"danger")
+    var tanks:=DRIVER.HARDWARE.ACTIONS.has("jettison_tanks")
+    var width:=92. if tanks else 123.
+    _key_button("陀螺仪","gyro",19.,y,width-2.,51.)
+    _key_button("抛挂","jettison",19.+width,y,width-2.,51.).tooltip_text="抛弃全部外挂"
+    if tanks:
+        var drop:=_key_button("抛副油箱","jettison_tanks",19.+width*2.,y,width-2.,51.)
+        drop.add_theme_font_size_override("font_size",15)
+        drop.tooltip_text="只抛副油箱，保留其他外挂"
+    var fire:=_key_button("按住发射","fire",19.+width*(3 if tanks else 2),y,width-2.,51.,"danger")
+    if tanks:fire.add_theme_font_size_override("font_size",15)
     fire.button_down.connect(func():input.trigger_touch=true)
     fire.button_up.connect(func():input.trigger_touch=false)
 

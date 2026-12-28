@@ -29,6 +29,9 @@ func run(workflow:Node)->void:
     qa=workflow
     app=qa.app
     h=app.home
+    if "--firebird-ui-qa" in app.arguments:
+        await _firebird_route()
+        return
     if "--equipment-qa" in app.arguments:
         await _equipment_route()
         return
@@ -330,4 +333,119 @@ func _equipment_route()->void:
         await app.get_tree().process_frame
     if not qa.ensure(app.selection==plan,"engine inspection changed the plan"):return
     print("EQUIPMENT COMPLETE  ",ENGINE.FORMS.size()," shapes, ",fallback," text fallbacks, errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _select(field:OptionButton,key:Variant)->bool:
+    for i in field.item_count:
+        if field.get_item_metadata(i)==key:
+            field.select(i)
+            field.item_selected.emit(i)
+            return true
+    return qa.ensure(false,"choice missing "+str(key)+" in "+field.name)
+
+func _firebird_route()->void:
+    const ID:="J-10A"
+    const VIEW=preload("res://inspection.gd")
+    app.preferences.language="zh_CN"
+    app.preferences.palette=1
+    app.preferences.accent=0
+    app.preferences.stats_mode=0
+    app._save_settings()
+    if qa.mobile:app.get_window().content_scale_size=Vector2i(1300,740)
+    await app.get_tree().process_frame
+    h.redraw_page()
+    if not qa.ensure(ID in h.aircraft_options and ID in h.catalog,"J-10A player/exterior not installed"):return
+    var pilot:OptionButton=h.page.get_node("PilotAircraft")
+    if not _select(pilot,ID):return
+    if not qa.ensure(h.model==ID and app.selection.aircraft==ID and h.page.get_node("PilotAircraft").text=="歼-10A 猛龙","pilot/model title mismatch"):return
+    var current:Button=h.page.find_child(ID,true,false)
+    if not qa.ensure(current!=null and current.tooltip_text==N.full_name(ID),"aircraft strip missing"):return
+    await _shot("j10-home",15)
+    var eye:Camera3D=app.flight.camera
+    var craft:Node3D=app.flight.ownship
+    var visible_zone:Rect2=app.flight.camera.preview_area.grow(2.)
+    var projected:=Rect2(eye.unproject_position(craft.global_position),Vector2.ZERO)
+    for point in app.flight.ownship.framing_points:
+        projected=projected.expand(eye.unproject_position(craft.to_global(point)))
+    print("Preview area ",visible_zone," subject ",projected)
+    if not qa.ensure(visible_zone.encloses(projected),"cropped home preview"):return
+    h._navigate(2)
+    var catalog_item:Button=h.page.find_child("Catalogue_"+ID,true,false)
+    if not qa.ensure(catalog_item!=null and catalog_item.text==N.title(ID),"hangar id"):return
+    catalog_item.pressed.emit()
+    if not qa.ensure(h.primary.text=="选择这架飞机" and app.bay.rig.id==ID and app.bay.rig.flight_deck!=null,"hangar cockpit missing"):return
+    await _shot("j10-hangar",6)
+    h._navigate(6)
+    if not qa.ensure(h.page.get_node("LoadoutAircraft").text==N.short_name(ID),"loadout short name"):return
+    var fit:Dictionary=h._stores_for(app.selection)
+    var last_x:=-INF
+    for k in range(0,fit.options.size(),2):
+        var field:=h.page.get_node_or_null("station_"+str(k)) as OptionButton
+        if fit.options[k].size()<=1:continue
+        if not qa.ensure(field!=null and field.get_item_metadata(field.selected)==fit.stations[k],"station display "+str(k)):return
+        if not qa.ensure(field.position.y>last_x,"inner to outer station order"):return
+        last_x=field.position.y
+    await _shot("j10-loadout")
+    var snapshot:Dictionary=app.selection.duplicate(true)
+    h._navigate(9)
+    var trial=h.page.get_node("Sandbox")
+    if not _select(trial.settings.get_node("TrialAircraft"),ID):return
+    if not qa.ensure(trial.studio.rig.id==ID and trial.studio.frame.own.gear>.99,"J-10A trial gear"):return
+    await _shot("j10-trial",7)
+    h._navigate(4)
+    for word in ["歼十","猛龙","火鸟","Firebird","J10A","殲-10A"]:
+        h.shelf.query.text=word
+        h.shelf.render()
+        if not qa.ensure(h.shelf.first=="air/"+ID,"airframe search "+word+" -> "+h.shelf.first):return
+    h.shelf.query.clear()
+    h.shelf.render()
+    h._pick_entry("air/"+ID)
+    var guide=h.reader.get_node("AircraftGuide")
+    if not qa.ensure(guide.stage.rig.id==ID and guide.links.has(4) and guide.links.has(3) and guide.links.has(2),"J-10A equipment links"):return
+    await _shot("j10-guide",9)
+    for index in [2,3,4]:
+        var target:String=guide.links[index]
+        guide.show_section(index)
+        guide.follow.emit("wiki/"+target)
+        var article=h.reader.get_node("WikiPage")
+        if not qa.ensure(article.specimen!=null and article.specimen.parts>0,"missing J-10A device "+target):return
+        await _shot("j10-"+target)
+        article.follow.emit("back")
+        guide=h.reader.get_node("AircraftGuide")
+        if not qa.ensure(guide.current==index,"J-10A article lost its source tab"):return
+    h._pick_entry("wiki/canard")
+    await _shot("j10-canard")
+    h._navigate(0)
+    if not qa.ensure(snapshot==app.selection,"J-10A guide or trial changed plan"):return
+    app.selection.scenario=0
+    app.selection.weather=0
+    app.selection.hour=10.
+    h.primary.pressed.emit()
+    for i in 3800:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
+        await app.get_tree().process_frame
+    if not qa.ensure(app.mode==app.State.LOCAL and app.frame.own.id==ID and app.frame.hz==480,"J-10A flight unavailable"):return
+    var deck=app.flight.ownship.flight_deck
+    if not qa.ensure(deck!=null and deck.foreplane_panel and deck.metric and deck.instrument.chinese,"J-10A pilot panel"):return
+    if not qa.ensure(app.frame.own.motors.size()==app.home.charts[ID].engine_count,"J-10A engine count"):return
+    app._command("camera",0.)
+    await _shot("j10-cockpit",16)
+    app._command("camera",2.)
+    await _shot("j10-airborne",14)
+    app._command("pause")
+    var tick:int=app.frame.tick
+    var pause=app.hud.pause_sheet
+    pause._change(1)
+    for index in [9,10]:
+        pause._select_part(index)
+        if not qa.ensure(pause.part_numbers.has(index) and VIEW.label(index,ID).ends_with("鸭翼"),"foreplane in inspection"):return
+    await _shot("j10-controls",8)
+    app._command("replay")
+    if not qa.ensure(app.mode==app.State.REPLAY,"J-10A replay"):return
+    app.playback.playing=false
+    app.playback.seek(app.playback.ticks.size()-1)
+    if not qa.ensure(app.playback.frame.own.id==ID and app.playback.frame.tick==tick,"J-10A replay state"):return
+    await _shot("j10-replay")
+    app._end_replay()
+    print("FIREBIRD UI COMPLETE  ",tick," ticks, errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

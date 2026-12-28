@@ -27,7 +27,7 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
-    if app.arguments.has("--interface-qa") or app.arguments.has("--interface-flight-qa") or app.arguments.has("--reader-qa") or app.arguments.has("--equipment-qa"):
+    if app.arguments.has("--interface-qa") or app.arguments.has("--interface-flight-qa") or app.arguments.has("--reader-qa") or app.arguments.has("--equipment-qa") or app.arguments.has("--firebird-ui-qa"):
         await preload("res://tests/interface.gd").new().run(self)
         return
     if app.arguments.has("--overlay-qa"):
@@ -885,7 +885,7 @@ func _exhibits()->void:
             for i in 1080:fast.advance(1./360.)
             if not ensure(slow.trace==fast.trace and slow.element==fast.element and slow.phase==fast.phase,"step-dependent graph"):return
             if not ensure(absf(fast.balance_error())<.00001 and absf(fast.energy+fast.joules_used-240.)<.000001,"bench energy drift"):return
-            if not ensure(fast.radar()==(code in [6,7,16]),"wrong sensor family"):return
+            if not ensure(fast.radar()==(code in [6,7,16,26]),"wrong sensor family"):return
             if fast.radar():
                 if not ensure(fast.phase==0. and fast.transmitted>0.,"unexpected radar wheel"):return
             else:
@@ -913,7 +913,7 @@ func _exhibits()->void:
             if not ensure(exhibit.lab.phase==angle,"bench pause ignored"):return
             exhibit._pause()
         await grab("exhibit-"+str(code),4)
-        if code in [2,5,7,15,8,16] or code in preload("res://designations.gd").TANK_TYPES:
+        if code in [2,5,7,15,8,16,26] or code in preload("res://designations.gd").TANK_TYPES:
             exhibit.get_node("内构").pressed.emit()
             await grab("exhibit-core-"+str(code),3)
         exhibit.show_section(exhibit.tabs.size()-1)

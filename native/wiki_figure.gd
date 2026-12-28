@@ -13,7 +13,7 @@ func setup(mode:String)->void:
     name="Diagram"
     var slider:=HSlider.new()
     slider.name="DiagramPosition"
-    slider.min_value=-1 if mode in ["spoileron","aileron","rudder","elevator","stabilator","aoa","radar"] else 0
+    slider.min_value=-1 if mode in ["spoileron","aileron","rudder","elevator","stabilator","canard","aoa","radar"] else 0
     slider.max_value=1.
     slider.step=.01
     slider.value=t
@@ -36,6 +36,7 @@ func _update_value(value:float)->void:
     match kind:
         "spoileron":note=("差动平尾" if swept else "扰流板与平尾")+("  ·  右滚" if t>.04 else "  ·  左滚" if t<-.04 else "  ·  回中")
         "aileron":note="右滚  ·  左下 / 右上" if t>.04 else "左滚  ·  左上 / 右下" if t<-.04 else "两侧回中"
+        "canard":note="抬头力矩" if t>.04 else "低头力矩" if t<-.04 else "前翼中立"
         "rudder":note="机头右偏" if t>.04 else "机头左偏" if t<-.04 else "方向舵回中"
         "elevator","stabilator":note="后缘上偏  ·  抬头力矩" if t>.04 else "后缘下偏  ·  低头力矩" if t<-.04 else "中立位置"
         "aoa":note="迎角    %+.1f°"%(t*20.)
@@ -149,6 +150,22 @@ func _foil()->void:
         _text(hinge.x-24,47,"转轴",C.TRAJECTORY)
         _text(-96,99,"整片转动" if all else "前段固定    ·    后缘绕轴转动")
 
+func _canard()->void:
+    _shape([[-159,2],[-119,-12],[-90,-16],[-77,-25],[-46,-26],[-12,-16],[83,-16],[115,-55],
+        [130,-55],[123,-15],[145,-11],[145,9],[50,17],[-70,16],[-83,30],[-94,29],[-114,12]],C.GRID)
+    _shape([[-16,2],[73,-5],[107,1],[85,7],[-16,7]],C.RULE)
+    _basis(Vector2.ONE,t*.37,Vector2(-64.,-9.))
+    _shape([[-31,0],[-12,-3],[29,0],[-8,4]],C.TEAL,C.TEAL)
+    _basis()
+    draw_circle(Vector2(-64,-9),3.,C.INK)
+    draw_circle(Vector2(13,3),4.,C.INK)
+    draw_dashed_line(Vector2(-64,3),Vector2(13,3),C.MUTED,1.,4.)
+    _arrow(Vector2(-64,-9),Vector2(-64,-9-68.*t),C.TRAJECTORY)
+    _text(-148,-79,"鸭翼",C.TEAL)
+    _text(-7.,41.,"重心")
+    _text(64.,35.,"主翼")
+    _text(-147,98,"侧视示意    ·    橙色箭头表示前翼受力变化",C.TRAJECTORY)
+
 func _jet()->void:
     var fan:=kind=="jet"
     var outer:=54. if fan else 32.
@@ -220,6 +237,7 @@ func _draw()->void:
     match kind:
         "spoileron":_tomcat()
         "aoa","elevator","stabilator":_foil()
+        "canard":_canard()
         "jet","turbojet":_jet()
         "radar":_radar()
         "seat":_seat()

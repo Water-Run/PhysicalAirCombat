@@ -291,9 +291,17 @@ func _boot()->void:
     fields=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/airfields.json"))
     selection.runway=clampi(selection.runway,0,fields.size()-1)
     var info:Dictionary=JSON.parse_string(runtime.exchange('{"op":"info"}'))
-    for model in info.aircraft:
-        if model.id!="F-5E" and ResourceLoader.exists("res://generated/"+model.id+".scn"):
-            models.append(model.id)
+    var fleet:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/fleet.json"))
+    var inventory:=HOME.INVENTORY.scan(info.aircraft,fleet,data_root)
+    models.assign(inventory.models)
+    if inventory.pilots.is_empty():
+        _fail("未找到已注册且装有外形、座舱和飞行数据的可驾驶机型。")
+        return
+    if selection.aircraft not in inventory.pilots:
+        selection.aircraft=inventory.pilots[0]
+        HOME.FIT.clear(selection)
+    for key in ["wingman","opponent"]:
+        if selection[key] not in models:selection[key]=selection.aircraft
     previous_cap=Engine.max_fps
     bay.data_root=data_root
     bay.high_quality=preferences.quality>=1
@@ -302,6 +310,8 @@ func _boot()->void:
     home.bay=bay
     home.input_profile=driver.hotas
     home.runtime=runtime
+    home.charts=fleet
+    home.aircraft_options.assign(inventory.pilots)
     dsh=DSH_RUNTIME.new()
     dsh.name="DshRuntime"
     add_child(dsh)
@@ -318,7 +328,6 @@ func _boot()->void:
     home.hide()
     preload("res://performance.gd").install(data_root)
     preload("res://airfield_guide.gd").install(data_root)
-    home.charts=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/fleet.json"))
     if FileAccess.file_exists(data_root+"/escape_trials.json"):
         home.wiki.trials=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/escape_trials.json"))
     if is_instance_valid(cover):cover.tips(home.charts,fields)
@@ -691,6 +700,7 @@ func _menu_frame(delta:float)->void:
     if wheel!=0.:cam.zoom(wheel)
     var fraction:=home.width_/maxf(1.,layer.size.x)
     cam.composition=Vector2(-fraction+.054,.123 if home.expanded_fleet else .057)
+    cam.preview_area=Rect2(26.,138.,maxf(120.,home.side-52.),maxf(220.,layer.size.y-(436. if home.expanded_fleet else 351.)))
     flight.present(frame,delta,"",false)
     home.preview_axes=driver.desired
 
@@ -740,7 +750,8 @@ func _fly(remote:bool)->void:
     await get_tree().process_frame
     if mode!=State.OPENING:return
     cover.advance(1,"飞行模型已就绪")
-    var paths:=["res://generated/"+str(frame.own.id)+".scn","res://generated/"+str(frame.own.id)+".pit.scn"]
+    var paths:=["res://generated/"+str(frame.own.id)+".scn"]
+    if frame.own.id in home.aircraft_options:paths.append("res://generated/"+str(frame.own.id)+".pit.scn")
     for peer in frame.peers:paths.append("res://generated/"+str(peer.id)+".scn")
     var packs:=[]
     var unique:={}

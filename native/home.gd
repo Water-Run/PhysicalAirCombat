@@ -6,7 +6,10 @@ const AIRFIELD_GUIDE=preload("res://airfield_guide.gd")
 const MISSION:=["自由飞行","冷舱启动","跑道起飞","进近着陆","编队飞行","空中拦截","对地训练","受损返航","双机对抗"]
 const WEATHER:=["晴空","疏云","阴天","阵雨","强对流","台风"]
 const STORES:=["混合训练挂载","近程训练挂载","对地训练挂载","无外挂"]
-const FIGHTERS:=["F-20","MiG-29A","F-15C","J-7G","J-10A"]
+const INVENTORY=preload("res://aircraft_inventory.gd")
+# Older command tools may ask for the fallback before a catalogue exists.
+# No unverified pilot id is available at that point.
+const FIGHTERS:=[]
 const CARD=preload("res://module_card.gd")
 const ILLUSTRATION=preload("res://scenery_mark.gd")
 const TABS:=["开始","联机","组件","设置","手册","场景","配置","","","测试"]
@@ -59,7 +62,7 @@ var dsh:Node
 var config:Dictionary
 var preferences:Dictionary
 var fields:Array
-var catalog:Array=["F-20","MiG-29A","F-5A"]
+var catalog:Array=[]
 var section:=0
 var display:=0
 var model:="F-20"
@@ -255,9 +258,6 @@ func setup(mission:Dictionary,options:Dictionary,runways:Array,models:Array)->vo
     fields=runways
     catalog=models
     wiki.build(charts,catalog)
-    for id in FIGHTERS:
-        if id in catalog and ResourceLoader.exists("res://generated/"+id+".pit.scn"):
-            aircraft_options.append(id)
     theme=C.theme()
     model=config.aircraft
     section=0
@@ -302,6 +302,7 @@ func _navigate(index:int)->void:
     preview.emit(model,display)
 
 func _select_model(id:String)->void:
+    if id!="strait" and (id not in catalog or (section in [0,6] and id not in aircraft_options)):return
     map_selected=id=="strait"
     if map_selected:
         redraw_page()
@@ -311,11 +312,12 @@ func _select_model(id:String)->void:
     if section in [0,6] and config.aircraft!=id:
         config.aircraft=id
         FIT.clear(config)
-    if not id in FIGHTERS:display=0
+    if not id in aircraft_options:display=0
     redraw_page()
     preview.emit(model,display)
 
 func _select_view(index:int)->void:
+    if index in [1,2] and model not in aircraft_options:return
     display=index
     redraw_page()
     preview.emit(model,display)
@@ -352,8 +354,10 @@ func _flight() -> void:
         func():plan_changed.emit("environment"),"selected" if live else "default","cloud",16)
     source.tooltip_text="按所选机场获取 Open-Meteo 天气和当地时间。点击切换手动或联网。"
     _field_title("驾驶机型",x,top,w)
-    C.field(page,aircraft_options.map(LABELS.title),aircraft_options.find(config.aircraft),x,top+label_h,w,box,
+    var pilot_choice:=C.field(page,aircraft_options.map(LABELS.title),aircraft_options.find(config.aircraft),x,top+label_h,w,box,
         func(i):_select_model(aircraft_options[i]))
+    pilot_choice.name="PilotAircraft"
+    for i in aircraft_options.size():pilot_choice.set_item_metadata(i,aircraft_options[i])
     _field_title("任务",x,top+1.*interval,w)
     C.field(page,MISSION,int(config.scenario),x,top+1.*interval+label_h,w,box,func(i):config.scenario=i;plan_changed.emit("scenario"))
     _field_title("起降机场",x,top+2.*interval,w)
@@ -739,6 +743,7 @@ func _hangar()->void:
             _select_model.bind(name_),"selected" if name_==model else "default",
             "checkmark" if name_==model else "plane",17)
         b.custom_minimum_size.y=52.
+        b.name="Catalogue_"+str(name_)
         b.alignment=HORIZONTAL_ALIGNMENT_LEFT
         b.tooltip_text=LABELS.full_name(name_)
         if not name_ in aircraft_options:
@@ -758,12 +763,12 @@ func _hangar()->void:
     for i in VIEW.size():
         var btn:=C.button(page,VIEW[i],x+(i%3)*(w+3.)/3.,size.y-241.+(i/3)*51.,
              (w-6.)/3.,48.,_select_view.bind(i),"active" if i==display else "default","",17)
-        btn.disabled=i in [1,2] and model not in FIGHTERS
+        btn.disabled=i in [1,2] and model not in aircraft_options
     C.field(page,RIG.STATIC_MODES.map(func(m):return RIG.MODES[m]),RIG.STATIC_MODES.find(inspection),
         x,size.y-132.,w,43.,func(i):_inspection(RIG.STATIC_MODES[i]))
-    primary=C.button(page,"选择这架飞机" if model in FIGHTERS else "返回飞行计划",side,size.y-76.,width_,76.,
+    primary=C.button(page,"选择这架飞机" if model in aircraft_options else "返回飞行计划",side,size.y-76.,width_,76.,
         func():
-            if model in FIGHTERS and config.aircraft!=model:
+            if model in aircraft_options and config.aircraft!=model:
                 config.aircraft=model
                 FIT.clear(config)
             _navigate(0),
@@ -816,10 +821,10 @@ func _guide_index()->void:
         rows.append(["key/"+group,"操作",group," ".join(words)])
     for id in catalog:
         rows.append(["air/"+id,"机体",LABELS.full_name(id,charts[id].name),
-            LABELS.keywords(id)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴 历史 沿革 内构"])
+            LABELS.keywords(id)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴 历史 沿革 内构",LABELS.keywords(id)])
     for code in EXHIBIT.TYPES:
         var note:Array=EXHIBIT.NOTES[code]
-        rows.append(["load/"+str(code),"挂载",LABELS.store_title(code),"导弹 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.keywords(LABELS.STORES[code])])
+        rows.append(["load/"+str(code),"挂载",LABELS.store_title(code),"导弹 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.keywords(LABELS.STORES[code]),LABELS.keywords(LABELS.STORES[code])])
     for i in fields.size():
         var airport:Dictionary=fields[i]
         rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 台湾海峡 图鉴 "+AIRFIELD_GUIDE.keywords(airport)])
@@ -1051,7 +1056,7 @@ func _hero()->void:
                     for kind in counts:parts.append("%s × %d"%[LABELS.store_title(kind,true) if kind in LABELS.TANK_TYPES else LABELS.STORES[kind],counts[kind]])
                     var stores_text:=C.label(page,"    /    ".join(parts),side*.39,size.y-60.,side*.61-35.,33.,17,C.INK,2)
                     stores_text.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-            C.label(page,"飞行员座舱" if model in FIGHTERS else "AI 机型",49.,size.y-59.,410.,33.,18,C.MUTED)
+            C.label(page,"飞行员座舱" if model in aircraft_options else "AI 机型",49.,size.y-59.,410.,33.,18,C.MUTED)
         return
     if section==0:
         var cover:=CARD.new()
@@ -1325,6 +1330,7 @@ func redraw_page()->void:
             var editor:=preload("res://sandbox.gd").new()
             editor.name="Sandbox"
             editor.data_root=bay.data_root
+            editor.pilots=aircraft_options
             C.place(page,editor,0.,64.,size.x,size.y-64.)
             editor.back.connect(_navigate.bind(0))
             editor.run_trial.connect(func(v):run_trial.emit(v))
@@ -1453,7 +1459,10 @@ func _configure()->void:
     if data.is_empty():
         C.label(page,"无法读取机型数据",x,187.,w,35.,18,C.WARN)
         return
-    C.field(page,aircraft_options.map(LABELS.short_name),aircraft_options.find(config.aircraft),x+w-205.,81.,205.,45.,func(i):_select_model(aircraft_options[i]))
+    var pilot_choice:=C.field(page,aircraft_options.map(LABELS.short_name),aircraft_options.find(config.aircraft),x+w-205.,81.,205.,45.,func(i):_select_model(aircraft_options[i]))
+    pilot_choice.name="LoadoutAircraft"
+    pilot_choice.tooltip_text=LABELS.full_name(config.aircraft)
+    for i in aircraft_options.size():pilot_choice.set_item_metadata(i,aircraft_options[i])
     _fuel_control(x,w)
     var summary:=FIT.summary(data)
     var compact:=size.y<820.
@@ -1621,7 +1630,7 @@ func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)
     lock.disabled=required
     lock.tooltip_text="本机型按左右成对挂载，修改左侧同步右侧" if required else "左右同位置的挂点联动"
     top+=47. if height<322. else 52.
-    var order:=[0,2,6,4] if model=="F-15C" and data.stations.size()==8 else [0,2,4] if model=="MiG-29A" else [0,4,2]
+    var order:=INVENTORY.station_order(model,charts[model].get("stations",[]),data.stations.size())
     order=order.filter(func(k):return k+1<data.options.size() and (data.options[k].size()>1 or data.options[k+1].size()>1))
     var step:=minf(90.,(y0+height-top)/maxi(1,order.size()))
     var line:=21. if step<61. else 25.
@@ -1644,7 +1653,7 @@ func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)
             var kg:float=data.weights[data.stations[i]]
             var px:=x+s*(half+42.)
             var level:="内" if row==0 else "外" if row==order.size()-1 else "中"
-            if model=="F-15C":level=["翼内轨","翼外轨","机身前","机身后"][row]
+            if model=="F-15C":level={0:"翼内轨",2:"翼外轨",6:"机身前",4:"机身后"}.get(order[row],level)
             var text_:="%02d   %s%s"%[i+1,"左" if s==0 else "右",level]
             _field_title(text_,px,y,half)
             var mass:=C.label(page,"%.0f kg"%kg,px+half-91.,y,89.,25.,15,C.MUTED,2)

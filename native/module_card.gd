@@ -43,7 +43,7 @@ func setup(which:String,data:Dictionary,choices:Array,map_mode:bool,change:Calla
     muted=level<=.0001
     shade=gradient(Color(C.BASE,0.),Color(C.BASE,.98))
     upper=gradient(Color(C.BASE,.87),Color(C.BASE,0.))
-    var space:=minf(234.,(size.x-149.)/maxi(1,items.size()))
+    var space:=minf(234.,(size.x-172.)/maxi(1,items.size()))
     for k in (items.size() if expanded else 0):
         var key:String=items[k]
         var current:=key==model
@@ -53,17 +53,20 @@ func setup(which:String,data:Dictionary,choices:Array,map_mode:bool,change:Calla
         target.name=key
         target.tooltip_text=NAMES.full_name(key)
         var label:=NAMES.short_name(key)
-        var max_width:=space*.5-11.
+        var stacked:=space<171.
+        var max_width:=space-17. if stacked else space*.49-19.
         var px:=clampi(floori(18.*max_width/maxf(1.,C.font(1).get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x)),13,18)
         if C.font(1).get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>max_width:label=label.replace(" ","\n")
-        C.label(target,label,12.,4.,max_width,85.,px,C.INK,1)
+        var caption_label:=C.label(target,label,6. if stacked else 11.,3.,max_width,30. if stacked else 85.,px,C.INK,1)
+        if stacked:caption_label.horizontal_alignment=HORIZONTAL_ALIGNMENT_CENTER
         var outline:=preload("res://silhouette.gd").new()
         outline.model=key
         outline.mouse_filter=Control.MOUSE_FILTER_IGNORE
         outline.active=current
-        C.place(target,outline,space*.49,10.,space*.45,75.)
+        if stacked:C.place(target,outline,8.,34.,space-21.,52.)
+        else:C.place(target,outline,space*.49,10.,space*.45,75.)
         if current:C.divider(target,0.,91.,space-5.,4.,C.BLUE)
-    var tune:=str(AUDIO.TITLES.get(choice,""))
+    var tune:=str(AUDIO.TITLES.get(choice,AUDIO.TITLES.strait))
     var sound:=C.button(self,"静音" if muted else tune,size.x-256.,21.,222.,42.,mute,"dark","headphones",16)
     sound.tooltip_text="开关主页音乐"
     sound.add_theme_font_override("font",C.font(2))

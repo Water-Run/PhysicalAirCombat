@@ -39,7 +39,24 @@ func _initialize()->void:
         check(DIR.score(["air/MiG-29A","机体",N.full_name("MiG-29A"),N.keywords("MiG-29A")],key)>0,"multilingual key "+key)
     for key in ["火鸟","猛龙","Firebird","歼十","殲10A"]:
         check(DIR.score(["air/J-10A","机体",N.full_name("J-10A"),N.keywords("J-10A")],key)>0,"domestic name "+key)
-    var codes:=["F-20","MiG-29A","F-15C","J-7G","J-12","B737-800","F-5A","A340-313","FA-18A"]
+    const STOCK=preload("res://aircraft_inventory.gd")
+    var sample:={"engines":[{"id":"test"}],"player":true}
+    check(STOCK.visible("example",sample,true,true,true) and STOCK.selectable(sample,true,true,true),"valid dynamic registration")
+    for flags in [[false,true,true],[true,false,true],[true,true,false]]:
+        check(not STOCK.visible("example",sample,flags[0],flags[1],flags[2]),"incomplete exterior accepted")
+        check(not STOCK.selectable(sample,flags[0],flags[1],flags[2]),"pilot unavailable without all inputs")
+    check(not STOCK.visible("F-5E",sample,true,true,true),"legacy id allowed")
+    sample.player=false
+    check(not STOCK.selectable(sample,true,true,true),"AI profile became player")
+    var j10:=["air/J-10A","机体",N.full_name("J-10A"),N.keywords("J-10A"),N.keywords("J-10A")]
+    var j12:=["air/J-12","机体",N.full_name("J-12"),N.keywords("J-12"),N.keywords("J-12")]
+    check(DIR.score(j10,"歼十")>DIR.score(j12,"歼十"),"short alias outranked by prefix")
+    var translations:={"zh_CN":"猛龙","zh_TW":"猛龍","en":"Firebird","fr":"Oiseau de feu","de":"Feuervogel",
+        "ja":"ファイアバード","ko":"파이어버드","ru":"Жар-птица","es":"Pájaro de fuego"}
+    for lang in translations:
+        N.configure({"language":lang,"naming":2})
+        check(N.title("J-10A").ends_with(translations[lang]),"J-10A language "+lang)
+    var codes:=["J-10A","F-20","MiG-29A","F-15C","J-7G","J-12","B737-800","F-5A","A340-313","FA-18A"]
     for lang in N.LOCALES:
         for mode in N.OPTIONS.size():
             N.configure({"language":lang,"naming":mode})
