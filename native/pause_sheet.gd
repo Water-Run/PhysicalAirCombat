@@ -256,7 +256,14 @@ func _telemetry()->void:
         var y:=(i/4)*minf(87.,stats.size.y*.5)
         C.divider(stats,x,y,w*.25)
         C.label(stats,cells[i][0],x,y+9.,w*.25-8.,24.,15,C.MUTED)
-        C.label(stats,cells[i][1],x,y+36.,w*.25-8.,37.,20,C.WARN if i==4 and (p.broken>0 or quality<.9999) else C.INK,2)
+        var available:=w*.25-16.
+        var value:=str(cells[i][1])
+        var px:=20
+        while px>12 and C.font(2).get_string_size(value,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>available:px-=1
+        var status:=C.label(stats,value,x,y+36.,available,37.,px,C.WARN if i==4 and (p.broken>0 or quality<.9999 or result.get("verdict")=="失控") else C.INK,2)
+        status.clip_text=true
+        status.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+        status.tooltip_text=value
 
 func _snapshot()->void:
     var rows:Array=packet.get("members",[])
@@ -312,13 +319,14 @@ func _overview()->void:
         child.queue_free()
     var s:Dictionary=packet.state
     var alert:=VIEW.warning(parts)
+    var verdict:=VIEW.overall(packet,parts)
     var attention:=interest
     var engine_fault:=false
     for motor in packet.own.motors:
         if motor[6]<.5:engine_fault=true
     if attention==0:
         if alert>=VIEW.CREW:attention=6
-        elif alert>=0 or s.get("water",false):attention=2
+        elif verdict.get("verdict","")=="失控" or alert>=0 or s.get("water",false):attention=2
         elif engine_fault or s.lowFuel or (not s.wow and s.volts<15.):attention=3
         elif s.approach or s.get("gearDown",false) and s.agl<450. and not s.wow:attention=4
         else:attention=1
@@ -341,7 +349,6 @@ func _overview()->void:
     var rows:Array=[]
     var current:=HISTORY.stamp(fposmod(roundf(float(mission.hour)*3600.)+float(s.get("environmentTime",s.time)),86400.))
     if attention==2:
-        var verdict:=VIEW.overall(packet,parts)
         var part:=int(verdict.get("primary",alert if alert>=0 and alert<VIEW.CREW else -1))
         var btn:=C.button(overview,"",0.,48.,w,h-54.,_jump_to.bind(part),"dark","")
         btn.tooltip_text="打开机体并检查"+VIEW.label(part,packet.own.id)

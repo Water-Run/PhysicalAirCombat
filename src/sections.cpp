@@ -738,6 +738,8 @@ void Structure::prune_span(int side,bool reload){
             width+=depth*(1.-w.damage[cell])*(skin+cap)/(1.+cap);
             centroid+=stock*u;
         }
+        // A completely absent station has already been traversed by
+        // the connectivity pass. Do not re-release an empty interval.
         if(!reload || web<=0. || web>=full)continue;
         const auto pin=rib.point(side,centroid/web);
         const auto torque=couple-pin.cross(shear);
@@ -746,7 +748,11 @@ void Structure::prune_span(int side,bool reload){
         const double bearing=gauge*std::max(.000001,web/full);
         const double modulus=bearing*rib.depth*rib.chord();
         const double cell_area=rib.chord()*rib.depth*width/depth_cells;
-        const double normal=torque.z/std::max(1.e-9,modulus);
+        // Resolve in-plane bending and centrifugal tension as well as
+        // out-of-plane bending. All use the same surviving cap stock.
+        const double axial=std::abs(shear.x)/std::max(1.e-9,2.*bearing*rib.chord());
+        const double chordwise=std::abs(torque.y)/std::max(1.e-9,bearing*rib.chord()*rib.chord()/3.);
+        const double normal=std::abs(torque.z)/std::max(1.e-9,modulus)+axial+chordwise;
         const double transverse=std::hypot(shear.y,shear.z)/std::max(1.e-9,2.*rib.depth*bearing);
         const double twist=torque.x/std::max(1.e-9,2.*cell_area*gauge);
         const double stress=std::sqrt(normal*normal+3.*(transverse*transverse+twist*twist));

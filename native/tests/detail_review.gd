@@ -12,6 +12,8 @@ var folder:String
 var book:FileAccess
 var model:String
 var failed:=false
+var stowed:=false
+var loaded:=false
 var packet:Dictionary
 var views:PackedStringArray=[]
 
@@ -30,6 +32,8 @@ func _initialize()->void:
     var models:Array=[]
     for i in range(1,args.size()):
         if args[i].begins_with("--views="):views=args[i].get_slice("=",1).split(",")
+        elif args[i]=="--stowed":stowed=true
+        elif args[i]=="--loaded":loaded=true
         else:models.append(args[i])
     call_deferred("run",TYPES if models.is_empty() else models)
 
@@ -63,14 +67,28 @@ func run(models:Array)->void:
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path+"/fleet.json"))
     for id in models:
         model=id
-        if not profiles.has(model) or not bay.inspect(sim,{"loadout":3,"fuel":.75},model,0,profiles[model],"guide"):
+        if not profiles.has(model) or not bay.inspect(sim,{"loadout":0 if loaded else 3,"fuel":.75},model,0,profiles[model],"guide"):
             quit(5);return
         var data:Dictionary=profiles[model]
-        packet=SWEEP.seek(sim,model,bay.frame,1.)
-        if packet.is_empty() or packet.own.id!=model or packet.own.gear<.995:quit(6);return
+        packet=SWEEP.seek(sim,model,bay.frame,0. if stowed else 1.)
+        if packet.is_empty() or packet.own.id!=model or absf(packet.own.gear-(0. if stowed else 1.))>.005:quit(6);return
         paint()
         var liner:bool=data.role=="liner"
         if not liner:
+            if stowed:
+                await shoot("fin-return",Vector3(1.1,.126,3.44),Vector3(2.7,1.05,4.3),31.)
+                await shoot("rear-top",Vector3(0.,.23,2.91),Vector3(.13,4.71,.47),38.)
+                await shoot("dorsal",Vector3(.39,.26,2.62),Vector3(1.71,2.14,6.02),34.)
+                await shoot("aft",Vector3(.88,-.07,3.52),Vector3(2.34,.71,5.21),28.)
+                await shoot("hinge",Vector3(0.,.99,-2.98),Vector3(.26,3.7,-3.41),27.)
+                await shoot("sill",Vector3(-.31,.44,float(data.eye_m[0])+.11),Vector3(-2.72,1.04,-1.612),29.)
+                await shoot("under",Vector3(0.,-.47,.38),Vector3(.01,-10.,-.35),38.)
+                await shoot("rack",Vector3(1.55,-.45,.52),Vector3(2.84,-3.2,-4.14),38.)
+                await shoot("belly",Vector3(0.,-.7,-.52),Vector3(-2.9,-1.31,-5.71),33.)
+                for side in [-1.,1.]:
+                    var suffix:="-l" if side<0. else "-r"
+                    await shoot("well"+suffix,Vector3(side*.73,-.07,.5),Vector3(side*3.45,.77,-1.62),29.)
+                    await shoot("fore"+suffix,Vector3(side*.77,.41,-3.19),Vector3(side*.6,3.41,-1.61),36.)
             await shoot("plan",Vector3(0.,.11,-.36),Vector3(0.,22.,-.1),47.)
         var eye:=Vector3(0.,data.eye_m[2],data.eye_m[0])
         if model=="A340-313":eye=Vector3(0,1.217,-26.215)

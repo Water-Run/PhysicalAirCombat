@@ -443,9 +443,9 @@ struct Stream {
                     const float pulse=std::lerp(p.buzz[j],p.buzz[j+1],f);
                     // Inlet turbulence also scatters off the moving
                     // blades. Its bandwidth scales with passage speed.
-                    const float broad=inflow.next(u)*(.19f*blade+.072f*shock);
-                    raw+=blade*std::lerp(p.pass[j],p.pass[j+1],f)+
-                         shock*scatter*pulse+broad*(1.f+.15f*shock*pulse);
+                    const float broad=inflow.next(u)*(.24f*blade+.09f*shock);
+                    raw+=.72f*blade*std::lerp(p.pass[j],p.pass[j+1],f)+
+                         .79f*shock*scatter*pulse+broad*(1.f+.105f*shock*pulse);
                 }
                 if(decay<1.f){
                     ring*=decay;
@@ -1102,19 +1102,23 @@ struct Scene::Impl {
                 const double boost=e.wet*burn;
                 const double main=burn*(.24+.52*thrust+.26*heat);
                 bed(Cold,(.414-.23*load)*rpm*intake,(.49+.89*n)*timbre);
-                bed(Turbine,(.07+.17*load)*rpm*intake*(fan.blades?.41:1.),(.32+.98*core)*timbre,1.42);
-                bed(Tone,(.051+.077*load)*rpm*intake*(fan.blades?.28:1.),13.*core_hz,1.57);
+                // The canopy attenuates the narrow compressor orders.
+                // Keep shaft order locked to N2, with the foreground
+                // passing to the broad mixing plume at high thrust.
+                const double shield=inside?.51:1.;
+                bed(Turbine,(.055+.095*load)*rpm*intake*shield*(fan.blades?.41:1.),(.32+.98*core)*timbre,1.12);
+                bed(Tone,(.027+.022*load)*rpm*intake*shield*(fan.blades?.28:1.),13.*core_hz,1.13);
                 if(fan.blades){
                     const auto field=inlet_field(fan,s.medium,n,s.tas,e.force,aft,inside);
                     const FanDrive rotor{InletPattern::select(fan.blades,i),float(field.blade),
                                          float(field.shock),float(field.pass_hz*pitch)};
                     sustain(key+i,Rotor,amp*(.082+.13*load)*ease(.008,.48,n),fan_hz*pitch,side,cutoff,0,{},{},rotor);
                 }else bed(Rotor,(.082+.13*load)*rpm,fan_hz);
-                bed(Dry,burn*(.127+.446*main),(.49+.57*core)*timbre);
-                bed(Hot,main*nozzle*(.091+.63*load+.39*boost),
+                bed(Dry,burn*(.14+.493*main),(.49+.57*core)*timbre);
+                bed(Hot,main*nozzle*(.106+.591*load+.36*boost),
                     (.64+.42*n+.07*heat-.095*e.nozzle)*timbre);
                 bed(Buffet,main*nozzle*(.15+.44*boost),(.66+.32*core)*timbre);
-                bed(Air,main*nozzle*(.089+.28*boost),(.63+.32*thrust)*timbre);
+                bed(Air,main*nozzle*(.117+.263*boost),(.63+.32*thrust)*timbre);
                 if(e.stage==1 || e.stage==2){
                     bed(Starter,.42-.36*ease(.21,.54,core),(.36+1.65*core)*timbre,1.53);
                     bed(Ram,.183-.126*ease(.22,.51,core),.81+.57*core);

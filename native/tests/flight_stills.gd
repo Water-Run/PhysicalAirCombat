@@ -181,7 +181,7 @@ func _run()->void:
     # Godot reads numbers from a JSON shot list as floats. Restore the
     # integer IDs required by the same strict parser used in normal flight.
     for field in ["weather","weatherSeed","day","loadout","scenario","runway","sandbox","physicsHz","seed","assistLevel","centerTank",
-                  "testWeapon","testDirection","players","wearMode","reliability"]:
+                  "testWeapon","testRoundCount","testDirection","players","wearMode","reliability"]:
         if cfg.has(field):cfg[field]=int(cfg[field])
     for field in ["stations","wingTanks"]:
         if cfg.has(field):
@@ -195,6 +195,7 @@ func _run()->void:
         return
     scene.switch(1)
     scene.air.adaptive=false
+    scene.inspect_mode=int(config.get("inspect",0))
     if config.has("survey"):
         # Scenic frames use the free-camera origin. Loading at the player's
         # spawn can leave distant streets outside the resident city pages.

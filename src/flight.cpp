@@ -109,7 +109,7 @@ void AircraftSlot::command(std::string_view key,double value) {
     }
     else if(key=="engine1") f.run[0]=on;
     else if(key=="engine2" && spec.engine_count>1) f.run[1]=on;
-    else if(key=="parking") f.parking=on;
+    else if(key=="parking"){f.parking=on;manual_parking=true;}
     else if(key=="canopy") {if(flight.wow && flight.tas_mps<15.)canopy_target=on?1.:0.;}
     else if(key=="gear") {
         if(on || (!flight.wow && flight.agl_m>spec.gear_height_m+.75))f.gear_down=on;
@@ -340,6 +340,12 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
         commands.brake=input.brakes;
         commands.pedal={input.brake_left,input.brake_right};
         commands.runup=input.runup;
+        // Release only the default chocks of an assisted runway start.
+        // A deliberate parking command, pedal or run-up always wins.
+        if(mission.scenario==Scenario::runway && keyboard_help() && !manual_parking &&
+           commands.parking && before.wow && commands.stick.throttle>.55 && !commands.runup &&
+           commands.brake<.01 && commands.pedal[0]<.01 && commands.pedal[1]<.01)
+            commands.parking=false;
         if(input.differential_levers)commands.split=input.lever_split;
         avionics.trigger=input.trigger;
         avionics.cannon=input.cannon;

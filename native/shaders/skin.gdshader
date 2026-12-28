@@ -69,6 +69,28 @@ vec3 analytic_colour(float value){
     return mix(warm,vec3(.908,.04,.009),smoothstep(.68,.974,x));
 }
 
+// Interpolate the peak load ratio at the eight neighbouring frame
+// corners. Missing ties never carry load across a rendered hole.
+float local_load(vec3 p,int row){
+    vec4 c=texelFetch(skeleton,ivec2(0,row),0);
+    vec3 h=max(texelFetch(skeleton,ivec2(1,row),0).xyz,vec3(.001));
+    vec3 uvw=clamp((p-c.xyz)/(2.*h)+.5,vec3(0.),vec3(1.));
+    if(int(c.w)==1)uvw=uvw.yzx;
+    else if(int(c.w)==2)uvw=uvw.zxy;
+    float s=uvw.x*5.;
+    int j=clamp(int(s),0,4);
+    uvw.x=s-float(j);
+    float value=0.;
+    for(int i=0;i<8;i++){
+        int index=4*j+i;
+        float enabled=texelFetch(skeleton,ivec2(28+index,row),0).w;
+        if(enabled<.001)continue;
+        vec3 weight=mix(1.-uvw,uvw,vec3(float((i>>2)&1),float(i&1),float((i>>1)&1)));
+        value+=weight.x*weight.y*weight.z*texelFetch(skeleton,ivec2(3+index,row),0).w;
+    }
+    return value;
+}
+
 vec3 skin_displacement(vec3 p) {
     vec3 w = clamp((p-failure.xyz) / (2.0*max(extent,vec3(0.007)))+0.5,vec3(-0.2),vec3(1.2));
     vec3 front = mix(mix(c0,c1,w.x),mix(c2,c3,w.x),w.y);
@@ -182,7 +204,25 @@ void vertex(){
     if(structure_active && member>=0){
         vec4 sample_=texelFetch(skeleton,ivec2(2,structure_row(member)),0);
         material_heat=sample_.a;
-        if(inspection==6)diagnostic=clamp(sample_.x*.5,0.,1.);
+        if(inspection==6 || inspection==3){
+            int row=structure_row(member);
+            vec4 origin=texelFetch(skeleton,ivec2(20+member,35),0);
+            // Older recordings carry force in N, not local utilisation.
+            if(origin.w<.5)diagnostic=clamp(sample_.x,0.,1.);
+            else if(inspection==6)diagnostic=local_load(p,row);
+            else{
+                vec4 hot_spot=texelFetch(skeleton,ivec2(20+member,34),0);
+                vec3 extent_m=max(texelFetch(skeleton,ivec2(1,row),0).xyz,vec3(.08));
+                vec3 d=(p-hot_spot.xyz)/(.32+extent_m*.62);
+                float hot_core=exp(-.72*dot(d,d));
+                bool engine=member==7 || member==8 || (member>=16 && member<24);
+                if(engine){
+                    float axial=(p.z-texelFetch(skeleton,ivec2(0,row),0).z)/extent_m.z;
+                    hot_core=max(hot_core,smoothstep(-.88,.76,axial));
+                }
+                material_heat=max(sample_.a*.15,hot_spot.w*hot_core);
+            }
+        }
         if(inspection==4 && (rib_count==0 || abs(p.x)<spar.x)){
             vec4 field=texelFetch(skeleton,ivec2(10+member,32),0);
             // Surface pressure in Pa, signed in the member's normal
@@ -323,6 +363,13 @@ void fragment(){
             tint=mix(vec3(.013,.006,.037),vec3(.294,.161,.635),smoothstep(.0,.32,field));
             tint=mix(tint,vec3(.881,.108,.029),smoothstep(.264,.606,field));
             tint=mix(tint,vec3(1.,.922,.46),smoothstep(.576,.884,field));
+        }
+        if(display_mode==6){
+            float x=clamp(field,0.,1.);
+            tint=mix(vec3(.008,.22,.08),vec3(.085,.91,.23),smoothstep(.0,.23,x));
+            tint=mix(tint,vec3(.995,.82,.032),smoothstep(.21,.59,x));
+            tint=mix(tint,vec3(1.,.17,.009),smoothstep(.57,.83,x));
+            tint=mix(tint,vec3(.91,.008,.014),smoothstep(.79,1.,x));
         }
         if(store && field<0.)tint=vec3(.17,.19,.22);
         ALBEDO=tint*.461;EMISSION=tint*(.421+.35*light);METALLIC=0.;ROUGHNESS=.771;

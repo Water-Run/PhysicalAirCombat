@@ -553,7 +553,7 @@ class Contract(unittest.TestCase):
         rows=self.sim.request("info")["trialStores"]
         catalog={r["id"]:r for r in rows}
         self.assertEqual(len(rows),len(catalog))
-        self.assertEqual(set(catalog),{2,3,4,5,6,7,10,11,12,13,14,15,16,26,29,30,31})
+        self.assertEqual(set(catalog),{2,3,4,5,6,7,10,11,12,13,14,15,16,26,29,30,31,32,33,34})
         self.assertEqual({r["kind"]:r["id"] for r in rows if r["default"]},
                          {"fragment":10,"rod":7})
         for k,kg in [(10,4.5),(3,9.4),(7,39.),(6,40.)]:
@@ -561,7 +561,7 @@ class Contract(unittest.TestCase):
             self.assertTrue(catalog[k]["massVerified"])
         # Guidance and warhead are independent. In particular AIM-7M
         # has a different assembly from its early continuous-rod relatives.
-        for k in [2,3,6,10,11,12,13,14,16,29,30]:
+        for k in [2,3,6,10,11,12,13,14,16,29,30,32,33,34]:
             self.assertEqual(catalog[k]["kind"],"fragment")
         for k in [4,5,7,15]:
             self.assertEqual(catalog[k]["kind"],"rod")
@@ -577,6 +577,26 @@ class Contract(unittest.TestCase):
                     with self.assertRaises(Rejected):self.sim.start(**cfg)
         for group,model in [(3,10),(4,7)]:
             self.assertEqual(self.sim.start(sandbox=group)["objects"][0]["type"],model)
+
+    def test_trial_pattern(self):
+        cfg=dict(aircraft="J-10A",sandbox=2,testAzimuth=-51.,testElevation=15.,testRange=82.,
+                 testPitch=7.,testBank=39.,testRoundCount=24,testRoundDensity=3.)
+        path=self.sim.request("trial_path",config=cfg)
+        velocities=path["velocity"]
+        points=path["offsets"]
+        self.assertEqual(len(points),24)
+        self.assertEqual(len(self.sim.start(**cfg)["objects"]),24)
+        for dim in zip(*points):
+            self.assertAlmostEqual(sum(dim),0.,places=3)
+        for point in points:
+            self.assertLess(abs(sum(a*b for a,b in zip(point,velocities))),.025)
+        loose=self.sim.request("trial_path",config=dict(cfg,testRoundDensity=.75))
+        for p,q in zip(points,loose["offsets"]):
+            self.assertLess(max(abs(2.*a-b) for a,b in zip(p,q)),.0002)
+        for key,bad in [("testRoundCount",65),("testRoundCount",0),("testRoundCount",1.5),
+                        ("testRoundDensity",.01),("testRoundDensity",110.)]:
+            with self.assertRaises(Rejected):
+                self.sim.start(**dict(cfg,**{key:bad}))
 
     def test_trial_models(self):
         cfg=dict(aircraft="F-20",weather=0,sandbox=5,loadout=3,testHeight=1150,testSpeed=160,

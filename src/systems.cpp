@@ -10,7 +10,7 @@
 namespace aircombat {
 namespace {
 constexpr double rad = std::numbers::pi / 180.;
-constexpr double military_detent = .84;
+
 double unit(double x) { return std::clamp(x, 0., 1.); }
 double norm(double x) { return std::clamp(x, -1., 1.); }
 double approach(double x, double target, double rate) {
@@ -41,7 +41,10 @@ struct Accumulator {
     explicit Accumulator(const Airframe& spec):
         scale(hydraulic_scale(spec)),
         precharge(spec.id=="MiG-29A"?8./21.:.36),
-        shell(1.45*scale),line(.046*scale),
+        // Combined, equivalent accumulator volume for the fitted
+        // control circuits. This is a gameplay estimate.
+        // Usable fluid still comes from the same finite reservoir.
+        shell((spec.id=="J-10A" || spec.id=="F-CK-1A"?2.20:1.45)*scale),line(.046*scale),
         capacity(line+shell*(1.-std::pow(precharge,1./exponent))){}
 
     double pressure(double litres)const{

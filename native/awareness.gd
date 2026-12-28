@@ -64,7 +64,7 @@ func sync(data:Dictionary,world:Node,settings:Dictionary)->void:
             var own_hit:=hit and mine and not threat
             var ink:=C.GOOD if own_hit else C.DANGER if threat or critical else C.WARN
             var note:String=preload("res://flight_history.gd").EVENTS.get(event.key,"机体受损")
-            if event.key=="collision":note=preload("res://flight_history.gd").describe(event,int(data.slot))
+            if event.key in ["collision","water"]:note=preload("res://flight_history.gd").describe(event,int(data.slot))
             if hit:
                 var work:=float(event.get("workJ",-1.))
                 var subject:="对方" if own_hit else "本机"

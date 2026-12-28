@@ -726,7 +726,7 @@ func _normalize(config:Dictionary)->Dictionary:
     result.physicsHz=480
     for key in ["stations","wingTanks"]:
         if result.has(key):result[key]=HOME.FIT.integers(result[key])
-    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","centerTank","sandbox","testWeapon","testDirection","physicsHz"]:
+    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","centerTank","sandbox","testWeapon","testRoundCount","testDirection","physicsHz"]:
         if result.has(key):result[key]=int(result[key])
     return result
 
@@ -1087,7 +1087,7 @@ func _process(delta:float)->void:
         var can_hold:=mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud) and get_window().has_focus() and not command_page.opened and not is_instance_valid(binding_sheet) and not is_instance_valid(hud.apps.editor)
         if can_hold:
             var seat:Dictionary=frame.own.get("escape",{})
-            can_hold=seat.get("available",false) and int(seat.get("phase",0))==0 and int(frame.own.end) in [0,1] and not frame.own.damage.any(func(part):return int(part.id)==1 and part.detached) and not frame.state.get("crew",[{}])[0].get("incapacitated",false)
+            can_hold=seat.get("ready",seat.get("available",false)) and int(seat.get("phase",0))==0 and int(frame.own.end) in [0,1] and not frame.own.damage.any(func(part):return int(part.id)==1 and part.detached) and not frame.state.get("crew",[{}])[0].get("incapacitated",false)
         driver.advance_escape_hold(Time.get_ticks_msec(),can_hold)
         if is_instance_valid(hud):hud.queue_redraw()
     if is_instance_valid(hud):

@@ -242,7 +242,11 @@ Structure::Structure(const Airframe& a):spec_(a) {
         }
     }else{
         const double offset=nose_leg?nose_leg->axle.x:0.;
-        module(NoseGear,rear_trijet?Nose:Keel,{offset,-h*.52,a.nose_x_m},{.125,h*.469,.22});
+        // The legacy keel truss is a shared reaction frame. The
+        // nose station is additionally required in the release pass.
+        // The short Freedom Fighter bay is wholly on the removable
+        // forward barrel; the legacy central reaction ends aft of it.
+        module(NoseGear,rear_trijet || a.id=="F-5A"?Nose:Keel,{offset,-h*.52,a.nose_x_m},{.125,h*.469,.22});
     }
     for (int i=0;i<a.engine_count;++i) {
         const auto& fit=a.units[i];
@@ -251,8 +255,6 @@ Structure::Structure(const Airframe& a):spec_(a) {
         const bool pod=x>a.plan.ribs[0].span+.02*b && a.role!=Role::fighter;
         // The F-20 rear nozzle is attached to the aft engine cradle.
         // If this station is torn away the nozzle cannot hang off the nose.
-        const int support=rear_trijet?Tail:pod?(x>a.plan.ribs[a.plan.division].span?WingL:RootL)+(mount.x>0.):
-                          (a.id=="F-20"?Tail:Keel);
         // The reference station is the exhaust/propeller for a buried unit
         // and the nacelle station for a pod. Preserve all lateral offsets.
         const double radius=fit.type!=PropulsionType::jet?fit.diameter*.144:
@@ -261,6 +263,11 @@ Structure::Structure(const Airframe& a):spec_(a) {
         const double depth=pod?radius*2.09:std::min(l*.139,std::max(1.06,radius*4.578));
         const bool pusher=fit.type==PropulsionType::piston;
         const double center=mount.z+(pod?(pusher?-depth:fit.diameter>0.?depth:0.):-depth);
+        // The short aft cases on these airframes are supported by the
+        // tail barrel. Long intake modules still extend into the keel.
+        const bool aft_case=a.id=="F-20" || a.id=="J-8I";
+        const int support=rear_trijet?Tail:pod?(x>a.plan.ribs[a.plan.division].span?WingL:RootL)+(mount.x>0.):
+            (aft_case?Tail:Keel);
         module(engine_part(i),support,{mount.x,mount.y,center},{radius,radius,depth});
         parts_[engine_part(i)].internal_engine=!pod && fit.type==PropulsionType::jet;
     }
@@ -576,6 +583,15 @@ void Structure::connectivity() {
         if(!parts_[id].active || parts_[id].detached)continue;
         const auto first=reached.begin()+begin_[id];
         releasing[id]=std::none_of(first,first+cell_nodes,[](auto v){return v!=0;});
+    }
+    if(parts_[NoseGear].parent==Keel && (parts_[Nose].detached || releasing[Nose])){
+        const auto* leg=gear_leg(spec_.id,0);
+        const auto at=leg?leg->pivot:parts_[NoseGear].center;
+        const auto& nose=parts_[Nose];
+        if(at.z<=nose.center.z+nose.half.z && !parts_[NoseGear].detached){
+            for(auto& link:links_)if(link.part==NoseGear && link.joint)fracture(link);
+            releasing[NoseGear]=true;
+        }
     }
     // A T-tail's stabilizers have lower public IDs than their supporting
     // fin. Release the parent first so both children can retain their
@@ -931,6 +947,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
         return f.angular_accel.cross(arm)+omega.cross(omega.cross(arm));
     };
     const double stress_decay=std::exp(-fixed_dt*7.425);
+    for(auto& n:nodes_)n.utilisation*=stress_decay;
     for(int i=0;i<part_count;++i) {
         auto& part=parts_[i];
         part.stress*=stress_decay;
@@ -1336,6 +1353,7 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
                 }
             }
             cell.stress=std::max(cell.stress,level);
+            for(int k:{c.a,c.b})nodes_[k].utilisation=std::max(nodes_[k].utilisation,level);
             count_cycle(c,signed_load);
             const double overload=fatigue_load_[c.part];
             c.fatigue+=h*(overload*overload*(c.joint?1.57:.98)+cell.fire*.098);
@@ -1471,6 +1489,14 @@ void Structure::field(float* buffer,const FlightState& f)const{
         // A torn sheet can expose metal without charring its paint.
         // Separate material-space fire exposure from structural fatigue.
         if(p.scorch_m2>0.)set(id,60,p.breached?p.breach:p.center,p.scorch_m2);
+        // Columns after the ten paired wing strips hold the local heat
+        // source and reading. Retain the historical 64-square tape format.
+        static_assert(part_count+2*section_count<=surface_width);
+        Vec source=p.breached?p.breach:p.center;
+        double rim=p.heat;
+        if(id<Pylon0)for(const auto& cut:openings_[id])if(cut.rim_heat>rim){source=cut.center;rim=cut.rim_heat;}
+        set(2*section_count+id,34,source,std::max(rim,heat));
+        set(2*section_count+id,35,p.breached?p.breach:p.center,1.);
         // Unused columns in the strip rows carry local flow and pressure.
         // Keep recording dimensions unchanged and leave old tapes readable.
         static_assert(part_count+section_count<=surface_width);
@@ -1502,7 +1528,7 @@ void Structure::field(float* buffer,const FlightState& f)const{
         for(int j=0;j<cell_nodes;++j){
             const auto& n=nodes_[begin_[id]+j];
             const bool visible=n.connected || p.detached;
-            set(3+j,row,visible?(n.pos-n.base):Vec{},n.connected?n.force.length():0.);
+            set(3+j,row,visible?(n.pos-n.base):Vec{},n.connected?n.utilisation:0.);
             set(28+j,row,visible?n.pos:n.base,visible?continuity_[id][j]:0.);
         }
     }

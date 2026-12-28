@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
+#include <numbers>
 
 namespace aircombat {
 namespace {
@@ -20,6 +21,28 @@ AeroCondition balanced_air(const Start& start,const FlightState& flight){
     shape->aerodynamics(flight,systems.state(),elastic.state(),controls,{},0.);
     return controls.aero;
 }
+}
+
+// A centred disk of parallel test particles. This is an editor layout,
+// independent of the airframe, with one shared initial speed. Preserve
+// the old single-body case exactly. Use the same offsets in the preview.
+std::vector<Vec> TestConditions::pattern() const {
+    if(kind!=Kind::cannon || rounds==1)return {Vec{}};
+    if(rounds<1 || rounds>64 || !(rounds_per_m2>=.1 && rounds_per_m2<=100.))
+        throw std::invalid_argument("Invalid trial pattern");
+    const Frame body(0.,pitch,bank);
+    const Frame plane(azimuth.value_or(direction==0?-90.:direction==1?90.:direction==2?0.:180.),azimuth?elevation:0.,0.);
+    const double area=rounds/rounds_per_m2;
+    std::vector<Vec> points(rounds);
+    // Diametric pairs cancel the first moment without translating the
+    // centre. An odd count also places one particle at the marker.
+    for(int i=rounds%2;i<rounds;i+=2){
+        const double radius=std::sqrt(area*(i+1)/(std::numbers::pi*rounds));
+        const double a=(i/2)*std::numbers::pi*(3.-std::sqrt(5.));
+        points[i]=body.world(plane.world({radius*std::cos(a),radius*std::sin(a),0.}));
+        points[i+1]=points[i]*-1.;
+    }
+    return points;
 }
 
 TestConditions::Path TestConditions::path(const Airframe& own) const {
@@ -214,11 +237,13 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         auto& owner=*slots[0];
         const auto path=trial.path(owner.spec);
         const Frame runway_frame(runway.heading_deg,0.,0.);
-        const auto start=runway_frame.world(path.start).added_to(owner.geo());
-        Effector sample{++serial,owner.id,-1,path.model,start,owner.velocity()+runway_frame.world(path.velocity)};
-        sample.fault=trial.kind==TestConditions::Kind::inert?3:0;
-        sample.test_body=true;
-        objects.push_back(sample);
+        for(const auto& shift:trial.pattern()){
+            const auto start=runway_frame.world(path.start+shift).added_to(owner.geo());
+            Effector sample{++serial,owner.id,-1,path.model,start,owner.velocity()+runway_frame.world(path.velocity)};
+            sample.fault=trial.kind==TestConditions::Kind::inert?3:0;
+            sample.test_body=true;
+            objects.push_back(sample);
+        }
     }
     // This exercise begins with the residual energy of a local overload.
     // Its direction and the surviving load paths determine what fails.

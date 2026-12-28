@@ -6,6 +6,7 @@
 #include <vector>
 
 namespace aircombat {
+inline constexpr double military_detent=.84;
 
 inline constexpr double fuel_density_kg_m3=790.;
 // Equivalent pump flow, tube area and inventory use the same size fit.

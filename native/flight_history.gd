@@ -57,6 +57,8 @@ func record(frame:Dictionary)->void:
 # a measurement. In particular a missing field does not imply a miss.
 static func describe(event:Dictionary,slot:=-1)->String:
     var title:String=EVENTS.get(event.key,event.key)
+    if event.key=="water" and event.has("value"):
+        return "首次触水  ·  下沉 %.2f m/s"%maxf(0.,float(event.value))
     if event.key=="fuel_flash":
         if event.has("value"):title+=" · %.3f kg"%float(event.value)
         if event.has("sourceJ"):title+=" · 放热 "+energy(float(event.sourceJ))

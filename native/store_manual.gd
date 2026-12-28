@@ -4,9 +4,12 @@ extends "res://wiki_model.gd"
 ## with no real guidance constants, control output or engineering drawings.
 const NAMES=preload("res://designations.gd")
 const STORES=preload("res://trial_stores.gd")
-const CANDIDATES:=[10,11,12,13,14,2,3,4,5,6,7,15,16,8,9,26,29,30,31,17,18,19,20,21,22,23,24,25,27,28]
+const CANDIDATES:=[10,11,12,13,14,2,3,4,5,6,7,15,16,8,9,26,29,30,31,32,33,34,17,18,19,20,21,22,23,24,25,27,28]
 static var TYPES:Array=CANDIDATES.filter(func(code):return ResourceLoader.exists("res://generated/store-%d.scn"%code))
 const NOTES:={
+    32:["中国","地空导弹","红旗九号属于远程地面防空系统。公开照片中，发射筒按组装在轮式底盘上。","中国军网 · 红旗九号实拍"],
+    33:["美国","地空导弹","爱国者系统的早期任务是防空。PAC-2 沿用了修长的弹体，尾段有四片三角形翼面。","美国导弹防御局 · PAC-2 影像资料"],
+    34:["俄罗斯","地空导弹","48N6E 是 S-300PMU-1 系统使用的一种弹。系统名称还包括地面雷达、指挥和发射车辆。","S-300PMU-1 公开型号介绍"],
     28:["F-CK-1A","副油箱","经国号的两个翼下内侧挂点各可带一只 275 美制加仑级副油箱。俯视时能看到挂架与机翼的位置，侧视时可比较主轮舱和箱体的高度。","Taiwan Air Power · IDF 翼下油箱近照"],
     29:["经国号","红外训练挂载","游戏里的 TC-1 可选在外翼或翼尖挂位。试着在两处装上同一型号，对比载荷到翼根的距离。","空军 IDF 机型资料与公开翼下照片"],
     30:["经国号","雷达训练挂载","TC-2 在本型机腹沿中线前后串列。前后座分别计入俯仰惯量，使用游戏已有的雷达训练类别。","Air International · 1996 年 6 月经国号示意图"],
@@ -38,6 +41,9 @@ const NOTES:={
     9:["训练器材","练习弹","无动力训练模型。离架后保留原有速度，继续受重力作用。","项目机队资料   /   练习弹"],
     7:["苏联","半主动雷达","展品展示雷达整流罩和特征明显的中央翼面。","项目机队资料   /   R-27R"]}
 const ORIGINS:={
+    32:"三件地空展品只供试验选用。外形按公开资料概括，质量和效应采用同一重型试验体的模拟值。",
+    33:"本条为 PAC-2。PAC-3 属于另一代拦截弹。试验中的质量和效果均为通用模拟值。",
+    34:"试验只模拟一件无制导来弹与飞机的相对运动。展品的内部、质量与效应取通用模拟值。",
     29:"早期经国号同时展示过天剑一型和翼下副油箱。这里的试装位置和载荷响应取自项目的机型表。",
     30:"单座 A 型保留机腹两个前后串列挂位。后续提升项目的挂载布局另行核对。",
     31:"公开资料将 AIM-9P4 列为经国号的兼容型号。展台仅表现外部辨识和模拟训练分类。",
@@ -116,11 +122,13 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
         detail+="\n"+STORES.source_note(trial_store)
     add_tab("参数","analytics",note[2],values,detail)
     if lab.enabled:custom[add_tab("演示","activity","")]=_bench
+    elif code>=32:
+        add_tab("展品说明","activity","仅用于弹药毁伤试验，不提供空中挂点。",[],ORIGINS[code])
     elif tank and fuel_capacity>0.:custom[add_tab("充填","opacity","")]=_fill_panel
     var fits:=[]
     for id in aircraft:
         fits.append(["plane","挂点    "+NAMES.station_list(aircraft[id]),NAMES.title(id),"air/"+id])
-    add_tab("适用机型","plane","本机队暂未登记该型号的可用挂点。" if fits.is_empty() else "可选挂点来自模拟器的装配表。点选机型可检查它的其他挂载。",fits,
+    add_tab("适用机型","plane","地面发射系统专用，试验页可选。机载挂点不适用。" if code>=32 else "本机队暂未登记该型号的可用挂点。" if fits.is_empty() else "可选挂点来自模拟器的装配表。点选机型可检查它的其他挂载。",fits,
         "编号与配置页一致。对称约束和预设组合以该机型的配置页为准。")
     var switcher:=[]
     for k in TYPES:

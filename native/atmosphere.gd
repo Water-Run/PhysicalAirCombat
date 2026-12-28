@@ -379,7 +379,7 @@ func _integrate(geo:GEO,t:float,sun_dir:Vector3,uv:Vector2)->void:
     var slope:=Vector2(tan_half*aspect,tan_half)
     var eye:=camera.origin+Vector3.UP*geo.alt
     var solver:=integrators[buf]
-    var reuse:bool=not prev.is_empty() and absf(prev.time-t)<.21 and forward.dot(prev.forward)>.887 and slope.distance_to(prev.slope)<.182
+    var reuse:bool=not prev.is_empty() and t>=prev.time and t-prev.time<.21 and forward.dot(prev.forward)>.887 and camera.basis.y.dot(prev.up)>.887 and slope.distance_to(prev.slope)<.182
     if reuse:
         var delta:=uv-Vector2(prev.uv)
         var shifted:=Vector3(wrapf(delta.x,-.5,.5)*ATLAS_WIDTH,0.,wrapf(delta.y,-.5,.5)*ATLAS_WIDTH)+eye-Vector3(prev.eye)
@@ -394,7 +394,7 @@ func _integrate(geo:GEO,t:float,sun_dir:Vector3,uv:Vector2)->void:
     solver.set_shader_parameter("reproject",reuse)
     var drift:=0.
     if reuse:
-        drift=acos(clampf(forward.dot(prev.forward),-1.,1.))*dims.y/maxf(.12,2.*tan_half)
+        drift=acos(clampf(minf(forward.dot(prev.forward),camera.basis.y.dot(prev.up)),-1.,1.))*dims.y/maxf(.12,2.*tan_half)
     solver.set_shader_parameter("pixel_motion",drift)
     solver.set_shader_parameter("interleave",adaptive and reuse and drift<3.3 and slope.distance_to(prev.slope)<.007)
     solver.set_shader_parameter("parity",float(buf))

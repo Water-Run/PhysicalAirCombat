@@ -65,6 +65,14 @@ export function eagleBrake(root:T.Group,body:T.Mesh,p:Paints<"F-15C">,uvRange:[n
   const deck=patch(seat,p.plain,32,46,(u,v)=>bed((u*2-1)*(.724-.074*v),v*length));
   openWell(deck,[[-.123,-.72,.54],[.123,.02,2.346]]);
   for(const s of [-1,1]){
+    // Sweep the shoulder forward into the narrowing turtledeck. The
+    // pressure shell at the front of the recess is much narrower than
+    // the brake. A flat end wall here left two open triangular corners.
+    patch(seat,p.body,10,18,(u,v)=>{
+      const t=v*v*(3-2*v),x=s*(width(0)+.011+u*(.866-width(0)));
+      const y=crown(x,0)-.03-.236*u;
+      return [x*(1-.45*t),lerp(y,-.55-.15*u,t),-.48*v];
+    },s>0);
     patch(seat,p.body,10,46,(u,v)=>{
       const z=distance(v),x=s*(width(z)+.011+u*(.866-.071*v-width(z)));
       return [x,crown(x,z)-.03-.236*u,z];

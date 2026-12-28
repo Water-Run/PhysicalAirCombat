@@ -3,7 +3,7 @@
 // right / up / aft from the FDM reference. The low probe is included in
 // overall length but the main inlet stops at the annular lip.
 import * as T from "three";
-import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,
+import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,quad,ring,rod,
         sectionPoint,smooth,station,verticalHinge,type Rib,type Station,type V} from "./geometry";
 import {contourPanel,handed,openWell,stationBottomY,wingBottomY} from "./bays";
 import {smoothLoft} from "./sections";
@@ -166,7 +166,9 @@ export class Shenyang {
     }
     for(const x of [a,b])quad(housing,p.cover,[[x,lower(x,fore),fore],[x,lower(x,aft),aft],
       [x,ledge(x,aft),aft],[x,ledge(x,fore),fore]]);
-    contourPanel(panel,p.belly,p.cover,pin,a+side*.005,b-side*.005,fore+.006,aft-.012,lower,.015,22,37);
+    contourPanel(panel,p.body,p.cover,pin,a+side*.005,b-side*.005,fore+.006,aft-.012,lower,.015,22,37,
+      undefined,(x,z)=>[(z-BODY_RANGE[0])/(BODY_RANGE[1]-BODY_RANGE[0]),
+        (side<0?1:0)+side*Math.asin(clamp(Math.abs(x)/station(skin,z)[1]))/(2*Math.PI)]);
     for(const t of [.157,.475,.832]){
       const x=lerp(a,b,t);
       const points:V[]=Array.from({length:14},(_,k)=>{

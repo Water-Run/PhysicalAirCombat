@@ -58,7 +58,7 @@ function fanBearing(p:DragonFinish,parent:T.Group,pin:V,side:number){
   // radial excursion when the inclined bearing turns under load.
   foil(parent,p.slate,[[.495,-4.382,-2.118,.377,.184],
       [.648,-4.358,-2.135,.401,.155],[.754,-4.302,-2.157,.413,.13],
-      [.795,-4.257,-2.186,.418,.112]],side);
+      [.804,-4.257,-2.186,.419,.114]],side);
   for(const dz of [-.152,.152]){
     const centre=along(-.019);
     rod(bearing,p.steel,[centre[0],centre[1]+.037,dz],[centre[0],centre[1]-.037,dz],.008,.008,10);

@@ -5,7 +5,7 @@ import * as T from "three";
 import truck from "../../data/gear/J-8I.json";
 import {box,bulb,clamp,disc,group,line,mesh,ring,rod,tau,type V} from "./geometry";
 import {contourPanel} from "./bays";
-import type {ShenyangFinish} from "./shenyang_finish";
+import {BODY_RANGE,type ShenyangFinish} from "./shenyang_finish";
 import type {Animate} from "./mechanics";
 
 type Skin=(x:number,z:number)=>number;
@@ -145,7 +145,13 @@ export function shenyangGear(parent:T.Group,p:ShenyangFinish,index:number,lower:
     const moving=group(parent,leaf===plate?"hinged door":"inner leaf",root);
     const slab=group(moving,"door plate");
     const begin=u+Math.sign(edge-u)*.004,end=edge-Math.sign(edge-u)*.004;
-    contourPanel(slab,p.belly,p.cover,root,begin,end,front+.005,back-.005,lower,.013,36,44);
+    // Map the closed wing door in airframe coordinates, so rivets and
+    // service panels continue across the perimeter through a full cycle.
+    if(!nose && Math.abs(u)>.8){
+      contourPanel(slab,p.wing[s<0?0:1],p.cover,root,begin,end,front+.005,back-.005,
+        lower,.013,36,44,undefined,(x,z)=>[Math.abs(x)/4.672,.5-z/8.5]);
+    }else contourPanel(slab,p.body,p.cover,root,begin,end,front+.005,back-.005,lower,.013,36,44,
+      undefined,(x,z)=>[(z-BODY_RANGE[0])/(BODY_RANGE[1]-BODY_RANGE[0]),(x<0?1:0)+Math.asin(clamp(Math.abs(x)/.945))*Math.sign(x)/tau]);
     const samples=Array.from({length:22},(_,i)=>u+(edge-u)*(.08+i*.84/21));
     for(const zeta of [-.367,.34]){
       const rib:V[]=samples.map(a=>[a-u,lower(a,v+zeta*len)-floor+.017,zeta*len]);

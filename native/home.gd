@@ -495,7 +495,7 @@ const SETTING_ITEMS:=[
     ["labels/1:edges","界面","标记与信息 · 画面外方向提示","屏外 箭头 态势 edges"],
     ["labels/0:label_filter","界面","标记与信息 · 对象范围","所有阵营 仅其他阵营 仅己方 敌我"],
     ["labels/0:label_view","界面","标记与信息 · 显示视角","全部 仅座舱 仅机外"],
-    ["labels/0:label_distance","界面","标记与信息 · 显示距离上限","距离 1 km 5 km 10 km 50 km"],
+    ["labels/0:label_distance","界面","标记与信息 · 显示距离上限","距离 1 km 3 km 5 km 10 km 20 km 50 km 80 km 100 km 150 km 180 km"],
     ["labels/0:only_tracks","界面","标记与信息 · 其他飞机仅显示传感器航迹","航迹 雷达 目视 过滤 看不见 缺失 tracks only_tracks"],
     ["labels/0:label_objects","界面","标记与信息 · 显示离架挂载","导弹 离架"],
     ["labels/0:own_marker","界面","标记与信息 · 显示本机标记","本机 own marker"],
@@ -1863,8 +1863,9 @@ func _labels()->void:
             preferences.label_view=i;settings_changed.emit())
         _field_title("显示距离上限",x,403.,w)
         _focus_mark("label_distance",x,403.,w,79.)
-        C.field(page,["1 km","3 km","5 km","10 km","20 km","50 km"],[1,3,5,10,20,50].find(preferences.label_distance),x,436.,w,46.,
-            func(i):preferences.label_distance=[1,3,5,10,20,50][i];settings_changed.emit())
+        var distances:=[1,3,5,10,20,50,80,100,150,180]
+        C.field(page,distances.map(func(km):return "%d km"%km),distances.find(preferences.label_distance),x,436.,w,46.,
+            func(i):preferences.label_distance=distances[i];settings_changed.emit())
         _settings_line("其他飞机仅显示传感器或目视航迹","only_tracks",493.)
         _settings_line("显示离架挂载","label_objects",547.)
         _settings_line("显示本机标记","own_marker",601.)

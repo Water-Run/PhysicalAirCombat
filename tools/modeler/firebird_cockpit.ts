@@ -223,6 +223,15 @@ export class FirebirdCockpit {
     const deck=this.root;
     const sidePanel=color("#34454d",.623,.191);
     box(deck,p.black,[0,-1.042,-.075],[.929,.071,1.778],.019);
+    // The outer nose is hidden from the pilot camera. Continue the
+    // console tub around the instrument panel to the forward firewall.
+    box(deck,p.frame,[0,-.671,-.861],[1.023,.842,.068],.035);
+    box(deck,p.black,[0,-.239,-.819],[.889,.058,.21],.024);
+    for(const side of [-1,1]){
+      box(deck,p.frame,[side*.418,-.498,-.759],[.139,.514,.215],.025);
+      box(deck,p.black,[side*.415,-.26,-.777],[.15,.046,.236],.017);
+      box(deck,p.frame,[side*.434,-.59,.49],[.145,.73,.178],.018);
+    }
     for(const side of [-1,1]){
       const wall=group(deck,"side console",[.376*side,-.618,-.103]);
       box(wall,sidePanel,[0,-.167,0],[.244,.323,1.326],.017);
@@ -258,7 +267,8 @@ export class FirebirdCockpit {
       rod(deck,p.steel,[side*.271,-.91,.232],[side*.271,.08,.428],.026,.022,18);
       box(deck,p.seat,[side*.234,-.411,.149],[.122,.607,.152],.046).rotation.x=.175;
     }
-    box(deck,p.frame,[0,-.327,.483],[.714,.744,.075],.041);
+    box(deck,p.frame,[0,-.389,.523],[.916,.887,.088],.041);
+    box(deck,p.black,[0,-.106,.568],[.885,.215,.325],.037);
     box(deck,p.black,[0,.046,.363],[.323,.239,.139],.032);
   }
 

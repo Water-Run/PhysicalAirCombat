@@ -50,9 +50,25 @@ bool guides_clear(const AircraftSlot& a,Vec seat,bool hood){
 }
 }
 
+bool AircraftSlot::escape_ready() const {
+    const auto& person=structure.pilot();
+    if(escape.phase!=EscapePhase::seated || !escape.fitted || !escape_supported() ||
+       person.incapacitated || person.dead)return false;
+    // Loss of both supports under the seat leaves no rail to initiate
+    // escape. A displaced but supported guide is checked dynamically.
+    const auto& part=structure.part(Nose);
+    const auto& grid=structure.volume(Nose);
+    if(!grid.lost)return true;
+    for(double dx:{-.17,.17})for(double dz:{-.09,.19}){
+        const auto foot=spec.eye+Vec{dx,-.72,dz};
+        if(grid.strain[MaterialGrid::at(part,foot)]<1.f)return true;
+    }
+    return false;
+}
+
 void World::trigger_escape(AircraftSlot& a,bool held){
     auto& e=a.escape;
-    if(e.phase!=EscapePhase::seated||!e.fitted||!a.escape_supported()||a.structure.pilot().incapacitated||a.structure.pilot().dead)return;
+    if(!a.escape_ready())return;
     if(tick==e.last_press && !held)return;
     if(tick-e.last_press>physics_hz)e.presses=0;
     e.last_press=tick;

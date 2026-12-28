@@ -15,6 +15,8 @@ bool infrared(Weapon type){
 double store_mass(Weapon w){
     if(const auto* tank=external_tank(w))return tank->dry_kg;
     switch(w){
+    // Non-flying range exhibits use one fitted, heavy test-body class.
+    case Weapon::hq9:case Weapon::patriot2:case Weapon::s300:return 850.;
     case Weapon::aim9b:return 70.;
     case Weapon::r3s:case Weapon::pl2:return 75.;
     case Weapon::pl5e:return 83.;
@@ -35,7 +37,7 @@ double store_mass(Weapon w){
 // its rendered mesh. Keep in persistent ID order, checked by the bake.
 constexpr std::array<double,int(Weapon::count)> nose_extent{
     0.,0.,1.419,1.419,1.022,1.445,1.838,2.025,.999,1.002,1.402,1.402,1.402,1.440,1.480,1.759,1.755,
-    0.,0.,0.,0.,0.,0.,0.,0.,0.,1.815,0.,0.,1.419,1.755,1.419
+    0.,0.,0.,0.,0.,0.,0.,0.,0.,1.815,0.,0.,1.419,1.755,1.419,3.30,2.65,3.70
 };
 double towards(double value,double target,double rate){
     return value+std::clamp(target-value,-rate*fixed_dt,rate*fixed_dt);
@@ -56,14 +58,17 @@ const Payload* payload(Weapon model){
         {Weapon::aim9b,K::fragment,"高爆破片",4.5,"Designation-Systems · AIM-9B"},
         {Weapon::r3s,K::fragment,"高爆破片",11.3,"Weaponsystems · Р-3С / DCS MiG-19P"},
         {Weapon::pl2,K::fragment,"高爆破片",0.,"霹雳系列资料 · 总质量口径不一"},
-        {Weapon::pl5e,K::fragment,"破片式",0.,"DCS JF-17 · PL-5E"},
+        {Weapon::pl5e,K::fragment,"破片式",0.,"霹雳-5E · 公开图文资料，破片杀伤式"},
         {Weapon::pl8,K::fragment,"高爆破片",11.,"GlobalSecurity · PL-8"},
         {Weapon::r27t,K::rod,"连续杆",39.,"Р-27Т1 · Рособоронэкспорт"},
         {Weapon::aim120,K::fragment,"高爆破片",0.,"US Navy · AIM-120，批次未指定"},
         {Weapon::pl12,K::unknown,"分类待核",0.,"PL-12 · 缺少对应型号依据"},
         {Weapon::tc1,K::fragment,"高爆预成破片",0.,"中科院 · 天劍一型"},
         {Weapon::tc2,K::fragment,"高爆预成破片",0.,"中科院 · 天劍二型"},
-        {Weapon::aim9p4,K::unknown,"分类待核",0.,"AIM-9P4 · 缺少对应改型依据"}
+        {Weapon::aim9p4,K::unknown,"分类待核",0.,"AIM-9P4 · 缺少对应改型依据"},
+        {Weapon::hq9,K::fragment,"破片式（试验拟合）",0.,"中国军网 · HQ-9 实拍，效果为通用模拟"},
+        {Weapon::patriot2,K::fragment,"爆破破片式",0.,"美国陆军 · Patriot PAC-2"},
+        {Weapon::s300,K::fragment,"破片式",0.,"S-300PMU-1 · 48N6E 公开资料"}
     };
     for(const auto& row:catalog)if(row.model==model)return &row;
     return nullptr;
@@ -107,7 +112,7 @@ Vec Avionics::envelope(Weapon w){
     // first contact of suspended loads, independently of their mass.
     constexpr std::array<double,int(Weapon::count)> span{
         0.,0.,.226,.226,.141,.180,.356,.343,.156,.182,.218,.218,.218,.218,.283,.343,.203,
-        0.,0.,0.,0.,0.,0.,0.,0.,0.,.228,0.,0.,.226,.203,.226
+        0.,0.,0.,0.,0.,0.,0.,0.,0.,.228,0.,0.,.226,.203,.226,.41,.46,.39
     };
     const double r=span.at(int(w));
     return {r,r,nose_extent.at(int(w))};
@@ -129,6 +134,7 @@ int exercise_fault(const Mission& m,int serial,Weapon type,double condition){
 bool Avionics::accepts(const Airframe& a,int k,Weapon w){
     if(k<0 || k>=a.carrier_count())return false;
     if(w==Weapon::none)return true;
+    if(w>=Weapon::hq9)return false; // trial-only, no airborne stations
     if(const auto* tank=external_tank(w)){
         if(a.id!=tank->aircraft)return false;
         if(k==a.center_index())return tank->center;
@@ -402,7 +408,8 @@ void World::update_objects(){
         }
         const Geo prior=shot.pos;
         const Vec prior_heading=shot.vel.normalized();
-        const bool seek=infrared(shot.type)||radio_store(shot.type);
+        const bool range_body=shot.test_body && shot.type>=Weapon::hq9;
+        const bool seek=infrared(shot.type)||radio_store(shot.type)||range_body;
         shot.age+=fixed_dt;
         // Game projectiles use a stylized attraction to a visible marker;
         // they do not implement a real guidance or fuze control system.
@@ -588,7 +595,7 @@ void World::update_objects(){
                     // The old values were local damage budgets but were
                     // divided across the entire sphere as source energy.
                     // These are game effect tiers, not ordnance data.
-                    const double scale=radio_store(shot.type)?1.:shot.type==Weapon::r60?.21:.38;
+                    const double scale=range_body?1.75:radio_store(shot.type)?1.:shot.type==Weapon::r60?.21:.38;
                     source_energy=1.76e8*scale;
                     reach=10.*std::cbrt(scale);
                     const auto origin=nearby?first.local:point-direction*.01;

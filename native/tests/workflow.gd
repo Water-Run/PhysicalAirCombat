@@ -1786,6 +1786,10 @@ func _delivery()->void:
     await get_tree().process_frame
     app.home._navigate(2)
     for id in models:
+        var reference:Dictionary=preload("res://aircraft_photos.gd").DATA.get(id,{})
+        if not ensure(not reference.is_empty() and ResourceLoader.exists(reference.get("path",""),"Texture2D")
+                and not reference.get("credit","").is_empty() and not reference.get("license","").is_empty(),
+                "aircraft photo or attribution missing "+id):return
         if not ensure(photos.get(id,{}).size()>=4,"missing independent scenes for "+id):return
         if not ensure(ResourceLoader.exists("res://generated/"+id+".plan.res"),"missing plan "+id):return
         if id in seats and not ensure(app.home.wiki.trials.get(id,[]).size()==5,"missing seat trials "+id):return
@@ -1796,6 +1800,13 @@ func _delivery()->void:
         if not ensure((rig.flight_deck!=null)==(id in seats),"cockpit mismatch "+id):return
         if not ensure(app.bay.frame.own.motors.size()==app.home.charts[id].engine_count,"missing engine "+id):return
         if not ensure(not rig.actuators.is_empty() and rig.parts.size()>=16,"no rig "+id):return
+        # A detached strut must never carry a rigid block representing
+        # the entire forward wheel bay. Check the exported, instantiated rig.
+        var fore_leg:Node3D=rig.parts[13]
+        if not ensure(fore_leg!=null,"missing forward gear "+id):return
+        for accessory in fore_leg.find_children("*","Node3D",true,false):
+            if not ensure(not accessory.get_meta("label","") in ["nose wheel well","bay lining","gear bay","wheel well"],
+                    "forward liner moves with the strut "+id):return
         print("Checked ",id,"  seat ",id in seats,"  joints ",rig.actuators.size(),"  scenes ",photos[id].size())
         if "--show-fleet" in app.arguments:await grab("delivery-"+id,3)
     print("DELIVERY COMPLETE  version ",version,"  models ",installed.size(),"  pilots ",seats.size(),

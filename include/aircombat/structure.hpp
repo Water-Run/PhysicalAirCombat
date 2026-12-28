@@ -362,6 +362,7 @@ private:
         double mass, inv_mass;
         bool connected=true;
         Vec accumulated_load{};
+        double utilisation=0.;
     };
     struct Link {
         int a,b,part;

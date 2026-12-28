@@ -387,7 +387,11 @@ func _process(dt:float)->void:
     var next:=tape.at_tick(floori(time_pos)) if playing else cursor
     if next<=cursor:
         if scene.observer.photo:scene.present(frame,0.,"",false,dt)
-        else:scene.present_camera(frame,dt)
+        else:
+            scene.present_camera(frame,dt)
+            # The cloud integration texture lives in camera space. A
+            # paused clock freezes advection, not orientation or zoom.
+            scene.air.sync(scene.geo,frame.state.get("environmentTime",float(frame.tick)/hz_rate),scene.tracked)
     if not playing:return
     if next>cursor:
         event_cursor=-1

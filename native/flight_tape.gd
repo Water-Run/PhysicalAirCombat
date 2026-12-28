@@ -18,7 +18,8 @@ const CONFIG:=["aircraft","runway","scenario","weather","loadout","stations","fu
     "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection",
     "testSea","testGear","testCold","testPair","testPeer","testPeerSpeed","testPeerSink","testAspect",
-    "testPeerBank","testPeerPitch","testLead","testAzimuth","testElevation","testRange","testWeapon","testContact"]
+    "testPeerBank","testPeerPitch","testLead","testAzimuth","testElevation","testRange","testWeapon","testContact",
+    "testAlong","testRoundCount","testRoundDensity","testFlaps","testPower","testPeerGear","testPeerFlaps","testPeerPower"]
 var file:FileAccess
 var reader:FileAccess
 var log_file:FileAccess
@@ -151,7 +152,7 @@ static func _number(value:Variant)->bool:
 func rerun_config()->Dictionary:
     var config:Dictionary=header.config.duplicate(true)
     for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","reliability","centerTank",
-            "assistLevel","wearMode","day","sandbox","testWeapon","testDirection"]:
+            "assistLevel","wearMode","day","sandbox","testWeapon","testRoundCount","testDirection"]:
         if config.has(key):config[key]=int(config[key])
     config["physicsHz"]=int(header.hz)
     # The solver used a closer opening pair before layout 1. Old ACR

@@ -15,6 +15,7 @@ const paint=color(0xb8c2c8,.5,.19),blue=color(0x386c98,.51,.26);
 const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTICE","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T",
   "AIM-120"];
 ids[26]="PL-12";
+ids[32]="HQ-9";ids[33]="PAC-2";ids[34]="48N6E";
 ids[29]="TC-1";ids[30]="TC-2";ids[31]="AIM-9P4";
 for(const id of tankIds){
   if(ids[id]!==undefined)throw Error("Duplicate store id "+id);
@@ -29,7 +30,7 @@ export function component(id:number) {
   if(tankIds.includes(id))return dropTank(id);
   const p=new T.Group();
   p.name=ids[id];
-  const r=id===26?.096:id===30?.09:id===29||id===31?.064:[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065,.0635,.080,.115,.09][id];
+  const r=id>=32?[.235,.205,.25][id-32]:id===26?.096:id===30?.09:id===29||id===31?.064:[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065,.0635,.080,.115,.09][id];
   const radius=(z:number,w:number):Station=>[z,w,-w,w];
   const tube=(m:T.Material,a:number,b:number,w=r)=>rod(p,m,[0,0,a],[0,0,b],w,w,32);
   const shell=(m:T.Material,points:XY[])=>loft(p,m,points.map(a=>radius(...a)),40);
@@ -126,7 +127,21 @@ export function component(id:number) {
     const material=painted(c,.503,.097);
     shell(material,[[z,r+.00075],[z+length,r+.00075]]);
   }
-  if(id===16||id===26||id===30){
+  if(id>=32){
+    // Three non-functional silhouettes for the trial editor. These are
+    // separate from aircraft fittings and carry no guidance internals.
+    const i=id-32, aft=[3.30,2.65,3.70][i],finish=[sand,paint,alloy][i];
+    const tip=-aft,join=tip+[1.27,1.03,1.52][i];
+    shell(i===1?graphite:porcelain,[[tip,.003],[tip+.18,.052],[join-.41,r*.82],[join,r]]);
+    tube(finish,join,aft-.05);
+    strip(join,.035,steel);strip(join+.18,.061,blue);strip(aft-.93,.043,amber);
+    seams([join+.105,-.44,.26,aft-1.12,aft-.121]);
+    if(i===1)cruciform([[aft-1.01,r],[aft-.27,.64],[aft-.08,.64],[aft-.07,r]],paint,.25,.02);
+    else if(i===0)cruciform([[aft-1.34,r],[aft-.48,.57],[aft-.14,.57],[aft-.061,r]],alloy,.25,.019);
+    else cruciform([[aft-.84,r],[aft-.33,.54],[aft-.08,.51],[aft-.08,r]],steel,.25,.021);
+    for(let k=0;k<2;k++)spine(join+.24,aft-1.13,Math.PI*k,.21);
+    exhaust(aft);
+  }else if(id===16||id===26||id===30){
     // Inert visual variants of the shared training exhibit.
     const long=id===26,end=long?1.815:1.755;
     const cap=id===30?graphite:long?body:porcelain,coat=long?body:id===30?porcelain:paint;
@@ -230,13 +245,14 @@ export function component(id:number) {
     strip(fwd+.35,.032,blue);strip(fwd+.98,.025,amber);strip(aft-.36,.028,red);
     if(pl8){
       // Python-3 / PL-8 double-cropped delta canards and wide swept aft fins.
-      cruciform([[-1.18,.08],[-.94,.20],[-.72,.20],[-.64,.08]],porcelain,.25,.006);
-      cruciform([[.68,.08],[1.06,.40],[1.42,.40],[1.44,.08]],steel,.25,.009);
+      cruciform([[-1.18,.08],[-1.01,.127],[-.88,.20],[-.72,.20],[-.655,.08]],porcelain,.25,.006);
+      cruciform([[.63,.08],[1.055,.40],[1.315,.40],[1.433,.346],[1.445,.08]],alloy,.25,.009);
       seams([-1.14,-.62,.02,.65,1.38]);
     }else{
       // PL-5E slim swept forward canards and rollerons at rear tailplane.
-      cruciform([[-1.16,.063],[-.96,.155],[-.84,.155],[-.78,.063]],porcelain,.25,.005);
+      cruciform([[-1.16,.063],[-1.032,.095],[-.949,.157],[-.842,.157],[-.78,.063]],porcelain,.25,.005);
       cruciform([[.76,.063],[1.08,.308],[1.39,.308],[1.41,.063]],alloy,.25,.007);
+      cruciform([[1.297,.271],[1.324,.308],[1.396,.308],[1.398,.264]],pewter,.25,.009);
       seams([-1.12,-.76,-.18,.74,1.35]);
     }
     stencils(-.35,.68);

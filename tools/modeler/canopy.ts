@@ -18,7 +18,9 @@ function joinSill(parent:T.Group,paint:Paints,side:number,glass:Station[]) {
   const blend=paint.id==="MiG-29A";
   const limit=glass.at(-1)![0];
   const rails=blend?[...glass,...smoothLoft([glass.at(-1)!,[-4.03,.381,.928,1.17],
-    [-3.748,.389,.843,1.075],[-3.449,.354,.756,.942],[-3.188,.325,.694,.895]],4).slice(1)]:glass;
+    [-3.748,.389,.843,1.075],[-3.449,.354,.756,.942],[-3.188,.325,.694,.895]],4).slice(1)]:
+    paint.id==="F-20"?[...glass,...smoothLoft([glass.at(-1)!,[-1.98,.423,.422,.841],
+      [-1.781,.407,.415,.805],[-1.572,.395,.391,.751]],4).slice(1)]:glass;
   for (const [i,row] of rails.entries()) {
     const [z,w,b]=row;
     const body=station(rows,z);
@@ -33,9 +35,17 @@ function joinSill(parent:T.Group,paint:Paints,side:number,glass:Station[]) {
       [side*(Math.abs(base[0])-.019),base[1],z],
     ];
     for(let j=0;j<ledge.length;++j) {
-      if(blend){
-        const f=Math.min(1,Math.max(0,(z-limit)/.988));
-        const r=Math.min(1,Math.max(0,(-6.25-z)/.378));
+      if(blend||paint.id==="F-20"){
+        const f=Math.min(1,Math.max(0,(z-limit)/(blend?.83:.517)));
+        const r=Math.min(1,Math.max(0,((blend?-6.25:-4.47)-z)/(blend?.378:.26)));
+        // Blend the pressure sill into the host contour, leaving a
+        // recessed lip rather than an overhanging longitudinal shelf.
+        if(blend&&j>=2){
+          const bodyPt=sectionPoint(body,side*(.655+.132*(j-2)));
+          const amount=[0,0,.22,.53,.67,.36][j];
+          ledge[j][0]+=(bodyPt[0]*.987-ledge[j][0])*amount;
+          ledge[j][1]+=(bodyPt[1]-.015-ledge[j][1])*amount;
+        }
         const k=Math.max(f*f*(3-2*f),r*r*(3-2*r));
         const end=sectionPoint(body,side*(.458+j*.169));
         ledge[j][0]+=(end[0]*.978-ledge[j][0])*k;

@@ -7,7 +7,7 @@ const FRAGMENT:=3
 const ROD:=4
 const INERT:=5
 const KINDS:={FRAGMENT:"fragment",ROD:"rod"}
-const LABELS:={"fragment":"高爆破片","rod":"杆式","unknown":"分类待核"}
+const LABELS:={"fragment":"破片式","rod":"杆式","unknown":"分类待核"}
 var entries:Dictionary={}
 
 static func _id(value:Variant)->int:

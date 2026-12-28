@@ -397,6 +397,48 @@ void Structure::shed_solid(int id,const std::array<bool,MaterialGrid::size>& tor
             if(grid.strain[MaterialGrid::at(p,point)]>=1.f){fracture(c);break;}
         }
     }
+    // A long diagonal can touch the last intact frame of a severed
+    // barrel while the actual attachment lies outside the box.  Check
+    // both sides of the fitting against the surviving material. Clamp
+    // to the nearest carrier cell just as for an external truss node.
+    for(int child:{StabL,StabR,FinL,FinR,NoseGear,GearL,GearR}){
+        const auto& part=parts_[child];
+        if(!part.active || part.detached || (part.parent!=id && child!=id))continue;
+        const auto& support=parts_[part.parent];
+        const auto holds=[&](Vec at){
+            return volumes_[part.parent].strain[MaterialGrid::at(support,at)]<1.f &&
+                   volumes_[child].strain[MaterialGrid::at(part,at)]<1.f;
+        };
+        bool seated=false;
+        if(gear_part_id(child)){
+            const auto leg=gear_leg(spec_.id,child==NoseGear?0:child-GearL+1);
+            if(!leg || (part.parent>=RootL && part.parent<=WingR))continue;
+            for(double u:{-1.,0.,1.})
+                seated|=holds(leg->pivot+Vec{.5*u*leg->width,0.,0.});
+        }else{
+            const auto shell=ShellProfile::lookup(spec_,child);
+            if(!shell)continue;
+            const auto& foot=shell.rows.front();
+            // Sample the root's finite chord and thickness, not the
+            // centre of the box which can be several metres aft of it.
+            for(int i=0;i<=12;++i)for(double v:{-.8,0.,.8})
+                seated|=holds(shell.point(foot,(i-6)*.125,v));
+        }
+        if(!seated)for(auto& c:links_)if(c.joint && c.part==child)fracture(c);
+    }
+    if(id==Tail || id==Keel){
+        for(int m=0;m<spec_.engine_count;++m){
+            const int child=engine_part(m);
+            const auto& unit=parts_[child];
+            if(!unit.internal_engine || unit.detached || unit.parent!=id)continue;
+            bool anchored=false;
+            for(double z:{-.75,-.25,.25,.75})for(double x:{-.6,.6})for(double y:{-.6,.6}){
+                const Vec lug=unit.center+Vec{x*unit.half.x,y*unit.half.y,z*unit.half.z};
+                anchored|=grid.strain[MaterialGrid::at(p,lug)]<1.f;
+            }
+            if(!anchored)for(auto& c:links_)if(c.joint && c.part==child)fracture(c);
+        }
+    }
     check_saddle(id);
 }
 
@@ -585,7 +627,11 @@ void Structure::load_damaged_sections(){
                 const auto lo=MaterialGrid::at(p,core-delta),hi=MaterialGrid::at(p,core+delta);
                 const double web=1.-std::max(grid.strain[lo],grid.strain[hi]);
                 const double frame=plate?((j/2==3 || j/2==7)?3.:0.):support.framed;
-                const double weight=solid*facing+web*frame;
+                // A closed box can carry shear through both caps. When
+                // the facing at a spar is perforated use only the intact
+                // web at the real tapered section, not a remote box corner.
+                const double web_stock=plate?std::min(web,std::max(0.,solid+web*(1.-solid)*facing)):web;
+                const double weight=solid*facing+web_stock*frame;
                 width+=1.+frame;
                 stock+=weight;
                 neutral+=point*weight;
@@ -602,6 +648,17 @@ void Structure::load_damaged_sections(){
             for(const auto& n:nodes_)if(carried[n.part] && n.connected && n.base.dot(outward)>cut){
                 shear+=n.force;
                 moment+=(n.base-neutral).cross(n.force);
+            }
+            if(plate && stock<width && p.air_force.squared()>0. && p.reference_area>0.){
+                // Nodes isolated by a hole no longer get nodal forces.
+                // The exposed outboard skin, however, still experiences
+                // the measured pressure until its last ligament gives way.
+                // Recover only missing traction, no second body impulse.
+                const double fraction=saturate((outward.dot(p.center)+.5*span-cut)/span);
+                const auto force=p.applied_load*fraction;
+                const auto lever=outward*(.5*fraction*span);
+                if(force.squared()>shear.squared())shear=force;
+                if(lever.cross(force).squared()>moment.squared())moment=lever.cross(force);
             }
             if(shear.squared()+moment.squared()<1.e-8)continue;
             if(stock<=0.){
@@ -622,7 +679,11 @@ void Structure::load_damaged_sections(){
                                             moment.dot(v)/std::max(1.e-9,iv/std::max(gauge,ru)));
             const double transverse=shear.cross(axis).length()/std::max(1.e-8,.5*area);
             const double torsion=std::abs(moment.dot(axis))*std::max(ru,rv)/std::max(1.e-10,iu+iv);
-            const double demand=std::hypot(axial+bending,std::sqrt(3.)*(transverse+torsion));
+            // Elastic concentration near a through-opening rises as
+            // the surviving ligament narrows. Bound at the circular-hole
+            // plate estimate. Yield of intact sections remains unchanged.
+            const double concentration=plate?1.+2.*std::pow(1.-stock/width,4.):1.;
+            const double demand=concentration*std::hypot(axial+bending,std::sqrt(3.)*(transverse+torsion));
             const double yield=mat.yield*(1.-.79*p.fire)*(1.-.68*p.fatigue);
             if(demand/yield>worst){
                 worst=demand/yield;

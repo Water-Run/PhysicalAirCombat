@@ -176,6 +176,15 @@ func open(model: String, pilot := false) -> bool:
             parts[section]=node
             if section in [0,1]:
                 hide_for_pit.append(node)
+    # Fixed liners belong to the airframe even when the wheel departs.
+    # Older baked scenes parented them to the retracting leg assembly.
+    if parts[13]!=null and parts[1]!=null:
+        for child in parts[13].get_children():
+            if child.get_meta("label","") in ["nose wheel well","bay lining","gear bay","wheel well"]:
+                child.reparent(parts[1],false)
+                child.set_meta("part",1)
+                for surface in child.find_children("*","Node3D",true,false):
+                    surface.set_meta("part",1)
     _index(asset)
     var bounds:Array=asset.get_meta("extent",[])
     if bounds.size()==2:
@@ -202,11 +211,14 @@ func open(model: String, pilot := false) -> bool:
         flight_deck.visible=false
     return true
 
-func _index(node: Node3D,in_duct:=false) -> void:
+func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
     var label:=str(node.get_meta("label",""))
     var part:=int(node.get_meta("part",-1))
     var engine:=int(node.get_meta("engine",1 if part==8 else (2+part-16 if part>=16 and part<24 else 0)))
     in_duct=in_duct or label in ["intake duct","front fan","intake collar","bypass vent","intake ramp"] or (id=="F-15C" and part in [7,8])
+    # Pilot and chair belong to their own assembly. A hole in the
+    # pressure shell must not apply a second cut through a living pilot.
+    occupant=occupant or label in ["ejection seat","crew member"]
     if label=="oxygen station":overhead.append(node)
     if node.has_meta("pylon"):parts[part]=node
     if node.get_meta("internals",false):internal.append(node)
@@ -253,7 +265,8 @@ func _index(node: Node3D,in_duct:=false) -> void:
                 coat.set_shader_parameter("rails",field)
             # The rigid tip caps and suspended loads already follow their
             # carrier's local frame. Only apply the pylon-relative strain.
-            coat.set_shader_parameter("member",-1 if node.get_meta("supported",false) else part)
+            if occupant:node.set_meta("seat_assembly",true)
+            coat.set_shader_parameter("member",-1 if occupant or node.get_meta("supported",false) else part)
             # Rotating meshes are rigid in the bearing. Elastic displacement
             # belongs to the trunnion, never to a point on the rolling tyre.
             if (part>=13 and part<=15) or part>=35:
@@ -320,7 +333,7 @@ func _index(node: Node3D,in_duct:=false) -> void:
             "follow":node.get_meta("followsWing",false),"extension":float(node.get_meta("extension",0.))})
     for child in node.get_children():
         if child is Node3D:
-            _index(child,in_duct)
+            _index(child,in_duct,occupant)
 
 func load_field(values:PackedFloat32Array)->void:
     var valid:=values.size()==64*64*4
@@ -543,6 +556,7 @@ func _wear(damage: Array) -> void:
         var marked:bool=state.get("lostSkin",0.)>0. or state.get("openedM2",0.)>0. or state.get("plastic",0.)>0. or state.fire>.0
         var value:=Vector4(center.x,center.y,center.z,clampf(1.0-state.health+state.fire*.33,.0001,1.0) if marked else .0)
         for mesh in surfaces[part]:
+            if mesh.get_meta("seat_assembly",false):continue
             mesh.set_instance_shader_parameter("failure",value)
             mesh.set_instance_shader_parameter("extent",half)
             if state.has("offsets") and not mesh.get_meta("spar",false):
@@ -581,7 +595,8 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var side: int=action.side
         var part: int=action.part
         if broken.has(part) and action.label in ["gear swing","hinged door","inner leaf","forward leaf","sliding door","runway lens"]:
-            node.hide()
+            # The detached parent is already hidden. Keep each child's
+            # last pose and visibility for the new free assembly.
             continue
         var power: Array=motors[mini(action.engine,motors.size()-1)] if motors.size()>0 else [0,1,0]
         var base: Transform3D=action.base

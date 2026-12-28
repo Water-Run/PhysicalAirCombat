@@ -95,6 +95,10 @@ Mission parse_mission(const json& j) {
             test.elevation=scalar(j.value("testElevation",0.),-90.,90.);
             test.distance=scalar(j.value("testRange",0.),0.,1000.);
             if(test.distance>test.relative_speed*9.)throw std::invalid_argument("Run-in too long");
+            if(test.kind==TestConditions::Kind::cannon){
+                if(j.contains("testRoundCount"))test.rounds=integer(j.at("testRoundCount"),1,64);
+                if(j.contains("testRoundDensity"))test.rounds_per_m2=scalar(j.at("testRoundDensity"),.1,100.);
+            }
             if(test.kind!=TestConditions::Kind::cannon && j.contains("testWeapon")){
                 test.model=Weapon(integer(j.at("testWeapon"),2,int(Weapon::count)-1));
                 if(test.model==Weapon::pod || test.model==Weapon::practice || external_tank(test.model))
@@ -204,7 +208,7 @@ InputFrame parse_input(const json& frame,const AircraftSlot& a) {
 
 json escape_results(const AircraftSlot& a) {
     const auto& seat=a.escape;
-    json state{{"available",seat.fitted},{"presses",seat.presses},{"lastPress",seat.last_press},{"phase",int(seat.phase)},
+    json state{{"available",seat.fitted},{"ready",a.escape_ready()},{"presses",seat.presses},{"lastPress",seat.last_press},{"phase",int(seat.phase)},
         {"handle",rounded(seat.handle)},{"hoodAway",seat.hood_lost},{"launched",seat.launched},{"released",seat.separated}};
     if(seat.hood_lost){
         state["hood"]=location(seat.hood.point);
@@ -442,6 +446,8 @@ json instruments(const AircraftSlot& a) {
     const auto& d=a.equipment.instruments();
     const auto& warnings=a.equipment.alerts();
     json engines=json::array(),contacts=json::array();
+    double augment_gate=0.;
+    for(int i=0;i<a.spec.engine_count;++i)if(a.spec.units[i].augmented)augment_gate=military_detent;
     for(int i=0;i<a.spec.engine_count;++i){
         const auto& e=f.engines[i];
         engines.push_back({
@@ -503,6 +509,7 @@ json instruments(const AircraftSlot& a) {
         {"beta",rounded(f.beta_deg)},{"climb",rounded(f.climb_mps)},{"nz",rounded(f.nz)},
         {"fuel",rounded(f.fuel_kg,100.)},{"fuelReleasedKg",rounded(a.fuel_released_kg,10000.)},{"mass",rounded(f.mass_kg,100.)},{"brake",rounded(s.controls.brake)},
         {"pedal",{rounded(s.controls.pedal[0]),rounded(s.controls.pedal[1])}},{"vent",c.ventilation},{"runup",c.runup},{"split",rounded(c.split)},{"parking",c.parking},{"wow",f.wow},{"throttle",rounded(c.stick.throttle)},
+        {"augmentGate",augment_gate},
         {"column",vector(s.column)},{"trimHat",vector(s.trim_hat)},{"pitchTrim",rounded(s.manual_trim.y)},
         {"rollTrim",rounded(s.manual_trim.x)},{"yawTrim",rounded(s.manual_trim.z)},{"trim",rounded(s.trim)},{"stalls",s.stall},{"overload",s.over_g},{"lowFuel",s.low_fuel},
         {"mode",int(v.mode)},{"bearing",rounded(waypoint.bearing_deg())},{"range",rounded(waypoint.distance(),10.)},
@@ -981,8 +988,10 @@ struct Session {
         if(op=="trial_path"){
             const auto m=parse_mission(request.at("config"));
             const auto path=m.test.path(airframe(m.aircraft));
-            return {{"ok",true},{"start",vector(path.start)},{"velocity",vector(path.velocity)},
-                    {"duration",path.duration},{"model",int(path.model)}};
+            json result={{"ok",true},{"start",vector(path.start)},{"velocity",vector(path.velocity)},
+                         {"duration",path.duration},{"model",int(path.model)}};
+            if(m.test.rounds>1)for(Vec v:m.test.pattern())result["offsets"].push_back(vector(v));
+            return result;
         }
         if(op=="loadout"){
             auto m=parse_mission(request.at("config"));

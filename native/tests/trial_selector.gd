@@ -180,7 +180,7 @@ func _manual(id:int)->void:
         "handbook data "+str(id))
     check(first[1].any(func(cell:Array):return cell[1]=="战斗部总质量" and cell[2]==STORES.mass(row)),
         "handbook mass "+str(id))
-    check(page.titles[1]=="演示","moved exhibit")
+    check(page.titles[1]==("展品说明" if id>=32 else "演示"),"moved exhibit")
     page.free()
 
 func _run()->void:

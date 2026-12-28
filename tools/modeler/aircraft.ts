@@ -375,14 +375,33 @@ function fulcrumShoulder(root:T.Group,p:Paints,side:number) {
           side*sign>0?index.push(i,j,l,i,l,m):index.push(i,l,j,i,m,l);
         if(j)face(a-1,b-1,b,a);
         if(sign<0&&j===div)face(a-div-1,a,b,b-div-1);
+        if(sign<0&&j===0)face(a-div-1,b-div-1,b,a);
       }
     }
   }
+  // Turn the narrowing inner flange down onto the fixed case. The
+  // old square cut left an exposed edge above the exhaust jacket.
   const shoulder=mesh(root,surface(pts,uv,index),p.shoulder);
   openWell(shoulder,handed(side,[.885,-.11,-2.591],[1.354,.95,-1.594]));
   // The aft lip wraps around the fixed portion of the tailpipes.
   // Stop the wing fillet before both exposed exhaust jackets.
   openWell(shoulder,handed(side,[exhaust.x-.414,-.74,3.889],[exhaust.x+.414,.428,5.348]));
+  const sleeve=smoothLoft(intakeRows(side),3);
+  for(const lip of [-1,1]){
+    const skin=(z:number,t:number):V=>{
+      const x=exhaust.x+lip*(.445-.074*t);
+      const [,r,b,h]=station(sleeve,z);
+      const jacket=(b+h)*.5+(h-b)*.5*Math.sqrt(Math.max(0,1-((x-exhaust.x)/r)**2));
+      const edge=deck(z).at(x,true);
+      return [side*x,lerp(edge-.002,jacket-.016,t),z];
+    };
+    for(let j=0;j<20;j++){
+      const a=3.889+j*.016,b=a+.016;
+      const q:[V,V,V,V]=[skin(a,0),skin(b,0),skin(b,1),skin(a,1)];
+      if(side*lip>0)q.reverse();
+      quad(root,p.shoulder,q);
+    }
+  }
   openWell(shoulder,handed(side,[.43,-.62,-1.65],[1.38,.241,.974]),true);
   openWell(shoulder,handed(side,[1.379,-.62,-1.252],[1.696,.209,.139]),true);
   openWell(shoulder,handed(side,[1.382,-.62,.12],[1.696,.203,.98]),true);

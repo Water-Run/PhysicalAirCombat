@@ -53,3 +53,8 @@ func _gauge(v:Vector2)->void:
         var at:=v+Vector2(147.,97.+57.*i)
         draw_rect(Rect2(at,Vector2(60.,4.)),C.RULE)
         draw_rect(Rect2(at,Vector2(level*60.,4.)),C.PALE if i==0 else C.WARN)
+        var gate:=float(state.get("augmentGate",0.))
+        if i==0 and gate>0. and gate<1.:
+            var mark:=at+Vector2(roundf(gate*60.),0.)
+            _line(mark-Vector2(0.,3.),mark+Vector2(0.,7.),C.BASE,3.)
+            _line(mark-Vector2(0.,3.),mark+Vector2(0.,7.),C.WARN,1.5)

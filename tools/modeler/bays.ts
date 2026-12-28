@@ -63,7 +63,7 @@ export function contourPanel(
   parent:T.Object3D,outerMat:Paint,innerMat:Paint,pivot:V,
   x0:number,x1:number,z0:number,z1:number,
   yAt:(wx:number,wz:number)=>number,thickness=.018,nx=10,nz=6,
-  leading?:(x:number)=>number
+  leading?:(x:number)=>number,skinUV?:(x:number,z:number)=>[number,number]
 ){
   const loX=Math.min(x0,x1),hiX=Math.max(x0,x1);
   const loZ=Math.min(z0,z1),hiZ=Math.max(z0,z1);
@@ -81,7 +81,8 @@ export function contourPanel(
       const po:V=[wx-pivot[0],wy-.002-pivot[1],wz-pivot[2]];
       const pi:V=[wx-pivot[0],wy+thickness-pivot[1],wz-pivot[2]];
       rowO.push(po);rowI.push(pi);
-      oPos.push(...po);oUv.push(ux,vz);
+      oPos.push(...po);
+      if(skinUV)oUv.push(...skinUV(wx,wz));else oUv.push(ux,vz);
       iPos.push(...pi);iUv.push(ux,vz);
     }
     gridO.push(rowO);gridI.push(rowI);
