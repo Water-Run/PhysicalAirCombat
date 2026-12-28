@@ -876,6 +876,27 @@ func _exhibits()->void:
         await grab("overview-"+str(code),2)
         if code in [8,9] or code in preload("res://designations.gd").TANK_TYPES:
             if not ensure(not exhibit.lab.enabled and exhibit.plate==null,"sensor on inert exhibit"):return
+            if code in preload("res://designations.gd").TANK_TYPES:
+                if not ensure("充填" in exhibit.titles,"missing tank mass table for "+str(code)):return
+                exhibit.tabs[exhibit.titles.find("充填")].pressed.emit()
+                var core:Node=exhibit.specimen.get_node("FunctionalGroups")
+                for percent in [0,1,25,50,75,99,100,36]:
+                    exhibit.tank_slider.value=percent
+                    var h:float=core.fuel_level
+                    var f:=(acos(-h)+h*sqrt(1.-h*h))/PI
+                    var expected:float=app.home.store_dry[code]+percent*.01*app.home.store_capacity[code]
+                    if not ensure(absf(f-percent*.01)<.00001 and exhibit.tank_total.text=="%.1f kg"%expected,
+                            "tank volume or mass drift for "+str(code)):return
+                core.set_fuel_fraction(.36,1.,.5)
+                if not ensure(core.transferring and core.leaking,"missing tank flow state"):return
+                exhibit.controls[0].pressed.emit()
+                exhibit.controls[1].pressed.emit()
+                if not ensure(not core.transferring and not core.leaking and is_equal_approx(core.fuel_fill,.36),"tank state leaked"):return
+                var saved:Dictionary=exhibit.save_reader()
+                exhibit.show_section(0)
+                exhibit.fuel_fraction=.9
+                exhibit.restore_reader(saved)
+                if not ensure(exhibit.tank_slider.value==36.,"tank history did not restore"):return
         else:
             exhibit.show_section(1)
             if not ensure(exhibit.plate!=null and exhibit.plate.lab==exhibit.lab,"inactive exhibit graph"):return

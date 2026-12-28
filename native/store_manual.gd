@@ -61,6 +61,13 @@ var illumination:Button
 var refrigeration:Button
 var pause:Button
 var intensity:HSlider
+var empty_mass:=0.
+var fuel_capacity:=0.
+var fuel_fraction:=.5
+var tank_slider:HSlider
+var tank_caption:Label
+var tank_kg:Label
+var tank_total:Label
 
 func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[],capacity:Array=[])->void:
     name="StoreManual"
@@ -75,6 +82,10 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
     var values:=[["cube","类别",note[1]],["activity","模拟质量","%.1f kg"%weights[code] if code<weights.size() else "—"],
         ["expand-all","模型全长","%.2f m"%(frame_half.z*2.)]]
     if tank:
+        if code<dry.size() and code<capacity.size() and capacity[code]>0.:
+            empty_mass=dry[code]
+            fuel_capacity=capacity[code]
+            values[1][2]="%.1f kg"%(empty_mass+fuel_capacity)
         values[1][1]="满油质量"
         values.append_array([["layers","空箱质量","%.1f kg"%dry[code] if code<dry.size() else "暂无数据"],
             ["opacity","可用外油","%.1f kg"%capacity[code] if code<capacity.size() else "暂无数据"],
@@ -86,6 +97,7 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
         values.append_array([["layers","安装","挂点连接" if code==8 else "无动力"],["connection-signal","探测器","无"],["power","冷却","不适用"]])
     add_tab("参数","analytics",note[2],values,"标称容积与模拟燃油质量的单位不同。空箱质量只含副油箱结构，满油质量还包含外油。" if tank else "质量来自挂载配置，全长取自展品模型。内部功能分区和信号响应仅用于讲解。")
     if lab.enabled:custom[add_tab("演示","activity","")]=_bench
+    elif tank and fuel_capacity>0.:custom[add_tab("充填","opacity","")]=_fill_panel
     var fits:=[]
     for id in aircraft:
         var stations:PackedStringArray=[]
@@ -106,10 +118,60 @@ func _set_view(which:int)->void:
     super._set_view(which)
     hint.text="前端为探测区，紫色为控制，黄色为储能，灰色为动力" if which==1 and lab.enabled else (
         "训练载荷    /    支撑结构" if which==1 else "拖动旋转    滚轮缩放    双击复位")
-    if which==1 and TYPES[choice] in NAMES.TANK_TYPES:hint.text="湿舱    /    挡板    /    连接与输油部件"
+    if which==1 and TYPES[choice] in NAMES.TANK_TYPES:
+        hint.text="湿舱  /  挡板  /  输油管"
+        _update_section()
     if lab.enabled and which==1:
         var core:=specimen.get_node_or_null("FunctionalGroups")
         if core!=null:core.display(lab)
+
+func _update_section()->void:
+    var core:=specimen.get_node_or_null("FunctionalGroups")
+    if core==null:return
+    core.set_fuel_fraction(fuel_fraction,0.,0.)
+    stage.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func _set_fill(percent:float)->void:
+    fuel_fraction=clampf(percent*.01,0.,1.)
+    tank_caption.text="%.0f %%"%(fuel_fraction*100.)
+    tank_kg.text="%.1f kg"%(fuel_fraction*fuel_capacity)
+    tank_total.text="%.1f kg"%(empty_mass+fuel_fraction*fuel_capacity)
+    _update_section()
+
+func _preset_fill(percent:float)->void:
+    if mode!=1:_set_view(1)
+    tank_slider.value=percent
+
+func _fill_panel()->float:
+    if mode!=1:_set_view(1)
+    var w:=span-56.
+    var button_w:=clampf(.12*w,72.,103.)
+    C.label(panel,"外油充填",20.,10.,100.,38.,17,C.INK,1)
+    tank_caption=C.label(panel,"",117.,10.,80.,38.,18,C.PALE,2)
+    for i in 3:
+        var x:=20.+w-(3-i)*(button_w+3.)
+        C.button(panel,["空箱","半箱","满箱"][i],x,10.,button_w,36.,_preset_fill.bind(50.*i),"secondary","",15)
+    tank_slider=HSlider.new()
+    tank_slider.name="TankFill"
+    tank_slider.tooltip_text="调整展台外油充填比例"
+    tank_slider.max_value=100.
+    tank_slider.step=1.
+    tank_slider.value=fuel_fraction*100.
+    tank_slider.value_changed.connect(_set_fill)
+    C.place(panel,tank_slider,20.,47.,w,35.)
+    C.divider(panel,20.,84.,w)
+    var labels:Array[Label]=[]
+    for i in 3:
+        var x:=20.+w*i/3.
+        C.label(panel,["空箱质量","外油质量","合计质量"][i],x,87.,w/3.-5.,27.,15,C.MUTED)
+        labels.append(C.label(panel,"",x,111.,w/3.-5.,33.,19,C.PALE if i==2 else C.INK,2))
+    labels[0].text="%.1f kg"%empty_mass
+    tank_kg=labels[1]
+    tank_total=labels[2]
+    _set_fill(tank_slider.value)
+    C.divider(panel,20.,150.,w)
+    var y:=_paragraph("青色显示外油。液位按水平圆筒的等体积分数换算，未模拟燃油晃动。展台调整不改飞行计划。",159.,true)
+    return _paragraph("飞行中查看内构时，绿色管路表示正在向机内输油，橙色标记提示油箱正在漏油。",y+3.,true)+12.
 
 func _bench()->float:
     var stack:=span<765.
@@ -214,9 +276,11 @@ func save_reader()->Dictionary:
     # while the article is absent, so charge and cooling stay at that step.
     saved["lab"]=lab
     saved["animated"]=animated
+    saved["fuel_fraction"]=fuel_fraction
     return saved
 
 func restore_reader(saved:Dictionary)->void:
+    fuel_fraction=float(saved.get("fuel_fraction",.5))
     if saved.has("lab"):
         lab=saved.lab
         animated=saved.animated

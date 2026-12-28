@@ -15,7 +15,7 @@ func _check(ok:bool,message:String)->bool:
         push_error(message)
     return ok
 
-func _pick(name:String,id:int)->bool:
+func _pick(name:String,id:Variant)->bool:
     var field:=h.page.get_node_or_null(name) as OptionButton
     if not _check(field!=null and not field.disabled,"selector unavailable "+name):return false
     for index in field.item_count:
@@ -23,7 +23,7 @@ func _pick(name:String,id:int)->bool:
             field.select(index)
             field.item_selected.emit(index)
             return true
-    return _check(false,"store %d absent from %s"%[id,name])
+    return _check(false,"value %s absent from %s"%[id,name])
 
 func _initialize()->void:
     call_deferred("_run")
@@ -54,9 +54,11 @@ func _run()->void:
     h.section=6
     h.ready_ui=true
     h.size=Vector2(1600,900)
+    h.model=h.config.aircraft
+    h.redraw_page()
     for row in [["F-15C",17,17],["MiG-29A",18,0],["J-7G",21,22],["F-20",19,19],["J-10A",24,25]]:
         if row[0] not in h.aircraft_options:continue
-        h._select_model(row[0])
+        if not _pick("LoadoutAircraft",row[0]):break
         var id:String=row[0]
         if not _check(h.model==id and h.config.aircraft==id and FIT.KEYS.all(func(key):return not h.config.has(key)),"carried stores to "+id):break
         if not _check(h.page.has_node("TankTab"),"missing tank tab "+id):break
@@ -70,6 +72,8 @@ func _run()->void:
             if not _check(h.page.get_node("WingTank1").disabled,"linked right selector "+id):break
         var full:Dictionary=h._stores_for(h.config)
         var a:=FIT.summary(full)
+        var drag:=float(full.get("storesCd",-1.))
+        if not _check(drag>0. and is_equal_approx(h.performance.estimate.stores_drag(),drag),"missing drag "+id):break
         if not _check(a.tanks==(3 if row[2] else 1) and is_equal_approx(a.capacity,a.fuel),"wrong mounted capacity "+id):break
         if id=="F-15C" and not _check(full.stations==before.stations and full.wingTanks==[17,17],"independent wing tanks changed rails"):break
         h.external_value.value=75.
@@ -89,12 +93,15 @@ func _run()->void:
         malformed.centerTank=18 if id=="F-15C" else 17
         if not _check(not FIT.matches(malformed,h._stores_for(malformed)),"foreign tank admitted "+id):break
         h.external_percent.value=0.
-        var bare:=FIT.summary(h._stores_for(h.config))
+        var empty_fit:=h._stores_for(h.config)
+        var bare:=FIT.summary(empty_fit)
+        if not _check(is_equal_approx(drag,empty_fit.storesCd) and is_equal_approx(drag,h.performance.estimate.stores_drag()),"tank shape changed with filling "+id):break
         if not _check(absf(b.total-bare.total-b.fuel)<.01 and bare.fuel==0. and bare.dry==b.dry,"dry tank mass "+id):break
         if id=="J-10A" and not _check(absf(b.fuel-2370.)<.01,"J-10A tank capacity"):break
         var start:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"start","config":ratios})))
         if not _check(start.get("ok",false) and absf(start.own.externalFuelKg-b.fuel)<.02,"flight mismatch "+id):break
-        print("Tank verified ",id,"  full kg ",a.total,"  75% kg ",b.total,"  dry kg ",bare.total,"  external fuel ",start.own.externalFuelKg)
+        if not _check(absf(start.own.storesCd-drag)<.000001,"preview and flight drag differ "+id):break
+        print("Tank verified ",id,"  stores Cd ",drag,"  full kg ",a.total,"  75% kg ",b.total,"  dry kg ",bare.total,"  external fuel ",start.own.externalFuelKg)
         await process_frame
     h.bay.queue_free()
     h.queue_free()

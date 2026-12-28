@@ -10,6 +10,13 @@ var ink:=Color.WHITE
 var length_m:=1.
 var start:=0.
 var cached:Dictionary={}
+var fuel_coat:ShaderMaterial
+var pipe:StandardMaterial3D
+var drain_marker:StandardMaterial3D
+var fuel_fill:=-1.
+var fuel_level:=-1.
+var transferring:=false
+var leaking:=false
 
 func _finish(html:String)->StandardMaterial3D:
     if not cached.has(html):
@@ -32,14 +39,16 @@ func _shape(parent:Node3D,resource:PrimitiveMesh,mat:StandardMaterial3D,z:float)
     part.position.z=start+length_m*z
     return part
 
-func _barrel(at:float,span:float,radius:float,mat:StandardMaterial3D,flare:=1.)->void:
+func _barrel(at:float,span:float,radius:float,mat:StandardMaterial3D,flare:=1.)->MeshInstance3D:
     var piece:=CylinderMesh.new()
     piece.radial_segments=32
     piece.rings=1
     piece.height=span*length_m
     piece.top_radius=radius*length_m
     piece.bottom_radius=piece.top_radius*flare
-    _shape(self,piece,mat,at).rotation.x=PI*.5
+    var tube:=_shape(self,piece,mat,at)
+    tube.rotation.x=PI*.5
+    return tube
 
 func _board(parent:Node3D,z:float,theta:float,radius:float,length_:float,width:float,paint:StandardMaterial3D)->void:
     var box:=BoxMesh.new()
@@ -95,11 +104,14 @@ func build(id:int,extent:Array)->void:
 
 func _tank(extent:Array,shell:StandardMaterial3D,metal:StandardMaterial3D)->void:
     var radius:=clampf(.32*(extent[1][0]-extent[0][0])/length_m,.033,.066)
-    var fill:=_finish("286a83")
-    var pipe:=_finish("c69e62")
-    _barrel(.5,.56,radius,fill)
-    _barrel(.164,.112,radius*.4,shell,2.5)
-    _barrel(.836,.112,radius,shell,.4)
+    pipe=_finish("c69e62")
+    drain_marker=_finish("9aafc3")
+    fuel_coat=ShaderMaterial.new()
+    fuel_coat.shader=preload("res://shaders/tank_section.gdshader")
+    fuel_coat.set_shader_parameter("radius_m",radius*length_m)
+    _barrel(.5,.56,radius,shell).material_override=fuel_coat
+    _barrel(.164,.112,radius,shell,.4)
+    _barrel(.836,.112,radius*.4,shell,2.5)
     for i in 5:_barrel(.225+.137*i,.009,radius*1.035,metal)
     _board(self,.49,PI*.5,radius*1.055,.61,.011,pipe)
     for u in [.37,.62]:
@@ -111,7 +123,41 @@ func _tank(extent:Array,shell:StandardMaterial3D,metal:StandardMaterial3D)->void
     drain.top_radius=.009*length_m
     drain.bottom_radius=drain.top_radius
     drain.height=.017*length_m
-    _shape(self,drain,metal,.53).position.y=-radius*length_m
+    _shape(self,drain,drain_marker,.53).position.y=-radius*length_m
+    set_fuel_fraction(.5,0.,0.)
+
+# Invert the area of the wetted circular segment. A quarter of the volume
+# is not a quarter of the tank height. This gauge is fixed to tank axes
+# and does not predict a moving free surface in a manoeuvre.
+static func level_for_fraction(fraction:float)->float:
+    if fraction<=0.:return -1.
+    if fraction>=1.:return 1.
+    if fraction==.5:return 0.
+    var lo:=-1.
+    var hi:=1.
+    for i in 18:
+        var h:=(lo+hi)*.5
+        if acos(-h)+h*sqrt(1.-h*h)<fraction*PI:lo=h
+        else:hi=h
+    return (lo+hi)*.5
+
+func set_fuel_fraction(fill:float,transfer_kg_s:float,leak_kg_s:float)->void:
+    if fuel_coat==null or not is_finite(fill):return
+    var fraction:=clampf(fill,0.,1.)
+    if fraction!=fuel_fill:
+        fuel_fill=fraction
+        fuel_level=level_for_fraction(fraction)
+        fuel_coat.set_shader_parameter("surface",fuel_level)
+    var flow:=transfer_kg_s>0.
+    if transferring!=flow:
+        transferring=flow
+        pipe.emission=Color("34deaf") if flow else Color("c69e62")
+        pipe.emission_energy_multiplier=1.8 if flow else .19
+    var loss:=leak_kg_s>0.
+    if leaking!=loss:
+        leaking=loss
+        drain_marker.emission=Color("f96534") if loss else Color("9aafc3")
+        drain_marker.emission_energy_multiplier=2.6 if loss else .19
 
 func display(lab:LAB)->void:
     if optics==null or not visible:return

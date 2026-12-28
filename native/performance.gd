@@ -9,6 +9,7 @@ var a:Dictionary
 var mass:=0.
 var external:=0.
 var external_fuel:=0.
+var stores_cd:=-1.
 var fuel:=0.
 var altitude:=0.
 var temperature:=288.15
@@ -29,6 +30,7 @@ func setup(profile:Dictionary,kg:float)->void:
     a=profile
     external=kg
     external_fuel=0.
+    stores_cd=-1.
     engines.clear()
     for engine in a.engines:
         if maps.has(engine.id):engines.append(maps[engine.id])
@@ -69,11 +71,17 @@ func thrust(speed:float)->float:
         sum+=float(engine.thrust_n)*lerpf(lower,upper,mf)
     return sum
 
+func stores_drag()->float:
+    # The current simulation accounts for each tank's frontal and wetted
+    # area separately. Old services only expose the inert payload mass.
+    if stores_cd>=0.:return stores_cd
+    return .000009*maxf(0.,external-external_fuel)
+
 func point(speed:float)->Vector3:
     var q:=.5*density*speed*speed
     var mach:=speed/sound
     var cl:=weight/maxf(1.,q*a.area_m2)
-    var cd:=float(a.parasite_cd)+.000009*maxf(0.,external-external_fuel)+curve(WAVE,mach)+float(a.induced_factor)*cl*cl
+    var cd:=float(a.parasite_cd)+stores_drag()+curve(WAVE,mach)+float(a.induced_factor)*cl*cl
     var drag:=q*float(a.area_m2)*cd
     var available:=thrust(speed)
     var rate:=clampf((available-drag)/maxf(weight,1.),-1.,1.)*speed

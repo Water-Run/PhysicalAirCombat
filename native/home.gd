@@ -240,7 +240,7 @@ func _performance(margin:float)->void:
     C.place(page,performance,side-panel_w-29.,size.y-margin-panel_h,panel_w,panel_h)
     performance.changed.connect(func(index):preferences.stats_mode=index;settings_changed.emit();redraw_page())
     var info:=FIT.summary(data)
-    performance.configure(charts[model],info.total,float(config.fuel),mode,info.fuel)
+    performance.configure(charts[model],info.total,float(config.fuel),mode,info.fuel,float(data.get("storesCd",-1.)))
 
 func _view_buttons()->void:
     var names:=RIG.STATIC_ICONS
@@ -1516,7 +1516,7 @@ func _external_fuel(percent:float,from_slider:bool)->void:
     _mass_labels(data)
     if is_instance_valid(performance):
         var info:=FIT.summary(data)
-        performance.update_external(info.total,info.fuel,float(config.fuel))
+        performance.update_external(info.total,info.fuel,float(config.fuel),float(data.get("storesCd",-1.)))
     if not from_slider or not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):preview.emit(model,display)
 
 func _tank_selector(choices:Array,chosen:int,x:float,y:float,w:float,target:String,fn:Callable)->OptionButton:
