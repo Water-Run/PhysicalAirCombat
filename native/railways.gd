@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node3D
-## RR01 stores one instance per track chord. Wheel-level geometry is
+## RR02 stores one instance per track chord. Wheel-level geometry is
 ## shared, and only pages within the camera's range are uploaded.
 const GEO=preload("res://geo.gd")
 const PITCH:=4000.
@@ -16,8 +16,8 @@ var catalog:={}
 var loaded:={}
 var todo:Array=[]
 var source:FileAccess
-var materials:Array[ShaderMaterial]=[]
-var meshes:Array[ArrayMesh]=[]
+var materials:Dictionary={}
+var meshes:Dictionary={}
 var low:=false
 var last:=Vector2.INF
 var radius:=31500.
@@ -39,7 +39,7 @@ func _beam(st:SurfaceTool,x:float,w:float,lo:float,hi:float,kind:float)->void:
     var edge:=[Vector2(x-w,lo),Vector2(x-w,hi),Vector2(x+w,hi),Vector2(x+w,lo)]
     for i in 4:_panel(st,kind,edge[i],edge[(i+1)%4])
 
-func _shape(mode:int)->ArrayMesh:
+func _shape(mode:int,gauge:float,inner:float)->ArrayMesh:
     var st:=SurfaceTool.new()
     st.begin(Mesh.PRIMITIVE_TRIANGLES)
     if mode==PIER or mode==MAST:
@@ -62,10 +62,14 @@ func _shape(mode:int)->ArrayMesh:
         for side in [-1.,1.]:
             var foot:=-.18 if mode==BRIDGE else -.32
             _panel(st,2.,Vector2(1.48*side,0.),Vector2(2.08*side,foot))
-            # Steel web, head and foot. Ties are shaded at their own scale.
-            _beam(st,.7175*side,.033,.04,.173,1.)
-            _beam(st,.7175*side,.049,.153,.192,1.)
-            _panel(st,1.,Vector2((.7175-.071)*side,.043),Vector2((.7175+.071)*side,.043))
+        # Use the same rail centrelines as contact, including a shared
+        # rail on a dual-gauge line. Render head, web and foot separately.
+        var offsets:Array[float]=[-gauge*.5,gauge*.5]
+        if inner>0.:offsets.append(inner-gauge*.5)
+        for offset in offsets:
+            _beam(st,offset,.033,.04,.173,1.)
+            _beam(st,offset,.049,.153,.192,1.)
+            _beam(st,offset,.071,0.,.04,1.)
         _panel(st,0.,Vector2(-1.48,0.),Vector2(1.48,0.))
         _beam(st,0.,.011,5.435,5.465,4.)
     return st.commit()
@@ -79,28 +83,36 @@ func open(root:String,compact:bool)->bool:
         if not parsed is Dictionary:return false
         clearance=parsed
     source=FileAccess.open(path,FileAccess.READ)
-    if source==null or source.get_buffer(4).get_string_from_ascii()!="RR01":return false
+    if source==null:return false
+    var tag:=source.get_buffer(4).get_string_from_ascii()
+    if tag not in ["RR01","RR02"]:return false
     low=compact
     radius=14900. if low else 31500.
     var size_:=source.get_32()
     if size_>120000:return false
     for i in size_:
         var key:=Vector2i(source.get_32(),source.get_32())
-        var kind:=int(source.get_32())
+        var flags:=int(source.get_32())
+        var kind:=(flags&7) if tag=="RR02" else flags
         var n:=int(source.get_32())
         if kind>4 or n<1 or n>250000 or source.get_position()+64*n>source.get_length():return false
+        var profile:=flags&~24
+        var gauge:=((flags>>8)&4095) if tag=="RR02" else 1435
+        var inner:=flags>>20
+        if kind<2 and (gauge<450 or gauge>2000 or (inner>0 and (inner<450 or inner>=gauge))):return false
+        if not materials.has(profile):
+            var material:=ShaderMaterial.new()
+            material.shader=TRACK
+            material.set_shader_parameter("feature",kind)
+            material.set_shader_parameter("reach",radius)
+            material.set_shader_parameter("half_gauge",gauge*.0005)
+            material.set_shader_parameter("inner_gauge",inner*.001)
+            materials[profile]=material
+            meshes[profile]=_shape(kind,gauge*.001,inner*.001)
         if not catalog.has(key):catalog[key]=[]
-        catalog[key].append([source.get_position(),n,kind])
+        catalog[key].append([source.get_position(),n,profile,(flags>>3)&3])
         source.seek(source.get_position()+64*n)
-    if source.get_position()!=source.get_length():return false
-    for kind in 5:
-        var material:=ShaderMaterial.new()
-        material.shader=TRACK
-        material.set_shader_parameter("feature",kind)
-        material.set_shader_parameter("reach",radius)
-        materials.append(material)
-        meshes.append(_shape(kind))
-    return true
+    return source.get_position()==source.get_length()
 
 func _load_tile(key:Vector2i)->void:
     var tile:=Node3D.new()
@@ -109,18 +121,19 @@ func _load_tile(key:Vector2i)->void:
     add_child(tile)
     loaded[key]=tile
     for page in catalog[key]:
-        var kind:int=page[2]
+        var profile:int=page[2]
+        var kind:=profile&7
         source.seek(page[0])
         var mm:=MultiMesh.new()
         mm.transform_format=MultiMesh.TRANSFORM_3D
         mm.use_custom_data=true
-        mm.mesh=meshes[kind]
+        mm.mesh=meshes[profile]
         mm.instance_count=page[1]
         mm.buffer=source.get_buffer(64*mm.instance_count).to_float32_array()
         instances+=mm.instance_count
         var item:=MultiMeshInstance3D.new()
         item.multimesh=mm
-        item.material_override=materials[kind]
+        item.material_override=materials[profile]
         item.extra_cull_margin=28.
         item.visibility_range_end=(7400. if kind==MAST else radius)+3200.
         item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if kind==PIER or kind==BRIDGE else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -154,7 +167,7 @@ func sync(geo:GEO,air:Dictionary,land:MeshInstance3D)->void:
     for i in mini(todo.size(),budget):
         var entry:Array=todo.pop_back()
         _load_tile(entry[0])
-    for mat in materials:
+    for mat in materials.values():
         mat.set_shader_parameter("terrain_grid",land.detailed)
         mat.set_shader_parameter("patch",Vector2(geo.lon-land.origin.x,geo.lat-land.origin.y))
         mat.set_shader_parameter("scales",Vector2(geo.east_scale,geo.north_scale))

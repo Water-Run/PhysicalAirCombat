@@ -2,8 +2,8 @@
 extends RefCounted
 const C=preload("res://carbon.gd")
 const GEO=preload("res://geo.gd")
-const COLORS:=[Color("fbd37a"),Color("6ce0fa"),Color("a89acb")]
-const KEY:=["地面","高架","隧道"]
+const COLORS:=[Color("fbd37a"),Color("6ce0fa"),Color("a89acb"),Color("a7b3bd")]
+const KEY:=["地面","高架","隧道","层位待核"]
 var cells:Array=[]
 var stops:Array=[]
 var initialized:=false
@@ -12,7 +12,9 @@ func open(root:String)->void:
     if initialized:return
     initialized=true
     var file:=FileAccess.open(root+"/city/railway-map.rlm",FileAccess.READ)
-    if file==null or file.get_buffer(4).get_string_from_ascii()!="RM01":return
+    if file==null:return
+    var tag:=file.get_buffer(4).get_string_from_ascii()
+    if tag not in ["RM01","RM02"]:return
     var n:=file.get_32()
     if n>20000:return
     for i in n:
@@ -22,31 +24,33 @@ func open(root:String)->void:
         if z>=2147483648:z-=4294967296
         var type:=int(file.get_32())
         var count:=int(file.get_32())
-        if type>=3 or count<=0 or count>250000:return
+        if type>=(12 if tag=="RM02" else 3) or count<=0 or count>250000:return
         var bytes:=var_to_bytes(PackedVector2Array())
         bytes.encode_u32(4,2*count)
         bytes.append_array(file.get_buffer(16*count))
         var coords:Variant=bytes_to_var(bytes)
         if not coords is PackedVector2Array or coords.size()!=2*count:return
-        cells.append([Vector2(x+.5,z+.5)*20000.,type,coords])
+        cells.append([Vector2(x+.5,z+.5)*20000.,type%4,coords,type/4])
     var length:=file.get_32()
     if length>1000000 or file.get_position()+length!=file.get_length():return
     var names:Variant=JSON.parse_string(file.get_buffer(length).get_string_from_utf8())
     if names is Array:stops=names
 
-func draw(canvas:Control,geo:GEO,origin:Vector2,scale:float)->void:
+func draw(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int=-1)->void:
     var at:=Vector2(geo.world_x,geo.world_z)
     var width:=Vector2(geo.east_scale/100120.,geo.north_scale/110790.)*scale
     var view:=Rect2(-origin/width+at,canvas.size/width).grow(15400.)
     var pixel:=clampf(scale*54.,1.25,3.)
     canvas.draw_set_transform(origin-at*width,0.,width)
     for row in cells:
+        if service>=0 and row[3]!=service:continue
         if view.has_point(row[0]):
             canvas.draw_multiline(row[2],COLORS[row[1]],pixel/scale,true)
     canvas.draw_set_transform(Vector2.ZERO)
     var font:=C.font(0)
     var labels:Array[Rect2]=[Rect2(origin-Vector2(77.,29.),Vector2(154.,58.))]
     for stop in stops:
+        if service>=0 and (stop.size()<4 or (int(stop[3])&(1<<service))==0):continue
         var loc:=geo.delta(stop[0],stop[1],0.,false)
         var point:=origin+Vector2(loc.x,loc.z)*scale
         if not Rect2(Vector2(12.,40.),canvas.size-Vector2(24.,115.)).has_point(point):continue
@@ -57,8 +61,9 @@ func draw(canvas:Control,geo:GEO,origin:Vector2,scale:float)->void:
         canvas.draw_circle(point,2.6,Color("ffe098"))
         canvas.draw_string_outline(font,point+Vector2(7.,5.),stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13,4,Color("121923"))
         canvas.draw_string(font,point+Vector2(7.,5.),stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13,C.INK)
-    canvas.draw_rect(Rect2(17,15,207,32),Color("0b1420df"))
-    for i in 3:
+    var entries:=4 if service in [-1,1] else 3
+    canvas.draw_rect(Rect2(17,15,297 if entries==4 else 207,32),Color("0b1420df"))
+    for i in entries:
         var p:=Vector2(24.+67*i,31.)
         canvas.draw_line(p,p+Vector2(17.,0.),COLORS[i],2.7)
         canvas.draw_string(font,p+Vector2(22.,5.),KEY[i],HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.INK)

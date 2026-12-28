@@ -98,6 +98,34 @@ func offshore(point:Array)->bool:
     print("Islets ",point," contact faces ",hits," max projection error ",worst)
     return hits>3 and worst<.15
 
+func railway_archive()->bool:
+    var chart:=preload("res://rail_map.gd").new()
+    chart.open(data)
+    var modes:={}
+    for row in chart.cells:
+        var family:int=row[3]
+        modes[family*4+int(row[1])]=true
+    for expected in [0,1,2,4,5,6,7,8,9,10]:
+        if not modes.has(expected):return false
+    var gauges:={}
+    for key in city.railway.meshes:
+        if (key&7)>1:continue
+        var main:=(int(key)>>8)&4095
+        var inner:=int(key)>>20
+        var offsets:=[-.0005*main,.0005*main]
+        if inner>0:offsets.append(inner*.001-main*.0005)
+        var verts:PackedVector3Array=city.railway.meshes[key].surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+        for offset in offsets:
+            var head:=false
+            for corner in verts:
+                if absf(corner.y-.192)<.0001 and absf(corner.x-offset-.049)<.0001:
+                    head=true
+                    break
+            if not head:return false
+        gauges[Vector2i(main,inner)]=true
+    print("Railway chart ",chart.cells.size()," pages ",chart.stops.size()," stations, rail pairs ",gauges.size())
+    return gauges.size()==6 and chart.stops.size()>1000
+
 func run()->void:
     grain=ImageTexture.create_from_image(Image.create_empty(4,4,false,Image.FORMAT_RGBA8))
     var fields:Array=JSON.parse_string(FileAccess.get_file_as_string(data+"/airfields.json"))
@@ -120,6 +148,9 @@ func run()->void:
     water=null
     if not city.open(data,grain,low,ground) or not directory_scan():
         fail("City directory")
+        return
+    if not railway_archive():
+        fail("Rail profiles or chart")
         return
     for rock in [[21.75849331,120.82506384,50.],[25.21839912,119.66889202,40.]]:
         if not offshore(rock):

@@ -176,13 +176,14 @@ struct Sector {
     }
 };
 
-// RR01 uses the same twelve transform floats and four custom values as
-// a Godot MultiMesh. Keep a directory resident and read only nearby tiles.
+// RR02 preserves the MultiMesh transform layout and groups tracks by
+// reported gauge. A narrower gauge on a mixed line shares the left rail.
 struct RailIndex {
     using Segment=std::array<float,16>;
     struct Page {
         std::streamoff offset;
         unsigned kind,count;
+        double half_gauge=.7175,inner_gauge=0.;
         unsigned long long used=0;
         std::vector<Segment> rows;
     };
@@ -193,15 +194,27 @@ struct RailIndex {
         file=path;
         std::ifstream input(file,std::ios::binary);
         if(!input)return;
-        const auto size=header(input,"RR01");
+        const auto tag=get<std::array<char,4>>(input);
+        const bool measured=std::memcmp(tag.data(),"RR02",4)==0;
+        if(!measured && std::memcmp(tag.data(),"RR01",4))
+            throw std::runtime_error("Invalid rail header");
+        const auto size=get<unsigned>(input);
         if(size>120000)throw std::runtime_error("Rail page count");
         for(unsigned i=0;i<size;i++){
             const auto x=get<int>(input),z=get<int>(input);
-            const auto kind=get<unsigned>(input),n=get<unsigned>(input);
+            const auto flags=get<unsigned>(input),n=get<unsigned>(input);
+            const auto kind=measured?(flags&7U):flags;
             if(x< -900 || x>900 || z< -900 || z>900 || kind>4 || n>250000 || n==0)
                 throw std::runtime_error("Invalid rail page");
             auto& page=pages[grid((x+.5)*pitch,(z+.5)*pitch,pitch)].emplace_back();
             page.offset=input.tellg();page.kind=kind;page.count=n;
+            if(measured && kind<2){
+                const auto gauge=(flags>>8)&4095U,inner=flags>>20;
+                if(gauge<450 || gauge>2000 || (inner && (inner<450 || inner>=gauge)))
+                    throw std::runtime_error("Invalid track gauge");
+                page.half_gauge=gauge*.0005;
+                page.inner_gauge=inner*.001;
+            }
             input.seekg(std::streamoff(sizeof(Segment))*n,std::ios::cur);
         }
     }
@@ -250,7 +263,8 @@ struct RailIndex {
                         add(0.,1.,-1.05,0.,SolidKind::platform,false);
                     }else{
                         add(0.,2.08,page.kind==1?-1.09:-.32,0.,SolidKind::track,false);
-                        for(double side:{-1.,1.})add(.7175*side,.044,0.,.192,SolidKind::track,false);
+                        for(double side:{-1.,1.})add(page.half_gauge*side,.049,0.,.192,SolidKind::track,false);
+                        if(page.inner_gauge>0.)add(page.inner_gauge-page.half_gauge,.049,0.,.192,SolidKind::track,false);
                         if(r[13]<0.)add(0.,.011,5.435,5.465,SolidKind::rail_post,false);
                     }
                 }

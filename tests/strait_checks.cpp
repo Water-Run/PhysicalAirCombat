@@ -76,6 +76,42 @@ void islands(const std::string& root){
     std::cout<<"island pages="<<groups<<" triangles="<<triangles<<'\n';
 }
 
+void railways(const std::string& root){
+    std::ifstream file(root+"/city/railways.rls",std::ios::binary);
+    const auto pages=records(file,"RR02");
+    std::unordered_set<unsigned> tested;
+    Scenery scene(root+"/fdm",0);
+    std::vector<SkinCell> hits;
+    for(unsigned i=0;i<pages;++i){
+        const double cx=(get<std::int32_t>(file)+.5)*4000.;
+        const double cz=(get<std::int32_t>(file)+.5)*4000.;
+        const auto code=get<unsigned>(file),n=get<unsigned>(file);
+        if((code&7U)>1 || !tested.insert(code).second){
+            file.seekg(std::streamoff(n)*64,std::ios::cur);
+            continue;
+        }
+        const auto r=get<std::array<float,16>>(file);
+        const double half=((code>>8)&4095U)*.0005,inner=(code>>20)*.001;
+        std::vector<double> offsets{-half,half};
+        if(inner>0.)offsets.push_back(inner-half);
+        for(double offset:offsets){
+            const double x=cx+r[3]+.5*r[2]+offset*(r[0]+.5*r[14]);
+            const double z=cz+r[11]+.5*r[10]+offset*(r[8]+.5*r[15]);
+            const Geo p{26.-z/110790.,119.+x/100120.,double(r[7])+.5*r[6]+.096};
+            scene.nearby(p,.025,hits);
+            require(std::any_of(hits.begin(),hits.end(),[](const SkinCell& cell){
+                if(cell.bounds.part!=int(SolidKind::track))return false;
+                Vec centre{};
+                for(const auto& point:cell.point)centre+=point*.125;
+                return centre.length()<.01;
+            }),"Track centre not at its declared gauge");
+        }
+        file.seekg(std::streamoff(n-1)*64,std::ios::cur);
+    }
+    require(tested.size()>8,"Missing mixed railway geometry");
+    std::cout<<"track profiles="<<tested.size()<<"\n";
+}
+
 void objects(const std::string& root){
     Scenery world(root+"/fdm",0);
     const auto city=root+"/city/";
@@ -144,6 +180,7 @@ int main(int argc,char** argv){
     try {
         water(argv[1]);
         islands(argv[1]);
+        railways(argv[1]);
         objects(argv[1]);
     }catch(const std::exception& e){
         std::cerr<<e.what()<<'\n';

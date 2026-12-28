@@ -7,6 +7,8 @@ uniform sampler2D terrain_grid:filter_linear,repeat_disable;
 uniform vec2 patch;
 uniform vec2 scales;
 uniform float latitude_factor;
+uniform float half_gauge=.7175;
+uniform float inner_gauge=0.;
 uniform float step_size;
 uniform float altitude;
 uniform float rim;
@@ -33,9 +35,12 @@ float bed(vec2 p,float stride){
 void vertex(){
     local=UV;
     layer=UV2.x;
+    if(feature<2 || feature==4){
+        VERTEX.xz+=INSTANCE_CUSTOM.zw*UV.x*UV.y*scales/vec2(100120.,110790.);
+    }
+    VERTEX.x+=VERTEX.x*VERTEX.z*latitude_factor/scales.y;
     range_m=length(VERTEX-CAMERA_POSITION_WORLD);
     if(feature<2 || feature==4){
-        VERTEX.xz+=INSTANCE_CUSTOM.zw*UV.x*UV.y;
         vec2 p=VERTEX.xz;
         float m=max(abs(p.x),abs(p.y));
         float stride=step_size*exp2(max(0.,ceil(log2(max(.001,m/(step_size*rim))))));
@@ -73,7 +78,9 @@ void fragment(){
         albedo*=1.+(chip-.5)*.49*(1.-smoothstep(48.,173.,range_m));
         albedo=mix(albedo,vec3(.341,.324,.296),sleeper);
         float width=max(.017,fwidth(local.x));
-        float rails=1.-smoothstep(.024,.065+width,abs(abs(local.x)-.7175));
+        float separation=abs(abs(local.x)-half_gauge);
+        if(inner_gauge>0.)separation=min(separation,abs(local.x-inner_gauge+half_gauge));
+        float rails=1.-smoothstep(.024,.065+width,separation);
         albedo=mix(albedo,vec3(.038,.034,.029),rails*smoothstep(.02,.45,width)*.78);
     }else if(layer<1.5){
         albedo=mix(vec3(.091,.071,.058),vec3(.35,.367,.38),clamp(NORMAL.y,0.,1.));

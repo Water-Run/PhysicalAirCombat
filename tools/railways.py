@@ -17,14 +17,83 @@ import osmium
 import shapely
 from shapely import Polygon
 from bake_terrain import CACHE, DATA, grid
+from strait_pages import verify_source
 
 SOURCE = CACHE/"fujian-261225.osm.pbf"
+ISLAND = CACHE/"taiwan-261225.osm.pbf"
 OUT = DATA/"city"/"railways.rls"
 EAST,NORTH = 100120.,110790.
 PITCH = 4000.
 LIMIT = 38.
 TYPES = ("rail","light_rail","narrow_gauge","tram","subway")
 GROUND,BRIDGE,PIER,POLE,PLATFORM = range(5)
+TRAIN,URBAN,FAST = range(3)
+
+
+def features(source):
+    """The two extracts overlap at the islands. OSM object IDs are global."""
+    sources = [source] if isinstance(source, (str,Path)) else source
+    seen=set()
+    for path in sources:
+        how=osmium.filter.TagFilter(*[("railway",k) for k in (*TYPES,"platform","station","halt")],
+                                    ("building","train_station"),("building","transportation"),("building","roof"))
+        for entity in osmium.FileProcessor(str(path)).with_locations().with_filter(how):
+            if not (entity.is_node() or entity.is_way()):continue
+            key=(entity.is_node(),entity.id)
+            if key in seen:continue
+            seen.add(key)
+            tags=entity.tags
+            if tags.get("access")=="private" or tags.get("military") or tags.get("construction"):continue
+            if any(tags.get(k)=="yes" for k in ("abandoned","disused","proposed")):continue
+            yield entity
+
+
+def family(tags):
+    if tags.get("railway") in ("subway","light_rail","tram") or tags.get("station") in ("subway","light_rail"):
+        return URBAN
+    if any(tags.get(k)=="yes" for k in ("subway","light_rail","tram")):return URBAN
+    return FAST if tags.get("highspeed")=="yes" else TRAIN
+
+
+def rail_gauge(tags):
+    values=sorted({int(v.strip()) for v in tags.get("gauge","").split(";")
+                   if v.strip().isascii() and v.strip().isdigit() and 450<=int(v.strip())<=2000})
+    return tuple(values[:2])
+
+
+def gauges(edges,adjacent,info):
+    """Propagate reported gauges along connected tracks of the same type.
+
+    Do not let a different line at the same station set a missing width.
+    For a two-gauge tag the larger pair straddles the measured centreline.
+    """
+    best={}
+    heap=[]
+    for (a,b),(_,_,_,gauge,_,kind,_) in edges.items():
+        if not gauge:continue
+        for point in (a,b):
+            key=(point,kind)
+            if key not in best or gauge<best[key][1]:
+                best[key]=(0.,gauge)
+                heappush(heap,(0.,point,kind,gauge))
+    while heap:
+        distance,p,kind,gauge=heappop(heap)
+        if best[p,kind]!=(distance,gauge):continue
+        for q in adjacent[p]:
+            _,_,length,known,_,other,_=edges[tuple(sorted((p,q)))]
+            if other!=kind or known:continue
+            if (distance+length,gauge)<best.get((q,kind),(float("inf"),())):
+                best[q,kind]=(distance+length,gauge)
+                heappush(heap,(distance+length,q,kind,gauge))
+    out={}
+    for pair,(_,_,length,gauge,service,kind,_) in edges.items():
+        if not gauge:
+            near=min((best[p,kind] for p in pair if (p,kind) in best),default=None)
+            gauge=near[1] if near else ((762,) if kind=="narrow_gauge" else (1435,))
+            info["inferred_gauge_m" if near else "default_gauge_m"]+=length
+        info["gauge_"+"_".join(map(str,gauge))+"_m"]+=length
+        out[pair]=(service<<3)|(gauge[-1]<<8)|((gauge[0]<<20) if len(gauge)>1 else 0)
+    return out
 
 
 def collect(source):
@@ -36,14 +105,12 @@ def collect(source):
     routes=defaultdict(list)
     stations=[]
     sheds=[]
-    how=osmium.filter.TagFilter(*[("railway",k) for k in (*TYPES,"platform","station","halt")],
-                                 ("building","train_station"),("building","transportation"),("building","roof"))
-    for way in osmium.FileProcessor(str(source)).with_locations().with_filter(how):
+    for way in features(source):
         t=way.tags
+        service=family(t)
         if way.is_node() and t.get("railway") in ("station","halt") and t.get("name"):
-            if t.get("station") not in ("subway","light_rail") and t.get("subway")!="yes":
-                name=t.get("name:zh",t.get("name"))
-                stations.append([round(way.lat,6),round(way.lon,6),name[:48]])
+            name=t.get("name:zh",t.get("name"))
+            stations.append([round(way.lat,6),round(way.lon,6),name[:48],service])
             continue
         if not way.is_way():continue
         if t.get("building") in ("train_station","transportation","roof") and way.is_closed():
@@ -53,17 +120,22 @@ def collect(source):
                 if poly.is_valid and poly.area>250.:sheds.append(poly)
         if t.get("railway") not in (*TYPES,"platform"):continue
         kind=t["railway"]
-        if t.get("access")=="private" or t.get("construction") or t.get("abandoned")=="yes":
-            continue
-        tunnel=t.get("tunnel","no")!="no" or t.get("location")=="underground"
-        elevated=t.get("bridge","no")!="no" or t.get("location")=="elevated"
-        if kind=="subway" and not elevated and t.get("location")!="surface":
+        try:layer=int(t.get("layer","0"))
+        except ValueError:layer=0
+        elevated=t.get("bridge","no")!="no" or t.get("location")=="elevated" or layer>0
+        tunnel=t.get("location")=="underground" or (layer<0 and not elevated)
+        if t.get("tunnel","no")!="no" and not (elevated and t.get("tunnel")=="building_passage"):
             tunnel=True
+        unknown=False
+        if kind=="subway" and not elevated and t.get("location") not in ("surface","overground") and t.get("layer")!="0":
+            # No height evidence. Preserve only the route on the chart.
+            unknown=not tunnel
+            if unknown:info["unknown_subway_ways"]+=1
         platform=kind=="platform"
         points=list(way.nodes)
         if len(points)<2 or not all(n.location.valid() for n in points):continue
         if platform:
-            if not way.is_closed() or tunnel or elevated:continue
+            if not way.is_closed() or tunnel:continue
             shape=Polygon([((p.lon-119.)*EAST,(26.-p.lat)*NORTH) for p in points])
             if not shape.is_valid or shape.area<4.:continue
             fit=shape.minimum_rotated_rectangle
@@ -74,8 +146,9 @@ def collect(source):
             length=float(np.linalg.norm(direction))
             width=fit.area/length
             if 1.1<width<24. and 9.<length<800.:
-                platforms.append((np.array(fit.centroid.coords[0]),direction,width))
+                platforms.append((np.array(fit.centroid.coords[0]),direction,width,elevated,service))
             continue
+        gauge=rail_gauge(t)
         electric=not platform and t.get("electrified","no") in ("yes","contact_line")
         for a,b in zip(points,points[1:]):
             length=hypot((a.lon-b.lon)*111320.*cos(radians((a.lat+b.lat)*.5)),(a.lat-b.lat)*NORTH)
@@ -88,19 +161,22 @@ def collect(source):
                 v=(j+1)/subdivisions
                 ax,az=x+u*(ex-x),z+u*(ez-z)
                 bx,bz=x+v*(ex-x),z+v*(ez-z)
-                routes[(floor((ax+bx)/40000.),floor((az+bz)/40000.),2 if tunnel else int(elevated))].append((ax,az,bx,bz))
-            if tunnel:
-                info["omitted_tunnel_m"]+=length
+                mode=(3 if unknown else 2 if tunnel else int(elevated))+4*service
+                routes[(floor((ax+bx)/40000.),floor((az+bz)/40000.),mode)].append((ax,az,bx,bz))
+            if tunnel or unknown:
+                info["unknown_subway_m" if unknown else "omitted_tunnel_m"]+=length
                 continue
             key=tuple(sorted((a.ref,b.ref)))
             if key in edges:continue
             typ=BRIDGE if elevated else GROUND
             for p in [a,b]:
                 nodes[p.ref]=((p.lon-119.)*EAST,(26.-p.lat)*NORTH)
-            edges[key]=(typ,electric,length)
+            edges[key]=(typ,electric,length,gauge,service,kind,layer)
             adjacent[a.ref].add(b.ref)
             adjacent[b.ref].add(a.ref)
             info[("land_m","bridge_m","","","platform_m")[typ]]+=length
+            if service==URBAN:info["urban_bridge_m" if elevated else "urban_land_m"]+=length
+            if service==FAST:info["high_speed_m"]+=length
             if electric:info["catenary_m"]+=length
     return nodes,edges,adjacent,info,platforms,routes,stations,sheds
 
@@ -108,7 +184,7 @@ def collect(source):
 def distance_to_land(edges,adjacent):
     """A way boundary is not a ramp. Propagate from actual bridge ends."""
     graph=defaultdict(dict)
-    for (a,b),(kind,_,length) in edges.items():
+    for (a,b),(kind,_,length,*_) in edges.items():
         if kind!=BRIDGE:continue
         graph[a][b]=graph[b][a]=length
     d={p:(0. if len(links)==1 or len(links)<len(adjacent[p]) else 1.e9) for p,links in graph.items()}
@@ -169,7 +245,8 @@ def clear_infill(buckets,out,sheds,column,city):
     """
     blocks=[]
     docks=[]
-    for (i,j,kind),records in sorted(buckets.items()):
+    for (i,j,code),records in sorted(buckets.items()):
+        kind=code&7
         if kind not in (GROUND,BRIDGE,PLATFORM):continue
         rows=np.asarray(records)
         a=rows[:,[3,11]]+np.array([(i+.5)*PITCH,(j+.5)*PITCH])
@@ -239,35 +316,72 @@ def clear_infill(buckets,out,sheds,column,city):
 
 def generate(source,out,city=DATA/"city"):
     nodes,edges,adjacent,info,platforms,routes,stations,sheds=collect(source)
+    print("Collected",len(edges),"surface links",len(platforms),"platforms",flush=True)
     distance=distance_to_land(edges,adjacent)
+    profile=gauges(edges,adjacent,info)
+    # Keep a shared level at every junction. A positive layer number is
+    # relative, so the increment between stacked lines is a fitted value.
+    level={p:min(max(1,min(4,edges[tuple(sorted((p,q)))][6])) for q in adjacent[p]) for p in distance}
+    def bridge_rise(a,b,t,length):
+        rem=min(distance[a]+length*t,distance[b]+length*(1.-t))
+        ramp=min(1.,rem/153.)
+        tier=level[a]*(1.-t)+level[b]*t
+        return (9.4+(tier-1.)*5.6)*ramp*ramp*(3.-2.*ramp)
     points=[]
     paths=[]
     for chain in runs(nodes,edges,adjacent):
         first=len(points)
         for a,b in zip(chain,chain[1:]):
-            kind,electric,length=edges[tuple(sorted((a,b)))]
+            pair=tuple(sorted((a,b)))
+            kind,electric,length,*_=edges[pair]
             x,z=nodes[a];u,v=nodes[b]
             count=max(1,ceil(length/LIMIT))
             if kind==BRIDGE and distance[a]==distance[b]==0.:count=max(2,count)
             for i in range(count):
                 t=i/count
-                lift=0.
-                if kind==BRIDGE:
-                    rem=min(distance[a]+length*t,distance[b]+length*(1.-t))
-                    ramp=min(1.,rem/153.)
-                    lift=9.4*ramp*ramp*(3.-2.*ramp)
-                points.append((x+(u-x)*t,z+(v-z)*t,lift,kind,electric))
-        ramp=min(1.,distance.get(chain[-1],0.)/153.) if kind==BRIDGE else 0.
-        points.append((*nodes[chain[-1]],9.4*ramp*ramp*(3.-2.*ramp),kind,electric))
+                lift=bridge_rise(a,b,t,length) if kind==BRIDGE else 0.
+                points.append((x+(u-x)*t,z+(v-z)*t,lift,kind,electric,profile[pair]))
+        end_rise=bridge_rise(a,b,1.,length) if kind==BRIDGE else 0.
+        points.append((*nodes[chain[-1]],end_rise,kind,electric,profile[pair]))
         paths.append((first,len(points),chain[0]==chain[-1]))
-    info["platforms"]=len(platforms)
-    for center,axis,width in platforms:
+    pairs=list(edges)
+    lines=shapely.linestrings([[nodes[a],nodes[b]] for a,b in pairs])
+    rail_index=shapely.STRtree(lines)
+    for center,axis,width,elevated,service in platforms:
+        # Match each platform to a nearby, approximately parallel track.
+        # Never turn a mapped underground platform into a surface obstacle.
+        point=shapely.Point(center)
+        candidates=[]
+        for i in rail_index.query(point,predicate="dwithin",distance=36.):
+            pair=pairs[i]
+            if elevated and edges[pair][0]!=BRIDGE:continue
+            if service==URBAN and edges[pair][4]!=URBAN:continue
+            dx=np.subtract(nodes[pair[1]],nodes[pair[0]])
+            cosine=abs(axis@dx)/(hypot(*axis)*hypot(*dx))
+            if cosine<.70:continue
+            candidates.append((lines[i].distance(point)+12.*(1.-cosine),int(i)))
+        if not candidates:
+            info["unmatched_platforms"]+=1
+            continue
+        _,index=min(candidates)
+        a,b=pairs[index]
+        kind,_,length,*_=edges[a,b]
+        position=shapely.line_locate_point(lines[index],point,normalized=True)
+        rise=bridge_rise(a,b,position,length) if kind==BRIDGE else 0.
+        info["platforms"]+=1
+        if rise>1.:info["raised_platforms"]+=1
         count=ceil(hypot(*axis)/LIMIT)
         for k in range(count+1):
-            points.append((*(center+axis*(k/count-.5)),0.,PLATFORM,width))
+            points.append((*(center+axis*(k/count-.5)),rise,PLATFORM,width,0))
         paths.append((len(points)-count-1,len(points),False))
     xyz=np.asarray(points)
     height=ground(xyz)
+    # Angles and widths are physical metres. The fixed atlas scale is a
+    # storage projection and differs by several percent across the strait.
+    lat=np.deg2rad(26.-xyz[:,1]/NORTH)
+    q=1.-.00669437999014*np.sin(lat)**2
+    meridian=6378137.*np.pi/180./np.sqrt(q)
+    metric=np.column_stack((meridian*np.cos(lat)/EAST,meridian*(1.-.00669437999014)/q/NORTH))
     buckets=defaultdict(list)
     fixtures=set()
     proposed_masts=[]
@@ -288,8 +402,10 @@ def generate(source,out,city=DATA/"city"):
         rows=xyz[start:end]
         path=rows[:,:2]
         diff=path[1:]-path[:-1]
-        lengths=np.linalg.norm(diff,axis=1)
-        sides=diff[:,[1,0]]*np.array([1.,-1.])/lengths[:,None]
+        meters=metric[start:end]
+        local=diff*(meters[1:]+meters[:-1])*.5
+        lengths=np.linalg.norm(local,axis=1)
+        sides=local[:,[1,0]]*np.array([1.,-1.])/lengths[:,None]
         normal=np.vstack([sides[0],sides])
         if len(sides)>1:
             normal[1:-1]=sides[:-1]+sides[1:]
@@ -297,6 +413,8 @@ def generate(source,out,city=DATA/"city"):
         if closed:
             n=sides[0]+sides[-1]
             normal[0]=normal[-1]=n/max(.66,float(n@sides[0]))
+        normal/=meters
+        sides/=meters[:-1]
         pier_gap=35.
         pole_gap=61.
         for k in range(len(rows)-1):
@@ -316,7 +434,7 @@ def generate(source,out,city=DATA/"city"):
             # The four CustomData values are endpoint offsets from grade
             # and the miter correction. Negative far-end rise marks an
             # electrified chord. The magnitude remains height above grade.
-            write(typ,x+dx*.5,z+dz*.5,[nx,0,dx,x, 0,1,dy,y, nz,0,dz,z, rise_a,(-rise_b if typ!=PLATFORM and a[4] else rise_b),tx,tz])
+            write(typ|int(a[5]),x+dx*.5,z+dz*.5,[nx,0,dx,x, 0,1,dy,y, nz,0,dz,z, rise_a,(-rise_b if typ!=PLATFORM and a[4] else rise_b),tx,tz])
             if typ==BRIDGE and pier_gap>=27. and rise_a>2.7:
                 rx,rz=sides[k]
                 column(PIER,x,z,height[start+k]-.48,rx,rz,1.87,1.59,rise_a-.61)
@@ -331,8 +449,6 @@ def generate(source,out,city=DATA/"city"):
     # track. Choose the free side and leave the span clear when neither
     # side has clearance. The arm faces back towards its own track.
     if proposed_masts:
-        lines=shapely.linestrings([ [nodes[a],nodes[b]] for a,b in edges ])
-        rail_index=shapely.STRtree(lines)
         posts=np.asarray(proposed_masts)
         for sign in (1.,-1.):
             loc=posts[:,:2]+sign*posts[:,3:]*2.36
@@ -345,8 +461,19 @@ def generate(source,out,city=DATA/"city"):
         info["omitted_conflicting_masts"]=len(posts)
     out.parent.mkdir(parents=True,exist_ok=True)
     info["excluded_infill"]=clear_infill(buckets,out.with_name("rail-clearance.json"),sheds,column,city)
+    # One station may interchange between several services. Keep its own
+    # tag and mark nearby through tracks and platforms for the map filters.
+    for stop in stations:
+        y,x,_,kind=stop
+        point=shapely.Point((x-119.)*EAST,(26.-y)*NORTH)
+        mask=1<<kind
+        for index in rail_index.query(point,predicate="dwithin",distance=170.):
+            mask|=1<<edges[pairs[index]][4]
+        stop[3]=mask
+        if mask&2:info["urban_labels"]+=1
+        if mask&4:info["highspeed_labels"]+=1
     with out.open("wb") as dst:
-        dst.write(struct.pack("<4sI",b"RR01",len(buckets)))
+        dst.write(struct.pack("<4sI",b"RR02",len(buckets)))
         for key,rows in sorted(buckets.items()):
             data=np.asarray(rows,"<f4")
             assert data.shape==(len(rows),16) and np.isfinite(data).all()
@@ -355,7 +482,7 @@ def generate(source,out,city=DATA/"city"):
     # Small scale map. Preserve subsurface connectivity here without
     # placing a second set of surface solids over the mountain.
     with out.with_name("railway-map.rlm").open("wb") as dst:
-        dst.write(struct.pack("<4sI",b"RM01",len(routes)))
+        dst.write(struct.pack("<4sI",b"RM02",len(routes)))
         for key,lines in sorted(routes.items()):
             dst.write(struct.pack("<iiII",*key,len(lines)))
             dst.write(np.asarray(lines,"<f4").tobytes())
@@ -364,14 +491,20 @@ def generate(source,out,city=DATA/"city"):
         dst.write(encoded)
     info["station_labels"]=len(stations)
     counts=Counter()
-    for (_,_,kind),records in buckets.items():counts[kind]+=len(records)
-    print(json.dumps({**{key:round(v) for key,v in sorted(info.items())},
-                "batch_count":len(buckets),"instances":dict(counts),"size":out.stat().st_size}))
+    for (_,_,kind),records in buckets.items():counts[kind&7]+=len(records)
+    report={**{key:round(v) for key,v in sorted(info.items())},
+            "batch_count":len(buckets),"instances":dict(counts),"size":out.stat().st_size}
+    out.with_name("railways.json").write_text(json.dumps(report,sort_keys=True,indent=2)+"\n",
+                                              encoding="utf8",newline="\n")
+    print(json.dumps(report),flush=True)
 
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--source",type=Path,default=SOURCE)
+    cli.add_argument("--source",type=Path,action="append",help="override extracts, repeat to combine")
     cli.add_argument("--out",type=Path,default=OUT)
     args=cli.parse_args()
-    generate(args.source,args.out)
+    if not args.source:
+        verify_source(SOURCE)
+        verify_source(ISLAND)
+    generate(args.source or [SOURCE,ISLAND],args.out)
