@@ -7,6 +7,12 @@ var tape:=TAPE.new()
 var elevator_slip:=0.
 var elevator_samples:=0
 
+func airliner_id()->String:
+    return "Trident-1E"
+
+func elevator_length()->float:
+    return 6.609
+
 func sample(packet:Dictionary,phase:="travel")->void:
     super.sample(packet,phase)
     for item in stage.rig.actuators:
@@ -15,7 +21,7 @@ func sample(packet:Dictionary,phase:="travel")->void:
         check(parent.get_meta("carries_elevator",false),"missing high-tail carrier")
         check(absf(parent.position.y-float(packet.own.tailFlex))<.00001,"untransferred tail mode")
         var pivot:Transform3D=parent.global_transform*item.base
-        for point in [Vector3.ZERO,item.axis*6.6]:
+        for point in [Vector3.ZERO,item.axis*elevator_length()]:
             var delta:float=(pivot*point).distance_to(item.node.global_transform*point)
             elevator_slip=maxf(elevator_slip,delta)
             check(delta<.00015,"elevator left its bearing")
@@ -63,11 +69,11 @@ func sequence(config:Dictionary)->void:
         for key in ["state","own","members","debris","tick"]:
             check(result[key]==stored.frame[key],"first divergence "+str(i)+" "+str(key))
         check(sim.skin_field(0)==stored.frame.recorded_fields[0],"damage field on replay")
-    print("Trident replay 26 frames, 7 seeks across port / centre engine faults")
+    print(model," replay 26 frames, 7 seeks across port / centre engine faults")
     tape.finish()
 
 func run()->void:
-    model="Trident-1E"
+    model=airliner_id()
     stage.choose_backdrop(2)
     var config:={"aircraft":model,"weather":0,"scenario":0,"loadout":3,"assist":false,
         "assistLevel":0,"physicsHz":480,"seed":2131}
@@ -118,8 +124,9 @@ func run()->void:
     motion.close()
     check(DirAccess.copy_absolute(folder+model+".jsonl",folder+model+"-controls.jsonl")==OK,"trace")
     for label in ["rudder","stabilator","flap","aileron","leading edge","dorsal brake","front fan",
-             "gear swing","oleo","wheel","forward leaf","inner leaf","hinged door","runway lens"]:
+             "gear swing","oleo","wheel","forward leaf","hinged door","runway lens"]:
         check(kinds.has(label),"missing "+label)
+    check(kinds.has("inner leaf" if model=="Trident-1E" else "bogie hinge"),"missing carrier linkage")
     trial.testPitch=1.
     sequence(trial)
     check(elevator_samples==2*frames,"incomplete elevator sweep")

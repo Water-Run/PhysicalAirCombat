@@ -318,7 +318,12 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         return json::array({rounded(wing.bend_m,1.e5),rounded(wing.second_m,1.e5),rounded(wing.twist_rad,1.e5)});
     };
     json kinematics=json::array();
-    for(int i=0;i<6;i++)kinematics.push_back(gear_pose(a.spec,i,i<3?a.leg_travel[i]:ctrl.gear).angles());
+    for(int i=0;i<6;i++){
+        const auto pose=gear_pose(a.spec,i,i<3?a.leg_travel[i]:ctrl.gear);
+        json angles=pose.angles();
+        if(const auto* leg=gear_leg(a.spec.id,i);leg && leg->axles>1)angles.push_back(pose.bogie_pitch);
+        kinematics.push_back(std::move(angles));
+    }
     json rail=json::array(), servos=json::array(), forces=json::array();
     for(int side=0;side<2;++side){
         const auto& wing=a.structure.wing_state(side);

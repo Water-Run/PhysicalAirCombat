@@ -94,7 +94,7 @@ export function fitRudder(fin:T.Group,p:LinerMaterials&{fin:T.Material},shape:Em
 }
 
 export function fitElevators(parts:T.Group[],p:LinerMaterials,shape:Empennage,motions:Animate[],
-                             span:number,shaftLength:number){
+                             span:number,shaftLength:number,rootClearance=.028){
   for(const [i,side] of [-1,1].entries()){
     const tail=parts[9+i];
     const [x,y,z]=shape.tailPin;
@@ -105,7 +105,7 @@ export function fitElevators(parts:T.Group[],p:LinerMaterials,shape:Empennage,mo
     const stock=shape.tailplane as Rib[];
     const root=stock[1];
     const cap=[...root] as Rib;
-    cap[0]-=.028;
+    cap[0]-=rootClearance;
     foil(tail,p.silver,[stock[0],cap],side,{uvScale:span});
     foil(tail,p.silver,[cap,root],side,{rear:.703,uvScale:span});
     for(const moving of [false,true]){

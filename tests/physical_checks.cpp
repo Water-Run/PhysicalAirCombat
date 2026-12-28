@@ -338,6 +338,52 @@ void joints(){
     check(!high.empty() && high.size()==low.size(),"missing T-tail contact cells");
     for(size_t i=0;i<high.size();i++)
         check((high[i]-low[i]-Vec{0.,.072,0.}).length()<.00015,"fixed stabilizer and elevator disagree");
+    const auto& soviet=airframe("Tu-154");
+    const Structure tupolev(soviet);
+    check(soviet.plan.flap_at(3.) && !soviet.plan.flap_at(5.75) && soviet.plan.flap_at(8.),
+          "moving flap entered a fixed wheel pod");
+    for(int i:{1,2}){
+        const auto* leg=gear_leg(soviet.id,i);
+        check(leg && leg->axles==3 && leg->transverse_count==2,"missing six-tyre bogie");
+        std::array<Vec,3> previous{};
+        double prior=0.;
+        for(int step=0;step<=800;++step){
+            const auto pose=gear_pose(soviet,i,1.-step/800.);
+            const double angle=pose.pitch+pose.bogie_pitch;
+            check(angle<=prior+.00001 && angle>=-std::numbers::pi-.00001,"folding linkage reversed");
+            prior=angle;
+            std::array<Vec,3> point{};
+            for(int row=0;row<3;++row){
+                point[row]=pose.point(pose.axle(*leg,row));
+                if(step)check((point[row]-previous[row]).length()<.042,"jump in carrier path");
+                if(row)check(std::abs((point[row]-point[row-1]).length()-leg->axle_spacing)<.00001,
+                           "changing axle separation");
+                if(!step)check(std::abs(point[row].y-leg->radius+soviet.gear_height_m)<.00001,
+                             "one axle did not reach the ground");
+            }
+            if(step==800){
+                check(std::abs(angle+std::numbers::pi)<.00001 && point[0].z>point[2].z &&
+                      std::abs(point[0].y-point[2].y)<.00001,"rear bogie not inverted inside pod");
+            }
+            previous=point;
+        }
+    }
+    for(double stroke:{0.,.129}){
+        FlightState level{};
+        for(auto& wheel:level.wheels)wheel.compression_m=stroke;
+        const auto skin=collision_skin(tupolev,level,1.);
+        for(int i=0;i<3;++i){
+            const auto* leg=gear_leg(soviet.id,i);
+            int contacts=0;
+            for(const auto& cell:skin){
+                if(cell.bounds.part!=NoseGear+i)continue;
+                if(std::abs(cell.bounds.center.y-cell.bounds.half.y+soviet.gear_height_m-stroke)<.0001)
+                    ++contacts;
+            }
+            // Both halves of the tread meet at its bottom point.
+            check(contacts==2*leg->transverse_count*leg->axles,"incomplete multi-axle footprint");
+        }
+    }
 }
 void panel_and_spray(){
     const auto& jet=airframe("B737-800");

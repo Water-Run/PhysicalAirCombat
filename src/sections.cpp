@@ -828,7 +828,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
             const double u=(j+.5)/depth_cells;
             const double hinge=u<.115?.115:plan.hinge;
             const double deflection=u<.115?(x<plan.slat_start_m?0.:wing.slat.angle):u<plan.hinge?0.:
-                                    part<WingL?(x<plan.flap_start_m?0.:wing.flap.angle):
+                                    part<WingL?(plan.flap_at(x)?wing.flap.angle:0.):
                                     plan.movable_tip(x)?wing.aileron.angle:0.;
             const auto center=surface_point(side,rib.point(side,u),hinge,deflection);
             // Pressure acts on the face, not only its centre. In

@@ -5,7 +5,7 @@ import {mkdirSync,readFileSync,statSync} from "node:fs";
 import {fileURLToPath,pathToFileURL} from "node:url";
 import path from "node:path";
 
-const targets=new Map([["Trident-1E","trident"]]);
+const targets=new Map([["Trident-1E","trident"],["Tu-154","tupolev"]]);
 const id=process.argv[2];
 if(!targets.has(id))throw new Error("Expected one of "+[...targets.keys()].join(", "));
 process.chdir(fileURLToPath(new URL("../",import.meta.url)));

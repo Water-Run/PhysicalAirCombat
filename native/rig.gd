@@ -307,7 +307,7 @@ func _index(node: Node3D,in_duct:=false) -> void:
                 label="tail carrier"
                 node.set_meta("carries_elevator",true)
                 break
-    if label in ["gear swing","hinged door","oleo","upright fork","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
+    if label in ["gear swing","hinged door","oleo","upright fork","bogie hinge","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
             "aileron","stabilator","tail carrier","rudder","airbrake","dorsal brake","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
             "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose"] or node.get_meta("followsWing",false):
@@ -599,6 +599,8 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.visible=true
                 var door_angle:float=float(k[4]) if not k.is_empty() else (-1. if part==13 else side)*1.46*smoothstep(0.,.104,travel)
                 node.rotation.z=-side*door_angle if id=="B737-800" and part==13 and node.has_meta("side") else door_angle
+                if node.has_meta("motion"):
+                    node.rotation.z*=float(node.get_meta("motion").get("door_sign",1.))
             "inner leaf","forward leaf":
                 var leaf:=float(k[5]) if not k.is_empty() else 1.41*smoothstep(0.,.154,travel)*smoothstep(0.,.143,1.-travel)
                 node.rotation.z=leaf*side*(-1. if action.label=="inner leaf" else 1.)
@@ -635,6 +637,8 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "upright fork":
                 # The axle carrier counter-rotates about the oleo's end pin.
                 node.rotation.z=-float(k[1]) if not k.is_empty() else side*lift*PI*.5
+            "bogie hinge":
+                node.rotation.x=float(k[7]) if k.size()>7 else 0.
             "wheel": node.rotation.x=-(p.wheel[leg] if leg<3 else 0.)
             "canopy hinge":
                 node.visible=not escape.get("hoodAway",false)

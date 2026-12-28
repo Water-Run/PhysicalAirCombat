@@ -65,6 +65,10 @@ struct Planform {
         return aileron_end_m>0.?saturate((aileron_end_m-a)/(b-a)):1.;
     }
     bool movable_tip(double span) const {return aileron_end_m<=0. || span<aileron_end_m;}
+    double flap_gap_inner_m=0.,flap_gap_outer_m=0.; // fixed aft wheel fairing
+    bool flap_at(double span)const{
+        return span>=flap_start_m && (span<flap_gap_inner_m || span>=flap_gap_outer_m);
+    }
     Rib at(double x) const;
     double lift(double alpha) const;
 };
