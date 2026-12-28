@@ -59,3 +59,4 @@
     registry.add({"Su-22M4", Seat::ai_only, 0});
     registry.add({"MiG-29M", Seat::ai_only, 0});
     registry.add({"FA-18A", Seat::ai_only, 0});
+    registry.add({"Trident-1E", Seat::ai_only, 0});

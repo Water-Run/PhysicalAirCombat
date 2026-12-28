@@ -113,7 +113,8 @@ def jet_maps(spec):
 
 
 def unit_fit(spec,point,index):
-    return {"id":spec.get("id",""),"drive":spec.get("drive","jet"),"point":list(point),
+    label={"display_name":spec["display_name"]} if "display_name" in spec else {}
+    return {"id":spec.get("id",""),**label,"drive":spec.get("drive","jet"),"point":list(point),
             "aug":spec.get("wet_kn",0)>spec.get("dry_kn",0)+.01,
             "rated_kw":spec.get("shaft_kw",0.),"rpm":spec.get("prop_rpm",0.),
             "diameter":spec.get("diameter_m",0.),"blades":int(spec.get("blades",0)),
@@ -133,12 +134,17 @@ def generate(original,power):
         profile["player"]=name in PLAYERS
         profile["sweep_delta"]=0.
     for spec in read("powerplants.csv"):
+        if spec["id"]=="Spey511-5":
+            spec["display_name"]="Rolls-Royce Spey 511-5 (RB.163-25)"
         if spec["drive"]=="jet":
             spec["mil_kn"]=spec["dry_kn"]
             jet_maps(spec)
         power[spec["id"]]=spec
-    for r in read("fleet.csv"):
+    rows=list(read("fleet.csv"))
+    count_before=len(original)
+    for r in rows:
         name=r["id"]
+        if name in original:raise ValueError(f"Duplicate aircraft id {name}")
         engines=[]
         for mounting in r["engines"].split("|"):
             engine,xyz=mounting.split("@")
@@ -189,6 +195,9 @@ def generate(original,power):
             # Wheelbase, airfoil and body inertias remain visual/FDM fits.
             profile.update(contact_m=[1.965,-6.057,1.203,1.886],chord_m=5.704,
                            inertia_kg_m2=[16780.,162300.,173900.])
+        if name=="Trident-1E":
+            x,y,z=json.loads((DATA/"shells/Trident-1E.json").read_text(encoding="utf8"))["eye"]
+            profile["eye_m"]=[z,x,y]
         profile.update(PLAYER_AERO.get(name,{}))
         original[name]=profile
     stations=json.loads((DATA/"planforms.json").read_text(encoding="utf8"))
@@ -201,5 +210,5 @@ def generate(original,power):
         assert 0<wing["division"]<len(ribs)-1 and len(ribs)<=10 and len(a["lift"])<=32
         assert all(q[0]>p[0] for p,q in zip(ribs,ribs[1:]))
         assert all(f<t and depth>0 for _,f,t,_,depth in ribs)
-    assert len(original)==59 and set(PLAYERS)<=set(original)
+    assert len(original)==count_before+len(rows) and set(PLAYERS)<=set(original)
     return original,power

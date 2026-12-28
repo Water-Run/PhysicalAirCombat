@@ -283,6 +283,61 @@ void joints(){
         }
     }
     check(std::abs(gear_pose(spec,1,0.).swivel+gear_pose(spec,2,0.).swivel)<1.e-8,"wheel swivel mismatch");
+    const auto& transport=airframe("Trident-1E");
+    const Structure assembly(transport);
+    const auto* front=gear_leg(transport.id,0);
+    check(front && front->transverse_count==2 && std::abs(front->axle.x+.6096)<1.e-8,
+          "Trident left-offset twin nose wheels");
+    const auto stow=gear_pose(transport,0,0.).point(front->axle);
+    check(stow.x>.7 && std::abs(stow.z-front->axle.z)<.001,"Trident nose gear must stow laterally");
+    for(int leg:{1,2}){
+        const auto* main=gear_leg(transport.id,leg);
+        const auto folded=gear_pose(transport,leg,0.);
+        check(main && main->transverse_count==4 && main->width<main->spacing,"Trident transverse axle");
+        const auto centre=folded.point(main->axle);
+        check(std::abs(centre.x)>.46 && std::abs(centre.x)<.66 && std::abs(folded.shortening+.1524)<1.e-8,
+              "Trident telescoping gear path");
+        check(std::abs(std::cos(folded.swivel))<1.e-8,"Trident wheel row must turn fore/aft");
+    }
+    for(int slot:{MotorL,MotorR,ExtraMotor})check(assembly.part(slot).parent==Tail,"rear engine support");
+    for(int slot:{StabL,StabR})check(assembly.part(slot).parent==FinL,"T-tail fin attachment");
+    FlightState weight{};
+    for(double stroke:{0.,.156}){
+        for(auto& axle:weight.wheels)axle.compression_m=stroke;
+        auto skin=collision_skin(assembly,weight,1.);
+        for(int leg=0;leg<3;++leg){
+            const auto* data=gear_leg(transport.id,leg);
+            double bottom=0.,x0=100.,x1=-100.;
+            for(const auto& cell:skin)if(cell.bounds.part==NoseGear+leg)
+                for(const auto& q:cell.point){
+                    bottom=std::min(bottom,q.y);
+                    x0=std::min(x0,q.x);x1=std::max(x1,q.x);
+                }
+            check(std::abs(bottom+transport.gear_height_m-stroke)<.001,"wheel contact stroke");
+            check(std::abs(.5*(x1+x0)-data->axle.x)<.001,"wheel footprint offset");
+            const double row=leg?data->centre_spacing+2.*data->spacing:data->spacing;
+            check(std::abs(x1-x0-data->width-row)<.001,
+                  "missing transverse tyre");
+        }
+    }
+    for(const auto& cell:collision_skin(assembly,weight,0.))
+        check(cell.bounds.part<NoseGear || cell.bounds.part>GearR,"hidden wheel contact");
+    auto deformed_tail=[&](double shift){
+        Structure body(transport);
+        ElasticState flex{};
+        flex.tail_m=shift;
+        auto state=steady();
+        body.update(state,{},flex);
+        std::vector<Vec> points;
+        for(const auto& cell:collision_skin(body,state,0.))
+            if(cell.bounds.part==StabL || cell.bounds.part==StabR)
+                points.insert(points.end(),cell.point.begin(),cell.point.end());
+        return points;
+    };
+    const auto high=deformed_tail(.036),low=deformed_tail(-.036);
+    check(!high.empty() && high.size()==low.size(),"missing T-tail contact cells");
+    for(size_t i=0;i<high.size();i++)
+        check((high[i]-low[i]-Vec{0.,.072,0.}).length()<.00015,"fixed stabilizer and elevator disagree");
 }
 void panel_and_spray(){
     const auto& jet=airframe("B737-800");

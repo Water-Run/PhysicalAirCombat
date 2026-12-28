@@ -40,7 +40,7 @@ INTERIOR_TOKENS = (
     "drive shaft", "hydraulic", "battery", "generator", "tank",
 )
 GEAR_MOVING_LABELS = ("gear swing", "oleo", "wheel", "runway lens", "hub")
-DOOR_LABELS = ("hinged door", "forward leaf", "inner leaf")
+DOOR_LABELS = ("hinged door", "forward leaf", "inner leaf", "sliding door")
 GLASS_LABELS = ("glass", "shine", "combiner", "objective")
 
 

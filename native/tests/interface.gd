@@ -797,6 +797,13 @@ func _framing_route()->void:
                     bounds.position=p
                     first=false
                 else:bounds=bounds.expand(p)
+            var cover=h.page.get_node("FlightCover")
+            var caption:Rect2=cover.title_bounds
+            if not qa.ensure(caption.has_area() and cover.title_region.grow(1.).encloses(caption),"aircraft title overflow"):return
+            caption.position+=cover.get_global_rect().position
+            if h.performance.visible:
+                if not qa.ensure(not h.performance.get_global_rect().intersects(caption),"data covered title"):return
+            if setup[2] and not qa.ensure(caption.position.x>=292.,"map covered title"):return
             var used:=maxf(bounds.size.x/area.size.x,bounds.size.y/area.size.y)
             print("Framing ",id," ",setup," used ",used," projected ",bounds," room ",area)
             if not qa.ensure(not first and area.grow(1.).encloses(bounds) and used>.76,"aircraft crop or excess room"):return

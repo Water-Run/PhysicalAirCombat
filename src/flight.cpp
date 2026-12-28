@@ -260,6 +260,7 @@ void AircraftSlot::update_gear(Actuators& a){
         const double contribution=(i==0?.0046:.0074)*relative;
         drag+=contribution;
         yaw+=side*contribution*spec.main_y_m/spec.span_m;
+        if(!i)yaw+=strut.center.x*.0046*(relative+a.gear)/spec.span_m;
     }
     a.aero.drag+=drag;
     a.aero.yaw_bias+=yaw;

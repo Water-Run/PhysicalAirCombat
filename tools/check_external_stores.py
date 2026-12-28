@@ -140,11 +140,19 @@ def inspect(name):
     assert max(min(row["legs"]) for row in rows)>.999
     assert max(rows[-1]["legs"])<.001
     geometry=list(meshes(name))
-    nodes=json.loads((BAKE/(name+".json")).read_text("utf8"))["nodes"]
+    doc=json.loads((BAKE/(name+".json")).read_text("utf8"))
+    nodes=doc["nodes"]
     fixed=Surface(combine((p,f,m) for _,n,p,f,m in geometry
                           if n["part"]<13 and not n["props"].get("inside_part")))
     hooks={str(int(n["props"]["slot"])):n for n in nodes if n["name"]=="store" and "slot" in n["props"]}
     errors=check_sliders(rows,nodes,geometry,fixed)
+    if name=="J-10A":
+        from firebird_guard import closed_skin,probes
+        for row in (rows[0],rows[-1]):
+            report={}
+            probes(*closed_skin(doc,row["gear"]),report)
+            for tag,check in report.items():
+                if check["unexpected"]:errors.append((tag,"closed",row["tick"],check))
     for slot,code in header["stores"].items():
         hook=hooks[slot]
         assert hook["part"]==24+int(slot),(name,slot,hook["part"])

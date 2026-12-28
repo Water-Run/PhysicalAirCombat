@@ -23,6 +23,7 @@ var filters:Dictionary
 var titles:Array
 var pilots:Array
 var fleet:Array
+var profiles:Dictionary={}
 var fields:Array
 var side:float
 var choices:Array=[]
@@ -34,7 +35,8 @@ var pick_kind:=""
 var body:Control
 
 func setup(plan:Dictionary,state:Dictionary,options:Array,models:Array,sites:Array,
-           names:Array,left:float,_light:bool)->void:
+           names:Array,left:float,_light:bool,charts:Dictionary={})->void:
+    profiles=charts
     name="MissionLibrary"
     source=plan
     filters=state
@@ -68,6 +70,9 @@ func _include(row:Dictionary)->void:
     if filters.group!=0 and filters.group!=group:return
     choices.append(row)
 
+func _airliner(id:String)->bool:
+    return profiles.get(id,{}).get("role","")=="liner"
+
 func _candidates()->void:
     choices.clear()
     # Enumerate seats only for flyable models, with one rotation per
@@ -81,7 +86,7 @@ func _candidates()->void:
                     continue
                 var pool:Array=(fleet if filters.models.size()==1 else filters.models).duplicate()
                 pool.erase(id)
-                if kind!=4:pool=pool.filter(func(other):return other!="B737-800")
+                if kind!=4:pool=pool.filter(func(other):return not _airliner(other))
                 for j in pool.size():
                     var a:String=pool[j]
                     var b:String=pool[(j+1)%pool.size()] if pool.size()>1 else id
@@ -121,7 +126,7 @@ func _site(idx:int)->String:
     return str(f.name)+" "+str(f.end)
 
 func _title(plan:Dictionary)->String:
-    if plan.scenario==4 and "B737-800" in [plan.wingman,plan.opponent]:return "客机伴飞"
+    if plan.scenario==4 and (_airliner(plan.wingman) or _airliner(plan.opponent)):return "客机伴飞"
     if plan.scenario==4 and plan.wingman!=plan.opponent:return "异型编队"
     if plan.scenario==5:return "双机编组拦截"
     return titles[plan.scenario]

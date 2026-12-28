@@ -84,7 +84,7 @@ def overlap(grid, points, ppm):
         overlap+=np.count_nonzero(mask==3)
     if not union:
         raise ValueError("empty projection")
-    return {"iou":round(float(overlap)/union,5),"excess_m2":round(float(extra)/ppm**2,4),
+    return {"iou":round(float(overlap)/float(union),5),"excess_m2":round(float(extra)/ppm**2,4),
             "missing_m2":round(float(missing)/ppm**2,4)}
 
 

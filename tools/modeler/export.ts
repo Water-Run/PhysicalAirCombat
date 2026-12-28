@@ -13,6 +13,7 @@ import {DragonFinish} from "./firebird_finish";
 import {FirebirdCockpit} from "./firebird_cockpit";
 import {Eagle} from "./eagle";
 import {Boeing} from "./boeing";
+import {Trident} from "./trident";
 import {Jet} from "./aircraft";
 import {Cockpit} from "./cockpit";
 import {parked} from "./mechanics";
@@ -182,6 +183,13 @@ export function bakeSelected(entries:string[]) {
     const cabin=new Cockpit("J-7G");
     cabin.update(initialPanel("J-7G"));
     bake("J-7G.pit",cabin.root,[],[0,0,0]);
+  }
+  if(!entries.length||entries.includes("Trident-1E")){
+    const liner=new Trident();
+    const pose=parked();
+    pose.compression=[0,0,0];
+    liner.pose(pose);
+    bake("Trident-1E",liner.root,liner.parts,liner.eye);
   }
   if(!entries.length||entries.includes("B737-800")){
     const liner=new Boeing();

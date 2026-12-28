@@ -154,7 +154,7 @@ func run()->void:
     var models:=OS.get_cmdline_user_args()
     var clean_only:=models.has("--geometry-only")
     if clean_only:models.remove_at(models.find("--geometry-only"))
-    if models.is_empty():models=PackedStringArray(["F-20","MiG-29A","F-5A","J-7G","B737-800","F-15C","J-12"])
+    if models.is_empty():models=PackedStringArray(["F-20","MiG-29A","F-5A","J-7G","B737-800","F-15C","J-12","J-10A","Trident-1E"])
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
     for id in models:
         model=id
@@ -261,7 +261,7 @@ func run()->void:
             var f:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"start","config":{"aircraft":model,"scenario":0,"weather":0,"assist":false,"assistLevel":0}})))
             if not f.get("ok",false):
                 # Liners are AI-only airframes, so the sim refuses a player start by design.
-                check(model in ["F-5A","B737-800","J-12"] or String(f.get("error",""))=="AI-only seat","cannot fly test case")
+                check(not bool(profiles[model].get("player",false)) and str(f.get("error","")) in ["No player seat","AI-only seat","Not a player seat"],"cannot fly test case")
                 break
             for k in 20:
                 f=JSON.parse_string(sim.exchange(JSON.stringify({"op":"frame","steps":10,"axes":{"pitch":sign_*.85,"roll":.21,"yaw":.46,"throttle":.88}})))

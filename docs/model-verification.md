@@ -177,8 +177,8 @@ F-20、F-5A 的起落架分别从 `data/gear` 取轮径、轮轴、支点和收�
 
 | 首次离体 | 继续接地后 |
 | --- | --- |
-| ![歼十二，第 331 步](media/sheet-J-12-46-first.webp) | ![同一片翼面，第 480 步](media/sheet-J-12-46-last.webp) |
-| 歼-12，569 格，135.8 kg | 516 格，120.4 kg |
+| ![歼十二，第 346 步](media/sheet-J-12-46-first.webp) | ![同一片翼面，第 480 步](media/sheet-J-12-46-last.webp) |
+| 歼-12，256 格，52.7 kg | 228 格，47.0 kg |
 | ![歼七，第 308 步](media/sheet-J-7G-55-first.webp) | ![同一片翼面，第 480 步](media/sheet-J-7G-55-last.webp) |
 | 歼-7G，490 格，168.3 kg | 451 格，150.4 kg |
 

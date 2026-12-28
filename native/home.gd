@@ -1154,6 +1154,8 @@ func _hero()->void:
         cover.expanded=expanded_fleet
         cover.setup(model,charts.get(model,{}),aircraft_options,false,_select_model,_toggle_music,preferences.bgm)
         _performance(156. if expanded_fleet else 87.)
+        cover.name="FlightCover"
+        cover.reserve(expanded_map,performance if is_instance_valid(performance) else null)
         if expanded_map:
             C.divider(page,24.,137.,256.,147.+PLACES.size()*48.,C.BASE)
         var choose:=C.button(page,LABELS.STRAIT_TITLE if expanded_map else "",24.,137.,256. if expanded_map else 54.,52.,func():
@@ -1774,7 +1776,7 @@ func _scenarios()->void:
     C.place(page,library,0.,64.,size.x,size.y-64.)
     library.notice.connect(notice.emit)
     library.apply_plan.connect(_use_plan)
-    library.setup(config,task_state,aircraft_options,catalog,fields,MISSION,side,_light_scheme())
+    library.setup(config,task_state,aircraft_options,catalog,fields,MISSION,side,_light_scheme(),charts)
     primary=library.primary
     _call_to_action(primary)
 

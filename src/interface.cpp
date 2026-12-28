@@ -491,6 +491,7 @@ json inspect_components(const AircraftSlot& a){
             {"payload",rounded(p.payload)},{"peakG",rounded(a.peak_load[i])},{"water",rounded(a.water.fill[i])},
             {"load",vector(p.applied_load)},{"airForce",vector(p.air_force)},{"airMoment",vector(p.air_moment)},
             {"airflow",vector(p.incident)},{"rootRatio",rounded(p.bending_ratio)},{"center",vector(p.center)},{"half",vector(p.half)}};
+        if(p.frame_shear_j>0.)row["frameShearJ"]=rounded(p.frame_shear_j,100.);
         auto& children=row["equipment"]=json::object();
         for(const auto& unit:a.structure.installed())if(unit.fit->carrier==i){
             children[unit.fit->key]={{"health",p.detached?0.:rounded(unit.health,10000.)},

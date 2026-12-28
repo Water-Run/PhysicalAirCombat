@@ -60,8 +60,12 @@ def axle_check(key, legs, nodes, samples):
             wheels.sort(key=lambda i: nodes[i]["local"][11])
         # Catch offset hubs on a nominally correct spin centre. These hubs
         # would orbit the axle as the tyres rolled.
-        if len(legs) > 3 or len(wheels) > 1:
-            offsets = [-.5*tyre["spacing"], .5*tyre["spacing"]] if tyre["count"] == 2 else [0.]
+        if len(legs) > 3 or len(wheels) > 1 or tyre["count"]==4 or (k==0 and leg["axle"][0]!=0.):
+            offsets = [(j-.5*(tyre["count"]-1))*tyre["spacing"] for j in range(tyre["count"])]
+            if tyre["count"]==4:
+                inner=.5*tyre.get("centre_spacing",tyre["spacing"])
+                outer=inner+tyre["spacing"]
+                offsets=[-outer,-inner,inner,outer]
             for i in wheels:
                 hubs = sorted(n["local"][9:] for n in nodes if n["parent"] == i and n["name"] == "hub")
                 require(len(hubs) == len(offsets) and
@@ -89,7 +93,8 @@ def axle_check(key, legs, nodes, samples):
             x, y, z = axle-pivot-link
             u = np.clip((folded-.055)/.82, 0., 1.)
             compression = sample.get("compression", [0.]*3)[k] if k < 3 else 0.
-            y += np.clip(rotation["shorten_m"]*u*u*(3-2*u)+compression, 0., -y*.54)
+            delta=(rotation["shorten_m"]-rotation.get("extend_m",0.))*u*u*(3-2*u)
+            y += np.clip(delta+compression, min(0.,delta), -y*.54)
             x, y = x*np.cos(roll)-y*np.sin(roll), y*np.cos(roll)+x*np.sin(roll)
             for j, wheel in enumerate(wheels):
                 aft = z + j*tyre["axle_spacing"]
@@ -105,9 +110,12 @@ def axle_check(key, legs, nodes, samples):
         require(error < .002, f"{key} leg {k}: axle displaced {error:.5f} m")
     nose = next(i for i, n in enumerate(nodes) if n["name"] == "wheel" and n["part"] == 13)
     clean = next(s for s in reversed(samples) if s["phase"] == "clean" and max(s["legs"]) < .01)
-    z = clean["matrices"][str(nose)][11]
-    direction=1. if legs[0]["retract"]["pitch_deg"]<0. else -1.
-    require((z-legs[0]["axle"][2])*direction>.4, f"{key}: nose wheel retracts away from bay")
+    rotation=legs[0]["retract"]
+    lateral=abs(rotation["roll_deg"])>abs(rotation["pitch_deg"])
+    dim=0 if lateral else 2
+    direction=np.sign(rotation["roll_deg"] if lateral else -rotation["pitch_deg"])
+    displacement=clean["matrices"][str(nose)][9+dim]-legs[0]["axle"][dim]
+    require(displacement*direction>.4, f"{key}: nose wheel retracts away from bay")
 
 
 def rack_clearance(doc, frames, poses):
@@ -223,7 +231,7 @@ def check(key):
     require(all(set(row["matrices"]) == ids for row in poses), f"{key}: disappearing actuator")
     for i in ids:
         require(int(i) < len(nodes) and (nodes[int(i)].get("binding") or nodes[int(i)]["name"]), f"{key} unknown actuator {i}")
-    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C","J-12","A340-313"):
+    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C","J-12","A340-313","J-10A","Trident-1E"):
         legs = json.loads((ROOT/"data/gear"/(key+".json")).read_text("utf8"))["legs"]
         axle_check(key, legs, nodes, poses)
 
@@ -402,7 +410,7 @@ def check(key):
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("models",nargs="*",default=["F-20","MiG-29A","F-5A","J-7G","F-15C","J-12","B737-800"])
+    cli.add_argument("models",nargs="*",default=["F-20","MiG-29A","F-5A","J-7G","F-15C","J-12","B737-800","J-10A","Trident-1E"])
     failures=[]
     for key in cli.parse_args().models:
         try:

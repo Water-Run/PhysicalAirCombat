@@ -90,6 +90,7 @@ struct PartState : FuelSpray {
     double stress=0, fatigue=0, mount=1;
     Vec breach{};
     double local_work=0.;
+    double frame_shear_j=0.; // cumulative share of contact work in pierced bulkheads
     double residual_strain=0.,opened_m2=0.;
     double plastic_loss=0.; // Mass-weighted part of the surviving stock already yielded
     bool breached=false,contained=false,internal_engine=false;
@@ -254,6 +255,7 @@ public:
     Vec station_point(int index) const;
     double cowl(int side) const {return intake_.at(side);}
     double brake() const {return speed_brake_;}
+    double tail_displacement() const {return tail_displacement_m_;}
     // Summed contact force and moment for a single solver subdivision.
     struct Bearing { Vec force{},moment{}; };
     double contact_limit(int id,Vec point,Vec demand,Bearing& carried);
@@ -368,7 +370,7 @@ private:
     // exposed area independently of the deeper load-bearing volume.
     std::array<std::vector<Opening>,Pylon0> openings_;
     double shear_skin(int id,Vec hit,Vec impulse,double radius,double work);
-    double crush_solid(int id,Vec hit,double radius,double work);
+    double crush_solid(int id,Vec hit,double radius,double work,Vec impulse={},double* motion_work=nullptr);
     void prune_span(int side);
     void count_cycle(Link& link,double signed_ratio);
     std::vector<SkinLoss> skin_loss_;
@@ -378,6 +380,7 @@ private:
     double last_sweep_=0.;
     std::array<double,2> intake_{};
     double speed_brake_=0.;
+    double tail_displacement_m_=0.;
     Physiology pilot_;
     std::array<double,part_count> baseline_mass_{};
     bool terminal_=false;

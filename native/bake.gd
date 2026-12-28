@@ -21,7 +21,7 @@ func _initialize() -> void:
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://generated"))
     var names := OS.get_cmdline_user_args()
     if names.is_empty():
-        names = PackedStringArray(["F-20", "F-20.pit", "MiG-29A", "MiG-29A.pit", "J-7G", "J-7G.pit","F-15C","F-15C.pit","J-10A","J-10A.pit","J-12", "B737-800", "F-5A", "F-5E"])
+        names = PackedStringArray(["F-20", "F-20.pit", "MiG-29A", "MiG-29A.pit", "J-7G", "J-7G.pit","F-15C","F-15C.pit","J-10A","J-10A.pit","J-12", "B737-800", "Trident-1E", "F-5A", "F-5E"])
         for i in range(2,preload("res://designations.gd").STORES.size()):names.append("store-"+str(i))
     for key in names:
         if not FileAccess.file_exists(folder + "/" + key + ".scene.json"):
@@ -192,6 +192,7 @@ func bake_model(key: String) -> void:
         nodes[0].set_meta("profiles",profiles)
     file.close()
     nodes[0].set_meta("eye",vector(doc.eye))
+    if fleet.has(key):nodes[0].set_meta("role",fleet[key].get("role",""))
     if not wing.is_empty():
         nodes[0].set_meta("plan",wing)
     nodes[0].set_meta("type",key)

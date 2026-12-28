@@ -49,8 +49,8 @@ void registry_validation() {
 void initial_pack() {
     Registry registry;
     register_initial_aircraft(registry);
-    check(registry.all().size() == 59 && registry.all()[0].id=="F-20", "initial pack / default aircraft");
-    for (const char* id : {"F-5E", "MiG-21bis", "F-104G", "C-130H", "B737-800"}) {
+    check(registry.all().size() == 60 && registry.all()[0].id=="F-20", "initial pack / default aircraft");
+    for (const char* id : {"F-5E", "MiG-21bis", "F-104G", "C-130H", "B737-800", "Trident-1E"}) {
         const auto* ai = registry.find(id);
         check(ai && ai->seat == Seat::ai_only && ai->modes == 0, "missing AI-only seat");
         rejects([&] { ModePanel panel(*ai); }, "player can enter an AI aircraft");

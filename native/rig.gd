@@ -293,8 +293,16 @@ func _index(node: Node3D,in_duct:=false) -> void:
     if label=="plume":
         _jet(node,engine)
         return
+    # A separate elevator is hinged to a flexible carrier. Apply the
+    # vertical mode once, to the carrier bearing both fixed skin and flap.
+    if part in [9,10] and node==parts[part]:
+        for child in node.get_children():
+            if child.get_meta("label","")=="elevator journal":
+                label="tail carrier"
+                node.set_meta("carries_elevator",true)
+                break
     if label in ["gear swing","hinged door","oleo","upright fork","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
-            "aileron","stabilator","rudder","airbrake","dorsal brake","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
+            "aileron","stabilator","tail carrier","rudder","airbrake","dorsal brake","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
             "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose"] or node.get_meta("followsWing",false):
         var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
@@ -365,7 +373,7 @@ static func exhaust_volume(r:float,depth:float,variation:float)->MeshInstance3D:
     return plume
 
 func _jet(frame: Node3D,index: int) -> void:
-    if id=="B737-800":return
+    if asset.get_meta("role","")=="liner" or id in ["B737-800","Trident-1E","A340-313"]:return
     var r:=.579 if id=="F-15C" else .499 if mig else (.435 if id=="F-20" else .335 if id=="J-7G" else .282 if id=="F-5A" else .313)
     if frame.has_meta("extension"):
         r=float(frame.get_meta("extension"))
@@ -607,7 +615,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     if not mig:projector.light_energy=11.2 if p.get("landing",false) else 3.7
             "oleo":
                 var shorten:=float(k[3]) if not k.is_empty() else (.36*lift if mig and part==13 else 0.)
-                node.position.y=-action.extension+clampf((p.compression[leg] if leg<3 else 0.)+shorten,0.,action.extension*.54)
+                # A negative shortening is a telescoping extension commanded
+                # by the mechanical linkage during retraction.
+                node.position.y=-action.extension+clampf((p.compression[leg] if leg<3 else 0.)+shorten,minf(shorten,0.),action.extension*.54)
                 node.rotation.y=-float(p.get("noseSteer",a[0]*.52*(1.-lift))) if part==13 else float(k[2]) if not k.is_empty() else side*lift*PI*.5 if mig else 0.
                 # The swivel is about the axle centre. Without this
                 # compensation the offset fork sweeps the tyre through
@@ -632,9 +642,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 if telemetry.get("irst",false) and telemetry.get("powered",false):
                     node.rotation.y=-deg_to_rad(telemetry.get("scanAngle",0.))*.7
             "flap","leading edge","aileron":node.transform=base
+            "tail carrier":node.position=base.origin+Vector3.UP*float(p.tailFlex)
             "stabilator":
                 node.basis=Basis(action.axis,servo[3] if not servo.is_empty() else 0.)*base.basis
-                node.position=base.origin+Vector3.UP*float(p.tailFlex)
+                node.position=base.origin if node.get_parent().get_meta("carries_elevator",false) else base.origin+Vector3.UP*float(p.tailFlex)
             "rudder": node.basis=Basis(action.axis,servo[4] if not servo.is_empty() else 0.)*base.basis
             "airbrake": node.rotation.x=.91*a[5]
             "dorsal brake":
