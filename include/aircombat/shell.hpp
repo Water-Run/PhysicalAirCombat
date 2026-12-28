@@ -22,6 +22,10 @@ struct ShellProfile {
     // Fixed appendage carried by the same material grid and mass as
     // the tail barrel. Do not expand its inertia box to fill empty space.
     std::span<const Section> ventral{};
+    // Zero is the existing all-moving tail. A swept hinge splits the
+    // elevator from a fixed stabilizer carried by the same structure.
+    double elevator_sweep{};
+    std::span<const Section> dorsal_duct{};
     explicit operator bool()const{return !rows.empty();}
     static ShellProfile lookup(const Airframe& spec,int id);
     void bounds(Vec& center,Vec& half)const;

@@ -5,6 +5,7 @@
 #include <aircombat/motion.hpp>
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace aircombat {
 namespace {
@@ -99,8 +100,10 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
         if(id==StabL || id==StabR){
             Vec pin=shell.tail_pin;
             pin.x*=shell.side;
-            const Vec axis=Vec{1.,shell.side*shell.tail_slope,0.}.normalized();
-            q=pin+rotate(q-pin,axis,rail.elevator.angle);
+            const Vec axis=Vec{1.,shell.side*shell.tail_slope,shell.side*shell.elevator_sweep}.normalized();
+            if(shell.elevator_sweep==0. || (std::abs(p.x)>=std::abs(pin.x) &&
+                                          p.z>pin.z+(p.x-pin.x)*axis.z/axis.x))
+                q=pin+rotate(q-pin,axis,rail.elevator.angle);
         }else if(id==FinL || id==FinR){
             const auto on_hinge=[&](double y){
                 for(size_t k=1;k<rows.size();++k)if(rows[k].station>=y){
@@ -225,9 +228,35 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
             }
         }
         const auto& grid=structure.volume(id);
+        if(wheel && !grid.lost){
+            // The ground solver uses one resultant per leg. Aircraft to
+            // aircraft contact needs the actual offset tyre footprints,
+            // including swivel, extension and steering about the axle.
+            const auto* set=gear_leg(spec.id,leg);
+            if(set && set->transverse_count){
+                constexpr int slices=6;
+                const double steering=leg?hinge.swivel:-f.wheels[0].steer_rad;
+                for(int tyre=0;tyre<set->transverse_count;++tyre){
+                    const double x=(tyre-.5*(set->transverse_count-1))*set->spacing;
+                    for(int j=0;j<slices;++j){
+                        auto& cell=result.emplace_back();
+                        for(int bit=0;bit<8;++bit){
+                            const double a=std::numbers::pi*((j+(bit>>2))/double(slices)-.5);
+                            const Vec q{x+((bit&1)?.5:-.5)*set->width,
+                                (bit&2?1.:-1.)*set->radius*std::cos(a),set->radius*std::sin(a)};
+                            const auto rest=set->axle+rotate(q,{0.,1.,0.},steering);
+                            cell.point[bit]=hinge.point(structure.material_point(id,rest),f.wheels[leg].compression_m)+load;
+                        }
+                        cell.fit(id);
+                    }
+                }
+            }
+        }
         if(shell){
             const auto start=result.size();
             contact_loft(result,shell,structure,id,load);
+            if(!shell.dorsal_duct.empty())
+                contact_loft(result,{shell.dorsal_duct,ShellProfile::Body},structure,id,load);
             if(!shell.ventral.empty()){
                 contact_loft(result,{shell.ventral,ShellProfile::Upright},structure,id,load);
                 if(std::abs(shell.ventral.front().shift)>1.e-6)

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/structure.hpp>
+#include <aircombat/gear.hpp>
 #include <aircombat/shell.hpp>
 
 #include <algorithm>
@@ -156,9 +157,15 @@ Structure::Structure(const Airframe& a):spec_(a) {
     const bool mig=a.id=="MiG-29A";
     const double h=a.gear_height_m;
     const double cy=mig?.718:0;
+    const bool rear_trijet=a.role==Role::liner && a.engine_count==3 &&
+        a.units[0].point.z>.17*l && a.units[1].point.z>.17*l && a.units[2].point.z>.17*l;
     module(Keel,-1, {0,cy*.55,-l*.047},{b*.162,h*.291,l*.218});
     module(Nose,Keel,{0,cy,-l*.427},{b*.115,h*.223,l*.16});
     module(Tail,Keel,{0,-cy*.23,l*.248},{b*.141,h*.202,l*.128});
+    // The high stabilizer is bolted to the fin. Its parent has to exist
+    // before the material ties for either horizontal panel are created.
+    if(rear_trijet)
+        module(FinL,Tail,{0.,h*.732,l*.31},{.19,h*.523,l*.07});
     for(int i=0;i<2;++i){
         const int d=i?1:-1;
         const auto& plan=a.plan;
@@ -178,14 +185,16 @@ Structure::Structure(const Airframe& a):spec_(a) {
         const double size=std::clamp(b/4.5,.84,7.);
         const double tail_x=a.canard?-.175:.307;
         if(a.id!="Mirage-2000C" && a.id!="F-117A" && a.id!="SR-71A" && a.id!="Tu-144D")
-            module(StabL+i,a.canard?Keel:Tail,{d*b*(a.canard?.315:.414),mig?-.332:a.canard?.43:.04,l*tail_x},
+            module(StabL+i,a.canard?Keel:rear_trijet?FinL:Tail,{d*b*(a.canard?.315:.414),mig?-.332:a.canard?.43:.04,l*tail_x},
                    {b*(a.canard?.168:.208),.083*size,l*(a.canard?.032:.058)});
-        if(a.twin_fin || i==0)
+        if(!rear_trijet && (a.twin_fin || i==0))
             module(FinL+i,Tail,{a.twin_fin?d*(mig?1.745:b*.301):0.,h*.732,l*.261},
                    {.108*size,h*.523,l*.07});
-        module(GearL+i,Keel,{d*a.main_y_m,-h*.65,a.main_x_m},{.152,h*.341,.265});
+        module(GearL+i,rear_trijet?RootL+i:Keel,{d*a.main_y_m,-h*.65,a.main_x_m},{.152,h*.341,.265});
     }
-    module(NoseGear,Keel,{0,-h*.52,a.nose_x_m},{.125,h*.469,.22});
+    const auto* nose_leg=gear_leg(a.id,0);
+    const double offset=nose_leg?nose_leg->axle.x:0.;
+    module(NoseGear,rear_trijet?Nose:Keel,{offset,-h*.52,a.nose_x_m},{.125,h*.469,.22});
     for (int i=0;i<a.engine_count;++i) {
         const auto& fit=a.units[i];
         const Vec mount=fit.point;
@@ -193,7 +202,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
         const bool pod=x>a.plan.ribs[0].span+.02*b && a.role!=Role::fighter;
         // The F-20 rear nozzle is attached to the aft engine cradle.
         // If this station is torn away the nozzle cannot hang off the nose.
-        const int support=pod?(x>a.plan.ribs[a.plan.division].span?WingL:RootL)+(mount.x>0.):
+        const int support=rear_trijet?Tail:pod?(x>a.plan.ribs[a.plan.division].span?WingL:RootL)+(mount.x>0.):
                           (a.id=="F-20"?Tail:Keel);
         // The reference station is the exhaust/propeller for a buried unit
         // and the nacelle station for a pod. Preserve all lateral offsets.

@@ -86,7 +86,7 @@ def term(parent, expr):
 
 
 def engine(name, spec):
-    e = ET.Element("turbine_engine", name=name)
+    e = ET.Element("turbine_engine", name=spec.get("display_name",name))
     child(e, "milthrust", spec["mil_kn"] * 1000 * LBF, "LBS")
     child(e, "maxthrust", spec["wet_kn"] * 1000 * LBF, "LBS")
     for tag, value in [
@@ -170,12 +170,15 @@ def airframe(name, a):
     gear = child(root, "ground_reactions")
     gross = a["mass_empty_equipped_kg"] + .75*a["fuel_capacity_kg"]
     compression=a.get("reference_compression_m",.112)
+    offset=a.get("nose_offset_m",0.)
     assert 0.<compression<.5*height
     for index,side in enumerate([0, -1, 1]):
         wheel = child(gear, "contact", type="BOGEY", name=["Nose", "Left", "Right"][index])
-        loc(wheel, (main if side else nose, side*track, -height))
-        # Each strut carries its own fraction of the nominal static load.
-        load = gross * ((-nose * .5 if side else main)/(main - nose))
+        loc(wheel, (main if side else nose, side*track if side else offset, -height))
+        # Balance both pitch and roll of the nominal static reactions.
+        # A port nose contact carries part of the port-side weight.
+        load = gross * ((.5*(-nose-side*offset*main/track) if side else main)/(main-nose))
+        assert load>0.
         stiffness = load * 9.80665 / compression
         child(wheel, "static_friction", .83)
         child(wheel, "dynamic_friction", .65)
@@ -289,6 +292,11 @@ def exterior_sections(profiles):
             arrays["ventral"]=shell["ventral"]
         if "fan" in shell:
             arrays["nacelle"]=shell["fan"]+shell["fanTail"]
+        if "centreEngine" in shell:
+            assert profiles[model]["engine_count"]==3
+            arrays["centre_engine"]=shell["centreEngine"]
+        if "dorsalLoft" in shell:
+            arrays["dorsal_duct"]=shell["dorsalLoft"]
         if shell.get("tip"):
             arrays["tip"]=shell["tip"]
         out.append(f'    if(spec.id=="{model}")'+"{")
@@ -315,15 +323,21 @@ def exterior_sections(profiles):
         hinge=shell.get("rudder",[.74,2.55,9.18])
         joint=", ".join(val(x) for x in tail)
         fin=", ".join(val(x) for x in hinge)
+        horizontal="        case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.,{"+joint+"},"+val(slope)
+        if "elevatorSweep" in shell:
+            horizontal+=",{},{}, "+val(shell["elevatorSweep"])
+        fittings="".join("result."+key+"="+key+";" for key in ("ventral","dorsal_duct") if key in arrays)
         out.extend([
             "        switch(id){",
             "        case Nose:return {nose};",
             "        case Keel:return {keel};",
-            ("        case Tail:{ ShellProfile result{aft};result.ventral=ventral;return result; }"
-             if "ventral" in arrays else "        case Tail:return {aft};"),
-            "        case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.,{"+joint+"},"+val(slope)+"};"])
+            ("        case Tail:{ ShellProfile result{aft};"+fittings+"return result; }"
+             if fittings else "        case Tail:return {aft};"),
+            horizontal+"};"])
         if "nacelle" in arrays:
             out.append("        case MotorL:case MotorR:return {nacelle,Body,spec.units[id-MotorL].point,id==MotorL?-1.:1.};")
+        if "centre_engine" in arrays:
+            out.append("        case ExtraMotor:return {centre_engine,Body,spec.units[2].point};")
         sides="case FinL:case FinR:" if profiles[model]["form"] in fleet.FINS else "case FinL:"
         out.append("        "+sides+"return {fin,Upright,{},id==FinL?-1.:1.,{},0.,{"+fin+"}};")
         if "tip" in arrays:
@@ -337,8 +351,11 @@ def generate():
     engines = json.loads((DATA / "engines.json").read_text("utf-8"))
     profiles,engines=fleet.generate(profiles,engines)
     for gear_file in (DATA/"gear").glob("*.json"):
-        stroke=json.loads(gear_file.read_text("utf8")).get("reference_compression_m")
+        gear=json.loads(gear_file.read_text("utf8"))
+        stroke=gear.get("reference_compression_m")
         if stroke is not None:profiles[gear_file.stem]["reference_compression_m"]=stroke
+        lateral=gear["legs"][0]["axle"][0]
+        if lateral:profiles[gear_file.stem]["nose_offset_m"]=lateral
     yield ROOT/"src/aircraft/shells.inc",exterior_sections(profiles)
     eagle = json.loads((DATA/"shells/F-15C.json").read_text("utf8"))
     pivots = ["// SPDX-License-Identifier: GPL-3.0-or-later",
