@@ -99,7 +99,7 @@ func populate(fleet:Dictionary,fields:Array)->void:
         var mass:=float(p.mass_empty_equipped_kg)
         var fuel:=float(p.fuel_capacity_kg)
         var length:=float(p.length_m)
-        var name_:=str(code)
+        var name_:=preload("res://designations.gd").short_name(code)
         var lever:=absf(float(p.contact_m[1])-float(p.contact_m[2]))
         var ratio:=span*span/area
         add("机型数据","%s 的翼展 %.2f 米，机长 %.2f 米。正面和侧面的轮廓，哪个方向占用的空间更大？"%[name_,span,length])

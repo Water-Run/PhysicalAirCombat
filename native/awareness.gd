@@ -154,7 +154,7 @@ func _draw()->void:
         var hide_enemy:bool=int(options.label_filter)==2
         if not hide_friend:_marker(size*Vector2(.557,.304),Vector2.UP,true,NAMES.title(frame.id,options.naming),1784.,2610.,197.,true,false)
         if not hide_enemy:_marker(Vector2.ZERO,Vector2(1.,-.322),false,"目标 02",5040.,3230.,229.,false,false)
-        if options.get("own_marker",true):_marker(size*Vector2(.5,.53),Vector2.ZERO,true,"本机  "+frame.id,0.,1780.,142.,true,false,"preview",preview_box)
+        if options.get("own_marker",true):_marker(size*Vector2(.5,.53),Vector2.ZERO,true,"本机  "+NAMES.title(frame.id,options.naming),0.,1780.,142.,true,false,"preview",preview_box)
         if options.feedback:
             var sample:String=["本机受损","本机受损  右外翼","03:10.125   本机受损  右外翼   整机 93.5 %"][int(options.get("feedback_level",1))]
             _toast(sample,C.WARN)

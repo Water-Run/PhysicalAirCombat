@@ -79,6 +79,7 @@ const CLOCK_SPEED:=[0.,.5,1.,3.,10.,60.,200.]
 const HELP_NAMES:=["直接操纵","增稳","增稳与过载保护"]
 var flight_options:=false
 var appearance_open:=false
+var language_open:=false
 const CARD_INFO=preload("res://performance_card.gd")
 var performance:CARD_INFO
 var mode_buttons:Array[Button]=[]
@@ -136,7 +137,7 @@ func _physics_options(x:float,w:float)->void:
     C.field(page,["绝对可靠","真实","高故障率","极不可靠"],config.reliability,b,453.,cell,46.,
         func(i):_value("reliability",i))
     _field_title("已飞小时",x,525.,cell)
-    _field_title("设计寿命  ·  "+config.aircraft,b,525.,cell)
+    _field_title("设计寿命  ·  "+LABELS.short_name(config.aircraft),b,525.,cell)
     _focus_mark("lifeHours",x,525.,cell,76.)
     if automatic:C.label(page,"随机 · 临近退役" if config.wearMode==2 else "随机 · 全寿命区间",x,555.,cell,46.,17,C.PALE)
     else:_numeric("lifeHours",x,555.,cell,0.,300000.,"h")
@@ -342,7 +343,7 @@ func _flight() -> void:
         func():plan_changed.emit("environment"),"selected" if live else "default","cloud",16)
     source.tooltip_text="按所选机场获取 Open-Meteo 天气和当地时间。点击切换手动或联网。"
     _field_title("驾驶机型",x,top,w)
-    C.field(page,aircraft_options,aircraft_options.find(config.aircraft),x,top+label_h,w,box,
+    C.field(page,aircraft_options.map(LABELS.title),aircraft_options.find(config.aircraft),x,top+label_h,w,box,
         func(i):_select_model(aircraft_options[i]))
     _field_title("任务",x,top+1.*interval,w)
     C.field(page,MISSION,int(config.scenario),x,top+1.*interval+label_h,w,box,func(i):config.scenario=i;plan_changed.emit("scenario"))
@@ -377,7 +378,7 @@ func _flight() -> void:
             var xx:=x+i*(width+8.)
             _field_title(["本方僚机","对方长机","对方僚机"][i],xx,top+5.*interval,width)
             var selected:=catalog.find(config.get(key,config.wingman))
-            var field:=C.field(page,catalog,selected,xx,top+5.*interval+label_h,width,box,func(j):
+            var field:=C.field(page,catalog.map(LABELS.short_name),selected,xx,top+5.*interval+label_h,width,box,func(j):
                 if key=="wingman" and not config.has("opposingWingman"):config.opposingWingman=config.wingman
                 config[key]=catalog[j])
             field.add_theme_font_size_override("font_size",15)
@@ -385,11 +386,11 @@ func _flight() -> void:
         _field_title("编队二号" if int(config.scenario)==4 else "对手",x,top+5.*interval,half)
         _field_title("编队三号" if int(config.scenario)==4 else "飞控",x+half+14,top+5.*interval,half)
         if int(config.scenario)==8:
-            C.field(page,catalog,catalog.find(config.opponent),x,top+5.*interval+label_h,half,box,func(i):config.opponent=catalog[i])
+            C.field(page,catalog.map(LABELS.short_name),catalog.find(config.opponent),x,top+5.*interval+label_h,half,box,func(i):config.opponent=catalog[i])
             C.field(page,HELP_NAMES,config.assistLevel,x+half+14,top+5.*interval+label_h,half,box,func(i):_value("assistLevel",i))
         else:
-            C.field(page,catalog,catalog.find(config.wingman),x,top+5.*interval+label_h,half,box,func(i):config.wingman=catalog[i])
-            C.field(page,catalog,catalog.find(config.opponent),x+half+14.,top+5.*interval+label_h,half,box,func(i):config.opponent=catalog[i])
+            C.field(page,catalog.map(LABELS.short_name),catalog.find(config.wingman),x,top+5.*interval+label_h,half,box,func(i):config.wingman=catalog[i])
+            C.field(page,catalog.map(LABELS.short_name),catalog.find(config.opponent),x+half+14.,top+5.*interval+label_h,half,box,func(i):config.opponent=catalog[i])
     else:
         _field_title("键鼠飞行辅助",x,top+5.*interval,half)
         _field_title("飞行员过载耐受",x+half+14.,top+5.*interval,half)
@@ -419,6 +420,7 @@ const DIR=preload("res://directory.gd")
 const EXHIBIT=preload("res://store_manual.gd")
 const PREFS:=[
     ["view","界面","视角与界面","镜头 视野 红视 黑视 摄影 单位 飞行信息条 主体 残件 机型代号 观察 主页预览 相机 camera view HUD"],
+    ["language","界面","语言与命名","机型 型号 别名 代号 中文 英语 北约 华约 本国 猛龙 支点 language name NATO"],
     ["appearance","界面","外观","主题色 深浅色 系统 日出日落 IBM 蓝 深色 浅色 皮肤 theme color"],
     ["labels","界面","标记与信息","标签 其他飞机 传感器航迹 仅显示 敌我 距离 屏外 提示 消息 本机 marker labels"],
     ["media","设备","画面与声音","视场角 画质 分辨率 渲染比例 TAA 体积云 抗锯齿 操纵轴 振动 触屏 陀螺仪 音量 音乐 音效 提示音 声场 FOV audio"],
@@ -433,8 +435,9 @@ const SETTING_ITEMS:=[
     ["view:observe_attached","界面","视角与界面 · 观察挂架上的挂载","挂架 观察主体"],
     ["view:observe_fragments","界面","视角与界面 · 观察残件","残片 碎片 残骸"],
     ["view:photo","界面","视角与界面 · 摄影模式启动","摄影 Shift+P 巡游"],
-    ["view:localized_names","界面","视角与界面 · 代号语言","原文 原语言 翻译 自由战士"],
-    ["view:naming","界面","视角与界面 · 机型与挂载代号","北约 华约 中国 代号 别名 NATO"],
+    ["language:localized_names","界面","语言与命名 · 机型语言","原文 原语言 翻译 自由战士"],
+    ["language:domestic_aliases","界面","语言与命名 · 本国别名","仅本国机体使用本国别名 其他使用北约 火鸟 猛龙 歼十"],
+    ["language:naming","界面","语言与命名 · 机型与挂载代号","北约 华约 中国 代号 别名 NATO"],
     ["view:external_cabin","界面","视角与界面 · 机外视角的舱内反馈声","真实 座舱 开关声 听音"],
     ["view:scene_location","界面","视角与界面 · 主页预览位置","预览 福州 机场 地点"],
     ["appearance:palette","界面","外观 · 深浅色策略","系统 日出日落 浅色 深色 theme palette"],
@@ -575,6 +578,7 @@ func _pick_entry(key:String,related:=false)->void:
             return
         flight_options=group=="physics"
         appearance_open=group=="appearance"
+        language_open=group=="language" or focused_setting in ["naming","localized_names","domestic_aliases"]
         media_open=group=="media"
         agent_open=group=="agent"
         if from_labels:_navigate(3);return
@@ -591,7 +595,7 @@ func _pick_entry(key:String,related:=false)->void:
     else:redraw_page()
 
 func _settings()->void:
-    _directory(PREFS,"agent" if agent_open else "appearance" if appearance_open else "physics" if flight_options else "media" if media_open else "view",SETTING_ITEMS)
+    _directory(PREFS,"agent" if agent_open else "language" if language_open else "appearance" if appearance_open else "physics" if flight_options else "media" if media_open else "view",SETTING_ITEMS)
 
 func _media()->void:
     var x:=60.
@@ -713,12 +717,12 @@ func _hangar()->void:
     list.add_theme_constant_override("separation",2)
     scroll.add_child(list)
     for name_ in catalog:
-        var b:=C.button(list,str(name_),0,0,w,51.,
+        var b:=C.button(list,LABELS.title(name_),0,0,w,51.,
             _select_model.bind(name_),"selected" if name_==model else "default",
             "checkmark" if name_==model else "plane",17)
         b.custom_minimum_size.y=52.
         b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        b.add_theme_font_override("font",C.font(2))
+        b.tooltip_text=LABELS.full_name(name_)
         if not name_ in aircraft_options:
             var badge:=C.label(b,"AI",0.,0.,42.,24.,14,Color.WHITE,2)
             badge.set_meta("fixed_preview",true)
@@ -732,7 +736,7 @@ func _hangar()->void:
             chip.set_corner_radius_all(13)
             chip.anti_aliasing=true
             badge.add_theme_stylebox_override("normal",chip)
-            b.tooltip_text="仅 AI 驾驶 · 可查看三维外形"
+            b.tooltip_text+="    /    仅 AI 驾驶 · 可查看三维外形"
     _field_title("查看视角",x,size.y-276.,w)
     for i in VIEW.size():
         var btn:=C.button(page,VIEW[i],x+(i%3)*(w+3.)/3.,size.y-241.+(i/3)*51.,
@@ -778,12 +782,11 @@ func _guide()->void:
             rows.append(["key/"+str(i),"操作",item[0],"按键 快捷键"])
         else:rows[current][3]+=" "+item[0]+" "+item[1]
     for id in catalog:
-        var aliases:String={"J-7G":"歼七 歼七G","J-12":"歼十二","F-15C":"F15 鹰","B737-800":"波音 七三七"}.get(id,"")
         rows.append(["air/"+id,"机体",LABELS.full_name(id,charts[id].name),
-            id+" "+aliases+" "+str(LABELS.HANDBOOK_NAMES.get(id,""))+" "+str(LABELS.HANDBOOK_ZH.get(id,""))+" "+LABELS.alias(id,4)+" "+LABELS.alias(id,2)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴 历史 沿革 内构"])
+            LABELS.keywords(id)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴 历史 沿革 内构"])
     for code in EXHIBIT.TYPES:
         var note:Array=EXHIBIT.NOTES[code]
-        rows.append(["load/"+str(code),"挂载",LABELS.STORES[code],"导弹 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.alias(LABELS.STORES[code],2)])
+        rows.append(["load/"+str(code),"挂载",LABELS.store_title(code),"导弹 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.keywords(LABELS.STORES[code])])
     for i in fields.size():
         var airport:Dictionary=fields[i]
         rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 台湾海峡 图鉴 "+AIRFIELD_GUIDE.keywords(airport)])
@@ -968,9 +971,10 @@ func _hero()->void:
             return
         if display not in [1,2]:
             _shade(0,size.y-246.,side,246.,Color("060a0f00"),Color("05090ef1"),true)
-            C.label(page,model,45.,size.y-147.,side-90.,83.,58,C.INK,1)
+            var short_title:=LABELS.short_name(model)
+            C.label(page,short_title,45.,size.y-147.,side-90.,83.,58,C.INK,1)
             var alias_name:=LABELS.alias(model,preferences.naming)
-            var title_end:=C.font(1).get_string_size(model,HORIZONTAL_ALIGNMENT_LEFT,-1,58).x+68.
+            var title_end:=C.font(1).get_string_size(short_title,HORIZONTAL_ALIGNMENT_LEFT,-1,58).x+68.
             C.label(page,alias_name,title_end,size.y-128.,side-title_end-35.,58.,29,C.MUTED)
             if section==6:
                 _view_buttons()
@@ -1041,10 +1045,55 @@ func _hero()->void:
         elif media_open:_media()
         else:_view_settings()
 
+func _name_option(key:String,value:Variant)->void:
+    preferences[key]=value
+    LABELS.configure(preferences)
+    settings_changed.emit()
+    _content()
+    page.move_child(reader,0)
+
+func _languages(x:float,w:float)->void:
+    var half:=(w-16.)*.5
+    C.label(page,"语言与命名",x,102.,w-246.,58.,34,C.INK,1)
+    C.button(page,"返回视角与界面",x+w-222.,105.,222.,48.,_pick_entry.bind("view"),"secondary","arrow--left",17)
+    _field_title("名称语言",x,188.,half)
+    _focus_mark("localized_names",x+half+16.,188.,half,78.)
+    _field_title("机型、厂商与代号",x+half+16.,188.,half)
+    C.field(page,LABELS.LANGUAGES,LABELS.LOCALES.find(preferences.get("language","system")),x,218.,half,46.,
+        func(i):_name_option("language",LABELS.LOCALES[i])).name="NameLanguage"
+    C.field(page,["保留原文","跟随语言"],int(preferences.localized_names),x+half+16.,218.,half,46.,
+        func(i):_name_option("localized_names",bool(i))).name="LocalizeNames"
+    _field_title("机型与挂载代号",x,296.,half)
+    _focus_mark("naming",x,296.,half,78.)
+    C.field(page,LABELS.OPTIONS,preferences.naming,x,326.,half,46.,
+        func(i):_name_option("naming",i)).name="NameScheme"
+    _focus_mark("domestic_aliases",x+half+16.,296.,half,78.)
+    _field_title("仅本国机体使用本国别名，其他使用北约",x+half+16.,296.,half)
+    var domestic:=bool(preferences.get("domestic_aliases",true))
+    var toggle:=C.button(page,"已启用" if domestic else "关闭",x+half+16.,326.,half,46.,
+        _name_option.bind("domestic_aliases",not domestic),"selected" if domestic else "default","checkmark" if domestic else "",17)
+    toggle.name="DomesticAliases"
+    toggle.disabled=preferences.naming!=LABELS.Scheme.NATO
+    toggle.tooltip_text="选择北约代号时可用。按名称语言判断本国，挂载代号不受影响。"
+    C.label(page,"本国别名只用于北约方案。缺少对应译名时保留原文，未确认别名时只显示型号。",x,380.,w,34.,16,C.MUTED)
+    C.divider(page,x,435.,w)
+    C.label(page,"名称预览",x,451.,w,43.,22,C.INK,1)
+    var examples:=["MiG-29A","J-10A","F-5A","B737-800","AIM-9B"]
+    for i in examples.size():
+        var key:String=examples[i]
+        var y:=510.+i*51.
+        C.divider(page,x,y,w,50.,C.LAYER if i%2==0 else C.PANEL)
+        C.label(page,key,x+16.,y,w*.22-20.,50.,16,C.MUTED,2)
+        C.label(page,LABELS.full_name(key),x+w*.22,y,w*.78-20.,50.,17,C.INK)
+    C.label(page,"左栏为存档和联机使用的标识。预览包含示例机型，实际可选范围以飞行计划为准。",x,775.,w,44.,16,C.MUTED)
+
 func _view_settings()->void:
     var x:=60.
     var width:=side-120.
     var third:=(width-24.)/3.
+    if language_open:
+        _languages(x,width)
+        return
     if appearance_open:
         var appearance:=preload("res://appearance.gd").new()
         C.place(page,appearance,0.,64.,side,size.y-64.)
@@ -1102,9 +1151,11 @@ func _view_settings()->void:
             settings_changed.emit()
             redraw_page(),"selected" if enabled else "default","checkmark" if enabled else "",16)
     var col:=(width-36.)*.25
-    _field_title("机型与挂载代号",x,685.,col)
-    _focus_mark("naming",x,685.,col,75.)
-    C.field(page,LABELS.OPTIONS,preferences.naming,x,715.,col,45.,func(i):preferences.naming=i;settings_changed.emit())
+    _field_title("机型与挂载代号",x,685.,col*2.)
+    var names_link:=C.button(page,LABELS.title("MiG-29A"),x,715.,col*2.+12.,45.,_pick_entry.bind("language"),"default","arrow--right",17)
+    names_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
+    names_link.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    names_link.tooltip_text="语言与命名"
     _field_title("机外视角的舱内反馈声",x+2.*(col+12.),685.,col)
     _focus_mark("external_cabin",x+2.*(col+12.),685.,col,75.)
     C.field(page,["真实","座舱"],int(preferences.external_cabin),x+2.*(col+12.),715.,col,45.,
@@ -1115,10 +1166,6 @@ func _view_settings()->void:
     _focus_mark("scene_location",x+3.*(col+12.),685.,col,75.)
     C.field(page,sites,preferences.scene_location,x+3.*(col+12.),715.,col,45.,
         func(i):preferences.scene_location=i;settings_changed.emit())
-    _field_title("机型与代号语言",x+col+12.,685.,col)
-    _focus_mark("localized_names",x+col+12.,685.,col,75.)
-    C.field(page,["原语言","翻译为界面语言"],int(preferences.localized_names),x+col+12.,715.,col,45.,
-        func(i):preferences.localized_names=bool(i);settings_changed.emit())
     C.label(page,"Shift + P    独立摄影      Ctrl + M    航图      Shift + N    电影机位",x,779.,width,38.,16,C.MUTED)
     C.label(page,RenderingServer.get_video_adapter_name()+"     /     "+str(ProjectSettings.get_setting("application/config/version")),x,size.y-60.,width,32.,15,C.PALE,2)
 
@@ -1287,7 +1334,7 @@ func _template(save:bool)->void:
         var data:=_stores_for(config)
         if data.is_empty():return
         ini.set_value(model,key,{"stations":data.stations,"fuel":config.fuel})
-        notice.emit("已保存  "+model+"  /  模板 "+str(template_slot+1) if ini.save(path)==OK else "无法保存挂载模板")
+        notice.emit("已保存  "+LABELS.title(model)+"  /  模板 "+str(template_slot+1) if ini.save(path)==OK else "无法保存挂载模板")
     else:
         var entry:Variant=ini.get_value(model,key,{})
         if not entry is Dictionary or not entry.has("stations"):
@@ -1318,7 +1365,7 @@ func _configure()->void:
     if data.is_empty():
         C.label(page,"无法读取机型数据",x,187.,w,35.,18,C.WARN)
         return
-    C.field(page,aircraft_options,aircraft_options.find(config.aircraft),x+w-180.,81.,180.,45.,func(i):_select_model(aircraft_options[i]))
+    C.field(page,aircraft_options.map(LABELS.short_name),aircraft_options.find(config.aircraft),x+w-205.,81.,205.,45.,func(i):_select_model(aircraft_options[i]))
     _fuel_control(x,w)
     _field_title("挂载预设",x,229.,w)
     var automatic:=2 if int(config.scenario)==6 and config.loadout==0 else int(config.loadout)
@@ -1355,7 +1402,7 @@ func _configure()->void:
             var i:int=order[row]+s
             var opts:Array=data.options[i]
             var labels:Array=[]
-            for value in opts:labels.append(LABELS.STORES[value])
+            for value in opts:labels.append(LABELS.store_title(value))
             var idx:=opts.find(data.stations[i])
             var kg:float=data.weights[data.stations[i]]
             var px:=x+s*(half+42.)
@@ -1366,9 +1413,10 @@ func _configure()->void:
             var mass:=C.label(page,"%.0f kg"%kg,px+half-91.,y,89.,25.,15,C.MUTED,2)
             mass.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
             var box:=C.field(page,labels,idx,px,y+26.,half,41. if order.size()==4 else 46.,func(j):_fit_station(i,opts[j]))
+            box.add_theme_font_size_override("font_size",15)
             box.name="station_"+str(i)
             box.disabled=linked and s==1
-            box.tooltip_text="跟随左侧挂点 %02d，不能单独设置"%i if box.disabled else LABELS.title(labels[idx],preferences.naming)
+            box.tooltip_text="跟随左侧挂点 %02d，不能单独设置"%i if box.disabled else LABELS.store_title(opts[idx])
     C.divider(page,x,604.,w)
     var total:float=data.mass[0]+data.mass[1]
     C.label(page,"外挂合计",x,615.,w*.5,35.,17,C.MUTED)

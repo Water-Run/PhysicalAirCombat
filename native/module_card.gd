@@ -48,9 +48,15 @@ func setup(which:String,data:Dictionary,choices:Array,map_mode:bool,change:Calla
         var key:String=items[k]
         var current:=key==model
         var x:=32.+k*space
-        var target:=C.button(self,key,x,size.y-120.,space-5.,95.,change.bind(key),"selected" if current else "default","",18)
+        var target:=C.button(self,"",x,size.y-120.,space-5.,95.,change.bind(key),"selected" if current else "default","",18)
         target.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        target.add_theme_font_override("font",C.font(2))
+        target.name=key
+        target.tooltip_text=NAMES.full_name(key)
+        var label:=NAMES.short_name(key)
+        var max_width:=space*.5-11.
+        var px:=clampi(floori(18.*max_width/maxf(1.,C.font(1).get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x)),13,18)
+        if C.font(1).get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>max_width:label=label.replace(" ","\n")
+        C.label(target,label,12.,4.,max_width,85.,px,C.INK,1)
         var outline:=preload("res://silhouette.gd").new()
         outline.model=key
         outline.mouse_filter=Control.MOUSE_FILTER_IGNORE
@@ -95,15 +101,16 @@ func _draw()->void:
     draw_texture_rect(shade,Rect2(0,fade_at,width,h-fade_at),false)
     draw_rect(Rect2(0,h,width,size.y-h),Color("080c13"))
     draw_rect(Rect2(37.,33.,29.,3.),C.PALE)
-    var maker:=str(MAKE.get(choice,choice))
+    var maker:=NAMES.maker(choice) if not zone else str(MAKE.get(choice,choice))
     _text(maker,Vector2(81.,41.),16,Color("e3efff"),2)
     var title:=NAMES.STRAIT_TITLE if zone else NAMES.alias(choice,naming)
     if zone:
         _text(title,Vector2(33.,h-86.),55,C.INK,1)
         _text("福建   /   台湾   /   海峡诸岛",Vector2(37.,h-41.),19,Color("d0dbe9"),0)
     else:
-        _text(model,Vector2(32.,h-87.),74,C.INK,1)
-        var offset:=C.font(1).get_string_size(model,HORIZONTAL_ALIGNMENT_LEFT,-1,74).x
+        var designation:=NAMES.short_name(model)
+        _text(designation,Vector2(32.,h-87.),74,C.INK,1)
+        var offset:=C.font(1).get_string_size(designation,HORIZONTAL_ALIGNMENT_LEFT,-1,74).x
         _text(title,Vector2(53.+offset,h-90.),33,Color("e0e7f0"),0)
     if zone:_plot(Vector2(width-302.,h-63.),254.,61.)
     if expanded:

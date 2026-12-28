@@ -34,7 +34,7 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
             ["windy","海平面加力推力","%.1f kN"%(map.thrust_n*.001) if map.wet else "无加力"],
             ["layers","涵道比","%.2f"%map.bypass],
             ["activity","慢车 N1","%.0f %%"%map.idle_n1],["activity","慢车 N2","%.0f %%"%map.idle_n2],
-            ["plane","装机参考",code,"air/"+code]]
+            ["plane","装机参考",LABELS.title(code),"air/"+code]]
         caveat="推力与转速取自该型发动机的仿真表。N1、N2 为相对转速。剖面中的叶片、级数和附件布置为示意。"
     else:
         var req:={"op":"stand","config":{"aircraft":code,"loadout":3},"parked":false,"steps":4}
@@ -47,7 +47,7 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
             view=scanner.home
             specs=[["expand-all","安装宽度","%.3f m"%fit.size[0]],["cube","安装高度","%.3f m"%fit.size[1]],
                 ["layers","安装纵深","%.3f m"%fit.size[2]],["compass","模拟方位范围","±%.0f°"%fit.sweep],
-                ["renew","模拟往返周期","%.2f s"%(TAU/fit.rate)],["plane","装机参考",code,"air/"+code]]
+                ["renew","模拟往返周期","%.2f s"%(TAU/fit.rate)],["plane","装机参考",LABELS.title(code),"air/"+code]]
             caveat="尺寸取自机内设备包围盒。方位范围与周期取自游戏通用显示模型，不能据此推算实机探测能力。"
         else:
             var fit:Dictionary=data.seat
@@ -57,7 +57,7 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
             view=seat.home
             specs=[["cube","座椅质量","%.0f kg"%fit.mass],["arrow--up-right","离轨速度","%.1f m/s"%fit.rail],
                 ["power","助推时长","%.3f s"%fit.boost],["layers","主伞面积","%.1f m²"%fit.canopy],
-                ["expand-all","伞绳长度","%.1f m"%fit.lines],["plane","装机参考",code,"air/"+code],
+                ["expand-all","伞绳长度","%.1f m"%fit.lines],["plane","装机参考",LABELS.title(code),"air/"+code],
                 ["pilot","人员及随身装备","%.0f kg"%fit.crew],["cube","舱盖质量","%.0f kg"%fit.hood],
                 ["windy","稳定伞","%d 具"%fit.drogues]]
             test_rows=record.get("bench",[])

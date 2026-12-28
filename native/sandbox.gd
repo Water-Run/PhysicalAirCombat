@@ -241,7 +241,7 @@ func _build()->void:
     var row:=clampf((size.y-148.)/(9. if draft.testPair else 8.),66.,81.)
     C.label(settings,"本机型号",0.,0.,half,22.,15,C.MUTED)
     C.label(settings,"初始位置",right,0.,half,22.,15,C.MUTED)
-    var choices:=aircraft.map(func(id):return id if ResourceLoader.exists("res://generated/"+id+".pit.scn") else id+"  ·  AI")
+    var choices:=aircraft.map(func(id):return DESIGN.title(id) if ResourceLoader.exists("res://generated/"+id+".pit.scn") else DESIGN.short_name(id)+"  ·  AI")
     C.field(settings,choices,aircraft.find(draft.aircraft),0.,23.,half,38.,func(i):
         draft.erase("stations")
         draft.loadout=3
@@ -261,7 +261,7 @@ func _build()->void:
     C.divider(settings,0.,y-5.,w,1.,Color("394452"))
     if draft.testPair:
         C.label(settings,"对象机",0.,y,half,22.,15,C.PALE)
-        C.field(settings,aircraft,aircraft.find(draft.testPeer),0.,y+23.,half,38.,func(i):_value("testPeer",aircraft[i])).name="PeerType"
+        C.field(settings,aircraft.map(DESIGN.short_name),aircraft.find(draft.testPeer),0.,y+23.,half,38.,func(i):_value("testPeer",aircraft[i])).name="PeerType"
         _number("对象机真空速  /  m/s","testPeerSpeed",right,y,half,25.,470.,.1)
         y+=row
         _number("相对航向  /  °","testAspect",0.,y,half,-180.,180.,.1)
@@ -282,7 +282,7 @@ func _build()->void:
             C.label(settings,"机炮弹丸",0.,y+23.,half,38.,17,C.INK,1)
         else:
             C.label(settings,"来弹型号",0.,y,half,22.,15,C.PALE)
-            C.field(settings,MISSILES.map(func(index):return DESIGN.STORES[index]),MISSILES.find(draft.testWeapon),
+            C.field(settings,MISSILES.map(func(index):return DESIGN.store_title(index)),MISSILES.find(draft.testWeapon),
                 0.,y+23.,half,38.,func(i):_value("testWeapon",MISSILES[i])).name="TrialType"
         _number("相对速度  /  m/s","testRelative",right,y,half,5.,900.,1.)
         y+=row
@@ -338,12 +338,12 @@ func _refresh()->void:
         _redraw()
     panel.get_node("LaunchTrial").disabled=not issue.is_empty()
     var title:String=GROUPS[group_index][0]
-    if draft.testPair:title="%s    ·    %+.1f°    ·    %.0f km/h"%[draft.testPeer,draft.testAspect,draft.testPeerSpeed*3.6]
+    if draft.testPair:title="%s    ·    %+.1f°    ·    %.0f km/h"%[DESIGN.short_name(draft.testPeer),draft.testAspect,draft.testPeerSpeed*3.6]
     elif draft.sandbox==2:title="机炮弹丸"
     elif draft.sandbox>2:
         var effect:="连续杆" if draft.testWeapon in RINGS else "高爆"
-        title=DESIGN.STORES[draft.testWeapon]+"    ·    "+("未起爆" if draft.sandbox==5 else effect+("接触" if draft.testContact else "近炸"))
-    summary.text=("%s   %.0f km/h   /   %s    ·    %d Hz"%[draft.aircraft,draft.testSpeed*3.6,title,draft.physicsHz]) if issue.is_empty() else issue
+        title=DESIGN.store_title(draft.testWeapon)+"    ·    "+("未起爆" if draft.sandbox==5 else effect+("接触" if draft.testContact else "近炸"))
+    summary.text=("%s   %.0f km/h   /   %s    ·    %d Hz"%[DESIGN.title(draft.aircraft),draft.testSpeed*3.6,title,draft.physicsHz]) if issue.is_empty() else issue
     summary.add_theme_color_override("font_color",C.PALE if issue.is_empty() else C.WARN)
 
 func _extent(id:String)->float:
@@ -448,8 +448,8 @@ func _overlay(target:Control)->void:
     var a:=_screen(Vector3.ZERO)
     var bounds:=Rect2(10.,51.,target.size.x-20.,target.size.y-102.)
     var projection:="侧视" if side_view else "俯视"
-    var label:String=draft.testPeer if draft.testPair else DESIGN.STORES[int(path.model)]
-    target.draw_string(C.font(2),Vector2(15.,27.),projection+"   /   本机 "+draft.aircraft,HORIZONTAL_ALIGNMENT_LEFT,-1,15,C.PALE)
+    var label:=DESIGN.short_name(draft.testPeer) if draft.testPair else DESIGN.store_title(int(path.model))
+    target.draw_string(C.font(2),Vector2(15.,27.),projection+"   /   本机 "+DESIGN.short_name(draft.aircraft),HORIZONTAL_ALIGNMENT_LEFT,-1,15,C.PALE)
     target.draw_string(C.font(2),Vector2(227.,27.),label+"   ·   相距 %.1f m"%other.position.length(),HORIZONTAL_ALIGNMENT_LEFT,-1,15,color)
     if not draft.testPair and (path.model==1 or studio.camera.size>90.):target.draw_circle(p,4.,color,false,1.5,true)
     var dir:=p.direction_to(t)

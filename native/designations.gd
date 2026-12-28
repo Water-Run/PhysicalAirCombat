@@ -1,66 +1,198 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends RefCounted
-## A user-visible alias never replaces a persistent type ID.
+## One-way display names. Persistent plans, profiles and network messages use
+## the original airframe ID or the integer index into STORES, never a label.
 const STRAIT_TITLE:="台湾海峡"
-# Display the variant once. Keep stable IDs and aliases as search keys.
-const HANDBOOK_NAMES:={
-    "F-20":"Northrop F-20 Tigershark",
-    "MiG-29A":"Mikoyan MiG-29A Fulcrum-A",
-    "F-15C":"McDonnell Douglas F-15C Eagle",
-    "J-7G":"Chengdu J-7G",
-    "B737-800":"Boeing 737-800",
-    "F-5A":"Northrop F-5A Freedom Fighter",
-    "J-12":"Nanchang J-12 Revised Prototype",
-    "A340-313":"Airbus A340-313"
-}
-const HANDBOOK_ZH:={
-    "F-20":"诺斯罗普 F-20 “虎鲨”",
-    "MiG-29A":"米高扬 米格-29A “支点 A”",
-    "F-15C":"麦克唐纳-道格拉斯 F-15C “鹰”",
-    "J-7G":"成都飞机工业 歼-7G",
-    "B737-800":"波音 737-800",
-    "F-5A":"诺斯罗普 F-5A “自由战士”",
-    "J-12":"南昌飞机制造厂 歼-12 改进原型机",
-    "A340-313":"空中客车 A340-313"
-}
-static func full_name(id:String,fallback:="")->String:
-    if localized and locale.begins_with("zh") and id in HANDBOOK_ZH:return HANDBOOK_ZH[id]
-    return HANDBOOK_NAMES.get(id,fallback if not fallback.is_empty() else id)
-
+const STORES:=["空挂点","机炮","AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","训练吊舱","练习弹","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T"]
 enum Scheme { OFF, ORIGIN, NATO, WARSAW, CHINA }
 const OPTIONS:=["无","跟随类别","北约","华约","中国"]
-const ORIGIN:={"F-20":Scheme.NATO,"F-5A":Scheme.NATO,"F-5E":Scheme.NATO,"F-15C":Scheme.NATO,
-    "PL-2":Scheme.CHINA,"PL-5E":Scheme.CHINA,"PL-8":Scheme.CHINA,"B737-800":Scheme.NATO,
-    "MiG-29A":Scheme.WARSAW,"J-7G":Scheme.CHINA,"J-12":Scheme.CHINA,"J-10A":Scheme.CHINA}
-const NAMES:={
-    Scheme.NATO:{"B737-800":"Boeing 737-800","F-20":"Tigershark","MiG-29A":"Fulcrum-A","F-5A":"Freedom Fighter","F-5E":"Tiger II","F-15C":"Eagle",
-        "J-7G":"Fishcan","J-12":"Nanchang J-12","J-10A":"Firebird","R-27R":"AA-10 Alamo","R-27T":"AA-10 Alamo","R-73":"AA-11 Archer","R-60M":"AA-8 Aphid",
-        "AIM-9B":"Sidewinder","R-3S":"Atoll","PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","AIM-9L":"Sidewinder","AIM-9M":"Sidewinder","AIM-7M":"Sparrow"},
-    Scheme.WARSAW:{"MiG-29A":"Изделие 9.12","R-27R":"Р-27Р","R-27T":"Р-27Т","R-73":"Р-73","R-60M":"Р-60М"},
-    Scheme.CHINA:{"PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","J-10A":"猛龙","J-7G":"歼-7G","J-12":"歼-12","MiG-29A":"米格-29A","F-20":"虎鲨","F-5A":"自由战士","F-5E":"虎 II","F-15C":"鹰","B737-800":"波音 737-800"}
-}
-const STORES:=["空挂点","机炮","AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","训练吊舱","练习弹","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T"]
-
-# The naming scheme selects a reference name. Localization only changes
-# its displayed text. Never derive a type key from a translated label.
-static var localized:=false
+const LOCALES:=["system","zh_CN","zh_TW","en","fr","de","ja","ko","ru","es"]
+const LANGUAGES:=["跟随系统","简体中文","繁體中文","English","Français","Deutsch","日本語","한국어","Русский","Español"]
+static var localized:=true
 static var locale:="zh_CN"
+static var current_scheme:=Scheme.NATO
+static var domestic_aliases:=true
+
+# Keep the language of the designation separate from the alias convention.
+# The UI accepts country and script variants reported by the host OS.
+static func language(value:String)->String:
+    var tag:=(OS.get_locale() if value in ["system",""] else value).replace("-","_").to_lower()
+    var base:=tag.get_slice("_",0)
+    if base=="zh":
+        for subtag in tag.split("_"):
+            if subtag in ["hant","tw","hk","mo"]:return "zh_TW"
+        return "zh_CN"
+    return base if base in LOCALES else "en"
+
+static func configure(options:Dictionary)->void:
+    localized=options.get("localized_names",true)
+    domestic_aliases=options.get("domestic_aliases",true)
+    locale=language(str(options.get("language","system")))
+    current_scheme=clampi(int(options.get("naming",Scheme.NATO)),Scheme.OFF,Scheme.CHINA) as Scheme
+
+# Manufacturer and series use distinct fields so an alias cannot repeat the
+# type or displace a batch number. Only listed variants get a code name.
+const BUILDERS:={
+    "Northrop":["F-20","F-5A","F-5E"],
+    "McDonnell Douglas":["F-15C","F-4E","FA-18A"],
+    "Boeing":["B707-320B","B737-800","B737-200","B747-400","B-47E","B-52H"],
+    "Airbus":["A320-214","A340-313","A380-841"],
+    "Lockheed":["C-130H","F-104G","U-2S","SR-71A","F-117A"],
+    "North American":["F-100D"],"Republic":["F-105D"],"Grumman":["F-14B"],
+    "General Dynamics":["F-111F","F-16C"],"LTV":["A-7E"],"Douglas":["A-4E"],
+    "Fairchild":["A-10A"],"Convair":["B-36J"],"Rockwell":["B-1B"],
+    "Mikoyan":["MiG-21bis","MiG-23MLD","MiG-25PD","MiG-27K","MiG-29A","MiG-29M","MiG-31B","MiG-35S"],
+    "Sukhoi":["Su-15TM","Su-17M4","Su-22M4","Su-27S"],
+    "Tupolev":["Tu-144D","Tu-154","Tu-95MS","Tu-22K","Tu-22M3"],"Antonov":["An-22"],
+    "Chengdu":["J-7G","J-10A"],"Nanchang":["J-12","Q-5A"],"Shenyang":["J-8I","J-8II-PC"],
+    "Xi’an":["JH-7A","H-6K","H-6N"],"Harbin":["H-5","SH-5"],"AIDC":["F-CK-1A"],
+    "Dassault":["Mirage-2000C","Mirage-2000-5"],"Mitsubishi":["F-2A"],
+    "Hawker Siddeley":["Trident-1E"],"English Electric":["Lightning-F6"]
+}
+const MAKERS_ZH:={
+    "Northrop":"诺斯罗普","McDonnell Douglas":"麦克唐纳-道格拉斯","Boeing":"波音","Airbus":"空中客车",
+    "Lockheed":"洛克希德","North American":"北美航空","Republic":"共和","Grumman":"格鲁曼",
+    "General Dynamics":"通用动力","LTV":"LTV","Douglas":"道格拉斯","Fairchild":"费尔柴尔德",
+    "Convair":"康维尔","Rockwell":"罗克韦尔","Mikoyan":"米高扬","Sukhoi":"苏霍伊","Tupolev":"图波列夫",
+    "Antonov":"安东诺夫","Chengdu":"成都飞机工业","Nanchang":"南昌飞机制造厂","Shenyang":"沈阳飞机工业",
+    "Xi’an":"西安飞机工业","Harbin":"哈尔滨飞机工业","AIDC":"汉翔","Dassault":"达索",
+    "Mitsubishi":"三菱","Hawker Siddeley":"霍克·西德利","English Electric":"英国电气"
+}
+const SERIES_ZH:={"MiG":"米格","Su":"苏","Tu":"图","An":"安","J":"歼","Q":"强","H":"轰","SH":"水轰","JH":"歼轰"}
+const MODELS:={"MiG-29A":"MiG-29A 9.12","MiG-29M":"MiG-29M 9.15","FA-18A":"F/A-18A",
+    "Mirage-2000C":"Mirage 2000C","Mirage-2000-5":"Mirage 2000-5","Trident-1E":"Trident 1E","Lightning-F6":"Lightning F.6"}
+const MODELS_ZH:={"MiG-29A":"米格-29 9.12","MiG-29M":"米格-29M 9.15","Mirage-2000C":"幻影 2000C",
+    "Mirage-2000-5":"幻影 2000-5","Trident-1E":"三叉戟 1E","Lightning-F6":"闪电 F.6"}
+const BATCH:={"J-12":"Revised Prototype","B737-200":"Advanced","F-16C":"Block 50","Mirage-2000C":"RDI"}
+const NAMES:={
+    Scheme.NATO:{"F-20":"Tigershark","MiG-29A":"Fulcrum-A","MiG-29M":"Fulcrum-E","F-5A":"Freedom Fighter","F-5E":"Tiger II","F-15C":"Eagle",
+        "J-7G":"Fishcan","J-10A":"Firebird","C-130H":"Hercules","F-100D":"Super Sabre","F-104G":"Starfighter","F-105D":"Thunderchief",
+        "F-111F":"Aardvark","F-14B":"Tomcat","F-4E":"Phantom II","FA-18A":"Hornet","A-7E":"Corsair II","A-4E":"Skyhawk",
+        "A-10A":"Thunderbolt II","B-36J":"Peacemaker","B-47E":"Stratojet","B-52H":"Stratofortress","B-1B":"Lancer","U-2S":"Dragon Lady",
+        "SR-71A":"Blackbird","F-117A":"Nighthawk","MiG-21bis":"Fishbed","Su-15TM":"Flagon","Su-27S":"Flanker",
+        "MiG-23MLD":"Flogger","MiG-25PD":"Foxbat","MiG-31B":"Foxhound","MiG-27K":"Flogger-J","MiG-35S":"Fulcrum-F",
+        "Su-17M4":"Fitter-K","Su-22M4":"Fitter-K","Tu-95MS":"Bear","Tu-22K":"Blinder","Tu-22M3":"Backfire",
+        "F-CK-1A":"Ching-kuo","J-8II-PC":"Peace Pearl","Q-5A":"Fantan","JH-7A":"Flounder","H-5":"Beagle","H-6K":"Badger",
+        "R-27R":"AA-10 Alamo","R-27T":"AA-10 Alamo","R-73":"AA-11 Archer","R-60M":"AA-8 Aphid",
+        "AIM-9B":"Sidewinder","R-3S":"Atoll","PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","AIM-9L":"Sidewinder","AIM-9M":"Sidewinder","AIM-7M":"Sparrow"},
+    Scheme.WARSAW:{"MiG-29A":"Изделие 9.12","MiG-29M":"Изделие 9.15","R-27R":"Р-27Р","R-27T":"Р-27Т","R-73":"Р-73","R-60M":"Р-60М"},
+    Scheme.CHINA:{"PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","J-10A":"猛龙","F-CK-1A":"经国号",
+        "JH-7A":"飞豹","J-8II-PC":"和平典范","F-20":"虎鲨","F-5A":"自由战士","F-5E":"虎 II","F-15C":"鹰"}
+}
 const ZH:={
-    "Boeing 737-800":"波音 737-800","Tigershark":"虎鲨","Fulcrum-A":"支点 A","Freedom Fighter":"自由战士","Tiger II":"虎 II",
-    "Eagle":"鹰","Fishcan":"鱼罐","Firebird":"火鸟","Изделие 9.12":"产品 9.12",
+    "Tigershark":"虎鲨","Fulcrum-A":"支点-A","Fulcrum-E":"支点-E","Fulcrum-F":"支点-F","Freedom Fighter":"自由战士","Tiger II":"虎 II",
+    "Eagle":"鹰","Fishcan":"鱼罐","Firebird":"火鸟","Изделие 9.12":"产品 9.12","Изделие 9.15":"产品 9.15",
+    "Hercules":"大力神","Super Sabre":"超级佩刀","Starfighter":"星式战斗机","Thunderchief":"雷公","Aardvark":"土豚",
+    "Tomcat":"雄猫","Phantom II":"鬼怪 II","Hornet":"大黄蜂","Corsair II":"海盗 II","Skyhawk":"天鹰","Thunderbolt II":"雷电 II",
+    "Peacemaker":"和平缔造者","Stratojet":"同温层喷气机","Stratofortress":"同温层堡垒","Lancer":"枪骑兵","Dragon Lady":"蛟龙夫人",
+    "Blackbird":"黑鸟","Nighthawk":"夜鹰","Fishbed":"鱼窝","Flagon":"酒壶","Flanker":"侧卫","Flogger":"鞭挞者",
+    "Flogger-J":"鞭挞者-J","Foxbat":"狐蝠","Foxhound":"猎狐犬","Fitter-K":"装配匠-K","Bear":"熊","Blinder":"眼罩","Backfire":"逆火",
+    "Ching-kuo":"经国号","Peace Pearl":"和平典范","Fantan":"番摊","Flounder":"比目鱼","Beagle":"小猎犬","Badger":"獾",
     "AA-10 Alamo":"AA-10 阿拉莫","AA-11 Archer":"AA-11 射手","AA-8 Aphid":"AA-8 蚜虫",
-    "Sidewinder":"响尾蛇","Atoll":"环礁","Sparrow":"麻雀",
+    "Sidewinder":"响尾蛇","Atoll":"环礁","Sparrow":"麻雀","Revised Prototype":"改进原型机","Advanced":"先进型",
     "Р-27Р":"R-27R","Р-27Т":"R-27T","Р-73":"R-73","Р-60М":"R-60M"
 }
+const LOCAL:={
+    "ja":{"Northrop":"ノースロップ","Boeing":"ボーイング","Airbus":"エアバス","Mikoyan":"ミコヤン","Chengdu":"成都飛機工業",
+        "Nanchang":"南昌飛機製造廠","McDonnell Douglas":"マクドネル・ダグラス","Mitsubishi":"三菱","Tupolev":"ツポレフ",
+        "Tigershark":"タイガーシャーク","Fulcrum-A":"フルクラム-A","Freedom Fighter":"フリーダムファイター","Eagle":"イーグル",
+        "Fishcan":"フィッシュキャン","Firebird":"ファイアバード","Revised Prototype":"改良試作機","Sidewinder":"サイドワインダー","Sparrow":"スパロー"},
+    "ko":{"Northrop":"노스럽","Boeing":"보잉","Airbus":"에어버스","Mikoyan":"미코얀","Chengdu":"청두","Nanchang":"난창",
+        "McDonnell Douglas":"맥도널 더글러스","Tupolev":"투폴레프","Tigershark":"타이거샤크","Fulcrum-A":"펄크럼-A",
+        "Freedom Fighter":"프리덤 파이터","Eagle":"이글","Fishcan":"피시캔","Firebird":"파이어버드","Revised Prototype":"개량 시제기"},
+    "ru":{"Northrop":"Нортроп","Boeing":"Боинг","Airbus":"Эйрбас","Mikoyan":"Микоян","Chengdu":"Чэнду","Nanchang":"Наньчан",
+        "McDonnell Douglas":"Макдоннелл Дуглас","Tupolev":"Туполев","Sukhoi":"Сухой","Tigershark":"Тайгершарк","Eagle":"Игл",
+        "Freedom Fighter":"Фридом Файтер","Revised Prototype":"Доработанный прототип"},
+    "de":{"Revised Prototype":"Überarbeiteter Prototyp"},"fr":{"Revised Prototype":"Prototype modifié"},"es":{"Revised Prototype":"Prototipo modificado"}
+}
+# Only the characters used in this catalogue. Keep Taiwan-specific names intact.
+const TRADITIONAL:="诺罗麦纳达苏图扬飞业厂阳滨汉翔东维尔克洛歼强轰电闪进机优号国鹰鲨战点鱼龙鸟经云响环蚜雳罐猫黄盗枪骑侧卫挞猎装摊獾产层喷气垒级舰涡订"
+const HANT:="諾羅麥納達蘇圖揚飛業廠陽濱漢翔東維爾克洛殲強轟電閃進機優號國鷹鯊戰點魚龍鳥經雲響環蚜靂罐貓黃盜槍騎側衛撻獵裝攤獾產層噴氣壘級艦渦訂"
+const NICKNAMES:={"J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十","F-15C":"F15 麦道",
+    "B737-800":"波音 七三七 738 B738","MiG-29A":"米格29A 米格二十九 МиГ-29А 9-12","MiG-29M":"米格29M МиГ-29М 9-15","F-CK-1A":"IDF 經國號"}
+static var builders:Dictionary={}
+static var terms:Dictionary={}
 
-static func alias(id:String,scheme:int)->String:
-    if scheme==Scheme.ORIGIN:
-        scheme=ORIGIN.get(id,Scheme.WARSAW if id.begins_with("R-") else Scheme.NATO if id.begins_with("AIM-") else Scheme.OFF)
+static func _builder(id:String)->String:
+    if builders.is_empty():
+        for key in BUILDERS:
+            for model in BUILDERS[key]:builders[model]=key
+    return builders.get(id,"")
+
+static func _translate(source:String,lang:String)->String:
+    if lang.begins_with("zh"):
+        var value:String=MAKERS_ZH.get(source,ZH.get(source,source))
+        if lang!="zh_TW":return value
+        var result:=""
+        for ch in value:
+            var i:=TRADITIONAL.find(ch)
+            result+=HANT[i] if i>=0 else ch
+        return result
+    return LOCAL.get(lang,{}).get(source,source)
+
+static func maker(id:String)->String:
+    var source:=_builder(id)
+    return _translate(source,locale) if localized else source
+
+static func _designation(id:String,lang:String)->String:
+    var raw:String=MODELS.get(id,id)
+    var prefix:=raw.get_slice("-",0)
+    if lang.begins_with("zh"):
+        if id in MODELS_ZH:raw=MODELS_ZH[id]
+        elif prefix in SERIES_ZH:raw=SERIES_ZH[prefix]+raw.substr(prefix.length())
+        return _translate(raw,lang)
+    if lang=="ru":
+        var translated:String={"MiG":"МиГ","Tu":"Ту","Su":"Су","An":"Ан"}.get(prefix,prefix)
+        if translated!=prefix:return translated+raw.substr(prefix.length()).replace("29A","29А").replace("29M","29М")
+    return raw
+
+static func short_name(id:String)->String:
+    return _designation(id,locale if localized else "en")
+
+static func _origin(id:String)->int:
+    var builder:=_builder(id)
+    if builder in ["Chengdu","Shenyang","Nanchang","Xi’an","Harbin","AIDC"] or id.begins_with("PL-"):return Scheme.CHINA
+    if builder in ["Mikoyan","Tupolev","Sukhoi","Antonov"] or id.begins_with("R-"):return Scheme.WARSAW
+    return Scheme.NATO
+
+static func alias(id:String,scheme:int=current_scheme)->String:
+    # Other schemes are explicit overrides. The domestic exception applies
+    # only to aircraft, never to stores or an unrelated foreign type.
+    if scheme==Scheme.ORIGIN:scheme=_origin(id)
+    elif scheme==Scheme.NATO and domestic_aliases and not _builder(id).is_empty():
+        if locale.begins_with("zh") and _origin(id)==Scheme.CHINA:scheme=Scheme.CHINA
+        elif locale=="ru" and _origin(id)==Scheme.WARSAW:scheme=Scheme.WARSAW
     var source:String=NAMES.get(scheme,{}).get(id,"")
-    if not localized or source.is_empty():return source
-    var name_:String=ZH.get(source,source) if locale.begins_with("zh") else TranslationServer.translate(source)
-    return "" if name_==id else name_
+    if source.is_empty():return ""
+    var text:=_translate(source,locale) if localized else source
+    if text==id or (scheme==Scheme.WARSAW and id in ["MiG-29A","MiG-29M"]):return ""
+    return text
 
-static func title(id:String,scheme:int)->String:
+static func title(id:String,scheme:int=current_scheme)->String:
     var extra:=alias(id,scheme)
-    return id+("   "+extra if not extra.is_empty() else "")
+    return short_name(id)+(" "+extra if not extra.is_empty() else "")
+
+static func full_name(id:String,fallback:="")->String:
+    var builder:=maker(id)
+    if builder.is_empty():return fallback if not fallback.is_empty() else title(id)
+    var model:=title(id)
+    if id in BATCH:model+=" "+_translate(BATCH[id],locale if localized else "en")
+    if builder in ["Boeing","波音","ボーイング","보잉","Боинг"] and id.begins_with("B7"):model=model.trim_prefix("B")
+    return builder+" "+model
+
+static func store_title(code:int)->String:
+    return title(STORES[code]) if code>=0 and code<STORES.size() else "—"
+
+static func keywords(id:String)->String:
+    if terms.has(id):return terms[id]
+    var values:=[id,NICKNAMES.get(id,"")]
+    for lang in LOCALES.slice(1):
+        values.append(_designation(id,lang))
+        values.append(_translate(_builder(id),lang))
+        for scheme in NAMES:
+            if id in NAMES[scheme]:values.append(_translate(NAMES[scheme][id],lang))
+    var unique:={}
+    for value in values:
+        if not value.is_empty():unique[value]=true
+    terms[id]=" ".join(unique.keys())
+    return terms[id]

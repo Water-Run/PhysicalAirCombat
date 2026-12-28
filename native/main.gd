@@ -46,7 +46,7 @@ var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
     "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
-    "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
+    "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"language":"system","domestic_aliases":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
     "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_view":0,"feedback_life":4,
     "stats_mode":1,"feedback":true,"marker_fields":3,"label_view":0,"label_filter":0,"label_objects":true,
@@ -163,8 +163,10 @@ func _preferences()->void:
         for key in default_options:
             var v=store.get_value("flight",key,default_options[key])
             if typeof(v)==typeof(default_options[key]):preferences[key]=v
+    preferences.naming=clampi(int(preferences.naming),0,HOME.LABELS.OPTIONS.size()-1)
+    if preferences.language not in HOME.LABELS.LOCALES:preferences.language="system"
     preferences.accent=clampi(int(preferences.accent),0,C.ACCENTS.size()-1)
-    HOME.LABELS.localized=preferences.localized_names
+    HOME.LABELS.configure(preferences)
     C.accent(preferences.accent)
     layer.theme=C.theme()
     for k in HOME.SIM_DEFAULTS:selection[k]=preferences[k]
@@ -186,7 +188,7 @@ func _preferences()->void:
     menu_audio.apply(preferences)
 
 func _save_settings()->void:
-    HOME.LABELS.localized=preferences.localized_names
+    HOME.LABELS.configure(preferences)
     C.accent(preferences.accent)
     layer.theme=C.theme()
     if not script_test:
@@ -591,7 +593,7 @@ func _preview(model:String,view:int,prepared:=false) -> void:
         if home.section==2 and home.exhibit_fill>=0.:run_config.fuel=home.exhibit_fill
         bay.choose_backdrop(preferences.backdrop if home.section!=7 else 2)
         if not bay.inspect(runtime,run_config,model,view,home.charts.get(model,{}),activity):
-            _notice("无法加载机型  "+model)
+            _notice("无法加载机型  "+HOME.LABELS.title(model))
             return
         bay.rig.inspect(home.inspection if home.section in [2,6] else 0)
         driver.preview(true,bay.frame.state)
@@ -733,7 +735,7 @@ func _fly(remote:bool)->void:
     menu_audio.enter_flight()
     _dispose_controls()
     home.hide()
-    _loading("准备飞行   /   "+str(frame.own.id))
+    _loading("准备飞行   /   "+HOME.LABELS.title(frame.own.id))
     await get_tree().process_frame
     if mode!=State.OPENING:return
     cover.advance(1,"飞行模型已就绪")

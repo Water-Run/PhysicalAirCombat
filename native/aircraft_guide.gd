@@ -13,7 +13,7 @@ const MODELS:={
         "加力涡扇","左右发动机各有独立进气道和喷管。单侧推力下降时，剩余推力偏离中线，机头会向失去推力的一侧偏转。",
         "AN/APG-63 系列","脉冲多普勒","这里以机械扫描型为参考。服役期间各批次升级不同，座舱里的扫描线表示模拟搜索方位。"],
     "MiG-29A":[
-        "米高扬 · 支点 A","双发前线战斗机",
+        "米高扬 · 支点-A","双发前线战斗机",
         "宽大的翼根边条从座舱两侧向后延伸，与主翼连成一片。两条进气道悬在机腹下方，从下方可以看到发动机舱之间宽阔的通道。",
         "加力涡扇","两台 RD-33 分置机身两侧。观察进气道时，可对比主进气口和翼根上方辅助进气门在不同地面状态下的动作。",
         "N019","脉冲多普勒","机头雷达罩内是搜索天线，座舱前方偏一侧的球形窗口属于光电设备。两者的供电和观测方式各有区别。"],
@@ -60,7 +60,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     name="AircraftGuide"
     scene_aircraft=true
     var d:=description(code,a)
-    open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+d[1],d[0],back)
+    open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+d[1],LABELS.short_name(code)+"    /    "+str(a.engine_count)+" × "+str(a.engines[0].id),back)
     stage.name="GuideStage"
     var seat:Dictionary={}
     links=related

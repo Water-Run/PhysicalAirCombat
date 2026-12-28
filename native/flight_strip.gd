@@ -44,7 +44,7 @@ func _draw()->void:
     var position_:Array=pose.position
     var heading:=posmod(roundi(s.heading),360)
     var marker:="   %03d°"%heading
-    var name_:String="MiG-29  9.12" if id=="MiG-29A" else id
+    var name_:=preload("res://designations.gd").short_name(id)
     _ink(name_,24.,30.,20,C.INK,1)
     _ink(CAM.NAMES[cam],24.,55.,14,accent,0)
     var n2:=str(roundi(s.engines[0].n2))
