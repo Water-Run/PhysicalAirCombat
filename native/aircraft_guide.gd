@@ -159,10 +159,9 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     if not stores.is_empty():
         var choices:=[]
         for kind in stores:
-            var slots:=PackedStringArray()
-            for station in stores[kind]:slots.append(LABELS.station_label(station))
+            var slots:=LABELS.station_list(stores[kind])
             var mass:="%.1f kg"%weights[kind] if kind<weights.size() else "暂无质量"
-            choices.append(["cube",mass+"    /    挂点 "+" · ".join(slots),LABELS.store_title(kind,true),"load/"+str(kind)])
+            choices.append(["cube",mass+"    /    挂点 "+slots,LABELS.store_title(kind,true),"load/"+str(kind)])
         add_tab("挂载","grid","点选型号查看单件展台。挂点编号和单件质量来自本机型的配置表。",choices,
             "这里仅展示兼容站位，实际可用组合还受左右联动与对称安装限制。")
     if not performance.engines.is_empty():

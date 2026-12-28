@@ -100,9 +100,7 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
     elif tank and fuel_capacity>0.:custom[add_tab("充填","opacity","")]=_fill_panel
     var fits:=[]
     for id in aircraft:
-        var stations:PackedStringArray=[]
-        for slot in aircraft[id]:stations.append(NAMES.station_label(slot))
-        fits.append(["plane","挂点    "+" / ".join(stations),NAMES.title(id),"air/"+id])
+        fits.append(["plane","挂点    "+NAMES.station_list(aircraft[id]),NAMES.title(id),"air/"+id])
     add_tab("适用机型","plane","本机队暂未登记该型号的可用挂点。" if fits.is_empty() else "可选挂点来自模拟器的装配表。点选机型可检查它的其他挂载。",fits,
         "编号与配置页一致。对称约束和预设组合以该机型的配置页为准。")
     var switcher:=[]

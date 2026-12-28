@@ -1120,6 +1120,9 @@ func _switch_fields()->void:
     app._quit(0 if app.error_count==0 else 1)
 
 func _trial_library()->void:
+    if mobile:
+        get_window().content_scale_size=Vector2i(1300,740)
+        await get_tree().process_frame
     var original:Dictionary=app.selection.duplicate(true)
     app.home.page.get_node("tab_9").pressed.emit()
     var editor=app.home.page.get_node("Sandbox")
@@ -1133,6 +1136,9 @@ func _trial_library()->void:
             editor._apply(i)
             if not ensure(not editor.panel.get_node("LaunchTrial").disabled,"invalid initial state"):return
             var cfg:Dictionary=editor.conditions()
+            var caption:Label=editor.summary
+            var pixels:=caption.get_theme_font("font").get_string_size(caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,caption.get_theme_font_size("font_size")).x
+            if not ensure(pixels<=caption.size.x,"truncated trial summary "+str(i)):return
             var result=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"start","config":cfg})))
             if not ensure(result!=null and result.get("ok",false),"cannot start "+str(i)+" "+str(result).left(100)):return
             var preview:Dictionary=editor.studio.rig.last_pose

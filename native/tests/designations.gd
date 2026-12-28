@@ -24,6 +24,8 @@ func _initialize()->void:
     check(N.title("MiG-29A",0)=="米格-29 9.12","disabled nickname")
     check(N.store_title(10)=="AIM-9B 响尾蛇" and N.STORES[10]=="AIM-9B","stable store index")
     check(N.title("UNKNOWN")=="UNKNOWN","missing name")
+    check(N.station_list([1,2,3,4,5,6,7,8])=="01–08","eight contiguous rails")
+    check(N.station_list([1,2,5,6,7,"中线"])=="01 · 02 · 05–07 · 中线","station gap merged")
     old.domestic_aliases=false
     N.configure(old)
     check(N.title("J-10A")=="歼-10A 火鸟" and N.title("J-7G")=="歼-7G 鱼罐","full NATO")
