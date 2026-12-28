@@ -107,6 +107,29 @@ void retained_case(){
         balance(s,initial);
     }
 }
+void wing_mounted_legs(){
+    // A bending couple removes the whole panel at the attachment,
+    // without first eroding any skin at the retracted wheel.
+    for(const auto* name:{"J-7G","J-8I","MiG-29A"}){
+        Structure s(airframe(name));
+        const double initial=attached_mass(s);
+        const bool outboard=s.spec().id!="MiG-29A";
+        const double moment=1.95*ElasticAirframe::design_moment(s.spec());
+        ElasticState flex;
+        flex.wing[0].root_moment_nm=moment;
+        const auto f=cruise();
+        for(int k=0;k<24;++k)s.update(f,{},flex);
+        test(s.part(RootL).detached && !s.part(RootR).detached && !s.part(GearR).detached,
+             "one-sided overload reached the opposite support");
+        test(s.part(GearL).detached==outboard,"gear support did not follow mounting station");
+        flex.wing[0].root_moment_nm=0.;
+        flex.wing[1].root_moment_nm=moment;
+        for(int k=0;k<24;++k)s.update(f,{},flex);
+        test(s.part(RootR).detached && s.part(GearR).detached==outboard &&
+             !s.part(NoseGear).detached,"wheel hung from absent wing or lost an unrelated leg");
+        balance(s,initial);
+    }
+}
 void trunnion(){
     for(const auto* name:{"B737-800","A340-313","Trident-1E"}){
         const auto& spec=airframe(name);
@@ -212,6 +235,7 @@ void residual_support(){
     residual_wing("MiG-29A",.165,2500.,8000.);
     residual_wing("B737-800",.097,2500.,8000.);
     retained_case();
+    wing_mounted_legs();
     trunnion();
     rear_saddle();
     residual_mount();

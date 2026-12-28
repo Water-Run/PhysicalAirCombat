@@ -203,7 +203,22 @@ Structure::Structure(const Airframe& a):spec_(a) {
         if(!rear_trijet && (a.twin_fin || i==0))
             module(FinL+i,Tail,{a.twin_fin?d*(mig?1.745:b*.301):0.,h*.732,l*.261},
                    {.108*size,h*.523,l*.07});
-        if(!detailed)module(GearL+i,rear_trijet?RootL+i:Keel,{d*a.main_y_m,-h*.65,a.main_x_m},{.152,h*.341,.265});
+        if(!detailed){
+            // The legacy single reaction does not imply a centreline
+            // mounting. Resolve the actual trunnion against the wing
+            // plan. A retracted wheel can lie inside the fuselage while
+            // its only load path is through the departing wing.
+            int carrier=rear_trijet?RootL+i:Keel;
+            if(const auto* leg=gear_leg(a.id,i+1)){
+                const double x=std::abs(leg->pivot.x);
+                if(x>parts_[Keel].half.x && x>=plan.ribs[0].span && x<=plan.ribs[plan.count-1].span){
+                    const auto rib=plan.at(x);
+                    if(leg->pivot.z>=rib.leading && leg->pivot.z<=rib.trailing)
+                        carrier=(x>plan.ribs[plan.division].span?WingL:RootL)+i;
+                }
+            }
+            module(GearL+i,carrier,{d*a.main_y_m,-h*.65,a.main_x_m},{.152,h*.341,.265});
+        }
     }
     if(detailed){
         for(int i=0;i<a.leg_count;++i){
@@ -479,7 +494,7 @@ void Structure::module(int id,int parent,Vec center,Vec half) {
     std::array<std::pair<double,int>,cell_nodes> candidates{};
     for(int k=0;k<cell_nodes;++k){
         const int index=begin_[id]+k;
-        const Vec attachment=detailed?leg->pivot:parts_[parent].center;
+        const Vec attachment=leg && (detailed || wing(parent))?leg->pivot:parts_[parent].center;
         candidates[k]={(nodes_[index].base-attachment).squared(),index};
     }
     std::sort(candidates.begin(),candidates.end());

@@ -881,10 +881,8 @@ void Structure::prune_span(int side,bool reload){
         }
         if(!supported)for(auto& tie:links_)if(tie.joint && tie.part==id)fracture(tie);
     }
-    // A retracted bogie still hangs from its trunnion. Several legacy
-    // installations have one reaction on the keel, even though the
-    // actual pivot is outboard in the wing box. Test the material at
-    // that bearing before accepting its long diagonal to the keel.
+    // The joint may still reach a distant surviving rib after the
+    // material directly under a retracted trunnion has gone.
     for(int leg=1;leg<spec_.leg_count;++leg){
         const auto* fit=gear_leg(spec_.id,leg);
         if(!fit || int(fit->pivot.x>0.)!=side)continue;
@@ -893,9 +891,7 @@ void Structure::prune_span(int side,bool reload){
         if(!wheel.active || wheel.detached)continue;
         const auto x=std::abs(fit->pivot.x);
         if(x<plan.ribs[0].span || x>plan.ribs[plan.count-1].span)continue;
-        const bool explicit_wing=wheel.parent==RootL+side || wheel.parent==WingL+side;
-        if(!explicit_wing && (wheel.parent!=Keel || fit->support.active() ||
-                             x<=parts_[Keel].half.x))continue;
+        if(wheel.parent!=RootL+side && wheel.parent!=WingL+side)continue;
         const auto seat=plan.at(x);
         if(fit->pivot.z<seat.leading || fit->pivot.z>seat.trailing)continue;
         const auto reach=.5*std::max(fit->width,fit->radius);
