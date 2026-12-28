@@ -731,10 +731,16 @@ func _language_route()->void:
             if not qa.ensure(row!=null and row.text==N.title(id) and row.tooltip_text.begins_with(N.full_name(id)),"stale aircraft row "+id):return
         if key in ["ko","ru","en"]:await _shot("name-catalogue-"+key,4)
         h._navigate(4)
-        for query in ["미코얀","支點","Fulcrum","米格29","МиГ-29А"]:
+        for query in ["미코얀","支點","Fulcrum","米格29","МиГ-29А","MiG-29A","mig29","米格-29 9.12"]:
             h.shelf.query.text=query
             h.shelf.render()
-            if not qa.ensure(h.shelf.first=="air/MiG-29A","wrong multilingual search "+query+" / "+key):return
+            if not qa.ensure(h.shelf.first=="air/MiG-29A","wrong multilingual search "+query+" / "+key+" -> "+h.shelf.first):return
+        for pair in [["MiG29 油箱","load/18"],["米格29 tank","load/18"],["J10A 800","load/24"],["歼10A 800","load/24"],
+                ["J8I 800","load/27"],["歼-8I 油箱","load/27"],["J8","air/J-8I"],["歼-8I","air/J-8I"]]:
+            if not h.book.rows.has(pair[1]):continue
+            h.shelf.query.text=pair[0]
+            h.shelf.render()
+            if not qa.ensure(h.shelf.first==pair[1],"related store search "+pair[0]+" / "+key+" -> "+h.shelf.first):return
         h.shelf.query.clear()
         h.shelf.render()
         h._pick_entry("air/MiG-29A")

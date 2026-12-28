@@ -179,9 +179,10 @@ func run(subject:Node) -> void:
         await get_tree().process_frame
         await get_tree().process_frame
         ensure(app.home.shelf.scroll.scroll_vertical==prior_offset,"directory jumped after expand")
-        app.home.shelf.query.text="mig29"
-        app.home.shelf.render()
-        ensure(app.home.shelf.first=="air/MiG-29A","model number search")
+        for query in ["mig29","MiG-29A","米格29","米格-29 9.12","支点-A"]:
+            app.home.shelf.query.text=query
+            app.home.shelf.render()
+            if not ensure(app.home.shelf.first=="air/MiG-29A","model number search "+query+" returned "+app.home.shelf.first):return
         app.home._pick_entry("air/MiG-29A")
         await grab("manual-air")
         app.home._pick_entry("map/0")
