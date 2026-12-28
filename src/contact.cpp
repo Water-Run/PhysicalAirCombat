@@ -63,7 +63,12 @@ void SkinCell::fit(int id){
         lo={std::min(lo.x,p.x),std::min(lo.y,p.y),std::min(lo.z,p.z)};
         hi={std::max(hi.x,p.x),std::max(hi.y,p.y),std::max(hi.z,p.z)};
     }
-    bounds={(lo+hi)*.5,(hi-lo)*.5,id};
+    // Centre rounding can put both sides of a shared seam just outside
+    // their own boxes (notably along long offset nacelle rows). Enclose
+    // every actual corner in the broad phase, without padding the faces.
+    const auto mid=(lo+hi)*.5;
+    bounds={mid,{std::max(mid.x-lo.x,hi.x-mid.x),std::max(mid.y-lo.y,hi.y-mid.y),
+                 std::max(mid.z-lo.z,hi.z-mid.z)},id};
     // Measure the midsurface on both ends of a taper. Choosing the
     // first edge made pressure depend on the direction of enumeration,
     // and treated one side of a curved fuselage as almost zero thickness.

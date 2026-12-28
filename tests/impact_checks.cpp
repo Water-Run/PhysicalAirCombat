@@ -248,6 +248,25 @@ void airliner_skin(Terrain&){
     }
     check(sweep_skin(skin,{0.,8.,13.},{0.,8.,22.}).part==FinL,"missing fin sweep");
 }
+void widebody_surface(Terrain&){
+    const auto& spec=airframe("A340-313");
+    Structure structure(spec);
+    const auto skin=collision_skin(structure,{},0.);
+    const auto tip=sweep_skin(skin,{0.,0.,-30.},{0.,0.,-27.});
+    check(tip.part==Nose && std::abs(tip.surface.z+28.96)<.01,"forward contact outside nose profile");
+    const auto shoulder=sweep_skin(skin,{4.,.5,-15.},{0.,.5,-15.});
+    check(shoulder.part==Nose && std::abs(shoulder.surface.x-2.82)<.04,"forward shoulder contact");
+    for(int i=0;i<spec.engine_count;++i){
+        const auto mount=spec.units[i].point;
+        const auto inlet=sweep_skin(skin,mount-Vec{0.,0.,3.},mount);
+        check(inlet.part==engine_part(i) && std::abs(inlet.surface.z-mount.z+1.93)<.01,
+              "suspended inlet does not match model station");
+    }
+    const auto fin=sweep_skin(skin,{0.,8.,23.},{0.,8.,32.});
+    check(fin.part==FinL && std::abs(fin.surface.z-27.68)<.025,"swept fin contact");
+    check(sweep_skin(skin,{-1.,8.,25.},{1.,8.,25.}).part<0,"fictitious contact ahead of fin");
+    check(sweep_skin(skin,{8.,6.,33.},{8.,1.,33.}).part==StabR,"missing horizontal tail");
+}
 void fragment_view(Terrain& atlas){
     World w("data/fdm",atlas,Mission{});
     const auto p=w.at(0).geo();
@@ -857,7 +876,7 @@ int main(int argc,char** argv){
             catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
         return fail;
     }
-    for(auto fun:{coupled_debris,erosion,connected_pieces,fracture,railway,airliner_skin,fragment_view,receipts,midair,rack_ground,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
+    for(auto fun:{coupled_debris,erosion,connected_pieces,fracture,railway,airliner_skin,widebody_surface,fragment_view,receipts,midair,rack_ground,ground,water,scenery,damaged_aero_and_visual_power})try{fun(t);}
         catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
     return fail;
 }

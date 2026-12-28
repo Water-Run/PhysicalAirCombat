@@ -380,6 +380,8 @@ def exterior_sections(profiles):
             horizontal+"};"])
         if "nacelle" in arrays:
             out.append("        case MotorL:case MotorR:return {nacelle,Body,spec.units[id-MotorL].point,id==MotorL?-1.:1.};")
+            if profiles[model]["engine_count"]==4:
+                out.append("        case ExtraMotor:case ExtraMotor+1:return {nacelle,Body,spec.units[id-ExtraMotor+2].point,id==ExtraMotor?-1.:1.};")
         if "centre_engine" in arrays:
             out.append("        case ExtraMotor:return {centre_engine,Body,spec.units[2].point};")
         if "gear_pod" in arrays:

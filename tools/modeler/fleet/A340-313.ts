@@ -17,21 +17,14 @@ import {buildCabin} from "./A340-313.cabin";
 import {fairingFinish, fairingUV, wellFinish} from "./A340-313.finish";
 import gearData from "../../../data/gear/A340-313.json";
 import fleet from "../../../data/fleet.json";
+import airframe from "../../../data/shells/A340-313.json";
 
 const spec = fleet["A340-313"];
 const plan = spec.plan.ribs as Rib[];
 const GROUND = spec.contact_m[0];
 
 // Fuselage stations [z, half width, bottom y, top y]; z = x_nose - 28.96 m.
-const fuselage: Station[] = [
-  [-28.96,.03,-.03,.03],[-28.76,.33,-.42,.46],[-28.46,.52,-.67,.72],[-27.96,.83,-1.00,.96],
-  [-27.46,1.08,-1.24,1.33],[-26.96,1.30,-1.41,1.71],[-25.96,1.66,-1.74,2.29],[-24.96,1.99,-1.99,2.65],
-  [-23.96,2.27,-2.18,2.90],[-22.96,2.46,-2.29,3.12],[-20.96,2.73,-2.29,3.31],[-18.96,2.82,-2.27,3.34],
-  [-14.96,2.82,-2.27,3.36],[-8.96,2.82,-2.18,3.45],[1.04,2.82,-2.22,3.56],[11.04,2.80,-1.91,3.67],
-  [15.04,2.76,-1.88,3.72],[17.04,2.65,-1.74,3.75],[19.04,2.43,-1.49,3.78],[21.04,2.16,-1.08,3.80],
-  [23.04,1.85,-.56,3.83],[25.04,1.52,.14,3.83],[27.04,1.24,.91,3.83],[29.04,.90,1.63,3.83],
-  [31.04,.55,2.28,3.78],[33.04,.20,2.98,3.68],[34.24,.05,3.23,3.48],
-];
+const fuselage = airframe.barrel as Station[];
 const hull = smoothLoft(fuselage, 3);
 const limits: [number, number] = [fuselage[0][0], fuselage.at(-1)![0]];
 // Return both ends of the belly fairing into the pressure shell. Ending the
@@ -732,9 +725,11 @@ export class Model {
   fuselage() {
     const p = this.paint, [keel, fore, tail] = this.parts;
     const arc: [number, number] = [-Math.PI, Math.PI];
-    const nose = loft(fore, p.body, hull.slice(0, 37), 48, arc, [0, 0, 0], limits);
-    const mid = loft(keel, p.body, hull.slice(36, 46), 48, arc, [0, 0, 0], limits);
-    const aft = loft(tail, p.body, hull.slice(45), 48, arc, [0, 0, 0], limits);
+    const [front, rear] = airframe.seams.map(z => hull.findIndex(row => row[0] === z));
+    if (front < 1 || rear <= front) throw new Error("A340-313 shell seam not on a hull station");
+    const nose = loft(fore, p.body, hull.slice(0, front + 1), 48, arc, [0, 0, 0], limits);
+    const mid = loft(keel, p.body, hull.slice(front, rear + 1), 48, arc, [0, 0, 0], limits);
+    const aft = loft(tail, p.body, hull.slice(rear), 48, arc, [0, 0, 0], limits);
     openWell(nose, [[-.85, -2.6, -25.65], [.85, -.5, -21.6]], true);
     const sill = group(fore,"nose door sill");
     for (const side of [-1,1]) noseSill(sill,p.frame,side);
@@ -899,10 +894,7 @@ export class Model {
     // Cowl, duct, spinner and lobe contours are fitted to photographs.
     const fanRadius = 72.3 * .0254 / 2;
     const titanium = color("#747e89", .33, .69), graphite = color("#222a35", .42, .45);
-    const cowl: [number, number, number, number][] = [[-1.93, 1.017, -1.021, 1.024], [-1.91, 1.061, -1.069, 1.065],
-      [-1.827, 1.084, -1.091, 1.083], [-1.71, 1.097, -1.103, 1.094], [-1.23, 1.13, -1.12, 1.135],
-      [-.23, 1.18, -1.13, 1.15], [.77, 1.165, -1.07, 1.13], [1.77, 1.04, -.94, 1.025],
-      [2.77, .93, -.879, .90], [3.62, .824, -.814, .806], [3.735, .815, -.804, .797]];
+    const cowl = [...airframe.fan, ...airframe.fanTail] as [number, number, number, number][];
     spec.engines.forEach((engine, i) => {
       const [z0, x, y0] = engine.point;
       const r = ribAt(Math.abs(x)), zA = z0 + 1.0, zB = z0 + 5.4;
@@ -995,16 +987,16 @@ export class Model {
 
   empennage() {
     const p = this.paint, fin = this.parts[11];
-    const rows: Rib[] = [[3.70, 23.00, 31.55, 0, .80], [5.60, 25.05, 32.15, 0, .66], [8.00, 27.68, 33.10, 0, .48],
-      [10.40, 30.36, 34.03, 0, .31], [12.28, 31.74, 34.74, 0, .17]];
-    this.rudders.push(finWithRudder(fin, p.fins[0], p.fins[0], rows, .70, 4.6, 11.9));
+    const rows = airframe.fin as Rib[];
+    this.rudders.push(finWithRudder(fin, p.fins[0], p.fins[0], rows, airframe.rudder[0], airframe.rudder[1], airframe.rudder[2]));
     foil(fin, p.fins[0], [[3.70, 21.60, 27.0, 0, .10], [4.10, 22.90, 27.0, 0, .14], [4.60, 24.00, 27.0, 0, .18],
       [5.30, 24.78, 27.0, 0, .22]], 1, {vertical: true, uvScale: 2.5});
     // Anti-collision beacons live on the fin part so the rig binds them as beacons.
     bulb(fin, p.port, [0, 3.66, 6], [.08, .09, .14], 10).userData.live = true;
     bulb(fin, p.port, [0, -2.93, -2], [.08, .09, .14], 10).userData.live = true;
-    const tail: Rib[] = [[.25, 26.50, 31.63, 2.47, .44], [.90, 26.91, 31.82, 2.53, .42], [9.53, 32.35, 34.38, 3.35, .16]];
-    const hinge = (r: Rib): V => [r[3], r[0], lerp(r[1], r[2], .70)];
+    const tail = airframe.tailplane as Rib[];
+    const [x0, y0, z0] = airframe.tailPin;
+    const hinge = (r: Rib): V => [y0 + (r[0] - x0) * airframe.tailSlope, r[0], z0 + (r[0] - x0) * airframe.elevatorSweep];
     for (const side of [-1, 1]) {
       const part = this.parts[side < 0 ? 9 : 10];
       const a = hinge(tail[0]), b = hinge(tail[2]), pivot: V = [side * a[1], a[0], a[2]];
