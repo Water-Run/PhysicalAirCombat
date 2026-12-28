@@ -44,7 +44,8 @@ const SWITCHES:={
     "extinguish":["Invoke-Extinguisher","发动机灭火","1 / 2"], "center":["Reset-Cursor","游标回中",""],
     "flare":["Invoke-Flare","释放热焰弹",""], "chaff":["Invoke-Chaff","释放箔条",""],
     "home":["Select-Home","返航",""], "waypoint":["Select-Waypoint","下一航点",""],
-    "jettison":["Invoke-Jettison","抛弃外挂",""],"eject":["Invoke-Ejection","请求弹射",""]}
+    "jettison":["Invoke-Jettison","抛弃全部外挂",""],"jettison_tanks":["Invoke-TankJettison","仅抛副油箱",""],
+    "eject":["Invoke-Ejection","请求弹射",""]}
 
 static func _switch(name_:String)->String:
     for key in SWITCHES:
@@ -106,7 +107,7 @@ static func _switch_values(key:String)->Array:
         "flaps":return ["0","0.5","1"]
         "mode":return ["1","2","3","4","5","6","7"]
         _:return ["-1","0","1"]
-const RANGES:={"camera":[0,11],"hour":[0.,23.99999],"fuel":[0.,1.],"loadout":[0,3],"pitch":[-1,1],
+const RANGES:={"camera":[0,11],"hour":[0.,23.99999],"fuel":[0.,1.],"externalFuel":[0.,1.],"loadout":[0,3],"pitch":[-1,1],
     "roll":[-1,1],"yaw":[-1,1],"throttle":[0,1],"brake":[0,1],"event_limit":[0,40],
     "duration":[1,120],"advance_seconds":[0,5],"severity":[.1,2.]}
 var kernel:Node

@@ -13,6 +13,7 @@ const MAGIC:=0x33434150
 const HZ:=120
 const LIMIT:=64*1024*1024
 const CONFIG:=["aircraft","runway","scenario","weather","loadout","stations","fuel","assist","assistLevel",
+    "centerTank","wingTanks","externalFuel",
     "hour","seed","weatherSeed","cover","rain","humidity","players","opponent","wingman","opposingWingman","temperature","wind_north","wind_east","pressure","pressure_msl",
     "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection",
@@ -138,11 +139,12 @@ static func _number(value:Variant)->bool:
 # and legacy pressure mapping identical for every input-based comparison.
 func rerun_config()->Dictionary:
     var config:Dictionary=header.config.duplicate(true)
-    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","reliability",
+    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","reliability","centerTank",
             "assistLevel","wearMode","day","sandbox","testWeapon","testDirection"]:
         if config.has(key):config[key]=int(config[key])
     config["physicsHz"]=int(header.hz)
-    if config.has("stations"):config.stations=config.stations.map(func(x):return int(x))
+    for field in ["stations","wingTanks"]:
+        if config.has(field):config[field]=config[field].map(func(x):return int(x))
     if config.has("wind_north") and not config.has("pressure_msl"):
         config["pressure_msl"]=config.get("pressure",1013.25)
     return config
