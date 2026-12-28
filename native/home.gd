@@ -935,7 +935,7 @@ func _read_entry()->void:
         C.place(page,specs,0.,64.,side,size.y-64.)
         specs.follow.connect(_wiki_follow)
         specs.display_changed.connect(func(value:int):guide_display=value)
-        specs.setup(code,charts[code],runtime,code in aircraft_options,wiki.equipment.get(code,{}),not wiki_history.is_empty(),guide_display,aircraft_links.get(code,{}),store_weights)
+        specs.setup(code,charts[code],runtime,code in aircraft_options,wiki.equipment.get(code,{}),not wiki_history.is_empty(),guide_display,aircraft_links.get(code,{}),store_weights,bay.data_root)
 
     if entry!="start":
         var pad:=clampf(side*.036,26.,56.)

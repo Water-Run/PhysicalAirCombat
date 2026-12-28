@@ -23,10 +23,14 @@ func _run()->void:
     var input:=DEVICE.new()
     root.add_child(input)
     sim=ClassDB.instantiate("FlightRuntime")
-    if not sim.open(ProjectSettings.globalize_path("res://../data")):quit(2);return
+    var data:=ProjectSettings.globalize_path("res://../data")
+    if sim==null or not sim.open(data):quit(2);return
     var count:=0
-    for plane in request({"op":"info"}).aircraft:
-        if not ResourceLoader.exists("res://generated/"+plane.id+".pit.scn") or plane.id=="F-5E":continue
+    var info:=request({"op":"info"})
+    var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
+    var inventory:=preload("res://aircraft_inventory.gd").scan(info.aircraft,profiles,data)
+    for plane in info.aircraft:
+        if plane.id not in inventory.pilots:continue
         for ctrl in [false,true]:
             var initial:=request({"op":"start","config":{"aircraft":plane.id,"scenario":0,"physicsHz":480}})
             check(initial.own.escape.available,"missing seat "+plane.id)
@@ -74,7 +78,7 @@ func _run()->void:
             var end:=request({"op":"frame","steps":800}).own.escape as Dictionary
             check(end.released and end.boost==0.,"seat release")
             count+=1
-    check(count>=8,"missing flyable aircraft")
+    check(count>0 and count==2*inventory.pilots.size(),"missing flyable aircraft")
     print("Ejection controls ",count," verified at 480 Hz")
     sim.close()
     quit(1 if failed else 0)

@@ -27,7 +27,7 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
-    var ui_routes:=["--interface-qa","--interface-flight-qa","--reader-qa","--equipment-qa","--firebird-ui-qa","--tank-qa"]
+    var ui_routes:=["--interface-qa","--interface-flight-qa","--reader-qa","--equipment-qa","--firebird-ui-qa","--tank-qa","--landing-qa"]
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
@@ -1025,7 +1025,10 @@ func _guide_check()->void:
         var stage=app.home.reader.find_child("GuideStage",true,false)
         if not ensure(stage!=null and stage.rig.mode==app.home.guide_display,"guide display did not persist"):return
         guide.get_node("Display0").pressed.emit()
-        if not ensure(guide.tabs.size()>=6 and "历史" in guide.titles and "试算" in guide.titles and guide.sections[0][1].size()==6,"missing aircraft guide"):return
+        var archived:bool=preload("res://wiki_history.gd").AIR.has(model)
+        var table:bool=preload("res://performance.gd").maps.has(app.home.charts[model].engines[0].id)
+        if not ensure(guide.tabs.size()>=6 and ("历史" in guide.titles)==archived and ("试算" in guide.titles)==table
+            and "接地" in guide.titles and guide.sections[0][1].size()==6,"missing aircraft guide "+model):return
         if model in app.home.aircraft_options:
             if not ensure(guide.sections[4][1].size()==6,"no seat data for "+model):return
         for i in guide.tabs.size():
@@ -1225,7 +1228,16 @@ func _wiki()->void:
     for plane in h.catalog:
         var engine_id:String=h.charts[plane].engines[0].id
         if engine_id in preload("res://engine_exhibit.gd").FORMS:engine_ids[engine_id]=true
-    if not ensure(seen.get("engine")==engine_ids.size() and seen.get("seat",0)>=4 and seen.get("sensor",0)>=4,"missing equipment exhibit"):return
+    var scanners:=0
+    var seats:=0
+    for plane in h.catalog:
+        if plane in preload("res://scanner_exhibit.gd").FINISHES:scanners+=1
+        if h.wiki.articles.has("seat-"+plane):seats+=1
+        if plane in h.aircraft_options:
+            var related:Dictionary=h.wiki.equipment.get(plane,{})
+            for kind in [2,3,4]:
+                if not ensure(related.has(kind) and h.wiki.articles.has(related[kind]),"absent cockpit device "+plane+" / "+str(kind)):return
+    if not ensure(seen.get("engine",0)==engine_ids.size() and seen.get("seat",0)==seats and seen.get("sensor",0)==scanners,"missing equipment exhibit"):return
     h._pick_entry("air/F-15C")
     var specs=h.reader.get_node("AircraftGuide")
     specs.show_section(2)

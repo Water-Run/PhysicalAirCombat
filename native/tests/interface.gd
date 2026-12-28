@@ -29,6 +29,9 @@ func run(workflow:Node)->void:
     qa=workflow
     app=qa.app
     h=app.home
+    if "--landing-qa" in app.arguments:
+        await _landing_route()
+        return
     if "--tank-qa" in app.arguments:
         await _tank_route("--tank-eagle" in app.arguments)
         return
@@ -600,4 +603,80 @@ func _tank_route(eagle:bool)->void:
         if not _compare_tanks(app.flight.ownship,app.playback.frame.own,0 if end else loaded.tanks,true):return
     app._end_replay()
     print("TANK UI COMPLETE  ",id," ",kg," at tick ",tick," errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _landing_route()->void:
+    app.preferences.language="zh_CN"
+    app.preferences.palette=1 if qa.mobile else 0
+    app.preferences.accent=0
+    app._save_settings()
+    if qa.mobile:app.get_window().content_scale_size=Vector2i(1300,740)
+    await app.get_tree().process_frame
+    var plan:Dictionary=app.selection.duplicate(true)
+    h._navigate(4)
+    for id in (["F-20","J-10A"] if qa.mobile else h.catalog):
+        h._pick_entry("air/"+id)
+        var page=h.reader.get_node("AircraftGuide")
+        var index:int=page.titles.find("接地")
+        if not qa.ensure(index>=0,"landing trial missing for "+id):return
+        var pristine:Dictionary=page.stage.rig.last_pose.duplicate(true)
+        var original:PackedFloat32Array=page.stage.rig.last_lattice.duplicate()
+        page.tabs[index].pressed.emit()
+        var bench=page.landing
+        bench.run.pressed.emit()
+        if not qa.ensure(bench.sim!=null and bench.sim!=app.runtime,"shared landing instance"):return
+        bench.run.pressed.emit()
+        if not qa.ensure(bench.sim==null and bench.store.current.is_empty(),"cancelled run recorded"):return
+        for sink in [1.5,9.]:
+            bench.sliders.sink.value=sink
+            bench.run.pressed.emit()
+            for frame in 300:
+                await app.get_tree().process_frame
+                if bench.sim==null:break
+            if not qa.ensure(bench.last_error.is_empty() and not bench.store.current.is_empty() and bench.sim==null,"landing run failed "+bench.last_error):return
+            var record:Dictionary=bench.store.current
+            if not qa.ensure(record.tick==960 and record.trace.size()==81 and record.settings.sink==sink,"measurement clock drift "+id):return
+            if not qa.ensure(record.health>=0. and record.health<=1. and is_finite(record.heat),"invalid landing measurement"):return
+            if record.has("snapshot"):
+                if not qa.ensure(page.stage.rig.last_pose==record.snapshot.own and page.stage.rig.last_lattice==record.snapshot.field,"stale landing deformation"):return
+                bench.compare.pressed.emit()
+                if not qa.ensure(page.stage.rig.last_pose==pristine and page.stage.rig.last_lattice==original,"comparison did not restore geometry"):return
+                bench.compare.pressed.emit()
+            if sink==1.5:continue
+            var previous:Dictionary=bench.store.previous
+            if not qa.ensure(previous.mass==record.mass and previous.settings.sink==1.5 and previous.trace!=record.trace,"inconsistent landing comparison "+id):return
+            if id=="F-20" and not qa.ensure(record.health<previous.health and record.seat>previous.seat,"no damage response "+id):return
+            print("Landing measurement ",id," 1.5 / 9 m/s  g ",previous.seat," / ",record.seat," integrity ",previous.health," / ",record.health)
+            await _shot("landing-"+id,5)
+            var pointer:=InputEventMouseMotion.new()
+            var peak:=0
+            for sample in record.trace.size():
+                if record.trace[sample]>record.trace[peak]:peak=sample
+            pointer.position=Vector2(5.+(bench.plot.size.x-12.)*peak/(record.trace.size()-1.),32.)
+            bench.plot.gui_input.emit(pointer)
+            if not qa.ensure(bench.cursor==peak and bench.status.text.contains("%.2f kN"%record.trace[peak]) and bench.status.text.contains("%.2f kN"%previous.trace[peak]),"missing paired trace"):return
+            if id=="F-20":await _shot("landing-trace",4)
+            bench.plot.mouse_exited.emit()
+        if id=="F-20":
+            var full:Dictionary=bench.store.current.duplicate()
+            bench.sliders.fuel.value=30.
+            bench.sliders.speed.value=82.
+            bench.gear.select(0)
+            bench.gear.item_selected.emit(0)
+            bench.run.pressed.emit()
+            for frame in 300:
+                await app.get_tree().process_frame
+                if bench.sim==null:break
+            var bare:Dictionary=bench.store.current
+            if not qa.ensure(bare.mass<full.mass and bare.settings.speed==82. and not bare.settings.gear and bare.peak==0.,"stowed gear or fuel input ignored"):return
+            await _shot("landing-stowed",4)
+        page.tabs[0].pressed.emit()
+        if not qa.ensure(page.stage.rig.last_pose==pristine and page.stage.rig.last_lattice==original,"landing state escaped "+id):return
+        page.tabs[index].pressed.emit()
+        if not qa.ensure(page.landing.store.current.settings.sink==9.,"landing history not retained"):return
+        page.landing.run.pressed.emit()
+        page.tabs[0].pressed.emit()
+        if not qa.ensure(page.landing.sim==null,"inactive landing session survived"):return
+    if not qa.ensure(app.selection==plan,"landing test changed plan"):return
+    print("LANDING UI COMPLETE  errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

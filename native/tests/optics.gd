@@ -37,10 +37,19 @@ func _initialize()->void:
         check(result.is_finite() and absf(result.determinant()-1.)<.0002,"non-orthonormal reference")
         prev=result
     check(worst_vertical<2.6,"zenith or nadir discontinuity")
-    for model in ["F-20","MiG-29A","F-15C","J-7G","J-10A"]:
+    var data:=ProjectSettings.globalize_path("res://../data")
+    var sim:RefCounted=ClassDB.instantiate("FlightRuntime")
+    if sim==null or not sim.open(data):
+        push_error("Flight inventory unavailable")
+        quit(2)
+        return
+    var info:Dictionary=JSON.parse_string(sim.exchange('{"op":"info"}'))
+    var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
+    var inventory:=preload("res://aircraft_inventory.gd").scan(info.aircraft,profiles,data)
+    sim.close()
+    check(not inventory.pilots.is_empty(),"no registered cockpit")
+    for model in inventory.pilots:
         var path:String="res://generated/"+model+".pit.scn"
-        if not ResourceLoader.exists(path):
-            continue
         var plane:Node3D=load(path).instantiate()
         var lens:MeshInstance3D
         for node in plane.find_children("*","MeshInstance3D",true,false):

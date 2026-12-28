@@ -4,7 +4,11 @@ extends "res://wiki_model.gd"
 ## from the flight model and its performance tables.
 const LABELS=preload("res://designations.gd")
 const PERFORMANCE=preload("res://performance.gd")
+const LANDING=preload("res://landing_lab.gd")
 var performance:=PERFORMANCE.new()
+var landing:LANDING
+var landing_state:=LANDING.initial()
+var experiment_root:=""
 var lab_values:={"altitude":2000.,"speed":200.,"fuel":75.,"load":1.}
 var lab_readings:Dictionary={}
 var lab_sliders:Dictionary={}
@@ -83,11 +87,12 @@ static func description(code:String,info:Dictionary)->Array:
 
 static func keywords(code:String,info:Dictionary)->String:
     var d:=description(code,info)
-    return "发动机 雷达 救生 弹射座椅 翼展 内油 "+" ".join(d)+" "+str(info.engines[0].id)
+    return "发动机 雷达 救生 弹射座椅 翼展 内油 接地 着陆 轮载 试算 结构 损坏 "+" ".join(d)+" "+str(info.engines[0].id)
 
-func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictionary,back:bool,display:int,stores:Dictionary={},weights:Array=[])->void:
+func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictionary,back:bool,display:int,stores:Dictionary={},weights:Array=[],data_root:="")->void:
     name="AircraftGuide"
     scene_aircraft=true
+    experiment_root=data_root
     var d:=description(code,a)
     performance.setup(a,0.)
     open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+d[1],"%d × %s    /    %s"%[a.engine_count,LABELS.engine_name(a.engines[0].id),d[3]],back)
@@ -162,8 +167,17 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
             "这里仅展示兼容站位，实际可用组合还受左右联动与对称安装限制。")
     if not performance.engines.is_empty():
         custom[add_tab("试算","chart--line","")]=_compute_panel
+    if not experiment_root.is_empty() and is_instance_valid(stage.rig):
+        custom[add_tab("接地","activity","")]=_landing_panel
     var story:Array=preload("res://wiki_history.gd").AIR.get(code,[])
     finish(story)
+
+func _landing_panel()->float:
+    landing=LANDING.new()
+    var height:=clampf(data_h-47.,186.,219.)
+    C.place(panel,landing,20.,0.,span-57.,height)
+    landing.open(stage,experiment_root,landing_state)
+    return _paragraph("从离地 6 m、抬头 4° 开始，真空速和下沉速度均以 m/s 计。总轮载为各轮支撑力之和，每秒取样 40 次，短时尖峰可能落在采样间隔内。颜色较淡的曲线表示上一次试验。",height+1.,true)+11.
 
 func _compute_panel()->float:
     lab_readings.clear()
@@ -229,8 +243,10 @@ func _compute()->void:
 func save_reader()->Dictionary:
     var state:=super.save_reader()
     state["lab"]=lab_values.duplicate()
+    state["landing"]=landing_state
     return state
 
 func restore_reader(saved:Dictionary)->void:
     if saved.has("lab"):lab_values=saved.lab.duplicate()
+    if saved.has("landing"):landing_state=saved.landing
     super.restore_reader(saved)
