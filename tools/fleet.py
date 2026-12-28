@@ -9,13 +9,13 @@ import math
 import json
 
 DATA=Path(__file__).resolve().parents[1]/"data"
-PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A")
+PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","F-CK-1A")
 SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45., "B-1B":52.5,
        "Su-17M4":33., "Su-22M4":33.}
 FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet"}
 NO_TAIL={"mirage","firebird","charger","blackbird","nighthawk"}
 PILOT_EYE={"F-5A":[-2.744,0.,.796],"F-15C":[-6.355,0,1.361],"J-12":[-3.083,0.,.839],"J-7G":[-3.534,0,.891],"J-10A":[-4.862,0,1.061],
-           "J-8I":[-6.338,0,1.056]}
+           "J-8I":[-6.338,0,1.056],"F-CK-1A":[-3.677,0,.636]}
 # Positive lift is up. The negative-alpha and post-stall branches are
 # independent. Curves are continuous beyond 90 degrees for departures.
 PLAYER_AERO={
@@ -35,6 +35,16 @@ PLAYER_AERO={
                   (12,-.051),(19,-.091),(24,-.144),(32,-.191),(53,-.204),(90,-.094),(180,0)],
     pitch_power=.243,roll_power=.072,yaw_power=.046,induced_factor=.147,
     inertia_kg_m2=[5950,53950,58610],chord_m=3.658),
+ "F-CK-1A":dict(
+    # Independent fitted lift and trim curves. The low-alpha slope
+    # includes the finite swept wing. The post-stall branch is a game fit.
+    lift=[(-180,0),(-138,.548),(-92,.026),(-90,0),(-52,-.663),(-31,-.821),(-18,-.959),
+          (-11,-.661),(-6,-.344),(0,.078),(4,.355),(8,.637),(12,.883),(16,1.103),
+          (20,1.315),(24,1.44),(27,1.346),(31,1.16),(37,.951),(49,.802),(90,0),(140,-.564),(180,0)],
+    pitch_moment=[(-180,0),(-90,.102),(-40,.183),(-26,.144),(-11,.07),(0,.011),
+                  (8,-.031),(15,-.063),(23,-.097),(29,-.132),(43,-.214),(92,-.108),(180,0)],
+    pitch_power=.283,roll_power=.083,yaw_power=.052,induced_factor=.112,
+    inertia_kg_m2=[7810.,52250.,58920.],chord_m=2.924,full_flap_deg=22.),
  "J-10A":dict(
     lift=[(-180,0),(-144,.465),(-90,0),(-51,-.748),(-36,-.86),(-24,-.97),(-12,-.764),
           (-5,-.317),(0,.055),(4,.334),(8,.63),(12,.901),(16,1.16),(20,1.362),(24,1.495),
@@ -189,6 +199,11 @@ def generate(original,power):
             # NASA NTRS 19750004862, three-view of the instrumented test aircraft.
             profile.update(nose_m=-8.342,contact_m=[1.596,-3.938,.748,1.684],
                            chord_m=2.356,full_flap_deg=25.)
+        if name=="F-CK-1A":
+            # Production A: twin side intakes and a close main-wheel track.
+            # Coordinates measured from the in-game reference, in metres.
+            profile.update(contact_m=[1.689,-4.344,.802,.986],nose_m=-8.469,
+                           reference_compression_m=.087)
         if name=="J-8I":
             # The stated overall length includes the low pitot boom. The
             # physical annular lip and the tail tip are separate stations.

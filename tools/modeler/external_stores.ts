@@ -20,7 +20,7 @@ function skin(t:Tank){
   const c=canvas(1536,512);
   prime(c);
   c.fillStyle=({17:"#89959d",18:"#acb4ad",19:"#9eaab4",20:"#b7bcbd",21:"#b4bdc0",
-      22:"#b1b9ba",23:"#c6ccca",24:"#a1aeb5",25:"#a1aeb5",27:"#d2d2c6"} as Record<number,string>)[t.id];
+      22:"#b1b9ba",23:"#c6ccca",24:"#a1aeb5",25:"#a1aeb5",27:"#d2d2c6",28:"#9ea7af"} as Record<number,string>)[t.id];
   c.fillRect(0,0,1536,512);
   for(const x of [185,437,644,918,1077,1336]){
     joint(c,x,0,0,512,false);

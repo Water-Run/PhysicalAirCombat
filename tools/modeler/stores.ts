@@ -15,6 +15,7 @@ const paint=color(0xb8c2c8,.5,.19),blue=color(0x386c98,.51,.26);
 const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTICE","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T",
   "AIM-120"];
 ids[26]="PL-12";
+ids[29]="TC-1";ids[30]="TC-2";ids[31]="AIM-9P4";
 for(const id of tankIds){
   if(ids[id]!==undefined)throw Error("Duplicate store id "+id);
   ids[id]="EXT "+id;
@@ -28,7 +29,7 @@ export function component(id:number) {
   if(tankIds.includes(id))return dropTank(id);
   const p=new T.Group();
   p.name=ids[id];
-  const r=id===26?.096:[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065,.0635,.080,.115,.09][id];
+  const r=id===26?.096:id===30?.09:id===29||id===31?.064:[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065,.0635,.080,.115,.09][id];
   const radius=(z:number,w:number):Station=>[z,w,-w,w];
   const tube=(m:T.Material,a:number,b:number,w=r)=>rod(p,m,[0,0,a],[0,0,b],w,w,32);
   const shell=(m:T.Material,points:XY[])=>loft(p,m,points.map(a=>radius(...a)),40);
@@ -125,10 +126,10 @@ export function component(id:number) {
     const material=painted(c,.503,.097);
     shell(material,[[z,r+.00075],[z+length,r+.00075]]);
   }
-  if(id===16||id===26){
-    // Two inert visual variants of the game's shared radio exhibit.
+  if(id===16||id===26||id===30){
+    // Inert visual variants of the shared training exhibit.
     const long=id===26,end=long?1.815:1.755;
-    const cap=long?body:porcelain,coat=long?body:paint;
+    const cap=id===30?graphite:long?body:porcelain,coat=long?body:id===30?porcelain:paint;
     shell(cap,[[-end,.002],[-end+.046,.017],[-end+.125,.038],[-end+.239,.062],
       [-end+.345,r*.892],[-end+.472,r*.983],[-end+.534,r]]);
     tube(coat,-end+.534,end-.048);
@@ -244,12 +245,16 @@ export function component(id:number) {
     spine(-.644,.957,-Math.PI*.5);
     stencils(-.267,.714);
     exhaust(aft);
-  }else if(id===2||id===3){
+  }else if(id===2||id===3||id===29||id===31){
     window(-1.388,.034);
-    shell(graphite,[[-1.385,.035],[-1.341,.049],[-1.287,r],[-.842,r]]);
-    tube(paint,-.843,1.389);
-    cruciform([[-1.222,.061],[-1.067,.102],[-.994,.178],[-.951,.178],[-.894,.061]],steel);
-    cruciform([[.762,.062],[1.062,.315],[1.367,.315],[1.385,.062]],paint,.25,.009);
+    const trainer=id===29||id===31;
+    const surface=trainer?porcelain:paint;
+    shell(id===29?alloy:graphite,[[-1.385,.035],[-1.341,.049],[-1.287,r],[-.842,r]]);
+    tube(surface,-.843,1.389);
+    if(id===29)cruciform([[-1.192,.062],[-1.044,.173],[-.944,.173],[-.907,.062]],alloy);
+    else if(id===31)cruciform([[-1.192,.062],[-1.003,.145],[-.925,.068]],steel);
+    else cruciform([[-1.222,.061],[-1.067,.102],[-.994,.178],[-.951,.178],[-.894,.061]],steel);
+    cruciform([[.762,.062],[1.062,.315],[1.367,.315],[1.385,.062]],surface,.25,.009);
     cruciform([[1.26,.249],[1.279,.319],[1.37,.319],[1.376,.225]],steel,.25,.01);
     for(let j=0;j<4;j++){
       const a=(.25+j*.5)*Math.PI;

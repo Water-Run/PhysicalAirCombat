@@ -9,7 +9,8 @@ namespace aircombat {
 namespace {
 bool early(Weapon w){return w==Weapon::aim9b || w==Weapon::r3s || w==Weapon::pl2;}
 bool infrared(Weapon type){
-    return early(type) || type==Weapon::aim9l || type==Weapon::aim9m || type==Weapon::r60 || type==Weapon::r73 || type==Weapon::pl5e || type==Weapon::pl8 || type==Weapon::r27t;
+    return early(type) || type==Weapon::aim9l || type==Weapon::aim9m || type==Weapon::r60 || type==Weapon::r73 || type==Weapon::pl5e || type==Weapon::pl8 || type==Weapon::r27t
+        || type==Weapon::tc1 || type==Weapon::aim9p4;
 }
 double store_mass(Weapon w){
     if(const auto* tank=external_tank(w))return tank->dry_kg;
@@ -18,11 +19,11 @@ double store_mass(Weapon w){
     case Weapon::r3s:case Weapon::pl2:return 75.;
     case Weapon::pl5e:return 83.;
     case Weapon::pl8:return 115.;
-    case Weapon::aim9l: case Weapon::aim9m:return 86.;
+    case Weapon::aim9l: case Weapon::aim9m:case Weapon::tc1:case Weapon::aim9p4:return 86.;
     case Weapon::r60:return 45.;
     case Weapon::r73:return 102.;
     case Weapon::aim7:return 222.;
-    case Weapon::aim120:case Weapon::pl12:return 158.; // common game training class
+    case Weapon::aim120:case Weapon::pl12:case Weapon::tc2:return 158.; // common game training class
     case Weapon::r27:return 249.;
     case Weapon::r27t:return 245.; // fitted training article
     case Weapon::pod:return 146.;
@@ -34,7 +35,7 @@ double store_mass(Weapon w){
 // its rendered mesh. Keep in persistent ID order, checked by the bake.
 constexpr std::array<double,int(Weapon::count)> nose_extent{
     0.,0.,1.419,1.419,1.022,1.445,1.838,2.025,.999,1.002,1.402,1.402,1.402,1.440,1.480,1.759,1.755,
-    0.,0.,0.,0.,0.,0.,0.,0.,0.,1.815
+    0.,0.,0.,0.,0.,0.,0.,0.,0.,1.815,0.,0.,1.419,1.755,1.419
 };
 double towards(double value,double target,double rate){
     return value+std::clamp(target-value,-rate*fixed_dt,rate*fixed_dt);
@@ -79,7 +80,7 @@ Vec Avionics::envelope(Weapon w){
     // first contact of suspended loads, independently of their mass.
     constexpr std::array<double,int(Weapon::count)> span{
         0.,0.,.226,.226,.141,.180,.356,.343,.156,.182,.218,.218,.218,.218,.283,.343,.203,
-        0.,0.,0.,0.,0.,0.,0.,0.,0.,.228
+        0.,0.,0.,0.,0.,0.,0.,0.,0.,.228,0.,0.,.226,.203,.226
     };
     const double r=span.at(int(w));
     return {r,r,nose_extent.at(int(w))};
@@ -115,6 +116,11 @@ bool Avionics::accepts(const Airframe& a,int k,Weapon w){
     if(a.id=="F-5A")return (k==2||k==3)&&w==Weapon::aim9b;
     if(a.id=="MiG-21bis")return k<2 && w==Weapon::r3s;
     if(a.id=="J-8I")return k<4 && w==Weapon::pl2;
+    if(a.id=="F-CK-1A"){
+        if(k<2)return w==Weapon::practice || w==Weapon::pod;
+        if(k<6)return w==Weapon::tc1 || w==Weapon::aim9p4;
+        return w==Weapon::tc2;
+    }
     if(a.id=="J-10A"){
         if(k<2)return w==Weapon::practice || w==Weapon::pod;
         if(k<4)return w==Weapon::pl12 || w==Weapon::pl8;
@@ -140,7 +146,9 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
     for(int k=0;k<max_stations;++k){
         Station& slot=mounts[k];
         slot={};
-        slot.side=k==a.center_index()?2:k%2;
+        // The IDF's last two rails are fore and aft on the centreline.
+        // They load the fuselage, each contributing equally to both sides.
+        slot.side=k==a.center_index() || (a.body_station(k) && a.stations[k].x==0.)?2:k%2;
         slot.location=a.stations[k];
         if(k>=a.carrier_count())continue;
         Weapon w=Weapon::none;
@@ -151,6 +159,12 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
             if(a.id=="F-5A")w=Weapon::aim9b;
             else if(a.id=="MiG-21bis")w=Weapon::r3s;
             else if(a.id=="J-8I")w=Weapon::pl2;
+            else if(a.id=="F-CK-1A"){
+                if(preset_ground)w=k==0?Weapon::practice:k==1?Weapon::pod:Weapon::none;
+                else if(k==4 || k==5)w=Weapon::tc1;
+                else if(k>=6 && m.loadout==0)w=Weapon::tc2;
+                else if((k==2 || k==3) && m.loadout==1)w=Weapon::aim9p4;
+            }
             else if(a.id=="J-10A"){
                 if(preset_ground)w=k==0?Weapon::practice:k==1?Weapon::pod:Weapon::none;
                 else if(k>=2)w=k<4 && m.loadout==0?Weapon::pl12:Weapon::pl8;

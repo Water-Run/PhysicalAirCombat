@@ -129,12 +129,13 @@ def racks(name, a):
         "J-12": [[1.978,-.645,.903],[.337*scale,-.38,1.13]],
         "J-10A": [[2.38,-.947,1.43],[3.56,-.732,2.16]],
         "J-8I": [[2.548,-.523,1.592],[3.561,-.504,2.60]],
+        "F-CK-1A": [[2.115,-.678,.374],[3.218,-.321,.804]],
     }.get(name, [[.191*scale,-.48,.36],[.337*scale,-.38,1.13]])
     rows.append({
         "F-20":[3.182,-.535,1.206],"F-5E":[2.734,-.486,1.15],"F-5A":[3.012,-.474,.968],
         "MiG-29A":[4.794,-.519,1.774],"F-15C":[1.458,-.671,3.794],
         "J-7G":[2.542,-.656,1.313],"J-10A":[4.383,-.731,2.86],
-        "J-8I":[4.22,-.398,3.391],
+        "J-8I":[4.22,-.398,3.391],"F-CK-1A":[4.861,.021,.982],
     }.get(name,[.414*scale,-.31,1.66]))
     if name=="F-15C":
         # Two launch rails under each wing plus the fore and aft
@@ -142,7 +143,11 @@ def racks(name, a):
         rows[0]=[2.871,-.629,.348]
         rows[1]=[3.537,-.619,.348]
         rows.append([2.042,-.951,-2.004])
-    return [[s*x,y,z] for x,y,z in rows for s in (-1,1)]
+    result = [[s*x,y,z] for x,y,z in rows for s in (-1,1)]
+    if name=="F-CK-1A":
+        # The two belly rails are fore and aft, not a lateral pair.
+        result.extend([[0.,-.868,-1.876],[0.,-.844,1.718]])
+    return result
 
 
 def mass_stations(name, a):
