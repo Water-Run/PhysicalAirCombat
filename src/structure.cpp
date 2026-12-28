@@ -647,6 +647,19 @@ void Structure::detach(int part) {
     const auto pulse=JointPulse::measure(stiffness,reduced,std::min(limit,section.applied_load.length()),
                                       .025+.055*section.fatigue+.095*section.fire);
     debris_.push_back({part,center,velocity,spin,section.mass,pulse});
+    // The detached body's own force integration supersedes these cached
+    // reactions. Retain the measured impulse above, not a second load.
+    section.applied_load=section.air_force=section.air_moment={};
+    section.reference_area=0.;
+    if(wing(part)){
+        auto& w=lifting_[(part-RootL)%2];
+        const int first=part<WingL?0:section_count/2;
+        for(int k=first;k<first+section_count/2;++k){
+            auto& strip=w.strip[k];
+            w.normal-=strip.normal;w.drag-=strip.drag;w.moment-=strip.moment;
+            strip.normal=strip.drag=strip.moment=strip.fraction=0.;
+        }
+    }
     // An orphaned assembly differs from a failed bearing. A stabilizer
     // whose tail detached can still be bolted to that tail. Preserve the
     // original ties, never the ones broken by an impact or an empty cell.
@@ -830,6 +843,17 @@ void Structure::distribute_air(const FlightState& f,const ElasticState& flex,con
     // Reconcile with the applied whole-body wrench, in right/up/aft
     // axes. The rigid-body solution already includes fin and wing terms.
     // Only its residual goes to the fuselage and horizontal stabilizers.
+    // Resolve the cavity drag already charged to the rigid body on
+    // the actual damaged part. Subtract it from the residual only once.
+    for(int id=0;id<Pylon0;++id)if(!wing(id) && !parts_[id].detached){
+        auto& part=parts_[id];
+        for(const auto& cut:openings_[id]){
+            if(volumes_[id].strain[MaterialGrid::at(part,cut.center)]>=1.f)continue;
+            const auto force=-part.incident.normalized()*(.26*std::numbers::pi*cut.radius*cut.radius*f.qbar_pa);
+            part.air_force+=force;
+            part.air_moment+=(cut.center-part.center).cross(force);
+        }
+    }
     Vec residual=f.aero_force;
     residual.y=f.aero_normal_n;
     Vec moment{f.aero_pitch_nm,-f.aero_yaw_nm,-f.aero_roll_nm};
@@ -860,7 +884,7 @@ void Structure::distribute_air(const FlightState& f,const ElasticState& flex,con
         p.air_force+=residual*(p.reference_area/area)+couple;
         unbalanced-=arm.cross(couple);
     }
-    parts_[Keel].air_moment=unbalanced;
+    parts_[Keel].air_moment+=unbalanced;
 }
 
 void Structure::water_impulse(int side,Vec point,Vec local){
@@ -973,7 +997,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
         auto& fin=parts_[FinL+i];
         if(fin.detached)continue;
         const double force=fin.air_force.x;
-        loads[FinL+i].x+=force;
+        loads[FinL+i]+=fin.air_force;
         const double lever=std::max(.1,fin.half.y);
         const Vec inertia=(rotating(fin.center)+Vec{f.acceleration.x,g,f.acceleration.z})*fin.mass;
         const double twist=flow?flow->moment[FinL+i].z:0.;
@@ -984,8 +1008,11 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
         const double excess=std::max(0.,fin.bending_ratio-1.);
         fatigue_load_[FinL+i]=std::max(fatigue_load_[FinL+i],excess);
     }
-    if(aero_sampled_ && !flow)
+    if(aero_sampled_ && !flow){
         for(int id:{Keel,Nose,Tail,StabL,StabR})loads[id]+=parts_[id].air_force;
+        for(int i=0;i<spec_.engine_count;++i)loads[engine_part(i)]+=parts_[engine_part(i)].air_force;
+        for(int i=0;i<spec_.leg_count;++i)loads[gear_part(i)]+=parts_[gear_part(i)].air_force;
+    }
     if(flow){
         // After loss of flight control use the same distributed pressures
         // that accelerated the free body. There is no intact-wing solution.
@@ -1032,7 +1059,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
             first[j].force=loaded(first[j])?loads[id]/count+seat.reaction(first[j].base):Vec{};
     }
     for(int id=0;id<part_count;++id){
-        if(!flow && id!=Keel)continue;
+        if(!flow && id!=Keel && (id>=Pylon0 || wing(id) || openings_[id].empty()))continue;
         if(!parts_[id].active || parts_[id].detached || parts_[id].air_moment.squared()<1.e-9)continue;
         // Distribute the pressure couple as balanced forces on the frame
         // about the surviving node centroid. Principal-axis approximation.
@@ -1115,6 +1142,11 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
             n.force+=Vec{lever_arm.y,-lever_arm.x,0.}*rate;
         }
     }
+    for(int side=0;side<2;++side)
+        if(lifting_[side].pierced && !parts_[RootL+side].detached)prune_span(side,true);
+    connectivity();
+    load_damaged_sections();
+    connectivity();
 }
 
 void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {

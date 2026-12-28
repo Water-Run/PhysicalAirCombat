@@ -674,50 +674,119 @@ std::vector<SkinLoss> Structure::take_skin(){
 
 // A local tear can isolate an arbitrary patch on either side of the
 // nominal inner/outer panel split. Only connected material carries load.
-void Structure::prune_span(int side){
+void Structure::prune_span(int side,bool reload){
     auto& w=lifting_[side];
+    const auto& plan=spec_.plan;
     std::array<bool,patch_count> reachable{};
     std::array<int,patch_count> queue{};
     int n=0;
-    // A single trailing strip can be connected yet too weak to support
-    // bending. Integrate force from the tip and compare the section modulus
-    // of remaining skin and spar caps with the outboard moment.
+    // A flap can remain bolted to its own hinge, but cannot transmit
+    // spanwise bending across a severed wing box. Mark the independent
+    // moving skins before tracing paths through the fixed caps and webs.
+    std::array<int,patch_count> device{};
     std::array<bool,span_cells> ruptured{};
-    double bending=0.,force=0.;
+    std::array<Vec,span_cells> force{},moment{};
+    if(reload){
+        // Resolve the forces that actually entered the beam solve. This
+        // includes signed lift, inertia, pylon reactions and the torques
+        // already distributed over the hinge bearings. No second impulse.
+        std::array<bool,part_count> carried{};
+        for(int id=0;id<part_count;++id){
+            if(!parts_[id].active || parts_[id].detached)continue;
+            for(int parent=id;parent>Keel;parent=parts_[parent].parent)
+                if(parent==RootL+side){carried[id]=true;break;}
+        }
+        for(const auto& node:nodes_)if(node.connected && carried[node.part]){
+            const int k=std::clamp(int(index_at(plan,std::abs(node.base.x))*5.),0,span_cells-1);
+            force[k]+=node.force;
+            moment[k]+=node.base.cross(node.force);
+        }
+    }
+    Vec shear{},couple{};
+    bool release=false;
     for(int row=span_cells-1;row>=0;--row){
         const int k=row/5;
-        const double dx=(span_at(spec_.plan,k+1)-span_at(spec_.plan,k))*.2;
-        const auto rib=spec_.plan.at(span_at(spec_.plan,k)+(row%5+.5)*dx);
+        const double dx=(span_at(plan,k+1)-span_at(plan,k))*.2;
+        const auto rib=plan.at(span_at(plan,k)+(row%5+.5)*dx);
         const int id=(row<span_cells/2?RootL:WingL)+side;
         const auto& member=parts_[id];
         if(member.detached)continue;
-        const double share=std::abs(w.strip[k].normal)*.2;
-        bending+=(force+.5*share)*dx;force+=share;
-        double web=0.,full=0.;
+        shear+=force[row];couple+=moment[row];
+        double web=0.,full=0.,width=0.,centroid=0.;
         for(int j=0;j<depth_cells;++j){
+            const int cell=row*depth_cells+j;
             const double u=(j+.5)/depth_cells;
+            if(u<.115 && rib.span>=plan.slat_start_m)device[cell]=1;
+            if(u>=plan.hinge){
+                if(k<split && plan.flap_at(rib.span))device[cell]=2;
+                if(k>=split && plan.movable_tip(rib.span))device[cell]=3;
+            }
+            if(device[cell])continue;
             const double depth=std::sqrt(4.*u*(1.-u))*(1.-.47*u);
-            const double stock=depth*depth*((j==3 || j==7)?4.:1.);
-            web+=stock*(1.-w.damage[row*depth_cells+j]);
-            full+=stock;
+            // The two spar stations are also represented in crush() and
+            // in the attachment checks below. A skin perforation spares
+            // the underlying spar until its own material grid gives way.
+            const double cap=j==3 || j==7?3.:0.;
+            double skin=1.;
+            for(const auto& cut:openings_[id])if((rib.point(side,u)-cut.center).squared()<cut.radius*cut.radius){
+                skin=0.;break;
+            }
+            const double stock=depth*depth*(skin+cap)*(1.-w.damage[cell]);
+            full+=depth*depth*(1.+cap);
+            web+=stock;
+            width+=depth*(1.-w.damage[cell])*(skin+cap)/(1.+cap);
+            centroid+=stock*u;
         }
-        const double limit=section_material(spec_,id).yield*rib.depth*rib.chord()*.0016*
-            std::max(.1,member.integrity())*web/full;
-        if(web<.52*full && bending>limit){
-            ruptured[row]=true;
-            force=bending=0.;
+        if(!reload || web<=0. || web>=full)continue;
+        const auto pin=rib.point(side,centroid/web);
+        const auto torque=couple-pin.cross(shear);
+        const auto mat=section_material(spec_,id);
+        const double gauge=.32*.076*spec_.dry_mass/(mat.density*spec_.area_m2);
+        const double bearing=gauge*std::max(.000001,web/full);
+        const double modulus=bearing*rib.depth*rib.chord();
+        const double cell_area=rib.chord()*rib.depth*width/depth_cells;
+        const double normal=torque.z/std::max(1.e-9,modulus);
+        const double transverse=std::hypot(shear.y,shear.z)/std::max(1.e-9,2.*rib.depth*bearing);
+        const double twist=torque.x/std::max(1.e-9,2.*cell_area*gauge);
+        const double stress=std::sqrt(normal*normal+3.*(transverse*transverse+twist*twist));
+        const double yield=mat.yield*(1.-.79*member.fire)*(1.-.68*member.fatigue);
+        const double ratio=stress/yield;
+        auto& part=parts_[id];
+        part.bending_ratio=std::max(part.bending_ratio,ratio);
+        part.stress=std::max(part.stress,ratio);
+        // The existing bilinear fit hardens to 1.15 times yield at
+        // terminal strain. Do not release merely because a hole exists.
+        if(ratio>1.15){
+            ruptured[row]=release=true;
+            shear=couple={};
         }
     }
-    auto seed=[&](int i){
-        if(!reachable[i] && !ruptured[i/depth_cells] && w.damage[i]<1.f){reachable[i]=true;queue[n++]=i;}
+    if(reload && !release)return;
+    auto alive=[&](int i){
+        const int owner=(i<patch_count/2?RootL:WingL)+side;
+        return !parts_[owner].detached && !ruptured[i/depth_cells] && w.damage[i]<1.f;
     };
-    for(int j=0;j<depth_cells;++j)seed(j);
-    for(int k=0;k<n;++k){
-        const int i=queue[k];
-        if(i>=depth_cells)seed(i-depth_cells);
-        if(i+depth_cells<patch_count)seed(i+depth_cells);
-        if(i%depth_cells>0)seed(i-1);
-        if(i%depth_cells<depth_cells-1)seed(i+1);
+    const auto seed=[&](int i){
+        if(!reachable[i] && alive(i)){reachable[i]=true;queue[n++]=i;}
+    };
+    for(int j=0;j<depth_cells;++j)if(!device[j])seed(j);
+    // Flood the fixed structure first. Hinges may receive a reaction
+    // from it, never reconnect separate islands through a flap or slat.
+    for(int pass=0;pass<2;++pass){
+        const int begin=pass?n:0;
+        if(pass)for(int i=0;i<begin;++i){
+            const int k=queue[i];
+            if(k%depth_cells && device[k-1])seed(k-1);
+            if(k%depth_cells<depth_cells-1 && device[k+1])seed(k+1);
+        }
+        for(int i=begin;i<n;++i){
+            const int k=queue[i];
+            auto edge=[&](int v){if(device[v]==device[k])seed(v);};
+            if(k>=depth_cells)edge(k-depth_cells);
+            if(k+depth_cells<patch_count)edge(k+depth_cells);
+            if(k%depth_cells)edge(k-1);
+            if(k%depth_cells<depth_cells-1)edge(k+1);
+        }
     }
     // Loss of a path to the root does not itself break any bonds
     // between the free cells. Find those islands across the full span,
@@ -731,7 +800,6 @@ void Structure::prune_span(int side){
     const auto labels=components<depth_cells,span_cells>(loose);
     std::array<int,patch_count> count{},first{};
     for(int group:labels)if(group>=0)++count[group];
-    const auto& plan=spec_.plan;
     for(int panel=0;panel<2;panel++){
         const int part=(panel?WingL:RootL)+side;
         auto& p=parts_[part];
@@ -753,6 +821,7 @@ void Structure::prune_span(int side){
                 const int index=i*depth_cells+j;
                 if(reachable[index]||w.damage[index]>=1.f)continue;
                 const double residual=1.-w.damage[index];
+                ++w.revision;
                 w.damage[index]=1.f;
                 const int section=i/5;
                 w.area_loss[section]=saturate(w.area_loss[section]+1./(5*depth_cells));
@@ -778,6 +847,9 @@ void Structure::prune_span(int side){
         if(missing>.000001){
             removed_[part]+=missing;
             remass(part,p.mass-missing);
+            p.plastic_loss=0.;
+            for(int i=start*depth_cells;i<end*depth_cells;++i)if(w.damage[i]<1.f)
+                p.plastic_loss+=w.damage[i]*.634/((end-start)*depth_cells);
         }
     }
     for(auto& c:links_)if(!c.broken && (c.part==RootL+side || c.part==WingL+side)){
@@ -788,7 +860,7 @@ void Structure::prune_span(int side){
         const int b=std::clamp(int(index_at(plan,std::abs(end.x))*5.),0,span_cells-1);
         for(int i=std::min(a,b);i<=std::max(a,b);i++){
             bool connected=false;
-            for(int j=0;j<depth_cells;j++)if(!w.hole(i,j)){connected=true;break;}
+            for(int j=0;j<depth_cells;j++)if(!device[i*depth_cells+j] && reachable[i*depth_cells+j]){connected=true;break;}
             if(!connected){fracture(c);break;}
         }
     }

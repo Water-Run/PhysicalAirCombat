@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/structure.hpp>
+#include <aircombat/gear.hpp>
+#include <aircombat/shell.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -250,12 +252,12 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work,Vec impul
         remaining=work-spent;
         if(!saturated)break;
     }
-    auto update_stock=[&]{
+    if(!rupture){
         double yielded=0.;
         for(auto x:grid.strain)if(x<1.f)yielded+=x;
         p.plastic_loss=yielded*kg/std::max(.001,material_mass);
-    };
-    if(!rupture){update_stock();return spent;}
+        return spent;
+    }
     // Only the closed fuselage has transverse frames. Fins, gear and
     // nacelles are carried by their own spars and fittings. The transverse
     // impulse must pass through the remaining ligaments of a pierced
@@ -294,12 +296,42 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work,Vec impul
             }
         }
     }
+    shed_solid(id,torn,spent,kg,joules);
+    return spent;
+}
+
+void Structure::shed_solid(int id,const std::array<bool,MaterialGrid::size>& torn,
+                           double spent,double kg,double joules,Vec axis,double cut){
+    auto& p=parts_[id];
+    auto& grid=volumes_[id];
+    const double material_mass=p.mass+removed_[id];
+    constexpr int count=MaterialGrid::size;
+    const auto center=[&](int i){return MaterialGrid::point(p,i/16+.5,i/4%4+.5,i%4+.5);};
+    const auto cell_half=MaterialGrid::point(p,6.5,2.5,2.5)-p.center;
     // Fasteners can retain multiple pieces of an accessory. The two
     // reference rings inside the central barrel, however, are constraints
     // on a *single* rigid body. They cannot bridge an empty cross-section.
     std::array<bool,count> intact{},supported{};
     for(int i=0;i<count;i++)intact[i]=grid.strain[i]<1.f;
-    const auto labels=components<4,4,12>(intact);
+    // An overload separates two adjacent faces. Neither half has
+    // to lose a complete row of cells or spend the impact work again.
+    const bool split=axis.squared()>0.;
+    std::array<bool,count> distal{};
+    if(split){
+        for(int i=0;i<count;++i)if(intact[i] && center(i).dot(axis)>cut){
+            distal[i]=true;
+            intact[i]=false;
+        }
+        for(auto& c:links_)if(!c.broken && c.part==id){
+            const auto a=nodes_[c.a].base,b=nodes_[c.b].base;
+            if((a.dot(axis)>cut)!=(b.dot(axis)>cut))fracture(c);
+        }
+    }
+    auto labels=components<4,4,12>(intact);
+    if(split){
+        const auto other=components<4,4,12>(distal);
+        for(int i=0;i<count;++i)if(distal[i])labels[i]=other[i];
+    }
     const auto attach=[&](Vec q){
         const int group=labels[MaterialGrid::at(p,q)];
         if(group>=0)supported[group]=true;
@@ -333,13 +365,16 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work,Vec impul
             if(group==i)first_loss[group]=int(skin_loss_.size())-1;
             loss.island=first_loss[group];
             loss.tile=i;
-            loss.capacity=cell_work(i)*(1.-grid.strain[i]);
+            loss.capacity=joules*(i/16%3==0?1.16:1.)*(1.-grid.strain[i]);
         }else ++crushed;
         grid.strain[i]=1.f;
         ++lost;
     }
-    update_stock();
-    if(!lost)return spent;
+    double yielded=0.;
+    for(auto x:grid.strain)if(x<1.f)yielded+=x;
+    p.plastic_loss=yielded*kg/std::max(.001,material_mass);
+    if(!lost)return;
+    grid.changed=true;
     grid.lost+=lost;
     topology_dirty_=true;
     if(crushed)for(auto i=first;i<skin_loss_.size();++i)
@@ -362,8 +397,249 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work,Vec impul
             if(grid.strain[MaterialGrid::at(p,point)]>=1.f){fracture(c);break;}
         }
     }
-    return spent;
+    check_saddle(id);
 }
+
+// On a split rear fuselage the bearing can be outboard of the narrow
+// centre barrel. The nacelle grid also represents the surrounding saddle.
+// A long tie to the centreline cannot bypass a missing transverse web.
+// Test only the station occupied by each bearing; a hole at the intake
+// must not release a tail, nor a cut on one side release the opposite leg.
+void Structure::check_saddle(int id){
+    const auto& pod=parts_[id];
+    if(id!=MotorL && id!=MotorR && (id<ExtraMotor || id>=Pylon0))return;
+    if(MaterialGrid::axis(pod.half)!=2)return;
+    const auto profile=ShellProfile::lookup(spec_,id);
+    if(!profile)return;
+    const auto& grid=volumes_[id];
+    if(!pod.internal_engine){
+        if(pod.parent<RootL || pod.parent>WingR)return;
+        // Upper fan-case and core fittings carry a suspended nacelle.
+        // Approximate their stations by the widest fan ring and the
+        // wing leading edge above the core. The nominal truss joints
+        // sit at box corners; sample the case under the pylon instead.
+        const auto& fan=*std::max_element(profile.rows.begin(),profile.rows.end(),
+            [](const auto& a,const auto& b){return a.half<b.half;});
+        const auto rib=spec_.plan.at(std::abs(pod.center.x));
+        const double forward=profile.origin.z+fan.station;
+        const double aft=std::clamp(rib.leading,forward,pod.center.z+pod.half.z);
+        bool has_lug=false;
+        for(double z:{forward,aft})for(double x:{-.25,.25}){
+            const auto seat=Vec{pod.center.x+x*pod.half.x,pod.center.y+pod.half.y,z};
+            has_lug|=grid.strain[MaterialGrid::at(pod,seat)]<1.f;
+        }
+        if(!has_lug)for(auto& c:links_)if(c.part==id && c.joint)fracture(c);
+        return;
+    }
+    if(std::abs(pod.center.x)<=pod.half.x)return;
+    const int side=pod.center.x>0.;
+    const double sign=side?1.:-1.;
+    const double dz=2.*pod.half.z/MaterialGrid::length;
+    for(int child:{GearL+side,StabL+side,FinL+side}){
+        const auto& part=parts_[child];
+        if(!part.active || part.detached || (part.parent!=Keel && part.parent!=Tail))continue;
+        const auto& carrier=parts_[part.parent];
+        if(sign*pod.center.x-pod.half.x>sign*carrier.center.x+carrier.half.x)continue;
+        Vec seat{};
+        double width=0.;
+        if(child==GearL+side){
+            const auto leg=gear_leg(spec_.id,side+1);
+            if(!leg)continue;
+            seat=leg->pivot;
+            width=leg->width;
+        }else{
+            const auto shell=ShellProfile::lookup(spec_,child);
+            if(!shell)continue;
+            const auto& foot=shell.rows.front();
+            seat=shell.point(foot,0.,0.);
+            if(shell.axis==ShellProfile::Horizontal && shell.tail_pin.squared()>0.)
+                seat={sign*std::abs(shell.tail_pin.x),shell.tail_pin.y,shell.tail_pin.z};
+            width=shell.axis==ShellProfile::Upright?.5*(foot.high-foot.low):foot.half;
+        }
+        if(sign*(seat.x-carrier.center.x)<=carrier.half.x ||
+           sign*seat.x<=sign*pod.center.x || std::abs(seat.z-pod.center.z)>pod.half.z+width ||
+           std::abs(seat.y-pod.center.y)>pod.half.y+part.half.x)continue;
+        std::array<bool,MaterialGrid::size> pad{};
+        for(int i=0;i<MaterialGrid::length;++i){
+            const double z=pod.center.z-pod.half.z+(i+.5)*dz;
+            if(std::abs(z-seat.z)>.5*dz+width)continue;
+            for(int j=0;j<16;++j)pad[i*16+j]=grid.strain[i*16+j]<1.f;
+        }
+        const auto groups=components<4,4,12>(pad);
+        std::array<unsigned,MaterialGrid::size> faces{};
+        bool bridge=false;
+        for(int i=0;i<MaterialGrid::size;++i)if(groups[i]>=0){
+            const int lateral=(i/4)%4;
+            auto& contact=faces[groups[i]];
+            if(lateral==0)contact|=1u;
+            if(lateral==3)contact|=2u;
+            if(contact==3u){bridge=true;break;}
+        }
+        if(!bridge)for(auto& c:links_)
+            if(c.joint && c.part==child)fracture(c);
+    }
+}
+
+
+// Resolve a cut on a damaged shell from the forces already carried by
+// its nodes. A tear first removes facing material. The frames and the two
+// spar caps have their own remaining stock until the volume is crushed.
+void Structure::load_damaged_sections(){
+    for(int id=0;id<Pylon0;++id){
+        auto& p=parts_[id];
+        const auto& grid=volumes_[id];
+        if(!p.active || p.detached || p.mass<1.e-5 || (id>=RootL && id<=WingR)
+            || gear_part_id(id) || (!grid.changed && openings_[id].empty()))continue;
+        const bool stab=id==StabL||id==StabR;
+        const bool fin=id==FinL||id==FinR;
+        const bool plate=stab || fin;
+        // A surface nick can expose metal before the internal web is
+        // pierced. Intact barrel frames already use the transient solver.
+        if(!plate && !grid.lost)continue;
+        const int direction=stab?0:fin?1:2;
+        const auto axis=MaterialGrid::oriented(direction,1.,0.,0.);
+        const auto u=MaterialGrid::oriented(direction,0.,1.,0.);
+        const auto v=MaterialGrid::oriented(direction,0.,0.,1.);
+        const int bands=MaterialGrid::axis(p.half)==direction?MaterialGrid::length:MaterialGrid::across;
+        const auto shell=ShellProfile::lookup(spec_,id);
+        const auto mat=section_material(spec_,id);
+        const auto support=plate?spec_.plan.wing_support:spec_.plan.hull_support;
+        const double span=2.*axis.dot(p.half);
+        const double gross=p.mass+removed_[id];
+        const double gauge=support.gauge>0.?support.gauge:
+            .32*.076*spec_.dry_mass/(mat.density*spec_.area_m2);
+        std::array<bool,part_count> carried{};
+        for(int k=0;k<part_count;++k)if(parts_[k].active && !parts_[k].detached){
+            for(int parent=k;parent>=0;parent=parts_[parent].parent)
+                if(parent==id){carried[k]=true;break;}
+        }
+        // A shed tip contributes neither a section nor an outboard load.
+        // Nodes on the coarse truss may still straddle the tip of the
+        // remaining grid. Do not repeatedly cut through that empty space.
+        double min_live=axis.dot(p.center)+span,max_live=min_live-2.*span;
+        for(int i=0;i<MaterialGrid::size;++i)if(grid.strain[i]<1.f){
+            const double position=axis.dot(MaterialGrid::point(p,i/16+.5,i/4%4+.5,i%4+.5));
+            min_live=std::min(min_live,position);
+            max_live=std::max(max_live,position);
+        }
+        double worst=0.,failed_cut=0.;
+        bool no_path=false;
+        Vec failed_direction{};
+        for(int plane=1;plane<bands;++plane){
+            const double station=axis.dot(p.center)+span*(double(plane)/bands-.5);
+            if(station<=min_live || station>=max_live)continue;
+            const bool reverse=stab?p.center.x<0.:id==Nose ||
+                (!fin && id!=Tail && station<axis.dot(p.center));
+            const auto outward=reverse?-axis:axis;
+            const double cut=reverse?-station:station;
+            ShellProfile::Section profile{};
+            if(shell){
+                const double y=stab?std::abs(station):station-axis.dot(shell.origin);
+                std::size_t k=1;
+                while(k+1<shell.rows.size() && shell.rows[k].station<y)++k;
+                const auto& a=shell.rows[k-1];const auto& b=shell.rows[k];
+                const double t=saturate((y-a.station)/(b.station-a.station));
+                profile={y,std::lerp(a.half,b.half,t),std::lerp(a.low,b.low,t),
+                    std::lerp(a.high,b.high,t),std::lerp(a.shift,b.shift,t),
+                    std::lerp(a.power,b.power,t),std::lerp(a.incline,b.incline,t)};
+            }
+            struct Fibre {Vec point;double share;};
+            std::array<Fibre,24> section{};
+            double width=0.,stock=0.;
+            Vec neutral{};
+            for(int j=0;j<24;++j){
+                const double x=(j/2+.5)/12.;
+                const double horizontal=plate?2.*x-1.:std::cos(std::numbers::pi*x);
+                const double sign=j%2?1.:-1.;
+                const auto point=shell?shell.point(profile,horizontal,sign):
+                    p.center+axis*(station-p.center.dot(axis))+
+                    u*(u.dot(p.half)*horizontal)+v*(v.dot(p.half)*sign);
+                // The rudder and elevator react through bearings on the
+                // fixed structure. A remaining moving edge cannot act as
+                // a longitudinal spar. All-moving tails retain their box.
+                if(fin && profile.station>shell.rudder.y && profile.station<shell.rudder.z &&
+                   x>shell.rudder.x)continue;
+                if(stab && shell.elevator_sweep!=0. && std::abs(point.x)>=std::abs(shell.tail_pin.x) &&
+                   point.z>shell.tail_pin.z+(std::abs(point.x)-std::abs(shell.tail_pin.x))*shell.elevator_sweep)
+                    continue;
+                const auto delta=axis*(.25*span/bands);
+                const auto before=MaterialGrid::at(p,point-delta),after=MaterialGrid::at(p,point+delta);
+                const double solid=1.-std::max(grid.strain[before],grid.strain[after]);
+                double facing=1.;
+                for(const auto& patch:openings_[id]){
+                    auto d=point-patch.center;
+                    const Vec ray{patch.center.x-p.center.x,patch.center.y-p.center.y,0.};
+                    if(id<=Tail && ray.dot(point-p.center)>0.)
+                        d-=ray*(ray.dot(d)/std::max(.0001,ray.squared()));
+                    if(d.squared()<patch.radius*patch.radius){facing=0.;break;}
+                }
+                // A tapered shell can map its entire nose onto a few
+                // central voxels. The internal caps occupy the stock
+                // across the full material section, not the projected
+                // area of the glazing or skin. A pocket in the outer
+                // row cannot remove all the surrounding tie stock.
+                const double a=plate?(stab?sign:horizontal):horizontal;
+                const double b=plate?(stab?horizontal:sign):sign*std::sin(std::numbers::pi*x);
+                const auto core=p.center+axis*(station-p.center.dot(axis))+
+                    u*(u.dot(p.half)*a)+v*(v.dot(p.half)*b);
+                const auto lo=MaterialGrid::at(p,core-delta),hi=MaterialGrid::at(p,core+delta);
+                const double web=1.-std::max(grid.strain[lo],grid.strain[hi]);
+                const double frame=plate?((j/2==3 || j/2==7)?3.:0.):support.framed;
+                const double weight=solid*facing+web*frame;
+                width+=1.+frame;
+                stock+=weight;
+                neutral+=point*weight;
+                section[j]={point,weight};
+            }
+            if(stock>=width)continue;
+            const double perimeter=shell?(plate?2.*(profile.high-profile.low):
+                std::numbers::pi*(profile.half+.5*(profile.high-profile.low))):
+                4.*(u.dot(p.half)+v.dot(p.half));
+            const double full=std::min(gross/(mat.density*span),gauge*perimeter);
+            const double area=full*(stock/width);
+            neutral=stock>0.?neutral/stock:p.center;
+            Vec shear{},moment{};
+            for(const auto& n:nodes_)if(carried[n.part] && n.connected && n.base.dot(outward)>cut){
+                shear+=n.force;
+                moment+=(n.base-neutral).cross(n.force);
+            }
+            if(shear.squared()+moment.squared()<1.e-8)continue;
+            if(stock<=0.){
+                no_path=true;
+                failed_cut=cut;
+                failed_direction=outward;
+                break;
+            }
+            double iu=area*gauge*gauge/12.,iv=iu,ru=0.,rv=0.;
+            for(const auto& f:section)if(f.share>0.){
+                const double du=std::abs(u.dot(f.point-neutral)),dv=std::abs(v.dot(f.point-neutral));
+                const double da=f.share*full/width;
+                iu+=dv*dv*da;iv+=du*du*da;
+                ru=std::max(ru,du);rv=std::max(rv,dv);
+            }
+            const double axial=std::abs(shear.dot(axis))/std::max(1.e-8,area);
+            const double bending=std::hypot(moment.dot(u)/std::max(1.e-9,iu/std::max(gauge,rv)),
+                                            moment.dot(v)/std::max(1.e-9,iv/std::max(gauge,ru)));
+            const double transverse=shear.cross(axis).length()/std::max(1.e-8,.5*area);
+            const double torsion=std::abs(moment.dot(axis))*std::max(ru,rv)/std::max(1.e-10,iu+iv);
+            const double demand=std::hypot(axial+bending,std::sqrt(3.)*(transverse+torsion));
+            const double yield=mat.yield*(1.-.79*p.fire)*(1.-.68*p.fatigue);
+            if(demand/yield>worst){
+                worst=demand/yield;
+                failed_cut=cut;
+                failed_direction=outward;
+            }
+        }
+        p.bending_ratio=std::max(p.bending_ratio,worst);
+        p.stress=std::max(p.stress,worst);
+        if((no_path || worst>1.15) && grid.lost<MaterialGrid::size){
+            const double kg=p.mass/(MaterialGrid::size-grid.lost);
+            shed_solid(id,{},0.,kg,kg*mat.specific_work()*compressive_fraction(id),
+                       failed_direction,failed_cut);
+        }
+    }
+}
+
 // Carry excess plastic work into the material behind the impression.
 // Travel is set by the crush plateau speed sqrt(stress / density), not
 // the speed of the elastic wave. Stored joules can be spent only once.

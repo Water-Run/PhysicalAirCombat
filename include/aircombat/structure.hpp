@@ -394,7 +394,11 @@ private:
     double shear_skin(int id,Vec hit,Vec impulse,double radius,double work);
     double crush_solid(int id,Vec hit,double radius,double work,Vec impulse={},double* motion_work=nullptr,
                        int bearing_cell=-1);
-    void prune_span(int side);
+    void prune_span(int side,bool reload=false);
+    void check_saddle(int id);
+    void shed_solid(int id,const std::array<bool,MaterialGrid::size>& torn,double spent,
+                    double kg,double joules,Vec axis={},double cut=0.);
+    void load_damaged_sections();
     void count_cycle(Link& link,double signed_ratio);
     std::vector<SkinLoss> skin_loss_;
     AirGradient wind_gradient_{};

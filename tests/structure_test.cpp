@@ -14,6 +14,169 @@ FlightState cruise(){
     s.tas_mps=150;s.altitude_m=1200;s.mass_kg=7000;s.nz=1;s.fuel_kg=1200;
     return s;
 }
+double attached_mass(const Structure& s){
+    double mass=0.;
+    for(const auto& p:s.parts())if(p.active && !p.detached)mass+=p.mass;
+    return mass;
+}
+double work(const Structure& s,int id){
+    return s.part(id).mass*section_material(s.spec(),id).specific_work()*s.compressive_fraction(id);
+}
+void balance(Structure& s,double initial){
+    double accounted=attached_mass(s);
+    for(const auto& piece:s.take_skin())accounted+=piece.mass;
+    for(const auto& piece:s.take_detached())accounted+=piece.mass;
+    test(std::abs(initial-accounted)<1.e-6,"released stock counted twice or missing");
+}
+
+// Feed the measured span loads back into the lattice. Keep incidence,
+// ground clearance and the original cut fixed while varying pressure.
+void wind(Structure& s,double q,double incidence=6.){
+    FlightState f;
+    f.agl_m=f.altitude_m=1200.;
+    f.qbar_pa=q;
+    f.tas_mps=std::sqrt(2.*q);
+    f.alpha_deg=incidence;
+    SystemsState systems;
+    for(int step=0;step<2;++step){
+        ElasticState flex;
+        Actuators actuators;
+        s.aerodynamics(f,systems,flex,actuators,{},0.);
+        f.aero_normal_n=f.aero_pitch_nm=f.aero_roll_nm=0.;
+        for(int i:{0,1}){
+            const auto& w=s.wing_state(i);
+            auto& wing=flex.wing[i];
+            wing.air_normal_n=wing.load_n=w.normal;
+            wing.root_moment_nm=w.moment-s.spec().plan.ribs[0].span*w.normal;
+            f.aero_normal_n+=w.normal;
+            for(const auto& strip:w.strip){
+                f.aero_pitch_nm-=strip.point.z*strip.normal;
+                f.aero_roll_nm-=strip.point.x*strip.normal;
+            }
+        }
+        f.aero_force.y=f.aero_normal_n;
+        f.nz=f.aero_normal_n/(s.spec().dry_mass*gravity);
+        s.update(f,systems,flex);
+    }
+}
+
+void residual_wing(const char* name,double radius,double low,double high,double incidence=6.){
+    const auto& spec=airframe(name);
+    const auto& plan=spec.plan;
+    const auto rib=plan.at(std::lerp(plan.ribs[0].span,plan.ribs[plan.division].span,.71));
+    Structure s(spec);
+    const double initial=attached_mass(s);
+    auto intact=s;
+    wind(intact,high,incidence);
+    test(!intact.part(WingR).detached,"control wing separated under the same load");
+    s.crush(RootR,rib.point(1,.29),{},radius*rib.chord(),.25*work(s,RootR));
+    auto gentle=s;
+    wind(gentle,low,incidence);
+    test(!gentle.part(WingR).detached,"opening alone severed the spar");
+    balance(gentle,initial);
+    wind(s,high,incidence);
+    test(s.part(WingR).detached && !s.part(RootR).detached && !s.part(WingL).detached,
+         "damaged section strength or load path");
+    test(!s.part(WingR).air_force.squared() && !s.part(WingR).applied_load.squared(),
+         "detached wing still loaded");
+    for(int i=section_count/2;i<section_count;++i)
+        test(!s.wing_state(1).strip[i].normal,"released span still carrying lift");
+    balance(s,initial);
+}
+
+void rear_saddle(){
+    const auto& spec=airframe("MiG-29A");
+    for(double where:{-.47,.84}){
+        Structure s(spec);
+        const double initial=attached_mass(s);
+        const auto& p=s.part(MotorR);
+        const auto energy=p.mass*section_material(spec,MotorR).specific_work();
+        s.crush(MotorR,p.center+Vec{0,0,where*p.half.z},{},.45,.146*energy);
+        test(s.part(StabR).detached && s.part(FinR).detached==(where<0.)
+             && s.part(GearR).detached==(where<0.),"saddle released unrelated or retained unsupported fittings");
+        for(int id:{StabL,FinL,GearL})test(!s.part(id).detached,"saddle damaged opposite bearing");
+        balance(s,initial);
+    }
+}
+void residual_shell(const char* name,int id,double low,double high){
+    Structure s(airframe(name));
+    const auto& p=s.part(id);
+    const Vec h=p.half;
+    const bool upright=id==FinL;
+    const Vec hit=p.center+Vec{upright?-.8*h.x:id==StabL?.65*h.x:.4*h.x,
+                               upright?.65*h.y:.62*h.y,id==Nose?.65*h.z:-.25*h.z};
+    const double initial=attached_mass(s);
+    s.crush(id,hit,{},id==Nose?.58:.37,(id==Nose?.085:.043)*work(s,id));
+    const int removed=s.volume(id).lost;
+    test(removed>0 && !s.part(id).detached,"test must start with a partially pierced member");
+    for(double pressure:{low,high,-high}){
+        auto specimen=s;
+        Structure::AirLoads flow{};
+        FlightState f;
+        f.nz=1.;
+        f.agl_m=f.altitude_m=1300.;
+        const double force=4.*pressure*h.z*(upright?h.y:h.x);
+        flow.force[id]=upright?Vec{force,0,0}:Vec{0,force,0};
+        specimen.update(f,{},{},&flow);
+        if(pressure==low)test(specimen.volume(id).lost==removed && !specimen.part(id).detached,
+                              "unloaded cut kept shedding");
+        else test(specimen.volume(id).lost>removed || specimen.part(id).detached,
+                  "pierced shell carried excessive transverse load");
+        balance(specimen,initial);
+    }
+}
+
+void residual_mount(){
+    const auto& spec=airframe("B737-800");
+    int loss=0;
+    // Same work and same missing mass, above and below the centreline.
+    // The lower case can tear without removing both pylon attachments.
+    for(double y:{-.85,.85}){
+        Structure s(spec);
+        const auto& p=s.part(MotorR);
+        const double initial=attached_mass(s);
+        const double energy=.03*p.mass*section_material(spec,MotorR).specific_work();
+        for(double z:{-.52,.32}){
+            test(!p.detached,"one remaining seat did not retain nacelle");
+            s.crush(MotorR,p.center+Vec{0,y*p.half.y,z*p.half.z},{},.34,energy);
+        }
+        if(y<0.)loss=s.volume(MotorR).lost;
+        test(loss>0 && loss==s.volume(MotorR).lost,"unequal case damage in mounting comparison");
+        test(p.detached==(y>0.) && !s.part(MotorL).detached,"suspended case bypassed upper mount");
+        balance(s,initial);
+    }
+}
+
+void severed_box(){
+    const auto& spec=airframe("Trident-1E");
+    const auto& plan=spec.plan;
+    const auto rib=plan.at(std::lerp(plan.ribs[0].span,plan.ribs[plan.division].span,.71));
+    Structure s(spec);
+    const double initial=attached_mass(s);
+    s.crush(RootR,rib.point(1,.29),{},.165*rib.chord(),.25*work(s,RootR));
+    wind(s,0.);
+    test(s.part(WingR).detached && !s.part(RootR).detached && !s.part(WingL).detached,
+         "moving skins bridged a severed box");
+    balance(s,initial);
+}
+
+void residual_support(){
+    const int previous=physics_hz;
+    set_physics_hz(live_physics_hz);
+    residual_wing("J-8I",.097,8000.,44000.);
+    residual_wing("J-8I",.097,8000.,44000.,-6.);
+    residual_wing("Trident-1E",.097,8000.,17000.);
+    residual_wing("MiG-29A",.165,2500.,8000.);
+    residual_wing("B737-800",.097,2500.,8000.);
+    rear_saddle();
+    residual_mount();
+    severed_box();
+    residual_shell("MiG-29A",Nose,5000.,25000.);
+    residual_shell("MiG-29A",FinL,3500.,25000.);
+    residual_shell("MiG-29A",StabL,3500.,25000.);
+    residual_shell("B737-800",StabL,1000.,17000.);
+    set_physics_hz(previous);
+}
 void exercise(const char* id) {
     const auto& spec=airframe(id);
     FlightState state=cruise();
@@ -198,6 +361,9 @@ void exercise(const char* id) {
 }
 }
 int main() {
-    try {for(auto id:{"F-20","MiG-29A","F-5E"})exercise(id);}
+    try {
+        residual_support();
+        for(auto id:{"F-20","MiG-29A","F-5E"})exercise(id);
+    }
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }
