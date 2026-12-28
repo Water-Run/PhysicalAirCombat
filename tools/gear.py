@@ -8,8 +8,9 @@ mass centre) with angles in degrees:
            at empty mass plus 75% internal fuel (used by tools/aircraft.py)
   legs     3 to 6 entries: 0 nose, 1 left main, 2 right main, then optional
            auxiliary legs that only animate
-  wheel    radius, width, count (1 or 2 side by side; spacing is the lateral
-           distance between the two wheel centres), axles (1-3; further
+  wheel    radius, width, count (1, 2 or 4 side by side; spacing is the lateral
+           distance within each pair, centre_spacing is the centre-to-centre
+           separation across the strut for rows with four tyres), axles (1-3; further
            axles sit axle_spacing aft of the first)
   pivot    trunnion position
   axle     centre of the first axle at full extension; y must equal
@@ -17,7 +18,8 @@ mass centre) with angles in degrees:
   retract  pitch_deg > 0 swings the hanging wheel forward (about +X),
            roll_deg > 0 toward +x (about +Z), roll_sine_deg adds
            sin(pi * folded), swivel_deg turns a main wheel about the
-           vertical axis while it retracts, shorten_m shortens the strut
+           vertical axis while it retracts, shorten_m shortens the strut.
+           A telescoping extension uses extend_m with zero shorten_m.
            leaf_start sets the travel at which the inboard linkage
            unlocks, after the outside door starts to clear the seal
   door     one hinged door: hinge is the hinge-line midpoint, the plate
@@ -86,15 +88,20 @@ def leg(source, name, data, height):
     fields(source, data, name, ("wheel", "pivot", "axle", "retract", "door", "leaves", "upright_link"))
     w = data.get("wheel")
     fields(source, w, f"{name}.wheel",
-           ("radius", "width", "count", "spacing", "axles", "axle_spacing"))
+           ("radius", "width", "count", "spacing", "centre_spacing", "axles", "axle_spacing"))
     radius = number(source, w.get("radius"), f"{name}.wheel.radius", .05, 1.5)
     width = number(source, w.get("width"), f"{name}.wheel.width", .05, 1.5)
-    count = choice(source, w.get("count"), f"{name}.wheel.count", (1, 2))
+    count = choice(source, w.get("count"), f"{name}.wheel.count", (1, 2, 4))
     spacing = number(source, w.get("spacing"), f"{name}.wheel.spacing", 0, 3)
+    centre = number(source, w.get("centre_spacing",spacing), f"{name}.wheel.centre_spacing", 0, 3)
+    if ("centre_spacing" in w and count!=4) or (count==4 and centre<=width):
+        fail(source, f"{name}.wheel.centre_spacing must clear the two middle tyres of a four-wheel row")
     axles = choice(source, w.get("axles"), f"{name}.wheel.axles", (1, 2, 3))
     axle_spacing = number(source, w.get("axle_spacing"), f"{name}.wheel.axle_spacing", 0, 3)
-    if count == 2 and spacing <= width:
-        fail(source, f"{name}.wheel.spacing must exceed the tyre width for twin wheels")
+    if count > 1 and spacing <= width:
+        fail(source, f"{name}.wheel.spacing must exceed the tyre width")
+    if count == 4 and axles != 1:
+        fail(source, f"{name}.wheel.count 4 describes one transverse axle")
     if (count == 1) != (spacing == 0):
         fail(source, f"{name}.wheel.spacing must be 0 for a single wheel")
     if (axles == 1) != (axle_spacing == 0):
@@ -111,7 +118,8 @@ def leg(source, name, data, height):
         fail(source, f"{name}.axle must sit below the pivot")
     r = data.get("retract")
     fields(source, r, f"{name}.retract",
-           ("pitch_deg", "roll_deg", "roll_sine_deg", "swivel_deg", "shorten_m", "pitch_sine_deg", "roll_start", "leaf_start"))
+           ("pitch_deg", "roll_deg", "roll_sine_deg", "swivel_deg", "shorten_m", "extend_m",
+            "pitch_sine_deg", "roll_start", "leaf_start"))
     pitch = number(source, r.get("pitch_deg"), f"{name}.retract.pitch_deg", -180, 180)
     roll = number(source, r.get("roll_deg"), f"{name}.retract.roll_deg", -180, 180)
     roll_sine = number(source, r.get("roll_sine_deg"), f"{name}.retract.roll_sine_deg",
@@ -122,6 +130,10 @@ def leg(source, name, data, height):
     swivel = number(source, r.get("swivel_deg"), f"{name}.retract.swivel_deg", -180, 180)
     shorten = number(source, r.get("shorten_m"), f"{name}.retract.shorten_m",
                      0, extension * .54)
+    extend = number(source, r.get("extend_m",0.), f"{name}.retract.extend_m", 0, extension * .54)
+    if extend and shorten:
+        fail(source, f"{name}.retract cannot shorten and extend at the same time")
+    shorten -= extend
     door = None
     if "door" in data:
         d = data["door"]
@@ -151,7 +163,8 @@ def leg(source, name, data, height):
                        "length": number(source, leaf.get("length"), f"{tag}.length", .05, 12),
                        "angle_deg": angle})
     record = {"wheel": {"radius": radius, "width": width, "count": count,
-                        "spacing": spacing, "axles": axles, "axle_spacing": axle_spacing},
+                        "spacing": spacing, "axles": axles, "axle_spacing": axle_spacing,
+                        "centre_spacing": centre},
               "pivot": pivot, "axle": axle, "upright_link":link,
               "retract": {"pitch_deg": pitch, "roll_deg": roll, "roll_sine_deg": roll_sine,
                           "swivel_deg": swivel, "shorten_m": shorten,
@@ -183,7 +196,7 @@ def mirrored(record, flip):
             "leaves": [{**leaf, "hinge": point(leaf["hinge"])} for leaf in record["leaves"]]}
 
 
-def load(path, fleet):
+def load(path, fleet, *, with_records=False):
     try:
         data = json.loads(path.read_text("utf-8"))
     except (OSError, ValueError) as error:
@@ -210,7 +223,7 @@ def load(path, fleet):
         rows.append(row)
     if mirrored(records[1], True) != mirrored(records[2], False):
         fail(path, "legs 1 and 2 must be mirror images about the centre plane")
-    return rows
+    return list(zip(rows,records)) if with_records else rows
 
 
 def fmt(values):
@@ -232,23 +245,35 @@ def generate(source):
            "    double pitch,roll,roll_sine,swivel,shorten,door,leaves,radius;",
            "    Vec upright_link{};",
            "    double pitch_sine=0.,roll_start=0.,leaf_start=0.;",
+           "    Vec axle{};",
+           "    double width{},spacing{};",
+           "    int transverse_count{};",
+           "    double centre_spacing{};",
            "};",
            "struct GearSetData {",
            "    std::string_view id;",
            "    int count;",
            f"    GearLegData legs[{LEGS}];",
            "};"]
-    sets = [(path.stem, load(path, fleet)) for path in sorted(source.glob("*.json"))]
+    sets = [(path.stem, load(path, fleet, with_records=True)) for path in sorted(source.glob("*.json"))]
     if sets:
         out.append("inline constexpr GearSetData gear_sets[] = {")
         for name, rows in sets:
             out.append(f"    // {name}")
             out.append(f'    {{"{name}", {len(rows)}, {{')
-            for row in rows:
+            for index,(row,record) in enumerate(rows):
+                wheel=record["wheel"]
+                transverse=wheel["count"]==4 or (index==0 and record["axle"][0]!=0.)
                 # The three-component fork offset has a fixed position
                 # even when a trailing scalar is omitted on older gear.
-                extra = ", {" + fmt(row[11:14]) + "}" if any(row[11:]) else ""
-                if any(row[14:]):extra += ", " + fmt(row[14:])
+                extra = ", {" + fmt(row[11:14]) + "}" if any(row[11:]) or transverse else ""
+                if transverse:
+                    controls=row[14:]+[0.]*(17-len(row))
+                    extra+=", "+fmt(controls)+", {"+fmt(record["axle"])+"}, "
+                    extra+=fmt([wheel["width"],wheel["spacing"],wheel["count"]])
+                    if wheel["count"]==4:extra+=", "+fmt([wheel["centre_spacing"]])
+                elif any(row[14:]):
+                    extra+=", "+fmt(row[14:])
                 out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:11]) + extra + "},")
             out.append("    }},")
         out.append("};")

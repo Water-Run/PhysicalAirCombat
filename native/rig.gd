@@ -607,7 +607,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     if not mig:projector.light_energy=11.2 if p.get("landing",false) else 3.7
             "oleo":
                 var shorten:=float(k[3]) if not k.is_empty() else (.36*lift if mig and part==13 else 0.)
-                node.position.y=-action.extension+clampf((p.compression[leg] if leg<3 else 0.)+shorten,0.,action.extension*.54)
+                # A negative shortening is a telescoping extension commanded
+                # by the mechanical linkage during retraction.
+                node.position.y=-action.extension+clampf((p.compression[leg] if leg<3 else 0.)+shorten,minf(shorten,0.),action.extension*.54)
                 node.rotation.y=-float(p.get("noseSteer",a[0]*.52*(1.-lift))) if part==13 else float(k[2]) if not k.is_empty() else side*lift*PI*.5 if mig else 0.
                 # The swivel is about the axle centre. Without this
                 # compensation the offset fork sweeps the tyre through

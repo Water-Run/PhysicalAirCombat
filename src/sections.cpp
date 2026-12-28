@@ -475,8 +475,9 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             }
             const double surviving=part.detached?0.:std::clamp(1.-1.12*loss,0.,1.)*
                 std::sqrt((1.-wing.area_loss[k])*pressure_area);
+            const double slat=strip.span>=plan.slat_start_m?wing.slat.angle:0.;
             const double stall=spec_.critical_aoa_deg-6.7*loss-eta*eta*1.43-7.4*wing.leading_loss[k]-
-                               wing.slat.angle*6.34;
+                               slat*6.34;
             const double separation=smooth(stall-5.,stall+6.,std::abs(local_angle));
             const double attached=1.-separation;
             const double convective=chord/tas*(attached<strip.attached?3.1:5.4);
@@ -824,7 +825,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
         for(int j=0;j<depth_cells;++j){
             const double u=(j+.5)/depth_cells;
             const double hinge=u<.115?.115:plan.hinge;
-            const double deflection=u<.115?wing.slat.angle:u<plan.hinge?0.:
+            const double deflection=u<.115?(x<plan.slat_start_m?0.:wing.slat.angle):u<plan.hinge?0.:
                                     part<WingL?(x<plan.flap_start_m?0.:wing.flap.angle):wing.aileron.angle;
             const auto center=surface_point(side,rib.point(side,u),hinge,deflection);
             // Pressure acts on the face, not only its centre. In

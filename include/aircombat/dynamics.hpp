@@ -59,6 +59,7 @@ struct Planform {
     struct Support { double gauge=0.,width=0.,framed=1.; };
     Support hull_support{},wing_support{};
     double flap_start_m=0.; // fixed trailing edge between the fuselage and the flap
+    double slat_start_m=0.; // fixed inboard leading edge
     Rib at(double x) const;
     double lift(double alpha) const;
 };
