@@ -50,7 +50,7 @@ def check():
         probes=[[side*.54+r*np.cos(t),.017+r*np.sin(t),8.5] for r in np.linspace(.018,.318,16) for t in a]
         exhaust=hit(probes,[0,0,-1])
         require(all("jet pipe" in path for path in exhaust),f"obstruction in exhaust {side}")
-        probes=[[side*1.7,-.91,z] for z in [3.7,4.5,5.7,6.37]]
+        probes=[[side*1.7,-.91,z] for z in [3.86,4.5,5.7,6.37]]
         require(all("ventral fin" in path for path in hit(probes,[-side,0,0])),f"missing ventral fin {side}")
     require("ventral fin" not in hit([[0,-1.85,4.93]],[0,1,0])[0],"incorrect centreline ventral fin")
     print("Verified inlet, twin exhausts and two offset keels",flush=True)

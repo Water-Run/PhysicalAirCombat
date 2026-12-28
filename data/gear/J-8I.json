@@ -79,13 +79,13 @@
         {
           "label": "inner leaf",
           "hinge": [
-            -0.151,
-            -0.796,
+            -0.279,
+            -0.783311,
             1.203
           ],
-          "width": 0.977,
+          "width": 0.849,
           "length": 1.144,
-          "angle_deg": 84
+          "angle_deg": 100
         }
       ],
       "upright_link": [
@@ -134,13 +134,13 @@
         {
           "label": "inner leaf",
           "hinge": [
-            0.151,
-            -0.796,
+            0.279,
+            -0.783311,
             1.203
           ],
-          "width": 0.977,
+          "width": 0.849,
           "length": 1.144,
-          "angle_deg": 84
+          "angle_deg": 100
         }
       ],
       "upright_link": [

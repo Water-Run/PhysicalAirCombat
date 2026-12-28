@@ -121,7 +121,7 @@ export function shenyangGear(parent:T.Group,p:ShenyangFinish,index:number,lower:
   const lens=group(light,"runway lens",[0,0,-.068]);
   disc(lens,p.white,[0,0,0],.049,26).rotation.y=Math.PI;
   const plate=leg.door,len=plate.length,front=plate.hinge[2]-len*.5,back=front+len;
-  const inner=nose?-.204:.151*s,outer=nose?.204:2.109*s;
+  const inner=nose?-.204:.279*s,outer=nose?.204:2.109*s;
   const ceiling=(u:number)=>nose?.192:.507-.556*clamp((Math.abs(u)-.67)/.345)-.052*clamp((Math.abs(u)-1.89)/.2);
   throat(parent,p,Math.min(inner,outer),Math.max(inner,outer),front,back,lower,ceiling);
   const doors:T.Group[]=[];

@@ -114,7 +114,7 @@ bool Avionics::accepts(const Airframe& a,int k,Weapon w){
     const bool mig=a.id=="MiG-29A";
     if(a.id=="F-5A")return (k==2||k==3)&&w==Weapon::aim9b;
     if(a.id=="MiG-21bis")return k<2 && w==Weapon::r3s;
-    if(a.id=="J-8I")return k<2 && w==Weapon::pl2;
+    if(a.id=="J-8I")return k<4 && w==Weapon::pl2;
     if(a.id=="J-10A"){
         if(k<2)return w==Weapon::practice || w==Weapon::pod;
         if(k<4)return w==Weapon::pl12 || w==Weapon::pl8;

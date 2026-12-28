@@ -193,7 +193,7 @@ class Contract(unittest.TestCase):
     def test_wet_stations_are_distinct_from_legacy_missile_slots(self):
         choices={
             "F-15C":(17,0), "MiG-29A":(18,0), "F-20":(19,19), "F-5A":(20,20),
-            "J-7G":(21,22), "J-12":(0,23), "J-10A":(24,25), "B737-800":(0,0)
+            "J-7G":(21,22), "J-12":(0,23), "J-10A":(24,25), "J-8I":(27,0), "B737-800":(0,0)
         }
         for aircraft,(center,paired) in choices.items():
             with self.subTest(aircraft=aircraft):
@@ -219,14 +219,47 @@ class Contract(unittest.TestCase):
                 for row in pose["mounts"]:
                     code=int(row[0])
                     self.assertAlmostEqual(fit["weights"][code],fit["dryWeights"][code]+.35*fit["capacity"][code])
-                    if row[0] in range(17,26):
+                    if fit["capacity"][code] > 0:
                         self.assertAlmostEqual(row[8]+fit["dryWeights"][code],row[6],places=4)
                         self.assertEqual(row[9],fit["capacity"][code])
         j10=self.sim.request("loadout",config={"aircraft":"J-10A"})
         self.assertEqual(j10["stations"],[0,0,26,26,14,14])
+        self.assertEqual(j10["capacity"][26],0)
+        j8=self.sim.request("loadout",config={"aircraft":"J-8I","centerTank":27,"externalFuel":.75})
+        self.assertEqual(j8["stations"],[12,12,12,12,0,0])
+        self.assertEqual(j8["centerTank"],27)
+        self.assertAlmostEqual(j8["capacity"][27],632.)
+        self.assertAlmostEqual(sum(j8["mass"]),4*75+59+.75*632)
+
+    def test_finback_cowl_and_external_inventory(self):
+        def sample(speed, cold):
+            cfg=dict(aircraft="J-8I", sandbox=1, testHeight=1500, testSpeed=speed, testSink=0,
+                     testPitch=1, testGear=False, testCold=cold, weather=0, physicsHz=480,
+                     fuel=.575, loadout=0, centerTank=27, externalFuel=.75, seed=82, weatherSeed=20)
+            initial=self.sim.request("start",config=cfg)
+            self.assertEqual(initial["own"]["externalFuelKg"],474.)
+            self.assertEqual(initial["own"]["centerTank"],27)
+            for _ in range(24):
+                packet=self.sim.frame(12)
+            moved=initial["own"]["externalFuelKg"]-packet["own"]["externalFuelKg"]
+            burn=initial["state"]["mass"]-packet["state"]["mass"]
+            self.assertAlmostEqual(burn,initial["state"]["fuel"]+moved-packet["state"]["fuel"],delta=.025)
+            self.assertGreaterEqual(burn,0.)
+            return packet["own"]["intake"],moved
+
+        slow,transfer=sample(35,False)
+        fast,_=sample(180,False)
+        idle,stopped=sample(35,True)
+        self.assertGreater(transfer,0.)
+        self.assertEqual(stopped,0.)
+        for i in range(2):
+            self.assertGreater(slow[i][0],fast[i][0])
+            self.assertGreater(slow[i][0],idle[i][0])
+            self.assertAlmostEqual(slow[i][0]*.411,slow[i][3][0],delta=.001)
 
     def test_reject_invalid_wet_adapters(self):
         for model,entry in [
+            ("J-8I",{"centerTank":26}),("J-10A",{"centerTank":27}),
             ("F-15C",{"centerTank":16}),("F-15C",{"wingTanks":[17,18]}),
             ("F-15C",{"wingTanks":[17]}),("F-15C",{"centerTank":True}),
             ("F-15C",{"stations":[17]*8}),("F-15C",{"externalFuel":1.01}),

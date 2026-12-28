@@ -41,7 +41,7 @@ export function shenyangInlet(parent:T.Group,p:ShenyangFinish){
   plate.absellipse(0,0,.488,.447,0,tau,false,0);
   for(const side of [-1,1]){
     const bore=new T.Path();
-    bore.absellipse(side*.263,0,.202,.314,0,tau,true,0);
+    bore.absellipse(side*.263,0,.192,.303,0,tau,true,0);
     plate.holes.push(bore);
     splitter(duct,p,side);
   }
@@ -168,7 +168,9 @@ export function shenyangInterior(parts:T.Group[],p:ShenyangFinish,skin:Station[]
     const stations:Station[]=[];
     for(let i=0;i<=n;i++){
       const [z,w,lo,hi,c,k]=station(skin,lerp(a,b,i/n));
-      const row:Station=[z,w*.931,lo+.093,hi-.072,c,k];
+      // Jog the stringers and ring inboard of the two shoulder ports.
+      const bypass=id===0?Math.max(0.,Math.min(1.,(z+4.79)/.58,(-3.042-z)/.54)):0.;
+      const row:Station=[z,w*(.931-.185*bypass),lo+.093,hi-.072,c,k];
       stations.push(row);
       hoop(frame,p.steel,row,.016,-Math.PI,Math.PI,32);
     }

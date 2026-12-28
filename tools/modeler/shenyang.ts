@@ -28,7 +28,7 @@ function glove(x:number,z:number,y:number){
   const u=Math.abs(x);
   const span=smooth((u-.82)/.26)*smooth((2.27-u)/.22);
   const station=smooth((z-.127)/.39)*smooth((2.279-z)/.423);
-  return y-span*station*.077;
+  return y-span*station*.164;
 }
 function lower(x:number,z:number){
   const body=stationBottomY(skin,x,z);
@@ -72,7 +72,7 @@ export class Shenyang {
     openWell(fore,[[-.204,-.832,-8.123],[.204,-.104,-5.725]],true);
     openWell(fore,[[-.326,.455,-7.234],[.326,.86,-5.513]]);
     for(const s of [-1,1]){
-      openWell(mid,handed(s,[.151,-.905,.631],[2.109,-.194,1.775]),true);
+      openWell(mid,handed(s,[.279,-.905,.631],[2.109,-.194,1.775]),true);
       // A carry-through passage, inside the wing, connects the wheel
       // pocket with the trunnion. The old lip crossed the folded shock.
       openWell(mid,handed(s,[.747,-.249,1.082],[1.122,-.029,1.324]));
@@ -87,7 +87,7 @@ export class Shenyang {
         const h=Math.abs((y-(bottom+top)*.5)/((top-bottom)*.5));
         return [s*w*(1-h**(2/power))**(power*.5),y,z];
       };
-      const seat=(z:number,y:number):V=>[.707*s,y,z];
+      const seat=(z:number,y:number):V=>[.647*s,y,z];
       for(const z of [-4.016,-3.724]){
         for(let k=0;k<15;k++){
           const y0=-.097+.373*k/15,y1=y0+.373/15;
@@ -102,15 +102,17 @@ export class Shenyang {
         quad(lining,p.blueSteel,edge as [V,V,V,V]);
       }
       const port=group(centre,"auxiliary air intake",[.765*s,.089,-3.87]);
-      box(port,p.cavity,[-.037*s,0,0],[.014,.391,.307],.011);
+      box(port,p.cavity,[-.116*s,0,0],[.014,.391,.307],.011);
       for(const q of [-1,1]){
         box(port,p.blueSteel,[.003*s,.177*q,0],[.069,.025,.293],.006);
         box(port,p.blueSteel,[.001*s,0,.139*q],[.071,.362,.026],.005);
       }
       const flap=group(port,"inlet cowl",[s*.014,.151,0]);
       flap.userData.engine=s<0?0:1;
-      flap.userData.extension=.153;
-      box(flap,p.plain,[0,-.151,-.003],[.019,.296,.211],.008);
+      flap.userData.axis=[0,0,1];
+      flap.userData.side=s;
+      flap.userData.extension=.411;
+      box(flap,p.plain,[0,-.151,-.003],[.016,.282,.207],.007);
       rod(port,p.steel,[s*.014,.151,-.125],[s*.014,.151,.125],.011);
       const fairing=group(front,"forward service fairing");
       bulb(fairing,p.belly,[s*.353,-.596,-5.776],[.079,.058,.465],22);
@@ -179,7 +181,7 @@ export class Shenyang {
       const inner=owner===root,hinge=plan.hinge;
       const fixed=foil(owner,color,rows,s,{uvScale:4.672,depthUV:8.5,rear:hinge-.0013,underside:inner?glove:undefined});
       if(inner){
-        openWell(fixed,handed(s,[.151,-.905,.631],[2.109,-.121,1.775]),true);
+        openWell(fixed,handed(s,[.279,-.905,.631],[2.109,-.121,1.775]),true);
         openWell(fixed,handed(s,[.691,-.187,1.084],[.89,-.029,1.322]));
       }
       const web=rows.map(q=>[q[0],q[1],q[2],q[3],q[4]*.71] as Rib);
@@ -194,11 +196,21 @@ export class Shenyang {
       const spars=group(owner,"wing ribs");spars.userData.internals=true;
       for(const q of rows){
         if(q[0]<2.15)continue;
-        const y=q[3],x=q[0]*s;
+        const y=q[3],x=(q[0]-.024)*s;
         rod(spars,p.cover,[x,y,lerp(q[1],q[2],.126)],[x,y,lerp(q[1],q[2],.789)],
           q[4]*.114,q[4]*.069,9);
       }
     }
+    // A short chordwise fence and tip blister on the original delta.
+    // Their roots are carried by the same outboard rib as the skin.
+    const pad=group(tip,"wing fence");
+    const fence=3.4;
+    const first=wing[6],second=wing[7];
+    const blend=(fence-first[0])/(second[0]-first[0]);
+    const lead=lerp(first[1],second[1],blend),h=lerp(first[3],second[3],blend);
+    foil(pad,p.plain,[[h+.01,lead+.018,lead+1.482,fence,.017],
+      [h+.079,lead+.092,lead+1.371,fence,.018],[h+.135,lead+.213,lead+1.201,fence,.009]],
+      s,{vertical:true,uvScale:1.});
     // The small cap and light share the outboard elastic carrier.
     const end=wing.at(-1)!;
     const cap=group(tip,"tip",[s*end[0],end[3],(end[1]+end[2])*.5]);

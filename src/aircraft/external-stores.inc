@@ -9,3 +9,4 @@
     {Weapon::j12_tank, "J-12", 400, 34, 0.222, 3.68, 0, true, false, false},
     {Weapon::j10_belly, "J-10A", 800, 61, 0.284, 4.62, 0.139, false, false, true},
     {Weapon::j10_wing, "J-10A", 1600, 98, 0.363, 5.52, 0, true, false, false},
+    {Weapon::j8_belly, "J-8I", 800, 59, 0.253, 5.64, 0.202, false, false, true},

@@ -8,6 +8,7 @@
     {"id":22,"type":"j7_wing",     "aircraft":"J-7G",   "litres":480,   "dryKg":38, "radius":0.229,"length":4.04,"paired":true},
     {"id":23,"type":"j12_tank",    "aircraft":"J-12",   "litres":400,   "dryKg":34, "radius":0.222,"length":3.68,"paired":true},
     {"id":24,"type":"j10_belly",   "aircraft":"J-10A",  "litres":800,   "dryKg":61, "radius":0.284,"length":4.62,"clearance":0.139,"center":[0,-1.168,0.218]},
-    {"id":25,"type":"j10_wing",    "aircraft":"J-10A",  "litres":1600,  "dryKg":98, "radius":0.363,"length":5.52,"paired":true}
+    {"id":25,"type":"j10_wing",    "aircraft":"J-10A",  "litres":1600,  "dryKg":98, "radius":0.363,"length":5.52,"paired":true},
+    {"id":27,"type":"j8_belly",    "aircraft":"J-8I",   "litres":800,   "dryKg":59, "radius":0.253,"length":5.64,"clearance":0.202,"center":[0,-1.253,0.316]}
   ]
 }

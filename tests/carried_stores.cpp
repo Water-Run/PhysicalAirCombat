@@ -21,7 +21,7 @@ struct Case {
 };
 constexpr Case examples[]{
     {"F-15C",17,17,11},{"MiG-29A",18,0,7},{"F-20",19,19,7},{"J-7G",21,22,7},
-    {"J-10A",24,25,7},{"F-5A",20,20,7},{"J-12",0,23,6},{"B737-800",0,0,6}
+    {"J-10A",24,25,7},{"F-5A",20,20,7},{"J-12",0,23,6},{"J-8I",27,0,7},{"B737-800",0,0,6}
 };
 Mission setup(const Case& c,double fill=.64){
     Mission m;
@@ -34,6 +34,7 @@ Mission setup(const Case& c,double fill=.64){
         std::fill_n(fit.begin(),8,Weapon::aim120);
     }else{
         fit[0]=fit[1]=Weapon(c.wing);
+        if(m.aircraft=="J-8I")std::fill_n(fit.begin(),4,Weapon::pl2);
         if(m.aircraft=="J-10A"){
             fit[2]=fit[3]=Weapon::pl12;
             fit[4]=fit[5]=Weapon::pl8;
@@ -47,6 +48,7 @@ double remaining(const AircraftSlot& a){
     return total;
 }
 void catalogue(){
+    require(!external_tank(Weapon::pl12) && external_tank(Weapon::j8_belly),"sparse store index");
     for(const auto& c:examples){
         const auto& spec=airframe(c.id);
         require(spec.carrier_count()==c.slots,"wrong physical station count");
@@ -59,7 +61,7 @@ void catalogue(){
             require(Avionics::accepts(spec,i,p.store),"loaded incompatible item");
             const int tank=i==spec.center_index()?c.center:
                 (i==0 || i==1) && spec.id!="F-15C"?c.wing:(i==8 || i==9)?c.wing:0;
-            for(int id=17;id<=25;++id)
+            for(int id=17;id<int(Weapon::count);++id)if(external_tank(Weapon(id)))
                 require(Avionics::accepts(spec,i,Weapon(id))==(id==tank),"wet adapter on wrong carrier");
             if(!tank)continue;
             require(p.tank() && p.store==Weapon(tank),"missing selected tank");

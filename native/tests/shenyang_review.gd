@@ -100,7 +100,24 @@ func _run()->void:
         return
     _check(bay.frame.own.id==ID and bay.frame.own.motors.size()==2,"wrong model or engine count")
     var gear:=SWEEP.seek(engine,ID,bay.frame,1.)
-    if not "--pit" in OS.get_cmdline_user_args():await _outside(gear)
+    if not "--pit" in OS.get_cmdline_user_args():
+        await _outside(gear)
+        var config:={"aircraft":ID,"loadout":0,"centerTank":27,"externalFuel":.75,"fuel":.5}
+        var fit:=_call({"op":"loadout","config":config})
+        _check(fit.centerTank==27 and fit.stations==[12.,12.,12.,12.,0.,0.],"incompatible J-8I rails")
+        _check(absf(fit.mass[0]+fit.mass[1]-833.)<.001,"external mass")
+        var wet:=_call({"op":"stand","config":config,"parked":true})
+        _check(wet.own.mounts.size()==7 and wet.own.centerTank==27 and absf(wet.own.externalFuelKg-474.)<.01,
+            "tank missing from stand")
+        _paint(wet)
+        await _take("loaded",Vector3(21.,.394,-1.16),Vector3(0.,.394,-1.16),23.)
+        await _take("loaded-quarter",Vector3(10.,-4.74,-18.011),Vector3(0.,-.287,-3.39),0.,37.)
+        await _take("loaded-belly",Vector3(-.012,-13.66,.187),Vector3(0.,-.659,.191),0.,47.,Vector3.FORWARD)
+        bay.rig.inspect(5)
+        _paint(wet)
+        _check(bay.rig.parts[30]!=null and bay.rig.parts[30].visible,"centre support hidden")
+        await _take("wet-core",Vector3(-6.32,-2.824,-3.786),Vector3(0.,-.828,.25),0.,43.)
+        bay.rig.inspect(0)
     var profile:={"aircraft":ID,"scenario":0,"sandbox":1,"testHeight":2100.,"testSpeed":194.,
         "testGear":false,"testPitch":3.,"testSink":0.,"weather":0,"loadout":3,"assist":false,
         "assistLevel":0,"fuel":.75,"physicsHz":480,"weatherSeed":2026,"seed":82}
