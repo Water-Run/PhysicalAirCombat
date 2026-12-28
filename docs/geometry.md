@@ -101,17 +101,37 @@ node tools/outline_chart.mjs build/outline.json build/outline.png
 
 ## 南昌歼-12 改进原型
 
-[南京航空航天馆的资料](https://njhkhtg.nuaa.edu.cn/2023/0805/c18250a316764/page.htm)与[展机照片](https://commons.wikimedia.org/wiki/File:Nanchang_J-12.jpg)用作比例和外形参考。另对照[早期机体照片](https://vintageaviationnews.com/warbird-articles/today-in-aviation-history-first-flight-of-the-namc-j-12.html)区分进气口、翼尖和尾段外形。原图均未用于制作贴图。游戏以不含前伸空速管的机身长 10.66 米、翼展 7.192 米拟合。保留圆形进气唇、上置空速管、单发尾管、低置后掠翼和独立平尾。编号、涂饰、管内构件、舱门运动和飞行参数是估算。该机用于 AI 席位和损伤沙盒。
+在手册里切到正前方，能看到进气唇和中央锥之间完整的环形通道。把模型转到前上方，沿翼面可以看到一片短翼刀。前轮向前收，两侧主轮横向收入翼根。内侧舱门先让开轮胎，放轮结束时又回到机腹。歼-12 在当前机队里是 AI 机，可以用试验页检查它的机构与损伤。
 
-| 进气口与空速管 | 后机身与喷管 |
+| 进气口、风挡和机号 | 翼刀和翼根 |
 | --- | --- |
-| ![进气口](media/nanchang-inlet.webp) | ![喷管](media/nanchang-aft.webp) |
-| ![俯视](media/nanchang-top.webp) | ![主轮舱](media/nanchang-gear.webp) |
-| ![混编中的歼十二](media/nanchang-flight.webp) | ![近距事件后的局部破口](media/nanchang-report.webp) |
+| ![歼-12 前机身](media/nanchang-nose-145.webp) | ![歼-12 外翼上表面](media/nanchang-wing-fence.webp) |
+| ![进气道轴向观察](media/nanchang-inlet.webp) | ![尾段](media/nanchang-aft.webp) |
+| ![前轮折叠过程中](media/nanchang-travel.webp) | ![主轮在舱门之间穿过](media/nanchang-gear.webp) |
+| ![俯视](media/nanchang-top.webp) | ![侧前方](media/nanchang-three-quarter.webp) |
+| ![混编中的歼-12](media/nanchang-flight.webp) | ![半透明机身下的舱段](media/nanchang-report.webp) |
 
-运行 `native/tests/movement.gd` 后用 `tools/model_guard.py`、`tools/clearance.py` 和 `tools/shell_audit.py` 检查 184 个姿态，含 31 组活动几何。收轮外露、非预期内构外露和门缝三项检查均为零。背面检查有 50 个候选像素，活动件有 27 组相交候选，包含转轴与舱门等接触面，仍需逐组检查。不能据此认定模型完全没有穿插。
+### 不同原型机的证据
 
-`--qa --offline --eagle-qa` 核对歼-12 只在 AI 列表可选并切到僚机观察。另用 360 Hz 沙盒分别跑机翼触地和近距冲击。一次左外翼试验记录约 4.83 kJ、921 平方厘米新增破口，承载比例仍超过 99%。受影响的区域、开口面积和承载比例要分开核对。
+[南京航空航天馆](https://njhkhtg.nuaa.edu.cn/2023/0805/c18250a316764/page.htm)介绍了各架原型机的去向。[实机照片集](https://www.twz.com/37417/the-shenyang-j-12-is-the-lightweight-chinese-fighter-youve-probably-never-heard-of)和[战争雷霆论坛的提案附图](https://forum.warthunder.com/t/guerrilla-teams-j-12-j-12i-in-the-sky/33927)里能看出不同的进气结构。游戏以银色 145 号展机为主要外观依据，采用中央锥、弧形整体风挡、后翻舱盖和斜置垂尾。白色 03 号照片里可以看到不同的竖隔板。北京的 [01 号机腹照片](https://commons.wikimedia.org/wiki/File%3AChinese_Air_Force_Fightere_Jet%2C_Beijing_Aviation_Museum_%2826382557662%29.jpg)只能辅助看翼缘和机腹。下方探管、翼刀截面和轮架行程分别参考不同架次，仍属拟合。没有找到可核验的同型 DCS 实装机。战雷资料是玩家提案，未当作游戏内的已验证模型。
+
+用[公开尺寸](https://rfb.ln.gov.cn/rfb/rfzs/AC91BF8A429446108B4FB9593A0204CC/index.shtml)约束机身和翼展。游戏把 10.66 米量在进气唇和喷口之间，另计前伸探管。三视示意、侧视和馆藏机的批次有差异。下图把手工量出的稀疏参照点连起来，用相同标尺叠到收轮状态的正交投影上。面积重合率取交集面积与并集面积之比。包括模型的探管等小突出物，参照线没有描入这些部分。
+
+| 对照机位 | 调整前 | 调整后 |
+| --- | ---: | ---: |
+| 侧视 | 86.6% | 90.7% |
+| 俯视 | 66.2% | 90.7% |
+| 正视 | 79.3% | 78.5% |
+
+改动主要把主翼和平尾向前移，并调整平尾的后掠。正视略有退步。图上能看到机身上缘、垂尾高度和翼尖仍有偏差。翼展继续用 7.192 米，避免为了对齐示意图的翼尖而单独拉长横轴。比例结果只反映与这组读数的接近程度。
+
+![歼-12 实际收轮外形与三视示意的差异](media/nanchang-orthographic.png)
+
+### 收放与受载
+
+外壳射线从十个方向检查闭合姿态。另以 1,129 个状态检查从收起到放下、再收起的全过程。第一轮发现折叠轮胎会碰内舱门，前支柱还会穿进座椅靠背下方。改用纵向主轮耳轴、独立轮叉、前轮斜支柱和延迟打开的内侧门后，复查中没有轮胎穿舱门、轮胎穿机体或支柱碰座椅的交线。双向检查保留 40 组候选，涉及轮轴与轴套、滑动筒、舱门周缘以及完全关闭时的两扇门接缝。刚性三角面取样没有覆盖相邻物理步之间的全部位置和着色器形变。
+
+在 `movement.gd` 生成 241 个姿态后，运行 `tools/model_guard.py J-12` 和 `tools/actuator_audit.py J-12`。随后按[活动件验证流程](model-verification.md)运行 `gear_sweep.gd` 和 `tools/crossing.py J-12 sweep --only "gear swing,oleo,wheel,inner leaf,hinged door,runway lens"`。前后两组分站同时更新了飞行受载和接触计算。翼刀采用单独几何，随外翼变形和分离，未单独求解翼刀边界层。
 
 ## 活动件复核记录
 
