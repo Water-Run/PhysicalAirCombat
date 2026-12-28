@@ -32,6 +32,7 @@ var mutex:=Mutex.new()
 var ready:=Semaphore.new()
 var done:=Semaphore.new()
 var pending:Array=[]
+var before_step:Array[Dictionary]=[]
 var bytes_written:=0
 var last_tick:=-1
 var last_event:=-1
@@ -83,6 +84,7 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
     input_count=0
     bytes_written=0
     pending.clear()
+    before_step.clear()
     running=true
     worker=Thread.new()
     if worker.start(_write_loop)!=OK:
@@ -92,6 +94,66 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
         log_file=null
         return false
     return true
+
+# Console and agent actions can reach the solver while its clock is
+# stopped. Keep accepted numerical controls in order until the next
+# physical result. They never become artificial zero-duration frames.
+static func _instant_input(request:Dictionary)->Dictionary:
+    var op:=str(request.get("op",""))
+    if op not in ["input","assign","fault"]:return {}
+    if not request.get("slot",0) is int:return {}
+    var clean:={"op":op,"slot":int(request.get("slot",0))}
+    if op=="assign":
+        if not request.get("intent") is int or not _number(request.get("duration")):return {}
+        clean["intent"]=int(request.intent)
+        clean["duration"]=float(request.duration)
+    elif op=="fault":
+        if not request.get("part") is int or not _number(request.get("severity")) or not request.get("fire",false) is bool:return {}
+        clean["part"]=int(request.part)
+        clean["severity"]=float(request.severity)
+        clean["fire"]=bool(request.get("fire",false))
+    else:
+        if request.has("axes"):
+            if not request.axes is Dictionary:return {}
+            var axes:={}
+            for key in ["throttle","pitch","roll","yaw","brake"]:
+                if not request.axes.has(key):continue
+                if not _number(request.axes[key]):return {}
+                axes[key]=float(request.axes[key])
+            if not axes.is_empty():clean["axes"]=axes
+        if request.has("buttons"):
+            if not request.buttons is Array:return {}
+            var buttons:=[]
+            for item in request.buttons:
+                if not item is Array or item.size()!=2 or not item[0] is String or not item[0].is_valid_identifier() or not _number(item[1]):return {}
+                buttons.append([item[0],float(item[1])])
+            if not buttons.is_empty():clean["buttons"]=buttons
+        if not clean.has("axes") and not clean.has("buttons"):return {}
+    return clean
+
+static func _number(value:Variant)->bool:
+    return (value is float or value is int) and is_finite(value)
+
+func accepted_input(request:Dictionary,tick:int)->void:
+    if not running or header.stream!="physics" or tick!=last_tick:return
+    var action:=_instant_input(request)
+    if not action.is_empty():before_step.append(action)
+
+static func rerun_step(sim:RefCounted,row:Dictionary,archive:=false)->Dictionary:
+    if not row.get("before",[]) is Array or not row.get("input") is Dictionary:
+        return {"ok":false,"error":"无效的复算输入"}
+    for item in row.get("before",[]):
+        if not item is Dictionary:return {"ok":false,"error":"无效的步前操作"}
+        var action:=_instant_input(item)
+        if action.is_empty():return {"ok":false,"error":"未知的步前操作"}
+        var reply:Variant=JSON.parse_string(sim.exchange(JSON.stringify(action,"",false,true)))
+        if not reply is Dictionary:return {"ok":false,"error":"步前操作响应无效"}
+        if not reply.get("ok",false):return reply
+    var req:Dictionary=row.input.duplicate()
+    if req.get("op")=="frame":req.steps=int(req.get("steps",1))
+    if archive:req["archive"]=true
+    var result:Variant=JSON.parse_string(sim.exchange(JSON.stringify(req,"",false,true)))
+    return result if result is Dictionary else {"ok":false,"error":"复算响应无效"}
 
 func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary)->void:
     if not running or int(frame.tick)<=last_tick:return
@@ -104,9 +166,12 @@ func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary)
             fields[int(peer.slot)]=physics.skin_field(int(peer.slot))
         if not frame.wreckage.is_empty() and shards.is_empty():shards=physics.fragments(int(frame.slot))
     var controls:={}
-    for k in ["axes","buttons","steps","op","part","severity","fire"]:
+    for k in ["axes","buttons","steps","slot","op","part","severity","fire"]:
         if request.has(k):controls[k]=request[k]
     var result:={"tick":last_tick,"packet":text,"fields":fields,"shards":shards,"input":controls.duplicate(true)}
+    if not before_step.is_empty():
+        result["before"]=before_step
+        before_step=[]
     if frame.state.has("storeMeter"):result["storeMeter"]=frame.state.storeMeter
     if frame.has("burnSites"):result["burnSites"]=frame.burnSites
     # The scalar telemetry dictionaries are immutable for the lifetime
@@ -174,6 +239,7 @@ func _write_loop()->void:
         var changed:bool=summary.fractures!=last_summary.get("fractures",0) or summary.end!=last_summary.get("end",0)
         if int(row.tick)%record_hz==0 or not events.is_empty() or changed:
             var diag:={"result":summary,"events":events,"input":row.input}
+            if row.has("before"):diag["before"]=row.before
             if changed or not events.is_empty():
                 diag["previous"]=last_summary
                 diag["damage"]=frame.own.get("damage",[])
@@ -199,6 +265,7 @@ func sync_writer()->void:
 
 func finish()->void:
     reader=null
+    before_step.clear()
     if not running:return
     running=false
     mutex.lock()
@@ -259,7 +326,7 @@ func result(i:int)->Dictionary:
     frame.recorded_fields=row.fields
     if row.has("storeMeter"):frame.state["storeMeter"]=row.storeMeter
     if row.has("burnSites"):frame["burnSites"]=row.burnSites
-    return {"frame":frame,"input":row.input,"packet":row.packet}
+    return {"frame":frame,"input":row.input,"before":row.get("before",[]),"packet":row.packet}
 
 func at_tick(tick:int)->int:
     return clampi(ticks.bsearch(tick,false)-1,0,ticks.size()-1)

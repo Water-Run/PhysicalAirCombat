@@ -70,9 +70,7 @@ func run()->void:
     var last_change:=0
     for i in range(1,last+1):
         var row:=record.result(i)
-        var req:Dictionary=row.input
-        if i==last:req["archive"]=true
-        var result:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify(req,"",false,true)))
+        var result:=TAPE.rerun_step(sim,row,i==last)
         if not result.get("ok",false):quit(5);return
         if mismatch<0:
             for key in row.frame.own:

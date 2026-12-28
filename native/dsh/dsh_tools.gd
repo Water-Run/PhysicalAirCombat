@@ -395,7 +395,7 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 			float(s.get("alpha", 0.)),
 			float(s.get("nz", 1.))
 		])
-		lines.append("- 系统摘要: 燃油=%.0f kg | 完整度=%.1f%% 断裂=%d | 母线=%.1f V | 电源=%s 起落架=%s 襟翼=%.0f%% 减速板=%s 平飞=%s 雷达=%s 总保险=%s" % [
+		lines.append("- 系统摘要: 燃油=%.0f kg | 完整度=%.1f%% 断裂=%d | 母线=%.1f V | 电源=%s 起落架指令=%s 襟翼指令=%.0f%% 减速板指令=%s 平飞=%s 雷达=%s 总保险=%s" % [
 			float(s.get("fuel", 0.)),
 			float(s.get("integrity", 1.)) * 100.0,
 			int(s.get("broken", 0)),
@@ -408,6 +408,10 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 			"开" if bool(s.get("radar", false)) else "关",
 			"接通" if bool(s.get("armed", false)) else "安全"
 		])
+		if own.has("legs"):
+			lines.append("支柱实际行程（前、左、右，0 收起、1 放下）%s。操纵指令不保证机构已到位。" % JSON.stringify(own.legs))
+		if s.has("pressure"):
+			lines.append("两路液压相对压力 %s。检查供能和实际作动量时读取 get_flight_telemetry。" % JSON.stringify(s.pressure))
 	if not sample.is_empty():
 		var status:=VIEW.overall(sample,VIEW.group_data(sample,sample.get("members",[])))
 		lines.append("本机状态 · "+VIEW.status_text(status)+" "+str(status.get("reason","")))
@@ -1185,9 +1189,9 @@ func _tool_aircraft_command(args: Dictionary) -> Dictionary:
 			regular_buttons.append(b)
 	if not regular_buttons.is_empty() and not want_eject:
 		var req := {"op": "input", "slot": slot, "buttons": regular_buttons}
-		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify(req)))
-		if not resp is Dictionary or not bool(resp.get("ok", false)):
-			return {"ok": false, "error": "指令被物理核心拒绝: " + str(resp.get("error", "") if resp is Dictionary else "")}
+		var resp := _write_instant(req)
+		if not resp.ok:
+			return resp
 	if want_eject:
 		# C++ trigger_escape enforces 3 distinct-tick pulls of the escape handle.
 		# After explicit DSH user approval, step 3 real ticks so the handle sequence engages.
@@ -1240,9 +1244,9 @@ func _tool_set_flight_controls(args: Dictionary) -> Dictionary:
 		var req := {"op": "input", "slot": slot, "buttons": buttons}
 		if not axes.is_empty():
 			req["axes"] = axes
-		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify(req)))
-		if not resp is Dictionary or not resp.get("ok", false):
-			return {"ok": false, "error": "写入操纵量失败 " + str(resp.get("error", "") if resp is Dictionary else "")}
+		var resp := _write_instant(req)
+		if not resp.ok:
+			return resp
 		if axes.has("throttle"):
 			app.driver.throttle = axes.throttle
 		_refresh_local_snapshot(slot)
@@ -1351,14 +1355,9 @@ func _tool_assign_ai_order(args: Dictionary) -> Dictionary:
 	if idx < 0:
 		return {"ok": false, "error": "未知意图: " + intent_name}
 	var dur := clampf(float(args.get("duration", 30.0)), 1.0, 120.0)
-	var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({
-		"op": "assign",
-		"slot": slot,
-		"intent": idx,
-		"duration": dur
-	})))
-	if not resp is Dictionary or not bool(resp.get("ok", false)):
-		return {"ok": false, "error": "AI 指令失败: " + str(resp.get("error", "") if resp is Dictionary else "")}
+	var response := _write_instant({"op": "assign", "slot": slot, "intent": idx, "duration": dur})
+	if not response.ok:
+		return response
 	return {"ok": true, "slot": slot, "intent": intent_name, "duration_s": dur}
 
 func _tool_inject_fault(args: Dictionary) -> Dictionary:
@@ -1370,15 +1369,9 @@ func _tool_inject_fault(args: Dictionary) -> Dictionary:
 	var sev := clampf(float(args.get("severity", 0.65)), 0.05, 2.0)
 	var fire := bool(args.get("fire", false))
 	var slot := int(app.frame.get("slot", 0))
-	var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({
-		"op": "fault",
-		"slot": slot,
-		"part": pid,
-		"severity": sev,
-		"fire": fire
-	})))
-	if not resp is Dictionary or not bool(resp.get("ok", false)):
-		return {"ok": false, "error": "故障注入失败: " + str(resp.get("error", "") if resp is Dictionary else "")}
+	var response := _write_instant({"op": "fault", "slot": slot, "part": pid, "severity": sev, "fire": fire})
+	if not response.ok:
+		return response
 	_refresh_local_snapshot(slot)
 	return {
 		"ok": true,
@@ -1390,6 +1383,14 @@ func _tool_inject_fault(args: Dictionary) -> Dictionary:
 	}
 
 # --- Helpers ---
+
+func _write_instant(request: Dictionary) -> Dictionary:
+	var reply: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify(request, "", false, true)))
+	if not reply is Dictionary or not reply.get("ok", false):
+		return {"ok": false, "error": "指令被物理核心拒绝 " + str(reply.get("error", "") if reply is Dictionary else "")}
+	if app.tape.running:
+		app.tape.accepted_input(request, int(reply.tick))
+	return {"ok": true}
 
 func _refresh_local_snapshot(slot: int) -> void:
 	var raw: String = app.runtime.exchange(JSON.stringify({"op": "observe", "slot": slot}))
@@ -1403,15 +1404,9 @@ func _sync_visuals() -> void:
 	if is_instance_valid(app.flight):
 		app.flight.present(app.frame, 0.0, app.packet, false)
 	if is_instance_valid(app.hud):
-		app.hud.sync(app.frame, 0.0)
 		if is_instance_valid(app.hud.pause_sheet):
-			var ps = app.hud.pause_sheet
-			ps.packet = app.frame
-			ps._snapshot()
-			ps._overview()
-			ps._telemetry()
-			if is_instance_valid(ps.battle):
-				ps._combat_readings()
+			app.hud.pause_sheet.invalidate_readings()
+		app.hud.sync(app.frame, 0.0)
 
 func _compact_state_after() -> Dictionary:
 	if app.frame.is_empty() or not app.frame.has("state"):

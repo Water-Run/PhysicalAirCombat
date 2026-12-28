@@ -21,8 +21,13 @@ func _initialize()->void:
 
 func values(f:Dictionary)->Dictionary:
     var s:Dictionary=f.state
+    var systems:={}
+    for key in ["powered","volts","current","generated","pressure","reserveL","feed","gearDown","electrical","hydraulics"]:
+        if s.has(key):systems[key]=s[key]
+    if f.own.has("legs"):systems["legs"]=f.own.legs
     return {"nz":s.nz,"q":s.qbar,"speed":s.tas,"angles":f.own.angles,"height":s.altitude,
         "mass":s.mass,"fuel":s.fuel,"health":s.integrity,"broken":s.broken,"end":f.own.end,
+        "systems":systems,
         "shards":f.wreckage.size(),"loose":f.debris.size(),"loads":s.get("sectionLoads",[]),
         "events":f.events.map(func(e):return [e.key,e.part,e.get("fraction",0.)])}
 
@@ -42,14 +47,14 @@ func check(filename:String,output:String)->bool:
     var first_motion:=-1
     var first_structure:=-1
     var first_event:=-1
+    var first_system:=-1
+    var first_channel:=""
     for i in tape.index.size():
         var row:=tape.result(i)
         if row.is_empty():return false
         var prev:Dictionary=row.frame
         if i>0:
-            var req:Dictionary=row.input
-            if req.get("op","")=="frame":req.steps=int(req.get("steps",1))
-            result=JSON.parse_string(sim.exchange(JSON.stringify(req,"",false,true)))
+            result=TAPE.rerun_step(sim,row)
         if not result.get("ok",false) or result.tick!=prev.tick:
             push_error("Cannot reconstruct tick %s, %s"%[prev.tick,result.get("error","timeline discontinuity")])
             return false
@@ -59,8 +64,15 @@ func check(filename:String,output:String)->bool:
             first_structure=int(prev.tick)
         var recorded:=values(prev)
         var rerun:=values(result)
+        if first_system<0:
+            for key in recorded.systems:
+                if not rerun.systems.has(key) or recorded.systems[key]!=rerun.systems[key]:
+                    first_system=int(prev.tick)
+                    first_channel=key
+                    break
         if first_event<0 and recorded.events!=rerun.events:first_event=int(prev.tick)
         out.store_line(JSON.stringify({"tick":prev.tick,"recorded":recorded,"rerun":rerun}))
     out.close()
-    print(cfg.aircraft," frames ",tape.index.size()," first motion ",first_motion," structure ",first_structure," events ",first_event)
+    print(cfg.aircraft," frames ",tape.index.size()," first motion ",first_motion," structure ",first_structure,
+        " systems ",first_system," ",first_channel," events ",first_event)
     return true

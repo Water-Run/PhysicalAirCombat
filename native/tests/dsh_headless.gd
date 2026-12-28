@@ -354,6 +354,12 @@ func _check_recording() -> void:
 	var initial := app.frame.duplicate(true)
 	var gear := await dsh.commands.line("Set-Gear 1")
 	check(gear.ok and gear.state_after.gear_down and gear.state_after.gear_extension == 0., "selector moved the actuator without a physics step")
+	var rejected := await dsh.commands.line("Set-FlightControl -Pitch 2")
+	check(not rejected.ok, "out-of-range paused controls accepted")
+	var trim := await dsh.commands.line("Set-PitchTrim -Value 0.08")
+	check(trim.ok and app.frame.tick == initial.tick, "trim unexpectedly consumed a physics step")
+	var stick := await dsh.commands.line("Set-FlightControl -Roll 0.12")
+	check(stick.ok and app.frame.tick == initial.tick, "axis control unexpectedly consumed a physics step")
 	var advance := await dsh.commands.line("Set-FlightControl -Throttle 0.67 -AdvanceSeconds 0.1")
 	app.tape.finish()
 	check(advance.ok and app.frame.tick == 48 and app.driver.throttle == .67, "48-step simulator advance")
@@ -363,6 +369,7 @@ func _check_recording() -> void:
 	check(app.tape.ticks.size() == 49 and app.tape.ticks[48] == 48, "dropped recorded frames")
 	for i in app.tape.ticks.size():
 		check(app.tape.ticks[i] == i, "gap at tick %d" % i)
+	_check_rerun(config)
 	var viewer = app.playback
 	viewer.frame = app.tape.result(48).frame
 	viewer.cursor = 48
@@ -416,6 +423,29 @@ func _check_recording() -> void:
 	app.home.aircraft_options = app.models
 	await _check_stop(tick_now)
 	app.runtime.close()
+
+func _check_rerun(config: Dictionary) -> void:
+	var first: Dictionary = app.tape.result(1)
+	check(first.before.size() == 3 and first.before[0].buttons[0] == ["gear", 1.] and
+		first.before[1].buttons[0] == ["trim", .08] and first.before[2].axes == {"roll": .12}, "accepted inputs missing or reordered")
+	check(app.tape.result(2).before.is_empty() and app.tape.result(0).before.is_empty(), "replayed controls attached to multiple ticks")
+	var clipped := TAPE._instant_input({"op": "input", "axes": {"roll": .2, "note": "private"}, "text": "private"})
+	check(clipped == {"op": "input", "slot": 0, "axes": {"roll": .2}}, "non-simulator context entered tape")
+	check(TAPE._instant_input({"op": "capture_screenshot"}).is_empty(), "unknown step action accepted")
+	var replay: RefCounted = ClassDB.instantiate("FlightRuntime")
+	if not replay.open(ProjectSettings.globalize_path("res://../data")):
+		check(false, "independent replay solver")
+		return
+	var start: Dictionary = JSON.parse_string(replay.exchange(JSON.stringify({"op": "start", "config": config})))
+	check(start.ok, "replay start failed")
+	for i in range(1, app.tape.ticks.size()):
+		var row: Dictionary = app.tape.result(i)
+		var fresh := TAPE.rerun_step(replay, row)
+		check(fresh.ok and fresh.tick == row.frame.tick and fresh.own.legs == row.frame.own.legs and
+			fresh.state.pitchTrim == row.frame.state.pitchTrim and fresh.state.hydraulics == row.frame.state.hydraulics and
+			fresh.state.electrical == row.frame.state.electrical and fresh.own.position == row.frame.own.position and
+			fresh.own.angles == row.frame.own.angles and fresh.events == row.frame.events, "rerun diverged at tick %d" % i)
+	replay.close()
 
 func _check_accessories(initial: Dictionary, final: Dictionary, readings: Dictionary) -> void:
 	check(readings.systems.electrical_balance == final.state.electrical and readings.systems.hydraulic_balance == final.state.hydraulics,
