@@ -229,12 +229,14 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
                           m.state==Rack::loaded || m.state==Rack::opening?m.weight_kg:0.,vector(m.location)});
     }
     for (int i=0;i<a.spec.engine_count;++i){
+        const auto& mount=a.structure.part(engine_part(i));
         engines.push_back({rounded(f.engines[i].n1/100.),rounded(f.engines[i].nozzle),
                            rounded(f.engines[i].afterburner?s.engines[i].augmentation:0.),
                            rounded(f.engines[i].n2/100.),int(s.engines[i].stage),
                            rounded(f.engines[i].fuel_kg_h,10.),rounded(a.structure.effects().engine_health[i]),
                            rounded(f.engines[i].thrust_n,10.),rounded(f.engines[i].shaft_rpm,10.),
-                           rounded(f.engines[i].blade_deg,10.),rounded(f.engines[i].prop_angle),rounded(f.engines[i].egt_c,10.)});
+                           rounded(f.engines[i].blade_deg,10.),rounded(f.engines[i].prop_angle),rounded(f.engines[i].egt_c,10.),
+                           rounded(2.*mount.half.x),mount.detached});
     }
     for (int i=0;i<part_count;++i) {
         const auto& p=a.structure.part(i);
@@ -319,6 +321,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"gear",rounded(ctrl.gear)},{"wheel",{rounded(a.rotation[0]),rounded(a.rotation[1]),rounded(a.rotation[2])}},
         {"noseSteer",rounded(f.wheels[0].steer_rad,1.e6)},
         {"compression",a.strut_travel},{"legs",a.leg_travel},{"mechanism",std::move(kinematics)},{"wheelRate",a.wheel_rate},
+        {"wheelMps",{rounded(f.wheels[0].speed_mps),rounded(f.wheels[1].speed_mps),rounded(f.wheels[2].speed_mps)}},
         {"surfaces",{rounded(ctrl.steer),rounded(ctrl.roll),rounded(ctrl.pitch),rounded(ctrl.yaw),
               rounded(ctrl.flaps),rounded(ctrl.speed_brake)}},
         {"canopy",rounded(a.canopy)},{"sweep",rounded(a.sweep)},{"lamps",a.nav_lights&&s.powered&&a.alive()},
@@ -458,7 +461,7 @@ json inspect_components(const AircraftSlot& a){
     return rows;
 }
 
-json event_json(const FlightEvent& e,double dt){
+json event_json(const FlightEvent& e,double dt,const World& world){
     json result{{"tick",e.tick},{"seq",e.sequence},{"fraction",rounded(e.fraction,10000.)},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
     if(e.source_energy>0.)result["sourceJ"]=rounded(e.source_energy,1.);
@@ -468,7 +471,10 @@ json event_json(const FlightEvent& e,double dt){
         for(const auto& r:e.received)
             work.push_back({{"part",r.part},{"workJ",rounded(r.work,100.)},{"openingM2",rounded(r.opening,1.e6)}});
     }
-    if(e.name=="collision")result["workJ"]=rounded(e.deposited,1.);
+    const bool contact=e.name=="collision" || e.name=="scrape" || e.name=="impact" ||
+        e.name=="bridge" || e.name=="structure" || e.name=="railway" ||
+        e.name=="water" || e.name=="part_impact" || e.name=="water_fragment";
+    if(contact)result["workJ"]=rounded(e.deposited,100.);
     else if(e.reach>0. || e.deposited>0.){
         result["axis"]=vector(e.effect_axis);
         result["reach"]=rounded(e.reach);
@@ -478,6 +484,30 @@ json event_json(const FlightEvent& e,double dt){
             result["arcStart"]=vector(e.first_axis);
             auto& travel=result["arc"]=json::array();
             for(double value:e.arc)travel.push_back(rounded(value,10000.));
+        }
+    }
+    // Keep the ringing member's actual material and effective geometry in
+    // the recording. Do not expose unrelated aircraft or solver internals.
+    if(contact || e.name=="separation" || e.name=="shedding" || e.name=="strut_loss" ||
+       e.name=="mount_lost" || !e.received.empty()){
+        const bool hit=e.name=="direct" || e.name=="proximity" || e.name=="inert_contact" || e.name=="ricochet";
+        const int slot=hit?e.target:e.actor;
+        int part=e.name=="mount_lost"?Pylon0+e.part:e.part;
+        if(!e.received.empty()){
+            const auto largest=std::max_element(e.received.begin(),e.received.end(),
+                [](const auto& a,const auto& b){return a.work<b.work;});
+            part=largest->part;
+        }
+        if(slot>=0 && slot<int(world.slots.size()) && part>=0 && part<part_count){
+            const auto& actor=*world.slots[slot];
+            const auto& p=actor.structure.part(part);
+            const auto material=section_material(actor.spec,part);
+            const double age=std::max(0.,world.tick-e.tick-e.fraction)*dt;
+            const Vec offset=actor.frame().body(Vec::between(actor.geo(),e.point)+actor.velocity()*age)-p.center;
+            if(p.active)result["resonator"]={{"part",part},{"half",vector(p.half)},{"massKg",rounded(p.mass,100.)},
+                {"impact",vector(offset)},
+                {"density",material.density},{"youngPa",material.young},{"yieldPa",material.yield},
+                {"ductility",material.ductility},{"plastic",rounded(p.plastic_loss)}};
         }
     }
     return result;
@@ -667,7 +697,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         (director || e.name=="lightning" || e.actor==a.id || e.target==a.id ||
         ((e.name=="impact" || e.name=="breakup" || e.name=="water_breakup" ||
           e.name=="collision" || e.name=="separation") && can_see(e.point))))
-        events.push_back(event_json(e,w.step_dt));
+        events.push_back(event_json(e,w.step_dt,w));
     return frame;
 }
 

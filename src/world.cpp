@@ -464,7 +464,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             a.leg_travel[wheel]=0.;
             a.flight.wheels[wheel]={};
             a.impact_load[wheel]=0.;
-            record("strut_loss",a,-1,event.part,mass,Weapon::none,{},fraction);
+            record("strut_loss",a,-1,event.part,mass,Weapon::none,piece.pos,fraction);
         }
         if(event.part>=Pylon0 && event.part<part_count) {
             const auto number=event.part-Pylon0;
@@ -498,6 +498,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         Motion body=Motion::flight(f);
         auto skin=collision_skin(a.structure,f,a.systems.state().controls.gear);
         const auto previous=a.water.ingestion;
+        const double previous_work=a.water.crush_work;
         a.interact_water(body,surface,skin,fixed_dt,true);
         a.water_contact=a.water.contact;
         if(!a.water_contact)return;
@@ -505,6 +506,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         if(!previously_in_water && tick-a.last_scrape>std::max(1,int(std::round(.17*hz)))){
             a.previous_sink=std::max(0.,-old.climb_mps);
             record("water",a,-1,a.water.first,a.previous_sink);
+            history.back().deposited=std::max(0.,a.water.crush_work-previous_work);
             a.last_scrape=tick;
         }
         for(int i=0;i<a.spec.engine_count;++i)
@@ -532,7 +534,9 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         a.wheels=false;
     }
     Motion body=Motion::flight(f);
-    double energy=0.,peak=0.;
+    double peak=0.;
+    Vec strongest{};
+    std::array<double,part_count> work{},opened{};
     bool bearing=false;
     int first=-1;
     const auto gear=a.systems.state().controls.gear;
@@ -551,12 +555,14 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
             const auto force=patch.impulse.length();
             if(force<1.e-4)continue;
             const Vec local=body.basis.body(patch.impulse);
+            const double prior=section.opened_m2;
             a.dynamics.impulse(arm,local);
             a.structure.crush(part,arm,local,.134+.05*section.half.length(),
                               patch.dissipated,cell.interval,cell.panel);
             a.absorb(part,arm,local,patch.dissipated);
-            energy+=patch.dissipated;
-            if(force>peak){peak=force;first=part;}
+            work[part]+=patch.dissipated;
+            opened[part]+=std::max(0.,section.opened_m2-prior);
+            if(force>peak){peak=force;first=part;strongest=arm;}
             bearing|=part==Keel || part==Nose || part==Tail ||
                      ((part==MotorL || part==MotorR) && section.parent==Keel);
         }
@@ -564,13 +570,22 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
     if(first<0)return;
     f.east_mps=body.velocity.x;f.climb_mps=body.velocity.y;f.north_mps=-body.velocity.z;
     f.q_rad_s=body.omega.x;f.r_rad_s=-body.omega.y;f.p_rad_s=-body.omega.z;
+    const auto point=body.basis.world(strongest).added_to(body.pos);
+    const auto report=[&](const char* key,double value){
+        record(key,a,-1,first,value,Weapon::none,point);
+        for(int id=0;id<part_count;++id)
+            history.back().account(id,work[id],opened[id]);
+    };
     if(bearing) {
         // A fuselage supported by skin rather than struts now needs the
         // multi-contact body integrator. No prescribed pitch, roll or bounce.
         a.enter_wreck(End::wreck);
-        record("impact",a,-1,first,sink);
+        report("impact",sink);
     }else if(tick-a.last_scrape>std::max(1,int(std::round(.20*hz)))) {
-        record("scrape",a,-1,first,energy);a.last_scrape=tick;
+        double energy=0.;
+        for(double joules:work)energy+=joules;
+        report("scrape",energy);
+        a.last_scrape=tick;
     }
 }
 
@@ -581,7 +596,9 @@ void World::advance_actor(AircraftSlot& a){
         const double sink=-a.flight.climb_mps;
         a.advance_free_body(ground,mission);
         if(!on_surface && a.flight.wow && tick-a.last_scrape>std::max(1,int(std::round(.27*hz)))) {
-            record(a.water_contact?"water":"impact",a,-1,-1,std::max(0.,sink));
+            record(a.water_contact?"water":"impact",a,-1,a.impact_part,std::max(0.,sink),
+                   Weapon::none,a.frame().world(a.impact_site).added_to(a.geo()));
+            history.back().deposited=a.contact_energy;
             a.last_scrape=tick;
         }
         separate(a,1.);
@@ -697,7 +714,10 @@ void World::update_debris(unsigned previous_serial){
                 if(site.work<=0.)continue;
                 auto chips=d.erode(body,support[j]+origin-d.removed_center,site.normal.normalized(),site.work,floor.water);
                 if(chips.shards.empty())continue;
-                if(!notified && d.crush==0.)record(floor.water?"water_fragment":"part_impact",at(d.owner),-1,d.part,patch_work,Weapon::none,body.pos);
+                if(!notified && d.crush==0.){
+                    record(floor.water?"water_fragment":"part_impact",at(d.owner),-1,d.part,patch_work,Weapon::none,body.pos);
+                    history.back().deposited=patch_work;
+                }
                 notified=true;
                 chips.serial=++serial;
                 wreckage.push_back(std::move(chips));
@@ -710,6 +730,7 @@ void World::update_debris(unsigned previous_serial){
         if(contact && !(d.work_capacity>0.) && d.crush>capacity){
             auto cloud=splinter(body,d.half,d.part,d.crush,floor.water,mission.seed+d.serial*51U,d.fuel);
             record(floor.water?"water_fragment":"part_impact",at(d.owner),-1,d.part,d.crush,Weapon::none,d.pos);
+            history.back().deposited=patch_work;
             cloud.serial=++serial;cloud.owner=d.owner;
             wreckage.push_back(std::move(cloud));
             d.mass=0.;
@@ -989,6 +1010,7 @@ void World::static_contact(AircraftSlot& a){
         const Vec local=body.basis.body(j);
         const double work=std::max(0.,-.5*j.dot(v+body.point_velocity(h.arm_a)));
         const double limit=std::sqrt(.417*work*member.mass);
+        const double previous_opening=member.opened_m2;
         a.structure.crush(h.id_a,h.arm_a,local.normalized()*std::min(local.length(),limit),
             sheet?.116+.226*span:.164+.14*member.half.length(),work,h.interval_a,h.panel_a);
         if(a.alive())a.dynamics.impulse(h.arm_a,local);
@@ -996,6 +1018,7 @@ void World::static_contact(AircraftSlot& a){
         if(tick-a.last_collision>std::max(1,int(std::round(.06*hz)))) {
             const bool bridge=h.id_b==int(SolidKind::deck) || h.id_b==int(SolidKind::pier) || h.id_b==int(SolidKind::rail);
             record(h.id_b>=int(SolidKind::track)?"railway":bridge?"bridge":"structure",a,-1,h.id_a,closing,Weapon::none,body.basis.world(h.arm_a).added_to(a.geo()),h.fraction);
+            history.back().account(h.id_a,work,std::max(0.,member.opened_m2-previous_opening));
             a.last_collision=tick;
         }
     }
