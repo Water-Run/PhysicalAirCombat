@@ -40,7 +40,7 @@ func directory_scan()->bool:
             return false
     print("Districts ",city.locations.size()," Taiwan grid ",island," roads and facades ",pages,
           " instance batches ",blocks," far decks ",city.decks.total)
-    return island==233 and pages>10000 and blocks>10000
+    return island==233 and city.locations.size()>=756 and pages>10000 and blocks>10000
 
 func probe(lon:float,lat:float,alt:float)->bool:
     geo.set_origin([lat,lon,alt])
@@ -49,7 +49,10 @@ func probe(lon:float,lat:float,alt:float)->bool:
         await process_frame
         frames+=1
         if frames>6000:return false
-    if ground.origin!=ground._key(geo):return false
+    if ground.origin!=ground._key(geo) or not ground.use_streets:return false
+    var anchor:=GEO.new()
+    anchor.anchor_cell(geo.origin)
+    if ground.street_origin!=Vector2i(floori(anchor.lon*8.)-1,floori(anchor.lat*8.)-1):return false
     # Run long enough to cover both the initial batch and subsequent
     # per-frame budgets, including a rebase between disjoint cities.
     for i in 64:
@@ -94,7 +97,9 @@ func run()->void:
     if not city.open(data,grain,low,ground) or not directory_scan():
         fail("City directory")
         return
-    for point in [[121.53,25.05],[120.30,22.64],[120.66,24.15],[118.06,24.45],[119.31,26.06],[121.53,25.05]]:
+    for point in [[121.53,25.05],[120.30,22.64],[120.66,24.15],[119.565,23.567],
+                  [118.06,24.45],[117.642,24.516],[118.672,24.875],[117.634,26.267],
+                  [117.012,25.077],[118.075,27.386],[119.31,26.06],[121.53,25.05]]:
         if not await probe(point[0],point[1],280.):
             fail("No civil scenery in "+str(point))
             return

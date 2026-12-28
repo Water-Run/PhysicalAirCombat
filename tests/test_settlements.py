@@ -74,8 +74,8 @@ class Districts(unittest.TestCase):
         airports = json.loads((ROOT/"data/airfields.json").read_text("utf8"))
         districts = json.loads((CITY/"districts.json").read_text("utf8"))
         fields = [a for a in airports if a["id"] in
-                  ("ZSAM","ZSQZ","RCBS","RCMQ","RCTP","RCSS","RCKH","RCYU","RCFN")]
-        self.assertEqual(len(fields), 11)
+                  ("ZSAM","ZSQZ","RCBS","RCQC","RCMQ","RCTP","RCSS","RCKH","RCYU","RCFN")]
+        self.assertEqual(len(fields), 12)
         for a in fields:
             angle = np.deg2rad(a["heading"])
             c, s = np.cos(angle), np.sin(angle)
@@ -107,13 +107,29 @@ class Districts(unittest.TestCase):
         grid=Reader(CITY/"night.atlas")
         self.assertEqual((grid.tag,grid.edge,grid.channels,grid.divisions),(b"NL02",1706,2,1))
         for lon,lat in [(118.06,24.45),(118.32,24.43),(118.58,24.91),(119.31,26.06),
-                        (121.53,25.05),(120.30,22.64),(120.66,24.15),(121.61,23.98)]:
+                        (121.53,25.05),(120.30,22.64),(120.66,24.15),(121.61,23.98),
+                        (117.012,25.077),(117.634,26.267),(117.642,24.516),(118.075,27.386),
+                        (119.565,23.567),(119.933,26.155)]:
             intensity=grid.read(int(lon)-WEST,int(lat)-SOUTH)
             self.assertIsNotNone(intensity,(lon,lat))
             i, j = int((1.-lat%1)*grid.edge), int((lon%1)*grid.edge)
-            patch = intensity[i-28:i+28,j-28:j+28]
+            patch = intensity[max(0,i-28):i+28,max(0,j-28):j+28]
             self.assertGreater(np.count_nonzero(patch[:,:,0]), 24,(lon,lat))
             self.assertGreater(np.count_nonzero(patch[:,:,1]), 12,(lon,lat))
+
+    def test_street_pages(self):
+        grid=Reader(CITY/"streets.grid")
+        self.assertEqual((grid.tag,grid.edge,grid.channels,grid.divisions),(b"SC02",1024,2,8))
+        for lon,lat in [(117.012,25.077),(117.634,26.267),(117.642,24.516),
+                        (118.672,24.875),(119.565,23.567),(119.933,26.155),
+                        (121.53,25.05),(120.30,22.64),(120.66,24.15)]:
+            x,y=(lon-WEST)*grid.divisions,(lat-SOUTH)*grid.divisions
+            tile=grid.read(int(x),int(y))
+            self.assertIsNotNone(tile,(lon,lat))
+            u,v=int((x%1)*grid.edge),int((1.-y%1)*grid.edge)
+            near=tile[max(0,v-120):v+120,max(0,u-120):u+120]
+            self.assertGreater(np.count_nonzero(near[:,:,0]),32,(lon,lat))
+            self.assertLessEqual(tile[:,:,1].max(),128)
 
     def test_density(self):
         summary=Counter()

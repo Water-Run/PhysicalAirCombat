@@ -2,21 +2,21 @@
 https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 
-Civil scenery for Fuzhou, Ningde, Xiapu, Putian, Quanzhou, Xiamen, Kinmen,
-Taiwan and nearby islands. Derived from Geofabrik extracts with the same
+Civil scenery for Fujian, Taiwan, Kinmen, Matsu, Penghu and nearby islands.
+Derived from Geofabrik extracts with the same
 2026-12-25T21:21:35Z replication timestamp. See source.sha256 for digests.
 fujian-261225.osm.pbf  https://download.geofabrik.de/asia/china/fujian.html
 taiwan-261225.osm.pbf https://download.geofabrik.de/asia/taiwan.html
 
 The derived district files (*.blocks, *.cells, *.roads, *.sfc, *.spans, *.walls,
-*.json), bridges.batches, metro.water, metro.grid, towns.grid, districts.json,
+*.json), bridges.batches, metro.water, metro.grid, towns.grid, streets.grid, districts.json,
 railways.rls, railway-map.rlm and rail-clearance.json
 are available under the Open Database License 1.0. The corresponding generation
 code in tools/city.py, tools/municipal.py, tools/coast_municipal.py,
 tools/bay_municipal.py, tools/taiwan_municipal.py, tools/strait_municipal.py,
 tools/metro_source.py, tools/filter_estates.py, tools/railways.py,
 tools/roadways.py, tools/metro_batches.py, tools/metro_water.py,
-tools/strait_water.py, tools/strait_pages.py and tools/county_masks.py
+tools/strait_water.py, tools/strait_streets.py, tools/strait_pages.py and tools/county_masks.py
 documents the transformations. Scope and density are
 limited. Heights, missing buildings and bridge elevations include procedural
 estimates. This scenery is for entertainment, not navigation.

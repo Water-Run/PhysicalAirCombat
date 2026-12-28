@@ -65,7 +65,7 @@ def coastal_outer_sectors(fuzhou_zone, core_hubs):
     return out
 
 
-def build_district(region, core, override_boxes, exclude_poly=None):
+def build_district(region, core, override_boxes, exclude_poly=None, *, infill=True):
     city.set_region(region)
     city.OVERRIDDEN[:] = [(d["lon"], d["lat"], d["width"], d["height"]) for d in override_boxes]
     key = region["key"]
@@ -88,7 +88,8 @@ def build_district(region, core, override_boxes, exclude_poly=None):
     scene.rand = np.random.default_rng(350100 + sum((i + 1) * ord(c) for i, c in enumerate(key)))
     scene.measured(data, masks[4], masks[1])
     roadways.build(scene, data, masks[4], city.ij, city.BOUNDS, OUTPUT / (key + ".roads"))
-    municipal.add_blocks(scene, data, masks, core)
+    if infill:
+        municipal.add_blocks(scene, data, masks, core)
     if not scene.boxes and not scene.stats.get("road_m") and not core:
         return None
     census = {"model": filter_estates.MODEL}

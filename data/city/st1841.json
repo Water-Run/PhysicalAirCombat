@@ -1,0 +1,26 @@
+{
+  "extract": "fujian-261225.osm.pbf",
+  "origin": [
+    27.74,
+    119.5
+  ],
+  "scale": [
+    98596.94441952952,
+    110815.27109564134
+  ],
+  "cell_m": 4,
+  "width_m": 19720,
+  "height_m": 17736,
+  "patch_m": 2000,
+  "stats": {
+    "road_m": 49,
+    "bridge_m": 0,
+    "max_joint_error_mm": 0.0,
+    "max_open_error_mm": 0.0,
+    "bridge_runs": 0,
+    "infill": 0
+  },
+  "settlements": {
+    "model": "settlement-2"
+  }
+}

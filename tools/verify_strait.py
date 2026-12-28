@@ -106,7 +106,8 @@ def verify(city):
             require((np.floor(raw.mean(axis=1)[:,[0,2]]/12000.) == [x,z]).all(), (x,z))
             summary["distant_spans"] += n
         require(not f.read(1) and summary["distant_spans"] == summary["spans"], "Deck index")
-    for file, tag in [("metro.grid", b"WG02"), ("night.atlas", b"NL02")]:
+    for file, tag in [("metro.grid", b"WG02"), ("night.atlas", b"NL02"),
+                      ("streets.grid", b"SC02")]:
         archive = Reader(city/file)
         require(archive.tag == tag, file)
         for y in range(archive.rows):

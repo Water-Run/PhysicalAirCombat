@@ -22,6 +22,10 @@ var city_glow:Image
 var water_bounds:=Rect2()
 var light_bounds:=Rect2()
 var paged_civil:=false
+var use_streets:=false
+var street_origin:=Vector2i(-500,-500)
+var street_request:=Vector2i.ZERO
+var street_worker:Thread
 
 # The bit mask and the visual downsample are one grid. The NL01 light
 # atlas has no geographic header, so identify legacy footprints before LOD.
@@ -184,6 +188,7 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     if pages.is_empty():return false
     provider=pages.atlas
     paged_civil=pages.get("paged_civil",false)
+    use_streets=FileAccess.file_exists(root+"/city/streets.grid")
     if pages.has("strait"):
         preload("res://navmap.gd").install_satellite(pages.strait)
         pages.erase("strait")
@@ -216,10 +221,43 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     material_override=ground_material
     _commit(pages.tiles)
+    if use_streets and _streets(geo,true)<0:return false
     return ready_for_draw
 
 func _key(geo:GEO) -> Vector2i:
     return Vector2i(clampi(floori(geo.lon)-1,114,123),clampi(floori(geo.lat)-1,20,27))
+
+func _street_map()->void:
+    var delta:=Vector2(origin)-Vector2(street_origin+Vector2i(0,3))/8.
+    ground_material.set_shader_parameter("street_map",Vector4(delta.x,delta.y,8./3.,-8./3.))
+
+func _streets(geo:GEO,exact:bool)->int:
+    # Street pages span one eighth degree. Crossing a street boundary
+    # never causes a reread of the much larger height and water images.
+    if not use_streets:return 1
+    var target:=Vector2i(floori(geo.lon*8.)-1,floori(geo.lat*8.)-1)
+    if street_worker!=null:
+        if street_worker.is_alive():return 0
+        var mask:Image=street_worker.wait_to_finish()
+        street_worker=null
+        if mask==null:
+            push_error("Could not load street pages")
+            use_streets=false
+            return -1
+        if street_request==target:
+            street_origin=target
+            ground_material.set_shader_parameter("local_streets",ImageTexture.create_from_image(mask))
+            _street_map()
+    if street_origin==target:return 1
+    if not exact and absf(geo.lon*8.-street_origin.x-1.5)<.63 and absf(geo.lat*8.-street_origin.y-1.5)<.63:
+        return 1
+    street_request=target
+    street_worker=Thread.new()
+    var load_mask:=CIVIL.read.bind(data_root+"/city/streets.grid","SC02",target,compact)
+    if street_worker.start(load_mask,Thread.PRIORITY_LOW)!=OK:
+        street_worker=null
+        return -1
+    return 0
 
 func _pages(start:Vector2i) -> Dictionary:
     # This runs on a producer thread after the initial synchronous load.
@@ -258,6 +296,7 @@ func _commit(data:Dictionary) -> void:
         push_error("Invalid terrain pages")
         return
     origin=data.origin
+    if use_streets:_street_map()
     var a:Image=data.height
     var b:Image=data.map
     detailed=ImageTexture.create_from_image(a)
@@ -292,6 +331,8 @@ func _commit(data:Dictionary) -> void:
 func prepare_position(point:Array)->int:
     var target:=GEO.new()
     target.anchor_cell(point)
+    var streets:=_streets(target,true)
+    if streets<0:return -1
     var key:=_key(target)
     if worker!=null:
         if worker.is_alive():return 0
@@ -300,7 +341,7 @@ func prepare_position(point:Array)->int:
         if key==request_origin:
             if result.is_empty():return -1
             _commit(result)
-    if origin==key:return 1
+    if origin==key:return streets
     request_origin=key
     worker=Thread.new()
     if worker.start(_pages.bind(key),Thread.PRIORITY_LOW)!=OK:
@@ -311,6 +352,7 @@ func prepare_position(point:Array)->int:
 func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     if not ready_for_draw:
         return
+    _streets(geo,false)
     if worker!=null and not worker.is_alive():
         var result:Dictionary=worker.wait_to_finish()
         worker=null
@@ -336,6 +378,9 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     m.set_shader_parameter("runway_dims",Vector3(field.length,field.width,field.alt))
 
 func _exit_tree() -> void:
+    if street_worker!=null:
+        street_worker.wait_to_finish()
+        street_worker=null
     if worker!=null:
         worker.wait_to_finish()
         worker=null

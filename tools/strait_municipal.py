@@ -35,6 +35,7 @@ SUFFIXES = ("blocks", "cells", "json", "roads", "sfc", "spans", "walls")
 # A single integer lattice avoids drift at boundaries shared by both sources.
 WEST, SOUTH, DX, DY = 115.8, 21.1, .20, .16
 NX, NY = 46, 46
+MIN_X = -4
 
 
 def write_json(path, items):
@@ -48,7 +49,10 @@ def district(i, j):
     q = 1.-.00669437999014*math.sin(math.radians(lat))**2
     w = city.A*math.cos(math.radians(lat))/math.sqrt(q)*DX
     h = city.A*(1.-.00669437999014)/q**1.5*DY
-    return dict(key=f"st{i:02}{j:02}", lon=lon, lat=lat,
+    # Keep the original regional addresses. Geofabrik includes complete
+    # ways crossing the western margin, so allocate four extra columns.
+    column = i if i >= 0 else NX-i-1
+    return dict(key=f"st{column:02}{j:02}", lon=lon, lat=lat,
                 width=math.ceil(w/8)*8, height=math.ceil(h/8)*8)
 
 
@@ -89,7 +93,7 @@ def partition(covered):
     owners = {}
     available = {}
     keys = set()
-    for i in range(NX):
+    for i in range(MIN_X, NX):
         for j in range(NY):
             item = district(i, j)
             area = nominal(item)
@@ -112,7 +116,7 @@ def partition(covered):
                 d = math.floor((max(y)-SOUTH+.0004)/DY)
                 if a == b and c == d and (a, c) not in targets:
                     continue
-                for i in range(max(0, a), min(NX, b+1)):
+                for i in range(max(MIN_X, a), min(NX, b+1)):
                     for j in range(max(0, c), min(NY, d+1)):
                         item = targets.get((i, j))
                         if item is None:
@@ -159,23 +163,29 @@ def bake(covered):
         marker = OUTPUT/(key+".done")
         area = municipal.extent(item)
         blocked = area.intersection(covered).union(area.difference(nominal(item)))
-        identity = hashlib.sha256(raw.read_bytes()+blocked.wkb).hexdigest()
+        payload = raw.read_bytes()
+        if len(names) > 1:
+            # Coast and offshore extracts can contain the same feature.
+            # Derive both the cache key and the geometry from one copy.
+            unique = b"".join(dict.fromkeys(payload.splitlines(keepends=True)))
+            if unique != payload:
+                raw.write_bytes(unique)
+                payload = unique
+        identity = hashlib.sha256(payload+blocked.wkb).hexdigest()
         cached = json.loads(marker.read_text("utf8")) if marker.is_file() else {}
         if cached.get("digest") == identity:
             record = cached["region"]
         else:
             city.set_region(item)
-            # Coast and offshore extracts may overlap. Deduplicate the raw
-            # records before walls, physical piers and spans are generated.
-            if len(names) > 1:
-                records = raw.read_bytes().splitlines(keepends=True)
-                raw.write_bytes(b"".join(dict.fromkeys(records)))
-                identity = hashlib.sha256(raw.read_bytes()+blocked.wkb).hexdigest()
             xx, yy = np.meshgrid(np.arange(0, city.W, 36), np.arange(0, city.H, 36))
             core = float(np.mean((municipal.cover(xx, yy) & 31) >= 10)) > .085
             print(f"{index+1}/{len(items)} {key}", flush=True)
+            # The extension west of the source area contains only the
+            # remaining geometry of cross-border ways. Do not extrapolate
+            # a neighbouring city's housing from one through road.
             record = coast_municipal.build_district(
-                item, core, [], exclude_poly=blocked if blocked.area else None)
+                item, core, [], exclude_poly=blocked if blocked.area else None,
+                infill=item["lon"] >= WEST)
             if record:
                 if record["spans"] != len(metro_batches.compile_tile(key)):
                     raise ValueError(f"Missing bridge records in {key}")
@@ -214,7 +224,7 @@ def install(index):
             target = HOME/source.name
             if suffix == "json":
                 target.write_text(source.read_text("utf8"), encoding="utf8", newline="\n")
-            else:
+            elif not target.is_file() or target.read_bytes() != source.read_bytes():
                 shutil.copyfile(source, target)
     write_json(registry, kept+records)
     metro_batches.ROOT = HOME
