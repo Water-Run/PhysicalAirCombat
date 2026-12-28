@@ -67,7 +67,16 @@ static func _score(title:String,terms:String,words:PackedStringArray,aliases:Pac
         if points<=0:return -1
         # A direct title or short model match takes precedence over a
         # passing mention in a related device or history paragraph.
-        total+=points+(300 if main>=500 else 0)+(620 if key in aliases else 0)
+        var exact:=key in aliases
+        var bonus:=620 if exact else 0
+        if not exact and key.length()>=2:
+            # A family code is usually entered before its final variant
+            # letter. E.g. the airframe MiG-29A must outrank a 1500 L
+            # tank with "MiG-29" in its title, in any display language.
+            for token in aliases:
+                if token.begins_with(key):
+                    bonus=maxi(bonus,540-mini(token.length()-key.length(),80))
+        total+=points+(300 if main>=500 else 0)+bonus
     return total
 
 static func _words(text:String)->PackedStringArray:

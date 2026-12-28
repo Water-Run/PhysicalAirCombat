@@ -891,7 +891,14 @@ func _guide_index()->void:
             LABELS.keywords(id)+" "+AIRCRAFT_GUIDE.keywords(id,charts[id])+" 飞机 图鉴 历史 沿革 内构",LABELS.keywords(id)])
     for code in EXHIBIT.TYPES:
         var note:Array=EXHIBIT.NOTES[code]
-        rows.append(["load/"+str(code),"挂载",LABELS.store_title(code),"导弹 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+LABELS.keywords(LABELS.STORES[code]),LABELS.keywords(LABELS.STORES[code])])
+        var aliases:=LABELS.keywords(LABELS.STORES[code])
+        var family:="导弹" if code not in [8,9] else "训练载荷"
+        if code in LABELS.TANK_TYPES:
+            # A related aircraft is a secondary search term, never an
+            # alias for the tank. Preserve both languages for cross-search.
+            family="油箱 副油箱 外油 drop tank fuel "+LABELS.keywords(LABELS.TANK_TYPES[code])
+        rows.append(["load/"+str(code),"挂载",LABELS.store_title(code),
+            family+" 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+aliases,aliases])
     for i in fields.size():
         var airport:Dictionary=fields[i]
         rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 台湾海峡 图鉴 "+AIRFIELD_GUIDE.keywords(airport)])
