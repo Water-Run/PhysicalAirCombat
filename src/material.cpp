@@ -188,7 +188,8 @@ double Structure::shear_skin(int id,Vec point,Vec impulse,double radius,double w
 // Distribute dissipated energy locally. A cell reaching its local work
 // limit becomes a void. Flood from intact fasteners instead of severing the
 // named section at its nominal parent joint.
-double Structure::crush_solid(int id,Vec hit,double radius,double work,Vec impulse,double* motion_work){
+double Structure::crush_solid(int id,Vec hit,double radius,double work,Vec impulse,double* motion_work,
+                              int bearing_cell){
     auto& p=parts_[id];
     if(!p.active||p.detached||work<=0.||id>=Pylon0)return 0.;
     auto& grid=volumes_[id];
@@ -214,7 +215,15 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work,Vec impul
         weights[i]=std::exp(-2.18*gap.squared()/r2);
         total+=weights[i];
     }
-    if(total<.000001)return 0.;
+    // A corner of a curved face can lie over an adjacent hole. In
+    // that case the backing cell that admitted this very face to the
+    // contact mesh must pay for its reaction, or an unsupported corner
+    // would keep taking sliding work without ever wearing away.
+    if(total<.000001){
+        if(bearing_cell<0 || bearing_cell>=count || grid.strain[bearing_cell]>=1.f)return 0.;
+        weights.fill(0.);
+        weights[bearing_cell]=total=1.;
+    }
     bool rupture=false;
     std::array<bool,count> torn{};
     constexpr int width=MaterialGrid::across*MaterialGrid::across;

@@ -138,7 +138,11 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
                     cell.point[bit]=l+(r-l)*t;
                     center+=cell.point[bit]*.125;
                 }
-                if(damage.lost && damage.strain[MaterialGrid::at(part,center)]>=1.f)continue;
+                if(damage.lost){
+                    const auto index=MaterialGrid::at(part,center);
+                    if(damage.strain[index]>=1.f)continue;
+                    if(!tip)cell.bearing_cell=index;
+                }
                 if(tip){
                     const auto& end=structure.spec().plan;
                     const auto& rib=end.ribs[end.count-1];
@@ -150,6 +154,49 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
                 cells.push_back(cell);
             }
         }
+    }
+}
+
+// Each remaining core cell can carry a reaction even when the curved
+// exterior above it has been stripped. Map uncovered stock into its
+// original barrel cross-section. Waiting until *all* exterior contacts
+// disappear would suddenly add the empty corners of a large box under
+// the runway. A represented cell never receives another bearing patch.
+void exposed_frames(std::vector<SkinCell>& cells,size_t first,const ShellProfile& shell,
+                    const Structure& structure){
+    const auto& part=structure.part(Keel);
+    const auto& grid=structure.volume(Keel);
+    std::array<bool,MaterialGrid::size> covered{};
+    for(size_t i=first;i<cells.size();++i){
+        const int index=cells[i].bearing_cell;
+        if(index>=0)covered[index]=true;
+    }
+    const auto point=[&](Vec q){
+        const double u=std::clamp((q.x-part.center.x)/part.half.x,-1.,1.);
+        const double v=std::clamp((q.y-part.center.y)/part.half.y,-1.,1.);
+        const double z=q.z-shell.origin.z;
+        const auto& rows=shell.rows;
+        size_t i=1;
+        while(i+1<rows.size() && rows[i].station<z-1.e-8)++i;
+        const auto& a=rows[i-1];
+        const auto& b=rows[i];
+        const double t=saturate((z-a.station)/(b.station-a.station));
+        const auto p=shell.point(a,u,v);
+        return structure.material_point(Keel,p+(shell.point(b,u,v)-p)*t);
+    };
+    constexpr int across=MaterialGrid::across;
+    const int axis=MaterialGrid::axis(part.half);
+    for(int k=0;k<MaterialGrid::size;++k){
+        if(covered[k] || grid.strain[k]>=1.f)continue;
+        auto& cell=cells.emplace_back();
+        cell.bearing_cell=k;
+        for(int bit=0;bit<8;++bit){
+            const int i=k/(across*across)+((bit>>axis)&1);
+            const int j=k/across%across+((bit>>((axis+1)%3))&1);
+            const int l=k%across+((bit>>((axis+2)%3))&1);
+            cell.point[bit]=point(MaterialGrid::point(part,i,j,l));
+        }
+        cell.fit(Keel);
     }
 }
 } // namespace
@@ -268,6 +315,10 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                 contact_loft(result,{shell.ventral,ShellProfile::Upright},structure,id,load);
                 if(std::abs(shell.ventral.front().shift)>1.e-6)
                     contact_loft(result,{shell.ventral,ShellProfile::Upright,{},-1.},structure,id,load);
+            }
+            if(id==Keel && grid.lost && shell.axis==ShellProfile::Body && shell.rows.size()>1){
+                exposed_frames(result,start,shell,structure);
+                continue;
             }
             // Keep an inner frame as a last contact surface for stripped
             // wrecks. The rectangular material grid extends beyond the

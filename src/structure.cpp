@@ -70,7 +70,7 @@ double Structure::residual_work(int id)const{
            member.mount*std::pow(saturate(1.-member.fatigue),1.43);
 }
 
-double Structure::collapse_pressure(int id)const{
+Compaction Structure::compaction(int id)const{
     const auto& part=parts_[id];
     // Plastic work per volume of the installed structure. Use initial
     // volume density for each surviving cell. Area loss is already in
@@ -81,7 +81,11 @@ double Structure::collapse_pressure(int id)const{
     const double fraction=std::clamp(baseline_mass_[id]/(m.density*volume),0.,1.);
     const double thermal=1.-.78*part.fire;
     const double retained=std::max(.12,1.-part.fatigue);
-    return m.yield*fraction*thermal*retained*compressive_fraction(id);
+    // At full local compaction the contact can carry at most the
+    // softened solid's yield pressure. The stroke is an equivalent
+    // work strain for a coarse cell, not a measured folding curve.
+    return {m.yield*fraction*thermal*retained*compressive_fraction(id),
+            m.yield*thermal*retained,m.work_strain()};
 }
 
 double Structure::collapse_work()const{

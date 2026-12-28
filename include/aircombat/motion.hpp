@@ -30,6 +30,11 @@ struct Floor {
     Vec normal{0,1,0};
     bool water=false;
     static Floor sample(Terrain&,Geo center);
+    // Height of the same tangent plane under a moving reference point.
+    Floor shifted(Vec displacement)const{
+        if(water || normal.y<1.e-6)return *this;
+        return {elevation-(normal.x*displacement.x+normal.z*displacement.z)/normal.y,normal,water};
+    }
 };
 
 struct Patch {
@@ -63,8 +68,7 @@ struct SurfaceWork {
 
 // Ground interaction evaluated at a point on the deformed skin. Drag and
 // buoyancy over water use submerged depth rather than an invisible runway.
-Patch strike_floor(Motion&,const Floor&,Vec local,double area,double depth,double h,
-                   double crush_pa=0.);
+Patch strike_floor(Motion&,const Floor&,Vec local,double area,double depth,double h,Compaction={});
 void airflow(Motion&,Vec local,Vec projected,Vec wind,double rho,double h);
 
 struct Shape {
@@ -89,6 +93,10 @@ struct SkinCell {
     std::array<Vec,8> point{};
     double area=0.,depth=0.;
     int interval=-1,panel=-1;
+    // A terrain corner can overhang a hole in a curved solid. Track
+    // the material supporting the sampled face independently of the
+    // wing panel and of an interpolated aircraft-to-aircraft contact.
+    int bearing_cell=-1;
     void fit(int id);
 };
 using MountReactions=std::array<Structure::Bearing,max_stations>;

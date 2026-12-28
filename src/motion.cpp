@@ -131,7 +131,7 @@ void Patch::measure(Vec before,Vec after,Vec normal){
     slide_mps=tangent.length();
 }
 
-Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double depth,double h,double crush_pa){
+Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double depth,double h,Compaction law){
     const Vec n=floor.normal;
     const Vec r=body.basis.world(local);
     const Vec v=body.point_velocity(local);
@@ -153,29 +153,48 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
         // Plastic contact cannot repay accumulated penetration as a
         // launch velocity. Only an approaching face can transfer momentum.
         if(vn>=0.)return patch;
-        const double bounce=crush_pa==0. && vn<-.65?-.075*vn:0.;
-        const double bias=gap>0 ? -gap/h : 0.;
-        double j=std::max(0.,bounce+bias-vn)/inverse;
-        if(crush_pa>0. && vn<0.){
-            // A thin skin can only transmit its local limit force for
-            // the fraction of this step spent in contact. Compaction
-            // raises resistance as the remaining depth closes.
+        const double bounce=law.plateau_pa<=0. && vn<-.65?-.075*vn:0.;
+        const double bias=gap>0. ? -gap/h : 0.;
+        const double demand=std::max(0.,bounce+bias-vn);
+        const Vec tangent=v-n*vn;
+        const double mu=tangent.squared()<.5?.638:.426;
+        const double speed=tangent.length();
+        const Vec axis=tangent.normalized();
+        // The normal and sliding impulses share one off-centre lever.
+        // Solve the 2x2 point response for sticking or sliding before
+        // imposing a material limit. Friction must never reverse slip.
+        const auto arm=local-body.mass_center;
+        const Vec normal_arm=arm.cross(body.basis.body(n));
+        const Vec tangent_arm=arm.cross(body.basis.body(axis));
+        const double cross=normal_arm.dot(divide(tangent_arm,body.inertia));
+        const double across=body.inverse_mass(local,axis);
+        const double slip=inverse-std::copysign(mu,speed+cross*demand/inverse)*cross;
+        const auto friction=[&](double j){return std::clamp((speed+cross*j)/across,-mu*j,mu*j);};
+        const auto change=[&](double j){return inverse*j-cross*friction(j);};
+        double j=demand/inverse;
+        if(speed>0.){
+            const double coupled=std::max(1.e-12,inverse-cross*cross/across);
+            const double stick=(demand+cross*speed/across)/coupled;
+            if(stick>0. && std::abs(friction(stick))<mu*stick)j=stick;
+            else if(slip>0.)j=demand/slip;
+        }
+        if(law.plateau_pa>0.){
+            // Pressure acts only after first contact. Available stroke
+            // shrinks as this patch is crushed. Its pressure cannot exceed
+            // the softened alloy's yield even once its voids have closed.
             const double active=std::clamp(h-std::max(0.,gap)/-vn,0.,h);
-            const double limit=crush_pa*area*active;
-            // Solve the bounded normal impulse against its own midpoint
-            // closing speed. Plastic pressure grows as void space closes.
-            // Half-depth stroke and 5% remaining compliance are fits for
-            // the coarse skin, not a measured force law for a given type.
+            const double limit=law.plateau_pa*area*active;
             if(j>limit){
+                const double solid=std::clamp(law.plateau_pa/std::max(law.plateau_pa,law.dense_pa),1.e-8,1.);
+                const double stroke=std::max(.001,law.stroke_fraction*depth);
                 const auto capacity=[&](double trial){
-                    const double closing=std::max(0.,-vn-.5*trial*inverse);
+                    const double closing=std::max(0.,-vn-.5*change(trial));
                     const double compression=std::max(0.,-gap)+.5*closing*active;
-                    const double free=std::clamp(1.-compression/std::max(.01,.5*depth),.05,1.);
-                    return limit/free;
+                    return limit/std::clamp(1.-compression/stroke,solid,1.);
                 };
                 if(j>capacity(j)){
                     double low=limit,high=j;
-                    for(int step=0;step<14;++step){
+                    for(int step=0;step<18;++step){
                         const double trial=.5*(low+high);
                         if(trial<capacity(trial))low=trial;
                         else high=trial;
@@ -184,23 +203,8 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
                 }
             }
         }
-        if(j<=0)return patch;
-        const Vec tangent=v-n*vn;
-        const Vec axis=tangent.normalized();
-        // The normal pulse also changes tangential speed at an off-axis
-        // contact. Use the coupled point compliance so friction cannot
-        // launch a tilted wing out of the runway or reverse its slide.
-        const auto arm=local-body.mass_center;
-        const Vec normal_arm=arm.cross(body.basis.body(n));
-        const Vec tangent_arm=arm.cross(body.basis.body(axis));
-        const double cross=normal_arm.dot(divide(tangent_arm,body.inertia));
-        const double slide=std::max(0.,tangent.length()+cross*j);
-        const double friction=std::min(j*(tangent.squared()<.5?.638:.426),
-                                       slide/body.inverse_mass(local,axis));
-        const double separation=inverse*j-cross*friction;
-        const double limit=std::max(0.,bounce+bias-vn);
-        const double share=separation>limit?limit/separation:1.;
-        patch.impulse=(n*j-axis*friction)*share;
+        if(j<=0.)return patch;
+        patch.impulse=n*j-axis*friction(j);
     }
     body.apply(local,patch.impulse);
     patch.measure(v,body.point_velocity(local),n);
@@ -210,12 +214,14 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
 Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const SkinCell& cell,
                      Vec local,double h,MountReactions& reactions){
     const int id=cell.bounds.part;
-    const double pressure=structure.collapse_pressure(id);
-    if(id<Pylon0 || floor.water)return strike_floor(body,floor,local,cell.area,cell.depth,h,pressure);
+    // The first corner may already have destroyed the shared support.
+    if(cell.bearing_cell>=0 && structure.volume(id).strain.at(cell.bearing_cell)>=1.f)return {};
+    const auto law=structure.compaction(id);
+    if(id<Pylon0 || floor.water)return strike_floor(body,floor,local,cell.area,cell.depth,h,law);
     // The unconstrained response is a demand only. Apply the bounded
     // impulse exactly once, and recompute work from actual point speeds.
     auto candidate=body;
-    auto patch=strike_floor(candidate,floor,local,cell.area,cell.depth,h,pressure);
+    auto patch=strike_floor(candidate,floor,local,cell.area,cell.depth,h,law);
     if(patch.impulse.squared()<1.e-16)return patch;
     const auto v=body.point_velocity(local);
     patch.impulse*=structure.contact_limit(id,local,body.basis.body(patch.impulse)/h,reactions.at(id-Pylon0));

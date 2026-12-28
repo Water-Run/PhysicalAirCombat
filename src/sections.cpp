@@ -766,7 +766,8 @@ void Structure::route_wet_box(int side){
     }
 }
 
-void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,int interval,int panel){
+void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,
+                      int interval,int panel,int bearing_cell){
     if(!(work>=0.) || !std::isfinite(work))throw std::invalid_argument("Invalid contact work");
     if(part<0 || part>=part_count || !point.finite() || !impulse.finite() ||
        radius<=0. || !std::isfinite(radius))throw std::invalid_argument("Invalid crush");
@@ -784,7 +785,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
     const double bulk=.8*work-shear_skin(part,point,impulse,radius,.32*work);
     if(part<RootL || part>WingR || work<12.){
         double motion_work=.20*work;
-        const double spent=work<12.?0.:crush_solid(part,point,radius,bulk,impulse,&motion_work);
+        const double spent=work<12.?0.:crush_solid(part,point,radius,bulk,impulse,&motion_work,bearing_cell);
         transfer_work(part,point,impulse,bulk-spent);
         connectivity();
         transmit(part,point,impulse,radius,motion_work);

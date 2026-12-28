@@ -137,6 +137,20 @@ void connected_pieces(Terrain& atlas){
     set_physics_hz(120);
 }
 void fracture(Terrain& atlas){
+    const auto strip=runways().front().point(720.,0.);
+    FragmentSet skid;
+    skid.origin={strip.lat,strip.lon,atlas.surface(strip.lat,strip.lon)};
+    auto& chip=skid.shards.emplace_back();
+    chip.half={.13,.08,.2};chip.center.y=chip.half.y;
+    chip.mass=53.;chip.velocity={89.,-8.,0.};chip.omega={2.,0.,0.};
+    auto clear=skid;
+    clear.shards.front().center.y+=1.;
+    const auto wind=chip.velocity;
+    clear.advance(atlas,wind);
+    skid.advance(atlas,wind);
+    check(clear.marks.empty() && skid.marks.size()==1 && skid.marks.front().work>0. &&
+          std::abs(skid.marks.front().work+skid.energy()-clear.energy())<1.e-6,
+          "ground scar charged for kinetic energy retained by a sliding fragment");
     for(auto id:{"F-20","MiG-29A","F-15C","J-7G","J-10A","B-36J"}){
         const auto& spec=airframe(id);
         FlightState f;
@@ -146,6 +160,7 @@ void fracture(Terrain& atlas){
         f.latitude_deg=26.;f.longitude_deg=119.;f.altitude_m=3200.;
         f.roll_deg=23.;f.pitch_deg=6.;f.heading_deg=175.;
         f.p_rad_s=.73;f.r_rad_s=.173;f.q_rad_s=-.98;
+        f.mass_center={.291,-.127,.814};
         const auto m=Motion::flight(f);
         const double work=f.mass_kg*5350.;
         Structure structure(spec);
@@ -155,6 +170,10 @@ void fracture(Terrain& atlas){
         std::cout<<id<<" fragments "<<cloud.shards.size()<<" / "<<dust.shards.size()
                  <<" mass residual "<<cloud.mass()-m.mass<<" energy fraction "<<
                     (cloud.energy()-m.kinetic_energy())/work<<'\n';
+        const auto cg=m.basis.world(m.mass_center).added_to(m.pos);
+        const auto last=splinter(m,{.2,.4,.6},Keel,0.,false,73U);
+        check(Vec::between(cg,cloud.origin).length()<1.e-6 && Vec::between(cg,last.origin).length()<1.e-6,
+              "released packet was recentered on the former model origin");
         check(cloud.shards.size()>120 && dust.shards.size()>cloud.shards.size(),"fracture work ordering");
         check(std::abs(cloud.mass()-m.mass)<.00001,"fragment mass loss");
         check((cloud.momentum()-m.velocity*m.mass).length()<1.e-5,"fragment linear momentum drift");
