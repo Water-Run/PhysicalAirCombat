@@ -17,16 +17,18 @@ export function stationBottomY(rows:Station[],x:number,z:number):number|null{
   return cy-ry*Math.pow(c,k);
 }
 
+export function wheelRoofOffset(x:number,z:number,z0:number,rise:number){
+  const d=Math.abs(x),u=(d-.83)/.727,v=(z-z0)/.449;
+  const t=clamp((1.82-d)/.376);
+  return rise*Math.exp(-(u**4+v**4))*t*t*(3-2*t);
+}
+
 // Fair the top of a shallow wheel pocket into the neighbouring ribs.
 // Move the existing surface and transform its vertex normals with the
 // same local derivative. The opening below is cut separately.
 export function wheelRoof(panel:T.Mesh,z0:number,rise:number){
   const {position,normal}=panel.geometry.attributes;
-  const offset=(x:number,z:number)=>{
-    const d=Math.abs(x),u=(d-.83)/.727,v=(z-z0)/.449;
-    const t=clamp((1.82-d)/.376);
-    return rise*Math.exp(-(u**4+v**4))*t*t*(3-2*t);
-  };
+  const offset=(x:number,z:number)=>wheelRoofOffset(x,z,z0,rise);
   for(let i=0;i<position.count;++i){
     const x=position.getX(i),z=position.getZ(i),y=position.getY(i);
     const dy=offset(x,z);
@@ -218,7 +220,7 @@ function split(polygon:Vertex[],axis:number,edge:number,dir:number){
   return {inside,outside};
 }
 
-export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false){
+export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false,roof?:(x:number,z:number)=>number){
   const [lo,hi]=cut;
   skin.updateMatrix();
   const old=skin.geometry;
@@ -248,6 +250,12 @@ export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false){
       const {outside,inside}=split(poly,dim,k&1?hi[dim]:lo[dim],dir);
       for(let i=2;i<outside.length;++i)add(outside[0],outside[i-1],outside[i]);
       poly=inside;
+    }
+    // Clip the final aperture to the actual top of the cavity, leaving
+    // the original UVs and normals on curved cheeks outside the pocket.
+    if(roof && poly.length>2){
+      const {outside}=splitFn(poly,q=>q[1]-roof(q[0],q[2]));
+      for(let i=2;i<outside.length;++i)add(outside[0],outside[i-1],outside[i]);
     }
   }
   const result=new T.BufferGeometry();

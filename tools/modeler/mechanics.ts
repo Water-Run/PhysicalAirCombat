@@ -5,6 +5,7 @@ import sharkLegs from "../../data/gear/F-20.json";
 import freedomLegs from "../../data/gear/F-5A.json";
 import {bayForward,exhaust as fulcrumJet} from "./fulcrum";
 import fulcrumLegs from "../../data/gear/MiG-29A.json";
+import {wellFront,wellBack,tigerFrames,tigerSeal} from "./tigershark_well";
 import {contourPanel} from "./bays";
 import {batch,box,bulb,clamp,color,disc,group,lerp,line,mesh,quad,ring,rod,smooth,tau,type V} from "./geometry";
 import type {Paints as Finish,ExteriorId} from "./livery";
@@ -191,9 +192,10 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const y0=f20?-.567:-.365, y1=f20?-.122:-.152;
     const half=doorLength*.5;
     box(lip,p.frame,[side*u,(y0+y1)*.5,hz],[.016,y1-y0,doorLength]);
-    for(const edge of [-1,1]){
+    if(f20)tigerFrames(lip,side,envelope,p.frame,p.strut);
+    else for(const edge of [-1,1]){
       const z=hz+edge*(half-.012);
-      const depth=f20?-.482:-.319;
+      const depth=-.319;
       box(lip,p.frame,[side*(u+.175),(depth+y1)*.5,z],[.35,y1-depth,.018]);
     }
   }
@@ -216,6 +218,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     contourPanel(leaf,p.covers[1],p.strut,[lx,ly,lz],lx+side*dir*seam,xB-side*dir*.006,
                  lz-entry.length*.5+endGap,lz+entry.length*.5-endGap,
                  envelope,.014,28,34,mig?(x=>bayForward(x)+.018):undefined);
+    if(f20&&!nose)tigerSeal(leaf,[lx,ly,lz],side,envelope,p.strut,"inner");
     if(mig)for(const z of (entry.label==="forward leaf"?[-.126,.086,.53]:[-.53,0,.53])){
       // The outer hinge barrels follow the curved perimeter. Their
       // knuckles stay inside the skin, clear of the aerodynamic face.
@@ -234,13 +237,14 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const px=panel.position.x,py=panel.position.y,pz=panel.position.z;
   // The forward outside corner of the F-20 door follows the sweep of
   // the leading edge. Keep a strip of fixed skin ahead of the cut.
-  const leading=f20&&!nose?(x:number)=>-.141+.584*(Math.abs(x)-1.467)+.076:undefined;
+  const leading=f20&&!nose?wellFront:undefined;
   const gap=compact&&!nose?.015:.006;
   const endGap=nose?.008:compact?.036:mig?.012:.006;
   const cut=nose&&freedom?.046:0.;
   contourPanel(door,p.covers[nose?0:1],p.strut,[px,py,pz],px+doorSide*gap,px+doorSide*(w-(mig&&!nose?.039:compact&&!nose?.018:.007)),
-               pz-doorLength*.5+endGap-cut,pz+doorLength*.5-endGap,
+               pz-doorLength*.5+endGap-cut,f20&&!nose?wellBack:pz+doorLength*.5-endGap,
                envelope,.016,32,40,leading);
+  if(f20&&!nose)tigerSeal(door,[px,py,pz],side,envelope,p.strut,"outer");
   return s=>{
     const lift=1-smooth((s.gear-.105)/.796);
     const r=link.retract as typeof link.retract & {pitch_sine_deg?:number,roll_start?:number};

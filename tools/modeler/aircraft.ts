@@ -3,6 +3,7 @@ import * as T from "three";
 import {batch,box,bulb,clamp,disc,ring,foil,group,hoop,lerp,line,loft,verticalHinge,quad,rod,station,surface,mesh,
         type Station,type Rib,type V} from "./geometry";
 import {contourPanel,openSlot,openWell,handed,noseOpening,noseWell,stationBottomY,wingBottomY,wheelRoof} from "./bays";
+import {tigerWell} from "./tigershark_well";
 import {hull,smoothLoft} from "./sections";
 import fulcrum from "../../data/shells/MiG-29A.json";
 import {bayEdge,deck,extension,exhaust,gearSkin,intakeRows} from "./fulcrum";
@@ -53,7 +54,7 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
     }
     openWell(fore,noseOpening(mig),true);openWell(barrel,noseOpening(mig),true);
     noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?-.104:-.44);
-    if(shark)for(const side of [-1,1])openWell(barrel,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]),true);
+    if(shark)for(const side of [-1,1])tigerWell(barrel,side);
   }
   loft(tail,paint.body,sections.slice(aft*3),48,undefined,undefined,uv);
   hoop(nose,paint.black,rows[radome],.007);
@@ -190,7 +191,7 @@ function engines(parts:T.Group[],p:Paints,mig:boolean,side:number,i:number,anima
   const outer=sweep(shell.slice(0,section+1),shell.map(()=>1),p.intake);
   if(shark){
     sweep(shell.slice(section),shell.map(()=>1),p.intake,parts[Part.Tail]);
-    openWell(outer,handed(side,[.326,-.81,.087],[1.89,-.145,1.167]),true);
+    tigerWell(outer,side);
   }
   if(mig){
     const heatShield=group(parent,"exhaust heat shield");
@@ -445,8 +446,8 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
       // Cut only the lower wing skin above the retracting main strut/oleo.
       openWell(mainSkin,handed(side,[.326,-.81,.149],[1.98,-.13,1.167]),true);
       // Open the internal rib end cap without cutting through the upper shell.
-      openWell(mainSkin,handed(side,[.84,-.40,.244],[.858,-.202,.987]),true);
       wheelRoof(mainSkin,.624,.067);
+      openWell(mainSkin,handed(side,[.84,-.411,.243],[.858,-.198,1.011]));
     }
     if(mig&&g===root)openSlot(mainSkin,handed(side,[1.68,-.37,-1.25],[2.45,.149,.137]),side,bayEdge);
     if(mig&&g===root)openWell(mainSkin,handed(side,[1.68,-.4,.116],[1.895,.179,.977]),true);
