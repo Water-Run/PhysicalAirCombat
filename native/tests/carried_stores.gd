@@ -185,7 +185,26 @@ func _replay()->void:
             check(frame.own.externalFuelKg==0. and frame.debris.size()==3 and frame.state.weapon==16,"selective release lost a rail")
             for piece in frame.debris:
                 var obj:=fx._part(piece,{})
-                check(obj.get_child(0).get_meta("type","")=="store-17","detached tank used a placeholder")
+                var shell:Node3D=obj.get_child(0)
+                check(shell.get_meta("type","")=="store-17","detached tank used a placeholder")
+                RIG.inspect_store(shell,5)
+                RIG.tank_reading(shell,piece.fuelKg,piece.capacityKg,0.,piece.leakKgS)
+                var display:=shell.get_node_or_null("FunctionalGroups")
+                check(display!=null and absf(display.fuel_fill-piece.fuelKg/piece.capacityKg)<.001 and not display.transferring,
+                    "detached display kept a pump or reset fuel")
+                RIG.inspect_store(shell,0)
+                # Reuse the recorded dimensions. Inject a single missing
+                # sample to check the render mask without mutating the tape.
+                var hit:Dictionary=piece.duplicate(true)
+                var cells:=[]
+                cells.resize(48)
+                cells.fill(0)
+                cells[0]=15
+                hit["cells"]=cells
+                hit["axis"]=2
+                fx._update_piece(obj,hit)
+                check(shell.has_meta("detached_field") and shell.get_meta("surface_data")[63*64*4+8]==15.,
+                    "eroded shell ignored detached grid")
                 obj.free()
     fx.free()
     viewer.finish()

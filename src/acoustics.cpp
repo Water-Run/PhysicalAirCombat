@@ -378,6 +378,7 @@ Source decode(const Json& pose,double now,Geo origin,const Json* state,const Med
         src.mist+=mist;
         src.leak_site+=site*mist;
     }
+    src.escape_flow+=std::max(0.,pose.value("externalLeakKgS",0.));
     if(src.fire>0.)src.fire_site=src.fire_site/src.fire;
     if(src.mist>0.)src.leak_site=src.leak_site/src.mist;
     if(state){
@@ -480,7 +481,10 @@ struct Scene::Impl {
     std::vector<Stream> streams;
     std::vector<Event> pending;
     std::map<int,Emitter> emitters;
-    struct TrackPoint {Vec pos; double time; double burn; ContactDrive rub{};};
+    struct FuelDrive {
+        double fire=0.,mist=0.,burn_kg_s=0.,mist_kg=0.,escape_flow=0.,spray_w=0.,qbar=0.;
+    };
+    struct TrackPoint {Vec pos; double time; double burn; ContactDrive rub{}; FuelDrive spray{};};
     struct Pass {
         std::deque<TrackPoint> history;
         bool round=false,passed=false;
@@ -832,19 +836,22 @@ struct Scene::Impl {
             const Vec rel=s.right*site.x+s.up*site.y+s.aft*site.z-path.direction*path.distance;
             const double pan=rel.normalized().dot(listener.right)*.94;
             const double gain=amplitude*(inside?.85:spread(rel.length()));
-            const double flame=level_from_power(s.fire,.54);
-            const double sweep=level_from_power(s.qbar,5400.);
-            const double spray=.42*level_from_power(s.escape_flow,.41)+.58*level_from_power(s.spray_w,75.)
-                +.41*sweep*level_from_power(s.mist,.41);
-            const double fuel_rate=level_from_power(s.burn_kg_s,.21);
-            const double size=std::cbrt(1.+s.mist_kg);
             const Vec mist=s.right*s.leak_site.x+s.up*s.leak_site.y+s.aft*s.leak_site.z-path.direction*path.distance;
-            sustain(key+max_engines,Air,gain*spray*.22,(.37+.93*sweep)*path.doppler,
-                    mist.normalized().dot(listener.right)*.94,cutoff);
-            sustain(key+max_engines,Crackle,gain*flame*(.27+.12*fuel_rate),(.52+.61*sweep+.25*fuel_rate)*path.doppler,
-                    pan,std::min(cutoff,4150.+2780.*sweep));
-            sustain(key+max_engines,Turbulence,gain*flame*.53,(.45+.54*sweep)*path.doppler/size,pan,cutoff*.53);
+            fuel_sound(key+max_engines,{s.fire,s.mist,s.burn_kg_s,s.mist_kg,s.escape_flow,s.spray_w,s.qbar},
+                       gain,path.doppler,pan,mist.normalized().dot(listener.right)*.94,cutoff);
         }
+    }
+    void fuel_sound(int key,const FuelDrive& s,double gain,double pitch,double pan,double spray_pan,double cutoff){
+        const double flame=level_from_power(s.fire,.54);
+        const double sweep=level_from_power(s.qbar,5400.);
+        const double spray=.42*level_from_power(s.escape_flow,.41)+.58*level_from_power(s.spray_w,75.)
+            +.41*sweep*level_from_power(s.mist,.41);
+        const double fuel_rate=level_from_power(s.burn_kg_s,.21);
+        const double size=std::cbrt(1.+s.mist_kg);
+        sustain(key,Air,gain*spray*.22,(.37+.93*sweep)*pitch,spray_pan,cutoff);
+        sustain(key,Crackle,gain*flame*(.27+.12*fuel_rate),(.52+.61*sweep+.25*fuel_rate)*pitch,
+                pan,std::min(cutoff,4150.+2780.*sweep));
+        sustain(key,Turbulence,gain*flame*.53,(.45+.54*sweep)*pitch/size,pan,cutoff*.53);
     }
     void arrival(Emitter& a) {
         const auto& items=a.history;
@@ -1123,19 +1130,21 @@ struct Scene::Impl {
         Vec half{size*.043,size*.026,size*.085};
         Vec impact{};
         double kg=spec?.013*spec->dry_mass:70.;
-        double plastic=0.,area=0.;
+        double plastic=0.,area=0.,liquid=0.;
         if(e.contains("resonator")){
             const auto& row=e.at("resonator");
             if(row.contains("half"))half=vector(row.at("half"));
             if(row.contains("impact"))impact=vector(row.at("impact"));
             kg=row.value("massKg",kg);
+            liquid=std::max(0.,row.value("liquidKg",0.));
+            area=std::max(0.,row.value("openingM2",0.));
             plastic=saturate(row.value("plastic",0.));
             material={row.value("density",material.density),row.value("youngPa",material.young),
                       row.value("yieldPa",material.yield),row.value("ductility",material.ductility)};
         }
         if(e.contains("received"))for(const auto& item:e.at("received"))
             area+=std::max(0.,item.value("openingM2",0.));
-        const auto response=bending_mode(material,half,kg,work,area,plastic);
+        const auto response=bending_mode(material,half,kg,work,area,plastic,liquid);
         if(response.hz<=0.)return;
         const double elastic=level_from_power(response.elastic_j,86.);
         const double broadband=level_from_power(response.friction_j,5100.);
@@ -1157,7 +1166,7 @@ struct Scene::Impl {
             audible=hz;damping=loss;
         }
         const double rate=std::clamp(std::sqrt(audible/84.),.27,3.6);
-        const auto panel=plate_modes(material,half,impact,kg,area,plastic,air);
+        const auto panel=plate_modes(material,half,impact,kg,area,plastic,air,liquid);
         for(const auto& m:panel.modes)modes.add(m.hz,m.loss_per_s,.3293*m.weight);
         if(modes.count)queue(ModeWave,pos,at,elastic,1.,0.,14500.,local,modes);
         queue(Fracture,pos,at,1.12*broadband,rate,8.+damping*.56,13600.,local);
@@ -1291,22 +1300,35 @@ struct Scene::Impl {
             h.push_front({position,now,o.value("power",0.)});
         }
         if(packet.contains("debris"))for(const auto& piece:packet.at("debris")){
-            if(!piece.contains("surfaceWork") || piece.value("rest",false))continue;
-            const Vec position=Vec::between(anchor,geo(piece.at("position")));
+            const double watts=std::max(0.,piece.value("burnW",0.));
+            const double fog=std::max(0.,piece.value("mistKg",0.));
+            const double flow=std::max(0.,piece.value("leakKgS",0.));
+            const bool wet=watts>0. || fog>0. || flow>0.;
+            const bool moving=piece.contains("surfaceWork") && !piece.value("rest",false);
+            if(!moving && !wet)continue;
+            status.burning_w+=watts;
+            Vec position=Vec::between(anchor,geo(piece.at("position")));
+            if(wet && piece.contains("angles") && piece.contains("vent")){
+                const auto attitude=vector(piece.at("angles"));
+                const Frame frame(-attitude.y/radians,attitude.x/radians,-attitude.z/radians);
+                position+=frame.world(vector(piece.at("vent")));
+            }
             const int id=-1-piece.at("serial").get<int>();
             if((position-eye).squared()>520.*520. || (flybys.size()>=192 && !flybys.contains(id)))continue;
             auto& track=flybys[id];
             if(now<=track.last)continue;
             auto& points=track.history;
             if(points.empty())track.channel=30000+2*(pass_channel++%2048);
-            const auto meter=surface_work(piece.at("surfaceWork"));
+            const auto meter=piece.contains("surfaceWork")?surface_work(piece.at("surfaceWork")):SurfaceWork{};
             auto rub=ContactDrive{};
             if(track.last>=0. && now-track.last<.18){
-                rub=interval(meter,track.meter,now-track.last,piece.value("mass",0.));
+                if(moving)rub=interval(meter,track.meter,now-track.last,piece.value("mass",0.));
                 status.loose_sliding_w+=rub.watts;
             }else points.clear();
             if(points.size()>=2 && now-points[1].time<.022)points.pop_front();
-            points.push_front({position,now,0.,rub});
+            const FuelDrive spray{watts/5.e6,fog/.48,watts/jet_fuel_heat_j_kg,fog,flow,0.,
+                                  std::max(0.,piece.value("qbar",0.))};
+            points.push_front({position,now,0.,rub,spray});
             track.meter=meter;
             track.last=now;
         }
@@ -1332,6 +1354,8 @@ struct Scene::Impl {
                     const double area=std::sqrt(std::max(0.,a.rub.mass));
                     const double scale=area/(area+15.);
                     friction(pass.channel,a.rub,level*spread(range)*scale,side,pitch,air.cutoff(range));
+                    fuel_sound(pass.channel+1,a.spray,level*spread(range),pitch,side,side,
+                               std::lerp(air.cutoff(range),3120.,seal));
                     break;
                 }
                 const double velocity_gain=ease(42.,286.,(velocity-(listener.velocity-wind)).length());

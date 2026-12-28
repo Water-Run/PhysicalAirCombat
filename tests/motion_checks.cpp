@@ -36,6 +36,40 @@ void free_rotation(){
     }
 }
 
+void split_interval(){
+    Motion probe{{25.,119.,100.},Frame(0,0,0),{0.,8.,0.},{},{2.,2.,2.},7.};
+    Motion target{{25.,119.,102.},Frame(0,0,0),{},{},{3.,3.,3.},12.};
+    const auto slab=[](double lower,double upper,int id){
+        SkinCell cell;
+        const Shape shape{{0.,.5*(lower+upper),0.},{.15,.5*(upper-lower),.15},id};
+        for(int i=0;i<8;++i)cell.point[i]=shape.corner(i);
+        cell.fit(id);
+        return cell;
+    };
+    const std::vector<SkinCell> actor{slab(-.1,.1,Nose)};
+    for(double shift:{0.,.03125,.0925}){
+        auto moving=probe;
+        moving.pos.alt+=8.*shift;
+        for(int pieces:{1,2,4,8}){
+            std::vector<SkinCell> panels;
+            for(int i=0;i<pieces;++i)panels.push_back(slab(-.1+.2*i/pieces,-.1+.2*(i+1)/pieces,Tail));
+            auto hits=manifold(moving,actor,target,panels,.33);
+            check(hits.size()==1,"subdivision duplicated a material contact");
+            check(std::abs(hits.front().fraction*.33+shift-.225)<1.e-8,"sweep start drifted");
+            check(std::abs(hits.front().duration_s-.05)<1.e-8,"seam changed pressure duration");
+        }
+    }
+    const std::vector<SkinCell> separated{slab(-.3,-.2,Tail),slab(.2,.3,Tail)};
+    const auto split=manifold(probe,actor,target,separated,.4);
+    check(!split.empty() && std::abs(split.front().duration_s-.0375)<1.e-8,"interval bridged a material gap");
+    auto adjacent=slab(-.05,.1,Tail);
+    for(auto& p:adjacent.point)p.x+=.06;
+    adjacent.fit(Tail);
+    const auto paths=manifold(probe,actor,target,{slab(-.1,-.05,Tail),adjacent},.33);
+    check(!paths.empty() && std::abs(paths.front().duration_s-.03125)<1.e-8,
+          "nearby parallel paths were mistaken for a subdivision seam");
+}
+
 void swept(){
     Shape tip{{.5,0.,0.},{.2,.053,.13},WingL};
     Shape tail{{-.4,0.,0.},{.1,.31,.15},FinL};
@@ -105,6 +139,6 @@ void slide(){
 }
 }
 int main(){
-    try{free_rotation();swept();slide();}
+    try{free_rotation();swept();split_interval();slide();}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

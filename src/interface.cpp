@@ -540,13 +540,18 @@ json event_json(const FlightEvent& e,double dt,const World& world){
         const int slot=hit?e.target:e.actor;
         const auto& panel=e.resonator;
         int part=panel.part;
-        if(slot>=0 && slot<int(world.slots.size()) && part>=0 && part<part_count && panel.mass_kg>0.){
+        const auto* tank=external_tank(e.weapon);
+        if(slot>=0 && slot<int(world.slots.size()) && (part>=0 || tank) && part<part_count && panel.mass_kg>0.){
             const auto& actor=*world.slots[slot];
-            const auto material=section_material(actor.spec,part);
+            const auto material=tank?tank->skin:section_material(actor.spec,part);
             result["resonator"]={{"part",part},{"half",vector(panel.half)},{"massKg",rounded(panel.mass_kg,10000.)},
                 {"impact",vector(panel.strike)},{"fractureJ",rounded(panel.fracture_j,100.)},
                 {"density",material.density},{"youngPa",material.young},{"yieldPa",material.yield},
                 {"ductility",material.ductility},{"plastic",rounded(panel.plastic)}};
+            if(tank){
+                result["resonator"]["liquidKg"]=rounded(panel.liquid_kg,1.e4);
+                result["resonator"]["openingM2"]=rounded(panel.aperture_m2,1.e8);
+            }
         }
     }
     return result;
@@ -652,6 +657,24 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             debris.back()["store"]=int(part.store);
             debris.back()["fuelKg"]=rounded(part.fuel,1.e5);
             debris.back()["station"]=part.station;
+            if(const auto* fit=external_tank(part.store)){
+                auto& item=debris.back();
+                const auto& owner=w.at(part.owner);
+                const auto gust=wind_at(w.mission,part.pos,w.time());
+                const Vec wind{owner.initial.wind_east_mps+gust.east,gust.up,-owner.initial.wind_north_mps-gust.north};
+                const double v2=(part.vel-wind).squared();
+                const double rho=1.225*std::exp(-std::max(0.,part.pos.alt)/9200.);
+                item["qbar"]=rounded(.5*rho*v2,10.);
+                item["recoveryHeat"]=recovery_heat(owner.flight.static_air_c,v2);
+                item["capacityKg"]=fit->capacity()*part.wall.remaining;
+                item["leakKgS"]=rounded(part.leak_kg_s,1.e5);
+                item["openingM2"]=rounded(part.wall.area_m2,1.e8);
+                item["vent"]=vector(part.leak_point-part.removed_center);
+                item["mistKg"]=rounded(part.spray.mist_kg,1.e5);
+                item["burnW"]=rounded(part.spray.burn_kg_s*jet_fuel_heat_j_kg,1.);
+                item["burnedKg"]=rounded(part.spray.burned_kg,1.e5);
+                item["ventedKg"]=rounded(part.spray.vented_kg,1.e5);
+            }
         }
         if(!part.sheet_rails.empty()){
             auto& item=debris.back();

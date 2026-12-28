@@ -1544,7 +1544,7 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
     const int desired=physics_hz>=live_physics_hz || urgent || last_excitation_>.83 ? physics_hz :
             last_excitation_>.31 ? 180 : last_excitation_>.047 ? 90 : 30;
     const int stride=std::max(1,physics_hz/desired);
-    solve_hz_=double(physics_hz)/stride;
+    solve_hz_=1./(fixed_dt*stride);
     pending_s_+=fixed_dt;
     const bool due=pending_s_>=fixed_dt*(stride-.00001);
     if(stride>1 || pending_s_>fixed_dt){

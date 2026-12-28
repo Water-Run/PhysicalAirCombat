@@ -100,6 +100,7 @@ JointPulse Debris::constrain(Debris& support,double h){
 }
 
 void Debris::advance_spray(double air,double density,double speed,bool submerged){
+    leak_kg_s=0.;
     if(submerged){
         spray.immerse(1.,fixed_dt);
         return;
@@ -107,14 +108,22 @@ void Debris::advance_spray(double air,double density,double speed,bool submerged
     const double area=4.*(half.x*half.y+half.z*(half.x+half.y));
     // The loose compartment has no pressure pump. Rotational acceleration
     // and airflow at the open coupling still expel carried liquid.
-    if(fuel>0. && spray.vent_area>0.){
-        constexpr double rho=790.;
+    if(const auto* fit=external_tank(store)){
+        const auto [lost,mist]=wall.discharge(*fit,fuel,.5*density*speed*speed);
+        fuel-=lost;
+        mass-=lost;
+        leak_kg_s=lost/fixed_dt;
+        spray.mist_kg+=mist;
+        spray.vented_kg+=lost-mist;
+    }else if(fuel>0. && spray.vent_area>0.){
+        constexpr double rho=fuel_density_kg_m3;
         const double head=std::min(half.y*2.,std::cbrt(fuel/rho));
         const double acceleration=gravity+spin.cross(spin.cross(leak_point-removed_center)).length();
         const double jet=std::sqrt(2.*head*acceleration+density*speed*speed/rho);
         const double paid=std::min({fuel,std::max(0.,mass-.001),rho*jet*spray.vent_area*.61*fixed_dt});
         fuel-=paid;
         mass-=paid;
+        leak_kg_s=paid/fixed_dt;
         const double fine=-std::expm1(-(.042+.014*jet+.000019*density*speed*speed));
         spray.mist_kg+=paid*fine;
         spray.vented_kg+=paid*(1.-fine);
@@ -322,6 +331,10 @@ FragmentSet Debris::erode(Motion& body,Vec point,Vec normal,double work,bool wat
     chips.fuel=fuel*fraction;
     fuel-=chips.fuel;
     chips.spray=spray.take(fraction);
+    if(external_tank(store)){
+        wall.area_m2=spray.vent_area;
+        wall.remaining=double(kept)/count;
+    }
     chips.ground_contact=true;
     chips.disperse(chips.spray.heat,chips.work,4.*cell.x*cell.z);
     Vec displaced{};

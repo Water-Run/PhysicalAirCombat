@@ -458,7 +458,8 @@ std::optional<Crossing> intersect(const Motion& a,const SkinCell& x,const Motion
         common+=direction-normal*normal.dot(direction);
     }
     return Crossing{begin/std::max(1.e-9,dt),std::max(0.,depth),normal,a.basis.body(common),
-                    b.basis.body(common-offset-shift),ax.part,by.part,x.interval,y.interval,x.panel,y.panel};
+                    b.basis.body(common-offset-shift),ax.part,by.part,x.interval,y.interval,x.panel,y.panel,
+                    std::max(0.,end-begin)};
 }
 
 std::vector<Crossing> manifold(const Motion& a,const std::vector<SkinCell>& x,
@@ -485,14 +486,26 @@ std::vector<Crossing> manifold(const Motion& a,const std::vector<SkinCell>& x,
     // Only the first layer shares load at this instant. Keep spatially
     // distinct contacts on the same module, discard duplicated seam faces.
     for(const auto& hit:contacts){
-        if(hit.fraction>contacts.front().fraction+.12)break;
         bool duplicate=false;
-        for(const auto& previous:reduced){
-            if((previous.arm_a-hit.arm_a).squared()<.16 &&
-               previous.normal.dot(hit.normal)>.89){duplicate=true;break;}
+        for(auto& previous:reduced){
+            if((previous.arm_a-hit.arm_a).squared()>=.16 || previous.normal.dot(hit.normal)<=.89)continue;
+            // The proximity test above suppresses redundant bearing points.
+            // Joining durations requires stricter evidence: the very same
+            // material path and normal, with no physical gap between cells.
+            const double lag=(hit.fraction-previous.fraction)*dt;
+            const auto across=[&](Vec offset){return offset.cross(previous.normal).squared();};
+            if(previous.id_a==hit.id_a && previous.id_b==hit.id_b &&
+               previous.normal.dot(hit.normal)>1.-1.e-8 && lag<=previous.duration_s+1.e-10 &&
+               across(a.basis.world(hit.arm_a-previous.arm_a))<4.e-8 &&
+               across(b.basis.world(hit.arm_b-previous.arm_b))<4.e-8)
+                previous.duration_s=std::max(previous.duration_s,lag+hit.duration_s);
+            duplicate=true;
+            break;
         }
-        if(!duplicate)reduced.push_back(hit);
-        if(reduced.size()==8)break;
+        // Later hits can extend an existing interval. Admit a new one
+        // only in the current surface layer, as for the intact shell.
+        if(!duplicate && reduced.size()<8 && hit.fraction<=contacts.front().fraction+.12)
+            reduced.push_back(hit);
     }
     return reduced;
 }

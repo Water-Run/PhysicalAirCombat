@@ -45,6 +45,12 @@ static func component(number:int)->Node3D:
 
 static var bare_store:ShaderMaterial
 
+static func tank_reading(item:Node3D,kg:float,capacity:float,flow:float,leak:float)->void:
+    if capacity<=0.:return
+    var inset:=item.get_node_or_null("FunctionalGroups")
+    if inset!=null and inset.has_method("set_fuel_fraction"):
+        inset.call("set_fuel_fraction",clampf(kg/capacity,0.,1.),flow,leak)
+
 static func inspect_store(item:Node3D,which:int,thermal:=-1.,qbar:=-1.,mount_load:=-1.)->void:
     var previous:=int(item.get_meta("diagnostic_mode",0))
     if previous==which and which in [0,1,2,5]:return
@@ -680,9 +686,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 _fit_store(node,int(mount[0]) if mount[1]<2 else 0)
                 node.visible=int(mount[0])>0 and mount[1]<2
                 if node.visible and mode==5 and mount.size()>=12 and float(mount[9])>0. and node.get_child_count()>0:
-                    var inset:=node.get_child(0).get_node_or_null("FunctionalGroups")
-                    if inset!=null and inset.has_method("set_fuel_fraction"):
-                        inset.call("set_fuel_fraction",float(mount[8])/float(mount[9]),float(mount[10]),float(mount[11]))
+                    tank_reading(node.get_child(0),mount[8],mount[9],mount[10],mount[11])
                 if node.visible and mode in [3,4,6] and node.get_child_count()>0:
                     var q:=float(p.get("qbar",telemetry.get("qbar",-1.)))
                     var heat:=float(p.get("recoveryHeat",-1.))
@@ -771,16 +775,18 @@ func fragment(index: int,panel:Array=[],rails:Array=[],carried:int=0) -> Node3D:
     clone.visible=true
     # Private snapshot. Keep the actual holes and deformation after
     # separation without continuing to follow the parent's changing skin.
-    var surface_data:=last_lattice.duplicate()
+    if frozen_rails==null and field!=null and index in [3,4,5,6]:frozen_rails=ImageTexture.create_from_image(field.get_image())
+    bind_fragment(clone,index,last_lattice.duplicate(),frozen_rails,not panel.is_empty())
+    return clone
+
+static func bind_fragment(clone:Node3D,index:int,surface_data:=PackedFloat32Array(),frozen_rails:ImageTexture=null,panel:=false)->void:
     if surface_data.size()!=64*64*4:surface_data.resize(64*64*4)
     var tex:=ImageTexture.create_from_image(Image.create_from_data(64,64,false,Image.FORMAT_RGBAF,surface_data.to_byte_array()))
     clone.set_meta("detached_field",tex)
     clone.set_meta("surface_data",surface_data)
-    if frozen_rails==null and field!=null and index in [3,4,5,6]:frozen_rails=ImageTexture.create_from_image(field.get_image())
-    _strip_detached(clone,index,tex,frozen_rails,not panel.is_empty())
-    return clone
+    _strip_detached(clone,index,tex,frozen_rails,panel)
 
-func _strip_detached(node:Node3D,index:int,tex:ImageTexture=null,rails:ImageTexture=null,panel:bool=false)->void:
+static func _strip_detached(node:Node3D,index:int,tex:ImageTexture=null,rails:ImageTexture=null,panel:bool=false)->void:
     for child in node.get_children():
         if not child is Node3D:continue
         var label:=str(child.get_meta("label",""))
