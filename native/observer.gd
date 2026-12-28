@@ -35,7 +35,7 @@ func options(frame:Dictionary)->Array:
         var pilot:bool=p.slot==frame.slot
         var escape:Dictionary=p.get("escape",{})
         if escape.get("launched",false) and escape.has("person"):
-            list.append({"key":"pilot"+str(int(p.slot)),"name":"离机飞行员    "+str(p.id)+"    #"+str(int(p.slot)+1),
+            list.append({"key":"pilot"+str(int(p.slot)),"name":"离机飞行员    "+LABEL.short_name(p.id)+"    #"+str(int(p.slot)+1),
                 "slot":int(p.slot),"kind":"crew","p":{"position":escape.person,"velocity":escape.get("speed",[0.,0.,0.])}})
         if int(p.end)==6 and (not pilot or survivor(frame).is_empty()):continue
         var key:="own" if pilot else "a"+str(int(p.slot))
@@ -48,7 +48,7 @@ func options(frame:Dictionary)->Array:
             var m:Array=p.mounts[i]
             if m[0]<=0 or m[1]>=2:continue
             list.append({"key":key+"/"+str(i),"kind":"store","p":p,"index":i,"slot":int(p.slot),
-                "name":"挂架    %s  /  %02d   %s"%[p.id,i+1,LABEL.title(LABEL.STORES[int(m[0])],config.get("naming",2))]})
+                "name":"挂架    %s  /  %02d   %s"%[LABEL.short_name(p.id),i+1,LABEL.title(LABEL.STORES[int(m[0])],config.get("naming",2))]})
     if config.get("observe_objects",true):
         for o in frame.objects:
             if int(o.type)<2:continue

@@ -54,7 +54,7 @@ func setup(index:int,weights:Array,back:bool)->void:
     var code:int=TYPES[choice]
     var note:Array=NOTES[code]
     lab=LAB.new(code)
-    open_view(NAMES.STORES[code],"挂载图鉴    /    %02d"%(choice+1),note[0]+"    ·    "+note[1],back,303. if lab.enabled else 218.)
+    open_view(NAMES.store_title(code),"挂载图鉴    /    %02d"%(choice+1),note[0]+"    ·    "+note[1],back,303. if lab.enabled else 218.)
     bind_model(RIG.component(code),[["外观","color-palette"],["内构","layers"]],Vector2(-1.285,.133))
     var values:=[["cube","类别",note[1]],["activity","模拟质量","%.1f kg"%weights[code] if code<weights.size() else "—"],
         ["expand-all","模型全长","%.2f m"%(frame_half.z*2.)]]
@@ -67,7 +67,7 @@ func setup(index:int,weights:Array,back:bool)->void:
     if lab.enabled:custom[add_tab("演示","activity","")]=_bench
     var switcher:=[]
     for k in TYPES:
-        if k!=code:switcher.append(["cube",NOTES[k][1],NAMES.STORES[k],"load/"+str(k)])
+        if k!=code:switcher.append(["cube",NOTES[k][1],NAMES.store_title(k),"load/"+str(k)])
     switcher.append(["arrow--left","飞行手册","快速入门","start"])
     add_tab("其他挂载","grid","选择同一系列的其他型号，对照展品外观。",switcher)
     finish([["沿革" if lab.enabled else "用途",ORIGINS[code]],["资料",note[3]]])

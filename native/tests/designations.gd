@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends SceneTree
+const N=preload("res://designations.gd")
+const DIR=preload("res://directory.gd")
+var failed:=false
+
+func check(condition:bool,detail:String)->void:
+    if not condition:
+        failed=true
+        push_error(detail)
+
+func _initialize()->void:
+    var old:={"language":"zh-CN","localized_names":true,"naming":2}
+    var original:=old.duplicate(true)
+    N.configure(old)
+    check(original==old,"configuration changed while resolving names")
+    check(N.language("zh-Hant-HK")=="zh_TW" and N.language("zh_Hans_CN")=="zh_CN","host language tags")
+    check(N.title("MiG-29A")=="米格-29 9.12 支点-A","MiG series and NATO code")
+    check(N.title("MiG-29M")=="米格-29M 9.15 支点-E","different variant")
+    check(N.title("J-10A")=="歼-10A 猛龙","domestic default")
+    check(N.title("J-7G")=="歼-7G" and N.title("J-12")=="歼-12","no redundant native alias")
+    check(N.full_name("B737-800")=="波音 737-800","airliner prefix")
+    check(N.title("F-5A")=="F-5A 自由战士","international nickname")
+    check(N.title("MiG-29A",0)=="米格-29 9.12","disabled nickname")
+    check(N.store_title(10)=="AIM-9B 响尾蛇" and N.STORES[10]=="AIM-9B","stable store index")
+    check(N.title("UNKNOWN")=="UNKNOWN","missing name")
+    old.domestic_aliases=false
+    N.configure(old)
+    check(N.title("J-10A")=="歼-10A 火鸟" and N.title("J-7G")=="歼-7G 鱼罐","full NATO")
+    check(N.title("J-10A",4)=="歼-10A 猛龙","independent China scheme")
+    old.language="zh_TW"
+    N.configure(old)
+    check(N.title("MiG-29A")=="米格-29 9.12 支點-A" and N.title("J-10A")=="殲-10A 火鳥","traditional Chinese")
+    old.localized_names=false
+    N.configure(old)
+    check(N.full_name("F-5A")=="Northrop F-5A Freedom Fighter","original form")
+    check(N.full_name("MiG-29A")=="Mikoyan MiG-29A 9.12 Fulcrum-A","batch in original")
+    for key in ["MiG-29A","米格29","9.12","支点-A","Fulcrum","МиГ-29А"]:
+        check(DIR.score(["air/MiG-29A","机体",N.full_name("MiG-29A"),N.keywords("MiG-29A")],key)>0,"multilingual key "+key)
+    for key in ["火鸟","猛龙","Firebird","歼十","殲10A"]:
+        check(DIR.score(["air/J-10A","机体",N.full_name("J-10A"),N.keywords("J-10A")],key)>0,"domestic name "+key)
+    var codes:=["F-20","MiG-29A","F-15C","J-7G","J-12","B737-800","F-5A","A340-313","FA-18A"]
+    for lang in N.LOCALES:
+        for mode in N.OPTIONS.size():
+            N.configure({"language":lang,"naming":mode})
+            var titles:=codes.map(N.title)
+            for i in codes.size():
+                check(not titles[i].is_empty() and titles.count(titles[i])==1,"ambiguous "+lang+" "+codes[i])
+                check(N.full_name(codes[i]).contains(titles[i]) or codes[i]=="B737-800","missing title "+lang+" "+codes[i])
+    print("Names verified ",N.LOCALES.size()," languages including system, ",N.OPTIONS.size()," alias schemes")
+    quit(1 if failed else 0)
