@@ -524,6 +524,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                     const double impulse=contact.impulse.length();
                     if(impulse>1.e-7){
                         const auto impulse_body=body.basis.body(contact.impulse);
+                        surface_work.sample(id,contact);
                         absorb(id,local,impulse_body,contact.dissipated);
                         // A sliding wreck still has a deformable skin.
                         // Do not average contacts from opposite ends into

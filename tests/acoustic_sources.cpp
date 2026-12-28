@@ -57,7 +57,7 @@ struct Recording{
         std::cout<<name<<" first="<<first<<" rms="<<rms()<<" peak="<<peak
                  <<" L/R="<<left<<"/"<<right<<" contacts="<<metrics.contacts<<" pulse="<<metrics.pressure_pulses
                  <<" modeHz="<<metrics.mode_hz<<" plateHz="<<metrics.plate_hz<<" loss="<<metrics.plate_loss
-                 <<" drops="<<metrics.dropped<<"\n";
+                 <<" drops="<<metrics.dropped<<" replaced="<<metrics.voice_replacements<<"\n";
         if(!output.empty())sound_test::write_wav(output/(name+".wav"),samples);
     }
 };
@@ -222,6 +222,21 @@ void mechanisms(Scene& scene){
     const auto static_wing=flex("wing-held",0.);
     const auto flexing=flex("wing-vibration",.08);
     require(static_wing.peak==0. && flexing.rms()>.005,"static flex or cyclic work sound incorrect");
+    auto scrape=[&](const char* name,double speed,double power){
+        return render(scene,name,[&](int i,Json& p,Observer& eye){
+            eye.inside=true;
+            const double joules=i*power/60.;
+            p["state"]["mass"]=9500.;
+            p["state"]["surfaceWork"]={{"slideJ",joules},{"normalJ",0.},{"speedWork",speed*joules},
+                                        {"part",Keel},{"point",{.1,-.53,.87}}};
+        });
+    };
+    const auto slow=scrape("slide-slow",22.,1300000.);
+    const auto rapid=scrape("slide-rapid",104.,5300000.);
+    const auto stopped=scrape("slide-rest",0.,0.);
+    require(stopped.peak==0. && slow.rms()>0. && rapid.rms()>2.*slow.rms(),"surface work not driving scrape");
+    require(std::abs(rapid.metrics.slide_speed-104.)<.001 &&
+            std::abs(rapid.metrics.sliding_w-5300000.)<.01,"lost inter-frame sliding work");
 }
 
 void systems(Scene& scene){
@@ -237,6 +252,12 @@ void systems(Scene& scene){
     const auto left=motor("engine-left",true,false,1460.,.9,.97);
     const auto right=motor("engine-right",false,true,1460.,.9,.97);
     const auto coast=motor("engine-windmill",true,false,0.,.9,.97);
+    const auto delayed=render(scene,"engine-exterior-delay",[](int,Json& p,Observer& eye){
+        eye.offset={102.,0.,0.};
+        p["own"]["motors"].push_back(Json::array({.89,.42,0.,.96,3,1750.,1.,35300.}));
+    });
+    require(delayed.first>=sample_rate*.28 && delayed.first<=sample_rate*.33,
+            "stationary exterior engine ignored the sound cone");
     require(left.left>left.right && right.right>right.left && left.rms()>coast.rms() && coast.rms()>0.,"engine source or flow");
     require(!left.same(motor("engine-core",true,false,1460.,.64,.97)),"independent spool ignored");
     require(!left.same(motor("engine-diameter",true,false,1460.,.90,1.57)),"installed engine size ignored");
@@ -250,13 +271,14 @@ void systems(Scene& scene){
     require(torn.peak>.01 && std::all_of(torn.samples.end()-sample_rate,torn.samples.end(),
         [](const Stereo& s){return std::max(std::abs(s.left),std::abs(s.right))<1.e-5f;}),
         "detached legacy spool continues to radiate from the former mount");
-    auto fire=[&](const char* name,double watts,double mist,bool legacy){
+    auto fire=[&](const char* name,double watts,double mist,bool legacy,bool flowing=true){
         return render(scene,name,[&](int,Json& p,Observer&){
             Json section={{"id",3},{"fire",.7},{"heat",1.},{"breach",{-4.,0.,0.}},{"vent",{-5.,0.,0.}}};
             if(!legacy){
                 section["burnW"]=watts;section["burnKgS"]=watts/3.e7;
                 section["mistKg"]=mist;
             }
+            if(flowing && mist>0.)p["state"]["tanks"]=Json::array({{{"wallKgS",mist*1.45},{"wallM2",.0002}}});
             p["own"]["damage"]=Json::array({section});
         });
     };
@@ -264,6 +286,7 @@ void systems(Scene& scene){
     const auto lit=fire("mist-burning",6.e6,.52,false);
     require(cold.rms()>0. && lit.rms()>cold.rms() && lit.metrics.burning_w==6.e6,"combustion power ignored");
     require(fire("mist-none",0.,0.,false).peak==0.,"measured zero overwritten by legacy flag");
+    require(fire("mist-static",0.,.52,false,false).peak==0.,"stationary mist hissed without flow");
     require(fire("mist-legacy",0.,0.,true).rms()>.01,"legacy flame missing");
     const auto spill=render(scene,"spill",[](int i,Json& p,Observer&){
         if(i==16){
@@ -299,19 +322,34 @@ void weather(Scene& scene){
     require(thunder.metrics.thunder_sources==3 && thunder.first>int(.44*sample_rate) && thunder.rms()>0.,"discharge channel timing");
 }
 
-void contact_flight(Scene& scene){
+void contact_flight(Scene& scene,bool rollout=false,bool high=false){
     std::unique_ptr<void,decltype(&ac_close)> sim(ac_open("data"),&ac_close);
     require(bool(sim),"flight setup");
     constexpr auto start=R"({"op":"start","config":{"aircraft":"B737-800","scenario":0,"runway":0,"weather":0,"assist":false,"physicsHz":480,"loadout":3,"fuel":0.75,"hour":11,"sandbox":1,"testHeight":26,"testSpeed":142,"testSink":23,"testBank":46,"testPitch":-13}})";
-    std::vector<std::string> packets{ac_request(sim.get(),start)};
+    const std::string name=rollout?"rollout-737":high?"contact-737-39m":"contact-737";
+    auto setup=Json::parse(start);
+    if(high)setup["config"]["testHeight"]=39.;
+    std::vector<std::string> packets{ac_request(sim.get(),setup.dump().c_str())};
     int contacts=0;
-    const int frames=output.empty()?128:540;
+    double sliding=0.,normal=0.;
+    int late_contacts=0;
+    const int frames=rollout?1800:output.empty()?128:540;
     for(int i=0;i<frames;++i){
         packets.emplace_back(ac_request(sim.get(),R"({"op":"frame","steps":8,"archive":true,"packedDebris":true})"));
         const auto packet=Json::parse(packets.back());
         require(packet.value("ok",false),"contact flight failed");
+        if(packet.at("state").contains("surfaceWork")){
+            const auto& meter=packet.at("state").at("surfaceWork");
+            const double a=meter.at("slideJ"),b=meter.at("normalJ");
+            require(a>=sliding && b>=normal,"contact energy counters ran backwards");
+            sliding=a;normal=b;
+        }
         for(const auto& e:packet.at("events")){
             const auto key=e.at("key").get<std::string>();
+            if(key=="part_impact" && i>180){
+                require(e.contains("resonator") && e.value("workJ",0.)>0.,"residual strike lost its own material");
+                ++late_contacts;
+            }
             if(key!="impact" && key!="scrape")continue;
             if(e.value("workJ",0.)<=0. || !e.contains("resonator") || !e.contains("received"))continue;
             double sum=0.;
@@ -320,23 +358,77 @@ void contact_flight(Scene& scene){
             ++contacts;
         }
     }
-    require(contacts>0,"no resolved airframe contact");
-    auto play=[&](){
+    require(contacts>0 && sliding>0. && normal>0.,"no resolved airframe contact");
+    std::cout<<"Flight contact slip="<<sliding<<" J normal="<<normal<<" J secondary impacts past 3 s="<<late_contacts<<'\n';
+    auto play=[&](bool trace){
         scene.clear();
         Recording result;
+        int updates=0;
+        std::ofstream csv;
+        if(trace && !output.empty()){
+            fs::create_directories(output);
+            csv.open(output/(name+"-state.csv"));
+            csv<<"seconds,tas_mps,dynamic_pa,sliding_mps,sliding_w,normal_w,fragment_slide_w,fragment_impacts,"
+                 "thermal_w,active_voices,voice_replacements,scheduling_drops\n";
+        }
         for(const auto& text:packets){
             const auto packet=Json::parse(text);
             const auto& v=packet.at("own").at("velocity");
             scene.listen(text,{{0.,6.,31.},{1.,0.,0.},{v[0],v[1],v[2]},false});
-            result.capture(scene);
+            if(updates==0)scene.mix({});
+            else result.capture(scene);
+            if(trace && !output.empty()){
+                const auto& m=result.metrics;
+                const auto& state=packet.at("state");
+                csv<<updates/60.<<','<<state.at("tas")<<','<<state.at("qbar")<<','<<m.slide_speed<<','
+                   <<m.sliding_w<<','<<m.normal_w<<','<<m.loose_sliding_w<<','<<m.loose_contacts<<','
+                   <<m.burning_w<<','<<m.voices<<','<<m.voice_replacements<<','<<m.dropped<<'\n';
+                if(updates%60==0)std::cout<<"instant "<<updates/60<<" s speed="<<state.at("tas")
+                    <<" slip="<<m.slide_speed<<" work_per_second="<<m.sliding_w<<" normal_w="<<m.normal_w
+                    <<" fragments_w="<<m.loose_sliding_w<<" hits="<<m.loose_contacts<<" voices="<<m.voices<<'\n';
+            }
+            ++updates;
         }
         return result;
     };
-    const auto original=play();
-    const auto replay=play();
-    original.report("contact-737");
+    const auto original=play(true);
+    const auto replay=play(false);
+    original.report(name);
     require(original.same(replay) && original.metrics.contacts>0 && original.rms()>.001,"contact replay mismatch");
     require(original.metrics.dropped==0,"commands lost in contact flight");
+}
+
+Recording from_recording(Scene& scene,const fs::path& path,std::string& model){
+    std::ifstream input(path);
+    require(input.good(),"cannot open generated packet sequence");
+    scene.clear();
+    Recording result;
+    std::string line;
+    int last=-1;
+    while(std::getline(input,line)){
+        if(line.empty())continue;
+        const auto packet=Json::parse(line);
+        const auto& own=packet.at("own");
+        const auto& v=own.at("velocity");
+        const auto& type=airframe(own.at("id").get<std::string>());
+        if(model.empty())model=type.id;
+        require(model==type.id,"unexpected aircraft change");
+        const int tick=packet.at("tick").get<int>();
+        const int hz=packet.at("hz").get<int>();
+        require(tick>=0 && tick>last && hz>0 && (last>=0 || tick==0),"discontinuous record");
+        Observer listener{{0.,6.,31.},{1.,0.,0.},{v[0],v[1],v[2]},false};
+        if(type.player){listener.inside=true;listener.offset=type.eye;}
+        scene.listen(line,listener);
+        if(last<0)scene.mix({});
+        else{
+            const int n=int(std::llround(double(tick)*sample_rate/hz)-std::llround(double(last)*sample_rate/hz));
+            require(n>0 && n<=sample_rate,"invalid presentation gap");
+            result.capture(scene,n);
+        }
+        last=tick;
+    }
+    require(!result.samples.empty() && result.peak>.005,"silent record");
+    return result;
 }
 } // namespace
 
@@ -346,6 +438,19 @@ int main(int argc,char** argv){
         fs::current_path(argv[1]);
         if(argc>2)output=argv[2];
         Scene scene("data");
+        if(argc==4 && (std::string_view(argv[3])=="--rollout" || std::string_view(argv[3])=="--height39")){
+            contact_flight(scene,std::string_view(argv[3])=="--rollout",std::string_view(argv[3])=="--height39");
+            return 0;
+        }
+        if(argc==5){
+            std::string model;
+            const auto live=from_recording(scene,argv[3],model);
+            const auto replay=from_recording(scene,argv[4],model);
+            require(live.same(replay),"restored ACR audio differs from live packet mix");
+            replay.report("archive-"+model);
+            std::cout<<"Exact stereo sample pairs "<<replay.samples.size()<<"\n";
+            return 0;
+        }
         impacts(scene);
         propagation(scene);
         mechanisms(scene);

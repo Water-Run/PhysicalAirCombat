@@ -465,6 +465,11 @@ json inspect_components(const AircraftSlot& a){
     return rows;
 }
 
+json surface_meter(const SurfaceWork& work){
+    return {{"slideJ",work.sliding_j},{"normalJ",work.normal_j},{"speedWork",work.speed_work},
+            {"point",vector(work.point)},{"part",work.part}};
+}
+
 json event_json(const FlightEvent& e,double dt,const World& world){
     json result{{"tick",e.tick},{"seq",e.sequence},{"fraction",rounded(e.fraction,10000.)},{"timeMs",std::llround(1000.*(e.tick+e.fraction)*dt)},{"key",e.name},{"actor",e.actor},{"target",e.target},{"part",e.part},
             {"value",rounded(e.value)},{"weapon",int(e.weapon)},{"position",location(e.point)}};
@@ -494,24 +499,17 @@ json event_json(const FlightEvent& e,double dt,const World& world){
     // the recording. Do not expose unrelated aircraft or solver internals.
     if(contact || e.name=="separation" || e.name=="shedding" || e.name=="strut_loss" ||
        e.name=="mount_lost" || !e.received.empty()){
-        const bool hit=e.name=="direct" || e.name=="proximity" || e.name=="inert_contact" || e.name=="ricochet";
+        const bool hit=e.name=="direct" || e.name=="proximity" || e.name=="inert_contact" || e.name=="inert_exit" || e.name=="ricochet";
         const int slot=hit?e.target:e.actor;
-        int part=e.name=="mount_lost"?Pylon0+e.part:e.part;
-        if(!e.received.empty()){
-            const auto largest=std::max_element(e.received.begin(),e.received.end(),
-                [](const auto& a,const auto& b){return a.work<b.work;});
-            part=largest->part;
-        }
-        if(slot>=0 && slot<int(world.slots.size()) && part>=0 && part<part_count){
+        const auto& panel=e.resonator;
+        int part=panel.part;
+        if(slot>=0 && slot<int(world.slots.size()) && part>=0 && part<part_count && panel.mass_kg>0.){
             const auto& actor=*world.slots[slot];
-            const auto& p=actor.structure.part(part);
             const auto material=section_material(actor.spec,part);
-            const double age=std::max(0.,world.tick-e.tick-e.fraction)*dt;
-            const Vec offset=actor.frame().body(Vec::between(actor.geo(),e.point)+actor.velocity()*age)-p.center;
-            if(p.active)result["resonator"]={{"part",part},{"half",vector(p.half)},{"massKg",rounded(p.mass,100.)},
-                {"impact",vector(offset)},
+            result["resonator"]={{"part",part},{"half",vector(panel.half)},{"massKg",rounded(panel.mass_kg,10000.)},
+                {"impact",vector(panel.strike)},{"fractureJ",rounded(panel.fracture_j,100.)},
                 {"density",material.density},{"youngPa",material.young},{"yieldPa",material.yield},
-                {"ductility",material.ductility},{"plastic",rounded(p.plastic_loss)}};
+                {"ductility",material.ductility},{"plastic",rounded(panel.plastic)}};
         }
     }
     return result;
@@ -531,6 +529,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     const auto gust=a.air_sample?*a.air_sample:
         wind_across(w.mission,a.geo(),w.time(),a.frame(),a.spec.span_m,a.spec.length_m);
     auto& state=frame["state"];
+    if(a.surface_work.part>=0)state["surfaceWork"]=surface_meter(a.surface_work);
     const auto& flight=a.flight;
     const double rh=moisture(w.mission,gust,flight.altitude_m);
     state["airC"]=rounded(flight.static_air_c,100.);
@@ -597,6 +596,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     for(const auto& part:w.debris)if(can_see(part.pos)){
         debris.push_back({{"serial",part.serial},{"pivot",vector(part.source_center)},{"mass",rounded(part.mass,10.)},{"half",vector(part.half)},{"owner",part.owner},{"part",part.part},{"rest",part.stopped},{"position",location(part.pos)},
                           {"angles",vector(part.attitude)},{"velocity",vector(part.vel)},{"age",rounded(part.age)}});
+        if(part.surface_work.part>=0)debris.back()["surfaceWork"]=surface_meter(part.surface_work);
         if(!part.sheet_rails.empty()){
             auto& item=debris.back();
             item["shift"]=vector(part.removed_center);
