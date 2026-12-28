@@ -1,0 +1,199 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends SceneTree
+## Silent, generated cases. No screenshot, cockpit camera or sound device.
+const RIG=preload("res://rig.gd")
+const TAPE=preload("res://flight_tape.gd")
+const FX=preload("res://effects.gd")
+const FITS:={
+    "F-15C":[[16,16,16,16,16,16,16,16],17,[17,17]],
+    "MiG-29A":[[7,7,5,5,5,5],18,[0,0]],
+    "F-20":[[19,19,2,2,3,3],19,[0,0]],
+    "J-7G":[[22,22,13,13,0,0],21,[0,0]],
+    "J-10A":[[25,25,26,26,14,14],24,[0,0]],
+    "F-5A":[[20,20,10,10,0,0],20,[0,0]],
+    "J-12":[[23,23,0,0,0,0],0,[0,0]],
+    "B737-800":[[0,0,0,0,0,0],0,[0,0]]
+}
+var runtime:RefCounted
+var checks:=0
+var failures:=0
+
+func _initialize()->void:
+    if DisplayServer.get_name()!="headless":
+        quit(2)
+        return
+    _test.call_deferred()
+
+func check(ok:bool,message:String)->void:
+    checks+=1
+    if not ok:
+        failures+=1
+        push_error(message)
+
+func run_request(request:Dictionary)->Dictionary:
+    var data:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify(request,"",false,true)))
+    check(data.get("ok",false),"simulation rejected "+str(data.get("error","")))
+    return data
+
+func config_for(model:String)->Dictionary:
+    var fit:Array=FITS[model]
+    return {"aircraft":model,"weather":0,"fuel":.5,"externalFuel":.625,"physicsHz":120,
+        "centerTank":fit[1],"wingTanks":fit[2],"stations":fit[0]}
+
+func _test()->void:
+    runtime=ClassDB.instantiate("FlightRuntime")
+    if runtime==null or not runtime.open(ProjectSettings.globalize_path("res://../data")):
+        quit(2)
+        return
+    for model in FITS:
+        var cfg:=config_for(model)
+        var stand:=run_request({"op":"stand","config":cfg})
+        if not stand.get("ok",false):continue
+        var packet:Dictionary=stand.own
+        if model=="B737-800":
+            check(packet.externalFuelKg==0. and packet.centerTank==0 and packet.mounts.all(func(row):return row[0]==0),"liner acquired external stores")
+            continue
+        var rig:=RIG.new()
+        root.add_child(rig)
+        if not rig.open(model):
+            check(false,"missing aircraft "+model)
+            rig.free()
+            continue
+        rig.pose(packet,0.)
+        var wet_count:=0
+        for i in packet.mounts.size():
+            var row:Array=packet.mounts[i]
+            if row[0]==0:continue
+            var carrier:Node3D=rig.parts[24+i]
+            var label:String=model+" / "+str(i)
+            check(carrier!=null and carrier.visible,"carrier not visible "+label)
+            if carrier==null:continue
+            var hook:Node3D
+            for child in carrier.get_children():
+                match child.get_meta("label",""):
+                    "tank adapter":check(child.visible==(row.size()>=12),"wet adapter "+label)
+                    "dry adapter":check(child.visible==(row.size()<12),"dry adapter "+label)
+                    "store":hook=child
+            check(hook!=null and hook.visible and hook.get_child_count()==1,"payload hook "+label)
+            if hook==null or hook.get_child_count()!=1:continue
+            var model_root:Node3D=hook.get_child(0)
+            check(model_root.get_meta("type","")=="store-"+str(int(row[0])),"wrong model "+label)
+            var anchor:Vector3=rig.to_local(hook.global_position)
+            check(anchor.distance_to(RIG.vec(row[7]))<.003,"model and support datums differ "+label+" "+str(anchor))
+            if row.size()<12:continue
+            wet_count+=1
+            check(absf(float(row[8])/float(row[9])-.625)<.0001,"external fuel fraction "+label)
+        check(wet_count>0,"missing wet support "+model)
+        if OS.get_cmdline_user_args().has("--gear-motion"):
+            _gear_motion(model,rig,packet)
+        for mode in [1,3,4,5,6,0]:
+            rig.inspect(mode)
+            rig.pose(packet,0.)
+        var bare:=run_request({"op":"stand","config":{"aircraft":model,"loadout":3}})
+        rig.pose(bare.own,0.)
+        for i in range(24,rig.parts.size()):
+            if rig.parts[i]!=null:check(not rig.parts[i].visible,"clean configuration retained rail "+model+" "+str(i))
+        rig.free()
+    _replay()
+    runtime.close()
+    print("Carried stores checks=",checks," failures=",failures)
+    quit(0 if failures==0 else 3)
+
+static func _pose_row(node:Node3D)->Array:
+    var t:=node.global_transform
+    var r:=t.basis.x
+    var u:=t.basis.y
+    var a:=t.basis.z
+    return [r.x,r.y,r.z,u.x,u.y,u.z,a.x,a.y,a.z,t.origin.x,t.origin.y,t.origin.z]
+
+func _gear_motion(model:String,rig:Node3D,packet:Dictionary)->void:
+    var out:=FileAccess.open("res://../local/bake/"+model+".carriers.jsonl",FileAccess.WRITE)
+    if out==null:
+        check(false,"missing local/bake")
+        return
+    var members:={}
+    for node in rig.asset.find_children("*","MeshInstance3D",true,false):
+        if node.get_meta("part",-1) in [13,14,15]:
+            members[str(node.name).get_slice("_",0).substr(1).to_int()]=node
+    var hooks:={}
+    var types:={}
+    for action in rig.actuators:
+        if action.label!="store" or action.slot>=packet.mounts.size():continue
+        var row:Array=packet.mounts[action.slot]
+        if row[0]<=1:continue
+        hooks[action.slot]=action.node
+        types[action.slot]=int(row[0])
+    out.store_line(JSON.stringify({"model":model,"stores":types,"members":members.keys()}))
+    var count:=0
+    var step:=1 if OS.get_cmdline_user_args().has("--every-tick") else 4
+    for target in [1,0]:
+        var complete:=false
+        for j in 1200/step:
+            var gear:={}
+            var carriers:={}
+            for id in members:
+                if members[id].is_visible_in_tree():gear[id]=_pose_row(members[id])
+            for i in hooks:carriers[i]=_pose_row(hooks[i])
+            out.store_line(JSON.stringify({"tick":count,"legs":packet.legs,"gear":gear,"carriers":carriers}))
+            if (target==1 and packet.legs.min()>.9995) or (target==0 and packet.legs.max()<.0005):
+                complete=true
+                break
+            var next:=run_request({"op":"stand","buttons":[["gear",target]],"steps":step})
+            if not next.get("ok",false):break
+            packet=next.own
+            rig.pose(packet,float(next.tick)/120.)
+            count+=step
+        check(complete,"gear did not reach stop on "+model)
+    out.close()
+
+func _replay()->void:
+    var cfg:=config_for("F-15C")
+    var tape:=TAPE.new()
+    if not tape.begin(cfg,"stores",false,"user://stores-test","",120):
+        check(false,"could not start recording")
+        return
+    var rows:Array=[]
+    for i in 25:
+        var request:={"op":"frame","steps":1,"archive":true}
+        if i==0:request={"op":"start","config":cfg,"archive":true}
+        if i==12:request.buttons=[["jettison_tanks",1]]
+        var raw:String=runtime.exchange(JSON.stringify(request,"",false,true))
+        var frame:Dictionary=JSON.parse_string(raw)
+        if not frame.get("ok",false):
+            tape.finish()
+            check(false,"flight failed")
+            return
+        tape.capture(frame,raw,runtime,request)
+        rows.append(frame)
+    tape.finish()
+    var viewer:=TAPE.new()
+    if not viewer.load_index(tape.template+".acr") or viewer.ticks.size()!=25:
+        check(false,"incomplete tape")
+        return
+    var archived:=viewer.rerun_config()
+    check(archived.stations==cfg.stations and archived.wingTanks==cfg.wingTanks and
+        archived.centerTank==17 and archived.externalFuel==cfg.externalFuel,"tape configuration changed")
+    var fx:=FX.new()
+    root.add_child(fx)
+    fx.open(null,0)
+    for i in [24,11,12,0]:
+        var frame:Dictionary=viewer.result(i).frame
+        check(frame.own.mounts==rows[i].own.mounts and frame.debris==rows[i].debris,"seek changed external stores")
+        if i<12:
+            check(frame.own.externalFuelKg>0. and frame.debris.is_empty(),"future jettison leaked into past")
+        else:
+            check(frame.own.externalFuelKg==0. and frame.debris.size()==3 and frame.state.weapon==16,"selective release lost a rail")
+            for piece in frame.debris:
+                var obj:=fx._part(piece,{})
+                check(obj.get_child(0).get_meta("type","")=="store-17","detached tank used a placeholder")
+                obj.free()
+    fx.free()
+    viewer.finish()
+    for i in rows.size():
+        var request:={"op":"frame","steps":1,"archive":true}
+        if i==0:request={"op":"start","config":archived,"archive":true}
+        if i==12:request.buttons=[["jettison_tanks",1]]
+        var frame:=run_request(request)
+        check(frame.own.mounts==rows[i].own.mounts and frame.debris==rows[i].debris and
+            frame.own.massCenter==rows[i].own.massCenter and frame.state.mass==rows[i].state.mass,
+            "independent rerun differs at tick "+str(i))

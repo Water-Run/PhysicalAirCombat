@@ -40,17 +40,17 @@
     <pointmass name="station-1">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>14.17322835</x>
-        <y>-54.0815748</y>
-        <z>-18.8976378</z>
+        <x>35.5511811</x>
+        <y>-77.87401575</y>
+        <z>-25.39370079</z>
       </location>
     </pointmass>
     <pointmass name="station-2">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>14.17322835</x>
-        <y>54.0815748</y>
-        <z>-18.8976378</z>
+        <x>35.5511811</x>
+        <y>77.87401575</y>
+        <z>-25.39370079</z>
       </location>
     </pointmass>
     <pointmass name="station-3">

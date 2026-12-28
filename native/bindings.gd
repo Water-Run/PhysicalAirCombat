@@ -59,7 +59,7 @@ var matches:=0
 static func _group(action:String)->int:
     if action.begins_with("camera") or action in ["shot_next","center","zoom_in","zoom_out","instrument","pan_head","mirrors","reset_mirror","cycle_target"]:return 4
     if action.contains("trim") or action.begins_with("reset_") or action in ["rudder_l","rudder_r","pitch_up","pitch_down","left","right","yaw_l","yaw_r","assist","level","afcs_off","gyro","mouse_stick"]:return 1
-    if action.begins_with("mode") or action in ["arm","store","trigger","cannon","radar","radar_off","irst","track","lock","unlock","chaff","flare","waypoint","home","jettison"]:return 3
+    if action.begins_with("mode") or action in ["arm","store","trigger","cannon","radar","radar_off","irst","track","lock","unlock","chaff","flare","waypoint","home","jettison","jettison_tanks"]:return 3
     if action.begins_with("gear") or action.begins_with("flaps") or action.begins_with("idle") or action in ["increase","decrease","dry","wet","brake","runup","parking","engine1","engine2","power","start","stop","canopy","airbrake","eject","suppress1","suppress2","nav_lights","landing_lights","taxi_lights","panel_lights"]:return 2
     return 5
 

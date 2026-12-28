@@ -251,6 +251,29 @@ class RoomTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn((5,1),self.room.queue)
         self.assertNotIn("not-a-room-option",str(self.audit))
 
+    async def test_external_tanks_survive_reset_and_only_their_owner_can_release(self):
+        director=await self.join("director")
+        cfg={"aircraft":"F-15C","players":1,"weather":0,"stations":[16]*8,
+             "centerTank":17,"wingTanks":[17,17],"externalFuel":.65}
+        await director.call("reset",config=cfg)
+        pilot=await self.join("pilot")
+        observer=await self.join("watch")
+        live=await pilot.call("observe")
+        self.assertEqual(live["own"]["wingTanks"],[17,17])
+        self.assertEqual(live["own"]["centerTank"],17)
+        for settings in [dict(cfg,wingTanks=[17,18]),dict(cfg,externalFuel=1.1),dict(cfg,centerTank=16)]:
+            with self.assertRaises(ValueError):await director.call("reset",config=settings)
+        with self.assertRaises(ValueError):await observer.input(buttons=[["jettison_tanks",1]])
+        with self.assertRaises(ValueError):await pilot.input(buttons=[["jettison_tanks",.5]])
+        self.assertEqual((await observer.call("observe"))["own"]["wingTanks"],[17,17])
+        await pilot.input(buttons=[["jettison_tanks",1]])
+        await director.call("step",steps=2)
+        for client in (pilot,observer):
+            frame=await client.call("observe")
+            self.assertEqual(frame["own"]["externalFuelKg"],0)
+            self.assertEqual(frame["state"]["weapon"],16)
+            self.assertEqual([item["store"] for item in frame["debris"]],[17,17,17])
+
     async def test_full_rate_batch_matches_individual_controls(self):
         director=await self.join("director")
         settings={"players":1,"scenario":0,"weather":0,"aircraft":"F-15C","seed":22}

@@ -47,20 +47,26 @@ function projection(name,heading,x,y){
     c.fillStyle=line;c.beginPath();c.arc(cx,cy,2.4,0,Math.PI*2);c.fill();
   }
 }
-start(1440,1834);
+const middleY=ref.datum ? 153+report.sample.side.height : 492;
+const bottomY=ref.datum ? middleY+report.sample.top.height+28 : 1408;
+const pageH=ref.datum ? bottomY+report.sample.front.height+97 : 1834;
+start(1440,pageH);
 text(report.id+"   /   三向正交投影",50,58,36,ink,false,true);
 key(832,51,"模型投影",shell);key(1045,51,"三视图轮廓采样",line);
 text("空机收轮　·　各方向共用 1 m 网格　·　参考点之间以直线连接",52,93,21,dim);
 projection("side","侧视",54,126);
-projection("top","俯视",54,492);
-projection("front","正视",54,1408);
+projection("top","俯视",54,middleY);
+projection("front","正视",54,bottomY);
+c.save();
+c.translate(0,bottomY-1408);
 text("对照基准",991,1476,25,ink,false,true);
-text("机长 17.32 m，含空速管",991,1522,21,dim);
-text("翼展 11.36 m",991,1559,21,dim);
+text(ref.datum?.[0]??"机长 17.32 m，含空速管",991,1522,21,dim);
+text(ref.datum?.[1]??"翼展 11.36 m",991,1559,21,dim);
 text("局部偏差未作拉伸补偿",991,1632,21,ink);
 text("参考线不含轮胎和标注线",991,1669,21,dim);
 text("探头、舵偏和光源另查",991,1706,21,dim);
-text(ref.source+"   ·   Wikimedia Commons",54,1794,20,dim);
+c.restore();
+text(ref.datum ? ref.source : ref.source+"   ·   Wikimedia Commons",54,pageH-40,20,dim);
 exportChart();
 if(report.sample.section && report.baseline){
   start(1440,797);

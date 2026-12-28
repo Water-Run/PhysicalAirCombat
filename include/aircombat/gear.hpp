@@ -35,7 +35,10 @@ inline GearPose gear_pose(const Airframe& spec,int i,double travel){
         const auto ramp=[](double t){ t=saturate(t);return t*t*(3.-2.*t); };
         const double folded=1.-ramp((travel-.105)/.796);
         const double doors=ramp(travel/.104);
-        const double leaves=doors*ramp((1.-travel)/.143);
+        // An offset clevis delays only the inside panel. The wheel
+        // remains locked until both lips have passed one another.
+        const double lead=leg->leaf_start;
+        const double leaves=ramp((travel-lead)/(.104-lead))*ramp((1.-travel)/.143);
         // A compound link can swing clear of the duct before it draws the
         // tyre inward. Every axis is a function of the same measured stroke.
         const double reach=std::sin(folded*std::numbers::pi);

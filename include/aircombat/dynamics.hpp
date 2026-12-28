@@ -20,7 +20,7 @@ extern double fixed_dt;
 void set_physics_hz(int hz);
 inline constexpr int max_engines = 10;
 inline constexpr int standard_stations=6;
-inline constexpr int max_stations=8;
+inline constexpr int max_stations=11; // eight legacy rails, two wing tanks and centreline
 
 enum class PropulsionType { jet,piston,turboprop };
 enum class Role { fighter,attack,liner,transport,recon,bomber };
@@ -58,13 +58,19 @@ struct Planform {
     // Equivalent gauge, unsupported width (m), fraction carried by frames.
     struct Support { double gauge=0.,width=0.,framed=1.; };
     Support hull_support{},wing_support{};
+    double flap_start_m=0.; // fixed trailing edge between the fuselage and the flap
     Rib at(double x) const;
     double lift(double alpha) const;
 };
 
 struct Airframe {
     constexpr int station_count() const {return id=="F-15C"?8:standard_stations;}
-    constexpr bool body_station(int slot) const {return id=="F-15C" && slot>=4;}
+    constexpr int center_index() const {return station_count()+(id=="F-15C"?2:0);}
+    constexpr bool has_center() const {return stations[center_index()].y<0.;}
+    constexpr int carrier_count() const {return center_index()+int(has_center());}
+    constexpr bool body_station(int slot) const {
+        return (id=="F-15C" && slot>=4 && slot<8) || (slot==center_index() && has_center());
+    }
     std::string_view id;
     int engine_count;
     double length_m, span_m, area_m2, fuel_capacity_kg, gear_seconds;
@@ -97,26 +103,6 @@ struct Installation {
 };
 const Installation* installation(std::string_view model,std::string_view key);
 
-struct Start {
-    std::string aircraft = "F-20";
-    double latitude_deg = 24.4, longitude_deg = 118.4;
-    double ground_m = 0, altitude_m = 2400, heading_deg = 90;
-    double roll_deg = 0, pitch_deg = 1.9, tas_mps = 170, climb_mps = 0;
-    double wind_north_mps = 0, wind_east_mps = 0;
-    bool observed_air=false;
-    double temperature_c=15.,pressure_hpa=1013.25;
-    double fuel = .75, store_kg = 0, starting_power = .485, elevator_bias = 0;
-    bool airborne = true, hot = true;
-    bool gear_down = false;
-    std::array<double,max_stations> mounts_kg{};
-};
-
-struct EngineCommand {
-    bool starter = false, cutoff = true;
-    // Engine command 0..1 = idle to military, 1..2 = afterburner.
-    double power = 0;
-};
-
 struct AeroCondition {
     double lift = 1, roll = 1, tail = 1, fin = 1;
     double drag = 0, roll_bias = 0, pitch_bias = 0, yaw_bias = 0;
@@ -130,6 +116,28 @@ struct AeroCondition {
     std::array<double,2> pod_first_kg_m{},pod_modal_kg{};
 };
 
+struct Start {
+    std::string aircraft = "F-20";
+    double latitude_deg = 24.4, longitude_deg = 118.4;
+    double ground_m = 0, altitude_m = 2400, heading_deg = 90;
+    double roll_deg = 0, pitch_deg = 1.9, tas_mps = 170, climb_mps = 0;
+    double wind_north_mps = 0, wind_east_mps = 0;
+    bool observed_air=false;
+    double temperature_c=15.,pressure_hpa=1013.25;
+    double fuel = .75, store_kg = 0, starting_power = .485, elevator_bias = 0;
+    bool airborne = true, hot = true;
+    bool gear_down = false;
+    AeroCondition steady_air{};
+    std::array<double,max_stations> mounts_kg{};
+    double stores_cd=-1.; // mass-only callers retain their aggregate drag estimate
+};
+
+struct EngineCommand {
+    bool starter = false, cutoff = true;
+    // Engine command 0..1 = idle to military, 1..2 = afterburner.
+    double power = 0;
+};
+
 struct Actuators {
     std::array<EngineCommand, max_engines> engines{};
     // Normalized surface authority. Positive commands roll right, pitch up,
@@ -140,6 +148,8 @@ struct Actuators {
     AeroCondition aero;
     double left_store_kg = 0, right_store_kg = 0;
     std::array<double,max_stations> mounts_kg{};
+    double stores_cd=-1.;
+    std::array<Vec,max_stations> mount_shift{};
     std::array<double, 3> leak_kg_s{};
     std::array<int,3> tank_priority{1,1,2};
     std::array<bool,3> strut_connected{true,true,true};
@@ -194,6 +204,7 @@ public:
     Dynamics& operator=(const Dynamics&) = delete;
     const FlightState& state() const noexcept;
     const FlightState& step(const Actuators&, double ground_m);
+    double refill(int tank,double requested_kg);
     void impulse(Vec offset, Vec newton_seconds);
     void weather_pressure(double hpa);
     void weather_temperature(double temperature_c,double surface_m);
@@ -201,7 +212,8 @@ public:
     void shed(double mass_kg, Vec center_m, Vec extent_m, int tank=-1);
     // Find an attainable steady airborne condition at the requested TAS,
     // height, climb rate, fuel and stores. Never alter a live pilot's state.
-    static std::optional<Start> trim(const std::string& model_root, const Start&);
+    using TrimProfile=AeroCondition (*)(const Start&,const FlightState&);
+    static std::optional<Start> trim(const std::string& model_root,const Start&,TrimProfile profile=nullptr);
 
 private:
     void transfer_mass(double mass,Vec center,Vec half,int tank);

@@ -18,8 +18,9 @@ enum Part {
     Keel, Nose, Tail, RootL, RootR, WingL, WingR, MotorL, MotorR,
     StabL, StabR, FinL, FinR, NoseGear, GearL, GearR, ExtraMotor,
     Pylon0=ExtraMotor+max_engines-2, Pylon1, Pylon2, Pylon3, Pylon4, Pylon5, Pylon6, Pylon7,
-    part_count
+    Pylon8, Pylon9, Pylon10, part_count
 };
+static_assert(part_count-Pylon0==max_stations);
 
 constexpr int engine_part(int i) { return i<2 ? MotorL+i : ExtraMotor+i-2; }
 
@@ -82,7 +83,7 @@ struct PartState : FuelSpray {
     Vec center{}, half{};
     int parent=-1;
     double mass=0;
-    double payload=0, load_factor=0;
+    double payload=0, load_factor=0, payload_drag_m2=-1., lug_area_m2=0.;
     Vec applied_load{},payload_half{};
     Vec air_force{},air_moment{},incident{};
     double reference_area=0.,bending_ratio=0.;
@@ -244,11 +245,13 @@ struct InstalledUnit {
 class Structure {
 public:
     explicit Structure(const Airframe&);
+    void initialize_trim(double pitch);
     const std::array<PartState,part_count>& parts() const { return parts_; }
     const Airframe& spec() const {return spec_;}
     const PartState& part(int i) const {return parts_.at(i);}
     void hit(int part, Impact impact);
-    void station(int index,double kg,Vec envelope={});
+    void station(int index,double kg,Vec envelope={},double drag_m2=-1.,double tank_seat=0.);
+    Vec station_point(int index) const;
     double cowl(int side) const {return intake_.at(side);}
     double brake() const {return speed_brake_;}
     // Summed contact force and moment for a single solver subdivision.

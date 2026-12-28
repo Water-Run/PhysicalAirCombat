@@ -239,6 +239,27 @@ def check(key):
         require(pieces, f"{key}: missing {group}")
         return np.concatenate(pieces)
 
+    if key=="J-12":
+        plan=json.loads((ROOT/"data/planforms.json").read_text("utf8"))[key]
+        fence=vertices("wing fence")
+        flap=vertices("flap")
+        for side in [-1,1]:
+            panel=fence[side*fence[:,0]>0]
+            require(len(panel)>110 and np.ptp(panel[:,0])<.034 and np.ptp(panel[:,1])>.09 and
+                    abs(float(np.median(abs(panel[:,0])))-plan["fence_m"])<.006,
+                    "J-12 missing thin outboard fence")
+        require(abs(np.min(abs(flap[:,0]))-plan["flap_start_m"])<.002,"flap extends into gear bay")
+        cone=vertices("centrebody")
+        require(np.ptp(cone[:,0])>.42 and cone[:,2].min()<-5.83,"wrong J-12 intake variant")
+        tube=vertices("pitot head")
+        require(tube[:,1].max()<0. and tube[:,2].min()<-7.,"probe switched to earlier dorsal installation")
+        # The forward leg swings ahead of the seat pan. Both main doors
+        # must leave the tyre path before either upright begins to fold.
+        for i,door in enumerate(legs[1:]):
+            release=door["retract"]["leaf_start"]
+            require(0.<release<.104,"main doors open together at the curved seal")
+        require(len(vertices("sill skirt"))>50,"exposed rectangular canopy opening")
+
     if key in ("F-5A", "F-20", "F-15C"):
         rack_clearance(doc, frames, poses)
     if key=="F-15C":aft_rack_clearance(doc,frames,poses)

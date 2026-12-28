@@ -37,7 +37,7 @@ static var ACTIONS:=APPS.register({
     "shot_next":"切换电影机位",
     "zoom_in":"放大","zoom_out":"缩小","instrument":"仪表视角切换","center":"视点回中","pan_head":"视点平移",
     "cursor":"显示或隐藏光标","mouse_stick":"鼠标操纵",
-    "suppress1":"左发灭火","suppress2":"右发灭火","silence":"确认告警","jettison":"抛弃外挂",
+    "suppress1":"左发灭火","suppress2":"右发灭火","silence":"确认告警","jettison":"抛弃全部外挂","jettison_tanks":"仅抛副油箱",
     "capture":"保存截图","eject":"弹射 · 连按三次","eject_hold":"弹射 · 按住三秒","end_flight":"结束任务","reset_mirror":"重置后视镜","gyro":"陀螺仪开关",
     "time_down":"仿真减速","time_up":"仿真加速","time_normal":"恢复正常速度","camera_follow":"尾随滚转方式",
 },false)
@@ -69,6 +69,7 @@ static var STICK_PRESET:=APPS.register({
     "camera9":["F10"],"camera10":["F11"],"camera11":["F12"],"photo":["Shift+P"],"fullscreen":["Alt+Enter"],
     "shot_next":["Shift+N"],
     "suppress1":["Ctrl+1"],"suppress2":["Ctrl+2"],"silence":["Insert"],"jettison":["Ctrl+J","VKB:B27"],
+    "jettison_tanks":["Ctrl+Shift+J"],
     "eject":["Ctrl+E"],"eject_hold":["J"],"end_flight":["Shift+Escape"],"time_down":["Comma","Shift+Comma","Ctrl+Alt+Shift+Z"],
     "time_up":["Period","Shift+Period","Ctrl+Alt+Shift+X"],"time_normal":["Ctrl+Alt+N"],"camera_follow":["Shift+V"]
 },true)

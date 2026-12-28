@@ -89,7 +89,7 @@ Mission parse_mission(const json& j) {
             if(test.distance>test.relative_speed*9.)throw std::invalid_argument("Run-in too long");
             if(test.kind!=TestConditions::Kind::cannon && j.contains("testWeapon")){
                 test.model=Weapon(integer(j.at("testWeapon"),2,int(Weapon::count)-1));
-                if(test.model==Weapon::pod || test.model==Weapon::practice)
+                if(test.model==Weapon::pod || test.model==Weapon::practice || external_tank(test.model))
                     throw std::invalid_argument("Invalid trial body");
             }
             test.contact_only=j.value("testContact",false);
@@ -97,8 +97,8 @@ Mission parse_mission(const json& j) {
     }
     m.seed=optional_index(j,"seed",20,10000000);
     m.aircraft=j.value("aircraft",m.aircraft);
+    const auto& spec=airframe(m.aircraft);
     if(auto it=j.find("stations");it!=j.end()){
-        const auto& spec=airframe(m.aircraft);
         if(!it->is_array() || (it->size()!=standard_stations && int(it->size())!=spec.station_count()))
             throw std::invalid_argument("Station count incompatible with airframe");
         auto& fit=m.fit.emplace();
@@ -110,6 +110,20 @@ Mission parse_mission(const json& j) {
             fit[i]=w;
         }
     }
+    m.center_tank=Weapon(optional_index(j,"centerTank",0,int(Weapon::count)-1));
+    if(m.center_tank!=Weapon::none && !Avionics::accepts(spec,spec.center_index(),m.center_tank))
+        throw std::invalid_argument("Incompatible centreline tank");
+    if(auto it=j.find("wingTanks");it!=j.end()){
+        if(!it->is_array() || it->size()!=2)throw std::invalid_argument("Expected a left/right tank pair");
+        for(int i=0;i<2;++i){
+            const auto w=Weapon(integer(it->at(i),0,int(Weapon::count)-1));
+            if(w!=Weapon::none && (spec.center_index()==spec.station_count() ||
+                    !Avionics::accepts(spec,spec.station_count()+i,w)))
+                throw std::invalid_argument("Incompatible wing tank carrier");
+            m.wing_tanks[i]=w;
+        }
+    }
+    if(j.contains("externalFuel"))m.external_fuel=scalar(j.at("externalFuel"),0.,1.);
     m.opponent=j.value("opponent",m.opponent);
     m.wingman=j.value("wingman",m.wingman);
     m.opposing_wingman=j.value("opposingWingman",std::string{});
@@ -221,12 +235,30 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     auto& flex=a.elastic.state();
     auto& v=a.avionics;
     json mounts=json::array(), damage=json::array(), engines=json::array();
-    for(int j=0;j<a.spec.station_count();++j){
+    int center_tank=0;
+    std::array<int,2> wing_tanks{};
+    double external_kg=0.,capacity_kg=0.,flow_kg_s=0.,leak_kg_s=0.;
+    const int carriers=v.visible_count(a.spec);
+    for(int j=0;j<carriers;++j){
         const auto& m=v.mounts[j];
         const auto& p=a.structure.part(Pylon0+j);
         mounts.push_back({int(m.store),int(m.state),rounded(m.phase),rounded(p.load_factor),
                           rounded(p.integrity()),vector(p.applied_load),
-                          m.state==Rack::loaded || m.state==Rack::opening?m.weight_kg:0.,vector(m.location)});
+                          m.attached()?m.weight_kg:0.,vector(m.location)});
+        if(!m.tank())continue;
+        const bool attached=m.attached();
+        auto& row=mounts.back();
+        row.push_back(attached?rounded(m.fuel_kg,1.e5):0.);
+        row.push_back(m.capacity_kg);
+        row.push_back(attached?rounded(m.transfer_kg_s,1.e5):0.);
+        row.push_back(attached?rounded(m.leak_kg_s,1.e5):0.);
+        if(!attached)continue;
+        if(m.side==2)center_tank=int(m.store);
+        else wing_tanks[m.side]=int(m.store);
+        external_kg+=m.fuel_kg;
+        capacity_kg+=m.capacity_kg;
+        flow_kg_s+=m.transfer_kg_s;
+        leak_kg_s+=m.leak_kg_s;
     }
     for (int i=0;i<a.spec.engine_count;++i){
         const auto& mount=a.structure.part(engine_part(i));
@@ -333,6 +365,10 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"taxi",a.taxi_lights&&s.powered&&a.alive()},
         {"panelLights",a.panel_lights&&s.powered&&a.alive()},
         {"motors",std::move(engines)},{"mounts",std::move(mounts)},{"damage",std::move(damage)},
+        {"centerTank",center_tank},{"wingTanks",wing_tanks},{"externalFuelKg",rounded(external_kg,1.e5)},
+        {"massCenter",vector(f.mass_center)},{"inertiaKgM2",f.inertia_kg_m2},
+        {"externalCapacityKg",rounded(capacity_kg,1.e5)},{"externalFlowKgS",rounded(flow_kg_s,1.e5)},
+        {"externalLeakKgS",rounded(leak_kg_s,1.e5)},{"storesCd",rounded(v.drag(a.spec),1.e8)},
         {"flex",{mode(flex.wing[0]),mode(flex.wing[1])}},{"tailFlex",rounded(flex.tail_m)}
     };
 }
@@ -611,6 +647,11 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             item["hotGasKg"]=rounded(part.spray.hot_products_kg,1.e5);
             item["mistKg"]=rounded(part.spray.mist_kg,1.e5);
         }
+        if(part.store!=Weapon::none){
+            debris.back()["store"]=int(part.store);
+            debris.back()["fuelKg"]=rounded(part.fuel,1.e5);
+            debris.back()["station"]=part.station;
+        }
         if(!part.sheet_rails.empty()){
             auto& item=debris.back();
             item["shift"]=vector(part.removed_center);
@@ -743,6 +784,7 @@ struct Session {
             Avionics fit;
             fit.set_loadout(m,airframe(s.aircraft));
             s.mounts_kg=fit.suspended();
+            s.stores_cd=fit.drag(airframe(s.aircraft));
             s.store_kg=fit.weight()[0]+fit.weight()[1];
             s.latitude_deg=runways()[m.runway].threshold.lat;
             s.longitude_deg=runways()[m.runway].threshold.lon;
@@ -754,6 +796,9 @@ struct Session {
             f.north_mps=f.climb_mps=f.east_mps=f.p_rad_s=f.q_rad_s=f.r_rad_s=0.;
             f.aero_normal_n=f.aero_roll_nm=f.aero_pitch_nm=f.aero_yaw_nm=f.aero_drag_n=0.;
             f.nz=1.;f.wow=false;
+            auto controls=next->systems.state().controls;
+            controls.mounts_kg=s.mounts_kg;
+            next->elastic.equilibrate(f,controls,next->structure.wing_integrity());
             // A static display does not run the JSB suspension transient.
             // Resolve the same three spring reactions at the selected mass.
             const double stroke=s.airborne?0.:next->spec.static_compression(f.mass_kg);
@@ -798,6 +843,7 @@ struct Session {
             auto drive=a.systems.update(a.flight,a.commands,a.structure.effects());
             drive.mounts_kg=a.avionics.suspended();
             a.structure.aerodynamics(a.flight,a.systems.state(),a.elastic.state(),drive,{},a.sweep);
+            a.align_stores(drive);
             a.elastic.step(a.flight,drive,a.structure.wing_integrity());
             a.leg_travel.fill(a.systems.state().controls.gear);
             a.condition_crew();
@@ -837,8 +883,20 @@ struct Session {
             Avionics v;
             v.set_loadout(m,spec);
             json options=json::array(),stations=json::array(),weights=json::array();
-            for(int w=0;w<int(Weapon::count);++w)
-                weights.push_back(Avionics::weight_of(Weapon(w)));
+            json dry=json::array(),capacity=json::array(),center=json::array({0}),wing=json::array({0});
+            for(int w=0;w<int(Weapon::count);++w){
+                const auto type=Weapon(w);
+                const auto* tank=external_tank(type);
+                const double kg=Avionics::weight_of(type);
+                const double full=tank?tank->capacity():0.;
+                weights.push_back(kg+m.external_fuel*full);
+                dry.push_back(kg);
+                capacity.push_back(full);
+                if(!tank)continue;
+                if(Avionics::accepts(spec,spec.center_index(),type))center.push_back(w);
+                if(spec.center_index()>spec.station_count() && Avionics::accepts(spec,spec.station_count(),type))
+                    wing.push_back(w);
+            }
             for(int i=0;i<spec.station_count();++i){
                 stations.push_back(int(v.mounts[i].store));
                 json allowed=json::array();
@@ -846,7 +904,10 @@ struct Session {
                     if(Avionics::accepts(spec,i,Weapon(w)))allowed.push_back(w);
                 options.push_back(std::move(allowed));
             }
-            return {{"ok",true},{"options",options},{"stations",stations},{"weights",weights},{"mass",v.weight()}};
+            return {{"ok",true},{"options",options},{"stations",stations},{"weights",weights},{"mass",v.weight()},
+                    {"dryWeights",dry},{"capacity",capacity},{"externalFuel",m.external_fuel},
+                    {"centerOptions",center},{"centerTank",int(m.center_tank)},{"wingOptions",wing},
+                    {"wingTanks",{int(m.wing_tanks[0]),int(m.wing_tanks[1])}},{"storesCd",v.drag(spec)}};
         }
         if(op=="info"){
             json aircraft=json::array();

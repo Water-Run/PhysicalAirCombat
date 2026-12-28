@@ -3,6 +3,7 @@
 // datum, just like a fuselage, with the nose facing -Z. No flight parameters.
 import * as T from "three";
 import {prime,joint,hatch,painted} from "./finish";
+import {dropTank,tankIds} from "./external_stores";
 import {batch,box,bulb,canvas,color,loft,mesh,rod,type Station,type V} from "./geometry";
 
 const body=color(0xdbddda,.46,.24),porcelain=color(0xe9e4d9,.34,.12);
@@ -11,19 +12,25 @@ const alloy=color(0xadb6b7,.43,.69),graphite=color(0x303638,.46,.54);
 const black=color(0x15191d,.47,.25),red=color(0xa23527,.63),amber=color(0xd5a132,.7);
 const sand=color(0x976130,.732),lens=color(0x253834,.19,.66);
 const paint=color(0xb8c2c8,.5,.19),blue=color(0x386c98,.51,.26);
-const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTICE","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T"];
+const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTICE","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T",
+  "AIM-120",...tankIds.map(id=>"EXT "+id),"PL-12"];
 export const storeCount=ids.length;
 
 type XY=[number,number];
 
 export function component(id:number) {
+  if(tankIds.includes(id))return dropTank(id);
   const p=new T.Group();
   p.name=ids[id];
-  const r=[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065,.0635,.080,.115][id];
+  const r=id===26?.096:[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065,.0635,.080,.115,.09][id];
   const radius=(z:number,w:number):Station=>[z,w,-w,w];
   const tube=(m:T.Material,a:number,b:number,w=r)=>rod(p,m,[0,0,a],[0,0,b],w,w,32);
   const shell=(m:T.Material,points:XY[])=>loft(p,m,points.map(a=>radius(...a)),40);
-  function strip(z:number,width=.008,m=pewter,w=r){tube(m,z,z+width,w+.0009);}
+  function strip(z:number,width=.008,m=pewter,w=r){
+    // A service band is an open sleeve. Two adjacent solid cylinders
+    // otherwise put opposite, coincident end caps across the whole body.
+    rod(p,m,[0,0,z],[0,0,z+width],w+.0009,w+.0009,32,true);
+  }
   function seams(at:number[]) {
     for(const z of at){
       strip(z,.004,steel);
@@ -112,7 +119,25 @@ export function component(id:number) {
     const material=painted(c,.503,.097);
     shell(material,[[z,r+.00075],[z+length,r+.00075]]);
   }
-  if(id===7||id===15){
+  if(id===16||id===26){
+    // Two inert visual variants of the game's shared radio exhibit.
+    const long=id===26,end=long?1.815:1.755;
+    const cap=long?body:porcelain,coat=long?body:paint;
+    shell(cap,[[-end,.002],[-end+.046,.017],[-end+.125,.038],[-end+.239,.062],
+      [-end+.345,r*.892],[-end+.472,r*.983],[-end+.534,r]]);
+    tube(coat,-end+.534,end-.048);
+    strip(-end+.534,.012,alloy);
+    strip(-end+.586,.037,blue);
+    strip(.749,.035,blue);
+    const h=long?.319:.282;
+    cruciform([[long?-.387:-.274,r-.003],[.079,h],[.25,h],[.348,r-.003]],coat,.25,.011);
+    cruciform([[end-.684,r-.002],[end-.349,h*.945],[end-.106,h*.945],[end-.063,r-.002]],coat,.25,.01);
+    cruciform([[end-.163,.124],[end-.166,h*.912],[end-.141,h*.912],[end-.141,.119]],steel,.25,.011);
+    for(const side of [-1,1])spine(-.697,end-.525,side>0?0:Math.PI,.129);
+    seams([-end+.62,-.78,-.407,.358,.937,end-.179]);
+    stencils(-.758,.341);
+    exhaust(end-.021);
+  }else if(id===7||id===15){
     if(id===15){
       window(-1.698,.067);
       shell(graphite,[[-1.698,.066],[-1.644,.083],[-1.612,.09]]);

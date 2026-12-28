@@ -50,6 +50,18 @@ double Planform::lift(double alpha) const {
     return std::lerp(a.cl,b.cl,saturate((alpha-a.alpha)/(b.alpha-a.alpha)));
 }
 
+namespace {
+constexpr double elevator_stop=.406;
+}
+
+void Structure::initialize_trim(double pitch){
+    // At air-start the FDM and control system have already balanced the
+    // aircraft with its actual stores. Start both hinges at that incidence,
+    // otherwise the first servo stroke injects an artificial pitch pulse.
+    const double incidence=(spec_.canard?1.:-1.)*std::clamp(pitch,-1.,1.)*elevator_stop;
+    for(auto& wing:lifting_)wing.elevator.angle=incidence;
+}
+
 void Hinge::drive(double demand,double stop,double max_rate,double inertia,double capacity,
                   double supply,double integrity,double restoring,double flow_angle) {
     pressure=saturate(supply);
@@ -175,7 +187,6 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double lever=std::clamp(1.-.325*(1.-projection),.44,1.);
     const double lift_fraction=ElasticAirframe::wing_fraction(spec_);
     const double flap_stop=plan.flap_angle*radians;
-    const double elevator_stop=.406;
     // The F-5E spring stop follows the gear linkage. The same family
     // geometry for the F-5A and F-20 is an estimate. A normalized keyboard
     // command supplies the ordinary stick force, without a stop override.
@@ -184,7 +195,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double aileron_up=linkage*(spring_stop?35.*radians:.391);
     const double aileron_down=linkage*(spring_stop?25.*radians:.391);
     const double rudder_stop=.417;
-    const bool slats=spec_.id!="F-15C" && spec_.id!="F-5E";
+    const bool slats=spec_.id!="F-15C" && spec_.id!="F-5E" && spec_.id!="J-12";
     const double leading=slats?std::max(a.flaps,smooth(275.,1300.,q)*smooth(spec_.critical_aoa_deg*.35,
                 spec_.critical_aoa_deg*.79,base)*(1.-smooth(.89,1.21,f.mach))):0.;
     const double alpha=base*radians,beta=f.beta_deg*radians;
@@ -814,7 +825,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
             const double u=(j+.5)/depth_cells;
             const double hinge=u<.115?.115:plan.hinge;
             const double deflection=u<.115?wing.slat.angle:u<plan.hinge?0.:
-                                    part<WingL?wing.flap.angle:wing.aileron.angle;
+                                    part<WingL?(x<plan.flap_start_m?0.:wing.flap.angle):wing.aileron.angle;
             const auto center=surface_point(side,rib.point(side,u),hinge,deflection);
             // Pressure acts on the face, not only its centre. In
             // particular, a chordwise bay on a large aircraft can be

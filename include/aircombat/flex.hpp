@@ -31,10 +31,14 @@ public:
     }
     // Step once per fixed flight integration interval, never at graphics rate.
     void step(const FlightState&, const Actuators&, std::array<double,2> integrity={1.,1.});
+    // Static displacement under the current lift, fuel and station loads.
+    // No integration time is consumed during airborne trim.
+    void equilibrate(const FlightState&,const Actuators&,std::array<double,2> integrity={1.,1.});
     void couple(AeroCondition&) const;
     const ElasticState& state() const {return state_;}
 
 private:
+    void solve(const FlightState&,const Actuators&,std::array<double,2>,bool equilibrium);
     struct Mode {
         double position=0, rate=0;
         double advance(double equilibrium, double hz, double damping);

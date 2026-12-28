@@ -288,7 +288,7 @@ func button(key:String) -> void:
         "eject":
             reset_escape_hold()
             order(key)
-        "flare","chaff","home","waypoint","jettison","silence":order(key)
+        "flare","chaff","home","waypoint","jettison","jettison_tanks","silence":order(key)
         "suppress1":order("extinguish",1.)
         "suppress2":order("extinguish",2.)
         _:action.emit(key,1.)

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
-import nanLegs from "../../data/gear/J-12.json";
 import eagleLegs from "../../data/gear/F-15C.json";
 import sharkLegs from "../../data/gear/F-20.json";
 import freedomLegs from "../../data/gear/F-5A.json";
@@ -43,7 +42,7 @@ export function parked():JetPose {
 export type Animate = (s:JetPose)=>void;
 type Parent=T.Object3D;
 
-function wheel(parent:Parent,p:Paints,r:number,t:number,x:number,mig:boolean) {
+export function wheel(parent:Parent,p:Paints,r:number,t:number,x:number,mig:boolean) {
   const m=group(parent,"hub",[x,0,0]);
   // A toroidal tyre with square shoulders and a recessed, vented rim.
   const path=[[-.51,.62],[-.51,.78],[-.44,.908],[-.33,.98],[-.21,.995],
@@ -75,8 +74,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
                             pos:V, height:number, skinY?:(wx:number,wz:number)=>number):Animate {
   const side=[0,-1,1][index], nose=index===0;
   const f20=p.id==="F-20",eagle=p.id==="F-15C",freedom=p.id==="F-5A",compact=f20||freedom;
-  const nan=p.id==="J-12";
-  const link=(mig?fulcrumLegs:nan?nanLegs:eagle?eagleLegs:f20?sharkLegs:freedomLegs).legs[index];
+  const link=(mig?fulcrumLegs:eagle?eagleLegs:f20?sharkLegs:freedomLegs).legs[index];
   const r=link.wheel.radius,t=link.wheel.width;
   const pivot:V=[link.pivot[0]+(mig?side*t*.64:0),link.pivot[1],link.pivot[2]];
   const main=group(parent,"gear swing",pivot);
@@ -85,7 +83,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   slider.userData.extension=l;
   if(mig&&!nose)slider.userData.origin=[side*t*.64,0,0];
   const discSet=group(slider,"wheel");
-  const fat=nan?(nose?.041:.052):nose?.056:compact?.049:.072;
+  const fat=nose?.056:compact?.049:.072;
   const elbow=mig&&!nose?.37:.86;
   rod(main,p.strut,[0,0,0],[cx*elbow,-l*.53,cz],fat*1.19,fat,16);
   rod(main,p.strut,[cx*elbow,-l*.53,cz],[cx,-l*.74,cz],fat,fat*1.05,16);
@@ -105,7 +103,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     rod(main,p.strut,[yoke(.74),-drop,cz],[cx*.28,.064,cz+aft],.036,.046,12);
     rod(main,p.darkMetal,[cx*.49,-drop*.49,cz+aft*.56],[cx*.469,-drop*.41,cz+aft*.63],.053);
     for(const j of [-1,1]){
-      const link=j*(nose?.04:compact||nan?.033:.064);
+      const link=j*(nose?.04:compact?.033:.064);
       rod(main,p.strut,[yoke(.878)+link,-l*.61,cz],[yoke(.82)+link,-l*.398,cz+brace(.187)],.018,.022,9);
       rod(main,p.chrome,[yoke(.82)+link,-l*.398,cz+brace(.187)],[link,0,cz+brace(freedom?.31:.36)],.012,.016,9);
       rod(main,p.steel,[yoke(.82)+link-.027,-l*.398,cz+brace(.187)],[yoke(.82)+link+.027,-l*.398,cz+brace(.187)],.022);
@@ -143,7 +141,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   rod(main,p.strut,[cx*(mig?.36:.93),-l*.55,cz],[cx*.38,-l*.31,cz+brace(.28)],fat*.49);
   rod(main,p.steel,[cx*.38,-l*.31,cz+brace(.28)],[0,0,cz+brace(.255)],fat*.42);
   rod(main,p.strut,[0,0,cz+brace(.255)],[cx*.2,-l*.196,cz+brace(.226)],fat*.56);
-  const pin=nan?.051:mig||nose?.14:compact?.042:.074;
+  const pin=mig||nose?.14:compact?.042:.074;
   rod(main,p.darkMetal,[-pin,0,-.015],[pin,0,-.015],fat*.83);
   for (const f of [.18,.36,.54]) {
     const x=cx*(mig&&!nose?.554:1.62)*f;
@@ -181,7 +179,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   // the torque-link fairing into the actual wing/duct surface at the lip.
   function envelope(wx:number,wz:number):number{
     const skin=skinY?skinY(wx,wz):hy;
-    if(nose||mig||eagle||nan)return skin;
+    if(nose||mig||eagle)return skin;
     const x=Math.abs(wx),z=Math.abs(wz-hz);
     // Wheel and folding link share the same door outline, but sit at
     // different depths. Follow the strut line into the outer bearing and
@@ -202,7 +200,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const edge=smooth((doorLength*.5-z)/.171);
     return lerp(skin,crown(skin,pocket),outboard*inboard*edge);
   }
-  if(!nose&&!mig&&!eagle&&!nan){
+  if(!nose&&!mig&&!eagle){
     // The wing and intake openings have different rim heights. Build
     // a fixed return around the centre keel and both end frames.
     const u=f20?.326:.269;
@@ -448,7 +446,10 @@ export function stores(parent:Parent,p:Paints,side:number,index:number,pos:V,tip
 export function ejectionSeat(parent:Parent,p:Paints,eye:V,mig:boolean,crew:boolean) {
   const base=group(parent,"ejection seat",[eye[0],eye[1]-(mig?.053:.047),eye[2]]);
   const mechanism=group(base,"headrest");
-  box(base,p.black,[0,-.535,.19],[.545,1.08,.245],.051).rotation.x=.167;
+  // A tall slab through the Nanchang seat pan fouled the forward
+  // trunnion. Terminate its backplate at the underside of the frame.
+  const back=p.id==="J-12"?.88:1.08;
+  box(base,p.black,[0,.005-back*.5,.19],[.545,back,.245],.051).rotation.x=.167;
   box(base,p.seat,[0,-.495,.105],[.454,.754,.097],.043).rotation.x=.167;
   box(mechanism,p.black,[0,-.018,.293],[.388,.381,.202],.052);
   box(base,p.seat,[0,.01,.146],[.374,.315,.089],.042);

@@ -7,6 +7,9 @@
 
 namespace aircombat {
 
+double tank_level_at(Vec pull,Vec half,Vec point);
+double surface_coordinate(Vec down,Vec half,double fill);
+
 enum class EngineStage { off, cranking, ignition, running, winddown, failed };
 enum class Inhibit { none, power, idle, fuel, damaged, timeout, waiting };
 enum class GearLock { none, wheels, speed, pressure, broken };
@@ -129,6 +132,12 @@ public:
     double gear_pressure() const noexcept;
     static Commands initial(const Start& start);
     void retire(){state_=SystemsState{};state_.charge=0.;state_.controls.gear=0.;}
+    void credit_transfer(int tank,double kg){
+        auto& t=state_.tanks.at(tank);
+        // The transfer is not negative engine consumption: keep the
+        // collector's next balance referenced to the enlarged inventory.
+        if(t.last_kg>=0.)t.last_kg+=kg;
+    }
     void clamp_tank(int tank,double kg){
         if(tank<0 || tank>=3)return;
         auto& t=state_.tanks[tank];

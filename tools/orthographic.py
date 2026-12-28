@@ -59,10 +59,41 @@ def section(model,station,start,stop):
                 ordinates={str(x):sample[0][sample_at(x)] for x in [1.5,1.7,1.9,2.1,2.3]})
 
 
+def overlap(grid, points, ppm):
+    """Even-odd scan conversion of the reference polygon on the same grid.
+
+    The reference is sampled by hand and may describe a related variant.
+    Do not translate, rescale or remove appendages before scoring.
+    """
+    x0,_,_,y1=grid["bounds"]
+    width=grid["width"]
+    overlap=union=extra=missing=0
+    edges=list(zip(points,points[1:]+points[:1]))
+    for row,line in enumerate(grid["lines"]):
+        y=y1-(row+.5)/ppm
+        hits=sorted(ax+(y-ay)*(bx-ax)/(by-ay) for (ax,ay),(bx,by) in edges
+                    if (ay>y)!=(by>y))
+        mask=np.zeros(width,np.uint8)
+        reference=[max(0,min(width,int(np.ceil((x-x0)*ppm-.5)))) for x in hits]
+        for bit,spans in ((1,line),(2,reference)):
+            for a,b in zip(spans[::2],spans[1::2]):
+                mask[a:b]|=bit
+        union+=np.count_nonzero(mask)
+        extra+=np.count_nonzero(mask==1)
+        missing+=np.count_nonzero(mask==2)
+        overlap+=np.count_nonzero(mask==3)
+    if not union:
+        raise ValueError("empty projection")
+    return {"iou":round(float(overlap)/union,5),"excess_m2":round(float(extra)/ppm**2,4),
+            "missing_m2":round(float(missing)/ppm**2,4)}
+
+
 def survey(model,entry):
     out={}
     for view,v in entry["views"].items():
         out[view]=project(model,*v["xyz"],v["bounds"],entry["ppm"])
+        if v.get("reference"):
+            out[view]["agreement"]=overlap(out[view],v["reference"],entry["ppm"])
     if "section" in entry:
         out["section"]=section(model,*entry["section"])
     return out
@@ -85,7 +116,12 @@ def main():
     opts.out.parent.mkdir(parents=True,exist_ok=True)
     opts.out.write_text(json.dumps(result,separators=(",",":"),allow_nan=False),encoding="utf8")
     for name in ["baseline","sample"]:
-        if name in result and "section" in result[name]:
+        if name not in result:
+            continue
+        for view in entry["views"]:
+            if "agreement" in result[name][view]:
+                print(opts.id,name,view,result[name][view]["agreement"])
+        if "section" in result[name]:
             row=result[name]["section"]
             print(opts.id,name,"axle envelope centre",row["wheel"],"lower ordinate m",row["ordinates"])
 

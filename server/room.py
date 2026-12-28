@@ -19,7 +19,7 @@ ROLES = ("pilot", "agent", "watch", "brain", "director")
 BUTTONS = frozenset(("power", "start", "engine1", "engine2", "parking", "gear", "flaps",
     "trim", "roll_trim", "yaw_trim", "vent", "cursor_x", "cursor_y", "airbrake", "assist", "split", "radar", "arm", "lock", "mode", "next_weapon",
     "next_track", "look_az", "look_el", "level", "extinguish", "center", "eject", "eject_hold", "canopy",
-    "flare", "chaff", "home", "waypoint", "jettison", "silence", "lamp_test", "irst", "nav_lights", "landing_lights", "taxi_lights", "panel_lights"))
+    "flare", "chaff", "home", "waypoint", "jettison", "jettison_tanks", "silence", "lamp_test", "irst", "nav_lights", "landing_lights", "taxi_lights", "panel_lights"))
 AXES = frozenset(("throttle","yaw","brake","brake_left","brake_right","split","pose","pitch","roll","trigger","center","runup","cannon","source"))
 INTENTS = ("auto", "join", "follow", "patrol", "observe", "evade", "return", "land")
 AGENT_LEASE_SECONDS = 5
@@ -29,7 +29,7 @@ MAX_BATCH = 64
 # Settings that are safe to include in the room welcome and audit log.
 # Personal settings, connection details and LLM profiles are not missions.
 MISSION_KEYS = frozenset("""
-    aircraft runway scenario weather loadout stations fuel assist assistLevel hour seed weatherSeed
+    aircraft runway scenario weather loadout stations centerTank wingTanks externalFuel fuel assist assistLevel hour seed weatherSeed
     players opponent wingman opposingWingman cover rain humidity temperature wind_north wind_east
     pressure pressure_msl pilotTolerance initialHealth wearMode lifeHours environmentRate reliability
     day date physicsHz sandbox testHeight testSpeed testSink testBank testPitch testOffset testVertical
@@ -95,7 +95,7 @@ class Room:
         # replacing the currently running flight.
         if not isinstance(config,dict) or not config.keys()<=MISSION_KEYS:
             raise Rejected("invalid mission settings")
-        if any(isinstance(v,dict) or (isinstance(v,list) and k!="stations") for k,v in config.items()):
+        if any(isinstance(v,dict) or (isinstance(v,list) and k not in ("stations","wingTanks")) for k,v in config.items()):
             raise Rejected("invalid mission setting value")
         if not config.get("sandbox") and config.get("aircraft","F-20") not in self.piloted:
             raise Rejected("room requires a piloted aircraft")
@@ -235,6 +235,7 @@ class Room:
                     b[0] not in BUTTONS or abs(finite(b[1]))>180):
                 raise Rejected("unknown switch")
             if b[0]=="mode" and (int(b[1])!=b[1] or not 1<=b[1]<=7):raise Rejected("bad mode")
+            if b[0] in ("jettison","jettison_tanks") and b[1]!=1:raise Rejected("bad release switch")
             if b[0]=="engine2" and self.engine_counts[c.slot]<2:
                 raise Rejected("single engine")
         payload={"buttons":buttons}

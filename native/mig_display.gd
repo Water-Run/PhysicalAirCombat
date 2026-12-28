@@ -3,7 +3,8 @@ extends RefCounted
 ## One vector symbol generator feeds both the combiner and repeater.
 const FONT=preload("res://fonts/IBMPlexMono-Medium.ttf")
 const MODES:=["МРШ","ДВБ","ВЕРТ","ОПТ","ШЛМ","ТЕП","ЗМЛ"]
-const STORES:=["","П","9Л","9М","60М","73","7","27Р","С8","АБ"]
+const STORES:=["","П","9Л","9М","60М","73","7","27Р","С8","АБ","9Б","3С","ПЛ2","ПЛ5","ПЛ8","27Т","120",
+    "ПБ","ПБ","ПБ","ПБ","ПБ","ПБ","ПБ","ПБ","ПБ","ПЛ12"]
 var target:Control
 var factor:=1.
 var origin:=Vector2.ZERO

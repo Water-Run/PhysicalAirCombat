@@ -136,6 +136,18 @@ static func compare(previous:Dictionary,current:Dictionary)->Dictionary:
     if active and old_stock.size()==2 and stock.size()==2:
         changes["hydraulic_storage_j"]=[stock[0]-old_stock[0],stock[1]-old_stock[1]]
     if active:
+        var carried:={"externalFuelKg":"external_fuel_kg","externalCapacityKg":"external_capacity_kg",
+            "externalFlowKgS":"external_transfer_kg_s","externalLeakKgS":"external_leak_kg_s","storesCd":"stores_cd"}
+        for key in carried:
+            if previous.own.has(key) and current.own.has(key):
+                changes[carried[key]]=snappedf(float(current.own[key])-float(previous.own[key]),.00000001)
+        for key in ["massCenter","inertiaKgM2"]:
+            var from:Array=previous.own.get(key,[])
+            var to:Array=current.own.get(key,[])
+            if from.size()!=3 or to.size()!=3:continue
+            var delta:=[]
+            for i in 3:delta.append(snappedf(float(to[i])-float(from[i]),.000001))
+            changes["mass_center_m" if key=="massCenter" else "inertia_kg_m2"]=delta
         var vectors:={"sectionLoads":"root_moment_nm","pressure":"hydraulic_fraction","wind":"wind_north_east_up_mps"}
         for key in vectors:
             var a:Array=previous.state.get(key,[])

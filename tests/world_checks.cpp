@@ -30,11 +30,21 @@ void scenario_grid(Terrain& terrain) {
         Mission m;m.aircraft=model;m.weather=Weather(weather);
         World w("data/fdm",terrain,m);
         auto& f=w.at(0).flight;
+        const auto& jet=w.at(0);
+        const auto& flex=jet.elastic.state().wing;
+        require(std::abs(flex[0].root_moment_nm)>1. && std::abs(flex[1].root_moment_nm)>1.,
+                "air start left both spars unstressed");
+        const auto left=jet.structure.wing_state(0).elevator.angle;
+        require(std::abs(left-jet.structure.wing_state(1).elevator.angle)<1.e-9 &&
+                std::abs(left-jet.initial.elevator_bias*(jet.spec.canard?1.:-1.)*.406)<1.e-9,
+                "air start omitted the trimmed stabilator incidence");
         require(std::abs(f.beta_deg)<.05 && std::abs(f.tas_mps-170.)<.05,"wind-aligned spawn");
         for(const auto& wheel:f.wheels)
             require(!wheel.down && wheel.load_n==0 && wheel.compression_m==0,"airborne wheel carries load");
         w.advance(1200);
         require(w.at(0).structure.broken_links()==0,"intact cruise fractured a load path");
+        if(!weather)require(std::abs(f.altitude_m-2410.-runways().front().threshold.alt)<.5,
+                            "steady airfoil loads changed the zero-wind trim");
         require(std::abs(f.roll_deg)<2 &&
                 std::abs(f.altitude_m-2410.-runways().front().threshold.alt)<3,"wind regression");
     }
@@ -267,6 +277,15 @@ void impact(Terrain& t){
             "missing independent engine body");
     w.advance(120*25);
     require(w.at(0).flight.agl_m>=-1.,"wreck floor");
+    if(w.at(0).end==End::shattered && w.at(0).flight.wow && !w.at(0).water_contact){
+        const auto& a=w.at(0);
+        const auto last=std::find_if(w.history.rbegin(),w.history.rend(),[](const auto& e){
+            return e.actor==0 && e.name=="breakup";
+        });
+        require(last!=w.history.rend() && Vec::between(a.geo(),last->point).length()<.01 &&
+                std::abs(last->point.alt-t.surface(last->point.lat,last->point.lon))<.01,
+                "retired wreck anchor no longer identifies the last surface contact");
+    }
 }
 
 void physics_rates_and_sas(Terrain& t){

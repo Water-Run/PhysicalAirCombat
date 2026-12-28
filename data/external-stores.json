@@ -1,0 +1,13 @@
+{
+  "tanks": [
+    {"id":17,"type":"eagle_tank", "aircraft":"F-15C",  "litres":2309.1,"dryKg":132,"radius":0.412,"length":6.03,"clearance":0.304,"center":[0,-1.055,0.18],"wing":[3.204,-1.243,0.355]},
+    {"id":18,"type":"fulcrum_tank","aircraft":"MiG-29A","litres":1500,  "dryKg":92, "radius":0.358,"length":5.24,"clearance":0.245,"center":[0,-0.857,1.548]},
+    {"id":19,"type":"tiger_tank", "aircraft":"F-20",   "litres":1041,  "dryKg":72, "radius":0.312,"length":4.73,"clearance":0.109,"center":[0,-1.035,0.46],"paired":true},
+    {"id":20,"type":"freedom_tank","aircraft":"F-5A",   "litres":567.8, "dryKg":46, "radius":0.253,"length":3.99,"clearance":0.218,"center":[0,-0.875,0.365],"paired":true},
+    {"id":21,"type":"j7_belly",    "aircraft":"J-7G",   "litres":720,   "dryKg":52, "radius":0.274,"length":4.34,"clearance":0.234,"center":[0,-1.128,0.142]},
+    {"id":22,"type":"j7_wing",     "aircraft":"J-7G",   "litres":480,   "dryKg":38, "radius":0.229,"length":4.04,"paired":true},
+    {"id":23,"type":"j12_tank",    "aircraft":"J-12",   "litres":400,   "dryKg":34, "radius":0.222,"length":3.68,"paired":true},
+    {"id":24,"type":"j10_belly",   "aircraft":"J-10A",  "litres":800,   "dryKg":61, "radius":0.284,"length":4.62,"clearance":0.139,"center":[0,-1.168,0.218]},
+    {"id":25,"type":"j10_wing",    "aircraft":"J-10A",  "litres":1600,  "dryKg":98, "radius":0.363,"length":5.52,"paired":true}
+  ]
+}

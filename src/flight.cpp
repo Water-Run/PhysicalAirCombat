@@ -35,7 +35,17 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     avionics.sensor_cooling=avionics.irst&&start.hot?1.:0.;
     commands.stores_kg=avionics.weight();
     auto carried=avionics.suspended();
-    for(int i=0;i<max_stations;++i)if(carried[i]>0.)structure.station(i,carried[i],Avionics::envelope(avionics.mounts[i].store));
+    for(int i=0;i<spec.carrier_count();++i)if(carried[i]>0.){
+        const auto& mount=avionics.mounts[i];
+        const auto half=Avionics::envelope(mount.store);
+        double seat=0.;
+        if(mount.tank()){
+            const auto rib=spec.plan.at(std::abs(mount.location.x));
+            seat=spec.body_station(i)?half.y+external_tank(mount.store)->clearance:
+                rib.point(i%2,.5,-1.).y-mount.location.y;
+        }
+        structure.station(i,carried[i],half,mount.drag_area(spec),seat);
+    }
     // All current player fighters have ejection seats. Derive support
     // from the flight profile instead of maintaining a second model list.
     escape.fitted=spec.player && spec.role==Role::fighter;
@@ -63,6 +73,14 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
         condition_at_start=std::clamp(1.-duty*duty*(veteran?.31+.19*upkeep:.042+.125*upkeep),.22,1.);
     }
     structure.age(condition_at_start,spec.service_hours>0.?hours_at_start/spec.service_hours:0.,mission.seed+index);
+    // A hot start can also be an unbalanced, prescribed impact trial.
+    // Only a converged sectional trim supplies a prior equilibrium.
+    if(start.steady_air.sectional){
+        structure.initialize_trim(start.elevator_bias);
+        auto controls=systems.state().controls;
+        controls.mounts_kg=carried;
+        elastic.equilibrate(flight,controls,structure.wing_integrity());
+    }
     leg_travel.fill(commands.gear_down?1.:0.);
     flight.leg_fraction=leg_travel;
     for(int i=0;i<3;i++)strut_travel[i]=flight.wheels[i].compression_m;
@@ -278,6 +296,15 @@ void AircraftSlot::update_wheels(){
     }
 }
 
+void AircraftSlot::align_stores(Actuators& controls){
+    for(int i=0;i<spec.carrier_count();++i){
+        auto& mount=avionics.mounts[i];
+        if(!mount.attached())continue;
+        mount.location=structure.station_point(i);
+        controls.mount_shift[i]=mount.location-spec.stations[i];
+    }
+}
+
 void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     const auto before=flight;
     if(control!=Control::computer && !escape.launched){
@@ -350,10 +377,15 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     const double cold=physical.infrared_load&&systems.state().powered?damage.infrared_health:0.;
     avionics.sensor_cooling+=(cold-avionics.sensor_cooling)*
         (-std::expm1(-fixed_dt*(cold>avionics.sensor_cooling?.056:.119)));
+    external_fuel(damage);
     a.mounts_kg=avionics.suspended();
+    a.stores_cd=avionics.drag(spec);
+    const auto carried=avionics.weight();
+    a.left_store_kg=carried[0];
+    a.right_store_kg=carried[1];
     for(int i=0;i<max_stations;++i) {
         if(structure.part(Pylon0+i).active)structure.station(i,a.mounts_kg[i]);
-        a.aero.yaw_bias-=.000009*a.mounts_kg[i]*spec.stations[i].x/spec.span_m;
+        a.aero.yaw_bias-=avionics.mounts[i].drag_area(spec)*spec.stations[i].x/(spec.area_m2*spec.span_m);
     }
     const auto& gust=air_sample.emplace(wind_across(mission,geo(),life,frame(),spec.span_m,spec.length_m));
     if(spec.sweep_range>0. && damage.hydro_health[0]>.3){
@@ -361,6 +393,7 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
         sweep=move(sweep,target,.111);
     }
     structure.aerodynamics(before,systems.state(),elastic.state(),a,gust.gradient,sweep);
+    align_stores(a);
     // Displaced oil follows hinge travel. Holding a displaced stick
     // against a stationary servo consumes leakage only.
     double litres=0.;
@@ -424,6 +457,10 @@ void AircraftSlot::enter_wreck(End why) {
 
 void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
     if(!(joules>0.) || !std::isfinite(joules))return;
+    if(part>=Pylon0 && part<part_count){
+        auto& mount=avionics.mounts[part-Pylon0];
+        if(mount.attached() && mount.tank())mount.dent(point,joules);
+    }
     // A sacrificial external member cannot dissipate the same work in
     // the centre section as a head-on fuselage or keel strike. Estimate
     // stress transmission through each remaining connection in series.
@@ -601,7 +638,9 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.qbar_pa=.5*density*f.tas_mps*f.tas_mps;
     f.mach=f.tas_mps/std::sqrt(401.87*std::max(216.65,288.15-.0065*f.altitude_m));
     f.wow=grounded;f.wheels={};
-    const auto controls=systems.update(f,commands,failures());
+    const auto damage=failures();
+    const auto controls=systems.update(f,commands,damage);
+    external_fuel(damage);
     // The free body is outside JSBSim. Debit leaks here exactly once.
     for(int i=0;i<3;++i){
         const double lost=std::min(f.tanks_kg[i],controls.leak_kg_s[i]*fixed_dt);

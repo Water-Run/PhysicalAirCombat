@@ -302,9 +302,17 @@ void Structure::remass(int id,double kg){
     }
 }
 
+Vec Structure::station_point(int index)const{
+    const auto datum=spec_.stations.at(index);
+    if(spec_.body_station(index))return datum;
+    return datum+lifting_[index%2].offset(spec_.plan,datum);
+}
+
 double Structure::station_strength(int index) const {
     // Same fitted limits for flight, runway and wreck contacts. Installed
     // mass changes the demand, never the strength of the support.
+    const auto& station=parts_.at(Pylon0+index);
+    if(station.lug_area_m2>0.)return section_material(spec_,Pylon0+index).yield*station.lug_area_m2;
     return (index<2?272.:124.)*1.5*gravity*spec_.limit_g;
 }
 
@@ -314,7 +322,8 @@ double Structure::contact_limit(int id,Vec point,Vec demand,Bearing& carried){
     const auto i=id-Pylon0;
     auto anchor=spec_.stations[i];
     const auto rib=spec_.plan.at(std::abs(anchor.x));
-    anchor.y=rib.point(i%2,.5,-1.).y;
+    anchor.y=p.lug_area_m2>0.?p.center.y+p.half.y:rib.point(i%2,.5,-1.).y;
+    anchor+=station_point(i)-spec_.stations[i];
     const auto moment=(point-anchor).cross(demand);
     const auto equivalent=[&](double scale){
         return (carried.force+demand*scale).length()+(carried.moment+moment*scale).length()/.864;
@@ -344,7 +353,7 @@ double Structure::contact_limit(int id,Vec point,Vec demand,Bearing& carried){
     return scale;
 }
 
-void Structure::station(int index,double kg,Vec envelope){
+void Structure::station(int index,double kg,Vec envelope,double drag_m2,double tank_seat){
     if(index<0||index>=max_stations||!std::isfinite(kg)||kg<0.||kg>3000.)
         throw std::invalid_argument("Invalid hardpoint load");
     const auto id=Pylon0+index;
@@ -353,11 +362,16 @@ void Structure::station(int index,double kg,Vec envelope){
     if(!p.active){
         if(kg<=0.)return;
         const bool tip=(index==2 || index==3) && (spec_.id=="F-20" || spec_.id=="F-5A" || spec_.id=="F-5E");
-        const double hardware=tip?13.7:index<2?32.8:21.6;
-        const Vec position=spec_.stations[index]+Vec{tip?(index%2?-.086:.086):0.,tip?0.:.157,.011};
+        const bool cradle=tank_seat>0.;
+        const double hardware=cradle?18.+56.*envelope.x:tip?13.7:index<2?32.8:21.6;
+        const double height=cradle?.5*(tank_seat+envelope.y):tip?0.:.157;
+        const Vec position=spec_.stations[index]+Vec{tip?(index%2?-.086:.086):0.,height,.011};
+        // A wet carrier has its own pair of fitted steel fittings. Section
+        // and bearing strength stay fixed when the tank is drained or shed.
+        if(cradle)p.lug_area_m2=.00041*envelope.x;
         const int base=std::abs(position.x)<spec_.plan.ribs[spec_.plan.division].span?RootL:WingL;
         const int support=spec_.body_station(index)?Keel:base+(index%2);
-        module(id,support,position,{tip?.083:.072,tip?.055:.167,.79});
+        module(id,support,position,{tip?.083:.072,cradle?std::max(.025,height-envelope.y):tip?.055:.167,.79});
         // The station frame is part of empty equipped mass. Its store is
         // an additional JSBSim point mass, never counted in the dry tensor.
         remass(Keel,parts_[Keel].mass-hardware);
@@ -367,8 +381,8 @@ void Structure::station(int index,double kg,Vec envelope){
         baseline_mass_[Keel]-=hardware;
         baseline_mass_[id]=hardware;
     }
-    if(kg<=0.)p.payload_half={};
-    else if(envelope.squared()>0.)p.payload_half=envelope;
+    if(kg<=0.){p.payload_half={};p.payload_drag_m2=0.;}
+    else if(envelope.squared()>0.){p.payload_half=envelope;p.payload_drag_m2=drag_m2;}
     if(kg!=p.payload){
         const double hardware=p.mass-p.payload;
         p.payload=kg;
@@ -864,14 +878,14 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
     for(int i=0;i<max_stations;++i){
         auto& store=parts_[Pylon0+i];
         if(!store.active || store.detached)continue;
-        const auto arm=spec_.stations[i];
+        const auto arm=station_point(i);
         Vec acceleration=f.acceleration;
         acceleration.y=g;
         acceleration+=rotating(arm);
         // The mounted mass loads its two lugs in the rotating frame. The
         // force in the slipstream is resolved about the actual span station.
         const double q=std::clamp(f.qbar_pa,0.,220000.);
-        const double drag_area=.0037+spec_.area_m2*.000009*store.payload;
+        const double drag_area=.0037+(store.payload_drag_m2<0.?spec_.area_m2*.000009*store.payload:store.payload_drag_m2);
         const Vec air{q*drag_area*std::sin(f.beta_deg*radians)*2.6,
                       q*drag_area*std::sin(f.alpha_deg*radians)*1.68,q*drag_area};
         const Vec reaction=air-acceleration*store.mass;
@@ -884,7 +898,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
             loads[WingL+i%2].y+=.41*store.payload*g;
         }
         const double nominal=station_strength(i);
-        const Vec eccentric=arm-store.center;
+        const Vec eccentric=spec_.stations[i]-store.center;
         const double moment=eccentric.cross(reaction).length();
         const double ratio=(reaction.length()+moment/.864)/nominal;
         store.load_factor=ratio;
