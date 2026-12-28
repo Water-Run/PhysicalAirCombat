@@ -306,6 +306,7 @@ func _show(i:int,jump:bool,wall:float=0.)->void:
     var row:=tape.result(i)
     if row.is_empty():
         playing=false
+        scene.pause(true)
         notices.text="记录不完整，已停在最后一个有效帧"
         return
     var delta:=0.
@@ -316,6 +317,7 @@ func _show(i:int,jump:bool,wall:float=0.)->void:
             else:scene.camera.force_sync=true
         scene.reset_effects()
         scene.sound.reset()
+        scene.sound.prime_clock(speed)
     elif cursor>=0:
         delta=(ticks[i]-ticks[cursor])/hz_rate
         # Include every event crossed at fast forward or a low draw rate.
@@ -376,7 +378,12 @@ func _process(dt:float)->void:
             selection_pending=false
             scene.present(frame,0.,"",false)
     if cursor<0:return
-    if playing:time_pos+=minf(dt,.15)*hz_rate*speed
+    if playing:
+        # Advance on the tape clock even when no new keyframe is due,
+        # while the free camera keeps its own unscaled input time.
+        var elapsed:=minf(dt,.15)*speed
+        scene.sound.advance_clock(elapsed,dt,speed,hz_rate)
+        time_pos+=elapsed*hz_rate
     var next:=tape.at_tick(floori(time_pos)) if playing else cursor
     if next<=cursor:
         if scene.observer.photo:scene.present(frame,0.,"",false,dt)

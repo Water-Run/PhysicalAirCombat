@@ -163,6 +163,74 @@ inline double level_from_power(double value,double reference){
     return value>0.?std::sqrt(value/(value+reference)):0.;
 }
 
+// Passive radiation fit. The positive lobes, inertial response and
+// turbulence are parts of one source, never extra mechanical work.
+struct BurstField {
+    double width=0.,body_s=0.,tail_s=0.,band_hz=0.;
+    double front=0.,body=0.,edge=0.,tail=0.,tearing=0.;
+};
+struct BreakResponse {
+    BurstField field;
+    double gain=0.,coherence=0.,loss=0.;
+};
+
+// Finite sheet or beam striking another surface. The section's acoustic
+// transit time broadens the leading edge. Larger spans and entrained mass
+// lower the broad radiation band. Plastic deformation, free edges and
+// dissipative work dephase the few coherent modes of an ideal plate.
+inline BreakResponse crushing(SectionMaterial mat,Vec half,double kg,double liquid,
+                              double work,double opening,double plastic,const Medium& air,
+                              const Resonance& mode,bool torn){
+    if(!(work>0. && kg>0. && mat.density>0. && mat.young>0. && mode.elastic_j+mode.friction_j>0.))return {};
+    std::array<double,3> d{2.*half.x,2.*half.y,2.*half.z};
+    std::sort(d.begin(),d.end());
+    const double span=d[2],area=d[1]*span;
+    if(!(d[0]>0. && area>0.))return {};
+    const double mass=kg+std::max(0.,liquid);
+    const double strain=level_from_power(work,kg*mat.specific_work());
+    const double damage=saturate(strain+plastic+opening/area);
+    const double speed=std::sqrt(2.*work/mass);
+    const double acoustic=std::sqrt(mat.young/mat.density);
+    const double width=std::clamp(1.65*span/acoustic+.00065,.00065,.018);
+    const double radius=std::sqrt(area/std::numbers::pi);
+    const double band=std::clamp(air.c/(2.*std::numbers::pi*(.29+.4*radius))*
+                                 std::sqrt(kg/mass),26.,171.);
+    const double transit=span/air.c;
+    const double body=std::clamp(.023+1.6*transit+.003*std::sqrt(mass)/(1.+speed*.17),.028,.217);
+    const double tail=std::clamp(body*1.72+.48*transit,.045,.39);
+    // A torn-off flake's fracture work measures the cost of breaking
+    // bonds, not a second collision at full closing speed. Its radiating
+    // area and work recoverable as vibration are both limited.
+    const double coupling=level_from_power(mass,15.)*level_from_power(area,.12);
+    const double elastic=std::sqrt(mode.elastic_j/work);
+    const double grain=level_from_power(speed,5.);
+    const double level=level_from_power(work,4300.)*std::pow(work/62000.,.215);
+    const double field=std::min(4.2,level*coupling)*(torn?elastic:1.);
+    const double coherent=(1.-.88*damage)*std::min(1.,elastic/.18);
+    return {{width,body,tail,band,.79,.258,.111+.129*grain,.062+.042*damage,.36+.64*damage},
+            field,coherent,(1.+2.7*damage)/body};
+}
+
+// The expansion time is tied to the volume released against ambient
+// pressure. A slower turbulent wake follows the radiating front. These
+// are effective timescales, not a prediction of real blast overpressure.
+inline BurstField expansion(const Medium& air,double joules){
+    const double w=pulse_seconds(air,joules);
+    if(!(w>0.))return {};
+    const double radius=w*air.c;
+    const double turnover=std::sqrt(radius/gravity);
+    const double band=std::clamp(1./(2.*std::numbers::pi*w),29.,124.);
+    return {w,std::clamp(7.8*w+.172*turnover,.05,.38),
+              std::clamp(14.*w+.62*turnover,.16,1.1),band,1.09,.27,.164,.228};
+}
+
+// Characteristic fire diameter D* from NIST SP 1019 (plume length
+// scale only). The acoustic turnover and entrainment are listening fits.
+inline double fire_diameter(double heat_w,const Medium& air){
+    if(!(heat_w>0.) || !(air.density>0.))return 0.;
+    return std::pow(heat_w/(air.density*1005.*air.temperature_k*std::sqrt(gravity)),.4);
+}
+
 // The same simply supported plate used for impulsive ringing, evaluated
 // on a square between supports. This is a local surface mode; do not
 // substitute the overall airframe dimensions for missing panel data.

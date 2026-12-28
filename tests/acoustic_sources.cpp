@@ -97,6 +97,82 @@ Recording render(Scene& scene,std::string name,Write edit,int frames=114){
     return recording;
 }
 
+// Normalized waveform checks: independent of the output device's gain.
+double duration90(const Recording& r){
+    double sum=0.;
+    for(std::size_t i=0;i<r.samples.size();++i){
+        const auto sample=r.samples[i];
+        sum+=sample.left*sample.left+sample.right*sample.right;
+        if(sum>=.9*(r.left+r.right))return (double(i)-r.first)/sample_rate;
+    }
+    return 0.;
+}
+
+double coherent_share(const Recording& r,double hz){
+    const auto begin=std::size_t(r.first);
+    constexpr int n=sample_rate*15/100;
+    require(begin+n<=r.samples.size(),"short recording");
+    const double a=2.*std::cos(2.*std::numbers::pi*hz/sample_rate);
+    double x=0.,y=0.,power=0.;
+    for(int i=0;i<n;++i){
+        const auto f=r.samples[begin+i];
+        const double sample=f.left+f.right;
+        power+=sample*sample;
+        const double value=sample+a*x-y;
+        y=x;x=value;
+    }
+    return 2.*(x*x+y*y-a*x*y)/(n*std::max(1.e-18,power));
+}
+
+void plume_tests(Scene& scene){
+    auto sample=[&](const char* name,int count,double radius,double watts,double sign,double hot){
+        return render(scene,name,[&](int i,Json& p,Observer& eye){
+            eye.offset={};
+            auto& clouds=p["plumes"]=Json::array();
+            if(i<=12)return;
+            for(int j=0;j<count;++j){
+                const auto power=i<=24?0.:watts;
+                clouds.push_back({{"id",j+1},{"owner",0},{"part",WingR},{"position",position({sign*34.,0.,0.})},
+                    {"velocity",{0.,0.,0.}},{"age",(i-12)/60.},{"radius",radius},
+                    {"thermalKg",hot/count},{"burnW",power/count}});
+            }
+        },70);
+    };
+    const auto first=sample("plume",1,3.,64.e6,1.,.84);
+    const auto split=sample("plume-divided",64,3.,64.e6,1.,.84);
+    const auto large=sample("plume-diffuse",1,9.,64.e6,1.,.84);
+    const auto left=sample("plume-left",1,3.,64.e6,-1.,.84);
+    const auto cold=sample("plume-cold",1,3.,0.,1.,.84);
+    require(first.right>first.left*4. && left.left>left.right*4.,"plume does not follow its moving position");
+    require(first.first>=sample_rate*.48 && first.first<sample_rate*.52,"plume did not propagate from its centre");
+    require(first.metrics.burning_w==64.e6 && first.metrics.pressure_pulses==0 && cold.peak==0.,
+            "retained heat caused a second flash or lost its source power");
+    require(!first.same(large) && std::abs(first.rms()-split.rms())<.00001 &&
+            split.metrics.burning_w==first.metrics.burning_w,"cloud size or energy budget ignored");
+}
+
+void callback_timing(Scene& scene){
+    // Submit several physical updates per audio callback as in slow motion.
+    const auto pulses=[&](int batch){
+        Recording rec;
+        scene.clear();
+        for(int i=0;i<=108;++i){
+            auto p=base(i*8);
+            if(i==13 || i==15){
+                auto e=event("fuel_flash",1.);
+                e["seq"]=i;e["tick"]=i*8-5;e["fraction"]=.25;e["sourceJ"]=2950000.;
+                p["events"]=Json::array({e});
+            }
+            scene.listen(p.dump(),{{},{1.,0.,0.},{},false});
+            if(!i)scene.mix({});
+            else if(i%batch==0)rec.capture(scene,batch*block);
+        }
+        return rec;
+    };
+    const auto on_time=pulses(1),queued=pulses(4);
+    require(on_time.metrics.pressure_pulses==2 && on_time.same(queued),"queued pulses collapsed onto a single sample");
+}
+
 void impacts(Scene& scene){
     auto collision=[&](const char* name,SectionMaterial material,double work,double kg,double opening,Vec point=Vec{}){
         return render(scene,name,[&](int i,Json& packet,Observer& eye){
@@ -123,6 +199,8 @@ void impacts(Scene& scene){
     const auto torn=collision("contact-torn",aluminium,36000.,24.,.27);
     const auto repeat=collision("contact-repeat",aluminium,36000.,24.,0.);
     require(quiet.peak==0. && light.rms()>0. && hard.rms()>2.*light.rms(),"contact not driven by work");
+    require(coherent_share(hard,hard.metrics.plate_hz)<.065 && duration90(hard)<.095,
+        "contact dominated by a long single sheet mode");
     require(hard.metrics.contacts==1 && hard.metrics.pressure_pulses==0,"mechanical contact duplicated or detonated");
     require(hard.metrics.mode_hz>1.25*strut.metrics.mode_hz && torn.metrics.mode_hz<hard.metrics.mode_hz,
             "material/remaining area did not affect the mode");
@@ -214,6 +292,8 @@ void propagation(Scene& scene){
     const auto open=pressure("flash-open",101325.,0.,1.85e6,true,1.);
     const auto breach=pressure("flash-breached",101325.,0.,1.85e6,true,0.,.37);
     require(thin.rms()<dense.rms() && thin.metrics.pulse_s>dense.metrics.pulse_s,"static pressure absent from pulse");
+    require(duration90(dense)>.19 && duration90(dense)>1.45*duration90(weak),
+            "expansion lost its pressure-dependent broad tail");
     require(weak.rms()<dense.rms() && weak.metrics.pulse_s<dense.metrics.pulse_s,"released energy absent from pulse");
     require(closed.rms()<breach.rms() && breach.rms()<open.rms(),"cabin seal did not filter exterior wave");
     require(pressure("flash-zero",101325.,0.,0.).peak==0.,"zero release emitted pressure");
@@ -670,6 +750,8 @@ int main(int argc,char** argv){
             return 0;
         }
         impacts(scene);
+        plume_tests(scene);
+        callback_timing(scene);
         external_tanks(scene);
         propagation(scene);
         mechanisms(scene);

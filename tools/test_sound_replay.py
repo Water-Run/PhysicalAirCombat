@@ -28,11 +28,14 @@ def main():
     parser.add_argument("--output", type=Path, default=ROOT / "local/acoustic-review")
     args = parser.parse_args()
     cases = [("MiG-29A", False), ("B737-800", False), ("B737-800", True), ("F-15C", False)]
+    with tempfile.TemporaryDirectory(prefix="pac-clock-") as profile:
+        run([args.godot, "--headless", "--audio-driver", "Dummy", "--disable-crash-handler",
+             "--path", str(ROOT / "native"), "-s", "res://tests/sound_clock.gd"], profile)
     for model, high in cases:
         destination = args.output / "height39" if high else args.output
         extra = ["--height39"] if high else []
         with tempfile.TemporaryDirectory(prefix="pac-sound-") as profile:
-            run([args.godot, "--headless", "--disable-crash-handler", "--path", str(ROOT / "native"),
+            run([args.godot, "--headless", "--audio-driver", "Dummy", "--disable-crash-handler", "--path", str(ROOT / "native"),
                  "-s", "res://tests/audio_tape.gd", "--", model, *extra], profile)
             live, = Path(profile).rglob("acoustic-fixture/live.txt")
             run([str(args.renderer.resolve()), str(ROOT), str(destination.resolve()),

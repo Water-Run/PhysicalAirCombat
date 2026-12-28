@@ -814,6 +814,7 @@ func _fly(remote:bool)->void:
     driver.start(frame.state)
     driver.hotas.active=true
     runtime_speed=run_config.get("trialSpeed",1.)
+    flight.sound.prime_clock(runtime_speed)
     step_cost_us=0.
     accumulator=0.
     network_delta=0.
@@ -896,6 +897,7 @@ func _local(dt:float)->void:
         driver.look=Vector2.ZERO
         if flight.observer.photo:flight.observer.move(flight,dt)
         else:flight.present_camera(frame,dt)
+        flight.sound.advance_clock(0.,dt,runtime_speed,sim_hz)
         hud.apps.rate_sample(dt,0.,runtime_speed)
         return
     var budget:=int(LOCAL_BUDGET_US*maxf(runtime_speed,1.))
@@ -932,6 +934,7 @@ func _local(dt:float)->void:
             audio_frame.erase("burnSites")
             packet=JSON.stringify(audio_frame,"",false,true)
     accumulator-=steps
+    flight.sound.advance_clock(steps*inv_hz,dt,runtime_speed,sim_hz)
     hud.apps.rate_sample(dt,steps*inv_hz,runtime_speed)
     var elapsed:=Time.get_ticks_usec()-started
     var cost:=float(elapsed)/steps
@@ -1006,6 +1009,7 @@ func _end_replay()->void:
         _menu()
         return
     mode=State.PAUSE
+    flight.sound.prime_clock(runtime_speed)
     flight.reset_camera()
     flight.switch(held_view)
     flight.present(frame,0.,packet,false)
@@ -1138,12 +1142,17 @@ func _snapshot(value:Dictionary,raw:String)->void:
     pending=value
 
 func _remote(dt:float)->void:
+    network_clock+=dt
     network_delta+=dt
     if network_delta>=1./60. and not frame.is_empty():
         if mode==State.REMOTE and room.controlled:
             room.transmit(driver.sample(network_delta),driver.drain(),int(frame.tick))
         network_delta=0.
     if not pending.is_empty():
+        var hz:=maxf(1.,float(pending.get("hz",480.)))
+        var advanced:=maxf(0.,float(pending.tick-frame.tick)/hz)
+        flight.sound.advance_clock(advanced,network_clock,1.,hz)
+        network_clock=0.
         frame=pending
         packet=network_packet
         pending={}

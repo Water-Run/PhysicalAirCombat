@@ -47,6 +47,10 @@ def render(source, output):
         filename = stem + ".wav"
         pcm(source / filename, round(RATE * duration))
         shutil.copyfile(source / filename, output / filename)
+    sideline = source / "sideline-737.wav"
+    if sideline.is_file():
+        pcm(sideline, 9 * RATE)
+        shutil.copyfile(sideline, output / sideline.name)
     shutil.copyfile(source / "acoustics.png", output / "acoustics.png")
 
 
