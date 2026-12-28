@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
+const BOOK=preload("res://handbook.gd")
 ## The handbook has its own camera and never changes the flight plan.
 const C=preload("res://carbon.gd")
 const GEO=preload("res://geo.gd")
@@ -107,8 +108,11 @@ func setup(fields:Array,index:int,atlas:Texture2D)->void:
     for i in fields.size():
         if fields[i].id==f.id:switchers.append(i)
     C.full(self,readout)
-    C.label(readout,p.place+"    /    "+f.id,pad,12.,left,30.,16,C.PALE,2)
-    C.label(readout,f.name+"机场",pad,39.,left,top-44.,31 if narrow else 36,C.INK,1)
+    C.divider(readout,0.,0.,size.x,size.y,BOOK.paper())
+    C.label(readout,BOOK.words("飞行手册    /    机场","飛行手冊    /    機場","FLIGHT MANUAL    /    Airfields")+
+        "    /    "+p.place+"    ·    "+f.id,pad,12.,left,30.,14,C.PALE,1)
+    var title:=C.label(readout,f.name+BOOK.words("机场","機場"," Airport"),pad,39.,left,top-44.,31 if narrow else 35,C.INK)
+    title.add_theme_font_override("font",BOOK.serif(true))
     for j in switchers.size():
         var next_index:int=switchers[j]
         var r:Dictionary=fields[next_index]

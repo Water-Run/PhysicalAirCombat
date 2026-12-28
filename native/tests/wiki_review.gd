@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends SceneTree
+## The actual manual router, index and private stand. With --capture on a
+## graphical test desktop, save review images to build/pictures/handbook/.
+## Optional --small, --dim, --tw and --en. No user profiles are opened.
+const HOME=preload("res://home.gd")
+const BAY=preload("res://bay.gd")
+const IDS=preload("res://aircraft_inventory.gd")
+const N=preload("res://designations.gd")
+var repo:=ProjectSettings.globalize_path("res://../")
+var folder:=repo+"build/pictures/handbook/"
+var app:=HOME.new()
+var bus:=BAY.new()
+var sim:RefCounted
+var fail:=0
+var shots:=false
+var tag:=""
+
+func _initialize()->void:
+    create_timer(60.).timeout.connect(quit.bind(4))
+    call_deferred("run")
+
+func check(result:bool,why:String)->void:
+    if not result:
+        push_error(why)
+        fail+=1
+
+func shot(id:String)->void:
+    for _i in 4:await process_frame
+    if shots:
+        await RenderingServer.frame_post_draw
+        check(root.get_texture().get_image().save_png(folder+tag+id+".png")==OK,"image "+id)
+
+func run()->void:
+    shots=OS.get_cmdline_user_args().has("--capture") and DisplayServer.get_name()!="headless"
+    if shots:DirAccess.make_dir_recursive_absolute(folder)
+    var small:=OS.get_cmdline_user_args().has("--small")
+    var lang:="zh_TW" if OS.get_cmdline_user_args().has("--tw") else "en" if OS.get_cmdline_user_args().has("--en") else "zh_CN"
+    var dim:=OS.get_cmdline_user_args().has("--dim")
+    tag=lang+("-small-" if small else "-")+("dark-" if dim else "light-")
+    root.content_scale_size=Vector2i(1240,720) if small else Vector2i(1600,900)
+    var data:=repo+"data"
+    sim=ClassDB.instantiate("FlightRuntime")
+    if sim==null or not sim.open(data):quit(2);return
+    var info:Dictionary=JSON.parse_string(sim.exchange('{"op":"info"}'))
+    var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))
+    var inventory:=IDS.scan(info.aircraft,profiles,data)
+    preload("res://performance.gd").install(data)
+    root.add_child(bus)
+    bus.data_root=data
+    root.add_child(app)
+    app.size=Vector2(root.content_scale_size)
+    app.preferences={"language":lang,"palette":0 if dim else 1,"accent":0}
+    N.configure(app.preferences)
+    app.charts=profiles
+    app.fields=JSON.parse_string(FileAccess.get_file_as_string(data+"/airfields.json"))
+    app.runtime=sim
+    app.bay=bus
+    app.config={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75}
+    app.catalog=inventory.models
+    app.aircraft_options.assign(inventory.pilots)
+    app.wiki.build(profiles,app.catalog)
+    app.section=4
+    app.book.file=""
+    app.ready_ui=true
+    var original:=app.config.duplicate(true)
+    app.redraw_page()
+    await shot("index")
+    var index:=app.reader.get_node("HandbookHome")
+    index.find_child("PlannedAircraft",true,false).pressed.emit()
+    await shot("F-20")
+    var page=app.reader.get_node("AircraftGuide")
+    check(page.article!=null and page.article.visible,"aircraft must open on the article")
+    page.article.get_node("InspectModel").pressed.emit()
+    await shot("bench")
+    check(page.model_view.visible and app.manual_back() and page.article.visible,"return from 3D")
+    var view:=page.article.find_child("ReferenceView",true,false) as Button
+    if view:
+        view.pressed.emit()
+        await shot("zoom")
+        check(is_instance_valid(page.article.zoom) and app.manual_back() and page.article.visible,"photo return")
+    app.reader.get_node("BookmarkArticle").pressed.emit()
+    app.shelf._filter(3)
+    check(app.shelf.items.size()==1 and app.shelf.items.has("air/F-20"),"saved entry")
+    app.shelf._filter(1)
+    app.shelf.query.text="9.12"
+    app.shelf.render()
+    check(app.shelf.first=="air/MiG-29A","aircraft variant search")
+    app.shelf._filter(2)
+    check(app.shelf.items.has("wiki/aileron") and not app.shelf.items.has("air/F-20"),"topic filter")
+    app.shelf._filter(0)
+    page.article.scroll.scroll_vertical=167
+    app._wiki_follow("wiki/aileron")
+    check(app.manual_back(),"missing article state")
+    for _i in 3:await process_frame
+    page=app.reader.get_node("AircraftGuide")
+    check(page.article.visible and page.article.scroll.scroll_vertical==167,"return lost reading position")
+    page.article.get_node("OpenSection2").pressed.emit()
+    check(page.current==2 and page.scroll.visible,"engine chapter")
+    page.get_node("ReturnArticle").pressed.emit()
+    check(page.article.visible,"return from chapter")
+    app.shelf.toggle.pressed.emit()
+    for _i in 3:await process_frame
+    check(app.shelf.compact and app.reader.get_node("AircraftGuide").article.visible,"fold directory")
+    app.shelf.toggle.pressed.emit()
+    for key in ["air/MiG-29A","air/J-7G","air/J-8I","air/B737-800","air/A340-313","wiki/engine-F404-GE-100","wiki/aileron","load/5"]:
+        if not app.book.rows.has(key):continue
+        app._wiki_follow(key)
+        await shot(key.replace("/","-"))
+        if key=="wiki/aileron":
+            var diagram=app.reader.find_child("DiagramPosition",true,false)
+            if diagram:diagram.value=.17
+            app._wiki_follow("wiki/roll")
+            check(app.manual_back() and app.entry==key,"knowledge navigation")
+            if diagram:
+                check(is_equal_approx(app.reader.find_child("DiagramPosition",true,false).value,.17),"diagram position")
+        else:
+            var node_name:="StoreManual" if key.begins_with("load/") else "WikiPage" if key.begins_with("wiki/") else "AircraftGuide"
+            var active=app.reader.get_node_or_null(node_name)
+            check(active!=null and active.article!=null and active.article.visible,"model reader "+key)
+    app.shelf._filter(4)
+    check(app.shelf.first==app.entry,"recent ordering")
+    app.shelf.get_node("ManualHome").pressed.emit()
+    check(app.entry=="start" and app.config==original,"manual changed flight plan")
+    app.free()
+    bus.free()
+    sim.close()
+    print("reader review ",tag," failures ",fail)
+    quit(int(fail>0))

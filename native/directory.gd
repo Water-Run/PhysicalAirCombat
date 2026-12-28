@@ -115,14 +115,18 @@ func setup(title:String,rows:Array,selection:String,value:String,_day:bool)->voi
     toggle.tooltip_text="展开"+title+"目录" if compact else "收起目录"
     toggle.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
     if compact:return
-    C.label(self,title,19.,8.,size.x-133. if book!=null else size.x-84.,47.,23,C.INK,1)
     if book!=null:
-        C.button(self,"首页",size.x-125.,11.,68.,43.,func():
+        var index:=C.label(self,BOOK.words("目录","目錄","Contents"),18.,6.,size.x-154.,48.,25,C.INK)
+        index.add_theme_font_override("font",BOOK.serif(true))
+    else:C.label(self,title,19.,8.,size.x-84.,47.,23,C.INK,1)
+    if book!=null:
+        C.button(self,BOOK.words("卷首","卷首","Home"),size.x-134.,11.,78.,43.,func():
             _filter(BOOK.Filter.ALL)
             picked.emit("start"),"ghost","",15).name="ManualHome"
     query=LineEdit.new()
     query.name="Search"
-    query.placeholder_text="搜索名称、缩写或关键词"
+    query.placeholder_text="搜索名称、缩写或关键词" if book==null else BOOK.words(
+        "检索机型、术语或年代","檢索機型、術語或年代","Find an aircraft, term or year")
     query.clear_button_enabled=true
     query.text=value
     C.place(self,query,14.,62.,size.x-28.,42.)
@@ -130,12 +134,16 @@ func setup(title:String,rows:Array,selection:String,value:String,_day:bool)->voi
     query.text_submitted.connect(func(_s):if not first.is_empty():picked.emit(first))
     var head:=106.
     if book!=null:
-        var width:=(size.x-26.)/BOOK.FILTERS.size()
-        for i in BOOK.FILTERS.size():
-            var filter_btn:=C.button(self,BOOK.FILTERS[i],14.+width*i,112.,width-2.,35.,_filter.bind(i),"ghost","",14)
+        var options:=[BOOK.words("全部","全部","All"),BOOK.words("模型","模型","Models"),
+            BOOK.words("知识","知識","Reference"),BOOK.words("收藏","收藏","Saved"),BOOK.words("最近","最近","Recent")]
+        for i in options.size():
+            var width:=(size.x-26.)/(3. if i<3 else 2.)
+            var filter_btn:=C.button(self,options[i],14.+width*(i if i<3 else i-3),112. if i<3 else 151.,
+                width-2.,37.,_filter.bind(i),"ghost","" if i<3 else "checkmark" if i==3 else "renew",15)
             filter_btn.name="Filter"+str(i)
+            if i==2 and width<96.:filter_btn.add_theme_font_size_override("font_size",13)
             filters.append(filter_btn)
-        head=149.
+        head=189.
     count=C.label(self,"",18.,head,size.x-34.,31.,14,C.MUTED,2)
     scroll=ScrollContainer.new()
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -174,6 +182,7 @@ func render()->void:
     var grouped:=not searching
     if book!=null:
         source=book.filtered(source)
+        if not searching:source=source.filter(func(row):return row[0]!="start")
         grouped=grouped and book.filter not in [BOOK.Filter.RECENT,BOOK.Filter.SAVED]
         for i in filters.size():C.skin(filters[i],"selected" if i==book.filter else "ghost")
     var counts:={}
@@ -194,14 +203,14 @@ func render()->void:
         if grouped and category!=row[1]:
             category=row[1]
             var collapsed:=bool(hidden_groups.get(category,false))
-            var head:=C.button(list,category+"    "+str(counts[category]),0.,0.,size.x-36.,34.,
+            var head:=C.button(list,(BOOK.subject(category) if book!=null else category)+"    "+str(counts[category]),0.,0.,size.x-36.,34.,
                 _flip.bind(category),"inline","arrow--right" if collapsed else "chevron--down",14)
             head.custom_minimum_size.y=34.
             head.alignment=HORIZONTAL_ALIGNMENT_LEFT
             head.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
             head.tooltip_text="展开" if collapsed else "收起"
         if grouped and hidden_groups.get(category,false):continue
-        var label_:String=row[1]+"  /  "+row[2] if not grouped else row[2]
+        var label_:String=(BOOK.subject(row[1]) if book!=null else row[1])+"  /  "+row[2] if not grouped else row[2]
         if first.is_empty():first=row[0]
         var btn:=C.button(list,label_,0.,0.,size.x-36.,39.,picked.emit.bind(row[0]),"ghost","",16)
         if book!=null or searching:
@@ -220,5 +229,7 @@ func render()->void:
     count.text=("%d 项匹配" if searching else "%d 项")%filtered.size() if filtered.size() else "没有匹配项，试试更短的关键词"
     if book!=null and filtered.is_empty() and not searching:
         count.text="尚未收藏词条" if book.filter==BOOK.Filter.SAVED else "暂无阅读记录"
+    if book!=null and not filtered.is_empty():
+        count.text=BOOK.words("%d 条词目","%d 條詞目","%d entries")%filtered.size()
     select(active)
     scroll.scroll_vertical=0

@@ -4,6 +4,7 @@ extends "res://wiki_model.gd"
 ## from the flight model and its performance tables.
 const LABELS=preload("res://designations.gd")
 const ARCHIVE=preload("res://wiki_history.gd")
+const PHOTO=preload("res://handbook_photo.gd")
 var story_code:=""
 const PERFORMANCE=preload("res://performance.gd")
 const LANDING=preload("res://landing_lab.gd")
@@ -185,13 +186,10 @@ func _finish_aircraft(code:String)->void:
         tabs.back().text="历史" if LABELS.locale=="zh_CN" else "歷史" if LABELS.locale=="zh_TW" else "History"
 
 func _still()->Texture2D:
-    if not ARCHIVE.STILLS.has(story_code):return null
-    var path:="res://gallery/"+str(ARCHIVE.STILLS[story_code][0])+".webp"
-    if not ResourceLoader.exists(path):return null
-    return load(path) as Texture2D
+    return PHOTO.texture(story_code)
 
 func _story(y:=14.)->float:
-    if not ARCHIVE.STILLS.has(story_code):return super._story(y)
+    if not ARTICLE.FORM.has(story_code):return super._story(y)
     # Keep the uncut aspect ratio and use the actual measured caption
     # height. The first two paragraphs wrap alongside the photo on desktop.
     var available:=span-58.
@@ -210,11 +208,15 @@ func _story(y:=14.)->float:
         picture.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
         picture.mouse_filter=MOUSE_FILTER_IGNORE
         C.place(panel,picture,x,y,w,h)
-        var caption:=ARCHIVE.still_caption(story_code,LABELS.locale)
+        var caption:=PHOTO.caption(story_code)+"\n"+PHOTO.credit(story_code)
         bottom=BOOK.paragraph(panel,caption,x,y+h+8.,w,15,C.MUTED,heights)+14.
         heights.back().name="HistoryCaption"
         if wide:col+=w+26.
         else:y=bottom
+    else:
+        y=BOOK.paragraph(panel,BOOK.words("尚未收录获准使用的照片。","尚未收錄獲准使用的照片。",
+            "No licensed photograph available."),col,y,available,15,C.MUTED,heights)+14.
+        heights.back().name="HistoryCaption"
     for i in history.size():
         if i==2:
             y=maxf(y,bottom)

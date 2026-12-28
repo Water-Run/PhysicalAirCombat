@@ -248,33 +248,9 @@ const AIR_EN:={
         ["Sources","Rostec, United Engine Corporation, TASS and the Tolmachevo Airport aviation museum."]]
 }
 
-# Renderer stills illustrate the model. Scene dates and scenery are not historical evidence.
-const STILLS:={
-    "F-20":["tiger-cloud","虎鲨在云顶转弯。两侧进气道在机身内汇合，尾部只有一个大直径喷口。","虎鯊在云頂轉彎。兩側進氣道在機身內匯合，尾部只有一個大直徑噴口。","The Tigershark banks over the clouds. Two side intakes feed the single engine visible from the rear."],
-    "MiG-29A":["fulcrum-turn","转弯中的米格-29A。翼根边条从座舱两旁向后展开，双垂尾分列发动机舱上方。","轉彎中的米格-29A。翼根邊條從座艙兩旁向後展開，雙垂尾分列發動機艙上方。","A MiG-29A in a bank. The wing roots sweep back from the cockpit towards the widely spaced fins."],
-    "F-15C":["eagle-formation","三架 F-15C 在云层上方编队。迎着斜阳看，双垂尾和两台发动机的轮廓格外清楚。","三架 F-15C 在云層上方編隊。迎著斜陽看，雙垂尾和兩臺發動機的輪廓格外清楚。","Three F-15Cs above the clouds. Low sunlight picks out the paired fins and exhausts."],
-    "F-5A":["freedom-cloud","自由战士掠过云层。小巧的侧进气口位于座舱后方，短翼与细长机身相接。","自由戰士掠過云層。小巧的側進氣口位於座艙後方，短翼與細長機身相接。","A Freedom Fighter above the clouds. The small side intakes sit just behind the cockpit."],
-    "J-7G":["fishcan-turn","歼-7G 在河道上空转弯。沿机翼前缘从翼根向外看，可以找到后掠角改变的折点。","殲-7G 在河道上空轉彎。沿機翼前緣從翼根向外看，可以找到後掠角改變的折點。","A bank over the river reveals the change in sweep along each leading edge of the J-7G."],
-    "J-8I":["finback-blue","歼-8I 沿海岸转弯。细长的空速管从环形进气口下方伸出，机头两侧没有进气口。","殲-8I 沿海岸轉彎。細長的空速管從環形進氣口下方伸出，機頭兩側沒有進氣口。","The J-8I turns over the coast. Its long probe projects below the circular nose intake."],
-    "J-10A":["dragon-turn","大坡度转弯让鸭翼和主翼同时进入视野。两片鸭翼位于进气口上方、主翼前缘之前。","大坡度轉彎讓鴨翼和主翼同時進入視野。兩片鴨翼位於進氣口上方、主翼前緣之前。","A steep bank reveals the canards ahead of the delta wing and above the intake."],
-    "F-CK-1A":["chingkuo-climb","1435 号经国号爬出云层。单垂尾下方，两台发动机的喷口彼此紧邻。","1435 號經國號爬出云層。單垂尾下方，兩臺發動機的噴口彼此緊鄰。","Ching-kuo 1435 climbs above the clouds. The paired nozzles sit close together below a single fin."],
-    "J-12":["prototype-turn","145 号改进原型机侧转。阳光掠过银色上翼面，可以看到两侧机翼上突起的短翼刀。","145 號改進原型機側轉。陽光掠過銀色上翼面，可以看到兩側機翼上突起的短翼刀。","Sunlight catches the short wing fences on the silver wings of revised prototype 145."],
-    "B737-800":["boeing-turn","福州航空的 737-800 正转向海湾。红色垂尾与翼尖小翼衬在水面上方。","福州航空的 737-800 正轉向海灣。紅色垂尾與翼尖小翼襯在水面上方。","A Fuzhou Airlines 737-800 turns towards the bay, its red fin and upturned wingtips outlined against the water."],
-    "A340-313":["rhine-gear","A340 进近放轮。机腹中央的双轮支柱位于左右两组主起落架之间。","A340 進近放輪。機腹中央的雙輪支柱位於左右兩組主起落架之間。","An A340 on approach. A twin-wheel centre leg extends between the two main bogies."],
-    "Trident-1E":["trident-sea","从海面上方俯看 256 号机。机翼下方没有发动机吊舱，三台发动机集中在机尾。","從海面上方俯看 256 號機。機翼下方沒有發動機吊艙，三臺發動機集中在機尾。","A view down on aircraft 256 over the sea. All three engines sit at the rear, leaving the wings clear of nacelles."],
-    "Tu-154":["tupolev-wheels","阿尔罗萨航空图-154M 进近。机身两侧的主轮架各有三根轮轴，机尾上方是 T 形平尾。","阿爾羅薩航空圖-154M 進近。機身兩側的主輪架各有三根輪軸，機尾上方是 T 形平尾。","An Alrosa Tu-154M on approach. Each main bogie carries three axles, visible beneath the high T-tail."]
-}
-
 static func aircraft(code:String,locale:String)->Array:
     var archive:=AIR if locale=="zh_CN" else AIR_TW if locale=="zh_TW" else AIR_EN
     return archive.get(code,AIR.get(code,[]))
-
-static func still_caption(code:String,locale:String)->String:
-    if not STILLS.has(code):return ""
-    var item:Array=STILLS[code]
-    if locale=="zh_CN":return "模拟器实机画面  ·  "+item[1]
-    if locale=="zh_TW":return "模擬器實機畫面  ·  "+item[2]
-    return "In-simulator view  ·  "+item[3]
 
 static func keywords(code:String)->String:
     var words:=PackedStringArray()

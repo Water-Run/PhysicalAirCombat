@@ -4,6 +4,11 @@ extends Control
 ## navigation. The reader owns a private viewport and never steps the sortie.
 const C=preload("res://carbon.gd")
 const BOOK=preload("res://handbook.gd")
+const ARTICLE=preload("res://handbook_model.gd")
+var article:ARTICLE
+var return_book:Button
+var from_article:=false
+var bench_subtitle:=""
 const RIG=preload("res://rig.gd")
 const STUDIO=preload("res://bay.gd")
 signal follow(key:String)
@@ -77,7 +82,7 @@ func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=22
             grid.draw_line(Vector2(0.,y),Vector2(grid.size.x,y),C.GRID))
     grid.name="Blueprint"
     C.place(self,grid,0.,119.,size.x,data_y-162.)
-    BOOK.header(self,title,"三维模型    /    "+group,subtitle,back,inset,span,controls_span+15.)
+    BOOK.header(self,title,BOOK.words("模型","模型","MODEL")+"    /    "+group,subtitle,back,inset,span,controls_span+15.)
     stage=STUDIO.new()
     add_child(stage)
     stage.choose_backdrop(3)
@@ -151,6 +156,8 @@ func _zoom(factor:float)->void:
     _position()
 
 func _layout(request:int)->void:
+    from_article=false
+    _bench_view()
     var previous:=pane_mode
     pane_mode=0 if request==pane_mode else request
     reading_note.visible=pane_mode==2
@@ -194,7 +201,14 @@ func _layout(request:int)->void:
         show_section(which)
 
 func step_back()->bool:
-    if pane_mode==0:return false
+    if article!=null and article.visible:return article.close_photo()
+    if from_article:
+        _book()
+        return true
+    if pane_mode==0:
+        if article==null:return false
+        _book()
+        return true
     _layout(0)
     return true
 
@@ -233,6 +247,7 @@ func _reset_view()->void:
     _position()
 
 func _set_view(which:int)->void:
+    _bench_view()
     if which>=controls.size() or which<0:return
     mode=which
     for i in controls.size():C.skin(controls[i],"selected" if i==which else "dark")
@@ -320,7 +335,7 @@ func finish(story:Array)->void:
     var w:=span/float(titles.size())
     for i in titles.size():
         var text_w:=C.font().get_string_size(titles[i],HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
-        var button:=C.button(self,titles[i],inset+i*w,data_y,w-2.,43.,show_section.bind(i),"secondary",symbols[i] if w>text_w+65. else "",16)
+        var button:=C.button(self,ARTICLE.term(titles[i]),inset+i*w,data_y,w-2.,43.,show_section.bind(i),"secondary",symbols[i] if w>text_w+65. else "",16)
         tabs.append(button)
     scroll=ScrollContainer.new()
     scroll.name="Specs"
@@ -330,6 +345,54 @@ func finish(story:Array)->void:
     panel.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     scroll.add_child(panel)
     show_section(0)
+    if is_instance_valid(specimen):
+        article=ARTICLE.new()
+        C.place(self,article,0.,119.,size.x,size.y-119.)
+        article.setup(str(get("story_code")) if scene_aircraft else "",titles,sections,history,
+            stage.get_texture(),_inspect_chapter,follow.emit)
+        return_book=C.button(self,BOOK.words("返回正文","返回正文","Article"),
+            size.x-inset-367.,6.,118.,34.,_book,"ghost","arrow--left",15)
+        return_book.name="ReturnArticle"
+        bench_subtitle=get_node("ArticleSubtitle").text
+        _book()
+
+func _inspect_chapter(index:int)->void:
+    if index<0:
+        _layout(1)
+        from_article=true
+        return
+    show_section(index)
+
+func _book()->void:
+    if article==null:return
+    if pane_mode!=0:_layout(0)
+    if custom.has(current):show_section(0)
+    for child in [bar,scroll,model_view,table,reading_note,get_node("Blueprint")]+controls+tabs+tools:
+        child.hide()
+    article.show()
+    return_book.hide()
+    get_node("ArticlePath").size.x=span-252.
+    get_node("ArticleTitle").size.x=span
+    var summary:=get_node("ArticleSubtitle") as Label
+    summary.size.x=span
+    summary.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+    if scene_aircraft:
+        var line:=ARTICLE.recognition(article.id)
+        var stop:=". " if preload("res://designations.gd").locale=="en" else "。"
+        var first:=line.get_slice(stop,0)
+        if not first.is_empty():summary.text=bench_subtitle+"    ·    "+first
+
+func _bench_view()->void:
+    if article==null or not article.visible:return
+    article.close_photo()
+    article.hide()
+    return_book.show()
+    for child in [bar,scroll,model_view,table,get_node("Blueprint")]+controls+tabs+tools:
+        child.show()
+    get_node("ArticlePath").size.x=maxf(120.,span-375.)
+    get_node("ArticleTitle").size.x=span-controls_span-15.
+    get_node("ArticleSubtitle").size.x=span-controls_span-15.
+    get_node("ArticleSubtitle").text=bench_subtitle
 
 func _paragraph(note:String,y:float,small:=false,x:=20.)->float:
     return BOOK.paragraph(panel,note,x,y,span-39.-x,15 if small else 17,C.MUTED if small else C.INK,heights)
@@ -374,6 +437,7 @@ func _highlight(which:int)->void:
 
 func show_section(which:int)->void:
     if which<0 or which>=tabs.size():return
+    _bench_view()
     if pane_mode==2:
         if custom.has(which):
             _layout(0)
@@ -446,7 +510,8 @@ func _section(which:int,y:float)->float:
 
 func save_reader()->Dictionary:
     return {"tab":current,"mode":mode,"rotation":Vector2(yaw,tilt),"zoom":scale_view,"scroll":scroll.scroll_vertical,
-        "offsets":section_offsets.duplicate(),"layout":pane_mode}
+        "offsets":section_offsets.duplicate(),"layout":pane_mode,"article":article!=null and article.visible,
+        "direct":from_article,"article_y":article.scroll.scroll_vertical if article!=null else 0}
 
 func restore_reader(saved:Dictionary)->void:
     if saved.is_empty():return
@@ -459,3 +524,7 @@ func restore_reader(saved:Dictionary)->void:
     scale_view=saved.zoom
     _position()
     _read_position(int(saved.scroll))
+    if article!=null:
+        BOOK.restore_scroll(article.scroll,int(saved.get("article_y",0)))
+        from_article=saved.get("direct",false)
+        if saved.get("article",false):_book()

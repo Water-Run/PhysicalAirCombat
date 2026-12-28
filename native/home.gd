@@ -660,7 +660,8 @@ func _directory(rows:Array,selection:String,deep:Array=[])->void:
             func():configure_inputs.emit(),"secondary","keyboard",17)
         input_btn.tooltip_text="外设与按键"
         input_btn.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER if shelf.compact else HORIZONTAL_ALIGNMENT_LEFT
-    primary=C.button(page,"" if shelf.compact else "返回飞行计划",0.,size.y-60.,nav_width,60.,_navigate.bind(0),
+    var return_label:String=book.words("返回飞行计划","返回飛行計畫","Flight plan") if section==4 else "返回飞行计划"
+    primary=C.button(page,"" if shelf.compact else return_label,0.,size.y-60.,nav_width,60.,_navigate.bind(0),
         "primary","arrow--left",17)
     primary.tooltip_text="返回飞行计划"
     if shelf.compact:primary.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
@@ -919,8 +920,15 @@ func _guide_index()->void:
         var airport:Dictionary=fields[i]
         rows.append(["map/"+str(i),"地图",airport.name+"    "+airport.id+" / "+str(airport.end),"机场 航图 跑道 台湾海峡 图鉴 "+AIRFIELD_GUIDE.keywords(airport)])
     rows.append_array(wiki.rows())
-    manual_rows=rows
-    book.index(rows,wiki)
+    # The book opens on airframes. Group the full catalogue by subject,
+    # keeping the original keys, aliases and order within each subject.
+    var chapters:Dictionary={"机体":[],"发动机":[],"挂载":[],"雷达":[],"救生系统":[]}
+    for row in rows:
+        if not chapters.has(row[1]):chapters[row[1]]=[]
+        chapters[row[1]].append(row)
+    manual_rows=[]
+    for chapter in chapters.values():manual_rows.append_array(chapter)
+    book.index(manual_rows,wiki)
 
 func _reader_state()->Dictionary:
     if not is_instance_valid(reader):return {}
@@ -972,9 +980,9 @@ func _bookmark()->void:
 
 func _bookmark_title()->void:
     var saved:=entry in book.starred
-    bookmarked.text="已收藏" if saved else "收藏"
+    bookmarked.text=book.words("已收藏","已收藏","Saved") if saved else book.words("收藏","收藏","Save")
     bookmarked.icon=C.icon("checkmark") if saved else null
-    bookmarked.tooltip_text="从收藏移除" if saved else "加入手册收藏"
+    bookmarked.tooltip_text=book.words("从收藏移除","從收藏移除","Remove bookmark") if saved else book.words("加入手册收藏","加入手冊收藏","Bookmark")
     C.skin(bookmarked,"selected" if saved else "secondary")
 
 func _read_entry()->void:

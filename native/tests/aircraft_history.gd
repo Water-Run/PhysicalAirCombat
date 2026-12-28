@@ -3,7 +3,7 @@ extends SceneTree
 ## Run against an installed fleet with --headless -s res://tests/aircraft_history.gd.
 ## The reader uses a private stand. No mission or user preference file is opened.
 const ARCHIVE=preload("res://wiki_history.gd")
-const ALBUM=preload("res://flight_album.gd")
+const PHOTO=preload("res://handbook_photo.gd")
 const GUIDE=preload("res://aircraft_guide.gd")
 const WIKI=preload("res://wiki_catalog.gd")
 const LABELS=preload("res://designations.gd")
@@ -44,7 +44,8 @@ func verify_text(page:GUIDE)->void:
         var expected:Color=C.INK if role=="HistoryText0" else C.PALE if role=="HistoryTitle0" else C.MUTED
         check(label!=null and label.get_theme_color("font_color").is_equal_approx(expected),"theme "+role)
     var pic:=page.panel.get_node_or_null("HistoryStill") as TextureRect
-    check(pic!=null and pic.texture!=null,"missing flight still")
+    if PHOTO.texture(page.story_code)!=null:check(pic!=null and pic.texture!=null,"missing reference photo")
+    else:check(pic==null,"simulated still labelled as photograph")
     if pic:
         for label in labels:
             check(not pic.get_rect().intersects(label.get_rect()),str(label.name)+" obscures image")
@@ -57,6 +58,34 @@ func exercise(key:String,card:Dictionary,pilot:bool,related:Dictionary,width:int
     page.size=Vector2(width,700.)
     page.setup(key,card,sim,pilot,related,false,0,{},[],data)
     check(is_instance_valid(page.stage.rig) and page.stage.frame.own.id==key,"model substitution")
+    await settle()
+    var article:=page.article
+    check(article!=null and article.visible and not page.model_view.visible,"reader did not open first")
+    if article==null:page.free();return
+    var photo:=PHOTO.description(key)
+    var caption:=article.sheet.get_node("ReferenceCaption") as Label
+    check(not caption.text.is_empty() and article.sheet.has_node("Chronology") and
+        article.sheet.has_node("Event0"),"missing caption or chronology")
+    var seen:Array[Label]=[]
+    for label in article.heights:
+        check(label.position.y+label.size.y<=article.sheet.size.y+1.,"article height "+str(label.name))
+        check(label.position.x>=0. and label.position.x+label.size.x<=article.sheet.size.x+1.,"article width")
+        for other in seen:check(not other.get_rect().intersects(label.get_rect()),"overlapping article text")
+        seen.append(label)
+    if not photo.is_empty():
+        var note:=PHOTO.citation(key)
+        check(article.sheet.has_node("ReferenceCredit") and note.contains(photo.credit) and
+            note.contains(photo.source) and note.contains(photo.license_url),"missing photo credits")
+        if photo.get("related",false):check(caption.text.contains("近型") or caption.text.contains("Related variant"),"unmarked variant")
+        var enlarge:=article.find_child("ReferenceView",true,false) as Button
+        check(enlarge!=null,"missing photo enlargement")
+        if enlarge!=null:
+            enlarge.pressed.emit()
+            check(is_instance_valid(article.zoom) and page.step_back() and article.visible,"photo back navigation")
+    else:check(caption.text==PHOTO.unavailable(),"missing photo not marked")
+    article.get_node("InspectModel").pressed.emit()
+    check(page.pane_mode==1 and not article.visible and page.model_view.visible,"inspection mode")
+    check(page.step_back() and article.visible,"inspection did not return to article")
     var tab:=page.titles.find("历史")
     check(tab==page.titles.size()-1 and tab>=5,"missing history")
     if tab<0:
@@ -106,15 +135,17 @@ func run()->void:
     var rows:=catalog.rows()
     check(rows.any(func(r):return r[0]=="wiki/engine-D30KU154-II" and r[3].contains("图-154M")),
         "Tu-154 engine search")
-    check(ARCHIVE.STILLS.size()>=13,"missing airframe articles")
+    check(GUIDE.ARTICLE.FORM.size()>=13,"missing airframe articles")
     var pages:=0
-    for key in ARCHIVE.STILLS:
+    for key in GUIDE.ARTICLE.FORM:
         context=key
         check(key in fleet.models,"missing installed airframe")
         if key not in fleet.models:continue
         check(key in GUIDE.MODELS and key in ARCHIVE.AIR_EN and key in ARCHIVE.AIR_TW,"fallback text")
-        var photo:String=ARCHIVE.STILLS[key][0]
-        check(ALBUM.PHOTOS.any(func(p):return p.id==photo and p.subject=="air:"+key),"wrong illustration")
+        var photo:=PHOTO.description(key)
+        if not photo.is_empty():
+            check(PHOTO.texture(key)!=null and str(photo.source).begins_with("https://") and
+                str(photo.license_url).begins_with("https://"),"photo attribution")
         for language in ["zh_CN","zh_TW","en"]:
             LABELS.configure({"language":language})
             for w in [740,1250]:
