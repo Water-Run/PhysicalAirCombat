@@ -50,6 +50,32 @@ def image_size(file):
     raise ValueError(f"Unknown image format: {file.name}")
 
 
+def motion_size(media):
+    """Read frame tables without an image library, even on a console build."""
+    data = media.read_bytes()
+    if data.startswith(b"\x89PNG\r\n\x1a\n"):
+        pos, frames, count = 8, 0, 0
+        while pos + 12 <= len(data):
+            size = int.from_bytes(data[pos:pos+4], "big")
+            key = data[pos+4:pos+8]
+            if key == b"acTL":
+                count = int.from_bytes(data[pos+8:pos+12], "big")
+            elif key == b"fcTL":
+                frames += 1
+            elif key == b"IEND":
+                return frames if frames == count else 0
+            pos += 12 + size
+    elif data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+        pos, frames = 12, 0
+        while pos + 8 <= len(data):
+            if data[pos:pos+4] == b"ANMF":
+                frames += 1
+            size = int.from_bytes(data[pos+4:pos+8], "little")
+            pos += 8 + size + size % 2
+        return frames if pos == len(data) else 0
+    return 0
+
+
 def main():
     files = [ROOT / "README.md", *sorted(GUIDE.rglob("*.md"))]
     chapters = set((GUIDE / "simulation").glob("*.md"))
@@ -95,6 +121,11 @@ def main():
                     if (sound.getparams()[:3] != (2, 2, 48000) or not sound.getnframes()
                             or len(sound.readframes(sound.getnframes())) != 4 * sound.getnframes()):
                         fail(media, "Expected intact 48 kHz stereo PCM16")
+    for media in (GUIDE / "media/motion").iterdir():
+        if media not in images:
+            fail(media, "Animation not embedded")
+        elif motion_size(media) < 2:
+            fail(media, "Animation has no valid frame table")
     for error in ERRORS:
         print(error, file=sys.stderr)
     print(f"{len(files)} documents, {len(chapters)} chapters, {sum(map(len, linked.values()))} local targets, "

@@ -70,6 +70,26 @@ godot --path native -s res://tests/flight_stills.gd -- $shots crossing_dry fligh
 
 声音可以在不连接扬声器的情况下生成。[声场复验](physical-audio.md)列出混音器和录音导出命令，[试听整理工具](../tools/listening_tests.py)检查采样率、声道、位深和长度。由同一物理库生成测量值后再比较波形。运行 `python tools/check_docs.py` 核对本地文档和随文素材。
 
+## 从原生帧生成动图
+
+[连续取景表](../tools/flight_movies.json)使用实际架次的输入和采样步号。生成图片需要前面配置好的原生客户端，编码使用带 APNG 和 libwebp_anim 的 FFmpeg。录制期间没有给模型补动作，画面不插帧。先渲染帧，再统一编码。
+
+```powershell
+$shots = (Resolve-Path tools/flight_movies.json).Path
+foreach ($scene in "crossing", "crossing_dry", "fulcrum-gear") {
+    $width = if ($scene -eq "fulcrum-gear") { 1040 } else { 1088 }
+    godot --path native -s res://tests/flight_stills.gd -- $shots $scene motion $width 2 5
+}
+$source = "build/captures/motion"
+python tools/motion_clips.py "$source/crossing" 1 264 584 8 15 720 build/crossing.png --indexed
+python tools/motion_clips.py "$source/crossing" 0 264 688 8 15 824 build/pair.webp --crop 930:410:6:94 --pair "$source/crossing_dry"
+python tools/motion_clips.py "$source/fulcrum-gear" 1 30 1920 30 16 736 build/bays.png --indexed
+python tools/motion_clips.py "$source/fulcrum-gear" 0 30 1920 30 16 736 build/main.webp
+python tools/motion_clips.py "$source/fulcrum-gear" 2 30 1920 30 16 736 build/nose.webp
+```
+
+[编码工具](../tools/motion_clips.py)依次接收帧目录、机位、起止步、步数间隔、播放帧率、输出宽度和文件名。输出倍率等于步数间隔乘以播放帧率，再除以物理步率。循环末尾短暂停留。APNG 文件采用 PNG 扩展名和统一调色板，静态阅读器会显示首帧。需查看放轮中途的原画时，打开 `build/captures/motion/fulcrum-gear/00900-00.png` 即可。
+
 ## 开源基础与设计
 
 | 领域 | 实际使用方式 |

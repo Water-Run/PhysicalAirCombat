@@ -6,7 +6,9 @@
 
 ![三架 F-15C 在清晨的云层上方编队，阳光映在座舱和垂尾上](media/flight/eagle-00540-04.webp)
 
-从[第一次飞行](simulation/flight.md)顺读，每篇末尾都能翻到下一篇。准备做试验，可以直接去[接地](simulation/gear.md)或[回放](simulation/replay.md)。想先听一听，打开[四次敲击](media/listen/panels.wav)，再去[声场一篇](simulation/sound.md)对着频谱找区别。
+从[第一次飞行](simulation/flight.md)顺读，每篇末尾都能翻到下一篇。准备做试验，可以直接去[接地](simulation/gear.md)或[回放](simulation/replay.md)。想先听一听，打开[四次敲击](media/listen/panels.wav)，再到[声音与传播](simulation/sound.md)对着频谱找区别。
+
+**看动作**　[米格放轮与近景](simulation/gear.md#从关着的轮舱看到放下的机轮)　·　[双机交会慢放](../README.md#断口之后时间还在走)　·　[空油和带油对照](simulation/damage.md#为什么有时能看到火球)
 
 ## 从驾驶杆到机翼
 
