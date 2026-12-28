@@ -406,6 +406,27 @@ void liner_trial(Terrain& atlas){
         std::cout<<std::endl;
     }
 }
+void pierced_frame(Terrain&){
+    // Fixed energy and impulse magnitude, changing only the direction.
+    // Do not add the work transmitted through the shell to the contact.
+    const auto& spec=airframe("F-15C");
+    const auto sample=[&](double across,double work){
+        auto test=std::make_unique<Structure>(spec);
+        const auto& part=test->part(Nose);
+        const auto point=part.center+Vec{-.5*part.half.x,.26*part.half.y,.075*part.half.z};
+        const double j=4000.;
+        const Vec impulse{across,0.,std::sqrt(j*j-across*across)};
+        test->crush(Nose,point,impulse,.26,work);
+        return part.frame_shear_j;
+    };
+    constexpr double work=200000.;
+    const auto low=sample(500.,work),high=sample(1000.,work);
+    check(sample(0.,work)==0. && sample(4000.,0.)==0.,"axial or dry pulse spent shear work");
+    check(low>0. && std::abs(high-4.*low)<1.e-4,"frame shear is not proportional to squared transverse impulse");
+    check(std::abs(sample(-1000.,work)-high)<1.e-5,"sign alone changed frame work");
+    check(std::abs(sample(4000.,work)-.20*work)<1.e-6,"frame shear bypassed the transmitted-work budget");
+}
+
 void transverse_pass(Terrain& atlas){
     // The revised J-12 fin has more sweep and a shorter root. Retain
     // the 7 m reference pass and sample a second track across the same
@@ -804,7 +825,7 @@ int main(int argc,char** argv){
     Terrain t("data/terrain/strait.acd");
     int fail=0;
     if(argc>2 && std::string_view(argv[2])=="encounters"){
-        for(auto fun:{partition,local_response,liner_trial,transverse_pass})try{fun(t);}
+        for(auto fun:{partition,local_response,liner_trial,pierced_frame,transverse_pass})try{fun(t);}
             catch(const std::exception& e){std::cerr<<"FAILED "<<e.what()<<'\n';++fail;}
         return fail;
     }

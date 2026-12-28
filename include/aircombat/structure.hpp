@@ -90,6 +90,7 @@ struct PartState : FuelSpray {
     double stress=0, fatigue=0, mount=1;
     Vec breach{};
     double local_work=0.;
+    double frame_shear_j=0.; // cumulative share of contact work in pierced bulkheads
     double residual_strain=0.,opened_m2=0.;
     double plastic_loss=0.; // Mass-weighted part of the surviving stock already yielded
     bool breached=false,contained=false,internal_engine=false;
@@ -368,7 +369,7 @@ private:
     // exposed area independently of the deeper load-bearing volume.
     std::array<std::vector<Opening>,Pylon0> openings_;
     double shear_skin(int id,Vec hit,Vec impulse,double radius,double work);
-    double crush_solid(int id,Vec hit,double radius,double work);
+    double crush_solid(int id,Vec hit,double radius,double work,Vec impulse={},double* motion_work=nullptr);
     void prune_span(int side);
     void count_cycle(Link& link,double signed_ratio);
     std::vector<SkinLoss> skin_loss_;
