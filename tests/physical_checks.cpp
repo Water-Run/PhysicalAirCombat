@@ -328,6 +328,42 @@ void panel_and_spray(){
              <<", hot spray oxidised "<<nominal_burn<<" kg\n";
 }
 
+void separated_spray(){
+    set_physics_hz(480);
+    for(bool hot:{false,true}){
+        FuelSpray initial;
+        initial.heat=hot?.82:0.;
+        initial.mist_kg=1.4;
+        initial.vent_area=.003;
+        for(int i=0;i<80;i++)initial.react(1.,1.18,115.,.12,1.8);
+        Debris d{0,RootL,{26.,119.,1200.},{130.,0.,0.},{},{}};
+        d.spray=initial.take(.75);
+        d.mass=55.; d.fuel=5.;
+        d.half={1.,.24,1.6};
+        check(d.spray.flash_kg==0. && d.spray.burned_kg==0.,"copied historical burn");
+        double pulse=0.;
+        for(int i=0;i<300;i++){
+            d.advance_spray(.9,1.,117.,false);
+            pulse+=d.spray.flash_kg;
+            initial.react(1.,1.18,115.,.12,1.8);
+        }
+        const auto accounted=[](const FuelSpray& s){return s.vented_kg+s.burned_kg+s.mist_kg;};
+        check(std::abs(6.4-accounted(initial)-accounted(d.spray)-d.fuel)<1.e-8,
+              "loose tank lost liquid or vapour");
+        check(std::abs(d.mass-d.fuel-50.)<1.e-8 && d.mass<55.,"loose mass mismatch");
+        check(pulse==0. && (d.spray.burned_kg>0.)==hot,"false ignition after separation");
+        FragmentSet packet;
+        packet.spray=d.spray.take(1.);
+        packet.fuel=d.fuel;
+        packet.disperse(packet.spray.heat,5.e6,2.);
+        packet.spray.react(1.,1.18,110.,0.,3.);
+        check((packet.spray.burned_kg>0.)==hot,"work alone ignited loose liquid");
+        d.advance_spray(1.,1.,115.,true);
+        check(d.spray.burn_kg_s==0. && d.spray.flash_kg==0.,"submerged fragment flash");
+    }
+    set_physics_hz(120);
+}
+
 void wing_collision_fuel(){
     Terrain terrain("data/terrain/strait.acd");
     for(double fuel:{.75,0.}){
@@ -655,6 +691,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{pilot_injury();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();wing_collision_fuel();surface_work();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{pilot_injury();escape_tests();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();separated_spray();wing_collision_fuel();surface_work();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

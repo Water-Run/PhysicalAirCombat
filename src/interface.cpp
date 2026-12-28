@@ -597,6 +597,14 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         debris.push_back({{"serial",part.serial},{"pivot",vector(part.source_center)},{"mass",rounded(part.mass,10.)},{"half",vector(part.half)},{"owner",part.owner},{"part",part.part},{"rest",part.stopped},{"position",location(part.pos)},
                           {"angles",vector(part.attitude)},{"velocity",vector(part.vel)},{"age",rounded(part.age)}});
         if(part.surface_work.part>=0)debris.back()["surfaceWork"]=surface_meter(part.surface_work);
+        if(part.spray.fire>.001 || part.spray.mist_kg>.0001){
+            auto& item=debris.back();
+            item["vent"]=vector(part.leak_point-part.removed_center);
+            item["fire"]=rounded(part.spray.fire);
+            item["burnW"]=rounded(part.spray.burn_kg_s*jet_fuel_heat_j_kg,1.);
+            item["hotGasKg"]=rounded(part.spray.hot_products_kg,1.e5);
+            item["mistKg"]=rounded(part.spray.mist_kg,1.e5);
+        }
         if(!part.sheet_rails.empty()){
             auto& item=debris.back();
             item["shift"]=vector(part.removed_center);
@@ -667,7 +675,8 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
                     rounded(radius,100.),rounded(m.burning(cloud.age),1000.),rounded(cloud.age)});
             }
         }
-        if(sites && (cloud.age>14.751 || cloud.work<109999.)){
+        const bool dust=(cloud.wet || cloud.ground_contact) && cloud.work>=109999.;
+        if(sites && (cloud.age>14.751 || (!dust && cloud.spray.hot_products_kg<.001))){
             if(cloud.owner!=owner)flush();
             owner=cloud.owner;
             consecutive+=count;
@@ -676,6 +685,8 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         flush();
         json group{{"at",location(cloud.origin)},{"owner",cloud.owner},{"id",cloud.serial},{"count",count},
                    {"wet",cloud.wet},{"age",rounded(cloud.age)},{"fuel",rounded(cloud.fuel,10.)},
+                   {"groundContact",cloud.ground_contact},{"hotGasKg",rounded(cloud.spray.hot_products_kg,1.e5)},
+                   {"burnW",rounded(cloud.spray.burn_kg_s*jet_fuel_heat_j_kg,1.)},
                    {"work",rounded(cloud.work,1.)}};
         auto& marks=group["marks"]=json::array();
         if(!sites)for(unsigned i=0;i<cloud.marks.size();++i){

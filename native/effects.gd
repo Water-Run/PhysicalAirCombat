@@ -94,7 +94,11 @@ func _shatter(packet:Dictionary,geo:GEO)->void:
         var t:=float(group.age)
         if group.has("instances"):
             data.append_array(PackedFloat32Array(group.instances))
-        if t>14.75 or float(group.work)<110000.:continue
+        # Dry airborne debris cannot entrain soil. A fuel inventory
+        # alone is insufficient to light the fire volume.
+        var thermal:=maxf(0.,float(group.get("hotGasKg",0.)))
+        var impact:bool=group.wet or group.get("groundContact",false)
+        if t>14.75 or (thermal<.001 and (not impact or float(group.work)<110000.)):continue
         seen[key]=true
         if not blasts.has(key):
             var item:=MeshInstance3D.new()
@@ -104,12 +108,12 @@ func _shatter(packet:Dictionary,geo:GEO)->void:
             add_child(item)
             blasts[key]=item
         var wet:=bool(group.wet)
-        var fuel:=-1. if wet else clampf(sqrt(float(group.fuel)/2060.),0.,1.)
+        var fuel:=-1. if wet else 1.-exp(-sqrt(thermal)*.55)
         var level:=clampf(pow(float(group.work)*.000000015,.256),.14,1.92)
         var radius:=(4.15+maxf(0.,fuel)*14.47+minf(t,6.)*1.37)*(1.-exp(-6.54*t))*level
         radius=maxf(.61,radius*(1.28 if wet else 1.))
         var gas:MeshInstance3D=blasts[key]
-        gas.position=geo.local(group.at)+Vector3(t*1.67,radius*.278+t*(.62+maxf(.13,fuel)*1.98),-t*.67)
+        gas.position=geo.local(group.at)+drift*t+Vector3.UP*(radius*.278+t*(.62+maxf(.13,fuel)*1.98))
         gas.scale=Vector3.ONE*radius*2.06
         gas.set_instance_shader_parameter("plume",Vector4(t,radius,fuel,float(key%44)*.0751))
         if fuel>0. and t<1.04:
@@ -199,6 +203,14 @@ func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary) -> void:
         _update_piece(node,d)
         node.position=geo.local(d.position)
         node.basis=Basis.from_euler(RIG.vec(d.angles))
+        if d.has("vent"):
+            var id:="loose-%d"%key
+            var point:=node.position+node.basis*RIG.vec(d.vent)
+            var radius:=_burning_gas(id,d,point,RIG.vec(d.velocity),d.position[2])
+            if radius>.0:
+                _sample(id,geo.geo(point),maxf(.1,radius*.65),float(d.fire),Color("282524"),4.2,.020)
+            elif d.get("mistKg",0.)>.01:
+                _sample(id,geo.geo(point),.23,minf(.37,float(d.mistKg)),Color("c1bdb7"),1.1,.02)
     for key in fragments.keys():
         if not seen.has(key):
             fragments[key].queue_free()
@@ -669,9 +681,9 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
         if sequence>last_event:_event(e,packet)
         newest=maxi(newest,sequence)
     last_event=newest
+    active_fuel.clear()
     _pieces(packet,geo,aircraft)
     _moving(packet,geo,actor.mode)
-    active_fuel.clear()
     for subject in aircraft.values():
         if subject.visible and not subject.last_pose.is_empty():_combustion(subject,geo)
     for key in fuel_volumes.keys():

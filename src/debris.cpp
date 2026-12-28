@@ -17,6 +17,29 @@ Vec cell_half(Vec half){
 }
 }
 
+void Debris::advance_spray(double air,double density,double speed,bool submerged){
+    if(submerged){
+        spray.immerse(1.,fixed_dt);
+        return;
+    }
+    const double area=4.*(half.x*half.y+half.z*(half.x+half.y));
+    // The loose compartment has no pressure pump. Rotational acceleration
+    // and airflow at the open coupling still expel carried liquid.
+    if(fuel>0. && spray.vent_area>0.){
+        constexpr double rho=790.;
+        const double head=std::min(half.y*2.,std::cbrt(fuel/rho));
+        const double acceleration=gravity+spin.cross(spin.cross(leak_point-removed_center)).length();
+        const double jet=std::sqrt(2.*head*acceleration+density*speed*speed/rho);
+        const double paid=std::min({fuel,std::max(0.,mass-.001),rho*jet*spray.vent_area*.61*fixed_dt});
+        fuel-=paid;
+        mass-=paid;
+        const double fine=-std::expm1(-(.042+.014*jet+.000019*density*speed*speed));
+        spray.mist_kg+=paid*fine;
+        spray.vented_kg+=paid*(1.-fine);
+    }
+    spray.react(air,density,speed,0.,area);
+}
+
 void Debris::measure_cluster(){
     half={};cluster_inertia={};
     mass=work_capacity=0.;
@@ -214,8 +237,11 @@ FragmentSet Debris::erode(Motion& body,Vec point,Vec normal,double work,bool wat
     chips.origin=body.pos;
     chips.wet=water;
     const double fraction=double(available-kept)/available;
-    chips.fuel=water?0.:fuel*fraction;
-    fuel*=1.-fraction;
+    chips.fuel=fuel*fraction;
+    fuel-=chips.fuel;
+    chips.spray=spray.take(fraction);
+    chips.ground_contact=true;
+    chips.disperse(chips.spray.heat,chips.work,4.*cell.x*cell.z);
     Vec displaced{};
     for(int i=0;i<count;++i){
         if(!torn[i]&&(!label[i]||label[i]==largest))continue;
@@ -224,6 +250,7 @@ FragmentSet Debris::erode(Motion& body,Vec point,Vec normal,double work,bool wat
         const auto arm=center(half,i)-removed_center;
         auto& chip=chips.shards.emplace_back();
         chip.part=part;chip.mass=kg;chip.center=body.basis.world(arm);
+        chip.heat=water?0.:chips.spray.fire;
         chip.half=cell;chip.axes=body.basis;
         chip.velocity=body.point_velocity(arm);
         chip.omega=body.basis.world(body.omega);

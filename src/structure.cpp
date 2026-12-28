@@ -1396,52 +1396,79 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
             available-=q;
         }
     }
-    for(auto& p:parts_)if(p.active&&!p.detached){
-        p.burn_kg_s=p.flash_kg=0.;
-        p.hot_products_kg*=std::exp(-fixed_dt*(1.7+2.5*sweep));
-        if(p.mist_kg<=0. && p.heat<=0. && p.fire<=0.)continue;
-        // One bounded budget, with competing washout and oxidation.
-        // Heat is local, the airflow supplies oxygen but also disperses
-        // the spray. Neither a dry contact nor a cold opening can ignite.
-        const double ignition=saturate((p.heat-.30)*3.1);
-        const double activated=std::max(ignition,saturate(5.*p.fire));
-        const double oxygen=std::max(.0,air)*(.18+.82*saturate(sweep*2.1));
-        const double reaction=activated*oxygen*(2.6+8.9*sweep);
-        const double open=std::max(p.vent_area,p.opened_m2);
-        const double mixing=std::min(3.*std::max(.05,p.reference_area),.15+.64*std::sqrt(open)+.27*open);
-        // A large rupture must not turn all incoming liquid into flame in
-        // one step. Bound oxidation by incoming air, then advect the rest.
-        const double airflow=density*mixing*(1.25+.46*speed);
-        const double oxidized=std::min(p.mist_kg*(-std::expm1(-reaction*fixed_dt)),
-                                      fixed_dt*airflow/14.7);
-        const double wash=.56+.046*speed/std::max(.65,std::sqrt(mixing));
-        const double vented=(p.mist_kg-oxidized)*(-std::expm1(-wash*fixed_dt));
-        p.mist_kg=std::max(0.,p.mist_kg-oxidized-vented);
-        p.burned_kg+=oxidized;
-        // Equivalent coat exposure. Approximate a 1% wall heat flux
-        // and 0.39 MJ/m² to strip paint and char the exposed patch.
-        p.scorch_m2+=oxidized*jet_fuel_heat_j_kg*(.01/390000.);
-        p.vented_kg+=vented;
-        p.burn_kg_s=oxidized/fixed_dt;
-        p.hot_products_kg+=oxidized;
-        p.mist=saturate(p.mist_kg);
-        const double flame=-std::expm1(-p.burn_kg_s*2.94);
-        const double rate=flame>p.fire?6.5:.89+.31*sweep;
-        const double prior=p.fire;
-        p.fire=std::lerp(p.fire,flame,-std::expm1(-rate*fixed_dt));
-        // Only freshly ignited parcels may power a pressure pulse.
-        // Residual hot gas still glows, but cannot pay for a second pulse.
-        if(prior<.04){
-            p.lightoff_kg=p.lightoff_kg*std::exp(-wash*fixed_dt)+oxidized;
-            if(p.fire>=.04){
-                p.flash_kg=p.lightoff_kg;
-                p.lightoff_kg=0.;
-            }
+    for(auto& p:parts_)if(p.active&&!p.detached)
+        p.react(air,density,speed,p.opened_m2,p.reference_area);
+}
+
+void FuelSpray::react(double air,double density,double speed,double opening,double surface){
+    const double sweep=std::min(3.,speed*.006);
+    burn_kg_s=flash_kg=0.;
+    hot_products_kg*=std::exp(-fixed_dt*(1.7+2.5*sweep));
+    if(mist_kg<=0. && heat<=0. && fire<=0.)return;
+    // One bounded budget, with competing washout and oxidation.
+    // Heat is local, the airflow supplies oxygen but also disperses
+    // the spray. Neither a dry contact nor a cold opening can ignite.
+    const double ignition=saturate((heat-.30)*3.1);
+    const double activated=std::max(ignition,saturate(5.*fire));
+    const double oxygen=std::max(.0,air)*(.18+.82*saturate(sweep*2.1));
+    const double reaction=activated*oxygen*(2.6+8.9*sweep);
+    const double open=std::max(vent_area,opening);
+    const double mixing=std::min(3.*std::max(.05,surface),.15+.64*std::sqrt(open)+.27*open);
+    // A large rupture must not turn all incoming liquid into flame in
+    // one step. Bound oxidation by incoming air, then advect the rest.
+    const double airflow=density*mixing*(1.25+.46*speed);
+    const double oxidized=std::min(mist_kg*(-std::expm1(-reaction*fixed_dt)),
+                                  fixed_dt*airflow/14.7);
+    const double wash=.56+.046*speed/std::max(.65,std::sqrt(mixing));
+    const double vented=(mist_kg-oxidized)*(-std::expm1(-wash*fixed_dt));
+    mist_kg=std::max(0.,mist_kg-oxidized-vented);
+    burned_kg+=oxidized;
+    // Equivalent coat exposure. Approximate a 1% wall heat flux
+    // and 0.39 MJ/m² to strip paint and char the exposed patch.
+    scorch_m2+=oxidized*jet_fuel_heat_j_kg*(.01/390000.);
+    vented_kg+=vented;
+    burn_kg_s=oxidized/fixed_dt;
+    hot_products_kg+=oxidized;
+    mist=saturate(mist_kg);
+    const double flame=-std::expm1(-burn_kg_s*2.94);
+    const double rate=flame>fire?6.5:.89+.31*sweep;
+    const double prior=fire;
+    fire=std::lerp(fire,flame,-std::expm1(-rate*fixed_dt));
+    // Only freshly ignited parcels may power a pressure pulse.
+    // Residual hot gas still glows, but cannot pay for a second pulse.
+    if(prior<.04){
+        lightoff_kg=lightoff_kg*std::exp(-wash*fixed_dt)+oxidized;
+        if(fire>=.04){
+            flash_kg=lightoff_kg;
+            lightoff_kg=0.;
         }
-        p.heat=saturate(p.heat+fixed_dt*(p.fire*.81-p.heat*(.18+.09*sweep)));
-        if(p.fire<.0001)p.fire=0.;
-        if(p.mist_kg<1.e-11){p.vented_kg+=p.mist_kg;p.mist_kg=0.;p.mist=0.;}
     }
+    heat=saturate(heat+fixed_dt*(fire*.81-heat*(.18+.09*sweep)));
+    if(fire<.0001)fire=0.;
+    if(mist_kg<1.e-11){vented_kg+=mist_kg;mist_kg=0.;mist=0.;}
+}
+
+FuelSpray FuelSpray::take(double fraction){
+    const double share=saturate(fraction);
+    FuelSpray child;
+    auto split=[&](double& property){
+        const double paid=property*share;
+        property-=paid;
+        return paid;
+    };
+    child.heat=heat;
+    child.fire=fire;
+    child.mist_kg=split(mist_kg);
+    child.hot_products_kg=split(hot_products_kg);
+    child.lightoff_kg=split(lightoff_kg);
+    child.vent_area=split(vent_area);
+    child.burn_kg_s=split(burn_kg_s);
+    // Historical oxidation and the original light-off stay on the
+    // source. Neither a partial nor a second split emits another pulse.
+    child.mist=saturate(child.mist_kg);
+    mist=saturate(mist_kg);
+    if(share>=1.)fire=heat=0.;
+    return child;
 }
 
 void Structure::update(const FlightState& f,const SystemsState& sys,const ElasticState& flex,const AirLoads* flow) {
@@ -1539,16 +1566,20 @@ void Structure::refresh() {
 void Structure::wet_section(int id,double submerged,double h){
     auto& p=parts_.at(id);
     if(p.detached || submerged<=0.)return;
+    p.immerse(submerged,h);
+}
+
+void FuelSpray::immerse(double submerged,double h){
     const double wash=std::exp(-h*34.*saturate(submerged));
-    p.vented_kg+=p.mist_kg*(1.-wash);
-    p.mist_kg*=wash;
-    p.mist=saturate(p.mist_kg);
-    p.hot_products_kg*=wash;
-    p.lightoff_kg*=wash;
-    p.flash_kg=p.burn_kg_s=0.;
-    p.fire*=wash;
-    p.heat*=std::sqrt(wash);
-    if(p.fire<.001)p.fire=0.;
+    vented_kg+=mist_kg*(1.-wash);
+    mist_kg*=wash;
+    mist=saturate(mist_kg);
+    hot_products_kg*=wash;
+    lightoff_kg*=wash;
+    flash_kg=burn_kg_s=0.;
+    fire*=wash;
+    heat*=std::sqrt(wash);
+    if(fire<.001)fire=0.;
 }
 
 void Structure::suppress(int engine_id) {

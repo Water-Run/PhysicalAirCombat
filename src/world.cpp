@@ -330,6 +330,7 @@ void World::separate(AircraftSlot& a,double fraction) {
         FragmentSet cloud;
         cloud.serial=++serial;cloud.owner=a.id;
         cloud.origin=a.geo();cloud.wet=a.water_contact;
+        cloud.ground_contact=f.wow;
         cloud.shards.reserve(losses.size());
         std::array<double,part_count> removed{},spent{};
         std::array<Vec,part_count> first{},second{};
@@ -445,6 +446,12 @@ void World::separate(AircraftSlot& a,double fraction) {
         a.fuel_released_kg+=spray;
         piece.fuel=fuel-spray;
         piece.mass-=spray;
+        piece.spray=a.structure.release_spray(event.part);
+        piece.leak_point=part.breached?part.breach-part.center:Vec{};
+        if(tank>=0 && spray>0.){
+            const auto& outlet=a.systems.state().tanks[tank];
+            piece.spray.vent_area=std::max(piece.spray.vent_area,outlet.vent_m2);
+        }
         piece.material=a.structure.volume(event.part);
         piece.work_capacity=section_material(a.spec,event.part).specific_work()*event.mass*
             std::max(.024,.183*(1.-part.fatigue)*(1.-.74*part.fire));
@@ -656,7 +663,7 @@ void World::update_debris(unsigned previous_serial){
     for(auto& d:debris){
         if(d.serial>previous_serial)continue;
         d.age+=fixed_dt;
-        if(d.stopped)continue;
+        if(d.stopped && d.spray.mist_kg<=0. && d.spray.fire<=0. && d.fuel<=0.)continue;
         if(!d.serial)d.serial=++serial;
         Motion body{d.pos,Frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians),
                     d.vel,d.spin,d.cluster.empty()?Motion::box_tensor(d.mass,d.half):d.cluster_inertia,d.mass};
@@ -669,6 +676,22 @@ void World::update_debris(unsigned previous_serial){
         const double z=ground.surface(body.pos.lat,body.pos.lon);
         const bool close=body.pos.alt-z<half.length()+body.velocity.length()*fixed_dt+.75;
         const auto floor=close?Floor::sample(ground,body.pos):Floor{z,{0,1,0},false};
+        if(d.spray.mist_kg>0. || d.spray.fire>0. || d.spray.hot_products_kg>1.e-5 || d.fuel>0.){
+            const double pressure=gust.pressure_hpa/1013.25*std::exp(-std::max(0.,d.pos.alt)/8500.);
+            const Vec point=d.leak_point-d.removed_center;
+            const auto outlet=body.basis.world(point).added_to(d.pos);
+            d.advance_spray(pressure,density,(body.point_velocity(point)-wind).length(),
+                            floor.water && outlet.alt<=z);
+            if(d.spray.flash_kg>0.){
+                record("fuel_flash",at(d.owner),-1,d.part,d.spray.flash_kg,Weapon::none,outlet,1.);
+                history.back().source_energy=d.spray.flash_kg*jet_fuel_heat_j_kg;
+            }
+            if(body.mass!=d.mass){
+                body.inertia*=d.mass/body.mass;
+                body.mass=d.mass;
+            }
+        }
+        if(d.stopped)continue;
         const int steps=std::clamp(int(std::ceil((body.omega.length()*half.length()+body.velocity.length())
                                       *fixed_dt/.46)),1,16);
         const double h=fixed_dt/steps;
@@ -769,6 +792,7 @@ void World::update_debris(unsigned previous_serial){
                 auto chips=d.erode(body,support[j]+origin-d.removed_center,site.normal.normalized(),site.work,floor.water);
                 if(chips.shards.empty())continue;
                 chips.serial=++serial;
+                chips.ground_contact=true;
                 wreckage.push_back(std::move(chips));
             }
             if(d.mass<=0.)continue;
@@ -784,6 +808,9 @@ void World::update_debris(unsigned previous_serial){
                 history.back().resonator={d.part,half,{},d.mass,0.};
             }
             cloud.serial=++serial;cloud.owner=d.owner;
+            cloud.spray=d.spray.take(1.);
+            cloud.ground_contact=true;
+            cloud.disperse(cloud.spray.heat,patch_work,4.*half.x*half.z);
             wreckage.push_back(std::move(cloud));
             d.mass=0.;
             continue;

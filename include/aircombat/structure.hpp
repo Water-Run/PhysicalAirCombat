@@ -65,7 +65,20 @@ struct JointPulse {
     }
 };
 inline constexpr double jet_fuel_heat_j_kg=42.8e6;
-struct PartState {
+// One control volume per wet location. The same mass balance follows
+// a tank into a loose piece or a packet of smaller fragments.
+struct FuelSpray {
+    double mist=0.,heat=0.,fire=0.,scorch_m2=0.;
+    // Released mass is already absent from the tank. Integrate dispersion
+    // and oxidation separately so the renderer never spends it twice.
+    double mist_kg=0.,vented_kg=0.,burned_kg=0.,burn_kg_s=0.,flash_kg=0.;
+    double hot_products_kg=0.,lightoff_kg=0.,runoff_kg=0.,vent_area=0.;
+    void react(double pressure_ratio,double density,double speed,double opening,double surface);
+    void immerse(double fraction,double seconds);
+    FuelSpray take(double fraction);
+};
+
+struct PartState : FuelSpray {
     Vec center{}, half{};
     int parent=-1;
     double mass=0;
@@ -73,14 +86,10 @@ struct PartState {
     Vec applied_load{},payload_half{};
     Vec air_force{},air_moment{},incident{};
     double reference_area=0.,bending_ratio=0.;
-    double stress=0, fatigue=0, mount=1, fire=0;
+    double stress=0, fatigue=0, mount=1;
     Vec breach{};
-    double mist=0.,heat=0.,local_work=0.;
-    // Released mass is already absent from the tank. Integrate dispersion
-    // and oxidation separately so the renderer never spends it twice.
-    double mist_kg=0.,vented_kg=0.,burned_kg=0.,burn_kg_s=0.,flash_kg=0.;
-    double hot_products_kg=0.,lightoff_kg=0.,runoff_kg=0.,vent_area=0.;
-    double residual_strain=0.,opened_m2=0.,scorch_m2=0.;
+    double local_work=0.;
+    double residual_strain=0.,opened_m2=0.;
     double plastic_loss=0.; // Mass-weighted part of the surviving stock already yielded
     bool breached=false,contained=false,internal_engine=false;
     // Fitted sectional displacements of the forward and aft lattice rings.
@@ -271,6 +280,7 @@ public:
     BurstWork burst(Vec origin,Vec axis,double radius,double energy_j,double ring_fraction,Vec nearest={});
     void breach_fuel(int part,Vec point,double mist,double heat,bool keep_site=false);
     int leak_carrier(int tank,Vec exit_point) const;
+    FuelSpray release_spray(int id){return parts_.at(id).take(1.);}
     int closest(Vec point) const;
     struct AirLoads {
         AirGradient gradient{};

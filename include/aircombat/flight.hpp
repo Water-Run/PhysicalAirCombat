@@ -338,6 +338,9 @@ struct Debris {
     Vec cluster_inertia{};
     SurfaceWork surface_work{};
     unsigned support_mask=0;
+    FuelSpray spray{};
+    Vec leak_point{};
+    void advance_spray(double air,double density,double speed,bool submerged);
     void measure_cluster();
     FragmentSet erode_cluster(Motion& body,Vec point,Vec normal,double work,bool water);
     Vec contact_corner(int corner) const;
