@@ -102,8 +102,8 @@ void fragment() {
     float trans=exp(-length(VERTEX)*extinction);
     ALBEDO=c*trans*mix(.62,1.,ao);
     AO=.45+.55*ao;
-    METALLIC=mix(metal,.415,pane);
-    ROUGHNESS=mix(rough-.22*wet,.19,pane);
+    METALLIC=mix(metal,.041,pane);
+    ROUGHNESS=mix(clamp(rough-.22*wet+.094*(grime.g-.5),.14,.985),.145+.093*grime.g,pane);
     SPECULAR=.36+.22*pane;
     float distant=smoothstep(310.,3900.,length(VERTEX));
     float lobby=(1.-smoothstep(.0,6.,metres.y))*float(!roof);

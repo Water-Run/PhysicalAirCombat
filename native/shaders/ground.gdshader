@@ -33,6 +33,7 @@ uniform vec3 sunlight;
 uniform float origin_height;
 uniform float latitude_factor;
 uniform float cloud_cover=.45;
+uniform float surface_wetness=0.;
 uniform float sim_clock=0.;
 uniform float night=0.;
 uniform float rim=80.;
@@ -174,7 +175,9 @@ void fragment(){
     float sea=max(river,coast)*(1.-apron);
     vec2 long_wave=texture(grain,(tile+sim_clock*vec2(6.,-9.))/512.).gb*2.-1.;
     vec2 short_wave=texture(grain,(tile.yx-sim_clock*vec2(1.6,2.7))/64.).gb*2.-1.;
-    vec2 slope=long_wave*.132+short_wave*.122;
+    // Residual capillary ripples disappear continuously at distance.
+    vec2 capillary=texture(grain,(tile+sim_clock*vec2(.33,-.51))/8.).gb-.5;
+    vec2 slope=(long_wave*.091+short_wave*.072+capillary*small*.089)*mix(1.,.50,river);
     vec3 water_n=normalize(vec3(slope.x,1.,slope.y));
     vec3 view_w=mat3(INV_VIEW_MATRIX)*VIEW;
     float grazing=pow(1.-max(0.,dot(water_n,view_w)),3.);
@@ -191,7 +194,8 @@ void fragment(){
     vec4 deck=textureLod(climate,weather_uv+cloud_xz/640000.,0.);
     float shadow=smoothstep(.21,.94,deck.b*coverage_scale);
     shadow*=smoothstep(0.,.06,cloud_cover)*smoothstep(0.,560.,cloud_depth);
-    albedo*=1.-.55*shadow;
+    float wet=surface_wetness*clamp(.79+.427*(grit.r-.5)+.134*(variation.g-.5),0.,1.)*(1.-sea);
+    albedo*=mix(1.,.752,wet)*(1.-.405*shadow);
     vec3 n=normalize(mix(relief,water_n,sea));
     NORMAL=normalize(mat3(VIEW_MATRIX)*n);
     float high=max(0.,.55*origin_height+.45*level_position.y);
@@ -211,8 +215,9 @@ void fragment(){
         embers=max(embers,burn.w*carbon*max(0.,grit.b-.42)*smoothstep(.52,.7,grit.r));
     }
     ALBEDO=albedo*transmission;
-    SPECULAR=mix(.227,.404-.119*river,sea)*transmission;
-    ROUGHNESS=mix(.871+.102*grit.r,.314+.082*variation.r+.073*river,sea);
+    SPECULAR=mix(.238+.197*wet,.294-.038*river,sea)*transmission;
+    float sky_rough=.194+.124*variation.r+.073*river+.061*(1.-small);
+    ROUGHNESS=mix(.802+.134*grit.r-wet*(.168+.26*street),sky_rough,sea);
     METALLIC=.008;
     EMISSION=air*(1.-transmission);
     EMISSION+=vec3(3.26,.44,.024)*embers*transmission;

@@ -10,6 +10,7 @@ uniform float altitude;
 uniform float cloud_floor;
 uniform float cloud_top;
 uniform float daylight=1.;
+uniform float detail_level=1.;
 uniform float moonlight=0.;
 uniform float extinction=.000024;
 uniform float max_range=65536.;
@@ -18,8 +19,23 @@ float phase(float g,float mu){
     float d=max(.005,1.+g*g-2.*g*mu);
     return (1.-g*g)/(d*sqrt(d));
 }
+vec4 cloud_sample(vec2 uv){
+    vec4 centre=textureLod(optical,uv,0.);
+    if(detail_level<1.5 || centre.a<.006)return centre;
+    // Preserve premultiplication and do not sharpen the scattering
+    // distance. A bounded local correction avoids dark contour halos.
+    vec2 d=1./vec2(textureSize(optical,0));
+    vec4 l=textureLod(optical,uv-vec2(d.x,0.),0.);
+    vec4 r=textureLod(optical,uv+vec2(d.x,0.),0.);
+    vec4 b=textureLod(optical,uv-vec2(0.,d.y),0.);
+    vec4 t=textureLod(optical,uv+vec2(0.,d.y),0.);
+    vec4 lo=min(min(l,r),min(b,t)), hi=max(max(l,r),max(b,t));
+    vec4 crisp=clamp(centre+.38*(centre-.25*(l+r+t+b)),min(centre,lo),max(centre,hi));
+    crisp.b=centre.b*crisp.a/centre.a;
+    return crisp;
+}
 void fragment(){
-    vec4 slab=texture(optical,SCREEN_UV);
+    vec4 slab=cloud_sample(SCREEN_UV);
     if(slab.a<.003)discard;
     float z=textureLod(scene_depth,SCREEN_UV,0.).r;
     vec4 depth=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,z,1.);
@@ -36,11 +52,12 @@ void fragment(){
     if(limit<9.)fade*=smoothstep(.071,9.,limit);
     float mu=clamp(dot(dir,sunlight),-1.,1.);
     float scatter=clamp(.273+.082*phase(.772,mu)+.114*phase(-.27,mu),.268,5.8);
-    vec3 indirect=mix(vec3(.021,.039,.067),vec3(.482,.553,.686),clamp(slab.r/slab.a,0.,1.));
-    vec3 direct=sun_color*(slab.g/slab.a)*scatter*1.427;
+    vec3 indirect=mix(vec3(.039,.061,.112),vec3(.532,.653,.827),clamp(slab.r/slab.a,0.,1.));
+    float rim=smoothstep(.54,1.,mu)*(1.-smoothstep(.72,1.,slab.a));
+    vec3 direct=sun_color*(slab.g/slab.a)*scatter*(1.563+.335*rim);
     vec3 lunar=vec3(.004,.007,.014)*(.371+1.32*slab.r/slab.a)+
         moonlight*vec3(.045,.067,.119)*(.41*slab.r+scatter*slab.g)/slab.a;
-    float veil=exp(-average*extinction*.64);
+    float veil=exp(-average*extinction*.631*exp(-max(.0,y)*.000102));
     ALBEDO=mix(haze,mix(lunar,indirect+direct,daylight),veil);
     ALPHA=clamp(fade,0.,1.);
 }

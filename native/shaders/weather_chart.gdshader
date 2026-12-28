@@ -22,7 +22,7 @@ void fragment(){
     if(cloud_cover>.001){
         for(int i=0;i<24;i++){
             float h=cloud_floor+(float(i)+.5)*step_size;
-            float d=density(vec3(p.x,h,p.y),false);
+            float d=density(vec3(p.x,h,p.y),false,0.);
             sum+=d*step_size;
             if(d>.062)summit=h/15000.;
         }

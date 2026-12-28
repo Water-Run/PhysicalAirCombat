@@ -3,7 +3,7 @@
 // cloud-height envelopes match Field::at. Fine turbulence is visual only.
 uniform float coverage_scale=1.;
 const float WX_WIDTH=640000.;
-float density(vec3 point,bool detail){
+float density(vec3 point,bool detail,float ray_m){
     vec2 uv=weather_uv+point.xz/WX_WIDTH;
     vec4 cell=textureLod(climate,uv,0.);
     float growth=.87+.13*sin(clock_s*.0033+cell.a*6.2+cell.b*4.7);
@@ -19,7 +19,7 @@ float density(vec3 point,bool detail){
             smoothstep(head-1420.,head-200.,point.y)*(1.-smoothstep(head,head+490.,point.y));
     }
     float cover=clamp(cell.b*coverage_scale,0.,1.);
-    float layer=smoothstep(0.,.125,h)*(1.-smoothstep(.69,1.,h));
+    float layer=smoothstep(0.,.078,h)*(1.-smoothstep(.665,1.,h));
     float liquid=clamp(layer*cover+.52*veil,0.,1.);
     if(liquid<.006)return 0.;
     vec3 p=vec3(uv.x,point.y/WX_WIDTH,uv.y)*82.;
@@ -38,8 +38,18 @@ float density(vec3 point,bool detail){
         float texture_=cells.g*.65+cells.b*.246+cells.a*.104;
         broad-=.22*(1.-texture_)*(1.-smoothstep(.13,.58,broad));
         broad+=(cells.r-.54)*.082;
-        if(quality>1.5 && broad>0. && broad<.33)
-            broad+=.085*(textureLod(volume,p*12.74+curl,0.).g-.58);
+        if(quality>1.5 && broad>.0 && broad<.47){
+            // Erode the thin boundary, preserving the dense cores and
+            // the physical base/ceiling. Suppress sub-pixel distant grain.
+            float rim=1.-smoothstep(.076,.47,broad);
+            vec3 edge=p*12.74+curl*2.17+vec3(.61,.48,.71);
+            vec4 billow=textureLod(volume,edge,0.);
+            float eddy=dot(billow.rgb-.5,vec3(.46,.82,.34));
+            float fine=1.-smoothstep(3500.,14500.,ray_m);
+            if(quality>2.5 && fine>.01)
+                eddy+=fine*.47*(textureLod(volume,edge.zxy*2.318+cells.bgr,0.).g-.5);
+            broad+=.147*rim*eddy;
+        }
     }
-    return clamp(broad*2.95,0.,1.)*liquid;
+    return smoothstep(.0,.302,broad)*liquid;
 }
