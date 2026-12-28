@@ -412,7 +412,7 @@ private:
     void module(int id,int parent,Vec center,Vec half);
     void join(int a,int b,int part,bool joint);
     void remass(int part,double mass);
-    void solve(double elapsed,bool free_body,double angular_speed);
+    void solve(double elapsed,bool free_body,const FlightState&);
     void fracture(Link&);
     void connectivity();
     void detach(int part);

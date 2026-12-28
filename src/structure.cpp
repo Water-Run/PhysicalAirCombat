@@ -1058,7 +1058,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
     }
 }
 
-void Structure::solve(double elapsed,bool free_body,double angular_speed) {
+void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
     // Use a common internal XPBD step for 30, 90 and 180 Hz packets.
     // Taking 4 steps at 30 Hz but 2 at 90 Hz made the constraint
     // compliance jump back and forth in steady flight.
@@ -1067,7 +1067,8 @@ void Structure::solve(double elapsed,bool free_body,double angular_speed) {
     // When centripetal acceleration on the envelope exceeds design
     // load, resolve the short transient on a common internal clock.
     const double radius=.5*std::max(spec_.span_m,spec_.length_m);
-    const bool rapid_rotation=angular_speed*angular_speed*radius>spec_.limit_g*gravity;
+    const Vec omega{flight.q_rad_s,-flight.r_rad_s,-flight.p_rad_s};
+    const bool rapid_rotation=omega.squared()*radius>spec_.limit_g*gravity;
     const double rate=rapid_rotation?1440.:awake?480.:stressed?360.:180.;
     const int substeps=std::clamp(int(std::ceil(rate*elapsed-1.e-9)),1,48);
     const int iterations=awake?8:4;
@@ -1119,6 +1120,14 @@ void Structure::solve(double elapsed,bool free_body,double angular_speed) {
         std::array<BearingCouple,2> seats{};
         if(free_body){
             std::array<Vec,part_count> couple{};
+            std::array<Bearing,part_count> spin{};
+            for(const auto& n:nodes_){
+                if(!n.connected || n.part==Keel || parts_[n.part].detached)continue;
+                const auto r=n.base-flight.mass_center;
+                const auto force=omega.cross(omega.cross(r))*n.mass;
+                spin[n.part].force+=force;
+                spin[n.part].moment+=r.cross(force);
+            }
             for(const auto& c:links_){
                 if(c.broken || parts_[c.part].detached)continue;
                 const auto& a=nodes_[c.a];
@@ -1133,9 +1142,22 @@ void Structure::solve(double elapsed,bool free_body,double angular_speed) {
             for(size_t end=nodes_.size();end>cell_nodes;end-=cell_nodes){
                 const int id=nodes_[end-1].part;
                 const auto& part=parts_[id];
-                if(!part.detached && part.parent>Keel)couple[part.parent]+=couple[id];
+                if(part.detached || part.parent<=Keel)continue;
+                couple[part.parent]+=couple[id];
+                spin[part.parent].force+=spin[id].force;
+                spin[part.parent].moment+=spin[id].moment;
             }
-            for(int id:{Nose,Tail})seats[id-Nose].resolve(couple[id]);
+            // Restore only the part aligned with, and bounded by, the
+            // instantaneous centripetal demand. Impact shear and angular
+            // acceleration already enter the transient lattice response.
+            for(int id:{Nose,Tail}){
+                auto& seat=seats[id-Nose];
+                const auto arm=seat.center()-flight.mass_center;
+                const auto target=(spin[id].moment-arm.cross(spin[id].force))*(h*h);
+                const auto direction=target.normalized();
+                const double share=std::clamp(couple[id].dot(direction),0.,target.length());
+                seat.resolve(direction*share);
+            }
         }
         for(auto& c:links_) {
             if(c.broken || parts_[c.part].detached)continue;
@@ -1607,7 +1629,7 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
         }
     }
     if(due){
-        solve(pending_s_,flow!=nullptr,rate);
+        solve(pending_s_,flow!=nullptr,f);
         pending_s_=0.;
     }
     age_equipment(f);
