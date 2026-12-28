@@ -18,6 +18,7 @@ var brilliance:=1.
 var mig:=false
 var metric:=false
 var foreplane_panel:=false
+var finback_panel:=false
 var sheet:SubViewport
 var instrument:Control
 var asset:Node3D
@@ -35,7 +36,8 @@ var displays:Array[ShaderMaterial]=[]
 func open(model:String) -> void:
     mig=model=="MiG-29A"
     foreplane_panel=model=="J-10A"
-    metric=model in ["MiG-29A","J-7G","J-10A"]
+    finback_panel=model=="J-8I"
+    metric=model in ["MiG-29A","J-7G","J-10A"] or finback_panel
     sheet=SubViewport.new()
     sheet.size=Vector2i(1024,1536)
     sheet.disable_3d=true
@@ -44,7 +46,7 @@ func open(model:String) -> void:
     add_child(sheet)
     instrument=SCREENS.new()
     instrument.russian=mig
-    instrument.chinese=model in ["J-7G","J-10A"]
+    instrument.chinese=model in ["J-7G","J-10A"] or finback_panel
     instrument.metric=metric
     if foreplane_panel:instrument.metric_fuel_scale_kg=3860.
     instrument.size=Vector2(sheet.size)
@@ -72,7 +74,16 @@ func _scan(node:Node3D) -> void:
         shader.set_shader_parameter("screen_tex",sheet.get_texture())
         # The single-seat J-10A has a dedicated attitude screen beside
         # navigation and engine screens, not a four-instrument mosaic.
-        shader.set_shader_parameter("screen_rect",Vector4(0,0,.5,1./3.) if foreplane_panel and mat=="primary" else REGIONS[mat])
+        var region:Vector4=REGIONS[mat]
+        if foreplane_panel and mat=="primary":region=Vector4(0,0,.5,1./3.)
+        if finback_panel:
+            # The round radar, attitude and compass apertures sample
+            # individual instruments. Engine channels have separate hands.
+            match mat:
+                "primary":region=Vector4(0,1./3.,.5,1./3.)
+                "rpm_pair":region=Vector4(0,0,.5,1./3.)
+                "powerplant":region=Vector4(.5,0,.5,1./3.)
+        shader.set_shader_parameter("screen_rect",region)
     if mat in ["engraving","legend"] and node is MeshInstance3D:
         backlit.append(node)
     if mat=="green lights":

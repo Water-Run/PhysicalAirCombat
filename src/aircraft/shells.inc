@@ -447,8 +447,8 @@
             {3.537, 0.02397, 8.224, 9.598, 0},
         };
         static constexpr Section horizontal[]={
-            {0.815, 0.10149, 4.394, 7.428, -0.207},
-            {1.096, 0.09384, 4.796, 7.679, -0.227},
+            {1.109, 0.09384, 4.824, 7.685, -0.228},
+            {1.216, 0.08721, 5.008, 7.776, -0.236},
             {1.314, 0.08262, 5.172, 7.863, -0.243},
             {1.843, 0.0663, 6.088, 8.306, -0.281},
             {2.249, 0.05049, 6.792, 8.644, -0.31},
@@ -470,8 +470,8 @@
         case Nose:return {nose};
         case Keel:return {keel};
         case Tail:{ ShellProfile result{aft};result.ventral=ventral;return result; }
-        case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.,{1.022, -0.222, 6.587},-0.072};
-        case FinL:return {fin,Upright,{},id==FinL?-1.:1.,{},0.,{0.745, 1.155, 3.362}};
+        case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.,{1.083, -0.226, 6.587},-0.072};
+        case FinL:return {fin,Upright,{},id==FinL?-1.:1.,{},0.,{0.745, 1.223, 3.362}};
         default:break;
         }
     }
