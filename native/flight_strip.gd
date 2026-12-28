@@ -27,10 +27,10 @@ func _ink(value:String,x:float,y:float,px:int,ink:Color,weight:=2)->void:
 
 func _draw()->void:
     if s.is_empty():return
-    var ruler:=Color("b2c4d6")
-    var accent:=Color("91c6ff")
-    draw_rect(Rect2(Vector2.ZERO,size),Color("090e15e6"))
-    draw_line(Vector2.ZERO,Vector2(size.x,0),Color("8999a7aa"))
+    var ruler:=C.MUTED
+    var accent:=C.PALE
+    draw_rect(Rect2(Vector2.ZERO,size),C.FLOATING)
+    draw_line(Vector2.ZERO,Vector2(size.x,0),C.RULE)
     draw_rect(Rect2(0.,0.,6.,size.y),C.BLUE)
     var fine:=size.x>1370.
     var metric:=unit!=2
@@ -68,7 +68,7 @@ func _draw()->void:
         if not (fields_mask&(1<<i)):continue
         var start:=left+slot*step
         slot+=1
-        draw_line(Vector2(start,14.),Vector2(start,size.y-14.),Color("8899af49"))
+        draw_line(Vector2(start,14.),Vector2(start,size.y-14.),C.RULE)
         _ink(fields[i][0],start+12.,23.,13,ruler)
         var danger:bool=(i==7 and s.stalls) or (i==8 and s.overload) or (i==10 and s.lowFuel)
         _ink(fields[i][1],start+12.,52.,20,C.WARN if danger else C.INK)

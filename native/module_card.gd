@@ -41,8 +41,8 @@ func setup(which:String,data:Dictionary,choices:Array,map_mode:bool,change:Calla
     choice="strait" if zone else model
     mouse_filter=Control.MOUSE_FILTER_IGNORE
     muted=level<=.0001
-    shade=gradient(Color("07090c00"),Color("080c13f6"))
-    upper=gradient(Color("040b1893"),Color("040b1800"))
+    shade=gradient(Color(C.BASE,0.),Color(C.BASE,.98))
+    upper=gradient(Color(C.BASE,.87),Color(C.BASE,0.))
     var space:=minf(234.,(size.x-149.)/maxi(1,items.size()))
     for k in (items.size() if expanded else 0):
         var key:String=items[k]
@@ -80,15 +80,15 @@ func _plot(base:Vector2,w:float,h:float)->void:
     if samples.is_empty():return
     for i in 5:
         var x:=base.x+i*w*.25
-        draw_line(Vector2(x,base.y-h),Vector2(x,base.y),Color("adc2d832"),1.)
+        draw_line(Vector2(x,base.y-h),Vector2(x,base.y),C.RULE,1.)
     for i in 3:
-        draw_line(base-Vector2(0,i*h*.5),base+Vector2(w,-i*h*.5),Color("adc2d838"),1.)
+        draw_line(base-Vector2(0,i*h*.5),base+Vector2(w,-i*h*.5),C.RULE,1.)
     for row in samples:
         var x:float=row[0] if zone else (row[0]+10.)/50.
         if x<0. or x>1.:continue
         var y:float=clampf(row[1]/3100. if zone else (row[1]+.78)/2.6,.0,1.)
         path.append(base+Vector2(w*x,-h*y))
-    if path.size()>1:draw_polyline(path,Color("a6c8ff"),2.15,true)
+    if path.size()>1:draw_polyline(path,C.PALE,2.15,true)
     _text("高程剖面    26° N" if zone else "升力系数  Cᴸ    /    迎角 α",base-Vector2(0,h+12.),15,C.MUTED,2)
     _text("118° E" if zone else "−10°",base+Vector2(0,20.),13,C.MUTED,2)
     _text("122° E" if zone else "40°",base+Vector2(w-45,20.),13,C.MUTED,2)
@@ -96,24 +96,24 @@ func _plot(base:Vector2,w:float,h:float)->void:
 func _draw()->void:
     var h:=size.y-(138. if expanded else 46.)
     var width:=size.x
-    draw_texture_rect(upper,Rect2(0,0,width,156.),false)
-    var fade_at:=h-214.
+    draw_texture_rect(upper,Rect2(0,0,width,142.),false)
+    var fade_at:=h-258.
     draw_texture_rect(shade,Rect2(0,fade_at,width,h-fade_at),false)
-    draw_rect(Rect2(0,h,width,size.y-h),Color("080c13"))
+    draw_rect(Rect2(0,h,width,size.y-h),C.BASE)
     draw_rect(Rect2(37.,33.,29.,3.),C.PALE)
     var maker:=NAMES.maker(choice) if not zone else str(MAKE.get(choice,choice))
-    _text(maker,Vector2(81.,41.),16,Color("e3efff"),2)
+    _text(maker,Vector2(81.,41.),16,C.INK,1)
     var title:=NAMES.STRAIT_TITLE if zone else NAMES.alias(choice,naming)
     if zone:
         _text(title,Vector2(33.,h-86.),55,C.INK,1)
-        _text("福建   /   台湾   /   海峡诸岛",Vector2(37.,h-41.),19,Color("d0dbe9"),0)
+        _text("福建   /   台湾   /   海峡诸岛",Vector2(37.,h-41.),19,C.MUTED,0)
     else:
         var designation:=NAMES.short_name(model)
         _text(designation,Vector2(32.,h-87.),74,C.INK,1)
         var offset:=C.font(1).get_string_size(designation,HORIZONTAL_ALIGNMENT_LEFT,-1,74).x
-        _text(title,Vector2(53.+offset,h-90.),33,Color("e0e7f0"),0)
+        _text(title,Vector2(53.+offset,h-90.),33,C.INK,0)
     if zone:_plot(Vector2(width-302.,h-63.),254.,61.)
     if expanded:
         _text("机型",Vector2(32.,h+10.),15,C.MUTED,0)
         _text("拖动旋转     滚轮缩放     试舵  Q E  /  W S  /  A D",Vector2(width-394.,h+10.),14,C.MUTED)
-    _text("© OpenStreetMap contributors   /   ESA WorldCover 2021   /   Copernicus Sentinel-2",Vector2(33.,size.y-8.),12,Color("939daa"),2)
+    _text("© OpenStreetMap contributors   /   ESA WorldCover 2021   /   Copernicus Sentinel-2",Vector2(33.,size.y-8.),12,C.MUTED,2)

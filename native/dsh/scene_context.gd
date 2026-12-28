@@ -157,17 +157,22 @@ static func compare(previous:Dictionary,current:Dictionary)->Dictionary:
         "newly_detached":detached if not before.is_empty() and not current.get("members",[]).is_empty() else null}
 
 static func describe(app:Node)->String:
+    const NAMES=preload("res://designations.gd")
     if app.mode==app.State.MENU:
         var section:int=app.home.section if is_instance_valid(app.home) else 0
         if section==9 and not app.home.trial.is_empty():
             var t:Dictionary=app.home.trial
-            return "沙盒草稿 · %s · %d m/s · 内油 %.1f%%"%[t.aircraft,t.testSpeed,t.testFuel]
+            return "沙盒草稿 · %s · %d m/s · 内油 %.1f%%"%[NAMES.title(t.aircraft),t.testSpeed,t.testFuel]
+        if section==4 and app.home.entry.begins_with("air/"):
+            return "飞行百科 · "+NAMES.title(app.home.entry.get_slice("/",1))
+        if section==4 and app.home.entry.begins_with("load/"):
+            return "飞行百科 · "+NAMES.store_title(int(app.home.entry.get_slice("/",1)))
         if section==4 and app.home.entry.begins_with("wiki/"):
             var article:Dictionary=app.home.wiki.articles.get(app.home.entry.get_slice("/",1),{})
             if article.has("title"):return "飞行百科 · "+str(article.title)
         var page=HOME.find_key(section)
         var model:String=app.home.model if section in [2,6] else app.selection.aircraft
-        return str(TITLES.get(page,"主页"))+" · "+model
+        return str(TITLES.get(page,"主页"))+" · "+NAMES.title(model)
     var sample:=snapshot(app)
     if sample.is_empty():return "暂无飞行数据"
     var title:="回放" if app.mode==app.State.REPLAY else "飞行"
@@ -176,7 +181,7 @@ static func describe(app:Node)->String:
         title=str(TITLES.get(PAUSE.find_key(sheet.tab),"暂停"))
         if sheet.tab==1 and sheet.detail>=0 and sheet.detail<30:
             title=VIEW.label(sheet.detail,sample.own.id)
-    return "%s · %s · %.3f s"%[title,sample.own.id,float(sample.tick)/maxf(1.,float(sample.get("hz",120)))]
+    return "%s · %s · %.3f s"%[title,NAMES.title(sample.own.id),float(sample.tick)/maxf(1.,float(sample.get("hz",120)))]
 
 static func routes(app:Node)->Array:
     if app.mode==app.State.MENU:return HOME.keys()+["bindings"]

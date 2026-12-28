@@ -167,7 +167,7 @@ func _preferences()->void:
     if preferences.language not in HOME.LABELS.LOCALES:preferences.language="system"
     preferences.accent=clampi(int(preferences.accent),0,C.ACCENTS.size()-1)
     HOME.LABELS.configure(preferences)
-    C.accent(preferences.accent)
+    C.apply_palette(home._light_scheme() if is_instance_valid(home) and home.ready_ui else preferences.palette==1,preferences.accent)
     layer.theme=C.theme()
     for k in HOME.SIM_DEFAULTS:selection[k]=preferences[k]
     selection.physicsHz=480
@@ -189,7 +189,7 @@ func _preferences()->void:
 
 func _save_settings()->void:
     HOME.LABELS.configure(preferences)
-    C.accent(preferences.accent)
+    C.apply_palette(home._light_scheme() if is_instance_valid(home) and home.ready_ui else preferences.palette==1,preferences.accent)
     layer.theme=C.theme()
     if not script_test:
         var store:=ConfigFile.new()
@@ -1138,7 +1138,7 @@ func _notice(message:String)->void:
     var w:=clampf(C.font(0).get_string_size(message,HORIZONTAL_ALIGNMENT_LEFT,-1,18).x+50.,235.,770.)
     banner=C.label(layer,message,24.,83.,w,45.,16)
     banner.horizontal_alignment=HORIZONTAL_ALIGNMENT_LEFT
-    banner.add_theme_stylebox_override("normal",C.rect(Color("12181ef5"),15.,2,C.PALE))
+    banner.add_theme_stylebox_override("normal",C.rect(C.FLOATING,15.,2,C.PALE))
     get_tree().create_timer(3.7).timeout.connect(_expire_notice.bind(banner.get_instance_id()))
 
 func _expire_notice(id:int)->void:
@@ -1293,7 +1293,7 @@ func _open_agent()->void:
         agent_panel.request_capture.connect(_attach_viewport_screenshot)
     else:
         layer.move_child(agent_panel,layer.get_child_count()-1)
-    var day_mode:bool=home._light_scheme() if (mode==State.MENU and is_instance_valid(home)) else false
+    var day_mode:=C.LIGHT
     var context:="replay" if mode==State.REPLAY else "pause" if mode==State.PAUSE else "menu"
     agent_panel.open(dsh,self,context,day_mode)
 
@@ -1307,6 +1307,7 @@ func _open_agent_settings()->void:
         home.agent_open=true
         home.flight_options=false
         home.appearance_open=false
+        home.language_open=false
         home.media_open=false
         if home.section==3:home.redraw_page()
         else:home._navigate(3)
@@ -1330,7 +1331,7 @@ func _open_llm_modal()->void:
     C.place(llm_modal,settings_view,x,y+6.,w,h-64.)
     settings_view.open_agent.connect(func():_close_llm_modal();_open_agent())
     settings_view.notice.connect(_notice)
-    settings_view.setup(dsh,false,"")
+    settings_view.setup(dsh,C.LIGHT,"")
     C.button(llm_modal,"返回智能体",x+w-204.,y+h-52.,184.,42.,func():_close_llm_modal();_open_agent(),"primary","arrow--left",16)
 
 func _close_llm_modal()->void:
@@ -1552,7 +1553,6 @@ func _confirm_exit()->void:
     card.offset_top=-103.
     card.offset_right=245.
     card.offset_bottom=103.
-    var light:bool=is_instance_valid(home) and home._light_scheme()
     C.divider(card,0,0,490,206,C.PANEL)
     C.label(card,"退出模拟器？",22,15,418,43,23,C.INK,1)
     var text:="当前飞行将结束，已录制的回放会保留。" if mode in [State.PAUSE,State.REMOTE] else "回放将停止，录制文件会保留。" if mode==State.REPLAY else "即将关闭 PhysicalAirCombat。"
@@ -1578,7 +1578,6 @@ func _confirm_exit()->void:
         button.focus_neighbor_right=button.focus_next
         button.focus_neighbor_top=button.focus_previous
         button.focus_neighbor_bottom=button.focus_next
-    if light:C._light(card)
     cancel.grab_focus()
 
 func _cancel_exit()->void:

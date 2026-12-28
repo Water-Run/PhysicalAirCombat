@@ -2,27 +2,86 @@
 extends RefCounted
 ## Desktop, handheld and in-flight panels share the same semantic colours,
 ## fonts, keyboard focus treatment and native Godot controls.
-const BLACK := Color("0d1014")
-const BASE := Color("161616")
-const PANEL := Color("202125")
-const LAYER := Color("292b30")
-const FOCUS := Color("ffffff")
-const RULE := Color("42464b")
-const MUTED := Color("a8b0bb")
-const INK := Color("f4f4f4")
+# Opaque controls use these tokens, including controls created lazily on a
+# tab change. Scene lighting, photos, gauges and warning states stay separate.
 const ACCENTS:=[Color("0f62fe"),Color("6929c4"),Color("9f1853"),Color("ba4e00"),Color("007d79"),Color("198038"),Color("005d5d"),Color("465a70")]
 const NAMES:=["IBM 蓝","鸢尾紫","莓红","琥珀橙","碧青","松绿","深青","钢蓝灰"]
+const ON_MEDIA:=Color("f4f4f4")
+const MEDIA_MUTED:=Color("bdc7d2")
+static var MEDIA_ACCENT:=Color("78a9ff")
+static var palette_events:=Resource.new()
+static var LIGHT:=false
+static var BLACK:=Color("0d1014")
+static var BASE:=Color("161616")
+static var PANEL:=Color("202125")
+static var LAYER:=Color("292b30")
+static var FIELD:=Color("303237")
+static var FLOATING:=Color("181c22f5")
+static var CANVAS:=Color("101820")
+static var GRID:=Color("213042")
+static var RULE:=Color("454b52")
+static var MUTED:=Color("b7bfca")
+static var INK:=ON_MEDIA
 static var BLUE:=ACCENTS[0] as Color
-static var PALE:=Color("78a9ff")
-static func accent(idx:int)->void:
-    var next:Color=ACCENTS[clampi(idx,0,ACCENTS.size()-1)]
-    if BLUE==next:return
+static var PALE:=MEDIA_ACCENT
+static var TINT:=PANEL.lerp(MEDIA_ACCENT,.16)
+static var GOOD:=Color("42be65")
+static var WARN:=Color("f1c21b")
+static var DANGER:=Color("ff8389")
+static var TRAJECTORY:=Color("ffb784")
+static var TEAL:=Color("72d6cb")
+
+# Persistent panels may outlive a system theme or sunrise transition. Use
+# named colors in the same Theme as the button variants so a focused text
+# field or an open overlay does not have to be destroyed to update its ink.
+class Surface extends ColorRect:
+    var role:StringName
+    func _notification(what:int)->void:
+        if what==NOTIFICATION_THEME_CHANGED and not role.is_empty() and has_theme_color(role,"CarbonSurface"):
+            color=get_theme_color(role,"CarbonSurface")
+
+static var text_roles:Dictionary={}
+static var surface_roles:Dictionary={}
+
+static func apply_palette(light:bool,index:int)->void:
+    var next:Color=ACCENTS[clampi(index,0,ACCENTS.size()-1)]
+    if LIGHT==light and BLUE==next:return
+    LIGHT=light
     BLUE=next
-    PALE=Color("78a9ff") if idx==0 else BLUE.lerp(Color.WHITE,.54)
-    shared_theme=null
-const GOOD := Color("42be65")
-const WARN := Color("f1c21b")
-const DANGER := Color("ff8389")
+    MEDIA_ACCENT=Color("78a9ff") if index==0 else BLUE.lerp(Color.WHITE,.57)
+    PALE=BLUE.darkened(.21) if LIGHT else MEDIA_ACCENT
+    BLACK=Color("e7ebef") if LIGHT else Color("0d1014")
+    BASE=Color("f4f4f4") if LIGHT else Color("161616")
+    PANEL=Color.WHITE if LIGHT else Color("202125")
+    LAYER=Color("e9ecef") if LIGHT else Color("292b30")
+    FIELD=Color("e0e3e6") if LIGHT else Color("303237")
+    FLOATING=Color("fffffff5") if LIGHT else Color("181c22f5")
+    CANVAS=Color("edf2f6") if LIGHT else Color("101820")
+    GRID=Color("d7e0e8") if LIGHT else Color("213042")
+    RULE=Color("c4c9ce") if LIGHT else Color("454b52")
+    MUTED=Color("464f58") if LIGHT else Color("b7bfca")
+    INK=Color("161616") if LIGHT else ON_MEDIA
+    TINT=PANEL.lerp(BLUE,.14) if LIGHT else PANEL.lerp(MEDIA_ACCENT,.16)
+    GOOD=Color("11642c") if LIGHT else Color("42be65")
+    WARN=Color("805000") if LIGHT else Color("f1c21b")
+    DANGER=Color("a2191f") if LIGHT else Color("ff8389")
+    TRAJECTORY=Color("ae4400") if LIGHT else Color("ffb784")
+    TEAL=Color("006965") if LIGHT else Color("72d6cb")
+    # Menus, popups, flight overlays and the console can all be alive at
+    # once. Retain the Theme instance already inherited by their controls.
+    if shared_theme!=null:shared_theme.merge_with(_build_theme())
+    palette_events.emit_changed()
+
+static func accent(index:int)->void:
+    apply_palette(LIGHT,index)
+
+static func contrast(ink:Color)->Color:
+    # For categorical tints such as a damage legend, preserve the hue.
+    if not LIGHT:return ink
+    var result:=ink
+    while result.srgb_to_linear().get_luminance()>.135:result=result.darkened(.12)
+    return result
+
 const IBM := preload("res://fonts/IBMPlexSans-Regular.ttf")
 const BOLD := preload("res://fonts/IBMPlexSans-SemiBold.ttf")
 const MONO := preload("res://fonts/IBMPlexMono-Medium.ttf")
@@ -64,74 +123,201 @@ static func rect(color:Color,margin:=0.,bottom:=0,rule:=RULE) -> StyleBoxFlat:
     style.anti_aliasing=false
     return style
 
-static func focus_ring() -> StyleBoxFlat:
+static func focus_ring(ink:Color=PALE)->StyleBoxFlat:
     var ring:=rect(Color.TRANSPARENT)
     ring.set_border_width_all(2)
-    ring.border_color=PALE.lerp(Color.WHITE,.61)
+    ring.border_color=ink
     return ring
 
-static func theme() -> Theme:
-    if shared_theme!=null:return shared_theme
+static func theme()->Theme:
+    if shared_theme==null:shared_theme=_build_theme()
+    return shared_theme
+
+static func _track(color:Color,vertical:bool,width:float)->StyleBoxFlat:
+    var track:=rect(color)
+    if vertical:
+        track.content_margin_left=width*.5
+        track.content_margin_right=width*.5
+    else:
+        track.content_margin_top=width*.5
+        track.content_margin_bottom=width*.5
+    return track
+
+static func _knob(fill:Color)->Texture2D:
+    var disk:=GradientTexture2D.new()
+    disk.width=18
+    disk.height=18
+    disk.fill=GradientTexture2D.FILL_RADIAL
+    disk.fill_from=Vector2(.5,.5)
+    disk.fill_to=Vector2(1.,.5)
+    var gradient:=Gradient.new()
+    gradient.offsets=PackedFloat32Array([0.,.73,.86,.91,1.])
+    gradient.colors=PackedColorArray([fill,fill,PANEL,PANEL,Color(PANEL,0.)])
+    disk.gradient=gradient
+    return disk
+
+# SpinBox ships with a white two-arrow bitmap on some platforms. Supply
+# independent icons so disabled, hover and pressed states remain legible.
+static func _step_icon(direction:String,ink:Color)->Texture2D:
+    var points:="3,9 8,4 13,9" if direction=="up" else "3,3 8,8 13,3"
+    var svg:='<svg xmlns="http://www.w3.org/2000/svg" width="16" height="12"><polyline points="%s" stroke="#%s" stroke-width="1.7" fill="none"/></svg>'%[points,ink.to_html(false)]
+    var bitmap:=Image.new()
+    if bitmap.load_svg_from_string(svg)!=OK:return null
+    return ImageTexture.create_from_image(bitmap)
+
+static func _build_theme()->Theme:
     var t:=Theme.new()
     t.default_font=font()
     t.default_font_size=18
-    for type in ["Button","OptionButton","CheckButton","LineEdit","Label","PopupMenu"]:
-        t.set_color("font_color",type,INK)
-        t.set_color("font_hover_color",type,Color.WHITE)
-        t.set_color("font_hover_pressed_color",type,Color.WHITE)
-        t.set_color("font_pressed_color",type,Color.WHITE)
-        t.set_color("font_focus_color",type,Color.WHITE)
-        t.set_color("font_disabled_color",type,Color("7a828d"))
-        t.set_stylebox("focus",type,focus_ring())
-    t.set_constant("h_separation","Button",11)
-    t.set_constant("h_separation","OptionButton",13)
+    var colors:={"Ink":INK,"Muted":MUTED,"Accent":PALE,"Good":GOOD,"Warn":WARN,"Danger":DANGER,"Teal":TEAL,"Trajectory":TRAJECTORY}
+    text_roles.clear()
+    surface_roles.clear()
+    for key in colors:
+        var kind:="CarbonLabel"+str(key)
+        t.set_type_variation(kind,"Label")
+        t.set_color("font_color",kind,colors[key])
+        text_roles[colors[key]]=kind
+    colors.merge({"Canvas":CANVAS,"Panel":PANEL,"Base":BASE,"Layer":LAYER,"Field":FIELD,"Rule":RULE,"Grid":GRID,"Brand":BLUE,"Tint":TINT,"Floating":FLOATING})
+    for key in colors:
+        t.set_color(key,"CarbonSurface",colors[key])
+        surface_roles[colors[key]]=key
+    var disabled:=Color("646d76") if LIGHT else Color("8b94a0")
+    var hover:=LAYER.lerp(PALE,.11)
+    var focus:=focus_ring()
+    for type in ["Button","OptionButton","CheckButton","CheckBox","LineEdit","TextEdit","CodeEdit","Label","PopupMenu","Tree","ItemList","MenuButton"]:
+        for key in ["font_color","font_hover_color","font_hovered_color","font_focus_color","font_hovered_selected_color","icon_normal_color","icon_focus_color","icon_hover_color"]:
+            t.set_color(key,type,INK)
+        for key in ["font_disabled_color","icon_disabled_color","font_disabled_hovered_color"]:t.set_color(key,type,disabled)
+        for key in ["font_pressed_color","font_hover_pressed_color","icon_hover_pressed_color","icon_pressed_color"]:t.set_color(key,type,Color.WHITE)
+        t.set_stylebox("focus",type,focus)
+    for type in ["Button","OptionButton","CheckBox","CheckButton","MenuButton"]:
+        t.set_stylebox("normal",type,rect(LAYER,9.))
+        t.set_stylebox("hover",type,rect(hover,9.))
+        t.set_stylebox("pressed",type,rect(BLUE.darkened(.19),9.))
+        t.set_stylebox("disabled",type,rect(LAYER,9.))
+    for key in ["checked","unchecked"]:
+        t.set_color("button_"+key+"_color","CheckButton",PALE if key=="checked" else MUTED)
+        t.set_color("checkbox_"+key+"_color","CheckBox",PALE if key=="checked" else MUTED)
+    for key in ["panel","hovered","hovered_selected","hovered_selected_focus","selected","selected_focus","disabled","disabled_hovered"]:
+        for type in ["Tree","ItemList"]:
+            t.set_stylebox(key,type,rect(PANEL if key=="panel" else TINT if "selected" in key else hover))
+            t.set_color("font_selected_color",type,INK)
+            t.set_color("guide_color",type,RULE)
+    for type in ["Panel","PanelContainer","PopupPanel","AcceptDialog","PopupMenu"]:
+        t.set_stylebox("panel",type,rect(PANEL,4. if type=="PopupMenu" else 0.))
+    t.set_color("title_color","Window",INK)
+    for key in ["folder_icon_color","file_icon_color"]:t.set_color(key,"FileDialog",PALE)
+    t.set_color("file_disabled_color","FileDialog",disabled)
+    t.set_constant("h_separation","Button",9)
+    t.set_constant("h_separation","OptionButton",10)
+    t.set_constant("modulate_arrow","OptionButton",1)
     t.set_constant("v_separation","PopupMenu",12)
     t.set_constant("item_start_padding","PopupMenu",13)
     t.set_constant("item_end_padding","PopupMenu",11)
-    t.set_stylebox("panel","PopupMenu",rect(PANEL,4.))
-    t.set_stylebox("hover","PopupMenu",rect(Color("41464c"),8.))
-    t.set_stylebox("normal","LineEdit",rect(LAYER,14.,1,MUTED))
-    t.set_stylebox("read_only","LineEdit",rect(PANEL,12.))
-    t.set_color("caret_color","LineEdit",INK)
-    t.set_color("selection_color","LineEdit",BLUE)
-    t.set_color("font_placeholder_color","LineEdit",MUTED)
-    t.set_stylebox("scroll","VScrollBar",rect(Color("202329"),4.))
-    t.set_stylebox("grabber","VScrollBar",rect(Color("636a75"),4.))
-    t.set_stylebox("grabber_highlight","VScrollBar",rect(PALE,4.))
+    t.set_stylebox("hover","PopupMenu",rect(TINT,8.))
+    t.set_color("font_accelerator_color","PopupMenu",MUTED)
+    t.set_color("font_separator_color","PopupMenu",PALE)
+    var popup:=rect(PANEL,4.)
+    popup.set_border_width_all(1)
+    popup.border_color=RULE
+    popup.shadow_color=Color(0.,0.,0.,.18)
+    popup.shadow_size=6
+    t.set_stylebox("panel","PopupMenu",popup)
+    for type in ["LineEdit","TextEdit","CodeEdit"]:
+        t.set_stylebox("normal",type,rect(FIELD,12.,1,MUTED))
+        t.set_stylebox("read_only",type,rect(LAYER,12.,1,RULE))
+        t.set_color("caret_color",type,INK)
+        t.set_color("selection_color",type,BLUE)
+        t.set_color("font_selected_color",type,Color.WHITE)
+        for key in ["font_uneditable_color","font_readonly_color","clear_button_color","font_placeholder_color"]:t.set_color(key,type,MUTED)
+        t.set_color("clear_button_color_pressed",type,PALE)
+    t.set_color("default_color","RichTextLabel",INK)
+    t.set_color("selection_color","RichTextLabel",BLUE)
+    t.set_color("font_selected_color","RichTextLabel",Color.WHITE)
+    t.set_color("table_border","RichTextLabel",RULE)
+    t.set_color("table_even_row_bg","RichTextLabel",LAYER)
+    for direction in ["up","down"]:
+        for state in ["","hover_","pressed_","disabled_"]:
+            var col:=INK if state=="" else PALE if state=="hover_" else disabled if state=="disabled_" else Color.WHITE
+            t.set_icon(direction+"_"+state.trim_suffix("_") if not state.is_empty() else direction,"SpinBox",_step_icon(direction,col))
+            t.set_color(direction+"_"+state+"icon_modulate","SpinBox",Color.WHITE)
+        t.set_stylebox(direction+"_background","SpinBox",rect(FIELD))
+        t.set_stylebox(direction+"_background_hovered","SpinBox",rect(TINT))
+        t.set_stylebox(direction+"_background_pressed","SpinBox",rect(BLUE))
+        t.set_stylebox(direction+"_background_disabled","SpinBox",rect(LAYER))
+    t.set_constant("buttons_width","SpinBox",29)
+    t.set_constant("buttons_vertical_separation","SpinBox",1)
+    t.set_constant("field_and_buttons_separation","SpinBox",1)
+    var knob:=_knob(PALE)
+    var dim:=_knob(disabled)
+    for prefix in ["V","H"]:
+        var vertical:bool=prefix=="V"
+        var type:String=prefix+"ScrollBar"
+        t.set_stylebox("scroll",type,_track(LAYER,vertical,9.))
+        t.set_stylebox("scroll_focus",type,_track(TINT,vertical,9.))
+        t.set_stylebox("grabber",type,_track(disabled,vertical,9.))
+        t.set_stylebox("grabber_highlight",type,_track(PALE,vertical,9.))
+        t.set_stylebox("grabber_pressed",type,_track(PALE,vertical,9.))
+        type=prefix+"Slider"
+        t.set_stylebox("slider",type,_track(RULE,vertical,4.))
+        t.set_stylebox("grabber_area",type,_track(PALE,vertical,4.))
+        t.set_stylebox("grabber_area_highlight",type,_track(PALE,vertical,5.))
+        t.set_icon("grabber",type,knob)
+        t.set_icon("grabber_highlight",type,knob)
+        t.set_icon("grabber_disabled",type,dim)
+    t.set_stylebox("background","ProgressBar",rect(LAYER))
+    t.set_stylebox("fill","ProgressBar",rect(PALE))
     t.set_font_size("font_size","TooltipLabel",16)
-    t.set_stylebox("panel","TooltipPanel",rect(Color("f4f4f4"),12.))
-    t.set_color("font_color","TooltipLabel",Color("161616"))
-    shared_theme=t
+    var tip:=rect(PANEL,12.,2,PALE)
+    tip.content_margin_top=7.
+    tip.content_margin_bottom=7.
+    tip.shadow_size=5
+    tip.shadow_color=Color(0.,0.,0.,.2)
+    t.set_stylebox("panel","TooltipPanel",tip)
+    t.set_color("font_color","TooltipLabel",INK)
+    for kind in ["default","dark","field","primary","secondary","ghost","nav","selected","active","inline","danger"]:
+        _variant(t,kind,false,disabled)
+        _variant(t,kind,true,disabled)
     return t
 
-static func skin(b:Button,kind:String) -> void:
-    b.set_meta("variant",kind)
-    var bg:=LAYER
-    var hover:=Color("393d43")
+static func _variant(t:Theme,kind:String,icon_only:bool,disabled:Color)->void:
+    var type:="Carbon"+kind+("Icon" if icon_only else "")
+    t.set_type_variation(type,"OptionButton" if kind=="field" else "Button")
+    var bg:=PANEL if LIGHT else LAYER
+    var hover:=bg.lerp(PALE,.12)
     var border:=Color.TRANSPARENT
     var text:=INK
-    # Do not give icon-only actions two full text margins.
-    var pad:=6. if b.text.is_empty() else 16.
+    var pad:=4. if icon_only else 12.
+    var strong:=kind in ["primary","active","danger"]
     match kind:
-        "primary": bg=BLUE;hover=BLUE.darkened(.094)
-        "secondary":bg=Color("393d44");hover=Color("4c5159")
-        "ghost":bg=Color.TRANSPARENT;hover=Color("262a31");text=MUTED
-        "nav":bg=Color("181a1f");hover=Color("2a2d32");border=BLUE
-        "selected":bg=LAYER.lerp(PALE,.13);hover=LAYER.lerp(PALE,.22);border=PALE
-        "active":bg=BLUE.darkened(.26);hover=BLUE
-        "inline":bg=Color.TRANSPARENT;hover=Color("232931");text=PALE;pad=8.
-        "dark":bg=Color("16191fe9");hover=Color("373b41")
-        "danger":bg=Color("8d1821");hover=Color("b81924")
-        "field":bg=Color("303237");hover=Color("393d44");border=Color("878d96")
+        "primary":bg=BLUE;hover=BLUE.darkened(.10)
+        "secondary":bg=FIELD;hover=FIELD.lerp(PALE,.14)
+        "ghost":bg=Color.TRANSPARENT;hover=LAYER.lerp(PALE,.08);text=MUTED
+        "nav":bg=PANEL;hover=PANEL.lerp(PALE,.10);border=PALE
+        "selected":bg=TINT;hover=TINT.lerp(PALE,.09);border=PALE
+        "active":bg=BLUE.darkened(.12);hover=BLUE.darkened(.23)
+        "inline":bg=Color.TRANSPARENT;hover=TINT;text=PALE;pad=7.
+        "dark":bg=FLOATING;hover=PANEL.lerp(PALE,.14)
+        "danger":bg=Color("a2191f");hover=Color("b81924")
+        "field":bg=FIELD;hover=FIELD.lerp(PALE,.09);border=MUTED
+    if strong:text=Color.WHITE
     var lower:=0 if border.a==0 else 1 if kind=="field" else 3
-    b.add_theme_stylebox_override("normal",rect(bg,pad,lower,border))
-    b.add_theme_stylebox_override("hover",rect(hover,pad,lower,border))
-    b.add_theme_stylebox_override("pressed",rect(BLUE.darkened(.22),pad,lower,PALE))
-    b.add_theme_stylebox_override("disabled",rect(Color("1e2126"),pad))
-    b.add_theme_stylebox_override("focus",focus_ring())
-    b.add_theme_color_override("font_color",text)
-    b.add_theme_color_override("icon_normal_color",text)
-    b.add_theme_color_override("icon_hover_color",Color.WHITE)
+    var pressed:=Color("750e13") if kind=="danger" else BLUE.darkened(.24) if strong else TINT.lerp(PALE,.10)
+    t.set_stylebox("normal",type,rect(bg,pad,lower,border))
+    t.set_stylebox("hover",type,rect(hover,pad,lower,border))
+    t.set_stylebox("pressed",type,rect(pressed,pad,lower,PALE))
+    t.set_stylebox("disabled",type,rect(LAYER,pad,lower,RULE))
+    t.set_stylebox("focus",type,focus_ring(Color.WHITE if strong else PALE))
+    for key in ["font_color","icon_normal_color","font_focus_color","icon_focus_color"]:t.set_color(key,type,text)
+    for key in ["font_hover_color","icon_hover_color"]:t.set_color(key,type,Color.WHITE if strong else INK)
+    for key in ["font_pressed_color","icon_pressed_color","font_hover_pressed_color","icon_hover_pressed_color"]:t.set_color(key,type,Color.WHITE if strong else INK)
+    for key in ["font_disabled_color","icon_disabled_color"]:t.set_color(key,type,disabled)
+
+static func skin(b:Button,kind:String)->void:
+    if not b.is_inside_tree():b.theme=theme()
+    b.set_meta("variant",kind)
+    b.theme_type_variation="Carbon"+kind+("Icon" if b.text.is_empty() else "")
+    if b.text.is_empty() and kind!="field":b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
     b.add_theme_constant_override("icon_max_width",21)
     b.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND
     b.focus_mode=Control.FOCUS_ALL
@@ -145,7 +331,8 @@ static func place(parent:Control,object:Control,x:float,y:float,w:float,h:float)
 static func label(parent:Control,value:String,x:float,y:float,w:float,h:float,px:=18,ink:=INK,weight:=0) -> Label:
     var v:=Label.new()
     v.text=value
-    v.add_theme_color_override("font_color",ink)
+    if text_roles.has(ink):v.theme_type_variation=text_roles[ink]
+    else:v.add_theme_color_override("font_color",ink)
     v.add_theme_font_override("font",font(weight))
     v.add_theme_font_size_override("font_size",px)
     v.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
@@ -206,7 +393,8 @@ static func _fit_popup(options:OptionButton)->void:
     popup.position=Vector2i(roundi(clampf(rect.position.x,viewport.position.x,viewport.end.x-popup.size.x)),roundi(py))
 
 static func divider(parent:Control,x:float,y:float,w:float,h:=1.,ink:=RULE) -> ColorRect:
-    var line:=ColorRect.new()
+    var line:=Surface.new()
+    line.role=surface_roles.get(ink,"")
     line.color=ink
     line.mouse_filter=Control.MOUSE_FILTER_IGNORE
     place(parent,line,x,y,w,h)
@@ -216,58 +404,3 @@ static func full(parent:Node,child:Control) -> void:
     parent.add_child(child)
     child.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
     child.mouse_filter=Control.MOUSE_FILTER_IGNORE
-
-# Apply the light palette to opaque application chrome. The 3D viewport,
-# photographic overlays and flight instruments retain their own contrast.
-static func daylight(root:Control,split:float)->void:
-    for control in root.get_children():
-        if control is Control:
-            if control.position.y>=64. and control.position.x<split-1. and control.size.x<=split+1.:continue
-            _light(control)
-
-static func _light(control:Control)->void:
-    if control.get_meta("fixed_preview",false):return
-    var foreground:=Color("161616")
-    if control is ColorRect:
-        if control.size.x<3. or control.size.y<3.:control.color=Color("c6c6c6")
-        elif control.color.a>.74:control.color=Color("f4f4f4")
-    elif control is Label:
-        var old:=control.get_theme_color("font_color")
-        control.add_theme_color_override("font_color",BLUE.darkened(.17) if old.is_equal_approx(PALE) else             Color("525252") if old.is_equal_approx(MUTED) else foreground)
-    elif control is LineEdit:
-        control.add_theme_stylebox_override("normal",rect(Color("e0e0e0"),12.,1,Color("6f6f6f")))
-        control.add_theme_stylebox_override("read_only",rect(Color("e0e0e0"),12.,1,Color("c6c6c6")))
-        var active:=rect(Color("e0e0e0"),12.)
-        active.set_border_width_all(2)
-        active.border_color=BLUE
-        control.add_theme_stylebox_override("focus",active)
-        for key in ["font_color","caret_color","clear_button_color"]:control.add_theme_color_override(key,foreground)
-        control.add_theme_color_override("font_placeholder_color",Color("6f6f6f"))
-        control.add_theme_color_override("selection_color",Color(BLUE,.25))
-    elif control is Button:
-        var kind:String=control.get_meta("variant","default")
-        if control is OptionButton:
-            var popup:PopupMenu=control.get_popup()
-            popup.add_theme_stylebox_override("panel",rect(Color.WHITE,4.))
-            popup.add_theme_stylebox_override("hover",rect(Color.WHITE.lerp(BLUE,.13),8.))
-            for key in ["font_color","font_hover_color","font_accelerator_color"]:popup.add_theme_color_override(key,foreground)
-        if kind in ["primary","active","danger","secondary","dark"]:return
-        if control is OptionButton:control.add_theme_constant_override("modulate_arrow",1)
-        var fill:=Color("e0e0e0") if kind=="field" else Color("ffffff")
-        if kind in ["ghost","inline"]:fill=Color.TRANSPARENT
-        if kind=="selected":fill=Color.WHITE.lerp(BLUE,.155)
-        var stripe:=1 if kind=="field" else 3 if kind in ["selected","nav"] else 0
-        var pad:=6. if control.text.is_empty() else 16.
-        control.add_theme_stylebox_override("normal",rect(fill,pad,stripe,Color("6f6f6f") if kind=="field" else BLUE))
-        control.add_theme_stylebox_override("hover",rect(Color.WHITE.lerp(BLUE,.12),pad,stripe,BLUE))
-        control.add_theme_stylebox_override("disabled",rect(Color("e0e0e0"),pad))
-        var focus:=focus_ring()
-        focus.border_color=BLUE
-        control.add_theme_stylebox_override("focus",focus)
-        for item in ["font_color","font_hover_color","font_focus_color","icon_normal_color","icon_hover_color"]:
-            control.add_theme_color_override(item,foreground)
-    if control is SpinBox:
-        _light(control.get_line_edit())
-        for key in ["up_icon_modulate","down_icon_modulate"]:control.add_theme_color_override(key,foreground)
-    for item in control.get_children():
-        if item is Control:_light(item)

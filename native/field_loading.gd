@@ -15,8 +15,8 @@ func _process(delta:float)->void:
     queue_redraw()
 
 func _draw()->void:
-    draw_rect(Rect2(Vector2.ZERO,size),Color("10161deb"))
+    draw_rect(Rect2(Vector2.ZERO,size),C.FLOATING)
     var p:=Vector2(25.,25.)
-    draw_arc(p,10.,0.,TAU,36,Color("3b4757"),2.5,true)
+    draw_arc(p,10.,0.,TAU,36,C.RULE,2.5,true)
     draw_arc(p,10.,angle,angle+4.15,30,C.PALE,2.5,true)
     draw_string(C.font(1),Vector2(50.,31.),"加载中    "+title,HORIZONTAL_ALIGNMENT_LEFT,size.x-60.,16,C.INK)

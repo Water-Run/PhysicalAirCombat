@@ -57,7 +57,7 @@ func _ink(text:String,at:Vector2,px:int,col:Color,font:=0)->void:
 
 func _draw()->void:
     if detail==0:return
-    draw_rect(Rect2(Vector2.ZERO,size),Color("0d141dec"))
+    draw_rect(Rect2(Vector2.ZERO,size),C.FLOATING)
     var area:=float(aircraft.get("area_m2",0.))
     var entries:=[["起飞质量","%.0f kg"%total,"cube"],["翼载荷","%.0f kg/m²"%(total/maxf(area,.01)),"pressure"],
         ["海平面平飞估速","%.0f km/h"%(estimate.speed_limit*3.6) if estimate.speed_limit>0. else "—","windy"],
@@ -104,10 +104,10 @@ func _draw()->void:
     if path.size()<2:return
     for i in 5:
         var x:=graph.position.x+graph.size.x*i*.25
-        draw_line(Vector2(x,graph.position.y),Vector2(x,graph.end.y),Color("a8cceb40"))
+        draw_line(Vector2(x,graph.position.y),Vector2(x,graph.end.y),C.RULE)
     for i in 3:
         var y:=graph.position.y+graph.size.y*i*.5
-        draw_line(Vector2(graph.position.x,y),Vector2(graph.end.x,y),Color("a8cceb40"))
+        draw_line(Vector2(graph.position.x,y),Vector2(graph.end.x,y),C.RULE)
     var first:=path[0].x
     var last:=path[-1].x
     for i in path.size():

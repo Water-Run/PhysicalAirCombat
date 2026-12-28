@@ -197,7 +197,7 @@ func _paint()->void:
             var primary:=chosen==i
             var ink:=Color("78dfbf") if primary else Color("c6d4de")
             var thickness:=maxf(5. if primary else 3.,float(site.width)*unit)
-            canvas.draw_line(t,t+arm,C.BLACK,thickness+3.,true)
+            canvas.draw_line(t,t+arm,Color("0d1014"),thickness+3.,true)
             canvas.draw_line(t,t+arm,ink,thickness,true)
             if primary:
                 canvas.draw_arc(t,9.,0.,TAU,32,ink,2.,true)
@@ -216,17 +216,17 @@ func _paint()->void:
         _label(start+Vector2(0.,-7.),str(step)+" km",Color.WHITE)
     if packet.get("atlas_only",false):return
     var dest:=_point(s.waypoint)
-    canvas.draw_dashed_line(center,dest,C.WARN,2.,8.)
-    canvas.draw_rect(Rect2(dest-Vector2(6,6),Vector2(12,12)),C.WARN,false,2.)
-    _label(dest+Vector2(13,-8),"WP %02d"%maxi(0,int(s.wp)+1),C.WARN)
+    canvas.draw_dashed_line(center,dest,Color("f1c21b"),2.,8.)
+    canvas.draw_rect(Rect2(dest-Vector2(6,6),Vector2(12,12)),Color("f1c21b"),false,2.)
+    _label(dest+Vector2(13,-8),"WP %02d"%maxi(0,int(s.wp)+1),Color("f1c21b"))
     if track.size()>1:
         var line:=PackedVector2Array()
         for point in track:line.append(_point(point))
-        canvas.draw_polyline(line,C.PALE,2.,true)
+        canvas.draw_polyline(line,C.MEDIA_ACCENT,2.,true)
     for contact in s.tracks:
         var h:=deg_to_rad(contact.bearing)
         var symbol:Vector2=center+Vector2(sin(h),-cos(h))*contact.distance*cos(deg_to_rad(contact.elevation))*unit
-        var ink:=C.PALE if contact.friendly else C.DANGER
+        var ink:=C.MEDIA_ACCENT if contact.friendly else Color("ff8389")
         canvas.draw_arc(symbol,8.,0.,TAU,16,ink,2.,true)
         _label(symbol+Vector2(15.,21.),"T%02d"%contact.id,ink)
     var course:=deg_to_rad(s.heading)
@@ -235,9 +235,9 @@ func _paint()->void:
         triangle.append(center+v.rotated(course))
     canvas.draw_colored_polygon(triangle,Color.WHITE)
     if not embedded:
-        canvas.draw_rect(Rect2(0,0,size.x,64.),Color("10151bed"))
-        _label(Vector2(32,41),"导航地图    /    %s    %03d°    %d m"%[s.id,s.heading,s.altitude],Color.WHITE,21)
-        _label(Vector2(size.x-409.,40.),"滚轮缩放    拖动平移    Ctrl+M 关闭",C.MUTED)
+        canvas.draw_rect(Rect2(0,0,size.x,64.),C.FLOATING)
+        canvas.draw_string(C.font(1),Vector2(32,41),"导航地图    /    %s    %03d°    %d m"%[preload("res://designations.gd").short_name(s.id),s.heading,s.altitude],HORIZONTAL_ALIGNMENT_LEFT,-1,21,C.INK)
+        canvas.draw_string(C.font(),Vector2(size.x-409.,40.),"滚轮缩放    拖动平移    Ctrl+M 关闭",HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.MUTED)
     if layer_index==4:
         var line_y:=size.y-56.
         var from_x:=size.x-248.
@@ -252,9 +252,9 @@ func _paint()->void:
         var mid:=size*.5
         canvas.draw_line(mid-Vector2(8.,0.),mid+Vector2(8.,0.),Color("ffffff99"),1.)
         canvas.draw_line(mid-Vector2(0.,8.),mid+Vector2(0.,8.),Color("ffffff99"),1.)
-    canvas.draw_line(Vector2(41,size.y-61),Vector2(41+d,size.y-61),C.INK,3.)
-    _label(Vector2(41,size.y-28.),"%d km"%km,C.INK)
-    if not embedded and layer_index!=4:_label(Vector2(size.x-355.,size.y-27.),readout(cursor if pointing else size*.5),C.MUTED)
+    canvas.draw_line(Vector2(41,size.y-61),Vector2(41+d,size.y-61),C.ON_MEDIA,3.)
+    _label(Vector2(41,size.y-28.),"%d km"%km,C.ON_MEDIA)
+    if not embedded and layer_index!=4:_label(Vector2(size.x-355.,size.y-27.),readout(cursor if pointing else size*.5),C.MEDIA_MUTED)
 
 func _gui_input(e:InputEvent)->void:
     if e is InputEventMouseButton and e.pressed:

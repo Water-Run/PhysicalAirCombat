@@ -15,11 +15,11 @@ func _process(dt:float)->void:
 func _draw()->void:
     var centre:=size*.5
     var edge:=minf(centre.x,centre.y)*.798
-    var ink:=Color("456789")
+    var ink:=C.MUTED
     for k in range(-7,8):
         var x:=k*edge/6.
-        draw_line(centre+Vector2(-edge*1.32,x),centre+Vector2(edge*1.32,x),Color("6889af21"))
-        draw_line(centre+Vector2(x,-edge*1.08),centre+Vector2(x,edge*1.08),Color("6889af21"))
+        draw_line(centre+Vector2(-edge*1.32,x),centre+Vector2(edge*1.32,x),C.GRID)
+        draw_line(centre+Vector2(x,-edge*1.08),centre+Vector2(x,edge*1.08),C.GRID)
     if tab==1:
         for k in 4:draw_arc(centre,edge*.25*(1+k),0.,TAU,128,ink,1.,true)
         for i in 72:
@@ -28,8 +28,8 @@ func _draw()->void:
         var angle:=phase*.37
         for j in 79:
             var strength:=.16*pow(1.-j/80.,3.)
-            draw_line(centre,centre+Vector2.RIGHT.rotated(angle-j*.009)*edge,Color(.2,.56,1.,strength),2.9,true)
-        draw_line(centre,centre+Vector2.RIGHT.rotated(angle)*edge,Color("4589ff"),2.,true)
+            draw_line(centre,centre+Vector2.RIGHT.rotated(angle-j*.009)*edge,Color(C.PALE,strength),2.9,true)
+        draw_line(centre,centre+Vector2.RIGHT.rotated(angle)*edge,C.PALE,2.,true)
         var tip:=centre+Vector2.RIGHT.rotated(angle)*edge
         draw_circle(tip,4.,C.PALE)
         draw_arc(centre,9.,0.,TAU,30,C.INK,1.7,true)

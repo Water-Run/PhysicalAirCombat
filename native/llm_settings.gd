@@ -26,10 +26,16 @@ var _key_edit: LineEdit
 func setup(dsh_runtime: Node, day_mode: bool, focus_key: String = "") -> void:
 	dsh = dsh_runtime
 	light = day_mode
+	if not C.palette_events.changed.is_connected(_palette):C.palette_events.changed.connect(_palette)
 	focused_key = focus_key
 	draft = dsh.config.duplicate(true) if dsh != null else DSH_CFG.defaults()
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	_build()
+
+func _palette() -> void:
+	light = C.LIGHT
+	if is_inside_tree() and visible:
+		_build()
 
 func _input_bg() -> Color:
 	return Color("e4e6ea") if light else Color("2b2e35")
@@ -306,8 +312,6 @@ func _build() -> void:
 
 	body.custom_minimum_size = Vector2(iw, y)
 	_scroll.set_deferred("scroll_vertical", previous)
-	if light:
-		C._light(self)
 
 func _section_head(parent: Control, title: String, x: float, y: float, w: float) -> void:
 	C.label(parent, title, x, y, w, 30., 20, C.INK, 1)
@@ -322,7 +326,7 @@ func _focus_mark(parent: Control, target: String, x: float, y: float, w: float, 
 	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var box := StyleBoxFlat.new()
 	box.bg_color = Color(C.BLUE, 0.09)
-	box.border_color = C.BLUE.lightened(0.35)
+	box.border_color = C.PALE
 	box.set_border_width_all(2)
 	box.set_corner_radius_all(3)
 	mark.add_theme_stylebox_override("panel", box)

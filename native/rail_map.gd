@@ -62,10 +62,10 @@ func draw(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int=-1)->voi
         canvas.draw_circle(point,4.,Color("17242d"))
         canvas.draw_circle(point,2.6,Color("ffe098"))
         canvas.draw_string_outline(font,point+Vector2(7.,5.),stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13,4,Color("121923"))
-        canvas.draw_string(font,point+Vector2(7.,5.),stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13,C.INK)
+        canvas.draw_string(font,point+Vector2(7.,5.),stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13,C.ON_MEDIA)
     var entries:=4 if unknown and service in [-1,1] else 3
-    canvas.draw_rect(Rect2(17,15,297 if entries==4 else 207,32),Color("0b1420df"))
+    canvas.draw_rect(Rect2(17,15,297 if entries==4 else 207,32),C.FLOATING)
     for i in entries:
         var p:=Vector2(24.+67*i,31.)
-        canvas.draw_line(p,p+Vector2(17.,0.),COLORS[i],2.7)
+        canvas.draw_line(p,p+Vector2(17.,0.),C.contrast(COLORS[i]),2.7)
         canvas.draw_string(font,p+Vector2(22.,5.),KEY[i],HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.INK)

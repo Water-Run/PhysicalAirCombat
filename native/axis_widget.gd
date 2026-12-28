@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
 const C=preload("res://carbon.gd")
-const WINDOW=Color("10151deb")
 var state:Dictionary={}
 var p:Dictionary={}
 
@@ -22,7 +21,7 @@ func _line(a:Vector2,b:Vector2,c:Color,w:=1.)->void:draw_line(a,b,c,w,true)
 
 func _gauge(v:Vector2)->void:
     var frame:=Rect2(v,Vector2(231.,176.))
-    draw_rect(frame,WINDOW)
+    draw_rect(frame,C.FLOATING)
     draw_rect(Rect2(v,Vector2(3.,176.)),C.PALE)
     _text("操纵轴",v+Vector2(16,26),16,C.INK,1)
     draw_circle(v+Vector2(99.,21.),4.,C.PALE)
@@ -30,7 +29,7 @@ func _gauge(v:Vector2)->void:
     draw_arc(v+Vector2(161.,21.),4.,0.,TAU,16,C.INK,1.3,true)
     _text("舵面",v+Vector2(171.,26.),14,C.MUTED,0)
     var center_:=v+Vector2(73.,97.)
-    draw_rect(Rect2(center_-Vector2(50.,50.),Vector2(100.,100.)),Color("3c4655"),false,1.)
+    draw_rect(Rect2(center_-Vector2(50.,50.),Vector2(100.,100.)),C.RULE,false,1.)
     for i in 5:
         var f:=(i-2)*25.
         _line(center_+Vector2(f,-4),center_+Vector2(f,4),C.MUTED)

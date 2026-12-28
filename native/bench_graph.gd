@@ -20,12 +20,12 @@ func _write(point:Vector2,value:String,color:Color,px:=15)->void:
 
 func _draw()->void:
     if lab==null:return
-    draw_rect(Rect2(Vector2.ZERO,size),Color("0c1622"))
+    draw_rect(Rect2(Vector2.ZERO,size),C.BASE)
     var division:=minf(size.y*1.05,size.x*.36)
     radius=minf((division-32.)*.5,size.y*.348)
     origin=Vector2(division*.5,size.y*.453)
     var r:=radius
-    draw_circle(origin,r+3.,Color("29394a"))
+    draw_circle(origin,r+3.,C.RULE)
     draw_circle(origin,r,Color("0a1017"))
     if lab.radar():
         # Show external illumination as a bar graph, never an optical mask.
@@ -55,16 +55,17 @@ func _draw()->void:
     var h:=size.y-83.
     var y:=48.
     draw_line(Vector2(division,16.),Vector2(division,size.y-16.),C.RULE)
-    var input:=Color("aad9fd") if lab.tint.b<.5 else Color("ffb45d")
+    var input:=C.PALE if lab.tint.b<.5 else C.TRAJECTORY
+    var output:=C.contrast(lab.tint)
     _write(Vector2(x,28.),"入射" if lab.radar() else "透过",input)
-    _write(Vector2(x+63.,28.),"输出",lab.tint)
-    _write(Vector2(x+w-84.,28.),"%5.1f %%"%(lab.signal_level*100.),lab.tint,17)
+    _write(Vector2(x+63.,28.),"输出",output)
+    _write(Vector2(x+w-84.,28.),"%5.1f %%"%(lab.signal_level*100.),output,17)
     for j in 7:
         var xx:=x+w*j/6.
-        draw_line(Vector2(xx,y),Vector2(xx,y+h),Color("253340"))
+        draw_line(Vector2(xx,y),Vector2(xx,y+h),C.GRID)
     for i in 5:
         var yy:=y+h*i*.25
-        draw_line(Vector2(x,yy),Vector2(x+w,yy),Color("35444e") if i%4==0 else Color("202d39"))
+        draw_line(Vector2(x,yy),Vector2(x+w,yy),C.RULE if i%4==0 else C.GRID)
     var signals:=PackedVector2Array()
     var mask:=PackedVector2Array()
     var count:=lab.trace.size()
@@ -73,7 +74,7 @@ func _draw()->void:
         mask.append(Vector2(xx,y+h*(1.-lab.trace[i].x)))
         signals.append(Vector2(xx,y+h*(1.-lab.trace[i].y)))
     draw_polyline(mask,input,1.3,true)
-    draw_polyline(signals,lab.tint,2.5,true)
-    draw_circle(signals[-1],3.8,lab.tint)
+    draw_polyline(signals,output,2.5,true)
+    draw_circle(signals[-1],3.8,output)
     _write(Vector2(x,size.y-12.),"过去 3 秒",C.MUTED,14)
     _write(Vector2(x+w-37.,size.y-12.),"现在",C.MUTED,14)

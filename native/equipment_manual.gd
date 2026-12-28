@@ -84,7 +84,7 @@ func _bench()->float:
         var sample:Dictionary=test_rows[i]
         items.append([["地面静止","低速平飞","高速平飞"][i],"%.2f s"%sample.release,"%.2f s"%sample.open,"%.1f m"%sample.rise])
     for i in items.size():
-        C.divider(panel,20.,y,w,32.,Color("19222e") if i%2==0 else Color("131a23"))
+        C.divider(panel,20.,y,w,32.,C.LAYER if i%2==0 else C.BASE)
         for j in 4:
             var txt:=C.label(panel,items[i][j],28.+w*j*.25,y,w*.25-16.,32.,15,
                 C.PALE if i==0 else C.INK,0 if i==0 or j==0 else 2)

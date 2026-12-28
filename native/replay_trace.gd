@@ -75,10 +75,10 @@ func _draw()->void:
     var width:=maxi(2,int(size.x)-78)
     if dirty or minimum.size()!=width:_rebuild(width)
     var h:=size.y-32.
-    draw_rect(Rect2(Vector2.ZERO,size),Color("0c131c"))
+    draw_rect(Rect2(Vector2.ZERO,size),C.CANVAS)
     for j in 3:
         var y:=24.+h*j*.5
-        draw_line(Vector2(66.,y),Vector2(size.x-12.,y),Color("384552"))
+        draw_line(Vector2(66.,y),Vector2(size.x-12.,y),C.RULE)
         draw_string(C.font(2),Vector2(1.,y+4.),"%.1f"%lerpf(high,low,j*.5),HORIZONTAL_ALIGNMENT_RIGHT,57.,12,C.MUTED)
     var last:=Vector2(-1.,0.)
     for i in width:
@@ -92,7 +92,7 @@ func _draw()->void:
         var event:Dictionary=row[1]
         if event.key not in ["direct","proximity","separation","structural_loss","water","impact","breakup","structure","inert_contact"]:continue
         var x:=66.+_fraction(event.tick+event.get("fraction",0.))*(width-1)
-        draw_line(Vector2(x,23.),Vector2(x,size.y-6.),Color("ff8c5c99"),1.5)
+        draw_line(Vector2(x,23.),Vector2(x,size.y-6.),C.TRAJECTORY,1.5)
     var selected:=hover if hover>=0 else cursor
     var title:String=TITLES[channel]+"   "
     if selected<samples.size():

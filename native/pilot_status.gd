@@ -24,7 +24,7 @@ static func tone(data:Dictionary)->Color:
     if data.get("lost",false) or data.get("incapacitated",false):return C.DANGER
     if data.get("ejected",false):return C.PALE
     var load:=amount(data)
-    return VIEW.OK.lerp(C.WARN,load*1.5) if load<.666 else C.WARN.lerp(C.DANGER,(load-.666)*2.99)
+    return C.contrast(VIEW.OK).lerp(C.WARN,load*1.5) if load<.666 else C.WARN.lerp(C.DANGER,(load-.666)*2.99)
 
 func assign(data:Dictionary,many:bool=false)->void:
     mouse_filter=MOUSE_FILTER_IGNORE
@@ -42,6 +42,6 @@ func _draw()->void:
     draw_string(C.font(1),Vector2(edge+7.,cy+5.),note,HORIZONTAL_ALIGNMENT_LEFT,size.x-edge-7.,15,ink)
     var width:=floorf(size.x)
     var y:=floorf(size.y-5.)
-    draw_rect(Rect2(0.,y,width,4.),Color("414852") if not inactive(seat) else Color("35393e"))
+    draw_rect(Rect2(0.,y,width,4.),C.RULE if not inactive(seat) else C.LAYER)
     var fill:=amount(seat)*width
     if fill>.001:draw_rect(Rect2(0.,y,fill,4.),ink)
