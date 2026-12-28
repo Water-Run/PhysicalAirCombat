@@ -281,7 +281,7 @@ void AircraftSlot::advance_fans(){
         const auto& mount=structure.part(engine_part(i));
         if(spec.units[i].type!=PropulsionType::jet || mount.detached)continue;
         const double n1=std::clamp(flight.engines[i].n1*.01,0.,1.4);
-        const double hz=jet_reference_hz(flight.sound_mps,2.*mount.half.x)*n1;
+        const double hz=jet_rotor(spec.units[i].id,flight.sound_mps,2.*mount.half.x).low_hz*n1;
         const double turn=2.*std::numbers::pi;
         fan_phase[i]=std::remainder(fan_phase[i]+turn*hz*fixed_dt*spec.units[i].sense,turn);
     }

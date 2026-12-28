@@ -516,6 +516,91 @@ void work_intervals(Scene& scene){
     require(full.same(burst(8,0,0.,0.)),"independent rescan altered surface waveform");
 }
 
+// Sum both ears' coherent power over the last half second. Use the
+// absolute projection, not a percentage of a differently filtered mix.
+double line_power(const Recording& r,double hz){
+    constexpr int n=sample_rate/2;
+    require(r.samples.size()>=n,"short fan recording");
+    const double a=2.*std::cos(2.*std::numbers::pi*hz/sample_rate);
+    double x=0.,y=0.,u=0.,v=0.;
+    for(const auto& s:std::span(r.samples).last(n)){
+        const double left=s.left+a*x-y,right=s.right+a*u-v;
+        y=x;x=left;v=u;u=right;
+    }
+    return 2.*(x*x+y*y-a*x*y+u*u+v*v-a*u*v)/(double(n)*n);
+}
+
+void fan_tones(Scene& scene){
+    const auto air=Medium::local(101325.,15.,.5,340.);
+    const auto thin=Medium::local(39000.,-44.,.5,303.);
+    const auto rotor=jet_rotor("CFM56-7B26",340.,1.85);
+    const auto warm=inlet_field(rotor,air,.755,0.,26000.,-1.,false);
+    const auto cold=inlet_field(rotor,thin,.755,0.,26000.,-1.,false);
+    require(warm.shock==0. && cold.shock>0. && warm.pass_hz==cold.pass_hz,
+            "temperature changed the shaft speed or ignored relative Mach");
+    require(!jet_rotor("unknown",340.,1.85).blades,"invented fan geometry");
+    for(const char* id:{"B737-800","A320-214","A340-313"}){
+        const auto& aircraft=airframe(id);
+        const auto fan=jet_rotor(aircraft.units[0].id,340.,3.);
+        const std::string tag=std::string("fan-")+id;
+        constexpr double shaft=76.;
+        auto record=[&](const char* label,double hz,Vec eye,bool cabin=false,int only=-1){
+            return render(scene,tag+label,[&](int i,Json& p,Observer& ear){
+                ear.offset=eye;ear.inside=cabin;
+                auto& own=p["own"];
+                own["id"]=id;
+                for(int unit=0;unit<aircraft.engine_count;++unit){
+                    const bool gone=(only>=0 && unit!=only) || (only==-2 && i>=30);
+                    own["motors"].push_back(Json::array({hz/fan.low_hz,.4,0.,.937,3,
+                        2900.,1.,88000.,0.,0.,0.,721.,2.2,gone}));
+                }
+            },90);
+        };
+        const auto front=record("-inlet",shaft,{0.,6.,-31.});
+        const auto aft=record("-exhaust",shaft,{0.,6.,31.});
+        const auto seat=record("-cabin",shaft,aircraft.eye,true);
+        const auto low=record("-subsonic",46.,{0.,6.,-31.});
+        // Skip the ordinary low rotor harmonics (1,2,3,5,7) and the
+        // blade-passing tone. Only nonuniform blade intervals remain.
+        const auto comb=[&](const Recording& r,double speed){
+            double power=0.;
+            for(int k=8;k<fan.blades;++k)power+=line_power(r,k*speed);
+            return power;
+        };
+        const auto intake=comb(front,shaft),out=comb(aft,shaft),room=comb(seat,shaft),idle=comb(low,46.);
+        const double pass=shaft*fan.blades;
+        std::cout<<tag<<" relative tip Mach "<<inlet_field(fan,air,shaft/fan.low_hz,0.,88000.,-1.,false).relative_mach
+            <<" BPF "<<pass<<" Hz, order power inlet/aft/cabin/subsonic "
+            <<intake<<"/"<<out<<"/"<<room<<"/"<<idle<<"\n";
+        require(intake>4.*out && intake>1.2*room && intake>4.*idle,"fan orders leaked through inlet or speed gate");
+        require(line_power(front,pass)>5.*line_power(front,pass+32.),"blade-passage peak missing");
+        require(line_power(low,46.*fan.blades)>4.*line_power(low,46.*fan.blades+32.),"subsonic blade passing gone");
+        const auto left=record("-left",shaft,{0.,6.,-31.},false,0);
+        const auto right=record("-right",shaft,{0.,6.,-31.},false,aircraft.engine_count-1);
+        require(left.left>left.right && right.right>right.left,"motor bearing did not follow its mount");
+        require(intake>comb(left,shaft) && intake>comb(right,shaft),"installed engine count ignored");
+        const auto lost=record("-gone",shaft,{0.,6.,-31.},false,-2);
+        require(lost.peak>.005 && std::all_of(lost.samples.end()-sample_rate/2,lost.samples.end(),
+            [](Stereo s){return std::abs(s.left)+std::abs(s.right)<2.e-5f;}),"removed fan kept emitting");
+        if(output.empty())continue;
+        // Controlled listening sweep. Each engine has its own specified
+        // N1 input; the mixer never detunes an otherwise equal pair.
+        render(scene,tag+"-sweep",[&](int i,Json& p,Observer& ear){
+            ear.offset={0.,6.,-31.};
+            auto& own=p["own"];
+            own["id"]=id;
+            const double t=i/60.;
+            const double u=saturate((t-.45)/3.75)*saturate((7.94-t)/2.12);
+            const double w=u*u*(3.-2.*u);
+            for(int j=0;j<aircraft.engine_count;++j){
+                const double speed=.39+(.58-.0014*j)*w;
+                own["motors"].push_back(Json::array({speed,.4,0.,.62+.335*w,3,
+                    590.+3100.*w,1.,8000.+105000.*w,0.,0.,0.,398.+490.*w,2.2,false}));
+            }
+        },480);
+    }
+}
+
 void systems(Scene& scene){
     auto motor=[&](const char* name,bool left,bool right,double flow,double core,double diameter){
         return render(scene,name,[&](int,Json& p,Observer& eye){
@@ -749,6 +834,11 @@ int main(int argc,char** argv){
             std::cout<<"Exact stereo sample pairs "<<replay.samples.size()<<"\n";
             return 0;
         }
+        if(argc==4 && std::string_view(argv[3])=="--fans"){
+            fan_tones(scene);
+            return 0;
+        }
+        fan_tones(scene);
         impacts(scene);
         plume_tests(scene);
         callback_timing(scene);

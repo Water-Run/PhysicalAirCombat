@@ -69,12 +69,16 @@ class Contract(unittest.TestCase):
         self.assertEqual(dense[11::12], capture(12))
         steps = [math.remainder(b-a, math.tau) for a,b in zip(dense, dense[1:])]
         self.assertTrue(all(0. < step < math.pi for step in steps))
-        # At equal throttle both engines of a 737 use the same mounting sense.
-        self.sim.start(aircraft="B737-800", sandbox=1, testHeight=1500, testSpeed=138,
-                       testPitch=0., testSink=0., testGear=False, physicsHz=480, weather=0)
-        fans = self.sim.frame(1)["own"]["motors"]
-        self.assertEqual(len(fans),2)
-        self.assertTrue(all(0. < fan[14] < math.pi for fan in fans))
+        # The same N1 that drives the inlet tones must advance the fan on
+        # the model, independent of nacelle size. The wire rounds N1 to 1e-4.
+        for model, rpm, count in (("B737-800",5175,2), ("A320-214",5000,2), ("A340-313",4785,4)):
+            self.sim.start(aircraft=model, sandbox=1, testHeight=1500, testSpeed=138,
+                           testPitch=0., testSink=0., testGear=False, physicsHz=480, weather=0)
+            fans = self.sim.frame(1)["own"]["motors"]
+            self.assertEqual(len(fans), count)
+            for fan in fans:
+                self.assertTrue(0. < fan[14] < math.pi)
+                self.assertAlmostEqual(fan[14], math.tau*rpm*fan[0]/(60*480), delta=.000064)
 
     def test_clock_and_log(self):
         self.sim.start(aircraft="F-20",environmentRate=0,pilotTolerance=0)

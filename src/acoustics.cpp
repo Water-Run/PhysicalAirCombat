@@ -296,6 +296,65 @@ struct DrivenPanel {
         return float(std::lerp(double(x),std::sqrt(k)*band,mix));
     }
 };
+// A fan is not perfectly cyclic in blade pitch. Each blade's upstream
+// wave has slightly different arrival and strength. Project one turn
+// onto shaft orders below blade passage. A uniform train cancels in
+// every one of these orders. The regular passage is kept separately.
+// Tables are built once on the producer, never on the mix thread.
+struct InletPattern {
+    static constexpr int length=2048;
+    std::array<float,length+1> buzz{},pass{};
+    InletPattern(int blades,unsigned seed){
+        auto noise=[&]{
+            seed=1664525u*seed+1013904223u;
+            return double(seed)/2147483648.-1.;
+        };
+        std::array<double,36> arrival{},pressure{};
+        for(int b=0;b<blades;++b){
+            // Effective variation of the shock train in the inlet, not
+            // a geometric blade spacing tolerance.
+            arrival[b]=tau*(b+.12*noise())/blades;
+            pressure[b]=1.+.26*noise();
+        }
+        for(int order=1;order<blades;++order){
+            double re=0.,im=0.;
+            for(int b=0;b<blades;++b){
+                re+=pressure[b]*std::cos(order*arrival[b]);
+                im+=pressure[b]*std::sin(order*arrival[b]);
+            }
+            // A broadened front is non-singular. Low orders radiate
+            // poorly; at the top of the comb the inlet attenuates detail.
+            const double k=double(order)/blades;
+            const double shape=(1.-std::exp(-420.*k*k))*std::exp(-1.52*k*k)/(1.+4.2*k);
+            const double dc=std::cos(tau*order/length),ds=std::sin(tau*order/length);
+            for(int j=0;j<length;++j){
+                buzz[j]+=float(shape*re);
+                const double prior=re;
+                re=dc*re+ds*im;
+                im=dc*im-ds*prior;
+            }
+        }
+        double energy=0.;
+        for(int i=0;i<length;++i)energy+=buzz[i]*buzz[i];
+        const auto scale=.37*std::sqrt(length/std::max(1.e-12,energy));
+        for(int i=0;i<length;++i){
+            buzz[i]*=float(scale);
+            pass[i]=float(.25*std::sin(tau*blades*i/length));
+        }
+        buzz.back()=buzz.front();
+        pass.back()=pass.front();
+    }
+    static const InletPattern* select(int blades,int unit){
+        static const InletPattern tables[]={{24,514},{24,316},{36,119},{36,541},{36,908},{36,247}};
+        return &tables[blades==24?unit%2:2+unit%4];
+    }
+};
+
+struct FanDrive {
+    const InletPattern* pattern=nullptr;
+    float pass=0.,buzz=0.,pass_hz=0.;
+};
+
 struct HeatFlow {
     double previous=0.,target=0.,response=0.;
 };
@@ -318,6 +377,10 @@ struct Stream {
     BurstVoice burst;
     Flame flame;
     HeatFlow heat;
+    FanDrive fan{};
+    float blade=0.,shock=0.,gust=0.;
+    unsigned inlet_seed=1;
+    TextureBand inflow;
     void set(double gain,double speed,double balance,double cutoff) {
         balance=std::clamp(balance,-.997,.997);
         tl=float(gain*std::sqrt(.5-.5*balance));
@@ -362,6 +425,28 @@ struct Stream {
                 }
                 const auto i=static_cast<std::size_t>(phase);
                 raw=std::lerp(data[i],data[i+1],float(phase-double(i)))*ring;
+                if(fan.pattern){
+                    // One phase drives low rotor, blade passage and every
+                    // irregular order. Never re-start at sonic crossing.
+                    const double x=phase*(InletPattern::length/double(sample_rate));
+                    const auto j=std::size_t(x);
+                    const float f=float(x-double(j));
+                    const auto& p=*fan.pattern;
+                    blade+=smooth*(fan.pass-blade);
+                    shock+=smooth*(fan.buzz-shock);
+                    // Incoming turbulence perturbs the shock strength,
+                    // not shaft speed or the spacing of the orders.
+                    inlet_seed=inlet_seed*1664525u+1013904223u;
+                    const float u=float(inlet_seed>>8)*(1.f/8388608.f)-1.f;
+                    gust+=.008f*(u-gust);
+                    const float scatter=1.f+std::clamp(4.9f*gust,-.49f,.49f);
+                    const float pulse=std::lerp(p.buzz[j],p.buzz[j+1],f);
+                    // Inlet turbulence also scatters off the moving
+                    // blades. Its bandwidth scales with passage speed.
+                    const float broad=inflow.next(u)*(.19f*blade+.072f*shock);
+                    raw+=blade*std::lerp(p.pass[j],p.pass[j+1],f)+
+                         shock*scatter*pulse+broad*(1.f+.15f*shock*pulse);
+                }
                 if(decay<1.f){
                     ring*=decay;
                     if(ring*std::max(tl,tr)<.00017f)return false;
@@ -625,7 +710,7 @@ struct Scene::Impl {
     // One producer (presentation) and one consumer (audio callback).
     // The audio thread never parses JSON, locks a mutex, or waits on a
     // render frame. A stall simply prolongs the current continuous source.
-    struct Command {int slot,clip;double gain,rate,pan,cutoff,loss=0.;unsigned offset=0;Spectrum modes{};HeatFlow heat{};};
+    struct Command {int slot,clip;double gain,rate,pan,cutoff,loss=0.;unsigned offset=0;Spectrum modes{};HeatFlow heat{};FanDrive fan{};};
     struct Room {
         std::array<int,3> samples{167,317,479};
         float reflection=0.f;
@@ -715,10 +800,10 @@ struct Scene::Impl {
         ++status.dropped;
     }
     void sustain(int slot,int clip,double gain,double rate,double pan,double cutoff,unsigned offset=0,
-                 PanelMode panel={},HeatFlow heat={}){
+                 PanelMode panel={},HeatFlow heat={},FanDrive fan={}){
         if(gain>=.00034 && std::isfinite(gain+rate+pan+cutoff) && staging.size<staging.items.size()-32){
             auto& entry=staging.items[staging.size++];
-            entry={slot,clip,gain,rate,pan,cutoff,0.,offset,{},heat};
+            entry={slot,clip,gain,rate,pan,cutoff,0.,offset,{},heat,fan};
             if(panel.weight>0.)entry.modes.add(panel.hz,panel.loss_per_s,panel.weight);
         }
     }
@@ -772,6 +857,13 @@ struct Scene::Impl {
         const int clip=cmd.clip,key=cmd.slot*Count+clip;
         const auto tune=[&](Stream& s){
             s.set(cmd.gain,cmd.rate,cmd.pan,cmd.cutoff);
+            if(clip==Rotor){
+                s.fan=cmd.fan;
+                if(s.fan.pattern){
+                    const auto f=std::clamp(s.fan.pass_hz,110.f,11200.f);
+                    s.inflow.open(.075*f,.74*f);
+                }
+            }
             if(clip==Fracture)s.panel.tune(cmd.modes.modes[0]);
             if(clip==Expansion){
                 s.heat.target=cmd.heat.target;s.heat.response=cmd.heat.response;
@@ -790,6 +882,7 @@ struct Scene::Impl {
         x=(x^(x>>16))*0x85ebca6bu;
         s.phase=(bank[clip].wave.size()-1)*(double(x)/4294967296.);
         s.flame.noise=x|1u;
+        s.inlet_seed=x|1u;
     }
     unsigned onset(double time)const{
         // Place sub-tick arrivals inside the submitted interval. Do not
@@ -1000,21 +1093,23 @@ struct Scene::Impl {
                 bed(Radial,burn*(.28+.57*loading),.35+.98*std::max(n,.15));
                 if(fit->type==PropulsionType::turboprop)bed(Turbine,.15*rpm,.45+.69*core);
             }else{
-                // Jet N1/N2 are dimensionless fractions. Use the measured
-                // installation envelope as an effective disc diameter for
-                // a fitted tip speed; N1 and N2 retain independent phases.
-                const double diameter=std::clamp(e.diameter>0.?e.diameter:
-                    (a.spec?.19*std::sqrt(a.spec->area_m2/std::max(1,s.count)):1.),.39,3.8);
-                const double shaft=jet_reference_hz(s.medium.c,diameter);
-                const double fan_hz=shaft*n;
-                const double core_hz=shaft*core*1.61;
-                const double timbre=std::clamp(std::sqrt(.91/diameter),.57,1.42);
+                const double diameter=e.diameter>0.?e.diameter:
+                    (a.spec?.19*std::sqrt(a.spec->area_m2/std::max(1,s.count)):1.);
+                const auto fan=jet_rotor(fit?fit->id:std::string_view{},s.medium.c,diameter);
+                const double fan_hz=fan.low_hz*n;
+                const double core_hz=fan.high_hz*core;
+                const double timbre=std::clamp(std::sqrt(.91/fan.fan_m),.57,1.42);
                 const double boost=e.wet*burn;
                 const double main=burn*(.24+.52*thrust+.26*heat);
                 bed(Cold,(.414-.23*load)*rpm*intake,(.49+.89*n)*timbre);
-                bed(Turbine,(.07+.17*load)*rpm*intake,(.32+.98*core)*timbre,1.42);
-                bed(Tone,(.051+.077*load)*rpm*intake,13.*core_hz,1.57);
-                bed(Rotor,(.082+.13*load)*rpm,fan_hz);
+                bed(Turbine,(.07+.17*load)*rpm*intake*(fan.blades?.41:1.),(.32+.98*core)*timbre,1.42);
+                bed(Tone,(.051+.077*load)*rpm*intake*(fan.blades?.28:1.),13.*core_hz,1.57);
+                if(fan.blades){
+                    const auto field=inlet_field(fan,s.medium,n,s.tas,e.force,aft,inside);
+                    const FanDrive rotor{InletPattern::select(fan.blades,i),float(field.blade),
+                                         float(field.shock),float(field.pass_hz*pitch)};
+                    sustain(key+i,Rotor,amp*(.082+.13*load)*ease(.008,.48,n),fan_hz*pitch,side,cutoff,0,{},{},rotor);
+                }else bed(Rotor,(.082+.13*load)*rpm,fan_hz);
                 bed(Dry,burn*(.127+.446*main),(.49+.57*core)*timbre);
                 bed(Hot,main*nozzle*(.091+.63*load+.39*boost),
                     (.64+.42*n+.07*heat-.095*e.nozzle)*timbre);

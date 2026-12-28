@@ -23,10 +23,22 @@ inline constexpr int max_legs=6, max_tyres_per_leg=6;
 inline constexpr int standard_stations=6;
 inline constexpr int max_stations=11; // eight legacy rails, two wing tanks and centreline
 
-// N1 is a fraction of a reference speed. In the absence of measured
-// fan RPM, share the fitted reference tip speed with the acoustic model.
-inline double jet_reference_hz(double sound_mps,double diameter_m) {
-    return .92*sound_mps/(std::numbers::pi*std::clamp(diameter_m,.39,3.8));
+// The visible fan and the acoustic source must agree on one shaft speed.
+// N1 and N2 are fractions of reference RPM. A nacelle envelope is not
+// the fan disc. The calibrated series use their own reference geometry
+// (EASA E.003/E.004, see docs/physical-audio.md).
+struct JetRotor {
+    double low_hz,high_hz,fan_m;
+    int blades;
+};
+inline JetRotor jet_rotor(std::string_view id,double sound_mps,double diameter_m) {
+    constexpr double core=14460./60.;
+    if(id.starts_with("CFM56-7B"))return {5175./60.,core,61.*.0254,24};
+    if(id.starts_with("CFM56-5B"))return {5000./60.,core,68.3*.0254,36};
+    if(id.starts_with("CFM56-5C"))return {4785./60.,core,72.3*.0254,36};
+    const auto diameter=std::clamp(diameter_m,.39,3.8);
+    const auto low=.92*sound_mps/(std::numbers::pi*diameter);
+    return {low,low*1.61,diameter,0};
 }
 enum class PropulsionType { jet,piston,turboprop };
 enum class Role { fighter,attack,liner,transport,recon,bomber };

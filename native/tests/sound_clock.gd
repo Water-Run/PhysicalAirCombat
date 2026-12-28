@@ -38,7 +38,7 @@ func power(samples:PackedVector2Array,hz:float)->float:
         prev=y
     return (prev*prev+prior*prior-a*prev*prior)/maxf(1.,samples.size()*samples.size())
 
-func sample(rate:float)->void:
+func sample(rate:float,reference_hz:float=1600.)->void:
     await create_timer(.18).timeout
     tap.clear_buffer()
     var mark:=int(active.mixer.metrics().samples)
@@ -49,16 +49,24 @@ func sample(rate:float)->void:
         return
     var used:=int(active.mixer.metrics().samples)-mark
     var ratio:=used*AudioServer.get_mix_rate()/(48000.*sound.size())
-    var frequency:=1600.*rate
+    var frequency:=reference_hz*rate
     var centre:=power(sound,frequency)
     var floor_:=maxf(power(sound,frequency-9.),power(sound,frequency+9.))
     print("rate ",rate," actual ",ratio," Hz ",frequency," peak ",centre," adjacent ",floor_," frames ",sound.size())
     check(absf(ratio-rate)<maxf(.018,.08*rate),"incorrect source clock")
     check(centre>.0000001 and centre>5.*floor_,"wrong engine frequency")
+    if reference_hz==1920.:
+        var orders:=0.
+        var gaps:=0.
+        for n in range(8,24):
+            orders+=power(sound,80.*rate*n)
+            gaps+=power(sound,80.*rate*(n+.5))
+        print("inlet spacing ",80.*rate," Hz power/gaps ",orders/maxf(1.e-14,gaps))
+        check(orders>4.*gaps,"shock orders did not follow blade speed")
     if "--record" in OS.get_cmdline_user_args():
         var path:=ProjectSettings.globalize_path("res://../local/clock/")
         DirAccess.make_dir_recursive_absolute(path)
-        var f:=FileAccess.open(path+"rotor-%d.f32"%roundi(10000.*rate),FileAccess.WRITE)
+        var f:=FileAccess.open(path+"rotor-%d-%d.f32"%[roundi(reference_hz),roundi(10000.*rate)],FileAccess.WRITE)
         f.store_float(AudioServer.get_mix_rate())
         f.store_buffer(sound.to_byte_array())
         f.close()
@@ -135,6 +143,18 @@ func run()->void:
     active.prime_clock(.25)
     active.submit(packet(),Vector3.ZERO,Vector3.RIGHT,Vector3.ZERO,true)
     await sample(.25)
+    # 80 revolutions/s through 24 fan blades. Compare the actual
+    # captured blade-passage signal and not just a rate property.
+    active.reset()
+    var fan:Dictionary=JSON.parse_string(packet())
+    fan.own.id="B737-800"
+    fan.own.motors=[[80./86.25,.4,0.,.937,3,2900.,1.,88000.,0.,0.,0.,721.,2.2,false]]
+    active.submit(JSON.stringify(fan,"",false,true),Vector3(0.,.73,-14.5),Vector3.RIGHT,Vector3.ZERO,true)
+    await sample(1.,1920.)
+    settle(.125,.125)
+    await sample(.125,1920.)
+    settle(1.,1.)
+    await sample(1.,1920.)
     for key in ["impact","fuel_flash"]:
         var full:=await impulse(key,1.)
         var slow:=await impulse(key,.125)

@@ -37,6 +37,33 @@ struct Medium {
     }
 };
 
+struct InletField {
+    double relative_mach=0.,pass_hz=0.,blade=0.,shock=0.;
+};
+
+// The relative tip sees both shaft rotation and axial flow. The shallow
+// actuator-disc model bounds intake acceleration; it is not a duct CFD
+// solution. Supersonic leading edges can develop a nonuniform shock train
+// whose period is a complete revolution rather than one blade passage.
+inline InletField inlet_field(const JetRotor& fan,const Medium& air,double n1,
+                              double tas,double thrust,double aft,bool inside){
+    if(fan.blades<=0 || n1<=0. || air.density<=0.)return {};
+    constexpr auto pi=std::numbers::pi;
+    const double area=.25*pi*fan.fan_m*fan.fan_m;
+    const double drive=.8*std::max(0.,thrust)/(air.density*area);
+    const double axial=std::min(.52*air.c,.5*(tas+std::sqrt(tas*tas+2.*drive)));
+    const double hz=n1*fan.low_hz;
+    const double tip=pi*fan.fan_m*hz;
+    const double mach=std::hypot(tip,axial)/air.c;
+    const double inlet=saturate((.24-aft)/1.24);
+    const double cone=inlet*inlet*(3.-2.*inlet);
+    const double loading=saturate(tip/air.c);
+    const double growth=saturate((mach-1.)/.17);
+    const double pulse=growth*growth*(3.-2.*growth);
+    const double front=(.065+.935*cone)*(inside?.43:1.);
+    return {mach,hz*fan.blades,loading*(.22+.72*front),1.88*front*pulse};
+}
+
 struct Resonance {
     double hz=0.,loss_per_s=0.,elastic_j=0.,friction_j=0.;
 };
