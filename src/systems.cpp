@@ -632,6 +632,17 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
             inlet.step(f.engines[i],f.cas_mps,state_.controls.gear,state_.hydraulic[0],damage.engine_health[i]);
             state_.controls.engines[i].power*=.31+.69*inlet.delivery;
         }
+    }else if(spec_.canard && spec_.engine_count==1){
+        // Fitted splitter motion. The inlet load follows dynamic pressure
+        // and core suction, with the existing hydraulic supply limiting
+        // the actuator. The engine map already contains its inlet losses.
+        auto& inlet=state_.intake[0];
+        const double ram=unit(f.qbar_pa/(f.qbar_pa+16400.));
+        const double flow=unit((f.engines[0].n2-25.)/70.);
+        const double goal=unit(ram*(.83+.17*std::sin(f.alpha_deg*rad))+
+                               (1.-ram)*flow*flow*.34);
+        const double drive=unit((state_.hydraulic[0]-.08)/.75)*unit(damage.engine_health[0]);
+        inlet.ramp=approach(inlet.ramp,goal,1.31*drive);
     }else if(spec_.id=="F-15C"){
         // Fitted kinematics, not an inlet controller schedule. The lip
         // follows local incidence as ram pressure replaces static suction.

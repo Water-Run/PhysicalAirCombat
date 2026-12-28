@@ -228,8 +228,11 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
         if(shell){
             const auto start=result.size();
             contact_loft(result,shell,structure,id,load);
-            if(!shell.ventral.empty())
+            if(!shell.ventral.empty()){
                 contact_loft(result,{shell.ventral,ShellProfile::Upright},structure,id,load);
+                if(std::abs(shell.ventral.front().shift)>1.e-6)
+                    contact_loft(result,{shell.ventral,ShellProfile::Upright,{},-1.},structure,id,load);
+            }
             // Keep an inner frame as a last contact surface for stripped
             // wrecks. The rectangular material grid extends beyond the
             // curved shell and must never replace one eroded nacelle
