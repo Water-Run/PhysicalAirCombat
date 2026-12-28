@@ -96,6 +96,54 @@ func _plot(base:Vector2,w:float,h:float)->void:
     _text("118° E" if zone else "−10°",base+Vector2(0,20.),13,C.MUTED,2)
     _text("122° E" if zone else "40°",base+Vector2(w-45,20.),13,C.MUTED,2)
 
+# Keep the designation readable at the map drawer's right edge and
+# the performance card's left edge, including localized batch suffixes.
+var title_region:=Rect2()
+var title_bounds:=Rect2()
+
+func reserve(map_open:bool,performance:Control)->void:
+    var left:=302. if map_open else 32.
+    var right:=size.x-28.
+    var floor_y:=size.y-(138. if expanded else 46.)
+    if is_instance_valid(performance) and performance.visible:
+        var top:=performance.position.y-position.y
+        if top<floor_y-47.:right=minf(right,performance.position.x-19.)
+    title_region=Rect2(left,floor_y-147.,maxf(142.,right-left),136.)
+    queue_redraw()
+
+func _title(designation:String,nickname:String,h:float)->void:
+    var room:=title_region
+    if room.size.x<1.:room=Rect2(32.,h-147.,size.x-64.,136.)
+    var width:=room.size.x
+    var headline:=C.font(1)
+    var secondary:=C.font()
+    var large:=74
+    var small:=33
+    var leading:=19.
+    var nominal:=headline.get_string_size(designation,HORIZONTAL_ALIGNMENT_LEFT,-1,large).x
+    var name_width:=secondary.get_string_size(nickname,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x
+    var side_by_side:=nickname.is_empty() or nominal+leading+name_width<=width*1.17
+    var factor:=minf(1.,width/maxf(1.,nominal+(leading+name_width if side_by_side else 0.)))
+    large=clampi(floori(large*factor),20,large)
+    small=clampi(floori(small*factor) if side_by_side else 26,16,small)
+    while large>12 and headline.get_string_size(designation,HORIZONTAL_ALIGNMENT_LEFT,-1,large).x>width:large-=1
+    var text_width:=headline.get_string_size(designation,HORIZONTAL_ALIGNMENT_LEFT,-1,large).x
+    if text_width+leading+secondary.get_string_size(nickname,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>width:
+        side_by_side=false
+    var y:=h-72. if side_by_side else h-76.
+    var start:=Vector2(room.position.x,y)
+    var head_height:=headline.get_ascent(large)
+    if start.y-head_height<room.position.y:start.y=room.position.y+head_height
+    title_bounds=Rect2(start-Vector2(0.,head_height),Vector2(text_width,head_height+headline.get_descent(large)))
+    _text(designation,start,large,C.INK,1)
+    if nickname.is_empty():return
+    var point:=start+Vector2(text_width+leading,-3.) if side_by_side else Vector2(start.x,h-29.)
+    while small>12 and secondary.get_string_size(nickname,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x>width:small-=1
+    var alias_width:=secondary.get_string_size(nickname,HORIZONTAL_ALIGNMENT_LEFT,-1,small).x
+    title_bounds=title_bounds.merge(Rect2(point-Vector2(0.,secondary.get_ascent(small)),
+        Vector2(alias_width,secondary.get_height(small))))
+    _text(nickname,point,small,C.INK)
+
 func _draw()->void:
     var h:=size.y-(138. if expanded else 46.)
     var width:=size.x
@@ -111,10 +159,7 @@ func _draw()->void:
         _text(title,Vector2(33.,h-86.),55,C.INK,1)
         _text("福建   /   台湾   /   海峡诸岛",Vector2(37.,h-41.),19,C.MUTED,0)
     else:
-        var designation:=NAMES.short_name(model)
-        _text(designation,Vector2(32.,h-87.),74,C.INK,1)
-        var offset:=C.font(1).get_string_size(designation,HORIZONTAL_ALIGNMENT_LEFT,-1,74).x
-        _text(title,Vector2(53.+offset,h-90.),33,C.INK,0)
+        _title(NAMES.short_name(model),title,h)
     if zone:_plot(Vector2(width-302.,h-63.),254.,61.)
     if expanded:
         _text("机型",Vector2(32.,h+10.),15,C.MUTED,0)
