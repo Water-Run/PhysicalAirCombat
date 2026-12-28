@@ -11,6 +11,7 @@ const SETTINGS = preload("res://llm_settings.gd")
 const C = preload("res://carbon.gd")
 const TAPE = preload("res://flight_tape.gd")
 const CONTEXT = preload("res://dsh/scene_context.gd")
+const PAUSE = preload("res://pause_sheet.gd")
 const TEST_KEY := "pac-isolated-test-value"
 
 class Host extends Node:
@@ -351,6 +352,8 @@ func _check_recording() -> void:
 		return
 	app.tape.capture(app.frame, app.packet, app.runtime, {"op": "start"})
 	var initial := app.frame.duplicate(true)
+	var gear := await dsh.commands.line("Set-Gear 1")
+	check(gear.ok and gear.state_after.gear_down and gear.state_after.gear_extension == 0., "selector moved the actuator without a physics step")
 	var advance := await dsh.commands.line("Set-FlightControl -Throttle 0.67 -AdvanceSeconds 0.1")
 	app.tape.finish()
 	check(advance.ok and app.frame.tick == 48 and app.driver.throttle == .67, "48-step simulator advance")
@@ -385,6 +388,7 @@ func _check_recording() -> void:
 		"instrument and load readings")
 	check(readings.systems.pump_lps == final.state.pumpLps and readings.systems.bus_current_a == final.state.current,
 		"hydraulic and electrical readings")
+	_check_accessories(initial, final, readings)
 	var future := await dsh.commands.line("Get-FlightTelemetry -CompareTick 49")
 	check(not future.ok and viewer.cursor == 48 and viewer.frame == app.tape.result(48).frame, "comparison changed cursor or accepted future data")
 	var receipt := CONTEXT.receipt({"tick": 7, "fraction": .5, "recordedTick": 8, "seq": 3, "key": "scrape",
@@ -412,6 +416,34 @@ func _check_recording() -> void:
 	app.home.aircraft_options = app.models
 	await _check_stop(tick_now)
 	app.runtime.close()
+
+func _check_accessories(initial: Dictionary, final: Dictionary, readings: Dictionary) -> void:
+	check(readings.systems.electrical_balance == final.state.electrical and readings.systems.hydraulic_balance == final.state.hydraulics,
+		"stored energy was not read from the tape")
+	check(readings.comparison.delta.has("hydraulic_storage_j") and readings.comparison.delta.has("battery_storage_j"),
+		"missing stored energy comparison")
+	check(readings.systems.gear_down_command and readings.systems.gear_extension > 0. and readings.systems.gear_extension < .1,
+		"gear feedback came from the command rather than travel")
+	var previous: Dictionary = initial.state
+	var error_e := 0.
+	var error_h := 0.
+	for i in range(1, app.tape.ticks.size()):
+		var archived: Dictionary = app.tape.result(i).frame.state
+		var e: Dictionary = archived.electrical
+		var h: Dictionary = archived.hydraulics
+		var dt := 1. / float(initial.hz)
+		var net: float = e.generatorW - e.loadW - e.cellHeatW - e.feederHeatW - e.faultHeatW
+		error_e = maxf(error_e, absf(e.storedJ - previous.electrical.storedJ - net * dt))
+		for j in 2:
+			var flow: float = h.pumpW[j] - h.actuatorW[j] - h.returnW[j]
+			error_h = maxf(error_h, absf(h.storedJ[j] - previous.hydraulics.storedJ[j] - flow * dt))
+		previous = archived
+	check(error_e < 1.e-5 and error_h < 1.e-5, "energy balance changed while recording")
+	var battery := PAUSE._supply_readings("battery", final.state)
+	var hydraulic := PAUSE._supply_readings("hydraulic1", final.state)
+	check(battery.size() >= 6 and hydraulic.size() >= 7, "missing supply instrument rows")
+	check(PAUSE._supply_readings("hydraulic2", {"pressure": [.7, .5]}) == [["回路压力", "50.0 %"]], "legacy tape invented unrecorded flow")
+	check(PAUSE._supply_readings("battery", {"volts": 24.}) == [["母线电压", "24.0 V"]], "legacy tape invented available charge")
 
 func _start_advance() -> void:
 	result = await dsh.loop.run_turn("ADVANCE", [], "pause")

@@ -126,6 +126,14 @@ static func compare(previous:Dictionary,current:Dictionary)->Dictionary:
     for key in fields:
         if previous.state.has(key) and current.state.has(key):
             changes[fields[key]]=snappedf(float(current.state[key])-float(previous.state[key]),.000001)
+    var old_power:Dictionary=previous.state.get("electrical",{})
+    var power:Dictionary=current.state.get("electrical",{})
+    if active and old_power.has("storedJ") and power.has("storedJ"):
+        changes["battery_storage_j"]=float(power.storedJ)-float(old_power.storedJ)
+    var old_stock:Array=previous.state.get("hydraulics",{}).get("storedJ",[])
+    var stock:Array=current.state.get("hydraulics",{}).get("storedJ",[])
+    if active and old_stock.size()==2 and stock.size()==2:
+        changes["hydraulic_storage_j"]=[stock[0]-old_stock[0],stock[1]-old_stock[1]]
     if active:
         var vectors:={"sectionLoads":"root_moment_nm","pressure":"hydraulic_fraction","wind":"wind_north_east_up_mps"}
         for key in vectors:
