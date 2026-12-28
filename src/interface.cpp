@@ -998,7 +998,17 @@ struct Session {
             register_initial_aircraft(registry);
             for(const auto& entry:registry.all())
                 aircraft.push_back({{"id",entry.id},{"player",entry.seat==Seat::player},{"modes",entry.modes}});
-            return {{"ok",true},{"version",protocol},{"hz",live_physics_hz},{"aircraft",std::move(aircraft)}};
+            json trial_stores=json::array();
+            for(int id=0;id<int(Weapon::count);++id){
+                const auto* item=payload(Weapon(id));
+                if(!item)continue;
+                const auto kind=item->kind==PayloadKind::rod?"rod":item->kind==PayloadKind::fragment?"fragment":"unknown";
+                trial_stores.push_back({{"id",id},{"kind",kind},{"family",item->family},
+                    {"massKg",item->assembly_kg},{"massVerified",item->assembly_kg>0.},
+                    {"source",item->source},{"default",item->model==default_trial(item->kind)}});
+            }
+            return {{"ok",true},{"version",protocol},{"hz",live_physics_hz},{"aircraft",std::move(aircraft)},
+                    {"trialStores",std::move(trial_stores)}};
         }
         if(op=="start"){
             auto m=parse_mission(request.at("config"));

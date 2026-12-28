@@ -42,6 +42,33 @@ double towards(double value,double target,double rate){
 }
 } // namespace
 
+const Payload* payload(Weapon model){
+    // Public subtypes and complete assembly masses only. See the source
+    // notes in docs/simulation/stores.md. Guidance is independent of payload.
+    using K=PayloadKind;
+    static constexpr Payload catalog[]={
+        {Weapon::aim9l,K::fragment,"WDU-17/B 环形破片",9.4,"USAF · AIM-9 / Designation-Systems"},
+        {Weapon::aim9m,K::fragment,"WDU-17/B 环形破片",9.4,"USAF · AIM-9 / Designation-Systems"},
+        {Weapon::r60,K::rod,"杆式",3.5,"Р-60М · Ракетная техника / DCS MiG-29"},
+        {Weapon::r73,K::rod,"杆式",8.,"Р-73Э · Рособоронэкспорт"},
+        {Weapon::aim7,K::fragment,"WDU-27/B 环形破片",40.,"USAF · AIM-7M / Designation-Systems"},
+        {Weapon::r27,K::rod,"连续杆",39.,"Р-27Р1 · Рособоронэкспорт"},
+        {Weapon::aim9b,K::fragment,"高爆破片",4.5,"Designation-Systems · AIM-9B"},
+        {Weapon::r3s,K::fragment,"高爆破片",11.3,"Weaponsystems · Р-3С / DCS MiG-19P"},
+        {Weapon::pl2,K::fragment,"高爆破片",0.,"霹雳系列资料 · 总质量口径不一"},
+        {Weapon::pl5e,K::fragment,"破片式",0.,"DCS JF-17 · PL-5E"},
+        {Weapon::pl8,K::fragment,"高爆破片",11.,"GlobalSecurity · PL-8"},
+        {Weapon::r27t,K::rod,"连续杆",39.,"Р-27Т1 · Рособоронэкспорт"},
+        {Weapon::aim120,K::fragment,"高爆破片",0.,"US Navy · AIM-120，批次未指定"},
+        {Weapon::pl12,K::unknown,"分类待核",0.,"PL-12 · 缺少对应型号依据"},
+        {Weapon::tc1,K::fragment,"高爆预成破片",0.,"中科院 · 天劍一型"},
+        {Weapon::tc2,K::fragment,"高爆预成破片",0.,"中科院 · 天劍二型"},
+        {Weapon::aim9p4,K::unknown,"分类待核",0.,"AIM-9P4 · 缺少对应改型依据"}
+    };
+    for(const auto& row:catalog)if(row.model==model)return &row;
+    return nullptr;
+}
+
 Weapon Avionics::selected_weapon() const {
     if(rack<0)return gun_rounds>0?Weapon::gun:Weapon::none;
     if (rack>=int(mounts.size()) || !mounts[rack].attached() || mounts[rack].tank())
@@ -565,7 +592,8 @@ void World::update_objects(){
                     source_energy=1.76e8*scale;
                     reach=10.*std::cbrt(scale);
                     const auto origin=nearby?first.local:point-direction*.01;
-                    const double ring=radio_store(shot.type)||shot.type==Weapon::r27t?.58:0.;
+                    const auto* article=payload(shot.type);
+                    const double ring=article && article->kind==PayloadKind::rod?.58:0.;
                     blast=target->structure.burst(origin,direction,reach,source_energy,ring,point-origin);
                     // The nearest surface triggers the event. Each intersected
                     // patch contributes its own moment and transmitted work.

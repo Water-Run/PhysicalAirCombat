@@ -44,8 +44,14 @@ TestConditions::Path TestConditions::path(const Airframe& own) const {
     const Vec line=azimuth?bearing.back:directions[direction];
     const Vec shift=azimuth?bearing.world({offset,vertical,0.}):
         direction<2?Vec{0,vertical,offset}:Vec{offset,vertical,0};
-    const auto type=kind==Kind::cannon?Weapon::gun:model!=Weapon::none?model:
-                    kind==Kind::ring?Weapon::r27:Weapon::aim9m;
+    const auto family=kind==Kind::ring?PayloadKind::rod:PayloadKind::fragment;
+    const auto type=kind==Kind::cannon?Weapon::gun:model!=Weapon::none?model:default_trial(family);
+    if(kind!=Kind::cannon){
+        const auto* article=payload(type);
+        if(!article)throw std::invalid_argument("Invalid trial body");
+        if(kind!=Kind::inert && article->kind!=family)
+            throw std::invalid_argument("Trial and store payload do not match");
+    }
     const double outside=std::max(distance,.5*std::max(own.length_m,own.span_m)+6.);
     return {body.world(shift-line*outside),body.world(line*relative_speed),outside/relative_speed,type};
 }

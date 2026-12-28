@@ -24,6 +24,20 @@ enum class Weapon { none, gun, aim9l, aim9m, r60, r73, aim7, r27, pod, practice,
 constexpr bool radio_store(Weapon w){
     return w==Weapon::aim7 || w==Weapon::r27 || w==Weapon::aim120 || w==Weapon::pl12 || w==Weapon::tc2;
 }
+// Variant metadata shared by live stores, the trial editor and its solver.
+// A zero mass denotes unpublished or conflicting data, never an inert round.
+enum class PayloadKind { unknown, fragment, rod };
+struct Payload {
+    Weapon model;
+    PayloadKind kind;
+    std::string_view family;
+    double assembly_kg;
+    std::string_view source;
+};
+const Payload* payload(Weapon model);
+constexpr Weapon default_trial(PayloadKind kind){
+    return kind==PayloadKind::rod ? Weapon::r27 : Weapon::aim9b;
+}
 struct ExternalTank {
     Weapon type;
     std::string_view aircraft;

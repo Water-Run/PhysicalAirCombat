@@ -495,6 +495,35 @@ class Contract(unittest.TestCase):
         for field,bad in [("testPeer","missing"),("testAspect",190),("testPeerSink",-175),("testLead",0)]:
             with self.assertRaises(Rejected):self.sim.start(**{**cfg,field:bad})
 
+    def test_payload_catalog(self):
+        rows=self.sim.request("info")["trialStores"]
+        catalog={r["id"]:r for r in rows}
+        self.assertEqual(len(rows),len(catalog))
+        self.assertEqual(set(catalog),{2,3,4,5,6,7,10,11,12,13,14,15,16,26,29,30,31})
+        self.assertEqual({r["kind"]:r["id"] for r in rows if r["default"]},
+                         {"fragment":10,"rod":7})
+        for k,kg in [(10,4.5),(3,9.4),(7,39.),(6,40.)]:
+            self.assertEqual(catalog[k]["massKg"],kg)
+            self.assertTrue(catalog[k]["massVerified"])
+        # Guidance and warhead are independent. In particular AIM-7M
+        # has a different assembly from its early continuous-rod relatives.
+        for k in [2,3,6,10,11,12,13,14,16,29,30]:
+            self.assertEqual(catalog[k]["kind"],"fragment")
+        for k in [4,5,7,15]:
+            self.assertEqual(catalog[k]["kind"],"rod")
+        for row in rows:
+            self.assertTrue(row["source"])
+            self.assertEqual(row["massVerified"],row["massKg"]>0)
+            for group,kind in [(3,"fragment"),(4,"rod"),(5,None)]:
+                cfg=dict(aircraft="MiG-29A",sandbox=group,testWeapon=row["id"])
+                if not kind or row["kind"]==kind:
+                    self.assertEqual(self.sim.request("trial_path",config=cfg)["model"],row["id"])
+                else:
+                    with self.assertRaises(Rejected):self.sim.request("trial_path",config=cfg)
+                    with self.assertRaises(Rejected):self.sim.start(**cfg)
+        for group,model in [(3,10),(4,7)]:
+            self.assertEqual(self.sim.start(sandbox=group)["objects"][0]["type"],model)
+
     def test_trial_models(self):
         cfg=dict(aircraft="F-20",weather=0,sandbox=5,loadout=3,testHeight=1150,testSpeed=160,
                  testRelative=60,testAzimuth=-90,testElevation=0,testRange=13,physicsHz=720)
@@ -528,7 +557,8 @@ class Contract(unittest.TestCase):
     def test_surface_receipt(self):
         for model in ("J-7G", "B737-800"):
             with self.subTest(model=model):
-                cfg=dict(aircraft=model,weather=0,scenario=0,loadout=3,sandbox=3,assist=False,
+                # Keep the original AIM-9M geometry fixed when the editor default changes.
+                cfg=dict(aircraft=model,weather=0,scenario=0,loadout=3,sandbox=3,assist=False,testWeapon=3,
                          physicsHz=360,testHeight=1250,testSpeed=179,testOffset=-.5,
                          testVertical=.3,testRelative=265,testDirection=0)
                 start=self.sim.request("start",config=cfg)
