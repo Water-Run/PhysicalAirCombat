@@ -211,6 +211,23 @@ static func store_title(code:int,compact:=false)->String:
 static func station_label(slot:Variant)->String:
     return str(slot) if slot is String else "%02d"%int(slot)
 
+static func station_list(slots:Array)->String:
+    # Compact only contiguous station numbers. A centre adapter or a gap
+    # between groups must never look like an available rail.
+    var labels:=PackedStringArray()
+    var i:=0
+    while i<slots.size():
+        var last:=i
+        if slots[i] is int:
+            while last+1<slots.size() and slots[last+1] is int and slots[last+1]==slots[last]+1:last+=1
+        if last-i>=2:
+            labels.append(station_label(slots[i])+"–"+station_label(slots[last]))
+            i=last+1
+        else:
+            labels.append(station_label(slots[i]))
+            i+=1
+    return " · ".join(labels)
+
 static func keywords(id:String)->String:
     if terms.has(id):return terms[id]
     var values:=[id,NICKNAMES.get(id,"")]

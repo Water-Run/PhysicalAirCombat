@@ -403,6 +403,19 @@ static func field(parent:Control,names:Array,selected:int,x:float,y:float,w:floa
         if popup.visible:_fit_popup.call_deferred(options))
     return options
 
+static func fit_choice(field:OptionButton,largest:int,shorter:="")->void:
+    if field.selected<0:return
+    var label:=field.get_item_text(field.selected)
+    var width:=field.size.x-field.get_theme_stylebox("normal").get_minimum_size().x-field.get_theme_icon("arrow").get_width()-field.get_theme_constant("h_separation")-4.
+    var px:=largest
+    while px>13 and font().get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:px-=1
+    field.tooltip_text=label
+    if not shorter.is_empty() and font().get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>width:
+        label=shorter
+        px=mini(largest,15)
+    field.text=label
+    field.add_theme_font_size_override("font_size",px)
+
 static func _fit_popup(options:OptionButton)->void:
     if not is_instance_valid(options) or not options.is_inside_tree():return
     var popup:=options.get_popup()

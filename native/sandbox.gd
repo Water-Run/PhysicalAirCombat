@@ -257,7 +257,6 @@ func _build()->void:
         _value("aircraft",aircraft[i]))
     model_choice.name="TrialAircraft"
     for i in aircraft.size():model_choice.set_item_metadata(i,aircraft[i])
-    model_choice.add_theme_font_size_override("font_size",16)
     if draft.testSea:
         C.label(settings,"台湾海峡 · 海面",right,23.,half,38.,17,C.PALE,1)
     else:
@@ -388,7 +387,19 @@ func _refresh()->void:
     elif draft.sandbox>2:
         var effect:="连续杆" if draft.testWeapon in RINGS else "高爆"
         title=DESIGN.store_title(draft.testWeapon)+"    ·    "+("未起爆" if draft.sandbox==5 else effect+("接触" if draft.testContact else "近炸"))
-    summary.text=("%s   %.0f km/h   /   %s    ·    %d Hz"%[DESIGN.title(draft.aircraft),draft.testSpeed*3.6,title,draft.physicsHz]) if issue.is_empty() else issue
+    var own:=DESIGN.title(draft.aircraft)
+    var caption:="%s   %.0f km/h   /   %s    ·    %d Hz"%[own,draft.testSpeed*3.6,title,draft.physicsHz]
+    var px:=18
+    if C.font(2).get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>summary.size.x:
+        caption=caption.replace("    ","  ").replace("   ","  ")
+        while px>14 and C.font(2).get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>summary.size.x:px-=1
+        if C.font(2).get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>summary.size.x:
+            caption=caption.replace(own,DESIGN.short_name(draft.aircraft)).replace("  "," ")
+    summary.text=caption if issue.is_empty() else issue
+    summary.add_theme_font_size_override("font_size",px if issue.is_empty() else 18)
+    C.fit_choice(settings.get_node("TrialAircraft"),16,DESIGN.short_name(draft.aircraft))
+    if settings.has_node("TrialType"):C.fit_choice(settings.get_node("TrialType"),17,DESIGN.STORES[int(draft.testWeapon)])
+    if settings.has_node("PeerType"):C.fit_choice(settings.get_node("PeerType"),17)
     summary.add_theme_color_override("font_color",C.PALE if issue.is_empty() else C.WARN)
 
 func _extent(id:String)->float:
@@ -508,8 +519,10 @@ func _overlay(target:Control)->void:
     var bounds:=Rect2(10.,51.,target.size.x-20.,target.size.y-102.)
     var projection:="侧视" if side_view else "俯视"
     var label:=DESIGN.short_name(draft.testPeer) if draft.testPair else DESIGN.store_title(int(path.model))
-    target.draw_string(C.font(2),Vector2(15.,27.),projection+"   /   本机 "+DESIGN.short_name(draft.aircraft),HORIZONTAL_ALIGNMENT_LEFT,-1,15,C.PALE)
-    target.draw_string(C.font(2),Vector2(227.,27.),label+"   ·   相距 %.1f m"%other.position.length(),HORIZONTAL_ALIGNMENT_LEFT,-1,15,color)
+    var caption:=projection+"   /   本机 "+DESIGN.short_name(draft.aircraft)
+    var start:=maxf(227.,C.font(2).get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x+37.)
+    target.draw_string(C.font(2),Vector2(15.,27.),caption,HORIZONTAL_ALIGNMENT_LEFT,-1,15,C.PALE)
+    target.draw_string(C.font(2),Vector2(start,27.),label+"   ·   相距 %.1f m"%other.position.length(),HORIZONTAL_ALIGNMENT_LEFT,-1,15,color)
     if not draft.testPair and (path.model==1 or studio.camera.size>90.):target.draw_circle(p,4.,color,false,1.5,true)
     var dir:=p.direction_to(t)
     var arrow:=minf(p.distance_to(t)-8.,124.)

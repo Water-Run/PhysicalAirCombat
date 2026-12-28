@@ -1627,7 +1627,7 @@ func _external_fuel(percent:float,from_slider:bool)->void:
 func _tank_selector(choices:Array,chosen:int,x:float,y:float,w:float,target:String,fn:Callable)->OptionButton:
     var labels:=choices.map(func(code):return "不安装" if code==0 else LABELS.store_title(code,true))
     var field:=C.field(page,labels,choices.find(chosen),x,y,w,39.,func(index):fn.call(choices[index]))
-    field.add_theme_font_size_override("font_size",15)
+    C.fit_choice(field,15,str(LABELS.STORES[chosen]).trim_suffix(" 副油箱") if chosen>0 else "")
     field.name=target
     for j in choices.size():field.set_item_metadata(j,choices[j])
     return field
@@ -1764,11 +1764,8 @@ func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)
             var mass:=C.label(page,"%.0f kg"%kg,px+half-91.,y,89.,25.,15,C.MUTED,2)
             mass.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
             var box:=C.field(page,labels,idx,px,y+line,half,field_h,func(j):_fit_station(i,opts[j]))
-            var px_size:=clampi(floori(15.*(half-72.)/maxf(1.,C.font().get_string_size(labels[idx],HORIZONTAL_ALIGNMENT_LEFT,-1,15).x)),13,15)
-            if C.font().get_string_size(labels[idx],HORIZONTAL_ALIGNMENT_LEFT,-1,px_size).x>half-69.:
-                var code:int=opts[idx]
-                box.text=LABELS.STORES[code] if code>0 else labels[idx]
-            box.add_theme_font_size_override("font_size",px_size)
+            var code:int=opts[idx]
+            C.fit_choice(box,15,str(LABELS.STORES[code]).trim_suffix(" 副油箱") if code>0 else "")
             for j in opts.size():box.set_item_metadata(j,opts[j])
             box.name="station_"+str(i)
             box.disabled=linked and s==1
