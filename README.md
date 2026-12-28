@@ -1,6 +1,6 @@
 # PhysicalAirCombat
 
-**基于物理的飞行战斗模拟器**　·　[第一次飞行](docs/simulation/flight.md)　·　[按键速查](docs/quick-flight.md)　·　[图文手册](docs/README.md)　·　[Windows 试玩版](docs/2026.12.28.3.md)　·　[构建](#从源码构建)
+**基于物理的飞行战斗模拟器**　·　[第一次飞行](docs/simulation/flight.md)　·　[按键速查](docs/quick-flight.md)　·　[图文手册](docs/README.md)　·　[五轮进度](docs/status.md)　·　[Windows 试玩版](docs/2026.12.28.3.md)　·　[构建](#从源码构建)
 
 ![米格-29 9.12 在闽江上空滚转，R-73 在近景转向，云层下露出山谷](docs/media/flight/fulcrum-turn.webp)
 
@@ -87,7 +87,7 @@ PhysicalAirCombat 让这些问题可以在同一段飞行里逐一核对。每�
 - **设备**　[建模与验证](docs/simulation/models.md)　·　[传感器与挂载展台](docs/simulation/sensors.md)　·　[机组与救生](docs/simulation/crew.md)
 - **复盘与协作**　[试验与回放](docs/simulation/replay.md)　·　[联机与接管](docs/simulation/network.md)　·　[控制台与飞行智能体](docs/simulation/agent.md)
 
-单机与回放可以离线使用。反引号打开飞行智能体，`Alt` + 反引号打开控制台。配置外部模型服务后，所选对话、遥测和允许发送的图片可能交给该服务。详见[问答与隐私](docs/flight-agent.md)。
+单机与回放可以离线使用。反引号打开飞行智能体，`Alt` + 反引号直达控制台。两者在同一个全屏页面顶部切换。配置外部模型服务后，所选对话、遥测和允许发送的图片可能交给该服务。详见[问答与隐私](docs/flight-agent.md)。
 
 ## 从源码构建
 

@@ -1,4 +1,4 @@
-[项目首页](../README.md)　/　[飞行速查](quick-flight.md)　/　[试玩与更新](releases.md)　/　[从源码构建](build.md)
+[项目首页](../README.md)　/　[飞行速查](quick-flight.md)　/　[五轮进度与缺口](status.md)　/　[试玩与更新](releases.md)　/　[从源码构建](build.md)
 
 # 飞行与模拟
 

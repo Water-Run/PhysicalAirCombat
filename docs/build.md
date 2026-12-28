@@ -76,11 +76,12 @@ godot --path native -s res://tests/flight_stills.gd -- $shots crossing_dry fligh
 
 ```powershell
 $shots = (Resolve-Path tools/flight_movies.json).Path
-foreach ($scene in "crossing", "crossing_dry", "fulcrum-gear") {
+foreach ($scene in "crossing", "crossing_dry", "fulcrum-gear", "wingtip") {
     $width = if ($scene -eq "fulcrum-gear") { 1040 } else { 1088 }
     godot --path native -s res://tests/flight_stills.gd -- $shots $scene motion $width 2 5
 }
 $source = "build/captures/motion"
+python tools/motion_clips.py "$source/wingtip" 0 312 856 8 15 892 build/wingtip.webp
 python tools/motion_clips.py "$source/crossing" 1 264 584 8 15 720 build/crossing.png --indexed
 python tools/motion_clips.py "$source/crossing" 0 264 688 8 15 824 build/pair.webp --crop 930:410:6:94 --pair "$source/crossing_dry"
 python tools/motion_clips.py "$source/fulcrum-gear" 1 30 1920 30 16 736 build/bays.png --indexed
