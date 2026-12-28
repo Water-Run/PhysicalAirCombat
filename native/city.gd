@@ -14,6 +14,7 @@ var first:=true
 var terrain:MeshInstance3D
 var railway:=preload("res://railways.gd").new()
 var decks:=preload("res://bridges.gd").new()
+var islands:=preload("res://islets.gd").new()
 
 func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
     path=root
@@ -27,6 +28,8 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
     if not railway.open(root,low):return false
     add_child(decks)
     if not decks.open(root,compact):return false
+    add_child(islands)
+    if not islands.open(root,compact,detail):return false
     var places:=root+"/city/districts.json"
     if FileAccess.file_exists(places):
         locations=JSON.parse_string(FileAccess.get_file_as_string(places))
@@ -50,6 +53,7 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
 func sync(geo:GEO,air:Dictionary) -> void:
     if terrain==null:return
     decks.sync(geo,air)
+    islands.sync(geo,air)
     railway.sync(geo,air,terrain)
     var batch_budget:=82 if first else (5 if compact else 14)
     var budget:=13 if first else 1 if compact else 3

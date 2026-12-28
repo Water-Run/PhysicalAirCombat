@@ -45,6 +45,37 @@ void water(const std::string& root){
     require(!ground.river(20.9,119.31) && !ground.river(25.,125.),"River beyond map");
 }
 
+void islands(const std::string& root){
+    Terrain terrain(root+"/terrain/strait.acd");
+    std::ifstream source(root+"/city/islets.shore",std::ios::binary);
+    const auto groups=records(source,"SI01");
+    const auto step=get<std::uint32_t>(source);
+    const auto origin=get<std::array<double,4>>(source);
+    unsigned triangles=0;
+    for(unsigned i=0;i<groups;++i){
+        const auto x=get<std::int32_t>(source),z=get<std::int32_t>(source);
+        const auto count=get<std::uint32_t>(source);
+        for(unsigned j=0;j<count;++j){
+            const auto v=get<std::array<float,9>>(source);
+            const double dx=(x+.5)*step+(double(v[0])+v[3]+v[6])/3.;
+            const double dz=(z+.5)*step+(double(v[2])+v[5]+v[8])/3.;
+            const double y=(double(v[1])+v[4]+v[7])/3.;
+            const double lat=origin[1]-dz/origin[3],lon=origin[0]+dx/origin[2];
+            const auto height=terrain.elevation(lat,lon);
+            require(height+.0001>=y,"Terrain below the visible island surface");
+            if(y>.001)require(!terrain.river(lat,lon),"Dry islet still marked as river");
+            ++triangles;
+        }
+    }
+    require(triangles>100000,"Missing island faces");
+    const Geo rock{21.75849331,120.82506384,0.};
+    const auto land=Floor::sample(terrain,rock);
+    const auto sea=Floor::sample(terrain,{rock.lat,rock.lon+.003,0.});
+    require(!land.water && sea.water && terrain.surface(rock.lat,rock.lon)>3.,
+            "Small offshore rock and adjacent water have identical contacts");
+    std::cout<<"island pages="<<groups<<" triangles="<<triangles<<'\n';
+}
+
 void objects(const std::string& root){
     Scenery world(root+"/fdm",0);
     const auto city=root+"/city/";
@@ -112,6 +143,7 @@ int main(int argc,char** argv){
     if(argc!=2)return 2;
     try {
         water(argv[1]);
+        islands(argv[1]);
         objects(argv[1]);
     }catch(const std::exception& e){
         std::cerr<<e.what()<<'\n';

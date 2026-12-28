@@ -106,6 +106,27 @@ def verify(city):
             require((np.floor(raw.mean(axis=1)[:,[0,2]]/12000.) == [x,z]).all(), (x,z))
             summary["distant_spans"] += n
         require(not f.read(1) and summary["distant_spans"] == summary["spans"], "Deck index")
+    catalog = json.loads((city/"islets.json").read_text("utf8"))
+    with (city/"islets.shore").open("rb") as f:
+        tag, count, pitch, lon, lat, east, north = struct.unpack("<4sII4d", f.read(44))
+        require((tag,count,pitch) == (b"SI01",catalog["cells"],12000), "Island index")
+        require((lon,lat,east,north) == (119.31,26.057,100069.349705,110788.866478), "Island reference")
+        area = 0.
+        seen = set()
+        for _ in range(count):
+            x,z,n = struct.unpack("<iiI", f.read(12))
+            require((x,z) not in seen and 0 < n <= 200000, (x,z,n))
+            seen.add((x,z))
+            faces = np.fromfile(f, "<f4", 9*n).reshape(n,3,3)
+            require(np.isfinite(faces).all() and faces[:,:,1].min() >= 0., (x,z))
+            a,b = (faces[:,1:]-faces[:,:1]).transpose(1,0,2)
+            cross = a[:,2]*b[:,0]-a[:,0]*b[:,2]
+            require((cross>0.).all(), (x,z,"island winding"))
+            area += cross.sum(dtype=float)*.5
+            summary["island_faces"] += n
+        require(not f.read(1) and f.tell() == catalog["bytes"] and
+                summary["island_faces"] == catalog["triangles"], "Shoreline count")
+        require(abs(area-catalog["area_m2"])<3., "Shoreline plan area")
     for file, tag in [("metro.grid", b"WG02"), ("night.atlas", b"NL02"),
                       ("streets.grid", b"SC02")]:
         archive = Reader(city/file)

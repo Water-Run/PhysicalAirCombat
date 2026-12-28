@@ -21,6 +21,7 @@
 *.atlas binary
 *.rlm binary
 *.rls binary
+*.shore binary
 *.rgba binary
 *.rg binary
 *.bin binary

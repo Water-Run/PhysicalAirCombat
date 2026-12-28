@@ -74,6 +74,30 @@ func probe(lon:float,lat:float,alt:float)->bool:
           " glow ",glow," districts ",city.districts.size())
     return roads>0 and facades>0 and buildings>0 and glow>0. and city.decks.count>0 and city.decks.count<city.decks.total
 
+func offshore(point:Array)->bool:
+    geo.set_origin(point)
+    for frame in 8:city.islands.sync(geo,AIR)
+    if city.islands.count<=0 or city.islands.count>=city.islands.total:return false
+    var hits:=0
+    var worst:=0.
+    var factor:float=city.islands.material.get_shader_parameter("convergence")
+    for batch in city.islands.loaded.values():
+        var faces:PackedVector3Array=batch.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+        for first in range(0,faces.size(),3):
+            var centre:Vector3=(faces[first]+faces[first+1]+faces[first+2])/3.
+            var stored:Vector3=centre+batch.position
+            var lat:=26.057-stored.z/110788.866478
+            var lon:=119.31+stored.x/100069.349705
+            var reference:=geo.delta(lat,lon,stored.y,false)
+            if reference.length()>300.:continue
+            var drawn:Vector3=batch.global_transform*centre
+            drawn.x+=drawn.x*drawn.z*factor
+            worst=maxf(worst,reference.distance_to(drawn))
+            if ground.provider.elevation(lat,lon)+.08<stored.y:return false
+            hits+=1
+    print("Islets ",point," contact faces ",hits," max projection error ",worst)
+    return hits>3 and worst<.15
+
 func run()->void:
     grain=ImageTexture.create_from_image(Image.create_empty(4,4,false,Image.FORMAT_RGBA8))
     var fields:Array=JSON.parse_string(FileAccess.get_file_as_string(data+"/airfields.json"))
@@ -97,6 +121,10 @@ func run()->void:
     if not city.open(data,grain,low,ground) or not directory_scan():
         fail("City directory")
         return
+    for rock in [[21.75849331,120.82506384,50.],[25.21839912,119.66889202,40.]]:
+        if not offshore(rock):
+            fail("Islet registration")
+            return
     for point in [[121.53,25.05],[120.30,22.64],[120.66,24.15],[119.565,23.567],
                   [118.06,24.45],[117.642,24.516],[118.672,24.875],[117.634,26.267],
                   [117.012,25.077],[118.075,27.386],[119.31,26.06],[121.53,25.05]]:
