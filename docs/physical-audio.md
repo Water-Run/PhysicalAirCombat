@@ -26,6 +26,8 @@
 
 ## 可重复的对照
 
+[试听与波形](simulation/sound.md)提供实测电平的双声道 WAV。以下离线步骤可从当前分支重新导出。听音样本使用顺序拼接，各段不单独调节增益。
+
 以下命令使用已编译当前物理扩展、已导入资源的本机工程。把示例中的构建目录和可执行文件路径换成实际路径。所有测试都可以静默运行。
 
 ```sh
@@ -36,7 +38,8 @@ build/acoustic_sources . local/acoustic-review
 build/acoustic_sources . local/acoustic-review --height39
 build/acoustic_sources . local/acoustic-review --rollout
 python tools/test_sound_replay.py <Godot 路径> <acoustic_sources 路径>
-python tools/acoustic_report.py
+python tools/acoustic_report.py local/acoustic-review
+python tools/listening_tests.py local/acoustic-review --output local/acoustic-review/listen
 ```
 
 - `contact-aluminium.wav`、`contact-steel.wav` 和 `contact-steel-same-gauge.wav` 分开等质量和等板厚条件。同一外廓及 24 kg 质量下，最强板模态约为 634 和 787 Hz。等厚对照的钢质件约 642 Hz。只改变敲击位置，`contact-offset.wav` 的最强板模态约 957 Hz。材料接近时不强制拉开音高。
