@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-extends CanvasLayer
+extends Control
+signal open_requested
+signal close_requested
 const C=preload("res://carbon.gd")
 const COMMANDS=preload("res://console/commands.gd")
 var router:COMMANDS
@@ -15,9 +17,14 @@ var hint:=Label.new()
 var more:=Label.new()
 var state:=Label.new()
 var confirm:Button
+var execute:Button
+var last_selection:=Vector2i(-1,-1)
 var history:=PackedStringArray()
 var history_pos:=0
-var return_focus:Control
+var saved_scroll:=-1.
+var follow_tail:=true
+var opened_once:=false
+var session:=0
 var unfinished:=""
 var pending:=""
 var busy:=false
@@ -31,7 +38,7 @@ var heading:Label
 
 func setup(runtime:Node)->void:
     name="CommandConsole"
-    layer=128
+    mouse_filter=Control.MOUSE_FILTER_STOP
     host=runtime
     router=host.commands
     sheet.theme=C.theme()
@@ -47,7 +54,6 @@ func setup(runtime:Node)->void:
     var copy:=C.button(sheet,"复制 MCP 配置",0.,9.,183.,38.,_copy_mcp,"dark","link",15)
     copy.name="CopyMCP"
     C.button(sheet,"清屏",0.,9.,86.,38.,clear,"dark","renew",15).name="ClearConsole"
-    C.button(sheet,"",0.,9.,43.,38.,hide_console,"ghost","close").name="Dismiss"
     transcript.add_theme_font_override("normal_font",C.font(2))
     transcript.add_theme_font_size_override("normal_font_size",15)
     transcript.selection_enabled=true
@@ -77,9 +83,12 @@ func setup(runtime:Node)->void:
         label.add_theme_font_size_override("font_size",15)
         label.add_theme_font_override("font",C.font(2 if label==hint else 0))
         label.add_theme_color_override("font_color",C.PALE if label==hint else C.MUTED)
+    execute=C.button(sheet,"执行",0.,0.,108.,45.,func():_submit(command.text),"primary","arrow--right",16)
+    execute.name="RunCommand"
+    execute.disabled=true
     confirm=C.button(sheet,"确认执行",0.,0.,144.,45.,_confirm,"primary","checkmark",16)
     confirm.hide()
-    get_viewport().size_changed.connect(_layout)
+    resized.connect(_layout)
     host.config_changed.connect(func(_cfg):_badge())
     router.ran.connect(_invoked)
     host.show_console.connect(show_console)
@@ -94,18 +103,32 @@ func _badge()->void:
     state.text="DSH    /    MCP  "+["关闭","仅查询","查询与控制"][int(host.config.mcp_mode)]
 
 func _layout()->void:
-    var span:=get_viewport().get_visible_rect().size
+    var span:=size
     var w:=span.x
     var h:=span.y
     sheet.size=span
-    sheet.get_node("CopyMCP").position.x=w-345.
-    sheet.get_node("ClearConsole").position.x=w-155.
-    sheet.get_node("Dismiss").position.x=w-61.
-    state.size.x=maxf(0.,w-552.)
+    var compact:=w<720.
+    var copy:=sheet.get_node("CopyMCP") as Button
+    var erase:=sheet.get_node("ClearConsole") as Button
+    copy.text="MCP" if compact else "复制 MCP 配置"
+    copy.tooltip_text="复制本机 MCP 配置"
+    copy.size.x=95. if compact else 183.
+    erase.size.x=78. if compact else 86.
+    erase.position.x=w-erase.size.x-14.
+    copy.position.x=erase.position.x-copy.size.x-8.
+    heading.size.x=minf(174.,maxf(68.,copy.position.x-30.))
+    heading.text="命令行" if w<435. else "飞行控制台"
+    state.visible=copy.position.x>332.
+    state.size.x=maxf(0.,copy.position.x-215.)
     var bottom:=h-67.
     command.position.y=bottom
-    command.size.x=w-80.-(151. if confirm.visible else 0.)
-    confirm.position=Vector2(w-169.,bottom)
+    var action_w:=(112. if w<490. else 144.) if confirm.visible else (78. if w<490. else 108.)
+    execute.visible=not confirm.visible
+    execute.disabled=busy or command.text.strip_edges().is_empty()
+    for button in [execute,confirm]:
+        button.size.x=action_w
+        button.position=Vector2(w-action_w-24.,bottom)
+    command.size.x=maxf(72.,w-88.-action_w)
     sheet.get_node("Prompt").position.y=bottom
     var n:=mini(offered.size(),clampi(int((h-292.)/33.),1,picks.size()))
     var start:=bottom-68.-33.*n
@@ -126,7 +149,8 @@ func _layout()->void:
         button.size=Vector2(w-80.,32.)
         var info:=router.help_for(token) if token.contains("-") and not token.begins_with("-") else {}
         var desc:=str(info.get("description",""))
-        button.text="  "+token.rpad(29)+"   "+desc
+        button.tooltip_text=desc
+        button.text="  "+token if w<640. else "  "+token.rpad(29)+"   "+desc
         C.skin(button,"selected" if index==at else "dark")
         button.add_theme_font_override("font",C.font(2))
 
@@ -139,7 +163,8 @@ func _choose(slot:int)->void:
     command.grab_focus()
 
 func _palette()->void:
-    sheet.add_theme_stylebox_override("panel",C.rect(C.PANEL,0.,2.,C.PALE))
+    _remember_scroll()
+    sheet.add_theme_stylebox_override("panel",C.rect(C.PANEL,0.))
     for item in [heading,sheet.get_node("Prompt"),hint,more,state]:
         item.add_theme_color_override("font_color",C.INK if item==heading else C.MUTED if item==more else C.PALE)
     command.add_theme_color_override("caret_color",C.INK)
@@ -151,6 +176,7 @@ func _palette()->void:
         command.add_theme_stylebox_override(kind,surface)
     transcript.clear()
     for row in output_rows:_write(row)
+    _restore_scroll.call_deferred()
 
 func _write(row:Array)->void:
     transcript.push_color([C.INK,C.PALE,C.MUTED,C.WARN,C.DANGER][row[1]])
@@ -174,7 +200,7 @@ func clear()->void:
     transcript.clear()
     output_rows.clear()
     _out("Get-Command    列出命令      Get-Help Set-FlightPlan    查看参数和示例",C.PALE)
-    _out("Tab / Shift+Tab    补全      ↑ ↓    历史      Enter    执行      Esc    关闭",C.MUTED)
+    _out("Tab / Shift+Tab    补全      ↑ ↓    历史      Enter    执行      Esc    返回",C.MUTED)
 
 func _copy_mcp()->void:
     var server:=OS.get_executable_path().get_base_dir().path_join("pac_mcp"+(".exe" if OS.get_name()=="Windows" else ""))
@@ -183,35 +209,43 @@ func _copy_mcp()->void:
     _out("已复制本机 MCP 客户端配置。访问范围可在设置里的「LLM 与智能体」中调整。",C.PALE)
 
 func show_console()->void:
-    if visible:return
-    return_focus=get_viewport().gui_get_focus_owner()
-    if is_instance_valid(router.sim.app):
-        var app=router.sim.app
-        app._unlock_pointer()
-        app.driver.clear_held()
-        if app.mode==app.State.REPLAY and is_instance_valid(app.playback):
-            app.playback.held_code=0
-            app.playback.inspection.cancel()
-            app.playback.set_process(false)
-        if app.mode in [app.State.LOCAL,app.State.REPLAY] and is_instance_valid(app.flight):app.flight.pause(true)
-    show()
-    _layout()
-    history_pos=history.size()
-    _changed(command.text)
-    command.grab_focus.call_deferred()
+    open_requested.emit()
 
 func hide_console()->void:
-    var app=router.sim.app
-    if is_instance_valid(app) and app.mode in [app.State.LOCAL,app.State.REPLAY] and is_instance_valid(app.flight):
-        var replaying:bool=app.mode==app.State.REPLAY and is_instance_valid(app.playback)
-        if replaying:app.playback.set_process(true)
-        app.flight.pause(replaying and not app.playback.playing)
-    command.release_focus()
+    if visible:close_requested.emit()
+
+func _remember_scroll()->void:
+    if not visible or not is_instance_valid(transcript) or not transcript.is_inside_tree():return
+    var bar:=transcript.get_v_scroll_bar()
+    saved_scroll=bar.value
+    follow_tail=bar.value+bar.page>=bar.max_value-3.
+
+func _restore_scroll()->void:
+    if not visible or saved_scroll<0.:return
+    var bar:=transcript.get_v_scroll_bar()
+    bar.value=bar.max_value if follow_tail else saved_scroll
+
+func activate()->void:
+    show()
+    _layout()
+    if not opened_once:
+        opened_once=true
+        history_pos=history.size()
+        _changed(command.text)
+    _restore_scroll.call_deferred()
+    command.grab_focus()
+    if last_selection.x>=0 and last_selection.y<=command.text.length():
+        command.select(0,last_selection.x,0,last_selection.y)
+
+func conceal(leaving:bool)->void:
+    _remember_scroll()
+    if visible:
+        last_selection=Vector2i(command.get_selection_from_column(),command.get_selection_to_column()) if command.has_selection() else Vector2i(-1,-1)
+    if command.has_focus():command.release_focus()
     hide()
-    _drop_confirmation()
-    if is_instance_valid(return_focus) and return_focus.is_visible_in_tree():
-        return_focus.grab_focus()
-    return_focus=null
+    if leaving:
+        session+=1
+        _drop_confirmation()
 
 func _drop_confirmation()->void:
     pending=""
@@ -304,10 +338,15 @@ func _submit(value:String,approved:=false)->void:
     if busy or value.strip_edges().is_empty():return
     _drop_confirmation()
     busy=true
+    execute.disabled=true
     if not approved:_out("> "+value,C.PALE)
+    var submitted:=command.text
+    var revision:=session
     var result:Dictionary=await router.line(value,"player",approved)
     busy=false
+    execute.disabled=command.text.strip_edges().is_empty()
     if result.get("needs_confirmation",false):
+        if command.text!=submitted or session!=revision:return
         pending=value
         _out(result.error+"。请核对后点「确认执行」。",C.WARN)
         confirm.show()
@@ -326,6 +365,8 @@ func _submit(value:String,approved:=false)->void:
         _out(result.example,C.PALE)
     elif result.get("ok",false):_out(JSON.stringify(result,"  ",false))
     else:_out(str(result.get("error","执行失败")),C.DANGER)
-    command.clear()
-    _changed("")
+    if command.text==submitted and session==revision:
+        last_selection=Vector2i(-1,-1)
+        command.clear()
+        _changed("")
     if visible:command.grab_focus()

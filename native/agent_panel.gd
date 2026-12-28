@@ -13,6 +13,7 @@ const DSH_CFG = preload("res://dsh/dsh_config.gd")
 signal closed
 signal open_settings
 signal request_capture
+signal activity_changed(waiting:bool,running:bool)
 
 const TOOL_LABELS := {
 	"get_sim_context": "读取模拟器上下文",
@@ -73,14 +74,71 @@ var _history_drawer: Control
 var _connected_dsh: bool = false
 var _draft_service := ""
 var _refresh_queued := false
+var _dirty := true
+var _built_size := Vector2.ZERO
+var _scroll_position := 0
+var _follow_tail := true
+var _input_state: Dictionary = {}
+var _scroll_generation := 0
+var _history_scroll := 0
+
+func _remember_view() -> void:
+	if is_instance_valid(_scroll) and _scroll.is_inside_tree():
+		var bar := _scroll.get_v_scroll_bar()
+		_scroll_position = _scroll.scroll_vertical
+		_follow_tail = bar.value + bar.page >= bar.max_value - 4.
+	if is_instance_valid(_history_drawer) and _history_drawer.has_node("HistoryList"):
+		_history_scroll = _history_drawer.get_node("HistoryList").scroll_vertical
+	if not is_instance_valid(_input):return
+	_input_state = {"line":_input.get_caret_line(),"column":_input.get_caret_column(),
+		"scroll":_input.scroll_vertical,"horizontal":_input.scroll_horizontal}
+	if _input.has_selection():
+		_input_state.selection = [_input.get_selection_from_line(),_input.get_selection_from_column(),
+			_input.get_selection_to_line(),_input.get_selection_to_column()]
+
+func _restore_view(generation:int) -> void:
+	if generation!=_scroll_generation or not visible or not is_instance_valid(_scroll):return
+	if _follow_tail and (not pending_approval.is_empty() or (dsh!=null and not dsh.session.events.is_empty())):
+		_scroll_to_bottom()
+	else:_scroll.scroll_vertical=_scroll_position
+	if is_instance_valid(_history_drawer) and _history_drawer.has_node("HistoryList"):
+		_history_drawer.get_node("HistoryList").scroll_vertical=_history_scroll
+
+func _restore_input() -> void:
+	if not is_instance_valid(_input) or _input_state.is_empty():return
+	var row:int=clampi(_input_state.line,0,_input.get_line_count()-1)
+	_input.set_caret_line(row)
+	_input.set_caret_column(clampi(_input_state.column,0,_input.get_line(row).length()))
+	if _input_state.has("selection"):
+		var r:Array=_input_state.selection
+		_input.select(r[0],r[1],r[2],r[3])
+	_input.scroll_vertical=_input_state.scroll
+	_input.scroll_horizontal=_input_state.horizontal
+
+func suspend() -> void:
+	_remember_view()
+	_scroll_generation+=1
+	if is_instance_valid(_input) and _input.has_focus():_input.release_focus()
+	hide()
+
+func picker_visible() -> bool:
+	return is_instance_valid(_file_dialog) and _file_dialog.visible
+
+func leave_page() -> void:
+	if visible:suspend()
+	history_open=false
+	_dirty=true
+
+func _activity() -> void:
+	activity_changed.emit(not pending_approval.is_empty(),dsh!=null and bool(dsh.loop.is_running()))
 
 func open(dsh_runtime: Node, main_app: Node, ctx_tag: String, day_mode: bool) -> void:
 	dsh = dsh_runtime
 	app = main_app
+	_dirty = _dirty or context_tag!=ctx_tag or light!=day_mode or _built_size!=size
 	context_tag = ctx_tag
 	light = day_mode
 	if not C.palette_events.changed.is_connected(_palette):C.palette_events.changed.connect(_palette)
-	history_open = false
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	if dsh != null and not _connected_dsh:
 		dsh.dsh_event.connect(_on_dsh_event)
@@ -90,12 +148,18 @@ func open(dsh_runtime: Node, main_app: Node, ctx_tag: String, day_mode: bool) ->
 	if not resized.is_connected(_rebuild):
 		resized.connect(_rebuild)
 	visible = true
-	_rebuild()
+	if _dirty or not is_instance_valid(_input):_rebuild()
+	else:
+		_scroll_generation+=1
+		_restore_view.call_deferred(_scroll_generation)
 	if is_instance_valid(_input):
 		_input.grab_focus()
+		_restore_input()
+	_activity()
 
 func _palette() -> void:
 	light = C.LIGHT
+	_dirty = true
 	if is_inside_tree() and visible:
 		_rebuild()
 
@@ -111,10 +175,13 @@ func close_panel() -> void:
 	if is_instance_valid(_file_dialog) and _file_dialog.visible:
 		_file_dialog.hide()
 		return
-	visible = false
+	suspend()
+	history_open=false
+	_dirty=true
 	closed.emit()
 
 func _on_config_changed(_cfg: Dictionary) -> void:
+	_dirty=true
 	var scope_id := DSH_CFG.service_scope(dsh.config)
 	if scope_id != _draft_service:
 		_draft_service = scope_id
@@ -125,6 +192,9 @@ func _on_config_changed(_cfg: Dictionary) -> void:
 
 func _clear_draft() -> void:
 	pending_images.clear()
+	_input_state.clear()
+	_follow_tail=true
+	_history_scroll=0
 	expanded_tools.clear()
 	expanded_reasoning.clear()
 	_last_error = ""
@@ -167,12 +237,14 @@ func _rule() -> Color:
 
 func _rebuild() -> void:
 	_refresh_queued = false
-	if not visible or size.x < 360. or size.y < 280.:
-		return
+	_dirty=true
+	if not visible or size.x < 280. or size.y < 210.:return
 	var saved_text := _input.text if is_instance_valid(_input) else ""
 	var had_focus := is_instance_valid(_input) and _input.has_focus()
-	var line := _input.get_caret_line() if had_focus else 0
-	var column := _input.get_caret_column() if had_focus else 0
+	if is_instance_valid(_input) and _input.is_visible_in_tree():_remember_view()
+	_built_size=size
+	_dirty=false
+	_scroll_generation+=1
 
 	for ch in get_children():
 		if ch == _file_dialog:
@@ -180,50 +252,31 @@ func _rebuild() -> void:
 		remove_child(ch)
 		ch.queue_free()
 
-	# Backdrop scrim (click outside closes when not running)
-	var scrim := Button.new()
-	scrim.flat = false
-	scrim.focus_mode = Control.FOCUS_NONE
-	scrim.add_theme_stylebox_override("normal", C.rect(Color("06090cb8"), 0.))
-	scrim.add_theme_stylebox_override("hover", C.rect(Color("06090cb8"), 0.))
-	scrim.add_theme_stylebox_override("pressed", C.rect(Color("06090cb8"), 0.))
-	scrim.pressed.connect(func():
-		if dsh == null or not dsh.loop.is_running():
-			close_panel())
-	C.place(self, scrim, 0., 0., size.x, size.y)
-
-	var pw := minf(size.x - (64. if size.x > 820. else 12.), 1120.)
-	var ph := minf(size.y - (52. if size.y > 600. else 12.), 856.)
-	var px := (size.x - pw) * 0.5
-	var py := (size.y - ph) * 0.5
-
+	var pw := size.x
+	var ph := size.y
 	_panel = Control.new()
+	_panel.name="AgentContent"
 	_panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	C.place(self, _panel, px, py, pw, ph)
-
-	# Frame background and accent
-	C.divider(_panel, 0., 0., pw, ph, _bg())
-	C.divider(_panel, 0., 0., pw, 4., C.BLUE)
-	C.divider(_panel, 0., 0., 1., ph, _rule())
-	C.divider(_panel, pw - 1., 0., 1., ph, _rule())
-	C.divider(_panel, 0., ph - 1., pw, 1., _rule())
-
-	# --- Header ---
-	C.divider(_panel, 1., 4., pw - 2., 66., _surface())
-	C.divider(_panel, 0., 70., pw, 1., _rule())
+	C.place(self, _panel, 0., 0., pw, ph)
+	C.divider(_panel,0.,0.,pw,ph,_bg())
+	var compact:=pw<810.
+	var small:=pw<530.
+	var short_page:=ph<444.
+	var header_h:=54. if short_page else 68.
+	C.divider(_panel,0.,0.,pw,header_h,_surface())
+	C.divider(_panel,0.,header_h,pw,1.,_rule())
+	var action_width:=213. if compact else 419.
+	var gap:=12. if small else 22.
+	var info_w:=maxf(42.,pw-action_width-gap-12.)
 	var ctx_label:=CONTEXT.describe(app)
-	C.label(_panel, "飞行智能体", 22., 10., 143., 34., 24, _ink(), 1)
-	var compact := pw < 840.
-	var action_width := 263. if compact else 514.
-	var location:=C.label(_panel, ctx_label, 168., 14., maxf(0., pw - action_width - 172.), 28., 15, _accent_text(), 2)
+	var location:=C.label(_panel,ctx_label,gap,4.,info_w,28. if short_page else 34.,16 if compact else 19,_ink(),1)
 	location.tooltip_text=ctx_label
 	var badge: String = str(dsh.status_badge(context_tag=="replay")) if dsh != null else "DSH 内核"
-	C.label(_panel, badge, 22., 43., pw - action_width - 18., 22., 13, _muted(), 2).tooltip_text = badge
+	C.label(_panel,badge,gap,29. if short_page else 36.,info_w,21.,12 if small else 13,_muted(),2).tooltip_text=badge
 
 	var rx := pw - 16.
 	var busy: bool = dsh != null and bool(dsh.loop.is_running())
 	var actions := [
-		["关闭", 94., close_panel, "ghost", "close"],
 		["设置", 96., func(): open_settings.emit(), "default", "settings"],
 		["压缩", 76., _do_compact, "default", ""],
 		["历史", 96., _toggle_history, "selected" if history_open else "default", "layers"],
@@ -232,29 +285,33 @@ func _rebuild() -> void:
 	for action in actions:
 		var width := (42. if action[4] else 58.) if compact else float(action[1])
 		var caption := "" if compact and action[4] else str(action[0])
-		var control := _small_btn(_panel, caption, rx - width, 16., width, 38., action[2], action[3], action[4])
-		control.tooltip_text = "关闭智能体面板 (Esc)" if action[0] == "关闭" else action[0]
+		var control := _small_btn(_panel, caption, rx - width, (header_h-38.)*.5, width, 38., action[2], action[3], action[4])
+		control.tooltip_text = action[0]
 		control.accessibility_name = control.tooltip_text
 		control.disabled = busy and action[0] in ["新对话", "设置", "压缩"]
 		rx -= width + 6.
 
 	# --- Composer geometry ---
 	var has_atts := not pending_images.is_empty()
-	var composer_h := 207. if has_atts else 132.
-	var feed_top := 71.
+	var input_h:=47. if short_page else 68.
+	var image_h:=75. if has_atts else 0.
+	var composer_h:=64.+input_h+image_h
+	var feed_top:=header_h+1.
 	var feed_h := maxf(0., ph - feed_top - composer_h)
 
 	# --- Optional left history drawer ---
 	var feed_x := 0.
 	var feed_w := pw
 	if history_open:
-		var hw := clampf(pw * 0.34, 224., 300.)
-		feed_x = hw
-		feed_w = pw - hw
+		var hw := pw if pw<725. else clampf(pw * 0.29, 268., 348.)
+		feed_x = 0. if pw<725. else hw
+		feed_w = pw-feed_x
 		_build_history_drawer(0., feed_top, hw, feed_h)
 
 	# --- Transcript scroll ---
 	_scroll = ScrollContainer.new()
+	_scroll.name="AgentHistory"
+	_scroll.visible=not (history_open and pw<725.)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	C.place(_panel, _scroll, feed_x + 18., feed_top + 10., feed_w - 30., feed_h - 18.)
 	_feed = VBoxContainer.new()
@@ -274,7 +331,7 @@ func _rebuild() -> void:
 		iy += 75.
 
 	# Action buttons row
-	var button_w := 92. if compact else 134.
+	var button_w := 76. if small else 96. if compact else 134.
 	var sx := 18.
 	var cap_btn := _small_btn(_panel, "截屏" if compact else "截屏附图", sx, iy, button_w, 34., func(): request_capture.emit(), "default", "camera")
 	cap_btn.disabled = busy or dsh == null or not dsh.tools.capture_allowed() or pending_images.size() >= _image_limit()
@@ -295,7 +352,7 @@ func _rebuild() -> void:
 	if has_atts:
 		hint_msg = "已选 %d/%d 张 · 按排列顺序发送" % [pending_images.size(), _image_limit()] if dsh.config.supports_vision else "仅文本 · 图片留在本机，不发送像素"
 	if not status_text.is_empty():hint_msg=status_text
-	_status_lbl = C.label(_panel, hint_msg, sx + 4., iy, pw - sx - 24., 34., 13, _accent_text() if busy else _muted(), 0)
+	_status_lbl = C.label(_panel, hint_msg, sx + 4., iy, maxf(0.,pw - sx - 24.), 34., 13, _accent_text() if busy else _muted(), 0)
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status_lbl.tooltip_text = hint_msg
 	iy += 42.
@@ -315,19 +372,18 @@ func _rebuild() -> void:
 	_input.add_theme_font_override("font", C.font(0))
 	_input.add_theme_font_size_override("font_size", 16)
 	_input.gui_input.connect(_on_composer_input)
-	C.place(_panel, _input, 18., iy, pw - 154., 68.)
+	var send_w:=79. if small else 108.
+	C.place(_panel,_input,18.,iy,pw-send_w-46.,input_h)
 
 	if busy:
-		_send_btn = C.button(_panel, "停止", pw - 126., iy, 108., 68., _do_stop, "danger", "close", 17)
+		_send_btn = C.button(_panel, "停止", pw-send_w-18.,iy,send_w,input_h, _do_stop, "danger", "close", 17)
 	else:
-		_send_btn = C.button(_panel, "发送", pw - 126., iy, 108., 68., _do_send, "primary", "arrow--right", 17)
+		_send_btn = C.button(_panel, "发送", pw-send_w-18.,iy,send_w,input_h, _do_send, "primary", "arrow--right", 17)
 
-	if had_focus and is_instance_valid(_input):
-		_input.grab_focus()
-		_input.set_caret_line(line)
-		_input.set_caret_column(column)
-
-	_scroll_to_bottom.call_deferred()
+	if had_focus:_input.grab_focus()
+	_restore_input()
+	_restore_view.call_deferred(_scroll_generation)
+	_activity()
 
 func _compact_btn_pad(b: Button) -> void:
 	b.add_theme_constant_override("h_separation", 7)
@@ -362,6 +418,7 @@ func _build_history_drawer(x: float, y: float, w: float, h: float) -> void:
 			_clear_draft()
 			_rebuild(), "ghost", "")
 	var sc := ScrollContainer.new()
+	sc.name="HistoryList"
 	sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	C.place(_history_drawer, sc, 10., 46., w - 20., h - 56.)
 	var vbox := VBoxContainer.new()
@@ -510,7 +567,8 @@ func _add_welcome_and_prompts(w: float) -> void:
 	card.add_child(vbox)
 
 	var h := Label.new()
-	h.text = "PhysicalAirCombat 智能飞行助手（DSH 微内核）"
+	h.text = "飞行智能体"
+	h.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	h.add_theme_font_override("font", C.font(1))
 	h.add_theme_font_size_override("font_size", 19)
 	h.add_theme_color_override("font_color", _ink())
@@ -531,7 +589,7 @@ func _add_welcome_and_prompts(w: float) -> void:
 		prompts=["这组沙盒初值会让哪个部位先接触？说明判断依据和不确定性","我只想改变一个初始条件做对照，应该记录什么？",
 			"当前机型能进座舱吗？怎么查看 AI 机受损？","给我一份逐帧回放这次试验的操作清单"]
 	var grid := GridContainer.new()
-	grid.columns = 2
+	grid.columns = 1 if w<635. else 2
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	vbox.add_child(grid)
@@ -892,6 +950,8 @@ func _do_send() -> void:
 	if not bool(res.get("ok", false)) and not str(res.get("error", "")).is_empty():
 		_last_error = str(res.get("error", ""))
 	status_text = ""
+	_dirty=true
+	_activity()
 	if visible:
 		_rebuild()
 
@@ -974,14 +1034,18 @@ func _on_dsh_event(event_name: String, payload: Dictionary) -> void:
 		"tool/approval_required":
 			pending_approval = payload.duplicate(true)
 			status_text = "等待用户确认高风险操作…"
+			# Never move the caret out of an active shell command.
 			if not visible and app != null and app.has_method("_open_agent"):
-				app._open_agent()
+				var console=app.get("command_console")
+				if not is_instance_valid(console) or not console.visible:app._open_agent()
 		"tool/result":
 			pending_approval.clear()
 			status_text = "工具已完成，生成答复中…"
 		"turn/end":
 			pending_approval.clear()
 			status_text = ""
+	_dirty=true
+	_activity()
 	if visible and not _refresh_queued:
 		_refresh_queued = true
 		_refresh_feed.call_deferred()

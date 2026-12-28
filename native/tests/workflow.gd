@@ -31,6 +31,9 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
+    if app.arguments.has("--overlay-flight-qa"):
+        await _command_flight()
+        return
     if app.arguments.has("--overlay-qa"):
         await _overlays()
         return
@@ -1347,7 +1350,7 @@ func _tour_test()->void:
     panel.command.text="Set-"
     panel.command.caret_column=4
     panel._changed(panel.command.text)
-    if not ensure(panel.sheet.size==get_viewport().get_visible_rect().size and panel.picks[0].visible and panel.picks[0].position.y<panel.command.position.y,"console completion geometry"):return
+    if not ensure(panel.sheet.size==app.command_page.body.size and app.command_page.shell.size==get_viewport().get_visible_rect().size and panel.picks[0].visible and panel.picks[0].position.y<panel.command.position.y,"console completion geometry"):return
     await grab("console-hints",3)
     panel.command.text="Set-Fl"
     panel.command.caret_column=6
@@ -1549,14 +1552,101 @@ func _key(code:Key,alt:=false,repeat:=false,physical:=false)->void:
     get_viewport().push_input(e,true)
     await get_tree().process_frame
 
+func _press_surface(button:Button)->void:
+    # The same local pointer path used by Godot touch-to-mouse emulation.
+    for down in [true,false]:
+        var click:=InputEventMouseButton.new()
+        click.button_index=MOUSE_BUTTON_LEFT
+        click.position=button.get_global_rect().get_center()
+        click.global_position=click.position
+        click.pressed=down
+        get_viewport().push_input(click,true)
+        await get_tree().process_frame
+
+func _capture_during_switch(result:Dictionary)->void:
+    var frame_:Image=await app.capture_agent_screenshot()
+    result.finished=true
+    result.blocked=frame_==null
+
+func _command_flight()->void:
+    app.home._select_model("F-15C")
+    app.selection.merge({"aircraft":"F-15C","scenario":0,"weather":0,"hour":13.},true)
+    app.home.primary.pressed.emit()
+    for i in 3600:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL,"flight unavailable"):return
+    for i in 25:await get_tree().process_frame
+    var tick:int=app.frame.tick
+    await _key(KEY_QUOTELEFT,true)
+    var page=app.command_page
+    var console=app.command_console
+    if not ensure(console.visible and app.frame.tick==tick,"solver changed on console entry"):return
+    await console._submit("Get-SimRate")
+    await _press_surface(page.agent_tab)
+    await grab("overlay-local-agent",5)
+    if not ensure(app.frame.tick==tick and page.current_agent and not console.visible,"tab advanced local flight"):return
+    await _press_surface(page.console_tab)
+    await grab("overlay-local-console",4)
+    if not ensure(app.frame.tick==tick and console.visible,"console changed physical frame"):return
+    await _key(KEY_ESCAPE)
+    for i in 6:await get_tree().process_frame
+    if not ensure(not page.opened and app.mode==app.State.LOCAL and app.frame.tick>tick,"return to live flight"):return
+    await _key(KEY_QUOTELEFT)
+    if not ensure(page.opened and app.mode==app.State.PAUSE,"direct agent pause"):return
+    tick=app.frame.tick
+    await _key(KEY_QUOTELEFT,true)
+    await _key(KEY_ESCAPE)
+    if not ensure(not page.opened and app.mode==app.State.PAUSE and app.frame.tick==tick,"pause return"):return
+    app._command("replay")
+    if not ensure(app.mode==app.State.REPLAY and app.playback.ticks.size()>2,"replay unavailable"):return
+    var viewer=app.playback
+    viewer.playing=false
+    viewer.seek(0)
+    await _key(KEY_QUOTELEFT,true)
+    var frame_id:int=viewer.cursor
+    await _key(KEY_QUOTELEFT)
+    await grab("overlay-replay",7)
+    if not ensure(page.current_agent and app.agent_panel.context_tag=="replay" and viewer.cursor==frame_id and not viewer.is_processing(),"replay changed on switch"):return
+    await _key(KEY_ESCAPE)
+    if not ensure(not page.opened and not viewer.playing and viewer.is_processing() and app.frame.tick==tick,"wrong paused replay return"):return
+    viewer.seek(0)
+    viewer.playing=true
+    app.command_console.show_console()
+    await _press_surface(page.agent_tab)
+    await _press_surface(page.console_tab)
+    if not ensure(viewer.cursor==0 and not viewer.is_processing(),"running replay not held"):return
+    await _press_surface(page.leave)
+    if not ensure(viewer.is_processing() and not page.opened,"running replay not restored"):return
+    viewer.playing=false
+    viewer.seek(0)
+    app._open_agent()
+    await _key(KEY_QUOTELEFT,true)
+    await _key(KEY_QUOTELEFT)
+    app.agent_panel._open_link("pac://replay/0")
+    if not ensure(not page.opened and viewer.cursor==0 and not viewer.playing and app.frame.tick==tick,"agent replay link"):return
+    app._end_replay()
+    print("Command page local clock and replay checks passed, frozen frame ",tick)
+    app._quit(0 if app.error_count==0 else 1)
+
 func _overlays()->void:
+    if mobile:app.get_window().content_scale_size=Vector2i(1300,740)
+    if app.arguments.has("--narrow"):app.get_window().content_scale_size=Vector2i(720,400)
+    app.preferences.palette=1 if app.arguments.has("--light") else 0
+    app.preferences.accent=3 if app.arguments.has("--light") else 0
     app.home._navigate(4)
     app.home._pick_entry("air/MiG-29A")
+    await get_tree().process_frame
     var console=app.command_console
     await _key(KEY_QUOTELEFT,false,false,true)
     if not ensure(is_instance_valid(app.agent_panel) and app.agent_panel.visible and not console.visible,"grave to agent"):return
     var agent=app.agent_panel
+    var page=app.command_page
+    if not ensure(page.opened and page.current_agent and page.agent_tab.position.x<page.console_tab.position.x,"command page tabs"):return
+    if not ensure(page.shell.size==app.get_viewport().get_visible_rect().size and agent.size==page.body.size and agent._panel.size==agent.size,"full-screen agent"):return
+    await grab("overlay-agent",4)
     agent._input.text="保留提问"
+    agent._input.set_caret_column(2)
     await _key(KEY_QUOTELEFT,false,true)
     if not ensure(agent.visible and agent._input.text=="保留提问","agent repeat"):return
     agent._toggle_history()
@@ -1564,9 +1654,50 @@ func _overlays()->void:
     if not ensure(agent.visible and not agent.history_open,"agent nested history"):return
     agent._input.grab_focus()
     await _key(KEY_QUOTELEFT,true)
-    if not ensure(console.visible and console.command.has_focus() and agent.visible,"Alt+grave above agent"):return
+    if not ensure(console.visible and console.command.has_focus() and not agent.visible and not page.current_agent,"Alt+grave to console"):return
+    if not ensure(console.sheet.size==page.body.size,"full-screen console"):return
     if not ensure(not app.dsh.tools.capture_allowed(),"console capture should be blocked"):return
+    console.command.text="Get-Help Get-Aircraft"
+    console.command.caret_column=console.command.text.length()
+    console._changed(console.command.text)
+    await _press_surface(console.execute)
+    if not ensure(console.history.has("Get-Help Get-Aircraft") and console.command.text.is_empty(),"run command button"):return
+    console.command.text="Get-"
+    console.command.caret_column=4
+    console._changed("Get-")
     await grab("overlay-console",4)
+    agent._on_dsh_event("tool/approval_required",{"name":"workflow_check","reason":"测量焦点和确认状态","arguments":{}})
+    await get_tree().process_frame
+    if not ensure(console.visible and not agent.visible and console.command.has_focus() and page.approval,"pending approval stole focus"):return
+    await _press_surface(page.agent_tab)
+    if not ensure(not agent.pending_approval.is_empty() and not console.visible,"lost approval on tab change"):return
+    agent._on_dsh_event("tool/result",{})
+    await get_tree().process_frame
+    if not ensure(not page.approval and not console.visible,"stale approval after result"):return
+    var capture:={"finished":false,"blocked":false}
+    _capture_during_switch(capture)
+    page.console_tab.pressed.emit()
+    for i in 4:await RenderingServer.frame_post_draw
+    if not ensure(capture.finished and capture.blocked and console.visible and not agent.visible,"late screenshot or focus restored after switch"):return
+    console.command.text="Get-Help"
+    console.command.caret_column=4
+    for i in 110:console._out("DSH %03d   查看记录"%i)
+    await get_tree().process_frame
+    var console_bar:VScrollBar=console.transcript.get_v_scroll_bar()
+    console_bar.value=192.
+    var y:=console_bar.value
+    await _press_surface(page.agent_tab)
+    if not ensure(agent.visible and not console.visible and agent._input.has_focus() and agent._input.text=="保留提问" and agent._input.get_caret_column()==2,"restore agent and caret"):return
+    agent._toggle_history()
+    await grab("overlay-history",4)
+    page.console_tab.pressed.emit()
+    await get_tree().process_frame
+    if not ensure(console.visible and not agent.visible and console.command.text=="Get-Help" and console.command.caret_column==4 and absf(console_bar.value-y)<2.,"restore shell scroll, command and caret"):return
+    await _key(KEY_QUOTELEFT)
+    if not ensure(agent.visible and agent.history_open and not console.visible,"history drawer lost on switch"):return
+    await _key(KEY_ESCAPE)
+    if not ensure(agent.visible and not agent.history_open,"drawer back"):return
+    await _key(KEY_QUOTELEFT,true)
     console.command.text="Get-"
     console.command.caret_column=4
     console._changed("Get-")
@@ -1576,6 +1707,12 @@ func _overlays()->void:
     if not ensure(console.visible and console.cursor==-1,"cancel completion before leaving"):return
     console.pending=console.command.text
     console.confirm.show()
+    console._layout()
+    page.agent_tab.pressed.emit()
+    await get_tree().process_frame
+    page.console_tab.pressed.emit()
+    await get_tree().process_frame
+    if not ensure(console.confirm.visible and console.pending==console.command.text,"confirmation lost on tab change"):return
     await _key(KEY_ESCAPE)
     if not ensure(console.visible and not console.confirm.visible and console.pending.is_empty(),"drop confirmation"):return
     app._confirm_exit()
@@ -1584,9 +1721,10 @@ func _overlays()->void:
     await _key(KEY_ESCAPE)
     if not ensure(not is_instance_valid(app.exit_dialog) and console.visible,"cancel exit before console"):return
     await _key(KEY_ESCAPE)
-    if not ensure(not console.visible and agent.visible and agent._input.has_focus() and agent._input.text=="保留提问","return to agent draft"):return
+    if not ensure(not console.visible and not page.opened and not agent.visible and app.mode==app.State.MENU and app.home.section==4,"keep manual page"):return
+    await _key(KEY_QUOTELEFT)
+    if not ensure(agent.visible and agent._input.has_focus() and agent._input.text=="保留提问","reopen draft"):return
     await _key(KEY_ESCAPE)
-    if not ensure(not agent.visible and app.mode==app.State.MENU and app.home.section==4,"keep manual page"):return
     await _key(KEY_QUOTELEFT,true,false,true)
     if not ensure(console.visible,"physical Alt+grave"):return
     app._notification(NOTIFICATION_WM_GO_BACK_REQUEST)

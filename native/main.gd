@@ -14,6 +14,7 @@ const AGENT_PANEL=preload("res://agent_panel.gd")
 const LLM_SETTINGS=preload("res://llm_settings.gd")
 var forecast_service:=FORECAST.new()
 var dsh:DSH_RUNTIME
+var command_page:=preload("res://command_page.gd").new()
 var command_console:=preload("res://console/panel.gd").new()
 var agent_panel:AGENT_PANEL
 var llm_modal:Control
@@ -322,8 +323,14 @@ func _boot()->void:
     dsh.name="DshRuntime"
     add_child(dsh)
     dsh.boot(self,script_test)
-    add_child(command_console)
+    add_child(command_page)
+    command_page.setup()
+    command_page.requested.connect(_show_commands)
+    command_page.dismissed.connect(_close_commands)
+    C.full(command_page.body,command_console)
     command_console.setup(dsh)
+    command_console.open_requested.connect(_show_commands.bind(false))
+    command_console.close_requested.connect(_close_commands)
     home.dsh=dsh
     home.open_agent.connect(_open_agent)
     home.plan_changed.connect(_plan_changed)
@@ -1066,19 +1073,19 @@ func _tour_close()->void:
 
 func _process(delta:float)->void:
     if frozen:return
-    if command_console.visible and mode in [State.LOCAL,State.REPLAY,State.TOUR]:
+    if command_page.opened and mode in [State.LOCAL,State.REPLAY,State.TOUR]:
         if mode==State.TOUR:tour.clear()
         if is_instance_valid(hud):hud.apps.cancel()
         return
     if driver.hold_start>=0 or driver.hold_fill>0.:
-        var can_hold:=mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud) and get_window().has_focus() and not command_console.visible and not is_instance_valid(binding_sheet) and not is_instance_valid(hud.apps.editor)
+        var can_hold:=mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud) and get_window().has_focus() and not command_page.opened and not is_instance_valid(binding_sheet) and not is_instance_valid(hud.apps.editor)
         if can_hold:
             var seat:Dictionary=frame.own.get("escape",{})
             can_hold=seat.get("available",false) and int(seat.get("phase",0))==0 and int(frame.own.end)==0 and not frame.state.get("crew",[{}])[0].get("incapacitated",false)
         driver.advance_escape_hold(Time.get_ticks_msec(),can_hold)
         if is_instance_valid(hud):hud.queue_redraw()
     if is_instance_valid(hud):
-        if mode in [State.LOCAL,State.REMOTE] and not command_console.visible and not is_instance_valid(binding_sheet) and not (is_instance_valid(agent_panel) and agent_panel.visible):
+        if mode in [State.LOCAL,State.REMOTE] and not command_page.opened and not is_instance_valid(binding_sheet) and not (is_instance_valid(agent_panel) and agent_panel.visible):
             hud.apps.advance_gestures(Time.get_ticks_msec())
             if is_instance_valid(hud.apps.editor) and mode==State.LOCAL:return
         else:hud.apps.cancel()
@@ -1091,7 +1098,7 @@ func _process(delta:float)->void:
     match mode:
         State.MENU:_menu_frame(delta)
         State.TOUR:
-            if not get_window().has_focus() or command_console.visible:
+            if not get_window().has_focus() or command_page.opened:
                 _unlock_pointer()
                 tour.clear()
             tour.advance(delta)
@@ -1294,35 +1301,56 @@ func _capture()->void:
     screenshot_requested=false
 
 func _open_agent()->void:
-    if dsh==null:return
-    if mode==State.LOCAL:
-        _toggle_pause()
-    if mode not in [State.MENU,State.PAUSE,State.REPLAY]:return
-    if mode==State.REPLAY:
-        playback.playing=false
-        playback.drag=false
-        playback._readout()
-    _unlock_pointer()
-    driver.clear_held()
+    _show_commands(true)
+
+func _show_commands(agent:bool)->void:
+    if dsh==null or frozen or is_instance_valid(exit_dialog) or is_instance_valid(binding_sheet) or is_instance_valid(guide):return
+    if mode not in [State.MENU,State.LOCAL,State.REMOTE,State.PAUSE,State.REPLAY,State.TOUR]:return
+    if is_instance_valid(agent_panel) and agent_panel.picker_visible():return
+    if command_page.opened and command_page.current_agent==agent:
+        if agent and is_instance_valid(agent_panel._input):agent_panel._input.grab_focus()
+        elif not agent:command_console.command.grab_focus()
+        return
+    # Keep the entry scene while changing tabs. An agent opened directly
+    # in flight uses the same paused inspector as the HUD's agent button.
+    if not command_page.opened:
+        if mode==State.REMOTE or (mode==State.LOCAL and agent):_toggle_pause()
+        if mode==State.REPLAY and agent:
+            playback.playing=false
+            playback._readout()
     _close_llm_modal()
+    if is_instance_valid(agent_panel) and agent_panel.visible:agent_panel.suspend()
+    if command_console.visible:command_console.conceal(false)
+    command_page.enter(self,agent)
+    if not agent:
+        command_console.activate()
+        return
     if not is_instance_valid(agent_panel):
         agent_panel=AGENT_PANEL.new()
-        C.full(layer,agent_panel)
-        agent_panel.closed.connect(func():pass)
+        agent_panel.hide()
+        C.full(command_page.body,agent_panel)
+        agent_panel.closed.connect(_close_commands)
+        agent_panel.activity_changed.connect(command_page.status)
         agent_panel.open_settings.connect(_open_agent_settings)
         agent_panel.request_capture.connect(_attach_viewport_screenshot)
-    else:
-        layer.move_child(agent_panel,layer.get_child_count()-1)
-    var day_mode:=C.LIGHT
-    var context:="replay" if mode==State.REPLAY else "pause" if mode==State.PAUSE else "menu"
-    agent_panel.open(dsh,self,context,day_mode)
+    var context:="replay" if mode==State.REPLAY else "pause" if mode in [State.LOCAL,State.PAUSE] else "menu"
+    agent_panel.open(dsh,self,context,C.LIGHT)
+
+func _close_commands()->void:
+    if not command_page.opened:return
+    if is_instance_valid(agent_panel) and agent_panel.picker_visible():
+        agent_panel.step_back()
+        return
+    if is_instance_valid(agent_panel):agent_panel.leave_page()
+    command_console.conceal(true)
+    command_page.finish(self)
 
 func close_agent_panel()->void:
-    if is_instance_valid(agent_panel):
-        agent_panel.close_panel()
+    if command_page.opened and command_page.current_agent:_close_commands()
 
 func _open_agent_settings()->void:
     close_agent_panel()
+    if mode==State.LOCAL:_toggle_pause()
     if mode==State.MENU and is_instance_valid(home):
         home.agent_open=true
         home.flight_options=false
@@ -1360,17 +1388,27 @@ func _close_llm_modal()->void:
         llm_modal=null
 
 func capture_agent_screenshot()->Image:
-    if DisplayServer.get_name()=="headless":return null
-    var was_open:=is_instance_valid(agent_panel) and agent_panel.visible
-    if was_open:agent_panel.visible=false
+    if DisplayServer.get_name()=="headless" or command_page.active_capture:return null
+    if command_console.visible or (is_instance_valid(agent_panel) and agent_panel.picker_visible()):return null
+    var version:=command_page.revision
+    var showing:=command_page.opened
+    command_page.active_capture=true
+    # Hide the entire command surface, including its tabs. Keep the scene
+    # frozen and reject a late result after a switch, close or scene change.
+    if showing:
+        if is_instance_valid(agent_panel):agent_panel._remember_view()
+        command_page.shell.hide()
     await RenderingServer.frame_post_draw
     await RenderingServer.frame_post_draw
     var img:Image
-    if dsh!=null and dsh.tools.capture_allowed() and not (is_instance_valid(agent_panel) and agent_panel.visible):
+    if version==command_page.revision and dsh!=null and dsh.tools.capture_allowed() and not command_console.visible:
         img=get_viewport().get_texture().get_image()
-    if was_open and is_instance_valid(agent_panel):
-        agent_panel.visible=true
-        layer.move_child(agent_panel,layer.get_child_count()-1)
+    command_page.active_capture=false
+    if showing and command_page.opened and version==command_page.revision:
+        command_page.shell.show()
+        if is_instance_valid(agent_panel) and agent_panel.visible and is_instance_valid(agent_panel._input):
+            agent_panel._input.grab_focus()
+            agent_panel._restore_input()
     return img
 
 func _attach_viewport_screenshot()->void:
@@ -1391,8 +1429,6 @@ func _overlay_input(e:InputEvent)->bool:
     if is_instance_valid(exit_dialog):
         if escape and press:_cancel_exit()
         return escape
-    if command_console.is_inside_tree() and command_console.visible:
-        return command_console.receive(e)
     if is_instance_valid(guide):
         if escape and press:_guide()
         return escape
@@ -1402,27 +1438,34 @@ func _overlay_input(e:InputEvent)->bool:
             _close_llm_modal()
             _open_agent()
         return escape
+    if is_instance_valid(agent_panel) and agent_panel.picker_visible():
+        if escape and press:agent_panel.step_back()
+        return escape
     if key!=null and not DRIVER.HARDWARE.system_key(key):
         var grave:=key.keycode==KEY_QUOTELEFT or key.physical_keycode==KEY_QUOTELEFT
-        if grave and key.alt_pressed and not key.ctrl_pressed and not key.shift_pressed:
-            if press and command_console.is_inside_tree():command_console.show_console()
-            return true
-        if (grave and not key.alt_pressed and not key.ctrl_pressed and not key.shift_pressed) or (
-                key.keycode==KEY_A and key.ctrl_pressed and key.shift_pressed and not key.alt_pressed):
+        var console:=grave and key.alt_pressed and not key.ctrl_pressed and not key.shift_pressed
+        var agent:=(grave and not key.alt_pressed and not key.ctrl_pressed and not key.shift_pressed) or (
+            key.keycode==KEY_A and key.ctrl_pressed and key.shift_pressed and not key.alt_pressed)
+        if console or agent:
             if press:
-                if is_instance_valid(agent_panel) and agent_panel.visible:close_agent_panel()
-                else:_open_agent()
+                if command_page.opened and command_page.current_agent==agent:_close_commands()
+                else:_show_commands(agent)
             return true
-    if escape and is_instance_valid(agent_panel) and agent_panel.visible:
-        if press:agent_panel.step_back()
+    if command_page.active_capture:
+        if escape and press:_close_commands()
         return true
+    if command_page.opened:
+        if not command_page.current_agent:return command_console.receive(e)
+        if escape:
+            if press:agent_panel.step_back()
+            return true
     return false
 
 func _input(e:InputEvent)->void:
     if _overlay_input(e):
         get_viewport().set_input_as_handled()
         return
-    if is_instance_valid(exit_dialog) or command_console.visible or is_instance_valid(guide) or is_instance_valid(binding_sheet) or is_instance_valid(llm_modal) or (is_instance_valid(agent_panel) and agent_panel.visible):
+    if is_instance_valid(exit_dialog) or command_page.opened or is_instance_valid(guide) or is_instance_valid(binding_sheet) or is_instance_valid(llm_modal):
         return
     if mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud):
         if hud.apps.receive(e):
@@ -1509,7 +1552,7 @@ func _input(e:InputEvent)->void:
 
 func _unhandled_input(e:InputEvent)->void:
     if is_instance_valid(hud) and is_instance_valid(hud.apps.editor):return
-    if mode==State.TOUR or (command_console.is_inside_tree() and command_console.visible):return
+    if mode==State.TOUR or command_page.opened:return
     if is_instance_valid(exit_dialog):return
     if is_instance_valid(llm_modal) or (is_instance_valid(agent_panel) and agent_panel.visible):return
     var focus_owner:=get_viewport().gui_get_focus_owner()
@@ -1529,7 +1572,7 @@ func _notification(what:int)->void:
     if what==NOTIFICATION_APPLICATION_FOCUS_OUT and driver!=null:
         _unlock_pointer()
         driver.clear_held()
-        if mode==State.LOCAL and not command_console.visible and not script_test and driver.pause_on_focus_loss:_toggle_pause()
+        if mode==State.LOCAL and not command_page.opened and not script_test and driver.pause_on_focus_loss:_toggle_pause()
     if what==NOTIFICATION_WM_GO_BACK_REQUEST:
         var back:=InputEventKey.new()
         back.keycode=KEY_ESCAPE
@@ -1552,14 +1595,14 @@ func _confirm_exit()->void:
     if is_instance_valid(driver):driver.clear_held()
     exit_return=get_viewport().gui_get_focus_owner()
     _unlock_pointer()
-    resume_on_cancel=mode==State.LOCAL and not command_console.visible
+    resume_on_cancel=mode==State.LOCAL and not command_page.opened
     if resume_on_cancel:_toggle_pause()
     exit_dialog=Control.new()
     exit_dialog.name="QuitConfirmation"
     exit_dialog.z_index=3800
     # A CanvasLayer always draws above the normal menu, even at a
     # lower z_index. Parent the modal to the active full-screen layer.
-    C.full(command_console.sheet if command_console.visible else layer,exit_dialog)
+    C.full(command_console.sheet if command_console.visible else command_page.shell if command_page.opened else layer,exit_dialog)
     var scrim:=ColorRect.new()
     scrim.color=Color("090b108c")
     C.full(exit_dialog,scrim)
