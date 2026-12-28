@@ -96,6 +96,10 @@ func run(subject: Node) -> void:
 	if not ensure(absf(float(app.preferences.fov) - 70.0) < 0.1, "update_settings fov=70 failed"): return
 	if not ensure(bool(app.preferences.labels) == true, "update_settings labels=true failed"): return
 	if not ensure(str(app.selection.aircraft) == "J-7G", "update_flight_plan aircraft=J-7G failed: %s" % str(app.selection.aircraft)): return
+	var handbook: Dictionary = await app.dsh.commands.line("Find-Manual -Query 副翼")
+	if not ensure(handbook.ok and not handbook.articles.is_empty(), "missing manual article"): return
+	if not ensure(CONTEXT.jump(app, handbook.articles[0].link) and app.home.entry == "wiki/aileron" and app.home.section == 4, "manual link landed on wrong page"): return
+	if not ensure(CONTEXT.jump(app, "pac://plan") and app.home.section == 0, "plan link did not return home"): return
 	if not ensure(int(app.selection.weather) == 0, "update_flight_plan weather=0 failed"): return
 	if not ensure(int(app.selection.scenario) == 5, "update_flight_plan scenario=5 failed"): return
 	# Verify JSON null reasoning_content never serialized into literal "<null>"

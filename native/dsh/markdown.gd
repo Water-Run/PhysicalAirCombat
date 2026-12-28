@@ -5,17 +5,19 @@ extends RefCounted
 const CONTEXT=preload("res://dsh/scene_context.gd")
 const CARBON=preload("res://carbon.gd")
 var output:RichTextLabel
+var app:Node
 var accent:Color
 var soft:Color
 var code_bg:Color
 var tokens:=RegEx.new()
 var separator:=RegEx.new()
 
-func _init(label:RichTextLabel,day:bool)->void:
+func _init(label:RichTextLabel,day:bool,host:Node)->void:
     output=label
-    accent=Color("0043ce") if day else Color("78a9ff")
+    app=host
+    accent=CARBON.BLUE.darkened(.15) if day else CARBON.PALE
     soft=Color("525252") if day else Color("c6c6c6")
-    code_bg=Color("e0e5eb") if day else Color("202934")
+    code_bg=Color.WHITE.lerp(CARBON.BLUE,.11) if day else CARBON.BASE.lerp(CARBON.PALE,.12)
     tokens.compile(r"(`[^`\n]+`|\*\*[^*\n]+\*\*|\*[^*\n]+\*|\[[^\[\]\n]{1,160}\]\([^()\s]{1,1024}\))")
     separator.compile(r"^:?-{3,}:?$")
 
@@ -41,7 +43,7 @@ func _inline(raw:String)->void:
         else:
             var edge:=token.find("](")
             var uri:=token.substr(edge+2,token.length()-edge-3)
-            if CONTEXT.valid_route(uri):
+            if CONTEXT.available_link(app,uri):
                 output.push_color(accent)
                 output.push_meta(uri)
                 output.add_text(token.substr(1,edge-1))

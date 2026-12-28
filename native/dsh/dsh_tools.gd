@@ -6,6 +6,7 @@ extends Node
 ## commands, flight controls, camera views, AI orders, and fault injection.
 
 const SCENE_CONTEXT = preload("res://dsh/scene_context.gd")
+const CONTROL_GUIDE = preload("res://control_guide.gd")
 const HOME = preload("res://home.gd")
 const VIEW = preload("res://inspection.gd")
 const LABELS = preload("res://designations.gd")
@@ -135,7 +136,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "search_manual",
 		"category": "query",
-		"description": "检索模拟器内置快捷键、操作指南、机场、场景跑道与挂载图鉴参数。",
+		"description": "检索当前用户绑定的快捷键、操作说明、机场、跑道与挂载图鉴。按键相关问题优先采用此工具的实际绑定，未绑定时不要套用默认键。可用空格组合动作名与设备名。",
 		"parameters": {
 			"type": "object",
 			"properties": {
@@ -360,6 +361,7 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 	for key in SCENE_CONTEXT.routes(app):
 		links.append("[%s](pac://%s)"%[SCENE_CONTEXT.TITLES[key],key])
 	lines.append("根据问题可在回答中选用相关的站内 Markdown 链接。可用链接为 "+" ".join(links))
+	lines.append("查询按键先用 search_manual 核对当前绑定。工具结果中的 link 可直接跳到对应词条或部件，勿自行拼接。")
 	if app.mode==app.State.REPLAY:
 		lines.append("只读回放。所有读数对应光标所在物理步，不能操纵飞机或改变设置。")
 		var coverage := SCENE_CONTEXT.replay_coverage(app)
@@ -395,7 +397,7 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 			float(s.get("alpha", 0.)),
 			float(s.get("nz", 1.))
 		])
-		lines.append("- 系统摘要: 燃油=%.0f kg | 完整度=%.1f%% 断裂=%d | 母线=%.1f V | 电源=%s 起落架=%s 襟翼=%.0f%% 减速板=%s 平飞=%s 雷达=%s 总保险=%s" % [
+		lines.append("- 系统摘要: 燃油=%.0f kg | 完整度=%.1f%% 断裂=%d | 母线=%.1f V | 电源=%s 起落架指令=%s 襟翼指令=%.0f%% 减速板指令=%s 平飞=%s 雷达=%s 总保险=%s" % [
 			float(s.get("fuel", 0.)),
 			float(s.get("integrity", 1.)) * 100.0,
 			int(s.get("broken", 0)),
@@ -408,6 +410,10 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 			"开" if bool(s.get("radar", false)) else "关",
 			"接通" if bool(s.get("armed", false)) else "安全"
 		])
+		if own.has("legs"):
+			lines.append("支柱实际行程（前、左、右，0 收起、1 放下）%s。操纵指令不保证机构已到位。" % JSON.stringify(own.legs))
+		if s.has("pressure"):
+			lines.append("两路液压相对压力 %s。检查供能和实际作动量时读取 get_flight_telemetry。" % JSON.stringify(s.pressure))
 	if not sample.is_empty():
 		var status:=VIEW.overall(sample,VIEW.group_data(sample,sample.get("members",[])))
 		lines.append("本机状态 · "+VIEW.status_text(status)+" "+str(status.get("reason","")))
@@ -691,6 +697,7 @@ func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 		parts_out.append({
 			"id": pid,
 			"name": VIEW.label(pid, model_id),
+			"link": SCENE_CONTEXT.part_link(app, pid),
 			"health_pct": snappedf(h * 100.0, 0.1),
 			"detached": det,
 			"fire": snappedf(fire, 0.01),
@@ -756,6 +763,7 @@ func _tool_get_aircraft_catalog(args: Dictionary) -> Dictionary:
 		return {
 			"ok": true,
 			"id": matched,
+			"link": SCENE_CONTEXT.manual_link(app, "air/" + matched),
 			"playable": matched in playable,
 			"name": str(info.get("name", matched)),
 			"length_m": float(info.get("length_m", 0.)),
@@ -773,6 +781,7 @@ func _tool_get_aircraft_catalog(args: Dictionary) -> Dictionary:
 		var info: Dictionary = charts.get(id, {})
 		list.append({
 			"id": str(id),
+			"link": SCENE_CONTEXT.manual_link(app, "air/" + str(id)),
 			"name": str(info.get("name", id)),
 			"playable": id in playable,
 			"engines": int(info.get("engine_count", 1)),
@@ -793,6 +802,7 @@ func _tool_get_runways(args: Dictionary) -> Dictionary:
 			continue
 		out.append({
 			"index": i,
+			"link": SCENE_CONTEXT.manual_link(app, "map/" + str(i)),
 			"name": str(f.get("name", "")),
 			"icao": str(f.get("id", "")),
 			"runway": str(f.get("end", "")),
@@ -817,42 +827,58 @@ func _tool_search_manual(args: Dictionary) -> Dictionary:
 	var q := str(args.get("query", "")).strip_edges().to_lower()
 	var articles: Array = []
 	if is_instance_valid(app) and is_instance_valid(app.home):
-		for article in app.home.wiki.articles.values():
+		for article_id in app.home.wiki.articles:
+			var article: Dictionary = app.home.wiki.articles[article_id]
 			var match_text:String=(article.title+" "+article.term+" "+article.group+" "+article.lead).to_lower()
 			if not q.is_empty() and not match_text.contains(q):continue
 			var item:Dictionary={"title":article.title,"group":article.group,"term":article.term,"summary":article.lead,
 				"principle":article.principle,"observation":article.observe,"limits":article.limits}
+			item["link"] = SCENE_CONTEXT.manual_link(app, "wiki/" + str(article_id))
 			if article.title.to_lower()==q:articles.push_front(item)
 			else:articles.append(item)
+	# Use the same profile and gesture notes as the in-game control guide.
+	# Only matching rows are returned, never the user's entire device map.
+	var driver = app.get("driver") if is_instance_valid(app) else null
+	var profile = driver.get("hotas") if driver != null else null
+	var buttons: Dictionary = profile.buttons if profile != null else CONTROL_GUIDE.ROUTER.STICK_PRESET
+	var terms := PackedStringArray()
+	for term in q.split(" ", false):
+		if term not in ["按键", "快捷键", "键位", "binding", "bindings", "keys"]:
+			terms.append(term)
 	var shortcuts: Array = []
-	var group := ""
-	for row in HOME.SHORTCUT_ROWS:
-		if str(row[1]).is_empty():
-			group = str(row[0])
+	for row in CONTROL_GUIDE.profile_rows(buttons):
+		if not CONTROL_GUIDE.matches_terms(row, terms):
 			continue
-		var hay := (group + " " + str(row[0]) + " " + str(row[1])).to_lower()
-		if q.is_empty() or hay.contains(q):
-			shortcuts.append({"group": group, "action": str(row[0]), "keys": str(row[1])})
+		var shortcut := {"group": row[0], "action": row[1], "keys": row[2]}
+		if not str(row[3]).is_empty():
+			shortcut["usage"] = row[3]
+		if not str(row[4]).is_empty():
+			shortcut["action_id"] = str(row[4]).get_slice(" ", 0)
+		shortcuts.append(shortcut)
 	var stores: Array = []
 	for code in EXHIBIT.TYPES:
 		var name_: String = LABELS.STORES[int(code)]
 		var note: Array = EXHIBIT.NOTES.get(int(code), [])
 		var joined := (name_ + " " + " ".join(PackedStringArray(note.map(func(x): return str(x))))).to_lower()
 		if q.is_empty() or joined.contains(q):
-			stores.append({"code": int(code), "name": name_, "notes": note})
+			stores.append({"code": int(code), "name": name_, "notes": note, "link": SCENE_CONTEXT.manual_link(app, "load/" + str(code))})
 	var airfields: Array = []
 	if is_instance_valid(app):
-		for f in app.fields:
+		for i in app.fields.size():
+			var f: Dictionary = app.fields[i]
 			if not q.is_empty() and not HOME.AIRFIELD_GUIDE.keywords(f).to_lower().contains(q):
 				continue
 			var a := HOME.AIRFIELD_GUIDE.article(f)
 			airfields.append({"name": f.name, "id": f.id, "runway": f.end, "opposite": f.opposite,
+				"link": SCENE_CONTEXT.manual_link(app, "map/" + str(i)),
 				"sim_length_m": f.length, "sim_width_m": f.width, "sim_alt_m": f.alt,
 				"location": a.place, "intro": a.story, "scene": a.note})
 	return {
 		"ok": true,
 		"query": q,
 		"articles":articles.slice(0,5),
+		"binding_source": "active" if profile != null else "default",
+		"shortcut_count": shortcuts.size(),
 		"shortcuts": shortcuts.slice(0, 20),
 		"weapons": stores.slice(0, 10),
 		"airfields": airfields.slice(0, 6)
@@ -1185,9 +1211,9 @@ func _tool_aircraft_command(args: Dictionary) -> Dictionary:
 			regular_buttons.append(b)
 	if not regular_buttons.is_empty() and not want_eject:
 		var req := {"op": "input", "slot": slot, "buttons": regular_buttons}
-		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify(req)))
-		if not resp is Dictionary or not bool(resp.get("ok", false)):
-			return {"ok": false, "error": "指令被物理核心拒绝: " + str(resp.get("error", "") if resp is Dictionary else "")}
+		var resp := _write_instant(req)
+		if not resp.ok:
+			return resp
 	if want_eject:
 		# C++ trigger_escape enforces 3 distinct-tick pulls of the escape handle.
 		# After explicit DSH user approval, step 3 real ticks so the handle sequence engages.
@@ -1240,9 +1266,9 @@ func _tool_set_flight_controls(args: Dictionary) -> Dictionary:
 		var req := {"op": "input", "slot": slot, "buttons": buttons}
 		if not axes.is_empty():
 			req["axes"] = axes
-		var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify(req)))
-		if not resp is Dictionary or not resp.get("ok", false):
-			return {"ok": false, "error": "写入操纵量失败 " + str(resp.get("error", "") if resp is Dictionary else "")}
+		var resp := _write_instant(req)
+		if not resp.ok:
+			return resp
 		if axes.has("throttle"):
 			app.driver.throttle = axes.throttle
 		_refresh_local_snapshot(slot)
@@ -1351,14 +1377,9 @@ func _tool_assign_ai_order(args: Dictionary) -> Dictionary:
 	if idx < 0:
 		return {"ok": false, "error": "未知意图: " + intent_name}
 	var dur := clampf(float(args.get("duration", 30.0)), 1.0, 120.0)
-	var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({
-		"op": "assign",
-		"slot": slot,
-		"intent": idx,
-		"duration": dur
-	})))
-	if not resp is Dictionary or not bool(resp.get("ok", false)):
-		return {"ok": false, "error": "AI 指令失败: " + str(resp.get("error", "") if resp is Dictionary else "")}
+	var response := _write_instant({"op": "assign", "slot": slot, "intent": idx, "duration": dur})
+	if not response.ok:
+		return response
 	return {"ok": true, "slot": slot, "intent": intent_name, "duration_s": dur}
 
 func _tool_inject_fault(args: Dictionary) -> Dictionary:
@@ -1370,15 +1391,9 @@ func _tool_inject_fault(args: Dictionary) -> Dictionary:
 	var sev := clampf(float(args.get("severity", 0.65)), 0.05, 2.0)
 	var fire := bool(args.get("fire", false))
 	var slot := int(app.frame.get("slot", 0))
-	var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({
-		"op": "fault",
-		"slot": slot,
-		"part": pid,
-		"severity": sev,
-		"fire": fire
-	})))
-	if not resp is Dictionary or not bool(resp.get("ok", false)):
-		return {"ok": false, "error": "故障注入失败: " + str(resp.get("error", "") if resp is Dictionary else "")}
+	var response := _write_instant({"op": "fault", "slot": slot, "part": pid, "severity": sev, "fire": fire})
+	if not response.ok:
+		return response
 	_refresh_local_snapshot(slot)
 	return {
 		"ok": true,
@@ -1390,6 +1405,14 @@ func _tool_inject_fault(args: Dictionary) -> Dictionary:
 	}
 
 # --- Helpers ---
+
+func _write_instant(request: Dictionary) -> Dictionary:
+	var reply: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify(request, "", false, true)))
+	if not reply is Dictionary or not reply.get("ok", false):
+		return {"ok": false, "error": "指令被物理核心拒绝 " + str(reply.get("error", "") if reply is Dictionary else "")}
+	if app.tape.running:
+		app.tape.accepted_input(request, int(reply.tick))
+	return {"ok": true}
 
 func _refresh_local_snapshot(slot: int) -> void:
 	var raw: String = app.runtime.exchange(JSON.stringify({"op": "observe", "slot": slot}))
@@ -1403,15 +1426,9 @@ func _sync_visuals() -> void:
 	if is_instance_valid(app.flight):
 		app.flight.present(app.frame, 0.0, app.packet, false)
 	if is_instance_valid(app.hud):
-		app.hud.sync(app.frame, 0.0)
 		if is_instance_valid(app.hud.pause_sheet):
-			var ps = app.hud.pause_sheet
-			ps.packet = app.frame
-			ps._snapshot()
-			ps._overview()
-			ps._telemetry()
-			if is_instance_valid(ps.battle):
-				ps._combat_readings()
+			app.hud.pause_sheet.invalidate_readings()
+		app.hud.sync(app.frame, 0.0)
 
 func _compact_state_after() -> Dictionary:
 	if app.frame.is_empty() or not app.frame.has("state"):

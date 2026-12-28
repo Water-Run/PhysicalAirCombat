@@ -12,6 +12,7 @@ const C = preload("res://carbon.gd")
 const TAPE = preload("res://flight_tape.gd")
 const CONTEXT = preload("res://dsh/scene_context.gd")
 const PAUSE = preload("res://pause_sheet.gd")
+const GUIDE = preload("res://control_guide.gd")
 const TEST_KEY := "pac-isolated-test-value"
 
 class Host extends Node:
@@ -38,6 +39,10 @@ class Host extends Node:
 	var selection := {"aircraft": "F-20", "hour": 12, "runway": 0, "weather": 0, "scenario": 0, "fuel": 0.75, "loadout": 3}
 	var captures := 0
 	var open_settings_on_capture := false
+	var panel_closed := false
+
+	func close_agent_panel() -> void:
+		panel_closed = true
 
 	static func marks(n: int) -> Image:
 		var img := Image.create(64, 48, false, Image.FORMAT_RGB8)
@@ -63,6 +68,30 @@ class Playback extends Node:
 	var ticks := PackedInt64Array([150])
 	var chart_data := PackedVector4Array([Vector4.ZERO])
 	var tape: RefCounted
+
+class Handbook extends Node:
+	var section := 0
+	var entry := "start"
+	var wiki_history := []
+	var catalog := ["F-20"]
+	var charts := {"F-20": {}}
+	var wiki := preload("res://wiki_catalog.gd").new()
+
+	func _navigate(index: int) -> void:
+		section = index
+
+	func _wiki_follow(key: String) -> void:
+		wiki_history.append(entry)
+		entry = key
+
+class PartSheet extends Node:
+	var parts := {5: {"id": 5}}
+	var detail := -1
+	func _jump_to(index: int) -> void:
+		detail = index
+
+class Inspector extends Node:
+	var pause_sheet := PartSheet.new()
 
 var app := Host.new()
 var dsh := RUNTIME.new()
@@ -108,6 +137,8 @@ func _run() -> void:
 	check(image_one.get("mimeType") == "image/png" and image_one != image_two, "lossless sample encoding")
 	_check_projection()
 	_check_responses()
+	await _check_keys()
+	await _check_links()
 	await _check_capture()
 	await _check_protocols()
 	await _check_cancel()
@@ -193,6 +224,58 @@ func _check_capture() -> void:
 	dsh.update_config(cfg, false)
 	answer = await dsh.loop.run_turn("RE_ENABLE")
 	check(answer.ok and answer.text == "NO_IMAGES", "re-enabling vision exposed local-only pixels")
+
+func _check_keys() -> void:
+	var bindings: Dictionary = GUIDE.ROUTER.STICK_PRESET.duplicate(true)
+	bindings["gear"] = ["Shift+G"]
+	bindings["gear_up"] = []
+	bindings["camera1"] = ["F11"]
+	app.driver["hotas"] = {"buttons": bindings}
+	var rows := GUIDE.profile_rows(bindings)
+	check(rows.size() == GUIDE.ROUTER.ACTIONS.size() + GUIDE.EXTRA.size(), "incomplete control guide")
+	var gear := await dsh.commands.line('Find-Manual -Query "按键 起落架 Shift+G"')
+	check(gear.ok and gear.binding_source == "active" and gear.shortcut_count == 1 and gear.shortcuts[0].keys == "Shift+G", "custom gear binding ignored")
+	var missing := await dsh.commands.line("Find-Manual -Query gear_up")
+	check(missing.ok and missing.shortcuts[0].keys == "未绑定", "unbound key replaced with a preset")
+	var camera: Dictionary = await dsh.loop._execute_tool("search_manual", {"query": "camera1 F11"}, "keys", dsh.config)
+	check(camera.ok and camera.shortcuts[0].usage.contains("Ctrl+Shift+F11"), "camera gesture followed an old binding")
+	var console := await dsh.commands.line("Find-Manual -Query 飞行控制台")
+	var current: Array = GUIDE.EXTRA.filter(func(item):return item[1] == "飞行控制台")
+	check(console.shortcut_count == current.size() and console.shortcuts[0].keys == current[0][2], "context gesture duplicated or stale")
+	app.driver.erase("hotas")
+	var defaults := await dsh.commands.line("Find-Manual -Query gear_up")
+	check(defaults.binding_source == "default", "unconfigured test host announced a custom profile")
+
+func _check_links() -> void:
+	var home = app.home
+	var book := Handbook.new()
+	book.wiki._controls()
+	app.home = book
+	var article := await dsh.commands.line('Find-Manual -Query "副翼"')
+	var uri: String = article.articles[0].link
+	check(uri == "pac://manual/wiki/aileron" and CONTEXT.jump(app, uri) and app.panel_closed and
+		book.section == 4 and book.entry == "wiki/aileron", "article did not land on the matching page")
+	var rich := RichTextLabel.new()
+	var markdown := preload("res://dsh/markdown.gd").new(rich, true, app)
+	markdown.render("**观察** [副翼](pac://manual/wiki/aileron) [未知](pac://manual/wiki/missing) [文件](file:///example)")
+	check("观察 副翼" in rich.get_parsed_text() and "](pac://manual/wiki/missing)" in rich.get_parsed_text() and
+		"](file:///example)" in rich.get_parsed_text(), "Markdown activated unseen or external pages")
+	rich.free()
+	check(CONTEXT.jump(app, "pac://manual/air/F-20") and book.wiki_history == ["wiki/aileron"], "handbook lost previous article")
+	app.panel_closed = false
+	for text in ["pac://manual/wiki/missing", "pac://manual/air/unloaded", "pac://manual/wiki/../../test",
+		"pac://manual/map/0", "pac://manual/load/-1", "pac://manual/wiki/%2E%2E", "pac://airframe/5", "pac://execute/start"]:
+		check(not CONTEXT.jump(app, text) and not app.panel_closed, "unsafe or absent page activated " + text)
+	check(book.entry == "air/F-20", "a rejected link changed the page")
+	app.mode = Host.State.PAUSE
+	app.hud = Inspector.new()
+	check(not CONTEXT.jump(app, uri) and not CONTEXT.jump(app, "pac://airframe/6"), "bad pause link accepted")
+	check(CONTEXT.jump(app, "pac://airframe/5") and app.hud.pause_sheet.detail == 5, "link did not select the actual part")
+	app.hud.pause_sheet.free()
+	app.hud.free()
+	app.mode = Host.State.MENU
+	app.home = home
+	book.free()
 
 func _check_protocols() -> void:
 	for proto in ["openai", "anthropic", "gemini"]:
@@ -306,6 +389,8 @@ func _check_replay() -> void:
 	app.add_child(app.playback)
 	app.playback.frame = {"tick": 150, "slot": 0, "hz": 480, "own": {"id": "F-20", "damage": [], "motors": [[]], "end": 0},
 		"state": {"time": 0.3125, "tas": 100., "pressure": [1., 1.], "fuel": 1800.}}
+	check(CONTEXT.available_link(app, "pac://replay/150") and not CONTEXT.available_link(app, "pac://replay/149") and
+		not CONTEXT.available_link(app, "pac://replay/151"), "replay link accepted absent or future sample")
 	app.frame = {"tick": 9999}
 	var cfg := _config("openai", "replay")
 	cfg.auto_screenshot = true
@@ -354,6 +439,12 @@ func _check_recording() -> void:
 	var initial := app.frame.duplicate(true)
 	var gear := await dsh.commands.line("Set-Gear 1")
 	check(gear.ok and gear.state_after.gear_down and gear.state_after.gear_extension == 0., "selector moved the actuator without a physics step")
+	var rejected := await dsh.commands.line("Set-FlightControl -Pitch 2")
+	check(not rejected.ok, "out-of-range paused controls accepted")
+	var trim := await dsh.commands.line("Set-PitchTrim -Value 0.08")
+	check(trim.ok and app.frame.tick == initial.tick, "trim unexpectedly consumed a physics step")
+	var stick := await dsh.commands.line("Set-FlightControl -Roll 0.12")
+	check(stick.ok and app.frame.tick == initial.tick, "axis control unexpectedly consumed a physics step")
 	var advance := await dsh.commands.line("Set-FlightControl -Throttle 0.67 -AdvanceSeconds 0.1")
 	app.tape.finish()
 	check(advance.ok and app.frame.tick == 48 and app.driver.throttle == .67, "48-step simulator advance")
@@ -363,6 +454,7 @@ func _check_recording() -> void:
 	check(app.tape.ticks.size() == 49 and app.tape.ticks[48] == 48, "dropped recorded frames")
 	for i in app.tape.ticks.size():
 		check(app.tape.ticks[i] == i, "gap at tick %d" % i)
+	_check_rerun(config)
 	var viewer = app.playback
 	viewer.frame = app.tape.result(48).frame
 	viewer.cursor = 48
@@ -416,6 +508,29 @@ func _check_recording() -> void:
 	app.home.aircraft_options = app.models
 	await _check_stop(tick_now)
 	app.runtime.close()
+
+func _check_rerun(config: Dictionary) -> void:
+	var first: Dictionary = app.tape.result(1)
+	check(first.before.size() == 3 and first.before[0].buttons[0] == ["gear", 1.] and
+		first.before[1].buttons[0] == ["trim", .08] and first.before[2].axes == {"roll": .12}, "accepted inputs missing or reordered")
+	check(app.tape.result(2).before.is_empty() and app.tape.result(0).before.is_empty(), "replayed controls attached to multiple ticks")
+	var clipped := TAPE._instant_input({"op": "input", "axes": {"roll": .2, "note": "private"}, "text": "private"})
+	check(clipped == {"op": "input", "slot": 0, "axes": {"roll": .2}}, "non-simulator context entered tape")
+	check(TAPE._instant_input({"op": "capture_screenshot"}).is_empty(), "unknown step action accepted")
+	var replay: RefCounted = ClassDB.instantiate("FlightRuntime")
+	if not replay.open(ProjectSettings.globalize_path("res://../data")):
+		check(false, "independent replay solver")
+		return
+	var start: Dictionary = JSON.parse_string(replay.exchange(JSON.stringify({"op": "start", "config": config})))
+	check(start.ok, "replay start failed")
+	for i in range(1, app.tape.ticks.size()):
+		var row: Dictionary = app.tape.result(i)
+		var fresh := TAPE.rerun_step(replay, row)
+		check(fresh.ok and fresh.tick == row.frame.tick and fresh.own.legs == row.frame.own.legs and
+			fresh.state.pitchTrim == row.frame.state.pitchTrim and fresh.state.hydraulics == row.frame.state.hydraulics and
+			fresh.state.electrical == row.frame.state.electrical and fresh.own.position == row.frame.own.position and
+			fresh.own.angles == row.frame.own.angles and fresh.events == row.frame.events, "rerun diverged at tick %d" % i)
+	replay.close()
 
 func _check_accessories(initial: Dictionary, final: Dictionary, readings: Dictionary) -> void:
 	check(readings.systems.electrical_balance == final.state.electrical and readings.systems.hydraulic_balance == final.state.hydraulics,

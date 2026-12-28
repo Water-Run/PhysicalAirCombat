@@ -362,7 +362,7 @@ static func _parse_response(result: int, code: int, body: PackedByteArray, cfg: 
 		return {"ok": false, "error": CONFIG.redact("HTTP %d: %s" % [code, detail], cfg).left(280)}
 	if not parsed is Dictionary:
 		return {"ok": false, "error": "服务端返回了非 JSON 响应"}
-	if parsed.has("error"):
+	if parsed.get("error") != null:
 		return {"ok": false, "error": CONFIG.redact(_extract_api_error(parsed, raw), cfg).left(260)}
 	var out: Dictionary
 	match cfg.protocol:

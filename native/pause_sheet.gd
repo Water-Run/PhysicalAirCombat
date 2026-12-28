@@ -200,6 +200,11 @@ func build()->void:
     C.place(ui,stats,right,table_y,w,180.)
     _telemetry()
 
+func invalidate_readings()->void:
+    # A paused switch or a short console step can change measured state
+    # without crossing the normal periodic refresh interval.
+    last_update=-INF
+
 func sync(data:Dictionary)->void:
     packet=data
     if not quick and is_instance_valid(display):display.sync(data)

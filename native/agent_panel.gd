@@ -848,7 +848,7 @@ func _make_richtext(raw: String) -> RichTextLabel:
 	rtl.add_theme_font_override("italics_font",C.font(0))
 	rtl.add_theme_constant_override("line_separation",4)
 	rtl.meta_clicked.connect(_open_link)
-	MARKDOWN.new(rtl,light).render(raw)
+	MARKDOWN.new(rtl,light,app).render(raw)
 	return rtl
 
 func _open_link(meta:Variant)->void:

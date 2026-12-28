@@ -37,12 +37,12 @@ var groups:Array=[]
 var width:=0.
 var matches:=0
 
-func setup(devices:ROUTER,back:Callable)->void:
-    mouse_filter=MOUSE_FILTER_STOP
-    groups.assign(BINDINGS.GROUPS)
-    groups.append("回放")
+static func profile_rows(buttons:Dictionary)->Array:
+    var categories:=BINDINGS.GROUPS.duplicate()
+    categories.append("回放")
+    var entries:=[]
     for action in ROUTER.ACTIONS:
-        var bindings:Array=devices.buttons.get(action,[])
+        var bindings:Array=buttons.get(action,[])
         var keys:="   /   ".join(bindings) if not bindings.is_empty() else "未绑定"
         keys=keys.replace("Comma",",").replace("Period",".").replace("Slash","/")
         var detail:String=DETAILS.get(action,"")
@@ -51,9 +51,23 @@ func setup(devices:ROUTER,back:Callable)->void:
             detail="Shift+%s 下一对象    Ctrl+%s 上一对象    Ctrl+Shift+%s 列表"%[key,key,key]
         var category:int=BINDINGS._group(action)
         if action in ["inspection","flight_layout","edit_apps","time_down","time_up","time_normal"]:category=5
-        rows.append([groups[category],ROUTER.ACTIONS[action],keys,detail,action+" "+" ".join(bindings)])
-    for item in EXTRA:rows.append(item+[""])
-    rows.sort_custom(func(a,b):return groups.find(a[0])<groups.find(b[0]))
+        entries.append([categories[category],ROUTER.ACTIONS[action],keys,detail,action+" "+" ".join(bindings)])
+    for item in EXTRA:entries.append(item+[""])
+    entries.sort_custom(func(a,b):return categories.find(a[0])<categories.find(b[0]))
+    return entries
+
+static func matches_terms(row:Array,terms:PackedStringArray)->bool:
+    if terms.is_empty():return true
+    var text:=" ".join(row).to_lower()
+    for term in terms:
+        if not text.contains(term):return false
+    return true
+
+func setup(devices:ROUTER,back:Callable)->void:
+    mouse_filter=MOUSE_FILTER_STOP
+    groups.assign(BINDINGS.GROUPS)
+    groups.append("回放")
+    rows=profile_rows(devices.buttons)
     width=minf(size.x-108.,1192.)
     var left:=(size.x-width)*.5
     var top:=clampf(size.y*.062,14.,76.)
@@ -83,14 +97,10 @@ func refresh()->void:
     var y:=0.
     matches=0
     var current:=""
+    var terms:=query.text.to_lower().strip_edges().split(" ",false)
     for row in rows:
         if group_index!=0 and groups[group_index]!=row[0]:continue
-        var text:=("%s %s %s %s %s"%[row[0],row[1],row[2],row[3],row[4]]).to_lower()
-        var terms:=query.text.to_lower().strip_edges().split(" ",false)
-        var found:=true
-        for term in terms:
-            if not text.contains(term):found=false;break
-        if not found:continue
+        if not matches_terms(row,terms):continue
         if current!=row[0]:
             current=row[0]
             C.divider(table,0.,y,w,33.,Color("172334"))
