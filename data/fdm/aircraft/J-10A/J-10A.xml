@@ -40,49 +40,57 @@
     <pointmass name="station-1">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>29.96062992</x>
-        <y>-68.38582677</y>
-        <z>-26.25984252</z>
+        <x>56.2992126</x>
+        <y>-93.7007874</y>
+        <z>-37.28346457</z>
       </location>
     </pointmass>
     <pointmass name="station-2">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>29.96062992</x>
-        <y>68.38582677</y>
-        <z>-26.25984252</z>
+        <x>56.2992126</x>
+        <y>93.7007874</y>
+        <z>-37.28346457</z>
       </location>
     </pointmass>
     <pointmass name="station-3">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>53.7007874</x>
+        <x>85.03937008</x>
         <y>-140.1574803</y>
-        <z>-21.69291339</z>
+        <z>-28.81889764</z>
       </location>
     </pointmass>
     <pointmass name="station-4">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>53.7007874</x>
+        <x>85.03937008</x>
         <y>140.1574803</y>
-        <z>-21.69291339</z>
+        <z>-28.81889764</z>
       </location>
     </pointmass>
     <pointmass name="station-5">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>87.48031496</x>
+        <x>112.5984252</x>
         <y>-172.5590551</y>
-        <z>-22.28346457</z>
+        <z>-28.77952756</z>
       </location>
     </pointmass>
     <pointmass name="station-6">
       <weight unit="LBS">0</weight>
       <location unit="IN">
-        <x>87.48031496</x>
+        <x>112.5984252</x>
         <y>172.5590551</y>
-        <z>-22.28346457</z>
+        <z>-28.77952756</z>
+      </location>
+    </pointmass>
+    <pointmass name="station-7">
+      <weight unit="LBS">0</weight>
+      <location unit="IN">
+        <x>8.582677165</x>
+        <y>0</y>
+        <z>-45.98425197</z>
       </location>
     </pointmass>
   </mass_balance>

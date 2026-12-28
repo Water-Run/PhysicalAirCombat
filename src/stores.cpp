@@ -11,8 +11,8 @@ bool early(Weapon w){return w==Weapon::aim9b || w==Weapon::r3s || w==Weapon::pl2
 bool infrared(Weapon type){
     return early(type) || type==Weapon::aim9l || type==Weapon::aim9m || type==Weapon::r60 || type==Weapon::r73 || type==Weapon::pl5e || type==Weapon::pl8 || type==Weapon::r27t;
 }
-bool radio(Weapon type){return type==Weapon::aim7 || type==Weapon::r27;}
 double store_mass(Weapon w){
+    if(const auto* tank=external_tank(w))return tank->dry_kg;
     switch(w){
     case Weapon::aim9b:return 70.;
     case Weapon::r3s:case Weapon::pl2:return 75.;
@@ -22,6 +22,7 @@ double store_mass(Weapon w){
     case Weapon::r60:return 45.;
     case Weapon::r73:return 102.;
     case Weapon::aim7:return 222.;
+    case Weapon::aim120:case Weapon::pl12:return 158.; // common game training class
     case Weapon::r27:return 249.;
     case Weapon::r27t:return 245.; // fitted training article
     case Weapon::pod:return 146.;
@@ -32,7 +33,8 @@ double store_mass(Weapon w){
 // Distance from each simulated suspension origin to the first point on
 // its rendered mesh. Keep in persistent ID order, checked by the bake.
 constexpr std::array<double,int(Weapon::count)> nose_extent{
-    0.,0.,1.419,1.419,1.022,1.445,1.838,2.025,.999,1.002,1.402,1.402,1.402,1.440,1.480,1.759
+    0.,0.,1.419,1.419,1.022,1.445,1.838,2.025,.999,1.002,1.402,1.402,1.402,1.440,1.480,1.759,1.755,
+    0.,0.,0.,0.,0.,0.,0.,0.,0.,1.815
 };
 double towards(double value,double target,double rate){
     return value+std::clamp(target-value,-rate*fixed_dt,rate*fixed_dt);
@@ -40,8 +42,8 @@ double towards(double value,double target,double rate){
 } // namespace
 
 Weapon Avionics::selected_weapon() const {
-    if(rack<0)return Weapon::gun;
-    if (rack>=int(mounts.size()) || mounts[rack].state==Rack::empty || mounts[rack].state==Rack::damaged)
+    if(rack<0)return gun_rounds>0?Weapon::gun:Weapon::none;
+    if (rack>=int(mounts.size()) || !mounts[rack].attached() || mounts[rack].tank())
         return Weapon::none;
     return mounts[rack].store;
 }
@@ -52,7 +54,7 @@ const Contact* Avionics::target() const {
 void Avionics::cycle_weapon(){
     for(int i=0;i<=max_stations;++i){
         if(++rack>=max_stations)rack=-1;
-        if(rack<0 || mounts[rack].state==Rack::loaded)break;
+        if(rack<0 || (mounts[rack].state==Rack::loaded && !mounts[rack].tank()))break;
     }
     seek_time=cooling=0;
     seeker=Seeker::standby;
@@ -72,10 +74,12 @@ void Avionics::cycle_track(){
 }
 double Avionics::weight_of(Weapon w){return store_mass(w);}
 Vec Avionics::envelope(Weapon w){
+    if(const auto* tank=external_tank(w))return {tank->radius,tank->radius,.5*tank->length};
     // Extents of the generated models, in persistent ID order. Used for
     // first contact of suspended loads, independently of their mass.
     constexpr std::array<double,int(Weapon::count)> span{
-        0.,0.,.226,.226,.141,.180,.356,.343,.156,.182,.218,.218,.218,.218,.283,.343
+        0.,0.,.226,.226,.141,.180,.356,.343,.156,.182,.218,.218,.218,.218,.283,.343,.203,
+        0.,0.,0.,0.,0.,0.,0.,0.,0.,.228
     };
     const double r=span.at(int(w));
     return {r,r,nose_extent.at(int(w))};
@@ -84,7 +88,7 @@ Vec Avionics::envelope(Weapon w){
 // govern the exercise. Variants have separate sample streams, without an
 // invented country multiplier or an assertion about real production quality.
 int exercise_fault(const Mission& m,int serial,Weapon type,double condition){
-    if(!m.reliability || type==Weapon::none || type==Weapon::gun)return 0;
+    if(!m.reliability || type==Weapon::none || type==Weapon::gun || external_tank(type))return 0;
     unsigned state=m.seed*1664525u+unsigned(serial)*1103515245u+unsigned(type)*2246822519u;
     auto draw=[&](){state=state*1664525u+1013904223u;return double(state>>8)/16777216.;};
     const double lot=.62+draw()*.76;
@@ -95,14 +99,27 @@ int exercise_fault(const Mission& m,int serial,Weapon type,double condition){
     return 1+int(3.*draw());
 }
 bool Avionics::accepts(const Airframe& a,int k,Weapon w){
-    if(k<0 || k>=a.station_count())return false;
+    if(k<0 || k>=a.carrier_count())return false;
     if(w==Weapon::none)return true;
+    if(const auto* tank=external_tank(w)){
+        if(a.id!=tank->aircraft)return false;
+        if(k==a.center_index())return tank->center;
+        if(k>=a.station_count())return tank->wing;
+        return k<2 && tank->paired;
+    }
+    if(k>=a.station_count())return false;
+    if(w==Weapon::aim120)return a.id=="F-15C";
     // Only game components with a matching rail are offered. Index order
     // remains compatible with old four-station scenarios and telemetry.
     const bool mig=a.id=="MiG-29A";
     if(a.id=="F-5A")return (k==2||k==3)&&w==Weapon::aim9b;
     if(a.id=="MiG-21bis")return k<2 && w==Weapon::r3s;
     if(a.id=="J-8I")return k<2 && w==Weapon::pl2;
+    if(a.id=="J-10A"){
+        if(k<2)return w==Weapon::practice || w==Weapon::pod;
+        if(k<4)return w==Weapon::pl12 || w==Weapon::pl8;
+        return w==Weapon::pl8;
+    }
     if(a.id=="J-7G"){
         if(w==Weapon::practice || w==Weapon::pod)return k<2;
         return k<4 && (w==Weapon::pl5e || w==Weapon::pl8 || w==Weapon::pl2);
@@ -123,14 +140,21 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
     for(int k=0;k<max_stations;++k){
         Station& slot=mounts[k];
         slot={};
-        slot.side=k%2;
+        slot.side=k==a.center_index()?2:k%2;
         slot.location=a.stations[k];
+        if(k>=a.carrier_count())continue;
         Weapon w=Weapon::none;
-        if(m.fit && a.id==m.aircraft)w=(*m.fit)[k];
+        if(k>=a.station_count()){
+            if(a.id==m.aircraft)w=k==a.center_index()?m.center_tank:m.wing_tanks[k-a.station_count()];
+        }else if(m.fit && a.id==m.aircraft)w=(*m.fit)[k];
         else if(m.loadout!=3){
             if(a.id=="F-5A")w=Weapon::aim9b;
             else if(a.id=="MiG-21bis")w=Weapon::r3s;
             else if(a.id=="J-8I")w=Weapon::pl2;
+            else if(a.id=="J-10A"){
+                if(preset_ground)w=k==0?Weapon::practice:k==1?Weapon::pod:Weapon::none;
+                else if(k>=2)w=k<4 && m.loadout==0?Weapon::pl12:Weapon::pl8;
+            }
             else if(a.id=="J-7G"){
                 if(preset_ground)w=k<2?(k==0?Weapon::practice:Weapon::pod):Weapon::none;
                 else if(m.loadout==1)w=k<4?Weapon::pl5e:Weapon::none;
@@ -150,21 +174,27 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
         slot.store=w;
         slot.state=Rack::loaded;
         slot.weight_kg=weight_of(w);
-        if(rack<0)rack=k;
+        if(const auto* tank=external_tank(w)){
+            slot.capacity_kg=tank->capacity();
+            slot.fuel_kg=slot.capacity_kg*saturate(m.external_fuel);
+            slot.weight_kg+=slot.fuel_kg;
+        }else if(rack<0)rack=k;
     }
-    gun_rounds=mig?150:450;
+    gun_rounds=a.role==Role::liner?0:mig?150:450;
 }
 std::array<double,2> Avionics::weight() const {
     std::array<double,2> mass{};
-    for(const auto& slot:mounts)if(slot.state==Rack::loaded || slot.state==Rack::opening)
-        mass[slot.side]+=slot.weight_kg;
+    for(const auto& slot:mounts)if(slot.attached()){
+        if(slot.side==2)for(auto& total:mass)total+=.5*slot.weight_kg;
+        else mass[slot.side]+=slot.weight_kg;
+    }
     return mass;
 }
 std::array<double,max_stations> Avionics::suspended()const{
     std::array<double,max_stations> result{};
     for(unsigned i=0;i<mounts.size();++i){
         const auto& m=mounts[i];
-        if(m.state==Rack::loaded || m.state==Rack::opening)result[i]=m.weight_kg;
+        if(m.attached())result[i]=m.weight_kg;
     }
     return result;
 }
@@ -221,7 +251,7 @@ void World::avionics(AircraftSlot& a) {
         const bool fresh=contact->age<.41;
         if(fresh && v.lock_request && angle<look) {
             if(infrared(w) && visual) cue=saturate(v.heat_signal*2.45)*(.7+.3*ray);
-            if(radio(w) && radar) cue=1.;
+            if(radio_store(w) && radar) cue=1.;
             if(w==Weapon::gun && (visual||radar))cue=.92;
         }
     } else v.heat_signal=towards(v.heat_signal,0.,1.7);
@@ -291,8 +321,8 @@ void World::fire(AircraftSlot& a){
         record("gun",a,v.selected,-1,v.gun_heat,type,start);
         return;
     }
-    if(v.rack<0 || v.rack>=max_stations || v.mounts[v.rack].state!=Rack::loaded)return;
-    if ((radio(type)||infrared(type)) && (!v.target() || v.target()->friendly || v.target()->shared))return;
+    if(type==Weapon::none || v.rack<0 || v.rack>=max_stations || v.mounts[v.rack].state!=Rack::loaded)return;
+    if ((radio_store(type)||infrared(type)) && (!v.target() || v.target()->friendly || v.target()->shared))return;
     v.mounts[v.rack].state=Rack::opening;
     v.release_wait=.62;
     v.last_shot=time();
@@ -330,7 +360,7 @@ void World::update_objects(){
             continue;
         }
         const Geo prior=shot.pos;
-        const bool seek=infrared(shot.type)||radio(shot.type);
+        const bool seek=infrared(shot.type)||radio_store(shot.type);
         shot.age+=fixed_dt;
         // Game projectiles use a stylized attraction to a visible marker;
         // they do not implement a real guidance or fuze control system.
@@ -338,14 +368,14 @@ void World::update_objects(){
         // separate. Spent stores keep momentum but no permanent thrust.
         const double t=shot.age;
         if(!shot.test_body && (seek||shot.type==Weapon::pod)){
-            const bool long_body=radio(shot.type);
+            const bool long_body=radio_store(shot.type);
             const double length=long_body?6.7:shot.type==Weapon::pod?1.12:3.28;
             const double fade=saturate((length-t)/.25);
             shot.motor=shot.fault==2?0.:fade*(long_body && t>2.2?.48:1.);
             shot.plume=shot.motor*(shot.type==Weapon::aim9m?.076:shot.type==Weapon::r73?.48:.87);
         }
         if(!shot.test_body && (seek || shot.type==Weapon::pod)){
-            shot.reserve=saturate(shot.reserve-fixed_dt*shot.motor/(early(shot.type)?2.89:radio(shot.type)?5.94:3.22));
+            shot.reserve=saturate(shot.reserve-fixed_dt*shot.motor/(early(shot.type)?2.89:radio_store(shot.type)?5.94:3.22));
             shot.charge=saturate(shot.charge-fixed_dt*(early(shot.type)?.098:.027));
             if(shot.charge<=0.)shot.target=-1;
             if(shot.reserve<=0. || shot.fault==2)shot.plume=shot.motor=0.;
@@ -355,7 +385,7 @@ void World::update_objects(){
             if(shot.target>=0 && !shot.distracted) {
                 auto& subject=at(shot.target);
                 const Vec relative=Vec::between(shot.pos,subject.geo());
-                const bool beam=radio(shot.type);
+                const bool beam=radio_store(shot.type);
                 const bool visible=beam ? source.avionics.locked && source.avionics.track==subject.id :
                   transmission(mission,shot.pos,subject.geo(),time()).infrared>.11;
                 if(!subject.alive() || !visible)shot.grace+=fixed_dt;
@@ -384,7 +414,7 @@ void World::update_objects(){
                         const double closing=std::max(1.,-relative.dot(v_rel)/r_len);
                         const Vec los_rate=relative.cross(v_rel)/(r_len*r_len);
                         const double max_g=early(shot.type)?14.:shot.type==Weapon::r60?26.:
-                            radio(shot.type)?28.:(shot.type==Weapon::r73||shot.type==Weapon::pl8)?38.:32.;
+                            radio_store(shot.type)?28.:(shot.type==Weapon::r73||shot.type==Weapon::pl8)?38.:32.;
                         const double speed_m=std::max(120.,shot.vel.length());
                         Vec a_lat=los_rate.cross(line)*(3.5*closing);
                         // Gentle pure-pursuit term only at low closing speed (tail chase).
@@ -399,7 +429,7 @@ void World::update_objects(){
                     }
                 }
             }
-            const double run=radio(shot.type)?840.:581.;
+            const double run=radio_store(shot.type)?840.:581.;
             const double drift=std::exp(-fixed_dt*(.036+.081*(1.-shot.motor)));
             shot.vel=line*std::lerp(shot.vel.length()*drift,run,fixed_dt*1.52*shot.motor);
             shot.vel.y-=fixed_dt*gravity*(1.-shot.motor);
@@ -515,11 +545,11 @@ void World::update_objects(){
                     // The old values were local damage budgets but were
                     // divided across the entire sphere as source energy.
                     // These are game effect tiers, not ordnance data.
-                    const double scale=radio(shot.type)?1.:shot.type==Weapon::r60?.21:.38;
+                    const double scale=radio_store(shot.type)?1.:shot.type==Weapon::r60?.21:.38;
                     source_energy=1.76e8*scale;
                     reach=10.*std::cbrt(scale);
                     const auto origin=nearby?first.local:point-direction*.01;
-                    const double ring=radio(shot.type)||shot.type==Weapon::r27t?.58:0.;
+                    const double ring=radio_store(shot.type)||shot.type==Weapon::r27t?.58:0.;
                     blast=target->structure.burst(origin,direction,reach,source_energy,ring,point-origin);
                     // The nearest surface triggers the event. Each intersected
                     // patch contributes its own moment and transmitted work.
@@ -561,7 +591,7 @@ void World::update_objects(){
             }
             resolved=true;
         }
-        const double lifetime=shot.test_body?10.:shot.type==Weapon::gun?2.75:radio(shot.type)?52.:seek?17.:46.;
+        const double lifetime=shot.test_body?10.:shot.type==Weapon::gun?2.75:radio_store(shot.type)?52.:seek?17.:46.;
         if(!resolved && shot.age>lifetime) {
             if(seek)record("expired",source,shot.target,-1,shot.age,shot.type,shot.pos);
             resolved=true;

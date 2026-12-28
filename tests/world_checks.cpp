@@ -277,6 +277,15 @@ void impact(Terrain& t){
             "missing independent engine body");
     w.advance(120*25);
     require(w.at(0).flight.agl_m>=-1.,"wreck floor");
+    if(w.at(0).end==End::shattered && w.at(0).flight.wow && !w.at(0).water_contact){
+        const auto& a=w.at(0);
+        const auto last=std::find_if(w.history.rbegin(),w.history.rend(),[](const auto& e){
+            return e.actor==0 && e.name=="breakup";
+        });
+        require(last!=w.history.rend() && Vec::between(a.geo(),last->point).length()<.01 &&
+                std::abs(last->point.alt-t.surface(last->point.lat,last->point.lon))<.01,
+                "retired wreck anchor no longer identifies the last surface contact");
+    }
 }
 
 void physics_rates_and_sas(Terrain& t){

@@ -18,7 +18,21 @@ enum class Control { pilot, computer, remote };
 enum class End { flying, wreck, water, ejected, outside, invalid, shattered };
 enum class Intent { automatic, join, follow, patrol, observe, evade, return_home, land };
 // Persistent IDs in tapes and saved loadouts. Append before count.
-enum class Weapon { none, gun, aim9l, aim9m, r60, r73, aim7, r27, pod, practice, aim9b, r3s, pl2, pl5e, pl8, r27t, count };
+enum class Weapon { none, gun, aim9l, aim9m, r60, r73, aim7, r27, pod, practice, aim9b, r3s, pl2, pl5e, pl8, r27t,
+    aim120, eagle_tank, fulcrum_tank, tiger_tank, freedom_tank, j7_belly, j7_wing, j12_tank,
+    j10_belly, j10_wing, pl12, count };
+constexpr bool radio_store(Weapon w){
+    return w==Weapon::aim7 || w==Weapon::r27 || w==Weapon::aim120 || w==Weapon::pl12;
+}
+struct ExternalTank {
+    Weapon type;
+    std::string_view aircraft;
+    double litres,dry_kg,radius,length,clearance;
+    bool paired,wing,center;
+    double capacity() const {return .79*litres;} // same 790 kg/m³ as the internal discharge model
+    double drag_area() const;
+};
+const ExternalTank* external_tank(Weapon);
 enum class Rack { loaded, opening, departing, empty, damaged };
 enum class Seeker { safe, standby, preparing, searching, acquiring, tracking, lost };
 
@@ -66,6 +80,9 @@ struct Mission {
     int physics_hz=default_physics_hz;
     int runway=0, players=1, loadout=0;
     std::optional<std::array<Weapon,max_stations>> fit;
+    Weapon center_tank=Weapon::none;
+    std::array<Weapon,2> wing_tanks{};
+    double external_fuel=1.;
     std::string opponent="MiG-29A", wingman="F-5A";
     // An empty value preserves the paired type in legacy intercepts.
     std::string opposing_wingman{};
@@ -121,6 +138,14 @@ struct Station {
     double phase=0;
     double weight_kg=0;
     Vec location;
+    double fuel_kg=0.,capacity_kg=0.,transfer_kg_s=0.,leak_kg_s=0.;
+    Vec apparent{0.,-1.,0.};
+    double aperture_m2=0.,wall_work_j=0.;
+    Vec aperture{};
+    bool attached() const {return state==Rack::loaded || state==Rack::opening;}
+    bool tank() const {return capacity_kg>0.;}
+    double drag_area(const Airframe&) const;
+    void dent(Vec local,double joules);
 };
 
 struct Contact {
@@ -156,6 +181,8 @@ struct Avionics {
     void set_loadout(const Mission&, const Airframe&);
     std::array<double,2> weight() const;
     std::array<double,max_stations> suspended() const;
+    double drag(const Airframe&) const;
+    int visible_count(const Airframe&) const;
     void power_down(bool clear_visual=true);
 };
 
@@ -287,6 +314,8 @@ struct AircraftSlot {
     double hours_at_start=0.,condition_at_start=1.;
     double ambient=15.,pressure_msl=1013.25,prior_nz=1.,average_rate=0.;
     void update_gear(Actuators& controls);
+    void external_fuel(const DamageEffects&);
+    void align_stores(Actuators&);
     void update_wheels();
     void condition_crew();
     std::optional<ModePanel> modes;
@@ -338,6 +367,8 @@ struct Debris {
     Vec cluster_inertia{};
     SurfaceWork surface_work{};
     unsigned support_mask=0;
+    Weapon store=Weapon::none;
+    int station=-1;
     void measure_cluster();
     FragmentSet erode_cluster(Motion& body,Vec point,Vec normal,double work,bool water);
     Vec contact_corner(int corner) const;

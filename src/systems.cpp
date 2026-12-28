@@ -127,11 +127,10 @@ Commands Systems::initial(const Start& start) {
     return c;
 }
 
-namespace {
 // Project a rectangular tank on its local apparent-gravity vector.
 // The CDF is the exact submerged fraction at a test point for a planar
 // free surface. Zero-length axes reduce to the 1D/2D cases.
-double level_at(Vec pull,Vec half,Vec point){
+double tank_level_at(Vec pull,Vec half,Vec point){
     const double span[]{std::abs(pull.x*half.x),std::abs(pull.y*half.y),std::abs(pull.z*half.z)};
     double d[3]{},offset=-pull.dot(point),scale=1.;
     int n=0;
@@ -156,12 +155,13 @@ double surface_coordinate(Vec down,Vec half,double fill){
     double low=-span,high=span;
     for(int step=0;step<18;++step){
         const double mid=.5*(low+high);
-        if(level_at(down,half,down*mid)>fill)low=mid;
+        if(tank_level_at(down,half,down*mid)>fill)low=mid;
         else high=mid;
     }
     return .5*(low+high);
 }
 
+namespace {
 void discharge(TankFeed& tank,const DamageEffects& damage,int index,Vec center,Vec half,
                double fuel,double capacity){
     tank.vent_m2=0.;
@@ -229,8 +229,8 @@ void Systems::fuel_network(const FlightState& f,const Commands& in,const DamageE
         if(dual)compartment.z*=.42;
         Vec port=pickup;
         if(dual)port.z*=.42;
-        const double threshold=level_at(tank.apparent,compartment,port);
-        const double other=dual?level_at(tank.apparent,compartment,-port):1.;
+        const double threshold=tank_level_at(tank.apparent,compartment,port);
+        const double other=dual?tank_level_at(tank.apparent,compartment,-port):1.;
         // The two boosts at opposite ends of the MiG feed compartment
         // drive a common manifold. A pressurised accumulator in the aft
         // tank bridges a loss of head. The collector is part of, and

@@ -89,11 +89,16 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         s.pressure_hpa=mission.pressure_msl;
         Avionics a;
         auto aircraft_mission=mission;
-        if(!slots.empty())aircraft_mission.fit.reset();
+        if(!slots.empty()){
+            aircraft_mission.fit.reset();
+            aircraft_mission.center_tank=Weapon::none;
+            aircraft_mission.wing_tanks={};
+        }
         a.set_loadout(aircraft_mission,spec);
         const auto weights=a.weight();
         s.store_kg=weights[0]+weights[1];
         s.mounts_kg=a.suspended();
+        s.stores_cd=a.drag(spec);
         if(mission.test.kind!=TestConditions::Kind::off){
             s.altitude_m=(slots.empty()?s.ground_m+mission.test.height:
                           slots.front()->initial.altitude_m+mission.test.vertical);
@@ -274,16 +279,36 @@ void World::command(int id,std::string_view name,double value) {
         constexpr double along[]={38600.,51300.,-8400.,175.},cross[]={4500.,22000.,0.,0.};
         int n=a.task.waypoint_index;
         a.task.waypoint=site.point(along[n],cross[n],n<2?2100.:n==2?465.:8.);
-    } else if(name=="jettison"){
-        if(a.flight.wow)return;
-        for(auto& r:a.avionics.mounts) {
-            if(r.state==Rack::loaded){
-                r.state=Rack::empty;
-                debris.push_back({a.id,-1,a.frame().world(r.location).added_to(a.geo()),
-                                  a.velocity(),{0,0,0},{.4,.1,.2}});
-            }
+    } else if(name=="jettison" || name=="jettison_tanks"){
+        if(a.flight.wow || value<=0.)return;
+        auto parent=Motion::flight(a.flight);
+        bool dropped=false;
+        for(int i=0;i<a.spec.carrier_count();++i){
+            auto& r=a.avionics.mounts[i];
+            if(!r.attached() || (name=="jettison_tanks" && !r.tank()))continue;
+            if(a.structure.part(Pylon0+i).detached)continue;
+            Debris object{a.id,-1,a.frame().world(r.location).added_to(a.geo()),
+                          parent.point_velocity(r.location),parent.attitude(),parent.omega};
+            object.store=r.store;
+            object.station=i;
+            object.serial=++serial;
+            object.mass=r.weight_kg;
+            object.fuel=r.fuel_kg;
+            object.half=Avionics::envelope(r.store);
+            debris.push_back(object);
+            // The FDM carries this store as a point load. Release it with
+            // the local velocity of the rotating airframe, without a kick.
+            parent.remove_mass(r.weight_kg,r.location,{});
+            a.structure.station(i,0.);
+            r.state=Rack::empty;
+            r.phase=r.weight_kg=r.fuel_kg=r.transfer_kg_s=r.leak_kg_s=0.;
+            dropped=true;
         }
-        a.avionics.cycle_weapon();
+        if(!dropped)return;
+        a.flight.mass_kg=parent.mass;
+        parent.write_mass(a.flight);
+        a.commands.stores_kg=a.avionics.weight();
+        if(a.avionics.rack>=0 && !a.avionics.mounts[a.avionics.rack].attached())a.avionics.cycle_weapon();
     } else a.command(name,value);
     record(std::string(name),a,-1,-1,value);
 }
@@ -435,16 +460,22 @@ void World::separate(AircraftSlot& a,double fraction) {
         const double fuel=tank<0?0.:f.tanks_kg[tank];
         auto motion=Motion::flight(f);
         const double mass=event.mass+fuel;
-        const auto inherited=motion.point_velocity(event.offset);
-        motion.remove_mass(mass,event.offset,part.half);
+        Station* carried=event.part>=Pylon0 && part.payload>0.?&a.avionics.mounts[event.part-Pylon0]:nullptr;
+        const auto shift=carried?(carried->location-part.center)*(part.payload/mass):Vec{};
+        const auto offset=event.offset+shift;
+        const auto inherited=motion.point_velocity(offset);
+        if(carried){
+            motion.remove_mass(part.payload,carried->location,{});
+            motion.remove_mass(mass-part.payload,part.center,part.half);
+        }else motion.remove_mass(mass,offset,part.half);
         support_inertia(motion);
         // Lattice velocity is relative motion at the joint. Accelerating
         // the departing object by that full amount AND recoiling the
         // parent used to create kinetic energy, especially at long arms.
         const auto kick=frame.world(event.impulse);
-        const double recoil_ratio=mass*motion.inverse_mass(event.offset,kick.normalized());
+        const double recoil_ratio=mass*motion.inverse_mass(offset,kick.normalized());
         const auto separation=kick/std::sqrt(1.+recoil_ratio);
-        Debris piece{a.id,event.part,frame.world(event.offset).added_to(a.geo()),
+        Debris piece{a.id,event.part,frame.world(offset).added_to(a.geo()),
                      inherited+separation,motion.attitude(),event.spin+motion.omega};
         piece.half=part.half;piece.mass=mass;piece.serial=++serial;piece.source_center=part.center;
         // The detachable tank and the inboard line share a single fuel
@@ -457,6 +488,17 @@ void World::separate(AircraftSlot& a,double fraction) {
         }
         a.fuel_released_kg+=spray;
         piece.fuel=fuel-spray;
+        if(carried){
+            piece.store=carried->store;
+            piece.station=event.part-Pylon0;
+            piece.fuel=carried->fuel_kg; // already included in event.mass
+            piece.source_center+=shift;
+            const auto d=carried->location-piece.source_center;
+            const auto h=part.payload_half;
+            piece.half={std::max(part.half.x+std::abs(shift.x),h.x+std::abs(d.x)),
+                        std::max(part.half.y+std::abs(shift.y),h.y+std::abs(d.y)),
+                        std::max(part.half.z+std::abs(shift.z),h.z+std::abs(d.z))};
+        }
         piece.mass-=spray;
         piece.material=a.structure.volume(event.part);
         piece.work_capacity=section_material(a.spec,event.part).specific_work()*event.mass*
@@ -483,8 +525,8 @@ void World::separate(AircraftSlot& a,double fraction) {
         // The relative velocity of a separated shard entails the equal and
         // opposite impulse on what remains of the connected airframe.
         const auto recoil=-separation*mass;
-        if(fdm_active)a.dynamics.impulse(event.offset,frame.body(recoil));
-        motion.apply(event.offset,recoil);
+        if(fdm_active)a.dynamics.impulse(offset,frame.body(recoil));
+        motion.apply(offset,recoil);
         motion.write_mass(f);
         if(event.part>=NoseGear && event.part<=GearR){
             const int wheel=event.part-NoseGear;
@@ -497,6 +539,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             const auto number=event.part-Pylon0;
             auto& mount=a.avionics.mounts[number];
             mount.state=Rack::damaged;
+            mount.weight_kg=mount.fuel_kg=mount.transfer_kg_s=mount.leak_kg_s=0.;
             if(a.avionics.rack==number)a.avionics.cycle_weapon();
             record("mount_lost",a,-1,number,part.load_factor,mount.store,piece.pos,fraction);
             history.back().sound=event.release;
@@ -820,7 +863,9 @@ void World::finish_wreck(AircraftSlot& a,double fraction){
     if(a.end==End::shattered)return;
     auto& f=a.flight;
     const double work=a.crush_joules;
-    const auto where=a.frame().world(a.impact_site).added_to(a.geo());
+    const bool grounded=f.wow && !a.water_contact && a.surface_work.peak_j>0.;
+    auto where=a.frame().world(grounded?a.surface_work.point:a.impact_site).added_to(a.geo());
+    if(grounded)where.alt=ground.surface(where.lat,where.lon);
     // All central grid cells have already left the load path. Only
     // unattributed mass (principally residual fuel) is left on this body.
     // The last packet cannot turn distant intact meshes into particles.
@@ -833,13 +878,24 @@ void World::finish_wreck(AircraftSlot& a,double fraction){
         const double radius=.5*std::cbrt(f.mass_kg/800.);
         const Vec half{radius,radius,radius};
         rest.inertia=Motion::box_tensor(rest.mass,half);
-        auto last=splinter(rest,half,Keel,0.,a.water_contact,mission.seed+serial,f.fuel_kg);
+        double fuel=f.fuel_kg;
+        for(const auto& m:a.avionics.mounts)if(m.attached())fuel+=m.fuel_kg;
+        auto last=splinter(rest,half,Keel,0.,a.water_contact,mission.seed+serial,fuel);
         last.owner=a.id;last.serial=++serial;
         wreckage.push_back(std::move(last));
     }
     a.enter_wreck(End::shattered);
     a.end=End::shattered;a.impact_time=a.life;
     // Retain only the anchor and impact diagnostics on the former parent.
+    // Once the last support is gone the old model origin may lie beyond
+    // the torn shell. Anchor the retired view to the measured contact.
+    // Debris and the final mass packet above retain their integrated poses.
+    if(grounded){
+        f.latitude_deg=where.lat;f.longitude_deg=where.lon;
+        f.altitude_m=f.ground_m=where.alt;
+        f.agl_m=0.;
+    }
+    f.mass_center={};
     a.structure.retire();
     a.systems.retire();
     f.fuel_kg=0.;f.mass_kg=0.;f.tanks_kg.fill(0.);f.inertia_kg_m2.fill(0.);

@@ -20,7 +20,7 @@ extern double fixed_dt;
 void set_physics_hz(int hz);
 inline constexpr int max_engines = 10;
 inline constexpr int standard_stations=6;
-inline constexpr int max_stations=8;
+inline constexpr int max_stations=11; // eight legacy rails, two wing tanks and centreline
 
 enum class PropulsionType { jet,piston,turboprop };
 enum class Role { fighter,attack,liner,transport,recon,bomber };
@@ -64,7 +64,12 @@ struct Planform {
 
 struct Airframe {
     constexpr int station_count() const {return id=="F-15C"?8:standard_stations;}
-    constexpr bool body_station(int slot) const {return id=="F-15C" && slot>=4;}
+    constexpr int center_index() const {return station_count()+(id=="F-15C"?2:0);}
+    constexpr bool has_center() const {return stations[center_index()].y<0.;}
+    constexpr int carrier_count() const {return center_index()+int(has_center());}
+    constexpr bool body_station(int slot) const {
+        return (id=="F-15C" && slot>=4 && slot<8) || (slot==center_index() && has_center());
+    }
     std::string_view id;
     int engine_count;
     double length_m, span_m, area_m2, fuel_capacity_kg, gear_seconds;
@@ -123,6 +128,7 @@ struct Start {
     bool gear_down = false;
     AeroCondition steady_air{};
     std::array<double,max_stations> mounts_kg{};
+    double stores_cd=-1.; // mass-only callers retain their aggregate drag estimate
 };
 
 struct EngineCommand {
@@ -141,6 +147,8 @@ struct Actuators {
     AeroCondition aero;
     double left_store_kg = 0, right_store_kg = 0;
     std::array<double,max_stations> mounts_kg{};
+    double stores_cd=-1.;
+    std::array<Vec,max_stations> mount_shift{};
     std::array<double, 3> leak_kg_s{};
     std::array<int,3> tank_priority{1,1,2};
     std::array<bool,3> strut_connected{true,true,true};
@@ -195,6 +203,7 @@ public:
     Dynamics& operator=(const Dynamics&) = delete;
     const FlightState& state() const noexcept;
     const FlightState& step(const Actuators&, double ground_m);
+    double refill(int tank,double requested_kg);
     void impulse(Vec offset, Vec newton_seconds);
     void weather_pressure(double hpa);
     void weather_temperature(double temperature_c,double surface_m);

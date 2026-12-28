@@ -17,6 +17,7 @@ from xml.etree import ElementTree as ET
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "data"
 MODEL = DATA / "fdm"
+TANKS = json.loads((DATA / "external-stores.json").read_text("utf-8"))["tanks"]
 FT, LB, LBF = 1 / .3048, 1 / .45359237, 1 / 4.4482216152605
 MACH = "velocities/mach"
 ALT = "position/h-sl-ft"
@@ -119,26 +120,42 @@ def racks(name, a):
     # Local aircraft coordinates shared by JSBSim, the truss and renderer.
     scale = a["span_m"]
     rows = {
-        "F-20": [[2.374,-.624,.963],[4.175,-.176,1.291]],
-        "MiG-29A": [[2.608,-.399,.498],[3.867,-.419,1.207]],
+        "F-20": [[2.537,-.690,.963],[4.175,-.176,1.291]],
+        "MiG-29A": [[2.876,-.527,.498],[3.867,-.419,1.207]],
         "F-5A": [[2.306,-.539,.677],[3.974,-.191,.761]],
         "F-5E": [[1.754,-.535,.651],[4.201,-.142,1.022]],
         "F-15C": [[2.845,-.638,.23],[3.538,-.443,.796]],
-        "J-7G": [[1.873,-.649,.489],[3.139,-.528,1.669]],
-        "J-10A": [[1.737,-.667,.761],[3.56,-.551,1.364]],
+        "J-7G": [[1.873,-.748,.489],[3.139,-.704,1.669]],
+        "J-12": [[1.978,-.645,.903],[.337*scale,-.38,1.13]],
+        "J-10A": [[2.38,-.947,1.43],[3.56,-.732,2.16]],
     }.get(name, [[.191*scale,-.48,.36],[.337*scale,-.38,1.13]])
     rows.append({
         "F-20":[3.182,-.535,1.206],"F-5E":[2.734,-.486,1.15],"F-5A":[3.012,-.474,.968],
         "MiG-29A":[4.794,-.519,1.774],"F-15C":[1.458,-.671,3.794],
-        "J-7G":[2.542,-.656,1.313],"J-10A":[4.383,-.566,2.222],
+        "J-7G":[2.542,-.656,1.313],"J-10A":[4.383,-.731,2.86],
     }.get(name,[.414*scale,-.31,1.66]))
     if name=="F-15C":
         # Two launch rails under each wing plus the fore and aft
         # fuselage pairs. Preserve indices 0..5 of existing loadouts.
         rows[0]=[2.871,-.629,.348]
         rows[1]=[3.537,-.619,.348]
-        rows.append([1.626,-.829,-2.004])
+        rows.append([2.042,-.951,-2.004])
     return [[s*x,y,z] for x,y,z in rows for s in (-1,1)]
+
+
+def mass_stations(name, a):
+    # Serialized loadouts keep their six/eight paired rail indices. A
+    # dedicated carrier or centreline is an additional physical station.
+    positions = racks(name, a)
+    for tank in TANKS:
+        if tank["aircraft"] != name:
+            continue
+        if "wing" in tank:
+            x,y,z = tank["wing"]
+            positions.extend([[-x,y,z],[x,y,z]])
+        if "center" in tank:
+            positions.append(tank["center"])
+    return positions
 
 
 def airframe(name, a):
@@ -161,7 +178,7 @@ def airframe(name, a):
     loc(balance, (0, 0, 0), name="CG")
     # Independent station masses. Outer stations affect roll inertia more
     # strongly per kilogram and keep their own moment arm after a release.
-    for i,(x,y,z) in enumerate(racks(name,a)):
+    for i,(x,y,z) in enumerate(mass_stations(name,a)):
         mass = child(balance, "pointmass", name="station-"+str(i+1))
         child(mass, "weight", 0, "LBS")
         loc(mass, (z,x,y))
@@ -371,7 +388,7 @@ def generate():
         nums += a["contact_m"]
         nums.append(a["mass_empty_equipped_kg"])
         inertia = ", ".join(map(val,a["inertia_kg_m2"]))
-        stations=", ".join("{"+", ".join(map(val,p))+"}" for p in racks(name,a))
+        stations=", ".join("{"+", ".join(map(val,p))+"}" for p in mass_stations(name,a))
         modules=[]
         for unit in a["engines"]:
             x,y,z=unit["point"]
@@ -420,6 +437,17 @@ def generate():
             ", ".join(str(b).lower() for b in flags)+",\n     {"+plan+"}"+"".join(", "+str(v) for v in fit)+"},")
     out.append("};")
     yield ROOT / "src/aircraft/specs.inc", "\n".join(out) + "\n"
+
+    out = ["// SPDX-License-Identifier: GPL-3.0-or-later",
+           "// Generated from data/external-stores.json by tools/aircraft.py."]
+    for i,t in enumerate(TANKS,17):
+        assert t["id"] == i and t["aircraft"] in profiles
+        assert t["litres"] > 0 and t["dryKg"] > 0 and t["radius"] > 0 and t["length"] > 0
+        allowed = [str(bool(t.get(k))).lower() for k in ("paired","wing","center")]
+        props = [val(t[k]) for k in ("litres","dryKg","radius","length")]
+        props.append(val(t.get("clearance",0)))
+        out.append('    {Weapon::'+t["type"]+', "'+t["aircraft"]+'", '+", ".join(props+allowed)+'},')
+    yield ROOT / "src/aircraft/external-stores.inc", "\n".join(out) + "\n"
 
     ids=["// SPDX-License-Identifier: GPL-3.0-or-later",
          "// Generated aircraft registration. F-20 remains the default seat."]
