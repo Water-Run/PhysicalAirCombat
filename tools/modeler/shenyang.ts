@@ -13,10 +13,12 @@ import {shenyangInlet,shenyangInterior} from "./shenyang_interior";
 import {shenyangGear} from "./shenyang_gear";
 import {finbackCanopy,exteriorCockpit} from "./shenyang_cockpit";
 import shell from "../../data/shells/J-8I.json";
+import truck from "../../data/gear/J-8I.json";
 import fleet from "../../data/fleet.json";
 
 const spec=fleet["J-8I"],plan=spec.plan;
 const wing=plan.ribs as Rib[];
+const bayEdge=truck.legs[2].door.hinge[0];
 const outline=(shell.barrel as Station[]).filter(r=>r[0]<=6.484);
 const skin=smoothLoft(outline,4);
 const names=["centre barrel","forward body","aft fuselage","left root","right root","left wing",
@@ -24,11 +26,13 @@ const names=["centre barrel","forward body","aft fuselage","left root","right ro
   "nose strut","port strut","starboard strut"];
 
 function glove(x:number,z:number,y:number){
-  // A shallow bulge blends the main-leg pivot into the lower wing.
-  const u=Math.abs(x);
-  const span=smooth((u-.82)/.26)*smooth((2.27-u)/.22);
-  const station=smooth((z-.127)/.39)*smooth((2.279-z)/.423);
-  return y-span*station*.164;
+  // The tyre turns up into the fuselage. Only the folded oleo, lamp
+  // and trunnion need relief under the wing. Blend a rounded envelope
+  // into the foil on all four sides, including across the door seams.
+  const u=Math.abs(x),v=z-1.203;
+  const fade=smooth((u-.77)/.42)*smooth((2.67-u)/.59)*smooth((1.26-Math.abs(v))/.42);
+  const relief=.083*Math.exp(-1.18*(u-1.61)**2-5.42*v*v);
+  return y-fade*relief;
 }
 function lower(x:number,z:number){
   const body=stationBottomY(skin,x,z);
@@ -72,7 +76,7 @@ export class Shenyang {
     openWell(fore,[[-.204,-.832,-8.123],[.204,-.104,-5.725]],true);
     openWell(fore,[[-.326,.455,-7.234],[.326,.86,-5.513]]);
     for(const s of [-1,1]){
-      openWell(mid,handed(s,[.279,-.905,.631],[2.109,-.194,1.775]),true);
+      openWell(mid,handed(s,[.279,-.905,.631],[bayEdge,-.097,1.775]),true);
       // A carry-through passage, inside the wing, connects the wheel
       // pocket with the trunnion. The old lip crossed the folded shock.
       openWell(mid,handed(s,[.747,-.249,1.082],[1.122,-.029,1.324]));
@@ -181,7 +185,7 @@ export class Shenyang {
       const inner=owner===root,hinge=plan.hinge;
       const fixed=foil(owner,color,rows,s,{uvScale:4.672,depthUV:8.5,rear:hinge-.0013,underside:inner?glove:undefined});
       if(inner){
-        openWell(fixed,handed(s,[.279,-.905,.631],[2.109,-.121,1.775]),true);
+        openWell(fixed,handed(s,[.279,-.905,.631],[bayEdge,-.114,1.775]),true);
         openWell(fixed,handed(s,[.691,-.187,1.084],[.89,-.029,1.322]));
       }
       // Close the fuselage fillet separately. Only the exposed portion

@@ -85,8 +85,12 @@ export function idfGear(parent:T.Group,p:ChingKuoFinish,i:number,skin:Station[])
   const span=nose?.105:.127,fat=nose?.035:.046;
   rod(swing,p.strut,lineX(-span),lineX(span),fat*1.41,fat*1.41,23);
   rod(swing,p.strut,axis(0),axis(.25),fat*1.51,fat,23);
-  rod(swing,p.strut,axis(.249),axis(.547),fat,fat,22);
-  for(const t of [.061,.212,.253,.373,.518,.537])rod(swing,p.steel,axis(t-.01),axis(t+.009),fat*1.085,fat*1.085,21);
+  // At full compression the main tyre rises past the old sleeve end.
+  // Keep the fixed collar above the fork crown while the chrome tube
+  // remains engaged at maximum extension.
+  const cuff=nose?.547:.396;
+  rod(swing,p.strut,axis(.249),axis(cuff),fat,fat,22);
+  for(const t of [.061,.212,.253,.316,cuff-.036,cuff-.011])rod(swing,p.steel,axis(t-.01),axis(t+.009),fat*1.085,fat*1.085,21);
   const tubeY=nose?.292:.406;
   // The piston stays above the tyre. The main fork is cantilevered,
   // while the short nose yoke encloses both faces of the wheel.
@@ -113,7 +117,7 @@ export function idfGear(parent:T.Group,p:ChingKuoFinish,i:number,skin:Station[])
     rod(swing,p.strut,stay,axis(.298),.014,.019,11);
     rod(swing,p.blueMetal,[span*t,-.042,0],[span*t,.013,0],.015,.015,8);
   }
-  const pipe:V[]=[.035,.211,.306,.422,.538].map(t=>[dx*t+.69*fat*s,-l*t,dz*t+fat*.832]);
+  const pipe:V[]=[.035,.211,.306,cuff-.05,cuff-.009].map(t=>[dx*t+.69*fat*s,-l*t,dz*t+fat*.832]);
   line(swing,p.hose,pipe,.005,7,2);
   const d=leg.door;
   const [a,,z]=d.hinge,b=a-s*d.width;

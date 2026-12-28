@@ -80,23 +80,27 @@ export function shenyangGear(parent:T.Group,p:ShenyangFinish,index:number,lower:
   hub(wheel,p,leg.wheel.radius,leg.wheel.width,nose);
   const pin=(a:number):V=>nose?[a,0.,0.]:[0.,0.,a];
   const at=(d:number):V=>[dx,-d,dz];
-  const fat=nose?.041:.049;
+  const fat=nose?.041:.042;
   rod(swing,p.strut,pin(-.115),pin(.115),fat*1.14,fat*1.14,24);
   for(const side of [-1,1]){
     rod(swing,p.steel,pin(side*.088),pin(side*.099),fat*1.3,fat*1.3,24);
     rod(swing,p.bright,pin(side*.113),pin(side*.122),fat*.8,fat*.8,14);
   }
   rod(swing,p.strut,[0,0,0],at(.364),fat*1.38,fat,22);
-  rod(swing,p.strut,at(.337),at(.876),fat,fat,23);
-  for(const d of [.341,.415,.62,.782,.841,.871])
+  // The upper cylinder ends above the fork at full compression.
+  // A central post through the tyre would bind at the first turn.
+  const end=nose?.66:.842;
+  rod(swing,p.strut,at(.337),at(end),fat,fat,23);
+  for(const d of [.341,.415,end-.116,end-.056,end-.012])
     rod(swing,p.blueSteel,at(d-.011),at(d+.011),fat*1.096,fat*1.096,24);
-  rod(oleo,p.bright,[0,.025,0],[0,.728,0],fat*.737,fat*.737,28);
-  rod(oleo,p.steel,[0,.065,0],[0,.178,0],fat*.932,fat*.973,17);
+  const foot=nose?.376:.024;
+  rod(oleo,p.bright,[0,foot,0],[0,.835,0],fat*.737,fat*.737,28);
+  rod(oleo,p.steel,[0,foot,0],[0,foot+.104,0],fat*.932,fat*.973,17);
   for(const sign of [-1,1]){
     const stay:V=nose?[sign*.088,-.073,.019]:[s*.011,-.045,sign*.109];
     rod(swing,p.strut,stay,[dx+sign*.021,-.547,dz],.015,.021);
     if(nose){
-      const off=sign*.11;
+      const off=sign*.116;
       rod(fork,p.strut,[0,.406,0],[off,.324,.021],.032,.027);
       rod(fork,p.strut,[off,.324,.021],[off,.093,.018],.027,.022);
       rod(fork,p.strut,[off,.093,.018],[off,.002,0],.022,.025);
@@ -109,12 +113,18 @@ export function shenyangGear(parent:T.Group,p:ShenyangFinish,index:number,lower:
     rod(fork,p.strut,[0,0,0],knuckle,.041,.047,24);
     rod(fork,p.steel,knuckle,offset,.037,.034,24);
     rod(fork,p.blueSteel,[-.037*s,offset[1],0],[.017*s,offset[1],0],.069,.068,24);
-    for(const d of [.19,.235,.286])rod(fork,p.strut,[0,d,0],[.023*s,d,0],.035,.035,16);
+    // The rotating eye is centred on the end pin. Its ears stop
+    // short of the sliding sleeve as the wheel stays upright.
+    for(const d of [.041,.067])rod(fork,p.strut,[0,d,0],[.030*s,d,0],.023,.023,16);
     line(oleo,p.dark,[[0,.236,.016],[-s*.047,.139,.035],[-s*.047,.077,.037],[0,.055,.021]],.0065,7,3);
   }
-  const wire:V[]=[.248,.371,.573,.767,.857].map(d=>[dx+fat*.746*s,-d,dz+fat*.706]);
+  const wire:V[]=[.248,.371,.51,end-.087,end-.017].map(d=>[dx+fat*.746*s,-d,dz+fat*.706]);
   line(swing,p.dark,wire,.0063,8,2);
-  const light=group(swing,"landing fixture",[dx+fat*1.69*s,-.521,dz-.023]);
+  // Mount the main lamp ahead of the strut, in the chordwise
+  // space available in the well, not below the folded door.
+  const seat:V=nose?[dx+fat*1.69*s,-.521,dz-.023]:[dx+.01*s,-.521,dz-.127];
+  if(!nose)rod(swing,p.strut,[dx,-.521,dz-.029],[seat[0],seat[1],seat[2]+.044],.016,.013,14);
+  const light=group(swing,"landing fixture",seat);
   rod(light,p.cover,[0,0,.057],[0,0,-.048],.049,.059,20);
   ring(light,p.bright,[0,0,-.049],.054,.006,28);
   bulb(light,p.glass,[0,0,-.054],[.051,.051,.014]);
@@ -123,8 +133,8 @@ export function shenyangGear(parent:T.Group,p:ShenyangFinish,index:number,lower:
   const plate=leg.door,len=plate.length,front=plate.hinge[2]-len*.5,back=front+len;
   // The curved door seats at |x|=.279. Recess the inner wall to
   // accommodate the counter-rotating axle end behind that seat.
-  const inner=nose?-.204:.251*s,outer=nose?.204:2.109*s;
-  const ceiling=(u:number)=>nose?.192:.507-.556*clamp((Math.abs(u)-.67)/.345)-.052*clamp((Math.abs(u)-1.89)/.2);
+  const inner=nose?-.204:.251*s,outer=nose?.204:plate.hinge[0];
+  const ceiling=(u:number)=>nose?.192:.507-.514*clamp((Math.abs(u)-.67)/.345)-.011*clamp((Math.abs(u)-1.89)/.2);
   throat(parent,p,Math.min(inner,outer),Math.max(inner,outer),front,back,lower,ceiling);
   const doors:T.Group[]=[];
   for(const leaf of [plate,...leg.leaves]){
