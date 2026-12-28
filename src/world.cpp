@@ -724,6 +724,8 @@ void World::update_debris(unsigned previous_serial){
     for(auto& d:debris){
         if(d.serial>previous_serial)continue;
         d.age+=fixed_dt;
+        // A drained tank can go to sleep without another spray update.
+        if(d.fuel<=0.)d.leak_kg_s=0.;
         if(d.stopped && d.spray.mist_kg<=0. && d.spray.fire<=0. && d.spray.hot_products_kg<=1.e-5 &&
            (d.fuel<=0. || d.spray.vent_area<=0.))continue;
         if(!d.serial)d.serial=++serial;
@@ -1069,8 +1071,10 @@ int encounter_steps(const AircraftSlot& a,const AircraftSlot& b,double dt){
 struct StepFlows {
     std::array<double,3> wet{},lost{};
     std::array<double,max_stations> transfer{},leak{};
+    Systems::StepMeter supply{};
     void collect(const AircraftSlot& aircraft){
         const auto& systems=aircraft.systems.state();
+        supply.collect(systems,fixed_dt);
         for(int i=0;i<3;++i){
             wet[i]+=systems.tanks[i].outflow_kg_s*fixed_dt;
             lost[i]+=systems.controls.leak_kg_s[i]*fixed_dt;
@@ -1082,6 +1086,7 @@ struct StepFlows {
         }
     }
     void publish(AircraftSlot& aircraft,double dt)const{
+        if(aircraft.end!=End::shattered)supply.publish(aircraft.systems);
         for(int i=0;i<3;++i)aircraft.systems.report_flow(i,wet[i]/dt,lost[i]/dt);
         for(int i=0;i<aircraft.spec.carrier_count();++i){
             auto& tank=aircraft.avionics.mounts[i];

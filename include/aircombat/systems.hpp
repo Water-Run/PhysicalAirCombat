@@ -82,9 +82,10 @@ struct Inlet {
     void step(const EngineState&,double cas,double gear,double hydraulic,double damage);
 };
 
-// Instantaneous balances over the most recent fixed step. The electrical
-// boundary is the regulated generator terminal. Hydraulic pressure is a
-// fraction of the regulator pressure and all hydraulic flows are L/s.
+// Voltages, currents, pressures and inventories describe the last
+// sample. Power and flow rates are means over the whole published step.
+// The electrical boundary is the regulated generator terminal. Hydraulic
+// pressure is a fraction of regulator pressure, flows are in L/s.
 struct ElectricalBalance {
     double source_v{}, battery_a{}, fault_a{}; // battery positive on discharge
     double stored_j{}, generator_w{}, load_w{};
@@ -107,6 +108,7 @@ struct SystemsState {
     std::array<double,2> reserve_l{}, pump_l_s{}, outlet_l_s{};
     ElectricalBalance electrical{};
     HydraulicBalance hydraulics{};
+    unsigned supply_samples=1;
     double bus_volts = 0;
     double surge_heat_j=0.;
     double charge = 1;
@@ -134,6 +136,19 @@ public:
     double gear_pressure() const noexcept;
     static Commands initial(const Start& start);
     void retire(){state_=SystemsState{};state_.charge=0.;state_.controls.gear=0.;}
+    // Passive integration over a subdivided step. Never feed an averaged
+    // bus voltage, pressure or stored energy back into the next solve.
+    struct StepMeter {
+        struct Circuit {
+            double pump_j{},actuator_j{},return_j{};
+            double pumped_l{},actuator_l{},return_l{},unmet_l{};
+        };
+        std::array<Circuit,2> circuits{};
+        double seconds{},generator_j{},load_j{},cell_heat_j{},feeder_heat_j{},fault_heat_j{};
+        unsigned samples=0;
+        void collect(const SystemsState&,double dt);
+        void publish(Systems&)const;
+    };
     void report_flow(int tank,double port,double total){
         state_.tanks.at(tank).outflow_kg_s=port;
         state_.controls.leak_kg_s.at(tank)=total;

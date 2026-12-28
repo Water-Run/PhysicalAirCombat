@@ -222,6 +222,9 @@ class Contract(unittest.TestCase):
                     if fit["capacity"][code] > 0:
                         self.assertAlmostEqual(row[8]+fit["dryWeights"][code],row[6],places=4)
                         self.assertEqual(row[9],fit["capacity"][code])
+                        self.assertEqual(row[12]["openingM2"],0)
+                        self.assertEqual(len(row[12]["apparentG"]),3)
+                        self.assertNotIn("outlet",row[12])
         j10=self.sim.request("loadout",config={"aircraft":"J-10A"})
         self.assertEqual(j10["stations"],[0,0,26,26,14,14])
         self.assertEqual(j10["capacity"][26],0)

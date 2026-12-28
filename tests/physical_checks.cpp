@@ -477,13 +477,36 @@ void wing_collision_fuel(){
         const auto& a=w.at(0);
         const auto initial=a.flight.fuel_kg;
         double debit=0.,released=0.,peak=0.;
+        double electric_error=0.,fluid_error=0.,volume_error=0.;
+        unsigned observed=0;
         for(int i=0;i<540;++i){
+            const auto& s=a.systems.state();
+            const auto battery=s.electrical.stored_j;
+            const auto storage=s.hydraulics.stored_j;
+            const auto reserve=s.reserve_l;
             w.step();
+            if(s.supply_samples>1 && a.end!=End::shattered){
+                const auto& e=s.electrical;
+                const auto& h=s.hydraulics;
+                const double power=e.generator_w-e.load_w-e.cell_heat_w-e.feeder_heat_w-e.fault_heat_w;
+                electric_error=std::max(electric_error,std::abs(e.stored_j-battery-power*w.step_dt));
+                for(int j=0;j<2;++j){
+                    const double net=h.pump_w[j]-h.actuator_w[j]-h.return_w[j];
+                    const double litres=s.pump_l_s[j]-h.actuator_l_s[j]-h.return_l_s[j];
+                    fluid_error=std::max(fluid_error,std::abs(h.stored_j[j]-storage[j]-net*w.step_dt));
+                    volume_error=std::max(volume_error,std::abs(s.reserve_l[j]-reserve[j]-litres*w.step_dt));
+                }
+                ++observed;
+            }
             for(int k=0;k<3;k++)debit+=a.systems.state().tanks[k].outflow_kg_s*fixed_dt;
             const auto& wing=a.structure.part(WingL);
             peak=std::max(peak,wing.burn_kg_s);
             released=std::max(released,a.fuel_released_kg);
         }
+        std::cout<<"subdivided supply steps "<<observed<<" errors "<<electric_error<<" J / "<<fluid_error
+                 <<" J / "<<volume_error<<" L\n";
+        check(observed>0 && electric_error<1.e-5 && fluid_error<1.e-5 && volume_error<1.e-8,
+              "last substep was published as the entire accessory balance");
         bool flash=false;
         for(const auto& e:w.history)if(e.actor==0 && e.name=="fuel_flash"){
             flash|=e.part==RootL || e.part==WingL;

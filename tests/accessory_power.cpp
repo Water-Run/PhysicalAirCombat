@@ -76,6 +76,39 @@ struct Bench {
     }
 };
 
+void unequal_intervals(){
+    const int save=physics_hz;
+    Bench b("MiG-29A");
+    Systems::StepMeter meter;
+    const auto before=b.system.state();
+    for(int rate:{480,120,720}){
+        set_physics_hz(rate);
+        if(rate==120){
+            b.system.receive_surge(110.);
+            for(auto& e:b.flight.engines){e.running=false;e.n2=0.;}
+        }
+        meter.collect(b.step(rate==480?.01:.92),fixed_dt);
+    }
+    const auto endpoint=b.system.state();
+    meter.publish(b.system);
+    const auto& s=b.system.state();
+    check(s.supply_samples==3 && endpoint.charge==s.charge && endpoint.bus_volts==s.bus_volts &&
+          endpoint.hydraulic==s.hydraulic && endpoint.reserve_l==s.reserve_l,
+          "meter altered a physical endpoint");
+    const auto& e=s.electrical;
+    const double joules=meter.seconds*(e.generator_w-e.load_w-e.cell_heat_w-e.feeder_heat_w-e.fault_heat_w);
+    near(e.stored_j-before.electrical.stored_j,joules,1.e-6,"unequal electrical samples");
+    const auto& h=s.hydraulics;
+    for(int j=0;j<2;++j){
+        const double net=h.pump_w[j]-h.actuator_w[j]-h.return_w[j];
+        near(h.stored_j[j]-before.hydraulics.stored_j[j],net*meter.seconds,1.e-6,"unequal hydraulic samples");
+        near(s.reserve_l[j]-before.reserve_l[j],(s.pump_l_s[j]-s.outlet_l_s[j])*meter.seconds,
+             1.e-10,"unequal liquid flow samples");
+    }
+    set_physics_hz(save);
+    check(b.step(.1).supply_samples==1,"old subdivision survived its interval");
+}
+
 void electrical_loads(){
     for(auto id:{"F-20","MiG-29A","B737-800"}){
         Bench b(id);
@@ -263,6 +296,7 @@ Trace loss(int hz){
 int main(){
     try{
         set_physics_hz(480);
+        unequal_intervals();
         electrical_loads();
         separate_circuits();
         depletion();

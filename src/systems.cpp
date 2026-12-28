@@ -608,7 +608,54 @@ void Systems::electrical(const Commands& in,const DamageEffects& damage,double a
     balance.fault_heat_w=fault_r*balance.fault_a*balance.fault_a;
 }
 
+void Systems::StepMeter::collect(const SystemsState& s,double dt){
+    const auto& e=s.electrical;
+    generator_j+=e.generator_w*dt;
+    load_j+=e.load_w*dt;
+    cell_heat_j+=e.cell_heat_w*dt;
+    feeder_heat_j+=e.feeder_heat_w*dt;
+    fault_heat_j+=e.fault_heat_w*dt;
+    const auto& h=s.hydraulics;
+    for(int i=0;i<2;++i){
+        auto& line=circuits[i];
+        line.pump_j+=h.pump_w[i]*dt;
+        line.actuator_j+=h.actuator_w[i]*dt;
+        line.return_j+=h.return_w[i]*dt;
+        line.pumped_l+=s.pump_l_s[i]*dt;
+        line.actuator_l+=h.actuator_l_s[i]*dt;
+        line.return_l+=h.return_l_s[i]*dt;
+        line.unmet_l+=h.unmet_l_s[i]*dt;
+    }
+    seconds+=dt;
+    ++samples;
+}
+
+void Systems::StepMeter::publish(Systems& systems)const{
+    if(seconds<=0. || !samples)return;
+    auto& s=systems.state_;
+    s.supply_samples=samples;
+    auto& e=s.electrical;
+    e.generator_w=generator_j/seconds;
+    e.load_w=load_j/seconds;
+    e.cell_heat_w=cell_heat_j/seconds;
+    e.feeder_heat_w=feeder_heat_j/seconds;
+    e.fault_heat_w=fault_heat_j/seconds;
+    auto& h=s.hydraulics;
+    for(int i=0;i<2;++i){
+        const auto& line=circuits[i];
+        h.pump_w[i]=line.pump_j/seconds;
+        h.actuator_w[i]=line.actuator_j/seconds;
+        h.return_w[i]=line.return_j/seconds;
+        s.pump_l_s[i]=line.pumped_l/seconds;
+        h.actuator_l_s[i]=line.actuator_l/seconds;
+        h.return_l_s[i]=line.return_l/seconds;
+        h.unmet_l_s[i]=line.unmet_l/seconds;
+        s.outlet_l_s[i]=h.actuator_l_s[i]+h.return_l_s[i];
+    }
+}
+
 const Actuators& Systems::update(const FlightState& f, const Commands& in, const DamageEffects& damage) {
+    state_.supply_samples=1;
     double amps=0.;
     state_.generator_load.fill(0.);
     std::array<double,2> pumps{};

@@ -253,6 +253,11 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         row.push_back(attached?rounded(m.transfer_kg_s,1.e5):0.);
         row.push_back(attached?rounded(m.leak_kg_s,1.e5):0.);
         if(!attached)continue;
+        if(detail && !remote){
+            json wall{{"openingM2",rounded(m.wall.area_m2,1.e8)},{"apparentG",vector(m.wall.apparent)}};
+            if(m.wall.area_m2>0.)wall["outlet"]=vector(m.wall.aperture);
+            row.push_back(std::move(wall));
+        }
         if(m.side==2)center_tank=int(m.store);
         else wing_tanks[m.side]=int(m.store);
         external_kg+=m.fuel_kg;
@@ -440,7 +445,7 @@ json instruments(const AircraftSlot& a) {
         {"airData",d.air_data},{"gyroSpeed",rounded(d.gyro_speed)},{"acceleration",rounded(d.acceleration)},
         {"targetSpeed",rounded(a.initial.tas_mps)},{"targetHeight",rounded(task.waypoint.alt)},
         {"approach",a.task.waypoint_index<0},
-        {"reserveL",s.reserve_l},{"pumpLps",s.pump_l_s},{"outletLps",s.outlet_l_s},
+        {"reserveL",s.reserve_l},{"pumpLps",s.pump_l_s},{"outletLps",s.outlet_l_s},{"supplySamples",s.supply_samples},
         {"electrical",{{"charge",s.charge},{"sourceV",electric.source_v},{"batteryA",electric.battery_a},
             {"faultA",electric.fault_a},{"storedJ",electric.stored_j},{"generatorW",electric.generator_w},
             {"loadW",electric.load_w},{"cellHeatW",electric.cell_heat_w},
@@ -496,7 +501,7 @@ json inspect_components(const AircraftSlot& a){
             {"payload",rounded(p.payload)},{"peakG",rounded(a.peak_load[i])},{"water",rounded(a.water.fill[i])},
             {"load",vector(p.applied_load)},{"airForce",vector(p.air_force)},{"airMoment",vector(p.air_moment)},
             {"airflow",vector(p.incident)},{"rootRatio",rounded(p.bending_ratio)},{"center",vector(p.center)},{"half",vector(p.half)}};
-        if(p.frame_shear_j>0.)row["frameShearJ"]=rounded(p.frame_shear_j,100.);
+        if(i==Keel || i==Nose || i==Tail)row["frameShearJ"]=rounded(p.frame_shear_j,100.);
         auto& children=row["equipment"]=json::object();
         for(const auto& unit:a.structure.installed())if(unit.fit->carrier==i){
             children[unit.fit->key]={{"health",p.detached?0.:rounded(unit.health,10000.)},

@@ -219,6 +219,10 @@ void loose_tank(Terrain& terrain){
         require(d.spray.burned_kg==0. && d.spray.flash_kg==0.,"cold impact ignited fuel");
         if(fill==0.){
             require(d.leak_kg_s==0. && d.spray.mist_kg==0.,"dry tank produced vapour");
+            d.stopped=true;
+            d.leak_kg_s=2.;
+            w.advance(1);
+            require(!w.debris.empty() && w.debris.front().leak_kg_s==0.,"sleeping dry tank retained a stale flow");
             continue;
         }
         require(d.leak_kg_s>0. && d.spray.mist_kg>0.,"wet low outlet gave no flow");
