@@ -60,6 +60,11 @@ struct Planform {
     Support hull_support{},wing_support{};
     double flap_start_m=0.; // fixed trailing edge between the fuselage and the flap
     double slat_start_m=0.; // fixed inboard leading edge
+    double aileron_end_m=0.; // optional fixed tip
+    double aileron_share(double a,double b) const {
+        return aileron_end_m>0.?saturate((aileron_end_m-a)/(b-a)):1.;
+    }
+    bool movable_tip(double span) const {return aileron_end_m<=0. || span<aileron_end_m;}
     Rib at(double x) const;
     double lift(double alpha) const;
 };

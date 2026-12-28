@@ -444,13 +444,17 @@ def generate():
                 gauge_mm,width_mm,framed=wing["panel_support"][skin]
                 assert 0.<gauge_mm<width_mm and 0.<=framed<=1.
                 plan+=", {"+", ".join(map(val,(gauge_mm*.001,width_mm*.001,framed)))+"}"
-        if "flap_start_m" in wing or "slat_start_m" in wing:
+        stops=("flap_start_m","slat_start_m","aileron_end_m")
+        last=max((i for i,k in enumerate(stops) if k in wing),default=-1)
+        for key in stops[:last+1]:
             assert "panel_support" in wing
-            for key in ("flap_start_m","slat_start_m"):
-                if key=="slat_start_m" and key not in wing:break
-                x=wing.get(key,0.)
-                assert x==0. or wing["ribs"][0][0]<=x<wing["ribs"][wing["division"]][0]
-                plan+=", "+val(x)
+            x=wing.get(key,0.)
+            split=wing["ribs"][wing["division"]][0]
+            if key=="aileron_end_m":
+                assert split<x<=wing["ribs"][-1][0]
+            else:
+                assert x==0. or wing["ribs"][0][0]<=x<split
+            plan+=", "+val(x)
         fit=[a.get("service",{}).get("hours",0)]
         if "reference_compression_m" in a:fit.append(a["reference_compression_m"])
         if not fit[0] and len(fit)==1:fit=[]

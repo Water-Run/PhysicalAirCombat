@@ -7,7 +7,9 @@ import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,
 import {openWell,handed,noseWell,stationBottomY} from "./bays";
 import {eagleBrake} from "./eagle_brake";
 import {smoothLoft} from "./sections";
-import {ejectionSeat,jetPipe,landingGear,type Animate,type JetPose} from "./mechanics";
+import {eagleCanopy} from "./eagle_canopy";
+import {aftBay,eagleSeat} from "./eagle_seat";
+import {jetPipe,landingGear,type Animate,type JetPose} from "./mechanics";
 import {equipment} from "./aircraft";
 import {Paints} from "./livery";
 import fleet from "../../data/fleet.json";
@@ -19,7 +21,6 @@ const barrel=shape.barrel as Station[], rows=smoothLoft(barrel,4);
 const bodyRange:[number,number]=[barrel[0][0],barrel.at(-1)![0]];
 const labels=["keel","forward body","aft deck","left wing box","right wing box","left wing","right wing",
   "left nacelle","right nacelle","left tailplane","right tailplane","left fin","right fin","nose leg","port leg","starboard leg"];
-const arc:[number,number]=[-Math.PI/2,Math.PI/2];
 
 // The top lip leads the lower lip. Continue the slope through the inner
 // wall so that the view through the inlet reaches the compressor.
@@ -79,7 +80,8 @@ export class Eagle {
     const deck=loft(nose,p.body,rows.slice(radar,split+1),64,undefined,undefined,bodyRange);
     const shell=loft(keel,p.body,rows.slice(split,rear+1),64,undefined,undefined,bodyRange);
     loft(aft,p.body,rows.slice(rear),56,undefined,undefined,bodyRange);
-    openWell(deck,[[-.38,.34,-7.365],[.38,1.44,-5.493]]);
+    openWell(deck,[[-.361,.332,-7.434],[.361,1.44,-5.629]]);
+    openWell(deck,[[-.338,.701,-5.629],[.338,1.44,-4.771]]);
     openWell(deck,[[-.242,-.94,-6.86],[.242,-.05,-4.463]],true);
     noseWell(this.parts[13],p,false,[[-.235,-.39,-6.86],[.235,.23,-4.463]],-.315);
     for(const side of [-1,1])openWell(shell,handed(side,[.492,-1.,-1.071],[1.634,-.121,1.473]),true);
@@ -96,10 +98,14 @@ export class Eagle {
       const antenna=sectionPoint(station(rows,-5.27),side*1.23);
       box(nose,p.strut,antenna,[.013,.031,.458],.006);
     }
-    // Ventral antenna blade.
-    quad(nose,p.plain,[[-.004,-.338,-7.477],[-.004,-.59,-7.283],[-.004,-.583,-7.19],[-.004,-.339,-7.224]]);
+    // Tapered ventral blade, with a finite leading edge and tip.
+    foil(nose,p.plain,[[-.59,-7.283,-7.19,0,.009],[-.571,-7.313,-7.189,0,.012],
+      [-.334,-7.477,-7.224,0,.024]],1,{vertical:true,uvScale:1.});
     // The short turtledeck terminates ahead of the brake hinge.
-    const spine:Station[]=[[-4.52,.349,.949,1.265],[-4.01,.39,.957,1.282],[-3.2,.35,.883,1.19],
+    // The aft bow rotates over the hinge. Start the stationary fairing
+    // below the crown, aft of that swept envelope, not inside the glazing.
+    const spine:Station[]=[[-4.106,.079,1.152,1.214],[-4.078,.18,1.036,1.258],
+      [-4.015,.321,.955,1.286],[-3.827,.39,.956,1.271],[-3.2,.35,.883,1.19],
       [-2.82,.401,.807,1.127],[-2.68,.414,.803,1.092],[-2.655,.41,.792,1.074]];
     loft(keel,p.body,smoothLoft(spine,3),28,undefined,undefined,bodyRange);
     this.animate.push(eagleBrake(keel,shell,p,bodyRange));
@@ -110,53 +116,22 @@ export class Eagle {
 
   glass(){
     const p=this.p,body=this.parts[1];
-    const lip=[[-7.97,.096,.932,.967],[-7.803,.28,.919,1.061],[-7.481,.394,.898,1.202],
-      [-7.184,.446,.881,1.337],[-6.987,.457,.895,1.446],[-6.918,.462,.901,1.501],
-      [-6.671,.488,.928,1.639],[-6.463,.492,.963,1.727],[-6.161,.495,.991,1.776],
-      [-5.778,.469,1.037,1.751],[-5.306,.413,1.091,1.621],[-4.769,.351,1.136,1.453],
-      [-4.33,.28,1.19,1.344],[-4.221,.089,1.199,1.248]];
-    const arcs=lip.map(([z,w,y,t])=>[z,w,2*y-t,t,0,.943] as Station);
-    const pivot:V=[0,1.197,-4.221];
-    const hood=group(body,"canopy hinge",pivot);
-    for(const moving of [false,true]){
-      const section=moving?arcs.slice(5):arcs.slice(0,6);
-      const center:V=moving?pivot:[0,0,0];
-      const parent=group(moving?hood:body,moving?"bubble canopy":"windscreen");
-      const glass=p.glass.clone();
-      glass.opacity=.282;glass.color.set("#607986");glass.roughness=.094;
-      loft(parent,glass,smoothLoft(section,5),56,arc,center);
-      // The fixed windscreen ends in a single bow. The moving
-      // hood closes onto a separate seal immediately aft of the bow.
-      for(const edge of [section[0],section.at(-1)!]){
-        const path:V[]=[];
-        for(let i=0;i<=48;i++){
-          const q=sectionPoint(edge,arc[0]+Math.PI*i/48);
-          path.push([q[0],q[1]-center[1],q[2]-center[2]]);
-        }
-        const shift=moving && edge===section[0]?.032:0.;
-        line(parent,p.black,path.map(([x,y,z])=>[x,y,z+shift] as V),.019,12,1);
-        line(parent,p.plain,path.map(([x,y,z])=>[x*1.009,y+.01,z+shift] as V),.016,12,1);
-      }
-      for(const side of [-1,1]){
-        const foot=smoothLoft(section,6).map(([z,w,y,t])=>[side*w,(y+t)*.5-center[1],z-center[2]] as V);
-        line(parent,p.frame,foot,.021,10,1);
-        line(parent,p.plain,foot.map(([x,y,z])=>[x,y-.022,z] as V),.027,12,1);
-      }
-    }
+    const glazing=eagleCanopy(body,p.plain);
+    this.animate.push(state=>{glazing.moving.rotation.x=state.canopy*.72;});
     // The tub walls meet the sill. The canopy, seat and occupant have
     // independent actuators in the native rig.
     for(const side of [-1,1]){
       const pos:number[]=[],uv:number[]=[],faces:number[]=[];
-      const frame=smoothLoft(arcs,6);
+      const frame=glazing.sample;
       for(const [j,r] of frame.entries()){
         const [x,y,z]=sectionPoint(r,side*Math.PI*.5);
         const hull=station(rows,z);
         const shoulder=sectionPoint(hull,side*Math.asin(clamp(Math.abs(x)/hull[1])));
-        const end=sectionPoint(hull,side*1.238);
+        const end=sectionPoint(hull,side*1.139);
         const fillet:V[]=[
-          [x*.95,y-.026,z],[x+side*.025,y-.036,z],[x+side*.038,y-.081,z],
-          [lerp(x,end[0],.52),lerp(y,shoulder[1],.79)-.035,z],
-          [end[0]-side*.021,end[1]-.022,z]
+          [x*.945,y-.042,z],[x+side*.019,y-.047,z],[x+side*.039,y-.094,z],
+          [lerp(x,end[0],.52),lerp(y,shoulder[1],.81)-.035,z],
+          [end[0]-side*.015,end[1]-.017,z]
         ];
         for(const [k,v] of fillet.entries()){
           pos.push(...v);
@@ -167,26 +142,50 @@ export class Eagle {
         if(j%3===1 && j>4 && j<frame.length-3)
           bulb(body,p.steel,[x+side*.038,y-.072,z],[.006,.009,.009],8);
       }
-      if(side<0)faces.reverse();
+      if(side>0)faces.reverse();
       mesh(body,surface(pos,uv,faces),p.body);
-      const channel=frame.map(r=>sectionPoint(r,side*Math.PI*.5));
-      line(body,p.black,channel.map(([x,y,z])=>[x*.965,y-.038,z] as V),.013,8);
-      line(body,p.steel,channel.map(([x,y,z])=>[x*.935,y-.056,z] as V),.009,8);
-      for(const z of [-6.714,-6.215,-5.446,-4.936]){
-        const arm=sectionPoint(station(frame,z),side*Math.PI*.5);
-        box(body,p.frame,[arm[0]*.951,arm[1]-.036,z],[.042,.052,.083],.009);
+      const channel=frame.filter(r=>r[0]>-7.64 && r[0]<-4.575)
+        .map(r=>sectionPoint(r,side*Math.PI*.5));
+      line(body,p.black,channel.map(([x,y,z])=>[x*.924,y-.082,z] as V),.015,8);
+      line(body,p.steel,channel.map(([x,y,z])=>[x*.948,y-.066,z] as V),.006,8);
+      const wall=group(body,"side console",[side*.332,.718,-6.481]);
+      box(wall,p.frame,[0,-.146,0],[.069,.533,1.752],.024);
+      box(wall,p.black,[0,.072,-.137],[.098,.053,1.338],.012);
+      for(let k=0;k<17;k++){
+        const z=k*.074-.706;
+        const m=k%5===0?p.steel:p.darkMetal;
+        rod(wall,m,[0,.092,z],[0,.12,z],.014,.014,8);
       }
-      rod(body,p.steel,[side*.084,1.185,-4.23],[side*.225,1.189,-4.236],.022,.022);
-      box(body,p.frame,[side*.198,1.168,-4.268],[.043,.073,.181],.014);
-      box(body,p.darkMetal,[side*.357,.589,-6.39],[.058,.622,1.744],.022);
-      rod(body,p.frame,[side*.27,1.029,-5.229],[side*.285,1.186,-5.106],.024);
-      box(body,p.black,[side*.15,1.125,-5.076],[.243,.093,.497],.026);
+      const sideSeal=group(body,"inner pressure rail");
+      for(let j=1;j<channel.length;j++){
+        const a=channel[j-1],b=channel[j];
+        const low=(t:V):V=>[side*.334,.73,t[2]];
+        const four:[V,V,V,V]=[a,b,low(b),low(a)];
+        if(side>0)four.reverse();
+        quad(sideSeal,p.frame,four);
+      }
+      for(let k=0;k<3;k++){
+        const z=-7.473+k*.083;
+        box(body,p.darkMetal,[side*.262,.949,z],[.027,.042,.052],.005);
+      }
     }
     box(body,p.black,[0,.307,-6.311],[.785,.072,1.996],.015);
-    box(body,p.seat,[0,.932,-5.532],[.779,.478,.148],.034);
-    box(body,p.black,[0,.859,-7.068],[.832,.244,.481],.066).rotation.x=.129;
-    box(body,p.glass,[0,1.126,-7.01],[.256,.255,.014],.006).rotation.x=-.41;
-    ejectionSeat(body,p,this.eye,false,true);
+    const dash=group(body,"instrument coaming");
+    box(dash,p.black,[0,.845,-7.217],[.764,.257,.485],.066).rotation.x=.114;
+    for(const side of [-1,1]){
+      const cheek:Station[]=[[-7.656,.065,.856,.971,side*.125],[-7.384,.184,.816,1.052,side*.171],
+        [-7.096,.199,.736,1.063,side*.187],[-6.986,.183,.758,1.029,side*.186]];
+      loft(dash,p.black,smoothLoft(cheek,3),28);
+      rod(dash,p.frame,[side*.132,1.04,-7.229],[side*.134,1.359,-7.023],.015,.012);
+      rod(dash,p.darkMetal,[side*.132,1.032,-7.036],[side*.134,1.356,-7.015],.009,.008);
+      ring(dash,p.steel,[side*.137,1.128,-7.028],.021,.004,14).rotation.y=Math.PI*.5;
+    }
+    const combiner=p.glass.clone();
+    combiner.color.set("#729889");combiner.opacity=.318;
+    box(dash,combiner,[0,1.234,-7.091],[.257,.265,.007],.002).rotation.x=.535;
+    box(dash,p.darkMetal,[0,1.053,-7.102],[.292,.058,.187],.015);
+    aftBay(body);
+    eagleSeat(body,this.eye);
   }
 
   inlet(i:number,s:number){
@@ -216,7 +215,7 @@ export class Eagle {
     loft(moving,p.steel,[sleeve(-3.581,1.001),sleeve(-3.574,.951)],56);
     this.animate.push(state=>trunnion.rotation.x=-shape.cowl.travel*(state.inlet?.[i]??0));
     openWell(skin,handed(s,[.492,-1.,-1.071],[1.634,-.104,1.473]),true);
-    const lipSkin=loft(moving,p.steel,[lip(.012,1),lip(-.012,.997),lip(-.015,.964),lip(.013,.94)],56);
+    const lipSkin=loft(moving,p.steel,[lip(.013,.94),lip(-.015,.964),lip(-.012,.997),lip(0.,1)],56);
     slopingIntake(lipSkin);
     const channel=group(m,"intake duct");
     const inlet=[lip(.013,.94),lip(.241,.92),lip(.783,.893),lip(1.41,.846),lip(2.16,.778),
@@ -293,7 +292,7 @@ export class Eagle {
     this.animate.push(jetPipe(m,p,false,s,nozzle));
     const bay=group(this.parts[14+i],"gear bay");
     box(bay,p.darkMetal,[s*1.037,.163,.202],[1.048,.018,2.471]);
-    for(const z of [-1.024,1.408]){
+    for(const z of [-1.024,1.394]){
       box(bay,p.strut,[s*1.016,-.121,z],[.924,.48,.021]);
       for(const x of [.671,.904,1.137,1.37])
         rod(bay,p.frame,[s*x,-.29,z],[s*x,.112,z],.016);
@@ -307,15 +306,17 @@ export class Eagle {
     for(const j of [0,1]){
       const owner=j?outer:inner;
       const strip=j?wing.slice(split):wing.slice(0,split+1);
-      const first=strip[0],last=strip.at(-1)!;
+      const first=strip[0];
       const at=(r:Rib,f:number):V=>[s*r[0],r[3],lerp(r[1],r[2],f)];
       foil(owner,mat,strip,s,{front:0,rear:plan.hinge-.001,uvScale:span});
       const hinge=group(owner,j?"aileron":"flap",at(first,plan.hinge));
       hinge.userData.hinge=plan.hinge;
-      hinge.userData.axis=new T.Vector3(...at(last,plan.hinge)).sub(hinge.position).normalize().toArray();
-      const blade=j?strip.slice(0,3):strip;
+      const stop=j?strip.findIndex(r=>r[0]===plan.aileron_end_m):strip.length-1;
+      if(stop<=0)throw new Error("Eagle trailing-edge hinge has no end rib");
+      const blade=strip.slice(0,stop+1);
+      hinge.userData.axis=new T.Vector3(...at(blade.at(-1)!,plan.hinge)).sub(hinge.position).normalize().toArray();
       foil(hinge,mat,blade,s,{front:plan.hinge+.001,rear:1.,pivot:at(first,plan.hinge),uvScale:span});
-      if(j)foil(owner,mat,strip.slice(2),s,{front:plan.hinge,rear:1.,uvScale:span});
+      if(j)foil(owner,mat,strip.slice(stop),s,{front:plan.hinge,rear:1.,uvScale:span});
       for(let m=0;m<blade.length-1;++m){
         const q=at(blade[m],plan.hinge);
         rod(owner,p.steel,q,[q[0]+s*.163,q[1],q[2]],.013,.012);
@@ -330,9 +331,11 @@ export class Eagle {
     }
     const tip=group(outer,"tip",[s*end[0],end[3],(end[1]+end[2])*.5]);
     tip.userData.followsWing=true;
-    bulb(tip,p.plain,[0,0,0],[.019,.036,.762],20);
-    const l=group(tip,"lamp",[s*.013,.016,-.568]);
-    bulb(l,i?p.starboard:p.port,[0,0,0],[.024,.019,.081],12);
+    // The rounded leading corner is followed by a clipped aft tip,
+    // not the long, square-ended cap of a straight tapered wing.
+    bulb(tip,p.plain,[-s*.014,0,0],[.018,.025,.076],20);
+    const l=group(tip,"lamp",[-s*.008,.005,-.018]);
+    bulb(l,i?p.starboard:p.port,[0,0,0],[.016,.018,.054],16);
     // A common wing pylon carries two outboard launch rails. The
     // fuselage launchers use their own body axes and never flex with a wing.
     for(let j=0;j<spec.stations.length/2;j++){
@@ -348,9 +351,23 @@ export class Eagle {
         // Each half shares the centre shear web without duplicating the
         // moving store or letting the outer rail hang from an empty slot.
         const x=toward*.792;
-        const half=loft(rack,p.plain,[[-.988,.008,.084,.26,x],[-.625,.052,.063,.507,x],
-          [-.26,.064,.066,.587,x],[.54,.064,.086,.649,x],[1.075,.023,.329,.66,x]],16);
+        const fairing:Station[]=[[-.988,.008,.084,.26,x],[-.625,.052,.063,.507,x],
+          [-.26,.064,.066,.587,x],[.54,.064,.086,.649,x],[1.075,.023,.329,.66,x]];
+        const half=loft(rack,p.plain,fairing,16);
         half.name="pylon cheek";
+        // Both ends are exposed below the wing. Give the returns their
+        // own planar normals so the longitudinal coating stays smooth.
+        for(const aft of [false,true]){
+          const row=fairing[aft?fairing.length-1:0];
+          const v=[x,(row[2]+row[3])*.5,row[0]],uv=[.5,.5],index:number[]=[];
+          for(let i=0;i<16;i++){
+            const a=tau*(i/16-.5);
+            v.push(...sectionPoint(row,a));uv.push(.5+.5*Math.sin(a),.5+.5*Math.cos(a));
+            const next=1+(i+1)%16;
+            if(aft)index.push(0,next,i+1);else index.push(0,i+1,next);
+          }
+          mesh(rack,surface(v,uv,index),p.plain);
+        }
         box(rack,p.steel,[toward*.415,.109,0],[.29,.091,1.162],.017);
         for(const dz of [-.478,.383]){
           rod(rack,p.darkMetal,[0,.097,dz],[x,.321,dz+.03],.032,.025,10);
@@ -390,10 +407,15 @@ export class Eagle {
     const [fraction,bottom,top]=shape.rudder;
     verticalHinge(base,p.fins[i],p.steel,shape.fin as Rib[],s,fraction,bottom,top,[6.102,4.71]);
     // Dissimilar tip housings and navigation lights.
-    for(const z of [6.624,7.038])bulb(base,p.plain,[s*1.715,3.55,z],
-        [i?.039:.076,i?.041:.078,.264],20);
-    rod(base,p.frame,[s*1.715,3.553,6.341],[s*1.715,3.553,6.508],.021,.036);
-    const light=group(base,"beacon",[s*1.715,3.551,7.25]);
+    const mast=group(base,"tip antenna fairing");
+    const r=i?.041:.088;
+    loft(mast,p.plain,[[5.62,.002,3.697,3.701,s*1.715],
+      [5.723,r*.56,3.70-r*.56,3.70+r*.56,s*1.715],
+      [5.919,r,3.70-r,3.70+r,s*1.715],[6.97,r,3.70-r,3.70+r,s*1.715],
+      [7.052,r*.8,3.70-r*.8,3.70+r*.8,s*1.715],[7.082,.001,3.697,3.699,s*1.715]],36);
+    for(const z of [5.992,6.473,6.88])ring(mast,p.steel,[s*1.715,3.70,z],r+.001,.003,32);
+    rod(base,p.plain,[s*1.715,3.569,6.694],[s*1.715,3.655,6.694],.034,.041,20);
+    const light=group(base,"beacon",[s*1.715,3.573,6.986]);
     bulb(light,p.red,[0,0,0],[.029,.032,.042],12);
     box(base,p.strut,[s*1.792,.871,5.124],[.009,.044,.675],.004);
   }

@@ -194,6 +194,17 @@ func _map() -> void:
     line(Vector2(-24,0),Vector2(24,0),PAPER,4.)
     line(Vector2(0,27),Vector2(0,-29),PAPER,4.)
     line(Vector2(-13,19),Vector2(13,19),PAPER,4.)
+    if p.get("id","")=="F-15C":
+        # The round instrument has no rectangular corners. Route
+        # range and heading to the separate glareshield repeater.
+        draw_set_transform(Vector2(512.,1184.),0.)
+        draw_rect(Rect2(0,0,512,104),Color("0b1010"))
+        line(Vector2(225,9),Vector2(225,95),FAINT,3.)
+        txt("HDG",Vector2(20,22),25,PAPER,-1)
+        txt("%03d"%(roundi(float(s.heading))%360),Vector2(194,63),57,PAPER,1)
+        txt("DIST  NM",Vector2(253,22),25,PAPER,-1)
+        txt("%.1f"%(float(s.range)/1852.),Vector2(496,63),55,PAPER,1)
+        return
     txt("导航" if chinese else "NAV",Vector2(-232,-224),27,GREEN,-1)
     txt("%4.1f KM"%(s.range/1000.) if metric else "%4.1f NM"%(s.range/1852.),Vector2(235,-224),25,GREEN,1)
     txt(("油量 %04d" if chinese else "FUEL %04d")%int(s.fuel if metric else s.fuel*2.20462),Vector2(-236,224),24,GREEN,-1)

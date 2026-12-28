@@ -311,7 +311,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         for(int k=split;k<section_count;++k){
             const double x=span_at(plan,k),y=span_at(plan,k+1);
             const double chord=(1.-plan.hinge)*plan.at(.5*(x+y)).chord();
-            const double stock=(y-x)*chord*(1.-wing.trailing_loss[k]);
+            const double stock=(y-x)*plan.aileron_share(x,y)*chord*(1.-wing.trailing_loss[k]);
             aileron_volume+=stock*chord;
             aileron_inertia+=stock*chord*chord*(mass/area)*.104/3.;
         }
@@ -395,7 +395,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             strip.span=mid;
             strip.area=(y-x)*rib.chord();
             total+=strip.area;
-            if(k>=split)outer_arm+=strip.area*mid;
+            if(k>=split)outer_arm+=strip.area*mid*plan.aileron_share(x,y);
         }
         for(int k=0;k<section_count;++k){
             auto& strip=wing.strip[k];
@@ -495,7 +495,8 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double ratio=center.x/width;
             const double missing=1.-surviving;
             const double clean_cl=plan.lift(incidence);
-            const double deflection=outboard?wing.aileron.angle*(1.-wing.trailing_loss[k]):0.;
+            const double moving=outboard?plan.aileron_share(span_at(plan,k),span_at(plan,k+1)):0.;
+            const double deflection=outboard?wing.aileron.angle*(1.-wing.trailing_loss[k])*moving:0.;
             const double control_cl=(plan.lift(incidence+effectiveness*deflection/radians)-clean_cl)*
                                     strip.attached;
             const double dynamic=.28*std::clamp(strip.attached-attached,-.6,.6)*cl;
@@ -525,7 +526,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             strip.moment=local_lift*std::abs(center.x);
             wing.normal+=local_lift;wing.drag+=strip.drag;wing.moment+=strip.moment;
             if(outboard){
-                const double ratio_arm=strip.area*strip.span/outer_arm;
+                const double ratio_arm=strip.area*strip.span*moving/std::max(1.e-9,outer_arm);
                 wing.control+=ratio_arm*scale*(.72+.28*strip.attached)*projection*(1.-wing.trailing_loss[k]);
             }
         }
@@ -827,7 +828,8 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
             const double u=(j+.5)/depth_cells;
             const double hinge=u<.115?.115:plan.hinge;
             const double deflection=u<.115?(x<plan.slat_start_m?0.:wing.slat.angle):u<plan.hinge?0.:
-                                    part<WingL?(x<plan.flap_start_m?0.:wing.flap.angle):wing.aileron.angle;
+                                    part<WingL?(x<plan.flap_start_m?0.:wing.flap.angle):
+                                    plan.movable_tip(x)?wing.aileron.angle:0.;
             const auto center=surface_point(side,rib.point(side,u),hinge,deflection);
             // Pressure acts on the face, not only its centre. In
             // particular, a chordwise bay on a large aircraft can be

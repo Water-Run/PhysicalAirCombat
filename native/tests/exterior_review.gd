@@ -97,6 +97,33 @@ func inspect_model(id:String,chart:Dictionary)->void:
             elif active!=0:
                 fail(id+" navigation light still on")
             await shot("intake-%d-%s"%[i,tag],aim,Vector3.FORWARD,float(port["size"]))
+    if id=="F-15C":
+        if not stage.inspect(sim,{"loadout":3},id,0,chart,"guide"):
+            fail("could not inspect clean F-15C")
+            return
+        stage.choose_backdrop(3)
+        var target:=Vector3(0.,1.38,-6.07)
+        await shot("cabin-rim",target,Vector3(-.963,.02,-.17),4.83)
+        await shot("cabin-frame",target,Vector3(-.77,.61,.33),4.85)
+        await shot("tail-plan",Vector3(0.,.21,5.45),Vector3.UP,10.)
+        await shot("wing-cut",Vector3(5.477,.12,2.54),Vector3(.34,.92,-.083),4.625)
+        await shot("lip-aft",Vector3(-1.066,.11,-4.623),Vector3(-.54,.617,-.632),3.86)
+        var fraction:=0.
+        for goal in [.48,1.]:
+            for k in 768:
+                var stepped:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"stand",
+                    "steps":2,"buttons":[["canopy",1.]] if k==0 else []})))
+                fraction=stepped.own.canopy
+                if fraction>=goal-.002:
+                    stage.frame=stepped
+                    stage.rig.pose(stepped.own,stepped.state.time,stepped.state)
+                    break
+            if fraction<goal-.002:
+                fail("canopy stalled")
+                return
+            await shot("hood-%03d"%roundi(100.*goal),target+Vector3.UP*.46,Vector3(-.944,.139,.219),4.92)
+        await shot("bay-5",Vector3(.0,.927,-5.398),Vector3(.477,.71,-.126),2.59)
+        stage.choose_backdrop(2)
     if id=="J-12":
         if not stage.inspect(sim,{"loadout":3},id,0,chart,"guide"):
             fail("could not inspect clean J-12")
