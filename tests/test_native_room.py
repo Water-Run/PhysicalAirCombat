@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 import sys
 import contextlib
+import subprocess
+import tempfile
 from websockets.asyncio.server import serve
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -17,7 +19,7 @@ from agent import Client
 async def test(executable):
     keys=key_set()
     log=[]
-    with Simulator() as sim:
+    with Simulator(os.environ.get("PAC_TEST_HOST")) as sim, tempfile.TemporaryDirectory(prefix="pac-room-") as profile:
         room=Room(sim,dict(players=2,scenario=4,weather=0),keys,audit=log.append)
         async with serve(lambda peer:connection(room,peer),"127.0.0.1",0,compression=None) as server:
             port=server.sockets[0].getsockname()[1]
@@ -25,10 +27,12 @@ async def test(executable):
             driver=asyncio.create_task(room.run())
             director=await Client.open(url,keys["director"],role="director",slot=0,name="QA supervisor")
             agent=await Client.open(url,keys["agent"],role="agent",slot=0,name="QA assistant")
-            proc=await asyncio.create_subprocess_exec(str(executable),"--headless","--path",str(ROOT/"native"),
+            flags=getattr(subprocess,"CREATE_NO_WINDOW",0)|getattr(subprocess,"BELOW_NORMAL_PRIORITY_CLASS",0)
+            proc=await asyncio.create_subprocess_exec(str(executable),"--headless","--disable-crash-handler","--path",str(ROOT/"native"),
                 "-s","res://tests/room_client.gd",cwd=ROOT,
                 stdout=asyncio.subprocess.PIPE,stderr=asyncio.subprocess.STDOUT,
-                env={**os.environ,"AC_TEST_KEY":keys["pilot"],"AC_TEST_PORT":str(port)})
+                creationflags=flags,env={**os.environ,"AC_TEST_KEY":keys["pilot"],"AC_TEST_PORT":str(port),
+                    "APPDATA":profile,"LOCALAPPDATA":profile,"XDG_DATA_HOME":profile,"HOME":profile})
             try:
                 for _ in range(470):
                     actor=room.owners.get(0)
