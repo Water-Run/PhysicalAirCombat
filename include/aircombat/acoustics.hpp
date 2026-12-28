@@ -38,9 +38,11 @@ Paths propagate(Vec origin,Vec velocity,Vec receiver,double c,double young,doubl
 struct Metrics {
     unsigned booms=0, flybys=0;
     unsigned contacts=0, pressure_pulses=0, thunder_sources=0, dropped=0;
+    unsigned loose_contacts=0,voice_replacements=0;
     int voices=0;
     double closest_m=0,doppler=0,peak=0;
     double impedance=0,mode_hz=0,plate_hz=0,plate_loss=0,pulse_s=0,wheel_w=0,actuator_w=0,burning_w=0;
+    double sliding_w=0,normal_w=0,loose_sliding_w=0,slide_speed=0;
 };
 
 class Scene {

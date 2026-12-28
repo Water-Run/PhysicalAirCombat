@@ -62,6 +62,12 @@ void slide(){
     const auto contact=strike_floor(body,floor,{-1.,-.5,.7},.54,.37,.001);
     check(contact.impulse.y>0 && contact.impulse.x<0 && body.omega.z<0,"ground contact signs");
     check(energy(body)<energy_in,"friction did work on the body");
+    SurfaceWork work;
+    work.sample(WingL,contact);
+    check(work.normal_j>0. && work.sliding_j>0. && work.speed_work>0.,"lost normal/sliding split");
+    check(std::abs(energy_in-energy(body)-work.normal_j-work.sliding_j)<1.e-6,
+          "sound measurement changed the mechanical energy");
+    check(work.part==WingL && (work.point-contact.point).squared()<1.e-12,"contact source moved");
     // The same taper seen from both ends must have the same area
     // and available compression stroke.
     SkinCell tip,other;
@@ -78,6 +84,8 @@ void slide(){
         Motion sample{{25.,119.,4.+gap},Frame(0,0,0),{0.,-4.,0.},{},{100.,100.,100.},200.};
         const auto before=energy(sample);
         const auto result=strike_floor(sample,floor,{},.034,.22,.002,pressure);
+        check(result.slide_j==0. && result.slide_mps==0.,"vertical compression generated abrasion");
+        if(gap>0. && gap<.008)check(std::abs(result.fraction-gap/.008)<1.e-9,"lost in-step contact time");
         check(sample.velocity.y<=1.e-7 && energy(sample)<=before,"sheet rebound added energy");
         check(std::abs(before-energy(sample)-result.dissipated)<1.e-6,"indentation work ledger");
         return result.impulse.y;

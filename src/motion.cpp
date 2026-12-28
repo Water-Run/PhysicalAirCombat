@@ -123,6 +123,14 @@ void airflow(Motion& body,Vec point,Vec area,Vec wind,double rho,double h){
                                     std::max(0.,-rel.dot(along))/body.inverse_mass(point,along)));
 }
 
+void Patch::measure(Vec before,Vec after,Vec normal){
+    const Vec mean=(before+after)*.5;
+    const Vec tangent=mean-normal*mean.dot(normal);
+    dissipated=std::max(0.,-impulse.dot(mean));
+    slide_j=std::clamp(-impulse.dot(tangent),0.,dissipated);
+    slide_mps=tangent.length();
+}
+
 Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double depth,double h,double crush_pa){
     const Vec n=floor.normal;
     const Vec r=body.basis.world(local);
@@ -131,6 +139,7 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
     const double vn=v.dot(n);
     Patch patch{local,{},std::max(0.,-vn),std::max(0.,-gap),floor.water};
     if(gap+std::min(0.,vn*h)>0.)return patch;
+    if(gap>0. && vn<0. && h>0.)patch.fraction=saturate(gap/(-vn*h));
     const double inverse=body.inverse_mass(local,n);
     if(floor.water) {
         constexpr double density=1024.;
@@ -194,7 +203,7 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
         patch.impulse=(n*j-axis*friction)*share;
     }
     body.apply(local,patch.impulse);
-    patch.dissipated=std::max(0.,-.5*patch.impulse.dot(v+body.point_velocity(local)));
+    patch.measure(v,body.point_velocity(local),n);
     return patch;
 }
 
@@ -211,7 +220,7 @@ Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const 
     const auto v=body.point_velocity(local);
     patch.impulse*=structure.contact_limit(id,local,body.basis.body(patch.impulse)/h,reactions.at(id-Pylon0));
     body.apply(local,patch.impulse);
-    patch.dissipated=std::max(0.,-.5*patch.impulse.dot(v+body.point_velocity(local)));
+    patch.measure(v,body.point_velocity(local),floor.normal);
     return patch;
 }
 

@@ -197,6 +197,16 @@ void World::record(std::string name,const AircraftSlot& actor,int target,int par
                    Weapon weapon,std::optional<Geo> point,double fraction){
     if(history.size()>=1024)history.erase(history.begin(),history.begin()+256);
     history.push_back({tick,actor.id,target,part,std::move(name),value,point.value_or(actor.geo()),weapon,++event_sequence,saturate(fraction)});
+    if(!point || part<0)return;
+    auto& event=history.back();
+    const auto& key=event.name;
+    const bool received=key=="direct" || key=="proximity" || key=="inert_contact" || key=="inert_exit" || key=="ricochet";
+    const auto& body=received && target>=0 && target<int(slots.size())?*slots[target]:actor;
+    const int section=key=="mount_lost"?Pylon0+part:part;
+    if(section>=part_count)return;
+    const auto& member=body.structure.part(section);
+    if(member.active)event.resonator={section,member.half,
+        body.frame().body(Vec::between(body.geo(),*point))-member.center,member.mass,member.plastic_loss};
 }
 
 void World::issue(int id,const InputFrame& input) {
@@ -313,7 +323,7 @@ void World::separate(AircraftSlot& a,double fraction) {
         cloud.serial=++serial;cloud.owner=a.id;
         cloud.origin=a.geo();cloud.wet=a.water_contact;
         cloud.shards.reserve(losses.size());
-        std::array<double,part_count> removed{};
+        std::array<double,part_count> removed{},spent{};
         std::array<Vec,part_count> first{},second{};
         std::vector<int> index;
         std::vector<Debris> sheets;
@@ -321,6 +331,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             if(loss.mass<1.e-8)continue;
             const auto c=loss.center,d=loss.half;
             removed[loss.part]+=loss.mass;
+            spent[loss.part]+=std::max(0.,loss.work);
             first[loss.part]+=c*loss.mass;
             second[loss.part]+=Vec{c.x*c.x+d.x*d.x/3.,c.y*c.y+d.y*d.y/3.,c.z*c.z+d.z*d.z/3.}*loss.mass;
             if(loss.island>=0){
@@ -390,7 +401,10 @@ void World::separate(AircraftSlot& a,double fraction) {
                 return tick-e.tick<=std::max(1,int(std::round(.08*hz))) &&
                        e.name=="shedding" && e.actor==a.id && e.part==id;
             });
-            if(!repeated)record("shedding",a,-1,id,kg,Weapon::none,frame.world(c).added_to(a.geo()),fraction);
+            if(!repeated){
+                record("shedding",a,-1,id,kg,Weapon::none,frame.world(c).added_to(a.geo()),fraction);
+                history.back().resonator={id,h,{},kg,a.structure.part(id).plastic_loss,spent[id]};
+            }
         }
     }
     for(const auto& event:a.structure.take_detached()){
@@ -526,7 +540,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         a.wheels=false;
     }
     Motion body=Motion::flight(f);
-    double peak=0.;
+    double peak=0.,contact_fraction=0.;
     Vec strongest{};
     std::array<double,part_count> work{},opened{};
     bool bearing=false;
@@ -547,6 +561,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
             const auto force=patch.impulse.length();
             if(force<1.e-4)continue;
             const Vec local=body.basis.body(patch.impulse);
+            a.surface_work.sample(part,patch);
             const double prior=section.opened_m2;
             a.dynamics.impulse(arm,local);
             a.structure.crush(part,arm,local,.134+.05*section.half.length(),
@@ -554,7 +569,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
             a.absorb(part,arm,local,patch.dissipated);
             work[part]+=patch.dissipated;
             opened[part]+=std::max(0.,section.opened_m2-prior);
-            if(force>peak){peak=force;first=part;strongest=arm;}
+            if(force>peak){peak=force;first=part;strongest=arm;contact_fraction=patch.fraction;}
             bearing|=part==Keel || part==Nose || part==Tail ||
                      ((part==MotorL || part==MotorR) && section.parent==Keel);
         }
@@ -564,7 +579,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
     f.q_rad_s=body.omega.x;f.r_rad_s=-body.omega.y;f.p_rad_s=-body.omega.z;
     const auto point=body.basis.world(strongest).added_to(body.pos);
     const auto report=[&](const char* key,double value){
-        record(key,a,-1,first,value,Weapon::none,point);
+        record(key,a,-1,first,value,Weapon::none,point,contact_fraction);
         for(int id=0;id<part_count;++id)
             history.back().account(id,work[id],opened[id]);
     };
@@ -586,11 +601,15 @@ void World::advance_actor(AircraftSlot& a){
     if(!a.alive()){
         const bool on_surface=a.flight.wow;
         const double sink=-a.flight.climb_mps;
+        const double before_work=a.contact_energy;
         a.advance_free_body(ground,mission);
         if(!on_surface && a.flight.wow && tick-a.last_scrape>std::max(1,int(std::round(.27*hz)))) {
-            record(a.water_contact?"water":"impact",a,-1,a.impact_part,std::max(0.,sink),
-                   Weapon::none,a.frame().world(a.impact_site).added_to(a.geo()));
-            history.back().deposited=a.contact_energy;
+            const bool measured=!a.water_contact && a.surface_work.peak_j>0.;
+            const auto part=measured?a.surface_work.part:a.impact_part;
+            const auto point=measured?a.surface_work.point:a.impact_site;
+            record(a.water_contact?"water":"impact",a,-1,part,std::max(0.,sink),
+                   Weapon::none,a.frame().world(point).added_to(a.geo()));
+            history.back().deposited=std::max(0.,a.contact_energy-before_work);
             a.last_scrape=tick;
         }
         separate(a,1.);
@@ -647,7 +666,10 @@ void World::update_debris(unsigned previous_serial){
         const double h=fixed_dt/steps;
         bool contact=false;
         double patch_work=0.;
-        struct Exposure { double work=0.; Vec normal{}; };
+        // A corner can separate and hit again. Keep the actual contact
+        // location and time. Erosion is not required for an audible strike.
+        d.surface_work.peak_j=0.;
+        struct Exposure { double work=0.,normal_work=0.,peak=0.,fraction=0.; Vec normal{}; Geo point{}; };
         std::array<Exposure,8> exposure{};
         std::array<Vec,8> support;
         for(int j=0;j<8;++j)support[j]=d.contact_corner(j);
@@ -661,6 +683,13 @@ void World::update_debris(unsigned previous_serial){
                     if(p.dissipated>0.){
                         auto& site=exposure[(j+sub)%8];
                         site.work+=p.dissipated;
+                        site.normal_work+=p.dissipated-p.slide_j;
+                        if(p.dissipated>site.peak){
+                            site.peak=p.dissipated;
+                            site.fraction=(sub+p.fraction)/steps;
+                            site.point=body.basis.world(local).added_to(body.pos);
+                        }
+                        d.surface_work.sample(d.part,p);
                         site.normal+=body.basis.body(floor.normal)*p.dissipated;
                         patch_work+=p.dissipated;
                     }
@@ -692,25 +721,45 @@ void World::update_debris(unsigned previous_serial){
                     const double work=std::max(0.,-.5*impulse.dot(before+body.point_velocity(r)));
                     exposure[corner].normal+=body.basis.body(axis)*work;
                     exposure[corner].work+=work;
+                    exposure[corner].normal_work+=work;
+                    if(work>exposure[corner].peak){
+                        exposure[corner].peak=work;
+                        exposure[corner].fraction=(sub+first.fraction)/steps;
+                        exposure[corner].point=body.basis.world(r).added_to(body.pos);
+                    }
                     contact=true;
                     patch_work+=work;
                 }
             }
             body.integrate(remaining);
         }
+        const auto previous_mask=d.support_mask;
+        d.support_mask=0;
+        int peak_corner=-1;
+        double strike_work=0.;
+        for(int j=0;j<8;++j){
+            const auto& site=exposure[j];
+            if(site.work<=0.)continue;
+            d.support_mask|=1u<<j;
+            if(previous_mask&(1u<<j))continue;
+            strike_work+=floor.water?site.work:site.normal_work;
+            if(peak_corner<0 || site.normal_work>exposure[peak_corner].normal_work)peak_corner=j;
+        }
+        const double resolution=std::clamp(.002*std::min({half.x,half.y,half.z}),.0002,.004);
+        const bool new_strike=peak_corner>=0 && strike_work>d.mass*gravity*resolution;
+        if(new_strike){
+            const auto& hit=exposure[peak_corner];
+            record(floor.water?"water_fragment":"part_impact",at(d.owner),-1,d.part,strike_work,Weapon::none,hit.point,hit.fraction);
+            history.back().deposited=strike_work;
+            history.back().resonator={d.part,half,support[peak_corner],d.mass,0.};
+        }
         if(patch_work>0. && d.work_capacity>0.){
             const auto origin=d.removed_center;
-            bool notified=false;
             for(int j=0;j<8 && d.mass>0.;++j){
                 const auto& site=exposure[j];
                 if(site.work<=0.)continue;
                 auto chips=d.erode(body,support[j]+origin-d.removed_center,site.normal.normalized(),site.work,floor.water);
                 if(chips.shards.empty())continue;
-                if(!notified && d.crush==0.){
-                    record(floor.water?"water_fragment":"part_impact",at(d.owner),-1,d.part,patch_work,Weapon::none,body.pos);
-                    history.back().deposited=patch_work;
-                }
-                notified=true;
                 chips.serial=++serial;
                 wreckage.push_back(std::move(chips));
             }
@@ -721,8 +770,11 @@ void World::update_debris(unsigned previous_serial){
         const double capacity=d.work_capacity>0.?d.work_capacity:section_material(at(d.owner).spec,Pylon0).specific_work()*d.mass*.17;
         if(contact && !(d.work_capacity>0.) && d.crush>capacity){
             auto cloud=splinter(body,d.half,d.part,d.crush,floor.water,mission.seed+d.serial*51U,d.fuel);
-            record(floor.water?"water_fragment":"part_impact",at(d.owner),-1,d.part,d.crush,Weapon::none,d.pos);
-            history.back().deposited=patch_work;
+            if(!new_strike && patch_work>0.){
+                record(floor.water?"water_fragment":"part_impact",at(d.owner),-1,d.part,patch_work,Weapon::none,d.pos);
+                history.back().deposited=patch_work;
+                history.back().resonator={d.part,half,{},d.mass,0.};
+            }
             cloud.serial=++serial;cloud.owner=d.owner;
             wreckage.push_back(std::move(cloud));
             d.mass=0.;
@@ -1057,6 +1109,7 @@ void World::step(){
         actor->worst_patch*=std::exp(-fixed_dt/.161);
         for(auto& sum:actor->contact_work)sum*=std::exp(-fixed_dt/.113);
         actor->contact_energy=0.;
+        actor->surface_work.peak_j=0.;
         if(actor->end!=End::shattered)actor->entry_velocity=actor->velocity();
     }
     for(unsigned i=0;i<slots.size();++i)

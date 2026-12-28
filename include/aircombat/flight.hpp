@@ -81,6 +81,12 @@ struct ReceivedWork {
     double work, opening;
 };
 
+struct ResonatorSample {
+    int part=-1;
+    Vec half{},strike{}; // metres in the struck member's axes
+    double mass_kg=0.,plastic=0.,fracture_j=0.;
+};
+
 struct FlightEvent {
     int tick=0, actor=0, target=-1, part=-1;
     std::string name;
@@ -96,6 +102,7 @@ struct FlightEvent {
     Vec first_axis{};
     std::vector<ReceivedWork> received{};
     JointPulse sound{};
+    ResonatorSample resonator{};
     void account(int receiver_part,double joules,double opening);
 };
 
@@ -244,6 +251,7 @@ struct AircraftSlot {
     double canopy=0,canopy_target=0,life=0,ground_time=0,impact_time=0,previous_sink=0;
     double sweep=0;
     double contact_energy=0.;
+    SurfaceWork surface_work{};
     std::array<double,part_count> contact_work{};
     // Outflow leaves the rigid bodies as a continuum. Do not also
     // count the same kilograms in the mass of a loose tank.
@@ -320,6 +328,8 @@ struct Debris {
     std::vector<LooseCell> cluster{};
     std::vector<int> sheet_rails{};
     Vec cluster_inertia{};
+    SurfaceWork surface_work{};
+    unsigned support_mask=0;
     void measure_cluster();
     FragmentSet erode_cluster(Motion& body,Vec point,Vec normal,double work,bool water);
     Vec contact_corner(int corner) const;
