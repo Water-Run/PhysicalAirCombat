@@ -27,7 +27,7 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
-    var ui_routes:=["--interface-qa","--interface-flight-qa","--reader-qa","--equipment-qa","--firebird-ui-qa","--tank-qa","--landing-qa","--names-qa","--framing-qa","--modal-ui-qa"]
+    var ui_routes:=["--interface-qa","--interface-flight-qa","--reader-qa","--equipment-qa","--firebird-ui-qa","--idf-ui-qa","--tank-qa","--landing-qa","--names-qa","--framing-qa","--modal-ui-qa"]
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
@@ -908,7 +908,7 @@ func _exhibits()->void:
             for i in 1080:fast.advance(1./360.)
             if not ensure(slow.trace==fast.trace and slow.element==fast.element and slow.phase==fast.phase,"step-dependent graph"):return
             if not ensure(absf(fast.balance_error())<.00001 and absf(fast.energy+fast.joules_used-240.)<.000001,"bench energy drift"):return
-            if not ensure(fast.radar()==(code in [6,7,16,26]),"wrong sensor family"):return
+            if not ensure(fast.radar()==(code in [6,7,16,26,30]),"wrong sensor family"):return
             if fast.radar():
                 if not ensure(fast.phase==0. and fast.transmitted>0.,"unexpected radar wheel"):return
             else:
@@ -936,7 +936,7 @@ func _exhibits()->void:
             if not ensure(exhibit.lab.phase==angle,"bench pause ignored"):return
             exhibit._pause()
         await grab("exhibit-"+str(code),4)
-        if code in [2,5,7,15,8,16,26] or code in preload("res://designations.gd").TANK_TYPES:
+        if code in [2,5,7,15,8,16,26,29,30,31] or code in preload("res://designations.gd").TANK_TYPES:
             exhibit.get_node("内构").pressed.emit()
             await grab("exhibit-core-"+str(code),3)
         exhibit.show_section(exhibit.tabs.size()-1)

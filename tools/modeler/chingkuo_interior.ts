@@ -122,14 +122,6 @@ function intake(parent:T.Group,p:ChingKuoFinish,s:number){
   loft(cheek,p.dark,[[-2.234,.009,-.363,-.082,s*.563],[-2.078,.019,-.391,-.072,s*.559],
     [-1.95,.016,-.395,-.064,s*.521]],26);
   rod(cheek,p.steel,[s*.554,-.383,-2.23],[s*.594,-.056,-2.194],.007,.008,10);
-  const marking=(z:number,y:number):V=>{
-    const row=station(shell.barrel as Station[],z);
-    const v=(2*y-row[2]-row[3])/(row[3]-row[2]);
-    return sectionPoint(row,s*Math.acos(v));
-  };
-  const r=marking(-2.763,-.147),q=marking(-2.438,-.261),t=marking(-2.763,-.387);
-  const stripe=[r,q,t].map(([x,y,z])=>[x+s*.004,y,z] as V);
-  for(let i=0;i<2;i++)rod(cheek,p.stripe,stripe[i],stripe[i+1],.017,.017,11);
   const box_=group(cheek,"air inlet beacon");
   bulb(box_,p.blueMetal,[s*1.243,-.173,-1.863],[.023,.039,.087],15);
   bulb(box_,s<0?p.stripe:p.dark,[s*1.261,-.165,-1.86],[.018,.029,.068],14);

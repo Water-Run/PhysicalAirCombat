@@ -57,7 +57,7 @@ export class ChingKuo {
     const mid=paint(centre,a,b);
     clearIntakes(mid);
     paint(aft,b,BARREL[1]);
-    const pitot=group(front,"pitot head",[0,-.629,-7.958]);
+    const pitot=group(front,"pitot head",[0,-.639,-7.958]);
     rod(pitot,p.radome,[0,0,.054],[0,0,-.082],.025,.014,20);
     rod(pitot,p.steel,[0,0,-.078],[0,0,-.382],.014,.008,16);
     rod(pitot,p.chrome,[0,0,-.38],[0,0,spec.nose_m+7.958],.008,.004,16);
@@ -219,8 +219,8 @@ export class ChingKuo {
     const pin=shell.tailPin;
     const root:V=[s*pin[0],pin[1],pin[2]];
     const axle=new T.Vector3(1,s*shell.tailSlope,0).normalize();
-    rod(socket,p.blueMetal,[s*.999,.042,root[2]],[s*1.24,.006,root[2]],.071,.053,26);
-    rod(socket,p.steel,[s*1.125,.022,root[2]],[s*1.186,.014,root[2]],.086,.076,28);
+    rod(socket,p.blueMetal,[s*.999,.094,root[2]],[s*1.24,.062,root[2]],.071,.053,26);
+    rod(socket,p.steel,[s*1.125,.077,root[2]],[s*1.186,.069,root[2]],.086,.076,28);
     const pivot=group(this.parts[9+index],"stabilator",root);
     pivot.userData.axis=axle.toArray();pivot.userData.side=s;
     foil(pivot,p.upper,shell.tailplane as Rib[],s,{pivot:root,uvScale:3.201,chordUV:true});

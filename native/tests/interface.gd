@@ -47,8 +47,8 @@ func run(workflow:Node)->void:
     if "--tank-qa" in app.arguments:
         await _tank_route("--tank-eagle" in app.arguments)
         return
-    if "--firebird-ui-qa" in app.arguments:
-        await _firebird_route()
+    if "--firebird-ui-qa" in app.arguments or "--idf-ui-qa" in app.arguments:
+        await _fighter_route("--idf-ui-qa" in app.arguments)
         return
     if "--equipment-qa" in app.arguments:
         await _equipment_route()
@@ -361,23 +361,25 @@ func _select(field:OptionButton,key:Variant)->bool:
             return true
     return qa.ensure(false,"choice missing "+str(key)+" in "+field.name)
 
-func _firebird_route()->void:
-    const ID:="J-10A"
+func _fighter_route(idf:bool)->void:
+    var ID:="F-CK-1A" if idf else "J-10A"
+    var prefix:="idf-" if idf else "j10-"
     const VIEW=preload("res://inspection.gd")
     app.preferences.language="zh_CN"
     app.preferences.palette=1
     app.preferences.accent=0
     app.preferences.stats_mode=0
+    app.preferences.mirror=true
     app._save_settings()
     await app.get_tree().process_frame
     h.redraw_page()
-    if not qa.ensure(ID in h.aircraft_options and ID in h.catalog,"J-10A player/exterior not installed"):return
+    if not qa.ensure(ID in h.aircraft_options and ID in h.catalog,ID+" player/exterior not installed"):return
     var pilot:OptionButton=h.page.get_node("PilotAircraft")
     if not _select(pilot,ID):return
-    if not qa.ensure(h.model==ID and app.selection.aircraft==ID and h.page.get_node("PilotAircraft").text=="歼-10A 猛龙","pilot/model title mismatch"):return
+    if not qa.ensure(h.model==ID and app.selection.aircraft==ID and h.page.get_node("PilotAircraft").text==(N.title(ID) if idf else "歼-10A 猛龙"),"pilot/model title mismatch"):return
     var current:Button=h.page.find_child(ID,true,false)
     if not qa.ensure(current!=null and current.tooltip_text==N.full_name(ID),"aircraft strip missing"):return
-    await _shot("j10-home",15)
+    await _shot(prefix+"home",15)
     var eye:Camera3D=app.flight.camera
     var craft:Node3D=app.flight.ownship
     var visible_zone:Rect2=app.flight.camera.preview_area.grow(2.)
@@ -391,7 +393,7 @@ func _firebird_route()->void:
     if not qa.ensure(catalog_item!=null and catalog_item.text==N.title(ID),"hangar id"):return
     catalog_item.pressed.emit()
     if not qa.ensure(h.primary.text=="选择这架飞机" and app.bay.rig.id==ID and app.bay.rig.flight_deck!=null,"hangar cockpit missing"):return
-    await _shot("j10-hangar",6)
+    await _shot(prefix+"hangar",6)
     h._navigate(6)
     if not qa.ensure(h.page.get_node("LoadoutAircraft").text==N.short_name(ID),"loadout short name"):return
     var fit:Dictionary=h._stores_for(app.selection)
@@ -402,15 +404,33 @@ func _firebird_route()->void:
         if not qa.ensure(field!=null and field.get_item_metadata(field.selected)==fit.stations[k],"station display "+str(k)):return
         if not qa.ensure(field.position.y>last_x,"inner to outer station order"):return
         last_x=field.position.y
-    await _shot("j10-loadout")
+    if idf:
+        if not qa.ensure(fit.stations==[0,0,0,0,29,29,30,30],"IDF preset"):return
+        if not _select(h.page.get_node("station_6"),0):return
+        if not qa.ensure(app.selection.stations[7]==30 and not h.page.get_node("station_7").disabled,"rear tandem changed by left/right lock"):return
+        if not _select(h.page.get_node("station_7"),0):return
+        if not _select(h.page.get_node("station_6"),30):return
+        if not qa.ensure(app.selection.stations[7]==0,"implicit tandem mirroring"):return
+        if not _select(h.page.get_node("station_7"),30):return
+        if not _select(h.page.get_node("station_2"),31):return
+        if not qa.ensure(app.selection.stations[3]==31,"lost wing mirroring"):return
+        h.page.get_node("TankTab").pressed.emit()
+        if not _select(h.page.get_node("WingTank0"),28):return
+        h.page.get_node("ExternalFuelValue").value=75.
+        fit=h._stores_for(app.selection)
+        if not qa.ensure(fit.stations==[28,28,31,31,29,29,30,30] and fit.externalFuel==.75,"IDF wing tanks"):return
+        await _shot(prefix+"tanks",7)
+        h.page.get_node("StationTab").pressed.emit()
+    await _shot(prefix+"loadout")
     var snapshot:Dictionary=app.selection.duplicate(true)
     h._navigate(9)
     var trial=h.page.get_node("Sandbox")
     if not _select(trial.settings.get_node("TrialAircraft"),ID):return
-    if not qa.ensure(trial.studio.rig.id==ID and trial.studio.frame.own.gear>.99,"J-10A trial gear"):return
-    await _shot("j10-trial",7)
+    if not qa.ensure(trial.studio.rig.id==ID and trial.studio.frame.own.gear>.99,ID+" trial gear"):return
+    await _shot(prefix+"trial",7)
     h._navigate(4)
-    for word in ["歼十","猛龙","火鸟","Firebird","J10A","殲-10A"]:
+    var aliases:=["IDF","FCK1A","经国号","經國號","Ching-kuo"] if idf else ["歼十","猛龙","火鸟","Firebird","J10A","殲-10A"]
+    for word in aliases:
         h.shelf.query.text=word
         h.shelf.render()
         if not qa.ensure(h.shelf.first=="air/"+ID,"airframe search "+word+" -> "+h.shelf.first):return
@@ -418,22 +438,23 @@ func _firebird_route()->void:
     h.shelf.render()
     h._pick_entry("air/"+ID)
     var guide=h.reader.get_node("AircraftGuide")
-    if not qa.ensure(guide.stage.rig.id==ID and guide.links.has(4) and guide.links.has(3) and guide.links.has(2),"J-10A equipment links"):return
-    await _shot("j10-guide",9)
+    if not qa.ensure(guide.stage.rig.id==ID and guide.links.has(4) and guide.links.has(3) and guide.links.has(2),ID+" equipment links"):return
+    await _shot(prefix+"guide",9)
     for index in [2,3,4]:
         var target:String=guide.links[index]
         guide.show_section(index)
         guide.follow.emit("wiki/"+target)
         var article=h.reader.get_node("WikiPage")
-        if not qa.ensure(article.specimen!=null and article.specimen.parts>0,"missing J-10A device "+target):return
-        await _shot("j10-"+target)
+        if not qa.ensure(article.get("specimen")!=null and article.specimen.parts>0,"missing "+ID+" device "+target):return
+        await _shot(prefix+target)
         article.follow.emit("back")
         guide=h.reader.get_node("AircraftGuide")
-        if not qa.ensure(guide.current==index,"J-10A article lost its source tab"):return
-    h._pick_entry("wiki/canard")
-    await _shot("j10-canard")
+        if not qa.ensure(guide.current==index,ID+" article lost its source tab"):return
+    if not idf:
+        h._pick_entry("wiki/canard")
+        await _shot(prefix+"canard")
     h._navigate(0)
-    if not qa.ensure(snapshot==app.selection,"J-10A guide or trial changed plan"):return
+    if not qa.ensure(snapshot==app.selection,ID+" guide or trial changed plan"):return
     app.selection.scenario=0
     app.selection.weather=0
     app.selection.hour=10.
@@ -441,30 +462,33 @@ func _firebird_route()->void:
     for i in 3800:
         if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
         await app.get_tree().process_frame
-    if not qa.ensure(app.mode==app.State.LOCAL and app.frame.own.id==ID and app.frame.hz==480,"J-10A flight unavailable"):return
+    if not qa.ensure(app.mode==app.State.LOCAL and app.frame.own.id==ID and app.frame.hz==480,ID+" flight unavailable"):return
     var deck=app.flight.ownship.flight_deck
-    if not qa.ensure(deck!=null and deck.foreplane_panel and deck.metric and deck.instrument.chinese,"J-10A pilot panel"):return
-    if not qa.ensure(app.frame.own.motors.size()==app.home.charts[ID].engine_count,"J-10A engine count"):return
+    if not qa.ensure(deck!=null,"missing cockpit"):return
+    if idf:
+        if not qa.ensure(deck.chingkuo_panel and deck.displays.size()==4 and deck.needles.size()>=12,"IDF pilot panel"):return
+    elif not qa.ensure(deck.foreplane_panel and deck.metric and deck.instrument.chinese,ID+" pilot panel"):return
+    if not qa.ensure(app.frame.own.motors.size()==app.home.charts[ID].engine_count,ID+" engine count"):return
     app._command("camera",0.)
-    await _shot("j10-cockpit",16)
+    await _shot(prefix+"cockpit",16)
     app._command("camera",2.)
-    await _shot("j10-airborne",14)
+    await _shot(prefix+"airborne",14)
     app._command("pause")
     var tick:int=app.frame.tick
     var pause=app.hud.pause_sheet
     pause._change(1)
     for index in [9,10]:
         pause._select_part(index)
-        if not qa.ensure(pause.part_numbers.has(index) and VIEW.label(index,ID).ends_with("鸭翼"),"foreplane in inspection"):return
-    await _shot("j10-controls",8)
+        if not qa.ensure(pause.part_numbers.has(index) and VIEW.label(index,ID).ends_with("平尾" if idf else "鸭翼"),"pitch surface in inspection"):return
+    await _shot(prefix+"controls",8)
     app._command("replay")
-    if not qa.ensure(app.mode==app.State.REPLAY,"J-10A replay"):return
+    if not qa.ensure(app.mode==app.State.REPLAY,ID+" replay"):return
     app.playback.playing=false
     app.playback.seek(app.playback.ticks.size()-1)
-    if not qa.ensure(app.playback.frame.own.id==ID and app.playback.frame.tick==tick,"J-10A replay state"):return
-    await _shot("j10-replay")
+    if not qa.ensure(app.playback.frame.own.id==ID and app.playback.frame.tick==tick,ID+" replay state"):return
+    await _shot(prefix+"replay")
     app._end_replay()
-    print("FIREBIRD UI COMPLETE  ",tick," ticks, errors ",app.error_count)
+    print("IDF UI COMPLETE  " if idf else "FIREBIRD UI COMPLETE  ",tick," ticks, errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)
 
 func _compare_tanks(rig:Node,own:Dictionary,count:int,section:bool)->bool:

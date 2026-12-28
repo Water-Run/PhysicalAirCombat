@@ -243,7 +243,8 @@ function pan(root:T.Group,p:ChingKuoFinish){
       box(shell_,p.blueMetal,[s*.457,-.369,z],[.05,.055,.022],.007);
       rod(shell_,p.chrome,[s*.441,-.353,z],[s*.441,-.337,z],.005,.004,9);
     }
-    box(shell_,p.cockpit,[s*.383,-.722,-.089],[.264,.472,1.192],.023);
+    box(shell_,p.cockpit,[s*.383,-.757,-.089],[.264,.4,1.192],.023);
+    box(shell_,p.cockpit,[s*.383,-.548,.155],[.264,.122,.691],.02);
     box(shell_,p.black,[s*.181,-.715,-.618],[.191,.032,.571],.012);
     for(let i=0;i<13;i++)box(shell_,p.blueMetal,[s*.181,-.695,-.867+i*.042],[.18,.011,.021],.003);
     const pedal=group(shell_,"rudder pedal",[s*.181,-.694,-.727]);
@@ -281,17 +282,17 @@ function controls(root:T.Group,p:ChingKuoFinish){
   bulb(stick,p.stripe,[-.033,.248,.022],[.013,.013,.01],17);
   bulb(stick,p.dark,[-.027,.212,.022],[.016,.014,.011],15);
   box(root,p.black,[.334,-.466,.048],[.166,.059,.213],.021);
-  const deck=group(root,"engine instruments",[.351,-.459,-.436]);
+  const deck=group(root,"engine instruments",[.351,-.442,-.456]);
   deck.rotation.x=-.956;
-  box(deck,p.cockpit,[0,-.03,0],[.191,.382,.056],.019);
+  box(deck,p.cockpit,[0,-.025,0],[.191,.364,.056],.018);
   for(let i=0;i<2;i++){
     const x=(i-.5)*.083;
     indicator(deck,p,"rpm"+i,[x,.062,.031],.034,"N2 %",120,6);
     indicator(deck,p,"egt"+i,[x,-.024,.031],.034,"100 C",12,6);
-    indicator(deck,p,"oil"+i,[x,-.109,.031],.027,"PSI",120,6);
+    indicator(deck,p,"oil"+i,[x,-.104,.031],.027,"PSI",120,6);
     indicator(deck,p,"hyd"+i,[x,.129,.031],.023,"100 PSI",40,4);
   }
-  placard(deck,"ENGINE   L   /   R",[0,-.177,.03],.153,.015);
+  placard(deck,"ENGINE   L   /   R",[0,-.157,.03],.153,.015);
   const under=group(root,"gear console",[-.355,-.464,-.5]);
   under.rotation.x=-.892;
   box(under,p.cockpit,[0,-.019,0],[.181,.27,.057],.014);

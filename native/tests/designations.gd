@@ -57,7 +57,7 @@ func _initialize()->void:
     check(DIR.score(j10,"歼十")>DIR.score(j12,"歼十"),"short alias outranked by prefix")
     for lang in N.LOCALES:
         N.configure({"language":lang,"naming":2})
-        for pair in [["MiG-29A","mig29",18],["J-10A","j10",24],["J-8I","j8",27]]:
+        for pair in [["MiG-29A","mig29",18],["J-10A","j10",24],["J-8I","j8",27],["F-CK-1A","idf",28]]:
             if pair[2]>=N.STORES.size():continue
             var id:String=pair[0]
             var air:=["air/"+id,"机体",N.full_name(id),N.keywords(id)+" 飞机 历史 内构",N.keywords(id)]
@@ -68,7 +68,7 @@ func _initialize()->void:
     for lang in translations:
         N.configure({"language":lang,"naming":2})
         check(N.title("J-10A").ends_with(translations[lang]),"J-10A language "+lang)
-    var codes:=["J-10A","F-20","MiG-29A","F-15C","J-7G","J-12","B737-800","F-5A","A340-313","FA-18A"]
+    var codes:=["J-8I","F-CK-1A","J-10A","F-20","MiG-29A","F-15C","J-7G","J-12","B737-800","F-5A","A340-313","FA-18A"]
     for lang in N.LOCALES:
         for mode in N.OPTIONS.size():
             N.configure({"language":lang,"naming":mode})

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends "res://equipment_model.gd"
 ## Visual arrangement only. No beam-forming or sensor simulation here.
-const FINISHES:={"F-15C":"b58751","F-20":"9c8667","J-7G":"929d71","MiG-29A":"758e86","J-10A":"9a8167","J-8I":"8a9476"}
+const FINISHES:={"F-15C":"b58751","F-20":"9c8667","J-7G":"929d71","MiG-29A":"758e86","J-10A":"9a8167","J-8I":"8a9476","F-CK-1A":"ae9368"}
 var sweep:=0.
 var frequency:=0.
 var dish:=false
@@ -15,7 +15,7 @@ func build(code:String,fit:Dictionary)->void:
     sweep=fit.sweep
     frequency=fit.rate
     dish=code in ["MiG-29A","J-8I"]
-    var small:=code=="J-7G"
+    var small:=code in ["J-7G","F-CK-1A"]
     var plating:String=FINISHES[code]
     labels=["反射面" if dish else "天线面","俯仰支承","方位转台"]
     # Scale the complete assembly to its fitted installation envelope.

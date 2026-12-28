@@ -74,7 +74,7 @@
       <location unit="IN">
         <x>38.66141732</x>
         <y>-191.3779528</y>
-        <z>0.8267716535</z>
+        <z>1.88976378</z>
       </location>
     </pointmass>
     <pointmass name="station-6">
@@ -82,7 +82,7 @@
       <location unit="IN">
         <x>38.66141732</x>
         <y>191.3779528</y>
-        <z>0.8267716535</z>
+        <z>1.88976378</z>
       </location>
     </pointmass>
     <pointmass name="station-7">

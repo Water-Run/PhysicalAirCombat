@@ -91,6 +91,12 @@ function fuselage(){
     c.fillStyle="#ded9c6";c.font="bold 12px Noto Sans SC";c.textAlign="center";c.fillText("救援",0,27);
     c.restore();
     roundel(c,u(-2.909),22,40);
+    // The induction warning is printed, not a rod standing clear of the skin.
+    c.strokeStyle="#813530";c.lineWidth=8;
+    c.beginPath();c.moveTo(u(-2.794),46);c.lineTo(u(-2.457),94);
+    c.lineTo(u(-2.794),155);c.stroke();
+    c.fillStyle="#5f3029";c.font="bold 14px IBM Plex Sans, Noto Sans SC";
+    c.textAlign="center";c.fillText("DANGER",u(-2.69),104,65);
     c.restore();
   }
   // One radome surface for the upper and lower halves of the tapered nose.
