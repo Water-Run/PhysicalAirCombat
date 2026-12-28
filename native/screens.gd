@@ -13,6 +13,7 @@ const MODES_ZH := ["导航","搜索","竖扫","格斗","头瞄","截获","对地
 var russian:=false
 var chinese:=false
 var metric:=false
+var metric_fuel_scale_kg:=2100.
 var fulcrum:=preload("res://mig_display.gd").new()
 var s:Dictionary={}
 var p:Dictionary={}
@@ -208,7 +209,7 @@ func _engine() -> void:
     var readings:Array=[a.n2,a.egt,s.pressure[0]*210.,s.fuel,s.volts] if russian else [
         a.n2,a.egt,a.flow,a.oil,s.fuel] if metric else [
         a.n2,a.egt,a.flow*2.20462,a.oil,s.fuel*2.20462]
-    var maxima: Array=[100.,920.,210.,3400.,29.] if russian else [100.,990.,4500.,82.,2100.] if metric else [100.,990.,9200.,82.,4520.]
+    var maxima: Array=[100.,920.,210.,3400.,29.] if russian else [100.,990.,4500.,82.,metric_fuel_scale_kg] if metric else [100.,990.,9200.,82.,4520.]
     var right: Array=[b.n2,b.egt,s.pressure[1]*210.]
     for k in 5:
         var y:=52.+101.*k

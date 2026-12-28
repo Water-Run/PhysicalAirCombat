@@ -17,6 +17,7 @@ var photometry:ShaderMaterial
 var brilliance:=1.
 var mig:=false
 var metric:=false
+var foreplane_panel:=false
 var sheet:SubViewport
 var instrument:Control
 var asset:Node3D
@@ -33,7 +34,8 @@ var displays:Array[ShaderMaterial]=[]
 
 func open(model:String) -> void:
     mig=model=="MiG-29A"
-    metric=model in ["MiG-29A","J-7G"]
+    foreplane_panel=model=="J-10A"
+    metric=model in ["MiG-29A","J-7G","J-10A"]
     sheet=SubViewport.new()
     sheet.size=Vector2i(1024,1536)
     sheet.disable_3d=true
@@ -42,8 +44,9 @@ func open(model:String) -> void:
     add_child(sheet)
     instrument=SCREENS.new()
     instrument.russian=mig
-    instrument.chinese=model=="J-7G"
-    instrument.metric=model in ["MiG-29A","J-7G"]
+    instrument.chinese=model in ["J-7G","J-10A"]
+    instrument.metric=metric
+    if foreplane_panel:instrument.metric_fuel_scale_kg=3860.
     instrument.size=Vector2(sheet.size)
     sheet.add_child(instrument)
     var pack:PackedScene=load("res://generated/"+model+".pit.scn")
@@ -67,7 +70,9 @@ func _scan(node:Node3D) -> void:
         var shader:ShaderMaterial=node.get_active_material(0)
         displays.append(shader)
         shader.set_shader_parameter("screen_tex",sheet.get_texture())
-        shader.set_shader_parameter("screen_rect",REGIONS[mat])
+        # The single-seat J-10A has a dedicated attitude screen beside
+        # navigation and engine screens, not a four-instrument mosaic.
+        shader.set_shader_parameter("screen_rect",Vector4(0,0,.5,1./3.) if foreplane_panel and mat=="primary" else REGIONS[mat])
     if mat in ["engraving","legend"] and node is MeshInstance3D:
         backlit.append(node)
     if mat=="green lights":
