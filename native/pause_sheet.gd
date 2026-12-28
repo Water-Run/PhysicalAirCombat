@@ -90,7 +90,7 @@ func _controls(x:float,y:float,w:float)->void:
             kind,item[2],17)
         btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
         btn.disabled=online and code=="restart"
-        if code=="agent":btn.tooltip_text="打开多模态飞行智能体（DSH 内核）  Ctrl+Shift+A"
+        if code=="agent":btn.tooltip_text="打开多模态飞行智能体（DSH 内核）  反引号  `"
 
 func _quick()->void:
     quick=not quick

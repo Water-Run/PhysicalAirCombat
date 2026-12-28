@@ -93,6 +93,14 @@ func open(dsh_runtime: Node, main_app: Node, ctx_tag: String, day_mode: bool) ->
 	if is_instance_valid(_input):
 		_input.grab_focus()
 
+func step_back() -> void:
+	if is_instance_valid(_file_dialog) and _file_dialog.visible:
+		_file_dialog.hide()
+	elif history_open:
+		_toggle_history()
+	else:
+		close_panel()
+
 func close_panel() -> void:
 	if is_instance_valid(_file_dialog) and _file_dialog.visible:
 		_file_dialog.hide()

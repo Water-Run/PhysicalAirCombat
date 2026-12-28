@@ -1342,7 +1342,9 @@ func capture_agent_screenshot()->Image:
     if was_open:agent_panel.visible=false
     await RenderingServer.frame_post_draw
     await RenderingServer.frame_post_draw
-    var img:=get_viewport().get_texture().get_image()
+    var img:Image
+    if dsh!=null and dsh.tools.capture_allowed() and not (is_instance_valid(agent_panel) and agent_panel.visible):
+        img=get_viewport().get_texture().get_image()
     if was_open and is_instance_valid(agent_panel):
         agent_panel.visible=true
         layer.move_child(agent_panel,layer.get_child_count()-1)
@@ -1350,26 +1352,55 @@ func capture_agent_screenshot()->Image:
 
 func _attach_viewport_screenshot()->void:
     if dsh==null or not is_instance_valid(agent_panel):return
-    var img:=await capture_agent_screenshot()
-    if img==null or img.is_empty():
-        _notice("无法截取当前画面")
+    var snap:Dictionary=await dsh.commands.dispatch("capture_screenshot",{"label":"manual"},"dsh")
+    if not snap.get("ok",false):
+        _notice(snap.get("error","无法截取当前画面"))
         return
-    var label:="replay_frame" if mode==State.REPLAY else "flight_pause" if mode==State.PAUSE else "home_preview"
-    var att:Dictionary=dsh.session.store_image(img,label)
-    if not att.is_empty():
-        agent_panel.add_image_attachment(att)
+    if is_instance_valid(agent_panel) and agent_panel.visible:
+        agent_panel.add_image_attachment(snap.attachments[0])
+
+func _overlay_input(e:InputEvent)->bool:
+    # Keep the keyboard back action, system back and the visible draw order
+    # in sync. A captured key must not toggle pause or close a parent page.
+    var key:=e as InputEventKey
+    var escape:=key!=null and key.keycode==KEY_ESCAPE
+    var press:=key!=null and key.pressed and not key.echo
+    if is_instance_valid(exit_dialog):
+        if escape and press:_cancel_exit()
+        return escape
+    if command_console.is_inside_tree() and command_console.visible:
+        return command_console.receive(e)
+    if is_instance_valid(guide):
+        if escape and press:_guide()
+        return escape
+    if is_instance_valid(binding_sheet):return binding_sheet.receive(e)
+    if is_instance_valid(llm_modal):
+        if escape and press:
+            _close_llm_modal()
+            _open_agent()
+        return escape
+    if key!=null and not DRIVER.HARDWARE.system_key(key):
+        var grave:=key.keycode==KEY_QUOTELEFT or key.physical_keycode==KEY_QUOTELEFT
+        if grave and key.alt_pressed and not key.ctrl_pressed and not key.shift_pressed:
+            if press and command_console.is_inside_tree():command_console.show_console()
+            return true
+        if (grave and not key.alt_pressed and not key.ctrl_pressed and not key.shift_pressed) or (
+                key.keycode==KEY_A and key.ctrl_pressed and key.shift_pressed and not key.alt_pressed):
+            if press:
+                if is_instance_valid(agent_panel) and agent_panel.visible:close_agent_panel()
+                else:_open_agent()
+            return true
+    if escape and is_instance_valid(agent_panel) and agent_panel.visible:
+        if press:agent_panel.step_back()
+        return true
+    return false
 
 func _input(e:InputEvent)->void:
-    if is_instance_valid(guide):
-        if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
-            _guide()
-            get_viewport().set_input_as_handled()
+    if _overlay_input(e):
+        get_viewport().set_input_as_handled()
         return
-    if command_console.is_inside_tree() and not is_instance_valid(exit_dialog):
-        if command_console.receive(e):
-            get_viewport().set_input_as_handled()
-            return
-        if command_console.visible:return
+    if is_instance_valid(exit_dialog) or command_console.visible or is_instance_valid(guide) or is_instance_valid(binding_sheet) or is_instance_valid(llm_modal) or (is_instance_valid(agent_panel) and agent_panel.visible):
+        return
     if mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud):
         if hud.apps.receive(e):
             get_viewport().set_input_as_handled()
@@ -1380,11 +1411,6 @@ func _input(e:InputEvent)->void:
                 right_start=-1
                 driver.head_drag=free_look
             if not e is InputEventKey or e.pressed:return
-    if is_instance_valid(exit_dialog):
-        if e is InputEventKey and e.pressed and e.keycode==KEY_ESCAPE:
-            _cancel_exit()
-            get_viewport().set_input_as_handled()
-        return
     if e is InputEventKey and DRIVER.HARDWARE.system_key(e):
         if not e.pressed:driver.hotas.handle(e)
         return
@@ -1397,25 +1423,6 @@ func _input(e:InputEvent)->void:
         return
     if mode==State.TOUR:
         if tour.receive(e):get_viewport().set_input_as_handled()
-        return
-    if is_instance_valid(binding_sheet):
-        if binding_sheet.receive(e):get_viewport().set_input_as_handled()
-        return
-    if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_A and e.ctrl_pressed and e.shift_pressed:
-        if is_instance_valid(agent_panel) and agent_panel.visible:close_agent_panel()
-        else:_open_agent()
-        get_viewport().set_input_as_handled()
-        return
-    if is_instance_valid(llm_modal):
-        if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
-            _close_llm_modal()
-            _open_agent()
-            get_viewport().set_input_as_handled()
-        return
-    if is_instance_valid(agent_panel) and agent_panel.visible:
-        if e is InputEventKey and e.pressed and not e.echo and e.keycode==KEY_ESCAPE:
-            close_agent_panel()
-            get_viewport().set_input_as_handled()
         return
     if mode==State.REPLAY:
         if playback.control(e):get_viewport().set_input_as_handled()
@@ -1499,8 +1506,12 @@ func _notification(what:int)->void:
     if what==NOTIFICATION_APPLICATION_FOCUS_OUT and driver!=null:
         _unlock_pointer()
         driver.clear_held()
-        if mode==State.LOCAL and not script_test and driver.pause_on_focus_loss:_toggle_pause()
-    if what==NOTIFICATION_WM_GO_BACK_REQUEST and is_instance_valid(exit_dialog):_cancel_exit();return
+        if mode==State.LOCAL and not command_console.visible and not script_test and driver.pause_on_focus_loss:_toggle_pause()
+    if what==NOTIFICATION_WM_GO_BACK_REQUEST:
+        var back:=InputEventKey.new()
+        back.keycode=KEY_ESCAPE
+        back.pressed=true
+        if _overlay_input(back):return
     if what==NOTIFICATION_WM_GO_BACK_REQUEST and mode in [State.LOCAL,State.REMOTE,State.PAUSE]:
         if map!=null and map.visible:map.hide()
         elif hud!=null and hud.panel_open:hud.set_panel(false)
@@ -1518,12 +1529,14 @@ func _confirm_exit()->void:
     if is_instance_valid(driver):driver.clear_held()
     exit_return=get_viewport().gui_get_focus_owner()
     _unlock_pointer()
-    resume_on_cancel=mode==State.LOCAL
+    resume_on_cancel=mode==State.LOCAL and not command_console.visible
     if resume_on_cancel:_toggle_pause()
     exit_dialog=Control.new()
     exit_dialog.name="QuitConfirmation"
     exit_dialog.z_index=3800
-    C.full(layer,exit_dialog)
+    # A CanvasLayer always draws above the normal menu, even at a
+    # lower z_index. Parent the modal to the active full-screen layer.
+    C.full(command_console.sheet if command_console.visible else layer,exit_dialog)
     var scrim:=ColorRect.new()
     scrim.color=Color("090b108c")
     C.full(exit_dialog,scrim)

@@ -760,10 +760,10 @@ const SHORTCUT_ROWS:=[
         ["襟翼 / 减速板","F  /  B"],["灭火 / 弹射","Ctrl + 1 / 2    Ctrl + E ×3 或 J 按住三秒"],
         ["航电与训练",""],["主模式","1  –  7"],["导航点 / 返航","N  /  Ctrl+I"],["雷达 / 锁定","R  /  Enter"],
         ["切换航迹 / 挂载","Ctrl + Tab  /  C"],["总保险 / 发射","Shift+S  /  Space"],["热焰弹 / 箔条","Alt+D / Ctrl+D"],
-        ["抛弃外挂","Ctrl + J"],["观察和界面",""],["界面面板","Tab 轮换，Tab + 0–9 直达"],["小程序管理","Ctrl + Shift + U"],["机体显示","/ 点按轮换，双击还原，长按选择"],["飞行控制台","反引号  `"],["座舱 / 环视 / 尾随","F1   F2   F3"],
+        ["抛弃外挂","Ctrl + J"],["观察和界面",""],["界面面板","Tab 轮换，Tab + 0–9 直达"],["小程序管理","Ctrl + Shift + U"],["机体显示","/ 点按轮换，双击还原，长按选择"],["飞行控制台","Alt + `"],["座舱 / 环视 / 尾随","F1   F2   F3"],
         ["飞越 / 仪表 / 翼尖","F4   F5   F6"],["电影 / 长焦 / 伴飞","F7   F8   F9"],["俯瞰 / 塔台 / 机腹","F10   F11   F12"],["主体前进 / 后退","Shift / Ctrl + F键"],["主体列表","Ctrl+Shift + F键"],["摄影 / 电影切镜","Shift+P / Shift+N"],["环视 / 缩放","右键单击 / 滚轮"],["退出环视","长按右键 / Esc"],["控制面板 / 地图","\\  /  Ctrl+M"],
         ["全屏 / 操纵轴","Alt+Enter  /  Alt+X"],["界面显隐 / 截图","Shift+I  /  Ctrl+K"],["鼠标操纵 / 回中","Alt+J  /  Num 5"],
-        ["智能体面板","Ctrl + Shift + A"],
+        ["智能体面板","反引号  `"],
         ["暂停","Esc  /  P"],["手柄",""],["飞行 / 视线","左摇杆 / 右摇杆"],["方向舵 / 油门","肩键 / 十字键上下"],
         ["发射 / 轮刹","RT  /  LT"],["锁定 / 热焰弹","A  /  B"],["切换挂载 / 航迹","X  /  Y"],
         ["起落架 / 襟翼","十字键左右"],["暂停 / 视角","Start / Back"]]
@@ -1030,7 +1030,7 @@ func _hero()->void:
         C.place(page,diagram,48.,192.,side-96.,size.y-335.)
         C.label(page,"联机大厅",57.,95.,side-124.,77.,37,C.INK,1)
         C.label(page,"房间由服务器同步飞行状态。飞行员可以接管 Agent 驾驶的座位。",61.,size.y-104.,side-92.,46.,17,C.MUTED)
-        C.label(page,"WEBSOCKET   /   720 HZ",61.,size.y-60.,side-95.,36.,15,C.PALE,2)
+        C.label(page,"WEBSOCKET   /   480 HZ",61.,size.y-60.,side-95.,36.,15,C.PALE,2)
     elif section==3:
         if agent_open:
             var llm_view:=preload("res://llm_settings.gd").new()
@@ -1176,7 +1176,7 @@ func redraw_page()->void:
         if i==4:
             var ai_btn:=C.button(page,"智能体",right_x,0.,w+15.,63.,func():open_agent.emit(),"ghost","network--3" if icons else "",18)
             ai_btn.name="tab_agent"
-            ai_btn.tooltip_text="打开飞行智能体（多模态 / DSH 内核）  Ctrl+Shift+A"
+            ai_btn.tooltip_text="打开飞行智能体（多模态 / DSH 内核）  `"
             dx=right_x+w+15.
         var symbol:String=["plane","user--multiple","cube","settings","help","map","settings--adjust","","","activity"][i]
         var b:=C.button(page,TABS[i],dx,0.,w,63.,_navigate.bind(i),"nav" if section==i or (section==7 and i==3) or (section==8 and i==4) else "ghost",

@@ -147,7 +147,7 @@ func build()->void:
         x+276.,y+73.,121.,41.,func(i):speed=SPEED[i])
     notices=C.label(self,"",x+419.,y+72.,w-566.,43.,16,C.MUTED)
     var assistant:=C.button(self,"问这一帧",x+w-145.,y+74.,131.,38.,ask.emit,"ghost","connection-signal",15)
-    assistant.tooltip_text="暂停并询问飞行智能体  ·  Ctrl + Shift + A"
+    assistant.tooltip_text="暂停并询问飞行智能体  ·  反引号  `"
     for child in get_children():
         if child!=inspection:original[child]=[child.position,child.size]
     _panel(panel_mode)

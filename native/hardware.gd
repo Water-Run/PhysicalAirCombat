@@ -154,7 +154,7 @@ static func bindable(token:String)->bool:
     var parts:=token.replace(" ","").to_lower().split("+")
     for k in parts:
         if k in ["meta","super","win","windows","capslock","numlock","scrolllock","print","printscreen"]:return false
-    if parts[-1] in ["ctrl","shift","alt","control"]:return false
+    if parts[-1] in ["ctrl","shift","alt","control","`","quoteleft","grave","backquote"]:return false
     if "alt" in parts and parts[-1] in ["tab","f4","space","escape"]:return false
     return not ("ctrl" in parts and parts[-1]=="escape")
 

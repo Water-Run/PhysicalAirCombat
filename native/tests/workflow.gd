@@ -27,6 +27,9 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
+    if app.arguments.has("--overlay-qa"):
+        await _overlays()
+        return
     if app.arguments.has("--flight-view-qa"):
         await _inspect_test()
         return
@@ -1463,3 +1466,69 @@ func _inspect_test()->void:
     await get_tree().process_frame
     print("FLIGHT MODES COMPLETE errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)
+
+func _key(code:Key,alt:=false,repeat:=false,physical:=false)->void:
+    var e:=InputEventKey.new()
+    if physical:e.physical_keycode=code
+    else:e.keycode=code
+    e.alt_pressed=alt
+    e.echo=repeat
+    e.pressed=true
+    get_viewport().push_input(e,true)
+    await get_tree().process_frame
+    e=e.duplicate()
+    e.pressed=false
+    e.echo=false
+    get_viewport().push_input(e,true)
+    await get_tree().process_frame
+
+func _overlays()->void:
+    app.home._navigate(4)
+    app.home._pick_entry("air/MiG-29A")
+    var console=app.command_console
+    await _key(KEY_QUOTELEFT,false,false,true)
+    if not ensure(is_instance_valid(app.agent_panel) and app.agent_panel.visible and not console.visible,"grave to agent"):return
+    var agent=app.agent_panel
+    agent._input.text="保留提问"
+    await _key(KEY_QUOTELEFT,false,true)
+    if not ensure(agent.visible and agent._input.text=="保留提问","agent repeat"):return
+    agent._toggle_history()
+    await _key(KEY_ESCAPE)
+    if not ensure(agent.visible and not agent.history_open,"agent nested history"):return
+    agent._input.grab_focus()
+    await _key(KEY_QUOTELEFT,true)
+    if not ensure(console.visible and console.command.has_focus() and agent.visible,"Alt+grave above agent"):return
+    if not ensure(not app.dsh.tools.capture_allowed(),"console capture should be blocked"):return
+    await grab("overlay-console",4)
+    console.command.text="Get-"
+    console.command.caret_column=4
+    console._changed("Get-")
+    await _key(KEY_TAB)
+    if not ensure(console.cursor>=0,"completion not active"):return
+    await _key(KEY_ESCAPE)
+    if not ensure(console.visible and console.cursor==-1,"cancel completion before leaving"):return
+    console.pending=console.command.text
+    console.confirm.show()
+    await _key(KEY_ESCAPE)
+    if not ensure(console.visible and not console.confirm.visible and console.pending.is_empty(),"drop confirmation"):return
+    app._confirm_exit()
+    if not ensure(is_instance_valid(app.exit_dialog) and console.sheet.is_ancestor_of(app.exit_dialog),"exit dialog under console"):return
+    await grab("overlay-quit",4)
+    await _key(KEY_ESCAPE)
+    if not ensure(not is_instance_valid(app.exit_dialog) and console.visible,"cancel exit before console"):return
+    await _key(KEY_ESCAPE)
+    if not ensure(not console.visible and agent.visible and agent._input.has_focus() and agent._input.text=="保留提问","return to agent draft"):return
+    await _key(KEY_ESCAPE)
+    if not ensure(not agent.visible and app.mode==app.State.MENU and app.home.section==4,"keep manual page"):return
+    await _key(KEY_QUOTELEFT,true,false,true)
+    if not ensure(console.visible,"physical Alt+grave"):return
+    app._notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+    if not ensure(not console.visible and app.home.section==4,"system back on console"):return
+    await _key(KEY_QUOTELEFT,true)
+    await _key(KEY_QUOTELEFT,true)
+    if not ensure(not console.visible and app.home.section==4,"console toggle"):return
+    await _key(KEY_QUOTELEFT)
+    await _key(KEY_QUOTELEFT)
+    if not ensure(not agent.visible and app.home.section==4,"agent toggle"):return
+    print("Overlay hotkeys, confirmation, nested layers, focus and back passed")
+    app._quit()

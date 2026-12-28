@@ -17,6 +17,7 @@ var state:=Label.new()
 var confirm:Button
 var history:=PackedStringArray()
 var history_pos:=0
+var return_focus:Control
 var unfinished:=""
 var pending:=""
 var busy:=false
@@ -166,6 +167,8 @@ func _copy_mcp()->void:
     _out("已复制本机 MCP 客户端配置。访问范围可在设置里的「LLM 与智能体」中调整。",C.PALE)
 
 func show_console()->void:
+    if visible:return
+    return_focus=get_viewport().gui_get_focus_owner()
     if is_instance_valid(router.sim.app):
         var app=router.sim.app
         app._unlock_pointer()
@@ -190,6 +193,9 @@ func hide_console()->void:
     command.release_focus()
     hide()
     _drop_confirmation()
+    if is_instance_valid(return_focus) and return_focus.is_visible_in_tree():
+        return_focus.grab_focus()
+    return_focus=null
 
 func _drop_confirmation()->void:
     pending=""
@@ -243,14 +249,23 @@ func _replace()->void:
 
 func receive(e:InputEvent)->bool:
     if not e is InputEventKey:return false
-    if e.keycode==KEY_QUOTELEFT or e.physical_keycode==KEY_QUOTELEFT:
-        if e.pressed and not e.echo:
-            if visible:hide_console()
-            else:show_console()
+    if not visible:return false
+    if (e.keycode==KEY_QUOTELEFT or e.physical_keycode==KEY_QUOTELEFT) and e.alt_pressed and not e.ctrl_pressed and not e.shift_pressed:
+        if e.pressed and not e.echo:hide_console()
         return true
-    if not visible or not e.pressed:return false
+    if not e.pressed:return false
     match e.keycode:
-        KEY_ESCAPE:hide_console()
+        KEY_ESCAPE:
+            if e.echo:return true
+            if confirm.visible:
+                _drop_confirmation()
+                command.grab_focus()
+            elif cursor>=0:
+                cursor=-1
+                offered.clear()
+                _layout()
+                command.grab_focus()
+            else:hide_console()
         KEY_ENTER,KEY_KP_ENTER:
             if not e.echo:_submit(command.text)
         KEY_TAB:_complete(e.shift_pressed)
