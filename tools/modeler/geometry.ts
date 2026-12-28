@@ -164,7 +164,9 @@ export function station(sections:Station[],z:number):Required<Station> {
 }
 export function sectionPoint(row:Station, angle:number):V {
   const [z,w,b,t,c=0,k=1]=row;
-  const p=(n:number) => Math.sign(n)*Math.pow(Math.abs(n),k);
+  // Opposite UV ends represent the same point at +/-pi. Round-off
+  // from sin(pi) grows at fractional powers and opens an axial slit.
+  const p=(n:number) => Math.abs(n)<1.e-14?0:Math.sign(n)*Math.pow(Math.abs(n),k);
   return [c+w*p(Math.sin(angle)), (b+t)*.5+(t-b)*.5*p(Math.cos(angle)),z];
 }
 export function hoop(p:T.Object3D,m:Paint,row:Station,radius:number,start=-Math.PI,end=Math.PI,steps=36) {

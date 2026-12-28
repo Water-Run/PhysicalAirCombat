@@ -3,7 +3,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Group, Vector3} from 'three';
-import {color, foil} from '../tools/modeler/geometry.ts';
+import {color, foil, sectionPoint} from '../tools/modeler/geometry.ts';
+
+test('rounded-square sections meet exactly on both axes',()=>{
+  for(const k of [.315,.641,.825,1]){
+    const r=[.178,1.067,-.74634,.839,0,k];
+    assert.deepEqual(sectionPoint(r,-Math.PI),sectionPoint(r,Math.PI));
+    assert.equal(sectionPoint(r,-Math.PI)[0],0);
+    const mid=(r[2]+r[3])/2;
+    for(const a of [-Math.PI/2,Math.PI/2])assert.equal(sectionPoint(r,a)[1],mid);
+  }
+});
 
 function closedWing(options, side, ribs) {
   const {geometry}=foil(new Group(),color('#aaa'),ribs,side,options);
