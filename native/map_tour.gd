@@ -3,8 +3,8 @@ extends Control
 ## Free observer for the same floating origin, atmosphere and district stream.
 const C=preload("res://carbon.gd")
 const GEO=preload("res://geo.gd")
-const SPEEDS:=[95.,9.,680.,8500.]
-const SPEED_LABELS:=["巡游","慢速","快速","超高速"]
+const SPEEDS:=[95.,9.,680.,8500.,1.,2400.,24000.]
+const SPEED_LABELS:=["巡游","慢速","快速","高速","超慢","次快","超快"]
 signal closed
 var scene:Node3D
 var point:Array
@@ -51,9 +51,10 @@ func setup(flight:Node3D,runways:Array,index:int,preview:Array=[])->void:
     speed=C.label(info,"",info.size.x-301.,0.,180.,54.,16,C.PALE,1)
     C.button(info,"退出",info.size.x-109.,5.,103.,44.,closed.emit,"dark","close",16)
     help=Control.new()
-    C.place(self,help,22.,size.y-68.,size.x-44.,46.)
-    C.divider(help,0.,0.,help.size.x,46.,C.FLOATING)
-    C.label(help,"WASD  随视角移动     Q / E  垂直降升     右键拖动 / 单击锁定     滚轮  变焦     Ctrl  慢     Shift  快     Alt  超快     H  隐藏     Esc  解锁 / 退出",17.,0.,help.size.x-32.,46.,15,C.INK)
+    C.place(self,help,22.,size.y-88.,size.x-44.,66.)
+    C.divider(help,0.,0.,help.size.x,66.,C.FLOATING)
+    C.label(help,"WASD / 方向键  移动    Q / E  降升    右键  转向或锁定    滚轮  变焦    H  隐藏    Esc  解锁 / 退出",17.,2.,help.size.x-32.,31.,15,C.INK)
+    C.label(help,"Ctrl + Alt  超慢     Ctrl  慢     Shift  快     Shift + Ctrl  次快     Alt  高速     Shift + Alt  超快",17.,32.,help.size.x-32.,31.,15,C.PALE)
     loading=C.label(self,"载入地景…",26.,83.,390.,37.,16,C.PALE,1)
     loading.hide()
     scene.reset_camera()
@@ -113,15 +114,23 @@ func pan(delta:Vector2)->void:
     yaw=wrapf(yaw+delta.x*.0028,-PI,PI)
     pitch=clampf(pitch-delta.y*.0028,-1.562,1.562)
 
+func direction(axes:Basis)->Vector3:
+    var ctrl:=keys.has(KEY_CTRL)
+    var alt:=keys.has(KEY_ALT)
+    var shift:=keys.has(KEY_SHIFT)
+    if ctrl and alt:speed_mode=4
+    elif shift and alt:speed_mode=6
+    elif shift and ctrl:speed_mode=5
+    else:speed_mode=3 if alt else 1 if ctrl else 2 if shift else 0
+    var axial:=float(keys.has(KEY_W) or keys.has(KEY_UP))-float(keys.has(KEY_S) or keys.has(KEY_DOWN))
+    var lateral:=float(keys.has(KEY_D) or keys.has(KEY_RIGHT))-float(keys.has(KEY_A) or keys.has(KEY_LEFT))
+    var climb:=float(keys.has(KEY_E))-float(keys.has(KEY_Q))
+    return (-axes.z*axial+axes.x*lateral+Vector3.UP*climb).normalized()*float(SPEEDS[speed_mode])
+
 func advance(dt:float)->void:
     var step:=clampf(dt,0.,.1)
-    speed_mode=3 if keys.has(KEY_ALT) else 1 if keys.has(KEY_CTRL) else 2 if keys.has(KEY_SHIFT) else 0
     var axes:=Basis.from_euler(Vector3(pitch,-yaw,0.))
-    var axial:=float(keys.has(KEY_W))-float(keys.has(KEY_S))
-    var lateral:=float(keys.has(KEY_D))-float(keys.has(KEY_A))
-    var climb:=float(keys.has(KEY_E))-float(keys.has(KEY_Q))
-    var input:=-axes.z*axial+axes.x*lateral+Vector3.UP*climb
-    motion=input.normalized()*float(SPEEDS[speed_mode])
+    motion=direction(axes)
     var eye:GEO=scene.tracked
     eye.set_origin(point)
     var moved:=eye.geo(motion*step,false)

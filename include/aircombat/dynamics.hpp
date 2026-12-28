@@ -148,6 +148,7 @@ struct Start {
     AeroCondition steady_air{};
     std::array<double,max_stations> mounts_kg{};
     double stores_cd=-1.; // mass-only callers retain their aggregate drag estimate
+    double initial_flaps=0.;
 };
 
 struct EngineCommand {

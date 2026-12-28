@@ -5,7 +5,15 @@ const ROOT:="res://menu_audio/"
 const VOLUME:={"focus":.14,"choose":.41,"confirm":.57,"return":.43,"denied":.42,"connect":.42,
     "unplug":.53,"arm":.32,"pause":.44}
 const TITLES:={"F-20":"Pacific Run","MiG-29A":"Cold Ramp","F-15C":"High Sun","J-7G":"Delta Dawn",
-    "J-10A":"Updraft","strait":"River and Sea"}
+    "J-10A":"Updraft",
+    "J-8I":"White Spear",
+    "F-CK-1A":"Island Current",
+    "B737-800":"Min River Morning",
+    "F-5A":"Glass Arrow",
+    "J-12":"Little Gale",
+    "Trident-1E":"Silver Meridian",
+    "Tu-154":"Snowlight",
+    "A340-313":"Over the Pole"}
 var decks:Array[AudioStreamPlayer]=[]
 var primary:=-1
 var selected:=""
@@ -86,7 +94,7 @@ func cue(kind:String)->void:
     if kind in ["confirm","denied","connect","unplug"]:duck=.56
 
 func choose(key:String)->void:
-    if not TITLES.has(key):key="strait"
+    if not TITLES.has(key):return
     in_menu=true
     quiet_focus_until=Time.get_ticks_msec()+236
     if key==selected and primary>=0:return

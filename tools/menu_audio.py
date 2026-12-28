@@ -5,6 +5,7 @@ The editable game assets are tracked. This optional script is needed only
 when re-editing the local source recordings, not for building the game.
 """
 from pathlib import Path
+import os
 import subprocess
 import numpy as np
 from scipy import signal
@@ -14,7 +15,9 @@ BASE=Path(__file__).resolve().parents[1]
 SOURCE=BASE/"local"
 TARGET=BASE/"native/menu_audio"
 RATE=48000
-KEYS={"tiger":"F-20","fulcrum":"MiG-29A","eagle":"F-15C","finch":"J-7G","canard":"J-10A","strait":"strait"}
+KEYS={"tiger":"F-20","fulcrum":"MiG-29A","eagle":"F-15C","finch":"J-7G","canard":"J-10A",
+      "finback":"J-8I","chingkuo":"F-CK-1A","river":"B737-800","arrow":"F-5A",
+      "gale":"J-12","meridian":"Trident-1E","snowlight":"Tu-154","pole":"A340-313"}
 
 
 def read(name):
@@ -31,25 +34,26 @@ def filter_(x,low,high):
     return signal.sosfiltfilt(signal.butter(3,(low,high),btype="bandpass",fs=RATE,output="sos"),x,axis=0)
 
 
-def music():
+def music(only=()):
     folder=SOURCE/"masters"
     folder.mkdir(exist_ok=True)
     for name,unit in KEYS.items():
+        if only and unit not in only:continue
         samples=filter_(read(name+"_theme"),23.,18660.)
         # Crossfade on the matched opening and closing pad, preserving the
         # natural succession of the original recorded sections.
-        blend={"tiger":2.88,"fulcrum":2.72,"eagle":2.27,"finch":2.17,"canard":2.39,"strait":2.74}[name]
+        blend={"tiger":2.88,"fulcrum":2.72,"eagle":2.27,"finch":2.17,"canard":2.39}.get(name,2.75)
         overlap=int(blend*RATE)
         t=np.linspace(0,np.pi*.5,overlap)[:,None]
         loop=samples[overlap:].copy()
         loop[-overlap:]=samples[-overlap:]*np.cos(t)+samples[:overlap]*np.sin(t)
         loop=np.roll(loop,overlap//2,axis=0)
-        # RMS-match six independent module selections without compressing
+        # RMS-match aircraft selections without compressing
         # the internal contrasts of any one arrangement.
         loop*=min(.121/np.sqrt(np.mean(loop**2)),.86/np.max(abs(loop)))
         temp=folder/(unit+".wav")
         store(temp,loop)
-        ff=(SOURCE/"ff.txt").read_text(encoding="utf-8-sig").strip()
+        ff=os.environ.get("FFMPEG") or (SOURCE/"ff.txt").read_text(encoding="utf-8-sig").strip()
         target=TARGET/(unit+".ogg")
         subprocess.run([ff,"-v","error","-y","-i",str(temp),"-codec:a","libvorbis","-q:a","5",
                         "-map_metadata","-1",str(target)],check=True)

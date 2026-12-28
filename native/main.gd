@@ -375,7 +375,6 @@ func _boot()->void:
     home.leave.connect(_confirm_exit)
     home.connect_room.connect(_connection)
     home.notice.connect(_notice)
-    home.soundtrack.connect(menu_audio.choose)
     if not play_path.is_empty():
         _load_replay(play_path)
     elif quick:
@@ -597,7 +596,8 @@ func _preview(model:String,view:int,prepared:=false) -> void:
         field_spinner.move_to_front()
         return
     var preserve:=home.section==0 and model==preview_model and is_instance_valid(flight) and flight.visible
-    menu_audio.choose("strait" if home.map_selected or home.section==1 else model)
+    # Secondary previews and geography never select a new soundtrack.
+    menu_audio.choose(selection.aircraft)
     if flight!=null:
         flight.hide()
         flight.camera.current=false
@@ -1087,7 +1087,7 @@ func _process(delta:float)->void:
         var can_hold:=mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud) and get_window().has_focus() and not command_page.opened and not is_instance_valid(binding_sheet) and not is_instance_valid(hud.apps.editor)
         if can_hold:
             var seat:Dictionary=frame.own.get("escape",{})
-            can_hold=seat.get("available",false) and int(seat.get("phase",0))==0 and int(frame.own.end)==0 and not frame.state.get("crew",[{}])[0].get("incapacitated",false)
+            can_hold=seat.get("available",false) and int(seat.get("phase",0))==0 and int(frame.own.end) in [0,1] and not frame.own.damage.any(func(part):return int(part.id)==1 and part.detached) and not frame.state.get("crew",[{}])[0].get("incapacitated",false)
         driver.advance_escape_hold(Time.get_ticks_msec(),can_hold)
         if is_instance_valid(hud):hud.queue_redraw()
     if is_instance_valid(hud):

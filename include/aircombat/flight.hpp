@@ -82,6 +82,9 @@ struct TestConditions {
     double elevation=0.,distance=0.;
     Weapon model=Weapon::none;
     bool contact_only=false;
+    double along=0.,flaps=0.,power=.485;
+    std::optional<bool> peer_gear{};
+    std::optional<double> peer_flaps{},peer_power{};
 
     // Both the editor and World consume this relative pose in metres.
     // Coordinates are runway aligned, with -Z pointing along the runway.
@@ -355,6 +358,9 @@ struct AircraftSlot {
     Vec velocity() const {return {flight.east_mps,flight.climb_mps,-flight.north_mps};}
     Frame frame() const {return {flight.heading_deg,flight.pitch_deg,flight.roll_deg};}
     bool alive() const {return end==End::flying;}
+    bool escape_supported() const {
+        return (alive() || end==End::wreck) && !structure.part(Nose).detached && !structure.exhausted();
+    }
     bool keyboard_help() const {
         return commands.assist && control!=Control::computer &&
                (input.source==InputSource::keyboard || input.source==InputSource::mouse);

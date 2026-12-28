@@ -24,7 +24,7 @@ AeroCondition balanced_air(const Start& start,const FlightState& flight){
 
 TestConditions::Path TestConditions::path(const Airframe& own) const {
     if(crossing){
-        if(!peer)return {{offset,vertical,-speed*2.},{0.,0.,speed*2.},1.};
+        if(!peer)return {{offset,vertical,along-speed*2.},{0.,0.,speed*2.},1.};
         const auto& b=*peer;
         const auto velocity=[](double tas,double sink,double course){
             const double h=std::sqrt(std::max(0.,tas*tas-sink*sink));
@@ -34,7 +34,8 @@ TestConditions::Path TestConditions::path(const Airframe& own) const {
         // Signed clearance perpendicular to the horizontal relative track.
         // A 90-degree crossing must allow changing the miss distance too.
         const auto normal=Vec{relative.z,0.,-relative.x}.normalized();
-        const auto gap=(normal.squared()>0.?normal:Vec{1.,0.,0.})*offset+Vec{0.,vertical,0.};
+        const auto lateral=normal.squared()>0.?normal:Vec{1.,0.,0.};
+        const auto gap=lateral*offset+Vec{0.,vertical,0.}+Vec{-lateral.z,0.,lateral.x}*along;
         return {gap-relative*b.lead,relative,b.lead};
     }
     if(kind<Kind::cannon)throw std::invalid_argument("No second trial object");
@@ -53,7 +54,7 @@ TestConditions::Path TestConditions::path(const Airframe& own) const {
             throw std::invalid_argument("Trial and store payload do not match");
     }
     const double outside=std::max(distance,.5*std::max(own.length_m,own.span_m)+6.);
-    return {body.world(shift-line*outside),body.world(line*relative_speed),outside/relative_speed,type};
+    return {body.world(shift+line*(along-outside)),body.world(line*relative_speed),outside/relative_speed,type};
 }
 
 World::World(std::string root,Terrain& terrain,const Mission& config)
@@ -109,6 +110,8 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             s.altitude_m=(slots.empty()?s.ground_m+mission.test.height:
                           slots.front()->initial.altitude_m+mission.test.vertical);
             s.gear_down=mission.test.gear;
+            s.initial_flaps=mission.test.flaps;
+            s.starting_power=mission.test.power;
             s.hot=!mission.test.cold;
             s.tas_mps=mission.test.speed;
             s.climb_mps=-mission.test.sink;
@@ -117,6 +120,9 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             if(!slots.empty() && mission.test.crossing && mission.test.peer){
                 const auto& peer=*mission.test.peer;
                 s.altitude_m=slots.front()->initial.altitude_m+mission.test.path(slots.front()->spec).start.y;
+                s.gear_down=mission.test.peer_gear.value_or(mission.test.gear);
+                s.initial_flaps=mission.test.peer_flaps.value_or(mission.test.flaps);
+                s.starting_power=mission.test.peer_power.value_or(mission.test.power);
                 s.tas_mps=peer.speed;
                 s.climb_mps=-peer.sink;
                 s.pitch_deg=peer.pitch;

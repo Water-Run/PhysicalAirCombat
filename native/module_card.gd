@@ -62,7 +62,7 @@ func setup(which:String,data:Dictionary,choices:Array,map_mode:bool,change:Calla
         if stacked:C.place(target,outline,8.,34.,space-21.,52.)
         else:C.place(target,outline,space*.49,10.,space*.45,75.)
         if current:C.divider(target,0.,91.,space-5.,4.,C.BLUE)
-    var tune:=str(AUDIO.TITLES.get(choice,AUDIO.TITLES.strait))
+    var tune:=str(AUDIO.TITLES.get(model,"主题音乐"))
     var sound:=C.button(self,"静音" if muted else tune,size.x-256.,21.,222.,42.,mute,"dark","headphones",16)
     sound.tooltip_text="开关主页音乐"
     sound.add_theme_font_override("font",C.font(2))

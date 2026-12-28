@@ -18,7 +18,7 @@ EscapeFit fit_for(const Airframe& spec){
 }
 void World::trigger_escape(AircraftSlot& a,bool held){
     auto& e=a.escape;
-    if(e.phase!=EscapePhase::seated||!e.fitted||!a.alive()||a.structure.pilot().incapacitated)return;
+    if(e.phase!=EscapePhase::seated||!e.fitted||!a.escape_supported()||a.structure.pilot().incapacitated||a.structure.pilot().dead)return;
     if(tick==e.last_press && !held)return;
     if(tick-e.last_press>physics_hz)e.presses=0;
     e.last_press=tick;
@@ -66,8 +66,16 @@ void World::advance_escape(AircraftSlot& a){
     };
     auto separate=[&](double mass,Vec where,Vec impulse,Vec half){
         if(!a.structure.release_equipment(Nose,mass))return false;
-        a.dynamics.shed(mass,where,half);
-        a.dynamics.impulse(where,-impulse*mass);
+        if(a.alive()){
+            a.dynamics.shed(mass,where,half);
+            a.dynamics.impulse(where,-impulse*mass);
+        }else{
+            // After structural loss the residual rigid body owns motion.
+            auto body=Motion::flight(a.flight);
+            body.remove_mass(mass,where,half);
+            body.apply(where,frame.world(-impulse*mass));
+            body.write_mass(a.flight);
+        }
         a.flight.mass_kg=std::max(1.,a.flight.mass_kg-mass);
         return true;
     };
@@ -76,7 +84,7 @@ void World::advance_escape(AircraftSlot& a){
     if(e.separated && !e.seat.resting)move(e.seat,fit.chair,.77,{},.4);
     if(e.terminal())return;
     e.time+=fixed_dt;
-    if(!e.launched && (!a.alive()||a.structure.part(Nose).detached)){
+    if(!e.launched && !a.escape_supported()){
         e.phase=EscapePhase::lost;
         record("crew_lost",a,-1,Nose);
         return;

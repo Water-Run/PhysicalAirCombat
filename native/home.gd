@@ -49,7 +49,6 @@ signal tour_requested(runway:int)
 var trial:Dictionary={}
 var trial_stores:=preload("res://trial_stores.gd").new()
 var task_state:Dictionary={}
-signal soundtrack(key:String)
 var map_selected:=false
 signal connect_room(url:String,key:String,role:String,seat:int,callsign:String)
 signal preview(model:String,view:int)
@@ -327,7 +326,6 @@ func _select_model(id:String)->void:
     map_selected=id=="strait"
     if map_selected:
         redraw_page()
-        soundtrack.emit("strait")
         return
     model=id
     if section in [0,6] and config.aircraft!=id:
@@ -1186,7 +1184,6 @@ func _hero()->void:
                 var index:=i
                 C.button(page,PLACES[i][0],24.,238.+i*48.,256.,47.,func():
                     preferences.scene_location=index+1
-                    soundtrack.emit("strait")
                     settings_changed.emit(),"selected" if i==site_index else "dark","checkmark" if i==site_index else "location",16)
             C.button(page,"跟随机场",24.,238.+PLACES.size()*48.,256.,46.,func():
                 preferences.scene_location=0

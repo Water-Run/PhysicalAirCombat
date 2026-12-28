@@ -57,7 +57,11 @@ Mission parse_mission(const json& j) {
         if(m.players!=1 || m.scenario!=Scenario::free)throw std::invalid_argument("Independent trial required");
         test.height=scalar(j.value("testHeight",35.),4.,12000.);
         test.speed=scalar(j.value("testSpeed",160.),25.,470.);
-        test.sink=scalar(j.value("testSink",0.),0.,std::min(180.,test.speed*.97));
+        const double vertical_limit=std::min(180.,test.speed*.97);
+        test.sink=scalar(j.value("testSink",0.),-vertical_limit,vertical_limit);
+        test.along=scalar(j.value("testAlong",0.),-60.,60.);
+        test.flaps=scalar(j.value("testFlaps",0.),0.,1.);
+        test.power=scalar(j.value("testPower",.485),0.,1.);
         test.bank=scalar(j.value("testBank",0.),-180.,180.);
         test.pitch=scalar(j.value("testPitch",0.),-85.,85.);
         test.offset=scalar(j.value("testOffset",0.),-60.,60.);
@@ -74,6 +78,9 @@ Mission parse_mission(const json& j) {
             auto& b=test.peer.emplace();
             b.aircraft=j.at("testPeer").get<std::string>();
             airframe(b.aircraft);
+            if(j.contains("testPeerGear"))test.peer_gear=j.at("testPeerGear").get<bool>();
+            if(j.contains("testPeerFlaps"))test.peer_flaps=scalar(j.at("testPeerFlaps"),0.,1.);
+            if(j.contains("testPeerPower"))test.peer_power=scalar(j.at("testPeerPower"),0.,1.);
             b.speed=scalar(j.value("testPeerSpeed",test.speed),25.,470.);
             b.sink=scalar(j.value("testPeerSink",0.),-180.,180.);
             b.heading=scalar(j.value("testAspect",180.),-180.,180.);

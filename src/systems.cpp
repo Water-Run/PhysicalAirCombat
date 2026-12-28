@@ -147,7 +147,7 @@ Commands Systems::initial(const Start& start) {
     std::fill_n(c.run.begin(),airframe(start.aircraft).engine_count,start.hot);
     c.parking = !start.airborne;
     c.gear_down = c.parking || start.gear_down;
-    c.flaps = start.hot && !start.airborne ? .5 : 0;
+    c.flaps = start.hot && !start.airborne ? .5 : unit(start.initial_flaps);
     c.stick.throttle = start.airborne && start.hot ? start.starting_power * military_detent : 0;
     c.stores_kg.fill(start.store_kg/2);
     return c;
