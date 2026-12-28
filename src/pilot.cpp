@@ -215,19 +215,19 @@ void World::decide(AircraftSlot& a){
         // contact on the edge of the field of view.
         if(!chosen->visual || turn_error>14.)v.mode=Mode::search;
         if(v.selected_weapon()==Weapon::none || (v.selected_weapon()==Weapon::gun &&
-                std::any_of(v.mounts.begin(),v.mounts.end(),[](const auto& mount){return mount.state==Rack::loaded;})))
+                std::any_of(v.mounts.begin(),v.mounts.end(),[](const auto& mount){return mount.state==Rack::loaded && !mount.tank();})))
             v.cycle_weapon();
         v.armed=practice && !chosen->shared;
         const Weapon selected_w=v.selected_weapon();
         const bool missile_ready=selected_w!=Weapon::none && selected_w!=Weapon::gun &&
             selected_w!=Weapon::practice && selected_w!=Weapon::pod;
-        const bool radar_missile=selected_w==Weapon::aim7 || selected_w==Weapon::r27;
+        const bool radar_missile=radio_store(selected_w);
         const bool early_ir=selected_w==Weapon::aim9b || selected_w==Weapon::pl2;
         const double min_launch=radar_missile?1200.:650.;
         const double max_launch=radar_missile?26000.:early_ir?4400.:9500.;
         const double max_boresight=radar_missile?38.:24.;
         const bool committed=std::any_of(objects.begin(),objects.end(),[&](const auto& o){
-            const bool is_radar=o.type==Weapon::aim7 || o.type==Weapon::r27;
+            const bool is_radar=radio_store(o.type);
             return o.owner==a.id && o.target==chosen->id && !o.distracted &&
                 o.charge>0. && o.age<(is_radar?14.:8.);
         });

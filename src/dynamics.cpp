@@ -58,6 +58,8 @@ struct Dynamics::Impl {
     const Airframe* type=nullptr;
     int engine_count = 0;
     std::array<double,max_stations> stores{-1,-1,-1,-1,-1,-1};
+    double stores_cd=-1.;
+    std::array<Vec,max_stations> mount_shift{};
     double dry_mass=0;
     Vec cg{},gear_shift{};
     std::array<double,3> principal{}, baseline{};
@@ -162,22 +164,40 @@ struct Dynamics::Impl {
             auto tank = prop->GetTank(i);
             tank->SetContents(tank->GetCapacity() * unit(setup.fuel));
         }
-        set_stores(setup.store_kg/2, setup.store_kg/2,setup.mounts_kg);
+        set_stores(setup.store_kg/2,setup.store_kg/2,setup.mounts_kg,setup.stores_cd);
         if(setup.observed_air){
             auto* env=exec.GetAtmosphere();
             env->SetPressureSL(JSBSim::FGAtmosphere::eMillibars,setup.pressure_hpa);
             env->SetTemperature(setup.temperature_c,setup.ground_m/foot,JSBSim::FGAtmosphere::eCelsius);
         }
+        // The game places the model datum. JSBSim tracks the loaded CG.
+        // Resolve the same moment before RunIC so a full belly tank cannot
+        // lift all tyres clear of the ground at a cold start.
+        double mass=spec.dry_mass;
+        Vec first{};
+        for(int i=0;i<3;++i){
+            const auto* tank=prop->GetTank(i);
+            const double kg=tank->GetContents()*pound;
+            const auto point=tank->GetXYZ();
+            first+=Vec{point(2),point(3),point(1)}*(foot/12.*kg);
+            mass+=kg;
+        }
+        for(int i=0;i<spec.carrier_count();++i){
+            first+=spec.stations[i]*stores[i];
+            mass+=stores[i];
+        }
+        const Frame initial(setup.heading_deg,setup.airborne?setup.pitch_deg:0.,setup.airborne?setup.roll_deg:0.);
+        const auto offset=initial.world(first/mass);
+        const auto position=offset.added_to({setup.latitude_deg,setup.longitude_deg,setup.altitude_m});
         auto ic = exec.GetIC();
-        ic->SetLongitudeDegIC(setup.longitude_deg);
-        ic->SetGeodLatitudeDegIC(setup.latitude_deg);
+        ic->SetLongitudeDegIC(position.lon);
+        ic->SetGeodLatitudeDegIC(position.lat);
         ic->SetTerrainElevationFtIC(setup.ground_m / foot);
-        if (setup.airborne) ic->SetAltitudeASLFtIC(setup.altitude_m / foot);
+        if (setup.airborne) ic->SetAltitudeASLFtIC(position.alt / foot);
         else {
             // Use the spring slope and unloaded axle datum used to build
             // this aircraft's gear model. JSBSim solves the transient.
-            const double mass=spec.dry_mass+spec.fuel_capacity_kg*unit(setup.fuel)+setup.store_kg;
-            ic->SetAltitudeAGLFtIC((spec.gear_height_m-spec.static_compression(mass))/foot);
+            ic->SetAltitudeAGLFtIC((spec.gear_height_m-spec.static_compression(mass)+offset.y)/foot);
         }
         ic->SetPsiDegIC(setup.heading_deg);
         if (setup.airborne) {
@@ -228,21 +248,40 @@ struct Dynamics::Impl {
         read();
     }
 
-    void set_stores(double left,double right,std::array<double,max_stations> weights){
+    void set_stores(double left,double right,std::array<double,max_stations> weights,double drag){
         // A caller without station coordinates can still specify side totals.
-        for(int side=0;side<2;++side){
-            double sum=0.;
-            for(int k=side;k<max_stations;k+=2)sum+=weights[k];
-            if(sum<=0.)weights[side]=side==0?left:right;
+        // A centreline store or one-sided load must never be mirrored here.
+        if(std::none_of(weights.begin(),weights.end(),[](double kg){return kg>0.;})){
+            weights[0]=left;weights[1]=right;
         }
-        if(stores==weights)return;
-        double total=0;
-        for(int i=0;i<type->station_count();++i){
-            stores[i]=weights[i];
-            exec.SetPropertyValue("inertia/pointmass-weight-lbs["+std::to_string(i)+"]",weights[i]/pound);
+        if(stores==weights && stores_cd==drag)return;
+        double total=0.,released=0.;
+        Vec first{};
+        for(int i=0;i<type->carrier_count();++i){
+            if(stores[i]>0. && weights[i]==0.){
+                first+=(s.mass_center-type->stations[i]-mount_shift[i])*stores[i];
+                released+=stores[i];
+            }
+            if(stores[i]!=weights[i])
+                exec.SetPropertyValue("inertia/pointmass-weight-lbs["+std::to_string(i)+"]",weights[i]/pound);
             total+=weights[i];
         }
-        exec.SetPropertyValue("ac/stores-drag",.000009*total);
+        if(released>0. && s.mass_kg>released && !s.wow){
+            // A dropped load departs at the velocity of its own station.
+            // Keep the parent datum continuous. With WOW, FGMassBalance
+            // already applies its own location correction for CG changes.
+            const Vec shift=first/(s.mass_kg-released);
+            const auto dv=Vec{s.q_rad_s,-s.r_rad_s,-s.p_rad_s}.cross(shift);
+            auto body=exec.GetPropagate();
+            body->NudgeBodyLocation(JSBSim::FGColumnVector3(shift.z,-shift.x,shift.y)/foot);
+            const auto v=body->GetUVW();
+            body->SetUVW(1,v(1)-dv.z/foot);
+            body->SetUVW(2,v(2)+dv.x/foot);
+            body->SetUVW(3,v(3)-dv.y/foot);
+        }
+        stores=weights;
+        stores_cd=drag;
+        exec.SetPropertyValue("ac/stores-drag",drag>=0.?drag:.000009*total);
     }
 
     void set_aero(const AeroCondition& aero){
@@ -292,7 +331,16 @@ struct Dynamics::Impl {
             if(turbines[i])turbines[i]->SetCutoff(command.cutoff);
             else prepare_rotor(i,command.power,command.cutoff);
         }
-        set_stores(a.left_store_kg,a.right_store_kg,a.mounts_kg);
+        set_stores(a.left_store_kg,a.right_store_kg,a.mounts_kg,a.stores_cd);
+        for(int i=0;i<type->carrier_count();++i){
+            if(stores[i]<=0. || (a.mount_shift[i]-mount_shift[i]).squared()<1.e-12)continue;
+            mount_shift[i]=a.mount_shift[i];
+            const auto point=(type->stations[i]+mount_shift[i])*(12./foot);
+            const auto suffix="-inches["+std::to_string(i)+"]";
+            exec.SetPropertyValue("inertia/pointmass-location-X"+suffix,point.z);
+            exec.SetPropertyValue("inertia/pointmass-location-Y"+suffix,point.x);
+            exec.SetPropertyValue("inertia/pointmass-location-Z"+suffix,point.y);
+        }
         for (int i=0; i<3; ++i) {
             exec.GetPropulsion()->GetTank(i)->SetPriority(a.tank_priority[i]);
             if (a.leak_kg_s[i]>0) {
@@ -322,7 +370,15 @@ struct Dynamics::Impl {
         s.roll_deg = p->GetEulerDeg(1);
         s.pitch_deg = p->GetEulerDeg(2);
         s.heading_deg = p->GetEulerDeg(3);
-        s.mass_center=cg+gear_shift;
+        // JSBSim sums the dry centre, translated gear, live tank contents
+        // and every point load. Its structural coordinates are aft / right /
+        // up in inches. Contact arms must use that same instantaneous CG.
+        const auto& balance=exec.GetMassBalance()->GetXYZcg();
+        s.mass_center=Vec{balance(2),balance(3),balance(1)}*(foot/12.);
+        const Frame frame(s.heading_deg,s.pitch_deg,s.roll_deg);
+        const auto datum=frame.world(-s.mass_center).added_to({s.latitude_deg,s.longitude_deg,s.altitude_m});
+        s.latitude_deg=datum.lat;s.longitude_deg=datum.lon;s.altitude_m=datum.alt;
+        s.agl_m=s.altitude_m-s.ground_m;
         s.p_rad_s = p->GetPQR(1);
         s.q_rad_s = p->GetPQR(2);
         s.r_rad_s = p->GetPQR(3);
@@ -414,6 +470,14 @@ Dynamics::Dynamics(const std::string& root, const Start& setup)
 }
 Dynamics::~Dynamics() = default;
 const FlightState& Dynamics::state() const noexcept { return impl_->s; }
+double Dynamics::refill(int index,double requested_kg){
+    if(index<0 || index>=3 || !std::isfinite(requested_kg) || requested_kg<=0.)return 0.;
+    auto* tank=impl_->exec.GetPropulsion()->GetTank(index);
+    const double before=tank->GetContents();
+    if(before>=tank->GetCapacity())return 0.;
+    tank->SetContents(std::min(tank->GetCapacity(),before+requested_kg/pound));
+    return std::clamp((tank->GetContents()-before)*pound,0.,requested_kg);
+}
 const FlightState& Dynamics::step(const Actuators& a, double ground) {
     impl_->step(a, ground);
     return state();
@@ -430,7 +494,7 @@ void Dynamics::impulse(Vec offset,Vec impulse) {
     auto& f=impl_->exec;
     auto* body=f.GetPropagate();
     const Vec dv=impulse/std::max(1.,impl_->s.mass_kg);
-    const Vec moment=(offset-impl_->cg-impl_->gear_shift).cross(impulse);
+    const Vec moment=(offset-impl_->s.mass_center).cross(impulse);
     const JSBSim::FGColumnVector3 arm(-moment.z/(force*foot),moment.x/(force*foot),-moment.y/(force*foot));
     const auto delta=f.GetMassBalance()->GetJinv()*arm;
     const auto v=body->GetUVW();

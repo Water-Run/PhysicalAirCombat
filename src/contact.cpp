@@ -207,7 +207,8 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
         Vec load{};
         if(wing(p.parent)){
             const int side=(p.parent-RootL)%2;
-            load=structure.wing_state(side).offset(plan,p.center);
+            load=id>=Pylon0?structure.station_point(id-Pylon0)-spec.stations[id-Pylon0]:
+                structure.wing_state(side).offset(plan,p.center);
         }
         if(id>=Pylon0 && p.payload>0. && p.payload_half.z>0.){
             // Tapered store envelope under the rail. It shares its carrier's

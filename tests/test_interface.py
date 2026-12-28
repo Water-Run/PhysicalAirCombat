@@ -190,6 +190,77 @@ class Contract(unittest.TestCase):
         with self.assertRaises(Rejected):
             self.sim.start(aircraft="MiG-29A",stations=[0]*8)
 
+    def test_wet_stations_are_distinct_from_legacy_missile_slots(self):
+        choices={
+            "F-15C":(17,0), "MiG-29A":(18,0), "F-20":(19,19), "F-5A":(20,20),
+            "J-7G":(21,22), "J-12":(0,23), "J-10A":(24,25), "B737-800":(0,0)
+        }
+        for aircraft,(center,paired) in choices.items():
+            with self.subTest(aircraft=aircraft):
+                cfg=dict(aircraft=aircraft,externalFuel=.35,centerTank=center,loadout=3)
+                fit=self.sim.request("loadout",config=cfg)
+                self.assertEqual(fit["centerOptions"],[0,center] if center else [0])
+                self.assertEqual(fit["wingOptions"],[0,17] if aircraft=="F-15C" else [0])
+                if paired:
+                    self.assertIn(paired,fit["options"][0])
+                    cfg["stations"]=[paired,paired,0,0,0,0]
+                if aircraft=="F-15C":
+                    self.assertTrue(all(16 in row for row in fit["options"]))
+                    cfg["stations"]=[16]*8
+                    cfg["wingTanks"]=[17,17]
+                fit=self.sim.request("loadout",config=cfg)
+                pose=self.sim.request("stand",config=cfg)["own"]
+                n=8 if aircraft=="F-15C" else 6
+                self.assertEqual(len(fit["stations"]),n)
+                self.assertEqual(fit["stations"],[row[0] for row in pose["mounts"][:n]])
+                self.assertAlmostEqual(sum(fit["mass"]),sum(row[6] for row in pose["mounts"]),places=6)
+                self.assertAlmostEqual(pose["externalFuelKg"],.35*pose["externalCapacityKg"],places=4)
+                self.assertEqual(pose["centerTank"],center)
+                for row in pose["mounts"]:
+                    code=int(row[0])
+                    self.assertAlmostEqual(fit["weights"][code],fit["dryWeights"][code]+.35*fit["capacity"][code])
+                    if row[0] in range(17,26):
+                        self.assertAlmostEqual(row[8]+fit["dryWeights"][code],row[6],places=4)
+                        self.assertEqual(row[9],fit["capacity"][code])
+        j10=self.sim.request("loadout",config={"aircraft":"J-10A"})
+        self.assertEqual(j10["stations"],[0,0,26,26,14,14])
+
+    def test_reject_invalid_wet_adapters(self):
+        for model,entry in [
+            ("F-15C",{"centerTank":16}),("F-15C",{"wingTanks":[17,18]}),
+            ("F-15C",{"wingTanks":[17]}),("F-15C",{"centerTank":True}),
+            ("F-15C",{"stations":[17]*8}),("F-15C",{"externalFuel":1.01}),
+            ("F-20",{"wingTanks":[19,19]}),("F-20",{"stations":[0,0,19,0,0,0]}),
+            ("MiG-29A",{"centerTank":17}),("MiG-29A",{"externalFuel":-.1}),
+            ("J-10A",{"stations":[0,0,25,25,0,0]}),("J-10A",{"centerTank":25}),
+            ("B737-800",{"centerTank":18}),("B737-800",{"stations":[23,23,0,0,0,0]})
+        ]:
+            with self.subTest(model=model,entry=entry),self.assertRaises(Rejected):
+                self.sim.request("loadout",config=dict(aircraft=model,**entry))
+
+    def test_selective_tank_release(self):
+        cfg=dict(aircraft="F-15C",stations=[16]*8,centerTank=17,wingTanks=[17,17],fuel=.5,externalFuel=.65,weather=0)
+        first=self.sim.start(**cfg)
+        pre=self.sim.frame(120)
+        self.assertGreater(pre["own"]["externalFlowKgS"],0.)
+        self.assertLess(pre["own"]["externalFuelKg"],first["own"]["externalFuelKg"])
+        self.assertEqual(pre["own"]["storesCd"],first["own"]["storesCd"])
+        dropped=self.sim.frame(1,buttons=[["jettison_tanks",1]])
+        self.assertEqual(dropped["own"]["centerTank"],0)
+        self.assertEqual(dropped["own"]["wingTanks"],[0,0])
+        self.assertEqual(dropped["state"]["weapon"],16)
+        self.assertEqual(dropped["own"]["externalFuelKg"],0.)
+        self.assertEqual([int(m[1]) for m in dropped["own"]["mounts"]],[0]*8+[3]*3)
+        self.assertEqual([p["station"] for p in dropped["debris"]],[8,9,10])
+        self.assertAlmostEqual(sum(p["fuelKg"] for p in dropped["debris"]),pre["own"]["externalFuelKg"],places=4)
+        self.assertLess(dropped["own"]["storesCd"],pre["own"]["storesCd"])
+        self.assertGreater(dropped["own"]["massCenter"][1],pre["own"]["massCenter"][1])
+        # Selecting another type of the same family as a wingman must
+        # never copy the player's custom fuel inventory into it.
+        same=self.sim.start(**cfg,scenario=4,wingman="F-15C")
+        other=next(plane for plane in same["peers"] if plane["id"]=="F-15C")
+        self.assertEqual(other["externalFuelKg"],0.)
+
     def test_sandbox(self):
         for mode in (1,2,3,4,5):
             with self.subTest(mode=mode):

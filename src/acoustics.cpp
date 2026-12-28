@@ -1258,7 +1258,7 @@ struct Scene::Impl {
         }else if(key=="spill"){
             // A release of cold liquid has no combustion pulse.
             queue(Turbulence,pos,t,.28*level_from_power(val,.12),1.94,12.,6800.,false);
-        }else if(key=="release" || key=="latch" || key=="jettison"){
+        }else if(key=="release" || key=="latch" || key=="jettison" || key=="jettison_tanks"){
             effect(Lock,.32,.91+aircraft.gear*.12);
         }else if(key=="gun"){
             effect(Burst,.52+.21*saturate(val),air.c/315.);

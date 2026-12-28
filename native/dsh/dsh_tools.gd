@@ -17,7 +17,7 @@ const CAMERA = preload("res://camera.gd")
 
 const MODE_NAMES := ["STARTUP", "MENU", "OPENING", "LOCAL", "REMOTE", "PAUSE", "REPLAY", "TOUR"]
 const INTENT_NAMES := ["automatic", "join", "follow", "patrol", "observe", "evade", "return_home", "land"]
-const DANGEROUS_COMMANDS := ["eject", "jettison"]
+const DANGEROUS_COMMANDS := ["eject", "jettison", "jettison_tanks"]
 const PART_ALIASES := {
 	"nose": 1, "机头": 1, "前机身": 1,
 	"fuselage": 0, "center": 0, "中机身": 0,
@@ -167,7 +167,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "update_flight_plan",
 		"category": "plan",
-		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-8或中文名)、机场 runway(索引或名称/ICAO)、天气 weather(0晴空/1疏云/2阴天/3阵雨/4强对流/5台风或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6 项，F-15C 8 项整数挂载码)、僚机 wingman、对方长机或编队三号 opponent、拦截场景对方僚机 opposingWingman。",
+		"description": "修改主页飞行计划：机型 aircraft、任务 scenario(0-8或中文名)、机场 runway(索引或名称/ICAO)、天气 weather(0晴空/1疏云/2阴天/3阵雨/4强对流/5台风或中文名)、当地时间 hour(0-23.99)、内油比例 fuel(0-1) 或 fuel_kg、挂载预设 loadout(0混合/1近程/2对地/3无外挂)、逐挂点 stations(6 项，F-15C 8 项整数挂载码)、中线副油箱 centerTank、独立翼箱 wingTanks、外油比例 externalFuel、僚机 wingman、对方长机或编队三号 opponent、拦截场景对方僚机 opposingWingman。",
 		"parameters": {
 			"type": "object",
 			"properties": {
@@ -179,6 +179,9 @@ func _register_all(k: Node, scope) -> void:
 				"fuel": {"type": "number", "description": "内油比例 0.0 - 1.0"},
 				"fuel_kg": {"type": "number", "description": "按公斤指定内油量"},
 				"loadout": {"type": "integer", "description": "挂载预设 0-3"},
+				"centerTank": {"type":"integer", "description":"独立中线油箱编码，0 为空挂"},
+				"wingTanks": {"type":"array", "items":{"type":"integer"}, "description":"独立翼下油箱左、右两项。与普通挂位共用的油箱应填在 stations"},
+				"externalFuel": {"type":"number", "description":"所有已选副油箱统一初始充填比例 0 至 1"},
 				"stations": {"type": "array", "items": {"type": "integer"}, "description": "逐挂点编码，先通过 get_aircraft_catalog 查询当前机型允许的挂点和选项"},
 				"wingman": {"type": "string"},
 				"opponent": {"type": "string"},
@@ -204,7 +207,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "aircraft_command",
 		"category": "aircraft",
-		"description": "直接操作本机座舱开关、动力、航电、导航、武器与灭火系统（暂停时即时写入仿真核心并刷新状态）。支持批量 commands 列表，每项含 key 与可选 value：power/start/engine1/engine2/parking/canopy/gear/airbrake/vent/nav_lights/landing_lights/taxi_lights/panel_lights/assist/radar/irst/arm/lock/level (0或1)；flaps(0/0.5/1)；trim/roll_trim/yaw_trim(-1..1)；mode(1导航/2搜索/3垂扫/4轴向/5头瞄/6导引/7对地)；next_weapon/next_track/flare/chaff/home/waypoint/silence/center (1)；extinguish(1左发/2右发)；jettison(1抛弃外挂)；eject(1弹射，高危需确认)。",
+		"description": "直接操作本机座舱开关、动力、航电、导航、武器与灭火系统（暂停时即时写入仿真核心并刷新状态）。支持批量 commands 列表，每项含 key 与可选 value：power/start/engine1/engine2/parking/canopy/gear/airbrake/vent/nav_lights/landing_lights/taxi_lights/panel_lights/assist/radar/irst/arm/lock/level (0或1)；flaps(0/0.5/1)；trim/roll_trim/yaw_trim(-1..1)；mode(1导航/2搜索/3垂扫/4轴向/5头瞄/6导引/7对地)；next_weapon/next_track/flare/chaff/home/waypoint/silence/center (1)；extinguish(1左发/2右发)；jettison(1抛弃全部外挂)、jettison_tanks(1仅抛副油箱)；eject(1弹射，高危需确认)。",
 		"parameters": {
 			"type": "object",
 			"properties": {
@@ -323,7 +326,7 @@ func requires_approval_for(tool_name: String, arguments: Dictionary) -> Dictiona
 			if c is Dictionary:
 				var k := str(c.get("key", ""))
 				if k in DANGEROUS_COMMANDS:
-					return {"required": true, "reason": "包含高风险指令：%s（%s）" % [k, "弹射离机" if k == "eject" else "抛弃全部外挂"]}
+					return {"required": true, "reason": "包含高风险指令：%s（%s）" % [k, "弹射离机" if k == "eject" else "仅抛副油箱" if k == "jettison_tanks" else "抛弃全部外挂"]}
 	return {"required": false, "reason": ""}
 
 # --- Cordis before_request hook: live simulator state briefing ---
@@ -389,7 +392,10 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 			float(s.get("alpha", 0.)),
 			float(s.get("nz", 1.))
 		])
-		lines.append("- 系统摘要: 燃油=%.0f kg | 完整度=%.1f%% 断裂=%d | 母线=%.1f V | 电源=%s 起落架指令=%s 襟翼指令=%.0f%% 减速板指令=%s 平飞=%s 雷达=%s 总保险=%s" % [
+		if float(own.get("externalCapacityKg",0.))>0.:
+			lines.append("- 外油 %.1f / %.1f kg，转入内箱 %.2f kg/s，外漏 %.2f kg/s" % [
+				own.externalFuelKg,own.externalCapacityKg,own.externalFlowKgS,own.externalLeakKgS])
+		lines.append("- 系统摘要: 内油=%.0f kg | 完整度=%.1f%% 断裂=%d | 母线=%.1f V | 电源=%s 起落架指令=%s 襟翼指令=%.0f%% 减速板指令=%s 平飞=%s 雷达=%s 总保险=%s" % [
 			float(s.get("fuel", 0.)),
 			float(s.get("integrity", 1.)) * 100.0,
 			int(s.get("broken", 0)),
@@ -467,6 +473,10 @@ func _tool_get_sim_context(_args: Dictionary) -> Dictionary:
 			"weather_name": str(HOME.WEATHER[clampi(int(app.selection.weather), 0, HOME.WEATHER.size() - 1)]),
 			"hour": float(app.selection.hour),
 			"fuel_ratio": float(app.selection.fuel),
+			"stations":app.selection.get("stations",[]),
+			"centerTank":int(app.selection.get("centerTank",0)),
+			"wingTanks":app.selection.get("wingTanks",[0,0]),
+			"externalFuel":float(app.selection.get("externalFuel",1.)),
 			"loadout": int(app.selection.loadout),
 			"physics_hz": int(sample.get("hz",480))
 		}
@@ -543,6 +553,13 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 			"mass_kg": float(s.get("mass", 0.)),
 			"fuel_kg": float(s.get("fuel", 0.)),
 			"fuel_released_kg": s.get("fuelReleasedKg"),
+			"external_fuel_kg":own.get("externalFuelKg"),
+			"external_capacity_kg":own.get("externalCapacityKg"),
+			"external_transfer_kg_s":own.get("externalFlowKgS"),
+			"external_leak_kg_s":own.get("externalLeakKgS"),
+			"mass_center_m":own.get("massCenter"),
+			"stores_cd":own.get("storesCd"),
+			"mounted_tanks":_tank_readings(own),
 			"dynamic_pressure_pa": s.get("qbar"),
 			"root_moment_nm": s.get("sectionLoads"),
 			"tanks": s.get("tanks", [])
@@ -734,6 +751,27 @@ func _tool_get_damage_report(args: Dictionary) -> Dictionary:
 		"recent_events": events_out
 	}
 
+func _tank_readings(own:Dictionary)->Array:
+	var rows: Array=[]
+	var mounts:Array=own.get("mounts",[])
+	for i in mounts.size():
+		var m:Array=mounts[i]
+		if m.size()<12 or int(m[1])>1:continue
+		rows.append({"station":i,"code":int(m[0]),"mass_kg":m[6],"position_m":m[7],
+			"fuel_kg":m[8],"capacity_kg":m[9],"transfer_kg_s":m[10],"leak_kg_s":m[11]})
+	return rows
+
+func _load_options(codes:Array,data:Dictionary)->Array:
+	var rows: Array=[]
+	for code in codes:
+		var n:=int(code)
+		var row:={"code":n,"name":str(LABELS.STORES[n]) if n>=0 and n<LABELS.STORES.size() else str(n)}
+		if n>=0 and n<data.get("capacity",[]).size() and n<data.get("dryWeights",[]).size():
+			row["dry_kg"]=data.dryWeights[n]
+			row["capacity_kg"]=data.capacity[n]
+		rows.append(row)
+	return rows
+
 func _tool_get_aircraft_catalog(args: Dictionary) -> Dictionary:
 	if app == null or not is_instance_valid(app.home):
 		return {"ok": false, "error": "机队目录尚未加载"}
@@ -753,17 +791,15 @@ func _tool_get_aircraft_catalog(args: Dictionary) -> Dictionary:
 		if app.runtime != null:
 			var cfg: Dictionary = app.selection.duplicate(true)
 			cfg["aircraft"] = matched
-			cfg.erase("stations")
+			for name_ in ["stations","centerTank","wingTanks","externalFuel"]:cfg.erase(name_)
 			var resp: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "loadout", "config": cfg})))
 			if resp is Dictionary and bool(resp.get("ok", false)):
 				var allowed_named: Array = []
 				for opts in resp.get("options", []):
-					var names: Array = []
-					for code in opts:
-						var ci := int(code)
-						names.append({"code": ci, "name": LABELS.STORES[clampi(ci, 0, LABELS.STORES.size() - 1)]})
-					allowed_named.append(names)
-				loadout_info = {"default_stations": resp.get("stations", []), "station_options": allowed_named}
+					allowed_named.append(_load_options(opts,resp))
+				loadout_info = {"default_stations":resp.get("stations",[]),"station_options":allowed_named,
+					"center_options":_load_options(resp.get("centerOptions",[0]),resp),
+					"wing_options":_load_options(resp.get("wingOptions",[0]),resp)}
 		return {
 			"ok": true,
 			"id": matched,
@@ -1056,7 +1092,7 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 	var reason := "restore"
 	if args.has("aircraft"):
 		var target := str(args.aircraft).strip_edges()
-		var playable: Array = app.home.aircraft_options if is_instance_valid(app.home) else HOME.FIGHTERS
+		var playable: Array = app.home.aircraft_options if is_instance_valid(app.home) else []
 		var matched := ""
 		for p in playable:
 			if str(p).to_lower() == target.to_lower():
@@ -1064,8 +1100,9 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 				break
 		if matched.is_empty():
 			return {"ok": false, "error": "机型不可驾驶或不存在: %s（可驾驶: %s）" % [target, ", ".join(PackedStringArray(playable.map(func(x): return str(x))))]}
+		if next_plan.aircraft!=matched:
+			for field in ["stations","centerTank","wingTanks","externalFuel"]:next_plan.erase(field)
 		next_plan.aircraft = matched
-		next_plan.erase("stations")
 		changed.append("aircraft=" + matched)
 	if args.has("scenario"):
 		var idx := _resolve_named_index(args.scenario, HOME.MISSION)
@@ -1106,21 +1143,28 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		changed.append("fuel=%.1f%%" % (float(next_plan.fuel) * 100.0))
 	if args.has("loadout"):
 		next_plan.loadout = clampi(int(args.loadout), 0, 3)
-		next_plan.erase("stations")
+		for field in ["stations","centerTank","wingTanks"]:next_plan.erase(field)
 		changed.append("loadout=" + HOME.STORES[int(next_plan.loadout)])
-	if args.has("stations") and args.stations is Array:
-		var st_arr: Array = []
-		for v in args.stations:
-			st_arr.append(int(v))
+	var fit_fields:=["stations","centerTank","wingTanks","externalFuel"]
+	if fit_fields.any(func(field):return args.has(field)):
 		if not is_instance_valid(app.get("runtime")):
 			return {"ok": false, "error": "无法校验该机型的挂点配置"}
-		var trial: Dictionary = next_plan.duplicate(true)
-		trial["stations"] = st_arr
-		var check: Variant = JSON.parse_string(app.runtime.exchange(JSON.stringify({"op": "loadout", "config": trial})))
-		if not check is Dictionary or not bool(check.get("ok", false)):
-			return {"ok": false, "error": "挂点配置不兼容该机型: " + str(check.get("error", "") if check is Dictionary else "")}
-		next_plan["stations"] = check.stations.map(func(v): return int(v))
-		changed.append("stations=" + str(next_plan.stations))
+		var trial:Dictionary=next_plan.duplicate(true)
+		for field in fit_fields:
+			if not args.has(field):continue
+			if field in ["stations","wingTanks"]:trial[field]=args[field].map(func(v):return int(v))
+			elif field=="centerTank":trial[field]=int(args[field])
+			else:trial[field]=args[field]
+		var check:Variant=JSON.parse_string(app.runtime.exchange(JSON.stringify({"op":"loadout","config":trial})))
+		if not check is Dictionary or not bool(check.get("ok",false)):
+			return {"ok":false,"error":"挂点配置不兼容该机型 "+str(check.get("error","") if check is Dictionary else "")}
+		for field in fit_fields:
+			if not args.has(field):continue
+			if not check.has(field):return {"ok":false,"error":"求解器未提供挂载字段 "+field}
+			if field in ["stations","wingTanks"]:next_plan[field]=check[field].map(func(v):return int(v))
+			elif field=="centerTank":next_plan[field]=int(check[field])
+			else:next_plan[field]=float(check[field])
+			changed.append(field+"="+str(next_plan[field]))
 
 	# Validate the entire plan before publishing any field.
 	for key in ["wingman","opponent","opposingWingman"]:
@@ -1130,8 +1174,8 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 			return {"ok":false,"error":"机型不可用 "+str(args[key])}
 		next_plan[key] = str(args[key])
 		changed.append(key + "=" + str(args[key]))
-	if not next_plan.has("stations"):
-		app.selection.erase("stations")
+	for field in fit_fields:
+		if not next_plan.has(field):app.selection.erase(field)
 	app.selection.merge(next_plan,true)
 	if is_instance_valid(app.home) and app.mode == app.State.MENU:
 		if args.has("aircraft"):app.home.model=next_plan.aircraft
@@ -1250,7 +1294,7 @@ func _tool_aircraft_command(args: Dictionary) -> Dictionary:
 func _has_pilot() -> bool:
 	if app.frame.is_empty() or not app.frame.has("own"):
 		return false
-	var available: Array = app.home.aircraft_options if is_instance_valid(app.home) else HOME.FIGHTERS
+	var available: Array = app.home.aircraft_options if is_instance_valid(app.home) else []
 	return str(app.frame.own.id) in available and int(app.frame.own.end) != 6
 
 func _tool_set_flight_controls(args: Dictionary) -> Dictionary:

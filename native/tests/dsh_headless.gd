@@ -458,8 +458,16 @@ func _check_recording() -> void:
 	check(legacy.ok and legacy.selection.stations.size() == 8 and app.selection.stations.size() == 8, "legacy configuration did not use actual station count")
 	var invalid := await dsh.commands.line("Set-FlightPlan -Aircraft F-20 -Stations [0,0,0]")
 	check(not invalid.ok and app.selection == legacy.selection, "failed plan changed the aircraft")
+	var wet := await dsh.commands.line("Set-FlightPlan -Stations [16,16,16,16,16,16,16,16] -CenterTank 17 -WingTanks [17,0] -ExternalFuel 0.5")
+	check(wet.ok and wet.selection.centerTank==17 and wet.selection.externalFuel==.5 and wet.selection.wingTanks==[17,0], "wet loadout was not applied")
+	for bad in ["-Aircraft F-20 -CenterTank 18","-CenterTank 16","-ExternalFuel -1","-WingTanks [17]","-WingTanks [17,18]"]:
+		var rejected := await dsh.commands.line("Set-FlightPlan "+bad)
+		check(not rejected.ok and app.selection==wet.get("selection",{}),"invalid external tank changed the active plan")
+	var catalog:Dictionary=dsh.tools._tool_get_aircraft_catalog({"aircraft":"F-15C"})
+	check(catalog.ok and catalog.loadout.center_options.back().code==17 and catalog.loadout.wing_options.back().capacity_kg>0., "tank options missing from catalogue")
+	check(dsh.tools.requires_approval_for("aircraft_command",{"commands":[{"key":"jettison_tanks"}]}).required,"external tank jettison does not request approval")
 	var preset := await dsh.commands.line("Set-FlightPlan -Loadout 3")
-	check(preset.ok and not app.selection.has("stations") and app.selection == preset.selection, "old station overrides survived preset selection")
+	check(preset.ok and not app.selection.has("stations") and not app.selection.has("centerTank") and not app.selection.has("wingTanks") and app.selection == preset.selection, "old station overrides survived preset selection")
 	app.selection = original
 	var config := {"aircraft": "F-20", "scenario": 0, "runway": 0, "weather": 1, "assist": false,
 		"assistLevel": 0, "physicsHz": 480, "loadout": 3, "fuel": .75, "hour": 11., "sandbox": 1,
