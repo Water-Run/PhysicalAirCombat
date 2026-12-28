@@ -258,6 +258,10 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
             section["breach"]=vector(p.breached?p.breach:p.center);
             section["heat"]=rounded(p.heat);
             section["mist"]=rounded(p.mist);
+            section["mistKg"]=rounded(p.mist_kg,1.e6);
+            section["burnKgS"]=rounded(p.burn_kg_s,1.e6);
+            section["burnW"]=rounded(p.burn_kg_s*jet_fuel_heat_j_kg,1.);
+            section["hotGasKg"]=rounded(p.hot_products_kg,1.e5);
             // The fire source can be inside the tube. Outside observers
             // see airborne products at an actual break or at the outlet.
             if(p.fire>.001){
@@ -634,6 +638,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         const double density=1.225*std::exp(-std::max(0.,o.pos.alt)/9200.);
         objects.push_back({{"id",o.serial},{"owner",o.owner},{"type",int(o.type)},{"position",location(o.pos)},
                           {"velocity",vector(o.vel)},{"age",rounded(o.age)},{"fault",o.fault},{"remaining",rounded(o.reserve)},
+                          {"ambientPa",rounded(gust.pressure_hpa*100.*std::pow(std::max(.05,1.-o.pos.alt/44330.),5.2559),1.)},
                           {"qbar",rounded(.5*density*v2,10.)},{"recoveryHeat",recovery_heat(owner.flight.static_air_c,v2)},
                           {"battery",rounded(o.charge)},{"attached",o.attached_to},{"part",o.attachment},
                           {"axis",vector(o.attached_to>=0?w.at(o.attached_to).frame().world(o.axis):(o.test_body?(o.vel-w.at(o.owner).velocity()).normalized():o.vel.normalized()))},{"power",rounded(o.motor)},{"smoke",rounded(o.plume)}});

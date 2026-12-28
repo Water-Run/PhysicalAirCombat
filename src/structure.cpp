@@ -45,6 +45,13 @@ SectionMaterial section_material(const Airframe& a,int id){
     return {2780.,72.4e9,325.e6,.109};
 }
 
+double Structure::compressive_fraction(int id) const {
+    if(wing(id))return section_material(spec_,id).effective_width(spec_.plan.wing_support);
+    if(id==Keel || id==Nose || id==Tail)
+        return section_material(spec_,id).effective_width(spec_.plan.hull_support);
+    return 1.;
+}
+
 double Structure::residual_work(int id)const{
     const auto& member=parts_.at(id);
     if(!member.active || member.detached)return 0.;
@@ -57,7 +64,7 @@ double Structure::residual_work(int id)const{
     const double section=fraction*(.71+.82*std::sqrt(stock))*
                          std::sqrt(std::clamp(spec_.limit_g/9.,.274,1.25));
     const double chemical=std::max(.092,1.-.831*member.fire);
-    return material.specific_work()*member.mass*section*chemical*
+    return material.specific_work()*member.mass*section*chemical*compressive_fraction(id)*
            member.mount*std::pow(saturate(1.-member.fatigue),1.43);
 }
 
@@ -72,7 +79,7 @@ double Structure::collapse_pressure(int id)const{
     const double fraction=std::clamp(baseline_mass_[id]/(m.density*volume),0.,1.);
     const double thermal=1.-.78*part.fire;
     const double retained=std::max(.12,1.-part.fatigue);
-    return m.yield*fraction*thermal*retained;
+    return m.yield*fraction*thermal*retained*compressive_fraction(id);
 }
 
 double Structure::collapse_work()const{
@@ -643,7 +650,7 @@ void Structure::hit(int part,Impact impact) {
     }else strike(part,impact.point,direction*(speed*p.mass),std::max(.35,p.half.length()*.635));
     if(impact.fire){
         p.fire=std::max(p.fire,saturate(intensity*.88));
-        p.mist=std::max(p.mist,.45*p.fire);
+        // A requested fault supplies a hot source. It does not create fuel.
         p.heat=std::max(p.heat,saturate(.68+intensity*.3));
     }
 }
@@ -664,7 +671,8 @@ void Structure::breach_fuel(int part,Vec point,double mist,double heat,bool keep
     if(part<0 || part>=part_count)return;
     auto& p=parts_[part];
     if(!p.active || p.detached)return;
-    p.mist=std::min(1.,p.mist+std::max(0.,mist));
+    p.mist_kg+=std::max(0.,mist);
+    p.mist=saturate(p.mist_kg);
     p.heat=std::max(p.heat,saturate(heat));
     if(!keep_site || !p.breached){
         p.breached=true;
@@ -1220,6 +1228,9 @@ void Structure::field(float* buffer,const FlightState& f)const{
         if(engine(id))for(int i=0;i<spec_.engine_count;++i)
             if(id==engine_part(i))heat=std::max(heat,saturate((f.engines[i].egt_c-15.)/830.));
         set(2,id,{std::max(p.stress,p.bending_ratio),p.fatigue,missing(id)},heat);
+        // A torn sheet can expose metal without charring its paint.
+        // Separate material-space fire exposure from structural fatigue.
+        if(p.scorch_m2>0.)set(id,60,p.breached?p.breach:p.center,p.scorch_m2);
         // Unused columns in the strip rows carry local flow and pressure.
         // Keep recording dimensions unchanged and leave old tapes readable.
         static_assert(part_count+section_count<=surface_width);
@@ -1270,22 +1281,49 @@ void Structure::field(float* buffer,const FlightState& f)const{
     }
 }
 
+int Structure::leak_carrier(int tank,Vec exit_point) const {
+    if(tank==2)return Keel;
+    const bool outer=spec_.plan.wet.outer>0. &&
+        std::abs(exit_point.x)>=spec_.plan.ribs[spec_.plan.division].span;
+    return outer&&!parts_[WingL+tank].detached?WingL+tank:RootL+tank;
+}
+
 void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
     // Fluid trapped between the main manifold and each engine remains on
     // the aircraft side when a coupling breaks. A stopped pump removes
     // pressure, not fuel already in the pipe. Empty or cold lines cannot
     // sustain a flame. The coefficients below are simulation estimates.
-    const double air=std::exp(-std::max(0.,f.altitude_m)/8500.);
+    const double air=f.static_pressure_pa>0.?std::clamp(f.static_pressure_pa/101325.,.03,1.12):
+        std::exp(-std::max(0.,f.altitude_m)/8500.);
     const double sweep=std::min(3.,std::max(f.tas_mps,std::hypot(f.north_mps,f.east_mps))*.006);
     // Wet-wall loss has already been debited this step. Spray appears
     // only at a wetted aperture, and ignition still needs local heat.
+    const double density=101325.*air/(287.05*std::clamp(273.15+f.static_air_c,155.,360.));
+    const double speed=std::max(f.tas_mps,std::sqrt(2.*std::max(0.,f.qbar_pa)/density));
+    for(auto& part:parts_){
+        part.runoff_kg=0.;
+        part.vent_area=0.;
+    }
+    double supplied=0.,demanded=0.;
     for(int i=0;i<3;++i){
         const auto& tank=sys.tanks[i];
+        supplied+=std::max(0.,sys.controls.leak_kg_s[i]-tank.outflow_kg_s);
         if(tank.outflow_kg_s>0.){
-            const int id=i==2?Keel:RootL+i;
-            breach_fuel(id,material_point(id,tank.exit_point),tank.outflow_kg_s*fixed_dt,0.);
+            const int id=leak_carrier(i,tank.exit_point);
+            auto& p=parts_[id];
+            const double mass=tank.outflow_kg_s*fixed_dt;
+            // Some of the liquid forms a sheet rather than a mist. This
+            // fitted partition responds to the local pressure and jet speed.
+            const double discharge=tank.outflow_kg_s/(790.*std::max(1.e-6,tank.vent_m2));
+            const double entrained=-std::expm1(-(.042+.014*discharge+.000019*density*speed*speed));
+            const double spray=mass*entrained;
+            p.runoff_kg+=mass-spray;
+            p.vent_area+=tank.vent_m2;
+            breach_fuel(id,material_point(id,tank.exit_point),spray,0.);
         }
     }
+    for(const auto& branch:lines_)demanded+=branch.requested_kg_s;
+    const double delivered=demanded>0.?std::min(1.,supplied/demanded):0.;
     double spill=0.;
     for(int i=0;i<spec_.engine_count;++i){
         const int id=engine_part(i);
@@ -1293,7 +1331,9 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
         auto& branch=lines_[i];
         const auto& drive=f.engines[i];
         const double intact=std::min(motor.integrity(),parts_[Tail].integrity());
-        const bool aft_mount=motor.parent==Tail || (!spec_.shafts() && std::abs(motor.center.x)<spec_.span_m*.23);
+        // Follow the installed coupling. A wing pod may lie close to
+        // the centreline, but its feed does not run through the tail.
+        const bool aft_mount=motor.parent==Tail || motor.internal_engine;
         const double path=aft_mount?intact:motor.integrity();
         const double opening=saturate((.64-path)*2.05);
         const bool powered=drive.running && !sys.controls.engines[i].cutoff && f.fuel_kg>0.;
@@ -1305,14 +1345,23 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
         branch.temperature=std::max(branch.temperature*std::exp(-fixed_dt*(.026+.011*sweep)),
             saturate((drive.egt_c-94.)/480.));
         branch.inhibitor=std::max(0.,branch.inhibitor-fixed_dt*.22);
-        int carrier=motor.detached?(parts_[Tail].detached?Keel:Tail):id;
+        int carrier=id;
+        // The aircraft-side stub stays on its surviving support.
+        while(carrier!=Keel && parts_[carrier].detached)carrier=parts_[carrier].parent;
         auto& bay=parts_[carrier];
         if(bay.detached)continue;
-        if(flow>.0001){
-            bay.mist=std::min(1.,bay.mist+fixed_dt*flow);
+        const double arrived=branch.requested_kg_s*delivered;
+        branch.requested_kg_s=flow;
+        if(arrived>0.){
+            bay.mist_kg+=fixed_dt*arrived;
+            bay.mist=saturate(bay.mist_kg);
             bay.heat=std::max(bay.heat,branch.temperature);
             if(motor.detached){
-                bay.breach=bay.center+Vec{0.,0.,bay.half.z*.962};
+                const Vec arm=motor.center-bay.center;
+                bay.breach=material_point(carrier,bay.center+Vec{
+                    std::clamp(arm.x,-bay.half.x,bay.half.x),
+                    std::clamp(arm.y,-bay.half.y,bay.half.y),
+                    std::clamp(arm.z,-bay.half.z,bay.half.z)});
                 bay.breached=true;
             }
         }
@@ -1320,7 +1369,7 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
         // Advection toward a hot exposed powerplant. Evaluate distance to
         // the casing, not the distance to the centre of a named fuselage.
         if(!motor.detached && branch.inhibitor<=0. && branch.temperature>0.)
-            for(int id:{Keel,RootL,RootR,Tail}){
+            for(int id:{Keel,RootL,RootR,WingL,WingR,Tail}){
                 auto& wet=parts_[id];
                 if(wet.detached || wet.mist<=0. || !wet.breached)continue;
                 const auto ray=motor.center-wet.breach;
@@ -1335,7 +1384,7 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
             }
         if(powered&&motor.fire>0.){
             const double escaped=std::min(feed*1.36,1.1*motor.fire);
-            bay.mist=std::min(1.,bay.mist+fixed_dt*escaped);
+            branch.requested_kg_s+=escaped;
             spill+=escaped;
         }
     }
@@ -1348,15 +1397,50 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
         }
     }
     for(auto& p:parts_)if(p.active&&!p.detached){
-        if(p.mist<=0. && p.heat<=0. && p.fire<=0.)continue;
-        const double fuel=saturate(p.mist*5.);
+        p.burn_kg_s=p.flash_kg=0.;
+        p.hot_products_kg*=std::exp(-fixed_dt*(1.7+2.5*sweep));
+        if(p.mist_kg<=0. && p.heat<=0. && p.fire<=0.)continue;
+        // One bounded budget, with competing washout and oxidation.
+        // Heat is local, the airflow supplies oxygen but also disperses
+        // the spray. Neither a dry contact nor a cold opening can ignite.
         const double ignition=saturate((p.heat-.30)*3.1);
-        const double flame=fuel*std::max(ignition,saturate(5.*p.fire))*air/(1.+.11*sweep);
+        const double activated=std::max(ignition,saturate(5.*p.fire));
+        const double oxygen=std::max(.0,air)*(.18+.82*saturate(sweep*2.1));
+        const double reaction=activated*oxygen*(2.6+8.9*sweep);
+        const double open=std::max(p.vent_area,p.opened_m2);
+        const double mixing=std::min(3.*std::max(.05,p.reference_area),.15+.64*std::sqrt(open)+.27*open);
+        // A large rupture must not turn all incoming liquid into flame in
+        // one step. Bound oxidation by incoming air, then advect the rest.
+        const double airflow=density*mixing*(1.25+.46*speed);
+        const double oxidized=std::min(p.mist_kg*(-std::expm1(-reaction*fixed_dt)),
+                                      fixed_dt*airflow/14.7);
+        const double wash=.56+.046*speed/std::max(.65,std::sqrt(mixing));
+        const double vented=(p.mist_kg-oxidized)*(-std::expm1(-wash*fixed_dt));
+        p.mist_kg=std::max(0.,p.mist_kg-oxidized-vented);
+        p.burned_kg+=oxidized;
+        // Equivalent coat exposure. Approximate a 1% wall heat flux
+        // and 0.39 MJ/m² to strip paint and char the exposed patch.
+        p.scorch_m2+=oxidized*jet_fuel_heat_j_kg*(.01/390000.);
+        p.vented_kg+=vented;
+        p.burn_kg_s=oxidized/fixed_dt;
+        p.hot_products_kg+=oxidized;
+        p.mist=saturate(p.mist_kg);
+        const double flame=-std::expm1(-p.burn_kg_s*2.94);
         const double rate=flame>p.fire?6.5:.89+.31*sweep;
-        p.fire=std::lerp(p.fire,flame,1.-std::exp(-rate*fixed_dt));
-        p.mist=std::max(0.,p.mist-fixed_dt*(p.mist*(.56+.86*sweep)+p.fire*.31));
+        const double prior=p.fire;
+        p.fire=std::lerp(p.fire,flame,-std::expm1(-rate*fixed_dt));
+        // Only freshly ignited parcels may power a pressure pulse.
+        // Residual hot gas still glows, but cannot pay for a second pulse.
+        if(prior<.04){
+            p.lightoff_kg=p.lightoff_kg*std::exp(-wash*fixed_dt)+oxidized;
+            if(p.fire>=.04){
+                p.flash_kg=p.lightoff_kg;
+                p.lightoff_kg=0.;
+            }
+        }
         p.heat=saturate(p.heat+fixed_dt*(p.fire*.81-p.heat*(.18+.09*sweep)));
         if(p.fire<.0001)p.fire=0.;
+        if(p.mist_kg<1.e-11){p.vented_kg+=p.mist_kg;p.mist_kg=0.;p.mist=0.;}
     }
 }
 
@@ -1456,7 +1540,12 @@ void Structure::wet_section(int id,double submerged,double h){
     auto& p=parts_.at(id);
     if(p.detached || submerged<=0.)return;
     const double wash=std::exp(-h*34.*saturate(submerged));
-    p.mist*=wash;
+    p.vented_kg+=p.mist_kg*(1.-wash);
+    p.mist_kg*=wash;
+    p.mist=saturate(p.mist_kg);
+    p.hot_products_kg*=wash;
+    p.lightoff_kg*=wash;
+    p.flash_kg=p.burn_kg_s=0.;
     p.fire*=wash;
     p.heat*=std::sqrt(wash);
     if(p.fire<.001)p.fire=0.;
@@ -1466,6 +1555,8 @@ void Structure::suppress(int engine_id) {
     if(engine_id>=0 && engine_id<spec_.engine_count){
         lines_[engine_id].inhibitor=1.;
         auto& motor=parts_[engine_part(engine_id)];
+        motor.vented_kg+=motor.mist_kg;
+        motor.mist_kg=motor.hot_products_kg=motor.lightoff_kg=motor.flash_kg=motor.burn_kg_s=0.;
         motor.fire=motor.mist=0.;
         motor.heat*=.2;
     }

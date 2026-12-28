@@ -64,6 +64,7 @@ int main(int argc,char** argv){
     using K=TestConditions::Kind;
     const TestConditions cases[]={
         {K::flight,26.,142.,23.,46.,-13.},
+        {K::flight,39.,142.,23.,46.,-13.},
         {K::flight,42.,178.,68.,0.,-25.},
         {K::flight,24.,110.,16.,1.,-10.}
     };
@@ -74,8 +75,9 @@ int main(int argc,char** argv){
         for(const auto* model:{"J-7G","MiG-29A","B737-800","F-20","J-12","F-15C","F-5A"}){
             for(const auto& test:cases){
                 const auto r=sweep(terrain,model,test,hz);
-                std::cout<<model<<" hz "<<hz<<" bank "<<test.bank<<" peak_m "<<r.peak<<" member "<<r.part
-                         <<" tick "<<r.tick<<" above_10cm "<<r.deep<<" rise_mps "<<r.up<<'\n';
+                std::cout<<model<<" hz "<<hz<<" height "<<test.height<<" bank "<<test.bank<<" peak_m "<<r.peak<<" member "<<r.part
+                         <<" tick "<<r.tick<<" above_10cm "<<r.deep<<" rise_mps "<<r.up
+                         <<" overlap_m_s "<<r.integral<<std::endl;
                 worst=std::max(worst,r.peak);
                 deep+=r.deep;
                 up=std::max(up,r.up);

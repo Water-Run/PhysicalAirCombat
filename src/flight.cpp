@@ -560,13 +560,18 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                 if(structure.part(id).detached || (id>=NoseGear && id<=GearR && systems.state().controls.gear<.43))continue;
                 for(const auto arm:cell.point){
                     const double gap=altitude+arm.dot(up);
-                    if(gap<0. && body.point_velocity(arm).dot(floor.normal)>-1.)
-                        overlap=std::max(overlap,-gap);
+                    if(gap>=0.)continue;
+                    // Turn only excess travel into a position correction.
+                    // The impulse has already paid for plastic deformation.
+                    // Retain elastic compression, not another whole stroke
+                    // of uncompensated closing travel at every new point.
+                    const auto alloy=section_material(spec,id);
+                    const double strain=alloy.yield/alloy.young;
+                    overlap=std::max(overlap,-gap-cell.depth*strain);
                 }
             }
-            if(overlap>.003){
-                const double step=(overlap-.003)*(-std::expm1(-h*54.));
-                body.pos=(floor.normal*step).added_to(body.pos);
+            if(overlap>0.){
+                body.pos=(floor.normal*overlap).added_to(body.pos);
             }
         }
     }

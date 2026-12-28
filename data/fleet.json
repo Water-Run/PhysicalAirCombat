@@ -201,6 +201,18 @@
       "reference": "F-5E design objective used as a family proxy, prototype life unverified"
     },
     "plan": {
+      "panel_support": {
+        "hull": [
+          2.2,
+          112.0,
+          0.58
+        ],
+        "wing": [
+          3.28,
+          105.0,
+          0.595
+        ]
+      },
       "division": 2,
       "hinge": 0.709,
       "ribs": [
@@ -776,6 +788,18 @@
       "reference": "Baseline MiG-29 assigned life, Take-Off Aero India 2011 p24"
     },
     "plan": {
+      "panel_support": {
+        "hull": [
+          2.0,
+          124.0,
+          0.56
+        ],
+        "wing": [
+          3.28,
+          122.0,
+          0.535
+        ]
+      },
       "division": 3,
       "hinge": 0.734,
       "ribs": [
@@ -1419,9 +1443,28 @@
       ]
     ],
     "plan": {
+      "panel_support": {
+        "hull": [
+          1.48,
+          216.0,
+          0.31
+        ],
+        "wing": [
+          2.66,
+          235.0,
+          0.375
+        ]
+      },
       "division": 3,
       "hinge": 0.746,
       "full_wing_fuel_sag_m": 0.1,
+      "wet_box": {
+        "inner_m": 2.45,
+        "outer_m": 11.52,
+        "front": 0.18,
+        "back": 0.663,
+        "depth_fraction": 0.66
+      },
       "ribs": [
         [
           1.918,
@@ -4222,6 +4265,18 @@
       ]
     ],
     "plan": {
+      "panel_support": {
+        "hull": [
+          2.31,
+          127.0,
+          0.589
+        ],
+        "wing": [
+          3.38,
+          118.0,
+          0.612
+        ]
+      },
       "division": 3,
       "hinge": 0.768,
       "ribs": [
@@ -5429,6 +5484,18 @@
       "reference": "F-5E design objective used as a family proxy"
     },
     "plan": {
+      "panel_support": {
+        "hull": [
+          1.99,
+          111.0,
+          0.525
+        ],
+        "wing": [
+          2.76,
+          101.0,
+          0.573
+        ]
+      },
       "division": 4,
       "hinge": 0.739,
       "ribs": [
@@ -13266,6 +13333,18 @@
       ]
     ],
     "plan": {
+      "panel_support": {
+        "hull": [
+          1.84,
+          117.0,
+          0.53
+        ],
+        "wing": [
+          2.94,
+          113.0,
+          0.531
+        ]
+      },
       "division": 3,
       "hinge": 0.759,
       "ribs": [
@@ -14456,6 +14535,18 @@
       ]
     ],
     "plan": {
+      "panel_support": {
+        "hull": [
+          1.57,
+          108.0,
+          0.466
+        ],
+        "wing": [
+          2.72,
+          119.0,
+          0.517
+        ]
+      },
       "division": 3,
       "hinge": 0.747,
       "ribs": [

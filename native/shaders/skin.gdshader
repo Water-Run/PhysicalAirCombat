@@ -283,21 +283,29 @@ void fragment(){
     if(abs(determinant_uv)>0.0000000000001)
         NORMAL=normalize(before-clamp(grad/max(abs(determinant_uv),.0000000000001),vec3(-.186),vec3(.186)));
     float soot=0.0;
-    if(failure.w>0.001 || rupture>.01) {
+    if(failure.w>0.001 || rupture>.01 || material_heat>.01) {
         float fleck=hash31(floor(location*118.0));
-        float damage=clamp(failure.w,0.0,1.0);
         float crush=smoothstep(.14,.88,max(rupture,local_damage));
         float cell_crack=tear_noise(location*vec3(6.,9.,7.)+fleck*.12);
         float scratch=tear_noise(location*vec3(9.,9.,34.));
         float peel=smoothstep(.05,.16,cell_crack*.67+scratch*.33+crush*.46-.71)*crush;
         albedo=mix(albedo,vec3(.352,.374,.393)*(.48+.69*fleck),peel);
-        soot=smoothstep(.21,.96,damage)*(.31+.26*fleck)+crush*(.27+.41*cell_crack);
-        soot=min(.94,soot);
-        albedo=mix(albedo,vec3(.019,.014,.012),soot);
+        // An overload scrapes the coating. Soot needs combustion at
+        // this surface, independent of the parent member's health.
+        bare=max(bare,peel);
+        albedo*=1.-.17*crush*cell_crack;
+        if(structure_active && member>=0){
+            vec4 exposure=texelFetch(skeleton,ivec2(member,60),0);
+            vec3 offset=location-exposure.xyz;
+            float distance2=dot(offset,offset);
+            soot=(.63+.31*fleck)*exp(-3.14159*distance2/max(.00001,exposure.w));
+            soot*=smoothstep(.00001,.001,exposure.w);
+            albedo=mix(albedo,vec3(.019,.014,.012),soot);
+        }
     }
     AO=0.17+0.83*light;
     AO_LIGHT_AFFECT=0.43;
-    ALBEDO=albedo*mix(cockpit?.63:.81,1.0,light)*(1.-.84*rupture);
+    ALBEDO=albedo*mix(cockpit?.63:.81,1.0,light)*(1.-.34*rupture);
     METALLIC=stencilled?.036:mix(metal,.87,bare)*(1.-soot*.91);
     float stain=finish_map?.0:panel_scale*(.27-luminance)*290.0;
     ROUGHNESS=clamp(mix(reflection,.32,bare)+soot*.23+stain,.067,.966);

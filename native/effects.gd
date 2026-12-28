@@ -12,6 +12,7 @@ var tracks:Dictionary={}
 var clouds:Array=[]
 var rings:Array=[]
 var wake_material:=ShaderMaterial.new()
+var motor_material:=ShaderMaterial.new()
 var cloud_material:=ShaderMaterial.new()
 var ribbons:=ImmediateMesh.new()
 var strip_node:=MeshInstance3D.new()
@@ -30,10 +31,15 @@ var fragments_batch:=MultiMeshInstance3D.new()
 var breakup_field:=MultiMesh.new()
 var blast_gas:=ShaderMaterial.new()
 var blasts:Dictionary={}
+var fuel_volumes:Dictionary={}
+var active_fuel:Dictionary={}
 
 func open(noise_:Texture2D,performance:int,volume:Texture3D=null)->void:
     quality=performance
     visual_limit=40 if performance==0 else 164
+    motor_material.shader=preload("res://shaders/exhaust.gdshader")
+    motor_material.set_shader_parameter("turbulent",noise_)
+    motor_material.render_priority=-35
     wake_material.shader=WAKE
     wake_material.set_shader_parameter("noise_tex",noise_)
     wake_material.render_priority=-37
@@ -241,7 +247,14 @@ func _stream(geo:GEO,view:Camera3D)->void:
             prior=pos
             var radius:float=point[2]*(1.+t*(1.6 if key.begins_with("lift_") else 7.43))
             var color:Color=point[4]
-            color.a=point[3]*(1.-t)*(1.-t)*smoothstep(.006,.092,t+.017)
+            if key.begins_with("object"):
+                # Advect emitted material in world space. A wind-sheared
+                # trail grows with age and loses optical depth as it widens.
+                var spread:=1.+2.81*sqrt(age)
+                radius=point[2]*spread
+                color.a=point[3]*(1.-t)*(1.-t)*smoothstep(.0,.028,age+.005)/sqrt(spread)
+            else:
+                color.a=point[3]*(1.-t)*(1.-t)*smoothstep(.006,.092,t+.017)
             for j in 2:
                 ribbons.surface_set_color(color)
                 ribbons.surface_set_uv(Vector2(j,point[1]*7.5))
@@ -304,6 +317,44 @@ func _legacy_wake(geo:GEO,actor:RIG,origin:Vector3,frame:Basis,s:Dictionary,pose
             _sample("ice%d"%i,geo.geo(tail),1.24,smoothstep(7540.,9840.,s.altitude)*.85,
                 Color(.86,.892,.936),12.,.06)
 
+# Follow the instantaneous burning mass and hot products recorded on
+# each part, including when seeking directly to the middle of a replay.
+func _burning_gas(key:String,hit:Dictionary,point:Vector3,velocity:Vector3,altitude:float)->float:
+    var mass:=maxf(0.,float(hit.get("hotGasKg",0.)))
+    var power:=maxf(0.,float(hit.get("burnW",0.)))
+    if mass<.001 or power<1500.:return 0.
+    var relative:=velocity-drift
+    var density:=1.225*exp(-maxf(0.,altitude)/8500.)
+    # Thermal expansion of entrained air. An approximate visible shell,
+    # cooled and carried downstream as burnt products leave the part.
+    var volume:=mass*42.8e6*.56/(density*1050.*930.)*3.78
+    var radius:=pow(.75*volume/PI,1./3.)
+    if radius<.35:return 0.
+    active_fuel[key]=true
+    if not fuel_volumes.has(key):
+        var item:=MeshInstance3D.new()
+        item.name="HotProducts"
+        item.mesh=BoxMesh.new()
+        item.material_override=blast_gas
+        item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+        item.ignore_occlusion_culling=true
+        add_child(item)
+        fuel_volumes[key]=item
+    var gas:MeshInstance3D=fuel_volumes[key]
+    var vent:=1.-exp(-relative.length()/58.)
+    gas.position=point-relative.normalized()*radius*.58*vent+Vector3.UP*radius*(.48-.31*vent)
+    gas.scale=Vector3.ONE*radius*2.06
+    var thermal:=clampf(power/(power+9.7e6*radius*radius),.0,1.)
+    gas.set_instance_shader_parameter("plume",Vector4(.0,radius,thermal,float(key.hash()%181)*.0791))
+    var outflow:=-relative.normalized()*vent
+    gas.set_instance_shader_parameter("jet",Vector4(outflow.x,outflow.y,outflow.z,clock))
+    var radiance:=thermal*radius*radius*4.28
+    if hazard.light_energy<radiance:
+        hazard.position=gas.position
+        hazard.omni_range=radius*3.35
+        hazard.light_energy=radiance
+    return radius
+
 func _combustion(subject:RIG,geo:GEO)->void:
     var p:=subject.last_pose
     var frame:=RIG.orientation(p.angles)
@@ -328,8 +379,9 @@ func _combustion(subject:RIG,geo:GEO)->void:
                     jet.lamp.light_energy=maxf(jet.lamp.light_energy,fire*(2.4+.69*sin(clock*31.)))
                     break
         var id:="fire%d-%d"%[p.slot,hit.id]
+        var radius:=_burning_gas(id,hit,geo.local(site),velocity,float(site[2]))
         if fire>.018:
-            _sample(id,site,.55+.85*fire,minf(.95,.52+fire),Color("282524"),4.2,.020)
+            _sample(id,site,maxf(.55+.85*fire,radius*.78),minf(.95,.52+fire),Color("282524"),4.2,.020)
             var t:=floori(clock*45.)
             if int(last_flame.get(id,-1))==t:continue
             last_flame[id]=t
@@ -392,8 +444,26 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
         "inert_contact":
             intensity=.231
             hot=.068
-        "impact","collision":
-            var energy:=float(packet.state.contactEnergy) if e.actor==packet.slot else .0
+        "collision","separation":
+            # Two airborne sheets do not entrain soil. Their fracture,
+            # spray and combustion already have independent emitters.
+            # Retain a small, short-lived metallic haze at the shared hit.
+            var work:=maxf(0.,float(e.get("workJ",0.)))
+            var area:=0.
+            for deposit in e.get("received",[]):area+=float(deposit.get("openingM2",0.))
+            if work<=.0 or area<=.0:return
+            var dust:=clampf(sqrt(area)*.64,.04,1.27)
+            var flow:=RIG.vec(packet.own.velocity)*.26+drift*.74
+            for peer in packet.get("peers",[]):
+                if peer.get("slot",-1)==e.actor:
+                    flow=RIG.vec(peer.velocity)*.26+drift*.74
+                    break
+            var n:=clouds.size()
+            _cloud(e.position,flow,dust,.127+.047*dust,-.38,float(e.get("seq",0)))
+            if clouds.size()>n:clouds.back().age=maxf(0.,clock-instant)
+            return
+        "impact":
+            var energy:=float(e.get("workJ",packet.state.contactEnergy if e.actor==packet.slot else .0))
             intensity=clampf(sqrt(energy*.000000288)+absf(e.value)*.032,.44,2.7)
             hot=.16 if energy<1.3e6 else .43
         "water","water_fragment":
@@ -404,11 +474,18 @@ func _event(e:Dictionary,packet:Dictionary) -> void:
         "touchdown":
             if e.value<.68:return
             intensity=clampf(e.value/12.,.14,.48)
+        "fuel_flash":
+            # The hot volume comes from the current fuel inventory. The
+            # event lights the first spray; do not spawn a second explosion.
+            var joules:=maxf(0.,float(e.get("sourceJ",0.)))
+            if joules>0.:
+                flash={"p":e.position,"level":sqrt(joules/1.0e6),"at":instant}
+            return
         "spill":
             # Mist is emitted from the measured leak. A hot flash needs
             # a separate ignition event, including during playback.
             return
-        "scrape","separation":intensity=.235;hot=.126
+        "scrape":intensity=.235;hot=.126
         "gun":intensity=.043;hot=1.72
         "release":intensity=.128;hot=1.28
         _:return
@@ -514,17 +591,8 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
             else:
                 var jet:=MeshInstance3D.new()
                 jet.name="Burn"
-                var tip:=SphereMesh.new()
-                tip.radius=.071
-                tip.height=.142
-                tip.radial_segments=10
-                tip.rings=5
-                var coat:=StandardMaterial3D.new()
-                coat.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-                coat.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-                coat.albedo_color=Color(2.92,1.39,.42,.81)
-                tip.material=coat
-                jet.mesh=tip
+                jet.mesh=BoxMesh.new()
+                jet.material_override=motor_material
                 jet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
                 node.add_child(jet)
             sources[id]=node
@@ -549,13 +617,19 @@ func _moving(packet:Dictionary,geo:GEO,mode:int)->void:
             var jet:MeshInstance3D=item.get_node("Burn")
             var lengths:=[0.,0.,1.43,1.43,1.047,1.445,1.83,1.989,.92,1.06,1.366,1.39,1.412,1.446,1.475,1.993]
             var length_:float=lengths[clampi(int(entry.type),0,lengths.size()-1)]
-            var half:=(.514+.25*sin(clock*199.+id))*power
+            var pressure:float=entry.get("ambientPa",101325.*exp(-maxf(0.,entry.position[2])/8160.))
+            var expansion:=clampf(pow(101325./maxf(1000.,pressure),.22),.95,1.85)
+            var width:float=(.493+.19*smoke)*expansion*sqrt(power)
+            var depth:float=(2.625+.305*sin(clock*161.+id))*power*sqrt(expansion)
             jet.visible=power>.005 and mode==0
-            jet.scale.z=maxf(.01,half/.071)
-            jet.position.z=length_+half*.96
+            if jet.visible:
+                jet.scale=Vector3(width,width,depth)
+                jet.position.z=length_+depth*.5
+                jet.set_instance_shader_parameter("motor",Vector4(power,clock,expansion,float(id%31)*.127))
             if smoke>.01:
-                _sample("object"+str(id),geo.geo(item.position+item.basis.z*length_),.135+.133*smoke,
-                    .72*smoke,Color(.78,.814,.85),1.71+smoke*3.9,.023)
+                var origin:=item.position+item.basis.z*(length_+depth*.17)
+                _sample("object"+str(id),geo.geo(origin),(.147+.188*smoke)*expansion,
+                    (1.-exp(-smoke*2.52))/sqrt(expansion),Color(.747,.762,.781),1.71+smoke*3.9,.012)
     var i:=0
     for lure in packet.decoys:
         var id:=-100-i
@@ -597,8 +671,13 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
     last_event=newest
     _pieces(packet,geo,aircraft)
     _moving(packet,geo,actor.mode)
+    active_fuel.clear()
     for subject in aircraft.values():
         if subject.visible and not subject.last_pose.is_empty():_combustion(subject,geo)
+    for key in fuel_volumes.keys():
+        if active_fuel.has(key):continue
+        fuel_volumes[key].queue_free()
+        fuel_volumes.erase(key)
     if int(packet.own.end)==0:
         _air(geo,actor,packet.state,packet.own)
     _stream(geo,view)

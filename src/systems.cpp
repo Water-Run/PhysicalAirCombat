@@ -177,18 +177,20 @@ void discharge(TankFeed& tank,const DamageEffects& damage,int index,Vec center,V
         if(cut.tank!=index || cut.area_m2<=0.)continue;
         tank.vent_m2+=cut.area_m2;
         if(fuel<=0. || g<=1.e-5 || capacity<=0.)continue;
-        if(!sampled){
+        const bool compartment=cut.bay_half.y>0.;
+        if(!compartment && !sampled){
             level=surface_coordinate(down,half,saturate(fuel/capacity));
             sampled=true;
         }
-        const double head=down.dot(cut.offset)-level;
+        const double local_level=compartment?surface_coordinate(down,cut.bay_half,saturate(fuel/capacity)):level;
+        const double head=down.dot(cut.offset)-local_level;
         if(head<=0.)continue;
         // Vented orifice. Effective contraction includes folded sheet.
         // The pump pressure is downstream, not the ullage pressure.
         constexpr double contraction=.54,density=790.;
         const double flow=contraction*density*cut.area_m2*std::sqrt(2.*gravity*g*head);
         tank.outflow_kg_s+=flow;
-        centroid+=cut.offset*flow;
+        centroid+=(cut.offset+(compartment?cut.bay_center-center:Vec{}))*flow;
     }
     if(tank.outflow_kg_s>0.)tank.exit_point+=centroid/tank.outflow_kg_s;
     tank.outflow_kg_s=std::min(tank.outflow_kg_s,fuel/fixed_dt);

@@ -87,7 +87,22 @@ void exercise(const char* id) {
     state.engines[0].egt_c=550.;
     sys.feed[0]=1.;
     hot.hit(MotorL,{hot.part(MotorL).center,{.22,.2,-.66},.62,true});
-    for(int k=0;k<180;k++)hot.update(state,sys,flex);
+    state.tanks_kg={270.,270.,660.};
+    const double fuel_before=state.fuel_kg;
+    for(int k=0;k<180;k++){
+        // A bare Structure has no pump or mass integrator. Deliver the
+        // requested line flow just as Systems and Dynamics do in flight.
+        sys.controls.leak_kg_s=hot.effects().leak_kg_s;
+        for(int i=0;i<3;++i){
+            const double m=std::min(state.tanks_kg[i],fixed_dt*sys.controls.leak_kg_s[i]);
+            state.tanks_kg[i]-=m;
+            state.fuel_kg-=m;
+        }
+        hot.update(state,sys,flex);
+    }
+    const auto& gas=hot.part(MotorL);
+    test(gas.burned_kg>0. && gas.burned_kg+gas.vented_kg+gas.mist_kg<=fuel_before-state.fuel_kg+.0001,
+         "engine fire exceeded supplied mass");
     std::cout<<"hot compartment "<<hot.part(MotorL).fire<<" drive "<<hot.effects().engine_health[0]<<'\n';
     test(hot.effects().engine_health[0]<.62 && hot.part(MotorL).fire>.45,"fire");
     test(hot.effects().engine_health[1]==1,"cross shaft contamination");

@@ -1078,9 +1078,14 @@ void World::step(){
         if(!masks && a->cabin.released)record("cabin_masks",*a,-1,Keel,a->cabin.pressure_pa);
         for(int i=0;i<part_count;i++){
             const auto& p=a->structure.part(i);
-            if(p.fire>=.04 && before[i]<.04 && !p.detached)
-                record("fire",*a,-1,i,p.fire,Weapon::none,
-                       a->frame().world(p.breached?p.breach:p.center).added_to(a->geo()),1.);
+            if(p.fire>=.04 && before[i]<.04 && !p.detached){
+                const auto location=a->frame().world(p.breached?p.breach:p.center).added_to(a->geo());
+                record("fire",*a,-1,i,p.fire,Weapon::none,location,1.);
+                if(p.flash_kg>0. && !a->water_contact){
+                    record("fuel_flash",*a,-1,i,p.flash_kg,Weapon::none,location,1.);
+                    history.back().source_energy=p.flash_kg*jet_fuel_heat_j_kg;
+                }
+            }
         }
     }
     for(auto& a:slots)if(a->escape.phase!=EscapePhase::seated || a->escape.presses)advance_escape(*a);
@@ -1095,12 +1100,14 @@ void World::step(){
             const bool onset=!a.venting[i] && mass>0.;
             a.venting[i]=mass>0.;
             if(mass<=0.)continue;
-            const int id=i==2?Keel:RootL+i;
+            const int id=a.structure.leak_carrier(i,tank.exit_point);
             const auto& section=a.structure.part(id);
             if(section.detached)continue;
             auto site=a.frame().world(a.structure.material_point(id,tank.exit_point)).added_to(a.geo());
             if(onset)record("spill",a,-1,id,mass,Weapon::none,site,1.);
-            if(a.water_contact || a.end!=End::wreck || section.fire<=.0)continue;
+            // Liquid which already burned or left as airborne mist cannot
+            // be counted a second time as fuel on the ground.
+            if(a.water_contact || a.end!=End::wreck || section.fire<=.0 || section.runoff_kg<=0.)continue;
             const auto floor=Floor::sample(ground,site);
             if(floor.water || site.alt-floor.elevation>2.*section.half.length())continue;
             site.alt=floor.elevation+.19;
@@ -1118,9 +1125,10 @@ void World::step(){
                 it=wreckage.rbegin();
             }
             auto& mark=it->marks.front();
-            it->fuel+=mass;
+            const auto runoff=std::min(mass,section.runoff_kg);
+            it->fuel+=runoff;
             mark.last=it->age;
-            mark.hot_mass+=mass*section.fire;
+            mark.hot_mass+=runoff*section.fire;
         }
     }
     if(!charge_.empty())weather_step();
