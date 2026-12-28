@@ -97,26 +97,6 @@ struct Installation {
 };
 const Installation* installation(std::string_view model,std::string_view key);
 
-struct Start {
-    std::string aircraft = "F-20";
-    double latitude_deg = 24.4, longitude_deg = 118.4;
-    double ground_m = 0, altitude_m = 2400, heading_deg = 90;
-    double roll_deg = 0, pitch_deg = 1.9, tas_mps = 170, climb_mps = 0;
-    double wind_north_mps = 0, wind_east_mps = 0;
-    bool observed_air=false;
-    double temperature_c=15.,pressure_hpa=1013.25;
-    double fuel = .75, store_kg = 0, starting_power = .485, elevator_bias = 0;
-    bool airborne = true, hot = true;
-    bool gear_down = false;
-    std::array<double,max_stations> mounts_kg{};
-};
-
-struct EngineCommand {
-    bool starter = false, cutoff = true;
-    // Engine command 0..1 = idle to military, 1..2 = afterburner.
-    double power = 0;
-};
-
 struct AeroCondition {
     double lift = 1, roll = 1, tail = 1, fin = 1;
     double drag = 0, roll_bias = 0, pitch_bias = 0, yaw_bias = 0;
@@ -128,6 +108,27 @@ struct AeroCondition {
     bool sectional=false;
     std::array<double,2> twist_torque_nm{};
     std::array<double,2> pod_first_kg_m{},pod_modal_kg{};
+};
+
+struct Start {
+    std::string aircraft = "F-20";
+    double latitude_deg = 24.4, longitude_deg = 118.4;
+    double ground_m = 0, altitude_m = 2400, heading_deg = 90;
+    double roll_deg = 0, pitch_deg = 1.9, tas_mps = 170, climb_mps = 0;
+    double wind_north_mps = 0, wind_east_mps = 0;
+    bool observed_air=false;
+    double temperature_c=15.,pressure_hpa=1013.25;
+    double fuel = .75, store_kg = 0, starting_power = .485, elevator_bias = 0;
+    bool airborne = true, hot = true;
+    bool gear_down = false;
+    AeroCondition steady_air{};
+    std::array<double,max_stations> mounts_kg{};
+};
+
+struct EngineCommand {
+    bool starter = false, cutoff = true;
+    // Engine command 0..1 = idle to military, 1..2 = afterburner.
+    double power = 0;
 };
 
 struct Actuators {
@@ -201,7 +202,8 @@ public:
     void shed(double mass_kg, Vec center_m, Vec extent_m, int tank=-1);
     // Find an attainable steady airborne condition at the requested TAS,
     // height, climb rate, fuel and stores. Never alter a live pilot's state.
-    static std::optional<Start> trim(const std::string& model_root, const Start&);
+    using TrimProfile=AeroCondition (*)(const Start&,const FlightState&);
+    static std::optional<Start> trim(const std::string& model_root,const Start&,TrimProfile profile=nullptr);
 
 private:
     void transfer_mass(double mass,Vec center,Vec half,int tank);

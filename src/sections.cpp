@@ -50,6 +50,18 @@ double Planform::lift(double alpha) const {
     return std::lerp(a.cl,b.cl,saturate((alpha-a.alpha)/(b.alpha-a.alpha)));
 }
 
+namespace {
+constexpr double elevator_stop=.406;
+}
+
+void Structure::initialize_trim(double pitch){
+    // At air-start the FDM and control system have already balanced the
+    // aircraft with its actual stores. Start both hinges at that incidence,
+    // otherwise the first servo stroke injects an artificial pitch pulse.
+    const double incidence=(spec_.canard?1.:-1.)*std::clamp(pitch,-1.,1.)*elevator_stop;
+    for(auto& wing:lifting_)wing.elevator.angle=incidence;
+}
+
 void Hinge::drive(double demand,double stop,double max_rate,double inertia,double capacity,
                   double supply,double integrity,double restoring,double flow_angle) {
     pressure=saturate(supply);
@@ -175,7 +187,6 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double lever=std::clamp(1.-.325*(1.-projection),.44,1.);
     const double lift_fraction=ElasticAirframe::wing_fraction(spec_);
     const double flap_stop=plan.flap_angle*radians;
-    const double elevator_stop=.406;
     // The F-5E spring stop follows the gear linkage. The same family
     // geometry for the F-5A and F-20 is an estimate. A normalized keyboard
     // command supplies the ordinary stick force, without a stop override.

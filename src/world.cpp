@@ -7,6 +7,19 @@
 namespace aircombat {
 namespace {
 double speed(const FlightState& f){return std::hypot(f.east_mps,f.north_mps);}
+
+AeroCondition balanced_air(const Start& start,const FlightState& flight){
+    const auto& spec=airframe(start.aircraft);
+    Systems systems(start);
+    auto controls=systems.state().controls;
+    controls.mounts_kg=start.mounts_kg;
+    ElasticAirframe elastic(spec);
+    elastic.equilibrate(flight,controls);
+    auto shape=std::make_unique<Structure>(spec);
+    shape->initialize_trim(start.elevator_bias);
+    shape->aerodynamics(flight,systems.state(),elastic.state(),controls,{},0.);
+    return controls.aero;
+}
 }
 
 TestConditions::Path TestConditions::path(const Airframe& own) const {
@@ -99,7 +112,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
                 s.roll_deg=peer.bank;
             }
         }else if(s.airborne && s.fuel>.01){
-            if(auto balanced=Dynamics::trim(root_,s))s=*balanced;
+            if(auto balanced=Dynamics::trim(root_,s,balanced_air))s=*balanced;
         }
         const int id=int(slots.size());
         auto obj=std::make_unique<AircraftSlot>(id,team,control,root_,s,aircraft_mission);
