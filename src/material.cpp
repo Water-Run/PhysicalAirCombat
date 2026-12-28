@@ -188,7 +188,7 @@ double Structure::shear_skin(int id,Vec point,Vec impulse,double radius,double w
 // Distribute dissipated energy locally. A cell reaching its local work
 // limit becomes a void. Flood from intact fasteners instead of severing the
 // named section at its nominal parent joint.
-double Structure::crush_solid(int id,Vec hit,double radius,double work){
+double Structure::crush_solid(int id,Vec hit,double radius,double work,Vec impulse,double* motion_work){
     auto& p=parts_[id];
     if(!p.active||p.detached||work<=0.||id>=Pylon0)return 0.;
     auto& grid=volumes_[id];
@@ -217,6 +217,8 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
     if(total<.000001)return 0.;
     bool rupture=false;
     std::array<bool,count> torn{};
+    constexpr int width=MaterialGrid::across*MaterialGrid::across;
+    const auto cell_work=[&](int i){return joules*(i/width%3==0?1.16:1.);};
     // Reallocate the unspent part of the contact among adjacent surviving
     // cells. A saturated skin pixel cannot swallow the work of a deep hit.
     double remaining=work;
@@ -225,7 +227,7 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
         bool saturated=false;
         for(int i=0;i<count;++i){
             if(weights[i]<=0.)continue;
-            const double required=joules*(i/16%3==0?1.16:1.);
+            const double required=cell_work(i);
             const double before=grid.strain[i];
             const double power=std::min(share*weights[i],required*(1.-before));
             grid.strain[i]=float(saturate(before+power/required));
@@ -245,6 +247,44 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
         p.plastic_loss=yielded*kg/std::max(.001,material_mass);
     };
     if(!rupture){update_stock();return spent;}
+    // Only the closed fuselage has transverse frames. Fins, gear and
+    // nacelles are carried by their own spars and fittings. The transverse
+    // impulse must pass through the remaining ligaments of a pierced
+    // bulkhead. Its additional local kinetic demand relative to an intact
+    // section is J²/2 (1/m_live - 1/m_full).
+    // Only newly cut sections are eligible. A single pulse acts through
+    // the weakest one, then passes the unused budget to the beam lattice.
+    if((id==Nose || id==Keel || id==Tail) && motion_work && *motion_work>0. && kg>0.){
+        const Vec axis=MaterialGrid::oriented(MaterialGrid::axis(p.half),1.,0.,0.);
+        const double transverse=impulse.cross(axis).squared();
+        int weakest=-1;
+        double ratio=0.,capacity=0.;
+        for(int section=1;section<MaterialGrid::length-1;++section){
+            const int first=width*section;
+            bool changed=false;
+            int live=0;
+            double limit=0.;
+            for(int i=first;i<first+width;++i){
+                changed|=torn[i];
+                if(grid.strain[i]<1.f)++live;
+                limit+=cell_work(i)*(1.-grid.strain[i]);
+            }
+            if(!changed || !live || limit<=0.)continue;
+            const double local=.5*transverse*(1./live-1./width)/kg;
+            const double demand=std::min(local,*motion_work)/limit;
+            if(demand>ratio){ratio=demand;weakest=first;capacity=limit;}
+        }
+        if(weakest>=0){
+            const double share=saturate(ratio);
+            const double paid=std::min(*motion_work,capacity*share);
+            *motion_work-=paid;
+            p.frame_shear_j+=paid;
+            for(int i=weakest;i<weakest+width;++i)if(grid.strain[i]<1.f){
+                grid.strain[i]=float(std::lerp(double(grid.strain[i]),1.,share));
+                torn[i]=grid.strain[i]>=1.f;
+            }
+        }
+    }
     // Fasteners can retain multiple pieces of an accessory. The two
     // reference rings inside the central barrel, however, are constraints
     // on a *single* rigid body. They cannot bridge an empty cross-section.
@@ -284,7 +324,7 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work){
             if(group==i)first_loss[group]=int(skin_loss_.size())-1;
             loss.island=first_loss[group];
             loss.tile=i;
-            loss.capacity=joules*(i/16%3==0?1.16:1.)*(1.-grid.strain[i]);
+            loss.capacity=cell_work(i)*(1.-grid.strain[i]);
         }else ++crushed;
         grid.strain[i]=1.f;
         ++lost;

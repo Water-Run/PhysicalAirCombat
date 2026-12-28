@@ -781,10 +781,11 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,i
     // supporting section. Open skin cannot be torn off a second time.
     const double bulk=.8*work-shear_skin(part,point,impulse,radius,.32*work);
     if(part<RootL || part>WingR || work<12.){
-        const double spent=work<12.?0.:crush_solid(part,point,radius,bulk);
+        double motion_work=.20*work;
+        const double spent=work<12.?0.:crush_solid(part,point,radius,bulk,impulse,&motion_work);
         transfer_work(part,point,impulse,bulk-spent);
         connectivity();
-        transmit(part,point,impulse,radius,.20*work);
+        transmit(part,point,impulse,radius,motion_work);
         return;
     }
     auto& module=parts_[part];
