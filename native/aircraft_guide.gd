@@ -46,6 +46,31 @@ const MODELS:={
         "这架改进型原型机有短小的机身、圆形机头进气口和大后掠机翼。轻量化让起飞重量很低，紧凑的机身也限制了内油和航电的空间。",
         "加力涡喷","单台涡喷-6B 安装在后机身，空气经机头进气口进入。缩短进气道和减少设备是这架小型原型机的布局特点。",
         "未装火控雷达","原型机","机头的圆形开口用来进气。前伸的细长探管用于采集气流参数，没有为大型机载搜索天线预留雷达罩。"],
+    "J-8I":[
+        "沈阳 · 歼-8I","双发全天候截击机",
+        "细长机身前方保留环形进气口，中央锥里要留出雷达的安装空间。沿翼根向后看，机尾分出两个喷口。后来的歼-8II 改为两侧进气。",
+        "加力涡喷","两台涡喷-7 系列发动机并列安装。项目以 WP7B 作为动力表标识，公开资料所述的早期涡喷-7甲与本表的对应批次仍待核实。",
+        "机头火控雷达","早期全天候型","从正面看，中央锥和周围的进气道共用机头截面。这里不套用后期侧进气型的雷达罩或改装设备。"],
+    "J-10A":[
+        "成都 · 猛龙","单发鸭式战斗机",
+        "从上方看，主翼之前有一对独立的前翼。转到侧前方，可以看到机头下方的进气口，后方通向一台发动机。",
+        "加力涡扇","本构型采用 AL-31FN 动力表。转到发动机的下方观察附件机匣，再沿喷管外侧查看调节机构。不能把后续机型使用的动力配置直接套到 A 型。",
+        "机鼻火控雷达","型号待核实","机腹进气把机鼻空间留给航电设备。该型的具体雷达批次未确认，模拟通道与实机设备能力分开记录。"],
+    "F-CK-1A":[
+        "汉翔 · 经国号","双发轻型战斗机",
+        "座舱两侧的机身向外过渡至翼根，进气口分列两侧。转到尾部看，两个喷口靠得很近，垂尾在正中。",
+        "加力涡扇","两台 TFE1042-70 安装在后机身。单台推力和整机可用推力分开显示，只有两台处于同一工作状态时，推力才会左右对称。",
+        "机鼻火控雷达","早期单座型","机头雷达和机身两侧的进气口各占独立空间。展品以 A 型为准，后来的 C/D 试验机和服役改装资料另行区分。"],
+    "B-52H":[
+        "波音 · 同温层堡垒","八发远程轰炸机",
+        "从前方数吊舱，每侧机翼下有两个吊舱，每个吊舱装两台发动机。成组的主起落架靠近机身中线，外翼另有支撑轮。",
+        "低涵道比涡扇","机翼上四处吊点承受八台 TF33 的重量与推力。靠外的发动机离重心更远，相同推力差通常能产生更大的偏航力矩。",
+        "机鼻雷达","服役构型有变化","不同年代的机头设备和天线配置有变化。本项目按 TF33 动力的 H 型展示，未将后续换发与改装设备直接并入。"],
+    "Trident-1E":[
+        "霍克·西德利 · 256 号","三发窄体客机",
+        "两台发动机位于后机身两侧，第三台藏在尾段内。中间发动机的进气口在垂尾前缘下方，水平尾翼则安装在垂尾顶部。",
+        "低涵道比涡扇","三台斯贝 511-5 共用同一套性能表。左右发动机直接通过短舱进气，中间发动机通过弯曲的进气通道供气，安装位置和推力线各自独立。",
+        "机载气象雷达","民航气象观测","雷达罩位于机鼻。该架飞机的具体设备清单仍待核实，手册链接到气象雷达原理。"],
     "A340-313":[
         "空客 · A340-313","四发远程宽体客机",
         "沿机翼前缘可以依次看到内外两组吊架。机腹中线还有一组主起落架，与左右主轮共同承担较大着陆重量。",
@@ -65,7 +90,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     scene_aircraft=true
     var d:=description(code,a)
     performance.setup(a,0.)
-    open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+d[1],"%d × %s    /    %s"%[a.engine_count,a.engines[0].id,d[3]],back)
+    open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+d[1],"%d × %s    /    %s"%[a.engine_count,LABELS.engine_name(a.engines[0].id),d[3]],back)
     stage.name="GuideStage"
     var seat:Dictionary={}
     links=related
@@ -89,8 +114,8 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     var power_note:="加力" if e.aug else "额定"
     var sensor:="机头雷达罩"
     if code in ["J-12","F-5A"]:sensor="无火控天线"
-    elif code=="J-7G":sensor="机头中央锥"
-    var related_power:=["power","发动机","%d × %s"%[count,e.id]]
+    elif code in ["J-7G","J-8I"]:sensor="机头中央锥"
+    var related_power:=["power","发动机","%d × %s"%[count,LABELS.engine_name(e.id)]]
     if links.has(2):related_power.append("wiki/"+links[2])
     var boundary:="尺寸和载荷为本机型的模拟参数。机体展台采用无外挂状态。"
     if not stores.is_empty():boundary+=" 可在挂载页查看本机型的 %d 种可选挂载。"%stores.size()
@@ -105,7 +130,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
             ["settings--adjust","襟翼最大偏角","%.1f°"%a.full_flap_deg],["renew","起落架行程时间","%.1f s"%a.gear_time_s,"wiki/gear"],
             ["power","满油静推重比",load_ratio]]],
         [d[4],[
-            ["power","发动机型号",e.id],["windy","动力类型",d[3],"wiki/"+("turbojet" if "涡喷" in d[3] else "turbofan" if "涡扇" in d[3] else "thrust")],["cube","装机数量","%d 台"%count],
+            ["power","发动机型号",LABELS.engine_name(e.id)],["windy","动力类型",d[3],"wiki/"+("turbojet" if "涡喷" in d[3] else "turbofan" if "涡扇" in d[3] else "thrust")],["cube","装机数量","%d 台"%count],
             ["activity","单台"+power_note+"推力",unit],["analytics","全机静推力",total],["chart--line","满油静推重比",load_ratio]],
             "推力取自模拟器海平面静推力表。实际飞行中，空气密度、速度、进气状态和转速都会改变推力。"],
         [d[7],[

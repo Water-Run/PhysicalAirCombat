@@ -63,10 +63,10 @@ const MODELS:={"MiG-29A":"MiG-29A 9.12","MiG-29M":"MiG-29M 9.15","FA-18A":"F/A-1
     "Mirage-2000C":"Mirage 2000C","Mirage-2000-5":"Mirage 2000-5","Trident-1E":"Trident 1E","Lightning-F6":"Lightning F.6"}
 const MODELS_ZH:={"MiG-29A":"米格-29 9.12","MiG-29M":"米格-29M 9.15","Mirage-2000C":"幻影 2000C",
     "Mirage-2000-5":"幻影 2000-5","Trident-1E":"三叉戟 1E","Lightning-F6":"闪电 F.6"}
-const BATCH:={"J-12":"Revised Prototype","B737-200":"Advanced","F-16C":"Block 50","Mirage-2000C":"RDI"}
+const BATCH:={"Trident-1E":"No. 256","J-12":"Revised Prototype","B737-200":"Advanced","F-16C":"Block 50","Mirage-2000C":"RDI"}
 const NAMES:={
     Scheme.NATO:{"F-20":"Tigershark","MiG-29A":"Fulcrum-A","MiG-29M":"Fulcrum-E","F-5A":"Freedom Fighter","F-5E":"Tiger II","F-15C":"Eagle",
-        "J-7G":"Fishcan","J-10A":"Firebird","C-130H":"Hercules","F-100D":"Super Sabre","F-104G":"Starfighter","F-105D":"Thunderchief",
+        "J-7G":"Fishcan","J-8I":"Finback","J-10A":"Firebird","C-130H":"Hercules","F-100D":"Super Sabre","F-104G":"Starfighter","F-105D":"Thunderchief",
         "F-111F":"Aardvark","F-14B":"Tomcat","F-4E":"Phantom II","FA-18A":"Hornet","A-7E":"Corsair II","A-4E":"Skyhawk",
         "A-10A":"Thunderbolt II","B-36J":"Peacemaker","B-47E":"Stratojet","B-52H":"Stratofortress","B-1B":"Lancer","U-2S":"Dragon Lady",
         "SR-71A":"Blackbird","F-117A":"Nighthawk","MiG-21bis":"Fishbed","Su-15TM":"Flagon","Su-27S":"Flanker",
@@ -81,7 +81,7 @@ const NAMES:={
 }
 const ZH:={
     "Tigershark":"虎鲨","Fulcrum-A":"支点-A","Fulcrum-E":"支点-E","Fulcrum-F":"支点-F","Freedom Fighter":"自由战士","Tiger II":"虎 II",
-    "Eagle":"鹰","Fishcan":"鱼罐","Firebird":"火鸟","Изделие 9.12":"产品 9.12","Изделие 9.15":"产品 9.15",
+    "Eagle":"鹰","Fishcan":"鱼罐","Finback":"长须鲸","Firebird":"火鸟","Изделие 9.12":"产品 9.12","Изделие 9.15":"产品 9.15",
     "Hercules":"大力神","Super Sabre":"超级佩刀","Starfighter":"星式战斗机","Thunderchief":"雷公","Aardvark":"土豚",
     "Tomcat":"雄猫","Phantom II":"鬼怪 II","Hornet":"大黄蜂","Corsair II":"海盗 II","Skyhawk":"天鹰","Thunderbolt II":"雷电 II",
     "Peacemaker":"和平缔造者","Stratojet":"同温层喷气机","Stratofortress":"同温层堡垒","Lancer":"枪骑兵","Dragon Lady":"蛟龙夫人",
@@ -89,7 +89,7 @@ const ZH:={
     "Flogger-J":"鞭挞者-J","Foxbat":"狐蝠","Foxhound":"猎狐犬","Fitter-K":"装配匠-K","Bear":"熊","Blinder":"眼罩","Backfire":"逆火",
     "Ching-kuo":"经国号","Peace Pearl":"和平典范","Fantan":"番摊","Flounder":"比目鱼","Beagle":"小猎犬","Badger":"獾",
     "AA-10 Alamo":"AA-10 阿拉莫","AA-11 Archer":"AA-11 射手","AA-8 Aphid":"AA-8 蚜虫",
-    "Sidewinder":"响尾蛇","Atoll":"环礁","Sparrow":"麻雀","Revised Prototype":"改进原型机","Advanced":"先进型",
+    "Sidewinder":"响尾蛇","Atoll":"环礁","Sparrow":"麻雀","Revised Prototype":"改进原型机","Advanced":"先进型","No. 256":"256 号机",
     "Р-27Р":"R-27R","Р-27Т":"R-27T","Р-73":"R-73","Р-60М":"R-60M"
 }
 const LOCAL:={
@@ -106,9 +106,9 @@ const LOCAL:={
     "de":{"Revised Prototype":"Überarbeiteter Prototyp"},"fr":{"Revised Prototype":"Prototype modifié"},"es":{"Revised Prototype":"Prototipo modificado"}
 }
 # Only the characters used in this catalogue. Keep Taiwan-specific names intact.
-const TRADITIONAL:="诺罗麦纳达苏图扬飞业厂阳滨汉翔东维尔克洛歼强轰电闪进机优号国鹰鲨战点鱼龙鸟经云响环蚜雳罐猫黄盗枪骑侧卫挞猎装摊獾产层喷气垒级舰涡订"
-const HANT:="諾羅麥納達蘇圖揚飛業廠陽濱漢翔東維爾克洛殲強轟電閃進機優號國鷹鯊戰點魚龍鳥經雲響環蚜靂罐貓黃盜槍騎側衛撻獵裝攤獾產層噴氣壘級艦渦訂"
-const NICKNAMES:={"J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十","F-15C":"F15 麦道",
+const TRADITIONAL:="诺罗麦纳达苏图扬飞业厂阳滨汉翔东维尔克洛歼强轰电闪进机优号国鹰鲨战点鱼龙鸟经云响环蚜雳罐猫黄盗枪骑侧卫挞猎装摊獾产层喷气垒级舰涡订贝长须鲸闪"
+const HANT:="諾羅麥納達蘇圖揚飛業廠陽濱漢翔東維爾克洛殲強轟電閃進機優號國鷹鯊戰點魚龍鳥經雲響環蚜靂罐貓黃盜槍騎側衛撻獵裝攤獾產層噴氣壘級艦渦訂貝長鬚鯨閃"
+const NICKNAMES:={"J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十","F-15C":"F15 麦道",
     "B737-800":"波音 七三七 738 B738","MiG-29A":"米格29A 米格二十九 МиГ-29А 9-12","MiG-29M":"米格29M МиГ-29М 9-15","F-CK-1A":"IDF 經國號"}
 static var builders:Dictionary={}
 static var terms:Dictionary={}
@@ -179,6 +179,13 @@ static func full_name(id:String,fallback:="")->String:
     if id in BATCH:model+=" "+_translate(BATCH[id],locale if localized else "en")
     if builder in ["Boeing","波音","ボーイング","보잉","Боинг"] and id.begins_with("B7"):model=model.trim_prefix("B")
     return builder+" "+model
+
+static func engine_name(id:String)->String:
+    var english:String={"AL31FN":"AL-31FN","Spey511-5":"Rolls-Royce Spey 511-5 (RB.163-25)"}.get(id,id)
+    if not localized or not locale.begins_with("zh"):return english
+    var chinese:String={"WP13F":"涡喷-13F","WP6B":"涡喷-6B","WP7B":"涡喷-7 系列（WP7B）",
+        "Spey511-5":"罗尔斯·罗伊斯 斯贝 511-5（RB.163-25）"}.get(id,english)
+    return _translate(chinese,locale)
 
 static func store_title(code:int)->String:
     return title(STORES[code]) if code>=0 and code<STORES.size() else "—"

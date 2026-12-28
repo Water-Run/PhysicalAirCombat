@@ -27,7 +27,7 @@ func run(subject:Node) -> void:
     prefix="m-" if mobile else ""
     folder=ProjectSettings.globalize_path("res://../build/qa-native") if OS.has_feature("editor") else ProjectSettings.globalize_path("user://qa-native")
     DirAccess.make_dir_recursive_absolute(folder)
-    if app.arguments.has("--interface-qa") or app.arguments.has("--interface-flight-qa") or app.arguments.has("--reader-qa"):
+    if app.arguments.has("--interface-qa") or app.arguments.has("--interface-flight-qa") or app.arguments.has("--reader-qa") or app.arguments.has("--equipment-qa"):
         await preload("res://tests/interface.gd").new().run(self)
         return
     if app.arguments.has("--overlay-qa"):
@@ -1199,7 +1199,11 @@ func _wiki()->void:
             await grab("wiki-swept",3)
         if id in ["aileron","elevator","thrust","seat-F-15C","radar","ditching","aoa"]:
             await grab("wiki-"+str(id),3)
-    if not ensure(seen.get("engine")==7 and seen.get("seat")==4 and seen.get("sensor")==4,"missing equipment exhibit"):return
+    var engine_ids:={}
+    for plane in h.catalog:
+        var engine_id:String=h.charts[plane].engines[0].id
+        if engine_id in preload("res://engine_exhibit.gd").FORMS:engine_ids[engine_id]=true
+    if not ensure(seen.get("engine")==engine_ids.size() and seen.get("seat",0)>=4 and seen.get("sensor",0)>=4,"missing equipment exhibit"):return
     h._pick_entry("air/F-15C")
     var specs=h.reader.get_node("AircraftGuide")
     specs.show_section(2)

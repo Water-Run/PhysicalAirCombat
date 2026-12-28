@@ -29,6 +29,9 @@ func run(workflow:Node)->void:
     qa=workflow
     app=qa.app
     h=app.home
+    if "--equipment-qa" in app.arguments:
+        await _equipment_route()
+        return
     if "--reader-qa" in app.arguments:
         await _reader_route()
         return
@@ -272,4 +275,59 @@ func _reader_route()->void:
     await _shot("manual-air",6)
     if not qa.ensure(app.selection==plan,"manual changed flight plan"):return
     print("HANDBOOK COMPLETE  errors ",app.error_count)
+    app._quit(0 if app.error_count==0 else 1)
+
+func _equipment_route()->void:
+    const CATALOG=preload("res://wiki_catalog.gd")
+    const ENGINE=preload("res://engine_exhibit.gd")
+    const ARCHIVE=preload("res://wiki_history.gd")
+    const EQUIPMENT=preload("res://equipment_manual.gd")
+    var profiles:=CATALOG.new()
+    var samples:=[]
+    var plan:Dictionary=app.selection.duplicate(true)
+    for key in h.charts:
+        if key=="strait" or not h.charts[key].has("engines"):continue
+        samples.append(key)
+    # A non-installed candidate must never appear in the playable roster.
+    profiles.build(h.charts,samples)
+    if not qa.ensure(profiles.articles.has("engine-F404-GE-100"),"missing baseline profile"):return
+    var fallback:=0
+    for id in profiles.articles:
+        var row:Dictionary=profiles.articles[id]
+        if id.begins_with("engine-") and not row.has("model"):fallback+=1
+    if not qa.ensure(fallback>0,"missing unmodelled profile guard"):return
+    var overlay:=Control.new()
+    C.full(app.layer,overlay)
+    for key in ENGINE.FORMS:
+        var id:="engine-"+str(key)
+        if not qa.ensure(ARCHIVE.EQUIPMENT.has(id),"missing source "+id):return
+        if not profiles.articles.has(id):
+            # Standalone geometry test before an airframe is installed.
+            var jet:=ENGINE.new()
+            jet.build(key)
+            var valid:=jet.parts>100 and jet.bounds.size.z>jet.length_m*.98
+            jet.free()
+            if not qa.ensure(valid,"unregistered engine failed "+id):return
+            print("Shape only ",key)
+            continue
+        var article:=EQUIPMENT.new()
+        C.full(overlay,article)
+        article.setup(profiles,id,h.runtime,false)
+        if not qa.ensure(article.specimen.parts>100 and article.specimen.bounds.size.z>article.specimen.length_m*.98,"bad engine extent "+id):return
+        if not qa.ensure(article.sections[0][1].size()==6 and article.history.size()>=2,"absent equipment data "+id):return
+        await _shot("test-engine-"+key,4)
+        article.show_section(article.titles.find("转子"))
+        article.panel.get_node("EngineView1").pressed.emit()
+        article.rotor_control.value=75.
+        if not qa.ensure(is_equal_approx(article.rotor.rotation.z,deg_to_rad(75.)) and not article.specimen.cover.visible,"rotor phase or cover "+id):return
+        article.turn_btn.pressed.emit()
+        article._process(.1)
+        if not qa.ensure(article.rotor_angle>75.,"rotor not moving "+id):return
+        await _shot("test-engine-core-"+key,4)
+        print("Engine verified ",key," pieces ",article.specimen.parts," extent ",article.specimen.bounds.size)
+        overlay.remove_child(article)
+        article.queue_free()
+        await app.get_tree().process_frame
+    if not qa.ensure(app.selection==plan,"engine inspection changed the plan"):return
+    print("EQUIPMENT COMPLETE  ",ENGINE.FORMS.size()," shapes, ",fallback," text fallbacks, errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)

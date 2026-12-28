@@ -232,9 +232,6 @@ func _performance(margin:float)->void:
 
 func _view_buttons()->void:
     var names:=RIG.STATIC_ICONS
-    _last_light=_light_scheme()
-    C.apply_palette(_last_light,preferences.accent)
-    theme=C.theme()
     mode_buttons.clear()
     for i in names.size():
         var btn:=C.button(page,"",28.+i*49.,89.,46.,45.,_inspection.bind(RIG.STATIC_MODES[i]),"selected" if inspection==RIG.STATIC_MODES[i] else "dark",names[i])

@@ -27,7 +27,7 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
     var pad:=clampf(size.x*.036,26.,56.)
     var span:=size.x-pad*2.
     C.divider(self,0.,0.,size.x,size.y,C.BASE)
-    BOOK.header(self,record.title,"原理    /    "+record.group,record.term,has_back,pad,span)
+    BOOK.header(self,catalog.title_for(code),"原理    /    "+record.group,record.term,has_back,pad,span)
     var scroller:=ScrollContainer.new()
     scroller.name="Article"
     scroller.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
@@ -64,7 +64,7 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
         aux+=44.
         for target in block[1]:
             var air:bool=target in record.aircraft
-            var title:String=preload("res://designations.gd").full_name(target) if air else catalog.articles[target].title
+            var title:String=preload("res://designations.gd").full_name(target) if air else catalog.title_for(target)
             var button:=C.button(sheet,title,x,aux,aside,42.,follow.emit.bind(("air/" if air else "wiki/")+target),"dark","arrow--right",16)
             button.alignment=HORIZONTAL_ALIGNMENT_LEFT
             button.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT

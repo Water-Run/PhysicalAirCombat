@@ -5,6 +5,7 @@ extends RefCounted
 const AIRCRAFT=preload("res://aircraft_guide.gd")
 const LABELS=preload("res://designations.gd")
 const PERF=preload("res://performance.gd")
+const ENGINE=preload("res://engine_exhibit.gd")
 const GROUPS:={
     "操纵面":"settings--adjust","飞行原理":"windy","发动机":"power",
     "雷达":"connection-signal","救生系统":"pilot","机载系统":"layers",
@@ -317,15 +318,18 @@ func _equipment(profiles:Dictionary,fleet:Array)->void:
         var eid:="engine-"+str(engine.id)
         var data:Dictionary=PERF.maps.get(engine.id,{})
         var thrust:=float(data.get("thrust_n",0.))*.001
-        var spec:=str(d[3])+"   ·   单台"+("加力" if engine.aug else "额定")+"静推力 %.1f kN"%thrust
+        var spec:=str(d[3])+"   ·   单台"+("加力" if engine.aug else "额定")+"静推力 %.1f kN"%thrust if thrust>0. else "当前数据包未提供单台静推力"
+        var equipment_type:="turbojet" if "涡喷" in d[3] else "turbofan"
         var keys:={2:eid}
         if not articles.has(eid):
             _add("发动机",eid,engine.id,str(d[3]),d[4],spec+"。装机数量、推力线位置和进气布置共同影响整机响应。推力数值取自游戏当前的海平面静态性能表。",
                 "进入机型页核对发动机数量、整机推力和满油推重比。再选择相同的飞行环境，对比油门变化前后的转速与燃油流量。",
                 "本页描述项目采用的发动机配置。实际飞行推力按高度、速度和发动机状态计算，不能把静推力直接当作空中读数。",
-                "thrust spool inlet "+("burner" if engine.aug else "turbofan"),"turbojet" if "涡喷" in d[3] else "jet")
+                "thrust spool inlet "+equipment_type+(" burner" if engine.aug else ""),"turbojet" if "涡喷" in d[3] else "jet")
+            if ENGINE.FORMS.has(engine.id):articles[eid]["model"]="engine"
+            else:articles[eid].limits+=" 当前资料包没有该型号的独立外形，右图展示同类动力的工作原理。"
         articles[eid].aircraft.append(code)
-        if d[5] not in ["未装火控雷达","待核实","机载气象雷达"]:
+        if code in ["F-20","F-15C","MiG-29A","J-7G"]:
             var rid:="sensor-"+str(code)
             keys[3]=rid
             _add("雷达",rid,d[5],code+"   ·   "+d[6],d[7],
@@ -334,9 +338,13 @@ func _equipment(profiles:Dictionary,fleet:Array)->void:
                 "机型采用通用航电模拟。安装位置、供电与设备损伤可以参与仿真，实机不同批次的信号处理和工作模式未逐项实现。",
                 "radar doppler track electric","radar")
             articles[rid].aircraft.append(code)
+            articles[rid]["model"]="scanner"
         elif a.role=="liner":
             keys[3]="weatherRadar"
             articles.weatherRadar.aircraft.append(code)
+        elif d[5] not in ["未装火控雷达","待核实"]:
+            keys[3]="radar"
+            articles.radar.aircraft.append(code)
         if seats.has(code):
             var sid:="seat-"+str(code)
             keys[4]=sid
@@ -347,10 +355,8 @@ func _equipment(profiles:Dictionary,fleet:Array)->void:
                 "座椅质量、离轨速度、燃烧持续时间和伞具数据为仿真拟合，未按实机安全包线验证。不可据此制定现实救生操作。",
                 "escape canopy chute crew","seat")
             articles[sid].aircraft.append(code)
+            articles[sid]["model"]="seat"
             if trials.has(code):articles[sid]["bench"]=trials[code]
-        for slot in keys:
-            var id:String=keys[slot]
-            if id!="weatherRadar":articles[id]["model"]={2:"engine",3:"scanner",4:"seat"}[slot]
         equipment[code]=keys
 
 func build(profiles:Dictionary,fleet:Array)->void:
@@ -363,11 +369,15 @@ func build(profiles:Dictionary,fleet:Array)->void:
     _systems()
     _equipment(profiles,fleet)
 
+func title_for(id:String)->String:
+    if id.begins_with("engine-"):return LABELS.engine_name(id.trim_prefix("engine-"))
+    return articles[id].title
+
 func rows()->Array:
     var list:=[]
     for group in GROUPS:
         for id in articles:
             var a:Dictionary=articles[id]
             if a.group!=group:continue
-            list.append(["wiki/"+id,group,a.title,a.term+(" 历史 沿革 三维 模型 参数" if a.has("model") else " "+preload("res://wiki_history.gd").concept(id))+" "+a.lead+" "+a.principle+" "+a.observe+" "+a.limits+" "+" ".join(a.aircraft.map(LABELS.keywords))])
+            list.append(["wiki/"+id,group,title_for(id),a.title+" "+a.term+(" 历史 沿革 三维 模型 参数" if a.has("model") else " "+preload("res://wiki_history.gd").concept(id))+" "+a.lead+" "+a.principle+" "+a.observe+" "+a.limits+" "+" ".join(a.aircraft.map(LABELS.keywords))])
     return list

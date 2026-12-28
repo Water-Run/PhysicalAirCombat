@@ -9,7 +9,14 @@ const FORMS:={
     "WP13F":[4.55,.441,.73,.83,.71,4,"757c83",18],
     "J85-GE-13":[2.86,.234,.84,.93,.78,4,"797e89",16],
     "WP6B":[3.79,.369,.78,.86,.66,4,"8f8c80",16],
-    "CFM56-7B26":[2.55,.807,1.,.55,.68,5,"555d67",24]
+    "CFM56-7B26":[2.55,.807,1.,.55,.68,5,"555d67",0],
+    # Additional visual fits. A fixed exhaust has no adjustable nozzle petals.
+    "CFM56-5C4":[3.12,.919,1.,.53,.73,7,"565b67",0],
+    "TF33-P-3":[3.44,.665,.967,.72,.84,7,"666c71",0],
+    "TFE1042-70":[3.39,.31,.928,.913,.77,5,"626b76",16],
+    "AL31FN":[4.945,.565,.847,.947,.85,6,"75827c",16],
+    "WP7B":[4.55,.449,.743,.891,.705,6,"7a7e82",18],
+    "Spey511-5":[3.04,.55,.95,.749,.82,6,"85827a",0]
 }
 var length_m:=0.
 var radius:=0.
@@ -75,6 +82,28 @@ func _nozzle(start:float,r:float,petals:int,linkage:bool)->void:
             _rod(chassis,DARK,to,_polar(rim*1.027,a+.12,to.z),radius*.026)
     _ring(chassis,DARK,Vector3.BACK*length_m,rim*.977,radius*.036)
 
+func _mixer(z:float,outer:float)->void:
+    # Fluted rim on the -5C exhibition model. Flow is not integrated here.
+    var rows:=[]
+    for j in 5:
+        var u:=j*.25
+        var points:=[]
+        for k in 145:
+            var angle:=TAU*k/144.
+            var r:=outer*(.94-.12*u+.11*u*sin(12.*angle))
+            points.append(_polar(r,angle,z+.27*u))
+        rows.append(points)
+    _sheet(chassis,"928474",rows)
+    _ring(chassis,DARK,Vector3.BACK*z,outer*.957,.019)
+
+func _accessory_case(centre:Vector3,width:float)->void:
+    _box(cover,"606d74",centre,Vector3(width,.34*width,.57*width))
+    _box(cover,DARK,centre+Vector3.DOWN*(width*.18),Vector3(.86*width,.059*width,.48*width))
+    for j in 4:
+        var p:=centre+Vector3((j-1.5)*width*.224,-width*.065,0.)
+        _rod(cover,STEEL,p+Vector3.FORWARD*.45*width,p+Vector3.BACK*.409*width,width*.096)
+        _rod(cover,LIGHT,p+Vector3.FORWARD*.53*width,p+Vector3.FORWARD*.448*width,width*.054)
+
 func build(id:String)->void:
     var form:Array=FORMS[id]
     name=id
@@ -82,32 +111,43 @@ func build(id:String)->void:
     radius=form[1]
     var r:=radius
     var civil:=id.begins_with("CFM")
+    var large_fan:=id=="CFM56-5C4"
+    var spey:=id=="Spey511-5"
+    var long_duct:=id=="TF33-P-3" or spey
+    var tfe:=id=="TFE1042-70"
+    var wp7:=id=="WP7B"
+    var low_box:=id=="AL31FN"
     var jet:=id.begins_with("WP") or id.begins_with("J85")
     var inlet:float=r*form[2]
     var stern:float=r*form[3]
     var hub:float=r*form[4]
     var eagle:=id.begins_with("F100")
     var russian:=id=="RD-33"
-    var compact:=id.begins_with("J85")
+    var compact:=id.begins_with("J85") or tfe
     var shark:=id.begins_with("F404")
     var spool_start:float=length_m*(.32 if civil else .061 if compact else .13 if russian else .16 if eagle else .096)
-    var core:float=r*(.43 if civil else .70 if not jet else .84)
+    var core:float=r*(.43 if civil else .67 if long_duct else .70 if not jet else .84)
     var z1:=length_m*(.56 if civil else .43 if compact else .34 if russian else .39)
     var z2:=length_m*(.69 if civil else .505)
-    var z3:=length_m*(.84 if civil else .563 if compact else .70 if russian else .605)
+    var z3:=2.622 if large_fan else length_m*(.84 if civil else .75 if long_duct else .563 if compact else .70 if russian else .605)
     var z4:=length_m*(.865 if compact else .792 if eagle else .815 if shark else .841)
     home=Vector2(-.93 if civil else -1.135,.19)
     labels=["风扇与内外涵道" if civil else "进气端与压气机","燃烧室与涡轮","尾锥" if civil else "加力段与喷管"]
+    if large_fan:labels=["风扇与外涵道","核心机","混合器与排气锥"]
+    if long_duct:labels=["前风扇","内外涵道","固定排气段"]
+    if spey:labels=["风扇","低压轴与高压轴","尾锥与排气段"]
+    if low_box:labels=["进气端","下置附件机匣","加力段与可调喷管"]
+    if wp7:labels=["轴流压气机","环管燃烧室","加力段"]
     _case(0.,spool_start,inlet,inlet*1.023,"9b906f" if russian else "858977" if compact else form[6])
     _ring(chassis,LIGHT,Vector3.ZERO,inlet,r*.028)
     _ring(chassis,DARK,Vector3.BACK*spool_start,inlet*1.025,.027*r)
     _stage(r*.214,inlet*.271,inlet*.971,24 if civil else 31,r*(.223 if civil else .155),LIGHT if not civil else DARK,.94)
-    if compact or russian:
+    if compact or russian or wp7 or low_box:
         var nose:=[[-.234*r,.0001],[-.22*r,.079*inlet],[-.18*r,.154*inlet],[-.1*r,.218*inlet],
             [.05*r,.277*inlet],[.21*r,.284*inlet]]
         if russian:
             for row in nose:row[0]+=.112*r
-        _shell(moving,"43633b" if russian else "9c9e85",nose)
+        _shell(moving,"43633b" if russian or low_box else "9c9e85",nose)
     else:
         var cone:=.45 if eagle else .19 if shark else .055
         _rod(moving,BLACK,Vector3(0,0,-r*cone),Vector3(0,0,.206*r),.019*r,.285*inlet,40)
@@ -164,7 +204,29 @@ func build(id:String)->void:
         _stage(lerpf(z2,z3,u),core*.372,lerpf(outer*.84,stern*.91,u),23,(z3-z2)*.22,GOLD if i==0 else STEEL,-.64)
     for sec in [[z1,outer],[z2,outer*.963],[z3,stern]]:
         _ring(chassis,LIGHT,Vector3.BACK*float(sec[0]),sec[1],r*.034)
-    if civil:
+    if large_fan:
+        _mixer(z3-.012,stern)
+        _rod(chassis,"615f5b",Vector3.BACK*z3,Vector3.BACK*length_m,stern*.52,.025,40)
+        for i in 6:
+            var angle:=i*TAU/6.
+            _rod(chassis,DARK,_polar(inlet*.55,angle,fan_back),_polar(inlet*.98,angle,fan_back),.033)
+        _accessory_case(Vector3(0.,-inlet*1.069,fan_back*.67),inlet*.68)
+    elif long_duct:
+        _case(z3,length_m,stern,stern*.846,"584f48")
+        _ring(chassis,LIGHT,Vector3.BACK*length_m,stern*.851,r*.028)
+        _rod(chassis,DARK,Vector3.BACK*z3,Vector3.BACK*(length_m*.952),stern*.56,.048,36)
+        if spey:
+            _accessory_case(Vector3(0.,-inlet*1.084,spool_start*1.25),inlet*.92)
+            for j in 14:
+                var a:=j*TAU/14.
+                _box(cover if cos(a)<0. else chassis,"665f58",_polar(stern*.967,a,z3+.067),
+                    Vector3(.048,.098,.122),Vector3(0.,0.,a))
+        for j in 3:
+            _ring(chassis,STEEL,Vector3.BACK*(z3+(length_m-z3)*.25*j),stern*(1.-.038*j),.013)
+        for i in 8:
+            var a:=i*TAU/8.
+            _rod(chassis,DARK,_polar(inlet*.941,a,fan_back),_polar(r*.889,a,z1),.024)
+    elif civil:
         _case(z3,length_m,stern,hub*.624,"6e6860")
         _rod(chassis,DARK,Vector3.BACK*z3,Vector3.BACK*(length_m*1.078),stern*.62,.028,40)
     else:
@@ -192,8 +254,19 @@ func build(id:String)->void:
     # Distinct visible gearbox and accessory runs. Locations are visual
     # approximations based on bare engine exhibits, not plumbing diagrams.
     var belt:=core if civil or jet else inlet
-    var angle_base:=1.54 if russian else 3.09 if compact else 3.55 if eagle else 4.20 if shark else 3.84
+    var angle_base:=1.54 if russian else 4.712 if low_box or large_fan else 3.09 if compact else 3.55 if eagle else 4.20 if shark else 3.84
     var gear_z:=lerpf(fan_back,z1,.42)
+    if low_box:
+        _accessory_case(Vector3(0.,-inlet*1.23,gear_z),inlet*1.15)
+        for j in 6:
+            _ring(chassis,STEEL,Vector3.BACK*(z3+(z4-z3)*(j+.5)/6.),stern,.014)
+    if tfe:
+        for j in 3:_ring(cover,DARK,Vector3.BACK*(spool_start+r*.043*j),inlet*1.025,r*.019)
+        _accessory_case(Vector3(0.,-inlet*1.056,gear_z),r*.91)
+    if wp7:
+        for j in 6:
+            var a:=TAU*j/6.
+            _rod(cover if cos(a)<0. else chassis,STEEL,_polar(stern*1.04,a,z3),_polar(stern*1.026,a,z4),.009)
     var count:=7 if russian else 4 if shark else 5
     for j in count:
         var a:=angle_base+(j-(count-1)*.5)*.242
