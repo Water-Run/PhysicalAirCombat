@@ -2,6 +2,7 @@
 #pragma once
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -32,7 +33,13 @@ private:
     std::vector<std::uint8_t> atlas_;
     std::array<Page,4> pages_;
     std::vector<std::int16_t> coarse_;
+    // WT01 keeps legacy bit rows. WT02 indexes the sorted wet intervals
+    // per latitude so contact cost is independent of the current GPU page.
     std::vector<std::uint8_t> inland_;
+    std::vector<std::uint32_t> water_rows_;
+    std::vector<std::uint16_t> water_edges_;
+    struct Shoreline;
+    std::shared_ptr<const Shoreline> shoreline_;
     unsigned inland_w_ = 0;
     unsigned inland_h_ = 0;
     double inland_west_ = 0.;

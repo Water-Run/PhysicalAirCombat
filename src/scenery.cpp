@@ -59,6 +59,7 @@ struct Sector {
     std::vector<uint32_t> rail_clearance;
     std::unordered_map<uint32_t,float> canopies;
     bool ready=false;
+    unsigned long long last_use=0;
     std::unordered_map<int,Tile> tiles;
     std::unordered_map<int,std::vector<Deck>> spans;
     void index(){
@@ -126,6 +127,7 @@ struct Sector {
     }
     void collect(Geo point,double range,std::vector<SkinCell>& out,unsigned long long stamp){
         if(!ready)index();
+        last_use=stamp;
         const double x=(point.lon-lon)*east,z=(lat-point.lat)*north;
         const Vec eye{x,point.alt,z};
         for(int i=int(std::floor((x-range-360.)/pitch));i<=int(std::floor((x+range+360.)/pitch));++i)
@@ -262,6 +264,9 @@ struct RailIndex {
 
 struct Scenery::Impl {
     std::vector<Sector> zones;
+    // A quarter-degree bucket contains every district that could answer
+    // a query within 1 km. Keep original ordering for coincident surfaces.
+    std::unordered_map<int,std::vector<unsigned>> nearby_zones;
     RailIndex railway;
     std::vector<SkinCell> fixtures;
     Geo threshold;
@@ -292,6 +297,13 @@ struct Scenery::Impl {
             auto& zone=zones.emplace_back();
             zone.lat=entry.at("lat");zone.lon=entry.at("lon");zone.path=directory+name;
             zone.width=entry.at("width");zone.depth=entry.at("height");
+            if(!(zone.lon>=115. && zone.lon<125. && zone.lat>=21. && zone.lat<29. &&
+                 zone.width>0. && zone.width<=100000. && zone.depth>0. && zone.depth<=100000.))
+                throw std::runtime_error("Invalid district extent");
+            const double dx=(.5*zone.width+1500.)/96800.,dz=(.5*zone.depth+1500.)/110300.;
+            for(int i=int(std::floor((zone.lon-dx)*4));i<=std::floor((zone.lon+dx)*4);++i)
+            for(int j=int(std::floor((zone.lat-dz)*4));j<=std::floor((zone.lat+dz)*4);++j)
+                nearby_zones[i*4096+j].push_back(static_cast<unsigned>(zones.size()-1));
             if(exclusions.contains(name)){
                 const auto& skipped=exclusions.at(name);
                 zone.original_count=skipped.at("count").get<unsigned>();
@@ -373,12 +385,25 @@ void Scenery::nearby(Geo center,double range,std::vector<SkinCell>& out){
             for(auto& v:translated.point)v-=d;
         }
     }
-    for(auto& zone:scene.zones){
+    auto collect=[&](Sector& zone){
         if(std::abs(center.lon-zone.lon)>(.5*zone.width+range+500.)/96800. ||
-           std::abs(center.lat-zone.lat)>(.5*zone.depth+range+500.)/110300.)continue;
+           std::abs(center.lat-zone.lat)>(.5*zone.depth+range+500.)/110300.)return;
         zone.collect(center,range,out,scene.stamp);
+    };
+    if(range<=1000. && center.lon>=114. && center.lon<=126. && center.lat>=20. && center.lat<=30.){
+        const int key=int(std::floor(center.lon*4))*4096+int(std::floor(center.lat*4));
+        const auto it=scene.nearby_zones.find(key);
+        if(it!=scene.nearby_zones.end())for(auto i:it->second)collect(scene.zones[i]);
+    }else{
+        for(auto& zone:scene.zones)collect(zone);
     }
     if(scene.stamp%480==0)for(auto& zone:scene.zones)if(zone.ready){
+        if(scene.stamp-zone.last_use>38400){
+            zone.tiles.clear();
+            zone.spans.clear();
+            zone.ready=false;
+            continue;
+        }
         for(auto& entry:zone.tiles){
             auto& tile=entry.second;
             if(scene.stamp-tile.stamp>3840&&!tile.records.empty())

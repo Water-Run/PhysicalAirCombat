@@ -22,6 +22,7 @@ var rail_clearance:Dictionary={}
 var road:ShaderMaterial
 var pages:Array[Dictionary]=[]
 var road_path:=""
+var wall_path:=""
 var road_range:=10600.
 var scanned_at:=Vector3.INF
 var need:Array[Dictionary]=[]
@@ -59,18 +60,22 @@ func _directory(path:String,network:bool)->bool:
         if nv<1 or ni<3 or size_bytes!=nv*40+ni*4 or size_bytes>64*1024*1024 or encoded>size_bytes+4128:
             return false
         var desc:={"point":Vector2((x+.5)*2000.,(z+.5)*2000.),"offset":file.get_position(),
-            "vertices":nv,"size":size_bytes,"encoded":encoded,"node":null,"distance":0.}
-        if network:
-            pages.append(desc)
-        else:
-            _chunk(file,desc,false)
+            "vertices":nv,"size":size_bytes,"encoded":encoded,"node":null,"distance":0.,
+            "network":network,"range":road_range if network else reach}
+        if desc.offset+encoded>file.get_length():return false
+        # A dense urban district can contain hundreds of thousands of
+        # facade triangles. Read its directory now, then stream both types
+        # of surface in order of proximity to the current camera.
+        pages.append(desc)
         file.seek(desc.offset+desc.encoded)
-    return true
+    return file.get_position()==file.get_length()
 
 func _chunk(file:FileAccess,desc:Dictionary,network:bool)->void:
     file.seek(desc.offset)
     var payload:=file.get_buffer(desc.encoded).decompress(desc.size,FileAccess.COMPRESSION_DEFLATE)
-    if payload.size()!=desc.size:return
+    if payload.size()!=desc.size:
+        push_error("Truncated urban mesh in "+code)
+        return
     var nv:int=desc.vertices
     var arrays:=[]
     arrays.resize(Mesh.ARRAY_MAX)
@@ -109,7 +114,7 @@ func _chunk(file:FileAccess,desc:Dictionary,network:bool)->void:
 
 func stream(anchor:Vector3,budget:int)->int:
     if not started:return 0
-    var now:=position-anchor
+    var now:=(position-anchor)/scale
     if not scanned_at.is_finite() or now.distance_squared_to(scanned_at)>pow(243.,2):
         scanned_at=now
         need.clear()
@@ -117,20 +122,26 @@ func stream(anchor:Vector3,budget:int)->int:
             var p:Vector2=Vector2(now.x,now.z)+page.point
             var d:=p.length()
             if page.node!=null:
-                if d>road_range+3350.:
+                if d>page.range+3350.:
                     page.node.queue_free()
                     page.node=null
-            elif d<road_range+1550.:
+            elif d<page.range+1550.:
                 page.distance=d
                 need.append(page)
         need.sort_custom(func(a,b):return a.distance>b.distance)
     var num:=0
     if not need.is_empty() and budget>0:
-        var file:=FileAccess.open(road_path,FileAccess.READ)
+        var roads:FileAccess
+        var walls:FileAccess
         while not need.is_empty() and num<budget:
             var entry:Dictionary=need.pop_back()
-            _chunk(file,entry,true)
-            num+=1
+            if entry.network:
+                if roads==null:roads=FileAccess.open(road_path,FileAccess.READ)
+                _chunk(roads,entry,true)
+            else:
+                if walls==null:walls=FileAccess.open(wall_path,FileAccess.READ)
+                _chunk(walls,entry,false)
+            num+=1+int(entry.size)/1048576
     return num
 
 func _blocks(path:String) -> bool:
@@ -233,6 +244,7 @@ func open(path:String,detail:Texture2D,low:bool,key_:String,surface_:ShaderMater
     name="District_"+code
     road=surface_
     road_path=path+"/city/"+code+".roads"
+    wall_path=path+"/city/"+code+".walls"
     road_range=4510. if low else 11660.
     compact=low
     reach=10280. if compact else 21200.
@@ -252,7 +264,7 @@ func open(path:String,detail:Texture2D,low:bool,key_:String,surface_:ShaderMater
         m.set_shader_parameter("fade_start",float(reach_)*.79)
         m.set_shader_parameter("fade_end",float(reach_))
         lod_materials.append(m)
-    started=_blocks(path) and _directory(path+"/city/"+code+".walls",false) and _directory(road_path,true)
+    started=_blocks(path) and _directory(wall_path,false) and _directory(road_path,true)
     return started
 
 func sync(geo:GEO,air:Dictionary) -> void:

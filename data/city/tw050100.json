@@ -1,0 +1,34 @@
+{
+  "extract": "taiwan-261225.osm.pbf",
+  "origin": [
+    22.04,
+    120.64
+  ],
+  "scale": [
+    103233.16558508926,
+    110730.81315282256
+  ],
+  "cell_m": 4,
+  "width_m": 16520,
+  "height_m": 17720,
+  "patch_m": 2000,
+  "stats": {
+    "buildings": 131,
+    "tagged": 4,
+    "bridge_m": 1766,
+    "decks": 126,
+    "piers": 19,
+    "road_m": 76759,
+    "max_joint_error_mm": 0.0,
+    "max_open_error_mm": 0.0,
+    "bridge_runs": 30,
+    "infill": 61
+  },
+  "settlements": {
+    "model": "settlement-2",
+    "urban": 0,
+    "suburbs": 43,
+    "rural": 18,
+    "hills": 0
+  }
+}

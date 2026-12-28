@@ -1,0 +1,33 @@
+{
+  "extract": "fujian-261225.osm.pbf",
+  "origin": [
+    27.58,
+    117.3
+  ],
+  "scale": [
+    98740.598915175,
+    110812.7120805578
+  ],
+  "cell_m": 4,
+  "width_m": 19752,
+  "height_m": 17736,
+  "patch_m": 2000,
+  "stats": {
+    "buildings": 54,
+    "bridge_m": 13955,
+    "decks": 1120,
+    "piers": 243,
+    "road_m": 274748,
+    "max_joint_error_mm": 0.0,
+    "max_open_error_mm": 0.0,
+    "bridge_runs": 70,
+    "infill": 2337
+  },
+  "settlements": {
+    "model": "settlement-2",
+    "urban": 1358,
+    "suburbs": 760,
+    "rural": 198,
+    "hills": 21
+  }
+}

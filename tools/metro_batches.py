@@ -31,6 +31,10 @@ def compile_tile(key):
             file.write(struct.pack("<iiiIIff",*kind[a],a,b-a,
                                    np.max(tile[:,2]+tile[:,4])+2.45,
                                    np.max(np.hypot(tile[:,3],tile[:,5]))*.5))
+    return decks(key,lon,lat,sx,sz)
+
+def decks(key,lon,lat,sx,sz):
+    """Read only. Rebuilding the far view must not invalidate rail clearances."""
     span_file=ROOT/(key+".spans")
     if not span_file.exists():return np.empty((0,4,3),np.float32)
     spans=np.fromfile(span_file,dtype="<f4",offset=8).reshape(-1,25)
@@ -44,13 +48,30 @@ def far(spans):
     with (ROOT/"bridges.batches").open("wb") as file:
         xyz=spans.mean(axis=1)
         keys=np.floor(xyz[:,[0,2]]/12000.).astype(int)
-        tiles,ids=np.unique(keys,axis=0,return_inverse=True)
+        tiles,ids,counts=np.unique(keys,axis=0,return_inverse=True,return_counts=True)
+        order=np.argsort(ids.ravel(),kind="stable")
         file.write(struct.pack("<4sI",b"BR01",len(tiles)))
-        for i,(x,z) in enumerate(tiles):
-            batch=spans[ids.flatten()==i]
+        start=0
+        for (x,z),count in zip(tiles,counts):
+            batch=spans[order[start:start+count]]
+            start+=count
             file.write(struct.pack("<iiI",x,z,len(batch)))
             file.write(np.ascontiguousarray(batch).tobytes())
     print("Distant decks",len(spans),"groups",len(tiles),flush=True)
+
+def rebuild_far():
+    spans=[]
+    for record in json.loads((ROOT/"districts.json").read_text("utf8")):
+        key=record["key"]
+        with (ROOT/(key+".blocks")).open("rb") as source:
+            magic,n,*origin=struct.unpack("<4sI4d",source.read(40))
+        if magic!=b"BL01" or n!=record["boxes"]:
+            raise ValueError(f"Unexpected block count for {key}")
+        batch=decks(key,*origin)
+        if len(batch)!=record["spans"]:
+            raise ValueError(f"Unexpected span count for {key}")
+        spans.append(batch)
+    far(np.concatenate(spans))
 
 def bake():
     if (ROOT/"districts.json").exists():

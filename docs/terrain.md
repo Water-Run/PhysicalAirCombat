@@ -121,3 +121,81 @@ python tools/bay_municipal.py --refresh
 `python tools/strait_satellite.py` 从已生成的 52 个陆地素材格和 WorldCover 原分类格构建 `data/surface/strait.webp`。底层使用 NASA GIBS 的 [Blue Marble 带地形和水深晕渲图](https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/)，补足海面和缺测区域。全球底图在本区的请求窗口为 2400 × 1920 像素，合成成果为 5000 × 4000 像素，覆盖 10 × 8 个经纬格。陆地样本来自 [ESA WorldCover](https://esa-worldcover.org/en/data-access) 的 2021 年 Sentinel-2 合成反射率。海面含水深晕渲，各层成像日期不同。
 
 旧版只有本机旁的 3 × 3 经度纬度块覆盖粗地形。远海无值黑色被画到了航图上，近海浑浊水面还会显出遥感分块的边界。现在先按独立水体分类计算面积比例，再合成全图。缩近后叠加周边高分辨率页，空像素保留全图颜色。复查 `--qa --offline --chart-qa`，包括大比例尺的福州机场和缩小后的福建海岸。
+
+## 台湾岛地景开发记录
+
+在原有 151 区上接入台湾岛网格 233 区。台北、高雄和台中附近细分为半边长分区。新增 569,957 栋有平面轮廓的建筑，其中 71,303 条含楼高或层数标签。另有 493,958 栋按邻域筛选的补建楼。公路表面按实际生成的中心线累加约 66,122 km，高架和桥面约 4,250 km。平行车道和交叉口分别计长，不能当作实地里程。233 区不包括澎湖群岛及所有外围小岛。
+
+道路、墙面和远景桥梁只在接近时读入。桥梁远景按 12 km 方格建立目录，桥面顶点仍取自物理接触截面。碰撞按查询位置独立筛选分区，不依赖画面是否完成加载。旧版 32 页城镇高分辨率影像继续使用。台湾岛地表目前读取全图的一度遥感页，已有的分区地类掩膜与后续近景细化分开验收。
+
+### 内陆水域与夜景
+
+两个 Geofabrik 提取的复制时间均为 2026-12-25 21:21:35 UTC，摘要见[校验清单](../data/city/source.sha256)，使用许可见[城市数据说明](../data/city/NOTICE.txt)。从两份同日提取生成 9,226,554 个内陆水体格。每度 6,144 个格，水面总览每个像素仍取相邻 2 × 2 个格子的湿格数乘 63。
+
+- `metro.water` 保留原西北角、宽高和每度采样数。WT02 逐行存储湿区间的开始列和结束列，左闭右开，行目录中记录端点序号。物理查询按行二分检索。支持读取 WT01 位图。
+- `metro.grid` 与 `night.atlas` 分别用 WG02、NL02 存储一度影像。每个格子独立压缩。当前 3 × 3 度窗口与卫星和高度页同时切换。夜间两通道来自可见建筑和路面密度，已按几何记录跳过补建楼净空剔除项。灯光为显示估算。
+- 水域边界受地物精度和格子大小限制。溪流、桥下地物和道路转接还需逐段复查。海面沿用高程网格及厦门湾校正。
+
+### 离线复现
+
+使用已校验的福建、台湾公开 PBF、高程、WorldCover 与 Sentinel 缓存。将源文件放入 `local/cache`。Python 另需 NumPy、SciPy、rasterio、tifffile、osmium 与 Shapely。没有原始缓存时，可以直接验证随仓数据。重新生成前保留旧目录，更新来源后使用空的候选输出目录，避免沿用上次烘焙的完成标记。
+
+```sh
+python -B tools/taiwan_municipal.py --extract --partition --bake
+python -B tools/strait_municipal.py --install local/bake/tw-ready/island.json
+python -B tools/strait_municipal.py --extract
+python -B tools/strait_water.py
+python -B tools/night_atlas.py
+```
+
+复查 `python -B tests/test_settlements.py`、`ctest --test-dir build-sim -R "terrain_atlas|strait_contacts"`。打包地景数据后可用以下命令检查部署目录，最后两条分别检查标准和紧凑档。将示例的绝对路径替换为实际部署目录。
+
+```sh
+python -B tools/package_data.py windows
+python -B tools/verify_strait.py --data out/windows/data --compare
+godot --headless --path native -s res://tests/strait.gd -- /absolute/path/out/windows/data
+godot --headless --path native -s res://tests/strait.gd -- /absolute/path/out/windows/data compact
+```
+
+首批 384 区已核对 15,628 个道路页、8,083 个建筑外墙页和 645,374 个远景桥面段。C++ 按含对应物件的区域各抽一个样本，复查轮廓建筑 363 区、补建楼 316 区、桥墩 312 区、桥面 341 区。无窗口客户端在台北、高雄、台中、厦门、福州间切换后返回台北，复查时读取了原生网格、分区与夜间数据。上述检查没有测量 GPU 画面、实际飞行帧时间或各地物与实拍的误差。
+
+## 厦漳泉、三明、龙岩和其余地区的补区
+
+在上述 384 个分区以外，按两份民用地物清单逐区补上 372 片。原有厦门、泉州、金门、福州及沿海分区继续使用。外圈按福州原烘焙边界确定归属，避免把早期只生成一部分的矩形当成已覆盖地区。首轮检查在最西侧找到一条未接完的干道，向外保留了 3,891 米的原始延伸段。新增分区包含澎湖、马祖和福建内陆。合计 756 片。
+
+| 对象 | 本次补区 | 全图登记 |
+| --- | ---: | ---: |
+| 有平面轮廓的建筑 | 19,889 | 643,550 |
+| 程序补建楼，铁路净空剔除前 | 445,036 | 1,935,512 |
+| 桥面段 | 189,336 | 834,710 |
+
+### 如何判断还有没有空白地区
+
+`tools/strait_coverage.py` 对照两份校验过的 PBF。具名城市 102、城镇 1,176、村庄 7,117、小聚落 16,799 个标签点均在已建分区内。逐条核对适用道路的节点和建筑平面包围框中心，共 5,555,184 个样本，其中 43 个在地物排除区内，其余均有分区。标签按公开数据的类型计数，不对应行政单位普查。
+
+这个检查回答的是地景分区的覆盖。建筑轮廓仍受录入范围、地表水、场地坡度和机场净空等限制。村镇标签旁可能缺楼，山地不会按城市密度补建。相邻分区间的立交、铁路净空和桥隧分层还要另查。地图边缘的邻省陆地只提供遥感和高程底图，不作本批民用地物覆盖承诺。
+
+近景使用 `streets.grid`，将分区的 4 米道路、绿地掩膜重采样为 1,138 个 1/8 度页。像素间距约 12 至 14 米，每次按观察位置读入 3 × 3 页，跨街区不必重读整度高程。水体用同一份 WT02 数据。原有 32 页城镇细图和福州中心高分辨率图继续叠加。此处的绿地是地表着色，后续仍需校核树种及植被分布。
+
+### 可复现的核对
+
+按上节准备全岛地景和两份校验通过的源数据。重建外圈还需原福州烘焙保留的 `local/bake/metro/boundary.geojson`。街道重采样另用 Pillow。运行以下命令时，先核对候选清单再执行安装。
+
+```sh
+python -B tools/strait_municipal.py --partition --bake
+python -B tools/strait_municipal.py --install local/bake/strait-ready/strait.json
+python -B tools/strait_streets.py
+python -B tools/night_atlas.py
+python -B tools/strait_coverage.py
+python -B tools/verify_strait.py --sources
+```
+
+独立数据目录逐文件和全部网格解压复查通过。C++ 检查 607 个含轮廓建筑的分区、656 个含补建楼的分区、579 个含桥墩的分区和 661 个含桥面的分区。原生无窗口测试在标准和紧凑档连续切换台北、高雄、台中、澎湖、厦门、漳州、泉州、三明、龙岩、南平、福州，再回到台北。检查了 31,993 个道路页、9,853 个墙面页、51,443 组实例索引及道路和灯光页切换。
+
+## 海拔采样点之间的岛礁
+
+从两份公开地物提取中读取闭合海岸轮廓，多段海岸只在真实端点相接时闭合。按游戏使用的高程网格和双线性插值复查。原来轮廓内没有采样点的岛屿，有一部分在插值后仍高于海平面。这些地物沿用原地形，不重复加高。
+
+余下 1,464 个闭合小轮廓补充独立地表。269 个有原始 1 角秒 Skadi 正高程样点，按距离插值并在岸边收至海面。其余 1,195 个以距岸距离估算低矮露岩，最高 6 米。轮廓来自 OSM，估高不反映实测海拔和潮汐。没有闭合轮廓或只有地名标记的礁石不凭空增加陆地。记录的投影面积不作海岛统计。
+
+可用 `python -B tools/strait_islets.py --extract` 重建。SI01 保存 138 组共 110,160 个三角面。飞行核心根据查询位置选择相邻面片，在三角形内插值地表高度。地面和水面接触都读取这项高度。图像按区域接近时加载同一组面片，沿用远景桥面的经线收敛校正。C++ 检查每个三角形中心的高度，另对照七星岩的干地与旁边水面。无窗口客户端在北纬 22° 以南和福建近海分别复核 72 和 48 个面片，投影偏差峰值约 2.2 厘米。

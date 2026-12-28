@@ -14,8 +14,8 @@ void vertex(){
     vec3 p=VERTEX;
     float d=length(p.xz);
     beyond=length(p-CAMERA_POSITION_WORLD);
-    // Offset below the detailed deck. Far geometry is always resident,
-    // so a newly visible sector has bridges while street pages stream.
+    // Offset below the detailed deck. Preloaded distant geometry covers
+    // the approach to a newly visible sector while street pages stream.
     float level=smoothstep(start_lod*.75,start_lod,d);
     VERTEX.y+=mix(-.135,1.54,level)-dot(p.xz,p.xz)/12742000.;
     width=UV.x;
