@@ -22,18 +22,19 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
     var specs:=[]
     var caveat:String
     var view:Vector2
-    open_view(record.title,record.group,record.term,back)
+    var subtitle:String=record.term.replace(code,LABELS.title(code))
+    open_view(record.title,record.group,subtitle,back)
     if record.model=="engine":
         var jet:=ENGINE.new()
         var key:=id.trim_prefix("engine-")
         jet.build(key)
         equipment=jet
         view=jet.home
-        var map:Dictionary=PERFORMANCE.maps[key]
-        specs=[["power","海平面最大干推力","%.1f kN"%(map.dry_n*.001)],
-            ["windy","海平面加力推力","%.1f kN"%(map.thrust_n*.001) if map.wet else "无加力"],
-            ["layers","涵道比","%.2f"%map.bypass],
-            ["activity","慢车 N1","%.0f %%"%map.idle_n1],["activity","慢车 N2","%.0f %%"%map.idle_n2],
+        var map:Dictionary=PERFORMANCE.maps.get(key,{})
+        specs=[["power","海平面最大干推力","%.1f kN"%(map.dry_n*.001) if map.has("dry_n") else "暂无数据"],
+            ["windy","海平面加力推力","%.1f kN"%(map.thrust_n*.001) if map.get("wet",false) else "无加力" if map.has("wet") else "暂无数据"],
+            ["layers","涵道比","%.2f"%map.bypass if map.has("bypass") else "暂无数据"],
+            ["activity","慢车 N1","%.0f %%"%map.idle_n1 if map.has("idle_n1") else "暂无数据"],["activity","慢车 N2","%.0f %%"%map.idle_n2 if map.has("idle_n2") else "暂无数据"],
             ["plane","装机参考",LABELS.title(code),"air/"+code]]
         caveat="推力与转速取自该型发动机的仿真表。N1、N2 为相对转速。剖面中的叶片、级数和附件布置为示意。"
     else:
@@ -78,23 +79,29 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
 
 func _bench()->float:
     var w:=span-54.
-    var y:=14.
-    var items:=[["初始条件","人椅分离","主伞张开","最大升高"]]
-    for i in 3:
+    var y:=10.
+    var items:=[["试验初值","离轨","人椅分离","主伞张开","最大升高","着地速率"]]
+    var profiles:=["静止跑道","低速平飞","高速平飞","高空延迟","近地大坡度"]
+    for i in mini(profiles.size(),test_rows.size()):
         var sample:Dictionary=test_rows[i]
-        items.append([["地面静止","低速平飞","高速平飞"][i],"%.2f s"%sample.release,"%.2f s"%sample.open,"%.1f m"%sample.rise])
+        var release:="%.3f s"%sample.release if sample.release>=0. else "—"
+        var deployed:="%.3f s"%sample.open if sample.open>=0. else "—"
+        var speed:="%.1f m/s"%sample.touchdown if sample.touchdown>0. else "—"
+        items.append([profiles[i],"%.3f s"%sample.launch,release,deployed,"%.1f m"%sample.rise,speed])
     for i in items.size():
-        C.divider(panel,20.,y,w,32.,C.LAYER if i%2==0 else C.BASE)
-        for j in 4:
-            var txt:=C.label(panel,items[i][j],28.+w*j*.25,y,w*.25-16.,32.,15,
-                C.PALE if i==0 else C.INK,0 if i==0 or j==0 else 2)
+        C.divider(panel,20.,y,w,29.,C.TINT if i==0 else C.LAYER if i%2==0 else C.BASE)
+        for j in 6:
+            var txt:=C.label(panel,items[i][j],28.+w*j/6.,y,w/6.-16.,29.,14 if span<890. else 15,
+                C.PALE if i==0 else C.MUTED if items[i][j]=="—" else C.INK,0 if i==0 or j==0 else 2)
             if j!=0:txt.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-        y+=32.
-    var note:="游戏实测，480 Hz，晴空，半油，无外挂。平飞初高 750 m，真空速分别为 77.17 和 215 m/s。从离轨开始计时，主伞充气到 96%% 记为张开。地面组着地速率 %.1f m/s。"%test_rows[0].touchdown
-    return _paragraph(note,y+10.,true)+12.
+        y+=29.
+    var note:="游戏实测，480 Hz，晴空，半油，无外挂。离轨时间从触发起算，分离与主伞时间从离轨起算。主伞充气至 96% 记为张开。横线表示在记录期内未发生。"
+    y=_paragraph(note,y+7.,true)
+    y=_paragraph("平飞组离地 750 m，真空速分别为 77.17 和 215 m/s。高空组离地 8450 m，只记录首秒。近地组离地 20 m、坡度 160°，可对照开伞时间与地面净空。",y+6.,true)
+    return y+8.
 
 func _scanner_panel()->float:
-    var y:=_paragraph("拖动方位滑块，观察天线背面的支架。自动扫描沿用座舱显示的运动周期。",16.)
+    var y:=_paragraph("拖动方位滑块，对照转台、支架和天线面的相对位置。自动扫描沿用座舱显示的运动周期。",16.)
     sweep_button=C.button(panel,"暂停扫描" if sweep_active else "自动扫描",20.,y,125.,40.,_toggle_scan,"secondary","",16)
     radar_control=HSlider.new()
     radar_control.name="SweepAngle"
@@ -108,7 +115,16 @@ func _scanner_panel()->float:
     radar_control.value_changed.connect(func(value:float):
         if sweep_active:_toggle_scan()
         _aim(value))
-    return _paragraph("演示仅改变展台模型方位，不会启动飞行中的雷达。",y+60.,true)+12.
+    for i in 3:
+        var angle:float=(i-1)*scanner.sweep
+        var caption:String=["左极限","正前方","右极限"][i]
+        var width:=(span-60.)/3.
+        var btn:=C.button(panel,caption+"    %+.0f°"%angle,20.+i*width,y+54.,width-6.,37.,func():
+            if sweep_active:_toggle_scan()
+            _aim(angle),"default","",15)
+        btn.name="ScannerPose"+str(i)
+    C.divider(panel,20.,y+105.,span-65.)
+    return _paragraph("演示只驱动展台上的转台。画面中的摆角和周期为模拟值，不能据此推断实机探测性能。",y+119.,true)+12.
 
 func _aim(value:float)->void:
     scanner.aim(value)
@@ -120,6 +136,21 @@ func _toggle_scan()->void:
     sweep_active=not sweep_active
     if sweep_active:sweep_phase=asin(clampf(radar_control.value/scanner.sweep,-1.,1.))
     sweep_button.text="暂停扫描" if sweep_active else "自动扫描"
+
+func save_reader()->Dictionary:
+    var saved:=super.save_reader()
+    if scanner!=null:
+        saved["angle"]=-rad_to_deg(scanner.moving.rotation.y)
+        saved["phase"]=sweep_phase
+        saved["sweeping"]=sweep_active
+    return saved
+
+func restore_reader(saved:Dictionary)->void:
+    if scanner!=null and saved.has("angle"):
+        scanner.aim(saved.angle)
+        sweep_phase=saved.phase
+        sweep_active=saved.sweeping
+    super.restore_reader(saved)
 
 func _process(delta:float)->void:
     if not sweep_active or not is_instance_valid(radar_control) or not radar_control.is_inside_tree():return

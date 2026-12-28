@@ -8,6 +8,7 @@ static var folder:=""
 static var places:Dictionary={}
 static var photos:Dictionary={}
 signal select(index:int)
+signal expanded(full:bool)
 var chart:=CHART.new()
 var picture:=TextureRect.new()
 var readout:=Control.new()
@@ -114,7 +115,7 @@ func setup(fields:Array,index:int,atlas:Texture2D)->void:
         var label:="RWY  %s / %s"%[r.end,r.opposite]
         var bw:=minf(162.,(right-4.)/switchers.size())
         var xx:=size.x-pad-(switchers.size()-j)*(bw+3.)+3.
-        var button:=C.button(readout,label,xx,top-62.,bw,43.,select.emit.bind(next_index),
+        var button:=C.button(readout,label,xx,top-51.,bw,43.,select.emit.bind(next_index),
             "selected" if index==next_index else "default","",16)
         button.tooltip_text="查看 "+r.name+" "+r.end+" 的场景起点"
         button.name="Runway"+str(r.end)
@@ -133,7 +134,6 @@ func setup(fields:Array,index:int,atlas:Texture2D)->void:
 
     chart_area=Rect2(pad,top,left,height)
     chart.embedded=true
-    chart.set_meta("fixed_preview",true)
     C.place(self,chart,pad,top,left,height)
     var origin:=GEO.new()
     origin.set_origin(GEO.field_location(f,f.length*.5))
@@ -179,6 +179,7 @@ func setup(fields:Array,index:int,atlas:Texture2D)->void:
     _display(0)
 
 func _display(mode:int)->void:
+    expanded.emit(mode!=0)
     readout.visible=mode==0
     full_photo.visible=mode==1
     full_map.visible=mode==2
@@ -188,4 +189,20 @@ func _display(mode:int)->void:
     chart.position=area.position
     chart.size=area.size
     chart.offset*=area.size.y/maxf(1.,old_height)
+    chart.refresh()
+
+func step_back()->bool:
+    if readout.visible:return false
+    _display(0)
+    return true
+
+func save_reader()->Dictionary:
+    return {"detail":1 if full_photo.visible else 2 if full_map.visible else 0,
+        "scale":chart.span,"offset":chart.offset/float(maxf(1.,chart.size.y)),"layer":chart.layer_index}
+
+func restore_reader(saved:Dictionary)->void:
+    _display(saved.get("detail",0))
+    if chart.layer_index!=saved.get("layer",1):_toggle_layer()
+    chart.span=saved.get("scale",chart.span)
+    chart.offset=saved.get("offset",Vector2.ZERO)*chart.size.y
     chart.refresh()

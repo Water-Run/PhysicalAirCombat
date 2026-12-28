@@ -4,6 +4,10 @@ extends "res://wiki_model.gd"
 ## from the flight model and its performance tables.
 const LABELS=preload("res://designations.gd")
 const PERFORMANCE=preload("res://performance.gd")
+var performance:=PERFORMANCE.new()
+var lab_values:={"altitude":2000.,"speed":200.,"fuel":75.,"load":1.}
+var lab_readings:Dictionary={}
+var lab_sliders:Dictionary={}
 const TITLES:=["概览","机体","发动机","雷达","救生"]
 const SYMBOLS:=["plane","cube","power","connection-signal","pilot"]
 const MODELS:={
@@ -56,10 +60,11 @@ static func keywords(code:String,info:Dictionary)->String:
     var d:=description(code,info)
     return "发动机 雷达 救生 弹射座椅 翼展 内油 "+" ".join(d)+" "+str(info.engines[0].id)
 
-func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictionary,back:bool,display:int)->void:
+func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictionary,back:bool,display:int,stores:Dictionary={},weights:Array=[])->void:
     name="AircraftGuide"
     scene_aircraft=true
     var d:=description(code,a)
+    performance.setup(a,0.)
     open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+d[1],"%d × %s    /    %s"%[a.engine_count,a.engines[0].id,d[3]],back)
     stage.name="GuideStage"
     var seat:Dictionary={}
@@ -85,22 +90,27 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     var sensor:="机头雷达罩"
     if code in ["J-12","F-5A"]:sensor="无火控天线"
     elif code=="J-7G":sensor="机头中央锥"
+    var related_power:=["power","发动机","%d × %s"%[count,e.id]]
+    if links.has(2):related_power.append("wiki/"+links[2])
+    var boundary:="尺寸和载荷为本机型的模拟参数。机体展台采用无外挂状态。"
+    if not stores.is_empty():boundary+=" 可在挂载页查看本机型的 %d 种可选挂载。"%stores.size()
     sections=[
         [d[2],[
             ["expand-all","机长","%.2f m"%a.length_m],["plane","翼展","%.2f m"%wing_span],["layers","翼面积","%.2f m²"%area],
-            ["power","发动机","%d × %s"%[count,e.id]],["opacity","机内燃油","%d kg"%a.fuel_capacity_kg],["activity","设计正过载","%.1f g"%a.limit_g]]],
+            related_power,["opacity","机内燃油","%d kg"%a.fuel_capacity_kg,"wiki/fuel"],["activity","设计正过载","%.1f g"%a.limit_g,"wiki/load"]],boundary],
         ["满内油质量按装备空重加机内燃油计算，不含外挂。翼载和推重比都使用这一质量。",[
             ["cube","装备空重","%d kg"%a.mass_empty_equipped_kg],["opacity","满内油质量","%d kg"%fueled],
-            ["layers","满油翼载","%.1f kg/m²"%(fueled/area)],["plane","展弦比","%.2f"%(wing_span*wing_span/area)],
-            ["windy","参考弦长","%.2f m"%a.chord_m],["activity","临界迎角","%.1f°"%a.critical_aoa_deg],
-            ["settings--adjust","襟翼最大偏角","%.1f°"%a.full_flap_deg],["renew","起落架行程时间","%.1f s"%a.gear_time_s],
+            ["layers","满油翼载","%.1f kg/m²"%(fueled/area),"wiki/mass"],["plane","展弦比","%.2f"%(wing_span*wing_span/area)],
+            ["windy","参考弦长","%.2f m"%a.chord_m],["activity","临界迎角","%.1f°"%a.critical_aoa_deg,"wiki/aoa"],
+            ["settings--adjust","襟翼最大偏角","%.1f°"%a.full_flap_deg],["renew","起落架行程时间","%.1f s"%a.gear_time_s,"wiki/gear"],
             ["power","满油静推重比",load_ratio]]],
         [d[4],[
-            ["power","发动机型号",e.id],["windy","动力类型",d[3]],["cube","装机数量","%d 台"%count],
+            ["power","发动机型号",e.id],["windy","动力类型",d[3],"wiki/"+("turbojet" if "涡喷" in d[3] else "turbofan" if "涡扇" in d[3] else "thrust")],["cube","装机数量","%d 台"%count],
             ["activity","单台"+power_note+"推力",unit],["analytics","全机静推力",total],["chart--line","满油静推重比",load_ratio]],
             "推力取自模拟器海平面静推力表。实际飞行中，空气密度、速度、进气状态和转速都会改变推力。"],
         [d[7],[
-            ["connection-signal","雷达配置",d[5]],["grid","类别",d[6]],["location","天线位置",sensor]],
+            ["connection-signal","雷达配置",d[5]],["grid","类别",d[6]],["location","天线位置",sensor],
+            ["grid","雷达原理","雷达与回波","wiki/radar"],["link","信号处理","接触点与航迹","wiki/track"],["power","供电","电源与母线","wiki/electric"]],
             "模拟采用通用扫描与航迹模型，供电和设备损伤会影响工作状态。未逐批次复现雷达波形和处理器。" if pilot else "AI 飞行逻辑和实机设备分开建模，机型资料仅描述对应的实机配置。"]
     ]
     if not seat.is_empty():
@@ -114,4 +124,86 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
             ["pilot","机组控制","AI"],["plane","机型类别",d[1]],["power","弹射模拟","不适用" if a.role=="liner" else "未接入"]]])
     titles.assign(TITLES)
     symbols.assign(SYMBOLS)
-    finish(preload("res://wiki_history.gd").AIR.get(code,[]))
+    if not stores.is_empty():
+        var choices:=[]
+        for kind in stores:
+            var slots:=PackedStringArray()
+            for station in stores[kind]:slots.append("%02d"%station)
+            var mass:="%.1f kg"%weights[kind] if kind<weights.size() else "暂无质量"
+            choices.append(["cube",mass+"    /    挂点 "+" · ".join(slots),LABELS.store_title(kind),"load/"+str(kind)])
+        add_tab("挂载","grid","点选型号查看单件展台。挂点编号和单件质量来自本机型的配置表。",choices,
+            "这里仅展示兼容站位，实际可用组合还受左右联动与对称安装限制。")
+    if not performance.engines.is_empty():
+        custom[add_tab("试算","chart--line","")]=_compute_panel
+    var story:Array=preload("res://wiki_history.gd").AIR.get(code,[])
+    finish(story)
+
+func _compute_panel()->float:
+    lab_readings.clear()
+    lab_sliders.clear()
+    var params:=[["altitude","海拔","%.0f m",0.,12000.,100.],["speed","真空速","%.0f m/s",40.,420.,5.],
+        ["fuel","机内燃油","%.0f %%",0.,100.,1.],["load","法向载荷","%.1f g",.5,minf(9.,performance.a.limit_g),.1]]
+    var col:=(span-56.)*.25
+    for i in params.size():
+        var item:Array=params[i]
+        var key:String=item[0]
+        var x:=20.+col*i
+        C.label(panel,item[1],x,6.,col*.5,31.,15,C.MUTED)
+        var readout:=C.label(panel,"",x+col*.45,6.,col*.55-14.,31.,16,C.PALE,2)
+        readout.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+        var slider:=HSlider.new()
+        slider.min_value=item[3]
+        slider.max_value=item[4]
+        slider.step=item[5]
+        slider.value=lab_values[key]
+        slider.name="Lab"+key.capitalize()
+        slider.tooltip_text=item[1]
+        lab_sliders[key]=slider
+        readout.text=item[2]%slider.value
+        slider.value_changed.connect(func(value:float):
+            lab_values[key]=value
+            readout.text=item[2]%value
+            _compute())
+        C.place(panel,slider,x,35.,col-16.,31.)
+    C.divider(panel,20.,70.,span-70.)
+    var titles:=["动压","所需升力系数","总温估计","参考推力","阻力估计","剩余功率 / 重量"]
+    var width:=(span-56.)/3.
+    for i in titles.size():
+        var x:=20.+width*(i%3)
+        var y:=76.+(i/3)*39.
+        C.label(panel,titles[i],x,y,width*.52,34.,15,C.MUTED)
+        var value:=C.label(panel,"",x+width*.48,y,width*.52-15.,34.,16,C.INK,2)
+        value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+        lab_readings[i]=value
+    C.divider(panel,20.,154.,span-70.)
+    _compute()
+    return _paragraph("按标准大气和无外挂构型估算，推力按发动机表取值。总温是气流完全减速时的估计值，不能当作蒙皮温度。超出参考升力范围时不显示剩余功率。",162.,true)+10.
+
+func _compute()->void:
+    performance.update(lab_values.fuel*.01)
+    performance.air(lab_values.altitude)
+    var speed:float=lab_values.speed
+    var q:=.5*performance.density*speed*speed
+    var weight:=performance.weight
+    # At a given normal load, the lift needed is n W. The denominator in
+    # specific excess power remains the actual aircraft weight.
+    performance.weight=weight*float(lab_values.load)
+    var cl:=performance.weight/(q*float(performance.a.area_m2))
+    var point:=performance.point(speed)
+    performance.weight=weight
+    var recovery:=performance.temperature+speed*speed/(2.*1004.5)-273.15
+    var values:=["%.2f kPa"%(q*.001),"%.3f"%cl,"%+.1f °C"%recovery,"%.1f kN"%(point.x*.001),
+        "%.1f kN"%(point.y*.001) if is_finite(point.z) else "升力不足",
+        "%+.1f m/s"%((point.x-point.y)*speed/weight) if is_finite(point.z) else "—"]
+    for i in values.size():
+        lab_readings[i].text=values[i]
+        lab_readings[i].add_theme_color_override("font_color",C.WARN if not is_finite(point.z) and i>=4 else C.INK)
+
+func save_reader()->Dictionary:
+    var state:=super.save_reader()
+    state["lab"]=lab_values.duplicate()
+    return state
+
+func restore_reader(saved:Dictionary)->void:
+    if saved.has("lab"):lab_values=saved.lab.duplicate()
+    super.restore_reader(saved)
