@@ -36,8 +36,19 @@ def geometry():
     require([leg["wheel"]["count"] for leg in gear]==[2,1,1],"wheel count")
     axle_check(KEY,gear,doc["nodes"],travel)
     axle_check(KEY,gear,doc["nodes"],poses)
-    frames,*_=gather(doc,blob.read_bytes())
-    v,t,meta=build_posed_scene(doc,frames,bare["matrices"],include_glass=True)
+    scene,owners,names=closed_skin(doc,bare["matrices"])
+    named={}
+    for length,tag in [(len(travel),"sweep"),(len(poses),"motion")]:named[tag]=length
+    controls=MOTION/f"{KEY}-wings.jsonl"
+    require(controls.stat().st_mtime_ns>=source,"stale wing displacements")
+    named["loaded"]=loaded(poses,[json.loads(row) for row in controls.open(encoding="utf8")])
+    return scene,owners,names,named
+
+
+def closed_skin(doc,matrices):
+    """Accept either the whole motion sweep or the carrier bench's mesh transforms."""
+    frames,*_=gather(doc,(BAKE/f"{KEY}.bin").read_bytes())
+    v,t,meta=build_posed_scene(doc,frames,matrices,include_glass=True)
     names=[ancestor_names(doc["nodes"],i) for i in range(len(doc["nodes"]))]
     active=np.array([part<24 and kind!="interior" for _,part,kind,_ in meta])
     tris=np.ascontiguousarray(t[active],np.int32)
@@ -45,12 +56,7 @@ def geometry():
     scene=EmbreeScene()
     surface=TriangleMesh(scene,np.ascontiguousarray(v,np.float32),tris)
     require(surface is not None,"empty mesh")
-    named={}
-    for length,tag in [(len(travel),"sweep"),(len(poses),"motion")]:named[tag]=length
-    controls=MOTION/f"{KEY}-wings.jsonl"
-    require(controls.stat().st_mtime_ns>=source,"stale wing displacements")
-    named["loaded"]=loaded(poses,[json.loads(row) for row in controls.open(encoding="utf8")])
-    return scene,owners,names,named
+    return scene,owners,names
 
 
 def loaded(poses,rows):
@@ -113,7 +119,7 @@ def probes(scene,owners,names,report):
     for side in (-1,1):
         traces=[[side*x,-2.,z] for x in np.linspace(.08,1.621,79)
                 for z in np.linspace(max(-.601,(x-1.059)*1.084-.712),.946,31)]
-        trace("main_door"+str(side),traces,[0,1,0],["inner leaf","hinged door","bay door seat"])
+        trace("main_door"+str(side),traces,[0,1,0],["inner leaf","sliding door","hinged door","bay door seat"])
     trace("keel",[[0.,-2.,z] for z in np.linspace(-.611,.979,127)],[0,1,0],["centre barrel"])
 
 
