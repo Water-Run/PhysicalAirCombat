@@ -194,7 +194,7 @@ func _fuel_control(x:float,w:float)->void:
     C.place(page,fuel_slider,x,177.+offset,w-163.,30.)
     fuel_kg=LineEdit.new()
     fuel_kg.name="FuelKg"
-    fuel_kg.select_all_on_focus=true
+    fuel_kg.select_all_on_focus=false
     fuel_kg.virtual_keyboard_type=LineEdit.KEYBOARD_TYPE_NUMBER_DECIMAL
     fuel_kg.alignment=HORIZONTAL_ALIGNMENT_RIGHT
     fuel_kg.add_theme_font_override("font",C.font(2))

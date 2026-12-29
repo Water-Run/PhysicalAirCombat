@@ -229,7 +229,13 @@ func button(key:String) -> void:
             mouse_steer=not mouse_steer
             mouse_stick=Vector2.ZERO
         "gear": order("gear",float(not s.gearDown))
-        "flaps": order("flaps",.5 if s.flaps<.2 else 1. if s.flaps<.9 else 0.)
+        "flaps","flaps_less","flaps_more":
+            var previous:float=s.flaps
+            for command in requests:
+                if command[0]=="flaps":previous=command[1]
+            if key=="flaps_less":order("flaps",.5 if previous>.5 else 0.)
+            elif key=="flaps_more":order("flaps",.5 if previous<.5 else 1.)
+            else:order("flaps",.5 if previous<.2 else 1. if previous<.9 else 0.)
         "airbrake": order("airbrake",float(not s.airbrake))
         "nav_lights":order(key,float(not s.get("navigationLights",true)))
         "taxi_lights":order(key,float(not s.get("taxiLights",false)))

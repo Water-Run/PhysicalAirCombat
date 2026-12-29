@@ -466,7 +466,9 @@ func _number(title:String,key:String,x:float,y:float,w:float,lo:float,hi:float,s
     # Keep unfinished numbers such as "-", "-0." and a pasted decimal
     # intact until the edit is submitted or focus leaves the control.
     b.update_on_text_changed=false
-    b.get_line_edit().select_all_on_focus=true
+    # A focus click can be the first half of a one-digit drag. Leave
+    # that selection to LineEdit, including release on another frame.
+    b.get_line_edit().select_all_on_focus=false
     number_boxes[key]=b
     b.value_changed.connect(_number_changed.bind(key))
     b.get_line_edit().add_theme_font_override("font",C.font(2))

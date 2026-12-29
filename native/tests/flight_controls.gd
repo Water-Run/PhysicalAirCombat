@@ -34,7 +34,7 @@ func verify()->void:
         menu.setup("test",names,range(names.size()).map(func(_k):return "cube"),layout)
         menu.press(2000)
         menu.update(2100,false)
-        check(menu.choice==(1 if layout else 4),"tap")
+        check(menu.choice==(1 if layout else 6),"tap")
         menu.press(2170)
         menu.update(2190,false)
         check(menu.choice==0,"double tap")
@@ -56,7 +56,15 @@ func verify()->void:
         key.keycode=KEY_2
         menu.receive(key)
         menu.update(5850,false)
-        check(menu.choice==(2 if layout else 4),"held digit")
+        check(menu.choice==(2 if layout else 6),"held digit")
+        if not layout:
+            var labels:=["标准","材料应力","气动载荷","热分布","透明结构","几何面","白模"]
+            for i in labels.size():
+                menu.press(7000+i*500)
+                key.keycode=KEY_1+i
+                menu.receive(key)
+                menu.update(7080+i*500,false)
+                check(RIG.MODES[menu.choice]==labels[i],"inspection shortcut "+labels[i])
         menu.free()
     var input:=PILOT.new()
     input.state={"rollTrim":0.,"pitchTrim":0.,"yawTrim":0.}
@@ -73,10 +81,16 @@ func verify()->void:
         input.clear_held()
         input._trim_hold(.3)
         check(input.drain().is_empty(),"trim stuck")
+    input.state.flaps=0.
+    for op in ["flaps_more","flaps_more","flaps_more","flaps_less","flaps_less","flaps_less","flaps"]:
+        input.button(op)
+    check(input.drain()==[["flaps",.5],["flaps",1.],["flaps",1.],["flaps",.5],["flaps",0.],["flaps",0.],["flaps",.5]],"independent flap detents")
+    check(PILOT.HARDWARE.STICK_PRESET.flaps_more==["Ctrl+F"] and PILOT.HARDWARE.STICK_PRESET.flaps_less==["Shift+F"],"flap chords")
     input.hotas.free()
     input.free()
     var p:={"end":1,"id":"J-7G","damage":[{"id":7,"detached":false,"fire":.86},{"id":3,"detached":true},{"id":4,"detached":true}]}
     check(VIEW.control_loss(p,{})=="双侧主翼脱落","wing alert precedence")
+    check(VIEW.control_loss({"end":0},{"wow":false,"tas":142.,"pressure":[0.,0.]})=="","low pressure declared aircraft lost")
     var tunes:=AUDIO.new()
     root.add_child(tunes)
     check(AUDIO.TITLES.size()==18 and AUDIO.TITLES.has("An-22") and AUDIO.TITLES.has("Mirage-2000-5") and AUDIO.TITLES.has("Lightning-F6") and AUDIO.TITLES.has("H-6N") and AUDIO.TITLES.has("B-52H") and not AUDIO.TITLES.has("strait"),"aircraft only")

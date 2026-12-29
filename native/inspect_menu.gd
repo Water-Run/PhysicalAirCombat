@@ -16,8 +16,8 @@ var fade_at:=0
 var selected:=0
 var buttons:Array[Button]=[]
 # Keep persisted renderer IDs unchanged. Only selection and numbering
-# follow this presentation order (loads and structure first).
-const MODEL_ORDER:=[0,4,5,6,3,2,1]
+# follow this presentation order.
+const MODEL_ORDER:=[0,6,4,3,5,2,1]
 var order:Array=[]
 var layouts:=false
 var heading:=""

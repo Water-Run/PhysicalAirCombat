@@ -76,7 +76,7 @@ static func label(idx:int,model:String)->String:
     if idx>=16:return "发动机 %d"%(idx-13)
     return PARTS[idx] if idx>=0 and idx<PARTS.size() else "组件 %d"%idx
 
-static func control_loss(p:Dictionary,s:Dictionary)->String:
+static func control_loss(p:Dictionary,_s:Dictionary)->String:
     if int(p.end)==6 or p.get("escape",{}).get("launched",false):return ""
     var lost_left:=false
     var lost_right:=false
@@ -90,8 +90,6 @@ static func control_loss(p:Dictionary,s:Dictionary)->String:
         for piece in p.get("damage",[]):
             if piece.detached and int(piece.id) in [1,2]:return label(int(piece.id),p.id)+"脱离"
         return "机体已失去飞行能力"
-    if not s.get("wow",false) and s.get("tas",0.)>30. and maxf(s.pressure[0],s.pressure[1])<.055:
-        return "双路液压失压"
     return ""
 
 static func overall(packet:Dictionary,parts:Dictionary)->Dictionary:

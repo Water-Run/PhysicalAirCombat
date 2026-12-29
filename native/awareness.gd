@@ -240,11 +240,9 @@ func _alerts(data:Dictionary)->void:
                 announce("%d 号发动机已恢复运转"%(i+1),C.GOOD)
         if stopped:
             announce(("双发熄火" if stopped==2 else "发动机停转")+"  ·  "+reason,C.DANGER,7.)
-        if last_pressure>=.48 and pressure<.48:
-            announce("双路液压低  ·  舵面响应减弱",C.WARN,6.)
-    if loss!=last_reason:
-        if not loss.is_empty():announce("失控  ·  "+loss,C.DANGER,9.)
-        elif int(p.end)==0 and pressure>.14:announce("液压恢复  ·  检查舵面响应",C.GOOD)
+        if last_pressure<.48 and pressure>=.48 and loss.is_empty():
+            announce("液压回升  ·  检查舵面响应",C.GOOD)
+    if loss!=last_reason and not loss.is_empty():announce("失控  ·  "+loss,C.DANGER,9.)
     last_reason=loss
     last_stages=aircraft.map(func(engine):return int(engine.stage))
     last_pressure=pressure
@@ -269,7 +267,10 @@ func _draw_alerts(show_feedback:bool)->void:
     if not show_feedback:return
     if int(frame.own.end)==0 and not frame.state.wow:
         if not last_reason.is_empty():_toast("失控  ·  "+last_reason,C.DANGER)
-        elif last_pressure<.48:_toast("液压不足    %.0f / %.0f %%"%[frame.state.pressure[0]*100.,frame.state.pressure[1]*100.],C.WARN)
+        elif last_pressure<.48 and not frame.own.get("escape",{}).get("launched",false):
+            var depleted:=last_pressure<.055
+            var line:="双路液压失压" if depleted else "双路液压低"
+            _toast(line+"    %.0f / %.0f %%"%[frame.state.pressure[0]*100.,frame.state.pressure[1]*100.],C.DANGER if depleted else C.WARN)
         for engine in frame.state.engines:
             if engine.inhibit==2 and engine.run:
                 _toast("重启受阻  ·  油门未回慢车",C.WARN)

@@ -49,6 +49,49 @@ func type_value(field:String,value:String,commit:int)->void:
     check(is_equal_approx(page.draft[field],value.to_float()),"committed "+field)
     edit.release_focus()
 
+func selection_check(key:Key,carry:bool)->void:
+    var spin:SpinBox=page.number_boxes.testSink
+    var edit:=spin.get_line_edit()
+    edit.release_focus()
+    spin.value=16.
+    await process_frame
+    edit.text="16"
+    if carry:edit.grab_focus();await process_frame
+    var letter:=edit.get_theme_font("font").get_string_size("1",HORIZONTAL_ALIGNMENT_LEFT,-1,edit.get_theme_font_size("font_size")).x
+    var from:=edit.get_global_rect().position+Vector2(edit.get_theme_stylebox("normal").get_margin(SIDE_LEFT)+1.,edit.size.y*.5)
+    var btn:=InputEventMouseButton.new()
+    btn.pressed=true
+    btn.position=from
+    btn.button_index=MOUSE_BUTTON_LEFT
+    btn.button_mask=MOUSE_BUTTON_MASK_LEFT
+    root.push_input(btn,true)
+    await process_frame
+    var drag:=InputEventMouseMotion.new()
+    drag.button_mask=MOUSE_BUTTON_MASK_LEFT
+    drag.relative=Vector2(letter,0.)
+    drag.position=from+drag.relative
+    root.push_input(drag,true)
+    await process_frame
+    var during:=edit.get_selected_text()
+    btn.pressed=false
+    btn.position=drag.position
+    btn.button_mask=0
+    root.push_input(btn,true)
+    await process_frame
+    var selected:=edit.get_selected_text()
+    var event:=InputEventKey.new()
+    event.keycode=key
+    event.pressed=true
+    root.push_input(event,true)
+    event.pressed=false
+    root.push_input(event,true)
+    await process_frame
+    check(during=="1" and selected=="1","focus stole numeric selection")
+    check(edit.text.to_float()==6.,"deleting the first digit must preserve 6")
+    edit.release_focus()
+    await process_frame
+    check(is_equal_approx(page.draft.testSink,6.),"partial edit not committed")
+
 func slide(side:bool,object:bool)->void:
     page.side_view=side
     page._place_pair()
@@ -83,6 +126,7 @@ func run()->void:
     page.data_root=path
     root.add_child(page)
     page.theme=C.theme()
+    root.size=Vector2i(1430,836)
     page.size=Vector2(1430,836)
     page.run_trial.connect(func(values:Dictionary):launched=values)
     var cfg:={"aircraft":"B737-800","runway":0,"loadout":3,"testFuel":75.,"trialSpeed":.25,"hour":12.}
@@ -90,6 +134,8 @@ func run()->void:
     page.setup(cfg,models,fields,profiles,false)
     page._apply(23)
     await process_frame
+    for key in [KEY_BACKSPACE,KEY_DELETE]:
+        for carry in [false,true]:await selection_check(key,carry)
     await type_value("testHeight","11000",0)
     await type_value("testHeight","11001",1)
     await type_value("testHeight","11000",2)

@@ -22,6 +22,7 @@ static var ACTIONS:=APPS.register({
     "idle":"慢车","dry":"军用推力","wet":"加力","idle1":"左发慢车","idle2":"右发慢车",
     "power":"电源","start":"启动","stop":"关车","engine1":"左发开关","engine2":"右发开关",
     "gear":"收放起落架","gear_up":"收起落架","gear_down":"放起落架","flaps":"襟翼循环","flaps_up":"收襟翼",
+    "flaps_less":"收起一级襟翼","flaps_more":"放下一级襟翼",
     "flaps_mid":"起飞襟翼","flaps_down":"着陆襟翼","canopy":"座舱盖","airbrake":"减速板",
     "trim_up":"抬头配平","trim_down":"低头配平","trim_reset":"全部配平回中","reset_roll":"仅横滚配平回中","reset_pitch":"仅俯仰配平回中","reset_yaw":"仅方向舵配平回中","trim_l":"左滚配平","trim_r":"右滚配平",
     "rudder_l":"方向舵左配平","rudder_r":"方向舵右配平","level":"保持平飞","afcs_off":"断开自动驾驶",
@@ -47,7 +48,7 @@ static var STICK_PRESET:=APPS.register({
     "brake":["V"],"runup":["T"],"parking":["Ctrl+P","H"],"idle":["0"],"dry":["8"],"wet":["9"],
     "idle1":["U"],"idle2":["I"],"gear":["G"],"gear_up":["Shift+G","TWCS:B11"],"gear_down":["Ctrl+G","TWCS:B13"],
     "start":["Home"],"stop":["End"],"power":["Y"],"engine1":["Shift+1"],"engine2":["Shift+2"],
-    "canopy":["K"],"airbrake":["B","TWCS:B14"],"flaps":["F"],"flaps_up":["TWCS:B12"],
+    "canopy":["K"],"airbrake":["B","TWCS:B14"],"flaps":["F"],"flaps_less":["Shift+F"],"flaps_more":["Ctrl+F"],"flaps_up":["TWCS:B12"],
     "flaps_mid":["TWCS:B3"],"flaps_down":["TWCS:B2"],"assist":["Ctrl+U"],"level":["Shift+A","VKB:B4"],
     "afcs_off":["VKB:B5"],"irst":["Alt+I"],"radar":["R","VKB:B11","VKB:B13"],"radar_off":["Ctrl+R"],"track":["Ctrl+Tab"],
     "lock":["Enter","VKB:B10","TWCS:B6","TWCS:B10"],"unlock":["VKB:B7"],"arm":["Shift+S","VKB:B9"],
@@ -89,7 +90,7 @@ var physical:Dictionary={}
 var lookup:Dictionary={}
 var preview_only:=false
 const STAND_ACTIONS:=["nav_lights","landing_lights","taxi_lights","panel_lights","right","left","pitch_up","pitch_down","yaw_l","yaw_r",
-    "gear","gear_down","gear_up","flaps","flaps_up","flaps_mid","flaps_down","airbrake","canopy",
+    "gear","gear_down","gear_up","flaps","flaps_less","flaps_more","flaps_up","flaps_mid","flaps_down","airbrake","canopy",
     "roll_trim","trim_up","trim_down","trim_reset","reset_roll","reset_pitch","reset_yaw","trim_l","trim_r","rudder_l","rudder_r"]
 var previous:Dictionary={}
 var active_inputs:Dictionary={}
@@ -222,6 +223,12 @@ func open(reset_local:=false)->void:
             for action in ACTIONS:
                 var bindings=cfg.get_value("buttons",action,buttons.get(action,[]))
                 if bindings is Array:buttons[action]=bindings.duplicate()
+            # Preserve bindings the pilot already assigned to a new chord.
+            for role in ["flaps_less","flaps_more"]:
+                if cfg.has_section_key("buttons",role):continue
+                var chord:String=STICK_PRESET[role][0]
+                for other in buttons:
+                    if other!=role and chord in buttons[other]:buttons[role].erase(chord)
             axes=cfg.get_value("controls","axes",axes)
             selected_mode=cfg.get_value("controls","preset","WASDQE")
             if int(cfg.get_value("controls","layout_version",0))<2:
