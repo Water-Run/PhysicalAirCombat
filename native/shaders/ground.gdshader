@@ -17,6 +17,8 @@ uniform sampler2D streets : filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D local_streets : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform vec4 street_map;
 uniform sampler2D littoral : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
+uniform sampler2D corridors : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
+uniform vec4 corridor_map;
 uniform sampler2D night_atlas : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D landcover:hint_default_black,filter_linear_mipmap,repeat_disable;
 uniform bool has_cover=false;
@@ -181,9 +183,17 @@ void fragment(){
     float brook=smoothstep(.013,.12,1.-world_n.y)*(1.-smoothstep(.27,.84,basin));
     float grassland=smoothstep(.19,.45,cover.g)*(1.-smoothstep(.52,.702,cover.g));
     float lane=smoothstep(.045,.447,cover.r);
-    float street=max(lane,.185*city_energy.y*smoothstep(1200.,8500.,d));
+    vec2 highway_uv=(real_st+corridor_map.xy)*corridor_map.zw;
+    float border=max(abs(highway_uv.x-.5),abs(highway_uv.y-.5));
+    // Integrate the same post-clearance pavement and surface railway
+    // as the near meshes. No tunnel centre line is baked into the mask.
+    vec2 main_routes=texture(corridors,highway_uv).rg;
+    main_routes*=1.-smoothstep(.405,.495,border);
+    float trunk=smoothstep(.015,.52,main_routes.r)*smoothstep(2400.,9400.,d);
+    float street=max(max(lane,trunk),.145*city_energy.y*smoothstep(1200.,8500.,d));
     albedo=mix(albedo,vec3(.057,.103,.033)*(.77+.48*detail.r),grassland*.6);
-    albedo=mix(albedo,vec3(.141,.134,.126)*(.814+.35*grit.r),street*.879);
+    vec3 pavement=mix(vec3(.141,.134,.126),vec3(.083,.085,.087),trunk);
+    albedo=mix(albedo,pavement*(.814+.35*grit.r),street*.879);
     float coast=1.-smoothstep(-.8,.3,measured);
     float sea=max(river,coast)*(1.-apron);
     // The scene and contacts still use the same water mask. Vegetation,
@@ -320,7 +330,14 @@ void fragment(){
         float scatter=blocks*(.029+.076*range_blend)*texture_energy;
         float pinpoints=blocks*pow(clamp(windows,0.,1.),3.)*(.14+range_blend*.44);
         vec3 light=window*(scatter+pinpoints)+vec3(.87,.67,.404)*.113*junction;
-        light+=amber*(lane*(.061+.129*grit.a)+line_energy*(.016+.126*range_blend));
+        // The road channel is an optical density, not a second set of
+        // lamps. Blend to the corridor average once individual lamps
+        // are sub-pixel. Rail ballast is dimmer than a divided highway.
+        float supply=smoothstep(.003,.116,blocks);
+        float city_light=(lane*(.036+.061*grit.a)+line_energy*(.011+.117*range_blend))*(.19+.81*supply);
+        float major_light=main_routes.g*range_blend*(.34+.36*smoothstep(.01,.28,blocks));
+        vec3 lamp=mix(amber,cool,.31*range_blend*main_routes.g);
+        light+=lamp*max(city_light,major_light);
         light+=vec3(.005,.007,.012)*(.39+.61*albedo.g);
         EMISSION+=night*transmission*mix(light*land,vec3(.0018,.0043,.008),sea*.83);
     }

@@ -1,0 +1,202 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Check the actual packaged transport assets and drawable contact geometry."""
+from pathlib import Path
+import json
+import struct
+import sys
+import unittest
+import zlib
+
+import numpy as np
+from scipy.spatial import cKDTree
+
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"tools"))
+
+from road_corridors import Coverage, EDGE
+from road_levels import SITES, far_points, json_at, nearby, spans
+from strait_pages import CITY
+
+
+class Transport(unittest.TestCase):
+    def test_boundary_weight(self):
+        # A point on the intersection of two quarter-degree boundaries
+        # is split in four. No tile owns a hidden extra half-pixel.
+        density=Coverage()
+        density.points(np.array([[0.,0.]]),np.array([1.]),np.array([.2]))
+        self.assertEqual(len(density.samples),4)
+        for cell in density.samples.values():
+            index,weight=cell[0]
+            self.assertEqual(len(index),1)
+            np.testing.assert_allclose(weight,[[.25,.05]],rtol=1.e-6)
+
+    def test_corridor_pages(self):
+        with (CITY/"corridors.grid").open("rb") as f:
+            mark,west,south,w,h,sub,edge,channels=struct.unpack("<4sHHHHHHI",f.read(20))
+            self.assertEqual((mark,west,south,w,h,sub,edge,channels),(b"TC01",115,21,10,8,4,EDGE,2))
+            offsets=np.fromfile(f,"<u4",w*h*sub*sub+1)
+            self.assertEqual(offsets[0],f.tell())
+            self.assertTrue(np.all(offsets[1:]>=offsets[:-1]))
+            count=0
+            for i,length in enumerate(np.diff(offsets)):
+                if not length:continue
+                count+=1
+                a=zlib.decompress(f.read(int(length)))
+                self.assertEqual(len(a),EDGE*EDGE*2)
+                self.assertTrue(np.frombuffer(a,np.uint8).any())
+            self.assertEqual(offsets[-1],f.tell())
+            self.assertEqual(f.read(1),b"")
+            self.assertGreater(count,150)
+
+    def test_tunnels(self):
+        features=json_at(CITY/"transport.json")
+        with (CITY/"portals.batches").open("rb") as f:
+            tag,n=struct.unpack("<4sI",f.read(8))
+            self.assertEqual(tag,b"TP01")
+            cells=set()
+            counts=[0,0]
+            for _ in range(n):
+                x,z,k=struct.unpack("<iiI",f.read(12))
+                self.assertNotIn((x,z),cells)
+                cells.add((x,z))
+                a=np.fromfile(f,"<f4",k*16).reshape(k,16)
+                self.assertTrue(np.isfinite(a).all())
+                rail=a[:,14]>.5
+                self.assertTrue((a[:,12]>=3.).all())
+                np.testing.assert_allclose(a[:,13],np.where(rail,6.7,5.35),atol=1.e-4)
+                self.assertLess(np.abs(a[:,[3,11]]).max(),6000.01)
+                self.assertGreater(np.min(a[:,0]*a[:,10]-a[:,8]*a[:,2]),.9)
+                counts[0]+=int(np.count_nonzero(~rail))
+                counts[1]+=int(np.count_nonzero(rail))
+            self.assertEqual(b"",f.read(1))
+        self.assertEqual(counts,[features["road_portals"],features["rail_portals"]])
+
+    def test_lamp_buffers(self):
+        with (CITY/"roadlights.batches").open("rb") as f:
+            tag,n=struct.unpack("<4sI",f.read(8))
+            self.assertEqual(tag,b"RL01")
+            count=0
+            cells=set()
+            for _ in range(n):
+                i,j,k,size=struct.unpack("<iiII",f.read(16))
+                self.assertNotIn((i,j),cells)
+                cells.add((i,j))
+                self.assertTrue(0<k<=24000)
+                a=np.frombuffer(zlib.decompress(f.read(size)),"<f4").reshape(k,16)
+                self.assertTrue(np.isfinite(a).all())
+                self.assertLessEqual(np.abs(a[:,[3,11]]).max(),1200.)
+                self.assertLess(np.max(np.abs(a[:,0]*a[:,10]-a[:,8]*a[:,2]-1.)),1.e-4)
+                self.assertTrue(((a[:,13]>6.)&(a[:,13]<15.)).all())
+                count+=k
+            self.assertEqual(b"",f.read(1))
+            self.assertGreater(count,100000)
+
+    def test_solids(self):
+        library=json_at(CITY/"bridge-markers.json")
+        self.assertEqual(library["format"],1)
+        landmarks=[s for s in library["sites"] if not s.get("paired")]
+        self.assertEqual(len(landmarks),len(SITES))
+        self.assertEqual({site["key"] for site in landmarks},{s.key for s in SITES})
+        self.assertEqual({s["paired"] for s in library["sites"] if s.get("paired")},{"pingtan","daoqingzhou"})
+        for site in library["sites"]:
+            h=np.array(site["hulls"])
+            self.assertEqual(h.shape,(len(site["paint"]),8,3))
+            self.assertTrue(np.isfinite(h).all())
+            u,v,z=(h[:,k]-h[:,0] for k in [1,2,4])
+            # A contact tower must have positive volume and the same
+            # ordered corners as the scene's procedural box shape.
+            self.assertGreater(np.min(np.sum(np.cross(u,v)*z,axis=1)),.005,site["key"])
+            self.assertGreater(len(site["wires"]),0)
+            self.assertGreater(len(site["marks"]),0)
+
+    def test_vertical_profile(self):
+        report=json_at(CITY/"bridge-profiles.json")
+        self.assertEqual(len(report["cases"]),len(SITES))
+        for site in SITES:
+            surfaces=np.vstack([q for _,_,q in nearby(CITY,site)])
+            bed=surfaces[:,:,2:].mean(axis=(1,2))
+            dx=np.diff(surfaces[:,:,:2].mean(axis=2),axis=1).reshape(-1,3)
+            use=(np.abs(bed[:,2])<site.half_width)&(np.abs(dx[:,0])>.89*np.linalg.norm(dx[:,::2],axis=1))
+            use&=(bed[:,0]>=site.crown[0])&(bed[:,0]<=site.crown[1])
+            # Measure the through carriageways, not the single-lane
+            # scooter loops under Xinbei or the lower ramp at Gushan.
+            # Width is independent of the fitted elevation being tested.
+            width=np.linalg.norm(surfaces[:,:,0]-surfaces[:,:,1],axis=2).mean(axis=1)
+            if site.key=="gushan":use&=width>8.
+            if site.key=="xinbei":use&=width>5.
+            self.assertTrue(use.any(),site.key)
+            self.assertGreaterEqual(bed[use,1].min()+.03,site.soffit,site.key)
+            self.assertLess(np.percentile(np.abs(dx[use,1])/np.maximum(.02,np.linalg.norm(dx[use,::2],axis=1)),98),.085,site.key)
+
+
+    def test_paired_tracks(self):
+        import road_levels as levels
+        import road_pairs as pairs
+        report=json_at(CITY/"bridge-profiles.json")
+        road={c["key"]:c for c in report["paired"]}
+        track={c["key"]:c for c in report["rail"]}
+        self.assertEqual(len(road),2)
+        for key,lat,lon,heading,reach,width,rise in pairs.PAIR_AXES:
+            site=levels.Crossing(key,key,lat,lon,heading,(-reach,reach),(-1.,1.),0.,0.,0.,reach)
+            _,box,mid,ids,rail,_=pairs.find_pairs(CITY,site,width,rise,levels.nearby)
+            self.assertGreater(len(ids),1800 if key=="pingtan" else 650)
+            self.assertEqual(len(ids),road[key]["candidate"])
+            self.assertEqual(0,road[key]["short"])
+            # Check start, mid-chord and end against the actual underside
+            # geometry. The lower track contains both rail heads at 192 mm.
+            deck=box[ids,:,2:,1].mean(axis=2)
+            heights=np.column_stack((deck[:,0],deck.mean(axis=1),deck[:,1]))
+            gap=heights-rail-.192
+            self.assertGreater(float(gap.min()),7.72,key)
+            # A discontinuity in a raised lane must not be hidden by a
+            # low mean slope. Compare every chord, not just its midpoint.
+            length=np.linalg.norm(mid[ids,0,::2]-mid[ids,1,::2],axis=1)
+            grade=np.abs(deck[:,1]-deck[:,0])/np.maximum(.001,length)
+            self.assertLess(np.max(grade),.09,key)
+            self.assertLess(np.quantile(grade,.95),road[key]["road_before"][1],key)
+            self.assertLess(track[key]["grade_after"][1],track[key]["grade_before"][1],key)
+            self.assertGreater(track[key]["piers"],150)
+            self.assertGreater(track[key]["posts"],95)
+            self.assertLessEqual(track[key]["grade_after"][2],.091,key)
+
+    def test_decks_match_both_views(self):
+        report=json_at(CITY/"bridge-profiles.json")
+        directory={x["key"]:x for x in json_at(CITY/"districts.json")}
+        far=[]
+        with (CITY/"bridges.batches").open("rb") as f:
+            tag,n=struct.unpack("<4sI",f.read(8))
+            self.assertEqual(tag,b"BR01")
+            for _ in range(n):
+                x,z,k=struct.unpack("<iiI",f.read(12))
+                far.append(np.fromfile(f,"<f4",12*k).reshape(-1,3))
+        tree=cKDTree(np.vstack(far))
+        for key in report["districts"]:
+            with self.subTest(district=key):
+                info=json_at(CITY/(key+".json"))
+                contact=spans(CITY/(key+".spans"))[:,:24].reshape(-1,2,4,3)
+                self.assertEqual(len(contact),directory[key]["spans"])
+                self.assertTrue(np.all(contact[:,:,:2,1]>contact[:,:,2:,1]))
+                remote=far_points(contact,info)
+                error,_=tree.query(remote,distance_upper_bound=.02)
+                self.assertLess(error.max(),.02)
+                tops=[]
+                bottoms=[]
+                with (CITY/(key+".roads")).open("rb") as f:
+                    tag,n=struct.unpack("<4sI",f.read(8))
+                    self.assertEqual(tag,b"WL01")
+                    for _ in range(n):
+                        _,_,nv,ni,raw,stored=struct.unpack("<iiIIII",f.read(24))
+                        data=zlib.decompress(f.read(stored))
+                        self.assertEqual(len(data),raw)
+                        p=np.frombuffer(data,"<f4",nv*3).reshape(-1,3)
+                        style=np.frombuffer(data,"<f4",nv*2,32*nv).reshape(-1,2)[:,0]
+                        tops.append(p[style>0])
+                        bottoms.append(p[style==-1.])
+                for mask,group in ((slice(0,2),tops),(slice(2,4),bottoms)):
+                    closest=cKDTree(np.vstack(group))
+                    errors,_=closest.query(contact[:,:,mask].reshape(-1,3),distance_upper_bound=.003)
+                    self.assertLess(errors.max(),.003,key)
+
+
+if __name__=="__main__":
+    unittest.main()

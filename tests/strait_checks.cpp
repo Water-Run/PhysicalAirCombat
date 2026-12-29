@@ -116,13 +116,19 @@ void shoreline_tracks(Scenery& scene,Terrain& terrain){
             "Bridge ramp detached from the shoreline");
     require(std::abs(down({24.978584528,121.946026682,19.45},SolidKind::platform)-19.453)<.02,
             "Coastal platform has a stale elevation");
-    // Over the strait the deck must retain its height. Extend only the
-    // bottom of the pier to the water. Test both its head and its shaft.
+    // The fitted truss now follows one grade across the island and
+    // the old offshore point. Keep the corrected pier footing in the
+    // water and check that the seat still meets the raised rail deck.
     const Geo pier{25.667559326,119.643705939,2.};
-    require(std::abs(down({25.667406763,119.64377352,36.62},SolidKind::track)-36.62)<.02,
-            "Sea correction lowered a high bridge deck");
-    require(std::abs(down({pier.lat,pier.lon,35.53},SolidKind::rail_pier)-35.53)<.02,
+    require(std::abs(down({25.667406763,119.64377352,70.809},SolidKind::track)-70.809)<.02,
+            "Wrong Pingtan deck grade over the strait");
+    require(std::abs(down({pier.lat,pier.lon,69.314},SolidKind::rail_pier)-69.314)<.02,
             "Pier no longer meets bridge soffit");
+    std::vector<SkinCell> old;
+    scene.nearby({25.667406763,119.64377352,36.62},.09,old);
+    require(std::none_of(old.begin(),old.end(),[](const auto& c){
+        return c.bounds.part==int(SolidKind::track);
+    }),"Residual rail at pre-fit elevation");
     crossing(pier,SolidKind::rail_pier,{-3.,0.,0.},{3.,0.,0.});
 }
 
@@ -209,6 +215,168 @@ void road_fittings(const std::string& root){
         entry.alt-=2.;
         require(!occupied(entry),"Tunnel entrance obstructed");
     }
+}
+
+// Rigid deck/soffit and an unobstructed crossing must agree with the
+// geometry used by the near and distant views. Values are checkpoints
+// on the fitted simulation surface, not navigation chart measurements.
+void bridge_profiles(const std::string& root){
+    struct Crossing {const char* name; Geo top; double soffit;};
+    constexpr Crossing sections[]={
+        {"pingtan",{25.667364645,119.643772945,84.420},83.483},
+        {"daoqingzhou",{25.970244738,119.430021695,35.899},34.962},
+        {"sanxianzhou",{26.048440083,119.298190186,16.030},14.318},
+        {"gushan",{26.044009555,119.352806159,30.650},28.000},
+        {"haicang",{24.497007573,118.068570837,58.000},55.000},
+        {"langqi",{26.099008963,119.536605981,58.200},55.100},
+        {"guandu",{25.125548800,121.457239753,16.444},15.365},
+        {"xinbei",{25.046962543,121.484939885,21.243},20.306},
+        // In the taper the adjacent lane overlaps the approach. Its top
+        // is 0.109 m higher. The lower girder remains the first hit below.
+        {"xinbei-ramp",{25.046930114,121.485289334,20.796},19.703},
+        {"danjiang",{25.173551273,121.417222772,22.800},20.000},
+        {"wuyuan",{24.541485138,118.172673688,14.500},12.700},
+        {"kinmen",{24.450065076,118.286097327,47.000},43.000},
+        {"changmen",{26.133686406,119.592627896,63.440},60.040},
+        {"qingzhou",{25.988421571,119.470556596,48.700},46.000},
+    };
+    Scenery scene(root+"/fdm",0);
+    std::vector<SkinCell> cells;
+    for(const auto& section:sections){
+        // Native contact includes the same 66 mm wearing surface on
+        // both faces of SP01. Test the finished wearing level.
+        auto p=section.top;
+        p.alt+=.066;
+        const double underside=section.soffit+.066;
+        scene.nearby(p,12.,cells);
+        std::erase_if(cells,[](const auto& c){return c.bounds.part!=int(SolidKind::deck);});
+        const auto down=sweep_skin(cells,{0.,1.,0.},{0.,-1.,0.});
+        auto lower_point=p;
+        lower_point.alt=underside-.01;
+        scene.nearby(lower_point,.11,cells);
+        std::erase_if(cells,[](const auto& c){return c.bounds.part!=int(SolidKind::deck);});
+        const auto up=sweep_skin(cells,{0.,-.056,0.},{0.,.1,0.});
+        require(down.part==int(SolidKind::deck) && std::abs(down.surface.y)<.02,
+                std::string(section.name)+" raised road is not on the contact deck");
+        require(up.part==int(SolidKind::deck) && std::abs(up.surface.y+lower_point.alt-underside)<.02,
+                std::string(section.name)+" has the wrong underside");
+        if(section.soffit<24.)continue;
+        const Geo lower{p.lat,p.lon,9.};
+        scene.nearby(lower,12.,cells);
+        std::erase_if(cells,[](const auto& c){return c.bounds.part!=int(SolidKind::deck) &&
+                c.bounds.part!=int(SolidKind::pier);});
+        const auto below=sweep_skin(cells,{0.,-6.,0.},{0.,7.,0.},.61);
+        require(below.part<0,std::string(section.name)+" retained its former span or centre pier");
+    }
+    std::cout<<"road profiles="<<std::size(sections)<<" overdeck + underdeck checked\n";
+}
+
+// Visit the actual SP01/RR02 intervals that changed. A flat abutment
+// may merge into a cross-slope at the shoulder. The centre must stay
+// at or above the loaded terrain throughout the chord.
+void bridge_ground(const std::string& root){
+    const auto city=root+"/city/";
+    const auto profile=Json::parse(std::ifstream(city+"bridge-profiles.json"));
+    const auto windows=profile.at("contact_checks");
+    const auto registry=Json::parse(std::ifstream(city+"districts.json"));
+    Terrain terrain(root+"/terrain/strait.acd");
+    Scenery world(root+"/fdm",0);
+    unsigned shafts=0,road_samples=0,rail_samples=0,bank_edges=0;
+    double worst=0.;
+    const auto bank=[&](double centre,double side,double blend){
+        require(centre>=-.002,"Centre line inside the terrain");
+        if(side>=-.002)return;
+        // Only the landing portion of a surface receives the local DEM
+        // correction. A suspended deck cannot use it to hide a collision.
+        require(centre<=blend,"Raised shoulder intersects the hill");
+        ++bank_edges;
+    };
+    for(const auto& region:registry){
+        const std::string key=region.at("key");
+        std::ifstream blocks(city+key+".blocks",std::ios::binary);
+        const auto count=records(blocks,"BL01");
+        const auto info=get<std::array<double,4>>(blocks);
+        const auto ground=[&](double x,double z){
+            return terrain.surface(info[1]-z/info[3],info[0]+x/info[2]);
+        };
+        for(unsigned i=0;i<count;++i){
+            const auto q=get<std::array<float,10>>(blocks);
+            if(q[9]!=3.f || q[7]!=5.f || std::abs(q[8]-.57f)>.001f)continue;
+            worst=std::max(worst,q[2]-ground(q[0],q[1]));
+            require(q[4]>0.f,"Non-positive road pier");
+            ++shafts;
+        }
+        if(!windows.at("roads").contains(key))continue;
+        std::ifstream spans(city+key+".spans",std::ios::binary);
+        const auto n=records(spans,"SP01");
+        for(const auto& interval:windows.at("roads").at(key)){
+            const unsigned start=interval.at(0),length=interval.at(1);
+            require(length>0 && start<n && length<=n-start,"Invalid fitted road range");
+            spans.seekg(8+std::streamoff(start)*100);
+            for(unsigned i=0;i<length;++i){
+                const auto q=get<std::array<float,25>>(spans);
+                for(double t:{0.,.25,.5,.75,1.}){
+                    const auto test=[&](double side){
+                        const auto value=[&](int axis){
+                            return (1.-t)*((1.-side)*q[axis]+side*q[axis+3])+
+                                 t*((1.-side)*q[axis+12]+side*q[axis+15]);
+                        };
+                        return value(1)-ground(value(0),value(2));
+                    };
+                    const auto centre=test(.5);
+                    bank(centre,test(.05),.94);
+                    bank(centre,test(.95),.94);
+                    ++road_samples;
+                }
+            }
+        }
+    }
+    require(shafts==profile.at("footings").at("inspected") && shafts>160000,
+            "Road pier inventory does not match the contact table");
+    require(worst<.002,"Road pier foot suspended above surface");
+    std::ifstream tracks(city+"railways.rls",std::ios::binary);
+    const auto pages=records(tracks,"RR02");
+    for(unsigned page=0;page<pages;++page){
+        const double cx=(get<std::int32_t>(tracks)+.5)*4000.;
+        const double cz=(get<std::int32_t>(tracks)+.5)*4000.;
+        const auto code=get<unsigned>(tracks),n=get<unsigned>(tracks);
+        const auto key=std::to_string(page);
+        const auto pos=tracks.tellg();
+        if(windows.at("rails").contains(key)){
+            require((code&7)==1,"Unexpected asset in fitted railway range");
+            for(const auto& interval:windows.at("rails").at(key)){
+                const unsigned start=interval.at(0),length=interval.at(1);
+                require(start<n && length>0 && length<=n-start,"Invalid fitted track range");
+                tracks.seekg(pos+std::streamoff(start)*64);
+                for(unsigned i=0;i<length;++i){
+                    const auto r=get<std::array<float,16>>(tracks);
+                    for(int step=0;step<=8;++step){
+                        const double t=step*.125;
+                        const auto test=[&](double f){
+                            const double x=cx+r[3]+t*r[2]+f*(r[0]+t*r[14]);
+                            const double z=cz+r[11]+t*r[10]+f*(r[8]+t*r[15]);
+                            return r[7]+t*r[6]-terrain.surface(26.-z/110790.,119.+x/100120.);
+                        };
+                        const auto centre=test(0.);
+                        bank(centre,test(-2.),.8);
+                        bank(centre,test(2.),.8);
+                        ++rail_samples;
+                    }
+                }
+            }
+        }
+        tracks.seekg(pos+std::streamoff(n)*64);
+    }
+    require(road_samples>33000 && rail_samples>10500,"Incomplete double-deck coverage");
+    // This support formerly ended 26 m above the water.
+    const Geo sea{25.667434402,119.643900998,2.};
+    std::vector<SkinCell> pieces;
+    world.nearby(sea,6.,pieces);
+    std::erase_if(pieces,[](const auto& s){return s.bounds.part!=int(SolidKind::pier);});
+    const auto contact=sweep_skin(pieces,{-3.,0.,0.},{3.,0.,0.});
+    require(contact.part==int(SolidKind::pier),"Former floating road pier still ends above water");
+    std::cout<<"road shafts="<<shafts<<" worst air gap="<<worst<<" road samples="<<road_samples
+             <<" rail samples="<<rail_samples<<" shoulders merging into banks="<<bank_edges<<'\n';
 }
 
 void objects(const std::string& root){
@@ -310,6 +478,8 @@ int main(int argc,char** argv){
         islands(argv[1]);
         railways(argv[1]);
         road_fittings(argv[1]);
+        bridge_profiles(argv[1]);
+        bridge_ground(argv[1]);
         objects(argv[1]);
     }catch(const std::exception& e){
         std::cerr<<e.what()<<'\n';

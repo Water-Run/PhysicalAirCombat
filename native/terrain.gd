@@ -26,6 +26,7 @@ var city_glow:Image
 var water_bounds:=Rect2()
 var light_bounds:=Rect2()
 var paged_civil:=false
+var corridors:=preload("res://road_window.gd").new()
 var use_streets:=false
 var street_origin:=Vector2i(-500,-500)
 var street_request:=Vector2i.ZERO
@@ -228,6 +229,8 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     woodland.setup(compact)
     add_child(woodland)
     _commit(pages.tiles)
+    corridors.open(root,ground_material,compact)
+    if corridors.poll(geo,origin,true)<0:return false
     if use_streets and _streets(geo,true)<0:return false
     return ready_for_draw
 
@@ -319,6 +322,7 @@ func _commit(data:Dictionary) -> void:
         return
     origin=data.origin
     if use_streets:_street_map()
+    corridors.rebase(origin)
     var a:Image=data.height
     var b:Image=data.map
     detailed=ImageTexture.create_from_image(a)
@@ -358,7 +362,8 @@ func prepare_position(point:Array)->int:
     var target:=GEO.new()
     target.anchor_cell(point)
     var streets:=_streets(target,true)
-    if streets<0:return -1
+    var arterials:=corridors.poll(target,origin,true)
+    if streets<0 or arterials<0:return -1
     var key:=_key(target)
     if worker!=null:
         if worker.is_alive():return 0
@@ -367,7 +372,7 @@ func prepare_position(point:Array)->int:
         if key==request_origin:
             if result.is_empty():return -1
             _commit(result)
-    if origin==key:return streets
+    if origin==key:return mini(streets,arterials)
     request_origin=key
     worker=Thread.new()
     if worker.start(_pages.bind(key),Thread.PRIORITY_LOW)!=OK:
@@ -379,6 +384,7 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     if not ready_for_draw:
         return
     _streets(geo,false)
+    corridors.poll(geo,origin,false)
     if worker!=null and not worker.is_alive():
         var result:Dictionary=worker.wait_to_finish()
         worker=null
@@ -408,6 +414,7 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     if is_instance_valid(woodland):woodland.sync(self,geo)
 
 func _exit_tree() -> void:
+    corridors.close()
     if street_worker!=null:
         street_worker.wait_to_finish()
         street_worker=null

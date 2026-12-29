@@ -31,6 +31,7 @@ var wall_path:=""
 var road_range:=10600.
 var scanned_at:=Vector3.INF
 var need:Array[Dictionary]=[]
+var missing_roads:Array[Dictionary]=[]
 var lod_materials:Array[ShaderMaterial]=[]
 var block_pages:Array[Dictionary]=[]
 var pending_blocks:Array[Dictionary]=[]
@@ -114,6 +115,7 @@ func stream(anchor:Vector3,budget:int)->int:
     if not scanned_at.is_finite() or now.distance_squared_to(scanned_at)>pow(243.,2):
         scanned_at=now
         need.clear()
+        missing_roads.clear()
         for page in pages:
             var p:Vector2=Vector2(now.x,now.z)+page.point
             var d:=p.length()
@@ -123,9 +125,11 @@ func stream(anchor:Vector3,budget:int)->int:
                     page.node=null
                 elif page.network:
                     _road_visibility(page.node,d,absf(now.y+page.altitude))
-            elif not page.get("pending",false) and d<page.range+1550.:
+            elif d<page.range+1550.:
                 page.distance=d
-                need.append(page)
+                if page.network:missing_roads.append(page)
+                if not page.get("pending",false):need.append(page)
+        missing_roads.sort_custom(func(a,b):return a.distance>b.distance)
         need.sort_custom(func(a,b):return a.distance>b.distance)
     var num:=0
     if not need.is_empty() and budget>0:
@@ -144,6 +148,15 @@ func stream(anchor:Vector3,budget:int)->int:
             need.pop_back()
             num+=1+int(entry.size)/1048576
     return num
+
+# Largest disk in which every requested road mesh has arrived. The
+# margin covers the half diagonal of a 2 km page plus the scan step.
+func deck_coverage()->float:
+    if not visible:return 0.
+    while not missing_roads.is_empty() and missing_roads.back().node!=null:
+        missing_roads.pop_back()
+    if missing_roads.is_empty():return road_range
+    return maxf(0.,float(missing_roads.back().distance)-1730.)
 
 func _blocks(path:String) -> bool:
     block_path=path+"/city/"+code+".blocks"

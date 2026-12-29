@@ -48,3 +48,56 @@ godot --path native -s res://tests/road_views.gd -- 0
 | 福州巡航 | 141 | 1.242 | 0.248 | 1.469 | 0.515 |
 
 复测命令为 `godot --headless --max-fps 180 --path native -s res://tests/road_stream_check.gd`。紧凑模式在末尾传 `-- /absolute/path/to/data compact`。近场移动涉及新片区和锚点切换，仍有超过上述 P95 的长帧。完整渲染帧、物理步频与实际倍率需在飞行中另测。
+
+## 桥梁纵断面与实物比对
+
+先沿接触网格的共同端点追踪每条车行道、匝道和跨区接缝，再按主跨及航道约束拟合竖曲线。模拟器的水面与潮汐基准、航道设计水位、梁底高程和路面高度是不同概念。表中数值均为游戏场景的检查位置，不能用于实地通航、交通、工程或训练。未查到的局部标高、横向伸缩、挂索数量及不同光照下的颜色使用估算值。道路路幅沿用原地图采样，未补造未登记的车道。
+
+| 地点 | 实物比对与处理 |
+| --- | --- |
+| 三县洲大桥 | [福州史志资料](https://fz.fjdsfzw.org.cn/wap/2017-11-10/content_7425.html)与[福州市志](https://www.fjdsfzw.org.cn/attachment/file/20201210/1607562490606774.pdf#page=205)用于核对北汊主跨、独塔和单索面，倒 Y 形下部留有空隙。 |
+| 鼓山大桥 | [福州新闻网的施工报道](https://news.fznews.com.cn/yw/2009-11-28/20091128DykIxmDPuu214712.shtml)用于辨认门式独塔、自锚悬索和南北不对称吊索。排除下穿引桥的沿江支路。 |
+| 琅岐闽江大桥 | [中铁桥隧的桥型说明](https://cbridge.com.cn/newsinfo/6071025.html)和[通车报道](https://m.fznews.com.cn/jsxx/2013-12-31/20131231xseDrgxJpo94429_2.shtml)用于检查钻石形主塔和双索面。参考通航量级拟合梁底 55.1 m。 |
+| 青洲闽江大桥 | [通航评估资料](https://img-oss.54seaman.com/Editor/Picture/20230225/324202ef986a51ba16711097fce98889.pdf#page=43)记录了主跨和设计通航尺度。沿现有路轴保留主跨下方水面。 |
+| 长门特大桥 | [福建交通实景](https://jtyst.fujian.gov.cn/fjjtzj/jtfm/202009/W020200924333318523109.jpg)与[合龙前的塔柱资料](https://www.hxnews.com/news/fj/fz/201708/25/1292302.shtml)用于校对南北两座主塔、弯折塔腿及门形横梁。[通航资料](https://img-oss.54seaman.com/Editor/Picture/20230225/324202ef986a51ba16711097fce98889.pdf#page=68)区分要求的梁底标高和通航净空。 |
+| 厦门海沧大桥 | [同济桥梁论文](https://ptmc.tongji.edu.cn/yyljsen/article/pdf/199906004#page=1)与[梁段资料](https://www.china-qiao.com/ql19/xmql/xmql002.htm)用于核对主跨 648 m、边跨 230 m 和钢箱梁尺度。采用 0 m 模拟水面、55 m 梁下空间和 3 m 近似梁高，中央路面为 58 m。按现有两端锚碇占地校准桥塔和主缆位置。 |
+| 厦门五缘大桥 | [厦门桥梁资料](https://www.china-qiao.com/ql19/xmql/xmql022.htm)用于核对三跨中承式提篮拱和两侧引桥。主拱受力实体与上方横撑使用同一组角点。 |
+| 金门大桥 | [交通部策展资料](https://transport-curation.nat.gov.tw/museum_kinmen2022/hope.html)与[金门实景](https://kinmen.travel/zh-tw/travel/attraction/1966)用于对照连续五座穗心形低塔、200 m 主跨与约 47 m 中央段高度。 |
+| 关渡大桥 | [档案馆图文](https://www.archives.gov.tw/tw/arctw/336-8855.html)用于校对红色连拱、桥面以上三个弧段与桥下通透性。 |
+| 新北大桥 | [新北市旅游资料](https://newtaipei.travel/zh-tw/column/1120)用于辨认倒 Y 形独塔及夜间灯色，机车匝道按分层保留。 |
+| 淡江大桥 | [交通部门桥梁技术资料](https://ws.thb.gov.tw/001/Upload/OldFile/resource/html/doc/%E5%87%BA%E7%89%88%E5%93%81-%E5%8F%B0%E7%81%A3%E5%85%AC%E8%B7%AF%E5%B7%A5%E7%A8%8B/4711-12WEB.pdf#page=14)与[设计说明](https://www.tylin.com.tw/ProjectPage?ID=D7AB4C3356DD3C56C299FEB3521B888F)分别用于检查塔身分离与合并、单塔不对称主跨和通航空间。塔尖按 +200 m 拟合，未将基础至塔尖的总高直接叠加到路面上。 |
+
+塔柱、拱肋及较粗的横撑由八点凸体生成，渲染与接触共享角点。较细的拉索、吊索、装饰灯带和道路灯具为视觉细节。桥下不保留原先按平均跨距安放的通用墩柱。通航区外的支座高度按实际梁底移动，同时刷新地块索引和其他遮罩。近景路面、接触记录、远景桥面三者都从一套调整结果生成，接触层另计 66 mm 磨耗层，远景存在抑制深度闪烁的微小偏移。
+
+## 公铁两层和基础
+
+[平潭的钢桁梁资料](https://m.fx361.com/news/2022/1015/13582212.html)和[道庆洲的桥梁设计论文](https://www.gljtkj.com/article/2023/1002-0268/20230817.htm)用于区分上下层、引桥和主跨。在[道庆洲标准段资料](https://bbs.co188.com/thread-10427503-1-1.html)所述等高段以外还有变高度段。这里把桁高量级用作局部路面到下层道床的间距近似，未逐跨反演梁高、墩位或水位。平潭公铁大桥和道庆洲大桥分别配准 2,117 和 745 个上层桥面段。每段按起点、中点和终点检查，上层梁底到轨顶还须扣除上部构造厚度和轨头高度。负间距表示原来的两层已经互穿。
+
+| 区间 | 两层顶面最小间距，米 | 上层公路最大纵坡 | 下层轨道纵坡 P95 |
+| --- | ---: | ---: | ---: |
+| 平潭 | −0.96 → 13.50 | 35.12% → 3.40% | 20.19% → 2.20% |
+| 道庆洲 | 1.22 → 9.50 | 25.58% → 4.45% | 15.79% → 3.42% |
+
+用相同横断面和地形重新计算轨道高度，平顺引桥后再拟合上层公路。余下的局限包括平潭的岛端轨道最大坡度约 5.12%，以及两侧仍按采样点估算的桥墩、桁架和支座。详见[纵断面记录](../data/city/bridge-profiles.json)。
+
+核查全图 162,142 根道路桥墩，4,695 根墩底离地大于 1 mm，按现有地表接长基础并保留原墩顶。处理后最大正间隙小于 0.88 mm。14 个桥面调整区复查了 34,405 个公路和 10,899 个铁路断面中心，没有中心点埋入地面，仍有 7 个边缘采样点与桥台岸坡交接。检验对象是游戏地图的地形和接触面，不能据此推断现实误差或受力。
+
+## 主干、洞口与夜间照明
+
+远景优先保留公路和铁路走向。把 1,758,334 个主干路面段和 284,536 个铁路段投影到跨分区连续的覆盖图，分成 274 个非空页面。道路和铁路洞口分别按已有接触框架装配 10,441 和 3,680 处。地形内的地下线路没有露天覆盖。洞口明暗、仰拱透视和洞内虚景只供外部观察。桥面细节齐备的区域内，剔除重复的远景简化桥面。
+
+沿可见路肩布置 837,528 个估算灯位，根据附近道路、建筑和相邻点做避让，以 8,157 个页面储存。灯杆、发光点和较远的路网光照随昼夜变化。没有加入对应数量的实时点光源。灯位、光强与配色为模拟值，局部立交层间和引道处仍需人工巡检。
+
+## 从基础交通数据重建
+
+先按[交通数据说明](transport.md)生成原始道路与铁路。保留这一份基础目录，复制一份到新的成品目录。桥面调整输出为差量，覆盖到成品副本后再烘远景、灯具和桥塔，最后按成品副本重建地标和住宅索引。这样同一座桥不会被重复抬升。
+
+```sh
+python tools/road_levels.py --city BASE --output FITS
+python -c "import shutil; shutil.copytree('FITS', 'CITY', dirs_exist_ok=True)"
+python tools/road_corridors.py --city CITY --output CITY
+python tools/road_lamps.py --city CITY --output CITY
+python tools/road_bridges.py --city CITY --output CITY/bridge-markers.json
+```
+
+将项目下的 `data/city` 替换为待检验的成品副本后，运行 `python tests/test_road_corridors.py -v`、`python tests/test_transit.py -v`、`python tools/verify_strait.py`。原生 `strait_contacts` 另检接触面、桥墩和地面。对 14 个调整区逐个检查近景网格、远景顶点和碰撞面的配准，以独立上下方向扫过桥面，检查新旧高度处的接触状态。

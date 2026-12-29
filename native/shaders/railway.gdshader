@@ -86,6 +86,14 @@ void fragment(){
         albedo=mix(vec3(.091,.071,.058),vec3(.35,.367,.38),clamp(NORMAL.y,0.,1.));
         METALLIC=.72;rough=.384;
     }else if(feature==1)albedo=vec3(.297,.283,.261);
-    ALBEDO=mix(haze,albedo*mix(1.,.17,night),exp(-range_m*extinction));
+    // Distant ballast and the bridges receive the same atmosphere
+    // as roads. Fog is added after lighting, including at night.
+    float height=max(0.,altitude+.45*(INV_VIEW_MATRIX*vec4(VERTEX,1.)).y);
+    float trans=exp(-range_m*extinction*exp(-height*.000155));
+    vec3 ray=normalize(mat3(INV_VIEW_MATRIX)*VERTEX);
+    vec3 air=haze*(.63+.365*clamp(1.-abs(ray.y)*1.25,0.,1.));
+    float spill=feature==4?.163:(feature==1?.026:.008);
+    ALBEDO=albedo*trans;
+    EMISSION=air*(1.-trans)+night*trans*spill*vec3(1.,.766,.569);
     ROUGHNESS=rough;
 }

@@ -18,11 +18,11 @@
     "approach_limited": 14,
     "bridge_m": 236075.08,
     "decks": 22653,
-    "piers": 4039,
+    "piers": 4007,
     "road_m": 886997.07,
     "bridge_runs": 663,
     "infill": 10820,
-    "piers_omitted": 1679,
+    "piers_omitted": 1711,
     "transport_fittings": 182,
     "busway_m": 875.96
   },

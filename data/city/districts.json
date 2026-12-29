@@ -5,7 +5,7 @@
   "lat": 26.057,
   "width": 32000,
   "height": 24000,
-  "boxes": 157140,
+  "boxes": 157050,
   "spans": 50283,
   "buildings": 8681,
   "infill": 75649
@@ -65,7 +65,7 @@
   "lon": 119.51856,
   "width": 12800,
   "height": 12400,
-  "boxes": 17892,
+  "boxes": 17852,
   "spans": 4389,
   "buildings": 232,
   "infill": 10845
@@ -101,7 +101,7 @@
   "lon": 119.57321,
   "width": 12000,
   "height": 12000,
-  "boxes": 11512,
+  "boxes": 11398,
   "spans": 4584,
   "buildings": 74,
   "infill": 4354
@@ -1324,7 +1324,7 @@
   "lon": 118.1,
   "width": 16000,
   "height": 13600,
-  "boxes": 46194,
+  "boxes": 46122,
   "spans": 9932,
   "buildings": 4645,
   "infill": 26714
@@ -1336,7 +1336,7 @@
   "lon": 118.097,
   "width": 16000,
   "height": 14400,
-  "boxes": 50797,
+  "boxes": 50775,
   "spans": 15886,
   "buildings": 2143,
   "infill": 24453
@@ -1384,7 +1384,7 @@
   "lon": 118.291,
   "width": 14000,
   "height": 12000,
-  "boxes": 6823,
+  "boxes": 6625,
   "spans": 1553,
   "buildings": 3577,
   "infill": 781
@@ -4030,7 +4030,7 @@
   "lat": 25.04,
   "width": 8080,
   "height": 8864,
-  "boxes": 60770,
+  "boxes": 60706,
   "spans": 22653,
   "buildings": 19037,
   "infill": 10820
@@ -4041,7 +4041,7 @@
   "lat": 25.12,
   "width": 8072,
   "height": 8864,
-  "boxes": 22468,
+  "boxes": 22444,
   "spans": 5774,
   "buildings": 11353,
   "infill": 3119
@@ -4162,7 +4162,7 @@
   "lat": 25.2,
   "width": 8064,
   "height": 8864,
-  "boxes": 3447,
+  "boxes": 3261,
   "spans": 1461,
   "buildings": 1099,
   "infill": 203

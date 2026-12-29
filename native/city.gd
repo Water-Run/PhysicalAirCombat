@@ -13,6 +13,9 @@ var compact:=false
 var first:=true
 var terrain:MeshInstance3D
 var railway:=preload("res://railways.gd").new()
+var lamps:=preload("res://road_lights.gd").new()
+var crossings:=preload("res://bridge_markers.gd").new()
+var mouths:=preload("res://road_portals.gd").new()
 var decks:=preload("res://bridges.gd").new()
 var islands:=preload("res://islets.gd").new()
 const STREAM=preload("res://road_stream.gd")
@@ -36,6 +39,12 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
     if not landmarks.open(root,detail,low,land):return false
     add_child(railway)
     if not railway.open(root,low):return false
+    add_child(lamps)
+    if not lamps.open(root,low):return false
+    add_child(crossings)
+    if not crossings.open(root,low):return false
+    add_child(mouths)
+    if not mouths.open(root,low):return false
     add_child(decks)
     if not decks.open(root,compact):return false
     add_child(islands)
@@ -64,6 +73,9 @@ func sync(geo:GEO,air:Dictionary) -> void:
     if terrain==null:return
     decks.sync(geo,air)
     landmarks.sync(geo,air)
+    lamps.sync(geo,air,terrain)
+    crossings.sync(geo,air)
+    mouths.sync(geo,air,terrain)
     islands.sync(geo,air)
     railway.sync(geo,air,terrain)
     var batch_budget:=82 if first else (5 if compact else 14)
@@ -94,6 +106,7 @@ func sync(geo:GEO,air:Dictionary) -> void:
         # Reading and inflating a page now uses idle CPU cores. Permit
         # two more requests ahead of the upload budget to hide I/O.
         budget+=1 if compact else 2
+    var deck_cover:=3180. if compact else 8380.
     var birth:=1
     for v in candidates:
         var key:String=v[1]
@@ -110,13 +123,19 @@ func sync(geo:GEO,air:Dictionary) -> void:
                 region.queue_free()
                 push_error("District page failed "+key)
             birth-=1
-        if not districts.has(key):continue
+        if not districts.has(key):
+            deck_cover=minf(deck_cover,maxf(0.,v[0]-160.))
+            continue
         var zone:DISTRICT=districts[key]
         zone.sync(geo,air)
         batch_budget-=zone.buildings(batch_budget)
         budget-=zone.stream(Vector3.ZERO,budget)
+        if deck_cover>0.:deck_cover=minf(deck_cover,zone.deck_coverage())
+    decks.material.set_shader_parameter("filled",deck_cover)
     if not candidates.is_empty():
         road.set_shader_parameter("detailed",terrain.detailed)
+        road.set_shader_parameter("light_grid",terrain.ground_material.get_shader_parameter("night_atlas"))
+        road.set_shader_parameter("light_map",terrain.ground_material.get_shader_parameter("light_map"))
         road.set_shader_parameter("rim",float(terrain.size_m))
         road.set_shader_parameter("stride",16. if compact else 8.)
         road.set_shader_parameter("phase",geo.phase(65536.))
