@@ -43,3 +43,7 @@ python -B tools/crossing.py H-6N controls --only "stabilator,rudder,front fan"
 python -B tests/test_badger.py build/libaircombat_host.dll
 godot --path native -s res://tests/badger_views.gd -- badger
 ```
+
+### 选机音乐
+
+轰-6N 选机使用项目已有的原创 Sound 乐曲《River and Sea》。源文件可从 19254a4c 的父提交中核对。现在只用于这架飞机，不随地图开合切换，也未将旧曲计为新创作。
