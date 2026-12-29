@@ -216,6 +216,28 @@ function windshield(root:T.Group,p:Trim) {
           [x,-.573,-.658],[x,-.652,-.504]],.0047,7,4);
       }
     }
+    // Folded coaming and the optical recorder hardware either side of the HUD.
+    for(const side of signs){
+      line(root,p.knob,[[0,-.154,-.654],[side*.13,-.155,-.648],[side*.258,-.184,-.649],
+          [side*.355,-.234,-.647],[side*.423,-.304,-.617]],.0045,8,6);
+      const mount=group(root,"coaming bracket",[side*.184,-.139,-.685]);
+      box(mount,p.rubber,[0,-.012,0],[.077,.024,.093],.004);
+      if(side<0){
+        box(mount,p.black,[0,.012,-.004],[.066,.042,.06],.003).rotation.x=-.16;
+        box(mount,p.knob,[0,.012,.027],[.058,.033,.004],.002).rotation.x=-.16;
+        box(mount,p.black,[0,.011,.03],[.052,.027,.004],.002).rotation.x=-.16;
+        rod(mount,p.steel,[-.029,-.004,.038],[.029,-.004,.038],.002);
+      }else{
+        moduleBox(mount,p,-.017,.012,.022,.045,.05,p.black);
+        p.plate(mount,"SELECT",[-.017,.022,.023],.034,.009);
+        p.plate(mount,"ASA",[-.017,.011,.024],.021,.009);
+        box(mount,p.steel,[-.017,-.001,.024],[.018,.006,.003]);
+      }
+    }
+    box(root,p.black,[0,-.15,-.604],[.108,.023,.047],.005);
+    rod(root,p.steel,[0,-.147,-.586],[0,-.147,-.567],.009,.0085,12);
+    line(root,p.cable,[[0,-.147,-.571],[-.006,-.151,-.56],[-.075,-.143,-.56],
+       [-.117,-.14,-.575],[-.133,-.157,-.641]],.0034,8,5);
     return;
   }
   const frame=group(root,"windscreen bow");
@@ -719,40 +741,70 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
     ring(panel,p.rubber,[rightX,.107,.055],.059,.005,64);
     for(const x of [leftX,rightX]){
       for(let j=0;j<3;j++)
-        knob(panel,p,x-.083,.061+j*.044,.033,.009,j===0);
+        knob(panel,p,x<0?-.285:x-.083,.079+j*.038,.037,.0075,false);
       p.plate(panel,x<0?"RADAR":"NAV",[x+.043,.034,.05],.045,.011);
     }
-    // Raised control head. The paired readout repeats the current
-    // heading and distance from the same instrument frame as the HSI.
-    const center=group(panel,"centre console",[0,.151,.074]);
-    center.rotation.x=-.184;
-    box(center,p.black,[0,0,-.019],[.227,.195,.069],.01);
-    for(const y of [.044,-.035]){
-      moduleBox(center,p,0,y,.017,.211,.077,p.black);
-      for(const side of signs)for(const d of [-1,1])
-        screw(center,p,side*.098,y+d*.03,.024,.0034);
+    // The radio and HUD controls sit BELOW the combiner pedestal. Keeping
+    // the aft lip below its sight line also exposes the top row at eye level.
+    const center=group(panel,"Eagle radio and illumination unit",[0,.114,.048]);
+    center.rotation.x=-.098;
+    box(center,p.black,[0,.006,-.022],[.223,.161,.063],.009);
+    moduleBox(center,p,-.008,.048,.015,.195,.074,p.panel);
+    moduleBox(center,p,-.008,-.025,.015,.195,.068,p.black);
+    moduleBox(center,p,.099,.007,.013,.021,.133,p.panel);
+    for(const side of signs){
+      box(center,p.steel,[.105*side,.004,-.005],[.004,.137,.016],.001);
+      screw(center,p,side*.095,.075,.018);
+      screw(center,p,side*.095,-.052,.018);
     }
     const repeat=new T.MeshBasicMaterial({color:"#d5e1d0",toneMapped:false});
     repeat.name="eagle_repeat";
-    box(center,p.rubber,[0,.057,.026],[.162,.035,.01],.006);
-    rect(center,repeat,[0,.057,.032],.155,.031);
+    box(center,p.rubber,[-.02,.057,.018],[.149,.033,.006],.003);
+    rect(center,repeat,[-.02,.057,.0215],.142,.029);
+    p.plate(center,"VOL",[.071,.068,.018],.021,.008);
+    knob(center,p,.071,.047,.018,.0095);
     for(let j=0;j<4;j++){
-      const xx=-.071+j*.047;
-      knob(center,p,xx,.02,.026,.0085);
-      toggle(center,p,xx,-.019,.027,j%2===1);
-      p.plate(center,["BRT","SYM","TEST","DIM"][j],[xx,-.034,.026],.037,.009,"#eef3e6","#141719");
-      knob(center,p,xx,-.055,.028,.011,true);
-      for(let k=0;k<7;k++){
-        const a=.305+k*.421;
-        const mark:V=[xx+Math.cos(a)*.015,-.055+Math.sin(a)*.015,.028];
-        box(center,p.ink,mark,[.0023,.0009,.0006]).rotation.z=a;
+      const x=-.079+j*.039;
+      knob(center,p,x,.024,.017,.008);
+      const h=group(center,"radio selector tab",[x,.024,.044]);
+      h.rotation.z=.17*(j-2);
+      box(h,p.shell,[0,-.003,0],[.008,.018,.005],.001);
+      box(h,p.ink,[0,.004,.003],[.0014,.009,.001]);
+      p.plate(center,["BRT","SYM","RTCL","CAM"][j],[x,-.003,.017],.03,.009);
+      toggle(center,p,x,-.017,.018,j!==2);
+      ring(center,p.alloy,[x,-.017,.023],.0076,.0009,16);
+      if(j===1)toggle(center,p,x,-.045,.018,true);
+      else {
+        knob(center,p,x,-.045,.016,.010);
+        for(let k=0;k<9;k++){
+          const a=k*Math.PI/8;
+          box(center,p.ink,[x+Math.cos(a)*.013,-.045+Math.sin(a)*.013,.017],
+            [.002,.00095,.0007]).rotation.z=a;
+        }
       }
     }
+    p.plate(center,"HUD",[.066,-.005,.017],.038,.009);
+    p.plate(center,"SET",[.066,-.019,.017],.032,.009);
+    knob(center,p,.067,-.042,.018,.011);
+    p.plate(center,"REC",[.099,.039,.015],.017,.008);
+    for(const y of [.014,-.023])toggle(center,p,.099,y,.015,true);
+    // The outboard fire handles are shrouded, the warning tablet is on the right.
+    moduleBox(panel,p,-.349,.067,.011,.086,.077,p.black);
     for(const side of signs){
-      rod(center,p.steel,[side*.108,-.069,-.021],[side*.108,.076,-.012],.0034);
-      box(center,p.panel,[side*.107,.008,.004],[.011,.142,.035],.003);
+      const x=-.349+side*.02;
+      ring(panel,p.steel,[x,.054,.018],.017,.0025,24);
+      rod(panel,p.red,[x,.054,.014],[x,.054,.023],.014,.013,22);
+      p.plate(panel,side<0?"L FIRE":"R FIRE",[x,.054,.024],.023,.01,"#f5c4a8","#7c251d");
     }
-    box(center,p.black,[0,-.087,-.011],[.158,.012,.043],.006);
+    box(panel,p.stripes,[-.349,.088,.019],[.035,.021,.003],.001);
+    toggle(panel,p,-.349,.088,.021,true);
+    for(const side of signs)for(const j of [-1,0,1]){
+      const a=(j+1)*Math.PI/2+(side>0?0:Math.PI);
+      if(j===1)continue;
+      const x=rightX+.065*Math.cos(a),y=.107+.065*Math.sin(a);
+      box(panel,p.knob,[x,y,.055],[.017,.012,.005],.002).rotation.z=a;
+      box(panel,p.ink,[x,y,.058],[.004,.006,.001]).rotation.z=a;
+    }
     // Centre attitude/heading stack and imperial standby dials.
     dial("adi",.001,-.015,.048);
     dial("hsi",.001,-.133,.047);
@@ -774,25 +826,37 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
     dial("volts",.361,-.183,.018);
     dial("clock",-.034,-.245,.023);
     dial("mach",.032,-.245,.023);
-    // Left grouped switch panel and the two slotted emergency handles.
-    moduleBox(panel,p,-.276,-.073,.012,.157,.207,p.black);
-    p.plate(panel,"MODE    SELECT",[-.276,.012,.018],.119,.014);
-    for(const j of [0,1,2]){
-      for(const i of [0,1,2]){
-        const x=-.327+i*.049,y=-.023-j*.055;
-        if(i===1&&j===1)knob(panel,p,x,y,.017,.016,true);
-        else toggle(panel,p,x,y,.019,i!==0);
-        p.plate(panel,[["L","AUTO","R"],["OFF","MODE","ON"],["AUX","SEL","TEST"]][j][i],
-          [x,y-.017,.024],.033,.008);
-        if(j!==1 || i!==1)ring(panel,p.alloy,[x,y,.028],.009,.0014,14);
+    // Lower left stores display. The station masses and internal fuel
+    // come from the same pose as the external model, including in replay.
+    const m=group(panel,"stores and fuel monitor",[-.278,-.076,.013]);
+    moduleBox(m,p,0,0,.012,.175,.185,p.black);
+    box(m,p.rubber,[0,.003,.014],[.136,.14,.013],.009);
+    const status=new T.MeshBasicMaterial({color:"#090f10",toneMapped:false});
+    status.name="powerplant";
+    rect(m,status,[0,.003,.021],.125,.128);
+    for(const side of signs){
+      for(let i=-2;i<=2;i++){
+        for(const axis of [0,1]){
+          const x=axis?i*.025:side*.076,y=axis?side*.078+.003:i*.024;
+          box(m,p.knob,[x,y,.016],[.016,.016,.007],.002);
+          box(m,i===0?p.ink:p.shell,[x,y,.021],[.012,.011,.005],.0015);
+          if(axis&&side>0)p.plate(m,["L","LC","C","RC","R"][i+2],[x,y,.024],.011,.007,"#161913","#bbbdad");
+        }
       }
     }
-    for(let j=0;j<2;j++){
-      const y=.002-.118*j;
-      box(panel,p.stripes,[-.082,y,.021],[.031,.062,.012],.003);
-      rod(panel,p.yellow,[-.082,y,.024],[-.082,y,.044],.012,.014,20);
-      ring(panel,p.steel,[-.082,y,.046],.013,.002,19);
+    toggle(m,p,.075,-.073,.018,true);
+    moduleBox(panel,p,-.079,-.051,.014,.037,.159);
+    for(const y of [.004,-.111]){
+      box(panel,p.stripes,[-.079,y,.019],[.029,.03,.008],.003);
+      if(y<0)toggle(panel,p,-.079,y,.024,true);
+      else {
+        rod(panel,p.yellow,[-.079,y,.022],[-.079,y,.04],.015,.017,20);
+        ring(panel,p.black,[-.079,y,.041],.014,.0018,22);
+        p.plate(panel,"JETT",[-.079,y,.042],.022,.01);
+      }
     }
+    p.plate(panel,"STEER",[-.079,-.038,.016],.031,.01);
+    knob(panel,p,-.079,-.065,.017,.012);
     // Separate the warning strip, gauge bezels and hardware. Stencil
     // panels have a higher local contrast than their mounting panel.
     for(const side of signs)for(const x of [.06,.18,.33]){
@@ -804,7 +868,7 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
     }
     for(const [i,t] of ["RPM","EGT","FUEL","OIL"].entries())
       p.plate(panel,t,[.257,.001-i*.063,.013],.022,.008);
-    alertStrip(panel,p,updates,-.339,.088,.015,.091);
+    alertStrip(panel,p,updates,.35,.072,.012,.083);
   }else if(p.chinese) {
     // Authentic Chengdu J-7G cockpit: wide-angle central HUD UFC, single
     // prominent right KLJ-6E radar/tactical MFD, left/center metric round
@@ -995,7 +1059,7 @@ function mainPanel(root:T.Group,p:Trim,updates:FrameUpdate[]) {
   const lights=unlit("#0c291a");
   lights.name="green lights";
   for(const [x,y] of [[0,.013],[.012,-.011],[-.012,-.011]]){
-    const xx=-.377+x, yy=.015+y;
+    const xx=(p.eagle?-.39:-.377)+x, yy=(p.eagle?.002:.015)+y;
     ring(panel,p.knob,[xx,yy,.022],.009,.002,16);
     disc(panel,lights,[xx,yy,.0223],.0078,18);
   }

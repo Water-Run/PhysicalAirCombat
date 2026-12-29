@@ -210,9 +210,47 @@ func _map() -> void:
     txt(("油量 %04d" if chinese else "FUEL %04d")%int(s.fuel if metric else s.fuel*2.20462),Vector2(-236,224),24,GREEN,-1)
     txt("N2 %02d"%int(s.engines[0].n2),Vector2(229,224),24,GREEN,1)
 
+# Simplified stores page on the Eagle's own 512-square atlas tile.
+# Neither the weight readouts nor an empty station depend on a preset.
+func _eagle_load()->void:
+    draw_rect(Rect2(0,0,512,512),Color("02110b"))
+    var stations:Array=p.get("mounts",[])
+    var total:=0.
+    var sides:=[0.,0.,0.]
+    for m in stations:
+        if m.size()<8 or m[7].size()<3:continue
+        var weight:=maxf(0.,float(m[6]))
+        var side:=clampi(roundi(signf(float(m[7][0])))+1,0,2)
+        sides[side]+=weight
+        total+=weight
+    txt("FUEL",Vector2(22,31),27,GREEN,-1)
+    txt("%05d LB"%roundi(float(s.fuel)*2.20462),Vector2(492,31),31,GREEN,1)
+    line(Vector2(20,58),Vector2(492,58),FAINT,2.)
+    for i in 3:
+        var x:=81.+175.*i
+        txt(["L","CTR","R"][i],Vector2(x,94),24,GREEN)
+        txt("%04d"%roundi(sides[i]*2.20462),Vector2(x,130),34,GREEN)
+    for side in [-1.,1.]:
+        poly([Vector2(256,159),Vector2(256+side*27,243),Vector2(256+side*180,324),
+            Vector2(256+side*176,348),Vector2(256+side*24,311),Vector2(256+side*17,387),Vector2(256,387)],GREEN,3.)
+    for j in stations.size():
+        var m:Array=stations[j]
+        if m.size()<8 or m[7].size()<3:continue
+        var x:=clampf(256.+float(m[7][0])*32.,22.,490.)
+        var y:=clampf(300.+float(m[7][2])*15.,192.,364.)
+        var r:=Rect2(x-7.,y-11.,14.,22.)
+        if float(m[6])>0.:draw_rect(r,GREEN)
+        else:draw_rect(r,FAINT,false,2.)
+    line(Vector2(20,415),Vector2(492,415),FAINT,2.)
+    txt("STORES",Vector2(24,452),27,GREEN,-1)
+    txt("%05d LB"%roundi(total*2.20462),Vector2(490,452),32,GREEN,1)
+
 func _engine() -> void:
     draw_set_transform(Vector2(0,1024),0.)
     if not s.powered:
+        return
+    if p.get("id","")=="F-15C":
+        _eagle_load()
         return
     var a:Dictionary=s.engines[0]
     var b:Dictionary=s.engines[-1]
