@@ -57,6 +57,7 @@ var seat_adjust:=0.
 var pan_head:=false
 
 func _ready() -> void:
+    cull_mask&=~preload("res://mirrors.gd").REFLECTION_ONLY
     near=.029
     far=421000.
     keep_aspect=Camera3D.KEEP_HEIGHT

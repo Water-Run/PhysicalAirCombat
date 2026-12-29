@@ -3,6 +3,11 @@ extends Node3D
 ## Reflect the current eye through each actual pane. Its carrier may be
 ## fixed to the arch or ride on the moving hood. The back remains visible
 ## when folded; there is no separate user-controlled reflection state.
+# The pilot looks out from a cut-away shell. Rear views need the intact
+# airframe, including its separate duct lighting channel.
+const HULL_LAYER:=1<<5
+const DUCT_LAYER:=1<<6
+const REFLECTION_ONLY:=HULL_LAYER|DUCT_LAYER
 const MATERIAL=preload("res://shaders/mirror.gdshader")
 const LEGACY:=["MiG-29A","F-20","J-7G","F-15C"]
 const FRAMES:={
@@ -14,6 +19,9 @@ var panels:Array[Dictionary]=[]
 var folded:=false
 var travel:=0.
 var sequence:=0
+
+static func fitted(id:String)->bool:
+    return id in LEGACY or FRAMES.has(id)
 
 func _frame_for(node:Node3D,side:float,tag:String)->Node3D:
     if node.get_meta("label","")==tag and node.position.x*side>0.:
@@ -98,7 +106,7 @@ func open(id:String)->void:
         vp.positional_shadow_atlas_size=0
         add_child(vp)
         var eye:=Camera3D.new()
-        eye.cull_mask=1|16
+        eye.cull_mask=1|16|REFLECTION_ONLY
         vp.add_child(eye)
         eye.current=true
         coating.set_shader_parameter("reflection",vp.get_texture())

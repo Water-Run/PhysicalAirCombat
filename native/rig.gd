@@ -4,6 +4,7 @@ extends Node3D
 ## are metres. Every instance may pose and damage its own material surfaces.
 
 const PLUME = preload("res://shaders/plume.gdshader")
+const REAR_VIEW = preload("res://mirrors.gd")
 const PILOT_VIEW = preload("res://panel.gd")
 const GLASS=preload("res://shaders/glass.gdshader")
 const SKIN=preload("res://shaders/skin.gdshader")
@@ -141,6 +142,7 @@ var broken: Dictionary={}
 var finish_age:=-1.
 var flight_deck: Node3D
 var hide_for_pit: Array[Node3D]=[]
+var reflected_shell:Dictionary[MeshInstance3D,int]={}
 var in_pit := false
 var last_pose: Dictionary={}
 
@@ -206,6 +208,10 @@ func open(model: String, pilot := false) -> bool:
         for point in framing_points:framing_radius=maxf(framing_radius,(point-framing_center).length())
     for member in internal:member.visible=false
     if pilot:
+        if REAR_VIEW.fitted(id):
+            for section in hide_for_pit:
+                for surface:MeshInstance3D in section.find_children("*","MeshInstance3D",true,false):
+                    reflected_shell[surface]=surface.layers
         flight_deck=PILOT_VIEW.new()
         add_child(flight_deck)
         flight_deck.position=eye
@@ -300,7 +306,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
         beam.light_specular=.16
         # The projector starts just ahead of the actual optical glass.
         beam.position.z=-.035
-        beam.light_cull_mask=0xfffff & ~(4|16)
+        beam.light_cull_mask=0xfffff & ~(4|16|REAR_VIEW.DUCT_LAYER)
         beam.light_volumetric_fog_energy=.27
         beam.distance_fade_enabled=true
         beam.distance_fade_begin=370.
@@ -315,7 +321,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
         lamp.omni_attenuation=1.74
         lamp.light_energy=1.12 if label=="beacon" else .49
         lamp.position=Vector3(0.,.038,0.)
-        lamp.light_cull_mask=0xfffff & ~(4|16)
+        lamp.light_cull_mask=0xfffff & ~(4|16|REAR_VIEW.DUCT_LAYER)
         lamp.distance_fade_enabled=true
         lamp.distance_fade_begin=85.
         lamp.distance_fade_length=47.
@@ -431,8 +437,16 @@ func inside(enable: bool) -> void:
         for index in [3,4,7,8]:
             for mesh in surfaces.get(index,[]):
                 mesh.set_instance_shader_parameter("cabin_cut",Vector4(eye.x,eye.y,eye.z,float(enable)))
-    for p in hide_for_pit:
-        p.visible=not enable and not broken.has(int(p.get_meta("part",-1)))
+    # Visibility on a common parent would remove the nose and spine
+    # from the mirrors too. Reassign the existing geometry only on F1
+    # transitions. Structural failure can still hide the entire member.
+    if reflected_shell.is_empty():
+        for p in hide_for_pit:
+            p.visible=not enable and not broken.has(int(p.get_meta("part",-1)))
+    else:
+        for surface in reflected_shell:
+            var original:int=reflected_shell[surface]
+            surface.layers=(REAR_VIEW.DUCT_LAYER if original==16 else REAR_VIEW.HULL_LAYER) if enable else original
 
 func _field_map() -> Image:
     return Image.create_from_data(11,4,false,Image.FORMAT_RGBAF,displacements.to_byte_array())
@@ -515,7 +529,7 @@ func _support(node:Node3D,base:Transform3D) -> void:
 
 func restore_structure()->void:
     for part in broken:
-        if parts[part]!=null:parts[part].visible=not (in_pit and part in [0,1])
+        if parts[part]!=null:parts[part].visible=not (in_pit and reflected_shell.is_empty() and part in [0,1])
     broken.clear()
     for item in internal:item.visible=mode in [3,5,6]
     for surface in surfaces.values():
@@ -980,6 +994,9 @@ static func _strip_detached(node:Node3D,index:int,tex:ImageTexture=null,rails:Im
         else:
             _strip_detached(child,index,tex,rails,panel)
     if node is MeshInstance3D:
+        # Fragments leave the cockpit's cut-away even if copied in F1.
+        if node.layers==REAR_VIEW.HULL_LAYER:node.layers=1
+        elif node.layers==REAR_VIEW.DUCT_LAYER:node.layers=16
         if panel and (not node.get_meta("spar",false) or node.get_meta("inside_part",false)):
             node.visible=false
             return
