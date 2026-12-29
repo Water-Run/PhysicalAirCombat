@@ -111,6 +111,7 @@ def exclusion(sites):
             dx=(rows[:,3]+rows[:,5])*.5
             idx=np.flatnonzero((rows[:,9]<=1)&(rows[:,0]+dx>=x0)&(rows[:,0]-dx<=x1)&
                               (rows[:,1]+dx>=z0)&(rows[:,1]-dx<=z1))
+            if getattr(site,"only_infill",False):idx=idx[rows[idx,9]==1]
             if not len(idx):continue
             candidates=rectangles(rows[idx])
             overlap=sp.area(sp.intersection(candidates,area))
@@ -154,20 +155,26 @@ def bake(target:Path,selected=None):
     planting(sites,CITY,manifest["zones"],tree)
     target.mkdir(parents=True,exist_ok=True)
     binary=target/"landmarks.lmk"
-    with binary.open('wb') as stream:
-        stream.write(b'LM01')
+    residences=target/"communities.lmk"
+    with binary.open("wb") as stream,residences.open("wb") as housing:
+        stream.write(b"LM01")
+        housing.write(b"CH01")
         for site in sites:
-            row=site.dump(stream)
+            separate=site.key.startswith("community_")
+            row=site.dump(stream,housing if separate else stream)
+            if separate:row["housing"]=True
             print(f"{site.key:24s} {len(site.high.indices)//3:7d} / {len(site.low.indices)//3:6d} triangles, "
                   f"{len(site.blocks):5d} solids, top {row['top']:4d} m")
             manifest['sites'].append(row)
+    manifest["housing_bytes"]=residences.stat().st_size
+    manifest["housing_sha256"]=hashlib.sha256(residences.read_bytes()).hexdigest()
     manifest['bytes']=binary.stat().st_size
     manifest['sha256']=hashlib.sha256(binary.read_bytes()).hexdigest()
     (target/"landmarks.json").write_text(json.dumps(manifest,ensure_ascii=False,
                                                    sort_keys=True,separators=(',',':'))+'\n',
                                         encoding="utf8",newline="\n")
     print(len(sites),"sites,",sum(len(v["skip"]) for v in manifest["zones"].values()),
-          "superseded blocks,",manifest["bytes"],"bytes")
+          "superseded blocks,",manifest["bytes"]+manifest["housing_bytes"],"bytes")
 
 
 def main():
@@ -179,7 +186,7 @@ def main():
         dest=Path(root)
         bake(dest)
         if not args.check:args.out.mkdir(parents=True,exist_ok=True)
-        for name in ('landmarks.lmk','landmarks.json'):
+        for name in ('landmarks.lmk','communities.lmk','landmarks.json'):
             cooked=(dest/name).read_bytes()
             path=args.out/name
             if args.check:

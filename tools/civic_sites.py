@@ -8,6 +8,7 @@ from math import cos, sin, pi, tau
 from civic_heritage import park, square
 from civic_transit import fuzhou_station
 from civic_campus import campus
+from civic_estates import communities
 from civic_culture import convention, culture, provincial_library
 from civic_stadium import stadium, north_venues, sports_ground
 from civic_skyline import skyline
@@ -158,6 +159,7 @@ def pagoda(key,title,lat,lon,height,radius,shaft,edge,style,source):
 def catalogue(selected=None):
     sites=[
         *skyline(),
+        *communities(banyan,post=path_lamp),
         *campus(banyan),
         fuzhou_station(banyan,path_lamp),
         convention(banyan,path_lamp), culture(banyan,path_lamp),

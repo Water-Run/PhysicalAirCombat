@@ -99,6 +99,12 @@ public:
 
     void collect(Geo center,double range,std::vector<SkinCell>& out)const{
         auto query=[&](const Cluster& site){
+            // Most nearby residential clusters are below the aircraft.
+            // Eliminate them before evaluating tangent-frame trigonometry.
+            // Conservative degree scales cover the whole strait.
+            if(std::abs(center.alt-site.origin.alt-site.offset.y)>range+site.half.y ||
+               std::abs(center.lon-site.origin.lon)*95500.>range+std::abs(site.offset.x)+site.half.x ||
+               std::abs(center.lat-site.origin.lat)*110000.>range+std::abs(site.offset.z)+site.half.z)return;
             const auto eye=Vec::between(site.origin,center);
             auto touches=[&](Vec mid,Vec extent){
                 auto d=mid-eye;

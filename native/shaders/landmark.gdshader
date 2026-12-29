@@ -89,7 +89,7 @@ void fragment(){
         float occupancy=room_seed(floor(grid*vec2(mat==1?.33:1.,1.)),seed);
         vec3 tint=c;
         if(mat==20){
-            c=estate_wall(p,seed,3.23,3.17,occupancy,glass);
+            c=estate_wall(p,seed,3.23,3.06,occupancy,glass)*(.454+.879*coating);
             tint=vec3(.137,.187,.238);
         }else{
             glass=panels(grid,mat==4?vec2(.287,.343):vec2(.478,hall?.481:.434));
@@ -187,6 +187,25 @@ void fragment(){
         c*=.929+.074*panels(p/vec2(.791,3.81),vec2(.472,.471));
         rough=.453;
         metal=.23;
+    }else if(mat==33){
+        vec2 aperture=p/vec2(1.55,1.48);
+        float holes=panels(aperture,vec2(.182,.274));
+        c=mix(c,vec3(.051,.089,.108),holes*.87);
+        light=night*vec3(.26,.416,.671)*(.096+.303*holes);
+        rough=.52;
+    }else if(mat==31){
+        c*=.69+.307*panels(p/vec2(2.9,3.09),vec2(.482,.471));
+        rough=.62;
+    }else if(mat==32){
+        vec2 grid=p/vec2(1.791,3.06);
+        float framed=panels(grid,vec2(.443,.349));
+        float shade=panels(grid+vec2(0.,.32),vec2(.46,.149));
+        float dither=1.-smoothstep(.13,.63,max(fwidth(grid.x),fwidth(grid.y)));
+        float roll=room_seed(floor(grid*.5),seed);
+        c=mix(c*.909,vec3(.054,.086,.106),framed*(1.-shade*.68));
+        c*=1.-shade*.136;
+        light=framed*vec3(.144,.109,.071)*room_light(night,roll,dither,.26,p,seed);
+        rough=.46;
     }else if(mat==25){
         c*=.74+.27*panels(p/vec2(.671,.671),vec2(.45,.457));
     }

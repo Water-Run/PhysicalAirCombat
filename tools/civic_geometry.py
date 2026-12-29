@@ -365,7 +365,7 @@ class Site:
         self.layers=current
         self.pavement.clear()
 
-    def dump(self,stream):
+    def dump(self,stream,visual):
         self.terrain_mesh()
         if not self.high.positions or not self.low.positions:
             raise ValueError("Empty landmark "+self.key)
@@ -377,11 +377,18 @@ class Site:
         size=max(hypot(v[0],v[2]) for v in self.high.positions)
         at=stream.tell()
         stream.write(corners.tobytes())
-        return dict(key=self.key,title=self.title,source=self.sources,
+        # Publish the same site-local exclusion to other terrain layers.
+        # Polygon points are east/south metre pairs from this WGS84 datum.
+        clearance=[]
+        for polygon in self.mask:
+            for piece in sp.get_parts(polygon):
+                if isinstance(piece,sp.Polygon) and piece.area>.05:
+                    clearance.append([[round(x,2),round(z,2)] for x,z in list(piece.exterior.coords)[:-1]])
+        return dict(key=self.key,title=self.title,source=self.sources,clear=clearance,
                     lat=self.lat,lon=self.lon,base=self.base,
                     radius=ceil(size)+2,top=ceil(top+self.base)+2,
                     near=self.near,far=self.far,labels=self.labels,
-                    solids=[at,len(self.blocks)],high=self.high.encode(stream),low=self.low.encode(stream))
+                    solids=[at,len(self.blocks)],high=self.high.encode(visual),low=self.low.encode(visual))
 
 
 def ring(s,y,r,depth,height,paint,mode,segments=8,offset=pi/8):

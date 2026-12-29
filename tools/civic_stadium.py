@@ -170,12 +170,12 @@ def north_venues():
                     a+=cos(tau*i/nx)*22.*(1.-f)
                     b+=(-48.+sin(tau*i/nx)*22.)*(1.-f)
                 return (a,h*(1.-.122*f*f)-.037*b,b)
-            low=[at(i,-6.,.803) for i in range(nx)]
-            shoulder=[at(i,h*.319,.875) for i in range(nx)]
-            top=[at(i,roof(i,1.)[1]-2.47,.989) for i in range(nx)]
+            low=[at(i,-5.,.745) for i in range(nx)]
+            shoulder=[at(i,h*.319,.797) for i in range(nx)]
+            top=[at(i,roof(i,1.)[1]-2.47,.907) for i in range(nx)]
             rim=[roof(i,1.) for i in range(nx)]
-            s.join(low,shoulder,"637f89",GLASS)
-            s.join(shoulder,top,color,GLASS)
+            s.join(low,shoulder,"677984" if arena else "637f89",GLASS)
+            s.join(shoulder,top,"897f75" if arena else "e5e5df",STONE if arena else 33)
             s.join(top,rim,"ecedec",CANOPY)
             for j in range(nx):
                 k=(j+1)%nx
@@ -184,15 +184,23 @@ def north_venues():
                     # The central bowl has a diagonal lattice. The side
                     # halls have horizontal louvres and a clear entrance.
                     if arena:
-                        s.beam(low[j],top[(j+5)%nx],.518,"e4e7e5",CANOPY,5)
-                        s.beam(low[j],top[(j-5)%nx],.518,"e2e5e4",CANOPY,5)
+                        # Outside the glass, not straight through its chord.
+                        # Sample the tapered surface along each diagonal.
+                        for direction in (-1.,1.):
+                            def tie(f):
+                                u=j+direction*2.46*f
+                                height=2.+(roof(u,1.)[1]-4.36)*f
+                                return at(u,height,.783+.155*f)
+                            for m in range(3):
+                                s.beam(tie(m/3.),tie((m+1)/3.),.362,"f2efde",CANOPY,5)
                     else:
-                        s.beam(low[j],top[j],.344,"cfe2e2",CANOPY)
-                        for row in range(5):
-                            q=.427+.104*row
-                            a=at(j,h*q,.825+q*.242)
-                            b=at(k,h*q,.825+q*.242)
-                            s.beam(a,b,.177,"bfc9ce",CANOPY)
+                        s.beam(low[j],shoulder[j],.373,"cfe2e2",CANOPY)
+                        s.beam(shoulder[j],shoulder[k],.317,"ebecec",CANOPY)
+                        for row in range(2):
+                            q=.147+.112*row
+                            a=at(j,h*q,.764+q*.181)
+                            b=at(k,h*q,.764+q*.181)
+                            s.beam(a,b,.142,"bfc9ce",CANOPY)
             if tennis:
                 inner=[roof(i,0.) for i in range(nx)]
                 s.join([(a,.48,b) for a,_,b in inner],inner,"7196b7",GLASS,flip=True)
@@ -243,6 +251,7 @@ def sports_ground(banyan,post):
     s.clearance(-60,-194,622.,888.)
     s.clearance(282,-113,117.,321.)
     s.clearance(294.,-473.,158.,256.)
+    s.clearance(-9.,-649.,287.,72.)
     s.clearance(405.,-349.,171.,86.)
     s.clearance(319,-297,228.,247.)
     s.clearance(53,-401,68.,198.)
@@ -325,6 +334,19 @@ def sports_ground(banyan,post):
         s.paint([(x-2.,z-513.) for x,z in loop(98.-6.*i,105.-6.*i,42)],.084+i*.003,
                 "b7b8b5" if not i else "757d76",PAVING,11.)
     s.path([(-43.,-595.),(-9.,-613.),(48.,-611.),(107.,-571.)],4.46,.095,"b3a390")
+    for j in range(23):
+        x=-315.+j*28.14
+        z=-676.+.00114*x*x
+        for dz in (0.,-12.51):
+            banyan(s,x,z+dz,1.174+.339*sin(j+dz),j*9+int(dz))
+    for direction in (-1.,1.):
+        for j in range(12):
+            x=direction*(151.+j*8.37)
+            z=-633.+8.42*j
+            banyan(s,x,z,1.09+.3*cos(j*.773),int(direction)*j+111)
+    s.path([(-239.,-556.),(-118.,-634.),(-37.,-667.),(77.,-649.),(159.,-605.),(233.,-571.)],
+           5.86,.088,"a7aba1")
+    s.path([(131.,-632.),(144.,-597.),(178.,-568.),(215.,-530.)],4.16,.092,"abab9e")
     def pitch(x,z,w,d,tennis):
         s.paving(x,z,w+4.,d+5.,.119,"38846a" if tennis else "637a43",LAWN,5.)
         s.paving(x,z,w,d,.156,"297caa" if tennis else "50823d",FIELD,5.)

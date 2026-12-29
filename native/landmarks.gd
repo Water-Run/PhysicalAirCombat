@@ -9,12 +9,15 @@ const SURFACE=preload("res://shaders/landmark.gdshader")
 var material:=ShaderMaterial.new()
 var replacements:Dictionary={}
 var archive:=""
+var housing:=""
 var pending_jobs:Dictionary={}
 var rejected:Dictionary={}
 var nearby:Dictionary={}
 var live:Dictionary={}
 var compact:=false
 var lanes:=1
+var last_origin:Array=[]
+var settled:=false
 var land:MeshInstance3D
 var loaded_bytes:=0
 var loads:=0
@@ -28,6 +31,11 @@ func open(root:String,grain:Texture2D,low:bool,terrain:MeshInstance3D)->bool:
     archive=root+"/city/landmarks.lmk"
     var stream:=FileAccess.open(archive,FileAccess.READ)
     if not stream or stream.get_length()!=int(book.bytes) or stream.get_buffer(4).get_string_from_ascii()!="LM01":return false
+    var housing_size:=int(book.get("housing_bytes",0))
+    if housing_size>0:
+        housing=root+"/city/communities.lmk"
+        var dwellings:=FileAccess.open(housing,FileAccess.READ)
+        if not dwellings or dwellings.get_length()!=housing_size or dwellings.get_buffer(4).get_string_from_ascii()!="CH01":return false
     compact=low
     lanes=1 if compact or OS.get_processor_count()<5 else 3
     land=terrain
@@ -35,6 +43,7 @@ func open(root:String,grain:Texture2D,low:bool,terrain:MeshInstance3D)->bool:
     material.set_shader_parameter("grain",grain)
     replacements=book.zones
     for entry in book.sites:
+        var length:=housing_size if entry.get("housing",false) else stream.get_length()
         # The files store offsets rather than scene resource paths.
         # Reject malformed ranges before allocating decompression buffers.
         for level in ["low","high"]:
@@ -48,7 +57,7 @@ func open(root:String,grain:Texture2D,low:bool,terrain:MeshInstance3D)->bool:
                 var bytes:=int(record[1])
                 var nv:=int(record[2])
                 var ni:=int(record[3])
-                if at<4 or bytes<1 or at+bytes>stream.get_length() or nv<3 or ni<3 or ni%3!=0 or nv>600000 or ni>1200000:return false
+                if at<4 or bytes<1 or at+bytes>length or nv<3 or ni<3 or ni%3!=0 or nv>600000 or ni>1200000:return false
             entry[level]=series
         var radius:float=minf(entry.far,13900. if compact else 31500.)+entry.radius
         entry["end"]=radius
@@ -95,7 +104,8 @@ static func _prepare(file_name:String,series:Array,result:Array)->void:
 func _request(site:Dictionary,close:bool)->void:
     var slot:=[null]
     var desc:Array=site.high if close else site.low
-    var task:=WorkerThreadPool.add_task(_prepare.bind(archive,desc,slot),false,"Decode landmark "+str(site.key))
+    var path:=housing if site.get("housing",false) else archive
+    var task:=WorkerThreadPool.add_task(_prepare.bind(path,desc,slot),false,"Decode landmark "+str(site.key))
     pending_jobs[site.key]={"slot":slot,"id":task,"close":close,"site":site}
 
 func _drain(targets:Dictionary)->void:
@@ -178,8 +188,21 @@ func _attach(site:Dictionary,close:bool,mesh:ArrayMesh)->void:
 
 func sync(geo:GEO,air:Dictionary)->void:
     if archive.is_empty() or land==null:return
+    if not settled or last_origin!=geo.origin:
+        _refresh(geo)
+    if live.is_empty():return
+    # The sky and sun advance while the local origin can remain unchanged.
+    material.set_shader_parameter("detailed",land.detailed)
+    material.set_shader_parameter("patch",Vector2(geo.lon-land.origin.x,geo.lat-land.origin.y))
+    material.set_shader_parameter("wet",float(air.surface_wetness.call(geo.lon,geo.lat)) if air.has("surface_wetness") else 0.)
+    for key in ["night","extinction","haze"]:material.set_shader_parameter(key,air[key])
+
+func _refresh(geo:GEO)->void:
+    last_origin=geo.origin.duplicate()
     var bucket:=Vector2i(floori(geo.lon*4.),floori(geo.lat*4.))
-    if not nearby.has(bucket) and live.is_empty() and pending_jobs.is_empty():return
+    if not nearby.has(bucket) and live.is_empty() and pending_jobs.is_empty():
+        settled=true
+        return
     var retained:={}
     var targets:={}
     var pending:=[]
@@ -200,7 +223,8 @@ func sync(geo:GEO,air:Dictionary)->void:
             live[key].hide()
             live[key].queue_free()
             live.erase(key)
-    if not pending_jobs.is_empty():_drain(targets)
+    var had_jobs:=not pending_jobs.is_empty()
+    if had_jobs:_drain(targets)
     var budget:=lanes-pending_jobs.size()
     if budget>0 and not pending.is_empty():
         pending.sort_custom(func(a,b):return a[0]<b[0])
@@ -208,15 +232,12 @@ func sync(geo:GEO,air:Dictionary)->void:
             _request(job[1],job[2])
             budget-=1
             if budget==0:break
+    settled=not had_jobs and pending.is_empty()
     if live.is_empty():return
     for key in live:live[key].position=retained[key]
-    material.set_shader_parameter("detailed",land.detailed)
     material.set_shader_parameter("rim",float(land.size_m))
     material.set_shader_parameter("stride",16. if compact else 8.)
     material.set_shader_parameter("bed_phase",geo.phase(65536.))
-    material.set_shader_parameter("patch",Vector2(geo.lon-land.origin.x,geo.lat-land.origin.y))
     material.set_shader_parameter("scales",Vector2(geo.east_scale,geo.north_scale))
     material.set_shader_parameter("latitude_factor",tan(deg_to_rad(geo.lat))*.5*PI/180.)
     material.set_shader_parameter("origin_height",geo.alt)
-    material.set_shader_parameter("wet",float(air.surface_wetness.call(geo.lon,geo.lat)) if air.has("surface_wetness") else 0.)
-    for key in ["night","extinction","haze"]:material.set_shader_parameter(key,air[key])
