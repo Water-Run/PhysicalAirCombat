@@ -121,3 +121,7 @@ python -B tools/crossing.py Lightning-F6 articulation
 python -B tests/test_lightning.py build/libaircombat_host.dll
 godot --path native -s res://tests/lightning_views.gd -- lightning
 ```
+
+### 闪电 F.6 的选机配乐
+
+原创 Sound 片段《North Sea Cumulus》以低音拨奏、弱音铜管和鼓刷开场，电吉他与长笛轮流接过旋律。与其他选机配乐按同一流程处理接缝、响度和峰值。
