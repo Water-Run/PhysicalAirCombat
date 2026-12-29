@@ -552,6 +552,18 @@ func _settings_pages()->void:
     var mark:int=app.frame.tick
     await grab("prefs-dump",4)
     var pause=app.hud.pause_sheet
+    if not ensure(pause.find_child("重新开始",true,false).get_meta("variant")=="restart" and pause.find_child("退出飞行",true,false).get_meta("variant")=="danger","pause action colors"):return
+    var retry:Button=pause.find_child("重新开始",true,false)
+    var leave:Button=pause.find_child("退出飞行",true,false)
+    if not ensure(retry.position.y==leave.position.y and retry.position.y>pause.size.y*.76 and retry.position.x<leave.position.x,"pause footer grouping"):return
+    var previous_palette=app.preferences.palette
+    app.preferences.palette=1
+    app._save_settings()
+    pause.build()
+    await grab("pause-light-actions",4)
+    app.preferences.palette=previous_palette
+    app._save_settings()
+    pause.build()
     if not ensure(pause.find_child("DumpFlight",true,false)==null and pause.find_child("调试",true,false)!=null,"pause rail"):return
     pause._quick()
     await get_tree().process_frame

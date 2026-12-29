@@ -91,16 +91,14 @@ func _controls(x:float,y:float,w:float,compact:bool)->void:
     var resume:=C.button(ui,"继续飞行",x,y,w,base,action.emit.bind("pause",1.),"primary","play--filled",17)
     resume.alignment=HORIZONTAL_ALIGNMENT_LEFT
     if not quick:resume.grab_focus()
-    var items:=[["agent","调试","network--3"],["restart","重新开始","renew"],["help","操纵指南","help"],
-        ["configure_inputs","外设与按键","keyboard"],["quick","飞行时设置","settings--adjust"],["exit","返回主菜单","arrow--left"]]
+    var items:=[["agent","调试","network--3"],["help","操纵指南","help"],
+        ["configure_inputs","外设与按键","keyboard"],["quick","飞行时设置","settings--adjust"]]
     for i in items.size():
         var item:Array=items[i]
         var code:String=item[0]
-        var kind:="danger" if code=="exit" else "default"
         var btn:=C.button(ui,item[1],x,y+base+4.+i*step,w,step-2.,_quick if code=="quick" else action.emit.bind(code,1.),
-            kind,item[2],15)
+            "default",item[2],15)
         btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        btn.disabled=online and code=="restart"
         if code=="agent":btn.tooltip_text="智能体和控制台    ·    Export-FlightDump"
 
 func _quick()->void:
@@ -159,8 +157,15 @@ func build()->void:
     C.label(ui,PLAN.TASK.name_for(int(mission.scenario))+("  ·  房间仍在运行" if online else "  ·  模拟时间已冻结"),
         x+22.,y+88.,rail-43.,26.,14,C.MUTED)
     _controls(x,y+125.,rail,compact)
-    var overview_top:=403. if compact and not OS.has_feature("mobile") else 417.
-    var footer:=y+height-82.
+    var overview_top:=327. if compact and not OS.has_feature("mobile") else 340.
+    var footer:=y+height-131.
+    var actions_y:=y+height-51.
+    var half:=floorf((rail-3.)*.5)
+    var retry:=C.button(ui,"重新开始",x,actions_y,half,51.,action.emit.bind("restart",1.),"restart","renew",16)
+    retry.disabled=online
+    retry.tooltip_text="使用相同的初始条件重新开始"
+    var leave:=C.button(ui,"退出飞行",x+half+3.,actions_y,rail-half-3.,51.,action.emit.bind("exit",1.),"danger","arrow--left",16)
+    leave.tooltip_text="退出当前架次并返回主菜单"
     overview=Control.new()
     overview.name="FlightOverview"
     C.place(ui,overview,x+22.,y+overview_top,rail-44.,footer-y-overview_top-4.)
@@ -169,7 +174,12 @@ func build()->void:
     C.divider(ui,x+22.,footer,rail-44.)
     C.label(ui,"初始点",x+26.,footer+8.,rail*.56,30.,15,C.MUTED)
     C.label(ui,"模拟时长",x+rail*.606,footer+8.,rail*.37,30.,15,C.MUTED)
-    C.label(ui,"%s  %s"%[runway.name,runway.end],x+26.,footer+40.,rail*.56,35.,17)
+    var custom:Dictionary=mission.get("airStart",{})
+    var location:="地图选点" if custom.has("latitude") else "%s  %s"%[runway.name,runway.end]
+    var site:=C.label(ui,location,x+26.,footer+40.,rail*.56,35.,17)
+    if custom.has("latitude"):
+        site.mouse_filter=Control.MOUSE_FILTER_PASS
+        site.tooltip_text="N %.5f°  E %.5f°"%[custom.latitude,custom.longitude]
     C.label(ui,HISTORY.stamp(packet.state.time),x+rail*.606,footer+40.,rail*.37,35.,18,C.INK,2)
     var telemetry_h:=151. if compact else 180.
     var table_y:=y+height-telemetry_h-13.
