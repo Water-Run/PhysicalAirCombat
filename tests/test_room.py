@@ -243,7 +243,7 @@ class RoomTests(unittest.IsolatedAsyncioTestCase):
         await director.call("take",slot=1)
         await director.input(axes={"roll":.25},at=5)
         with self.assertRaises(ValueError):await director.call("watch",slot=100)
-        for settings in [{"players":0},{"aircraft":"J-12"},{"players":1,"private":"not-a-room-option"}]:
+        for settings in [{"players":0},{"aircraft":"F-5A"},{"players":1,"private":"not-a-room-option"}]:
             with self.assertRaises(ValueError):await director.call("reset",config=settings)
         frame=await director.call("observe")
         self.assertTrue(frame["controlled"])

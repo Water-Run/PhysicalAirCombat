@@ -154,7 +154,7 @@ const dialUnits:Record<string,string>={
   ias:"×100 km/h",alt:"×100 m",mach:"×0.1",vsi:"×10 m/s",g:"g",aoa:"°",
   fuel:"×100 kg",volts:"V",rpm:"%",egt:"×100 °C",hyd:"bar",oil:"×10 kPa",
 };
-function dial(parent:T.Group,p:ShenyangFinish,key:string,text:string,x:number,y:number,r:number,
+export function dial(parent:T.Group,p:Pick<ShenyangFinish,"black"|"blueSteel"|"glass"|"steel">,key:string,text:string,x:number,y:number,r:number,
               low:number,high:number,major=6){
   const unit=group(parent,"dial "+key,[x,y,.021]);
   rod(unit,p.black,[0,0,-.027],[0,0,.0085],r*1.143,r*1.103,44);
@@ -186,7 +186,7 @@ function dial(parent:T.Group,p:ShenyangFinish,key:string,text:string,x:number,y:
     cyclic:false,sweep:270,dual:false}];
 }
 
-function scope(parent:T.Group,p:ShenyangFinish,tag:string,x:number,y:number,r:number){
+export function scope(parent:T.Group,p:Pick<ShenyangFinish,"black"|"blueSteel"|"glass">,tag:string,x:number,y:number,r:number){
   const mount=group(parent,"scope "+tag,[x,y,.015]);
   rod(mount,p.black,[0,0,-.033],[0,0,.019],r*1.177,r*1.117,52);
   ring(mount,p.blueSteel,[0,0,.022],r*1.069,.003,52);

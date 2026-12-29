@@ -260,7 +260,23 @@ class Contract(unittest.TestCase):
             self.assertGreater(frame["seat"]["mass"],0)
         other=self.sim.request("stand",config={"aircraft":"J-12","loadout":3})
         self.assertNotIn("scanner",other)
-        self.assertNotIn("seat",other)
+        self.assertGreater(other["seat"]["mass"],0)
+        self.assertNotIn("seat",self.sim.request("stand",config={"aircraft":"A340-313","loadout":3}))
+
+    def test_nanchang_pair(self):
+        base = dict(aircraft="J-12",loadout=0)
+        fit = self.sim.request("loadout",config=base)
+        self.assertEqual(fit["stations"], [12,12,0,0,0,0])
+        self.assertEqual([set(v) for v in fit["options"][:2]], [{0,12,23}]*2)
+        self.assertTrue(all(v==[0] for v in fit["options"][2:]))
+        for stores in ([23,23,0,0,0,0],[0]*6,[12,12,0,0,0,0]):
+            result=self.sim.request("loadout",config=dict(base,stations=stores))
+            self.assertEqual(result["stations"],stores)
+        live=self.sim.start(**base)
+        self.assertTrue(live["own"]["escape"]["available"])
+        self.assertFalse(live["state"]["radar"])
+        after=self.sim.frame(steps=8,buttons=[["radar",1]])
+        self.assertFalse(after["state"]["radar"])
 
     def test_fit(self):
         config={"aircraft":"MiG-29A","stations":[7,0,4,5,0,5]}

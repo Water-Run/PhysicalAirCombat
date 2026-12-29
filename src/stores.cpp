@@ -148,6 +148,7 @@ bool Avionics::accepts(const Airframe& a,int k,Weapon w){
     const bool mig=a.id=="MiG-29A";
     if(a.id=="F-5A")return (k==2||k==3)&&w==Weapon::aim9b;
     if(a.id=="MiG-21bis")return k<2 && w==Weapon::r3s;
+    if(a.id=="J-12")return k<2 && w==Weapon::pl2;
     if(a.id=="J-8I")return k<4 && w==Weapon::pl2;
     if(a.id=="F-CK-1A"){
         if(k<2)return w==Weapon::practice || w==Weapon::pod;
@@ -191,6 +192,9 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
         else if(m.loadout!=3){
             if(a.id=="F-5A")w=Weapon::aim9b;
             else if(a.id=="MiG-21bis")w=Weapon::r3s;
+            // The two projected IR rounds use the same pair of stations
+            // as the optional drop tanks. PL-2 is a game stand-in.
+            else if(a.id=="J-12")w=k<2 && !preset_ground?Weapon::pl2:Weapon::none;
             else if(a.id=="J-8I")w=Weapon::pl2;
             else if(a.id=="F-CK-1A"){
                 if(preset_ground)w=k==0?Weapon::practice:k==1?Weapon::pod:Weapon::none;

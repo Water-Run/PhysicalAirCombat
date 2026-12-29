@@ -21,7 +21,7 @@ func _initialize() -> void:
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://generated"))
     var names := OS.get_cmdline_user_args()
     if names.is_empty():
-        names = PackedStringArray(["F-20", "F-20.pit", "MiG-29A", "MiG-29A.pit", "J-7G", "J-7G.pit","F-15C","F-15C.pit","J-10A","J-10A.pit","F-CK-1A","F-CK-1A.pit","J-12", "J-8I", "J-8I.pit", "H-6N", "H-6N.pit", "B737-800", "Trident-1E", "Tu-154", "A340-313", "B-52H","Lightning-F6", "F-5A", "F-5E"])
+        names = PackedStringArray(["F-20", "F-20.pit", "MiG-29A", "MiG-29A.pit", "J-7G", "J-7G.pit","F-15C","F-15C.pit","J-10A","J-10A.pit","F-CK-1A","F-CK-1A.pit","J-12","J-12.pit","J-8I", "J-8I.pit", "H-6N", "H-6N.pit", "B737-800", "Trident-1E", "Tu-154", "A340-313", "B-52H","Lightning-F6", "F-5A", "F-5E"])
         for i in range(2,preload("res://designations.gd").STORES.size()):names.append("store-"+str(i))
     for key in names:
         if not FileAccess.file_exists(folder + "/" + key + ".scene.json"):

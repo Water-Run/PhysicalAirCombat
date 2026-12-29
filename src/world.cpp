@@ -168,7 +168,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         } else {
             obj->task.waypoint=runway.point(ahead+34000.,4500.,2100.);
         }
-        obj->avionics.radar=s.hot;
+        obj->avionics.radar=s.hot && installation(obj->spec.id,"radar")!=nullptr;
         if(air_encounter(scenario))obj->command("mode",2.);
         if(scenario==Scenario::range)obj->command("mode",7.);
         slots.push_back(std::move(obj));

@@ -52,7 +52,7 @@ func _draw() -> void:
         _fuel_tape()
         _lights_mig()
         return
-    if p.get("id","") in ["J-8I","J-7G"]:_adi_mig(true)
+    if p.get("id","") in ["J-8I","J-7G","J-12"]:_adi_mig(true)
     else:_attitude()
     _compass()
     if s.powered:

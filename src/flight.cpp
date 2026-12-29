@@ -149,7 +149,7 @@ void AircraftSlot::command(std::string_view key,double value) {
     else if(key=="lamp_test")equipment.lamp_test(on);
     else if(key=="assist")f.assist=on;
     else if(key=="split")f.split=sat(value);
-    else if(key=="radar")v.radar=on;
+    else if(key=="radar")v.radar=on && installation(spec.id,"radar")!=nullptr;
     else if(key=="arm")v.armed=on;
     else if(key=="lock")v.lock_request=on;
     else if(key=="mode") {
@@ -158,7 +158,7 @@ void AircraftSlot::command(std::string_view key,double value) {
         v.mode=static_cast<Mode>(static_cast<int>(value));
         if(v.mode==Mode::navigation || v.mode==Mode::ground) {
             v.selected=-1;v.lock_request=v.locked=false;v.quality=0;
-        } else if(v.mode!=Mode::seeker) v.radar=true;
+        } else if(v.mode!=Mode::seeker) v.radar=installation(spec.id,"radar")!=nullptr;
     }
     else if(key=="next_weapon")v.cycle_weapon();
     else if(key=="next_track")v.cycle_track();

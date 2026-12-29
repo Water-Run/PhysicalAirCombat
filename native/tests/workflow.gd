@@ -1017,7 +1017,8 @@ func _eagle()->void:
     app.selection.scenario=4
     app.selection.weather=0
     app.selection.hour=11.25
-    if not ensure("J-12" in app.models and "J-12" not in app.home.aircraft_options,"missing AI-only companion"):return
+    if not ensure("J-12" in app.models and "J-12" in app.home.aircraft_options,"Nanchang seat missing"):return
+    if not ensure("F-5A" in app.models and "F-5A" not in app.home.aircraft_options,"missing AI-only companion"):return
     app.selection.wingman="J-12"
     app.selection.opponent="J-7G"
     app.home.redraw_page()
@@ -1365,7 +1366,8 @@ func _wiki()->void:
         if h.wiki.articles.has("seat-"+plane):seats+=1
         if plane in h.aircraft_options:
             var related:Dictionary=h.wiki.equipment.get(plane,{})
-            for kind in [2,3,4]:
+            if plane=="J-12" and not ensure(not related.has(3),"unfitted J-12 scanner"):return
+            for kind in ([2,4] if plane=="J-12" else [2,3,4]):
                 if not ensure(related.has(kind) and h.wiki.articles.has(related[kind]),"absent cockpit device "+plane+" / "+str(kind)):return
     if not ensure(seen.get("engine",0)==engine_ids.size() and seen.get("seat",0)==seats and seen.get("sensor",0)==scanners,"missing equipment exhibit"):return
     h._pick_entry("air/F-15C")
@@ -1948,8 +1950,8 @@ func _overlays()->void:
 # The release candidate must match the reviewed roster even in a workspace
 # that also holds prototypes. Test the mounted PCK, not just source files.
 func _delivery()->void:
-    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N"]
-    const COMPANIONS:=["B737-800","F-5A","J-12","Trident-1E","Tu-154","A340-313","B-52H","Lightning-F6"]
+    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12"]
+    const COMPANIONS:=["B737-800","F-5A","Trident-1E","Tu-154","A340-313","B-52H","Lightning-F6"]
     const ALBUM=preload("res://flight_album.gd")
     const N=preload("res://designations.gd")
     var version:String=ProjectSettings.get_setting("application/config/version","")

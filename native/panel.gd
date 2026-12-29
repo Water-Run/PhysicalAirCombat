@@ -20,6 +20,7 @@ var mig:=false
 var metric:=false
 var foreplane_panel:=false
 var finback_panel:=false
+var nanchang_panel:=false
 var chingkuo_panel:=false
 var badger_panel:=false
 var sheet:SubViewport
@@ -40,9 +41,10 @@ func open(model:String) -> void:
     mig=model=="MiG-29A"
     foreplane_panel=model=="J-10A"
     finback_panel=model=="J-8I"
+    nanchang_panel=model=="J-12"
     chingkuo_panel=model=="F-CK-1A"
     badger_panel=model=="H-6N"
-    metric=model in ["MiG-29A","J-7G","J-10A"] or finback_panel or badger_panel
+    metric=model in ["MiG-29A","J-7G","J-10A","J-12"] or finback_panel or badger_panel
     sheet=SubViewport.new()
     sheet.size=Vector2i(1024,1536)
     sheet.disable_3d=true
@@ -51,7 +53,7 @@ func open(model:String) -> void:
     add_child(sheet)
     instrument=SCREENS.new()
     instrument.russian=mig
-    instrument.chinese=model in ["J-7G","J-10A"] or finback_panel or badger_panel
+    instrument.chinese=model in ["J-7G","J-10A","J-12"] or finback_panel or badger_panel
     instrument.paired_metric=badger_panel
     instrument.metric=metric
     if foreplane_panel:instrument.metric_fuel_scale_kg=3860.
@@ -87,6 +89,8 @@ func _scan(node:Node3D) -> void:
             # Both stations see attitude, route and the two-engine page.
             if mat=="primary":region=Vector4(0,0,.5,1./3.)
             elif mat=="rpm_pair":region=Vector4(.5,1./3.,.5,1./3.)
+        if nanchang_panel:
+            region=Vector4(.5 if mat=="powerplant" else 0.,0.,.5,1./3.)
         if finback_panel:
             # The round radar, attitude and compass apertures sample
             # individual instruments. Engine channels have separate hands.
@@ -148,7 +152,7 @@ func _install_combiner(glass:MeshInstance3D)->void:
     photometry.set_shader_parameter("texel",Vector2.ONE/Vector2(dims))
     photometry.set_shader_parameter("eye_box",Vector2(geometry[3],geometry[4]))
     var tint:=Vector3(.118,1.11,.164) if mig else Vector3(.067,1.05,.303)
-    if finback_panel:tint=Vector3(1.18,.495,.052)
+    if finback_panel or nanchang_panel:tint=Vector3(1.18,.495,.052)
     photometry.set_shader_parameter("phosphor",tint)
     luminous.material_override=photometry
 
@@ -191,7 +195,7 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
         "ias": return s.cas*(.036 if metric else .0194384)
         "alt":
             # This face has an absolute zero and a single non-cyclic hand.
-            if finback_panel or badger_panel:return s.altitude*.01
+            if finback_panel or nanchang_panel or badger_panel:return s.altitude*.01
             if chingkuo_panel:return s.altitude*.0328084
             return 5.+s.altitude*(.01 if metric else .0328084)*(.1 if minor else 1.)
         "vsi": return s.climb*(.1 if metric else .19685)
@@ -207,7 +211,7 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
     var engine:Dictionary=s.engines[index]
     if key.begins_with("rpm"):return engine.n2
     if key.begins_with("egt"):return engine.egt*.01
-    if key.begins_with("oil"):return engine.oil*(.6894757 if finback_panel else 1.)
+    if key.begins_with("oil"):return engine.oil*(.6894757 if finback_panel or nanchang_panel else 1.)
     if key.begins_with("hyd"):return s.pressure[index]*(210. if metric else 30.)
     if key.begins_with("flow"):return engine.flow*(.001 if metric else .0022046)
     return d.lo

@@ -193,66 +193,8 @@ export class Nanchang {
 
   cabin(){
     const p=this.p,front=this.parts[1];
-    const sections=body.hood as Station[],canopyRows=smoothLoft(sections,6);
-    const join=canopyRows.findIndex(r=>r[0]===sections[3][0]);
-    const pivot:V=[0,.611,sections.at(-1)![0]];
-    const canopy=group(front,"canopy hinge",pivot);
-    const sill=group(front,"canopy sill");
-    const glass=p.glass.clone();
-    glass.opacity=.402;glass.color.set("#6d8079");
-    // Raked front arch. Both panes and the seal sample the very same
-    // ring so that a closed canopy cannot have a daylight gap.
-    const local=(r:Station,t:number,shift:V):V=>{
-      const [x,y,z]=sectionPoint(r,t);
-      const weight=smooth(1-Math.abs(z-sections[3][0])/.774);
-      return [x-shift[0],y-shift[1],z-.078*Math.cos(t)*weight-shift[2]];
-    };
-    for(const rear of [false,true]){
-      const parent=group(rear?canopy:front,rear?"bubble canopy":"windscreen");
-      const slice=rear?canopyRows.slice(join):canopyRows.slice(0,join+1);
-      const shift:V=rear?pivot:[0,0,0];
-      const coords:number[]=[],uv:number[]=[],idx:number[]=[];
-      const columns=48;
-      for(const [i,r] of slice.entries())for(let k=0;k<=columns;k++){
-        coords.push(...local(r,Math.PI*(k/columns-.5),shift));
-        uv.push(k/columns,i/(slice.length-1));
-        if(!i||!k)continue;
-        const n=i*(columns+1)+k,b=n-columns-1;
-        idx.push(b-1,n-1,n,b-1,n,b);
-      }
-      mesh(parent,surface(coords,uv,idx),glass);
-      for(const rib of [slice[0],slice.at(-1)!]){
-        if(rear && rib===slice[0])continue;
-        const rim=Array.from({length:49},(_,k)=>local(rib,Math.PI*(k/48-.5),shift));
-        const last=rear && rib===slice.at(-1);
-        line(parent,jointSeal,rim,last?.032:.02,10,1);
-        line(parent,railGray,rim.map(([x,y,z])=>[x*1.018,y+.009,z] as V),last?.026:.016,10,1);
-      }
-      for(const dir of [-1,1]){
-        const sillPath=slice.map(r=>local(r,dir*Math.PI/2,shift));
-        line(parent,jointSeal,sillPath,.024,10,1);
-        line(parent,p.plain,sillPath.map(([x,y,z])=>[x,y-.014,z] as V),.019,8,1);
-      }
-    }
+    nanchangGlazing(front,p,false);
     for(const dir of [-1,1]){
-      const trim=canopyRows.map(r=>local(r,dir*Math.PI/2,[0,0,0]));
-      // Carry the edge of the glazing down onto the pressure shell. The
-      // tub is open above the pilot. Its two lips stay fixed as the hood
-      // lifts off the rear trunnions.
-      const apron=group(sill,"sill skirt");
-      const contour=canopyRows.map(([z,w,lo,hi])=>{
-        const y=(lo+hi)*.5;
-        const half=Math.min(.082,.014+w*.187);
-        const depth=lerp(.136,.241,smooth((z+4.191)/.44));
-        return [z,half,y-depth,y-.012,dir*(w-.041),.36] as Station;
-      });
-      loft(apron,p.plain,contour,28);
-      for(const [i,[x,y,z]] of trim.entries()){
-        if(i%4===0 && i>9 && i<trim.length-2)
-          bulb(apron,anodized,[x+dir*.016,y-.047,z],[.004,.006,.006],8);
-      }
-      line(sill,aluminum,trim.map(([x,y,z])=>[x,y-.036,z] as V),.029,8,1);
-      rod(sill,anodized,[dir*.189,.608,-2.22],[dir*.292,.608,-2.22],.024,.024,18);
       box(front,p.seat,[dir*.288,.377,-3.083],[.062,.38,1.12],.013);
       const console=group(front,"side console",[dir*.272,.512,-3.165]);
       for(let n=0;n<8;n++)box(console,n===2?p.red:p.frame,[0,.04,.094*n-.339],[.035,.035,.056],.006);
@@ -413,4 +355,81 @@ export class Nanchang {
       ring(sleeve,p.steel,[0,.062,z],r,.0038,64);
     this.animate.push(jetPipe(motor,p,false,-1,[0,.062,4.343]));
   }
+}
+
+// Common framed hood, fixed windscreen and sill for the external model
+// and the pilot view. The datum is the aircraft, not the camera.
+export function nanchangGlazing(front:T.Group,p:Paints<"J-12">,internal:boolean){
+    const sections=body.hood as Station[],canopyRows=smoothLoft(sections,6);
+    const join=canopyRows.findIndex(r=>r[0]===sections[3][0]);
+    const pivot:V=[0,.611,sections.at(-1)![0]];
+    const canopy=group(front,"canopy hinge",pivot);
+    const sill=group(front,"canopy sill");
+    const glass=p.glass.clone();
+    glass.opacity=internal?.092:.402;glass.color.set("#6d8079");
+    // Raked front arch. Both panes and the seal sample the very same
+    // ring so that a closed canopy cannot have a daylight gap.
+    const local=(r:Station,t:number,shift:V):V=>{
+      const [x,y,z]=sectionPoint(r,t);
+      const weight=smooth(1-Math.abs(z-sections[3][0])/.774);
+      return [x-shift[0],y-shift[1],z-.078*Math.cos(t)*weight-shift[2]];
+    };
+    for(const rear of [false,true]){
+      const parent=group(rear?canopy:front,rear?"bubble canopy":"windscreen");
+      const slice=rear?canopyRows.slice(join):canopyRows.slice(0,join+1);
+      const shift:V=rear?pivot:[0,0,0];
+      const coords:number[]=[],uv:number[]=[],idx:number[]=[];
+      const columns=48;
+      for(const [i,r] of slice.entries())for(let k=0;k<=columns;k++){
+        coords.push(...local(r,Math.PI*(k/columns-.5),shift));
+        uv.push(k/columns,i/(slice.length-1));
+        if(!i||!k)continue;
+        const n=i*(columns+1)+k,b=n-columns-1;
+        idx.push(b-1,n-1,n,b-1,n,b);
+      }
+      mesh(parent,surface(coords,uv,idx),glass);
+      for(const rib of [slice[0],slice.at(-1)!]){
+        if(rear && rib===slice[0])continue;
+        const rim=Array.from({length:49},(_,k)=>local(rib,Math.PI*(k/48-.5),shift));
+        const last=rear && rib===slice.at(-1);
+        line(parent,jointSeal,rim,last?.032:.02,10,1);
+        line(parent,railGray,rim.map(([x,y,z])=>[x*1.018,y+.009,z] as V),last?.026:.016,10,1);
+      }
+      for(const dir of [-1,1]){
+        const sillPath=slice.map(r=>local(r,dir*Math.PI/2,shift));
+        line(parent,jointSeal,sillPath,.024,10,1);
+        line(parent,p.plain,sillPath.map(([x,y,z])=>[x,y-.014,z] as V),.019,8,1);
+      }
+    }
+    // The outside sill skirt is a closed loft. Its hollow interior is
+    // formed separately by the thin return in the pilot view.
+    if(internal){
+      for(let i=-7;i<=7;i++){
+        const a=i*Math.PI/17;
+        const [x,y,z]=local(canopyRows[join],a,[0,0,0]);
+        rod(front,anodized,[x,y,z+.014],[x,y,z+.021],.0048,.0041,12);
+        rod(front,p.steel,[x-.0023,y-.001,z+.021],[x+.0023,y+.001,z+.021],.00049);
+      }
+      return;
+    }
+    for(const dir of [-1,1]){
+      const trim=canopyRows.map(r=>local(r,dir*Math.PI/2,[0,0,0]));
+      // Carry the edge of the glazing down onto the pressure shell. The
+      // tub is open above the pilot. Its two lips stay fixed as the hood
+      // lifts off the rear trunnions.
+      const apron=group(sill,"sill skirt");
+      const contour=canopyRows.map(([z,w,lo,hi])=>{
+        const y=(lo+hi)*.5;
+        const half=Math.min(.082,.014+w*.187);
+        const depth=lerp(.136,.241,smooth((z+4.191)/.44));
+        return [z,half,y-depth,y-.012,dir*(w-.041),.36] as Station;
+      });
+      loft(apron,p.plain,contour,28);
+      for(const [i,[x,y,z]] of trim.entries()){
+        if(i%4===0 && i>9 && i<trim.length-2)
+          bulb(apron,anodized,[x+dir*.016,y-.047,z],[.004,.006,.006],8);
+      }
+      line(sill,aluminum,trim.map(([x,y,z])=>[x,y-.036,z] as V),.029,8,1);
+      rod(sill,anodized,[dir*.189,.608,-2.22],[dir*.292,.608,-2.22],.024,.024,18);
+    }
 }

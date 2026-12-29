@@ -582,6 +582,7 @@ def generate():
         player=profiles[name]["player"]
         capability="common | bit(Mode::vertical)"
         if name in ("MiG-29A","J-10A"):capability+=" | bit(Mode::helmet)"
+        if name=="J-12":capability="bit(Mode::navigation) | bit(Mode::seeker)"
         if profiles[name].get("navigation_only"):capability="bit(Mode::navigation)"
         kind="Seat::player, "+capability if player else "Seat::ai_only, 0"
         ids.append('    registry.add({"'+name+'", '+kind+'});')

@@ -435,6 +435,11 @@ func _fighter_route(ID:String)->void:
         if not qa.ensure(fit.stations==[28,28,31,31,29,29,30,30] and fit.externalFuel==.75,"IDF wing tanks"):return
         await _shot(prefix+"tanks",7)
         h.page.get_node("StationTab").pressed.emit()
+    elif ID=="J-12":
+        if not qa.ensure(fit.stations==[12,12,0,0,0,0] and fit.options[0].has(23) and fit.options[1].has(23),
+                "J-12 pair and wing tank alternatives "+str(fit)):return
+        for k in range(2,fit.options.size()):
+            if not qa.ensure(fit.options[k].size()==1,"J-12 extra rack"):return
     elif finback:
         if not qa.ensure(fit.stations==[12,12,12,12,0,0],"J-8I default rails"):return
         h.page.get_node("TankTab").pressed.emit()
@@ -465,9 +470,11 @@ func _fighter_route(ID:String)->void:
     h.shelf.render()
     h._pick_entry("air/"+ID)
     var guide=h.reader.get_node("AircraftGuide")
-    if not qa.ensure(guide.stage.rig.id==ID and guide.links.has(4) and guide.links.has(3) and guide.links.has(2),ID+" equipment links"):return
+    var expected:=[2,4] if ID=="J-12" else [2,3,4]
+    if not qa.ensure(guide.stage.rig.id==ID and guide.links.has(3)==(ID!="J-12") and
+        expected.all(func(k):return guide.links.has(k)),ID+" equipment links"):return
     await _shot(prefix+"guide",9)
-    for index in [2,3,4]:
+    for index in expected:
         var target:String=guide.links[index]
         guide.show_section(index)
         guide.follow.emit("wiki/"+target)
@@ -495,6 +502,10 @@ func _fighter_route(ID:String)->void:
     if ID=="H-6N":
         if not qa.ensure(deck.badger_panel and deck.metric and deck.displays.size()==8 and deck.needles.size()==8,"two flight stations"):return
         if not qa.ensure(app.frame.state.crew.size()==4 and app.frame.own.motors.size()==2,"Badger crew and engine channels"):return
+    elif ID=="J-12":
+        if not qa.ensure(deck.nanchang_panel and deck.metric and deck.instrument.chinese and
+            deck.displays.size()==2 and deck.needles.size()==14 and deck.collimator!=null,
+            "J-12 panel, reflector and flight gauges"):return
     elif idf:
         if not qa.ensure(deck.chingkuo_panel and deck.displays.size()==4 and deck.needles.size()>=12,"IDF pilot panel"):return
     elif finback:

@@ -14582,7 +14582,7 @@
     "name": "Nanchang J-12 revised prototype",
     "form": "lightning",
     "role": "fighter",
-    "player": false,
+    "player": true,
     "length_m": 10.66,
     "span_m": 7.192,
     "area_m2": 16.8,

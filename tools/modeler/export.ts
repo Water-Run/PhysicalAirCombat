@@ -7,6 +7,7 @@ import {component,storeCount} from "./stores";
 import {installWetCarriers} from "./external_stores";
 import {Freedom} from "./freedom";
 import {Nanchang} from "./nanchang";
+import {NanchangCockpit} from "./nanchang_cockpit";
 import {Chengdu} from "./chengdu";
 import {Firebird} from "./firebird";
 import {DragonFinish} from "./firebird_finish";
@@ -159,6 +160,10 @@ export function bakeSelected(entries:string[]) {
     const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
     plane.pose(pose);
     bake("J-12",plane.root,plane.parts,plane.eye);
+  }
+  if(!entries.length||entries.includes("J-12.pit")){
+    const cabin=new NanchangCockpit();
+    bake("J-12.pit",cabin.root,[],[0,0,0]);
   }
   if(!entries.length||entries.includes("F-15C")){
     const plane=new Eagle();
