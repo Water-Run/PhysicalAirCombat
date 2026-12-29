@@ -13,6 +13,8 @@ varying vec3 dimensions;
 varying vec3 local;
 varying vec3 axis;
 varying float style;
+#include "res://shaders/residential.gdshaderinc"
+
 
 float frame_edge(vec2 p,vec2 width) {
     vec2 delta=max(fwidth(p)*.55,vec2(.0017));
@@ -43,6 +45,10 @@ void fragment() {
     vec3 light=vec3(0.);
     float rough=.747;
     float metal=.094;
+    // Infill style 1 contains both large offices and apartment slabs.
+    // The dimensions never change as the world origin is rebased.
+    float finish=fract(dot(dimensions.xz,vec2(.4357,.639)));
+    bool homes=style<.5 || (style<1.5 && dimensions.y>17. && finish<.76 && dimensions.z<26.);
     if(style>5.5){
         if(style<6.5){
             // Reflective edge panels on tunnel piers and retaining wings.
@@ -61,27 +67,34 @@ void fragment() {
         vec2 pat=metres/vec2(.613,8.414);
         float rib=1.-frame_edge(pat,vec2(.451,.489));
         c*=1.-rib*.23*fine;
-        if(style<.5 && min(dimensions.x,dimensions.z)>14.) {
-            vec2 room=(metres-.5*dimensions.xz);
-            float inner=frame_edge(room/vec2(7.413,8.367),vec2(.34,.39));
-            c*=.81+.23*inner;
-        }
-    } else if(style<.5) {
-        vec2 grid=vec2(metres.x/3.19,metres.y/3.18);
-        pane=frame_edge(grid,vec2(.292,.275))*smoothstep(2.54,4.2,metres.y);
-        float mullion=frame_edge(grid*vec2(2.,1.),vec2(.465,.499));
-        pane*=mix(.94,mullion,fine);
-        float ac=frame_edge(grid+vec2(.38,-.194),vec2(.107,.087));
-        c=mix(c,c*1.24+vec3(.024),ac);
-        c*=.922+.082*frame_edge(grid+vec2(.0,.1),vec2(.468,.433));
-        float chance=textureLod(grain,fract(floor(grid)/512.+dimensions.xy*.00349),0.).a;
-        light=mix(vec3(1.,.468,.164),vec3(.531,.813,1.),grime.r)*night*pane*
-              smoothstep(.604,.8,chance)*(.24+chance*.89);
+        if(homes)c=estate_roof(metres,dimensions.xz,finish);
+    }else if(homes){
+        float width=abs(axis.x)>.45?dimensions.z:dimensions.x;
+        float h=max(3.,dimensions.y-3.2);
+        float bay=width/max(1.,floor(width/3.31+.5));
+        float storey=h/max(1.,floor(h/3.14+.5));
+        vec2 facade=metres-vec2(0.,3.2);
+        vec2 room=facade/vec2(bay,storey);
+        float chance=room_seed(floor(room),finish);
+        c=estate_wall(facade,finish,bay,storey,chance,pane);
+        float room_detail=1.-smoothstep(.24,.88,max(fwidth(room.x),fwidth(room.y)));
+        light=mix(vec3(1.,.429,.177),vec3(.58,.814,1.),smoothstep(.855,.98,chance))*
+            pane*room_light(night,chance,room_detail,.348)*.182;
     }else if(style<1.5){
-        vec2 pane_grid=metres/vec2(3.45,7.18);
-        float post=frame_edge(pane_grid,vec2(.484,.47));
-        c*=.75+.25*post;
-        pane=frame_edge(pane_grid,vec2(.442,.36))*smoothstep(.11,.19,metres.y/dimensions.y);
+        float width=abs(axis.x)>.45?dimensions.z:dimensions.x;
+        float span=width/max(1.,floor(width/1.71+.5));
+        vec2 grid=(metres-vec2(0.,3.2))/vec2(span,3.67);
+        float floor_strip=frame_edge(grid,vec2(.5,.353));
+        float post=frame_edge(grid,vec2(.468,.49));
+        float leg=1.-smoothstep(.24,.62,min(metres.x,width-metres.x));
+        float sill=1.-smoothstep(.51,1.2,dimensions.y-metres.y);
+        float mask=max(leg,sill);
+        c=mix(c*.53,vec3(.457,.467,.451),mask);
+        float detail=1.-smoothstep(.19,.77,max(fwidth(grid.x),fwidth(grid.y)));
+        pane=mix(.65,post*floor_strip,detail)*(1.-mask);
+        float office=room_seed(floor(grid*vec2(.33,1.)),finish);
+        light=mix(vec3(.68,.859,1.),vec3(1.,.773,.532),finish)*pane*
+              room_light(night,office,detail,.259)*.132;
         metal=.282;
     }else if(style<2.5){
         c*=.784+.216*frame_edge(metres/vec2(.296,3.15),vec2(.447,.469));
@@ -109,7 +122,7 @@ void fragment() {
     float lobby=(1.-smoothstep(.0,6.,metres.y))*float(!roof);
     vec3 city=mix(vec3(.96,.548,.273),vec3(.53,.695,.94),grime.r);
     float room=style<1.5?.76:.44;
-    vec3 indirect=city*night*room*(.028+.093*distant+.073*lobby)*(.65+.69*grime.g);
+    vec3 indirect=city*night*room*(.024+.051*distant+.048*lobby)*(.65+.69*grime.g);
     if(roof)indirect*=.57;
     EMISSION=(light*1.81+indirect)*trans+haze*(1.-trans);
 }

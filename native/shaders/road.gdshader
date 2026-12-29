@@ -67,37 +67,57 @@ void fragment(){
     vec3 bulb=vec3(0.);
     float d=length(VERTEX);
     float fine=1.-smoothstep(36.,420.,d);
-    vec4 grain_a=texture(grain,planar/35.34);
-    vec4 sand=texture(grain,planar/2.92);
-    vec2 aa=clamp(fwidth(UV)*.53,vec2(.0017),vec2(2.));
+    // A filtered lane group replaces markings too small to resolve.
+    // Evaluate derivatives before the distance branch. Keep the far
+    // path free of anisotropic grain reads and periodic dash functions.
+    vec2 aa=max(fwidth(UV)*.53,vec2(.0017));
+    float detail=1.-smoothstep(.14,1.32,max(aa.x,aa.y*.19));
+    vec4 grain_a=vec4(.5);
+    vec4 sand=vec4(.5);
+    vec2 dx=dFdx(planar);
+    vec2 dy=dFdy(planar);
+    if(d<1600.)grain_a=textureGrad(grain,planar/35.34,dx/35.34,dy/35.34);
+    if(d<420.)sand=textureGrad(grain,planar/2.92,dx/2.92,dy/2.92);
     if (style>0.){
         NORMAL=normalize(mat3(VIEW_MATRIX)*vec3(.0,1.,.0));
         float flags=floor(style/64.);
         float pavement=style-64.*flags;
         float marked=floor(mod(flags,64.)/4.);
         float lanes=marked>0.?marked:max(1.,round(pavement/3.483));
-        bool dedicated=mod(flags,4.)>2.5;
-        float shoulder=min(.59,pavement*.043);
-        float tyre_width=(pavement-shoulder*2.)/lanes;
-        float x=UV.x;
-        float edge=pavement*.5-shoulder;
-        float boundary=stripe(abs(x)-edge,.111,aa.x);
-        float separation=abs(mod(x+edge+tyre_width*.5,tyre_width)-tyre_width*.5);
-        float dash=stripe(mod(UV.y,9.)-4.5,1.794,aa.y);
-        float division=stripe(separation,.08,aa.x)*dash*step(abs(x),edge-.36);
-        float center=stripe(x,.089,aa.x)*step(2.,lanes)*(1.-step(3.,lanes))*(1.-step(64.,flags));
-        float groove=exp(-pow(abs(separation-tyre_width*.266)/.37,2.));
-        color=vec3(.081,.084,.086)*(1.012-.113*groove+.165*(grain_a.r-.5));
-        if(dedicated){
-            float band=stripe(abs(x)-edge+.23,.088,aa.x);
-            color=mix(color,vec3(.17,.052,.031),.68);
-            color=mix(color,vec3(.84,.47,.09),band);
+        float family=mod(flags,4.);
+        bool dedicated=family>2.5;
+        bool trunk=family>.5 && family<2.5;
+        // White shoulders and lane paint integrated over one road
+        // cross-section. No new lanes are added to the ground mesh.
+        float fraction=(.444+.16*(lanes-1.)*.4)/max(pavement,2.);
+        vec3 average=vec3(.078,.081,.083)+vec3(.57,.57,.52)*fraction;
+        if(trunk)average*=.78;
+        if(dedicated)average=vec3(.155,.091,.06);
+        color=average;
+        if(detail>.001){
+            float shoulder=min(.59,pavement*.043);
+            float tyre_width=(pavement-shoulder*2.)/lanes;
+            float x=UV.x;
+            float edge=pavement*.5-shoulder;
+            float boundary=stripe(abs(x)-edge,.111,aa.x);
+            float separation=abs(mod(x+edge+tyre_width*.5,tyre_width)-tyre_width*.5);
+            float dash=stripe(mod(UV.y,9.)-4.5,1.794,aa.y);
+            float division=stripe(separation,.08,aa.x)*dash*step(abs(x),edge-.36);
+            float center=stripe(x,.089,aa.x)*step(2.,lanes)*(1.-step(3.,lanes))*(1.-step(64.,flags));
+            float groove=exp(-pow(abs(separation-tyre_width*.266)/.37,2.));
+            color=vec3(.081,.084,.086)*(1.012-.113*groove+.165*(grain_a.r-.5));
+            if(dedicated){
+                float band=stripe(abs(x)-edge+.23,.088,aa.x);
+                color=mix(color,vec3(.17,.052,.031),.68);
+                color=mix(color,vec3(.84,.47,.09),band);
+            }
+            color=mix(color,vec3(.668,.668,.608),max(boundary,division)*(.92-.218*grain_a.b));
+            color=mix(color,vec3(.849,.563,.079),.91*center);
+            color=mix(average,color,detail);
         }
-        color=mix(color,vec3(.668,.668,.608),max(boundary,division)*(.92-.218*grain_a.b));
-        color=mix(color,vec3(.849,.563,.079),.91*center);
         color*=1.-.32*rain;
         rough=.802-.394*rain;
-        float lamps=.55+.45*sin(UV.y*.184);
+        float lamps=.55+detail*.45*sin(UV.y*.184);
         bulb=vec3(.73,.348,.119)*night*(.053+.103*lamps+.081*step(.73,grain_a.a));
     }else{
         // Web, soffit, narrow reflective rail cap and barrier paint.
@@ -111,10 +131,14 @@ void fragment(){
             bulb=paint*night*vec3(.39,.265,.13);
         }
     }
-    float trans=exp(-d*extinction);
+    // Match the column-density approximation used by the terrain.
+    float air_height=max(0.,.45*(INV_VIEW_MATRIX*vec4(VERTEX,1.)).y-MODEL_MATRIX[3].y);
+    float trans=exp(-d*extinction*exp(-air_height*.000155));
     ALBEDO=color*(.96+grain_a.r*.087+(sand.a-.5)*fine*.176)*trans;
     ROUGHNESS=rough;
     SPECULAR=.246+.256*rain;
     METALLIC=.044;
-    EMISSION=haze*(1.-trans)+bulb*trans;
+    vec3 outward=normalize(mat3(INV_VIEW_MATRIX)*VERTEX);
+    vec3 air=haze*(.63+.365*clamp(1.-abs(outward.y)*1.25,0.,1.));
+    EMISSION=air*(1.-trans)+bulb*trans;
 }

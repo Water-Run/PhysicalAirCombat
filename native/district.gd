@@ -106,11 +106,24 @@ func _chunk(file:FileAccess,desc:Dictionary,network:bool)->void:
     item.mesh=geometry
     item.material_override=road if network else facades
     item.extra_cull_margin=46.
-    item.visibility_range_end=(road_range if network else reach)+1580.
-    item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
+    # Road pages are selected in the horizontal tangent plane. A 3-D
+    # distance gate deleted even the tile under a high-altitude observer.
+    # The loader below handles horizontal range and the warm cache.
+    if not network:item.visibility_range_end=reach+1580.
+    if network:
+        desc.altitude=geometry.get_aabb().get_center().y
+        _road_visibility(item,desc.distance,absf(position.y+desc.altitude))
+    else:item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED
     add_child(item)
     desc.node=item
     chunks+=1
+
+func _road_visibility(item:MeshInstance3D,d:float,alt:float)->void:
+    item.visible=d<road_range+1580.
+    # Keep the nearby elevated deck shadow. A 2 km tile outside the
+    # shadow frustum need not enter the caster list on overflight.
+    var shadow:=d<3350. and alt<3400.
+    item.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_DOUBLE_SIDED if shadow else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func stream(anchor:Vector3,budget:int)->int:
     if not started:return 0
@@ -125,6 +138,8 @@ func stream(anchor:Vector3,budget:int)->int:
                 if d>page.range+3350.:
                     page.node.queue_free()
                     page.node=null
+                elif page.network:
+                    _road_visibility(page.node,d,absf(now.y+page.altitude))
             elif d<page.range+1550.:
                 page.distance=d
                 need.append(page)

@@ -11,6 +11,7 @@ varying float style;
 varying float seed;
 varying float up;
 varying float drop;
+#include "res://shaders/residential.gdshaderinc"
 
 void vertex(){
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
@@ -60,13 +61,18 @@ void fragment(){
         }
         float fold=inside(grid*vec2(2.,1.),vec2(.46,.49));
         glass*=mix(.87,fold,fine);
-        float glass_lighting=textureLod(grain,fract(tile/512.+seed*7.3),0.).a;
+        float occupied=room_seed(tile,seed);
+        float room_detail=1.-smoothstep(.24,.88,max(fwidth(grid.x),fwidth(grid.y)));
+        float glass_lighting=mix(.56,occupied,room_detail);
+        if(style<.5) {
+            color=estate_wall(UV,seed,2.67+seed*.924,3.17,glass_lighting,glass);
+        }
         color*=1.-ledge*.24;
         color=mix(color,mix(vec3(.026,.046,.061),vec3(.107,.148,.196),glass_lighting),glass);
         rough=mix(rough,.139+.086*stains.r,glass);
         metal=mix(metal,.036,glass);
-        float lit=smoothstep(.606,.723,glass_lighting);
-        bulb=night*glass*mix(vec3(1.,.534,.189),vec3(.618,.734,.963),stains.r)*lit;
+        float lit=room_light(night,occupied,room_detail,style<.5?.348:(style<1.5?.259:.118));
+        bulb=glass*mix(vec3(1.,.447,.177),vec3(.618,.734,.963),smoothstep(.86,.98,glass_lighting))*lit*.162;
         color*=.69+.31*smoothstep(-1.,4.1,UV.y);
     }
     color*=.846+.221*stains.r+.085*(stains.a-.5)*fine;
