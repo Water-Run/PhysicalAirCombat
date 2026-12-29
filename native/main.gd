@@ -736,6 +736,7 @@ func _normalize(config:Dictionary)->Dictionary:
     var result:=selection.duplicate(true)
     HOME.FIT.clear(result)
     result.merge(config,true)
+    result.erase("startPreset")
     result.physicsHz=480
     for key in ["stations","wingTanks"]:
         if result.has(key):result[key]=HOME.FIT.integers(result[key])
@@ -748,6 +749,7 @@ func _start(restarting:=false)->void:
     if not restarting:
         if live_weather and auto_hour:_local_clock()
         run_config=_normalize(selection)
+        HOME.START_PROFILE.apply(selection,run_config)
         if not script_test:run_config.weatherSeed=randi_range(0,10000000)
         if not script_test and (run_config.wearMode>0 or run_config.reliability>0):
             run_config.seed=randi_range(0,10000000)

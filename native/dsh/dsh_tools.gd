@@ -173,6 +173,8 @@ func _register_all(k: Node, scope) -> void:
 			"type": "object",
 			"properties": {
 				"aircraft": {"type": "string"},
+				"startPreset":{"type":"string","enum":HOME.START_PROFILE.LABELS.keys(),
+					"description":"任务起始状态。自由飞行用 low / medium / high，编队用 close / wide / stepped，双机用 pair_low / pair_high / pair_wide，standard 恢复默认。"},
 				"scenario": {"description": "任务编号 0-11 或名称（自由飞行/冷舱启动/跑道起飞/进近着陆/编队飞行/空中拦截/对地训练/受损返航/双机对抗/超视距 BVR/编队 BVR/近距 ACM）"},
 				"runway": {"description": "机场索引、ICAO 或中文名称"},
 				"weather": {"description": "天气编号 0-5 或名称（晴空/疏云/阴天/阵雨/强对流/台风）"},
@@ -1192,9 +1194,17 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		if idx < 0: idx = _resolve_named_index(args.scenario, HOME.MISSION)
 		if idx < 0:
 			return {"ok": false, "error": "无效任务: " + str(args.scenario)}
+		if int(next_plan.scenario)!=idx:next_plan.erase("startPreset")
 		next_plan.scenario = idx
 		reason = "scenario"
 		changed.append("scenario=" + HOME.TASK.name_for(idx))
+	if args.has("startPreset"):
+		var preset:=str(args.startPreset)
+		if not HOME.START_PROFILE.valid(int(next_plan.scenario),preset):
+			return {"ok":false,"error":"起始状态与当前任务不兼容","choices":HOME.START_PROFILE.choices(int(next_plan.scenario))}
+		next_plan.startPreset=preset
+		if reason=="restore":reason="startPreset"
+		changed.append("startPreset="+preset)
 	if args.has("runway"):
 		var ridx := _resolve_runway(args.runway)
 		if ridx < 0:
@@ -1272,6 +1282,7 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 				next_plan[role] = next_plan.aircraft
 	for field in fit_fields:
 		if not next_plan.has(field):app.selection.erase(field)
+	if not next_plan.has("startPreset"):app.selection.erase("startPreset")
 	app.selection.merge(next_plan,true)
 	if is_instance_valid(app.home) and app.mode == app.State.MENU:
 		if args.has("aircraft"):app.home.model=next_plan.aircraft

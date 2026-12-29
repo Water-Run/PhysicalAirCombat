@@ -298,6 +298,8 @@ func draft()->Dictionary:
     if selected.aircraft!=plan.aircraft:preload("res://loadout.gd").clear(plan)
     plan.erase("opposingWingman")
     plan.merge(selected,true)
+    if not preload("res://start_profile.gd").valid(int(plan.scenario),str(plan.get("startPreset","standard"))):
+        plan.erase("startPreset")
     return plan
 
 func _load(idx:int)->void:

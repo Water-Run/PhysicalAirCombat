@@ -4,6 +4,7 @@ const C=preload("res://carbon.gd")
 const AIRCRAFT_GUIDE=preload("res://aircraft_guide.gd")
 const AIRFIELD_GUIDE=preload("res://airfield_guide.gd")
 const TASK=preload("res://mission_types.gd")
+const START_PROFILE=preload("res://start_profile.gd")
 const MISSION:=TASK.CN
 const WEATHER:=["晴空","疏云","阴天","阵雨","强对流","台风"]
 const STORES:=["混合训练挂载","近程训练挂载","对地训练挂载","无外挂"]
@@ -379,10 +380,32 @@ func _flight() -> void:
         func(i):_select_model(aircraft_options[i]))
     pilot_choice.name="PilotAircraft"
     for i in aircraft_options.size():pilot_choice.set_item_metadata(i,aircraft_options[i])
-    _field_title(TASK.text("任务","任務","Mission"),x,top+1.*interval,w)
-    var scenario_menu:=C.field(page,TASK.names(),int(config.scenario),x,top+1.*interval+label_h,w,box,func(i):
-        config.scenario=i
-        plan_changed.emit("scenario"))
+    var presets:=START_PROFILE.choices(int(config.scenario))
+    var task_width:=w if presets.is_empty() else (w-14.)*.5
+    _field_title(TASK.text("任务","任務","Mission"),x,top+interval,task_width)
+    var scenario_menu:=C.field(page,TASK.names(),int(config.scenario),x,top+interval+label_h,task_width,box,func(i):
+        if is_instance_valid(dsh):
+            dsh.commands.dispatch("update_flight_plan",{"scenario":i},"ui")
+        else:
+            config.scenario=i
+            config.erase("startPreset")
+            plan_changed.emit("scenario"))
+    if not presets.is_empty():
+        var other:=x+task_width+14.
+        var current:=START_PROFILE.selected(config)
+        _field_title(TASK.text("起始状态","起始狀態","Start profile"),other,top+interval,task_width)
+        var choice:=C.field(page,presets.map(START_PROFILE.caption),presets.find(current),other,
+            top+interval+label_h,task_width,box,func(i):
+                if is_instance_valid(dsh):
+                    dsh.commands.dispatch("update_flight_plan",{"startPreset":presets[i]},"ui")
+                else:
+                    config.startPreset=presets[i]
+                    plan_changed.emit("startPreset"))
+        choice.name="StartPreset"
+        choice.tooltip_text=START_PROFILE.describe(current)
+        for i in presets.size():
+            choice.set_item_metadata(i,presets[i])
+            choice.get_popup().set_item_tooltip(i,START_PROFILE.describe(presets[i]))
     scenario_menu.name="Scenario"
     scenario_menu.tooltip_text=TASK.brief(int(config.scenario))
     _field_title("起降机场",x,top+2.*interval,w)
@@ -451,6 +474,15 @@ func _flight() -> void:
         C.field(page,HELP_NAMES,int(config.assistLevel),x,top+5.*interval+label_h,half,box,func(i):_value("assistLevel",i))
         _pilot_select(x+half+14.,top+5.*interval+label_h,half)
     var field:Dictionary=fields[int(config.runway)]
+    var profile:=START_PROFILE.selected(config)
+    var after:=top+5.*interval+label_h+box+12.
+    var room_left:=size.y-(159. if live else 130.)-after
+    if profile!=START_PROFILE.DEFAULT and room_left>=26.:
+        var detail:=C.label(page,START_PROFILE.describe(profile),x,after,w,minf(53.,room_left),14,C.PALE)
+        detail.name="StartProfileSummary"
+        detail.tooltip_text=detail.text
+        if room_left>=44.:detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        else:detail.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
     if live:
         C.label(page,str(config.get("weather_source","Open-Meteo · "+connection_status)),x,size.y-155.,w,25.,14,C.MUTED)
     C.divider(page,side,size.y-129.,width_)
@@ -1835,7 +1867,10 @@ func _use_plan(values:Dictionary)->void:
         return
     FIT.clear(config)
     config.erase("opposingWingman")
+    config.erase("startPreset")
     config.merge(values,true)
+    if not START_PROFILE.valid(int(config.scenario),str(config.get("startPreset","standard"))):
+        config.erase("startPreset")
     model=config.aircraft
     map_selected=false
     _navigate(0)

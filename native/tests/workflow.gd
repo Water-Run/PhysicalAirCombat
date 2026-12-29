@@ -31,6 +31,9 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
+    if app.arguments.has("--start-profile-qa"):
+        await _start_profiles()
+        return
     if app.arguments.has("--delivery-qa"):
         await _delivery()
         return
@@ -1174,6 +1177,55 @@ func _switch_fields()->void:
         if not ensure(active==1 and app.flight.ground.worker==null,"wrong airport count or stale worker"):return
         print("Field ",i," elapsed ms ",Time.get_ticks_msec()-start," worst ms ",worst," frames ",frames)
     await grab("field-switched")
+    app._quit(0 if app.error_count==0 else 1)
+
+func _start_profiles()->void:
+    var commands=app.dsh.commands
+    var editor=app.home
+    var scene:Dictionary=await commands.line("Set-FlightPlan -Aircraft F-15C -Scenario 0")
+    if not ensure(scene.ok,"cannot open free flight"):return
+    var pick:=editor.page.get_node("StartPreset") as OptionButton
+    if not ensure(pick.item_count==4 and pick.selected==0,"free flight preset count"):return
+    pick.select(3)
+    pick.item_selected.emit(3)
+    await grab("start-high",7)
+    if not ensure(app.selection.get("startPreset")=="high","UI and agent preset mismatch"):return
+    var menu:=editor.page.get_node("Scenario") as OptionButton
+    menu.item_selected.emit(2)
+    if not ensure(int(app.selection.scenario)==2 and not editor.page.has_node("StartPreset") and
+            not app.selection.has("startPreset"),"air choice leaked into ground start"):return
+    var wrong:Dictionary=await commands.line("Set-FlightPlan -StartPreset high")
+    if not ensure(not wrong.ok and app.selection.scenario==2,"accepted incompatible preset"):return
+    var sim:RefCounted=ClassDB.instantiate("FlightRuntime")
+    if not ensure(sim.open(app.data_root),"native start unavailable"):return
+    var count:=0
+    for task in [0,4,8]:
+        for key in preload("res://start_profile.gd").choices(task):
+            var result:Dictionary=await commands.dispatch("update_flight_plan",{"scenario":task,"startPreset":key},"agent")
+            if not ensure(result.ok,"preset selection "+str(key)):return
+            var cfg:Dictionary=app._normalize(app.selection)
+            preload("res://start_profile.gd").apply(app.selection,cfg)
+            var packet:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"start","config":cfg})))
+            if not ensure(packet.ok and not packet.state.wow,"start rejected "+str(key)):return
+            if key=="standard":
+                if not ensure(not cfg.has("airStart"),"default conditions overridden"):return
+            else:
+                var height:float=cfg.airStart.height+app.fields[int(cfg.runway)].alt
+                if not ensure(absf(packet.state.tas-cfg.airStart.speed)<3. and absf(packet.state.altitude-height)<4.,
+                        "initial state "+str([key,packet.state.tas,packet.state.altitude,height])):return
+            count+=1
+    sim.close()
+    var choice:Dictionary=await commands.line("Set-FlightPlan -Scenario 0 -StartPreset high")
+    if not ensure(choice.ok,"high cruise command"):return
+    editor.primary.pressed.emit()
+    for i in 3600:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL and app.frame.state.altitude>10000. and app.frame.state.tas>200.,
+        "actual high cruise launch"):return
+    if not ensure(app.tape.rerun_config().airStart==app.run_config.airStart,"air start lost on tape"):return
+    await grab("start-high-flight",5)
+    print("START PROFILES COMPLETE ",count," cases ",app.frame.state.altitude," m ",app.frame.state.tas," m/s")
     app._quit(0 if app.error_count==0 else 1)
 
 func _trial_library()->void:

@@ -744,6 +744,8 @@ func conditions()->Dictionary:
     var params:=draft.duplicate(true)
     params.fuel=params.testFuel*.01
     params.scenario=0
+    params.erase("startPreset")
+    params.erase("airStart")
     params.players=1
     params.assistLevel=0
     params.assist=false
