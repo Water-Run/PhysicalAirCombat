@@ -12,7 +12,7 @@ static func at_site(frame:Dictionary,preview_point:Array,preview_ground:float,pr
         frame.own.position[2]=preview_ground+float(frame.state.agl)
         frame.own.angles[2]=preview_heading
     else:
-        frame.own.angles=[0.,0.,preview_heading]
+        frame.own.angles[2]=preview_heading
         frame.state.agl=maxf(0.,preview_point[2]-preview_ground)
     frame.state.heading=preview_heading
     frame.state.altitude=frame.own.position[2]

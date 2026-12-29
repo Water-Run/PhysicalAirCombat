@@ -164,7 +164,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "update_settings",
 		"category": "settings",
-		"description": "修改并立即保存模拟器设置。支持：frame_limit(0不限帧或20-500 FPS), vsync(bool), quality(0-3), resolution(0.55-1.25), taa(bool), fov(43-90), volume/bgm/ui_gain(0-1), palette(0深色/1浅色/2系统/3日出日落), accent(0-7), units(0跟随/1公制/2英制), naming(0-4), view(0-11), view_strip(int位掩码或bool切当前视角), all_vision/head_motion/axes/external_cabin/labels/edges/only_tracks/label_objects/own_marker/feedback/mirror/photo/live_weather(bool), label_distance(1-180), label_filter(0-2), label_view(0-2), backdrop(0-3), scene_location(0-6), assistLevel(0直接/1增稳/2增稳过载保护), pilotTolerance(0无限/0.5/0.85/1/1.5/2.5), environmentRate(0-200), initialHealth(0.01-1), lifeHours(0-300000), wearMode(0-2), reliability(0-3)。",
+		"description": "修改并立即保存模拟器设置。支持：frame_limit(0不限帧或20-500 FPS), vsync(bool), quality(0-3), resolution(0.55-1.25), taa(bool), fov(43-90), volume/bgm/ui_gain(0-1), palette(0深色/1浅色/2系统/3日出日落), accent(0-7), units(0跟随/1公制/2英制), naming(0-4), view(0-11), view_strip(int位掩码或bool切当前视角), all_vision/head_motion/axes/external_cabin/labels/edges/only_tracks/label_objects/own_marker/feedback/mirror/photo/live_weather(bool), label_distance(1-180), label_filter(0-2), label_view(0-2), backdrop(0-3), scene_location(0-6), assistLevel(0直接/3自动配平/4最小增稳/1增稳/5保护Ⅰ/6保护Ⅱ/2保护Ⅲ), pilotTolerance(0无限/0.5/0.85/1/1.5/2.5), environmentRate(0-200), initialHealth(0.01-1), lifeHours(0-300000), wearMode(0-2), reliability(0-3)。",
 		"parameters": {
 			"type": "object",
 			"properties": {
@@ -209,6 +209,7 @@ func _register_all(k: Node, scope) -> void:
 				"fuel": {"type": "number", "description": "内油比例 0.0 - 1.0"},
 				"fuel_kg": {"type": "number", "description": "按公斤指定内油量"},
 				"loadout": {"type": "integer", "description": "挂载预设 0-3"},
+				"opponentLoadout": {"type": "integer", "minimum": 0, "maximum": 3, "description": "对方独立挂载预设"},
 				"centerTank": {"type":"integer", "description":"独立中线油箱编码，0 为空挂"},
 				"wingTanks": {"type":"array", "items":{"type":"integer"}, "description":"独立翼下油箱左、右两项。与普通挂位共用的油箱应填在 stations"},
 				"externalFuel": {"type":"number", "description":"所有已选副油箱统一初始充填比例 0 至 1"},
@@ -419,7 +420,7 @@ func _rate(args:Dictionary)->Dictionary:
 		app.runtime_speed=float(args.rate)
 		app.accumulator=0.
 		app.hud.apps.rate_sample(0.,0.,app.runtime_speed)
-	return {"ok":true,"rate":app.runtime_speed,"physicsHz":app.frame.get("hz",480)}
+	return {"ok":true,"rate":app.runtime_speed,"physicsHz":app.frame.get("hz",540)}
 
 func requires_approval_for(tool_name: String, arguments: Dictionary) -> Dictionary:
 	if tool_name == "inject_fault":
@@ -479,7 +480,7 @@ func _inject_live_context(ctx: Dictionary) -> Dictionary:
 			lines.append("事件索引仍在生成，日志可能不完整。不能据此断言没有发生事件。")
 		if not sample.is_empty():
 			lines.append("光标在第 %d 步。可用 get_flight_telemetry 的 compare_tick 与本段录像中较早的物理步比较。只引用实际返回的链接。" % int(sample.tick))
-	lines.append("- 状态: %s | 物理主频: %d Hz" % [mode_str, int(sample.get("hz",480))])
+	lines.append("- 状态: %s | 物理主频: %d Hz" % [mode_str, int(sample.get("hz",540))])
 	if app.mode == app.State.MENU:
 		var r: Dictionary = app.fields[clampi(int(app.selection.runway), 0, maxi(0, app.fields.size() - 1))] if not app.fields.is_empty() else {}
 		lines.append("- 主页计划: 机型=%s, 任务=%s, 机场=%s(%s), 天气=%s, 时间=%.2fh, 内油=%.0f%%" % [
@@ -591,7 +592,8 @@ func _tool_get_sim_context(_args: Dictionary) -> Dictionary:
 			"wingTanks":app.selection.get("wingTanks",[0,0]),
 			"externalFuel":float(app.selection.get("externalFuel",1.)),
 			"loadout": int(app.selection.loadout),
-			"physics_hz": int(sample.get("hz",480))
+			"opponentLoadout": int(app.selection.get("opponentLoadout",0)),
+			"physics_hz": int(sample.get("hz",540))
 		}
 	}
 
@@ -644,7 +646,7 @@ func _tool_get_flight_telemetry(args: Dictionary) -> Dictionary:
 		"source": source,
 		"flight_readings_available": true,
 		"tick": int(sample.get("tick", 0)),
-		"hz": int(sample.get("hz", 480)),
+		"hz": int(sample.get("hz", 540)),
 		"time_s": s.get("time"),
 		"aircraft": str(own.get("id", "")),
 		"end_state": own.get("end"),
@@ -1178,7 +1180,8 @@ func _tool_update_settings(args: Dictionary) -> Dictionary:
 			"naming": parsed = clampi(int(parsed), 0, LABELS.OPTIONS.size() - 1)
 			"view": parsed = clampi(int(parsed), 0, CAMERA.NAMES.size() - 1)
 			"label_distance": parsed = clampi(int(parsed), 1, 180)
-			"label_filter", "label_view", "assistLevel", "wearMode": parsed = clampi(int(parsed), 0, 2)
+			"label_filter", "label_view", "wearMode": parsed = clampi(int(parsed), 0, 2)
+			"assistLevel": parsed = clampi(int(parsed), 0, 6)
 			"reliability", "backdrop": parsed = clampi(int(parsed), 0, 3)
 			"environmentRate": parsed = clampf(float(parsed), 0.0, 200.0)
 			"initialHealth": parsed = clampf(float(parsed), 0.01, 1.0)
@@ -1326,6 +1329,9 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		if int(args.get("loadout",3))!=3:
 			return {"ok":false,"error":"该机当前使用无外挂导航构型"}
 		next_plan.loadout=3
+	if args.has("opponentLoadout"):
+		next_plan.opponentLoadout = clampi(int(args.opponentLoadout),0,3)
+		changed.append("opponentLoadout=" + HOME.STORES[int(next_plan.opponentLoadout)])
 	if args.has("loadout"):
 		next_plan.loadout = clampi(int(args.loadout), 0, 3)
 		for field in ["stations","centerTank","wingTanks"]:next_plan.erase(field)

@@ -52,14 +52,19 @@ func lines(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int,tint:Co
     canvas.draw_set_transform(Vector2.ZERO)
 
 func names(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int,labels:Array[Rect2])->void:
-    if canvas.size.y/scale>225000.:return
+    var span:=canvas.size.y/scale
+    var occupied:={}
     var font:=C.font(0)
     for stop in stops:
         if service>=0 and (stop.size()<4 or (int(stop[3])&(1<<service))==0):continue
         var point:=origin+Vector2((stop[1]-geo.lon)*geo.east_scale,(geo.lat-stop[0])*geo.north_scale)*scale
         if not Rect2(Vector2(12.,55.),canvas.size-Vector2(24.,120.)).has_point(point):continue
+        var cell:=Vector2i(floorf(stop[1]*geo.east_scale*scale/132.),floorf(stop[0]*geo.north_scale*scale/52.))
+        if span>96000. and occupied.has(cell):continue
+        if span>225000. and stop.size()>=4 and not (int(stop[3])&1):continue
         var box:=Rect2(point-Vector2(4.,12.),Vector2(16.+font.get_string_size(stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13).x,23.))
         if box.end.x>canvas.size.x or labels.any(func(other):return box.intersects(other)):continue
+        occupied[cell]=true
         labels.append(box)
         canvas.draw_circle(point,4.,Color("17242d"))
         canvas.draw_circle(point,2.6,Color("ffe098"))

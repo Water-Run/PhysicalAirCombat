@@ -7,6 +7,10 @@ namespace aircombat {
 // Public descriptions identify the families. All dynamic coefficients
 // below are simulation fits, not certified seat specifications.
 EscapeFit fit_for(const Airframe& spec){
+    // Early ballistic seat proxy. No sustained rocket or powered
+    // righting, and the main bag needs relative airflow to extract.
+    // These parameters describe a simulation class, not a certified fit.
+    if(spec.id=="J-12")return {"早期弹道座椅 · 拟合",78.,87.,26.,13.6,0.,.66,40.,5.6,.18,.64,.84,1.35,.46,4600.,5400.,1,0.};
     if(spec.id=="Su-15TM")return {"KS-4 · 拟合",89.,87.,31.,14.15,6.8,.91,41.,5.2,.242,3.31};
     if(spec.id=="MiG-29A")return {"K-36DM",106.,91.,34.,16.1,8.7,1.19,45.,5.9,.264,3.82,.39,.65,.15,4877.,5400.,2};
     if(spec.id=="F-15C")return {"ACES II",92.,89.,31.,15.2,7.9,1.03,43.,5.7,.235,3.64,.45,1.25,1.35,4572.,9900.,1};
@@ -225,7 +229,12 @@ void World::advance_escape(AircraftSlot& a){
                 record("seat_release",a,-1,Nose,q,Weapon::none,e.person.point);
             }
         }else{
-            e.line=std::min(fit.lines,e.line+fixed_dt*(8.3+speed));
+            // A passive chute needs a trailing flow. Rising straight up
+            // pushes it back into the pack until the trajectory turns.
+            const double into_pack=std::max(0.,air.dot(e.axis));
+            const double trailing=fit.extraction_speed>0.?speed:
+                std::sqrt(std::max(0.,air.squared()-into_pack*into_pack));
+            e.line=std::min(fit.lines,e.line+fixed_dt*(fit.extraction_speed+trailing));
             if(e.line>=fit.lines){
                 // Reefing and the finite line extension limit the area that
                 // can bear load before the suspended mass slows down.

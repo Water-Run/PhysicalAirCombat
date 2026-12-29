@@ -54,6 +54,7 @@ Mission parse_mission(const json& j) {
     if(j.contains("cover"))m.cover=scalar(j.at("cover"),0.,1.);
     m.runway=optional_index(j,"runway",0,int(runways().size())-1);
     m.loadout=optional_index(j,"loadout",0,3);
+    m.opponent_loadout=optional_index(j,"opponentLoadout",0,3);
     m.players=optional_index(j,"players",1,8);
     auto& test=m.test;
     test.kind=TestConditions::Kind(optional_index(j,"sandbox",0,5));
@@ -180,7 +181,7 @@ Mission parse_mission(const json& j) {
     m.fuel=j.value("fuel",.75);
     if(j.contains("humidity"))m.humidity=scalar(j.at("humidity"),0.,100.);
     m.assist=j.value("assist",true);
-    m.assist_level=optional_index(j,"assistLevel",m.assist?2:0,2);
+    m.assist_level=optional_index(j,"assistLevel",m.assist?2:0,6);
     m.assist=m.assist && m.assist_level!=0;
     m.initial_health=scalar(j.value("initialHealth",1.),.01,1.);
     m.life_hours=scalar(j.value("lifeHours",0.),0.,300000.);
@@ -425,6 +426,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     }
     const auto& floor=a.structure.volume(Nose);
     json result={
+        {"nz",rounded(f.nz)},{"pilotState",a.escape.launched?a.escape.crew.condition():a.structure.pilot().condition()},
         {"seatedMask",a.structure.part(Nose).detached?0u:
             seat_attachments(a,[&](int tile){return floor.strain[tile]<1.f;})},
         {"cabinPa",rounded(a.cabin.pressure_pa,1.)},{"oxygenMasks",a.cabin.released},{"maskDrop",vector(a.cabin.drop)},
@@ -1101,6 +1103,53 @@ struct Session {
     std::unique_ptr<World> world;
     std::unique_ptr<AircraftSlot> stand;
     int bench_tick=0;
+    Mission bench_environment{};
+    bool in_scene=false, service_bay=false;
+    Vec reference_ground_speed{},bench_wind{};
+    AirGradient bench_gradient{};
+    double bench_alpha=0.,bench_lift=0.,bench_flaps=0.,bench_pitch=0.;
+
+    // The display rig fixes the reference pose. Weather and airspeed are
+    // taken at the displayed site, without advancing a flight or a tape.
+    void sample_approach_air(AircraftSlot& a,double time){
+        auto& f=a.flight;
+        const auto basis=a.frame();
+        const auto weather=wind_across(bench_environment,a.geo(),time,basis,a.spec.span_m,a.spec.length_m);
+        bench_wind=Vec{a.initial.wind_east_mps,0.,-a.initial.wind_north_mps}+weather.velocity();
+        bench_gradient=weather.gradient;
+        const auto air=basis.body(reference_ground_speed-bench_wind);
+        f.tas_mps=air.length();
+        f.alpha_deg=std::hypot(air.y,air.z)>.0001?std::atan2(-air.y,-air.z)/radians:0.;
+        f.beta_deg=f.tas_mps>.0001?std::atan2(air.x,std::hypot(air.y,air.z))/radians:0.;
+        const double rho=f.static_pressure_pa/(287.05*std::max(150.,273.15+f.static_air_c));
+        f.qbar_pa=.5*rho*air.squared();
+        f.mach=f.tas_mps/std::max(1.,f.sound_mps);
+        f.cas_mps=f.tas_mps*std::sqrt(rho/1.225);
+        f.east_mps=reference_ground_speed.x;
+        f.climb_mps=reference_ground_speed.y;
+        f.north_mps=-reference_ground_speed.z;
+    }
+
+    void bench_forces(AircraftSlot& a,const Actuators& drive){
+        if(!in_scene)return;
+        auto& f=a.flight;
+        const auto& spec=a.spec;
+        const double pressure_area=f.qbar_pa*spec.area_m2;
+        const double cl=spec.plan.lift(f.alpha_deg);
+        // Transfer control increments to the same equilibrium as the
+        // trimmed flight. The stand reacts to any unbalanced resultant.
+        const double clean=a.initial.airborne?bench_lift+cl-spec.plan.lift(bench_alpha):cl;
+        const double high_lift=.51*(drive.flaps-bench_flaps);
+        const double pitch=-.078*(drive.pitch-bench_pitch);
+        f.aero_normal_n=pressure_area*(clean+high_lift+pitch+drive.aero.lift_delta);
+        f.aero_roll_nm=pressure_area*spec.span_m*(drive.aero.roll_delta+drive.aero.roll_bias*cl);
+        f.aero_drag_n=pressure_area*(.02+spec.plan.induced*clean*clean+drive.aero.drag);
+        f.aero_force={0.,f.aero_normal_n,f.aero_drag_n};
+        f.aero_pitch_nm=pressure_area*spec.plan.mean_chord*drive.aero.pitch_bias;
+        f.aero_yaw_nm=pressure_area*spec.span_m*drive.aero.yaw_bias;
+        f.nz=std::cos(f.pitch_deg*radians);
+        f.acceleration={0.,gravity*f.nz,0.};
+    }
     FragmentView visible;
     std::vector<double> sites;
     std::string result,record_members;
@@ -1173,18 +1222,62 @@ struct Session {
             s.longitude_deg=runways()[m.runway].threshold.lon;
             s.ground_m=runways()[m.runway].threshold.alt;
             s.altitude_m=s.ground_m+3.+airframe(s.aircraft).gear_height_m;s.heading_deg=0.;
+            in_scene=request.contains("site");
+            service_bay=request.value("maintenance",false) && !in_scene;
+            bench_environment=m;
+            bench_gradient={};bench_wind={};
+            if(in_scene){
+                const auto& site=request.at("site");
+                s.latitude_deg=scalar(site.at("lat"),-90.,90.);
+                s.longitude_deg=scalar(site.at("lon"),-180.,180.);
+                s.ground_m=scalar(site.at("ground"),-500.,12000.);
+                s.altitude_m=scalar(site.at("altitude"),-500.,32000.);
+                s.heading_deg=wrap_deg(scalar(site.at("heading"),-720.,720.));
+                s.temperature_c=m.temperature;
+                s.pressure_hpa=m.pressure_msl;
+                s.observed_air=m.measured;
+                const auto breeze=prevailing_speed(m.weather);
+                s.wind_north_mps=m.measured?m.wind_north:-.741*breeze;
+                s.wind_east_mps=m.measured?m.wind_east:.671*breeze;
+                s.hot=s.airborne || !site.value("cold",false);
+                if(s.airborne){
+                    s.tas_mps=scalar(site.at("speed"),1.,600.);
+                    s.starting_power=.485;
+                    if(s.gear_down)s.climb_mps=-.052336*s.tas_mps;
+                    if(s.fuel>.01)if(auto trimmed=Dynamics::trim(model_root,s,balanced_air))s=*trimmed;
+                }else s.tas_mps=0.;
+            }
             auto next=std::make_unique<AircraftSlot>(0,0,Control::computer,model_root,s,m);
             auto& f=next->flight;
             // The ground start has already placed the body on the actual
             // tyre support line. A level stand would bury an extended nose
             // strut and lift the main gear on nose-high aircraft.
-            f.tas_mps=f.mach=f.qbar_pa=f.cas_mps=f.alpha_deg=f.roll_deg=0.;
-            if(s.airborne)f.pitch_deg=0.;
-            f.north_mps=f.climb_mps=f.east_mps=f.p_rad_s=f.q_rad_s=f.r_rad_s=0.;
-            f.aero_normal_n=f.aero_roll_nm=f.aero_pitch_nm=f.aero_yaw_nm=f.aero_drag_n=0.;
+            f.p_rad_s=f.q_rad_s=f.r_rad_s=0.;
             f.nz=1.;f.wow=false;
+            if(!in_scene || !s.airborne){
+                f.tas_mps=f.mach=f.qbar_pa=f.cas_mps=f.alpha_deg=f.beta_deg=f.roll_deg=0.;
+                if(s.airborne)f.pitch_deg=0.;
+                f.north_mps=f.climb_mps=f.east_mps=0.;
+                f.aero_normal_n=f.aero_roll_nm=f.aero_pitch_nm=f.aero_yaw_nm=f.aero_drag_n=0.;
+                f.aero_force={};
+            }
+            if(service_bay){
+                next->commands.run.fill(false);
+                for(auto& engine:f.engines){engine={};engine.egt_c=f.static_air_c;}
+            }
+            reference_ground_speed=next->velocity();
+            bench_alpha=f.alpha_deg;
+            bench_lift=f.qbar_pa>1.?f.aero_normal_n/(f.qbar_pa*next->spec.area_m2):0.;
+            if(in_scene && s.airborne && std::abs(bench_lift)<.001)
+                bench_lift=next->spec.plan.lift(bench_alpha);
+            if(in_scene)sample_approach_air(*next,0.);
             auto controls=next->systems.state().controls;
             controls.mounts_kg=s.mounts_kg;
+            bench_flaps=controls.flaps;bench_pitch=controls.pitch;
+            if(in_scene || service_bay){
+                next->structure.aerodynamics(f,next->systems.state(),next->elastic.state(),controls,bench_gradient,0.);
+                bench_forces(*next,controls);
+            }
             next->elastic.equilibrate(f,controls,next->structure.wing_integrity());
             // A static display does not run the JSB suspension transient.
             // Resolve the same support compression at the selected mass.
@@ -1225,13 +1318,15 @@ struct Session {
                 a.input.pose.reset();
             }
             a.commands.stick=a.mobile.update(a.life,fixed_dt,a.input.touch);
-            a.commands.stick.throttle=0.;
+            a.commands.stick.throttle=in_scene && a.initial.airborne?a.initial.starting_power:0.;
+            if(in_scene)sample_approach_air(a,a.life);
             a.canopy+=std::clamp(a.canopy_target-a.canopy,-.224*fixed_dt,.224*fixed_dt);
             a.commands.landing_selection=a.landing_lights;
             a.commands.taxi_selection=a.taxi_lights;
             auto drive=a.systems.update(a.flight,a.commands,a.structure.effects());
             drive.mounts_kg=a.avionics.suspended();
-            a.structure.aerodynamics(a.flight,a.systems.state(),a.elastic.state(),drive,{},a.sweep);
+            a.structure.aerodynamics(a.flight,a.systems.state(),a.elastic.state(),drive,bench_gradient,a.sweep);
+            bench_forces(a,drive);
             a.align_stores(drive);
             a.elastic.step(a.flight,drive,a.structure.wing_integrity());
             a.leg_travel.fill(a.systems.state().controls.gear);
@@ -1253,6 +1348,10 @@ struct Session {
         }
         json out={{"ok",true},{"tick",bench_tick},{"own",pose(a)},{"state",instruments(a)}};
         if(!a.initial.airborne)out["own"]["parkedSupport"]=true;
+        if(in_scene){
+            out["state"]["wind"]={-bench_wind.z,bench_wind.x,bench_wind.y};
+            out["state"]["wow"]=!a.initial.airborne;
+        }
         if(a.escape.fitted && request.contains("config")){
             const auto fit=fit_for(a.spec);
             out["seat"]={{"label",fit.label},{"mass",fit.chair},{"boost",fit.burn_time},

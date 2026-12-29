@@ -59,7 +59,7 @@ func open(plan:Dictionary,airports:Array,terrain:Texture2D,sim:RefCounted)->void
     var side:=clampf(.262*w,264.,337.)
     C.divider(self,l,t,w,h,C.PANEL)
     C.label(self,"地图选点",l+22.,t+7.,175.,45.,23,C.INK,1)
-    C.label(self,"左键选点   ·   拖箭头转向   ·   右键平移   ·   滚轮缩放",l+188.,t+9.,w-288.,42.,16,C.MUTED)
+    C.label(self,"左键选点   ·   拖箭头转向   ·   左右键平移   ·   滚轮缩放",l+188.,t+9.,w-288.,42.,16,C.MUTED)
     C.button(self,"",l+w-53.,t+6.,43.,44.,close,"ghost","close")
     C.place(self,chart,l+1.,t+60.,w-side-1.,h-61.)
     var origin:=GEO.new()
@@ -233,7 +233,7 @@ func point_event(e:InputEvent)->bool:
             return false
         dragging=dragging or press.distance_to(point)>4.
         if turning and dragging:_turn(point)
-        return turning or e is InputEventMouseMotion
+        return turning or (e is InputEventMouseMotion and not dragging)
     if turning:
         if not e.canceled and (dragging or press.distance_to(point)>4.):_turn(point)
         turning=false

@@ -41,7 +41,7 @@ const BASICS:=[
     "相同真空速下，空气密度下降会减小动压。试着在不同高度比较舵面响应。",
     "顺风可以增加地速。查看飞行数据时先看清读数使用的是地速还是真空速。",
     "山地飞行时同时观察海拔和离地高度。两者的差就是当前位置的地面标高。",
-    "航图按住右键拖动平移，滚轮缩放。左键双击回到本机附近。",
+    "航图按住左键或右键拖动平移，滚轮缩放。左键双击回到本机附近。",
     "在手册里输入机场代码，再从不同跑道端观察同一片地形。",
     "手册和设置左上方的箭头可以收起目录，为图鉴和地图留出空间。",
     "切换机型后先核对内油百分比。同为半油，不同机型带上的燃油质量可能差很大。",
@@ -144,7 +144,7 @@ func populate(fleet:Dictionary,fields:Array,id:String="")->void:
             var angle:=deg_to_rad(bank)
             var radius:float=speed*speed/(9.80665*tan(angle))
             add("转弯练习","理想协调平飞转弯，真空速 %s、坡度 %d° 时，半径约 %.2f 千米，过载约 %.2f g。"%[SPD.format_speed(speed,id,1),bank,radius*.001,1./cos(angle)])
-        for rate in [30,60,120,180,240,360,480,720]:
+        for rate in [30,60,120,180,240,360,480,540,720]:
             add("回放读数","以 %s 匀速飞行，%d Hz 的记录中每一步约移动 %.2f 米。细小接触可能发生在两步之间。"%[SPD.format_speed(speed,id,1),rate,float(speed)/rate])
 
 func pick()->Array:

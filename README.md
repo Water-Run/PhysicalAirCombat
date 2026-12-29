@@ -1,6 +1,6 @@
 # PhysicalAirCombat
 
-[开始飞行](docs/quick-flight.md)　·　[图文手册](docs/README.md)　·　[机队与仿真基线](docs/simulation-grade.md)　·　[本版说明](docs/2026.12.29.3.md)　·　[五轮进度](docs/status.md)　·　[构建](#从源码构建)
+[开始飞行](docs/quick-flight.md)　·　[图文手册](docs/README.md)　·　[机队与仿真基线](docs/simulation-grade.md)　·　[本版说明](docs/2026.12.29.4.md)　·　[五轮进度](docs/status.md)　·　[构建](#从源码构建)
 
 PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟器。飞机在同一套受力与系统状态下运动。座舱仪表、机外活动件、声音和回放分别展示这次飞行的不同侧面。
 
@@ -82,7 +82,7 @@ PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟�
 | --- | --- |
 | ![从左后方看 737 中段受损和局部闪燃](docs/media/flight/crossing-00396-01.webp)<br>*图 11　第 396 步，近侧蒙皮已经破开，尾段尚在机身附近。* | ![从水平世界机位看两段之间的空隙](docs/media/flight/crossing-00680-00.webp)<br>*图 12　第 680 步，水平机位下能看到两个舱段之间的空隙。* |
 
-「测试」提供 8 类 86 项预设。单机新架次每秒推进 480 个物理步，接触事件还能记录在一步中的什么位置。换一个起始高度、油量或接触角度，查看[材料与断裂](docs/simulation/damage.md)和[回放](docs/simulation/replay.md)，可以查出两次结果最早从哪里分开。
+「测试」提供 8 类 86 项预设。单机新架次每秒推进 540 个物理步，接触事件还能记录在一步中的什么位置。换一个起始高度、油量或接触角度，查看[材料与断裂](docs/simulation/damage.md)和[回放](docs/simulation/replay.md)，可以查出两次结果最早从哪里分开。
 
 ## 沿海峡找一条航线
 

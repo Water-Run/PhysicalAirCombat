@@ -8,6 +8,7 @@ const DEFAULT:="standard"
 const LABELS:={
     "standard":["标准开场","標準開場","Standard"],
     "map":["地图选点…","地圖選點…","Pick on map…"],
+    "sanming":["三明沙县机场上空","三明沙縣機場上空","Over Sanming Shaxian"],
     "wuyi":["武夷山","武夷山","Wuyi Mountains"],
     "ming":["闽江上游","閩江上游","Upper Min River"],
     "bay":["厦门湾","廈門灣","Xiamen Bay"],
@@ -27,12 +28,14 @@ const LABELS:={
     "pair_high":["高空交会","高空交會","High meeting"],
     "pair_wide":["侧向错开","側向錯開","Lateral offset"]}
 const GROUPS:={
-    0:[DEFAULT,"low","medium","high","map","wuyi","ming","bay","matsu","penghu","east","central"],
+    0:[DEFAULT,"low","medium","high","map","sanming","wuyi","ming","bay","matsu","penghu","east","central"],
     3:[DEFAULT,"short_final","long_final"],
     TASK.FORMATION:[DEFAULT,"close","wide","stepped"],
     TASK.DUEL:[DEFAULT,"pair_low","pair_high","pair_wide"]}
 const STARTS:={
     "map":{"latitude":26.042,"longitude":119.302,"heading":85.,"height":2000.,"speed":175.},
+    # OpenStreetMap aerodrome w432047733. Only an airborne reference.
+    "sanming":{"latitude":26.4253579,"longitude":117.832308,"heading":90.,"height":1660.,"speed":176.},
     "wuyi":{"latitude":27.675,"longitude":117.895,"heading":125.,"height":1280.,"speed":169.},
     "ming":{"latitude":26.193,"longitude":118.951,"heading":104.,"height":960.,"speed":169.},
     "bay":{"latitude":24.391,"longitude":118.028,"heading":52.,"height":1250.,"speed":168.},

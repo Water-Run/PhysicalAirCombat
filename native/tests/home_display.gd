@@ -17,26 +17,21 @@ func _run()->void:
     card.expanded=false
     card.display_changed.connect(func(i:int):changes.append(i))
     card.setup("F-20",{},[],false,func(_id):pass,func():pass,.2)
-    var extra:Button=card.get_node("MoreDisplayModes")
+    check(card.display_buttons.keys()==[0,5,2,1,4],"home display order")
+    check(not card.has_node("MoreDisplayModes"),"stand modes should be direct")
     for w in [1152.,784.,560.,400.,960.]:
         card.size.x=w
-        for open in [false,true]:
-            if open:extra.pressed.emit()
-            var right:=.0
-            for id in Selector.MODEL_ORDER:
-                var b:Button=card.get_node("DisplayMode"+str(id))
-                check(b.visible==(open or id in Selector.QUICK_MODELS),"visibility "+str(id))
-                if not b.visible:continue
-                check(b.position.x>=right-.01,"horizontal spacing "+str(w)+" / "+str(id))
-                right=b.position.x+b.size.x
-            check(extra.position.x>=right-.01 and extra.position.x+extra.size.x<=card.music_button.position.x-.1,"music clearance "+str(w))
-            if open:extra.pressed.emit()
-    extra.pressed.emit()
-    card.display_buttons[1].pressed.emit()
-    extra.pressed.emit()
-    check(changes==[1] and not card.display_buttons[1].visible and card.display_mode==1,"collapsing preserves clay mode")
+        var right:=0.
+        for id in [0,5,2,1,4]:
+            var b:Button=card.get_node("DisplayMode"+str(id))
+            check(b.visible and b.position.x>=right-.01,"direct visibility and spacing "+str(id))
+            right=b.position.x+b.size.x
+            b.pressed.emit()
+            check(card.display_mode==id,"did not select "+str(id))
+        check(right<=card.music_button.position.x-.1,"music clearance "+str(w))
+    check(changes.size()==25,"one signal per selection")
     card.display_buttons[0].pressed.emit()
-    check(changes==[1,0],"return to default")
+    check(changes.back()==0,"return to default")
     var menu=Selector.new()
     root.add_child(menu)
     menu.size=Vector2(1024,768)

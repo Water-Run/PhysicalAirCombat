@@ -254,7 +254,7 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
     var new_view:=new_model or view!=viewpoint or mode!=section
     if reset:
         idle=0.
-        var result:Variant=JSON.parse_string(engine.exchange(JSON.stringify({"op":"stand","config":options,"steps":4,"parked":parked})))
+        var result:Variant=JSON.parse_string(engine.exchange(JSON.stringify({"op":"stand","config":options,"steps":4,"parked":parked,"maintenance":true})))
         if result==null or not result.get("ok",false):return false
         frame=result
         _config=options

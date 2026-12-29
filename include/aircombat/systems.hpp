@@ -52,6 +52,10 @@ struct Commands {
     std::array<bool,max_engines> run{};
     bool parking = true, gear_down = true, assist = true;
     bool limit_g = false;
+    // Keyboard/mouse response law. Zero keeps the independent AI and
+    // autopilot controller, direct input is distinguished by assist=false.
+    int augmentation_law=0;
+    double nz_rate=0.;
     double max_g = 9., min_g = -3.;
     double brake = 0, flaps = 0, speed_brake = 0;
     double elevator_trim = 0, aileron_trim = 0, rudder_trim = 0;

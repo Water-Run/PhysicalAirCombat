@@ -3,33 +3,14 @@ extends Control
 ## Read-only single-line diagrams of the two fluid circuits, the shared
 ## electrical bus and the fuel feed. Arrows reflect measured flow direction.
 const C=preload("res://carbon.gd")
-const NETWORKS:=["电气","液压","燃油"]
 var state:Dictionary
-var network:=0
-var switches:Array[Button]=[]
 var details:Array=[]
+var band:=0
 
 func setup(sample:Dictionary)->void:
     name="Subsystems"
-    for i in NETWORKS.size():
-        var button:=C.button(self,NETWORKS[i],0.,0.,1.,1.,_select.bind(i),"default","",16)
-        switches.append(button)
-    resized.connect(_layout)
-    state=sample
-    _layout()
-    _select(0)
-
-func _layout()->void:
-    var w:=minf(142.,size.x/4.)
-    for i in switches.size():
-        switches[i].position=Vector2(i*(w+3.),0.)
-        switches[i].size=Vector2(w,38.)
-    queue_redraw()
-
-func _select(i:int)->void:
-    network=i
-    for k in switches.size():C.skin(switches[k],"selected" if k==i else "default")
-    queue_redraw()
+    resized.connect(queue_redraw)
+    sync(sample)
 
 func sync(sample:Dictionary)->void:
     state=sample
@@ -46,19 +27,21 @@ func _text(t:String,x:float,y:float,w:float,px:int,ink:Color,face:=0)->void:
     draw_string(font,Vector2(x,y),t,HORIZONTAL_ALIGNMENT_LEFT,w,px,ink)
 
 func _cell(col:int,row:int,count:int,title:String,value:String,extra:String,live:bool,fault:=false)->Rect2:
-    var w:=size.x*.274
-    var pitch:=(size.y-85.)/count
-    var h:=minf(111.,pitch-9.)
+    var w:=size.x*.296
+    var pitch:=size.y/3.
+    var line:=(pitch-25.)/count
+    var h:=maxf(20.,minf(86.,line-4.))
     var left:=col*(size.x-w)*.5
-    var top:=49.+pitch*(row+.5)-h*.5
+    var top:=band*pitch+24.+line*(row+.5)-h*.5
     var r:=Rect2(left,top,w,h)
     var ink:=C.DANGER if fault else C.GOOD if live else C.MUTED
     draw_rect(r,C.BASE)
     draw_rect(r,C.RULE,false,1.)
     draw_rect(Rect2(left,top,3.,h),ink)
-    _text(title,left+12.,top+h*.27,w-22.,16,C.MUTED,1)
-    _text(value,left+12.,top+h*.60,w-22.,21,ink,2)
-    _text(extra,left+12.,top+h*.87,w-22.,14,C.INK)
+    var baseline:=top+h*.5+(5. if h<37. else -1.)
+    _text(title,left+10.,baseline,w*.51-10.,15,C.MUTED,1)
+    _text(value,left+w*.52,baseline,w*.48-6.,16,ink,2)
+    if h>=37.:_text(extra,left+10.,top+h*.5+15.,w-16.,13,C.INK)
     details.append([r,title+"  ·  "+value+"\n"+extra])
     return r
 
@@ -76,9 +59,9 @@ func _link(a:Rect2,b:Rect2,flow:float,warn:=false)->void:
 func _draw()->void:
     if state.is_empty() or size.y<150.:return
     details.clear()
-    draw_rect(Rect2(Vector2(0,44),Vector2(size.x,size.y-44.)),Color(C.BASE,.38))
-    var note:="流向取自当前记录，灰线表示无流量。"
-    if network==0 and state.has("electrical"):
+    var notes:=["","",""]
+    band=0
+    if state.has("electrical"):
         var e:Dictionary=state.electrical
         var gen:=_cell(0,0,2,"发电机","%.2f kW"%(e.generatorW*.001),"源端 %.1f V"%e.sourceV,e.generatorW>1.)
         var bat:=_cell(0,1,2,"蓄电池 · "+("放电" if e.batteryA>0. else "充电" if e.batteryA<0. else "待机"),"%+.2f A"%e.batteryA,
@@ -90,8 +73,9 @@ func _draw()->void:
         _link(bat,bus,e.batteryA)
         _link(bus,load_node,e.loadW)
         _link(bus,shorted,e.faultA,e.faultA>.01)
-        note="电池正电流为放电，负电流为充电。剩余储能 %.1f kJ"%(e.storedJ*.001)
-    elif network==1 and state.has("hydraulics"):
+        notes[0]="电池正电流为放电，负电流为充电。剩余储能 %.1f kJ"%(e.storedJ*.001)
+    band=1
+    if state.has("hydraulics"):
         var h:Dictionary=state.hydraulics
         for i in 2:
             var pump:=_cell(0,i,2,"%d 号泵组"%(i+1),"%.3f L/s"%state.pumpLps[i],"液压功率 %.1f W"%h.pumpW[i],state.pumpLps[i]>0.)
@@ -101,8 +85,9 @@ func _draw()->void:
                 "回流 %.3f    欠供 %.3f L/s"%[h.returnLps[i],h.unmetLps[i]],h.actuatorLps[i]>0.,h.unmetLps[i]>.001)
             _link(pump,rail,state.pumpLps[i])
             _link(rail,actuator,h.actuatorLps[i])
-        note="液压油存量 %.2f / %.2f L    回流功率 %.1f / %.1f W    压力以额定值为基准。"%[h.inventoryL[0],h.inventoryL[1],h.returnW[0],h.returnW[1]]
-    elif network==2 and state.get("tanks",[]).size()>=3:
+        notes[1]="液压油存量 %.2f / %.2f L    回流功率 %.1f / %.1f W    压力以额定值为基准。"%[h.inventoryL[0],h.inventoryL[1],h.returnW[0],h.returnW[1]]
+    band=2
+    if state.get("tanks",[]).size()>=3:
         var flow:=0.
         var leak:=0.
         for engine in state.engines:flow+=float(engine.flow)
@@ -115,6 +100,9 @@ func _draw()->void:
             _link(port,supply,tank.pressure if tank.open else 0.)
         var burners:=_cell(2,0,1,"发动机合计","%.1f kg/h"%flow,"%d 台发动机"%state.engines.size(),flow>0.)
         _link(supply,burners,flow)
-        note="左侧连线表示油路接通且有供压。右侧为各发动机实际耗油量之和。"
-    else:note="这份记录缺少相应的子系统数据。"
-    _text(note,10.,size.y-10.,size.x-20.,15,C.MUTED)
+        notes[2]="左侧连线表示油路接通且有供压。右侧为各发动机实际耗油量之和。"
+    for i in 3:
+        var y:=size.y*i/3.
+        draw_line(Vector2(0.,y),Vector2(size.x,y),C.RULE)
+        _text(["电气","液压","燃油"][i],2.,y+17.,60.,16,C.PALE,1)
+        _text(notes[i] if notes[i]!="" else "记录缺少该系统数据",70.,y+17.,size.x-76.,13,C.MUTED)

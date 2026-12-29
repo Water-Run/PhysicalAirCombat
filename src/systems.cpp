@@ -426,7 +426,22 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     // Pilot and augmentation commands act on surfaces, never on attitude.
     double pitch = y, roll = x, yaw = rudder;
     const bool airborne = !f.wow && f.tas_mps>48;
-    if (in.assist && state_.powered && airborne) {
+    if (in.assist && state_.powered && airborne && (in.augmentation_law==3 || in.augmentation_law==4)) {
+        // Trim only when the pitch control has been released, never treat
+        // a banked turn as a demand to level the wings.
+        const double neutral=unit(1.-std::abs(y)/.12);
+        if(neutral>0. && actuation>.4 && std::abs(f.roll_deg)<30. && std::abs(f.q_rad_s)<.09)
+            pitch_integral_=std::clamp(pitch_integral_+neutral*fixed_dt*
+                std::clamp(.036*(1.-f.nz)-.13*f.q_rad_s,-.019,.019),-.175,.205);
+        pitch+=pitch_integral_;
+        if(in.augmentation_law==4){
+            pitch-=std::clamp(.29*f.q_rad_s,-.16,.16);
+            yaw-=std::clamp(.22*f.r_rad_s,-.12,.12);
+            roll-=std::clamp(.058*f.p_rad_s,-.12,.12);
+        }
+        roll_hold_=rudder_compensation_=0.;
+        pedal_coupling_=false;
+    } else if (in.assist && state_.powered && airborne) {
         const double margin = spec_.critical_aoa_deg-f.alpha_deg;
         // JSBSim's accelerometer measures body-normal specific force in
         // standard g. A local level trajectory does not read exactly 1.000 g.
@@ -447,15 +462,28 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         const double y_eff = in.limit_g
             ? (y >= 0. ? (target_g - g_base) / g_span_pos : (target_g - g_base) / 3.5)
             : y;
-        const double error = std::clamp(target_g-f.nz, -5., 6.);
+        const bool assisted_transport=in.augmentation_law!=0 &&
+            (spec_.role==Role::liner || spec_.role==Role::transport);
+        const double horizon=assisted_transport?.40:in.limit_g?.135:0.;
+        const double predicted=f.nz+horizon*in.nz_rate;
+        const double error=std::clamp(target_g-predicted,-5.,6.);
         // Dynamic-pressure-scaled rate damping keeps the inner loop well damped
         // across low-speed approach and high-qbar dash without exciting servo lag.
         const double damp_q = std::clamp(std::sqrt(16500./std::max(12000.,f.qbar_pa)), .35, 1.0);
         // Smooth C1 AoA limiter (no hard piecewise corner driving short-period ringing).
         const double aoa_t = unit((3.0 - margin) / 6.5);
         const double aoa_push = aoa_t * aoa_t * (3. - 2. * aoa_t) * .48 * arm;
-        const double raw_pitch = (y_eff*.53 + .068*error)*arm + pitch_integral_
-                               - f.q_rad_s*(.54*damp_q) - aoa_push;
+        // Map a full keyboard pull to the requested incremental normal
+        // force. The same displacement at high dynamic pressure requires
+        // more column force. A transport's much smaller manoeuvre range
+        // cannot use fighter feed-forward. Coefficients are simulator fits.
+        const double feel=assisted_transport?
+            std::clamp(f.mass_kg*gravity/(std::max(1.,f.qbar_pa)*spec_.area_m2),.04,1.):1.;
+        const double drive=assisted_transport?
+            (.205*feel*(target_g-g_base)+.14*error)*arm:
+            (y_eff*.53+.068*error)*arm;
+        const double damping=(assisted_transport?1.05:.54)*damp_q;
+        const double raw_pitch=drive+pitch_integral_-f.q_rad_s*damping-aoa_push;
         // Conditional anti-windup: freeze the integrator when saturated or rate-limited
         // in the same direction as the tracking error, or when approaching the AoA stop.
         const bool windup = (raw_pitch > .96 && error > 0.) || (raw_pitch < -.96 && error < 0.)
@@ -464,8 +492,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         if (actuation>.4 && margin>2. && !windup) {
             pitch_integral_ = std::clamp(pitch_integral_ + error*.15*fixed_dt, -.175,.205);
         }
-        pitch = (y_eff*.53 + .068*error)*arm + pitch_integral_
-              - f.q_rad_s*(.54*damp_q) - aoa_push;
+        pitch=drive+pitch_integral_-f.q_rad_s*damping-aoa_push;
         // Schedule rudder authority with dynamic pressure. The pedals keep
         // their full low-speed travel, including steering on the runway.
         const double authority=.186+.814/(1.+std::max(0.,f.qbar_pa)/4580.);

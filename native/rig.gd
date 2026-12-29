@@ -351,13 +351,16 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
         node.add_child(beam)
         landing_beams.append(beam)
         node.visible=false
+    # Centreline anti-collision lamps have no port/starboard side.
+    var fuselage_beacon:=label=="lamp" and part in [0,1,2]
+    if fuselage_beacon:label="beacon"
     if label in ["lamp","beacon"]:
         var lamp:=OmniLight3D.new()
-        lamp.light_color=Color("fff1e1") if label=="beacon" else (Color("ff2715") if side<0 else Color("15ee68"))
+        lamp.light_color=Color("ff2715") if fuselage_beacon else Color("fff1e1") if label=="beacon" else (Color("ff2715") if side<0 else Color("15ee68"))
         lamp.omni_range=2.4 if label=="beacon" else 1.19
         lamp.omni_attenuation=1.74
         lamp.light_energy=1.12 if label=="beacon" else .49
-        lamp.position=Vector3(0.,.038,0.)
+        lamp.position=Vector3(0.,-.038 if fuselage_beacon and node.position.y<0. else .038,0.)
         lamp.light_cull_mask=0xfffff & ~(4|16|REAR_VIEW.DUCT_LAYER)
         lamp.distance_fade_enabled=true
         lamp.distance_fade_begin=85.

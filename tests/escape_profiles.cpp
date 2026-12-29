@@ -48,8 +48,13 @@ Json measure(Terrain& atlas,const std::string& aircraft,int profile){
         if(s.terminal())break;
     }
     require(s.launched && s.hood_lost,"missing canopy or launch");
-    if(profile<3)require(s.separated && deploy>release && s.burn==0.,"recovery sequence");
-    if(profile==0)require(s.phase==EscapePhase::landed && s.touchdown>0.,"stationary launch");
+    const bool ballistic=aircraft=="J-12";
+    if(profile<3 && (profile!=0 || !ballistic))
+        require(s.separated && deploy>release && s.burn==0.,"recovery sequence");
+    if(profile==0){
+        require(s.touchdown>0.,"stationary launch trajectory");
+        require(s.phase==(ballistic?EscapePhase::lost:EscapePhase::landed),"stationary recovery envelope");
+    }
     if(profile==2)require(drogue>.9,"missing stabilizer");
     if(profile==3)require(!s.separated && s.person.point.alt>7000.,"high altitude delay");
     if(profile==4)require(s.phase==EscapePhase::lost,"ground clearance ignored");
@@ -70,7 +75,7 @@ int main(int argc,char** argv){
         Terrain atlas("data/terrain/strait.acd");
         const auto file="data/escape_trials.json";
         Json results=Json::object();
-        for(const char *id:{"F-15C","F-20","J-7G","MiG-29A","J-10A","J-8I","F-CK-1A","H-6N","J-12","B-52H","Mirage-2000-5","Su-15TM"}){
+        for(const char *id:{"J-12","F-15C","F-20","J-7G","MiG-29A","J-10A","J-8I","F-CK-1A","H-6N","B-52H","Mirage-2000-5","Su-15TM"}){
             auto& rows=results[id]=Json::array();
             for(int profile=0;profile<5;++profile)rows.push_back(measure(atlas,id,profile));
         }

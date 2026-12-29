@@ -179,8 +179,8 @@ class Contract(unittest.TestCase):
 
     def test_clock_and_log(self):
         self.sim.start(aircraft="F-20",environmentRate=0,pilotTolerance=0)
-        a=self.sim.frame(480,archive=True)
-        self.assertEqual(a["hz"],480)
+        a=self.sim.frame(540,archive=True)
+        self.assertEqual(a["hz"],540)
         self.assertEqual(a["state"]["time"],1)
         self.assertEqual(a["state"]["environmentTime"],0)
         self.assertEqual(a["state"]["crew"][0]["tolerance"],0)

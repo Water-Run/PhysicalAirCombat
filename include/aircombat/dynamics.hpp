@@ -12,7 +12,7 @@ namespace aircombat {
 // Menu stand / legacy solver fixtures use the historical 120 Hz clock.
 // New interactive sessions use one fixed rate, old tapes retain their own.
 inline constexpr int default_physics_hz = 120;
-inline constexpr int live_physics_hz = 480;
+inline constexpr int live_physics_hz = 540;
 inline constexpr int min_physics_hz = 30;
 inline constexpr int max_physics_hz = 720;
 extern int physics_hz;

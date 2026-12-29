@@ -85,8 +85,8 @@ static func control_loss(p:Dictionary,_s:Dictionary)->String:
         if int(part.id)==3:lost_left=true
         if int(part.id)==4:lost_right=true
     if lost_left and lost_right:return "双侧主翼脱落"
+    if lost_left or lost_right:return "左主翼脱落" if lost_left else "右主翼脱落"
     if int(p.end)==1:
-        if lost_left or lost_right:return "左主翼脱落" if lost_left else "右主翼脱落"
         for piece in p.get("damage",[]):
             if piece.detached and int(piece.id) in [1,2]:return label(int(piece.id),p.id)+"脱离"
         return "机体已失去飞行能力"
@@ -143,6 +143,10 @@ static func overall(packet:Dictionary,parts:Dictionary)->Dictionary:
     elif int(p.end)==2:
         report.verdict="入水"
         report.level=5
+    elif not critical.is_empty() and ("脱落" in report.issue or "失效" in report.issue):
+        report.verdict="重损"
+        report.reason=report.issue
+        report.level=3
     elif parts.values().any(func(item):return item.get("fire",0.)>.01):
         report.verdict="起火"
         report.level=6

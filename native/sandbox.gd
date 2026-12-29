@@ -13,6 +13,7 @@ const STORES=preload("res://trial_stores.gd")
 const PROFILE=preload("res://trial_profiles.gd")
 const OFFSET_FIELDS:=["testOffset","testVertical","testAlong"]
 var drag_state:Dictionary={}
+var position_selected:=false
 var phase_pickers:Dictionary={}
 var number_boxes:Dictionary={}
 var stores:=STORES.new()
@@ -164,7 +165,7 @@ func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_li
         C.button(self,"返回飞行计划",32.,98.,187.,48.,back.emit,"secondary","arrow--left",16)
         return
     draft=values
-    draft.physicsHz=480
+    draft.physicsHz=540
     draft.testAlong=draft.get("testAlong",0.)
     draft.erase("peerPhase")
     if draft.get("sandbox",0)==2:
@@ -481,6 +482,7 @@ func _build()->void:
         remove_child(panel)
         panel.queue_free()
     drag_state.clear()
+    position_selected=false
     number_boxes.clear()
     speed_labels.clear()
     speed_mode=-1
@@ -531,8 +533,9 @@ func _build()->void:
     reticle.draw.connect(_overlay.bind(reticle))
     preview.set_meta("overlay",reticle)
     summary=C.label(panel,"",35.,size.y-104.,left-72.,34.,18,C.PALE,2)
-    C.label(panel,"拖动橙圈或机身调位置，俯视拖橙色箭头调航向，侧视调高度。" if draft.testPair else "拖动橙圈移动目标，拖动来弹或虚线调距离和角度。滑块预览相对运动。" if draft.sandbox>1 else "按 Esc 重试或查看回放。图中显示初始姿态，损伤和飞行结果由仿真计算。",35.,size.y-66.,left-72.,35.,15,C.MUTED)
+    C.label(panel,"点选机身或橙圈后方向键微调 0.1 m，Shift 细调 0.01 m。拖箭头改航向。" if draft.testPair else "点选橙圈后用方向键微调，Shift 细调。拖来弹或虚线改距离和角度。" if draft.sandbox>1 else "按 Esc 重试或查看回放。图中显示初始姿态，损伤和飞行结果由仿真计算。",35.,size.y-66.,left-72.,35.,15,C.MUTED)
     if draft.testPair or draft.sandbox>1:
+        preview.focus_mode=Control.FOCUS_CLICK
         preview.gui_input.connect(_preview_input)
         preview.mouse_filter=Control.MOUSE_FILTER_STOP
         var change:=C.button(preview,"侧视",preview.size.x-84.,9.,74.,32.,Callable(),"dark","",15)
@@ -948,7 +951,9 @@ func _axes()->Basis:
 
 func _begin_shift(point:Vector2)->bool:
     var handle:=_handle(point)
+    position_selected=handle=="target"
     if handle.is_empty():return false
+    if position_selected:preview.grab_focus()
     var camera:=studio.camera
     var center:=_screen(other.position)
     var t:=_screen(relative_marker)
@@ -995,6 +1000,28 @@ func _finish_shift()->void:
     _refresh()
 
 func _preview_input(event:InputEvent)->void:
+    if event is InputEventKey and event.pressed and position_selected and drag_state.is_empty() and path.get("ok",false):
+        var step:=.01 if event.shift_pressed else 1. if event.ctrl_pressed else .1
+        var delta:=Vector3.ZERO
+        match event.keycode:
+            KEY_UP:delta.y=step
+            KEY_DOWN:delta.y=-step
+            KEY_LEFT:delta.x=-step
+            KEY_RIGHT:delta.x=step
+            KEY_ESCAPE:
+                position_selected=false
+                preview.release_focus()
+                preview.accept_event()
+                return
+            _:return
+        var shift:=_axes().transposed()*(studio.camera.global_basis*delta)
+        for i in 3:
+            var key:String=OFFSET_FIELDS[i]
+            draft[key]=snappedf(clampf(float(draft[key])+shift[i],-60.,60.),.001)
+        _sync_controls()
+        _refresh()
+        preview.accept_event()
+        return
     if event is InputEventMouseButton and event.button_index==MOUSE_BUTTON_LEFT:
         if event.pressed:
             if not _begin_shift(event.position):return

@@ -70,9 +70,9 @@ def validate(name, log):
         if name != f"sky-{int(preset)}-{int(seed)}" or abs(base-drawn_base)>2 or abs(top-drawn_top)>6:
             raise RuntimeError("different weather in renderer and simulator")
         return {"base_m": base, "top_m": top}
-    done = re.search(r"TRIAL COMPLETE (\d+) frames (\d+) hz 480 errors 0", log)
+    done = re.search(r"TRIAL COMPLETE (\d+) frames (\d+) hz 540 errors 0", log)
     if not done or int(done[2]) < 60:
-        raise RuntimeError("incomplete 480 Hz contact recording")
+        raise RuntimeError("incomplete 540 Hz contact recording")
     events = [(key, float(when), int(float(part))) for key, when, part in TRIAL.findall(log)]
     if [e[1] for e in events] != sorted(e[1] for e in events):
         raise RuntimeError("contact events are out of physical-time order")

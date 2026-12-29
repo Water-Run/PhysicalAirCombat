@@ -69,7 +69,8 @@ var fields:Array
 var catalog:Array=[]
 var section:=0
 var display:=0
-var model:="F-20"
+const DEFAULT_AIRCRAFT:="MiG-29A"
+var model:=DEFAULT_AIRCRAFT
 var width_:=488.
 var side:=0.
 var ready_ui:=false
@@ -90,7 +91,18 @@ const SIM_DEFAULTS:={"pilotTolerance":1.,"environmentRate":1.,"assistLevel":2,"i
     "lifeHours":0.,"wearMode":0,"reliability":0}
 const TOLERANCE:=[1.,.85,.5,1.5,2.5,0.]
 const CLOCK_SPEED:=[0.,.5,1.,3.,10.,60.,200.]
-const HELP_NAMES:=["直接操纵","增稳","增稳与过载保护"]
+# Stable stored IDs keep existing controls and recordings intact.
+const HELP_LEVELS:=[0,3,4,1,5,6,2]
+const HELP_NAMES:=["直接操纵","自动配平","最小增稳","增稳","增稳与过载保护 Ⅰ","增稳与过载保护 Ⅱ","增稳与过载保护 Ⅲ"]
+
+func _assist_field(x:float,y:float,w:float,h:float)->void:
+    var choice:=C.field(page,HELP_NAMES,maxi(0,HELP_LEVELS.find(int(config.assistLevel))),x,y,w,h,
+        func(i):_value("assistLevel",HELP_LEVELS[i]))
+    choice.name="FlightAssist"
+    choice.tooltip_text="Ⅰ 机体限制    Ⅱ 增加余量    Ⅲ 同时考虑飞行员状态"
+    for i in HELP_LEVELS.size():choice.set_item_metadata(i,HELP_LEVELS[i])
+    choice.add_theme_font_size_override("font_size",15 if w>=180. else 13)
+
 var flight_options:=false
 var appearance_open:=false
 var language_open:=false
@@ -355,24 +367,40 @@ func choice_restore(current:String,presets:Array)->void:
     var field:=page.get_node_or_null("StartPreset") as OptionButton
     if field!=null:field.select(presets.find(current))
 
+func _apply_departure(point:Dictionary,picker=null)->void:
+    if is_instance_valid(dsh):
+        var args:={"startPreset":"map","latitude":point.latitude,"longitude":point.longitude,
+            "startHeight":point.height,"startHeading":point.heading,"startSpeed":point.speed}
+        args["startMSL"]=point.get("seaLevel",false)
+        for key in ["heightPreset","speedPreset"]:
+            if point.has(key):args[key]=point[key]
+        var reply:Dictionary=await dsh.commands.dispatch("update_flight_plan",args,"ui")
+        if not reply.get("ok",false) and is_instance_valid(picker):
+            picker.refuse(str(reply.get("error","飞行计划未更新")))
+    else:
+        config.startPoint=point
+        config.startPreset="map"
+        plan_changed.emit("startPreset")
+
+func _set_location_choice(i:int,places:Array,profile:String)->void:
+    if i>=fields.size():
+        var point:Dictionary=START_PROFILE.STARTS[places[i-fields.size()]].duplicate()
+        if START_PROFILE.HEIGHTS.has(profile):
+            point.heightPreset=profile
+            point.speedPreset=profile
+        _apply_departure(START_PROFILE.resolve_point(point,config.aircraft))
+        return
+    config.runway=i
+    if START_PROFILE.selected(config)=="map" or START_PROFILE.selected(config) in places:
+        config.erase("startPoint")
+        config.startPreset=profile
+    plan_changed.emit("runway")
+
 func _pick_departure()->void:
     if get_node_or_null("StartPointMap")!=null:return
     var picker:=preload("res://start_map.gd").new()
     C.full(self,picker)
-    picker.picked.connect(func(point:Dictionary):
-        if is_instance_valid(dsh):
-            var args:={"startPreset":"map","latitude":point.latitude,"longitude":point.longitude,
-                "startHeight":point.height,"startHeading":point.heading,"startSpeed":point.speed}
-            args["startMSL"]=point.get("seaLevel",false)
-            for key in ["heightPreset","speedPreset"]:
-                if point.has(key):args[key]=point[key]
-            var reply:Dictionary=await dsh.commands.dispatch("update_flight_plan",args,"ui")
-            if not reply.get("ok",false) and is_instance_valid(picker):
-                picker.refuse(str(reply.get("error","飞行计划未更新")))
-        else:
-            config.startPoint=point
-            config.startPreset="map"
-            plan_changed.emit("startPreset"))
+    picker.picked.connect(_apply_departure.bind(picker))
     if is_instance_valid(dsh):picker.chart.dispatcher=dsh.commands.dispatch
     picker.chart.source_root=bay.data_root
     picker.open(config,fields,atlas_image,runtime)
@@ -390,12 +418,33 @@ func _flight() -> void:
     var source:=C.button(page,connection_status if live else "手动环境",x+w-200.,79. if tight else 94.,200.,43.,
         func():plan_changed.emit("environment"),"selected" if live else "default","cloud",16)
     source.tooltip_text="按所选机场获取 Open-Meteo 天气和当地时间。点击切换手动或联网。"
-    _field_title("驾驶机型",x,top,w)
-    var pilot_choice:=C.field(page,aircraft_options.map(LABELS.title),aircraft_options.find(config.aircraft),x,top+label_h,w,box,
+    var has_opponent:=int(config.scenario) in TASK.SINGLES or int(config.scenario) in TASK.PAIRS
+    var pilot_w:=w if not has_opponent else (w-14.)*.59
+    _field_title("驾驶机型",x,top,pilot_w)
+    if has_opponent:
+        var fit_width:=w-pilot_w-14.
+        _field_title("对方挂载",x+pilot_w+14.,top,fit_width)
+        var other_fit:=C.field(page,STORES,clampi(int(config.get("opponentLoadout",0)),0,3),
+            x+pilot_w+14.,top+label_h,fit_width,box,func(i):config.opponentLoadout=i)
+        other_fit.name="OpponentLoadout"
+        other_fit.tooltip_text="只用于电脑控制的对方飞机，按对应机型可用挂点安装。"
+    var pilot_choice:=C.field(page,aircraft_options.map(LABELS.title),aircraft_options.find(config.aircraft),x,top+label_h,pilot_w,box,
         func(i):_select_model(aircraft_options[i]))
     pilot_choice.name="PilotAircraft"
     for i in aircraft_options.size():pilot_choice.set_item_metadata(i,aircraft_options[i])
     var presets:=START_PROFILE.choices(int(config.scenario))
+    var places:Array=[]
+    var start_key:=START_PROFILE.selected(config)
+    var from_map:=false
+    var current:=start_key
+    if int(config.scenario)==0:
+        places=presets.slice(5)
+        presets=presets.slice(0,4)
+        from_map=start_key=="map" or start_key in places
+        if from_map:
+            var point:Dictionary=config.get("startPoint",START_PROFILE.STARTS[start_key])
+            current=str(point.get("heightPreset","standard"))
+            if current not in presets or current!=point.get("speedPreset",""):current="standard"
     var task_width:=w if presets.is_empty() else (w-14.)*.5
     _field_title(TASK.text("任务","任務","Mission"),x,top+interval,task_width)
     var scenario_menu:=C.field(page,TASK.names(),int(config.scenario),x,top+interval+label_h,task_width,box,func(i):
@@ -407,13 +456,21 @@ func _flight() -> void:
             plan_changed.emit("scenario"))
     if not presets.is_empty():
         var other:=x+task_width+14.
-        var current:=START_PROFILE.selected(config)
         _field_title(TASK.text("起始状态","起始狀態","Start profile"),other,top+interval,task_width)
         var choice:=C.field(page,presets.map(START_PROFILE.caption),presets.find(current),other,
             top+interval+label_h,task_width,box,func(i):
-                if presets[i]=="map":
-                    choice_restore.call_deferred(current,presets)
-                    _pick_departure()
+                if from_map:
+                    var point:Dictionary=config.get("startPoint",START_PROFILE.STARTS[start_key]).duplicate()
+                    if presets[i]=="standard":
+                        point.erase("heightPreset")
+                        point.erase("speedPreset")
+                        point.erase("seaLevel")
+                        point.height=START_PROFILE.STARTS.map.height
+                        point.speed=START_PROFILE.STARTS.map.speed
+                    else:
+                        point.heightPreset=presets[i]
+                        point.speedPreset=presets[i]
+                    _apply_departure(START_PROFILE.resolve_point(point,config.aircraft))
                     return
                 if is_instance_valid(dsh):
                     dsh.commands.dispatch("update_flight_plan",{"startPreset":presets[i]},"ui")
@@ -429,7 +486,7 @@ func _flight() -> void:
     scenario_menu.tooltip_text=TASK.brief(int(config.scenario))
     var flexible:=int(config.scenario)==0
     var width_airfield:=w-(114. if flexible else 0.)
-    _field_title("参考机场" if flexible and START_PROFILE.selected(config) in ["wuyi","ming","bay","matsu","penghu","east","central","map"] else "起降机场",x,top+2.*interval,width_airfield)
+    _field_title("参考机场" if from_map else "起始地点" if flexible else "起降机场",x,top+2.*interval,width_airfield)
     if flexible:
         var pin:=C.button(page,"选点",x+width_airfield+8.,top+2.*interval+label_h,106.,box,_pick_departure,"secondary","map",16)
         pin.name="MapStart"
@@ -437,7 +494,15 @@ func _flight() -> void:
     var names:=[]
     for r in fields:
         names.append("%s     %s   /   %s"%[r.name,r.id,r.end])
-    C.field(page,names,int(config.runway),x,top+2.*interval+label_h,width_airfield,box,func(i):config.runway=i;plan_changed.emit("runway"))
+    for place in places:names.append(START_PROFILE.caption(place))
+    var airport:=C.field(page,names,int(config.runway),x,top+2.*interval+label_h,width_airfield,box,
+        _set_location_choice.bind(places,current))
+    airport.name="StartLocation"
+    airport.allow_reselect=true
+    if from_map:
+        airport.add_theme_color_override("font_color",C.MUTED)
+        airport.self_modulate=Color(.7,.7,.7)
+        airport.tooltip_text="正在使用选点坐标。重新选择机场可切回跑道起点。"
     var half:=(w-14.)*.5
     _field_title("天气",x,top+3.*interval,half)
     _field_title("当地时间",x+half+14.,top+3.*interval,half)
@@ -483,14 +548,14 @@ func _flight() -> void:
         if task in TASK.SINGLES:
             C.field(page,pool.map(LABELS.short_name),pool.find(config.opponent),x,top+5.*interval+label_h,half,box,
                 func(i):config.opponent=pool[i]).name="ScenarioOpponent"
-            C.field(page,HELP_NAMES,config.assistLevel,x+half+14,top+5.*interval+label_h,half,box,func(i):_value("assistLevel",i))
+            _assist_field(x+half+14,top+5.*interval+label_h,half,box)
         else:
             C.field(page,catalog.map(LABELS.short_name),catalog.find(config.wingman),x,top+5.*interval+label_h,half,box,func(i):config.wingman=catalog[i])
             C.field(page,catalog.map(LABELS.short_name),catalog.find(config.opponent),x+half+14.,top+5.*interval+label_h,half,box,func(i):config.opponent=catalog[i])
     else:
         _field_title("键鼠飞行辅助",x,top+5.*interval,half)
         _field_title("飞行员过载耐受",x+half+14.,top+5.*interval,half)
-        C.field(page,HELP_NAMES,int(config.assistLevel),x,top+5.*interval+label_h,half,box,func(i):_value("assistLevel",i))
+        _assist_field(x,top+5.*interval+label_h,half,box)
         _pilot_select(x+half+14.,top+5.*interval+label_h,half)
     var field:Dictionary=fields[int(config.runway)]
     var profile:=START_PROFILE.selected(config)
@@ -509,6 +574,9 @@ func _flight() -> void:
         C.label(page,str(config.get("weather_source","Open-Meteo · "+connection_status)),x,size.y-155.,w,25.,14,C.MUTED)
     C.divider(page,side,size.y-129.,width_)
     var desc:="RWY %s    %d m    %03d°    ELEV %d m"%[field.end,field.length,field.heading,field.alt]
+    if from_map:
+        var point:Dictionary=config.get("startPoint",START_PROFILE.STARTS[start_key])
+        desc="%.5f° N    %.5f° E    %03d°    %.0f m %s"%[point.latitude,point.longitude,point.heading,point.height,"MSL" if point.get("seaLevel",false) else "AGL"]
     C.label(page,desc,x,size.y-128.,w,47,16,C.MUTED,2)
     primary=C.button(page,"开始飞行",side,size.y-76.,width_,76.,func():launch.emit(),"primary","arrow--right",23)
     _call_to_action(primary)
@@ -573,7 +641,7 @@ const SETTING_ITEMS:=[
     ["labels/0:label_objects","界面","标记与信息 · 显示离架挂载","导弹 离架"],
     ["labels/0:own_marker","界面","标记与信息 · 显示本机标记","本机 own marker"],
     ["labels/1:edge_detail","界面","标记与信息 · 方向箭头旁的信息","箭头 细节"],
-    ["labels/0:marker_fields","界面","标记与信息 · 标记内容","机型 距离 高度 速度"],
+    ["labels/0:marker_fields","界面","标记与信息 · 标记内容","机型 距离 高度 速度 过载 G 机体状态 飞行员状态"],
     ["labels/2:feedback","界面","标记与信息 · 命中与损伤提示","命中 受损 提示 feedback"],
     ["labels/2:feedback_level","界面","标记与信息 · 提示内容级别","简洁 部件 完整度"],
     ["labels/2:feedback_condition","界面","标记与信息 · 推送条件","本机受损 命中 严重故障"],
@@ -858,7 +926,7 @@ func _extra_settings(group:String)->void:
         "controls":
             _field_title("键鼠飞行辅助",x,169.,half)
             _focus_mark("assistLevel",x,169.,half,77.)
-            C.field(page,HELP_NAMES,int(config.assistLevel),x,198.,half,44.,func(i):_value("assistLevel",i))
+            _assist_field(x,198.,half,44.)
             C.button(page,"外设与按键",right,198.,half,44.,func():configure_inputs.emit(),"secondary","keyboard",16)
             _settings_line("显示操纵轴","axes",266.,true)
             _settings_line("陀螺仪操纵","gyro",319.,true)
@@ -1562,7 +1630,7 @@ func _hero()->void:
         C.place(page,diagram,48.,192.,side-96.,size.y-335.)
         C.label(page,"联机大厅",57.,95.,side-124.,77.,37,C.INK,1)
         C.label(page,"房间由服务器同步飞行状态。飞行员可以接管 Agent 驾驶的座位。",61.,size.y-104.,side-92.,46.,17,C.MUTED)
-        C.label(page,"WEBSOCKET   /   480 HZ",61.,size.y-60.,side-95.,36.,15,C.PALE,2)
+        C.label(page,"WEBSOCKET   /   540 HZ",61.,size.y-60.,side-95.,36.,15,C.PALE,2)
     elif section==3:
         if agent_open:
             var llm_view:=preload("res://llm_settings.gd").new()
@@ -2211,8 +2279,9 @@ func _labels()->void:
         if label_page==1:_settings_line("显示方向箭头旁的信息","edge_detail",655.)
         var y:=718. if label_page==1 else 664.
         _field_title("标记内容",x,y,w)
-        _focus_mark("marker_fields",x,y,w,77.)
-        _options_row("marker_fields",["机型","距离","高度","速度"],x,y+29.,w,4)
+        var columns:=7 if w>=950. else 4
+        _focus_mark("marker_fields",x,y,w,77. if columns==7 else 130.)
+        _options_row("marker_fields",["机型","距离","高度","速度","过载 G","机体状态","飞行员状态"],x,y+29.,w,columns)
         var reasons:=PackedStringArray()
         if preferences.only_tracks:reasons.append("仅航迹（断电仍保留目视）")
         if int(preferences.label_filter)==1:reasons.append("隐藏己方")
@@ -2220,7 +2289,7 @@ func _labels()->void:
         if int(preferences.label_view)==1:reasons.append("仅座舱显示")
         elif int(preferences.label_view)==2:reasons.append("仅机外显示")
         reasons.append("距离 ≤ %d km"%int(preferences.label_distance))
-        C.label(page,"过滤："+"  ·  ".join(reasons),x,796. if label_page==1 else 746.,w,30.,14,C.MUTED)
+        C.label(page,"过滤："+"  ·  ".join(reasons),x,y+(81. if columns==7 else 134.),w,30.,14,C.MUTED)
     else:
         _settings_line("命中与损伤提示","feedback",236.)
         var definitions:=[["提示内容","feedback_level",["简洁","含部件","时间与完整度"]],

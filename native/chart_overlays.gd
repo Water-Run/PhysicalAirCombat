@@ -20,7 +20,7 @@ const GROUPS:=["roads","rail","rail","bus","ferry"]
 # same OSM city tag. Keep that file intact, and classify administrative
 # levels before doing any cell traversal or text collision tests.
 const SIZES:=[19,20,17,15,14,13,12,13,13,12]
-const LIMITS:=[1.e12,1.e12,1.e12,330000.,103000.,41500.,11500.,64000.,90000.,6200.]
+const LIMITS:=[1.e12,1.e12,1.e12,330000.,103000.,41500.,11500.,260000.,360000.,16000.]
 const INKS:=[Color("afc8e7"),Color("fff4ce"),Color("f5fbff"),Color("b4dcff"),Color("a7dfd4"),
     Color("d0dce1"),Color("bbcbd2"),Color("64d5e1"),Color("c1a3ff"),Color("64d5e1")]
 var visible_labels:=0

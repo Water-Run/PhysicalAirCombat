@@ -461,11 +461,30 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     // so there is no competing outer bang-bang override causing limit cycles.
     average_rate=std::lerp(average_rate,(before.nz-prior_nz)/fixed_dt,-std::expm1(-fixed_dt/.10));
     prior_nz=before.nz;
-    if(keyboard_help() && mission.assist_level==2 && before.tas_mps>48. && !before.wow){
-        physical.limit_g=true;
-        physical.max_g=positive_g_limit;
-        physical.min_g=negative_g_limit;
-        physical.stick.roll*=1.-.38*saturate((std::abs(before.nz)-3.52)*.42);
+    if(keyboard_help() && !task.autopilot){
+        physical.augmentation_law=mission.assist_level;
+        physical.nz_rate=std::clamp(average_rate,-12.,12.);
+        const int law=physical.augmentation_law;
+        if((law==2 || law==5 || law==6) && before.tas_mps>48. && !before.wow){
+            // Preserve legacy level 2 as the most conservative law. Limit
+            // pilot demand through the column, never clamp aircraft nz.
+            const double reserve=law==5?.98:law==6?.92:.84;
+            const double gross=std::max(1.,before.mass_kg);
+            const double weight=std::min(1.,(spec.dry_mass+.75*spec.fuel_capacity_kg)/gross);
+            const double excess=(structural-1.)*weight*reserve;
+            positive_g_limit=1.+excess;
+            negative_g_limit=-std::min(3.,.44*spec.limit_g)*weight*reserve*std::sqrt(healthy);
+            if(law==2){
+                positive_g_limit=std::min(positive_g_limit,endurance);
+                if(pilot.tolerance>0.)
+                    negative_g_limit=std::max(negative_g_limit,1.-pilot.tolerance*(1.16+1.2*pilot.reserve));
+            }
+            physical.limit_g=true;
+            physical.max_g=positive_g_limit;
+            physical.min_g=negative_g_limit;
+            physical.stick.roll*=1.-.38*saturate((std::abs(before.nz)-.64*positive_g_limit)/
+                std::max(.5,.36*positive_g_limit));
+        }
     }
     physical.radar_load=avionics.radar && damage.radar_health>.2;
     physical.infrared_load=avionics.irst && damage.infrared_health>.2;
@@ -797,11 +816,13 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
         f.aero_force+=flow.force[i];
         torque+=flow.moment[i]+(structure.part(i).center-body.mass_center).cross(flow.force[i]);
     }
+    f.aero_drag_n=-f.aero_force.dot(air)/std::max(.01,f.tas_mps);
     f.aero_normal_n=f.aero_force.y;
     f.aero_roll_nm=-torque.z;
     f.aero_pitch_nm=torque.x;
     f.aero_yaw_nm=-torque.y;
     structure.residual(f,systems.state(),flow,&elastic);
+    equipment.update(f,systems.state(),structure,commands.gear_down);
     advance_fans();
     condition_crew();
     update_wheels();

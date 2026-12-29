@@ -69,7 +69,10 @@ func run()->void:
     pan.relative=Vector2(35.,11.)
     pan.button_mask=MOUSE_BUTTON_MASK_RIGHT
     chart._gui_input(pan)
-    expect(chart.offset==pan.relative,"map pan")
+    expect(chart.offset==pan.relative,"right map pan")
+    pan.button_mask=MOUSE_BUTTON_MASK_LEFT
+    chart._gui_input(pan)
+    expect(chart.offset==pan.relative*2.,"left map pan")
     chart.zoom_at(200.,Vector2(24.,32.))
     expect(chart.overview and chart.location_at(chart._paper().get_center())[1]>119.999,"zoom did not fit")
     print("Chart dimensions ",VIEW.edge_lengths()," passed ",not failed)

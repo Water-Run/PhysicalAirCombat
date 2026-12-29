@@ -46,7 +46,9 @@ func _gauge(v:Vector2)->void:
     draw_circle(center_+Vector2(49.*state.axes[2],62.),3.2,C.PALE)
     _text("THR",v+Vector2(155.,63.),14,C.MUTED)
     _text("%3d%%"%roundi(state.throttle*100.),v+Vector2(145.,87.),18,C.INK)
-    _text("BRK",v+Vector2(155.,122.),14,C.MUTED)
+    var parked:bool=state.get("parking",false)
+    var runup:bool=state.get("runup",false)
+    _text("驻车" if parked else "试车" if runup else "BRK",v+Vector2(155.,122.),14,C.WARN if parked or runup else C.MUTED,1)
     _text("%3d%%"%roundi(state.brake*100.),v+Vector2(145.,146.),18,C.INK)
     for i in 2:
         var level:float=state.throttle if i==0 else state.brake

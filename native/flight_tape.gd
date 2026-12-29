@@ -12,14 +12,14 @@ static func flight_sample(frame:Dictionary)->Vector4:
 const MAGIC:=0x33434150
 const HZ:=120
 const LIMIT:=64*1024*1024
-const CONFIG:=["aircraft","runway","scenario","weather","loadout","stations","fuel","assist","assistLevel",
+const CONFIG:=["aircraft","runway","scenario","weather","loadout","opponentLoadout","stations","fuel","assist","assistLevel",
     "centerTank","wingTanks","externalFuel","finalDistanceM",
     "hour","seed","weatherSeed","cover","rain","humidity","players","opponent","wingman","opposingWingman","temperature","wind_north","wind_east","pressure","pressure_msl",
     "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection",
     "testSea","testGear","testCold","testPair","testPeer","testPeerSpeed","testPeerSink","testAspect",
     "testPeerBank","testPeerPitch","testLead","testAzimuth","testElevation","testRange","testWeapon","testContact",
-    "testAlong","testRoundCount","testRoundDensity","testFlaps","testPower","testPeerGear","testPeerFlaps","testPeerPower"]
+    "testAlong","testFinalDistanceM","testTouchdown","testRoundCount","testRoundDensity","testFlaps","testPower","testPeerGear","testPeerFlaps","testPeerPower"]
 var file:FileAccess
 var reader:FileAccess
 var log_file:FileAccess
@@ -166,10 +166,12 @@ static func _number(value:Variant)->bool:
 # and legacy pressure mapping identical for every input-based comparison.
 func rerun_config()->Dictionary:
     var config:Dictionary=header.config.duplicate(true)
-    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","reliability","centerTank",
+    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","opponentLoadout","reliability","centerTank",
             "assistLevel","wearMode","day","sandbox","testWeapon","testRoundCount","testDirection"]:
         if config.has(key):config[key]=int(config[key])
     config["physicsHz"]=int(header.hz)
+    # Older input tapes fitted opponents with the lead aircraft's preset.
+    if not config.has("opponentLoadout"):config.opponentLoadout=int(config.get("loadout",0))
     # Before fixed-altitude picks, archived low starts gained height on
     # steep slopes. Preserve this behaviour only for old recorded inputs.
     if config.has("airStart") and config.airStart.has("latitude") and not config.airStart.has("fixedAltitude"):

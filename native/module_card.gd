@@ -23,9 +23,8 @@ const SELECTOR=preload("res://inspect_menu.gd")
 const RIG=preload("res://rig.gd")
 signal display_changed(index:int)
 var display_mode:=0
-var detail_open:=false
+const HOME_MODES:=[0,5,2,1,4]
 var display_buttons:Dictionary={}
-var display_extra:Button
 var music_button:Button
 var music_title:=""
 var display_left:=INF
@@ -57,22 +56,15 @@ func setup(which:String,data:Dictionary,choices:Array,map_mode:bool,change:Calla
     if not zone:
         music_button=sound
         music_title=sound.text
-        for id in SELECTOR.MODEL_ORDER:
+        for id in HOME_MODES:
             var b:=C.button(self,"",0.,21.,42.,42.,_select_display.bind(id),"dark",SELECTOR.MODEL_ICONS[id],15)
             b.name="DisplayMode"+str(id)
             b.tooltip_text="模型显示 · "+RIG.MODES[id]
             b.add_theme_constant_override("icon_max_width",19)
             display_buttons[id]=b
-        display_extra=C.button(self,">",0.,21.,36.,42.,_more_display,"dark","",18)
-        display_extra.name="MoreDisplayModes"
-        display_extra.add_theme_constant_override("icon_max_width",16)
         resized.connect(_layout_display)
         _layout_display()
     queue_redraw()
-
-func _more_display()->void:
-    detail_open=not detail_open
-    _layout_display()
 
 func _select_display(index:int)->void:
     display_mode=index
@@ -88,29 +80,21 @@ func _layout_display()->void:
     music_button.position.x=size.x-margin-music_w
     music_button.size.x=music_w
     var right:=music_button.position.x-8.
-    var n:=SELECTOR.MODEL_ORDER.size() if detail_open else SELECTOR.QUICK_MODELS.size()
-    var step:=clampf(floorf((right-margin-36.)/n),26.,43.)
-    var label_w:=74. if right-36.-step*n>=312. else 0.
-    var active_hidden:=not detail_open and display_mode in SELECTOR.DETAIL_MODELS
-    display_left=right-36.-step*n-label_w
-    var x:=display_left
-    for index in SELECTOR.MODEL_ORDER:
+    var show_text:=right-margin>=516.
+    var gap:=2.
+    var cell:=clampf(floorf((right-margin)/5.),29.,46.)
+    var widths:=[86.,119.,103.,86.,119.] if show_text else [cell,cell,cell,cell,cell]
+    display_left=right
+    for i in range(HOME_MODES.size()-1,-1,-1):
+        var index:int=HOME_MODES[i]
         var button:Button=display_buttons[index]
-        button.visible=detail_open or index in SELECTOR.QUICK_MODELS
-        if not button.visible:continue
-        var active:bool=display_mode==index
-        var label:bool=active and label_w>0.
-        button.text=RIG.MODES[index] if label else ""
-        button.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT if label else HORIZONTAL_ALIGNMENT_CENTER
-        button.position.x=x
-        button.size.x=step-1.+(label_w if label else 0.)
-        C.skin(button,"selected" if active else "dark")
-        x+=button.size.x+1.
-    display_extra.tooltip_text="收起附加模式" if detail_open else "展开几何面与白模"
-    display_extra.text="<" if detail_open else RIG.MODES[display_mode]+"  >" if active_hidden and label_w>0. else ">"
-    display_extra.position.x=x
-    display_extra.size.x=right-x
-    C.skin(display_extra,"selected" if active_hidden else "dark")
+        display_left-=widths[i]
+        button.text=RIG.MODES[index] if show_text else ""
+        button.accessibility_name=RIG.MODES[index]
+        button.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT if show_text else HORIZONTAL_ALIGNMENT_CENTER
+        button.position.x=display_left
+        button.size.x=float(widths[i])-gap
+        C.skin(button,"selected" if index==display_mode else "dark")
     queue_redraw()
 
 func _text(t:String,v:Vector2,px:int,color:Color=C.INK,weight:=0)->void:

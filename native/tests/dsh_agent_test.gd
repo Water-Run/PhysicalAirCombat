@@ -92,7 +92,7 @@ func run(subject: Node) -> void:
 	sess.create_session("QA 主页多模态回合")
 	var home_res: Dictionary = await app.dsh.loop.run_turn("HOME_FLOW: 请改设置、配歼7G并截屏", [att], "menu")
 	if not ensure(bool(home_res.get("ok", false)), "home turn failed: " + str(home_res)): return
-	if not ensure(not app.preferences.has("physicsHz") and int(app.selection.physicsHz)==480, "fixed physics clock changed"): return
+	if not ensure(not app.preferences.has("physicsHz") and int(app.selection.physicsHz)==540, "fixed physics clock changed"): return
 	if not ensure(absf(float(app.preferences.fov) - 70.0) < 0.1, "update_settings fov=70 failed"): return
 	if not ensure(bool(app.preferences.labels) == true, "update_settings labels=true failed"): return
 	if not ensure(str(app.selection.aircraft) == "J-7G", "update_flight_plan aircraft=J-7G failed: %s" % str(app.selection.aircraft)): return

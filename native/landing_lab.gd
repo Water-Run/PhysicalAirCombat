@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
-## A private 480 Hz landing run. The gauge samples every 12 solver steps.
+## A private 540 Hz landing run. The gauge samples every 12 solver steps.
 ## Neither the menu's live FlightRuntime nor the active plan is writable here.
 const SPD=preload("res://airspeed_units.gd")
 const C=preload("res://carbon.gd")
 const BAY=preload("res://bay.gd")
-const CLOCK:=480
+const CLOCK:=540
 const DURATION:=2.
 const STEP:=12
 const LIMIT:=int(CLOCK*DURATION)
@@ -221,7 +221,7 @@ func _refresh()->void:
                 values.append("%s轮载 %.2f kN"%["本次" if i==0 else "上次",results[i].trace[cursor]])
         status.text="    ·    ".join(values)
     elif not last_error.is_empty():status.text=last_error
-    elif sim!=null:status.text="试验中    %.2f / %.2f s     ·     每秒 480 个物理步"%[float(pending.tick)/CLOCK,DURATION]
+    elif sim!=null:status.text="试验中    %.2f / %.2f s     ·     每秒 540 个物理步"%[float(pending.tick)/CLOCK,DURATION]
     elif store.current.is_empty():status.text="从离地 6 m、抬头 4° 开始，记录前 2 秒。试验不会改动飞行计划。"
     else:
         var current:Dictionary=store.current

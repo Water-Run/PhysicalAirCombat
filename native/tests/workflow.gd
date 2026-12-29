@@ -737,7 +737,7 @@ func _trial(which:int)->void:
             if not ensure(model in editor.aircraft,"model absent in sandbox"):return
             editor._value("aircraft",model)
             editor._build()
-    if not ensure(int(editor.draft.physicsHz)==480,"sandbox clock drift"):return
+    if not ensure(int(editor.draft.physicsHz)==540,"sandbox clock drift"):return
     await grab("trial-%d"%which,8)
     editor.panel.get_node("LaunchTrial").pressed.emit()
     for i in 3600:
@@ -1441,7 +1441,7 @@ func _start_profiles()->void:
     var scene:Dictionary=await commands.line("Set-FlightPlan -Aircraft F-15C -Scenario 0")
     if not ensure(scene.ok,"cannot open free flight"):return
     var pick:=editor.page.get_node("StartPreset") as OptionButton
-    if not ensure(pick.item_count==12 and pick.selected==0,"free flight preset count"):return
+    if not ensure(pick.item_count==4 and pick.selected==0,"free flight preset count"):return
     pick.select(3)
     pick.item_selected.emit(3)
     await grab("start-high",7)
@@ -1500,6 +1500,15 @@ func _start_profiles()->void:
     var chosen:Dictionary=dialog.draft.duplicate()
     dialog.accept()
     if not ensure(app.selection.get("startPoint",{})==chosen,"map not retained "+str(chosen)+" "+str(app.selection)):return
+    var anchored:=editor.page.get_node("StartPreset") as OptionButton
+    anchored.item_selected.emit(2)
+    if not ensure(app.selection.startPoint.latitude==chosen.latitude and app.selection.startPoint.longitude==chosen.longitude and
+            app.selection.startPoint.height==4800. and app.selection.startPoint.heading==chosen.heading,"preset moved map point"):return
+    var reference:=editor.page.get_node("StartLocation") as OptionButton
+    if not ensure(reference.allow_reselect and reference.self_modulate.r<1.,"reference field missing"):return
+    reference.item_selected.emit(int(app.selection.runway))
+    if not ensure(not app.selection.has("startPoint") and app.selection.startPreset=="medium","airport did not restore"):return
+    editor._apply_departure(chosen)
     var wrong_site:Dictionary=await commands.line("Set-FlightPlan -Latitude 91 -Longitude 120")
     if not ensure(not wrong_site.ok and app.selection.startPoint==chosen,"invalid position accepted"):return
     var highland:Dictionary=await commands.line("Set-FlightPlan -Latitude 23.412 -Longitude 120.943 -StartHeight 600 -StartSpeed 170 -StartHeading 27")
@@ -1832,7 +1841,7 @@ func _inspect_test()->void:
     for i in 3200:
         if app.mode==app.State.LOCAL:break
         await get_tree().process_frame
-    if not ensure(app.mode==app.State.LOCAL and int(app.frame.hz)==480,"new sortie clock"):return
+    if not ensure(app.mode==app.State.LOCAL and int(app.frame.hz)==540,"new sortie clock"):return
     for pair in [[KEY_COMMA,.5],[KEY_COMMA,.25],[KEY_COMMA,.125],[KEY_COMMA,.0625],[KEY_COMMA,.03125],[KEY_COMMA,.03125],
         [KEY_PERIOD,.0625],[KEY_PERIOD,.125],[KEY_PERIOD,.25],[KEY_PERIOD,.5],[KEY_PERIOD,1.],[KEY_PERIOD,2.],[KEY_PERIOD,2.]]:
         var adjust:=InputEventKey.new()
@@ -1841,7 +1850,7 @@ func _inspect_test()->void:
         app._input(adjust)
         adjust.pressed=false
         app._input(adjust)
-        if not ensure(app.runtime_speed==pair[1] and app.frame.hz==480,"live speed keys"):return
+        if not ensure(app.runtime_speed==pair[1] and app.frame.hz==540,"live speed keys"):return
     var console_tick:int=app.frame.tick
     app.command_console.show_console()
     await app.command_console._submit("Set-SimRate 0.125")
@@ -2351,6 +2360,8 @@ func _delivery()->void:
 
 func _night_check()->void:
     var h=app.home
+    if not ensure(app.selection.aircraft=="MiG-29A" and h.model=="MiG-29A","initial aircraft mismatch"):return
+    await grab("night-default",6)
     for withheld in ["B-52H","Mirage-2000-5"]:
         if not ensure(withheld not in h.aircraft_options,"unreviewed player seat "+withheld):return
     for model in h.aircraft_options:
@@ -2386,9 +2397,8 @@ func _night_check()->void:
     var sheet=app.hud.pause_sheet
     var previous_tick:int=app.frame.tick
     sheet._change(2)
-    for page in 3:
-        sheet.networks._select(page)
-        await grab("night-network-"+str(page),3)
+    await grab("night-network-0",3)
+    if not ensure(sheet.networks.details.size()==16,"incomplete systems diagram"):return
     sheet._change(1)
     await grab("night-mass",3)
     app._command("paused_photo")

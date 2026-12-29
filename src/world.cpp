@@ -12,6 +12,8 @@ namespace aircombat {
 namespace {
 double speed(const FlightState& f){return std::hypot(f.east_mps,f.north_mps);}
 
+}
+
 AeroCondition balanced_air(const Start& start,const FlightState& flight){
     const auto& spec=airframe(start.aircraft);
     Systems systems(start);
@@ -23,7 +25,6 @@ AeroCondition balanced_air(const Start& start,const FlightState& flight){
     shape->initialize_trim(start.elevator_bias);
     shape->aerodynamics(flight,systems.state(),elastic.state(),controls,{},0.);
     return controls.aero;
-}
 }
 
 // A centred disk of parallel test particles. This is an editor layout,
@@ -259,6 +260,11 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         Avionics a;
         auto aircraft_mission=mission;
         if(!slots.empty()){
+            // Trial targets, formation pilots and remote players retain
+            // their own launch rules. The opposing AI uses its own fit.
+            if(team==1 && control==Control::computer && air_encounter(scenario) &&
+               mission.test.kind==TestConditions::Kind::off)
+                aircraft_mission.loadout=mission.opponent_loadout;
             aircraft_mission.fit.reset();
             aircraft_mission.center_tank=Weapon::none;
             aircraft_mission.wing_tanks={};
@@ -1298,7 +1304,7 @@ int encounter_steps(const AircraftSlot& a,const AircraftSlot& b,double dt){
         return std::abs(relative.dot(axis))*MaterialGrid::length/std::max(.001,dz);
     };
     const double axial=std::abs(axis_a.dot(axis_b))*std::max(stations(a,axis_a),stations(b,axis_b));
-    // Integer multiples keep common substep boundaries at 480/720 Hz.
+    // Preserve the same pressure time scale across live and legacy clocks.
     constexpr double quantum=1440.;
     const double rate=quantum*std::ceil(std::max({1.,speed/(.31*quantum),axial/quantum}));
     return std::clamp(int(std::ceil(dt*rate-1.e-9)),1,48);

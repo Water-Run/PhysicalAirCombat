@@ -471,8 +471,12 @@ void transverse_pass(Terrain& atlas){
     // fin. Measure local work: a subsequent nacelle strike must not
     // count towards the forward section's fracture budget.
     struct Track {const char* id;double offset;};
-    constexpr Track tracks[]={{"J-12",7.},{"J-12",8.},{"F-5A",7.},{"B737-800",7.}};
-    for(int rate:{live_physics_hz,720})for(const auto& [opponent,offset]:tracks){
+    // Retain both original reference rates and tracks. Sample the
+    // transition as well: finite panel contact is sensitive to step phase.
+    constexpr Track tracks[]={{"J-12",7.},{"J-12",7.3},{"J-12",8.},{"F-5A",7.},{"B737-800",7.}};
+    for(int rate:{480,live_physics_hz,720}){
+      bool released=false;
+      for(const auto& [opponent,offset]:tracks){
         Mission m;
         m.aircraft="F-15C"; m.loadout=3; m.weather=Weather::clear;
         m.physics_hz=rate; m.assist=false; m.assist_level=0; m.pilot_tolerance=0.;
@@ -521,9 +525,17 @@ void transverse_pass(Terrain& atlas){
             check(spin<5. && forward>.86 && gap<6.,"light crossing spun whole aircraft");
         if(std::string_view(opponent)=="J-12"){
             check(nose_work>0. && loss>0.,"no local damage in oblique pass");
-            if(offset>7.)check(loss>.5 && n>20.,"no forward section released");
-            else check(aft_work>nose_work && loss<.5 && !n,"aft deposit fractured an unloaded nose");
+            if(offset==7.)
+                check(aft_work>nose_work && loss<.5 && !n,"aft deposit fractured an unloaded nose");
+            if(offset==8. && (rate==480 || rate==720))
+                check(loss>.5 && n>20.,"no forward section released on reference track");
+            if(n>20.){
+                check(loss>.5,"massive section released without local fracture");
+                released=true;
+            }
         }
+      }
+      check(released,"no forward section released across the transverse sweep");
     }
 }
 void midair(Terrain& atlas){

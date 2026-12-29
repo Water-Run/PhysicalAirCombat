@@ -184,7 +184,7 @@ func _bench()->float:
                 C.PALE if i==0 else C.MUTED if items[i][j]=="—" else C.INK,0 if i==0 or j==0 else 2)
             if j!=0:txt.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
         y+=29.
-    var note:="模拟器实测，480 Hz，晴空，半油，无外挂。离轨时间从触发起算，分离与主伞时间从离轨起算。主伞充气至 96% 记为张开。横线表示在记录期内未发生。"
+    var note:="模拟器实测，540 Hz，晴空，半油，无外挂。离轨时间从触发起算，分离与主伞时间从离轨起算。主伞充气至 96% 记为张开。横线表示在记录期内未发生。"
     y=_paragraph(note,y+7.,true)
     y=_paragraph("平飞组离地 750 m，真空速分别为 77.17 和 215 m/s。高空组离地 8450 m，只记录首秒。近地组离地 20 m、坡度 160°，可对照开伞时间与地面净空。",y+6.,true)
     return y+8.

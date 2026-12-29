@@ -101,7 +101,8 @@ void retained_case(){
         FlightState f;
         f.agl_m=f.altitude_m=1400.;
         f.nz=0.;
-        for(int k=0;k<18 && !motor.detached && !motor.contained;++k)s.update(f,{},{},&flow);
+        // Apply the same 37.5 ms pulse as the original 18 steps at 480 Hz.
+        for(int k=0;k*fixed_dt<18./480. && !motor.detached && !motor.contained;++k)s.update(f,{},{},&flow);
         test(s.volume(id).lost>0 && motor.mass>0. && motor.contained==buried && motor.detached!=buried,
              "engine containment ignored remaining case or surrounding shell");
         balance(s,initial);

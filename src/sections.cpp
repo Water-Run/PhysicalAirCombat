@@ -475,8 +475,9 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double leading=slats?std::max(a.flaps,smooth(275.,1300.,q)*smooth(spec_.critical_aoa_deg*.35,
                 spec_.critical_aoa_deg*.79,base)*(1.-smooth(.89,1.21,f.mach))):0.;
     const double alpha=base*radians,beta=f.beta_deg*radians;
-    const Vec air{tas*std::sin(beta),-tas*std::sin(alpha)*std::cos(beta),
-                 -tas*std::cos(alpha)*std::cos(beta)};
+    // Numerical guards on reduced rates must never create a headwind.
+    const Vec air=Vec{std::sin(beta),-std::sin(alpha)*std::cos(beta),
+                     -std::cos(alpha)*std::cos(beta)}*f.tas_mps;
     const Vec angular{f.q_rad_s,-f.r_rad_s,-f.p_rad_s};
     auto& aero=a.aero;
     const double system_drag=std::max(0.,aero.drag-.081*(2.-wing_integrity()[0]-wing_integrity()[1]));
@@ -765,7 +766,8 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             strip.incidence=local_angle;
             strip.fraction=surviving;
             const double slope=std::clamp(normal.y,.0,1.);
-            const double flow=std::min(wash>0.?32.:1.74,section_speed2/(tas*tas));
+            const double flow=std::min(wash>0.?32.:1.74,
+                section_speed2/std::max(.0001,f.tas_mps*f.tas_mps));
             const double scale=surviving*slope*lever;
             const double w=strip.area/total;
             const double lift_weight=lift_fraction*.5*w;

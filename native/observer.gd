@@ -309,6 +309,10 @@ func toggle(scene:Node,keep_lens:=false)->void:
     photo=true
     held.clear()
 
+func pan_photo(relative:Vector2)->void:
+    orientation-=relative*.0032
+    orientation.y=clampf(orientation.y,-1.56,1.56)
+
 func input(event:InputEvent)->bool:
     if not photo:return false
     if event is InputEventKey:
@@ -317,8 +321,7 @@ func input(event:InputEvent)->bool:
             held[key]=event.pressed
             return true
     if event is InputEventMouseMotion and event.button_mask&(MOUSE_BUTTON_MASK_LEFT|MOUSE_BUTTON_MASK_RIGHT):
-        orientation-=event.relative*.0032
-        orientation.y=clampf(orientation.y,-1.56,1.56)
+        pan_photo(event.relative)
         return true
     if event is InputEventMouseButton:
         if event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:

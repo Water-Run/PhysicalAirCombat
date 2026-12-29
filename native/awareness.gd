@@ -4,6 +4,8 @@ const SPD=preload("res://airspeed_units.gd")
 const C=preload("res://carbon.gd")
 const NAMES=preload("res://designations.gd")
 const VIEW=preload("res://inspection.gd")
+const CREW_ICON=preload("res://pilot_status.gd")
+const SILHOUETTE=preload("res://silhouette.gd")
 var options:Dictionary
 var frame:Dictionary={}
 var scene:Node
@@ -112,7 +114,7 @@ func _label(text:String,where_:Vector2,col:Color,px:=16)->void:
     draw_rect(Rect2(region.position,Vector2(3.,height)),col)
     draw_string(font,region.position+Vector2(13.,height*.5+px*.36),text,HORIZONTAL_ALIGNMENT_LEFT,int(width-20.),px,C.INK)
 
-func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,alt:float,speed:float,friend_:bool,object_:bool,ident:="",bounds:=Rect2())->void:
+func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,alt:float,speed:float,friend_:bool,object_:bool,ident:="",bounds:=Rect2(),aircraft:Dictionary={})->void:
     var hue:=C.WARN if object_ else C.PALE if friend_ else C.DANGER
     var fields:=PackedStringArray()
     var f:int=options.marker_fields
@@ -121,11 +123,35 @@ func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,al
     if not object_:
         if f&4:fields.append("%d m"%roundi(alt))
         if f&8:fields.append(SPD.format_speed(speed,str(frame.own.id)))
+        if f&16:
+            if aircraft.has("nz"):fields.append("%+.2f g"%aircraft.nz)
+            elif preview:fields.append("+1.00 g")
     if inside:
         if not options.labels:return
-        if not fields.is_empty():
+        var icons:=[]
+        if not object_ and (not aircraft.is_empty() or preview):
+            var model:=str(aircraft.get("id",frame.get("id","")))
+            if f&32 and not model.is_empty():
+                var path:="res://generated/"+model+".plan.res"
+                if not SILHOUETTE.cache.has(model) and ResourceLoader.exists(path):SILHOUETTE.cache[model]=load(path)
+                if SILHOUETTE.cache.has(model):
+                    var status:={"health":aircraft.get("integrity",1.)}
+                    if aircraft.has("end"):
+                        var parts:={}
+                        for member in aircraft.get("damage",[]):parts[int(member.id)]=member
+                        status=VIEW.overall({"own":aircraft,"state":{}},parts)
+                    icons.append([SILHOUETTE.cache[model],VIEW.tint(status),31.])
+            if f&64:
+                var people:Array=aircraft.get("state",{}).get("crew",[])
+                if not people.is_empty():
+                    var pilot:Dictionary=people[0]
+                    icons.append([CREW_ICON.PILOT,VIEW.OK if CREW_ICON.inactive(pilot) else CREW_ICON.tone(pilot),19.])
+                elif aircraft.has("pilotState") or preview:
+                    var code:=int(aircraft.get("pilotState",0))
+                    icons.append([CREW_ICON.PILOT,VIEW.OK if code==0 else C.WARN if code==1 else C.DANGER,19.])
+        if not fields.is_empty() or not icons.is_empty():
             var area:=bounds if bounds.has_area() else Rect2(pos,Vector2.ZERO)
-            _callout("  ".join(fields),pos,hue,ident,area)
+            _callout("  ".join(fields),pos,hue,ident,area,icons)
         else:draw_arc(pos,4.,0.,TAU,20,Color(hue,.88),1.25,true)
         return
     if not options.edges:return
@@ -204,7 +230,8 @@ func _draw()->void:
             var speed:=Vector3(other.velocity[0],other.velocity[1],other.velocity[2]).length()
             var id:="obj"+str(other.get("id",-1)) if projectile else "air"+str(int(other.slot))
             _marker(pos,Vector2(dir.x,-dir.y),dir.z<-.001 and visible_rect.has_point(pos),title,d,other.position[2],speed,friendly,projectile,
-                id,extents.get(int(other.get("slot",-1)),Rect2(pos,Vector2.ZERO)))
+                id,extents.get(int(other.get("slot",-1)),Rect2(pos,Vector2.ZERO)),
+                frame.own.merged({"state":frame.state,"nz":frame.state.nz}) if own else other)
 
 var last_stages:Array=[]
 var last_reason:=""
@@ -276,7 +303,6 @@ func _draw_alerts(show_feedback:bool)->void:
                 _toast("重启受阻  ·  油门未回慢车",C.WARN)
                 break
     for row in critical:
-        if row[1]=="失控  ·  "+last_reason and int(frame.own.end)==0:continue
         _toast(row[1],row[2])
 
 var last_positions:Dictionary={}
@@ -318,10 +344,12 @@ func _overlap(area:Rect2)->float:
         overlap+=area.intersection(other).get_area()
     return overlap
 
-func _callout(text:String,pos:Vector2,tint:Color,ident:String,box:Rect2)->void:
+func _callout(text:String,pos:Vector2,tint:Color,ident:String,box:Rect2,icons:Array=[])->void:
     var font:=C.font(0)
     var px:=14
-    var w:=minf(size.x*.4,ceilf(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)+19.)
+    var badge_width:=0.
+    for badge in icons:badge_width+=float(badge[2])+5.
+    var w:=minf(maxf(size.x*.4,badge_width+24.),ceilf(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)+19.+badge_width)
     var dimensions:=Vector2(w,23.)
     var previous_:Array=last_positions.get(ident,[])
     var tracked:bool=not previous_.is_empty() and cycle-previous_[1]<=1
@@ -380,4 +408,12 @@ func _callout(text:String,pos:Vector2,tint:Color,ident:String,box:Rect2)->void:
     draw_arc(pos,4.,0.,TAU,20,tint,1.35,true)
     draw_rect(selected,C.FLOATING)
     draw_rect(Rect2(selected.position,Vector2(2.,23.)),tint)
-    draw_string(font,selected.position+Vector2(10.,16.5),text,HORIZONTAL_ALIGNMENT_LEFT,int(w-15.),px,C.INK)
+    var x:=selected.position.x+8.
+    for badge in icons:
+        var texture:Texture2D=badge[0]
+        var space:=float(badge[2])
+        var dim:=texture.get_size()
+        dim*=minf(space/dim.x,19./dim.y)
+        draw_texture_rect(texture,Rect2(Vector2(x+(space-dim.x)*.5,selected.position.y+(23.-dim.y)*.5),dim),false,badge[1])
+        x+=space+5.
+    draw_string(font,Vector2(x+2.,selected.position.y+16.5),text,HORIZONTAL_ALIGNMENT_LEFT,int(w-15.-badge_width),px,C.INK)

@@ -44,8 +44,8 @@ var last_mode:=State.LOCAL
 var runtime:RefCounted
 var meter:=preload("res://store_meter.gd").new()
 var data_root:=""
-var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
-    "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A"}
+var selection:={"aircraft":HOME.DEFAULT_AIRCRAFT,"runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
+    "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A","opponentLoadout":0}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
     "military_icons":0,"flight_pins":"","frame_limit":0,"vsync":false,"taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
     "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"language":"system","domestic_aliases":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
@@ -89,6 +89,7 @@ var preview_time:=0.
 var preview_distance:=22.8
 var preview_point:Array=[]
 var preview_heading:=0.
+var preview_speed:=170.
 var preview_ground:=0.
 var preview_approach:=false
 var field_wait:=false
@@ -106,6 +107,8 @@ var quick:=false
 var arguments:PackedStringArray
 var screenshot_requested:=false
 var paused_view:Dictionary={}
+var photo_selector:Control
+var photo_slash:=false
 var error_count:=0
 var binding_sheet:Control
 var runtime_speed:=1.
@@ -214,7 +217,7 @@ func _preferences()->void:
     C.apply_palette(home._light_scheme() if is_instance_valid(home) and home.ready_ui else preferences.palette==1,preferences.accent)
     layer.theme=C.theme()
     for k in HOME.SIM_DEFAULTS:selection[k]=preferences[k]
-    selection.physicsHz=480
+    selection.physicsHz=540
     selection.assist=int(selection.assistLevel)>0
     preferences.quality=clampi(preferences.quality,0,3)
     preferences.volume=clampf(preferences.volume,0.,1.)
@@ -352,7 +355,7 @@ func _boot()->void:
         _fail("未找到已注册且装有外形、座舱和飞行数据的可驾驶机型。")
         return
     if selection.aircraft not in inventory.pilots:
-        selection.aircraft=inventory.pilots[0]
+        selection.aircraft=HOME.DEFAULT_AIRCRAFT if HOME.DEFAULT_AIRCRAFT in inventory.pilots else inventory.pilots[0]
         HOME.FIT.clear(selection)
     for key in ["wingman","opponent"]:
         if selection[key] not in models:selection[key]=selection.aircraft
@@ -506,6 +509,7 @@ func _dispose_controls()->void:
         flight.fx.open(flight.air.surface,flight.quality,flight.air.volume)
 
 func _menu(booting:=false)->void:
+    _close_photo_selector()
     paused_view.clear()
     _unlock_pointer()
     tape.finish()
@@ -541,6 +545,7 @@ func _pick_view()->void:
     loc=clampi(loc,0,HOME.PLACES.size()-1)
     var site:Array=HOME.PLACES[loc]
     preview_heading=0.
+    preview_speed=170.
     preview_ground=0.
     preview_approach=false
     preview_point=[site[1],site[2],site[3]]
@@ -596,6 +601,7 @@ func _station_view()->void:
     var origin:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"departure","config":initial})))
     preview_approach=int(selection.scenario)==3
     preview_heading=float(r.heading)
+    preview_speed=float(origin.get("speed",115. if preview_approach else 170.))
     preview_ground=float(r.alt)
     if origin.get("ok",false):
         preview_point=origin.position
@@ -684,8 +690,11 @@ func _preview(model:String,view:int,prepared:=false) -> void:
         driver.preview(true,bay.frame.state)
         preview_model=model
         return
+    var parked:=int(selection.scenario) in [1,2] and home.site_index==-1
+    var site:={"lat":preview_point[0],"lon":preview_point[1],"altitude":preview_point[2],
+        "ground":preview_ground,"heading":preview_heading,"speed":preview_speed,"cold":int(selection.scenario)==1}
     if not _read({"op":"stand","config":run_config,"steps":3,"approach":preview_approach,
-            "parked":int(selection.scenario) in [1,2] and home.site_index==-1}):return
+            "site":site,"parked":parked}):return
     _locate_preview()
     var active_scene:=flight
     if not _world():return
@@ -796,10 +805,10 @@ func _normalize(config:Dictionary)->Dictionary:
     result.merge(config,true)
     result.erase("startPreset")
     result.erase("startPoint")
-    result.physicsHz=480
+    result.physicsHz=540
     for key in ["stations","wingTanks"]:
         if result.has(key):result[key]=HOME.FIT.integers(result[key])
-    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","centerTank","sandbox","testWeapon","testRoundCount","testDirection","physicsHz"]:
+    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","opponentLoadout","centerTank","sandbox","testWeapon","testRoundCount","testDirection","physicsHz"]:
         if result.has(key):result[key]=int(result[key])
     return result
 
@@ -821,7 +830,7 @@ func _start(restarting:=false)->void:
     _unlock_pointer()
     tape.finish()
     offline_playback=false
-    run_config.physicsHz=480
+    run_config.physicsHz=540
     if not _read({"op":"start","config":run_config,"archive":true}):return
     _fly(false)
 
@@ -831,7 +840,7 @@ func _fly(remote:bool)->void:
     driver.preview(false)
     bay.suspend(true)
     last_axes.clear()
-    Engine.physics_ticks_per_second=clampi(int(frame.get("hz",run_config.get("physicsHz",480))),30,720)
+    Engine.physics_ticks_per_second=clampi(int(frame.get("hz",run_config.get("physicsHz",540))),30,720)
     # Keep Godot's wall-time clamp in step with the 160 ms accumulator.
     Engine.max_physics_steps_per_frame=ceili(Engine.physics_ticks_per_second*.16)
     if flight!=null:
@@ -1019,7 +1028,7 @@ func _record_steps(count:int,axes:Dictionary,buttons:Array,started:int,budget:in
     return frames.size()
 
 func _local(dt:float)->void:
-    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",480))),30,720)
+    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",540))),30,720)
     var inv_hz:=1./float(sim_hz)
     # Preserve short stalls as debt. Dropping everything over a 16 ms
     # estimate made 1x impossible at low display FPS, even with spare CPU.
@@ -1070,7 +1079,7 @@ func _begin_record(remote:bool)->void:
     dump_alert=false
     var version:=str(ProjectSettings.get_setting("application/config/version"))
     var build:=str(ProjectSettings.get_setting("application/config/build_id","development"))
-    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",480))),30,720)
+    var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",540))),30,720)
     var trial_store:Dictionary={} if remote else home.trial_stores.snapshot(run_config)
     if not tape.begin(run_config,version,remote,"user://dumps",build,sim_hz,trial_store):
         _notice(tape.error)
@@ -1145,7 +1154,7 @@ func _unlock_pointer()->void:
     if Input.mouse_mode==Input.MOUSE_MODE_CAPTURED:Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
 
 func _mouse_look(e:InputEvent)->bool:
-    if mode!=State.TOUR and (mode not in [State.LOCAL,State.REMOTE] or map.visible or hud.panel_open or is_instance_valid(flight.observer.menu)):return false
+    if paused_view.is_empty() and mode!=State.TOUR and (mode not in [State.LOCAL,State.REMOTE] or map.visible or hud.panel_open or is_instance_valid(flight.observer.menu)):return false
     if e is InputEventMouseButton and e.button_index==MOUSE_BUTTON_RIGHT:
         if e.pressed:
             right_start=Time.get_ticks_msec()
@@ -1163,6 +1172,7 @@ func _mouse_look(e:InputEvent)->bool:
     if e is InputEventMouseMotion and (right_start>=0 or free_look):
         right_drag+=e.relative.length()
         if mode==State.TOUR:tour.pan(e.relative)
+        elif flight.observer.photo:flight.observer.pan_photo(e.relative)
         else:driver.look+=e.relative
         return true
     return false
@@ -1218,7 +1228,7 @@ func _process(delta:float)->void:
             if is_instance_valid(hud.apps.editor) and mode==State.LOCAL:return
         else:hud.apps.cancel()
     if right_start>=0 and free_look and Time.get_ticks_msec()-right_start>=390:_unlock_pointer()
-    if free_look and mode!=State.TOUR and (mode not in [State.LOCAL,State.REMOTE] or map.visible or hud.panel_open or is_instance_valid(flight.observer.menu)):_unlock_pointer()
+    if free_look and paused_view.is_empty() and mode!=State.TOUR and (mode not in [State.LOCAL,State.REMOTE] or map.visible or hud.panel_open or is_instance_valid(flight.observer.menu)):_unlock_pointer()
     if tape.running and not tape.error.is_empty() and not dump_alert:
         dump_alert=true
         _notice(tape.error)
@@ -1234,6 +1244,7 @@ func _process(delta:float)->void:
         State.REMOTE:_remote(delta)
         State.PAUSE:
             if not paused_view.is_empty():
+                if is_instance_valid(photo_selector):photo_selector.update(Time.get_ticks_msec(),photo_slash)
                 flight.present(frame,0.,"",false,delta)
             elif last_mode==State.REMOTE:_remote(delta)
 
@@ -1273,7 +1284,7 @@ func _remote(dt:float)->void:
             room.transmit(driver.sample(network_delta),driver.drain(),int(frame.tick))
         network_delta=0.
     if not pending.is_empty():
-        var hz:=maxf(1.,float(pending.get("hz",480.)))
+        var hz:=maxf(1.,float(pending.get("hz",540.)))
         var advanced:=maxf(0.,float(pending.tick-frame.tick)/hz)
         flight.sound.advance_clock(advanced,network_clock,1.,hz)
         network_clock=0.
@@ -1377,6 +1388,15 @@ func _command(key:String,value:=1.) -> void:
                 paused_view={"photo":o.photo,"view":flight.camera.view,"subject":o.current,
                     "lens":flight.camera.fov_target,"station":o.station}
                 if not o.photo:o.toggle(flight,true)
+                _close_photo_selector()
+                photo_selector=preload("res://inspect_menu.gd").new()
+                C.full(layer,photo_selector)
+                photo_selector.z_index=1950
+                photo_selector.setup("模型显示",preload("res://rig.gd").MODES,preload("res://inspect_menu.gd").MODEL_ICONS)
+                photo_selector.choice=flight.inspect_mode
+                photo_selector.changed.connect(func(i:int):
+                    flight.inspect_mode=i
+                    hud.apps.inspection.choice=i)
                 hud.hide()
                 Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
         "edit_layout":
@@ -1612,11 +1632,29 @@ func _overlay_input(e:InputEvent)->bool:
             return true
     return false
 
+func _close_photo_selector()->void:
+    photo_slash=false
+    if is_instance_valid(photo_selector):
+        photo_selector.hide()
+        photo_selector.queue_free()
+        photo_selector=null
+
 func _input(e:InputEvent)->void:
     if not paused_view.is_empty() and mode==State.PAUSE and not is_instance_valid(exit_dialog):
-        if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_F12]:
-            if e.keycode==KEY_F12:_capture()
+        if e is InputEventKey and e.keycode in [KEY_SLASH,KEY_KP_DIVIDE] and is_instance_valid(photo_selector):
+            if not e.echo:
+                photo_slash=e.pressed
+                if photo_slash:photo_selector.press(Time.get_ticks_msec())
+                else:photo_selector.update(Time.get_ticks_msec(),false)
+        elif is_instance_valid(photo_selector) and photo_selector.receive(e):pass
+        elif e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_F12]:
+            if e.keycode==KEY_F12:
+                if is_instance_valid(photo_selector):photo_selector.cancel()
+                _capture()
+            elif free_look:_unlock_pointer()
             else:
+                _unlock_pointer()
+                _close_photo_selector()
                 var o=flight.observer
                 o.held.clear()
                 if not paused_view.photo:
@@ -1626,7 +1664,8 @@ func _input(e:InputEvent)->void:
                     flight.present(frame,0.,"",false,0.)
                 hud.show()
                 paused_view.clear()
-        else:flight.observer.input(e)
+        elif is_instance_valid(photo_selector) and photo_selector.opened:return
+        elif not _mouse_look(e):flight.observer.input(e)
         get_viewport().set_input_as_handled()
         return
     if _overlay_input(e):
@@ -1702,6 +1741,9 @@ func _input(e:InputEvent)->void:
         return
     if mode not in [State.LOCAL,State.REMOTE]:return
     if is_instance_valid(flight.observer.menu):return
+    if flight.observer.photo and _mouse_look(e):
+        get_viewport().set_input_as_handled()
+        return
     if flight.observer.input(e):
         get_viewport().set_input_as_handled()
         return

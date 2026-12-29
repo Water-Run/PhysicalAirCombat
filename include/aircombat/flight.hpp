@@ -131,7 +131,7 @@ struct Mission {
     Weather weather=Weather::scattered;
     double fuel=.75, hour=16.5;
     int physics_hz=default_physics_hz;
-    int runway=0, players=1, loadout=0;
+    int runway=0, players=1, loadout=0, opponent_loadout=0;
     std::optional<std::array<Weapon,max_stations>> fit;
     Weapon center_tank=Weapon::none;
     std::array<Weapon,2> wing_tanks{};
@@ -162,6 +162,7 @@ struct Departure {
     bool obstructed=false;
     bool allowed()const{return first_hazard_m<0.;}
 };
+AeroCondition balanced_air(const Start&,const FlightState&);
 Departure departure(const Mission&,Terrain&,Scenery* scene=nullptr);
 
 struct ReceivedWork {
@@ -293,6 +294,7 @@ struct EscapeFit {
     // Model sequencer settings, in seconds, metres and pascals.
     double low_release=.36,fast_release=.61,reef_delay=.0,barostat_m=6100.,switch_pa=7100.;
     int drogues=1;
+    double extraction_speed=8.3; // Pilot chute extraction assist, m/s
 };
 EscapeFit fit_for(const Airframe&);
 

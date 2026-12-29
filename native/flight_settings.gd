@@ -67,7 +67,7 @@ func setup(owner_sheet:Control,cache:Dictionary)->void:
         ["domestic_aliases","本国机体别名","命名"]]
     for layer in CHART.SPEC:
         entries.append(["map/"+layer,"航图 · "+str(CHART.SPEC[layer]),"地图 图层 交通"])
-    for pair in [["marker_fields",["机型","距离","高度","速度"]],["strip_fields",["表速","真空速","马赫数","海拔高度","离地高度","升降率","航向","迎角","过载","发动机","燃油"]]]:
+    for pair in [["marker_fields",["机型","距离","高度","速度","过载 G","机体状态","飞行员状态"]],["strip_fields",["表速","真空速","马赫数","海拔高度","离地高度","升降率","航向","迎角","过载","发动机","燃油"]]]:
         for i in pair[1].size():
             entries.append([pair[0]+"/"+str(i),("标记 · " if pair[0]=="marker_fields" else "信息条 · ")+pair[1][i],"界面 字段"])
     var views:Array=preload("res://camera.gd").NAMES
