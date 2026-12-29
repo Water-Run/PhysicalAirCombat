@@ -112,6 +112,8 @@ var asset: Node3D
 var parts: Array = []
 var actuators: Array[Dictionary] = []
 var wing_surfaces := [[],[]]
+var propeller_exposure:RefCounted
+var shutter_seconds:=.004
 var rib_stations:Array=[]
 var seam:=0
 var displacements:=PackedFloat32Array()
@@ -211,6 +213,12 @@ func open(model: String, pilot := false) -> bool:
         flight_deck.visible=false
     return true
 
+func prepare_exposure(quality:int)->void:
+    if RenderingServer.get_current_rendering_method()!="forward_plus":return
+    if not actuators.any(func(a:Dictionary):return a.label=="propeller"):return
+    propeller_exposure=preload("res://propeller_exposure.gd").new()
+    propeller_exposure.bind(actuators,quality)
+
 func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
     var label:=str(node.get_meta("label",""))
     var part:=int(node.get_meta("part",-1))
@@ -279,7 +287,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
         var coating:=str(node.get_meta("surface",""))
         if coating in ["exhaust","hot ring"]:
             nozzles.append({"node":node,"index":engine,"ring":coating=="hot ring"})
-    if label=="runway lens":
+    if label in ["runway lens","fixed landing light"]:
         var beam:=SpotLight3D.new()
         var taxi:=mig and part==13
         beam.name="Runway beam"
@@ -317,6 +325,8 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
         return
     # A separate elevator is hinged to a flexible carrier. Apply the
     # vertical mode once, to the carrier bearing both fixed skin and flap.
+    if part in [11,12] and node.get_meta("motion",{}).get("tail_mount",false):
+        label="tail carrier"
     if part in [9,10] and node==parts[part]:
         for child in node.get_children():
             if child.get_meta("label","")=="elevator journal":
@@ -326,7 +336,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
     if label in ["gear swing","hinged door","oleo","upright fork","bogie hinge","torque link","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
             "aileron","stabilator","tail carrier","rudder","airbrake","dorsal brake","roll spoiler","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
             "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","variable nozzle","sweep hinge","propeller","front fan","intake cone",
-            "droop nose","engine gauge","hood stay","windshield wiper"] or node.get_meta("followsWing",false):
+            "droop nose","engine gauge","hood stay","windshield wiper","blade pitch","linked yoke","linked column","turboprop lever","fixed landing light","yoke grip"] or node.get_meta("followsWing",false):
         var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
         actuators.append({"node":node,"label":label,"part":part,"side":side,"axis":axis.normalized(),
             "engine":engine,"slot":int(node.get_meta("slot",0)),"base":node.transform,
@@ -589,6 +599,27 @@ static func _seat_door(node:Node3D,guide:Dictionary,angle:float)->void:
         node.basis=Basis(vec(guide.door_axis).normalized(),sweep)
     else:node.rotation.z=sweep
 
+func _grip(node:Node3D,side:int,controls:Array)->void:
+    var link:Dictionary=node.get_meta("motion")
+    var shoulder:=vec(link.shoulder)
+    var post:=Basis(Vector3.RIGHT,.185*float(controls[2]))
+    var wheel:=Basis(Vector3.BACK,-1.05*float(controls[1]))
+    var hand:=Vector3(0.,-1.05,-.362)+post*(Vector3(0.,.667,-.05)+wheel*vec(link.grip))
+    if int(link.segment)==2:
+        node.transform=Transform3D(post*wheel,hand)
+        return
+    var d:=shoulder.distance_to(hand)
+    var axis:=shoulder.direction_to(hand)
+    var a:=float(link.lengths[0])
+    var b:=float(link.lengths[1])
+    var reach:=(d*d+a*a-b*b)/maxf(.001,2.*d)
+    # Lowering the wrist also swings the elbow forward over the cushion.
+    var low:=smoothstep(.372,.478,-hand.y)
+    var out:=Vector3(side*1.46,-.52+.491*low,.06-.21*low).slide(axis).normalized()
+    var elbow:=shoulder+axis*reach+out*sqrt(maxf(0.,a*a-reach*reach))
+    var direction:=shoulder.direction_to(elbow) if int(link.segment)==0 else elbow.direction_to(hand)
+    node.transform=Transform3D(Basis(Quaternion(Vector3.UP,direction)),shoulder if int(link.segment)==0 else elbow)
+
 func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     last_pose=p
     var age:=clampf(float(p.get("finishAge",0.)),0.,1.)
@@ -669,11 +700,18 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 # the outer bay. Unseat the seal before withdrawing the panel.
                 var guide:Array=node.get_meta("motion")
                 var stroke:=clampf(absf(float(k[5]))/float(guide[0]),0.,1.) if k.size()>5 else 0.
+                # A common guide stays open while any wheel still occupies
+                # its passage, including a single jammed hydraulic leg.
+                if node.has_meta("guide"):
+                    for linked in node.get_meta("guide"):
+                        if int(linked)<mechanism.size():
+                            stroke=maxf(stroke,clampf(absf(float(mechanism[int(linked)][4]))/float(guide[0]),0.,1.))
                 node.position=base.origin+Vector3(0.,-float(guide[1])*minf(1.,stroke/.14),
                     float(guide[2])*maxf(0.,(stroke-.14)/.86))
-            "runway lens":
+            "runway lens","fixed landing light":
                 var taxi:=mig and part==13
-                node.visible=mode==0 and travel>=.998 and not broken.has(part) and (p.get("landing",false) or (part==13 and p.get("taxi",false)))
+                var exposed:bool=action.label=="fixed landing light" or travel>=.998
+                node.visible=mode==0 and exposed and not broken.has(part) and (p.get("landing",false) or (part==13 and p.get("taxi",false)))
                 if node.visible:
                     var projector:SpotLight3D=node.get_child(-1)
                     var aim:=Vector3(-5.9,0.,0.)
@@ -775,6 +813,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     3:value=sqrt(maxf(0.,2.*float(p.get("qbar",0.))/1.225))*1.943844
                     4:value=float(p.position[2])/304.8
                     5:value=Vector2(p.velocity[0],p.velocity[2]).length()*1.943844
+                    6:value=float(power[8]) if power.size()>8 else 0.
+                    7:value=float(power[5]) if power.size()>5 else 0.
+                    8:value=sqrt(maxf(0.,2.*float(p.get("qbar",0.))/1.225))*3.6
+                    9:value=float(p.position[2])
                 node.rotation.z=lerpf(.75*PI,-.75*PI,clampf(value/float(gauge.full),0.,1.))
             "variable nozzle":
                 # Keep the fixed end of the petals seated on the duct. The
@@ -800,7 +842,28 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "lamp": node.visible=mode==0 and p.lamps and _tip_attached(side)
             "beacon": node.visible=mode==0 and p.lamps and fmod(time,1.25)<.095
             "sweep hinge": node.transform=base
-            "propeller": node.rotation.z=float(power[10]) if power.size()>10 else 0.
+            "propeller":
+                var phase:=float(power[10]) if power.size()>10 else 0.
+                node.rotation.z=PI*.25-phase if action.slot==1 else phase
+            "blade pitch":
+                var setting:=float(power[9]) if power.size()>9 else 8.
+                node.rotation.x=deg_to_rad(-setting if action.slot==1 else setting)
+                # Replay seeks can cross the instant of a blade fracture.
+                # Restore a full span when going back to an intact recording.
+                var tip:=0.
+                if power.size()>16:
+                    var flange:Dictionary=node.get_meta("motion")
+                    tip=float(power[16][int(flange.blade)])
+                if tip!=float(node.get_meta("tip_limit",0.)):
+                    node.set_meta("tip_limit",tip)
+                    for face in node.get_children():
+                        if face is MeshInstance3D:
+                            var coat:ShaderMaterial=face.get_surface_override_material(0)
+                            if coat!=null:coat.set_shader_parameter("blade_tip",tip)
+            "linked column": node.rotation.x=.185*float(a[2])
+            "linked yoke": node.rotation.z=-1.05*float(a[1])
+            "yoke grip": _grip(node,side,a)
+            "turboprop lever": node.rotation.x=.511-float(power[15]) if power.size()>15 else .511
             "front fan":
                 # New frames carry integrated rotor phase even on replay seeks.
                 # Preserve the original approximation for older recordings.
@@ -822,6 +885,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var glow:=smoothstep(430.,930.,temperature)
         var burn:=Vector4(.145*glow+wet*2.9,.019*glow+wet*1.08,.002*glow+wet*.43,0.)
         entry.node.set_instance_shader_parameter("hot",burn*(.83 if entry.ring else 1.4))
+    if propeller_exposure!=null:
+        # Maintenance views stay sharp. Live and recorded flight use the
+        # same 1/250 s exposure computed entirely from the current frame.
+        propeller_exposure.update(motors,shutter_seconds if mode==0 else 0.,broken)
     for jet in emitters:
         var part:int=7+jet.index if jet.index<2 else 14+jet.index
         if jet.index>=motors.size() or broken.has(part) or not jet.frame.is_visible_in_tree():

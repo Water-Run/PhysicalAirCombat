@@ -307,6 +307,17 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
                            rounded(f.engines[i].thrust_n,10.),rounded(f.engines[i].shaft_rpm,10.),
                            rounded(f.engines[i].blade_deg,10.),rounded(f.engines[i].prop_angle),rounded(f.engines[i].egt_c,10.),
                            rounded(2.*mount.half.x),mount.detached,rounded(a.fan_phase[i],1.e5)});
+        if(a.spec.units[i].paired){
+            engines.back().push_back(rounded(s.engines[i].lever));
+            json radii=json::array();
+            bool damaged=false;
+            for(int blade=0;blade<a.spec.units[i].blades;++blade){
+                const double limit=a.structure.blade_tip(i,blade);
+                damaged|=limit<1.;
+                radii.push_back(rounded(limit*.5*a.spec.units[i].diameter,1.e5));
+            }
+            if(damaged)engines.back().push_back(std::move(radii));
+        }
     }
     for (int i=0;i<part_count;++i) {
         const auto& p=a.structure.part(i);
@@ -358,7 +369,8 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         return json::array({rounded(wing.bend_m,1.e5),rounded(wing.second_m,1.e5),rounded(wing.twist_rad,1.e5)});
     };
     json kinematics=json::array(),spin=json::array(),steering=json::array(),rolling=json::array();
-    for(int i=0;i<max_legs;i++){
+    // Preserve the six-channel mechanism packet on earlier aircraft.
+    for(int i=0;i<std::max(6,a.spec.leg_count);i++){
         if(i<a.spec.leg_count){
             spin.push_back(rounded(a.rotation[i]));
             steering.push_back(rounded(f.wheels[i].steer_rad,1.e6));
@@ -389,8 +401,8 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     json result={
         {"cabinPa",rounded(a.cabin.pressure_pa,1.)},{"oxygenMasks",a.cabin.released},{"maskDrop",vector(a.cabin.drop)},
         {"qbar",rounded(f.qbar_pa,10.)},{"recoveryHeat",recovery_heat(f.static_air_c,f.tas_mps*f.tas_mps)},
-        {"finSupport",{rounded(a.structure.section_health(Tail)*a.structure.section_health(FinL)),
-                       a.spec.twin_fin?rounded(a.structure.section_health(Tail)*a.structure.section_health(FinR)):-1.}},
+        {"finSupport",{rounded(a.structure.fin_support(FinL)),
+                       a.spec.twin_fin?rounded(a.structure.fin_support(FinR)):-1.}},
         {"slot",a.id},{"id",a.model()},{"escape",escape_results(a)},{"team",a.team},{"end",int(a.end)},
         {"finishAge",rounded(-std::expm1(-a.hours_at_start/std::max(1.,a.spec.service_hours>0.?a.spec.service_hours:10000.)))},
         {"crush",rounded(a.end==End::shattered?a.impact_kj_kg:a.crush_joules/std::max(1.,f.mass_kg)*.001)},

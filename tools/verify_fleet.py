@@ -26,7 +26,7 @@ PY = ROOT / "local/py/Scripts/python.exe"
 if not PY.is_file():
     PY = Path(sys.executable)
 FLEET = ["MiG-29A", "F-20", "F-5A", "J-7G", "F-15C", "J-12", "B737-800",
-         "J-10A", "Trident-1E", "J-8I", "Tu-154", "A340-313", "F-CK-1A", "H-6N", "B-52H","Lightning-F6","Mirage-2000-5"]
+         "J-10A", "Trident-1E", "J-8I", "Tu-154", "A340-313", "F-CK-1A", "H-6N", "B-52H","An-22","Lightning-F6","Mirage-2000-5"]
 
 
 def run(cmd, env=None, stop=True):

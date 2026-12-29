@@ -3,6 +3,18 @@
 extends RefCounted
 
 const DATA:={
+    "An-22": {
+        "path": "res://reference_aircraft/An-22.webp",
+        "caption": "2016 年 5 月 30 日，基辅斯维亚托申。UR-09307 的蓝黄条纹衬出机鼻下方的领航舱和机身两侧的轮舱。",
+        "caption_tw": "2016 年 5 月 30 日，基輔斯維亞托申。UR-09307 的藍黃條紋襯出機鼻下方的領航艙和機身兩側的輪艙。",
+        "caption_en": "Kyiv Sviatoshyn, 30 May 2016. The navigator’s station and main gear fairings sit below the blue and yellow stripes on UR-09307.",
+        "credit": "Vasiliy Koba",
+        "license": "CC BY-SA 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Antonov_An-22_in_new_livery_at_Kyiv_Sviatoshyn_Airfield.jpg",
+        "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
+        "title": "Antonov An-22 in new livery at Kyiv Sviatoshyn Airfield.jpg",
+        "resized": false
+    },
     "F-20": {
         "path": "res://reference_aircraft/F-20.webp",
         "caption": "俯看飞行中的 F-20，座舱后方的机身向单发尾喷口收拢。",

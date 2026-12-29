@@ -351,6 +351,28 @@ const AIR:={
       "gearDragIncrement": 0.026139,
       "flapLiftIncrement": 0.0
     }
+  },
+  "An-22": {
+    "grade": 28,
+    "base": [
+      4,
+      3,
+      4,
+      4,
+      4
+    ],
+    "bench": 9,
+    "note": "四组对转桨和七根支柱，独立驾驶席未开放",
+    "gaps": [
+      "人工杆量未取样"
+    ],
+    "metrics": {
+      "peakPressureError": 1.8e-05,
+      "relativeBendingDifference": 6e-06,
+      "clPerDegree": 0.096024,
+      "gearDragIncrement": 0.025998,
+      "flapLiftIncrement": 0.016771
+    }
   }
 }
 static func level(id:String)->String:

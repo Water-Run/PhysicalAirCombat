@@ -24,6 +24,9 @@ uniform vec4 ribs[10]; // x, leading z, trailing z, y
 uniform int rib_count=0;
 uniform sampler2D rails : filter_nearest, repeat_disable;
 uniform float hinge_u=-1.;
+uniform float blade_tip=0.;
+varying float blade_coordinate;
+uniform vec2 flap_track=vec2(1.,0.);
 uniform sampler2D skeleton : filter_nearest,repeat_disable;
 uniform int member=-1;
 uniform int inspection=0;
@@ -152,8 +155,9 @@ vec3 carry(in vec3 p,inout vec3 n,float angle,out vec2 material_uv) {
         vec3 axis=normalize(vec3(1.,sign_x*dr.z,sign_x*mix(dr.x,dr.y,hinge_u))+
                             sign_x*mix(front,back,hinge_u));
         vec3 delta=dest-pivot;
-        float cosine=cos(angle),sine=sin(angle);
+        float cosine=cos(angle*flap_track.x),sine=sin(angle*flap_track.x);
         dest=pivot+delta*cosine+cross(axis,delta)*sine+axis*dot(axis,delta)*(1.-cosine);
+        dest.z+=sin(angle)*chord*flap_track.y;
         n=n*cosine+cross(axis,n)*sine+axis*dot(axis,n)*(1.-cosine);
     }
     return dest-p;
@@ -175,6 +179,7 @@ float material_loss(vec3 p,int id){
 }
 
 void vertex(){
+    blade_coordinate=VERTEX.x;
     local_damage=0.;
     opening_count=0;
     vec3 p = (reference * vec4(VERTEX,1.0)).xyz;
@@ -266,6 +271,7 @@ void vertex(){
 
 #include "res://shaders/wing_sheet.gdshaderinc"
 void fragment(){
+    if(blade_tip>0. && blade_coordinate>blade_tip)discard;
     if(cabin_cut.w>.5 && abs(location.x-cabin_cut.x)<.69 && abs(location.z-cabin_cut.z)<2.03)discard;
     float rupture=.0;
     if(panel_only && (rib_count<2 || abs(location.x)<spar.x || grid.y<-.002 || grid.y>1.002))discard;

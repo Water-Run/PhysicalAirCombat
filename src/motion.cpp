@@ -212,8 +212,9 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
 }
 
 Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const SkinCell& cell,
-                     Vec local,double h,MountReactions& reactions){
+                     Vec local,double h,MountReactions& reactions,FlightState* state){
     const int id=cell.bounds.part;
+    if(state && cell.rotor>=0 && !floor.water)return structure.blade_ground(body,floor,cell,local,h,*state);
     // The first corner may already have destroyed the shared support.
     if(cell.bearing_cell>=0 && structure.volume(id).strain.at(cell.bearing_cell)>=1.f)return {};
     const auto law=structure.compaction(id);

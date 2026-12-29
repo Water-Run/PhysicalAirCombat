@@ -152,6 +152,14 @@ func _shot(frame:Dictionary,label:String,camera:Array)->void:
         metadata["wiper"]=frame.own.get("wipe",0.)
         metadata["glass"]=scene.ownship.flight_deck.glazing.size()
         metadata["blades"]=scene.ownship.flight_deck.sweeps.size()
+    if frame.own.motors.any(func(m):return m.size()>15):
+        metadata.shutterSeconds=scene.ownship.shutter_seconds
+        metadata.propellers=[]
+        for motor in frame.own.motors:
+            metadata.propellers.append({"rpm":motor[8],"setting":motor[9],"phase":motor[10],
+                "tipRadii":motor[16] if motor.size()>16 else []})
+        metadata.servos=frame.own.servos
+        metadata.supports=frame.state.gearLoad
     if released:
         metadata.releaseTick=release_step
         for obj in frame.objects:
@@ -208,6 +216,8 @@ func _run()->void:
         quit(2)
         return
     scene.switch(1)
+    if config.has("shutterSeconds"):
+        scene.ownship.shutter_seconds=clampf(float(config.shutterSeconds),0.,.04)
     scene.air.adaptive=false
     scene.inspect_mode=int(config.get("inspect",0))
     if config.has("survey"):

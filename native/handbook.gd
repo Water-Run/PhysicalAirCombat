@@ -79,6 +79,8 @@ static func words(cn:String,tw:String,en:String)->String:
     return en if locale=="en" else tw if locale=="zh_TW" else cn
 
 const SUBJECTS:={
+    "四发涡桨重型运输机":["四發渦槳重型運輸機","Heavy turboprop freighter"],
+    "双排对转涡桨发动机":["雙排對轉渦槳發動機","Contra-rotating turboprop"],
     "机体":["機體","Aircraft"], "机体图鉴":["機體","Aircraft"], "可驾驶":["可駕駛","Flyable"],
     "操作":["操作","Controls"], "地图":["地圖","Maps"], "发动机":["發動機","Engines"],
     "雷达":["雷達","Radar"], "挂载图鉴":["掛載","Stores"], "挂载":["掛載","Stores"],

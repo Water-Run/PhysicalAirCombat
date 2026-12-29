@@ -21,7 +21,7 @@ func _initialize() -> void:
     DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://generated"))
     var names := OS.get_cmdline_user_args()
     if names.is_empty():
-        names = PackedStringArray(["F-20", "F-20.pit", "MiG-29A", "MiG-29A.pit", "J-7G", "J-7G.pit","F-15C","F-15C.pit","J-10A","J-10A.pit","F-CK-1A","F-CK-1A.pit","J-12","J-12.pit","J-8I", "J-8I.pit", "H-6N", "H-6N.pit", "B737-800","B737-800.pit", "Trident-1E", "Tu-154", "A340-313", "B-52H","B-52H.pit","Lightning-F6","Mirage-2000-5","Mirage-2000-5.pit", "F-5A", "F-5E"])
+        names = PackedStringArray(["F-20", "F-20.pit", "MiG-29A", "MiG-29A.pit", "J-7G", "J-7G.pit","F-15C","F-15C.pit","J-10A","J-10A.pit","F-CK-1A","F-CK-1A.pit","J-12","J-12.pit","J-8I", "J-8I.pit", "H-6N", "H-6N.pit", "B737-800","B737-800.pit", "Trident-1E", "Tu-154", "A340-313", "B-52H","B-52H.pit","An-22","Lightning-F6","Mirage-2000-5","Mirage-2000-5.pit", "F-5A", "F-5E"])
         for i in range(2,preload("res://designations.gd").STORES.size()):names.append("store-"+str(i))
     for key in names:
         if not FileAccess.file_exists(folder + "/" + key + ".scene.json"):
@@ -114,6 +114,10 @@ func material(d: Dictionary, desc: Dictionary) -> ShaderMaterial:
             var chord:=clampf((float(bay[1])-leading)/(trailing-leading),-.28,1.28)
             m.set_shader_parameter("bearing_zone",Vector4(bay[0],chord,bay[2],bay[3]))
         m.set_shader_parameter("hinge_u",float(desc.props.get("hinge",-1.)))
+        if wing.has("double_slot") and desc.props.get("joint","")=="flap":
+            var guide:Dictionary=wing.double_slot
+            var vane:=int(desc.props.get("element",0))==1
+            m.set_shader_parameter("flap_track",Vector2(guide.vane_ratio if vane else 1.,guide.vane_track if vane else guide.main_track))
         m.resource_local_to_scene=true
         desc.props["spar"] = true
     return m

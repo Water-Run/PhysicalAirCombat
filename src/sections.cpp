@@ -16,6 +16,26 @@ double smooth(double lo,double hi,double value) {
 }
 Vec mix(Vec a,Vec b,double v){return a+(b-a)*v;}
 
+// Annular swirl is assumed to cancel behind a healthy coaxial gearbox.
+// The actuator disk passes a single mass flux through both rows. Evaluate
+// only its added axial speed in the downstream part of this material strip.
+double paired_wash(Vec hub,double diameter,double thrust,Vec center,double span_width,
+                   double speed,double density) {
+    const double dx=center.z-hub.z;
+    if(dx<=0. || thrust<=0. || span_width<=0.)return 0.;
+    const double radius=.5*diameter;
+    const double area=std::numbers::pi*radius*radius;
+    const double induced=.5*(std::sqrt(speed*speed+2.*thrust/(density*area))-speed);
+    const double gain=induced*(1.+dx/std::hypot(dx,radius));
+    const double wake_sq=radius*radius*(speed+induced)/(speed+gain);
+    const double dy=center.y-hub.y;
+    if(wake_sq<=dy*dy)return 0.;
+    const double half=std::sqrt(wake_sq-dy*dy);
+    const double width=std::min(center.x+.5*span_width,hub.x+half)-
+                       std::max(center.x-.5*span_width,hub.x-half);
+    return gain*saturate(width/span_width);
+}
+
 // Each physical module has six material rings. The ring at the common
 // seam is shared. Neither a hinge nor an outboard store owns a bending curve.
 double span_at(const Planform& plan,int index) {
@@ -281,7 +301,7 @@ Vec LiftingSurface::offset(const Planform& plan,Vec p) const {
     return displacement(x,p.z);
 }
 
-Vec Structure::surface_point(int side,Vec p,double fraction,double angle) const {
+Vec Structure::surface_point(int side,Vec p,double fraction,double angle,double flap_section) const {
     const auto& plan=spec_.plan;
     const auto& wing=lifting_.at(side);
     const double x=std::abs(p.x);
@@ -293,8 +313,14 @@ Vec Structure::surface_point(int side,Vec p,double fraction,double angle) const 
     const double h=.006*spec_.span_m;
     const auto axis=(pivot(x+h)-pivot(x-h)).normalized()*(side?1.:-1.);
     const Vec arm=position-center;
+    double travel=0.;
+    if(plan.slot.split>0. && flap_section>=plan.hinge){
+        const bool vane=flap_section<plan.slot.split;
+        travel=std::sin(angle)*plan.at(x).chord()*(vane?plan.slot.vane_track:plan.slot.main_track);
+        if(vane)angle*=plan.slot.vane_ratio;
+    }
     const double c=std::cos(angle),s=std::sin(angle);
-    return center+arm*c+axis.cross(arm)*s+axis*(axis.dot(arm)*(1.-c));
+    return center+arm*c+axis.cross(arm)*s+axis*(axis.dot(arm)*(1.-c))+Vec{0.,0.,travel};
 }
 
 void Structure::frame_rails(int side,const ElasticState& response,double sweep) {
@@ -524,7 +550,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         }
         drive(wing.slat,-leading,.246,.184,root*leading_support,.043,.113,supply,-.069*alpha);
         const int fin=spec_.twin_fin?FinL+side:FinL;
-        const double differential=spec_.twin_fin?.207:0.;
+        const double differential=spec_.twin_fin && spec_.role!=Role::transport?.207:0.;
         // A forward all-moving surface develops a nose-up couple at the
         // opposite incidence to an aft stabilator. Keep its hinge state
         // physical and apply the arm sign when returning pilot authority.
@@ -556,7 +582,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         // Use the local transverse airspeed, including roll and yaw rates.
         const auto& vertical=parts_[fin];
         const Vec arm=vertical.center;
-        const double live=section_health(Tail)*section_health(fin);
+        const double live=fin_support(fin);
         const double removed=.5*(1.-live);
         effective_yaw+=.5*live*wing.rudder.angle/rudder_stop;
         const Vec free_stream=air+angular.cross(arm-f.mass_center);
@@ -616,6 +642,20 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             strip.velocity=std::lerp(strip.velocity,local_up,-std::expm1(-fixed_dt/.042));
             strip.airflow=air+angular.cross(center-f.mass_center)+Vec{0.,strip.velocity,0.}
                          -gradient.at(center-f.mass_center);
+            double wash=0.;
+            const double local_speed=std::max(0.,-strip.airflow.z);
+            if(spec_.units[0].paired){
+                const double rho=f.static_pressure_pa/(287.05*std::max(150.,273.15+f.static_air_c));
+                const double width=span_at(plan,k+1)-span_at(plan,k);
+                for(int i=side;i<spec_.engine_count;i+=2){
+                    const auto& motor=spec_.units[i];
+                    if(!motor.paired || parts_[engine_part(i)].detached)continue;
+                    const auto hub=motor.point+wing.offset(plan,motor.point);
+                    wash+=paired_wash(hub,motor.diameter,f.engines[i].thrust_n,
+                                     center,width,local_speed,rho);
+                }
+                strip.airflow.z-=wash;
+            }
             const double through=-strip.airflow.dot(normal);
             // The lift table is for a chord-normal section. Spanwise
             // flow is already handled by the body/fin sideslip model;
@@ -645,7 +685,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             strip.incidence=local_angle;
             strip.fraction=surviving;
             const double slope=std::clamp(normal.y,.0,1.);
-            const double flow=std::min(1.74,section_speed2/(tas*tas));
+            const double flow=std::min(wash>0.?32.:1.74,section_speed2/(tas*tas));
             const double scale=surviving*slope*lever;
             const double w=strip.area/total;
             const double lift_weight=lift_fraction*.5*w;
@@ -662,7 +702,11 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double control_cl=(roll_spoiler?.64*std::max(0.,clean_cl)*std::sin(deflection):
                 plan.lift(incidence+effectiveness*deflection/radians)-clean_cl)*strip.attached;
             const double dynamic=.28*std::clamp(strip.attached-attached,-.6,.6)*cl;
-            const double local_delta=flow*(clean_cl+control_cl)-cl+dynamic-.238*missing*cl;
+            // The zero-wash flap lift lives in the JSBSim polar. Correct
+            // only the part accelerated by the local propeller stream.
+            const double blown=wash>0. && plan.flap_at(strip.span)?
+                (2.*local_speed+wash)*wash/(tas*tas)*flap*.51*strip.attached:0.;
+            const double local_delta=flow*(clean_cl+control_cl)-cl+dynamic-.238*missing*cl+blown;
             // Generalized torque on the same quadratic mode used by frame_rails.
             // Upward force aft of the shear centre twists the leading edge down.
             const double u=(strip.span-start)/(tip-start);
@@ -1105,7 +1149,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,
             const double deflection=u<.115?(x<plan.slat_start_m?0.:wing.slat.angle):u<plan.hinge?0.:
                                     part<WingL?(plan.flap_at(x)?wing.flap.angle:0.):
                                     plan.movable_tip(x)?wing.aileron.angle:0.;
-            const auto center=surface_point(side,rib.point(side,u),hinge,deflection);
+            const auto center=surface_point(side,rib.point(side,u),hinge,deflection,part<WingL?u:0.);
             // Pressure acts on the face, not only its centre. In
             // particular, a chordwise bay on a large aircraft can be
             // wider than the contact footprint.

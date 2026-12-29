@@ -43,6 +43,7 @@ struct Patch {
     bool wet=false;
     double dissipated=0.;
     double slide_j=0.,slide_mps=0.,fraction=0.;
+    double blade_work=0.;
     void measure(Vec before,Vec after,Vec normal);
 };
 
@@ -112,10 +113,11 @@ struct SkinCell {
     // wing panel and of an interpolated aircraft-to-aircraft contact.
     int bearing_cell=-1;
     int chord_bit=0; // convex sheet only, bit mask of a chordwise edge
+    int8_t rotor=-1,blade=-1,segment=-1;
     void fit(int id);
 };
 using MountReactions=std::array<Structure::Bearing,max_stations>;
-Patch ground_contact(Motion&,const Floor&,Structure&,const SkinCell&,Vec local,double h,MountReactions&);
+Patch ground_contact(Motion&,const Floor&,Structure&,const SkinCell&,Vec local,double h,MountReactions&,FlightState* state=nullptr);
 struct FlightSurface {
     int part=-1;
     double fraction=2.;

@@ -18,6 +18,7 @@ import {NgFlightDeck} from "./ng_deck";
 import {Badger,BadgerCockpit} from "./badger";
 import {Stratofortress} from "./strato";
 import {StratoCockpit} from "./strato_cockpit";
+import {Antei} from "./antei";
 import {Lightning} from "./lightning";
 import {Mirage} from "./mirage";
 import {MirageCockpit} from "./mirage_cockpit";
@@ -95,7 +96,7 @@ export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
     const c:NodeData={name:o.name,parent,part,local:transform(o.matrix),
       absolute:transform(o.matrixWorld),props:{}};
     const id=nodes.push(c)-1;
-    for(const k of ["internals","inside_part","pylon","hinge","optics","extension","followsWing","axis","bearing","pointers","slot","motion","engine","side","origin","leg"])
+    for(const k of ["internals","inside_part","pylon","hinge","optics","extension","followsWing","axis","bearing","pointers","slot","motion","engine","side","origin","leg","guide"])
       if(k in o.userData)c.props[k]=o.userData[k];
     if(o.name==="jet pipe" || (parent>=0 && nodes[parent].props.exhaustAssembly))
       c.props.exhaustAssembly=true;
@@ -109,6 +110,7 @@ export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
           if(owner.props.hinge!==undefined) {
             c.props.hinge=owner.props.hinge;
             c.props.joint=owner.name;
+            if(owner.props.slot!==undefined)c.props.element=owner.props.slot;
           }
           index=owner.parent;
         }
@@ -231,7 +233,7 @@ export function bakeSelected(entries:string[]) {
     const cabin=new ShenyangCockpit();
     bake("J-8I.pit",cabin.root,[],[0,0,0]);
   }
-  for(const [id,Liner] of [["Trident-1E",Trident],["Tu-154",Tupolev],["A340-313",A340],["B-52H",Stratofortress],["Lightning-F6",Lightning],["Mirage-2000-5",Mirage]] as const){
+  for(const [id,Liner] of [["Trident-1E",Trident],["Tu-154",Tupolev],["A340-313",A340],["B-52H",Stratofortress],["Lightning-F6",Lightning],["Mirage-2000-5",Mirage],["An-22",Antei]] as const){
     if(entries.length&&!entries.includes(id))continue;
     const liner=new Liner();
     const pose=parked();

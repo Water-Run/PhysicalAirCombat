@@ -59,6 +59,10 @@ var reading_note:Label
 var finger_points:Dictionary={}
 var pinch_distance:=0.
 
+func _gesture_help()->String:
+    return BOOK.words("拖动旋转    滚轮缩放    双击复位","拖曳旋轉    滾輪縮放    按兩下復位",
+        "Drag to rotate    Scroll to zoom    Double-click to reset")
+
 func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=228.)->void:
     inset=clampf(size.x*.036,26.,56.)
     span=size.x-inset*2.
@@ -99,10 +103,12 @@ func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=22
     C.place(self,model_view,0.,119.,size.x,maxf(60.,data_y-165.))
     stage.resize_for(model_view.size*1.5)
     bar=C.divider(self,0.,data_y-46.,size.x,46.,C.BASE)
-    reading_note=C.label(self,"连续阅读    /    选择下方页签定位章节",inset,122.,span-245.,38.,15,C.MUTED)
+    reading_note=C.label(self,BOOK.words("连续阅读    /    选择下方页签定位章节","連續閱讀    /    選擇下方頁籤定位章節",
+        "Select a tab below to jump to a section"),inset,122.,span-245.,38.,15,C.MUTED)
     reading_note.hide()
     var x:=inset
-    var presets:=["正侧","正前","俯视","仰视"]
+    var presets:=[BOOK.words("正侧","正側","Side"),BOOK.words("正前","正前","Front"),
+        BOOK.words("俯视","俯視","Top"),BOOK.words("仰视","仰視","Below")]
     var compact:=span<920.
     if not compact:
         for i in presets.size():
@@ -111,18 +117,18 @@ func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=22
             tools.append(preset)
             x+=65.
     else:
-        var menu:=C.field(self,["观察角度"]+presets,0,x,data_y-42.,138.,37.,func(i):if i>0:_snap(i-1))
+        var menu:=C.field(self,[BOOK.words("观察角度","觀察角度","View")]+presets,0,x,data_y-42.,138.,37.,func(i):if i>0:_snap(i-1))
         menu.name="ViewPresets"
         tools.append(menu)
         x+=150.
-    hint=C.label(self,"拖动旋转    滚轮缩放    双击复位",x+10.,data_y-43.,maxf(0.,span-(x-inset)-(363. if compact else 474.)),38.,14,C.MUTED)
+    hint=C.label(self,_gesture_help(),x+10.,data_y-43.,maxf(0.,span-(x-inset)-(363. if compact else 474.)),38.,14,C.MUTED)
     tools.append(hint)
     var right:=size.x-inset
     var cursor:=right-(346. if compact else 452.)
     for i in 2:
         var zoom:=C.button(self,"",cursor,data_y-42.,36.,37.,_zoom.bind(1./.84 if i==0 else .84),"ghost","zoom--out" if i==0 else "zoom--in",15)
         zoom.name="ZoomOut" if i==0 else "ZoomIn"
-        zoom.tooltip_text="缩小" if i==0 else "放大"
+        zoom.tooltip_text=BOOK.words("缩小","縮小","Zoom out") if i==0 else BOOK.words("放大","放大","Zoom in")
         tools.append(zoom)
         if i==0:
             magnification=C.label(self,"100%",cursor+37.,data_y-42.,56.,37.,14,C.INK,2)
@@ -130,19 +136,19 @@ func open_view(title:String,group:String,subtitle:String,back:bool,min_panel:=22
             tools.append(magnification)
             cursor+=94.
         else:cursor+=42.
-    var reset:=C.button(self,"复位",cursor,data_y-42.,103.,37.,_reset_view,"secondary","renew",15)
+    var reset:=C.button(self,BOOK.words("复位","復位","Reset"),cursor,data_y-42.,103.,37.,_reset_view,"secondary","renew",15)
     reset.name="ResetView"
-    reset.tooltip_text="恢复默认视角和倍率"
+    reset.tooltip_text=BOOK.words("恢复默认视角和倍率","恢復預設視角與倍率","Reset view and zoom")
     tools.append(reset)
     cursor+=106.
-    stage_toggle=C.button(self,"" if compact else "看模型",cursor,data_y-42.,50. if compact else 114.,37.,_layout.bind(1),"ghost","expand-all",15)
+    stage_toggle=C.button(self,"" if compact else BOOK.words("看模型","看模型","Model"),cursor,data_y-42.,50. if compact else 114.,37.,_layout.bind(1),"ghost","expand-all",15)
     stage_toggle.name="ExpandModel"
-    stage_toggle.tooltip_text="展开模型"
+    stage_toggle.tooltip_text=BOOK.words("展开模型","展開模型","Expand model")
     tools.append(stage_toggle)
     cursor+=53. if compact else 117.
-    reading_toggle=C.button(self,"" if compact else "阅读",cursor,data_y-42.,50. if compact else 91.,37.,_layout.bind(2),"ghost","layers",15)
+    reading_toggle=C.button(self,"" if compact else BOOK.words("阅读","閱讀","Read"),cursor,data_y-42.,50. if compact else 91.,37.,_layout.bind(2),"ghost","layers",15)
     reading_toggle.name="ExpandSpecs"
-    reading_toggle.tooltip_text="展开资料"
+    reading_toggle.tooltip_text=BOOK.words("展开资料","展開資料","Expand article")
     tools.append(reading_toggle)
 
 func _snap(index:int)->void:
@@ -181,10 +187,10 @@ func _layout(request:int)->void:
     C.skin(stage_toggle,"selected" if pane_mode==1 else "ghost")
     C.skin(reading_toggle,"selected" if pane_mode==2 else "ghost")
     if span>=920.:
-        stage_toggle.text="收起" if pane_mode==1 else "看模型"
-        reading_toggle.text="还原" if pane_mode==2 else "阅读"
-    stage_toggle.tooltip_text="收起模型" if pane_mode==1 else "展开模型"
-    reading_toggle.tooltip_text="还原分栏" if pane_mode==2 else "展开资料"
+        stage_toggle.text=BOOK.words("收起","收起","Close") if pane_mode==1 else BOOK.words("看模型","看模型","Model")
+        reading_toggle.text=BOOK.words("还原","還原","Back") if pane_mode==2 else BOOK.words("阅读","閱讀","Read")
+    stage_toggle.tooltip_text=BOOK.words("收起模型","收起模型","Collapse model") if pane_mode==1 else BOOK.words("展开模型","展開模型","Expand model")
+    reading_toggle.tooltip_text=BOOK.words("还原分栏","還原分欄","Restore split view") if pane_mode==2 else BOOK.words("展开资料","展開資料","Expand article")
     var grid:=get_node("Blueprint") as Control
     grid.visible=model_view.visible
     if model_view.visible and is_instance_valid(specimen):
@@ -228,9 +234,10 @@ func bind_model(model:Node3D,buttons:Array,view:Vector2)->void:
     var x:=size.x-inset-w*buttons.size()
     for i in buttons.size():
         var item:Array=buttons[i]
-        var b:=C.button(self,"" if w<50. else item[0],x+w*i,55.,w-3.,42.,_set_view.bind(i),"selected" if i==0 else "dark",item[1],15)
+        var label:=ARTICLE.term(item[0])
+        var b:=C.button(self,"" if w<50. else label,x+w*i,55.,w-3.,42.,_set_view.bind(i),"selected" if i==0 else "dark",item[1],15)
         b.name="Display"+str(RIG.STATIC_MODES[i]) if scene_aircraft else item[0]
-        b.tooltip_text=item[0]
+        b.tooltip_text=label
         if w<50.:b.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
         controls.append(b)
     _reset_view()
@@ -259,7 +266,7 @@ func _set_view(which:int)->void:
         display_changed.emit(display)
     elif specimen.has_method("display_mode"):
         specimen.display_mode(which)
-        hint.text="    /    ".join(specimen.labels) if which==1 else "拖动旋转    滚轮缩放    双击复位"
+        hint.text="    /    ".join(specimen.labels) if which==1 else _gesture_help()
     else:RIG.show_core(specimen,which==1)
     stage.render_target_update_mode=SubViewport.UPDATE_ONCE
 
@@ -421,7 +428,7 @@ func _story(y:=14.)->float:
         dot.tooltip_text=row[0]
         if row!=history.back():C.divider(panel,24.,y+16.,1.,37.,C.RULE)
         C.label(panel,row[0],40.,y-3.,col-52.,30.,15,C.PALE,1).tooltip_text=row[0]
-        y=_paragraph(row[1],y,row[0]=="资料",col)+8.
+        y=_paragraph(row[1],y,row[0] in ["资料","資料","Sources"],col)+8.
         C.divider(panel,20.,y,span-55.)
         y+=12.
     return y
@@ -480,7 +487,9 @@ func _read_all()->void:
         C.divider(panel,20.,y+16.,4.,22.,C.PALE)
         C.label(panel,tabs[i].text,36.,y+4.,span-85.,43.,21,C.INK,1)
         if custom.has(i):
-            var action:=C.button(panel,"打开"+titles[i]+"演示" if titles[i]!="演示" else "打开交互演示",span-206.,y+5.,165.,42.,show_section.bind(i),"secondary","arrow--up-right",15)
+            var caption:=BOOK.words("打开"+titles[i]+"演示" if titles[i]!="演示" else "打开交互演示",
+                "開啟"+ARTICLE.term(titles[i])+"示範" if titles[i]!="演示" else "開啟互動示範","Open demo")
+            var action:=C.button(panel,caption,span-206.,y+5.,165.,42.,show_section.bind(i),"secondary","arrow--up-right",15)
             action.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
             y+=67.
         else:y=_section(i,y+53.)+16.
@@ -517,7 +526,7 @@ func _section(which:int,y:float)->float:
             var item:=C.button(panel,val,x,y+28.,w-12.,33.,follow.emit.bind(to),"inline","arrow--up-right",cap)
             item.alignment=HORIZONTAL_ALIGNMENT_LEFT
             item.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
-            item.tooltip_text="查看独立词条    "+val
+            item.tooltip_text=BOOK.words("查看独立词条","查看獨立條目","View article")+"    "+val
         else:C.label(panel,val,x,y+27.,w-7.,32.,px,C.INK,2)
         if (i+1)%cols==0 or i==page[1].size()-1:y+=row_h
     if page.size()>2 and not page[2].is_empty():

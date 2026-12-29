@@ -4,7 +4,7 @@
 // Keep the strip and damage fields independent of the last three
 // stations. Old tapes have empty spare rows and yield zero displacement.
 // Auxiliary gear shares these slots only on aircraft without those stations.
-int structure_row(int id){return id<32?id:(id<35?id+29:id+26);}
+int structure_row(int id){return id==38?31:(id<32?id:(id<35?id+29:id+26));}
 vec3 lattice(vec3 p,int member_id) {
     int id=structure_row(member_id);
     vec4 center=texelFetch(skeleton,ivec2(0,id),0);

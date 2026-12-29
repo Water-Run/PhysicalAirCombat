@@ -202,7 +202,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
             module(StabL+i,a.canard?Keel:rear_trijet?FinL:Tail,{d*b*(a.canard?.315:.414),mig?-.332:a.canard?.43:.04,l*tail_x},
                    {b*(a.canard?.168:.208),.083*size,l*(a.canard?.032:.058)});
         if(!rear_trijet && (a.twin_fin || i==0))
-            module(FinL+i,Tail,{a.twin_fin?d*(mig?1.745:b*.301):0.,h*.732,l*.261},
+            module(FinL+i,a.tailplane_fins?StabL+i:Tail,{a.twin_fin?d*(mig?1.745:b*.301):0.,h*.732,l*.261},
                    {.108*size,h*.523,l*.07});
         if(!detailed){
             // The legacy single reaction does not imply a centreline
@@ -427,8 +427,9 @@ void Structure::station(int index,double kg,Vec envelope,double drag_m2,double t
     if(p.detached)return;
     if(!p.active){
         if(kg<=0.)return;
-        if(id>=Pylon8 && parts_[AuxGear0+id-Pylon8].active)
-            throw std::invalid_argument("Hardpoint overlaps an auxiliary landing gear field");
+        for(int leg=AuxGear0;leg<part_count;++leg)
+            if(parts_[leg].active && material_row(id)==material_row(leg))
+                throw std::invalid_argument("Hardpoint overlaps an auxiliary landing gear field");
         const bool tip=(index==2 || index==3) && (spec_.id=="F-20" || spec_.id=="F-5A" || spec_.id=="F-5E");
         const bool cradle=tank_seat>0.;
         const double hardware=cradle?18.+56.*envelope.x:tip?13.7:index<2?32.8:21.6;
@@ -1196,7 +1197,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
         const auto& motor=parts_[engine_part(i)];
         if(!motor.active || motor.detached || f.engines[i].shaft_rpm<1. || f.engines[i].torque_nm==0.)continue;
         const auto radius=motor.half.x;
-        const double twist=f.engines[i].torque_nm*spec_.units[i].sense;
+        const double twist=f.engines[i].torque_nm*(spec_.units[i].paired?1.:spec_.units[i].sense);
         const double rate=twist/(cell_nodes*std::max(.04,2.*radius*radius));
         for(int j=0;j<cell_nodes;++j){
             auto& n=nodes_[begin_[engine_part(i)]+j];
@@ -1895,7 +1896,7 @@ void Structure::refresh() {
     const auto wings=wing_integrity();
     const double tail=spec_.elevons()?.5*(wings[0]+wings[1]):
         health(Tail)*(.5*health(StabL)+.5*health(StabR));
-    const double fin=health(Tail)*(parts_[FinR].active?.5*(health(FinL)+health(FinR)):health(FinL));
+    const double fin=parts_[FinR].active?.5*(fin_support(FinL)+fin_support(FinR)):fin_support(FinL);
     effects_={};
     auto& a=effects_.aero;
     a.lift=.231+.3845*(wings[0]+wings[1]);
@@ -1919,6 +1920,10 @@ void Structure::refresh() {
         // Fractional fatigue at the mounting bolts need not reduce engine
         // performance. Flow-path distortion begins after an elastic margin.
         effects_.engine_health[i]=saturate(1.-std::max(0.,1.-health(engine_part(i))-.003)/.997-.68*parts_[engine_part(i)].fire);
+        if(spec_.units[i].paired){
+            const auto rows=propeller_load(i);
+            effects_.engine_health[i]*=.5*(rows[0]+rows[1]);
+        }
     }
     for(int i=0;i<2;++i) {
         effects_.hydro_health[i]=saturate(1.33*health(RootL+i)-.33);

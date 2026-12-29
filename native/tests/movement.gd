@@ -229,7 +229,7 @@ func run()->void:
         await shot("loaded-ventral",Vector3(-.28,-.825,-.63)*dist*.67,Vector3.ZERO)
         if model=="MiG-29A":
             await shot("loaded-main",Vector3(3.5,-3.83,-1.52),Vector3(1.96,-.06,-.22))
-        if profiles[model].get("role","")!="liner":
+        if profiles[model].get("role","") not in ["liner","transport"]:
             if not stage.inspect(sim,{"loadout":3},model,0,profiles[model],"plan"):quit(3);return
             var neutral:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"stand","steps":2})))
             sample(neutral,"bare")
@@ -268,7 +268,9 @@ func run()->void:
             req_labels.erase("stabilator")
             req_labels.append("leading edge")
             check(not kinds.has("stabilator"),"tailless delta has a separate horizontal tail")
-        if profiles[model].get("role","")!="liner":req_labels.append("variable nozzle")
+        if profiles[model].get("role","")=="transport":
+            req_labels.append_array(["propeller","blade pitch"])
+        elif profiles[model].get("role","")!="liner":req_labels.append("variable nozzle")
         for label in req_labels:
             check(kinds.has(label),"actuator missing "+label)
         for sign_ in [-1.,1.]:

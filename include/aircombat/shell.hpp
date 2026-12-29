@@ -26,6 +26,7 @@ struct ShellProfile {
     // elevator from a fixed stabilizer carried by the same structure.
     double elevator_sweep{};
     std::span<const Section> dorsal_duct{};
+    std::span<const Section> sponson{};
     explicit operator bool()const{return !rows.empty();}
     static ShellProfile lookup(const Airframe& spec,int id);
     void bounds(Vec& center,Vec& half)const;

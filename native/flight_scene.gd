@@ -225,6 +225,7 @@ func _prepare(p:Dictionary,pilot:bool=false) -> RIG:
     if not rig.open(p.id,pilot and ResourceLoader.exists("res://generated/"+p.id+".pit.scn")):
         rig.queue_free()
         return null
+    if quality>=2:rig.prepare_exposure(quality)
     aircraft[index]=rig
     return rig
 

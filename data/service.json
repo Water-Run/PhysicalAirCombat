@@ -3,6 +3,7 @@
     "hours": 7500, "estimated": true,
     "reference": "French National Assembly, 2017 budget opinion A4130 volume VI, p. 19. Mirage 2000 family proxy, not a verified service life for 2046"
   },
+  "An-22": {"hours": 8000, "estimated": true, "reference": "An-22 family service extension of 8,000 h or 3,000 landings, historical fleet proxy. UR-09307 individual allocation, inspection history and calendar extensions unknown."},
   "Lightning-F6": {
     "hours": 4015, "estimated": true,
     "reference": "RAF Museum, Lightning F.6 XS925, retirement at 4,015.30 h. Same variant used as an age proxy for XR728, not a type limit"

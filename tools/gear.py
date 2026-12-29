@@ -6,7 +6,7 @@ mass centre) with angles in degrees:
   id       airframe id, equal to the file stem and listed in data/fleet.json
   reference_compression_m   optional equivalent tyre and strut compression
            at empty mass plus 75% internal fuel (used by tools/aircraft.py)
-  legs     3 to 6 entries. Existing three-contact models keep their layout.
+  legs     3 to 7 entries. Existing three-contact models keep their layout.
   support  optional per-leg static share, spring_share, brake, mount,
            steer_deg, crosswind_deg, clearance_m and dry mass_share.
            caster_trail_m > 0 means a trailing free caster. The steering
@@ -55,7 +55,7 @@ FLEET = ROOT / "data" / "fleet.json"
 SOURCE = ROOT / "data" / "gear"
 TARGET = ROOT / "src" / "aircraft" / "gear.inc"
 LEAVES = ("inner leaf", "forward leaf")
-LEGS = 6
+LEGS = 7
 
 
 def fail(source, message):
@@ -248,7 +248,7 @@ def leg(source, name, data, height):
     door = None
     if "door" in data:
         d = data["door"]
-        fields(source, d, f"{name}.door", ("hinge", "width", "length", "angle_deg"))
+        fields(source, d, f"{name}.door", ("hinge", "width", "length", "angle_deg", "slides_m"))
         door = {"hinge": vector(source, d.get("hinge"), f"{name}.door.hinge"),
                 "width": number(source, d.get("width"), f"{name}.door.width", .05, 8),
                 "length": number(source, d.get("length"), f"{name}.door.length", .05, 12),
@@ -256,6 +256,13 @@ def leg(source, name, data, height):
                                     f"{name}.door.angle_deg", -180, 180)}
         if door["angle_deg"] == 0:
             fail(source, f"{name}.door.angle_deg must not be 0")
+        if "slides_m" in d:
+            moves=d["slides_m"]
+            if not isinstance(moves,list) or not 1<=len(moves)<=2:
+                fail(source, f"{name}.door.slides_m needs one or two guide strokes")
+            door["slides_m"]=[number(source,v,f"{name}.door.slides_m",-12.,12.) for v in moves]
+            if any(abs(v)<door["length"]/len(moves) for v in moves):
+                fail(source, f"{name}.door.slides_m does not clear the opening")
     items = data.get("leaves", [])
     if not isinstance(items, list):
         fail(source, f"{name}.leaves must be a list")
@@ -348,8 +355,10 @@ def load(path, fleet, *, with_records=False):
             left,right=mirrored(records[a],True),mirrored(records[b],False)
             if any(left[k]!=right[k] for k in ("wheel","axle")):
                 fail(path, f"tyre footprints of legs {a} and {b} are not mirrored")
-    elif mirrored(records[1], True) != mirrored(records[2], False):
-        fail(path, "legs 1 and 2 must be mirror images about the centre plane")
+    else:
+        for a,b in ([(1,2),(3,4),(5,6)] if len(records)==7 else [(1,2)]):
+            if mirrored(records[a], True) != mirrored(records[b], False):
+                fail(path, f"legs {a} and {b} must be mirror images about the centre plane")
     bearings(path, data, records)
     if any(row["oleo"] for row in records):
         if not all(row["oleo"] and row["support"] for row in records):

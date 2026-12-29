@@ -13,7 +13,7 @@ from host import Simulator
 ROOT=Path(__file__).resolve().parents[1]
 REFERENCE=ROOT/"data/fleet.json"
 SUBJECTS=["F-20","MiG-29A","F-5A","J-7G","B737-800","F-15C","J-12","J-10A",
-          "Tu-154","J-8I","F-CK-1A","Trident-1E","A340-313","H-6N","B-52H","Lightning-F6","Mirage-2000-5"]
+          "Tu-154","J-8I","F-CK-1A","Trident-1E","A340-313","H-6N","B-52H","Lightning-F6","Mirage-2000-5","An-22"]
 
 
 def inspect(args):

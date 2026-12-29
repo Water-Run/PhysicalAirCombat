@@ -146,7 +146,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     auto add_slot=[&](const std::string& model,Control control,int team,double ahead,
                       double right,double alt,double course,double tas,bool approach=false) -> AircraftSlot& {
         const auto& spec=airframe(model);
-        if(exercise && spec.role==Role::liner)
+        if(exercise && (spec.role==Role::liner || spec.role==Role::transport))
             throw std::invalid_argument("Passenger aircraft cannot occupy an air exercise slot");
         Start s;
         s.aircraft=model;
@@ -652,6 +652,11 @@ void World::separate(AircraftSlot& a,double fraction) {
         if(fdm_active)a.dynamics.impulse(offset,frame.body(recoil));
         motion.apply(offset,recoil);
         motion.write_mass(f);
+        for(int i=0;i<a.spec.engine_count;++i)if(event.part==engine_part(i) && a.spec.units[i].paired){
+            a.dynamics.release_propeller(i);
+            f.engines[i]={};
+            a.commands.run[i]=false;
+        }
         if(gear_part_id(event.part)){
             const int wheel=gear_index(event.part);
             a.leg_travel[wheel]=0.;
@@ -743,19 +748,21 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         if(gear_part_id(part) && !surface.water)continue;
         const auto& section=a.structure.part(part);
         const Vec base=body.basis.world(cell.bounds.center);
-        if(f.agl_m*surface.normal.y+base.dot(surface.normal)>cell.bounds.half.length()+
+        if(cell.rotor<0 && f.agl_m*surface.normal.y+base.dot(surface.normal)>cell.bounds.half.length()+
                 fixed_dt*body.point_velocity(cell.bounds.center).length())continue;
         for(const auto& arm:cell.point){
             if(section.detached)break;
-            const auto patch=ground_contact(body,surface,a.structure,cell,arm,fixed_dt,reactions);
+            const auto patch=ground_contact(body,surface,a.structure,cell,arm,fixed_dt,reactions,&f);
             const auto force=patch.impulse.length();
             if(force<1.e-4)continue;
             const Vec local=body.basis.body(patch.impulse);
             a.surface_work.sample(part,patch);
+            if(cell.rotor>=0)a.dynamics.propeller_contact(cell.rotor,f.engines[cell.rotor].shaft_rpm,
+                                                         a.structure.propeller_load(cell.rotor));
             const double prior=section.opened_m2;
             a.dynamics.impulse(arm,local);
             a.structure.crush(part,arm,local,.134+.05*section.half.length(),
-                              patch.dissipated,cell.interval,cell.panel,cell.bearing_cell);
+                              patch.dissipated-patch.blade_work,cell.interval,cell.panel,cell.bearing_cell);
             a.absorb(part,arm,local,patch.dissipated);
             work[part]+=patch.dissipated;
             opened[part]+=std::max(0.,section.opened_m2-prior);

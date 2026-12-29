@@ -104,7 +104,7 @@ void World::decide(AircraftSlot& a){
     auto& task=a.task;
     const double now=time();
     const Geo pos=a.geo();
-    const bool civilian=airline(a.model());
+    const bool civilian=airline(a.model()) || a.spec.role==Role::transport;
     const Runway& field=runways()[mission.runway];
     const double dt=double(std::max(1,hz/20))/double(std::max(1,hz));
     task.time_in_state+=dt;

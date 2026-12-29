@@ -4,6 +4,7 @@
 #include <aircombat/gear.hpp>
 #include <aircombat/oleo.hpp>
 #include <aircombat/math.hpp>
+#include "aircraft/av90.inc"
 
 #include <FGFDMExec.h>
 #include <initialization/FGInitialCondition.h>
@@ -99,8 +100,23 @@ struct Dynamics::Impl {
             shaft[i]->SetGeneratorPower(true);
             shaft[i]->SetCutoff(cutoff);
         }
-        fcs->SetPropAdvanceCmd(i,.73+.27*unit(lever));
-        fcs->SetPropFeather(i,cutoff && s.tas_mps>37.);
+        const bool paired=type->units[i].paired;
+        if(paired){
+            auto& rotor=*rotors[i];
+            // JSBSim's legacy feather control is per call. Move the
+            // electrohydraulic pitch piston in seconds instead, using
+            // manual pitch only until this gearbox returns to governing.
+            const bool feather=cutoff && (rotor.GetRPM()>200. || rotor.GetPitch()>41.);
+            const bool restart=!cutoff && rotor.GetRPM()<200. && rotor.GetPitch()>8.;
+            rotor.SetConstantSpeed(feather || restart?0:1);
+            if(feather || restart){
+                const double error=(feather?84.:8.)-rotor.GetPitch();
+                rotor.SetPitch(rotor.GetPitch()+std::clamp(error*(-std::expm1(-fixed_dt/.74)),
+                                                             -25.*fixed_dt,25.*fixed_dt));
+            }
+        }
+        fcs->SetPropAdvanceCmd(i,paired?1.:.73+.27*unit(lever));
+        fcs->SetPropFeather(i,!paired && cutoff && s.tas_mps>37.);
     }
 
     void settle_rotors(double lever) {
@@ -115,7 +131,7 @@ struct Dynamics::Impl {
             auto* engine=exec.GetPropulsion()->GetEngine(i);
             prepare_rotor(i,lever,false);
             input.ThrottlePos[i]=unit(lever);
-            input.PropAdvance[i]=.73+.27*unit(lever);
+            input.PropAdvance[i]=fit.paired?1.:.73+.27*unit(lever);
             input.PropFeather[i]=false;
             if(radial[i]){
                 input.MixturePos[i]=std::clamp(1.192*input.PressureRatio,.2,1.);
@@ -203,6 +219,15 @@ struct Dynamics::Impl {
             radial[i]=dynamic_cast<JSBSim::FGPiston*>(e);
             shaft[i]=dynamic_cast<JSBSim::FGTurboProp*>(e);
             rotors[i]=dynamic_cast<JSBSim::FGPropeller*>(e->GetThruster());
+            // Both AV-90 rows see common gearbox RPM and opposite
+            // rotation. The power table already absorbs both rows.
+            // Null only the net roll reaction and gyroscopic momentum,
+            // leaving FGPropeller's shaft inertia and thrust untouched.
+            if(rotors[i] && spec.units[i].paired){
+                rotors[i]->SetSense(0.);
+                if(i>=int(std::size(av90::initial_clock_deg)))throw std::runtime_error("Missing rotor clock");
+                s.engines[i].prop_angle=av90::initial_clock_deg[i]*radians;
+            }
             if(!turbines[i] && (!(radial[i] || shaft[i]) || !rotors[i]))
                 throw std::runtime_error("Unsupported propulsion coupling");
         }
@@ -559,6 +584,7 @@ struct Dynamics::Impl {
             const auto* engine=prop->GetEngine(i);
             const auto* rotor=rotors[i];
             auto& e=s.engines[i];
+            if(fit.paired && rotor->GetCtFactor()==0.){e={};continue;}
             e.shaft_rpm=rotor->GetRPM();
             e.prop_angle=std::remainder(e.prop_angle+e.shaft_rpm*fixed_dt*std::numbers::pi/30.*fit.sense,
                                         2.*std::numbers::pi);
@@ -599,6 +625,36 @@ Dynamics::Dynamics(const std::string& root, const Start& setup)
 }
 Dynamics::~Dynamics() = default;
 const FlightState& Dynamics::state() const noexcept { return impl_->s; }
+void Dynamics::release_propeller(int index){
+    auto& d=*impl_;
+    auto* rotor=d.rotors.at(index);
+    if(!rotor || !d.type->units.at(index).paired)return;
+    // A stopped engine can still windmill. A gearbox carried away with a
+    // released wing can no longer exchange momentum or fuel with the
+    // parent FDM. Clear that engine's residual flow without touching the
+    // other tanks or discarding the whole aircraft state.
+    auto* drive=d.shaft.at(index);
+    drive->ResetToIC();
+    drive->SetPhase(JSBSim::FGTurboProp::tpOff);
+    drive->SetCutoff(true);
+    rotor->SetRPM(0.);
+    rotor->SetCtFactor(0.);
+    rotor->SetCpFactor(0.);
+    d.s.engines[index]={};
+}
+void Dynamics::propeller_contact(int index,double rpm,std::array<double,2> rows){
+    auto& d=*impl_;
+    auto* rotor=d.rotors.at(index);
+    if(!rotor || !d.type->units.at(index).paired || rotor->GetCtFactor()==0.)return;
+    const double load=.5*(rows[0]+rows[1]);
+    // Area-weighted lifting material and the differential reaction
+    // change together. A destroyed gearbox has a separate zero factor.
+    rotor->SetRPM(rpm);
+    rotor->SetCtFactor(std::max(.000001,load));
+    rotor->SetCpFactor(load);
+    rotor->SetSense((rows[0]-rows[1])/std::max(.01,rows[0]+rows[1]));
+    d.s.engines[index].shaft_rpm=rpm;
+}
 double Dynamics::refill(int index,double requested_kg){
     if(index<0 || index>=3 || !std::isfinite(requested_kg) || requested_kg<=0.)return 0.;
     auto* tank=impl_->exec.GetPropulsion()->GetTank(index);

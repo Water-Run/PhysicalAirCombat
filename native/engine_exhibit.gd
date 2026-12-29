@@ -3,6 +3,7 @@ extends "res://equipment_model.gd"
 ## Exhibit proportions, colour and spacing. Rows and vanes are representative,
 ## independent of the turbine map and the propulsion solver.
 const FORMS:={
+    "NK12MA":[4.717,.6],
     "F404-GE-100":[4.00,.411,.94,.88,.77,5,"828d99",20],
     "F100-PW-220":[4.86,.512,.93,1.,.81,6,"829097",18],
     "RD-33":[4.23,.487,.81,.94,.74,5,"827d75",24],
@@ -23,6 +24,92 @@ const FORMS:={
 }
 var length_m:=0.
 var radius:=0.
+var rear_hub:Node3D
+
+func _propeller(row:int,drive:Node3D,profile:Dictionary)->void:
+    var hand:=1. if row==0 else -1.
+    var z:=-.274-(1-row)*float(profile.axial_gap_m)
+    var span:=float(profile.diameter_m)*.5
+    var count:=int(profile.row_blades)
+    for k in count:
+        var a:=TAU*k/count+PI*.25*row
+        var axis:=_polar(1.,a,0.)
+        var tangent:=Vector3(-sin(a),cos(a),0.)
+        _rod(drive,LIGHT,_polar(.356,a,z),_polar(.531,a,z),.151,.113,24)
+        _rod(drive,DARK,_polar(.521,a,z),_polar(.551,a,z),.115,.108,22)
+        var rows:=[]
+        for sec in profile.stations:
+            var pitch:=hand*deg_to_rad(23.+float(sec[3]))
+            var chord:=float(sec[1])
+            var curve:=[]
+            # The nose cap, both rows and the position of the yellow tips
+            # follow the same radius fractions as the flight model.
+            for m in 21:
+                var u:=.5-.5*cos(TAU*m/20.)
+                var t:=hand*((u-.5)*chord+float(sec[4]))
+                var h:=chord*((.5 if m<10 else -.5)*float(sec[2])*sqrt(4.*u*(1.-u))-.073*u*(1.-u))
+                curve.append(axis*(float(sec[0])*span)+tangent*(t*cos(pitch)-h*sin(pitch))+
+                    Vector3.BACK*(z+t*sin(pitch)+h*cos(pitch)))
+            rows.append(curve)
+        _sheet(drive,"24272c",rows.slice(0,10))
+        _sheet(drive,"f0ca35",rows.slice(9))
+
+func _turboprop()->void:
+    var chart:Dictionary=preload("res://performance.gd").maps.get("NK12MA",{})
+    if not chart.has("rotor"):
+        push_error("Missing AV-90 blade profile")
+        return
+    home=Vector2(-.931,.205)
+    const MANUAL=preload("res://handbook.gd")
+    labels=[MANUAL.words("双排对转桨与减速器","雙排對轉槳與減速器","Propellers and gearbox"),
+        MANUAL.words("轴流压气机与燃烧室","軸流壓氣機與燃燒室","Compressor and combustor"),
+        MANUAL.words("动力涡轮和排气段","動力渦輪和排氣段","Turbine and exhaust")]
+    rear_hub=Node3D.new()
+    rear_hub.name="Rear propeller"
+    add_child(rear_hub)
+    _propeller(0,moving,chart.rotor)
+    _propeller(1,rear_hub,chart.rotor)
+    _shell(moving,"e4e2d9",[[-2.044,.004],[-1.981,.181],[-1.843,.307],[-1.608,.412],
+        [-1.382,.449],[-1.087,.474],[-.621,.444]])
+    _shell(rear_hub,"dcded9",[[-.596,.445],[-.376,.498],[-.139,.519],[-.032,.511]])
+    _rod(chassis,DARK,Vector3(0.,0.,-.836),Vector3(0.,0.,.282),.351,.385,40)
+    for j in 3:
+        var z:=j*.203
+        var r:=.41+.035*j
+        _case(z,z+.191,r,r+.029,"89969b")
+        _ring(chassis,LIGHT,Vector3.BACK*z,r,.017)
+        _rod(moving,STEEL,Vector3.BACK*(z+.019),Vector3.BACK*(z+.158),r*.867,-1.,28)
+        for k in 27:
+            var a:=TAU*k/27
+            _box(moving,GOLD,_polar(r*.879,a,z+.083),Vector3(.035,.044,.111),Vector3(0.,0.,a))
+    _case(.604,2.47,.6,.496,"798789")
+    for j in 14:
+        var z:=.68+j*.13
+        var r:=.566-.008*j
+        _stage(z,r*.424,r,24,.069,LIGHT,.87)
+        _ring(chassis,STEEL,Vector3.BACK*(z+.039),r+.023,.011)
+    _case(2.471,3.28,.497,.591,"5e5950")
+    for k in 12:
+        var a:=TAU*k/12
+        var path:=[_polar(.364,a,2.484),_polar(.541,a,2.73),_polar(.565,a,3.03),_polar(.52,a,3.327)]
+        _hose(chassis,COPPER,path,.019)
+        _rod(chassis,"795d4c",_polar(.316,a,2.545),_polar(.35,a,3.193),.086,.098,17)
+    _case(3.284,4.149,.592,.559,"776658")
+    for j in 5:_stage(3.392+.154*j,.19,.541,23,.089,"ac8972",-.925)
+    _case(4.15,length_m,.571,.483,"514b47")
+    _rod(chassis,DARK,Vector3.BACK*4.114,Vector3.BACK*4.692,.196,.029,24)
+    _rod(moving,STEEL,Vector3.BACK*.189,Vector3.BACK*4.307,.142,.135,24)
+    for k in 7:
+        var a:=1.88+k*.223
+        _hose(cover,LIGHT,[_polar(.598,a,.972),_polar(.635,a,1.083),_polar(.643,a,2.381),
+            _polar(.558,a,2.467),_polar(.594,a,3.397),_polar(.574,a,3.961)],.011)
+    _seal()
+
+func display_mode(which:int)->void:
+    super.display_mode(which)
+    if is_instance_valid(rear_hub):
+        for piece in rear_hub.get_children():
+            piece.material_override=_finish("dae2ec",false) if which==2 else null
 
 func _stage(z:float,inner:float,outer:float,count:int,chord:float,tone:String,twist:float)->void:
     for j in count:
@@ -112,6 +199,9 @@ func build(id:String)->void:
     name=id
     length_m=form[0]
     radius=form[1]
+    if id=="NK12MA":
+        _turboprop()
+        return
     var r:=radius
     var civil:=id.begins_with("CFM")
     var large_fan:=id=="CFM56-5C4"

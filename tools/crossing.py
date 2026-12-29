@@ -219,12 +219,12 @@ def validate_samples(nodes, samples, sweep=False):
         raise ValueError("no sampled actuators")
     expected = set(samples[0]["matrices"])
     leg_count = len(samples[0].get("legs", []))
-    if sweep and not 3 <= leg_count <= 6:
+    if sweep and not 3 <= leg_count <= 7:
         raise ValueError("incomplete gear support channels")
     for name in expected:
         if not name.isdecimal() or str(int(name)) != name or int(name) >= len(nodes):
             raise ValueError(f"unknown actuator {name}")
-    gear = {"gear swing", "oleo", "upright fork", "bogie hinge", "torque link", "wheel", "hinged door", "forward leaf", "inner leaf"}
+    gear = {"gear swing", "oleo", "upright fork", "bogie hinge", "torque link", "wheel", "hinged door", "forward leaf", "inner leaf", "sliding door"}
     for i, node in enumerate(nodes):
         if (node["name"] in gear or node["props"].get("followsWing")) and str(i) not in expected:
             raise ValueError(f"missing actuator {i} {node['name']}")
@@ -356,7 +356,7 @@ def scan(nodes, frames, xyz, samples, movers, only=None, mutual=True, reverse=Tr
         while which >= 0 and which not in movers:
             which = nodes[which]["parent"]
         triangles = index + offset
-        hardware = collect and node["part"] in {13, 14, 15, 35, 36, 37}
+        hardware = collect and node["part"] in {13, 14, 15, 35, 36, 37, 38}
         if which < 0:
             still_shade.append(triangles)
             if hardware or not node["props"].get("inside_part"):

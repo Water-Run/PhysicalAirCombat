@@ -63,13 +63,13 @@ const MAKERS_ZH:={
     "Mitsubishi":"三菱","Hawker Siddeley":"霍克·西德利","English Electric":"英国电气"
 }
 const SERIES_ZH:={"MiG":"米格","Su":"苏","Tu":"图","An":"安","J":"歼","Q":"强","H":"轰","SH":"水轰","JH":"歼轰"}
-const MODELS:={"Tu-154":"Tu-154M","MiG-29A":"MiG-29A 9.12","MiG-29M":"MiG-29M 9.15","FA-18A":"F/A-18A",
+const MODELS:={"An-22":"An-22A","Tu-154":"Tu-154M","MiG-29A":"MiG-29A 9.12","MiG-29M":"MiG-29M 9.15","FA-18A":"F/A-18A",
     "Mirage-2000C":"Mirage 2000C","Mirage-2000-5":"Mirage 2000-5","Trident-1E":"Trident 1E","Lightning-F6":"Lightning F.6"}
-const MODELS_ZH:={"MiG-29A":"米格-29 9.12","MiG-29M":"米格-29M 9.15","Mirage-2000C":"幻影 2000C",
+const MODELS_ZH:={"An-22":"安-22A","MiG-29A":"米格-29 9.12","MiG-29M":"米格-29M 9.15","Mirage-2000C":"幻影 2000C",
     "Mirage-2000-5":"幻影 2000-5","Trident-1E":"三叉戟 1E","Lightning-F6":"闪电 F.6"}
 const BATCH:={"Mirage-2000-5":"EI 2046","Trident-1E":"No. 256","J-12":"Revised Prototype","B737-200":"Advanced","F-16C":"Block 50","Mirage-2000C":"RDI"}
 const NAMES:={
-    Scheme.NATO:{"F-20":"Tigershark","MiG-29A":"Fulcrum-A","MiG-29M":"Fulcrum-E","F-5A":"Freedom Fighter","F-5E":"Tiger II","F-15C":"Eagle",
+    Scheme.NATO:{"An-22":"Cock","F-20":"Tigershark","MiG-29A":"Fulcrum-A","MiG-29M":"Fulcrum-E","F-5A":"Freedom Fighter","F-5E":"Tiger II","F-15C":"Eagle",
         "J-7G":"Fishcan","J-8I":"Finback","J-10A":"Firebird","C-130H":"Hercules","F-100D":"Super Sabre","F-104G":"Starfighter","F-105D":"Thunderchief",
         "F-111F":"Aardvark","F-14B":"Tomcat","F-4E":"Phantom II","FA-18A":"Hornet","A-7E":"Corsair II","A-4E":"Skyhawk",
         "A-10A":"Thunderbolt II","B-36J":"Peacemaker","B-47E":"Stratojet","B-52H":"Stratofortress","B-1B":"Lancer","U-2S":"Dragon Lady",
@@ -79,11 +79,12 @@ const NAMES:={
         "F-CK-1A":"Ching-kuo","J-8II-PC":"Peace Pearl","Q-5A":"Fantan","JH-7A":"Flounder","H-5":"Beagle","H-6K":"Badger","H-6N":"Badger",
         "R-27R":"AA-10 Alamo","R-27T":"AA-10 Alamo","R-73":"AA-11 Archer","R-60M":"AA-8 Aphid",
         "TC-1":"Sky Sword I","TC-2":"Sky Sword II","AIM-9P4":"Sidewinder","AIM-9B":"Sidewinder","R-3S":"Atoll","PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","PL-12":"霹雳-12","AIM-9L":"Sidewinder","AIM-9M":"Sidewinder","AIM-7M":"Sparrow","AIM-120":"AMRAAM"},
-    Scheme.WARSAW:{"MiG-29A":"Изделие 9.12","MiG-29M":"Изделие 9.15","R-27R":"Р-27Р","R-27T":"Р-27Т","R-73":"Р-73","R-60M":"Р-60М"},
+    Scheme.WARSAW:{"An-22":"Антей","MiG-29A":"Изделие 9.12","MiG-29M":"Изделие 9.15","R-27R":"Р-27Р","R-27T":"Р-27Т","R-73":"Р-73","R-60M":"Р-60М"},
     Scheme.CHINA:{"TC-1":"天剑一型","TC-2":"天剑二型","PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","PL-12":"霹雳-12","J-10A":"猛龙","F-CK-1A":"经国号",
         "JH-7A":"飞豹","J-8II-PC":"和平典范","F-20":"虎鲨","F-5A":"自由战士","F-5E":"虎 II","F-15C":"鹰"}
 }
 const ZH:={
+    "Антей":"安泰","Cock":"雄鸡",
     "Tigershark":"虎鲨","Fulcrum-A":"支点-A","Fulcrum-E":"支点-E","Fulcrum-F":"支点-F","Freedom Fighter":"自由战士","Tiger II":"虎 II",
     "Eagle":"鹰","Fishcan":"鱼罐","Finback":"长须鲸","Firebird":"火鸟","Изделие 9.12":"产品 9.12","Изделие 9.15":"产品 9.15",
     "Hercules":"大力神","Super Sabre":"超级佩刀","Starfighter":"星式战斗机","Thunderchief":"雷公","Aardvark":"土豚",
@@ -108,7 +109,7 @@ const LOCAL:={
         "Shenyang":"선양","Hawker Siddeley":"호커 시들리","No. 256":"256호기","Trident 1E":"트라이던트 1E",
         "Finback":"핀백","Stratofortress":"스트래토포트리스","Ching-kuo":"징궈","Sidewinder":"사이드와인더","Sparrow":"스패로",
         "Freedom Fighter":"프리덤 파이터","Eagle":"이글","Fishcan":"피시캔","Firebird":"파이어버드","Revised Prototype":"개량 시제기"},
-    "ru":{"Northrop":"Нортроп","Boeing":"Боинг","Airbus":"Эйрбас","Mikoyan":"Микоян","Chengdu":"Чэнду","Nanchang":"Наньчан",
+    "ru":{"Antonov":"Антонов","An-22A":"Ан-22А","Northrop":"Нортроп","Boeing":"Боинг","Airbus":"Эйрбас","Mikoyan":"Микоян","Chengdu":"Чэнду","Nanchang":"Наньчан",
         "McDonnell Douglas":"Макдоннелл Дуглас","Tupolev":"Туполев","Sukhoi":"Сухой","Tigershark":"Тайгершарк","Eagle":"Игл",
         "Shenyang":"Шэньян","Hawker Siddeley":"Хокер Сиддли","No. 256":"борт № 256","Trident 1E":"Трайдент 1E",
         "Stratofortress":"Стратофортресс","Ching-kuo":"Цзинго","Sidewinder":"Сайдвиндер","Sparrow":"Спэрроу",
@@ -118,7 +119,7 @@ const LOCAL:={
 # Only the characters used in this catalogue. Keep Taiwan-specific names intact.
 const TRADITIONAL:="诺罗麦纳达苏图扬飞业厂阳滨汉翔东维尔克洛歼强轰电闪进机优号国鹰鲨战点鱼龙鸟经云响环蚜雳罐猫黄盗枪骑侧卫挞猎装摊獾产层喷气垒级舰涡订贝长须鲸车温制费韦鲁动"
 const HANT:="諾羅麥納達蘇圖揚飛業廠陽濱漢翔東維爾克洛殲強轟電閃進機優號國鷹鯊戰點魚龍鳥經雲響環蚜靂罐貓黃盜槍騎側衛撻獵裝攤獾產層噴氣壘級艦渦訂貝長鬚鯨車溫製費韋魯動"
-const NICKNAMES:={"MICA":"米卡 云母 雲母","Mirage-2000-5":"幻象 2000-5EI 幻影 2046 达索 達梭 2000-5 EI","Lightning-F6":"英国电气 英國電氣 閃電 F6 XR728 布伦廷索普 RAF", "B-52H":"同温层堡垒 同溫層堡壘 B52 60-0024 60 024 Barksdale", "H-6N":"轰六 轰6N 轰-6N 轟六 轟-6N 西安 55334 受油管","J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
+const NICKNAMES:={"An-22":"安泰 安22 安-22A Ан-22А Антей UR-09307 UR09307 Antonov Airlines Antei AV-90 NK-12MA","MICA":"米卡 云母 雲母","Mirage-2000-5":"幻象 2000-5EI 幻影 2046 达索 達梭 2000-5 EI","Lightning-F6":"英国电气 英國電氣 閃電 F6 XR728 布伦廷索普 RAF", "B-52H":"同温层堡垒 同溫層堡壘 B52 60-0024 60 024 Barksdale", "H-6N":"轰六 轰6N 轰-6N 轟六 轟-6N 西安 55334 受油管","J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
     "B737-800":"波音 七三七 738 B738","MiG-29A":"米格29A 米格二十九 МиГ-29А 9-12","MiG-29M":"米格29M МиГ-29М 9-15","F-CK-1A":"IDF 經國號 经国号 汉翔 漢翔 1435","TC-1":"TC-I 天剑一型 天劍一型","TC-2":"TC-II 天剑二型 天劍二型"}
 static var builders:Dictionary={}
 static var terms:Dictionary={}
@@ -134,6 +135,7 @@ static func _translate(source:String,lang:String)->String:
         var value:String=MAKERS_ZH.get(source,ZH.get(source,source))
         if lang!="zh_TW":return value
         if value=="空中客车":return "空中巴士"
+        if value=="雄鸡":return "雄雞"
         if value=="沈阳飞机工业":return "瀋陽飛機工業"
         var result:=""
         for ch in value:
@@ -194,6 +196,9 @@ static func full_name(id:String,fallback:="")->String:
     return builder+" "+model
 
 static func engine_name(id:String)->String:
+    if id=="NK12MA":
+        if localized:return {"zh_CN":"库兹涅佐夫 NK-12MA","zh_TW":"庫茲涅佐夫 NK-12MA","ru":"Кузнецов НК-12МА"}.get(locale,"Kuznetsov NK-12MA")
+        return "Kuznetsov NK-12MA"
     var english:String={"M53P2":"SNECMA M53-P2","Avon301R":"Rolls-Royce Avon 301R","AL31FN":"AL-31FN","Spey511-5":"Rolls-Royce Spey 511-5 (RB.163-25)"}.get(id,id)
     if not localized or not locale.begins_with("zh"):return english
     var chinese:String={"M53P2":"斯奈克玛 M53-P2","Avon301R":"罗尔斯·罗伊斯 埃文 301R","WP13F":"涡喷-13F","WP6B":"涡喷-6B","WP7B":"涡喷-7 系列（WP7B）",

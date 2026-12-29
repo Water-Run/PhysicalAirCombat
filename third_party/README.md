@@ -15,3 +15,5 @@ The native and WebAssembly client bridges also use [nlohmann/json 3.12.0](https:
 Provider marks in `native/icons/providers` use the SVGs from [Lobe Icons](https://github.com/lobehub/lobe-icons) (`@lobehub/icons-static-svg` 1.107.0, [MIT license](../native/icons/LobeIcons-LICENSE.txt)). A fixed rasterization size and themeable fill replace em units and currentColor. Trademarks identify their respective services. No endorsement is implied.
 
 Airport handbook photographs in `data/airfield-guide` retain their individual CC BY, CC BY-SA or CC0 terms. See the [image credits](../data/airfield-guide/NOTICE.md) for the photographer, original work, source and license for each file. The handbook uses existing ESA WorldCover imagery for its map.
+
+The An-22A handbook photograph by Vasiliy Koba is distributed under [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/). The [photograph credits](../docs/aircraft-photographs.md) identify the original file and the WebP conversion. The [aircraft model, paint and simulator captures](../docs/antei.md) were generated separately in this project.

@@ -18,6 +18,11 @@ var lab_sliders:Dictionary={}
 const TITLES:=["概览","机体","发动机","雷达","救生"]
 const SYMBOLS:=["plane","cube","power","connection-signal","pilot"]
 const MODELS:={
+    "An-22":[
+        "安东诺夫 · 安-22A 安泰 UR-09307","四发涡桨重型运输机",
+        "从机鼻可以看见两层风挡。领航员坐在较低的一层，两名驾驶员在上面。机身两侧的整流罩各容纳三条双轮主支柱，双垂尾落在平尾上。",
+        "双排对转涡桨发动机","每台 NK-12MA 带动前后两副四叶桨。两副桨共用一个减速器，叶片转向相反。试飞时可对比单台动力变化前后的桨距、转速和同侧机翼载荷。",
+        "运输机导航设备","导航与气象观测","原型与后期生产型的导航设备有变化。UR-09307 的具体机载设备清单待核实。本机未接入对空火控雷达。"],
     "F-15C":[
         "麦道 · 鹰","双发制空战斗机",
         "从正面看，座舱和雷达罩夹在两侧高大的矩形进气口之间。转到机尾，双垂尾分立在发动机舱外侧，两片全动平尾一直伸到喷管后方。",
@@ -171,6 +176,18 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
         sections[1][1].append(["windy","纵向操纵","升降副翼"])
     if code=="J-10A":
         sections[1][1].append(["windy","纵向操纵","全动鸭翼","wiki/canard"])
+    if e.get("paired",false):
+        var supports:Array=stage.frame.get("own",{}).get("legs",[])
+        if not supports.is_empty():
+            sections[1][1].append(["layers","承重支柱",BOOK.words("%d 条，双轮","%d 條，雙輪","%d twin-wheel legs")%supports.size(),"wiki/gear"])
+        sections[2][1][2][2]=BOOK.words("%d 台","%d 臺","%d")%count
+        sections[2][1].append_array([
+            ["power","单台额定轴功率","%.2f MW"%(float(e.rated_kw)*.001)],
+            ["renew","额定桨转速","%d r/min"%int(e.rpm)],
+            ["expand-all","桨盘直径","%.2f m"%float(e.diameter)],
+            ["layers","每台前后两排",BOOK.words("%d + %d 片","%d + %d 片","%d + %d")%[int(e.blades)/2,int(e.blades)/2]]])
+        sections[2][2]="静推力是两排桨在同一流管内的合力。试算页按额定转速查表，飞行中的转速和桨距会随轴功率、空速和负载变化。"
+        sections[3][1][2][2]="具体布置待核实"
     if not seat.is_empty():
         var detail:="按住 J 满三秒或按住 Ctrl 连按三次 E。抛盖让出通道后，座椅沿导轨离开机体，火箭助推并稳定姿态，随后人椅分离、主伞充气。"
         if code=="B-52H":detail="五名成员分处上下两层。模拟机长独立顶盖和座椅离机，未接入其余四席独立离机及下层向下座椅。按 Shift + F1 可在各工作席间切换观察。"
@@ -180,9 +197,13 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
             ["arrow--up-right","离轨速度","%.1f m/s"%seat.rail],["power","助推时长","%.3f s"%seat.boost],
             ["layers","伞面面积","%.1f m²"%seat.canopy],["expand-all","伞绳长度","%.1f m"%seat.lines]],
             "数值均为游戏拟合。姿态、净空、气压和结构损伤共同影响结果，不能用作实机救生依据。"])
+    elif a.has("crew_eyes"):
+        sections.append(["驾驶员和领航员分别在上、下两层。机组成员按各自座位所在处的受力和舱内状态记录过载与伤情。",[
+            ["pilot","机组控制","AI"],["plane","机型类别",d[1]],["pilot","模拟机组",BOOK.words("%d 人","%d 人","%d")%(a.crew_eyes.size()+1)],["power","座椅","固定座椅"]]])
     else:
         sections.append(["客机通过舱门和应急出口组织撤离，驾驶舱使用固定座椅。" if a.role=="liner" else "该机型当前作为 AI 机展示，未接入独立的座椅弹射过程。",[
             ["pilot","机组控制","飞行员" if pilot else "AI"],["plane","机型类别",d[1]],["power","弹射模拟","不适用" if a.role=="liner" else "未接入"]]])
+    if code=="An-22":_antei_text()
     titles.assign(TITLES)
     symbols.assign(SYMBOLS)
     if not stores.is_empty():
@@ -198,6 +219,26 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     if not experiment_root.is_empty() and is_instance_valid(stage.rig):
         custom[add_tab("接地","activity","")]=_landing_panel
     _finish_aircraft(code)
+
+func _antei_text()->void:
+    if LABELS.locale not in ["zh_TW","en"]:return
+    for section in sections:
+        for row in section[1]:
+            row[1]=ARTICLE.term(row[1])
+            row[2]=BOOK.subject(ARTICLE.term(row[2]))
+    sections[0][0]=ARTICLE.recognition("An-22")
+    sections[0][2]=BOOK.words("","數值來自模擬機。展品未加掛外物。","The figures describe the unloaded simulator model.")
+    sections[1][0]=BOOK.words("","滿油質量等於裝備空重加機內燃油。翼載和推重比都以此計算。",
+        "Wing loading and thrust-to-weight ratio use equipped empty mass plus full internal fuel.")
+    sections[2][0]=BOOK.words("","每臺 NK-12MA 透過同一具減速器帶動前後兩副四葉槳。兩排葉片轉向相反。",
+        "Each NK-12MA drives two four-bladed propellers through one gearbox. The two rows turn in opposite directions.")
+    sections[2][2]=BOOK.words("","靜推力取兩排槳在同一股氣流中產生的合力。飛行中的轉速和槳距會隨軸功率、空速和負載變化。",
+        "Static thrust combines both rows in one stream of air. In flight, shaft power, airspeed and load affect speed and pitch.")
+    sections[3][0]=BOOK.words("","UR-09307 的完整航電配置待查。模擬機未裝對空射控雷達。",
+        "The exact avionics fit of UR-09307 remains unconfirmed. The simulator has no airborne fire-control radar on this aircraft.")
+    sections[3][2]=BOOK.words("","此頁描述實機設備的類別。","This page describes the broad role of the equipment.")
+    sections[4][0]=BOOK.words("","駕駛員在上層，領航員在下層。模擬器按每個座位的受力和艙內狀態記錄傷情。",
+        "The pilots sit above the navigator. Loads and cabin conditions at each seat determine injuries.")
 
 func _finish_aircraft(code:String)->void:
     story_code=code

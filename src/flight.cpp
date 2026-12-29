@@ -11,6 +11,7 @@ namespace {
 // rotational-load paths must use the same seat station.
 Vec crew_eye(const Airframe& type,int seat){
     if(!seat)return type.eye;
+    if(seat<=type.crew_stations)return type.crew_eyes[seat-1];
     Vec point=type.eye;
     if(type.id=="H-6N"){
         point.x=(seat%2?1.:-1.)*std::abs(type.eye.x);
@@ -42,9 +43,10 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     : id(index),team(faction),control(pilot),spec(airframe(start.aircraft)),initial(start),
       dynamics(root,start),systems(start),elastic(spec),structure(spec),
       commands(Systems::initial(start)),flight(dynamics.state()),equipment(spec,flight,start.hot) {
-    if(spec.role==Role::liner){
+    if(spec.role==Role::liner || spec.pressure_volume_m3>0.){
         const auto h=structure.part(Keel).half;
-        cabin.volume=std::numbers::pi*h.x*h.y*.65*spec.length_m;
+        cabin.volume=spec.pressure_volume_m3>0.?spec.pressure_volume_m3:
+            std::numbers::pi*h.x*h.y*.65*spec.length_m;
         cabin.pressure_pa=std::max(flight.static_pressure_pa,75000.);
     }
     Registry registry;
@@ -80,6 +82,7 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     windscreen.fitted=spec.id=="B737-800" || spec.id=="H-6N";
     windscreen.heat_available=windscreen.fitted || spec.id=="B-52H";
     windscreen.glass_c=flight.static_air_c;
+    if(spec.crew_stations>0)crew_count=1+spec.crew_stations;
     ambient=mission.temperature;
     pressure_msl=mission.pressure_msl;
     tire_temperature.fill(ambient);
@@ -136,8 +139,9 @@ void AircraftSlot::command(std::string_view key,double value) {
         }
         std::fill_n(f.run.begin(),spec.engine_count,on);
     }
-    else if(key=="engine1") f.run[0]=on;
-    else if(key=="engine2" && spec.engine_count>1) f.run[1]=on;
+    else if(key.starts_with("engine") && key.size()==7 && key[6]>='1' && key[6]<='9' &&
+            key[6]-'1'<spec.engine_count)f.run[key[6]-'1']=on;
+    else if(key=="engine10" && spec.engine_count==10)f.run[9]=on;
     else if(key=="parking"){f.parking=on;manual_parking=true;}
     else if(key=="canopy") {if(flight.wow && flight.tas_mps<15.)canopy_target=on?1.:0.;}
     else if(key=="gear") {
@@ -458,7 +462,8 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     physical.radar_load=avionics.radar && damage.radar_health>.2;
     physical.infrared_load=avionics.irst && damage.infrared_health>.2;
     physical.glazing_amps=windscreen.current();
-    physical.light_load=panel_lights||nav_lights||((landing_lights||taxi_lights)&&leg_travel[0]>.99);
+    physical.light_load=panel_lights||nav_lights||(landing_lights&&spec.fixed_landing_lights)||
+        ((landing_lights||taxi_lights)&&leg_travel[0]>.99);
     auto a=systems.update(before,physical,damage);
     const double cold=physical.infrared_load&&systems.state().powered?damage.infrared_health:0.;
     avionics.sensor_cooling+=(cold-avionics.sensor_cooling)*
@@ -688,7 +693,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                 airflow(body,local,area,local_wind,density,h/8.);
                 Vec transmitted=(body.velocity-v)*body.mass;
                 if(near && !floor.water) {
-                    const auto contact=ground_contact(body,floor,structure,cell,local,h,reactions);
+                    const auto contact=ground_contact(body,floor,structure,cell,local,h,reactions,&f);
                     const double impulse=contact.impulse.length();
                     if(impulse>1.e-7){
                         const auto impulse_body=body.basis.body(contact.impulse);
@@ -699,9 +704,9 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                         // a single blow at the centre of the named part.
                         const double radius=std::clamp(std::sqrt(cell.area)*.36,.062,.42);
                         const double before=p.mass;
-                        structure.crush(id,local,impulse_body,radius,contact.dissipated,
+                        structure.crush(id,local,impulse_body,radius,contact.dissipated-contact.blade_work,
                                         cell.interval,cell.panel,cell.bearing_cell);
-                        remesh|=p.mass!=before || p.detached;
+                        remesh|=p.mass!=before || p.detached || contact.blade_work>0.;
                         grounded=true;
                     }
                 }
@@ -757,6 +762,11 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
         auto& e=f.engines[i];
         const double windmill=structure.part(engine_part(i)).detached?0.:std::min(f.tas_mps*.043,19.);
         e.n1+=(windmill-e.n1)*(1.-std::exp(-fixed_dt*.217));
+        if(spec.units[i].paired){
+            e.shaft_rpm=spec.units[i].rpm*e.n1*.01;
+            e.prop_angle=std::remainder(e.prop_angle+spec.units[i].sense*e.shaft_rpm*
+                fixed_dt*std::numbers::pi/30.,2.*std::numbers::pi);
+        }
         e.n2+=(windmill*.41-e.n2)*(1.-std::exp(-fixed_dt*.331));
         e.share_single_spool(spec.units[i].id);
         e.egt_c+=(15.-e.egt_c)*(1.-std::exp(-fixed_dt*.023));

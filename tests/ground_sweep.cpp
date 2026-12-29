@@ -7,6 +7,7 @@
 #include <filesystem>
 #include <iostream>
 #include <stdexcept>
+#include <vector>
 
 using namespace aircombat;
 namespace {
@@ -91,10 +92,12 @@ int main(int argc,char** argv){
         {K::flight,24.,110.,16.,1.,-10.}
     };
     bool passed=true;
+    std::vector<const char*> models{"J-7G","MiG-29A","B737-800","F-20","J-12","F-15C","F-5A"};
+    if(argc>2)models.assign(argv+2,argv+argc);
     for(int hz:{360,480}){
         double worst=0.,up=0.,integral=0.,drift=0.;
         int deep=0;
-        for(const auto* model:{"J-7G","MiG-29A","B737-800","F-20","J-12","F-15C","F-5A"}){
+        for(const auto* model:models){
             for(const auto& test:cases){
                 const auto r=sweep(terrain,model,test,hz);
                 std::cout<<model<<" hz "<<hz<<" height "<<test.height<<" bank "<<test.bank<<" peak_m "<<r.peak<<" member "<<r.part

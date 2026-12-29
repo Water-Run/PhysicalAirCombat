@@ -238,7 +238,7 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
             slot.weight_kg+=slot.fuel_kg;
         }else if(rack<0)rack=k;
     }
-    gun_rounds=a.role==Role::liner?0:mig?150:450;
+    gun_rounds=a.role==Role::liner || a.role==Role::transport?0:mig?150:450;
 }
 std::array<double,2> Avionics::weight() const {
     std::array<double,2> mass{};

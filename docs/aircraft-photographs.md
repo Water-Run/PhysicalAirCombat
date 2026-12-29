@@ -6,7 +6,7 @@
 
 ## 先认清照片中的飞机
 
-十二个条目使用对应机型的照片，其中有几架是博物馆展机或教学机。机号、服役单位和改装批次可能与模拟机不同。歼-12 的照片可以对照机翼和平尾的外形，原图页未注明这架展机的具体改型。
+除下列近型参照外，各条目使用对应机型的照片，其中有几架是博物馆展机或教学机。机号、服役单位和改装批次可能与模拟机不同。歼-12 的照片可以对照机翼和平尾的外形，原图页未注明这架展机的具体改型。
 
 **歼-7G 使用近型照片。** 目前没有核实到允许随游戏分发的国内歼-7G 实拍。图 4 展示的是[以歼-7G 为基础的斯里兰卡出口型 F-7GS](https://aviationsmilitaires.net/v3/kb/aircraft/show/17147/chengdu-f-7gs)，可以观察进气口和座舱盖。航电、标识和展示挂载不能直接套用于国内机型。
 
@@ -35,6 +35,7 @@
 | ![B-52H 实拍](../native/reference_aircraft/B-52H.webp)<br>*图 15　2019 年 10 月 14 日，B-52H 60-0024 号机从英国费尔福德起飞。可见双发吊舱、外翼小轮和主轮架。* | **B-52H**<br>[B-52H Stratofortress 60-0024 Oct. 14, 2019.jpg](https://commons.wikimedia.org/wiki/File:B-52H_Stratofortress_60-0024_Oct._14,_2019.jpg)<br>Senior Airman Stuart Bright / U.S. Air Force | [Public domain (US)](https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Air_Force)<br>4097 × 2731 → 1680 × 1120 |
 | ![Lightning-F6 实拍](../native/reference_aircraft/Lightning-F6.webp)<br>*图 16　2014 年 5 月 25 日，XR728 在布伦廷索普。可见圆形进气口、深腹油箱和机尾下方的斜腹鳍。* | **Lightning-F6**<br>[XR728 at Bruntingthorpe (14276213334).jpg](https://commons.wikimedia.org/wiki/File:XR728_at_Bruntingthorpe_(14276213334).jpg)<br>Simon Boddy | [CC BY-SA 2.0](https://creativecommons.org/licenses/by-sa/2.0/)<br>1800 × 1297 → 1680 × 1211 |
 | ![Mirage-2000-5 实拍](../native/reference_aircraft/Mirage-2000-5.webp)<br>*图 17　2015 年 11 月 21 日，单座幻影 2000-5EI 2046 号机在新竹滑行。机鼻两侧的进气口、低对比度涂装和机腹油箱清晰可见。* | **Mirage-2000-5**<br>[ROCAF Mirage 2000-5EI 2046 Taxiing at Hsinchu AFB after Flying Past 20151121b.jpg](https://commons.wikimedia.org/wiki/File:ROCAF_Mirage_2000-5EI_2046_Taxiing_at_Hsinchu_AFB_after_Flying_Past_20151121b.jpg)<br>玄史生 | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)<br>4896 × 3264 → 1680 × 1120 |
+| ![安-22A 实拍](../native/reference_aircraft/An-22.webp)<br>*图 18　2016 年 5 月 30 日，基辅斯维亚托申。UR-09307 的蓝黄条纹衬出机鼻下方的领航舱和机身两侧的轮舱。* | **An-22**<br>[Antonov An-22 in new livery at Kyiv Sviatoshyn Airfield.jpg](https://commons.wikimedia.org/wiki/File:Antonov_An-22_in_new_livery_at_Kyiv_Sviatoshyn_Airfield.jpg)<br>Vasiliy Koba | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)<br>1600 × 1060 → 1600 × 1060 |
 
 ## 怎样复用这些照片
 

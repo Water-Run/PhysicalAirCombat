@@ -1093,11 +1093,13 @@ struct Scene::Impl {
             };
             if(fit && fit->type!=PropulsionType::jet){
                 const double rev=e.rpm>0.?e.rpm/60.:fit->rpm*n/(60.*std::max(.05,fit->ratio));
-                const double blades=std::max(1,fit->blades);
+                const double blades=std::max(1,fit->blades/(fit->paired?2:1));
                 const double tip=std::numbers::pi*std::max(.1,fit->diameter)*rev/s.medium.c;
                 const double loading=level_from_power(tip*tip,.21)*(.64+.36*level_from_power(std::abs(e.blade),12.));
                 if(rev>.1){
-                    bed(Rotor,.46*loading,rev*blades);
+                    bed(Rotor,(fit->paired?.37:.46)*loading,rev*blades);
+                    if(fit->paired)
+                        sustain(27000+key+i,Rotor,amp*.24*loading*tip,2.*rev*blades*pitch,side,cutoff);
                     bed(Pulse,.31*loading,rev);
                     bed(Ram,.26*loading*tip,.33+.78*tip);
                 }
@@ -1722,7 +1724,7 @@ struct Scene::Impl {
             effect(Lock,.32,.91+aircraft.gear*.12);
         }else if(key=="gun"){
             effect(Burst,.52+.21*saturate(val),air.c/315.);
-        }else if(mine && (key=="power" || key=="start" || key=="engine1" || key=="engine2")){
+        }else if(mine && (key=="power" || key=="start" || key.starts_with("engine"))){
             console_sound(Relay,.511,.88+.14*saturate(aircraft.volts/28.),-.392);
         }else if(mine && (key=="radar" || key=="gear" || key=="flaps" || key=="arm" ||
                         key=="mode" || key=="canopy" || key=="airbrake" || key=="parking" ||

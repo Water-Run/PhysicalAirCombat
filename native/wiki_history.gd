@@ -8,6 +8,12 @@ const AIR:={
         ["2015 年 11 月","在新竹拍摄的照片里，2046 号机正滑过湿润的道面。座舱下方有斜体型号字样，垂尾上印有机号。照片中的副油箱未纳入当前训练挂载。"],
         ["升降副翼和座舱","拉杆时，三角翼内侧和外侧的后缘舵面共同上偏。左右压杆则使两侧的偏转量出现差异。座舱内的平视显示器、中央显示器与下方三块屏幕各有独立的显示内容。页面和刻度按模拟器状态设计。"],
         ["资料","空军 M2000-5 机型介绍，国防部英文版 Mirage 2000-5 说明。玄史生，2015 年新竹基地实拍。Master194 法文 2000-5F 座舱走查。"]],
+    "An-22":[
+        ["从机鼻认出安泰","上方的风挡属于驾驶舱，下面那圈玻璃留给领航员。再看机翼，四组螺旋桨各有前后两排，每排四片，转向相反。"],
+        ["1965 年 2 月","2 月 27 日，安-22 在基辅首飞。当年它又飞抵巴黎附近的勒布尔歇航展。直径约六米的宽机身给大型货物留出了空间。"],
+        ["1974 年","安东诺夫航空资料把 UR-09307 记作改进型安-22A。这架飞机采用辅助动力装置，为四台 NK-12MA 提供起动气源。"],
+        ["2016 年","5 月，摄影师在基辅斯维亚托申拍到换上蓝黄涂装的 UR-09307。9 月，这架飞机恢复商业货运。模拟中的机身编号、对转桨和两侧轮舱都按这一时期制作。"],
+        ["资料","安东诺夫公司机型沿革与航空货运手册第 12–15 页。雅库博维奇《安-22 安泰》技术说明。2016 年 Vasiliy Koba 实拍。"]],
     "Lightning-F6":[
         ["从进气锥到双喷口","沿着 XR728 的长空速管望向机鼻。圆形进气口包围着一个锥体。走到尾后，两台发动机的喷口上下排列。下方发动机靠前，喷管也更长。"],
         ["1954 年","英国电气公司 P.1A 原型机首飞。早期原型机使用萨菲尔发动机。改装两台埃文的 P.1B 在 1957 年飞上天空。"],
@@ -113,6 +119,12 @@ const AIR_TW:={
         ["2015 年 11 月","在新竹拍攝的照片裡，2046 號機正滑過濕潤的道面。座艙下方有斜體的型號字樣，垂尾上印有機號。照片中的副油箱未納入目前的訓練掛載。"],
         ["升降副翼和座艙","拉桿時，三角翼內側和外側的後緣舵面一起上偏。左右壓桿會使兩側的偏轉量出現差異。抬頭顯示器、中央顯示器和下方三面螢幕各有獨立的顯示內容。顯示頁面和刻度依模擬器狀態設計。"],
         ["資料","空軍 M2000-5 機型介紹，國防部英文版 Mirage 2000-5 說明。玄史生，2015 年新竹基地實拍。Master194 法文 2000-5F 座艙圖輯。"]],
+    "An-22":[
+        ["從機鼻認出安泰","上方的風擋屬於駕駛艙，下面那圈玻璃留給領航員。再看機翼，四組螺旋槳各有前後兩排，每排四片，轉向相反。"],
+        ["1965 年 2 月","2 月 27 日，安-22 在基輔首飛。當年它又飛抵巴黎附近的勒布爾熱航展。直徑約六公尺的寬機身給大型貨物留出了空間。"],
+        ["1974 年","安東諾夫航空資料把 UR-09307 記作改進型安-22A。這架飛機採用輔助動力裝置，為四臺 NK-12MA 提供起動氣源。"],
+        ["2016 年","5 月，攝影師在基輔斯維亞托申拍到換上藍黃塗裝的 UR-09307。9 月，這架飛機恢復商業貨運。模擬中的機身編號、對轉槳和兩側輪艙都按這一時期製作。"],
+        ["資料","安東諾夫公司機型沿革與航空貨運手冊第 12–15 頁。雅庫博維奇《安-22 安泰》技術說明。2016 年 Vasiliy Koba 實拍。"]],
     "Lightning-F6":[
         ["從進氣錐到雙噴口","沿著 XR728 的空速管望向機鼻。圓形進氣口包著一個錐體。走到機尾，兩具發動機的噴口上下排列。下方發動機裝得較靠前，噴管也較長。"],
         ["1954 年","英國電氣公司 P.1A 原型機首飛。早期原型機使用薩菲爾發動機。改裝兩具埃文的 P.1B 在 1957 年飛上天空。"],
@@ -218,6 +230,12 @@ const AIR_EN:={
         ["November 2015","A photograph at Hsinchu shows 2046 taxiing across damp pavement. Look for the italic type name below the cockpit and the serial on the fin. The centreline tank in this photograph is outside the current training loadout."],
         ["Controls and displays","Pulling the stick raises the inner and outer elevons. Moving it sideways adds differential deflection on the two wings. A head-up display, a central display and three lower screens show separate views of the simulation. Their graphics and scales are illustrative."],
         ["Sources","Air Force M2000-5 aircraft page, Ministry of National Defense Mirage 2000-5 overview, 2015 Hsinchu photograph by 玄史生 and the French Master194 2000-5F cockpit walkaround."]],
+    "An-22":[
+        ["Two sets of windows","The pilots look out through the upper windscreen. The navigator sits behind the glazing below it. Each of the four engines drives two rows of four blades that turn in opposite directions."],
+        ["February 1965","The An-22 first flew in Kyiv on 27 February and appeared at Le Bourget later that year. Its six-metre-wide fuselage made room for oversize freight."],
+        ["1974","Antonov Airlines dates UR-09307 to 1974. This later An-22A variant used auxiliary turbines to supply starting air for the four NK-12MA engines."],
+        ["2016","Vasiliy Koba photographed UR-09307 at Kyiv Sviatoshyn in its new blue and yellow colours in May. It returned to commercial service in September. The model follows the markings and landing gear visible that year."],
+        ["Sources","Antonov Company aircraft history and Antonov Airlines cargo guide, pages 12–15. N. V. Yakubovich on the An-22 Antei. Photographs by Vasiliy Koba, 2016."]],
     "Lightning-F6":[
         ["Follow the airflow","Follow the long pitot boom to the cone at the centre of XR728’s circular intake. Walk around to the tail to see the two exhausts, one above the other. The lower engine sits farther forward and has a longer jet pipe."],
         ["1954","English Electric flew the P.1A prototype with Sapphire engines. A pair of Rolls-Royce Avons powered the P.1B when it flew in 1957."],
@@ -328,6 +346,18 @@ static func keywords(code:String)->String:
             words.append(row[1])
     return "历史 歷史 沿革 history "+" ".join(words)
 
+static func equipment(code:String,lang:String)->Array:
+    if code=="engine-NK12MA":
+        if lang=="en":return [
+            ["One gearbox", "A single gearbox drives two four-bladed propellers in opposite directions. Both rows work on the same stream of air."],
+            ["Pitch and speed", "Turn the exhibit slowly to compare the rows. During flight, the governor alters blade pitch to regulate speed. Thrust affects the airflow over the wing behind each engine."],
+            ["Sources", "Antonov aircraft history, Kuznetsov NK-12MA data sheet and N. V. Yakubovich on the An-22. The blade sections and transmission losses are estimates."]]
+        if lang=="zh_TW":return [
+            ["兩副槳共用一具減速器","前槳和後槳各有四片葉片。減速器讓兩排槳反向轉動，對同一股氣流做功。"],
+            ["槳距與轉速","慢轉展品可以觀察兩排葉片的相對位置。飛行中，調速器透過改變槳距調節負載。機翼上位於槳流中的部分會隨推力變化。"],
+            ["資料","安東諾夫公司機型沿革、庫茲涅佐夫 NK-12MA 資料表及雅庫博維奇《安-22 安泰》。葉片型面和傳動效率按遊戲擬合。"]]
+    return EQUIPMENT.get(code,[])
+
 const EQUIPMENT:={
     "engine-M53P2":[
         ["侧进气","从机头向后看，两条进气通道分别从驾驶舱两侧通过，在机身后段与同一台涡扇相接。"],
@@ -339,6 +369,10 @@ const EQUIPMENT:={
     "seat-Mirage-2000-5":[
         ["座椅与舱盖","在侧上方观察舱盖先离开密封边再绕后方轴座打开。应急状态下，座舱盖与座椅分别运动。"],
         ["资料","Martin-Baker Mk10 系列资料。2046 单机的装配批次未核实。"]],
+    "engine-NK12MA":[
+        ["两副桨共用一台发动机","前桨和后桨各有四片叶片。减速器让它们反向转动，两个桨盘沿同一股气流做功。"],
+        ["桨距与转速","慢转展品可以观察两排叶片的相对位置。飞行中，调速器通过改变桨距调节负荷。机翼处于桨流中的部分会随推力变化。"],
+        ["资料","安东诺夫公司机型沿革、库兹涅佐夫 NK-12MA 资料表及雅库博维奇《安-22 安泰》。叶片型面和传动效率按游戏拟合。"]],
     "engine-Avon301R":[
         ["上下双发","从机鼻进气锥外侧到机尾，两台埃文共用一个进气口，各有独立的压气机、燃烧室和喷管。下方一台装得更靠前。"],
         ["展台与整机","展台给出单台发动机的剖面示意。上、下两根尾管的长度差要到整机剖面里看。转速、排温和流量由各自的发动机状态驱动。"],

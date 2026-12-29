@@ -64,6 +64,10 @@ static func label(idx:int,model:String)->String:
     if model in ["F-20","J-7G","J-10A","J-12","Mirage-2000-5"] and idx==7:return "发动机"
     if idx==35 and model=="A340-313":return "中央起落架"
     if model=="Lightning-F6" and idx in [7,8]:return "下置发动机 1" if idx==7 else "上置发动机 2"
+    if model=="An-22":
+        const ANTEI:={7:"左内涡桨发动机",8:"右内涡桨发动机",16:"左外涡桨发动机",17:"右外涡桨发动机",
+            14:"左前主轮架",15:"右前主轮架",35:"左中主轮架",36:"右中主轮架",37:"左后主轮架",38:"右后主轮架"}
+        if ANTEI.has(idx):return ANTEI[idx]
     if model=="B-52H":
         const SUPPORTS:={13:"左前主轮架",35:"右前主轮架",14:"左后主轮架",15:"右后主轮架",36:"左外翼辅助轮",37:"右外翼辅助轮"}
         if SUPPORTS.has(idx):return SUPPORTS[idx]

@@ -12,7 +12,7 @@ DATA=Path(__file__).resolve().parents[1]/"data"
 PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800","B-52H","Mirage-2000-5")
 SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45., "B-1B":52.5,
        "Su-17M4":33., "Su-22M4":33.}
-FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet"}
+FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet","antei"}
 NO_TAIL={"mirage","firebird","charger","blackbird","nighthawk"}
 PILOT_EYE={"B737-800":[-15.251,-.443,.677],"F-5A":[-2.744,0.,.796],"F-15C":[-6.355,0,1.361],"J-12":[-3.083,0.,.839],"J-7G":[-3.534,0,.891],"J-10A":[-4.862,0,1.061],
            "J-8I":[-6.338,0,1.056],"F-CK-1A":[-3.677,0,.636]}
@@ -136,6 +136,8 @@ def jet_maps(spec):
 
 def unit_fit(spec,point,index):
     label={"display_name":spec["display_name"]} if "display_name" in spec else {}
+    if spec.get("paired"):
+        label.update(paired=True)
     return {"id":spec.get("id",""),**label,"drive":spec.get("drive","jet"),"point":list(point),
             "aug":spec.get("wet_kn",0)>spec.get("dry_kn",0)+.01,
             "rated_kw":spec.get("shaft_kw",0.),"rpm":spec.get("prop_rpm",0.),
@@ -143,7 +145,7 @@ def unit_fit(spec,point,index):
             # A matched jet pair shares a rotor design, even when its nacelles
             # are mirrored. Retain counter-rotation on the propeller drives.
             "ratio":spec.get("ratio",1.),"sense":spec.get("fan_sense",1) if spec.get("drive","jet")=="jet"
-                    else (1 if index%2==0 else -1)}
+                    else (-1 if spec.get("paired") else 1 if index%2==0 else -1)}
 
 
 def generate(original,power):
@@ -159,6 +161,8 @@ def generate(original,power):
         profile["player"]=name in PLAYERS
         profile["sweep_delta"]=0.
     for spec in read("powerplants.csv"):
+        if spec["id"]=="NK12MA":
+            spec.update(display_name="Kuznetsov NK-12MA / AV-90",paired=True)
         if spec["id"]=="Spey511-5":
             spec["display_name"]="Rolls-Royce Spey 511-5 (RB.163-25)"
         if spec["id"]=="Avon301R":
@@ -247,7 +251,26 @@ def generate(original,power):
             for engine,case in zip(engines,cases,strict=True):
                 assert case[0]<case[1]<=engine["point"][0] and case[2]>0.
                 engine["case_m"]=case
-        if name in ("Trident-1E","Tu-154","H-6N","B-52H","Lightning-F6","Mirage-2000-5"):
+        if name=="An-22":
+            # Mean chord is integrated from the same station list as the
+            # wing mesh. The static polar targets a clean L/D around 13.
+            cabin=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))
+            profile.update(nose_m=-23.07,contact_m=[4.675,-15.35,1.92,3.975],
+                           chord_m=5.93473,gear_time_s=8.6,full_flap_deg=35.,
+                           pitch_power=.268,roll_power=.039,yaw_power=.058,
+                           induced_factor=.0441,crew_eyes=cabin["crewEyes"],
+                           tailplane_fins=cabin["tailplaneFins"],fixed_landing_lights=cabin["fixedLandingLights"],
+                           pressure_volume_m3=cabin["pressureVolumeM3"],
+                           inertia_kg_m2=[11172000.,18510000.,27343000.],
+                           lift=[(-180,0.),(-135,.64),(-90,0.),(-46,-.804),(-25,-.932),
+                                 (-16,-1.07),(-11,-.804),(-7,-.437),(-4,-.153),
+                                 (0,.228),(4,.626),(8,1.035),(11,1.333),(13.4,1.548),
+                                 (15.7,1.659),(17.5,1.577),(20.,1.366),(25.,1.177),
+                                 (33.,1.021),(45.,.878),(65.,.487),(90.,0.),(144.,-.57),(180.,0.)],
+                           pitch_moment=[(-180,0.),(-95,.112),(-36,.181),(-18,.168),
+                                         (-9,.101),(0,.032),(5,-.004),(11,-.058),
+                                         (16,-.107),(24,-.167),(36,-.22),(81,-.1),(180.,0.)])
+        if name in ("Trident-1E","Tu-154","H-6N","B-52H","Lightning-F6","Mirage-2000-5","An-22"):
             x,y,z=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))["eye"]
             profile["eye_m"]=[z,x,y]
         if name=="Tu-154":profile["full_flap_deg"]=45.

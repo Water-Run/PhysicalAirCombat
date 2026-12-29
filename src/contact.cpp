@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/gear.hpp>
 #include "aircraft/eagle.inc"
+#include "aircraft/av90.inc"
 #include <aircombat/shell.hpp>
 #include <aircombat/motion.hpp>
 #include <algorithm>
@@ -233,11 +234,12 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                 const int strip_index=k+(outer?ring_count-1:0);
                 const bool pierced=skin.area_loss[strip_index]>0.;
                 const int divisions=pierced?5:1;
-                const int slices=pierced?depth_cells:3;
+                const bool slot=plan.slot.split>0. && !outer;
+                const int slices=pierced?depth_cells:slot?4:3;
                 for(int row=0;row<divisions;++row)for(int strip=0;strip<slices;++strip){
                     if(pierced && skin.hole(strip_index*5+row,strip))continue;
                     auto& cell=result.emplace_back();
-                    const double cuts[]={0.,.115,plan.hinge,1.};
+                    const double cuts[]={0.,.115,plan.hinge,slot?plan.slot.split:1.,1.};
                     const double lo=pierced?double(strip)/depth_cells:cuts[strip];
                     const double hi=pierced?double(strip+1)/depth_cells:cuts[strip+1];
                     const int panel=(lo+hi)*.5<.115?0:(lo+hi)*.5<plan.hinge?1:2;
@@ -254,7 +256,7 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                         const double t=(bit&4)?hi:lo;
                         const double depth=panel==0?.57:panel==1?1.:.398;
                         auto chord=rib.point(side,t,(bit&2)?depth:-depth);
-                        cell.point[bit]=structure.surface_point(side,chord,cut,rot);
+                        cell.point[bit]=structure.surface_point(side,chord,cut,rot,slot?.5*(lo+hi):0.);
                     }
                     cell.fit(id);
                 }
@@ -355,6 +357,8 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
         if(shell){
             const auto start=result.size();
             contact_loft(result,shell,structure,id,load);
+            if(!shell.sponson.empty())for(double sign:{-1.,1.})
+                contact_loft(result,{shell.sponson,ShellProfile::Body,{sign*spec.main_y_m,0.,0.},sign},structure,id,load);
             if(!shell.dorsal_duct.empty())
                 contact_loft(result,{shell.dorsal_duct,ShellProfile::Body},structure,id,load);
             if(!shell.ventral.empty()){
@@ -474,6 +478,44 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
         const double r=motor.diameter*.5;
         Vec origin=motor.point;
         if(wing(mount.parent))origin+=structure.wing_state((mount.parent-RootL)%2).offset(plan,origin);
+        if(motor.paired){
+            const int count=motor.blades/2;
+            for(int row=0;row<2;++row){
+                const double sign=row?-1.:1.;
+                const auto hub=origin+Vec{0.,0.,-.5*sign*av90::gap};
+                for(int blade=0;blade<count;++blade){
+                    const auto tip=structure.blade_tip(i,row*count+blade);
+                    const double angle=sign*f.engines[i].prop_angle+
+                        (2.*blade+row)*std::numbers::pi/count;
+                    const double c=std::cos(angle),s=std::sin(angle);
+                    // SkinCell::fit pairs the thickness vertices on bit 1
+                    // when it integrates patch area. Bit 0 is radial and
+                    // bit 2 is chord, matching the main wing convention.
+                    Corners points{};
+                    for(size_t k=0;k<std::size(av90::span);++k){
+                        const auto& p=av90::span[k];
+                        if(p.radius>tip)break;
+                        const double twist=sign*radians*(f.engines[i].blade_deg+p.twist);
+                        const double ct=std::cos(twist),st=std::sin(twist);
+                        for(int bit=0;bit<8;bit+=2){
+                            const double chord=(bit&4?.5:-.5)*p.chord+sign*p.sweep;
+                            const double depth=(bit&2?.5:-.5)*p.chord*p.thickness;
+                            const double x=r*p.radius,y=ct*chord-st*depth;
+                            points[bit]=points[bit+1];
+                            points[bit+1]=hub+Vec{c*x-s*y,s*x+c*y,st*chord+ct*depth};
+                        }
+                        if(k){
+                            auto& cell=result.emplace_back();
+                            cell.chord_bit=4;
+                            cell.rotor=i;cell.blade=row*count+blade;cell.segment=int(k)-1;
+                            cell.point=points;
+                            cell.fit(engine_part(i));
+                        }
+                    }
+                }
+            }
+            continue;
+        }
         for(int blade=0;blade<motor.blades;++blade){
             auto& cell=result.emplace_back();
             const auto angle=f.engines[i].prop_angle+2.*std::numbers::pi*blade/motor.blades;

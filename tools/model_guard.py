@@ -65,7 +65,7 @@ def axle_check(key, legs, nodes, samples):
     """The first axle is registered in body coordinates. Each following
     axle must have a separate spin centre aft of it, even when retracted."""
     independent=any("support" in leg for leg in legs) or any(
-        n["name"]=="wheel" and 35<=n["part"]<=37 for n in nodes)
+        n["name"]=="wheel" and 35<=n["part"]<=38 for n in nodes)
     channels=len(legs) if independent else 3
     for row in samples:
         require(len(row["legs"])==channels,f"{key}: incomplete support travel")
@@ -190,8 +190,14 @@ def articulation_check(key, legs, nodes, samples):
     require(hood or role != "fighter", f"{key}: missing movable canopy")
     for k, leg in enumerate(legs):
         names = [n["name"] for n in nodes if n["part"] == gear_member(k)]
-        require({"gear swing", "oleo", "wheel", "hinged door"}.issubset(names),
+        slides=leg.get("door",{}).get("slides_m",[])
+        door="sliding door" if slides else "hinged door"
+        require({"gear swing", "oleo", "wheel", door}.issubset(names) and
+                (not slides or names.count(door)==len(slides)),
                 f"{key} leg {k}: missing leg, piston, wheel or door")
+        if slides:
+            guides=[n["props"]["motion"][2] for n in nodes if n["part"]==gear_member(k) and n["name"]==door]
+            require(np.allclose(guides,slides,atol=1.e-5),f"{key} leg {k}: incorrect guide strokes")
         for leaf in leg.get("leaves", []):
             label = leaf["label"]
             require(label in names or (label == "inner leaf" and names.count("sliding door") >= 2),
@@ -289,7 +295,7 @@ def articulation_check(key, legs, nodes, samples):
             # First unseat vertically. Only then withdraw along the guide.
             _, drop_m, stroke_m = node["props"]["motion"]
             y, z = (track[:, 10:12]-track[0, 10:12]).T
-            require(abs(y.min()+drop_m)<.001 and abs(z[np.argmax(abs(z))]-stroke_m)<.002 and
+            require(abs(y[np.argmax(abs(y))]+drop_m)<.001 and abs(z[np.argmax(abs(z))]-stroke_m)<.002 and
                     np.all(abs(y[abs(z)>.001]+drop_m)<.001),
                     f"{key}: sliding door #{i} skipped its guide or seal release")
         else:
@@ -413,7 +419,7 @@ def check(key):
     require(all(set(row["matrices"]) == ids for row in poses), f"{key}: disappearing actuator")
     for i in ids:
         require(int(i) < len(nodes) and (nodes[int(i)].get("binding") or nodes[int(i)]["name"]), f"{key} unknown actuator {i}")
-    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C","J-12","A340-313","J-10A","Trident-1E","Lightning-F6","Mirage-2000-5"):
+    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C","J-12","A340-313","J-10A","Trident-1E","An-22","Lightning-F6","Mirage-2000-5"):
         legs = json.loads((ROOT/"data/gear"/(key+".json")).read_text("utf8"))["legs"]
         axle_check(key, legs, nodes, poses)
 

@@ -32,7 +32,7 @@ func _initialize()->void:
 ## and keep each intermediate frame, including the reversal at the downlock.
 static func seek(runtime:RefCounted,id:String,packet:Dictionary,target:float,record:=Callable(),pedal:=0.)->Dictionary:
     var count:int=packet.own.legs.size()
-    if count<3 or count>6:
+    if count<3 or count>7:
         push_error(id+" unsupported support count")
         return {}
     var extending:=target>float(packet.own.gear)

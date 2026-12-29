@@ -19,7 +19,7 @@ extern int physics_hz;
 extern double fixed_dt;
 void set_physics_hz(int hz);
 inline constexpr int max_engines = 10;
-inline constexpr int max_legs=6, max_tyres_per_leg=6;
+inline constexpr int max_legs=7, max_tyres_per_leg=6;
 inline constexpr int standard_stations=6;
 inline constexpr int max_stations=11; // eight legacy rails, two wing tanks and centreline
 
@@ -63,6 +63,7 @@ struct EngineFit {
     // Buried engine casing in metres (front, rear, radius). The nozzle
     // station alone cannot locate the staggered cores of a tandem pair.
     std::array<double,3> casing{};
+    bool paired=false; // two contra-rotating propeller rows on one gearbox
 };
 
 // Material coordinates are shared with the asset compiler. Each rib goes
@@ -115,6 +116,9 @@ struct Planform {
     // Span station, chordwise position, half width and adjacent blend
     // of a wheel bay carried on the outer spar. Distances in metres.
     struct Bay {double span=0.,aft=0.,half=0.,blend=0.;} reinforced{};
+    // Two aerodynamically coupled elements. The track travels are
+    // fractions of local chord per sine of the measured flap stroke.
+    struct Slot {double split{},vane_ratio{},vane_track{},main_track{};} slot{};
     bool flap_at(double span)const{
         return span>=flap_start_m && (span<flap_gap_inner_m || span>=flap_gap_outer_m);
     }
@@ -153,6 +157,10 @@ struct Airframe {
     double service_hours=0.; // uncalibrated models have no assigned life
     double reference_compression_m=.112;
     int leg_count=3;
+    int crew_stations=0; // additional occupied seats in model coordinates
+    std::array<Vec,5> crew_eyes{};
+    bool tailplane_fins=false,fixed_landing_lights=false;
+    double pressure_volume_m3=0.;
     double static_compression(double mass_kg)const{
         return reference_compression_m*mass_kg/(dry_mass+.75*fuel_capacity_kg);
     }
@@ -218,8 +226,8 @@ struct Actuators {
     std::array<Vec,max_stations> mount_shift{};
     std::array<double, 3> leak_kg_s{};
     std::array<int,3> tank_priority{1,1,2};
-    std::array<bool,max_legs> strut_connected{true,true,true,true,true,true};
-    std::array<double,max_legs> strut_steer_rad{},strut_compression_m{-1.,-1.,-1.,-1.,-1.,-1.};
+    std::array<bool,max_legs> strut_connected{true,true,true,true,true,true,true};
+    std::array<double,max_legs> strut_steer_rad{},strut_compression_m{-1.,-1.,-1.,-1.,-1.,-1.,-1.};
     std::array<Vec,max_legs> strut_shift_m{};
     Vec moving_cg{};
     double gust_north = 0, gust_east = 0, gust_up = 0; // gust relative to steady wind, m/s
@@ -275,7 +283,7 @@ struct FlightState {
     double fuel_kg = 0, mass_kg = 0;
     std::array<double,3> inertia_kg_m2{};
     std::array<EngineState, max_engines> engines{};
-    std::array<double,max_legs> leg_fraction{-1.,-1.,-1.,-1.,-1.,-1.};
+    std::array<double,max_legs> leg_fraction{-1.,-1.,-1.,-1.,-1.,-1.,-1.};
     std::array<Wheel,max_legs> wheels{}; // one resultant per mechanical support
     std::array<double, 3> tanks_kg{};
     bool wow = false;
@@ -292,6 +300,8 @@ public:
     const FlightState& state() const noexcept;
     const FlightState& step(const Actuators&, double ground_m);
     double refill(int tank,double requested_kg);
+    void release_propeller(int index);
+    void propeller_contact(int index,double rpm,std::array<double,2> rows);
     void impulse(Vec offset, Vec newton_seconds);
     void weather_pressure(double hpa);
     void weather_temperature(double temperature_c,double surface_m);

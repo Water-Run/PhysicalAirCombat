@@ -192,7 +192,7 @@ def bake(key, rays):
 if __name__=="__main__":
     cli=argparse.ArgumentParser()
     cli.add_argument("--rays",type=int,default=56)
-    cli.add_argument("keys",nargs="*",default=["F-20","F-20.pit","MiG-29A","MiG-29A.pit","J-7G","J-7G.pit","F-15C","F-15C.pit","J-10A","J-10A.pit","F-CK-1A","F-CK-1A.pit","J-12","J-12.pit","J-8I","J-8I.pit","H-6N","H-6N.pit","B737-800","B737-800.pit","Trident-1E","Tu-154", "A340-313","B-52H","B-52H.pit","Lightning-F6","Mirage-2000-5","Mirage-2000-5.pit","F-5A","F-5E", *("store-"+str(i) for i in range(2,36))])
+    cli.add_argument("keys",nargs="*",default=["F-20","F-20.pit","MiG-29A","MiG-29A.pit","J-7G","J-7G.pit","F-15C","F-15C.pit","J-10A","J-10A.pit","F-CK-1A","F-CK-1A.pit","J-12","J-12.pit","J-8I","J-8I.pit","H-6N","H-6N.pit","B737-800","B737-800.pit","Trident-1E","Tu-154", "A340-313","B-52H","B-52H.pit","An-22","Lightning-F6","Mirage-2000-5","Mirage-2000-5.pit","F-5A","F-5E", *("store-"+str(i) for i in range(2,36))])
     args=cli.parse_args()
     for k in args.keys:
         bake(k,args.rays)

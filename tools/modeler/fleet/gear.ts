@@ -32,7 +32,7 @@ export interface GearLeg {
   lineSide?:number;
   braceTop?:number;
 }
-export interface GearSet { id:string; legs:[GearLeg,GearLeg,GearLeg,GearLeg?,GearLeg?,GearLeg?] }
+export interface GearSet { id:string; legs:[GearLeg,GearLeg,GearLeg,GearLeg?,GearLeg?,GearLeg?,GearLeg?] }
 
 const rad=(deg:number)=>deg*(Math.PI/180);
 const ramp=(t:number)=>{const u=clamp(t);return u*u*(3-2*u);};
@@ -65,7 +65,7 @@ export function gearPose(set:GearSet,leg:number,travel:number,compression=0){
 export function buildGear(parts:T.Group[],paint:Paints<ExteriorId>,set:GearSet,animate:Animate[],
                           options:{lamp?:boolean;auxParent?:T.Group}={}):void {
   const legs=set.legs as GearLeg[];
-  if(legs.length<3||legs.length>6)throw new Error(`${set.id}: a gear set needs 3 to 6 legs`);
+  if(legs.length<3||legs.length>7)throw new Error(`${set.id}: a gear set needs 3 to 7 legs`);
   for(let i=0;i<legs.length;++i){
     const aux=i>2;
     const parent=aux?(options.auxParent??parts[0]):parts[13+i];

@@ -44,6 +44,14 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
             ["activity","慢车 N1","%.0f %%"%map.idle_n1 if map.has("idle_n1") else "暂无数据"],["activity","慢车 N2","%.0f %%"%map.idle_n2 if map.has("idle_n2") else "暂无数据"],
             ["plane","装机参考",LABELS.title(code),"air/"+code]]
         caveat="推力与转速取自该型发动机的仿真表。N1、N2 为相对转速。剖面中的叶片、级数和附件布置为示意。" if not map.is_empty() else "性能表暂缺。展品为外形和功能分区示意。"
+        if map.get("paired",false):
+            specs=[["power","单台额定轴功率","%.2f MW"%(float(map.rated_kw)*.001)],
+                ["windy","双排合计静推力","%.1f kN"%(float(map.thrust_n)*.001)],
+                ["expand-all","桨盘直径","%.2f m"%float(map.rotor.diameter_m)],
+                ["layers","前后每排桨叶",BOOK.words("%d 片","%d 片","%d")%int(map.rotor.row_blades)],
+                ["renew","额定桨转速","%d r/min"%int(map.rpm)],
+                ["plane","装机参考",LABELS.title(code),"air/"+code]]
+            caveat="展品按慢速转动展示减速器和前后两排螺旋桨，桨距固定为示意值。静推力来自模拟器在海平面求解的桨距平衡。"
     else:
         var req:={"op":"stand","config":{"aircraft":code,"loadout":3},"parked":false,"steps":4}
         var data:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify(req)))
@@ -86,7 +94,20 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
         var info:Dictionary=catalog.articles[target]
         related.append([catalog.GROUPS[info.group],info.group,info.title,"wiki/"+target])
     add_tab("相关","link","选择型号查看装机位置，或打开相关原理图。",related)
-    finish(ARCHIVE.EQUIPMENT.get(id,[]))
+    if id=="engine-NK12MA" and LABELS.locale in ["en","zh_TW"]:
+        for section in sections:
+            for row in section[1]:
+                row[1]=ARTICLE.term(row[1])
+                row[2]=ARTICLE.term(row[2])
+        sections[0][0]=BOOK.words("","每臺 NK-12MA 透過減速器帶動兩排反向轉動的四葉槳。",
+            "Each NK-12MA drives two four-bladed propellers through one reduction gearbox.")
+        sections[0][2]=BOOK.words("","展品的槳距固定。靜推力來自模擬器的海平面槳距平衡試算。",
+            "This exhibit holds pitch fixed. The simulator finds the pitch for static thrust at sea level.")
+        sections[1][0]=BOOK.words("","前後兩排螺旋槳共用一股氣流。試飛時可對照各臺發動機的轉速、槳距及燃油流量。",
+            "The two rows share a stream of air. Compare individual propeller speeds, blade pitch and fuel flow during flight.")
+        sections[1][2]=BOOK.words("","飛行推力會隨高度、速度及發動機狀態變化。","Altitude, airspeed and engine condition affect thrust in flight.")
+        sections.back()[0]=BOOK.words("","選擇機型或閱讀相關原理。","Choose an aircraft or explore a related topic.")
+    finish(ARCHIVE.equipment(id,LABELS.locale))
 
 func _missing(record:Dictionary,id:String,code:String)->void:
     hint.text="当前数据包没有对应的安装参数。"
@@ -95,11 +116,13 @@ func _missing(record:Dictionary,id:String,code:String)->void:
     C.label(self,"这件设备的独立展台暂不可用。",inset,150.,span,48.,20,C.MUTED)
     add_tab("说明","information",record.lead,[],record.limits)
     add_tab("机型","plane","", [["plane","所属机型",LABELS.title(code),"air/"+code]])
-    finish(ARCHIVE.EQUIPMENT.get(id,[]))
+    finish(ARCHIVE.equipment(id,LABELS.locale))
 
 func _rotor_panel()->float:
-    var y:=_paragraph("从正前方观察叶片，或切到内构查看转轴。拖动滑块可以逐角度检查转子与固定机匣的相对位置。",13.)
-    turn_btn=C.button(panel,"停止慢转" if turning else "慢速转动",20.,y,130.,40.,_toggle_rotor,"secondary","",16)
+    var y:=_paragraph(BOOK.words("从正前方观察叶片，或切到内构查看转轴。拖动滑块可以逐角度检查转子与固定机匣的相对位置。",
+        "從正前方觀察葉片，或切到內構查看轉軸。拖動滑桿可以逐角度檢查轉子與固定機匣的相對位置。",
+        "Look at the blades from the front or open the cutaway to see the shaft. Drag the slider to inspect the rotor angle."),13.)
+    turn_btn=C.button(panel,_turn_label(),20.,y,130.,40.,_toggle_rotor,"secondary","",16)
     rotor_control=HSlider.new()
     rotor_control.name="RotorAngle"
     rotor_control.min_value=0.
@@ -114,7 +137,7 @@ func _rotor_panel()->float:
     _turn(rotor_angle)
     var w:=(span-61.)/3.
     for i in 3:
-        var btn:=C.button(panel,["正前观察","侧面剖视","尾部观察"][i],20.+i*w,y+53.,w-6.,39.,func():
+        var btn:=C.button(panel,[BOOK.words("正前观察","正前觀察","Front"),BOOK.words("侧面剖视","側面剖視","Cutaway"),BOOK.words("尾部观察","尾部觀察","Rear")][i],20.+i*w,y+53.,w-6.,39.,func():
             _set_view(1 if i==1 else 0)
             yaw=[0.,-PI*.5,PI][i]
             tilt=0.
@@ -122,15 +145,23 @@ func _rotor_panel()->float:
             _position(),"secondary","",15)
         btn.name="EngineView"+str(i)
     C.divider(panel,20.,y+105.,span-64.)
+    if is_instance_valid(specimen.get("rear_hub")):
+        return _paragraph(BOOK.words("前后桨沿相反方向转动。展台使用慢速示意，两排桨的实际转速取决于飞行中的减速器状态。",
+            "前後槳沿相反方向轉動。展臺使用慢速示意，兩排槳的實際轉速取決於飛行中的減速器狀態。",
+            "The rows turn in opposite directions. The exhibit runs slowly. In flight, the gearbox sets the speed of both rows."),y+118.,true)+9.
     return _paragraph("慢转只用于展示相对位置。为了便于观察，各转子组按同一角度移动，转速与真实 N1、N2 无关。",y+118.,true)+9.
+
+func _turn_label()->String:
+    return BOOK.words("停止慢转","停止慢轉","Stop") if turning else BOOK.words("慢速转动","慢速轉動","Slow turn")
 
 func _toggle_rotor()->void:
     turning=not turning
-    turn_btn.text="停止慢转" if turning else "慢速转动"
+    turn_btn.text=_turn_label()
 
 func _turn(value:float)->void:
     rotor_angle=value
     rotor.rotation.z=deg_to_rad(value)
+    if is_instance_valid(specimen.get("rear_hub")):specimen.rear_hub.rotation.z=-deg_to_rad(value)
     rotor_control.set_value_no_signal(value)
     angle.text="%.1f°"%value
     stage.render_target_update_mode=SubViewport.UPDATE_ONCE

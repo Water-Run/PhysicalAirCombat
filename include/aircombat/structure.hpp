@@ -11,6 +11,10 @@
 #include <vector>
 
 namespace aircombat {
+struct Floor;
+struct Motion;
+struct Patch;
+struct SkinCell;
 
 // IDs are also the attachment points on the renderer. Additional engines are
 // interleaved left/right, matching each AI propulsion file.
@@ -18,7 +22,7 @@ enum Part {
     Keel, Nose, Tail, RootL, RootR, WingL, WingR, MotorL, MotorR,
     StabL, StabR, FinL, FinR, NoseGear, GearL, GearR, ExtraMotor,
     Pylon0=ExtraMotor+max_engines-2, Pylon1, Pylon2, Pylon3, Pylon4, Pylon5, Pylon6, Pylon7,
-    Pylon8, Pylon9, Pylon10, AuxGear0, AuxGear1, AuxGear2, part_count
+    Pylon8, Pylon9, Pylon10, AuxGear0, AuxGear1, AuxGear2, AuxGear3, part_count
 };
 static_assert(AuxGear0-Pylon0==max_stations && part_count-AuxGear0==max_legs-3);
 constexpr bool pylon(int part){return part>=Pylon0 && part<AuxGear0;}
@@ -27,9 +31,10 @@ constexpr int gear_index(int id){
     return id>=NoseGear && id<=GearR?id-NoseGear:id>=AuxGear0 && id<part_count?3+id-AuxGear0:-1;
 }
 constexpr bool gear_part_id(int id){return gear_index(id)>=0;}
-// Rows 32..60 carry the wing grid, loads and thermal overlays. The three
-// spare rows can carry wet stations or additional legs on separate aircraft.
-constexpr int material_row(int id){return id<32?id:id<AuxGear0?id+29:id+26;}
+// Rows 32..60 carry the wing grid, loads and thermal overlays. Preserve
+// all existing row IDs, including tapes. A seventh leg shares station 7's
+// row on transports with no such rail. Structure::station guards the pair.
+constexpr int material_row(int id){return id==AuxGear3?Pylon7:id<32?id:id<AuxGear0?id+29:id+26;}
 
 constexpr int engine_part(int i) { return i<2 ? MotorL+i : ExtraMotor+i-2; }
 
@@ -273,6 +278,11 @@ struct InstalledUnit {
 class Structure {
 public:
     explicit Structure(const Airframe&);
+    double blade_tip(int engine,int blade)const{
+        return blades_.at(engine).at(blade).tip;
+    }
+    std::array<double,2> propeller_load(int engine)const;
+    Patch blade_ground(Motion& body,const Floor&,const SkinCell&,Vec local,double dt,FlightState&);
     void initialize_trim(double pitch);
     const std::array<PartState,part_count>& parts() const { return parts_; }
     const Airframe& spec() const {return spec_;}
@@ -339,7 +349,12 @@ public:
     void aerodynamics(const FlightState&, const SystemsState&, const ElasticState&,
                       Actuators&,const AirGradient&,double sweep);
     const LiftingSurface& wing_state(int side) const {return lifting_.at(side);}
-    Vec surface_point(int side,Vec point,double hinge,double angle) const;
+    double fin_support(int index)const{
+        const auto support=parts_[index].parent;
+        const double plate=support==StabL || support==StabR?section_health(support):1.;
+        return section_health(Tail)*plate*section_health(index);
+    }
+    Vec surface_point(int side,Vec point,double hinge,double angle,double flap_section=0.) const;
     const DamageEffects& effects() const {return effects_;}
     const Physiology& pilot() const {return pilot_;}
     Physiology& pilot(){return pilot_;}
@@ -382,6 +397,11 @@ private:
     static constexpr int rings=ring_count;
     static constexpr int cell_nodes=4*rings;
     const Airframe& spec_;
+    struct BladeStock {
+        double tip=1.;
+        std::array<double,4> plastic{};
+    };
+    std::array<std::array<BladeStock,8>,max_engines> blades_{};
     std::array<PartState,part_count> parts_{};
     std::array<int,part_count> begin_{};
     std::array<int,part_count> joints_{};

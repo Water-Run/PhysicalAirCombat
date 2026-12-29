@@ -357,7 +357,7 @@ func _equipment(profiles:Dictionary,fleet:Array)->void:
         var data:Dictionary=PERF.maps.get(engine.id,{})
         var thrust:=float(data.get("thrust_n",0.))*.001
         var spec:=str(d[3])+"   ·   单台"+("加力" if engine.aug else "额定")+"静推力 %.1f kN"%thrust if thrust>0. else "当前数据包未提供单台静推力"
-        var equipment_type:="turbojet" if "涡喷" in d[3] else "turbofan"
+        var equipment_type:="turbojet" if "涡喷" in d[3] else "" if engine.get("paired",false) else "turbofan"
         var keys:={2:eid}
         if not articles.has(eid):
             _add("发动机",eid,engine.id,str(d[3]),d[4],spec+"。装机数量、推力线位置和进气布置共同影响整机响应。推力数值取自游戏当前的海平面静态性能表。",
@@ -378,7 +378,7 @@ func _equipment(profiles:Dictionary,fleet:Array)->void:
                 "radar doppler track electric","radar")
             articles[rid].aircraft.append(code)
             articles[rid]["model"]="scanner"
-        elif a.role=="liner":
+        elif a.role in ["liner","transport"]:
             keys[3]="weatherRadar"
             articles.weatherRadar.aircraft.append(code)
         elif d[5] not in ["未装火控雷达","待核实"]:

@@ -1,0 +1,16 @@
+{
+  "antei-strike": {
+    "start": {"aircraft":"An-22","day":20633,"scenario":0,"loadout":3,"fuel":0.75,"physicsHz":480,"seed":9307,"assist":false,"sandbox":1,"runway":0,"hour":13.5,"weather":0,"weatherSeed":38,"cover":0.12,"testHeight":26,"testSpeed":142,"testSink":23,"testPitch":-13,"testBank":46,"testPower":0.485,"testGear":false,"testFlaps":0},
+    "stride": 8,
+    "shutterSeconds": 0.000125,
+    "ticks": [248,249,250,251,252,253,254,255,256,257,258,259,260,261,262,263,264,265,266,267,268,269,270,271,272,273,274,275,276,277,278,279,280,281,282,283,284,285,286,287,288,289],
+    "cameras": [[11.94,3.334,-15.19,13.433,1.268,-4.93,39.4,-28.51]]
+  },
+  "antei-shutter": {
+    "start": {"aircraft":"An-22","day":20633,"scenario":0,"loadout":3,"fuel":0.675,"physicsHz":480,"seed":9307,"assist":false,"sandbox":1,"runway":8,"hour":16.32,"weather":2,"weatherSeed":47,"cover":0.431,"testHeight":5311,"testSpeed":154,"testSink":0,"testPitch":3.35,"testBank":-11.4,"testPower":0.682,"testGear":false},
+    "stride": 12,
+    "shutterSeconds": 0.000125,
+    "ticks": [240,241,242,243,244,245,246,247,248,249,250,251,252,253,254,255,256,257,258,259],
+    "cameras": [[13.114,1.518,-16.947,10.179,1.975,-5.37,36.7,9.18]]
+  }
+}

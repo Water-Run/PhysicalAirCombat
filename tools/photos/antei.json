@@ -1,0 +1,35 @@
+{
+  "antei-approach": {
+    "start": {"aircraft":"An-22","day":20633,"scenario":0,"loadout":3,"fuel":0.49,"physicsHz":480,"seed":9307,"assist":false,"sandbox":1,"runway":2,"hour":8.56,"weather":1,"weatherSeed":38,"cover":0.31,"testHeight":63,"testSpeed":78,"testSink":2.5,"testPitch":4.4,"testBank":0.4,"testPower":0.31,"testGear":true,"testFlaps":1},
+    "stride": 12,
+    "ticks": [1728],
+    "cameras": [[-66.721,-3.973,-47.269,0.481,0.622,4.329,27.94,1.26]],
+    "gallery": {"subject":"air:An-22","caption":"双缝襟翼展开，七组双轮放下","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":29,"field":"ZSFZ","position":[25.92454849,119.6577047,58.606],"speed":78.0061,"mach":0.2294,"cameraPosition":[25.9252031871977,119.657326452901,56.3418407704549],"hour":8.561,"environmentTime":3.6,"wind":[-0.9044,0.8701,-0.1324],"subjects":[{"id":"An-22","slot":0,"stores":[]}],"propellers":[{"phase":1.2136,"rpm":730,"setting":26.2,"tipRadii":[]},{"phase":1.5193,"rpm":730,"setting":26.2,"tipRadii":[]},{"phase":1.9466,"rpm":730,"setting":26.2,"tipRadii":[]},{"phase":2.3485,"rpm":730,"setting":26.1,"tipRadii":[]}],"shutterSeconds":0.004,"angles":[0.5034,1.3598,27.0751],"aircraft":["An-22"],"image_sha256":"71c05a079de2e7e96b0a34fa46a73e863c9bb13fb8097373e2242eecbe824b44"}
+  },
+  "antei-av90": {
+    "start": {"aircraft":"An-22","day":20633,"scenario":0,"loadout":3,"fuel":0.675,"physicsHz":480,"seed":9307,"assist":false,"sandbox":1,"runway":8,"hour":16.32,"weather":2,"weatherSeed":47,"cover":0.431,"testHeight":5311,"testSpeed":154,"testSink":0,"testPitch":3.35,"testBank":-11.4,"testPower":0.682,"testGear":false,"testFlaps":0},
+    "stride": 12,
+    "ticks": [252],
+    "cameras": [[18.186,4.25,-48.411,0.207,1.852,-4.354,31.989,-3.78]],
+    "gallery": {"subject":"air:An-22","caption":"每台发动机驱动两副四叶桨","focus":[0.5,0.48]},
+    "shutterSeconds": 0.0024,
+    "capture": {"width":2560,"quality":3,"settle":29,"field":"RCTP","position":[25.07478847,121.21841908,5331.908],"speed":153.7606,"mach":0.4817,"cameraPosition":[25.074956254781,121.218887509315,5342.56276448745],"hour":16.3201458333333,"environmentTime":0.525,"wind":[-2.0067,2.1432,0.1939],"subjects":[{"id":"An-22","slot":0,"stores":[]}],"propellers":[{"phase":-2.4644,"rpm":730.1,"setting":45,"tipRadii":[]},{"phase":-2.1601,"rpm":730.1,"setting":45,"tipRadii":[]},{"phase":-1.7308,"rpm":730.1,"setting":45,"tipRadii":[]},{"phase":-1.3316,"rpm":730.1,"setting":45,"tipRadii":[]}],"shutterSeconds":0.0024,"angles":[-11.4057,3.4428,48.9895],"aircraft":["An-22"],"image_sha256":"31423b90953cf2d7107f74e13d120eb7fdf12c3f533cb27b2a8e65a08c7abf53"}
+  },
+  "antei-cruise": {
+    "start": {"aircraft":"An-22","day":20633,"scenario":0,"loadout":3,"fuel":0.675,"physicsHz":480,"seed":9307,"assist":false,"sandbox":1,"runway":12,"hour":14.44,"weather":2,"weatherSeed":56,"cover":0.393,"testHeight":6267,"testSpeed":161.11,"testSink":0,"testPitch":3.91,"testBank":15.46,"testPower":0.752,"testGear":false,"testFlaps":0},
+    "stride": 12,
+    "ticks": [288],
+    "cameras": [[-56.637,16.261,-64.871,-0.058,1.287,3.084,27.693,4.31]],
+    "gallery": {"subject":"air:An-22","caption":"穿过海峡上空的云层","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":29,"field":"RCYU","position":[24.01530766,121.61249346,6282.083],"speed":160.7448,"mach":0.5098,"cameraPosition":[24.0160171195096,121.612330541055,6317.16757580364],"hour":14.4401666666667,"environmentTime":0.6,"wind":[-1.6581,1.477,0.3466],"subjects":[{"id":"An-22","slot":0,"stores":[]}],"propellers":[{"phase":-1.9213,"rpm":730,"setting":47,"tipRadii":[]},{"phase":-1.6126,"rpm":729.9,"setting":46.9,"tipRadii":[]},{"phase":-1.1898,"rpm":730,"setting":47,"tipRadii":[]},{"phase":-0.7821,"rpm":729.9,"setting":46.9,"tipRadii":[]}],"shutterSeconds":0.004,"angles":[15.3882,3.9353,26.8619],"aircraft":["An-22"],"image_sha256":"7303ebd0831aea4e2cee58df251a66bcf739c3e78b08da08372d0161e651496d"}
+  },
+  "antei-tail": {
+    "start": {"aircraft":"An-22","day":20633,"scenario":0,"loadout":3,"fuel":0.675,"physicsHz":480,"seed":9307,"assist":false,"sandbox":1,"runway":6,"hour":16.301,"weather":1,"weatherSeed":65,"cover":0.257,"testHeight":2697,"testSpeed":152,"testSink":0,"testPitch":3.44,"testBank":21.15,"testPower":0.613,"testGear":false,"testFlaps":0},
+    "stride": 12,
+    "ticks": [204],
+    "cameras": [[43.422,24.721,71.46,-1.931,2.42,5.709,30.718,10.33]],
+    "gallery": {"subject":"air:An-22","caption":"双垂尾分列平尾两侧","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":29,"field":"RCQC","position":[23.55841459,119.62492392,2719.277],"speed":151.7861,"mach":0.4604,"cameraPosition":[23.557659904191,119.625165298421,2722.39481290352],"hour":16.3011180555556,"environmentTime":0.425,"wind":[-0.8431,1.0753,0.3387],"subjects":[{"id":"An-22","slot":0,"stores":[]}],"propellers":[{"phase":-1.1087,"rpm":730,"setting":43.2,"tipRadii":[]},{"phase":-0.7999,"rpm":729.9,"setting":43.1,"tipRadii":[]},{"phase":-0.3772,"rpm":730.1,"setting":43.2,"tipRadii":[]},{"phase":0.0307,"rpm":729.8,"setting":43.1,"tipRadii":[]}],"shutterSeconds":0.004,"angles":[21.1153,3.4422,18.1163],"aircraft":["An-22"],"image_sha256":"a98bafce9f303ff7ebe9dd0b17548cab131091f9d6dfde35c73aba6e5616be1a"}
+  }
+}
