@@ -14,6 +14,7 @@ var russian:=false
 var chinese:=false
 var metric:=false
 var metric_fuel_scale_kg:=2100.
+var paired_metric:=false
 var fulcrum:=preload("res://mig_display.gd").new()
 var s:Dictionary={}
 var p:Dictionary={}
@@ -104,6 +105,15 @@ func _attitude() -> void:
     poly(indices,Color("ffbf34"),7.)
     line(Vector2(-71,184),Vector2(71,184),PAPER,4.)
     draw_circle(Vector2(clampf(s.beta*4.5,-66.,66.),184.),10.,Color("1d2124"))
+    if paired_metric and s.powered:
+        # Both observers use the same indicated values as the backup
+        # instruments. The two windows stay upright during a bank.
+        for side in [-1.,1.]:
+            var x:float=side*183.
+            draw_rect(Rect2(x-64.,-44.,128.,88.),Color("0f181a"))
+            txt("千米/时" if side<0. else "米",Vector2(x,-23.),21,PAPER)
+            var value:float=float(s.cas)*3.6 if side<0. else float(s.altitude)
+            txt("%d"%roundi(value),Vector2(x,12.),36,GREEN)
     if not s.powered:
         draw_rect(Rect2(34,-153,83,33),Color("ba4428"))
         txt("OFF",Vector2(75,-137),24)
@@ -296,16 +306,20 @@ func _engine() -> void:
         a.n2,a.egt,a.flow,a.oil,s.fuel] if metric else [
         a.n2,a.egt,a.flow*2.20462,a.oil,s.fuel*2.20462]
     var maxima: Array=[100.,920.,210.,3400.,29.] if russian else [100.,990.,4500.,82.,metric_fuel_scale_kg] if metric else [100.,990.,9200.,82.,4520.]
-    var right: Array=[b.n2,b.egt,s.pressure[1]*210.]
+    var right: Array=[b.n2,b.egt,b.flow,b.oil] if paired_metric else [b.n2,b.egt,s.pressure[1]*210.]
     for k in 5:
         var y:=52.+101.*k
         draw_rect(Rect2(4,y-41,504,77),Color("0f181a"))
         txt(labels[k],Vector2(14,y),39,PAPER,-1)
-        var two:=russian and k<3
+        var two:=(russian and k<3) or (paired_metric and k<4)
         txt("%d"%roundi(readings[k]),Vector2(306 if two else 481,y),49,WARM,1)
         if two:
             txt("%d"%roundi(right[k]),Vector2(485,y),49,WARM,1)
-        line(Vector2(11,y+43),Vector2(11.+487.*clampf(readings[k]/maxima[k],0.,1.),y+43),GREEN,7.)
+        if paired_metric and two:
+            line(Vector2(116,y+43),Vector2(116.+184.*clampf(readings[k]/maxima[k],0.,1.),y+43),GREEN,7.)
+            line(Vector2(315,y+43),Vector2(315.+184.*clampf(right[k]/maxima[k],0.,1.),y+43),GREEN,7.)
+        else:
+            line(Vector2(11,y+43),Vector2(11.+487.*clampf(readings[k]/maxima[k],0.,1.),y+43),GREEN,7.)
 
 func _annunciators() -> void:
     draw_set_transform(Vector2(512,1024),0.)

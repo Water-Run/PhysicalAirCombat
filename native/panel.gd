@@ -21,6 +21,7 @@ var metric:=false
 var foreplane_panel:=false
 var finback_panel:=false
 var chingkuo_panel:=false
+var badger_panel:=false
 var sheet:SubViewport
 var instrument:Control
 var asset:Node3D
@@ -40,7 +41,8 @@ func open(model:String) -> void:
     foreplane_panel=model=="J-10A"
     finback_panel=model=="J-8I"
     chingkuo_panel=model=="F-CK-1A"
-    metric=model in ["MiG-29A","J-7G","J-10A"] or finback_panel
+    badger_panel=model=="H-6N"
+    metric=model in ["MiG-29A","J-7G","J-10A"] or finback_panel or badger_panel
     sheet=SubViewport.new()
     sheet.size=Vector2i(1024,1536)
     sheet.disable_3d=true
@@ -49,9 +51,11 @@ func open(model:String) -> void:
     add_child(sheet)
     instrument=SCREENS.new()
     instrument.russian=mig
-    instrument.chinese=model in ["J-7G","J-10A"] or finback_panel
+    instrument.chinese=model in ["J-7G","J-10A"] or finback_panel or badger_panel
+    instrument.paired_metric=badger_panel
     instrument.metric=metric
     if foreplane_panel:instrument.metric_fuel_scale_kg=3860.
+    if badger_panel:instrument.metric_fuel_scale_kg=39200.
     instrument.size=Vector2(sheet.size)
     sheet.add_child(instrument)
     var pack:PackedScene=load("res://generated/"+model+".pit.scn")
@@ -66,7 +70,7 @@ func _scan(node:Node3D) -> void:
     if node is VisualInstance3D:
         node.layers=4
     if tag.begins_with("switch ") or tag in ["throttle lever","stick pivot","rudder pedal","undercarriage lever","canopy arch","ejection seat",
-            "trim hat","pitch trim","roll trim","yaw trim","flap selector"]:
+            "trim hat","pitch trim","roll trim","yaw trim","flap selector","control column","control wheel"]:
         moving.append({"label":tag,"node":node,"base":node.transform,
             "key":tag.trim_prefix("switch "),"engine":int(node.get_meta("engine",0))})
     if mat=="combiner" and node is MeshInstance3D:
@@ -79,6 +83,10 @@ func _scan(node:Node3D) -> void:
         # navigation and engine screens, not a four-instrument mosaic.
         var region:Vector4=REGIONS[mat]
         if foreplane_panel and mat=="primary":region=Vector4(0,0,.5,1./3.)
+        if badger_panel:
+            # Both stations see attitude, route and the two-engine page.
+            if mat=="primary":region=Vector4(0,0,.5,1./3.)
+            elif mat=="rpm_pair":region=Vector4(.5,1./3.,.5,1./3.)
         if finback_panel:
             # The round radar, attitude and compass apertures sample
             # individual instruments. Engine channels have separate hands.
@@ -183,7 +191,7 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
         "ias": return s.cas*(.036 if metric else .0194384)
         "alt":
             # This face has an absolute zero and a single non-cyclic hand.
-            if finback_panel:return s.altitude*.01
+            if finback_panel or badger_panel:return s.altitude*.01
             if chingkuo_panel:return s.altitude*.0328084
             return 5.+s.altitude*(.01 if metric else .0328084)*(.1 if minor else 1.)
         "vsi": return s.climb*(.1 if metric else .19685)
@@ -240,6 +248,8 @@ func pose(s:Dictionary,p:Dictionary) -> void:
         var node:Node3D=part.node
         match part.label:
             "stick pivot": node.rotation=Vector3(column[1]*.266,0.,-column[0]*.284)
+            "control column":node.rotation.x=column[1]*.139
+            "control wheel":node.rotation.z=-column[0]*1.23
             "trim hat":node.rotation=Vector3(.288*hat[1],.288*hat[0],0.)
             "pitch trim":node.position.y=base.origin.y-.036*s.get("pitchTrim",0.)
             "roll trim":node.position.y=base.origin.y+.036*s.get("rollTrim",0.)

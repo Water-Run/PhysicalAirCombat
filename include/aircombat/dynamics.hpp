@@ -87,6 +87,9 @@ struct Planform {
     bool flap_at(double span)const{
         return span>=flap_start_m && (span<flap_gap_inner_m || span>=flap_gap_outer_m);
     }
+    bool wheel_fairing(double span)const{
+        return flap_gap_inner_m>0. && span>=flap_gap_inner_m && span<flap_gap_outer_m;
+    }
     Rib at(double x) const;
     double lift(double alpha) const;
 };

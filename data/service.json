@@ -12,5 +12,6 @@
   "B737-800": {"hours": 66000, "estimated": true, "reference": "Aircraft Commerce 70, 737-800 utilisation 3300 FH per year over a simulated 20-year example. Not the FAA cycle limit"},
   "A340-313": {"hours": 80000, "estimated": true, "reference": "FAA 2010-28363, standard non-enhanced A340-300 excluding WV027 and WV050. Hour-side publication limit used as a proxy"},
   "Trident-1E": {"hours": 23000, "estimated": true, "reference": "Farnborough Air Sciences Trust, G-AWZI Trident 3 accumulated hours rounded down. Family proxy for the 1E"},
+  "H-6N": {"hours": 8000, "estimated": true, "reference": "Illustrative simulator usage of 400 flight hours per year for 20 years. No verified N-series airframe limit."},
   "Tu-154": {"hours": 30000, "estimated": true, "reference": "Polish state aviation commission, Tu-154M No. 101 technical annex 4, p. 84. Individual allocation used as a family proxy"}
 }

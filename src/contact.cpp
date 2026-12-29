@@ -92,10 +92,16 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
     // until the last patch vanishes and the inner frame suddenly appears.
     const int strips=shell.axis==ShellProfile::Body?(damage.lost?2*MaterialGrid::across:6):3;
     const bool tip=id==WingL || id==WingR;
-    const auto& rail=structure.wing_state((id==StabR || id==FinR || id==WingR)?1:0);
+    const auto& rail=structure.wing_state((id==StabR || id==FinR || id==WingR || id==RootR)?1:0);
     if(tip && rail.area_loss.back()>=.999)return;
+    // A wheel pod and its suspension share one rigid bearing translation.
+    // The surrounding wing skin still has the full chordwise deformation.
+    const auto& spec=structure.spec();
+    const bool pod=(id==RootL || id==RootR) && shell.axis==ShellProfile::Body &&
+                   spec.plan.wheel_fairing(std::abs(shell.origin.x));
+    const auto bearing=pod?rail.offset(spec.plan,{shell.origin.x,0.,spec.main_x_m}):Vec{};
     auto pose=[&](Vec p){
-        auto q=structure.material_point(id,p)+load;
+        auto q=(pod?p+bearing:structure.material_point(id,p))+load;
         if((id==MotorL || id==MotorR) && structure.spec().id=="F-15C" && p.z<eagle::cowl_pivot.z){
             const double lower=saturate((.726-p.y)/1.352);
             q.z+=eagle::cowl_lipSweep*lower*saturate((-2.89-p.z)/2.615);

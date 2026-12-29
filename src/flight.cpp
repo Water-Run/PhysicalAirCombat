@@ -7,6 +7,20 @@
 
 namespace aircombat {
 namespace {
+// The two-row flight deck is a family-level fit. The shock and
+// rotational-load paths must use the same seat station.
+Vec crew_eye(const Airframe& type,int seat){
+    if(!seat)return type.eye;
+    Vec point=type.eye;
+    if(type.id=="H-6N"){
+        point.x=(seat%2?1.:-1.)*std::abs(type.eye.x);
+        point.z+=(seat/2)*1.31;
+    }else{
+        point.x=seat%2?.52:-.52;
+        point.z+=type.role==Role::liner?.32:1.116*seat;
+    }
+    return point;
+}
 double sat(double v) {return std::clamp(v,-1.,1.);}
 double move(double x,double target,double speed) {
     return x+std::clamp(target-x,-speed*fixed_dt,speed*fixed_dt);
@@ -46,11 +60,12 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
         }
         structure.station(i,carried[i],half,mount.drag_area(spec),seat);
     }
-    // All current player fighters have ejection seats. Derive support
-    // from the flight profile instead of maintaining a second model list.
-    escape.fitted=spec.player && spec.role==Role::fighter;
+    // The H-6N uses the captain's top hatch. Only the player seat
+    // participates in the existing single-seat escape sequence.
+    escape.fitted=spec.player && (spec.role==Role::fighter || model()=="H-6N");
     crew_count=spec.role==Role::liner || model()=="F-14B" || model()=="F-4E" || model()=="JH-7A" || model()=="MiG-31B"?2:1;
     if(model()=="C-130H"||model()=="Tu-154")crew_count=3;
+    if(model()=="H-6N")crew_count=4;
     ambient=mission.temperature;
     pressure_msl=mission.pressure_msl;
     tire_temperature.fill(ambient);
@@ -221,9 +236,7 @@ void AircraftSlot::condition_crew(){
         auto& person=i?additional_crew[i-1]:structure.pilot();
         person.exposure_step(submerged,nose_section.fire);
         if(i==0)continue;
-        const double lateral=(i%2==0?-.52:.52);
-        const double longitudinal=spec.role==Role::liner?spec.eye.z+.32:spec.eye.z+1.116*i;
-        const auto rot=f.angular_accel.cross({lateral,spec.eye.y,longitudinal});
+        const auto rot=f.angular_accel.cross(crew_eye(spec,i)-f.mass_center);
         additional_crew[i-1].update(f.nz+rot.y/gravity);
     }
     for(int id=0;id<part_count;++id){
@@ -519,11 +532,7 @@ void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
     for(int i=0;i<crew_count;++i){
         if(i==0 && escape.launched)continue;
         auto& person=i?additional_crew[i-1]:structure.pilot();
-        auto eye=spec.eye;
-        if(i){
-            eye.x=i%2==0?-.52:.52;
-            eye.z+=spec.role==Role::liner?.32:1.116*i;
-        }
+        const auto eye=crew_eye(spec,i);
         const Vec seat=eye+Vec{0.,-.37,.045};
         const double distance=(point-eye).length()/extent;
         const double chassis=(part==Nose?1.:path)/(1.+distance*distance);

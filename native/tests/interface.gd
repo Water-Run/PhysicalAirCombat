@@ -387,6 +387,7 @@ func _fighter_route(ID:String)->void:
     if not qa.ensure(h.model==ID and app.selection.aircraft==ID and h.page.get_node("PilotAircraft").text==("歼-10A 猛龙" if firebird else N.title(ID)),"pilot/model title mismatch"):return
     var current:Button=h.page.find_child(ID,true,false)
     if not qa.ensure(current!=null and current.tooltip_text==N.full_name(ID),"aircraft strip missing"):return
+    if ID=="H-6N" and not qa.ensure(h.page.has_node("NavigationFit") and app.selection.loadout==3,"navigation-only plan"):return
     await _shot(prefix+"home",15)
     var eye:Camera3D=app.flight.camera
     var craft:Node3D=app.flight.ownship
@@ -455,6 +456,7 @@ func _fighter_route(ID:String)->void:
     if idf:aliases=["IDF","FCK1A","经国号","經國號","Ching-kuo"]
     if firebird:aliases=["歼十","猛龙","火鸟","Firebird","J10A","殲-10A"]
     if finback:aliases=["J8I","歼-8I","Finback"]
+    if ID=="H-6N":aliases=["H-6N","轰六","55334"]
     for word in aliases:
         h.shelf.query.text=word
         h.shelf.render()
@@ -490,7 +492,10 @@ func _fighter_route(ID:String)->void:
     if not qa.ensure(app.mode==app.State.LOCAL and app.frame.own.id==ID and app.frame.hz==480,ID+" flight unavailable"):return
     var deck=app.flight.ownship.flight_deck
     if not qa.ensure(deck!=null,"missing cockpit"):return
-    if idf:
+    if ID=="H-6N":
+        if not qa.ensure(deck.badger_panel and deck.metric and deck.displays.size()==8 and deck.needles.size()==8,"two flight stations"):return
+        if not qa.ensure(app.frame.state.crew.size()==4 and app.frame.own.motors.size()==2,"Badger crew and engine channels"):return
+    elif idf:
         if not qa.ensure(deck.chingkuo_panel and deck.displays.size()==4 and deck.needles.size()>=12,"IDF pilot panel"):return
     elif finback:
         if not qa.ensure(deck.finback_panel and deck.metric and deck.instrument.chinese and deck.needles.size()>=12,ID+" metric pilot panel"):return

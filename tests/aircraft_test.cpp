@@ -49,7 +49,10 @@ void registry_validation() {
 void initial_pack() {
     Registry registry;
     register_initial_aircraft(registry);
-    check(registry.all().size() == 61 && registry.all()[0].id=="F-20", "initial pack / default aircraft");
+    check(registry.all().size() == 62 && registry.all()[0].id=="F-20", "initial pack / default aircraft");
+    const auto* badger=registry.find("H-6N");
+    check(badger && badger->seat==Seat::player && badger->modes==bit(Mode::navigation),
+          "H-6N navigation seat");
     for (const char* id : {"F-5E", "MiG-21bis", "F-104G", "C-130H", "B737-800", "Trident-1E", "Tu-154"}) {
         const auto* ai = registry.find(id);
         check(ai && ai->seat == Seat::ai_only && ai->modes == 0, "missing AI-only seat");

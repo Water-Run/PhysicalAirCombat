@@ -332,6 +332,7 @@ func _select_model(id:String)->void:
     if section in [0,6] and config.aircraft!=id:
         config.aircraft=id
         FIT.clear(config)
+        if charts[id].get("navigation_only",false):config.loadout=3
     if not id in aircraft_options:display=0
     redraw_page()
     preview.emit(model,display)
@@ -404,9 +405,13 @@ func _flight() -> void:
     _field_title("内油",x+w*.7,top+4.*interval,w*.3)
     var custom:bool=config.has("stations") or config.get("centerTank",0)>0 or config.has("wingTanks")
     var preset:=2 if int(config.scenario)==6 and config.loadout==0 else int(config.loadout)
-    C.field(page,STORES+["逐挂点配置…"],4 if custom else preset,x,top+4.*interval+label_h,w*.7-13.,box,func(i):
-        if i==4:_navigate(6)
-        else:_preset(i))
+    if charts[model].get("navigation_only",false):
+        C.button(page,"导航构型  ·  无外挂",x,top+4.*interval+label_h,w*.7-13.,box,
+            _navigate.bind(6),"default","arrow--up-right",16).name="NavigationFit"
+    else:
+        C.field(page,STORES+["逐挂点配置…"],4 if custom else preset,x,top+4.*interval+label_h,w*.7-13.,box,func(i):
+            if i==4:_navigate(6)
+            else:_preset(i))
     C.button(page,"%.1f %%"%(config.fuel*100.),x+w*.7,top+4.*interval+label_h,w*.3,box,_navigate.bind(6),"default","",17).tooltip_text="内油 %.3f kg · 点击调整"%(config.fuel*charts[model].fuel_capacity_kg)
     var task:=int(config.scenario)
     var pool:=TASK.participants(task,catalog,charts)
@@ -1742,6 +1747,11 @@ func _tanks(data:Dictionary,x:float,y:float,w:float,height:float)->void:
 func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)->void:
     var half:=(w-42.)*.5
     var top:=y0
+    if charts[model].get("navigation_only",false):
+        C.label(page,"导航构型",x,top,w,35.,21,C.INK,1)
+        var note:=C.label(page,"本机不带外挂。可在上方调整内油，再从机体参数观察总质量、翼载和推重比的变化。",x,top+40.,w,72.,16,C.MUTED)
+        note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+        return
     if not tanks and height>376.:
         _field_title("挂载预设",x,top,w)
         top+=28.

@@ -1,0 +1,38 @@
+{
+  "badger-sea": {
+    "start": {"aircraft":"H-6N","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":2,"hour":6.25,"weather":1,"weatherSeed":31,"cover":0.35,"testHeight":2250,"testSpeed":171,"testSink":0.0,"testPitch":4.3,"testBank":-12.7,"testGear":false},
+    "stride": 12,
+    "ticks": [96],
+    "inputs": [[0,{"throttle":0.74},[["nav_lights",1]]]],
+    "cameras": [[35.2,15.4,40.76,-0.267,1.23,1.1,32,5.4]],
+    "gallery": {"subject":"air:H-6N","caption":"晨光中的机翼与尾翼","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":24,"field":"ZSFZ","position":[25.92259183,119.65655656,2260.191],"speed":170.8555,"mach":0.5154,"cameraPosition":[25.9221242857779,119.656640814267,2279.76892441944],"hour":6.25005555555556,"environmentTime":0.2,"wind":[-0.831,0.7603,-0.1584],"subjects":[{"id":"H-6N","slot":0.0,"stores":[]}],"angles":[-12.6346,4.3377,26.9218],"aircraft":["H-6N"],"image_sha256":"209e4ad70898972b3c4955f8f0659dab71e144144378c180bbea0da4f5499eed"}
+  },
+  "badger-turn": {
+    "start": {"aircraft":"H-6N","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":6,"hour":15.55,"weather":1,"weatherSeed":52,"cover":0.43,"testHeight":3240,"testSpeed":209,"testSink":0.0,"testPitch":2.18,"testBank":-27.35,"testGear":false},
+    "stride": 12,
+    "ticks": [160],
+    "inputs": [[0,{"throttle":0.65},[["nav_lights",1]]]],
+    "cameras": [[-44.7,20.11,-43.82,-0.943,0.74,-2.13,28.7,8.4]],
+    "gallery": {"subject":"air:H-6N","caption":"澎湖上空，受油管与翼根进气口","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":24,"field":"RCQC","position":[23.55846131,119.62493295,3262.407],"speed":208.7002,"mach":0.6372,"cameraPosition":[23.5589720392067,119.624604746003,3261.79038207301],"hour":15.5500925833333,"environmentTime":0.3333,"wind":[-0.8929,1.054,0.0826],"subjects":[{"id":"H-6N","slot":0.0,"stores":[]}],"angles":[-27.1115,2.424,17.4823],"aircraft":["H-6N"],"image_sha256":"04c7a6d13ef5241b32f1cc95958c51f574f6824aa1287a2a2ed8d10cfce0c25f"}
+  },
+  "badger-descent": {
+    "start": {"aircraft":"H-6N","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":9,"hour":11.8,"weather":1,"weatherSeed":17,"cover":0.29,"testHeight":14.2,"testSpeed":93,"testSink":2.4,"testPitch":5.8,"testBank":1.2,"testGear":true},
+    "stride": 12,
+    "ticks": [96],
+    "inputs": [[0,{"throttle":0.55},[["nav_lights",1]]]],
+    "cameras": [[32.2,-6.2,-46.1,1.1,-1.7,-0.3,31,-2.8]],
+    "gallery": {"subject":"air:H-6N","caption":"最后进近，展开的双轴主轮架","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":24,"field":"RCTP","position":[25.0623698,121.2254287,44.774],"speed":93.233,"mach":0.2741,"cameraPosition":[25.0624259396054,121.225985555894,42.5585971766881],"hour":11.8000555555556,"environmentTime":0.2,"wind":[-1.114,0.7144,0.1726],"subjects":[{"id":"H-6N","slot":0.0,"stores":[]}],"angles":[1.2088,5.76,49.1307],"aircraft":["H-6N"],"image_sha256":"5b47b19d2face92cf061dc5ddf4a33cd389f32bf46e738b6888532925c874f5a"}
+  },
+  "badger-clouds": {
+    "start": {"aircraft":"H-6N","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":12,"hour":17.38,"weather":2,"weatherSeed":22,"cover":0.47,"testHeight":5202,"testSpeed":231,"testSink":0.0,"testPitch":2.77,"testBank":9.1,"testGear":false},
+    "stride": 12,
+    "ticks": [384],
+    "inputs": [[0,{"throttle":0.83},[["nav_lights",1]]]],
+    "cameras": [[48.6,10.25,-21.7,0,1.32,-0.78,30,-3.6]],
+    "gallery": {"subject":"air:H-6N","caption":"越过傍晚的云层","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":24,"field":"RCYU","position":[24.01601168,121.61288639,5219.514],"speed":229.4952,"mach":0.718,"cameraPosition":[24.0159776968451,121.613415806314,5224.2701946862],"hour":17.3802222222222,"environmentTime":0.8,"wind":[-1.6184,2.0884,0.1547],"subjects":[{"id":"H-6N","slot":0.0,"stores":[]}],"angles":[8.2643,4.2469,27.3548],"aircraft":["H-6N"],"image_sha256":"0a107a9aa1957b52f8703fcefeb94db722e32555f5b9326c2d074c0c2aa9cfd6"}
+  }
+}

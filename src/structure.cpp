@@ -172,6 +172,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
     const bool detailed=nose_leg && nose_leg->support.active();
     const bool rear_trijet=a.role==Role::liner && a.engine_count==3 &&
         a.units[0].point.z>.17*l && a.units[1].point.z>.17*l && a.units[2].point.z>.17*l;
+    const bool separate_gear=rear_trijet || a.plan.wheel_fairing(a.main_y_m);
     module(Keel,-1, {0,cy*.55,-l*.047},{b*.162,h*.291,l*.218});
     module(Nose,Keel,{0,cy,-l*.427},{b*.115,h*.223,l*.16});
     module(Tail,Keel,{0,-cy*.23,l*.248},{b*.141,h*.202,l*.128});
@@ -208,7 +209,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
             // mounting. Resolve the actual trunnion against the wing
             // plan. A retracted wheel can lie inside the fuselage while
             // its only load path is through the departing wing.
-            int carrier=rear_trijet?RootL+i:Keel;
+            int carrier=separate_gear?RootL+i:Keel;
             if(const auto* leg=gear_leg(a.id,i+1)){
                 const double x=std::abs(leg->pivot.x);
                 if(x>parts_[Keel].half.x && x>=plan.ribs[0].span && x<=plan.ribs[plan.count-1].span){
@@ -246,7 +247,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
         // nose station is additionally required in the release pass.
         // The short Freedom Fighter bay is wholly on the removable
         // forward barrel; the legacy central reaction ends aft of it.
-        module(NoseGear,rear_trijet || a.id=="F-5A"?Nose:Keel,{offset,-h*.52,a.nose_x_m},{.125,h*.469,.22});
+        module(NoseGear,separate_gear || a.id=="F-5A"?Nose:Keel,{offset,-h*.52,a.nose_x_m},{.125,h*.469,.22});
     }
     for (int i=0;i<a.engine_count;++i) {
         const auto& fit=a.units[i];

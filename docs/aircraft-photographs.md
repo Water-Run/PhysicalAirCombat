@@ -2,7 +2,7 @@
 
 [返回手册目录](README.md)　·　[查看三种语言的图注与署名](../native/aircraft_photos.gd)
 
-手册收录了十三张实拍照片。点开照片可以看随游戏分发的版本，点开原作标题可以查阅摄影者的说明、原始文件和授权记录。文件名保留原作的拼写。
+手册按机型收录实拍照片。点开照片可以看随游戏分发的版本，点开原作标题可以查阅摄影者的说明、原始文件和授权记录。文件名保留原作的拼写。
 
 ## 先认清照片中的飞机
 
@@ -31,6 +31,7 @@
 | ![Trident-1E 实拍](../native/reference_aircraft/Trident-1E.webp)<br>*图 11　中国民航博物馆的三叉戟 1E。馆藏机原编号 50152，现涂有 B-2207 标记。* | **Trident-1E**<br>[B-2207 at the Civil Aviation Museum of China (20240518142021).jpg](https://commons.wikimedia.org/wiki/File:B-2207_at_the_Civil_Aviation_Museum_of_China_%2820240518142021%29.jpg)<br>N509FZ | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)<br>6461 × 4307 → 1680 × 1120 |
 | ![Tu-154M 实拍](../native/reference_aircraft/Tu-154.webp)<br>*图 12　阿尔罗萨航空的图-154M（RA-85684）在新西伯利亚托尔马切沃机场。* | **Tu-154**<br>[RA-85684 Tupolev Tu.154M Alrosa (7415656032).jpg](https://commons.wikimedia.org/wiki/File:RA-85684_Tupolev_Tu.154M_Alrosa_%287415656032%29.jpg)<br>aeroprints.com | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)<br>2048 × 1360 → 1680 × 1116 |
 | ![A340-313 实拍](../native/reference_aircraft/A340-313.webp)<br>*图 13　汉莎航空 D-AIGO 号 A340-313 在法兰克福进近，机腹中线起落架已经放下。* | **A340-313**<br>[D-AIGO AIRCRAFT Airbus A340-313 -1a.jpg](https://commons.wikimedia.org/wiki/File:D-AIGO_AIRCRAFT_Airbus_A340-313_-1a.jpg)<br>Sg1959 | [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)<br>2787 × 1568 → 1680 × 945 |
+| ![H-6N 实拍](../native/reference_aircraft/H-6N.webp)<br>*图 14　2024 年 11 月 29 日，轰-6N 55334 号机飞行中。可见机鼻上方的固定受油管和主轮舱整流罩。* | **H-6N**<br>[PLA H-6N 55334 2024-11-29.jpg](https://commons.wikimedia.org/wiki/File:PLA_H-6N_55334_2024-11-29.jpg)<br>Japan Ministry of Defense / Japan Air Self Defense Force | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)<br>1243 × 838 → 1243 × 838 |
 
 ## 怎样复用这些照片
 

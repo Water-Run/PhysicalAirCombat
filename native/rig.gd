@@ -323,7 +323,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
                 label="tail carrier"
                 node.set_meta("carries_elevator",true)
                 break
-    if label in ["gear swing","hinged door","oleo","upright fork","bogie hinge","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
+    if label in ["gear swing","hinged door","oleo","upright fork","bogie hinge","torque link","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
             "aileron","stabilator","tail carrier","rudder","airbrake","dorsal brake","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
             "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose"] or node.get_meta("followsWing",false):
@@ -456,7 +456,9 @@ func _support(node:Node3D,base:Transform3D) -> void:
     if not rails_live:
         node.transform=base
         return
-    var p:=base.origin
+    var fitting:Dictionary=node.get_meta("motion",{})
+    var fixed_bearing:=fitting.has("wing_pin")
+    var p:=vec(fitting.wing_pin) if fixed_bearing else base.origin
     var start:=float(rib_stations[0][0])
     var divide:=float(rib_stations[seam][0])
     var end:=float(rib_stations.back()[0])
@@ -482,6 +484,11 @@ func _support(node:Node3D,base:Transform3D) -> void:
     var leading:=lerpf(lo[1],hi[1],fraction)
     var trailing:=lerpf(lo[2],hi[2],fraction)
     var v:=clampf((p.z-leading)/(trailing-leading),-.28,1.28)
+    if fixed_bearing:
+        # Align the pod, all four door leaves, stops and leg at the same
+        # material station used for wheel and fairing contact in the core.
+        node.transform=Transform3D(base.basis,base.origin+front.lerp(back,v))
+        return
     if active_field and int(node.get_meta("part",-1))<24:
         var sx:=clampi(int(index*5.),0,49)
         var sy:=(36 if p.x<0. else 48)+clampi(int(v*12.),0,11)
@@ -677,6 +684,11 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.rotation.z=-float(k[1]) if not k.is_empty() else side*lift*PI*.5
             "bogie hinge":
                 node.rotation.x=float(k[7]) if k.size()>7 else 0.
+            "torque link":
+                var linkage:Dictionary=node.get_meta("motion")
+                var shorten:float=float(k[3]) if k.size()>3 else 0.
+                var height:float=float(linkage.gap)-float(p.compression[leg])-shorten
+                node.rotation.x=float(linkage.role)*acos(clampf(height/(2.*action.extension),-1.,1.))
             "wheel":
                 var turn:float=-(spin[leg] if leg>=0 and leg<spin.size() else 0.)
                 if parts.size()>35:

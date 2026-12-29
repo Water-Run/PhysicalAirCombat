@@ -11,9 +11,10 @@ from route_models import mesh
 KEY="Tu-154"
 
 
-def linkage(model,legs,states,travel,report):
-    axle_check(KEY,legs,model.nodes,states)
-    axle_check(KEY,legs,model.nodes,travel)
+def linkage(model,legs,states,travel,report,main_rows=3):
+    """Independently check longitudinal carrier positions and paired hubs."""
+    axle_check(model.key,legs,model.nodes,states)
+    axle_check(model.key,legs,model.nodes,travel)
     require(len(travel)>=1700 and min(max(row["legs"]) for row in travel)<.001 and
             max(min(row["legs"]) for row in travel)>.999 and
             all(b["tick"]==a["tick"]+1 for a,b in zip(travel,travel[1:])),"incomplete cycle")
@@ -22,25 +23,44 @@ def linkage(model,legs,states,travel,report):
     for i,leg in enumerate(legs):
         wheels=[k for k,node in enumerate(model.nodes) if node["part"]==13+i and node["name"]=="wheel"]
         wheels.sort(key=lambda k:model.nodes[k]["local"][11])
-        require(len(wheels)==(3 if i else 1),"axles per leg")
+        require(len(wheels)==(main_rows if i else 1),"axles per leg")
         for k in wheels:
             count=sum(n["name"]=="hub" and n["parent"]==k for n in model.nodes)
             require(count==2,"each axle needs two independent tyre hubs")
         path=np.array([[row["matrices"][str(k)][9:] for k in wheels] for row in travel])
+        absolute_step=float(np.linalg.norm(np.diff(path,axis=0),axis=2).max())
+        support_step=0.
+        if i and model.key=="H-6N":
+            anchors=[k for k,n in enumerate(model.nodes) if n["part"]==13+i and
+                     "wing_pin" in n["props"].get("motion",{})]
+            require(len(anchors)==1,"bearing registration")
+            carrier=anchors[0]
+            shift=np.array([row["matrices"][str(carrier)][9:] for row in travel])-model.nodes[carrier]["absolute"][9:]
+            support_step=float(np.linalg.norm(np.diff(shift,axis=0),axis=1).max())
+            # The elastic wing can settle while the gear cycles. Test
+            # gear repeatability in its own moving reference frame, but
+            # still limit both world-space speed and support displacement.
+            path-=shift[:,None,:]
         up=path[0]
         down=path[np.argmax([row["legs"][i] for row in travel])]
         peak_speed=float(np.linalg.norm(np.diff(path,axis=0),axis=2).max())
-        require(peak_speed<.049 and np.allclose(path[0],path[-1],atol=.0001),"wheel teleport")
+        require(peak_speed<.049 and absolute_step<.049 and support_step<.002 and
+                np.allclose(path[0],path[-1],atol=.0001,rtol=0),"wheel teleport")
         if i:
             require(np.allclose(np.diff(up[:,2]),-leg["wheel"]["axle_spacing"],atol=.001) and
                     np.allclose(np.diff(down[:,2]),leg["wheel"]["axle_spacing"],atol=.001),"wrong axle ordering")
             require(np.ptp(up[:,1])<.001 and np.ptp(down[:,1])<.001,"tilted at rest")
-            require(np.ptp(path[:,:,1],axis=1).max()>2.10,"bogie did not turn through the vertical")
-            require(np.max(np.abs(path[:,0]+path[:,2]-2.*path[:,1]))<.0001,"broken carrier")
+            length=(main_rows-1)*leg["wheel"]["axle_spacing"]
+            require(np.ptp(path[:,:,1],axis=1).max()>.989*length,"bogie did not turn through the vertical")
+            require(np.max(np.abs(np.linalg.norm(path[:,-1]-path[:,0],axis=1)-length))<.0001,
+                    "changing axle distance")
+            if main_rows==3:
+                require(np.max(np.abs(path[:,0]+path[:,2]-2.*path[:,1]))<.0001,"broken carrier")
             require(np.ptp(path[:,:,0])<.002,"wheel pod lateral alignment")
         else:require(up[0,2]>down[0,2]+2.,"nose must fold aft")
         report["axles"].append({"up_m":np.round(up,4).tolist(),"down_m":np.round(down,4).tolist(),
-                                "peak_step_m":round(peak_speed,6)})
+                                "peak_step_m":round(peak_speed,6),"body_step_m":round(absolute_step,6),
+                                "bearing_step_m":round(support_step,6)})
     parked=[s for s in states if s["phase"]=="parked"]
     strokes=np.array([s["compression"] for s in parked])
     require(strokes.shape==(3,3) and np.all(np.diff(strokes,axis=0)>.01),"suspension loading")

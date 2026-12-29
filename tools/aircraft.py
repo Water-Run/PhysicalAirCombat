@@ -339,6 +339,8 @@ def exterior_sections(profiles):
             arrays["centre_engine"]=shell["centreEngine"]
         if "dorsalLoft" in shell:
             arrays["dorsal_duct"]=shell["dorsalLoft"]
+        if "receiver" in shell:
+            arrays["probe"]=shell["receiver"]
         if "gearPod" in shell:
             arrays["gear_pod"]=shell["gearPod"]
         if shell.get("tip"):
@@ -373,7 +375,8 @@ def exterior_sections(profiles):
         fittings="".join("result."+key+"="+key+";" for key in ("ventral","dorsal_duct") if key in arrays)
         out.extend([
             "        switch(id){",
-            "        case Nose:return {nose};",
+            ("        case Nose:{ ShellProfile result{nose};result.dorsal_duct=probe;return result; }"
+             if "probe" in arrays else "        case Nose:return {nose};"),
             "        case Keel:return {keel};",
             ("        case Tail:{ ShellProfile result{aft};"+fittings+"return result; }"
              if fittings else "        case Tail:return {aft};"),
@@ -508,6 +511,9 @@ def generate():
             split=wing["ribs"][wing["division"]][0]
             if key=="aileron_end_m":
                 assert split<x<=wing["ribs"][-1][0]
+            elif key=="slat_start_m":
+                # A fixed leading edge has no exposed span beyond this point.
+                assert x==0. or wing["ribs"][0][0]<=x<=wing["ribs"][-1][0]
             else:
                 assert x==0. or wing["ribs"][0][0]<=x<split
             plan+=", "+val(x)
@@ -548,6 +554,7 @@ def generate():
         player=profiles[name]["player"]
         capability="common | bit(Mode::vertical)"
         if name in ("MiG-29A","J-10A"):capability+=" | bit(Mode::helmet)"
+        if profiles[name].get("navigation_only"):capability="bit(Mode::navigation)"
         kind="Seat::player, "+capability if player else "Seat::ai_only, 0"
         ids.append('    registry.add({"'+name+'", '+kind+'});')
     yield ROOT/"src/aircraft/catalogue.inc","\n".join(ids)+"\n"

@@ -1181,6 +1181,11 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 	elif args.has("fuel"):
 		next_plan.fuel = float(args.fuel)
 		changed.append("fuel=%.1f%%" % (float(next_plan.fuel) * 100.0))
+	var navigation_only:=is_instance_valid(app.home) and bool(app.home.charts.get(next_plan.aircraft,{}).get("navigation_only",false))
+	if navigation_only:
+		if int(args.get("loadout",3))!=3:
+			return {"ok":false,"error":"该机当前使用无外挂导航构型"}
+		next_plan.loadout=3
 	if args.has("loadout"):
 		next_plan.loadout = clampi(int(args.loadout), 0, 3)
 		for field in ["stations","centerTank","wingTanks"]:next_plan.erase(field)

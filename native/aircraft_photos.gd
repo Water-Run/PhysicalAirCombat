@@ -159,5 +159,17 @@ const DATA:={
         "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
         "title": "D-AIGO AIRCRAFT Airbus A340-313 -1a.jpg",
         "resized": true
+    },
+    "H-6N": {
+        "path": "res://reference_aircraft/H-6N.webp",
+        "caption": "2024 年 11 月 29 日，轰-6N 55334 号机飞行中。可见机鼻上方的固定受油管和主轮舱整流罩。",
+        "caption_en": "H-6N 55334 in flight, 29 November 2024. The fixed probe extends over the nose and the main gear is enclosed in wing fairings.",
+        "caption_tw": "2024 年 11 月 29 日，轟-6N 55334 號機飛行中。可見機鼻上方的固定受油管和主輪艙整流罩。",
+        "credit": "Japan Ministry of Defense / Japan Air Self Defense Force",
+        "license": "CC BY 4.0",
+        "source": "https://commons.wikimedia.org/wiki/File:PLA_H-6N_55334_2024-11-29.jpg",
+        "license_url": "https://creativecommons.org/licenses/by/4.0/",
+        "title": "PLA H-6N 55334 2024-11-29.jpg",
+        "resized": false
     }
 }

@@ -76,7 +76,7 @@ const NAMES:={
         "SR-71A":"Blackbird","F-117A":"Nighthawk","MiG-21bis":"Fishbed","Su-15TM":"Flagon","Su-27S":"Flanker",
         "MiG-23MLD":"Flogger","MiG-25PD":"Foxbat","MiG-31B":"Foxhound","MiG-27K":"Flogger-J","MiG-35S":"Fulcrum-F",
         "Su-17M4":"Fitter-K","Su-22M4":"Fitter-K","Tu-95MS":"Bear","Tu-22K":"Blinder","Tu-22M3":"Backfire",
-        "F-CK-1A":"Ching-kuo","J-8II-PC":"Peace Pearl","Q-5A":"Fantan","JH-7A":"Flounder","H-5":"Beagle","H-6K":"Badger",
+        "F-CK-1A":"Ching-kuo","J-8II-PC":"Peace Pearl","Q-5A":"Fantan","JH-7A":"Flounder","H-5":"Beagle","H-6K":"Badger","H-6N":"Badger",
         "R-27R":"AA-10 Alamo","R-27T":"AA-10 Alamo","R-73":"AA-11 Archer","R-60M":"AA-8 Aphid",
         "TC-1":"Sky Sword I","TC-2":"Sky Sword II","AIM-9P4":"Sidewinder","AIM-9B":"Sidewinder","R-3S":"Atoll","PL-2":"霹雳-2","PL-5E":"霹雳-5E","PL-8":"霹雳-8","PL-12":"霹雳-12","AIM-9L":"Sidewinder","AIM-9M":"Sidewinder","AIM-7M":"Sparrow","AIM-120":"AMRAAM"},
     Scheme.WARSAW:{"MiG-29A":"Изделие 9.12","MiG-29M":"Изделие 9.15","R-27R":"Р-27Р","R-27T":"Р-27Т","R-73":"Р-73","R-60M":"Р-60М"},
@@ -118,7 +118,7 @@ const LOCAL:={
 # Only the characters used in this catalogue. Keep Taiwan-specific names intact.
 const TRADITIONAL:="诺罗麦纳达苏图扬飞业厂阳滨汉翔东维尔克洛歼强轰电闪进机优号国鹰鲨战点鱼龙鸟经云响环蚜雳罐猫黄盗枪骑侧卫挞猎装摊獾产层喷气垒级舰涡订贝长须鲸车温制费韦鲁动"
 const HANT:="諾羅麥納達蘇圖揚飛業廠陽濱漢翔東維爾克洛殲強轟電閃進機優號國鷹鯊戰點魚龍鳥經雲響環蚜靂罐貓黃盜槍騎側衛撻獵裝攤獾產層噴氣壘級艦渦訂貝長鬚鯨車溫製費韋魯動"
-const NICKNAMES:={"J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
+const NICKNAMES:={"H-6N":"轰六 轰6N 轰-6N 轟六 轟-6N 西安 55334 受油管","J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
     "B737-800":"波音 七三七 738 B738","MiG-29A":"米格29A 米格二十九 МиГ-29А 9-12","MiG-29M":"米格29M МиГ-29М 9-15","F-CK-1A":"IDF 經國號 经国号 汉翔 漢翔 1435","TC-1":"TC-I 天剑一型 天劍一型","TC-2":"TC-II 天剑二型 天劍二型"}
 static var builders:Dictionary={}
 static var terms:Dictionary={}

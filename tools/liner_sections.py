@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Plot the measured liner silhouette and folding paths in the same frame.
+"""Plot a measured airframe silhouette and folding paths in the same frame.
 
 Use the installed geometry and the actual, time-ordered stand traces. The
 profile never reads third-party pictures. Optional public sketch stations
@@ -46,7 +46,7 @@ def edge_miss(plane,points,ppm):
 
 
 def render(key):
-    require(key in ("Trident-1E","Tu-154"),"expected a rear-engined liner")
+    require(key in ("Trident-1E","Tu-154","H-6N"),"unsupported wheel and span geometry")
     model=Exterior(ROOT,key,phase="clean")
     fixture=ROOT/"tools/route_outlines"/(key+".json")
     reference=json.loads(fixture.read_text("utf8")) if fixture.is_file() else None
@@ -59,7 +59,7 @@ def render(key):
     width,length=meta["span_m"],meta["length_m"]
     nose=meta["nose_m"]
     ppm=int(1290/(length+1.5))
-    z0,z1=nose-.75,nose+length+.75
+    z0,z1=min(nose,float(model.lo[2]))-.75,max(nose+length,float(model.hi[2]))+.75
     front=.5*width+.75
     low=min(-meta["contact_m"][0]-.3,model.lo[1]-.16)
     high=model.hi[1]+.55
@@ -108,7 +108,8 @@ def render(key):
             text(548,y-12,value,17,light)
             print(title,value)
     text(62,44,meta["name"],30)
-    text(64,76,f"Retracted     /     {length:.2f} m overall     /     {width:.2f} m span     /     1 m grid",20,light)
+    station_label="body excluding probe" if key=="H-6N" else "overall"
+    text(64,76,f"Retracted  /  {length:.2f} m {station_label}  /  {width:.2f} m span  /  1 m grid",20,light)
     if reference:
         text(766,43,reference["source"],17,hot)
         text(766,72,f"Orange trace, {1./reference['source_px_per_m']:.2f} m per source pixel. No local stretching.",17,light)

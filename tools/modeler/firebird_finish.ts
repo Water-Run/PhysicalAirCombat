@@ -33,7 +33,7 @@ function plate(c:Drawing,x:number,y:number,w:number,h:number,seed:number){
     }
   }
 }
-function star(c:Drawing,x:number,y:number,r:number){
+export function star(c:Drawing,x:number,y:number,r:number){
   c.save();c.translate(x,y);c.scale(r,r);
   for(const side of [-1,1]){
     c.fillStyle="#efbf61";c.fillRect((side<0?-2.18:.43),-.346,1.75,.692);

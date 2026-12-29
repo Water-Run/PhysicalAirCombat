@@ -7,6 +7,7 @@
     registry.add({"J-10A", Seat::player, common | bit(Mode::vertical) | bit(Mode::helmet)});
     registry.add({"J-8I", Seat::player, common | bit(Mode::vertical)});
     registry.add({"F-CK-1A", Seat::player, common | bit(Mode::vertical)});
+    registry.add({"H-6N", Seat::player, bit(Mode::navigation)});
     registry.add({"F-5E", Seat::ai_only, 0});
     registry.add({"B707-320B", Seat::ai_only, 0});
     registry.add({"B737-800", Seat::ai_only, 0});

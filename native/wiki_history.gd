@@ -2,6 +2,12 @@
 extends RefCounted
 ## Public milestones and source notes. See docs/handbook.md for the links.
 const AIR:={
+    "H-6N":[
+        ["从机鼻辨认","把 H-6N 的右侧照片与模拟器的侧视图放在一起。受油管的端部突出于雷达罩，安装座靠近风挡正前方。从机身中部还能看到翼根处的进气口。"],
+        ["2019 年 10 月","轰-6N 首次在国庆阅兵式上公开亮相。机头的受油装置让它区别于同场出现的轰-6K。模拟器只表现这一装置的外形和位置。"],
+        ["2024 年 11 月","日本航空自卫队拍摄到编号 55334 的飞机。照片中主起落架已经收起，整流罩伸至机翼后缘以外。对照接地试验，可以看到轮梁如何随主支柱进入这一空间。"],
+        ["模拟构型","主轮架各有两轴四轮，前轮架有一对机轮。两个驾驶席各自有三块显示屏，使用同一架飞机的读数。座舱参考 K 型公开资料，机身尺寸、系统和显示内容仍有拟合。"],
+        ["资料","新华社，2019 年 10 月 1 日轰炸机梯队报道。日本防卫省，2024 年 11 月 29 日公开照片。新华网，2016 年 3 月 4 日轰-6K 改进介绍。"]],
     "F-20":[
         ["F-5 的后继方案","诺斯罗普想为已有的轻型战斗机用户提供一种换代选择。F-5G 沿用了 F-5 家族细长的机鼻和两侧进气的布局，后机身却要容纳一台推力更大的 F404，原来两台 J85 的位置由一条发动机通道占据。"],
         ["两次首飞","1982 年 8 月 30 日，第一架原型机在爱德华兹空军基地升空，重点验证新发动机与机体的配合。一年后，配置更完整的 F-20 加入试飞。两架飞机的座舱和航电处在不同的研制阶段。"],
@@ -87,6 +93,12 @@ const AIR:={
 }
 
 const AIR_TW:={
+    "H-6N":[
+        ["從機鼻辨認","把 H-6N 的右側照片與模擬器的側視圖放在一起。受油管的端部突出於雷達罩，安裝座靠近風擋正前方。從機身中部還能看到翼根處的進氣口。"],
+        ["2019 年 10 月","轟-6N 首次在國慶閱兵式上公開亮相。機頭的受油裝置讓它區別於同場出現的轟-6K。模擬器只表現這一裝置的外形和位置。"],
+        ["2024 年 11 月","日本航空自衛隊拍攝到編號 55334 的飛機。照片中主起落架已經收起，整流罩伸至機翼後緣以外。對照接地試驗，可以看到輪梁如何隨主支柱進入這一空間。"],
+        ["模擬構型","主輪架各有兩軸四輪，前輪架有一對機輪。兩個駕駛席各自有三塊顯示屏，使用同一架飛機的讀數。座艙參考 K 型公開資料，機身尺寸、系統和顯示內容仍有擬合。"],
+        ["資料","新華社，2019 年 10 月 1 日轟炸機梯隊報導。日本防衛省，2024 年 11 月 29 日公開照片。新華網，2016 年 3 月 4 日轟-6K 改進介紹。"]],
     "F-20":[
         ["F-5 的後繼方案","諾斯洛普想為已有的輕型戰鬥機用戶提供一種換代選擇。F-5G 沿用了 F-5 家族細長的機鼻和兩側進氣的佈局，後機身卻要容納一臺推力更大的 F404，原來兩臺 J85 的位置由一條發動機通道佔據。"],
         ["兩次首飛","1982 年 8 月 30 日，第一架原型機在愛德華茲空軍基地升空，重點驗證新發動機與機體的配合。一年後，配置更完整的 F-20 加入試飛。兩架飛機的座艙和航電處在不同的研製階段。"],
@@ -168,6 +180,12 @@ const AIR_TW:={
 }
 
 const AIR_EN:={
+    "H-6N":[
+        ["Recognising the nose","Compare the starboard photograph with the side view in the model viewer. The probe tip extends ahead of the dark radome. Its mount sits just ahead of the windscreen. Look farther aft for the wing-root inlet."],
+        ["October 2019","The H-6N made its public debut during the National Day flypast. Its refuelling probe distinguished it from the H-6Ks in the same formation. The simulator models the fixed probe but does not transfer fuel."],
+        ["November 2024","A Japan Air Self-Defense Force photograph shows aircraft 55334 in flight. The landing gear is retracted and the fairings extend beyond the trailing edge. The landing trial shows how each truck rotates into its fairing."],
+        ["In the simulator","Four wheels share each main truck and two more sit on the nose leg. The two sets of three displays share data from the simulated airframe. The cockpit arrangement follows public descriptions of the related K model. Dimensions and systems are estimates."],
+        ["Sources","Xinhua, 1 October 2019 flypast report. Japan Ministry of Defense, 29 November 2024 photograph. Xinhuanet, 4 March 2016 H-6K overview."]],
     "F-20":[
         ["A successor to the F-5","Northrop saw an opportunity to offer existing light fighter operators a new aircraft. The F-5G retained the slim nose and side intakes of the F-5 family. A single, more powerful F404 took the place of the two J85s, changing the whole rear fuselage."],
         ["Two first flights","On 30 August 1982 the first prototype flew from Edwards Air Force Base, pairing the F404 with an F-5G airframe. A more complete F-20 followed a year later. Cockpit and avionics photographs from the two phases show different stages of development."],
@@ -261,6 +279,12 @@ static func keywords(code:String)->String:
     return "历史 歷史 沿革 history "+" ".join(words)
 
 const EQUIPMENT:={
+    "engine-D30KP2":[
+        ["双转子布局","风扇与核心机使用不同的转轴。把整机展台的翼根进气口和发动机剖面放在一起，可以辨认入口、风扇和尾喷管。"],
+        ["模拟构型","两台发动机分别运行，手册台架显示的是其中一台。整机推力和耗油量按两台发动机的实际状态相加。"],
+        ["资料","彼尔姆发动机厂 D-30KP 系列资料。D-30KP-2 展台长度和风扇直径按公开资料估算。"]],
+    "sensor-H-6N":[["机头外形","黑色雷达罩位于受油管下方。模型内的扫描机构只说明安装、供电与转动关系。"],["资料","日本航空自卫队，2024 年 11 月 29 日公开照片。内部设备批次待核实。"]],
+    "seat-H-6N":[["前排左座","机长上方有单独的顶盖。俯视时可观察顶盖脱离和左前席离机，机身其他位置仍保留乘员。"],["资料","中国新闻网，2016 年 3 月 3 日轰-6K 机组布局。N 型座椅采用通用模拟参数。"]],
     "engine-WP7B":[
         ["1967 年 6 月","涡喷-7 基本型生产定型，后来形成多个改型。系列采用双转子轴流压气机，并带有加力段。"],
         ["模拟批次","歼-8I 使用两台发动机。展台按涡喷-7 系列作外形拟合，保留项目内部 WP7B 标识，早期涡喷-7甲批次仍待进一步核实。"],

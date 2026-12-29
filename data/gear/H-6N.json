@@ -1,0 +1,32 @@
+{
+  "id":"H-6N",
+  "reference_compression_m":0.133,
+  "legs":[
+    {
+      "wheel":{"radius":0.45,"width":0.275,"count":2,"spacing":0.55,"axles":1,"axle_spacing":0},
+      "pivot":[0,-0.542,-9.757],
+      "axle":[0,-3.29,-9.6008],
+      "retract":{"pitch_deg":-82.6,"roll_deg":0,"roll_sine_deg":0,"swivel_deg":0,"shorten_m":0.288,"leaf_start":0.011},
+      "door":{"hinge":[0.518,-1.37,-9.637],"width":0.516,"length":1.438,"angle_deg":92},
+      "leaves":[{"label":"forward leaf","hinge":[0.518,-1.37,-7.705],"width":0.516,"length":2.39,"angle_deg":91}]
+    },
+    {
+      "wheel":{"radius":0.55,"width":0.33,"count":2,"spacing":0.792,"axles":2,"axle_spacing":1.265},
+      "pivot":[-4.885,-0.473,1.016],
+      "axle":[-4.885,-3.19,0.6767],
+      "bogie":{"journal_height_m":0.218,"pitch_deg":-106.5,"pitch_start":0.191,"pitch_end":0.908},
+      "retract":{"pitch_deg":-73.5,"roll_deg":0,"roll_sine_deg":0,"swivel_deg":0,"shorten_m":0,"leaf_start":0.011},
+      "door":{"hinge":[-5.552,-1.442,1.218],"width":0.665,"length":1.568,"angle_deg":-91},
+      "leaves":[{"label":"forward leaf","hinge":[-5.552,-1.442,3.435],"width":0.665,"length":2.828,"angle_deg":91}]
+    },
+    {
+      "wheel":{"radius":0.55,"width":0.33,"count":2,"spacing":0.792,"axles":2,"axle_spacing":1.265},
+      "pivot":[4.885,-0.473,1.016],
+      "axle":[4.885,-3.19,0.6767],
+      "bogie":{"journal_height_m":0.218,"pitch_deg":-106.5,"pitch_start":0.191,"pitch_end":0.908},
+      "retract":{"pitch_deg":-73.5,"roll_deg":0,"roll_sine_deg":0,"swivel_deg":0,"shorten_m":0,"leaf_start":0.011},
+      "door":{"hinge":[5.552,-1.442,1.218],"width":0.665,"length":1.568,"angle_deg":91},
+      "leaves":[{"label":"forward leaf","hinge":[5.552,-1.442,3.435],"width":0.665,"length":2.828,"angle_deg":91}]
+    }
+  ]
+}

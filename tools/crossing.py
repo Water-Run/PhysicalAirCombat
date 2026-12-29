@@ -224,7 +224,7 @@ def validate_samples(nodes, samples, sweep=False):
     for name in expected:
         if not name.isdecimal() or str(int(name)) != name or int(name) >= len(nodes):
             raise ValueError(f"unknown actuator {name}")
-    gear = {"gear swing", "oleo", "upright fork", "bogie hinge", "wheel", "hinged door", "forward leaf", "inner leaf"}
+    gear = {"gear swing", "oleo", "upright fork", "bogie hinge", "torque link", "wheel", "hinged door", "forward leaf", "inner leaf"}
     for i, node in enumerate(nodes):
         if (node["name"] in gear or node["props"].get("followsWing")) and str(i) not in expected:
             raise ValueError(f"missing actuator {i} {node['name']}")

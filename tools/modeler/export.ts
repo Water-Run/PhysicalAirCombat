@@ -13,6 +13,7 @@ import {DragonFinish} from "./firebird_finish";
 import {FirebirdCockpit} from "./firebird_cockpit";
 import {Eagle} from "./eagle";
 import {Boeing} from "./boeing";
+import {Badger,BadgerCockpit} from "./badger";
 import {Model as A340} from "./fleet/A340-313";
 import {Trident} from "./trident";
 import {Tupolev} from "./tupolev";
@@ -218,6 +219,17 @@ export function bakeSelected(entries:string[]) {
     pose.compression=[0,0,0];
     liner.pose(pose);
     bake(id,liner.root,liner.parts,liner.eye);
+  }
+  if(!entries.length||entries.includes("H-6N")){
+    const jet=new Badger();
+    const pose=parked();
+    pose.compression=[0,0,0];
+    jet.pose(pose);
+    bake("H-6N",jet.root,jet.parts,jet.eye);
+  }
+  if(!entries.length||entries.includes("H-6N.pit")){
+    const cabin=new BadgerCockpit();
+    bake("H-6N.pit",cabin.root,[],[0,0,0]);
   }
   if(!entries.length||entries.includes("B737-800")){
     const liner=new Boeing();

@@ -125,6 +125,48 @@
       "touchdown": 29.459
     }
   ],
+  "H-6N": [
+    {
+      "drogue": 0.0,
+      "launch": 0.171,
+      "open": 1.569,
+      "release": 0.402,
+      "rise": 20.505,
+      "touchdown": 5.87
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.173,
+      "open": 1.177,
+      "release": 0.36,
+      "rise": 13.234,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.135,
+      "open": 2.26,
+      "release": 1.125,
+      "rise": 14.915,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.158,
+      "open": -1.0,
+      "release": -1.0,
+      "rise": 13.001,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.177,
+      "open": -1.0,
+      "release": 0.412,
+      "rise": 0.0,
+      "touchdown": 29.153
+    }
+  ],
   "J-10A": [
     {
       "drogue": 0.0,

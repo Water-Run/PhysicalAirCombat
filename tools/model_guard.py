@@ -96,6 +96,9 @@ def axle_check(key, legs, nodes, samples):
                         np.allclose(hubs, [[x, 0., 0.] for x in offsets], atol=1.e-5, rtol=0),
                         f"{key} leg {k}: wheel {i} hubs off axle")
         pivot, axle = np.array(leg["pivot"]), np.array(leg["axle"])
+        carriers=[i for i,n in enumerate(nodes) if n["part"]==13+k and
+                  "wing_pin" in n["props"].get("motion",{})]
+        require(len(carriers)<=1,f"{key} leg {k}: duplicate support translations")
         link = np.array(leg.get("upright_link", [0., 0., 0.]))
         rotation = leg["retract"]
         error = 0.
@@ -153,6 +156,10 @@ def axle_check(key, legs, nodes, samples):
                     dx,dy,dz=rotation_matrix(2,roll) @ offset
                     right+=dx;up+=dy;aft=z+dz
                 expected = pivot + [right, buffer+up*np.cos(pitch)-aft*np.sin(pitch), up*np.sin(pitch)+aft*np.cos(pitch)] + link
+                if carriers:
+                    carrier_id=carriers[0]
+                    shift=np.asarray(sample["matrices"][str(carrier_id)][9:])-nodes[carrier_id]["absolute"][9:]
+                    expected+=shift
                 matrix = sample["matrices"][str(wheel)]
                 if basis is not None:
                     actual = np.reshape(matrix[:9], (3, 3)).T
@@ -237,12 +244,36 @@ def articulation_check(key, legs, nodes, samples):
             and np.all(travel.max(0) > .001) and np.all(np.ptp(travel, axis=0) > .001) and
             len(drop)-np.argmax(loads.max(1)>0) > 240, f"{key}: no complete loaded touchdown")
     channels = {"gear swing", "hinged door", "sliding door", "inner leaf", "forward leaf", "canopy hinge"}
+    # Only compare a wing-mounted actuator against its own bearing.
+    # Verification of the bearing is separate: the fairing, door stops
+    # and axle carrier must agree at every loaded and unloaded sample.
+    bearings, pin_tracks = {}, {}
+    for i, node in enumerate(nodes):
+        motion = node["props"].get("motion", {})
+        if not isinstance(motion, dict) or "wing_pin" not in motion:
+            continue
+        pin = tuple(motion["wing_pin"])
+        track = np.array([s["matrices"][str(i)] for s in samples])
+        require(np.allclose(track[:, :9], track[0, :9], atol=1.e-5, rtol=0),
+                f"{key}: bearing #{i} unexpectedly rotated")
+        delta=track[:, 9:]-np.asarray(node["absolute"][9:])
+        if pin in pin_tracks:
+            require(np.allclose(delta, pin_tracks[pin], atol=.0001, rtol=0),
+                    f"{key}: separated fixture at {pin}")
+        pin_tracks[pin]=delta
+        bearings[i]=delta[:sum(len(rows) for phase, rows in phases if phase in targets)]
     for i, node in enumerate(nodes):
         if node["name"] not in channels:
             continue
         name = node["name"]
         track = np.array([s["matrices"][str(i)] for s in samples if s["phase"] in targets])
-        require(np.allclose(track[-1], track[0], atol=.0001),
+        parent=node["parent"]
+        while parent>=0:
+            if parent in bearings:
+                track[:, 9:]-=bearings[parent]
+                break
+            parent=nodes[parent]["parent"]
+        require(np.allclose(track[-1], track[0], atol=.0001, rtol=0),
                 f"{key}: {name} #{i} closure drift")
         if name == "sliding door":
             # First unseat vertically. Only then withdraw along the guide.

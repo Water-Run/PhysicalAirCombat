@@ -9,7 +9,7 @@ import math
 import json
 
 DATA=Path(__file__).resolve().parents[1]/"data"
-PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A")
+PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N")
 SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45., "B-1B":52.5,
        "Su-17M4":33., "Su-22M4":33.}
 FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet"}
@@ -217,10 +217,11 @@ def generate(original,power):
             # Wheelbase, airfoil and body inertias remain visual/FDM fits.
             profile.update(contact_m=[1.965,-6.057,1.203,1.886],chord_m=5.704,
                            inertia_kg_m2=[16780.,162300.,173900.])
-        if name in ("Trident-1E","Tu-154"):
+        if name in ("Trident-1E","Tu-154","H-6N"):
             x,y,z=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))["eye"]
             profile["eye_m"]=[z,x,y]
         if name=="Tu-154":profile["full_flap_deg"]=45.
+        if name=="H-6N":profile["navigation_only"]=True
         profile.update(PLAYER_AERO.get(name,{}))
         original[name]=profile
     stations=json.loads((DATA/"planforms.json").read_text(encoding="utf8"))

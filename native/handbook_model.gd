@@ -56,6 +56,9 @@ const FORM:={
     "Tu-154":["三台发动机集中在机尾，水平尾翼位于垂尾顶端。左右主轮架各有六条轮胎，分别收入机翼后缘的长整流罩。模型参照 RA-85684。",
         "三臺發動機集中在機尾，水平尾翼位於垂尾頂端。左右主輪架各有六條輪胎，分別收入機翼後緣的長整流罩。模型參照 RA-85684。",
         "Three engines sit below a high tailplane. The six wheels of each main bogie retract into a long fairing behind the wing. The model represents RA-85684."],
+    "H-6N":["轰-6N 的受油管固定在机头上方，管端超出黑色雷达罩。两台发动机靠近机身，主轮舱整流罩从机翼后缘向后伸出。模型参照 55334 号机。",
+        "轟-6N 的受油管固定在機頭上方，管端超出黑色雷達罩。兩臺發動機靠近機身，主輪艙整流罩從機翼後緣向後伸出。模型參照 55334 號機。",
+        "The fixed probe projects past the black nose of H-6N 55334. The two engines sit close to the fuselage. Long fairings behind the wing house the main undercarriage."],
     "A340-313":["四台 CFM56 分列两翼。左右主轮架之间还有一条装有双轮的中央支柱。模型参照汉莎航空 D-AIGO 的新版涂装。",
         "四臺 CFM56 分列兩翼。左右主輪架之間還有一條裝有雙輪的中央支柱。模型參照漢莎航空 D-AIGO 的新版塗裝。",
         "Four CFM56 engines hang beneath the wings. A two-wheel centre leg sits between the main bogies. The model follows Lufthansa’s revised colours on D-AIGO."]}
