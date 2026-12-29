@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/flight.hpp>
+#include "frame_jobs.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -836,7 +837,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
     }
 }
 
-void World::advance_actor(AircraftSlot& a){
+void World::advance_actor(AircraftSlot& a,const LoadStep& staged){
     if(a.end==End::shattered)return;
     if(!a.alive()){
         const bool on_surface=a.flight.wow;
@@ -855,11 +856,8 @@ void World::advance_actor(AircraftSlot& a){
         separate(a,1.);
         return;
     }
-    const FlightState previous=a.flight;
-    a.commands.stores_kg=a.avionics.weight();
-    try {
-        a.steer(mission,ground);
-    } catch(const std::exception&) {
+    const auto& previous=staged.previous;
+    if(staged.failed){
         a.flight=previous;
         a.enter_wreck(End::invalid);
         record("flight_fault",a);
@@ -1473,7 +1471,7 @@ void World::update_objectives() {
     if(objective==1)record("complete",p);
 }
 
-void World::airframe_step(bool interacting){
+void World::airframe_step(bool interacting,FrameJobs<3>* jobs){
     wake.advance(fixed_dt,ground);
     for(auto& actor:slots){
         if(actor->end==End::shattered)continue;
@@ -1484,11 +1482,41 @@ void World::airframe_step(bool interacting){
     if(interacting)for(unsigned i=0;i<slots.size();++i)
         for(unsigned j=i+1;j<slots.size();++j)contact(*slots[i],*slots[j]);
     for(auto& actor:slots)static_contact(*actor);
-    for(auto& a:slots){
-        std::array<double,part_count> before{};
-        for(int i=0;i<part_count;i++)before[i]=a->structure.part(i).fire;
-        const bool masks=a->cabin.released;
-        advance_actor(*a);
+    const bool parallel=jobs && jobs->size() && slots.size()>1 && !interacting &&
+        std::all_of(slots.begin(),slots.end(),[](const auto& actor){return actor->alive();});
+    if(pending_.size()!=slots.size())pending_.resize(slots.size());
+    auto prepare=[&](unsigned index){
+        auto& a=*slots[index];
+        auto& p=pending_[index];
+        for(int i=0;i<part_count;++i)p.fires[i]=a.structure.part(i).fire;
+        p.masks=a.cabin.released;
+        p.failed=false;
+        if(!a.alive())return;
+        p.previous=a.flight;
+        a.commands.stores_kg=a.avionics.weight();
+        try {
+            if(parallel)a.advance_motion(mission,ground);
+            else a.steer(mission,ground);
+        } catch(const std::exception&){p.failed=true;}
+    };
+    if(parallel){
+        // No task reaches the page cache or a neighbour's state. Wait
+        // for all material solves before assigning any event sequence.
+        for(unsigned i=0;i<slots.size();++i)prepare(i);
+        jobs->for_each(unsigned(slots.size()),[&](unsigned index){
+            auto& state=pending_[index];
+            if(state.failed)return;
+            try {slots[index]->resolve_structure();}
+            catch(const std::exception&){state.failed=true;}
+        });
+    }
+    for(unsigned index=0;index<slots.size();++index){
+        auto& a=slots[index];
+        if(!parallel)prepare(index);
+        const auto& p=pending_[index];
+        const auto& before=p.fires;
+        const bool masks=p.masks;
+        advance_actor(*a,p);
         if(!masks && a->cabin.released)record("cabin_masks",*a,-1,Keel,a->cabin.pressure_pa);
         for(int i=0;i<part_count;i++){
             const auto& p=a->structure.part(i);
@@ -1557,7 +1585,7 @@ void World::airframe_step(bool interacting){
     }
 }
 
-void World::step(){
+void World::step(FrameJobs<3>* jobs){
     // Material is published at the parent's integrated pose. Advancing
     // brand-new pieces again would give them an extra step of travel.
     const unsigned previous_serial=serial;
@@ -1600,7 +1628,7 @@ void World::step(){
         const auto scale=std::max(1.,std::ceil(speed/(1440.*std::max(.01,distance))));
         intervals=std::max(intervals,std::clamp(int(std::ceil(step_dt*1440.*scale-1.e-9)),1,24));
     }
-    if(intervals==1)airframe_step(false);
+    if(intervals==1)airframe_step(false,jobs);
     else{
         // Rebuild each material patch only after its kinematics, pressure
         // work, damage and loads have advanced by the same duration. A
@@ -1641,5 +1669,5 @@ void World::step(){
     }
     ++tick;
 }
-void World::advance(unsigned steps){ for(unsigned i=0;i<steps;++i)step(); }
+void World::advance(unsigned steps,FrameJobs<3>* jobs){ for(unsigned i=0;i<steps;++i)step(jobs); }
 } // namespace aircombat

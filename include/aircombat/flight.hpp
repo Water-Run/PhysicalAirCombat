@@ -408,6 +408,10 @@ struct AircraftSlot {
     void interact_water(Motion&,const Floor&,const std::vector<SkinCell>&,double h,bool live);
     DamageEffects failures() const;
     void command(std::string_view key,double value);
+private:
+    friend class World;
+    void advance_motion(const Mission& mission,Terrain& atlas);
+    void resolve_structure();
 };
 
 struct LooseCell {
@@ -514,11 +518,12 @@ struct FuelWake {
     void advance(double dt,Terrain& ground);
 };
 
+template<unsigned Count> class FrameJobs;
 class World {
 public:
     World(std::string model_root,Terrain& terrain,const Mission& mission);
-    void step();
-    void advance(unsigned steps);
+    void step(FrameJobs<3>* jobs=nullptr);
+    void advance(unsigned steps,FrameJobs<3>* jobs=nullptr);
     Mission mission;
     Terrain& ground;
     int tick=0,serial=0,event_sequence=0;
@@ -556,8 +561,14 @@ private:
     std::vector<SkinCell> obstacles_;
     std::vector<unsigned char> encounters_;
     void static_contact(AircraftSlot&);
-    void advance_actor(AircraftSlot&);
-    void airframe_step(bool interacting);
+    struct LoadStep {
+        FlightState previous;
+        std::array<double,part_count> fires;
+        bool masks,failed;
+    };
+    std::vector<LoadStep> pending_;
+    void advance_actor(AircraftSlot&,const LoadStep&);
+    void airframe_step(bool interacting,FrameJobs<3>* jobs=nullptr);
     void examine_ground(AircraftSlot&, const FlightState& before);
     void update_debris(unsigned previous_serial);
     void finish_wreck(AircraftSlot&,double fraction);

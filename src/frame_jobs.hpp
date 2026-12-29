@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
+#include <algorithm>
 #include <array>
 #include <condition_variable>
 #include <exception>
@@ -9,9 +10,9 @@
 #include <system_error>
 
 namespace aircombat {
-// A frame borrows the world for read-only work. Jobs are launched together
-// and joined before the next step, so no pending callback can refer to an
-// old session, an old airframe or an expired stack frame.
+// A batch borrows the session until every callback has joined. Jobs
+// either read snapshots or own disjoint aircraft. Never advance clocks
+// or publish events on a worker.
 template<unsigned Count>
 class FrameJobs {
     struct Slot {
@@ -75,12 +76,22 @@ public:
     unsigned size()const{return workers;}
     // Job Count always runs on the calling thread. This also supports
     // single-threaded hosts and thread creation failure without dropping data.
-    template<class Job> void run(Job fn){
-        for(unsigned i=0;i<workers;++i)slots[i].post(fn);
+    template<class Job> void run(Job fn){dispatch(workers,Count,fn);}
+    template<class Job> void for_each(unsigned count,Job fn){
+        if(count==0)return;
+        const unsigned active=std::min(workers,count-1);
+        auto loop=[&](unsigned lane){
+            for(unsigned i=lane;i<count;i+=active+1)fn(i);
+        };
+        dispatch(active,active,loop);
+    }
+private:
+    template<class Job> void dispatch(unsigned active,unsigned last,Job& fn){
+        for(unsigned i=0;i<active;++i)slots[i].post(fn);
         std::exception_ptr failure;
-        try {for(unsigned i=workers;i<=Count;++i)fn(i);}
+        try {for(unsigned i=active;i<=last;++i)fn(i);}
         catch(...){failure=std::current_exception();}
-        for(unsigned i=0;i<workers;++i){
+        for(unsigned i=0;i<active;++i){
             auto e=slots[i].wait();
             if(e && !failure)failure=e;
         }

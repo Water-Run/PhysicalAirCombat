@@ -1292,6 +1292,7 @@ struct Session {
             auto m=parse_mission(request.at("config"));
             set_physics_hz(m.physics_hz);
             world=std::make_unique<World>(model_root,terrain,m);
+            encoders.reset();
             stand.reset();
             auto result=view(*world,0,false,0,visible);
             if(request.value("archive",false))result["members"]=inspect_components(world->at(0));
@@ -1306,10 +1307,15 @@ struct Session {
             return {{"ok",true},{"tick",w.tick},{"members",std::move(rows)}};
         }
         int since=optional_index(request,"since",w.tick,w.tick+1);
+        auto advance=[&](unsigned count){
+            // Reuse idle packet threads between snapshots. Non-recording
+            // sessions remain a single-threaded reference path.
+            w.advance(count,recording && w.slots.size()>1?workers():nullptr);
+        };
         if(op=="frame" && id==0 && !a.modes && w.mission.test.kind!=TestConditions::Kind::off){
             // A laboratory subject has no pilot seat. Observe the solved
             // trajectory without applying live cockpit actions to an AI rig.
-            w.advance(optional_index(request,"steps",1,7200));
+            advance(optional_index(request,"steps",1,7200));
         } else if(op=="frame" || op=="input") {
             if(a.control==Control::computer || !a.modes)
                 throw std::invalid_argument("Not a player seat");
@@ -1339,7 +1345,7 @@ struct Session {
             if(steps<=1 || (!has_prev && pending_btns.empty())){
                 if(has_axes)w.issue(id,curr_in);
                 for(const auto& b:pending_btns)w.command(id,b.name,b.value);
-                w.advance(steps);
+                advance(steps);
             } else {
                 // Sub-tick batching: linearly interpolate continuous axes across
                 // substeps and dispatch stamped buttons at their exact intra-frame tick.
@@ -1359,11 +1365,11 @@ struct Session {
                         w.issue(id,step_in);
                     }
                     for(const auto& b:pending_btns)if(b.sub==sub)w.command(id,b.name,b.value);
-                    w.advance(1);
+                    advance(1);
                 }
             }
         } else if(op=="advance") {
-            w.advance(optional_index(request,"steps",1,7200));
+            advance(optional_index(request,"steps",1,7200));
             return {{"ok",true},{"tick",w.tick}};
         } else if(op=="fault"){
             w.fault(id,integer(request.at("part"),0,part_count-1),scalar(request.at("severity"),0,2),

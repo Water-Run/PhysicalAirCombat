@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/flight.hpp>
+#include "../src/frame_jobs.hpp"
+#include <atomic>
 #include <algorithm>
 #include <cmath>
 #include <filesystem>
@@ -23,6 +25,62 @@ void trace(World& w) {
             <<" roll="<<f.roll_deg<<" hdg="<<f.heading_deg<<" pitch="<<f.pitch_deg
             <<" target="<<p.avionics.selected<<" tracks="<<p.avionics.contacts.size()
             <<" brain="<<p.task.behavior<<" alive="<<p.alive()<<'\n';
+    }
+}
+// The encoder pool can serve several phases of the same tick. Check
+// re-use after a callback fails and compare ordered material snapshots
+// against a second world without a pool.
+void parallel_loads(Terrain& t) {
+    constexpr int n=Structure::surface_width*Structure::surface_height*4;
+    std::vector<float> ref(n),sample(n);
+    for(unsigned workers:{0u,1u,3u}){
+        FrameWorkers jobs(workers);
+        std::array<std::atomic<unsigned>,9> calls{};
+        bool failed=false;
+        try {
+            jobs.for_each(3,[](unsigned i){if(i==0)throw std::runtime_error("test");});
+        } catch(const std::runtime_error&){failed=true;}
+        require(failed,"worker failure not returned to the owner");
+        for(unsigned count=0;count<=calls.size();++count){
+            for(auto& counter:calls)counter=0;
+            jobs.for_each(count,[&](unsigned i){++calls.at(i);});
+            for(unsigned i=0;i<calls.size();++i)
+                require(calls[i]==unsigned(i<count),"aircraft skipped or advanced twice");
+        }
+        Mission m;
+        m.aircraft="F-15C";m.scenario=Scenario::formation;
+        m.physics_hz=480;m.weather=Weather::thunder;m.weather_seed=8107;m.loadout=3;
+        World serial("data/fdm",t,m),concurrent("data/fdm",t,m);
+        for(int batch=0;batch<18;++batch){
+            for(auto* w:{&serial,&concurrent}){
+                if(batch==2)w->command(0,"gear",1.);
+                if(batch==5)w->fault(1,RootR,.14,false);
+                if(batch==6)w->fault(2,RootL,.12,false);
+                if(batch==9)w->command(0,"gear",0.);
+                if(batch==15)w->at(2).enter_wreck(End::wreck);
+            }
+            serial.advance(12);
+            concurrent.advance(12,&jobs);
+            require(serial.tick==concurrent.tick && serial.serial==concurrent.serial &&
+                    serial.history.size()==concurrent.history.size(),"ordered publication changed");
+            for(unsigned j=0;j<serial.history.size();++j){
+                const auto& a=serial.history[j];const auto& b=concurrent.history[j];
+                require(a.name==b.name && a.sequence==b.sequence && a.actor==b.actor &&
+                        a.tick==b.tick && a.fraction==b.fraction && a.value==b.value,
+                        "event order changed");
+            }
+            for(int i=0;i<3;++i){
+                const auto& a=serial.at(i);const auto& b=concurrent.at(i);
+                require(a.flight.latitude_deg==b.flight.latitude_deg &&
+                        a.flight.longitude_deg==b.flight.longitude_deg &&
+                        a.flight.altitude_m==b.flight.altitude_m &&
+                        a.flight.mass_kg==b.flight.mass_kg && a.end==b.end,
+                        "flight state changed with concurrent loads");
+                a.structure.field(ref.data(),a.flight);
+                b.structure.field(sample.data(),b.flight);
+                require(ref==sample,"material snapshot mismatch");
+            }
+        }
     }
 }
 void scenario_grid(Terrain& terrain) {
@@ -456,8 +514,12 @@ int main(int argc,char** argv) {
         try{pedal_stability(t);return 0;}
         catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     }
+    if(argc>2 && std::string_view(argv[2])=="parallel"){
+        try{parallel_loads(t);return 0;}
+        catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+    }
     int failures=0;
-    for(auto check : {scenario_grid,departure,mixed_slots,formation,sensors,impact,pedal_stability,duel_response,
+    for(auto check : {parallel_loads,scenario_grid,departure,mixed_slots,formation,sensors,impact,pedal_stability,duel_response,
                       physics_rates_and_sas,wing_tear_fire_and_rod,ai_gun_lethality,dump_audit_regressions}) {
         try{check(t);}
         catch(const std::exception& e){std::cout<<"FAILED "<<e.what()<<'\n';++failures;}

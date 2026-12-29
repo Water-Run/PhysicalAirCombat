@@ -389,6 +389,11 @@ void AircraftSlot::align_stores(Actuators& controls){
 }
 
 void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
+    advance_motion(mission,atlas);
+    resolve_structure();
+}
+
+void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     const auto before=flight;
     if(control!=Control::computer && !escape.launched){
         if(input.center){mobile.recenter();input.center=false;}
@@ -534,6 +539,11 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
         flight.ground_m=elevation;
     }
     elastic.step(flight,a,structure.wing_integrity());
+}
+
+// All inputs belong to this aircraft. Keep terrain, JSBSim, contact,
+// transfers between actors and publication on the simulation owner.
+void AircraftSlot::resolve_structure(){
     structure.update(flight,systems.state(),elastic.state());
     equipment.update(flight,systems.state(),structure,commands.gear_down);
     advance_fans();
