@@ -48,7 +48,7 @@ void vertex(){
     seed=UV2.y;
     pos=VERTEX;
     coating=pow(max(COLOR.rgb,vec3(.02)),vec3(2.2));
-    if(code>=10. && code<18.){
+    if((code>=10. && code<18.) || abs(code-34.)<.1){
         // Ground paint follows the same LOD triangles as the road mesh.
         // Rigid roofs, bridges and buildings keep their surveyed datum.
         float distance_m=max(abs(world.x),abs(world.z));
@@ -187,6 +187,12 @@ void fragment(){
         c*=.929+.074*panels(p/vec2(.791,3.81),vec2(.472,.471));
         rough=.453;
         metal=.23;
+    }else if(mat==34){
+        float slab=panels(p/vec2(5.26,5.37),vec2(.487,.486));
+        float taxi=panels(p/vec2(23.41,122.7),vec2(.416,.432));
+        c*=.766+.134*slab+.096*taxi;
+        light=night*vec3(.047,.039,.026)*(.57+.4*slab);
+        rough=.688;
     }else if(mat==33){
         vec2 aperture=p/vec2(1.55,1.48);
         float holes=panels(aperture,vec2(.182,.274));
