@@ -1499,6 +1499,34 @@ func _inspect_test()->void:
     apps.picker.press(apps.picker.last+40)
     apps.picker.update(apps.picker.last+80,false)
     if not ensure(apps.active==0,"double panel tap"):return
+    # Real down/echo/up route for both selectors, including echo before
+    # the hold threshold and after a pointer has chosen a row.
+    for trigger in [KEY_TAB,KEY_SLASH]:
+        var menu_key:=InputEventKey.new()
+        menu_key.keycode=trigger
+        menu_key.physical_keycode=trigger
+        menu_key.pressed=true
+        app._input(menu_key)
+        var active_picker=apps.picker if trigger==KEY_TAB else apps.inspection
+        var began:int=active_picker.start
+        if not ensure(began>=0,"selector press did not reach active picker"):return
+        menu_key.echo=true
+        app._input(menu_key)
+        active_picker.update(began+419,true)
+        if not ensure(not active_picker.opened,"selector early open"):return
+        active_picker.update(began+420,true)
+        if not ensure(active_picker.opened,"selector hold failed to open"):return
+        var wanted:int=active_picker.order[2]
+        active_picker.buttons[wanted].mouse_entered.emit()
+        for _i in 23:app._input(menu_key)
+        active_picker.update(began+5700,true)
+        if not ensure(active_picker.opened and active_picker.selected==2,"held key moved the hovered choice"):return
+        menu_key.pressed=false
+        menu_key.echo=false
+        app._input(menu_key)
+        apps.advance_gestures(began+5800)
+        if not ensure(not active_picker.opened and active_picker.choice==wanted,"release lost the hovered row"):return
+        active_picker.select(0)
     var opening:=Time.get_ticks_msec()
     apps.picker.press(opening)
     apps.picker.update(opening+500,true)

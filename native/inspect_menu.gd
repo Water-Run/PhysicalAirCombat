@@ -68,10 +68,9 @@ func _position()->void:
     tag.position=Vector2((size.x-tag.size.x)*.5,64.)
 
 func press(now:int)->void:
-    if opened:
-        _highlight(selected+1)
-        return
-    if start<0:start=now
+    # One gesture can produce many repeated key-down events. Selection
+    # belongs to hover, explicit navigation and digits until release.
+    if not opened and start<0:start=now
 
 func update(now:int,held:bool)->void:
     if start>=0 and not opened:
@@ -134,6 +133,11 @@ func receive(e:InputEvent)->bool:
     if not opened and start<0:return false
     if e is InputEventKey:
         if not e.pressed:return false
+        # Tab is itself the panel activator. Godot normally also treats
+        # it as focus navigation, and Windows auto-repeat was moving the
+        # highlight underneath a stationary pointer after the hold delay.
+        var key:int=e.physical_keycode if e.physical_keycode else e.keycode
+        if key==KEY_TAB and not e.alt_pressed and (layouts or e.echo):return true
         var digit:=number(e)
         if digit>=0:
             if not e.echo:
