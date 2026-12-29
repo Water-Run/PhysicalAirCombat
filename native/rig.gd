@@ -326,7 +326,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
     if label in ["gear swing","hinged door","oleo","upright fork","bogie hinge","torque link","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
             "aileron","stabilator","tail carrier","rudder","airbrake","dorsal brake","roll spoiler","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
             "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","variable nozzle","sweep hinge","propeller","front fan","intake cone",
-            "droop nose","engine gauge","hood stay"] or node.get_meta("followsWing",false):
+            "droop nose","engine gauge","hood stay","windshield wiper"] or node.get_meta("followsWing",false):
         var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
         actuators.append({"node":node,"label":label,"part":part,"side":side,"axis":axis.normalized(),
             "engine":engine,"slot":int(node.get_meta("slot",0)),"base":node.transform,
@@ -715,6 +715,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     node.basis=Basis.from_scale(Vector3(1.,ratio,1.))*Basis(Vector3.RIGHT,turn)
                 else:node.rotation.x=turn
             "canopy hinge":PILOT_VIEW.cover_pose(node,base,p)
+            "windshield wiper":PILOT_VIEW.wipe(node,base,p)
             "hood stay":
                 # The guide and cap have already moved. Express the fixed
                 # anchor point in the moving frame to retain both bearings.

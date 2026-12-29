@@ -77,6 +77,9 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     if(model()=="C-130H"||model()=="Tu-154")crew_count=3;
     if(model()=="H-6N")crew_count=4;
     if(model()=="B-52H")crew_count=5;
+    windscreen.fitted=spec.id=="B737-800" || spec.id=="H-6N";
+    windscreen.heat_available=windscreen.fitted || spec.id=="B-52H";
+    windscreen.glass_c=flight.static_air_c;
     ambient=mission.temperature;
     pressure_msl=mission.pressure_msl;
     tire_temperature.fill(ambient);
@@ -152,6 +155,15 @@ void AircraftSlot::command(std::string_view key,double value) {
     else if(key=="landing_lights"){landing_lights=on;if(on)taxi_lights=false;}
     else if(key=="taxi_lights"){taxi_lights=on;if(on)landing_lights=false;}
     else if(key=="panel_lights")panel_lights=on;
+    else if(key=="wipers"){
+        if(!windscreen.fitted || value<0. || value>2. || value!=std::trunc(value))
+            throw std::invalid_argument("No wipers or invalid wiper speed");
+        windscreen.speed=int(value);
+    }
+    else if(key=="window_heat"){
+        if(!windscreen.heat_available)throw std::invalid_argument("Window heat not fitted");
+        windscreen.heat=on;
+    }
     else if(key=="lamp_test")equipment.lamp_test(on);
     else if(key=="assist")f.assist=on;
     else if(key=="split")f.split=sat(value);
@@ -445,6 +457,7 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     }
     physical.radar_load=avionics.radar && damage.radar_health>.2;
     physical.infrared_load=avionics.irst && damage.infrared_health>.2;
+    physical.glazing_amps=windscreen.current();
     physical.light_load=panel_lights||nav_lights||((landing_lights||taxi_lights)&&leg_travel[0]>.99);
     auto a=systems.update(before,physical,damage);
     const double cold=physical.infrared_load&&systems.state().powered?damage.infrared_health:0.;
@@ -490,6 +503,11 @@ void AircraftSlot::steer(const Mission& mission,Terrain& atlas) {
     const double elevation=atlas.surface(flight.latitude_deg,flight.longitude_deg);
     // The airframe, instruments and map sample the same advected column.
     const double next_temperature=mission.temperature_at(life)-gust.cooling;
+    if(spec.player){
+        windscreen.advance(fixed_dt,gust.rain,before.static_air_c,before.tas_mps,
+            before.roll_deg*radians,before.beta_deg*radians,systems.state().powered?systems.state().bus_volts:0.,
+            systems.state().powered?19.:before.static_air_c,moisture(mission,gust,before.altitude_m));
+    }
     if(std::abs(pressure_msl-gust.pressure_hpa)>.03){
         pressure_msl=gust.pressure_hpa;
         dynamics.weather_pressure(pressure_msl);

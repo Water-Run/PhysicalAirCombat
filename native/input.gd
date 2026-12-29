@@ -235,6 +235,14 @@ func button(key:String) -> void:
         "taxi_lights":order(key,float(not s.get("taxiLights",false)))
         "landing_lights":order(key,float(not s.get("landingLights",true)))
         "panel_lights":order(key,float(not s.get("backlight",true)))
+        "wipers":
+            var speed:=int(s.get("windscreen",{}).get("wipers",-1))
+            if speed<0:action.emit("denied",1.)
+            else:order(key,float((speed+1)%3))
+        "window_heat":
+            var windshield:Dictionary=s.get("windscreen",{})
+            if windshield.get("heatable",false):order(key,float(not windshield.get("heat",false)))
+            else:action.emit("denied",1.)
         "parking": order("parking",float(not s.parking))
         "canopy": order("canopy",float(s.get("canopy",0.)<.5))
         "power": order("power",float(not s.battery))

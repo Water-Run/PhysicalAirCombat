@@ -404,6 +404,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"landing",a.landing_lights&&s.powered&&a.alive()},
         {"taxi",a.taxi_lights&&s.powered&&a.alive()},
         {"panelLights",a.panel_lights&&s.powered&&a.alive()},
+        {"wipe",rounded(a.windscreen.sweep(),100000.)},
         {"motors",std::move(engines)},{"mounts",std::move(mounts)},{"damage",std::move(damage)},
         {"centerTank",center_tank},{"wingTanks",wing_tanks},{"externalFuelKg",rounded(external_kg,1.e5)},
         {"massCenter",vector(f.mass_center)},{"inertiaKgM2",f.inertia_kg_m2},
@@ -483,7 +484,7 @@ json instruments(const AircraftSlot& a) {
             {"apparentG",vector(tank.apparent)},
             {"ports",tank.ports},{"collector",rounded(tank.collector)},{"pressure",rounded(tank.pressure)},{"open",tank.open}});
     }
-    return {
+    json state={
         {"id",a.model()},{"time",rounded(a.life)},{"powered",s.powered},{"generator",s.generator},
         {"indicated",{{"cas",rounded(d.airspeed)},{"altitude",rounded(d.altitude)},{"agl",rounded(d.radar_height)},
                  {"climb",rounded(d.climb)},{"mach",rounded(d.mach)},{"alpha",rounded(d.alpha)},{"beta",rounded(d.beta)},
@@ -537,6 +538,29 @@ json instruments(const AircraftSlot& a) {
         {"gLock",crew.incapacitated},{"broken",a.structure.broken_links()},{"behavior",task.behavior},
         {"control",int(a.control)},{"axes",{rounded(c.stick.roll),rounded(c.stick.pitch),rounded(c.stick.yaw)}}
     };
+    if(a.spec.player){
+        const auto& pane=a.windscreen;
+        auto& glass=state["windscreen"]={{"glassC",rounded(pane.glass_c,100.)},
+            {"wipers",pane.fitted?pane.speed:-1},{"heatable",pane.heat_available},{"heat",pane.heat}};
+        if(pane.collected>0.){
+            glass["water"]=rounded(pane.pane[0].liquid,1.e6);
+            glass["ice"]=rounded(pane.pane[0].ice,1.e6);
+            glass["travel"]=rounded(pane.runoff_m,1.e5);
+            glass["lateral"]=rounded(pane.drift,1.e5);
+            glass["rate"]=rounded(pane.rate,1.e5);
+            if(pane.fitted){
+                // One byte per angular strip. Quantisation affects the
+                // appearance only. No visual history or GPU readback.
+                std::string mask;
+                for(int j=1;j<=Windscreen::strips;++j){
+                    const double moisture=pane.pane[j].liquid;
+                    mask+=char('!'+std::lround(89.*moisture/(moisture+.004)));
+                }
+                glass["strips"]=mask;
+            }
+        }
+    }
+    return state;
 }
 
 // The archive path is written once and almost never inspected while

@@ -210,7 +210,7 @@ func _register_all(k: Node, scope) -> void:
 	k.register_tool(scope, {
 		"name": "aircraft_command",
 		"category": "aircraft",
-		"description": "直接操作本机座舱开关、动力、航电、导航、武器与灭火系统（暂停时即时写入仿真核心并刷新状态）。支持批量 commands 列表，每项含 key 与可选 value：power/start/engine1/engine2/parking/canopy/gear/airbrake/vent/nav_lights/landing_lights/taxi_lights/panel_lights/assist/radar/irst/arm/lock/level (0或1)；flaps(0/0.5/1)；trim/roll_trim/yaw_trim(-1..1)；mode(1导航/2搜索/3垂扫/4轴向/5头瞄/6导引/7对地)；next_weapon/next_track/flare/chaff/home/waypoint/silence/center (1)；extinguish(1左发/2右发)；jettison(1抛弃全部外挂)、jettison_tanks(1仅抛副油箱)；eject(1弹射，高危需确认)。",
+		"description": "直接操作本机座舱开关、动力、航电、导航、武器与灭火系统（暂停时即时写入仿真核心并刷新状态）。支持批量 commands 列表，每项含 key 与可选 value：power/start/engine1/engine2/parking/canopy/gear/airbrake/vent/nav_lights/landing_lights/taxi_lights/panel_lights/window_heat/assist/radar/irst/arm/lock/level (0或1)；wipers(0停止/1慢/2快)；flaps(0/0.5/1)；trim/roll_trim/yaw_trim(-1..1)；mode(1导航/2搜索/3垂扫/4轴向/5头瞄/6导引/7对地)；next_weapon/next_track/flare/chaff/home/waypoint/silence/center (1)；extinguish(1左发/2右发)；jettison(1抛弃全部外挂)、jettison_tanks(1仅抛副油箱)；eject(1弹射，高危需确认)。",
 		"parameters": {
 			"type": "object",
 			"properties": {

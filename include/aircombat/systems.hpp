@@ -59,6 +59,7 @@ struct Commands {
     bool runup = false;
     bool ventilation = true;
     bool radar_load=false,light_load=false,infrared_load=false;
+    double glazing_amps=0.;
     std::array<double,2> stores_kg{};
     // A split throttle reduces one engine without moving the main lever.
     double split = 0;

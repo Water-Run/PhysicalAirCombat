@@ -47,6 +47,11 @@ var warning_strip:Dictionary={}
 var clock:=-1.
 var drawn:=-1.
 var pointer_meshes:Array[ArrayMesh]=[]
+const GLASS=preload("res://shaders/glass.gdshader")
+const FILM=preload("res://shaders/laminate.gdshader")
+var glazing:Array[Dictionary]=[]
+var sweeps:Array[Dictionary]=[]
+var glazed:=false
 var power:=false
 var lighting:=false
 var displays:Array[ShaderMaterial]=[]
@@ -82,6 +87,14 @@ func open(model:String) -> void:
     add_child(asset)
     pointer_meshes=[_build_needle(false),_build_needle(true)]
     _scan(asset)
+    if sweeps.size()==2:
+        for pane in glazing:
+            var m:ShaderMaterial=pane.shader
+            for brush in sweeps:
+                var step:Dictionary=brush.motion
+                m.set_shader_parameter("left_motor" if brush.side<0 else "right_motor",
+                    brush.rest.affine_inverse())
+                m.set_shader_parameter("blade",Vector3(step.min_radius,step.max_radius,step.swing))
 
 func _scan(node:Node3D) -> void:
     var tag:=str(node.get_meta("label",""))
@@ -95,6 +108,19 @@ func _scan(node:Node3D) -> void:
             "side":float(node.get_meta("side",signf(node.position.x)))})
     if mat=="combiner" and node is MeshInstance3D:
         _install_combiner(node)
+    elif node is MeshInstance3D and node.mesh!=null and node.get_aabb().size.length()>.316:
+        var surface_material:=node.get_active_material(0) as ShaderMaterial
+        if surface_material!=null and surface_material.shader==GLASS:
+            var film:=ShaderMaterial.new()
+            film.shader=FILM
+            film.render_priority=4
+            for prop in ["tint","weight"]:
+                film.set_shader_parameter(prop,surface_material.get_shader_parameter(prop))
+            glazing.append({"window":node,"shader":film})
+    if tag=="windshield wiper" and node.has_meta("motion"):
+        sweeps.append({"node":node,"initial":node.transform,"motion":node.get_meta("motion"),
+            "rest":global_transform.affine_inverse()*node.global_transform,
+            "side":int(node.get_meta("side",0))})
     if mat in REGIONS and node is MeshInstance3D:
         var shader:ShaderMaterial=node.get_active_material(0)
         displays.append(shader)
@@ -264,7 +290,40 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
     if key.begins_with("flow"):return engine.flow*(.001 if metric else .0022046)
     return d.lo
 
+static func wipe(node:Node3D,rest:Transform3D,pose_:Dictionary)->void:
+    var data:Variant=node.get_meta("motion",{})
+    if not data is Dictionary or not data.has("swing"):return
+    node.basis=rest.basis*Basis(Vector3.BACK,float(data.swing)*float(pose_.get("wipe",0.)))
+
+func _laminate(s:Dictionary,p:Dictionary)->void:
+    for entry in sweeps:wipe(entry.node,entry.initial,p)
+    var state:Dictionary=s.get("windscreen",{})
+    var water:=float(state.get("water",0.))
+    var ice:=float(state.get("ice",0.))
+    var wet:=water>.00001 or ice>.00001
+    if wet!=glazed:
+        for entry in glazing:
+            entry.window.set_surface_override_material(0,entry.shader if wet else null)
+        glazed=wet
+    if not wet:return
+    var runoff:=Vector2(state.get("lateral",0.),state.get("rate",0.))
+    var field:=Vector4(water,ice,state.get("travel",0.),s.time)
+    var sectors:String=state.get("strips","")
+    var bands:=PackedVector4Array()
+    if sectors.length()==16:
+        for i in range(0,16,4):
+            bands.append(Vector4(sectors.unicode_at(i)-33,sectors.unicode_at(i+1)-33,
+                sectors.unicode_at(i+2)-33,sectors.unicode_at(i+3)-33)/89.)
+    var local:=global_transform.affine_inverse()
+    for pane in glazing:
+        var m:ShaderMaterial=pane.shader
+        m.set_shader_parameter("from_window",local*pane.window.global_transform)
+        m.set_shader_parameter("film",field)
+        m.set_shader_parameter("slip",runoff)
+        if not bands.is_empty():m.set_shader_parameter("liquid",bands)
+
 func pose(s:Dictionary,p:Dictionary) -> void:
+    _laminate(s,p)
     if s.has("indicated"):
         s=s.duplicate()
         s.merge(s.indicated,true)

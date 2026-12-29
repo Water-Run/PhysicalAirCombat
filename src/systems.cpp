@@ -598,7 +598,7 @@ void Systems::electrical(const Commands& in,const DamageEffects& damage,double a
     // or absorb current on that terminal. A damaged feeder lies downstream.
     constexpr double regulated=28.;
     const double load=7.5+(starting?68.:0.)+(in.light_load?6.5:0.)+(in.ventilation?2.4:0.)
-        +(in.radar_load?17.5:0.)+(in.infrared_load?4.6:0.)+2.4*spec_.engine_count;
+        +(in.radar_load?17.5:0.)+(in.infrared_load?4.6:0.)+2.4*spec_.engine_count+in.glazing_amps;
     const double device_r=regulated/load;
     const double health=unit(damage.distribution);
     const double feeder_r=.25*(1.-health)/std::max(health,1.e-9)

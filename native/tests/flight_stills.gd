@@ -62,6 +62,14 @@ func _request(payload:Dictionary)->Dictionary:
     return f
 
 func _camera(row:Array,frame:Dictionary={})->void:
+    if config.get("cockpit",false):
+        scene.follow_replay=false
+        if scene.camera.view!=0:scene.switch(0)
+        scene.camera.azimuth=deg_to_rad(float(row[0]))
+        scene.camera.elevation=deg_to_rad(float(row[1]))
+        scene.camera.fov_target=row[2]
+        scene.camera.force_sync=true
+        return
     var from:=Vector3(row[0],row[1],row[2])
     var aim:=Vector3(row[3],row[4],row[5])
     var basis:=Basis.looking_at(aim-from,Vector3.UP)
@@ -138,6 +146,12 @@ func _shot(frame:Dictionary,label:String,camera:Array)->void:
         "width":width,"quality":quality,"camera":camera,"attitude":frame.own.angles,
         "position":frame.own.position,"speed":frame.state.tas,"mach":frame.state.mach,
         "peers":frame.peers.size(),"objects":frame.objects.size(),"releaseAngle":airborne_angle}
+    if config.get("cockpit",false):
+        metadata["rain"]=frame.state.atmosphere.rain
+        metadata["window"]=frame.state.get("windscreen",{})
+        metadata["wiper"]=frame.own.get("wipe",0.)
+        metadata["glass"]=scene.ownship.flight_deck.glazing.size()
+        metadata["blades"]=scene.ownship.flight_deck.sweeps.size()
     if released:
         metadata.releaseTick=release_step
         for obj in frame.objects:

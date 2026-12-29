@@ -2,6 +2,8 @@
 // Xian H-6N 55334. Metres in the renderer's right/up/aft frame. This
 // exterior contains the airframe and flight systems only.
 import * as T from "three";
+import {wiper} from "./wipers";
+import {sectionPoint} from "./geometry";
 import fleet from "../../data/fleet.json";
 import shape from "../../data/shells/H-6N.json";
 import gear from "../../data/gear/H-6N.json";
@@ -121,9 +123,12 @@ export function badgerNose(root:T.Group,p:BadgerPaint,inside:boolean){
     pad.rotation.y=sign*.36;
     bulb(pad,p.bare,[0,0,0],[.067,.074,.121]);
     rod(pad,p.alloy,[0,0,0],[sign*.138,0,-.158],.018,.012,12);
-    const wiper=group(root,"windshield wiper",[sign*.537,.825,-13.963]);
-    rod(wiper,p.carbon,[0,0,0],[sign*.334,-.143,.058],.011,.009,10);
-    rod(wiper,p.carbon,[sign*.121,-.019,.018],[sign*.414,-.187,.068],.009,.014,8);
+    const atGlass=(z:number,u:number):V=>{
+      const [xx,yy,zz]=sectionPoint(station(hull,z),sign*u);
+      return [xx,yy+.023,zz-.024];
+    };
+    wiper(root,sign,atGlass(-14.145,.088),atGlass(-14.013,.605),
+      atGlass(-13.664,.122),.914);
   }
   const blister=group(root,"chin fairing",[0,-1.123,-13.619]);
   bulb(blister,p.grey,[0,0,0],[.317,.369,.339]);

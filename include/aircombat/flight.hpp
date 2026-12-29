@@ -4,6 +4,7 @@
 #include <aircombat/aircraft.hpp>
 #include <aircombat/airfields.hpp>
 #include <aircombat/atmosphere.hpp>
+#include <aircombat/windscreen.hpp>
 #include <aircombat/motion.hpp>
 #include <aircombat/breakup.hpp>
 #include <aircombat/scenery.hpp>
@@ -345,6 +346,7 @@ struct AircraftSlot {
     Vec impact_site{},impact_normal{},entry_velocity{};
     // Preserve the sample that acted over the last integration interval.
     std::optional<WeatherSample> air_sample;
+    Windscreen windscreen;
     int impact_part=-1;
     int last_scrape=-100, last_collision=-100;
     bool water_contact=false;

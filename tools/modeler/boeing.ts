@@ -5,6 +5,7 @@
 // 5 deg dihedral, CFM56-7B flattened-bottom nacelles, 3 flap track fairings
 // per wing, wheelbase 15.60 m, track 5.70 m. Coordinates: right / up / aft.
 import * as T from "three";
+import {wiper} from "./wipers";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "./bays";
 import {batch,box,bulb,clamp,color,disc,foil,group,hoop,lerp,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,line,verticalHinge,type Station,type Rib,type V} from "./geometry";
@@ -767,16 +768,13 @@ export function boeingShell(deck:T.Group,p:Paints<"B737-800">,start:number,end:n
         if(!forward)light.reverse();
         quad(pane,pane_glass,[light[0],light[1],light[2],light[3]]);
         if(n===0){
-          const wiper=group(deck,"windshield wiper");
-          const foot=(fraction:number)=>mix(mix(sill[0],sill[1],fraction),mix(brow[0],brow[1],fraction),.129);
-          const outside=(x:number):V=>{
-            const q=inside(foot(x),1.);
-            q[1]+=.015;q[2]-=.02;return q;
+          const panePoint=(u:number,v:number):V=>{
+            const pt=inside(mix(mix(sill[0],sill[1],u),mix(brow[0],brow[1],u),v),1.);
+            // Conform to the plane used by glass, offset outside by a
+            // blade thickness. The left and right sides are independent.
+            pt[1]+=.009;pt[2]-=.013;return pt;
           };
-          const pivot=arc(-16.624,.58);
-          rod(wiper,p.black,pivot,outside(.61),.014,.009);
-          rod(wiper,p.rubber,outside(.092),outside(.863),.009,.009,9);
-          bulb(wiper,p.steel,pivot,[.028,.026,.028],10);
+          wiper(deck,side,panePoint(.065,.056),panePoint(.821,.113),panePoint(.089,.83),.617);
         }
       }
     }

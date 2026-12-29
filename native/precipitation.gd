@@ -44,7 +44,9 @@ func update_weather(frame:Dictionary,geo:GEO,eye:CAMERA,day:float,cloud:ShaderMa
         rain.global_position=eye.global_position
         glass.set_shader_parameter("flow",eye.global_basis.transposed()*v)
         glass.set_shader_parameter("intensity",1.-exp(-.096*amount))
-        glass.set_shader_parameter("canopy",eye.inside() and float(frame.own.get("canopy",0.))<.1)
+        # Legacy tapes contain only the rain sample, not retained water.
+        glass.set_shader_parameter("canopy",not frame.state.has("windscreen") and
+            eye.inside() and float(frame.own.get("canopy",0.))<.1)
         glass.set_shader_parameter("light",.15+.85*day)
         glass.set_shader_parameter("clock_s",clock_s)
     if bolts.visible:strokes.clear_surfaces()

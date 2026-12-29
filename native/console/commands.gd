@@ -42,6 +42,7 @@ const SWITCHES:={
     "vent":["Set-Ventilation","座舱通风"], "silence":["Confirm-Alarm","确认当前告警",""],
     "nav_lights":["Set-NavLights","航行灯"], "irst":["Set-IRST","红外搜索跟踪"],
     "landing_lights":["Set-LandingLights","着陆灯"],"taxi_lights":["Set-TaxiLights","滑行灯"],
+    "wipers":["Set-Wipers","雨刷档位","0 / 1 / 2"],"window_heat":["Set-WindowHeat","风挡加温"],
     "panel_lights":["Set-PanelLights","仪表照明"],"lamp_test":["Test-Lamps","告警灯测试",""],
     "assist":["Set-Assist","增稳"], "split":["Set-ThrottleSplit","左右油门差","-1 … 1"],
     "radar":["Set-Radar","雷达开关"], "arm":["Set-MasterArm","总保险"], "lock":["Set-TrackLock","目标锁定"],
@@ -95,6 +96,7 @@ static func _switch_error(key:String,value:float)->String:
     match key:
         "mode":valid=value==floorf(value) and value>=1. and value<=7.
         "extinguish":valid=value in [1.,2.]
+        "wipers":valid=value in [0.,1.,2.]
         "flaps":valid=value in [0.,.5,1.]
         "trim","roll_trim","yaw_trim","split","cursor_x","cursor_y":valid=absf(value)<=1.
         _:

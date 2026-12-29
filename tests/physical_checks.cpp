@@ -932,9 +932,16 @@ void seat_load_path(){
           "removing the intervening wall did not change the response");
     cfg.aircraft=initial.aircraft="B737-800";
     auto cabin=std::make_unique<AircraftSlot>(0,0,Control::computer,"data/fdm",initial,cfg);
-    cabin->absorb(Nose,cabin->spec.eye+Vec{.55,-.37,.365},{-1.,0.,0.},work);
+    // Aim each impulse inwards from the measured support position.
+    // The old offset was measured from a fictitious centreline eye.
+    check(cabin->seat_eye(0).x<0. && cabin->seat_eye(1).x>0.,"left/right seat locations");
+    cabin->absorb(Nose,cabin->seat_eye(1)+Vec{.14,-.37,.045},{-1.,0.,0.},work);
     check(cabin->additional_crew[0].shock>cabin->structure.pilot().shock,
           "both seats measured an impact at the captain's station");
+    auto opposite=std::make_unique<AircraftSlot>(0,0,Control::computer,"data/fdm",initial,cfg);
+    opposite->absorb(Nose,opposite->seat_eye(0)+Vec{-.14,-.37,.045},{1.,0.,0.},work);
+    check(opposite->additional_crew[0].shock<opposite->structure.pilot().shock,
+          "both seats measured an impact at the copilot station");
     std::cout<<"seat response near/shear/tip/released "<<direct.authority()<<"/"
              <<shear.authority()<<"/"<<distant.authority()<<"/"<<gone.authority()<<"\n";
 }
@@ -996,6 +1003,36 @@ void residual_escape(){
     set_physics_hz(original_rate);
 }
 
+void wet_windscreen(){
+    auto run=[](int hz,double outside,double airspeed,int wiper,bool heater){
+        Windscreen f;
+        f.fitted=f.heat_available=true;
+        f.glass_c=outside;f.speed=wiper;f.heat=heater;
+        for(int i=0;i<8*hz;++i)
+            f.advance(1./hz,19.,outside,airspeed,0.,.02,28.,18.,.91);
+        const double balance=f.collected-f.drained-f.vapour-f.stored();
+        check(std::abs(balance)<1.e-9,"windshield water imbalance");
+        check(f.stored()>=0. && f.drained>=0.,"negative windshield film");
+        return f;
+    };
+    auto wet=run(480,9.,20.,0,false),swept=run(480,9.,20.,2,false);
+    const auto fast=run(480,9.,185.,0,false),heated=run(480,-16.,20.,1,true);
+    const auto frozen=run(480,-16.,20.,1,false),slow=run(120,9.,20.,2,false);
+    check(swept.stored()<wet.stored()*.72 && std::abs(swept.pane[0].liquid-wet.pane[0].liquid)<1.e-7,
+          "wiper failed to distinguish the swept arc from the side pane");
+    check(std::abs(swept.stored()-slow.stored())<.00008,"wipe unstable with tick frequency");
+    check(fast.drained>wet.drained && fast.glass_c>wet.glass_c,"wind effect on drainage or heating lost");
+    check(frozen.pane[0].ice>0. && heated.glass_c>frozen.glass_c,"freezing/heat failed");
+    const double prior=swept.sweep();
+    swept.advance(.25,0.,12.,25.,0.,0.,0.,18.,.2);
+    check(swept.sweep()==prior,"wiper moved without power");
+    swept.speed=0;
+    for(int j=0;j<1200;++j)swept.advance(1./480.,0.,12.,25.,0.,0.,28.,18.,.2);
+    check(!swept.turning() && swept.sweep()==0.,"wiper did not park");
+    std::cout<<"Film kg/m2 dry sector "<<wet.pane[0].liquid<<" wiped "<<swept.stored()
+             <<" ice "<<frozen.pane[0].ice<<" flow "<<fast.drained<<"\n";
+}
+
 void components(){
     const auto& spec=airframe("MiG-29A");
     check(installation("F-20","irst")==nullptr && installation(spec.id,"irst")!=nullptr,"sensor fitted to wrong model");
@@ -1014,6 +1051,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{wet_windscreen();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }
