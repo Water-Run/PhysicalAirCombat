@@ -23,14 +23,22 @@ float density(vec3 point,bool detail,float ray_m){
     float liquid=clamp(layer*cover+.52*veil,0.,1.);
     if(liquid<.006)return 0.;
     vec3 p=vec3(uv.x,point.y/WX_WIDTH,uv.y)*82.;
-    p.xz+=vec2(-.16,.09)*clamp(h,0.,1.);
-    p.y*=1.-.48*cell.a;
+    // A vertically rising core shears into a broad anvil. The cell
+    // interpolates from the same wind-advected atlas as local flight.
+    float layer_y=clamp(h,0.,1.);
+    float convective=smoothstep(.18,.91,cell.a);
+    p.xz+=vec2(-.16,.09)*layer_y+vec2(-.165,.085)*convective*layer_y*layer_y;
+    p.y*=1.-.31*convective;
+    p.y+=.024*growth*sin(p.x*3.1+p.z*2.7);
     // Distort the short noise period with a slower, incommensurate
     // field. Keep the cloud envelope in the atlas coordinate system.
     vec3 warp=textureLod(volume,p*.137+vec3(.013,.423,.17),0.).rgb;
     p+=.65*(warp-.5);
     vec4 n=textureLod(volume,p,0.);
-    float broad=n.r*.658+n.g*.526+.56*liquid+.24*veil-.776;
+    float head=smoothstep(.46,.82,layer_y)*convective;
+    float broad=n.r*.659+n.g*.542+.56*liquid+.21*veil-.785;
+    broad+=.061*head*(1.-layer_y*.31);
+    broad-=.032*convective*smoothstep(.21,.84,n.b)*(1.-head);
     if(broad<.004)return 0.;
     if(detail){
         vec3 curl=(n.gbr-.49)*.223;
@@ -48,7 +56,9 @@ float density(vec3 point,bool detail,float ray_m){
             float fine=1.-smoothstep(3500.,14500.,ray_m);
             if(quality>2.5 && fine>.01)
                 eddy+=fine*.47*(textureLod(volume,edge.zxy*2.318+cells.bgr,0.).g-.5);
-            broad+=.147*rim*eddy;
+            broad+=.138*rim*eddy*(.39+.61*fine);
+            // Resolve larger curl lips rather than distant white grit.
+            broad+=.089*rim*convective*(cells.b-.45);
         }
     }
     return smoothstep(.0,.302,broad)*liquid;

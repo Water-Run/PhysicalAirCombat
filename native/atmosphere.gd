@@ -328,7 +328,19 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
         sky.set_shader_parameter("reflected_cover",cloud_scale if clouds_enabled and weather_cover>.0 else 0.)
         sky.set_shader_parameter("reflection_floor",local_base)
         sky.set_shader_parameter("reflection_top",local_top)
-    var attenuation:float=[.0000178,.000025,.000054,.000095,.000058,.000072][preset]+local_storm*.00019
+    # Cloud extinction is integrated by the volume solver. Additional
+    # rain haze peaks below the local base, not in dry air above it.
+    var showers:=smoothstep(.08,.68,local_storm)*local_cover
+    var veil:=showers*(1.-smoothstep(local_base,local_base+.42*maxf(60.,local_top-local_base),focus.alt))
+    var attenuation:float=[.0000178,.000025,.000054,.000095,.000058,.000072][preset]+veil*.00031
+    var optical_depth:=smoothstep(.16,.97,local_cover)
+    var lower_light:=1.-smoothstep(local_base-.12*(local_top-local_base),local_top,focus.alt)
+    var rain_shadow:=clampf(.29*veil+.17*lower_light*optical_depth,0.,.58)
+    sun.light_energy*=1.-rain_shadow
+    environment.ambient_light_energy*=1.-rain_shadow*.48
+    environment.volumetric_fog_albedo=Color("ceddee").lerp(Color("96acbe"),veil)
+    cloud.set_shader_parameter("storm",showers)
+    cloud.set_shader_parameter("city_bounce",urban_glow)
     environment.volumetric_fog_density=attenuation*.59*exp(-maxf(0.,focus.alt)/5400.)
     cloud.set_shader_parameter("altitude",geo.alt)
     cloud.set_shader_parameter("sunlight",direction)

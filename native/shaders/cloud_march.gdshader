@@ -43,6 +43,9 @@ vec4 optical(vec3 dir,vec2 pixel){
     if(limit<=start+.056 || cloud_cover<.01)return vec4(0.);
     float base_step=clamp((limit-start)/float(ray_steps),8.,496.);
     float jitter=fract(textureLod(jitter_map,pixel/512.,0.).a+jitter_frame);
+    // Do not leave a hole between the observer and the first sample
+    // while crossing a cloud. Refine the fog column immediately.
+    if(start<1. && quality>1.5)jitter*=.37;
     float t=start+base_step*jitter;
     bool refined=false;
     float transmission=1., indirect=0., sunlight_factor=0., depth=0., energy=.96;
@@ -76,13 +79,20 @@ vec4 optical(vec3 dir,vec2 pixel){
                 r+=delta;
             }
             float extinction=tau*humidity;
-            energy=.963*exp(-extinction*.00649)+.228*exp(-extinction*.00117);
+            // Direct, once-scattered and diffuse terms. Attenuation
+            // decreases between orders, as does the incident energy.
+            energy=.902*exp(-extinction*.00669)+.29*exp(-extinction*.00187)+
+                   .085*exp(-extinction*.00041);
         }
         float weight=transmission*absorb;
         float powder=1.-exp(-rho*6.1);
-        float height=clamp((point.y-cloud_floor)/(cloud_top-cloud_floor),0.,1.);
-        indirect+=weight*(.186+.814*smoothstep(.03,.88,height))*(.641+.359*energy);
-        sunlight_factor+=weight*energy*(.64+.36*powder);
+        // Normalize against the local deck rather than the deepest
+        // cloud anywhere on the map. Shallow clouds can have lit tops.
+        vec4 layer=textureLod(climate,weather_uv+point.xz/WX_WIDTH,0.);
+        float height=clamp((point.y-5100.*layer.r)/max(80.,15300.*layer.g-5100.*layer.r),0.,1.);
+        float occlusion=(.122+.85*smoothstep(.03,.93,height))*(.49+.51*energy);
+        indirect+=weight*occlusion*(1.-.27*layer.a*(1.-height));
+        sunlight_factor+=weight*energy*(.69+.31*powder);
         depth+=weight*t;
         transmission*=1.-absorb;
         ++hits;
@@ -104,14 +114,14 @@ vec4 solve_clouds(vec2 screen_uv,vec2 coord){
         vec2 coords=.5+.5*vec2(dot(dir,old_right),-dot(dir,old_up))/(max(.001,projection)*old_slope);
         if(projection>0. && all(greaterThan(coords,vec2(.002))) && all(lessThan(coords,vec2(.998)))){
             vec4 old=textureLod(prior,coords,0.);
-            if(old.a<.003)return vec4(0.);
-            float depth=max_range*old.b/old.a;
+            if(old.a<.003 && pixel_motion<.45 && length(shift)<1.6)return vec4(0.);
+            float depth=max_range*old.b/max(.003,old.a);
             vec3 ray=dir*depth+shift;
             float z=dot(ray,old_forward);
             vec2 corrected=.5+.5*vec2(dot(ray,old_right),-dot(ray,old_up))/(max(.001,z)*old_slope);
             if(z>0. && distance(coords,corrected)<.011 && all(greaterThan(corrected,vec2(.001))) && all(lessThan(corrected,vec2(.999)))){
                 vec4 sample_=textureLod(prior,corrected,0.);
-                if(abs(sample_.a-old.a)<.16 && abs(old.b-sample_.b)<.021){
+                if(old.a>=.003 && abs(sample_.a-old.a)<.16 && abs(old.b-sample_.b)<.021){
                     sample_.b=max(0.,sample_.b-sample_.a*dot(dir,shift)/max_range);
                     return sample_;
                 }

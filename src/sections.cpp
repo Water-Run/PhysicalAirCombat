@@ -617,9 +617,13 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             strip.airflow=air+angular.cross(center-f.mass_center)+Vec{0.,strip.velocity,0.}
                          -gradient.at(center-f.mass_center);
             const double through=-strip.airflow.dot(normal);
-            const double horizontal=std::sqrt(std::max(.01,strip.airflow.squared()-through*through));
-            const double forward=strip.airflow.z<0.?horizontal:-horizontal;
-            const double local_angle=std::atan2(through,forward)/radians;
+            // The lift table is for a chord-normal section. Spanwise
+            // flow is already handled by the body/fin sideslip model;
+            // it cannot count a second time as headwind or dynamic head.
+            // Keep the sign in reverse flow and the local twist under load.
+            const double forward=-strip.airflow.dot(axis.normalized());
+            const double section_speed2=through*through+forward*forward;
+            const double local_angle=section_speed2>.0001?std::atan2(through,forward)/radians:0.;
             const double static_dihedral=std::atan2(
                 plan.at(span_at(plan,k+1)).height-plan.at(span_at(plan,k)).height,
                 span_at(plan,k+1)-span_at(plan,k));
@@ -633,7 +637,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
                                slat*6.34;
             const double separation=smooth(stall-5.,stall+6.,std::abs(local_angle));
             const double attached=1.-separation;
-            const double convective=chord/tas*(attached<strip.attached?3.1:5.4);
+            const double convective=chord/std::max(1.,std::sqrt(section_speed2))*(attached<strip.attached?3.1:5.4);
             if(!strip.valid)strip.attached=attached;
             strip.attached+=(-std::expm1(-fixed_dt/std::max(.009,convective)))*(attached-strip.attached);
             strip.valid=true;
@@ -641,7 +645,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             strip.incidence=local_angle;
             strip.fraction=surviving;
             const double slope=std::clamp(normal.y,.0,1.);
-            const double flow=std::clamp(strip.airflow.squared()/(tas*tas),.44,1.74);
+            const double flow=std::min(1.74,section_speed2/(tas*tas));
             const double scale=surviving*slope*lever;
             const double w=strip.area/total;
             const double lift_weight=lift_fraction*.5*w;

@@ -89,6 +89,15 @@ void fit_and_drop(Terrain& terrain){
         auto& a=w.at(0);
         const auto& v=a.avionics;
         const auto totals=v.weight();
+        if(!c.wing && !c.center){
+            // The 737 now has a player seat but no external tank station.
+            near(remaining(a),0.,1.e-10,"clean aircraft invented external fuel");
+            const double fuel=a.flight.fuel_kg;
+            w.advance(120);
+            near(remaining(a),0.,1.e-10,"unfitted reservoir received fuel");
+            require(a.flight.fuel_kg<fuel,"internal fuel did not supply the engines");
+            continue;
+        }
         if(a.spec.carrier_count()>8){
             std::array<float,Structure::surface_width*Structure::surface_height*4> field{};
             a.structure.field(field.data(),a.flight);

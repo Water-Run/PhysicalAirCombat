@@ -1149,13 +1149,20 @@ struct Scene::Impl {
                 // passing to the broad mixing plume at high thrust.
                 const double shield=(inside?.39:1.)*voice.core/(1.+.82*main);
                 bed(Turbine,(.064+.056*load)*rpm*inlet*shield*(fan.blades?.41:1.),(.32+.98*core)*timbre,1.12);
-                bed(Tone,(.012+.008*load)*rpm*inlet*shield*(fan.blades?.28:1.),13.*core_hz,1.13);
+                // The Avon and M53 have no second rotating system to
+                // mask the common shaft order. Preserve that component
+                // against the independently sampled intake noise.
+                const double one_shaft=shared?.024+.015*load:.012+.008*load;
+                bed(Tone,one_shaft*rpm*inlet*shield*(fan.blades?.28:1.),13.*core_hz,1.13);
                 if(fan.blades){
                     const auto field=inlet_field(fan,s.medium,n,s.tas,e.force,aft,inside);
                     const FanDrive rotor{InletPattern::select(fan.blades,i),float(field.blade),
                                          float(field.shock),float(field.pass_hz*pitch)};
                     sustain(key+i,Rotor,amp*(.082+.13*load)*ease(.008,.48,n),fan_hz*pitch,side,cutoff,0,{},{},rotor);
-                }else bed(Rotor,(.034+.039*load)*rpm*inlet/(1.+main),fan_hz);
+                }else{
+                    const double drive=shared?.102+.117*load:.034+.039*load;
+                    bed(Rotor,drive*rpm*inlet/(1.+main),fan_hz);
+                }
                 bed(Dry,burn*(.16+.45*main)*voice.core,(.48+.52*core)*mix_rate);
                 bed(Hot,exhaust*(.147+.625*load+.36*boost),
                     (.62+.4*n+.07*heat-.095*e.nozzle)*mix_rate);

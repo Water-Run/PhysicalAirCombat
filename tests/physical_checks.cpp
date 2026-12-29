@@ -151,6 +151,28 @@ void wet_walls(){
     }
     std::cout<<"flow for 10 cm2 at half fill "<<flow<<" kg/s\n";
 }
+void crosswind_section(){
+    for(const char* id:{"B737-800","MiG-29A","J-12","B-52H","Mirage-2000-5"}){
+        const auto& spec=airframe(id);
+        auto load=[&](double beta){
+            Structure model(spec);
+            auto f=steady();f.alpha_deg=4.;f.beta_deg=beta;
+            f.p_rad_s=f.q_rad_s=f.r_rad_s=0.;
+            SystemsState sys;sys.hydraulic={1.,1.};
+            Actuators controls;
+            model.aerodynamics(f,sys,{},controls,{},0.);
+            const auto& l=model.wing_state(0);
+            const auto& r=model.wing_state(1);
+            return std::array<double,3>{l.normal,r.normal,controls.aero.roll_delta};
+        };
+        const auto level=load(0.),left=load(-52.),right=load(52.);
+        const double normal=level[0]+level[1];
+        check(normal>10. && std::isfinite(left[2]) && std::isfinite(right[2]),"invalid section baseline");
+        check(std::abs(left[0]-right[1])+std::abs(left[1]-right[0])<normal*.004,"sideslip symmetry");
+        check(std::abs(left[0]+left[1])<.68*normal,"spanwise flow counted as lift");
+    }
+}
+
 void gradient_loads(){
     const auto& spec=airframe("F-15C");
     auto loads=[&](double sign){
@@ -1051,6 +1073,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{wet_windscreen();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{crosswind_section();wet_windscreen();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }
