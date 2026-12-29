@@ -79,7 +79,7 @@ func verify()->void:
     check(VIEW.control_loss(p,{})=="双侧主翼脱落","wing alert precedence")
     var tunes:=AUDIO.new()
     root.add_child(tunes)
-    check(AUDIO.TITLES.size()==14 and AUDIO.TITLES.has("H-6N") and not AUDIO.TITLES.has("strait"),"aircraft only")
+    check(AUDIO.TITLES.size()==15 and AUDIO.TITLES.has("H-6N") and AUDIO.TITLES.has("B-52H") and not AUDIO.TITLES.has("strait"),"aircraft only")
     for key in AUDIO.TITLES:
         tunes.choose(key)
         check(tunes.selected==key and tunes.decks[tunes.primary].stream.get_length()>18.,"track "+key)

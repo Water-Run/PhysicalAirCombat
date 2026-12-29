@@ -17,7 +17,7 @@ TARGET=BASE/"native/menu_audio"
 RATE=48000
 KEYS={"tiger":"F-20","fulcrum":"MiG-29A","eagle":"F-15C","finch":"J-7G","canard":"J-10A",
       "finback":"J-8I","chingkuo":"F-CK-1A","river":"B737-800","arrow":"F-5A",
-      "gale":"J-12","meridian":"Trident-1E","snowlight":"Tu-154","pole":"A340-313"}
+      "gale":"J-12","meridian":"Trident-1E","snowlight":"Tu-154","pole":"A340-313","strato":"B-52H"}
 
 
 def read(name):
