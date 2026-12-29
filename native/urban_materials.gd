@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends RefCounted
+## These parameters describe a view of the world, not one municipality.
+## Keep them local to a City instance, independent of other viewports.
+const WALL=preload("res://shaders/city.gdshader")
+const BLOCK=preload("res://shaders/building.gdshader")
+var unit:=BoxMesh.new()
+var wall:=ShaderMaterial.new()
+var bands:Array[ShaderMaterial]=[]
+var uploaded:={}
+
+func setup(detail:Texture2D,reach:float,limits:Array)->void:
+    if not bands.is_empty():return
+    wall.shader=WALL
+    wall.set_shader_parameter("grain",detail)
+    wall.set_shader_parameter("view_range",reach)
+    for radius in limits:
+        var material:=ShaderMaterial.new()
+        material.shader=BLOCK
+        material.set_shader_parameter("grain",detail)
+        material.set_shader_parameter("fade_start",float(radius)*.79)
+        material.set_shader_parameter("fade_end",float(radius))
+        bands.append(material)
+    # A caller may publish terrain textures before the first district
+    # streams. Deliver those values to the new bands exactly once.
+    for key in uploaded:_upload(key,uploaded[key])
+
+func _upload(key:StringName,value:Variant)->void:
+    if key!=&"wet":wall.set_shader_parameter(key,value)
+    for material in bands:material.set_shader_parameter(key,value)
+
+func set_shared(key:StringName,value:Variant)->void:
+    if uploaded.has(key) and uploaded[key]==value:return
+    uploaded[key]=value
+    if not bands.is_empty():_upload(key,value)
+
+func sample(convergence:float,air:Dictionary,wet:float)->void:
+    if bands.is_empty():return
+    set_shared(&"convergence",convergence)
+    set_shared(&"wet",wet)
+    for key in [&"night",&"extinction",&"haze"]:set_shared(key,air[key])

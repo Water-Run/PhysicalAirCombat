@@ -1473,6 +1473,7 @@ func redraw_page()->void:
             editor.data_root=bay.data_root
             editor.pilots=aircraft_options
             editor.stores=trial_stores
+            if is_instance_valid(dsh):editor.dispatcher=dsh.commands.dispatch
             C.place(page,editor,0.,64.,size.x,size.y-64.)
             editor.back.connect(_navigate.bind(0))
             editor.run_trial.connect(func(v):run_trial.emit(v))

@@ -323,6 +323,50 @@ func _register_all(k: Node, scope) -> void:
 		"description":"切换或配置面板 0–9。用 preset 套用组合，或指定 item。自选仪表 meter_a 到 meter_d 支持数据、外形、单位和组合。坐标 0–1，缩放 0.62–1.65。",
 		"parameters":{"type":"object","properties":fields},"handler":_panel.bind(true)})
 
+	k.register_tool(scope,{
+		"name":"get_trials","category":"query","description":"列出测试页各组试验编号、名称和当前初始条件，可按中文关键词过滤。",
+		"parameters":{"type":"object","properties":{"query":{"type":"string"}}},"handler":_trials})
+	k.register_tool(scope,{
+		"name":"set_trial","category":"plan","description":"打开测试页并选择试验，编辑本次草稿，不改飞行计划。changes 可设 testHeight、testSpeed、testSink、testBank、testPitch、testFuel（百分比）、testGear、testCold、weather 等。",
+		"parameters":{"type":"object","properties":{"preset":{"type":"integer"},"aircraft":{"type":"string"},
+			"changes":{"type":"object"}}},"handler":_set_trial})
+	k.register_tool(scope,{
+		"name":"launch_trial","category":"plan","description":"按测试页已经验证的条件开始本地试验。",
+		"parameters":{"type":"object","properties":{}},"handler":_launch_trial})
+
+func _trials(args:Dictionary)->Dictionary:
+	const TRIAL=preload("res://sandbox.gd")
+	var query:=str(args.get("query","")).strip_edges()
+	var rows:=[]
+	for group in TRIAL.GROUPS:
+		for id in group[1]:
+			var title:String=TRIAL.PRESETS[id][0]
+			if not query.is_empty() and not (group[0]+" "+title).contains(query):continue
+			rows.append({"preset":id,"name":title,"group":group[0]})
+	var result:={"ok":true,"trials":rows,"count":rows.size()}
+	if app!=null and app.mode==app.State.MENU and app.home.section==9:
+		var editor=app.home.page.get_node_or_null("Sandbox")
+		if is_instance_valid(editor) and is_instance_valid(editor.panel):result.current=editor.snapshot()
+	return result
+
+func _set_trial(args:Dictionary)->Dictionary:
+	if app==null or app.mode!=app.State.MENU:return {"ok":false,"error":"请先返回主菜单"}
+	if app.home.section!=9:app.home._navigate(9)
+	var editor=app.home.page.get_node_or_null("Sandbox")
+	if not is_instance_valid(editor) or not is_instance_valid(editor.panel):return {"ok":false,"error":"试验页尚未加载"}
+	return editor.configure(args)
+
+func _launch_trial(_args:Dictionary)->Dictionary:
+	if app==null or app.mode!=app.State.MENU or app.home.section!=9:return {"ok":false,"error":"请先选择试验"}
+	var editor=app.home.page.get_node_or_null("Sandbox")
+	if not is_instance_valid(editor) or not is_instance_valid(editor.panel):return {"ok":false,"error":"试验页尚未加载"}
+	if editor.panel.get_node("LaunchTrial").disabled:return {"ok":false,"error":editor.summary.text}
+	if app.has_method("close_agent_panel"):app.close_agent_panel()
+	var trial_id:=int(editor.draft.trialPreset)
+	editor._start()
+	if app.mode==app.State.MENU:return {"ok":false,"error":"请检查当前试验参数"}
+	return {"ok":true,"preset":trial_id}
+
 func _panel(args:Dictionary,write:bool)->Dictionary:
 	if app==null or not app.mode in [app.State.LOCAL,app.State.REMOTE,app.State.PAUSE] or not is_instance_valid(app.hud):
 		return {"ok":false,"error":"请在飞行或暂停时选择面板"}

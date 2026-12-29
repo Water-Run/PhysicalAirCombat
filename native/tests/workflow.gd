@@ -1185,13 +1185,28 @@ func _trial_library()->void:
     var editor=app.home.page.get_node("Sandbox")
     var runtime=ClassDB.instantiate("FlightRuntime")
     if not ensure(runtime.open(app.data_root),"test library runtime"):return
+    var listing:Dictionary=await app.dsh.commands.line("Get-Trials -Query 机体撞地")
+    if not ensure(listing.get("ok",false) and listing.count>=15,"missing impact presets"):return
+    var configured:Dictionary=await app.dsh.commands.line('Set-Trial -Aircraft B737-800 -Preset 53 -Changes {"testHeight":20,"testPitch":14}')
+    if not ensure(configured.get("ok",false) and configured.ready and editor.draft.aircraft=="B737-800" and
+            editor.draft.testPitch==14. and editor.draft.testHeight==20.,"command did not update editor"):return
+    var prior:Dictionary=editor.draft.duplicate(true)
+    var invalid:Dictionary=await app.dsh.commands.dispatch("set_trial",{"changes":{"testSpeed":30.,"testSink":40.}},"agent")
+    if not ensure(not invalid.ok and editor.draft==prior,"invalid trial must not mutate draft"):return
+    editor.panel.get_node("trial_2").pressed.emit()
+    var readback:Dictionary=await app.dsh.commands.line("Get-Trials -Query 机鼻撞地")
+    if not ensure(readback.current.preset==2 and readback.current.values.testHeight==63.,"trial command and UI differ"):return
+    await grab("test-impact-menu",8)
+    editor._value("aircraft",original.aircraft)
     var seen:={}
     for group in editor.GROUPS:
         for i in group[1]:
             if not ensure(not seen.has(i),"duplicate trial"):return
             seen[i]=true
             editor._apply(i)
-            if not ensure(not editor.panel.get_node("LaunchTrial").disabled,"invalid initial state"):return
+            if not ensure(not editor.panel.get_node("LaunchTrial").disabled,"invalid initial state "+str(i)):return
+            var area:Rect2=editor.panel.get_node("trial_"+str(i)).get_global_rect()
+            if not ensure(not area.intersects(editor.preview.get_global_rect()),"trial controls overlap "+str(i)):return
             var cfg:Dictionary=editor.conditions()
             var caption:Label=editor.summary
             var pixels:=caption.get_theme_font("font").get_string_size(caption.text,HORIZONTAL_ALIGNMENT_LEFT,-1,caption.get_theme_font_size("font_size")).x

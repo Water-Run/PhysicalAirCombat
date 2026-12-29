@@ -11,7 +11,8 @@ const NAMES:={
     "set_flight_controls":"Set-FlightControl","set_camera_view":"Set-CameraView",
     "assign_ai_order":"Set-AIOrder","inject_fault":"Set-Fault",
     "get_simulation_rate":"Get-SimRate","set_simulation_rate":"Set-SimRate",
-    "get_flight_panel":"Get-FlightPanel","set_flight_panel":"Set-FlightPanel"}
+    "get_flight_panel":"Get-FlightPanel","set_flight_panel":"Set-FlightPanel",
+    "get_trials":"Get-Trials","set_trial":"Set-Trial","launch_trial":"Invoke-Trial"}
 const EXAMPLES:={
     "get_sim_context":"Get-SimContext","get_flight_telemetry":"Get-FlightTelemetry -IncludePeers true",
     "get_damage_report":"Get-DamageReport -OnlyDamaged true -EventLimit 8",
@@ -25,7 +26,10 @@ const EXAMPLES:={
     "inject_fault":"Set-Fault -Part engine1 -Severity 0.3 -Fire false",
     "get_simulation_rate":"Get-SimRate","set_simulation_rate":"Set-SimRate -Rate 0.25",
     "get_flight_panel":"Get-FlightPanel -Panel 1",
-    "set_flight_panel":"Set-FlightPanel -Item meter_a -Source ground -Unit knots -Style dial -Enabled true"}
+    "set_flight_panel":"Set-FlightPanel -Item meter_a -Source ground -Unit knots -Style dial -Enabled true",
+    "get_trials":"Get-Trials -Query 机体撞地",
+    "set_trial":'Set-Trial -Preset 53 -Aircraft B737-800 -Changes {"testHeight":20,"testPitch":14}',
+    "launch_trial":"Invoke-Trial"}
 # Short forms of the same typed aircraft command. They have no handlers or
 # extra privileges of their own and are visible to both completion clients.
 const SWITCHES:={

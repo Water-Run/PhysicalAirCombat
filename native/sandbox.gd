@@ -58,21 +58,71 @@ const PRESETS:=[
     ["机翼切机身",1,1250.,130.,0.,0.,1.,-5.,0.,0,176.,{"pair":true,"aspect":90.,"lead":.45,"peer":"MiG-29A"}],
     ["同向追尾",1,1250.,100.,0.,0.,1.,0.,0.,0,185.,{"pair":true,"aspect":0.}],
     ["斜向交叉",1,1250.,165.,0.,8.,2.,1.,0.,0,158.,{"pair":true,"aspect":-60.,"lead":.5,"pitch":-3.,"sink":9.}],
-    ["接触起爆",3,1250.,179.,0.,0.,1.,0.,0.,0,265.,{"contact":true}]]
+    ["接触起爆",3,1250.,179.,0.,0.,1.,0.,0.,0,265.,{"contact":true}],
+    # Additional presets keep their actual entry altitude in metres. They
+    # do not force the first contact, a separation or any other outcome.
+    ["轻载接地",1,6.,74.,.9,0.,4.,0.,0.,0,130.,{"gear":true,"flaps":1.,"power":.18,"fuel":18.}],
+    ["满油接地",1,6.,74.,.9,0.,4.,0.,0.,0,130.,{"gear":true,"flaps":1.,"power":.18,"fuel":100.}],
+    ["前轮低姿态",1,7.,80.,3.5,0.,-5.,0.,0.,0,130.,{"gear":true}],
+    ["左主轮偏低",1,9.,82.,3.1,-9.,3.,0.,0.,0,130.,{"gear":true,"flaps":.5}],
+    ["右主轮偏低",1,9.,82.,3.1,9.,3.,0.,0.,0,130.,{"gear":true,"flaps":.5}],
+    ["雨中接地",1,11.,83.,4.,0.,4.,0.,0.,0,130.,{"gear":true,"flaps":1.,"weather":3,"power":.15}],
+    ["高速平接",1,8.,123.,4.6,0.,.3,0.,0.,0,130.,{"gear":true,"power":.05}],
+    ["大仰角擦尾",1,10.,78.,16.,0.,18.,0.,0.,0,130.,{"power":.02}],
+    ["左翼低掠",1,19.,104.,12.,-34.,1.,0.,0.,0,130.],
+    ["右翼低掠",1,19.,104.,12.,34.,1.,0.,0.,0,130.],
+    ["左倾侧撞",1,45.,157.,44.,-86.,-10.,0.,0.,0,130.],
+    ["右倾侧撞",1,45.,157.,44.,86.,-10.,0.,0.,0,130.],
+    ["近垂直俯冲",1,141.,166.,155.,0.,-73.,0.,0.,0,130.],
+    ["失速下坠",1,42.,55.,39.,12.,18.,0.,0.,0,130.,{"cold":true}],
+    ["无动力迫降",1,14.,89.,6.5,0.,4.,0.,0.,0,130.,{"cold":true,"flaps":.5}],
+    ["倒扣滑撞",1,14.,142.,12.,159.,-4.,0.,0.,0,130.,{"cold":true}],
+    ["暴雨擦地",1,19.,123.,16.,-7.,-2.,0.,0.,0,130.,{"weather":4}],
+    ["低尾触水",1,9.,77.,14.,0.,14.,0.,0.,0,130.,{"sea":true,"cold":true}],
+    ["单侧翼尖入水",1,17.,115.,10.,-28.,0.,0.,0.,0,130.,{"sea":true}],
+    ["倒置入水",1,29.,99.,23.,179.,-8.,0.,0.,0,130.,{"sea":true}],
+    ["风雨迫降",1,9.,86.,7.2,0.,5.,0.,0.,0,130.,{"sea":true,"weather":3,"flaps":1.,"cold":true}],
+    ["平行掠过",1,1510.,138.,0.,0.,1.,48.,0.,0,195.,{"pair":true,"aspect":0.,"lead":1.}],
+    ["上方交叉",1,2200.,169.,0.,0.,2.,0.,22.,0,148.,{"pair":true,"aspect":75.,"lead":.9}],
+    ["交叉下降",1,1750.,158.,0.,0.,1.,0.,0.,0,176.,{"pair":true,"aspect":122.,"lead":.75,"sink":22.,"pitch":-6.}],
+    ["反向倾斜",1,1640.,168.,0.,-48.,2.,5.,0.,0,168.,{"pair":true,"aspect":-146.,"lead":.75,"bank":48.}],
+    ["编队超越",1,3300.,162.,0.,3.,1.,14.,-4.,0,226.,{"pair":true,"aspect":5.,"lead":1.8}],
+    ["高空失推",1,9200.,221.,1.,0.,2.,0.,0.,0,130.,{"cold":true}],
+    ["低空失推",1,180.,97.,3.,0.,2.,0.,0.,0,130.,{"cold":true}],
+    ["转弯失推",1,2210.,154.,3.,42.,1.,0.,0.,0,130.,{"cold":true}],
+    ["放轮滑翔",1,900.,102.,5.,0.,5.,0.,0.,0,130.,{"cold":true,"gear":true}],
+    ["进近失推",1,420.,91.,4.5,0.,4.,0.,0.,0,130.,{"cold":true,"gear":true,"flaps":1.}],
+    ["雨中失推",1,1800.,142.,2.5,0.,2.,0.,0.,0,130.,{"cold":true,"weather":4}],
+    ["侧倾离机",1,890.,147.,14.,76.,-6.,0.,0.,0,130.],
+    ["大仰角离机",1,1100.,155.,-37.,0.,23.,0.,0.,0,130.],
+    ["俯冲离机",1,960.,201.,104.,0.,-32.,0.,0.,0,130.],
+    ["云中离机",1,1530.,132.,4.,-16.,0.,0.,0.,0,130.,{"weather":3}],
+    ["山地低云",1,980.,126.,0.,0.,3.,0.,0.,0,130.,{"weather":2}],
+    ["强对流云顶",1,11200.,238.,0.,0.,2.,0.,0.,0,130.,{"weather":4}],
+    ["海上低飞",1,112.,158.,0.,0.,2.,0.,0.,0,130.,{"sea":true,"weather":1}],
+    ["雨中爬升",1,720.,168.,-15.,0.,8.,0.,0.,0,130.,{"weather":3}]]
+
 # Preset IDs are stable for recorded trials. Only the catalogue order changes.
 const GROUPS:=[
-    ["着陆载荷",[7,8,9],"放下起落架，比较主轮接地、单侧受力和大下沉率着陆时的支柱行程。"],
-    ["机体撞地",[0,1,2,10,11],"收起起落架，改变姿态和下沉速度，查看机腹、机鼻或机翼首先在哪里接地。"],
-    ["入水冲击",[17,18,19,20,21,22],"对照触水姿态、冲击峰值、机身进水、发动机吸水与乘员状态。"],
-    ["双机碰撞",[23,24,25,41,42,26,27,28,43,44],"相对航向以本机为 0°，向右为正。横向间隔垂直于相对航迹，高度差为正时对象机在上。"],
+    ["着陆载荷",[7,8,9,46,47,48,49,50,51,52],"放下起落架，比较主轮接地、单侧受力和大下沉率着陆时的支柱行程。"],
+    ["机体撞地",[0,1,2,10,11,53,54,55,56,57,58,59,60,61,62],"收起起落架，改变姿态和下沉速度，查看机腹、机鼻或机翼首先在哪里接地。"],
+    ["入水冲击",[17,18,19,20,21,22,63,64,65,66],"对照触水姿态、冲击峰值、机身进水、发动机吸水与乘员状态。"],
+    ["双机碰撞",[23,24,25,41,42,26,27,28,43,44,67,68,69,70,71],"相对航向以本机为 0°，向右为正。横向间隔垂直于相对航迹，高度差为正时对象机在上。"],
     ["弹药毁伤",[3,4,5,6,45,12,13,14,15,16],"来袭方位以机头为 0°，右侧为 +90°。仰角为正表示从上方接近。"],
-    ["动力故障",[32,33],"发动机初始关闭。可按 Home 尝试空中再启动，或保持无动力，观察滑翔时的速度和高度变化。"],
-    ["弹射救生",[29,30,31,34],"用可驾驶机型按住 J 满三秒，或按住 Ctrl 连按三次 E。观察离轨、人椅分离和开伞。"],
-    ["气象环境",[35,36,37,38,39,40],"保持机型、姿态和气象种子一致，对照风场与能见度变化。"]]
+    ["动力故障",[32,33,72,73,74,75,76,77],"发动机初始关闭。可按 Home 尝试空中再启动，或保持无动力，观察滑翔时的速度和高度变化。"],
+    ["弹射救生",[29,30,31,34,78,79,80,81],"用可驾驶机型按住 J 满三秒，或按住 Ctrl 连按三次 E。观察离轨、人椅分离和开伞。"],
+    ["气象环境",[35,36,37,38,39,40,82,83,84,85],"保持机型、姿态和气象种子一致，对照风场与能见度变化。"]]
 var group_index:=0
 const FIELDS:=["sandbox","testHeight","testSpeed","testSink","testBank","testPitch",
     "testOffset","testVertical","testDirection","testRelative"]
 signal run_trial(config:Dictionary)
+var dispatcher:Callable
+const LIMITS:={"testHeight":[4.,12000.],"testSpeed":[25.,470.],"testBank":[-180.,180.],
+    "testPitch":[-85.,85.],"testSink":[-180.,180.],"testFuel":[0.,100.],"testPower":[0.,1.],
+    "testFlaps":[0.,1.],"testPeerSpeed":[25.,470.],"testPeerPitch":[-85.,85.],
+    "testPeerSink":[-180.,180.],"testPeerBank":[-180.,180.],"testAspect":[-180.,180.],
+    "testLead":[.1,4.],"weather":[0,5]}
+
 signal back
 var draft:Dictionary
 var aircraft:Array
@@ -137,6 +187,65 @@ func _flags(preset:int)->Dictionary:
     var last:Variant=PRESETS[preset].back()
     return last if last is Dictionary else {}
 
+func _choose_scene(i:int)->void:
+    if dispatcher.is_valid():
+        await dispatcher.call("set_trial",{"preset":i},"ui")
+    else:_apply(i)
+
+func _launch_scene()->void:
+    if dispatcher.is_valid():
+        await dispatcher.call("launch_trial",{},"ui")
+    else:_start()
+
+func snapshot()->Dictionary:
+    var id:int=draft.trialPreset
+    var values:={}
+    for key in LIMITS.keys()+["aircraft","runway","testGear","testCold","testSea","trialSpeed","testPeer"]:
+        if draft.has(key):values[key]=draft[key]
+    return {"ok":true,"group":GROUPS[group_index][0],"preset":id,"name":PRESETS[id][0],
+        "ready":not panel.get_node("LaunchTrial").disabled,"values":values,"status":summary.text}
+
+func configure(args:Dictionary)->Dictionary:
+    var i:=int(args.get("preset",draft.trialPreset))
+    if i<0 or i>=PRESETS.size():return {"ok":false,"error":"无效试验编号"}
+    var changes:Dictionary=args.get("changes",{}).duplicate()
+    if args.has("aircraft"):changes.aircraft=args.aircraft
+    var paired:=bool(_flags(i).get("pair",false))
+    for key in changes:
+        var v:Variant=changes[key]
+        if (str(key).begins_with("testPeer") or key in ["testAspect","testLead"]) and not paired:
+            return {"ok":false,"error":"当前试验没有对象机"}
+        if key in ["aircraft","testPeer"]:
+            if not v in aircraft:return {"ok":false,"error":"机型不在本机目录"}
+        elif key in ["testGear","testCold"]:
+            if not v is bool:return {"ok":false,"error":"起落架和冷机状态应使用布尔值"}
+        elif key=="trialSpeed":
+            if not v in RATES:return {"ok":false,"error":"不支持的实时倍率"}
+        elif key=="runway" or LIMITS.has(key):
+            var limits:Array=[0,bases.size()-1] if key=="runway" else LIMITS[key]
+            if not (v is int or v is float) or not is_finite(v) or v<limits[0] or v>limits[1]:
+                return {"ok":false,"error":str(key)+" 的取值超出范围"}
+            if key in ["weather","runway"]:
+                if floorf(v)!=v:return {"ok":false,"error":"编号应为整数"}
+                changes[key]=int(v)
+        else:return {"ok":false,"error":"未识别的试验条件 "+str(key)}
+    # Preserve the draft object shared with the menu, including on rejection.
+    var prior:=draft.duplicate(true)
+    if changes.has("aircraft") and changes.aircraft!=draft.aircraft:
+        _value("aircraft",changes.aircraft)
+    if args.has("preset"):_apply(i)
+    for key in changes:
+        if key!="aircraft":_value(key,changes[key])
+    if not changes.is_empty():_build()
+    var result:=snapshot()
+    if not result.ready:
+        draft.assign(prior)
+        for g in GROUPS.size():
+            if draft.trialPreset in GROUPS[g][1]:group_index=g
+        _build()
+        return {"ok":false,"error":result.status}
+    return result
+
 func _apply(i:int)->void:
     for k in FIELDS.size():draft[FIELDS[k]]=PRESETS[i][k+1]
     # Extend only the preset run-in. User edits, saved conditions and
@@ -150,6 +259,14 @@ func _apply(i:int)->void:
     for g in GROUPS.size():
         if i in GROUPS[g][1]:group_index=g
     var flags:=_flags(i)
+    if flags.has("power"):draft.testPower=flags.power
+    if flags.has("flaps"):draft.testFlaps=flags.flaps
+    if flags.has("fuel"):
+        if not draft.has("beforeTestFuel"):draft.beforeTestFuel=draft.testFuel
+        draft.testFuel=flags.fuel
+    elif draft.has("beforeTestFuel"):
+        draft.testFuel=draft.beforeTestFuel
+        draft.erase("beforeTestFuel")
     for item in ["Sea","Gear","Pair","Cold"]:draft["test"+item]=flags.get(item.to_lower(),false)
     draft["weather"]=flags.get("weather",0)
     for key in ["testPeer","testPeerSpeed","testPeerBank","testPeerPitch","testPeerSink","testAspect","testLead",
@@ -157,7 +274,7 @@ func _apply(i:int)->void:
     if draft.testPair:
         draft.testPeer=flags.get("peer",draft.aircraft)
         draft.testPeerSpeed=draft.testRelative
-        draft.testPeerBank=0.
+        draft.testPeerBank=flags.get("bank",0.)
         draft.testPeerPitch=flags.get("pitch",1.)
         draft.testPeerSink=flags.get("sink",0.)
         draft.testAspect=flags.get("aspect",180.)
@@ -211,6 +328,7 @@ func _value(key:String,v:Variant)->void:
                 draft.testHeight*=1.5
                 draft.erase("testPower")
                 draft.erase("testFlaps")
+    if key=="testFuel" and draft.has("beforeTestFuel"):draft.beforeTestFuel=v
     draft[key]=int(v) if key=="testRoundCount" else v
     if key in ["aircraft","testPeer","testFuel"]:
         if draft.get("ownPhase",0)>0:PROFILE.apply(draft,shapes,draft.ownPhase,false)
@@ -326,20 +444,25 @@ func _build()->void:
     var group:Array=GROUPS[group_index]
     var width:=(left-58.)/GROUPS.size()
     for g in GROUPS.size():
-        C.button(panel,GROUPS[g][0],28.+g*width,20.,width-3.,43.,_apply.bind(GROUPS[g][1][0]),
+        C.button(panel,GROUPS[g][0],28.+g*width,20.,width-3.,43.,_choose_scene.bind(GROUPS[g][1][0]),
             "selected" if g==group_index else "dark","",16).name="group_"+str(g)
     C.label(panel,group[0]+"    /    "+PRESETS[draft.trialPreset][0],32.,76.,left-218.,49.,28,C.INK,1)
-    C.button(panel,"恢复本组",left-172.,80.,141.,40.,func():_apply(draft.trialPreset),"ghost","renew",16).name="RestoreTrial"
+    C.button(panel,"恢复本组",left-172.,80.,141.,40.,func():_choose_scene(draft.trialPreset),"ghost","renew",16).name="RestoreTrial"
     C.label(panel,group[2],34.,126.,left-66.,32.,16,C.MUTED)
     var cols:=5 if group[1].size()>8 else 4 if group[1].size() in [4,7,8] else mini(3,group[1].size())
     width=(left-64.)/cols
+    var row_pitch:=46. if OS.has_feature("mobile") else 39.
+    var levels:=ceili(float(group[1].size())/cols)
     for j:int in range(group[1].size()):
         var i:int=group[1][j]
-        var b:=C.button(panel,PRESETS[i][0],32.+(j%cols)*width,174.+(j/cols)*48.,width-4.,44.,
-            _apply.bind(i),"selected" if i==draft.trialPreset else "default","",16)
+        var b:=C.button(panel,PRESETS[i][0],32.+(j%cols)*width,164.+(j/cols)*row_pitch,width-4.,row_pitch-3.,
+            _choose_scene.bind(i),"selected" if i==draft.trialPreset else "default","",16)
         b.name="trial_"+str(i)
+        var row_:Array=PRESETS[i]
+        b.tooltip_text="%s   ·   %.0f m/s   ·   下沉 %.1f m/s   ·   坡度 %.1f°   ·   俯仰 %.1f°"%[
+            row_[0],row_[3],row_[4],row_[5],row_[6]]
     preview=Control.new()
-    var above:=291. if group[1].size()>cols else 243.
+    var above:=178.+row_pitch*levels
     C.place(panel,preview,34.,above,left-68.,size.y-above-118.)
     preview.draw.connect(_plot)
     studio=STUDIO.new()
@@ -458,7 +581,7 @@ func _build()->void:
     C.field(settings,["1/32 ×","1/16 ×","1/8 ×","1/4 ×","1/2 ×","1 ×","2 ×"],RATES.find(draft.trialSpeed),
         right,y+23.,half,38.,func(i):_value("trialSpeed",RATES[i]))
     settings.custom_minimum_size=Vector2(w,y+64.)
-    C.button(panel,"开始试验",left,size.y-68.,layout_width,68.,_start,"primary","arrow--right",21).name="LaunchTrial"
+    C.button(panel,"开始试验",left,size.y-68.,layout_width,68.,_launch_scene,"primary","arrow--right",21).name="LaunchTrial"
     _refresh()
     # A newly added SubViewport can render before its initial camera state
     # reaches the renderer. Draw the settled state once without moving it.
@@ -629,7 +752,7 @@ func conditions()->Dictionary:
     params.weather=draft.weather
     params.weatherSeed=20
     params.seed=20
-    for key in ["temperature","wind_east","wind_north","pressure_msl","pressure","testFuel","trialPreset","ownPhase","peerPhase","entryEdited"]:params.erase(key)
+    for key in ["temperature","wind_east","wind_north","pressure_msl","pressure","testFuel","beforeTestFuel","trialPreset","ownPhase","peerPhase","entryEdited"]:params.erase(key)
     return params
 
 func _start()->void:

@@ -35,7 +35,10 @@ const TOOL_LABELS := {
 	"get_simulation_rate": "查询仿真速率",
 	"set_simulation_rate": "设置仿真速率",
 	"get_flight_panel": "查看小应用布局",
-	"set_flight_panel": "设置仪表和小应用"
+	"set_flight_panel": "设置仪表和小应用",
+	"get_trials":"查看试验场景",
+	"set_trial":"修改试验草稿",
+	"launch_trial":"开始本地试验"
 }
 
 const HOME_PROMPTS := [

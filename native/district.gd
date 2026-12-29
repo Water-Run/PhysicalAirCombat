@@ -3,11 +3,13 @@ extends Node3D
 ## Civilian building footprints, estimated infill and bridge decks. Geometry
 ## shares a tangent frame with the streets in the satellite ground material.
 const GEO=preload("res://geo.gd")
+const STREAM=preload("res://road_stream.gd")
+var loader:STREAM
 const TILES=preload("res://instances.gd")
-const WALL=preload("res://shaders/city.gdshader")
-const BLOCK=preload("res://shaders/building.gdshader")
-var facades:=ShaderMaterial.new()
-var box_surface:=ShaderMaterial.new()
+const PALETTE=preload("res://urban_materials.gd")
+var materials:PALETTE
+var local_palette:=false
+var facades:ShaderMaterial
 var origin: Array
 var east:float
 var north:float
@@ -28,21 +30,14 @@ var wall_path:=""
 var road_range:=10600.
 var scanned_at:=Vector3.INF
 var need:Array[Dictionary]=[]
-var supports:=ShaderMaterial.new()
 var lod_materials:Array[ShaderMaterial]=[]
 var block_pages:Array[Dictionary]=[]
 var pending_blocks:Array[Dictionary]=[]
 var block_path:=""
 var bridge:RefCounted
-var unit:=BoxMesh.new()
+var unit:BoxMesh
 var scan_blocks:=Vector2.INF
 var lod_distance:=[6450.,12500.,22700.,14100.]
-
-func _data_block(buffer:PackedByteArray,offset:int,empty,count_:int,bytes:int):
-    var header:=var_to_bytes(empty)
-    header.encode_u32(4,count_)
-    header.append_array(buffer.slice(offset,offset+count_*bytes))
-    return bytes_to_var(header)
 
 func _directory(path:String,network:bool)->bool:
     var file:=FileAccess.open(path,FileAccess.READ)
@@ -83,46 +78,8 @@ func _directory(path:String,network:bool)->bool:
         file.seek(desc.offset+desc.encoded)
     return file.get_position()==file.get_length()
 
-func _chunk(file:FileAccess,desc:Dictionary,network:bool)->void:
-    file.seek(desc.offset)
-    var payload:=file.get_buffer(desc.encoded).decompress(desc.size,FileAccess.COMPRESSION_DEFLATE)
-    if payload.size()!=desc.size:
-        push_error("Truncated urban mesh in "+code)
-        return
-    var nv:int=desc.vertices
-    var arrays:=[]
-    arrays.resize(Mesh.ARRAY_MAX)
-    arrays[Mesh.ARRAY_VERTEX]=_data_block(payload,0,PackedVector3Array(),nv,12)
-    arrays[Mesh.ARRAY_NORMAL]=_data_block(payload,nv*12,PackedVector3Array(),nv,12)
-    arrays[Mesh.ARRAY_TEX_UV]=_data_block(payload,nv*24,PackedVector2Array(),nv,8)
-    arrays[Mesh.ARRAY_TEX_UV2]=_data_block(payload,nv*32,PackedVector2Array(),nv,8)
-    arrays[Mesh.ARRAY_INDEX]=payload.slice(nv*40).to_int32_array()
-    # A large station shell should leave its rail approaches open. Match
-    # measured faces by the per-building seed within the source tile.
-    if not network and rail_clearance.has("covers"):
-        var points:PackedVector3Array=arrays[Mesh.ARRAY_VERTEX]
-        var flags:PackedVector2Array=arrays[Mesh.ARRAY_TEX_UV2]
-        for canopy in rail_clearance.covers:
-            var where_:=Vector2(canopy[3]+.5,canopy[4]+.5)*2000.
-            if not where_.is_equal_approx(desc.point):continue
-            for i in points.size():
-                if absf(flags[i].y-canopy[1])>.00000003:continue
-                var top:bool=arrays[Mesh.ARRAY_NORMAL][i].y>.5 or arrays[Mesh.ARRAY_TEX_UV][i].y>0.
-                points[i].y=float(canopy[2])-(0. if top else 1.35)
-                flags[i].x=3.
-        arrays[Mesh.ARRAY_VERTEX]=points
-        arrays[Mesh.ARRAY_TEX_UV2]=flags
-    if desc.has("omit"):
-        # Mesh triangle ranges are prepared from building seeds at cook
-        # time. Keep the original page and all unrelated vertices intact.
-        var keep:=PackedInt32Array()
-        var begin:=0
-        var src:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
-        for i in range(0,desc.omit.size(),2):
-            keep.append_array(src.slice(begin,int(desc.omit[i])))
-            begin=int(desc.omit[i+1])
-        keep.append_array(src.slice(begin))
-        arrays[Mesh.ARRAY_INDEX]=keep
+func install_page(arrays:Array,desc:Dictionary)->void:
+    var network:bool=desc.network
     var geometry:=ArrayMesh.new()
     if not arrays[Mesh.ARRAY_INDEX].is_empty():
         geometry.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
@@ -165,22 +122,25 @@ func stream(anchor:Vector3,budget:int)->int:
                     page.node=null
                 elif page.network:
                     _road_visibility(page.node,d,absf(now.y+page.altitude))
-            elif d<page.range+1550.:
+            elif not page.get("pending",false) and d<page.range+1550.:
                 page.distance=d
                 need.append(page)
         need.sort_custom(func(a,b):return a.distance>b.distance)
     var num:=0
     if not need.is_empty() and budget>0:
-        var roads:FileAccess
-        var walls:FileAccess
         while not need.is_empty() and num<budget:
-            var entry:Dictionary=need.pop_back()
-            if entry.network:
-                if roads==null:roads=FileAccess.open(road_path,FileAccess.READ)
-                _chunk(roads,entry,true)
+            var entry:Dictionary=need.back()
+            var path:=road_path if entry.network else wall_path
+            var covers:Array=[] if entry.network else rail_clearance.get("covers",[])
+            if loader!=null:
+                if not loader.issue(self,entry,path,covers):break
             else:
-                if walls==null:walls=FileAccess.open(wall_path,FileAccess.READ)
-                _chunk(walls,entry,false)
+                var file:=FileAccess.open(path,FileAccess.READ)
+                var arrays:=STREAM.Packet.unpack(file,entry,covers) if file!=null else []
+                if arrays.is_empty():
+                    push_error("Truncated urban mesh in "+code)
+                else:install_page(arrays,entry)
+            need.pop_back()
             num+=1+int(entry.size)/1048576
     return num
 
@@ -297,22 +257,14 @@ func open(path:String,detail:Texture2D,low:bool,key_:String,surface_:ShaderMater
     road_range=4510. if low else 11660.
     compact=low
     reach=10280. if compact else 21200.
-    facades.shader=WALL
-    facades.set_shader_parameter("grain",detail)
-    facades.set_shader_parameter("view_range",reach)
-    box_surface.shader=BLOCK
-    box_surface.set_shader_parameter("grain",detail)
-    box_surface.set_shader_parameter("fade_start",reach*.633)
-    box_surface.set_shader_parameter("fade_end",reach)
-    supports=box_surface.duplicate()
-    supports.set_shader_parameter("fade_start",road_range*.77)
-    supports.set_shader_parameter("fade_end",road_range*.97)
     if compact:lod_distance=[3290.,6210.,10500.,5940.]
-    for reach_ in lod_distance:
-        var m:ShaderMaterial=box_surface.duplicate()
-        m.set_shader_parameter("fade_start",float(reach_)*.79)
-        m.set_shader_parameter("fade_end",float(reach_))
-        lod_materials.append(m)
+    if materials==null:
+        local_palette=true
+        materials=PALETTE.new()
+    materials.setup(detail,reach,lod_distance)
+    facades=materials.wall
+    unit=materials.unit
+    lod_materials=materials.bands
     started=_blocks(path) and _directory(wall_path,false) and _directory(road_path,true)
     return started
 
@@ -321,16 +273,12 @@ func sync(geo:GEO,air:Dictionary) -> void:
         return
     # Apply convergence per vertex in all three district materials.
     # Applying it only to the district centre displaces the bridge edges.
-    position=Vector3((origin[1]-geo.lon)*geo.east_scale,-geo.alt,(geo.lat-origin[0])*geo.north_scale)
-    visible=position.length()<reach+21000.
-    if not visible:
-        return
-    scale=Vector3(geo.east_scale/east,1.,geo.north_scale/north)
-    var convergence:=tan(deg_to_rad(geo.lat))*.5*PI/(180.*geo.north_scale)
-    facades.set_shader_parameter("convergence",convergence)
-    for mat in lod_materials:mat.set_shader_parameter("convergence",convergence)
-    for key in ["night","extinction","haze"]:
-        facades.set_shader_parameter(key,air[key])
-        box_surface.set_shader_parameter(key,air[key])
-        supports.set_shader_parameter(key,air[key])
-        for mat in lod_materials:mat.set_shader_parameter(key,air[key])
+    var shift:=Vector3((origin[1]-geo.lon)*geo.east_scale,-geo.alt,(geo.lat-origin[0])*geo.north_scale)
+    if position!=shift:position=shift
+    visible=position.length_squared()<(reach+21000.)*(reach+21000.)
+    if not visible:return
+    var metric:=Vector3(geo.east_scale/east,1.,geo.north_scale/north)
+    if scale!=metric:scale=metric
+    if local_palette:
+        var convergence:=tan(deg_to_rad(geo.lat))*.5*PI/(180.*geo.north_scale)
+        materials.sample(convergence,air,0.)

@@ -15,12 +15,19 @@ var terrain:MeshInstance3D
 var railway:=preload("res://railways.gd").new()
 var decks:=preload("res://bridges.gd").new()
 var islands:=preload("res://islets.gd").new()
+const STREAM=preload("res://road_stream.gd")
+var loader:STREAM
+var materials:=preload("res://urban_materials.gd").new()
+var candidates:=[]
+var last_anchor:=Vector2.INF
 var landmarks:=preload("res://landmarks.gd").new()
 
 func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
     path=root
     noise_tex=detail
     compact=low
+    if OS.get_processor_count()>=4 and not OS.has_feature("web"):
+        loader=preload("res://road_stream.gd").new()
     terrain=land
     road.shader=ROAD
     road.set_shader_parameter("grain",detail)
@@ -55,30 +62,45 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
 
 func sync(geo:GEO,air:Dictionary) -> void:
     if terrain==null:return
-    landmarks.sync(geo,air)
     decks.sync(geo,air)
+    landmarks.sync(geo,air)
     islands.sync(geo,air)
     railway.sync(geo,air,terrain)
     var batch_budget:=82 if first else (5 if compact else 14)
     var budget:=13 if first else 1 if compact else 3
-    var candidates:=[]
-    var retained:={}
-    for entry in neighbours.get(Vector2i(floori(geo.lon*4.),floori(geo.lat*4.)),[]):
-        var cost:=geo.delta(entry.lat,entry.lon,geo.alt,false).length()-float(entry.radius)
-        if cost<(12600. if compact else 23600.):
-            candidates.append([cost,entry.key])
-        if cost<=(15800. if compact else 25800.):retained[entry.key]=true
-    for key in districts.keys():
-        districts[key].visible=false
-        if not retained.has(key):
-            districts[key].queue_free()
-            districts.erase(key)
-    candidates.sort_custom(func(a,b):return a[0]<b[0])
+    # Civil pages live in the same horizontal tangent frame as the
+    # aircraft. A new camera angle alone cannot move any tile into range.
+    var anchor:=Vector2(geo.lon,geo.lat)
+    if anchor!=last_anchor:
+        last_anchor=anchor
+        candidates.clear()
+        var retained:={}
+        for entry in neighbours.get(Vector2i(floori(geo.lon*4.),floori(geo.lat*4.)),[]):
+            var cost:=geo.delta(entry.lat,entry.lon,geo.alt,false).length()-float(entry.radius)
+            if cost<(12600. if compact else 23600.):
+                candidates.append([cost,entry.key])
+                retained[entry.key]=true
+            elif cost<=(15800. if compact else 25800.):retained[entry.key]=false
+        # Do not hide and re-show the whole active subtree every frame.
+        # Only a tile in the hysteresis ring remains resident but hidden.
+        for key in districts.keys():
+            if not retained.has(key):
+                districts[key].queue_free()
+                districts.erase(key)
+            elif not retained[key]:districts[key].visible=false
+        candidates.sort_custom(func(a,b):return a[0]<b[0])
+    if loader!=null:
+        loader.drain(3 if compact else 6)
+        # Reading and inflating a page now uses idle CPU cores. Permit
+        # two more requests ahead of the upload budget to hide I/O.
+        budget+=1 if compact else 2
     var birth:=1
     for v in candidates:
         var key:String=v[1]
         if not districts.has(key) and birth>0:
             var region:=DISTRICT.new()
+            region.loader=loader
+            region.materials=materials
             region.rail_clearance=railway.clearance.get(key,{})
             region.replaced=landmarks.replacements.get(key,{})
             add_child(region)
@@ -102,4 +124,10 @@ func sync(geo:GEO,air:Dictionary) -> void:
         road.set_shader_parameter("scales",Vector2(geo.east_scale,geo.north_scale))
         road.set_shader_parameter("latitude_factor",tan(deg_to_rad(geo.lat))*.5*PI/180.)
         for key in ["night","extinction","haze"]:road.set_shader_parameter(key,air[key])
+        var wet:float=air.surface_wetness.call(geo.lon,geo.lat) if air.has("surface_wetness") else 0.
+        road.set_shader_parameter("rain",wet)
+        materials.sample(tan(deg_to_rad(geo.lat))*.5*PI/(180.*geo.north_scale),air,wet)
     first=false
+
+func _exit_tree()->void:
+    if loader!=null:loader.close()
