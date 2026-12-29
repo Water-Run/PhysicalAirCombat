@@ -2,7 +2,7 @@
 """Keep generated trees out of the built footprints of the municipal archive.
 
 This is a sparse visual exclusion mask, separate from the ground/contact
-model. Building and rail data are © OpenStreetMap contributors, ODbL.
+model. Building, road and rail data are © OpenStreetMap contributors, ODbL.
 """
 import argparse
 from collections import defaultdict
@@ -18,6 +18,7 @@ from rasterio.features import rasterize
 from rasterio.transform import from_bounds
 
 from civic_geometry import scales
+from road_corridors import GRID, PITCH, rails, roads
 from strait_pages import WIDTH,HEIGHT,WEST,SOUTH,CITY,ROOT,Pages
 
 DIV,EDGE = 8,1024
@@ -63,25 +64,89 @@ def cutouts():
     return masks
 
 
+def right_of_way(xz, width, margin=3.5):
+    """Split chords before clipping to preserve diagonal tree lines.
+
+    Distances are expressed in the common strait frame. Only surface
+    segments from the final WL01/RR02 data may reserve a right of way.
+    No buried itinerary is cleared above the tunnel.
+    """
+    xz = np.asarray(xz, dtype=float)
+    if not len(xz):
+        return np.empty((0,4))
+    delta = xz[:,1]-xz[:,0]
+    radius = np.broadcast_to(.5*np.asarray(width)+margin, (len(xz),))
+    count = np.maximum(1, np.ceil(np.linalg.norm(delta, axis=1)/9.).astype(int))
+    i = np.repeat(np.arange(len(xz)), count)
+    t = np.arange(len(i)) - (np.cumsum(count)-count)[i]
+    step = delta/count[:,None]
+    mid = xz[i,0]+(t[:,None]+.5)*step[i]
+    # The mask also receives half a texel of conservative padding from
+    # bilinear filtering in woodland.gdshader. Keeping each subdivision
+    # shorter than a texel avoids boxing in whole diagonal bridge spans.
+    half = radius[i,None]+np.abs(step[i])*.5
+    centres = (mid/(GRID*[1.,-1.])+[119.-WEST,26.-SOUTH])*DIV
+    span = half*DIV/GRID
+    return np.column_stack((centres-span, centres+span))
+
+
+def transport(registers):
+    # Group short chords before vectorizing, but bound the temporary
+    # arrays. Use actual street widths and railway gauges.
+    lines, widths = [], []
+    for record in registers:
+        for coords, width, _, _ in roads(CITY,record["key"]):
+            lines.append(coords)
+            widths.append(width)
+        if len(lines)>96:
+            yield right_of_way(np.concatenate(lines),np.concatenate(widths))
+            lines.clear()
+            widths.clear()
+    if lines:
+        yield right_of_way(np.concatenate(lines),np.concatenate(widths))
+    for coords, width, _ in rails(CITY):
+        yield right_of_way(coords,width)
+    # Cover the flared approach to every portal, including entrances
+    # on minor streets which fall outside the coarse highway mask.
+    with (CITY/"portals.batches").open("rb") as f:
+        magic,n = struct.unpack("<4sI",f.read(8))
+        if magic!=b"TP01":raise ValueError("Missing tunnel entrances")
+        for _ in range(n):
+            x,z,count = struct.unpack("<iiI",f.read(12))
+            rows = np.fromfile(f,"<f4",count*16).reshape(count,16)
+            centre = rows[:,[3,11]]+np.array([x+.5,z+.5])*PITCH
+            axis = rows[:,[0,8]].astype(float)
+            ends = np.stack((centre-34.*axis,centre+6.*axis),axis=1)
+            yield right_of_way(ends,rows[:,12],6.)
+        if f.read(1):raise ValueError("Trailing portal records")
+
+
+def reserve(pieces, bounds):
+    if not len(bounds):return
+    for i in range(max(0,floor(bounds[:,0].min())),min(SX,floor(bounds[:,2].max())+1)):
+        active = bounds[(bounds[:,0]<i+1)&(bounds[:,2]>=i)]
+        if not len(active):continue
+        for j in range(max(0,floor(active[:,1].min())),min(SY,floor(active[:,3].max())+1)):
+            rows = active[(active[:,1]<j+1)&(active[:,3]>=j)]
+            if len(rows):
+                local = rows-[i,j,i,j]
+                pieces[i,j].append(np.clip(np.floor(local*EDGE),0,EDGE-1).astype(np.int16))
+
+
 def build(dst):
-    pages = Pages(b"TC01",EDGE,1,DIV)
+    pages = Pages(b"TF01",EDGE,1,DIV)
     masks = cutouts()
     registers = json.loads((CITY/"districts.json").read_text("utf8"))
     pieces = defaultdict(list)
     for record in registers:
-        bounds = lots(record)
-        if not len(bounds):continue
-        for i in range(max(0,floor(bounds[:,0].min())),min(SX,floor(bounds[:,2].max())+1)):
-            for j in range(max(0,floor(bounds[:,1].min())),min(SY,floor(bounds[:,3].max())+1)):
-                rows = bounds[(bounds[:,0]<i+1)&(bounds[:,2]>=i)&(bounds[:,1]<j+1)&(bounds[:,3]>=j)]
-                if len(rows):
-                    local = rows-[i,j,i,j]
-                    pieces[i,j].append(np.clip(np.floor(local*EDGE),0,EDGE-1).astype(np.int16))
+        reserve(pieces,lots(record))
+    for chunks in transport(registers):
+        reserve(pieces,chunks)
     for i,j in sorted(set(masks)|set(pieces)):
         tile = np.zeros((EDGE,EDGE),np.uint8)
         if (i,j) in pieces:
             # Rectangle additions via the four corners of a difference
-            # image. The resulting atlas grows only where there are lots.
+            # image. Unpopulated cells need no primitive-by-primitive rasterizer.
             x0,y0,x1,y1 = np.concatenate(pieces[i,j]).T
             sums = np.zeros((EDGE+1,EDGE+1),np.int32)
             for x,y,v in ((x0,y0,1),(x0,y1+1,-1),(x1+1,y0,-1),(x1+1,y1+1,1)):

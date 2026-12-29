@@ -65,5 +65,6 @@ revetments, tidal mud and salt marshes. It does not set the shoreline
 elevation or the water collision boundary.
 
 The tree-clearance.grid mask is built offline from the same municipal
-footprints, building estimates, airport reserves and landmark boundaries.
+footprints, building estimates, airport reserves, landmark boundaries,
+arterial and transit pavements, surface tracks and tunnel approaches.
 It limits procedural vegetation only. See tools/tree_clearance.py.
