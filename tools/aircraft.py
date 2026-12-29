@@ -337,10 +337,34 @@ def exterior_sections(profiles):
         model = source.stem
         assert model in profiles
         shell = json.loads(source.read_text(encoding="utf8"))
-        barrel = shell["barrel"]
-        a,b = [next(i for i,r in enumerate(barrel) if r[0]==seam) for seam in shell["seams"]]
-        arrays = dict(nose=barrel[:a+1],keel=barrel[a:b+1],aft=barrel[b:],
-                      fin=shell["fin"])
+        # Some legacy airframes have a measured tail profile but only
+        # approximate fuselage boxes. Do not manufacture a new barrel.
+        arrays={}
+        if shell.get("tailOnly"):
+            assert {"fin","rudder","tailplane","tailPin","tailSlope"} <= shell.keys()
+            assert "barrel" not in shell
+        else:
+            barrel = shell["barrel"]
+            a,b = [next(i for i,r in enumerate(barrel) if r[0]==seam) for seam in shell["seams"]]
+            arrays.update(nose=barrel[:a+1],keel=barrel[a:b+1],aft=barrel[b:])
+        # Put cell boundaries at the bearings. Without these the last
+        # moving rib twists back into a neighbouring fixed fin section.
+        fin_rows=list(shell["fin"])
+        hinge=shell.get("rudder",[.74,2.55,9.18])
+        gap=[]
+        if "rudderClearance" in shell:
+            mount=next(row for row in shell["tailplane"] if row[0]==fin_rows[0][3])
+            lower,upper=shell["rudderClearance"]
+            gap=[mount[3]-lower,mount[3]+upper]
+            assert hinge[1]<gap[0]<gap[1]<hinge[2]
+        for height in [*hinge[1:],*gap]:
+            for i,(low,high) in enumerate(zip(fin_rows,fin_rows[1:])):
+                if low[0]<height<high[0]:
+                    ratio=(height-low[0])/(high[0]-low[0])
+                    fin_rows.insert(i+1,[height]+[u+(v-u)*ratio for u,v in zip(low[1:],high[1:])])
+                    break
+        assert fin_rows[0][0]<=hinge[1]<hinge[2]<=fin_rows[-1][0]
+        arrays["fin"]=fin_rows
         if "tailplane" in shell:arrays["horizontal"]=shell["tailplane"]
         else:assert profiles[model]["form"] in fleet.NO_TAIL
         if shell.get("ventral"):
@@ -383,15 +407,15 @@ def exterior_sections(profiles):
             out.append("        };")
         tail=shell.get("tailPin",[.79,1.25,16.55])
         slope=shell.get("tailSlope",-.12)
-        hinge=shell.get("rudder",[.74,2.55,9.18])
         joint=", ".join(val(x) for x in tail)
         fin=", ".join(val(x) for x in hinge)
-        horizontal="        case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.,{"+joint+"},"+val(slope)
+        horizontal="{horizontal,Horizontal,{},id==StabL?-1.:1.,{"+joint+"},"+val(slope)
         if "elevatorSweep" in shell:
             horizontal+=",{},{}, "+val(shell["elevatorSweep"])
+        horizontal+="}"
         fittings="".join("result."+key+"="+key+";" for key in ("ventral","dorsal_duct") if key in arrays)
-        out.extend([
-            "        switch(id){",
+        out.append("        switch(id){")
+        if "nose" in arrays:out.extend([
             ("        case Nose:{ ShellProfile result{nose};result.dorsal_duct=probe;return result; }"
              if "probe" in arrays else "        case Nose:return {nose};"),
             ("        case Keel:{ ShellProfile result{keel};result.dorsal_duct=ventral_tank;return result; }"
@@ -400,7 +424,13 @@ def exterior_sections(profiles):
              if "sponson" in arrays else "        case Keel:return {keel};"),
             ("        case Tail:{ ShellProfile result{aft};"+fittings+"return result; }"
              if fittings else "        case Tail:return {aft};"),
-            *([horizontal+"};"] if "horizontal" in arrays else [])])
+            ])
+        if "horizontal" in arrays:
+            cases="        case StabL:case StabR:"
+            if "tailSweep" in shell:
+                assert "elevatorSweep" not in shell
+                out.append(cases+"{ ShellProfile result"+horizontal+";result.tail_sweep="+val(shell["tailSweep"])+";return result; }")
+            else:out.append(cases+"return "+horizontal+";")
         if "nacelle" in arrays:
             out.append("        case MotorL:case MotorR:return {nacelle,Body,spec.units[id-MotorL].point,id==MotorL?-1.:1.};")
             count=profiles[model]["engine_count"]
@@ -414,7 +444,11 @@ def exterior_sections(profiles):
         if "gear_pod" in arrays:
             out.append("        case RootL:case RootR:return {gear_pod,Body,{(id==RootL?-1.:1.)*spec.main_y_m,0.,0.}};")
         sides="case FinL:case FinR:" if profiles[model]["form"] in fleet.FINS else "case FinL:"
-        out.append("        "+sides+"return {fin,Upright,{},id==FinL?-1.:1.,{},0.,{"+fin+"}};")
+        profile="{fin,Upright,{},id==FinL?-1.:1.,{},0.,{"+fin+"}}"
+        if gap:
+            out.append("        "+sides+"{ ShellProfile result"+profile+";result.rudder_gap={"+
+                       ", ".join(val(x) for x in gap)+"};return result; }")
+        else:out.append("        "+sides+"return "+profile+";")
         if "tip" in arrays:
             out.append("        case WingL:case WingR:return {tip,Upright,{},id==WingL?-1.:1.};")
         out.extend(["        default:break;", "        }", "    }"])

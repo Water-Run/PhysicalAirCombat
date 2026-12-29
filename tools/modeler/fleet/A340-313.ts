@@ -1020,6 +1020,9 @@ export class Model {
       const axis = new T.Vector3(side * (b[1] - a[1]), b[0] - a[0], b[2] - a[2]).normalize();
       if (axis.x < 0) axis.negate();
       stab.userData.axis = axis.toArray();
+      // The fixed skin and elevator share the same flexible carrier.
+      const shaft = group(part, "elevator journal");
+      rod(shaft, p.frame, pivot, [side * b[1], b[0], b[2]], .029, .022, 14);
       this.elevators.push({node: stab, axis});
     }
     // The rib faces at the ends of the tail's foils blend into the skin normals the same way.

@@ -101,7 +101,30 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
     const bool pod=(id==RootL || id==RootR) && shell.axis==ShellProfile::Body &&
                    spec.plan.wheel_fairing(std::abs(shell.origin.x));
     const auto bearing=pod?rail.offset(spec.plan,{shell.origin.x,0.,spec.main_x_m}):Vec{};
-    auto pose=[&](Vec p){
+    const bool tail=id==StabL || id==StabR;
+    const bool fin=id==FinL || id==FinR;
+    const bool split=fin || (tail && shell.elevator_sweep!=0.);
+    Vec pin{},axis{};
+    if(tail){
+        pin=shell.tail_pin;
+        pin.x*=shell.side;
+        const double sweep=split?shell.elevator_sweep:shell.tail_sweep;
+        axis=Vec{1.,shell.side*shell.tail_slope,shell.side*sweep}.normalized();
+    }else if(fin){
+        // The generator includes both bearings as section boundaries.
+        const auto bearing=[&](double y){
+            auto it=std::find_if(rows.begin(),rows.end(),[&](const auto& r){return r.station>=y;});
+            const auto& r=it==rows.end()?rows.back():*it;
+            return Vec{shell.side*r.shift,y,std::lerp(r.low,r.high,shell.rudder.x)};
+        };
+        pin=bearing(shell.rudder.y);
+        axis=(bearing(shell.rudder.z)-pin).normalized();
+    }
+    auto hinge_fraction=[&](const ShellProfile::Section& r){
+        const double t=fin?(r.station-pin.y)/axis.y:(r.station*shell.side-pin.x)/axis.x;
+        return saturate((pin.z+t*axis.z-r.low)/(r.high-r.low));
+    };
+    auto pose=[&](Vec p,bool moving){
         auto q=(pod?p+bearing:structure.material_point(id,p))+load;
         if((id==MotorL || id==MotorR) && structure.spec().id=="F-15C" && p.z<eagle::cowl_pivot.z){
             const double lower=saturate((.726-p.y)/1.352);
@@ -109,27 +132,12 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
             const auto anchor=eagle::cowl_pivot;
             q=anchor+rotate(q-anchor,{1,0,0},-structure.cowl(id-MotorL)*eagle::cowl_travel);
         }
-        if(id==StabL || id==StabR){
-            Vec pin=shell.tail_pin;
-            pin.x*=shell.side;
-            const Vec axis=Vec{1.,shell.side*shell.tail_slope,shell.side*shell.elevator_sweep}.normalized();
-            if(shell.elevator_sweep==0. || (std::abs(p.x)>=std::abs(pin.x) &&
-                                          p.z>pin.z+(p.x-pin.x)*axis.z/axis.x))
-                q=pin+rotate(q-pin,axis,rail.elevator.angle);
-            if(shell.elevator_sweep!=0.)q.y+=structure.tail_displacement();
-        }else if(id==FinL || id==FinR){
-            const auto on_hinge=[&](double y){
-                for(size_t k=1;k<rows.size();++k)if(rows[k].station>=y){
-                    auto a=rows[k-1],b=rows[k];
-                    const auto t=(y-a.station)/(b.station-a.station);
-                    return Vec{shell.side*std::lerp(a.shift,b.shift,t),y,
-                        std::lerp(std::lerp(a.low,a.high,shell.rudder.x),std::lerp(b.low,b.high,shell.rudder.x),t)};
-                }
-                return Vec{rows.back().shift*shell.side,y,rows.back().high};
-            };
-            const Vec pin=on_hinge(shell.rudder.y),axis=(on_hinge(shell.rudder.z)-pin).normalized();
-            if(p.y>shell.rudder.y && p.y<shell.rudder.z && p.z>pin.z+axis.z*(p.y-pin.y)/axis.y)
-                q=pin+rotate(q-pin,axis,rail.rudder.angle);
+        if(tail){
+            if(moving)q=pin+rotate(q-pin,axis,rail.elevator.angle);
+            q.y+=structure.tail_displacement();
+        }else if(fin){
+            if(moving)q=pin+rotate(q-pin,axis,rail.rudder.angle);
+            if(spec.tailplane_fins)q.y+=structure.tail_displacement();
         }
         return q;
     };
@@ -137,16 +145,27 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
         const auto& a=rows[index-1];const auto& b=rows[index];
         const auto length=std::max({part.half.x,part.half.y,part.half.z});
         const int divisions=damage.lost?std::clamp(int(std::ceil(6.*(b.station-a.station)/length)),1,12):1;
+        // Split each active section at the straight hinge. Adjacent fixed
+        // and moving cells may share a rest point, but not its deflection.
+        const bool span=split && (fin?a.station>=shell.rudder.y && b.station<=shell.rudder.z:
+                                     a.station>=std::abs(pin.x));
+        const bool opening=fin && a.station>=shell.rudder_gap[0] && b.station<=shell.rudder_gap[1];
+        const double cut_a=span?hinge_fraction(a):0.,cut_b=span?hinge_fraction(b):0.;
         for(int row=0;row<divisions;++row)for(int j=0;j<strips;++j){
+            const bool leaf=span && j==strips-1;
+            if(leaf && opening)continue;
             const int layers=damage.lost?4:1;
             for(int layer=0;layer<layers;++layer){
                 SkinCell cell;
                 Vec center{};
                 for(int bit=0;bit<8;++bit){
-                    const double u=-1.+2.*(j+(bit&1))/strips;
+                    const int edge=j+(bit&1);
+                    const double u=-1.+2.*edge/strips;
                     const double v=-1.+2.*(layer+((bit>>1)&1))/layers;
                     const double t=(row+((bit>>2)&1))/double(divisions);
-                    auto l=shell.point(a,u,v),r=shell.point(b,u,v);
+                    const bool before_trailing=span && edge<strips;
+                    auto l=shell.point(a,before_trailing?-1.+edge*cut_a:u,v);
+                    auto r=shell.point(b,before_trailing?-1.+edge*cut_b:u,v);
                     cell.point[bit]=l+(r-l)*t;
                     center+=cell.point[bit]*.125;
                 }
@@ -162,7 +181,7 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
                     if(rail.hole(span_cells-1,std::min(depth_cells-1,int(chord*depth_cells))))continue;
                 }
                 if(shell.axis!=ShellProfile::Body)cell.chord_bit=1;
-                for(auto& q:cell.point)q=pose(q);
+                for(auto& q:cell.point)q=pose(q,leaf || (tail && !split));
                 cell.fit(id);
                 cells.push_back(cell);
             }

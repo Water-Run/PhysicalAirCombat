@@ -480,12 +480,16 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     }
     aero.twist_torque_nm={};
     aero.sectional=true;
+    const auto circuit=[&](int side){
+        return saturate((std::max(sys.hydraulic[side],sys.hydraulic[1-side]*.791)-.08)/.85);
+    };
+    const double ram_pressure[2]={circuit(0),circuit(1)};
     for(int side=0;side<2;++side){
         frame_rails(side,flex,sweep);
         auto& wing=lifting_[side];
         const double sign=side?1.:-1.;
         const double port=-sign;
-        const double supply=saturate((std::max(sys.hydraulic[side],sys.hydraulic[1-side]*.791)-.08)/.85);
+        const double supply=ram_pressure[side];
         double inner=0.,outer=0.;
         for(int j=0;j<=section_count;++j){
             const double ribs=wing.edge[j].hinge;
@@ -557,7 +561,13 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         const double arm_sign=spec_.canard?1.:-1.;
         if(!elevons)drive(wing.elevator,arm_sign*a.pitch+port*differential*a.roll,elevator_stop,1.57,
               parts_[StabL+side].integrity(),.097,.443,supply,.028*alpha);
-        drive(wing.rudder,a.yaw,rudder_stop,1.46,parts_[fin].integrity(),.039,.241,supply,.074*beta);
+        // A single fin has one shaft. Two equal-area rams share its torque
+        // even when supply pressures differ. Mirror the solved state to
+        // both telemetry rails, which each account for half of its work.
+        if(spec_.twin_fin || side==0){
+            const double feed=spec_.twin_fin?supply:.5*(ram_pressure[0]+ram_pressure[1]);
+            drive(wing.rudder,a.yaw,rudder_stop,1.46,parts_[fin].integrity(),.039,.241,feed,.074*beta);
+        }else wing.rudder=lifting_[0].rudder;
         wing.actuator_watts=wing.aileron.power+wing.flap.power+wing.slat.power+
                             wing.elevator.power+wing.rudder.power*(spec_.twin_fin?1.:.5);
         const auto flap=elevons?0.:std::clamp(wing.flap.angle/flap_stop,0.,1.);

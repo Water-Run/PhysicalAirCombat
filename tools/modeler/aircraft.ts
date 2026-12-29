@@ -6,6 +6,7 @@ import {contourPanel,openSlot,openWell,handed,noseOpening,noseWell,stationBottom
 import {tigerWell} from "./tigershark_well";
 import {hull,smoothLoft} from "./sections";
 import fulcrum from "../../data/shells/MiG-29A.json";
+import tigershark from "../../data/shells/F-20.json";
 import {bayEdge,deck,extension,exhaust,gearSkin,intakeRows} from "./fulcrum";
 import {canopy} from "./canopy";
 import fleet from "../../data/fleet.json";
@@ -499,20 +500,20 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
   const lamp=bulb(endcap,side<0?p.port:p.starboard,[side*(mig?-.007:.024),.021,(tip[1]-tip[2])*.5+.064],[mig?.033:.043,.031,.062],12);
   lamp.userData.live=true;
   anim.push(s=>{lamp.visible=s.lamps;});
-  const horizontal:Rib[]=mig?fulcrum.tailplane as Rib[]:shark?[
-    [.38,2.94,4.94,.020,.122],[.78,3.00,4.90,.020,.114],[1.06,3.16,4.86,.007,.092],
-    [2.304,4.341,4.807,-.067,.046],
-  ]:[
+  const tail=mig?fulcrum:shark?tigershark:null;
+  const horizontal:Rib[]=tail?tail.tailplane as Rib[]:[
     [.524,3.383,5.237,.071,.115],[.98,3.732,5.21,.041,.084],
     [2.15,4.638,5.146,-.042,.027],
   ];
-  const pivot:V=[0,horizontal[0][3],mig?fulcrum.tailPin[2]:shark?4.001:4.388];
+  const pivot:V=tail?[side*tail.tailPin[0],tail.tailPin[1],tail.tailPin[2]]:[0,horizontal[0][3],4.388];
   if(shark)rod(stab,p.plain,[side*.34,.020,4.001],[side*.50,.020,4.001],.085,.068,14);
   const movable=group(stab,"stabilator",pivot);
+  const spindle=new T.Vector3(1,side*(tail?.tailSlope??0),0).normalize();
+  movable.userData.axis=spindle.toArray();
   foil(movable,p.tail,horizontal,side,{pivot,uvScale:horizontal.at(-1)![0]});
   anim.push(s=>{
-    movable.rotation.x= -.406*s.pitch-(mig?.084:0)*side*s.roll;
-    movable.rotation.z=s.tailFlex*side/(mig?fulcrum.tailplane.at(-1)![0]:2.3);
+    movable.setRotationFromAxisAngle(spindle,-.406*s.pitch-(mig?.084:0)*side*s.roll);
+    movable.position.y=pivot[1]+s.tailFlex;
   });
   if(mig){
     // A single fairing seats the bottom edge of the fin on the engine
@@ -542,14 +543,13 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
 }
 
 function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:Animate[]) {
-  const ribs:Rib[]=mig?fulcrum.fin as Rib[]:p.id==="F-20"?[
-    [.36,1.56,4.90,0,.190],[.875,2.372,4.798,0,.145],[1.484,2.832,4.678,0,.101],
-    [2.625,3.547,4.329,0,.067],
-  ]:[
+  const tail=mig?fulcrum:p.id==="F-20"?tigershark:null;
+  const ribs:Rib[]=tail?tail.fin as Rib[]:[
     [.239,1.886,5.531,0,.2],[.712,2.694,5.419,0,.153],
     [1.231,3.269,5.228,0,.129],[2.49,4.111,4.832,0,.076],
   ];
-  const max=ribs.at(-1)![0], split=mig?fulcrum.rudder[0]:.752;
+  const max=ribs.at(-1)![0];
+  const [split,lower,upper]=tail?.rudder??[.752,ribs[0][0],max-.08];
   if(!mig && p.id==="F-20"){
     // 82-0062 has a narrow, open scoop at the front of the fin base.
     // Return the rolled lip into the duct rather than leaving a view
@@ -584,7 +584,7 @@ function verticalTail(parent:T.Group,p:Paints,mig:boolean,side:number,animate:An
     }
   }
   const mat=p.fins[side>0 ? 1:0];
-  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,mig?fulcrum.rudder[1]:p.id==="F-20"?.865:ribs[0][0],mig?fulcrum.rudder[2]:max-.08);
+  const rudder=verticalHinge(parent,mat,p.steel,ribs,side,split,lower,upper);
   const axis=new T.Vector3(...rudder.userData.axis);
   animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.417*s.yaw);});
   if(mig){

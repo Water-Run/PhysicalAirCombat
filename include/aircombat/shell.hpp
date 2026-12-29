@@ -27,6 +27,10 @@ struct ShellProfile {
     double elevator_sweep{};
     std::span<const Section> dorsal_duct{};
     std::span<const Section> sponson{};
+    // All-moving surfaces may have a swept spindle without a fixed carrier.
+    double tail_sweep{};
+    // A split rudder leaves the horizontal stabilizer free to pass through.
+    std::array<double,2> rudder_gap{};
     explicit operator bool()const{return !rows.empty();}
     static ShellProfile lookup(const Airframe& spec,int id);
     void bounds(Vec& center,Vec& half)const;

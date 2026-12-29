@@ -217,7 +217,7 @@ function twinFins(parts:T.Group[],p:AnteiFinish,actions:Animate[]){
     // A common shaft carries the sections above and below the horizontal
     // stabilizer. Break the skin at the tailplane instead of intersecting it.
     const mounting=shape.tailplane.find(r=>r[0]===foot[3])!;
-    for(const [a,b] of [[lo+.024,mounting[3]-.33],[mounting[3]+.332,hi-.024]]){
+    for(const [a,b] of [[lo+.024,mounting[3]-shape.rudderClearance[0]],[mounting[3]+shape.rudderClearance[1],hi-.024]]){
       const pivot=vec(base).addScaledVector(axis,(a-lo)/axis.y);
       const u=group(fin,"rudder",pivot.toArray());
       u.userData.axis=axis.toArray();u.userData.bearing=axis.clone().multiplyScalar((b-a)/axis.y).toArray();

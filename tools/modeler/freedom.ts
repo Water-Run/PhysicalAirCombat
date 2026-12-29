@@ -11,6 +11,7 @@ import {equipment} from "./aircraft";
 import {smoothLoft} from "./sections";
 import {ejectionSeat,jetPipe,landingGear,stores,type Animate,type JetPose} from "./mechanics";
 import fleet from "../../data/fleet.json";
+import tail from "../../data/shells/F-5A.json";
 import plans from "../../data/planforms.json";
 
 const spec=fleet["F-5A"];
@@ -291,12 +292,11 @@ export class Freedom {
       const height=section[3]-section[4]*.4-where[1];
       this.animate.push(stores(Math.abs(where[0])<=array[seam][0]?root:tip,p,side,k,where,k===1,height));
     }
-    const pivot:V=[side*.76,-.211,4.425];
+    const pivot:V=[side*tail.tailPin[0],tail.tailPin[1],tail.tailPin[2]];
     rod(this.parts[9+i],p.plain,[side*.48,-.198,4.425],[side*.64,-.206,4.425],.075,.058,14);
     const plane=group(this.parts[9+i],"stabilator",pivot);
-    plane.userData.axis=[1,-side*.0699,side*.033];
-    const stabilator:Rib[]=[[.48,3.16,5.14,-.198,.128],[.76,3.218,5.110,-.211,.122],[.96,3.350,5.086,-.225,.111],
-      [1.406,3.644,5.044,-.257,.088],[2.081,4.072,4.984,-.304,.045],[2.159,4.153,4.969,-.309,.031]];
+    plane.userData.axis=[1,side*tail.tailSlope,side*tail.tailSweep];
+    const stabilator=tail.tailplane as Rib[];
     foil(plane,p.tail,stabilator,side,{pivot,uvScale:2.256});
     rod(plane,p.frame,[-.02,0,0],[.14,0,0],.038,.038,16);
     const marker=bulb(plane,p.plain,[side*.238,.031,.223],[.054,.039,.211],13);
@@ -305,10 +305,9 @@ export class Freedom {
   fin(){
     const p=this.paint;
     const base=this.parts[11];
-    const ribs:Rib[]=[[.18,2.179,5.374,0,.138],[.455,2.417,5.326,0,.128],
-      [.661,2.729,5.238,0,.123],[1.191,3.114,5.088,0,.103],
-      [1.947,3.672,4.874,0,.077],[2.536,4.042,4.724,0,.043],[2.583,4.093,4.693,0,.037]];
-    verticalHinge(base,p.fins[0],p.frame,ribs,1,.777,.455,2.49);
+    const ribs=tail.fin as Rib[];
+    const [fraction,bottom,topBearing]=tail.rudder;
+    verticalHinge(base,p.fins[0],p.frame,ribs,1,fraction,bottom,topBearing);
     const top=group(base,"cap");
     rod(top,p.stripe,[0,2.527,4.098],[0,2.54,4.604],.034,.029,15);
     const lamp=bulb(base,p.light,[0,2.581,4.368],[.032,.036,.069],12);
