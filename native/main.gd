@@ -46,7 +46,7 @@ var data_root:=""
 var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
-    "frame_limit":0,"vsync":false,"taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
+    "flight_pins":"","frame_limit":0,"vsync":false,"taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
     "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"language":"system","domestic_aliases":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
     "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_view":0,"feedback_life":4,
@@ -238,6 +238,11 @@ func _save_settings()->void:
     driver.gyro=preferences.gyro
     menu_audio.apply(preferences)
     if flight!=null:flight.settings(preferences)
+    if is_instance_valid(hud) and hud.on_glass!=(preferences.touch or OS.has_feature("mobile")):
+        hud.on_glass=preferences.touch or OS.has_feature("mobile")
+        hud.layout()
+        hud.set_aids(hud.on_glass)
+        if is_instance_valid(hud.pause_sheet):hud.move_child(hud.pause_sheet,-1)
     if home!=null and preview_choice!=[preferences.scene_location,preferences.scene_weather,preferences.scene_hour]:
         _pick_view()
         home.redraw_page()
@@ -370,6 +375,7 @@ func _boot()->void:
     command_console.open_requested.connect(_show_commands.bind(false))
     command_console.close_requested.connect(_close_commands)
     home.dsh=dsh
+    home.record_source=tape
     home.open_agent.connect(_open_agent)
     home.plan_changed.connect(_plan_changed)
     home.navigated.connect(func():
@@ -1342,6 +1348,9 @@ func _command(key:String,value:=1.) -> void:
         return
     if flight==null and key!="fullscreen":return
     match key:
+        "dump_flight":
+            var result:Dictionary=await dsh.commands.dispatch("export_flight_dump",{},"ui")
+            _notice("已导出到 exports    "+str(result.get("path","")).get_file() if result.get("ok",false) else str(result.get("error","导出失败")))
         "apply_settings":
             _save_settings()
             if is_instance_valid(hud):hud.apps.legacy()
@@ -1467,6 +1476,7 @@ func _open_agent_settings()->void:
     close_agent_panel()
     if mode==State.LOCAL:_toggle_pause()
     if mode==State.MENU and is_instance_valid(home):
+        home.settings_section="agent"
         home.agent_open=true
         home.flight_options=false
         home.appearance_open=false
@@ -1633,6 +1643,14 @@ func _input(e:InputEvent)->void:
             _toggle_pause()
             return
     var focus_owner:=get_viewport().gui_get_focus_owner()
+    if mode==State.PAUSE and e is InputEventKey and focus_owner is LineEdit and focus_owner.name=="FlightSettingsSearch":
+        if e.pressed and e.keycode==KEY_ESCAPE:
+            if not focus_owner.text.is_empty():
+                focus_owner.clear()
+                focus_owner.text_changed.emit("")
+            else:focus_owner.release_focus()
+            get_viewport().set_input_as_handled()
+        return
     if mode==State.MENU and e is InputEventKey and (focus_owner is LineEdit or focus_owner is TextEdit):return
     if mode==State.MENU and driver.stand_input(e):
         get_viewport().set_input_as_handled()

@@ -13,7 +13,7 @@ const MAGIC:=0x33434150
 const HZ:=120
 const LIMIT:=64*1024*1024
 const CONFIG:=["aircraft","runway","scenario","weather","loadout","stations","fuel","assist","assistLevel",
-    "centerTank","wingTanks","externalFuel",
+    "centerTank","wingTanks","externalFuel","finalDistanceM",
     "hour","seed","weatherSeed","cover","rain","humidity","players","opponent","wingman","opposingWingman","temperature","wind_north","wind_east","pressure","pressure_msl",
     "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection",
@@ -67,8 +67,9 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
         safe.duelLayout=int(config.get("duelLayout",1))
     if config.get("airStart") is Dictionary:
         var start:={}
-        for k in ["height","speed","lateral","trail","step","separation","offset"]:
+        for k in ["height","speed","lateral","trail","step","separation","offset","latitude","longitude","heading"]:
             if _number(config.airStart.get(k)):start[k]=config.airStart[k]
+        if config.airStart.get("seaLevel") is bool:start.seaLevel=config.airStart.seaLevel
         safe.airStart=start
     var stamp:=Time.get_datetime_string_from_system().replace(":","-")
     var folder:=ProjectSettings.globalize_path(root)

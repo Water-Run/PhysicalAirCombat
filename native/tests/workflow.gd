@@ -31,6 +31,9 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
+    if "--settings-pages-qa" in app.arguments:
+        await _settings_pages()
+        return
     if "--presentation-qa" in app.arguments:
         await _presentation()
         return
@@ -242,7 +245,7 @@ func run(subject:Node) -> void:
         await grab("settings")
         app.home.shelf.query.text="黑视"
         app.home.shelf.render()
-        ensure(app.home.shelf.first=="view:all_vision","deep setting search blackout")
+        ensure(app.home.shelf.first=="crew:all_vision","deep setting search blackout")
         app.home._pick_entry(app.home.shelf.first)
         ensure(app.home.focused_setting=="all_vision","focus setting highlight")
         app.home.shelf.query.text="物理模拟频率"
@@ -253,7 +256,7 @@ func run(subject:Node) -> void:
         ensure(app.home.shelf.first=="labels/0:only_tracks","deep setting search tracks")
         app.home.shelf.query.text="DSH"
         app.home.shelf.render()
-        ensure(app.home.shelf.first=="agent:mcp_mode","deep setting search DSH console")
+        ensure(app.home.shelf.first=="mcp:mcp_mode","deep setting search DSH console")
         app.home.searches[3]=""
         app.home.focused_setting=""
         app.home._pick_entry("agent")
@@ -525,6 +528,44 @@ func run(subject:Node) -> void:
 # as a player and use the saved result stream for every camera frame.
 # Measure the visible flight and the recorder together. Use the monotonic
 # wall clock, including any stalls that were too long for a process delta.
+func _settings_pages()->void:
+    var h=app.home
+    h._navigate(3)
+    var groups:=[]
+    for row in h.PREFS:
+        if row[1] not in groups:groups.append(row[1])
+        if row[0]=="inputs":continue
+        h._pick_entry(row[0])
+        await grab("prefs-"+row[0],5)
+        if row[0]=="labels":continue
+        if not ensure(h.section==3 and h._active_settings()==row[0],"setting detail "+str(row)):return
+    if not ensure(groups==["界面","控制","视听","模拟","智能体","通用"],"settings groups"):return
+    h._navigate(0)
+    var plan:Dictionary=await app.dsh.commands.line("Set-FlightPlan -Scenario 0 -Aircraft B737-800 -Latitude 25.986286 -Longitude 119.377978 -StartHeading 125 -HeightPreset cruise -SpeedPreset cruise")
+    if not ensure(plan.ok,"map profile"):return
+    h.primary.pressed.emit()
+    for i in 3600:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover) and app.frame.tick>40:break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL,"local dump"):return
+    app._toggle_pause()
+    var mark:int=app.frame.tick
+    await grab("prefs-dump",4)
+    if not ensure(app.hud.pause_sheet.find_child("DumpFlight",true,false)!=null,"dump button"):return
+    var result:Dictionary=await app.dsh.commands.line("Export-FlightDump")
+    if not ensure(result.ok,"export latest "+str(result)):return
+    var copy=preload("res://flight_tape.gd").new()
+    var path:=ProjectSettings.globalize_path("user://exports/"+str(result.path))
+    if not ensure(copy.load_index(path),"cannot read exported flight"):return
+    var start=copy.rerun_config().airStart
+    if not ensure(start.seaLevel and absf(start.longitude-119.377978)<.00001 and start.heading==125. and int(copy.ticks[-1])==mark,"lost map config or frame"):return
+    copy.finish()
+    app._toggle_pause()
+    for i in 6:await get_tree().process_frame
+    if not ensure(app.tape.running and app.frame.tick>mark,"export stopped live recorder"):return
+    print("SETTINGS COMPLETE 6 groups ",h.PREFS.size()," entries, dump ",mark," continued ",app.frame.tick)
+    app._quit()
+
 func _presentation()->void:
     var editor=app.home
     var bus=app.dsh.commands
@@ -560,6 +601,17 @@ func _presentation()->void:
     var sheet=app.hud.pause_sheet
     sheet._quick()
     await grab("pause-timing",5)
+    var cards=sheet.live_sheet
+    if not ensure(cards.controls_count>=58,"incomplete live settings"):return
+    cards.search.text="帧率"
+    cards.search.text_changed.emit("帧率")
+    if not ensure(cards.controls_count==1,"search filter"):return
+    cards.list.get_child(0).get_node("Pin").pressed.emit()
+    await grab("pause-pinned",4)
+    if not ensure(app.preferences.flight_pins=="frame_limit","pin save"):return
+    cards.search.text=""
+    cards.search.text_changed.emit("")
+    if not ensure(cards.list.get_child(0).name=="Setting_frame_limit","pinned order"):return
     var p=sheet.find_child("FrameLimit",true,false)
     if not ensure(p!=null,"quick timing missing"):return
     p.item_selected.emit(editor.FRAME_LIMITS.find(90))
@@ -2041,6 +2093,7 @@ func _overlays()->void:
     console.command.caret_column=4
     for i in 110:console._out("DSH %03d   查看记录"%i)
     await get_tree().process_frame
+    await RenderingServer.frame_post_draw
     var console_bar:VScrollBar=console.transcript.get_v_scroll_bar()
     console_bar.value=192.
     var y:=console_bar.value
@@ -2050,6 +2103,8 @@ func _overlays()->void:
     await grab("overlay-history",4)
     page.console_tab.pressed.emit()
     await get_tree().process_frame
+    await RenderingServer.frame_post_draw
+    print("SHELL caret ",console.command.caret_column," scroll ",y," -> ",console_bar.value)
     if not ensure(console.visible and not agent.visible and console.command.text=="Get-Help" and console.command.caret_column==4 and absf(console_bar.value-y)<2.,"restore shell scroll, command and caret"):return
     await _key(KEY_QUOTELEFT)
     if not ensure(agent.visible and agent.history_open and not console.visible,"history drawer lost on switch"):return

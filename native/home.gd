@@ -125,46 +125,33 @@ func _numeric(key:String,x:float,y:float,w:float,minimum:float,maximum:float,suf
 func _physics_options(x:float,w:float)->void:
     var cell:=(w-14.)*.5
     var b:=x+cell+14.
-    _field_title("飞行员过载耐受",x,199.,cell)
-    _focus_mark("pilotTolerance",x,199.,cell,79.)
-    C.field(page,["标准","85 %","50 %","150 %","250 %","无限"],TOLERANCE.find(config.pilotTolerance),x,229.,cell,49.,
-        func(i):_value("pilotTolerance",TOLERANCE[i]))
-    _field_title("键鼠飞行辅助",b,199.,cell)
-    _focus_mark("assistLevel",b,199.,cell,79.)
-    C.field(page,HELP_NAMES,int(config.assistLevel),b,229.,cell,49.,func(i):_value("assistLevel",i))
-    C.label(page,"过载耐受影响机组意识。无限耐受时机体仍承受实际载荷。",x,290.,w,35.,16,C.MUTED)
-    C.divider(page,x,344.,w)
-    C.label(page,"机体初始状态",x,360.,w,42.,22,C.INK,1)
+    C.label(page,"机体初始状态",x,180.,w,42.,22,C.INK,1)
     var spec:Dictionary=charts[config.aircraft].get("service",{})
     var automatic:bool=config.wearMode>0
-    _focus_mark("wearMode",b,358.,cell,44.)
-    C.field(page,["手动指定","随机状态","随机 · 临近退役"],config.wearMode,b,358.,cell,44.,
+    _focus_mark("wearMode",b,178.,cell,44.)
+    C.field(page,["手动指定","随机状态","随机 · 临近退役"],config.wearMode,b,178.,cell,44.,
         func(i):_value("wearMode",i);redraw_page())
-    _field_title("初始健康度",x,423.,cell)
-    _field_title("部件可靠性",b,423.,cell)
-    _focus_mark("initialHealth",x,423.,cell,76.)
-    _focus_mark("reliability",b,423.,cell,76.)
-    if automatic:C.label(page,"按使用情况抽取",x,453.,cell,46.,17,C.PALE)
-    else:_numeric("initialHealth",x,453.,cell,1.,100.,"%",100.)
-    C.field(page,["绝对可靠","真实","高故障率","极不可靠"],config.reliability,b,453.,cell,46.,
+    _field_title("初始健康度",x,243.,cell)
+    _field_title("部件可靠性",b,243.,cell)
+    _focus_mark("initialHealth",x,243.,cell,76.)
+    _focus_mark("reliability",b,243.,cell,76.)
+    if automatic:C.label(page,"按使用情况抽取",x,273.,cell,46.,17,C.PALE)
+    else:_numeric("initialHealth",x,273.,cell,1.,100.,"%",100.)
+    C.field(page,["绝对可靠","真实","高故障率","极不可靠"],config.reliability,b,273.,cell,46.,
         func(i):_value("reliability",i))
-    _field_title("已飞小时",x,525.,cell)
-    _field_title("设计寿命  ·  "+LABELS.short_name(config.aircraft),b,525.,cell)
-    _focus_mark("lifeHours",x,525.,cell,76.)
-    if automatic:C.label(page,"随机 · 临近退役" if config.wearMode==2 else "随机 · 全寿命区间",x,555.,cell,46.,17,C.PALE)
-    else:_numeric("lifeHours",x,555.,cell,0.,300000.,"h")
+    _field_title("已飞小时",x,345.,cell)
+    _field_title("设计寿命  ·  "+LABELS.short_name(config.aircraft),b,345.,cell)
+    _focus_mark("lifeHours",x,345.,cell,76.)
+    if automatic:C.label(page,"随机 · 临近退役" if config.wearMode==2 else "随机 · 全寿命区间",x,375.,cell,46.,17,C.PALE)
+    else:_numeric("lifeHours",x,375.,cell,0.,300000.,"h")
     var duration:="暂缺" if spec.is_empty() else "%d h   ·   %s"%[int(spec.hours),"估算" if spec.get("estimated",true) else "机型资料"]
-    C.label(page,duration,b,555.,cell,46.,18,C.PALE,2)
-    C.label(page,"寿命影响疲劳和剩余强度。绝对可靠仅关闭随机故障。",x,613.,w,36.,16,C.MUTED)
-    C.divider(page,x,670.,w)
-    _field_title("环境时间速率",x,694.,cell)
-    _focus_mark("environmentRate",x,694.,cell,78.)
-    C.field(page,["静止","0.5 ×","现实 · 1 ×","3 ×","10 ×","60 ×","200 ×"],
-        CLOCK_SPEED.find(config.environmentRate),x,724.,cell,48.,func(i):_value("environmentRate",CLOCK_SPEED[i]))
-    C.button(page,"恢复模拟默认值",x,805.,222.,47.,func():
-        for key in SIM_DEFAULTS:_value(key,SIM_DEFAULTS[key])
+    C.label(page,duration,b,375.,cell,46.,18,C.PALE,2)
+    C.label(page,"寿命影响疲劳和剩余强度。绝对可靠仅关闭随机故障。",x,433.,w,36.,16,C.MUTED)
+    C.divider(page,x,492.,w)
+    C.button(page,"恢复机体默认值",x,524.,222.,47.,func():
+        for key in ["wearMode","initialHealth","reliability","lifeHours"]:_value(key,SIM_DEFAULTS[key])
         redraw_page(),"secondary","renew",16)
-    C.label(page,"变更将在下一次飞行生效",x+249.,805.,w-249.,47.,16,C.PALE)
+    C.label(page,"变更将在下一次飞行生效",x+249.,524.,w-249.,47.,16,C.PALE)
 
 func _pilot_select(x:float,y:float,w:float)->void:
     var field:=C.field(page,["标准","85 %","50 %","150 %","250 %","无限"],
@@ -544,17 +531,30 @@ func _call_to_action(b:Button)->void:
 const DIR=preload("res://directory.gd")
 const EXHIBIT=preload("res://store_manual.gd")
 const PREFS:=[
-    ["view","界面","视角与界面","镜头 视野 红视 黑视 摄影 单位 飞行信息条 主体 残件 机型代号 观察 主页预览 相机 camera view HUD"],
+    ["view","界面","视角与界面","镜头 视野 摄影 单位 飞行信息条 主体 残件 观察 主页预览 camera view HUD"],
     ["language","界面","语言与命名","机型 型号 别名 代号 中文 英语 北约 华约 本国 猛龙 支点 language name NATO"],
     ["appearance","界面","外观","主题色 深浅色 系统 日出日落 IBM 蓝 深色 浅色 皮肤 theme color"],
     ["labels","界面","标记与信息","标签 其他飞机 传感器航迹 仅显示 敌我 距离 屏外 提示 消息 本机 marker labels"],
-    ["media","设备","视听","画面与声音 画面和声音 视场角 画质 分辨率 渲染比例 TAA 体积云 抗锯齿 操纵轴 振动 触屏 陀螺仪 音量 音乐 音效 提示音 声场 FOV audio"],
-    ["physics","飞行","机体与机组","过载 耐受 无限 健康 寿命 飞行员 可靠性 时间速率 辅助 随机 故障 疲劳 环境 初始状态 physics"],
-    ["agent","智能体","LLM 与智能体","LLM AI 大模型 API Key Base URL DeepSeek OpenAI Claude Anthropic Gemini Ollama DSH 内核 多模态 视觉 识图 截屏 智能体 助手 agent"]]
+    ["controls","控制","操纵与辅助","键鼠 操纵轴 陀螺仪 触屏 辅助 增稳"],
+    ["inputs","控制","外设与按键","键盘 轴 校准 摇杆 手柄 热键 按键绑定"],
+    ["media","视听","画面","画面与声音 画面和声音 视听 视场角 画质 分辨率 渲染比例 TAA 抗锯齿 帧率 锁帧 垂直同步"],
+    ["sound","视听","声音","音量 声场 提示音 音乐 配乐 效果 反馈声 audio"],
+    ["physics","模拟","机体","机体与机组 健康 寿命 可靠性 随机 故障 初始状态 physics"],
+    ["crew","模拟","乘员","机组 过载 耐受 飞行员 黑视 红视 振动 位移"],
+    ["environment","模拟","环境","速率 环境时间 昼夜 时间 倍率"],
+    ["agent","智能体","LLM 连接","大模型 API Base URL DeepSeek OpenAI Claude Anthropic Gemini Ollama 视觉 识图"],
+    ["assistant","智能体","内置智能体","工具 温度 系统提示词 截屏 安全 二次确认 飞行助手"],
+    ["mcp","智能体","MCP","本机访问 内置内核 DSH 控制台 命令"],
+    ["data","通用","数据","飞行记录 导出 Dump 回放 调试 日志 数据目录"],
+    ["about","通用","关于","版本 GitHub 项目 仓库 许可 文档 硬件"]]
+var settings_section:="view"
+var record_source:RefCounted
+const REPO:="https://github.com/Water-Run/PhysicalAirCombat"
+
 const SETTING_ITEMS:=[
     ["view:view","界面","视角与界面 · 进入飞行时的镜头","F1 F2 F3 默认镜头 视角 camera view"],
     ["view:units","界面","视角与界面 · 速度与信息条单位","公制 英制 跟随机型 unit"],
-    ["view:all_vision","界面","视角与界面 · 红视和黑视","黑视 红视 第一人称 全部视角 blackout redout"],
+    ["crew:all_vision","模拟","乘员 · 红视和黑视","黑视 红视 第一人称 全部视角 blackout redout"],
     ["view:view_strip","界面","视角与界面 · 底部飞行信息条","信息条 HUD strip Ctrl+Shift+I"],
     ["view:observe_objects","界面","视角与界面 · 观察离架挂载","离架 导弹 观察主体 observer"],
     ["view:observe_attached","界面","视角与界面 · 观察挂架上的挂载","挂架 观察主体"],
@@ -563,7 +563,7 @@ const SETTING_ITEMS:=[
     ["language:localized_names","界面","语言与命名 · 机型语言","原文 原语言 翻译 自由战士"],
     ["language:domestic_aliases","界面","语言与命名 · 本国别名","仅本国机体使用本国别名 其他使用北约 火鸟 猛龙 歼十"],
     ["language:naming","界面","语言与命名 · 机型与挂载代号","北约 华约 中国 代号 别名 NATO"],
-    ["view:external_cabin","界面","视角与界面 · 机外视角的舱内反馈声","真实 座舱 开关声 听音"],
+    ["sound:external_cabin","视听","声音 · 机外视角的舱内反馈声","真实 座舱 开关声 听音"],
     ["view:scene_location","界面","视角与界面 · 主页预览位置","预览 福州 机场 地点"],
     ["appearance:palette","界面","外观 · 深浅色策略","系统 日出日落 浅色 深色 theme palette"],
     ["appearance:accent","界面","外观 · 主题色","IBM 蓝 颜色 皮肤 accent color"],
@@ -583,34 +583,37 @@ const SETTING_ITEMS:=[
     ["labels/2:feedback_view","界面","标记与信息 · 通知视角","左上 仅机外 全部 关闭"],
     ["labels/2:feedback_life","界面","标记与信息 · 停留时间","2秒 4秒 6秒 10秒"],
     ["labels/2:strip_fields","界面","标记与信息 · 底部信息条内容","表速 真空速 马赫 海拔 迎角 过载 燃油"],
-    ["media:quality","设备","视听 · 画面质量","移动端 性能 高画质 精细体积云 quality"],
-    ["media:resolution","设备","视听 · 三维渲染比例","分辨率 缩放 67 80 90 100 115"],
-    ["media:frame_limit","设备","视听 · 帧率上限","不限帧 帧率锁定 开放 FPS frame limit"],
-    ["media:vsync","设备","视听 · 垂直同步","刷新率 撕裂 垂直同步 vsync"],
-    ["media:taa","设备","视听 · 时间抗锯齿","TAA 模糊 抗锯齿"],
-    ["media:axes","设备","视听 · 显示操纵轴","操纵轴 Alt+X axes"],
-    ["media:head_motion","设备","视听 · 座舱振动与过载位移","振动 晃动 过载位移"],
-    ["media:gyro","设备","视听 · 陀螺仪操纵","陀螺仪 倾斜"],
-    ["media:touch","设备","视听 · 触屏控制面板","触屏 虚拟按键"],
-    ["media:fov","设备","视听 · 座舱垂直视场角","FOV 视场角 52 58 64 70 78"],
-    ["media:volume","设备","视听 · 模拟声场音量","音量 静音 volume"],
-    ["media:bgm","设备","视听 · 主题音乐","音乐 bgm"],
-    ["media:ui_gain","设备","视听 · 界面提示音","提示音 UI音效"],
-    ["physics:pilotTolerance","飞行","机体与机组 · 飞行员过载耐受","G力 过载 无限 耐受 昏迷 tolerance"],
-    ["physics:assistLevel","飞行","机体与机组 · 键鼠飞行辅助","直接操纵 增稳 过载保护 assist"],
-    ["physics:wearMode","飞行","机体与机组 · 机体初始状态","手动 随机 临近退役 wear"],
-    ["physics:initialHealth","飞行","机体与机组 · 初始健康度","健康度 完好"],
-    ["physics:reliability","飞行","机体与机组 · 部件可靠性","绝对可靠 真实 高故障率 极不可靠 故障"],
-    ["physics:lifeHours","飞行","机体与机组 · 已飞小时与设计寿命","寿命 疲劳 小时 service life"],
-    ["physics:environmentRate","飞行","机体与机组 · 环境时间速率","静止 0.5 现实 3 10 60 200 时间 倍率"],
-    ["agent:base_url","智能体","LLM 与智能体 · 服务地址 (Base URL)","LLM API DeepSeek OpenAI Gemini Anthropic Ollama 代理 网关 URL"],
-    ["agent:api_key","智能体","LLM 与智能体 · API 密钥","API Key token 凭证 密钥 sk-"],
-    ["agent:model","智能体","LLM 与智能体 · 模型名称","model deepseek-flash gpt qwen claude gemini 模型"],
-    ["agent:vision","智能体","LLM 与智能体 · 多模态视觉发图","多模态 视觉 图片 截屏 识图 vision image"],
-    ["agent:mcp_mode","智能体","控制台与 MCP 访问","DSH Cordis 内置内核 控制台 console 命令 MCP Agent"],
-    ["agent:temperature","智能体","LLM 与智能体 · 温度 / Token / 工具步数","temperature max_tokens steps 推理 参数"],
-    ["agent:confirm_dangerous","智能体","LLM 与智能体 · 高危操作二次确认","安全 弹射 抛挂 确认 approval"],
-    ["agent:system_prompt","智能体","LLM 与智能体 · 自定义系统提示词","system prompt 人设 提示词 指令"]]
+    ["media:quality","视听","画面 · 画面质量","移动端 性能 高画质 精细体积云 quality"],
+    ["media:resolution","视听","画面 · 三维渲染比例","分辨率 缩放 67 80 90 100 115"],
+    ["media:frame_limit","视听","画面 · 帧率上限","不限帧 帧率锁定 开放 FPS frame limit"],
+    ["media:vsync","视听","画面 · 垂直同步","刷新率 撕裂 垂直同步 vsync"],
+    ["media:taa","视听","画面 · 时间抗锯齿","TAA 模糊 抗锯齿"],
+    ["controls:axes","控制","操纵与辅助 · 显示操纵轴","操纵轴 Alt+X axes"],
+    ["crew:head_motion","模拟","乘员 · 座舱振动与过载位移","振动 晃动 过载位移"],
+    ["controls:gyro","控制","操纵与辅助 · 陀螺仪操纵","陀螺仪 倾斜"],
+    ["controls:touch","控制","操纵与辅助 · 触屏控制面板","触屏 虚拟按键"],
+    ["media:fov","视听","画面 · 座舱垂直视场角","FOV 视场角 52 58 64 70 78"],
+    ["sound:volume","视听","声音 · 模拟声场音量","音量 静音 volume"],
+    ["sound:bgm","视听","声音 · 主题音乐","音乐 bgm"],
+    ["sound:ui_gain","视听","声音 · 界面提示音","提示音 UI音效"],
+    ["crew:pilotTolerance","模拟","乘员 · 飞行员过载耐受","G力 过载 无限 耐受 昏迷 tolerance"],
+    ["controls:assistLevel","控制","操纵与辅助 · 键鼠飞行辅助","直接操纵 增稳 过载保护 assist"],
+    ["physics:wearMode","模拟","机体 · 机体初始状态","手动 随机 临近退役 wear"],
+    ["physics:initialHealth","模拟","机体 · 初始健康度","健康度 完好"],
+    ["physics:reliability","模拟","机体 · 部件可靠性","绝对可靠 真实 高故障率 极不可靠 故障"],
+    ["physics:lifeHours","模拟","机体 · 已飞小时与设计寿命","寿命 疲劳 小时 service life"],
+    ["environment:environmentRate","模拟","环境 · 环境时间速率","静止 0.5 现实 3 10 60 200 时间 倍率"],
+    ["agent:base_url","智能体","LLM 连接 · 服务地址 (Base URL)","LLM API DeepSeek OpenAI Gemini Anthropic Ollama 代理 网关 URL"],
+    ["agent:timeout_sec","智能体","LLM 连接 · 超时","超时 秒 请求 timeout"],
+    ["assistant:auto_screenshot","智能体","内置智能体 · 自动附图","自动 截屏 附加 画面"],
+    ["assistant:max_context_images","智能体","内置智能体 · 图片上限","历史 图片 数量"],
+    ["agent:api_key","智能体","LLM 连接 · API 密钥","API Key token 凭证 密钥 sk-"],
+    ["agent:model","智能体","LLM 连接 · 模型名称","model deepseek-flash gpt qwen claude gemini 模型"],
+    ["agent:supports_vision","智能体","LLM 连接 · 多模态视觉发图","多模态 视觉 图片 截屏 识图 vision image"],
+    ["mcp:mcp_mode","智能体","MCP · 控制台与 MCP 访问","DSH Cordis 内置内核 控制台 console 命令 MCP Agent"],
+    ["assistant:temperature","智能体","内置智能体 · 温度 / Token / 工具步数","temperature max_tokens steps 推理 参数"],
+    ["assistant:confirm_dangerous","智能体","内置智能体 · 高危操作二次确认","安全 弹射 抛挂 确认 approval"],
+    ["assistant:system_prompt","智能体","内置智能体 · 自定义系统提示词","system prompt 人设 提示词 指令"]]
 var media_open:=false
 var agent_open:=false
 var focused_setting:=""
@@ -688,8 +691,8 @@ func _content()->void:
     reader=Control.new()
     reader.name="Content"
     reader.mouse_filter=Control.MOUSE_FILTER_IGNORE
-    var group:="media" if media_open else "physics" if flight_options else "appearance" if appearance_open else "language" if language_open else "view"
-    var height:float={"media":832.,"physics":876.,"appearance":738.,"language":738.,"view":892.}[group]
+    var group:=_active_settings()
+    var height:float={"media":648.,"physics":702.,"appearance":738.,"language":738.,"view":892.,"data":640.,"about":624.}.get(group,594.)
     if section==3 and not agent_open and height>size.y:
         pane_layer=_scroll_page(page,reader,group,Rect2(width_,64.,side,size.y-64.),Vector2(0.,-64.),height)
     else:
@@ -762,11 +765,12 @@ func _pick_entry(key:String,related:=false)->void:
             if from_labels:redraw_page()
             else:_navigate(7)
             return
+        settings_section=group
         flight_options=group=="physics"
         appearance_open=group=="appearance"
         language_open=group=="language" or focused_setting in ["naming","localized_names","domestic_aliases"]
         media_open=group=="media"
-        agent_open=group=="agent"
+        agent_open=group in ["agent","assistant","mcp"]
         if from_labels:_navigate(3);return
     elif section==4:
         entry=key
@@ -780,8 +784,16 @@ func _pick_entry(key:String,related:=false)->void:
         page.move_child(pane_layer,0)
     else:redraw_page()
 
+func _active_settings()->String:
+    if agent_open:return settings_section if settings_section in ["assistant","mcp"] else "agent"
+    if language_open:return "language"
+    if appearance_open:return "appearance"
+    if flight_options:return "physics"
+    if media_open:return "media"
+    return settings_section if settings_section in ["controls","sound","environment","crew","data","about"] else "view"
+
 func _settings()->void:
-    _directory(PREFS,"agent" if agent_open else "language" if language_open else "appearance" if appearance_open else "physics" if flight_options else "media" if media_open else "view",SETTING_ITEMS)
+    _directory(PREFS,_active_settings(),SETTING_ITEMS)
 
 const FRAME_LIMITS:=[0,30,40,45,50,60,72,75,90,100,120,144,165,180,200,240,300,360]
 
@@ -817,7 +829,7 @@ func _media()->void:
     var x:=60.
     var w:=side-120.
     var half:=(w-16.)*.5
-    _title("视听",x,93.,w)
+    _title("画面",x,93.,w)
     _field_title("画面质量",x,151.,half)
     _focus_mark("quality",x,151.,half,74.)
     C.field(page,["移动端","性能","高画质","精细体积云"],int(preferences.quality),x,180.,half,43.,
@@ -832,26 +844,95 @@ func _media()->void:
     var hint:=C.label(page,"垂直同步受屏幕刷新率约束。帧率上限不改变模拟倍率。",x,315.,w,41.,14,C.MUTED)
     hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     _settings_line("时间抗锯齿","taa",365.,true)
-    _settings_line("显示操纵轴","axes",418.,true)
-    _settings_line("座舱振动与过载位移","head_motion",471.,true)
-    _settings_line("陀螺仪操纵","gyro",524.,true)
-    _settings_line("触屏控制面板","touch",577.,true)
-    _field_title("座舱垂直视场角",x,652,w*.472)
-    _field_title("模拟声场",x+w*.52,652,w*.48)
-    _focus_mark("fov",x,652.,w*.48,79.)
-    _focus_mark("volume",x+w*.52,652.,w*.48,79.)
+    _field_title("座舱垂直视场角",x,442.,half)
+    _focus_mark("fov",x,442.,half,79.)
     C.field(page,["52°","58°","64°","70°","78°"],[52.,58.,64.,70.,78.].find(float(preferences.fov)),
-        x,683.,w*.48,48.,func(i):preferences.fov=[52.,58.,64.,70.,78.][i];settings_changed.emit())
-    C.field(page,["静音","25 %","50 %","75 %","100 %"],roundi(preferences.volume*4.),
-        x+w*.52,683.,w*.48,48.,func(i):preferences.volume=i*.25;settings_changed.emit())
-    _field_title("主题音乐",x,739.,w*.48)
-    _field_title("界面提示音",x+w*.52,739.,w*.48)
-    _focus_mark("bgm",x,739.,w*.48,71.)
-    _focus_mark("ui_gain",x+w*.52,739.,w*.48,71.)
-    for i in 2:
-        var what:=str("bgm" if i==0 else "ui_gain")
-        C.field(page,["静音","25 %","50 %","75 %","100 %"],roundi(preferences[what]*4.),
-            x+w*.52*i,768.,w*.48,42.,func(v):preferences[what]=v*.25;settings_changed.emit())
+        x,471.,half,43.,func(i):_timing("fov",[52.,58.,64.,70.,78.][i]))
+    C.label(page,RenderingServer.get_video_adapter_name(),x,536.,w,40.,16,C.MUTED)
+
+func _extra_settings(group:String)->void:
+    var x:=60.
+    var w:=side-120.
+    var half:=(w-16.)*.5
+    var right:=x+half+16.
+    var title:String={"controls":"操纵与辅助","sound":"声音","crew":"乘员","environment":"环境","data":"数据","about":"关于"}[group]
+    _title(title,x,93.,w)
+    match group:
+        "controls":
+            _field_title("键鼠飞行辅助",x,169.,half)
+            _focus_mark("assistLevel",x,169.,half,77.)
+            C.field(page,HELP_NAMES,int(config.assistLevel),x,198.,half,44.,func(i):_value("assistLevel",i))
+            C.button(page,"外设与按键",right,198.,half,44.,func():configure_inputs.emit(),"secondary","keyboard",16)
+            _settings_line("显示操纵轴","axes",266.,true)
+            _settings_line("陀螺仪操纵","gyro",319.,true)
+            _settings_line("触屏控制面板","touch",372.,true)
+        "sound":
+            for i in 3:
+                var key:String=["volume","bgm","ui_gain"][i]
+                var xx:=x if i%2==0 else right
+                var yy:=169.+float(i/2)*101.
+                _field_title(["模拟声场","主题音乐","界面提示音"][i],xx,yy,half)
+                _focus_mark(key,xx,yy,half,78.)
+                C.field(page,["静音","25 %","50 %","75 %","100 %"],roundi(float(preferences[key])*4.),xx,yy+29.,half,44.,
+                    func(v):_timing(key,v*.25))
+            _field_title("机外视角的舱内反馈声",right,270.,half)
+            _focus_mark("external_cabin",right,270.,half,78.)
+            C.field(page,["真实","座舱"],int(preferences.external_cabin),right,299.,half,44.,func(v):_timing("external_cabin",bool(v)))
+        "crew":
+            _field_title("飞行员过载耐受",x,169.,half)
+            _focus_mark("pilotTolerance",x,169.,half,78.)
+            C.field(page,["标准","85 %","50 %","150 %","250 %","无限"],TOLERANCE.find(config.pilotTolerance),x,198.,half,44.,
+                func(i):_value("pilotTolerance",TOLERANCE[i]))
+            _field_title("红视和黑视",right,169.,half)
+            _focus_mark("all_vision",right,169.,half,78.)
+            C.field(page,["仅第一人称","全部视角"],int(preferences.all_vision),right,198.,half,44.,func(i):_timing("all_vision",bool(i)))
+            _settings_line("座舱振动与过载位移","head_motion",270.,true)
+            C.label(page,"过载耐受影响乘员意识。选择无限耐受时，机体仍承受实际载荷。",x,344.,w,54.,16,C.MUTED)
+        "environment":
+            _field_title("环境时间速率",x,169.,half)
+            _focus_mark("environmentRate",x,169.,half,78.)
+            C.field(page,["静止","0.5 ×","现实 · 1 ×","3 ×","10 ×","60 ×","200 ×"],
+                CLOCK_SPEED.find(config.environmentRate),x,198.,half,44.,func(i):_value("environmentRate",CLOCK_SPEED[i]))
+            C.label(page,"决定下一架次中环境时钟的推进速度。天气和当地时间在飞行计划中设置。",x,269.,w,54.,16,C.MUTED)
+            C.button(page,"返回飞行计划",x,347.,half,45.,_navigate.bind(0),"secondary","arrow--left",16)
+        "data":_data_settings(x,w,half)
+        "about":
+            C.label(page,"PhysicalAirCombat",x,166.,w,56.,29,C.INK,1)
+            C.label(page,"版本    "+str(ProjectSettings.get_setting("application/config/version")),x,225.,w,36.,18,C.PALE,2)
+            C.label(page,OS.get_name()+"    /    "+RenderingServer.get_video_adapter_name(),x,272.,w,35.,16,C.MUTED)
+            C.divider(page,x,328.,w)
+            for i in 3:
+                var link:String=REPO+["","/tree/main/docs","/blob/main/LICENSE"][i]
+                var b:=C.button(page,["GitHub 仓库","图文手册","软件许可 · GPL v3+"][i],x,351.+i*56.,w,48.,
+                    func():OS.shell_open(link),"secondary","launch",16)
+                b.tooltip_text=link
+            C.label(page,"地图数据 © OpenStreetMap 贡献者 · ODbL 1.0",x,535.,w,33.,15,C.MUTED)
+
+func _data_settings(x:float,w:float,half:float)->void:
+    var export_tool=preload("res://debug_dump.gd")
+    var latest:String=export_tool.latest(record_source) if export_tool!=null else ""
+    _field_title("最近飞行记录",x,165.,w)
+    var file:=C.label(page,"暂无记录，完成一次本地飞行后可导出。" if latest.is_empty() else latest.get_file(),
+        x,197.,w,39.,18,C.INK,2)
+    file.tooltip_text=latest
+    var note:=C.label(page,"导出一份独立的 .acr 调试记录，保留原记录。文件只保存在本机。",x,247.,w,57.,16,C.MUTED)
+    note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    var status:=C.label(page,"",x,375.,w,60.,16,C.PALE)
+    status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    var button:=C.button(page,"导出最近飞行 Dump",x,310.,half,48.,func():
+        var result:Dictionary=await dsh.commands.dispatch("export_flight_dump",{},"ui")
+        status.text="已导出   "+str(result.get("path","")).get_file() if result.get("ok",false) else str(result.get("error","导出失败"))
+        status.tooltip_text=result.get("path",""),"primary","arrow--right",16)
+    button.disabled=latest.is_empty() or not is_instance_valid(dsh)
+    button.name="ExportFlightDump"
+    C.button(page,"打开导出目录",x+half+16.,310.,half,48.,_local_folder.bind("user://exports"),"secondary","launch",16)
+    C.divider(page,x,449.,w)
+    C.button(page,"原始飞行记录",x,469.,half,46.,_local_folder.bind("user://dumps"),"default","launch",16)
+    C.button(page,"本机截图",x+half+16.,469.,half,46.,_local_folder.bind("user://captures"),"default","launch",16)
+
+func _local_folder(path:String)->void:
+    var directory:=ProjectSettings.globalize_path(path)
+    if DirAccess.make_dir_recursive_absolute(directory)!=OK or OS.shell_open(directory)!=OK:notice.emit("无法打开本机目录")
 
 func _network()->void:
     var x:=side+32.
@@ -1363,8 +1444,10 @@ func _hero()->void:
             C.place(page,llm_view,0.,64.,side,size.y-64.)
             llm_view.open_agent.connect(func():open_agent.emit())
             llm_view.notice.connect(func(msg:String):notice.emit(msg))
+            llm_view.set("section",_active_settings())
             llm_view.setup(dsh,_light_scheme(),focused_setting)
         elif media_open:_media()
+        elif _active_settings() in ["controls","sound","crew","environment","data","about"]:_extra_settings(_active_settings())
         else:_view_settings()
 
 func _name_option(key:String,value:Variant)->void:
@@ -1431,7 +1514,7 @@ func _view_settings()->void:
         appearance.back.connect(func():appearance_open=false;redraw_page())
         appearance.setup(preferences)
         return
-    C.label(page,"机体与机组" if flight_options else "视角与界面",x,102.,width-507.,58.,34,C.INK,1)
+    C.label(page,"机体" if flight_options else "视角与界面",x,102.,width-507.,58.,34,C.INK,1)
     C.button(page,"标记与信息",side-524.,104.,228.,52.,_navigate.bind(7),"default","view",17)
     C.button(page,"外设与按键",side-284.,104.,224.,52.,func():configure_inputs.emit(),"primary","settings--adjust",17)
     if flight_options:
@@ -1439,15 +1522,14 @@ func _view_settings()->void:
         return
     _field_title("进入飞行时的镜头",x,190.,third)
     _field_title("速度与信息条单位",x+third+12.,190.,third)
-    _field_title("红视和黑视",x+2.*(third+12.),190.,third)
+    _field_title("乘员视觉",x+2.*(third+12.),190.,third)
     _focus_mark("view",x,190.,third,76.)
     _focus_mark("units",x+third+12.,190.,third,76.)
-    _focus_mark("all_vision",x+2.*(third+12.),190.,third,76.)
     var names:Array=preload("res://camera.gd").NAMES
     var keys:Array=preload("res://camera.gd").SHORTCUTS
     C.field(page,names,preferences.view,x,220.,third,46.,func(i):preferences.view=i;settings_changed.emit())
     C.field(page,["跟随机型","公制 · km/h","英制 · kt"],preferences.units,x+third+12.,220.,third,46.,func(i):preferences.units=i;settings_changed.emit())
-    C.field(page,["仅第一人称","全部视角"],int(preferences.all_vision),x+2.*(third+12.),220.,third,46.,func(i):preferences.all_vision=bool(i);settings_changed.emit())
+    C.button(page,"红视与黑视",x+2.*(third+12.),220.,third,46.,_pick_entry.bind("crew"),"secondary","arrow--right",16)
     _focus_mark("view_strip",x,306.,width,236.)
     C.label(page,"底部飞行信息条",x,306.,370.,40.,21,C.INK,1)
     var hint:=C.label(page,"Ctrl + Shift + I    当前视角切换",x+width-393.,310.,393.,36.,16,C.MUTED,2)
@@ -1481,10 +1563,8 @@ func _view_settings()->void:
     names_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
     names_link.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     names_link.tooltip_text="语言与命名"
-    _field_title("机外视角的舱内反馈声",x+2.*(col+12.),685.,col)
-    _focus_mark("external_cabin",x+2.*(col+12.),685.,col,75.)
-    C.field(page,["真实","座舱"],int(preferences.external_cabin),x+2.*(col+12.),715.,col,45.,
-        func(i):preferences.external_cabin=bool(i);settings_changed.emit())
+    _field_title("声场",x+2.*(col+12.),685.,col)
+    C.button(page,"声音设置",x+2.*(col+12.),715.,col,45.,_pick_entry.bind("sound"),"secondary","arrow--right",16)
     var sites:=["跟随机场"]
     for place in PLACES:sites.append(place[0])
     _field_title("主页预览位置",x+3.*(col+12.),685.,col)

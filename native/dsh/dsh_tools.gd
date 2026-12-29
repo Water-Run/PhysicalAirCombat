@@ -153,6 +153,12 @@ func _register_all(k: Node, scope) -> void:
 		"handler": Callable(self, "_tool_capture_screenshot")
 	})
 	k.register_tool(scope, {
+		"name":"export_flight_dump","category":"settings",
+		"description":"将当前单机架次或最近完成的记录单独导出为本地 .acr，不上传文件。仅返回文件名。",
+		"parameters":{"type":"object","properties":{}},
+		"handler":Callable(self,"_tool_export_dump")
+	})
+	k.register_tool(scope, {
 		"name": "update_settings",
 		"category": "settings",
 		"description": "修改并立即保存模拟器设置。支持：frame_limit(0不限帧或20-500 FPS), vsync(bool), quality(0-3), resolution(0.55-1.25), taa(bool), fov(43-90), volume/bgm/ui_gain(0-1), palette(0深色/1浅色/2系统/3日出日落), accent(0-7), units(0跟随/1公制/2英制), naming(0-4), view(0-11), view_strip(int位掩码或bool切当前视角), all_vision/head_motion/axes/external_cabin/labels/edges/only_tracks/label_objects/own_marker/feedback/mirror/photo/live_weather(bool), label_distance(1-180), label_filter(0-2), label_view(0-2), backdrop(0-3), scene_location(0-6), assistLevel(0直接/1增稳/2增稳过载保护), pilotTolerance(0无限/0.5/0.85/1/1.5/2.5), environmentRate(0-200), initialHealth(0.01-1), lifeHours(0-300000), wearMode(0-2), reliability(0-3)。",
@@ -1093,6 +1099,13 @@ func _tool_capture_screenshot(args: Dictionary) -> Dictionary:
 		},
 		"attachments": [att]
 	}
+
+func _tool_export_dump(_args:Dictionary)->Dictionary:
+	if app==null:return {"ok":false,"error":"模拟器未就绪"}
+	if app.mode==app.State.REMOTE:return {"ok":false,"error":"请在离开房间后导出本机记录。"}
+	var result:Dictionary=preload("res://debug_dump.gd").export_latest(app.tape)
+	if result.get("ok",false):result.path=str(result.path).get_file()
+	return result
 
 func _tool_update_settings(args: Dictionary) -> Dictionary:
 	if app == null:

@@ -27,6 +27,7 @@ const TOOL_LABELS := {
 	"update_settings": "修改模拟器设置",
 	"update_flight_plan": "修改飞行计划",
 	"set_chart_layers": "设置航图图层",
+	"export_flight_dump": "导出飞行 Dump",
 	"start_or_restart_sortie": "架次起飞 / 重开",
 	"aircraft_command": "执行飞机座舱指令",
 	"set_flight_controls": "设置飞行控制与推进",

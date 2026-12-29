@@ -45,6 +45,8 @@ var packet:Dictionary
 var online:=false
 var layer_idx:=0
 var quick:=false
+var settings_cache:={}
+var live_sheet:Control
 var coords:Label
 var stats:Control
 var last_update:=-1.
@@ -84,13 +86,13 @@ func _readout(value:String)->void:
 
 func _controls(x:float,y:float,w:float,compact:bool)->void:
     var base:=42. if compact else 44.
-    var step:=36. if compact else 38.
-    if OS.has_feature("mobile"):step=38.
+    var step:=32. if compact else 33.
+    if OS.has_feature("mobile"):step=33.
     var resume:=C.button(ui,"继续飞行",x,y,w,base,action.emit.bind("pause",1.),"primary","play--filled",17)
     resume.alignment=HORIZONTAL_ALIGNMENT_LEFT
     if not quick:resume.grab_focus()
     var items:=[["agent","飞行智能体","network--3"],["restart","重新开始","renew"],["help","操纵指南","help"],
-        ["configure_inputs","外设与按键","keyboard"],["quick","快速设置","settings--adjust"],["exit","返回主菜单","arrow--left"]]
+        ["configure_inputs","外设与按键","keyboard"],["quick","飞行时设置","settings--adjust"],["dump_flight","导出飞行 Dump","arrow--right"],["exit","返回主菜单","arrow--left"]]
     for i in items.size():
         var item:Array=items[i]
         var code:String=item[0]
@@ -98,7 +100,10 @@ func _controls(x:float,y:float,w:float,compact:bool)->void:
         var btn:=C.button(ui,item[1],x,y+base+4.+i*step,w,step-2.,_quick if code=="quick" else action.emit.bind(code,1.),
             kind,item[2],15)
         btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        btn.disabled=online and code=="restart"
+        btn.disabled=online and code in ["restart","dump_flight"]
+        if code=="dump_flight":
+            btn.name="DumpFlight"
+            btn.tooltip_text="保留当前记录并导出到本机，继续飞行后仍正常记录。"
         if code=="agent":btn.tooltip_text="打开多模态飞行智能体（DSH 内核）  反引号  `"
 
 func _quick()->void:
@@ -112,26 +117,10 @@ func _timing(key:String,value:Variant)->void:
         model.dispatcher.call("update_settings",{"changes":changes},"ui")
     else:_setting(key,value)
 
-func _configuration(x:float,y:float,w:float)->void:
-    C.label(ui,"快速设置",x,y,w,45.,25,C.INK,1)
-    C.button(ui,"返回航图",x+w-160.,y,160.,44.,_quick,"default","map",16)
-    var half:=(w-25.)*.5
-    C.label(ui,"模拟声场",x,y+45.,half,27.,16,C.MUTED)
-    C.field(ui,["静音","25 %","50 %","75 %","100 %"],roundi(options.volume*4.),x,y+74.,half,39.,
-        func(i):_setting("volume",i*.25))
-    C.label(ui,"机外视角的舱内反馈声",x+half+25.,y+45.,half,27.,16,C.MUTED)
-    C.field(ui,["真实","座舱"],int(options.external_cabin),x+half+25.,y+74.,half,39.,
-        func(i):_setting("external_cabin",bool(i)))
-    PLAN.timing_fields(ui,options,x,y+124.,w,_timing)
-    var items:=[["head_motion","座舱振动与过载位移"],["all_vision","机外视角也显示红视和黑视"],["axes","操纵轴"],["taa","时间抗锯齿"]]
-    for i in items.size():
-        var key:String=items[i][0]
-        var enabled:bool=options[key]
-        var row:=y+208.+i*52.
-        C.divider(ui,x,row,w)
-        C.label(ui,items[i][1],x,row+5.,w-160.,49.,18)
-        C.button(ui,"已启用" if enabled else "关闭",x+w-141.,row+6.,141.,39.,_toggle.bind(key),
-            "active" if enabled else "default","checkmark" if enabled else "",16)
+func _configuration(x:float,y:float,w:float,h:float)->void:
+    live_sheet=preload("res://flight_settings.gd").new()
+    C.place(ui,live_sheet,x,y,w,h)
+    live_sheet.setup(self,settings_cache)
 
 func build()->void:
     if model==null or packet.is_empty() or size.y<320.:return
@@ -186,7 +175,9 @@ func build()->void:
         C.button(ui,["航图","部件","天气","战斗","模拟"][i],right+(i*tab_width),y+15.,tab_width,48.,_change.bind(i),kind,
             ["map","cube-view","cloud","center--circle","connection-signal"][i] if tab_width>=97. else "",18)
     if quick:
-        _configuration(right,y+81.,w)
+        _configuration(right,y+81.,w,height-98.)
+        stats=null
+        return
     elif tab==1:
         _structure(right,y+78.,w,table_y-y-88.)
     elif tab==2:
