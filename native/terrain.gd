@@ -8,11 +8,14 @@ const CIVIL=preload("res://civil_pages.gd")
 var provider:RefCounted
 var data_root:String
 var ground_material:=ShaderMaterial.new()
+var woodland:=preload("res://woodland.gd").new()
 var origin:=Vector2i(-500,-500)
 var request_origin:=Vector2i.ZERO
 var worker:Thread
 var coarse:Texture2D
 var far_color:Texture2D
+var landcover:Texture2D
+const COVER=preload("res://land_cover.gd")
 var detailed:Texture2D
 var city:Texture2D
 var district_texture:Texture2D
@@ -220,6 +223,8 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     mesh=_mesh(size_m)
     cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     material_override=ground_material
+    woodland.setup(compact)
+    add_child(woodland)
     _commit(pages.tiles)
     if use_streets and _streets(geo,true)<0:return false
     return ready_for_draw
@@ -280,6 +285,8 @@ func _pages(start:Vector2i) -> Dictionary:
             tiles.blit_rect(src,Rect2i(0,0,edge,edge),Vector2i(x*edge,(2-y)*edge))
     tiles.generate_mipmaps()
     var images:={"map":tiles,"height":data,"origin":start}
+    var ecology:=COVER.read(data_root,start,compact)
+    if ecology!=null:images["landcover"]=ecology
     if paged_civil:
         var water:=CIVIL.read(data_root+"/city/metro.grid","WG02",start,compact)
         var lights:=CIVIL.read(data_root+"/city/night.atlas","NL02",start,compact)
@@ -303,6 +310,10 @@ func _commit(data:Dictionary) -> void:
     far_color=ImageTexture.create_from_image(b)
     ground_material.set_shader_parameter("detailed",detailed)
     ground_material.set_shader_parameter("satellite",far_color)
+    if data.has("landcover"):
+        landcover=ImageTexture.create_from_image(data.landcover)
+        ground_material.set_shader_parameter("landcover",landcover)
+    ground_material.set_shader_parameter("has_cover",data.has("landcover"))
     ground_material.set_shader_parameter("coarse_offset",Vector2(origin-Vector2i(115,21)))
     if paged_civil:
         water_bounds=Rect2(origin.x,origin.y+3,3.,-3.)
@@ -369,6 +380,7 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     m.set_shader_parameter("scales",Vector2(geo.east_scale,geo.north_scale))
     m.set_shader_parameter("latitude_factor",tan(deg_to_rad(geo.lat))*.5*PI/180.)
     m.set_shader_parameter("sim_clock",time)
+    m.set_shader_parameter("breeze",atmosphere.get("breeze",Vector2.ZERO))
     for key in ["sunlight","night","cloud_cover","haze","extinction","weather_uv","cloud_floor","coverage_scale"]:
         m.set_shader_parameter(key,atmosphere[key])
     var wet:float=atmosphere.surface_wetness.call(geo.lon,geo.lat) if atmosphere.has("surface_wetness") else 0.
@@ -378,6 +390,7 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     m.set_shader_parameter("runway_origin",Vector2(origin_pt.x,origin_pt.z))
     m.set_shader_parameter("runway_axis",Vector2(direction.x,direction.z))
     m.set_shader_parameter("runway_dims",Vector3(field.length,field.width,field.alt))
+    woodland.sync(self,geo)
 
 func _exit_tree() -> void:
     if street_worker!=null:

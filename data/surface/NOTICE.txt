@@ -12,3 +12,8 @@ Bathymetry (Reto Stöckli, NASA GSFC), via NASA EOSDIS GIBS. Cropped to
 shaded bathymetry. It is not a contemporaneous orbital photograph.
 https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-topography-bathymetry/
 https://gibs.earthdata.nasa.gov/
+
+landcover.bin is an additional derivative of the same ESA WorldCover 2021
+v200 data, under CC BY 4.0. Tree coverage, neighbourhood water fraction,
+exposed shore and settlement density are filtered estimates. The 750-square
+one-degree grids are not surveys of individual trees or water depth.

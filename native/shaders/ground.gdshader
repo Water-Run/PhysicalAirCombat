@@ -17,6 +17,9 @@ uniform sampler2D streets : filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D local_streets : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform vec4 street_map;
 uniform sampler2D night_atlas : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
+uniform sampler2D landcover:hint_default_black,filter_linear_mipmap,repeat_disable;
+uniform bool has_cover=false;
+uniform vec2 breeze;
 uniform sampler2D rivers : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform vec4 water_map;
 uniform vec4 light_map;
@@ -173,21 +176,80 @@ void fragment(){
     albedo=mix(albedo,vec3(.141,.134,.126)*(.814+.35*grit.r),street*.879);
     float coast=1.-smoothstep(-.8,.3,measured);
     float sea=max(river,coast)*(1.-apron);
-    vec2 long_wave=texture(grain,(tile+sim_clock*vec2(6.,-9.))/512.).gb*2.-1.;
-    vec2 short_wave=texture(grain,(tile.yx-sim_clock*vec2(1.6,2.7))/64.).gb*2.-1.;
-    // Residual capillary ripples disappear continuously at distance.
-    vec2 capillary=texture(grain,(tile+sim_clock*vec2(.33,-.51))/8.).gb-.5;
-    vec2 slope=(long_wave*.091+short_wave*.072+capillary*small*.089)*mix(1.,.50,river);
-    vec3 water_n=normalize(vec3(slope.x,1.,slope.y));
+    // The scene and contacts still use the same water mask. Vegetation,
+    // exposed shore and fetch are 2021 land cover fractions, not elevations.
+    vec4 ecology=has_cover?texture(landcover,f):vec4(vegetation,.31,.38,0.);
+    float hill=smoothstep(.016,.115,1.-world_n.y);
+    float settled=max(ecology.a,city_energy.x);
+    float wooded=ecology.r*(1.-street)*(1.-apron)*(1.-smoothstep(.21,.7,settled));
+    float mottling=mix(detail.g,grit.r,.48*small);
+    vec3 forest=mix(vec3(.021,.055,.019),vec3(.098,.151,.046),
+                    clamp(.8*mottling+.42*variation.b-.2*hill,0.,1.));
+    float trees=smoothstep(.21,.79,wooded);
+    albedo=mix(albedo,forest,trees*(.48+.24*small));
+    relief.xz+=trees*(grit.gr-.5)*.46*small;
+    // Resolve the shelf from the sampled height and the local normal.
+    // Bare beaches and estuarine mud flats are independent of urban quays.
+    float open_water=smoothstep(.09,.8,ecology.g);
+    float coast_reach=smoothstep(.08,.39,ecology.g)*(1.-smoothstep(4.,22.,measured));
+    float sandy=smoothstep(.39,.82,ecology.b);
+    float mud=1.-smoothstep(.05,.35,ecology.b);
+    float washed=measured+(.49-detail.b)*.74+(.5-grit.r)*.19;
+    float beach_edge=(1.-smoothstep(.84,1.46,washed))*(1.-hill);
+    float shore_rock=smoothstep(.019,.13,1.-world_n.y);
+    float tidal=coast_reach*(1.-smoothstep(.13,.51,settled))*(1.-street)*(1.-apron);
+    float runup=tidal*(1.-smoothstep(.45,1.8+sandy*4.5,washed));
+    float wet_sand=(1.-smoothstep(.24,1.2,washed))*(1.-sea)*runup;
+    vec3 gravel=mix(vec3(.081,.069,.056),vec3(.259,.232,.19),mottling);
+    vec3 strand=mix(vec3(.348,.294,.189),vec3(.623,.533,.349),detail.g);
+    strand=mix(strand,vec3(.166,.138,.089),mud);
+    vec3 shore=mix(gravel,strand,clamp((.47*beach_edge+.89*sandy+.72*mud)*(1.-shore_rock),0.,1.));
+    shore*=.82+.36*grit.g;
+    albedo=mix(albedo,shore,runup*(1.-.88*trees)*(.58+.42*max(sandy,shore_rock)));
+    albedo*=1.-.28*wet_sand;
+
+    // Wave energy follows the wind and the water surface available to it.
+    // Keep the long swell on the ocean, with finer ripples on the rivers.
     vec3 view_w=mat3(INV_VIEW_MATRIX)*VIEW;
-    float grazing=pow(1.-max(0.,dot(water_n,view_w)),3.);
-    vec3 water_color=mix(vec3(.011,.049,.071),vec3(.012,.117,.119),
-                        .19+variation.r*.26+.57*smoothstep(-4.,.2,measured));
-    float whitecap=smoothstep(.75,.966,long_wave.x+.49*short_wave.y);
-    water_color=mix(water_color,vec3(.033,.076,.072)*(variation.r*.48+.76),river*.91);
-    water_color+=vec3(.28,.34,.364)*whitecap*.19;
-    water_color+=vec3(.031,.047,.066)*grazing;
-    albedo=mix(albedo,water_color,sea);
+    vec3 water_n=vec3(0.,1.,0.);
+    float wind_strength=clamp(length(breeze)*.078,0.,1.);
+    float wave_energy=.22+.39*wind_strength+.27*open_water;
+    float glancing=0.;
+    float froth=0.;
+    if(sea>.0001){
+        vec2 flow=normalize(breeze+vec2(.241,-.719));
+        vec2 side=vec2(-flow.y,flow.x);
+        vec2 large_uv=(tile-flow*(1.86+wind_strength*2.4)*sim_clock)/256.;
+        vec2 wave_uv=(tile+side*(.75+.54*wind_strength)*sim_clock-flow*sim_clock*1.2)/32.;
+        vec2 long_wave=textureLod(grain,large_uv,clamp(log2(max(1.,d/2220.)),0.,6.)).gb*2.-1.;
+        vec2 short_wave=textureLod(grain,wave_uv,clamp(log2(max(1.,d/214.)),0.,7.)).gb*2.-1.;
+        vec2 capillary=textureLod(grain,(tile+side*sim_clock*.34)/8.,clamp(log2(max(1.,d/84.)),0.,7.)).rg-.5;
+        float salt=clamp((1.-smoothstep(.12,3.,measured))*(.36+.92*open_water),0.,1.);
+        float chop=wave_energy*(.38+.62*salt);
+        vec2 slope=(long_wave*(.079+.051*salt)+short_wave*.102+capillary*small*.092)*chop;
+        slope+=flow*dot(slope,flow)*.32;
+        water_n=normalize(vec3(slope.x,1.,slope.y));
+        glancing=pow(1.-clamp(dot(water_n,view_w),0.,1.),4.);
+        float sediment=clamp(.64*settled+.37*mud+.46*(1.-open_water)+.2*variation.r,0.,1.);
+        vec3 river_color=mix(vec3(.014,.077,.078),vec3(.101,.118,.059),sediment);
+        river_color*=.75+variation.r*.28+.225*detail.g;
+        vec3 lake_color=mix(vec3(.009,.063,.066),vec3(.016,.125,.122),variation.g);
+        float lake=smoothstep(36.,352.,measured)*smoothstep(.09,.51,ecology.g);
+        river_color=mix(river_color,lake_color,lake);
+        float shoal=(1.-open_water)*(.69+.32*variation.g)+.28*smoothstep(-6.,-.12,measured);
+        vec3 blue=mix(vec3(.006,.038,.069),vec3(.01,.091,.135),variation.r);
+        vec3 shelf=mix(vec3(.026,.171,.156),vec3(.116,.151,.105),sediment);
+        vec3 ocean=mix(blue,shelf,clamp(shoal,0.,1.));
+        vec3 water_color=mix(river_color,ocean,salt);
+        float reef=1.-smoothstep(.32,2.2,abs(washed));
+        float crest=sin(5.4*washed+2.1*sim_clock+4.5*detail.r+2.55*short_wave.x);
+        float shore_froth=reef*smoothstep(.37,.89,crest+.42*grit.r)*tidal*(.16+.67*salt);
+        float whitecaps=smoothstep(.76,1.18,long_wave.x+.4*short_wave.y)*salt*wind_strength;
+        froth=clamp((shore_froth+.54*whitecaps)*(1.-smoothstep(1050.,6650.,d)),0.,1.);
+        water_color=mix(water_color,vec3(.66,.759,.719),froth*.74);
+        water_color+=vec3(.055,.079,.103)*glancing;
+        albedo=mix(albedo,water_color,sea);
+    }
     vec4 above=textureLod(climate,weather_uv+xz/640000.,0.);
     float cloud_depth=max(0.,above.r*5100.-level_position.y);
     vec2 cloud_xz=xz+sunlight.xz*cloud_depth/max(.14,sunlight.y);
@@ -215,11 +277,12 @@ void fragment(){
         embers=max(embers,burn.w*carbon*max(0.,grit.b-.42)*smoothstep(.52,.7,grit.r));
     }
     ALBEDO=albedo*transmission;
-    SPECULAR=mix(.238+.197*wet,.294-.038*river,sea)*transmission;
-    float sky_rough=.194+.124*variation.r+.073*river+.061*(1.-small);
-    ROUGHNESS=mix(.802+.134*grit.r-wet*(.168+.26*street),sky_rough,sea);
+    SPECULAR=mix(.238+.197*wet+.19*wet_sand,.28-.046*froth,sea)*transmission;
+    float sky_rough=.151+.123*wave_energy+.042*variation.r+.135*froth+.083*(1.-small);
+    ROUGHNESS=mix(.802+.134*grit.r-wet*(.168+.26*street)-.28*wet_sand,sky_rough,sea);
     METALLIC=.008;
     EMISSION=air*(1.-transmission);
+    EMISSION+=air*sea*glancing*(.11+.15*(1.-shadow))*transmission;
     EMISSION+=vec3(3.26,.44,.024)*embers*transmission;
     // Integrated window and road flux replaces sub-pixel geometry. Stable
     // world-locked colour variation keeps clusters visible at altitude.

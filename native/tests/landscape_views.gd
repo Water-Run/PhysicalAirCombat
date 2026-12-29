@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends "res://tests/land.gd"
+## Identical sun, weather, sampling and geographic frames for a coast,
+## river, lake, island, woodland and neighbourhood review. No proxy mesh.
+const VIEWS:={
+    "river":[[26.0479,119.3031,211.],246.,-23.,14.7],
+    "river-low":[[26.0450,119.3004,58.],235.,-12.,16.5],
+    "woods":[[26.0622,119.3852,640.],77.,-21.,15.],
+    "forest":[[25.9425,119.261,451.],22.,-33.,10.8],
+    "yongtai":[[25.860,118.927,550.],45.,-27.,14.9],
+    "town":[[25.8709,118.9375,189.],11.,-20.,16.2],
+    "songkou":[[25.7923,118.7561,396.],313.,-30.,15.1],
+    "village":[[25.9452,119.1587,307.],100.,-35.,16.1],
+    "beach":[[25.502,119.8167,176.],344.,-19.,14.2],
+    "shore":[[24.4274,118.101,138.],53.,-23.,14.7],
+    "islets":[[24.437,118.044,1204.],49.,-25.,14.1],
+    "harbor":[[24.453,118.027,562.],31.,-17.,17.1],
+    "penghu":[[23.5509,119.526,1001.],74.,-23.,13.2],
+    "lake":[[23.846,120.926,1220.],38.,-20.,14.4],
+    "xia":[[24.465,118.07,147.],163.,-18.,17.6],
+    "park":[[26.02805,119.27984,310.],180.,-32.,15.],
+    "runway":[[26.001,119.317,139.],80.,-18.,14.],
+    "high":[[26.022,119.297,13400.],18.,-79.,13.],
+    "night":[[26.067,119.283,125.],74.,-12.,20.7],
+}
+func run()->void:
+    var cli:=OS.get_cmdline_user_args()
+    var stamp:="landscape" if cli.size()<2 else cli[1]
+    if not stamp.is_valid_filename():quit(2);return
+    var names:=VIEWS.keys() if cli.size()<3 else Array(cli.slice(2))
+    for key in names:
+        if not VIEWS.has(key):quit(2);return
+        var who:Array=VIEWS[key]
+        geo.set_origin(who[0])
+        air.setup({"weather":0,"weatherSeed":20,"day":20706,"hour":who[3],"wind_east":4.,"wind_north":-2.})
+        camera.rotation_degrees=Vector3(who[2],-who[1],0.)
+        camera.fov=54.
+        var result:=land.prepare_position(who[0])
+        for _k in 900:
+            if result!=0:break
+            await process_frame
+            result=land.prepare_position(who[0])
+        if result<=0:push_error("Landscape pages "+key);quit(3);return
+        var samples:=PackedFloat64Array()
+        var prev:=0
+        for i in 116:
+            var t:=i/60.
+            air.sync(geo,t)
+            land.sync(geo,t,air.parameters)
+            port.sync(geo,air.parameters)
+            city.sync(geo,air.parameters)
+            await RenderingServer.frame_post_draw
+            var now:=Time.get_ticks_usec()
+            if i>=86:samples.append(float(now-prev)*.001)
+            prev=now
+        samples.sort()
+        var dst:String=base+stamp+"-"+key+".png"
+        if scene.get_texture().get_image().save_png(dst)!=OK:quit(4);return
+        print(key," frame p50/p95 ",samples[15]," ",samples[28]," draws ",
+            RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+    quit()
