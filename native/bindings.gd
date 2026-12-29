@@ -87,7 +87,7 @@ func _layout()->void:
     meters.clear()
     panel=Control.new()
     C.full(self,panel)
-    C.divider(panel,0,0,size.x,size.y,Color("05080c99"))
+    C.divider(panel,0,0,size.x,size.y,C.BASE)
     C.divider(panel,left,top,width,height,C.BASE)
     C.label(panel,"外设与按键",left+32,top+14,375,59,31,C.INK,1)
     C.button(panel,"按键绑定",left+333,top+11,168,60,_tab.bind(0),"nav" if tab==0 else "ghost","keyboard")

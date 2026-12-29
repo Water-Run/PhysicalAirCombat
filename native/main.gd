@@ -1592,6 +1592,15 @@ func _input(e:InputEvent)->void:
         return
     if is_instance_valid(exit_dialog) or command_page.opened or is_instance_valid(guide) or is_instance_valid(binding_sheet) or is_instance_valid(llm_modal):
         return
+    var input_focus:=get_viewport().gui_get_focus_owner()
+    if mode==State.PAUSE and e is InputEventKey and input_focus is LineEdit and input_focus.name=="FlightSettingsSearch":
+        if e.pressed and e.keycode==KEY_ESCAPE:
+            if not input_focus.text.is_empty():
+                input_focus.clear()
+                input_focus.text_changed.emit("")
+            else:input_focus.release_focus()
+            get_viewport().set_input_as_handled()
+        return
     if mode in [State.LOCAL,State.REMOTE] and is_instance_valid(hud):
         if hud.apps.receive(e):
             get_viewport().set_input_as_handled()
@@ -1634,6 +1643,8 @@ func _input(e:InputEvent)->void:
         if e.keycode==KEY_ESCAPE:
             if guide!=null:_guide()
             elif map!=null and map.visible:map.hide()
+            elif mode==State.PAUSE and is_instance_valid(hud.pause_sheet) and hud.pause_sheet.quick:
+                hud.pause_sheet._quick()
             elif mode==State.PAUSE:_toggle_pause()
             elif mode in [State.LOCAL,State.REMOTE]:_toggle_pause()
             elif mode==State.MENU and home.section!=0 and not home.manual_back():home._navigate(4 if home.section==8 else 0)
@@ -1643,14 +1654,6 @@ func _input(e:InputEvent)->void:
             _toggle_pause()
             return
     var focus_owner:=get_viewport().gui_get_focus_owner()
-    if mode==State.PAUSE and e is InputEventKey and focus_owner is LineEdit and focus_owner.name=="FlightSettingsSearch":
-        if e.pressed and e.keycode==KEY_ESCAPE:
-            if not focus_owner.text.is_empty():
-                focus_owner.clear()
-                focus_owner.text_changed.emit("")
-            else:focus_owner.release_focus()
-            get_viewport().set_input_as_handled()
-        return
     if mode==State.MENU and e is InputEventKey and (focus_owner is LineEdit or focus_owner is TextEdit):return
     if mode==State.MENU and driver.stand_input(e):
         get_viewport().set_input_as_handled()

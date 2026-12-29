@@ -86,25 +86,22 @@ func _readout(value:String)->void:
 
 func _controls(x:float,y:float,w:float,compact:bool)->void:
     var base:=42. if compact else 44.
-    var step:=32. if compact else 33.
-    if OS.has_feature("mobile"):step=33.
+    var step:=36. if compact else 38.
+    if OS.has_feature("mobile"):step=38.
     var resume:=C.button(ui,"继续飞行",x,y,w,base,action.emit.bind("pause",1.),"primary","play--filled",17)
     resume.alignment=HORIZONTAL_ALIGNMENT_LEFT
     if not quick:resume.grab_focus()
-    var items:=[["agent","飞行智能体","network--3"],["restart","重新开始","renew"],["help","操纵指南","help"],
-        ["configure_inputs","外设与按键","keyboard"],["quick","飞行时设置","settings--adjust"],["dump_flight","导出飞行 Dump","arrow--right"],["exit","返回主菜单","arrow--left"]]
+    var items:=[["agent","调试","network--3"],["restart","重新开始","renew"],["help","操纵指南","help"],
+        ["configure_inputs","外设与按键","keyboard"],["quick","飞行时设置","settings--adjust"],["exit","返回主菜单","arrow--left"]]
     for i in items.size():
         var item:Array=items[i]
         var code:String=item[0]
-        var kind:="selected" if (code=="quick" and quick) else "default"
+        var kind:="danger" if code=="exit" else "default"
         var btn:=C.button(ui,item[1],x,y+base+4.+i*step,w,step-2.,_quick if code=="quick" else action.emit.bind(code,1.),
             kind,item[2],15)
         btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        btn.disabled=online and code in ["restart","dump_flight"]
-        if code=="dump_flight":
-            btn.name="DumpFlight"
-            btn.tooltip_text="保留当前记录并导出到本机，继续飞行后仍正常记录。"
-        if code=="agent":btn.tooltip_text="打开多模态飞行智能体（DSH 内核）  反引号  `"
+        btn.disabled=online and code=="restart"
+        if code=="agent":btn.tooltip_text="智能体和控制台    ·    Export-FlightDump"
 
 func _quick()->void:
     quick=not quick
@@ -135,6 +132,13 @@ func build()->void:
         ui.queue_free()
     ui=Control.new()
     C.full(self,ui)
+    if quick:
+        stats=null
+        overview=null
+        C.divider(ui,0.,0.,size.x,size.y,C.BASE)
+        var pad:=clampf(size.x*.032,20.,68.)
+        _configuration(pad,23.,size.x-2.*pad,size.y-41.)
+        return
     var width:=minf(size.x-84.,1792.)
     var compact:=size.y<880.
     var height:=minf(size.y-(34. if compact else 78.),1040.)
@@ -174,11 +178,7 @@ func build()->void:
         var kind:="nav" if not quick and tab==i else "ghost"
         C.button(ui,["航图","部件","天气","战斗","模拟"][i],right+(i*tab_width),y+15.,tab_width,48.,_change.bind(i),kind,
             ["map","cube-view","cloud","center--circle","connection-signal"][i] if tab_width>=97. else "",18)
-    if quick:
-        _configuration(right,y+81.,w,height-98.)
-        stats=null
-        return
-    elif tab==1:
+    if tab==1:
         _structure(right,y+78.,w,table_y-y-88.)
     elif tab==2:
         _weather(right,y+78.,w,table_y-y-88.)
@@ -223,7 +223,7 @@ func invalidate_readings()->void:
 func sync(data:Dictionary)->void:
     packet=data
     if not quick and is_instance_valid(display):display.sync(data)
-    if data.state.time-last_update>.32:
+    if not quick and data.state.time-last_update>.32:
         _snapshot()
         _overview()
         _telemetry()

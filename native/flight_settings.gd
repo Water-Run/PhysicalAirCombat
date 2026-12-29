@@ -74,8 +74,14 @@ func setup(owner_sheet:Control,cache:Dictionary)->void:
         entries.append(["view_strip/"+str(i),"信息条 · "+str(views[i])+"视角","界面 镜头 底部"])
     var w:=size.x
     C.label(self,"飞行时设置",0.,0.,204.,44.,24,C.INK,1)
-    count=C.label(self,"",206.,0.,maxf(0.,w-374.),43.,15,C.MUTED)
-    C.button(self,"返回航图",w-150.,0.,150.,41.,sheet._change.bind(0),"secondary","map",16)
+    count=C.label(self,"",180.,0.,maxf(0.,w-554.),43.,15,C.MUTED)
+    count.visible=w>771.
+    var dump:=C.button(self,"导出飞行 Dump",w-351.,0.,189.,41.,
+        func():sheet.action.emit("dump_flight",1.),"secondary","arrow--right",16)
+    dump.name="DumpFlight"
+    dump.disabled=sheet.online
+    dump.tooltip_text="将当前记录复制到本机 exports 文件夹，保留原架次。"
+    C.button(self,"返回暂停",w-150.,0.,150.,41.,sheet._quick,"primary","arrow--left",16).name="BackToPause"
     search=LineEdit.new()
     search.name="FlightSettingsSearch"
     search.placeholder_text="搜索当前可调整的设置，例如 帧率、声音、标记"
@@ -138,7 +144,7 @@ func render()->void:
             if e[0]==k:ordered.append(e)
     for e in entries:
         if not e[0] in pins:ordered.append(e)
-    var cols:=2 if size.x>=790. else 1
+    var cols:=3 if size.x>=1450. else 2 if size.x>=810. else 1
     var w:=floorf((size.x-18.-(cols-1)*10.)/cols)
     var i:=0
     for item in ordered:
@@ -154,7 +160,7 @@ func render()->void:
         if pinned:C.divider(card,0.,0.,3.,57.,C.BLUE)
         var value:Variant=_read(k)
         var ww:=minf(158.,w*.37)
-        var title:=C.label(card,item[1],12.,0.,w-ww-90.,57.,15,C.INK)
+        var title:=C.label(card,item[1],12.,0.,w-ww-27.,57.,15,C.INK)
         title.clip_text=true
         title.tooltip_text=item[1]
         if item.size()>3 or k=="vsync":
@@ -164,18 +170,38 @@ func render()->void:
             if at<0 and value is float:
                 for j in values.size():
                     if is_equal_approx(float(values[j]),value):at=j
-            var choice:=C.field(card,labels,maxi(0,at),w-ww-69.,8.,ww,41.,func(j):_put(k,values[j]))
+            var choice:=C.field(card,labels,maxi(0,at),w-ww-8.,8.,ww,41.,func(j):_put(k,values[j]))
             choice.name="FrameLimit" if k=="frame_limit" else "VSync" if k=="vsync" else "Select"
             choice.add_theme_font_size_override("font_size",15)
         else:
-            C.button(card,"已开启" if value else "关闭",w-ww-69.,8.,ww,41.,_put.bind(k,not value),
+            C.button(card,"已开启" if value else "关闭",w-ww-8.,8.,ww,41.,_put.bind(k,not value),
                 "active" if value else "default","",15)
-        var pin:=C.button(card,"取消" if pinned else "钉住",w-64.,8.,60.,41.,_pin.bind(k),"ghost","",14)
+        var pin:=C.button(card,"取消" if pinned else "钉住",w-ww-75.,9.,61.,39.,_pin.bind(k),"secondary","",14)
         pin.name="Pin"
         pin.tooltip_text="取消置顶" if pinned else "钉到列表顶部"
+        title.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        pin.modulate.a=0.
+        card.set_meta("pin_button",pin)
+        card.set_meta("caption",title)
         i+=1
     controls_count=i
     if i==0:C.label(list,"没有匹配的设置。清空搜索可恢复全部卡片。",14.,9.,size.x-45.,52.,16,C.MUTED)
     count.text="%d / %d 项    ·    已钉住 %d 项"%[i,entries.size(),pins.size()]
     list.custom_minimum_size=Vector2(size.x-20.,maxf(64.,ceilf(float(i)/cols)*65.))
     scroll.set_deferred("scroll_vertical",offset)
+
+# A fixed control column avoids a moving click target. The hover action
+# overlays the end of the label and does not reserve a permanent column.
+func _process(_delta:float)->void:
+    if not is_instance_valid(list) or not is_visible_in_tree():return
+    var mouse:=get_global_mouse_position()
+    var focus:=get_viewport().gui_get_focus_owner()
+    var in_list:=scroll.get_global_rect().has_point(mouse)
+    for card in list.get_children():
+        if not card.has_meta("pin_button"):continue
+        var pin:Button=card.get_meta("pin_button")
+        var reveal:bool=(in_list and card.get_global_rect().has_point(mouse)) or (focus!=null and card.is_ancestor_of(focus))
+        if (pin.modulate.a>.5)==reveal:continue
+        pin.modulate.a=1. if reveal else 0.
+        var caption:Label=card.get_meta("caption")
+        caption.size.x=pin.position.x-17. if reveal else pin.position.x+48.

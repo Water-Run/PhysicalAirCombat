@@ -551,7 +551,12 @@ func _settings_pages()->void:
     app._toggle_pause()
     var mark:int=app.frame.tick
     await grab("prefs-dump",4)
-    if not ensure(app.hud.pause_sheet.find_child("DumpFlight",true,false)!=null,"dump button"):return
+    var pause=app.hud.pause_sheet
+    if not ensure(pause.find_child("DumpFlight",true,false)==null and pause.find_child("调试",true,false)!=null,"pause rail"):return
+    pause._quick()
+    await get_tree().process_frame
+    if not ensure(pause.find_child("DumpFlight",true,false)!=null and pause.find_child("继续飞行",true,false)==null,"standalone dump settings"):return
+    pause._quick()
     var result:Dictionary=await app.dsh.commands.line("Export-FlightDump")
     if not ensure(result.ok,"export latest "+str(result)):return
     var copy=preload("res://flight_tape.gd").new()
@@ -606,6 +611,8 @@ func _presentation()->void:
     cards.search.text="帧率"
     cards.search.text_changed.emit("帧率")
     if not ensure(cards.controls_count==1,"search filter"):return
+    cards.list.get_child(0).get_node("Pin").grab_focus()
+    await grab("pin-focus",3)
     cards.list.get_child(0).get_node("Pin").pressed.emit()
     await grab("pause-pinned",4)
     if not ensure(app.preferences.flight_pins=="frame_limit","pin save"):return
