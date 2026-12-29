@@ -31,6 +31,7 @@ struct ShellProfile {
     double tail_sweep{};
     // A split rudder leaves the horizontal stabilizer free to pass through.
     std::array<double,2> rudder_gap{};
+    Vec trim_pivot{}; // incidence bearing on the airframe, separate from tail_pin
     explicit operator bool()const{return !rows.empty();}
     static ShellProfile lookup(const Airframe& spec,int id);
     void bounds(Vec& center,Vec& half)const;

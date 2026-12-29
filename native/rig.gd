@@ -794,7 +794,12 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 if telemetry.get("irst",false) and telemetry.get("powered",false):
                     node.rotation.y=-deg_to_rad(telemetry.get("scanAngle",0.))*.7
             "flap","leading edge","aileron":node.transform=base
-            "tail carrier":node.position=base.origin+Vector3.UP*float(p.tailFlex)
+            "tail carrier":
+                var pivot_data:Dictionary=node.get_meta("motion",{})
+                var pivot:=vec(pivot_data.get("trim_pivot",[0,0,0]))
+                var incidence:=Basis(Vector3.RIGHT,float(p.get("tailIncidence",0.)) if pivot_data.has("trim_pivot") else 0.)
+                node.basis=incidence*base.basis
+                node.position=pivot+incidence*(base.origin-pivot)+Vector3.UP*float(p.tailFlex)
             "stabilator":
                 node.basis=Basis(action.axis,servo[3] if not servo.is_empty() else 0.)*base.basis
                 node.position=base.origin if node.get_parent().get_meta("carries_elevator",false) else base.origin+Vector3.UP*float(p.tailFlex)

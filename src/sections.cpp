@@ -430,6 +430,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     aero.drag=system_drag;
     aero.yaw_bias=system_yaw;
     aero.pitch_damping=.243+.757*aero.tail;
+    tail_incidence_rad_=sys.trim_incidence;
     double left_flap=0.,right_flap=0.,effective_pitch=0.,effective_yaw=0.,roll=0.,weight=0.;
     double live_roll=0.,area_loss=0.,pitch_shift=0.,weighted_flap=0.;
     // Thin-airfoil flap effectiveness, reduced for the extra induced
@@ -772,6 +773,9 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     }
     a.roll=weight>.001?std::clamp(roll/weight,-1.,1.):0.;
     a.yaw=std::clamp(effective_yaw,-1.,1.);
+    // JSBSim uses the calibrated equivalent elevator control. Count the
+    // actual incidence once, without biasing the relative elevator angle.
+    effective_pitch-=.38*tail_incidence_rad_/SystemsState::trim_travel;
     a.pitch=std::clamp(effective_pitch,-1.,1.);
     a.flaps=weighted_flap;
     aero.roll=live_roll;

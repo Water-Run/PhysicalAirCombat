@@ -33,6 +33,7 @@ export interface JetPose {
   // Per-wing bending modes and torsion from the C++ elastic model.
   flex:[V,V];
   tailFlex:number;
+  tailIncidence?:number;
   mounts?:V[];
 }
 export function parked():JetPose {

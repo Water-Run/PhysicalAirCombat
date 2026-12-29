@@ -314,6 +314,8 @@
             {20.2, 0.132, 0.63, 1.217},
         };
         static constexpr Section fin[]={
+            {1.206, 0.47634, 11.19, 18.94, 0},
+            {1.476, 0.44472, 11.11, 18.985, 0},
             {1.68, 0.3978, 10.94, 19.01, 0},
             {1.945, 0.35343, 12.79, 19.13, 0},
             {2.355, 0.33507, 13.721, 19.2, 0},
@@ -328,8 +330,9 @@
         };
         static constexpr Section horizontal[]={
             {0.67, 0.2142, 15.19, 19.12, 1.25},
-            {3.8, 0.1428, 17.24, 20.08, 1.73},
-            {6.64, 0.07956, 19.55, 21.455, 2.095},
+            {1.234, 0.20145, 15.56, 19.293, 1.335},
+            {3.8, 0.1428, 17.24, 20.197, 1.697},
+            {6.64, 0.07956, 19.55, 21.455, 2.097},
             {7.175, 0.05304, 20.045, 21.652, 2.17},
         };
         static constexpr Section nacelle[]={
@@ -369,7 +372,7 @@
         case Nose:return {nose};
         case Keel:return {keel};
         case Tail:return {aft};
-        case StabL:case StabR:return {horizontal,Horizontal,{},id==StabL?-1.:1.,{0.79, 1.25, 16.55},-0.12};
+        case StabL:case StabR:{ ShellProfile result{horizontal,Horizontal,{},id==StabL?-1.:1.,{1.234, 1.335, 18.193},0.141,{},{}, 0.49};result.trim_pivot={0, 1.277, 17.714};return result; }
         case MotorL:case MotorR:return {nacelle,Body,spec.units[id-MotorL].point,id==MotorL?-1.:1.};
         case FinL:return {fin,Upright,{},id==FinL?-1.:1.,{},0.,{0.74, 2.55, 9.18}};
         case WingL:case WingR:return {tip,Upright,{},id==WingL?-1.:1.};

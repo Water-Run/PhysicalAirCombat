@@ -437,6 +437,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"externalLeakKgS",rounded(leak_kg_s,1.e5)},{"storesCd",rounded(v.drag(a.spec),1.e8)},
         {"flex",{mode(flex.wing[0]),mode(flex.wing[1])}},{"tailFlex",rounded(flex.tail_m)}
     };
+    if(a.spec.id=="B737-800")result["tailIncidence"]=rounded(a.structure.tail_incidence(),1.e7);
     if(strut_instrumented(a.spec)){
         // The peer rig and ACR require the same piston, tyre and end-buffer
         // movement as the local view, even when no instruments are requested.

@@ -523,9 +523,21 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     const Vec hat=state_.trim_hat*decay+change*(tau*(1.-decay)*38./fixed_dt);
     state_.trim_hat={norm(hat.x),norm(hat.y),norm(hat.z)};
     const Vec trim{setting.x*.192,setting.y*.38,setting.z*.25};
-    state_.column={norm(x+trim.x),norm(y+trim.y),norm(rudder+trim.z)};
-    state_.trim = trim.y + pitch_integral_;
-    pitch += trim.y;
+    const bool adjustable=spec_.id=="B737-800";
+    state_.column={norm(x+trim.x),norm(y+(adjustable?0.:trim.y)),norm(rudder+trim.z)};
+    if(adjustable){
+        const double target=-setting.y*SystemsState::trim_travel;
+        const double drive=state_.powered?unit((state_.bus_volts-16.)/12.):0.;
+        // Screw jack. A stick movement cannot back-drive the trim gearbox.
+        // The common trim bearing moves both halves. Travel is metered
+        // by available voltage and reduced at high aerodynamic load.
+        const double rate=(a.flaps>.02?.0078:.0041)*drive*arm;
+        state_.trim_incidence=approach(state_.trim_incidence,target,rate);
+        state_.trim=pitch_integral_-.38*state_.trim_incidence/SystemsState::trim_travel;
+    }else{
+        state_.trim=trim.y+pitch_integral_;
+        pitch+=trim.y;
+    }
     // Metered control reversion with both hydraulic systems down.
     a.roll = approach(a.roll,norm(roll + trim.x + dmg.roll_jam), 4.25*actuation+.033);
     a.pitch = approach(a.pitch,norm(pitch + dmg.pitch_jam), 3.4*actuation+.028);
@@ -651,7 +663,9 @@ void Systems::electrical(const Commands& in,const DamageEffects& damage,double a
     // up to their available current. The switched battery can contribute
     // or absorb current on that terminal. A damaged feeder lies downstream.
     constexpr double regulated=28.;
-    const double load=7.5+(starting?68.:0.)+(in.light_load?6.5:0.)+(in.ventilation?2.4:0.)
+    state_.trim_motor_a=spec_.id=="B737-800" &&
+        std::abs(norm(in.elevator_trim)*SystemsState::trim_travel+state_.trim_incidence)>1.e-7?5.5:0.;
+    const double load=7.5+state_.trim_motor_a+(starting?68.:0.)+(in.light_load?6.5:0.)+(in.ventilation?2.4:0.)
         +(in.radar_load?17.5:0.)+(in.infrared_load?4.6:0.)+2.4*spec_.engine_count+in.glazing_amps+state_.lamp_amps;
     const double device_r=regulated/load;
     const double health=unit(damage.distribution);

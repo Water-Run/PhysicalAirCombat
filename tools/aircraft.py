@@ -433,7 +433,13 @@ def exterior_sections(profiles):
             ])
         if "horizontal" in arrays:
             cases="        case StabL:case StabR:"
-            if "tailSweep" in shell:
+            if "trimPivot" in shell:
+                assert "elevatorSweep" in shell and len(shell["trimPivot"])==3
+                assert all(lead<tail[2]+(x-tail[0])*shell["elevatorSweep"]<aft
+                           for x,lead,aft,*_ in shell["tailplane"] if x>=tail[0])
+                pivot=", ".join(val(x) for x in shell["trimPivot"])
+                out.append(cases+"{ ShellProfile result"+horizontal+";result.trim_pivot={"+pivot+"};return result; }")
+            elif "tailSweep" in shell:
                 assert "elevatorSweep" not in shell
                 out.append(cases+"{ ShellProfile result"+horizontal+";result.tail_sweep="+val(shell["tailSweep"])+";return result; }")
             else:out.append(cases+"return "+horizontal+";")

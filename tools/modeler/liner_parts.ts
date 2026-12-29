@@ -2,7 +2,7 @@
 // Shared tyre profiles and bearing construction. Each liner supplies its
 // own reference sections, swept hinge, wheel centres and articulation.
 import * as T from "three";
-import {clamp,color,foil,group,lerp,mesh,ring,rod,tau,unlit,vec,verticalHinge,type Rib,type V} from "./geometry";
+import {clamp,color,foil,group,lerp,mesh,ring,rod,tau,unlit,vec,verticalHinge,type Paint,type Rib,type V} from "./geometry";
 import type {Animate} from "./mechanics";
 
 interface WheelRow {radius:number;width:number;spacing:number;count:number;centre_spacing?:number;}
@@ -93,10 +93,22 @@ export function fitRudder(fin:T.Group,p:LinerMaterials&{fin:T.Material},shape:Em
   }
 }
 
-export function fitElevators(parts:T.Group[],p:LinerMaterials,shape:Empennage,motions:Animate[],
+export function fitElevators(parts:T.Group[],p:{silver:Paint,bare:Paint,trim:Paint},
+                             shape:Pick<Empennage,"tailPin"|"tailSlope"|"elevatorSweep"|"tailplane"> & {trimPivot?:number[]},motions:Animate[],
                              span:number,shaftLength:number,rootClearance=.028){
   for(const [i,side] of [-1,1].entries()){
     const tail=parts[9+i];
+    const chordUV=!!shape.trimPivot;
+    // The trimmable carrier rotates the hinge line and the elevator with it.
+    // The elevator's own axis lives in that carrier, not in world space.
+    if(shape.trimPivot){
+      tail.userData.motion={...tail.userData.motion,trim_pivot:shape.trimPivot};
+      const pivot=new T.Vector3(...shape.trimPivot);
+      motions.push(s=>{
+        tail.rotation.x=s.tailIncidence??0;
+        tail.position.copy(pivot).sub(pivot.clone().applyQuaternion(tail.quaternion));
+      });
+    }
     const [x,y,z]=shape.tailPin;
     const pin:V=[side*x,y,z],axis=new T.Vector3(1.,side*shape.tailSlope,side*shape.elevatorSweep).normalize();
     const elevator=group(tail,"stabilator",pin);
@@ -106,12 +118,12 @@ export function fitElevators(parts:T.Group[],p:LinerMaterials,shape:Empennage,mo
     const root=stock[1];
     const cap=[...root] as Rib;
     cap[0]-=rootClearance;
-    foil(tail,p.silver,[stock[0],cap],side,{uvScale:span});
-    foil(tail,p.silver,[cap,root],side,{rear:.703,uvScale:span});
+    foil(tail,p.silver,[stock[0],cap],side,{uvScale:span,chordUV});
+    foil(tail,p.silver,[cap,root],side,{rear:.703,uvScale:span,chordUV});
     for(const moving of [false,true]){
       const pivot:V=moving?pin:[0,0,0];
       const mesh=foil(moving?elevator:tail,moving?p.bare:p.silver,stock.slice(1),side,
-        {front:moving?split+.004:0,rear:moving?1.:split-.004,pivot,uvScale:span});
+        {front:moving?split+.004:0,rear:moving?1.:split-.004,pivot,uvScale:span,chordUV});
       // Use one straight spar through both bearings. Correct a curved
       // constant-chord cut without shifting the leading or trailing edge.
       const pos=mesh.geometry.attributes.position;
@@ -132,6 +144,6 @@ export function fitElevators(parts:T.Group[],p:LinerMaterials,shape:Empennage,mo
     }
     const shaft=group(tail,"elevator journal");
     rod(shaft,p.trim,pin,vec(pin).addScaledVector(axis,side*shaftLength).toArray(),.029,.022,14);
-    motions.push(s=>elevator.setRotationFromAxisAngle(axis,s.pitch*-.338));
+    motions.push(s=>elevator.setRotationFromAxisAngle(axis,s.pitch*(chordUV?-.406:-.338)));
   }
 }

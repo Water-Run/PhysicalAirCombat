@@ -129,6 +129,10 @@ struct SystemsState {
     double surge_heat_j=0.;
     double charge = 1;
     double trim = 0;
+    // Positive pitch trim lowers the stabilizer leading edge. The servo
+    // position survives a power loss. Coefficients below are model fits.
+    static constexpr double trim_travel=.074;
+    double trim_incidence=0.,trim_motor_a=0.;
     Vec manual_trim{},trim_hat{}; // manual setting and spring-loaded switch deflection
     Vec column{}; // equivalent roll, pitch and pedal deflection after manual trim
     GearLock gear_lock = GearLock::none;

@@ -319,3 +319,9 @@ python tools/crossing.py F-15C hood --only "canopy hinge" --fail-exposed
 ```
 
 F-15C 的舱盖轨迹由 `native/tests/canopy.gd` 记录。歼-7G 的收放轨迹由 `native/tests/gear_sweep.gd` 记录。两者须与受检网格使用同一次构建。九型带挂载飞机还在 `native/tests/carried_stores.gd -- --gear-motion` 中走完 2,760 个采样姿态。用 `python tools/check_external_stores.py` 复核所选的机翼、支架、轮舱和挂载组合，保留各挂点的检查结果。
+
+### 737-800 水平安定面和升降舵
+
+主配平电机驱动安定面绕根部横轴转动，后缘舵再围绕随动铰线偏转。公开事故调查的系统说明可参阅 [A6-FDN](https://www.baaa-acro.com/sites/default/files/2021-11/A6-FDN.pdf#page=100) 和 [ET409](https://skybrary.aero/sites/default/files/bookshelf/1752.pdf#page=46)。轴位、行程、负载与配平速度为本模型拟合值，未复原整套配平保护逻辑。气动力仍按等效俯仰输入处理。
+
+在 Windows 用 `boeing_tail.gd` 检查中立、推杆、拉杆、单独配平，后缘相对转角约 ±21.4°，单独配平转动约 4.24°。活动件扫描 4746 个位置，复核 8 处相邻接头。用 `surface_hinges` 对照接触几何与断电保持，换构型后重新运行。

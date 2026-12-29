@@ -293,6 +293,7 @@ public:
     double cowl(int side) const {return intake_.at(side);}
     double brake() const {return speed_brake_;}
     double tail_displacement() const {return tail_displacement_m_;}
+    double tail_incidence() const {return tail_incidence_rad_;}
     // Summed contact force and moment for a single solver subdivision.
     struct Bearing { Vec force{},moment{}; };
     double contact_limit(int id,Vec point,Vec demand,Bearing& carried);
@@ -442,7 +443,7 @@ private:
     double last_sweep_=0.;
     std::array<double,2> intake_{};
     double speed_brake_=0.;
-    double tail_displacement_m_=0.;
+    double tail_displacement_m_=0.,tail_incidence_rad_=0.;
     Physiology pilot_;
     std::array<double,part_count> baseline_mass_{};
     bool terminal_=false;

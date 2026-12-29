@@ -5,6 +5,7 @@
 // 5 deg dihedral, CFM56-7B flattened-bottom nacelles, 3 flap track fairings
 // per wing, wheelbase 15.60 m, track 5.70 m. Coordinates: right / up / aft.
 import * as T from "three";
+import {fitElevators} from "./liner_parts";
 import {wiper} from "./wipers";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "./bays";
 import {batch,box,bulb,clamp,color,disc,foil,group,hoop,lerp,loft,mesh,quad,ring,rod,
@@ -644,14 +645,8 @@ export class Boeing {
     const axis=new T.Vector3(...rudder.userData.axis);
     this.animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.35*s.yaw);});
     const beacon=bulb(base,p.light,[0,9.466,20.52],[.09,.08,.18],10);beacon.userData.live=true;
-    for(const [i,side] of [-1,1].entries()){
-      const piv:V=[side*.79,1.25,16.55];
-      const stab=group(this.parts[9+i],"stabilator",piv);
-      stab.userData.axis=[1,-side*.12,0];
-      const hRows=shape.tailplane as Rib[];
-      foil(stab,p.tail,hRows,side,{pivot:piv,uvScale:7.18,chordUV:true});
-      this.animate.push(s=>{stab.rotation.x=-.24*s.pitch;});
-    }
+    fitElevators(this.parts,{silver:p.tail,bare:p.tail,trim:p.steel},shape,this.animate,
+      7.18,new T.Vector3(1,shape.tailSlope,shape.elevatorSweep).length()*(7.135-shape.tailPin[0]),.049);
   }
   internals(){
     const p=this.paint;

@@ -58,6 +58,63 @@ void check_skin(const Structure& structure,const std::vector<SkinCell>& rest,
     check(fin?lower&&upper:tip,"pinned trailing edge or tip");
 }
 
+// A trimmed tail sweeps the entire elevator about the rear spar after
+// deflection about its own axis. Reversing the order moves the hinge.
+void check_incidence(const Airframe& spec,const FlightState& live){
+    auto s=std::make_unique<Structure>(spec);
+    SystemsState sys{};
+    sys.hydraulic={1.,1.};
+    Actuators drive{};
+    for(int i=0;i<120;++i){
+        drive={};drive.pitch=.72;
+        s->aerodynamics(live,sys,{},drive,{},0.);
+    }
+    auto control=std::make_unique<Structure>(*s);
+    for(double sign:{1.,-1.}){
+        sys.trim_incidence=0.;
+        drive={};drive.pitch=.72;
+        control->aerodynamics(live,sys,{},drive,{},0.);
+        const double neutral=drive.pitch;
+        const auto before=collision_skin(*control,live,0.);
+        sys.trim_incidence=sign*.026;
+        drive={};drive.pitch=.72;
+        s->aerodynamics(live,sys,{},drive,{},0.);
+        const auto moved=collision_skin(*s,live,0.);
+        check(std::abs(s->tail_incidence()-sys.trim_incidence)<1.e-9,"tail carrier not driven");
+        check((neutral-drive.pitch)*sign>.105,"missing equivalent trim moment");
+        check(before.size()==moved.size(),"trim topology");
+        for(size_t i=0;i<moved.size();++i){
+            const int part=before[i].bounds.part;
+            if(part!=StabL && part!=StabR && part!=FinL)continue;
+            const auto pin=ShellProfile::lookup(spec,part).trim_pivot;
+            for(int j=0;j<8;++j){
+                const auto point=before[i].point[j];
+                const auto expected=part==FinL?point:turn(point,pin,{1,0,0},sys.trim_incidence);
+                if((moved[i].point[j]-expected).length()>.00008){
+                    std::cerr<<"part "<<part<<" d "<<(moved[i].point[j]-expected).length()<<" angle "<<s->wing_state(0).elevator.angle<<"\n";
+                    check(false,"wrong bearing or trim applied twice");
+                }
+            }
+        }
+    }
+    Start start{};
+    start.aircraft="B737-800";start.airborne=true;start.hot=true;
+    Systems jack(start);
+    Commands c=Systems::initial(start);
+    c.assist=false;c.elevator_trim=1.;
+    auto f=live;
+    for(int i=0;i<2;++i){f.engines[i].running=true;f.engines[i].n2=76.;}
+    for(int i=0;i<480;++i)jack.update(f,c);
+    const auto tilt=jack.state().trim_incidence;
+    check(tilt<-.003 && tilt>-.005,"powered trim rate");
+    check(jack.state().trim_motor_a>0. && std::abs(jack.state().column.y)<1.e-12,"trim moved column or drew no power");
+    DamageEffects cut{};cut.bus_short=true;c.elevator_trim=-1.;
+    for(int i=0;i<140;++i)jack.update(f,c,cut);
+    check(jack.state().trim_incidence==tilt,"jack back-driven after power loss");
+    for(int i=0;i<480;++i)jack.update(f,c);
+    check(jack.state().trim_incidence>tilt+.003,"jack failed to resume");
+}
+
 struct Sample {double yaw,left,right,load;};
 Sample run(const Airframe& spec,const FlightState& f,double left,double right,double demand){
     auto s=std::make_unique<Structure>(spec);
@@ -89,13 +146,14 @@ int main(){
     set_physics_hz(480);
     for(const auto id:{"F-20","MiG-29A","F-5A","J-7G","B737-800","F-15C","J-12","J-10A",
                        "Tu-154","J-8I","F-CK-1A","Trident-1E","A340-313","H-6N","B-52H",
-                       "Lightning-F6","Mirage-2000-5","An-22"}){
+                       "Lightning-F6","Mirage-2000-5","An-22","Su-15TM"}){
         try{
             const auto& spec=airframe(id);
             FlightState f{};
             f.agl_m=f.altitude_m=2500.;
             f.north_mps=f.tas_mps=f.cas_mps=110.;
             f.mach=.335;f.nz=1.;f.qbar_pa=6000.;f.mass_kg=spec.dry_mass;
+            if(spec.id=="B737-800")check_incidence(spec,f);
             for(double sign:{-1.,1.}){
                 const auto a=run(spec,f,1.,0.,sign),b=run(spec,f,0.,1.,sign);
                 check(a.left*sign>0. && a.load*sign<0.,"reversed or unpowered rudder");
@@ -110,5 +168,5 @@ int main(){
             return 1;
         }
     }
-    std::cout<<"18 types: reversed travel, hydraulic feeds and contact hinges OK\n";
+    std::cout<<"19 types: reversed travel, hydraulic feeds and contact hinges OK\n";
 }

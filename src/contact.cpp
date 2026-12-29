@@ -134,6 +134,8 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
         }
         if(tail){
             if(moving)q=pin+rotate(q-pin,axis,rail.elevator.angle);
+            if(const double incidence=structure.tail_incidence();incidence!=0.)
+                q=shell.trim_pivot+rotate(q-shell.trim_pivot,{1,0,0},incidence);
             q.y+=structure.tail_displacement();
         }else if(fin){
             if(moving)q=pin+rotate(q-pin,axis,rail.rudder.angle);
