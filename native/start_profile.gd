@@ -6,6 +6,16 @@ const TASK=preload("res://mission_types.gd")
 const DEFAULT:="standard"
 const LABELS:={
     "standard":["标准开场","標準開場","Standard"],
+    "map":["地图选点…","地圖選點…","Pick on map…"],
+    "wuyi":["武夷山","武夷山","Wuyi Mountains"],
+    "ming":["闽江上游","閩江上游","Upper Min River"],
+    "bay":["厦门湾","廈門灣","Xiamen Bay"],
+    "matsu":["马祖列岛","馬祖列島","Matsu Islands"],
+    "penghu":["澎湖水道","澎湖水道","Penghu Channel"],
+    "east":["花东纵谷","花東縱谷","East Rift Valley"],
+    "central":["中央山脉","中央山脈","Central Range"],
+    "short_final":["短五边 3.4 km","短五邊 3.4 km","Short final 3.4 km"],
+    "long_final":["长五边 12 km","長五邊 12 km","Long final 12 km"],
     "low":["低空巡航","低空巡航","Low cruise"],
     "medium":["中空巡航","中空巡航","Mid cruise"],
     "high":["高空巡航","高空巡航","High cruise"],
@@ -16,10 +26,19 @@ const LABELS:={
     "pair_high":["高空交会","高空交會","High meeting"],
     "pair_wide":["侧向错开","側向錯開","Lateral offset"]}
 const GROUPS:={
-    0:[DEFAULT,"low","medium","high"],
+    0:[DEFAULT,"low","medium","high","map","wuyi","ming","bay","matsu","penghu","east","central"],
+    3:[DEFAULT,"short_final","long_final"],
     TASK.FORMATION:[DEFAULT,"close","wide","stepped"],
     TASK.DUEL:[DEFAULT,"pair_low","pair_high","pair_wide"]}
 const STARTS:={
+    "map":{"latitude":26.042,"longitude":119.302,"heading":85.,"height":2000.,"speed":175.},
+    "wuyi":{"latitude":27.675,"longitude":117.895,"heading":125.,"height":1280.,"speed":169.},
+    "ming":{"latitude":26.193,"longitude":118.951,"heading":104.,"height":960.,"speed":169.},
+    "bay":{"latitude":24.391,"longitude":118.028,"heading":52.,"height":1250.,"speed":168.},
+    "matsu":{"latitude":26.133,"longitude":119.902,"heading":63.,"height":870.,"speed":172.},
+    "penghu":{"latitude":23.534,"longitude":119.785,"heading":243.,"height":1100.,"speed":183.},
+    "east":{"latitude":23.755,"longitude":121.454,"heading":21.,"height":1150.,"speed":168.},
+    "central":{"latitude":23.412,"longitude":120.943,"heading":27.,"height":1370.,"speed":202.},
     "low":{"height":650.,"speed":153.},
     "medium":{"height":4800.,"speed":203.},
     "high":{"height":10668.,"speed":235.},
@@ -47,7 +66,11 @@ static func selected(plan:Dictionary)->String:
 static func describe(key:String)->String:
     if key==DEFAULT:
         return TASK.text("沿用任务的默认开场。","沿用任務的預設開場。","Use the mission's default starting conditions.")
+    if key in ["long_final","short_final"]:return caption(key)
     var d:Dictionary=STARTS[key]
+    if d.has("latitude"):
+        return TASK.text("相对地面 %.0f m   ·   航向 %03d°","相對地面 %.0f m   ·   航向 %03d°",
+            "%.0f m AGL   ·   %03d°")%[d.height,d.heading]
     var value:=TASK.text("相对机场 %.0f m   ·   真空速 %.0f m/s","相對機場 %.0f m   ·   真空速 %.0f m/s",
         "Above field %.0f m   ·   TAS %.0f m/s")%[d.height,d.speed]
     if d.has("trail"):value+=TASK.text("   ·   横向 %.0f m   ·   后距 %.0f m","   ·   橫向 %.0f m   ·   後距 %.0f m",
@@ -59,4 +82,8 @@ static func apply(plan:Dictionary,out:Dictionary)->void:
     var key:=selected(plan)
     if key==DEFAULT or int(out.get("players",1))!=1 or int(out.get("sandbox",0))!=0:return
     if int(plan.scenario)!=int(out.scenario):return
+    if int(plan.scenario)==3:
+        out.finalDistanceM=3400. if key=="short_final" else 12000.
+        return
     out.airStart=STARTS[key].duplicate()
+    if key=="map":out.airStart=plan.get("startPoint",STARTS.map).duplicate(true)

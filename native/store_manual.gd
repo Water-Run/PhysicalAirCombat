@@ -95,7 +95,8 @@ func setup(index:int,weights:Array,back:bool,aircraft:Dictionary={},dry:Array=[]
     lab=LAB.new(code)
     var tank:=code in NAMES.TANK_TYPES
     var source:String=NAMES.title(note[0]) if tank else note[0]
-    open_view(NAMES.store_title(code),"挂载图鉴    /    "+note[1],source+"    ·    "+note[1],back,303. if lab.enabled else 218.)
+    var grade:=preload("res://simulation_grade.gd").accessory(tank,lab.enabled,code in [32,33,34])
+    open_view(NAMES.store_title(code),"挂载图鉴    /    "+grade+"    /    "+note[1],source+"    ·    "+note[1],back,303. if lab.enabled else 218.)
     bind_model(RIG.component(code),[["外观","color-palette"],["内构","layers"]],Vector2(-1.285,.133))
     var values:=[["cube","类别",note[1]],["activity","模拟质量","%.1f kg"%weights[code] if code<weights.size() else "—"],
         ["expand-all","模型全长","%.2f m"%(frame_half.z*2.)]]

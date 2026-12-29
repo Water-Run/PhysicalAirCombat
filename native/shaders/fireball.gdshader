@@ -5,6 +5,7 @@ uniform sampler3D eddies:filter_linear,repeat_enable;
 uniform sampler2D depth_tex:hint_depth_texture,filter_nearest,repeat_disable;
 instance uniform vec4 plume; // time s, radius m, fuel fraction or water (<0), seed
 uniform int samples=36;
+instance uniform vec4 strand=vec4(0.,0.,0.,1.); // release chord with axial scale
 instance uniform vec4 jet=vec4(0.); // advection vector and flight time
 
 varying vec3 v;
@@ -42,6 +43,14 @@ void fragment(){
     vec3 eye=-(mat3(INV_VIEW_MATRIX)*origin)/plume.y;
     vec3 ray=normalize(v);
     vec3 d=mat3(INV_VIEW_MATRIX)*ray;
+    // Ray intersection is evaluated in the ellipsoid frame; keep the
+    // conversion when clipping against the existing opaque depth buffer.
+    float stretch=max(1.,strand.w);
+    vec3 adjust=strand.xyz*(1./stretch-1.);
+    eye+=adjust*dot(eye,strand.xyz);
+    d+=adjust*dot(d,strand.xyz);
+    float metric=length(d);
+    d/=max(.001,metric);
     float b=dot(eye,d);
     float discr=b*b-dot(eye,eye)+1.;
     if(discr<=0.)discard;
@@ -50,7 +59,7 @@ void fragment(){
     float depth=textureLod(depth_tex,SCREEN_UV,0.).r;
     vec4 clip=INV_PROJECTION_MATRIX*vec4(SCREEN_UV*2.-1.,depth,1.);
     float solid=length(clip.xyz/max(clip.w,1.e-7))/plume.y;
-    finish=min(finish,solid);
+    finish=min(finish,solid*metric);
     if(finish<=start)discard;
     bool flowing=jet.w>0.;
     // Turbulence advances in simulation seconds, with faster eddies in
@@ -77,10 +86,16 @@ void fragment(){
             at.y-=.12*along;
             at+=jet.xyz*(.074*sin(t*3.7+plume.w+along*4.));
         }
+        if(stretch>1.01){
+            float along=dot(at,strand.xyz);
+            float shear=sin(7.2*along+t*1.19+plume.w)*.061;
+            at+=vec3(.72,1.,-.33)*shear;
+        }
         vec3 sample_=density(at,t,thermal,wet,plume.w);
         float gas=sample_.x;
         if(gas>.006){
-            float k=step_m*gas*fade*(5.2+fuel*4.5);
+            // Entrainment changes volume without adding hot mass.
+            float k=step_m*gas*fade*(5.2+fuel*4.5)/(metric*pow(stretch,.79));
             float tau=exp(-k);
             float heat=sample_.y;
             vec3 soot=mix(vec3(.157,.124,.089),vec3(.011,.009,.008),fuel);

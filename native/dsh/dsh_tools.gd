@@ -173,8 +173,13 @@ func _register_all(k: Node, scope) -> void:
 			"type": "object",
 			"properties": {
 				"aircraft": {"type": "string"},
+				"latitude":{"type":"number","description":"自由飞行起点纬度 21.05 至 28.95，与经度一起使用"},
+				"longitude":{"type":"number","description":"自由飞行起点经度 115.05 至 124.95"},
+				"startHeading":{"type":"number","description":"地图起始航向 0 至 360 度"},
+				"startHeight":{"type":"number","description":"地图起点离地高度 480 至 14600 米，航迹地形可能抬高起点"},
+				"startSpeed":{"type":"number","description":"地图开局真空速 105 至 405 米每秒，受机型限制"},
 				"startPreset":{"type":"string","enum":HOME.START_PROFILE.LABELS.keys(),
-					"description":"任务起始状态。自由飞行用 low / medium / high，编队用 close / wide / stepped，双机用 pair_low / pair_high / pair_wide，standard 恢复默认。"},
+					"description":"任务起始状态。自由飞行用 low / medium / high 或地图选点 map，进近用 short_final / long_final，编队用 close / wide / stepped，双机用 pair_low / pair_high / pair_wide，standard 恢复默认。"},
 				"scenario": {"description": "任务编号 0-11 或名称（自由飞行/冷舱启动/跑道起飞/进近着陆/编队飞行/空中拦截/对地训练/受损返航/双机对抗/超视距 BVR/编队 BVR/近距 ACM）"},
 				"runway": {"description": "机场索引、ICAO 或中文名称"},
 				"weather": {"description": "天气编号 0-5 或名称（晴空/疏云/阴天/阵雨/强对流/台风）"},
@@ -1200,8 +1205,24 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		next_plan.scenario = idx
 		reason = "scenario"
 		changed.append("scenario=" + HOME.TASK.name_for(idx))
+	if args.has("latitude") or args.has("longitude") or args.has("startHeading") or args.has("startHeight") or args.has("startSpeed"):
+		if int(next_plan.scenario)!=0 or not args.has("latitude") or not args.has("longitude") or str(args.get("startPreset","map"))!="map":
+			return {"ok":false,"error":"经纬度需要成对设置，且只用于自由飞行的地图选点"}
+		var point:Dictionary={"latitude":float(args.latitude),"longitude":float(args.longitude),
+			"height":float(args.get("startHeight",1660.)),"heading":float(args.get("startHeading",app.fields[int(next_plan.runway)].heading)),
+			"speed":float(args.get("startSpeed",176.))}
+		if not (point.latitude>=21.05 and point.latitude<=28.95 and point.longitude>=115.05 and point.longitude<=124.95 and
+				point.height>=480. and point.height<=14600. and point.heading>=0. and point.heading<=360. and
+				point.speed>=105. and point.speed<=405.):
+			return {"ok":false,"error":"起点超出地图或速度、高度、航向范围"}
+		next_plan.startPoint=point
+		next_plan.startPreset="map"
+		reason="startPreset"
+		changed.append("map=%.5f,%.5f"%[point.latitude,point.longitude])
 	if args.has("startPreset"):
 		var preset:=str(args.startPreset)
+		if preset=="map" and not next_plan.has("startPoint"):
+			return {"ok":false,"error":"地图选点需要设置纬度和经度"}
 		if not HOME.START_PROFILE.valid(int(next_plan.scenario),preset):
 			return {"ok":false,"error":"起始状态与当前任务不兼容","choices":HOME.START_PROFILE.choices(int(next_plan.scenario))}
 		next_plan.startPreset=preset
@@ -1285,6 +1306,9 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 	for field in fit_fields:
 		if not next_plan.has(field):app.selection.erase(field)
 	if not next_plan.has("startPreset"):app.selection.erase("startPreset")
+	if next_plan.get("startPreset","")!="map":
+		next_plan.erase("startPoint")
+		app.selection.erase("startPoint")
 	app.selection.merge(next_plan,true)
 	if is_instance_valid(app.home) and app.mode == app.State.MENU:
 		if args.has("aircraft"):app.home.model=next_plan.aircraft

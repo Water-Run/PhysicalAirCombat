@@ -80,6 +80,48 @@ TestConditions::Path TestConditions::path(const Airframe& own) const {
     return {body.world(shift+line*(along-outside)),body.world(line*relative_speed),outside/relative_speed,type};
 }
 
+Departure departure(const Mission& m,Terrain& ground){
+    const auto& field=runways()[m.runway];
+    const bool landing=m.scenario==Scenario::approach;
+    const bool parked=m.scenario==Scenario::cold || m.scenario==Scenario::runway;
+    const bool placed=m.airborne && m.airborne->location.has_value();
+    const double along=parked?150.:landing?-m.final_distance_m:4600.;
+    Geo p=placed?*m.airborne->location:field.point(along);
+    const double site=ground.surface(p.lat,p.lon);
+    const double heading=placed?m.airborne->heading:field.heading_deg;
+    if(parked)return {p,heading,site,along};
+    const double h=landing?15.+m.final_distance_m*(350./6800.):m.airborne?m.airborne->height:2410.;
+    p.alt=(placed?site:field.threshold.alt)+h;
+    if(!landing)p.alt=std::max(p.alt,site+320.);
+    // Sample a corridor ahead, not just the centre of the chosen map
+    // tile. The requested position is preserved; only the initial altitude
+    // may increase. After launch, no terrain-following control is applied.
+    const double speed=m.airborne?m.airborne->speed:landing?115.:170.;
+    const double distance=landing?m.final_distance_m:std::max(3800.,speed*22.);
+    const double a=heading*radians;
+    const double sn=std::sin(a),cs=std::cos(a);
+    const int steps=int(std::ceil(distance/65.));
+    for(int j=0;j<=steps;++j){
+        const double t=double(j)/steps,x=distance*t;
+        for(double side:{-1.,0.,1.}){
+            const double y=side*(landing?36.*(1.-t):82.+x*.049);
+            const auto q=offset(p,{sn*x+cs*y,cs*x-sn*y,0.});
+            if(placed && (q.lat<21. || q.lat>29. || q.lon<115. || q.lon>125.))
+                throw std::invalid_argument("Initial flight path leaves map");
+            const double msl=ground.surface(q.lat,q.lon);
+            if(landing){
+                // Require a clear descending corridor to the runway
+                // entry. Keep the threshold crossing height fixed.
+                const double end=field.threshold.alt+15.;
+                const double margin=std::min(45.,(distance-x)*.033);
+                if(t<.999 && msl+margin>end)
+                    p.alt=std::max(p.alt,end+(msl+margin-end)/(1.-t));
+            }else p.alt=std::max(p.alt,msl+320.);
+        }
+    }
+    return {p,heading,site,field.position(p).north};
+}
+
 World::World(std::string root,Terrain& terrain,const Mission& config)
     : mission(config),ground(terrain),root_(std::move(root)),
       scenery_(root_,std::clamp(config.runway,0,int(runways().size())-1)) {
@@ -99,6 +141,8 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     if(exercise && (mission.players!=1 || mission.test.kind!=TestConditions::Kind::off || mission.airborne))
         throw std::invalid_argument("These air exercises use a single local pilot and a fixed start");
     const bool from_ground=scenario==Scenario::cold || scenario==Scenario::runway;
+    const auto first=mission.test.kind==TestConditions::Kind::off?departure(mission,ground):Departure{};
+    const bool map_start=mission.airborne && mission.airborne->location.has_value();
     auto add_slot=[&](const std::string& model,Control control,int team,double ahead,
                       double right,double alt,double course,double tas,bool approach=false) -> AircraftSlot& {
         const auto& spec=airframe(model);
@@ -113,6 +157,11 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         s.airborne=alt>0; s.hot=scenario!=Scenario::cold || s.airborne;
         s.altitude_m=std::max(s.ground_m+320.,runway.threshold.alt+alt);
         if(approach)s.altitude_m=runway.threshold.alt+alt;
+        if(slots.empty() && !from_ground && mission.test.kind==TestConditions::Kind::off){
+            s.latitude_deg=first.point.lat;s.longitude_deg=first.point.lon;
+            s.altitude_m=first.point.alt;s.ground_m=first.ground;
+            s.heading_deg=wrap_deg(first.heading);
+        }
         s.fuel=mission.fuel;
         s.tas_mps=mission.airborne?std::min(tas,spec.reference_speed*1.48):
                                       std::min(tas,spec.reference_speed*1.058);
@@ -134,6 +183,15 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         s.store_kg=weights[0]+weights[1];
         s.mounts_kg=a.suspended();
         s.stores_cd=a.drag(spec);
+        if(approach && mission.test.kind==TestConditions::Kind::off){
+            // Enter final in the commanded configuration. Setting the
+            // controls only after trim left a level aircraft with gear up.
+            s.gear_down=true;
+            s.initial_flaps=.5;
+            const double gradient=std::max(.0,s.altitude_m-runway.threshold.alt-15.)/
+                                  std::max(1.,-ahead);
+            s.climb_mps=-s.tas_mps*gradient/std::hypot(1.,gradient);
+        }
         if(mission.test.kind!=TestConditions::Kind::off){
             s.altitude_m=(slots.empty()?s.ground_m+mission.test.height:
                           slots.front()->initial.altitude_m+mission.test.vertical);
@@ -167,6 +225,10 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             obj->task.waypoint=runway.point(195.);
         } else {
             obj->task.waypoint=runway.point(ahead+34000.,4500.,2100.);
+            if(map_start){
+                const double angle=first.heading*radians;
+                obj->task.waypoint=offset(first.point,{34000.*std::sin(angle),34000.*std::cos(angle),0.});
+            }
         }
         obj->avionics.radar=s.hot && installation(obj->spec.id,"radar")!=nullptr;
         if(air_encounter(scenario))obj->command("mode",2.);
@@ -177,7 +239,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     for(int i=0;i<mission.players;++i) {
         const bool opposing=scenario==Scenario::duel && (i%2);
         const bool landing=scenario==Scenario::approach;
-        const double ahead=mission.test.kind!=TestConditions::Kind::off?240.:from_ground ? 150.+i*62. : landing ? -6800.-i*1360. :
+        const double ahead=mission.test.kind!=TestConditions::Kind::off?240.:from_ground ? 150.+i*62. : landing ? -mission.final_distance_m-i*1360. :
                              opposing ? 32100.+i*407. : 4600.-i*516.;
         const double right=from_ground||landing ? 0. : (i%2?1.:-1.)*i*171.;
         const double height=mission.airborne?mission.airborne->height:

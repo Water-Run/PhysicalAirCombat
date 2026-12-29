@@ -1190,7 +1190,7 @@ func _start_profiles()->void:
     var scene:Dictionary=await commands.line("Set-FlightPlan -Aircraft F-15C -Scenario 0")
     if not ensure(scene.ok,"cannot open free flight"):return
     var pick:=editor.page.get_node("StartPreset") as OptionButton
-    if not ensure(pick.item_count==4 and pick.selected==0,"free flight preset count"):return
+    if not ensure(pick.item_count==12 and pick.selected==0,"free flight preset count"):return
     pick.select(3)
     pick.item_selected.emit(3)
     await grab("start-high",7)
@@ -1204,22 +1204,51 @@ func _start_profiles()->void:
     var sim:RefCounted=ClassDB.instantiate("FlightRuntime")
     if not ensure(sim.open(app.data_root),"native start unavailable"):return
     var count:=0
-    for task in [0,4,8]:
+    var start_here:Dictionary=await commands.line("Set-FlightPlan -Scenario 0 -Runway 2")
+    if not ensure(start_here.ok,"airport reference"):return
+    editor.page.get_node("MapStart").pressed.emit()
+    await grab("site-map",8)
+    var dialog=editor.get_node("StartPointMap")
+    if not ensure(dialog.loaded and dialog.chart.size.x>0.,"position selector hidden"):return
+    var target:Vector2=dialog.chart.size*Vector2(.43,.67)
+    for down in [true,false]:
+        var e:=InputEventMouseButton.new()
+        e.pressed=down;e.button_index=MOUSE_BUTTON_LEFT;e.position=target
+        dialog.point_event(e)
+    dialog.fields.heading.value=59.
+    dialog.fields.height.value=1450.
+    dialog.fields.speed.value=180.
+    await grab("site-picked",6)
+    var chosen:Dictionary=dialog.draft.duplicate()
+    dialog.accept()
+    if not ensure(app.selection.get("startPoint",{})==chosen,"map not retained "+str(app.selection)):return
+    var wrong_site:Dictionary=await commands.line("Set-FlightPlan -Latitude 91 -Longitude 120")
+    if not ensure(not wrong_site.ok and app.selection.startPoint==chosen,"invalid position accepted"):return
+    var highland:Dictionary=await commands.line("Set-FlightPlan -Latitude 23.412 -Longitude 120.943 -StartHeight 600 -StartSpeed 170 -StartHeading 27")
+    if not ensure(highland.ok and app.preview_point[2]>3500.,"mountain clearance was not applied "+str(highland)):return
+    for task in [0,3,4,8]:
         for key in preload("res://start_profile.gd").choices(task):
-            var result:Dictionary=await commands.dispatch("update_flight_plan",{"scenario":task,"startPreset":key},"agent")
+            var args:Dictionary={"scenario":task,"startPreset":key}
+            if key=="map":args.merge({"latitude":23.412,"longitude":120.943,"startHeight":600.,"startSpeed":170.,"startHeading":27.})
+            var result:Dictionary=await commands.dispatch("update_flight_plan",args,"agent")
             if not ensure(result.ok,"preset selection "+str(key)):return
             var cfg:Dictionary=app._normalize(app.selection)
             preload("res://start_profile.gd").apply(app.selection,cfg)
             var packet:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"start","config":cfg})))
             if not ensure(packet.ok and not packet.state.wow,"start rejected "+str(key)):return
-            if key=="standard":
-                if not ensure(not cfg.has("airStart"),"default conditions overridden"):return
-            else:
-                var height:float=cfg.airStart.height+app.fields[int(cfg.runway)].alt
-                if not ensure(absf(packet.state.tas-cfg.airStart.speed)<3. and absf(packet.state.altitude-height)<4.,
-                        "initial state "+str([key,packet.state.tas,packet.state.altitude,height])):return
+            var site:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"departure","config":cfg})))
+            if not ensure(site.ok and absf(site.position[2]-packet.state.altitude)<4. and
+                    absf(site.speed-packet.state.tas)<3. and
+                    absf(packet.own.position[0]-site.position[0])<.0001 and absf(packet.own.position[1]-site.position[1])<.0001,
+                    "native origin mismatch "+str([key,site,packet.own.position])):return
+            if key=="standard" and not ensure(not cfg.has("airStart"),"default conditions overridden"):return
+            if task==3 and not ensure(site.along< -3000. and absf(site.heading-packet.state.heading)<1. and packet.own.gear>.95,"approach geometry"):return
+            if key=="map" and not ensure(packet.state.agl>1200.,"map start failed to clear the ridge"):return
             count+=1
     sim.close()
+    var short_final:Dictionary=await commands.dispatch("update_flight_plan",{"scenario":3,"runway":2,"startPreset":"standard"},"agent")
+    if not ensure(short_final.ok and app.preview_point[0]<25.885 and absf(app.preview_heading-26.99)<.1,"Changle 03 preview origin"):return
+    await grab("changle-final",26)
     var choice:Dictionary=await commands.line("Set-FlightPlan -Scenario 0 -StartPreset high")
     if not ensure(choice.ok,"high cruise command"):return
     editor.primary.pressed.emit()

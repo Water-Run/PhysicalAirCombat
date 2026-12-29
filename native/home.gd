@@ -362,6 +362,25 @@ func _settings_line(label_:String,key:String,y:float,media:=false)->void:
     switch.tooltip_text=label_
     C.divider(page,x,y+52.,edge-x)
 
+func choice_restore(current:String,presets:Array)->void:
+    var field:=page.get_node_or_null("StartPreset") as OptionButton
+    if field!=null:field.select(presets.find(current))
+
+func _pick_departure()->void:
+    if get_node_or_null("StartPointMap")!=null:return
+    var picker:=preload("res://start_map.gd").new()
+    C.full(self,picker)
+    picker.picked.connect(func(point:Dictionary):
+        if is_instance_valid(dsh):
+            var args:={"startPreset":"map","latitude":point.latitude,"longitude":point.longitude,
+                "startHeight":point.height,"startHeading":point.heading,"startSpeed":point.speed}
+            dsh.commands.dispatch("update_flight_plan",args,"ui")
+        else:
+            config.startPoint=point
+            config.startPreset="map"
+            plan_changed.emit("startPreset"))
+    picker.open(config,fields,atlas_image,runtime)
+
 func _flight() -> void:
     var x:=side+32.
     var w:=width_-64.
@@ -396,6 +415,10 @@ func _flight() -> void:
         _field_title(TASK.text("起始状态","起始狀態","Start profile"),other,top+interval,task_width)
         var choice:=C.field(page,presets.map(START_PROFILE.caption),presets.find(current),other,
             top+interval+label_h,task_width,box,func(i):
+                if presets[i]=="map":
+                    choice_restore.call_deferred(current,presets)
+                    _pick_departure()
+                    return
                 if is_instance_valid(dsh):
                     dsh.commands.dispatch("update_flight_plan",{"startPreset":presets[i]},"ui")
                 else:
@@ -408,11 +431,17 @@ func _flight() -> void:
             choice.get_popup().set_item_tooltip(i,START_PROFILE.describe(presets[i]))
     scenario_menu.name="Scenario"
     scenario_menu.tooltip_text=TASK.brief(int(config.scenario))
-    _field_title("起降机场",x,top+2.*interval,w)
+    var flexible:=int(config.scenario)==0
+    var width_airfield:=w-(114. if flexible else 0.)
+    _field_title("参考机场" if flexible and START_PROFILE.selected(config) in ["wuyi","ming","bay","matsu","penghu","east","central","map"] else "起降机场",x,top+2.*interval,width_airfield)
+    if flexible:
+        var pin:=C.button(page,"选点",x+width_airfield+8.,top+2.*interval+label_h,106.,box,_pick_departure,"secondary","map",16)
+        pin.name="MapStart"
+        pin.tooltip_text="打开地图设置起点、离地高度、航向和速度"
     var names:=[]
     for r in fields:
         names.append("%s     %s   /   %s"%[r.name,r.id,r.end])
-    C.field(page,names,int(config.runway),x,top+2.*interval+label_h,w,box,func(i):config.runway=i;plan_changed.emit("runway"))
+    C.field(page,names,int(config.runway),x,top+2.*interval+label_h,width_airfield,box,func(i):config.runway=i;plan_changed.emit("runway"))
     var half:=(w-14.)*.5
     _field_title("天气",x,top+3.*interval,half)
     _field_title("当地时间",x+half+14.,top+3.*interval,half)
@@ -480,6 +509,9 @@ func _flight() -> void:
     if profile!=START_PROFILE.DEFAULT and room_left>=26.:
         var detail:=C.label(page,START_PROFILE.describe(profile),x,after,w,minf(53.,room_left),14,C.PALE)
         detail.name="StartProfileSummary"
+        if profile=="map" and config.has("startPoint"):
+            var point:Dictionary=config.startPoint
+            detail.text="%.4f° N   %.4f° E    ·    %03d°   %.0f m AGL"%[point.latitude,point.longitude,point.heading,point.height]
         detail.tooltip_text=detail.text
         if room_left>=44.:detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         else:detail.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -851,7 +883,13 @@ func _hangar()->void:
     var x:=side+32.
     var w:=width_-64.
     _title("组件",x,88,w)
-    C.label(page,"%02d   /   已装载机型"%catalog.size(),x,158,w,30,16,C.MUTED,2)
+    C.label(page,"%02d   /   已装载机型"%catalog.size(),x,158,w*.56,30,16,C.MUTED,2)
+    var standards=preload("res://simulation_grade.gd")
+    var level:=C.label(page,standards.level(model),x+w*.54,158.,w*.46,30.,16,C.BLUE,1)
+    level.name="FlightBaseline"
+    level.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    level.mouse_filter=Control.MOUSE_FILTER_STOP
+    level.tooltip_text=standards.detail(model)
     var scroll:=ScrollContainer.new()
     scroll.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
     C.place(page,scroll,x,204.,w,size.y-506.)
@@ -866,7 +904,7 @@ func _hangar()->void:
         b.custom_minimum_size.y=52.
         b.name="Catalogue_"+str(name_)
         b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        b.tooltip_text=LABELS.full_name(name_)
+        b.tooltip_text=LABELS.full_name(name_)+"    ·    "+standards.level(name_)+"\n"+standards.detail(name_)
         if not name_ in aircraft_options:
             var badge:=C.label(b,"AI",0.,0.,42.,24.,14,Color.WHITE,2)
             badge.set_anchors_preset(Control.PRESET_CENTER_RIGHT)

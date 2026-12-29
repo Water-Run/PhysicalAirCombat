@@ -142,6 +142,11 @@ Mission parse_mission(const json& j) {
     m.opponent=j.value("opponent",m.opponent);
     m.wingman=j.value("wingman",m.wingman);
     m.opposing_wingman=j.value("opposingWingman",std::string{});
+    if(j.contains("finalDistanceM")){
+        if(m.scenario!=Scenario::approach || test.kind!=TestConditions::Kind::off || m.players!=1)
+            throw std::invalid_argument("Approach distances require a local final approach");
+        m.final_distance_m=scalar(j.at("finalDistanceM"),1800.,18000.);
+    }
     if(auto it=j.find("airStart");it!=j.end()){
         if(!it->is_object() || m.players!=1 || test.kind!=TestConditions::Kind::off ||
             (m.scenario!=Scenario::free && m.scenario!=Scenario::formation && m.scenario!=Scenario::duel))
@@ -154,6 +159,12 @@ Mission parse_mission(const json& j) {
         start.step=scalar(it->value("step",9.),-85.,85.);
         start.separation=scalar(it->value("separation",5025.),600.,32000.);
         start.offset=scalar(it->value("offset",475.),-12500.,12500.);
+        if(it->contains("latitude") || it->contains("longitude") || it->contains("heading")){
+            if(m.scenario!=Scenario::free || !it->contains("latitude") || !it->contains("longitude"))
+                throw std::invalid_argument("A map start requires a complete free-flight position");
+            start.location=Geo{scalar(it->at("latitude"),21.05,28.95),scalar(it->at("longitude"),115.05,124.95),0.};
+            start.heading=scalar(it->value("heading",0.),0.,360.);
+        }
     }
     m.hour=j.value("hour",16.5);
     m.fuel=j.value("fuel",.75);
@@ -819,7 +830,7 @@ void flight_visuals(json& frame,World& w,int id,bool remote){
         auto& plumes=frame["plumes"]=json::array();
         for(const auto& gas:w.wake.parcels){
             if(gas.thermal<.0005 && gas.rate<.002)continue;
-            plumes.push_back({{"id",gas.id},{"owner",gas.owner},{"part",gas.part},
+            plumes.push_back({{"id",gas.id},{"owner",gas.owner},{"part",gas.part},{"source",gas.source},
                 {"position",location(gas.position)},{"velocity",vector(gas.velocity)},
                 {"age",rounded(gas.age,1.e5)},{"radius",rounded(gas.radius,1.e4)},
                 {"thermalKg",rounded(gas.thermal,1.e6)},{"burnW",rounded(gas.rate*jet_fuel_heat_j_kg,1.)}});
@@ -1080,6 +1091,10 @@ struct Session {
             Start s;
             s.aircraft=m.aircraft;s.fuel=m.fuel;s.starting_power=0.;
             s.airborne=!request.value("parked",false);
+            if(s.airborne && request.value("approach",false)){
+                s.gear_down=true;
+                s.initial_flaps=.5;
+            }
             Avionics fit;
             fit.set_loadout(m,airframe(s.aircraft));
             s.mounts_kg=fit.suspended();
@@ -1222,6 +1237,15 @@ struct Session {
                     {"dryWeights",dry},{"capacity",capacity},{"externalFuel",m.external_fuel},
                     {"centerOptions",center},{"centerTank",int(m.center_tank)},{"wingOptions",wing},
                     {"wingTanks",{int(m.wing_tanks[0]),int(m.wing_tanks[1])}},{"storesCd",v.drag(spec)}};
+        }
+        if(op=="departure"){
+            const auto m=parse_mission(request.at("config"));
+            const auto first=departure(m,terrain);
+            const auto& model=airframe(m.aircraft);
+            const double speed=m.airborne?std::min(m.airborne->speed,model.reference_speed*1.48):
+                std::min(m.scenario==Scenario::approach?115.:170.,model.reference_speed*1.058);
+            return {{"ok",true},{"position",location(first.point)},{"heading",first.heading},{"speed",speed},
+                    {"ground",first.ground},{"along",first.along}};
         }
         if(op=="info"){
             json aircraft=json::array();

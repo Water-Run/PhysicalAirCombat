@@ -87,6 +87,9 @@ var bay:=preload("res://bay.gd").new()
 var preview_time:=0.
 var preview_distance:=22.8
 var preview_point:Array=[]
+var preview_heading:=0.
+var preview_ground:=0.
+var preview_approach:=false
 var field_wait:=false
 var field_queued:=0
 var field_spinner:Control
@@ -366,7 +369,7 @@ func _boot()->void:
         home.charts.strait={"heights":ridge}
     home.setup(selection,preferences,fields,models)
     home.live=live_weather
-    if preferences.scene_location==0:_station_view()
+    if preferences.scene_location==0 or int(selection.scenario)==3 or HOME.START_PROFILE.selected(selection)!="standard":_station_view()
     if live_weather:call_deferred("_lookup")
     cover.advance(3,"正在解码地形高度与卫星图层")
     if not quick:await _load_ground(preview_point)
@@ -505,6 +508,9 @@ func _pick_view()->void:
     if loc<0:loc=0
     loc=clampi(loc,0,HOME.PLACES.size()-1)
     var site:Array=HOME.PLACES[loc]
+    preview_heading=0.
+    preview_ground=0.
+    preview_approach=false
     preview_point=[site[1],site[2],site[3]]
     var forecast:=int(preferences.scene_weather)-1
     if forecast<0:forecast=rng.randi_range(0,3)
@@ -524,7 +530,7 @@ func _pick_view()->void:
     home.forecast=HOME.WEATHER[preview_air.weather]
     home.time_of_day=float(preview_air.hour)
     home.site_index=loc
-    if preferences.scene_location==0:_station_view()
+    if preferences.scene_location==0 or int(selection.scenario)==3 or HOME.START_PROFILE.selected(selection)!="standard":_station_view()
     preview_air=selection.duplicate(true)
 
 func _local_clock()->void:
@@ -552,20 +558,31 @@ func _forecast_arrived(id:String,observed:Dictionary)->void:
 
 func _station_view()->void:
     var r:Dictionary=fields[selection.runway]
-    var heading:=deg_to_rad(r.heading)
-    var along:=float(r.length)*.42
-    var height:=float(r.alt)+390.
-    if int(selection.scenario)==3:along=-2300.;height=float(r.alt)+142.
-    elif int(selection.scenario) in [1,2]:along=196.;height=float(r.alt)+39.
-    preview_point=[r.lat+cos(heading)*along/110890.,r.lon+sin(heading)*along/(111315.*cos(deg_to_rad(r.lat))),height]
+    var preset:=HOME.START_PROFILE.selected(selection)
+    var initial:=_normalize(selection)
+    HOME.START_PROFILE.apply(selection,initial)
+    var origin:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"departure","config":initial})))
+    preview_approach=int(selection.scenario)==3
+    preview_heading=float(r.heading)
+    preview_ground=float(r.alt)
+    if origin.get("ok",false):
+        preview_point=origin.position
+        preview_heading=origin.heading
+        preview_ground=origin.ground
+        if int(selection.scenario) in [1,2]:preview_point[2]=float(r.alt)+3.6
+    else:
+        preview_point=[r.lat,r.lon,float(r.alt)+390.]
     home.location=r.name+"  "+r.id+" / "+r.end
+    if preview_approach and origin.get("ok",false):home.location+="    ·    入口前 %.1f km"%(absf(origin.along)*.001)
+    if preset in HOME.START_PROFILE.STARTS and HOME.START_PROFILE.STARTS[preset].has("latitude"):
+        home.location=("" if preset=="map" else HOME.START_PROFILE.caption(preset)+"    ·    ")+"N %.4f°    E %.4f°"%[preview_point[0],preview_point[1]]
     home.site_index=-1
 
 func _plan_changed(reason:String)->void:
     # The left 3D environment follows the active plan, including saved
     # missions. The display camera is independent of the pilot's spawn.
     if home==null:return
-    if reason in ["runway","scenario","restore"]:_station_view()
+    if reason in ["runway","scenario","restore","startPreset"] or (reason in ["hour","weather","aircraft"] and (int(selection.scenario)==3 or selection.has("startPreset"))):_station_view()
     if reason=="environment":
         live_weather=not live_weather
         auto_hour=live_weather
@@ -636,7 +653,8 @@ func _preview(model:String,view:int,prepared:=false) -> void:
         driver.preview(true,bay.frame.state)
         preview_model=model
         return
-    if not _read({"op":"stand","config":run_config,"steps":3}):return
+    if not _read({"op":"stand","config":run_config,"steps":3,"approach":preview_approach,
+            "parked":int(selection.scenario) in [1,2] and home.site_index==-1}):return
     _locate_preview()
     var active_scene:=flight
     if not _world():return
@@ -662,6 +680,11 @@ func _preview(model:String,view:int,prepared:=false) -> void:
         cam.azimuth=-2.088
         cam.fov_target=39.
         cam.distance=preview_distance
+    if preview_approach:
+        cam.elevation=-.126
+        cam.azimuth=.16
+        cam.fov_target=34.
+        cam.distance=preview_distance*1.36
     cam.force_sync=true
     preview_accumulator=0.
     preview_model=model
@@ -682,8 +705,9 @@ func _recenter_display()->void:
 func _locate_preview()->void:
     frame.merge({"slot":0,"peers":[],"objects":[],"debris":[],"decoys":[],"events":[],"wreckage":[]},true)
     frame.own.position=preview_point
-    frame.own.angles=[0.,0.,0.]
-    frame.state.agl=preview_point[2]
+    frame.own.angles=[0.,0.,preview_heading]
+    frame.state.agl=maxf(0.,preview_point[2]-preview_ground)
+    frame.state.heading=preview_heading
     frame.state.altitude=preview_point[2]
     frame.state.canopy=frame.own.canopy
     frame.tick=int(preview_time*120.)
@@ -738,6 +762,7 @@ func _normalize(config:Dictionary)->Dictionary:
     HOME.FIT.clear(result)
     result.merge(config,true)
     result.erase("startPreset")
+    result.erase("startPoint")
     result.physicsHz=480
     for key in ["stations","wingTanks"]:
         if result.has(key):result[key]=HOME.FIT.integers(result[key])

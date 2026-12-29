@@ -118,7 +118,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     experiment_root=data_root
     var d:=description(code,a)
     performance.setup(a,0.)
-    open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+d[1],"%d × %s    /    %s"%[a.engine_count,LABELS.engine_name(a.engines[0].id),d[3]],back)
+    open_view(LABELS.full_name(code,a.name),"机体图鉴    /    "+("可驾驶" if pilot else "AI")+"    /    "+preload("res://simulation_grade.gd").level(code)+"    /    "+d[1],"%d × %s    /    %s"%[a.engine_count,LABELS.engine_name(a.engines[0].id),d[3]],back)
     stage.name="GuideStage"
     var seat:Dictionary={}
     links=related
@@ -145,12 +145,13 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     elif code in ["J-7G","J-8I"]:sensor="机头中央锥"
     var related_power:=["power","发动机","%d × %s"%[count,LABELS.engine_name(e.id)]]
     if links.has(2):related_power.append("wiki/"+links[2])
-    var boundary:="尺寸和载荷为本机型的模拟参数。机体展台采用无外挂状态。"
+    var grade=preload("res://simulation_grade.gd")
+    var boundary:=str(grade.level(code))+"    ·    "+str(grade.detail(code))+" 机体展台采用无外挂状态。"
     if not stores.is_empty():boundary+=" 可在挂载页查看本机型的 %d 种可选挂载。"%stores.size()
     sections=[
         [d[2],[
             ["expand-all","机长","%.2f m"%a.length_m],["plane","翼展","%.2f m"%wing_span],["layers","翼面积","%.2f m²"%area],
-            related_power,["opacity","机内燃油","%d kg"%a.fuel_capacity_kg,"wiki/fuel"],["activity","设计正过载","%.1f g"%a.limit_g,"wiki/load"]],boundary],
+            related_power,["opacity","机内燃油","%d kg"%a.fuel_capacity_kg,"wiki/fuel"],["activity","设计正过载","%.1f g"%a.limit_g,"wiki/load"],["analytics","仿真基线",grade.level(code).trim_prefix("仿真基线 ")]],boundary],
         ["满内油质量按装备空重加机内燃油计算，不含外挂。翼载和推重比都使用这一质量。",[
             ["cube","装备空重","%d kg"%a.mass_empty_equipped_kg],["opacity","满内油质量","%d kg"%fueled],
             ["layers","满油翼载","%.1f kg/m²"%(fueled/area),"wiki/mass"],["plane","展弦比","%.2f"%(wing_span*wing_span/area)],

@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Compare the planning result and the real first frame for every runway."""
+import argparse
+from collections import Counter
+import json
+import math
+from pathlib import Path
+import re
+import sys
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT/"tools"))
+from host import Simulator, Rejected
+
+
+def starts():
+    # All variants live alongside the menu labels. Use the same numbers for
+    # this cross-product so a new site is not missed by the regional run.
+    profile = (ROOT/"native/start_profile.gd").read_text("utf8")
+    raw = profile.split("const STARTS:=",1)[1].split("static func",1)[0].strip()
+    raw = re.sub(r"(\d)\.(?=\s*[,}])",r"\1.0",raw)
+    return json.loads(raw)
+
+
+def sweep(lib):
+    fields = json.loads((ROOT/"data/airfields.json").read_text("utf8"))
+    table = starts()
+    counts = Counter()
+    greatest = 0.
+    with Simulator(lib) as sim:
+        def check(cfg,kind,along=None):
+            nonlocal greatest
+            p = sim.request("departure",config=cfg)
+            f = sim.start(**cfg)
+            pos, q = f["own"]["position"],p["position"]
+            horizontal = math.hypot((pos[0]-q[0])*110790,(pos[1]-q[1])*100120)
+            greatest = max(greatest,horizontal)
+            assert horizontal < 3., (cfg,p,pos)
+            assert abs((f["state"]["heading"]-p["heading"]+180)%360-180)<1.,(cfg,p,f["state"]["heading"])
+            if along is not None:
+                assert abs(p["along"]-along)<.8,(cfg,p,along)
+            if cfg["scenario"] in (1,2):
+                assert f["own"]["gear"] > .98 and abs(pos[2]-q[2])<10., (cfg,p,pos)
+            else:
+                assert abs(pos[2]-q[2])<3.,(cfg,p,pos)
+                if cfg["scenario"]==3:
+                    assert f["own"]["gear"]>.98 and f["state"]["climb"]<0.,(cfg,p)
+                    assert p["along"]<0. and f["state"]["agl"]>35.,(cfg,p)
+                else:
+                    assert p["position"][2]-p["ground"]>=319.99,(cfg,p)
+                    if "latitude" in cfg.get("airStart",{}):
+                        a=cfg["airStart"]
+                        assert abs(a["latitude"]-q[0])+abs(a["longitude"]-q[1])<1.e-6
+                        assert q[2]-p["ground"]>=a["height"]-.002
+                        if q[2]-p["ground"]>a["height"]+.5:counts["raised"]+=1
+            counts[kind]+=1
+
+        for i,field in enumerate(fields):
+            common=dict(runway=i,physicsHz=480,aircraft="F-15C",weather=0,seed=7319)
+            for scen in (1,2):check(dict(common,scenario=scen),"ground",150.)
+            for distance in (3400,6800,12000):
+                cfg=dict(common,scenario=3)
+                if distance!=6800:cfg["finalDistanceM"]=distance
+                check(cfg,"final",-distance)
+            for scene,keys in ((0,("low","medium","high")),(4,("close","wide","stepped")),
+                               (8,("pair_low","pair_high","pair_wide"))):
+                check(dict(common,scenario=scene),"default",4600.)
+                for key in keys:check(dict(common,scenario=scene,airStart=table[key]),"variants",4600.)
+            for k in (5,6,7,9,10,11):
+                check(dict(common,scenario=k),"other",4600.)
+        for site in table.values():
+            if "latitude" in site:
+                check(dict(common,scenario=0,airStart=site),"named")
+        for y in range(8):
+            for x in range(10):
+                site=dict(latitude=21.5+y,longitude=115.5+x,heading=(91*x+y*17)%360,height=480.,speed=215.)
+                check(dict(common,scenario=0,airStart=site),"grid")
+        site=dict(latitude=23.412,longitude=120.943,heading=27.,height=600.,speed=170.)
+        p=sim.request("departure",config=dict(common,scenario=0,airStart=site))
+        assert p["position"][2]-p["ground"]>site["height"]+10.,p
+        for bad in (dict(site,latitude=19.),dict(site,longitude=124.9499,heading=90.,speed=405.)):
+            try:sim.request("departure",config=dict(common,scenario=0,airStart=bad))
+            except Rejected:continue
+            raise AssertionError(bad)
+        print(f"{len(fields)} runway entries, {sum(counts.values())-counts['raised']} starts, "
+              f"greatest preview to first-frame delta {greatest:.3f} m. {dict(counts)}")
+
+
+if __name__=="__main__":
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--lib",type=Path)
+    sweep(parser.parse_args().lib)

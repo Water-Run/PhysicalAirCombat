@@ -118,6 +118,8 @@ struct AirStart {
     double height=2410.,speed=170.;
     double lateral=145.,trail=154.,step=9.;
     double separation=5025.,offset=475.;
+    std::optional<Geo> location;
+    double heading=0.;
 };
 struct Mission {
     std::string aircraft="F-20";
@@ -147,7 +149,14 @@ struct Mission {
     double wind_north=0.,wind_east=0.,temperature=15.,pressure_msl=1013.25;
     TestConditions test{};
     std::optional<AirStart> airborne;
+    double final_distance_m=6800.;
 };
+
+struct Departure {
+    Geo point;
+    double heading,ground,along;
+};
+Departure departure(const Mission&,Terrain&);
 
 struct ReceivedWork {
     int part;

@@ -410,6 +410,10 @@ func _volume(key:String)->MeshInstance3D:
 # a replay seek can restore a cloud even after its parent has disappeared.
 func _fuel_wake(packet:Dictionary,geo:GEO,view:Camera3D)->void:
     var visible_plumes:Array=[]
+    # Neighbouring samples from the same outlet delimit the volume
+    # entrained in one release interval. Never connect two aircraft or a
+    # departing fragment with its parent. No previous video frame needed.
+    var previous:={}
     for plume in packet.get("plumes",[]):
         var point:=geo.local(plume.position)
         var mass:=float(plume.thermalKg)
@@ -418,7 +422,17 @@ func _fuel_wake(packet:Dictionary,geo:GEO,view:Camera3D)->void:
         if radius<.19:continue
         var screen_area:=radius*radius/maxf(1.,view.global_position.distance_squared_to(point))
         if screen_area<.000002:continue
-        visible_plumes.push_back([screen_area,point,radius,plume])
+        var key:=Vector3i(int(plume.owner),int(plume.part),int(plume.get("source",0)))
+        var half_chord:=Vector3.ZERO
+        if previous.has(key):
+            var last:Array=previous[key]
+            var gap:float=absf(last[0]-plume.age)
+            var chord:Vector3=point-last[1]
+            var link:=minf(6.5,1.8*(radius+float(last[2]))+gap*212.)
+            if gap<.083 and chord.length_squared()<link*link:
+                half_chord=chord*.57
+        previous[key]=[float(plume.age),point,radius]
+        visible_plumes.push_back([screen_area,point,radius,plume,half_chord])
     visible_plumes.sort_custom(func(a,b):return a[0]>b[0])
     # Limit fill cost for distant tiny parcels, never the physical release.
     for n in mini(visible_plumes.size(),[8,16,28][clampi(quality,0,2)]):
@@ -434,9 +448,20 @@ func _fuel_wake(packet:Dictionary,geo:GEO,view:Camera3D)->void:
         var cooling:=float(p.thermalKg)*42.8e6/maxf(1.,power)
         temperature*=clampf(1./(1.+cooling*3.2),.04,1.)
         var gas:=_volume("wake%d"%int(p.id))
-        gas.position=row[1]
-        gas.scale=Vector3.ONE*radius*2.06
+        var chord:Vector3=row[4]
+        var direction:=chord.normalized()
+        var extent:=clampf(1.+chord.length()/maxf(.1,radius),1.,6.)
+        var width:=radius*pow(extent,-.162)
+        var stretch:=extent*radius/width
+        var transform_:=Basis.IDENTITY
+        if extent>1.001:
+            transform_=Basis.looking_at(direction,Vector3.RIGHT if absf(direction.y)>.97 else Vector3.UP)
+        gas.transform=Transform3D(transform_.scaled_local(Vector3(width,width,width*stretch)*2.06),row[1]-.71*chord)
         var relative:=RIG.vec(p.velocity)-drift
+        var dilution:=1./(1.+.13*(stretch-1.)+.79*float(p.age))
+        temperature*=dilution
+        gas.set_instance_shader_parameter("strand",Vector4(direction.x,direction.y,direction.z,stretch))
+        radius=width
         var axis:=-relative.normalized()*(1.-exp(-relative.length()*.025))
         var phase:=float(p.age)
         gas.set_instance_shader_parameter("plume",Vector4(phase,radius,temperature,float(int(p.id)%67)*.317))
