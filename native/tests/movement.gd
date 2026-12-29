@@ -264,6 +264,10 @@ func run()->void:
         check(max_gear>.99,"did not reach full gear extension: "+str(max_gear))
         check(yaw>.045,"pedal test did not move the rudder")
         var req_labels:=["rudder","stabilator","gear swing","wheel","flap","aileron"]
+        if model=="Mirage-2000-5":
+            req_labels.erase("stabilator")
+            req_labels.append("leading edge")
+            check(not kinds.has("stabilator"),"tailless delta has a separate horizontal tail")
         if profiles[model].get("role","")!="liner":req_labels.append("variable nozzle")
         for label in req_labels:
             check(kinds.has(label),"actuator missing "+label)

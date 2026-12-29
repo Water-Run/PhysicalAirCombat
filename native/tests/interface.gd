@@ -371,6 +371,7 @@ func _fighter_route(ID:String)->void:
     var idf:=ID=="F-CK-1A"
     var finback:=ID=="J-8I"
     var firebird:=ID=="J-10A"
+    var mirage:=ID=="Mirage-2000-5"
     var prefix:=str({"F-CK-1A":"idf","J-10A":"j10","J-8I":"j8"}.get(ID,ID))+"-"
     const VIEW=preload("res://inspection.gd")
     app.preferences.language="zh_CN"
@@ -411,6 +412,7 @@ func _fighter_route(ID:String)->void:
     var pairs:Array=range(0,fit.options.size(),2)
     if ID in ["F-20","J-7G"]:pairs=[0,4,2]
     if ID=="F-15C":pairs=[0,2,6,4]
+    if mirage:pairs=[2,4,0]
     var last_y:=-INF
     for k in pairs:
         var field:=h.page.get_node_or_null("station_"+str(k)) as OptionButton
@@ -418,6 +420,11 @@ func _fighter_route(ID:String)->void:
         if not qa.ensure(field!=null and field.get_item_metadata(field.selected)==fit.stations[k],"station display "+str(k)):return
         if not qa.ensure(field.position.y>last_y,ID+" incorrect position of station "+str(k)):return
         last_y=field.position.y
+    if mirage:
+        if not qa.ensure(fit.stations==[0,0,35,35,35,35],"MICA front and rear presets"):return
+        if not _select(h.page.get_node("station_2"),0):return
+        if not qa.ensure(app.selection.stations==[0,0,0,0,35,35],"removing forward pair changed aft racks"):return
+        if not _select(h.page.get_node("station_2"),35):return
     if idf:
         if not qa.ensure(fit.stations==[0,0,0,0,29,29,30,30],"IDF preset"):return
         if not _select(h.page.get_node("station_6"),0):return
@@ -461,6 +468,7 @@ func _fighter_route(ID:String)->void:
     if idf:aliases=["IDF","FCK1A","经国号","經國號","Ching-kuo"]
     if firebird:aliases=["歼十","猛龙","火鸟","Firebird","J10A","殲-10A"]
     if finback:aliases=["J8I","歼-8I","Finback"]
+    if mirage:aliases=["Mirage-2000-5","2046","2000-5EI","幻象"]
     if ID=="H-6N":aliases=["H-6N","轰六","55334"]
     for word in aliases:
         h.shelf.query.text=word
@@ -502,6 +510,9 @@ func _fighter_route(ID:String)->void:
     if not qa.ensure(app.mode==app.State.LOCAL and app.frame.own.id==ID and app.frame.hz==480,ID+" flight unavailable"):return
     var deck=app.flight.ownship.flight_deck
     if not qa.ensure(deck!=null,"missing cockpit"):return
+    if mirage:
+        if not qa.ensure(deck.mirage_panel and deck.displays.size()==4 and deck.needles.size()==10 and
+            deck.luminous!=null and deck.luminous.visible,"2000-5 optical and instrument bindings"):return
     if ID=="H-6N":
         if not qa.ensure(deck.badger_panel and deck.metric and deck.displays.size()==12 and deck.needles.size()==8,"two flight stations"):return
         if not qa.ensure(app.frame.state.crew.size()==4 and app.frame.own.motors.size()==2,"Badger crew and engine channels"):return
@@ -527,6 +538,11 @@ func _fighter_route(ID:String)->void:
     if not qa.ensure(not deck.needles.is_empty() or not deck.displays.is_empty(),ID+" panel instruments"):return
     if not qa.ensure(app.frame.own.motors.size()==app.home.charts[ID].engine_count,ID+" engine count"):return
     app._command("camera",0.)
+    if mirage:
+        var mounts:=0
+        for node in deck.asset.find_children("*","Node3D",true,false):
+            if node.get_meta("label","")=="mirror support":mounts+=1
+        if not qa.ensure(mounts==2,"canopy mirrors unseated"):return
     await _shot(prefix+"cockpit",16)
     var mirrors=app.flight.mirrors
     if ID in ["B737-800","H-6N","B-52H"]:
@@ -581,7 +597,12 @@ func _fighter_route(ID:String)->void:
     var tick:int=app.frame.tick
     var pause=app.hud.pause_sheet
     pause._change(1)
-    for index in [9,10]:
+    if mirage:
+        if not qa.ensure(not pause.part_numbers.has(9) and not pause.part_numbers.has(10),"phantom stabilators on delta"):return
+        for k in [3,4,5,6]:
+            if not qa.ensure(pause.part_numbers.has(k),"missing elevon carrier"):return
+        pause._select_part(4)
+    for index in ([] if mirage else [9,10]):
         pause._select_part(index)
         if not qa.ensure(pause.part_numbers.has(index) and VIEW.label(index,ID).ends_with("鸭翼" if firebird else "平尾"),"pitch surface in inspection"):return
     await _shot(prefix+"controls",8)

@@ -59,7 +59,7 @@ func _run()->void:
     lamp.omni_attenuation=1.237
     lamp.light_color=Color("fff8ec")
     stage.add_child(lamp)
-    for model in ["J-7G","F-15C","F-20","MiG-29A"]:
+    for model in ["J-7G","F-15C","F-20","MiG-29A","Mirage-2000-5"]:
         if not stage.inspect(sim,{"loadout":3},model,1,charts[model],"guide"):quit(3);return
         stage.rig.inside(true)
         lamp.position=stage.rig.eye+Vector3(0.,-.13,-.071)

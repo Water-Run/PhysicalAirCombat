@@ -22,10 +22,11 @@ export function carrier(owner:T.Group,name:string,leg:number,pivot:V=[0,0,0]){
 // Intersect a convex plan outline with several adjacent skins, for
 // example two neighbouring spars on opposite sides of a structural seam.
 export function cutDoor(set:GearSet,leg:number,owner:T.Group,skins:T.Mesh[],paint:Paint,
-                        p:P,path:XZ[],hinge:V,axis:V,drive:number,lift:number,actions:Animate[]){
-  const source=set.legs[leg]!.door!;
+                        p:P,path:XZ[],hinge:V,axis:V,drive:number,lift:number,actions:Animate[],inner=false){
+  const source=inner?set.legs[leg]!.leaves![0]:set.legs[leg]!.door!;
   const dir=new T.Vector3(...axis).normalize();
-  const gate=carrier(owner,"hinged door",leg,hinge);
+  const gate=carrier(owner,inner?"forward leaf":"hinged door",leg,hinge);
+  if(inner)gate.userData.side=drive;
   const aperture=Math.abs(source.angle_deg)*Math.PI/180;
   gate.userData.motion={door_sign:drive,unseat_m:lift,open_rad:aperture,closed_y:hinge[1],door_axis:dir.toArray()};
   const x=path.map(v=>v[0]),z=path.map(v=>v[1]);
@@ -56,7 +57,8 @@ export function cutDoor(set:GearSet,leg:number,owner:T.Group,skins:T.Mesh[],pain
   for(let j=0;j<xyz.length/3;j+=3)ids.push(j,j+2,j+1);
   inside.setIndex(ids);inside.computeVertexNormals();mesh(gate,inside,p.gear);
   actions.push(state=>{
-    const travel=gearPose(set,leg,state.gear).door;
+    const q0=gearPose(set,leg,state.gear);
+    const travel=inner?q0.leaves:q0.door;
     const q=Math.min(1,Math.abs(travel)/aperture);
     gate.position.y=hinge[1]-lift*Math.min(1,q/.14);
     gate.setRotationFromAxisAngle(dir,Math.sign(travel)*drive*aperture*Math.max(0,(q-.14)/.86));
@@ -111,7 +113,8 @@ export function fighterLeg(set:GearSet,index:number,part:T.Group,p:P,actions:Ani
   for(const t of [start,start+.046,end-.053,end]){
     rod(swivel,p.silver,[x,-t,z],[x,-t-.024,z],girth*1.14,girth*1.14,24);
   }
-  const journal=nose?.126:.121;
+  const turnsInward=leg.retract.roll_deg*leg.pivot[0]<0;
+  const journal=nose?.126:turnsInward?.067:.121;
   rod(swivel,p.trim,[-journal,0,0],[journal,0,0],girth*.71,girth*.71,16);
   for(const s of [-1,1]){
     const lug:V=[journal*s,0,0];
@@ -133,7 +136,8 @@ export function fighterLeg(set:GearSet,index:number,part:T.Group,p:P,actions:Ani
       line(fork,p.rubber,route,.0056,6);
     }
   }else{
-    rod(fork,p.gear,[0,0,0],[0,ankle,0],.047,.05,22);
+    const neck=Math.min(.046,(w.spacing-1.076*w.width)*.442);
+    rod(fork,p.gear,[0,0,0],[0,ankle,0],neck,neck,22);
   }
   rod(fork,p.trim,[-span,0,0],[span,0,0],r*.094,r*.094,16);
   for(const s of [-1,1]){

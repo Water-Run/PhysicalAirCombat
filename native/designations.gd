@@ -6,7 +6,7 @@ const STRAIT_TITLE:="台湾海峡"
 const STORES:=["空挂点","机炮","AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","训练吊舱","练习弹","AIM-9B","R-3S","PL-2","PL-5E","PL-8","R-27T",
     "AIM-120","610 US gal 副油箱","1500 L 副油箱","275 US gal 副油箱","150 US gal 副油箱",
     "720 L 副油箱","480 L 副油箱","400 L 副油箱","800 L 副油箱","1600 L 副油箱","PL-12","800 L 副油箱",
-    "275 US gal 副油箱","TC-1","TC-2","AIM-9P4","HQ-9 红旗-9","MIM-104C Patriot PAC-2","48N6E S-300PMU-1"]
+    "275 US gal 副油箱","TC-1","TC-2","AIM-9P4","HQ-9 红旗-9","MIM-104C Patriot PAC-2","48N6E S-300PMU-1","MICA"]
 const TANK_TYPES:={17:"F-15C",18:"MiG-29A",19:"F-20",20:"F-5A",21:"J-7G",22:"J-7G",23:"J-12",24:"J-10A",25:"J-10A",27:"J-8I",28:"F-CK-1A"}
 enum Scheme { OFF, ORIGIN, NATO, WARSAW, CHINA }
 const OPTIONS:=["无","跟随类别","北约","华约","中国"]
@@ -67,7 +67,7 @@ const MODELS:={"Tu-154":"Tu-154M","MiG-29A":"MiG-29A 9.12","MiG-29M":"MiG-29M 9.
     "Mirage-2000C":"Mirage 2000C","Mirage-2000-5":"Mirage 2000-5","Trident-1E":"Trident 1E","Lightning-F6":"Lightning F.6"}
 const MODELS_ZH:={"MiG-29A":"米格-29 9.12","MiG-29M":"米格-29M 9.15","Mirage-2000C":"幻影 2000C",
     "Mirage-2000-5":"幻影 2000-5","Trident-1E":"三叉戟 1E","Lightning-F6":"闪电 F.6"}
-const BATCH:={"Trident-1E":"No. 256","J-12":"Revised Prototype","B737-200":"Advanced","F-16C":"Block 50","Mirage-2000C":"RDI"}
+const BATCH:={"Mirage-2000-5":"EI 2046","Trident-1E":"No. 256","J-12":"Revised Prototype","B737-200":"Advanced","F-16C":"Block 50","Mirage-2000C":"RDI"}
 const NAMES:={
     Scheme.NATO:{"F-20":"Tigershark","MiG-29A":"Fulcrum-A","MiG-29M":"Fulcrum-E","F-5A":"Freedom Fighter","F-5E":"Tiger II","F-15C":"Eagle",
         "J-7G":"Fishcan","J-8I":"Finback","J-10A":"Firebird","C-130H":"Hercules","F-100D":"Super Sabre","F-104G":"Starfighter","F-105D":"Thunderchief",
@@ -118,7 +118,7 @@ const LOCAL:={
 # Only the characters used in this catalogue. Keep Taiwan-specific names intact.
 const TRADITIONAL:="诺罗麦纳达苏图扬飞业厂阳滨汉翔东维尔克洛歼强轰电闪进机优号国鹰鲨战点鱼龙鸟经云响环蚜雳罐猫黄盗枪骑侧卫挞猎装摊獾产层喷气垒级舰涡订贝长须鲸车温制费韦鲁动"
 const HANT:="諾羅麥納達蘇圖揚飛業廠陽濱漢翔東維爾克洛殲強轟電閃進機優號國鷹鯊戰點魚龍鳥經雲響環蚜靂罐貓黃盜槍騎側衛撻獵裝攤獾產層噴氣壘級艦渦訂貝長鬚鯨車溫製費韋魯動"
-const NICKNAMES:={"Lightning-F6":"英国电气 英國電氣 閃電 F6 XR728 布伦廷索普 RAF", "B-52H":"同温层堡垒 同溫層堡壘 B52 60-0024 60 024 Barksdale", "H-6N":"轰六 轰6N 轰-6N 轟六 轟-6N 西安 55334 受油管","J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
+const NICKNAMES:={"MICA":"米卡 云母 雲母","Mirage-2000-5":"幻象 2000-5EI 幻影 2046 达索 達梭 2000-5 EI","Lightning-F6":"英国电气 英國電氣 閃電 F6 XR728 布伦廷索普 RAF", "B-52H":"同温层堡垒 同溫層堡壘 B52 60-0024 60 024 Barksdale", "H-6N":"轰六 轰6N 轰-6N 轟六 轟-6N 西安 55334 受油管","J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
     "B737-800":"波音 七三七 738 B738","MiG-29A":"米格29A 米格二十九 МиГ-29А 9-12","MiG-29M":"米格29M МиГ-29М 9-15","F-CK-1A":"IDF 經國號 经国号 汉翔 漢翔 1435","TC-1":"TC-I 天剑一型 天劍一型","TC-2":"TC-II 天剑二型 天劍二型"}
 static var builders:Dictionary={}
 static var terms:Dictionary={}
@@ -194,9 +194,9 @@ static func full_name(id:String,fallback:="")->String:
     return builder+" "+model
 
 static func engine_name(id:String)->String:
-    var english:String={"Avon301R":"Rolls-Royce Avon 301R","AL31FN":"AL-31FN","Spey511-5":"Rolls-Royce Spey 511-5 (RB.163-25)"}.get(id,id)
+    var english:String={"M53P2":"SNECMA M53-P2","Avon301R":"Rolls-Royce Avon 301R","AL31FN":"AL-31FN","Spey511-5":"Rolls-Royce Spey 511-5 (RB.163-25)"}.get(id,id)
     if not localized or not locale.begins_with("zh"):return english
-    var chinese:String={"Avon301R":"罗尔斯·罗伊斯 埃文 301R","WP13F":"涡喷-13F","WP6B":"涡喷-6B","WP7B":"涡喷-7 系列（WP7B）",
+    var chinese:String={"M53P2":"斯奈克玛 M53-P2","Avon301R":"罗尔斯·罗伊斯 埃文 301R","WP13F":"涡喷-13F","WP6B":"涡喷-6B","WP7B":"涡喷-7 系列（WP7B）",
         "Spey511-5":"罗尔斯·罗伊斯 斯贝 511-5（RB.163-25）"}.get(id,english)
     return _translate(chinese,locale)
 

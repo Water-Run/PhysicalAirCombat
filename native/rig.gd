@@ -578,6 +578,17 @@ func _tip_attached(side:int)->bool:
         if last_lattice[4*((row+j)*64+49)+3]<.999:support+=1
     return support>=3
 
+# A door can be exported parked. The release stroke is measured from
+# the closed seam, so both the strut leaves and the returning wheel
+# leaves can use the same offset linkage without a second time source.
+static func _seat_door(node:Node3D,guide:Dictionary,angle:float)->void:
+    var ratio:=clampf(absf(angle)/float(guide.open_rad),0.,1.)
+    node.position.y=float(guide.closed_y)-float(guide.unseat_m)*minf(1.,ratio/.14)
+    var sweep:=signf(angle)*float(guide.open_rad)*maxf(0.,(ratio-.14)/.86)
+    if guide.has("door_axis"):
+        node.basis=Basis(vec(guide.door_axis).normalized(),sweep)
+    else:node.rotation.z=sweep
+
 func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     last_pose=p
     var age:=clampf(float(p.get("finishAge",0.)),0.,1.)
@@ -644,19 +655,13 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     var guide_:Dictionary=node.get_meta("motion")
                     node.rotation.z*=float(guide_.get("door_sign",1.))
                     if guide_.has("unseat_m"):
-                        var ratio:=clampf(absf(door_angle)/float(guide_.open_rad),0.,1.)
-                        # The exported scene can be parked with gear down.
-                        # Measure unseating from the closed pin, not that pose.
-                        node.position.y=float(guide_.closed_y)-float(guide_.unseat_m)*minf(1.,ratio/.14)
-                        var stroke:=door_angle*float(guide_.get("door_sign",1.))
-                        var angle:=signf(stroke)*float(guide_.open_rad)*maxf(0.,(ratio-.14)/.86)
-                        if guide_.has("door_axis"):
-                            node.basis=Basis(vec(guide_.door_axis).normalized(),angle)
-                        else:
-                            node.rotation.z=angle
+                        _seat_door(node,guide_,door_angle*float(guide_.get("door_sign",1.)))
             "inner leaf","forward leaf":
                 var leaf:=float(k[5]) if not k.is_empty() else 1.41*smoothstep(0.,.154,travel)*smoothstep(0.,.143,1.-travel)
-                node.rotation.z=leaf*side*(-1. if action.label=="inner leaf" else 1.)
+                var angle:=leaf*side*(-1. if action.label=="inner leaf" else 1.)
+                var guide:Dictionary=node.get_meta("motion",{})
+                if guide.has("unseat_m"):_seat_door(node,guide,angle)
+                else:node.rotation.z=angle
                 node.visible=true
             "sliding door":
                 node.visible=true
@@ -800,8 +805,11 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 # Preserve the original approximation for older recordings.
                 node.rotation.z=float(power[14]) if power.size()>14 else side*fmod(time*maxf(0.,power[0])*87.,TAU)
             "intake cone":
-                var mach_val:=float(telemetry.get("mach",0.))
-                node.position.z=base.origin.z-clampf((mach_val-1.0)*.16,0.,.24)
+                if action.extension>0. and p.get("intake",[]).size()>=2:
+                    node.position.z=base.origin.z-action.extension*float(p.intake[0 if side<0 else 1][0])
+                else:
+                    var mach_val:=float(telemetry.get("mach",0.))
+                    node.position.z=base.origin.z-clampf((mach_val-1.0)*.16,0.,.24)
             "droop nose": node.rotation.x=-.196*gear
     for entry in nozzles:
         if entry.index>=motors.size():

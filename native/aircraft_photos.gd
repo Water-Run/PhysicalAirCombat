@@ -195,5 +195,17 @@ const DATA:={
         "license_url": "https://creativecommons.org/licenses/by-sa/2.0/",
         "title": "XR728 at Bruntingthorpe (14276213334).jpg",
         "resized": true
+    },
+    "Mirage-2000-5": {
+        "path": "res://reference_aircraft/Mirage-2000-5.webp",
+        "caption": "2015 年 11 月 21 日，单座幻影 2000-5EI 2046 号机在新竹滑行。机鼻两侧的进气口、低对比度涂装和机腹油箱清晰可见。",
+        "caption_en": "Mirage 2000-5EI 2046 taxis at Hsinchu on 21 November 2015. The side intake, low-visibility finish and ventral tank are visible.",
+        "caption_tw": "2015 年 11 月 21 日，單座幻象 2000-5EI 2046 號機在新竹滑行。從側面可見進氣口、低對比度塗裝和機腹油箱。",
+        "credit": "玄史生",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:ROCAF_Mirage_2000-5EI_2046_Taxiing_at_Hsinchu_AFB_after_Flying_Past_20151121b.jpg",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+        "title": "ROCAF Mirage 2000-5EI 2046 Taxiing at Hsinchu AFB after Flying Past 20151121b.jpg",
+        "resized": true
     }
 }

@@ -131,11 +131,13 @@ def racks(name, a):
         "J-10A": [[2.38,-.947,1.43],[3.56,-.732,2.16]],
         "J-8I": [[2.548,-.523,1.592],[3.561,-.504,2.60]],
         "F-CK-1A": [[2.115,-.678,.374],[3.218,-.321,.804]],
+        "Mirage-2000-5": [[2.742,-1.054,2.331],[.639,-1.119,-1.627]],
     }.get(name, [[.191*scale,-.48,.36],[.337*scale,-.38,1.13]])
     rows.append({
         "F-20":[3.182,-.535,1.206],"F-5E":[2.734,-.486,1.15],"F-5A":[3.012,-.474,.968],
         "MiG-29A":[4.794,-.519,1.774],"F-15C":[1.458,-.671,3.794],
         "J-7G":[2.542,-.656,1.313],"J-10A":[4.383,-.731,2.86],
+        "Mirage-2000-5":[.588,-1.038,3.292],
         "J-8I":[4.22,-.398,3.391],"F-CK-1A":[4.861,.048,.982],
     }.get(name,[.414*scale,-.31,1.66]))
     if name=="F-15C":
@@ -329,7 +331,9 @@ def exterior_sections(profiles):
         barrel = shell["barrel"]
         a,b = [next(i for i,r in enumerate(barrel) if r[0]==seam) for seam in shell["seams"]]
         arrays = dict(nose=barrel[:a+1],keel=barrel[a:b+1],aft=barrel[b:],
-                      fin=shell["fin"],horizontal=shell["tailplane"])
+                      fin=shell["fin"])
+        if "tailplane" in shell:arrays["horizontal"]=shell["tailplane"]
+        else:assert profiles[model]["form"] in fleet.NO_TAIL
         if shell.get("ventral"):
             arrays["ventral"]=shell["ventral"]
         if "fan" in shell:
@@ -383,7 +387,7 @@ def exterior_sections(profiles):
              if "ventral_tank" in arrays else "        case Keel:return {keel};"),
             ("        case Tail:{ ShellProfile result{aft};"+fittings+"return result; }"
              if fittings else "        case Tail:return {aft};"),
-            horizontal+"};"])
+            *([horizontal+"};"] if "horizontal" in arrays else [])])
         if "nacelle" in arrays:
             out.append("        case MotorL:case MotorR:return {nacelle,Body,spec.units[id-MotorL].point,id==MotorL?-1.:1.};")
             count=profiles[model]["engine_count"]

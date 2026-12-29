@@ -211,6 +211,12 @@ void surviving_airfoils(Motion& body,const Structure& structure,Structure::AirLo
 
 namespace {
 constexpr double elevator_stop=.406;
+// The tailless -5 has two independently loaded elevons per side. Split
+// available travel between symmetric pitch and differential roll. The
+// fractions describe this simulated set of hinges only.
+constexpr double delta_inner_pitch=.788,delta_outer_pitch=.585;
+constexpr double delta_inner_roll=.282,delta_outer_roll=.826;
+constexpr double delta_outer_stop=.391;
 }
 
 void Structure::initialize_trim(double pitch){
@@ -218,7 +224,12 @@ void Structure::initialize_trim(double pitch){
     // aircraft with its actual stores. Start both hinges at that incidence,
     // otherwise the first servo stroke injects an artificial pitch pulse.
     const double incidence=(spec_.canard?1.:-1.)*std::clamp(pitch,-1.,1.)*elevator_stop;
-    for(auto& wing:lifting_)wing.elevator.angle=incidence;
+    for(auto& wing:lifting_){
+        if(spec_.elevons()){
+            wing.flap.angle=-pitch*spec_.plan.flap_angle*radians*delta_inner_pitch;
+            wing.aileron.angle=-pitch*delta_outer_stop*delta_outer_pitch;
+        }else wing.elevator.angle=incidence;
+    }
 }
 
 void Hinge::drive(double demand,double stop,double max_rate,double inertia,double capacity,
@@ -358,6 +369,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double lever=std::clamp(1.-.325*(1.-projection),.44,1.);
     const double lift_fraction=ElasticAirframe::wing_fraction(spec_);
     const double flap_stop=plan.flap_angle*radians;
+    const bool elevons=spec_.elevons();
     // The F-5E spring stop follows the gear linkage. The same family
     // geometry for the F-5A and F-20 is an estimate. A normalized keyboard
     // command supplies the ordinary stick force, without a stop override.
@@ -491,14 +503,17 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         // The A-series IDF has a drooping outboard roll surface. The
         // inner ram provides the camber reference. The outer ram remains
         // subject to its own support, rate, pressure and moment limits.
-        drive(wing.flap,a.flaps,flap_stop,.189,inner,.059,.292,supply,.041*alpha);
+        const double inner_command=elevons?port*delta_inner_roll*a.roll-delta_inner_pitch*a.pitch:a.flaps;
+        drive(wing.flap,inner_command,flap_stop,elevons?1.65:.189,inner,.059,
+              elevons?1.-plan.hinge:.292,supply,.041*alpha);
         const double droop=spec_.id=="F-CK-1A"?.58*std::clamp(wing.flap.angle,0.,flap_stop):0.;
         const double aileron_stop=roll_spoiler?plan.spoiler.stop:port*a.roll<0.?aileron_up:aileron_down;
         const double ram=area*.028*plan.mean_chord*.177*(spec_.limit_g<4.?2510.:5120.);
         // The upper panel can rise on either wing for roll, or on both
         // for the speedbrake. The same loaded hinge angle drives the
         // skin, the pressure integral and the hydraulic work.
-        const double demand=roll_spoiler?-std::max(a.speed_brake,-port*a.roll)*aileron_stop:
+        const double demand=elevons?(port*delta_outer_roll*a.roll-delta_outer_pitch*a.pitch)*delta_outer_stop:
+            roll_spoiler?-std::max(a.speed_brake,-port*a.roll)*aileron_stop:
             std::clamp(port*a.roll*aileron_stop+droop,-aileron_up,aileron_down);
         wing.aileron.drive(demand,roll_spoiler?aileron_stop:std::max(aileron_up,aileron_down),
             1.84,std::max(.069,aileron_inertia),ram,supply,outer,
@@ -514,14 +529,18 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         // opposite incidence to an aft stabilator. Keep its hinge state
         // physical and apply the arm sign when returning pilot authority.
         const double arm_sign=spec_.canard?1.:-1.;
-        drive(wing.elevator,arm_sign*a.pitch+port*differential*a.roll,elevator_stop,1.57,
+        if(!elevons)drive(wing.elevator,arm_sign*a.pitch+port*differential*a.roll,elevator_stop,1.57,
               parts_[StabL+side].integrity(),.097,.443,supply,.028*alpha);
         drive(wing.rudder,a.yaw,rudder_stop,1.46,parts_[fin].integrity(),.039,.241,supply,.074*beta);
         wing.actuator_watts=wing.aileron.power+wing.flap.power+wing.slat.power+
                             wing.elevator.power+wing.rudder.power*(spec_.twin_fin?1.:.5);
-        const auto flap=std::clamp(wing.flap.angle/flap_stop,0.,1.);
+        const auto flap=elevons?0.:std::clamp(wing.flap.angle/flap_stop,0.,1.);
         if(side)right_flap=flap;else left_flap=flap;
-        effective_pitch+=.5*arm_sign*wing.elevator.angle/elevator_stop;
+        if(elevons){
+            const double fore=wing.flap.angle/flap_stop;
+            const double aft=wing.aileron.angle/delta_outer_stop;
+            effective_pitch-=.5*(fore*inner+aft*outer)/(delta_inner_pitch+delta_outer_pitch);
+        }else effective_pitch+=.5*arm_sign*wing.elevator.angle/elevator_stop;
         // Differential stabilators also contribute a roll couple. The
         // symmetric component is already included in the pitch derivative.
         const auto& stabilator=parts_[StabL+side];
@@ -629,8 +648,11 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double ratio=center.x/width;
             const double missing=1.-surviving;
             const double clean_cl=plan.lift(incidence);
-            const double moving=outboard || roll_spoiler?plan.aileron_share(span_at(plan,k),span_at(plan,k+1)):0.;
-            const double deflection=wing.aileron.angle*(1.-wing.trailing_loss[k])*moving;
+            const double inboard_edge=span_at(plan,k),outboard_edge=span_at(plan,k+1);
+            const double moving=outboard || roll_spoiler?plan.aileron_share(inboard_edge,outboard_edge):
+                elevons?saturate((outboard_edge-std::max(inboard_edge,plan.flap_start_m))/(outboard_edge-inboard_edge)):0.;
+            const double actual=elevons&&!outboard?wing.flap.angle:wing.aileron.angle;
+            const double deflection=actual*(1.-wing.trailing_loss[k])*moving;
             // Fitted local loss of lift on the raised side. Avoid
             // treating a lift dumper as an airfoil of reversed camber.
             const double control_cl=(roll_spoiler?.64*std::max(0.,clean_cl)*std::sin(deflection):
@@ -655,6 +677,10 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             aero.yaw_bias+=drag*ratio;
             aero.drag+=drag;
             pitch_shift-=lift_weight*(lift*(center.z+centre_shift)-cl*rest.z)/plan.mean_chord;
+            // The incremental force acts on the deflected trailing edge.
+            // The strip's original quarter-chord arm was already included
+            // above. Apply only the distance between those pressure centres.
+            if(elevons)pitch_shift-=lift_weight*scale*flow*control_cl*(pressure_chord-.285)*chord/plan.mean_chord;
             area_loss+=lift_weight*missing;
             wing.fraction+=w*surviving;
             const double local_lift=lift_weight*q*area*lift;
@@ -669,7 +695,9 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         }
         live_roll+=.5*wing.control;
         const double authority=wing.control;
-        roll+=port*authority*(wing.aileron.angle-droop)/aileron_stop*(roll_spoiler?2.:1.);
+        if(elevons)roll+=port*authority*(wing.flap.angle/flap_stop+wing.aileron.angle/delta_outer_stop)/
+            (delta_inner_roll+delta_outer_roll);
+        else roll+=port*authority*(wing.aileron.angle-droop)/aileron_stop*(roll_spoiler?2.:1.);
         weight+=authority;
     }
     a.roll=weight>.001?std::clamp(roll/weight,-1.,1.):0.;

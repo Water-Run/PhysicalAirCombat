@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends "res://equipment_model.gd"
 ## Visual arrangement only. No beam-forming or sensor simulation here.
-const FINISHES:={"H-6N":"928574","F-15C":"b58751","F-20":"9c8667","J-7G":"929d71","MiG-29A":"758e86","J-10A":"9a8167","J-8I":"8a9476","F-CK-1A":"ae9368"}
+const FINISHES:={"Mirage-2000-5":"a88657","H-6N":"928574","F-15C":"b58751","F-20":"9c8667","J-7G":"929d71","MiG-29A":"758e86","J-10A":"9a8167","J-8I":"8a9476","F-CK-1A":"ae9368"}
 var sweep:=0.
 var frequency:=0.
 var dish:=false

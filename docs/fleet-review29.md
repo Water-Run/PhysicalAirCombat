@@ -125,3 +125,56 @@ godot --path native -s res://tests/lightning_views.gd -- lightning
 ### 闪电 F.6 的选机配乐
 
 原创 Sound 片段《North Sea Cumulus》以低音拨奏、弱音铜管和鼓刷开场，电吉他与长笛轮流接过旋律。与其他选机配乐按同一流程处理接缝、响度和峰值。
+
+## 达索幻影 2000-5EI 2046
+
+### 版本与取材
+
+新增的可驾驶型为单座 2000-5EI。保留早期 `Mirage-2000C` 参数行和原来的 AI 身份，选机、图鉴、存档与组件使用独立键 `Mirage-2000-5`。以下记录供合并后的整包复验。仿真完整度与画面精细度分开判断。
+
+| 资料层次 | 用途与边界 |
+| --- | --- |
+| 2046 单机 | [玄史生于 2015 年 11 月 21 日拍摄的左侧照片](https://commons.wikimedia.org/wiki/File:ROCAF_Mirage_2000-5EI_2046_Taxiing_at_Hsinchu_AFB_after_Flying_Past_20151121b.jpg)核对机号、涂装和舱盖。随包照片依 CC BY-SA 3.0 等比缩放并转码，见[授权清单](aircraft-photographs.md)。实拍机所带中线油箱未纳入当前训练构型。 |
+| 同批次实物 | [2035 号机鼻近照](https://commons.wikimedia.org/wiki/File:ROCAF_Mirage_2000-5EI_2035_Taxiing_at_Hsinchu_AFB_Runway_Head_Close_up_20120602.jpg)、[2048 号尾后视角](https://commons.wikimedia.org/wiki/File:ROCAF_Mirage_2000-5EI_2048_Display_at_Hsinchu_AFB_Apron_20120602.jpg)及[正面实拍](https://commons.wikimedia.org/wiki/File:Mirage_2000-5EI_Front_View_20111015a.jpg)分别核对半锥、进气唇、双前轮、垂尾整流罩和喷口。 |
+| 繁中及英文原始资料 | [空军繁中机型页](https://air.mnd.gov.tw/TW/Weapon/Weapon_Detail.aspx?CID=55&ID=7)用于 1997 年开始交付、单台 M53-P2 与约 47、30、17 英尺的长宽高。[国防部繁中介绍](https://www.mnd.gov.tw/news/pressrelease/328)用于无平尾三角翼布局和两侧进气口。[英文版说明](https://www.mnd.gov.tw/en/informationservices/publication/13448)确认包含 HUD 的五个显示位置。[达索英文年报](https://www.dassault-aviation.com/wp-content/blogs.dir/2/files/2023/09/Dassault_Aviation-2021_Annual_Report.pdf#page=46)把 -5 与 -9 的空重列为约 8 吨，作为装备空重的系列估计。 |
+| 法文实物和同系列外推 | [Master194 法文座舱实拍图辑](https://master194.com/2026/07/17/mirage-2000-5f-walkaround-du-cockpit/)记录第戎的 2000-5F，核对中央显示器、三块多功能屏和机械备份表的分工。[Plouqueton 的机库实拍](https://commons.wikimedia.org/wiki/File:Cockpit_Mirage_2000.jpg)仅参照中央握把、踏板和两侧台架。其具体批次不明。[早期 C 型三视图](https://commons.wikimedia.org/wiki/File:Dassault_Mirage_2000C_3-view_line_drawing.gif)只用于外形站位交叉对照。DCS 2000C 与其他模拟器用作次级参照。座舱、仪表文字、涂装和模型均独立绘制。 |
+| 服役时数与座椅 | [法国国民议会 2017 年预算意见第六卷](https://www.assemblee-nationale.fr/14/pdf/budget/plf2017/a4130-tVI.pdf#page=19)记载法国幻影 2000 机队的 7,500 小时规划。机龄试验采用这一系列参考值并标明估算。2046 的单机寿命、既有疲劳量、座椅批次均未核实。[Martin-Baker Mk10](https://martin-baker.com/ejection-seats/mk10/)仅作座椅家族参考。 |
+
+### 六项验收
+
+| 项目 | 实测或交叉核对 | 尚未核实 |
+| --- | --- | --- |
+| 几何 | 从实际烘焙顶点量得净机长 14.360 米，翼展 9.130 米，轮架伸足高度 5.229 米。上下左右、前后和四斜向各用 1,024 像素网格检查，内构外露、收轮外露、舱门缝隙与反面命中均为零。 | 机身站位、翼型厚度、前缘小翼与喷口细节按照片估算。轮架伸足高度与地面承重后的机高有差别。 |
+| 舱内与操纵 | HUD、中央航迹屏和三块多功能屏各用 53 × 53 条视线取样，14,045 点均能从设计眼位看到。准直器另测 584 条偏眼位射线，角度数值回算误差小于 0.00007 毫弧度。独立检查 10 根表针、21 个随动控件、16 格状态灯和两片镜架。断电后同一时刻检查投影和屏幕残留，另核对控制输入、复位与回放。 | 视线测试只覆盖中心 88% 的有效区域，并裁去梯形玻璃边角。误差是软件投影一致性。EI 全部页面、开关逻辑、镜架折角和光学标定均未取得实机测量。镜片随动控制由整包统一接入。 |
+| 活动机构 | 5,069 帧覆盖轮架全行程、反向操作、舱盖、承载转向和着陆，交叉检查只记录六个轴座。前轮向后收，支柱旁的窄门保留，后段门在放轮后重新闭合。主轮向内进入翼根。四轮分别计算接地，油气支柱、轮胎和末端缓冲分别回传。六挂点并置时另查 1,250 帧，未检出挂载、蒙皮及轮架交叉。 | 机械行程、油气参数及舱盖导向是拟合。宽泛边线扫描仍保留 33 组候选，含座椅、轴、舵机安装段和进气道接合面。没有把候选标记清除当作验收。 |
+| 气动 | 无独立平尾。左右内外四块后缘舵面混合俯仰与滚转，实际铰链偏角、剩余翼面和局部动压共同影响载荷。关闭辅助，输入 ±0.18 俯仰一秒后，俯仰角速度分别约 +7.89 和 −6.29 度每秒。输入 ±0.5 滚转得到 +103.02 和 −103.01 度每秒。只改变失效侧，外翼故障引起的滚转方向随之反转。 | 极线、压心、混控分配、惯性矩、结构参数和包线外响应均属游戏拟合。未取得实机同步测量。 |
+| 动力与系统 | 采用原有 M53-P2 参数表，机匣前端和喷口位置分开。进气锥由两个液压行程驱动。0.7 和 1.0 油门各进四秒，测得推力 35.82 与 82.20 千牛，燃油消耗 1.37 与 3.90 千克。累计流量和油箱差值误差小于 0.025 千克。只改高度，1,600 米和 8,700 米试验的推力不同。 | [赛峰法文登记文件](https://www.safran-group.com/fr/download/media/412798#page=62)给出约 9.5 吨力，空军网页标称约 20,000 磅力。模拟表沿用 95.1 千牛加力静推。三者测量口径不明。故障、进气行程和耗油图未按 2046 单机实测修订。 |
+| 试验与资料 | 120、240、480 Hz 执行相同的两秒联合输入。最终俯仰角差约 0.021 度，滚转角速度差约 0.06 度每秒。另取 288 个实时姿态，逆序回读其中 41 个，逐一比较翼梁、舵面、进气锥、轮胎和轴系，共 2,303 次转动相位采样。五种离机条件含地面、不同初速、高空和低空大坡度。保存 59 个外部检查视角及 12 个驾驶舱视角，五个飞行镜头见 [mirage.json](../tools/photos/mirage.json)。 | 离机结果只对应游戏试验初态。负数表示观察期内未发生对应事件，不能据此推断安全包线。 |
+
+本机的四个机腹展示位使用持久编号 35 的 MICA 训练展品。编号 0–34 不变。蓝色识别带、外形、质量、阻力和显示均采用项目的模拟类别。战斗部种类与质量保留未核实状态。未加入实物制导、引信或杀伤参数。机腹前、后两对展品分别接入机体，前一对和两对全挂时的纵向重心变化方向相反。试算把所有展品的质量与力臂计入。
+
+### 复验入口
+
+几何和动态都需要本次构建的原生库。挂载测试先烘焙已有挂载及编号 35 的模型。交互测试使用独立配置目录。不同版本的飞行图以机号、视角和采样帧号区分。
+
+```sh
+python -B tools/aircraft.py --check
+python -B tools/gear.py --check
+python -B tools/performance.py --check
+node tools/bake.mjs Mirage-2000-5 Mirage-2000-5.pit store-35
+python -B tools/skin.py --rays 96 Mirage-2000-5 Mirage-2000-5.pit store-35
+godot --headless --audio-driver Dummy --path native -s res://bake.gd -- Mirage-2000-5 Mirage-2000-5.pit store-35
+python -B tools/mirage_guard.py
+python -B tests/test_mirage.py build/libaircombat_host.dll
+godot --headless --audio-driver Dummy --path native -s res://tests/mirage_motion.gd
+godot --headless --audio-driver Dummy --path native -s res://tests/gear_sweep.gd -- --articulation Mirage-2000-5
+python -B tools/crossing.py Mirage-2000-5 articulation
+godot --path native -s res://tests/movement.gd -- Mirage-2000-5
+python -B tools/model_guard.py Mirage-2000-5
+python -B tools/shell_audit.py --strict --res 1024 Mirage-2000-5
+godot --headless --audio-driver Dummy --path native -s res://tests/carried_stores.gd -- --gear-motion --every-tick
+python -B tools/check_external_stores.py Mirage-2000-5
+godot --path native -s res://tests/mirage_views.gd -- review-ei
+godot --path native -s res://tests/mirage_deck.gd -- review-cabin
+godot --path native -- --offline --qa --pilot-qa --pilot=Mirage-2000-5
+```

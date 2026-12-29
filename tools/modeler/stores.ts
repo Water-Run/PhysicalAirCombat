@@ -16,6 +16,7 @@ const ids=["","", "AIM-9L","AIM-9M","R-60M","R-73","AIM-7M","R-27R","UB","PRACTI
   "AIM-120"];
 ids[26]="PL-12";
 ids[32]="HQ-9";ids[33]="PAC-2";ids[34]="48N6E";
+ids[35]="MICA";
 ids[29]="TC-1";ids[30]="TC-2";ids[31]="AIM-9P4";
 for(const id of tankIds){
   if(ids[id]!==undefined)throw Error("Duplicate store id "+id);
@@ -30,7 +31,7 @@ export function component(id:number) {
   if(tankIds.includes(id))return dropTank(id);
   const p=new T.Group();
   p.name=ids[id];
-  const r=id>=32?[.235,.205,.25][id-32]:id===26?.096:id===30?.09:id===29||id===31?.064:[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065,.0635,.080,.115,.09][id];
+  const r=id===35?.09:id>=32?[.235,.205,.25][id-32]:id===26?.096:id===30?.09:id===29||id===31?.064:[0,0,.064,.064,.06,.085,.101,.115,.154,.149,.064,.064,.065,.0635,.080,.115,.09][id];
   const radius=(z:number,w:number):Station=>[z,w,-w,w];
   const tube=(m:T.Material,a:number,b:number,w=r)=>rod(p,m,[0,0,a],[0,0,b],w,w,32);
   const shell=(m:T.Material,points:XY[])=>loft(p,m,points.map(a=>radius(...a)),40);
@@ -127,7 +128,7 @@ export function component(id:number) {
     const material=painted(c,.503,.097);
     shell(material,[[z,r+.00075],[z+length,r+.00075]]);
   }
-  if(id>=32){
+  if(id>=32&&id<=34){
     // Three non-functional silhouettes for the trial editor. These are
     // separate from aircraft fittings and carry no guidance internals.
     const i=id-32, aft=[3.30,2.65,3.70][i],finish=[sand,paint,alloy][i];
@@ -141,10 +142,10 @@ export function component(id:number) {
     else cruciform([[aft-.84,r],[aft-.33,.54],[aft-.08,.51],[aft-.08,r]],steel,.25,.021);
     for(let k=0;k<2;k++)spine(join+.24,aft-1.13,Math.PI*k,.21);
     exhaust(aft);
-  }else if(id===16||id===26||id===30){
+  }else if(id===16||id===26||id===30||id===35){
     // Inert visual variants of the shared training exhibit.
     const long=id===26,end=long?1.815:1.755;
-    const cap=id===30?graphite:long?body:porcelain,coat=long?body:id===30?porcelain:paint;
+    const cap=id===30?graphite:id===35?pewter:long?body:porcelain,coat=long?body:id===30||id===35?porcelain:paint;
     shell(cap,[[-end,.002],[-end+.046,.017],[-end+.125,.038],[-end+.239,.062],
       [-end+.345,r*.892],[-end+.472,r*.983],[-end+.534,r]]);
     tube(coat,-end+.534,end-.048);
@@ -152,7 +153,12 @@ export function component(id:number) {
     strip(-end+.586,.037,blue);
     strip(.749,.035,blue);
     const h=long?.319:.282;
-    cruciform([[long?-.387:-.274,r-.003],[.079,h],[.25,h],[.348,r-.003]],coat,.25,.011);
+    if(id===35){
+      // The gallery silhouette uses the common inert training envelope.
+      // Narrow longitudinal strips visually distinguish this exhibit.
+      cruciform([[-.69,r-.004],[-.432,r+.039],[.927,r+.038],[.975,r-.004]],alloy,.25,.008);
+      strip(-.848,.042,blue);strip(.851,.055,blue);
+    }else cruciform([[long?-.387:-.274,r-.003],[.079,h],[.25,h],[.348,r-.003]],coat,.25,.011);
     cruciform([[end-.684,r-.002],[end-.349,h*.945],[end-.106,h*.945],[end-.063,r-.002]],coat,.25,.01);
     cruciform([[end-.163,.124],[end-.166,h*.912],[end-.141,h*.912],[end-.141,.119]],steel,.25,.011);
     for(const side of [-1,1])spine(-.697,end-.525,side>0?0:Math.PI,.129);

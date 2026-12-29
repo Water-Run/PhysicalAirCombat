@@ -751,6 +751,19 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
             }
             inlet.ramp=theta/travel;
         }
+    }else if(spec_.elevons()){
+        // The -5 has one powerplant and two intake fairings. Reuse the
+        // flight-state inlet channels so each hydraulic stroke survives
+        // replay seeks. This visible travel is a simulation fit: inlet
+        // losses are already included in the installed engine map.
+        const double target=unit((f.mach-.96)*.87);
+        for(int side=0;side<2;++side){
+            auto& inlet=state_.intake[side];
+            const double drive=unit((state_.hydraulic[side]-.08)/.84);
+            const double resistance=1.+std::max(0.,f.qbar_pa)*.000019;
+            const double demand=std::clamp((target-inlet.ramp)*5.1,-1.21,1.21);
+            inlet.ramp=unit(inlet.ramp+demand*drive*fixed_dt/resistance);
+        }
     }else if(spec_.canard && spec_.engine_count==1){
         // Fitted splitter motion. The inlet load follows dynamic pressure
         // and core suction, with the existing hydraulic supply limiting

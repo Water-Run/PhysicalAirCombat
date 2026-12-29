@@ -6,7 +6,7 @@ import * as T from "three";
 import {box,bulb,color,group,lerp,line,mesh,quad,rod,surface,tau,vec,
         type Paint,type V} from "./geometry";
 
-export type SeatType = "J-8I"|"F-CK-1A"|"J-10A"|"Lightning-F6";
+export type SeatType = "J-8I"|"F-CK-1A"|"J-10A"|"Lightning-F6"|"Mirage-2000-5";
 const charcoal=color("#232930",.68,.102),rubber=color("#151a1e",.89,.023),
   steel=color("#8c989f",.38,.76),pale=color("#d4d8d5",.46,.32),
   enamel=color("#576463",.445,.232),alloy=color("#435158",.355,.74),
@@ -86,7 +86,7 @@ function oxygen(parent:T.Group,shell:Paint,side:number){
 
 function helmet(member:T.Group,id:SeatType){
   const idf=id==="F-CK-1A",early=id==="J-8I";
-  const shell=color(id==="Lightning-F6"?"#d0d3c6":idf?"#abb5b6":early?"#eae4cc":"#c4ced1",.39,.18);
+  const shell=color(id==="Mirage-2000-5"?"#6e7883":id==="Lightning-F6"?"#d0d3c6":idf?"#abb5b6":early?"#eae4cc":"#c4ced1",.39,.18);
   const trim=color(early?"#515c48":"#4c574e",.82,.018);
   form(member,shell,[[-.128,.078,.089,.028,.827],[-.111,.106,.108,.019,.829],
     [-.071,.122,.129,.015,.907],[-.012,.126,.139,.012],
@@ -129,7 +129,7 @@ function headBox(seat:T.Group,id:SeatType){
   const idf=id==="F-CK-1A",early=id==="J-8I";
   const pad=color(idf?"#474935":early?"#374033":"#655f3c",.845,.022);
   const width=early?.262:idf?.288:.305;
-  const h=early?.104:idf?.11:.146;
+  const h=id==="Mirage-2000-5"?.101:early?.104:idf?.11:.146;
   const rear=idf?.312:.347;
   box(seat,charcoal,[0,h-.128,rear-.074],[width,.247,.143],.024);
   box(seat,pad,[0,h-.125,.173],[width*.827,.204,.054],.023);
@@ -157,12 +157,12 @@ function headBox(seat:T.Group,id:SeatType){
 
 export function flightCrew(pit:T.Group,id:SeatType){
   const idf=id==="F-CK-1A",early=id==="J-8I",lean=idf?.301:early?.159:.189;
-  coaming(pit,id);
+  if(id!=="Mirage-2000-5")coaming(pit,id);
   const seat=group(pit,"ejection seat"),pilot=group(pit,"crew member");
   const canvas=color(idf?"#354438":early?"#515943":"#43483c",.852,.019);
   const nylon=color(idf?"#687263":early?"#787657":"#6c765e",.734,.054);
   const dark=color(idf?"#34403b":"#454a35",.91,.014);
-  const floor=id==="Lightning-F6"?-.678:early?-.602:idf?-.61:-.771;
+  const floor=id==="Mirage-2000-5"?-.704:id==="Lightning-F6"?-.678:early?-.602:idf?-.61:-.771;
   box(seat,alloy,[0,floor+.016,-.038],[.453,.086,.435],.024);
   box(seat,dark,[0,floor+.066,-.082],[.424,.079,.398],.033);
   box(seat,charcoal,[0,-.307,.206],[.406,.607,.086],.037).rotation.x=lean;
@@ -217,8 +217,8 @@ export function flightCrew(pit:T.Group,id:SeatType){
   rod(pilot,steel,[0,-.45,-.198],[0,-.45,-.223],.033,.033,12);
   rod(pilot,charcoal,[0,-.45,-.224],[0,-.45,-.23],.023,.023,12);
   // Rear instrument shelf and restrained looms, fixed to the airframe.
-  const rearEnd=id==="Lightning-F6"?.878:early?.875:idf?1.384:1.146;
-  const deck=id==="Lightning-F6"?-.327:early?-.304:idf?-.193:-.209;
+  const rearEnd=id==="Mirage-2000-5"?.616:id==="Lightning-F6"?.878:early?.875:idf?1.384:1.146;
+  const deck=id==="Mirage-2000-5"?-.334:id==="Lightning-F6"?-.327:early?-.304:idf?-.193:-.209;
   box(pit,charcoal,[0,deck-.126,(rearEnd+.318)/2],[.512,.213,rearEnd-.318],.033);
   for(const s of [-1,1]){
     box(pit,alloy,[s*.131,deck-.001,.56],[.183,.102,.314],.014);
@@ -227,7 +227,7 @@ export function flightCrew(pit:T.Group,id:SeatType){
       [s*(.111+.024*k),deck+.058,.384],[s*(.235+.008*k),deck+.03,.456],
       [s*(.234+.009*k),deck+.024,.696],[s*.179,deck-.065,rearEnd-.05]],.007,6,5);
   }
-  for(const z of [.405,.718]){
+  for(const z of [.405,id==="Mirage-2000-5"?.548:.718]){
     rod(pit,alloy,[-.236,deck-.004,z],[.236,deck-.004,z],.015,.016,12);
     for(const s of [-1,1])bulb(pit,steel,[s*.229,deck+.004,z],[.013,.008,.014],9);
   }

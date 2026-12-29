@@ -48,20 +48,20 @@ const NODES:={"roll spoiler":"横滚扰流板","flap":"后缘襟翼","aileron":"
     "forward leaf":"前舱门","inner leaf":"内舱门","gear swing":"收放支柱","oleo":"油气减震支柱",
     "wheel":"轮轴与轮胎","airframe frames":"内部承力骨架","canopy hinge":"活动座舱盖","cockpit sill":"座舱围框",
     "exterior cockpit":"座舱设备","ejection seat":"弹射座椅","landing fixture":"着陆灯组件",
-    "taxi fixture":"滑行灯组件","airbrake":"减速板","dorsal brake":"机背减速板","inlet cowl":"活动进气口","brake piston":"减速板活塞杆","brake cylinder":"减速板作动筒","fan case":"风扇机匣",
+    "intake cone":"进气锥","taxi fixture":"滑行灯组件","airbrake":"减速板","dorsal brake":"机背减速板","inlet cowl":"活动进气口","brake piston":"减速板活塞杆","brake cylinder":"减速板作动筒","fan case":"风扇机匣",
     "compressor":"压气机","combustor":"燃烧室","turbine":"涡轮","afterburner":"加力筒",
     "drive shaft":"传动轴","store":"挂载与释放机构","jet pipe":"尾喷管","hub":"轮毂"}
 var components:Dictionary={}
 var piece_counts:Dictionary={}
 var wreck:MultiMeshInstance3D
 
-const SINGLE_FIN:=["F-20","F-5A","J-7G","J-10A","J-12","B737-800","A340-313","Trident-1E","F-CK-1A","J-8I","B-52H","H-6N","Lightning-F6"]
+const SINGLE_FIN:=["F-20","F-5A","J-7G","J-10A","J-12","B737-800","A340-313","Trident-1E","F-CK-1A","J-8I","B-52H","H-6N","Lightning-F6","Mirage-2000-5"]
 static func label(idx:int,model:String)->String:
     if idx==-1:return "整机概览"
     if idx>=CREW:return "飞行员" if idx==CREW else "机组成员 %d"%(idx-CREW+1)
     if model=="J-10A" and idx in [9,10]:return "左鸭翼" if idx==9 else "右鸭翼"
     if model in SINGLE_FIN and idx==11:return "垂尾"
-    if model in ["F-20","J-7G","J-10A","J-12"] and idx==7:return "发动机"
+    if model in ["F-20","J-7G","J-10A","J-12","Mirage-2000-5"] and idx==7:return "发动机"
     if idx==35 and model=="A340-313":return "中央起落架"
     if model=="Lightning-F6" and idx in [7,8]:return "下置发动机 1" if idx==7 else "上置发动机 2"
     if model=="B-52H":
@@ -416,6 +416,10 @@ func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1)->void:
         component=CHILD+components.size()
         var caption:String=NODES.get(tag,EQUIPMENT.get(tag,""))
         if tag=="stabilator" and state.own.id=="J-10A":caption="全动鸭翼"
+        if state.own.id=="Mirage-2000-5":
+            if tag=="flap":caption="内侧升降副翼"
+            if tag=="aileron":caption="外侧升降副翼"
+            if tag=="dorsal brake":caption="机翼减速板"
         components[component]={"owner":part,"label":caption,"tag":tag,"node":node}
     elif part!=parent_part:component=-1
     var inner:bool=inside or bool(node.get_meta("internals",false)) or part>=CREW

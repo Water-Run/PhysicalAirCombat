@@ -1,4 +1,8 @@
 {
+  "Mirage-2000-5": {
+    "hours": 7500, "estimated": true,
+    "reference": "French National Assembly, 2017 budget opinion A4130 volume VI, p. 19. Mirage 2000 family proxy, not a verified service life for 2046"
+  },
   "Lightning-F6": {
     "hours": 4015, "estimated": true,
     "reference": "RAF Museum, Lightning F.6 XS925, retirement at 4,015.30 h. Same variant used as an age proxy for XR728, not a type limit"

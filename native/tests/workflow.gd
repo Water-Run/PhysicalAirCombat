@@ -935,7 +935,11 @@ func _exhibits()->void:
         var exhibit=app.home.reader.get_node("StoreManual")
         if not ensure(exhibit.specimen.has_meta("extent") and exhibit.camera.size>0.,"unframed exhibit"):return
         await grab("overview-"+str(code),2)
-        if code in [8,9] or code in preload("res://designations.gd").TANK_TYPES:
+        if code in [32,33,34]:
+            if not ensure(not exhibit.lab.enabled and exhibit.plate==null and "展品说明" in exhibit.titles,
+                "ground test item missing its static exhibit"):return
+            exhibit.show_section(exhibit.titles.find("展品说明"))
+        elif code in [8,9] or code in preload("res://designations.gd").TANK_TYPES:
             if not ensure(not exhibit.lab.enabled and exhibit.plate==null,"sensor on inert exhibit"):return
             if code in preload("res://designations.gd").TANK_TYPES:
                 if not ensure("充填" in exhibit.titles,"missing tank mass table for "+str(code)):return
@@ -967,7 +971,7 @@ func _exhibits()->void:
             for i in 1080:fast.advance(1./360.)
             if not ensure(slow.trace==fast.trace and slow.element==fast.element and slow.phase==fast.phase,"step-dependent graph"):return
             if not ensure(absf(fast.balance_error())<.00001 and absf(fast.energy+fast.joules_used-240.)<.000001,"bench energy drift"):return
-            if not ensure(fast.radar()==(code in [6,7,16,26,30]),"wrong sensor family"):return
+            if not ensure(fast.radar()==(code in [6,7,16,26,30,35]),"wrong sensor family"):return
             if fast.radar():
                 if not ensure(fast.phase==0. and fast.transmitted>0.,"unexpected radar wheel"):return
             else:
@@ -995,7 +999,7 @@ func _exhibits()->void:
             if not ensure(exhibit.lab.phase==angle,"bench pause ignored"):return
             exhibit._pause()
         await grab("exhibit-"+str(code),4)
-        if code in [2,5,7,15,8,16,26,29,30,31] or code in preload("res://designations.gd").TANK_TYPES:
+        if code in [2,5,7,15,8,16,26,29,30,31,35] or code in preload("res://designations.gd").TANK_TYPES:
             exhibit.get_node("内构").pressed.emit()
             await grab("exhibit-core-"+str(code),3)
         exhibit.show_section(exhibit.tabs.size()-1)
@@ -1951,7 +1955,7 @@ func _overlays()->void:
 # The release candidate must match the reviewed roster even in a workspace
 # that also holds prototypes. Test the mounted PCK, not just source files.
 func _delivery()->void:
-    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800","B-52H"]
+    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800","B-52H","Mirage-2000-5"]
     const COMPANIONS:=["F-5A","Trident-1E","Tu-154","A340-313","Lightning-F6"]
     const ALBUM=preload("res://flight_album.gd")
     const N=preload("res://designations.gd")

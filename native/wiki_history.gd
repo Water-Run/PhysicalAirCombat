@@ -2,6 +2,12 @@
 extends RefCounted
 ## Public milestones and source notes. See docs/handbook.md for the links.
 const AIR:={
+    "Mirage-2000-5":[
+        ["认出 2046 号机","从左前方看，灰色雷达罩收成尖头，机身两侧各有一条进气道。座舱里是一名驾驶员。转到尾后，能看到单个圆形喷口和一片垂尾。"],
+        ["1997 年","台湾的幻影 2000-5 开始交付。单座型采用 EI 后缀，双座型采用 DI 后缀。这里展示的 2046 是单座机。早期 2000C 的仪表和座舱布置有所不同。"],
+        ["2015 年 11 月","在新竹拍摄的照片里，2046 号机正滑过湿润的道面。座舱下方有斜体型号字样，垂尾上印有机号。照片中的副油箱未纳入当前训练挂载。"],
+        ["升降副翼和座舱","拉杆时，三角翼内侧和外侧的后缘舵面共同上偏。左右压杆则使两侧的偏转量出现差异。座舱内的平视显示器、中央显示器与下方三块屏幕各有独立的显示内容。页面和刻度按模拟器状态设计。"],
+        ["资料","空军 M2000-5 机型介绍，国防部英文版 Mirage 2000-5 说明。玄史生，2015 年新竹基地实拍。Master194 法文 2000-5F 座舱走查。"]],
     "Lightning-F6":[
         ["从进气锥到双喷口","沿着 XR728 的长空速管望向机鼻。圆形进气口包围着一个锥体。走到尾后，两台发动机的喷口上下排列。下方发动机靠前，喷管也更长。"],
         ["1954 年","英国电气公司 P.1A 原型机首飞。早期原型机使用萨菲尔发动机。改装两台埃文的 P.1B 在 1957 年飞上天空。"],
@@ -101,6 +107,12 @@ const AIR:={
 }
 
 const AIR_TW:={
+    "Mirage-2000-5":[
+        ["認出 2046 號機","從左前方看，灰色雷達罩收成尖頭，機身兩側各有一條進氣道。座艙裡是一名飛行員。轉到機尾，能看到單一圓形噴口和一片垂直尾翼。"],
+        ["1997 年","臺灣開始接收幻象 2000-5。單座型以 EI 為後綴，雙座型使用 DI。這裡展示的 2046 是單座機，和較早的 2000C 有不同的儀表及座艙配置。"],
+        ["2015 年 11 月","在新竹拍攝的照片裡，2046 號機正滑過濕潤的道面。座艙下方有斜體的型號字樣，垂尾上印有機號。照片中的副油箱未納入目前的訓練掛載。"],
+        ["升降副翼和座艙","拉桿時，三角翼內側和外側的後緣舵面一起上偏。左右壓桿會使兩側的偏轉量出現差異。抬頭顯示器、中央顯示器和下方三面螢幕各有獨立的顯示內容。顯示頁面和刻度依模擬器狀態設計。"],
+        ["資料","空軍 M2000-5 機型介紹，國防部英文版 Mirage 2000-5 說明。玄史生，2015 年新竹基地實拍。Master194 法文 2000-5F 座艙圖輯。"]],
     "Lightning-F6":[
         ["從進氣錐到雙噴口","沿著 XR728 的空速管望向機鼻。圓形進氣口包著一個錐體。走到機尾，兩具發動機的噴口上下排列。下方發動機裝得較靠前，噴管也較長。"],
         ["1954 年","英國電氣公司 P.1A 原型機首飛。早期原型機使用薩菲爾發動機。改裝兩具埃文的 P.1B 在 1957 年飛上天空。"],
@@ -200,6 +212,12 @@ const AIR_TW:={
 }
 
 const AIR_EN:={
+    "Mirage-2000-5":[
+        ["Identify 2046","From the front quarter, look for a pointed grey radome and an intake on either side of the single-seat cockpit. Walk around to the rear to see one round nozzle below a single fin."],
+        ["1997","Taiwan began receiving Mirage 2000-5 aircraft. The single-seaters carry the EI suffix and the two-seaters use DI. Aircraft 2046 is an EI with a different display arrangement from the earlier Mirage 2000C."],
+        ["November 2015","A photograph at Hsinchu shows 2046 taxiing across damp pavement. Look for the italic type name below the cockpit and the serial on the fin. The centreline tank in this photograph is outside the current training loadout."],
+        ["Controls and displays","Pulling the stick raises the inner and outer elevons. Moving it sideways adds differential deflection on the two wings. A head-up display, a central display and three lower screens show separate views of the simulation. Their graphics and scales are illustrative."],
+        ["Sources","Air Force M2000-5 aircraft page, Ministry of National Defense Mirage 2000-5 overview, 2015 Hsinchu photograph by 玄史生 and the French Master194 2000-5F cockpit walkaround."]],
     "Lightning-F6":[
         ["Follow the airflow","Follow the long pitot boom to the cone at the centre of XR728’s circular intake. Walk around to the tail to see the two exhausts, one above the other. The lower engine sits farther forward and has a longer jet pipe."],
         ["1954","English Electric flew the P.1A prototype with Sapphire engines. A pair of Rolls-Royce Avons powered the P.1B when it flew in 1957."],
@@ -311,6 +329,16 @@ static func keywords(code:String)->String:
     return "历史 歷史 沿革 history "+" ".join(words)
 
 const EQUIPMENT:={
+    "engine-M53P2":[
+        ["侧进气","从机头向后看，两条进气通道分别从驾驶舱两侧通过，在机身后段与同一台涡扇相接。"],
+        ["单发构型","比较加力前后的推力、流量和尾喷口开度。模拟器沿用 M53-P2 家族的拟合动力表，台架叶片数量和内部间距仅作展示。"],
+        ["资料","空军 M2000-5 机型说明，赛峰集团 M53 资料。"]],
+    "sensor-Mirage-2000-5":[
+        ["2000-5EI","打开机鼻设备剖面，可看到装在雷达罩内的扫描机构。驾驶舱的中央显示器读取模拟器的航迹。"],
+        ["资料","空军 M2000-5 机型说明。展台外形与扫描动作采用游戏通用模型。"]],
+    "seat-Mirage-2000-5":[
+        ["座椅与舱盖","在侧上方观察舱盖先离开密封边再绕后方轴座打开。应急状态下，座舱盖与座椅分别运动。"],
+        ["资料","Martin-Baker Mk10 系列资料。2046 单机的装配批次未核实。"]],
     "engine-Avon301R":[
         ["上下双发","从机鼻进气锥外侧到机尾，两台埃文共用一个进气口，各有独立的压气机、燃烧室和喷管。下方一台装得更靠前。"],
         ["展台与整机","展台给出单台发动机的剖面示意。上、下两根尾管的长度差要到整机剖面里看。转速、排温和流量由各自的发动机状态驱动。"],

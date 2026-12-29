@@ -633,7 +633,8 @@ class Contract(unittest.TestCase):
         rows=self.sim.request("info")["trialStores"]
         catalog={r["id"]:r for r in rows}
         self.assertEqual(len(rows),len(catalog))
-        self.assertEqual(set(catalog),{2,3,4,5,6,7,10,11,12,13,14,15,16,26,29,30,31,32,33,34})
+        self.assertEqual(set(catalog),{2,3,4,5,6,7,10,11,12,13,14,15,16,26,29,30,31,32,33,34,35})
+        self.assertEqual(catalog[35]["kind"],"unknown")
         self.assertEqual({r["kind"]:r["id"] for r in rows if r["default"]},
                          {"fragment":10,"rod":7})
         for k,kg in [(10,4.5),(3,9.4),(7,39.),(6,40.)]:

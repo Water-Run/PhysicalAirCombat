@@ -9,7 +9,7 @@ import math
 import json
 
 DATA=Path(__file__).resolve().parents[1]/"data"
-PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800","B-52H")
+PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800","B-52H","Mirage-2000-5")
 SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45., "B-1B":52.5,
        "Su-17M4":33., "Su-22M4":33.}
 FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet"}
@@ -19,6 +19,18 @@ PILOT_EYE={"B737-800":[-15.251,-.443,.677],"F-5A":[-2.744,0.,.796],"F-15C":[-6.3
 # Positive lift is up. The negative-alpha and post-stall branches are
 # independent. Curves are continuous beyond 90 degrees for departures.
 PLAYER_AERO={
+ "Mirage-2000-5":dict(
+    # Delta-wing family fit, not the stock RDI-C coefficient or an
+    # operational envelope. Pitch and roll share the two trailing hinges.
+    lift=[(-180,0),(-143,.511),(-90,0),(-48,-.721),(-27,-.893),(-18,-.934),
+          (-11,-.647),(-5,-.28),(0,.044),(4,.303),(8,.573),(11,.772),(15,1.006),
+          (18,1.182),(21,1.326),(24,1.41),(25.2,1.43),(28,1.372),(32,1.234),
+          (39,1.045),(48,.893),(61,.621),(85,.126),(90,0),(133,-.62),(180,0)],
+    pitch_moment=[(-180,0),(-91,.128),(-41,.207),(-23,.115),(-10,.052),(0,.008),
+                  (7,-.018),(16,-.041),(23,-.069),(27,-.091),(37,-.187),
+                  (49,-.219),(85,-.121),(180,0)],
+    pitch_power=.185,roll_power=.082,yaw_power=.048,induced_factor=.152,
+    inertia_kg_m2=[7254.,53561.,59448.],chord_m=4.682,full_flap_deg=25.),
  "F-15C":dict(
     lift=[(-180,0),(-130,.62),(-90,0),(-49,-.73),(-30,-.893),(-20,-1.04),(-12,-.817),
           (-6,-.354),(0,.086),(4,.396),(8,.699),(13,1.034),(18,1.298),(22,1.451),(25,1.51),
@@ -222,17 +234,20 @@ def generate(original,power):
             # Wheelbase, airfoil and body inertias remain visual/FDM fits.
             profile.update(contact_m=[1.965,-6.057,1.203,1.886],chord_m=5.704,
                            inertia_kg_m2=[16780.,162300.,173900.])
+        if name=="Mirage-2000-5":
+            profile.update(contact_m=[2.157,-4.229,.811,1.735],nose_m=-8.155,gear_time_s=5.2)
         if name=="Lightning-F6":
             # The long forward pressure head sets the nominal overall length.
             # The nose gear is a free caster and both mains fold aft and out.
+            profile.update(contact_m=[2.328,-4.412,.823,2.065],nose_m=-9.129,
+                           chord_m=4.159,gear_time_s=5.7,full_flap_deg=28.,
+                           inertia_kg_m2=[16412.,112620.,121980.])
+        if name in ("Lightning-F6","Mirage-2000-5"):
             cases=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))["engineCases"]
             for engine,case in zip(engines,cases,strict=True):
                 assert case[0]<case[1]<=engine["point"][0] and case[2]>0.
                 engine["case_m"]=case
-            profile.update(contact_m=[2.328,-4.412,.823,2.065],nose_m=-9.129,
-                           chord_m=4.159,gear_time_s=5.7,full_flap_deg=28.,
-                           inertia_kg_m2=[16412.,112620.,121980.])
-        if name in ("Trident-1E","Tu-154","H-6N","B-52H","Lightning-F6"):
+        if name in ("Trident-1E","Tu-154","H-6N","B-52H","Lightning-F6","Mirage-2000-5"):
             x,y,z=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))["eye"]
             profile["eye_m"]=[z,x,y]
         if name=="Tu-154":profile["full_flap_deg"]=45.

@@ -631,7 +631,11 @@ func _select_part(part:int,child:=-1)->void:
             var side:=(detail-3)%2
             var wing:Array=p.servos[side]
             var channel:=2 if tag=="leading edge" else 0 if detail<5 else 1 if detail<7 else 3 if detail<11 else 4
-            values.append([["襟翼","副翼","前缘缝翼","鸭翼" if p.id=="J-10A" else "平尾","方向舵"][channel],"%+.1f°"%rad_to_deg(wing[channel])])
+            var surface_names:=["襟翼","副翼","前缘缝翼","鸭翼" if p.id=="J-10A" else "平尾","方向舵"]
+            if p.id=="Mirage-2000-5":
+                surface_names[0]="内侧升降副翼"
+                surface_names[1]="外侧升降副翼"
+            values.append([surface_names[channel],"%+.1f°"%rad_to_deg(wing[channel])])
             if detail<7 and p.get("loads",[]).size()>side:
                 values.append(["蒙皮损失","%.1f %%"%(100.*data.get("lostSkin",0.))])
                 values.append(["单侧升力","%+.2f kN"%(p.loads[side][1]*.001)])

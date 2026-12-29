@@ -56,6 +56,16 @@ func _initialize()->void:
             if node.get_meta("surface","")=="combiner":
                 lens=node
                 break
+        if model=="H-6N":
+            # The current navigation-only glass deck has two banks of
+            # LCDs and no verified optical combiner. Check that distinction.
+            check(lens==null,"unverified collimator on H-6N")
+            var panels:=0
+            for panel in plane.find_children("*","MeshInstance3D",true,false):
+                if panel.get_meta("surface","") in ["primary","rpm_pair","powerplant"]:panels+=1
+            check(panels==6,"missing H-6N flight instruments")
+            plane.free()
+            continue
         check(lens!=null,"missing lens "+model)
         if lens==null:
             plane.free()

@@ -332,7 +332,10 @@ struct Dynamics::Impl {
 
     void set_aero(const AeroCondition& aero){
         exec.SetPropertyValue("ac/lift-scale", aero.lift);
-        exec.SetPropertyValue("ac/tail-eff", aero.tail);
+        // The trim evaluator needs a fitted pitch derivative before the
+        // sectional solver runs. In flight the delta's actual elevon loads
+        // and their moments replace the aggregate tail contribution.
+        exec.SetPropertyValue("ac/tail-eff", type->elevons() && aero.sectional ? 0. : aero.tail);
         // A sectional pass has already removed the missing fin's load
         // and servo contribution, while retaining the fuselage response.
         exec.SetPropertyValue("ac/fin-eff", aero.sectional ? 1. : aero.fin);

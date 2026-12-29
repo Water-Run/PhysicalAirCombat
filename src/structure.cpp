@@ -198,7 +198,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
         }
         const double size=std::clamp(b/4.5,.84,7.);
         const double tail_x=a.canard?-.175:.307;
-        if(a.id!="Mirage-2000C" && a.id!="F-117A" && a.id!="SR-71A" && a.id!="Tu-144D")
+        if(!a.elevons() && a.id!="Mirage-2000C" && a.id!="F-117A" && a.id!="SR-71A" && a.id!="Tu-144D")
             module(StabL+i,a.canard?Keel:rear_trijet?FinL:Tail,{d*b*(a.canard?.315:.414),mig?-.332:a.canard?.43:.04,l*tail_x},
                    {b*(a.canard?.168:.208),.083*size,l*(a.canard?.032:.058)});
         if(!rear_trijet && (a.twin_fin || i==0))
@@ -1893,7 +1893,8 @@ void Structure::residual(const FlightState& f,const SystemsState& sys,const AirL
 void Structure::refresh() {
     auto health=[this](int i) {return section_health(i);};
     const auto wings=wing_integrity();
-    const double tail=health(Tail)*(.5*health(StabL)+.5*health(StabR));
+    const double tail=spec_.elevons()?.5*(wings[0]+wings[1]):
+        health(Tail)*(.5*health(StabL)+.5*health(StabR));
     const double fin=health(Tail)*(parts_[FinR].active?.5*(health(FinL)+health(FinR)):health(FinL));
     effects_={};
     auto& a=effects_.aero;

@@ -25,7 +25,7 @@ double store_mass(Weapon w){
     case Weapon::r60:return 45.;
     case Weapon::r73:return 102.;
     case Weapon::aim7:return 222.;
-    case Weapon::aim120:case Weapon::pl12:case Weapon::tc2:return 158.; // common game training class
+    case Weapon::aim120:case Weapon::pl12:case Weapon::tc2:case Weapon::mica:return 158.; // common game training class
     case Weapon::r27:return 249.;
     case Weapon::r27t:return 245.; // fitted training article
     case Weapon::pod:return 146.;
@@ -37,7 +37,7 @@ double store_mass(Weapon w){
 // its rendered mesh. Keep in persistent ID order, checked by the bake.
 constexpr std::array<double,int(Weapon::count)> nose_extent{
     0.,0.,1.419,1.419,1.022,1.445,1.838,2.025,.999,1.002,1.402,1.402,1.402,1.440,1.480,1.759,1.755,
-    0.,0.,0.,0.,0.,0.,0.,0.,0.,1.815,0.,0.,1.419,1.755,1.419,3.30,2.65,3.70
+    0.,0.,0.,0.,0.,0.,0.,0.,0.,1.815,0.,0.,1.419,1.755,1.419,3.30,2.65,3.70,1.755
 };
 double towards(double value,double target,double rate){
     return value+std::clamp(target-value,-rate*fixed_dt,rate*fixed_dt);
@@ -68,7 +68,8 @@ const Payload* payload(Weapon model){
         {Weapon::aim9p4,K::unknown,"分类待核",0.,"AIM-9P4 · 缺少对应改型依据"},
         {Weapon::hq9,K::fragment,"破片式（试验拟合）",0.,"中国军网 · HQ-9 实拍，效果为通用模拟"},
         {Weapon::patriot2,K::fragment,"爆破破片式",0.,"美国陆军 · Patriot PAC-2"},
-        {Weapon::s300,K::fragment,"破片式",0.,"S-300PMU-1 · 48N6E 公开资料"}
+        {Weapon::s300,K::fragment,"破片式",0.,"S-300PMU-1 · 48N6E 公开资料"},
+        {Weapon::mica,K::unknown,"训练展品",0.,"M2000-5 机队资料 · 展品使用通用模拟值"}
     };
     for(const auto& row:catalog)if(row.model==model)return &row;
     return nullptr;
@@ -112,7 +113,7 @@ Vec Avionics::envelope(Weapon w){
     // first contact of suspended loads, independently of their mass.
     constexpr std::array<double,int(Weapon::count)> span{
         0.,0.,.226,.226,.141,.180,.356,.343,.156,.182,.218,.218,.218,.218,.283,.343,.203,
-        0.,0.,0.,0.,0.,0.,0.,0.,0.,.228,0.,0.,.226,.203,.226,.41,.46,.39
+        0.,0.,0.,0.,0.,0.,0.,0.,0.,.228,0.,0.,.226,.203,.226,.41,.46,.39,.203
     };
     const double r=span.at(int(w));
     return {r,r,nose_extent.at(int(w))};
@@ -134,7 +135,7 @@ int exercise_fault(const Mission& m,int serial,Weapon type,double condition){
 bool Avionics::accepts(const Airframe& a,int k,Weapon w){
     if(k<0 || k>=a.carrier_count())return false;
     if(w==Weapon::none)return true;
-    if(w>=Weapon::hq9)return false; // trial-only, no airborne stations
+    if(ground_exhibit(w))return false; // trial-only, no airborne stations
     if(const auto* tank=external_tank(w)){
         if(a.id!=tank->aircraft)return false;
         if(k==a.center_index())return tank->center;
@@ -142,6 +143,8 @@ bool Avionics::accepts(const Airframe& a,int k,Weapon w){
         return k<2 && tank->paired;
     }
     if(k>=a.station_count())return false;
+    if(w==Weapon::mica)return a.id=="Mirage-2000-5" && k>=2 && k<6;
+    if(a.id=="Mirage-2000-5")return k<2 && (w==Weapon::pod || w==Weapon::practice);
     if(w==Weapon::aim120)return a.id=="F-15C";
     // Only game components with a matching rail are offered. Index order
     // remains compatible with old four-station scenarios and telemetry.
@@ -196,6 +199,10 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
             // as the optional drop tanks. PL-2 is a game stand-in.
             else if(a.id=="J-12")w=k<2 && !preset_ground?Weapon::pl2:Weapon::none;
             else if(a.id=="J-8I")w=Weapon::pl2;
+            else if(a.id=="Mirage-2000-5"){
+                if(preset_ground)w=k==0?Weapon::practice:k==1?Weapon::pod:Weapon::none;
+                else if(k>=2 && (m.loadout==0 || k<4))w=Weapon::mica;
+            }
             else if(a.id=="F-CK-1A"){
                 if(preset_ground)w=k==0?Weapon::practice:k==1?Weapon::pod:Weapon::none;
                 else if(k==4 || k==5)w=Weapon::tc1;
@@ -412,7 +419,7 @@ void World::update_objects(){
         }
         const Geo prior=shot.pos;
         const Vec prior_heading=shot.vel.normalized();
-        const bool range_body=shot.test_body && shot.type>=Weapon::hq9;
+        const bool range_body=shot.test_body && ground_exhibit(shot.type);
         const bool seek=infrared(shot.type)||radio_store(shot.type)||range_body;
         shot.age+=fixed_dt;
         // Game projectiles use a stylized attraction to a visible marker;

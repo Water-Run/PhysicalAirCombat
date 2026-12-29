@@ -14,7 +14,7 @@ from embreex.rtcore_scene import EmbreeScene
 from embreex.mesh_construction import TriangleMesh
 
 BAKE=Path(__file__).resolve().parents[1]/"local/bake"
-MODELS=("F-15C","MiG-29A","F-20","F-5A","J-7G","J-12","J-10A","J-8I","F-CK-1A")
+MODELS=("F-15C","MiG-29A","F-20","F-5A","J-7G","J-12","J-10A","J-8I","F-CK-1A","Mirage-2000-5")
 
 
 def meshes(name):
@@ -97,7 +97,7 @@ def check_skin_sampling():
 def check_faces():
     # A longitudinal pair of thin decorative bands once contributed
     # opposite, coincident cap triangles through the entire article.
-    for code in range(2,32):
+    for code in [*range(2,32),35]:
         points,faces=combine((p,f,m) for _,_,p,f,m in meshes("store-"+str(code)))
         assert np.isfinite(points).all(),code
         _,indices=np.unique(np.rint(points*1.e6).astype(np.int64),axis=0,return_inverse=True)

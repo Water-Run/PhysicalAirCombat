@@ -76,13 +76,13 @@ func build(id:int,extent:Array)->void:
     optics=_finish(LAB.MODELS[id][1])
     cell=_finish("f4bb55")
     var board:=_finish("b39afb")
-    var radius:=.017 if id in [6,7,15,16,26,30] else .014
+    var radius:=.017 if id in [6,7,15,16,26,30,35] else .014
     # Outer attachment bands, a lens or receiver exhibit and a rotating
     # indicator in the aperture colour used by the instrument graph.
     _barrel(.188,.112,radius*.91,case_)
     _barrel(.114,.042,radius*.84,optics,.57)
     for z in [.14,.187,.219,.251]:_barrel(z,.007,radius,rim)
-    if id not in [6,7,16,26,30]:
+    if id not in [6,7,16,26,30,35]:
         dial=Node3D.new()
         add_child(dial)
         for i in 4:_board(dial,.164,TAU*i/4.,radius*.94,.023,.009,optics)

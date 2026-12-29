@@ -5,6 +5,7 @@ const RIG=preload("res://rig.gd")
 const TAPE=preload("res://flight_tape.gd")
 const FX=preload("res://effects.gd")
 const FITS:={
+    "Mirage-2000-5":[[8,9,35,35,35,35],0,[0,0]],
     "F-15C":[[16,16,16,16,16,16,16,16],17,[17,17]],
     "MiG-29A":[[7,7,5,5,5,5],18,[0,0]],
     "F-20":[[19,19,2,2,3,3],19,[0,0]],
@@ -85,7 +86,10 @@ func _test()->void:
             if row.size()<12:continue
             wet_count+=1
             check(absf(float(row[8])/float(row[9])-.625)<.0001,"external fuel fraction "+label)
-        check(wet_count>0,"missing wet support "+model)
+        if model=="Mirage-2000-5":
+            check(wet_count==0 and packet.mounts.size()==6,"unexpected drop tank on "+model)
+            for k in range(2,6):check(packet.mounts[k][0]==35,"missing MICA "+str(k))
+        else:check(wet_count>0,"missing wet support "+model)
         if OS.get_cmdline_user_args().has("--gear-motion"):
             _gear_motion(model,rig,packet)
         for mode in [1,3,4,5,6,0]:

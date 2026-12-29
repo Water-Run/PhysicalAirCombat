@@ -34,6 +34,7 @@ const NG_REGIONS:={
     "checks":Vector4(0.,2./3.,.5,1./3.),
     "alerts":Vector4(.5,2./3.,.5,26./1536.),
     "tape":Vector4(106./1024.,110./1536.,276./1024.,276./1536.)}
+var mirage_panel:=false
 var sheet:SubViewport
 var instrument:Control
 var asset:Node3D
@@ -41,6 +42,8 @@ var needles:Array[Dictionary]=[]
 var moving:Array[Dictionary]=[]
 var backlit:Array[MeshInstance3D]=[]
 var indicators:Array[MeshInstance3D]=[]
+var alarm_lights:Array[Dictionary]=[]
+var warning_strip:Dictionary={}
 var clock:=-1.
 var drawn:=-1.
 var pointer_meshes:Array[ArrayMesh]=[]
@@ -55,6 +58,7 @@ func open(model:String) -> void:
     nanchang_panel=model=="J-12"
     chingkuo_panel=model=="F-CK-1A"
     badger_panel=model=="H-6N"
+    mirage_panel=model=="Mirage-2000-5"
     transport_panel=model=="B737-800"
     strato_panel=model=="B-52H"
     metric=model in ["MiG-29A","J-7G","J-10A","J-12"] or finback_panel or badger_panel
@@ -64,7 +68,7 @@ func open(model:String) -> void:
     sheet.render_target_update_mode=SubViewport.UPDATE_DISABLED
     sheet.transparent_bg=false
     add_child(sheet)
-    instrument=NG_DISPLAY.new() if transport_panel else SCREENS.new()
+    instrument=NG_DISPLAY.new() if transport_panel else preload("res://mirage_displays.gd").new() if mirage_panel else SCREENS.new()
     instrument.russian=mig
     instrument.chinese=model in ["J-7G","J-10A","J-12"] or finback_panel or badger_panel
     instrument.paired_metric=badger_panel
@@ -123,6 +127,15 @@ func _scan(node:Node3D) -> void:
                 "primary":region=Vector4(0,1./3.,.5,1./3.)
                 "rpm_pair":region=Vector4(0,0,.5,1./3.)
                 "powerplant":region=Vector4(.5,0,.5,1./3.)
+        if mirage_panel:
+            # The raised central display is distinct from the lower map.
+            # Both side panels keep their own square area in the atlas.
+            match mat:
+                "primary":region=Vector4(0,1./3.,.5,1./3.)
+                "rpm_pair":region=Vector4(.5,1./3.,.5,1./3.)
+                "alpha_g":region=Vector4(0,0,.5,1./3.)
+                "powerplant":region=Vector4(.5,0,.5,1./3.)
+            shader.set_shader_parameter("crt",false)
         if chingkuo_panel:
             # Left radar and right navigation displays, independent of
             # the mechanical standby stack and twin engine indicators.
@@ -136,6 +149,10 @@ func _scan(node:Node3D) -> void:
         backlit.append(node)
     if mat=="green lights":
         indicators.append(node)
+    if mat.begins_with("delta annunciator ") and node is MeshInstance3D:
+        warning_strip[mat.trim_prefix("delta annunciator ")]=node
+    if mat in ["master warning","master caution"] and node is MeshInstance3D:
+        alarm_lights.append({"node":node,"warn":mat=="master warning"})
     for child in node.get_children():
         if child is Node3D:
             _scan(child)
@@ -157,7 +174,7 @@ func _install_combiner(glass:MeshInstance3D)->void:
     collimator.transparent_bg=true
     collimator.render_target_update_mode=SubViewport.UPDATE_DISABLED
     add_child(collimator)
-    symbology=DISPLAY_OPTICS.new()
+    symbology=preload("res://mirage_hud.gd").new() if mirage_panel else DISPLAY_OPTICS.new()
     symbology.configure(bounds,offset,dims)
     collimator.add_child(symbology)
     luminous=MeshInstance3D.new()
@@ -225,7 +242,7 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
         "alt":
             # This face has an absolute zero and a single non-cyclic hand.
             if finback_panel or nanchang_panel or badger_panel:return s.altitude*.01
-            if chingkuo_panel:return s.altitude*.0328084
+            if chingkuo_panel or mirage_panel:return s.altitude*.0328084
             return 5.+s.altitude*(.01 if metric else .0328084)*(.1 if minor else 1.)
         "vsi": return s.climb*(.1 if metric else .19685)
         "aoa": return s.alpha
@@ -313,8 +330,8 @@ func pose(s:Dictionary,p:Dictionary) -> void:
                     active=i<s.engines.size() and s.engines[i].get("run",false)
                 else:active=bool(s.get(key,false))
                 node.rotation.x=-.48 if active else .48
-    var refresh:=power!=bool(s.powered) or lighting!=bool(p.get("panelLights",s.powered))
-    if sync or refresh:
+    var bus_changed:bool=power!=s.powered or lighting!=p.get("panelLights",s.powered)
+    if sync or bus_changed:
         power=s.powered
         lighting=p.get("panelLights",power)
         for node in backlit:
@@ -323,7 +340,12 @@ func pose(s:Dictionary,p:Dictionary) -> void:
         for ptr in pointer_meshes:
             var needle_mat:StandardMaterial3D=ptr.surface_get_material(0)
             needle_mat.emission_energy_multiplier=.18 if lighting else 0.
-    if sync or refresh or clock-drawn>=1./32.:
+    if sync or bus_changed or clock-drawn>=1./32.:
+        if mirage_panel:_mirage_annunciators(s,p)
+        for display in alarm_lights:
+            var lit:bool=power and (s.get("lampTest",false) or s.get("warning" if display.warn else "caution",false))
+            var emission:=Vector4(1.78,.057,.012,0.) if display.warn else Vector4(1.51,.656,.01,0.)
+            display.node.set_instance_shader_parameter("hot",emission if lit else Vector4.ZERO)
         for node in indicators:
             var color:=Vector4(0,0,0,0)
             if power and p.gear>.04:
@@ -334,6 +356,21 @@ func pose(s:Dictionary,p:Dictionary) -> void:
         instrument.queue_redraw()
         sheet.render_target_update_mode=SubViewport.UPDATE_ONCE
         drawn=clock
+
+# Fitted annunciator bank reads the same powered frame as the displays.
+func _mirage_annunciators(s:Dictionary,p:Dictionary)->void:
+    var e:Dictionary=s.engines[0]
+    var bus:Dictionary=s.get("electrical",{})
+    var state:={"OIL":e.run and e.oil<8.,"FUEL":s.lowFuel,"FEED":e.run and s.get("feed",[1.])[0]<.1,
+        "STAL":s.stalls,"BUS":s.volts<19.,"ELEC":bus.get("faultA",0.)>1.,"GEN":not s.generator,
+        "BATT":bus.get("charge",1.)<.21,"GYRO":not s.gyroReady,"HYD":minf(s.pressure[0],s.pressure[1])<.45,
+        "AIR":not s.airData,"GEAR":p.gear>.02 and p.gear<.98,"OVER":s.overload,
+        "FIRE":e.get("fire",0.)>.05,"FAN":e.health<.92,"BRK":s.parking}
+    for key in warning_strip:
+        var lamp:MeshInstance3D=warning_strip[key]
+        var on:bool=power and (s.get("lampTest",false) or state[key])
+        var warning:=Vector4(.71,.014,.003,1.06) if key in ["FIRE","OIL","STAL","OVER"] else Vector4(.42,.19,.005,1.03)
+        lamp.set_instance_shader_parameter("hot",warning if on else Vector4.ZERO)
 
 # The external mesh and the pilot's copy use the same guide travel.
 static func cover_pose(node:Node3D,rest:Transform3D,pose_:Dictionary)->void:

@@ -28,6 +28,7 @@ static func scan(records:Array,profiles:Dictionary,data_root:String)->Dictionary
 static func station_order(id:String,stations:Array,count:int)->Array:
     # Pair numbers remain stable in templates. Only the reading order changes.
     var order:=range(0,count-1,2)
+    if id=="Mirage-2000-5" and count==6:return [2,4,0]
     if id=="F-15C" and count==8:return [0,2,6,4]
     if id=="F-CK-1A" and count==8:return [0,2,4,6]
     if stations.size()>=count:
@@ -38,6 +39,8 @@ static func tandem(id:String,slot:int)->bool:
     return id=="F-CK-1A" and slot in [6,7]
 
 static func role_name(id:String,slot:int)->String:
+    if id=="Mirage-2000-5" and slot>=0 and slot<6:
+        return ["左翼挂架","右翼挂架","机腹左前","机腹右前","机腹左后","机腹右后"][slot]
     if tandem(id,slot):return "中线前位" if slot==6 else "中线后位"
     if id=="F-15C" and slot>=8:return ["左翼箱","右翼箱","机身中线"][clampi(slot-8,0,2)]
     if id!="F-15C" and slot==6:return "机身中线"

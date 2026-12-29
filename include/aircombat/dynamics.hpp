@@ -117,12 +117,13 @@ struct Planform {
 };
 
 struct Airframe {
+    constexpr bool elevons() const {return id=="Mirage-2000-5";}
     constexpr int station_count() const {return id=="F-15C" || id=="F-CK-1A"?8:standard_stations;}
     constexpr int center_index() const {return station_count()+(id=="F-15C"?2:0);}
     constexpr bool has_center() const {return stations[center_index()].y<0.;}
     constexpr int carrier_count() const {return center_index()+int(has_center());}
     constexpr bool body_station(int slot) const {
-        return (id=="F-15C" && slot>=4 && slot<8) || (id=="F-CK-1A" && (slot==6 || slot==7))
+        return (elevons() && slot>=2 && slot<6) || (id=="F-15C" && slot>=4 && slot<8) || (id=="F-CK-1A" && (slot==6 || slot==7))
             || (slot==center_index() && has_center());
     }
     std::string_view id;

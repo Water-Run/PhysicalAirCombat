@@ -9,6 +9,7 @@ namespace aircombat {
 EscapeFit fit_for(const Airframe& spec){
     if(spec.id=="MiG-29A")return {"K-36DM",106.,91.,34.,16.1,8.7,1.19,45.,5.9,.264,3.82,.39,.65,.15,4877.,5400.,2};
     if(spec.id=="F-15C")return {"ACES II",92.,89.,31.,15.2,7.9,1.03,43.,5.7,.235,3.64,.45,1.25,1.35,4572.,9900.,1};
+    if(spec.id=="Mirage-2000-5")return {"Martin-Baker Mk10 · 拟合",87.,89.,28.,14.7,7.1,.94,41.,5.5,.23,3.15};
     if(spec.id=="F-CK-1A")return {"Martin-Baker Mk12 · 拟合",88.,88.,29.,14.8,7.3,.93,40.,5.4,.226,3.12,.416,.65,.18,5800.,6800.,1};
     // Both domestic profiles use a fitted zero-zero seat until an
     // independently supported sequencer fit is available. Position,

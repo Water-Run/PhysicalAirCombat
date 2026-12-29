@@ -1,0 +1,47 @@
+{
+  "mirage-hualien": {
+    "start": {"aircraft":"Mirage-2000-5","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":12,"hour":9.29,"weather":1,"weatherSeed":42,"cover":0.267,"testHeight":27,"testSpeed":98,"testSink":2.4,"testPitch":6.3,"testBank":1.92,"testGear":true},
+    "stride": 12,
+    "ticks": [149],
+    "inputs": [[0,{"throttle":0.475},[["nav_lights",1]]]],
+    "cameras": [[-13.14,-1.892,-14.43,-0.378,-0.321,-1.026,28.91,-2.57]],
+    "gallery": {"subject":"air:Mirage-2000-5","caption":"2046 号机在花莲上空放轮。双轮前支柱下伸，后段轮舱门重新闭合。","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":24,"field":"RCYU","position":[24.01478417,121.61218884,41.452],"speed":98.0,"mach":0.2881,"cameraPosition":[24.0149545484557,121.612136501937,41.4177660307434],"hour":9.29008622222222,"environmentTime":0.3104,"wind":[-0.9347,0.8645,0.1811],"subjects":[{"id":"Mirage-2000-5","slot":0.0,"stores":[]}],"angles":[1.8335,5.6809,26.5327],"aircraft":["Mirage-2000-5"],"image_sha256":"6ff30658c9175c43d07457b56d944ab164f1de772c471969e5cd0420ee77c789"}
+  },
+  "mirage-airfoil": {
+    "start": {"aircraft":"Mirage-2000-5","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":0,"hour":11.64,"weather":1,"weatherSeed":51,"cover":0.175,"testHeight":1482,"testSpeed":197,"testSink":0.0,"testPitch":4.62,"testBank":-48.68,"testGear":false},
+    "stride": 12,
+    "ticks": [203],
+    "inputs": [[0,{"throttle":0.58},[["nav_lights",1]]]],
+    "cameras": [[-7.81,11.443,10.717,0.223,0.039,-0.342,43.89,-13.47]],
+    "gallery": {"subject":"air:Mirage-2000-5","caption":"三角翼内外两组升降副翼随滚转控制偏转。","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":24,"field":"YIXU","position":[26.00251131,119.30418517,1490.362],"speed":196.8875,"mach":0.5886,"cameraPosition":[26.0026104903777,119.304050392545,1492.35791354626],"hour":11.6401174722222,"environmentTime":0.4229,"wind":[-1.021,0.7285,0.1742],"subjects":[{"id":"Mirage-2000-5","slot":0.0,"stores":[]}],"angles":[-45.3815,2.5613,77.5917],"aircraft":["Mirage-2000-5"],"image_sha256":"929f868672ab90ff1153ac691d669408234c0164073d333d5c2d27e3e3d60700"}
+  },
+  "mirage-rdy": {
+    "start": {"aircraft":"Mirage-2000-5","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":6,"hour":12.13,"weather":1,"weatherSeed":36,"cover":0.32,"testHeight":3793,"testSpeed":228,"testSink":0.0,"testPitch":3.62,"testBank":8.36,"testGear":false},
+    "stride": 12,
+    "ticks": [281],
+    "inputs": [[0,{"throttle":0.673},[["nav_lights",1]]]],
+    "cameras": [[14.381,2.273,-14.115,-0.211,0.51,-1.215,24.461,4.55]],
+    "gallery": {"subject":"air:Mirage-2000-5","caption":"灰色机鼻和两侧半锥形进气口。","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":24,"field":"RCQC","position":[23.55900368,119.62513322,3817.025],"speed":227.49,"mach":0.6993,"cameraPosition":[23.5590815305327,119.625312635442,3818.18489220645],"hour":12.1301626111111,"environmentTime":0.5854,"wind":[-0.9404,0.688,-0.0166],"subjects":[{"id":"Mirage-2000-5","slot":0.0,"stores":[]}],"angles":[7.7322,3.4229,18.8224],"aircraft":["Mirage-2000-5"],"image_sha256":"85c7eaeccd89aea32d3191933dbe40d6bbaaccd3bfe888f0e996ec582612a28e"}
+  },
+  "mirage-trainers": {
+    "start": {"aircraft":"Mirage-2000-5","day":20633,"scenario":0,"loadout":0,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":8,"hour":16.21,"weather":1,"weatherSeed":7,"cover":0.086,"testHeight":4165,"testSpeed":236,"testSink":0.0,"testPitch":2.437,"testBank":25.784,"testGear":false},
+    "stride": 12,
+    "ticks": [232],
+    "inputs": [[0,{"throttle":0.735},[["nav_lights",1]]]],
+    "cameras": [[-8.419,-8.564,-16.133,-0.044,-0.132,-1.013,27.953,-12.74]],
+    "gallery": {"subject":"air:Mirage-2000-5","caption":"机腹前后两对蓝色训练挂载。","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":24,"field":"RCTP","position":[25.07498619,121.21866576,4186.979],"speed":235.3327,"mach":0.7267,"cameraPosition":[25.0751572970549,121.218721402642,4183.27480203519],"hour":16.21013425,"environmentTime":0.4833,"wind":[-0.8307,0.6786,-0.012],"subjects":[{"id":"Mirage-2000-5","slot":0.0,"stores":[35,35,35,35]}],"angles":[23.982,2.4683,50.9146],"aircraft":["Mirage-2000-5"],"image_sha256":"31249635dbbd30932df9637c17481a702f4bba0c4388212c1c1139fde89d2dc9"}
+  },
+  "mirage-jetpipe": {
+    "start": {"aircraft":"Mirage-2000-5","day":20633,"scenario":0,"loadout":0,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":8,"hour":7.138,"weather":1,"weatherSeed":39,"cover":0.481,"testHeight":1904,"testSpeed":223,"testSink":0.0,"testPitch":3.42,"testBank":-16.42,"testGear":false},
+    "stride": 12,
+    "ticks": [580],
+    "inputs": [[0,{"throttle":0.946},[["nav_lights",1]]]],
+    "cameras": [[7.829,4.511,14.275,0.094,0.067,0.668,31.683,-12.49]],
+    "gallery": {"subject":"air:Mirage-2000-5","caption":"M53-P2 单发与垂尾顶端的整流罩。","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":24,"field":"RCTP","position":[25.0759256,121.21980005,1932.786],"speed":222.8648,"mach":0.6697,"cameraPosition":[25.0757942296009,121.21973386126,1938.17610985937],"hour":7.13833563888889,"environmentTime":1.2083,"wind":[-0.789,0.754,0.2202],"subjects":[{"id":"Mirage-2000-5","slot":0.0,"stores":[35,35,35,35]}],"angles":[-16.8919,4.7357,47.355],"aircraft":["Mirage-2000-5"],"image_sha256":"f503cc75a2357b612a6d943af15d822d23cedf0438ef1dee5b1328fecb448c2f"}
+  }
+}

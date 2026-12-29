@@ -49,7 +49,10 @@ void registry_validation() {
 void initial_pack() {
     Registry registry;
     register_initial_aircraft(registry);
-    check(registry.all().size() == 63 && registry.all()[0].id=="F-20", "initial pack / default aircraft");
+    check(registry.all().size() == 64 && registry.all()[0].id=="F-20", "initial pack / default aircraft");
+    const auto* delta=registry.find("Mirage-2000-5");
+    check(delta && delta->seat==Seat::player && (delta->modes&bit(Mode::navigation)) &&
+          registry.find("Mirage-2000C")->seat==Seat::ai_only,"different 2000-5 and C seats");
     const auto* badger=registry.find("H-6N");
     check(badger && badger->seat==Seat::player && badger->modes==bit(Mode::navigation),
           "H-6N navigation seat");
