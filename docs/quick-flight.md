@@ -2,6 +2,12 @@
 
 在 Windows 解压完整目录，运行 `PhysicalAirCombat.exe`。请将 `PhysicalAirCombat.pck`、`aircombat.dll` 和 `data` 文件夹保留在程序旁。Linux 使用 `PhysicalAirCombat.x86_64`。macOS 版本包含 Intel 和 Apple Silicon 架构。开发构建未使用商业发行签名。
 
+## 帧率和垂直同步
+
+打开「设置 → 画面与声音」，或在飞行中用「Esc → 快速设置」。默认不限帧、关闭垂直同步。可单独设置帧率上限，或开启垂直同步以跟随屏幕刷新。两项同时开启时，实际帧率还受显示器、驱动和渲染负载影响。修改立即生效并保存，不改变模拟倍率、物理步率或回放时钟。
+
+控制台输入 `Set-Settings -Changes {"frame_limit":120,"vsync":true}`。上限用 20 至 500 的整数，0 表示不限帧。用 `Set-Settings -Changes {"frame_limit":0,"vsync":false}` 恢复默认。
+
 ## 第一次飞行
 
 1. 在「开始 → 飞行计划」选择驾驶机型。想直接从空中开始，任务选「自由飞行」。想从停机位启动，选「冷舱启动」。福州义序可选 08 或 26 跑道。

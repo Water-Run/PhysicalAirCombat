@@ -105,24 +105,32 @@ func _quick()->void:
     quick=not quick
     build()
 
+func _timing(key:String,value:Variant)->void:
+    if is_instance_valid(model) and model.dispatcher.is_valid():
+        var changes:={}
+        changes[key]=value
+        model.dispatcher.call("update_settings",{"changes":changes},"ui")
+    else:_setting(key,value)
+
 func _configuration(x:float,y:float,w:float)->void:
     C.label(ui,"快速设置",x,y,w,45.,25,C.INK,1)
     C.button(ui,"返回航图",x+w-160.,y,160.,44.,_quick,"default","map",16)
     var half:=(w-25.)*.5
-    C.label(ui,"模拟声场",x,y+74.,half,27.,16,C.MUTED)
-    C.field(ui,["静音","25 %","50 %","75 %","100 %"],roundi(options.volume*4.),x,y+108.,half,47.,
+    C.label(ui,"模拟声场",x,y+45.,half,27.,16,C.MUTED)
+    C.field(ui,["静音","25 %","50 %","75 %","100 %"],roundi(options.volume*4.),x,y+74.,half,39.,
         func(i):_setting("volume",i*.25))
-    C.label(ui,"机外视角的舱内反馈声",x+half+25.,y+74.,half,27.,16,C.MUTED)
-    C.field(ui,["真实","座舱"],int(options.external_cabin),x+half+25.,y+108.,half,47.,
+    C.label(ui,"机外视角的舱内反馈声",x+half+25.,y+45.,half,27.,16,C.MUTED)
+    C.field(ui,["真实","座舱"],int(options.external_cabin),x+half+25.,y+74.,half,39.,
         func(i):_setting("external_cabin",bool(i)))
+    PLAN.timing_fields(ui,options,x,y+124.,w,_timing)
     var items:=[["head_motion","座舱振动与过载位移"],["all_vision","机外视角也显示红视和黑视"],["axes","操纵轴"],["taa","时间抗锯齿"]]
     for i in items.size():
         var key:String=items[i][0]
         var enabled:bool=options[key]
-        var row:=y+180.+i*60.
+        var row:=y+208.+i*52.
         C.divider(ui,x,row,w)
         C.label(ui,items[i][1],x,row+5.,w-160.,49.,18)
-        C.button(ui,"已启用" if enabled else "关闭",x+w-141.,row+9.,141.,42.,_toggle.bind(key),
+        C.button(ui,"已启用" if enabled else "关闭",x+w-141.,row+6.,141.,39.,_toggle.bind(key),
             "active" if enabled else "default","checkmark" if enabled else "",16)
 
 func build()->void:

@@ -7,6 +7,7 @@ config/version="2026.12.29.1"
 config/build_id="physical-development"
 config/description="FlightGear-based air combat simulator"
 run/main_scene="res://main.tscn"
+run/max_fps=0
 config/features=PackedStringArray("4.8", "Forward Plus")
 config/icon="res://aircombat.svg"
 boot_splash/bg_color=Color(0.028, 0.04, 0.06, 1)
@@ -22,7 +23,7 @@ window/size/min_height=400
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
 window/handheld/orientation=0
-window/vsync/vsync_mode=1
+window/vsync/vsync_mode=0
 
 [input_devices]
 pointing/emulate_touch_from_mouse=false

@@ -46,7 +46,7 @@ var data_root:=""
 var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
-    "taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
+    "frame_limit":0,"vsync":false,"taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
     "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"language":"system","domestic_aliases":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
     "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_view":0,"feedback_life":4,
@@ -99,7 +99,6 @@ var preview_model:=""
 var touch_pair_time:=-1000
 var touch_pair:Dictionary={}
 var preview_accumulator:=0.
-var previous_cap:=0
 var view_type:=-1
 var script_test:=false
 var quick:=false
@@ -167,6 +166,30 @@ func _ready()->void:
         RenderingServer.frame_post_draw.connect(_loading_capture)
     call_deferred("_boot")
 
+func _presentation_settings()->void:
+    # Presentation timing belongs to the window. The fixed-step world,
+    # recorder, replay cursor and preview input clock retain their own rates.
+    var cap:=int(preferences.frame_limit)
+    if cap!=0 and (cap<20 or cap>500):cap=0
+    preferences.frame_limit=cap
+    if Engine.max_fps!=cap:Engine.max_fps=cap
+    if DisplayServer.get_name()=="headless":return
+    var desired:=DisplayServer.VSYNC_ENABLED if preferences.vsync else DisplayServer.VSYNC_DISABLED
+    if DisplayServer.window_get_vsync_mode()!=desired:
+        DisplayServer.window_set_vsync_mode(desired)
+
+func _read_options(store:ConfigFile)->Dictionary:
+    var result:=default_options.duplicate(true)
+    for key in default_options:
+        var value=store.get_value("flight",key,default_options[key])
+        if typeof(value)==typeof(default_options[key]):result[key]=value
+    return result
+
+func _write_options(path:String)->Error:
+    var store:=ConfigFile.new()
+    for k in default_options:store.set_value("flight",k,preferences[k])
+    return store.save(path)
+
 func _preferences()->void:
     if OS.has_feature("mobile"):
         default_options.quality=0
@@ -178,9 +201,8 @@ func _preferences()->void:
     preferences=default_options.duplicate(true)
     var store:=ConfigFile.new()
     if not script_test and store.load("user://display.ini")==OK:
-        for key in default_options:
-            var v=store.get_value("flight",key,default_options[key])
-            if typeof(v)==typeof(default_options[key]):preferences[key]=v
+        preferences=_read_options(store)
+    _presentation_settings()
     preferences.naming=clampi(int(preferences.naming),0,HOME.LABELS.OPTIONS.size()-1)
     if preferences.language not in HOME.LABELS.LOCALES:preferences.language="system"
     preferences.accent=clampi(int(preferences.accent),0,C.ACCENTS.size()-1)
@@ -211,10 +233,8 @@ func _save_settings()->void:
     HOME.LABELS.configure(preferences)
     C.apply_palette(home._light_scheme() if is_instance_valid(home) and home.ready_ui else preferences.palette==1,preferences.accent)
     layer.theme=C.theme()
-    if not script_test:
-        var store:=ConfigFile.new()
-        for k in default_options:store.set_value("flight",k,preferences[k])
-        store.save("user://display.ini")
+    _presentation_settings()
+    if not script_test:_write_options("user://display.ini")
     driver.gyro=preferences.gyro
     menu_audio.apply(preferences)
     if flight!=null:flight.settings(preferences)
@@ -327,7 +347,6 @@ func _boot()->void:
         HOME.FIT.clear(selection)
     for key in ["wingman","opponent"]:
         if selection[key] not in models:selection[key]=selection.aircraft
-    previous_cap=Engine.max_fps
     bay.data_root=data_root
     bay.high_quality=preferences.quality>=1
     add_child(bay)
@@ -487,7 +506,6 @@ func _menu(booting:=false)->void:
     mode=State.MENU
     Engine.physics_ticks_per_second=120
     Engine.max_physics_steps_per_frame=20
-    Engine.max_fps=60 if not previous_cap else mini(previous_cap,60)
     preview_model=""
     Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
     runtime_speed=1.
@@ -793,7 +811,6 @@ func _fly(remote:bool)->void:
     mode=State.OPENING
     driver.preview(false)
     bay.suspend(true)
-    Engine.max_fps=previous_cap
     last_axes.clear()
     Engine.physics_ticks_per_second=clampi(int(frame.get("hz",run_config.get("physicsHz",480))),30,720)
     # Keep Godot's wall-time clamp in step with the 160 ms accumulator.

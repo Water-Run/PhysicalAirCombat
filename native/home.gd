@@ -585,6 +585,8 @@ const SETTING_ITEMS:=[
     ["labels/2:strip_fields","界面","标记与信息 · 底部信息条内容","表速 真空速 马赫 海拔 迎角 过载 燃油"],
     ["media:quality","设备","画面与声音 · 画面质量","移动端 性能 高画质 精细体积云 quality"],
     ["media:resolution","设备","画面与声音 · 三维渲染比例","分辨率 缩放 67 80 90 100 115"],
+    ["media:frame_limit","设备","画面与声音 · 帧率上限","不限帧 帧率锁定 开放 FPS frame limit"],
+    ["media:vsync","设备","画面与声音 · 垂直同步","刷新率 撕裂 垂直同步 vsync"],
     ["media:taa","设备","画面与声音 · 时间抗锯齿","TAA 模糊 抗锯齿"],
     ["media:axes","设备","画面与声音 · 显示操纵轴","操纵轴 Alt+X axes"],
     ["media:head_motion","设备","画面与声音 · 座舱振动与过载位移","振动 晃动 过载位移"],
@@ -781,18 +783,54 @@ func _pick_entry(key:String,related:=false)->void:
 func _settings()->void:
     _directory(PREFS,"agent" if agent_open else "language" if language_open else "appearance" if appearance_open else "physics" if flight_options else "media" if media_open else "view",SETTING_ITEMS)
 
+const FRAME_LIMITS:=[0,30,40,45,50,60,72,75,90,100,120,144,165,180,200,240,300,360]
+
+static func timing_fields(parent:Control,opts:Dictionary,x:float,y:float,w:float,fn:Callable)->void:
+    var half:=(w-16.)*.5
+    var current:=int(opts.get("frame_limit",0))
+    var limits:=FRAME_LIMITS.duplicate()
+    if current not in limits:
+        limits.append(current)
+        limits.sort()
+    var names:=limits.map(func(cap):return "不限帧" if cap==0 else str(cap)+" FPS")
+    C.label(parent,"帧率上限",x,y,half,24.,16,C.MUTED)
+    var limit:=C.field(parent,names,limits.find(current),x,y+29.,half,43.,
+        func(i):fn.call("frame_limit",limits[i]))
+    limit.name="FrameLimit"
+    limit.tooltip_text="控制绘制帧率。不限帧时按设备能力绘制，不改变模拟倍率。"
+    C.label(parent,"垂直同步",x+half+16.,y,half,24.,16,C.MUTED)
+    var sync:=C.field(parent,["关闭","开启"],int(opts.get("vsync",false)),x+half+16.,y+29.,half,43.,
+        func(i):fn.call("vsync",i==1))
+    sync.name="VSync"
+    sync.tooltip_text="开启时等待显示器刷新。与帧率上限同时使用时，实际帧率受两者约束。"
+
+func _timing(key:String,value:Variant)->void:
+    if is_instance_valid(dsh):
+        var changes:={}
+        changes[key]=value
+        dsh.commands.dispatch("update_settings",{"changes":changes},"ui")
+    else:
+        preferences[key]=value
+        settings_changed.emit()
+
 func _media()->void:
     var x:=60.
     var w:=side-120.
+    var half:=(w-16.)*.5
     _title("画面与声音",x,93.,w)
-    _field_title("画面质量",x,162.,w)
-    _focus_mark("quality",x,162.,w,80.)
-    C.field(page,["移动端","性能","高画质","精细体积云"],int(preferences.quality),x,194.,w,48.,
+    _field_title("画面质量",x,151.,half)
+    _focus_mark("quality",x,151.,half,74.)
+    C.field(page,["移动端","性能","高画质","精细体积云"],int(preferences.quality),x,180.,half,43.,
         func(i):preferences.quality=i;settings_changed.emit())
-    _field_title("三维渲染比例",x,265,w)
-    _focus_mark("resolution",x,265.,w,79.)
-    C.field(page,["67 %","80 %","90 %","100 %","115 %"],[.67,.8,.9,1.,1.15].find(float(preferences.resolution)),x,296,w,48,
+    _field_title("三维渲染比例",x+half+16.,151.,half)
+    _focus_mark("resolution",x+half+16.,151.,half,74.)
+    C.field(page,["67 %","80 %","90 %","100 %","115 %"],[.67,.8,.9,1.,1.15].find(float(preferences.resolution)),x+half+16.,180.,half,43.,
         func(i):preferences.resolution=[.67,.8,.9,1.,1.15][i];settings_changed.emit())
+    _focus_mark("frame_limit",x,238.,half,74.)
+    _focus_mark("vsync",x+half+16.,238.,half,74.)
+    timing_fields(page,preferences,x,238.,w,_timing)
+    var hint:=C.label(page,"垂直同步受屏幕刷新率约束。帧率上限不改变模拟倍率。",x,315.,w,41.,14,C.MUTED)
+    hint.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     _settings_line("时间抗锯齿","taa",365.,true)
     _settings_line("显示操纵轴","axes",418.,true)
     _settings_line("座舱振动与过载位移","head_motion",471.,true)

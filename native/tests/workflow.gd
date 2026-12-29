@@ -31,6 +31,9 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
+    if "--presentation-qa" in app.arguments:
+        await _presentation()
+        return
     for token in app.arguments:
         if token.begins_with("--route-rate="):
             await _route_rate(token.get_slice("=",1))
@@ -522,6 +525,51 @@ func run(subject:Node) -> void:
 # as a player and use the saved result stream for every camera frame.
 # Measure the visible flight and the recorder together. Use the monotonic
 # wall clock, including any stalls that were too long for a process delta.
+func _presentation()->void:
+    var editor=app.home
+    var bus=app.dsh.commands
+    var hz:=Engine.physics_ticks_per_second
+    if not ensure(Engine.max_fps==0 and DisplayServer.window_get_vsync_mode()==DisplayServer.VSYNC_DISABLED,"default timing"):return
+    editor._navigate(3)
+    editor._pick_entry("media")
+    await grab("timing-default",6)
+    var field=editor.find_child("FrameLimit",true,false)
+    if not ensure(field!=null and field.selected==0,"missing frame limit"):return
+    field.item_selected.emit(editor.FRAME_LIMITS.find(120))
+    await get_tree().process_frame
+    if not ensure(Engine.max_fps==120 and not app.preferences.vsync,"limit applies immediately"):return
+    var sync=editor.find_child("VSync",true,false)
+    sync.item_selected.emit(1)
+    await grab("timing-sync",6)
+    if not ensure(Engine.max_fps==120 and app.preferences.vsync and DisplayServer.window_get_vsync_mode()==DisplayServer.VSYNC_ENABLED,"independent sync"):return
+    var test_config:=ConfigFile.new()
+    var path:="user://qa-window-timing.ini"
+    if not ensure(app._write_options(path)==OK and test_config.load(path)==OK,"settings round trip"):return
+    var restored=app._read_options(test_config)
+    if not ensure(restored.frame_limit==120 and restored.vsync,"settings were not preserved"):return
+    var unlimit:Dictionary=await bus.line('Set-Settings -Changes {"frame_limit":0,"vsync":false}')
+    if not ensure(unlimit.ok and Engine.max_fps==0 and DisplayServer.window_get_vsync_mode()==DisplayServer.VSYNC_DISABLED and Engine.physics_ticks_per_second==hz,"unable to uncap"):return
+    editor._navigate(0)
+    app.home.primary.pressed.emit()
+    for i in 3600:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL and Engine.max_fps==0,"cap on flight start"):return
+    var fixed_rate:=int(app.frame.hz)
+    app._toggle_pause()
+    var sheet=app.hud.pause_sheet
+    sheet._quick()
+    await grab("pause-timing",5)
+    var p=sheet.find_child("FrameLimit",true,false)
+    if not ensure(p!=null,"quick timing missing"):return
+    p.item_selected.emit(editor.FRAME_LIMITS.find(90))
+    await get_tree().process_frame
+    if not ensure(Engine.max_fps==90 and int(app.frame.hz)==fixed_rate,"pause rate"):return
+    await bus.line('Set-Settings -Changes {"frame_limit":0}')
+    if not ensure(Engine.max_fps==0,"resume limit reset"):return
+    print("TIMING COMPLETE default free, 120 + VSync, roundtrip, uncapped flight, pause 90, physics ",fixed_rate)
+    app._quit()
+
 func _route_rate(route:String)->void:
     var flights:={"urban":["F-15C",0,0,14.3,25.986286,119.377978,780.,152.],
         "cruise":["B737-800",0,1,9.25,23.412,120.943,10500.,231.],
@@ -547,6 +595,7 @@ func _route_rate(route:String)->void:
     var seconds:=14
     for arg in app.arguments:
         if arg.begins_with("--rate-qa="):seconds=clampi(int(arg.get_slice("=",1)),3,60)
+    print("WINDOW cap ",Engine.max_fps," vsync ",DisplayServer.window_get_vsync_mode())
     print("ROUTE ",route," ",app.frame.own.id," ",app.frame.own.position," weather ",app.selection.weather,
         " camera ",app.flight.camera.view," quality ",app.preferences.quality," scale ",app.preferences.resolution,
         " Hz ",app.frame.hz," viewport ",get_viewport().size)
