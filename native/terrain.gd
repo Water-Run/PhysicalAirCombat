@@ -31,6 +31,7 @@ var use_streets:=false
 var street_origin:=Vector2i(-500,-500)
 var street_request:=Vector2i.ZERO
 var street_worker:Thread
+var tree_clearance:Texture2D
 
 # The bit mask and the visual downsample are one grid. The NL01 light
 # atlas has no geographic header, so identify legacy footprints before LOD.
@@ -245,7 +246,8 @@ static func _nearby(root:String,tile:Vector2i,low:bool)->Dictionary:
     # Replace all the small-scale maps in one transaction. Adjacent
     # shore and street pixels must use the same geographic window.
     var images:={}
-    for layer in [["local_streets","streets.grid","SC02"],["littoral","littoral.grid","SH01"]]:
+    for layer in [["local_streets","streets.grid","SC02"],["littoral","littoral.grid","SH01"],
+                  ["tree_clearance","tree-clearance.grid","TC01"]]:
         var target:String=root+"/city/"+layer[1]
         if layer[0]!="local_streets" and not FileAccess.file_exists(target):continue
         var img:=CIVIL.read(target,layer[2],tile,low)
@@ -269,7 +271,9 @@ func _streets(geo:GEO,exact:bool)->int:
         if street_request==target:
             street_origin=target
             for key in mask:
-                ground_material.set_shader_parameter(key,ImageTexture.create_from_image(mask[key]))
+                var tex:=ImageTexture.create_from_image(mask[key])
+                if key=="tree_clearance":tree_clearance=tex
+                else:ground_material.set_shader_parameter(key,tex)
             _street_map()
     if street_origin==target:return 1
     if not exact and absf(geo.lon*8.-street_origin.x-1.5)<.63 and absf(geo.lat*8.-street_origin.y-1.5)<.63:

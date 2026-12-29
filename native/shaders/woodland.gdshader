@@ -8,6 +8,8 @@ uniform sampler2D rivers:hint_default_black,filter_linear_mipmap,repeat_disable;
 uniform sampler2D streets:hint_default_black,filter_linear_mipmap,repeat_disable;
 uniform sampler2D local_streets:hint_default_black,filter_linear_mipmap,repeat_disable;
 uniform sampler2D grain:filter_linear_mipmap,repeat_enable;
+uniform sampler2D littoral:hint_default_black,filter_linear_mipmap,repeat_disable;
+uniform sampler2D tree_clearance:hint_default_white,filter_linear_mipmap,repeat_disable;
 uniform vec4 water_map;
 uniform vec4 street_map;
 uniform vec2 city_origin;
@@ -78,6 +80,11 @@ void vertex(){
         vec2 zones=textureLod(streets,town,1.2).rg*inside_map(town);
         zones=max(zones,textureLod(local_streets,local_uv,1.1).rg*inside_map(local_uv));
         float basin=textureLod(rivers,hydro,1.1).r*inside_map(hydro);
+        vec2 cove=textureLod(littoral,local_uv,.0).rg;
+        float reserved=textureLod(tree_clearance,local_uv,.0).r;
+        // A missing page must not allow natural trees to grow through
+        // an authored building, viaduct or playing field.
+        alive=inside_map(local_uv)>.5 && reserved<.045 && max(cove.r,cove.g)<.11;
         float grass=smoothstep(.18,.33,zones.g)*(1.-smoothstep(.49,.62,zones.g));
         vec3 photo=textureLod(satellite,uv,0.).rgb;
         float lush=smoothstep(.018,.083,photo.g-photo.r);
@@ -88,12 +95,13 @@ void vertex(){
         // river islands. Use the local water mask only for exclusion.
         float island=smoothstep(.14,.44,land.g)*lush*(1.-smoothstep(.04,.21,land.a));
         odds=max(odds,island*(.57+.29*grove));
-        alive=zones.r<.038 && zones.g<.61 && basin<.19 && odds>.018 && rng.z<odds;
+        odds=max(odds,grass*.29*(.27+.73*grove));
+        alive=alive && zones.r<.038 && zones.g<.61 && basin<.19 && odds>.018 && rng.z<odds;
     }
     if(alive){
         vec3 j=variation(cell+vec2(.649,87.02));
         float height=(6.4+9.9*j.y)*mix(.62,1.,smoothstep(.04,.78,wooded));
-        float radius=height*(.79+.62*j.z)*(nearby?1.12:1.68);
+        float radius=height*(.83+.43*j.z)*(nearby?1.14:1.45);
         float slender=smoothstep(.67,.95,rng.x)*smoothstep(.14,.7,wooded);
         radius*=1.-.28*slender;
         float a=6.2831853*j.x;
@@ -103,14 +111,14 @@ void vertex(){
         vec3 lobe=variation(floor(v.xy*97.+v.z*43.)+cell);
         v.xz*=1.+crown*(lobe.x-.46)*.47;
         v.xz*=1.+crown*slender*(.42-v.y);
-        v.y+=crown*(lobe.y-.5)*.13;
+        v.y+=crown*(lobe.y-.5)*.12;
         v.y+=slender*crown*max(0.,v.y-.5)*.48;
         v.xz=spin*v.xz;
         NORMAL.xz=spin*NORMAL.xz;
         float strength=clamp(length(breeze)*.064,0.,1.);
         v.xz+=breeze*.0024*max(0.,v.y)*max(0.,v.y)*(.81+.46*sin(sim_clock*(1.18+strength)+a));
         VERTEX=origin+v*vec3(radius,height,radius)*blend;
-        vec3 green=mix(vec3(.012,.032,.014),vec3(.052,.113,.029),clamp(.69*rng.x+.42*j.z,0.,1.));
+        vec3 green=mix(vec3(.017,.041,.015),vec3(.073,.143,.039),clamp(.64*rng.x+.41*j.z,0.,1.));
         green=mix(green,vec3(.013,.054,.039),.66*slender);
         green*=.86+.26*lobe.z;
         leaf_color=mix(green,vec3(.095,.055,.024),UV.x);
@@ -136,8 +144,11 @@ void fragment(){
     float clump=leaves.g*.53+leaves.r*.21+fine.x*.26;
     float silhouette=clamp(1.-abs(dot(normalize(NORMAL),VIEW)),0.,1.);
     float detail=1.-smoothstep(96.,595.,d);
-    if(UV.x<.5 && clump<.15+.18*silhouette*detail)discard;
-    float local=.54+.89*smoothstep(.27,.75,clump);
+    float edge=pow(silhouette,1.65);
+    float fronds=.54*clump+.31*fine.g+.15*leaves.b;
+    if(UV.x<.5 && fronds<.14+.095*detail+edge*(.17+.16*detail))discard;
+    float local=.38+1.02*smoothstep(.23,.74,fronds);
+    local*=1.+(leaves.g-.5)*.63*detail;
     NORMAL=normalize(NORMAL+(fine-.5)*(.48+detail*.94)*(1.-UV.x));
     ALBEDO=leaf_color*local*trans;
     ROUGHNESS=.91;

@@ -41,9 +41,14 @@ func _tree(nearby:bool)->ArrayMesh:
             Vector2(.205,.902),Vector2(.005,1.)],7,false,Vector2.ZERO,.031)
         _form(builder,[Vector2(.021,.31),Vector2(.219,.52),Vector2(.128,.713),Vector2(.002,.784)],
             5,false,Vector2(-.163,.135),.003)
+        _form(builder,[Vector2(.039,.376),Vector2(.181,.54),Vector2(.128,.81),Vector2(.003,.87)],
+            5,false,Vector2(.183,-.119),-.017)
     else:
-        _form(builder,[Vector2(.19,-.12),Vector2(.49,.45),Vector2(.37,.742),Vector2(.012,1.)],
+        _form(builder,[Vector2(.029,-.165),Vector2(.017,.533)],3,true,Vector2.ZERO,.013)
+        _form(builder,[Vector2(.05,.21),Vector2(.421,.51),Vector2(.331,.742),Vector2(.012,1.)],
             5,false,Vector2.ZERO,.056)
+        _form(builder,[Vector2(.061,.24),Vector2(.199,.44),Vector2(.008,.72)],
+            4,false,Vector2(-.219,.10),.013)
     builder.index()
     return builder.commit()
 
@@ -101,7 +106,10 @@ func sync(terrain:Node,geo:RefCounted)->void:
         if changed:
             for key in ["detailed","landcover","rivers","water_map","grain","satellite","streets","city_origin"]:
                 mat.set_shader_parameter(key,base.get_shader_parameter(key))
-        if changed or moved:mat.set_shader_parameter("local_streets",streets)
+        if changed or moved:
+            mat.set_shader_parameter("local_streets",streets)
+            mat.set_shader_parameter("littoral",base.get_shader_parameter("littoral"))
+            mat.set_shader_parameter("tree_clearance",terrain.tree_clearance)
         for key in ["street_map","patch","haze","extinction","origin_height","scales","latitude_factor",
                     "runway_origin","runway_dims","runway_axis","sim_clock","breeze","night","sunlight"]:
             mat.set_shader_parameter(key,base.get_shader_parameter(key))

@@ -63,3 +63,7 @@ The separate littoral.grid map derives from both Geofabrik extracts.
 tools/shore_cover.py groups mapped sandy beaches, exposed rocks and
 revetments, tidal mud and salt marshes. It does not set the shoreline
 elevation or the water collision boundary.
+
+The tree-clearance.grid mask is built offline from the same municipal
+footprints, building estimates, airport reserves and landmark boundaries.
+It limits procedural vegetation only. See tools/tree_clearance.py.
