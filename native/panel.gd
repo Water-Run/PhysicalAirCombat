@@ -6,6 +6,7 @@ extends Node3D
 const DISPLAY_OPTICS=preload("res://hud.gd")
 const PROJECTION=preload("res://shaders/collimator.gdshader")
 const SCREENS = preload("res://screens.gd")
+const STRATO=preload("res://strato_displays.gd")
 const REGIONS = {"alpha_g":Vector4(0,2./3.,.328125,336./1536.),
     "rpm_pair":Vector4(.5,1./3.,.5,1./3.), "checks":Vector4(.556640625,2./3.,.421875,1./3.),
     "tape":Vector4(.34765625,2./3.,.1953125,1./3.),"primary":Vector4(0,0,1,2./3.),"powerplant":Vector4(0,2./3.,.5,1./3.),
@@ -21,6 +22,7 @@ var metric:=false
 var foreplane_panel:=false
 var finback_panel:=false
 var flagon_panel:=false
+var lightning_panel:=false
 var nanchang_panel:=false
 var chingkuo_panel:=false
 var badger_panel:=false
@@ -44,6 +46,9 @@ var moving:Array[Dictionary]=[]
 var backlit:Array[MeshInstance3D]=[]
 var indicators:Array[MeshInstance3D]=[]
 var alarm_lights:Array[Dictionary]=[]
+var strato_lamps:Array[Dictionary]=[]
+var nanchang_lamps:Dictionary={}
+var leg_lamps:Array[Dictionary]=[]
 var warning_strip:Dictionary={}
 var clock:=-1.
 var drawn:=-1.
@@ -62,6 +67,7 @@ func open(model:String) -> void:
     foreplane_panel=model=="J-10A"
     finback_panel=model=="J-8I"
     flagon_panel=model=="Su-15TM"
+    lightning_panel=model=="Lightning-F6"
     nanchang_panel=model=="J-12"
     chingkuo_panel=model=="F-CK-1A"
     badger_panel=model=="H-6N"
@@ -75,7 +81,9 @@ func open(model:String) -> void:
     sheet.render_target_update_mode=SubViewport.UPDATE_DISABLED
     sheet.transparent_bg=false
     add_child(sheet)
-    instrument=NG_DISPLAY.new() if transport_panel else preload("res://mirage_displays.gd").new() if mirage_panel else SCREENS.new()
+    if strato_panel:instrument=STRATO.new()
+    elif badger_panel:instrument=preload("res://badger_displays.gd").new()
+    else:instrument=NG_DISPLAY.new() if transport_panel else preload("res://mirage_displays.gd").new() if mirage_panel else SCREENS.new()
     instrument.russian=mig or flagon_panel
     instrument.chinese=model in ["J-7G","J-10A","J-12"] or finback_panel or badger_panel
     instrument.paired_metric=badger_panel
@@ -101,9 +109,14 @@ func open(model:String) -> void:
 func _scan(node:Node3D) -> void:
     var tag:=str(node.get_meta("label",""))
     var mat:=str(node.get_meta("surface",""))
+    if strato_panel:
+        if tag=="cockpit structure":
+            set_meta("crew_yaw_deg",node.get_meta("motion",{}).get("crew_yaw_deg",[]))
+        if mat.begins_with("strato lamp ") and node is MeshInstance3D:
+            strato_lamps.append({"node":node,"key":mat.trim_prefix("strato lamp ")})
     if node is VisualInstance3D:
         node.layers=4
-    if tag.begins_with("switch ") or tag in ["throttle lever","stick pivot","rudder pedal","undercarriage lever","canopy arch","canopy hinge","ejection seat",
+    if tag.begins_with("switch ") or tag in ["throttle lever","stick pivot","rudder pedal","undercarriage lever","canopy arch","canopy hinge","hood stay","ejection seat",
             "trim hat","pitch trim","roll trim","yaw trim","flap selector","speed brake lever","control column","control wheel"]:
         moving.append({"label":tag,"node":node,"base":node.transform,
             "key":tag.trim_prefix("switch "),"engine":int(node.get_meta("engine",0)),
@@ -125,6 +138,15 @@ func _scan(node:Node3D) -> void:
             "side":int(node.get_meta("side",0))})
     if mat in REGIONS and node is MeshInstance3D:
         var shader:ShaderMaterial=node.get_active_material(0)
+        if mirage_panel and mat=="primary":
+            # Only the high central optic is collimated. The three lower
+            # panels use the ordinary UV display and the same atlas.
+            var bounds:Vector3=node.get_aabb().size
+            shader=ShaderMaterial.new()
+            shader.shader=load("res://shaders/mirage_hld.gdshader")
+            shader.set_shader_parameter("aperture_m",Vector2(bounds.x,bounds.y))
+            shader.set_shader_parameter("reference_eye",node.to_local(global_position))
+            node.material_override=shader
         displays.append(shader)
         shader.set_shader_parameter("screen_tex",sheet.get_texture())
         # The single-seat J-10A has a dedicated attitude screen beside
@@ -136,19 +158,19 @@ func _scan(node:Node3D) -> void:
         if foreplane_panel and mat=="primary":region=Vector4(0,0,.5,1./3.)
         if badger_panel:
             # Both stations see attitude, route and the two-engine page.
-            if mat=="alpha_g":region=Vector4(0,2./3.,.5,1./3.)
+            if mat=="tape":region=Vector4(0,1./3.,.5,1./3.)
+            elif mat=="eagle_repeat":region=Vector4(.5,.75,.5,.25)
+            elif mat=="alpha_g":region=Vector4(0,2./3.,.5,1./3.)
             elif mat=="checks":region=Vector4(.5,1./3.,.5,1./3.)
             elif mat=="primary":region=Vector4(0,0,.5,1./3.)
             elif mat=="rpm_pair":region=Vector4(.5,1./3.,.5,1./3.)
+            shader.set_shader_parameter("crt",false)
         if strato_panel:
-            match mat:
-                "primary":region=Vector4(0.,0.,.5,1./3.)
-                "rpm_pair":region=Vector4(.5,1./3.,.5,1./3.)
-                "powerplant":region=Vector4(.5,0.,.5,1./3.)
-            shader.set_shader_parameter("crt",mat=="rpm_pair")
+            region=STRATO.region(mat)
+            shader.set_shader_parameter("crt",mat in STRATO.CELLS)
         if nanchang_panel:
             region=Vector4(.5 if mat=="powerplant" else 0.,0.,.5,1./3.)
-        if finback_panel or flagon_panel:
+        if finback_panel or flagon_panel or lightning_panel:
             # The round radar, attitude and compass apertures sample
             # individual instruments. Engine channels have separate hands.
             match mat:
@@ -163,7 +185,7 @@ func _scan(node:Node3D) -> void:
                 "rpm_pair":region=Vector4(.5,1./3.,.5,1./3.)
                 "alpha_g":region=Vector4(0,0,.5,1./3.)
                 "powerplant":region=Vector4(.5,0,.5,1./3.)
-            shader.set_shader_parameter("crt",false)
+            if mat!="primary":shader.set_shader_parameter("crt",false)
         if chingkuo_panel:
             # Left radar and right navigation displays, independent of
             # the mechanical standby stack and twin engine indicators.
@@ -177,6 +199,10 @@ func _scan(node:Node3D) -> void:
         backlit.append(node)
     if mat=="green lights":
         indicators.append(node)
+    if mat.begins_with("gear leg ") and node is MeshInstance3D:
+        leg_lamps.append({"node":node,"index":int(mat.trim_prefix("gear leg "))})
+    if mat.begins_with("nanchang lamp ") and node is MeshInstance3D:
+        nanchang_lamps[mat.trim_prefix("nanchang lamp ")]=node
     if mat.begins_with("delta annunciator ") and node is MeshInstance3D:
         warning_strip[mat.trim_prefix("delta annunciator ")]=node
     if mat.begins_with("flagon lamp ") and node is MeshInstance3D:
@@ -224,7 +250,7 @@ func _install_combiner(glass:MeshInstance3D)->void:
     photometry.set_shader_parameter("texel",Vector2.ONE/Vector2(dims))
     photometry.set_shader_parameter("eye_box",Vector2(geometry[3],geometry[4]))
     var tint:=Vector3(.118,1.11,.164) if mig else Vector3(.067,1.05,.303)
-    if finback_panel or nanchang_panel or flagon_panel:tint=Vector3(1.18,.495,.052)
+    if finback_panel or nanchang_panel or flagon_panel or lightning_panel:tint=Vector3(1.18,.495,.052)
     photometry.set_shader_parameter("phosphor",tint)
     luminous.material_override=photometry
 
@@ -398,6 +424,14 @@ func pose(s:Dictionary,p:Dictionary) -> void:
                 node.rotation.x=(down-1.)*1.06
             "canopy arch","canopy hinge":
                 cover_pose(node,part.base,p)
+            "hood stay":
+                var stay:Dictionary=node.get_meta("motion")
+                var foot:Array=stay.foot
+                var eye:Array=stay.eye
+                var root_pin:Vector3=node.get_parent().transform.affine_inverse()*Vector3(foot[0],foot[1],foot[2])
+                var socket:=Vector3(eye[0],eye[1],eye[2])
+                node.position=root_pin if stay.sleeve else socket
+                node.basis=Basis(Quaternion(Vector3.UP,socket.direction_to(root_pin)))
             "ejection seat":node.visible=not p.get("escape",{}).get("launched",false)
             _:
                 var key:String=part.key
@@ -409,10 +443,11 @@ func pose(s:Dictionary,p:Dictionary) -> void:
                 elif key=="windowHeat":active=s.get("windscreen",{}).get("heat",false)
                 else:active=bool(s.get(key,false))
                 node.rotation.x=-.48 if active else .48
-    var bus_changed:bool=power!=s.powered or lighting!=p.get("panelLights",s.powered)
+    var panel_lit:bool=p.get("panelLights",s.powered) and (s.powered or not strato_panel)
+    var bus_changed:bool=power!=s.powered or lighting!=panel_lit
     if sync or bus_changed:
         power=s.powered
-        lighting=p.get("panelLights",power)
+        lighting=panel_lit
         for node in backlit:
             node.set_instance_shader_parameter("hot",Vector4(0,0,0,.246 if lighting else 0.))
         for material in displays:material.set_shader_parameter("light",1. if lighting else .28 if power else .0)
@@ -422,10 +457,20 @@ func pose(s:Dictionary,p:Dictionary) -> void:
     if sync or bus_changed or clock-drawn>=1./32.:
         if mirage_panel:_mirage_annunciators(s,p)
         if flagon_panel:_flagon_annunciators(s,p)
+        if strato_panel:_strato_annunciators(s,p)
+        if nanchang_panel:_nanchang_annunciators(s,p)
         for display in alarm_lights:
             var lit:bool=power and (s.get("lampTest",false) or s.get("warning" if display.warn else "caution",false))
             var emission:=Vector4(1.78,.057,.012,0.) if display.warn else Vector4(1.51,.656,.01,0.)
             display.node.set_instance_shader_parameter("hot",emission if lit else Vector4.ZERO)
+        if not leg_lamps.is_empty():
+            var legs:Array=p.get("legs",[])
+            for lamp in leg_lamps:
+                var extension:float=legs[lamp.index] if lamp.index<legs.size() else p.gear
+                var rgb:=Vector4.ZERO
+                if power and (extension>.04 or s.get("lampTest",false)):
+                    rgb=Vector4(.03,1.11,.19,0.) if extension>.986 or s.get("lampTest",false) else Vector4(1.17,.29,.012,0.)
+                lamp.node.set_instance_shader_parameter("hot",rgb)
         for node in indicators:
             var color:=Vector4(0,0,0,0)
             if power and p.gear>.04:
@@ -490,3 +535,42 @@ static func cover_pose(node:Node3D,rest:Transform3D,pose_:Dictionary)->void:
         node.position=rest.origin+Vector3(axis[0],axis[1],axis[2])*fraction
         node.rotation.x=float(guide.tilt)*smoothstep(.18,1.,fraction)
     else:node.rotation.x=float(pose_.canopy)*.72
+
+func _strato_annunciators(s:Dictionary,p:Dictionary)->void:
+    var fire:=false
+    for engine in s.engines:
+        if float(engine.fire)>.01:fire=true
+    var signals:={"FIRE":fire,"GEN":not s.generator,"HYD":minf(s.pressure[0],s.pressure[1])<.37,
+        "FUEL":s.lowFuel,"GYRO":not s.gyroReady,"STALL":s.stalls}
+    var test:bool=s.get("lampTest",false)
+    var legs:Array=p.get("legs",[])
+    for lamp in strato_lamps:
+        if lamp.key.begins_with("leg"):
+            var index:=int(lamp.key.right(1))
+            var travel:float=legs[index] if index<legs.size() else p.gear
+            var light:=Vector4.ZERO
+            if power and (test or travel>.04):
+                light=Vector4(.035,1.14,.184,0.) if test or travel>.986 else Vector4(1.29,.34,.018,0.)
+            lamp.node.set_instance_shader_parameter("hot",light)
+            continue
+        var on:bool=power and (test or signals.get(lamp.key,false))
+        var rgb:=Vector4(1.52,.055,.012,0.) if lamp.key in ["FIRE","STALL"] else Vector4(1.25,.44,.038,0.)
+        lamp.node.set_instance_shader_parameter("hot",rgb if on else Vector4.ZERO)
+
+func _nanchang_annunciators(s:Dictionary,p:Dictionary)->void:
+    var engine:Dictionary=s.engines[0]
+    var signals:={"FIRE":float(engine.fire)>.01,"OIL":engine.run and engine.oil<12.,
+        "GEN":not s.generator,"HYD":minf(s.pressure[0],s.pressure[1])<.37,
+        "FUEL":s.lowFuel,"STALL":s.stalls,"GYRO":not s.gyroReady,"HOOD":p.canopy>.015}
+    var legs:Array=p.get("legs",[])
+    var test:bool=s.get("lampTest",false)
+    for key in nanchang_lamps:
+        var light:=Vector4.ZERO
+        if key.begins_with("leg"):
+            var i:=int(key.right(1))
+            var travel:float=legs[i] if i<legs.size() else p.gear
+            if test or travel>.04:
+                light=Vector4(.038,1.18,.16,0.) if test or travel>.986 else Vector4(1.31,.37,.015,0.)
+        elif test or signals.get(key,false):
+            light=Vector4(1.4,.034,.007,.0) if key in ["FIRE","STALL","OIL","HOOD"] else Vector4(1.35,.46,.016,.0)
+        nanchang_lamps[key].set_instance_shader_parameter("hot",light if power else Vector4.ZERO)

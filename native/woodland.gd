@@ -56,8 +56,10 @@ func setup(low:bool)->void:
     name="Woodland"
     for layer in 2:
         var close:=layer==0
+        # Exactly one of four children survives in the coarse lattice.
+        # Keep the number of submitted vertices bounded at both qualities.
         var dim:=80 if close else 124
-        var spacing:=8.25 if close else 15.5
+        var spacing:=8.25 if close else 16.5
         if low:
             dim=58 if close else 80
             spacing*=1.36

@@ -457,7 +457,22 @@ export function ejectionSeat(parent:Parent,p:Paints,eye:V,mig:boolean,crew:boole
     box(base,p.darkMetal,[.197*s,.026,.266],[.051,.193,.116],.021);
     line(base,p.yellow,[[s*.063,.13,.196],[s*.104,.189,.201],[s*.162,.169,.191],[s*.164,.102,.159]],.015);
     for(let i=0;i<4;++i) box(base,p.black,[s*(.076+i*.026),.168+.018*Math.sin(i),.2],[.015,.03,.034]);
-    box(base,p.harness,[.146*s,-.39,.013],[.064,.63,.026]).rotation.x=.16;
+    if(p.id==="J-12" && !crew){
+      // Keep the shoulder webbing on the tilted backrest instead of
+      // hanging a flat strap between the camera and the side console.
+      const strap=group(base,"shoulder webbing",[.141*s,-.39,.067]);
+      strap.rotation.x=.167;
+      box(strap,p.harness,[0,0,0],[.046,.605,.012],.002);
+      for(const edge of [-1,1])box(strap,p.darkMetal,[edge*.021,0,-.006],[.001,.596,.001]);
+      for(const y of [.252,.014,-.221]){
+        for(const edge of [-1,1]){
+          box(strap,p.steel,[.026*edge,y,-.006],[.004,.038,.009],.001);
+          box(strap,p.steel,[0,y+.017*edge,-.006],[.054,.005,.01],.001);
+        }
+      }
+      box(strap,p.darkMetal,[0,-.283,-.007],[.053,.038,.017],.003);
+      rod(strap,p.steel,[0,-.283,-.014],[0,-.283,-.022],.011,.009,12);
+    }else box(base,p.harness,[.146*s,-.39,.013],[.064,.63,.026]).rotation.x=.16;
   }
   // Rail carriage, lower pack, headrest pack and seat pan firing handle.
   box(base,p.seat,[0,-.608,.316],[.397,.349,.128],.044);

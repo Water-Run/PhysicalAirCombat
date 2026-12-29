@@ -56,7 +56,10 @@ void vertex() {
     local=(VERTEX+vec3(.5))*dimensions;
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     world.x+=world.x*world.z*convergence;
-    float d=length(world.xz);
+    // All corners, including the transformed bottom face and rooftop
+    // plant, use the observer's distance to this one building. Origin
+    // rebases must not bury its lot or change its silhouette.
+    float d=length(MODEL_MATRIX[3].xz-MAIN_CAM_INV_VIEW_MATRIX[3].xz);
     if(plot){
         vec2 coord=district_patch+world.xz*vec2(1.,-1.)/metres_per_degree;
         float floor_m=textureLod(lot_height,(coord*900.+.5)/2701.,0.).r;

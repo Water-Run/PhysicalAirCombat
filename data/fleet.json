@@ -7602,6 +7602,28 @@
         0
       ]
     ],
+    "crew_eyes": [
+      [
+        0.494,
+        1.194,
+        -16.695
+      ],
+      [
+        -0.528,
+        -0.192,
+        -15.83
+      ],
+      [
+        0.528,
+        -0.192,
+        -15.83
+      ],
+      [
+        0,
+        1.035,
+        -14.146
+      ]
+    ],
     "navigation_only": true,
     "service": {
       "hours": 27701,
@@ -19722,7 +19744,7 @@
     "name": "English Electric Lightning F.6",
     "form": "lightning",
     "role": "fighter",
-    "player": false,
+    "player": true,
     "length_m": 16.84,
     "span_m": 10.62,
     "area_m2": 35.31,

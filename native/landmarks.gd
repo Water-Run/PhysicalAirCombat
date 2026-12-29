@@ -6,7 +6,11 @@ extends Node3D
 const GEO=preload("res://geo.gd")
 const SIGN_FONT=preload("res://fonts/NotoSansSC.ttf")
 const SURFACE=preload("res://shaders/landmark.gdshader")
+const LOD_SURFACE=preload("res://shaders/landmark_mix.gdshader")
 var material:=ShaderMaterial.new()
+var crossfade:=ShaderMaterial.new()
+var handover:Dictionary={}
+var last_eye:=Vector3.INF
 var replacements:Dictionary={}
 var archive:=""
 var housing:=""
@@ -41,6 +45,8 @@ func open(root:String,grain:Texture2D,low:bool,terrain:MeshInstance3D)->bool:
     land=terrain
     material.shader=SURFACE
     material.set_shader_parameter("grain",grain)
+    crossfade.shader=LOD_SURFACE
+    crossfade.set_shader_parameter("grain",grain)
     replacements=book.zones
     for entry in book.sites:
         var length:=housing_size if entry.get("housing",false) else stream.get_length()
@@ -152,18 +158,20 @@ func _exit_tree()->void:
 
 func _attach(site:Dictionary,close:bool,mesh:ArrayMesh)->void:
     loads+=1
-    var node=live.get(site.key)
-    if node==null:
-        node=MeshInstance3D.new()
-        node.name="Site_"+str(site.key)
-        node.extra_cull_margin=56.
-        node.material_override=material
-        live[site.key]=node
-        add_child(node)
+    var previous:MeshInstance3D=live.get(site.key)
+    var node:=MeshInstance3D.new()
+    node.name="Site_"+str(site.key)+("_near" if close else "_far")
+    node.extra_cull_margin=56.
+    node.material_override=material
+    live[site.key]=node
+    add_child(node)
     node.mesh=mesh
-    for child in node.get_children():
-        node.remove_child(child)
-        child.queue_free()
+    if previous!=null:
+        # A partial upload never removes the previous geometry. Keep
+        # both only within a short band and discard the unused copy.
+        handover[site.key]={"high":node if close else previous,"low":previous if close else node,
+            "weight":0. if close else 1.,"radius":float(site.radius),
+            "reach":float(site.near)*(.57 if compact else 1.)}
     if close:
         # Raised station names face the forecourt. Their depth-tested
         # letters share the standard licensed Chinese font with the UI.
@@ -184,24 +192,80 @@ func _attach(site:Dictionary,close:bool,mesh:ArrayMesh)->void:
             letters.visibility_range_end=clampf(float(sign_.h)*330.,280.,2500.)
             node.add_child(letters)
     node.set_meta("close",close)
-    node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if close and not compact else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    # The coarse mesh casts as well in the shadowed part of the scene.
+    # Switching off its caster produced bright flicker through the trees.
+    var casts:=not compact and (close or float(site.near)*.9<3350.)
+    node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if casts else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+func _retire_pair(key:String)->void:
+    var pair:Dictionary=handover[key]
+    var active:MeshInstance3D=live[key]
+    var spare:MeshInstance3D=pair.low if active==pair.high else pair.high
+    spare.hide()
+    spare.queue_free()
+    handover.erase(key)
+
+func _transition(eye:Vector3)->void:
+    # For a given observer and scene the blend is a function of metres,
+    # including while scrubbing a paused replay. A late page gets a short
+    # catch-up ramp instead of replacing the whole block on one frame.
+    for key in handover.keys():
+        var pair:Dictionary=handover[key]
+        var low:MeshInstance3D=pair.low
+        var high:MeshInstance3D=pair.high
+        var d:float=eye.distance_to(high.position)-pair.radius
+        var reach:float=pair.reach
+        var target:=1.-smoothstep(reach*.92,reach*1.17,d)
+        # A teleport that already left the retention band must not
+        # briefly show an obsolete mesh on seek or at a new start point.
+        var outside:=d<reach*.78 or d>reach*1.31
+        var w:=target if outside else move_toward(float(pair.weight),target,.135)
+        pair.weight=w
+        # A paused camera and a pair parked at an endpoint need neither
+        # another material assignment nor another global parameter update.
+        if pair.get("applied",-1.)==w:
+            if outside:_retire_pair(key)
+            continue
+        pair.applied=w
+        live[key]=high if w>.5 else low
+        if w<=.0001 or w>=.9999:
+            var main:MeshInstance3D=live[key]
+            var spare:MeshInstance3D=high if main==low else low
+            spare.hide()
+            main.material_override=material
+            main.show()
+            if outside:_retire_pair(key)
+        else:
+            for node:MeshInstance3D in [high,low]:
+                node.show()
+                node.material_override=crossfade
+                node.set_instance_shader_parameter("lod_mix",Vector2(w,1. if node==high else 0.))
 
 func sync(geo:GEO,air:Dictionary)->void:
     if archive.is_empty() or land==null:return
-    if not settled or last_origin!=geo.origin:
-        _refresh(geo)
+    var view:=get_viewport().get_camera_3d()
+    var eye:=view.global_position if view!=null else Vector3.ZERO
+    if not settled or last_origin!=geo.origin or last_eye.distance_squared_to(eye)>26.*26.:
+        _refresh(geo,eye)
     if live.is_empty():return
+    if not handover.is_empty():_transition(eye)
     # The sky and sun advance while the local origin can remain unchanged.
-    material.set_shader_parameter("detailed",land.detailed)
-    material.set_shader_parameter("breeze",air.get("breeze",Vector2.ZERO))
-    material.set_shader_parameter("sim_clock",float(air.get("clock_s",0.)))
-    material.set_shader_parameter("patch",Vector2(geo.lon-land.origin.x,geo.lat-land.origin.y))
-    material.set_shader_parameter("wet",float(air.surface_wetness.call(geo.lon,geo.lat)) if air.has("surface_wetness") else 0.)
-    for key in ["night","extinction","haze"]:material.set_shader_parameter(key,air[key])
+    _sky(material,geo,air)
+    if not handover.is_empty():_sky(crossfade,geo,air)
 
-func _refresh(geo:GEO)->void:
+func _sky(surface:ShaderMaterial,geo:GEO,air:Dictionary)->void:
+    surface.set_shader_parameter("detailed",land.detailed)
+    surface.set_shader_parameter("breeze",air.get("breeze",Vector2.ZERO))
+    surface.set_shader_parameter("sim_clock",float(air.get("clock_s",0.)))
+    surface.set_shader_parameter("patch",Vector2(geo.lon-land.origin.x,geo.lat-land.origin.y))
+    surface.set_shader_parameter("wet",float(air.surface_wetness.call(geo.lon,geo.lat)) if air.has("surface_wetness") else 0.)
+    for key in ["night","extinction","haze"]:surface.set_shader_parameter(key,air[key])
+
+func _refresh(geo:GEO,eye:Vector3)->void:
     last_origin=geo.origin.duplicate()
-    var bucket:=Vector2i(floori(geo.lon*4.),floori(geo.lat*4.))
+    last_eye=eye
+    var ll:=geo.geo(eye,false)
+    var bucket:=Vector2i(floori(ll[1]*4.),floori(ll[0]*4.))
     if not nearby.has(bucket) and live.is_empty() and pending_jobs.is_empty():
         settled=true
         return
@@ -210,18 +274,22 @@ func _refresh(geo:GEO)->void:
     var pending:=[]
     for s in nearby.get(bucket,[]):
         var pos:=geo.delta(s.lat,s.lon,s.base,false)
-        var d:=Vector2(pos.x,pos.z).length()
+        var offset:=pos-eye
+        var d:=Vector2(offset.x,offset.z).length()
         if d>s.end:continue
         retained[s.key]=pos
+        if handover.has(s.key):continue
         var node=live.get(s.key)
         var reach:=float(s.near)*(.57 if compact else 1.)
-        if node!=null and node.get_meta("close"):reach*=1.18
-        var close:=pos.length()<reach+float(s.radius)
+        # Request the opposite mesh just before reaching the blend band.
+        if node!=null:reach*=.86 if node.get_meta("close") else 1.23
+        var close:=offset.length()<reach+float(s.radius)
         targets[s.key]=close
         if pending_jobs.has(s.key) or rejected.has(s.key):continue
-        if node==null or close!=node.get_meta("close"):pending.append([pos.length()-float(s.radius),s,close])
+        if node==null or close!=node.get_meta("close"):pending.append([offset.length()-float(s.radius),s,close])
     for key in live.keys():
         if not retained.has(key):
+            if handover.has(key):_retire_pair(key)
             live[key].hide()
             live[key].queue_free()
             live.erase(key)
@@ -237,9 +305,16 @@ func _refresh(geo:GEO)->void:
     settled=not had_jobs and pending.is_empty()
     if live.is_empty():return
     for key in live:live[key].position=retained[key]
-    material.set_shader_parameter("rim",float(land.size_m))
-    material.set_shader_parameter("stride",16. if compact else 8.)
-    material.set_shader_parameter("bed_phase",geo.phase(65536.))
-    material.set_shader_parameter("scales",Vector2(geo.east_scale,geo.north_scale))
-    material.set_shader_parameter("latitude_factor",tan(deg_to_rad(geo.lat))*.5*PI/180.)
-    material.set_shader_parameter("origin_height",geo.alt)
+    for key in handover:
+        handover[key].low.position=retained[key]
+        handover[key].high.position=retained[key]
+    _datum(material,geo)
+    if not handover.is_empty():_datum(crossfade,geo)
+
+func _datum(surface:ShaderMaterial,geo:GEO)->void:
+    surface.set_shader_parameter("rim",float(land.size_m))
+    surface.set_shader_parameter("stride",16. if compact else 8.)
+    surface.set_shader_parameter("bed_phase",geo.phase(65536.))
+    surface.set_shader_parameter("scales",Vector2(geo.east_scale,geo.north_scale))
+    surface.set_shader_parameter("latitude_factor",tan(deg_to_rad(geo.lat))*.5*PI/180.)
+    surface.set_shader_parameter("origin_height",geo.alt)

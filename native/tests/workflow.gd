@@ -41,6 +41,9 @@ func run(subject:Node) -> void:
         if token.begins_with("--route-rate="):
             await _route_rate(token.get_slice("=",1))
             return
+    if app.arguments.has("--night-qa"):
+        await _night_check()
+        return
     if app.arguments.has("--heading-qa"):
         await _heading_drag()
         return
@@ -1254,7 +1257,7 @@ func _guide_check()->void:
         guide.get_node("Display0").pressed.emit()
         var archived:bool=preload("res://wiki_history.gd").AIR.has(model)
         var table:bool=preload("res://performance.gd").maps.has(app.home.charts[model].engines[0].id)
-        if not ensure(guide.tabs.size()>=6 and ("历史" in guide.titles)==archived and ("试算" in guide.titles)==table
+        if not ensure(guide.tabs.size()>=6 and "历史" not in guide.titles and (not guide.history.is_empty())==archived and "传感器" in guide.titles and ("试算" in guide.titles)==table
             and "接地" in guide.titles and guide.sections[0][1].size()==6,"missing aircraft guide "+model):return
         if model in app.home.aircraft_options:
             if not ensure(guide.sections[4][1].size()==(3 if model=="B737-800" else 6),"incorrect seat data for "+model):return
@@ -2275,8 +2278,8 @@ func _overlays()->void:
 # The release candidate must match the reviewed roster even in a workspace
 # that also holds prototypes. Test the mounted PCK, not just source files.
 func _delivery()->void:
-    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800","B-52H","Mirage-2000-5","Su-15TM"]
-    const COMPANIONS:=["F-5A","Trident-1E","Tu-154","A340-313","An-22","Lightning-F6"]
+    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800","B-52H","Mirage-2000-5","Su-15TM","Lightning-F6"]
+    const COMPANIONS:=["F-5A","Trident-1E","Tu-154","A340-313","An-22"]
     const ALBUM=preload("res://flight_album.gd")
     const N=preload("res://designations.gd")
     var version:String=ProjectSettings.get_setting("application/config/version","")
@@ -2345,3 +2348,33 @@ func _delivery()->void:
     print("DELIVERY COMPLETE  version ",version,"  models ",installed.size(),"  pilots ",seats.size(),
         "  stores ",N.STORES.size()-2,"  photos ",ALBUM.PHOTOS.size(),"  errors ",app.error_count)
     app._quit(0 if app.error_count==0 else 1)
+
+func _night_check()->void:
+    var h=app.home
+    for model in ["Lightning-F6","Su-15TM","B-52H","H-6N","Mirage-2000-5","J-12"]:
+        if not ensure(model in h.aircraft_options,"not selectable "+model):return
+        var asset=preload("res://rig.gd").new()
+        add_child(asset)
+        if not ensure(asset.open(model,true) and asset.flight_deck!=null,"pilot failed "+model):return
+        print("DECK OK ",model," ",asset.flight_deck.get_child_count())
+        asset.free()
+    if not ensure(h.aircraft_options.size()==14,"wrong player count"):return
+    h._navigate(1)
+    if not ensure(app.menu_audio.selected=="lobby","lobby music"):return
+    h._navigate(0)
+    h._select_model("Lightning-F6")
+    app.selection.scenario=0
+    h.primary.pressed.emit()
+    for i in 3600:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover) and app.frame.tick>40:break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL and app.frame.own.id=="Lightning-F6","Lightning failed to start"):return
+    app._command("camera",1.)
+    await grab("night-pilot",12)
+    if not ensure(app.frame.state.engines.size()==2 and app.frame.own.end==0,"engine count or flight"):return
+    app._command("camera",2.)
+    await grab("night-exterior",10)
+    app._toggle_pause()
+    await grab("night-pause",3)
+    print("NIGHT COMPLETE ",app.frame.own.id," ",app.frame.tick," ",app.frame.state.tas," ",app.frame.state.volts)
+    app._quit()

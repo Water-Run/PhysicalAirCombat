@@ -36,7 +36,7 @@ uniform float seam;
 uniform bool nearby;
 varying vec3 leaf_color;
 varying vec3 foliage_coord;
-varying float density;
+varying flat float density;
 
 vec3 variation(vec2 cell){
     vec3 t=fract(vec3(cell.xyx)*vec3(.13441,.19429,.15913));
@@ -53,9 +53,17 @@ void vertex(){
     // coverage in a short band, including while flying backwards in replay.
     vec2 index=vec2(float(INSTANCE_ID%cells),float(INSTANCE_ID/cells))-float(cells)*.5;
     vec2 cam=MAIN_CAM_INV_VIEW_MATRIX[3].xyz.xz*vec2(100120.,110790.)/scales;
-    vec2 cell=floor((grid_origin+cam)/spacing)+index;
+    vec2 source=floor((grid_origin+cam)/spacing)+index;
+    // One fine cell of each 2x2 group is the far representative. Both
+    // meshes evaluate the same geographic position, jitter and species.
+    vec2 parent=nearby?floor(source*.5):source;
+    vec2 child=floor(variation(parent+vec2(2.17,10.36)).xy*2.);
+    vec2 matched=parent*2.+child;
+    vec2 cell=nearby?source:matched;
+    bool retained=all(equal(cell,matched));
     vec3 rng=variation(cell);
-    vec2 plane=(cell+.06+.88*rng.xy)*spacing-grid_origin;
+    float base_spacing=nearby?spacing:spacing*.5;
+    vec2 plane=(cell*base_spacing-grid_origin)+(.06+.88*rng.xy)*base_spacing;
     vec2 delta=plane/vec2(100120.,-110790.);
     vec2 xz=delta*vec2(scales.x,-scales.y);
     xz.x*=1.-latitude_factor*delta.y;
@@ -64,9 +72,14 @@ void vertex(){
     float surface=textureLod(detailed,(coords*900.+.5)/2701.,0.).r;
     vec3 origin=vec3(xz.x,surface-origin_height-dot(xz,xz)/12742000.,xz.y);
     float dist=length(origin-MAIN_CAM_INV_VIEW_MATRIX[3].xyz);
-    float blend=1.-smoothstep(.71*limit,limit,dist);
-    float perimeter=1.-smoothstep(.58*limit,limit,dist);
-    if(!nearby)blend*=smoothstep(.71*seam,seam,dist);
+    // Leave crown and trunk dimensions fixed. Stagger each handover
+    // spatially and dissolve leaf clusters in the tree's own frame.
+    float phase=fract(rng.x*3.62+rng.y*.91);
+    float seed=.19*phase;
+    float near_weight=1.-smoothstep((.40+seed)*seam,(.79+seed)*seam,dist);
+    float blend=near_weight;
+    if(nearby && !retained)blend=1.-smoothstep((.28+seed)*seam,(.74+seed)*seam,dist);
+    if(!nearby)blend=(1.-near_weight)*(1.-smoothstep((.44+seed)*limit,(.79+seed)*limit,dist));
     vec4 land=textureLod(landcover,uv,0.);
     vec2 rel=xz-runway_origin;
     float runway=max(abs(dot(rel,runway_axis)-runway_dims.x*.5)-runway_dims.x*.5-305.,
@@ -74,7 +87,7 @@ void vertex(){
     // Class fractions prevent a 70 m sample from planting a whole
     // suburban block. Higher resolution water and road masks win.
     float wooded=land.r*(1.-smoothstep(.038,.315,land.a));
-    bool alive=surface>1.15 && blend>.02 && runway>0. && inside_map(uv)>.5;
+    bool alive=surface>1.15 && blend>.001 && runway>0. && inside_map(uv)>.5;
     if(alive){
         vec2 local_uv=(coords+street_map.xy)*street_map.zw;
         vec2 hydro=(coords+water_map.xy)*water_map.zw;
@@ -104,7 +117,7 @@ void vertex(){
     if(alive){
         vec3 j=variation(cell+vec2(.649,87.02));
         float height=(6.4+9.9*j.y)*mix(.62,1.,smoothstep(.04,.78,wooded));
-        float radius=height*(.83+.43*j.z)*(nearby?1.14:1.45);
+        float radius=height*(.83+.43*j.z)*(nearby?1.14:1.06);
         float slender=smoothstep(.67,.95,rng.x)*smoothstep(.14,.7,wooded);
         radius*=1.-.28*slender;
         float a=6.2831853*j.x;
@@ -120,14 +133,14 @@ void vertex(){
         NORMAL.xz=spin*NORMAL.xz;
         float strength=clamp(length(breeze)*.064,0.,1.);
         v.xz+=breeze*.0024*max(0.,v.y)*max(0.,v.y)*(.81+.46*sin(sim_clock*(1.18+strength)+a));
-        VERTEX=origin+v*vec3(radius,height,radius)*blend;
+        VERTEX=origin+v*vec3(radius,height,radius);
         vec3 green=mix(vec3(.017,.041,.015),vec3(.073,.143,.039),clamp(.64*rng.x+.41*j.z,0.,1.));
         green=mix(green,vec3(.013,.054,.039),.66*slender);
         green*=.86+.26*lobe.z;
         leaf_color=mix(green,vec3(.095,.055,.024),UV.x);
         leaf_color*=.48+smoothstep(.11,.95,UV.y)*.71;
         foliage_coord=v+vec3(j.x,0.,j.y);
-        density=perimeter;
+        density=blend;
     }else{
         // Collapse a rejected instance before rasterization.
         VERTEX=origin;
@@ -149,11 +162,22 @@ void fragment(){
     float detail=1.-smoothstep(96.,595.,d);
     float edge=pow(silhouette,1.65);
     float fronds=.54*clump+.31*fine.g+.15*leaves.b;
-    if(UV.x<.5 && fronds<.14+.095*detail+edge*(.17+.16*detail))discard;
+    // Follow actual leaf clumps through the overlap. A screen-door
+    // threshold here made distant woods look like a dotted disc. The
+    // low-frequency texture is stable for both eyes and camera motion.
+    float gap=.14+.095*detail+edge*(.17+.16*detail);
+    if(density<.999){
+        float group_noise=textureLod(grain,branch*.072+vec2(.12,.18),1.).g;
+        float around=clamp(fronds+.56*(group_noise-.5),.0,1.);
+        gap=mix(.92,gap,smoothstep(.0,.97,density));
+        fronds=mix(around,fronds,density);
+        if(UV.x>.5 && density<.38)discard;
+    }
+    if(UV.x<.5 && fronds<gap)discard;
     float local=.38+1.02*smoothstep(.23,.74,fronds);
     local*=1.+(leaves.g-.5)*.63*detail;
     NORMAL=normalize(NORMAL+(fine-.5)*(.48+detail*.94)*(1.-UV.x));
-    ALBEDO=leaf_color*local*trans;
+    ALBEDO=leaf_color*local*trans*mix(.721,1.,density);
     ROUGHNESS=.91;
-    EMISSION=haze*(1.-trans)*mix(1.,.27,night)+leaf_color*.12*(1.-night)*density;
+    EMISSION=haze*(1.-trans)*mix(1.,.27,night)+leaf_color*.12*(1.-night);
 }

@@ -100,19 +100,18 @@ export function pressureHull(nose:T.Group,p:StratofortressFinish){
   upperWindows(lining,nose,p,true);
 }
 function crewDeck(nose:T.Group,p:StratofortressFinish){
-  const floor=group(nose,"flight deck");
-  const datum=spec.eye_m[0];
+  const [dy,dz]=shape.deckShiftYZ;
+  const floor=group(nose,"flight deck",[0,dy,dz]);
+  const datum=shape.eye[2];
   box(floor,p.pit,[0,.278,datum+1.314],[2.385,.054,4.922],.018);
   box(floor,p.pit,[0,-.919,datum+1.769],[2.012,.074,3.9],.016);
   box(floor,p.wall,[0,.17,datum+3.917],[2.314,2.131,.053],.012);
   box(floor,p.panel,[0,.679,datum-.89],[1.921,.596,.227],.047);
   box(floor,p.dark,[0,.973,datum-.864],[1.997,.055,.327],.027);
   box(floor,p.panel,[0,.566,datum-.089],[.398,.409,1.448],.041);
-  for(let j=0;j<5;j++){
-    const x=j<2?(j?1:-1)*Math.abs(spec.eye_m[1]):j===4?0:j===2?-.528:.528;
-    const y=j<2?1.194:j===4?1.035:-.192;
-    const z=j<2?datum:j===4?-14.146:-15.83;
-    const chair=group(floor,"crew station",[x,y,z]);
+  for(const [j,point] of [shape.eye,...shape.crewEyes].entries()){
+    const chair=group(floor,"crew station",point as V);
+    chair.rotation.y=shape.crewYawDeg[j]*Math.PI/180;
     if(j>1){
       box(chair,p.panel,[0,-.266,-.536],[.857,.493,.141],.012);
       box(chair,p.dark,[0,-.205,-.451],[.446,.291,.071],.016);

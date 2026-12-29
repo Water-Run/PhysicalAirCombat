@@ -19,6 +19,9 @@ const TITLES:={"F-20":"Pacific Run","MiG-29A":"Cold Ramp","F-15C":"High Sun","J-
     "Lightning-F6":"North Sea Cumulus",
     "Mirage-2000-5":"Ligne d’azur",
     "An-22":"Northern Cargo"}
+# The original lobby composition was also used for the H-6N.
+# Keep its own player selection even when sharing the encoded stream.
+const LOBBY:="lobby"
 var decks:Array[AudioStreamPlayer]=[]
 var primary:=-1
 var selected:=""
@@ -101,7 +104,7 @@ func cue(kind:String)->void:
     if kind in ["confirm","denied","connect","unplug"]:duck_target=.62
 
 func choose(key:String)->void:
-    if not TITLES.has(key):return
+    if key!=LOBBY and not TITLES.has(key):return
     in_menu=true
     quiet_focus_until=Time.get_ticks_msec()+236
     if key==selected and primary>=0:return
@@ -113,7 +116,8 @@ func choose(key:String)->void:
     var next:=0
     for i in decks.size():
         if levels[i]<levels[next]:next=i
-    var sound:AudioStreamOggVorbis=load(ROOT+key+".ogg")
+    var file:="H-6N" if key==LOBBY else key
+    var sound:AudioStreamOggVorbis=load(ROOT+file+".ogg")
     sound.loop=true
     decks[next].volume_db=-80.
     decks[next].stream=sound

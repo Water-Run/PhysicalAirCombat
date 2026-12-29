@@ -13,6 +13,7 @@
     registry.add({"B-52H", Seat::player, bit(Mode::navigation)});
     registry.add({"Mirage-2000-5", Seat::player, common | bit(Mode::vertical)});
     registry.add({"Su-15TM", Seat::player, common | bit(Mode::vertical)});
+    registry.add({"Lightning-F6", Seat::player, common | bit(Mode::vertical)});
     registry.add({"F-5E", Seat::ai_only, 0});
     registry.add({"B707-320B", Seat::ai_only, 0});
     registry.add({"B747-400", Seat::ai_only, 0});
@@ -63,5 +64,4 @@
     registry.add({"FA-18A", Seat::ai_only, 0});
     registry.add({"Trident-1E", Seat::ai_only, 0});
     registry.add({"Tu-154", Seat::ai_only, 0});
-    registry.add({"Lightning-F6", Seat::ai_only, 0});
     registry.add({"An-22", Seat::ai_only, 0});

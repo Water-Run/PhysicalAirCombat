@@ -2,10 +2,11 @@
 // Dual flight stations. The six-screen layout is a family approximation.
 // Screen contents, hands and both columns are driven by native telemetry.
 import * as T from "three";
-import {box,bulb,canvas,color,disc,group,line,rect,ring,rod,texture,type V} from "./geometry";
+import {box,bulb,canvas,color,disc,group,line,mesh,rect,ring,rod,sectionPoint,station as sectionAt,surface,texture,type Station,type V} from "./geometry";
 import {named,legend} from "./firebird_finish";
 import type {BadgerPaint} from "./badger_finish";
 import shape from "../../data/shells/H-6N.json";
+import {pedestalPanel,rearFrame,sidePanel} from "./badger_fittings";
 
 function caption(parent:T.Group,label:string,pos:V,w:number,h:number){
   const plate=legend(label,Math.max(112,Math.ceil(w*38/h)),42,"#e7e8d8","#273433");
@@ -58,15 +59,15 @@ function display(parent:T.Group,p:BadgerPaint,slot:string,label:string,x:number,
   box(d,p.pale,[.102,-.14,.024],[.002,.007,.001]);
 }
 function yoke(station:T.Group,p:BadgerPaint){
-  const column=group(station,"control column",[0,-.298,-.401]);
-  rod(column,p.console,[0,0,.005],[0,.633,-.056],.043,.033,28);
+  const column=group(station,"control column",[0,-.298,-.461]);
+  rod(column,p.console,[0,0,.005],[0,.768,-.056],.043,.033,28);
   for(let j=0;j<9;j++){
     const q=.009+.013*j;
     rod(column,p.rubber,[0,q,-.099*q],[0,q+.01,-.099*q],.061-.0017*j,.057-.0017*j,20);
   }
-  rod(column,p.wall,[0,.61,-.06],[0,.666,-.071],.043,.044,20);
-  rod(column,p.steel,[0,.658,-.064],[0,.658,.044],.025,.023,22);
-  const wheel=group(column,"control wheel",[0,.658,.036]);
+  rod(column,p.wall,[0,.744,-.06],[0,.8,-.071],.043,.044,20);
+  rod(column,p.steel,[0,.792,-.064],[0,.792,.044],.025,.023,22);
+  const wheel=group(column,"control wheel",[0,.792,.036]);
   box(wheel,p.carbon,[0,0,.016],[.092,.076,.052],.016);
   box(wheel,p.dark,[0,0,.046],[.058,.041,.012],.007);
   for(const side of [-1,1]){
@@ -178,6 +179,7 @@ function centreConsole(root:T.Group,p:BadgerPaint,z:number){
   const flap=group(console,"flap selector",[.168,.289,-.206]);
   rod(flap,p.bare,[0,0,0],[0,.134,0],.012,.012,12);
   box(flap,p.pale,[0,.133,0],[.059,.037,.085],.013);
+  pedestalPanel(console,p);
   keyboard(console,p);
   for(const [i,label] of ["慢车","巡航","额定"].entries()){
     const tab=group(console,"quadrant index",[.124,.295,.012-i*.126]);
@@ -200,10 +202,24 @@ export function flightCrew(parent:T.Group,p:BadgerPaint,inside:boolean){
   box(root,p.console,[0,-.027,z-.955],[1.94,.638,.102],.042);
   box(root,p.black,[0,.678,z-.951],[1.905,.173,.121],.047);
   for(const side of [-1,1]){
-    box(root,p.lining,[side*1.032,.188,z-.041],[.127,1.039,1.87],.037);
-    box(root,p.trim,[side*.99,.671,z-.494],[.141,.097,1.036],.026);
+    box(root,p.lining,[side*1.164,.163,z-.004],[.056,.912,1.763],.024);
+    box(root,p.trim,[side*1.097,.648,z-.326],[.1,.082,1.142],.021);
   }
-  box(root,p.lining,[0,.381,z+1.95],[1.951,1.737,.066],.027);
+  // A curved pressure frame closes the upper corners behind the crew.
+  const end=sectionAt(shape.barrel as Station[],z+1.919);
+  const positions=[0.,.133,end[0]],uv=[.5,.5],indices:number[]=[];
+  for(let i=0;i<88;i++){
+    const angle=Math.PI*i/44;
+    positions.push(...sectionPoint(end,angle));
+    uv.push(.5+.5*Math.sin(angle),.5+.5*Math.cos(angle));
+    indices.push(0,i+1,(i+1)%88+1);
+  }
+  mesh(root,surface(positions,uv,indices),p.lining);
+  for(const side of [-1,1]){
+    box(root,p.console,[side*.339,.494,z+1.885],[.051,1.582,.058],.008);
+    box(root,p.wall,[side*.789,.422,z+1.885],[.644,1.206,.042],.008);
+    line(root,p.trim,[[side*.463,.086,z+1.847],[side*.468,.119,z+1.772],[side*.468,.697,z+1.772],[side*.463,.718,z+1.847]],.012,9,3);
+  }
   box(root,p.console,[0,1.374,z+.277],[.474,.117,1.653],.038);
   for(const [idx,sign] of [-1,1].entries()){
     const lateral=sign*Math.abs(shape.eye[0]);
@@ -211,30 +227,39 @@ export function flightCrew(parent:T.Group,p:BadgerPaint,inside:boolean){
     chair(station,p,inside,idx===0);
     const back=group(root,"rear station",[lateral,0,z+1.31]);
     chair(back,p,inside);
-    box(back,p.console,[0,.175,-.633],[.788,.142,.319],.02);
-    box(back,p.trim,[0,.502,-.682],[.764,.493,.108],.029);
+    const board=group(back,"rear display bank",[0,.247,0]);
+    if(inside){
+      rearFrame(back,p,sign);
+      const tray=group(back,"rear data terminal",[0,.151,-.736]);
+      keyboard(tray,p);
+    }
+    box(board,p.console,[0,.175,-.69],[.756,.142,.114],.012);
+    box(board,p.trim,[0,.502,-.682],[.764,.493,.108],.029);
     for(const flank of [-1,1]){
-      box(back,p.carbon,[flank*.179,.534,-.615],[.329,.273,.057],.014);
-      box(back,p.dark,[flank*.179,.534,-.583],[.283,.236,.01],.006);
+      box(board,p.carbon,[flank*.179,.534,-.615],[.329,.273,.057],.014);
+      box(board,p.dark,[flank*.179,.534,-.583],[.283,.236,.01],.006);
       if(inside){
         // Repeater arrangement is an estimate. The pages use actual
         // aircraft state, including the power dependency.
-        const page=named(color("#131917",.363,.097),flank<0?"checks":"alpha_g");
-        rect(back,page,[flank*.179,.534,-.576],.235,.232);
+        const region=sign<0?(flank<0?"checks":"tape"):(flank<0?"alpha_g":"eagle_repeat");
+        const page=named(color("#131917",.363,.097),region);
+        rect(board,page,[flank*.179,.534,-.576],.235,.232);
         for(const k of [-1,1])for(let j=0;j<6;j++){
-          box(back,p.rim,[flank*.179+k*.13,.443+j*.034,-.575],[.013,.022,.01],.002);
-          box(back,p.pale,[flank*.179+k*.13,.443+j*.034,-.569],[.007,.002,.001]);
+          box(board,p.rim,[flank*.179+k*.13,.443+j*.034,-.575],[.013,.022,.01],.002);
+          box(board,p.pale,[flank*.179+k*.13,.443+j*.034,-.569],[.007,.002,.001]);
         }
       }
       for(let j=-2;j<=2;j++){
-        box(back,p.rim,[flank*.179+j*.057,.359,-.613],[.044,.026,.025],.004);
+        const x=flank*.179+j*.057;
+        box(board,p.rim,[x,.359,-.613],[.051,.031,.025],.004);
+        if(inside)caption(board,["选择","增加","减小","复位","确认"][j+2],[x,.359,-.6],.037,.014);
       }
     }
     const panel=group(station,"instrument board",[0,.512,-.842]);
     panel.rotation.x=-.126;
     box(panel,p.console,[0,-.028,-.019],[.918,.558,.112],.021);
     box(panel,p.black,[0,.266,-.051],[.918,.042,.327],.019);
-    box(panel,p.carbon,[0,.231,.094],[.915,.052,.038],.011);
+    box(panel,p.carbon,[0,.254,.092],[.915,.031,.037],.009);
     display(panel,p,"primary","姿态     空速",-.28,inside);
     display(panel,p,"rpm_pair","航向     航路",0,inside);
     display(panel,p,"powerplant","发动机   左     右",.28,inside);
@@ -245,9 +270,19 @@ export function flightCrew(parent:T.Group,p:BadgerPaint,inside:boolean){
           ["rpm0","左转速",.22,120],["rpm1","右转速",.33,120]] as const)
         dial(panel,p,title,key,[x,-.209,.049],.042,hi);
       const lights=named(color("#2b3429"),"alerts");
-      rect(panel,lights,[0,-.205,.052],.254,.059);
+      // Put the annunciator strip above the screen. The yoke concealed
+      // the centre of the strip on the lower standby-instrument row.
+      box(panel,p.dark,[0,.181,.054],[.238,.057,.012],.004);
+      rect(panel,lights,[0,.181,.061],.206,.046);
+      box(panel,p.trim,[0,-.205,.042],[.262,.07,.016],.007);
+      for(let n=0;n<5;n++){
+        const x=(n-2)*.048;
+        rod(panel,p.carbon,[x,-.207,.049],[x,-.207,.077],.015,.013,14);
+        box(panel,p.pale,[x,-.201,.078],[.002,.009,.002]);
+      }
       for(let j=0;j<14;j++){
         const x=.057*(j-6.5);
+        if(Math.abs(x)<.134)continue;
         box(panel,p.trim,[x,.192,.049],[.039,.031,.012],.003);
         box(panel,p.pale,[x,.192,.056],[.012,.002,.002]);
       }
@@ -269,13 +304,7 @@ export function flightCrew(parent:T.Group,p:BadgerPaint,inside:boolean){
         box(outlet,p.trim,[0,0,0],[.245,.043,.045],.008);
         for(let k=-6;k<=6;k++)box(outlet,p.black,[k*.016,0,.024],[.009,.027,.003]);
       }
-      const shelf=group(station,"side console",[sign*.485,.187,.055]);
-      box(shelf,p.console,[0,0,0],[.276,.181,1.171],.031);
-      for(let j=0;j<7;j++)for(const edge of [-1,1]){
-        const pos:V=[edge*.051,.098,-.4+.124*j];
-        rod(shelf,p.carbon,pos,[pos[0],.126,pos[2]],.026,.025,18);
-        box(shelf,p.pale,[pos[0],.127,pos[2]+.008],[.002,.003,.023]);
-      }
+      sidePanel(station,p,sign);
     }
   }
   if(!inside)return;
@@ -286,14 +315,28 @@ export function flightCrew(parent:T.Group,p:BadgerPaint,inside:boolean){
   rod(lever,p.bare,[0,0,0],[0,-.113,.035],.013,.014,14);
   rod(lever,p.pale,[-.032,-.118,.038],[.032,-.118,.038],.035,.035,24);
   caption(central,"起 落 架",[0,.146,.065],.142,.031);
-  const lamp=named(color("#254631"),"green lights");
-  for(const [x,y] of [[0,.093],[-.041,.059],[.041,.059]])disc(central,lamp,[x,y,.069],.014,16);
+  for(const [i,[x,y]] of [[0,.093],[-.041,.059],[.041,.059]].entries()){
+    const lamp=named(color("#15231e"),"gear leg "+i);
+    rod(central,p.carbon,[x,y,.061],[x,y,.069],.021,.019,19);
+    disc(central,lamp,[x,y,.07],.012,19);
+  }
+  box(central,p.rubber,[.026,-.043,.067],[.024,.128,.009],.004);
+  caption(central,"收",[-.041,.012,.067],.017,.017);
+  caption(central,"放",[-.041,-.107,.067],.017,.017);
   const overhead=group(root,"overhead switch rack",[0,1.298,z-.057]);
   overhead.rotation.x=Math.PI*.5;
-  for(const [j,label] of ["电源","左发","右发","液压","着陆灯","滑行灯"].entries()){
+  box(overhead,p.console,[0,-.117,-.016],[.472,.783,.04],.011);
+  box(overhead,p.dark,[0,.154,.004],[.458,.122,.011],.004);
+  for(const s of [-1,1]){
+    box(overhead,p.rim,[s*.227,-.143,.006],[.009,.63,.01]);
+    for(let j=0;j<6;j++)rod(overhead,p.dark,[s*.226,.1-j*.109,.01],[s*.226,.1-j*.109,.015],.0035,.0035,10);
+    line(root,p.trim,[[s*.224,1.357,z+.564],[s*.492,1.354,z+.541],[s*.642,1.185,z+.57],[s*.697,1.014,z+.606]],.016,7,3);
+    line(root,p.rubberSeal,[[s*.187,1.408,z+.77],[s*.212,1.446,z+1.11],[s*.308,1.396,z+1.796],[s*.371,1.173,z+1.847]],.012,7,4);
+  }
+  for(const [j,label] of ["电源","左发","右发","发电机","着陆灯","滑行灯"].entries()){
     const x=(j-2.5)*.074;
-    caption(overhead,label,[x,.177,.002],.067,.022);
-    const action=["power","engine0","engine1","hydraulic","landingLights","taxiLights"][j];
+    caption(overhead,label,[x,.177,.011],.067,.022);
+    const action=["battery","engine0","engine1","generator","landingLights","taxiLights"][j];
     const toggle=group(overhead,"switch "+action,[x,.133,.009]);
     rod(toggle,p.bare,[0,0,0],[0,0,.031],.006,.009,10);
     bulb(toggle,p.pale,[0,0,.033],[.01,.01,.011]);

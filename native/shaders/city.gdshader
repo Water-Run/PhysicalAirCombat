@@ -24,7 +24,7 @@ void vertex(){
     style=UV2.x;
     seed=UV2.y;
     up=step(.53,NORMAL.y);
-    drop=smoothstep(view_range*.77,view_range,length(world.xz));
+    drop=smoothstep(view_range*.77,view_range,length(world.xz-MAIN_CAM_INV_VIEW_MATRIX[3].xz));
     VERTEX.y-=dot(world.xz,world.xz)/12742000.+drop*drop*330.;
 }
 float inside(vec2 uv,vec2 size) {

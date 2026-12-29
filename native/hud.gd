@@ -204,7 +204,7 @@ func _reflector()->void:
 
 func _draw() -> void:
     if s.is_empty() or not active:return
-    if s.id in ["J-8I","J-12","Su-15TM"]:
+    if s.id in ["J-8I","J-12","Su-15TM","Lightning-F6"]:
         _reflector()
         return
     if s.id=="MiG-29A":

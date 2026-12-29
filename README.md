@@ -1,6 +1,6 @@
 # PhysicalAirCombat
 
-[开始飞行](docs/quick-flight.md)　·　[图文手册](docs/README.md)　·　[机队与仿真基线](docs/simulation-grade.md)　·　[本版说明](docs/2026.12.29.1.md)　·　[五轮进度](docs/status.md)　·　[构建](#从源码构建)
+[开始飞行](docs/quick-flight.md)　·　[图文手册](docs/README.md)　·　[机队与仿真基线](docs/simulation-grade.md)　·　[本版说明](docs/2026.12.29.2.md)　·　[五轮进度](docs/status.md)　·　[构建](#从源码构建)
 
 PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟器。飞机在同一套受力与系统状态下运动。座舱仪表、机外活动件、声音和回放分别展示这次飞行的不同侧面。
 

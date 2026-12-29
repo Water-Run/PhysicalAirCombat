@@ -152,7 +152,7 @@ function legend(parent:T.Group,text:string,pos:V,width:number,height:number,top=
 
 const dialUnits:Record<string,string>={
   ias:"×100 km/h",alt:"×100 m",mach:"×0.1",vsi:"×10 m/s",g:"g",aoa:"°",
-  fuel:"×100 kg",volts:"V",rpm:"%",egt:"×100 °C",hyd:"bar",oil:"×10 kPa",
+  fuel:"×100 kg",volts:"V",rpm:"%",egt:"×100 °C",hyd:"bar",oil:"×10 kPa",radalt:"×100 m",clock:"min",
 };
 export function dial(parent:T.Group,p:Pick<ShenyangFinish,"black"|"blueSteel"|"glass"|"steel">,key:string,text:string,x:number,y:number,r:number,
               low:number,high:number,major=6){
@@ -164,14 +164,17 @@ export function dial(parent:T.Group,p:Pick<ShenyangFinish,"black"|"blueSteel"|"g
   face.fillStyle="#edecd8";face.font="bold 22px Noto Sans SC";face.fillText(text,0,61,125);
   face.font="bold 18px Noto Sans SC";face.fillStyle="#c1cec6";
   face.fillText(dialUnits[key.replace(/[01]$/,"")],0,87,124);
-  const count=5*major;
+  const clock=key==="clock",count=5*major;
+  const sweep=clock?360:270;
   for(let i=0;i<=count;i++){
-    const a=(i/count-.5)*Math.PI*1.5;
-    face.save();face.rotate(a);face.fillStyle=i>=count-2?"#e76649":"#edead4";
+    if(clock&&i===count)break;
+    const a=(i/count-.5)*Math.PI*sweep/180;
+    face.save();face.rotate(a);face.fillStyle=!clock && i>=count-2?"#e76649":"#edead4";
     face.fillRect(-1.6,-151,3.2,i%5===0?22:11);face.restore();
     if(i%5===0){
       face.font="bold 22px Noto Sans SC";face.fillStyle="#efeddf";
-      face.fillText(String(Math.round(low+i/count*(high-low))),Math.sin(a)*106,-Math.cos(a)*106);
+      const value=Math.round(low+i/count*(high-low));
+      face.fillText(String(clock?(value+30)%60:value),Math.sin(a)*106,-Math.cos(a)*106);
     }
   }
   const ink=named(new T.MeshStandardMaterial({map:texture(face),roughness:.64}),"engraving");
@@ -182,8 +185,8 @@ export function dial(parent:T.Group,p:Pick<ShenyangFinish,"black"|"blueSteel"|"g
     const at:V=[s*r*.96,t*r*.96,.004];
     rod(unit,p.steel,[at[0],at[1],0],at,.0024,.0025,8);
   }
-  unit.userData.pointers=[{key,x:0,y:0,z:.011,r,lo:low,hi:high,mech:["ias","alt","g","vsi"].includes(key),
-    cyclic:false,sweep:270,dual:false}];
+  unit.userData.pointers=[{key,x:0,y:0,z:.011,r,lo:low,hi:high,mech:clock||["ias","alt","g","vsi"].includes(key),
+    cyclic:clock,sweep,dual:false}];
 }
 
 export function scope(parent:T.Group,p:Pick<ShenyangFinish,"black"|"blueSteel"|"glass">,tag:string,x:number,y:number,r:number){

@@ -2,7 +2,7 @@
 // One framed transparency and two copies of the same physical aperture:
 // model coordinates on the airframe and eye coordinates on the flight deck.
 import * as T from "three";
-import {box,bulb,disc,group,lerp,line,loft,quad,rod,sectionPoint,smooth,station,
+import {box,bulb,disc,group,lerp,line,loft,mesh,rod,sectionPoint,smooth,station,surface,
   type V,type Station} from "./geometry";
 import {openWell} from "./bays";
 import {smoothLoft} from "./sections";
@@ -10,48 +10,56 @@ import {flightCrew,retainers} from "./flight_crew";
 import type {MirageFinish} from "./mirage_finish";
 import type {Animate} from "./mechanics";
 import shell from "../../data/shells/Mirage-2000-5.json";
-const hood=smoothLoft(shell.hood.map(([z,w,b,t])=>[z,w,2*b-t,t] as Station),6);
+// The drawing supplies the outside crown. Use one fair sill and one
+// rake function for both copies of the glazing and for every frame seam.
+const barrel=smoothLoft(shell.barrel as Station[],5);
+const sill=(z:number)=>.061+.023*(z+5.611)+.027*smooth((z+4.42)/1.18);
+const crown=shell.hood.map(([z,w,,t])=>[z,w,2*sill(z)-t,t] as Station);
+crown.push([-3.267,.377,2*sill(-3.267)-.714,.714]);
+const hood=smoothLoft(crown,7);
 const pivot:V=[0,.629,-3.236];
-const bow=-4.388;
+const bow=-4.40;
+const rake=(y:number,z:number)=>.302*(y-sill(z))*(1.-smooth((z-bow)/1.121));
 const rim=(row:Station,a:number):V=>{
   const [x,y,z]=sectionPoint(row,a);
-  const rake=.418*Math.max(0.,y-.146)*(1.-smooth((Math.abs(z-bow)-.07)/.783));
-  return [x,y,z-rake];
+  return [x,y,z-rake(y,z)];
 };
+export const mirageSill=(z:number):V=>rim(station(hood,z),Math.PI*.5);
 const rise:V=[0,.143,-.013],tilt=.811;
 
 export function mirageGlass(parent:T.Group,p:MirageFinish,inside:boolean,skin?:T.Mesh):Animate{
   const eye:V=inside?shell.eye as V:[0,0,0];
   const root=group(parent,"pressure rail",[-eye[0],-eye[1],-eye[2]]);
-  if(skin)openWell(skin,[[-.304,-.23,-5.182],[.304,.421,-3.43]]);
+  if(skin)openWell(skin,[[-.36,-.23,-5.305],[.36,.421,-3.373]],false,undefined,undefined,[
+    (x,z)=>Math.abs(x)-(.202+(z+5.305)*.21)]);
   const wind=group(root,"fixed windshield");
   const bearing=group(root,inside?"canopy arch":"canopy hinge",pivot);
   bearing.userData.motion={release_guide:rise,tilt};
   const bubble=group(bearing,"moving canopy",[-pivot[0],-pivot[1],-pivot[2]]);
-  const fixed=[...hood.filter(row=>row[0]<bow-.032),station(hood,bow-.032)];
-  const opening=[station(hood,bow+.027),...hood.filter(row=>row[0]>bow+.027)];
+  const fixed=[...hood.filter(row=>row[0]<bow-.022),station(hood,bow-.022)];
+  const opening=[station(hood,bow+.023),...hood.filter(row=>row[0]>bow+.023)];
   const arch=(node:T.Group,row:Station,thick:number,seal=false)=>{
     const loop=Array.from({length:61},(_,j)=>rim(row,(j/60-.5)*Math.PI));
-    line(node,p.rubberBlack,loop,thick+.0021,12,1);
-    line(node,inside?p.canopy:p.slate,loop.map(([x,y,z])=>[x*1.026,y+.012,z+.001]),thick,10,1);
+    line(node,p.rubberBlack,loop,thick+.0018,12,1);
+    line(node,inside?p.canopy:p.slate,loop.map(([x,y,z])=>[x*1.023,y+.008,z+.001]),thick,10,1);
     if(seal)line(node,p.seal,loop.map(([x,y,z])=>[x*1.011,y+.012,z-.021]),.0042,6,1);
   };
   for(const [node,rows,moving]of [[wind,fixed,false],[bubble,opening,true]] as const){
     const shade=p.glass.clone();
-    shade.opacity=inside?(moving?.048:.063):(moving?.308:.399);
+    shade.opacity=inside?(moving?.048:.063):(moving?.247:.293);
     shade.color.set(moving?"#828c93":"#738895");
     shade.side=inside?T.BackSide:T.DoubleSide;
     const pane=loft(node,shade,rows,52,[-Math.PI/2,Math.PI/2]);
     const pos=pane.geometry.attributes.position;
     for(let j=0;j<pos.count;j++){
       const y=pos.getY(j),z=pos.getZ(j);
-      pos.setZ(j,z-.418*Math.max(0.,y-.146)*(1.-smooth((Math.abs(z-bow)-.07)/.783)));
+      pos.setZ(j,z-rake(y,z));
     }
     pane.geometry.computeVertexNormals();
     for(const side of [-1,1]){
       const base=rows.map(row=>rim(row,side*Math.PI*.5));
-      line(node,p.rubberBlack,base,.019,10,1);
-      line(node,inside?p.cockpit:p.upper,base.map(([x,y,z])=>[x*1.028,y+.008,z]),.0175,10,1);
+      line(node,p.rubberBlack,base,.009,10,1);
+      line(node,inside?p.cockpit:p.upper,base.map(([x,y,z])=>[x*1.011,y+.003,z]),.0075,10,1);
       if(!inside)retainers(node,base,side,.029);
       if(moving){
         const lock=rows.map(row=>rim(row,side*(1.52-.061*smooth((row[0]-bow)*7))));
@@ -63,24 +71,37 @@ export function mirageGlass(parent:T.Group,p:MirageFinish,inside:boolean,skin?:T
       }
     }
   }
-  arch(wind,fixed.at(-1)!,.025);
-  arch(bubble,opening[0],.021);
+  arch(wind,fixed.at(-1)!,.0205);
+  arch(bubble,opening[0],.022);
   arch(bubble,opening.at(-1)!,.022,true);
   // The front windscreen is uninterrupted across the central optical axis.
   for(const s of [-1,1]){
     const edge=hood.map(row=>rim(row,s*Math.PI*.5));
-    for(let i=1;i<edge.length;i++){
-      const strip=(j:number,k:number):V=>{
-        const [x,y,z]=edge[j];
-        const blend=lerp(1.008,1.113,smooth((z+5.614)*2.033));
-        return [x*(k?blend:.983),y-(k?.331:.037),z];
-      };
-      const row:[V,V,V,V]=[strip(i-1,0),strip(i-1,1),strip(i,1),strip(i,0)];
-      if(s>0)row.reverse();
-      quad(root,inside?p.cockpit:p.upper,row);
+    // Loft to the local fuselage, easing the chine into the outer shell.
+    // The former two parallel tubes and one vertical skirt left daylight
+    // above the hump of the pressure frame on a front-quarter view.
+    const points:number[]=[],indices:number[]=[],uv:number[]=[];
+    const count=9;
+    for(const [i,[x,y,z]] of edge.entries()){
+      const [,width,bottom,top]=station(barrel,z);
+      const y1=Math.min(y-.036,top-lerp(.054,.366,smooth((z+5.6)/.98)));
+      const at=(q:number)=>width*Math.sqrt(Math.max(0.,1.-((q-.5*(top+bottom))/(.5*(top-bottom)))**2));
+      for(let k=0;k<=count;k++){
+        const u=k/count;
+        const v=lerp(y-.002,y1,u);
+        const left=Math.abs(x)-at(y-.002);
+        const radius=at(v)+lerp(left,-.009,smooth(u))+.006*Math.sin(Math.PI*u);
+        points.push(s*radius,v,z);
+        uv.push((z+5.611)/2.344,u);
+        if(!i||!k)continue;
+        const n=i*(count+1)+k,a=n-count-1;
+        if(s>0)indices.push(a-1,n-1,n,a-1,n,a);
+        else indices.push(a-1,n,n-1,a-1,a,n);
+      }
     }
-    line(root,p.rubberBlack,edge.map(([x,y,z])=>[x*.944,y-.053,z]),.019,8,1);
-    line(root,inside?p.canopy:p.slate,edge.map(([x,y,z])=>[x*1.004,y-.071,z]),.018,8,1);
+    mesh(root,surface(points,uv,indices),inside?p.cockpit:p.upper).name="formed sill return";
+    line(root,p.rubberBlack,edge.map(([x,y,z])=>[x*.99,y-.014,z]),.0095,8,1);
+    line(root,inside?p.canopy:p.slate,edge.map(([x,y,z])=>[x*1.01,y-.023,z]),.008,8,1);
     // Keep the fixed bracket on the lifting bow and the complete box
     // on a separate gimbal. Its local +Z points toward the observer.
     const view=group(bubble,"mirror support",[s*.249,.511,-4.381]);
@@ -135,19 +156,6 @@ export function mirageCrew(nose:T.Group,p:MirageFinish){
         rod(seat,k%4===1?p.steel:p.cream,[s*.301+i*.021,-.389,z],[s*.301+i*.021,-.378,z-.004],.004,.003,6);
     }
   }
-  const cover=group(seat,"instrument hood",[0,-.244,-.639]);
-  box(cover,p.canopy,[0,-.116,-.009],[.557,.269,.166],.033);
-  box(cover,p.rubberBlack,[0,-.009,-.042],[.519,.053,.183],.021);
-  for(const s of [-1,1]){
-    box(cover,p.display,[s*.192,-.102,.092],[.162,.159,.032],.012);
-    box(cover,p.visor,[s*.192,-.102,.112],[.137,.143,.008],.004);
-    for(let i=-2;i<=2;i++)box(cover,p.steel,[s*.192+i*.029,-.021,.118],[.018,.009,.011]);
-  }
-  box(cover,p.canopy,[0,.019,.02],[.241,.159,.198],.018);
-  box(cover,p.visor,[0,.019,.127],[.183,.128,.021],.008);
-  const glass=p.glass.clone();glass.color.set("#649f9d");glass.opacity=.357;
-  box(cover,glass,[0,.207,-.004],[.219,.198,.008],.003).rotation.x=.272;
-  for(const s of [-1,1])rod(cover,p.canopy,[s*.119,.086,-.022],[s*.105,.297,.021],.011,.007,12);
   const grip=group(seat,"central grip",[.022,-.459,-.336]);
   rod(grip,p.trim,[0,-.196,.059],[0,.026,-.007],.023,.014);
   bulb(grip,p.canopy,[0,.034,-.012],[.031,.056,.029]);

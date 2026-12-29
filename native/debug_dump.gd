@@ -35,6 +35,36 @@ static func _completed(path:String)->bool:
     var source:=FileAccess.open(path,FileAccess.READ)
     return source!=null and source.get_length()==end.bytes and source.get_32()==TAPE.MAGIC
 
+# Only the recorder's own flat directory can supply snapshots. Never
+# accept an absolute path from the console, a connected tool or a UI label.
+static func _candidate(folder:DirAccess,filename:String)->bool:
+    return folder!=null and filename.begins_with("flight-") and filename.get_extension()=="acr" and \
+        filename.is_valid_filename() and filename==filename.get_file() and not folder.is_link(filename) and \
+        not folder.is_link(filename.get_basename()+".jsonl")
+
+static func recordings()->Array:
+    var dir:=DirAccess.open(ROOT)
+    var rows:=[]
+    if dir==null:return rows
+    for filename in dir.get_files():
+        if not _candidate(dir,filename):continue
+        var path:=ROOT.path_join(filename)
+        if not _completed(path):continue
+        var src:=FileAccess.open(path,FileAccess.READ)
+        if src==null:continue
+        var bytes:=_header(src)
+        if bytes.is_empty():continue
+        var head:Dictionary=JSON.parse_string(bytes.get_string_from_utf8())
+        var stamp:=str(head.get("created",filename.substr(7,19)))
+        if stamp.length()>=19:stamp=stamp.substr(0,10)+"  "+stamp.substr(11,8).replace("-",":")
+        rows.append({"recording":filename,"date":stamp,"aircraft":str(head.config.get("aircraft","—")),
+            "bytes":src.get_length(),"hz":int(head.get("hz",0)),"version":str(head.get("version","")),
+            "modified":FileAccess.get_modified_time(path)})
+    rows.sort_custom(func(a,b):
+        if a.modified!=b.modified:return a.modified>b.modified
+        return a.recording.naturalnocasecmp_to(b.recording)>0)
+    return rows
+
 static func latest(tape:RefCounted=null)->String:
     var active:=tape as TAPE
     if active!=null and not active.template.is_empty():
@@ -51,7 +81,7 @@ static func latest(tape:RefCounted=null)->String:
     var time:=-1
     for i in range(names.size()-1,-1,-1):
         var name:=names[i]
-        if not name.begins_with("flight-") or name.get_extension()!="acr":continue
+        if not _candidate(dir,name):continue
         var path:=folder.path_join(name)
         var stamp:=FileAccess.get_modified_time(path)
         if stamp<time or (stamp==time and name.naturalnocasecmp_to(best.get_file())<=0):continue
@@ -126,15 +156,23 @@ static func _failure(reason:String)->Dictionary:
     return {"ok":false,"path":"","error":reason}
 
 static func export_latest(tape:RefCounted=null)->Dictionary:
+    return snapshot(tape,"")
+
+static func snapshot(tape:RefCounted,recording:String)->Dictionary:
     var active:=tape as TAPE
+    var selected:=""
+    if not recording.is_empty():
+        if not _candidate(DirAccess.open(ROOT),recording):return _failure("请选择飞行记录列表中的文件。")
+        selected=ProjectSettings.globalize_path(ROOT).path_join(recording)
+        if not _completed(selected):return _failure("这条记录已移走或尚未写完，请刷新列表。")
     var tick:=-1
     var bytes:=-1
-    if active!=null and active.running:
+    if selected.is_empty() and active!=null and active.running:
         active.sync_writer()
         if not active.error.is_empty():return _failure(active.error)
         tick=active.last_tick
         bytes=active.bytes_written
-    var path:=latest(tape)
+    var path:=latest(tape) if selected.is_empty() else selected
     if path.is_empty():return _failure("暂无可导出的飞行记录。")
     var source:=FileAccess.open(path,FileAccess.READ)
     if source==null:return _failure("无法读取飞行记录。")

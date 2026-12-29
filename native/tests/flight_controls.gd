@@ -100,6 +100,10 @@ func verify()->void:
         var index:=tunes.primary
         tunes.choose("strait")
         check(tunes.primary==index and tunes.selected==key,"map replaced track")
+    tunes.choose(AUDIO.LOBBY)
+    check(tunes.selected==AUDIO.LOBBY and tunes.decks[tunes.primary].stream.get_length()>18.,"lobby cue")
+    tunes.choose("F-20")
+    check(tunes.selected=="F-20","return from lobby")
     tunes.flush()
     tunes.free()
     await create_timer(.28).timeout

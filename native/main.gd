@@ -654,8 +654,8 @@ func _preview(model:String,view:int,prepared:=false) -> void:
         field_spinner.move_to_front()
         return
     var preserve:=home.section==0 and model==preview_model and is_instance_valid(flight) and flight.visible
-    # Secondary previews and geography never select a new soundtrack.
-    menu_audio.choose(selection.aircraft)
+    # The room uses a separate theme. A chart or manual leaves the selection alone.
+    menu_audio.choose(menu_audio.LOBBY if home.section==1 else selection.aircraft)
     if flight!=null:
         flight.hide()
         flight.camera.current=false

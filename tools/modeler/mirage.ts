@@ -10,6 +10,8 @@ import {openWell,handed,wingBottomY,stationBottomY} from "./bays";
 import type {JetPose,Animate} from "./mechanics";
 import {axialCore,jetPipe} from "./axial";
 import {mirageGlass,mirageCrew} from "./mirage_glass";
+import {mirageCowl} from "./mirage_cockpit";
+import {mirageInlet} from "./mirage_inlet";
 import {mirageNose,mirageMain} from "./mirage_gear";
 import {MirageFinish,bodyUV,finUV,planDepth} from "./mirage_finish";
 import shell from "../../data/shells/Mirage-2000-5.json";
@@ -56,51 +58,6 @@ function noseFittings(nose:T.Group,p:MirageFinish){
       box(stripe,p.seal,[x+s*.011,y,z-.093+j*.092],[.009,.021,.079],.004);
     }
   }
-}
-
-function diffuser(parts:T.Group[],p:MirageFinish,s:number){
-  const profile=inlet.map(([z,w,b,t,x,k])=>[z,w,b,t,s*x!,k] as Station);
-  const row=profile[0];
-  for(const [from,to,part] of [[row[0],front,1],[front,.276,0]]){
-    const rows=[station(profile,from),...profile.filter(q=>q[0]>from&&q[0]<to),station(profile,to)];
-    const fair=group(parts[part],"intake collar");
-    loft(fair,p.diffuser[s>0?1:0],rows,64,undefined,undefined,[-3.364,.276]);
-    for(const z of [from+.051,from+.089,to-.041])hoop(fair,p.ink,station(profile,z),.0028,-Math.PI,Math.PI,42);
-  }
-  const duct=group(parts[1],"intake duct");
-  const outer:Station[]=[row,[-3.378,.367,-.638,.182,s*.66,.842],[-3.38,.363,-.634,.178,s*.66,.842],
-    [-3.366,.353,-.629,.172,s*.661,.842]];
-  loft(duct,p.alloy,outer,64);
-  // The opaque back of each turn is seen through the front lip.
-  const passage:Station[]=[outer.at(-1)!,[-3.23,.326,-.594,.139,s*.684,.848],
-    [-2.982,.31,-.561,.13,s*.677,.852],[-2.726,.289,-.539,.124,s*.69,.888]];
-  loft(duct,p.cavity,smoothLoft(passage,5).reverse(),52);
-  const mouth=disc(duct,p.cavity,[s*.69,-.207,-2.722],1,50);
-  mouth.scale.set(.302,.355,1);mouth.rotation.y=Math.PI;
-  for(const z of [-3.317,-3.179,-2.977])hoop(duct,p.trim,station(passage,z),.0033);
-  // Semi-cone: the inboard half is buried inside the splitter.
-  const cone=group(parts[1],"intake cone");
-  cone.userData.side=s;cone.userData.extension=.181;
-  const ramp:Station[]=[[-3.807,.008,-.263,-.247,s*.542],[-3.738,.043,-.29,-.21,s*.538],
-    [-3.349,.202,-.456,-.037,s*.542],[-3.082,.219,-.474,-.027,s*.545],[-2.917,.179,-.438,-.059,s*.559]];
-  loft(cone,p.slate,smoothLoft(ramp,6),52);
-  hoop(cone,p.ink,ramp[2],.0052);
-  bulb(cone,p.steel,[s*.542,-.255,-3.804],[.011,.011,.019],12);
-  const plate=group(parts[1],"splitter");
-  loft(plate,p.upper,[[-3.48,.007,-.542,.204,s*.525],[-3.365,.009,-.624,.187,s*.54],
-    [-3.147,.018,-.571,.177,s*.551],[-2.768,.011,-.479,.137,s*.551]],28);
-  const blade=group(parts[1],"intake strake");
-  const rows:Rib[]=[[.889,-3.285,-2.391,.007,.065],[1.044,-3.219,-2.531,.02,.051],
-    [1.179,-3.115,-2.693,.039,.034],[1.253,-3.026,-2.769,.052,.021]];
-  foil(blade,p.upper,rows,s,{uvScale:1.28});
-  bulb(blade,p.slate,[s*1.246,.052,-2.899],[.021,.009,.083],14);
-  box(blade,p.trim,[s*.958,.065,-2.897],[.033,.082,.244],.012);
-  box(blade,p.warning,[s*.979,.063,-2.897],[.011,.047,.209],.005);
-  const throat=group(parts[0],"intake duct");
-  const trunk:Station[]=[[-2.49,.29,-.54,.115,.675*s],[-1.688,.312,-.521,.162,.514*s],
-    [-1.226,.286,-.446,.19,.454*s],[-.663,.273,-.291,.243,.403*s],
-    [.359,.257,-.226,.289,.281*s],[1.216,.231,-.248,.35,.204*s]];
-  loft(throat,p.trim,smoothLoft(trunk,5),32);
 }
 
 function powerplant(parts:T.Group[],p:MirageFinish){
@@ -247,9 +204,10 @@ export class Mirage{
     }
     this.actions.push(mirageGlass(nose,p,false,fore));
     mirageCrew(nose,p);
+    mirageCowl(nose,p,false);
     mirageNose(nose,fore,hull,this.parts[13],p,this.actions);
     for(const [i,s]of [-1,1].entries()){
-      diffuser(this.parts,p,s);
+      mirageInlet(this.parts,p,s);
       this.delta(i,s,barrel);
     }
     powerplant(this.parts,p);

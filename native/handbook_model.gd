@@ -97,7 +97,7 @@ const TERMS:={
     "助推时长":["助推時間","Boost duration"],"伞面面积":["傘面積","Canopy area"],
     "伞绳长度":["傘繩長度","Suspension lines"],"KS-4 · 拟合":["KS-4 · 擬合","KS-4 model"],
     "概览":["概覽","Overview"],"参数":["參數","Data"],"机体":["機體","Airframe"],
-    "发动机":["發動機","Engines"],"雷达":["雷達","Radar"],"救生":["救生","Escape"],
+    "发动机":["發動機","Engines"],"雷达":["雷達","Radar"],"传感器":["感測器","Sensors"],"救生":["救生","Escape"],
     "挂载":["掛載","Stores"],"试算":["試算","Performance"],"接地":["接地","Landing"],
     "原理":["原理","Principle"],"转子":["轉子","Rotors"],"适用机型":["適用機型","Aircraft"],
     "其他挂载":["其他掛載","Other stores"],"演示":["演示","Demo"],"充填":["充填","Fuel"],
@@ -138,7 +138,7 @@ func _action(i:int)->void:
     open_section.call(i)
 
 func _actions(titles:Array)->void:
-    var total:=titles.size()-(1 if titles.back()=="历史" else 0)
+    var total:=titles.size()
     var primary:=minf(168.,span*.25)
     var open:=C.button(self,B.words("模型","模型","Model"),margin,8.,primary,42.,
         _action.bind(-1),"primary","cube" if primary>146. else "",16)

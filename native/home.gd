@@ -7,7 +7,7 @@ const TASK=preload("res://mission_types.gd")
 const START_PROFILE=preload("res://start_profile.gd")
 const MISSION:=TASK.CN
 const WEATHER:=["晴空","疏云","阴天","阵雨","强对流","台风"]
-const STORES:=["混合训练挂载","近程训练挂载","对地训练挂载","无外挂"]
+const STORES:=["标准制空","近距制空","对地挂载","无外挂"]
 const INVENTORY=preload("res://aircraft_inventory.gd")
 # Older command tools may ask for the fallback before a catalogue exists.
 # No unverified pilot id is available at that point.
@@ -940,26 +940,63 @@ func _about_settings(x:float,w:float,half:float)->void:
     C.label(page,"GPL v3+    ·    地图数据 © OpenStreetMap 贡献者 · ODbL 1.0",x,550.,w,28.,14,C.MUTED)
 
 func _data_settings(x:float,w:float,half:float)->void:
-    var export_tool=preload("res://debug_dump.gd")
-    var latest:String=export_tool.latest(record_source) if export_tool!=null else ""
-    _field_title("最近飞行记录",x,165.,w)
-    var file:=C.label(page,"暂无记录，完成一次本地飞行后可导出。" if latest.is_empty() else latest.get_file(),
-        x,197.,w,39.,18,C.INK,2)
-    file.tooltip_text=latest
-    var note:=C.label(page,"导出一份独立的 .acr 调试记录，保留原记录。文件只保存在本机。",x,247.,w,57.,16,C.MUTED)
-    note.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    var status:=C.label(page,"",x,375.,w,60.,16,C.PALE)
+    var entries:=preload("res://debug_dump.gd").recordings()
+    var query:=LineEdit.new()
+    query.name="FlightFilter"
+    query.placeholder_text="搜索日期、机型或文件名"
+    query.clear_button_enabled=true
+    C.place(page,query,x,165.,w-132.,42.)
+    C.button(page,"刷新",x+w-126.,165.,126.,42.,func():redraw_page(),"secondary","renew",16)
+    var title:=C.label(page,"",x,222.,w,23.,15,C.MUTED)
+    var picker:=C.field(page,[],0,x,251.,w,44.,Callable())
+    picker.name="FlightRecord"
+    var current:=C.label(page,"",x,300.,w,33.,14,C.MUTED,2)
+    var status:=C.label(page,"",x,403.,w,48.,15,C.PALE)
     status.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    var button:=C.button(page,"导出最近飞行 Dump",x,310.,half,48.,func():
-        var result:Dictionary=await dsh.commands.dispatch("export_flight_dump",{},"ui")
-        status.text="已导出   "+str(result.get("path","")).get_file() if result.get("ok",false) else str(result.get("error","导出失败"))
-        status.tooltip_text=result.get("path",""),"primary","arrow--right",16)
-    button.disabled=latest.is_empty() or not is_instance_valid(dsh)
+    var button:=C.button(page,"导出所选飞行 Dump",x,344.,half,46.,Callable(),"primary","arrow--right",16)
     button.name="ExportFlightDump"
-    C.button(page,"打开导出目录",x+half+16.,310.,half,48.,_local_folder.bind("user://exports"),"secondary","launch",16)
-    C.divider(page,x,449.,w)
-    C.button(page,"原始飞行记录",x,469.,half,46.,_local_folder.bind("user://dumps"),"default","launch",16)
-    C.button(page,"本机截图",x+half+16.,469.,half,46.,_local_folder.bind("user://captures"),"default","launch",16)
+    var select_record:=func(idx:int):
+        status.text=""
+        current.text="" if idx<0 else str(picker.get_item_metadata(idx))
+        current.tooltip_text=current.text
+        button.disabled=idx<0 or not is_instance_valid(dsh)
+        if idx>=0:C.fit_choice(picker,17)
+    picker.item_selected.connect(select_record)
+    var search:=func(q:String):
+        var keep:=current.text
+        picker.clear()
+        var pos:=0
+        q=q.strip_edges().to_lower()
+        for item in entries:
+            var line:="%s   /   %s   /   %s   /   %d Hz"%[item.date,item.aircraft,String.humanize_size(int(item.bytes)),item.hz]
+            if not q.is_empty() and not (line+" "+item.recording+" "+item.version).to_lower().contains(q):continue
+            if item.recording==keep:pos=picker.item_count
+            picker.add_item(line)
+            picker.set_item_metadata(picker.item_count-1,item.recording)
+            picker.set_item_tooltip(picker.item_count-1,item.recording)
+        title.text="飞行记录    %d / %d    ·    最新在前"%[picker.item_count,entries.size()]
+        picker.disabled=picker.item_count==0
+        if picker.disabled:
+            picker.text="尚无完整记录" if entries.is_empty() else "没有匹配的记录"
+            select_record.call(-1)
+        else:
+            picker.select(pos)
+            select_record.call(pos)
+    query.text_changed.connect(search)
+    search.call("")
+    button.pressed.connect(func():
+        if current.text.is_empty():return
+        button.disabled=true
+        var result:Dictionary=await dsh.commands.dispatch("export_flight_dump",{"recording":current.text},"ui")
+        if not is_instance_valid(status):return
+        status.text="已导出   "+str(result.get("path","")).get_file() if result.get("ok",false) else str(result.get("error","导出失败"))
+        status.tooltip_text=result.get("path","")
+        button.disabled=picker.disabled)
+    C.button(page,"打开导出目录",x+half+16.,344.,half,46.,_local_folder.bind("user://exports"),"secondary","launch",16)
+    C.divider(page,x,459.,w)
+    C.button(page,"原始飞行记录",x,478.,half,44.,_local_folder.bind("user://dumps"),"default","launch",16)
+    C.button(page,"本机截图",x+half+16.,478.,half,44.,_local_folder.bind("user://captures"),"default","launch",16)
+    C.label(page,"导出会在本机创建一份独立的 .acr 调试记录，保留原件。",x,531.,w,35.,15,C.MUTED)
 
 func _local_folder(path:String)->void:
     var directory:=ProjectSettings.globalize_path(path)

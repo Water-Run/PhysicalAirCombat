@@ -5,6 +5,8 @@ extends MeshInstance3D
 const GROUND=preload("res://shaders/ground.gdshader")
 const GEO=preload("res://geo.gd")
 const CIVIL=preload("res://civil_pages.gd")
+const WATER_WINDOW=preload("res://water_window.gd")
+var use_water_cells:=false
 var provider:RefCounted
 var data_root:String
 var ground_material:=ShaderMaterial.new()
@@ -229,6 +231,8 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     woodland=WOODLAND.new()
     woodland.setup(compact)
     add_child(woodland)
+    # The fallback material already fills the mobile sampler budget.
+    use_water_cells=paged_civil and RenderingServer.get_current_rendering_method()=="forward_plus"
     _commit(pages.tiles)
     corridors.open(root,ground_material,compact)
     if corridors.poll(geo,origin,true)<0:return false
@@ -242,7 +246,7 @@ func _street_map()->void:
     var delta:=Vector2(origin)-Vector2(street_origin+Vector2i(0,3))/8.
     ground_material.set_shader_parameter("street_map",Vector4(delta.x,delta.y,8./3.,-8./3.))
 
-static func _nearby(root:String,tile:Vector2i,low:bool)->Dictionary:
+static func _nearby(root:String,tile:Vector2i,low:bool,water_cells:=false)->Dictionary:
     # Replace all the small-scale maps in one transaction. Adjacent
     # shore and street pixels must use the same geographic window.
     var images:={}
@@ -253,6 +257,10 @@ static func _nearby(root:String,tile:Vector2i,low:bool)->Dictionary:
         var img:=CIVIL.read(target,layer[2],tile,low)
         if img==null:return {}
         images[layer[0]]=img
+    if water_cells:
+        var coverage:=WATER_WINDOW.read(root+"/city/metro.water",tile)
+        if coverage==null:return {}
+        images["water_cells"]=coverage
     return images
 
 func _streets(geo:GEO,exact:bool)->int:
@@ -271,6 +279,7 @@ func _streets(geo:GEO,exact:bool)->int:
         if street_request==target:
             street_origin=target
             ground_material.set_shader_parameter("has_grounds",mask.has("grounds"))
+            if use_water_cells:ground_material.set_shader_parameter("has_water_cells",mask.has("water_cells"))
             for key in mask:
                 var tex:=ImageTexture.create_from_image(mask[key])
                 if key=="tree_clearance":tree_clearance=tex
@@ -281,7 +290,7 @@ func _streets(geo:GEO,exact:bool)->int:
         return 1
     street_request=target
     street_worker=Thread.new()
-    var load_mask:=_nearby.bind(data_root,target,compact)
+    var load_mask:=_nearby.bind(data_root,target,compact,use_water_cells)
     if street_worker.start(load_mask,Thread.PRIORITY_LOW)!=OK:
         street_worker=null
         return -1

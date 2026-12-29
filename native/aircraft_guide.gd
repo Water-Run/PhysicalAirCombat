@@ -16,14 +16,14 @@ var experiment_root:=""
 var lab_values:={"altitude":2000.,"speed":200.,"fuel":75.,"load":1.}
 var lab_readings:Dictionary={}
 var lab_sliders:Dictionary={}
-const TITLES:=["概览","机体","发动机","雷达","救生"]
+const TITLES:=["概览","机体","发动机","传感器","救生"]
 const SYMBOLS:=["plane","cube","power","connection-signal","pilot"]
 const MODELS:={
     "Su-15TM":[
         "苏霍伊 · 苏-15TM 酒壶-F 红 16 号","双发全天候截击机",
         "两侧的矩形进气口向外微倾。绿色机鼻下垂，座舱盖向后滑动。长前支柱装有两个并排的小轮，主轮向内收进翼根。",
         "加力涡喷","两台 R-13-300 并排安装。放下襟翼时，压气机可以向同侧机翼供气。对照两侧的转速、引气量、襟翼和载荷，可以看到单台动力变化的影响。",
-        "台风-M","机载脉冲雷达","圆形显示器在主仪表板上方。小块反射玻璃只显示通电的光学分划。展台中的天线和机内回波来自游戏通用系统。"],
+        "台风-M","机载脉冲雷达","圆形显示器在主仪表板上方。小块反射玻璃只显示通电的光学分划。展台中的天线和机内回波来自模拟器的通用系统。"],
     "An-22":[
         "安东诺夫 · 安-22A 安泰 UR-09307","四发涡桨重型运输机",
         "从机鼻可以看见两层风挡。领航员坐在较低的一层，两名驾驶员在上面。机身两侧的整流罩各容纳三条双轮主支柱，双垂尾落在平尾上。",
@@ -61,7 +61,7 @@ const MODELS:={
         "未装火控雷达","基础型","本条目对应早期 F-5A。后来的 F-5E 增加了火控雷达，机鼻外形和机内设备也随之改变。"],
     "J-12":[
         "南昌 · 歼-12","单发轻型战斗机原型机",
-        "从正前方看，中央锥和唇口围出一圈进气通道。转到前上方，两侧低置后掠翼各有一道短翼刀。改进原型采用 145 号展机的银色涂装。座舱仪表位置按同年代机型推定。翼下两处可选挂架上的 PL-2 是同时期游戏替代件，具体实装弹型未证实。",
+        "从正前方看，中央锥和唇口围出一圈进气通道。转到前上方，两侧低置后掠翼各有一道短翼刀。改进原型采用 145 号展机的银色涂装。座舱仪表位置按同年代机型推定。翼下两处可选挂架上的 PL-2 是同时期模拟用替代件，具体实装弹型未证实。",
         "加力涡喷","单台涡喷-6B 安装在后机身，空气经机头进气口进入。缩短进气道和减少设备是这架小型原型机的布局特点。",
         "未装火控雷达","原型机","机头的圆形开口用来进气。前伸的细长探管用于采集气流参数，没有为大型机载搜索天线预留雷达罩。"],
     "J-8I":[
@@ -202,7 +202,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
             ["pilot","座椅参考",seat.label],["cube","座椅质量","%.0f kg"%seat.mass],
             ["arrow--up-right","离轨速度","%.1f m/s"%seat.rail],["power","助推时长","%.3f s"%seat.boost],
             ["layers","伞面面积","%.1f m²"%seat.canopy],["expand-all","伞绳长度","%.1f m"%seat.lines]],
-            "数值均为游戏拟合。姿态、净空、气压和结构损伤共同影响结果，不能用作实机救生依据。"])
+            "数值均为模拟拟合。姿态、净空、气压和结构损伤共同影响结果，不能用作实机救生依据。"])
     elif a.has("crew_eyes"):
         sections.append(["驾驶员和领航员分别在上、下两层。机组成员按各自座位所在处的受力和舱内状态记录过载与伤情。",[
             ["pilot","机组控制","AI"],["plane","机型类别",d[1]],["pilot","模拟机组",BOOK.words("%d 人","%d 人","%d")%(a.crew_eyes.size()+1)],["power","座椅","固定座椅"]]])
@@ -277,9 +277,6 @@ func _antei_text()->void:
 func _finish_aircraft(code:String)->void:
     story_code=code
     finish(ARCHIVE.aircraft(code,LABELS.locale))
-    # Preserve the stable tab key used for navigation and saved reader state.
-    if not history.is_empty():
-        tabs.back().text="历史" if LABELS.locale=="zh_CN" else "歷史" if LABELS.locale=="zh_TW" else "History"
 
 func _still()->Texture2D:
     return PHOTO.texture(story_code)

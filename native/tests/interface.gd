@@ -521,11 +521,12 @@ func _fighter_route(ID:String)->void:
         if not qa.ensure(deck.mirage_panel and deck.displays.size()==4 and deck.needles.size()==10 and
             deck.luminous!=null and deck.luminous.visible,"2000-5 optical and instrument bindings"):return
     if ID=="H-6N":
-        if not qa.ensure(deck.badger_panel and deck.metric and deck.displays.size()==12 and deck.needles.size()==8,"two flight stations"):return
+        if not qa.ensure(deck.badger_panel and deck.metric and deck.displays.size()==12 and deck.needles.size()==8 and deck.leg_lamps.size()==3,"two flight stations"):return
         if not qa.ensure(app.frame.state.crew.size()==4 and app.frame.own.motors.size()==2,"Badger crew and engine channels"):return
     elif ID=="B-52H":
         if not qa.ensure(deck.strato_panel and deck.collimator==null and deck.displays.size()==12 and
-                deck.needles.size()==53 and app.frame.own.escape.available and app.frame.state.crew.size()==5 and
+                deck.needles.size()==53 and deck.strato_lamps.size()==18 and app.frame.own.escape.available and
+                app.frame.state.crew.size()==5 and
                 app.frame.state.engines.size()==8,"five seats, eight engines and the captain hatch"):return
     elif ID=="B737-800":
         if not qa.ensure(deck.transport_panel and deck.collimator==null and deck.displays.size()==10 and
@@ -533,7 +534,7 @@ func _fighter_route(ID:String)->void:
                 "737 NG flight deck"):return
     elif ID=="J-12":
         if not qa.ensure(deck.nanchang_panel and deck.metric and deck.instrument.chinese and
-            deck.displays.size()==2 and deck.needles.size()==14 and deck.collimator!=null,
+            deck.displays.size()==2 and deck.needles.size()==14 and deck.nanchang_lamps.size()==11 and deck.collimator!=null,
             "J-12 panel, reflector and flight gauges"):return
     elif idf:
         if not qa.ensure(deck.chingkuo_panel and deck.displays.size()==4 and deck.needles.size()>=12,"IDF pilot panel"):return
@@ -571,6 +572,8 @@ func _fighter_route(ID:String)->void:
                     slot==app.frame.slot and app.flight.camera.view==0 and
                     (app.flight.camera.crew_offset+app.flight.ownship.eye).distance_to(expected_eye)<.0001,
                     "seat shift "+str(selected)):return
+            var expected_heading:=PI if ID=="B-52H" and selected==4 else 0.
+            if not qa.ensure(is_equal_approx(app.flight.camera.crew_yaw,expected_heading),"crew seat facing"):return
             if selected>0:await _shot(prefix+"crew-"+str(selected),8)
         app.driver.button("view_prev_0")
         if not qa.ensure(observer.station==crew.size()-1,"previous seat"):return

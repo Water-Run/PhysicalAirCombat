@@ -18,10 +18,6 @@ Vec crew_eye(const Airframe& type,int seat){
         point.z+=(seat/2)*1.31;
     }else if(type.id=="B737-800"){
         point.x=-point.x;
-    }else if(type.id=="B-52H"){
-        if(seat==1)point.x=-point.x;
-        else if(seat==4)point={0.,1.035,-14.146};
-        else point={seat==2?-.528:.528,-.192,-15.83};
     }else{
         point.x=seat%2?.52:-.52;
         point.z+=type.role==Role::liner?.32:1.116*seat;
@@ -78,7 +74,6 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     crew_count=spec.role==Role::liner || model()=="F-14B" || model()=="F-4E" || model()=="JH-7A" || model()=="MiG-31B"?2:1;
     if(model()=="C-130H"||model()=="Tu-154")crew_count=3;
     if(model()=="H-6N")crew_count=4;
-    if(model()=="B-52H")crew_count=5;
     windscreen.fitted=spec.id=="B737-800" || spec.id=="H-6N";
     windscreen.heat_available=windscreen.fitted || spec.id=="B-52H" || spec.id=="Su-15TM";
     windscreen.glass_c=flight.static_air_c;

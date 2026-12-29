@@ -79,7 +79,7 @@ func seats(frame:Dictionary)->Array:
     var id:String=frame.own.id
     var crew:Array=frame.state.get("crew",[])
     var names:Array={"H-6N":["机长","副驾驶","左后工作席","右后工作席"],
-        "B737-800":["机长","副驾驶"],"B-52H":["机长","副驾驶","下层左席","下层右席","后部工作席"]}.get(id,[])
+        "B737-800":["机长","副驾驶"],"B-52H":["机长","副驾驶","下层左席","下层右席","上层后向席"]}.get(id,[])
     for i in crew.size():
         if crew[i].get("ejected",false) or crew[i].get("lost",false):continue
         var eye:Array=crew[i].get("eye",frame.own.get("eye",[]) if i==0 else [])
@@ -99,6 +99,9 @@ func select_seat(scene:Node,index:int)->String:
         last_station=station
         station=index
     scene.camera.crew_offset=entries[i].eye-scene.ownship.eye
+    var headings:Array=scene.ownship.flight_deck.get_meta("crew_yaw_deg",[])
+    scene.camera.crew_yaw=deg_to_rad(float(headings[index])) if index<headings.size() else 0.
+    scene.camera.force_sync=true
     return entries[i].name
 
 func choose(scene:Node,view:int,key:String,keep_station:=false)->String:

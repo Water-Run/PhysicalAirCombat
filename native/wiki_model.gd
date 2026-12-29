@@ -339,7 +339,6 @@ func add_tab(title:String,symbol:String,text:String,values:Array=[],footnote:=""
 
 func finish(story:Array)->void:
     history=story
-    if not history.is_empty():add_tab("历史","renew","")
     table=C.divider(self,0.,data_y,size.x,data_h,C.PANEL)
     var w:=span/float(titles.size())
     for i in titles.size():
@@ -349,9 +348,6 @@ func finish(story:Array)->void:
             button.text=BOOK.words("模型","模型","Model")
             button.name="ModelTab"
             button.icon=C.icon("cube") if w>100. else null
-        if is_instance_valid(specimen) and titles[i]=="历史":
-            button.name="HistoryTab"
-            button.tooltip_text=BOOK.words("查看历史","查看歷史","View history")
         tabs.append(button)
     scroll=ScrollContainer.new()
     scroll.name="Specs"
@@ -375,9 +371,6 @@ func finish(story:Array)->void:
 
 func _select_tab(index:int)->void:
     from_article=false
-    if article!=null and titles[index]=="历史":
-        _book()
-        return
     if index==0 and pane_mode==2:_layout(0)
     show_section(index)
 
@@ -494,11 +487,14 @@ func _read_all()->void:
             y+=67.
         else:y=_section(i,y+53.)+16.
         if i+1<tabs.size():C.divider(panel,20.,y,span-57.)
+    if not history.is_empty():
+        C.divider(panel,20.,y,span-57.)
+        C.label(panel,BOOK.words("历史沿革","歷史沿革","History"),36.,y+4.,span-85.,43.,21,C.INK,1)
+        y=_story(y+53.)
     panel.custom_minimum_size.y=y+13.
     _read_position(int(chapters.get(current,0.)))
 
 func _section(which:int,y:float)->float:
-    if not history.is_empty() and which==tabs.size()-1:return _story(y)
     var page:Array=sections[which]
     y=_paragraph(page[0],y)+7.
     var cols:=3 if span>=760. else 2
@@ -542,7 +538,8 @@ func save_reader()->Dictionary:
 func restore_reader(saved:Dictionary)->void:
     if saved.is_empty():return
     section_offsets=saved.get("offsets",{}).duplicate()
-    show_section(int(saved.tab))
+    var legacy:=int(saved.tab)==tabs.size() and not history.is_empty()
+    show_section(0 if legacy else int(saved.tab))
     if saved.get("layout",0)!=pane_mode:_layout(int(saved.get("layout",0)))
     _set_view(int(saved.mode))
     yaw=saved.rotation.x
@@ -553,4 +550,4 @@ func restore_reader(saved:Dictionary)->void:
     if article!=null:
         BOOK.restore_scroll(article.scroll,int(saved.get("article_y",0)))
         from_article=saved.get("direct",false)
-        if saved.get("article",false):_book()
+        if saved.get("article",false) or legacy:_book()

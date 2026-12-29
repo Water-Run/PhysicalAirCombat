@@ -22,6 +22,7 @@ import {Antei} from "./antei";
 import {Flagon} from "./flagon";
 import {FlagonCockpit} from "./flagon_cockpit";
 import {Lightning} from "./lightning";
+import {LightningCockpit} from "./lightning_cockpit";
 import {Mirage} from "./mirage";
 import {MirageCockpit} from "./mirage_cockpit";
 import {Model as A340} from "./fleet/A340-313";
@@ -246,6 +247,10 @@ export function bakeSelected(entries:string[]) {
   if(!entries.length||entries.includes("Su-15TM.pit")){
     const cabin=new FlagonCockpit();
     bake("Su-15TM.pit",cabin.root,[],[0,0,0]);
+  }
+  if(!entries.length||entries.includes("Lightning-F6.pit")){
+    const cabin=new LightningCockpit();
+    bake("Lightning-F6.pit",cabin.root,[],[0,0,0]);
   }
   if(!entries.length||entries.includes("Mirage-2000-5.pit")){
     const cabin=new MirageCockpit();

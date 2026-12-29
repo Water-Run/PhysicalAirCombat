@@ -26,6 +26,12 @@ uniform sampler2D landcover:hint_default_black,filter_linear_mipmap,repeat_disab
 uniform bool has_cover=false;
 uniform vec2 breeze;
 uniform sampler2D rivers : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+// Match the physical water raster in the local 3 x 3 street window.
+// At long range WG02 still supplies integrated coverage at lower cost.
+uniform sampler2D water_cells : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
+uniform bool has_water_cells=false;
+#endif
 uniform vec4 water_map;
 uniform vec4 light_map;
 uniform sampler2D grain : filter_linear_mipmap_anisotropic,repeat_enable;
@@ -99,8 +105,8 @@ void vertex(){
 
 // Cubic reconstruction on partially covered banks. Four bilinear reads
 // replace the 4x4 kernel only where the mapped bend is actually visible.
-float smooth_bank(vec2 uv){
-    vec2 step_m=1./vec2(textureSize(rivers,0));
+float smooth_bank(sampler2D coverage,vec2 uv){
+    vec2 step_m=1./vec2(textureSize(coverage,0));
     vec2 p=uv/step_m-.5;
     vec2 f=fract(p);
     vec2 q=1.-f;
@@ -110,10 +116,10 @@ float smooth_bank(vec2 uv){
     vec2 d=f*f*f/6.;
     vec2 left=(floor(p)-.5+b/(a+b))*step_m;
     vec2 right=(floor(p)+1.5+d/(c+d))*step_m;
-    vec2 upper=vec2(textureLod(rivers,left,0.).r,
-                    textureLod(rivers,vec2(right.x,left.y),0.).r);
-    vec2 lower=vec2(textureLod(rivers,vec2(left.x,right.y),0.).r,
-                    textureLod(rivers,right,0.).r);
+    vec2 upper=vec2(textureLod(coverage,left,0.).r,
+                    textureLod(coverage,vec2(right.x,left.y),0.).r);
+    vec2 lower=vec2(textureLod(coverage,vec2(left.x,right.y),0.).r,
+                    textureLod(coverage,right,0.).r);
     vec2 value=mix(upper,lower,c.y+d.y);
     return mix(value.x,value.y,c.x+d.x);
 }
@@ -129,6 +135,7 @@ void fragment(){
     float city=1.-smoothstep(.424,.499,max(abs(uv.x-.5),abs(uv.y-.5)));
     albedo=mix(albedo,texture(downtown,vec2(uv.x,1.-uv.y)).rgb,city);
     vec2 district_cover=vec2(0.);
+    float measured_bank=0.;
     float urban=0.;
     vec2 a=dFdx(real_st);
     vec2 b=dFdy(real_st);
@@ -146,6 +153,11 @@ void fragment(){
         albedo=mix(albedo,zone,factor);
         vec2 mask=textureGrad(district_mask,city_pos,du,dv).rg;
         district_cover=max(district_cover,mask*factor);
+        // A high local water fraction certifies a mapped shoreline.
+        // The intermediate code for parks (124/255) is deliberately
+        // below the gate. Preserve fine islets inside a coarser wet cell.
+        if(d<9600.)measured_bank=max(measured_bank,
+            smoothstep(.514,.664,textureLod(district_mask,city_pos,2.12).g)*factor);
         urban=max(urban,factor);
     }
     vec4 variation=texture(grain,tile/4096.);
@@ -174,8 +186,8 @@ void fragment(){
                  +vec3(grit.g-.5,0.,grit.b-.5)*small*.217);
     vec2 map_delta=real_st-city_origin-vec2(.1393333333,.1423333333);
     vec2 plot=map_delta*vec2(100069.35/32000.,-110788.87/24000.)+.5;
-    vec2 cover=texture(streets,plot).rg;
-    cover*=1.-smoothstep(.484,.5,max(abs(plot.x-.5),abs(plot.y-.5)));
+    float in_core=1.-smoothstep(.484,.5,max(abs(plot.x-.5),abs(plot.y-.5)));
+    vec2 cover=texture(streets,plot).rg*in_core;
     cover=max(cover,district_cover);
     vec2 street_uv=(real_st+street_map.xy)*street_map.zw;
     float street_edge=max(abs(street_uv.x-.5),abs(street_uv.y-.5));
@@ -190,14 +202,54 @@ void fragment(){
     // One wet sub-cell contributes 63/255 to WG02. Resolve its bank on
     // approach and integrate over the footprint of a distant pixel.
     float shelf_width=clamp(.038+.79*fwidth(basin),.038,.168);
-    if(basin>.001 && basin<.92 && d<8800.){
-        float smooth_water=smooth_bank(river_uv);
-        basin=mix(basin,smooth_water,.91*(1.-smoothstep(4300.,8800.,d)));
+    float threshold=.275;
+    if(basin>.001 && basin<.982 && d<9600.){
+        // A coarse cubic kernel is useful over long beaches but can
+        // bridge two channels and paint across a narrow dry spit. Retain
+        // the fully dry centre even on the lower sampler budget.
+        float broad=smooth_bank(rivers,river_uv);
+        float protect=1.-smoothstep(.018,.246,basin);
+        basin=mix(basin,broad,.91*(1.-protect)*(1.-smoothstep(4300.,8800.,d)));
+#if CURRENT_RENDERER == RENDERER_FORWARD_PLUS
+        // The 2 x 2 WG02 pixel above bounds four true WT02 contact cells.
+        // Reconstruct the fine contour only in a mixed coastal cell.
+        // Bring in the wider support near half coverage to suppress
+        // stair steps along oblique channels without flooding islets.
+        float reach=(1.-smoothstep(4900.,9600.,d))*(1.-smoothstep(.314,.464,street_edge));
+        if(has_water_cells && reach>.001){
+            float contact=smooth_bank(water_cells,street_uv);
+            float edge=smoothstep(.04,.28,abs(contact-.5));
+            float local=mix(broad,contact,.36+.54*edge);
+            // A one-cell feeder or dry pier loses its centre if it is
+            // narrower than the filter. Limit reconstruction error at
+            // these extrema using the unblurred contact field.
+            float linear_sample=textureLod(water_cells,street_uv,0.).r;
+            local=mix(local,linear_sample,smoothstep(.015,.12,abs(linear_sample-contact)));
+            // Retain the integrated water boundary wherever the fine
+            // map has an isolated wet sample. In a narrow channel those
+            // isolated samples would otherwise form a string of beads.
+            // Compare signed offsets from the two coverage thresholds.
+            float fine_offset=min(local-.5,basin-threshold);
+            basin=mix(basin,max(0.,threshold+fine_offset),reach);
+        }
+#endif
     }
     float margin_noise=(detail.r-.5)*.043+(grit.a-.5)*small*.034;
     float water_fraction=basin+margin_noise*smoothstep(.05,.22,basin);
     float river=max(smoothstep(.65,.94,cover.g),
-                    smoothstep(.275-shelf_width,.275+shelf_width,water_fraction));
+                    smoothstep(threshold-shelf_width,threshold+shelf_width,water_fraction));
+    // A metre-scale municipal edge can resolve a long bar or causeway
+    // that crosses alternate columns of the 16–18 m contact grid. Follow
+    // its surveyed contour wherever neighbouring pixels confirm water.
+    // In particular, never use the green parks channel as a dry override.
+    if(river>.001 && d<9600.){
+        if(in_core>.001)measured_bank=max(measured_bank,
+            smoothstep(.514,.664,textureLod(streets,plot,2.65).g)*in_core);
+        float fit=measured_bank*(1.-smoothstep(4200.,9600.,d));
+        float survey=smoothstep(.58,.86,cover.g);
+        river=mix(river,survey,fit);
+        water_fraction=mix(water_fraction,survey,fit);
+    }
     vec2 bank=texture(littoral,street_uv).rg*(1.-smoothstep(.34,.48,street_edge));
     float flats=min(bank.r,bank.g);
     float stone=max(0.,bank.g-bank.r);
@@ -243,6 +295,13 @@ void fragment(){
     float trees=smoothstep(.21,.79,wooded);
     albedo=mix(albedo,forest,trees*(.48+.24*small));
     relief.xz+=trees*(grit.gr-.5)*.46*small;
+    // The last geometric crowns hand off to the same wooded cover and
+    // stable metre-scale grain. Keep distant hills textured well beyond
+    // the instance grids, including at lower graphics quality.
+    float upper_canopy=trees*smoothstep(165.,690.,d)*(1.-smoothstep(2050.,6150.,d));
+    float crown_tone=smoothstep(.26,.73,.62*detail.g+.38*grit.a);
+    albedo*=1.+upper_canopy*(crown_tone-.53)*.37;
+    relief.xz+=upper_canopy*(detail.br-.5)*.58;
     // Resolve the shelf from the sampled height and the local normal.
     // Bare beaches and estuarine mud flats are independent of urban quays.
     float open_water=smoothstep(.09,.8,ecology.g);

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The F.6 is an AI aircraft. Its rear-hinged cap, rails, seat and
-// analogue display shroud are visible from the exterior and inspection bay.
+// The outer aircraft and the flight deck use the same windshield,
+// rear cap, pivot and telescoping stay coordinates.
 import * as T from "three";
 import {box,bulb,canvas,disc,group,lerp,line,loft,quad,ring,rod,sectionPoint,station,tau,texture,
   type Station,type V} from "./geometry";
@@ -76,6 +76,10 @@ export function lightningCabin(nose:T.Group,skin:T.Mesh,p:LightningFinish,action
     line(tub,p.seal,loop,.005,7,2);
     for(let j=0;j<18;j+=3)rod(tub,p.rubber,loop[j],loop[j+1],.0056);
   }
+  lightningCanopy(nose,p,actions);
+}
+
+export function lightningCanopy(nose:T.Group,p:LightningFinish,actions:Animate[],inside=false){
   // The visible lower edge is the equator of the canopy cross section.
   const rows=smoothLoft(shell.hood.map(([z,w,b,t])=>[z,w,2*b-t,t] as Station),5);
   const canopy=group(nose,"canopy sill");
@@ -115,8 +119,8 @@ export function lightningCabin(nose:T.Group,skin:T.Mesh,p:LightningFinish,action
   const cap=disc(canopy,p.wall,[0,.996,-3.113],1,44);
   cap.scale.set(.322,.308,1);cap.rotation.y=Math.PI;
   for(const side of [-1,1])rod(canopy,p.alloy,[side*.131,.921,-3.16],[side*.131,1.152,-3.124],.017,.019,12);
-  const tint=p.glass.clone();tint.opacity=.291;tint.color.set("#75939f");
-  const wind=p.glass.clone();wind.opacity=.437;wind.color.set("#4f6970");
+  const tint=p.glass.clone();tint.opacity=inside?.069:.291;tint.color.set("#75939f");
+  const wind=p.glass.clone();wind.opacity=inside?.078:.437;wind.color.set("#4f6970");
   const bend=(z:number,y:number)=>z-.194*Math.max(0,y-.817)*Math.max(0,1-Math.abs(z-bow)*1.82);
   const point=(row:Station,a:number):V=>{
     const [x,y,z]=sectionPoint(row,a);

@@ -50,6 +50,7 @@ void initial_pack() {
     Registry registry;
     register_initial_aircraft(registry);
     check(registry.all().size() == 65 && registry.all()[0].id=="F-20", "initial pack / default aircraft");
+    check(registry.find("Lightning-F6") && registry.find("Lightning-F6")->seat==Seat::player,"Lightning pilot");
     const auto* flagon=registry.find("Su-15TM");
     check(flagon && flagon->seat==Seat::player && (flagon->modes&bit(Mode::navigation)) &&
           !(flagon->modes&bit(Mode::helmet)),"Su-15TM cockpit registration");
@@ -68,7 +69,7 @@ void initial_pack() {
     const auto* gale=registry.find("J-12");
     check(gale && gale->seat==Seat::player && gale->modes==(bit(Mode::navigation)|bit(Mode::seeker)),
           "Nanchang optical seat without a radar");
-    for (const char* id : {"F-5E", "MiG-21bis", "F-104G", "C-130H", "Trident-1E", "Tu-154", "An-22","Lightning-F6"}) {
+    for (const char* id : {"F-5E", "MiG-21bis", "F-104G", "C-130H", "Trident-1E", "Tu-154", "An-22"}) {
         const auto* ai = registry.find(id);
         check(ai && ai->seat == Seat::ai_only && ai->modes == 0, "missing AI-only seat");
         rejects([&] { ModePanel panel(*ai); }, "player can enter an AI aircraft");

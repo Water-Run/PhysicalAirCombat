@@ -183,7 +183,7 @@ func _round_scope()->void:
         line(Vector2(j*26.,177.),Vector2(j*26.,186.),phosphor,2.2)
 
 func _radar() -> void:
-    if p.get("id","")=="J-8I":
+    if p.get("id","") in ["J-8I","Lightning-F6"]:
         _round_scope()
         return
     draw_set_transform(Vector2(0,512),0.)

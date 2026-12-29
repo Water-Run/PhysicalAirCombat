@@ -89,43 +89,33 @@ func exercise(key:String,card:Dictionary,pilot:bool,related:Dictionary,width:int
     article.get_node("InspectModel").pressed.emit()
     check(page.pane_mode==1 and not article.visible and page.model_view.visible,"inspection mode")
     check(page.step_back() and article.visible,"inspection did not return to article")
-    var tab:=page.titles.find("历史")
-    check(tab==page.titles.size()-1 and tab>=5,"missing history")
-    if tab<0:
-        page.free()
-        return
-    page.tabs[tab].pressed.emit()
-    check(article.visible and page.step_back() and page.model_view.visible,"history return")
-    # Keep testing saved chapter links created before the model-first split.
-    page.show_section(tab)
-    await settle()
-    check(page.current==tab and page.history==ARCHIVE.aircraft(key,LABELS.locale),"article language")
-    check(page.tabs[tab].text=={"zh_CN":"历史","zh_TW":"歷史","en":"History"}[LABELS.locale],"tab language")
+    check("历史" not in page.titles and "传感器" in page.titles,"article mixed with specimen tabs")
+    check(page.history==ARCHIVE.aircraft(key,LABELS.locale),"article language")
     check(page.history.size()>=5 and page.history.back()[0] in ["资料","資料","Sources"],"missing source")
-    verify_text(page)
-    page.scroll.scroll_vertical=100000
+    article.scroll.scroll_vertical=100000
     await settle()
-    var bottom:=page.scroll.scroll_vertical
-    var source:=page.panel.get_node_or_null("HistoryText4") as Label
-    check(bottom>0 and source!=null and source.position.y+source.size.y<=bottom+page.scroll.size.y,"last paragraph unreachable")
     var saved:=page.save_reader()
-    page.show_section(0)
-    await settle()
+    var bottom:=article.scroll.scroll_vertical
+    check(bottom>0 and page.step_back() and page.model_view.visible,"history return")
     page.restore_reader(saved)
     await settle()
-    check(page.current==tab and abs(page.scroll.scroll_vertical-bottom)<=1,"lost reading position")
+    check(article.visible and abs(article.scroll.scroll_vertical-bottom)<=1,"lost article position")
+    page.step_back()
+    saved.tab=page.tabs.size()
+    saved.article=false
+    page.restore_reader(saved)
+    check(article.visible and page.step_back(),"legacy history link")
+    page.show_section(1)
     page.reading_toggle.pressed.emit()
     await settle()
     verify_text(page)
-    check(page.pane_mode==2 and page.scroll.scroll_vertical>0,"continuous reading did not scroll")
-    check(page.step_back() and page.current==tab and page.pane_mode==0,"return lost chapter")
+    page.scroll.scroll_vertical=100000
     await settle()
-    check(abs(page.scroll.scroll_vertical-bottom)<=1,"leaving continuous reading lost position")
-    page.show_section(0)
-    page.show_section(tab)
-    page.show_section(1)
+    var source:=page.panel.get_node_or_null("HistoryText4") as Label
+    check(source!=null and source.position.y+source.size.y<=page.scroll.scroll_vertical+page.scroll.size.y,"last paragraph unreachable")
+    check(page.step_back() and page.current==1 and page.pane_mode==0,"return lost chapter")
     await settle()
-    check(page.current==1 and page.scroll.scroll_vertical==0,"stale chapter scroll")
+    check(page.scroll.scroll_vertical==0,"stale chapter scroll")
     page.free()
 
 func run()->void:

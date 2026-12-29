@@ -154,8 +154,11 @@ func _register_all(k: Node, scope) -> void:
 	})
 	k.register_tool(scope, {
 		"name":"export_flight_dump","category":"settings",
-		"description":"将当前单机架次或最近完成的记录单独导出为本地 .acr，不上传文件。仅返回文件名。",
-		"parameters":{"type":"object","properties":{}},
+		"description":"导出本地飞行记录。不指定文件时使用当前或最近一架次。list 列出已完成的架次，recording 接受列表中的文件名。仅保存在本机。",
+		"parameters":{"type":"object","properties":{
+			"list":{"type":"boolean","description":"只列出可选记录"},
+			"recording":{"type":"string","description":"列表中的 .acr 文件名"}
+		}},
 		"handler":Callable(self,"_tool_export_dump")
 	})
 	k.register_tool(scope, {
@@ -1100,10 +1103,12 @@ func _tool_capture_screenshot(args: Dictionary) -> Dictionary:
 		"attachments": [att]
 	}
 
-func _tool_export_dump(_args:Dictionary)->Dictionary:
+func _tool_export_dump(args:Dictionary)->Dictionary:
 	if app==null:return {"ok":false,"error":"模拟器未就绪"}
 	if app.mode==app.State.REMOTE:return {"ok":false,"error":"请在离开房间后导出本机记录。"}
-	var result:Dictionary=preload("res://debug_dump.gd").export_latest(app.tape)
+	var dump=preload("res://debug_dump.gd")
+	if args.get("list",false):return {"ok":true,"recordings":dump.recordings()}
+	var result:Dictionary=dump.snapshot(app.tape,str(args.get("recording","")))
 	if result.get("ok",false):result.path=str(result.path).get_file()
 	return result
 

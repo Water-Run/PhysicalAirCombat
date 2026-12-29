@@ -39,7 +39,11 @@ var receiver_velocity:=Vector3.ZERO
 var station:Array=[]
 var seat_basis:=Basis.IDENTITY
 var optics_origin:=Vector3.ZERO
-var crew_offset:=Vector3.ZERO
+var crew_yaw:=0.
+var crew_offset:=Vector3.ZERO:
+    set(value):
+        crew_offset=value
+        if value.is_zero_approx():crew_yaw=0.
 var pilot_pitch:=-.186
 var dynamic:=true
 var vignetting:=0.
@@ -516,9 +520,12 @@ func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:
         local.y=clampf(local.y,-.168,.102)
         local.x=clampf(local.x,-.212,.212)*(1.-.17*smoothstep(.018,.102,local.y))
         local.z=clampf(local.z,-.145,.098)
-        position=optics_origin+focus.basis*local
+        # Rotate the eye box as well as the viewing direction. The head
+        # still turns around the local seat when the chair faces aft.
+        seat_basis=focus.basis*Basis(Vector3.UP,crew_yaw)
+        position=optics_origin+seat_basis*local
         position.y=maxf(position.y,_floor(geo,position,state.agl)+.095)
-        basis=focus.basis*rotation_
+        basis=seat_basis*rotation_
         near=.019
     elif view==3 or view>=5:
         _cinema(geo,focus,state,velocity,dt,sync)

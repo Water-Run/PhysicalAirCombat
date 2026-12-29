@@ -654,8 +654,9 @@ def generate():
         if "crew_eyes" in a:
             assert len(fit)==3 and 0<len(a["crew_eyes"])<=5
             fit.extend((len(a["crew_eyes"]),rows(a["crew_eyes"])))
-            fit.extend((str(a["tailplane_fins"]).lower(),str(a["fixed_landing_lights"]).lower(),
-                        val(a["pressure_volume_m3"])))
+            if "tailplane_fins" in a:
+                fit.extend((str(a["tailplane_fins"]).lower(),str(a["fixed_landing_lights"]).lower(),
+                            val(a["pressure_volume_m3"])))
         elif "pressure_volume_m3" in a:
             assert len(fit)==3 and a["pressure_volume_m3"]>0.
             fit.extend((0,"{}","false","false",val(a["pressure_volume_m3"])))

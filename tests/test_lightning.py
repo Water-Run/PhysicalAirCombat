@@ -31,7 +31,7 @@ class Lightning(unittest.TestCase):
 
     def test_casing_offsets(self):
         register={row["id"]:row for row in self.sim.request("info")["aircraft"]}
-        self.assertFalse(register[KEY]["player"])
+        self.assertTrue(register[KEY]["player"])
         self.assertEqual([e["id"] for e in PROFILE["engines"]],["Avon301R"]*2)
         self.sim.start(**BASE)
         members={m["id"]:m for m in self.sim.request("inspection",slot=0)["members"]}
@@ -50,6 +50,34 @@ class Lightning(unittest.TestCase):
         ground=ElementTree.parse(DATA/f"fdm/aircraft/{KEY}/{KEY}.xml").findall(".//ground_reactions/contact")
         self.assertEqual([c.findtext("brake_group") for c in ground],["NONE","LEFT","RIGHT"])
         self.assertGreater(LEGS[0]["support"]["caster_trail_m"],0.)
+
+    def test_player_start_and_controls(self):
+        # Use the two ordinary hot/cold starting modes. The airborne
+        # sandbox overrides canopy, landing gear and engine state.
+        plan=dict(aircraft=KEY,runway=2,weather=0,physicsHz=480,loadout=3,
+                  fuel=.75,assist=False,assistLevel=0,seed=728)
+        for scenario in (0,1):
+            start=self.sim.start(**plan,scenario=scenario)
+            s,o=start["state"],start["own"]
+            cold=bool(scenario)
+            self.assertEqual(o["id"],KEY)
+            self.assertEqual(s["powered"],not cold)
+            self.assertEqual(o["legs"],[float(cold)]*3)
+            self.assertAlmostEqual(o["canopy"],float(cold),places=4)
+            self.assertEqual(len(o["motors"]),2)
+            self.assertEqual(len(s["pressure"]),2)
+            self.assertAlmostEqual(s["fuel"],PROFILE["fuel_capacity_kg"]*.75,places=1)
+            self.assertTrue(all(math.isfinite(s[k]) for k in
+                                ("heading","altitude","pitch","tas","mach","volts")))
+            self.assertEqual(s["volts"]>20.,not cold)
+            for i in range(2):
+                self.assertEqual(s["pressure"][i]>.8,not cold)
+                self.assertEqual(o["motors"][i][0]>.5,not cold)
+        for demand in (-.5,.5):
+            self.sim.start(**plan,scenario=0)
+            s=self.sim.frame(steps=96,axes=dict(pitch=demand,roll=demand))["state"]
+            self.assertGreater(s["qDegS"]*demand,1.)
+            self.assertGreater(s["pDegS"]*demand,1.)
 
     def test_flight_and_fuel(self):
         start=self.sim.start(**BASE)

@@ -67,7 +67,7 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
             specs=[["expand-all","安装宽度","%.3f m"%fit.size[0]],["cube","安装高度","%.3f m"%fit.size[1]],
                 ["layers","安装纵深","%.3f m"%fit.size[2]],["compass","模拟方位范围","±%.0f°"%fit.sweep],
                 ["renew","模拟往返周期","%.2f s"%(TAU/fit.rate)],["plane","装机参考",LABELS.title(code),"air/"+code]]
-            caveat="尺寸取自机内设备包围盒。方位范围与周期取自游戏通用显示模型，不能据此推算实机探测能力。"
+            caveat="尺寸取自机内设备包围盒。方位范围与周期取自模拟器的通用显示模型，不能据此推算实机探测能力。"
         else:
             var fit:Dictionary=data.seat
             var seat:=SEAT.new()
@@ -80,7 +80,7 @@ func setup(catalog:RefCounted,id:String,runtime:RefCounted,back:bool)->void:
                 ["pilot","人员及随身装备","%.0f kg"%fit.crew],["cube","舱盖质量","%.0f kg"%fit.hood],
                 ["windy","稳定伞","%d 具"%fit.drogues]]
             test_rows=record.get("bench",[])
-            caveat="当前模拟采用的拟合值。试验结果仅适用于游戏内对应的初始条件。"
+            caveat="当前模拟采用的拟合值。试验结果仅适用于模拟器内对应的初始条件。"
     bind_model(equipment,[["外观","color-palette"],["内构","layers"],["白模","cube"]],view)
     add_tab("参数","analytics",record.lead,specs,caveat)
     add_tab("构造","layers",record.principle+"\n"+record.observe,[],record.limits)
@@ -184,7 +184,7 @@ func _bench()->float:
                 C.PALE if i==0 else C.MUTED if items[i][j]=="—" else C.INK,0 if i==0 or j==0 else 2)
             if j!=0:txt.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
         y+=29.
-    var note:="游戏实测，480 Hz，晴空，半油，无外挂。离轨时间从触发起算，分离与主伞时间从离轨起算。主伞充气至 96% 记为张开。横线表示在记录期内未发生。"
+    var note:="模拟器实测，480 Hz，晴空，半油，无外挂。离轨时间从触发起算，分离与主伞时间从离轨起算。主伞充气至 96% 记为张开。横线表示在记录期内未发生。"
     y=_paragraph(note,y+7.,true)
     y=_paragraph("平飞组离地 750 m，真空速分别为 77.17 和 215 m/s。高空组离地 8450 m，只记录首秒。近地组离地 20 m、坡度 160°，可对照开伞时间与地面净空。",y+6.,true)
     return y+8.

@@ -9,7 +9,7 @@ import math
 import json
 
 DATA=Path(__file__).resolve().parents[1]/"data"
-PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800","B-52H","Mirage-2000-5","Su-15TM")
+PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800","B-52H","Mirage-2000-5","Su-15TM","Lightning-F6")
 SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45., "B-1B":52.5,
        "Su-17M4":33., "Su-22M4":33.}
 FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet","antei"}
@@ -297,8 +297,13 @@ def generate(original,power):
                                          (-9,.101),(0,.032),(5,-.004),(11,-.058),
                                          (16,-.107),(24,-.167),(36,-.22),(81,-.1),(180.,0.)])
         if name in ("Trident-1E","Tu-154","H-6N","B-52H","Lightning-F6","Mirage-2000-5","An-22","Su-15TM"):
-            x,y,z=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))["eye"]
-            profile["eye_m"]=[z,x,y]
+            shell=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))
+            x,y,z=shell["eye"]
+            dy,dz=shell.get("deckShiftYZ",(0.,0.))
+            profile["eye_m"]=[z+dz,x,y+dy]
+            if "crewEyes" in shell:
+                if "crewYawDeg" in shell:assert len(shell["crewYawDeg"])==1+len(shell["crewEyes"])
+                profile["crew_eyes"]=[[sx,sy+dy,sz+dz] for sx,sy,sz in shell["crewEyes"]]
         if name=="Tu-154":profile["full_flap_deg"]=45.
         if name in ("H-6N","B737-800","B-52H"):profile["navigation_only"]=True
         profile.update(PLAYER_AERO.get(name,{}))

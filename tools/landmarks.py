@@ -150,6 +150,9 @@ def bake(target:Path,selected=None):
     if selected is None and (CITY/"civic-plans.json").is_file():
         from civic_region import region_sites
         sites.extend(region_sites(sites))
+    if selected is None or "fuzhou_jinshan_temple" in selected:
+        from civic_jinshan import jinshan
+        sites.append(jinshan())
     combine_grounds(sites)
     if not sites or len({s.key for s in sites})!=len(sites):
         raise ValueError("Missing or duplicate landmarks")

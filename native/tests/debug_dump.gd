@@ -82,6 +82,19 @@ func run()->void:
     check(DUMP.latest(tape)==original,"closed source")
     check(DUMP.latest()==original,"latest completed flight")
     if DUMP.latest()==original:verify(DUMP.export_latest(),27)
+    var entries:=DUMP.recordings()
+    check(entries.any(func(row):return row.recording==original.get_file() and row.aircraft=="J-7G"),"flight index")
+    var fresh:=TAPE.new()
+    if not fresh.begin(cfg,"second",false,"user://dumps","test",480):quit(2);return
+    files.append(fresh.path)
+    files.append(fresh.template+".jsonl")
+    submit(fresh,0)
+    verify(DUMP.snapshot(fresh,original.get_file()),27)
+    check(fresh.running and fresh.last_tick==0,"historical dump disturbed live writer")
+    fresh.finish()
+    verify(DUMP.snapshot(fresh,original.get_file()),27)
+    for name_ in ["../"+original.get_file(),original,"missing.acr","flight-fake.acr","flight-../test.acr"]:
+        check(not DUMP.snapshot(tape,name_).ok,"invalid snapshot selector")
     if first.ok:
         var old:=TAPE.new()
         check(old.load_index(first.path) and old.ticks.size()==20,"snapshot changed after recording resumed")

@@ -134,7 +134,7 @@ const AIR:={
       4
     ],
     "bench": 10,
-    "note": "原型机舱内位置与光学分划参考同年代实机，挂载为游戏替代",
+    "note": "原型机舱内位置与光学分划参考同年代实机，挂载为模拟用替代",
     "gaps": [],
     "metrics": {
       "peakPressureError": 2e-05,

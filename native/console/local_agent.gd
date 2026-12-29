@@ -102,7 +102,7 @@ func _respond(job:Dictionary,msg:Dictionary)->void:
         out=await router.line(msg.input,"mcp",false,mode==1)
         executing=false
         if out.get("needs_confirmation",false):
-            out.error+="。此操作需在游戏控制台确认。"
+            out.error+="。此操作需在模拟器控制台确认。"
     else:out={"ok":false,"error":"未知请求"}
     if token!=msg.get("token"):return
     var text:=JSON.stringify(out,"",false,true)
