@@ -94,7 +94,10 @@ class Transport(unittest.TestCase):
     def test_solids(self):
         library=json_at(CITY/"bridge-markers.json")
         self.assertEqual(library["format"],1)
-        landmarks=[s for s in library["sites"] if not s.get("paired")]
+        from road_county import CROSSINGS
+        landmarks=[s for s in library["sites"] if not s.get("paired") and not s.get("regional")]
+        county=[s for s in library["sites"] if s.get("regional")]
+        self.assertEqual({s["key"] for s in county},{q[0] for q in CROSSINGS})
         self.assertEqual(len(landmarks),len(SITES))
         self.assertEqual({site["key"] for site in landmarks},{s.key for s in SITES})
         self.assertEqual({s["paired"] for s in library["sites"] if s.get("paired")},{"pingtan","daoqingzhou"})

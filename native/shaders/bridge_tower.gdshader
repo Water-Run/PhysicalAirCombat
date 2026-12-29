@@ -30,4 +30,28 @@ void fragment(){
     METALLIC=steel?.39:.062;
     ROUGHNESS=steel?.569:.773;
     EMISSION=air*(1.-trans)+light*flood*trans*night;
+    if(paint>6.5){
+        // County crossings use lacquered posts, grey tiled roofs and
+        // a precast stone walkway. The highlights follow the local face.
+        bool wood=paint<7.5;
+        bool tile_roof=paint>7.5 && paint<8.5;
+        float ribs=sin(26.18*UV.x)*cos(.56*UV.y);
+        float band=1.-smoothstep(.055,.11,abs(fract(4.1*UV.y)-.5));
+        float close_up=1.-smoothstep(100.,368.,d);
+        float grain=.5+.5*sin(152.*UV.x+1.17*cos(UV.y*2.3));
+        if(wood){
+            base=vec3(.217,.036,.014)*(.89+.19*close_up*grain);
+            light=vec3(.163,.049,.014);
+        }else if(tile_roof){
+            base=vec3(.047,.064,.08)*(1.+close_up*(ribs*.27-band*.17));
+            light=vec3(.012,.013,.016);
+        }else{
+            base=vec3(.37,.355,.321)*(1.-.053*grain*close_up);
+            light=vec3(.03,.023,.016);
+        }
+        ALBEDO=base*trans;
+        METALLIC=.033;
+        ROUGHNESS=tile_roof?.517:.78;
+        EMISSION=air*(1.-trans)+light*trans*night;
+    }
 }

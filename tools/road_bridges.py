@@ -514,6 +514,8 @@ def build(city: Path, target: Path):
         rows=Structure(city,site).finish()
         group.append(rows)
         print(site.key,len(rows["hulls"]),"solid parts",len(rows["wires"]),"visual spans")
+    from road_county import districts
+    group.extend(districts(city,Structure))
     group.extend(steelwork(city))
     print("Combined",len(group),"regions,",sum(len(g["hulls"]) for g in group),"solid sections")
     target.write_text(json.dumps({"format":1,"sites":group},ensure_ascii=False,

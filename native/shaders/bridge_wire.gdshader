@@ -39,6 +39,7 @@ void fragment(){
     vec3 red=vec3(1.,.082,.022);
     if(beacon>.5){
         vec3 tone=finish<.5?amber:(finish>1.5?blue:red);
+        if(finish>2.5)tone=vec3(1.,.195,.044);
         float r=dot(UV,UV);
         float glow=exp(-r*5.)+.187*exp(-r*2.);
         float brightness=night;
@@ -51,6 +52,15 @@ void fragment(){
         if(finish<.5){
             body=vec3(.267,.295,.311);
             lamp=vec3(.044,.046,.052);
+        }else if(finish>8.5){
+            body=vec3(.706,.046,.012);
+            lamp=vec3(1.86,.091,.018);
+        }else if(finish>7.5){
+            body=vec3(.037,.058,.069);
+            lamp=vec3(.009,.015,.019);
+        }else if(finish>6.5){
+            body=vec3(.217,.031,.008);
+            lamp=vec3(.111,.035,.008);
         }else if(finish>4.5){
             body=vec3(.672,.062,.022);
             lamp=red*.491;
