@@ -65,14 +65,14 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
 }
 
 void ElasticAirframe::step(const FlightState& s,const Actuators& a,
-                           std::array<double,2> integrity) {
-    solve(s,a,integrity,false);
+                           std::array<double,2> integrity,const ElasticState* measured) {
+    solve(s,a,integrity,false,measured);
 }
 void ElasticAirframe::equilibrate(const FlightState& s,const Actuators& a,std::array<double,2> integrity){
     solve(s,a,integrity,true);
 }
 void ElasticAirframe::solve(const FlightState& s,const Actuators& a,
-                            std::array<double,2> integrity,bool equilibrium){
+                            std::array<double,2> integrity,bool equilibrium,const ElasticState* measured){
     const auto settle=[&](Mode& mode,double target,double frequency,double damping){
         if(!equilibrium)return mode.advance(target,frequency,damping);
         mode.position=target;mode.rate=0.;
@@ -100,7 +100,8 @@ void ElasticAirframe::solve(const FlightState& s,const Actuators& a,
         const double fuel=std::max(0.,s.tanks_kg[i])*intact;
         const double proper=std::clamp(s.nz,-8.,20.)*g;
         const double inertia=proper*(wing_mass_*intact+fuel);
-        const double lift=(common+sign*differential)*intact;
+        const auto* cut=measured?&measured->wing[i]:nullptr;
+        const double lift=cut?cut->air_normal_n:(common+sign*differential)*intact;
         // Different spanwise moment arms for lift, distributed structure and
         // removable stores. On the ground lift disappears and the wing sags.
         double carried=0.,first=0.;
@@ -112,7 +113,7 @@ void ElasticAirframe::solve(const FlightState& s,const Actuators& a,
         // A pod loads the support at its own span station. The pod is
         // already a structural part, so only add its generalized moment,
         // not another mass or another vertical reaction to sample.load_n.
-        const double moment=.5*span_*(.424*lift-.344*proper*wing_mass_*intact)
+        const double moment=cut?cut->root_moment_nm:.5*span_*(.424*lift-.344*proper*wing_mass_*intact)
             -proper*(fuel_arm_*fuel+a.aero.pod_first_kg_m[i])-store_arm*storeLoad;
         const double stiffness=std::max(.165,intact*intact);
         const double target=std::clamp(moment/(.212*span_*bending_*stiffness),-.054*span_,.079*span_);
@@ -120,16 +121,17 @@ void ElasticAirframe::solve(const FlightState& s,const Actuators& a,
         const double hz=frequency_*mass_factor*std::sqrt(stiffness);
         const double damping=.073+.116*std::min(1.,q/32000.);
         const double second=(.08*lift-.153*storeLoad)*.39/(bending_*stiffness);
+        const double section_torque=cut?cut->torsion_nm:a.aero.twist_torque_nm[i];
         const double torque=-sweep_*target/span_*.91
-           + a.aero.twist_torque_nm[i]/(torsional_stiffness_*stiffness)
+           + section_torque/(torsional_stiffness_*stiffness)
            + .008*a.flaps*q/21000.;
         sample.bend_m=settle(spar.primary,target,hz,damping);
         sample.second_m=settle(spar.secondary,std::clamp(second,-.003*span_,.003*span_),hz*3.34,.106);
         sample.twist_rad=settle(spar.torsion,std::clamp(torque,-.057,.057),hz*2.41,.137);
         sample.air_normal_n=lift;
-        sample.load_n=lift-inertia-storeLoad;
+        sample.load_n=cut?cut->load_n:lift-inertia-storeLoad;
         sample.root_moment_nm=moment;
-        sample.torsion_nm=a.aero.twist_torque_nm[i];
+        sample.torsion_nm=section_torque;
     }
     const double tail_eq=std::clamp(-s.aero_pitch_nm*3.45e-7 - a.pitch*q*2.e-7,-.054,.054);
     state_.tail_m=settle(stabilizer_,tail_eq,frequency_*1.6,.148);

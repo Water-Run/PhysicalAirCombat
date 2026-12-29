@@ -981,13 +981,25 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
         const auto water=water_moment_[i]/fixed_dt;
         water_moment_[i]={};
         const double bending=flex.wing[i].root_moment_nm+(i?water.z:-water.z);
-        bending_load_[i]=bending/denominator;
+        // Reverse bending puts the lower skin into compression. Use the
+        // same negative design envelope as the attachment load check.
+        // The reduced buckling allowable is a fit, not a count of rolls.
+        // Gear and water impulses have their own support reactions. A
+        // sagging wing during a positive touchdown is not a negative
+        // aerodynamic manoeuvre. Apply the asymmetry only to reversed
+        // aerodynamic bending, leaving structural dead load unchanged.
+        const double reverse=spec_.limit_g<=2.5?1./spec_.limit_g:.44;
+        const double normal_air=flex.wing[i].air_normal_n;
+        const double reversed=normal_air<0.?saturate(-normal_air*.212*spec_.span_m/
+            std::max(1.,-bending)):0.;
+        const double allowable=denominator*(bending<0.?1.-(1.-reverse)*reversed:1.);
+        bending_load_[i]=bending/allowable;
         const auto mat=section_material(spec_,RootL+i);
         const auto root=spec_.plan.ribs[0];
         const double gauge=.32*.076*spec_.dry_mass/(mat.density*spec_.area_m2);
         const double box=.48*root.chord()*.79*root.depth;
         torsional_shear_[i]=(flex.wing[i].torsion_nm+water.x)/std::max(1.e-9,2.*box*gauge);
-        const double overMoment=std::max(0.,std::abs(bending)/denominator-1.);
+        const double overMoment=std::max(0.,std::abs(bending_load_[i])-1.);
         // Bending work is charged to the spar cap below. Do not charge
         // the same section another interval of fuselage nz fatigue.
         fatigue_load_[WingL+i]=overMoment*.27;
@@ -1337,7 +1349,9 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
                     // Use the face of the loaded cap for cycle counting.
                     // The sign of a tiny constraint residual can alternate
                     // while the bending moment is strictly monotone.
-                    signed_load=std::copysign(level,-moment*(pad.y-rib.height));
+                    const double direction=std::abs(axial)>=std::sqrt(3.)*std::abs(shear)?
+                        -moment*(pad.y-rib.height):shear;
+                    signed_load=std::copysign(level,direction);
                 }
                 if(stress>1.){
                     // A held deflection has a finite permanent set. Only
@@ -1346,7 +1360,9 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
                     // terminal strain is estimated at 15% of yield stress.
                     const double target=mat.ductility*(stress-1.)/.15;
                     const double transit=std::max(.14,spec_.span_m*.24)/std::sqrt(mat.young/mat.density);
-                    c.plastic+=std::max(0.,target-c.plastic)*(-std::expm1(-h/transit));
+                    const double increment=std::max(0.,target-c.cap_strain)*(-std::expm1(-h/transit));
+                    c.cap_strain+=increment;
+                    c.plastic+=increment;
                     cell.residual_strain=std::max(cell.residual_strain,c.plastic);
                     if(c.plastic>.001)cell.bent=true;
                     if(c.plastic>mat.ductility*(1.-.55*c.fatigue))fracture(c);
@@ -1404,7 +1420,11 @@ void Structure::recover_shape() {
         const double reduction=c.broken?1.:std::min(1.,c.fatigue+3.56*c.plastic);
         if(c.joint){
             mounted[c.part]+=1.-reduction;
-            if(!c.broken)connected[c.part]+=saturate(1.-c.fatigue);
+            // Approximate incompressible thinning of a yielded cap by
+            // the exponential of its permanent tensile strain. A yielded
+            // attachment still carries load, with a smaller net section.
+            if(!c.broken)connected[c.part]+=saturate(1.-c.fatigue)*
+                (c.cap_strain>0.?std::exp(-c.cap_strain):1.);
         }
         else {damage[c.part]+=reduction;weight[c.part]+=1.;}
         {
@@ -1807,10 +1827,57 @@ void Structure::update(const FlightState& f,const SystemsState& sys,const Elasti
     feed_fire(f,sys);
 }
 
-void Structure::residual(const FlightState& f,const SystemsState& sys,const AirLoads& flow){
+void Structure::residual(const FlightState& f,const SystemsState& sys,const AirLoads& flow,
+                         ElasticAirframe* modes){
     aero_sampled_=false;
     wind_gradient_=flow.gradient;
-    update(f,sys,{},&flow);
+    // Cut the two root sections in the accelerated frame. During free
+    // flight the pressure integral is known, so the intact-wing lift
+    // split and nominal store arms are no longer appropriate. Each
+    // attached descendant contributes once, including retained engines.
+    ElasticState measured{};
+    const Vec omega{f.q_rad_s,-f.r_rad_s,-f.p_rad_s};
+    // Contact impulses are already applied to the intersected cells.
+    // Feeding the corresponding short ground shock back into the slow
+    // aerodynamic mode would treat an impact as sustained wing pressure.
+    const Vec accel=f.wow ? f.aero_force/std::max(1.,f.mass_kg):
+        Vec{f.acceleration.x,std::clamp(f.nz,-40.,58.)*gravity,f.acceleration.z};
+    const Vec angular=f.wow?Vec{}:f.angular_accel;
+    for(int id=0;id<part_count;++id){
+        const auto& member=parts_[id];
+        if(!member.active || member.detached)continue;
+        int root=id;
+        while(root>Keel && root!=RootL && root!=RootR)root=parts_[root].parent;
+        if(root!=RootL && root!=RootR)continue;
+        const int side=root-RootL;
+        const Vec anchor=spec_.plan.ribs[0].point(side,.4);
+        auto& cut=measured.wing[side];
+        Vec force=flow.force[id];
+        Vec moment=flow.moment[id]+(member.center-anchor).cross(force);
+        if(wing(id))cut.air_normal_n+=force.y;
+        for(int k=0;k<cell_nodes;++k){
+            const auto& node=nodes_[begin_[id]+k];
+            if(!node.connected)continue;
+            const Vec r=node.base-f.mass_center;
+            const Vec inertia=(accel+angular.cross(r)+omega.cross(omega.cross(r)))*node.mass;
+            // These generalized coordinates describe transverse motion
+            // of the reference plane. Chordwise and axial inertia already
+            // enter the 3-D truss at the actual depth of each node.
+            moment-=(node.base-anchor).cross(Vec{0.,inertia.y,0.});
+            force-=inertia;
+        }
+        cut.load_n+=force.y;
+        cut.root_moment_nm+=(side?moment.z:-moment.z);
+        cut.torsion_nm+=moment.x;
+    }
+    if(modes)modes->step(f,sys.controls,wing_integrity(),&measured);
+    const auto& response=modes?modes->state():measured;
+    // distribute_air() uses the per-part flow. The cut moments are a
+    // stress check on the same forces, never another external wrench.
+    update(f,sys,response,&flow);
+    // Free bodies already move each rail by the lattice displacement
+    // in frame_rails(). Superimposing the intact-wing shape a second
+    // time moves a contact point without a corresponding impulse.
     for(int side=0;side<2;++side)frame_rails(side,{},last_sweep_);
 }
 

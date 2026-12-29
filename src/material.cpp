@@ -109,7 +109,20 @@ void Structure::count_cycle(Link& c,double stress){
         const auto mat=section_material(spec_,c.part);
         const double effective=std::clamp(amplitude*std::sqrt(72.e9/mat.young),0.,2.);
         if(effective>.082){
-            const double damage=.5*std::pow(effective,5.)/(c.joint?541.:1900.);
+            double damage=.5*std::pow(effective,5.)/(c.joint?541.:1900.);
+            // Root fittings can spend most of their ductility on a few
+            // reversals. The monotonic return map keeps only the largest
+            // set, so account for the reversed plastic strain range here.
+            // Cyclic yield and strain-life exponent are simulator fits.
+            // Require actual yielding and opposite cap loads. Holding the
+            // peak or unloading to zero does not consume a second cycle.
+            if(c.joint && (c.part==RootL || c.part==RootR) && c.cap_strain>0.
+                    && c.reversal*c.extreme<0.){
+                const double cyclic_yield=.86;
+                const double range_plastic=mat.ductility*std::max(0.,range-2.*cyclic_yield)/.15;
+                const double amplitude_plastic=std::min(c.cap_strain,.5*range_plastic);
+                damage+=std::pow(amplitude_plastic/std::max(1.e-9,mat.ductility),1.82);
+            }
             c.cycles+=damage;
             c.fatigue=std::min(1.,c.fatigue+damage);
         }

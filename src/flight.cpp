@@ -713,8 +713,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.aero_roll_nm=-torque.z;
     f.aero_pitch_nm=torque.x;
     f.aero_yaw_nm=-torque.y;
-    elastic.step(f,controls,structure.wing_integrity());
-    structure.residual(f,systems.state(),flow);
+    structure.residual(f,systems.state(),flow,&elastic);
     advance_fans();
     condition_crew();
     update_wheels();

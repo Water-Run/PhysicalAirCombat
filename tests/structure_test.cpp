@@ -300,6 +300,21 @@ void exercise(const char* id) {
     bend.wing[0].root_moment_nm=1.95*rated;
     for(int i=0;i<22;i++)spar.update(state,sys,bend);
     test(spar.part(RootL).detached && !spar.part(RootR).detached,"overloaded cap retained a wing");
+    // The same signed peak held in one direction must cost less life
+    // than a reversed excursion through both compression and tension.
+    {
+        Structure steady(spec),alternating(spec);
+        ElasticState input{};
+        for(int i=0;i<120;++i){
+            input.wing[0].root_moment_nm=1.435*rated;
+            steady.update(state,sys,input);
+            if((i/15)%2)input.wing[0].root_moment_nm*=-.44;
+            alternating.update(state,sys,input);
+        }
+        test(!steady.part(RootR).detached && !alternating.part(RootR).detached,"opposite root overload");
+        test(alternating.part(RootL).detached ||
+             alternating.cycle_damage(RootL)>steady.cycle_damage(RootL),"reversed root moment lost its strain history");
+    }
     Structure station_case(spec);
     station_case.station(0,110.);
     const auto intact=station_case.integrity();

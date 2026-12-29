@@ -351,7 +351,7 @@ public:
     bool lost() const;
     double solve_rate()const{return solve_hz_;}
     bool exhausted() const {return volumes_[Keel].lost==MaterialGrid::size;}
-    void residual(const FlightState& f, const SystemsState& sys,const AirLoads&);
+    void residual(const FlightState& f, const SystemsState& sys,const AirLoads&,ElasticAirframe* modes=nullptr);
     void water_impulse(int side,Vec point,Vec local);
     void suppress(int engine);
     std::array<double,2> wing_integrity() const;
@@ -376,7 +376,7 @@ private:
         double capacity(double fire)const{
             return strength*(1.-.79*fire)*std::max(.13,1.-.68*fatigue-1.16*plastic);
         }
-        double reversal=0.,extreme=0.,cycles=0.;
+        double reversal=0.,extreme=0.,cycles=0.,cap_strain=0.;
         int trend=0;
     };
     static constexpr int rings=ring_count;

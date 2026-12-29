@@ -749,6 +749,23 @@ void recovered_airloads(){
         }
     }
     const int save=physics_hz;
+    // A pure pressure couple must survive the free-body path with its
+    // sign intact, even at zero net acceleration. The opposite wing is
+    // held at the same initial state and must not see a duplicate load.
+    for(double direction:{-1.,1.}){
+        auto f=steady();
+        f.nz=0.;f.acceleration={};f.angular_accel={};
+        f.p_rad_s=f.q_rad_s=f.r_rad_s=0.;
+        Structure hull(spec);
+        ElasticAirframe modes(spec);
+        Structure::AirLoads flow;
+        flow.moment[WingL]={direction*3500.,0.,-direction*52000.};
+        hull.residual(f,{},flow,&modes);
+        const auto& wing=modes.state().wing;
+        check(std::abs(wing[0].root_moment_nm-direction*52000.)<1.e-6 &&
+              std::abs(wing[0].torsion_nm-direction*3500.)<1.e-6 &&
+              std::abs(wing[1].root_moment_nm)<1.e-6,"free-flight spar cut lost the pressure couple");
+    }
     for(double offset:{-.425,.425}){
         auto f=steady();
         f.mass_center={offset,-.12,1.861};f.r_rad_s=4.1;
