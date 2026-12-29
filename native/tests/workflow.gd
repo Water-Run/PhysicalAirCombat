@@ -564,7 +564,7 @@ func _settings_pages()->void:
     app.preferences.palette=previous_palette
     app._save_settings()
     pause.build()
-    if not ensure(pause.find_child("DumpFlight",true,false)==null and pause.find_child("调试",true,false)!=null,"pause rail"):return
+    if not ensure(pause.find_child("DumpFlight",true,false)==null and pause.find_child("调试面板",true,false)!=null,"pause rail"):return
     pause._quick()
     await get_tree().process_frame
     if not ensure(pause.find_child("DumpFlight",true,false)!=null and pause.find_child("继续飞行",true,false)==null,"standalone dump settings"):return

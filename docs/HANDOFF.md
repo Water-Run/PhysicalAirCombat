@@ -2,7 +2,7 @@
 
 ## 2026.12.29.1 主线入口
 
-开发和发版均从 main 的确定提交出发。以程序目录 commit.txt、[版本说明](2026.12.29.1.md)、[机队基线](simulation-grade.md)、[全图路网](roads-review29.md)和[更新比对](map-updates.md)为准。最新反馈至 U740。18 型可见、12 型可驾驶，安-22A 为 AI。后续 9 型按[完整机队](requirements/aircraft.md)独立验证，完成后才纳入。接手时先核查实际 HEAD、工作区与 VERSION。
+开发和发版均从 main 的确定提交出发。以程序目录 commit.txt、[版本说明](2026.12.29.1.md)、[机队基线](simulation-grade.md)、[全图路网](roads-review29.md)和[更新比对](map-updates.md)为准。最新反馈至 U741。18 型可见、12 型可驾驶，安-22A 为 AI。后续 9 型按[完整机队](requirements/aircraft.md)独立验证，完成后才纳入。接手时先核查实际 HEAD、工作区与 VERSION。
 
 旧包目录与对应提交永久分开。下文保留历史阶段的验证路线和原始证据。历史段的机队数量、旧分支及标签用于查找原始版本。
 

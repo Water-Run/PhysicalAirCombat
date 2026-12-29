@@ -91,7 +91,7 @@ func _controls(x:float,y:float,w:float,compact:bool)->void:
     var resume:=C.button(ui,"继续飞行",x,y,w,base,action.emit.bind("pause",1.),"primary","play--filled",17)
     resume.alignment=HORIZONTAL_ALIGNMENT_LEFT
     if not quick:resume.grab_focus()
-    var items:=[["agent","调试","network--3"],["help","操纵指南","help"],
+    var items:=[["agent","调试面板","network--3"],["help","操纵指南","help"],
         ["configure_inputs","外设与按键","keyboard"],["quick","飞行时设置","settings--adjust"],
         ["restart","重新开始","renew"],["exit","退出飞行","arrow--left"]]
     for i in items.size():

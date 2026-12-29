@@ -1637,9 +1637,9 @@ func redraw_page()->void:
     var right_x:=size.x-4.*w-15.
     for i in [0,6,5,9,1,2,4,3]:
         if i==4:
-            var ai_btn:=C.button(page,"智能体",right_x,0.,w+15.,63.,func():open_agent.emit(),"ghost","network--3" if icons else "",18)
+            var ai_btn:=C.button(page,"调试",right_x,0.,w+15.,63.,func():open_agent.emit(),"ghost","network--3" if icons else "",18)
             ai_btn.name="tab_agent"
-            ai_btn.tooltip_text="打开飞行智能体（多模态 / DSH 内核）  `"
+            ai_btn.tooltip_text="打开调试面板（智能体 / 控制台）  `"
             dx=right_x+w+15.
         var symbol:String=["plane","user--multiple","cube","settings","help","map","settings--adjust","","","activity"][i]
         var b:=C.button(page,TABS[i],dx,0.,w,63.,_navigate.bind(i),"nav" if section==i or (section==7 and i==3) or (section==8 and i==4) else "ghost",
