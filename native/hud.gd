@@ -186,8 +186,27 @@ func _tracking() -> void:
         _text(STORES[clampi(int(s.weapon),0,STORES.size()-1)],Vector2(208.,272.)*unit,17.)
         if not s.armed:_text("保险" if chinese else "SAFE",Vector2(208.,291.)*unit,15.)
 
+# An illuminated optical reticle has no navigation tape, steering
+# commands or moving horizon. Lay out the rings in angular coordinates
+# about the bore line. The glass shader handles head motion and cropping.
+func _reflector()->void:
+    var o:=aperture*.5
+    var r:=focal*.044
+    draw_circle(o,maxf(unit*1.65,1.3),ink)
+    for i in 12:
+        var a:=i*TAU/12.
+        var v:=Vector2(cos(a),sin(a))
+        draw_arc(o,r,a+.048,a+TAU/12.-.048,12,ink,unit*1.13,true)
+        _line(o+v*r*.87,o+v*r*(1.22 if i%3==0 else 1.075),1.22)
+        if i%3==0:
+            _line(o+v*r*.26,o+v*r*.65,.91)
+            _line(o+v*r*1.4,o+v*r*1.72,.91)
+
 func _draw() -> void:
     if s.is_empty() or not active:return
+    if s.id=="J-8I":
+        _reflector()
+        return
     if s.id=="MiG-29A":
         fulcrum.draw(self,s,own,aperture*.5,unit,false)
         return

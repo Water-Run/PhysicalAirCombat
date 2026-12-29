@@ -11,6 +11,37 @@ signal follow(key:String)
 var sheet:Control
 var content_width:=0.
 var heights:Array[Label]=[]
+var illustration:FIGURE
+var enlarged:Control
+var expanded_figure:FIGURE
+
+func _enlarge(event:InputEvent=null)->void:
+    if event!=null and not (event is InputEventMouseButton and event.pressed and event.button_index==MOUSE_BUTTON_LEFT):return
+    if is_instance_valid(enlarged) or illustration==null:return
+    enlarged=Control.new()
+    enlarged.name="DiagramReader"
+    C.place(self,enlarged,0.,0.,size.x,size.y)
+    C.divider(enlarged,0.,0.,size.x,size.y,BOOK.paper())
+    expanded_figure=FIGURE.new()
+    var span:=minf(size.x-48.,(size.y-94.)*1.72)
+    C.place(enlarged,expanded_figure,(size.x-span)*.5,62.,span,size.y-86.)
+    expanded_figure.t=illustration.t
+    expanded_figure.setup(illustration.kind)
+    if illustration.swept:expanded_figure.get_node("Sweep").pressed.emit()
+    var close:=C.button(enlarged,BOOK.words("返回图文","返回圖文","Back"),22.,12.,136.,36.,step_back,"ghost","arrow--left",15)
+    close.name="CloseDiagram"
+    close.grab_focus()
+    get_viewport().set_input_as_handled()
+
+func step_back()->bool:
+    if not is_instance_valid(enlarged):return false
+    illustration.get_node("DiagramPosition").value=expanded_figure.t
+    if illustration.swept!=expanded_figure.swept:illustration.get_node("Sweep").pressed.emit()
+    remove_child(enlarged)
+    enlarged.queue_free()
+    enlarged=null
+    expanded_figure=null
+    return true
 
 func _references(catalog:CATALOG,record:Dictionary,x:float,y:float,w:float)->float:
     for block in [[BOOK.words("相关词条","相關條目","See also"),record.links],
@@ -51,7 +82,12 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
         var figure:=FIGURE.new()
         C.place(sheet,figure,x,aux,aside,333.)
         figure.setup(record.figure)
-        aux+=344.
+        illustration=figure
+        figure.mouse_default_cursor_shape=CURSOR_POINTING_HAND
+        figure.gui_input.connect(_enlarge)
+        var expand:=C.button(sheet,BOOK.words("展开图示","展開圖示","Enlarge"),x+aside-131.,aux+338.,131.,32.,_enlarge,"ghost","expand-all",14)
+        expand.name="OpenDiagram"
+        aux+=375.
         var note:String=BOOK.words("图 1    ","圖 1    ","Fig. 1    ")+record.title
         note+=BOOK.words("示意图。滑块控制图中的变化。","示意圖。滑桿控制圖中的變化。","  ·  Interactive diagram")
         aux=BOOK.paragraph(sheet,note,x,aux,aside,15,C.MUTED,heights)+14.
@@ -73,7 +109,10 @@ func setup(catalog:CATALOG,code:String,has_back:bool)->void:
 func save_reader()->Dictionary:
     var slider:=find_child("DiagramPosition",true,false) as Range
     var figure:=find_child("Diagram",true,false) as FIGURE
-    return {"scroll":get_node("Article").scroll_vertical,"position":slider.value if slider!=null else 0.,
+    if is_instance_valid(expanded_figure):
+        figure=expanded_figure
+        slider=figure.get_node("DiagramPosition")
+    return {"expanded":is_instance_valid(enlarged),"scroll":get_node("Article").scroll_vertical,"position":slider.value if slider!=null else 0.,
         "swept":figure.swept if figure!=null else false}
 
 func restore_reader(state:Dictionary)->void:
@@ -82,3 +121,4 @@ func restore_reader(state:Dictionary)->void:
     var sweep:=find_child("Sweep",true,false) as Button
     if sweep!=null and state.get("swept",false):sweep.pressed.emit()
     BOOK.restore_scroll(get_node("Article"),int(state.scroll))
+    if state.get("expanded",false):_enlarge()

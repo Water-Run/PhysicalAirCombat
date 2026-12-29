@@ -139,7 +139,9 @@ func _install_combiner(glass:MeshInstance3D)->void:
     photometry.set_shader_parameter("axis_y",offset)
     photometry.set_shader_parameter("texel",Vector2.ONE/Vector2(dims))
     photometry.set_shader_parameter("eye_box",Vector2(geometry[3],geometry[4]))
-    photometry.set_shader_parameter("phosphor",Vector3(.118,1.11,.164) if mig else Vector3(.067,1.05,.303))
+    var tint:=Vector3(.118,1.11,.164) if mig else Vector3(.067,1.05,.303)
+    if finback_panel:tint=Vector3(1.18,.495,.052)
+    photometry.set_shader_parameter("phosphor",tint)
     luminous.material_override=photometry
 
 func _build_needle(short:bool) -> ArrayMesh:

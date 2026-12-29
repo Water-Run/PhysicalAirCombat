@@ -60,7 +60,10 @@ func exercise(key:String,card:Dictionary,pilot:bool,related:Dictionary,width:int
     check(is_instance_valid(page.stage.rig) and page.stage.frame.own.id==key,"model substitution")
     await settle()
     var article:=page.article
-    check(article!=null and article.visible and not page.model_view.visible,"reader did not open first")
+    check(article!=null and not article.visible and page.model_view.visible,"model did not open first")
+    page.get_node("ReturnArticle").pressed.emit()
+    await settle()
+    check(article.visible and not page.model_view.visible,"history did not open")
     if article==null:page.free();return
     var photo:=PHOTO.description(key)
     var caption:=article.sheet.get_node("ReferenceCaption") as Label
@@ -92,6 +95,9 @@ func exercise(key:String,card:Dictionary,pilot:bool,related:Dictionary,width:int
         page.free()
         return
     page.tabs[tab].pressed.emit()
+    check(article.visible and page.step_back() and page.model_view.visible,"history return")
+    # Keep testing saved chapter links created before the model-first split.
+    page.show_section(tab)
     await settle()
     check(page.current==tab and page.history==ARCHIVE.aircraft(key,LABELS.locale),"article language")
     check(page.tabs[tab].text=={"zh_CN":"历史","zh_TW":"歷史","en":"History"}[LABELS.locale],"tab language")

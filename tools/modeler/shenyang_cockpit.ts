@@ -78,8 +78,10 @@ export function finbackCanopy(carrier:T.Group,p:ShenyangFinish,inside:boolean):A
     // its seals clear this raised lip as the hood unlocks.
     const skirt=group(shell,"sill skirt");
     const apron:Station[]=crown.map(([z,w,low])=>{
-      const half=Math.min(.074,w*.22);
-      return [z,half,low-.188,low-.041,s*(w-.036),.48];
+      // The exterior skirt sits under the skin. Its inboard edge
+      // cannot run across the instrument panel in the eye model.
+      const half=inside?Math.min(.03,w*.1):Math.min(.074,w*.22);
+      return [z,half,low-.188,low-.041,s*(inside?Math.max(.383,w+.019):w-.036),.48];
     });
     loft(skirt,inside?p.cockpit:p.plain,apron,22);
     if(!inside){
@@ -97,10 +99,23 @@ export function finbackCanopy(carrier:T.Group,p:ShenyangFinish,inside:boolean):A
     rod(support,p.steel,[s*.094,.825,-5.298],[s*.061,pin[1]-.016,pin[2]],.021,.011);
     rod(hinge,p.steel,[s*.108,0,0],[s*.103,.043,-.022],.011,.013);
     if(inside){
-      const mirror=group(hood,"mirror housing",[s*.214,1.132,-6.583]);
-      mirror.rotation.z=-s*.375;
-      box(mirror,p.black,[0,0,0],[.158,.077,.017],.011);
-      box(mirror,p.blueSteel,[0,0,.01],[.139,.057,.005],.008);
+      // Both mirrors ride on the moving bow. Use the same raked
+      // section as the hood frame, never a floating rectangle in eye space.
+      const socket=bend(station(rows,hoodStart),s*.586);
+      const tip:V=[socket[0]-s*.018,socket[1]-.022,socket[2]+.033];
+      rod(hood,p.blueSteel,socket,tip,.009,.007,12);
+      bulb(hood,p.steel,tip,[.012,.012,.012],12);
+      const mirror=group(hood,"mirror housing",tip);
+      mirror.rotation.z=-s*.463;
+      mirror.rotation.y=-s*.19;
+      box(mirror,p.black,[0,0,0],[.126,.056,.015],.009);
+      box(mirror,p.blueSteel,[0,0,.009],[.113,.044,.004],.006);
+      for(let index=0;index<11;index++){
+        const b=bend(station(rows,hoodStart),s*(index*.124+.108));
+        const end:V=[b[0]*.981,b[1]-.009,b[2]+.024];
+        rod(hood,p.steel,b,end,.0045,.0038,9);
+        box(hood,p.black,end,[.005,.001,.001]).rotation.z=index;
+      }
     }
   }
   frame(front,frontEnd,.016);
@@ -194,6 +209,16 @@ function optical(parent:T.Group,p:ShenyangFinish){
   const frame=group(parent,"optical sight");
   box(frame,p.black,[0,-.146,-.593],[.192,.059,.203],.016);
   box(frame,p.cockpit,[0,-.118,-.657],[.151,.022,.103],.008);
+  const collar=group(frame,"collimator cradle",[0,-.141,-.498]);
+  box(collar,p.dark,[0,0,0],[.167,.054,.031],.009);
+  box(collar,p.blueSteel,[0,0,.016],[.109,.043,.01],.005);
+  for(const side of [-1,1]){
+    rod(collar,p.blueSteel,[side*.073,0,.002],[side*.073,0,.03],.013,.013,20);
+    rod(collar,p.steel,[side*.073,0,.03],[side*.073,0,.032],.01,.009,16);
+    box(collar,p.black,[side*.073,0,.033],[.013,.002,.002]).rotation.z=side*.74;
+    rod(collar,p.steel,[side*.042,.014,.02],[side*.042,.014,.023],.003,.003,8);
+  }
+  legend(collar,"瞄  准", [0,.002,.022],.067,.018);
   const sight=named(p.glass.clone(),"combiner");
   sight.color.set("#8aaa9c");sight.opacity=.16;
   const lens=rect(frame,sight,[0,-.019,-.522],.211,.154);
@@ -261,6 +286,31 @@ export class ShenyangCockpit{
     box(main,p.black,[0,.222,-.018],[.721,.053,.212],.021);
     for(let i=0;i<13;i++)box(main,p.dark,[(i-6)*.043,.251,-.039],[.026,.004,.096],.002);
     for(const s of [-1,1])for(let k=0;k<3;k++)rod(main,p.steel,[s*.372,.157-k*.206,.014],[s*.372,.157-k*.206,.027],.0045,.004,9);
+    // Panel joints, rubber bezels and the hood of the centre CRT.
+    for(const s of [-1,1]){
+      const x=s*.228;
+      for(let k=0;k<8;k++){
+        const yy=.164-.053*k;
+        rod(main,p.blueSteel,[x,yy,.015],[x,yy,.019],.004,.0033,8);
+        box(main,p.black,[x,yy,.0194],[.005,.0012,.001]).rotation.z=s*k;
+      }
+      box(main,p.dark,[s*.36,-.009,.018],[.004,.333,.006],.001);
+      for(const y of [-.135,.015,.135]){
+        const v=group(main,"panel isolator",[s*.367,y,.021]);
+        rod(v,p.dark,[0,0,0],[0,0,.008],.011,.01,12);
+        rod(v,p.bright,[0,0,.008],[0,0,.009],.006,.005,10);
+        box(v,p.black,[0,0,.01],[.009,.0015,.001]).rotation.z=y*19.;
+      }
+      box(main,p.black,[s*.065,.19,.026],[.063,.023,.015],.003);
+      const cap=group(main,"sight dimmer",[s*.062,.191,.036]);
+      rod(cap,p.blueSteel,[0,0,0],[0,0,.012],.011,.009,14);
+      box(cap,p.plain,[0,.004,.013],[.0015,.008,.001]);
+      legend(main,s<0?"亮度":"光圈",[s*.093,.19,.035],.031,.012);
+    }
+    for(const x of [-.295,-.16,.167,.285]){
+      box(main,p.black,[x,.185,.025],[.061,.018,.01],.002);
+      legend(main,x<-.2?"空速":x<0?"姿态":x<.2?"左发":"右发",[x,.185,.031],.051,.014);
+    }
     scope(main,p,"primary",0,.086,.079);
     scope(main,p,"rpm_pair",-.158,.092,.054);
     scope(main,p,"powerplant",-.157,-.049,.053);

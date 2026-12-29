@@ -201,14 +201,16 @@ func _layout(request:int)->void:
         show_section(which)
 
 func step_back()->bool:
-    if article!=null and article.visible:return article.close_photo()
+    if article!=null and article.visible:
+        if article.close_photo():return true
+        _bench_view()
+        from_article=false
+        return true
     if from_article:
+        from_article=false
         _book()
         return true
-    if pane_mode==0:
-        if article==null:return false
-        _book()
-        return true
+    if pane_mode==0:return false
     _layout(0)
     return true
 
@@ -335,7 +337,14 @@ func finish(story:Array)->void:
     var w:=span/float(titles.size())
     for i in titles.size():
         var text_w:=C.font().get_string_size(titles[i],HORIZONTAL_ALIGNMENT_LEFT,-1,16).x
-        var button:=C.button(self,ARTICLE.term(titles[i]),inset+i*w,data_y,w-2.,43.,show_section.bind(i),"secondary",symbols[i] if w>text_w+65. else "",16)
+        var button:=C.button(self,ARTICLE.term(titles[i]),inset+i*w,data_y,w-2.,43.,_select_tab.bind(i),"secondary",symbols[i] if w>text_w+65. else "",16)
+        if is_instance_valid(specimen) and i==0:
+            button.text=BOOK.words("模型","模型","Model")
+            button.name="ModelTab"
+            button.icon=C.icon("cube") if w>100. else null
+        if is_instance_valid(specimen) and titles[i]=="历史":
+            button.name="HistoryTab"
+            button.tooltip_text=BOOK.words("查看历史","查看歷史","View history")
         tabs.append(button)
     scroll=ScrollContainer.new()
     scroll.name="Specs"
@@ -350,18 +359,26 @@ func finish(story:Array)->void:
         C.place(self,article,0.,119.,size.x,size.y-119.)
         article.setup(str(get("story_code")) if scene_aircraft else "",titles,sections,history,
             stage.get_texture(),_inspect_chapter,follow.emit)
-        return_book=C.button(self,BOOK.words("返回正文","返回正文","Article"),
-            size.x-inset-367.,6.,118.,34.,_book,"ghost","arrow--left",15)
+        var action:=BOOK.words("查看历史","查看歷史","History") if not history.is_empty() else BOOK.words("查看资料","查看資料","Article")
+        return_book=C.button(self,action,
+            size.x-inset-367.,6.,118.,34.,_book,"ghost","arrow--up-right",15)
         return_book.name="ReturnArticle"
         bench_subtitle=get_node("ArticleSubtitle").text
+        _bench_view()
+
+func _select_tab(index:int)->void:
+    from_article=false
+    if article!=null and titles[index]=="历史":
         _book()
+        return
+    if index==0 and pane_mode==2:_layout(0)
+    show_section(index)
 
 func _inspect_chapter(index:int)->void:
     if index<0:
         _layout(1)
-        from_article=true
-        return
-    show_section(index)
+    else:show_section(index)
+    from_article=true
 
 func _book()->void:
     if article==null:return

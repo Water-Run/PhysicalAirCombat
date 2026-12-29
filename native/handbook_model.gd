@@ -87,7 +87,7 @@ func _action(i:int)->void:
 func _actions(titles:Array)->void:
     var total:=titles.size()-(1 if titles.back()=="历史" else 0)
     var primary:=minf(168.,span*.25)
-    var open:=C.button(self,B.words("三维检视","三維檢視","Inspect in 3D"),margin,8.,primary,42.,
+    var open:=C.button(self,B.words("模型","模型","Model"),margin,8.,primary,42.,
         _action.bind(-1),"primary","cube" if primary>146. else "",16)
     open.name="InspectModel"
     var width:=(span-primary-10.)/maxi(total,1)

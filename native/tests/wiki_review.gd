@@ -70,7 +70,12 @@ func run()->void:
     index.find_child("PlannedAircraft",true,false).pressed.emit()
     await shot("F-20")
     var page=app.reader.get_node("AircraftGuide")
-    check(page.article!=null and page.article.visible,"aircraft must open on the article")
+    check(page.article!=null and not page.article.visible and page.model_view.visible,"open on model")
+    page.get_node("ReturnArticle").pressed.emit()
+    check(page.article.visible and not page.model_view.visible,"dedicated history")
+    check(app.manual_back() and page.model_view.visible,"return to original model")
+    page.get_node("HistoryTab").pressed.emit()
+    check(page.article.visible,"history tab")
     page.article.get_node("InspectModel").pressed.emit()
     await shot("bench")
     check(page.model_view.visible and app.manual_back() and page.article.visible,"return from 3D")
@@ -109,7 +114,14 @@ func run()->void:
         await shot(key.replace("/","-"))
         if key=="wiki/aileron":
             var diagram=app.reader.find_child("DiagramPosition",true,false)
-            if diagram:diagram.value=.17
+            if diagram:
+                diagram.value=.17
+                app.reader.find_child("OpenDiagram",true,false).pressed.emit()
+                var reader=app.reader.find_child("DiagramReader",true,false)
+                check(reader!=null and is_equal_approx(reader.get_node("Diagram/DiagramPosition").value,.17),"figure expansion")
+                reader.get_node("Diagram/DiagramPosition").value=.32
+                check(app.manual_back() and is_equal_approx(diagram.value,.32),"close figure kept position")
+                diagram.value=.17
             app._wiki_follow("wiki/roll")
             check(app.manual_back() and app.entry==key,"knowledge navigation")
             if diagram:
@@ -117,7 +129,7 @@ func run()->void:
         else:
             var node_name:="StoreManual" if key.begins_with("load/") else "WikiPage" if key.begins_with("wiki/") else "AircraftGuide"
             var active=app.reader.get_node_or_null(node_name)
-            check(active!=null and active.article!=null and active.article.visible,"model reader "+key)
+            check(active!=null and active.article!=null and not active.article.visible and active.model_view.visible,"model reader "+key)
     app.shelf._filter(4)
     check(app.shelf.first==app.entry,"recent ordering")
     app.shelf.get_node("ManualHome").pressed.emit()

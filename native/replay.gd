@@ -3,7 +3,7 @@ extends Control
 const TAPE=preload("res://flight_tape.gd")
 const HISTORY=preload("res://flight_history.gd")
 const C=preload("res://carbon.gd")
-const SPEED:=[.0625,.125,.25,.5,1.,2.,4.]
+const SPEED:=[1./64.,.0625,.125,.25,.5,1.,2.,4.]
 signal ask
 signal closed
 var tape:TAPE
@@ -146,8 +146,9 @@ func build()->void:
     play=C.button(self,"暂停" if playing else "播放",x+14.,y+73.,78.,41.,toggle,"primary","",16)
     C.button(self,"− 1 帧",x+96.,y+73.,83.,41.,advance.bind(-1),"default","",15)
     C.button(self,"+ 1 帧",x+183.,y+73.,83.,41.,advance.bind(1),"default","",15)
-    C.field(self,["1/16 ×","1/8 ×","1/4 ×","1/2 ×","1 ×","2 ×","4 ×"],SPEED.find(speed),
-        x+276.,y+73.,121.,41.,func(i):speed=SPEED[i])
+    var rates:=SPEED.map(func(rate:float):return "1/%d ×"%roundi(1./rate) if rate<1. else "%d ×"%int(rate))
+    C.field(self,rates,SPEED.find(speed),x+276.,y+73.,121.,41.,
+        func(i):speed=SPEED[i]).name="PlaybackRate"
     notices=C.label(self,"",x+419.,y+72.,w-566.,43.,16,C.MUTED)
     if not trial_note.is_empty():
         notices.mouse_filter=MOUSE_FILTER_PASS

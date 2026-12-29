@@ -51,7 +51,8 @@ func _draw() -> void:
         _fuel_tape()
         _lights_mig()
         return
-    _attitude()
+    if p.get("id","") in ["J-8I","J-7G"]:_adi_mig(true)
+    else:_attitude()
     _compass()
     if s.powered:
         _radar()
@@ -131,7 +132,43 @@ func _compass() -> void:
     line(Vector2(-21,52),Vector2(21,52),PAPER,8.)
     poly([Vector2(-14,-243),Vector2(0,-217),Vector2(14,-243)],WARM,6.)
 
+# A circular tube shares the existing track set and electrical state.
+# A rectangular modern display cropped to a circle lost the near edge
+# and most of the graticule. Keep all strokes inside the glass.
+func _round_scope()->void:
+    draw_set_transform(Vector2(256,768),0.)
+    var origin:=Vector2(0,173)
+    var phosphor:=Color("9fda88")
+    draw_circle(Vector2.ZERO,253.,Color("06190f"))
+    ring(Vector2.ZERO,228.,Color("325135"),2.)
+    for j in 5:
+        var y:=171.-j*84.
+        var edge:=sqrt(224.*224.-y*y)
+        line(Vector2(-edge,y),Vector2(edge,y),Color("406043"),1.9)
+    for j in range(-3,4):
+        var x:=j*46.
+        line(Vector2(x,-157.),Vector2(x,157.),Color("2d5035"),1.6)
+    if not s.radar:
+        txt("待机",Vector2.ZERO,32,phosphor)
+        return
+    var extent:=60. if int(s.mode) in [1,2] else 23.
+    var scale:=60000. if int(s.mode) in [1,2] else 15000.
+    var x:=clampf(float(s.scanAngle)/extent,-1.,1.)*139.
+    for j in 10:
+        line(Vector2(x-j,-166.),Vector2(x-j,166.),Color(phosphor,(1.-j*.1)*.5),1.9)
+    for t in s.tracks:
+        var bearing:=wrapf(float(t.bearing)-float(s.heading),-180.,180.)
+        if t.shared or absf(bearing)>extent or t.distance>scale:continue
+        var v:=origin+Vector2(139.*bearing/extent,-338.*float(t.distance)/scale)
+        var shade:=Color(phosphor,clampf(1.-float(t.age)*.43,0.,1.))
+        line(v-Vector2(10,0),v+Vector2(10,0),shade,5.)
+    for j in range(-5,6):
+        line(Vector2(j*26.,177.),Vector2(j*26.,186.),phosphor,2.2)
+
 func _radar() -> void:
+    if p.get("id","")=="J-8I":
+        _round_scope()
+        return
     draw_set_transform(Vector2(0,512),0.)
     var green:=Color("a0ed8a") if russian else Color("8dffb8")
     var box:=Rect2(57,55,409,393)
@@ -287,7 +324,7 @@ func _annunciators() -> void:
         draw_rect(Rect2(q-Vector2(61,26),Vector2(122,52)),light if on else Color("171a17"))
         txt(labels[k],q,28,Color("09100f") if on else Color("5f6254"))
 
-func _adi_mig()->void:
+func _adi_mig(early_chinese:=false)->void:
     var o:=Vector2(256,256)
     var bank:=deg_to_rad(s.roll)
     var pitch:=clampf(float(s.pitch),-90.,90.)
@@ -330,7 +367,7 @@ func _adi_mig()->void:
     var climb:=rad_to_deg(atan2(s.targetHeight-s.altitude,maxf(30.,s.range)))
     var glide:=clampf((pitch-climb)*4.,-116.,116.)
     var cross:=clampf(course*2.24,-127.,127.)
-    if s.get("gyroReady",true):
+    if not early_chinese and s.get("gyroReady",true):
         line(Vector2(-119.,glide),Vector2(119.,glide),bar,5.)
         line(Vector2(cross,-123.),Vector2(cross,123.),bar,5.)
         ring(Vector2(clampf(course*3.,-71.,71.),-191.),10.,white,3.)
@@ -338,9 +375,13 @@ func _adi_mig()->void:
         if s.approach:
             var pos:=Vector2(153.,glide)
             poly([pos+Vector2(-18,-8),pos+Vector2(-8,6),pos,pos+Vector2(8,6),pos+Vector2(18,-8)],WARM,4.)
-    else:
+    elif not s.get("gyroReady",true):
         draw_rect(Rect2(83,-159,62,34),Color("ad3725"))
-        txt("АГ",Vector2(114,-142),22)
+        txt("故障" if early_chinese else "АГ",Vector2(114,-142),22)
+    if early_chinese:
+        white=Color("f3b146")
+        for j in [-1.,1.]:
+            line(Vector2(j*148.,0),Vector2(j*178.,0),PAPER,4.)
     draw_set_transform(o,bank)
     var plane:=[Vector2(-180.,0.),Vector2(-76.,0.),Vector2(-40.,15.),Vector2(0.,0.),Vector2(40.,15.),Vector2(76.,0.),Vector2(180.,0.)]
     poly(plane,Color("0a0d11"),11.)
