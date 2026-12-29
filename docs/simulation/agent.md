@@ -18,9 +18,9 @@ Find-Manual -Query 副翼
 Get-SimRate
 ```
 
-![控制台在上方显示查询结果，输入与补全留在下方](../media/flight/console-help.webp)
+![本地控制台列出 Set-FlightPlan 的参数类型、取值说明和调用示例](../media/flight/console-help.webp)
 
-*图 3　查找飞行计划命令时，候选项在输入框上方展开。*
+*图 3　飞行计划命令的帮助页。先核对参数名和取值范围，再在下方输入框填写命令。*
 
 按 `Tab` 补全，`Shift + Tab` 反向选择，上下键翻阅历史。`Esc` 先取消当前确认或补全，再关控制台。单机原来在回放，关掉控制台以后仍然回到回放。联机房间的时间由服务端推进。
 
