@@ -86,7 +86,9 @@ struct Sector {
                 throw std::runtime_error("Invalid city page bounds");
             float top=h;
             for(const auto& [index,height]:canopies)if(index>=first && index-first<num)top=std::max(top,height);
-            tiles[(x+1000)*4096+z+1000].layers.push_back({first,num,top,radius+(lots?14.:0.)});
+            float reach=radius+(lots?14.f:0.f);
+            if(lots)lots->enlarge(first,num,top,reach);
+            tiles[(x+1000)*4096+z+1000].layers.push_back({first,num,top,reach});
             (void)tier;
         }
         std::ifstream bank(path+".spans",std::ios::binary);
@@ -134,7 +136,7 @@ struct Sector {
                     if(raw[i][7]!=6. || raw[i][9]!=3.)throw std::runtime_error("Non-portal in tunnel mask");
                     ++gate;skip=true;
                 }
-                if(!skip)housing::emit(raw[i],lots?(*lots)[index]:0,
+                if(!skip)housing::emit_at(raw[i],lots,index,
                     [&](const Record& row){tile.records.push_back(row);});
             }
         }

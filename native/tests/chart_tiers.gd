@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+extends SceneTree
+const VIEW=preload("res://navmap.gd")
+const GEO=preload("res://geo.gd")
+const LAYERS=preload("res://chart_overlays.gd")
+var chart:=VIEW.new()
+var geo:=GEO.new()
+var failed:=false
+var source:=""
+
+func _initialize()->void:
+    call_deferred("run")
+
+func expect(ok:bool,why:String)->void:
+    if not ok:
+        failed=true
+        push_error(why)
+
+func view(tag:String,span:float,frame_size:Vector2)->void:
+    chart.size=frame_size
+    if span==0.:
+        chart.show_all()
+    else:
+        chart.span=span
+        chart.recenter()
+    for i in 3:await process_frame
+    if DisplayServer.get_name()!="headless":
+        for i in 3:await RenderingServer.frame_post_draw
+        var folder:=ProjectSettings.globalize_path("res://../build/pictures/chart/")
+        DirAccess.make_dir_recursive_absolute(folder)
+        root.get_texture().get_image().get_region(Rect2i(Vector2i.ZERO,Vector2i(frame_size))).save_png(folder+tag+".png")
+        expect(chart.overlay.drawn.has("福州市"),"missing major city at "+tag)
+        print(tag," names ",chart.overlay.visible_labels," labels ",chart.overlay.drawn.keys().slice(0,10))
+        if span==0.:
+            expect(Rect2(Vector2.ZERO,frame_size).encloses(chart.frame_rect.grow(21.)),"overview clipped")
+            expect(chart.overlay.drawn.has("臺北市"),"missing regional city")
+    print("scale ",tag," ",chart.span," origin ",chart.center)
+
+func run()->void:
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
+    var folder:="civil-lab/data" if OS.get_cmdline_user_args().has("candidate") else "data"
+    source=ProjectSettings.globalize_path("res://../"+folder)
+    var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")
+    if not atlas.open(source):quit(2);return
+    var image:=Image.create_from_data(751,601,false,Image.FORMAT_RF,atlas.overview().to_byte_array())
+    root.add_child(chart)
+    chart.embedded=true
+    chart.size=Vector2(1120.,680.)
+    geo.set_origin([26.077495,119.291821,0.])
+    chart.source_root=source
+    chart.open(ImageTexture.create_from_image(image),JSON.parse_string(FileAccess.get_file_as_string(source+"/airfields.json")),geo)
+    chart.enable_overlays()
+    LAYERS.configure({"places":true,"stations":true})
+    chart.sync({"state":{},"atlas_only":true,"selected_runway":0})
+    await view("whole",0.,Vector2(1120.,680.))
+    await view("narrow",0.,Vector2(372.,512.))
+    await view("district",212000.,Vector2(1120.,680.))
+    await view("city",61800.,Vector2(1120.,680.))
+    await view("close",21500.,Vector2(1120.,680.))
+    var before:=LAYERS.flags.duplicate()
+    chart._show_overlays()
+    await process_frame
+    var button:=InputEventMouseButton.new()
+    button.button_index=MOUSE_BUTTON_RIGHT
+    button.pressed=true
+    chart._popup_input(button)
+    expect(not chart.popup.visible and LAYERS.flags==before,"menu close changed a layer")
+    var pan:=InputEventMouseMotion.new()
+    pan.relative=Vector2(35.,11.)
+    pan.button_mask=MOUSE_BUTTON_MASK_RIGHT
+    chart._gui_input(pan)
+    expect(chart.offset==pan.relative,"map pan")
+    chart.zoom_at(200.,Vector2(24.,32.))
+    expect(chart.overview and chart.location_at(chart._paper().get_center())[1]>119.999,"zoom did not fit")
+    print("Chart dimensions ",VIEW.edge_lengths()," passed ",not failed)
+    quit(1 if failed else 0)

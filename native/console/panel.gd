@@ -35,6 +35,8 @@ var start_col:=0
 var tail:=""
 var output_rows:Array=[]
 var heading:Label
+var typed:=""
+var replacing:=false
 
 func setup(runtime:Node)->void:
     name="CommandConsole"
@@ -68,14 +70,24 @@ func setup(runtime:Node)->void:
         pick.add_theme_font_override("font",C.font(2))
         pick.focus_mode=Control.FOCUS_NONE
         pick.clip_text=true
+        var label:=RichTextLabel.new()
+        label.name="Match"
+        label.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        label.scroll_active=false
+        label.autowrap_mode=TextServer.AUTOWRAP_OFF
+        label.vertical_alignment=VERTICAL_ALIGNMENT_CENTER
+        label.add_theme_font_override("normal_font",C.font(2))
+        label.add_theme_font_size_override("normal_font_size",15)
+        label.add_theme_stylebox_override("normal",StyleBoxEmpty.new())
+        pick.add_child(label)
         pick.hide()
         picks.append(pick)
     C.place(sheet,command,55.,200.,120.,45.)
     C.label(sheet,">",24.,200.,30.,45.,22,C.PALE,2).name="Prompt"
     command.text_changed.connect(func():
-        if command.text!=inserted:_changed(command.text))
+        if not replacing and (cursor<0 or command.text!=inserted):_changed(command.text))
     command.caret_changed.connect(func():
-        if command.text!=inserted or (cursor>=0 and command.caret_column!=start_col+candidates[cursor].length()):
+        if not replacing and (cursor<0 or command.text!=inserted or command.caret_column!=start_col+candidates[cursor].length()):
             _changed(command.text))
     for label in [hint,more]:
         C.place(sheet,label,24.,0.,100.,29.)
@@ -150,9 +162,48 @@ func _layout()->void:
         var info:=router.help_for(token) if token.contains("-") and not token.begins_with("-") else {}
         var desc:=str(info.get("description",""))
         button.tooltip_text=desc
-        button.text="  "+token if w<640. else "  "+token.rpad(29)+"   "+desc
-        C.skin(button,"selected" if index==at else "dark")
-        button.add_theme_font_override("font",C.font(2))
+        _row(button,token,desc,at)
+
+func _options(left:String)->PackedStringArray:
+    var result:=router.complete(left)
+    if result.size()<2 or history.is_empty():return result
+    # Prefer a recently used token in the same command/argument context.
+    # Never complete from a raw history value outside the router's list.
+    var head:=left.left(left.rfind(" ")+1).to_lower()
+    var prefix:=left.substr(head.length()).to_lower()
+    for i in range(history.size()-1,-1,-1):
+        var recent:=history[i].to_lower()
+        if not recent.begins_with(head+prefix):continue
+        var word:=recent.substr(head.length()).get_slice(" ",0)
+        for k in result.size():
+            if result[k].to_lower()!=word:continue
+            if k>0:
+                var candidate:=result[k]
+                result.remove_at(k)
+                result.insert(0,candidate)
+            return result
+    return result
+
+func _row(button:Button,token:String,desc:String,index:int)->void:
+    var label:=button.get_node("Match") as RichTextLabel
+    var first:=index==cursor or (cursor<0 and index==0)
+    var mark:=typed.length() if token.to_lower().begins_with(typed.to_lower()) else 0
+    label.clear()
+    label.position=Vector2(13.,0.)
+    label.size=Vector2(maxf(0.,button.size.x-24.),button.size.y)
+    button.accessibility_name=token
+    label.push_color(C.PALE)
+    label.add_text(token.left(mark))
+    label.pop()
+    label.push_color(C.INK)
+    label.add_text(token.substr(mark))
+    label.pop()
+    if size.x>=640. and desc!="":
+        label.push_color(C.MUTED)
+        label.add_text(" ".repeat(maxi(3,32-token.length()))+desc)
+        label.pop()
+    C.skin(button,"selected" if first else "dark")
+    button.focus_mode=Control.FOCUS_NONE
 
 func _choose(slot:int)->void:
     var at:=first_pick+slot
@@ -169,6 +220,8 @@ func _palette()->void:
         item.add_theme_color_override("font_color",C.INK if item==heading else C.MUTED if item==more else C.PALE)
     command.add_theme_color_override("caret_color",C.INK)
     command.syntax_highlighter.clear_highlighting_cache()
+    command.queue_redraw()
+    _layout()
     for kind in ["normal","focus"]:
         var surface:=C.rect(C.FIELD,12.,2.,C.PALE if kind=="focus" else C.RULE)
         surface.content_margin_top=10.
@@ -260,7 +313,9 @@ func _changed(value:String)->void:
     var left:=value.left(command.caret_column)
     var words:=left.split(" ",false)
     var help:=router.help_for(words[0]) if not words.is_empty() else {}
-    offered=router.complete(left) if not left.strip_edges().is_empty() else PackedStringArray()
+    offered=_options(left) if not left.strip_edges().is_empty() else PackedStringArray()
+    typed=left.substr(left.rfind(" ")+1)
+    command.preview(typed,offered[0] if not offered.is_empty() else "")
     hint.text=help.get("syntax","")
     more.text=help.get("description","Tab 补全    Shift+Tab 反向补全    ↑ ↓ 历史    Ctrl+L 清屏    Esc 退出")
     if words.size()>1 and help.get("parameters",{}).has(words[-1]):more.text=help.parameters[words[-1]]
@@ -270,7 +325,7 @@ func _changed(value:String)->void:
 
 func _parts()->void:
     var left:=command.text.left(command.caret_column)
-    candidates=router.complete(left)
+    candidates=_options(left)
     start_col=left.rfind(" ")+1
     stem=left.left(start_col)
     var end:=command.text.find(" ",command.caret_column)
@@ -288,8 +343,14 @@ func _replace()->void:
     _drop_confirmation()
     var token:=candidates[cursor]
     inserted=stem+token+tail
-    command.text=inserted
+    replacing=true
+    command.begin_complex_operation()
+    command.select(0,start_col,0,command.text.length()-tail.length())
+    command.insert_text_at_caret(token)
     command.caret_column=start_col+token.length()
+    command.end_complex_operation()
+    replacing=false
+    command.preview("","")
     offered=candidates
     var name_:=inserted.get_slice(" ",0)
     var help:=router.help_for(name_)
@@ -318,7 +379,9 @@ func receive(e:InputEvent)->bool:
             else:hide_console()
         KEY_ENTER,KEY_KP_ENTER:
             if not e.echo:_submit(command.text)
-        KEY_TAB:_complete(e.shift_pressed)
+        KEY_TAB:
+            if command.has_ime_text() or e.alt_pressed or e.ctrl_pressed or e.meta_pressed:return false
+            if not e.echo:_complete(e.shift_pressed)
         KEY_UP,KEY_DOWN:
             if history_pos==history.size():unfinished=command.text
             history_pos=clampi(history_pos+(-1 if e.keycode==KEY_UP else 1),0,history.size())

@@ -104,11 +104,12 @@ const PRESETS:=[
     ["山地低云",1,980.,126.,0.,0.,3.,0.,0.,0,130.,{"weather":2}],
     ["强对流云顶",1,11200.,238.,0.,0.,2.,0.,0.,0,130.,{"weather":4}],
     ["海上低飞",1,112.,158.,0.,0.,2.,0.,0.,0,130.,{"sea":true,"weather":1}],
-    ["雨中爬升",1,720.,168.,-15.,0.,8.,0.,0.,0,130.,{"weather":3}]]
+    ["雨中爬升",1,720.,168.,-15.,0.,8.,0.,0.,0,130.,{"weather":3}],
+    ["即将接地",1,4.,76.,1.1,0.,4.,0.,0.,0,130.,{"gear":true,"flaps":1.,"power":.14,"touchdown":true}]]
 
 # Preset IDs are stable for recorded trials. Only the catalogue order changes.
 const GROUPS:=[
-    ["着陆载荷",[7,8,9,46,47,48,49,50,51,52],"放下起落架，比较主轮接地、单侧受力和大下沉率着陆时的支柱行程。"],
+    ["着陆载荷",[7,8,9,86,46,47,48,49,50,51,52],"放下起落架，比较主轮接地、单侧受力和大下沉率着陆时的支柱行程。"],
     ["机体撞地",[0,1,2,10,11,53,54,55,56,57,58,59,60,61,62],"收起起落架，改变姿态和下沉速度，查看机腹、机鼻或机翼首先在哪里接地。"],
     ["入水冲击",[17,18,19,20,21,22,63,64,65,66],"对照触水姿态、冲击峰值、机身进水、发动机吸水与乘员状态。"],
     ["双机碰撞",[23,24,25,41,42,26,27,28,43,44,67,68,69,70,71],"相对航向以本机为 0°，向右为正。横向间隔垂直于相对航迹，高度差为正时对象机在上。"],
@@ -305,6 +306,7 @@ func _apply(i:int)->void:
         else:
             draft.testContact=flags.get("contact",false)
             stores.select(draft,stores.preferred(draft.sandbox,draft.testContact))
+    if flags.get("touchdown",false):PROFILE.apply(draft,shapes,6,false)
     if i==17 and draft.aircraft=="B737-800":_gentle_entry()
     side_view=false
     _build()
@@ -649,6 +651,13 @@ func _preview_frame()->bool:
         if draft.testPair and frame.peers.is_empty():return false
         initial=frame
         pose_key=cfg
+        if number_boxes.has("testHeight"):
+            var agl_box:SpinBox=number_boxes.testHeight
+            var final_leg:bool=cfg.get("testTouchdown",false) or cfg.has("testFinalDistanceM")
+            agl_box.min_value=0. if final_leg else 4.
+            agl_box.set_value_no_signal(float(frame.state.agl) if final_leg else draft.testHeight)
+            agl_box.editable=not final_leg
+            agl_box.tooltip_text="由跑道与飞机几何计算，选择自定义可修改高度" if final_leg else ""
     var pose:Dictionary=initial.own
     if studio.subject!=pose.id:
         if is_instance_valid(studio.rig):
@@ -804,6 +813,11 @@ func conditions()->Dictionary:
     params.weather=draft.weather
     params.weatherSeed=20
     params.seed=20
+    params.erase("testFinalDistanceM")
+    params.erase("testTouchdown")
+    if not draft.get("testSea",false):
+        if int(draft.get("ownPhase",0))==4:params.testFinalDistanceM=4200.
+        elif int(draft.get("ownPhase",0))==6:params.testTouchdown=true
     for key in ["temperature","wind_east","wind_north","pressure_msl","pressure","testFuel","beforeTestFuel","trialPreset","ownPhase","peerPhase","entryEdited"]:params.erase(key)
     return params
 

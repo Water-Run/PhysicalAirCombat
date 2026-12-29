@@ -7,6 +7,12 @@ const ITEMS=preload("res://instances.gd")
 const PAVEMENT=preload("res://shaders/pavement.gdshader")
 const STRUCTURES=preload("res://shaders/building.gdshader")
 const BULBS=preload("res://shaders/bulb.gdshader")
+static var approaches:Dictionary={}
+
+static func install_approaches(root:String)->void:
+    var path:=root+"/airfield-guide/approach.json"
+    approaches=JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else {}
+
 var state:Dictionary
 var tarmac:=ShaderMaterial.new()
 var structures:=ShaderMaterial.new()
@@ -55,6 +61,7 @@ func open(runway:Dictionary,detail:Texture2D,home:bool,_weather:int=0) -> void:
     structures.set_shader_parameter("grain",detail)
     structures.set_shader_parameter("wet",rain)
     lights.shader=BULBS
+    lights.set_shader_parameter("runway_surface",true)
     # Lamp sprites are farther away than any intervening weather. Draw
     # them into the scene before the volume pass integrates transmittance.
     lights.render_priority=-91
@@ -95,14 +102,42 @@ func _edge_lights(l:float,w:float) -> void:
             if absi(j)<4:
                 continue
             lamps.light(Vector3(j*w*.054,.24,z+sign_*1.46),.689,green if sign_>0 else red,1.6)
-        for j in range(1,26):
-            var span:=8 if j in [9,18] else 1
-            for k in range(-span,span+1):
-                lamps.light(Vector3(k*2.17,.65,z+sign_*j*27.),.581,white,1.418)
+        var pairs:Array=approaches.get(str(state.id)+"-"+str(state.end),[])
+        if pairs.size()==2:
+            var profile:Dictionary=pairs[0 if sign_>0. else 1]
+            for row in profile.rows:
+                _rack(row,z+sign_*float(row[0]),white)
         for i in 4:
             var at:=Vector3(-sign_*(w*.5+17.+i*7.9),.861,z-sign_*326.)
             blocks.block(at-Vector3.UP*.38,Vector3(1.42,.73,1.28),Color("d3d1bf"))
             lamps.light(at,1.27,white,3.12,deg_to_rad(2.52+i*.326))
+
+# Stations are measured outwards from each end. Levels are relative
+# to the same graded runway datum as wheel contact. The centre column
+# and both bar ends have independent terrain samples.
+func _rack(row:Array,z:float,colour:Color)->void:
+    var half:=int(row[1])
+    var level:=float(row[2])
+    var paint:=Color("e0ad54")
+    var dark:=Color("4d5459")
+    var width:=2.17*half
+    blocks.block(Vector3(0.,level-.163,z),Vector3(width*2.+.27,.126,.165),dark)
+    for side in range(-1,2):
+        var x:=width*side
+        var base:=float(row[4+side])-.28
+        var above:=level-.177
+        blocks.block(Vector3(x,(base+above)*.5,z),Vector3(.153,above-base,.153),paint)
+        blocks.block(Vector3(x,base+.302,z),Vector3(.632,.27,.632),Color("93928c"))
+        if above-base>2.2:
+            var reach:=minf(1.37,(above-base)*.36)
+            for sign_ in [-1.,1.]:
+                var angle:float=sign_*atan2(reach,above-base)
+                blocks.block(Vector3(x,(base+above)*.5,z-sign_*reach*.5),
+                    Vector3(.096,Vector2(above-base,reach).length(),.096),dark,5.,Basis(Vector3.RIGHT,angle))
+    for k in range(-half,half+1):
+        var head:=Vector3(k*2.17,level,z)
+        blocks.block(head-Vector3.UP*.067,Vector3(.266,.19,.26),paint)
+        lamps.light(head,.581,colour,1.418)
 
 func _tower(along:float) -> void:
     var pos:=Vector3(220.,0.,-along)

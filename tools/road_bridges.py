@@ -521,6 +521,9 @@ def build(city: Path, target: Path):
     from road_county import districts
     group.extend(districts(city,Structure))
     group.extend(steelwork(city))
+    if (city/"hongtang.json").is_file():
+        from road_hongtang import crossing
+        group.append(crossing(city,Structure))
     print("Combined",len(group),"regions,",sum(len(g["hulls"]) for g in group),"solid sections")
     target.write_text(json.dumps({"format":1,"sites":group},ensure_ascii=False,
                                  separators=(",",":"),allow_nan=False)+"\n",

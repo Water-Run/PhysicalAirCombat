@@ -97,6 +97,17 @@ const PROVIDERS := [
 		"hint": "本地推理，需先在本机安装对应模型。"
 	},
 	{
+		"id": "poe",
+		"label": "Poe",
+		"protocol": "openai",
+		"base_url": "https://api.poe.com/v1",
+		"model": "Claude-Sonnet-4",
+		"models": ["Claude-Sonnet-4"],
+		"vision": true,
+		"requires_key": true,
+		"hint": "填写 Poe API 密钥与模型 ID。图片和工具支持取决于所选模型。"
+	},
+	{
 		"id": "custom",
 		"label": "自定义兼容",
 		"protocol": "openai",
@@ -112,6 +123,22 @@ const PROVIDERS := [
 const PROTOCOLS := ["openai", "anthropic", "gemini"]
 const PROTOCOL_LABELS := ["OpenAI 兼容", "Anthropic Messages", "Google Gemini"]
 
+const APPROVAL_MODES:=["each","manual","auto"]
+const APPROVAL_TITLES:=["逐次","手动","自动"]
+const APPROVAL_HELP:=[
+	"每次更改模拟器状态前都询问你。普通查询直接返回。",
+	"仅在弹射、抛挂、注入故障或重置架次等高风险操作前询问你。",
+	"高风险操作先由当前模型核对本轮授权，不能确认时转为手动。"]
+
+static func approval_policy(cfg:Dictionary)->String:
+	if cfg.has("approval_mode"):
+		var mode:=str(cfg.approval_mode)
+		return mode if mode in APPROVAL_MODES else "manual"
+	# Preserve a previous explicit confirmation setting. Older unguarded
+	# profiles migrate to the reviewer, never to an unconditional bypass.
+	if cfg.has("confirm_dangerous"):return "manual" if cfg.confirm_dangerous else "auto"
+	return "auto"
+
 static func defaults() -> Dictionary:
 	return {
 		"provider": "deepseek",
@@ -125,7 +152,7 @@ static func defaults() -> Dictionary:
 		"max_tokens": 2048,
 		"max_steps": 8,
 		"timeout_sec": 90,
-		"confirm_dangerous": true,
+		"approval_mode": "auto",
 		"auto_screenshot": false,
 		"max_context_images": 4,
 		"system_prompt": ""
@@ -181,6 +208,8 @@ static func load_config(qa_mode: bool = false) -> Dictionary:
 	var store := ConfigFile.new()
 	var path := storage_path(qa_mode)
 	if store.load(path) == OK:
+		if not store.has_section_key("llm","approval_mode") and store.has_section_key("llm","confirm_dangerous"):
+			cfg.approval_mode=approval_policy({"confirm_dangerous":store.get_value("llm","confirm_dangerous")})
 		for key in cfg.keys():
 			var fallback = cfg[key]
 			var loaded = store.get_value("llm", key, fallback)
@@ -217,6 +246,7 @@ static func sanitize(cfg: Dictionary) -> Dictionary:
 				out[key] = str(val)
 	if not str(out.protocol) in PROTOCOLS:
 		out.protocol = "openai"
+	out.approval_mode=approval_policy(cfg)
 	if out.mcp_mode not in [0,1,2]:out.mcp_mode=0
 	out.base_url = str(out.base_url).strip_edges().trim_suffix("/")
 	out.model = str(out.model).strip_edges()

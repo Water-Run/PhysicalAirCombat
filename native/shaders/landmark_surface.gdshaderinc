@@ -88,7 +88,7 @@ void fragment(){
         bool hall=mat==7;
         vec2 step_m=mat==4?vec2(2.8,3.68):hall?vec2(2.71,5.62):vec2(1.68,4.);
         vec2 grid=p/step_m;
-        float resolution=1.-smoothstep(.14,.74,max(fwidth(grid.x),fwidth(grid.y)));
+        float resolution=1.-smoothstep(.285,1.056,max(fwidth(grid.x),fwidth(grid.y)));
         float occupancy=room_seed(floor(grid*vec2(mat==1?.33:1.,1.)),seed);
         vec3 tint=c;
         if(mat==20){
@@ -107,7 +107,7 @@ void fragment(){
         rough=mix(.5,.137,glass);
         metal=.23;
         shine=.434;
-        vec3 fixture=mix(vec3(1.,.547,.216),vec3(.598,.789,1.),smoothstep(.62,.985,occupancy));
+        vec3 fixture=mix(vec3(1.,.547,.216),vec3(.598,.789,1.),mix(.42,smoothstep(.62,.985,occupancy),resolution));
         light+=glass*fixture*room_light(night,occupancy,resolution,hall?.636:.364,p,seed)*.271;
     }else if(mat==2 || mat==8 || mat==19){
         vec2 size=mat==2?vec2(.211,.324):(mat==8?vec2(.565,.227):vec2(1.25,.587));
@@ -244,7 +244,7 @@ void fragment(){
         vec2 grid=p/vec2(1.791,3.06);
         float framed=panels(grid,vec2(.443,.349));
         float shade=panels(grid+vec2(0.,.32),vec2(.46,.149));
-        float dither=1.-smoothstep(.13,.63,max(fwidth(grid.x),fwidth(grid.y)));
+        float dither=1.-smoothstep(.23,.87,max(fwidth(grid.x),fwidth(grid.y)));
         float roll=room_seed(floor(grid*.5),seed);
         c=mix(c*.909,vec3(.054,.086,.106),framed*(1.-shade*.68));
         c*=1.-shade*.136;
@@ -254,7 +254,7 @@ void fragment(){
         c*=.74+.27*panels(p/vec2(.671,.671),vec2(.45,.457));
     }
     c*=.91+.129*dirt.r+.04*fine*(dirt.a-.5);
-    float trans=exp(-range_m*extinction)*block_visibility(range_m,night);
+    float trans=exp(-range_m*extinction);
     ALBEDO=c*trans*mix(1.,.831,wet);
     EMISSION=trans*(light+c*night*.069)+(1.-trans)*haze;
     ROUGHNESS=clamp(rough-.21*wet,.115,.995);

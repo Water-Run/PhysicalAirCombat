@@ -152,6 +152,30 @@ func _part(d:Dictionary,aircraft:Dictionary) -> Node3D:
         rock.material=debris_mat
         item.mesh=rock
     group.add_child(item)
+    if d.has("seatedMask"):
+        var seats:=[]
+        for anchor in item.find_children("*","Node3D",true,false):
+            if anchor.has_meta("crew_index"):seats.append(anchor)
+        group.set_meta("seats",seats)
+    if d.has("rotor"):
+        var hubs:=[]
+        var actions:=[]
+        var pins:=[]
+        for part in item.find_children("*","Node3D",true,false):
+            var kind:String=part.get_meta("label","")
+            if kind in ["propeller","front fan"]:
+                hubs.append(part)
+                if kind=="propeller":
+                    var old:=part.get_node_or_null("Shutter")
+                    if old:old.free()
+                    actions.append({"node":part,"engine":0,"part":0,"label":kind})
+            elif kind=="blade pitch":pins.append(part)
+        group.set_meta("hubs",hubs)
+        group.set_meta("pins",pins)
+        if not actions.is_empty():
+            var exposure=preload("res://propeller_exposure.gd").new()
+            exposure.bind(actions,1)
+            group.set_meta("exposure",exposure)
     group.set_meta("base",item.position)
     return group
 
@@ -160,6 +184,30 @@ func _update_piece(node:Node3D,d:Dictionary)->void:
     item.position=Vector3(node.get_meta("base"))-RIG.vec(d.get("shift",[0,0,0]))
     if d.part<0 and d.has("cells") and item.has_meta("shells") and not item.has_meta("detached_field"):
         RIG.bind_fragment(item,-1)
+    if d.has("seatedMask"):
+        for anchor in node.get_meta("seats",[]):
+            anchor.visible=(int(d.seatedMask)&(1<<int(anchor.get_meta("crew_index"))))!=0
+    if d.has("rotor"):
+        var rotor:Array=d.rotor
+        for hub in node.get_meta("hubs",[]):
+            var contra:bool=hub.get_meta("label","")=="propeller" and int(hub.get_meta("slot",0))==1
+            hub.rotation.z=PI*.25-rotor[0] if contra else rotor[0]
+        if rotor.size()>3 and node.has_meta("exposure"):
+            for pin in node.get_meta("pins",[]):
+                pin.rotation.x=deg_to_rad(rotor[2])*(-1. if int(pin.get_meta("slot",0))==1 else 1.)
+                var tip:=float(rotor[3][int(pin.get_meta("motion").blade)])
+                if tip!=float(pin.get_meta("tip_limit",0.)):
+                    pin.set_meta("tip_limit",tip)
+                    for face in pin.get_children():
+                        if face is MeshInstance3D:
+                            var paint:Material=face.get_surface_override_material(0)
+                            if paint is ShaderMaterial:paint.set_shader_parameter("blade_tip",tip)
+            var motor:=[]
+            motor.resize(17)
+            motor[8]=rotor[1]*60./TAU
+            motor[9]=rotor[2]
+            motor[16]=rotor[3]
+            node.get_meta("exposure").update([motor],.004,{})
     if not item.has_meta("detached_field"):return
     var cells:Array=d.get("cells",[])
     if d.has("panel"):
@@ -236,6 +284,13 @@ func _sample(key:String,start:Array,half:float,strength:float,tint:Color,max_age
         return
     track.erase("tip")
     if clock-track.time>float(track.life):points.clear()
+    # Never span an interrupted emission with a diagonal sheet. Retain
+    # the emitted trail in its own history until it naturally disperses.
+    if key.begins_with("soot") and not points.is_empty() and track.get("stopped",false):
+        tracks[key+"@"+str(track.time)]=track
+        track={"points":[],"life":max_age,"time":-100.}
+        tracks[key]=track
+        points=track.points
     track.life=max_age
     points.append([start,clock,half,strength,tint,drift,exhaust_jet,relative_speed])
     track.time=clock
@@ -250,6 +305,17 @@ static func _plume_shift(point:Array,age:float)->Vector3:
     var jet:Vector3=point[6]
     if jet.is_zero_approx():return carried
     return carried+jet*(.19*(1.-exp(-age/.19)))
+
+# Visual fit: fuel per metre of mixed exhaust. A stationary jet
+# entrains a significant amount of air even at zero groundspeed.
+static func soot_strength(motor:Array,speed:float)->float:
+    if motor.size()<8 or motor[5]<=0. or motor[7]<=0.:return 0.
+    var spool:=clampf(float(motor[0]),0.,1.)
+    var dry:=1.-smoothstep(.035,.48,float(motor[2]))
+    var mixed:=Vector2(speed,.58*(42.+92.*spool)).length()
+    var column:=float(motor[5])/(3600.*mixed)
+    var richness:=smoothstep(.37,.81,spool)
+    return minf(.66,(1.-exp(-column*168.))*richness*dry)
 
 static func soot_visibility(age:float,jet_speed:float,speed:float)->float:
     var distance:=speed*age+.19*jet_speed*(1.-exp(-age/.19))
@@ -314,7 +380,12 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
                 var tau:float=-log(maxf(.02,1.-float(point[3])))*(1.-t)*(1.-t)*column/sqrt(spread)
                 if exhaust and point.size()>=8:
                     var jet:Vector3=point[6]
-                    tau*=soot_visibility(age,jet.length(),float(point[7]))
+                    # At rest the exponentially entrained jet eventually
+                    # stops separating samples. Fade before that stagnant
+                    # tail folds over itself in a crosswind or axial view.
+                    var speed:=float(point[7])
+                    var dilution:=smoothstep(1.8,10.,speed+jet.length()*exp(-age/.19))
+                    tau*=soot_visibility(age,jet.length(),speed)*dilution
                     radius*=.84+.32*smoothstep(.07,1.5,age)
                 color.a=1.-exp(-tau*(1.8 if fire else 1.))
                 if i==points.size()-1 and chord.length_squared()>.04:
@@ -509,23 +580,22 @@ func _combustion(subject:RIG,geo:GEO)->void:
         # Early RD-33 engines can leave two soot columns at dry power.
         # Fitted opacity follows measured fuel per metre and N1, fades
         # with reheating. Hot metal or windmilling alone makes no smoke.
-        var speed:=maxf(26.,(velocity-drift).length())
+        var speed:=(velocity-drift).length()
         for jet in subject.emitters:
             var k:int=jet.index
             if k>=p.motors.size() or subject.broken.has(7+k) or not jet.frame.is_visible_in_tree():continue
             var motor:Array=p.motors[k]
-            if motor.size()<8 or motor[5]<=0. or motor[7]<=0.:continue
-            var flow:=float(motor[5])/3600.
-            var dry:=1.-smoothstep(.035,.48,float(motor[2]))
-            var column:=flow/speed*sqrt(clampf(float(motor[0]),0.,1.2))
-            var opacity:=(1.-exp(-column*222.))*dry
-            if opacity<.008:continue
+            var opacity:=soot_strength(motor,speed)
+            var trail:="soot%d-%d"%[p.slot,k]
+            if opacity<.008:
+                if tracks.has(trail):tracks[trail].stopped=true
+                continue
             var outlet:Node3D=jet.frame
             var emitted:=outlet.global_position+outlet.global_basis.z*.32
             var jet_speed:=42.+92.*clampf(float(motor[0]),0.,1.)
-            _sample("soot%d-%d"%[p.slot,k],geo.geo(emitted),.34+.19*opacity,
-                minf(.79,opacity),Color(.034,.036,.04),4.7,.018,
-                outlet.global_basis.z.normalized()*jet_speed,(velocity-drift).length())
+            _sample(trail,geo.geo(emitted),.34+.19*opacity,
+                opacity,Color(.034,.036,.04),lerpf(.78,4.7,smoothstep(4.,58.,speed)),.018,
+                outlet.global_basis.z.normalized()*jet_speed,speed)
     for hit in p.damage:
         if hit.detached:continue
         var fire:=float(hit.get("fire",0.))

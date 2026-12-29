@@ -280,7 +280,7 @@ def fit(city: Path, site: Crossing):
     return result, info
 
 
-def patch_roads(path, old, new):
+def patch_roads(path, old, new, *, lanes=None, openings=None):
     """Replace exact bridge quads and keep UVs, material tags and indices.
 
     A footpath, its railing and the underside of the opposite carriageway
@@ -313,7 +313,9 @@ def patch_roads(path, old, new):
     next_top=quad(new,0)
     next_bottom=quad(new,2)
     walls=[matcher(old[:,:,i]) for i in (2,3)]
-    rise=new[:,:,0,1]-old[:,:,0,1]
+    delta=new-old
+    if lanes is not None and not 1<=lanes<=15:
+        raise ValueError("Lane count outside the road shader encoding")
     low=old[:,:,:2,::2].min(axis=(0,1,2))-1.
     high=old[:,:,:2,::2].max(axis=(0,1,2))+1.
     count=0
@@ -349,6 +351,18 @@ def patch_roads(path, old, new):
             a0,b0=top(deck,v[deck])
             if len(a0)!=len(a1) or not np.array_equal(np.sort(b0),np.sort(b1)):
                 raise ValueError(f"Pavement and soffit mismatch {path.name} {x} {z}")
+            if lanes is not None:
+                # A paired carriageway can be widened without stretching
+                # the markings. Keep distances in real metres on each edge.
+                uv=np.frombuffer(buf,"<f4",nv*2,nv*24).reshape(-1,4,2)
+                codes=np.frombuffer(buf,"<f4",nv*2,nv*32).reshape(-1,4,2)
+                flags=np.floor(codes[a0,0,0]/64.).astype(np.int32)
+                flags=(flags&~60)|(lanes*4)
+                widths=np.linalg.norm(new[:, :, 1, ::2]-new[:, :, 0, ::2],axis=2)
+                width=widths[b0][:,[0,0,1,1]]
+                codes[a0,:,0]=64.*flags[:,None]+width
+                uv[a0,:,0]=width*[-.5,.5,.5,-.5]
+                uv[a1,:,0]=widths[b1][:,[0,0,1,1]]*[0.,1.,1.,0.]
             v[a0]=next_top[b0]
             v[a1]=next_bottom[b1]
             count+=len(a0)
@@ -366,14 +380,27 @@ def patch_roads(path, old, new):
                 at=ids[pos]
                 v[at,0]=new[source,0,side+2]
                 v[at,3]=new[source,1,side+2]
-                v[at,1,1]+=rise[source,0]
-                v[at,2,1]+=rise[source,1]
+                t0=v[at,1,1]-old[source,0,side,1]
+                t1=v[at,2,1]-old[source,1,side,1]
+                v[at,1]+=delta[source,0,side]
+                v[at,2]+=delta[source,1,side]
                 surfaces+=len(at)
                 first=len(ids)-caps.shape[1]
                 guard=pos>=first
                 for series in (caps[side],inner[side]):
                     face=series[pos[guard]-first]
-                    v[face,:,1]+=rise[source[guard]][:,[0,0,1,1]]
+                    v[face]+=delta[source[guard],:,side][:,[0,0,1,1]]
+                if openings is not None:
+                    ids=guard&openings[source]
+                    if not np.any(ids):continue
+                    # A merging slip road cannot meet a solid railing.
+                    # Keep face/record indices stable for future overlays.
+                    gap=pos[ids]-first
+                    v[at[ids],1,1]-=t0[ids]
+                    v[at[ids],2,1]-=t1[ids]
+                    for series in (caps[side],inner[side]):
+                        faces=series[gap]
+                        v[faces]=v[faces,0:1,:]
             data=zlib.compress(buf,5)
             result.extend(struct.pack("<iiIIII",x,z,nv,ni,size,len(data)))
             result.extend(data)
@@ -449,7 +476,7 @@ def patch_supports(city, key, old, new, free, rail):
     return int(remove.sum())//2
 
 
-def rebuild_far(city, old_rows, new_rows):
+def rebuild_far(city, old_rows, new_rows, *, lateral=False):
     # Each BR01 page is already sorted by the unchanged map coordinates.
     # Updating Y in place preserves ordering, directory and recipient IDs.
     path = city/"bridges.batches"
@@ -473,7 +500,8 @@ def rebuild_far(city, old_rows, new_rows):
             distance, index = tree.query(v, distance_upper_bound=.019)
             use = np.isfinite(distance)
             adjusted += int(use.sum())
-            v[use,1] = target[index[use],1]
+            if lateral:v[use]=target[index[use]]
+            else:v[use,1]=target[index[use],1]
         pos += n*48
     if pos != len(source) or adjusted < len(reference):
         raise ValueError(f"Missing regional deck corners {adjusted}/{len(reference)}")

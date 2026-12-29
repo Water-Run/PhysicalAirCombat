@@ -7,6 +7,8 @@ import fleet from "../../data/fleet.json";
 import dragonGear from "../../data/gear/J-10A.json";
 import {batch,box,bulb,canvas,color,disc,group,line,loft,mesh,ring,rod,type Station,type V} from "./geometry";
 import {hatch,joint,painted,prime} from "./finish";
+import {wingBottomY} from "./bays";
+import type {Rib} from "./geometry";
 
 const alloy=color(0x849096,.41,.74),light=color(0xb9c0bd,.385,.64);
 const steel=color(0x4d5456,.43,.74),hose=color(0x32373a,.79,.08);
@@ -256,6 +258,39 @@ function divideDoor(leg:T.Group,side:number){
   leg.remove(leaf);
 }
 
+// A dual-use station may have no permanent rack in the base model.
+// Keep the tank saddle and dry carrier mutually exclusive. Both belong
+// to the same already-deforming station as the removable visual model.
+function dryCarrier(station:T.Group,index:number,ribs:Rib[]){
+  const p=group(station,"dry adapter");
+  p.userData.slot=index;
+  const roof=(z:number)=>{
+    const y=wingBottomY(ribs,Math.abs(station.position.x),station.position.z+z);
+    if(y==null)throw Error("carrier extends beyond wing profile at "+index);
+    return y-station.position.y;
+  };
+  // Follow the curved underside with a thin root plate. A uniform box
+  // hung from the station origin would end short near the tapered edge.
+  const rows:Station[]=[];
+  for(const [z,w,h,rise] of [[-.641,.006,.11,.135],[-.546,.024,.111,.239],[-.443,.033,.11,.338],
+                         [-.356,.036,.11,1],[-.222,.037,.11,1],[-.109,.038,.11,1],
+                         [.003,.036,.11,1],[.132,.031,.11,1],[.207,.021,.174,1],[.249,.01,.29,1]]){
+    rows.push([z,w,h,Math.min(rise,roof(z)+.004),0,.464]);
+  }
+  loft(p,light,rows,16);
+  box(p,alloy,[0,.107,-.062],[.092,.035,1.189],.005);
+  box(p,steel,[0,.087,-.062],[.049,.017,1.083],.002);
+  for(const side of [-1,1]){
+    box(p,light,[side*.042,.104,-.063],[.014,.033,1.126],.003);
+    for(const z of [-.306,-.162,.075]){
+      const y=roof(z);
+      rod(p,steel,[side*.032,y-.052,z],[side*.041,y-.052,z],.009,.009,10);
+      rod(p,alloy,[side*.032,.167,z],[side*.04,.167,z],.008,.008,10);
+    }
+  }
+  batch(p);
+}
+
 export function installWetCarriers(key:string,parts:T.Group[]){
   const fits=tanks.filter(t=>t.aircraft===key);
   if(!fits.length)return;
@@ -275,6 +310,8 @@ export function installWetCarriers(key:string,parts:T.Group[]){
       station.userData.pylon=index;
       station.userData.followsWing=wing;
       group(station,"store").userData.slot=index;
+      if(wing && t.paired && index<spec.stations.length)
+        dryCarrier(station,index,spec.plan.ribs as Rib[]);
       racks.set(index,station);
     }else{
       const support=group(station,"dry adapter");

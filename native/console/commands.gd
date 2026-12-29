@@ -398,7 +398,8 @@ func dispatch(id:String,args:Dictionary,origin:String,confirmed:=false,query_onl
     if not actual is Dictionary:return fail("命令参数无效")
     var checked:=prepare(id,actual)
     if not checked.ok:return checked
-    if (checked.confirm or spec.confirm) and (not confirmed or actual!=args):
+    # A one-time approval applies only to the reviewed arguments.
+    if (checked.confirm or spec.confirm or (origin=="dsh" and confirmed and not spec.read_only)) and (not confirmed or actual!=args):
         return {"ok":false,"needs_confirmation":true,"error":checked.reason if checked.reason!="" else "需要确认此操作"}
     var handler:Callable=entry.handler
     if not handler.is_valid():return fail("命令不可用")

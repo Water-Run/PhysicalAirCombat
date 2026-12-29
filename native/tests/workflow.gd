@@ -436,10 +436,10 @@ func run(subject:Node) -> void:
     ensure(plate.model_view.candidates.size()>0,"3D component ray")
     plate._select_part(7)
     await grab("pause-engine")
-    plate._change(3)
+    plate._change(4)
     await grab("pause-combat")
     ensure(is_instance_valid(plate.battle),"combat overview missing")
-    plate._change(4)
+    plate._change(5)
     await grab("pause-plots")
     app._command("replay")
     if not ensure(app.mode==app.State.REPLAY,"result replay did not open"):return
@@ -498,7 +498,7 @@ func run(subject:Node) -> void:
     await grab("instant-replay")
     app._end_replay()
     ensure(app.mode==app.State.PAUSE and app.frame.tick==tick,"playback moved live solver")
-    plate._change(2)
+    plate._change(3)
     await grab("pause-weather")
     ensure(plate.display.layer_index==4 and is_instance_valid(plate.display.weather_view),"weather chart")
     ensure(inspect_tick==app.frame.tick,"inspector changed simulation time")
@@ -758,7 +758,7 @@ func _trial(which:int)->void:
     app._toggle_pause()
     await grab("trial-%d-inspect"%which,6)
     var plate=app.hud.pause_sheet
-    plate._change(4)
+    plate._change(5)
     await grab("trial-%d-report"%which,4)
     if which in [3,4,5]:
         var observation:Dictionary=JSON.parse_string(app.runtime.exchange('{"op":"observe"}'))
@@ -783,7 +783,7 @@ func _trial(which:int)->void:
         replica.free()
         if not ensure(matched and counted>0,"room openings differ from local sheet damage"):return
         print("TRIAL remote openings ",counted)
-        plate._change(3)
+        plate._change(4)
         await grab("trial-%d-received"%which,4)
     if which>=3:
         var sheets:=0
@@ -960,7 +960,7 @@ func _storm(preset:int,seed_id:int)->void:
     print("STORM ",preset," ",seed_id," base ",sample.base," top ",sample.top," nearest ",air.local_base," ",air.local_top," cover ",sample.cover," ",air.local_cover," rain ",sample.rain)
     if not ensure(absf(sample.base-air.local_base)<2. and absf(sample.top-air.local_top)<6. and absf(sample.cover-air.local_cover)<.002,"weather mismatch"):return
     var sheet=app.hud.pause_sheet
-    sheet._change(2)
+    sheet._change(3)
     sheet.display.span=236000.
     sheet.display.sync(app.frame)
     await grab(folder_name+"-map",15)
@@ -2351,30 +2351,61 @@ func _delivery()->void:
 
 func _night_check()->void:
     var h=app.home
-    for model in ["Lightning-F6","Su-15TM","B-52H","H-6N","Mirage-2000-5","J-12"]:
-        if not ensure(model in h.aircraft_options,"not selectable "+model):return
+    for withheld in ["B-52H","Mirage-2000-5"]:
+        if not ensure(withheld not in h.aircraft_options,"unreviewed player seat "+withheld):return
+    for model in h.aircraft_options:
+        if not ensure(model in app.models,"missing airframe "+model):return
         var asset=preload("res://rig.gd").new()
         add_child(asset)
         if not ensure(asset.open(model,true) and asset.flight_deck!=null,"pilot failed "+model):return
         print("DECK OK ",model," ",asset.flight_deck.get_child_count())
         asset.free()
-    if not ensure(h.aircraft_options.size()==14,"wrong player count"):return
+    if not ensure(h.aircraft_options.size()==12,"wrong player count"):return
     h._navigate(1)
     if not ensure(app.menu_audio.selected=="lobby","lobby music"):return
     h._navigate(0)
     h._select_model("Lightning-F6")
+    await grab("night-home",6)
+    var fleet_card=h.page.get_node("FlightCover")
+    if not ensure(fleet_card.has_node("AircraftStrip") and fleet_card.has_node("ManageFleet"),"shelf missing"):return
+    if not ensure(h.page.has_node("LocalClock") and h.page.has_node("DayTime"),"clock missing"):return
     app.selection.scenario=0
     h.primary.pressed.emit()
     for i in 3600:
         if app.mode==app.State.LOCAL and not is_instance_valid(app.cover) and app.frame.tick>40:break
         await get_tree().process_frame
     if not ensure(app.mode==app.State.LOCAL and app.frame.own.id=="Lightning-F6","Lightning failed to start"):return
-    app._command("camera",1.)
+    app._command("camera",0.)
     await grab("night-pilot",12)
+    if not ensure(app.flight.camera.inside(),"no F1"):return
     if not ensure(app.frame.state.engines.size()==2 and app.frame.own.end==0,"engine count or flight"):return
     app._command("camera",2.)
     await grab("night-exterior",10)
     app._toggle_pause()
     await grab("night-pause",3)
+    var sheet=app.hud.pause_sheet
+    var previous_tick:int=app.frame.tick
+    sheet._change(2)
+    for page in 3:
+        sheet.networks._select(page)
+        await grab("night-network-"+str(page),3)
+    sheet._change(1)
+    await grab("night-mass",3)
+    app._command("paused_photo")
+    var start=app.flight.camera.position
+    app.flight.observer.held[KEY_W]=true
+    await grab("night-free",5)
+    if not ensure(app.frame.tick==previous_tick and app.flight.camera.position.distance_to(start)>.01,"frozen photo translation"):return
+    var back:=InputEventKey.new()
+    back.keycode=KEY_ESCAPE
+    back.pressed=true
+    app._input(back)
+    if not ensure(app.paused_view.is_empty() and app.mode==app.State.PAUSE and app.hud.visible,"back from frozen photo"):return
+    app._open_agent()
+    await grab("night-assistant",4)
+    var resume=app.agent_panel.find_child("ReturnToScene",true,false)
+    if not ensure(resume!=null,"return to flight missing"):return
+    resume.pressed.emit()
+    if not ensure(app.mode==app.State.LOCAL and not app.command_page.opened,"resume from assistant"):return
     print("NIGHT COMPLETE ",app.frame.own.id," ",app.frame.tick," ",app.frame.state.tas," ",app.frame.state.volts)
     app._quit()

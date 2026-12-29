@@ -16,6 +16,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 #include <godot_cpp/godot.hpp>
 #include <godot_cpp/core/class_db.hpp>
+#include "clipboard_files.hpp"
 #include <godot_cpp/classes/ref_counted.hpp>
 
 namespace godot {
@@ -23,10 +24,14 @@ namespace godot {
 // networking, HTML, JavaScript or browser process participates in simulation.
 class FlightRuntime final : public RefCounted {
     GDCLASS(FlightRuntime, RefCounted)
+public:
+    PackedStringArray clipboard_files() const { return pac_clipboard::files(); }
+private:
     void* session = nullptr;
 protected:
     static void _bind_methods() {
         ClassDB::bind_method(D_METHOD("open","data_root"), &FlightRuntime::open);
+        ClassDB::bind_method(D_METHOD("clipboard_files"), &FlightRuntime::clipboard_files);
         ClassDB::bind_method(D_METHOD("exchange","payload"), &FlightRuntime::exchange);
         ClassDB::bind_method(D_METHOD("recorded_frame","payload"),&FlightRuntime::recorded_frame);
         ClassDB::bind_method(D_METHOD("fragments","slot"),&FlightRuntime::fragments);
@@ -196,7 +201,7 @@ public:
             if(type!=1 && type!=3)continue;
             aircombat::housing::Block block;
             std::copy_n(p+10*i,10,block.begin());
-            aircombat::housing::emit(block,lots?(*lots)[index]:0,[&](const auto& item){
+            aircombat::housing::emit_at(block,lots,index,[&](const auto& item){
                 houses.push_back(item);
                 ++n;
                 if(rooftop && type==1 && item[4]>34.f)++n;

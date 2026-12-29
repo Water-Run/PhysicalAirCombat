@@ -260,11 +260,20 @@ void fragment(){
             supply=max(supply,(trunk?.29:.07)+raised*(trunk?.58:.31));
             if(dedicated)supply=max(.77,supply);
             float reach=trunk?14.:10.;
-            float offset=mod(UV.y+.5*pitch,pitch)-.5*pitch;
+            // Periodic Gaussian shoulder lamps. Keep the mean and the
+            // first two Fourier terms; blur only the terms that a pixel
+            // cannot resolve. m=2 contributes at most 3.3%, m=3 <.021%.
+            // For radius r, pitch p: mean=sqrt(pi)*r/p and the harmonic
+            // gains are 2*exp(-(pi*m*r/p)^2).
+            vec3 energy=trunk?vec3(.653009,.523879,.009415):vec3(.571759,.716149,.032879);
+            float span=aa.y/(.53*pitch);
+            float filter_k=exp(-1.644934*span*span);
+            float first=cos(6.2831853*UV.y/pitch);
+            float second=2.*first*first-1.;
+            float fine_k=filter_k*filter_k;
             float outboard=(.5*pavement-abs(UV.x))*.74;
-            float footprint=exp(-(offset*offset+outboard*outboard)/(reach*reach));
-            float integrated=clamp(1.77*reach/pitch,.2,.68);
-            float pool=mix(footprint,integrated,smoothstep(.65,5.,aa.y));
+            float pool=energy.x*(1.+energy.y*first*filter_k+energy.z*second*fine_k*fine_k);
+            pool*=exp(-outboard*outboard/(reach*reach));
             vec3 lamp=trunk?vec3(1.,.69,.394):vec3(.96,.529,.193);
             if(dedicated)lamp=vec3(.815,.82,.727);
             float lit=trunk?.123:.086;

@@ -131,6 +131,7 @@ var active_field:=false
 var remote_cuts:Array=[]
 var mode:=0
 var last_lattice:=PackedFloat32Array()
+var crew_index:=0
 var framing_points:=PackedVector3Array()
 var framing_center:=Vector3.ZERO
 var framing_radius:=0.
@@ -232,9 +233,23 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
     in_duct=in_duct or label in ["intake duct","front fan","intake collar","bypass vent","intake ramp"] or (id=="F-15C" and part in [7,8])
     # Pilot and chair belong to their own assembly. A hole in the
     # pressure shell must not apply a second cut through a living pilot.
-    occupant=occupant or label in ["ejection seat","crew member"]
+    if label in ["crew member","seated crew"]:
+        node.set_meta("crew_index",crew_index)
+        crew_index+=1
+    elif label=="ejection seat":node.set_meta("crew_index",0)
+    occupant=occupant or node.has_meta("crew_index")
     if label=="oxygen station":overhead.append(node)
     if node.has_meta("pylon"):parts[part]=node
+    # A panel cut from a wing belongs to the gear for release and damage,
+    # but its contour shares the bending field of the surrounding skin.
+    if label in ["hinged door","forward leaf","inner leaf"] and part in [14,15] and rib_stations.size()>1:
+        var fitting:Dictionary=node.get_meta("motion",{})
+        if fitting.has("door_axis") and absf(node.position.x)>=float(rib_stations[0][0]) and not parts[part].get_meta("followsWing",false):
+            fitting=fitting.duplicate()
+            fitting.wing_pin=[node.position.x,float(fitting.get("closed_y",node.position.y)),node.position.z]
+            node.set_meta("motion",fitting)
+            node.set_meta("wing_gate",true)
+            parts[part].set_meta("wing_recess",true)
     if node.get_meta("internals",false):internal.append(node)
     var side:=int(node.get_meta("side",-1 if part in [3,5,7,9,11,14] or (part>=24 and part%2==0) else 1))
     if node is MeshInstance3D:
@@ -268,6 +283,22 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
             if not node.get_meta("inside_part",false) and not node.get_meta("spar",false) and part<24:
                 var bounds:AABB=node.get_aabb()
                 for i in 8:framing_points.append(rest*bounds.get_endpoint(i))
+            if node.get_parent().get_meta("wing_gate",false):
+                # The hangar mesh is baked gear-down. Resample the same
+                # wing points the door was cut from, in the shut pose.
+                var gate:Node3D=node.get_parent()
+                var pin:=vec(gate.get_meta("motion").wing_pin)
+                var outer:=rest*node.transform.affine_inverse()*gate.transform.affine_inverse()
+                rest=outer*Transform3D(Basis.IDENTITY,pin)*node.transform
+                var table:=PackedVector4Array()
+                table.resize(10)
+                for k in rib_stations.size():
+                    var rib:Array=rib_stations[k]
+                    table[k]=Vector4(rib[0],rib[1],rib[2],rib[3])
+                coat.set_shader_parameter("ribs",table)
+                coat.set_shader_parameter("rib_count",rib_stations.size())
+                coat.set_shader_parameter("spar",Vector3(rib_stations[0][0],rib_stations[seam][0],rib_stations.back()[0]))
+                node.set_meta("spar",true)
             coat.set_shader_parameter("reference",Projection(rest))
             var collar:Node3D=node.get_parent()
             if collar.get_meta("label","")=="variable nozzle":
@@ -292,6 +323,12 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
             if not node.get_meta("inside_part",false):shells.append(node)
         var coating:=str(node.get_meta("surface",""))
         if coating in ["exhaust","hot ring"]:
+            # Previous baked standby poses included a constant blue
+            # emitter. Thermal glow belongs to this instance's live EGT
+            # and afterburner state, including when loading older scenes.
+            var pipe_material:=node.get_surface_override_material(0) as ShaderMaterial
+            if pipe_material and pipe_material.shader==SKIN:
+                pipe_material.set_shader_parameter("lamp",Vector3.ZERO)
             nozzles.append({"node":node,"index":engine,"ring":coating=="hot ring"})
     if label in ["runway lens","fixed landing light"]:
         var beam:=SpotLight3D.new()
@@ -339,7 +376,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
                 label="tail carrier"
                 node.set_meta("carries_elevator",true)
                 break
-    if label in ["gear swing","hinged door","oleo","upright fork","bogie hinge","torque link","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
+    if label in ["gear swing","hinged door","oleo","upright fork","bogie hinge","torque link","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","seated crew","antenna","tracking head","flap","leading edge",
             "aileron","stabilator","tail carrier","rudder","airbrake","dorsal brake","roll spoiler","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
             "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose","engine gauge","hood stay","windshield wiper","blade pitch","linked yoke","linked column","turboprop lever","fixed landing light","landing lamp","yoke grip"] or node.get_meta("followsWing",false):
@@ -605,13 +642,24 @@ func _tip_attached(side:int)->bool:
 # A door can be exported parked. The release stroke is measured from
 # the closed seam, so both the strut leaves and the returning wheel
 # leaves can use the same offset linkage without a second time source.
-static func _seat_door(node:Node3D,guide:Dictionary,angle:float)->void:
+func _seat_door(node:Node3D,guide:Dictionary,angle:float)->void:
+    # Always start at the undeformed pin, including after an arbitrary
+    # seek or several partial open/close cycles in the same render frame.
+    if guide.has("wing_pin"):node.position=vec(guide.wing_pin)
     var ratio:=clampf(absf(angle)/float(guide.open_rad),0.,1.)
     node.position.y=float(guide.closed_y)-float(guide.unseat_m)*minf(1.,ratio/.14)
     var sweep:=signf(angle)*float(guide.open_rad)*maxf(0.,(ratio-.14)/.86)
     if guide.has("door_axis"):
         node.basis=Basis(vec(guide.door_axis).normalized(),sweep)
     else:node.rotation.z=sweep
+    if guide.has("wing_pin") and rails_live and not is_zero_approx(sweep):
+        # Rotate the carried surface around its displaced pin. The shader
+        # already applies the displacement of every rest vertex.
+        var opened:=node.transform
+        _support(node,Transform3D.IDENTITY)
+        var shift:=node.position
+        node.transform=opened
+        node.position+=shift-opened.basis*shift
 
 func _grip(node:Node3D,side:int,controls:Array)->void:
     var link:Dictionary=node.get_meta("motion")
@@ -648,6 +696,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     var spin:Array=p.get("wheel",[])
     var compression:Array=p.get("compression",[])
     var suspension:Array=p.get("strutMotion",[])
+    # A simple ground spring measures travel relative to the rigid body.
+    # Its visible bearing may follow a bent wing. Instrumented struts carry
+    # true local travel already. Do not mutate shared flight/replay data.
+    var local_strokes:=false
     var steering:Array=p.get("legSteer",[])
     var mechanism:Array=p.get("mechanism",[])
     var escape:Dictionary=p.get("escape",{})
@@ -670,6 +722,12 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var lift:=1.-smoothstep(.105,.901,travel)
         if action.follow:
             _support(node,base)
+            if suspension.is_empty() and leg>=0 and leg<compression.size() and travel>.995 and \
+                    compression[leg]>.0001 and node==parts[part] and node.get_meta("motion",{}).has("wing_pin"):
+                if not local_strokes:
+                    compression=compression.duplicate()
+                    local_strokes=true
+                compression[leg]=maxf(0.,float(compression[leg])-node.position.y+base.origin.y)
         var servo:Array=servos[0 if side<0 else 1] if servos.size()==2 else []
         match action.label:
             "station":
@@ -688,10 +746,18 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.visible=not broken.has(part) and _tip_attached(side)
             "gear swing":
                 node.visible=true
-                node.position.y=base.origin.y+(float(travel_parts[2]) if travel_parts.size()==4 else 0.)
+                node.position=base.origin+Vector3.UP*(float(travel_parts[2]) if travel_parts.size()==4 else 0.)
                 var pitch:=float(k[0]) if not k.is_empty() else lift*((-1.55 if mig else 1.53) if part==13 else (1.54 if mig else .28))
                 var roll:=float(k[1]) if not k.is_empty() else (0. if mig or part==13 else -side*lift*1.4)
                 node.basis=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
+                if rails_live and travel<.999 and parts[part].get_meta("wing_recess",false):
+                    # The retracted wheel belongs inside the same bent bay.
+                    var spin_frame:=node.transform
+                    _support(node,base)
+                    var carrier:=node.transform
+                    var weight:=1.-smoothstep(.0,1.,travel)
+                    node.position=spin_frame.origin+(carrier.origin-base.origin)*weight
+                    node.basis=Basis.IDENTITY.slerp(carrier.basis*base.basis.inverse(),weight)*spin_frame.basis
             "hinged door":
                 node.visible=true
                 var door_angle:float=float(k[4]) if not k.is_empty() else (-1. if part==13 else side)*1.46*smoothstep(0.,.104,travel)
@@ -765,7 +831,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             "torque link":
                 var linkage:Dictionary=node.get_meta("motion")
                 var shorten:float=float(k[3]) if k.size()>3 else 0.
-                var height:float=float(linkage.gap)-float(p.compression[leg])-shorten
+                var height:float=float(linkage.gap)-float(compression[leg])-shorten
                 node.rotation.x=float(linkage.role)*acos(clampf(height/(2.*action.extension),-1.,1.))
             "wheel":
                 var turn:float=-(spin[leg] if leg>=0 and leg<spin.size() else 0.)
@@ -785,8 +851,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 var socket:=vec(stay.eye)
                 node.position=root_pin if stay.sleeve else socket
                 node.basis=Basis(Quaternion(Vector3.UP,socket.direction_to(root_pin)))
-            "ejection seat":node.visible=not escape.get("launched",false)
-            "crew member":node.visible=not escape.get("launched",false)
+            "ejection seat","crew member","seated crew":
+                var occupied:=int(p.get("seatedMask",-2 if escape.get("launched",false) else -1))
+                node.visible=(occupied & (1<<int(node.get_meta("crew_index",0))))!=0
             "antenna":
                 if telemetry.get("radar",false) and telemetry.get("powered",false):
                     node.rotation.y=-deg_to_rad(telemetry.get("scanAngle",0.))
@@ -1045,6 +1112,7 @@ static func _strip_detached(node:Node3D,index:int,tex:ImageTexture=null,rails:Im
         var material:Material=node.get_active_material(0)
         if material is ShaderMaterial and material.shader==GLASS:
             var pane:ShaderMaterial=material.duplicate()
+            if tex!=null:pane.set_shader_parameter("skeleton",tex)
             pane.set_shader_parameter("member",-1)
             pane.set_shader_parameter("detached_piece",true)
             node.set_surface_override_material(0,pane)

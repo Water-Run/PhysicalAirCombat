@@ -64,6 +64,77 @@ void retained_surfaces() {
     }
 }
 
+void changed_datum(){
+    // Hold the wind, shape, incidence and reference moment fixed while
+    // moving the centre of mass. The change in torque is -delta CG x F.
+    const auto& spec=airframe("B737-800");
+    Structure frame(spec);
+    FlightState reference{};
+    reference.tas_mps=220.;
+    reference.alpha_deg=3.;
+    reference.qbar_pa=10000.;
+    reference.mass_kg=55200.;
+    reference.aero_normal_n=reference.qbar_pa*spec.area_m2*spec.plan.lift(3.);
+    reference.aero_force={0.,reference.aero_normal_n,0.};
+    auto run=[&](double aft){
+        Motion body;
+        body.mass=reference.mass_kg;
+        body.inertia={spec.inertia[1],spec.inertia[2],spec.inertia[0]};
+        body.mass_center.z=aft;
+        body.velocity={0.,-220.*std::sin(3.*radians),-220.*std::cos(3.*radians)};
+        const auto initial=energy(body);
+        Structure::AirLoads loads;
+        surviving_airfoils(body,frame,loads,{},2.*reference.qbar_pa/(220.*220.),fixed_dt,&reference);
+        Vec force{},moment{};
+        for(int i=0;i<part_count;++i){
+            force+=loads.force[i];
+            moment+=loads.moment[i]+(frame.part(i).center-body.mass_center).cross(loads.force[i]);
+        }
+        check(energy(body)<=initial,"remaining airfoils added energy");
+        check(std::abs(moment.x-body.omega.x*body.inertia.x/fixed_dt)<1.e-4,"handover pitch impulse");
+        return std::pair{force.y,moment.x};
+    };
+    const auto fwd=run(-1.),aft=run(1.);
+    check(fwd.first>0. && std::abs(fwd.first-aft.first)<1.e-5,"CG changed steady incidence");
+    check(fwd.second<0. && aft.second>0.,"pitch did not follow changed arm");
+    check(std::abs(aft.second-fwd.second-2.*aft.first)<1.e-4,"incorrect moment reference");
+}
+
+void tail_balance(){
+    const auto& spec=airframe("J-8I");
+    auto trial=[&](int side){
+        Structure s(spec);
+        SystemsState sys{};
+        sys.hydraulic={1.,1.};
+        FlightState f{};
+        f.mass_kg=spec.dry_mass;f.altitude_m=f.agl_m=2500.;
+        const auto id=StabL+side;
+        s.initialize_trim(-.2);
+        const auto& part=s.part(id);
+        const auto sign=side?1.:-1.;
+        const Vec offset{sign*part.half.x*.45,part.half.y*.45,part.half.z*.45};
+        for(int i=0;i<8 && !part.detached;++i){
+            s.hit(id,{part.center+offset,{sign*.41,-.74,.38},2.,false,.71*part.half.length()});
+            for(int j=0;j<30 && !part.detached;++j)s.update(f,sys,{});
+        }
+        check(s.part(id).detached && !s.part(StabL+1-side).detached,"one-sided tail separation");
+        f.north_mps=f.tas_mps=185.;
+        f.qbar_pa=14000.;f.alpha_deg=2.;
+        Actuators a{};
+        for(int i=0;i<96;++i){
+            a={};a.pitch=.35;a.aero=s.effects().aero;
+            s.aerodynamics(f,sys,{},a,{},0.);
+        }
+        const auto surviving=s.wing_state(1-side).elevator.angle;
+        check(std::abs(a.pitch+surviving/.406)<1.e-7,"detached elevator retained control");
+        check(a.aero.tail>0. && a.aero.tail<=.5,"one panel got two-panel authority");
+        return a.aero.roll_delta;
+    };
+    const auto left=trial(0),right=trial(1);
+    std::cout<<"Opposite stabilizers, roll coefficients "<<left<<" / "<<right<<"\n";
+    check(left*right<0.,"remaining tail forces do not mirror");
+}
+
 void free_rotation(){
     Motion a;
     a.pos={26.,119.,1400.};a.mass=435.;
@@ -364,6 +435,6 @@ void slide(){
 }
 }
 int main(){
-    try{retained_surfaces();free_rotation();bearing_balance();swept();thin_edge();split_interval();worn_face();slope_contact();slide();}
+    try{retained_surfaces();changed_datum();tail_balance();free_rotation();bearing_balance();swept();thin_edge();split_interval();worn_face();slope_contact();slide();}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

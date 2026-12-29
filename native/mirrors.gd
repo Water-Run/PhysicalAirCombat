@@ -15,6 +15,7 @@ const FRAMES:={
     "F-CK-1A":["mirror support",Vector2(.106,.046),.013],
     "Mirage-2000-5":["mirror support",Vector2(.088,.048),.014],
     "J-8I":["mirror housing",Vector2(.113,.044),.012],
+    "Lightning-F6":["mirror",Vector2(.098,.034),.027],
     "J-10A":["canopy mirror",Vector2(.110,.043),.011]}
 var panels:Array[Dictionary]=[]
 var folded:=false

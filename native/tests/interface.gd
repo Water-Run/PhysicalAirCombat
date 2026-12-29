@@ -191,7 +191,7 @@ func _flight_route()->void:
     app._command("pause")
     var tick:int=app.frame.tick
     var plate=app.hud.pause_sheet
-    for n in 5:
+    for n in 6:
         plate._change(n)
         await _shot("pause-"+str(n),7)
     plate._quick()
@@ -722,7 +722,7 @@ func _tank_route(eagle:bool)->void:
     var tick:int=app.frame.tick
     var own:Dictionary=app.frame.own
     var pause=app.hud.pause_sheet
-    pause._change(3)
+    pause._change(4)
     await _shot(prefix+"pause",5)
     if not qa.ensure(pause.overview.size.y>=165.,"overlapping pause rail"):return
     for child in pause.battle.get_children():
@@ -762,7 +762,7 @@ func _tank_route(eagle:bool)->void:
     if not _compare_tanks(app.flight.ownship,released,0,false):return
     app._command("pause")
     pause=app.hud.pause_sheet
-    pause._change(3)
+    pause._change(4)
     if pause.battle.has_node("FuelTab"):pause.battle.get_node("FuelTab").pressed.emit()
     await _shot(prefix+"after-release",4)
     app._command("replay")

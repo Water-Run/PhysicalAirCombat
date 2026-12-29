@@ -972,11 +972,11 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
         const double transverse=std::hypot(local.x,local.z);
         const double demand=std::hypot(local.y/(local.y>=0.?limit:.44*limit),transverse/limit);
         part.load_factor=demand;
-        // Uniaxial load-factor limits do not apply to a spinning fin or
-        // to the long axis of a wing. Resolve those stresses at the
-        // actual links. Concentrated installed equipment has separate
-        // mount allowables along its three installation axes.
-        fatigue_load_[i]=engine(i)?std::max(0.,demand-1.)*.53:0.;
+        // Inertia and thrust already load the engine's individual ties.
+        // A CG load factor cannot tell which bearing, if any, yielded.
+        // The resolved tie cycle and plastic work below account for this
+        // load once, including angular acceleration about the current CG.
+        fatigue_load_[i]=0.;
     }
     for(int i=0;i<2;++i) {
         const double normal=flex.wing[i].load_n;
@@ -1197,7 +1197,21 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
     }
     for(int i=0;i<spec_.engine_count;++i){
         const auto& motor=parts_[engine_part(i)];
-        if(!motor.active || motor.detached || f.engines[i].shaft_rpm<1. || f.engines[i].torque_nm==0.)continue;
+        if(!motor.active || motor.detached)continue;
+        // Installation proof check. Use the applied bearing reaction rather
+        // than charging every engine link for a fuselage manoeuvre. Axial
+        // thrust is carried by thrust links that are resolved separately.
+        const double proof=std::max(1.,motor.mass)*gravity*spec_.limit_g*1.24;
+        const double vertical=motor.applied_load.y/(motor.applied_load.y>0.?.44:1.);
+        const double radial=std::hypot(motor.applied_load.x,vertical);
+        const double capacity=proof*std::max(.15,motor.mount*(1.-.79*motor.fire));
+        // Impact impulses already act at their own locations through
+        // crush() and the joint solve. A concentrated contact force is
+        // not a sustained manoeuvre load. Bound that component by the
+        // actual acceleration of the engine station in this time step.
+        const double inertial=motor.mass*gravity*spec_.limit_g*motor.load_factor;
+        fatigue_load_[engine_part(i)]=std::max(0.,std::min(radial,inertial)/capacity-1.);
+        if(f.engines[i].shaft_rpm<1. || f.engines[i].torque_nm==0.)continue;
         const auto radius=motor.half.x;
         const double twist=f.engines[i].torque_nm*(spec_.units[i].paired?1.:spec_.units[i].sense);
         const double rate=twist/(cell_nodes*std::max(.04,2.*radius*radius));
@@ -1383,7 +1397,7 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
             cell.stress=std::max(cell.stress,level);
             for(int k:{c.a,c.b})nodes_[k].utilisation=std::max(nodes_[k].utilisation,level);
             count_cycle(c,signed_load);
-            const double overload=fatigue_load_[c.part];
+            const double overload=engine(c.part) && (free_body || !c.joint)?0.:fatigue_load_[c.part];
             c.fatigue+=h*(overload*overload*(c.joint?1.57:.98)+cell.fire*.098);
             if(resolved>1.){
                 const auto d=nodes_[c.a].pos-nodes_[c.b].pos;
@@ -1917,7 +1931,10 @@ void Structure::refresh() {
     }
     a.roll_bias=.139*(wings[0]-wings[1]);
     a.yaw_bias=.022*(wings[0]-wings[1]);
-    a.pitch_bias=-.069*(1.-tail)+.012*(1.-health(Nose));
+    // The residual forebody pressure fit still applies while the nose
+    // is connected. Horizontal-panel loss is resolved from its actual
+    // area and moment arm by the sectional pass, not by this fit.
+    a.pitch_bias=parts_[Nose].detached?0.:.012*(1.-health(Nose));
     for(int i=0;i<spec_.engine_count;++i) {
         // Fractional fatigue at the mounting bolts need not reduce engine
         // performance. Flow-path distortion begins after an elastic margin.

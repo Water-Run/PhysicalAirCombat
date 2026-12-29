@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 shader_type spatial;
 render_mode cull_disabled, unshaded, blend_add, depth_draw_never, shadows_disabled;
+uniform bool runway_surface=false;
 uniform float darkness=0.;
 uniform float threshold=0.;
 uniform float extinction;
@@ -12,6 +13,13 @@ varying float fade;
 varying vec3 led;
 void vertex(){
     vec3 centre=MODELVIEW_MATRIX[3].xyz;
+    if(runway_surface){
+        // Match the curvature already applied to the rack's instanced
+        // structure even when a remote replay camera is near the lamp.
+        vec3 site=MODEL_MATRIX[3].xyz;
+        site.y-=dot(site.xz,site.xz)/12742000.;
+        centre=(VIEW_MATRIX*vec4(site,1.)).xyz;
+    }
     float d=length(centre);
     float diameter=INSTANCE_CUSTOM.x;
     float growth=min(d*.00119,6.7);

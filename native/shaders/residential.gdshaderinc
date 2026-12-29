@@ -13,24 +13,27 @@ float room_seed(vec2 cell,float finish) {
 float room_light(float phase,float roll,float detail,float chance,vec2 metres,float facade) {
     float on=smoothstep(.05,.85,phase);
     float lit=smoothstep(1.-chance*on,1.04-chance*on,roll);
-    // When one pixel covers several windows, preserve dark floor groups
-    // between lit ones instead of painting a continuous bright rectangle.
+    // Average the occupancy curve before reducing the spatial frequency.
+    // A uniform roll above 1-p has weighted mean p*(.94-.23*p).
+    // The .04-wide transition moves the corresponding cutoff by .02.
+    // This keeps the same mean emitted light per unit of glass even when
+    // the camera cannot resolve the individual windows any more.
+    float p=max(0.,chance*on-.02);
+    float mean=p*(.94-.23*p);
     vec2 group_pos=metres/vec2(10.7,8.9);
     float group_roll=room_seed(floor(group_pos),facade+.71);
-    float coarse=smoothstep(.48,.93,group_roll)*chance*.94;
-    float blend=smoothstep(.25,.91,max(fwidth(group_pos.x),fwidth(group_pos.y)));
-    float filtered=mix(coarse,chance*.086,blend);
-    return on*mix(filtered*on,lit*(.48+.46*roll),detail);
+    float blend=smoothstep(.27,.91,max(fwidth(group_pos.x),fwidth(group_pos.y)));
+    // Keep some floor-to-floor variance while a group still covers several
+    // pixels. The symmetric multiplier has an expected value of one.
+    float group=1.+(.78-.78*blend)*(smoothstep(.13,.87,group_roll)*2.-1.);
+    return on*mix(mean*group,lit*(.48+.46*roll),detail);
 }
 
-// The diffuse spill is strongest near lit streets. Do not increase
-// emissivity with distance. At long range its mean is in the city atlas.
 float block_spill(float d,float ground) {
-    return .0011+.012*(1.-smoothstep(180.,3850.,d))+
-        .046*ground*(1.-smoothstep(160.,2700.,d));
-}
-float block_visibility(float d,float phase) {
-    return mix(1.,exp(-.000206*d),phase);
+    // The low-frequency street contribution survives pixel integration.
+    // Atmospheric extinction is applied once by each receiving material.
+    return .0057+.0074*(1.-smoothstep(290.,5100.,d))+
+        ground*(.012+.034*(1.-smoothstep(290.,3730.,d)));
 }
 float estate_rect(vec2 coord,vec2 half_width,vec2 blur) {
     vec2 mask=1.-smoothstep(half_width-blur,half_width+blur,abs(coord));
@@ -42,8 +45,8 @@ vec3 estate_wall(vec2 metres,float finish,float bay,float storey,
     vec2 grid=metres/vec2(bay,storey);
     vec2 px=max(fwidth(grid),vec2(.002));
     vec2 aa=min(px*.55,vec2(.45));
-    float crisp=1.-smoothstep(.12,.57,max(px.x,px.y));
-    float trim=1.-smoothstep(.035,.19,max(px.x,px.y));
+    float crisp=1.-smoothstep(.19,.89,max(px.x,px.y));
+    float trim=1.-smoothstep(.061,.278,max(px.x,px.y));
     // A stairwell separates adjacent pairs of flats. The two balcony
     // stacks shade their glazing below the projecting floor slab.
     float column=abs(fract((floor(grid.x)+.5)*.2)-.5);

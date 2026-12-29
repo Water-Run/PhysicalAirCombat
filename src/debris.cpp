@@ -2,6 +2,7 @@
 #include <aircombat/flight.hpp>
 #include <algorithm>
 #include <cmath>
+#include <numbers>
 
 namespace aircombat {
 namespace {
@@ -15,6 +16,24 @@ Vec cell_half(Vec half){
     box.half=half;
     return MaterialGrid::point(box,6.5,2.5,2.5);
 }
+}
+
+void Debris::FreeRotor::advance(double axial,double density,double rubbing,double dt){
+    if(inertia<=0. || radius<=0. || dt<=0.)return;
+    // Effective blade-element drag at 70% radius. Axial wind can supply
+    // power, but side flow and reverse flow cannot sustain forward spin.
+    // The enclosed fan has much less swept area and a different inflow fit.
+    const double arm=.70*radius;
+    const double pitch_rad=paired?std::clamp(pitch*radians,.14,1.45):.92;
+    const double free_speed=std::max(0.,axial)/std::tan(pitch_rad);
+    const double slip=free_speed-speed*arm;
+    const double area=std::numbers::pi*radius*radius*(paired?.085:.18);
+    const double damping=.5*density*area*arm*std::hypot(slip,.18*axial);
+    const double bearing=inertia*(.018+1.45*saturate(rubbing));
+    const double next=(inertia*speed+dt*damping*free_speed)/
+        (inertia+dt*(bearing+damping*arm));
+    phase=std::remainder(phase+.5*dt*sense*(speed+next),2.*std::numbers::pi);
+    speed=next;
 }
 
 JointPulse Debris::constrain(Debris& support,double h){

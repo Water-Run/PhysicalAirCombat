@@ -276,18 +276,8 @@ void fragment(){
     float rupture=.0;
     if(panel_only && (rib_count<2 || abs(location.x)<spar.x || grid.y<-.002 || grid.y>1.002))discard;
     if(detached_piece){
-        // Detached mask at (48..61,60), matching Rig.FRAGMENT_MASK.
-        vec4 h=texelFetch(skeleton,ivec2(49,60),0);
-        if(h.w>.5){
-            vec4 origin=texelFetch(skeleton,ivec2(48,60),0);
-            vec3 f=clamp(.5+.5*(location-origin.xyz)/max(h.xyz,vec3(.001)),vec3(0.),vec3(.99999));
-            vec3 cell=origin.w<.5?f:(origin.w<1.5?f.yzx:f.zxy);
-            ivec3 coord=ivec3(cell*vec3(12.,4.,4.));
-            vec4 bits=texelFetch(skeleton,ivec2(50+coord.x,60),0);
-            int damage=(int(bits[coord.y])>>(coord.z*4))&15;
-            if(damage==15)discard;
-            rupture=float(damage)/15.;
-        }
+        rupture=fragment_damage(location);
+        if(rupture>=1.)discard;
     }
     if(structure_active && rib_count>1 && abs(location.x)>=spar.x && grid.y>=-.002 && grid.y<=1.002){
         int side=location.x<0.?0:1;

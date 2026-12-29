@@ -89,10 +89,10 @@ function front(root:T.Group,p:LightningFinish,ink:Lettering){
   for(const i of [0,1])ink.mark(board,"NO "+(i+1),[.166+i*.082,.129,.024],.061,.013);
   for(const [key,title,x,y,r,lo,hi] of [
     ["kts","KNOTS",.087,.073,.034,0,800],["feet","1000 FT",.088,-.016,.034,0,60],
-    ["vsi","VSI",.086,-.108,.032,-8,8],["mach","MACH x10",-.256,.062,.027,0,24],
+    ["vsi","VSI",.086,-.108,.032,-8,8],["mach","MACH x10",-.26,.094,.026,0,24],
     ["g","G",-.17,-.066,.029,-4,10],["volts","VOLTS",-.097,-.081,.028,0,36],
     ["fuel","LB x100",.17,-.16,.03,0,120],["hyd0","HYD",.248,-.15,.026,0,30]
-  ]as const)dial(board,title,key,[x,y,.028],r,lo,hi,6);
+  ]as const)dial(board,title,key,[x,y,.028],r,lo,hi,key==="kts"?8:key==="g"?7:key==="vsi"?8:6);
   for(const [i,key]of ["master warning","master caution"].entries()){
     const x=(i-.5)*.061;
     box(board,named(color(i?"#402a11":"#401614"),key),[x,.134,.027],[.056,.026,.009],.003);
@@ -161,8 +161,10 @@ function controls(root:T.Group,ink:Lettering){
   rod(hat,knob,[0,0,0],[0,0,.018],.008,.012,14);
   for(const [x,id] of [[-.195,"flap selector"],[.204,"speed brake lever"]] as const){
     const lever=group(root,id,[x,-.566,-.391]);
-    rod(lever,steel,[0,0,0],[0,.117,0],.007);
-    box(lever,x<0?knob:yellow,[0,.123,0],[.031,.029,.052],.007);
+    box(root,panel,[x,-.59,-.391],[.058,.072,.129],.009);
+    box(root,rubber,[x,-.552,-.391],[.022,.009,.109],.003);
+    rod(lever,steel,[0,0,0],[0,.079,0],.007);
+    box(lever,x<0?knob:yellow,[0,.085,0],[.031,.029,.052],.007);
   }
 }
 

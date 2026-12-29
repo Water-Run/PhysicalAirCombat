@@ -12,7 +12,7 @@ signal notice(text: String)
 const PAGES := {"agent":"LLM 连接", "assistant":"内置智能体", "mcp":"MCP"}
 const OPTIONS := {
 	"agent": ["provider","protocol","base_url","api_key","model","supports_vision","timeout_sec"],
-	"assistant": ["temperature","max_tokens","max_steps","confirm_dangerous","auto_screenshot","max_context_images","system_prompt"],
+	"assistant": ["temperature","max_tokens","max_steps","approval_mode","auto_screenshot","max_context_images","system_prompt"],
 	"mcp": ["mcp_mode"]
 }
 
@@ -191,6 +191,9 @@ func _connection(body:Control, iw:float) -> float:
 		btn.name = "prov_" + pid
 		btn.tooltip_text = str(p.label) + "  ·  " + str(p.hint)
 		btn.accessibility_name = str(p.label)
+		if pid == "poe":
+			btn.text = "Poe"
+			continue
 		var badge := TextureRect.new()
 		badge.texture = C.icon("settings--adjust" if pid == "custom" else "providers/" + pid)
 		badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -227,13 +230,16 @@ func _connection(body:Control, iw:float) -> float:
 		if v.strip_edges().trim_suffix("/") != str(draft.base_url).strip_edges().trim_suffix("/") and not str(draft.api_key).is_empty():
 			draft["api_key"] = ""
 			_key_edit.clear()
+			var label := body.get_node_or_null("KeyState") as Label
+			if label != null:label.text = "API 密钥  (未填写)"
 			notice.emit("服务地址已改变，请重新填写对应密钥")
 		draft["base_url"] = v
 		_commit(false))
 	C.place(body, url_edit, third + 12., y + 28., iw - third - 12., 46.)
 	y += 92.
 
-	_field_label(body, "API 密钥  (" + DSH_CFG.masked_key(str(draft.get("api_key", ""))) + ")", 0., y, half)
+	var key_label := C.label(body, "API 密钥  (" + DSH_CFG.masked_key(str(draft.get("api_key", ""))) + ")", 0., y, half, 24., 15, C.MUTED)
+	key_label.name = "KeyState"
 	_field_label(body, "模型名称 (Model ID)", half + 16., y, half)
 	_focus_mark(body, "api_key", 0., y, half, 76.)
 	_focus_mark(body, "model", half + 16., y, half, 76.)
@@ -244,7 +250,11 @@ func _connection(body:Control, iw:float) -> float:
 	_key_edit.text = str(draft.get("api_key", ""))
 	_key_edit.placeholder_text = "sk-... （本地 Ollama 可留空）"
 	_style_edit(_key_edit)
-	_key_edit.text_changed.connect(func(v): draft["api_key"] = v; _commit(false))
+	_key_edit.text_changed.connect(func(v):
+		draft["api_key"] = v
+		key_label.text = "API 密钥  (" + DSH_CFG.masked_key(v) + ")"
+		_commit(false))
+	_key_edit.text_submitted.connect(func(_v): _run_test())
 	C.place(body, _key_edit, 0., y + 28., half - 64., 46.)
 	C.button(body, "隐藏" if reveal_key else "显示", half - 59., y + 28., 59., 46., func():
 		reveal_key = not reveal_key
@@ -275,6 +285,16 @@ func _connection(body:Control, iw:float) -> float:
 			cb.tooltip_text = mstr
 		y += ceilf(float(suggested.size())/across)*36.+6.
 
+	var probe := C.button(body, "正在测试…" if testing else "测试连接", 0., y, 146., 42.,
+		_run_test, "primary", "connection-signal", 15)
+	probe.name = "TestConnection"
+	probe.disabled = testing or dsh == null
+	probe.tooltip_text = "按当前地址和模型发起一次简短文本请求，不发送对话、图片或飞行数据。"
+	var msg := test_status if not test_status.is_empty() else "仅发送简短文本，检查密钥和模型是否可用。"
+	var feedback := C.label(body, msg, 158., y, iw - 158., 42., 14, C.GOOD if test_ok>0 else C.DANGER if test_ok<0 else C.MUTED)
+	feedback.name = "TestResult"
+	feedback.tooltip_text = msg
+	y += 55.
 	# Multimodal vision toggle
 	_focus_mark(body, "vision", 0., y, iw, 54.)
 	C.label(body, "允许发送截图与附图", 0., y, iw - 140., 46., 16)
@@ -330,16 +350,23 @@ func _assistant(body:Control, iw:float) -> float:
 			draft[key] = float(v) if key == "temperature" else int(v)
 			_commit(false))
 		if (j+1)%columns == 0:y += 84.
-	# Safety & auto-screenshot toggles
-	_focus_mark(body, "confirm_dangerous", 0., y, iw, 50.)
-	C.label(body, "高危操作二次确认", 0., y, iw - 140., 44., 17)
-	var safe_on := bool(draft.get("confirm_dangerous", true))
-	C.button(body, "开启保护" if safe_on else "直接执行", iw - 130., y + 3., 130., 38., func():
-		draft["confirm_dangerous"] = not bool(draft.get("confirm_dangerous", true))
-		_commit(true), "active" if safe_on else "danger", "checkmark" if safe_on else "", 15)
-	y += 46.
-	_note(body,"开启保护后，弹射、抛弃外挂、故障注入和重开架次都需批准。",y,iw)
-	y += 45.
+	_focus_mark(body,"approval_mode",0.,y,iw,47.)
+	var active:=DSH_CFG.approval_policy(draft)
+	var start:=clampf(iw*.31,82.,164.)
+	var cell:=(iw-start-4.)/3.
+	C.label(body,"操作审批",0.,y,start-4.,42.,16)
+	for i in DSH_CFG.APPROVAL_MODES.size():
+		var mode:String=DSH_CFG.APPROVAL_MODES[i]
+		var btn:=C.button(body,DSH_CFG.APPROVAL_TITLES[i],start+i*(cell+2.),y,cell,40.,func():
+			if draft.get("approval_mode")!=mode:
+				draft.approval_mode=mode
+				_commit(true), "selected" if mode==active else "default","",15)
+		btn.name="Approval_"+mode
+		btn.tooltip_text=DSH_CFG.APPROVAL_HELP[i]
+		btn.accessibility_name="操作审批 · "+DSH_CFG.APPROVAL_TITLES[i]
+	y+=44.
+	_note(body,DSH_CFG.APPROVAL_HELP[DSH_CFG.APPROVAL_MODES.find(active)],y,iw)
+	y+=48.
 
 	C.label(body, "提问时自动截屏", 0., y, iw - 140., 44., 17)
 	_focus_mark(body,"auto_screenshot",0.,y,iw,46.)
@@ -423,6 +450,11 @@ func _commit(rebuild: bool) -> void:
 		if section == "agent" and merged != dsh.config:
 			test_status = ""
 			test_ok = 0
+			var feedback := find_child("TestResult",true,false) as Label
+			if is_instance_valid(feedback):
+				feedback.text = "配置已变更，请重新测试连接"
+				feedback.tooltip_text = feedback.text
+				feedback.add_theme_color_override("font_color",C.MUTED)
 			if is_instance_valid(_status_label):
 				_status_label.text = "配置已变更，请重新测试连接"
 				_status_label.tooltip_text = _status_label.text
@@ -449,9 +481,9 @@ func _run_test() -> void:
 		test_ok = 1
 		var ms := int(res.get("latency_ms", 0))
 		var echo := str(res.get("text", "OK")).strip_edges().replace("\n", " ").left(48)
-		test_status = "连接成功 (%d ms) · 回复: %s" % [ms, echo]
+		test_status = "连接成功  ·  %d ms  ·  %s" % [ms, DSH_CFG.redact(echo, candidate)]
 	else:
 		test_ok = -1
-		test_status = "连接失败: " + str(res.get("error", "未知错误"))
+		test_status = "连接失败  ·  " + DSH_CFG.redact(str(res.get("error", "未知错误")), candidate)
 	if is_inside_tree():
 		_build()

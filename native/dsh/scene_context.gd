@@ -6,9 +6,9 @@ const HISTORY=preload("res://flight_history.gd")
 const VIEW=preload("res://inspection.gd")
 const NAMES=preload("res://designations.gd")
 const HOME:={"plan":0,"hangar":2,"settings":3,"manual":4,"missions":5,"loadout":6,"sandbox":9}
-const PAUSE:={"map":0,"airframe":1,"weather":2,"combat":3,"log":4}
+const PAUSE:={"map":0,"airframe":1,"systems":2,"weather":3,"combat":4,"log":5}
 const TITLES:={"plan":"飞行计划","hangar":"机库","settings":"设置","manual":"飞行百科","missions":"任务库","loadout":"配置",
-    "sandbox":"试验","map":"航图","airframe":"机体","weather":"天气","combat":"战斗","log":"飞行日志",
+    "sandbox":"试验","map":"航图","airframe":"机体","weather":"天气","systems":"子系统","combat":"战斗","log":"飞行日志",
     "replay":"回放","bindings":"外设与按键","previous":"上一事件","next":"下一事件"}
 const ROUTE:="pac://"
 

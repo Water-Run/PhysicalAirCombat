@@ -79,6 +79,7 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
     tracked.set_origin(packet.own.position)
     geo.anchor_cell(packet.own.position)
     fields=JSON.parse_string(FileAccess.get_file_as_string(root+"/airfields.json"))
+    FIELD.install_approaches(root)
     slot=int(packet.slot)
     add_child(air)
     add_child(ground)

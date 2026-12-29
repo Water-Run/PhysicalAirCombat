@@ -21,6 +21,7 @@ void vertex(){
         VERTEX+=transpose(mat3(reference))*airframe(location,member);
 }
 void fragment(){
+    if(detached_piece && fragment_damage(location)>=1.)discard;
     if(member>=0 && !detached_piece && (structure_active || openings_only)){
         int count=clamp(int(texelFetch(skeleton,ivec2(27,member),0).w),0,14);
         float damage=0.;

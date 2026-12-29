@@ -59,7 +59,13 @@ Mission parse_mission(const json& j) {
     test.kind=TestConditions::Kind(optional_index(j,"sandbox",0,5));
     if(test.kind!=TestConditions::Kind::off){
         if(m.players!=1 || m.scenario!=Scenario::free)throw std::invalid_argument("Independent trial required");
-        test.height=scalar(j.value("testHeight",35.),4.,12000.);
+        test.touchdown=j.value("testTouchdown",false);
+        test.on_final=j.contains("testFinalDistanceM");
+        if(test.touchdown && test.on_final)
+            throw std::invalid_argument("Choose either final approach or touchdown");
+        if(test.on_final)
+            m.final_distance_m=scalar(j.at("testFinalDistanceM"),1800.,18000.);
+        test.height=scalar(j.value("testHeight",test.on_final?235.:35.),test.touchdown?0.:4.,12000.);
         test.speed=scalar(j.value("testSpeed",160.),25.,470.);
         const double vertical_limit=std::min(180.,test.speed*.97);
         test.sink=scalar(j.value("testSink",0.),-vertical_limit,vertical_limit);
@@ -73,7 +79,9 @@ Mission parse_mission(const json& j) {
         test.relative_speed=scalar(j.value("testRelative",130.),5.,900.);
         test.direction=optional_index(j,"testDirection",0,3);
         test.sea=j.value("testSea",false);
-        test.gear=j.value("testGear",false);
+        if((test.on_final || test.touchdown) && test.sea)
+            throw std::invalid_argument("A runway start is incompatible with a water trial");
+        test.gear=test.touchdown || j.value("testGear",test.on_final);
         test.crossing=j.value("testPair",false);
         test.cold=j.value("testCold",false);
         if(test.crossing && (test.kind!=TestConditions::Kind::flight || test.sea))
@@ -263,6 +271,21 @@ json leg_series(const AircraftSlot& a,const T& values){
     return out;
 }
 
+// Seats belong to the material of the floor beam underneath the rails.
+// Index in the original nose grid even when a fragment has a different CG.
+// Each occupied floor tile has exactly one owner, including replay seeks.
+template<class Present>
+unsigned seat_attachments(const AircraftSlot& a,Present present){
+    const auto& shell=a.structure.part(Nose);
+    unsigned mask=0;
+    for(int j=0;j<a.crew_count;++j){
+        if(!j && a.escape.launched)continue;
+        const int tile=MaterialGrid::at(shell,a.seat_eye(j)+Vec{0.,-.72,.045});
+        if(present(tile))mask|=1u<<j;
+    }
+    return mask;
+}
+
 json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     auto& f=a.flight;
     auto& s=a.systems.state();
@@ -400,7 +423,10 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
                         rounded(wing.actuator_watts,1.),rounded(wing.aileron.moment,10.),
                         rounded(wing.aileron.torque,10.),wing.aileron.jammed});
     }
+    const auto& floor=a.structure.volume(Nose);
     json result={
+        {"seatedMask",a.structure.part(Nose).detached?0u:
+            seat_attachments(a,[&](int tile){return floor.strain[tile]<1.f;})},
         {"cabinPa",rounded(a.cabin.pressure_pa,1.)},{"oxygenMasks",a.cabin.released},{"maskDrop",vector(a.cabin.drop)},
         {"qbar",rounded(f.qbar_pa,10.)},{"recoveryHeat",recovery_heat(f.static_air_c,f.tas_mps*f.tas_mps)},
         {"finSupport",{rounded(a.structure.fin_support(FinL)),
@@ -472,7 +498,7 @@ json instruments(const AircraftSlot& a) {
     const auto& c=a.commands;
     const auto& v=a.avionics;
     const auto& task=a.task;
-    const auto& crew=a.structure.pilot();
+    const auto& crew=a.escape.launched?a.escape.crew:a.structure.pilot();
     json seats=json::array();
     for(int i=0;i<a.crew_count;i++){
         const bool away=!i && a.escape.launched;
@@ -901,6 +927,20 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     for(const auto& part:w.debris)if(can_see(part.pos)){
         debris.push_back({{"serial",part.serial},{"pivot",vector(part.source_center)},{"mass",rounded(part.mass,10.)},{"half",vector(part.half)},{"owner",part.owner},{"part",part.part},{"rest",part.stopped},{"position",location(part.pos)},
                           {"angles",vector(part.attitude)},{"velocity",vector(part.vel)},{"age",rounded(part.age)}});
+        if(part.part==Nose){
+            const auto& owner=w.at(part.owner);
+            debris.back()["seatedMask"]=seat_attachments(owner,[&](int tile){
+                if(part.cluster.empty())return part.material.strain[tile]<1.f;
+                return std::any_of(part.cluster.begin(),part.cluster.end(),
+                    [tile](const auto& entry){return entry.tile==tile;});
+            });
+        }
+        if(part.rotor.inertia>0.){
+            const auto& r=part.rotor;
+            auto& rotor=debris.back()["rotor"];
+            rotor={rounded(r.phase,1.e5),rounded(r.speed,1.e3),rounded(r.pitch,1.e2)};
+            if(r.paired)rotor.push_back(r.tips);
+        }
         if(part.surface_work.part>=0)debris.back()["surfaceWork"]=surface_meter(part.surface_work);
         if(part.carrier){
             auto& item=debris.back();
@@ -1135,7 +1175,11 @@ struct Session {
             s.altitude_m=s.ground_m+3.+airframe(s.aircraft).gear_height_m;s.heading_deg=0.;
             auto next=std::make_unique<AircraftSlot>(0,0,Control::computer,model_root,s,m);
             auto& f=next->flight;
-            f.tas_mps=f.mach=f.qbar_pa=f.cas_mps=f.alpha_deg=f.pitch_deg=f.roll_deg=0.;
+            // The ground start has already placed the body on the actual
+            // tyre support line. A level stand would bury an extended nose
+            // strut and lift the main gear on nose-high aircraft.
+            f.tas_mps=f.mach=f.qbar_pa=f.cas_mps=f.alpha_deg=f.roll_deg=0.;
+            if(s.airborne)f.pitch_deg=0.;
             f.north_mps=f.climb_mps=f.east_mps=f.p_rad_s=f.q_rad_s=f.r_rad_s=0.;
             f.aero_normal_n=f.aero_roll_nm=f.aero_pitch_nm=f.aero_yaw_nm=f.aero_drag_n=0.;
             f.nz=1.;f.wow=false;
@@ -1208,6 +1252,7 @@ struct Session {
             a.equipment.update(a.flight,a.systems.state(),a.structure,a.commands.gear_down);
         }
         json out={{"ok",true},{"tick",bench_tick},{"own",pose(a)},{"state",instruments(a)}};
+        if(!a.initial.airborne)out["own"]["parkedSupport"]=true;
         if(a.escape.fitted && request.contains("config")){
             const auto fit=fit_for(a.spec);
             out["seat"]={{"label",fit.label},{"mass",fit.chair},{"boost",fit.burn_time},
@@ -1277,7 +1322,8 @@ struct Session {
             }
             const auto first=departure(m,terrain,plan_scene.get());
             const auto& model=airframe(m.aircraft);
-            const double speed=m.airborne?std::min(m.airborne->speed,model.reference_speed*1.48):
+            const double speed=m.test.on_final || m.test.touchdown?m.test.speed:
+                m.airborne?std::min(m.airborne->speed,model.reference_speed*1.48):
                 std::min(m.scenario==Scenario::approach?115.:170.,model.reference_speed*1.058);
             return {{"ok",true},{"position",location(first.point)},{"heading",first.heading},{"speed",speed},
                     {"ground",first.ground},{"along",first.along},{"allowed",first.allowed()},

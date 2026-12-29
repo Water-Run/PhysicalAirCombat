@@ -510,7 +510,7 @@ void objects(const std::string& root){
     const Json cleared=Json::parse(std::ifstream(city+"rail-clearance.json"));
     std::vector<SkinCell> hits;
     std::array<unsigned,4> tested{};
-    unsigned decks=0,island=0,houses=0,resized=0;
+    unsigned decks=0,island=0,houses=0,resized=0,overlays=0,grouped=0;
     const Json landmarks=Json::parse(std::ifstream(city+"landmarks.json")).at("zones");
     housing::Index archive;
     archive.open(city+"housing.bin");
@@ -543,6 +543,23 @@ void objects(const std::string& root){
             require(type>=0 && type<=3,"District material "+key);
             const uint8_t code=lots?(*lots)[index]:0;
             if(code)require(type==1 && q[7]<1.5,"Housing code applied to non-residential block");
+            if(lots && lots->plan(index,q)){
+                require(type==1 && q[7]<1.5f && code!=255 && !omit.contains(index),
+                        "Parcel overlay displaces a reserved or measured object");
+                housing::emit_at(q,lots,index,[&](const auto& row){
+                    require(row[9]==1.f && row[7]==-1.f && row[4]>=3.f,"Invalid residential plan");
+                    const auto roof=point(row[0],row[2]+row[4]-.02,row[1]);
+                    world.nearby(roof,.06,hits);
+                    require(std::any_of(hits.begin(),hits.end(),[](const auto& cell){
+                        const auto& b=cell.bounds;
+                        return b.part==int(SolidKind::infill) && std::hypot(b.center.x,b.center.z)<.02 &&
+                            std::abs(b.center.y+b.half.y-.02)<.015;
+                    }),"Grouped roof mismatch "+key+" record "+std::to_string(index));
+                    ++grouped;
+                });
+                ++overlays;
+                continue;
+            }
             if(code==255 || type==2 || (type==3 && q[7]>5.5f) || omit.contains(index))continue;
             if(code && ((!checked_addition && code>=16) || (!checked_height && (code&15)))){
                 unsigned j=0;
@@ -590,6 +607,11 @@ void objects(const std::string& root){
     std::cout<<"districts="<<registry.size()<<" Taiwan="<<island<<" footprints="<<tested[0]
              <<" infill="<<tested[1]<<" pier="<<tested[3]<<" deck="<<decks<<'\n';
     std::cout<<"new homes="<<houses<<" adjusted roofs="<<resized<<'\n';
+    if(std::ifstream plan(city+"neighbourhoods.json");plan){
+        const auto report=Json::parse(plan);
+        require(overlays==report.at("original") && grouped==report.at("fitted"),"Stale parcel register");
+        std::cout<<"replaced estimates="<<overlays<<" grouped residential roofs="<<grouped<<'\n';
+    }
     require(houses>500 && resized>200,"Missing residential contact data");
     require(island==233 && decks>200 && tested[0]>200 && tested[1]>200,"Incomplete strait coverage");
 }

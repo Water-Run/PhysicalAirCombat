@@ -49,7 +49,21 @@ void fragment(){
             base=vec3(.37,.355,.321)*(1.-.053*grain*close_up);
             light=vec3(.03,.023,.016);
         }
-        if(paint>11.5){
+        if(paint>15.5){
+            vec2 grid=fract(UV/vec2(1.49,2.54));
+            float mortar=smoothstep(.43,.49,max(abs(grid.x-.5),abs(grid.y-.5)));
+            base=vec3(.311,.293,.262)*(1.-.19*mortar*detail+.045*grain);
+            light=vec3(.022,.015,.012);
+        }else if(paint>14.5){
+            base=vec3(.318,.039,.019)*(1.-.082*grain);
+            light=vec3(.126,.018,.004);
+        }else if(paint>13.5){
+            base=vec3(.227,.232,.234);
+            light=vec3(.193,.136,.071);
+        }else if(paint>12.5){
+            base=vec3(.739,.649,.451)*(1.-.035*grain-.046*seam);
+            light=vec3(.492,.381,.184)*(.61+.39*cos(elevation*.094));
+        }else if(paint>11.5){
             base=vec3(.067,.112,.033)*(.75+.29*grain);
             light=vec3(.006,.01,.003);
         }else if(paint>10.5){

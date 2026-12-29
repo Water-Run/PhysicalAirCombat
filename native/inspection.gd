@@ -96,7 +96,12 @@ static func overall(packet:Dictionary,parts:Dictionary)->Dictionary:
     var p:Dictionary=packet.own
     var s:Dictionary=packet.state
     var report:={"health":s.get("integrity",p.get("integrity",1.)),"destroyed":int(p.end)==6}
-    if report.destroyed:return report
+    if report.destroyed:
+        report.verdict="全损"
+        report.level=8
+        report.issue="机体解体"
+        report.reason=report.issue
+        return report
     # Structural integrity is mass weighted. A light control surface
     # carries authority out of proportion to its share of empty mass.
     var critical:=[]
@@ -118,7 +123,17 @@ static func overall(packet:Dictionary,parts:Dictionary)->Dictionary:
         report.issue=cause
         report.function_loss="升力与滚转"
         report.primary=3 if parts.get(3,{}).get("detached",false) else 4
-    if not cause.is_empty():
+    # An operational assessment only. A control failure, a dead pilot or a
+    # single detached wing alone says nothing about the remaining structure.
+    var separated:=0
+    for index in [0,1,2,3,4]:
+        var member:Dictionary=parts.get(index,{})
+        if member.get("detached",false) or float(member.get("health",1.))<=.05:separated+=1
+    if separated>=2 and float(report.health)<.30 or separated>=4:
+        report.verdict="全损"
+        report.level=8
+        report.reason=report.get("issue","主承力结构解体")
+    elif not cause.is_empty():
         report.reason=cause
         report.verdict="失控"
         report.level=4
@@ -225,6 +240,10 @@ static func icon(ui:Control,profiles:Array,parts:Dictionary,n:int,rect:Rect2)->v
     if n>=profiles.size():return
     var tex:=TextureRect.new()
     tex.texture=profiles[n]
+    # The baked top-view rays arrive from +Y, with aircraft +X stored
+    # downwards. With the nose pointing left, starboard belongs at the top.
+    tex.flip_v=n==0
+    tex.tooltip_text="俯视 · 机头向左" if n==0 else "侧视"
     tex.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     tex.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
     tex.mouse_filter=Control.MOUSE_FILTER_IGNORE

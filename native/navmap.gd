@@ -64,6 +64,80 @@ var cursor:=Vector2.ZERO
 var pointing:=false
 signal coordinates(text:String)
 
+var overview:=false
+var frame_rect:=Rect2()
+const WEST:=115.
+const EAST:=125.
+const SOUTH:=21.
+const NORTH:=29.
+
+func _paper()->Rect2:
+    var top:=74. if embedded else 95.
+    var bottom:=89. if layer_index==5 else 75.
+    if size.y<350.:
+        top=58. if embedded else 83.
+        bottom=57.
+    return Rect2(38.,top,maxf(10.,size.x-75.),maxf(12.,size.y-top-bottom))
+
+func overview_span()->float:
+    var box:=_paper()
+    return size.y*maxf((EAST-WEST)*geo.east_scale/box.size.x,(NORTH-SOUTH)*geo.north_scale/box.size.y)
+
+func _fit()->void:
+    span=overview_span()
+    var shift:=Vector2(((WEST+EAST)*.5-geo.lon)*geo.east_scale,(geo.lat-(SOUTH+NORTH)*.5)*geo.north_scale)
+    offset=_paper().get_center()-size*.5-shift*size.y/span
+
+func show_all()->void:
+    overview=true
+    pointing=false
+    _fit()
+    refresh()
+
+func _dismiss_layers(event:InputEvent)->bool:
+    if not is_instance_valid(popup) or not popup.visible:return false
+    if not event is InputEventMouseButton or event.button_index!=MOUSE_BUTTON_RIGHT or not event.pressed:return false
+    popup.hide()
+    return true
+
+func _popup_input(event:InputEvent)->void:
+    if _dismiss_layers(event):popup.set_input_as_handled()
+
+static func edge_lengths()->Vector3:
+    # Parallel lengths differ at the two latitudes. Simpson integration
+    # of the ellipsoid's meridian radius uses the chart's WGS84 scales.
+    var north:=GEO.new()
+    var mid:=GEO.new()
+    var south:=GEO.new()
+    north.set_origin([NORTH,WEST,0.])
+    mid.set_origin([.5*(NORTH+SOUTH),WEST,0.])
+    south.set_origin([SOUTH,WEST,0.])
+    var meridian:=(north.north_scale+4.*mid.north_scale+south.north_scale)*(NORTH-SOUTH)/6.
+    return .001*Vector3(north.east_scale*(EAST-WEST),meridian,south.east_scale*(EAST-WEST))
+
+func _border()->void:
+    var corners:=Rect2(_point([NORTH,WEST]),_point([SOUTH,EAST])-_point([NORTH,WEST]))
+    frame_rect=corners
+    var lengths:=edge_lengths()
+    var ink:=Color("bad2e6")
+    var font:=C.font(2)
+    var px:=13 if size.x>520. and size.y>360. else 11
+    canvas.draw_rect(corners,Color("a6c8e2aa"),false,1.)
+    var y1:=corners.position.y
+    var y2:=corners.end.y
+    var mid:=corners.get_center()
+    for side in 2:
+        var text_:="%d km"%roundi(lengths.x if side==0 else lengths.z)
+        var w:=font.get_string_size(text_,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+        var x:=clampf(mid.x-w*.5,3.,maxf(3.,size.x-w-3.))
+        var y:=maxf(13.,y1-6.) if side==0 else minf(size.y-4.,y2+16.)
+        _label(Vector2(x,y),text_,ink,px)
+    var height:="%d km"%roundi(lengths.y)
+    var run:=font.get_string_size(height,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
+    canvas.draw_set_transform(Vector2(corners.position.x-10.,mid.y+run*.5),-PI*.5)
+    _label(Vector2.ZERO,height,ink,px)
+    canvas.draw_set_transform(Vector2.ZERO)
+
 func open(atlas:Texture2D,airports:Array,origin:GEO) -> void:
     geo=origin
     fields=airports
@@ -103,6 +177,7 @@ func enable_overlays()->void:
     for key in OVERLAYS.SPEC:
         popup.add_check_item(OVERLAYS.SPEC[key])
     popup.index_pressed.connect(_select_option)
+    popup.window_input.connect(_popup_input)
     b.tooltip_text="地名、站名、距离网格与交通方式"
     set_process(true)
 
@@ -150,12 +225,18 @@ func refresh()->void:
 
 func zoom_at(factor:float,pixel:Vector2)->void:
     var old:=span
-    span=clampf(span*factor,1600.,maxf(945000.,1040000.*size.y/maxf(1.,size.x)))
+    var limit:=overview_span()
+    if factor>1. and span*factor>=limit-.1:
+        show_all()
+        return
+    overview=false
+    span=clampf(span*factor,1600.,limit)
     var pivot:=pixel-size*.5
     offset=pivot+(offset-pivot)*(old/span)
     refresh()
 
 func recenter()->void:
+    overview=false
     offset=Vector2.ZERO
     pointing=false
     refresh()
@@ -177,6 +258,7 @@ func sync(frame:Dictionary)->void:
         track.append(packet.own.position)
         if track.size()>2400:track.pop_front()
     if not visible or size.y<1. or size.x<1.:return
+    if overview:_fit()
     center=size*.5+offset
     var origin:=Vector2((geo.lon-115.)*.1,(geo.lat-21.)*.125)
     var step:=Vector2(size.x/size.y*span/geo.east_scale*.1,-span/geo.north_scale*.125)
@@ -320,19 +402,35 @@ func _paint()->void:
     for i in ceili(size.y/d)+1:
         var y:=fposmod(center.y,d)+i*d
         canvas.draw_line(Vector2(0,y),Vector2(size.x,y),grid_color)
-    var avoid:Array[Rect2]=[Rect2(center-Vector2(77.,29.),Vector2(154.,58.))]
+    var avoid:Array[Rect2]=[]
+    if not packet.get("atlas_only",false):avoid.append(Rect2(center-Vector2(19.,19.),Vector2(38.,38.)))
+    var room:=Rect2(9.,55. if embedded else 67.,size.x-18.,maxf(8.,size.y-(114. if embedded else 132.)))
     if layer_index==5:_traffic(unit)
     if layer_index in [6,7,8,9,10]:
         var net=rail_map if layer_index<8 else road_map
         var kind:=layer_index-5 if layer_index<8 else layer_index-8
         net.lines(canvas,geo,center,unit,kind,Color.TRANSPARENT,clampf(unit*54.,1.25,3.))
         net.key(canvas,kind)
+    if overview:_border()
+    else:frame_rect=Rect2()
+    var chosen:=int(packet.get("selected_runway",-1))
+    for i in fields.size():
+        if not OVERLAYS.flags.airports and i!=chosen:continue
+        var site:Dictionary=fields[i]
+        var t:=_point([site.lat,site.lon])
+        if room.grow(25.).has_point(t):
+            var space:=5. if span>460000. else 10.
+            avoid.append(Rect2(t-Vector2.ONE*space,Vector2.ONE*space*2.))
+            if i==chosen and span<230000.:
+                var bearing:=deg_to_rad(float(site.heading))
+                var arm:=Vector2(sin(bearing),-cos(bearing))*maxf(6.,float(site.length)*unit)
+                avoid.append(Rect2(t+Vector2(11.,1.),Vector2(31.,23.)))
+                avoid.append(Rect2(t+arm-Vector2(19.,30.),Vector2(31.,23.)))
+    overlay.paint_names(canvas,geo,center,unit,avoid,room)
     if OVERLAYS.flags.stations:
         rail_map.names(canvas,geo,center,unit,-1,avoid)
         road_map.names(canvas,geo,center,unit,-1,avoid)
-    overlay.paint_names(canvas,geo,center,unit,avoid)
     var seen:={}
-    var chosen:=int(packet.get("selected_runway",-1))
     for i in fields.size():
         if not OVERLAYS.flags.airports and i!=chosen:continue
         var site:Dictionary=fields[i]
@@ -347,13 +445,19 @@ func _paint()->void:
             canvas.draw_line(t,t+arm,ink,thickness,true)
             if primary:
                 canvas.draw_arc(t,9.,0.,TAU,32,ink,2.,true)
-                _label(t+Vector2(15.,19.),str(site.end),ink)
-                _label(t+arm+Vector2(-16.,-12.),str(site.opposite),ink)
+                if span<230000.:
+                    _label(t+Vector2(15.,19.),str(site.end),ink)
+                    _label(t+arm+Vector2(-16.,-12.),str(site.opposite),ink)
             continue
         canvas.draw_line(t,t+arm,Color.WHITE,3.,true)
         if not seen.has(site.id):
-            canvas.draw_arc(t,10.,0.,TAU,28,Color("d3e6ed"),1.4,true)
-            _label(t+Vector2(14,-2),site.id,Color("d5efff"))
+            canvas.draw_arc(t,4.6 if span>460000. else 10.,0.,TAU,28,Color("d3e6ed"),1.4,true)
+            var fs:=13 if span>180000. else 15
+            var bounds:=C.font(2).get_string_size(site.id,HORIZONTAL_ALIGNMENT_LEFT,-1,fs).ceil()+Vector2(6.,3.)
+            var spot:=OVERLAYS.position_label(t,bounds,room,avoid,13.)
+            if spot.has_area():
+                avoid.append(spot)
+                _label(spot.position+Vector2(3.,1.+C.font(2).get_ascent(fs)),site.id,Color("d5efff"),fs)
         seen[site.id]=true
     if chosen>=0:
         var step:=maxf(.5,pow(2.,ceil(log(86./(1000.*unit))/log(2.))))
@@ -399,6 +503,9 @@ func _paint()->void:
     if not embedded and layer_index!=4:_label(Vector2(size.x-355.,size.y-27.),readout(cursor if pointing else size*.5),C.MEDIA_MUTED)
 
 func _gui_input(e:InputEvent)->void:
+    if _dismiss_layers(e):
+        accept_event()
+        return
     if map_gesture.is_valid() and map_gesture.call(e):
         accept_event()
         return
@@ -409,9 +516,12 @@ func _gui_input(e:InputEvent)->void:
     if e is InputEventMouseMotion:
         cursor=e.position
         pointing=true
-        if e.button_mask&MOUSE_BUTTON_MASK_RIGHT:offset+=e.relative
+        if e.button_mask&MOUSE_BUTTON_MASK_RIGHT:
+            overview=false
+            offset+=e.relative
         refresh()
     if e is InputEventScreenDrag:
+        overview=false
         offset+=e.relative
         refresh()
     if e is InputEventMagnifyGesture:zoom_at(1./e.factor,e.position)

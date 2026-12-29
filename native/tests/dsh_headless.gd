@@ -347,7 +347,7 @@ func _check_approval() -> void:
 	cfg.max_steps = 1
 	dsh.update_config(cfg, false)
 	var result_ := await dsh.loop.run_turn("LIMIT")
-	check(not result_.ok and result_.status == "max_steps" and not result_.error.is_empty(), "tool limit reported as a completed answer")
+	check(result_.ok and result_.text == "SUMMARY", "tool budget must end with a tool-free summary")
 	var on_request := func(name, _payload):
 		if name == "tool/approval_required":
 			dsh.loop.approve_pending(false)

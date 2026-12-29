@@ -2,6 +2,7 @@
 extends Node
 
 const C=preload("res://carbon.gd")
+const STAND_POSE=preload("res://stand_pose.gd")
 const HOME=preload("res://home.gd")
 const DRIVER=preload("res://input.gd")
 const ROOM=preload("res://room.gd")
@@ -104,6 +105,7 @@ var script_test:=false
 var quick:=false
 var arguments:PackedStringArray
 var screenshot_requested:=false
+var paused_view:Dictionary={}
 var error_count:=0
 var binding_sheet:Control
 var runtime_speed:=1.
@@ -415,6 +417,7 @@ func _boot()->void:
         _start(true))
     home.configure_inputs.connect(_configure_inputs)
     home.preview.connect(_preview)
+    home.preview_display_changed.connect(_preview_display)
     home.center_view.connect(_recenter_display)
     home.settings_changed.connect(_save_settings)
     home.leave.connect(_confirm_exit)
@@ -503,6 +506,7 @@ func _dispose_controls()->void:
         flight.fx.open(flight.air.surface,flight.quality,flight.air.volume)
 
 func _menu(booting:=false)->void:
+    paused_view.clear()
     _unlock_pointer()
     tape.finish()
     offline_playback=false
@@ -597,7 +601,6 @@ func _station_view()->void:
         preview_point=origin.position
         preview_heading=origin.heading
         preview_ground=origin.ground
-        if int(selection.scenario) in [1,2]:preview_point[2]=float(r.alt)+3.6
     else:
         preview_point=[r.lat,r.lon,float(r.alt)+390.]
     home.location=r.name+"  "+r.id+" / "+r.end
@@ -688,6 +691,7 @@ func _preview(model:String,view:int,prepared:=false) -> void:
     if not _world():return
     preserve=preserve and is_instance_valid(active_scene) and active_scene==flight
     flight.reset_camera()
+    flight.inspect_mode=home.preview_display
     flight.ownship=flight._prepare(frame.own,true)
     flight.install_cockpit()
     if flight.ownship==null:
@@ -719,6 +723,11 @@ func _preview(model:String,view:int,prepared:=false) -> void:
     driver.preview(true,frame.state)
     _menu_frame(0.)
 
+func _preview_display(index:int)->void:
+    if home.section!=0 or not is_instance_valid(flight):return
+    flight.inspect_mode=index
+    if is_instance_valid(flight.ownship):flight.ownship.inspect(index)
+
 func _recenter_display()->void:
     if mode!=State.MENU:return
     if home.section==0 and flight!=null:
@@ -732,11 +741,7 @@ func _recenter_display()->void:
 
 func _locate_preview()->void:
     frame.merge({"slot":0,"peers":[],"objects":[],"debris":[],"decoys":[],"events":[],"wreckage":[]},true)
-    frame.own.position=preview_point
-    frame.own.angles=[0.,0.,preview_heading]
-    frame.state.agl=maxf(0.,preview_point[2]-preview_ground)
-    frame.state.heading=preview_heading
-    frame.state.altitude=preview_point[2]
+    STAND_POSE.at_site(frame,preview_point,preview_ground,preview_heading)
     frame.state.canopy=frame.own.canopy
     frame.tick=int(preview_time*120.)
 
@@ -1228,7 +1233,9 @@ func _process(delta:float)->void:
         State.LOCAL:_local(delta)
         State.REMOTE:_remote(delta)
         State.PAUSE:
-            if last_mode==State.REMOTE:_remote(delta)
+            if not paused_view.is_empty():
+                flight.present(frame,0.,"",false,delta)
+            elif last_mode==State.REMOTE:_remote(delta)
 
 func _connection(url:String,key:String,role:String,seat:int,callsign:String)->void:
     if room.enter(url,key,role,seat,callsign)!=OK:
@@ -1364,6 +1371,17 @@ func _command(key:String,value:=1.) -> void:
             if is_instance_valid(hud):hud.apps.legacy()
         "denied":menu_audio.cue("denied")
         "configure_inputs":_configure_inputs()
+        "paused_photo":
+            if mode==State.PAUSE and last_mode==State.LOCAL and paused_view.is_empty():
+                var o=flight.observer
+                paused_view={"photo":o.photo,"view":flight.camera.view,"subject":o.current,
+                    "lens":flight.camera.fov_target,"station":o.station}
+                if not o.photo:o.toggle(flight,true)
+                hud.hide()
+                Input.mouse_mode=Input.MOUSE_MODE_VISIBLE
+        "edit_layout":
+            if mode==State.PAUSE:_toggle_pause()
+            _command("edit_apps")
         "camera":
             if map!=null:map.hide()
             flight.observer.choose(flight,int(value),"own")
@@ -1595,6 +1613,22 @@ func _overlay_input(e:InputEvent)->bool:
     return false
 
 func _input(e:InputEvent)->void:
+    if not paused_view.is_empty() and mode==State.PAUSE and not is_instance_valid(exit_dialog):
+        if e is InputEventKey and e.pressed and not e.echo and e.keycode in [KEY_ESCAPE,KEY_F12]:
+            if e.keycode==KEY_F12:_capture()
+            else:
+                var o=flight.observer
+                o.held.clear()
+                if not paused_view.photo:
+                    o.station=paused_view.station
+                    o.choose(flight,paused_view.view,paused_view.subject,true)
+                    flight.camera.fov_target=paused_view.lens
+                    flight.present(frame,0.,"",false,0.)
+                hud.show()
+                paused_view.clear()
+        else:flight.observer.input(e)
+        get_viewport().set_input_as_handled()
+        return
     if _overlay_input(e):
         get_viewport().set_input_as_handled()
         return

@@ -420,8 +420,15 @@ export class Eagle {
     foil(stabilator,p.tail,tailplane,s,{pivot,uvScale:4.362});
     const socket=group(tail,"tail socket");
     const shaft=(x:number):V=>[s*x,pivot[1]+shape.tailSlope*(x-pin[0]),pivot[2]];
-    rod(socket,p.darkMetal,shaft(1.527),shaft(1.881),.089,.081,32);
-    rod(socket,p.steel,shaft(1.845),shaft(1.954),.055,.047,24);
+    // Seat the flared outer housing inside the fixed tail fairing. The
+    // spindle moves with the flexible panel and runs coaxially through
+    // its root rib. A thick fixed shaft would cut through both skins.
+    const root=tailplane[0][0];
+    rod(socket,p.plain,shaft(1.527),shaft(root-.053),.082,.067,28);
+    rod(socket,p.steel,shaft(root-.08),shaft(root-.046),.063,.057,24);
+    const axle=group(stabilator,"root spindle",[-pivot[0],-pivot[1],-pivot[2]]);
+    rod(axle,p.steel,shaft(root-.13),shaft(pin[0]+.058),.031,.027,24);
+    rod(axle,p.plain,shaft(root-.049),shaft(root+.015),.043,.041,24);
     const support:Station[]=[[3.616,.031,.22,.296,s*1.699],
       [4.45,.148,.138,.614,s*1.715],[5.531,.197,.11,.522,s*1.715],
       [6.332,.146,.11,.421,s*1.715],[7.031,.12,.134,.373,s*1.715],

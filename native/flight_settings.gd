@@ -75,8 +75,11 @@ func setup(owner_sheet:Control,cache:Dictionary)->void:
         entries.append(["view_strip/"+str(i),"信息条 · "+str(views[i])+"视角","界面 镜头 底部"])
     var w:=size.x
     C.label(self,"飞行时设置",0.,0.,204.,44.,24,C.INK,1)
-    count=C.label(self,"",180.,0.,maxf(0.,w-554.),43.,15,C.MUTED)
+    count=C.label(self,"",180.,0.,maxf(0.,w-714.),43.,15,C.MUTED)
     count.visible=w>771.
+    var edit:=C.button(self,"小应用编辑",w-509.,0.,146.,41.,func():sheet.action.emit("edit_layout",1.),"secondary","settings",16)
+    edit.name="EditFlightApps"
+    edit.tooltip_text="调整飞行仪表和布局    Ctrl+Shift+U"
     var dump:=C.button(self,"导出飞行 Dump",w-351.,0.,189.,41.,
         func():sheet.action.emit("dump_flight",1.),"secondary","arrow--right",16)
     dump.name="DumpFlight"

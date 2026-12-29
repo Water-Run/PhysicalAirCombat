@@ -73,7 +73,8 @@ Patch strike_floor(Motion&,const Floor&,Vec local,double area,double depth,doubl
 void airflow(Motion&,Vec local,Vec projected,Vec wind,double rho,double h);
 // Lift of attached airfoils after handover to the free-body integrator.
 // Pressure on broad faces is still handled by airflow, even in a tumble.
-void surviving_airfoils(Motion&,const Structure&,Structure::AirLoads&,Vec wind,double density,double dt);
+void surviving_airfoils(Motion&,const Structure&,Structure::AirLoads&,Vec wind,double density,double dt,
+                        const FlightState* reference=nullptr);
 
 struct Shape {
     Vec center,half;

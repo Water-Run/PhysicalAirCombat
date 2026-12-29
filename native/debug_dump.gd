@@ -42,13 +42,23 @@ static func _candidate(folder:DirAccess,filename:String)->bool:
         filename.is_valid_filename() and filename==filename.get_file() and not folder.is_link(filename) and \
         not folder.is_link(filename.get_basename()+".jsonl")
 
-static func recordings()->Array:
+# A worker takes an immutable snapshot of the previous index. Neither
+# it nor the recorder touches the controls. Re-validate at export time.
+static func recordings(previous:Array=[])->Array:
+    var by_name:={}
+    for prior in previous:by_name[prior.recording]=prior
     var dir:=DirAccess.open(ROOT)
     var rows:=[]
     if dir==null:return rows
     for filename in dir.get_files():
         if not _candidate(dir,filename):continue
         var path:=ROOT.path_join(filename)
+        var modified:=FileAccess.get_modified_time(path)
+        var journal:=FileAccess.get_modified_time(path.get_basename()+".jsonl")
+        var prior:Dictionary=by_name.get(filename,{})
+        if not prior.is_empty() and modified==prior.modified and journal==prior.journal and journal>0:
+            rows.append(prior)
+            continue
         if not _completed(path):continue
         var src:=FileAccess.open(path,FileAccess.READ)
         if src==null:continue
@@ -59,7 +69,7 @@ static func recordings()->Array:
         if stamp.length()>=19:stamp=stamp.substr(0,10)+"  "+stamp.substr(11,8).replace("-",":")
         rows.append({"recording":filename,"date":stamp,"aircraft":str(head.config.get("aircraft","—")),
             "bytes":src.get_length(),"hz":int(head.get("hz",0)),"version":str(head.get("version","")),
-            "modified":FileAccess.get_modified_time(path)})
+            "modified":modified,"journal":journal})
     rows.sort_custom(func(a,b):
         if a.modified!=b.modified:return a.modified>b.modified
         return a.recording.naturalnocasecmp_to(b.recording)>0)

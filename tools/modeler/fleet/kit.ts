@@ -268,7 +268,7 @@ export function variableNozzle(parent: T.Group, paint: Paints<ExteriorId>, spec:
     const live = engine < s.power.length && engine < s.burner.length && engine < s.nozzle.length;
     const hot = live ? clamp(s.power[engine]) : 0, wet = live && afterburner ? clamp(s.burner[engine]) : 0;
     core.color.setRGB(.016 + hot * .135 + wet * 1.3, .009 + hot * .022 + wet * .485, .004 + wet * .158);
-    glow.emissive.setRGB(hot * hot * .92 + wet, .095 * hot * hot + wet * .62, .02 + wet * .12);
+    glow.emissive.setRGB(hot * hot * .92 + wet, .095 * hot * hot + wet * .62, .002 * hot * hot + wet * .12);
   };
 }
 

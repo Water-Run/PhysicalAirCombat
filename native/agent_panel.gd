@@ -72,6 +72,16 @@ var _last_error: String = ""
 var _panel: Control
 var _scroll: ScrollContainer
 var _feed: VBoxContainer
+# TextEdit handles Ctrl+V before gui_input on some platforms. Inspect
+# attachments first, then leave ordinary text and IME input to TextEdit.
+class Composer extends TextEdit:
+	var intercept:Callable
+	func _input(event:InputEvent)->void:
+		if not has_focus() or not is_visible_in_tree() or not event is InputEventKey:return
+		if not event.pressed or event.echo or event.keycode!=KEY_V:return
+		if event.is_command_or_control_pressed() and not event.alt_pressed and not event.shift_pressed:
+			if intercept.is_valid() and intercept.call():get_viewport().set_input_as_handled()
+
 var _input: TextEdit
 var _send_btn: Button
 var _status_lbl: Label
@@ -88,6 +98,45 @@ var _follow_tail := true
 var _input_state: Dictionary = {}
 var _scroll_generation := 0
 var _history_scroll := 0
+var _turn_start := -1
+var _turn_elapsed:Label
+var _turn_pulse:ColorRect
+var _turn_stage:Label
+var _shown_second:=-1
+
+func _ready()->void:
+	set_process(false)
+
+func _update_activity(now:int)->void:
+	if _turn_start<0 or not is_instance_valid(_turn_elapsed) or not is_instance_valid(_turn_pulse):return
+	var elapsed:=maxi(0,now-_turn_start)
+	var seconds:=floori(elapsed*.001)
+	if seconds!=_shown_second:
+		_shown_second=seconds
+		_turn_elapsed.text="%02d:%02d"%[floori(seconds/60.),seconds%60]
+	var width:=_turn_pulse.get_parent_control().size.x-_turn_pulse.size.x
+	_turn_pulse.position.x=width*(.5-.5*cos(float(elapsed%1900)*TAU/1900.))
+
+func _process(_delta:float)->void:
+	if is_visible_in_tree():_update_activity(Time.get_ticks_msec())
+
+func _turn_bar(top:float,width:float)->void:
+	var track:=ColorRect.new()
+	track.color=Color("d0e2ff") if light else Color("223c62")
+	track.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	C.place(_panel,track,0.,top+30.,width,3.)
+	_turn_pulse=ColorRect.new()
+	_turn_pulse.color=C.BLUE
+	_turn_pulse.mouse_filter=Control.MOUSE_FILTER_IGNORE
+	C.place(track,_turn_pulse,0.,0.,width*.24,3.)
+	_turn_stage=C.label(_panel,status_text if not status_text.is_empty() else "思考中…",18.,top,maxf(1.,width-128.),30.,15,_accent_text(),1)
+	_turn_stage.name="AgentTurnStage"
+	_turn_stage.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+	_turn_elapsed=C.label(_panel,"00:00",width-106.,top,88.,30.,15,_accent_text(),1)
+	_turn_elapsed.name="AgentTurnElapsed"
+	_turn_elapsed.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+	_shown_second=-1
+	_update_activity(Time.get_ticks_msec())
 
 func _remember_view() -> void:
 	if is_instance_valid(_scroll) and _scroll.is_inside_tree():
@@ -130,6 +179,12 @@ func suspend() -> void:
 
 func picker_visible() -> bool:
 	return is_instance_valid(_file_dialog) and _file_dialog.visible
+
+func _return_to_scene() -> void:
+	if not is_instance_valid(app) or picker_visible():return
+	app.close_agent_panel()
+	if context_tag=="pause" and app.mode==app.State.PAUSE and not app.command_page.opened:
+		app._toggle_pause()
 
 func leave_page() -> void:
 	if visible:suspend()
@@ -272,7 +327,8 @@ func _rebuild() -> void:
 	var header_h:=54. if short_page else 68.
 	C.divider(_panel,0.,0.,pw,header_h,_surface())
 	C.divider(_panel,0.,header_h,pw,1.,_rule())
-	var action_width:=213. if compact else 419.
+	var can_return:=context_tag in ["pause","replay"]
+	var action_width:=(213. if compact else 419.) + ((48. if compact else 134.) if can_return else 0.)
 	var gap:=12. if small else 22.
 	var info_w:=maxf(42.,pw-action_width-gap-12.)
 	var ctx_label:=CONTEXT.describe(app)
@@ -289,12 +345,15 @@ func _rebuild() -> void:
 		["历史", 96., _toggle_history, "selected" if history_open else "default", "layers"],
 		["新对话", 112., _do_new_session, "default", "renew"]
 	]
+	if can_return:
+		actions.append(["回到回放" if context_tag=="replay" else "回到飞行",128.,_return_to_scene,"primary","arrow--left"])
 	for action in actions:
 		var width := (42. if action[4] else 58.) if compact else float(action[1])
 		var caption := "" if compact and action[4] else str(action[0])
 		var control := _small_btn(_panel, caption, rx - width, (header_h-38.)*.5, width, 38., action[2], action[3], action[4])
 		control.tooltip_text = action[0]
 		control.accessibility_name = control.tooltip_text
+		if action[0] in ["回到飞行","回到回放"]:control.name="ReturnToScene"
 		control.disabled = busy and action[0] in ["新对话", "设置", "压缩"]
 		rx -= width + 6.
 
@@ -304,6 +363,9 @@ func _rebuild() -> void:
 	var image_h:=75. if has_atts else 0.
 	var composer_h:=64.+input_h+image_h
 	var feed_top:=header_h+1.
+	if _turn_start>=0:
+		_turn_bar(feed_top,pw)
+		feed_top+=33.
 	var feed_h := maxf(0., ph - feed_top - composer_h)
 
 	# --- Optional left history drawer ---
@@ -354,18 +416,20 @@ func _rebuild() -> void:
 			status_text = ""
 			_rebuild(), "ghost", "close")
 		sx += button_w + 8.
-	var hint_msg := "Enter 发送 · Shift+Enter 换行 · Ctrl+V 粘贴图片"
+	var hint_msg := "Enter 发送 · Shift+Enter 换行 · Ctrl+V 粘贴截图、图片或文本文件"
 	if context_tag=="replay":hint_msg="只读回放 · "+hint_msg
 	if has_atts:
 		hint_msg = "已选 %d/%d 张 · 按排列顺序发送" % [pending_images.size(), _image_limit()] if dsh.config.supports_vision else "仅文本 · 图片留在本机，不发送像素"
-	if not status_text.is_empty():hint_msg=status_text
+	if not status_text.is_empty() and _turn_start<0:hint_msg=status_text
 	_status_lbl = C.label(_panel, hint_msg, sx + 4., iy, maxf(0.,pw - sx - 24.), 34., 13, _accent_text() if busy else _muted(), 0)
 	_status_lbl.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_status_lbl.tooltip_text = hint_msg
 	iy += 42.
 
 	# TextEdit + Send/Stop button
-	_input = TextEdit.new()
+	var composer:=Composer.new()
+	composer.intercept=_paste_clipboard
+	_input= composer
 	_input.name = "AgentComposer"
 	_input.text = saved_text
 	_input.placeholder_text = "这一帧之前发生了什么？可附上截图一起看。" if context_tag=="replay" else "询问当前机况、附图分析或调整飞行计划…"
@@ -750,6 +814,9 @@ func _add_tool_card(_w: float, call_ev: Dictionary, res_ev: Dictionary) -> void:
 	var top := HBoxContainer.new()
 	vbox.add_child(top)
 	var title := Label.new()
+	var decision:=str(res_ev.get("approval",""))
+	if decision=="auto":status_word+=" · 自动批准"
+	elif decision in ["manual","each","fallback"]:status_word+=" · 手动批准"
 	title.text = "工具 · %s (%s)   [%s]" % [label_cn, tname, status_word]
 	title.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -796,7 +863,8 @@ func _add_approval_card(_w: float, req: Dictionary) -> void:
 	vbox.add_theme_constant_override("separation", 8)
 	card.add_child(vbox)
 	var t := Label.new()
-	t.text = "DSH 安全确认 · 高风险操作"
+	var policy:=str(req.get("policy","manual"))
+	t.text = "请确认本次操作" if policy=="each" else "自动审查转手动确认" if policy=="fallback" else "请确认高风险操作"
 	t.add_theme_font_override("font", C.font(1))
 	t.add_theme_font_size_override("font_size", 16)
 	t.add_theme_color_override("font_color", Color("8e6a00") if light else C.WARN)
@@ -923,14 +991,81 @@ func _scroll_to_bottom() -> void:
 
 # --- User actions ---
 
+func _paste_clipboard()->bool:
+	if dsh==null or history_open or is_dialog_open_for_paste():return false
+	var paths:=PackedStringArray()
+	if OS.get_name()=="Windows" and ClassDB.class_has_method("FlightRuntime","clipboard_files"):
+		var bridge:RefCounted=ClassDB.instantiate("FlightRuntime")
+		paths=bridge.call("clipboard_files")
+	if paths.is_empty() and DisplayServer.clipboard_has_image():
+		var image:=DisplayServer.clipboard_get_image()
+		if image!=null and not image.is_empty():return _paste_objects(paths,image)
+	if paths.is_empty():
+		var value:=DisplayServer.clipboard_get().strip_edges()
+		if value.begins_with("file://"):
+			for line in value.split("\n",false):
+				var path:=line.strip_edges()
+				if not path.begins_with("file:///"):return false
+				path=path.trim_prefix("file://").uri_decode()
+				if OS.get_name()=="Windows":path=path.trim_prefix("/")
+				paths.append(path)
+	return _paste_objects(paths,null)
+
+func is_dialog_open_for_paste()->bool:
+	return is_instance_valid(_file_dialog) and _file_dialog.visible
+
+func _paste_objects(paths:PackedStringArray,image:Image)->bool:
+	if paths.is_empty() and image==null:return false
+	if paths.size()>64:
+		status_text="一次最多粘贴 64 个文件"
+		_rebuild()
+		return true
+	var skipped:=0
+	var remaining:=65536
+	if image!=null:
+		if pending_images.size()>=_image_limit():skipped+=1
+		else:
+			var shot:Dictionary=dsh.session.store_image(image,"clipboard")
+			if shot.is_empty():skipped+=1
+			else:pending_images.append(shot)
+	for src in paths:
+		var path:=src.replace("\\","/")
+		var ext:=path.get_extension().to_lower()
+		if path.begins_with("//") or path.contains("://") or not path.is_absolute_path():
+			skipped+=1
+			continue
+		if ext in ["png","jpg","jpeg","webp"]:
+			if pending_images.size()>=_image_limit():
+				skipped+=1
+				continue
+			var att:Dictionary=dsh.session.store_image_file(path)
+			if att.is_empty():skipped+=1
+			else:pending_images.append(att)
+			continue
+		if ext not in ["txt","md","log","json","jsonl","csv","xml","ini","cfg","yaml","yml","toml","gd","py","cpp","hpp","ts"]:
+			skipped+=1
+			continue
+		var file:=FileAccess.open(path,FileAccess.READ)
+		if file==null or file.get_length()==0 or file.get_length()>remaining:
+			skipped+=1
+			continue
+		var data:=file.get_buffer(file.get_length())
+		if data.has(0):
+			skipped+=1
+			continue
+		var body:=data.get_string_from_utf8()
+		if body.is_empty() or body.to_utf8_buffer()!=data:
+			skipped+=1
+			continue
+		remaining-=data.size()
+		# File text is visible and editable before the user sends it.
+		_input.insert_text_at_caret("\n["+path.get_file()+"]\n"+body+"\n")
+	status_text="%d 个项目未读入，请检查格式、图片上限或文本大小（合计 64 KiB）"%skipped if skipped else ""
+	_rebuild()
+	return true
+
 func _on_composer_input(e: InputEvent) -> void:
 	if e is InputEventKey and e.pressed and not e.echo:
-		if e.keycode==KEY_V and e.is_command_or_control_pressed() and DisplayServer.clipboard_has_image():
-			var image:=DisplayServer.clipboard_get_image()
-			if image!=null and not image.is_empty():
-				get_viewport().set_input_as_handled()
-				add_image_attachment(dsh.session.store_image(image,"clipboard"))
-				return
 		if e.keycode in [KEY_ENTER, KEY_KP_ENTER] and not e.shift_pressed:
 			get_viewport().set_input_as_handled()
 			_do_send()
@@ -1032,15 +1167,20 @@ func _refresh_feed() -> void:
 		_rebuild()
 
 func _on_dsh_event(event_name: String, payload: Dictionary) -> void:
+	if event_name in ["turn/start","step/start"] and _turn_start<0:
+		_turn_start=Time.get_ticks_msec()
+		set_process(true)
 	match event_name:
 		"step/start":
 			status_text = "DSH 第 %d/%d 步思考中…" % [int(payload.get("stepIndex", 1)), int(payload.get("maxSteps", 8))]
+		"tool/review":
+			status_text="正在核对本轮授权…"
 		"tool/call":
 			var tn := str(payload.get("name", ""))
 			status_text = "正在执行工具: %s…" % str(TOOL_LABELS.get(tn, tn))
 		"tool/approval_required":
 			pending_approval = payload.duplicate(true)
-			status_text = "等待用户确认高风险操作…"
+			status_text = "等待你确认本次操作…"
 			# Never move the caret out of an active shell command.
 			if not visible and app != null and app.has_method("_open_agent"):
 				var console=app.get("command_console")
@@ -1048,7 +1188,9 @@ func _on_dsh_event(event_name: String, payload: Dictionary) -> void:
 		"tool/result":
 			pending_approval.clear()
 			status_text = "工具已完成，生成答复中…"
-		"turn/end":
+		"turn/end", "turn/error":
+			_turn_start=-1
+			set_process(false)
 			pending_approval.clear()
 			status_text = ""
 	_dirty=true

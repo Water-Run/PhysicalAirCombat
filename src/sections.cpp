@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/motion.hpp>
+#include <aircombat/shell.hpp>
 #include <aircombat/gear.hpp>
 #include <algorithm>
 #include <cmath>
@@ -9,6 +10,42 @@
 namespace aircombat {
 namespace {
 constexpr int split=ring_count-1;
+
+// Projected area and quarter-chord centre of one horizontal panel.
+// Swept surfaces are much smaller than their collision bounding boxes.
+// Integrate chord and its first moment over the same linear ribs as the skin.
+struct Horizontal {
+    double area{},aspect{};
+    Vec center{};
+    double slope()const{
+        return 2.*std::numbers::pi*aspect/(2.+std::hypot(2.,aspect));
+    }
+};
+Horizontal horizontal(const Structure& structure,int side){
+    const auto& part=structure.part(StabL+side);
+    const auto profile=ShellProfile::lookup(structure.spec(),StabL+side);
+    if(!profile || profile.rows.size()<2)
+        return {4.*part.half.x*part.half.z,2.*part.half.x/std::max(.01,part.half.z),part.center};
+    double area=0.;
+    Vec first{};
+    for(size_t k=1;k<profile.rows.size();++k){
+        const auto& a=profile.rows[k-1];const auto& b=profile.rows[k];
+        const double length=b.station-a.station;
+        const double c=a.high-a.low,d=b.high-b.low;
+        const Vec l{profile.side*a.station,a.shift,a.low+.25*c};
+        const Vec r{profile.side*b.station,b.shift,b.low+.25*d};
+        area+=.5*length*(c+d);
+        first+=(l*(2.*c+d)+r*(c+2.*d))*(length/6.);
+    }
+    const double span=profile.rows.back().station-profile.rows.front().station;
+    return {area,2.*span*span/area,first/area};
+}
+
+// Far-wake induced incidence from the finite-wing lift slope. Fade its
+// influence as the attached-flow branch gives way to broadside pressure.
+double downwash(const Airframe& spec,double cl){
+    return 2.*cl*spec.area_m2/(std::numbers::pi*spec.span_m*spec.span_m);
+}
 
 double smooth(double lo,double hi,double value) {
     const double t=saturate((value-lo)/(hi-lo));
@@ -147,7 +184,7 @@ SurfaceStrip surface_strip(const Structure& structure,int side,int k,double span
 // Integrate the component perpendicular to the local wind only here, and
 // charge its induced drag to the same impulse as the lift.
 void surviving_airfoils(Motion& body,const Structure& structure,Structure::AirLoads& flow,
-                        Vec wind,double density,double dt) {
+                        Vec wind,double density,double dt,const FlightState* datum) {
     const auto& spec=structure.spec();
     const auto& plan=spec.plan;
     if(density<=0. || dt<=0. || plan.count<2 || plan.samples<2)return;
@@ -158,7 +195,7 @@ void surviving_airfoils(Motion& body,const Structure& structure,Structure::AirLo
     int count=0;
     Vec total{},moment{};
     double work=0.;
-    auto panel=[&](int id,Vec origin,Vec normal,double surface,double aspect,bool wing) {
+    auto panel=[&](int id,Vec origin,Vec normal,double surface,double aspect,bool wing,double rigging=0.) {
         if(surface<=0.)return;
         const auto& part=structure.part(id);
         if(!part.active || part.detached)return;
@@ -168,7 +205,7 @@ void surviving_airfoils(Motion& body,const Structure& structure,Structure::AirLo
         if(velocity.z>=0. || speed2<1.e-6)return;
         const auto stream=velocity/std::sqrt(speed2);
         const double incidence=-stream.dot(normal);
-        const double alpha=std::atan2(incidence,-stream.z);
+        const double alpha=std::atan2(incidence,-stream.z)+rigging;
         const double limit=spec.critical_aoa_deg*radians;
         // Let separated or spanwise flow transition to the pressure model.
         const double attached=1.-smooth(limit*.7,limit*1.7,std::abs(alpha));
@@ -186,12 +223,20 @@ void surviving_airfoils(Motion& body,const Structure& structure,Structure::AirLo
         work-=velocity.dot(impulse);
     };
 
-    double reference=0.;
+    double reference=0.,first=0.;
     for(int k=0;k<section_count;++k){
         const double a=span_at(plan,k),b=span_at(plan,k+1);
-        reference+=(b-a)*plan.at(.5*(a+b)).chord();
+        const auto rib=plan.at(.5*(a+b));
+        const double patch=(b-a)*rib.chord();
+        reference+=patch;
+        first+=patch*rib.point(0,.285).z;
     }
     const double scale=.5*spec.area_m2*ElasticAirframe::wing_fraction(spec)/std::max(1.e-7,reference);
+    const Vec velocity=body.basis.body(body.velocity-wind);
+    const double angle=std::atan2(-velocity.y,-velocity.z);
+    const double limit=spec.critical_aoa_deg*radians;
+    const double wake=downwash(spec,plan.lift(angle/radians))*
+                      (1.-smooth(limit*.7,limit*1.7,std::abs(angle)));
     for(int side=0;side<2;++side){
         for(int k=0;k<section_count;++k){
             const int id=(k<split?RootL:WingL)+side;
@@ -207,11 +252,31 @@ void surviving_airfoils(Motion& body,const Structure& structure,Structure::AirLo
         for(const int id:{StabL+side,FinL+side}){
             const auto& p=structure.part(id);
             if(!p.active || p.detached)continue;
-            const bool fin=id>=FinL;
-            const double extent=fin?p.half.y:p.half.x;
-            const double area=std::max(0.,4.*extent*p.half.z*(1.-structure.missing(id))-p.opened_m2);
-            const double ar=(fin?1.:2.)*extent/std::max(.01,p.half.z);
-            panel(id,p.center,fin?Vec{1.,0.,0.}:Vec{0.,1.,0.},area*p.integrity(),ar,false);
+            if(id>=FinL){
+                const double area=std::max(0.,4.*p.half.y*p.half.z*(1.-structure.missing(id))-p.opened_m2);
+                panel(id,p.center,{1.,0.,0.},area*p.integrity(),p.half.y/std::max(.01,p.half.z),false);
+                continue;
+            }
+            const auto tail=horizontal(structure,side);
+            const double area=std::max(0.,tail.area*(1.-structure.missing(id))-p.opened_m2);
+            double incidence=structure.tail_incidence()+structure.wing_state(side).elevator.angle;
+            if(tail.center.z>0.){
+                if(datum && datum->qbar_pa>1. && datum->tas_mps>1. && tail.area>0.){
+                    // The intact polar combines wing, body and tail. Resolve
+                    // its last pitch moment at the fixed model datum into
+                    // an equivalent tail setting, once per frozen reference.
+                    // Never trim about the new CG: the surviving forces must
+                    // be free to act with their new moment arms.
+                    const double pitch=(datum->aero_pitch_nm+datum->mass_center.cross(datum->aero_force).x)/datum->qbar_pa;
+                    const double cl=plan.lift(datum->alpha_deg);
+                    const double required=(-2.*scale*first*cl-pitch)/(2.*tail.area*tail.center.z);
+                    const double local=datum->alpha_deg*radians-datum->q_rad_s*
+                        (datum->mass_center.z-tail.center.z)/datum->tas_mps-downwash(spec,cl);
+                    incidence=std::clamp(required/tail.slope()-local,-limit,limit);
+                }
+                incidence-=wake;
+            }
+            panel(id,tail.center,{0.,1.,0.},area*p.integrity(),tail.aspect,false,incidence);
         }
     }
     // Limit the finite-step kinetic-energy increment using the combined
@@ -429,6 +494,9 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     aero.roll_bias=aero.lift_delta=aero.roll_delta=aero.side_delta=0.;
     aero.drag=system_drag;
     aero.yaw_bias=system_yaw;
+    const double carrier=section_health(Tail);
+    const double support[2]={carrier*section_health(StabL),carrier*section_health(StabR)};
+    if(!elevons)aero.tail=.5*(support[0]+support[1]);
     aero.pitch_damping=.243+.757*aero.tail;
     tail_incidence_rad_=sys.trim_incidence;
     double left_flap=0.,right_flap=0.,effective_pitch=0.,effective_yaw=0.,roll=0.,weight=0.;
@@ -578,11 +646,11 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             const double fore=wing.flap.angle/flap_stop;
             const double aft=wing.aileron.angle/delta_outer_stop;
             effective_pitch-=.5*(fore*inner+aft*outer)/(delta_inner_pitch+delta_outer_pitch);
-        }else effective_pitch+=.5*arm_sign*wing.elevator.angle/elevator_stop;
+        }else effective_pitch+=.5*support[side]*arm_sign*wing.elevator.angle/elevator_stop;
         // Differential stabilators also contribute a roll couple. The
         // symmetric component is already included in the pitch derivative.
         const auto& stabilator=parts_[StabL+side];
-        if((spec_.twin_fin || flagon) && stabilator.active && !stabilator.detached){
+        if((spec_.twin_fin || flagon) && stabilator.active && !stabilator.detached && aero.tail>=1.){
             const double tail_slope=2.*std::numbers::pi/
                 (1.+2.*stabilator.half.z/std::max(.05,stabilator.half.x));
             const double tail_lift=.097*tail_slope*std::sin(wing.elevator.angle)*stabilator.integrity();
@@ -773,6 +841,35 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     }
     a.roll=weight>.001?std::clamp(roll/weight,-1.,1.):0.;
     a.yaw=std::clamp(effective_yaw,-1.,1.);
+    if(!elevons){
+        // The aerodynamic table scales control authority by the surviving
+        // fraction. Average only those servos still attached to the body.
+        effective_pitch=aero.tail>1.e-9?effective_pitch/aero.tail:0.;
+        if(aero.tail<1.){
+            for(int side=0;side<2;++side){
+                const auto tail=horizontal(*this,side);
+                const double live=support[side];
+                const double surface=tail.area/area;
+                const double alpha_t=alpha-(tail.center.z>0.?downwash(spec_,cl):0.);
+                const double baseline=surface*tail.slope()*std::sin(alpha_t);
+                // The intact CL and Cm curves already contain both fixed
+                // surfaces. Remove the missing static force at its own
+                // station; JSBSim translates the result to the current CG.
+                const double missing_lift=(1.-live)*baseline;
+                aero.lift_delta-=missing_lift;
+                pitch_shift+=missing_lift*tail.center.z/plan.mean_chord;
+                if(live<=0.)continue;
+                // The two halves share the calibrated .078 elevator lift
+                // derivative. Its symmetric part is applied by the table.
+                const double control=.5*.078*(lifting_[side].elevator.angle/elevator_stop+
+                    .38*tail_incidence_rad_/SystemsState::trim_travel);
+                const double force=live*(baseline+control);
+                aero.roll_delta-=force*tail.center.x/width;
+                // Keep the local bearing load on the attached surface.
+                gust_normal_[StabL+side]+=force*q*area;
+            }
+        }
+    }
     // JSBSim uses the calibrated equivalent elevator control. Count the
     // actual incidence once, without biasing the relative elevator angle.
     effective_pitch-=.38*tail_incidence_rad_/SystemsState::trim_travel;

@@ -414,17 +414,28 @@ void Structure::shed_solid(int id,const std::array<bool,MaterialGrid::size>& tor
     // barrel while the actual attachment lies outside the box.  Check
     // both sides of the fitting against the surviving material. Clamp
     // to the nearest carrier cell just as for an external truss node.
-    for(int child:{StabL,StabR,FinL,FinR,NoseGear,GearL,GearR}){
+    for(int child=StabL;child<part_count;++child){
+        if(child>FinR && !gear_part_id(child))continue;
         const auto& part=parts_[child];
-        if(!part.active || part.detached || (part.parent!=id && child!=id))continue;
-        const auto& support=parts_[part.parent];
+        if(!part.active || part.detached)continue;
+        // Several older trusses resolve the nose leg reaction directly at
+        // the keel. The intervening forward wheel bay must still exist at
+        // the pivot, even when a few aft frames keep Nose itself attached.
+        int carrier=part.parent;
+        if(child==NoseGear && part.parent==Keel && id==Nose){
+            const auto* leg=gear_leg(spec_.id,0);
+            const Vec pivot=leg?leg->pivot:part.center;
+            if(pivot.z<=p.center.z+p.half.z)carrier=Nose;
+        }
+        if(carrier!=id && child!=id)continue;
+        const auto& support=parts_[carrier];
         const auto holds=[&](Vec at){
-            return volumes_[part.parent].strain[MaterialGrid::at(support,at)]<1.f &&
+            return volumes_[carrier].strain[MaterialGrid::at(support,at)]<1.f &&
                    volumes_[child].strain[MaterialGrid::at(part,at)]<1.f;
         };
         bool seated=false;
         if(gear_part_id(child)){
-            const auto leg=gear_leg(spec_.id,child==NoseGear?0:child-GearL+1);
+            const auto leg=gear_leg(spec_.id,gear_index(child));
             if(!leg || (part.parent>=RootL && part.parent<=WingR))continue;
             for(double u:{-1.,0.,1.})
                 seated|=holds(leg->pivot+Vec{.5*u*leg->width,0.,0.});

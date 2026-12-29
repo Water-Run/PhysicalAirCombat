@@ -102,7 +102,10 @@ class Model(BaseHTTPRequestHandler):
         if model == "errors":
             return 401, {"error": {"message": "credential rejected: " + KEY}}
         if model == "limits":
-            return 200, answer(proto, tools=["get_settings"])
+            if "tools" in body:
+                return 200, answer(proto, tools=["get_settings"])
+            assert "get_settings" in text and "工具调用已结束" in text
+            return 200, answer(proto, "SUMMARY")
         if model == "earlier":
             assert "REPLAY" not in text.replace("状态: REPLAY", "") and not images
             assert "第 140 步" in text and "第 150 步" not in text

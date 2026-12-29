@@ -83,9 +83,7 @@ func open(plan:Dictionary,airports:Array,terrain:Texture2D,sim:RefCounted)->void
     choose.name="Layer"
     coord=C.label(self,"",x,y+73.,span,26.,16,C.INK,2)
     C.button(self,"全图",x,y+106.,span*.5-3.,34.,func():
-        chart.geo.set_origin([25.07,120.01,0.])
-        chart.span=928000.
-        chart.recenter()
+        chart.show_all()
         marker.queue_redraw(),"secondary","",15)
     C.button(self,"选点居中",x+span*.5+3.,y+106.,span*.5-3.,34.,func():
         chart.geo.set_origin([draft.latitude,draft.longitude,0.])

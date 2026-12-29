@@ -251,6 +251,11 @@ func toggle()->void:
     if not playing and cursor==ticks.size()-1:seek(0)
     playing=not playing
     scene.pause(not playing)
+    if playing and cursor>=0 and not scene.sound.active:
+        scene.sound.prime_clock(speed)
+        var row:=tape.result(cursor)
+        if not row.is_empty():
+            scene.sound.submit(row.packet,scene.camera.position-scene.ownship.position,scene.camera.basis.x,scene.camera.receiver_velocity,scene.camera.inside())
     play.text="暂停" if playing else "播放"
 
 func stop_scrub()->void:
@@ -431,7 +436,7 @@ func _show(i:int,jump:bool,wall:float=0.)->void:
         if frame.events.size()>1:message+="    共 %d 条事件"%frame.events.size()
         until=int(frame.tick)+int(round(1.5*hz_rate))
     # The photographer moves in wall time, independently of tape speed.
-    scene.present(frame,0. if scene.observer.photo else delta,row.packet,not jump and playing,wall)
+    scene.present(frame,0. if scene.observer.photo else delta,row.packet,playing,wall)
     scene.pause(not playing)
     _readout()
 

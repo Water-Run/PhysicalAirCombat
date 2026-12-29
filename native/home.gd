@@ -54,6 +54,8 @@ var task_state:Dictionary={}
 var map_selected:=false
 signal connect_room(url:String,key:String,role:String,seat:int,callsign:String)
 signal preview(model:String,view:int)
+signal preview_display_changed(index:int)
+var preview_display:=0
 signal center_view
 signal settings_changed
 signal configure_inputs
@@ -440,13 +442,7 @@ func _flight() -> void:
     _field_title("天气",x,top+3.*interval,half)
     _field_title("当地时间",x+half+14.,top+3.*interval,half)
     C.field(page,WEATHER,int(config.weather),x,top+3.*interval+label_h,half,box,func(i):config.weather=i;plan_changed.emit("weather"))
-    var hours:=[]
-    for k in 48:hours.append("%02d:%02d:00"%[k/2,30*(k%2)])
-    var hour_at:=floori(config.hour*2.)
-    if absf(config.hour-hour_at*.5)>.0001:
-        hour_at=hours.size()
-        hours.append(preload("res://flight_history.gd").stamp(roundi(config.hour*3600.)))
-    C.field(page,hours,hour_at,x+half+14.,top+3.*interval+label_h,half,box,func(i):config.hour=float(i)*.5 if i<48 else config.hour;plan_changed.emit("hour"))
+    _local_time(x+half+14.,top+3.*interval+label_h,half,box)
     _field_title("挂载",x,top+4.*interval,w*.667)
     _field_title("内油",x+w*.7,top+4.*interval,w*.3)
     var custom:bool=config.has("stations") or config.get("centerTank",0)>0 or config.has("wingTanks")
@@ -613,7 +609,7 @@ const SETTING_ITEMS:=[
     ["agent:supports_vision","智能体","LLM 连接 · 多模态视觉发图","多模态 视觉 图片 截屏 识图 vision image"],
     ["mcp:mcp_mode","智能体","MCP · 控制台与 MCP 访问","DSH Cordis 内置内核 控制台 console 命令 MCP Agent"],
     ["assistant:temperature","智能体","内置智能体 · 温度 / Token / 工具步数","temperature max_tokens steps 推理 参数"],
-    ["assistant:confirm_dangerous","智能体","内置智能体 · 高危操作二次确认","安全 弹射 抛挂 确认 approval"],
+    ["assistant:approval_mode","智能体","内置智能体 · 操作审批","逐次 手动 自动 审批 审查 高危 安全 弹射 抛挂 确认 approval"],
     ["assistant:system_prompt","智能体","内置智能体 · 自定义系统提示词","system prompt 人设 提示词 指令"]]
 var media_open:=false
 var agent_open:=false
@@ -939,16 +935,40 @@ func _about_settings(x:float,w:float,half:float)->void:
     C.label(page,OS.get_name()+"    /    "+RenderingServer.get_video_adapter_name(),x,520.,w,29.,15,C.MUTED)
     C.label(page,"GPL v3+    ·    地图数据 © OpenStreetMap 贡献者 · ODbL 1.0",x,550.,w,28.,14,C.MUTED)
 
+const RecordIndex=preload("res://debug_dump.gd")
+const RECORD_PAGE:=24
+var record_scan:=Thread.new()
+var recent_records:Array=[]
+var record_result:=Callable()
+
+func _exit_tree()->void:
+    record_result=Callable()
+    if record_scan.is_started():record_scan.wait_to_finish()
+
+func _collect_records()->void:
+    if record_scan.is_started() and not record_scan.is_alive():
+        recent_records=record_scan.wait_to_finish()
+        if record_result.is_valid():record_result.call()
+        record_result=Callable()
+
 func _data_settings(x:float,w:float,half:float)->void:
-    var entries:=preload("res://debug_dump.gd").recordings()
+    var entries:=recent_records.duplicate()
+    var view:={"offset":0,"loading":false}
+    var hits:=[]
     var query:=LineEdit.new()
     query.name="FlightFilter"
     query.placeholder_text="搜索日期、机型或文件名"
     query.clear_button_enabled=true
     C.place(page,query,x,165.,w-132.,42.)
-    C.button(page,"刷新",x+w-126.,165.,126.,42.,func():redraw_page(),"secondary","renew",16)
+    var refresh:=C.button(page,"刷新",x+w-126.,165.,126.,42.,Callable(),"secondary","renew",16)
     var title:=C.label(page,"",x,222.,w,23.,15,C.MUTED)
-    var picker:=C.field(page,[],0,x,251.,w,44.,Callable())
+    var picker:=C.field(page,[],0,x,251.,w-106.,44.,Callable())
+    var prev:=C.button(page,"",x+w-98.,251.,46.,44.,Callable(),"default","arrow--left",15)
+    var next:=C.button(page,"",x+w-46.,251.,46.,44.,Callable(),"default","arrow--right",15)
+    prev.name="OlderPageBack"
+    prev.tooltip_text="上一页"
+    next.name="OlderPageNext"
+    next.tooltip_text="下一页"
     picker.name="FlightRecord"
     var current:=C.label(page,"",x,300.,w,33.,14,C.MUTED,2)
     var status:=C.label(page,"",x,403.,w,48.,15,C.PALE)
@@ -962,28 +982,61 @@ func _data_settings(x:float,w:float,half:float)->void:
         button.disabled=idx<0 or not is_instance_valid(dsh)
         if idx>=0:C.fit_choice(picker,17)
     picker.item_selected.connect(select_record)
-    var search:=func(q:String):
+    var redraw:=func():
         var keep:=current.text
         picker.clear()
         var pos:=0
-        q=q.strip_edges().to_lower()
-        for item in entries:
+        var first:=int(view.offset)
+        var stop:=mini(hits.size(),first+RECORD_PAGE)
+        for i in range(first,stop):
+            var item:Dictionary=hits[i]
             var line:="%s   /   %s   /   %s   /   %d Hz"%[item.date,item.aircraft,String.humanize_size(int(item.bytes)),item.hz]
-            if not q.is_empty() and not (line+" "+item.recording+" "+item.version).to_lower().contains(q):continue
             if item.recording==keep:pos=picker.item_count
             picker.add_item(line)
             picker.set_item_metadata(picker.item_count-1,item.recording)
             picker.set_item_tooltip(picker.item_count-1,item.recording)
-        title.text="飞行记录    %d / %d    ·    最新在前"%[picker.item_count,entries.size()]
+        title.text="飞行记录    %d–%d / %d    ·    最新在前"%[mini(first+1,stop),stop,hits.size()]
+        if view.loading:title.text="正在读取飞行记录…" if hits.is_empty() else title.text+"    ·    正在更新"
+        prev.disabled=first==0
+        next.disabled=stop==hits.size()
         picker.disabled=picker.item_count==0
         if picker.disabled:
-            picker.text="尚无完整记录" if entries.is_empty() else "没有匹配的记录"
+            picker.text="正在读取…" if view.loading else "尚无完整记录" if entries.is_empty() else "没有匹配的记录"
             select_record.call(-1)
         else:
             picker.select(pos)
             select_record.call(pos)
+    var search:=func(q:String,keep:=false):
+        view.offset=0
+        hits.clear()
+        q=q.strip_edges().to_lower()
+        for item in entries:
+            if not q.is_empty() and not (item.date+" "+item.aircraft+" "+item.recording+" "+item.version).to_lower().contains(q):continue
+            if keep and current.text==item.recording:view.offset=hits.size()-hits.size()%RECORD_PAGE
+            hits.append(item)
+        redraw.call()
     query.text_changed.connect(search)
-    search.call("")
+    prev.pressed.connect(func():view.offset-=RECORD_PAGE;redraw.call())
+    next.pressed.connect(func():view.offset+=RECORD_PAGE;redraw.call())
+    var scan:=func(force:bool):
+        view.loading=true
+        refresh.disabled=true
+        search.call(query.text,true)
+        record_result=func():
+            if not is_instance_valid(query) or not query.is_inside_tree():return
+            entries.assign(recent_records)
+            refresh.disabled=false
+            view.loading=false
+            search.call(query.text,true)
+        if record_scan.is_started():return
+        var err:=record_scan.start(RecordIndex.recordings.bind([] if force else recent_records),Thread.PRIORITY_LOW)
+        if err!=OK:
+            view.loading=false
+            refresh.disabled=false
+            title.text="无法读取记录，请重试"
+            record_result=Callable()
+    refresh.pressed.connect(scan.bind(true))
+    scan.call(false)
     button.pressed.connect(func():
         if current.text.is_empty():return
         button.disabled=true
@@ -1453,6 +1506,10 @@ func _hero()->void:
         cover.naming=int(preferences.naming)
         C.place(page,cover,0.,64.,side,size.y-64.)
         cover.expanded=expanded_fleet
+        cover.display_mode=preview_display
+        cover.display_changed.connect(func(which:int):
+            preview_display=which
+            preview_display_changed.emit(which))
         cover.setup(model,charts.get(model,{}),aircraft_options,false,_select_model,_toggle_music,preferences.bgm)
         _performance(156. if expanded_fleet else 87.)
         cover.name="FlightCover"
@@ -1759,6 +1816,7 @@ func _light_scheme()->bool:
     return false
 
 func _process(_dt:float)->void:
+    if record_scan.is_started():_collect_records()
     if not ready_ui or int(preferences.palette)<2:return
     var now:=Time.get_ticks_msec()
     if now<_last_check_ms:return
@@ -2185,3 +2243,48 @@ func _labels()->void:
         _focus_mark("strip_fields",x,512.,w,238.)
         _options_row("strip_fields",["表速","真空速","马赫数","海拔高度","离地高度","升降率","航向","迎角","过载","发动机","燃油"],x,547.,w,3)
         C.label(page,"Ctrl + Shift + I    切换当前视角信息条",x,759.,w,49.,16,C.MUTED)
+
+func _local_time(x:float,y:float,w:float,h:float)->void:
+    var edit:=LineEdit.new()
+    edit.name="LocalClock"
+    edit.alignment=HORIZONTAL_ALIGNMENT_CENTER
+    edit.max_length=8
+    edit.add_theme_font_override("font",C.font(2))
+    edit.add_theme_font_size_override("font_size",15)
+    edit.tooltip_text="当地时间，可输入时分秒，例如 18:36:05"
+    var secs:=clampi(roundi(float(config.hour)*3600.),0,86399)
+    edit.text=preload("res://flight_history.gd").stamp(secs)
+    var slot:=minf(100.,w*.52)
+    C.place(page,edit,x+w-slot,y,slot,h)
+    var slider:=HSlider.new()
+    slider.name="DayTime"
+    slider.min_value=0
+    slider.max_value=86399
+    slider.step=1
+    slider.value=secs
+    slider.tooltip_text="从午夜到深夜，拖动后松开应用"
+    C.place(page,slider,x,y,w-slot-7.,h)
+    slider.value_changed.connect(func(v):
+        edit.text=preload("res://flight_history.gd").stamp(roundi(v))
+        if not Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):_set_clock(roundi(v)))
+    slider.drag_ended.connect(func(changed):
+        if changed:_set_clock(roundi(slider.value)))
+    var submit:=func():
+        var parts:=edit.text.strip_edges().split(":")
+        var valid:=parts.size() in [2,3]
+        var n:=0
+        for i in 3:
+            var part:=parts[i] if i<parts.size() else "0"
+            if not part.is_valid_int() or part.to_int()<0 or part.to_int()>(23 if i==0 else 59):valid=false
+            n=60*n+part.to_int()
+        if not valid:n=roundi(float(config.hour)*3600.)
+        slider.set_value_no_signal(n)
+        edit.text=preload("res://flight_history.gd").stamp(n)
+        if valid:_set_clock(n)
+    edit.text_submitted.connect(func(_raw):edit.release_focus())
+    edit.focus_exited.connect(submit)
+
+func _set_clock(seconds:int)->void:
+    if seconds==roundi(float(config.hour)*3600.):return
+    config.hour=seconds/3600.
+    plan_changed.emit("hour")

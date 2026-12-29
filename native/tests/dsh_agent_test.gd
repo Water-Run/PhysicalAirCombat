@@ -82,7 +82,7 @@ func run(subject: Node) -> void:
 	cfg["api_key"] = test_key
 	cfg["model"] = "mock-vl-agent"
 	cfg["supports_vision"] = true
-	cfg["confirm_dangerous"] = true
+	cfg["approval_mode"] = "manual"
 	app.dsh.update_config(cfg, true)
 	if not ensure(not DSH_CFG.redact("err with " + test_key, cfg).contains(test_key), "api key redaction"): return
 	var ping: Dictionary = await app.dsh.test_connection(cfg)

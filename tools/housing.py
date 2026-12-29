@@ -131,6 +131,33 @@ def limits(data,fields,lon,lat,e,n):
     return code,height,small,medium,edge
 
 
+def landing_clearance(items, meta, airports):
+    """Keep procedural housing out of the paved strip and approach-light bars.
+
+    Entries are unfitted BL01 estimates only. Existing mapped structures
+    are retained and must be checked separately when siting lights.
+    """
+    lon, lat, e, n = meta
+    x, z = items[:, 0].astype(float), items[:, 1].astype(float)
+    radius = np.hypot(items[:, 3], items[:, 5]) * .5
+    reserved = np.zeros(len(items), dtype=bool)
+    for site in airports:
+        origin_x, origin_z = (site["lon"] - lon) * e, (lat - site["lat"]) * n
+        if (origin_x < x.min(initial=0.) - 5400. or origin_x > x.max(initial=0.) + 5400.
+                or origin_z < z.min(initial=0.) - 5400. or origin_z > z.max(initial=0.) + 5400.):
+            continue
+        angle = np.radians(site["heading"])
+        east, north = x-origin_x, origin_z-z
+        along = east*np.sin(angle) + north*np.cos(angle)
+        across = np.abs(east*np.cos(angle) - north*np.sin(angle))
+        outside = np.maximum(-along, along - site["length"])
+        # Infield and the crossbar envelope, including attached yards.
+        pavement = (outside < radius + 70.) & (across < radius + site["width"]*.5 + 28.)
+        light_lane = (outside < radius + 920.) & (across < radius + 31.)
+        reserved |= pavement | light_lane
+    return reserved
+
+
 def approved_bounds(item,meta,plane,rails,places,fields):
     lon,lat,e,n = meta
     x,z,w,d,turn = (item[:,i].astype(float) for i in (0,1,3,5,6))
@@ -196,7 +223,7 @@ def district(box,fields,rails,sites,airfields):
     base = rows[src]
     lon,lat,e,n = meta
     code,height,small,medium,edge = limits(base,fields,*meta)
-    green = open_land(base,meta)
+    green = open_land(base,meta) | landing_clearance(base,meta,airfields)
     stats["open parcels"] = int(green.sum())
     stats["lowered"] = int(np.count_nonzero(code))
     stats["rural"] = int(small.sum())
@@ -226,7 +253,7 @@ def district(box,fields,rails,sites,airfields):
         fields_near = [a for a in airfields if abs(a["lon"]-lon)*e<box["width"]*.5+5400.
                       and abs(a["lat"]-lat)*n<box["height"]*.5+5400.]
         ok = approved_bounds(wing,meta,plane,rails,fields_near,fields)
-        ok &= ~open_land(wing,meta)
+        ok &= ~open_land(wing,meta) & ~landing_clearance(wing,meta,fields_near)
         del plane
         ix = np.flatnonzero(ok)
         blocks = rectangles(rows)

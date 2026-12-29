@@ -84,6 +84,7 @@ struct TestConditions {
     double offset=0.,vertical=0.,relative_speed=130.;
     int direction=0;
     bool sea=false, gear=false, crossing=false, cold=false;
+    bool on_final=false, touchdown=false;
 
     // Optional so old recordings retain their same-type, head-on setup.
     struct Peer {
@@ -450,6 +451,14 @@ struct Debris {
     unsigned carrier=0;
     std::vector<Fastener> fasteners{};
     double joint_load=0.;
+    // Detached bearings retain their phase. The two contra-rotating rows
+    // are mechanically geared to one effective shaft.
+    struct FreeRotor {
+        double phase=0.,speed=0.,radius=0.,inertia=0.,pitch=0.,sense=1.;
+        bool paired=false;
+        std::array<double,8> tips{};
+        void advance(double axial,double density,double rubbing,double dt);
+    } rotor{};
     JointPulse constrain(Debris& support,double h);
     void advance_spray(double air,double density,double speed,bool submerged);
     Weapon store=Weapon::none;

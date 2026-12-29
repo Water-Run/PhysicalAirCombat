@@ -6,6 +6,7 @@ extends Node
 ## Emits live events through DshKernel so UI components stay reactive and decoupled.
 
 const CONFIG = preload("res://dsh/dsh_config.gd")
+const APPROVAL = preload("res://dsh/dsh_approval.gd")
 
 signal approval_decided(approved: bool)
 
@@ -26,6 +27,8 @@ var _cancelled: bool = false
 var _awaiting_approval: bool = false
 var _approval_result: bool = false
 var _turn_counter: int = 0
+var _player_text:=""
+var _reviewed:Dictionary={}
 
 func dsh_apply(k: Node, scope, _options: Dictionary = {}) -> void:
 	kernel = k
@@ -126,6 +129,8 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 				image["localOnly"] = true
 			blocks.append(image)
 	var clean_text := user_text.strip_edges()
+	_player_text=clean_text
+	_reviewed.clear()
 	if not clean_text.is_empty():
 		blocks.append({"type": "text", "text": clean_text})
 	elif not blocks.is_empty():
@@ -145,7 +150,7 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 	var final_status := "ok"
 	var last_error := ""
 
-	for step_idx in range(1, max_steps + 1):
+	for step_idx in range(1, max_steps + 2):
 		if timeline != sim_tools.replay_context():
 			last_error = "回放光标已变化，本次问答已停止"
 			final_status = "error"
@@ -155,7 +160,7 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 			final_status = "cancelled"
 			break
 		sess.append_event("step/start", {"turnId": turn_id, "stepIndex": step_idx})
-		kernel.emit_event("step/start", {"turnId": turn_id, "stepIndex": step_idx, "maxSteps": max_steps})
+		kernel.emit_event("step/start", {"turnId": turn_id, "stepIndex": mini(step_idx,max_steps), "maxSteps": max_steps, "summary": step_idx > max_steps})
 
 		# Run Cordis before_request hooks to assemble live simulator context
 		var hook_ctx: Dictionary = kernel.run_hooks("before_request", {
@@ -176,6 +181,10 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 		var model_msgs: Array[Dictionary] = sess.build_model_messages(bool(cfg.supports_vision), int(cfg.max_context_images))
 		_read_only = _read_only or hook_ctx.get("read_only", false)
 		var tools_schema := available_tools(cfg, _read_only)
+		var summary_only := step_idx > max_steps
+		if summary_only:
+			tools_schema = []
+			system_prompt += "\n工具调用已结束。请根据已有结果简短总结已执行的操作、实测结果和未完成的事项。禁止调用工具或假定未验证的结果。"
 		var resp: Dictionary = await llm.request_completion(system_prompt, model_msgs, tools_schema, cfg)
 		if timeline != sim_tools.replay_context():
 			resp = {"ok": false, "error": "回放光标已变化，本次答复已丢弃"}
@@ -196,6 +205,9 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 		var text := str(resp.get("text", ""))
 		var reasoning := str(resp.get("reasoning", ""))
 		var tool_calls: Array = resp.get("tool_calls", [])
+		if summary_only:
+			tool_calls = []
+			if text.strip_edges().is_empty():text = "已达到工具步数上限，操作已停止。请查看上方各项执行结果。"
 		var usage: Dictionary = resp.get("usage", {})
 		var latency_ms := int(resp.get("latency_ms", 0))
 
@@ -253,6 +265,7 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 				"output": output_payload,
 				"attachments": atts
 			}
+			if exec_res.has("approval"):tres_fields["approval"]=exec_res.approval
 			sess.append_event("tool/result", tres_fields)
 			kernel.emit_event("tool/result", tres_fields)
 
@@ -262,13 +275,10 @@ func run_turn(user_text: String, attached_images: Array = [], context_tag: Strin
 		if _cancelled:
 			final_status = "cancelled"
 			break
-		if step_idx == max_steps and final_status == "ok":
-			final_status = "max_steps"
-			last_error = "本轮已达到工具步数上限，尚未生成最终答复。请先核对已执行的操作。"
-			sess.append_event("turn/error", {"turnId": turn_id, "stepIndex": step_idx, "error": last_error})
-			kernel.emit_event("turn/error", {"turnId": turn_id, "stepIndex": step_idx, "error": last_error})
 
 	sess.append_event("turn/end", {"turnId": turn_id, "status": final_status})
+	_player_text=""
+	_reviewed.clear()
 	running = false
 	kernel.emit_event("turn/end", {"turnId": turn_id, "status": final_status, "error": last_error})
 	return {
@@ -295,21 +305,48 @@ func _execute_tool(tool_name: String, tool_args: Dictionary, call_id: String, cf
 	var prepared:Dictionary=commands.prepare(tool_name,tool_args)
 	if not prepared.ok:return prepared
 	if _read_only and not prepared.read_only:return {"ok":false,"error":"回放只允许查询"}
-	var needs_approval:bool=prepared.confirm
-	var reason:String=prepared.reason
-	if needs_approval and bool(cfg.get("confirm_dangerous", true)):
+	var args:Dictionary = prepared.args.duplicate(true)
+	var policy:String = CONFIG.approval_policy(cfg)
+	var prompt:bool = prepared.confirm or (policy=="each" and not prepared.read_only)
+	var reason:String = prepared.reason if not str(prepared.reason).is_empty() else "即将变更模拟器状态。"
+	var confirmed:=false
+	var method:=""
+	var sim=kernel.inject("sim_tools")
+	var context:=APPROVAL.snapshot(sim) if prompt else {}
+	if prompt and policy=="auto":
+		method="fallback"
+		var permit_key:=JSON.stringify([tool_name,args])
+		if running and not _reviewed.has(permit_key) and APPROVAL.eligible(tool_name,args,context,_player_text):
+			_reviewed[permit_key]=true
+			var token:="r%d-%d"%[_turn_counter,_reviewed.size()]
+			kernel.emit_event("tool/review",{"name":tool_name,"callId":call_id})
+			if _cancelled:
+				return {"ok":false,"error":"本次操作已取消"}
+			confirmed=await APPROVAL.check(kernel.inject("llm"),cfg,token,_player_text,context.scene,tool_name,args)
+			if _cancelled or context!=APPROVAL.snapshot(sim):
+				return {"ok":false,"error":"操作已取消或本机状态已变更，请重新发起。"}
+			if confirmed:method="auto"
+		if not confirmed:reason="自动审查未能确认本次授权，请手动决定。"+reason
+	if prompt and not confirmed:
+		if method.is_empty():method=policy
+		_approval_result=false
 		_awaiting_approval = true
 		kernel.emit_event("tool/approval_required", {
-			"callId": call_id,
-			"name": tool_name,
-			"arguments": tool_args,
-			"reason": reason
+			"callId":call_id,"name":tool_name,"arguments":args.duplicate(true),
+			"reason":reason,"policy":method,"highRisk":prepared.confirm
 		})
-		var approved: bool = await approval_decided if _awaiting_approval else _approval_result
-		if not approved:
-			return {"ok": false, "output": {"ok": false, "denied_by_user": true, "error": "用户已拒绝执行高风险操作: " + tool_name}}
-
-	return await commands.dispatch(tool_name,tool_args,"dsh",true,_read_only)
+		confirmed=await approval_decided if _awaiting_approval else _approval_result
+		if not confirmed:
+			return {"ok":false,"output":{"ok":false,"denied_by_user":true,"error":"未批准操作 "+tool_name}}
+	if running and _cancelled:
+		return {"ok":false,"error":"本次操作已取消"}
+	if confirmed and not context.is_empty() and context!=APPROVAL.snapshot(sim):
+		return {"ok":false,"error":"审批期间本机状态已改变，请重新发起。"}
+	# Dispatch always revalidates the schema, live replay restrictions and
+	# hooks. Never pre-authorise a later escalation of a low-risk call.
+	var response:Dictionary=await commands.dispatch(tool_name,args,"dsh",confirmed,_read_only)
+	if not method.is_empty():response["approval"]=method
+	return response
 
 func compact_current_session() -> Dictionary:
 	var sess = kernel.inject("session")

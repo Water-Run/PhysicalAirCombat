@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/flight.hpp>
+#include "aircraft/av90.inc"
 #include "frame_jobs.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
 #include <numbers>
+#include <aircombat/gear.hpp>
 
 namespace aircombat {
 namespace {
@@ -81,18 +83,54 @@ TestConditions::Path TestConditions::path(const Airframe& own) const {
     return {body.world(shift+line*(along-outside)),body.world(line*relative_speed),outside/relative_speed,type};
 }
 
+// Use the same hanging bogies, tyre offsets and leg geometry as the
+// contact solver. Body axes are right/up/aft. Roll changes which side
+// is lowest, while pitch changes the limiting axle within each truck.
+static double touchdown_height(const Mission& m){
+    const auto& spec=airframe(m.aircraft);
+    const Frame attitude(0.,m.test.pitch,m.test.bank);
+    double lowest=0.;
+    for(int i=0;i<spec.leg_count;++i){
+        const auto* leg=gear_leg(spec.id,i);
+        if(!leg || !leg->transverse_count){
+            // Legacy tricycles use the uncompressed ground reactions
+            // directly. They have no separately instrumented tyre rows.
+            if(i>2)continue;
+            const double offset=i==0?0.:i==1?-spec.main_y_m:spec.main_y_m;
+            const Vec contact{offset,-spec.gear_height_m,i==0?spec.nose_x_m:spec.main_x_m};
+            lowest=std::min(lowest,attitude.world(contact).y);
+            continue;
+        }
+        const auto pose=gear_pose(spec,i,1.,0.);
+        for(int axle=0;axle<leg->axles;++axle){
+            const auto center=pose.axle(*leg,axle);
+            for(int tyre=0;tyre<leg->transverse_count;++tyre){
+                const auto contact=center+Vec{tyre_offset(*leg,tyre),-leg->radius,0.};
+                lowest=std::min(lowest,attitude.world(contact).y);
+            }
+        }
+    }
+    if(lowest>=0.)throw std::invalid_argument("Missing landing gear for touchdown");
+    return .55-lowest;
+}
+
 Departure departure(const Mission& m,Terrain& ground,Scenery* scene){
     const auto& field=runways()[m.runway];
-    const bool landing=m.scenario==Scenario::approach;
+    const bool landing=m.scenario==Scenario::approach || m.test.on_final;
     const bool parked=m.scenario==Scenario::cold || m.scenario==Scenario::runway;
     const bool placed=m.airborne && m.airborne->location.has_value();
     const bool fixed=placed && m.airborne->fixed_altitude;
-    const double along=parked?150.:landing?-m.final_distance_m:4600.;
+    const double along=m.test.touchdown?240.:parked?150.:landing?-m.final_distance_m:4600.;
     Geo p=placed?*m.airborne->location:field.point(along);
     const double site=ground.surface(p.lat,p.lon);
     const double heading=placed?m.airborne->heading:field.heading_deg;
+    if(m.test.touchdown){
+        p.alt=site+touchdown_height(m);
+        return {p,heading,site,along,p.alt,p.alt,0.};
+    }
     if(parked)return {p,heading,site,along};
-    const double h=landing?15.+m.final_distance_m*(350./6800.):m.airborne?m.airborne->height:2410.;
+    const double h=m.test.on_final?m.test.height:
+        landing?15.+m.final_distance_m*(350./6800.):m.airborne?m.airborne->height:2410.;
     p.alt=(placed?(m.airborne->sea_level?0.:site):field.threshold.alt)+h;
     // Manual coordinates are a request to fly at a specific altitude.
     // Return the limiting altitude separately so a change in heading can
@@ -184,7 +222,10 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     if(exercise && (mission.players!=1 || mission.test.kind!=TestConditions::Kind::off || mission.airborne))
         throw std::invalid_argument("These air exercises use a single local pilot and a fixed start");
     const bool from_ground=scenario==Scenario::cold || scenario==Scenario::runway;
-    const auto first=mission.test.kind==TestConditions::Kind::off?departure(mission,ground,&scenery_):Departure{};
+    const bool runway_trial=mission.test.on_final || mission.test.touchdown;
+    const auto first=(mission.test.kind==TestConditions::Kind::off || runway_trial)?
+        departure(mission,ground,&scenery_):Departure{};
+    const double trial_along=runway_trial?first.along:240.;
     if(!first.allowed())throw std::invalid_argument("Insufficient clearance for selected flight path");
     const bool map_start=mission.airborne && mission.airborne->location.has_value();
     auto add_slot=[&](const std::string& model,Control control,int team,double ahead,
@@ -201,7 +242,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         s.airborne=alt>0; s.hot=scenario!=Scenario::cold || s.airborne;
         s.altitude_m=std::max(s.ground_m+320.,runway.threshold.alt+alt);
         if(approach)s.altitude_m=runway.threshold.alt+alt;
-        if(slots.empty() && !from_ground && mission.test.kind==TestConditions::Kind::off){
+        if(slots.empty() && !from_ground && (mission.test.kind==TestConditions::Kind::off || runway_trial)){
             s.latitude_deg=first.point.lat;s.longitude_deg=first.point.lon;
             s.altitude_m=first.point.alt;s.ground_m=first.ground;
             s.heading_deg=wrap_deg(first.heading);
@@ -237,7 +278,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             s.climb_mps=-s.tas_mps*gradient/std::hypot(1.,gradient);
         }
         if(mission.test.kind!=TestConditions::Kind::off){
-            s.altitude_m=(slots.empty()?s.ground_m+mission.test.height:
+            s.altitude_m=(slots.empty()?(runway_trial?first.point.alt:s.ground_m+mission.test.height):
                           slots.front()->initial.altitude_m+mission.test.vertical);
             s.gear_down=mission.test.gear;
             s.initial_flaps=mission.test.flaps;
@@ -283,7 +324,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     for(int i=0;i<mission.players;++i) {
         const bool opposing=scenario==Scenario::duel && (i%2);
         const bool landing=scenario==Scenario::approach;
-        const double ahead=mission.test.kind!=TestConditions::Kind::off?240.:from_ground ? 150.+i*62. : landing ? -mission.final_distance_m-i*1360. :
+        const double ahead=mission.test.kind!=TestConditions::Kind::off?trial_along:from_ground ? 150.+i*62. : landing ? -mission.final_distance_m-i*1360. :
                              opposing ? 32100.+i*407. : 4600.-i*516.;
         const double right=from_ground||landing ? 0. : (i%2?1.:-1.)*i*171.;
         const double height=mission.airborne?mission.airborne->height:
@@ -298,7 +339,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     if(mission.test.crossing){
         const auto& t=mission.test;
         const auto path=t.path(at(0).spec);
-        add_slot(t.peer?t.peer->aircraft:mission.aircraft,Control::computer,1,240.-path.start.z,
+        add_slot(t.peer?t.peer->aircraft:mission.aircraft,Control::computer,1,trial_along-path.start.z,
                  path.start.x,t.height,runway.heading_deg+(t.peer?t.peer->heading:180.),t.speed);
     }
     practice=runway.point(12700.,-460.);
@@ -664,6 +705,32 @@ void World::separate(AircraftSlot& a,double fraction) {
             piece.spray.vent_area=std::max(piece.spray.vent_area,outlet.vent_m2);
         }
         piece.material=a.structure.volume(event.part);
+        for(int i=0;i<a.spec.engine_count;++i)if(event.part==engine_part(i)){
+            const auto& drive=a.spec.units[i];
+            const auto& shaft=f.engines[i];
+            auto& rotor=piece.rotor;
+            rotor.sense=drive.sense;
+            if(drive.paired){
+                rotor.paired=true;
+                rotor.phase=shaft.prop_angle;
+                rotor.speed=shaft.shaft_rpm*std::numbers::pi/30.;
+                rotor.pitch=shaft.blade_deg;
+                rotor.radius=.5*drive.diameter;
+                rotor.inertia=av90::inertia;
+                for(int b=0;b<8;++b){
+                    const auto fraction=a.structure.blade_tip(i,b);
+                    rotor.tips[b]=fraction<1.?rotor.radius*fraction:0.;
+                }
+            }else if(drive.type==PropulsionType::jet){
+                rotor.phase=a.fan_phase[i];
+                const auto ref=jet_rotor(drive.id,f.sound_mps,2.*part.half.x);
+                const double hz=single_spool_rpm(drive.id)>0.?shaft.shaft_rpm/60.:
+                    ref.low_hz*std::clamp(shaft.n1*.01,0.,1.4);
+                rotor.speed=2.*std::numbers::pi*hz;
+                rotor.radius=.84*part.half.x;
+                rotor.inertia=.054*piece.mass*rotor.radius*rotor.radius;
+            }
+        }
         if(mass>1.e-6 && piece.material.lost<MaterialGrid::size){
             departing[event.part]=piece.serial;
             if(part.parent>=0 && departing[part.parent] && !event.retained.empty()){
@@ -888,7 +955,7 @@ void World::update_debris(unsigned previous_serial){
         d.age+=fixed_dt;
         // A drained tank can go to sleep without another spray update.
         if(d.fuel<=0.)d.leak_kg_s=0.;
-        if(d.stopped && d.spray.mist_kg<=0. && d.spray.fire<=0. && d.spray.hot_products_kg<=1.e-5 &&
+        if(d.stopped && d.rotor.speed<.001 && d.spray.mist_kg<=0. && d.spray.fire<=0. && d.spray.hot_products_kg<=1.e-5 &&
            (d.fuel<=0. || d.spray.vent_area<=0.))continue;
         if(!d.serial)d.serial=++serial;
         Motion body{d.pos,Frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians),
@@ -902,6 +969,12 @@ void World::update_debris(unsigned previous_serial){
         const double z=ground.surface(body.pos.lat,body.pos.lon);
         const bool close=body.pos.alt-z<half.length()+body.velocity.length()*fixed_dt+.75;
         const auto floor=close?Floor::sample(ground,body.pos):Floor{z,{0,1,0},false};
+        if(d.rotor.inertia>0.){
+            const double axial=-(body.velocity-wind).dot(body.basis.back);
+            const bool immersed=floor.water && body.pos.alt<=z;
+            d.rotor.advance(axial,immersed?1000.:density,
+                double(d.material.lost)/MaterialGrid::size+(d.stopped?1.:0.),fixed_dt);
+        }
         if(d.stopped)d.settle_tank(body);
         if(d.spray.mist_kg>0. || d.spray.fire>0. || d.spray.hot_products_kg>1.e-5 || d.fuel>0.){
             const double pressure=gust.pressure_hpa/1013.25*std::exp(-std::max(0.,d.pos.alt)/8500.);

@@ -4,6 +4,7 @@ extends Node3D
 ## Scenery. Cable diameters and lamp radii are in metres, never UI pixels.
 const GEO=preload("res://geo.gd")
 const CORE=preload("res://shaders/bridge_tower.gdshader")
+const FONT=preload("res://fonts/NotoSansSC.ttf")
 const LIGHT=preload("res://shaders/bridge_wire.gdshader")
 const TRIANGLES:=[0,1,2,2,3,0]
 const CORNERS:=[Vector2(-1,-1),Vector2(1,-1),Vector2(1,1),Vector2(-1,1)]
@@ -88,6 +89,25 @@ func open(root:String,compact:bool)->bool:
             _beam(body,site.hulls[k],int(site.paint[k]))
             members+=1
         _object(parent,body,tower,"Structure",true)
+        # Inscription plates are rigidly tied to the crossbeam; both
+        # sides are front-facing from their respective carriageways.
+        for tag in site.get("labels",[]):
+            var letters:=Label3D.new()
+            var direction:=_xyz(tag.axis)
+            letters.font=FONT
+            letters.text=tag.text
+            letters.font_size=100
+            letters.pixel_size=tag.h/100.
+            letters.position=_xyz(tag.p)
+            letters.rotation.y=atan2(direction.x,direction.z)
+            letters.outline_size=4
+            letters.alpha_cut=Label3D.ALPHA_CUT_DISCARD
+            letters.modulate=Color("dc2818")
+            letters.outline_modulate=Color("a32316")
+            letters.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            letters.double_sided=false
+            letters.visibility_range_end=1780.
+            parent.add_child(letters)
         var wires:=SurfaceTool.new()
         wires.begin(Mesh.PRIMITIVE_TRIANGLES)
         for row in site.wires:

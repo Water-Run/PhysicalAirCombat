@@ -2,7 +2,7 @@
 extends RefCounted
 ## Initial conditions for the existing simulator, not predicted outcomes.
 ## Estimate airspeed from actual wing loading and the model lift table.
-const LABELS:=["自定义","刚刚起飞","离场爬升","低空平飞","进近","高空巡航"]
+const LABELS:=["自定义","刚刚起飞","离场爬升","低空平飞","进近","高空巡航","即将接地"]
 const KEYS:=["Speed","Pitch","Bank","Sink","Gear","Flaps","Power"]
 const G:=9.80665
 
@@ -50,6 +50,7 @@ static func state(profile:Dictionary,phase:int,fuel:float,id:="",shared_height:=
         3:values=[720.,maxf(cruise*.75,approach*1.36),0.,2.2,false,0.,.54]
         4:values=[235.,approach,approach*sin(deg_to_rad(3.)),3.4 if liner else 6.,true,1.,.39]
         5:values=[altitude,tas,0.,0.,false,0.,.68]
+        6:values=[4.,approach*.96,1.1,0.,true,1.,.14]
     # Estimate pitch from the local lift curve, dynamic pressure and path
     # slope. Preserve the actual mass, high-lift setting and selected Mach.
     if phase!=5:
@@ -58,6 +59,7 @@ static func state(profile:Dictionary,phase:int,fuel:float,id:="",shared_height:=
     var target:float=2.*wing_load*cos(gamma)/(rho*values[1]*values[1])
     var flap_increment:float=values[5]*(high_lift-1.)*cl_max*.58
     values[3]=snappedf(incidence(profile,target-flap_increment)+rad_to_deg(gamma),.01)
+    if phase==6:values[3]=clampf(values[3],2.,8.)
     return {"Height":values[0],"Speed":snappedf(values[1],.1),"Sink":snappedf(values[2],.1),
         "Pitch":values[3],"Bank":0.,"Gear":values[4],"Flaps":values[5],"Power":values[6]}
 

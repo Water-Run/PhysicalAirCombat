@@ -37,7 +37,7 @@ void vertex() {
     float h=dimensions.y-3.2;
     float finish=COLOR.a;
     float county=1.-smoothstep(.23,.58,neighbourhood.x);
-    low_home=float(style<.5 && h>2.8 && h<19. && dimensions.x<41. && dimensions.z<32.);
+    low_home=float(style>=0. && style<.5 && h>2.8 && h<19. && dimensions.x<41. && dimensions.z<32.);
     float share=(.38+.39*county+.17*neighbourhood.y)*(1.-.62*neighbourhood.z);
     float gable=low_home*step(finish,share);
     ridge_height=gable*min(min(.22*dimensions.z,2.67),.247*h);
@@ -142,7 +142,7 @@ void fragment() {
         c=courtyard_wall(facade,width,level,finish,neighbourhood,pane);
         vec2 cell=facade/vec2(3.5,3.25);
         float chance=room_seed(floor(cell),finish);
-        float sharpness=1.-smoothstep(.26,.81,max(fwidth(cell.x),fwidth(cell.y)));
+        float sharpness=1.-smoothstep(.32,1.04,max(fwidth(cell.x),fwidth(cell.y)));
         light=vec3(1.,.478,.215)*pane*room_light(night,chance,sharpness,.25,facade,finish)*.185;
     }else if(homes){
         float width=abs(axis.x)>.45?dimensions.z:dimensions.x;
@@ -153,11 +153,26 @@ void fragment() {
         vec2 room=facade/vec2(bay,storey);
         float chance=room_seed(floor(room),finish);
         c=estate_wall(facade,finish,bay,storey,chance,pane);
+        if(style<-.5){
+            // HP01 rows share one orientation and palette. The narrow
+            // ends carry fewer windows; adjacent homes are independent.
+            float end_wall=step(.45,abs(axis.x));
+            float top=1.-smoothstep(.09,.32,h-facade.y);
+            float side_clearance=min(metres.x,width-metres.x);
+            float return_wall=(1.-smoothstep(.24,.91,side_clearance))*fine;
+            float lower=1.-smoothstep(2.63,3.66,facade.y);
+            vec3 facing=mix(vec3(.62,.33,.19),vec3(.21,.275,.30),smoothstep(.29,.64,finish));
+            float core=1.-smoothstep(.047,.089+fwidth(room.x)*.16,abs(fract(room.x*.25)-.5));
+            float stripe=clamp(.56*core+.52*lower+.66*return_wall,0.,1.);
+            c=mix(c*.81+vec3(.065,.062,.046),facing,stripe);
+            c*=1.-.19*top;
+            pane*=1.-.68*end_wall;
+        }
         float band=step(.68,fract(metres.x/max(2.9,bay*3.)));
         float terracotta=(1.-smoothstep(.27,.79,neighbourhood.x))*(.24+.46*band);
         c=mix(c,c*vec3(1.09,.72,.59),terracotta*fine);
-        float room_detail=1.-smoothstep(.24,.88,max(fwidth(room.x),fwidth(room.y)));
-        light=mix(vec3(1.,.429,.177),vec3(.58,.814,1.),smoothstep(.855,.98,chance))*
+        float room_detail=1.-smoothstep(.32,1.07,max(fwidth(room.x),fwidth(room.y)));
+        light=mix(vec3(1.,.429,.177),vec3(.58,.814,1.),mix(.269,smoothstep(.855,.98,chance),room_detail))*
             pane*room_light(night,chance,room_detail,.348,facade,finish)*.182;
     }else if(style<1.5){
         float width=abs(axis.x)>.45?dimensions.z:dimensions.x;
@@ -169,7 +184,7 @@ void fragment() {
         float sill=1.-smoothstep(.51,1.2,dimensions.y-metres.y);
         float mask=max(leg,sill);
         c=mix(c*.53,vec3(.457,.467,.451),mask);
-        float detail=1.-smoothstep(.19,.77,max(fwidth(grid.x),fwidth(grid.y)));
+        float detail=1.-smoothstep(.26,1.01,max(fwidth(grid.x),fwidth(grid.y)));
         pane=mix(.65,post*floor_strip,detail)*(1.-mask);
         float office=room_seed(floor(grid*vec2(.33,1.)),finish);
         light=mix(vec3(.68,.859,1.),vec3(1.,.773,.532),finish)*pane*
@@ -192,8 +207,7 @@ void fragment() {
     c=mix(c,mix(vec3(.025,.054,.074),vec3(.095,.187,.271),sky),pane);
     float ao=paved?1.:smoothstep(.0,min(dimensions.y,5.1),local.y);
     float trans=exp(-length(VERTEX)*extinction);
-    float visibility=block_visibility(length(VERTEX),night);
-    ALBEDO=c*trans*mix(.62,1.,ao)*visibility;
+    ALBEDO=c*trans*mix(.62,1.,ao);
     AO=.45+.55*ao;
     METALLIC=mix(metal,.041,pane);
     ROUGHNESS=mix(clamp(rough-.22*wet+.094*(grime.g-.5),.14,.985),.145+.093*grime.g,pane);
@@ -204,5 +218,5 @@ void fragment() {
     vec3 indirect=city*night*room*block_spill(length(VERTEX),lobby)*(.65+.69*grime.g);
     if(roof)indirect*=.57;
     if(paved)indirect*=.29;
-    EMISSION=(light*1.81+indirect)*trans*visibility+haze*(1.-trans);
+    EMISSION=(light*1.81+indirect)*trans+haze*(1.-trans);
 }

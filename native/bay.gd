@@ -3,6 +3,7 @@ extends SubViewport
 ## A dedicated native stage for the flight planner and maintenance stand.
 ## Resources and viewpoints are isolated from the active sortie's World3D.
 const RIG=preload("res://rig.gd")
+const STAND_POSE=preload("res://stand_pose.gd")
 const EYE=preload("res://camera.gd")
 const GEO=preload("res://geo.gd")
 const DECK=preload("res://shaders/bay.gdshader")
@@ -311,9 +312,7 @@ func reset_view()->void:
 
 func _position(dt:float)->void:
     platform.visible=backdrop<2
-    if _parked and frame.has("own") and frame.own.has("compression"):
-        platform.position.y=-height_m+float(frame.own.compression.min())
-    else:platform.position.y=-height_m
+    STAND_POSE.in_bay(frame,_parked,rig,platform,height_m)
     if camera.inside():
         camera.place(geo,rig,frame.state,frame.own,dt)
         return

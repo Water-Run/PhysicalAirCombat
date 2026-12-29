@@ -374,7 +374,7 @@ export function jetPipe(parent:Parent,p:Paints,mig:boolean,side:number,pos:V):An
     outside.scale.set(open,open,1);
     const pulse=.936+.036*Math.sin(s.time*101+i)+.028*Math.cos(s.time*52);
     core.color.setRGB(.016+hot*.135+wet*1.3,.009+hot*.022+wet*.485,.004+wet*.158);
-    glow.emissive.setRGB(hot*hot*.92+wet,.095*hot*hot+wet*.62,.02+wet*.12);
+    glow.emissive.setRGB(hot*hot*.92+wet,.095*hot*hot+wet*.62,.002*hot*hot+wet*.12);
     plume.visible=wet>.01;
     plume.scale.z=wet*pulse;
     exhaust.uniforms.time.value=s.time+i;

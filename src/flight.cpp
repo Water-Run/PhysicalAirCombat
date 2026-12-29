@@ -728,7 +728,9 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                 flow.add(id,local-p.center,body.basis.body(transmitted));
             }
         }
-        surviving_airfoils(body,structure,flow,wind,density,h);
+        // Dynamics retains its last aerodynamic solution at handover.
+        // Reuse that datum, never the post-separation CG or pitch rate.
+        surviving_airfoils(body,structure,flow,wind,density,h,&dynamics.state());
         if(near && floor.water) {
             interact_water(body,floor,skin,h,false);
             grounded|=water.contact;

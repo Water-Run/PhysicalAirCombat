@@ -3,6 +3,10 @@ extends RefCounted
 ## Availability is the intersection of runtime registration, the installed
 ## flight profile and real assets. The presence of a cockpit file alone does
 ## not grant pilot control. Historical F-5E ids remain decodable for old data.
+# Keep existing AI references and historical recordings decodable while
+# the nose profile and the single-seat intake/canopy fit are under review.
+const EXTERIOR_REVIEW:=["B-52H","Mirage-2000-5"]
+
 static func visible(id:String,profile:Dictionary,registered:bool,exterior:bool,flight_model:bool)->bool:
     return not id.is_empty() and id!="F-5E" and registered and exterior and flight_model and not profile.get("engines",[]).is_empty()
 
@@ -21,7 +25,7 @@ static func scan(records:Array,profiles:Dictionary,data_root:String)->Dictionary
         if not visible(id,profile,true,exterior,flight_model) or id in models:continue
         var cockpit:=ResourceLoader.exists("res://generated/"+id+".pit.scn","PackedScene")
         models.append(id)
-        slots[id]=selectable(profile,true,row.get("player",false),cockpit)
+        slots[id]=id not in EXTERIOR_REVIEW and selectable(profile,true,row.get("player",false),cockpit)
         if slots[id]:pilots.append(id)
     return {"models":models,"pilots":pilots,"slots":slots}
 

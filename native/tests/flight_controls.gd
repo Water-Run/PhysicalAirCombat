@@ -58,12 +58,23 @@ func verify()->void:
         menu.update(5850,false)
         check(menu.choice==(2 if layout else 6),"held digit")
         if not layout:
+            menu.select(0)
+            for i in 6:
+                menu.press(7000+i*500)
+                menu.update(7090+i*500,false)
+                check(menu.choice==[6,4,3,5,0,6][i],"tap skips modelling views")
+            menu.press(10200)
+            key.keycode=KEY_7
+            menu.receive(key)
+            check(menu.choice!=1,"clay requires an open menu")
+            menu.cancel()
             var labels:=["标准","材料应力","气动载荷","热分布","透明结构","几何面","白模"]
             for i in labels.size():
-                menu.press(7000+i*500)
+                menu.press(11000+i*800)
+                menu.update(11500+i*800,true)
                 key.keycode=KEY_1+i
                 menu.receive(key)
-                menu.update(7080+i*500,false)
+                menu.update(11580+i*800,false)
                 check(RIG.MODES[menu.choice]==labels[i],"inspection shortcut "+labels[i])
         menu.free()
     var input:=PILOT.new()

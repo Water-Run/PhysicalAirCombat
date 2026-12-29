@@ -9,6 +9,8 @@ var caret_column:int:
 
 class Syntax extends SyntaxHighlighter:
     var words:=RegEx.new()
+    var first:=0
+    var last:=0
 
     func _init()->void:
         words.compile("\"(?:\\\\.|[^\"\\\\])*\"?|'[^']*'?|-[A-Za-z_][A-Za-z_0-9]*|[+-]?[0-9]+(?:\\.[0-9]*)?|[{}\\[\\],:]|[^\\s{}\\[\\],:]+")
@@ -25,6 +27,9 @@ class Syntax extends SyntaxHighlighter:
             elif value.to_lower() in ["true","false","$true","$false","null"]:color=C.TEAL
             elif value in ["{","}","[","]",":",","]:color=C.MUTED
             spans[token.get_start()]={"color":color}
+        if first>=0 and last>first and last<=source.length():
+            spans[first]={"color":C.TEAL}
+            if last<source.length() and not spans.has(last):spans[last]={"color":C.INK}
         return spans
 
 func _init()->void:
@@ -47,3 +52,31 @@ func _normalize()->void:
     var content:=text.replace("\n"," ").replace("\r"," ").left(8192)
     text=content
     set_caret_column(mini(content.length(),position) if position>0 else content.length())
+
+# Preview belongs to the rendering pass only. It is never part of text,
+# clipboard, undo, history or the string sent to the command dispatcher.
+var suggestion:=""
+var matched:=""
+
+func preview(prefix:String,candidate:String)->void:
+    var valid:=candidate.to_lower().begins_with(prefix.to_lower())
+    matched=prefix if valid else ""
+    suggestion=candidate.substr(prefix.length()) if valid else ""
+    var syntax:=syntax_highlighter as Syntax
+    syntax.first=caret_column-matched.length()
+    syntax.last=caret_column
+    syntax.clear_highlighting_cache()
+    queue_redraw()
+
+func _draw()->void:
+    if suggestion.is_empty() or not has_focus() or has_selection() or has_ime_text():return
+    if get_caret_count()!=1 or get_line_count()!=1 or caret_column!=text.length():return
+    var box:=get_rect_at_line_column(0,caret_column)
+    if box.position.x<0 or box.size.y<1:return
+    var font:=get_theme_font("font")
+    var px:=get_theme_font_size("font_size")
+    var x:=get_caret_draw_pos().x+2.
+    var available:=size.x-x-12.
+    if available<4.:return
+    var y:=float(box.position.y)+.5*(box.size.y-font.get_height(px))+font.get_ascent(px)
+    draw_string(font,Vector2(x,roundf(y)),suggestion,HORIZONTAL_ALIGNMENT_LEFT,available,px,Color(C.MUTED,.63))

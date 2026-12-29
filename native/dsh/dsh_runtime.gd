@@ -55,7 +55,7 @@ func update_config(next_cfg: Dictionary, persist: bool = true) -> Dictionary:
 	var next := CONFIG.sanitize(next_cfg)
 	# An in-flight turn owns a fixed model, endpoint, media and approval policy.
 	# Never send its next tool results using stale permissions or credentials.
-	for key in ["provider", "base_url", "protocol", "api_key", "model", "supports_vision", "confirm_dangerous"]:
+	for key in ["provider", "base_url", "protocol", "api_key", "model", "supports_vision", "approval_mode"]:
 		if next.get(key) != config.get(key):
 			if loop != null and loop.is_running():
 				loop.cancel_turn()

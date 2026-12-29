@@ -164,6 +164,24 @@ def build(shape):
     elif key=="fuzhou_jiefang":
         for x in (-104.,-42.5,42.5,104.):hammerhead(shape,x,1.6,3.04)
         edges(shape,151.,1.96,9.,4)
+        # Five paired ribs follow the measured roadway on both banks.
+        # Rise and spacing of the hangers are fitted to the river views.
+        for start,end,rise in [(-151.,-104.,5.4),(-104.,-42.5,7.6),
+                               (-42.5,42.5,11.8),(42.5,104.,7.6),(104.,151.,5.4)]:
+            for side in (-1.,1.):
+                old=None
+                for j,t in enumerate(np.linspace(0.,1.,17)):
+                    x=start+t*(end-start)
+                    mid,y,width=shape.cut(float(x))
+                    z=mid+side*(width+.41)
+                    foot=np.array([x,y+.24,z])
+                    top=foot+UP*(4.*rise*t*(1.-t))
+                    if old is not None:
+                        shape.strut(old,top,.426,.597,0)
+                        shape.line(old+UP*.34,top+UP*.34,.113,3)
+                    if j%2==0 and j not in (0,16):
+                        shape.line(foot,top,.143,0)
+                    old=top
     elif key=="minjiang":
         for x in (-125.,-75.,-25.,25.,75.,125.):hammerhead(shape,x,1.1,3.)
         edges(shape,131.,1.47,13.)

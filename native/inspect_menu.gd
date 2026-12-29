@@ -17,7 +17,10 @@ var selected:=0
 var buttons:Array[Button]=[]
 # Keep persisted renderer IDs unchanged. Only selection and numbering
 # follow this presentation order.
+const QUICK_MODELS:=[0,6,4,3,5]
+const DETAIL_MODELS:=[2,1]
 const MODEL_ORDER:=[0,6,4,3,5,2,1]
+const MODEL_ICONS:=["color-palette","cube","grid","temperature","windy","layers","pressure"]
 var order:Array=[]
 var layouts:=false
 var heading:=""
@@ -87,7 +90,8 @@ func update(now:int,held:bool)->void:
                 last=-1000
                 select(0)
             else:
-                select(order[(order.find(choice)+1)%order.size()])
+                var cycle:Array=QUICK_MODELS if not layouts and order==MODEL_ORDER else order
+                select(cycle[(cycle.find(choice)+1)%cycle.size()])
                 last=now
     elif opened and not held:
         select(order[selected])
@@ -142,7 +146,9 @@ func receive(e:InputEvent)->bool:
         if digit>=0:
             if not e.echo:
                 if layouts:select(digit)
-                elif digit>=1 and digit<=buttons.size():select(order[digit-1])
+                elif digit>=1 and digit<=buttons.size():
+                    var next:int=order[digit-1]
+                    if opened or order!=MODEL_ORDER or next not in DETAIL_MODELS:select(next)
             return true
         if not opened:return false
         if e.keycode in [KEY_ENTER,KEY_KP_ENTER]:select(order[selected])

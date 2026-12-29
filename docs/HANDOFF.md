@@ -1,5 +1,9 @@
 # 接手 PhysicalAirCombat
 
+## 2026.12.29.3
+
+见[本轮试玩与限制](2026.12.29.3.md)。U745 起逐条见[输入记录](requirements/inputs.md)。本版暂缓两型驾驶席，保留历史数据兼容。
+
 ## 2026.12.29.1 主线入口
 
 开发和发版均从 main 的确定提交出发。以程序目录 commit.txt、[版本说明](2026.12.29.1.md)、[机队基线](simulation-grade.md)、[全图路网](roads-review29.md)和[更新比对](map-updates.md)为准。该包覆盖至 U744，后续开发见[输入清单](requirements/inputs.md)的 U745 起。18 型可见、12 型可驾驶，安-22A 为 AI。后续 9 型按[完整机队](requirements/aircraft.md)独立验证，完成后才纳入。接手时先核查实际 HEAD、工作区与 VERSION。

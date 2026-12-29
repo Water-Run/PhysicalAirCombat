@@ -286,7 +286,7 @@ func _register_all(k: Node, scope) -> void:
 				"camera": {"type": "integer", "description": "镜头编号 0-11"},
 				"seat": {"type": "integer", "description": "机内观察席，1 为驾驶员，2 为副驾驶，其余按机组顺序。仅切换观察眼位。"},
 				"mirrors_folded": {"type": "boolean", "description": "折叠或展开现有后视镜支架"},
-				"pause_tab": {"type": "string", "enum": ["navmap", "structure", "weather", "combat", "simulation"]},
+				"pause_tab": {"type": "string", "enum": ["navmap", "structure", "systems", "weather", "combat", "simulation"]},
 				"inspect_part": {"description": "在暂停部件页签选中检查的部件索引或名称（-1=整机）"},
 				"resume_flight": {"type": "boolean", "description": "设为 true 将关闭暂停并继续飞行"}
 			}
@@ -342,7 +342,7 @@ func _register_all(k: Node, scope) -> void:
 		"name":"get_flight_panel","category":"query","description":"查询当前飞行面板、指定面板或单个仪表的选项和布局。",
 		"parameters":{"type":"object","properties":address.duplicate(true)},"handler":_panel.bind(false)})
 	var fields:=address.duplicate(true)
-	fields.merge({"preset":{"type":"string","enum":METER.SETS.keys()},"reset":{"type":"boolean"},
+	fields.merge({"open_editor":{"type":"boolean"},"preset":{"type":"string","enum":METER.SETS.keys()},"reset":{"type":"boolean"},
 		"title":{"type":"string"},"enabled":{"type":"boolean"},"views":{"type":"integer"},
 		"source":{"type":"string","enum":METER.SOURCES.keys()},"style":{"type":"string","enum":METER.STYLES.keys()},
 		"form":{"type":"string","enum":METER.FORMS.keys()},"condition":{"type":"string","enum":METER.WHEN.keys()},
@@ -351,7 +351,7 @@ func _register_all(k: Node, scope) -> void:
 		"x":{"type":"number","minimum":0,"maximum":1},"y":{"type":"number","minimum":0,"maximum":1}})
 	k.register_tool(scope,{
 		"name":"set_flight_panel","category":"settings",
-		"description":"切换或配置面板 0–9。用 preset 套用组合，或指定 item。自选仪表 meter_a 到 meter_d 支持数据、外形、单位和组合。坐标 0–1，缩放 0.62–1.65。",
+		"description":"用户明确要求打开飞行小应用编辑器时单独传 open_editor=true。切换或配置面板 0–9。用 preset 套用组合，或指定 item。自选仪表 meter_a 到 meter_d 支持数据、外形、单位和组合。坐标 0–1，缩放 0.62–1.65。",
 		"parameters":{"type":"object","properties":fields},"handler":_panel.bind(true)})
 
 	k.register_tool(scope,{
@@ -401,7 +401,15 @@ func _launch_trial(_args:Dictionary)->Dictionary:
 func _panel(args:Dictionary,write:bool)->Dictionary:
 	if app==null or not app.mode in [app.State.LOCAL,app.State.REMOTE,app.State.PAUSE] or not is_instance_valid(app.hud):
 		return {"ok":false,"error":"请在飞行或暂停时选择面板"}
-	return app.hud.apps.panel_command(args,write)
+	if write and args.get("open_editor",false):
+		if args.size()!=1:return {"ok":false,"error":"请单独打开编辑器"}
+		app.close_agent_panel()
+		if app.mode==app.State.PAUSE:app._toggle_pause()
+		app._command("edit_apps")
+		return {"ok":is_instance_valid(app.hud.apps.editor),"shortcut":"Ctrl+Shift+U"}
+	var result:Dictionary=app.hud.apps.panel_command(args,write)
+	if not write:result.editor="Ctrl+Shift+U 或 set_flight_panel(open_editor=true)"
+	return result
 
 func _rate(args:Dictionary)->Dictionary:
 	if reviewing() and not args.has("rate") and is_instance_valid(app.playback):
@@ -1623,7 +1631,7 @@ func _tool_set_camera_view(args: Dictionary) -> Dictionary:
 	if is_instance_valid(app.hud) and is_instance_valid(app.hud.pause_sheet):
 		var ps = app.hud.pause_sheet
 		if args.has("pause_tab"):
-			var tab_map := {"navmap": 0, "structure": 1, "weather": 2, "combat": 3, "simulation": 4}
+			var tab_map := {"navmap": 0, "structure": 1, "systems": 2, "weather": 3, "combat": 4, "simulation": 5}
 			var tname := str(args.pause_tab)
 			if tab_map.has(tname):
 				ps._change(int(tab_map[tname]))

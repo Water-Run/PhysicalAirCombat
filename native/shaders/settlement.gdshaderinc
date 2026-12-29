@@ -41,7 +41,7 @@ vec3 courtyard_wall(vec2 p,float width,float height,float stable_value,vec3 area
     vec2 grid=p/vec2(width/columns,height/floors);
     vec2 cell=fract(grid)-.5;
     vec2 aa=clamp(fwidth(grid)*.55,vec2(.001),vec2(1.));
-    float fine=1.-smoothstep(.08,.72,max(aa.x,aa.y));
+    float fine=1.-smoothstep(.124,.74,max(aa.x,aa.y));
     float first=1.-smoothstep(.9,1.,grid.y);
     float last=step(floors,grid.y);
     float entry=first*(1.-step(.5,abs(floor(grid.x)-floor(columns*.5))));

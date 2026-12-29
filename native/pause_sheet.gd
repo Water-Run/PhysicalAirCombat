@@ -12,6 +12,7 @@ const INTERESTS:=["自动","飞行","机体","动力","导航","天气","机组"
 var history:HISTORY
 var scene:Node
 var tab:=0
+var networks:Control
 var interest:=0
 var detail:=-1
 var subpart:=-1
@@ -86,20 +87,22 @@ func _readout(value:String)->void:
 
 func _controls(x:float,y:float,w:float,compact:bool)->void:
     var base:=42. if compact else 44.
-    var step:=36. if compact else 38.
-    if OS.has_feature("mobile"):step=38.
+    var step:=32. if compact and not OS.has_feature("mobile") else 34.
     var resume:=C.button(ui,"继续飞行",x,y,w,base,action.emit.bind("pause",1.),"primary","play--filled",17)
     resume.alignment=HORIZONTAL_ALIGNMENT_LEFT
     if not quick:resume.grab_focus()
     var items:=[["agent","调试面板","network--3"],["help","操纵指南","help"],
         ["configure_inputs","外设与按键","keyboard"],["quick","飞行时设置","settings--adjust"],
-        ["restart","重新开始","renew"],["exit","退出飞行","arrow--left"]]
+        ["restart","重新开始","renew"],["paused_photo","摄影模式","camera"],["exit","退出飞行","arrow--left"]]
     for i in items.size():
         var item:Array=items[i]
         var code:String=item[0]
         var btn:=C.button(ui,item[1],x,y+base+4.+i*step,w,step-2.,_quick if code=="quick" else action.emit.bind(code,1.),
             "restart" if code=="restart" else "leave" if code=="exit" else "default",item[2],15)
         if code=="restart":btn.disabled=online
+        if code=="paused_photo":
+            btn.disabled=online
+            btn.tooltip_text="仅本地飞行可冻结时间" if online else "时钟冻结    WASD 移动    Q/E 升降    拖动视角    F12 截图    Esc 返回"
         btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
         if code=="agent":btn.tooltip_text="智能体和控制台    ·    Export-FlightDump"
 
@@ -178,18 +181,24 @@ func build()->void:
     C.label(ui,HISTORY.stamp(packet.state.time),x+rail*.606,footer+40.,rail*.37,35.,18,C.INK,2)
     var telemetry_h:=151. if compact else 180.
     var table_y:=y+height-telemetry_h-13.
-    var tab_width:=clampf((w-425.)/5.,65.,114.)
-    for i in 5:
+    var tab_width:=clampf((w-425.)/6.,65.,111.)
+    for i in 6:
         var kind:="nav" if not quick and tab==i else "ghost"
-        C.button(ui,["航图","部件","天气","战斗","模拟"][i],right+(i*tab_width),y+15.,tab_width,48.,_change.bind(i),kind,
-            ["map","cube-view","cloud","center--circle","connection-signal"][i] if tab_width>=97. else "",18)
+        C.button(ui,["航图","部件","子系统","天气","战斗","模拟"][i],right+(i*tab_width),y+15.,tab_width,48.,_change.bind(i),kind,
+            ["map","cube-view","network--3","cloud","center--circle","connection-signal"][i] if tab_width>=97. else "",18)
     if tab==1:
         _structure(right,y+78.,w,table_y-y-88.)
-    elif tab==2:
-        _weather(right,y+78.,w,table_y-y-88.)
     elif tab==3:
-        _combat(right,y+78.,w,table_y-y-88.)
+        _weather(right,y+78.,w,table_y-y-88.)
+    elif tab==2:
+        networks=preload("res://subsystems.gd").new()
+        var diagram_w:=minf(w,1060.)
+        var diagram_h:=minf(table_y-y-88.,445.)
+        C.place(ui,networks,right+(w-diagram_w)*.5,y+78.,diagram_w,diagram_h)
+        networks.setup(packet.state)
     elif tab==4:
+        _combat(right,y+78.,w,table_y-y-88.)
+    elif tab==5:
         _simulation(right,y+78.,w,table_y-y-88.)
     else:
         map_switch=C.field(ui,CHART.LAYERS,layer_idx,right+w-420.,y+16.,205.,45.,_layer)
@@ -233,6 +242,7 @@ func sync(data:Dictionary)->void:
         _overview()
         _telemetry()
         if is_instance_valid(battle):_combat_readings()
+        if is_instance_valid(networks):networks.sync(packet.state)
         if is_instance_valid(model_view):
             model_view.inventory=parts
             model_view.mesh.pose(packet.own,packet.state.time,packet.state)
@@ -253,7 +263,7 @@ func _telemetry()->void:
     if result.has("verdict"):
         damage=result.verdict+" · "+result.issue if result.has("issue") else "%s  ·  %.2f %%"%[result.verdict,100.*quality]
         if result.verdict=="轻损" and quality>=.99995:damage="局部受损"
-    if int(packet.own.end)==6:damage="解体  ·  0.0 %"
+    if int(packet.own.end)==6:damage="全损  ·  机体解体"
     var cells:=[["天气 / 当地时间","%s  %s"%[weather,local]],
         ["真空速",SPD.format_speed(p.tas,packet.own.id)],["气压高度","%d m"%roundi(p.altitude)],["航向  /  最大过载","%03d°   %+.2f g"%[roundi(p.heading),p.get("peakG",p.nz)]],
         ["机体",damage],["燃油","%d kg"%roundi(p.fuel)],["母线电压","%.1f V"%p.volts],["液压  1 / 2","%d / %d %%"%[p.pressure[0]*100,p.pressure[1]*100]]]
@@ -334,7 +344,7 @@ func _overview()->void:
         if motor[6]<.5:engine_fault=true
     if attention==0:
         if alert>=VIEW.CREW:attention=6
-        elif verdict.get("verdict","")=="失控" or alert>=0 or s.get("water",false):attention=2
+        elif verdict.get("verdict","") in ["失控","全损"] or alert>=0 or s.get("water",false):attention=2
         elif engine_fault or s.lowFuel or (not s.wow and s.volts<15.):attention=3
         elif s.approach or s.get("gearDown",false) and s.agl<450. and not s.wow:attention=4
         else:attention=1
@@ -342,7 +352,7 @@ func _overview()->void:
     var h:=overview.size.y
     C.divider(overview,0,0,w,1.)
     var head:="自动 · "+str(INTERESTS[attention]) if interest==0 else "关注 · "+str(INTERESTS[attention])
-    C.button(overview,head,30.,6.,w-184.,38.,_choose.bind((interest+1)%INTERESTS.size()),"ghost","",15).tooltip_text="左右滑动或点击切换"
+    C.button(overview,head,30.,0.,w-60.,30.,_choose.bind((interest+1)%INTERESTS.size()),"ghost","",15).tooltip_text="左右滑动或点击切换"
     page_arrows.clear()
     for step in [-1,1]:
         var arrow:=C.button(overview,"‹" if step<0 else "›",0. if step<0 else w-29.,3.,29.,42.,
@@ -350,10 +360,10 @@ func _overview()->void:
         arrow.visible=overview.get_global_rect().has_point(get_global_mouse_position())
         page_arrows.append(arrow)
     for i in INTERESTS.size():
-        var dot:=C.button(overview,"",w-151.+i*17.,8.,17.,34.,_choose.bind(i),"ghost","",12)
+        var dot:=C.button(overview,"",(w-INTERESTS.size()*17.)*.5+i*17.,30.,17.,17.,_choose.bind(i),"ghost","",12)
         dot.tooltip_text=INTERESTS[i]
         dot.add_theme_stylebox_override("normal",C.rect(Color.TRANSPARENT,0.))
-        C.divider(dot,3.,14.,11.,4.,C.PALE if interest==i else C.RULE)
+        C.divider(dot,3.,5.,11.,4.,C.PALE if interest==i else C.RULE)
     var rows:Array=[]
     var current:=HISTORY.stamp(fposmod(roundf(float(mission.hour)*3600.)+float(s.get("environmentTime",s.time)),86400.))
     if attention==2:
@@ -363,7 +373,7 @@ func _overview()->void:
         var overview_name:="整机 · %.1f %%"%(s.get("integrity",1.)*100.)
         if int(packet.own.end)==6:overview_name="机体解体 · 0 %"
         elif part>=0:overview_name=VIEW.label(part,packet.own.id)+" · "+VIEW.status_text(parts[part])
-        if verdict.get("verdict","")=="失控":overview_name="失控 · "+str(verdict.get("reason","操纵失效"))
+        if verdict.get("verdict","") in ["失控","全损"]:overview_name=verdict.verdict+" · "+str(verdict.get("reason","操纵失效"))
         C.label(btn,overview_name,9.,2.,w-37.,32.,16,C.contrast(VIEW.tint(verdict) if verdict.has("verdict") else VIEW.OK if part<0 else VIEW.tint(parts[part])),1)
         C.label(btn,"↗",w-31.,2.,26.,31.,17,C.MUTED)
         var height:=maxf(32.,h-144.)
@@ -609,6 +619,9 @@ func _select_part(part:int,child:=-1)->void:
             values.append_array([["脱落质量" if data.detached else "当前质量","%.1f kg"%data.mass],
                 ["连接完整度","%.1f %%"%(data.mount*100.)],["结构疲劳","%.2f %%"%(data.fatigue*100.)],
                 ["外载荷","%.2f kN"%(force*.001)],["峰值载荷","%.2f g"%data.get("peakG",0.)]])
+            if data.has("stress") and not data.detached:
+                values.append(["应力 / 屈服","%.1f %%"%(100.*data.stress)])
+                values.append(["应力 / 瞬断","%.1f %%"%(100.*data.stress/3.62)])
         if data.get("plastic",0.)>0.:
             values.append(["塑性损失","%.3f %%"%(data.plastic*100.)])
         if data.get("openedM2",0.)>0.:
