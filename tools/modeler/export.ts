@@ -17,6 +17,7 @@ import {Boeing} from "./boeing";
 import {NgFlightDeck} from "./ng_deck";
 import {Badger,BadgerCockpit} from "./badger";
 import {Stratofortress} from "./strato";
+import {StratoCockpit} from "./strato_cockpit";
 import {Lightning} from "./lightning";
 import {Model as A340} from "./fleet/A340-313";
 import {Trident} from "./trident";
@@ -161,6 +162,10 @@ export function bakeSelected(entries:string[]) {
     const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
     plane.pose(pose);
     bake("J-12",plane.root,plane.parts,plane.eye);
+  }
+  if(!entries.length||entries.includes("B-52H.pit")){
+    const crew=new StratoCockpit();
+    bake("B-52H.pit",crew.root,[],[0,0,0]);
   }
   if(!entries.length||entries.includes("B737-800.pit")){
     const deck=new NgFlightDeck();

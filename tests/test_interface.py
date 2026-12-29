@@ -264,7 +264,7 @@ class Contract(unittest.TestCase):
         self.assertNotIn("seat",self.sim.request("stand",config={"aircraft":"A340-313","loadout":3}))
 
     def test_new_transport_seats(self):
-        for model, count in (("B737-800",2),("H-6N",4)):
+        for model, count in (("B737-800",2),("H-6N",4),("B-52H",5)):
             start=self.sim.start(aircraft=model,scenario=0,loadout=3)
             crew=start["state"]["crew"]
             self.assertEqual(len(crew),count)

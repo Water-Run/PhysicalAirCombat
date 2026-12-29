@@ -143,7 +143,8 @@ void World::advance_escape(AircraftSlot& a){
         e.handle=saturate(e.handle+fixed_dt*12.);
         if(e.handle<1.)return;
         Vec impulse{0.,10.1,3.03};
-        const Vec pivot=a.spec.eye+(a.model()=="H-6N"?Vec{0.,.42,.121}:Vec{0.,.142,.061});
+        const Vec pivot=a.spec.eye+(a.model()=="H-6N"?Vec{0.,.42,.121}:
+            a.model()=="B-52H"?Vec{0.,.51,.044}:Vec{0.,.142,.061});
         if(!guides_clear(a,spot,true) || !separate(fit.hood,pivot,impulse,{.397,.183,.942})){
             e.phase=EscapePhase::jammed;
             record("seat_failed",a,-1,Nose);

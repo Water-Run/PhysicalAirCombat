@@ -7303,7 +7303,7 @@
     "name": "Boeing B-52H Stratofortress",
     "form": "stratofortress",
     "role": "bomber",
-    "player": false,
+    "player": true,
     "length_m": 48.51,
     "span_m": 56.39,
     "area_m2": 371.6,
@@ -7602,6 +7602,7 @@
         0
       ]
     ],
+    "navigation_only": true,
     "service": {
       "hours": 27701,
       "estimated": true,

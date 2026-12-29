@@ -70,9 +70,9 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
         }
         structure.station(i,carried[i],half,mount.drag_area(spec),seat);
     }
-    // The H-6N uses the captain's top hatch. Only the player seat
+    // The H-6N and B-52H use the captain's top hatch. Only the player seat
     // participates in the existing single-seat escape sequence.
-    escape.fitted=spec.player && (spec.role==Role::fighter || model()=="H-6N");
+    escape.fitted=spec.player && (spec.role==Role::fighter || model()=="H-6N" || model()=="B-52H");
     crew_count=spec.role==Role::liner || model()=="F-14B" || model()=="F-4E" || model()=="JH-7A" || model()=="MiG-31B"?2:1;
     if(model()=="C-130H"||model()=="Tu-154")crew_count=3;
     if(model()=="H-6N")crew_count=4;

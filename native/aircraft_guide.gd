@@ -165,6 +165,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
         sections[1][1].append(["windy","纵向操纵","全动鸭翼","wiki/canard"])
     if not seat.is_empty():
         var detail:="按住 J 满三秒或按住 Ctrl 连按三次 E。抛盖让出通道后，座椅沿导轨离开机体，火箭助推并稳定姿态，随后人椅分离、主伞充气。"
+        if code=="B-52H":detail="五名成员分处上下两层。模拟机长独立顶盖和座椅离机，未接入其余四席独立离机及下层向下座椅。按 Shift + F1 可在各工作席间切换观察。"
         if code=="H-6N":detail="前排两个驾驶席，后排两个工作席，按同系列公开布局推定。当前仅机长席接入独立弹射和顶盖分离，另三名成员仍留在机内，各自记录载荷。"
         sections.append([detail,[
             ["pilot","座椅参考",seat.label],["cube","座椅质量","%.0f kg"%seat.mass],

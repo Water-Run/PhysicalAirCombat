@@ -387,7 +387,7 @@ func _fighter_route(ID:String)->void:
     if not qa.ensure(h.model==ID and app.selection.aircraft==ID and h.page.get_node("PilotAircraft").text==("歼-10A 猛龙" if firebird else N.title(ID)),"pilot/model title mismatch"):return
     var current:Button=h.page.find_child(ID,true,false)
     if not qa.ensure(current!=null and current.tooltip_text==N.full_name(ID),"aircraft strip missing"):return
-    if ID in ["H-6N","B737-800"] and not qa.ensure(h.page.has_node("NavigationFit") and app.selection.loadout==3,"navigation-only plan"):return
+    if ID in ["H-6N","B737-800","B-52H"] and not qa.ensure(h.page.has_node("NavigationFit") and app.selection.loadout==3,"navigation-only plan"):return
     await _shot(prefix+"home",15)
     var eye:Camera3D=app.flight.camera
     var craft:Node3D=app.flight.ownship
@@ -480,7 +480,7 @@ func _fighter_route(ID:String)->void:
         guide.show_section(index)
         guide.follow.emit("wiki/"+target)
         var article=h.reader.get_node("WikiPage")
-        if target=="weatherRadar":
+        if target in ["weatherRadar","radar"]:
             if not qa.ensure(article!=null and h.wiki.articles.has(target),"weather radar article"):return
         elif not qa.ensure(article.get("specimen")!=null and article.specimen.parts>0,"missing "+ID+" device "+target):return
         await _shot(prefix+target)
@@ -505,6 +505,10 @@ func _fighter_route(ID:String)->void:
     if ID=="H-6N":
         if not qa.ensure(deck.badger_panel and deck.metric and deck.displays.size()==12 and deck.needles.size()==8,"two flight stations"):return
         if not qa.ensure(app.frame.state.crew.size()==4 and app.frame.own.motors.size()==2,"Badger crew and engine channels"):return
+    elif ID=="B-52H":
+        if not qa.ensure(deck.strato_panel and deck.collimator==null and deck.displays.size()==12 and
+                deck.needles.size()==53 and app.frame.own.escape.available and app.frame.state.crew.size()==5 and
+                app.frame.state.engines.size()==8,"five seats, eight engines and the captain hatch"):return
     elif ID=="B737-800":
         if not qa.ensure(deck.transport_panel and deck.collimator==null and deck.displays.size()==10 and
                 deck.needles.size()==5 and not app.frame.own.escape.available and app.frame.state.crew.size()==2,

@@ -81,10 +81,17 @@ export function rotary(p:T.Group,at:V,r:number,mat:T.Material=knob,a=.0){
 export function breaker(p:T.Group,at:V,id:string,cap:T.Material=knob){
   const [x,y,z]=at;
   rod(p,onyx,[x,y,z-.002],[x,y,z+.003],.008,.008,10);
-  const g=group(p,id?"switch "+id:"toggle",at);
+  if(!id){
+    // A static circuit breaker has no individual transformation. Merge
+    // its cap and shank into the rack during the offline batch pass.
+    const tip=(d:number):V=>[x,y-Math.sin(.46)*d,z+Math.cos(.46)*d];
+    rod(p,alum,at,tip(.016),.0029,.0035,8);
+    rod(p,cap,tip(.014),tip(.023),.0042,.0049,10);
+    return;
+  }
+  const g=group(p,"switch "+id,at);
   rod(g,alum,[0,0,.0],[0,0,.016],.0029,.0035,10);
   rod(g,cap,[0,0,.014],[0,0,.023],.0042,.0049,12);
-  if(!id)g.rotation.x=.46;
 }
 
 // The wheel and shaft have independent DOFs. The rim is open at the top.

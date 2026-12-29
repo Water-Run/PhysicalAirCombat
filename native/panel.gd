@@ -24,6 +24,7 @@ var nanchang_panel:=false
 var chingkuo_panel:=false
 var badger_panel:=false
 var transport_panel:=false
+var strato_panel:=false
 const NG_DISPLAY=preload("res://ng_displays.gd")
 const NG_REGIONS:={
     "primary":Vector4(0.,0.,.5,1./3.),
@@ -55,6 +56,7 @@ func open(model:String) -> void:
     chingkuo_panel=model=="F-CK-1A"
     badger_panel=model=="H-6N"
     transport_panel=model=="B737-800"
+    strato_panel=model=="B-52H"
     metric=model in ["MiG-29A","J-7G","J-10A","J-12"] or finback_panel or badger_panel
     sheet=SubViewport.new()
     sheet.size=Vector2i(1024,1536)
@@ -106,6 +108,12 @@ func _scan(node:Node3D) -> void:
             elif mat=="checks":region=Vector4(.5,1./3.,.5,1./3.)
             elif mat=="primary":region=Vector4(0,0,.5,1./3.)
             elif mat=="rpm_pair":region=Vector4(.5,1./3.,.5,1./3.)
+        if strato_panel:
+            match mat:
+                "primary":region=Vector4(0.,0.,.5,1./3.)
+                "rpm_pair":region=Vector4(.5,1./3.,.5,1./3.)
+                "powerplant":region=Vector4(.5,0.,.5,1./3.)
+            shader.set_shader_parameter("crt",mat=="rpm_pair")
         if nanchang_panel:
             region=Vector4(.5 if mat=="powerplant" else 0.,0.,.5,1./3.)
         if finback_panel:
@@ -210,6 +218,8 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
         return d.lo
     match key:
         "kts":return s.cas*1.94384449
+        "heavy_fuel":return s.fuel*.00220462
+        "cabin":return float(pose_.get("cabinPa",0.))*.00014503774
         "feet":return s.altitude*.00328084
         "ias": return s.cas*(.036 if metric else .0194384)
         "alt":
@@ -226,8 +236,10 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
         "radalt": return s.agl*(.01 if metric else .00328084)
         "mach": return s.mach*10.
         "clock": return 30.+s.time/(1. if minor else 60.)
-    var index:=mini(1 if key.ends_with("1") else 0,s.engines.size()-1)
+    var suffix:=key.right(1)
+    var index:=clampi(int(suffix) if suffix.is_valid_int() else 0,0,s.engines.size()-1)
     var engine:Dictionary=s.engines[index]
+    if key.begins_with("n1"):return engine.n1
     if key.begins_with("rpm"):return engine.n2
     if key.begins_with("egt"):return engine.egt*.01
     if key.begins_with("oil"):return engine.oil*(.6894757 if finback_panel or nanchang_panel else 1.)
@@ -296,8 +308,8 @@ func pose(s:Dictionary,p:Dictionary) -> void:
             _:
                 var key:String=part.key
                 var active:=false
-                if key in ["engine0","engine1"]:
-                    var i:=0 if key=="engine0" else 1
+                if key.begins_with("engine") and key.substr(6).is_valid_int():
+                    var i:=int(key.substr(6))
                     active=i<s.engines.size() and s.engines[i].get("run",false)
                 else:active=bool(s.get(key,false))
                 node.rotation.x=-.48 if active else .48

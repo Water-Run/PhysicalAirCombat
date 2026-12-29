@@ -31,7 +31,7 @@ class Stratofortress(unittest.TestCase):
 
     def test_power_and_support_registration(self):
         models={row["id"]:row for row in self.sim.request("info")["aircraft"]}
-        self.assertFalse(models[KEY]["player"])
+        self.assertTrue(models[KEY]["player"])
         self.assertEqual([engine["id"] for engine in PROFILE["engines"]],["TF33-P-3"]*8)
         self.assertEqual([leg["wheel"]["count"] for leg in LEGS],[2]*4+[1,1])
         left,right=LEGS[-2:]

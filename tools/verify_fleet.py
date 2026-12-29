@@ -69,7 +69,7 @@ def main():
     bake_keys = list(args.models)
     if "F-15C" in args.models:bake_keys.append("store-7")
     for m in args.models:
-        if (ROOT / "tools/modeler/cockpit.ts").exists() and m in ("MiG-29A", "F-20", "J-7G","F-15C","J-10A","F-CK-1A","J-8I","H-6N","J-12","B737-800"):
+        if (ROOT / "tools/modeler/cockpit.ts").exists() and m in ("MiG-29A", "F-20", "J-7G","F-15C","J-10A","F-CK-1A","J-8I","H-6N","J-12","B737-800","B-52H"):
             if f"{m}.pit" not in bake_keys:
                 bake_keys.append(f"{m}.pit")
 

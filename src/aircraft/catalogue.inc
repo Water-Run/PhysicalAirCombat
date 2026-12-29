@@ -10,6 +10,7 @@
     registry.add({"H-6N", Seat::player, bit(Mode::navigation)});
     registry.add({"J-12", Seat::player, bit(Mode::navigation) | bit(Mode::seeker)});
     registry.add({"B737-800", Seat::player, bit(Mode::navigation)});
+    registry.add({"B-52H", Seat::player, bit(Mode::navigation)});
     registry.add({"F-5E", Seat::ai_only, 0});
     registry.add({"B707-320B", Seat::ai_only, 0});
     registry.add({"B747-400", Seat::ai_only, 0});
@@ -29,7 +30,6 @@
     registry.add({"A-10A", Seat::ai_only, 0});
     registry.add({"B-36J", Seat::ai_only, 0});
     registry.add({"B-47E", Seat::ai_only, 0});
-    registry.add({"B-52H", Seat::ai_only, 0});
     registry.add({"B-1B", Seat::ai_only, 0});
     registry.add({"U-2S", Seat::ai_only, 0});
     registry.add({"SR-71A", Seat::ai_only, 0});
