@@ -3,6 +3,11 @@ extends "res://tests/land.gd"
 ## Identical sun, weather, sampling and geographic frames for a coast,
 ## river, lake, island, woodland and neighbourhood review. No proxy mesh.
 const VIEWS:={
+    "lulei":[[25.986286,119.377978,1540.],0.,-89.84,14.3],
+    "luleiInner":[[25.98556,119.37573,172.],14.,-22.,14.3],
+    "luleiNorth":[[25.98604,119.37794,318.],1.,-42.,14.3],
+    "luleiWest":[[25.98363,119.3694,597.],339.,-70.,14.3],
+    "luleiNight":[[25.986286,119.377978,940.],0.,-82.,20.1],
     "gulou":[[26.0786,119.2868,595.],24.,-30.,15.1,true],
     "dongjie":[[26.08041,119.2931,354.],10.,-24.,13.65,true],
     "school":[[25.9145016,119.5486073,166.4],30.,-27.,14.86,true],

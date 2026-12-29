@@ -229,6 +229,33 @@ class Transport(unittest.TestCase):
                 predicted=a+(b-a)*u[:,None]-np.array([0.,1.09,0.])
                 self.assertLess(np.linalg.norm(predicted-p,axis=1).min(),.008)
 
+    def test_underground_junctions(self):
+        from road_portal_nodes import gates,block_ids,read_pages,daylight
+        rows,pages=gates(CITY)
+        doc=json_at(CITY/"tunnel-junctions.json")
+        masks=read_pages(CITY)
+        selected={}
+        for i,(x,z,slot,n) in enumerate(pages):
+            if (x,z) not in masks:continue
+            if not daylight(masks,(x,z),n)[slot]:selected[i]=True
+        self.assertEqual(len(selected),len(doc["nodes"]))
+        self.assertEqual(len({item[0] for item in doc["nodes"]}),len(selected))
+        self.assertEqual(block_ids(CITY,rows,selected),doc["zones"])
+        active=rows[list(selected)]
+        self.assertEqual((int(np.sum(active[:,14]==0.)),int(np.sum(active[:,14]==1.))),(39,8))
+        # Recheck two independent station cases. In the south forecourt
+        # six junctions stay below grade. At the north station the road
+        # really does return to the surface and both gates must remain.
+        zone=rows[:,[3,11]]
+        from road_corridors import GRID
+        x0=(np.array([118.111116,24.470364])-[119.,26.])*[GRID[0],-GRID[1]]
+        near=np.abs(active[:,[3,11]]-x0)<np.array([400.,440.])
+        self.assertEqual(int(near.all(axis=1).sum()),6)
+        for lon,lat in [(118.0665902,24.6391718),(118.066452,24.6394341)]:
+            distance=np.linalg.norm(zone-[(lon-119.)*GRID[0],(26.-lat)*GRID[1]],axis=1)
+            self.assertLess(float(distance.min()),.08)
+            self.assertNotIn(int(np.argmin(distance)),selected)
+
     def test_bank_connections(self):
         import hashlib
         from road_corridors import offsets

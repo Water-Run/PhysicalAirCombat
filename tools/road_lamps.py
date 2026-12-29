@@ -68,6 +68,8 @@ def luminous_density(city):
 
 
 def portals(city):
+    from road_portal_nodes import daylight,read_pages
+    masks=read_pages(city)
     centres=[]
     with (city/"portals.batches").open("rb") as f:
         mark,n=struct.unpack("<4sI",f.read(8))
@@ -75,7 +77,8 @@ def portals(city):
         for _ in range(n):
             x,z,count=struct.unpack("<iiI",f.read(12))
             rows=np.fromfile(f,"<f4",count*16).reshape(-1,16)
-            centres.append(rows[rows[:,14]==0.][:,[3,11]]+(np.array([x,z])+.5)*12000.)
+            surface=daylight(masks,(x,z),count)&(rows[:,14]==0.)
+            centres.append(rows[surface][:,[3,11]]+(np.array([x,z])+.5)*12000.)
     return cKDTree(np.vstack(centres))
 
 

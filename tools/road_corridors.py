@@ -210,7 +210,7 @@ def write_portals(groups, path: Path):
             f.write(array.tobytes())
 
 
-def build(city: Path, output: Path):
+def build(city: Path, output: Path, raw_portals=False):
     output.mkdir(exist_ok=True, parents=True)
     coverage = Coverage()
     active = []
@@ -250,8 +250,11 @@ def build(city: Path, output: Path):
     for p, width, elevated in rails(city):
         coverage.lines(p, width, .08 if elevated else .025)
         total["rail_segments"] += len(p)
+    from road_portal_nodes import daylight,read_pages
+    masks={} if raw_portals else read_pages(city)
     for key, rows in groups.items():
-        data = np.asarray(rows)
+        data = np.asarray(rows)[daylight(masks,key,len(rows))]
+        if not len(data):continue
         shift = (np.asarray(key)+.5)*PITCH
         pos = data[:, [3, 11]]+shift
         # Anchor a lamp contribution to the entrance, not a chain of
@@ -271,5 +274,6 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--city", type=Path, default=CITY)
     parser.add_argument("--output", type=Path, default=CITY)
+    parser.add_argument("--raw-portals",action="store_true",help="Build the unmasked TP01 directory for a new OSM extract")
     options = parser.parse_args()
-    build(options.city, options.output)
+    build(options.city, options.output,options.raw_portals)

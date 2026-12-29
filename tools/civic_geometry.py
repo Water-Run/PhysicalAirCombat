@@ -338,6 +338,15 @@ class Site:
             polygons=np.array([p[1] for p in layers])
             if len(polygons)==0:continue
             index=sp.STRtree(polygons)
+            # Interpolate distance to a shared shoreline in vertex alpha.
+            # The road cuts are applied after water assembly in the model,
+            # so use the original shoreline where one has been provided.
+            wet=[p[1] for p in layers if p[3]==WATER]
+            shore=None
+            if wet:
+                shore=getattr(self,"channel",None)
+                if shore is None:shore=sp.union_all(wet,grid_size=.01)
+                shore=shore.boundary
             for i,(_,shape,color,style,step,_) in enumerate(layers):
                 above=index.query(shape,predicate="intersects")
                 above=above[above>i]
@@ -345,7 +354,9 @@ class Site:
                     union=sp.union_all(polygons[above],grid_size=.01)
                     shape=sp.difference(shape,union,grid_size=.01)
                 if shape.is_empty or shape.area<.001:continue
+                start=len(lod.positions)
                 spacing=max(2.5,min(16.,step)) if lod is self.high else max(15.,step)
+                if style==WATER:spacing=min(spacing,6. if lod is self.high else 13.)
                 for piece in sp.get_parts(shape):
                     if piece.area<.001:continue
                     x0,z0,x1,z1=piece.bounds
@@ -362,6 +373,11 @@ class Site:
                         for patch in triangles:
                             p=[(x,.087,z) for x,z in list(patch.exterior.coords)[:-1]]
                             self.face(p,color,style,up=True)
+                if style==WATER and start<len(lod.positions):
+                    xy=np.asarray(lod.positions[start:])[:,[0,2]]
+                    dist=np.minimum(1.,sp.distance(sp.points(xy),shore)/6.5)
+                    for j,value in enumerate(dist,start):
+                        lod.color[j]=(*lod.color[j][:3],float(value))
         self.layers=current
         self.pavement.clear()
 

@@ -59,7 +59,7 @@ struct Sector {
     double lat=0.,lon=0.,width=0.,depth=0.,east=100000.,north=110800.;
     double pitch=1600.;
     unsigned original_count=0;
-    std::vector<uint32_t> rail_clearance,landmark_clearance;
+    std::vector<uint32_t> rail_clearance,landmark_clearance,tunnel_clearance;
     std::unordered_map<uint32_t,float> canopies;
     bool ready=false;
     unsigned long long last_use=0;
@@ -118,6 +118,7 @@ struct Sector {
             }
             auto omit=std::lower_bound(rail_clearance.begin(),rail_clearance.end(),batch.first);
             auto cut=std::lower_bound(landmark_clearance.begin(),landmark_clearance.end(),batch.first);
+            auto gate=std::lower_bound(tunnel_clearance.begin(),tunnel_clearance.end(),batch.first);
             for(unsigned i=0;i<batch.count;++i){
                 const auto index=batch.first+i;
                 bool skip=false;
@@ -128,6 +129,10 @@ struct Sector {
                 if(omit!=rail_clearance.end() && *omit==index){
                     if(raw[i][9]!=1.)throw std::runtime_error("Unexpected measured rail exclusion");
                     ++omit;skip=true;
+                }
+                if(gate!=tunnel_clearance.end() && *gate==index){
+                    if(raw[i][7]!=6. || raw[i][9]!=3.)throw std::runtime_error("Non-portal in tunnel mask");
+                    ++gate;skip=true;
                 }
                 if(!skip)housing::emit(raw[i],lots?(*lots)[index]:0,
                     [&](const Record& row){tile.records.push_back(row);});
@@ -319,6 +324,13 @@ struct Scenery::Impl {
         const auto directory=root+"/../city/";
         railway.open(directory+"railways.rls");
         const auto replaced=civic.open(directory);
+        json tunnels=json::object();
+        if(std::ifstream mask(directory+"tunnel-junctions.json");mask){
+            const auto table=json::parse(mask);
+            if(table.value("format",0)!=1 || !table.at("zones").is_object())
+                throw std::runtime_error("Invalid tunnel junction table");
+            tunnels=table.at("zones");
+        }
         json exclusions=json::object();
         std::ifstream clear(directory+"rail-clearance.json");
         if(clear && !railway.pages.empty())exclusions=json::parse(clear);
@@ -348,6 +360,19 @@ struct Scenery::Impl {
                 const auto& skip=zone.landmark_clearance;
                 if(!std::is_sorted(skip.begin(),skip.end()) || (!skip.empty() && skip.back()>=zone.original_count))
                     throw std::runtime_error("Invalid landmark clearance index");
+            }
+            if(tunnels.contains(name)){
+                const auto& mask=tunnels.at(name);
+                const auto count=mask.at("count").get<unsigned>();
+                if(entry.at("boxes")!=count || (zone.original_count && count!=zone.original_count))
+                    throw std::runtime_error("Tunnel geometry does not match the district");
+                zone.original_count=count;
+                auto& skip=zone.tunnel_clearance;
+                skip=mask.at("skip").get<std::vector<uint32_t>>();
+                if(skip.size()%7 || !std::is_sorted(skip.begin(),skip.end()) ||
+                   std::adjacent_find(skip.begin(),skip.end())!=skip.end() ||
+                   (!skip.empty() && skip.back()>=count))
+                    throw std::runtime_error("Invalid underground junction mask");
             }
             if(exclusions.contains(name)){
                 const auto& skipped=exclusions.at(name);

@@ -66,6 +66,34 @@ class GulouTests(unittest.TestCase):
                     self.assertLess(plan.intersection(roads).area,.25,(key,plan.bounds))
         self.assertTrue(rail.issubset(seen))
 
+    def test_lulei(self):
+        # Compare the authored ground plan with every measured source part,
+        # including the nested shafts rising through retail podiums.
+        data=json.loads((ROOT/"tools"/"lulei.json").read_text("utf8"))
+        record=json.loads((CITY/"landmarks.json").read_text("utf8"))
+        site=next(q for q in record["sites"] if q["key"]=="lulei")
+        self.assertEqual((site["lat"],site["lon"]),(data["lat"],data["lon"]))
+        source=set(site["source"])
+        with (CITY/"landmarks.lmk").open("rb") as stream:
+            start,count=site["solids"]
+            stream.seek(start)
+            corners=np.fromfile(stream,"<f4",count*24).reshape(-1,8,3)
+        plans=sp.convex_hull(sp.multipoints(corners[:,:,[0,2]].astype(float)))
+        footprints=sp.union_all(plans,grid_size=.005)
+        ways=set()
+        for parcel in data["parcels"]:
+            self.assertIn(parcel["way"],source)
+            if parcel["use"]=="construction":
+                self.assertFalse(parcel["parts"])
+            for part in parcel["parts"]:
+                self.assertIn(part["way"],source)
+                self.assertNotIn(part["way"],ways)
+                ways.add(part["way"])
+                poly=sp.make_valid(sp.Polygon(part["vertices"]))
+                self.assertGreater(poly.intersection(footprints).area/poly.area,.91,part["way"])
+        self.assertEqual(len(ways),113)
+        for river in data["rivers"]:self.assertIn(river["way"],source)
+
     def test_no_random_infill(self):
         with (CITY/"fuzhou.blocks").open("rb") as stream:
             _,n,lon,lat,dx,dz=struct.unpack("<4sI4d",stream.read(40))
@@ -80,7 +108,7 @@ class GulouTests(unittest.TestCase):
         names=set()
         for site in book["sites"]:
             key=site["key"]
-            if key!="sanfang" and not key.startswith("gulou_"):continue
+            if key not in ("sanfang","lulei") and not key.startswith("gulou_"):continue
             names.add(key)
             east,north=scales(site["lat"])
             x=(lon_geo-site["lon"])*east

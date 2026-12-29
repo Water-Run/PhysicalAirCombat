@@ -24,7 +24,9 @@ static func read(path:String,tag:String,start:Vector2i,low:bool)->Image:
     var edge:=size/2 if low else size
     var format:=Image.FORMAT_R8 if channels==1 else Image.FORMAT_RGBA8 if channels==4 else Image.FORMAT_RG8
     var mosaic:=Image.create_empty(3*edge,3*edge,false,format)
-    mosaic.fill(Color.TRANSPARENT)
+    # Transparent white stores 255 in the non-alpha channels. An absent
+    # page means no mapped feature in any of R8, RG8 or RGBA8.
+    mosaic.fill(Color(0.,0.,0.,0.))
     for j in 3:
         var y:=start.y+j-bottom*division
         if y<0 or y>=rows:continue

@@ -193,6 +193,8 @@ func sync(geo:GEO,air:Dictionary)->void:
     if live.is_empty():return
     # The sky and sun advance while the local origin can remain unchanged.
     material.set_shader_parameter("detailed",land.detailed)
+    material.set_shader_parameter("breeze",air.get("breeze",Vector2.ZERO))
+    material.set_shader_parameter("sim_clock",float(air.get("clock_s",0.)))
     material.set_shader_parameter("patch",Vector2(geo.lon-land.origin.x,geo.lat-land.origin.y))
     material.set_shader_parameter("wet",float(air.surface_wetness.call(geo.lon,geo.lat)) if air.has("surface_wetness") else 0.)
     for key in ["night","extinction","haze"]:material.set_shader_parameter(key,air[key])

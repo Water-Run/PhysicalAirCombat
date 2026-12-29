@@ -59,11 +59,18 @@ def solid_floor(s,polygon,low,high):
             s.solid(band(sector,low),band(sector,high))
 
 
-def mapped(s,way,height,color,style=WINDOW,*,roof="acaca6",cornice=4.,lit=False,shops=False):
+def mapped(s,way,height,color,style=WINDOW,*,roof="acaca6",cornice=4.,lit=False,shops=False,
+           vertices=None):
     """A surveyed irregular plan, retaining real cut-outs on its perimeter."""
-    p=polygon(way)
+    p=polygon(way) if vertices is None else sp.orient_polygons(sp.Polygon(vertices))
     if way not in s.sources:s.sources.append(way)
     s.mask.append(p)
+    if (s.lat,s.lon)==DATUM:
+        from civic_streets import local_obstacles
+        roads,_=local_obstacles(s.lat,s.lon,980)
+        if roads.intersects(p):
+            pieces=sp.get_parts(p.difference(roads.buffer(.13)))
+            p=sp.orient_polygons(max(pieces,key=sp.area))
     points=list(p.exterior.coords)[:-1]
     z0,z1=min(s.earth(x,z) for x,z in points)-1.32,s.earth(*p.centroid.coords[0])
     y=z1+height
@@ -239,6 +246,7 @@ def schools(banyan):
     wing(s,579,293,51,16,19.,-11.)
     wing(s,542,354,41,17,16.,-11.)
     s.sources.append(1362762522)
+    s.clearance(550.,-452.,15.,23.)
     hall(s,550,-452,13.9,21.,9.37,-4.)
     mapped(s,348693554,23.5,"cbc4b1",WINDOW,roof="9c958b",lit=True)
     for i,p in enumerate(parks):
@@ -432,7 +440,7 @@ def old_blocks(banyan):
         mapped(s,k,h,"dfd4bc",RESIDENCE,roof="776c64",cornice=6.14)
     for x,z,w,d,h,angle in [(-273,-278,36,13,18,-9.),(-268,-245,36,13,18,-10.),
                             (-265,-214,36,13,19,-11.),(-221,-288,40,13,17.,-10.),
-                            (-221,-221,42,15,18.,-10.),(-114,-236,33,12,15.,-11.)]:
+                            (-219,-221,34,14,18.,-10.),(-114,-236,33,12,15.,-11.)]:
         wing(s,x,z,w,d,h,angle,scheme="home")
     s.path([(-286,-293),(-271,-181),(-246,-186),(-193,-199),(-99,-219)],4.35,.124,"8d877e")
     return s
@@ -445,7 +453,7 @@ def neighbours(group,banyan):
     oriented plan rectangle and its eaves fit within the lot, clear of
     traffic lanes, parks, earlier buildings and the next lot's setback.
     """
-    from civic_streets import local_obstacles
+    from civic_streets import local_obstacles, wet
     from civic_oldtown import outline
     s=Site("gulou_housing","通湖路、道山路周边里弄与公寓",*DATUM,near=1530.,far=9700.)
     s.only_infill=True
@@ -514,6 +522,8 @@ def neighbours(group,banyan):
                         shape=outline(tx,tz,yaw,width+3.5,depth+2.6)
                         if not clean.covers(shape):continue
                         if roads.intersects(shape):continue
+                        corners=list(shape.exterior.coords)
+                        if wet(s,[q[0] for q in corners],[q[1] for q in corners]).any():continue
                         if len(original.query(shape,predicate="intersects")):continue
                         if len(obstacle.query(shape,predicate="intersects")):continue
                         cells=near_cells(shape)

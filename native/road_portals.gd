@@ -63,7 +63,45 @@ func _shape()->ArrayMesh:
             _quad(st,5,[[a,0.,u,0.],[a,0.,v,0.],[b,0.,v,0.],[b,0.,u,0.]])
     return st.commit()
 
-func open(root:String,compact:bool)->bool:
+func _underground(root:String,replacements:Dictionary)->bool:
+    var path:=root+"/city/tunnel-junctions.json"
+    if not FileAccess.file_exists(path):return true
+    var cuts:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
+    if not cuts is Dictionary or int(cuts.get("format",0))!=1:return false
+    if not cuts.get("pages") is Array or not cuts.get("zones") is Dictionary or not cuts.get("nodes") is Array:return false
+    var num:=0
+    var supports:=0
+    for page in cuts.pages:
+        if not page is Dictionary or page.cell.size()!=2:return false
+        var key:=Vector2i(int(page.cell[0]),int(page.cell[1]))
+        if not directory.has(key) or directory[key].size()!=2:return false
+        var entry:Array=directory[key]
+        if int(page.count)!=entry[1]:return false
+        var last:=-1
+        for index in page.skip:
+            if int(index)<=last or int(index)>=entry[1]:return false
+            last=int(index)
+        num+=page.skip.size()
+        if page.skip.size()==entry[1]:directory.erase(key)
+        else:entry.append(PackedInt32Array(page.skip))
+    for key in cuts.zones:
+        var area:Dictionary=cuts.zones[key]
+        var info:Dictionary=replacements.get(key,{"count":int(area.count),"skip":[],"walls":{}})
+        if int(info.count)!=int(area.count):return false
+        var last:=-1
+        for index in area.skip:
+            if int(index)<=last or int(index)>=int(area.count):return false
+            last=int(index)
+            var slot:int=info.skip.bsearch(last)
+            if slot==info.skip.size() or int(info.skip[slot])!=last:info.skip.insert(slot,last)
+            supports+=1
+        replacements[key]=info
+    if num!=cuts.nodes.size() or supports!=7*num:return false
+    total-=num
+    return true
+
+
+func open(root:String,compact:bool,replacements:Dictionary)->bool:
     var path:=root+"/city/portals.batches"
     if not FileAccess.file_exists(path):return true
     source=FileAccess.open(path,FileAccess.READ)
@@ -77,6 +115,7 @@ func open(root:String,compact:bool)->bool:
         directory[key]=[source.get_position(),n]
         total+=n
         source.seek(source.get_position()+n*64)
+    if not _underground(root,replacements):return false
     profile=_shape()
     visible_range=8500. if compact else 18000.
     material.shader=SURFACE
@@ -90,8 +129,20 @@ func _load_tile(key:Vector2i)->void:
     batch.transform_format=MultiMesh.TRANSFORM_3D
     batch.use_custom_data=true
     batch.mesh=profile
-    batch.instance_count=entry[1]
-    batch.buffer=source.get_buffer(entry[1]*64).to_float32_array()
+    var raw:=source.get_buffer(entry[1]*64)
+    if entry.size()>2:
+        # Skip only the identified interior records. Preserve the file
+        # offsets and order of the remaining instances across all pages.
+        var packed:=PackedByteArray()
+        var start:=0
+        for index in entry[2]:
+            var end:=64*int(index)
+            packed.append_array(raw.slice(start,end))
+            start=end+64
+        packed.append_array(raw.slice(start))
+        raw=packed
+    batch.instance_count=raw.size()/64
+    batch.buffer=raw.to_float32_array()
     var node:=MultiMeshInstance3D.new()
     node.name="Tunnel_%d_%d"%[key.x,key.y]
     node.position=Vector3((key.x+.5)*PITCH,0.,(key.y+.5)*PITCH)
@@ -101,7 +152,7 @@ func _load_tile(key:Vector2i)->void:
     node.material_override=material
     add_child(node)
     loaded[key]=node
-    count+=entry[1]
+    count+=batch.instance_count
 
 func sync(geo:GEO,air:Dictionary,land:MeshInstance3D)->void:
     if source==null:return
@@ -125,7 +176,7 @@ func sync(geo:GEO,air:Dictionary,land:MeshInstance3D)->void:
         for key in loaded.keys():
             if here.distance_to((Vector2(key)+Vector2(.5,.5))*PITCH)>visible_range+15100.:
                 loaded[key].queue_free()
-                count-=directory[key][1]
+                count-=loaded[key].multimesh.instance_count
                 loaded.erase(key)
         var center:=Vector2i((here/PITCH).floor())
         var radius:=ceili((visible_range+11000.)/PITCH)

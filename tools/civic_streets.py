@@ -51,3 +51,35 @@ def clip_streets(site,extent):
             p=sp.difference(p,corridor,grid_size=.01)
         if p.area>.001:clipped.append((rank,p,paint,style,step,layers))
     site.pavement=clipped
+
+
+@lru_cache(maxsize=1)
+def shore_intervals():
+    """Read the identical wet-cell intervals used by scenery contact."""
+    import struct
+    with (CITY/"metro.water").open("rb") as stream:
+        tag,w,h,west,north,step=struct.unpack("<4sII3d",stream.read(36))
+        if tag!=b"WT02":raise ValueError("Unexpected water contact format")
+        row=np.fromfile(stream,"<u4",h+1)
+        edge=np.fromfile(stream,"<u2")
+    if row[-1]!=len(edge) or (row%2).any():raise ValueError("Incomplete water contact cells")
+    index=np.repeat(np.arange(h),np.diff(row).astype(int))*(w+1)+edge
+    return index,w,h,west,north,step
+
+
+def wet(site,x,z):
+    index,w,h,west,north,step=shore_intervals()
+    col=np.floor((site.lon-west+np.asarray(x)/site.east)*step).astype(int)
+    row=np.floor((north-site.lat+np.asarray(z)/site.north)*step).astype(int)
+    valid=(col>=0)&(col<w)&(row>=0)&(row<h)
+    return valid&(np.searchsorted(index,row*(w+1)+col,side="right")%2==1)
+
+
+def clear_water(site,margin=0.):
+    if not site.trees:return
+    points=np.asarray(site.trees)[:,:2]
+    water=wet(site,points[:,0],points[:,1])
+    if margin>0.:
+        for theta in np.arange(8)*np.pi*.25:
+            water|=wet(site,points[:,0]+margin*np.cos(theta),points[:,1]+margin*np.sin(theta))
+    site.trees=[tree for tree,blocked in zip(site.trees,water) if not blocked]

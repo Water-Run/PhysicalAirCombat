@@ -15,6 +15,10 @@ uniform vec3 haze=vec3(.56,.65,.71);
 uniform float extinction=.000025;
 uniform float night;
 uniform float wet;
+uniform vec2 breeze;
+uniform float sim_clock;
+varying float channel_distance;
+varying vec2 field_uv;
 varying flat float code;
 varying flat float seed;
 varying vec3 pos;
@@ -45,6 +49,8 @@ void vertex(){
     world.x+=shift;
     VERTEX.x+=shift;
     code=UV2.x;
+    channel_distance=COLOR.a;
+    field_uv=bed_phase+world.xz;
     seed=UV2.y;
     pos=VERTEX;
     coating=pow(max(COLOR.rgb,vec3(.02)),vec3(2.2));
@@ -141,9 +147,30 @@ void fragment(){
     }else if(mat==11){
         c*=.653+.613*dirt.g+.133*texture(grain,p/4.5).b;
     }else if(mat==12){
-        c=mix(c,vec3(.157,.335,.408),dirt.b*.43);
-        rough=.142;
-        shine=.5;
+        // Short-fetch water shares the ground river palette, wind and
+        // simulation clock. The mask follows the bank, including at bridges.
+        vec2 direction=normalize(breeze+vec2(.241,-.719));
+        vec2 lateral=vec2(-direction.y,direction.x);
+        float strength=clamp(length(breeze)*.078,0.,1.);
+        float energy=.22+.39*strength;
+        float center=smoothstep(.0,.82,channel_distance);
+        vec2 large_uv=(field_uv-direction*(1.86+strength*2.4)*sim_clock)/256.;
+        vec2 wave_uv=(field_uv+lateral*(.75+.54*strength)*sim_clock-direction*sim_clock*1.2)/32.;
+        vec2 broad=texture(grain,large_uv).gb*2.-1.;
+        vec2 ripple=texture(grain,wave_uv).gb*2.-1.;
+        vec2 slope=(broad*.079+ripple*.102)*energy*.39*(.27+.73*center);
+        slope+=direction*dot(slope,direction)*.32;
+        vec3 normal_w=normalize(vec3(slope.x,1.,slope.y));
+        NORMAL=normalize(mat3(VIEW_MATRIX)*normal_w);
+        float grazing=pow(1.-clamp(dot(NORMAL,VIEW),0.,1.),4.);
+        vec3 noise=texture(grain,field_uv/174.).rgb;
+        float fines=clamp(.52+.32*noise.r+.21*(1.-center),0.,1.);
+        c=mix(vec3(.009,.070,.076),vec3(.069,.101,.071),fines);
+        c*=.688+noise.r*.31+.268*dirt.g;
+        c=mix(c,vec3(.044,.086,.057),.79*(1.-center));
+        c+=vec3(.055,.079,.103)*grazing;
+        rough=mix(.33,.171,center);
+        shine=.27;
     }else if(mat==10 || mat==13){
         vec2 tiles=p/(mat==10?vec2(4.,4.):vec2(1.51,1.07));
         c*=.864+.142*panels(tiles,vec2(.49,.49));

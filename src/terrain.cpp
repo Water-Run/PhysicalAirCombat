@@ -80,6 +80,52 @@ struct Terrain::Shoreline {
             throw std::runtime_error("Truncated island surface");
         return out;
     }
+    // SG01 records are on the same lattice as ACD1. Keep the sparse
+    // grade table with the optional coastal data so legacy standalone
+    // atlases need no side files and no extra storage per terrain page.
+    struct Grade { std::uint32_t offset; std::int16_t before,after; };
+    std::array<std::vector<Grade>,nx*ny> grades;
+    Shoreline()=default;
+    void read_grades(std::istream& source,std::vector<std::int16_t>& overview){
+        const auto header=read<std::array<std::uint8_t,18>>(source);
+        const auto n=read32(header.data()+14);
+        if(std::memcmp(header.data(),"SG01",4) || read16(header.data()+4)!=west ||
+           read16(header.data()+6)!=south || read16(header.data()+8)!=nx ||
+           read16(header.data()+10)!=ny || read16(header.data()+12)!=r ||
+           n==0 || n>1000000)
+            throw std::runtime_error("Invalid shore grade directory");
+        constexpr unsigned width=nx*r+1,rows=ny*r+1;
+        constexpr int stride=r/overview_r;
+        static_assert(r%overview_r==0);
+        std::uint32_t previous=0;
+        for(unsigned i=0;i<n;++i){
+            std::array<std::uint8_t,6> raw{};
+            if(!source.read(reinterpret_cast<char*>(raw.data()),raw.size()))
+                throw std::runtime_error("Truncated shore grade record");
+            const auto id=read32(raw.data());
+            const int before=raw[4]<128?raw[4]:int(raw[4])-256;
+            const int after=raw[5];
+            if(id>=width*rows || (i && id<=previous) || before< -6 || before>0 ||
+               after<3 || after>5)
+                throw std::runtime_error("Invalid shore grade record");
+            previous=id;
+            const int x=int(id%width),y=int(id/width);
+            // Both owners of a shared edge (all four at corners) must
+            // return exactly the same sample, including after an LRU miss.
+            for(int ty=std::max(0,(y-1)/r);ty<=std::min(ny-1,y/r);++ty)
+                for(int tx=std::max(0,(x-1)/r);tx<=std::min(nx-1,x/r);++tx){
+                    const auto address=unsigned((y-ty*r)*(r+1)+(x-tx*r));
+                    grades[ty*nx+tx].push_back({address,std::int16_t(before),std::int16_t(after)});
+                }
+            if(x%stride==0 && y%stride==0){
+                auto& h=overview[(y/stride)*(nx*overview_r+1)+x/stride];
+                if(h!=before)throw std::runtime_error("Shore grades do not match terrain overview");
+                h=std::int16_t(after);
+            }
+        }
+        if(source.peek()!=std::char_traits<char>::eof())
+            throw std::runtime_error("Trailing shore grade data");
+    }
     explicit Shoreline(std::istream& source){
         const auto tag=read<std::array<char,4>>(source);
         const auto count=read<std::uint32_t>(source);
@@ -144,7 +190,12 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
     if(sep==std::string::npos)return;
     const auto city=path.substr(0,sep)+"/../city/";
     std::ifstream islands(city+"islets.shore",std::ios::binary);
-    if(islands)shoreline_=std::make_shared<Shoreline>(islands);
+    std::ifstream grades(city+"shore-grades.bin",std::ios::binary);
+    if(islands || grades){
+        auto layer=islands?std::make_shared<Shoreline>(islands):std::make_shared<Shoreline>();
+        if(grades)layer->read_grades(grades,coarse_);
+        shoreline_=std::move(layer);
+    }
     const auto water=city+"metro.water";
     std::ifstream file(water,std::ios::binary|std::ios::ate);
     if(!file)return;
@@ -267,6 +318,13 @@ const Terrain::Page& Terrain::load(int tile) {
         victim->height[idx++]=static_cast<std::int16_t>(value);
     }
     if(pos!=end || idx!=cells) throw std::runtime_error("Incomplete terrain tile");
+    if(shoreline_){
+        for(const auto& grade:shoreline_->grades[tile]){
+            auto& h=victim->height[grade.offset];
+            if(h!=grade.before)throw std::runtime_error("Shore grades do not match terrain page");
+            h=grade.after;
+        }
+    }
     victim->key=tile;
     victim->access=++tick_;
     return *victim;

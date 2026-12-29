@@ -302,7 +302,7 @@ void fragment(){
         vec2 long_wave=textureLod(grain,large_uv,clamp(log2(max(1.,d/2220.)),0.,6.)).gb*2.-1.;
         vec2 short_wave=textureLod(grain,wave_uv,clamp(log2(max(1.,d/214.)),0.,7.)).gb*2.-1.;
         vec2 capillary=textureLod(grain,(tile+side*sim_clock*.34)/8.,clamp(log2(max(1.,d/84.)),0.,7.)).rg-.5;
-        float salt=clamp((1.-smoothstep(.12,3.,measured))*(.36+.92*open_water),0.,1.);
+        float salt=(1.-river)*clamp((1.-smoothstep(.12,3.,measured))*(.36+.92*open_water),0.,1.);
         float chop=wave_energy*(.38+.62*salt);
         vec2 slope=(long_wave*(.079+.051*salt)+short_wave*.102+capillary*small*.092)*chop;
         slope+=flow*dot(slope,flow)*.32;
@@ -324,7 +324,7 @@ void fragment(){
         vec3 water_color=mix(river_color,ocean,salt);
         float reef=1.-smoothstep(.32,2.2,abs(washed));
         float crest=sin(5.4*washed+2.1*sim_clock+4.5*detail.r+2.55*short_wave.x);
-        float shore_froth=reef*smoothstep(.37,.89,crest+.42*grit.r)*tidal*(.16+.67*salt);
+        float shore_froth=(1.-river)*reef*smoothstep(.37,.89,crest+.42*grit.r)*tidal*(.16+.67*salt);
         float whitecaps=smoothstep(.76,1.18,long_wave.x+.4*short_wave.y)*salt*wind_strength;
         froth=clamp((shore_froth+.54*whitecaps)*(1.-smoothstep(1050.,6650.,d)),0.,1.);
         water_color=mix(water_color,vec3(.66,.759,.719),froth*.74);

@@ -137,6 +137,40 @@ func railway_archive()->bool:
     print("Railway chart ",chart.cells.size()," pages ",chart.stops.size()," stations, rail pairs ",gauges.size())
     return gauges.size()==6 and chart.stops.size()>1000
 
+func tunnel_archive()->bool:
+    var base:=data+"/city/"
+    var gates:FileAccess=FileAccess.open(base+"portals.batches",FileAccess.READ)
+    if gates==null or gates.get_buffer(4).get_string_from_ascii()!="TP01":return false
+    var raw:=0
+    var entries:=gates.get_32()
+    for k in entries:
+        gates.get_32()
+        gates.get_32()
+        var size:=int(gates.get_32())
+        raw+=size
+        gates.seek(gates.get_position()+size*64)
+    var table:Variant=JSON.parse_string(FileAccess.get_file_as_string(base+"tunnel-junctions.json"))
+    if not table is Dictionary:return false
+    var hidden:=0
+    for page in table.pages:
+        var id:=Vector2i(int(page.cell[0]),int(page.cell[1]))
+        var cut:=PackedInt32Array(page.skip)
+        if city.mouths.directory.has(id):
+            var entry:Array=city.mouths.directory[id]
+            if entry.size()!=3 or entry[2]!=cut:return false
+        elif cut.size()!=int(page.count):return false
+        hidden+=cut.size()
+    var blocked:=0
+    for name in table.zones:
+        if not city.landmarks.replacements.has(name):return false
+        var joined:Array=city.landmarks.replacements[name].skip
+        for index in table.zones[name].skip:
+            var pos:=joined.bsearch(int(index))
+            if pos>=joined.size() or int(joined[pos])!=int(index):return false
+            blocked+=1
+    print("Surface portals ",city.mouths.total," hidden branches ",hidden," physical fittings ",blocked)
+    return raw==city.mouths.total+hidden and hidden>0 and blocked==7*hidden
+
 func road_archive()->bool:
     var chart:=preload("res://rail_map.gd").new()
     chart.open(data,"roads-map.rlm")
@@ -175,6 +209,9 @@ func run()->void:
         return
     if not railway_archive():
         fail("Rail profiles or chart")
+        return
+    if not tunnel_archive():
+        fail("Underground junctions")
         return
     if not road_archive():
         fail("Road and transit chart")

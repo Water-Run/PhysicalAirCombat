@@ -184,7 +184,9 @@ class Quarter:
 
 def sanfang(banyan,post):
     s=Site("sanfang","三坊七巷与南后街",26.08559,119.2916,source=FANG,near=1360.,far=9800.)
+    from civic_streets import local_obstacles
     q=Quarter(s,GULOU[665970875],FANG,29042)
+    roads,_=local_obstacles(s.lat,s.lon,980)
     s.sources.extend([665970875,13253369877,12448328562,13514928746,13911598501,13912082403])
     # Keep the Dongbai arcade on the east and the pocket garden by the
     # southern entrance apart from the low tile roofs.
@@ -192,7 +194,9 @@ def sanfang(banyan,post):
              985172228,985181951,985181953,1346126832)]
     nofill.extend([sp.box(-61,-119,-23,-74),sp.box(-20,62,-3,95),
                    sp.box(46,-217,66,-194),sp.box(84,-298,115,-275),sp.box(112,-317,129,-294)])
-    q.streets=sp.union_all([q.streets,*nofill])
+    s.clearance(111.4,-312.9,36.5,15.12)
+    nofill.extend([sp.box(92.,-323.,131.,-303.),sp.Polygon(GULOU[985135099]).minimum_rotated_rectangle.buffer(1.25)])
+    q.streets=sp.union_all([q.streets,roads,*nofill])
     sp.prepare(q.streets)
     # Shuixie stage. The measured node stands on a small pool behind the
     # entrance of Yijinfang. Eaves and arcade are a regional interpretation.
@@ -203,7 +207,7 @@ def sanfang(banyan,post):
         for sign in (-1,1):
             hall(s,sign*14.,2.8,22.6,4.2,4.3,90.,low=True)
     for x,z,w,d,yaw in [(-13.,77.,12.,16.,-14.),(56.,-207.,14.,16.,-10.),
-                         (97.,-285.,19.,13.,-13.),(120.,-307.,12.,13.,-10.)]:
+                         (97.,-285.,19.,13.,-13.),(111.42,-312.91,25.,12.,-5.)]:
         hall(s,x,z,w,d,8.16,yaw,low=True)
     for x,z,span in [(-9.,-289.,10.64),(95.,248.,10.88)]:
         # Timber entry arches leave a free pedestrian passage below.

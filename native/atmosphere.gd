@@ -350,7 +350,7 @@ func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     cloud.set_shader_parameter("extinction",attenuation)
     cloud.set_shader_parameter("haze",horizon)
     if shell.visible and is_visible_in_tree():_integrate(geo,time,direction,wind_uv)
-    parameters={"surface_wetness":surface_wetness,"breeze":-shift_wind,"sunlight":sun_dir,"haze":horizon,"cloud_cover":weather_cover,
+    parameters={"clock_s":time,"surface_wetness":surface_wetness,"breeze":-shift_wind,"sunlight":sun_dir,"haze":horizon,"cloud_cover":weather_cover,
         "cloud_floor":local_base,"cloud_top":local_top,"weather_uv":wind_uv,"coverage_scale":cloud_scale,"night":1.-day,"extinction":attenuation}
 
 func adapt(delta:float)->void:

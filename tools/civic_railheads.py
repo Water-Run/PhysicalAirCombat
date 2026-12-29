@@ -5,7 +5,7 @@ The X axis in each plan lies along the mapped tracks. Station halls are
 carried *over* these tracks. Each outdoor canopy has an open bottom and
 independent supports; the full station perimeter is only a clearance mask.
 """
-from math import cos, sin, pi
+from math import cos, sin, pi, degrees
 from civic_geometry import (Site, PLAIN, ROOF, SCREEN, LAMP, GLASS,
                             STONE, COURT, LAWN, PAVING, MARK, CANOPY)
 from civic_transit import platform_roof, station_sign
@@ -164,14 +164,15 @@ def fuzhou_south(banyan,post):
         canopies(s,[(-247.,-99.),(67.,210.)],[(-51.-21.4*k,21.19) for k in range(9)],9.6)
         forecourt(s,-8.,-350.,231.,126.,180.,banyan,post)
         precinct(s,(-19.,-8.),(509.,545.),banyan,post,
-                 links=[[(-204.,-454.),(-201.,-365.),(-148.,-338.),(-123.,-310.),(102.,-310.),
+                 links=[[(-145.,-443.),(-148.,-338.),(-123.,-310.),(102.,-310.),
                          (129.,-337.),(182.,-366.),(180.,-431.)],
-                        [(180.,-431.),(162.,-448.),(-186.,-462.),(-204.,-454.)],
+                        [(180.,-431.),(162.,-488.),(-117.,-490.),(-145.,-443.)],
                         [(-152.,300.),(-144.,278.),(-97.,273.),(107.,273.),(133.,300.)],
                         [(-202.,345.),(-181.,320.),(-160.,315.)]],
-                 parking=[(-184.,-295.,107.,64.),(166.,-295.,107.,64.),(-207.,309.,68.,64.)],
+                 parking=[(166.,-295.,107.,64.),(-207.,309.,68.,64.)],
                  forests=[(-8.,-284.,205.,11.),(-8.,-419.,226.,11.),
                           (8.,358.,241.,19.),(-213.,240.,61.,12.),(164.,233.,65.,12.)])
+        coach_station(s,banyan)
     return s
 
 
@@ -230,6 +231,7 @@ def xiamen_north(banyan,post):
                           (-75.,318.,51.,60.),(272.,318.,52.,60.)],
                  forests=[(101.,368.,289.,19.),(-74.,245.,47.,12.),
                           (275.,245.,48.,12.),(103.,-421.,242.,15.)])
+        vanke(s,banyan)
     return s
 
 
@@ -338,3 +340,81 @@ def precinct(s,centre,span,banyan,post,links,parking,forests):
                 banyan(s,u,v,size,i+11*j+seed*71)
         if w>39.:
             for sign in (-1.,1.):post(s,x+w*.427*sign,z,6.43)
+
+
+def coach_station(s,banyan):
+    # Eastern bus depot, OSM 1563724947. The long enclosed gallery is
+    # accompanied by two single-level bus canopies, not another high rise.
+    from civic_gulou import wing
+    s.sources.extend([1265499529,1559222253,1563724945,1563724946,1563724947])
+    s.clearance(-292.,-355.,286.,163.)
+    s.paving(-295.,-351.,288.,177.,.056,"8a8e87",PAVING,12.)
+    with s.at(-183.,s.earth(-183.,-355.),-355.):
+        s.box(0.,3.44,0.,43.,21.24,129.,"96a9ad",GLASS,roof="b6bab7",roof_style=ROOF,
+              solid=True,floor=True)
+        for j in range(7):
+            z=(j-3)*17.94
+            s.box(0.,14.41,z,44.2,.86,17.92,"c8cfca",CANOPY)
+            s.box(-1.81,14.98,z,9.13,.54,5.96,"7998a5",GLASS)
+            s.box(21.71,6.37,z,1.32,15.97,1.34,"c1c4bc",STONE)
+        s.box(25.,8.24,0.,8.96,.73,125.,"babfb9",CANOPY,solid=True,floor=True)
+        s.sign("福州汽车南站",22.55,11.13,0.,2.93,-90.,"f1b25e")
+    for z in (-416.,-289.):
+        roof=max(s.earth(-266.,z),s.earth(-211.,z))+5.95
+        platform_roof(s,-242.,z,71.,12.,roof,1.36,19.)
+    for m in range(12):
+        x=-272.+m*5.46
+        s.paving(x,-341.,.204,30.,.157,"d9c69a",MARK,6.)
+        with s.detail():
+            if m%4==2:continue
+            z=-343.+4.51*cos(18.2*m)
+            grade=s.earth(x+2.5,z)
+            s.box(x+2.51,grade+1.28,z,2.51,2.44,11.5,"6b8791",GLASS,roof="d5d4ca")
+            s.box(x+2.51,grade+1.13,z,2.61,1.17,11.62,"eff0e8" if m%3 else "8fb997")
+    for x in (-309.,-358.):
+        wing(s,x,-390.,64.,19.,22.7,91.,scheme="office")
+    for j in range(15):
+        banyan(s,-150.,-416.+j*8.17,1.23,j*7)
+    # Three fan-like pedestrian strips on the landscaped east plaza. Do
+    # not draw a surface road through the two covered vehicle links.
+    s.clearance(-37.,-409.,131.,161.)
+    s.paving(-36.,-415.,122.,135.,.065,"9ea291",COURT,11.)
+    for sign in (-1.,1.):
+        s.path([(-37.,-332.),(-37.+sign*8.,-366.),(-37.+sign*31.,-406.),
+                (-37.+sign*36.,-440.),(-37.+sign*43.,-477.)],6.4,.171,"cfc5ad")
+        for i in range(6):
+            banyan(s,-37.+sign*(16.+5.7*i),-368.-17.*i,1.46,713+i)
+    s.path([(-37.,-333.),(-37.,-477.)],6.4,.17,"c6c0af")
+
+
+def vanke(s,banyan):
+    # The OSM outline describes the entire U-shaped commercial complex.
+    # Apply the 33-storey maximum only to the fitted tower portions.
+    from civic_gulou import mapped, wing
+    points=[(477,317),(386,326),(359,399),(434,387),(405,450),
+            (327,473),(327,501),(431,474),(477,367),(395,371),(404,349),(468,349)]
+    perimeter=[(393,275),(517,272),(431,474),(322,503),(318,480),(339,384),(386,326)]
+    s.sources.append(1321661375)
+    s.paint(perimeter,.085,"b5b8b2",COURT,13.)
+    # Rotate the surveyed polygon into the site frame before using the
+    # generic irregular building shell, whose inputs are datum-relative.
+    polygon=[]
+    for x,z in points:
+        a,_,b=s.point((x,0,z))
+        polygon.append((a,b))
+    yaw=degrees(s.angle)
+    with s.at(angle=-yaw):
+        mapped(s,1490465929,18.59,"b5aea4",35,roof="b3b5b4",cornice=4.55,lit=True,
+               shops=True,vertices=polygon)
+    for x,z,w,d,h,a in [(420.,337.,47.,19.,101.3,-5.),(369.,476.,51.,19.,96.,-15.)]:
+        wing(s,x,z,w,d,h,a,scheme="home")
+        with s.at(x,s.earth(x,z),z,a):
+            for side in (-1.,1.):
+                s.box(0.,h*.56,side*d*.5,w*.41,h*.88,.92,"7b93a0",GLASS)
+                s.box(side*w*.386,h*.56,0.,1.04,h*.88,d+1.02,"e5dcca",STONE)
+            s.box(0.,h+.017,0.,w+1.26,.66,d+1.37,"d9cdbd",CANOPY)
+            s.box(w*.2,h+.61,0.,.41,.69,d+1.38,"ffc199",LAMP)
+    for j in range(7):
+        banyan(s,397.+j*12.,304.,1.29,413+j)
+    for j in range(6):
+        banyan(s,350.+7.47*j,453.-2.8*j,1.33,211+j)

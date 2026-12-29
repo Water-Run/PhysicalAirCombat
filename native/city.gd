@@ -44,7 +44,7 @@ func open(root:String,detail:Texture2D,low:bool,land:MeshInstance3D=null)->bool:
     add_child(crossings)
     if not crossings.open(root,low):return false
     add_child(mouths)
-    if not mouths.open(root,low):return false
+    if not mouths.open(root,low,landmarks.replacements):return false
     add_child(decks)
     if not decks.open(root,compact):return false
     add_child(islands)

@@ -12,7 +12,12 @@ from civic_campus import campus
 from civic_airports import airports
 from civic_oldtown import oldtowns
 from civic_gulou import gulou, neighbours, DATUM
-from civic_streets import clip_streets
+from civic_streets import clip_streets, clear_water
+from civic_lakeside import lake, grove_tree
+from civic_gulangyu import gulangyu
+from civic_pagodas import monuments
+from civic_egret import egret
+from civic_lulei import lulei
 from civic_estates import communities
 from civic_culture import convention, culture, provincial_library
 from civic_stadium import stadium, north_venues, sports_ground
@@ -29,6 +34,8 @@ def banyan(s,x,z,scale,seed=0):
 
 
 def tree(s,x,z,scale,seed):
+    if s.key in ("west_lake","gulou_housing","gulou_riverside","gulou_yijin","luoxing","kaiyuan","zhenhai","lulei"):
+        return grove_tree(s,x,z,scale,seed)
     y=s.earth(x,z)
     h=4.35*scale
     r=3.16*scale
@@ -165,6 +172,11 @@ def catalogue(selected=None):
     sites=[
         *skyline(),
         *gulou(banyan,path_lamp),
+        lake(banyan,path_lamp),
+        *gulangyu(banyan),
+        *monuments(banyan),
+        *egret(banyan,path_lamp),
+        lulei(banyan),
         *oldtowns(banyan,path_lamp),
         *airports(banyan,post=path_lamp),
         *communities(banyan,post=path_lamp),
@@ -183,6 +195,8 @@ def catalogue(selected=None):
     centre=[s for s in sites if (s.lat,s.lon)==DATUM]
     sites.append(neighbours(centre,banyan))
     for site in sites:
-        if (site.lat,site.lon)==DATUM:clip_streets(site,980)
+        if (site.lat,site.lon)==DATUM:
+            clip_streets(site,980)
+            clear_water(site)
         elif site.key in ("fuzhou_south","xiamen_north","xiamen_station"):clip_streets(site,715)
     return sites if not selected else [s for s in sites if s.key in selected]

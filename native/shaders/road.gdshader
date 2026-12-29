@@ -17,7 +17,7 @@ uniform float rim=80.;
 uniform float stride=8.;
 uniform vec2 phase;
 varying float style;
-varying float distance_m;
+varying vec2 contact_face;
 varying vec2 planar;
 varying vec2 light_uv;
 varying float raised;
@@ -49,11 +49,11 @@ float grid_size(vec2 p){
 }
 
 // Returns height at p, followed by the two slopes of that actual face.
-vec3 road_plane(vec2 p){
+vec3 road_plane(vec2 p,out vec2 a,out vec2 u,out vec2 v){
     float width=grid_size(p);
     vec2 uv=(p+mod(phase,vec2(width)))/width;
     vec2 cell=floor(uv);
-    vec2 a=cell*width-mod(phase,vec2(width));
+    a=cell*width-mod(phase,vec2(width));
     vec2 axis=vec2(width,0.);
     vec2 b=a+axis;
     vec2 c=a+axis.yx;
@@ -85,7 +85,8 @@ vec3 road_plane(vec2 p){
     }
     float h0=elevation(a);
     vec2 dh=vec2(elevation(b),elevation(c))-h0;
-    vec2 u=b-a,v=c-a;
+    u=b-a;
+    v=c-a;
     vec2 slope=vec2(v.y*dh.x-u.y*dh.y,u.x*dh.y-v.x*dh.x)/det2(u,v);
     return vec3(h0+dot(p-a,slope),slope);
 }
@@ -101,11 +102,15 @@ void vertex(){
     world.x+=shift;
     float relative=VERTEX.y-UV2.y;
     conform=1.-smoothstep(.94,2.74,max(.0,relative));
-    distance_m=length(world.xz);
+    contact_face=vec2(0.);
     float solid=VERTEX.y-dot(world.xz,world.xz)/12742000.;
     float h=solid;
     if(conform>.00001){
-        h=mix(solid,road_plane(world.xz).x+relative,conform);
+        vec2 a,u,v;
+        h=mix(solid,road_plane(world.xz,a,u,v).x+relative,conform);
+        // The displaced face centroid distinguishes the two halves
+        // of every cell, including corners shared with another ring.
+        contact_face=a+(u+v)/3.;
     }
     VERTEX.y=h+.066;
     contact_height=VERTEX.y;
@@ -131,19 +136,24 @@ void fragment(){
     // along this pixel's actual ray so both draw passes retain the same
     // depth order. Treat an overpass as rigid unless a coarser relief
     // surface has overtopped it. No global height or slope bias.
-    if(style>0. && PROJECTION_MATRIX[3][3]<.5){
+    // A planar street patch with all vertices on one terrain face
+    // already has the correct interpolated height at every pixel.
+    vec2 spread=fwidth(contact_face);
+    bool flat_face=(spread.x+spread.y<.0001 && abs(pavement_offset)<.0001);
+    if(style>0. && !flat_face && PROJECTION_MATRIX[3][3]<.5){
         vec3 line=mat3(INV_VIEW_MATRIX)*VERTEX;
         vec2 start=CAMERA_POSITION_WORLD.xz+line.xz;
         float shift=0.;
         float travel=max(.001,length(line.xz));
         // At a shallow slope the local intersection can lie several
         // cells away. Stop before an unrelated terrain face or skyline.
-        float limit=min(.38,max(.14,4.*grid_size(start)/travel));
+        float limit=min(.97,max(.18,14.*grid_size(start)/travel));
         float lo=-limit;
         float hi=limit;
         bool bridge=abs(pavement_offset)>.001;
-        for(int j=0;j<12;j++){
-            vec3 plane=road_plane(start-line.xz*shift);
+        for(int j=0;j<23;j++){
+            vec2 a,u,v;
+            vec3 plane=road_plane(start-line.xz*shift,a,u,v);
             float error=plane.x+.066-(contact_height-line.y*shift);
             if(abs(error)<=.002 || (bridge && j==0 && error<0.))break;
             float denom=dot(line.xz,plane.yz)-line.y;
@@ -151,12 +161,25 @@ void fragment(){
             // Do not transport a road across its silhouette.
             if(denom<=.0001)break;
             if(error>0.)lo=shift;else hi=shift;
-            float advance=clamp(error/denom,-.19*limit,.19*limit);
+            float advance=clamp(error/denom,-.081*limit,.081*limit);
             float next_t=shift+advance;
             if(next_t<=lo || next_t>=hi)next_t=.5*(lo+hi);
-            float lateral=abs(next_t-shift)*travel;
+            if(abs(next_t-shift)*travel<.009){
+                shift=next_t;
+                break;
+            }
+            // An exact ray-plane hit inside the same triangle needs no
+            // second terrain read. A boundary crossing requires another
+            // plane, including where the grid folds between levels.
+            if(abs(next_t-(shift+error/denom))<.0000005){
+                vec2 q=start-line.xz*next_t-a;
+                vec2 uv=vec2(det2(q,v),det2(u,q))/det2(u,v);
+                if(uv.x>=0. && uv.y>=0. && uv.x+uv.y<=1.){
+                    shift=next_t;
+                    break;
+                }
+            }
             shift=next_t;
-            if(lateral<.009)break;
         }
         if(abs(shift)>.000000001){
             vec4 clip=PROJECTION_MATRIX*vec4(VERTEX*(1.-shift),1.);
@@ -210,7 +233,7 @@ void fragment(){
             division*=opening;
             center*=opening;
             boundary*=opening;
-            float groove=exp(-pow(abs(separation-tyre_width*.266)/.37,2.));
+            float groove=opening*exp(-pow(abs(separation-tyre_width*.266)/.37,2.));
             color=vec3(.081,.084,.086)*(1.012-.113*groove+.165*(grain_a.r-.5));
             if(dedicated){
                 float band=stripe(abs(x)-edge+.23,.088,aa.x);

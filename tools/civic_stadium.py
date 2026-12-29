@@ -57,16 +57,26 @@ def stadium(key,title,lat,lon,source,*,egret=False,angle=0.):
     with s.at(angle=angle):
         s.clearance(0,0,rx*2.16,rz*2.14)
         if egret:s.paint(loop(rx*1.12,rz*1.108,60),.085,"666b68",COURT,10.)
-        s.loft(band(loop(rx*1.069,rz*1.073,32),-9.8),band(loop(rx*1.069,rz*1.073,32),.12),
+        support=loop(rx*1.069,rz*1.073,32)
+        if egret:
+            support=[(x*(1.-.121*sin(tau*j/16.)**2),z*(1.-.121*sin(tau*j/16.)**2))
+                     for j,(x,z) in enumerate(support)]
+        footing=min(-9.8,min(s.earth(x,z) for x,z in support)-.71) if egret else -9.8
+        s.loft(band(support,footing),band(support,.12),
                "a19d89",STONE,roof="586060",solid=True)
         arena_field(s,True)
         def point(theta,radial,altitude):
-            return ((56.3+(rx-56.3)*radial)*cos(theta),altitude,
-                    (96.9+(rz-96.9)*radial)*sin(theta))
+            contour=1.-.155*sin(theta*2.)**2*radial if egret else 1.
+            return ((56.3+(rx-56.3)*radial)*cos(theta)*contour,altitude,
+                    (96.9+(rz-96.9)*radial)*sin(theta)*contour)
         for i in range(64):
             a,b=tau*i/64,tau*(i+1)/64
             sector_angle=(a+b)/2.
-            def height(t):return lip*(.8+.20*cos(t)**2)
+            def height(t):
+                rise=lip*(.8+.20*cos(t)**2)
+                # Keep the low south viewing gap toward the inlet.
+                if egret and sin(t)>0.:rise*=.24+.76*min(1.,abs(cos(t))/.42)
+                return rise
             def seat(t,v):
                 return point(t,v*.865,1.64+(height(t)-1.64)*v)
             color=("387ab0" if egret else "508bb6") if (i%4)<2 else ("2b6089" if egret else "3677a9")
@@ -133,12 +143,26 @@ def stadium(key,title,lat,lon,source,*,egret=False,angle=0.):
         if egret:
             for direction in (-1.,1.):
                 def anchor(t):
-                    return (direction*(rx*.867+11.*sin(t)),1.3+83.7*sin(t)**.88,.756*rz*cos(t))
+                    lift=83.7*max(0.,sin(t))**.88
+                    return (direction*(rx*.511+.404*lift),1.3+lift,.811*rz*cos(t))
                 for j in range(32):
                     t=j*pi/32
-                    s.beam(anchor(t),anchor(t+pi/32),2.53,"e2e8e6",CANOPY,6)
+                    p,q=anchor(t),anchor(t+pi/32)
+                    s.beam(p,q,2.53,"e2e8e6",CANOPY,6)
+                    # The arch inclines outward by 22 degrees in elevation.
+                    # Use the same segmented centreline for swept contact.
+                    dy,dz=q[1]-p[1],q[2]-p[2]
+                    scale=2.25/(dy*dy+dz*dz)**.5
+                    def section(r):
+                        return [(r[0]+u*2.25,r[1]+v*dz*scale,r[2]-v*dy*scale)
+                                for u,v in [(-1,-1),(1,-1),(1,1),(-1,1)]]
+                    s.solid(section(p),section(q))
                     if j not in (0,31):
-                        s.beam(anchor(t),(direction*rx*.87,28.,.742*rz*cos(t)),.183,"acb8bf")
+                        s.beam(p,(direction*rx*.84,27.,.711*rz*cos(t)),.183,"acb8bf")
+                for end in (-1,1):
+                    x,z=direction*rx*.511,end*.811*rz
+                    y0=min(s.earth(x,z)-1.2,-.66)
+                    s.box(x,(y0+2.8)*.5,z,7.82,2.8-y0,8.91,"c4c6c2",STONE,solid=True)
         return s
 
 def north_venues():

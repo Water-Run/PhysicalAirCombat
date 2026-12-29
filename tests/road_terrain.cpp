@@ -55,7 +55,18 @@ constexpr View shots[]={
     {124.,-73.,180.,8.,80.,true}, // same site, flight anchor snapped to 512 m
     {-534.,195.,462.,16.,48.,true}
 };
-struct Plane {double y; XZ grad; bool found;};
+struct Plane {
+    double y;
+    XZ grad;
+    bool found;
+    XZ base{},u{},v{};
+    bool contains(XZ p)const{
+        const XZ d=p-base;
+        const double inv=1./u.det(v);
+        const double a=d.det(v)*inv,b=u.det(d)*inv;
+        return a>=0.&&b>=0.&&a+b<=1.;
+    }
+};
 std::vector<float> raster(9001*7201);
 struct Grid {
     double lat,lon,sx,sz,shift;
@@ -116,7 +127,7 @@ struct Grid {
             const XZ u=b-a,v=c-a;
             const double ha=level(a),b1=level(b)-ha,c1=level(c)-ha;
             XZ g=XZ{v.z*b1-u.z*c1,u.x*c1-v.x*b1}*(1./u.det(v));
-            return {ha+g.dot(p-a),g,true};
+            return {ha+g.dot(p-a),g,true,a,u,v};
         };
         if(std::max(std::abs(x),std::abs(z))+1.<=.735*view.rim){
             const XZ a=XZ{x*s,z*s}-mod(phase,s);
@@ -160,18 +171,19 @@ struct Grid {
     }
 };
 struct Count {
-    uint64_t blocked{},faces{},before{},after{},incomplete{},samples{},hidden{},under{},bridge{},skipped{};
+    uint64_t crossings{},far_probe{},excess{},blocked{},faces{},before{},after{},incomplete{},samples{},hidden{},under{},bridge{},skipped{};
     double visible_gap{},old_gap{},new_gap{},upper{};
     void add(const Count& q){
         faces+=q.faces;before+=q.before;after+=q.after;incomplete+=q.incomplete;samples+=q.samples;
         hidden+=q.hidden;under+=q.under;bridge+=q.bridge;skipped+=q.skipped;
         blocked+=q.blocked;
         visible_gap=std::max(visible_gap,q.visible_gap);
+        crossings+=q.crossings;far_probe+=q.far_probe;excess+=q.excess;
         old_gap=std::max(old_gap,q.old_gap);new_gap=std::max(new_gap,q.new_gap);
         upper=std::max(upper,q.upper);
     }
     void print(std::ostream& o)const{
-        o<<faces<<','<<samples<<','<<before<<','<<after<<','<<under<<','<<hidden<<','<<skipped<<','<<bridge<<','<<incomplete<<','<<old_gap<<','<<new_gap<<','<<upper<<','<<blocked<<','<<visible_gap;
+        o<<faces<<','<<samples<<','<<before<<','<<after<<','<<under<<','<<hidden<<','<<skipped<<','<<bridge<<','<<incomplete<<','<<old_gap<<','<<new_gap<<','<<upper<<','<<blocked<<','<<visible_gap<<','<<crossings<<','<<far_probe<<','<<excess;
     }
 };
 struct Point {XZ p;double old_y,y,relative,landing;};
@@ -209,7 +221,7 @@ Count audit(const Tile& region,const Face& face,View view,int steps){
         if(a.landing<=.001 && plane.y-h>.002)++stat.bridge;
         double shift=0.;
         const double travel=std::max(.001,ray.norm());
-        const double limit=std::min(.38,std::max(.14,4.0*grid.width(a.p)/travel));
+        const double limit=std::min(.97,std::max(.18,14.0*grid.width(a.p)/travel));
         double lo=-limit,hi=limit;
         for(int iteration=0;iteration<steps;++iteration){
             const double error=plane.y+.066-h;
@@ -217,17 +229,22 @@ Count audit(const Tile& region,const Face& face,View view,int steps){
             const double denom=plane.grad.dot(ray)-dy;
             if(denom<=.0001){++stat.skipped;return;}
             if(error>0.)lo=shift;else hi=shift;
-            const double advance=std::clamp(error/denom,-.19*limit,.19*limit);
+            const double advance=std::clamp(error/denom,-.081*limit,.081*limit);
             double next=shift+advance;
             if(next<=lo || next>=hi)next=.5*(lo+hi);
+            const bool exact=std::abs(next-(shift+error/denom))<.0000005;
             const double side=std::abs(next-shift)*travel;
             shift=next;
             q=a.p-ray*shift;
             h=a.y-shift*dy;
+            const bool stop=exact&&plane.contains(q);
             plane=grid.plane(q);
             if(!plane.found){++stat.incomplete;return;}
-            if(side<.009)break;
+            if(side<.009||stop)break;
+            ++stat.crossings;
         }
+        if(std::abs(shift)>.10)++stat.far_probe;
+        if(std::abs(shift)>.50)++stat.excess;
         const double gap=plane.y-h;
         if(gap>.002){
             ++stat.hidden;
@@ -275,31 +292,49 @@ int main(int argc,char** argv){
     uint32_t header[2];read(file,header,2);
     if(std::memcmp(header,"CR01",4))return 2;
     read(file,raster.data(),raster.size());
-    std::vector<Tile> data(header[1]);
-    for(auto& t:data){
+    const int first=std::stoi(argv[3]),last=std::stoi(argv[4]);
+    if(first<0||first>last||last>=int(std::size(shots)))return 2;
+    if(!out||iterations<=0||iterations>64)return 2;
+    out<<"scene,zone,faces,samples,old_faces,new_faces,old_below,new_below,backward,solid_below,no_cell,max_old_m,max_new_m,max_above_m,blocked,max_exposed_m,resamples,wide,very_wide\n";
+    std::array<Count,std::size(shots)> totals{};
+    constexpr size_t chunk=1024;
+    // Keep only one district resident, including when the pack contains
+    // all 16 million road faces. Chunks share a single immutable raster.
+    for(unsigned j=0;j<header[1];++j){
+        Tile t{};
         read(file,t.name,24);
         uint32_t n;read(file,&n,1);
         read(file,&t.lat,1);read(file,&t.lon,1);read(file,&t.east,1);read(file,&t.north,1);
+        if(n>5000000u||t.name[23]||t.east<80000||t.north<90000)return 2;
+        if(argc>7&&std::strcmp(t.name,argv[7])){
+            file.seekg(std::streamoff(n)*sizeof(Face),std::ios::cur);
+            continue;
+        }
         t.lanes.resize(n);read(file,t.lanes.data(),n);
-    }
-    out<<"scene,zone,faces,samples,old_faces,new_faces,old_below,new_below,backward,solid_below,no_cell,max_old_m,max_new_m,max_above_m,blocked,max_exposed_m\n";
-    for(int i=std::stoi(argv[3]);i<=std::stoi(argv[4]);++i){
-        if(i<0||i>=int(std::size(shots)))return 2;
-        Count total{};
-        std::vector<Count> zones(data.size());
+        const int blocks=int((n+chunk-1)/chunk);
+        std::vector<Count> batch(blocks*std::size(shots));
 #pragma omp parallel for schedule(dynamic,1)
-        for(int j=0;j<int(data.size());++j){
-            auto& t=data[j];
-            if(argc>7&&std::strcmp(t.name,argv[7]))continue;
+        for(int job=first*blocks;job<(last+1)*blocks;++job){
+            const size_t from=size_t(job%blocks)*chunk;
+            const size_t to=std::min(from+chunk,t.lanes.size());
             Count local{};
-            for(const auto& f:t.lanes)local.add(audit(t,f,shots[i],iterations));
-            zones[j]=local;
+            for(size_t k=from;k<to;++k)local.add(audit(t,t.lanes[k],shots[job/blocks],iterations));
+            batch[job]=local;
         }
-        for(size_t j=0;j<data.size();++j){
-            if(argc>7 && std::strcmp(data[j].name,argv[7]))continue;
-            out<<i<<','<<data[j].name<<',';zones[j].print(out);out<<'\n';
-            total.add(zones[j]);
+        for(int i=first;i<=last;++i){
+            Count zone{};
+            for(int k=0;k<blocks;++k)zone.add(batch[i*blocks+k]);
+            out<<i<<','<<t.name<<',';zone.print(out);out<<'\n';
+            totals[i].add(zone);
         }
-        out.flush();std::cout<<i<<',';total.print(std::cout);std::cout<<std::endl;
+        if(j%100==0)std::cerr<<j<<" of "<<header[1]<<" districts\n";
     }
+    if(!out||!totals[first].faces)return 2;
+    bool failed=false;
+    for(int i=first;i<=last;++i){
+        const auto& t=totals[i];
+        if(t.incomplete||t.samples!=t.faces*13u||t.hidden>t.blocked)failed=true;
+        std::cout<<i<<',';t.print(std::cout);std::cout<<std::endl;
+    }
+    return failed?1:0;
 }

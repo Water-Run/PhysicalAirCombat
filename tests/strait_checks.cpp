@@ -32,6 +32,54 @@ unsigned records(std::istream& source,const std::string& tag){
     return get<std::uint32_t>(source);
 }
 
+// SG01 is optional for old atlases, mandatory for this packaged region.
+// Read each affected page as the renderer does, then check every corrected
+// vertex, including the duplicate owner at a page edge and the far atlas.
+void shore_grades(const std::string& root){
+    std::ifstream file(root+"/city/shore-grades.bin",std::ios::binary);
+    require(get<std::array<char,4>>(file)==std::array<char,4>{'S','G','0','1'},"Missing SG01");
+    for(unsigned short v:std::array<unsigned short,5>{115,21,10,8,900})
+        require(get<unsigned short>(file)==v,"Shore grade dimensions");
+    const auto count=get<unsigned>(file);
+    require(count>0 && count<=1000000,"Shore grade count");
+    Terrain ground(root+"/terrain/strait.acd");
+    const auto distant=ground.coarse();
+    struct Probe{unsigned address;float value;};
+    std::array<std::vector<Probe>,80> pages;
+    unsigned previous=0,edges=0,coarse=0;
+    for(unsigned i=0;i<count;++i){
+        const auto id=get<unsigned>(file);
+        const int before=get<std::int8_t>(file),after=get<std::int8_t>(file);
+        require(id<9001U*7201U && (i==0 || id>previous),"Shore grade index");
+        require(before<=0 && before>=-6 && after>=3 && after<=5,"Shore grade range");
+        previous=id;
+        const int x=int(id%9001U),y=int(id/9001U);
+        for(int ty=std::max(0,(y-1)/900);ty<=std::min(7,y/900);++ty)
+            for(int tx=std::max(0,(x-1)/900);tx<=std::min(9,x/900);++tx){
+                const auto offset=unsigned((y-ty*900)*901+x-tx*900);
+                pages[ty*10+tx].push_back({offset,float(after)});
+                ++edges;
+            }
+        if(x%12==0 && y%12==0){
+            require(distant[(y/12)*751+x/12]==float(after),"Incorrect far shore elevation");
+            ++coarse;
+        }
+    }
+    for(int k=0;k<80;++k){
+        if(pages[k].empty())continue;
+        const auto h=ground.region(115+k%10,21+k/10,1,1);
+        for(auto probe:pages[k])require(h[probe.address]==probe.value,"Incorrect near shore elevation");
+    }
+    require(file.peek()==std::char_traits<char>::eof() && coarse,"Missing coarse grades");
+    // The road on the seaward side of the stadium should bear on dry
+    // fill. The neighbouring retained inlet remains a water contact.
+    const Geo causeway{24.561160,118.197355,0.},inlet{24.5633333,118.1955556,0.};
+    require(ground.surface(causeway.lat,causeway.lon)>0.3 &&
+            !Floor::sample(ground,causeway).water,"Coastal road still submerged");
+    require(Floor::sample(ground,inlet).water,"Retained inlet lost");
+    std::cout<<"shore grades="<<count<<" shared="<<edges-count<<" overview="<<coarse<<'\n';
+}
+
 void water(const std::string& root){
     Terrain ground(root+"/terrain/strait.acd");
     // Two adjoining open-river edges between the Ruyi and South Gate
@@ -222,6 +270,32 @@ void road_fittings(const std::string& root){
             return cell.bounds.part==int(SolidKind::footprint);
         });
     };
+    // A branch joining another underground way is not a street opening.
+    // Verify each formerly exported jamb, wing and lintel against the
+    // live scene, retaining any nearby but distinct obstacle.
+    const auto cuts=Json::parse(std::ifstream(root+"/city/tunnel-junctions.json"));
+    std::size_t removed=0;
+    for(const auto& [name,group]:cuts.at("zones").items()){
+        std::ifstream archive(root+"/city/"+name+".blocks",std::ios::binary);
+        const auto n=records(archive,"BL01");
+        const auto origin=get<std::array<double,4>>(archive);
+        require(n==group.at("count"),"Stale tunnel verification table");
+        for(unsigned index:group.at("skip")){
+            require(index<n,"Invalid fixture index");
+            archive.seekg(40+std::streamoff(index)*40);
+            const auto v=get<std::array<float,10>>(archive);
+            require(v[9]==3. && v[7]==6.,"Tunnel removal selected a building");
+            const Geo point{origin[1]-v[1]/origin[3],origin[0]+v[0]/origin[2],v[2]+.5*v[4]};
+            scene.nearby(point,.02,cells);
+            require(std::none_of(cells.begin(),cells.end(),[](const auto& cell){
+                const auto& box=cell.bounds;
+                return box.part==int(SolidKind::footprint) && box.center.length()<.003;
+            }),"Phantom solid at a buried road junction");
+            ++removed;
+        }
+    }
+    require(removed==7*cuts.at("nodes").size() && removed>0,"Missing tunnel junction masks");
+    std::cout<<"underground ties="<<removed/7<<" suppressed fixtures="<<removed<<'\n';
     // The same vertical probe should encounter the bus platform and its
     // canopy, with a usable gap between them. Portal lintels also leave
     // the centre of the entry open.
@@ -524,6 +598,7 @@ void objects(const std::string& root){
 int main(int argc,char** argv){
     if(argc!=2)return 2;
     try {
+        shore_grades(argv[1]);
         water(argv[1]);
         islands(argv[1]);
         railways(argv[1]);

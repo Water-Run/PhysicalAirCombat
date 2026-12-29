@@ -75,6 +75,15 @@ func _directory(path:String,network:bool)->bool:
                 for stop in cut[3]:
                     if stop<last or stop>ni or int(stop)%3:return false
                     last=int(stop)
+                # A small facade page can be replaced in its entirety.
+                # It has no visible triangles, so do not enqueue an empty
+                # mesh or later request surface 0 on an empty resource.
+                var removed:=0
+                for j in range(0,cut[3].size(),2):
+                    removed+=int(cut[3][j+1])-int(cut[3][j])
+                if removed==ni:
+                    file.seek(desc.offset+desc.encoded)
+                    continue
                 desc["omit"]=cut[3]
         pages.append(desc)
         file.seek(desc.offset+desc.encoded)
