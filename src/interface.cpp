@@ -542,7 +542,9 @@ json instruments(const AircraftSlot& a) {
         const auto& pane=a.windscreen;
         auto& glass=state["windscreen"]={{"glassC",rounded(pane.glass_c,100.)},
             {"wipers",pane.fitted?pane.speed:-1},{"heatable",pane.heat_available},{"heat",pane.heat}};
+        if(pane.fitted && pane.phase!=0.)glass["phase"]=rounded(pane.phase,1.e6);
         if(pane.collected>0.){
+            glass["caughtKgM2S"]=rounded(pane.impingement,1.e7);
             glass["water"]=rounded(pane.pane[0].liquid,1.e6);
             glass["ice"]=rounded(pane.pane[0].ice,1.e6);
             glass["travel"]=rounded(pane.runoff_m,1.e5);

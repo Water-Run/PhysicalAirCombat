@@ -535,6 +535,8 @@ struct Source {
     double qbar=0.,tas=0.,alpha=0.,load=1.,mass=0.,volts=0.,agl=0.;
     double opening=0.,cabin_opening=0.,cabin_pa=0.,fire=0.,mist=0.,escape_flow=0.;
     double shear=0.,rain=0.,water_speed=0.,wet_work=0.,power_draw=0.,wheel_brake=0.;
+    double wetness=0.,ice=0.,drop_flux=-1.,wipe=0.,wipe_phase=0.;
+    int wipers=-1;
     double burn_w=0.,burn_kg_s=0.,mist_kg=0.,spray_w=0.;
     SurfaceWork surface{};
     bool retired=false,vent=true,has_wheels=false,has_fluid=false;
@@ -667,6 +669,15 @@ Source decode(const Json& pose,double now,Geo origin,const Json* state,const Med
             const auto& layer=state->at("atmosphere");
             src.rain=std::max(0.,layer.value("rain",0.));
             src.shear=layer.value("wingWindDelta",0.);
+        }
+        if(state->contains("windscreen")){
+            const auto& glass=state->at("windscreen");
+            src.wipers=glass.value("wipers",-1);
+            src.wipe=saturate(pose.value("wipe",0.));
+            src.wipe_phase=saturate(glass.value("phase",0.));
+            src.drop_flux=glass.value("caughtKgM2S",-1.);
+            src.wetness=saturate(glass.value("water",0.)/.012);
+            src.ice=saturate(glass.value("ice",0.)/.038);
         }
         src.wet_work=state->value("waterWorkJ",0.);
         if(state->value("water",false))src.water_speed=src.vel.length();
@@ -1350,13 +1361,38 @@ struct Scene::Impl {
         const double dt=prev?s.time-prev->time:0.;
         const bool moving=dt>1.e-6 && dt<.35;
         const double speed=std::sqrt(std::clamp(s.qbar/25600.,0.,2.41));
-        const double rain_flux=s.rain*(6.+s.tas);
+        // New recordings use the catch on the outside of the actual
+        // laminate. Older frames still carry weather and true airspeed.
+        const double rain_flux=s.drop_flux>=0.?s.drop_flux*36500.:s.rain*(6.+s.tas);
         const double rain=level_from_power(rain_flux,1120.);
         const double filter=std::lerp(air.cutoff(d),3470.,seal);
         for(int side=0;side<2;++side){
             const double sign=side?1.:-1.;
-            const double flux=rain*(cabin?.086+.22*seal:.104);
+            const double flux=rain*(cabin?.086+.22*seal:.104)*(1.-.27*s.wetness);
+            const auto taps=(.52+.48*(1.-s.wetness))*(1.+s.ice*.26);
+            sustain(22+side,Fracture,w*flux*.17*taps,.73+speed*.23+sign*.09,
+                    .72*sign,filter*1.96);
             sustain(10+side,Drops,w*flux,(.76+.28*speed)*(1.+.12*sign),sign*.53,filter*1.32);
+        }
+        if(cabin && moving && s.wipers>=0 && prev->wipers>=0){
+            const double travel=std::abs(s.wipe-prev->wipe);
+            const double pace=std::min(1.,travel/dt*.29);
+            if(pace>.0001 && s.volts>12.){
+                const double dry=1.-s.wetness;
+                const double contact=pace*(.33+.67*dry);
+                // The motor follows actual displacement, including the
+                // final park stroke. Rubber squeak falls away when wet.
+                sustain(24,Actuator,.013+.034*pace,.34+.142*pace,-.08,1210.);
+                sustain(24,Fracture,.176*contact,.34+.28*pace,.15,2230.);
+                sustain(24,Turbulence,.132*pace*(.54+.46*s.wetness),.43+.22*pace,-.15,2090.);
+                const double chatter=std::sin(tau*18.*s.wipe);
+                const double drag=dry*dry*std::sqrt(pace)*(1.16-.7*pace);
+                sustain(25,Rotor,.092*drag,164.+85.*pace+24.*chatter,.32,972.);
+                sustain(26,Pulse,.052*drag,317.+.063*s.tas+31.*chatter,-.47,1260.);
+                sustain(25,Drops,.119*pace*s.wetness,.39+.13*pace,.24,1760.);
+                if((prev->wipe_phase<.5 && s.wipe_phase>=.5) || prev->wipe_phase>s.wipe_phase)
+                    play(Relay,.145,.61,prev->wipe_phase<.5?-.37:.23,1640.);
+            }
         }
         if(s.retired)return;
         const double stall=model?model->critical_aoa_deg:19.;

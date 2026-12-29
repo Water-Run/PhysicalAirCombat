@@ -718,6 +718,21 @@ void weather(Scene& scene){
     const auto gust=air("airflow-gust",19200.,0.,12.);
     const auto rain=air("rain",0.,26.,0.);
     require(calm.peak==0. && rain.rms()>0. && wind.rms()>0. && !wind.same(gust),"weather field not audible");
+    auto sweep=[&](const char* key,bool dry,bool stopped){
+        return render(scene,key,[&](int i,Json& p,Observer& eye){
+            eye.inside=true;
+            const double phase=stopped?.25:std::fmod(i*.017,1.);
+            p["own"]["wipe"]=.5-.5*std::cos(phase*6.28318530718);
+            p["state"]["volts"]=stopped?0.:28.;
+            p["state"]["windscreen"]={{"wipers",2},{"phase",phase},
+                {"water",dry?0.:.011},{"caughtKgM2S",0.}};
+        },180);
+    };
+    const auto blade=sweep("rubber-dry",true,false);
+    const auto film=sweep("rubber-wet",false,false);
+    const auto held=sweep("motor-stopped",true,true);
+    require(blade.rms()>0. && film.rms()>0. && !blade.same(film) && held.peak==0.,
+            "windshield wipe did not follow drive, water or voltage");
     const auto thunder=render(scene,"thunder",[](int i,Json& p,Observer& eye){
         eye.offset={60.,0.,0.};
         if(i!=16)return;
@@ -862,6 +877,10 @@ int main(int argc,char** argv){
         Scene scene("data");
         if(argc==4 && (std::string_view(argv[3])=="--rollout" || std::string_view(argv[3])=="--height39")){
             contact_flight(scene,std::string_view(argv[3])=="--rollout",std::string_view(argv[3])=="--height39");
+            return 0;
+        }
+        if(argc==4 && std::string_view(argv[3])=="--weather"){
+            weather(scene);
             return 0;
         }
         if(argc==4 && std::string_view(argv[3])=="--runway"){
