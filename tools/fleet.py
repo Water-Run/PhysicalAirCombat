@@ -9,12 +9,12 @@ import math
 import json
 
 DATA=Path(__file__).resolve().parents[1]/"data"
-PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12")
+PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800")
 SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45., "B-1B":52.5,
        "Su-17M4":33., "Su-22M4":33.}
 FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet"}
 NO_TAIL={"mirage","firebird","charger","blackbird","nighthawk"}
-PILOT_EYE={"F-5A":[-2.744,0.,.796],"F-15C":[-6.355,0,1.361],"J-12":[-3.083,0.,.839],"J-7G":[-3.534,0,.891],"J-10A":[-4.862,0,1.061],
+PILOT_EYE={"B737-800":[-15.251,-.443,.677],"F-5A":[-2.744,0.,.796],"F-15C":[-6.355,0,1.361],"J-12":[-3.083,0.,.839],"J-7G":[-3.534,0,.891],"J-10A":[-4.862,0,1.061],
            "J-8I":[-6.338,0,1.056],"F-CK-1A":[-3.677,0,.636]}
 # Positive lift is up. The negative-alpha and post-stall branches are
 # independent. Curves are continuous beyond 90 degrees for departures.
@@ -236,7 +236,7 @@ def generate(original,power):
             x,y,z=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))["eye"]
             profile["eye_m"]=[z,x,y]
         if name=="Tu-154":profile["full_flap_deg"]=45.
-        if name=="H-6N":profile["navigation_only"]=True
+        if name in ("H-6N","B737-800"):profile["navigation_only"]=True
         profile.update(PLAYER_AERO.get(name,{}))
         original[name]=profile
     stations=json.loads((DATA/"planforms.json").read_text(encoding="utf8"))

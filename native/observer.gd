@@ -9,6 +9,8 @@ const GEO=preload("res://geo.gd")
 var config:Dictionary={}
 var current:="own"
 var previous:="own"
+var station:=0
+var last_station:=0
 var photo:=false
 var anchor:Array=[]
 var orientation:=Vector2.ZERO
@@ -27,6 +29,8 @@ func reset()->void:
     anchor.clear()
     current="own"
     previous="own"
+    station=0
+    last_station=0
     last_packet={}
 
 func options(frame:Dictionary)->Array:
@@ -67,8 +71,43 @@ func _find(rows:Array,id:String)->int:
         if rows[i].key==id:return i
     return -1
 
-func choose(scene:Node,view:int,key:String)->String:
+# A seat is an eye within the controlled aircraft, never a new
+# observation target. Keep F1 history independent of F2/F3 history.
+func seats(frame:Dictionary)->Array:
+    var out:Array=[]
+    if frame.is_empty():return out
+    var id:String=frame.own.id
+    var crew:Array=frame.state.get("crew",[])
+    var names:Array={"H-6N":["机长","副驾驶","左后工作席","右后工作席"],
+        "B737-800":["机长","副驾驶"],"B-52H":["机长","副驾驶","下层左席","下层右席","后部工作席"]}.get(id,[])
+    for i in crew.size():
+        if crew[i].get("ejected",false) or crew[i].get("lost",false):continue
+        var eye:Array=crew[i].get("eye",frame.own.get("eye",[]) if i==0 else [])
+        if eye.size()!=3:continue
+        var label:String=names[i] if i<names.size() else "驾驶员" if i==0 else "机组成员"
+        out.append({"key":"seat/"+str(i),"name":"%02d    %s    ·    %s"%[i+1,label,LABEL.short_name(id)],
+            "index":i,"label":label,"kind":"crew","eye":RIG.vec(eye)})
+    return out
+
+func select_seat(scene:Node,index:int)->String:
+    var entries:=seats(last_packet)
+    var i:=_find(entries,"seat/"+str(index))
+    if i<0 or scene.ownship.flight_deck==null:return "当前没有可用的机内观察席"
     close_list()
+    choose(scene,0,"own",true)
+    if index!=station:
+        last_station=station
+        station=index
+    scene.camera.crew_offset=entries[i].eye-scene.ownship.eye
+    return entries[i].name
+
+func choose(scene:Node,view:int,key:String,keep_station:=false)->String:
+    if view==0 and key.begins_with("seat/"):return select_seat(scene,int(key.substr(5)))
+    close_list()
+    if view==0 and not keep_station:
+        if station!=0:last_station=station
+        station=0
+        scene.camera.crew_offset=Vector3.ZERO
     var entries:=options(last_packet)
     var idx:=_find(entries,key)
     if idx<0:
@@ -93,6 +132,13 @@ func choose(scene:Node,view:int,key:String)->String:
     return entries[idx].name if idx>=0 else "事故现场"
 
 func cycle(scene:Node,view:int,step:int)->String:
+    if view==0:
+        var crew:=seats(last_packet)
+        if scene.ownship.flight_deck==null or crew.is_empty():return "当前没有可用的机内观察席"
+        var previous_slot:=_find(crew,"seat/"+str(last_station))
+        var current_slot:=maxi(0,_find(crew,"seat/"+str(station)))
+        var selected:=maxi(0,previous_slot) if step==2 else posmod(current_slot+step,crew.size())
+        return select_seat(scene,int(crew[selected].index))
     var rows:=options(last_packet)
     if rows.is_empty():return choose(scene,view,"own")
     if step==2:return choose(scene,view,previous)
@@ -170,24 +216,71 @@ func open_list(scene:Node,ui:Control,view:int)->void:
     C.full(ui,menu)
     menu.mouse_filter=Control.MOUSE_FILTER_STOP
     C.divider(menu,0.,0.,ui.size.x,ui.size.y,Color("03070c93"))
-    var x:=ui.size.x*.5-321.
-    var y:=ui.size.y*.5-268.
-    C.divider(menu,x,y,642.,536.,C.PANEL)
-    C.label(menu,"观察主体",x+26.,y+16.,550.,48.,26,C.INK,1)
-    C.button(menu,"",x+573.,y+14.,54.,52.,close_list,"ghost","close")
-    C.label(menu,"视角保持独立，操纵对象仍为本机",x+27.,y+73.,580.,34.,16,C.MUTED)
+    if view==0:
+        _seat_menu(scene,ui)
+        return
+    var active:=current
+    var choices:=options(last_packet)
+    var width:=minf(ui.size.x-32.,583.)
+    var height:=minf(ui.size.y-28.,119.+44.*clampi(choices.size(),1,9))
+    var x:=(ui.size.x-width)*.5
+    var y:=(ui.size.y-height)*.5
+    C.divider(menu,x,y,width,height,C.PANEL)
+    C.label(menu,"观察主体",x+18.,y+9.,width-72.,38.,21,C.INK,1)
+    C.button(menu,"",x+width-50.,y+6.,42.,40.,close_list,"ghost","close")
+    C.label(menu,"切换视角后，仍由你操纵本机",x+18.,y+47.,width-36.,28.,15,C.MUTED)
     var region:=ScrollContainer.new()
     region.horizontal_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
-    C.place(menu,region,x+18.,y+120.,606.,398.)
+    C.place(menu,region,x+12.,y+84.,width-24.,height-96.)
     var rows:=VBoxContainer.new()
     rows.size_flags_horizontal=Control.SIZE_EXPAND_FILL
     region.add_child(rows)
-    for entry in options(last_packet):
-        var b:=C.button(rows,entry.name,0.,0.,588.,52.,choose.bind(scene,view,entry.key),
-            "selected" if current==entry.key else "default","plane" if entry.kind=="aircraft" else "cube",17)
-        b.custom_minimum_size.y=52.
+    if choices.is_empty():
+        C.label(menu,"当前没有可用的观察席",x+18.,y+91.,width-36.,32.,17,C.MUTED)
+        return
+    for entry in choices:
+        var b:=C.button(rows,entry.name,0.,0.,width-48.,39.,choose.bind(scene,view,entry.key),
+            "selected" if active==entry.key else "default","plane" if entry.kind=="aircraft" else "cube",17)
+        b.custom_minimum_size.y=39.
         b.alignment=HORIZONTAL_ALIGNMENT_LEFT
-        if current==entry.key:b.grab_focus()
+        if active==entry.key:b.grab_focus()
+
+func _seat_menu(scene:Node,ui:Control)->void:
+    var choices:=seats(last_packet)
+    if scene.ownship.flight_deck==null:choices=[]
+    var count:=choices.size()
+    var span:=144. if count<=2 else 138.
+    var wanted:=maxf(256.,32.+span*count+4.*(count-1))
+    var width:=minf(ui.size.x-32.,wanted)
+    var height:=133. if width>=wanted else 153.
+    var x:=(ui.size.x-width)*.5
+    var y:=(ui.size.y-height)*.5
+    C.divider(menu,x,y,width,height,C.PANEL)
+    C.label(menu,"成员视角",x+16.,y+8.,119.,39.,20,C.INK,1)
+    C.label(menu,LABEL.short_name(scene.ownship.id),x+126.,y+10.,width-178.,35.,15,C.MUTED)
+    C.button(menu,"",x+width-47.,y+5.,41.,40.,close_list,"ghost","close")
+    if choices.is_empty():
+        C.label(menu,"当前没有可用的成员视角",x+16.,y+61.,width-32.,48.,16,C.MUTED)
+        return
+    var region:=ScrollContainer.new()
+    region.name="CrewSeats"
+    region.vertical_scroll_mode=ScrollContainer.SCROLL_MODE_DISABLED
+    region.follow_focus=true
+    C.place(menu,region,x+16.,y+54.,width-32.,height-68.)
+    var row:=HBoxContainer.new()
+    row.add_theme_constant_override("separation",4)
+    row.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+    region.add_child(row)
+    var selected:Button
+    for member in choices:
+        var current_seat:bool=member.index==station
+        var b:=C.button(row,"%02d  %s"%[member.index+1,member.label],0.,0.,span,57.,
+            choose.bind(scene,0,member.key),"selected" if current_seat else "default","",16)
+        b.custom_minimum_size=Vector2(span,57.)
+        b.size_flags_horizontal=Control.SIZE_EXPAND_FILL
+        b.tooltip_text=member.name
+        if current_seat:selected=b
+    if is_instance_valid(selected):selected.grab_focus()
 
 func close_list()->void:
     if is_instance_valid(menu):

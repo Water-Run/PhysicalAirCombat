@@ -643,6 +643,7 @@ func _preview(model:String,view:int,prepared:=false) -> void:
     preserve=preserve and is_instance_valid(active_scene) and active_scene==flight
     flight.reset_camera()
     flight.ownship=flight._prepare(frame.own,true)
+    flight.install_cockpit()
     if flight.ownship==null:
         _fail("找不到对应机型资源")
         return
@@ -816,6 +817,7 @@ func _fly(remote:bool)->void:
     await get_tree().process_frame
     if mode!=State.OPENING:return
     flight.ownship=flight._prepare(frame.own,true)
+    flight.install_cockpit()
     if flight.ownship==null:
         _fail("无法获取飞行员座舱")
         return

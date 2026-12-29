@@ -368,6 +368,7 @@ struct AircraftSlot {
 
     AircraftSlot(int id,int team,Control,const std::string& root,const Start&,const Mission&);
     const std::string& model() const {return initial.aircraft;}
+    Vec seat_eye(int index) const;
     Geo geo() const {return {flight.latitude_deg,flight.longitude_deg,flight.altitude_m};}
     Vec velocity() const {return {flight.east_mps,flight.climb_mps,-flight.north_mps};}
     Frame frame() const {return {flight.heading_deg,flight.pitch_deg,flight.roll_deg};}

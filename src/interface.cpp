@@ -445,6 +445,7 @@ json instruments(const AircraftSlot& a) {
             {"ejected",away},{"lost",lost},{"condition",lost?3:seat.condition()},
             {"injury",rounded(seat.injury)},{"hypoxia",rounded(seat.hypoxia)},{"authority",lost?0.:rounded(seat.authority())},
             {"incapacitated",seat.incapacitated || lost}});
+        if(a.crew_count>1)seats.back()["eye"]=vector(a.seat_eye(i));
     }
     const auto& d=a.equipment.instruments();
     const auto& warnings=a.equipment.alerts();

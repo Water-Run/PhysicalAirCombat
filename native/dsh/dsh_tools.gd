@@ -257,6 +257,8 @@ func _register_all(k: Node, scope) -> void:
 			"type": "object",
 			"properties": {
 				"camera": {"type": "integer", "description": "镜头编号 0-11"},
+				"seat": {"type": "integer", "description": "机内观察席，1 为驾驶员，2 为副驾驶，其余按机组顺序。仅切换观察眼位。"},
+				"mirrors_folded": {"type": "boolean", "description": "折叠或展开现有后视镜支架"},
 				"pause_tab": {"type": "string", "enum": ["navmap", "structure", "weather", "combat", "simulation"]},
 				"inspect_part": {"description": "在暂停部件页签选中检查的部件索引或名称（-1=整机）"},
 				"resume_flight": {"type": "boolean", "description": "设为 true 将关闭暂停并继续飞行"}
@@ -1508,8 +1510,14 @@ func _tool_set_camera_view(args: Dictionary) -> Dictionary:
 	var paused: bool = app.mode == app.State.PAUSE and is_instance_valid(app.hud) and is_instance_valid(app.hud.pause_sheet)
 	if (args.has("pause_tab") or args.has("inspect_part") or args.get("resume_flight", false)) and not paused:
 		return {"ok": false, "error": "当前没有可用的暂停面板"}
-	if args.has("camera") and not is_instance_valid(app.flight):
+	if (args.has("camera") or args.has("seat") or args.has("mirrors_folded")) and not is_instance_valid(app.flight):
 		return {"ok": false, "error": "飞行镜头未就绪"}
+	if args.has("seat"):
+		var seat := int(args.seat)-1
+		if int(args.get("camera",0))!=0 or not is_instance_valid(app.flight.ownship) or app.flight.ownship.flight_deck==null or not app.flight.observer.seats(app.flight.observer.last_packet).any(func(row):return row.index==seat):
+			return {"ok":false,"error":"指定席位不可用"}
+	if args.has("mirrors_folded") and (not is_instance_valid(app.flight.mirrors) or app.flight.mirrors.panels.is_empty()):
+		return {"ok":false,"error":"本机没有可折叠后视镜"}
 	if args.has("inspect_part"):
 		var part := _resolve_part(args.inspect_part)
 		if part == -1 and str(args.inspect_part) not in ["-1", "-1.0"]:
@@ -1521,6 +1529,11 @@ func _tool_set_camera_view(args: Dictionary) -> Dictionary:
 		var cam_idx := clampi(int(args.camera), 0, CAMERA.NAMES.size() - 1)
 		app._command("camera", float(cam_idx))
 		done.append("camera=%d(%s)" % [cam_idx, CAMERA.NAMES[cam_idx]])
+	if args.has("seat"):
+		done.append(app.flight.observer.select_seat(app.flight,int(args.seat)-1))
+	if args.has("mirrors_folded"):
+		app.flight.mirrors.set_folded(bool(args.mirrors_folded))
+		done.append("后视镜折叠" if args.mirrors_folded else "后视镜展开")
 	if is_instance_valid(app.hud) and is_instance_valid(app.hud.pause_sheet):
 		var ps = app.hud.pause_sheet
 		if args.has("pause_tab"):

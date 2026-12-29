@@ -1,64 +1,97 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Node3D
-## Physical planar reflection. For each mirror the optical camera is the
-## observer reflected about its plane. Reframing uses an off-centre frustum.
+## Reflect the current eye through each actual pane. Its carrier may be
+## fixed to the arch or ride on the moving hood. The back remains visible
+## when folded; there is no separate user-controlled reflection state.
 const MATERIAL=preload("res://shaders/mirror.gdshader")
+const LEGACY:=["MiG-29A","F-20","J-7G","F-15C"]
+const FRAMES:={
+    "F-CK-1A":["mirror support",Vector2(.106,.046),.013],
+    "Mirage-2000-5":["mirror support",Vector2(.088,.048),.014],
+    "J-8I":["mirror housing",Vector2(.113,.044),.012],
+    "J-10A":["canopy mirror",Vector2(.110,.043),.011]}
 var panels:Array[Dictionary]=[]
-var enabled:=false
+var folded:=false
+var travel:=0.
 var sequence:=0
-var dimensions:=Vector2(.107,.048)
-var position_adjust:=Vector2.ZERO
 
-func _frame_for(node:Node3D,side:float)->Node3D:
-    if node.get_meta("label","")=="mirror support" and node.position.x*side>0.:
+func _frame_for(node:Node3D,side:float,tag:String)->Node3D:
+    if node.get_meta("label","")==tag and node.position.x*side>0.:
         return node
     for child in node.get_children():
         if child is Node3D:
-            var target:=_frame_for(child,side)
+            var target:=_frame_for(child,side,tag)
             if is_instance_valid(target):return target
     return null
 
-func open(id:String) -> void:
-    var mig:=id=="MiG-29A"
-    for sign_ in [-1.,1.]:
-        # The production IDF carries the mirrors on the lifting bow.
-        var anchor:=_frame_for(get_parent(),sign_) if id=="F-CK-1A" else null
-        var center:=Vector3(.225*sign_,.048 if mig else .035,-.589 if mig else -.542)
-        var normal:=((-center).normalized()+Vector3(sign_*.153,-.052,1.).normalized()).normalized()
-        var frame:=Basis.looking_at(-normal,Vector3.UP)
+func _bracket(sign_:float,mig:bool)->Node3D:
+    # Early meshes have only a painted canopy rail. Its centre and the
+    # pair of mechanical hinge points use the original pilot coordinates.
+    var centre:=Vector3(.225*sign_,.048 if mig else .035,-.589 if mig else -.542)
+    var normal:=((-centre).normalized()+Vector3(sign_*.153,-.052,1.).normalized()).normalized()
+    var frame:=Basis.looking_at(-normal,Vector3.UP)
+    var carrier:=Node3D.new()
+    carrier.transform=Transform3D(frame,centre)
+    add_child(carrier)
+    var paint:=StandardMaterial3D.new()
+    paint.albedo_color=Color("212628")
+    paint.metallic=.52
+    paint.roughness=.46
+    var backing:=BoxMesh.new()
+    backing.size=Vector3(.113,.055,.011)
+    backing.material=paint
+    var shell:=MeshInstance3D.new()
+    shell.mesh=backing
+    shell.layers=4
+    shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    carrier.add_child(shell)
+    var support:=MeshInstance3D.new()
+    var rod:=CylinderMesh.new()
+    rod.top_radius=.005
+    rod.bottom_radius=.004
+    rod.radial_segments=9
+    rod.rings=1
+    rod.height=.068 if mig else .079
+    rod.material=paint
+    support.layers=4
+    support.mesh=rod
+    support.position=centre+Vector3(0.,.049,-.019)
+    support.rotation.x=-.61
+    add_child(support)
+    return carrier
+
+func open(id:String)->void:
+    if not panels.is_empty():return
+    var spec:Array=FRAMES.get(id,["",Vector2(.107,.048),.0061])
+    for side in [-1.,1.]:
+        var carrier:=_bracket(side,id=="MiG-29A") if id in LEGACY else _frame_for(get_parent(),side,spec[0]) if FRAMES.has(id) else null
+        if not is_instance_valid(carrier):continue
+        var dimensions:Vector2=spec[1]
+        var z:float=spec[2]
+        var pivot:=Vector3.UP*(dimensions.y*.5+.002)
+        var mechanism:Variant=carrier.get_meta("motion",{})
+        if mechanism is Dictionary and mechanism.has("aperture"):
+            var aperture:Array=mechanism.aperture
+            dimensions=Vector2(aperture[0],aperture[1])
+            z=float(mechanism.get("surface_z",z))
+            if mechanism.has("hinge"):
+                var xyz:Array=mechanism.hinge
+                pivot=Vector3(xyz[0],xyz[1],xyz[2])
         var screen:=MeshInstance3D.new()
-        screen.name="Mirror L" if sign_<0 else "Mirror R"
+        screen.name="Mirror L" if side<0 else "Mirror R"
         screen.layers=4
-        screen.transform=Transform3D(frame,center)
         var plate:=QuadMesh.new()
         plate.size=dimensions
         screen.mesh=plate
+        screen.position.z=z
         screen.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
         var coating:=ShaderMaterial.new()
         coating.shader=MATERIAL
         screen.material_override=coating
-        add_child(screen)
-        var support:=MeshInstance3D.new()
-        var rod:=CylinderMesh.new()
-        rod.top_radius=.005
-        rod.bottom_radius=.004
-        rod.radial_segments=9
-        rod.rings=1
-        rod.height=.068 if mig else .079
-        var steel:=StandardMaterial3D.new()
-        steel.albedo_color=Color("212628")
-        steel.metallic=.71
-        steel.roughness=.46
-        rod.material=steel
-        support.layers=4
-        support.mesh=rod
-        support.position=center+Vector3(0.,.024,-.019)
-        support.rotation.x=-.93
-        if is_instance_valid(anchor):
-            support.free()
-        else:add_child(support)
+        carrier.add_child(screen)
         var vp:=SubViewport.new()
-        vp.size=Vector2i(268,120) if OS.has_feature("mobile") else Vector2i(468,210)
+        var width:=256 if OS.has_feature("mobile") else 432
+        vp.size=Vector2i(width,roundi(width*dimensions.y/dimensions.x))
         vp.world_3d=get_viewport().world_3d
         vp.render_target_update_mode=SubViewport.UPDATE_DISABLED
         vp.mesh_lod_threshold=4.2
@@ -69,37 +102,39 @@ func open(id:String) -> void:
         vp.add_child(eye)
         eye.current=true
         coating.set_shader_parameter("reflection",vp.get_texture())
-        panels.append({"mirror":screen,"view":vp,"camera":eye,"material":coating,"rest":frame,"carrier":anchor})
-    visible=false
+        panels.append({"mirror":screen,"view":vp,"camera":eye,"rest":carrier.transform,
+            "carrier":carrier,"dimensions":dimensions,"hinge":pivot,"was_visible":false})
 
-func toggle(value:bool) -> void:
-    enabled=value
-    visible=value
-    for panel in panels:
-        panel.material.set_shader_parameter("enabled",enabled)
-        if not value:
-            panel.view.render_target_update_mode=SubViewport.UPDATE_DISABLED
+func set_folded(value:bool)->void:
+    folded=value
+    sequence=0
 
-func reset() -> void:
-    position_adjust=Vector2.ZERO
-    for panel in panels:panel.mirror.basis=panel.rest
+func reset()->void:
+    set_folded(false)
 
-func sync(observer:Camera3D)->void:
-    if not enabled or not is_visible_in_tree():return
+func sync(observer:Camera3D,dt:float)->void:
+    if panels.is_empty():return
+    var old:=travel
+    travel=move_toward(travel,1. if folded else 0.,clampf(dt,0.,.09)*2.85)
     sequence+=1
     for i in panels.size():
         var panel:Dictionary=panels[i]
         var surface:MeshInstance3D=panel.mirror
-        if is_instance_valid(panel.carrier):
-            surface.global_transform=panel.carrier.global_transform.translated_local(Vector3(0.,0.,.014))
+        var dimensions:Vector2=panel.dimensions
+        if old!=travel:
+            var hinge:Vector3=panel.hinge
+            var turn:=Basis(Vector3.RIGHT,-2.19*smoothstep(.0,1.,travel))
+            panel.carrier.transform=panel.rest*Transform3D(turn,hinge-turn*hinge)
         var offset:=surface.to_local(observer.global_position)
-        if offset.z<.025 or not observer.is_position_in_frustum(surface.global_position):
+        if not surface.is_visible_in_tree() or offset.z<.022 or not observer.is_position_in_frustum(surface.global_position):
+            panel.was_visible=false
             continue
         var lens:Camera3D=panel.camera
-        var basis_:Basis=surface.global_basis
+        var basis_:Basis=surface.global_basis.orthonormalized()
         lens.global_transform=Transform3D(Basis(-basis_.x,basis_.y,-basis_.z),
                             surface.to_global(Vector3(offset.x,offset.y,-offset.z)))
-        var near_:float=offset.z+.004
+        var near_:=offset.z+.004
         lens.set_frustum(dimensions.y*near_/offset.z,Vector2(offset.x,-offset.y)*near_/offset.z,near_,96000.)
-        if sequence<4 or (sequence+i)%2==0:
+        if not panel.was_visible or old!=travel or sequence<4 or (sequence+i)%2==0:
             panel.view.render_target_update_mode=SubViewport.UPDATE_ONCE
+        panel.was_visible=true

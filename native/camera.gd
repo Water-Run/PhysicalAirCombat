@@ -39,6 +39,8 @@ var receiver_velocity:=Vector3.ZERO
 var station:Array=[]
 var seat_basis:=Basis.IDENTITY
 var optics_origin:=Vector3.ZERO
+var crew_offset:=Vector3.ZERO
+var pilot_pitch:=-.186
 var dynamic:=true
 var vignetting:=0.
 var last_lag:=Vector3.ZERO
@@ -122,7 +124,7 @@ func recenter() -> void:
     distance=20.
     azimuth=0.
     match view:
-        0: elevation=-.186; fov_target=baseline_fov
+        0: elevation=pilot_pitch; fov_target=baseline_fov
         1: elevation=-.167; fov_target=49.;distance=15.9
         2: elevation=-.211;azimuth=-2.31;fov_target=37.;distance=20.4
         3: elevation=0.;fov_target=31.
@@ -499,7 +501,7 @@ func place(geo:GEO,focus:Node3D,state:Dictionary,own:Dictionary,dt:float,forced:
     seat_basis=focus.basis
     focus.inside(inside())
     if inside():
-        var eye:Vector3=focus.eye
+        var eye:Vector3=focus.eye+crew_offset
         optics_origin=focus.position+focus.basis*eye
         var offset:=Vector3(.124*sin(-smooth_head.x),.0,.071-absf(smooth_head.x)*.019)
         if view==4:

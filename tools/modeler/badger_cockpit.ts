@@ -210,12 +210,22 @@ export function flightCrew(parent:T.Group,p:BadgerPaint,inside:boolean){
     const station=group(root,idx===0?"captain":"second pilot",[lateral,0,z]);
     chair(station,p,inside,idx===0);
     const back=group(root,"rear station",[lateral,0,z+1.31]);
-    chair(back,p,false);
+    chair(back,p,inside);
     box(back,p.console,[0,.175,-.633],[.788,.142,.319],.02);
     box(back,p.trim,[0,.502,-.682],[.764,.493,.108],.029);
     for(const flank of [-1,1]){
       box(back,p.carbon,[flank*.179,.534,-.615],[.329,.273,.057],.014);
       box(back,p.dark,[flank*.179,.534,-.583],[.283,.236,.01],.006);
+      if(inside){
+        // Repeater arrangement is an estimate. The pages use actual
+        // aircraft state, including the power dependency.
+        const page=named(color("#131917",.363,.097),flank<0?"checks":"alpha_g");
+        rect(back,page,[flank*.179,.534,-.576],.235,.232);
+        for(const k of [-1,1])for(let j=0;j<6;j++){
+          box(back,p.rim,[flank*.179+k*.13,.443+j*.034,-.575],[.013,.022,.01],.002);
+          box(back,p.pale,[flank*.179+k*.13,.443+j*.034,-.569],[.007,.002,.001]);
+        }
+      }
       for(let j=-2;j<=2;j++){
         box(back,p.rim,[flank*.179+j*.057,.359,-.613],[.044,.026,.025],.004);
       }

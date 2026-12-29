@@ -410,7 +410,7 @@ def validate_service(profiles):
     Unfinished models may have no service data. The companion models
     mirror the aircraft exercised in native/tests/workflow.gd.
     """
-    required = set(fleet.PLAYERS) | {"B737-800", "F-5A", "J-12", "Trident-1E", "Tu-154", "A340-313", "B-52H", "Lightning-F6"}
+    required = set(fleet.PLAYERS) | {"F-5A", "Trident-1E", "Tu-154", "A340-313", "B-52H", "Lightning-F6"}
     missing = required - {name for name, model in profiles.items() if "service" in model}
     if missing:
         raise ValueError("Missing flight-hour reference in data/service.json for " + ", ".join(sorted(missing)))

@@ -85,6 +85,11 @@ func _initialize()->void:
     key(r,KEY_F12,false)
     check(events==["view_next_2","view_prev_1","view_list_11"],"entity modifiers "+str(events))
     events.clear()
+    for flags in [[false,true],[true,false],[true,true]]:
+        key(r,KEY_F1,true,flags[0],flags[1])
+        key(r,KEY_F1,false)
+    check(events==["view_next_0","view_prev_0","view_list_0"],"crew seat modifiers "+str(events))
+    events.clear()
     for code in [KEY_SHIFT,KEY_CTRL,KEY_ALT,KEY_META,KEY_CAPSLOCK,KEY_NUMLOCK,KEY_SCROLLLOCK]:
         var modifier:=InputEventKey.new()
         modifier.keycode=code

@@ -209,6 +209,48 @@
       "touchdown": 30.162
     }
   ],
+  "J-12": [
+    {
+      "drogue": 0.0,
+      "launch": 0.2,
+      "open": 1.577,
+      "release": 0.402,
+      "rise": 20.264,
+      "touchdown": 5.87
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.204,
+      "open": 1.179,
+      "release": 0.36,
+      "rise": 12.643,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.135,
+      "open": 2.258,
+      "release": 1.123,
+      "rise": 14.683,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.16,
+      "open": -1.0,
+      "release": -1.0,
+      "rise": 12.679,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.194,
+      "open": -1.0,
+      "release": 0.412,
+      "rise": 0.0,
+      "touchdown": 29.19
+    }
+  ],
   "J-7G": [
     {
       "drogue": 0.0,

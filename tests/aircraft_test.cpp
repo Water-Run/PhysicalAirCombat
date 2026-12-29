@@ -53,7 +53,13 @@ void initial_pack() {
     const auto* badger=registry.find("H-6N");
     check(badger && badger->seat==Seat::player && badger->modes==bit(Mode::navigation),
           "H-6N navigation seat");
-    for (const char* id : {"F-5E", "MiG-21bis", "F-104G", "C-130H", "B737-800", "Trident-1E", "Tu-154", "B-52H", "Lightning-F6"}) {
+    const auto* transport=registry.find("B737-800");
+    check(transport && transport->seat==Seat::player && transport->modes==bit(Mode::navigation),
+          "737-800 civil captain seat");
+    const auto* gale=registry.find("J-12");
+    check(gale && gale->seat==Seat::player && gale->modes==(bit(Mode::navigation)|bit(Mode::seeker)),
+          "Nanchang optical seat without a radar");
+    for (const char* id : {"F-5E", "MiG-21bis", "F-104G", "C-130H", "Trident-1E", "Tu-154", "B-52H", "Lightning-F6"}) {
         const auto* ai = registry.find(id);
         check(ai && ai->seat == Seat::ai_only && ai->modes == 0, "missing AI-only seat");
         rejects([&] { ModePanel panel(*ai); }, "player can enter an AI aircraft");

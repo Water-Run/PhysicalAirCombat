@@ -387,7 +387,7 @@ func _fighter_route(ID:String)->void:
     if not qa.ensure(h.model==ID and app.selection.aircraft==ID and h.page.get_node("PilotAircraft").text==("歼-10A 猛龙" if firebird else N.title(ID)),"pilot/model title mismatch"):return
     var current:Button=h.page.find_child(ID,true,false)
     if not qa.ensure(current!=null and current.tooltip_text==N.full_name(ID),"aircraft strip missing"):return
-    if ID=="H-6N" and not qa.ensure(h.page.has_node("NavigationFit") and app.selection.loadout==3,"navigation-only plan"):return
+    if ID in ["H-6N","B737-800"] and not qa.ensure(h.page.has_node("NavigationFit") and app.selection.loadout==3,"navigation-only plan"):return
     await _shot(prefix+"home",15)
     var eye:Camera3D=app.flight.camera
     var craft:Node3D=app.flight.ownship
@@ -470,7 +470,8 @@ func _fighter_route(ID:String)->void:
     h.shelf.render()
     h._pick_entry("air/"+ID)
     var guide=h.reader.get_node("AircraftGuide")
-    var expected:=[2,4] if ID=="J-12" else [2,3,4]
+    var expected:=[2,4] if ID=="J-12" else [2,3] if ID=="B737-800" else [2,3,4]
+    if ID=="B737-800" and not qa.ensure(not guide.links.has(4) and guide.links.get(3)=="weatherRadar","fixed seats and weather radar"):return
     if not qa.ensure(guide.stage.rig.id==ID and guide.links.has(3)==(ID!="J-12") and
         expected.all(func(k):return guide.links.has(k)),ID+" equipment links"):return
     await _shot(prefix+"guide",9)
@@ -479,7 +480,9 @@ func _fighter_route(ID:String)->void:
         guide.show_section(index)
         guide.follow.emit("wiki/"+target)
         var article=h.reader.get_node("WikiPage")
-        if not qa.ensure(article.get("specimen")!=null and article.specimen.parts>0,"missing "+ID+" device "+target):return
+        if target=="weatherRadar":
+            if not qa.ensure(article!=null and h.wiki.articles.has(target),"weather radar article"):return
+        elif not qa.ensure(article.get("specimen")!=null and article.specimen.parts>0,"missing "+ID+" device "+target):return
         await _shot(prefix+target)
         article.follow.emit("back")
         guide=h.reader.get_node("AircraftGuide")
@@ -500,8 +503,12 @@ func _fighter_route(ID:String)->void:
     var deck=app.flight.ownship.flight_deck
     if not qa.ensure(deck!=null,"missing cockpit"):return
     if ID=="H-6N":
-        if not qa.ensure(deck.badger_panel and deck.metric and deck.displays.size()==8 and deck.needles.size()==8,"two flight stations"):return
+        if not qa.ensure(deck.badger_panel and deck.metric and deck.displays.size()==12 and deck.needles.size()==8,"two flight stations"):return
         if not qa.ensure(app.frame.state.crew.size()==4 and app.frame.own.motors.size()==2,"Badger crew and engine channels"):return
+    elif ID=="B737-800":
+        if not qa.ensure(deck.transport_panel and deck.collimator==null and deck.displays.size()==10 and
+                deck.needles.size()==5 and not app.frame.own.escape.available and app.frame.state.crew.size()==2,
+                "737 NG flight deck"):return
     elif ID=="J-12":
         if not qa.ensure(deck.nanchang_panel and deck.metric and deck.instrument.chinese and
             deck.displays.size()==2 and deck.needles.size()==14 and deck.collimator!=null,
@@ -517,6 +524,53 @@ func _fighter_route(ID:String)->void:
     if not qa.ensure(app.frame.own.motors.size()==app.home.charts[ID].engine_count,ID+" engine count"):return
     app._command("camera",0.)
     await _shot(prefix+"cockpit",16)
+    var mirrors=app.flight.mirrors
+    if ID in ["B737-800","H-6N","B-52H"]:
+        var crew:Array=app.frame.state.crew
+        var observer=app.flight.observer
+        if not qa.ensure(observer.seats(app.frame).size()==crew.size() and crew.size()>1,"co-pilot list"):return
+        if not qa.ensure(mirrors.panels.is_empty(),"unfitted mirror"):return
+        var slot:=int(app.frame.slot)
+        for step in range(1,crew.size()+1):
+            app.driver.button("view_next_0")
+            var selected:=step%crew.size()
+            var xyz:Array=crew[selected].eye
+            var expected_eye:=Vector3(xyz[0],xyz[1],xyz[2])
+            if not qa.ensure(observer.station==selected and observer.current=="own" and
+                    slot==app.frame.slot and app.flight.camera.view==0 and
+                    (app.flight.camera.crew_offset+app.flight.ownship.eye).distance_to(expected_eye)<.0001,
+                    "seat shift "+str(selected)):return
+            if selected>0:await _shot(prefix+"crew-"+str(selected),8)
+        app.driver.button("view_prev_0")
+        if not qa.ensure(observer.station==crew.size()-1,"previous seat"):return
+        app.driver.button("view_last_0")
+        if not qa.ensure(observer.station==0,"last seat"):return
+        app.driver.button("view_list_0")
+        if not qa.ensure(is_instance_valid(observer.menu),"no crew selection list"):return
+        await _shot(prefix+"crew-list",4)
+        observer.close_list()
+        var command:Dictionary=await app.dsh.commands.line("Set-CameraView -Seat 2")
+        if not qa.ensure(command.ok and observer.station==1,"seat console "+str(command)):return
+        var wrong:Dictionary=await app.dsh.commands.line("Set-CameraView -Seat 99")
+        if not qa.ensure(not wrong.ok and observer.station==1,"invalid crew switch"):return
+        app._command("camera",0.)
+        if not qa.ensure(observer.station==0 and app.flight.camera.crew_offset.is_zero_approx(),"primary seat"):return
+    elif ID!="J-12":
+        if not qa.ensure(mirrors.panels.size()==2 and not mirrors.folded,"default mirror pair "+ID):return
+        var mirror:Dictionary=mirrors.panels[0]
+        var x0:Transform3D=mirror.carrier.transform
+        app.driver.button("mirrors")
+        for _i in 90:
+            await app.get_tree().process_frame
+            if mirrors.travel>=1.:break
+        if not qa.ensure(mirrors.folded and mirrors.travel>=.99 and mirror.mirror.is_visible_in_tree() and
+                x0.basis.z.dot(mirror.carrier.transform.basis.z)<0.,"mirror housing did not fold"):return
+        await _shot(prefix+"mirrors-folded",4)
+        app.driver.button("reset_mirror")
+        for _i in 90:
+            await app.get_tree().process_frame
+            if mirrors.travel<=.0:break
+        if not qa.ensure(not mirrors.folded and x0.is_equal_approx(mirror.carrier.transform),"mirror deployment"):return
     app._command("camera",2.)
     await _shot(prefix+"airborne",14)
     app._command("pause")

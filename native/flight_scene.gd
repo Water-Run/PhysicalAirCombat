@@ -102,8 +102,10 @@ func open(root:String,packet:Dictionary,options:Dictionary,preferences:Dictionar
         add_child(airport)
         airport.open(fields[i],air.surface,i==field_index,int(config.get("weather",1)))
         airports.append(airport)
+    camera.crew_offset=Vector3.ZERO
     ownship=_prepare(packet.own,true)
     if ownship==null:return false
+    install_cockpit()
     fx.open(air.surface,quality,air.volume)
     add_child(precipitation)
     add_child(burn_sites)
@@ -173,14 +175,27 @@ func _equipment()->void:
     sunshield.visible=false
     camera.add_child(sunshield)
 
+# Initial setup, switching the selected aircraft and loading a replay
+# all construct their own rig. Bind the observation hardware to that rig.
+func install_cockpit()->void:
+    camera.crew_offset=Vector3.ZERO
+    if ownship==null:return
+    camera.pilot_pitch=-.318 if ownship.id=="B737-800" else -.236 if ownship.id=="B-52H" else -.186
+    mirrors=null
+    if ownship.flight_deck!=null:
+        if ownship.flight_deck.has_node("Mirrors"):
+            mirrors=ownship.flight_deck.get_node("Mirrors")
+            return
+        mirrors=preload("res://mirrors.gd").new()
+        mirrors.name="Mirrors"
+        ownship.flight_deck.add_child(mirrors)
+        mirrors.open(ownship.id)
+
 func cockpit_control(key:String)->void:
     if ownship==null or ownship.flight_deck==null:return
     if key in ["mirrors","reset_mirror"]:
-        if not is_instance_valid(mirrors):
-            mirrors=preload("res://mirrors.gd").new()
-            ownship.flight_deck.add_child(mirrors)
-            mirrors.open(ownship.id)
-        if key=="mirrors":mirrors.toggle(not mirrors.enabled)
+        if not is_instance_valid(mirrors) or mirrors.panels.is_empty():return
+        if key=="mirrors":mirrors.set_folded(not mirrors.folded)
         else:mirrors.reset()
     if key=="visor":sunshield.visible=not sunshield.visible
     if key=="lamp":handlight.visible=not handlight.visible
@@ -313,12 +328,13 @@ func reset_effects()->void:
     fixed_view=false
     last_tick=-1
 
-static func cockpit_available(p:Dictionary,s:Dictionary)->bool:
+static func cockpit_available(p:Dictionary,s:Dictionary,station:=0)->bool:
     if int(p.end)==6 or p.get("escape",{}).get("launched",false):return false
     for item in p.get("damage",[]):
         if int(item.id)==1 and (item.detached or item.get("health",1.)<=.01):return false
     var crew:Array=s.get("crew",[])
-    return crew.is_empty() or (not crew[0].get("lost",false) and not crew[0].get("ejected",false))
+    return (crew.is_empty() and station==0) or (station>=0 and station<crew.size() and
+        not crew[station].get("lost",false) and not crew[station].get("ejected",false))
 
 func landscape(seconds:float,time:float,solar_time:float)->void:
     air.adapt(seconds)
@@ -376,7 +392,11 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wal
         geo.anchor_cell(p.position)
     var discontinuity:bool=last_tick<0 or frame.tick<last_tick or frame.tick-last_tick>300
     if int(p.end)!=6 and fixed_view:reset_camera()
-    if camera.inside() and not cockpit_available(p,s):switch(1)
+    if camera.inside() and not cockpit_available(p,s,observer.station):
+        if cockpit_available(p,s):
+            observer.station=0
+            camera.crew_offset=Vector3.ZERO
+        else:switch(1)
     ownship.inside(camera.inside())
     _airplane(p,s,time)
     var seen:={}
@@ -394,7 +414,7 @@ func present(frame:Dictionary,seconds:float,packet:String,enable_audio:=true,wal
     if target>=0 and not seen.has(target):target=-1
     present_camera(frame,input_dt,dt,discontinuity)
     landscape(seconds,time,s.get("environmentTime",time))
-    if is_instance_valid(mirrors) and camera.inside():mirrors.sync(camera)
+    if is_instance_valid(mirrors):mirrors.sync(camera,input_dt if input_dt>0. else dt)
     deck_sun.visible=camera.inside()
     deck_fill.visible=camera.inside()
     if camera.inside():

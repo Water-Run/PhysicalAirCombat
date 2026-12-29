@@ -14,6 +14,7 @@ import {DragonFinish} from "./firebird_finish";
 import {FirebirdCockpit} from "./firebird_cockpit";
 import {Eagle} from "./eagle";
 import {Boeing} from "./boeing";
+import {NgFlightDeck} from "./ng_deck";
 import {Badger,BadgerCockpit} from "./badger";
 import {Stratofortress} from "./strato";
 import {Lightning} from "./lightning";
@@ -160,6 +161,10 @@ export function bakeSelected(entries:string[]) {
     const pose=parked();pose.compression=[0,0,0];pose.nozzle=[.846153846,.846153846];
     plane.pose(pose);
     bake("J-12",plane.root,plane.parts,plane.eye);
+  }
+  if(!entries.length||entries.includes("B737-800.pit")){
+    const deck=new NgFlightDeck();
+    bake("B737-800.pit",deck.root,[],[0,0,0]);
   }
   if(!entries.length||entries.includes("J-12.pit")){
     const cabin=new NanchangCockpit();

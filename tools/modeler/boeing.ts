@@ -166,7 +166,7 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
 
 export class Boeing {
   readonly root=new T.Group();
-  readonly eye:V=[0,spec.eye_m[2],spec.eye_m[0]];
+  readonly eye:V=[spec.eye_m[1],spec.eye_m[2],spec.eye_m[0]];
   readonly parts:T.Group[]=[];
   readonly paint=new Paints("B737-800");
   readonly animate:Animate[]=[];
@@ -202,7 +202,7 @@ export class Boeing {
     const chin=loft(fore,p.plain,[...skin(joint,-14.91),rim],48,[Math.PI*.5,Math.PI*1.5]);
     openWell(chin,[[-.421,-2.30,-15.423],[.421,-1.05,-13.333]],true);
     const fSkin=loft(fore,p.body,[rim,...skin(-14.39,foreSeam)],96,arc,[0,0,0],limits);
-    this.flightDeckShell(joint,endDeck);
+    boeingShell(fore,p,joint,endDeck);
     const cSkin=loft(center,p.body,skin(foreSeam,aftSeam),96,arc,[0,0,0],limits);
     const aftSkin=loft(aft,p.body,skin(aftSeam,20.20),96,arc,[0,0,0],limits);
     const windows:Window[]=[];
@@ -334,97 +334,6 @@ export class Boeing {
     const topB=bulb(center,p.port,[0,1.91,-1.8],[.08,.09,.13],10);topB.userData.live=true;
     const botB=bulb(center,p.port,[0,-2.19,.8],[.08,.09,.13],10);botB.userData.live=true;
 
-  }
-  flightDeckShell(start:number,end:number){
-    const p=this.paint,deck=this.parts[1],frames=group(deck,"flight deck glazing");
-    const enamel=color("#d3dade",.405,.21),seal=color("#202936",.515,.18);
-    const rim=station(ribs,end);
-    // All the surrounding skin terminates at the sill and brow. The
-    // straight mullions meet those same vertices, with no curved panel
-    // hiding underneath the glass. Keep the seam on the plane of symmetry.
-    for(const side of [-1,1]){
-      const atEnd=(angle:number)=>sectionPoint(rim,side*angle);
-      const sill:V[]=[[0,.448,-16.566],[side*.783,.321,-16.082],
-                      [side*1.046,.163,-15.606],atEnd(1.151)];
-      const brow:V[]=[[0,.842,-16.131],[side*.689,.831,-15.766],
-                      [side*.951,.846,-15.334],atEnd(.86)];
-      const arc=(z:number,angle:number)=>sectionPoint(station(ribs,z),side*angle);
-      const mix=(a:V,b:V,u:number):V=>[lerp(a[0],b[0],u),lerp(a[1],b[1],u),lerp(a[2],b[2],u)];
-      // Sample a continuous upper or lower stringer and ease its offsets
-      // into the elliptical barrel. Never span a window with triangles.
-      for(const upper of [false,true]){
-        const row=upper?brow:[arc(start,0),...sill];
-        const pos:number[]=[],uv:number[]=[],idx:number[]=[];
-        const ny=26;
-        for(let i=0;i<row.length-1;i++)for(let j=i?1:0;j<=12;j++){
-          const target=mix(row[i],row[i+1],j/12),z=target[2];
-          const r=station(ribs,z),cy=.5*(r[2]+r[3]),ry=.5*(r[3]-r[2]);
-          const edge=upper?Math.asin(Math.pow(clamp(Math.abs(target[0])/r[1]),1/r[5])):
-                            Math.acos(Math.pow(clamp((target[1]-cy)/ry),1/r[5]));
-          const initial=upper?0:Math.PI*.5;
-          const [x0,y0]=sectionPoint(r,side*edge);
-          for(let k=0;k<=ny;++k){
-            const t=k/ny,theta=lerp(initial,edge,t);
-            const q=sectionPoint(r,side*theta);
-            q[0]+=(target[0]-x0)*t*t;
-            q[1]+=(target[1]-y0)*t*t;
-            const n=pos.length/3;
-            pos.push(...q);uv.push((z-limits[0])/39.47,.5-side*theta/tau);
-            if(n>ny&&k>0){
-              const a=n-ny-1;
-              if(upper===(side>0))idx.push(a-1,n-1,n,a-1,n,a);
-              else idx.push(a-1,n,n-1,a-1,a,n);
-            }
-          }
-        }
-        mesh(deck,surface(pos,uv,idx),p.plain);
-      }
-      // Blend the straight rear edge of No. 3 with the round pressure shell.
-      for(let k=0;k<10;k++){
-        const u=k/10,v=(k+1)/10;
-        quad(frames,enamel,[atEnd(lerp(1.151,.86,u)),atEnd(lerp(1.151,.86,v)),
-                            mix(sill[3],brow[3],v),mix(sill[3],brow[3],u)]);
-      }
-      for(let n=0;n<3;++n){
-        const boundary=[sill[n],brow[n],brow[n+1],sill[n+1]];
-        const center=new T.Vector3();
-        for(const v of boundary)center.add(new T.Vector3(...v).multiplyScalar(.25));
-        const a=new T.Vector3(...boundary[2]).sub(new T.Vector3(...boundary[0]));
-        const b=new T.Vector3(...boundary[3]).sub(new T.Vector3(...boundary[1]));
-        const normal=a.cross(b).normalize();
-        const forward=normal.dot(new T.Vector3(side,.65,-.65))>0;
-        const inside=(u:V,ratio:number):V=>{
-          const q=new T.Vector3(...u).sub(center).multiplyScalar(ratio);
-          q.addScaledVector(normal,-normal.dot(q));return q.add(center).toArray();
-        };
-        const gasket=boundary.map(v=>inside(v,.911));
-        const light=boundary.map(v=>inside(v,.877));
-        for(let j=0;j<4;j++){
-          const k=(j+1)%4;
-          quad(frames,enamel,[boundary[j],boundary[k],gasket[k],gasket[j]]);
-          quad(frames,seal,[gasket[j],gasket[k],light[k],light[j]]);
-          if(n===0)for(let r=1;r<=9;r++){
-            const pt=mix(boundary[j],boundary[k],r/10);
-            bulb(frames,p.steel,mix(pt,inside(pt,.91),.53),[.004,.004,.004],6);
-          }
-        }
-        const pane=group(frames,"flat pane "+(side<0?"L":"R")+String(n+1));
-        if(!forward)light.reverse();
-        quad(pane,p.glass,[light[0],light[1],light[2],light[3]]);
-        if(n===0){
-          const wiper=group(deck,"windshield wiper");
-          const foot=(fraction:number)=>mix(mix(sill[0],sill[1],fraction),mix(brow[0],brow[1],fraction),.129);
-          const outside=(x:number):V=>{
-            const q=inside(foot(x),1.);
-            q[1]+=.015;q[2]-=.02;return q;
-          };
-          const pivot=arc(-16.624,.58);
-          rod(wiper,p.black,pivot,outside(.61),.014,.009);
-          rod(wiper,p.rubber,outside(.092),outside(.863),.009,.009,9);
-          bulb(wiper,p.steel,pivot,[.028,.026,.028],10);
-        }
-      }
-    }
   }
   cabin(){
     const p=this.paint,flight=group(this.parts[1],"flight deck");
@@ -766,3 +675,109 @@ export class Boeing {
     }
   }
 }
+
+export function boeingShell(deck:T.Group,p:Paints<"B737-800">,start:number,end:number,internal=false){
+    const frames=group(deck,"flight deck glazing");
+    const pane_glass=p.glass.clone();
+    if(internal)pane_glass.opacity=.055;
+    const enamel=color("#d3dade",.405,.21),seal=color("#202936",.515,.18);
+    const rim=station(ribs,end);
+    if(internal){
+      enamel.color.set("#98a1aa");
+      seal.color.set("#13171b");
+    }
+    // All the surrounding skin terminates at the sill and brow. The
+    // straight mullions meet those same vertices, with no curved panel
+    // hiding underneath the glass. Keep the seam on the plane of symmetry.
+    for(const side of [-1,1]){
+      const atEnd=(angle:number)=>sectionPoint(rim,side*angle);
+      const sill:V[]=[[0,.448,-16.566],[side*.783,.321,-16.082],
+                      [side*1.046,.163,-15.606],atEnd(1.151)];
+      const brow:V[]=[[0,.842,-16.131],[side*.689,.831,-15.766],
+                      [side*.951,.846,-15.334],atEnd(.86)];
+      const arc=(z:number,angle:number)=>sectionPoint(station(ribs,z),side*angle);
+      const mix=(a:V,b:V,u:number):V=>[lerp(a[0],b[0],u),lerp(a[1],b[1],u),lerp(a[2],b[2],u)];
+      // Sample a continuous upper or lower stringer and ease its offsets
+      // into the elliptical barrel. Never span a window with triangles.
+      for(const upper of [false,true]){
+        const row=upper?brow:[arc(start,0),...sill];
+        const pos:number[]=[],uv:number[]=[],idx:number[]=[];
+        const ny=26;
+        for(let i=0;i<row.length-1;i++)for(let j=i?1:0;j<=12;j++){
+          const target=mix(row[i],row[i+1],j/12),z=target[2];
+          const r=station(ribs,z),cy=.5*(r[2]+r[3]),ry=.5*(r[3]-r[2]);
+          const edge=upper?Math.asin(Math.pow(clamp(Math.abs(target[0])/r[1]),1/r[5])):
+                            Math.acos(Math.pow(clamp((target[1]-cy)/ry),1/r[5]));
+          const initial=upper?0:Math.PI*.5;
+          const [x0,y0]=sectionPoint(r,side*edge);
+          for(let k=0;k<=ny;++k){
+            const t=k/ny,theta=lerp(initial,edge,t);
+            const q=sectionPoint(r,side*theta);
+            q[0]+=(target[0]-x0)*t*t;
+            q[1]+=(target[1]-y0)*t*t;
+            const n=pos.length/3;
+            pos.push(...q);uv.push((z-limits[0])/39.47,.5-side*theta/tau);
+            if(n>ny&&k>0){
+              const a=n-ny-1;
+              if(upper===(side>0))idx.push(a-1,n-1,n,a-1,n,a);
+              else idx.push(a-1,n,n-1,a-1,a,n);
+            }
+          }
+        }
+        mesh(deck,surface(pos,uv,idx),p.plain);
+      }
+      // Blend the straight rear edge of No. 3 with the round pressure shell.
+      for(let k=0;k<10;k++){
+        const u=k/10,v=(k+1)/10;
+        quad(frames,enamel,[atEnd(lerp(1.151,.86,u)),atEnd(lerp(1.151,.86,v)),
+                            mix(sill[3],brow[3],v),mix(sill[3],brow[3],u)]);
+      }
+      for(let n=0;n<3;++n){
+        const boundary=[sill[n],brow[n],brow[n+1],sill[n+1]];
+        const center=new T.Vector3();
+        for(const v of boundary)center.add(new T.Vector3(...v).multiplyScalar(.25));
+        const a=new T.Vector3(...boundary[2]).sub(new T.Vector3(...boundary[0]));
+        const b=new T.Vector3(...boundary[3]).sub(new T.Vector3(...boundary[1]));
+        const normal=a.cross(b).normalize();
+        const forward=normal.dot(new T.Vector3(side,.65,-.65))>0;
+        const inside=(u:V,ratio:number):V=>{
+          const q=new T.Vector3(...u).sub(center).multiplyScalar(ratio);
+          q.addScaledVector(normal,-normal.dot(q));return q.add(center).toArray();
+        };
+        const gasket=boundary.map(v=>inside(v,.911));
+        const light=boundary.map(v=>inside(v,.877));
+        for(let j=0;j<4;j++){
+          const k=(j+1)%4;
+          quad(frames,enamel,[boundary[j],boundary[k],gasket[k],gasket[j]]);
+          quad(frames,seal,[gasket[j],gasket[k],light[k],light[j]]);
+          if(n===0)for(let r=1;r<=9;r++){
+            const pt=mix(boundary[j],boundary[k],r/10);
+            bulb(frames,p.steel,mix(pt,inside(pt,.91),.53),[.004,.004,.004],6);
+          }
+        }
+        if(internal){
+          for(let j=0;j<4;j++){
+            const k=(j+1)%4;
+            const a=boundary[j],b=boundary[k];
+            const edge=(point:V):V=>[.99*point[0],point[1]-.002,point[2]+.006];
+            rod(frames,enamel,edge(a),edge(b),.022,.023,14);
+          }
+        }
+        const pane=group(frames,"flat pane "+(side<0?"L":"R")+String(n+1));
+        if(!forward)light.reverse();
+        quad(pane,pane_glass,[light[0],light[1],light[2],light[3]]);
+        if(n===0){
+          const wiper=group(deck,"windshield wiper");
+          const foot=(fraction:number)=>mix(mix(sill[0],sill[1],fraction),mix(brow[0],brow[1],fraction),.129);
+          const outside=(x:number):V=>{
+            const q=inside(foot(x),1.);
+            q[1]+=.015;q[2]-=.02;return q;
+          };
+          const pivot=arc(-16.624,.58);
+          rod(wiper,p.black,pivot,outside(.61),.014,.009);
+          rod(wiper,p.rubber,outside(.092),outside(.863),.009,.009,9);
+          bulb(wiper,p.steel,pivot,[.028,.026,.028],10);
+        }
+      }
+    }
+  }

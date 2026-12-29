@@ -15,6 +15,8 @@ Vec crew_eye(const Airframe& type,int seat){
     if(type.id=="H-6N"){
         point.x=(seat%2?1.:-1.)*std::abs(type.eye.x);
         point.z+=(seat/2)*1.31;
+    }else if(type.id=="B737-800"){
+        point.x=-point.x;
     }else if(type.id=="B-52H"){
         if(seat==1)point.x=-point.x;
         else if(seat==4)point={0.,1.035,-14.146};
@@ -30,6 +32,10 @@ double move(double x,double target,double speed) {
     return x+std::clamp(target-x,-speed*fixed_dt,speed*fixed_dt);
 }
 } // namespace
+
+Vec AircraftSlot::seat_eye(int index) const{
+    return crew_eye(spec,index>=0 && index<crew_count?index:0);
+}
 
 AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string& root,
                            const Start& start,const Mission& mission)
@@ -241,7 +247,7 @@ void AircraftSlot::condition_crew(){
         auto& person=i?additional_crew[i-1]:structure.pilot();
         person.exposure_step(submerged,nose_section.fire);
         if(i==0)continue;
-        const auto rot=f.angular_accel.cross(crew_eye(spec,i)-f.mass_center);
+        const auto rot=f.angular_accel.cross(seat_eye(i)-f.mass_center);
         additional_crew[i-1].update(f.nz+rot.y/gravity);
     }
     for(int id=0;id<part_count;++id){
@@ -557,7 +563,7 @@ void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
     for(int i=0;i<crew_count;++i){
         if(i==0 && escape.launched)continue;
         auto& person=i?additional_crew[i-1]:structure.pilot();
-        const auto eye=crew_eye(spec,i);
+        const auto eye=seat_eye(i);
         const Vec seat=eye+Vec{0.,-.37,.045};
         const double distance=(point-eye).length()/extent;
         const double chassis=(part==Nose?1.:path)/(1.+distance*distance);

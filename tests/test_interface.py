@@ -263,6 +263,23 @@ class Contract(unittest.TestCase):
         self.assertGreater(other["seat"]["mass"],0)
         self.assertNotIn("seat",self.sim.request("stand",config={"aircraft":"A340-313","loadout":3}))
 
+    def test_new_transport_seats(self):
+        for model, count in (("B737-800",2),("H-6N",4)):
+            start=self.sim.start(aircraft=model,scenario=0,loadout=3)
+            crew=start["state"]["crew"]
+            self.assertEqual(len(crew),count)
+            self.assertEqual(crew[0]["eye"],start["own"]["eye"])
+            self.assertLess(crew[0]["eye"][0],0.)
+            self.assertAlmostEqual(-crew[0]["eye"][0],crew[1]["eye"][0])
+            self.assertEqual(len({tuple(person["eye"]) for person in crew}),count)
+            if model=="B737-800":
+                self.assertFalse(start["own"]["escape"]["available"])
+                self.assertNotIn("seat",self.sim.request("stand",config=dict(aircraft=model,loadout=3)))
+                self.assertAlmostEqual(crew[1]["eye"][2],-15.251,places=3)
+                cold=self.sim.start(aircraft=model,scenario=1,loadout=3)
+                self.assertFalse(cold["state"]["powered"])
+                self.assertTrue(cold["state"]["wow"])
+
     def test_nanchang_pair(self):
         base = dict(aircraft="J-12",loadout=0)
         fit = self.sim.request("loadout",config=base)
@@ -713,7 +730,7 @@ class Contract(unittest.TestCase):
                 self.assertGreater(frame["state"]["integrity"],.95)
 
     def test_ai_subjects(self):
-        for model in ("B737-800","F-5A"):
+        for model in ("A340-313","F-5A"):
             with self.subTest(model=model):
                 with self.assertRaises(Rejected):
                     self.sim.start(aircraft=model)

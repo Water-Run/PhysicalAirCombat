@@ -1239,7 +1239,7 @@
     "name": "Boeing 737-800",
     "form": "transport",
     "role": "liner",
-    "player": false,
+    "player": true,
     "length_m": 39.47,
     "span_m": 35.79,
     "area_m2": 124.6,
@@ -1248,9 +1248,9 @@
     "mass_empty_equipped_kg": 41410.0,
     "fuel_capacity_kg": 20894.0,
     "eye_m": [
-      -14.48549,
-      0.0,
-      0.7332
+      -15.251,
+      -0.443,
+      0.677
     ],
     "nose_m": -18.31408,
     "contact_m": [
@@ -1442,6 +1442,7 @@
         0
       ]
     ],
+    "navigation_only": true,
     "service": {
       "hours": 66000,
       "estimated": true,

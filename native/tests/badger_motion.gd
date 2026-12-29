@@ -83,7 +83,7 @@ func deck_motion(config:Dictionary)->void:
     stage.rig.inside(true)
     var deck=stage.rig.flight_deck
     check(deck.metric and deck.instrument.chinese and deck.instrument.paired_metric,"paired metric deck")
-    check(deck.displays.size()==8 and deck.needles.size()==8,"six live pages and two alert strips")
+    check(deck.displays.size()==12 and deck.needles.size()==8,"six live pages and two alert strips")
     request({"op":"start","config":config})
     var idle:=request({"op":"frame","steps":12,"buttons":[["gear",0],["flaps",0]]})
     var rest:=plate(idle)

@@ -29,7 +29,7 @@ static var ACTIONS:=APPS.register({
     "track":"切换航迹","store":"切换挂载","arm":"总保险","trigger":"发射所选挂载","cannon":"机炮扳机",
     "flare":"热焰弹","chaff":"箔条","waypoint":"下一航点","home":"返航","mode_next":"下一主模式","mode_prev":"上一主模式",
     "mode1":"导航","mode2":"对空搜索","mode3":"垂直扫描","mode4":"轴向截获","mode5":"头盔瞄准","mode6":"导引头","mode7":"对地训练",
-    "mirrors":"后视镜","visor":"遮光镜","nav_lights":"航行灯","landing_lights":"着陆灯","taxi_lights":"滑行灯","panel_lights":"仪表照明","lamp":"座舱手电","vent_on":"打开通风","vent_off":"关闭通风",
+    "mirrors":"折叠或展开后视镜","visor":"遮光镜","nav_lights":"航行灯","landing_lights":"着陆灯","taxi_lights":"滑行灯","panel_lights":"仪表照明","lamp":"座舱手电","vent_on":"打开通风","vent_off":"关闭通风",
     "seat_up":"升高座椅","seat_down":"降低座椅","look_left":"向左看","look_right":"向右看","look_up":"向上看","look_down":"向下看",
     "camera0":"座舱","camera1":"尾随","camera2":"环视","camera3":"飞越","camera4":"仪表","cycle_target":"观察友机",
     "camera5":"电影镜头","camera6":"翼尖镜头","camera7":"地面长焦","camera8":"伴飞镜头",
@@ -38,7 +38,7 @@ static var ACTIONS:=APPS.register({
     "zoom_in":"放大","zoom_out":"缩小","instrument":"仪表视角切换","center":"视点回中","pan_head":"视点平移",
     "cursor":"显示或隐藏光标","mouse_stick":"鼠标操纵",
     "suppress1":"左发灭火","suppress2":"右发灭火","silence":"确认告警","jettison":"抛弃全部外挂","jettison_tanks":"仅抛副油箱",
-    "capture":"保存截图","eject":"弹射 · 连按三次","eject_hold":"弹射 · 按住三秒","end_flight":"结束任务","reset_mirror":"重置后视镜","gyro":"陀螺仪开关",
+    "capture":"保存截图","eject":"弹射 · 连按三次","eject_hold":"弹射 · 按住三秒","end_flight":"结束任务","reset_mirror":"展开后视镜","gyro":"陀螺仪开关",
     "time_down":"仿真减速","time_up":"仿真加速","time_normal":"恢复正常速度","camera_follow":"尾随滚转方式",
 },false)
 static var STICK_PRESET:=APPS.register({

@@ -23,6 +23,16 @@ var finback_panel:=false
 var nanchang_panel:=false
 var chingkuo_panel:=false
 var badger_panel:=false
+var transport_panel:=false
+const NG_DISPLAY=preload("res://ng_displays.gd")
+const NG_REGIONS:={
+    "primary":Vector4(0.,0.,.5,1./3.),
+    "rpm_pair":Vector4(.5,0.,.5,1./3.),
+    "powerplant":Vector4(0.,1./3.,.5,1./3.),
+    "alpha_g":Vector4(.5,1./3.,.5,1./3.),
+    "checks":Vector4(0.,2./3.,.5,1./3.),
+    "alerts":Vector4(.5,2./3.,.5,26./1536.),
+    "tape":Vector4(106./1024.,110./1536.,276./1024.,276./1536.)}
 var sheet:SubViewport
 var instrument:Control
 var asset:Node3D
@@ -44,6 +54,7 @@ func open(model:String) -> void:
     nanchang_panel=model=="J-12"
     chingkuo_panel=model=="F-CK-1A"
     badger_panel=model=="H-6N"
+    transport_panel=model=="B737-800"
     metric=model in ["MiG-29A","J-7G","J-10A","J-12"] or finback_panel or badger_panel
     sheet=SubViewport.new()
     sheet.size=Vector2i(1024,1536)
@@ -51,7 +62,7 @@ func open(model:String) -> void:
     sheet.render_target_update_mode=SubViewport.UPDATE_DISABLED
     sheet.transparent_bg=false
     add_child(sheet)
-    instrument=SCREENS.new()
+    instrument=NG_DISPLAY.new() if transport_panel else SCREENS.new()
     instrument.russian=mig
     instrument.chinese=model in ["J-7G","J-10A","J-12"] or finback_panel or badger_panel
     instrument.paired_metric=badger_panel
@@ -72,9 +83,10 @@ func _scan(node:Node3D) -> void:
     if node is VisualInstance3D:
         node.layers=4
     if tag.begins_with("switch ") or tag in ["throttle lever","stick pivot","rudder pedal","undercarriage lever","canopy arch","canopy hinge","ejection seat",
-            "trim hat","pitch trim","roll trim","yaw trim","flap selector","control column","control wheel"]:
+            "trim hat","pitch trim","roll trim","yaw trim","flap selector","speed brake lever","control column","control wheel"]:
         moving.append({"label":tag,"node":node,"base":node.transform,
-            "key":tag.trim_prefix("switch "),"engine":int(node.get_meta("engine",0))})
+            "key":tag.trim_prefix("switch "),"engine":int(node.get_meta("engine",0)),
+            "side":float(node.get_meta("side",signf(node.position.x)))})
     if mat=="combiner" and node is MeshInstance3D:
         _install_combiner(node)
     if mat in REGIONS and node is MeshInstance3D:
@@ -84,10 +96,15 @@ func _scan(node:Node3D) -> void:
         # The single-seat J-10A has a dedicated attitude screen beside
         # navigation and engine screens, not a four-instrument mosaic.
         var region:Vector4=REGIONS[mat]
+        if transport_panel:
+            region=NG_REGIONS[mat]
+            shader.set_shader_parameter("crt",false)
         if foreplane_panel and mat=="primary":region=Vector4(0,0,.5,1./3.)
         if badger_panel:
             # Both stations see attitude, route and the two-engine page.
-            if mat=="primary":region=Vector4(0,0,.5,1./3.)
+            if mat=="alpha_g":region=Vector4(0,2./3.,.5,1./3.)
+            elif mat=="checks":region=Vector4(.5,1./3.,.5,1./3.)
+            elif mat=="primary":region=Vector4(0,0,.5,1./3.)
             elif mat=="rpm_pair":region=Vector4(.5,1./3.,.5,1./3.)
         if nanchang_panel:
             region=Vector4(.5 if mat=="powerplant" else 0.,0.,.5,1./3.)
@@ -192,6 +209,8 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
     if not d.mech and not s.powered:
         return d.lo
     match key:
+        "kts":return s.cas*1.94384449
+        "feet":return s.altitude*.00328084
         "ias": return s.cas*(.036 if metric else .0194384)
         "alt":
             # This face has an absolute zero and a single non-cyclic hand.
@@ -263,9 +282,10 @@ func pose(s:Dictionary,p:Dictionary) -> void:
                 var position_:float=s.engines[engine].get("lever",s.throttle) if engine<s.engines.size() else s.throttle
                 node.rotation.x=.454-position_*.93
             "rudder pedal":
-                node.position.z=base.origin.z-.037*column[2]*signf(base.origin.x)
-                var toe:float=pedal[0 if base.origin.x<0. else 1]
+                node.position.z=base.origin.z-.037*column[2]*part.side
+                var toe:float=pedal[0 if part.side<0. else 1]
                 node.rotation.x=-.31*maxf(toe,0. if s.get("parking",false) else s.brake)
+            "speed brake lever":node.rotation.x=lerpf(-.39,.83,s.airbrake)
             "flap selector":node.rotation.x=lerpf(-.673,.673,s.get("flaps",p.surfaces[4]))
             "undercarriage lever":
                 var down:float=float(s.gearDown) if s.has("gearDown") else p.gear
@@ -281,7 +301,8 @@ func pose(s:Dictionary,p:Dictionary) -> void:
                     active=i<s.engines.size() and s.engines[i].get("run",false)
                 else:active=bool(s.get(key,false))
                 node.rotation.x=-.48 if active else .48
-    if sync or power!=s.powered or lighting!=p.get("panelLights",s.powered):
+    var refresh:=power!=bool(s.powered) or lighting!=bool(p.get("panelLights",s.powered))
+    if sync or refresh:
         power=s.powered
         lighting=p.get("panelLights",power)
         for node in backlit:
@@ -290,7 +311,7 @@ func pose(s:Dictionary,p:Dictionary) -> void:
         for ptr in pointer_meshes:
             var needle_mat:StandardMaterial3D=ptr.surface_get_material(0)
             needle_mat.emission_energy_multiplier=.18 if lighting else 0.
-    if sync or clock-drawn>=1./32.:
+    if sync or refresh or clock-drawn>=1./32.:
         for node in indicators:
             var color:=Vector4(0,0,0,0)
             if power and p.gear>.04:

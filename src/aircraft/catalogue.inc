@@ -9,9 +9,9 @@
     registry.add({"F-CK-1A", Seat::player, common | bit(Mode::vertical)});
     registry.add({"H-6N", Seat::player, bit(Mode::navigation)});
     registry.add({"J-12", Seat::player, bit(Mode::navigation) | bit(Mode::seeker)});
+    registry.add({"B737-800", Seat::player, bit(Mode::navigation)});
     registry.add({"F-5E", Seat::ai_only, 0});
     registry.add({"B707-320B", Seat::ai_only, 0});
-    registry.add({"B737-800", Seat::ai_only, 0});
     registry.add({"B747-400", Seat::ai_only, 0});
     registry.add({"A320-214", Seat::ai_only, 0});
     registry.add({"A340-313", Seat::ai_only, 0});

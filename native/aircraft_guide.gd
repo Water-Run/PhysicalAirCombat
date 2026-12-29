@@ -159,7 +159,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
         [d[7],[
             ["connection-signal","雷达配置",d[5]],["grid","类别",d[6]],["location","天线位置",sensor],
             ["grid","雷达原理","雷达与回波","wiki/radar"],["link","信号处理","接触点与航迹","wiki/track"],["power","供电","电源与母线","wiki/electric"]],
-            "模拟采用通用扫描与航迹模型，供电和设备损伤会影响工作状态。未逐批次复现雷达波形和处理器。" if pilot else "AI 飞行逻辑和实机设备分开建模，机型资料仅描述对应的实机配置。"]
+            "模拟采用通用扫描与航迹模型，供电和设备损伤会影响工作状态。未逐批次复现雷达波形和处理器。" if pilot and not (code=="J-12" or a.role=="liner") else "光学分划用于目视观察，本机没有雷达扫描页面。" if code=="J-12" else "民航气象数据与照明按飞行环境更新。" if a.role=="liner" else "AI 飞行逻辑和实机设备分开建模，机型资料仅描述对应的实机配置。"]
     ]
     if code=="J-10A":
         sections[1][1].append(["windy","纵向操纵","全动鸭翼","wiki/canard"])
@@ -173,7 +173,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
             "数值均为游戏拟合。姿态、净空、气压和结构损伤共同影响结果，不能用作实机救生依据。"])
     else:
         sections.append(["客机通过舱门和应急出口组织撤离，驾驶舱使用固定座椅。" if a.role=="liner" else "该机型当前作为 AI 机展示，未接入独立的座椅弹射过程。",[
-            ["pilot","机组控制","AI"],["plane","机型类别",d[1]],["power","弹射模拟","不适用" if a.role=="liner" else "未接入"]]])
+            ["pilot","机组控制","飞行员" if pilot else "AI"],["plane","机型类别",d[1]],["power","弹射模拟","不适用" if a.role=="liner" else "未接入"]]])
     titles.assign(TITLES)
     symbols.assign(SYMBOLS)
     if not stores.is_empty():

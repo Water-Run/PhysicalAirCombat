@@ -1091,7 +1091,7 @@ func _guide_check()->void:
         if not ensure(guide.tabs.size()>=6 and ("历史" in guide.titles)==archived and ("试算" in guide.titles)==table
             and "接地" in guide.titles and guide.sections[0][1].size()==6,"missing aircraft guide "+model):return
         if model in app.home.aircraft_options:
-            if not ensure(guide.sections[4][1].size()==6,"no seat data for "+model):return
+            if not ensure(guide.sections[4][1].size()==(3 if model=="B737-800" else 6),"incorrect seat data for "+model):return
         for i in guide.tabs.size():
             guide.tabs[i].pressed.emit()
             if not ensure(guide.current==i,"inactive aircraft tabs"):return
@@ -1367,7 +1367,8 @@ func _wiki()->void:
         if plane in h.aircraft_options:
             var related:Dictionary=h.wiki.equipment.get(plane,{})
             if plane=="J-12" and not ensure(not related.has(3),"unfitted J-12 scanner"):return
-            for kind in ([2,4] if plane=="J-12" else [2,3,4]):
+            if plane=="B737-800" and not ensure(not related.has(4) and related.get(3)=="weatherRadar","incorrect airliner equipment"):return
+            for kind in ([2,4] if plane=="J-12" else [2,3] if plane=="B737-800" else [2,3,4]):
                 if not ensure(related.has(kind) and h.wiki.articles.has(related[kind]),"absent cockpit device "+plane+" / "+str(kind)):return
     if not ensure(seen.get("engine",0)==engine_ids.size() and seen.get("seat",0)==seats and seen.get("sensor",0)==scanners,"missing equipment exhibit"):return
     h._pick_entry("air/F-15C")
@@ -1950,8 +1951,8 @@ func _overlays()->void:
 # The release candidate must match the reviewed roster even in a workspace
 # that also holds prototypes. Test the mounted PCK, not just source files.
 func _delivery()->void:
-    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12"]
-    const COMPANIONS:=["B737-800","F-5A","Trident-1E","Tu-154","A340-313","B-52H","Lightning-F6"]
+    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800"]
+    const COMPANIONS:=["F-5A","Trident-1E","Tu-154","A340-313","B-52H","Lightning-F6"]
     const ALBUM=preload("res://flight_album.gd")
     const N=preload("res://designations.gd")
     var version:String=ProjectSettings.get_setting("application/config/version","")
@@ -1998,7 +1999,9 @@ func _delivery()->void:
                 "aircraft photo or attribution missing "+id):return
         if not ensure(photos.get(id,{}).size()>=4,"missing independent scenes for "+id):return
         if not ensure(ResourceLoader.exists("res://generated/"+id+".plan.res"),"missing plan "+id):return
-        if id in seats and not ensure(app.home.wiki.trials.get(id,[]).size()==5,"missing seat trials "+id):return
+        if id in seats:
+            var trials_expected:=0 if id=="B737-800" else 5
+            if not ensure(app.home.wiki.trials.get(id,[]).size()==trials_expected,"incorrect seat trials "+id):return
         app.home._select_model(id)
         for i in 4:await RenderingServer.frame_post_draw
         var rig=app.bay.rig
