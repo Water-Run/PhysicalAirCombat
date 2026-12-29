@@ -164,6 +164,7 @@ Mission parse_mission(const json& j) {
                 throw std::invalid_argument("A map start requires a complete free-flight position");
             start.location=Geo{scalar(it->at("latitude"),21.05,28.95),scalar(it->at("longitude"),115.05,124.95),0.};
             start.heading=scalar(it->value("heading",0.),0.,360.);
+            start.sea_level=it->value("seaLevel",false);
         }
     }
     m.hour=j.value("hour",16.5);

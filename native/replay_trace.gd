@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
+const SPD=preload("res://airspeed_units.gd")
 ## Envelope of actual stored samples. A one-tick peak must survive reduction
 ## to screen pixels. Never interpolate damage across a discontinuity.
 const C=preload("res://carbon.gd")
 const H=preload("res://flight_history.gd")
 const TITLES:=["法向过载","结构完整度","高度","真空速","元件温度","独立电源","相对响应"]
 const UNITS:=[" g"," %"," m"," km/h"," °C"," %"," %"]
+var aircraft_id:=""
 var ticks:PackedInt64Array
 var samples:=PackedVector4Array()
 var sensors:=PackedVector4Array()
@@ -27,6 +29,8 @@ func _value(i:int)->float:
     if channel>=4:
         if i>=sensors.size() or sensors[i].w<0.:return NAN
         return sensors[i][channel-4]
+    # Recorded overview.w is in km/h on all historical tapes.
+    if channel==3:return samples[i].w*SPD.factor(aircraft_id)/3.6
     return samples[i][channel]*(100. if channel==1 else 1.)
 
 func _at(x:float)->int:
@@ -97,7 +101,7 @@ func _draw()->void:
     var title:String=TITLES[channel]+"   "
     if selected<samples.size():
         var value:=_value(selected)
-        title+=("%.2f"%value+UNITS[channel]) if is_finite(value) else "无读数"
+        title+=("%.2f"%value+(" "+SPD.unit(aircraft_id) if channel==3 else UNITS[channel])) if is_finite(value) else "无读数"
         if channel>=4 and is_finite(value):title+="    挂点 %02d"%(int(sensors[selected].w)+1)
     title+="      "+("Tick %d"%ticks[selected] if tick_mode else H.event_stamp({"tick":ticks[selected]},hz))
     if samples.size()<ticks.size():title+="      读取记录  %d %%"%roundi(100.*samples.size()/ticks.size())

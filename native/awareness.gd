@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
+const SPD=preload("res://airspeed_units.gd")
 const C=preload("res://carbon.gd")
 const NAMES=preload("res://designations.gd")
 const VIEW=preload("res://inspection.gd")
@@ -119,7 +120,7 @@ func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,al
     if f&2:fields.append("%.1f km"%(range_m*.001) if range_m>=980. else "%d m"%roundi(range_m))
     if not object_:
         if f&4:fields.append("%d m"%roundi(alt))
-        if f&8:fields.append("%d km/h"%roundi(speed*3.6))
+        if f&8:fields.append(SPD.format_speed(speed,str(frame.own.id)))
     if inside:
         if not options.labels:return
         if not fields.is_empty():

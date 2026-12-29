@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
+const SPD=preload("res://airspeed_units.gd")
 const TAPE=preload("res://flight_tape.gd")
 const HISTORY=preload("res://flight_history.gd")
 const C=preload("res://carbon.gd")
@@ -117,6 +118,7 @@ func build()->void:
     plot=TRACE.new()
     plot.ticks=ticks
     plot.hz=hz_rate
+    plot.aircraft_id=str(tape.header.get("config",{}).get("aircraft",""))
     plot.samples=chart_data
     plot.sensors=sensor_data
     plot.marks=events
@@ -306,20 +308,20 @@ func _readout()->void:
     if not piece.is_empty():
         var v:Array=piece.velocity
         var speed:=Vector3(v[0],v[1],v[2]).length()
-        info.text="残件 #%d   速率 %d km/h   %.1f kg"%[int(piece.serial),roundi(3.6*speed),piece.mass]
+        info.text="残件 #%d   速率 %s   %.1f kg"%[int(piece.serial),SPD.format_speed(speed,frame.own.id),piece.mass]
     elif int(frame.own.end)==6:
         info.text="仅余碎片    整机仪表已停止"
     else:
         var opened:=0.
         for part in frame.own.damage:
             if not part.detached:opened+=float(part.get("openedM2",0.))
-        info.text="%d km/h   %d m   %+.2f g   %.1f %%"%[roundi(3.6*s.tas),roundi(s.altitude),s.nz,100.*s.get("integrity",1.)]
+        info.text="%s   %d m   %+.2f g   %.1f %%"%[SPD.format_speed(s.tas,frame.own.id),roundi(s.altitude),s.nz,100.*s.get("integrity",1.)]
         if opened>0.:
             var cut:="破口 "+HISTORY.area(opened)
             var support:="承载 %.2f%%"%(100.*s.get("integrity",1.))
-            var whole:="%d km/h   %d m   %s   %s"%[roundi(3.6*s.tas),roundi(s.altitude),support,cut]
+            var whole:="%s   %d m   %s   %s"%[SPD.format_speed(s.tas,frame.own.id),roundi(s.altitude),support,cut]
             if C.font(2).get_string_size(whole,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x>info.size.x:
-                whole="%d km/h   %s   %s"%[roundi(3.6*s.tas),support,cut]
+                whole="%s   %s   %s"%[SPD.format_speed(s.tas,frame.own.id),support,cut]
             if C.font(2).get_string_size(whole,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x>info.size.x:
                 whole=support+"  "+cut
             info.text=whole

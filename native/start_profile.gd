@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends RefCounted
+const SPD=preload("res://airspeed_units.gd")
 ## Stable flight-plan IDs. Only the expanded numerical conditions go into
 ## the host request and the recording, so future labels cannot change a rerun.
 const TASK=preload("res://mission_types.gd")
@@ -63,7 +64,7 @@ static func selected(plan:Dictionary)->String:
     var requested:=str(plan.get("startPreset",DEFAULT))
     return requested if valid(int(plan.scenario),requested) else DEFAULT
 
-static func describe(key:String)->String:
+static func describe(key:String,id:String="")->String:
     if key==DEFAULT:
         return TASK.text("沿用任务的默认开场。","沿用任務的預設開場。","Use the mission's default starting conditions.")
     if key in ["long_final","short_final"]:return caption(key)
@@ -71,12 +72,38 @@ static func describe(key:String)->String:
     if d.has("latitude"):
         return TASK.text("相对地面 %.0f m   ·   航向 %03d°","相對地面 %.0f m   ·   航向 %03d°",
             "%.0f m AGL   ·   %03d°")%[d.height,d.heading]
-    var value:=TASK.text("相对机场 %.0f m   ·   真空速 %.0f m/s","相對機場 %.0f m   ·   真空速 %.0f m/s",
-        "Above field %.0f m   ·   TAS %.0f m/s")%[d.height,d.speed]
+    var value:=TASK.text("相对机场 %.0f m   ·   真空速 %s","相對機場 %.0f m   ·   真空速 %s",
+        "Above field %.0f m   ·   TAS %s")%[d.height,SPD.format_speed(d.speed,id)]
     if d.has("trail"):value+=TASK.text("   ·   横向 %.0f m   ·   后距 %.0f m","   ·   橫向 %.0f m   ·   後距 %.0f m",
         "   ·   Lateral %.0f m   ·   Trail %.0f m")%[d.lateral,d.trail]
     if d.has("offset"):value+=TASK.text("   ·   横向错开 %.0f m","   ·   橫向錯開 %.0f m","   ·   Lateral %.0f m")%d.offset
     return value
+
+const HEIGHTS:={"low":650.,"medium":4800.,"high":10668.}
+const SPEEDS:={"low":153.,"medium":203.,"high":235.}
+const TRIAL=preload("res://trial_profiles.gd")
+
+static func cruise(id:String)->Vector2:
+    # A representative point in the existing trial table. Store the final
+    # metres and m/s in the replay, so it never depends on a future table.
+    var row:Array=TRIAL.CRUISE.get(id,[10000.,.78])
+    var temperature:=maxf(216.65,288.15-.0065*float(row[0]))
+    return Vector2(row[0],roundf(float(row[1])*sqrt(1.4*287.05*temperature)))
+
+static func resolve_point(source:Dictionary,id:String)->Dictionary:
+    var data:=source.duplicate(true)
+    var fitted:=cruise(id)
+    var hp:=str(data.get("heightPreset",""))
+    var sp:=str(data.get("speedPreset",""))
+    if hp=="cruise":
+        data.height=fitted.x
+        data.seaLevel=true
+    elif HEIGHTS.has(hp):
+        data.height=HEIGHTS[hp]
+        data.erase("seaLevel")
+    if sp=="cruise":data.speed=fitted.y
+    elif SPEEDS.has(sp):data.speed=SPEEDS[sp]
+    return data
 
 static func apply(plan:Dictionary,out:Dictionary)->void:
     var key:=selected(plan)
@@ -86,4 +113,7 @@ static func apply(plan:Dictionary,out:Dictionary)->void:
         out.finalDistanceM=3400. if key=="short_final" else 12000.
         return
     out.airStart=STARTS[key].duplicate()
-    if key=="map":out.airStart=plan.get("startPoint",STARTS.map).duplicate(true)
+    if key=="map":
+        out.airStart=resolve_point(plan.get("startPoint",STARTS.map),str(out.aircraft))
+        out.airStart.erase("heightPreset")
+        out.airStart.erase("speedPreset")

@@ -120,6 +120,7 @@ struct AirStart {
     double separation=5025.,offset=475.;
     std::optional<Geo> location;
     double heading=0.;
+    bool sea_level=false;
 };
 struct Mission {
     std::string aircraft="F-20";

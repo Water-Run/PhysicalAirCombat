@@ -184,6 +184,7 @@ func _preferences()->void:
     preferences.naming=clampi(int(preferences.naming),0,HOME.LABELS.OPTIONS.size()-1)
     if preferences.language not in HOME.LABELS.LOCALES:preferences.language="system"
     preferences.accent=clampi(int(preferences.accent),0,C.ACCENTS.size()-1)
+    preload("res://airspeed_units.gd").preference=int(preferences.units)
     HOME.LABELS.configure(preferences)
     C.apply_palette(home._light_scheme() if is_instance_valid(home) and home.ready_ui else preferences.palette==1,preferences.accent)
     layer.theme=C.theme()
@@ -206,6 +207,7 @@ func _preferences()->void:
     menu_audio.apply(preferences)
 
 func _save_settings()->void:
+    preload("res://airspeed_units.gd").preference=int(preferences.units)
     HOME.LABELS.configure(preferences)
     C.apply_palette(home._light_scheme() if is_instance_valid(home) and home.ready_ui else preferences.palette==1,preferences.accent)
     layer.theme=C.theme()
@@ -360,7 +362,7 @@ func _boot()->void:
     preload("res://airfield_guide.gd").install(data_root)
     if FileAccess.file_exists(data_root+"/escape_trials.json"):
         home.wiki.trials=JSON.parse_string(FileAccess.get_file_as_string(data_root+"/escape_trials.json"))
-    if is_instance_valid(cover):cover.tips(home.charts,fields)
+    if is_instance_valid(cover):cover.tips(home.charts,fields,selection.aircraft)
     var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")
     if atlas!=null and atlas.open(data_root):
         var ridge:=[]
@@ -870,6 +872,7 @@ func _fly(remote:bool)->void:
     map=CHART.new()
     C.full(layer,map)
     map.ground=flight.ground
+    map.dispatcher=dsh.commands.dispatch
     map.air=flight.air
     map.open(flight.ground.coarse,fields,flight.tracked)
     hud.map=map

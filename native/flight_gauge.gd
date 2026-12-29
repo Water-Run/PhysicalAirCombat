@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
+const SPD=preload("res://airspeed_units.gd")
 ## Four independent instruments. All forms consume the same SI sample.
 ## The chosen unit only affects the scale, text and needle conversion.
 const C=preload("res://carbon.gd")
@@ -91,7 +92,7 @@ static func measure(source:String,choice:String,h:Dictionary,p:Dictionary,system
             if source=="ground":
                 var v:Array=p.velocity
                 value=Vector2(v[0],v[2]).length()
-            if choice=="auto":unit="knots" if imperial else "kmh"
+            if choice=="auto":unit="knots" if SPD.use_knots(str(p.get("id","")),system) else "kmh"
             var factor:=float({"knots":1.94384449,"kmh":3.6,"mps":1.,"mph":2.236936}[unit])
             value*=factor
             hi=ceil(maxf(value,160.*factor)/(100. if unit!="mps" else 50.))*(100. if unit!="mps" else 50.)

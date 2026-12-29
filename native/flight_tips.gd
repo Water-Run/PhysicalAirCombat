@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends RefCounted
 ## Cards use local simulator data only. They are never navigation advice.
+const SPD=preload("res://airspeed_units.gd")
 const ROUTER=preload("res://hardware.gd")
 const BASICS:=[
     "想看机翼从哪里开始断？把回放退到第一次擦碰，固定机位后用左右键逐步观察。",
@@ -83,7 +84,7 @@ func add(category:String,text:String)->void:
     groups[category].append(text)
     seen[text]=true
 
-func populate(fleet:Dictionary,fields:Array)->void:
+func populate(fleet:Dictionary,fields:Array,id:String="")->void:
     for item in BASICS:add("试飞提示",item)
     for action in ROUTER.ACTIONS:
         var keys:Array=ROUTER.STICK_PRESET.get(action,[]).filter(func(k):return not k.contains(":"))
@@ -124,9 +125,9 @@ func populate(fleet:Dictionary,fields:Array)->void:
             var angle:=deg_to_rad(wind-float(base.heading))
             var cross:=5.*sin(angle)
             var head:=5.*cos(angle)
-            var cross_text:="几乎没有侧风" if absf(cross)<.05 else ("右" if cross>0 else "左")+"侧风约 %.1f m/s"%absf(cross)
-            var along:="沿跑道分量接近零" if absf(head)<.05 else ("顶风" if head>0 else "顺风")+"约 %.1f m/s"%absf(head)
-            add("风向练习","在%s，若风从 %03d° 吹来，风速 5 m/s，%s，%s。"%[name_,wind,cross_text,along])
+            var cross_text:="几乎没有侧风" if absf(cross)<.05 else ("右" if cross>0 else "左")+"侧风约 "+SPD.format_speed(absf(cross),id,1)
+            var along:="沿跑道分量接近零" if absf(head)<.05 else ("顶风" if head>0 else "顺风")+"约 "+SPD.format_speed(absf(head),id,1)
+            add("风向练习","在%s，若风从 %03d° 吹来，风速 %s，%s，%s。"%[name_,wind,SPD.format_speed(5.,id,1),cross_text,along])
         if visited.has(base.id):continue
         visited[base.id]=true
         var dests:Dictionary={}
@@ -142,9 +143,9 @@ func populate(fleet:Dictionary,fields:Array)->void:
         for bank in [20,30,45,60,70]:
             var angle:=deg_to_rad(bank)
             var radius:float=speed*speed/(9.80665*tan(angle))
-            add("转弯练习","理想协调平飞转弯，真空速 %d m/s、坡度 %d° 时，半径约 %.2f 千米，过载约 %.2f g。"%[speed,bank,radius*.001,1./cos(angle)])
+            add("转弯练习","理想协调平飞转弯，真空速 %s、坡度 %d° 时，半径约 %.2f 千米，过载约 %.2f g。"%[SPD.format_speed(speed,id,1),bank,radius*.001,1./cos(angle)])
         for rate in [30,60,120,180,240,360,480,720]:
-            add("回放读数","以 %d m/s 匀速飞行，%d Hz 的记录中每一步约移动 %.2f 米。细小接触可能发生在两步之间。"%[speed,rate,float(speed)/rate])
+            add("回放读数","以 %s 匀速飞行，%d Hz 的记录中每一步约移动 %.2f 米。细小接触可能发生在两步之间。"%[SPD.format_speed(speed,id,1),rate,float(speed)/rate])
 
 func pick()->Array:
     var rng:=RandomNumberGenerator.new()

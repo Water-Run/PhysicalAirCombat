@@ -247,7 +247,7 @@ func _performance(margin:float)->void:
     performance.visible=not (section==0 and expanded_map)
     performance.changed.connect(func(index):preferences.stats_mode=index;settings_changed.emit();redraw_page())
     var info:=FIT.summary(data)
-    performance.configure(charts[model],info.total,float(config.fuel),mode,info.fuel,float(data.get("storesCd",-1.)))
+    performance.configure(charts[model],info.total,float(config.fuel),mode,info.fuel,float(data.get("storesCd",-1.)),model)
 
 var preview_corner:=Vector2.ZERO
 
@@ -374,11 +374,18 @@ func _pick_departure()->void:
         if is_instance_valid(dsh):
             var args:={"startPreset":"map","latitude":point.latitude,"longitude":point.longitude,
                 "startHeight":point.height,"startHeading":point.heading,"startSpeed":point.speed}
-            dsh.commands.dispatch("update_flight_plan",args,"ui")
+            args["startMSL"]=point.get("seaLevel",false)
+            for key in ["heightPreset","speedPreset"]:
+                if point.has(key):args[key]=point[key]
+            var reply:Dictionary=await dsh.commands.dispatch("update_flight_plan",args,"ui")
+            if not reply.get("ok",false) and is_instance_valid(picker):
+                picker.refuse(str(reply.get("error","飞行计划未更新")))
         else:
             config.startPoint=point
             config.startPreset="map"
             plan_changed.emit("startPreset"))
+    if is_instance_valid(dsh):picker.chart.dispatcher=dsh.commands.dispatch
+    picker.chart.source_root=bay.data_root
     picker.open(config,fields,atlas_image,runtime)
 
 func _flight() -> void:
@@ -425,10 +432,10 @@ func _flight() -> void:
                     config.startPreset=presets[i]
                     plan_changed.emit("startPreset"))
         choice.name="StartPreset"
-        choice.tooltip_text=START_PROFILE.describe(current)
+        choice.tooltip_text=START_PROFILE.describe(current,config.aircraft)
         for i in presets.size():
             choice.set_item_metadata(i,presets[i])
-            choice.get_popup().set_item_tooltip(i,START_PROFILE.describe(presets[i]))
+            choice.get_popup().set_item_tooltip(i,START_PROFILE.describe(presets[i],config.aircraft))
     scenario_menu.name="Scenario"
     scenario_menu.tooltip_text=TASK.brief(int(config.scenario))
     var flexible:=int(config.scenario)==0
@@ -507,11 +514,11 @@ func _flight() -> void:
     var after:=top+5.*interval+label_h+box+12.
     var room_left:=size.y-(159. if live else 130.)-after
     if profile!=START_PROFILE.DEFAULT and room_left>=26.:
-        var detail:=C.label(page,START_PROFILE.describe(profile),x,after,w,minf(53.,room_left),14,C.PALE)
+        var detail:=C.label(page,START_PROFILE.describe(profile,config.aircraft),x,after,w,minf(53.,room_left),14,C.PALE)
         detail.name="StartProfileSummary"
         if profile=="map" and config.has("startPoint"):
             var point:Dictionary=config.startPoint
-            detail.text="%.4f° N   %.4f° E    ·    %03d°   %.0f m AGL"%[point.latitude,point.longitude,point.heading,point.height]
+            detail.text="%.4f° N   %.4f° E    ·    %03d°   %.0f m %s"%[point.latitude,point.longitude,point.heading,point.height,"MSL" if point.get("seaLevel",false) else "AGL"]
         detail.tooltip_text=detail.text
         if room_left>=44.:detail.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
         else:detail.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -1401,7 +1408,7 @@ func _view_settings()->void:
     var names:Array=preload("res://camera.gd").NAMES
     var keys:Array=preload("res://camera.gd").SHORTCUTS
     C.field(page,names,preferences.view,x,220.,third,46.,func(i):preferences.view=i;settings_changed.emit())
-    C.field(page,["跟随机型","公制","英制"],preferences.units,x+third+12.,220.,third,46.,func(i):preferences.units=i;settings_changed.emit())
+    C.field(page,["跟随机型","公制 · km/h","英制 · kt"],preferences.units,x+third+12.,220.,third,46.,func(i):preferences.units=i;settings_changed.emit())
     C.field(page,["仅第一人称","全部视角"],int(preferences.all_vision),x+2.*(third+12.),220.,third,46.,func(i):preferences.all_vision=bool(i);settings_changed.emit())
     _focus_mark("view_strip",x,306.,width,236.)
     C.label(page,"底部飞行信息条",x,306.,370.,40.,21,C.INK,1)

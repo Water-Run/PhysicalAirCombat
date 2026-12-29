@@ -21,9 +21,9 @@ var last_tick:=0
 var skip:=false
 var tip:Array=[]
 
-func tips(fleet:Dictionary,fields:Array)->void:
+func tips(fleet:Dictionary,fields:Array,id:String="")->void:
     var library:=preload("res://flight_tips.gd").new()
-    library.populate(fleet,fields)
+    library.populate(fleet,fields,id)
     tip=library.pick()
     if OS.get_cmdline_user_args().has("--qa"):print("QA launch tips ",library.seen.size())
     queue_redraw()

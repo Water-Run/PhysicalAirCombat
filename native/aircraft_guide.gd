@@ -2,6 +2,7 @@
 extends "res://wiki_model.gd"
 ## The stand supplies the seat data. Dimensions, weights and thrust come
 ## from the flight model and its performance tables.
+const SPD=preload("res://airspeed_units.gd")
 const LABELS=preload("res://designations.gd")
 const ARCHIVE=preload("res://wiki_history.gd")
 const PHOTO=preload("res://handbook_photo.gd")
@@ -301,12 +302,12 @@ func _landing_panel()->float:
     var height:=clampf(data_h-47.,186.,219.)
     C.place(panel,landing,20.,0.,span-57.,height)
     landing.open(stage,experiment_root,landing_state)
-    return _paragraph("从离地 6 m、抬头 4° 开始，真空速和下沉速度均以 m/s 计。总轮载为各轮支撑力之和，每秒取样 40 次，短时尖峰可能落在采样间隔内。颜色较淡的曲线表示上一次试验。",height+1.,true)+11.
+    return _paragraph("从离地 6 m、抬头 4° 开始，真空速以 %s 显示，下沉速度以 m/s 计。总轮载为各轮支撑力之和，每秒取样 40 次，短时尖峰可能落在采样间隔内。颜色较淡的曲线表示上一次试验。"%SPD.unit(story_code),height+1.,true)+11.
 
 func _compute_panel()->float:
     lab_readings.clear()
     lab_sliders.clear()
-    var params:=[["altitude","海拔","%.0f m",0.,12000.,100.],["speed","真空速","%.0f m/s",40.,420.,5.],
+    var params:=[["altitude","海拔","%.0f m",0.,12000.,100.],["speed","真空速","",40.,420.,5.],
         ["fuel","机内燃油","%.0f %%",0.,100.,1.],["load","法向载荷","%.1f g",.5,minf(9.,performance.a.limit_g),.1]]
     var col:=(span-56.)*.25
     for i in params.size():
@@ -324,10 +325,10 @@ func _compute_panel()->float:
         slider.name="Lab"+key.capitalize()
         slider.tooltip_text=item[1]
         lab_sliders[key]=slider
-        readout.text=item[2]%slider.value
+        readout.text=SPD.format_speed(slider.value,story_code) if key=="speed" else item[2]%slider.value
         slider.value_changed.connect(func(value:float):
             lab_values[key]=value
-            readout.text=item[2]%value
+            readout.text=SPD.format_speed(value,story_code) if key=="speed" else item[2]%value
             _compute())
         C.place(panel,slider,x,35.,col-16.,31.)
     C.divider(panel,20.,70.,span-70.)

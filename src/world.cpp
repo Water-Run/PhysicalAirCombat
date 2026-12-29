@@ -91,7 +91,7 @@ Departure departure(const Mission& m,Terrain& ground){
     const double heading=placed?m.airborne->heading:field.heading_deg;
     if(parked)return {p,heading,site,along};
     const double h=landing?15.+m.final_distance_m*(350./6800.):m.airborne?m.airborne->height:2410.;
-    p.alt=(placed?site:field.threshold.alt)+h;
+    p.alt=(placed?(m.airborne->sea_level?0.:site):field.threshold.alt)+h;
     if(!landing)p.alt=std::max(p.alt,site+320.);
     // Sample a corridor ahead, not just the centre of the chosen map
     // tile. The requested position is preserved; only the initial altitude

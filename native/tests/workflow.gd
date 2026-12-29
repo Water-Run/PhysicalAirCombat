@@ -31,6 +31,10 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
+    for token in app.arguments:
+        if token.begins_with("--route-rate="):
+            await _route_rate(token.get_slice("=",1))
+            return
     if app.arguments.has("--start-profile-qa"):
         await _start_profiles()
         return
@@ -400,7 +404,7 @@ func run(subject:Node) -> void:
     plate.display.zoom_at(.39,plate.display.size*.5)
     await grab("pause-ortho")
     plate._layer(5)
-    await grab("pause-railway",7)
+    await grab("pause-transport",7)
     ensure(not plate.display.rail_map.cells.is_empty(),"rail map index missing")
     plate._choose(2)
     plate._change(1)
@@ -518,6 +522,36 @@ func run(subject:Node) -> void:
 # as a player and use the saved result stream for every camera frame.
 # Measure the visible flight and the recorder together. Use the monotonic
 # wall clock, including any stalls that were too long for a process delta.
+func _route_rate(route:String)->void:
+    var flights:={"urban":["F-15C",0,0,14.3,25.986286,119.377978,780.,152.],
+        "cruise":["B737-800",0,1,9.25,23.412,120.943,10500.,231.],
+        "rain":["B737-800",0,4,17.1,26.113,119.236,1080.,147.],
+        "formation":["F-15C",4,1,15.,0.,0.,0.,0.]}
+    if not ensure(flights.has(route),"unknown measurement route"):return
+    var choice:Array=flights[route]
+    var config:={"aircraft":choice[0],"scenario":choice[1],"runway":0,
+        "weather":choice[2],"hour":choice[3],"seed":7218,"weatherSeed":1208,"loadout":3}
+    if choice[1]==0:
+        config.startPreset="map"
+        config.startPoint={"latitude":choice[4],"longitude":choice[5],"height":choice[6],
+            "heading":318.,"speed":choice[7],"seaLevel":route=="cruise"}
+    app.home._select_model(choice[0])
+    app.selection.merge(config,true)
+    app.home.primary.pressed.emit()
+    for i in 3600:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover):break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL,"rate route unavailable"):return
+    app._command("camera",0. if route in ["rain","cruise"] else 2.)
+    for i in 36:await get_tree().process_frame
+    var seconds:=14
+    for arg in app.arguments:
+        if arg.begins_with("--rate-qa="):seconds=clampi(int(arg.get_slice("=",1)),3,60)
+    print("ROUTE ",route," ",app.frame.own.id," ",app.frame.own.position," weather ",app.selection.weather,
+        " camera ",app.flight.camera.view," quality ",app.preferences.quality," scale ",app.preferences.resolution,
+        " Hz ",app.frame.hz," viewport ",get_viewport().size)
+    await _rate_sample(int(app.frame.hz),seconds)
+
 func _rate_sample(hz:int,seconds:int)->void:
     var samples:=PackedFloat64Array()
     var steps:=PackedFloat64Array()
@@ -1210,22 +1244,54 @@ func _start_profiles()->void:
     await grab("site-map",8)
     var dialog=editor.get_node("StartPointMap")
     if not ensure(dialog.loaded and dialog.chart.size.x>0.,"position selector hidden"):return
+    var layers=preload("res://chart_overlays.gd")
+    if not ensure(not layers.flags.places and not layers.flags.stations,"names should start off"):return
+    dialog.get_node("Layer").select(3)
+    dialog.get_node("Layer").item_selected.emit(3)
+    if not ensure(dialog.chart.layer_index==5 and dialog.chart.LAYERS[5]=="交通" and
+            not dialog.chart.road_map.cells.is_empty() and not dialog.chart.rail_map.cells.is_empty() and
+            not dialog.chart.public_map.cells.is_empty(),"incomplete transport view"):return
+    await grab("transport-clean",5)
+    dialog.chart._select_option(0)
+    if not ensure(layers.flags.places and not layers.flags.stations,"independent towns toggle"):return
+    await grab("transport-places",5)
+    dialog.get_node("Layer").select(0)
+    dialog.get_node("Layer").item_selected.emit(0)
+    await grab("terrain-places",3)
+    if not ensure(dialog.chart.overlay.visible_labels>0,"place names on terrain"):return
+    var restored:Dictionary=await commands.line("Set-ChartLayers -Places false -Stations false")
+    if not ensure(restored.ok and not layers.flags.places,"chart command"):return
     var target:Vector2=dialog.chart.size*Vector2(.43,.67)
     for down in [true,false]:
         var e:=InputEventMouseButton.new()
         e.pressed=down;e.button_index=MOUSE_BUTTON_LEFT;e.position=target
         dialog.point_event(e)
+    dialog.get_node("Cruise").pressed.emit()
+    if not ensure(dialog.draft.height==10973. and dialog.draft.get("seaLevel",false) and dialog.draft.speed>245.,"paired cruise shortcut"):return
+    for k in dialog.fields:dialog.fields[k].apply()
+    if not ensure(dialog.draft.height==10973. and dialog.draft.speed==251. and dialog.draft.get("speedPreset")=="cruise","immediate apply lost precision"):return
+    await grab("site-cruise",4)
+    dialog._preset(2,"speed")
+    if not ensure(dialog.draft.height==10973. and dialog.draft.speed==153.,"independent speed choice"):return
+    dialog._preset(0,"height")
     dialog.fields.heading.value=59.
     dialog.fields.height.value=1450.
-    dialog.fields.speed.value=180.
+    if not ensure(dialog.speed_factor==preload("res://airspeed_units.gd").KNOTS,"F-15 speed units"):return
+    dialog.fields.speed.value=350.
+    if not ensure(absf(dialog.draft.speed-350.*1852./3600.)<.00001,"knots conversion"):return
     await grab("site-picked",6)
     var chosen:Dictionary=dialog.draft.duplicate()
     dialog.accept()
-    if not ensure(app.selection.get("startPoint",{})==chosen,"map not retained "+str(app.selection)):return
+    if not ensure(app.selection.get("startPoint",{})==chosen,"map not retained "+str(chosen)+" "+str(app.selection)):return
     var wrong_site:Dictionary=await commands.line("Set-FlightPlan -Latitude 91 -Longitude 120")
     if not ensure(not wrong_site.ok and app.selection.startPoint==chosen,"invalid position accepted"):return
     var highland:Dictionary=await commands.line("Set-FlightPlan -Latitude 23.412 -Longitude 120.943 -StartHeight 600 -StartSpeed 170 -StartHeading 27")
     if not ensure(highland.ok and app.preview_point[2]>3500.,"mountain clearance was not applied "+str(highland)):return
+    var via_cruise:Dictionary=await commands.line("Set-FlightPlan -HeightPreset cruise -SpeedPreset cruise")
+    if not ensure(via_cruise.ok and absf(app.preview_point[2]-10973.)<1.,"command cruise above mountainous terrain"):return
+    var change_model:Dictionary=await commands.line("Set-FlightPlan -Aircraft B737-800")
+    if not ensure(change_model.ok and app.selection.startPoint.height==10668. and absf(app.selection.startPoint.speed-233.)<2.,"aircraft change did not update cruise"):return
+    await commands.line("Set-FlightPlan -Aircraft F-15C")
     for task in [0,3,4,8]:
         for key in preload("res://start_profile.gd").choices(task):
             var args:Dictionary={"scenario":task,"startPreset":key}

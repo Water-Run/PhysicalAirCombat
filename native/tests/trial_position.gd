@@ -131,7 +131,7 @@ func run()->void:
             check(absf(f.state.tas-c.testSpeed)<1. and absf(f.state.agl-c.testHeight)<.5,"start "+id)
             check(absf(f.own.velocity[1]+c.testSink)<.35,"sink "+id)
             check(f.own.gear==float(c.testGear),"configuration "+id)
-    check(models.size()==13,"incomplete fleet")
+    check(models.size()==PROFILE.CRUISE.size() and PROFILE.CRUISE.keys().all(func(id):return id in models),"incomplete fleet or missing cruise reference")
     print("Trial positioning checks ",count," fleet ",models.size()," failures ",failures)
     page.free()
     sim.close()

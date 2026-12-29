@@ -1,16 +1,21 @@
-[项目首页](../README.md)　/　[飞行速查](quick-flight.md)　/　[五轮进度与缺口](status.md)　/　[试玩与更新](releases.md)　/　[从源码构建](build.md)
+[PhysicalAirCombat](../README.md)　/　[飞行速查](quick-flight.md)　/　[版本记录](releases.md)
 
 # 飞行与模拟
 
-一架飞机起飞前，轮胎托着它的重量。速度上来后，机翼逐渐接过这份载荷。轮子离开跑道，支柱伸长，轮地摩擦声消失。从这一刻起，可以沿着同一组运动，追到结构受力、油箱里的液面、座舱的读数和耳机里的声音。
+本手册以一次试飞为主线。先选机和起点，再从操纵、载荷与系统状态理解飞行。遇到异常时，回到最早发生变化的那一帧，查明仪表、声音和机体动作各自记录了什么。
 
-![三架 F-15C 在清晨的云层上方编队，阳光映在座舱和垂尾上](media/flight/eagle-00540-04.webp)
+![福州长乐 03 短五边，737-800 从水面上空接近跑道](media/20261229/changle-final.png)
 
-*图 1　清晨的 F-15C 编队。三架飞机在同一时刻飞过云顶。*
+*图 1　从长乐 03 跑道入口前 3.4 公里开始进近。机外画面取自本次模拟的连续三秒，每 40 个物理步采样一次。*
 
-从[第一次飞行](simulation/flight.md)顺读，每篇末尾都能翻到下一篇。准备做试验，可以直接去[接地](simulation/gear.md)或[回放](simulation/replay.md)。想先听一听，打开[四次敲击](media/listen/panels.wav)，再到[声音与传播](simulation/sound.md)对着频谱找区别。
+| 阅读路径 | 先读 | 然后做一次对照 |
+|---|---|---|
+| 第一次飞行 | [起点与操纵](simulation/flight.md) | 在[选点与交通图](map-updates.md)中切换地名，再确认目标跑道。 |
+| 认识一架飞机 | [机队](simulation/fleet.md) | 在[仿真基线](simulation-grade.md)中找到相同型号，区分照片依据、估算与实测。 |
+| 解释飞行结果 | [受力与运动](simulation/physics.md) | 对照[接地](simulation/gear.md)、[机翼](simulation/aerodynamics.md)和[声音](simulation/sound.md)，每次只改变一个初始量。 |
+| 重现异常 | [试验与回放](simulation/replay.md) | 记下版本、机型、预设、首个异常事件与时间，用[控制台](simulation/agent.md)复查。 |
 
-**看动作**　[离架后的转弯](simulation/sensors.md#从机翼下方到云层上方)　·　[米格放轮与近景](simulation/gear.md#从关着的轮舱看到放下的机轮)　·　[双机交会慢放](../README.md#断口之后时间还在走)　·　[空油和带油对照](simulation/damage.md#为什么有时能看到火球)
+以下各章均可独立查阅。实拍照片附署名与许可，程序截图和动图用于说明复现条件。模型读数仅适用于本模拟器。
 
 ## 从驾驶杆到机翼
 
@@ -69,10 +74,14 @@
 | 跨进程与协作 | [房间服务与角色](../server/README.md) · [命令和 MCP](console.md) · [飞行问答、附图与数据范围](flight-agent.md) |
 | 参与开发 | [构建与复现](build.md) · [架构与目录](architecture.md) · [开源依赖](../third_party/README.md) · [开发记录](development-log.md) · [交接入口](HANDOFF.md) · [需求索引](requirements/inputs.md) |
 
+## 地图、座舱与量测
+
+- [交通与地图更新](map-updates.md)说明如何对照两期 OSM 要素，定位道路、楼群和水域的变化。
+- [地标和周围街坊](landmarks29.md)、[桥隧](transport.md)与[全图道路复测](roads-review29.md)分别记录建模依据和跨区问题。
+- [座舱观察](cockpit-review.md)、[机队验收](fleet-review29.md)、[实机照片](aircraft-photographs.md)与[来弹资料](simulation/stores.md)列出资料来源。机场照片见[单独许可](../data/airfield-guide/NOTICE.md)。
+
 ## 版本与历史
 
-[本版试飞说明](2026.12.29.0.md)介绍仪表组合、手册、回放自由镜头和高空路网。[午间核对表](requirements/delivery-2026.12.29.0.md)列出测试条件和剩余问题。[照片与署名](aircraft-photographs.md)列出实拍机型与使用许可。[来弹资料](simulation/stores.md)可对照手册展品的分组与质量来源。
+[本版试飞说明](2026.12.29.1.md)　·　[午间对照](requirements/delivery-2026.12.29.0.md)　·　[历史版本](releases.md)　·　[五轮范围](status.md)　·　[开发记录](development-log.md)　·　[需求索引](requirements/inputs.md)
 
-文中实机画面取自项目原生客户端。测量图使用模拟数据，外部照片与三视资料只用于核对机型，机场照片按各自[署名和许可](../data/airfield-guide/NOTICE.md)使用。当前源码和旧试玩包可能有不同的机型、操作与物理步率。找旧版本的问题请先查[历次交付说明](releases.md)。
-
-[立项稿](project.md)、[早期开发大纲](development.md)和[桌面 FlightGear 桥接记录](flightgear.md)保留了早期实验。今天运行原生客户端不需要单独启动 FlightGear 桌面程序。
+按收到的程序目录核对版本。开发提交可能先于试玩版，旧版的交付记录和原始条件均独立保留。

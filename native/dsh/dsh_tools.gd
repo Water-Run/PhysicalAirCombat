@@ -165,6 +165,16 @@ func _register_all(k: Node, scope) -> void:
 		},
 		"handler": Callable(self, "_tool_update_settings")
 	})
+	var overlays = preload("res://chart_overlays.gd")
+	var layer_fields: Dictionary = {}
+	for layer_key in overlays.SPEC:
+		layer_fields[layer_key]={"type":"boolean","description":overlays.SPEC[layer_key]}
+	k.register_tool(scope, {
+		"name":"set_chart_layers","category":"settings",
+		"description":"独立切换地名、站名、机场、网格与交通图层。不带参数时读取当前开关。",
+		"parameters":{"type":"object","properties":layer_fields},
+		"handler":Callable(self,"_tool_set_chart_layers")
+	})
 	k.register_tool(scope, {
 		"name": "update_flight_plan",
 		"category": "plan",
@@ -176,7 +186,10 @@ func _register_all(k: Node, scope) -> void:
 				"latitude":{"type":"number","description":"自由飞行起点纬度 21.05 至 28.95，与经度一起使用"},
 				"longitude":{"type":"number","description":"自由飞行起点经度 115.05 至 124.95"},
 				"startHeading":{"type":"number","description":"地图起始航向 0 至 360 度"},
-				"startHeight":{"type":"number","description":"地图起点离地高度 480 至 14600 米，航迹地形可能抬高起点"},
+				"startHeight":{"type":"number","description":"地图起点高度 480 至 14600 米，航迹地形可能抬高起点"},
+				"startMSL":{"type":"boolean","description":"高度基准为海拔，默认使用离地高度"},
+				"heightPreset":{"type":"string","enum":["cruise","low","medium","high"],"description":"本机巡航海拔或三档离地高度"},
+				"speedPreset":{"type":"string","enum":["cruise","low","medium","high"],"description":"本机巡航参考真空速或三档真空速"},
 				"startSpeed":{"type":"number","description":"地图开局真空速 105 至 405 米每秒，受机型限制"},
 				"startPreset":{"type":"string","enum":HOME.START_PROFILE.LABELS.keys(),
 					"description":"任务起始状态。自由飞行用 low / medium / high 或地图选点 map，进近用 short_final / long_final，编队用 close / wide / stepped，双机用 pair_low / pair_high / pair_wide，standard 恢复默认。"},
@@ -1172,6 +1185,9 @@ func _tool_update_settings(args: Dictionary) -> Dictionary:
 		res["next_sortie_only"] = next_sortie_only
 	return res
 
+func _tool_set_chart_layers(args: Dictionary) -> Dictionary:
+	return preload("res://chart_overlays.gd").configure(args)
+
 func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 	if app == null:
 		return {"ok": false, "error": "模拟器未就绪"}
@@ -1205,12 +1221,29 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		next_plan.scenario = idx
 		reason = "scenario"
 		changed.append("scenario=" + HOME.TASK.name_for(idx))
-	if args.has("latitude") or args.has("longitude") or args.has("startHeading") or args.has("startHeight") or args.has("startSpeed"):
-		if int(next_plan.scenario)!=0 or not args.has("latitude") or not args.has("longitude") or str(args.get("startPreset","map"))!="map":
+	if args.has("latitude") or args.has("longitude") or args.has("startHeading") or args.has("startHeight") or args.has("startSpeed") or args.has("speedPreset") or args.has("heightPreset") or args.has("startMSL"):
+		if int(next_plan.scenario)!=0 or args.has("latitude")!=args.has("longitude") or str(args.get("startPreset","map"))!="map":
 			return {"ok":false,"error":"经纬度需要成对设置，且只用于自由飞行的地图选点"}
-		var point:Dictionary={"latitude":float(args.latitude),"longitude":float(args.longitude),
-			"height":float(args.get("startHeight",1660.)),"heading":float(args.get("startHeading",app.fields[int(next_plan.runway)].heading)),
-			"speed":float(args.get("startSpeed",176.))}
+		var point:Dictionary={}
+		if not args.has("latitude"):
+			point=next_plan.get("startPoint",{}).duplicate(true)
+			if point.is_empty():return {"ok":false,"error":"请先指定经纬度或选择地图起点"}
+		else:
+			point={"latitude":float(args.latitude),"longitude":float(args.longitude),"height":1660.,
+				"heading":float(app.fields[int(next_plan.runway)].heading),"speed":176.}
+		for pair in [["startHeight","height"],["startSpeed","speed"],["startHeading","heading"]]:
+			if args.has(pair[0]):
+				point[pair[1]]=float(args[pair[0]])
+				point.erase(pair[1]+"Preset")
+		if args.has("startMSL"):
+			point.erase("heightPreset")
+			if bool(args.startMSL):point.seaLevel=true
+			else:point.erase("seaLevel")
+		for key in ["heightPreset","speedPreset"]:
+			if args.has(key):
+				if args[key] not in ["cruise","low","medium","high"]:return {"ok":false,"error":"无效高度或速度预设"}
+				point[key]=args[key]
+		point=HOME.START_PROFILE.resolve_point(point,next_plan.aircraft)
 		if not (point.latitude>=21.05 and point.latitude<=28.95 and point.longitude>=115.05 and point.longitude<=124.95 and
 				point.height>=480. and point.height<=14600. and point.heading>=0. and point.heading<=360. and
 				point.speed>=105. and point.speed<=405.):
@@ -1303,6 +1336,12 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 				if args.has(role):
 					return {"ok": false, "error": "空中对抗场景不接受客机 " + model}
 				next_plan[role] = next_plan.aircraft
+	if next_plan.get("startPreset","")=="map":
+		next_plan.startPoint=HOME.START_PROFILE.resolve_point(next_plan.startPoint,next_plan.aircraft)
+		var check_config:Dictionary=app._normalize(next_plan)
+		HOME.START_PROFILE.apply(next_plan,check_config)
+		var planned:Dictionary=JSON.parse_string(app.runtime.exchange(JSON.stringify({"op":"departure","config":check_config})))
+		if not planned.get("ok",false):return {"ok":false,"error":"请检查位置、速度及前方航迹范围 · "+str(planned.get("error",""))}
 	for field in fit_fields:
 		if not next_plan.has(field):app.selection.erase(field)
 	if not next_plan.has("startPreset"):app.selection.erase("startPreset")

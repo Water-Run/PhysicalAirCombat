@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
+const SPD=preload("res://airspeed_units.gd")
 const C=preload("res://carbon.gd")
 const CHART=preload("res://navmap.gd")
 const LABELS=preload("res://designations.gd")
@@ -196,6 +197,8 @@ func build()->void:
         display.span=saved_span
         C.place(ui,display,right,y+78.,w,table_y-y-144.)
         display.open(model.chart.get_shader_parameter("atlas"),model.fields,model.geo)
+        display.dispatcher=model.dispatcher
+        display.enable_overlays()
         display.track=model.track.duplicate()
         display.last=model.last
         display.coordinates.connect(_readout)
@@ -248,7 +251,7 @@ func _telemetry()->void:
         if result.verdict=="轻损" and quality>=.99995:damage="局部受损"
     if int(packet.own.end)==6:damage="解体  ·  0.0 %"
     var cells:=[["天气 / 当地时间","%s  %s"%[weather,local]],
-        ["真空速","%d km/h"%roundi(p.tas*3.6)],["气压高度","%d m"%roundi(p.altitude)],["航向  /  最大过载","%03d°   %+.2f g"%[roundi(p.heading),p.get("peakG",p.nz)]],
+        ["真空速",SPD.format_speed(p.tas,packet.own.id)],["气压高度","%d m"%roundi(p.altitude)],["航向  /  最大过载","%03d°   %+.2f g"%[roundi(p.heading),p.get("peakG",p.nz)]],
         ["机体",damage],["燃油","%d kg"%roundi(p.fuel)],["母线电压","%.1f V"%p.volts],["液压  1 / 2","%d / %d %%"%[p.pressure[0]*100,p.pressure[1]*100]]]
     if packet.own.get("externalCapacityKg",0.)>0.:
         cells[5]=["内油 / 外油","%.0f / %.0f kg"%[p.fuel,packet.own.externalFuelKg]]
@@ -370,7 +373,7 @@ func _overview()->void:
         if flight_crew.size()==1:C.label(btn,"%+.1f g"%s.get("peakG",0.),w*.65,h-101.,w*.34,30.,16,C.MUTED,2)
         return
     if attention==1:
-        rows=[["真空速","%d km/h"%roundi(s.tas*3.6)],["机内燃油","%d kg"%roundi(s.fuel)],
+        rows=[["真空速",SPD.format_speed(s.tas,packet.own.id)],["机内燃油","%d kg"%roundi(s.fuel)],
             ["当地时间",current],["飞行时长",HISTORY.stamp(s.time)]]
     elif attention==5:
         var air:=model.air

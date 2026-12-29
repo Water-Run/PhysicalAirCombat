@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
+const SPD=preload("res://airspeed_units.gd")
 const C=preload("res://carbon.gd")
 const CAM=preload("res://camera.gd")
 var s:Dictionary
@@ -35,9 +36,9 @@ func _draw()->void:
     var fine:=size.x>1370.
     var metric:=unit!=2
     if unit==0:metric=not id.begins_with("F-")
-    var speed:=3.6 if metric else 1.94384
+    var speed:=SPD.factor(id,unit)
     var height:=1. if metric else 3.28084
-    var speed_unit:="km/h" if metric else "kt"
+    var speed_unit:=SPD.unit(id,unit)
     var high_unit:="m" if metric else "ft"
     var climb:="%.1f"%s.climb if metric else str(roundi(s.climb*196.85))
     var local:=posmod(roundi(hour*3600.+clock_s),86400)

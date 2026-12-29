@@ -2,6 +2,7 @@
 extends Control
 ## A private 480 Hz landing run. The gauge samples every 12 solver steps.
 ## Neither the menu's live FlightRuntime nor the active plan is writable here.
+const SPD=preload("res://airspeed_units.gd")
 const C=preload("res://carbon.gd")
 const BAY=preload("res://bay.gd")
 const CLOCK:=480
@@ -35,7 +36,7 @@ func open(view:BAY,path:String,record:Dictionary)->void:
     var w:=size.x
     var col:=(w-352.)/3.
     for i in 3:
-        var spec:Array=[["speed","真空速",55.,110.,1.,"%.0f m/s"],["sink","下沉",0.,15.,.5,"%.1f m/s"],
+        var spec:Array=[["speed","真空速",55.,110.,1.,""],["sink","下沉",0.,15.,.5,"%.1f m/s"],
             ["fuel","内油",10.,100.,1.,"%.0f %%"]][i]
         var key:String=spec[0]
         var x:=col*i
@@ -49,10 +50,10 @@ func open(view:BAY,path:String,record:Dictionary)->void:
         control.value=store.draft[key]
         control.name="Landing"+key.capitalize()
         control.tooltip_text=spec[1]
-        value.text=spec[5]%control.value
+        value.text=SPD.format_speed(control.value,bay.rig.id) if key=="speed" else spec[5]%control.value
         control.value_changed.connect(func(v):
             store.draft[key]=v
-            value.text=spec[5]%v)
+            value.text=SPD.format_speed(v,bay.rig.id) if key=="speed" else spec[5]%v)
         sliders[key]=control
         C.place(self,control,x,31.,col-16.,28.)
     gear=C.field(self,["收轮","放轮"],int(store.draft.gear),w-348.,11.,108.,42.,
@@ -75,7 +76,7 @@ func open(view:BAY,path:String,record:Dictionary)->void:
     plot.draw.connect(_draw_plot)
     C.place(self,plot,0.,69.,chart_w,bottom-72.)
     var left:=chart_w+20.
-    var labels:=["速度 · 下沉 · 内油 · 起落架","座舱峰值","最高胎温","完整度","断链数"]
+    var labels:=["速度 · 下沉 (m/s) · 内油 · 轮","座舱峰值","最高胎温","完整度","断链数"]
     var edges:=[0.,.41,.578,.735,.902,1.]
     for i in 3:
         var row:=[]
@@ -207,7 +208,7 @@ func _refresh()->void:
         var cells:=["本次" if i==0 else "上次","—","—","—","—"]
         if not item.is_empty():
             var p:Dictionary=item.settings
-            cells[0]+="   %.0f · %.1f · %.0f%% · %s"%[p.speed,p.sink,p.fuel,"放" if p.gear else "收"]
+            cells[0]+="  %s · %.1f · %.0f%% · %s"%[SPD.format_speed(p.speed,bay.rig.id),p.sink,p.fuel,"放" if p.gear else "收"]
             cells[1]="%.1f g"%item.seat
             cells[2]="%.1f °C"%item.heat
             cells[3]="%.2f %%"%(100.*item.health) if not item.get("shattered",false) else "解体"

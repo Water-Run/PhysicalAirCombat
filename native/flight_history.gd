@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends RefCounted
+const SPD=preload("res://airspeed_units.gd")
 const C=preload("res://carbon.gd")
 const VIEW=preload("res://inspection.gd")
 const GROUPS:=["运动","操纵","系统"]
@@ -18,6 +19,7 @@ const EVENTS:={"lightning":"雷电放电","lightning_contact":"雷击接触","sp
     "jettison":"抛弃全部外挂","jettison_tanks":"抛弃副油箱",
     "engine_off":"发动机熄火","parking":"驻车","airbrake":"减速板","level":"平飞","mode":"模式切换",
     "decoy":"干扰","expired":"离场","break_lock":"失去跟踪","flare":"热焰弹","chaff":"箔条","object_hit":"障碍物碰撞","fire":"起火"}
+var aircraft_id:=""
 var points:Array=[]
 var logs:Array=[]
 var last_sample:=-999.
@@ -26,6 +28,7 @@ var sequence:=-1
 
 func record(frame:Dictionary)->void:
     var s:Dictionary=frame.state
+    aircraft_id=str(frame.get("own",{}).get("id",s.get("id","")))
     var clock:=float(frame.tick)/maxf(30.,float(frame.get("hz",120.)))
     if clock<last_sample or event_tick>frame.tick:
         logs.clear()
@@ -141,13 +144,14 @@ func graph(surface:Control,group:int,interval:float)->void:
         var y:=i*h
         var k:=1+group*3+i
         var pixels:=PackedVector2Array()
-        var low:float=points.back()[k]
+        var factor:=SPD.factor(aircraft_id)/3.6 if k==1 else 1.
+        var low:float=points.back()[k]*factor
         var high:=low
         for point in points:
             if point[0]<start:continue
-            low=minf(low,point[k])
-            high=maxf(high,point[k])
-            pixels.append(Vector2(140.+(point[0]-start)*(w-153.)/span,point[k]))
+            low=minf(low,point[k]*factor)
+            high=maxf(high,point[k]*factor)
+            pixels.append(Vector2(140.+(point[0]-start)*(w-153.)/span,point[k]*factor))
         var range_:=maxf(high-low,[5.,10.,.5,5.,3.,3.,10.,2.,.4][k-1])
         var mid:=(high+low)*.5
         for sign_ in [-1,1]:
@@ -166,8 +170,8 @@ func graph(surface:Control,group:int,interval:float)->void:
                 surface.draw_string(C.font(2),Vector2(x-21.,y+h+24.),stamp(start+span*column*.25),
                     HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.MUTED)
         surface.draw_string(C.font(),Vector2(0,y+29.),LABELS[group][i],HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.MUTED)
-        var text:="%.2f"%nearest[k] if absf(nearest[k])<100. else "%.0f"%nearest[k]
+        var text:="%.2f"%(nearest[k]*factor) if absf(nearest[k]*factor)<100. else "%.0f"%(nearest[k]*factor)
         surface.draw_string(C.font(2),Vector2(0,y+61.),text,HORIZONTAL_ALIGNMENT_LEFT,-1,22,colors[i])
-        surface.draw_string(C.font(2),Vector2(0,y+88.),UNITS[group][i],HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.MUTED)
+        surface.draw_string(C.font(2),Vector2(0,y+88.),SPD.unit(aircraft_id) if k==1 else UNITS[group][i],HORIZONTAL_ALIGNMENT_LEFT,-1,14,C.MUTED)
         if pixels.size()>1:surface.draw_polyline(pixels,colors[i],2.,true)
         if pixels.size()>0:surface.draw_circle(pixels[-1],3.4,colors[i])

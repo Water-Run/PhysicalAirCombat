@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
+const SPD=preload("res://airspeed_units.gd")
 const C=preload("res://carbon.gd")
 signal changed(value:int)
 var detail:=1
 var aircraft:Dictionary={}
+var aircraft_id:=""
 var total:=0.
 var fuel:=0.
 var stores:=0.
@@ -14,7 +16,8 @@ var metric_buttons:Array[Button]=[]
 var icons:Dictionary={}
 var heading:Button
 const TITLES:=["升力系数  /  迎角","俯仰力矩系数  /  迎角","阻力系数  /  迎角"]
-func configure(source:Dictionary,kg:float,ratio:float,style:int,external_fuel:=0.,stores_cd:=-1.)->void:
+func configure(source:Dictionary,kg:float,ratio:float,style:int,external_fuel:=0.,stores_cd:=-1.,id:String="")->void:
+    aircraft_id=id
     aircraft=source
     estimate.setup(aircraft,kg)
     detail=style
@@ -41,8 +44,10 @@ func configure(source:Dictionary,kg:float,ratio:float,style:int,external_fuel:=0
         var half:=(size.x-26.)*.5
         C.field(self,["海平面","2,000 m","5,000 m","8,000 m","11,000 m"],0,10.,size.y-196.,half,34.,
             func(i):estimate.air([0.,2000.,5000.,8000.,11000.][i]);queue_redraw())
-        C.field(self,["100 m/s","150 m/s","200 m/s","250 m/s","300 m/s","350 m/s"],2,16.+half,size.y-196.,half,34.,
-            func(i):sample_speed=100.+50.*i;queue_redraw())
+        var speeds:Array=[]
+        for i in 6:speeds.append(SPD.format_speed(100.+50.*i,aircraft_id))
+        C.field(self,speeds,roundi((sample_speed-100.)/50.),16.+half,size.y-196.,half,34.,
+            func(i):sample_speed=100.+50.*i;queue_redraw()).name="SampleSpeed"
     tooltip_text="标准大气、最大可用推力、平飞等效阻力估算。计入当前内油和外挂。未计爬升角配平、风、推力过渡和机体损伤。"
 
 func update_external(kg:float,external_fuel:float,ratio:float,stores_cd:=-1.)->void:
@@ -66,7 +71,7 @@ func _draw()->void:
     draw_rect(Rect2(Vector2.ZERO,size),C.FLOATING)
     var area:=float(aircraft.get("area_m2",0.))
     var entries:=[["起飞质量","%.0f kg"%total,"cube"],["翼载荷","%.0f kg/m²"%(total/maxf(area,.01)),"pressure"],
-        ["海平面平飞估速","%.0f km/h"%(estimate.speed_limit*3.6) if estimate.speed_limit>0. else "—","windy"],
+        ["海平面平飞估速",SPD.format_speed(estimate.speed_limit,aircraft_id) if estimate.speed_limit>0. else "—","windy"],
         ["海平面爬升估值","%.1f m/s"%estimate.best_rate if estimate.best_rate>0. else "—","chart--line"],
         ["静推重比","%.2f"%estimate.dry_ratio,"activity"],["内油 / 外挂","%.0f / %.0f kg"%[fuel,stores],"layers"]]
     if detail==2:
@@ -99,7 +104,7 @@ func _draw()->void:
     _ink("动压 %.1f kPa    推力 %.1f kN"%( [q*.001,perf.x*.001] ),Vector2(13.,size.y-139.),14,C.INK,2)
     _ink("阻力 %.1f kN    "%(perf.y*.001)+("余功率 %.1f m/s"%perf.z if is_finite(perf.z) else "升力不足"),Vector2(13.,size.y-118.),14,C.MUTED,2)
     var graph:=Rect2(17.,size.y-84.,size.x-34.,59.)
-    _ink(TITLES[plot] if plot<3 else "比剩余功率  /  真空速",Vector2(16.,graph.position.y-8.),14,C.MUTED)
+    _ink(TITLES[plot] if plot<3 else "比剩余功率 (m/s)  /  真空速 (%s)"%SPD.unit(aircraft_id),Vector2(16.,graph.position.y-8.),14,C.MUTED)
     _ink("估算",Vector2(size.x-53.,graph.position.y-8.),14,C.PALE)
     var path:=PackedVector2Array()
     var samples:Array=aircraft.get("pitch_moment" if plot==1 else "lift",[])
@@ -131,6 +136,8 @@ func _draw()->void:
     for i in path.size():
         path[i]=graph.position+graph.size*Vector2((path[i].x-first)/maxf(1.,last-first),(high-path[i].y)/(high-low))
     draw_polyline(path,C.PALE,2.3,true)
-    _ink(("%d" if plot==3 else "%d°")%first,Vector2(16.,graph.end.y+19.),13,C.MUTED,2)
-    _ink(("%d" if plot==3 else "%d°")%last,Vector2(graph.end.x-23.,graph.end.y+19.),13,C.MUTED,2)
+    var start_label:="%.0f"%(first*SPD.factor(aircraft_id)) if plot==3 else "%d°"%first
+    var end_label:="%.0f"%(last*SPD.factor(aircraft_id)) if plot==3 else "%d°"%last
+    _ink(start_label,Vector2(16.,graph.end.y+19.),13,C.MUTED,2)
+    draw_string(C.font(2),Vector2(graph.end.x-54.,graph.end.y+19.),end_label,HORIZONTAL_ALIGNMENT_RIGHT,54.,13,C.MUTED)
     _ink("%.2f … %.2f"%[low,high],Vector2(size.x*.5-52.,graph.end.y+19.),13,C.MUTED,2)

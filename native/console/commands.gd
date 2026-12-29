@@ -6,7 +6,7 @@ const NAMES:={
     "get_sim_context":"Get-SimContext","get_flight_telemetry":"Get-FlightTelemetry",
     "get_damage_report":"Get-DamageReport","get_aircraft_catalog":"Get-Aircraft",
     "get_runways":"Get-Runway","get_settings":"Get-Settings","search_manual":"Find-Manual",
-    "capture_screenshot":"Get-Screenshot","update_settings":"Set-Settings","update_flight_plan":"Set-FlightPlan",
+    "capture_screenshot":"Get-Screenshot","update_settings":"Set-Settings","set_chart_layers":"Set-ChartLayers","update_flight_plan":"Set-FlightPlan",
     "start_or_restart_sortie":"Invoke-Sortie","aircraft_command":"Invoke-Aircraft",
     "set_flight_controls":"Set-FlightControl","set_camera_view":"Set-CameraView",
     "assign_ai_order":"Set-AIOrder","inject_fault":"Set-Fault",
@@ -19,6 +19,7 @@ const EXAMPLES:={
     "get_aircraft_catalog":"Get-Aircraft -Aircraft F-15C","get_runways":"Get-Runway -Query 厦门",
     "get_settings":"Get-Settings","search_manual":"Find-Manual -Query 副翼",
     "capture_screenshot":"Get-Screenshot -Label cockpit","update_settings":'Set-Settings -Changes {"fov":70}',
+    "set_chart_layers":"Set-ChartLayers -Places true -Stations false",
     "update_flight_plan":"Set-FlightPlan -Aircraft F-15C -Runway ZSAM -Hour 16.5",
     "start_or_restart_sortie":"Invoke-Sortie -Action start","aircraft_command":"Invoke-Aircraft -Key gear -Value 1",
     "set_flight_controls":"Set-FlightControl -Throttle 0.55 -Pitch -0.1",
@@ -338,8 +339,10 @@ static func _validate(value:Variant,rule:Dictionary,path:String,depth:=0)->Strin
             if not value.has(key):return "缺少必需参数 "+param(key)
         if rule.has("properties"):
             for key in value:
-                if not key is String or not rule.properties.has(key):return "未知参数 "+str(key)
-                var bad:=_validate(value[key],rule.properties[key],key,depth+1)
+                # Assignment through a GDScript property uses StringName,
+                # while JSON uses String. Validate both against the same schema.
+                if not (key is String or key is StringName) or not rule.properties.has(str(key)):return "未知参数 "+str(key)
+                var bad:=_validate(value[key],rule.properties[str(key)],str(key),depth+1)
                 if bad!="":return bad
     elif kind=="array":
         if not value is Array or value.size()>64:return "需要长度不超过 64 的数组 "+path

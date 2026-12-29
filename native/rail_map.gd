@@ -38,24 +38,26 @@ func open(root:String,filename:String="railway-map.rlm")->void:
     var names:Variant=JSON.parse_string(file.get_buffer(length).get_string_from_utf8())
     if names is Array:stops=names
 
-func draw(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int=-1)->void:
+func lines(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int,tint:Color,pixel:float)->void:
     var at:=Vector2(geo.world_x,geo.world_z)
     var width:=Vector2(geo.east_scale/100120.,geo.north_scale/110790.)*scale
     var view:=Rect2(-origin/width+at,canvas.size/width).grow(15400.)
-    var pixel:=clampf(scale*54.,1.25,3.)
     canvas.draw_set_transform(origin-at*width,0.,width)
     for row in cells:
         if service>=0 and row[3]!=service:continue
         if view.has_point(row[0]):
-            canvas.draw_multiline(row[2],COLORS[row[1]],pixel/scale,true)
+            var ink:Color=COLORS[row[1]] if tint.a==0. else tint
+            if row[1]==2:ink.a*=.59
+            canvas.draw_multiline(row[2],ink,pixel/scale,true)
     canvas.draw_set_transform(Vector2.ZERO)
+
+func names(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int,labels:Array[Rect2])->void:
+    if canvas.size.y/scale>225000.:return
     var font:=C.font(0)
-    var labels:Array[Rect2]=[Rect2(origin-Vector2(77.,29.),Vector2(154.,58.))]
     for stop in stops:
         if service>=0 and (stop.size()<4 or (int(stop[3])&(1<<service))==0):continue
-        var loc:=geo.delta(stop[0],stop[1],0.,false)
-        var point:=origin+Vector2(loc.x,loc.z)*scale
-        if not Rect2(Vector2(12.,40.),canvas.size-Vector2(24.,115.)).has_point(point):continue
+        var point:=origin+Vector2((stop[1]-geo.lon)*geo.east_scale,(geo.lat-stop[0])*geo.north_scale)*scale
+        if not Rect2(Vector2(12.,55.),canvas.size-Vector2(24.,120.)).has_point(point):continue
         var box:=Rect2(point-Vector2(4.,12.),Vector2(16.+font.get_string_size(stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13).x,23.))
         if box.end.x>canvas.size.x or labels.any(func(other):return box.intersects(other)):continue
         labels.append(box)
@@ -63,6 +65,10 @@ func draw(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int=-1)->voi
         canvas.draw_circle(point,2.6,Color("ffe098"))
         canvas.draw_string_outline(font,point+Vector2(7.,5.),stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13,4,Color("121923"))
         canvas.draw_string(font,point+Vector2(7.,5.),stop[2],HORIZONTAL_ALIGNMENT_LEFT,-1,13,C.ON_MEDIA)
+        if labels.size()>118:break
+
+func key(canvas:Control,service:int)->void:
+    var font:=C.font(0)
     var entries:=4 if unknown and service in [-1,1] else 3
     canvas.draw_rect(Rect2(17,15,297 if entries==4 else 207,32),C.FLOATING)
     for i in entries:

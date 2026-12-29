@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
+const SPD=preload("res://airspeed_units.gd")
 ## Free observer for the same floating origin, atmosphere and district stream.
 const C=preload("res://carbon.gd")
 const GEO=preload("res://geo.gd")
@@ -149,7 +150,7 @@ func advance(dt:float)->void:
     loading.visible=info.visible and scene.ground.worker!=null
     status.text="N %.5f°   E %.5f°    高度 %.0f m    离地 %.0f m    航向 %03d°"%[
         point[0],point[1],point[2],point[2]-height,posmod(roundi(rad_to_deg(yaw)),360)]
-    speed.text="%s    %d m/s"%[SPEED_LABELS[speed_mode],SPEEDS[speed_mode]]
+    speed.text="%s    %s"%[SPEED_LABELS[speed_mode],SPD.format_speed(SPEEDS[speed_mode],"")]
 
 func release()->void:
     clear()

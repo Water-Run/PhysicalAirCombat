@@ -3,6 +3,10 @@ extends Control
 ## Local trial editor. It changes initial conditions only. Slots, structures
 ## and contacts are the same ones the free flight session uses.
 const C=preload("res://carbon.gd")
+const SPD=preload("res://airspeed_units.gd")
+const SPEED_TITLES:={"testSpeed":"真空速","testPeerSpeed":"对象机真空速","testRelative":"相对速度"}
+var speed_labels:Dictionary={}
+var speed_mode:=-1
 const RATES:=[.03125,.0625,.125,.25,.5,1.,2.]
 const DESIGN=preload("res://designations.gd")
 const STORES=preload("res://trial_stores.gd")
@@ -119,7 +123,7 @@ signal run_trial(config:Dictionary)
 var dispatcher:Callable
 const LIMITS:={"testHeight":[4.,12000.],"testSpeed":[25.,470.],"testBank":[-180.,180.],
     "testPitch":[-85.,85.],"testSink":[-180.,180.],"testFuel":[0.,100.],"testPower":[0.,1.],
-    "testFlaps":[0.,1.],"testPeerSpeed":[25.,470.],"testPeerPitch":[-85.,85.],
+    "testFlaps":[0.,1.],"testRelative":[5.,900.],"testPeerSpeed":[25.,470.],"testPeerPitch":[-85.,85.],
     "testPeerSink":[-180.,180.],"testPeerBank":[-180.,180.],"testAspect":[-180.,180.],
     "testLead":[.1,4.],"weather":[0,5]}
 
@@ -201,6 +205,7 @@ func snapshot()->Dictionary:
     var id:int=draft.trialPreset
     var values:={}
     for key in LIMITS.keys()+["aircraft","runway","testGear","testCold","testSea","trialSpeed","testPeer"]:
+        if key=="testRelative" and (draft.testPair or draft.sandbox<=1):continue
         if draft.has(key):values[key]=draft[key]
     return {"ok":true,"group":GROUPS[group_index][0],"preset":id,"name":PRESETS[id][0],
         "ready":not panel.get_node("LaunchTrial").disabled,"values":values,"status":summary.text}
@@ -215,6 +220,8 @@ func configure(args:Dictionary)->Dictionary:
         var v:Variant=changes[key]
         if (str(key).begins_with("testPeer") or key in ["testAspect","testLead"]) and not paired:
             return {"ok":false,"error":"当前试验没有对象机"}
+        if key=="testRelative" and (paired or int(PRESETS[i][1])<=1):
+            return {"ok":false,"error":"当前试验没有来弹相对速度"}
         if key in ["aircraft","testPeer"]:
             if not v in aircraft:return {"ok":false,"error":"机型不在本机目录"}
         elif key in ["testGear","testCold"]:
@@ -341,9 +348,46 @@ func _value(key:String,v:Variant)->void:
         if phase_pickers.has(phase_key):phase_pickers[phase_key].select(0)
     _refresh()
 
+func _speed_id(key:String)->String:
+    return draft.testPeer if key=="testPeerSpeed" else draft.aircraft
+
+func _sync_speeds()->void:
+    # Never feed rounded display values back into the stored SI conditions.
+    speed_mode=SPD.preference
+    for key in speed_labels:
+        var id:=_speed_id(key)
+        var factor:=SPD.factor(id)
+        var box:SpinBox=number_boxes[key]
+        speed_labels[key].text=SPEED_TITLES[key]+"  /  "+SPD.unit(id)
+        var blocked:=box.is_blocking_signals()
+        box.set_block_signals(true)
+        box.max_value=snappedf(LIMITS[key][1]*factor,box.step)
+        box.min_value=snappedf(LIMITS[key][0]*factor,box.step)
+        box.set_value_no_signal(draft[key]*factor)
+        # Also replace the edit buffer. Applying an untouched SpinBox immediately
+        # after a unit switch must not parse text left over from the prior mode.
+        box.get_line_edit().text="%.2f"%box.value
+        box.set_block_signals(blocked)
+    for index in GROUPS[group_index][1]:
+        var row_:Array=PRESETS[index]
+        panel.get_node("trial_"+str(index)).tooltip_text="%s   ·   %s   ·   下沉 %.1f m/s   ·   坡度 %.1f°   ·   俯仰 %.1f°"%[
+            row_[0],SPD.format_speed(row_[3],draft.aircraft),row_[4],row_[5],row_[6]]
+
+func _number_changed(value:float,key:String)->void:
+    if speed_labels.has(key):
+        var box:SpinBox=number_boxes[key]
+        var factor:=SPD.factor(_speed_id(key),speed_mode)
+        if absf(value-draft[key]*factor)<=box.step*.50001:return
+        # Preserve the exact physical bounds when their knot equivalents round.
+        if value<=box.min_value:value=LIMITS[key][0]
+        elif value>=box.max_value:value=LIMITS[key][1]
+        else:value/=factor
+    _value(key,value)
+
 func _sync_controls()->void:
+    _sync_speeds()
     for key in number_boxes:
-        if draft.has(key):number_boxes[key].set_value_no_signal(draft[key])
+        if draft.has(key) and not speed_labels.has(key):number_boxes[key].set_value_no_signal(draft[key])
     if settings.has_node("TrialGear"):settings.get_node("TrialGear").select(int(draft.testGear))
     if settings.has_node("TrialEngine"):settings.get_node("TrialEngine").select(int(draft.testCold))
 
@@ -406,13 +450,17 @@ func _show_store()->String:
     b.tooltip_text=b.text
     return ""
 
+func _speed_number(key:String,x:float,y:float,w:float,step:float)->void:
+    _number(SPEED_TITLES[key],key,x,y,w,LIMITS[key][0],LIMITS[key][1],step)
+
 func _number(title:String,key:String,x:float,y:float,w:float,lo:float,hi:float,step:float)->void:
-    C.label(settings,title,x,y,w,22.,15,C.MUTED)
+    var heading:=C.label(settings,title,x,y,w,22.,15,C.MUTED)
+    if SPEED_TITLES.has(key):speed_labels[key]=heading
     var b:=SpinBox.new()
     b.name=key
     b.min_value=lo
     b.max_value=hi
-    b.step=.001 if key in OFFSET_FIELDS else .01 if key in ["testAzimuth","testElevation","testRange"] else step
+    b.step=.001 if key in OFFSET_FIELDS else .01 if SPEED_TITLES.has(key) or key in ["testAzimuth","testElevation","testRange"] else step
     b.custom_arrow_step=step
     b.value=draft[key]
     # Keep unfinished numbers such as "-", "-0." and a pasted decimal
@@ -420,7 +468,7 @@ func _number(title:String,key:String,x:float,y:float,w:float,lo:float,hi:float,s
     b.update_on_text_changed=false
     b.get_line_edit().select_all_on_focus=true
     number_boxes[key]=b
-    b.value_changed.connect(func(v):_value(key,v))
+    b.value_changed.connect(_number_changed.bind(key))
     b.get_line_edit().add_theme_font_override("font",C.font(2))
     C.place(settings,b,x,y+23.,w,38.)
 
@@ -430,6 +478,8 @@ func _build()->void:
         panel.queue_free()
     drag_state.clear()
     number_boxes.clear()
+    speed_labels.clear()
+    speed_mode=-1
     phase_pickers.clear()
     other=null
     other_id=""
@@ -458,9 +508,6 @@ func _build()->void:
         var b:=C.button(panel,PRESETS[i][0],32.+(j%cols)*width,164.+(j/cols)*row_pitch,width-4.,row_pitch-3.,
             _choose_scene.bind(i),"selected" if i==draft.trialPreset else "default","",16)
         b.name="trial_"+str(i)
-        var row_:Array=PRESETS[i]
-        b.tooltip_text="%s   ·   %.0f m/s   ·   下沉 %.1f m/s   ·   坡度 %.1f°   ·   俯仰 %.1f°"%[
-            row_[0],row_[3],row_[4],row_[5],row_[6]]
     preview=Control.new()
     var above:=178.+row_pitch*levels
     C.place(panel,preview,34.,above,left-68.,size.y-above-118.)
@@ -525,7 +572,7 @@ func _build()->void:
             func(i):_value("runway",i))
     _phase_picker(false,0.,row,w)
     _number("离地高度  /  m","testHeight",0.,2.*row,half,4.,12000.,.01)
-    _number("真空速  /  m/s","testSpeed",right,2.*row,half,25.,470.,.01)
+    _speed_number("testSpeed",right,2.*row,half,.01)
     _number("初始下沉  /  m/s" if draft.testSea else "下沉速度  /  m/s","testSink",0.,3.*row,half,-180.,180.,.01)
     _number("内油  /  %","testFuel",right,3.*row,half,0.,100.,.1)
     _number("坡度  /  °","testBank",0.,4.*row,half,-180.,180.,.01)
@@ -535,7 +582,7 @@ func _build()->void:
     if draft.testPair:
         C.label(settings,"对象机",0.,y,half,22.,15,C.PALE)
         C.field(settings,aircraft.map(DESIGN.short_name),aircraft.find(draft.testPeer),0.,y+23.,half,38.,func(i):_value("testPeer",aircraft[i])).name="PeerType"
-        _number("对象机真空速  /  m/s","testPeerSpeed",right,y,half,25.,470.,.1)
+        _speed_number("testPeerSpeed",right,y,half,.1)
         y+=row
         _number("相对航向  /  °","testAspect",0.,y,half,-180.,180.,.1)
         _number("对象机下沉速度  /  m/s","testPeerSink",right,y,half,-180.,180.,.1)
@@ -557,7 +604,7 @@ func _build()->void:
             C.label(settings,"来弹型号",0.,y,half,22.,15,C.PALE)
             _store_picker(y,half)
             _store_readout(y+row+1.,w)
-        _number("相对速度  /  m/s","testRelative",right,y,half,5.,900.,1.)
+        _speed_number("testRelative",right,y,half,1.)
         y+=row+store_h
         if draft.sandbox==2:
             _number("弹丸数  /  枚","testRoundCount",0.,y,half,1.,64.,1.)
@@ -618,6 +665,7 @@ func _preview_frame()->bool:
     return true
 
 func _refresh()->void:
+    if speed_mode!=SPD.preference:_sync_speeds()
     var profile:Dictionary=shapes[draft.aircraft]
     var issue:=_show_store() if draft.sandbox>2 else ""
     if absf(draft.testSink)>draft.testSpeed*.97:
@@ -654,14 +702,14 @@ func _refresh()->void:
     preview.visible=issue.is_empty()
     panel.get_node("LaunchTrial").disabled=not issue.is_empty()
     var title:String=GROUPS[group_index][0]
-    if draft.testPair:title="%s    ·    %+.1f°    ·    %.0f km/h"%[DESIGN.short_name(draft.testPeer),draft.testAspect,draft.testPeerSpeed*3.6]
+    if draft.testPair:title="%s    ·    %+.1f°    ·    %s"%[DESIGN.short_name(draft.testPeer),draft.testAspect,SPD.format_speed(draft.testPeerSpeed,draft.testPeer)]
     elif draft.sandbox==2:title="机炮  %d 枚　%.1f 枚/m²"%[draft.testRoundCount,draft.testRoundDensity]
     elif draft.sandbox>2 and issue.is_empty():
         var entry:Dictionary=stores.entries[int(draft.testWeapon)]
         title="%s · %s · %s"%[DESIGN.store_title(draft.testWeapon),entry.family,
             STORES.effect(draft.sandbox,draft.testContact)]
     var own:=DESIGN.title(draft.aircraft)
-    var caption:="%s   %.0f km/h   /   %s    ·    %d Hz"%[own,draft.testSpeed*3.6,title,draft.physicsHz]
+    var caption:="%s   %s   /   %s    ·    %d Hz"%[own,SPD.format_speed(draft.testSpeed,draft.aircraft),title,draft.physicsHz]
     var px:=18
     if C.font(2).get_string_size(caption,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x>summary.size.x:
         caption=caption.replace("    ","  ").replace("   ","  ")

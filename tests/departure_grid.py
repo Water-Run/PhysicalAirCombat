@@ -78,6 +78,16 @@ def sweep(lib):
         site=dict(latitude=23.412,longitude=120.943,heading=27.,height=600.,speed=170.)
         p=sim.request("departure",config=dict(common,scenario=0,airStart=site))
         assert p["position"][2]-p["ground"]>site["height"]+10.,p
+        for altitude in [10973.,10668.,8000.]:
+            high=dict(site,height=altitude,seaLevel=True)
+            cruise=dict(common,scenario=0,airStart=high)
+            requested=sim.request("departure",config=cruise)
+            entry=sim.start(**cruise)
+            assert abs(requested["position"][2]-altitude)<.01
+            assert abs(entry["own"]["position"][2]-altitude)<1.
+            counts["msl"]+=1
+        mountain=sim.request("departure",config=dict(common,scenario=0,airStart=dict(site,seaLevel=True)))
+        assert mountain["position"][2]>=p["position"][2]-.1,mountain
         for bad in (dict(site,latitude=19.),dict(site,longitude=124.9499,heading=90.,speed=405.)):
             try:sim.request("departure",config=dict(common,scenario=0,airStart=bad))
             except Rejected:continue

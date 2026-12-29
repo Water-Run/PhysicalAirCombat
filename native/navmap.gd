@@ -4,11 +4,29 @@ const GEO=preload("res://geo.gd")
 const C=preload("res://carbon.gd")
 const AIR=preload("res://atmosphere.gd")
 static var satellite:Texture2D
+static var relief:Texture2D
+
+func _install_relief()->void:
+    if chart.get_shader_parameter("has_relief")==true:return
+    if relief==null:
+        var f:=FileAccess.open(source_root+"/terrain/chart.relief",FileAccess.READ)
+        if f==null or f.get_buffer(4).get_string_from_ascii()!="AR01":return
+        var w:=f.get_16()
+        var h:=f.get_16()
+        if w!=4500 or h!=3600:return
+        var bytes:=f.get_buffer(f.get_length()-8).decompress(w*h,FileAccess.COMPRESSION_DEFLATE)
+        if bytes.size()!=w*h:return
+        var im:=Image.create_from_data(w,h,false,Image.FORMAT_R8,bytes)
+        im.generate_mipmaps()
+        relief=ImageTexture.create_from_image(im)
+    chart.set_shader_parameter("relief",relief)
+    chart.set_shader_parameter("has_relief",true)
+
 static func install_satellite(image:Image)->void:
     if satellite==null or satellite.get_width()!=image.get_width():
         satellite=ImageTexture.create_from_image(image)
 
-const LAYERS:=["地形","卫星影像","夜航","分层设色","实时云图","铁路网","地铁与轻轨","高速铁路",
+const LAYERS:=["地形","卫星影像","夜航","分层设色","实时云图","交通","地铁与轻轨","高速铁路",
     "高速公路","快速路与干线","快速公交 BRT"]
 var air:AIR
 var weather_view:SubViewport
@@ -16,6 +34,13 @@ var weather_shader:ShaderMaterial
 var weather_mode:=0
 var rail_map:=preload("res://rail_map.gd").new()
 var road_map:=preload("res://rail_map.gd").new()
+const OVERLAYS=preload("res://chart_overlays.gd")
+var overlay:=OVERLAYS.new()
+var public_map:=preload("res://rail_map.gd").new()
+var source_root:=""
+var dispatcher:=Callable()
+var popup:PopupMenu
+var last_revision:=-1
 var last_cloud:=-999.
 var cloud_geometry:=[]
 const MAP=preload("res://shaders/chart.gdshader")
@@ -57,11 +82,57 @@ func open(atlas:Texture2D,airports:Array,origin:GEO) -> void:
         var switcher:=C.field(self,LAYERS,0,0.,0.,236.,43.,layer)
         switcher.set_anchors_preset(Control.PRESET_CENTER_TOP)
         switcher.position=Vector2((size.x-236.)*.5,10.)
-        switcher.tooltip_text="切换图层，查看当前模拟时刻的垂直云量"
+        switcher.tooltip_text="地形、影像、天气与交通底图"
+    if not embedded:enable_overlays()
     mouse_filter=Control.MOUSE_FILTER_STOP
     clip_contents=true
     mouse_exited.connect(_leave)
     resized.connect(refresh)
+
+func enable_overlays()->void:
+    if is_instance_valid(popup):return
+    var b:=C.button(self,"图层",0.,11.,102.,40.,_show_overlays,"secondary","layers",15)
+    b.name="LayerOptions"
+    b.set_anchors_preset(Control.PRESET_TOP_RIGHT)
+    b.position=Vector2(size.x-114.,11.)
+    popup=PopupMenu.new()
+    add_child(popup)
+    popup.hide_on_checkable_item_selection=false
+    for key in OVERLAYS.SPEC:
+        popup.add_check_item(OVERLAYS.SPEC[key])
+    popup.index_pressed.connect(_select_option)
+    b.tooltip_text="地名、站名、距离网格与交通方式"
+    set_process(true)
+
+func _show_overlays()->void:
+    var b:Button=get_node("LayerOptions")
+    _sync_menu()
+    var anchor:=b.get_screen_position()+Vector2(b.size.x-206.,b.size.y)
+    popup.min_size=Vector2i(206,0)
+    popup.popup(Rect2i(Vector2i(anchor),Vector2i(206,0)))
+
+func _sync_menu()->void:
+    if not is_instance_valid(popup):return
+    for i in OVERLAYS.SPEC.size():popup.set_item_checked(i,OVERLAYS.flags[OVERLAYS.SPEC.keys()[i]])
+
+func _select_option(index:int)->void:
+    var k:String=OVERLAYS.SPEC.keys()[index]
+    var changes:={}
+    changes[k]=not OVERLAYS.flags[k]
+    if dispatcher.is_valid():dispatcher.call("set_chart_layers",changes,"ui")
+    else:OVERLAYS.configure(changes)
+    _sync_menu()
+    refresh()
+
+func _process(_delta:float)->void:
+    if not is_visible_in_tree() or not is_instance_valid(popup) or last_revision==OVERLAYS.revision:return
+    last_revision=OVERLAYS.revision
+    _sync_menu()
+    refresh()
+
+func location_at(pixel:Vector2)->Array:
+    var delta:Vector2=(pixel-center)*span/maxf(1.,size.y)
+    return [geo.lat-delta.y/geo.north_scale,geo.lon+delta.x/geo.east_scale,0.]
 
 func _leave()->void:
     pointing=false
@@ -88,8 +159,7 @@ func recenter()->void:
     refresh()
 
 func readout(point:Vector2)->String:
-    var delta:Vector2=(point-center)*span/maxf(1.,size.y)
-    var ll:=geo.geo(Vector3(delta.x,0.,delta.y),false)
+    var ll:=location_at(point)
     var value:="N %.5f°    E %.5f°"%[ll[0],ll[1]]
     if layer_index==4 and air!=null and not air.parameters.is_empty():
         var local:=air.local_column(float(ll[1]),float(ll[0]))
@@ -116,8 +186,13 @@ func sync(frame:Dictionary)->void:
         chart.set_shader_parameter("detail",ground.city)
         chart.set_shader_parameter("has_image",true)
     if layer_index==4:_clouds()
-    if layer_index in [5,6,7] and is_instance_valid(ground):rail_map.open(ground.data_root)
-    if layer_index in [8,9,10] and is_instance_valid(ground):road_map.open(ground.data_root,"roads-map.rlm")
+    if is_instance_valid(ground):source_root=ground.data_root
+    if not source_root.is_empty():
+        if is_visible_in_tree():_install_relief()
+        if layer_index in [5,6,7] or OVERLAYS.flags.stations:rail_map.open(source_root)
+        if layer_index in [5,8,9,10] or OVERLAYS.flags.stations:road_map.open(source_root,"roads-map.rlm")
+        if layer_index==5:public_map.open(source_root,"public-map.rlm")
+        if OVERLAYS.flags.places or OVERLAYS.flags.stations:OVERLAYS.prepare(source_root)
     coordinates.emit(readout(cursor if pointing else size*.5))
     canvas.queue_redraw()
 
@@ -163,12 +238,29 @@ func _clouds()->void:
     weather_view.render_target_update_mode=SubViewport.UPDATE_ONCE
 
 func _point(ll:Array)->Vector2:
-    var v:=geo.local(ll,false)
-    return center+Vector2(v.x,v.z)*(size.y/span)
+    return center+Vector2((ll[1]-geo.lon)*geo.east_scale,(geo.lat-ll[0])*geo.north_scale)*(size.y/span)
 
 func _label(q:Vector2,value:String,color:Color,px:=16)->void:
     canvas.draw_string_outline(C.font(2),q,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,3,Color("0a1016cc"))
     canvas.draw_string(C.font(2),q,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
+
+func _traffic(unit:float)->void:
+    var enabled:=OVERLAYS.flags
+    var ink:=OVERLAYS.COLORS
+    var weight:=clampf(87000./span,.62,1.4)
+    if enabled.roads:
+        if span<130000.:public_map.lines(canvas,geo,center,unit,2,Color("788a9b82"),1.1*weight)
+        road_map.lines(canvas,geo,center,unit,1,ink[0],1.25*weight)
+        road_map.lines(canvas,geo,center,unit,0,ink[0].lightened(.21),1.85*weight)
+    if enabled.ferry:public_map.lines(canvas,geo,center,unit,1,ink[4],1.55*weight)
+    if enabled.bus:
+        if span<94000.:public_map.lines(canvas,geo,center,unit,0,Color("53c4d5bc"),1.35*weight)
+        road_map.lines(canvas,geo,center,unit,2,ink[3],2.5*weight)
+    if enabled.rail:
+        rail_map.lines(canvas,geo,center,unit,0,ink[1],1.6*weight)
+        rail_map.lines(canvas,geo,center,unit,2,ink[1].lightened(.29),2.5*weight)
+        rail_map.lines(canvas,geo,center,unit,1,ink[2],2.1*weight)
+    OVERLAYS.key(canvas)
 
 func _paint()->void:
     if packet.is_empty():return
@@ -177,18 +269,28 @@ func _paint()->void:
     var km:=1.
     while km*1000.*unit<85.:km*=2.
     var d:=km*1000.*unit
-    var grid_color:=Color("c3def222")
+    var grid_color:=Color("c3def222") if OVERLAYS.flags.grid else Color.TRANSPARENT
     for i in ceili(size.x/d)+1:
         var x:=fposmod(center.x,d)+i*d
         canvas.draw_line(Vector2(x,0),Vector2(x,size.y),grid_color)
     for i in ceili(size.y/d)+1:
         var y:=fposmod(center.y,d)+i*d
         canvas.draw_line(Vector2(0,y),Vector2(size.x,y),grid_color)
-    if layer_index in [5,6,7]:rail_map.draw(canvas,geo,center,unit,-1 if layer_index==5 else layer_index-5)
-    if layer_index in [8,9,10]:road_map.draw(canvas,geo,center,unit,layer_index-8)
+    var avoid:Array[Rect2]=[Rect2(center-Vector2(77.,29.),Vector2(154.,58.))]
+    if layer_index==5:_traffic(unit)
+    if layer_index in [6,7,8,9,10]:
+        var net=rail_map if layer_index<8 else road_map
+        var kind:=layer_index-5 if layer_index<8 else layer_index-8
+        net.lines(canvas,geo,center,unit,kind,Color.TRANSPARENT,clampf(unit*54.,1.25,3.))
+        net.key(canvas,kind)
+    if OVERLAYS.flags.stations:
+        rail_map.names(canvas,geo,center,unit,-1,avoid)
+        road_map.names(canvas,geo,center,unit,-1,avoid)
+    overlay.paint_names(canvas,geo,center,unit,avoid)
     var seen:={}
     var chosen:=int(packet.get("selected_runway",-1))
     for i in fields.size():
+        if not OVERLAYS.flags.airports and i!=chosen:continue
         var site:Dictionary=fields[i]
         var t:=_point([site.lat,site.lon,site.alt])
         var h:=deg_to_rad(site.heading)
@@ -211,7 +313,7 @@ func _paint()->void:
         seen[site.id]=true
     if chosen>=0:
         var step:=maxf(.5,pow(2.,ceil(log(86./(1000.*unit))/log(2.))))
-        var start:=Vector2(18.,size.y-23.)
+        var start:=Vector2(18.,size.y-(80. if layer_index==5 else 23.))
         canvas.draw_line(start,start+Vector2(step*1000.*unit,0.),Color.WHITE,2.)
         _label(start+Vector2(0.,-7.),str(step)+" km",Color.WHITE)
     if packet.get("atlas_only",false):return
@@ -237,7 +339,7 @@ func _paint()->void:
     if not embedded:
         canvas.draw_rect(Rect2(0,0,size.x,64.),C.FLOATING)
         canvas.draw_string(C.font(1),Vector2(32,41),"导航地图    /    %s    %03d°    %d m"%[preload("res://designations.gd").short_name(s.id),s.heading,s.altitude],HORIZONTAL_ALIGNMENT_LEFT,-1,21,C.INK)
-        canvas.draw_string(C.font(),Vector2(size.x-409.,40.),"滚轮缩放    拖动平移    Ctrl+M 关闭",HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.MUTED)
+        canvas.draw_string(C.font(),Vector2(size.x-406.,40.),"滚轮缩放    拖动平移    Ctrl+M 关闭" if size.x>1170. else "",HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.MUTED)
     if layer_index==4:
         var line_y:=size.y-56.
         var from_x:=size.x-248.
@@ -252,8 +354,9 @@ func _paint()->void:
         var mid:=size*.5
         canvas.draw_line(mid-Vector2(8.,0.),mid+Vector2(8.,0.),Color("ffffff99"),1.)
         canvas.draw_line(mid-Vector2(0.,8.),mid+Vector2(0.,8.),Color("ffffff99"),1.)
-    canvas.draw_line(Vector2(41,size.y-61),Vector2(41+d,size.y-61),C.ON_MEDIA,3.)
-    _label(Vector2(41,size.y-28.),"%d km"%km,C.ON_MEDIA)
+    var scale_y:=size.y-(85. if layer_index==5 else 61.)
+    canvas.draw_line(Vector2(41,scale_y),Vector2(41+d,scale_y),C.ON_MEDIA,3.)
+    _label(Vector2(41,scale_y+21.),"%d km"%km,C.ON_MEDIA)
     if not embedded and layer_index!=4:_label(Vector2(size.x-355.,size.y-27.),readout(cursor if pointing else size*.5),C.MEDIA_MUTED)
 
 func _gui_input(e:InputEvent)->void:
