@@ -381,6 +381,7 @@ struct AircraftSlot {
     void external_fuel(const DamageEffects&);
     void align_stores(Actuators&);
     std::array<double,max_engines> fan_phase{};
+    std::array<double,max_engines> compressor_phase{};
     void advance_fans();
     void update_wheels();
     void condition_crew();

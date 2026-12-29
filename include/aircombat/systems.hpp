@@ -59,6 +59,7 @@ struct Commands {
     bool runup = false;
     bool ventilation = true;
     bool radar_load=false,light_load=false,infrared_load=false;
+    bool landing_selection=false,taxi_selection=false;
     double glazing_amps=0.;
     std::array<double,2> stores_kg{};
     // A split throttle reduces one engine without moving the main lever.
@@ -87,7 +88,10 @@ struct Inlet {
     // auxiliary leaves are passive, independently damped spring hinges.
     double ramp=0.,depression=0.,delivery=1.;
     std::array<double,5> angle{},rate{};
+    double valve=0.,bleed_kg_s=0.,jet_speed_mps=0.,bleed_pa=0.;
     void step(const EngineState&,double cas,double gear,double hydraulic,double damage);
+    void powered_flap(const FlightState&,const EngineFit::Core&,int side,
+                      double pressure,double health,double flaps,EngineCommand&);
 };
 
 // Voltages, currents, pressures and inventories describe the last
@@ -109,6 +113,7 @@ struct HydraulicBalance {
 
 struct SystemsState {
     std::array<Inlet,2> intake{};
+    double lamp_angle{},lamp_amps{};
     std::array<TankFeed,3> tanks{};
     std::array<double,max_engines> feed{};
     std::array<double,2> generator_load{};

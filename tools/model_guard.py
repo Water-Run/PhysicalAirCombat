@@ -240,7 +240,9 @@ def articulation_check(key, legs, nodes, samples):
     require(front is not None and front.get("unit") == "DEG", f"{key}: no front steering limit")
     limit = np.deg2rad(float(front.text))
     angles = np.array([s["legSteer"][0] for s in static])
-    load_bearing=[k for k,leg in enumerate(legs) if leg.get("support",{}).get("clearance_m",0.)<=0.]
+    # An extended aircraft can sit nose-high on a level runway. Track
+    # the actual carrying supports, excluding only unloaded outriggers.
+    load_bearing=[k for k,leg in enumerate(legs) if leg.get("support",{}).get("share",1.)>0.]
     sequence=1.-abs(np.arange(241)-120.)/60.
     require(len(static)==241 and load_bearing and
             min(s["compression"][k] for s in static for k in load_bearing)>0. and
@@ -291,7 +293,14 @@ def articulation_check(key, legs, nodes, samples):
             parent=nodes[parent]["parent"]
         require(np.allclose(track[-1], track[0], atol=.0001, rtol=0),
                 f"{key}: {name} #{i} closure drift")
-        if name == "sliding door":
+        guide=node["props"].get("motion")
+        if name=="canopy hinge" and isinstance(guide,dict) and "release_guide" in guide:
+            fraction=np.array([r["canopy"] for r in samples if r["phase"] in targets])
+            offset=np.array(guide["release_guide"])
+            require(np.linalg.norm(offset)>.15 and
+                    np.max(np.abs(track[:,9:]-track[0,9:]-fraction[:,None]*offset))<.0002,
+                    f"{key}: sliding canopy #{i} diverged from both rails")
+        elif name == "sliding door":
             # First unseat vertically. Only then withdraw along the guide.
             _, drop_m, stroke_m = node["props"]["motion"]
             y, z = (track[:, 10:12]-track[0, 10:12]).T
@@ -419,7 +428,7 @@ def check(key):
     require(all(set(row["matrices"]) == ids for row in poses), f"{key}: disappearing actuator")
     for i in ids:
         require(int(i) < len(nodes) and (nodes[int(i)].get("binding") or nodes[int(i)]["name"]), f"{key} unknown actuator {i}")
-    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C","J-12","A340-313","J-10A","Trident-1E","An-22","Lightning-F6","Mirage-2000-5"):
+    if key in ("J-7G","B737-800","MiG-29A","F-20","F-5A","F-15C","J-12","A340-313","J-10A","Trident-1E","An-22","Lightning-F6","Mirage-2000-5","Su-15TM"):
         legs = json.loads((ROOT/"data/gear"/(key+".json")).read_text("utf8"))["legs"]
         axle_check(key, legs, nodes, poses)
 

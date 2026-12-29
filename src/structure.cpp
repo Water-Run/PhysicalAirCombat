@@ -271,7 +271,7 @@ Structure::Structure(const Airframe& a):spec_(a) {
             (aft_case?Tail:Keel);
         if(!pod && fit.casing[2]>0.){
             const auto [front,rear,r]=fit.casing;
-            module(engine_part(i),support,{mount.x,mount.y,.5*(front+rear)},{r,r,.5*(rear-front)});
+            module(engine_part(i),support,{mount.x,mount.y,.5*(front+rear)},{r,r,.5*(rear-front)},fit.core.dry_kg);
         }else module(engine_part(i),support,{mount.x,mount.y,center},{radius,radius,depth});
         parts_[engine_part(i)].internal_engine=!pod && fit.type==PropulsionType::jet;
     }
@@ -459,7 +459,7 @@ void Structure::station(int index,double kg,Vec envelope,double drag_m2,double t
     }
 }
 
-void Structure::module(int id,int parent,Vec center,Vec half) {
+void Structure::module(int id,int parent,Vec center,Vec half,double installed_kg) {
     if(!wing(id)){
         const auto profile=ShellProfile::lookup(spec_,id);
         if(profile)profile.bounds(center,half);
@@ -473,7 +473,9 @@ void Structure::module(int id,int parent,Vec center,Vec half) {
         engine(id)?.176/spec_.engine_count:(id==FinL||id==FinR)?.013:.014;
     const auto* leg=gear(id)?gear_leg(spec_.id,gear_index(id)):nullptr;
     const bool detailed=leg && leg->support.active();
-    state.mass=spec_.dry_mass*(detailed?leg->support.mass_share:fraction);
+    // A weighed installation displaces the same mass from the keel.
+    // Use it before building the nodes and calibrating joint stiffness.
+    state.mass=installed_kg>0.?installed_kg:spec_.dry_mass*(detailed?leg->support.mass_share:fraction);
     const int axis=wing(id)?0:principal(half);
     for(int ring=0;ring<rings;++ring){
         for(int n=0;n<4;++n) {

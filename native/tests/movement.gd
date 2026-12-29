@@ -264,6 +264,9 @@ func run()->void:
         check(max_gear>.99,"did not reach full gear extension: "+str(max_gear))
         check(yaw>.045,"pedal test did not move the rudder")
         var req_labels:=["rudder","stabilator","gear swing","wheel","flap","aileron"]
+        if model=="Su-15TM":
+            req_labels.append_array(["landing lamp","inlet cowl","intake ramp","canopy hinge",
+                "dorsal brake","brake cylinder","brake piston","front fan","variable nozzle"])
         if model=="Mirage-2000-5":
             req_labels.erase("stabilator")
             req_labels.append("leading edge")

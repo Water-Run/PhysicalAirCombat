@@ -1,4 +1,8 @@
 {
+  "Su-15TM": {
+    "hours": 2300, "estimated": false,
+    "reference": "V. Markovsky and I. Prikhodchenko, Sukhoi Su-15, 2015. Air force chief engineer order 10 (8078), 12 October 1979, all versions, 2,300 flight hours or 3,700 flights. Individual airframe extensions unknown."
+  },
   "Mirage-2000-5": {
     "hours": 7500, "estimated": true,
     "reference": "French National Assembly, 2017 budget opinion A4130 volume VI, p. 19. Mirage 2000 family proxy, not a verified service life for 2046"

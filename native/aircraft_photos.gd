@@ -3,6 +3,18 @@
 extends RefCounted
 
 const DATA:={
+    "Su-15TM": {
+        "path": "res://reference_aircraft/Su-15TM.webp",
+        "caption": "2011 年 9 月 16 日，基辅朱利亚尼。红 16 号机的绿色机鼻向下收尖，进气道内侧有黄黑相间的隔板。红色堵盖仅供停放时使用。",
+        "caption_tw": "2011 年 9 月 16 日，基輔朱利亞尼。紅 16 號機的綠色機鼻向下收尖，進氣道內側有黃黑相間的隔板。紅色堵蓋僅供停放時使用。",
+        "caption_en": "Kyiv Zhuliany, 16 September 2011. Red 16 has a tapered green radome and striped splitter plates. The red covers protect the inlets on the ground.",
+        "credit": "Geromat",
+        "license": "CC BY-SA 3.0",
+        "source": "https://commons.wikimedia.org/wiki/File:Su-15_Flagen-F.jpg",
+        "license_url": "https://creativecommons.org/licenses/by-sa/3.0/",
+        "title": "Su-15 Flagen-F.jpg",
+        "resized": true
+    },
     "An-22": {
         "path": "res://reference_aircraft/An-22.webp",
         "caption": "2016 年 5 月 30 日，基辅斯维亚托申。UR-09307 的蓝黄条纹衬出机鼻下方的领航舱和机身两侧的轮舱。",

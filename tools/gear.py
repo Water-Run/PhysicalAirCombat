@@ -6,6 +6,8 @@ mass centre) with angles in degrees:
   id       airframe id, equal to the file stem and listed in data/fleet.json
   reference_compression_m   optional equivalent tyre and strut compression
            at empty mass plus 75% internal fuel (used by tools/aircraft.py)
+  wheel_plane_slope   optional rise per metre aft for a nose-high
+           tricycle. This checks the fitted axles against a common plane.
   legs     3 to 7 entries. Existing three-contact models keep their layout.
   support  optional per-leg static share, spring_share, brake, mount,
            steer_deg, crosswind_deg, clearance_m and dry mass_share.
@@ -19,7 +21,7 @@ mass centre) with angles in degrees:
            axles sit axle_spacing aft of the first)
   pivot    trunnion position
   axle     centre of the first axle at full extension; y must equal
-           -contact_m[0] + radius from data/fleet.json
+           -contact_m[0] + radius + z * wheel_plane_slope + clearance_m
   oleo     optional pressure and usable piston travel. tyre_bar is
            gauge pressure in bar. stroke_m is mechanical travel before
            contact with the end buffer, excluding radial tyre deflection.
@@ -203,7 +205,7 @@ def leg(source, name, data, height):
     pivot = vector(source, data.get("pivot"), f"{name}.pivot")
     axle = vector(source, data.get("axle"), f"{name}.axle")
     if abs(axle[1] + height - radius - clearance) > 1.e-3:
-        fail(source, f"{name}.axle y={axle[1]} must equal -contact_m[0] + radius + clearance "
+        fail(source, f"{name}.axle y={axle[1]} must equal wheel plane + radius + clearance "
                      f"= {radius + clearance - height:.4f}")
     # A parallel-link fork holds its axle upright as the strut folds.
     link = vector(source, data.get("upright_link", [0,0,0]), f"{name}.upright_link")
@@ -326,7 +328,7 @@ def load(path, fleet, *, with_records=False):
         data = json.loads(path.read_text("utf-8"))
     except (OSError, ValueError) as error:
         fail(path, str(error))
-    fields(path, data, "root", ("id", "legs", "reference_compression_m", "center_to_main_load_ratio"))
+    fields(path, data, "root", ("id", "legs", "reference_compression_m", "center_to_main_load_ratio", "wheel_plane_slope"))
     name = data.get("id")
     if name != path.stem or not re.fullmatch(r"[A-Za-z0-9._-]+", str(name)):
         fail(path, f"id {name!r} does not match the file name")
@@ -341,9 +343,13 @@ def load(path, fleet, *, with_records=False):
     legs = data.get("legs")
     if not isinstance(legs, list) or not 3 <= len(legs) <= LEGS:
         fail(path, f"legs must hold 3 to {LEGS} entries")
+    slope=number(path,data.get("wheel_plane_slope",0.),"wheel_plane_slope",-.3,.3)
+    if slope and (len(legs)!=3 or any(not isinstance(item,dict) or not item.get("support") for item in legs)):
+        fail(path,"a non-level footprint requires a detailed tricycle")
     records, rows = [], []
     for index, item in enumerate(legs):
-        record, row = leg(path, f"legs[{index}]", item, height)
+        z=vector(path,item.get("axle"),f"legs[{index}].axle")[2] if slope else 0.
+        record, row = leg(path, f"legs[{index}]", item, height-slope*z)
         records.append(record)
         rows.append(row)
     tandem = len(records)>=4 and all(r["support"] and r["support"]["crosswind_deg"]>0. for r in records[:4])

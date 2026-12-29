@@ -257,7 +257,18 @@ struct Dynamics::Impl {
             first+=spec.stations[i]*stores[i];
             mass+=stores[i];
         }
-        const Frame initial(setup.heading_deg,setup.airborne?setup.pitch_deg:0.,setup.airborne?setup.roll_deg:0.);
+        // The longer nose strut on some tricycles raises the flight
+        // datum on the ground. Derive the starting pitch from the actual
+        // tyre contacts. Subsequent attitude is free under ground loads.
+        double stance=0.;
+        if(!setup.airborne && spec.leg_count==3 && supports[0].geometry && supports[1].geometry){
+            const auto& nose=*supports[0].geometry;
+            const auto& main=*supports[1].geometry;
+            const double rise=(main.axle.y-main.radius)-(nose.axle.y-nose.radius);
+            const double length=main.axle.z-nose.axle.z;
+            if(length>0. && std::abs(rise)>1.e-6)stance=std::atan2(rise,length);
+        }
+        const Frame initial(setup.heading_deg,setup.airborne?setup.pitch_deg:stance*degrees,setup.airborne?setup.roll_deg:0.);
         const auto offset=initial.world(first/mass);
         const auto position=offset.added_to({setup.latitude_deg,setup.longitude_deg,setup.altitude_m});
         auto ic = exec.GetIC();
@@ -268,7 +279,7 @@ struct Dynamics::Impl {
         else {
             // Use the spring slope and unloaded axle datum used to build
             // this aircraft's gear model. JSBSim solves the transient.
-            ic->SetAltitudeAGLFtIC((spec.gear_height_m-spec.static_compression(mass)+offset.y)/foot);
+            ic->SetAltitudeAGLFtIC(((spec.gear_height_m-spec.static_compression(mass))*std::cos(stance)+offset.y)/foot);
         }
         ic->SetPsiDegIC(setup.heading_deg);
         if (setup.airborne) {
@@ -287,6 +298,7 @@ struct Dynamics::Impl {
                 ic->SetVEastFpsIC((horizontal*std::sin(setup.heading_deg/degrees)+setup.wind_east_mps)/foot);
             }
         } else {
+            if(stance!=0.)ic->SetThetaRadIC(stance);
             ic->SetVgroundFpsIC(0);
         }
         ic->SetWindNEDFpsIC(setup.wind_north_mps / foot, setup.wind_east_mps / foot, 0);
@@ -446,7 +458,10 @@ struct Dynamics::Impl {
             auto& command = a.engines[i];
             fcs->SetThrottleCmd(i, std::clamp(command.power, 0., 2.));
             exec.GetPropulsion()->GetEngine(i)->SetStarter(command.starter);
-            if(turbines[i])turbines[i]->SetCutoff(command.cutoff);
+            if(turbines[i]){
+                turbines[i]->SetCutoff(command.cutoff);
+                if(type->id=="Su-15TM")turbines[i]->SetBleedDemand(command.bleed_fraction);
+            }
             else prepare_rotor(i,command.power,command.cutoff);
         }
         set_stores(a.left_store_kg,a.right_store_kg,a.mounts_kg,a.stores_cd);

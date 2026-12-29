@@ -11,7 +11,7 @@ interface EnginePaint extends LinerMaterials{
 }
 const radial=(a:number,r:number,z:number):V=>[Math.cos(a)*r,Math.sin(a)*r,z];
 
-export function axialCore(owner:T.Group,p:EnginePaint,index:number,x:number,y:number,fit:number[],bypass=false){
+export function axialCore(owner:T.Group,p:EnginePaint,index:number,x:number,y:number,fit:number[],bypass=false,twin=false){
   const [f,a,r]=fit;
   const engine=group(owner,"engine module",[x,y,f]);engine.userData.internals=true;
   const len=a-f;
@@ -45,13 +45,15 @@ export function axialCore(owner:T.Group,p:EnginePaint,index:number,x:number,y:nu
   }
   const shaft=group(engine,"drive shaft");
   rod(shaft,p.trim,[0,0,.001],[0,0,len],.194*r,.144*r,20);
-  for(const [j,station]of [0,.091,.164,.33,.712,.829,.989].entries()){
+  const rotors=twin?[0,.054,.114,.172,.223,.277,.328,.378,.723,.817]:[0,.091,.164,.33,.712,.829,.989];
+  for(const [j,station]of rotors.entries()){
     const fwd=station<.41?1:-1;
     const tip=r*(j===0?.939:.731);
     // Face zero is visible down the open intake. Later stages belong
     // to the internal assembly, hidden by the compressor shroud.
     const fan=j===0?group(owner,"front fan",[x,y,f]):group(engine,"front fan",[0,0,station*len]);
     fan.userData.engine=index;fan.userData.side=1;
+    if(twin)fan.userData.motion={shaft:j>=3&&j<=8?2:1};
     if(j===0)disc(fan,p.dark,[0,0,.052],r*.963,42).rotation.y=Math.PI;
     const count=j===0&&bypass?24:32;
     for(let k=0;k<count;k++){

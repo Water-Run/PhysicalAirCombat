@@ -20,6 +20,9 @@ var span:=0.
 # Short recognition notes accompany the plate. A photograph documents its
 # individual airframe; the simulated livery and equipment can differ.
 const FORM:={
+    "Su-15TM":["两侧的进气口给机鼻让出了空间。红 16 号机有向下收尖的绿色雷达罩、并列的两台涡喷发动机和外段后掠角较小的双三角翼。长前支柱下并排装着两个轮子。",
+        "兩側的進氣口為機鼻讓出了空間。紅 16 號機有向下收尖的綠色雷達罩、並列的兩臺渦噴發動機和外段後掠角較小的雙三角翼。長前支柱下並排裝著兩個輪子。",
+        "Rectangular side intakes leave the nose free for a large green radome. Red 16 has side-by-side engines, a double-delta wing with less sweep outboard and a long nose leg with twin wheels."],
     "An-22":["从机鼻往后看，四组对转桨各有前后两排。货舱的上方是高置机翼，下方两侧的整流罩各收起三组双轮。涂装参考 2016 年的 UR-09307。",
         "從機鼻往後看，四組對轉槳各有前後兩排。貨艙的上方是高置機翼，下方兩側的整流罩各收起三組雙輪。塗裝參考 2016 年的 UR-09307。",
         "Each of the four engines drives two rows of propellers. The high wing clears the cargo hold. Three pairs of wheels retract into each side fairing. The markings follow UR-09307 in 2016."],
@@ -81,6 +84,18 @@ static func recognition(code:String)->String:
     return B.words(notes[0],notes[1],notes[2])
 
 const TERMS:={
+    "仿真基线":["模擬基準","Simulation baseline"],"单台加力推力":["單臺後燃推力","Reheated thrust per engine"],
+    "气动布局":["氣動佈局","Wing plan"],
+    "双三角翼":["雙三角翼","Double delta"],"内外翼前缘后掠":["內外翼前緣後掠","Leading-edge sweep"],
+    "增升装置":["增升裝置","High lift"],"吹气襟翼":["吹氣襟翼","Blown flaps"],
+    "控制方式":["控制方式","Controls"],"全动平尾":["全動平尾","Slab tailplanes"],
+    "前轮":["前輪","Nose wheels"],"主轮":["主輪","Main wheels"],
+    "进气调节":["進氣調節","Inlet control"],"三段斜板":["三段斜板","Three-panel ramps"],
+    "机头雷达罩":["機頭雷達罩","Nose radome"],"机载脉冲雷达":["機載脈衝雷達","Pulsed radar"],
+    "台风-M":["颱風-M","Taifun-M"],"座椅参考":["座椅參考","Seat type"],
+    "座椅质量":["座椅質量","Seat mass"],"离轨速度":["離軌速度","Rail exit speed"],
+    "助推时长":["助推時間","Boost duration"],"伞面面积":["傘面積","Canopy area"],
+    "伞绳长度":["傘繩長度","Suspension lines"],"KS-4 · 拟合":["KS-4 · 擬合","KS-4 model"],
     "概览":["概覽","Overview"],"参数":["參數","Data"],"机体":["機體","Airframe"],
     "发动机":["發動機","Engines"],"雷达":["雷達","Radar"],"救生":["救生","Escape"],
     "挂载":["掛載","Stores"],"试算":["試算","Performance"],"接地":["接地","Landing"],

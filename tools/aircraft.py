@@ -132,12 +132,14 @@ def racks(name, a):
         "J-8I": [[2.548,-.523,1.592],[3.561,-.504,2.60]],
         "F-CK-1A": [[2.115,-.678,.374],[3.218,-.321,.804]],
         "Mirage-2000-5": [[2.742,-1.054,2.331],[.639,-1.119,-1.627]],
+        "Su-15TM": [[1.557,-.557,-.826],[3.059,-.497,1.581]],
     }.get(name, [[.191*scale,-.48,.36],[.337*scale,-.38,1.13]])
     rows.append({
         "F-20":[3.182,-.535,1.206],"F-5E":[2.734,-.486,1.15],"F-5A":[3.012,-.474,.968],
         "MiG-29A":[4.794,-.519,1.774],"F-15C":[1.458,-.671,3.794],
         "J-7G":[2.542,-.656,1.313],"J-10A":[4.383,-.731,2.86],
         "Mirage-2000-5":[.588,-1.038,3.292],
+        "Su-15TM":[.312,-1.156,-.408],
         "J-8I":[4.22,-.398,3.391],"F-CK-1A":[4.861,.048,.982],
     }.get(name,[.414*scale,-.31,1.66]))
     if name=="F-15C":
@@ -283,6 +285,10 @@ def airframe(name, a, legs=None):
         # Fitted two-slot flap, 25/35 degree stops. The local dynamic
         # pressure increment from the propellers is applied to each strip.
         flap_lift = [(-55,0),(-15,.171),(0,.528),(8,.514),(13,.471),(25,.208),(45,0)]
+    if a["form"]=="flagon":
+        # Mechanical camber only. The wing strips add a local increment
+        # proportional to the square root of compressor jet momentum.
+        flap_lift = [(-55,0),(-17,.071),(-6,.163),(0,.214),(8,.237),(14,.195),(22,.112),(38,0)]
     clean = add(
         mul(lookup(AOA, a["lift"]), compression, ground_lift),
         mul(FLAPS, lookup(AOA, flap_lift)),
@@ -482,7 +488,7 @@ def generate():
     validate_service(profiles)
     installed=json.loads((DATA/"installations.json").read_text("utf-8"))
     for name,a in profiles.items():
-        if a["engines"][0].get("paired"):
+        if a["engines"][0].get("paired") or name=="Su-15TM":
             tanks={key:pos for key,_,pos,_ in installed[name] if key.startswith("tank")}
             a["fuel_centers"]=[tanks["tank"+str(k)] for k in [1,2,3]]
     supports={}
@@ -558,6 +564,9 @@ def generate():
             if unit.get("paired"):
                 assert unit["drive"]=="turboprop" and unit["blades"]%2==0
                 case=(case or ", {}")+", true"
+            if "core" in unit:
+                assert case and not unit.get("paired") and unit["drive"]=="jet"
+                case+=", false, {"+", ".join(val(unit["core"][k]) for k in ("dry_kg","air_kg_s","pressure_ratio"))+"}"
             modules.append('{"'+unit["id"]+'", PropulsionType::'+unit["drive"]+', {'+
                            ", ".join(map(val,(y,z,x)))+'}, '+str(unit["aug"]).lower()+', '+
                            ", ".join(map(val,numeric))+case+"}")
@@ -647,6 +656,9 @@ def generate():
             fit.extend((len(a["crew_eyes"]),rows(a["crew_eyes"])))
             fit.extend((str(a["tailplane_fins"]).lower(),str(a["fixed_landing_lights"]).lower(),
                         val(a["pressure_volume_m3"])))
+        elif "pressure_volume_m3" in a:
+            assert len(fit)==3 and a["pressure_volume_m3"]>0.
+            fit.extend((0,"{}","false","false",val(a["pressure_volume_m3"])))
         if not fit[0] and len(fit)==1:fit=[]
         out.append('    {"'+name+'", '+", ".join(map(val,nums))+", {"+inertia+"}, {{"+stations+
             "}},\n     {{"+", ".join(modules)+"}}, Role::"+a["role"]+", {"+

@@ -14,7 +14,7 @@ from embreex.rtcore_scene import EmbreeScene
 from embreex.mesh_construction import TriangleMesh
 
 BAKE=Path(__file__).resolve().parents[1]/"local/bake"
-MODELS=("F-15C","MiG-29A","F-20","F-5A","J-7G","J-12","J-10A","J-8I","F-CK-1A","Mirage-2000-5")
+MODELS=("F-15C","MiG-29A","F-20","F-5A","J-7G","J-12","J-10A","J-8I","F-CK-1A","Mirage-2000-5","Su-15TM")
 
 
 def meshes(name):

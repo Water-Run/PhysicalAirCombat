@@ -1,0 +1,147 @@
+{
+  "id": "Su-15TM",
+  "note": "Principal plan and side profiles are distances in metres from the end of the nose boom. Front edges are independent pixel picks from the original 1200 by 885 drawing, with the wing tips 496 px apart. The canopy and inlet are read separately to avoid auxiliary stores and overlying wheel legs.",
+  "profiles": [
+    {
+      "name": "Mainplane plan",
+      "source": "https://www.airwar.ru/image/idop/fighter/su15tm/su15tm-1.gif",
+      "parts": [
+        4,
+        6
+      ],
+      "axes": "xz",
+      "origin_m": [0, 0, -13.592],
+      "exclude": [
+        "station",
+        "landing lamp",
+        "wing ribs",
+        "bay lining"
+      ],
+      "points_m": [
+        [1.297, 11.535, 17.095],
+        [1.413, 11.743, 17.095],
+        [1.739, 12.31, 17.113],
+        [1.912, 12.594, 17.113],
+        [2.124, 12.897, 17.113],
+        [2.489, 13.596, 17.113],
+        [2.623, 13.842, 17.113],
+        [2.873, 14.277, 17.113],
+        [3.257, 14.769, 17.113],
+        [3.488, 15.014, 17.132],
+        [3.719, 15.241, 17.132],
+        [4.026, 15.563, 17.132],
+        [4.238, 15.771, 17.132],
+        [4.603, 16.149, 17.132]
+      ],
+      "median_m": 0.055,
+      "peak_m": 0.115
+    },
+    {
+      "name": "Body and fin side",
+      "source": "https://www.airwar.ru/image/idop/fighter/su15tm/su15tm-1.gif",
+      "parts": [
+        0,
+        1,
+        2,
+        11
+      ],
+      "axes": "zy",
+      "origin_m": [0, 0, -13.592],
+      "exclude": [
+        "station",
+        "bay lining",
+        "nose gear"
+      ],
+      "points_m": [
+        [2.578, -0.474, 0.114],
+        [3.09, -0.55, 0.209],
+        [3.64, -0.607, 0.322],
+        [4.304, -0.645, 0.436],
+        [4.702, -0.664, 0.493],
+        [5.005, -0.664, 0.531],
+        [6.56, -0.758, 0.701],
+        [7.166, -0.758, 1.062],
+        [7.621, -0.701, 1.232],
+        [8.285, -0.72, 1.156],
+        [8.854, -0.72, 1.024],
+        [9.46, -0.72, 0.853],
+        [9.859, -0.72, 0.815],
+        [10.408, -0.72, 0.815],
+        [10.977, -0.72, 0.815],
+        [12.228, -0.739, 0.815],
+        [15.034, -0.739, 0.853],
+        [15.679, -0.758, 0.891],
+        [16.589, -0.758, 1.024],
+        [18.03, -0.739, 1.725],
+        [18.902, -0.683, 2.199],
+        [19.281, -0.701, 2.408],
+        [19.793, -0.55, 2.692],
+        [20.248, -0.474, 2.939],
+        [20.419, -0.455, 3.033]
+      ],
+      "median_m": 0.05,
+      "peak_m": 0.115
+    },
+    {
+      "name": "Front intake lips",
+      "source": "https://www.airwar.ru/image/idop/fighter/su15tm/su15tm-1.gif",
+      "parts": [
+        1
+      ],
+      "axes": "xy",
+      "zero_px": [
+        900.75,
+        419.75
+      ],
+      "metres_per_px": [
+        0.01883064516,
+        -0.01883064516
+      ],
+      "include": [
+        "intake collar"
+      ],
+      "points_px": [
+        [861, 398, 450],
+        [855, 399, 450],
+        [851, 400, 447],
+        [938, 397, 449],
+        [945, 398, 450],
+        [950, 398, 446]
+      ],
+      "median_m": 0.047,
+      "peak_m": 0.087
+    },
+    {
+      "name": "Front windshield",
+      "source": "https://www.airwar.ru/image/idop/fighter/su15tm/su15tm-1.gif",
+      "parts": [
+        1
+      ],
+      "axes": "xy",
+      "zero_px": [
+        900.75,
+        419.75
+      ],
+      "metres_per_px": [
+        0.01883064516,
+        -0.01883064516
+      ],
+      "include": [
+        "fixed windshield",
+        "hood frame"
+      ],
+      "points_px": [
+        [882, 377, 390],
+        [886, 369, 390],
+        [891, 366, 389],
+        [896, 363, 388],
+        [905, 363, 388],
+        [911, 365, 389],
+        [915, 368, 390],
+        [918, 373, 391]
+      ],
+      "median_m": 0.052,
+      "peak_m": 0.095
+    }
+  ]
+}

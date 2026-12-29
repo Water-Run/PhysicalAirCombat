@@ -55,7 +55,7 @@ var components:Dictionary={}
 var piece_counts:Dictionary={}
 var wreck:MultiMeshInstance3D
 
-const SINGLE_FIN:=["F-20","F-5A","J-7G","J-10A","J-12","B737-800","A340-313","Trident-1E","F-CK-1A","J-8I","B-52H","H-6N","Lightning-F6","Mirage-2000-5"]
+const SINGLE_FIN:=["F-20","F-5A","J-7G","J-10A","J-12","B737-800","A340-313","Trident-1E","F-CK-1A","J-8I","B-52H","H-6N","Lightning-F6","Mirage-2000-5","Su-15TM"]
 static func label(idx:int,model:String)->String:
     if idx==-1:return "整机概览"
     if idx>=CREW:return "飞行员" if idx==CREW else "机组成员 %d"%(idx-CREW+1)

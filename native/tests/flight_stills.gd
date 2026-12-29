@@ -160,6 +160,15 @@ func _shot(frame:Dictionary,label:String,camera:Array)->void:
                 "tipRadii":motor[16] if motor.size()>16 else []})
         metadata.servos=frame.own.servos
         metadata.supports=frame.state.gearLoad
+    if frame.own.has("flapJets"):
+        metadata.flapJets=frame.own.flapJets
+        metadata.servos=frame.own.servos
+        metadata.supports=frame.state.gearLoad
+        metadata.legs=frame.own.legs
+        metadata.canopy=frame.own.canopy
+        metadata.brake=frame.own.surfaces[5]
+        metadata.inlet=frame.own.intake
+        metadata.lamp=frame.own.lampAngle
     if released:
         metadata.releaseTick=release_step
         for obj in frame.objects:

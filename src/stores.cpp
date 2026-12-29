@@ -153,6 +153,13 @@ bool Avionics::accepts(const Airframe& a,int k,Weapon w){
     if(a.id=="MiG-21bis")return k<2 && w==Weapon::r3s;
     if(a.id=="J-12")return k<2 && w==Weapon::pl2;
     if(a.id=="J-8I")return k<4 && w==Weapon::pl2;
+    if(a.id=="Su-15TM"){
+        // Existing simulator exhibits only. The original medium-range
+        // store is absent, so its station accepts a training shape.
+        if(k<2)return w==Weapon::r60;
+        if(k<4)return w==Weapon::practice;
+        return w==Weapon::pod;
+    }
     if(a.id=="F-CK-1A"){
         if(k<2)return w==Weapon::practice || w==Weapon::pod;
         if(k<6)return w==Weapon::tc1 || w==Weapon::aim9p4;
@@ -199,6 +206,10 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
             // as the optional drop tanks. PL-2 is a game stand-in.
             else if(a.id=="J-12")w=k<2 && !preset_ground?Weapon::pl2:Weapon::none;
             else if(a.id=="J-8I")w=Weapon::pl2;
+            else if(a.id=="Su-15TM"){
+                if(k<2 && !preset_ground)w=Weapon::r60;
+                else if(preset_ground)w=k==2?Weapon::practice:k==5?Weapon::pod:Weapon::none;
+            }
             else if(a.id=="Mirage-2000-5"){
                 if(preset_ground)w=k==0?Weapon::practice:k==1?Weapon::pod:Weapon::none;
                 else if(k>=2 && (m.loadout==0 || k<4))w=Weapon::mica;
@@ -238,7 +249,7 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
             slot.weight_kg+=slot.fuel_kg;
         }else if(rack<0)rack=k;
     }
-    gun_rounds=a.role==Role::liner || a.role==Role::transport?0:mig?150:450;
+    gun_rounds=a.role==Role::liner || a.role==Role::transport || a.id=="Su-15TM"?0:mig?150:450;
 }
 std::array<double,2> Avionics::weight() const {
     std::array<double,2> mass{};

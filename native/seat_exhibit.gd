@@ -3,6 +3,7 @@ extends "res://equipment_model.gd"
 ## A fitted exterior and a second, uncovered view of the guide frame.
 ## Padding, fittings and colours are visual approximations.
 const STYLE:={
+    "Su-15TM":["666651","526467",.196,.159,.442,.274],
     "F-15C":["585f42","515b62",.188,.155,.421,.304],
     "MiG-29A":["343937","4d565a",.226,.126,.49,.351],
     "F-20":["67674b","424b53",.177,.203,.398,.245],

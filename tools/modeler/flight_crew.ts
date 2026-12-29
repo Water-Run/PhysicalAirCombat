@@ -6,7 +6,7 @@ import * as T from "three";
 import {box,bulb,color,group,lerp,line,mesh,quad,rod,surface,tau,vec,
         type Paint,type V} from "./geometry";
 
-export type SeatType = "J-8I"|"F-CK-1A"|"J-10A"|"Lightning-F6"|"Mirage-2000-5";
+export type SeatType = "J-8I"|"F-CK-1A"|"J-10A"|"Lightning-F6"|"Mirage-2000-5"|"Su-15TM";
 const charcoal=color("#232930",.68,.102),rubber=color("#151a1e",.89,.023),
   steel=color("#8c989f",.38,.76),pale=color("#d4d8d5",.46,.32),
   enamel=color("#576463",.445,.232),alloy=color("#435158",.355,.74),
@@ -156,8 +156,8 @@ function headBox(seat:T.Group,id:SeatType){
 }
 
 export function flightCrew(pit:T.Group,id:SeatType){
-  const idf=id==="F-CK-1A",early=id==="J-8I",lean=idf?.301:early?.159:.189;
-  if(id!=="Mirage-2000-5")coaming(pit,id);
+  const idf=id==="F-CK-1A",early=id==="J-8I"||id==="Su-15TM",lean=idf?.301:early?.159:.189;
+  if(id!=="Mirage-2000-5" && id!=="Su-15TM")coaming(pit,id);
   const seat=group(pit,"ejection seat"),pilot=group(pit,"crew member");
   const canvas=color(idf?"#354438":early?"#515943":"#43483c",.852,.019);
   const nylon=color(idf?"#687263":early?"#787657":"#6c765e",.734,.054);

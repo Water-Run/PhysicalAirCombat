@@ -73,7 +73,7 @@ const NAMES:={
         "J-7G":"Fishcan","J-8I":"Finback","J-10A":"Firebird","C-130H":"Hercules","F-100D":"Super Sabre","F-104G":"Starfighter","F-105D":"Thunderchief",
         "F-111F":"Aardvark","F-14B":"Tomcat","F-4E":"Phantom II","FA-18A":"Hornet","A-7E":"Corsair II","A-4E":"Skyhawk",
         "A-10A":"Thunderbolt II","B-36J":"Peacemaker","B-47E":"Stratojet","B-52H":"Stratofortress","B-1B":"Lancer","U-2S":"Dragon Lady",
-        "SR-71A":"Blackbird","F-117A":"Nighthawk","MiG-21bis":"Fishbed","Su-15TM":"Flagon","Su-27S":"Flanker",
+        "SR-71A":"Blackbird","F-117A":"Nighthawk","MiG-21bis":"Fishbed","Su-15TM":"Flagon-F","Su-27S":"Flanker",
         "MiG-23MLD":"Flogger","MiG-25PD":"Foxbat","MiG-31B":"Foxhound","MiG-27K":"Flogger-J","MiG-35S":"Fulcrum-F",
         "Su-17M4":"Fitter-K","Su-22M4":"Fitter-K","Tu-95MS":"Bear","Tu-22K":"Blinder","Tu-22M3":"Backfire",
         "F-CK-1A":"Ching-kuo","J-8II-PC":"Peace Pearl","Q-5A":"Fantan","JH-7A":"Flounder","H-5":"Beagle","H-6K":"Badger","H-6N":"Badger",
@@ -90,7 +90,7 @@ const ZH:={
     "Hercules":"大力神","Super Sabre":"超级佩刀","Starfighter":"星式战斗机","Thunderchief":"雷公","Aardvark":"土豚",
     "Tomcat":"雄猫","Phantom II":"鬼怪 II","Hornet":"大黄蜂","Corsair II":"海盗 II","Skyhawk":"天鹰","Thunderbolt II":"雷电 II",
     "Peacemaker":"和平缔造者","Stratojet":"同温层喷气机","Stratofortress":"同温层堡垒","Lancer":"枪骑兵","Dragon Lady":"蛟龙夫人",
-    "Blackbird":"黑鸟","Nighthawk":"夜鹰","Fishbed":"鱼窝","Flagon":"酒壶","Flanker":"侧卫","Flogger":"鞭挞者",
+    "Blackbird":"黑鸟","Nighthawk":"夜鹰","Fishbed":"鱼窝","Flagon":"酒壶","Flagon-F":"酒壶-F","Flanker":"侧卫","Flogger":"鞭挞者",
     "Flogger-J":"鞭挞者-J","Foxbat":"狐蝠","Foxhound":"猎狐犬","Fitter-K":"装配匠-K","Bear":"熊","Blinder":"眼罩","Backfire":"逆火",
     "Ching-kuo":"经国号","Sky Sword I":"天剑一型","Sky Sword II":"天剑二型","Peace Pearl":"和平典范","Fantan":"番摊","Flounder":"比目鱼","Beagle":"小猎犬","Badger":"獾",
     "AA-10 Alamo":"AA-10 阿拉莫","AA-11 Archer":"AA-11 射手","AA-8 Aphid":"AA-8 蚜虫",
@@ -109,7 +109,7 @@ const LOCAL:={
         "Shenyang":"선양","Hawker Siddeley":"호커 시들리","No. 256":"256호기","Trident 1E":"트라이던트 1E",
         "Finback":"핀백","Stratofortress":"스트래토포트리스","Ching-kuo":"징궈","Sidewinder":"사이드와인더","Sparrow":"스패로",
         "Freedom Fighter":"프리덤 파이터","Eagle":"이글","Fishcan":"피시캔","Firebird":"파이어버드","Revised Prototype":"개량 시제기"},
-    "ru":{"Antonov":"Антонов","An-22A":"Ан-22А","Northrop":"Нортроп","Boeing":"Боинг","Airbus":"Эйрбас","Mikoyan":"Микоян","Chengdu":"Чэнду","Nanchang":"Наньчан",
+    "ru":{"Su-15TM":"Су-15ТМ","Antonov":"Антонов","An-22A":"Ан-22А","Northrop":"Нортроп","Boeing":"Боинг","Airbus":"Эйрбас","Mikoyan":"Микоян","Chengdu":"Чэнду","Nanchang":"Наньчан",
         "McDonnell Douglas":"Макдоннелл Дуглас","Tupolev":"Туполев","Sukhoi":"Сухой","Tigershark":"Тайгершарк","Eagle":"Игл",
         "Shenyang":"Шэньян","Hawker Siddeley":"Хокер Сиддли","No. 256":"борт № 256","Trident 1E":"Трайдент 1E",
         "Stratofortress":"Стратофортресс","Ching-kuo":"Цзинго","Sidewinder":"Сайдвиндер","Sparrow":"Спэрроу",
@@ -119,7 +119,8 @@ const LOCAL:={
 # Only the characters used in this catalogue. Keep Taiwan-specific names intact.
 const TRADITIONAL:="诺罗麦纳达苏图扬飞业厂阳滨汉翔东维尔克洛歼强轰电闪进机优号国鹰鲨战点鱼龙鸟经云响环蚜雳罐猫黄盗枪骑侧卫挞猎装摊獾产层喷气垒级舰涡订贝长须鲸车温制费韦鲁动"
 const HANT:="諾羅麥納達蘇圖揚飛業廠陽濱漢翔東維爾克洛殲強轟電閃進機優號國鷹鯊戰點魚龍鳥經雲響環蚜靂罐貓黃盜槍騎側衛撻獵裝攤獾產層噴氣壘級艦渦訂貝長鬚鯨車溫製費韋魯動"
-const NICKNAMES:={"An-22":"安泰 安22 安-22A Ан-22А Антей UR-09307 UR09307 Antonov Airlines Antei AV-90 NK-12MA","MICA":"米卡 云母 雲母","Mirage-2000-5":"幻象 2000-5EI 幻影 2046 达索 達梭 2000-5 EI","Lightning-F6":"英国电气 英國電氣 閃電 F6 XR728 布伦廷索普 RAF", "B-52H":"同温层堡垒 同溫層堡壘 B52 60-0024 60 024 Barksdale", "H-6N":"轰六 轰6N 轰-6N 轟六 轟-6N 西安 55334 受油管","J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
+const NICKNAMES:={"Su-15TM":"苏15 蘇15 苏-15TM 蘇-15TM 苏霍伊 红16 紅16 酒壶 酒壺 细嘴瓶 Су-15ТМ Т-58ТМ Flagon-F Red 16 Sukhoï",
+    "An-22":"安泰 安22 安-22A Ан-22А Антей UR-09307 UR09307 Antonov Airlines Antei AV-90 NK-12MA","MICA":"米卡 云母 雲母","Mirage-2000-5":"幻象 2000-5EI 幻影 2046 达索 達梭 2000-5 EI","Lightning-F6":"英国电气 英國電氣 閃電 F6 XR728 布伦廷索普 RAF", "B-52H":"同温层堡垒 同溫層堡壘 B52 60-0024 60 024 Barksdale", "H-6N":"轰六 轰6N 轰-6N 轟六 轟-6N 西安 55334 受油管","J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
     "B737-800":"波音 七三七 738 B738","MiG-29A":"米格29A 米格二十九 МиГ-29А 9-12","MiG-29M":"米格29M МиГ-29М 9-15","F-CK-1A":"IDF 經國號 经国号 汉翔 漢翔 1435","TC-1":"TC-I 天剑一型 天劍一型","TC-2":"TC-II 天剑二型 天劍二型"}
 static var builders:Dictionary={}
 static var terms:Dictionary={}
@@ -136,6 +137,7 @@ static func _translate(source:String,lang:String)->String:
         if lang!="zh_TW":return value
         if value=="空中客车":return "空中巴士"
         if value=="雄鸡":return "雄雞"
+        if value=="酒壶-F":return "酒壺-F"
         if value=="沈阳飞机工业":return "瀋陽飛機工業"
         var result:=""
         for ch in value:
@@ -196,6 +198,9 @@ static func full_name(id:String,fallback:="")->String:
     return builder+" "+model
 
 static func engine_name(id:String)->String:
+    if id=="R13-300":
+        if localized:return {"zh_CN":"图曼斯基 R-13-300","zh_TW":"圖曼斯基 R-13-300","ru":"Р13-300"}.get(locale,"Tumansky R-13-300")
+        return "Tumansky R-13-300"
     if id=="NK12MA":
         if localized:return {"zh_CN":"库兹涅佐夫 NK-12MA","zh_TW":"庫茲涅佐夫 NK-12MA","ru":"Кузнецов НК-12МА"}.get(locale,"Kuznetsov NK-12MA")
         return "Kuznetsov NK-12MA"

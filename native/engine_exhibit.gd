@@ -3,6 +3,7 @@ extends "res://equipment_model.gd"
 ## Exhibit proportions, colour and spacing. Rows and vanes are representative,
 ## independent of the turbine map and the propulsion solver.
 const FORMS:={
+    "R13-300":[4.60,.4535,.874,.952,.773,7,"747d78",18],
     "NK12MA":[4.717,.6],
     "F404-GE-100":[4.00,.411,.94,.88,.77,5,"828d99",20],
     "F100-PW-220":[4.86,.512,.93,1.,.81,6,"829097",18],
@@ -210,7 +211,8 @@ func build(id:String)->void:
     var tfe:=id=="TFE1042-70"
     var wp7:=id=="WP7B"
     var low_box:=id=="AL31FN"
-    var jet:=id=="Avon301R" or id.begins_with("WP") or id.begins_with("J85")
+    var r13:=id=="R13-300"
+    var jet:=r13 or id=="Avon301R" or id.begins_with("WP") or id.begins_with("J85")
     var inlet:float=r*form[2]
     var stern:float=r*form[3]
     var hub:float=r*form[4]
@@ -231,11 +233,12 @@ func build(id:String)->void:
     if spey:labels=["风扇","低压轴与高压轴","尾锥与排气段"]
     if low_box:labels=["进气端","下置附件机匣","加力段与可调喷管"]
     if wp7:labels=["轴流压气机","环管燃烧室","加力段"]
+    if r13:labels=["低压三级与高压五级压气机","引气汇管与燃烧室","双轴涡轮及加力段"]
     _case(0.,spool_start,inlet,inlet*1.023,"9b906f" if russian else "858977" if compact else form[6])
     _ring(chassis,LIGHT,Vector3.ZERO,inlet,r*.028)
     _ring(chassis,DARK,Vector3.BACK*spool_start,inlet*1.025,.027*r)
     _stage(r*.214,inlet*.271,inlet*.971,24 if civil else 31,r*(.223 if civil else .155),LIGHT if not civil else DARK,.94)
-    if compact or russian or wp7 or low_box:
+    if compact or russian or wp7 or low_box or r13:
         var nose:=[[-.234*r,.0001],[-.22*r,.079*inlet],[-.18*r,.154*inlet],[-.1*r,.218*inlet],
             [.05*r,.277*inlet],[.21*r,.284*inlet]]
         if russian:
@@ -292,8 +295,17 @@ func build(id:String)->void:
         _rod(chassis,GOLD,hot,hot.lerp(aft,.18),core*.177)
         _rod(chassis,STEEL,hot.lerp(aft,.91),aft,core*.188)
     _case(z2,z3,outer*.963,stern,"5d626a")
-    for i in 3:
-        var u:=(i+.5)/3.
+    if r13:
+        var duct_station:=z1-.29*stride
+        _ring(chassis,COPPER,Vector3.BACK*duct_station,end_r*1.12,r*.033)
+        for side in [-1.,1.]:
+            var tap:=Vector3(side*end_r*1.12,0.,duct_station)
+            _hose(cover,LIGHT,[tap,tap+Vector3(side*.076,.03,-.036),
+                tap+Vector3(side*.093,.061,-.171),tap+Vector3(side*.126,.09,-.432)],.017)
+            _rod(cover,STEEL,tap,tap+Vector3.RIGHT*side*.034,.041,.031,16)
+    var turbines:=2 if r13 else 3
+    for i in turbines:
+        var u:=(i+.5)/turbines
         _stage(lerpf(z2,z3,u),core*.372,lerpf(outer*.84,stern*.91,u),23,(z3-z2)*.22,GOLD if i==0 else STEEL,-.64)
     for sec in [[z1,outer],[z2,outer*.963],[z3,stern]]:
         _ring(chassis,LIGHT,Vector3.BACK*float(sec[0]),sec[1],r*.034)

@@ -373,6 +373,26 @@ const AIR:={
       "gearDragIncrement": 0.025998,
       "flapLiftIncrement": 0.016771
     }
+  },
+  "Su-15TM": {
+    "grade": 29,
+    "base": [
+      4,
+      3,
+      4,
+      4,
+      4
+    ],
+    "bench": 10,
+    "note": "单座截击型，进气调节板和副翼独立作动，部分仪表取同代配置近似",
+    "gaps": [],
+    "metrics": {
+      "peakPressureError": 2e-05,
+      "relativeBendingDifference": 2e-05,
+      "clPerDegree": 0.060829,
+      "gearDragIncrement": 0.026121,
+      "flapLiftIncrement": 0.005151
+    }
   }
 }
 static func level(id:String)->String:

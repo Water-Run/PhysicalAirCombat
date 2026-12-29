@@ -19,6 +19,11 @@ var lab_sliders:Dictionary={}
 const TITLES:=["概览","机体","发动机","雷达","救生"]
 const SYMBOLS:=["plane","cube","power","connection-signal","pilot"]
 const MODELS:={
+    "Su-15TM":[
+        "苏霍伊 · 苏-15TM 酒壶-F 红 16 号","双发全天候截击机",
+        "两侧的矩形进气口向外微倾。绿色机鼻下垂，座舱盖向后滑动。长前支柱装有两个并排的小轮，主轮向内收进翼根。",
+        "加力涡喷","两台 R-13-300 并排安装。放下襟翼时，压气机可以向同侧机翼供气。对照两侧的转速、引气量、襟翼和载荷，可以看到单台动力变化的影响。",
+        "台风-M","机载脉冲雷达","圆形显示器在主仪表板上方。小块反射玻璃只显示通电的光学分划。展台中的天线和机内回波来自游戏通用系统。"],
     "An-22":[
         "安东诺夫 · 安-22A 安泰 UR-09307","四发涡桨重型运输机",
         "从机鼻可以看见两层风挡。领航员坐在较低的一层，两名驾驶员在上面。机身两侧的整流罩各容纳三条双轮主支柱，双垂尾落在平尾上。",
@@ -205,6 +210,7 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
         sections.append(["客机通过舱门和应急出口组织撤离，驾驶舱使用固定座椅。" if a.role=="liner" else "该机型当前作为 AI 机展示，未接入独立的座椅弹射过程。",[
             ["pilot","机组控制","飞行员" if pilot else "AI"],["plane","机型类别",d[1]],["power","弹射模拟","不适用" if a.role=="liner" else "未接入"]]])
     if code=="An-22":_antei_text()
+    if code=="Su-15TM":_flagon_text(count)
     titles.assign(TITLES)
     symbols.assign(SYMBOLS)
     if not stores.is_empty():
@@ -220,6 +226,33 @@ func setup(code:String,a:Dictionary,runtime:RefCounted,pilot:bool,related:Dictio
     if not experiment_root.is_empty() and is_instance_valid(stage.rig):
         custom[add_tab("接地","activity","")]=_landing_panel
     _finish_aircraft(code)
+
+func _flagon_text(count:int)->void:
+    sections[1][1].append_array([
+        ["layers","气动布局","双三角翼"],["windy","内外翼前缘后掠","60° / 45°"],
+        ["settings--adjust","增升装置","吹气襟翼"],["plane","控制方式","全动平尾"],
+        ["expand-all","前轮","2 × 620 × 180 mm"],["expand-all","主轮","2 × 880 × 230 mm"]])
+    sections[2][1].append(["layers","进气调节","三段斜板","wiki/inlet"])
+    sections[2][1][2][2]=BOOK.words("%d 台","%d 臺","%d")%count
+    sections[0][2]=BOOK.words(str(sections[0][2])+" 模拟内油取 5,010 kg。红 16 号的仪表批次和后视装置缺少完整记录，按同型资料拟合。",
+        "模擬內油取 5,010 kg。紅 16 號的儀表批次和後視裝置缺少完整記錄，按同型資料擬合。",
+        "The model carries 5,010 kg of internal fuel. The panel and rear-view assembly use type references where individual records are missing.")
+    if LABELS.locale not in ["zh_TW","en"]:return
+    for section in sections:
+        for row in section[1]:
+            row[1]=ARTICLE.term(row[1])
+            row[2]=BOOK.subject(ARTICLE.term(row[2]))
+    sections[0][0]=ARTICLE.recognition("Su-15TM")
+    sections[1][0]=BOOK.words("","滿油質量等於裝備空重加機內燃油。前支柱比主支柱長，停放時機鼻略微抬起。",
+        "Full fuel mass includes the equipped aircraft and its internal fuel. The long nose leg gives a slight nose-up stance on the ground.")
+    sections[2][0]=BOOK.words("","兩臺 R-13-300 並排安裝。襟翼放下時，壓氣機可向同側翼面供氣。",
+        "The R-13-300 turbojets sit side by side. When the flaps extend, each compressor can supply air to the wing on its own side.")
+    sections[2][2]=BOOK.words("","表中推力為模擬海平面靜推力。高空和高速下的推力會改變。","The table uses simulated static thrust at sea level. Airspeed and altitude change it in flight.")
+    sections[3][0]=BOOK.words("","圓形顯示器在儀表板上方，反射玻璃只顯示光學分劃。","A circular display sits above the main panel. The reflector glass carries a simple illuminated reticle.")
+    sections[3][2]=BOOK.words("","顯示採用遊戲通用感測器。","The display uses the simulator’s existing sensor model.")
+    sections[4][0]=BOOK.words("","日常進出時艙蓋沿導軌後滑。緊急離機時艙蓋與座椅分別運動。",
+        "The canopy slides aft for normal access. In the escape sequence, the hood and seat travel separately.")
+    sections[4][2]=BOOK.words("","座椅和傘具資料均為遊戲擬合。","Seat and parachute values are simulation estimates.")
 
 func _antei_text()->void:
     if LABELS.locale not in ["zh_TW","en"]:return

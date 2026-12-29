@@ -40,6 +40,13 @@ func _draw() -> void:
     draw_rect(Rect2(0,0,1024,1536),Color("06080a"))
     if s.is_empty():
         return
+    if p.get("id","")=="Su-15TM":
+        _adi_mig(true)
+        _compass()
+        draw_set_transform(Vector2.ZERO,0.)
+        if s.powered:_round_scope()
+        draw_set_transform(Vector2.ZERO,0.)
+        return
     if russian:
         _adi_mig()
         _compass()
@@ -159,7 +166,7 @@ func _round_scope()->void:
         var x:=j*46.
         line(Vector2(x,-157.),Vector2(x,157.),Color("2d5035"),1.6)
     if not s.radar:
-        txt("待机",Vector2.ZERO,32,phosphor)
+        txt("РЕЗЕРВ" if russian else "待机",Vector2.ZERO,32,phosphor)
         return
     var extent:=60. if int(s.mode) in [1,2] else 23.
     var scale:=60000. if int(s.mode) in [1,2] else 15000.

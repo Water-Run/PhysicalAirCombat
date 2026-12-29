@@ -2,6 +2,12 @@
 extends RefCounted
 ## Public milestones and source notes. See docs/handbook.md for the links.
 const AIR:={
+    "Su-15TM":[
+        ["红 16 号","机身两侧的进气口向外微倾，黄黑隔板从唇口前伸。单座舱盖向后滑动。向机尾看，两个喷口之间伸出一条细长的整流锥。"],
+        ["1960 年代","苏霍伊设计局把进气口移到两侧，前机身有了更大的设备空间。后来的机翼向外延伸，前缘在距中线约 2.63 米处转折。"],
+        ["1970 年代","苏-15TM 采用两台 R-13-300。压气机可以向襟翼供气。生产期间逐步换用弧形机鼻，早期出厂的部分飞机后来也做过改装。"],
+        ["2011 年","9 月 16 日，Geromat 在基辅朱利亚尼拍下红 16 号。两份机体档案把展机列为 0915346。涂装参考这次展出，座舱和后视装置采用同型资料补绘。"],
+        ["资料","乌克兰国家航空博物馆与国家博物馆藏品目录。马尔科夫斯基和普里霍琴科《苏-15 截击机》。《模型设计师》苏-15TM 三视图与仪表图。"]],
     "Mirage-2000-5":[
         ["认出 2046 号机","从左前方看，灰色雷达罩收成尖头，机身两侧各有一条进气道。座舱里是一名驾驶员。转到尾后，能看到单个圆形喷口和一片垂尾。"],
         ["1997 年","台湾的幻影 2000-5 开始交付。单座型采用 EI 后缀，双座型采用 DI 后缀。这里展示的 2046 是单座机。早期 2000C 的仪表和座舱布置有所不同。"],
@@ -113,6 +119,12 @@ const AIR:={
 }
 
 const AIR_TW:={
+    "Su-15TM":[
+        ["紅 16 號","機身兩側的進氣口向外微傾，黃黑隔板從唇口前伸。單座艙蓋向後滑動。向機尾看，兩個噴口之間伸出一條細長的整流錐。"],
+        ["1960 年代","蘇霍伊設計局把進氣口移到兩側，前機身有了更大的設備空間。後來的機翼向外延伸，前緣在距中線約 2.63 公尺處轉折。"],
+        ["1970 年代","蘇-15TM 採用兩臺 R-13-300。壓氣機可以向襟翼供氣。生產期間逐步換用弧形機鼻，早期出廠的部分飛機後來也做過改裝。"],
+        ["2011 年","9 月 16 日，Geromat 在基輔朱利亞尼拍下紅 16 號。兩份機體檔案把展機列為 0915346。塗裝參考這次展出，座艙和後視裝置採用同型資料補繪。"],
+        ["資料","烏克蘭國家航空博物館與國家博物館藏品目錄。馬爾科夫斯基和普里霍琴科《蘇-15 攔截機》。《模型設計師》蘇-15TM 三視圖與儀表圖。"]],
     "Mirage-2000-5":[
         ["認出 2046 號機","從左前方看，灰色雷達罩收成尖頭，機身兩側各有一條進氣道。座艙裡是一名飛行員。轉到機尾，能看到單一圓形噴口和一片垂直尾翼。"],
         ["1997 年","臺灣開始接收幻象 2000-5。單座型以 EI 為後綴，雙座型使用 DI。這裡展示的 2046 是單座機，和較早的 2000C 有不同的儀表及座艙配置。"],
@@ -224,6 +236,12 @@ const AIR_TW:={
 }
 
 const AIR_EN:={
+    "Su-15TM":[
+        ["Red 16","The inlets lean out slightly. Black and yellow splitter plates project ahead of their lips. A single sliding canopy covers the cockpit. A pointed fairing extends aft between the two nozzles."],
+        ["1960s","Sukhoi moved the inlets to the sides to make room in the nose. A later wing extended the span, with a change in sweep about 2.63 metres from the centreline."],
+        ["1970s","The Su-15TM used two R-13-300 turbojets. Compressor air could be directed over the flaps. A curved radome appeared during production, with some earlier aircraft also receiving the change."],
+        ["2011","Geromat photographed Red 16 at Kyiv Zhuliany on 16 September. Two airframe catalogues identify it as 0915346. The model follows its markings and uses other Su-15TM references for the cockpit and rear-view assembly."],
+        ["Sources","Ukraine State Aviation Museum and Museum Fund of Ukraine. Markovsky and Prikhodchenko on the Su-15. Modelist-Konstruktor drawings of the Su-15TM and its instrument panel."]],
     "Mirage-2000-5":[
         ["Identify 2046","From the front quarter, look for a pointed grey radome and an intake on either side of the single-seat cockpit. Walk around to the rear to see one round nozzle below a single fin."],
         ["1997","Taiwan began receiving Mirage 2000-5 aircraft. The single-seaters carry the EI suffix and the two-seaters use DI. Aircraft 2046 is an EI with a different display arrangement from the earlier Mirage 2000C."],
@@ -347,6 +365,26 @@ static func keywords(code:String)->String:
     return "历史 歷史 沿革 history "+" ".join(words)
 
 static func equipment(code:String,lang:String)->Array:
+    if lang=="en" and code=="engine-R13-300":return [
+        ["Two shafts","The low- and high-pressure compressors turn on separate shafts. Compare their two hands on each engine dial."],
+        ["Blown flaps","With the flap down, air from the compressor can flow through slots above its leading edge. The simulated duct uses compressor pressure, valve travel and ambient pressure."],
+        ["Sources","Kyiv aviation museum and R13-300 engine data. Valve response and losses are estimates."]]
+    if lang=="zh_TW" and code=="engine-R13-300":return [
+        ["雙轉子","低壓與高壓壓氣機各有轉軸，可對照座艙轉速表上的兩根指針。"],
+        ["襟翼引氣","襟翼放下後，壓氣機引氣可沿襟翼前緣上方的縫口排出。模擬器按壓力、活門開度與外界氣壓計算流量。"],
+        ["資料","基輔航空博物館和 R13-300 發動機資料表。活門響應與損失按遊戲擬合。"]]
+    if lang=="en" and code=="seat-Su-15TM":return [
+        ["Seat and canopy","The canopy slides aft for normal access. In the escape sequence, the removable hood and the seat travel separately."],
+        ["Sources","KS-4 family reference. Seat mass, timing and clearances are estimates for this simulation."]]
+    if lang=="zh_TW" and code=="seat-Su-15TM":return [
+        ["座椅與艙蓋","正常進出時艙蓋向後滑動。緊急離機時，活動艙蓋和座椅分別運動。"],
+        ["資料","外觀參考 KS-4 系列。質量、時序和淨空只用於遊戲模擬。"]]
+    if lang=="en" and code=="sensor-Su-15TM":return [
+        ["Nose compartment","Side intakes leave the nose available for the Taifun-M. The exhibit shows the antenna mount relative to the radome."],
+        ["Sources","Museum Fund of Ukraine and Su-15TM photographs. The display uses the simulator’s existing sensor model."]]
+    if lang=="zh_TW" and code=="sensor-Su-15TM":return [
+        ["機鼻設備艙","進氣口移至兩側後，機鼻留給颱風-M。展臺顯示天線支座和雷達罩的相對位置。"],
+        ["資料","烏克蘭國家博物館藏品目錄及蘇-15TM 實拍。顯示沿用模擬器通用感測器。"]]
     if code=="engine-NK12MA":
         if lang=="en":return [
             ["One gearbox", "A single gearbox drives two four-bladed propellers in opposite directions. Both rows work on the same stream of air."],
@@ -359,6 +397,16 @@ static func equipment(code:String,lang:String)->Array:
     return EQUIPMENT.get(code,[])
 
 const EQUIPMENT:={
+    "engine-R13-300":[
+        ["双转子","低压与高压压气机各有转轴，可对照座舱转速表上的两根指针。"],
+        ["襟翼引气","襟翼放下后，压气机引气可沿襟翼前缘上方的缝口排出。模拟器按压力、活门开度与外界气压计算流量。"],
+        ["资料","基辅航空博物馆和 R13-300 发动机资料表。活门响应与损失按游戏拟合。"]],
+    "seat-Su-15TM":[
+        ["座椅与舱盖","正常进出时舱盖向后滑动。紧急离机时，活动舱盖和座椅分别运动。"],
+        ["资料","外观参考 KS-4 系列。质量、时序和净空只用于游戏模拟。"]],
+    "sensor-Su-15TM":[
+        ["机鼻设备舱","进气口移至两侧后，机鼻留给台风-M。展台显示天线支座和雷达罩的相对位置。"],
+        ["资料","乌克兰国家博物馆藏品目录及苏-15TM 实拍。显示沿用模拟器通用传感器。"]],
     "engine-M53P2":[
         ["侧进气","从机头向后看，两条进气通道分别从驾驶舱两侧通过，在机身后段与同一台涡扇相接。"],
         ["单发构型","比较加力前后的推力、流量和尾喷口开度。模拟器沿用 M53-P2 家族的拟合动力表，台架叶片数量和内部间距仅作展示。"],

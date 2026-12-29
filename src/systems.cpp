@@ -82,6 +82,60 @@ struct Accumulator {
 };
 } // namespace
 
+void Inlet::powered_flap(const FlightState& f,const EngineFit::Core& core,int side,double pressure,double health,
+                         double flaps,EngineCommand& command){
+    // Su-15TM. One vertical ramp and one spring-return auxiliary door
+    // per inlet. The three ramp panels remain pinned to the same rails.
+    // All actuator rates, areas and pressure recovery curves are fits.
+    const auto& engine=f.engines[side];
+    const double n=unit(engine.n2*.01),draw=unit((n-.17)/.83);
+    const double drive=unit((pressure-.075)/.79)*unit(health);
+    const double ram=unit(std::max(0.,f.qbar_pa)/(std::max(0.,f.qbar_pa)+9200.));
+    const double goal=unit((f.mach-.81)*.789+ram*(1.-draw)*.041);
+    const double load=1.+std::max(0.,f.qbar_pa)*.0000104;
+    ramp=approach(ramp,goal,drive*1.17/load);
+    const double open=std::sin(angle[0]);
+    const double suction=unit(draw*draw/(1.+1.78*open)-f.qbar_pa/2390.);
+    depression+=-std::expm1(-fixed_dt*21.)*(suction-depression);
+    const double torque=depression*2410.*.062*.137*std::cos(angle[0])-.74-19.6*angle[0]-2.58*rate[0];
+    rate[0]+=fixed_dt*torque/.104;
+    angle[0]+=rate[0]*fixed_dt;
+    if(angle[0]<0. || angle[0]>.415){
+        angle[0]=std::clamp(angle[0],0.,.415);
+        rate[0]=0.;
+    }
+    // Account for transient restriction or leeward separation only.
+    // Nominal installed inlet losses already live in the engine map.
+    const double leeward=std::max(0.,(side?-1.:1.)*f.beta_deg*rad);
+    const double distortion=ram*(.167*std::abs(goal-ramp)+1.24*leeward*leeward);
+    delivery=unit(1.-distortion-.19*std::max(0.,suction-.64));
+    command.power*=delivery;
+
+    // A pressure tap from this compressor alone supplies this flap.
+    // Model the discharge to ambient as a compressible orifice, bounded
+    // by both compressor throughput and the choked mass flow. The flap
+    // actuator, hydraulic supply and dry-power interlock move the valve.
+    const bool dry=engine.running && !engine.afterburner && !command.cutoff;
+    const double demand=dry && command.power<=1.?unit((flaps-.12)/.36):0.;
+    valve=approach(valve,demand,(demand>valve?2.46*drive:4.15));
+    bleed_kg_s=jet_speed_mps=bleed_pa=command.bleed_fraction=0.;
+    if(!dry || valve<=0. || health<=0. || n<=0.)return;
+    constexpr double gas=287.05,gamma=1.4,slot_area=.00173;
+    const double ambient=std::max(1.,f.static_pressure_pa);
+    const double kelvin=std::max(170.,f.static_air_c+273.15);
+    const double ratio=1.+(core.pressure_ratio-1.)*draw*draw*draw*unit(health)*delivery;
+    if(ratio<=1.)return;
+    const double temperature=kelvin*(1.+(std::pow(ratio,(gamma-1.)/gamma)-1.)/.814);
+    const double effective=std::max(1./ratio,std::pow(2./(gamma+1.),gamma/(gamma-1.)));
+    bleed_pa=ambient*(ratio-1.);
+    const double speed2=2.*gas*temperature*gamma/(gamma-1.)*(1.-std::pow(effective,(gamma-1.)/gamma));
+    jet_speed_mps=std::sqrt(std::max(0.,speed2));
+    const double density=ambient*ratio*std::pow(effective,1./gamma)/(gas*temperature);
+    const double air=core.air_kg_s*draw*delivery*(ambient/101325.)*std::sqrt(288.15/kelvin);
+    bleed_kg_s=std::min(.046*air,slot_area*valve*density*jet_speed_mps);
+    command.bleed_fraction=bleed_kg_s/std::max(.001,air);
+}
+
 void Inlet::step(const EngineState& engine,double cas,double gear,double pressure,double health){
     const double speed=std::max(0.,cas);
     const double drive=unit((engine.n2-21.)/66.);
@@ -598,7 +652,7 @@ void Systems::electrical(const Commands& in,const DamageEffects& damage,double a
     // or absorb current on that terminal. A damaged feeder lies downstream.
     constexpr double regulated=28.;
     const double load=7.5+(starting?68.:0.)+(in.light_load?6.5:0.)+(in.ventilation?2.4:0.)
-        +(in.radar_load?17.5:0.)+(in.infrared_load?4.6:0.)+2.4*spec_.engine_count+in.glazing_amps;
+        +(in.radar_load?17.5:0.)+(in.infrared_load?4.6:0.)+2.4*spec_.engine_count+in.glazing_amps+state_.lamp_amps;
     const double device_r=regulated/load;
     const double health=unit(damage.distribution);
     const double feeder_r=.25*(1.-health)/std::max(health,1.e-9)
@@ -790,6 +844,22 @@ const Actuators& Systems::update(const FlightState& f, const Commands& in, const
         }
     }
     surfaces(f,in,damage);
+    if(spec_.id=="Su-15TM"){
+        for(int i=0;i<2;++i)state_.intake[i].powered_flap(f,spec_.units[i].core,i,state_.hydraulic[i],damage.engine_health[i],
+                                      state_.controls.flaps,state_.controls.engines[i]);
+        // An electrical screw drive moves the pair of recessed lamps.
+        // The self-locking transmission holds at a power interruption.
+        const double stop=(in.landing_selection?84.:in.taxi_selection?69.:0.)*rad;
+        const double target=stop*unit((state_.controls.gear-.71)/.246);
+        const double wind=std::max(0.,f.qbar_pa)*.0113*.065*std::sin(state_.lamp_angle);
+        const double volts=unit((state_.bus_volts-7.)/21.);
+        const double torque=(target>state_.lamp_angle?7.9*volts-wind:7.9*volts+wind);
+        const double rate=state_.powered?1.241*unit(torque/7.9)*volts:0.;
+        const double previous=state_.lamp_angle;
+        state_.lamp_angle=approach(previous,target,rate);
+        const double active=rate>0.?unit(std::abs(state_.lamp_angle-previous)/(rate*fixed_dt)):0.;
+        state_.lamp_amps=active*(2.42+wind*.316)*volts;
+    }
     state_.stall = !f.wow && f.tas_mps>18 && f.alpha_deg>spec_.critical_aoa_deg-2.5;
     state_.over_g = f.nz>spec_.limit_g || f.nz < -3.3;
     state_.low_fuel = f.fuel_kg < spec_.fuel_capacity_kg*.135;

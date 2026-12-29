@@ -20,6 +20,7 @@ var mig:=false
 var metric:=false
 var foreplane_panel:=false
 var finback_panel:=false
+var flagon_panel:=false
 var nanchang_panel:=false
 var chingkuo_panel:=false
 var badger_panel:=false
@@ -60,13 +61,14 @@ func open(model:String) -> void:
     mig=model=="MiG-29A"
     foreplane_panel=model=="J-10A"
     finback_panel=model=="J-8I"
+    flagon_panel=model=="Su-15TM"
     nanchang_panel=model=="J-12"
     chingkuo_panel=model=="F-CK-1A"
     badger_panel=model=="H-6N"
     mirage_panel=model=="Mirage-2000-5"
     transport_panel=model=="B737-800"
     strato_panel=model=="B-52H"
-    metric=model in ["MiG-29A","J-7G","J-10A","J-12"] or finback_panel or badger_panel
+    metric=model in ["MiG-29A","J-7G","J-10A","J-12"] or finback_panel or badger_panel or flagon_panel
     sheet=SubViewport.new()
     sheet.size=Vector2i(1024,1536)
     sheet.disable_3d=true
@@ -74,7 +76,7 @@ func open(model:String) -> void:
     sheet.transparent_bg=false
     add_child(sheet)
     instrument=NG_DISPLAY.new() if transport_panel else preload("res://mirage_displays.gd").new() if mirage_panel else SCREENS.new()
-    instrument.russian=mig
+    instrument.russian=mig or flagon_panel
     instrument.chinese=model in ["J-7G","J-10A","J-12"] or finback_panel or badger_panel
     instrument.paired_metric=badger_panel
     instrument.metric=metric
@@ -146,7 +148,7 @@ func _scan(node:Node3D) -> void:
             shader.set_shader_parameter("crt",mat=="rpm_pair")
         if nanchang_panel:
             region=Vector4(.5 if mat=="powerplant" else 0.,0.,.5,1./3.)
-        if finback_panel:
+        if finback_panel or flagon_panel:
             # The round radar, attitude and compass apertures sample
             # individual instruments. Engine channels have separate hands.
             match mat:
@@ -177,6 +179,8 @@ func _scan(node:Node3D) -> void:
         indicators.append(node)
     if mat.begins_with("delta annunciator ") and node is MeshInstance3D:
         warning_strip[mat.trim_prefix("delta annunciator ")]=node
+    if mat.begins_with("flagon lamp ") and node is MeshInstance3D:
+        warning_strip[mat.trim_prefix("flagon lamp ")]=node
     if mat in ["master warning","master caution"] and node is MeshInstance3D:
         alarm_lights.append({"node":node,"warn":mat=="master warning"})
     for child in node.get_children():
@@ -220,7 +224,7 @@ func _install_combiner(glass:MeshInstance3D)->void:
     photometry.set_shader_parameter("texel",Vector2.ONE/Vector2(dims))
     photometry.set_shader_parameter("eye_box",Vector2(geometry[3],geometry[4]))
     var tint:=Vector3(.118,1.11,.164) if mig else Vector3(.067,1.05,.303)
-    if finback_panel or nanchang_panel:tint=Vector3(1.18,.495,.052)
+    if finback_panel or nanchang_panel or flagon_panel:tint=Vector3(1.18,.495,.052)
     photometry.set_shader_parameter("phosphor",tint)
     luminous.material_override=photometry
 
@@ -259,6 +263,20 @@ func value(d:Dictionary,s:Dictionary,pose_:Dictionary,minor:bool) -> float:
     var key:String=d.key
     if not d.mech and not s.powered:
         return d.lo
+    if flagon_panel:
+        match key:
+            "alt":return 5.+s.altitude*(.001 if minor else .01)
+            "flaps":return rad_to_deg(float(pose_.servos[0 if not minor else 1][0]))
+            "cabinAlt":
+                var ratio:=maxf(.001,float(pose_.get("cabinPa",101325.))/101325.)
+                return 44.33*(1.-pow(ratio,.190263))
+            "egtPair":return s.engines[1 if minor else 0].egt*.01
+            "rpm0","rpm1":
+                var engine:Dictionary=s.engines[0 if key=="rpm0" else 1]
+                return engine.n1 if minor else engine.n2
+            "hyd0","hyd1":return s.pressure[0 if key=="hyd0" else 1]*215.
+            "oil0","oil1":return s.engines[0 if key=="oil0" else 1].oil*.070307
+            "clock":return 6.+float(s.time)/(3600. if minor else 300.)
     match key:
         "kts":return s.cas*1.94384449
         "heavy_fuel":return s.fuel*.00220462
@@ -387,6 +405,8 @@ func pose(s:Dictionary,p:Dictionary) -> void:
                 if key.begins_with("engine") and key.substr(6).is_valid_int():
                     var i:=int(key.substr(6))
                     active=i<s.engines.size() and s.engines[i].get("run",false)
+                elif key=="canopyOpen":active=p.get("canopy",0.)>.5
+                elif key=="windowHeat":active=s.get("windscreen",{}).get("heat",false)
                 else:active=bool(s.get(key,false))
                 node.rotation.x=-.48 if active else .48
     var bus_changed:bool=power!=s.powered or lighting!=p.get("panelLights",s.powered)
@@ -401,6 +421,7 @@ func pose(s:Dictionary,p:Dictionary) -> void:
             needle_mat.emission_energy_multiplier=.18 if lighting else 0.
     if sync or bus_changed or clock-drawn>=1./32.:
         if mirage_panel:_mirage_annunciators(s,p)
+        if flagon_panel:_flagon_annunciators(s,p)
         for display in alarm_lights:
             var lit:bool=power and (s.get("lampTest",false) or s.get("warning" if display.warn else "caution",false))
             var emission:=Vector4(1.78,.057,.012,0.) if display.warn else Vector4(1.51,.656,.01,0.)
@@ -415,6 +436,34 @@ func pose(s:Dictionary,p:Dictionary) -> void:
         instrument.queue_redraw()
         sheet.render_target_update_mode=SubViewport.UPDATE_ONCE
         drawn=clock
+
+func _flagon_annunciators(s:Dictionary,p:Dictionary)->void:
+    var left:Dictionary=s.engines[0]
+    var right:Dictionary=s.engines[1]
+    var jets:Array=p.get("flapJets",[])
+    var lamps:={
+        "FIRE_L":left.get("fire",0.)>.05,"FIRE_R":right.get("fire",0.)>.05,
+        "OIL_L":left.run and left.oil<8.,"OIL_R":right.run and right.oil<8.,
+        "GEN_L":left.n2<48.,"GEN_R":right.n2<48.,
+        "FUEL":s.lowFuel,"BUS":s.volts<19.,"CABIN":p.get("cabinPa",101325.)<59500.,
+        "HYD_L":s.pressure[0]<.43,"HYD_R":s.pressure[1]<.43,
+        "JET_L":jets.size()>1 and float(jets[0].kgS)>.08,
+        "JET_R":jets.size()>1 and float(jets[1].kgS)>.08,
+        "GYRO":not s.gyroReady,"HOT":s.get("windscreen",{}).get("heat",false),
+        "STALL":s.stalls,"G":s.overload,"PARK":s.parking,
+        "BRAKE":p.surfaces[5]>.025,"FLAPS":p.surfaces[4]>.025,
+        "NOSE":p.legs[0]>.995,"PORT":p.legs[1]>.995,"STBD":p.legs[2]>.995,
+        "HOOD":p.canopy>.015,"LIGHT":p.get("lampAngle",0.)>.52,
+        "BLW":float(p.motors[0][2])>.025 or float(p.motors[1][2])>.025}
+    for key in warning_strip:
+        var lamp:MeshInstance3D=warning_strip[key]
+        var on:bool=power and (s.get("lampTest",false) or lamps.get(key,false))
+        var emission:=Vector4(.48,.141,.013,.88)
+        if key in ["FIRE_L","FIRE_R","OIL_L","OIL_R","CABIN","STALL","G","HOOD"]:
+            emission=Vector4(.693,.018,.004,1.02)
+        if key in ["JET_L","JET_R","NOSE","PORT","STBD","FLAPS","LIGHT","HOT"]:
+            emission=Vector4(.007,.42,.124,1.01)
+        lamp.set_instance_shader_parameter("hot",emission if on else Vector4.ZERO)
 
 # Fitted annunciator bank reads the same powered frame as the displays.
 func _mirage_annunciators(s:Dictionary,p:Dictionary)->void:

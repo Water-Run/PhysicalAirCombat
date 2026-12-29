@@ -413,6 +413,7 @@ func _fighter_route(ID:String)->void:
     if ID in ["F-20","J-7G"]:pairs=[0,4,2]
     if ID=="F-15C":pairs=[0,2,6,4]
     if mirage:pairs=[2,4,0]
+    if ID=="Su-15TM":pairs=[4,0,2]
     var last_y:=-INF
     for k in pairs:
         var field:=h.page.get_node_or_null("station_"+str(k)) as OptionButton
@@ -420,6 +421,11 @@ func _fighter_route(ID:String)->void:
         if not qa.ensure(field!=null and field.get_item_metadata(field.selected)==fit.stations[k],"station display "+str(k)):return
         if not qa.ensure(field.position.y>last_y,ID+" incorrect position of station "+str(k)):return
         last_y=field.position.y
+    if ID=="Su-15TM":
+        if not qa.ensure(fit.stations==[7,7,0,0,0,0],"Su-15TM inboard pair"):return
+        if not _select(h.page.get_node("station_2"),9):return
+        if not qa.ensure(app.selection.stations==[7,7,9,9,0,0],"Su-15TM training stations"):return
+        if not _select(h.page.get_node("station_2"),0):return
     if mirage:
         if not qa.ensure(fit.stations==[0,0,35,35,35,35],"MICA front and rear presets"):return
         if not _select(h.page.get_node("station_2"),0):return
@@ -468,6 +474,7 @@ func _fighter_route(ID:String)->void:
     if idf:aliases=["IDF","FCK1A","经国号","經國號","Ching-kuo"]
     if firebird:aliases=["歼十","猛龙","火鸟","Firebird","J10A","殲-10A"]
     if finback:aliases=["J8I","歼-8I","Finback"]
+    if ID=="Su-15TM":aliases=["Su15TM","苏-15TM","红16","Flagon-F","Су-15ТМ"]
     if mirage:aliases=["Mirage-2000-5","2046","2000-5EI","幻象"]
     if ID=="H-6N":aliases=["H-6N","轰六","55334"]
     for word in aliases:
@@ -530,6 +537,10 @@ func _fighter_route(ID:String)->void:
             "J-12 panel, reflector and flight gauges"):return
     elif idf:
         if not qa.ensure(deck.chingkuo_panel and deck.displays.size()==4 and deck.needles.size()>=12,"IDF pilot panel"):return
+    elif ID=="Su-15TM":
+        if not qa.ensure(deck.flagon_panel and deck.metric and deck.instrument.russian and deck.needles.size()>=24 and
+            deck.displays.size()==3 and deck.warning_strip.size()==26,"Su-15TM metric panel, tube and warnings"):return
+        if not qa.ensure(app.frame.own.flapJets.size()==2 and app.frame.state.rounds==0,"Su-15TM engine and equipment"):return
     elif finback:
         if not qa.ensure(deck.finback_panel and deck.metric and deck.instrument.chinese and deck.needles.size()>=12,ID+" metric pilot panel"):return
         if not qa.ensure(app.frame.own.centerTank==27 and app.frame.own.externalFuelKg>0.,ID+" in-flight tank missing"):return
@@ -576,7 +587,8 @@ func _fighter_route(ID:String)->void:
         app._command("camera",0.)
         if not qa.ensure(observer.station==0 and app.flight.camera.crew_offset.is_zero_approx(),"primary seat"):return
     elif ID!="J-12":
-        if not qa.ensure(mirrors.panels.size()==2 and not mirrors.folded,"default mirror pair "+ID):return
+        var mirror_count:=1 if ID=="Su-15TM" else 2
+        if not qa.ensure(mirrors.panels.size()==mirror_count and not mirrors.folded,"default mirrors "+ID):return
         var mirror:Dictionary=mirrors.panels[0]
         var x0:Transform3D=mirror.carrier.transform
         app.driver.button("mirrors")

@@ -451,6 +451,18 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
             }else struts.push_back(json::array());
         }
     }
+    if(a.spec.id=="Su-15TM"){
+        result["coreAngles"]={rounded(a.compressor_phase[0],1.e5),rounded(a.compressor_phase[1],1.e5)};
+        result["lampAngle"]=rounded(s.lamp_angle,1.e6);
+        result["lampAmps"]=rounded(s.lamp_amps,1.e3);
+        auto& jets=result["flapJets"]=json::array();
+        for(int i=0;i<2;++i){
+            const auto& duct=s.intake[i];
+            jets.push_back({{"valve",rounded(duct.valve)},{"pressurePa",rounded(duct.bleed_pa)},
+                {"kgS",rounded(duct.bleed_kg_s,1.e6)},{"speedMS",rounded(duct.jet_speed_mps,1.e3)},
+                {"fraction",rounded(s.controls.engines[i].bleed_fraction,1.e6)}});
+        }
+    }
     return result;
 }
 json instruments(const AircraftSlot& a) {
@@ -1170,6 +1182,8 @@ struct Session {
             a.commands.stick=a.mobile.update(a.life,fixed_dt,a.input.touch);
             a.commands.stick.throttle=0.;
             a.canopy+=std::clamp(a.canopy_target-a.canopy,-.224*fixed_dt,.224*fixed_dt);
+            a.commands.landing_selection=a.landing_lights;
+            a.commands.taxi_selection=a.taxi_lights;
             auto drive=a.systems.update(a.flight,a.commands,a.structure.effects());
             drive.mounts_kg=a.avionics.suspended();
             a.structure.aerodynamics(a.flight,a.systems.state(),a.elastic.state(),drive,{},a.sweep);

@@ -19,6 +19,8 @@ import {Badger,BadgerCockpit} from "./badger";
 import {Stratofortress} from "./strato";
 import {StratoCockpit} from "./strato_cockpit";
 import {Antei} from "./antei";
+import {Flagon} from "./flagon";
+import {FlagonCockpit} from "./flagon_cockpit";
 import {Lightning} from "./lightning";
 import {Mirage} from "./mirage";
 import {MirageCockpit} from "./mirage_cockpit";
@@ -233,13 +235,17 @@ export function bakeSelected(entries:string[]) {
     const cabin=new ShenyangCockpit();
     bake("J-8I.pit",cabin.root,[],[0,0,0]);
   }
-  for(const [id,Liner] of [["Trident-1E",Trident],["Tu-154",Tupolev],["A340-313",A340],["B-52H",Stratofortress],["Lightning-F6",Lightning],["Mirage-2000-5",Mirage],["An-22",Antei]] as const){
+  for(const [id,Liner] of [["Trident-1E",Trident],["Tu-154",Tupolev],["A340-313",A340],["B-52H",Stratofortress],["Lightning-F6",Lightning],["Mirage-2000-5",Mirage],["An-22",Antei],["Su-15TM",Flagon]] as const){
     if(entries.length&&!entries.includes(id))continue;
     const liner=new Liner();
     const pose=parked();
     pose.compression=[0,0,0];
     liner.pose(pose);
     bake(id,liner.root,liner.parts,liner.eye);
+  }
+  if(!entries.length||entries.includes("Su-15TM.pit")){
+    const cabin=new FlagonCockpit();
+    bake("Su-15TM.pit",cabin.root,[],[0,0,0]);
   }
   if(!entries.length||entries.includes("Mirage-2000-5.pit")){
     const cabin=new MirageCockpit();

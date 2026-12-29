@@ -342,7 +342,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
     if label in ["gear swing","hinged door","oleo","upright fork","bogie hinge","torque link","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
             "aileron","stabilator","tail carrier","rudder","airbrake","dorsal brake","roll spoiler","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
             "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","variable nozzle","sweep hinge","propeller","front fan","intake cone",
-            "droop nose","engine gauge","hood stay","windshield wiper","blade pitch","linked yoke","linked column","turboprop lever","fixed landing light","yoke grip"] or node.get_meta("followsWing",false):
+            "droop nose","engine gauge","hood stay","windshield wiper","blade pitch","linked yoke","linked column","turboprop lever","fixed landing light","landing lamp","yoke grip"] or node.get_meta("followsWing",false):
         var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
         actuators.append({"node":node,"label":label,"part":part,"side":side,"axis":axis.normalized(),
             "engine":engine,"slot":int(node.get_meta("slot",0)),"base":node.transform,
@@ -703,8 +703,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                         _seat_door(node,guide_,door_angle*float(guide_.get("door_sign",1.)))
             "inner leaf","forward leaf":
                 var leaf:=float(k[5]) if not k.is_empty() else 1.41*smoothstep(0.,.154,travel)*smoothstep(0.,.143,1.-travel)
-                var angle:=leaf*side*(-1. if action.label=="inner leaf" else 1.)
                 var guide:Dictionary=node.get_meta("motion",{})
+                if guide.has("door_ratio") and not k.is_empty():
+                    leaf=absf(float(k[4]))*float(guide.door_ratio)
+                var angle:=leaf*side*(-1. if action.label=="inner leaf" else 1.)
                 if guide.has("unseat_m"):_seat_door(node,guide,angle)
                 else:node.rotation.z=angle
                 node.visible=true
@@ -722,15 +724,22 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                             stroke=maxf(stroke,clampf(absf(float(mechanism[int(linked)][4]))/float(guide[0]),0.,1.))
                 node.position=base.origin+Vector3(0.,-float(guide[1])*minf(1.,stroke/.14),
                     float(guide[2])*maxf(0.,(stroke-.14)/.86))
+            "landing lamp":
+                # Local extension is absolute. The carrier follows wing flex.
+                # Accumulating the angle here makes the lamp turn on pause.
+                node.basis=base.basis*Basis(Vector3.RIGHT,float(p.get("lampAngle",0.)))
             "runway lens","fixed landing light":
                 var taxi:=mig and part==13
                 var exposed:bool=action.label=="fixed landing light" or travel>=.998
-                node.visible=mode==0 and exposed and not broken.has(part) and (p.get("landing",false) or (part==13 and p.get("taxi",false)))
+                if id=="Su-15TM":exposed=gear>.99 and travel>=.998 and float(p.get("lampAngle",0.))>.52
+                var taxi_fitted:=part==13 or id=="Su-15TM"
+                node.visible=mode==0 and exposed and not broken.has(part) and (p.get("landing",false) or (taxi_fitted and p.get("taxi",false)))
                 if node.visible:
                     var projector:SpotLight3D=node.get_child(-1)
                     var aim:=Vector3(-5.9,0.,0.)
                     if mig:aim=Vector3.ZERO if taxi else Vector3(-8.,14.,0.) if side<0 else Vector3(-10.,12.,0.)
                     projector.basis=node.global_basis.orthonormalized().inverse()*global_basis.orthonormalized()*Basis.from_euler(aim*(PI/180.))
+                    if id=="Su-15TM":projector.basis=Basis.IDENTITY
                     if not mig:projector.light_energy=11.2 if p.get("landing",false) else 3.7
             "oleo":
                 var shorten:=float(k[3]) if not k.is_empty() else (.36*lift if mig and part==13 else 0.)
@@ -808,11 +817,22 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.basis=Basis(Quaternion(Vector3.UP,axis))
             "inlet cowl":
                 var angle:float=action.extension*float(p.intake[action.engine][0]) if p.has("intake") else 0.
-                if id=="J-8I":node.basis=Basis(action.axis,-side*angle)*base.basis
+                if id=="Su-15TM":
+                    var flap:float=p.intake[action.engine][3][0] if p.has("intake") else 0.
+                    node.basis=Basis(action.axis,-side*flap)*base.basis
+                elif id=="J-8I":node.basis=Basis(action.axis,-side*angle)*base.basis
                 else:node.rotation.x=-angle
             "intake ramp":
                 var ramp:float=p.intake[action.engine][0] if p.has("intake") else (.96 if gear>.95 and power[0]>.39 else .0)
-                node.rotation.x=lerpf(.025,action.extension,ramp)
+                if id=="Su-15TM":
+                    var spans:Array=node.get_meta("motion").lengths
+                    var extension:=float(action.extension)*ramp
+                    var slide:=sqrt(maxf(0.,float(spans[0])*float(spans[0])-extension*extension))-float(spans[0])
+                    var piece:=int(action.slot)
+                    var angle:=asin(extension*side/float(spans[0])) if piece==0 else 0. if piece==1 else -asin(extension*side/float(spans[2]))
+                    node.position=base.origin+(Vector3(side*extension,0.,slide) if piece>0 else Vector3.ZERO)
+                    node.basis=Basis(action.axis,angle)*base.basis
+                else:node.rotation.x=lerpf(.025,action.extension,ramp)
             "louvre":
                 node.rotation.x=p.intake[action.engine][3][action.slot] if p.has("intake") else (power[0]*.65 if gear>.95 else 0.)
             "engine gauge":
@@ -831,6 +851,21 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     7:value=float(power[5]) if power.size()>5 else 0.
                     8:value=sqrt(maxf(0.,2.*float(p.get("qbar",0.))/1.225))*3.6
                     9:value=float(p.position[2])
+                    10:
+                        # A remote airframe has its own engine packet even
+                        # when the pilot's indicated channels are not sent.
+                        var minor:bool=gauge.minor
+                        match gauge.reading:
+                            "ias":value=sqrt(maxf(0.,2.*float(p.get("qbar",0.))/1.225))*.036
+                            "alt":value=5.+float(p.position[2])*(.001 if minor else .01)
+                            "rpm0","rpm1":value=100.*float(power[0 if minor else 3])
+                            "egtPair":value=float(power[11])*.01
+                            "flaps":value=rad_to_deg(float(servos[1 if minor else 0][0]))
+                            "cabinAlt":value=44.33*(1.-pow(maxf(.001,float(p.cabinPa)/101325.),.190263))
+                        var turn:=value/float(gauge.full)
+                        turn=fposmod(turn,1.) if gauge.cyclic else clampf(turn,0.,1.)
+                        node.rotation.z=deg_to_rad(float(gauge.sweep))*(.5-turn)
+                        continue
                 node.rotation.z=lerpf(.75*PI,-.75*PI,clampf(value/float(gauge.full),0.,1.))
             "variable nozzle":
                 # Keep the fixed end of the petals seated on the duct. The
@@ -882,6 +917,8 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 # New frames carry integrated rotor phase even on replay seeks.
                 # Preserve the original approximation for older recordings.
                 node.rotation.z=float(power[14]) if power.size()>14 else side*fmod(time*maxf(0.,power[0])*87.,TAU)
+                if p.has("coreAngles") and int(node.get_meta("motion",{}).get("shaft",1))==2:
+                    node.rotation.z=float(p.coreAngles[action.engine])
             "intake cone":
                 if action.extension>0. and p.get("intake",[]).size()>=2:
                     node.position.z=base.origin.z-action.extension*float(p.intake[0 if side<0 else 1][0])

@@ -80,7 +80,7 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     if(model()=="H-6N")crew_count=4;
     if(model()=="B-52H")crew_count=5;
     windscreen.fitted=spec.id=="B737-800" || spec.id=="H-6N";
-    windscreen.heat_available=windscreen.fitted || spec.id=="B-52H";
+    windscreen.heat_available=windscreen.fitted || spec.id=="B-52H" || spec.id=="Su-15TM";
     windscreen.glass_c=flight.static_air_c;
     if(spec.crew_stations>0)crew_count=1+spec.crew_stations;
     ambient=mission.temperature;
@@ -246,13 +246,16 @@ void AircraftSlot::condition_crew(){
     const auto& f=flight;
     if(cabin.volume>0.){
         double area=0.,feed=0.;
+        const bool single=spec.role==Role::fighter && crew_count==1;
         for(int id:{Nose,Keel,Tail}){
+            if(single && id!=Nose)continue;
             const auto& part=structure.part(id);
             const double section=std::numbers::pi*part.half.x*part.half.y;
             area+=part.detached?section:part.opened_m2+section*structure.missing(id);
         }
+        if(single)area+=1.23*(escape.hood_lost?1.:canopy);
         for(int k=0;k<spec.engine_count;++k)
-            if(f.engines[k].running)feed+=.52*saturate(f.engines[k].n2*.014);
+            if(f.engines[k].running)feed+=(single?.045:.52)*saturate(f.engines[k].n2*.014);
         cabin.integrate(f.static_pressure_pa,area,feed,f.acceleration,fixed_dt);
     }
     const auto& nose_section=structure.part(Nose);
@@ -346,6 +349,11 @@ void AircraftSlot::advance_fans(){
             jet_rotor(spec.units[i].id,flight.sound_mps,2.*mount.half.x).low_hz*n1;
         const double turn=2.*std::numbers::pi;
         fan_phase[i]=std::remainder(fan_phase[i]+turn*hz*fixed_dt*spec.units[i].sense,turn);
+        if(spec.units[i].core.air_kg_s>0.){
+            const auto speeds=jet_rotor(spec.units[i].id,flight.sound_mps,2.*mount.half.x);
+            const double high=speeds.high_hz*std::clamp(engine.n2*.01,0.,1.4);
+            compressor_phase[i]=std::remainder(compressor_phase[i]+turn*high*fixed_dt*spec.units[i].sense,turn);
+        }
     }
 }
 
@@ -469,6 +477,8 @@ void AircraftSlot::advance_motion(const Mission& mission,Terrain& atlas) {
     physical.glazing_amps=windscreen.current();
     physical.light_load=panel_lights||nav_lights||(landing_lights&&spec.fixed_landing_lights)||
         ((landing_lights||taxi_lights)&&leg_travel[0]>.99);
+    physical.landing_selection=landing_lights;
+    physical.taxi_selection=taxi_lights;
     auto a=systems.update(before,physical,damage);
     const double cold=physical.infrared_load&&systems.state().powered?damage.infrared_health:0.;
     avionics.sensor_cooling+=(cold-avionics.sensor_cooling)*

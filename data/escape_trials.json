@@ -460,5 +460,47 @@
       "rise": 0.0,
       "touchdown": 28.629
     }
+  ],
+  "Su-15TM": [
+    {
+      "drogue": 0.0,
+      "launch": 0.202,
+      "open": 1.598,
+      "release": 0.404,
+      "rise": 19.378,
+      "touchdown": 5.803
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.204,
+      "open": 1.179,
+      "release": 0.36,
+      "rise": 11.824,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.138,
+      "open": 2.283,
+      "release": 1.148,
+      "rise": 12.866,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 1.0,
+      "launch": 0.165,
+      "open": -1.0,
+      "release": -1.0,
+      "rise": 11.639,
+      "touchdown": 0.0
+    },
+    {
+      "drogue": 0.0,
+      "launch": 0.198,
+      "open": -1.0,
+      "release": 0.41,
+      "rise": 0.0,
+      "touchdown": 27.007
+    }
   ]
 }

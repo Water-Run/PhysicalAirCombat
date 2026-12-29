@@ -11,6 +11,7 @@ const REFLECTION_ONLY:=HULL_LAYER|DUCT_LAYER
 const MATERIAL=preload("res://shaders/mirror.gdshader")
 const LEGACY:=["MiG-29A","F-20","J-7G","F-15C"]
 const FRAMES:={
+    "Su-15TM":["centre mirror",Vector2(.131,.056),.0105],
     "F-CK-1A":["mirror support",Vector2(.106,.046),.013],
     "Mirage-2000-5":["mirror support",Vector2(.088,.048),.014],
     "J-8I":["mirror housing",Vector2(.113,.044),.012],
@@ -24,7 +25,7 @@ static func fitted(id:String)->bool:
     return id in LEGACY or FRAMES.has(id)
 
 func _frame_for(node:Node3D,side:float,tag:String)->Node3D:
-    if node.get_meta("label","")==tag and node.position.x*side>0.:
+    if node.get_meta("label","")==tag and (side==0. or node.position.x*side>0.):
         return node
     for child in node.get_children():
         if child is Node3D:
@@ -71,22 +72,27 @@ func _bracket(sign_:float,mig:bool)->Node3D:
 func open(id:String)->void:
     if not panels.is_empty():return
     var spec:Array=FRAMES.get(id,["",Vector2(.107,.048),.0061])
-    for side in [-1.,1.]:
+    var positions:=[0.] if id=="Su-15TM" else [-1.,1.]
+    for side in positions:
         var carrier:=_bracket(side,id=="MiG-29A") if id in LEGACY else _frame_for(get_parent(),side,spec[0]) if FRAMES.has(id) else null
         if not is_instance_valid(carrier):continue
         var dimensions:Vector2=spec[1]
         var z:float=spec[2]
         var pivot:=Vector3.UP*(dimensions.y*.5+.002)
+        var relay:=Vector3.ZERO
         var mechanism:Variant=carrier.get_meta("motion",{})
         if mechanism is Dictionary and mechanism.has("aperture"):
             var aperture:Array=mechanism.aperture
             dimensions=Vector2(aperture[0],aperture[1])
             z=float(mechanism.get("surface_z",z))
+            if mechanism.has("relay_m"):
+                var delta:Array=mechanism.relay_m
+                relay=Vector3(delta[0],delta[1],delta[2])
             if mechanism.has("hinge"):
                 var xyz:Array=mechanism.hinge
                 pivot=Vector3(xyz[0],xyz[1],xyz[2])
         var screen:=MeshInstance3D.new()
-        screen.name="Mirror L" if side<0 else "Mirror R"
+        screen.name="Mirror" if side==0 else "Mirror L" if side<0 else "Mirror R"
         screen.layers=4
         var plate:=QuadMesh.new()
         plate.size=dimensions
@@ -111,7 +117,7 @@ func open(id:String)->void:
         eye.current=true
         coating.set_shader_parameter("reflection",vp.get_texture())
         panels.append({"mirror":screen,"view":vp,"camera":eye,"rest":carrier.transform,
-            "carrier":carrier,"dimensions":dimensions,"hinge":pivot,"was_visible":false})
+            "carrier":carrier,"dimensions":dimensions,"hinge":pivot,"relay":relay,"was_visible":false})
 
 func set_folded(value:bool)->void:
     folded=value
@@ -141,6 +147,8 @@ func sync(observer:Camera3D,dt:float)->void:
         var basis_:Basis=surface.global_basis.orthonormalized()
         lens.global_transform=Transform3D(Basis(-basis_.x,basis_.y,-basis_.z),
                             surface.to_global(Vector3(offset.x,offset.y,-offset.z)))
+        if panel.relay!=Vector3.ZERO:
+            lens.global_position+=panel.carrier.get_parent_node_3d().global_basis*panel.relay
         var near_:=offset.z+.004
         lens.set_frustum(dimensions.y*near_/offset.z,Vector2(offset.x,-offset.y)*near_/offset.z,near_,96000.)
         if not panel.was_visible or old!=travel or sequence<4 or (sequence+i)%2==0:

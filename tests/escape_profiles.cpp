@@ -70,7 +70,7 @@ int main(int argc,char** argv){
         Terrain atlas("data/terrain/strait.acd");
         const auto file="data/escape_trials.json";
         Json results=Json::object();
-        for(const char *id:{"F-15C","F-20","J-7G","MiG-29A","J-10A","J-8I","F-CK-1A","H-6N","J-12","B-52H","Mirage-2000-5"}){
+        for(const char *id:{"F-15C","F-20","J-7G","MiG-29A","J-10A","J-8I","F-CK-1A","H-6N","J-12","B-52H","Mirage-2000-5","Su-15TM"}){
             auto& rows=results[id]=Json::array();
             for(int profile=0;profile<5;++profile)rows.push_back(measure(atlas,id,profile));
         }

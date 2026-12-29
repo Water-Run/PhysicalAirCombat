@@ -9,7 +9,7 @@ import math
 import json
 
 DATA=Path(__file__).resolve().parents[1]/"data"
-PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800","B-52H","Mirage-2000-5")
+PLAYERS=("F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800","B-52H","Mirage-2000-5","Su-15TM")
 SWEEP={"F-14B":48., "F-111F":53.5, "MiG-23MLD":54., "MiG-27K":54., "Tu-22M3":45., "B-1B":52.5,
        "Su-17M4":33., "Su-22M4":33.}
 FINS={"eagle","tomcat","warthog","foxbat","foxhound","blackbird","nighthawk","flanker","fulcrum","albatross","hornet","antei"}
@@ -19,6 +19,19 @@ PILOT_EYE={"B737-800":[-15.251,-.443,.677],"F-5A":[-2.744,0.,.796],"F-15C":[-6.3
 # Positive lift is up. The negative-alpha and post-stall branches are
 # independent. Curves are continuous beyond 90 degrees for departures.
 PLAYER_AERO={
+ "Su-15TM":dict(
+    # Late double delta. Integrate both panels through the buried centre
+    # section for the 4.648 m reference chord. These are clean fitted
+    # polars. Powered flap lift is solved from the two live bleed lines.
+    lift=[(-180,0),(-137,.52),(-90,0),(-47,-.688),(-32,-.779),(-24,-.901),
+          (-18,-.943),(-12,-.681),(-6,-.313),(0,.038),(4,.288),(8,.552),(12,.806),
+          (15,.995),(18,1.127),(20,1.194),(21.6,1.214),(24,1.163),(29,.983),
+          (36,.895),(47,.773),(64,.476),(90,0),(136,-.52),(180,0)],
+    pitch_moment=[(-180,0),(-90,.113),(-46,.176),(-23,.136),(-12,.077),(-6,.047),
+                  (0,.016),(5,-.013),(11,-.047),(17,-.085),(21,-.119),
+                  (26,-.161),(37,-.203),(84,-.084),(180,0)],
+    pitch_power=.254,roll_power=.069,yaw_power=.051,induced_factor=.1555,
+    inertia_kg_m2=[16220.,184270.,197540.],chord_m=4.770349,full_flap_deg=45.),
  "Mirage-2000-5":dict(
     # Delta-wing family fit, not the stock RDI-C coefficient or an
     # operational envelope. Pitch and roll share the two trailing hinges.
@@ -161,6 +174,8 @@ def generate(original,power):
         profile["player"]=name in PLAYERS
         profile["sweep_delta"]=0.
     for spec in read("powerplants.csv"):
+        if spec["id"]=="R13-300":
+            spec.update(display_name="Tumansky R-13-300")
         if spec["id"]=="NK12MA":
             spec.update(display_name="Kuznetsov NK-12MA / AV-90",paired=True)
         if spec["id"]=="Spey511-5":
@@ -172,6 +187,10 @@ def generate(original,power):
         if spec["drive"]=="jet":
             spec["mil_kn"]=spec["dry_kn"]
             jet_maps(spec)
+            if spec["id"]=="R13-300":
+                # Nominal dry/cruise and full wet consumption, kg/(kgf h).
+                # Run-up times and part-power slopes are fitted separately.
+                spec.update(atsfc=2.25,idle_n1=34.,idle_n2=57.5,spinup_rate=4.25,start_rate=2.96)
         power[spec["id"]]=spec
     rows=list(read("fleet.csv"))
     count_before=len(original)
@@ -246,11 +265,18 @@ def generate(original,power):
             profile.update(contact_m=[2.328,-4.412,.823,2.065],nose_m=-9.129,
                            chord_m=4.159,gear_time_s=5.7,full_flap_deg=28.,
                            inertia_kg_m2=[16412.,112620.,121980.])
-        if name in ("Lightning-F6","Mirage-2000-5"):
-            cases=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))["engineCases"]
-            for engine,case in zip(engines,cases,strict=True):
+        if name=="Su-15TM":
+            profile.update(contact_m=[2.085884,-4.983,.877,2.465],nose_m=-13.592,
+                           pressure_volume_m3=1.824,gear_time_s=5.15)
+        if name in ("Lightning-F6","Mirage-2000-5","Su-15TM"):
+            shell=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))
+            for engine,case in zip(engines,shell["engineCases"],strict=True):
                 assert case[0]<case[1]<=engine["point"][0] and case[2]>0.
                 engine["case_m"]=case
+                if "engineReference" in shell:
+                    reference=shell["engineReference"]
+                    assert reference["dry_kg"]>0. and reference["air_kg_s"]>0. and reference["pressure_ratio"]>1.
+                    engine["core"]=reference
         if name=="An-22":
             # Mean chord is integrated from the same station list as the
             # wing mesh. The static polar targets a clean L/D around 13.
@@ -270,7 +296,7 @@ def generate(original,power):
                            pitch_moment=[(-180,0.),(-95,.112),(-36,.181),(-18,.168),
                                          (-9,.101),(0,.032),(5,-.004),(11,-.058),
                                          (16,-.107),(24,-.167),(36,-.22),(81,-.1),(180.,0.)])
-        if name in ("Trident-1E","Tu-154","H-6N","B-52H","Lightning-F6","Mirage-2000-5","An-22"):
+        if name in ("Trident-1E","Tu-154","H-6N","B-52H","Lightning-F6","Mirage-2000-5","An-22","Su-15TM"):
             x,y,z=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))["eye"]
             profile["eye_m"]=[z,x,y]
         if name=="Tu-154":profile["full_flap_deg"]=45.

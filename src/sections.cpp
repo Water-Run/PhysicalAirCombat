@@ -396,13 +396,14 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     const double lift_fraction=ElasticAirframe::wing_fraction(spec_);
     const double flap_stop=plan.flap_angle*radians;
     const bool elevons=spec_.elevons();
+    const bool flagon=spec_.id=="Su-15TM";
     // The F-5E spring stop follows the gear linkage. The same family
     // geometry for the F-5A and F-20 is an estimate. A normalized keyboard
     // command supplies the ordinary stick force, without a stop override.
     const bool spring_stop=spec_.id=="F-5E" || spec_.id=="F-5A" || spec_.id=="F-20";
     const double linkage=spring_stop?.5*(1.+saturate(a.gear)):1.;
-    const double aileron_up=linkage*(spring_stop?35.*radians:.391);
-    const double aileron_down=linkage*(spring_stop?25.*radians:.391);
+    const double aileron_up=linkage*(spring_stop?35.*radians:flagon?18.5*radians:.391);
+    const double aileron_down=linkage*(spring_stop?25.*radians:flagon?18.5*radians:.391);
     const double rudder_stop=.417;
     const bool slats=spec_.id!="F-15C" && spec_.id!="F-5E" && spec_.id!="J-12" &&
                      spec_.plan.slat_start_m<.5*spec_.span_m;
@@ -554,7 +555,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         }
         drive(wing.slat,-leading,.246,.184,root*leading_support,.043,.113,supply,-.069*alpha);
         const int fin=spec_.twin_fin?FinL+side:FinL;
-        const double differential=spec_.twin_fin && spec_.role!=Role::transport?.207:0.;
+        const double differential=flagon?.158:spec_.twin_fin && spec_.role!=Role::transport?.207:0.;
         // A forward all-moving surface develops a nose-up couple at the
         // opposite incidence to an aft stabilator. Keep its hinge state
         // physical and apply the arm sign when returning pilot authority.
@@ -580,7 +581,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         // Differential stabilators also contribute a roll couple. The
         // symmetric component is already included in the pitch derivative.
         const auto& stabilator=parts_[StabL+side];
-        if(spec_.twin_fin && stabilator.active && !stabilator.detached){
+        if((spec_.twin_fin || flagon) && stabilator.active && !stabilator.detached){
             const double tail_slope=2.*std::numbers::pi/
                 (1.+2.*stabilator.half.z/std::max(.05,stabilator.half.x));
             const double tail_lift=.097*tail_slope*std::sin(wing.elevator.angle)*stabilator.integrity();
@@ -716,13 +717,23 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             // only the part accelerated by the local propeller stream.
             const double blown=wash>0. && plan.flap_at(strip.span)?
                 (2.*local_speed+wash)*wash/(tas*tas)*flap*.51*strip.attached:0.;
-            const double local_delta=flow*(clean_cl+control_cl)-cl+dynamic-.238*missing*cl+blown;
+            // Circulation increase over the blown inboard panel. The jet
+            // momentum is metered on this side and debited from this engine.
+            // The clean polar already includes the unpowered flap.
+            double blowing=0.;
+            if(flagon && !outboard && plan.flap_at(strip.span)){
+                const auto& line=sys.intake[side];
+                const double mu=line.bleed_kg_s*line.jet_speed_mps/(.5*area*std::max(185.,q));
+                const double turning=std::sin(std::clamp(wing.flap.angle,0.,flap_stop));
+                blowing=3.31*std::sqrt(mu)*turning*strip.attached*flow*(1.-wing.trailing_loss[k]);
+            }
+            const double local_delta=flow*(clean_cl+control_cl)-cl+dynamic-.238*missing*cl+blown+blowing;
             // Generalized torque on the same quadratic mode used by frame_rails.
             // Upward force aft of the shear centre twists the leading edge down.
             const double u=(strip.span-start)/(tip-start);
             const double pressure_chord=roll_spoiler?.5*(plan.spoiler.front+plan.spoiler.rear):plan.hinge+(1.-plan.hinge)/3.;
             const double arm=(pressure_chord-.383)*chord;
-            aero.twist_torque_nm[side]-=u*u*arm*q*area*lift_weight*scale*flow*control_cl;
+            aero.twist_torque_nm[side]-=u*u*arm*q*area*lift_weight*scale*(flow*control_cl+blowing);
             const double lift=scale*(cl+local_delta);
             const double loss_drag=missing*(.142+.074*std::abs(cl))+
                 surviving*(.083*(1.-slope)+.38*twist*twist+.014*separation*loss);
@@ -739,6 +750,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
             // The strip's original quarter-chord arm was already included
             // above. Apply only the distance between those pressure centres.
             if(elevons)pitch_shift-=lift_weight*scale*flow*control_cl*(pressure_chord-.285)*chord/plan.mean_chord;
+            if(blowing>0.)pitch_shift-=lift_weight*scale*blowing*(.469-.285)*chord/plan.mean_chord;
             area_loss+=lift_weight*missing;
             wing.fraction+=w*surviving;
             const double local_lift=lift_weight*q*area*lift;

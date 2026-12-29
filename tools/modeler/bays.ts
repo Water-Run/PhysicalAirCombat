@@ -223,7 +223,7 @@ function split(polygon:Vertex[],axis:number,edge:number,dir:number){
 
 export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false,roof?:(x:number,z:number)=>number,
                          removed?:(triangle:Vertex[])=>void,
-                         edges:((x:number,z:number)=>number)[]=[]){
+                         edges:((x:number,z:number,y:number)=>number)[]=[]){
   const [lo,hi]=cut;
   skin.updateMatrix();
   const old=skin.geometry;
@@ -258,7 +258,7 @@ export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false,roof?:(x:number,z:n
     // Work in the original skin plane to keep the removed door in register.
     for(const edge of edges){
       if(poly.length<3)break;
-      const {outside,inside}=splitFn(poly,q=>edge(q[0],q[2]));
+      const {outside,inside}=splitFn(poly,q=>edge(q[0],q[2],q[1]));
       for(let i=2;i<outside.length;++i)add(outside[0],outside[i-1],outside[i]);
       poly=inside;
     }

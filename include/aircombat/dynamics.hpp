@@ -64,6 +64,9 @@ struct EngineFit {
     // station alone cannot locate the staggered cores of a tandem pair.
     std::array<double,3> casing{};
     bool paired=false; // two contra-rotating propeller rows on one gearbox
+    struct Core {
+        double dry_kg{},air_kg_s{},pressure_ratio{};
+    } core{};
 };
 
 // Material coordinates are shared with the asset compiler. Each rib goes
@@ -136,7 +139,8 @@ struct Airframe {
     constexpr bool has_center() const {return stations[center_index()].y<0.;}
     constexpr int carrier_count() const {return center_index()+int(has_center());}
     constexpr bool body_station(int slot) const {
-        return (elevons() && slot>=2 && slot<6) || (id=="F-15C" && slot>=4 && slot<8) || (id=="F-CK-1A" && (slot==6 || slot==7))
+        return (elevons() && slot>=2 && slot<6) || (id=="Su-15TM" && (slot==4 || slot==5)) ||
+            (id=="F-15C" && slot>=4 && slot<8) || (id=="F-CK-1A" && (slot==6 || slot==7))
             || (slot==center_index() && has_center());
     }
     std::string_view id;
@@ -210,6 +214,8 @@ struct EngineCommand {
     bool starter = false, cutoff = true;
     // Engine command 0..1 = idle to military, 1..2 = afterburner.
     double power = 0;
+    // Fraction of compressor flow diverted into the flap manifold.
+    double bleed_fraction = 0.;
 };
 
 struct Actuators {

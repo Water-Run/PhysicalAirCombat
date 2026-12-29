@@ -10,6 +10,7 @@ const G:=9.80665
 # Speeds are solved at the shared trial height. These are editable initial
 # conditions, not flight manual limits or instructions for operating aircraft.
 const CRUISE:={
+    "Su-15TM":[10700.,.86],
     "An-22":[7000.,.515],
     "Mirage-2000-5":[10668.,.84],"Lightning-F6":[10668.,.84],"B-52H":[9754.,.77],"H-6N":[9144.,.74],"B737-800":[10668.,.785],"A340-313":[11278.,.82],"Trident-1E":[9754.,.85],"Tu-154":[10668.,.83],
     "F-20":[9754.,.79],"MiG-29A":[10000.,.8],"F-15C":[10973.,.85],"F-5A":[9144.,.73],

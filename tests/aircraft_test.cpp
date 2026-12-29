@@ -50,6 +50,9 @@ void initial_pack() {
     Registry registry;
     register_initial_aircraft(registry);
     check(registry.all().size() == 65 && registry.all()[0].id=="F-20", "initial pack / default aircraft");
+    const auto* flagon=registry.find("Su-15TM");
+    check(flagon && flagon->seat==Seat::player && (flagon->modes&bit(Mode::navigation)) &&
+          !(flagon->modes&bit(Mode::helmet)),"Su-15TM cockpit registration");
     const auto* delta=registry.find("Mirage-2000-5");
     check(delta && delta->seat==Seat::player && (delta->modes&bit(Mode::navigation)) &&
           registry.find("Mirage-2000C")->seat==Seat::ai_only,"different 2000-5 and C seats");
