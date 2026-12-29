@@ -34,6 +34,27 @@ unsigned records(std::istream& source,const std::string& tag){
 
 void water(const std::string& root){
     Terrain ground(root+"/terrain/strait.acd");
+    // Two adjoining open-river edges between the Ruyi and South Gate
+    // bridges. Check both banks in the same callbacks as the flight.
+    constexpr std::array<Geo,3> axis{{
+        {25.8681322,118.9267414,0.}, {25.8666901,118.9283326,0.},
+        {25.8654877,118.9295159,0.}
+    }};
+    for(size_t k=1;k<axis.size();++k){
+        const auto a=axis[k-1],b=axis[k];
+        const double dx=(b.lon-a.lon)*100120.,dy=(b.lat-a.lat)*110790.;
+        const double scale=42./std::hypot(dx,dy);
+        for(int j=0;j<=200;++j){
+            const double lat=std::lerp(a.lat,b.lat,j*.005);
+            const double lon=std::lerp(a.lon,b.lon,j*.005);
+            require(ground.river(lat,lon),"Dry step in Qingliang Creek");
+            for(int side:{-1,1}){
+                const double north=side*dx*scale,east=-side*dy*scale;
+                require(!ground.river(lat+north/110790.,lon+east/100120.),
+                        "Qingliang channel flooded the dry bank");
+            }
+        }
+    }
     // Wet sample and dry cell immediately west of the same mapped run.
     struct Sample {double latitude,water,bank;};
     for(const Sample q: std::array<Sample,5>{{

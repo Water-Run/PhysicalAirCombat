@@ -56,6 +56,26 @@ class Districts(unittest.TestCase):
         for r in regions:
             self.assertTrue(west<=r["lon"]<west+w/scale and north-h/scale<r["lat"]<=north,r["key"])
 
+    def test_water_line_coverage(self):
+        # Qingliang Creek from the Ruyi crossing down to South Gate.
+        # The former 14 m width left dry cells at oblique grid crossings.
+        from river_coverage import intervals, supercover, W, dry_only
+        points=np.array([[118.9267414,25.8681322],[118.9283326,25.8666901],
+                         [118.9295159,25.8654877]])
+        xy=(points-[WEST,NORTH])*[STEP,-STEP]
+        path=supercover(xy[:-1],xy[1:])
+        _,water=intervals(CITY/"metro.water")
+        self.assertGreater(len(path),20)
+        self.assertEqual(len(dry_only(path,water)),0)
+        # Reverse a short diagonal and straddle a degree boundary.
+        a=np.array([[STEP-1.9,12.26]])
+        b=np.array([[STEP+2.6,13.9]])
+        cross=supercover(a,b)
+        np.testing.assert_array_equal(cross,supercover(b,a))
+        columns=cross%(W+1)
+        self.assertEqual(set(columns),set(range(STEP-2,STEP+3)))
+        self.assertTrue(np.all(np.diff(cross)>0))
+
     def test_town_pages(self):
         regions=json.loads((CITY/"regions.json").read_text("utf8"))
         districts={r["key"] for r in json.loads((CITY/"districts.json").read_text("utf8"))}

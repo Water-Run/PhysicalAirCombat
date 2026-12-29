@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Preserve thin surface rivers between adjacent water contact pixels.
+
+Use the same OSM source as strait_water.py. Work in the WT02 grid, where
+each row uses half-open wet intervals. WG02 is the exact 2x2 coverage of
+that same grid. Leave uncharted cells, covered conduits and runways alone.
+"""
+import argparse
+import json
+from pathlib import Path
+import struct
+
+import numpy as np
+
+from strait_pages import CITY, ROOT, WEST, NORTH, WIDTH, HEIGHT, STEP, Pages, Reader, verify_source
+
+
+W,H=WIDTH*STEP,HEIGHT*STEP
+
+
+def crossings(a,b):
+    """Cells to either side of every vertical grid-line crossing."""
+    first=np.floor(a[:,0]).astype(int)
+    last=np.floor(b[:,0]).astype(int)
+    n=np.abs(first-last)
+    ids=np.repeat(np.arange(len(a)),n)
+    offset=np.arange(len(ids))-(np.cumsum(n)-n)[ids]
+    x=np.minimum(first[ids],last[ids])+1+offset
+    t=(x-a[ids,0])/(b[ids,0]-a[ids,0])
+    y=np.floor(a[ids,1]+t*(b[ids,1]-a[ids,1])).astype(int)
+    return np.stack((np.r_[x-1,x],np.r_[y,y]),axis=1)
+
+
+def supercover(a,b):
+    xy=np.vstack((np.floor(a).astype(int),np.floor(b).astype(int),
+                  crossings(a,b),crossings(a[:,::-1],b[:,::-1])[:,::-1]))
+    x,y=xy.T
+    use=(x>=0)&(x<W)&(y>=0)&(y<H)
+    return np.unique(y[use]*(W+1)+x[use])
+
+
+def evidence(cache):
+    import osmium
+    cells=[]
+    for name in ("fujian-261225.osm.pbf","taiwan-261225.osm.pbf"):
+        path=cache/name
+        verify_source(path)
+        keep=osmium.filter.KeyFilter("waterway")
+        ends=[]
+        for way in osmium.FileProcessor(str(path)).with_locations().with_filter(keep):
+            if not way.is_way():continue
+            t=way.tags
+            if t.get("waterway")!="river":continue
+            if any(t.get(k,"no") not in ("no","false","0") for k in
+                   ("tunnel","covered","bridge","intermittent","seasonal","disused")):continue
+            if t.get("layer","0").startswith("-"):continue
+            coords=[(p.lon,p.lat) for p in way.nodes if p.location.valid()]
+            if len(coords)<2:continue
+            ends.extend(zip(coords[:-1],coords[1:]))
+        if not ends:continue
+        # Ignore segments wholly outside the flight region before splitting
+        # into grid crossings. No page clipping at internal atlas boundaries.
+        p=(np.asarray(ends)-[WEST,NORTH])*[STEP,-STEP]
+        valid=np.all((p.min(axis=1)<[W,H])&(p.max(axis=1)>=0.),axis=1)
+        cells.append(supercover(p[valid,0],p[valid,1]))
+        print(name,len(ends),"edges",len(cells[-1]),"cells",flush=True)
+    return np.unique(np.concatenate(cells))
+
+
+def intervals(path):
+    with path.open("rb") as f:
+        header=f.read(36)
+        if struct.unpack("<4sII3d",header)!=(b"WT02",W,H,WEST,NORTH,STEP):
+            raise ValueError("Unsupported water archive")
+        offsets=np.fromfile(f,"<u4",H+1)
+        edges=np.fromfile(f,"<u2")
+    if len(edges)!=offsets[-1] or np.any(offsets%2):raise ValueError("Broken wet interval")
+    index=np.repeat(np.arange(H),np.diff(offsets).astype(int))*(W+1)+edges
+    if np.any(np.diff(index)<=0):raise ValueError("Overlapping wet intervals")
+    return header,index
+
+
+def dry_only(cells,edges):
+    return cells[np.searchsorted(edges,cells,side="right")%2==0]
+
+
+def exclude_structures(cells,city):
+    keep=np.ones(len(cells),bool)
+    x,y=cells%(W+1),cells//(W+1)
+    lon,lat=WEST+(x+.5)/STEP,NORTH-(y+.5)/STEP
+    for field in json.loads((ROOT/"data/airfields.json").read_text("utf8")):
+        dx=(lon-field["lon"])*100120.
+        dz=(lat-field["lat"])*110790.
+        heading=np.radians(field["heading"])
+        across=dx*np.cos(heading)-dz*np.sin(heading)
+        along=dx*np.sin(heading)+dz*np.cos(heading)
+        keep[(np.abs(across)<178.)&(along>-470.)&(along<field["length"]+470.)]=False
+    # Preserve previously dry lots. Only a deck, station platform, pier
+    # or other explicitly elevated structure may straddle the wet cells.
+    for zone in json.loads((city/"districts.json").read_text("utf8")):
+        with (city/(zone["key"]+".blocks")).open("rb") as f:
+            _,n,lon0,lat0,east,north=struct.unpack("<4sI4d",f.read(40))
+            v=np.fromfile(f,"<f4").reshape(n,10)
+        live=v[:,9]<2.
+        u=(lon0-WEST+v[live,0].astype(float)/east)*STEP
+        w=(NORTH-lat0+v[live,1].astype(float)/north)*STEP
+        hits=np.floor(w).astype(int)*(W+1)+np.floor(u).astype(int)
+        where=np.minimum(np.searchsorted(cells,hits),len(cells)-1)
+        keep[where[cells[where]==hits]]=False
+    return cells[keep]
+
+
+def preserve_pavement(cells,city):
+    """Do not extend water onto the mapped surface of a road at grade."""
+    from road_lamps import road_pages
+    from road_corridors import GRID
+    keep=np.ones(len(cells),bool)
+    for zone in json.loads((city/"districts.json").read_text("utf8")):
+        for xy,deck,grade,_,_ in road_pages(city,zone["key"]):
+            flat=np.mean(deck-grade,axis=1)<.058
+            if not flat.any():continue
+            # Probe both shoulders and the centre of each road section.
+            # Decks retain the separate channel underneath them.
+            p=xy[flat]
+            left=p[:,[0,3]]
+            right=p[:,[1,2]]
+            probes=np.concatenate((left,right,.5*(left+right)))
+            probes=np.concatenate((probes.reshape(-1,2),probes.mean(axis=1)))
+            x,y=np.floor((probes/GRID+[119.-WEST,NORTH-26.])*STEP).astype(int).T
+            address=y*(W+1)+x
+            loc=np.minimum(len(cells)-1,np.searchsorted(cells,address))
+            keep[loc[cells[loc]==address]]=False
+    print("Dry surface road cells retained",int((~keep).sum()),flush=True)
+    return cells[keep]
+
+
+def build(city,output,cells):
+    header,edges=intervals(city/"metro.water")
+    dry=dry_only(cells,edges)
+    selected=exclude_structures(dry,city) if len(dry) else dry
+    if len(selected):selected=preserve_pavement(selected,city)
+    # The symmetric difference cancels touching boundaries. No selected
+    # cell is already wet, so no previous water can be removed.
+    index,multiplicity=np.unique(np.r_[edges,selected,selected+1],return_counts=True)
+    index=index[multiplicity%2==1]
+    counts=np.bincount(index//(W+1),minlength=H)
+    if np.any(counts%2) or len(counts)!=H:raise ValueError("Open water interval")
+    column=index%(W+1)
+    folded=column[1::2]-column[::2]
+    if folded.sum()!=len(selected)+(edges[1::2]-edges[::2]).sum():
+        raise ValueError("Unexpected change in water area")
+    output.mkdir(parents=True,exist_ok=True)
+    offsets=np.r_[0,counts.cumsum()].astype("<u4")
+    atlas=Reader(city/"metro.grid")
+    if (atlas.tag,atlas.channels,atlas.divisions,atlas.edge)!=(b"WG02",1,1,STEP//2):
+        raise ValueError("Expected matching coverage map")
+    pages=Pages(b"WG02",STEP//2,1)
+    u,v=selected%(W+1),selected//(W+1)
+    tiles=u//STEP+(HEIGHT-1-v//STEP)*WIDTH
+    for j in range(HEIGHT):
+        for i in range(WIDTH):
+            hit=tiles==i+j*WIDTH
+            old=atlas.read(i,j)
+            if old is None and not hit.any():continue
+            if old is not None:image=old.copy()
+            else:image=np.zeros((STEP//2,STEP//2,1),np.uint8)
+            np.add.at(image[:,:,0],((v[hit]%STEP)//2,(u[hit]%STEP)//2),63)
+            pages.add(i,j,image)
+    pages.save(output/"metro.grid")
+    (output/"metro.water").write_bytes(header+offsets.tobytes()+column.astype("<u2").tobytes())
+    print(len(cells),"surface river cells,",len(dry),"missing,",len(selected),"added,",folded.sum(),"total")
+
+
+if __name__=="__main__":
+    ap=argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--city",type=Path,default=CITY)
+    ap.add_argument("--output",type=Path,required=True)
+    ap.add_argument("--cache",type=Path,default=ROOT/"local/cache")
+    args=ap.parse_args()
+    build(args.city,args.output,evidence(args.cache))

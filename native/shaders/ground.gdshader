@@ -102,6 +102,27 @@ void vertex(){
     NORMAL=world_n;
 }
 
+// Cubic reconstruction on partially covered banks. Four bilinear reads
+// replace the 4x4 kernel only where the mapped bend is actually visible.
+float smooth_bank(vec2 uv){
+    vec2 step_m=1./vec2(textureSize(rivers,0));
+    vec2 p=uv/step_m-.5;
+    vec2 f=fract(p);
+    vec2 q=1.-f;
+    vec2 a=q*q*q/6.;
+    vec2 b=(3.*f*f*f-6.*f*f+4.)/6.;
+    vec2 c=(3.*q*q*q-6.*q*q+4.)/6.;
+    vec2 d=f*f*f/6.;
+    vec2 left=(floor(p)-.5+b/(a+b))*step_m;
+    vec2 right=(floor(p)+1.5+d/(c+d))*step_m;
+    vec2 upper=vec2(textureLod(rivers,left,0.).r,
+                    textureLod(rivers,vec2(right.x,left.y),0.).r);
+    vec2 lower=vec2(textureLod(rivers,vec2(left.x,right.y),0.).r,
+                    textureLod(rivers,right,0.).r);
+    vec2 value=mix(upper,lower,c.y+d.y);
+    return mix(value.x,value.y,c.x+d.x);
+}
+
 void fragment(){
     vec2 xz=level_position.xz;
     vec2 tile=xz+phase;
@@ -171,10 +192,17 @@ void fragment(){
     city_energy*=1.-step(.5,max(abs(light_uv.x-.5),abs(light_uv.y-.5)));
     float basin=texture(rivers,river_uv).r;
     basin*=1.-step(.5,max(abs(river_uv.x-.5),abs(river_uv.y-.5)));
-    // Very narrow steep headwaters occupy a fraction of a filtered
-    // texel. Preserve the water footprint while reducing the blue
-    // specular flash of the partly covered rock in that texel.
-    float river=max(smoothstep(.65,.94,cover.g),smoothstep(.247,.62,basin));
+    // One wet sub-cell contributes 63/255 to WG02. Resolve its bank on
+    // approach and integrate over the footprint of a distant pixel.
+    float shelf_width=clamp(.038+.79*fwidth(basin),.038,.168);
+    if(basin>.001 && basin<.92 && d<8800.){
+        float smooth_water=smooth_bank(river_uv);
+        basin=mix(basin,smooth_water,.91*(1.-smoothstep(4300.,8800.,d)));
+    }
+    float margin_noise=(detail.r-.5)*.043+(grit.a-.5)*small*.034;
+    float water_fraction=basin+margin_noise*smoothstep(.05,.22,basin);
+    float river=max(smoothstep(.65,.94,cover.g),
+                    smoothstep(.275-shelf_width,.275+shelf_width,water_fraction));
     vec2 bank=texture(littoral,street_uv).rg*(1.-smoothstep(.34,.48,street_edge));
     float flats=min(bank.r,bank.g);
     float stone=max(0.,bank.g-bank.r);
@@ -235,6 +263,22 @@ void fragment(){
     relief.xz+=stone*small*(grit.ba-.5)*.57;
     albedo*=1.-.28*wet_sand;
 
+    // The outer part of a wet texel is the gravel fringe, or a stone
+    // floodbank in built-up neighbourhoods. Do not colour roads, seawalls
+    // or the opposite side of a runway with this transition.
+    float inland=smoothstep(1.2,7.,measured)*(1.-bank_mask)*(1.-apron);
+    float verge=inland*smoothstep(.127,.229,water_fraction)*(1.-smoothstep(.25,.33,water_fraction));
+    float urban_bank=smoothstep(.03,.28,settled);
+    float courses=fract(water_fraction*27.+detail.a*.24);
+    float joint=(1.-smoothstep(.04,.12,abs(courses-.5)))*small;
+    vec3 stone_face=vec3(.121,.127,.113)*(.74+.39*grit.r+.24*detail.r-.14*joint);
+    vec3 alluvium=mix(vec3(.053,.072,.029),vec3(.196,.163,.113),smoothstep(.27,.76,mottling));
+    vec3 riparian=mix(alluvium,stone_face,urban_bank)*(.72+.42*grit.g);
+    float damp=smoothstep(.176,.285,water_fraction);
+    riparian*=1.-.43*damp;
+    albedo=mix(albedo,riparian,verge*(1.-street)*.86);
+    relief.xz+=verge*(grit.gb-.5)*small*.17;
+
     // Wave energy follows the wind and the water surface available to it.
     // Keep the long swell on the ocean, with finer ripples on the rivers.
     vec3 view_w=mat3(INV_VIEW_MATRIX)*VIEW;
@@ -258,8 +302,11 @@ void fragment(){
         water_n=normalize(vec3(slope.x,1.,slope.y));
         glancing=pow(1.-clamp(dot(water_n,view_w),0.,1.),4.);
         float sediment=clamp(.64*settled+.37*mud+.46*(1.-open_water)+.2*variation.r,0.,1.);
-        vec3 river_color=mix(vec3(.014,.077,.078),vec3(.101,.118,.059),sediment);
-        river_color*=.75+variation.r*.28+.225*detail.g;
+        vec3 river_color=mix(vec3(.009,.070,.076),vec3(.069,.101,.071),sediment);
+        river_color*=.688+variation.r*.31+.268*detail.g;
+        float shallow=inland*(1.-smoothstep(.28,.68,water_fraction));
+        river_color=mix(river_color,vec3(.051,.112,.078),.48*shallow);
+        river_color*=1.-.15*shallow*(.34+.66*detail.r);
         vec3 lake_color=mix(vec3(.009,.063,.066),vec3(.016,.125,.122),variation.g);
         float lake=smoothstep(36.,352.,measured)*smoothstep(.09,.51,ecology.g);
         river_color=mix(river_color,lake_color,lake);
