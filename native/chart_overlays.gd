@@ -4,9 +4,11 @@ extends RefCounted
 ## chart's base map and camera remain local to the current view.
 const C=preload("res://carbon.gd")
 const GEO=preload("res://geo.gd")
-const SPEC:={"places":"地名","stations":"站名","grid":"距离网格","airports":"机场",
+const SYMBOLS:=["简明","北约风格","轮廓"]
+static var style:=0
+const SPEC:={"aircraft":"其他飞机","missiles":"导弹","tracks":"传感器航迹","places":"地名","stations":"站名","grid":"距离网格","airports":"机场",
     "roads":"公路","rail":"铁路与轨道交通","bus":"公交与快速公交","ferry":"轮渡与索道"}
-static var flags:={"places":false,"stations":false,"grid":true,"airports":true,
+static var flags:={"aircraft":true,"missiles":true,"tracks":true,"places":false,"stations":false,"grid":true,"airports":true,
     "roads":true,"rail":true,"bus":true,"ferry":true}
 static var revision:=0
 static var catalogue:={}

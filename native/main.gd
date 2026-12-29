@@ -46,7 +46,7 @@ var data_root:=""
 var selection:={"aircraft":"F-20","runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A"}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
-    "flight_pins":"","frame_limit":0,"vsync":false,"taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
+    "military_icons":0,"flight_pins":"","frame_limit":0,"vsync":false,"taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
     "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"language":"system","domestic_aliases":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
     "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_view":0,"feedback_life":4,
@@ -206,6 +206,7 @@ func _preferences()->void:
     preferences.naming=clampi(int(preferences.naming),0,HOME.LABELS.OPTIONS.size()-1)
     if preferences.language not in HOME.LABELS.LOCALES:preferences.language="system"
     preferences.accent=clampi(int(preferences.accent),0,C.ACCENTS.size()-1)
+    preload("res://chart_overlays.gd").style=clampi(int(preferences.military_icons),0,2)
     preload("res://airspeed_units.gd").preference=int(preferences.units)
     HOME.LABELS.configure(preferences)
     C.apply_palette(home._light_scheme() if is_instance_valid(home) and home.ready_ui else preferences.palette==1,preferences.accent)
@@ -229,6 +230,7 @@ func _preferences()->void:
     menu_audio.apply(preferences)
 
 func _save_settings()->void:
+    preload("res://chart_overlays.gd").style=clampi(int(preferences.military_icons),0,2)
     preload("res://airspeed_units.gd").preference=int(preferences.units)
     HOME.LABELS.configure(preferences)
     C.apply_palette(home._light_scheme() if is_instance_valid(home) and home.ready_ui else preferences.palette==1,preferences.accent)

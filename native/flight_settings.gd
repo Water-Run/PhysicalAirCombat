@@ -61,6 +61,7 @@ func setup(owner_sheet:Control,cache:Dictionary)->void:
         ["feedback_life","提示停留时间","损伤 信息",["2 秒","4 秒","6 秒","10 秒"],[2,4,6,10]],
         ["palette","界面明暗","外观",["深色","浅色","跟随系统","跟随日出日落"]],
         ["accent","主题色","外观",C.NAMES],
+        ["military_icons","军标样式","航图 军事标记 北约 NATO",CHART.SYMBOLS],
         ["naming","机型与挂载代号","命名",NAMES.OPTIONS],
         ["localized_names","名称跟随语言","命名"],
         ["domestic_aliases","本国机体别名","命名"]]

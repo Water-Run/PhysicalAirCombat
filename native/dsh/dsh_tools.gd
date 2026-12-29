@@ -1161,7 +1161,7 @@ func _tool_update_settings(args: Dictionary) -> Dictionary:
 			"volume", "bgm", "ui_gain": parsed = clampf(float(parsed), 0.0, 1.0)
 			"palette": parsed = clampi(int(parsed), 0, 3)
 			"accent": parsed = clampi(int(parsed), 0, preload("res://carbon.gd").ACCENTS.size() - 1)
-			"units": parsed = clampi(int(parsed), 0, 2)
+			"units", "military_icons": parsed = clampi(int(parsed), 0, 2)
 			"naming": parsed = clampi(int(parsed), 0, LABELS.OPTIONS.size() - 1)
 			"view": parsed = clampi(int(parsed), 0, CAMERA.NAMES.size() - 1)
 			"label_distance": parsed = clampi(int(parsed), 1, 180)

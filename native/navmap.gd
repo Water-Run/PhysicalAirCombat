@@ -262,6 +262,48 @@ func _traffic(unit:float)->void:
         rail_map.lines(canvas,geo,center,unit,1,ink[2],2.1*weight)
     OVERLAYS.key(canvas)
 
+func _symbol(at:Vector2,friendly:bool,missile:bool,angle:float,caption:String)->void:
+    if not Rect2(Vector2.ZERO,size).grow(24.).has_point(at):return
+    var color:=Color("70d2f1") if friendly else Color("ff9394")
+    var path:=PackedVector2Array()
+    # Abstract air symbols at a constant screen size. The NATO-inspired
+    # frame is an alternate map presentation, independent of team naming.
+    if OVERLAYS.style==1:
+        for p in ([Vector2(-10,7),Vector2(-10,-2),Vector2(-7,-7),Vector2(0,-10),Vector2(7,-7),Vector2(10,-2),Vector2(10,7)] if friendly else [Vector2(-10,7),Vector2(-10,-2),Vector2(0,-11),Vector2(10,-2),Vector2(10,7)]):
+            path.append(at+p)
+        _label(at+Vector2(-4.,5.),"M" if missile else "A",color,12)
+    else:
+        var shape:=[Vector2(-4,6),Vector2(0,-9),Vector2(4,6),Vector2(0,3),Vector2(-4,6)] if missile else [Vector2(-8,6),Vector2(0,-9),Vector2(8,6)]
+        if OVERLAYS.style==2 and not missile:
+            shape=[Vector2(0,-12),Vector2(2,-3),Vector2(11,2),Vector2(2,1),Vector2(1,6),Vector2(4,9),Vector2(-4,9),Vector2(-1,6),Vector2(-2,1),Vector2(-11,2),Vector2(-2,-3),Vector2(0,-12)]
+        for p in shape:path.append(at+p.rotated(angle))
+        if not missile and OVERLAYS.style==0:canvas.draw_arc(at,11.,0.,TAU,24,color,1.25,true)
+    canvas.draw_polyline(path,Color("111c26"),4.,true)
+    canvas.draw_polyline(path,color,2.,true)
+    if not caption.is_empty():_label(at+Vector2(14.,-4.),caption,color,13)
+
+func _contacts(s:Dictionary,unit:float)->void:
+    var known:={}
+    var teams:={int(packet.slot):int(packet.own.team)}
+    for peer in packet.get("peers",[]):
+        teams[int(peer.slot)]=int(peer.team)
+        if int(peer.slot)==int(packet.slot) or int(peer.get("end",0))==6:continue
+        known[int(peer.slot)]=true
+        if OVERLAYS.flags.aircraft:
+            var v:Array=peer.get("velocity",[0.,0.,0.])
+            _symbol(_point(peer.position),peer.team==packet.own.team,false,atan2(v[0],-v[2]),str(peer.id))
+    if OVERLAYS.flags.missiles:
+        for obj in packet.get("objects",[]):
+            if int(obj.get("attached",-1))>=0 or int(obj.type)<2 or int(obj.type) in [8,9,17,18,19,20,21,22,23,24,25,27,28]:continue
+            var v:Array=obj.velocity
+            _symbol(_point(obj.position),teams.get(int(obj.owner),-1)==int(packet.own.team),true,atan2(v[0],-v[2]),"")
+    if OVERLAYS.flags.tracks:
+        for contact in s.tracks:
+            if known.has(int(contact.id)):continue
+            var h:=deg_to_rad(contact.bearing)
+            var symbol:Vector2=center+Vector2(sin(h),-cos(h))*contact.distance*cos(deg_to_rad(contact.elevation))*unit
+            _symbol(symbol,contact.friendly,false,h,"T%02d"%contact.id)
+
 func _paint()->void:
     if packet.is_empty():return
     var s:Dictionary=packet.state
@@ -325,12 +367,7 @@ func _paint()->void:
         var line:=PackedVector2Array()
         for point in track:line.append(_point(point))
         canvas.draw_polyline(line,C.MEDIA_ACCENT,2.,true)
-    for contact in s.tracks:
-        var h:=deg_to_rad(contact.bearing)
-        var symbol:Vector2=center+Vector2(sin(h),-cos(h))*contact.distance*cos(deg_to_rad(contact.elevation))*unit
-        var ink:=C.MEDIA_ACCENT if contact.friendly else Color("ff8389")
-        canvas.draw_arc(symbol,8.,0.,TAU,16,ink,2.,true)
-        _label(symbol+Vector2(15.,21.),"T%02d"%contact.id,ink)
+    _contacts(s,unit)
     var course:=deg_to_rad(s.heading)
     var triangle:=PackedVector2Array()
     for v in [Vector2(0,-16),Vector2(11,13),Vector2(0,8),Vector2(-11,13)]:

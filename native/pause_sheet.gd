@@ -92,12 +92,14 @@ func _controls(x:float,y:float,w:float,compact:bool)->void:
     resume.alignment=HORIZONTAL_ALIGNMENT_LEFT
     if not quick:resume.grab_focus()
     var items:=[["agent","调试","network--3"],["help","操纵指南","help"],
-        ["configure_inputs","外设与按键","keyboard"],["quick","飞行时设置","settings--adjust"]]
+        ["configure_inputs","外设与按键","keyboard"],["quick","飞行时设置","settings--adjust"],
+        ["restart","重新开始","renew"],["exit","退出飞行","arrow--left"]]
     for i in items.size():
         var item:Array=items[i]
         var code:String=item[0]
         var btn:=C.button(ui,item[1],x,y+base+4.+i*step,w,step-2.,_quick if code=="quick" else action.emit.bind(code,1.),
-            "default",item[2],15)
+            "restart" if code=="restart" else "leave" if code=="exit" else "default",item[2],15)
+        if code=="restart":btn.disabled=online
         btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
         if code=="agent":btn.tooltip_text="智能体和控制台    ·    Export-FlightDump"
 
@@ -157,15 +159,8 @@ func build()->void:
     C.label(ui,PLAN.TASK.name_for(int(mission.scenario))+("  ·  房间仍在运行" if online else "  ·  模拟时间已冻结"),
         x+22.,y+88.,rail-43.,26.,14,C.MUTED)
     _controls(x,y+125.,rail,compact)
-    var overview_top:=327. if compact and not OS.has_feature("mobile") else 340.
-    var footer:=y+height-131.
-    var actions_y:=y+height-51.
-    var half:=floorf((rail-3.)*.5)
-    var retry:=C.button(ui,"重新开始",x,actions_y,half,51.,action.emit.bind("restart",1.),"restart","renew",16)
-    retry.disabled=online
-    retry.tooltip_text="使用相同的初始条件重新开始"
-    var leave:=C.button(ui,"退出飞行",x+half+3.,actions_y,rail-half-3.,51.,action.emit.bind("exit",1.),"danger","arrow--left",16)
-    leave.tooltip_text="退出当前架次并返回主菜单"
+    var overview_top:=407. if compact and not OS.has_feature("mobile") else 421.
+    var footer:=y+height-82.
     overview=Control.new()
     overview.name="FlightOverview"
     C.place(ui,overview,x+22.,y+overview_top,rail-44.,footer-y-overview_top-4.)

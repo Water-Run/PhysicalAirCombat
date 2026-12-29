@@ -302,7 +302,7 @@ static func _build_theme()->Theme:
     tip.shadow_color=Color(0.,0.,0.,.2)
     t.set_stylebox("panel","TooltipPanel",tip)
     t.set_color("font_color","TooltipLabel",INK)
-    for kind in ["default","dark","field","primary","secondary","ghost","nav","selected","active","inline","danger","restart"]:
+    for kind in ["default","dark","field","primary","secondary","ghost","nav","selected","active","inline","danger","restart","leave"]:
         _variant(t,kind,false,disabled)
         _variant(t,kind,true,disabled)
     return t
@@ -326,20 +326,27 @@ static func _variant(t:Theme,kind:String,icon_only:bool,disabled:Color)->void:
         "inline":bg=Color.TRANSPARENT;hover=TINT;text=PALE;pad=7.
         "dark":bg=FLOATING;hover=PANEL.lerp(PALE,.14)
         "danger":bg=Color("a2191f");hover=Color("b81924")
-        "restart":bg=Color("f1c21b");hover=Color("fdd13a");text=Color("161616")
+        "restart":
+            bg=Color("f3ead5") if LIGHT else Color("332f27")
+            hover=Color("ead9b5") if LIGHT else Color("443a29")
+            text=Color("704c09") if LIGHT else Color("e0b869")
+        "leave":
+            bg=Color("f6e6e6") if LIGHT else Color("35282b")
+            hover=Color("edcccc") if LIGHT else Color("493037")
+            text=Color("98272f") if LIGHT else Color("f09a9f")
         "field":bg=FIELD;hover=FIELD.lerp(PALE,.09);border=MUTED
     if strong:text=Color.WHITE
     var lower:=0 if border.a==0 else 1 if kind=="field" else 3
     var pressed:=Color("750e13") if kind=="danger" else BLUE.darkened(.24) if strong else TINT.lerp(PALE,.10)
-    if kind=="restart":pressed=Color("d2a106")
+    if kind in ["restart","leave"]:pressed=hover
     t.set_stylebox("normal",type,rect(bg,pad,lower,border))
     t.set_stylebox("hover",type,rect(hover,pad,lower,border))
     t.set_stylebox("pressed",type,rect(pressed,pad,lower,PALE))
     t.set_stylebox("disabled",type,rect(LAYER,pad,lower,RULE))
-    t.set_stylebox("focus",type,focus_ring(text if kind=="restart" else Color.WHITE if strong else PALE))
+    t.set_stylebox("focus",type,focus_ring(text if kind in ["restart","leave"] else Color.WHITE if strong else PALE))
     for key in ["font_color","icon_normal_color","font_focus_color","icon_focus_color"]:t.set_color(key,type,text)
-    for key in ["font_hover_color","icon_hover_color"]:t.set_color(key,type,text if kind=="restart" else Color.WHITE if strong else INK)
-    for key in ["font_pressed_color","icon_pressed_color","font_hover_pressed_color","icon_hover_pressed_color"]:t.set_color(key,type,text if kind=="restart" else Color.WHITE if strong else INK)
+    for key in ["font_hover_color","icon_hover_color"]:t.set_color(key,type,text if kind in ["restart","leave"] else Color.WHITE if strong else INK)
+    for key in ["font_pressed_color","icon_pressed_color","font_hover_pressed_color","icon_hover_pressed_color"]:t.set_color(key,type,text if kind in ["restart","leave"] else Color.WHITE if strong else INK)
     for key in ["font_disabled_color","icon_disabled_color"]:t.set_color(key,type,disabled)
 
 static func skin(b:Button,kind:String)->void:

@@ -553,6 +553,7 @@ const REPO:="https://github.com/Water-Run/PhysicalAirCombat"
 
 const SETTING_ITEMS:=[
     ["view:view","界面","视角与界面 · 进入飞行时的镜头","F1 F2 F3 默认镜头 视角 camera view"],
+    ["view:military_icons","界面","视角与界面 · 军标样式","航图 其它飞机 导弹 军事标记 北约 符号 NATO"],
     ["view:units","界面","视角与界面 · 速度与信息条单位","公制 英制 跟随机型 unit"],
     ["crew:all_vision","模拟","乘员 · 红视和黑视","黑视 红视 第一人称 全部视角 blackout redout"],
     ["view:view_strip","界面","视角与界面 · 底部飞行信息条","信息条 HUD strip Ctrl+Shift+I"],
@@ -1558,11 +1559,15 @@ func _view_settings()->void:
             settings_changed.emit()
             redraw_page(),"selected" if enabled else "default","checkmark" if enabled else "",16)
     var col:=(width-36.)*.25
-    _field_title("机型与挂载代号",x,685.,col*2.)
-    var names_link:=C.button(page,LABELS.title("MiG-29A"),x,715.,col*2.+12.,45.,_pick_entry.bind("language"),"default","arrow--right",17)
+    _field_title("机型与挂载代号",x,685.,col)
+    var names_link:=C.button(page,LABELS.title("MiG-29A"),x,715.,col,45.,_pick_entry.bind("language"),"default","arrow--right",17)
     names_link.alignment=HORIZONTAL_ALIGNMENT_LEFT
     names_link.icon_alignment=HORIZONTAL_ALIGNMENT_RIGHT
     names_link.tooltip_text="语言与命名"
+    _field_title("军标样式",x+col+12.,685.,col)
+    _focus_mark("military_icons",x+col+12.,685.,col,76.)
+    C.field(page,preload("res://chart_overlays.gd").SYMBOLS,int(preferences.military_icons),x+col+12.,715.,col,45.,
+        func(i):_timing("military_icons",i))
     _field_title("声场",x+2.*(col+12.),685.,col)
     C.button(page,"声音设置",x+2.*(col+12.),715.,col,45.,_pick_entry.bind("sound"),"secondary","arrow--right",16)
     var sites:=["跟随机场"]

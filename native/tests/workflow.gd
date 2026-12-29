@@ -552,10 +552,10 @@ func _settings_pages()->void:
     var mark:int=app.frame.tick
     await grab("prefs-dump",4)
     var pause=app.hud.pause_sheet
-    if not ensure(pause.find_child("重新开始",true,false).get_meta("variant")=="restart" and pause.find_child("退出飞行",true,false).get_meta("variant")=="danger","pause action colors"):return
+    if not ensure(pause.find_child("重新开始",true,false).get_meta("variant")=="restart" and pause.find_child("退出飞行",true,false).get_meta("variant")=="leave","pause action colors"):return
     var retry:Button=pause.find_child("重新开始",true,false)
     var leave:Button=pause.find_child("退出飞行",true,false)
-    if not ensure(retry.position.y==leave.position.y and retry.position.y>pause.size.y*.76 and retry.position.x<leave.position.x,"pause footer grouping"):return
+    if not ensure(retry.position.y<leave.position.y and retry.position.x==leave.position.x and retry.size.x==leave.size.x and leave.position.y<pause.size.y*.7,"pause action rows"):return
     var previous_palette=app.preferences.palette
     app.preferences.palette=1
     app._save_settings()
@@ -1372,7 +1372,7 @@ func _start_profiles()->void:
             not dialog.chart.road_map.cells.is_empty() and not dialog.chart.rail_map.cells.is_empty() and
             not dialog.chart.public_map.cells.is_empty(),"incomplete transport view"):return
     await grab("transport-clean",5)
-    dialog.chart._select_option(0)
+    dialog.chart._select_option(layers.SPEC.keys().find("places"))
     if not ensure(layers.flags.places and not layers.flags.stations,"independent towns toggle"):return
     await grab("transport-places",5)
     dialog.get_node("Layer").select(0)
