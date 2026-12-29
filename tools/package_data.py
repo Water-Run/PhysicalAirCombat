@@ -4,6 +4,9 @@ from pathlib import Path
 from hashlib import sha256
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 import argparse
+import datetime
+import struct
+import subprocess
 import json
 import shutil
 import re
@@ -73,6 +76,41 @@ def bundle():
     print("Bundled",BUNDLE.stat().st_size,"bytes")
 
 
+def native_linked_at(library):
+    """PE linker timestamp of the simulator, independent of the engine template."""
+    if not library.is_file():return None
+    with library.open("rb") as h:
+        if h.read(2)!=b"MZ":return None
+        h.seek(60)
+        raw=h.read(4)
+        if len(raw)!=4:return None
+        h.seek(struct.unpack("<I",raw)[0])
+        header=h.read(12)
+    if len(header)!=12 or header[:4]!=b"PE\0\0":return None
+    seconds=struct.unpack_from("<I",header,8)[0]
+    if not 946684800<=seconds<=datetime.datetime.now(datetime.timezone.utc).timestamp()+300:return None
+    return datetime.datetime.fromtimestamp(seconds,datetime.timezone.utc)
+
+
+def write_build_info(root):
+    zone=datetime.timezone(datetime.timedelta(hours=8))
+    def label(value):
+        return value.astimezone(zone).strftime("%Y-%m-%d %H:%M:%S") if value else ""
+    stamp=root/"commit.txt"
+    try:
+        commit=subprocess.check_output(["git","rev-parse","--verify","HEAD"],cwd=ROOT,
+                                      stderr=subprocess.DEVNULL,text=True).strip()
+    except (OSError,subprocess.CalledProcessError):
+        commit=""
+    if not re.fullmatch("[a-f0-9]{40}",commit):commit=""
+    if commit:stamp.write_text(commit+"\n",encoding="ascii",newline="\n")
+    details={"product":"PhysicalAirCombat","author":"Water-Run",
+             "version":(ROOT/"VERSION").read_text("utf8").strip(),"commit":commit,
+             "timeZone":"UTC+08:00","compiledAt":label(native_linked_at(root/"aircombat.dll")),
+             "builtAt":label(datetime.datetime.now(datetime.timezone.utc))}
+    (root/"build-info.json").write_text(json.dumps(details,ensure_ascii=False,indent=2)+"\n","utf8",newline="\n")
+
+
 def desktop(target,mcp=None):
     root = ROOT/"out"/target
     root.mkdir(parents=True,exist_ok=True)
@@ -86,6 +124,7 @@ def desktop(target,mcp=None):
     shutil.copy2(ROOT/"docs/quick-flight.md", root/"Flight.md")
     shutil.copy2(ROOT/"LICENSE",root/"LICENSE")
     (root/NOTES).write_text(release_notes(),encoding="utf8")
+    write_build_info(root)
     if mcp:
         path=Path(mcp).resolve(strict=True)
         shutil.copy2(path,root/("pac_mcp.exe" if target=="windows" else "pac_mcp"))

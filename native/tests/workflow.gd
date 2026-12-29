@@ -537,6 +537,11 @@ func _settings_pages()->void:
         if row[0]=="inputs":continue
         h._pick_entry(row[0])
         await grab("prefs-"+row[0],5)
+        if row[0]=="about" and not OS.has_feature("editor"):
+            var code:=FileAccess.get_file_as_string(OS.get_executable_path().get_base_dir().path_join("commit.txt")).strip_edges()
+            if not ensure(code.length()==40 and h.reader.find_child("Revision",true,false).text==code,"about source mismatch"):return
+            if not ensure(h.reader.find_child("Build291L",true,false).text.length()==19 and h.reader.find_child("Build291R",true,false).text.length()==19,"build timestamps missing"):return
+            print("ABOUT ",code)
         if row[0]=="labels":continue
         if not ensure(h.section==3 and h._active_settings()==row[0],"setting detail "+str(row)):return
     if not ensure(groups==["界面","控制","视听","模拟","智能体","通用"],"settings groups"):return

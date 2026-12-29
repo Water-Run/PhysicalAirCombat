@@ -897,17 +897,47 @@ func _extra_settings(group:String)->void:
             C.label(page,"决定下一架次中环境时钟的推进速度。天气和当地时间在飞行计划中设置。",x,269.,w,54.,16,C.MUTED)
             C.button(page,"返回飞行计划",x,347.,half,45.,_navigate.bind(0),"secondary","arrow--left",16)
         "data":_data_settings(x,w,half)
-        "about":
-            C.label(page,"PhysicalAirCombat",x,166.,w,56.,29,C.INK,1)
-            C.label(page,"版本    "+str(ProjectSettings.get_setting("application/config/version")),x,225.,w,36.,18,C.PALE,2)
-            C.label(page,OS.get_name()+"    /    "+RenderingServer.get_video_adapter_name(),x,272.,w,35.,16,C.MUTED)
-            C.divider(page,x,328.,w)
-            for i in 3:
-                var link:String=REPO+["","/tree/main/docs","/blob/main/LICENSE"][i]
-                var b:=C.button(page,["GitHub 仓库","图文手册","软件许可 · GPL v3+"][i],x,351.+i*56.,w,48.,
-                    func():OS.shell_open(link),"secondary","launch",16)
-                b.tooltip_text=link
-            C.label(page,"地图数据 © OpenStreetMap 贡献者 · ODbL 1.0",x,535.,w,33.,15,C.MUTED)
+        "about":_about_settings(x,w,half)
+
+func _about_settings(x:float,w:float,half:float)->void:
+    var meta:Dictionary={}
+    var base:=OS.get_executable_path().get_base_dir()
+    var file:=base.path_join("build-info.json")
+    var version:=str(ProjectSettings.get_setting("application/config/version",""))
+    if not OS.has_feature("editor") and FileAccess.file_exists(file):
+        var record:Variant=JSON.parse_string(FileAccess.get_file_as_string(file))
+        if record is Dictionary and record.get("product","")=="PhysicalAirCombat" and record.get("version","")==version:meta=record
+    var revision:=str(meta.get("commit",""))
+    if revision.length()!=40 or not revision.is_valid_hex_number(false):revision=""
+    var known:=not revision.is_empty()
+    var author:="Water-Run"
+    var build:=str(meta.get("builtAt",""))
+    var compiled:=str(meta.get("compiledAt",""))
+    var right:=x+half+16.
+    C.label(page,"PhysicalAirCombat",x,153.,w,43.,27,C.INK,1)
+    for row in [["作者",author,x,213.],["版本",version,right,213.],
+                ["原生库编译时间 · 北京时间",compiled if not compiled.is_empty() else "开发环境",x,291.],
+                ["整包构建时间 · 北京时间",build if not build.is_empty() else "未导出",right,291.]]:
+        C.label(page,row[0],row[2],row[3],half,23.,15,C.MUTED)
+        var value:=C.label(page,row[1],row[2],row[3]+24.,half,35.,18,C.INK,2)
+        value.name="Build"+str(int(row[3]))+("L" if row[2]==x else "R")
+    C.divider(page,x,366.,w)
+    C.label(page,"源码提交 · Commit",x,379.,w,22.,15,C.MUTED)
+    var sha:=C.label(page,revision if known else "开发运行",x,403.,w-143.,40.,16,C.PALE,2)
+    sha.name="Revision"
+    sha.tooltip_text=sha.text
+    var copy:=C.button(page,"复制提交号",x+w-137.,400.,137.,41.,func():
+        DisplayServer.clipboard_set(revision)
+        notice.emit("已复制完整提交号"),"secondary","",15)
+    copy.disabled=not known
+    for i in 4:
+        var link:String=REPO+["","/commit/"+revision,"/tree/main/docs","/blob/main/LICENSE"][i]
+        var b:=C.button(page,["GitHub 仓库","查看此提交","图文手册","软件许可"][i],x+i*(w+8.)*.25,461.,(w-24.)*.25,44.,
+            func():OS.shell_open(link),"secondary","launch",15)
+        b.disabled=i==1 and not known
+        b.tooltip_text=link
+    C.label(page,OS.get_name()+"    /    "+RenderingServer.get_video_adapter_name(),x,520.,w,29.,15,C.MUTED)
+    C.label(page,"GPL v3+    ·    地图数据 © OpenStreetMap 贡献者 · ODbL 1.0",x,550.,w,28.,14,C.MUTED)
 
 func _data_settings(x:float,w:float,half:float)->void:
     var export_tool=preload("res://debug_dump.gd")
