@@ -16,7 +16,8 @@ const TITLES:={"F-20":"Pacific Run","MiG-29A":"Cold Ramp","F-15C":"High Sun","J-
     "A340-313":"Over the Pole",
     "H-6N":"River and Sea",
     "B-52H":"Stratosphere",
-    "Lightning-F6":"North Sea Cumulus"}
+    "Lightning-F6":"North Sea Cumulus",
+    "Mirage-2000-5":"Ligne d’azur"}
 var decks:Array[AudioStreamPlayer]=[]
 var primary:=-1
 var selected:=""

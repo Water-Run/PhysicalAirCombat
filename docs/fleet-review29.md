@@ -178,3 +178,7 @@ godot --path native -s res://tests/mirage_views.gd -- review-ei
 godot --path native -s res://tests/mirage_deck.gd -- review-cabin
 godot --path native -- --offline --qa --pilot-qa --pilot=Mirage-2000-5
 ```
+
+### 幻影 2000-5EI 的选机配乐
+
+原创 Sound 曲目《Ligne d’azur》使用尼龙弦吉他、颤音琴、合成器铺底和轻打击乐，按项目母带流程制作循环与响度匹配。
