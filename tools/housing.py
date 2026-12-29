@@ -12,7 +12,9 @@ from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
+from functools import lru_cache
 from pathlib import Path
+from strait_pages import Reader
 import struct
 import zlib
 
@@ -22,6 +24,34 @@ import shapely as sp
 
 from civic_geometry import CITY, ROOT, scales, tile
 from civic_clearance import rectangles
+
+
+PLACES = Reader(CITY/"grounds.grid")
+if PLACES.channels!=4 or PLACES.divisions!=8 or PLACES.tag!=b"FG01":
+    raise ValueError("Unexpected civic ground layer")
+
+
+@lru_cache(maxsize=32)
+def protected(i,j):
+    tile = PLACES.read(i,j)
+    if tile is None:return np.zeros((1,1),bool)
+    return (tile[:,:,3]>160)|(tile[:,:,0]>159)
+
+
+def open_land(items,meta):
+    lon,lat,e,n = meta
+    x = (lon-115.+items[:,0].astype(float)/e)*8.
+    y = (lat-21.-items[:,1].astype(float)/n)*8.
+    page = np.floor(x).astype(int)+128*np.floor(y).astype(int)
+    omit = np.zeros(len(items),bool)
+    for key in np.unique(page):
+        i,j = int(key%128),int(key//128)
+        group = page==key
+        tile = protected(i,j)
+        ix = np.clip(((x[group]-i)*len(tile)).astype(int),0,len(tile)-1)
+        iz = np.clip(((1.-y[group]+j)*len(tile)).astype(int),0,len(tile)-1)
+        omit[group] = tile[iz,ix]
+    return omit
 
 
 def sample_elevation(x, y):
@@ -166,12 +196,14 @@ def district(box,fields,rails,sites,airfields):
     base = rows[src]
     lon,lat,e,n = meta
     code,height,small,medium,edge = limits(base,fields,*meta)
+    green = open_land(base,meta)
+    stats["open parcels"] = int(green.sum())
     stats["lowered"] = int(np.count_nonzero(code))
     stats["rural"] = int(small.sum())
     stats["town"] = int((medium&~small).sum())
     stats["urban"] = int((~medium).sum())
     rank = base[:,8]
-    candidates = (height<19.)&(base[:,3]<26.)&(base[:,5]<16.)&(base[:,2]>.5)
+    candidates = ~green&(height<19.)&(base[:,3]<26.)&(base[:,5]<16.)&(base[:,2]>.5)
     # Orientation follows the local street. Change length and side of
     # each row, alternating rear courts with narrow frontages.
     shape = (np.floor(rank*83)+np.floor(base[:,3])).astype(int)
@@ -194,6 +226,7 @@ def district(box,fields,rails,sites,airfields):
         fields_near = [a for a in airfields if abs(a["lon"]-lon)*e<box["width"]*.5+5400.
                       and abs(a["lat"]-lat)*n<box["height"]*.5+5400.]
         ok = approved_bounds(wing,meta,plane,rails,fields_near,fields)
+        ok &= ~open_land(wing,meta)
         del plane
         ix = np.flatnonzero(ok)
         blocks = rectangles(rows)
@@ -216,6 +249,7 @@ def district(box,fields,rails,sites,airfields):
         if sum(int(v).bit_count() for v in code>>4)!=stats["added"]:
             raise ValueError("Repeated attached house "+key)
     codes = np.zeros(total,np.uint8)
+    code[green]=255  # reserved FG01 exclusion, never a storey count
     codes[src] = code
     return key,codes.tobytes() if np.any(codes) else b"",stats
 

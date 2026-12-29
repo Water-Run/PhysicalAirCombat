@@ -247,7 +247,7 @@ static func _nearby(root:String,tile:Vector2i,low:bool)->Dictionary:
     # shore and street pixels must use the same geographic window.
     var images:={}
     for layer in [["local_streets","streets.grid","SC02"],["littoral","littoral.grid","SH01"],
-                  ["tree_clearance","tree-clearance.grid","TF01"]]:
+                  ["grounds","grounds.grid","FG01"],["tree_clearance","tree-clearance.grid","TF01"]]:
         var target:String=root+"/city/"+layer[1]
         if layer[0]!="local_streets" and not FileAccess.file_exists(target):continue
         var img:=CIVIL.read(target,layer[2],tile,low)
@@ -270,6 +270,7 @@ func _streets(geo:GEO,exact:bool)->int:
             return -1
         if street_request==target:
             street_origin=target
+            ground_material.set_shader_parameter("has_grounds",mask.has("grounds"))
             for key in mask:
                 var tex:=ImageTexture.create_from_image(mask[key])
                 if key=="tree_clearance":tree_clearance=tex

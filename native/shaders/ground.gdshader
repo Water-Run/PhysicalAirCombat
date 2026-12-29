@@ -16,6 +16,8 @@ uniform int burn_count=0;
 uniform sampler2D streets : filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D local_streets : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform vec4 street_map;
+uniform bool has_grounds=false;
+uniform sampler2D grounds : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D littoral : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D corridors : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform vec4 corridor_map;
@@ -222,6 +224,18 @@ void fragment(){
     albedo=mix(albedo,vec3(.057,.103,.033)*(.77+.48*detail.r),grassland*.6);
     vec3 pavement=mix(vec3(.141,.134,.126),vec3(.083,.085,.087),trunk);
     albedo=mix(albedo,pavement*(.814+.35*grit.r),street*.879);
+    // Public grounds use their mapped boundaries. Physical roads, water,
+    // runway and authored paving remain independent of this colour layer.
+    vec4 parcel=(has_grounds?texture(grounds,street_uv):vec4(0.))*(1.-smoothstep(.37,.481,street_edge));
+    float amenity=(1.-street)*(1.-apron)*(1.-river);
+    float campus=max(parcel.g,parcel.b);
+    float garden=smoothstep(.16,.62,parcel.r);
+    vec3 court=mix(vec3(.143,.148,.144),vec3(.185,.182,.16),detail.r);
+    court=mix(court,vec3(.089,.13,.05),.72*smoothstep(.54,.86,detail.g));
+    albedo=mix(albedo,court,amenity*campus*.67);
+    albedo=mix(albedo,vec3(.048,.103,.037)*(.762+.55*detail.g),.75*garden*amenity);
+    vec3 turf=vec3(.053,.154,.064)*(.832+.316*detail.g);
+    albedo=mix(albedo,turf,amenity*.85*smoothstep(.18,.71,parcel.a));
     float coast=1.-smoothstep(-.8,.3,measured);
     float sea=max(river,coast)*(1.-apron);
     // The scene and contacts still use the same water mask. Vegetation,

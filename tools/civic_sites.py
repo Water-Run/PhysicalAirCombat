@@ -7,9 +7,12 @@ cooked catalogue). Source notes and fitted dimensions in docs/landmarks29.md.
 from math import cos, sin, pi, tau
 from civic_heritage import park, square
 from civic_transit import fuzhou_station
+from civic_railheads import regional_stations
 from civic_campus import campus
 from civic_airports import airports
 from civic_oldtown import oldtowns
+from civic_gulou import gulou, neighbours, DATUM
+from civic_streets import clip_streets
 from civic_estates import communities
 from civic_culture import convention, culture, provincial_library
 from civic_stadium import stadium, north_venues, sports_ground
@@ -161,11 +164,13 @@ def pagoda(key,title,lat,lon,height,radius,shaft,edge,style,source):
 def catalogue(selected=None):
     sites=[
         *skyline(),
+        *gulou(banyan,path_lamp),
         *oldtowns(banyan,path_lamp),
         *airports(banyan,post=path_lamp),
         *communities(banyan,post=path_lamp),
         *campus(banyan),
         fuzhou_station(banyan,path_lamp),
+        *regional_stations(banyan,path_lamp),
         convention(banyan,path_lamp), culture(banyan,path_lamp),
         provincial_library(banyan,path_lamp),
         stadium("olympic","福州海峡奥体中心主体育场",26.020281,119.279692,[1153245755,338329421]),
@@ -175,4 +180,9 @@ def catalogue(selected=None):
         pagoda("baita","白塔",26.0809712,119.3008574,45.35,6.31,"f0e9d5","686966",WALL,[904683299]),
         pagoda("liankui","永泰联奎塔",25.8613238,118.937084,21.,4.23,"948d80","645f54",STONE,[9753580856,1077015101]),
     ]
+    centre=[s for s in sites if (s.lat,s.lon)==DATUM]
+    sites.append(neighbours(centre,banyan))
+    for site in sites:
+        if (site.lat,site.lon)==DATUM:clip_streets(site,980)
+        elif site.key in ("fuzhou_south","xiamen_north","xiamen_station"):clip_streets(site,715)
     return sites if not selected else [s for s in sites if s.key in selected]

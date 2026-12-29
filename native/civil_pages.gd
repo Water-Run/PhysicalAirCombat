@@ -13,7 +13,7 @@ static func read(path:String,tag:String,start:Vector2i,low:bool)->Image:
     var size:=stream.get_16()
     var channels:=stream.get_32()
     if left!=115 or bottom!=21 or width!=10 or height!=8:return null
-    if division<1 or division>16 or size<8 or size>3072 or channels not in [1,2]:return null
+    if division<1 or division>16 or size<8 or size>3072 or channels not in [1,2,4]:return null
     var columns:=width*division
     var rows:=height*division
     var count:=columns*rows
@@ -22,9 +22,9 @@ static func read(path:String,tag:String,start:Vector2i,low:bool)->Image:
     var offsets:=bytes.to_int32_array()
     if offsets[0]!=stream.get_position() or offsets[count]!=stream.get_length():return null
     var edge:=size/2 if low else size
-    var format:=Image.FORMAT_R8 if channels==1 else Image.FORMAT_RG8
+    var format:=Image.FORMAT_R8 if channels==1 else Image.FORMAT_RGBA8 if channels==4 else Image.FORMAT_RG8
     var mosaic:=Image.create_empty(3*edge,3*edge,false,format)
-    mosaic.fill(Color.BLACK)
+    mosaic.fill(Color.TRANSPARENT)
     for j in 3:
         var y:=start.y+j-bottom*division
         if y<0 or y>=rows:continue

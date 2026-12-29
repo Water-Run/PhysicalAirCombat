@@ -110,6 +110,8 @@ func sync(terrain:Node,geo:RefCounted)->void:
             mat.set_shader_parameter("local_streets",streets)
             mat.set_shader_parameter("littoral",base.get_shader_parameter("littoral"))
             mat.set_shader_parameter("tree_clearance",terrain.tree_clearance)
+            mat.set_shader_parameter("grounds",base.get_shader_parameter("grounds"))
+            mat.set_shader_parameter("has_grounds",base.get_shader_parameter("has_grounds"))
         for key in ["street_map","patch","haze","extinction","origin_height","scales","latitude_factor",
                     "runway_origin","runway_dims","runway_axis","sim_clock","breeze","night","sunlight"]:
             mat.set_shader_parameter(key,base.get_shader_parameter(key))

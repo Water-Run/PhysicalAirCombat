@@ -12,7 +12,10 @@ import struct
 import numpy as np
 import shapely as sp
 
-from civic_geometry import CITY, Site, rect, band, TILE, WALL, STONE, WINDOW, LAMP, PAVING
+from civic_geometry import (CITY, Site, rect, band, TILE, WALL, STONE, WINDOW, LAMP, PAVING,
+                            WATER, LAWN)
+from civic_gulou_map import GULOU
+from civic_heritage import hall
 
 # Surveyed pedestrian alleys, decimated to navigation-scale centre lines.
 FANG = {
@@ -181,8 +184,38 @@ class Quarter:
 
 def sanfang(banyan,post):
     s=Site("sanfang","三坊七巷与南后街",26.08559,119.2916,source=FANG,near=1360.,far=9800.)
-    q=Quarter(s,[(-343,-88),(-112,-133),(-119,-215),(-37,-229),(-49,-327),(167,-339),
-                 (281,-353),(397,156),(88,267),(-190,352),(-275,148)],FANG,29042)
+    q=Quarter(s,GULOU[665970875],FANG,29042)
+    s.sources.extend([665970875,13253369877,12448328562,13514928746,13911598501,13912082403])
+    # Keep the Dongbai arcade on the east and the pocket garden by the
+    # southern entrance apart from the low tile roofs.
+    nofill=[sp.Polygon(GULOU[k]).buffer(.6) for k in (1422992127,904679729,985172227,
+             985172228,985181951,985181953,1346126832)]
+    nofill.extend([sp.box(-61,-119,-23,-74),sp.box(-20,62,-3,95),
+                   sp.box(46,-217,66,-194),sp.box(84,-298,115,-275),sp.box(112,-317,129,-294)])
+    q.streets=sp.union_all([q.streets,*nofill])
+    sp.prepare(q.streets)
+    # Shuixie stage. The measured node stands on a small pool behind the
+    # entrance of Yijinfang. Eaves and arcade are a regional interpretation.
+    with s.at(-41,0,-97,-9.):
+        s.paint([(x,z+5.13) for x,z in rect(22.5,14.3)],.231,"507c71",WATER,3.)
+        hall(s,0.,-4.1,15.4,10.6,8.7)
+        hall(s,0.,15.3,24.1,8.53,6.9,low=True)
+        for sign in (-1,1):
+            hall(s,sign*14.,2.8,22.6,4.2,4.3,90.,low=True)
+    for x,z,w,d,yaw in [(-13.,77.,12.,16.,-14.),(56.,-207.,14.,16.,-10.),
+                         (97.,-285.,19.,13.,-13.),(120.,-307.,12.,13.,-10.)]:
+        hall(s,x,z,w,d,8.16,yaw,low=True)
+    for x,z,span in [(-9.,-289.,10.64),(95.,248.,10.88)]:
+        # Timber entry arches leave a free pedestrian passage below.
+        with s.at(x,s.earth(x,z),z,-11.):
+            for j in [-1,1]:
+                s.box(j*span*.412,3.03,0,.59,8.03,.59,"723e30",solid=True)
+                s.box(j*span*.412,.55,0,1.1,1.44,1.1,"928b7a",STONE)
+            s.box(0,5.29,0,span,.72,.81,"74372b",solid=True)
+            s.box(0,5.32,0,4.5,1.53,.9,"4c3c2d")
+            s.sign("南后街",0.,5.3,.49,.96,0.,"e6bd66")
+            s.loft(band(rect(span+.64,3.22),6.),band(rect(span+.44,.29),7.04),
+                   "505253",TILE,solid=True)
     with (CITY/"fuzhou.blocks").open("rb") as file:
         _,n,lon,lat,east,north=struct.unpack("<4sI4d",file.read(40))
         b=np.frombuffer(file.read(),"<f4").reshape(n,10)
@@ -195,9 +228,23 @@ def sanfang(banyan,post):
         # The OSM proxies are oriented enclosing boxes. Pull walls back
         # to keep eaves clear of their narrower neighbouring courtyards.
         q.fit(x,z,max(w-.55,2.2),max(d-.41,2.2),-degrees(rot),measured=True)
-    for part in [(-142,99,-13.,278,462),(181,-86,-12.,326,626),(86,76,-14.,642,622)]:
-        q.fill(*part)
-    q.garden(banyan,372)
+    # Reserve irregular planted courts among the mapped compounds. Filling
+    # every parcel with tile roofs would erase the characteristic large trees.
+    for i,(x,z,w,d) in enumerate([(-89,-51,28,28),(-201,25,28,26),(-102,64,24,33),
+            (216,54,41,19),(96,-141,22,25),(72,173,26,40),(8,87,19,27),
+            (-294,-176,24,39),(-55,215,25,22),(220,-151,24,41),(173,100,27,23),
+            (-141,-72,28,31),(166,-57,22,18),(-229,135,25,40),(-10,-72,20,24)]):
+        garden=outline(x,z,-14.,w,d)
+        if not q.area.covers(garden):continue
+        q.streets=sp.union(q.streets,garden)
+        s.paint(list(garden.exterior.coords)[:-1],.086,"6f864a",LAWN,6.)
+        for j in range(8):
+            banyan(s,x+q.rng.uniform(-w*.42,w*.42),z+q.rng.uniform(-d*.42,d*.42),
+                   q.rng.uniform(1.21,2.25),i*8+j)
+    sp.prepare(q.streets)
+    for part in [(-142,99,-13.,278,462),(181,-86,-12.,326,626),(-286,-165,-13.,132,286)]:
+        q.fill(*part,spacing=1.52)
+    q.garden(banyan,1120)
     for k in range(-11,11):
         z=k*26
         post(s,44.+z*.2+(-4.19 if k%2 else 4.19),z,4.2)

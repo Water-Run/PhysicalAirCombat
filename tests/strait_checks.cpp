@@ -454,7 +454,7 @@ void objects(const std::string& root){
             require(type>=0 && type<=3,"District material "+key);
             const uint8_t code=lots?(*lots)[index]:0;
             if(code)require(type==1 && q[7]<1.5,"Housing code applied to non-residential block");
-            if(type==2 || (type==3 && q[7]>5.5f) || omit.contains(index))continue;
+            if(code==255 || type==2 || (type==3 && q[7]>5.5f) || omit.contains(index))continue;
             if(code && ((!checked_addition && code>=16) || (!checked_height && (code&15)))){
                 unsigned j=0;
                 housing::emit(q,code,[&](const auto& row){

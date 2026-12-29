@@ -187,6 +187,20 @@ void fragment(){
         c*=.929+.074*panels(p/vec2(.791,3.81),vec2(.472,.471));
         rough=.453;
         metal=.23;
+    }else if(mat==35){
+        // Recessed bands of glazing below pale ceramic fins on the
+        // historic district's department stores. Filter before shrinking.
+        vec2 mullion=p/vec2(1.12,4.46);
+        float opening=panels(mullion,vec2(.424,.339));
+        float screens=panels(p/vec2(9.04,4.46),vec2(.376,.398));
+        float warm=room_seed(floor(p/vec2(5.61,4.46)),seed);
+        float band=panels((p+vec2(0.,.317))/vec2(10.7,4.46),vec2(.486,.021));
+        float aperture=opening*mix(.36,1.,screens);
+        c=mix(c*.92,vec3(.062,.098,.131),aperture);
+        light=night*(vec3(.236,.184,.123)*aperture*(.53+.47*warm)+
+                     vec3(.339,.253,.158)*band);
+        rough=.531;
+        metal=.128;
     }else if(mat==34){
         float slab=panels(p/vec2(5.26,5.37),vec2(.487,.486));
         float taxi=panels(p/vec2(23.41,122.7),vec2(.416,.432));

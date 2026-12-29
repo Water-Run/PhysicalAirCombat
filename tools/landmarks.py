@@ -147,6 +147,9 @@ def combine_grounds(sites):
 
 def bake(target:Path,selected=None):
     sites=catalogue(selected)
+    if selected is None and (CITY/"civic-plans.json").is_file():
+        from civic_region import region_sites
+        sites.extend(region_sites(sites))
     combine_grounds(sites)
     if not sites or len({s.key for s in sites})!=len(sites):
         raise ValueError("Missing or duplicate landmarks")

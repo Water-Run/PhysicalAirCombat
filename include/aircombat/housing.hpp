@@ -64,6 +64,7 @@ public:
 template<class Emit>
 inline void emit(Block row,uint8_t code,Emit write){
     if(!code || row[9]!=1.f){write(row);return;}
+    if(code==255)return; // public garden or athletics ground
     if(const int levels=code&15){
         row[4]=std::min(row[4],.9f+3.16f*levels);
         if(row[4]<19.f)row[7]=0.f;

@@ -8,6 +8,8 @@ uniform sampler2D rivers:hint_default_black,filter_linear_mipmap,repeat_disable;
 uniform sampler2D streets:hint_default_black,filter_linear_mipmap,repeat_disable;
 uniform sampler2D local_streets:hint_default_black,filter_linear_mipmap,repeat_disable;
 uniform sampler2D grain:filter_linear_mipmap,repeat_enable;
+uniform bool has_grounds=false;
+uniform sampler2D grounds:hint_default_black,filter_linear_mipmap,repeat_disable;
 uniform sampler2D littoral:hint_default_black,filter_linear_mipmap,repeat_disable;
 uniform sampler2D tree_clearance:hint_default_white,filter_linear_mipmap,repeat_disable;
 uniform vec4 water_map;
@@ -82,9 +84,10 @@ void vertex(){
         float basin=textureLod(rivers,hydro,1.1).r*inside_map(hydro);
         vec2 cove=textureLod(littoral,local_uv,.0).rg;
         float reserved=textureLod(tree_clearance,local_uv,.0).r;
+        vec4 area=has_grounds?textureLod(grounds,local_uv,.0):vec4(0.);
         // A missing page must not allow natural trees to grow through
         // an authored building, viaduct or playing field.
-        alive=inside_map(local_uv)>.5 && reserved<.045 && max(cove.r,cove.g)<.11;
+        alive=area.a<.043 && inside_map(local_uv)>.5 && reserved<.045 && max(cove.r,cove.g)<.11;
         float grass=smoothstep(.18,.33,zones.g)*(1.-smoothstep(.49,.62,zones.g));
         vec3 photo=textureLod(satellite,uv,0.).rgb;
         float lush=smoothstep(.018,.083,photo.g-photo.r);
@@ -95,7 +98,7 @@ void vertex(){
         // river islands. Use the local water mask only for exclusion.
         float island=smoothstep(.14,.44,land.g)*lush*(1.-smoothstep(.04,.21,land.a));
         odds=max(odds,island*(.57+.29*grove));
-        odds=max(odds,grass*.29*(.27+.73*grove));
+        odds=max(odds,max(area.r*.68,grass*.29)*(.27+.73*grove));
         alive=alive && zones.r<.038 && zones.g<.61 && basin<.19 && odds>.018 && rng.z<odds;
     }
     if(alive){
