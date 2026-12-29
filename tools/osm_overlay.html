@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>地景更新复核 · PhysicalAirCombat</title>
+<style>
+*{box-sizing:border-box} body{margin:0;background:#101a25;color:#f4f4f4;font:14px/1.55 "IBM Plex Sans","Microsoft YaHei",sans-serif}
+main{display:grid;height:100vh;grid-template-columns:minmax(280px,330px) 1fr}aside{display:flex;flex-direction:column;background:#20252c;border-right:1px solid #47515a;min-height:0}
+h1{font-size:23px;margin:0 0 4px;font-weight:500}section,header{padding:16px 20px}section{border-top:1px solid #47515a}
+small,footer{color:#a8b7c6}button,input,select{font:inherit;color:inherit;background:#303943;border:none;border-bottom:1px solid #8899a7;padding:7px;min-width:0}
+button{cursor:pointer;padding:8px 12px}button:hover{background:#415363}button.on{background:#1f60d1;border-color:#8abbff}
+label{display:inline-flex;align-items:center;gap:4px;margin-right:14px}input{accent-color:#4589ff}#search,#filter{width:100%;margin-top:10px}
+#list{flex:1;overflow:auto}#list button{width:100%;text-align:left;display:block;border-color:#424c56;font-size:13px}b{font-weight:500}
+#details{max-height:26vh;overflow:auto;font:13px/1.6 Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+article{position:relative;min-height:0;min-width:0}canvas{width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+nav,footer,#empty{position:absolute;background:#192634e8;padding:8px 12px}nav{top:12px;left:12px}footer{bottom:0;left:0;right:0;font-size:12px}a{color:#a6c8ff}
+#empty{top:44%;left:50%;transform:translate(-50%,-50%);text-align:center;pointer-events:none}#totals{color:#a6c8ff}
+@media(max-width:730px){main{grid-template-columns:210px 1fr}section,header{padding:10px}h1{font-size:17px}}
+</style>
+<main><aside><header><h1>地景更新复核</h1><div id="totals"></div><small>地图记录变化需结合实拍确认</small></header>
+<section>
+<label><input id="old" type="checkbox" checked><b style="color:#ff9e80">旧图层</b></label>
+<label><input id="now" type="checkbox" checked><b style="color:#58e0cb">新图层</b></label>
+<select id="filter" aria-label="变化类型"><option value="">全部变化</option><option value="new">新增记录</option><option value="removed">移除记录</option><option value="geometry">轮廓或线位</option><option value="tags">属性</option><option value="both">几何和属性</option></select>
+<input id="search" type="search" placeholder="名称、图层、OSM 编号或分区" aria-label="检索要素"></section>
+<div id="list"></div><section id="details">在左侧选择一条记录，查看变化和受影响分区。</section>
+</aside><article><canvas id="map"></canvas><nav><button id="all">适合窗口</button> <button id="prev">上一条</button> <button id="next">下一条</button> <small id="scale"></small></nav>
+<div id="empty" hidden>没有匹配的变化</div>
+<footer>拖动平移，滚轮缩放　·　<a href="https://www.openstreetmap.org/copyright">© OpenStreetMap 贡献者</a>　·　ODbL 1.0　·　仅展示变动的要素</footer>
+</article></main>
+<script>
+"use strict";
+const all=/*DATA*/;
+const $=id=>document.getElementById(id),canvas=$('map'),c=canvas.getContext('2d');
+const types={new:"新增",removed:"移除",geometry:"轮廓",tags:"属性",both:"几何与属性"};
+const row=r=>r[1]||r[0], desc=r=>row(r).properties.tags.name||row(r).properties.tags["name:zh"]||row(r).properties.layer;
+let items=all, index=-1, cx=120,cy=25,unit=1,w=0,h=0,drag;
+function point(p){return [(p[0]-cx)*100120*unit+w/2,(cy-p[1])*110790*unit+h/2]}
+function trace(ps){ps.forEach((v,i)=>{const p=point(v);i?c.lineTo(...p):c.moveTo(...p)})}
+function feature(f,old,active){
+ if(!f)return;
+ const b=f.bbox;
+ if(point(b)[0]>w+5||point(b.slice(2))[0]<-5||point(b)[1]<-5||point(b.slice(2))[1]>h+5)return;
+ const g=f.geometry,ps=g.coordinates;
+ c.beginPath();c.strokeStyle=old?"#ff9e80":"#58e0cb";c.fillStyle=old?"#ff9e8033":"#58e0cb33";
+ c.lineWidth=(active?2.6:1.5)+(old?1:0);c.setLineDash(old?[6,4]:[]);
+ if(g.type==="Point"){const p=point(ps);c.arc(...p,old?7:4,0,Math.PI*2)}
+ if(g.type==="LineString")trace(ps);
+ if(g.type==="MultiLineString")ps.forEach(trace);
+ if(g.type==="Polygon")ps.forEach(trace);
+ if(g.type==="MultiPolygon")ps.forEach(poly=>poly.forEach(trace));
+ if(!g.type.includes("Line"))c.fill("evenodd");c.stroke();
+}
+function paint(){
+ c.clearRect(0,0,w,h);c.setLineDash([]);c.strokeStyle="#223447";c.lineWidth=1;
+ let m=1;while(m*unit<65)m*=2;const d=m*unit;
+ c.beginPath();for(let x=(w/2-cx*100120*unit)%d;x<w;x+=d){c.moveTo(x,0);c.lineTo(x,h)}
+ for(let y=(h/2+cy*110790*unit)%d;y<h;y+=d){c.moveTo(0,y);c.lineTo(w,y)}c.stroke();
+ $('scale').textContent="网格约 "+(m>=1000?(m/1000).toFixed(1)+" km":m+" m");
+ for(let n=0;n<2;n++){
+  if(!$(n?"now":"old").checked)continue;
+  items.forEach((r,i)=>{if(i!==index)feature(r[n],n===0,false)});
+  if(index>=0)feature(items[index][n],n===0,true)
+ }
+}
+function fit(){
+ let x=180,y=90,X=-180,Y=-90;
+ for(const pair of index<0?items:[items[index]])for(const f of pair.slice(0,2)){
+  if(!f)continue;const b=f.bbox;x=Math.min(x,b[0]);y=Math.min(y,b[1]);X=Math.max(X,b[2]);Y=Math.max(Y,b[3])
+ }
+ if(items.length){cx=(x+X)/2;cy=(y+Y)/2;unit=Math.max(.00001,.7*Math.min(w/Math.max(40,(X-x)*100120),h/Math.max(40,(Y-y)*110790)))}
+ paint()
+}
+function choose(i){
+ index=i;const pair=items[i],panel=$('details');
+ if(pair){
+  const [a,b,regions]=pair,p=row(pair).properties,K=p.changed;
+  panel.textContent=row(pair).id+"　"+types[p.change]+"\n分区　"+(regions.join("、")||"无城市分区，检查栅格页")+"\n"+
+   K.map(k=>k+"　"+(a?.properties.tags[k]??"∅")+" → "+(b?.properties.tags[k]??"∅")).join("\n");
+ }else panel.textContent="选择一条记录，复核旧轮廓和新轮廓。";
+ const nodes=$("list");nodes.replaceChildren();
+ const first=Math.max(0,i-15),end=Math.min(items.length,first+100);
+ for(let j=first;j<end;j++){
+  const r=items[j],btn=document.createElement('button');
+  btn.textContent=types[row(r).properties.change]+"　"+desc(r)+"　"+row(r).id;
+  btn.onclick=()=>choose(j);if(j===i)btn.className="on";nodes.append(btn)
+ }
+ nodes.querySelector(".on")?.scrollIntoView({block:"nearest"});
+ $('totals').textContent=(i<0?"":(i+1)+" / ")+items.length+" 条匹配　共 "+all.length+" 条";
+ $('empty').hidden=items.length!==0;
+ fit()
+}
+function filter(){
+ const q=$("search").value.trim().toLowerCase(),v=$("filter").value;
+ items=all.filter(r=>(!v||row(r).properties.change===v)&&(!q||[...r[2],row(r).id,
+ ...r.slice(0,2).filter(Boolean).flatMap(f=>[f.properties.layer,...Object.values(f.properties.tags)])].join(" ").toLowerCase().includes(q)));
+ choose(-1)
+}
+$("filter").onchange=filter;$("search").oninput=filter;
+$("all").onclick=()=>choose(-1);$("prev").onclick=()=>items.length&&choose(index>0?index-1:items.length-1);
+$("next").onclick=()=>items.length&&choose((index+1)%items.length);
+$("old").onchange=$("now").onchange=paint;
+canvas.onpointerdown=e=>{drag=[e.clientX,e.clientY,cx,cy];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{if(!drag)return;cx=drag[2]-(e.clientX-drag[0])/(100120*unit);cy=drag[3]+(e.clientY-drag[1])/(110790*unit);paint()};
+canvas.onlostpointercapture=()=>drag=null;
+canvas.onwheel=e=>{e.preventDefault();const prev=unit;unit=Math.min(120,Math.max(.00001,unit*Math.pow(1.3,-Math.sign(e.deltaY))));
+ cx+=(e.offsetX-w/2)*(1/prev-1/unit)/100120;cy-=(e.offsetY-h/2)*(1/prev-1/unit)/110790;paint()};
+new ResizeObserver(()=>{w=canvas.clientWidth;h=canvas.clientHeight;const r=devicePixelRatio||1;canvas.width=w*r;canvas.height=h*r;c.setTransform(r,0,0,r,0,0);fit()}).observe(canvas);
+choose(-1)
+</script></html>
