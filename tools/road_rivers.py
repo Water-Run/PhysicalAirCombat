@@ -235,7 +235,7 @@ def check_crossings(city,live,p,mid,group,proposal,keys):
         live[group[a[split]]]=False
 
 
-def fit_rivers(city,registry,prior,spans,weld,intervals):
+def fit_rivers(city,registry,prior,spans,weld,intervals,ends_override):
     p,skip,keys=network(city,registry,prior,spans)
     mid=p.mean(axis=2)
     centres=mid.mean(axis=1)
@@ -299,6 +299,13 @@ def fit_rivers(city,registry,prior,spans,weld,intervals):
 
     check_banks(live,p,group,rise[edges])
     check_crossings(city,live,p,mid,group,proposal,keys)
+    # Locally surveyed ties that continue to an elevated approach are
+    # governed by their own landing, not by an abutment at the old seam.
+    offset=0
+    for name,size in keys:
+        if name in ends_override:
+            live[group[offset+ends_override[name][0]]]=False
+        offset+=size
     stats={"eligible":int(active.sum()),"runs":int(live.sum()),"over_water":int((live&water).sum())}
     chosen=live[group]
     stats["chords"]=int(chosen.sum())

@@ -136,6 +136,8 @@ func sync(geo:GEO,air:Dictionary) -> void:
         road.set_shader_parameter("detailed",terrain.detailed)
         road.set_shader_parameter("light_grid",terrain.ground_material.get_shader_parameter("night_atlas"))
         road.set_shader_parameter("light_map",terrain.ground_material.get_shader_parameter("light_map"))
+        for parameter in ["runway_origin","runway_axis","runway_dims"]:
+            road.set_shader_parameter(parameter,terrain.ground_material.get_shader_parameter(parameter))
         road.set_shader_parameter("rim",float(terrain.size_m))
         road.set_shader_parameter("stride",16. if compact else 8.)
         road.set_shader_parameter("phase",geo.phase(65536.))

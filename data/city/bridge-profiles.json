@@ -1269,15 +1269,15 @@
   },
   "rivers": {
     "eligible": 22185,
-    "runs": 2625,
-    "over_water": 1595,
-    "chords": 67119,
+    "runs": 2623,
+    "over_water": 1593,
+    "chords": 67097,
     "parallel_samples": 29920,
-    "wet_chords": 11947,
+    "wet_chords": 11943,
     "maximum_raise_m": 85.783,
     "grade_before": [
-      0.04638,
-      0.23039,
+      0.04641,
+      0.23042,
       0.86556
     ],
     "grade_after": [
@@ -1288,7 +1288,7 @@
     "steep_before": 1880,
     "districts": {
       "fuzhou": 357,
-      "yongtai": 601,
+      "yongtai": 579,
       "minqing": 294,
       "minhou": 67,
       "fuqing": 183,
@@ -1793,10 +1793,6 @@
           20
         ],
         [
-          75,
-          11
-        ],
-        [
           113,
           127
         ],
@@ -1843,10 +1839,6 @@
         [
           1135,
           29
-        ],
-        [
-          1208,
-          11
         ]
       ],
       "minqing": [
@@ -9514,7 +9506,13 @@
         ]
       ]
     },
-    "ends_sha256": "a2f6938c67814939ca590da5047471517e5261d0d4632772d5d1a1e8ce46b39c"
+    "ends_sha256": "83b072152a244d6c5ef8eed4556d83d0780770d8e336f2dace8af17070becb62"
+  },
+  "underpass": {
+    "key": "yt_nanmen",
+    "peak_m": 45.5,
+    "lower_ground_m": 40.2112,
+    "clearance_m": 4.3518
   },
   "contact_checks": {
     "roads": {

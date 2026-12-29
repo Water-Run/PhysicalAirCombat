@@ -57,6 +57,8 @@ varying vec3 world_n;
 varying float measured;
 varying float road;
 
+#include "res://shaders/road_clip.gdshaderinc"
+
 float height_at(vec2 geo,float blend) {
     vec2 f=(geo*900.+.5)/2701.;
     vec2 o=((geo+coarse_offset)*75.+.5)/vec2(751.,601.);
@@ -72,28 +74,19 @@ void vertex(){
     // vertex of the next grid. Intermediate triangles smoothly lose area.
     float step_m=VERTEX.y;
     vec2 cell=UV;
-    vec2 p=VERTEX.xz-mod(phase,vec2(step_m));
-    float k=max(abs(cell.x),abs(cell.y))/rim;
-    vec2 parity=mod(cell+floor(phase/step_m),vec2(2.));
-    p-=parity*step_m*smoothstep(.735,1.,k);
+    vec2 p=clip_corner(cell,step_m,phase,rim);
     float distance_m=length(p);
-    vec2 metric=vec2(p.x,-p.y)/scales;
-    metric.x*=1.+latitude_factor*metric.y;
-    vec2 geo=metric+patch;
+    vec2 geo=metric_geo(p,scales,latitude_factor)+patch;
     float reach=smoothstep(.96,1.43,max(abs(geo.x-1.5),abs(geo.y-1.5)));
     float coarse=max(reach,smoothstep(69900.,117000.,distance_m));
-    float source=height_at(geo,coarse);
+    float source=coarse<=.0 ? clip_detail(detailed,geo) : height_at(geo,coarse);
     float offset=max(1./900.,step_m*.0000054);
     vec2 dx=vec2(offset,0.);
     vec2 dy=vec2(0.,offset);
     float east=max(0.,height_at(geo+dx,coarse))-max(0.,height_at(geo-dx,coarse));
     float north=max(0.,height_at(geo+dy,coarse))-max(0.,height_at(geo-dy,coarse));
     vec3 n=normalize(vec3(-east/(2.*scales.x*offset),1.,north/(2.*scales.y*offset)));
-    vec2 rel=p-runway_origin;
-    float axial=dot(rel,runway_axis);
-    float cross_m=abs(dot(rel,vec2(-runway_axis.y,runway_axis.x)));
-    float corridor=1.-smoothstep(0.,90.,max(cross_m-runway_dims.y*1.45,
-                                  abs(axial-runway_dims.x*.5)-runway_dims.x*.5-79.));
+    float corridor=runway_fraction(p,runway_origin,runway_axis,runway_dims);
     float elevation=mix(max(source,0.),runway_dims.z,corridor);
     measured=mix(source,runway_dims.z,corridor);
     road=corridor;

@@ -260,6 +260,7 @@ void bridge_profiles(const std::string& root){
         {"kinmen",{24.450065076,118.286097327,47.000},43.000},
         {"changmen",{26.133686406,119.592627896,63.440},60.040},
         {"qingzhou",{25.988421571,119.470556596,48.700},46.000},
+        {"nanmen",{25.866426481,118.929652210,45.500},44.563},
         {"kuipu",{26.026923351,119.373894078,31.620},29.100},
         {"sanjiang",{26.000159189,119.429801813,40.650},36.930},
         {"youxizhou",{26.052713359,119.282872206,16.710},14.320},
@@ -302,6 +303,20 @@ void bridge_profiles(const std::string& root){
                 c.bounds.part!=int(SolidKind::pier);});
         const auto below=sweep_skin(cells,{0.,-6.,0.},{0.,7.,0.},.61);
         require(below.part<0,std::string(section.name)+" retained its former span or centre pier");
+    }
+    // The one-way road under the east end of Nanmen must not intersect
+    // a sloping gallery base. Check both lanes and both shoulders along
+    // the public centreline, including the retaining walls on either side.
+    const Geo underpass{25.866393494,118.929694589,42.35};
+    scene.nearby(underpass,28.,cells);
+    for(double x:{-2.7,0.,2.7}){
+        const Vec centre{x*.6526,0.,-x*.7577};
+        const Vec path{.7577,0.,.6526};
+        for(double y:{-1.79,0.,1.79}){
+            const Vec mid=centre+Vec{0.,y,0.};
+            const auto hit=sweep_skin(cells,mid-path*18.,mid+path*18.,.13);
+            require(hit.part<0,"Nanmen covered road obstructed by a walkway or approach");
+        }
     }
     std::cout<<"road profiles="<<std::size(sections)<<" overdeck + underdeck checked\n";
 }

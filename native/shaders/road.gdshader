@@ -22,53 +22,103 @@ varying vec2 planar;
 varying vec2 light_uv;
 varying float raised;
 
-float sample_bed(vec2 p){
-    vec2 geo=vec2(p.x,-p.y)/scales;
-    geo.x*=1.+latitude_factor*geo.y;
-    return max(0.,textureLod(detailed,((patch+geo)*900.+.5)/2701.,0.).r);
+uniform vec2 runway_origin;
+uniform vec2 runway_axis;
+uniform vec3 runway_dims;
+#include "res://shaders/road_clip.gdshaderinc"
+
+float elevation(vec2 p){
+    vec2 geo=metric_geo(p,scales,latitude_factor)+patch;
+    float source=clip_detail(detailed,geo);
+    float approach=runway_fraction(p,runway_origin,runway_axis,runway_dims);
+    return mix(max(0.,source),runway_dims.z,approach)-dot(p,p)/12742000.;
 }
-vec2 triangle_height(vec2 p,float width){
-    vec2 f=fract((p+phase)/width);
-    vec2 origin=p-f*width;
-    vec2 lane=vec2(width,0.);
-    float a=sample_bed(origin);
-    float b=sample_bed(origin+lane);
-    float c=sample_bed(origin+lane.yx);
-    float d=sample_bed(origin+vec2(width));
-    float y=a+(b-a)*f.x+(c-a)*f.y+(a-b-c+d)*max(0.,f.x+f.y-1.);
-    float grade=max(max(abs(a-b),abs(a-c)),max(abs(d-b),abs(d-c)))/width;
-    return vec2(y,grade);
+
+float det2(vec2 a,vec2 b){return a.x*b.y-a.y*b.x;}
+
+float grid_size(vec2 p){
+    float radial=max(abs(p.x),abs(p.y));
+    float width=stride*exp2(max(0.,ceil(log2(max(.001,radial/(stride*rim))))));
+    vec2 test=abs(p+mod(phase,vec2(2.*width)));
+    if(max(test.x,test.y)>width*rim)return width*2.;
+    if(width>stride){
+        test=abs(p+mod(phase,vec2(width)));
+        if(max(test.x,test.y)<=width*rim*.5)return width*.5;
+    }
+    return width;
 }
+
+// Returns height at p, followed by the two slopes of that actual face.
+vec3 road_plane(vec2 p){
+    float width=grid_size(p);
+    vec2 uv=(p+mod(phase,vec2(width)))/width;
+    vec2 cell=floor(uv);
+    vec2 a=cell*width-mod(phase,vec2(width));
+    vec2 axis=vec2(width,0.);
+    vec2 b=a+axis;
+    vec2 c=a+axis.yx;
+    if(fract(uv.x)+fract(uv.y)>1.){
+        a+=axis+axis.yx;
+        b=a-axis;
+        c=a-axis.yx;
+    }
+    if(max(abs(cell.x),abs(cell.y))+1.>.735*rim){
+        // Odd vertices move towards the preceding even vertex. The
+        // owner is either this cell or one of its three +axis neighbours.
+        // Reproduce the terrain's A-B-C / B-D-C diagonal after the move.
+        for(int j=0;j<4;j++){
+            vec2 k=cell+vec2(float(j%2),float(j/2));
+            if(k.x < -rim || k.y < -rim || k.x>=rim || k.y>=rim)continue;
+            vec2 e=clip_corner(k,width,phase,rim);
+            vec2 f=clip_corner(k+vec2(1.,0.),width,phase,rim);
+            vec2 g=clip_corner(k+vec2(0.,1.),width,phase,rim);
+            vec2 h=clip_corner(k+vec2(1.),width,phase,rim);
+            if(det2(g-f,p-f)<0.){e=h;}
+            float area=det2(f-e,g-e);
+            if(abs(area)<.0000003*width*width)continue;
+            vec2 t=vec2(det2(p-e,g-e),det2(f-e,p-e))/area;
+            if(t.x>=-.00004 && t.y>=-.00004 && t.x+t.y<=1.00004){
+                a=e;b=f;c=g;
+                break;
+            }
+        }
+    }
+    float h0=elevation(a);
+    vec2 dh=vec2(elevation(b),elevation(c))-h0;
+    vec2 u=b-a,v=c-a;
+    vec2 slope=vec2(v.y*dh.x-u.y*dh.y,u.x*dh.y-v.x*dh.x)/det2(u,v);
+    return vec3(h0+dot(p-a,slope),slope);
+}
+
+varying float junction;
+varying float contact_height;
+varying float pavement_offset;
+varying float conform;
 void vertex(){
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
-    // Project the actual station, including across a district boundary.
     float shift=world.x*world.z*latitude_factor/scales.y;
     VERTEX.x+=shift/MODEL_MATRIX[0].x;
     world.x+=shift;
-    float farthest=max(abs(world.x),abs(world.z));
-    float step_m=stride*exp2(max(0.,ceil(log2(max(.001,farthest/(stride*rim))))));
-    // Use the same grid diagonal and LOD transition as the ground. A
-    // single full-resolution DEM sample clips into coarse mountain cells.
-    float blend=smoothstep(.735,1.,farthest/(step_m*rim));
-    vec2 bed=triangle_height(world.xz,step_m);
-    if(blend>0.)bed=mix(bed,triangle_height(world.xz,step_m*2.),blend);
     float relative=VERTEX.y-UV2.y;
-    // At a landing the pavement conforms to each shoulder, not a single
-    // centre elevation. Elevated cross sections keep a rigid, level deck.
-    float landing=1.-smoothstep(.94,2.74,max(.0,relative));
+    conform=1.-smoothstep(.94,2.74,max(.0,relative));
     distance_m=length(world.xz);
-    // SP01 contact includes 66 mm of wearing course. A tiny distant
-    // offset suppresses depth precision noise outside the contact zone.
-    float lift=.066+min(1.35,max(0.,distance_m-128.)*.000154);
-    // Quarter-distance samples can straddle different grid diagonals
-    // on a hillside. Keep the slope bias out of the wheel contact zone.
-    lift+=landing*smoothstep(.02,.16,bed.y)*.29*smoothstep(10.,36.,distance_m);
-    VERTEX.y+=landing*(bed.x-UV2.y)+lift-dot(world.xz,world.xz)/12742000.;
+    float solid=VERTEX.y-dot(world.xz,world.xz)/12742000.;
+    float h=solid;
+    if(conform>.00001){
+        h=mix(solid,road_plane(world.xz).x+relative,conform);
+    }
+    VERTEX.y=h+.066;
+    contact_height=VERTEX.y;
+    pavement_offset=relative;
     planar=VERTEX.xz;
     vec2 chart=vec2(world.x,-world.z)/scales;
     light_uv=(patch+chart+light_map.xy)*light_map.zw;
-    raised=1.-landing;
+    raised=1.-conform;
     style=UV2.x;
+    junction=2.;
+    if(style>0. && NORMAL.y>.01 && NORMAL.z>.01){
+        junction=4.*NORMAL.x/NORMAL.y;
+    }
 }
 
 float stripe(float x,float half_width,float filter_width) {
@@ -76,6 +126,44 @@ float stripe(float x,float half_width,float filter_width) {
         min(1.,half_width/max(filter_width,.0002));
 }
 void fragment(){
+    DEPTH=FRAGCOORD.z;
+    // A long road triangle may span several terrain faces. Intersect
+    // along this pixel's actual ray so both draw passes retain the same
+    // depth order. Treat an overpass as rigid unless a coarser relief
+    // surface has overtopped it. No global height or slope bias.
+    if(style>0. && PROJECTION_MATRIX[3][3]<.5){
+        vec3 line=mat3(INV_VIEW_MATRIX)*VERTEX;
+        vec2 start=CAMERA_POSITION_WORLD.xz+line.xz;
+        float shift=0.;
+        float travel=max(.001,length(line.xz));
+        // At a shallow slope the local intersection can lie several
+        // cells away. Stop before an unrelated terrain face or skyline.
+        float limit=min(.38,max(.14,4.*grid_size(start)/travel));
+        float lo=-limit;
+        float hi=limit;
+        bool bridge=abs(pavement_offset)>.001;
+        for(int j=0;j<12;j++){
+            vec3 plane=road_plane(start-line.xz*shift);
+            float error=plane.x+.066-(contact_height-line.y*shift);
+            if(abs(error)<=.002 || (bridge && j==0 && error<0.))break;
+            float denom=dot(line.xz,plane.yz)-line.y;
+            // A ridge facing away from this camera is real occlusion.
+            // Do not transport a road across its silhouette.
+            if(denom<=.0001)break;
+            if(error>0.)lo=shift;else hi=shift;
+            float advance=clamp(error/denom,-.19*limit,.19*limit);
+            float next_t=shift+advance;
+            if(next_t<=lo || next_t>=hi)next_t=.5*(lo+hi);
+            float lateral=abs(next_t-shift)*travel;
+            shift=next_t;
+            if(lateral<.009)break;
+        }
+        if(abs(shift)>.000000001){
+            vec4 clip=PROJECTION_MATRIX*vec4(VERTEX*(1.-shift),1.);
+            float z=clip.z/clip.w;
+            DEPTH=z*(1.+CLIP_SPACE_FAR*.5)-CLIP_SPACE_FAR*.5;
+        }
+    }
     vec3 color;
     float rough=.81;
     vec3 bulb=vec3(0.);
@@ -118,6 +206,10 @@ void fragment(){
             float dash=stripe(mod(UV.y,9.)-4.5,1.794,aa.y);
             float division=stripe(separation,.08,aa.x)*dash*step(abs(x),edge-.36);
             float center=stripe(x,.089,aa.x)*step(2.,lanes)*(1.-step(3.,lanes))*(1.-step(64.,flags));
+            float opening=smoothstep(.97,1.04,abs(junction));
+            division*=opening;
+            center*=opening;
+            boundary*=opening;
             float groove=exp(-pow(abs(separation-tyre_width*.266)/.37,2.));
             color=vec3(.081,.084,.086)*(1.012-.113*groove+.165*(grain_a.r-.5));
             if(dedicated){

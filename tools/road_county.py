@@ -155,7 +155,7 @@ def walkway(shape,extent,total,tint):
             gallery(shape,side,centre)
         if total:
             landing(shape,centre[0],width[0],-1.)
-            landing(shape,centre[-1],width[-1],1.)
+            if not covered:landing(shape,centre[-1],width[-1],1.)
         for k,(a,b) in enumerate(zip(centre,centre[1:])):
             out=np.array([0.,0.,side])
             size=.5*(width[k]+width[k+1])
@@ -188,5 +188,8 @@ def districts(city,structure):
         site=Crossing(key,name,lat,lon,bearing,(-extent,extent),(-1.,1.),0.,1.,11.,extent+68.)
         instance=structure(city,site)
         walkway(instance,extent,wide,tint)
+        if key=="yt_nanmen":
+            from road_approach import approach
+            approach(instance,city)
         instance.result["regional"]=True
         yield instance.result

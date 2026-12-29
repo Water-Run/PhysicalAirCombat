@@ -638,7 +638,10 @@ def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
         raise ValueError("Approach would be too steep, review fitted datum")
     registry = json_at(city/"districts.json")
     from road_rivers import fit_rivers
-    basins,rivers=fit_rivers(city,registry,adjustments,spans,_network,intervals)
+    import road_approach
+    approach,ends,section=road_approach.fit(city,Crossing,nearby)
+    basins,rivers=fit_rivers(city,registry,adjustments,spans,_network,intervals,ends)
+    for name,patch in ends.items():adjustments[name].append(patch)
     print(json.dumps({k:v for k,v in rivers.items() if k not in ("districts","routes")}),flush=True)
     for key,change in basins.items():adjustments[key].append(change)
     by_name = {record["key"]:record for record in registry}
@@ -664,6 +667,8 @@ def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
         patch_roads(dest/(key+".roads"), old, new)
         piers = patch_supports(dest,key,old,new,free,clearance)
         metadata = json_at(city/(key+".json"))
+        if key in ends:
+            road_approach.tie_in(dest/(key+".roads"),metadata,approach,section["peak_m"])
         metadata["stats"]["piers"] -= piers
         metadata["stats"]["piers_omitted"] += piers
         dump(dest/(key+".json"),metadata)
@@ -693,7 +698,7 @@ def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
     windows=contact_windows(city,dest,replaced)
     dump(dest/"bridge-profiles.json",{"format":1,"districts":replaced,
         "removed_supports":removed,"cases":cases,"paired":pairs,"rail":rail_report,
-        "footings":foundations,"rivers":rivers,"contact_checks":windows})
+        "footings":foundations,"rivers":rivers,"underpass":section,"contact_checks":windows})
 
 
 if __name__=="__main__":

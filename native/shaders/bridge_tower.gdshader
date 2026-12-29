@@ -49,7 +49,13 @@ void fragment(){
             base=vec3(.37,.355,.321)*(1.-.053*grain*close_up);
             light=vec3(.03,.023,.016);
         }
-        if(paint>9.5){
+        if(paint>11.5){
+            base=vec3(.067,.112,.033)*(.75+.29*grain);
+            light=vec3(.006,.01,.003);
+        }else if(paint>10.5){
+            base=vec3(.114,.119,.124);
+            light=vec3(.015,.014,.012);
+        }else if(paint>9.5){
             float stripe=step(.5,fract((UV.x+.75*UV.y)*.47));
             base=mix(vec3(.094,.077,.048),vec3(.746,.438,.082),stripe);
             light=vec3(.041,.017,.005)*(1.+stripe);

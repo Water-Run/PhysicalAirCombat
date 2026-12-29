@@ -52,6 +52,9 @@ void fragment(){
         if(finish<.5){
             body=vec3(.267,.295,.311);
             lamp=vec3(.044,.046,.052);
+        }else if(finish>9.5){
+            body=vec3(.023,.055,.013);
+            lamp=vec3(.003,.006,.002);
         }else if(finish>8.5){
             body=vec3(.706,.046,.012);
             lamp=vec3(1.86,.091,.018);
