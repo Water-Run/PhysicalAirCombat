@@ -5,7 +5,7 @@
   "lat": 26.057,
   "width": 32000,
   "height": 24000,
-  "boxes": 157050,
+  "boxes": 156836,
   "spans": 50283,
   "buildings": 8681,
   "infill": 75649
@@ -1336,7 +1336,7 @@
   "lon": 118.097,
   "width": 16000,
   "height": 14400,
-  "boxes": 50775,
+  "boxes": 50529,
   "spans": 15886,
   "buildings": 2143,
   "infill": 24453
@@ -1348,7 +1348,7 @@
   "lon": 117.957,
   "width": 13600,
   "height": 15200,
-  "boxes": 37011,
+  "boxes": 37007,
   "spans": 8513,
   "buildings": 575,
   "infill": 23757
@@ -1360,7 +1360,7 @@
   "lon": 118.248,
   "width": 16000,
   "height": 16000,
-  "boxes": 33645,
+  "boxes": 33491,
   "spans": 11944,
   "buildings": 706,
   "infill": 15620
@@ -1467,7 +1467,7 @@
   "lat": 24.373,
   "width": 18264,
   "height": 17280,
-  "boxes": 24732,
+  "boxes": 24542,
   "spans": 6362,
   "buildings": 242,
   "infill": 14658

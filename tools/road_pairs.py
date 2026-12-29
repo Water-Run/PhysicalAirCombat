@@ -229,6 +229,90 @@ def _rail_envelope(heights, floor, d, bound):
     return np.maximum(admissible,np.minimum(lower,cap))
 
 
+def rail_channel(groups,site_type):
+    """Match the two railway tracks to the adjacent Xinglin road opening.
+
+    The smaller railway soffit and widths are independent of the road
+    dimensions. Preserve original support IDs and both ends of every run.
+    """
+    from road_rivers import terrain
+    from road_corridors import GRID
+    site=site_type("xinglin_tracks","杏林公铁大桥",24.560251,118.08358,115.14,
+                   (-55.,55.),(-50.,50.),11.717,1.09,12.,500.)
+    centre=np.array([(site.lon-119.)*GRID[0],(26.-site.lat)*GRID[1]])
+    def mask(points):
+        return (np.abs(points[:,0])<=391.)&(points[:,2]>-34.)&(points[:,2]<-12.)
+    def vertical(x):
+        # Cosine ramps on either side of the paired openings. The old
+        # viaduct had a single 9.62 m railway plane throughout this reach.
+        t=np.clip((np.abs(x)-71.)/260.,0.,1.)
+        return (site.soffit+site.depth-9.62)*(.5+.5*np.cos(np.pi*t))
+    active=[]
+    other=[]
+    for kind,x,z,rows in groups:
+        if np.linalg.norm(centre-4000.*np.array([x+.5,z+.5]))>3900.:continue
+        points=_in_zone(_spatial(rows,x,z),site)
+        if kind!=1:
+            other.append((kind,rows,points[:,0]))
+            continue
+        ids=np.flatnonzero(mask(points.mean(axis=1)))
+        if not len(ids):continue
+        q=points[ids].copy()
+        if np.abs(q[:,:,1]-9.62).max()>.002:raise ValueError("Review rail datum at Xinglin")
+        rise=vertical(q[:,:,0])
+        rows[ids,7]+=rise[:,0]
+        rows[ids,6]+=rise[:,1]-rise[:,0]
+        rows[ids,12]+=rise[:,0]
+        rows[ids,13]=np.copysign(np.abs(rows[ids,13])+rise[:,1],rows[ids,13])
+        q[:,:,1]+=rise
+        active.append(q)
+    lines=np.concatenate(active)
+    bounds=lines.mean(axis=1)[:,2]
+    moved=0
+    posts=0
+    piers=0
+    # Keep a separate pier line under each rail. Re-station the original
+    # uprights either side of the fairway and transfer their heads to the
+    # new sloping soffit. Cross-check the alignment, not just the count.
+    for kind,rows,foot in other:
+        ids=np.flatnonzero(mask(foot))
+        if not len(ids):continue
+        if kind==3:
+            rows[ids,7]+=vertical(foot[ids,0])
+            posts+=len(ids)
+            continue
+        for i in ids:
+            if np.hypot(rows[i,0],rows[i,8])<=1.:continue
+            x,y,z=foot[i]
+            if abs(x)>331.:continue
+            track=lines[(bounds< -21.4)==(z< -21.4)]
+            ordered=track.reshape(-1,3)
+            ordered=ordered[np.argsort(ordered[:,0])]
+            if -61.<x<105.:
+                # Columns originally spaced ~36 m apart are too close for
+                # the 36.6 m clear width once their own diameter is included.
+                target=np.array([-55.,0.,55.,81.,106.])
+                nominal=np.array([-50.,-14.,22.,59.,95.])
+                nearest=np.argmin(abs(nominal-x))
+                if abs(nominal[nearest]-x)>2.:raise ValueError("Rail pier changed")
+                x=float(target[nearest])
+                z=np.interp(x,ordered[:,0],ordered[:,2])
+                new=np.array([x,y,z])
+                shift=((new-foot[i])@site.frame)[::2]*GRID/site.metric
+                chart=centre+(new@site.frame)[::2]*GRID/site.metric
+                if terrain(chart[None,:])[0]>.001:raise ValueError("New dry rail pier")
+                rows[i,[3,11]]+=shift
+                moved+=1
+            target=np.interp(x,ordered[:,0],ordered[:,1])
+            rows[i,5]=target-site.depth-y
+            piers+=1
+    if moved!=10 or piers<20 or posts<6:raise ValueError(("Incomplete Xinglin fixtures",moved,piers,posts))
+    run=np.linalg.norm(lines[:,1,::2]-lines[:,0,::2],axis=1)
+    grade=np.abs(lines[:,1,1]-lines[:,0,1])/np.maximum(run,.001)
+    return {"key":site.key,"segments":len(lines),"piers":piers,"repositioned":moved,
+            "posts":posts,"soffit_m":site.soffit,"grade_max":round(float(grade.max()),5)}
+
+
 def rail_alignment(city:Path,target:Path,site_type,network):
     """Update the chord, clearance, pier head and catenary base as one."""
     raw=bytearray((city/"railways.rls").read_bytes())
@@ -326,6 +410,7 @@ def rail_alignment(city:Path,target:Path,site_type,network):
         results.append({"key":key,"segments":int(active.sum()),"lifted":int((inc.max(axis=1)>1.e-5).sum()),
             "grade_before":before.tolist(),"grade_after":after.tolist(),"posts":posts,"piers":pier,
             "largest_lift":round(float(delta.max()),3),"lowest_change":round(float(delta.min()),3)})
+    results.append(rail_channel(groups,site_type))
     target.write_bytes(raw)
     return results
 

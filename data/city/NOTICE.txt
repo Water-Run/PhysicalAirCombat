@@ -24,7 +24,8 @@ tools/strait_pages.py, tools/county_masks.py, tools/transport_source.py,
 tools/road_network.py, tools/road_surface.py, tools/road_furniture.py
 tools/transport_bake.py, tools/road_levels.py, tools/road_pairs.py,
 tools/road_rivers.py, tools/road_corridors.py, tools/road_bridges.py
-tools/road_county.py and tools/road_lamps.py
+tools/road_county.py, tools/road_channels.py, tools/road_crossings.py
+and tools/road_lamps.py
 documents the transformations. Scope and density are
 limited. Heights, missing buildings and bridge elevations include procedural
 estimates. This scenery is for entertainment, not navigation.

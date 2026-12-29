@@ -433,7 +433,11 @@ class Structure:
         self.result["clearance"].append([pos[0],pos[2],round(float(width),3),round(float(depth),3),self.site.bearing-90.])
 
     def finish(self):
-        getattr(self,self.key)()
+        if hasattr(self,self.key):
+            getattr(self,self.key)()
+        else:
+            from road_crossings import build
+            build(self)
         if len(self.result["paint"])!=len(self.result["hulls"]):
             raise ValueError("Unmatched paint on collision member")
         return self.result

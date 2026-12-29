@@ -20,11 +20,11 @@
     "tagged": 76,
     "bridge_m": 133537.23,
     "decks": 11944,
-    "piers": 2411,
+    "piers": 2334,
     "road_m": 1260629.32,
     "bridge_runs": 328,
     "infill": 15620,
-    "piers_omitted": 559,
+    "piers_omitted": 636,
     "transport_fittings": 553,
     "busway_m": 0.0
   },

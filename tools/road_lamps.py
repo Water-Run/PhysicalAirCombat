@@ -126,13 +126,66 @@ def pairs(points, tree, length):
     return items.row,items.col
 
 
+
+def bridge_clearance(city,lights,tree):
+    """Test both mast and overhanging fixture against the actual bridge hulls."""
+    from civic_geometry import scales
+    path=city/"bridge-markers.json"
+    if not path.exists():
+        raise ValueError("Cook bridge-markers.json before fitting road lights")
+    keep=np.ones(len(lights),bool)
+    for site in json.loads(path.read_text("utf8"))["sites"]:
+        delta,ratio=offsets(site["lon"],site["lat"],*scales(site["lat"]))
+        body=np.asarray(site["hulls"],dtype=float)
+        body[:,:,1]+=float(site["base"])
+        centre=body.mean(axis=1)
+        extent=np.max(np.linalg.norm((body[:,:,::2]-centre[:,None,::2])*ratio,axis=2),axis=1)
+        candidates=tree.query_ball_point(centre[:,::2]*ratio+delta,extent+2.79)
+        sizes=np.asarray([len(q) for q in candidates])
+        if not sizes.sum():continue
+        ids=np.repeat(np.arange(len(body)),sizes)
+        lamp=np.concatenate(candidates).astype(int)
+        # Six half-spaces, with an outward normal independent of winding.
+        planes=[]
+        for axis in range(3):
+            a,b,c=(1<<((axis+j)%3) for j in (0,1,2))
+            for side in (0,a):
+                p=body[:,side]
+                u,v=body[:,side|b]-p,body[:,side|c]-p
+                n=np.cross(u,v)
+                n/=np.maximum(1.e-6,np.linalg.norm(n,axis=1)[:,None])
+                n*=np.sign(np.sum(n*(p-centre),axis=1))[:,None]
+                planes.append((p[ids],n[ids]))
+        origin=lights[lamp][:,[0,2,1]].copy()
+        origin[:,::2]=(origin[:,::2]-delta)/ratio
+        origin[:,1]+=.48
+        top=origin.copy()
+        top[:,1]+=lights[lamp,6]-.48
+        tip=top.copy()
+        tip[:,::2]-=2.03*lights[lamp,4:6]/ratio
+        tip[:,1]+=.43
+        for a,b in ((origin,top),(top,tip)):
+            low=np.zeros(len(ids))
+            high=np.ones(len(ids))
+            for p,n in planes:
+                offset=np.sum(n*(a-p),axis=1)-.24
+                rate=np.sum(n*(b-a),axis=1)
+                crossing=-offset/np.where(np.abs(rate)>.00001,rate,1.)
+                low=np.where(rate<-.00001,np.maximum(low,crossing),low)
+                high=np.where(rate>.00001,np.minimum(high,crossing),high)
+                high[(np.abs(rate)<=.00001)&(offset>0.)]=-1.
+            keep[lamp[low<=high]]=False
+    return keep
+
+
 def prune(city,keys,lights):
     # Use the post, rather than the original lane centre, as the test
     # point. This removes masts through overpasses, duplicate carriageways
     # or buildings. Connected highway joints are checked across districts.
     tree=cKDTree(lights[:,:2])
-    keep=np.ones(len(lights),bool)
+    keep=bridge_clearance(city,lights,tree)
     n0=len(lights)
+    print(n0-int(keep.sum()),"fittings intercepted a civic structure",flush=True)
     for i,key in enumerate(keys):
         raw=np.fromfile(city/(key+".blocks"),dtype="<f4",offset=40).reshape(-1,10)
         raw=raw[raw[:,9]!=2.]

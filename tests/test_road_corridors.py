@@ -162,6 +162,73 @@ class Transport(unittest.TestCase):
             self.assertGreater(track[key]["posts"],95)
             self.assertLessEqual(track[key]["grade_after"][2],.091,key)
 
+    def test_xiangan_water_gaps(self):
+        from road_bridges import Structure
+        from road_channels import ROUTE, frame, section
+        markers=json_at(CITY/"bridge-markers.json")["sites"]
+        supports={item["key"]:item["supports"] for item in markers if "supports" in item}
+        self.assertEqual(sorted(j for group in supports.values() for j in group),list(range(36)))
+        bays=np.diff(ROUTE[:,0])
+        self.assertEqual((len(bays),int((bays==90.).sum()),int((bays==150.).sum())),(35,33,2))
+        site=next(r for r in SITES if r.key=="xiangan")
+        bridge=Structure(CITY,site)
+        axis=frame(site)
+        soffits=[]
+        for i,station in enumerate(axis):
+            nearby=axis[min(i+1,35)]-axis[max(i-1,0)]
+            q,_,half=section(bridge,station,nearby)
+            self.assertGreater(half,13.)
+            soffits.append(q[1])
+        np.testing.assert_allclose(np.array(soffits)[[7,16,28]],[26.8,38.8,21.3],atol=.05)
+        # The three constraints must meet over their common approaches,
+        # with no vertical step or artificial dip between shipping channels.
+        self.assertGreaterEqual(min(np.diff(soffits[7:17])),-.07)
+        self.assertLessEqual(max(np.diff(soffits[16:29])),.07)
+        centre=bridge.centre.mean(axis=1)
+        delta=bridge.centre[:,1]-bridge.centre[:,0]
+        cover=np.interp(centre[:,0],axis[:,0],axis[:,2])
+        use=(np.abs(centre[:,2]-cover)<21.)&(centre[:,0]>axis[0,0])&(centre[:,0]<axis[-1,0])
+        self.assertGreater(int(use.sum()),500)
+        slope=np.abs(delta[use,1])/np.linalg.norm(delta[use,::2],axis=1)
+        self.assertLess(float(np.max(slope)),.048)
+
+    def test_xinglin_rail(self):
+        from road_pairs import _spatial,_in_zone
+        site=next(r for r in SITES if r.key=="xinglin")
+        tracks=[]
+        piers=[]
+        with (CITY/"railways.rls").open("rb") as f:
+            label,pages=struct.unpack("<4sI",f.read(8))
+            self.assertEqual(label,b"RR02")
+            for _ in range(pages):
+                x,z,flags,n=struct.unpack("<iiII",f.read(16))
+                kind=flags&7
+                if kind not in (1,2) or abs((x+.5)*4000.-(site.lon-119.)*100120.)>3500. or abs((z+.5)*4000.-(26.-site.lat)*110790.)>3500.:
+                    f.seek(n*64,1)
+                    continue
+                rows=np.fromfile(f,"<f4",count=n*16).reshape(-1,16)
+                q=_in_zone(_spatial(rows,x,z),site)
+                use=(abs(q[:,0,0])<126.)&(q[:,0,2]>-33.)&(q[:,0,2]<-12.)
+                if kind==1:tracks.extend(q[use])
+                if kind==2:
+                    p=q[:,0].copy()
+                    p[:,1]+=rows[:,5]
+                    piers.extend(p[use])
+        tracks=np.array(tracks)
+        piers=np.array(piers)
+        self.assertGreaterEqual(len(tracks),10)
+        self.assertEqual(len(piers),14)
+        for side in (-1.,1.):
+            cols=piers[(piers[:,2]+21.4)*side>0.]
+            under=cols[np.abs(cols[:,0])<60.]
+            np.testing.assert_allclose(np.sort(under[:,0]),[-55.,0.,55.],atol=.01)
+            np.testing.assert_allclose(under[:,1],11.717,atol=.005)
+            for p in under:
+                a,b=tracks[:,0],tracks[:,1]
+                u=np.clip((p[0]-a[:,0])/(b[:,0]-a[:,0]),0.,1.)
+                predicted=a+(b-a)*u[:,None]-np.array([0.,1.09,0.])
+                self.assertLess(np.linalg.norm(predicted-p,axis=1).min(),.008)
+
     def test_bank_connections(self):
         import hashlib
         from road_corridors import offsets

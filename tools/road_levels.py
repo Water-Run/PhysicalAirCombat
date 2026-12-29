@@ -89,6 +89,34 @@ SITES = (
              (-273.,273.), (-243.,243.), 60.04, 3.4, 23.),
     Crossing("qingzhou", "青洲闽江大桥", 25.98844,119.47061,133.2,
              (-301.,301.), (-268.,268.), 46., 2.7, 19.),
+    Crossing("kuipu", "魁浦大桥", 26.026889, 119.373984, 31.05,
+             (-254., 254.), (-72., 72.), 29.1, 2.52, 16.5, 2350.),
+    Crossing("sanjiang", "三江口大桥", 26.0002306, 119.4297845, 55.85,
+             (-242., 242.), (-78., 78.), 36.93, 3.72, 18., 2880.),
+    Crossing("youxizhou", "尤溪洲大桥", 26.052673, 119.282935, 32.65,
+             (-162., 162.), (-59., 59.), 14.32, 2.39, 15.4, 1450.),
+    Crossing("fuzhou_jiefang", "解放大桥", 26.0526402, 119.3070865, -28.666,
+             (-162., 162.), (-26., 26.), 11.2, 1.22, 10., 690.),
+    Crossing("minjiang", "闽江大桥", 26.053816, 119.316145, -3.01,
+             (-129., 129.), (-17., 17.), 12.13, 1.42, 11., 810.),
+    Crossing("jinshan", "金山大桥", 26.0612644, 119.2669099, -136.27,
+             (-164., 164.), (-33., 33.), 14.1, 1.85, 17., 1190.),
+    Crossing("xiazhang_north", "厦漳大桥北汊", 24.4270407, 117.9554768, 154.86,
+             (-703., 703.), (-178., 178.), 60.893, 3.31, 19., 3090.),
+    Crossing("xiazhang_south", "厦漳大桥南汊", 24.4022007, 117.9681954, 164.59,
+             (-282., 282.), (-92., 92.), 43.82, 2.8, 19., 1330.),
+    Crossing("xinglin", "杏林大桥", 24.560251, 118.08358, 115.14,
+             (-67., 67.), (-40., 40.), 14.29, 1.91, 14., 1600.),
+    Crossing("jimei", "集美大桥", 24.573, 118.12549, 139.5,
+             (-135., 135.), (-80., 80.), 20.67, 2.5, 21., 1810.),
+    Crossing("xiamen", "厦门大桥", 24.55944, 118.097479, 134.7,
+             (-67., 67.), (-38., 38.), 11., 1.72, 15., 1240.),
+    Crossing("xiangan", "翔安大桥", 24.5627356, 118.1743291, 47.258,
+             (-153., 153.), (-99., 99.), 38.8, 3.5, 22., 2300.),
+    Crossing("xiangan_west", "翔安大桥西通航段", 24.5574424, 118.1679376, 48.09,
+             (-89., 89.), (-55., 55.), 26.8, 3.5, 20., 2080.),
+    Crossing("xiangan_east", "翔安大桥东通航段", 24.5689374, 118.1833739, 63.57,
+             (-89., 89.), (-55., 55.), 21.3, 3.5, 20., 2100.),
 )
 
 
@@ -201,8 +229,13 @@ def fit(city: Path, site: Crossing):
     # surveyed road. Relax only edges touching the adjusted section;
     # unrelated steep terrain and all terminal positions are fixed.
     bound = max(.047, *slopes)
+    # Around a replaced river opening the old deck may already stand
+    # higher than the modelled crest, especially beside a high bank.
+    # Those limbs still meet the new girder and need a smooth grade.
+    replaced = central & np.isfinite(dist[edges]).all(axis=1)
+    replaced &= (cross_section[:,0]>site.opening[0])&(cross_section[:,0]<site.opening[1])
     for _ in range(180):
-        affected = (lift[edges]>1.e-6).any(axis=1)
+        affected = replaced | (lift[edges]>1.e-6).any(axis=1)
         left,right = edges[affected].T
         limit = length[affected]*bound
         desired = nodes[:,1]+lift
@@ -213,10 +246,15 @@ def fit(city: Path, site: Crossing):
         if not adjust.any():break
         np.maximum.at(lift,b[adjust],desired[a[adjust]]-limit[adjust]-nodes[b[adjust],1])
     depth_gain = (site.depth-.937)*np.clip(lift/6., 0., 1.)
+    sea=None
+    if site.key=="xiangan":
+        from road_channels import vertical
+        sea=vertical(site,nodes,cross_section,live,lift,depth_gain)
     lift = lift[edges]
     depth_gain = depth_gain[edges]
     visible = np.isfinite(dist[edges]).all(axis=1)
     free = visible & central & (cross_section[:, 0] > site.opening[0]) & (cross_section[:, 0] < site.opening[1])
+    if sea is not None:free|=visible&sea
     if site.key=="haicang":
         # Leave the support volumes of both measured anchor blocks clear.
         reserve = np.abs(np.abs(cross_section[:, 0])-569.)<34.
@@ -541,6 +579,26 @@ def contact_windows(city,dest,changed):
     return {"roads":roads,"rails":rails}
 
 
+
+def shared_channels(changes):
+    """The east, central and west shipping channels use one approach.
+
+    Per station, the higher of their grade-limited road profiles supplies
+    the deck. Applying displacements incrementally would double a rise
+    and could leave a step where two independently fitted ramps meet.
+    """
+    all_ids,lift,depth,clear=[np.concatenate(q) for q in zip(*changes)]
+    ids,slot=np.unique(all_ids,return_inverse=True)
+    slot=slot.ravel()
+    top=np.zeros((len(ids),2))
+    more=np.zeros_like(top)
+    opening=np.zeros(len(ids),bool)
+    np.maximum.at(top,slot,lift)
+    np.maximum.at(more,slot,depth)
+    np.logical_or.at(opening,slot,clear)
+    return ids,top,more,opening
+
+
 def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
     # Operate on a separate staged directory. The original is the reference
     # for checking precise corner equality across every representation.
@@ -551,12 +609,19 @@ def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
     from road_pairs import paired_network, rail_alignment
     adjustments = defaultdict(list)
     cases = []
+    observations={}
+    paired_channels=defaultdict(list)
     for site in sites:
         changes, summary = fit(city, site)
+        observations[site.key]={key:indices[0] for key,indices in changes.items()}
         for key, patch in changes.items():
-            adjustments[key].append(patch)
+            if site.key in ("xiangan","xiangan_west","xiangan_east"):
+                paired_channels[key].append(patch)
+            else:adjustments[key].append(patch)
         print(json.dumps(summary, ensure_ascii=False),flush=True)
         cases.append(summary)
+    for key,stations in paired_channels.items():
+        adjustments[key].append(shared_channels(stations))
     if report_only:
         return
     dest.mkdir(exist_ok=True, parents=True)
@@ -607,6 +672,16 @@ def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
         by_name[key]["boxes"] -= 2*piers
         removed += piers
         replaced.append(key)
+    # A channel can share one or both approach ramps. Measure the
+    # grade of the finished junction, after merging its constraints.
+    for summary in cases:
+        chosen=observations[summary["key"]]
+        sets=[spans(dest/(key+".spans"))[ids,:24] for key,ids in chosen.items()]
+        if not sets:continue
+        points=np.vstack(sets).reshape(-1,2,4,3)[:,:,:2].mean(axis=2,dtype=float)
+        delta=points[:,1]-points[:,0]
+        grade=np.abs(delta[:,1])/np.maximum(.05,np.linalg.norm(delta[:,::2],axis=1))
+        summary["bank_grade"]=np.round(np.quantile(grade,[.5,.97,1.]),4).tolist()
     transport["piers"] -= removed
     transport["piers_omitted"] += removed
     shutil.copyfile(city/"bridges.batches",dest/"bridges.batches")
