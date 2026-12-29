@@ -22,7 +22,8 @@ var started:=false
 var code:=""
 var rail_clearance:Dictionary={}
 var replaced:Dictionary={}
-var exclude_blocks:Array=[]
+var omitted:=PackedInt32Array()
+var block_count:=0
 var road:ShaderMaterial
 var pages:Array[Dictionary]=[]
 var road_path:=""
@@ -153,12 +154,14 @@ func _blocks(path:String) -> bool:
     if int(replaced.get("count",entries))!=entries:
         push_error("Stale landmark replacements for "+code)
         return false
-    exclude_blocks=rail_clearance.get("skip",[]).duplicate()
+    var exclude_blocks:Array=rail_clearance.get("skip",[]).duplicate()
     for index in replaced.get("skip",[]):
         if index<0 or index>=entries:return false
         var k:=exclude_blocks.bsearch(int(index))
         if k==exclude_blocks.size() or int(exclude_blocks[k])!=int(index):
             exclude_blocks.insert(k,int(index))
+    omitted=PackedInt32Array(exclude_blocks)
+    block_count=entries
     if rail_clearance.get("count",entries)!=entries:
         push_error("Stale rail clearance index for "+code)
         return false
@@ -211,21 +214,7 @@ func buildings(budget:int)->int:
         var page:Dictionary=pending_blocks.pop_back()
         src.seek(40+int(page.first)*40)
         var values:=src.get_buffer(int(page.n)*40).to_float32_array()
-        if not exclude_blocks.is_empty():
-            var skip:Array=exclude_blocks
-            var at:=skip.bsearch(int(page.first))
-            var a:=0
-            var retained:=PackedFloat32Array()
-            while at<skip.size() and int(skip[at])<page.first+page.n:
-                var b:=(int(skip[at])-int(page.first))*10
-                retained.append_array(values.slice(a,b))
-                a=b+10
-                at+=1
-            if a>0:
-                retained.append_array(values.slice(a))
-                values=retained
-        if values.is_empty():continue
-        var packed:PackedFloat32Array=bridge.city_batch(values,not compact)
+        var packed:PackedFloat32Array=bridge.city_batch(values,not compact,code,int(page.first),block_count,omitted)
         if packed.is_empty():continue
         var batch:=MultiMesh.new()
         batch.transform_format=MultiMesh.TRANSFORM_3D

@@ -11,6 +11,9 @@ var uploaded:={}
 
 func setup(detail:Texture2D,reach:float,limits:Array)->void:
     if not bands.is_empty():return
+    # One ridge row. Low-rise houses can slope the roof without a
+    # second render layer or a new instance for every roof.
+    unit.subdivide_depth=1
     wall.shader=WALL
     wall.set_shader_parameter("grain",detail)
     wall.set_shader_parameter("view_range",reach)
@@ -26,7 +29,7 @@ func setup(detail:Texture2D,reach:float,limits:Array)->void:
     for key in uploaded:_upload(key,uploaded[key])
 
 func _upload(key:StringName,value:Variant)->void:
-    if key!=&"wet":wall.set_shader_parameter(key,value)
+    if key not in [&"wet",&"lot_height",&"datum"]:wall.set_shader_parameter(key,value)
     for material in bands:material.set_shader_parameter(key,value)
 
 func set_shared(key:StringName,value:Variant)->void:

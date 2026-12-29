@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/interface.h>
 #include <aircombat/atmosphere.hpp>
+#include <aircombat/housing.hpp>
+#include <godot_cpp/variant/packed_int32_array.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <aircombat/peripherals.hpp>
 #include <aircombat/acoustics.hpp>
@@ -138,6 +140,7 @@ public:
 class FlightAtlas final : public RefCounted {
     GDCLASS(FlightAtlas, RefCounted)
     std::unique_ptr<aircombat::Terrain> atlas;
+    aircombat::housing::Index housing;
     static PackedFloat32Array pack(const std::vector<float>& v){
         PackedFloat32Array a;
         a.resize(v.size());
@@ -150,11 +153,12 @@ protected:
         ClassDB::bind_method(D_METHOD("region","west","south","width","height"), &FlightAtlas::region);
         ClassDB::bind_method(D_METHOD("overview"), &FlightAtlas::overview);
         ClassDB::bind_method(D_METHOD("elevation","latitude","longitude"), &FlightAtlas::elevation);
-        ClassDB::bind_method(D_METHOD("city_batch","data","roof_units"), &FlightAtlas::city_batch);
+        ClassDB::bind_method(D_METHOD("city_batch","data","roof_units","district","first","total","skip"), &FlightAtlas::city_batch);
     }
 public:
     bool open(const String& root){
         try{
+            housing.open(std::string(root.utf8().get_data())+"/city/housing.bin");
             atlas=std::make_unique<aircombat::Terrain>(std::string(root.utf8().get_data())+"/terrain/strait.acd");
             return true;
         }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return false;}
@@ -166,31 +170,49 @@ public:
         return {};
     }
     PackedFloat32Array overview(){return atlas?pack(atlas->coarse()):PackedFloat32Array{};}
-    PackedFloat32Array city_batch(const PackedFloat32Array& rows,bool rooftop) const {
-        // The same ten-float block drives scenery contact and instancing.
-        // Assemble one contiguous buffer instead of thousands of callbacks.
+    PackedFloat32Array city_batch(const PackedFloat32Array& rows,bool rooftop,const String& district,
+                                  int first,int total,const PackedInt32Array& skip) const {
+        // Expand only the visible page. Retain original indices until after
+        // the railway and landmark exclusions, just as for scenery contacts.
         PackedFloat32Array out;
-        if(rows.size()%10 || rows.size()>2000000)return out;
-        auto p=rows.ptr();
+        if(rows.size()%10 || rows.size()>2000000 || first<0 || total<first || rows.size()/10>total-first)return out;
+        const aircombat::housing::Lots* lots=nullptr;
+        try{lots=housing.find(district.utf8().get_data(),total);}
+        catch(const std::exception& e){UtilityFunctions::push_error(e.what());return out;}
+        const auto* p=rows.ptr();
         int n=0;
-        for(int i=0;i<rows.size();i+=10){
-            const int type=int(p[i+9]);
-            if(type==1 || type==3)++n;
-            if(rooftop && type==1 && p[i+4]>34.f)++n;
+        const auto* end=skip.ptr();
+        const auto* omit=end;
+        if(skip.size()){
+            end+=skip.size();
+            omit=std::lower_bound(omit,end,first);
+        }
+        std::vector<aircombat::housing::Block> houses;
+        houses.reserve(rows.size()/10);
+        for(int i=0;i<rows.size()/10;++i){
+            const int index=first+i;
+            if(omit!=end && *omit==index){++omit;continue;}
+            const int type=int(p[10*i+9]);
+            if(type!=1 && type!=3)continue;
+            aircombat::housing::Block block;
+            std::copy_n(p+10*i,10,block.begin());
+            aircombat::housing::emit(block,lots?(*lots)[index]:0,[&](const auto& item){
+                houses.push_back(item);
+                ++n;
+                if(rooftop && type==1 && item[4]>34.f)++n;
+            });
         }
         if(n<=0 || out.resize(n*20)!=OK)return out;
         float* v=out.ptrw();
-        for(int i=0;i<rows.size();i+=10){
-            const auto* item=p+i;
+        for(const auto& item:houses){
             const int type=int(item[9]);
-            if(type!=1 && type!=3)continue;
             const auto x=item[0],z=item[1],h=item[4],w=item[3],d=item[5];
             const auto c=std::cos(item[6]),s=std::sin(item[6]),r=item[8];
             const int style=int(item[7]);
             const float below=type==1?3.2f:0.f;
             const auto emit=[&](float elevation,float width,float height,float depth,int paint,float red,float green,float blue){
                 const float values[]={c*width,0,s*depth,x,0,height,0,elevation,-s*width,0,c*depth,z,
-                    red,green,blue,1.f,width,height,depth,float(paint)};
+                    red,green,blue,r,width,height,depth,float(paint)};
                 std::copy_n(values,20,v);v+=20;
             };
             const float k=.829f+.267f*r;

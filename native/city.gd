@@ -126,6 +126,14 @@ func sync(geo:GEO,air:Dictionary) -> void:
         for key in ["night","extinction","haze"]:road.set_shader_parameter(key,air[key])
         var wet:float=air.surface_wetness.call(geo.lon,geo.lat) if air.has("surface_wetness") else 0.
         road.set_shader_parameter("rain",wet)
+        materials.set_shared(&"known_region",terrain.get("landcover")!=null)
+        if terrain.get("landcover")!=null:
+            materials.set_shared(&"settlement_map",terrain.landcover)
+            materials.set_shared(&"lot_height",terrain.detailed)
+            materials.set_shared(&"datum",geo.alt)
+            materials.set_shared(&"district_base",Vector2(terrain.origin))
+            materials.set_shared(&"district_patch",Vector2(geo.lon-terrain.origin.x,geo.lat-terrain.origin.y))
+            materials.set_shared(&"metres_per_degree",Vector2(geo.east_scale,geo.north_scale))
         materials.sample(tan(deg_to_rad(geo.lat))*.5*PI/(180.*geo.north_scale),air,wet)
     first=false
 

@@ -9,11 +9,18 @@ uniform float wet=0.;
 uniform float fade_start=13000.;
 uniform float fade_end=22400.;
 uniform float convergence;
+uniform sampler2D lot_height : filter_linear,repeat_disable;
+uniform float datum;
 varying vec3 dimensions;
 varying vec3 local;
 varying vec3 axis;
 varying float style;
 #include "res://shaders/residential.gdshaderinc"
+#include "res://shaders/settlement.gdshaderinc"
+varying flat vec3 neighbourhood;
+varying flat float low_home;
+varying flat float ridge_height;
+
 
 
 float frame_edge(vec2 p,vec2 width) {
@@ -24,12 +31,38 @@ float frame_edge(vec2 p,vec2 width) {
 
 void vertex() {
     dimensions=max(vec3(.001),INSTANCE_CUSTOM.rgb);
-    local=(VERTEX+vec3(.5))*dimensions;
     axis=NORMAL;
     style=INSTANCE_CUSTOM.a;
+    neighbourhood=settlement(MODEL_MATRIX[3].xz);
+    float h=dimensions.y-3.2;
+    float finish=COLOR.a;
+    float county=1.-smoothstep(.23,.58,neighbourhood.x);
+    low_home=float(style<.5 && h>2.8 && h<19. && dimensions.x<41. && dimensions.z<32.);
+    float share=(.38+.39*county+.17*neighbourhood.y)*(1.-.62*neighbourhood.z);
+    float gable=low_home*step(finish,share);
+    ridge_height=gable*min(min(.22*dimensions.z,2.67),.247*h);
+    VERTEX.y-=step(.499,VERTEX.y)*abs(VERTEX.z)*2.*ridge_height/dimensions.y;
+    // Reuse the buried bottom face for the lot. Sample the terrain at
+    // each corner. A shallow skirt outside the foundation meets the
+    // door without a separate object or a vertical collision obstacle.
+    bool plot=axis.y<-.49 && style<1.5 && known_region;
+    if(plot){
+        float front=low_home>.5?3.8:5.1;
+        VERTEX.x*=-1.-(4.8+finish*2.6)/dimensions.x;
+        VERTEX.z*=1.+(3.1+front)/dimensions.z;
+        VERTEX.z+=(front-3.1)*.5/dimensions.z;
+        NORMAL=vec3(0.,1.,0.);
+    }
+    local=(VERTEX+vec3(.5))*dimensions;
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
     world.x+=world.x*world.z*convergence;
     float d=length(world.xz);
+    if(plot){
+        vec2 coord=district_patch+world.xz*vec2(1.,-1.)/metres_per_degree;
+        float floor_m=textureLod(lot_height,(coord*900.+.5)/2701.,0.).r;
+        float bias=.047+finish*.018+min(.24,d*.00005);
+        world.y=floor_m-datum+bias-1.5*smoothstep(1610.,2350.,d);
+    }
     float drop=smoothstep(fade_start,fade_end,d);
     world.y-=dot(world.xz,world.xz)/12742000.+drop*(dimensions.y+8.);
     VERTEX=(inverse(MODEL_MATRIX)*vec4(world,1.)).xyz;
@@ -47,9 +80,30 @@ void fragment() {
     float metal=.094;
     // Infill style 1 contains both large offices and apartment slabs.
     // The dimensions never change as the world origin is rebased.
-    float finish=fract(dot(dimensions.xz,vec2(.4357,.639)));
+    float finish=COLOR.a;
     bool homes=style<.5 || (style<1.5 && dimensions.y>17. && finish<.76 && dimensions.z<26.);
-    if(style>5.5){
+    bool paved=axis.y<-.49 && style<1.5 && known_region;
+    if(paved){
+        vec2 offset=abs(local.xz-dimensions.xz*.5)-dimensions.xz*.5;
+        float beyond=max(offset.x,offset.y);
+        vec2 outside=vec2(2.4+1.3*finish,(local.z<0.?3.1:(low_home>.5?3.8:5.1)))-offset;
+        float border=min(outside.x,outside.y);
+        vec2 path=local.xz;
+        vec4 speckle=texture(grain,path/13.);
+        float slabs=frame_edge(path*vec2(1.61,1.27),vec2(.48));
+        float joint=frame_edge(path*vec2(.3,.31),vec2(.496));
+        float grass=step(.54,finish)*smoothstep(.12,.43,border)*(1.-smoothstep(1.46,1.68,border));
+        float entry=1.-smoothstep(1.41,1.73,abs(local.x-dimensions.x*.5));
+        grass*=1.-entry*step(dimensions.z,local.z);
+        vec3 pavers=mix(vec3(.148,.137,.117),vec3(.231,.223,.211),finish);
+        pavers*=.79+.15*slabs+.06*joint;
+        pavers=mix(pavers,vec3(.303,.28,.24),.69*(1.-smoothstep(.045,.17,border)));
+        c=mix(pavers,vec3(.065,.118,.039),grass);
+        c*=.66+.64*speckle.g;
+        c*=.42+.58*smoothstep(.0,2.1,beyond);
+        rough=.924;
+        metal=.0;
+    }else if(style>5.5){
         if(style<6.5){
             // Reflective edge panels on tunnel piers and retaining wings.
             bool upright=dimensions.y>dimensions.z;
@@ -68,6 +122,25 @@ void fragment() {
         float rib=1.-frame_edge(pat,vec2(.451,.489));
         c*=1.-rib*.23*fine;
         if(homes)c=estate_roof(metres,dimensions.xz,finish);
+        if(low_home>.5){
+            float pitched=step(.05,ridge_height);
+            c=village_roof(metres,finish,neighbourhood,pitched);
+            float ridge=1.-smoothstep(.07,.16+fwidth(local.z),abs(local.z-.5*dimensions.z));
+            c*=1.+ridge*pitched*.42;
+            if(pitched>.5){
+                vec3 n=normalize(cross(dFdx(VERTEX),dFdy(VERTEX)));
+                NORMAL=dot(n,VIEW)<0.?-n:n;
+            }
+        }
+    }else if(low_home>.5){
+        float width=abs(axis.x)>.45?dimensions.z:dimensions.x;
+        float level=max(2.1,dimensions.y-3.2-ridge_height);
+        vec2 facade=metres-vec2(0.,3.2);
+        c=courtyard_wall(facade,width,level,finish,neighbourhood,pane);
+        vec2 cell=facade/vec2(3.5,3.25);
+        float chance=room_seed(floor(cell),finish);
+        float sharpness=1.-smoothstep(.26,.81,max(fwidth(cell.x),fwidth(cell.y)));
+        light=vec3(1.,.478,.215)*pane*room_light(night,chance,sharpness,.25,facade,finish)*.185;
     }else if(homes){
         float width=abs(axis.x)>.45?dimensions.z:dimensions.x;
         float h=max(3.,dimensions.y-3.2);
@@ -77,6 +150,9 @@ void fragment() {
         vec2 room=facade/vec2(bay,storey);
         float chance=room_seed(floor(room),finish);
         c=estate_wall(facade,finish,bay,storey,chance,pane);
+        float band=step(.68,fract(metres.x/max(2.9,bay*3.)));
+        float terracotta=(1.-smoothstep(.27,.79,neighbourhood.x))*(.24+.46*band);
+        c=mix(c,c*vec3(1.09,.72,.59),terracotta*fine);
         float room_detail=1.-smoothstep(.24,.88,max(fwidth(room.x),fwidth(room.y)));
         light=mix(vec3(1.,.429,.177),vec3(.58,.814,1.),smoothstep(.855,.98,chance))*
             pane*room_light(night,chance,room_detail,.348,facade,finish)*.182;
@@ -111,7 +187,7 @@ void fragment() {
     c*=.86+.195*grime.r+.048*(grime.a-.5)*fine;
     float sky=clamp(dot(normalize(mat3(INV_VIEW_MATRIX)*VIEW),vec3(0.,-1.,0.)),0.,1.);
     c=mix(c,mix(vec3(.025,.054,.074),vec3(.095,.187,.271),sky),pane);
-    float ao=smoothstep(.0,min(dimensions.y,5.1),local.y);
+    float ao=paved?1.:smoothstep(.0,min(dimensions.y,5.1),local.y);
     float trans=exp(-length(VERTEX)*extinction);
     float visibility=block_visibility(length(VERTEX),night);
     ALBEDO=c*trans*mix(.62,1.,ao)*visibility;
@@ -124,5 +200,6 @@ void fragment() {
     float room=style<1.5?.76:.44;
     vec3 indirect=city*night*room*block_spill(length(VERTEX),lobby)*(.65+.69*grime.g);
     if(roof)indirect*=.57;
+    if(paved)indirect*=.29;
     EMISSION=(light*1.81+indirect)*trans*visibility+haze*(1.-trans);
 }

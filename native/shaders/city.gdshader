@@ -12,12 +12,15 @@ varying float seed;
 varying float up;
 varying float drop;
 #include "res://shaders/residential.gdshaderinc"
+#include "res://shaders/settlement.gdshaderinc"
+varying vec3 neighbourhood;
 
 void vertex(){
     vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.0)).xyz;
     float shift=world.x*world.z*convergence;
     VERTEX.x+=shift/MODEL_MATRIX[0].x;
     world.x+=shift;
+    neighbourhood=settlement(world.xz);
     style=UV2.x;
     seed=UV2.y;
     up=step(.53,NORMAL.y);
@@ -46,6 +49,10 @@ void fragment(){
         if(seed<.168)color=vec3(.126,.194,.247);
         if(seed>.804)color=vec3(.304,.125,.077);
         color*=.817+inside(UV/3.81,vec2(.47,.475))*.183;
+        if(style<.5){
+            float vernacular=1.-smoothstep(.17,.55,neighbourhood.x);
+            color=mix(color,village_roof(UV,seed,neighbourhood,1.),vernacular*.89);
+        }
     }else{
         float ledge=inside(grid+vec2(.0,.41),vec2(.488,.055));
         float glass=inside(grid,vec2(.309,.303));
@@ -66,6 +73,8 @@ void fragment(){
         float glass_lighting=mix(.56,occupied,room_detail);
         if(style<.5) {
             color=estate_wall(UV,seed,2.67+seed*.924,3.17,glass_lighting,glass);
+            float region=neighbourhood.y*(1.-smoothstep(.18,.76,neighbourhood.x));
+            color*=mix(vec3(1.),vec3(1.12,.785,.63),region*seed);
         }
         color*=1.-ledge*.24;
         color=mix(color,mix(vec3(.026,.046,.061),vec3(.107,.148,.196),glass_lighting),glass);

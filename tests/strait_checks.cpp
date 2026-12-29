@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/scenery.hpp>
+#include <aircombat/housing.hpp>
 #include <json.hpp>
 #include <algorithm>
 #include <array>
@@ -217,7 +218,10 @@ void objects(const std::string& root){
     const Json cleared=Json::parse(std::ifstream(city+"rail-clearance.json"));
     std::vector<SkinCell> hits;
     std::array<unsigned,4> tested{};
-    unsigned decks=0,island=0;
+    unsigned decks=0,island=0,houses=0,resized=0;
+    const Json landmarks=Json::parse(std::ifstream(city+"landmarks.json")).at("zones");
+    housing::Index archive;
+    archive.open(city+"housing.bin");
     for(const auto& district:registry){
         const std::string key=district.at("key");
         if(key.starts_with("tw"))++island;
@@ -236,13 +240,37 @@ void objects(const std::string& root){
             if(record.contains("covers"))
                 for(const auto& roof:record.at("covers"))omit.insert(roof.at(0).get<unsigned>());
         }
+        if(landmarks.contains(key))
+            for(unsigned k:landmarks.at(key).at("skip"))omit.insert(k);
+        const auto* lots=archive.find(key,count);
+        bool checked_addition=false,checked_height=false;
         std::array<bool,4> sampled{};
         for(unsigned index=0;index<count;++index){
             const auto q=get<std::array<float,10>>(blocks);
             const int type=int(q[9]);
             require(type>=0 && type<=3,"District material "+key);
-            if(type==2 || (type==3 && q[7]>5.5f) || sampled[type] || omit.contains(index))continue;
-            const auto position=point(q[0],q[2]+q[4]*.5,q[1]);
+            const uint8_t code=lots?(*lots)[index]:0;
+            if(code)require(type==1 && q[7]<1.5,"Housing code applied to non-residential block");
+            if(type==2 || (type==3 && q[7]>5.5f) || omit.contains(index))continue;
+            if(code && ((!checked_addition && code>=16) || (!checked_height && (code&15)))){
+                unsigned j=0;
+                housing::emit(q,code,[&](const auto& row){
+                    require(row[4]<=q[4] && row[4]>=3.,"Roof beyond original approach limit");
+                    if(j++==0 && !(code&15))return;
+                    const auto roof=point(row[0],row[2]+row[4]-.02,row[1]);
+                    world.nearby(roof,.06,hits);
+                    require(std::any_of(hits.begin(),hits.end(),[](const auto& cell){
+                        const auto& b=cell.bounds;
+                        return b.part==int(SolidKind::infill) && std::hypot(b.center.x,b.center.z)<.02 &&
+                            std::abs(b.center.y+b.half.y-.02)<.015;
+                    }),"Roof contact mismatch "+key+" record "+std::to_string(index));
+                    if(j>1){++houses;checked_addition=true;}
+                    else {++resized;checked_height=true;}
+                });
+            }
+            if(sampled[type])continue;
+            const auto height=(code&15)?std::min(q[4],.9f+3.16f*(code&15)):q[4];
+            const auto position=point(q[0],q[2]+height*.5,q[1]);
             world.nearby(position,.10,hits);
             const auto kind=type==0?SolidKind::footprint:type==1?SolidKind::infill:SolidKind::pier;
             require(std::any_of(hits.begin(),hits.end(),[&](const auto& cell){
@@ -251,7 +279,7 @@ void objects(const std::string& root){
             }),"Collision missing at "+key+" record "+std::to_string(index));
             sampled[type]=true;
             ++tested[type];
-            if(sampled[0] && sampled[1] && sampled[3])break;
+
         }
         std::ifstream spans(city+key+".spans",std::ios::binary);
         const auto n=records(spans,"SP01");
@@ -269,6 +297,8 @@ void objects(const std::string& root){
     }
     std::cout<<"districts="<<registry.size()<<" Taiwan="<<island<<" footprints="<<tested[0]
              <<" infill="<<tested[1]<<" pier="<<tested[3]<<" deck="<<decks<<'\n';
+    std::cout<<"new homes="<<houses<<" adjusted roofs="<<resized<<'\n';
+    require(houses>500 && resized>200,"Missing residential contact data");
     require(island==233 && decks>200 && tested[0]>200 && tested[1]>200,"Incomplete strait coverage");
 }
 }

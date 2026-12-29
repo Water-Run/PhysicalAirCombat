@@ -48,3 +48,9 @@ bus platforms and vertical clearances are simplified game geometry.
 
 The independent flight simulation software is licensed under GPL-3.0-or-later.
 Satellite imagery and the terrain height grid are credited separately.
+
+The separate housing.bin (BH01) neighbourhood codes refine procedural
+infill only. See tools/housing.py for reproduction, including tests against
+the OSM street, track and footprint layers. The local built-up fractions
+and height checks use the sources in ../surface/NOTICE.txt and
+../terrain/NOTICE.txt. These estimated lots do not constitute a survey.

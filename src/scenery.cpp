@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/scenery.hpp>
+#include <aircombat/housing.hpp>
 #include "civic_solids.hpp"
 #include <json.hpp>
 #include <algorithm>
@@ -54,6 +55,7 @@ struct Tile {
 };
 struct Sector {
     std::string path;
+    const housing::Lots* lots=nullptr;
     double lat=0.,lon=0.,width=0.,depth=0.,east=100000.,north=110800.;
     double pitch=1600.;
     unsigned original_count=0;
@@ -69,6 +71,7 @@ struct Sector {
         ready=true;
         if(!map || !data)return;
         const auto n=header(data,"BL01");
+        if(lots && lots->size()!=n)throw std::runtime_error("Stale residential archive");
         if(original_count && original_count!=n)throw std::runtime_error("Stale rail clearance data");
         lon=get<double>(data);lat=get<double>(data);east=get<double>(data);north=get<double>(data);
         const auto step=header(map,"CX01"),count=get<uint32_t>(map);
@@ -83,7 +86,7 @@ struct Sector {
                 throw std::runtime_error("Invalid city page bounds");
             float top=h;
             for(const auto& [index,height]:canopies)if(index>=first && index-first<num)top=std::max(top,height);
-            tiles[(x+1000)*4096+z+1000].layers.push_back({first,num,top,radius});
+            tiles[(x+1000)*4096+z+1000].layers.push_back({first,num,top,radius+(lots?14.:0.)});
             (void)tier;
         }
         std::ifstream bank(path+".spans",std::ios::binary);
@@ -101,36 +104,33 @@ struct Sector {
     }
     void read(Tile& tile){
         std::ifstream source(path+".blocks",std::ios::binary);
+        std::vector<Record> raw;
         for(const auto& batch:tile.layers){
-            const auto position=tile.records.size();
-            tile.records.resize(position+batch.count);
+            raw.resize(batch.count);
             source.seekg(40+std::streamoff(batch.first)*40);
-            if(!source.read(reinterpret_cast<char*>(tile.records.data()+position),std::streamsize(batch.count)*40))
+            if(!source.read(reinterpret_cast<char*>(raw.data()),std::streamsize(batch.count)*40))
                 throw std::runtime_error("Invalid scenery chunk");
             for(const auto& [index,height]:canopies){
                 if(index<batch.first || index-batch.first>=batch.count)continue;
-                auto& roof=tile.records[position+index-batch.first];
+                auto& roof=raw[index-batch.first];
                 if(roof[9]!=0.)throw std::runtime_error("Invalid station canopy");
                 roof[2]=height-1.35f;roof[4]=1.35f;roof[9]=4.;
             }
             auto omit=std::lower_bound(rail_clearance.begin(),rail_clearance.end(),batch.first);
             auto cut=std::lower_bound(landmark_clearance.begin(),landmark_clearance.end(),batch.first);
-            if((omit!=rail_clearance.end() && *omit<batch.first+batch.count) ||
-               (cut!=landmark_clearance.end() && *cut<batch.first+batch.count)){
-                auto dst=position;
-                for(unsigned i=0;i<batch.count;++i){
-                    bool skip=false;
-                    if(cut!=landmark_clearance.end() && *cut==batch.first+i){
-                        ++cut;
-                        skip=true;
-                    }
-                    if(omit!=rail_clearance.end() && *omit==batch.first+i){
-                        if(tile.records[position+i][9]!=1.)throw std::runtime_error("Unexpected measured rail exclusion");
-                        ++omit;skip=true;
-                    }
-                    if(!skip)tile.records[dst++]=tile.records[position+i];
+            for(unsigned i=0;i<batch.count;++i){
+                const auto index=batch.first+i;
+                bool skip=false;
+                if(cut!=landmark_clearance.end() && *cut==index){
+                    ++cut;
+                    skip=true;
                 }
-                tile.records.resize(dst);
+                if(omit!=rail_clearance.end() && *omit==index){
+                    if(raw[i][9]!=1.)throw std::runtime_error("Unexpected measured rail exclusion");
+                    ++omit;skip=true;
+                }
+                if(!skip)housing::emit(raw[i],lots?(*lots)[index]:0,
+                    [&](const Record& row){tile.records.push_back(row);});
             }
         }
     }
@@ -301,6 +301,7 @@ struct Scenery::Impl {
     std::unordered_map<int,std::vector<unsigned>> nearby_zones;
     RailIndex railway;
     detail::CivicSolids civic;
+    housing::Index housing_index;
     std::vector<SkinCell> fixtures;
     Geo threshold;
     struct Neighbours {
@@ -324,12 +325,14 @@ struct Scenery::Impl {
         std::ifstream file(directory+"districts.json");
         if(!file)return;
         auto registry=json::parse(file);
+        housing_index.open(directory+"housing.bin");
         for(const auto& entry:registry){
             const std::string name=entry.at("key").get<std::string>();
             if(name.size()>55 || name.find_first_not_of("abcdefghijklmnopqrstuvwxyz0123456789_-")!=std::string::npos)
                 throw std::runtime_error("Invalid city ID");
             auto& zone=zones.emplace_back();
             zone.lat=entry.at("lat");zone.lon=entry.at("lon");zone.path=directory+name;
+            zone.lots=housing_index.find(name,entry.value("boxes",0u));
             zone.width=entry.at("width");zone.depth=entry.at("height");
             if(!(zone.lon>=115. && zone.lon<125. && zone.lat>=21. && zone.lat<29. &&
                  zone.width>0. && zone.width<=100000. && zone.depth>0. && zone.depth<=100000.))
