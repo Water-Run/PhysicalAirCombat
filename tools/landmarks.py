@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Cook regional landmark geometry and its exact replacement table.
+
+Run from a clean checkout with python tools/landmarks.py --check.
+Derived geodata retain the OpenStreetMap attribution and ODbL terms used
+by the municipal archive. No live query, screen image or local GIS cache
+is needed to regenerate the two files.
+"""
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+from math import cos, floor, sin
+from pathlib import Path
+import struct
+import tempfile
+import zlib
+
+import numpy as np
+import shapely as sp
+
+from civic_geometry import CITY, Site, scales
+from civic_sites import catalogue
+
+
+def rectangles(rows):
+    cx,cz,w,d,angle=[rows[:,i].astype('f8') for i in (0,1,3,5,6)]
+    dx=(w[:,None]*np.array([-.5,.5,.5,-.5]))
+    dz=(d[:,None]*np.array([-.5,-.5,.5,.5]))
+    c=np.cos(angle)[:,None]
+    s=np.sin(angle)[:,None]
+    return sp.polygons(np.stack((cx[:,None]+dx*c+dz*s,cz[:,None]-dx*s+dz*c),axis=-1))
+
+
+def excluded_faces(code,rows,removed):
+    """Resolve measured mesh triangles once offline, never per draw call.
+
+    A seed is unique inside a wall page, not necessarily in the whole
+    region. Reject an ambiguous match and a stale source archive.
+    """
+    by_tile={}
+    for i in removed:
+        a=rows[i]
+        if a[9]!=0:continue
+        tile=(floor(float(a[0])/2000.),floor(float(a[1])/2000.))
+        by_tile.setdefault(tile,set()).add(float(a[8]))
+    if not by_tile:return {}
+    runs={}
+    with (CITY/f"{code}.walls").open('rb') as file:
+        magic,count=struct.unpack('<4sI',file.read(8))
+        if magic!=b'WL01':raise ValueError(code+' wall header')
+        for _ in range(count):
+            x,z,nv,ni,raw,size=struct.unpack('<ii4I',file.read(24))
+            key=(x,z)
+            if key not in by_tile:
+                file.seek(size,1)
+                continue
+            payload=zlib.decompress(file.read(size))
+            if len(payload)!=raw or raw!=40*nv+4*ni:
+                raise ValueError(code+' wall sizes')
+            flags=np.frombuffer(payload,dtype='<f4',offset=nv*32,count=nv*2).reshape(nv,2)[:,1]
+            indices=np.frombuffer(payload,dtype='<u4',offset=nv*40,count=ni)
+            requested=by_tile.pop(key)
+            selected=np.isin(flags,np.asarray(list(requested),dtype='<f4'))
+            if set(float(v) for v in np.unique(flags[selected]))!=requested:
+                raise ValueError(f"Unmatched wall at {code} {key}")
+            delete=selected[indices]
+            if not np.all(delete[0::3]==delete[1::3]) or not np.all(delete[1::3]==delete[2::3]):
+                raise ValueError("Mixed wall face")
+            ends=np.flatnonzero(np.diff(np.r_[False,delete,False].astype('i1'))).tolist()
+            if any(v%3 for v in ends):raise ValueError("Misaligned wall cut")
+            runs[f"{x},{z}"]=[nv,ni,size,ends]
+    if by_tile:raise ValueError(f"{code} missing wall page {list(by_tile)}")
+    return runs
+
+
+def bridge_masks():
+    # Bridge geometry is authored separately. Include the bases and
+    # anchorages in the same visual and contact exclusion transaction.
+    source=CITY/"bridge-markers.json"
+    if not source.exists():return []
+    rows=json.loads(source.read_text("utf8"))["sites"]
+    result=[]
+    for row in rows:
+        if not row.get("clearance"):continue
+        s=Site("bridge_"+row["key"],"",row["lat"],row["lon"],base=0.)
+        for x,z,w,d,yaw in row["clearance"]:
+            with s.at(x,0.,z,yaw):s.clearance(0,0,w,d)
+        result.append(s)
+    return result
+
+
+def exclusion(sites):
+    sites=[*sites,*bridge_masks()]
+    districts=json.loads((CITY/"districts.json").read_text('utf8'))
+    out={}
+    for row in districts:
+        key=row["key"]
+        e,n=scales(row["lat"])
+        near=[s for s in sites if s.mask and
+              abs((s.lon-row["lon"])*e)<row["width"]*.5+2500 and
+              abs((s.lat-row["lat"])*n)<row["height"]*.5+2500]
+        if not near:continue
+        with (CITY/(key+".blocks")).open('rb') as file:
+            magic,count,lon,lat,e,n=struct.unpack("<4sI4d",file.read(40))
+            if magic!=b'BL01':raise ValueError("Missing city block data")
+            rows=np.frombuffer(file.read(),'<f4').reshape(count,10)
+        removed=set()
+        for site in near:
+            x=(site.lon-lon)*e
+            z=(lat-site.lat)*n
+            masks=[]
+            for poly in site.mask:
+                points=np.array(poly.exterior.coords)*[e/site.east,n/site.north]+[x,z]
+                masks.append(sp.Polygon(points))
+            area=sp.union_all(masks)
+            x0,z0,x1,z1=area.bounds
+            dx=(rows[:,3]+rows[:,5])*.5
+            idx=np.flatnonzero((rows[:,9]<=1)&(rows[:,0]+dx>=x0)&(rows[:,0]-dx<=x1)&
+                              (rows[:,1]+dx>=z0)&(rows[:,1]-dx<=z1))
+            if not len(idx):continue
+            candidates=rectangles(rows[idx])
+            overlap=sp.area(sp.intersection(candidates,area))
+            share=overlap/np.maximum(.1,sp.area(candidates))
+            # Protect existing neighbouring buildings. Remove an estimate
+            # if it encroaches, or the old surveyed proxy replaced here.
+            threshold=.006 if site.key.startswith("bridge_") else np.where(rows[idx,9]==1,.024,.29)
+            picked=idx[(share>threshold) | sp.contains_xy(area,rows[idx,0],rows[idx,1])]
+            removed.update(int(i) for i in picked)
+        if not removed:continue
+        indices=sorted(removed)
+        out[key]=dict(count=count,skip=indices,
+                      walls=excluded_faces(key,rows,indices))
+    return out
+
+
+def bake(target:Path,selected=None):
+    sites=catalogue(selected)
+    if not sites or len({s.key for s in sites})!=len(sites):
+        raise ValueError("Missing or duplicate landmarks")
+    manifest=dict(format=1,credit="© OpenStreetMap contributors · ODbL 1.0",
+                  zones=exclusion(sites),sites=[])
+    target.mkdir(parents=True,exist_ok=True)
+    binary=target/"landmarks.lmk"
+    with binary.open('wb') as stream:
+        stream.write(b'LM01')
+        for site in sites:
+            row=site.dump(stream)
+            print(f"{site.key:24s} {len(site.high.indices)//3:7d} / {len(site.low.indices)//3:6d} triangles, "
+                  f"{len(site.blocks):5d} solids, top {row['top']:4d} m")
+            manifest['sites'].append(row)
+    manifest['bytes']=binary.stat().st_size
+    manifest['sha256']=hashlib.sha256(binary.read_bytes()).hexdigest()
+    (target/"landmarks.json").write_text(json.dumps(manifest,ensure_ascii=False,
+                                                   sort_keys=True,separators=(',',':'))+'\n',
+                                        encoding="utf8",newline="\n")
+    print(len(sites),"sites,",sum(len(v["skip"]) for v in manifest["zones"].values()),
+          "superseded blocks,",manifest["bytes"],"bytes")
+
+
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--check",action="store_true")
+    p.add_argument("--out",type=Path,default=CITY)
+    args=p.parse_args()
+    with tempfile.TemporaryDirectory() as root:
+        dest=Path(root)
+        bake(dest)
+        if not args.check:args.out.mkdir(parents=True,exist_ok=True)
+        for name in ('landmarks.lmk','landmarks.json'):
+            cooked=(dest/name).read_bytes()
+            path=args.out/name
+            if args.check:
+                if not path.is_file() or path.read_bytes()!=cooked:
+                    raise SystemExit(f"{name} differs from the current cook")
+            else:path.write_bytes(cooked)
+
+
+if __name__=="__main__":
+    main()

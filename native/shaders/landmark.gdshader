@@ -1,0 +1,177 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+shader_type spatial;
+render_mode cull_disabled,diffuse_burley,specular_schlick_ggx;
+
+uniform sampler2D detailed:filter_linear,repeat_disable;
+uniform sampler2D grain:filter_linear_mipmap_anisotropic,repeat_enable;
+uniform vec2 bed_phase;
+uniform vec2 scales;
+uniform vec2 patch;
+uniform float origin_height;
+uniform float latitude_factor;
+uniform float rim=80.;
+uniform float stride=8.;
+uniform vec3 haze=vec3(.56,.65,.71);
+uniform float extinction=.000025;
+uniform float night;
+uniform float wet;
+varying flat float code;
+varying flat float seed;
+varying vec3 pos;
+varying vec3 coating;
+
+#include "res://shaders/residential.gdshaderinc"
+
+float bed_sample(vec2 p){
+    vec2 geo=vec2(p.x,-p.y)/scales;
+    geo.x*=1.+latitude_factor*geo.y;
+    return max(0.,textureLod(detailed,((patch+geo)*900.+.5)/2701.,0.).r);
+}
+
+float floor_height(vec2 p,float width){
+    vec2 f=fract((p+bed_phase)/width);
+    vec2 left=p-f*width;
+    vec2 dx=vec2(width,0.);
+    float a=bed_sample(left);
+    float b=bed_sample(left+dx);
+    float c=bed_sample(left+dx.yx);
+    float d=bed_sample(left+vec2(width));
+    return a+(b-a)*f.x+(c-a)*f.y+(a-b-c+d)*max(0.,f.x+f.y-1.);
+}
+
+void vertex(){
+    vec3 world=(MODEL_MATRIX*vec4(VERTEX,1.)).xyz;
+    float shift=world.x*world.z*latitude_factor/scales.y;
+    world.x+=shift;
+    VERTEX.x+=shift;
+    code=UV2.x;
+    seed=UV2.y;
+    pos=VERTEX;
+    coating=pow(max(COLOR.rgb,vec3(.02)),vec3(2.2));
+    if(code>=10. && code<18.){
+        // Ground paint follows the same LOD triangles as the road mesh.
+        // Rigid roofs, bridges and buildings keep their surveyed datum.
+        float distance_m=max(abs(world.x),abs(world.z));
+        float width=stride*exp2(max(0.,ceil(log2(max(.001,distance_m/(stride*rim))))));
+        float blend=smoothstep(.735,1.,distance_m/(width*rim));
+        float height=floor_height(world.xz,width);
+        if(blend>.0)height=mix(height,floor_height(world.xz,width*2.),blend);
+        VERTEX.y+=height-MODEL_MATRIX[3].y-origin_height+min(.51,distance_m*.000067);
+    }
+    VERTEX.y-=dot(world.xz,world.xz)/12742000.;
+}
+
+float panels(vec2 p,vec2 width){
+    vec2 d=max(fwidth(p)*.52,vec2(.002));
+    float lod=1.-smoothstep(.15,.8,max(d.x,d.y));
+    return mix(4.*width.x*width.y,estate_rect(fract(p)-.5,width,min(d,vec2(.43))),lod);
+}
+
+void fragment(){
+    if(!FRONT_FACING)NORMAL=-NORMAL;
+    float range_m=length(VERTEX);
+    float fine=1.-smoothstep(140.,1240.,range_m);
+    vec4 dirt=texture(grain,UV/18.7);
+    vec3 c=coating;
+    float rough=.742;
+    float metal=.036;
+    float shine=0.;
+    vec3 light=vec3(0.);
+    int mat=int(code+.5);
+    float glass=0.;
+    vec2 p=UV;
+    if(mat==1 || mat==7 || mat==4 || mat==20){
+        // Office curtain walls, large hall glazing and stone window bays.
+        bool hall=mat==7;
+        vec2 step_m=mat==4?vec2(2.8,3.68):hall?vec2(2.71,5.62):vec2(1.68,4.);
+        vec2 grid=p/step_m;
+        float resolution=1.-smoothstep(.14,.74,max(fwidth(grid.x),fwidth(grid.y)));
+        float occupancy=room_seed(floor(grid*vec2(mat==1?.33:1.,1.)),seed);
+        vec3 tint=c;
+        if(mat==20){
+            c=estate_wall(p,seed,3.23,3.17,occupancy,glass);
+            tint=vec3(.137,.187,.238);
+        }else{
+            glass=panels(grid,mat==4?vec2(.287,.343):vec2(.478,hall?.481:.434));
+            if(mat==4)tint=vec3(.088,.116,.137);
+            else c*=mat==1?1.31:1.68;
+        }
+        float sky=clamp(dot(normalize(mat3(INV_VIEW_MATRIX)*VIEW),vec3(0.,-1.,0.)),0.,1.);
+        float sky_mix=clamp(.27+sky*.68+(.5-dirt.a)*.06,.1,1.);
+        vec3 reflection=mix(vec3(.026,.052,.067),tint,sky_mix);
+        reflection*=.91+.15*mix(.52,occupancy,resolution);
+        c=mix(c,reflection,glass);
+        rough=mix(.5,.137,glass);
+        metal=.23;
+        shine=.434;
+        vec3 fixture=mix(vec3(1.,.547,.216),vec3(.598,.789,1.),smoothstep(.62,.985,occupancy));
+        light+=glass*fixture*room_light(night,occupancy,resolution,hall?.636:.364,p,seed)*.271;
+    }else if(mat==2 || mat==8 || mat==19){
+        vec2 size=mat==2?vec2(.211,.324):(mat==8?vec2(.565,.227):vec2(1.25,.587));
+        vec2 rows=p/size;
+        rows.x+=.5*mod(floor(rows.y),2.);
+        float emboss=panels(rows,vec2(.476,.449));
+        c*=.72+.31*emboss;
+        if(mat==2)rough=.41;
+    }else if(mat==3 || mat==23){
+        float rib=panels(p/vec2(.842,5.7),vec2(.463,.487));
+        c*=.712+.29*rib;
+        metal=mat==23?.32:.148;
+        rough=mat==23?.382:.577;
+    }else if(mat==5 || mat==6 || mat==21 || mat==22){
+        // LED cladding, architectural line lights, sign letters and beacons.
+        float watts=mat==21?1.37:(mat==5?.65:1.94);
+        light=c*watts*smoothstep(.012,.71,night);
+        if(mat==22)light+=c*.15;
+        rough=.33;
+    }else if(mat==9){
+        c*=.76+.491*dirt.r;
+        rough=.968;
+    }else if(mat==11){
+        c*=.653+.613*dirt.g+.133*texture(grain,p/4.5).b;
+    }else if(mat==12){
+        c=mix(c,vec3(.157,.335,.408),dirt.b*.43);
+        rough=.142;
+        shine=.5;
+    }else if(mat==10 || mat==13){
+        vec2 tiles=p/(mat==10?vec2(4.,4.):vec2(1.51,1.07));
+        c*=.864+.142*panels(tiles,vec2(.49,.49));
+    }else if(mat==15){
+        c*=.81+.17*smoothstep(.42,.58,abs(fract(p.y/10.)-.5)*2.);
+    }else if(mat==16){
+        c*=.75+.28*dirt.b;
+    }else if(mat==17){
+        float stripe=panels(p/vec2(11.,2.79),vec2(.237,.021));
+        c=mix(c,vec3(.81,.81,.776),stripe*fine*.83);
+        vec2 lane=fract(p/vec2(20.,34.))-.5;
+        light+=vec3(.095,.061,.023)*night*exp(-dot(lane,lane)*11.);
+    }else if(mat==18){
+        c*=.29+.819*panels(p/vec2(3.8,.312),vec2(.49,.352));
+        rough=.473;
+        metal=.385;
+    }else if(mat==24){
+        c*=.87+.14*panels(p/vec2(3.5,3.425),vec2(.48,.484));
+    }else if(mat==26){
+        vec2 shop=p/vec2(3.16,4.64);
+        float pane=panels(shop,vec2(.471,.38));
+        float band=panels(shop+vec2(.0,.231),vec2(.499,.092));
+        float accent=room_seed(floor(shop*vec2(.28,1.)),seed);
+        c=mix(vec3(.413,.417,.421),c*.404,pane);
+        vec3 tint=mix(vec3(.416,.89,1.),vec3(1.,.714,.458),accent);
+        c=mix(c,tint*.266,band*.51);
+        light=night*tint*(.061*pane+.149*band)*(.41+.53*accent);
+        metal=.24;
+        rough=.32;
+    }else if(mat==27){
+        c*=.72+.44*dirt.g;
+    }else if(mat==25){
+        c*=.74+.27*panels(p/vec2(.671,.671),vec2(.45,.457));
+    }
+    c*=.91+.129*dirt.r+.04*fine*(dirt.a-.5);
+    float trans=exp(-range_m*extinction)*block_visibility(range_m,night);
+    ALBEDO=c*trans*mix(1.,.831,wet);
+    EMISSION=trans*(light+c*night*.069)+(1.-trans)*haze;
+    ROUGHNESS=clamp(rough-.21*wet,.115,.995);
+    METALLIC=metal;
+    SPECULAR=.307+shine;
+}

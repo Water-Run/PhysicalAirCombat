@@ -199,10 +199,10 @@ static func rerun_step(sim:RefCounted,row:Dictionary,archive:=false)->Dictionary
     var result:Variant=JSON.parse_string(sim.exchange(JSON.stringify(req,"",false,true)))
     return result if result is Dictionary else {"ok":false,"error":"复算响应无效"}
 
-func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary,members:="")->void:
+func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary,members:="",frozen:Dictionary={})->void:
     if not running or int(frame.tick)<=last_tick:return
     last_tick=int(frame.tick)
-    var fields:={}
+    var fields:=frozen
     var shards:PackedFloat32Array=frame.get("shards",PackedFloat32Array())
     if physics!=null:
         fields[int(frame.slot)]=physics.skin_field(int(frame.slot))

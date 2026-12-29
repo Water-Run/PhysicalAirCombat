@@ -23,6 +23,9 @@ AC_API int ac_skin_field(void* session,int slot,float* destination,int floats);
 // Optional split view of an archive packet. Both UTF-8 strings are
 // owned by this session and expire on its next request. Null if absent.
 AC_API const char* ac_recorded_frame(void* session,const char* input,const char** members);
+// IDs in the latest recorded frame, owner first, then visible peers in
+// rendering order. Query with a null destination before copying.
+AC_API int ac_recorded_slots(void* session,int* destination,int capacity);
 AC_API void ac_close(void* session);
 
 #ifdef __cplusplus

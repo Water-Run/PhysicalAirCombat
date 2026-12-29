@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/scenery.hpp>
+#include "civic_solids.hpp"
 #include <json.hpp>
 #include <algorithm>
 #include <bit>
@@ -56,7 +57,7 @@ struct Sector {
     double lat=0.,lon=0.,width=0.,depth=0.,east=100000.,north=110800.;
     double pitch=1600.;
     unsigned original_count=0;
-    std::vector<uint32_t> rail_clearance;
+    std::vector<uint32_t> rail_clearance,landmark_clearance;
     std::unordered_map<uint32_t,float> canopies;
     bool ready=false;
     unsigned long long last_use=0;
@@ -113,13 +114,21 @@ struct Sector {
                 roof[2]=height-1.35f;roof[4]=1.35f;roof[9]=4.;
             }
             auto omit=std::lower_bound(rail_clearance.begin(),rail_clearance.end(),batch.first);
-            if(omit!=rail_clearance.end() && *omit<batch.first+batch.count){
+            auto cut=std::lower_bound(landmark_clearance.begin(),landmark_clearance.end(),batch.first);
+            if((omit!=rail_clearance.end() && *omit<batch.first+batch.count) ||
+               (cut!=landmark_clearance.end() && *cut<batch.first+batch.count)){
                 auto dst=position;
                 for(unsigned i=0;i<batch.count;++i){
+                    bool skip=false;
+                    if(cut!=landmark_clearance.end() && *cut==batch.first+i){
+                        ++cut;
+                        skip=true;
+                    }
                     if(omit!=rail_clearance.end() && *omit==batch.first+i){
                         if(tile.records[position+i][9]!=1.)throw std::runtime_error("Unexpected measured rail exclusion");
-                        ++omit;
-                    }else tile.records[dst++]=tile.records[position+i];
+                        ++omit;skip=true;
+                    }
+                    if(!skip)tile.records[dst++]=tile.records[position+i];
                 }
                 tile.records.resize(dst);
             }
@@ -169,10 +178,16 @@ struct Sector {
             auto it=spans.find((i+1000)*4096+k+1000);
             if(it==spans.end())continue;
             for(const auto& d:it->second){
+                // Some long box girders are deeper than two metres. Use
+                // the true SP01 soffit and rail at both ends, including
+                // the wearing surface used by the narrow-phase sweep.
+                constexpr double wearing=.066;
+                const double bottom=std::min({d[7],d[10],d[19],d[22]})+wearing;
+                const double top=std::max({d[1],d[4],d[13],d[16]})+wearing+d[24];
                 if(std::abs(d[0]-x)>nearby || std::abs(d[2]-z)>nearby ||
-                   (std::max(d[1],d[13])+range+2.<point.alt || std::min(d[1],d[13])-range-2.>point.alt))continue;
+                   top+range<point.alt || bottom-range>point.alt)continue;
                 std::array<Vec,8> corners;
-                for(int j=0;j<8;++j)corners[j]=Vec{d[j*3],d[j*3+1]+.066,d[j*3+2]}-eye;
+                for(int j=0;j<8;++j)corners[j]=Vec{d[j*3],d[j*3+1]+wearing,d[j*3+2]}-eye;
                 for(auto& cell:Scenery::bridge(corners,d[24]))if(includes(cell,{},range))out.push_back(cell);
             }
         }
@@ -285,6 +300,7 @@ struct Scenery::Impl {
     // a query within 1 km. Keep original ordering for coincident surfaces.
     std::unordered_map<int,std::vector<unsigned>> nearby_zones;
     RailIndex railway;
+    detail::CivicSolids civic;
     std::vector<SkinCell> fixtures;
     Geo threshold;
     struct Neighbours {
@@ -301,6 +317,7 @@ struct Scenery::Impl {
         fixtures=Scenery::airport(airfield);
         const auto directory=root+"/../city/";
         railway.open(directory+"railways.rls");
+        const auto replaced=civic.open(directory);
         json exclusions=json::object();
         std::ifstream clear(directory+"rail-clearance.json");
         if(clear && !railway.pages.empty())exclusions=json::parse(clear);
@@ -321,9 +338,20 @@ struct Scenery::Impl {
             for(int i=int(std::floor((zone.lon-dx)*4));i<=std::floor((zone.lon+dx)*4);++i)
             for(int j=int(std::floor((zone.lat-dz)*4));j<=std::floor((zone.lat+dz)*4);++j)
                 nearby_zones[i*4096+j].push_back(static_cast<unsigned>(zones.size()-1));
+            if(replaced.contains(name)){
+                const auto& mask=replaced.at(name);
+                zone.original_count=mask.at("count").get<unsigned>();
+                zone.landmark_clearance=mask.at("skip").get<std::vector<uint32_t>>();
+                const auto& skip=zone.landmark_clearance;
+                if(!std::is_sorted(skip.begin(),skip.end()) || (!skip.empty() && skip.back()>=zone.original_count))
+                    throw std::runtime_error("Invalid landmark clearance index");
+            }
             if(exclusions.contains(name)){
                 const auto& skipped=exclusions.at(name);
-                zone.original_count=skipped.at("count").get<unsigned>();
+                const auto count=skipped.at("count").get<unsigned>();
+                if(zone.original_count && zone.original_count!=count)
+                    throw std::runtime_error("Inconsistent building replacement tables");
+                zone.original_count=count;
                 if(skipped.contains("covers"))for(const auto& roof:skipped.at("covers"))
                     zone.canopies.emplace(roof.at(0).get<unsigned>(),roof.at(2).get<float>());
                 zone.rail_clearance=skipped.at("skip").get<std::vector<uint32_t>>();
@@ -394,6 +422,7 @@ void Scenery::nearby(Geo center,double range,std::vector<SkinCell>& out){
     auto& scene=*impl_;
     ++scene.stamp;
     scene.railway.collect(center,range,out,scene.stamp);
+    scene.civic.collect(center,range,out);
     const auto d=Vec::between(scene.threshold,center);
     if(std::abs(d.y)<range+42. && d.squared()<36.e6){
         for(const auto& fixture:scene.fixtures)if(includes(fixture,d,range)){

@@ -495,6 +495,8 @@ void Structure::module(int id,int parent,Vec center,Vec half) {
         }
     }
     solid_elements(id);
+    const unsigned last=static_cast<unsigned>(links_.size());
+    ranges_.push_back({ranges_.empty()?0u:ranges_.back().end,last,last,id});
     if(parent<0)return;
     // At each inboard attachment, connect three non-collinear neighbours.
     // Their independent plastic elongation permits twisting before release.
@@ -517,6 +519,7 @@ void Structure::module(int id,int parent,Vec center,Vec half) {
         // of parallel links alone leaves a free rotation about the seam.
         for(int j:{0,4,10,16})join(node,near[j].second,id,true);
     }
+    ranges_.back().end=static_cast<unsigned>(links_.size());
 }
 void Structure::join(int a,int b,int part,bool joint) {
     const double len=(nodes_[a].base-nodes_[b].base).length();
@@ -1229,33 +1232,35 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
         }
         for(auto& c:links_){c.accumulated=0;c.shear={};}
         for(auto& solid:solids_)solid.lambda=0.;
-        for(int pass=0;pass<iterations;++pass) {
-            // Alternate order to avoid a permanent directional solver bias.
-            const bool reverse=pass%2!=0;
-            for(int index=0;index<int(links_.size());++index) {
-                auto& c=links_[reverse?int(links_.size())-index-1:index];
-                if(c.broken || parts_[c.part].detached)continue;
-                auto& a=nodes_[c.a];auto& b=nodes_[c.b];
-                if(!a.connected || !b.connected)continue;
-                const double w=a.inv_mass+b.inv_mass;
-                if(w<=0.)continue;
-                const Vec d=a.pos-b.pos;
-                const double length=d.length();
-                if(length<1.e-9)continue;
-                const double softening=c.softening();
-                const double alpha=c.compliance*inv_h2*softening;
-                const double dl=(c.rest-length-alpha*c.accumulated)/(w+alpha);
-                c.accumulated+=dl;
-                const double shear_alpha=c.transverse*inv_h2*softening;
-                const Vec relative=d-c.set;
-                const Vec transverse=relative-c.tangent*c.tangent.dot(relative);
-                const Vec shear=-(transverse+c.shear*shear_alpha)/(w+shear_alpha);
-                c.shear+=shear;
-                const Vec correction=d*(dl/length)+shear;
-                a.pos+=correction*a.inv_mass;
-                b.pos-=correction*b.inv_mass;
+        if(!project_batches(inv_h2,iterations,awake)){
+            for(int pass=0;pass<iterations;++pass) {
+                // Alternate order to avoid a permanent directional solver bias.
+                const bool reverse=pass%2!=0;
+                for(int index=0;index<int(links_.size());++index) {
+                    auto& c=links_[reverse?int(links_.size())-index-1:index];
+                    if(c.broken || parts_[c.part].detached)continue;
+                    auto& a=nodes_[c.a];auto& b=nodes_[c.b];
+                    if(!a.connected || !b.connected)continue;
+                    const double w=a.inv_mass+b.inv_mass;
+                    if(w<=0.)continue;
+                    const Vec d=a.pos-b.pos;
+                    const double length=d.length();
+                    if(length<1.e-9)continue;
+                    const double softening=c.softening();
+                    const double alpha=c.compliance*inv_h2*softening;
+                    const double dl=(c.rest-length-alpha*c.accumulated)/(w+alpha);
+                    c.accumulated+=dl;
+                    const double shear_alpha=c.transverse*inv_h2*softening;
+                    const Vec relative=d-c.set;
+                    const Vec transverse=relative-c.tangent*c.tangent.dot(relative);
+                    const Vec shear=-(transverse+c.shear*shear_alpha)/(w+shear_alpha);
+                    c.shear+=shear;
+                    const Vec correction=d*(dl/length)+shear;
+                    a.pos+=correction*a.inv_mass;
+                    b.pos-=correction*b.inv_mass;
+                }
+                if(pass+1==iterations || (awake && pass%3==1))volume_projection(inv_h2,pass+1==iterations);
             }
-            if(pass+1==iterations || (awake && pass%3==1))volume_projection(inv_h2,pass+1==iterations);
         }
         // The free body has individual patch loads in place of the
         // whole-aircraft moment closure. Recover the reaction at each

@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "frame_jobs.hpp"
 #include <aircombat/gear.hpp>
 #include <aircombat/interface.h>
 #include <aircombat/flight.hpp>
 #include <json.hpp>
 #include <algorithm>
 #include <cmath>
+#include <charconv>
+#include <string_view>
 #include <cstdlib>
 #include <cstring>
 #include <memory>
@@ -535,28 +538,121 @@ json instruments(const AircraftSlot& a) {
     };
 }
 
+// The archive path is written once and almost never inspected while
+// flying. Build scalar rows directly rather than allocating and destroying
+// hundreds of independent std::map nodes per physics step. Keep the regular
+// inspection API on the same field declarations.
+class RowWriter {
+    std::string& out;
+    void key(std::string_view name){
+        if(out.back()!='{')out+=',';
+        out+='"';out+=name;out+="\":";
+    }
+    template<class T> void number(T v){
+        char buffer[48];
+        const auto result=std::to_chars(buffer,buffer+sizeof(buffer),v);
+        if(result.ec!=std::errc{})throw std::runtime_error("Frame number out of range");
+        out.append(buffer,result.ptr);
+    }
+public:
+    explicit RowWriter(std::string& text):out(text){out+='{';}
+    ~RowWriter(){out+='}';}
+    RowWriter(const RowWriter&)=delete;
+    void put(const char* name,double value){key(name);number(value);}
+    void put(const char* name,int value){key(name);number(value);}
+    void put(const char* name,bool value){key(name);out+=value?"true":"false";}
+    void put(const char* name,Vec v){
+        key(name);out+='[';
+        number(rounded(v.x));out+=',';number(rounded(v.y));out+=',';number(rounded(v.z));out+=']';
+    }
+    void put(const char* name,Geo v){
+        key(name);out+='[';
+        number(rounded(v.lat,1.e8));out+=',';number(rounded(v.lon,1.e8));out+=',';number(rounded(v.alt,1.e3));out+=']';
+    }
+    template<class Emit> void equipment(Emit emit){
+        key("equipment");out+='{';
+        emit([&](const auto& unit,double health){
+            if(out.back()!='{')out+=',';
+            out+=json(std::string(unit.fit->key)).dump();
+            out+=':';
+            RowWriter field(out);
+            field.put("health",health);
+            field.put("center",unit.fit->center);
+            field.put("half",unit.fit->half);
+        });
+        out+='}';
+    }
+};
+
+struct RowObject {
+    json& row;
+    template<class T> void put(const char* name,T value){row[name]=value;}
+    void put(const char* name,Vec value){row[name]=vector(value);}
+    void put(const char* name,Geo value){row[name]=location(value);}
+    template<class Emit> void equipment(Emit emit){
+        auto& children=row["equipment"]=json::object();
+        emit([&](const auto& unit,double health){
+            auto& field=children[unit.fit->key];
+            field["health"]=health;
+            field["center"]=vector(unit.fit->center);
+            field["half"]=vector(unit.fit->half);
+        });
+    }
+};
+
+template<class Row>
+void member_fields(Row& row,const AircraftSlot& a,int i){
+    const auto& p=a.structure.part(i);
+    row.put("id",i);
+    row.put("parent",int(p.parent));
+    row.put("health",rounded(a.structure.section_health(i)));
+    row.put("lostSkin",rounded(a.structure.missing(i)));
+    row.put("plastic",rounded(p.plastic_loss,1.e6));
+    row.put("detached",p.detached);
+    row.put("fire",rounded(p.fire));
+    row.put("fatigue",rounded(p.fatigue,10000.));
+    row.put("mass",rounded(p.mass,10.));
+    row.put("mount",rounded(p.mount));
+    row.put("stress",rounded(p.stress,10000.));
+    row.put("cycles",rounded(a.structure.cycle_damage(i),1.e7));
+    row.put("volumetric",rounded(a.structure.max_strain(i),1.e6));
+    row.put("voids",int(a.structure.volume(i).lost));
+    row.put("payload",rounded(p.payload));
+    row.put("peakG",rounded(a.peak_load[i]));
+    row.put("water",rounded(a.water.fill[i]));
+    row.put("load",p.applied_load);
+    row.put("airForce",p.air_force);
+    row.put("airMoment",p.air_moment);
+    row.put("airflow",p.incident);
+    row.put("rootRatio",rounded(p.bending_ratio));
+    row.put("center",p.center);
+    row.put("half",p.half);
+    if(i==Keel || i==Nose || i==Tail)row.put("frameShearJ",rounded(p.frame_shear_j,100.));
+    row.equipment([&](auto emit){
+        for(const auto& unit:a.structure.installed())if(unit.fit->carrier==i)
+            emit(unit,p.detached?0.:rounded(unit.health,10000.));
+    });
+}
+
 json inspect_components(const AircraftSlot& a){
     json rows=json::array();
-    for(int i=0;i<part_count;++i){
-        const auto& p=a.structure.part(i);
-        if(!p.active)continue;
-        auto row=json{{"id",i},{"parent",p.parent},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},{"plastic",rounded(p.plastic_loss,1.e6)},
-            {"detached",p.detached},{"fire",rounded(p.fire)},{"fatigue",rounded(p.fatigue,10000.)},
-            {"mass",rounded(p.mass,10.)},{"mount",rounded(p.mount)},{"stress",rounded(p.stress,10000.)},
-            {"cycles",rounded(a.structure.cycle_damage(i),1.e7)},{"volumetric",rounded(a.structure.max_strain(i),1.e6)},
-            {"voids",a.structure.volume(i).lost},
-            {"payload",rounded(p.payload)},{"peakG",rounded(a.peak_load[i])},{"water",rounded(a.water.fill[i])},
-            {"load",vector(p.applied_load)},{"airForce",vector(p.air_force)},{"airMoment",vector(p.air_moment)},
-            {"airflow",vector(p.incident)},{"rootRatio",rounded(p.bending_ratio)},{"center",vector(p.center)},{"half",vector(p.half)}};
-        if(i==Keel || i==Nose || i==Tail)row["frameShearJ"]=rounded(p.frame_shear_j,100.);
-        auto& children=row["equipment"]=json::object();
-        for(const auto& unit:a.structure.installed())if(unit.fit->carrier==i){
-            children[unit.fit->key]={{"health",p.detached?0.:rounded(unit.health,10000.)},
-                {"center",vector(unit.fit->center)},{"half",vector(unit.fit->half)}};
-        }
-        rows.push_back(std::move(row));
+    for(int i=0;i<part_count;++i)if(a.structure.part(i).active){
+        RowObject row{rows.emplace_back(json::object())};
+        member_fields(row,a,i);
     }
     return rows;
+}
+
+void encode_components(const AircraftSlot& a,std::string& result){
+    result.clear();
+    result.reserve(16384);
+    result+='[';
+    for(int i=0;i<part_count;++i)if(a.structure.part(i).active){
+        if(result.size()>1)result+=',';
+        RowWriter row(result);
+        member_fields(row,a,i);
+    }
+    result+=']';
 }
 
 json surface_meter(const SurfaceWork& work){
@@ -614,10 +710,12 @@ json event_json(const FlightEvent& e,double dt,const World& world){
     return result;
 }
 
-json view(World& w,int id,bool director,int since,FragmentView& visible,bool remote=false,std::vector<double>* sites=nullptr) {
+// Keep the regular JSON API and split local recorder on the exact same
+// builders. Each worker owns a different JSON tree. Visibility, terrain,
+// packet-side effect buffers and contact ordering stay on the session thread.
+void flight_readings(json& frame,World& w,int id){
     const auto& a=w.at(id);
-    json frame{{"ok",true},{"tick",w.tick},{"hz",w.hz},{"slot",a.id},{"own",pose(a,true,remote)},{"state",instruments(a)},
-               {"objective",w.objective},{"practice",location(w.practice)},{"hit",w.practice_hit}};
+    frame["state"]=instruments(a);
     frame["state"]["time"]=rounded(w.time(),1000000.);
     frame["state"]["environmentTime"]=rounded(w.time()*w.mission.environment_rate,10000.);
     frame["state"]["lifeHours"]=rounded(a.hours_at_start+w.time()/3600.);
@@ -686,6 +784,10 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
         {"cover",rounded(gust.cover)},{"density",rounded(gust.condensate)},{"convection",rounded(gust.convection)},
         {"rain",rounded(gust.rain)},{"msl",rounded(gust.pressure_hpa)},{"shear",rounded(gust.shear)},
         {"wingWindDelta",rounded(2.*gust.shear)},{"cooling",rounded(gust.cooling)}};
+    frame["state"]["surgeHeatJ"]=rounded(a.systems.state().surge_heat_j);
+}
+void flight_visuals(json& frame,World& w,int id,bool remote){
+    frame["own"]=pose(w.at(id),true,remote);
     if(!w.wake.parcels.empty()){
         auto& plumes=frame["plumes"]=json::array();
         for(const auto& gas:w.wake.parcels){
@@ -706,7 +808,16 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
                 {"age",rounded((w.tick-flash.tick-flash.fraction)*w.step_dt,1.e5)}});
         }
     }
-    frame["state"]["surgeHeatJ"]=rounded(a.systems.state().surge_heat_j);
+}
+
+json view(World& w,int id,bool director,int since,FragmentView& visible,bool remote=false,std::vector<double>* sites=nullptr,bool split=false) {
+    const auto& a=w.at(id);
+    json frame{{"ok",true},{"tick",w.tick},{"hz",w.hz},{"slot",a.id},
+               {"objective",w.objective},{"practice",location(w.practice)},{"hit",w.practice_hit}};
+    if(!split){
+        flight_readings(frame,w,id);
+        flight_visuals(frame,w,id,remote);
+    }
     auto& peers=frame["peers"]=json::array();
     auto& debris=frame["debris"]=json::array();
     auto& objects=frame["objects"]=json::array();
@@ -886,6 +997,54 @@ struct Session {
     FragmentView visible;
     std::vector<double> sites;
     std::string result,record_members;
+    std::vector<int> record_slots;
+    std::unique_ptr<FrameWorkers> encoders;
+    bool encoded=false;
+
+    FrameWorkers* workers(){
+        if(!encoders){
+            const unsigned cores=std::thread::hardware_concurrency();
+            // A single aircraft benefits most from one independent
+            // component writer. Let the Godot pool handle decoding and
+            // compression. More actors add separate pose and state jobs.
+            unsigned count=cores>=8 && world && world->slots.size()>1?3:cores>=4?1:0;
+            if(const char* mode=std::getenv("PAC_FRAME_WORKERS"))
+                if(mode[0]>='0' && mode[0]<='3' && !mode[1])count=unsigned(mode[0]-'0');
+            encoders=std::make_unique<FrameWorkers>(count);
+        }
+        return encoders.get();
+    }
+    void encode_frame(World& w,int id,bool director,int since,bool pack){
+        std::string measurements,visuals;
+        workers()->run([&](unsigned lane){
+            if(lane==0){
+                encode_components(w.at(id),record_members);
+            }else if(lane==1){
+                json state;
+                flight_readings(state,w,id);
+                measurements=state.dump();
+            }else if(lane==2){
+                json model;
+                flight_visuals(model,w,id,false);
+                visuals=model.dump();
+            }else{
+                auto rest=view(w,id,director,since,visible,false,pack?&sites:nullptr,true);
+                record_slots.clear();
+                record_slots.push_back(id);
+                for(const auto& peer:rest.at("peers"))record_slots.push_back(peer.at("slot").get<int>());
+                result=rest.dump();
+            }
+        });
+        // All three objects have at least one fixed key. Join only at
+        // their outer braces, never search for delimiters in string data.
+        result.reserve(result.size()+measurements.size()+visuals.size());
+        result.back()=',';
+        result.append(measurements,1,measurements.size()-2);
+        result+=',';
+        result.append(visuals,1);
+        encoded=true;
+    }
+
     explicit Session(const std::string& root):model_root(root+"/fdm"),terrain(root+"/terrain/strait.acd"){}
 
     json exercise(const json& request){
@@ -979,7 +1138,8 @@ struct Session {
         return out;
     }
 
-    json process(const json& request) {
+    json process(const json& request,bool recording) {
+        encoded=false;
         visible.slot=-1;
         sites.clear();
         if(!request.is_object())throw std::invalid_argument("Expected request object");
@@ -1129,6 +1289,10 @@ struct Session {
             w.set_control(id,Control(integer(request.at("mode"),0,2)));
         } else if(op!="observe")throw std::invalid_argument("Unsupported operation");
         const bool pack=op=="frame" && request.value("packedDebris",false);
+        if(recording && op=="frame" && request.value("archive",false)){
+            encode_frame(w,id,request.value("director",false),since,pack);
+            return nullptr;
+        }
         auto snapshot=view(w,id,request.value("director",false),since,visible,op=="observe",pack?&sites:nullptr);
         if(op=="frame" && request.value("archive",false))snapshot["members"]=inspect_components(a);
         return snapshot;
@@ -1159,6 +1323,15 @@ extern "C" AC_API int ac_skin_field(void* opaque,int slot,float* dst,int floats)
     if(dst && floats>=n)object->structure.field(dst,object->flight);
     return n;
 }
+extern "C" AC_API int ac_recorded_slots(void* opaque,int* dst,int capacity){
+    auto* s=static_cast<aircombat::Session*>(opaque);
+    if(!s || !s->encoded)return 0;
+    const int count=int(s->record_slots.size());
+    if(!dst)return count;
+    if(capacity<count)return 0;
+    std::copy(s->record_slots.begin(),s->record_slots.end(),dst);
+    return count;
+}
 extern "C" AC_API int ac_burn_sites(void* opaque,double* dst,int capacity){
     const auto* session=static_cast<const aircombat::Session*>(opaque);
     if(!session)return 0;
@@ -1182,10 +1355,15 @@ static const char* dispatch_frame(void* opaque,const char* input,const char** me
     if(members)*members=nullptr;
     auto* session=static_cast<aircombat::Session*>(opaque);
     if(!session || !input)return "{\"ok\":false,\"error\":\"Invalid simulator handle\"}";
+    session->encoded=false;
     try {
         if(std::strlen(input)>65536)throw std::invalid_argument("Oversized request");
         auto parsed=nlohmann::json::parse(input);
-        auto reply=session->process(parsed);
+        auto reply=session->process(parsed,members!=nullptr);
+        if(members && session->encoded){
+            *members=session->record_members.c_str();
+            return session->result.c_str();
+        }
         if(members && reply.contains("members")){
             // Rendering needs the current pose, not every archive-only
             // stress / wear entry. Never send these through the scene

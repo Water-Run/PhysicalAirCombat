@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 from pathlib import Path
+import ctypes
+import os
+from unittest.mock import patch
 import json
 import math
 import subprocess
@@ -30,6 +33,50 @@ class Contract(unittest.TestCase):
     @classmethod
     def tearDownClass(cls):
         cls.sim.close()
+
+    def test_parallel_tape_is_the_same_world(self):
+        # Compare the entire decoded tree including optional groups.
+        # Each session is single-owner and takes exactly the same steps.
+        cfg = dict(aircraft="MiG-29A", physicsHz=480, weather=4, runway=0,
+                   seed=29, weatherSeed=29, scenario=4, wingman="F-5A")
+        inputs = [
+            {"op":"frame","steps":i,"archive":True,"packedDebris":True,
+             "axes":{"throttle":.74,"roll":.06},"director":bool(i%2)}
+            for i in (1, 6, 11, 16, 24)
+        ]
+        self.sim.start(**cfg)
+        reference = [self.sim.request(**request) for request in inputs]
+        for workers in (0, 1, 3):
+            with self.subTest(workers=workers), patch.dict(os.environ, PAC_FRAME_WORKERS=str(workers)), Simulator(DLL) as probe:
+                probe.start(**cfg)
+                slots = probe.lib.ac_recorded_slots
+                slots.argtypes = [ctypes.c_void_p, ctypes.POINTER(ctypes.c_int), ctypes.c_int]
+                slots.restype = ctypes.c_int
+                recorded = probe.lib.ac_recorded_frame
+                recorded.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.POINTER(ctypes.c_char_p)]
+                recorded.restype = ctypes.c_char_p
+                separate = ctypes.c_char_p()
+                def sample(data):
+                    result = json.loads(recorded(probe.handle, data, ctypes.byref(separate)))
+                    if separate.value:
+                        self.assertNotIn("members", result)
+                        result["members"] = json.loads(separate.value)
+                        count = slots(probe.handle, None, 0)
+                        visible = (ctypes.c_int * count)()
+                        self.assertGreater(count, 0)
+                        self.assertEqual(slots(probe.handle, visible, count - 1), 0)
+                        self.assertEqual(slots(probe.handle, visible, count), count)
+                        self.assertEqual(list(visible), [result["slot"]] + [a["slot"] for a in result["peers"]])
+                    else:
+                        self.assertEqual(slots(probe.handle, None, 0), 0)
+                    return result
+                for request, expected in zip(inputs, reference):
+                    self.assertEqual(sample(json.dumps(request).encode()), expected)
+                self.assertFalse(sample(b"{")["ok"])
+                self.assertIsNone(separate.value)
+                last = sample(b'{"op":"frame","steps":1}')
+                self.assertNotIn("members", last)
+                self.assertEqual(last["tick"], reference[-1]["tick"] + 1)
 
     def test_air_exercise_slots_and_starts(self):
         cfg = dict(aircraft="F-20", wingman="F-5A", opponent="J-8I", opposingWingman="F-CK-1A",

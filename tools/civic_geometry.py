@@ -1,0 +1,367 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Metric, local construction tools for authored landmarks.
+
+X runs east, Y up, Z south. Angles in the site plan run from east toward
+south. Each building's surfaces and physical envelope share this transform.
+The cook needs only the game's own terrain and municipal data.
+"""
+from __future__ import annotations
+
+from contextlib import contextmanager
+from functools import lru_cache
+import json
+from math import ceil, cos, floor, hypot, pi, radians, sin, sqrt, tau
+from pathlib import Path
+import struct
+import zlib
+import numpy as np
+import shapely as sp
+
+ROOT = Path(__file__).resolve().parents[1]
+CITY = ROOT / "data/city"
+ATLAS = ROOT / "data/terrain/strait.acd"
+
+# Surface codes interpreted in native/shaders/landmark.gdshader.
+PLAIN, OFFICE, TILE, ROOF, WINDOW, SCREEN, LAMP, GLASS, BRICK, TREE = range(10)
+COURT, LAWN, WATER, PAVING, MARK, FIELD, TRACK, LANE = range(10,18)
+LOUVRE, STONE, RESIDENCE, SIGN, BEACON, CANOPY, WALL, GRID = range(18,26)
+
+
+def scales(lat):
+    q = 1. - .00669437999014*sin(radians(lat))**2
+    a = 6378137.*radians(1.) / sqrt(q)
+    return a*cos(radians(lat)), a*(1.-.00669437999014)/q
+
+
+@lru_cache(maxsize=10)
+def tile(lat, lon):
+    """Decode a local ACD1 page, including literal jumps and ocean spans."""
+    with ATLAS.open("rb") as f:
+        magic, west, south, nx, ny, r, _ = struct.unpack("<4s6H", f.read(16))
+        if magic != b"ACD1" or not (west <= lon < west+nx and south <= lat < south+ny):
+            raise ValueError("Landmark outside terrain")
+        f.seek(16 + 4*((lat-south)*nx + (lon-west)))
+        start, end = struct.unpack("<II", f.read(8))
+        f.seek(start)
+        data = f.read(end-start)
+    values = np.empty((r+1)**2, np.int16)
+    i = j = v = 0
+    while i < len(data):
+        b = data[i]
+        i += 1
+        if b == 128:
+            length = struct.unpack_from("<H", data, i)[0]
+            i += 2
+            v = -6
+            values[j:j+length] = v
+            j += length
+            continue
+        if b == 129:
+            v = struct.unpack_from("<h", data, i)[0]
+            i += 2
+        else:
+            v += b if b < 128 else b-256
+        values[j] = v
+        j += 1
+    if j != len(values):
+        raise ValueError("Incomplete elevation page")
+    return values.reshape((r+1,r+1))
+
+
+def surface(lat, lon):
+    page = tile(floor(lat), floor(lon))
+    x,z = (lon%1.) * (len(page)-1), (lat%1.) * (len(page)-1)
+    i,j = floor(x),floor(z)
+    a,b = x-i,z-j
+    return float((1-b)*((1-a)*page[j,i]+a*page[j,i+1])+b*((1-a)*page[j+1,i]+a*page[j+1,i+1]))
+
+
+@lru_cache(maxsize=512)
+def rgba(rgb):
+    return tuple(v/255. for v in bytes.fromhex(rgb)) + (1.,)
+
+
+def loop(radius_x, radius_z, vertices=24, offset=0., power=1.):
+    def shape(v):
+        return (-abs(v)**power if v < 0 else v**power)
+    return [(radius_x*shape(cos(tau*i/vertices+offset)),
+             radius_z*shape(sin(tau*i/vertices+offset))) for i in range(vertices)]
+
+
+def rect(width, depth):
+    return [(-width*.5,-depth*.5),(width*.5,-depth*.5),
+            (width*.5,depth*.5),(-width*.5,depth*.5)]
+
+
+def band(points, y):
+    return [(x,y,z) for x,z in points]
+
+
+class Mesh:
+    def __init__(self):
+        self.positions = []
+        self.normal = []
+        self.uv = []
+        self.info = []
+        self.color = []
+        self.indices = []
+
+    def patch(self, points, normal, uv, style, paint, random):
+        begin = len(self.positions)
+        n = len(points)
+        self.positions.extend(points)
+        self.normal.extend([normal]*n)
+        self.uv.extend(uv)
+        self.info.extend([(style, random)]*n)
+        self.color.extend([rgba(paint)]*n)
+        # Godot considers clockwise triangles front-facing.
+        for i in range(n-2):
+            self.indices.extend([begin,begin+i+2,begin+i+1])
+
+    def encode(self, stream):
+        n = len(self.positions)
+        if not n or len(self.indices)%3:
+            raise ValueError("Missing landmark surface")
+        raw = b"".join(np.asarray(a, "<f4").tobytes() for a in
+                       (self.positions,self.normal,self.uv,self.info,self.color))
+        raw += np.asarray(self.indices, "<u4").tobytes()
+        packed = zlib.compress(raw, 7)
+        offset = stream.tell()
+        stream.write(packed)
+        return [offset, len(packed), n, len(self.indices)]
+
+
+class Site:
+    def __init__(self, key, title, lat, lon, *, source=(), base=None, near=2300., far=19000.):
+        self.key = key
+        self.title = title
+        self.lat, self.lon = float(lat), float(lon)
+        self.east,self.north = scales(lat)
+        self.base = round(max(.35,surface(lat,lon)) if base is None else base,3)
+        self.offset = (0.,0.,0.)
+        self.angle = 0.
+        self.cs,self.sn = 1.,0.
+        self.high = Mesh()
+        self.low = Mesh()
+        self.layers = (self.high,self.low)
+        self.blocks = []
+        self.mask = []
+        self.pavement=[]
+        self.sources=list(source)
+        self.near, self.far = near,far
+        self.seed = (zlib.crc32(key.encode("utf8"))%11387)/11387.
+
+    @contextmanager
+    def detail(self, high=True):
+        save = self.layers
+        self.layers = (self.high,) if high else (self.low,)
+        try:
+            yield self
+        finally:
+            self.layers = save
+
+    @contextmanager
+    def at(self,x=0.,y=0.,z=0.,angle=0.):
+        saved = self.offset,self.angle,self.cs,self.sn
+        self.offset = self.point((x,y,z))
+        self.angle += radians(angle)
+        self.cs,self.sn = cos(self.angle),sin(self.angle)
+        try:
+            yield self
+        finally:
+            self.offset,self.angle,self.cs,self.sn = saved
+
+    def point(self,p):
+        x,y,z=p
+        return (x*self.cs-z*self.sn+self.offset[0],y+self.offset[1],x*self.sn+z*self.cs+self.offset[2])
+
+    def earth(self,x,z):
+        a,y,b=self.point((x,0,z))
+        return surface(self.lat-b/self.north,self.lon+a/self.east)-self.base-y
+
+    def local(self,lat,lon):
+        return ((lon-self.lon)*self.east,(self.lat-lat)*self.north)
+
+    def distance(self,a,b):
+        return sqrt(sum((a[i]-b[i])**2 for i in range(3)))
+
+    def face(self,points,color,style=PLAIN,*,uv=None,up=False,seed=None):
+        if len(points)<3:
+            return
+        p=[self.point(a) for a in points]
+        ax,ay,az=[p[1][i]-p[0][i] for i in range(3)]
+        bx,by,bz=[p[2][i]-p[0][i] for i in range(3)]
+        nx,ny,nz=ay*bz-az*by,az*bx-ax*bz,ax*by-ay*bx
+        length=sqrt(nx*nx+ny*ny+nz*nz)
+        if length<1.e-7:
+            if len(points)==4:
+                self.face([points[0],points[2],points[3]],color,style,up=up)
+            return
+        if uv is None:
+            if abs(ny)>.47*length or up:
+                uv=[(a[0],a[2]) for a in points]
+            else:
+                # Vertical faces keep their floor registration through tapers.
+                h=hypot(p[-1][0]-p[0][0],p[-1][2]-p[0][2])
+                if h<.001:h=1.
+                tx,tz=(p[-1][0]-p[0][0])/h,(p[-1][2]-p[0][2])/h
+                uv=[((v[0]-p[0][0])*tx+(v[2]-p[0][2])*tz,v[1]) for v in p]
+        if up and ny<0:
+            p.reverse()
+            uv=list(reversed(uv))
+            length=-length
+        normal=(nx/length,ny/length,nz/length)
+        for m in self.layers:
+            m.patch(p,normal,uv,style,color,self.seed if seed is None else seed)
+
+    def solid(self,bottom,top):
+        # The simulator's eight point order is X,Y,Z, with Y on bit 1.
+        q=[self.point(v) for v in (bottom[0],bottom[1],top[0],top[1],
+                                    bottom[3],bottom[2],top[3],top[2])]
+        self.blocks.append(q)
+
+    def volume(self,x,y,z,w,h,d):
+        self.solid([(x+a,y-h*.5,z+b) for a,b in rect(w,d)],
+                   [(x+a,y+h*.5,z+b) for a,b in rect(w,d)])
+
+    def clearance(self,x,z,w,d):
+        coordinates=[self.point((x+a,0.,z+b)) for a,b in rect(w,d)]
+        self.mask.append(sp.Polygon([(a,b) for a,_,b in coordinates]))
+
+    def join(self,lower,upper,color,style=PLAIN,*,flip=False,top=False,closed=True):
+        length=0.
+        n=len(lower)
+        if len(upper)!=n:raise ValueError("Unequal sections")
+        for i in range(n if closed else n-1):
+            j=(i+1)%n
+            v=[lower[i],upper[i],upper[j],lower[j]]
+            if flip:v.reverse()
+            width=.5*(self.distance(lower[i],lower[j])+self.distance(upper[i],upper[j]))
+            uv=None if top else [(length,v[0][1]+self.offset[1]),
+                                  (length,v[1][1]+self.offset[1]),
+                                  (length+width,v[2][1]+self.offset[1]),
+                                  (length+width,v[3][1]+self.offset[1])]
+            self.face(v,color,style,up=top,uv=uv)
+            length+=width
+
+    def loft(self,bottom,top,color,style=PLAIN,*,roof=None,roof_style=PLAIN,cap=True,solid=False):
+        self.join(bottom,top,color,style)
+        if cap:self.face(top,roof or color,roof_style,up=True)
+        if solid:
+            if len(bottom)==4:
+                self.solid(bottom,top)
+            elif len(bottom)%2==0:
+                # Convex rings split into quadrilateral sectors. All sector
+                # boundaries coincide, so the closed interior has no holes.
+                def middle(poly):
+                    return tuple(sum(v[k] for v in poly)/len(poly) for k in range(3))
+                a,b=middle(bottom),middle(top)
+                for j in range(0,len(bottom),2):
+                    self.solid([a,bottom[j],bottom[j+1],bottom[(j+2)%len(bottom)]],
+                               [b,top[j],top[j+1],top[(j+2)%len(top)]])
+            else:raise ValueError("Unsupported collision polygon")
+
+    def box(self,x,y,z,w,h,d,color,style=PLAIN,*,roof=None,roof_style=PLAIN,solid=False,floor=False):
+        if min(w,h,d)<=0.:raise ValueError(f"Non-positive box {self.key}")
+        a=[(x+s,y-h*.5,z+t) for s,t in rect(w,d)]
+        b=[(s,y+h*.5,t) for s,_,t in a]
+        self.loft(a,b,color,style,roof=roof,roof_style=roof_style,solid=solid)
+        if floor:self.face(a,color,PLAIN)
+
+    def disk(self,x,y,z,rx,rz,color,style=PLAIN,n=24):
+        self.face([(x+a,y,z+b) for a,b in loop(rx,rz,n)],color,style,up=True)
+
+    def tube(self,x,y,z,r,h,color,style=PLAIN,n=10,r2=None,solid=False):
+        self.loft([(x+a,y,z+b) for a,b in loop(r,r,n)],
+                  [(x+a,y+h,z+b) for a,b in loop(r if r2 is None else r2,r if r2 is None else r2,n)],
+                  color,style,solid=solid)
+
+    def beam(self,a,b,r,color,style=PLAIN,n=4):
+        dx,dy,dz=(b[i]-a[i] for i in range(3))
+        length=sqrt(dx*dx+dy*dy+dz*dz)
+        if length<.0001:return
+        x,y,z=dx/length,dy/length,dz/length
+        q=hypot(x,z)
+        ux,uz=(z/q,-x/q) if q>.0001 else (1.,0.)
+        v=(y*uz,z*ux-x*uz,-y*ux)
+        pts=[(ux*aa+v[0]*bb,v[1]*bb,uz*aa+v[2]*bb) for aa,bb in loop(r,r,n,pi/n)]
+        ends=[[(p[0]+x1,p[1]+y1,p[2]+z1) for x1,y1,z1 in pts] for p in [a,b]]
+        self.join(ends[0],ends[1],color,style)
+
+    def paving(self,x,z,w,d,offset,color,style=PAVING,step=15.):
+        self.paint([(x+a,z+b) for a,b in rect(w,d)],offset,color,style,step)
+
+    def paint(self,points,priority,color,style=PAVING,step=15.):
+        v=[self.point((x,0,z)) for x,z in points]
+        polygon=sp.Polygon([(x,z) for x,y,z in v])
+        if not polygon.is_valid:polygon=sp.make_valid(polygon)
+        self.pavement.append((priority,sp.set_precision(polygon,.01),color,style,step,self.layers))
+
+    def path(self,points,width,priority,color,style=PAVING):
+        shape=sp.LineString(points).buffer(width*.5,quad_segs=3)
+        for part in sp.get_parts(sp.constrained_delaunay_triangles(shape)) if shape.interiors else [shape]:
+            self.paint(list(part.exterior.coords)[:-1],priority,color,style,8.)
+
+    def terrain_mesh(self):
+        """Boolean overlay before tessellation prevents two differently
+        sampled ground layers cutting through each other on slopes."""
+        if not self.pavement:return
+        current=self.layers
+        for lod in current:
+            self.layers=(lod,)
+            layers=sorted((p for p in self.pavement if lod in p[-1]),key=lambda p:p[0])
+            polygons=np.array([p[1] for p in layers])
+            if len(polygons)==0:continue
+            index=sp.STRtree(polygons)
+            for i,(_,shape,color,style,step,_) in enumerate(layers):
+                above=index.query(shape,predicate="intersects")
+                above=above[above>i]
+                if len(above):
+                    union=sp.union_all(polygons[above],grid_size=.01)
+                    shape=sp.difference(shape,union,grid_size=.01)
+                if shape.is_empty or shape.area<.001:continue
+                spacing=max(2.5,min(16.,step)) if lod is self.high else max(15.,step)
+                for piece in sp.get_parts(shape):
+                    if piece.area<.001:continue
+                    x0,z0,x1,z1=piece.bounds
+                    if max(x1-x0,z1-z0)<=spacing:
+                        bits=[piece]
+                    else:
+                        x,z=np.meshgrid(np.arange(x0,x1,spacing),np.arange(z0,z1,spacing))
+                        boxes=sp.box(x.ravel(),z.ravel(),x.ravel()+spacing,z.ravel()+spacing)
+                        bits=sp.get_parts(sp.intersection(boxes,piece,grid_size=.01))
+                    for poly in bits:
+                        if not isinstance(poly,sp.Polygon) or poly.area<.001:continue
+                        triangles=[poly] if not poly.interiors and (len(poly.exterior.coords)<5 or
+                          (len(poly.exterior.coords)==5 and poly.area>=poly.convex_hull.area-.00001)) else sp.get_parts(sp.constrained_delaunay_triangles(poly))
+                        for patch in triangles:
+                            p=[(x,.087,z) for x,z in list(patch.exterior.coords)[:-1]]
+                            self.face(p,color,style,up=True)
+        self.layers=current
+        self.pavement.clear()
+
+    def dump(self,stream):
+        self.terrain_mesh()
+        if not self.high.positions or not self.low.positions:
+            raise ValueError("Empty landmark "+self.key)
+        corners=np.asarray(self.blocks,"<f4")
+        if not corners.size:corners=corners.reshape((0,8,3))
+        if not np.isfinite(corners).all() or corners.shape[1:]!=(8,3):
+            raise ValueError("Invalid landmark hulls")
+        top=max(v[1] for v in self.high.positions)
+        size=max(hypot(v[0],v[2]) for v in self.high.positions)
+        at=stream.tell()
+        stream.write(corners.tobytes())
+        return dict(key=self.key,title=self.title,source=self.sources,
+                    lat=self.lat,lon=self.lon,base=self.base,
+                    radius=ceil(size)+2,top=ceil(top+self.base)+2,
+                    near=self.near,far=self.far,
+                    solids=[at,len(self.blocks)],high=self.high.encode(stream),low=self.low.encode(stream))
+
+
+def ring(s,y,r,depth,height,paint,mode,segments=8,offset=pi/8):
+    outside=loop(r,r,segments,offset)
+    inside=loop(r-depth,r-depth,segments,offset)
+    s.join(band(outside,y),band(outside,y+height),paint,mode)
+    s.join(band(inside,y),band(inside,y+height),paint,mode,flip=True)
+    s.join(band(inside,y+height),band(outside,y+height),paint,mode,top=True)

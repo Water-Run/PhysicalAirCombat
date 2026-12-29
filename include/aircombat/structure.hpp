@@ -390,6 +390,10 @@ private:
     std::array<double,part_count> ligament_{};
     std::vector<Node> nodes_;
     std::vector<Link> links_;
+    // Each module builds its internal braces, then only ties to modules
+    // already present. [first, joint) is independent of every other range.
+    struct LinkRange {unsigned first,joint,end;int part;};
+    std::vector<LinkRange> ranges_;
     std::vector<Separation> debris_;
     std::array<LiftingSurface,2> lifting_{};
     std::array<std::array<double,cell_nodes>,part_count> continuity_{};
@@ -454,6 +458,8 @@ private:
     void join(int a,int b,int part,bool joint);
     void remass(int part,double mass);
     void solve(double elapsed,bool free_body,const FlightState&);
+    bool project_batches(double inv_h2,int iterations,bool awake);
+    bool project_four(double inv_h2,int iterations,bool awake);
     void fracture(Link&);
     void connectivity();
     void detach(int part);

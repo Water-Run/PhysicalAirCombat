@@ -48,6 +48,21 @@ public:
         Array result;
         result.push_back(String::utf8(view));
         result.push_back(members?String::utf8(members):String());
+        // Freeze the dynamic buffers now. After the next solver step it
+        // would be too late to recover the skin, debris and burn sites
+        // belonging to the packet being decoded on another core.
+        const int count=members?ac_recorded_slots(session,nullptr,0):0;
+        std::array<int,16> local{};
+        std::vector<int> extra;
+        if(count>int(local.size()))extra.resize(count);
+        auto* slots=extra.empty()?local.data():extra.data();
+        Dictionary fields;
+        if(count && ac_recorded_slots(session,slots,count)==count){
+            for(int i=0;i<count;++i)fields[slots[i]]=skin_field(slots[i]);
+        }
+        result.push_back(fields);
+        result.push_back(count?fragments(slots[0]):PackedFloat32Array());
+        result.push_back(burn_sites());
         return result;
     }
     PackedFloat64Array burn_sites() const {

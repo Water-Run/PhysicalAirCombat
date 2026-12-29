@@ -19,6 +19,8 @@ var chunks:=0
 var started:=false
 var code:=""
 var rail_clearance:Dictionary={}
+var replaced:Dictionary={}
+var exclude_blocks:Array=[]
 var road:ShaderMaterial
 var pages:Array[Dictionary]=[]
 var road_path:=""
@@ -66,6 +68,17 @@ func _directory(path:String,network:bool)->bool:
         # A dense urban district can contain hundreds of thousands of
         # facade triangles. Read its directory now, then stream both types
         # of surface in order of proximity to the current camera.
+        if not network and not replaced.is_empty():
+            var lookup:Dictionary=replaced.walls
+            var cut:Array=lookup.get("%d,%d"%[x,z],[])
+            if not cut.is_empty():
+                if cut.size()!=4 or nv!=int(cut[0]) or ni!=int(cut[1]) or encoded!=int(cut[2]):return false
+                var last:=0
+                if cut[3].size()%2:return false
+                for stop in cut[3]:
+                    if stop<last or stop>ni or int(stop)%3:return false
+                    last=int(stop)
+                desc["omit"]=cut[3]
         pages.append(desc)
         file.seek(desc.offset+desc.encoded)
     return file.get_position()==file.get_length()
@@ -99,8 +112,20 @@ func _chunk(file:FileAccess,desc:Dictionary,network:bool)->void:
                 flags[i].x=3.
         arrays[Mesh.ARRAY_VERTEX]=points
         arrays[Mesh.ARRAY_TEX_UV2]=flags
+    if desc.has("omit"):
+        # Mesh triangle ranges are prepared from building seeds at cook
+        # time. Keep the original page and all unrelated vertices intact.
+        var keep:=PackedInt32Array()
+        var begin:=0
+        var src:PackedInt32Array=arrays[Mesh.ARRAY_INDEX]
+        for i in range(0,desc.omit.size(),2):
+            keep.append_array(src.slice(begin,int(desc.omit[i])))
+            begin=int(desc.omit[i+1])
+        keep.append_array(src.slice(begin))
+        arrays[Mesh.ARRAY_INDEX]=keep
     var geometry:=ArrayMesh.new()
-    geometry.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+    if not arrays[Mesh.ARRAY_INDEX].is_empty():
+        geometry.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
     var item:=MeshInstance3D.new()
     item.name=("Road_" if network else "Footprint_")+str(chunks)
     item.mesh=geometry
@@ -165,6 +190,15 @@ func _blocks(path:String) -> bool:
     if src==null or src.get_buffer(4).get_string_from_ascii()!="BL01":return false
     var entries:=src.get_32()
     if entries>2000000 or src.get_length()!=entries*40+40:return false
+    if int(replaced.get("count",entries))!=entries:
+        push_error("Stale landmark replacements for "+code)
+        return false
+    exclude_blocks=rail_clearance.get("skip",[]).duplicate()
+    for index in replaced.get("skip",[]):
+        if index<0 or index>=entries:return false
+        var k:=exclude_blocks.bsearch(int(index))
+        if k==exclude_blocks.size() or int(exclude_blocks[k])!=int(index):
+            exclude_blocks.insert(k,int(index))
     if rail_clearance.get("count",entries)!=entries:
         push_error("Stale rail clearance index for "+code)
         return false
@@ -217,8 +251,8 @@ func buildings(budget:int)->int:
         var page:Dictionary=pending_blocks.pop_back()
         src.seek(40+int(page.first)*40)
         var values:=src.get_buffer(int(page.n)*40).to_float32_array()
-        if not rail_clearance.is_empty():
-            var skip:Array=rail_clearance.skip
+        if not exclude_blocks.is_empty():
+            var skip:Array=exclude_blocks
             var at:=skip.bsearch(int(page.first))
             var a:=0
             var retained:=PackedFloat32Array()

@@ -275,16 +275,9 @@ func _fail(message:String)->void:
     C.button(cover,"退出",layer.size.x*.5-152.,layer.size.y*.5+112.,143.,51.,get_tree().quit,"secondary","close")
     if script_test:get_tree().quit(1)
 
-var archive_members:=""
-func _read(request:Dictionary,split:=false)->bool:
+func _read(request:Dictionary)->bool:
     if request.get("op")=="frame":request["packedDebris"]=true
-    var encoded:=JSON.stringify(request,"",false,true)
-    archive_members=""
-    if split:
-        var recorded:Array=runtime.recorded_frame(encoded)
-        packet=recorded[0]
-        archive_members=recorded[1]
-    else:packet=runtime.exchange(encoded)
+    packet=runtime.exchange(JSON.stringify(request,"",false,true))
     var result=JSON.parse_string(packet)
     if not result is Dictionary or not result.get("ok",false):
         _fail("仿真请求失败  "+str(result.get("error","")) if result is Dictionary else "仿真响应不可读")
@@ -891,7 +884,7 @@ func _present(dt:float,wall:float=-1.)->void:
     flight.camera.pan_head=driver.down("pan_head")
     flight.camera.pan(driver.look)
     driver.look=Vector2.ZERO
-    if not frame.get("wreckage",[]).is_empty() and not run_config.has("generation") and not frame.has("recorded_fields"):
+    if not frame.has("shards") and not frame.get("wreckage",[]).is_empty() and not run_config.has("generation") and not frame.has("recorded_fields"):
         frame["shards"]=runtime.fragments(int(frame.slot))
     flight.present(frame,dt,packet,true,wall)
     hud.sync(frame,dt)
@@ -901,6 +894,62 @@ func _present(dt:float,wall:float=-1.)->void:
 # CPU time per visual frame, never the resolution of a step or the tape.
 const LOCAL_BUDGET_US:=16000
 var step_cost_us:=0.
+# Decoder tasks own no simulator or rendering objects. Exactly one
+# thread advances the world; while it does so the previous immutable
+# snapshot can already be decoded. Commit in tick order, including events.
+static func _decode_tick(sample:Array)->void:
+    sample[6]=JSON.parse_string(sample[0])
+
+func _record_steps(count:int,axes:Dictionary,buttons:Array,started:int,budget:int)->int:
+    var frames:Array[Array]=[]
+    var tasks:=PackedInt64Array()
+    var threaded:=count>1 and tape.parallel_pack
+    var plain:='{"op":"frame","steps":1,"archive":true,"packedDebris":true}'
+    for sub in count:
+        var req:={"op":"frame","steps":1,"archive":true,"packedDebris":true}
+        if sub==0:
+            req.axes=axes
+            req.buttons=buttons
+        var sample:Array=runtime.recorded_frame(plain if sub>0 else JSON.stringify(req,"",false,true))
+        sample.append(req)
+        sample.append(null)
+        frames.append(sample)
+        var last:bool=sub+1==count or Time.get_ticks_usec()-started>=budget or sample[1].is_empty()
+        var task:=-1
+        if threaded and not last:
+            task=WorkerThreadPool.add_task(_decode_tick.bind(sample),true,"Flight readout")
+        if task<0:_decode_tick(sample)
+        tasks.append(task)
+        if last:break
+    var crossed:Array=[]
+    var failure:=""
+    for i in frames.size():
+        if tasks[i]>=0 and WorkerThreadPool.wait_for_task_completion(tasks[i])!=OK:
+            failure="记录帧解析线程异常"
+        if not failure.is_empty():continue
+        var row:Array=frames[i]
+        var decoded:Variant=row[6]
+        if not decoded is Dictionary or not decoded.get("ok",false) or row[2].is_empty():
+            failure=str(decoded.get("error","载荷数据不完整")) if decoded is Dictionary else "仿真响应不可读"
+            continue
+        frame=decoded
+        packet=row[0]
+        if frame.has("siteCount"):frame.burnSites=row[4]
+        if not row[3].is_empty():frame.shards=row[3]
+        meter.sample(frame)
+        tape.capture(frame,packet,null,row[5],row[1],row[2])
+        crossed.append_array(frame.events)
+    if not failure.is_empty():
+        _fail("仿真请求失败  "+failure)
+        return 0
+    if frames.size()>1 and crossed.size()!=frame.events.size():
+        frame.events=crossed
+        var audio_frame:=frame.duplicate()
+        audio_frame.erase("burnSites")
+        audio_frame.erase("shards")
+        packet=JSON.stringify(audio_frame,"",false,true)
+    return frames.size()
+
 func _local(dt:float)->void:
     var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",480))),30,720)
     var inv_hz:=1./float(sim_hz)
@@ -936,26 +985,8 @@ func _local(dt:float)->void:
         if not _read(req):return
         meter.sample(frame)
     else:
-        # Store each solved step with its exact events, even if several
-        # physical steps land between two rendered frames.
-        var crossed:Array=[]
-        for sub in steps:
-            var req:={"op":"frame","steps":1,"archive":true}
-            if sub==0:
-                req["axes"]=axes
-                req["buttons"]=buttons
-            if not _read(req,true):return
-            meter.sample(frame)
-            tape.capture(frame,packet,runtime,req,archive_members)
-            crossed.append_array(frame.events)
-            if Time.get_ticks_usec()-started>=budget:
-                steps=sub+1
-                break
-        if steps>1 and crossed.size()!=frame.events.size():
-            frame.events=crossed
-            var audio_frame:=frame.duplicate()
-            audio_frame.erase("burnSites")
-            packet=JSON.stringify(audio_frame,"",false,true)
+        steps=_record_steps(steps,axes,buttons,started,budget)
+        if steps==0:return
     accumulator-=steps
     flight.sound.advance_clock(steps*inv_hz,dt,runtime_speed,sim_hz)
     hud.apps.rate_sample(dt,steps*inv_hz,runtime_speed)
