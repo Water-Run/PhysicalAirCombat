@@ -17,8 +17,10 @@ func read(hud:Control)->void:
             rows=[["设定 "+("1/%d×"%roundi(1./selected) if selected<1. else "%d×"%int(selected)),
                 "联机同步" if hud.network else ("实测 %.3f×"%real if real>=0. else "采样中")]]
         "readings":
-            rows=[["指示空速","%.0f km/h"%(s.cas*3.6)],["气压高度","%.0f m"%s.altitude],
-                ["垂直速度","%+.1f m/s"%s.climb],["马赫数","%.3f"%s.mach]]
+            rows=[]
+            for source in ["cas","altitude","climb","mach"]:
+                var value:=preload("res://flight_gauge.gd").measure(source,"auto",s,p,int(hud.settings.get("units",0)))
+                rows.append([value[0],String.num(value[1],value[5])+" "+value[2]])
         "crew_status":
             var crew:Dictionary=s.crew[0] if not s.get("crew",[]).is_empty() else {}
             rows=[["机体完整度","%.1f %%"%(s.get("integrity",1.)*100.)],["机组",STATUS.status_text(crew) if crew else "—"],

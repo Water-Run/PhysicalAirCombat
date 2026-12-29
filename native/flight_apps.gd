@@ -5,6 +5,8 @@ extends Control
 const C=preload("res://carbon.gd")
 const SPEC=preload("res://app_catalog.gd")
 const MONITOR=preload("res://frame_monitor.gd")
+const GAUGE=preload("res://flight_gauge.gd")
+var dispatcher:Callable
 const MODEL=preload("res://rig.gd")
 const SELECTOR=preload("res://inspect_menu.gd")
 const EDITOR=preload("res://app_editor.gd")
@@ -53,7 +55,10 @@ func _initial(index:int)->Dictionary:
         if index==0 and key=="sim_rate":enabled=int(hud.mission.get("sandbox",0))>0
         var mask:=4095 if enabled else 0
         if index==0 and key=="view_strip":mask=int(prefs.view_strip)
-        out.items[key]={"enabled":enabled,"views":mask,"scale":1.,"anchor":SPEC.ITEMS[key][4]}
+        out.items[key]={"enabled":enabled,"views":mask,"scale":1.,"anchor":SPEC.ITEMS[key][4],"condition":"always"}
+        if key in GAUGE.KEYS:
+            out.items[key].merge(GAUGE.defaults(GAUGE.KEYS.find(key)))
+            out.items[key]["auto_place"]=true
     return out
 
 func _load()->void:
@@ -71,6 +76,11 @@ func _load()->void:
                     var saved=items.get(key,{})
                     if not saved is Dictionary:continue
                     var record:Dictionary=p.items[key]
+                    if saved.get("condition","") in GAUGE.WHEN:record.condition=saved.condition
+                    if key in GAUGE.KEYS:
+                        record.auto_place=bool(saved.get("auto_place",true))
+                        var check:=record.duplicate()
+                        if GAUGE.configure(check,saved):record.merge(check,true)
                     if saved.get("enabled") is bool:record.enabled=saved.enabled
                     if saved.get("views") is int:record.views=int(saved.views)&4095
                     var z=saved.get("scale",1.)
@@ -98,6 +108,9 @@ func setup(owner_hud:Control)->void:
     for key in SPEC.ITEMS:
         var widget:Control
         match key:
+            "meter_a","meter_b","meter_c","meter_d":
+                widget=GAUGE.new()
+                widget.kind=key
             "alerts":widget=preload("res://status_widget.gd").new()
             "axes":widget=preload("res://axis_widget.gd").new()
             "fps":
@@ -135,18 +148,101 @@ func _inspect(i:int)->void:
     hud.scene.inspect_mode=i
     for model in hud.scene.aircraft.values():model.inspect(i)
 
-func activate(index:int)->void:
-    if not previous_assists.is_empty():hud.set_aids(false)
-    active=clampi(index,0,9)
+# UI, keyboard, console and agent all submit the same validated patches.
+# Never expose the live arrays or a Vector2 to the JSON command layer.
+func request(args:Dictionary)->void:
+    if not dispatcher.is_valid():
+        panel_command(args,true)
+        return
+    var response:Dictionary=await dispatcher.call("set_flight_panel",args,"ui")
+    if not response.get("ok",false):hud.announce(response.get("error","无法修改面板"))
+
+func describe(index:int,key:String="")->Dictionary:
+    var entries:={}
+    for name_ in panels[index].items:
+        if key!="" and key!=name_:continue
+        var item:Dictionary=panels[index].items[name_].duplicate(true)
+        item.anchor=[item.anchor.x,item.anchor.y]
+        entries[name_]=item
+    return {"ok":true,"panel":index,"active":active,"title":titles[index],"items":entries,
+        "presets":GAUGE.SETS.keys()}
+
+func panel_command(args:Dictionary,write:bool)->Dictionary:
+    var index:=int(args.get("panel",active))
+    var key:=str(args.get("item",""))
+    if index<0 or index>=panels.size():return {"ok":false,"error":"面板编号应为 0 至 9"}
+    if key!="" and not SPEC.ITEMS.has(key):return {"ok":false,"error":"未知小程序"}
+    if not write:return describe(index,key)
+    # Validate a complete copy before publication. Invalid combinations
+    # cannot partially reset, rename or switch an existing layout.
+    var plan:Dictionary=_initial(index) if args.get("reset",false) else panels[index].duplicate(true)
+    if args.has("title"):
+        var title:=str(args.title).strip_edges()
+        if title.is_empty() or title.length()>16:return {"ok":false,"error":"名称限 1 到 16 字"}
+        plan.title=title
+    if args.has("preset"):
+        if not args.preset in GAUGE.PRESETS:return {"ok":false,"error":"未知仪表组合"}
+        var rows:Array=GAUGE.PRESETS[args.preset]
+        for i in GAUGE.KEYS.size():
+            var opt:Dictionary=plan.items[GAUGE.KEYS[i]]
+            opt.merge(GAUGE.defaults(i),true)
+            opt.enabled=i<rows.size()
+            opt.scale=1.
+            opt.anchor=GAUGE.PLACEMENT[i]
+            opt.auto_place=true
+            if not opt.enabled:continue
+            var row:Array=rows[i]
+            opt.source=row[0]
+            opt.style=row[1]
+            opt.form=row[2]
+            if row.size()>3:
+                opt.second=row[3]
+                opt.third=row[4]
+    for prop in GAUGE.OPTIONS+["enabled","x","y","scale","views"]:
+        if args.has(prop) and key=="":return {"ok":false,"error":"请指定小程序 -Item"}
+    if key!="":
+        var opt:Dictionary=plan.items[key]
+        if key in GAUGE.KEYS:
+            if not GAUGE.configure(opt,args):return {"ok":false,"error":"请检查仪表类型、数据源与单位"}
+        else:
+            for prop in GAUGE.OPTIONS:
+                if prop!="condition" and args.has(prop):return {"ok":false,"error":"请选用自选仪表 A 至 D"}
+        if args.has("condition"):
+            if not args.condition in GAUGE.WHEN:return {"ok":false,"error":"未知显示条件"}
+            opt.condition=args.condition
+        for axis in ["x","y","scale"]:
+            if not args.has(axis):continue
+            var v:=float(args[axis])
+            var limits:=Vector2(.62,1.65) if axis=="scale" else Vector2(0,1)
+            if not is_finite(v) or v<limits.x or v>limits.y:return {"ok":false,"error":"坐标 0–1，缩放 0.62–1.65"}
+            if axis=="scale":opt.scale=v
+            elif axis=="x":opt.anchor.x=v
+            else:opt.anchor.y=v
+        if key in GAUGE.KEYS and (args.has("x") or args.has("y")):opt.auto_place=false
+        if args.has("enabled"):
+            opt.enabled=bool(args.enabled)
+            if key=="view_strip":opt.views=4095 if opt.enabled else 0
+        if args.has("views"):
+            if key!="view_strip" or int(args.views)<0 or int(args.views)>4095:
+                return {"ok":false,"error":"仅数据条支持 12 位视角掩码"}
+            opt.views=int(args.views)
+            opt.enabled=opt.views!=0
+    if not previous_assists.is_empty() and active!=index:hud.set_aids(false)
+    panels[index]=plan
+    titles[index]=plan.title
+    active=index
     picker.choice=active
     layout()
-    if is_instance_valid(editor):editor.refresh()
+    if not is_instance_valid(editor):persist()
+    elif not args.has("x") and not args.has("y") and not args.has("scale") and not args.has("title"):
+        editor.refresh()
+    return describe(index,key)
+
+func activate(index:int)->void:
+    request({"panel":index})
 
 func reset_active()->void:
-    panels[active]=_initial(active)
-    titles[active]=panels[active].title
-    activate(active)
-    persist()
+    request({"reset":true})
 
 func assistance(show:bool)->void:
     if show:
@@ -167,11 +263,8 @@ func enabled(key:String)->bool:
 
 func toggle(key:String)->void:
     var item:Dictionary=panels[active].items[key]
-    if key=="view_strip":item.views=int(item.views)^(1<<hud.camera.view)
-    else:item.enabled=not item.enabled
-    layout()
-    persist()
-    if is_instance_valid(editor):editor.refresh()
+    if key=="view_strip":request({"item":key,"views":int(item.views)^(1<<hud.camera.view)})
+    else:request({"item":key,"enabled":not item.enabled})
 
 func legacy()->void:
     # Apply deliberate edits from older settings panels to panel zero.
@@ -188,10 +281,18 @@ func layout()->void:
     if panels.is_empty() or applets.is_empty():return
     remembered_view=hud.camera.view
     var bottom:=enabled("view_strip")
+    # Keep hand-placed panels fixed. Only automatically placed gauges
+    # search the edges for a slot, with the centre of the glass left free.
+    var occupied:Array[Rect2]=[]
+    var automatic:Array[String]=[]
     for key in applets:
         var node:Control=applets[key]
         var spec:Dictionary=panels[active].items[key]
+        if key in GAUGE.KEYS:
+            node.option=spec
+            node.size=GAUGE.dimensions(spec)
         node.visible=enabled(key) and not hud.paused
+        if node.visible and is_instance_valid(editor) and key!="fps":node.read(hud)
         if key=="fps":node.set_process(node.visible)
         if not node.visible:continue
         var width:=size.x
@@ -201,20 +302,40 @@ func layout()->void:
         node.scale=Vector2.ONE*factor
         var edge:=Vector2.ZERO if key=="view_strip" else Vector2(23.,22.)
         var span:Vector2=(size-node.size*factor-2.*edge).max(Vector2.ZERO)
-        if bottom and key!="view_strip" and spec.anchor.y==1.:span.y=maxf(0.,span.y-74.)
+        if bottom and key!="view_strip":span.y=maxf(0.,span.y-74.)
         if hud.on_glass and not hud.clean:span.y=maxf(0.,span.y-78.)
         node.position=edge+span*spec.anchor
         node.set_meta("available",Rect2(edge,span))
+        if key in GAUGE.KEYS and spec.auto_place:automatic.append(key)
+        else:occupied.append(Rect2(node.position,node.size*node.scale).grow(5.))
+    for key in automatic:
+        var node:Control=applets[key]
+        var limits:Rect2=node.get_meta("available")
+        var footprint:=node.size*node.scale
+        var best:=node.position
+        var score:=INF
+        for side in [0.,1.,.21,.79,.4,.6]:
+            for row in 25:
+                var pos:=limits.position+limits.size*Vector2(side,row/24.)
+                var candidate:=Rect2(pos,footprint)
+                var cost:=pos.distance_squared_to(node.position)
+                if cost>=score:continue
+                for block in occupied:
+                    if block.intersects(candidate):cost+=1.e7+block.intersection(candidate).get_area()
+                if cost<score:
+                    best=pos
+                    score=cost
+        node.position=best
+        occupied.append(Rect2(best,footprint).grow(6.))
 
 func move(key:String,pos:Vector2)->void:
     var bounds:Rect2=applets[key].get_meta("available")
     var delta:=pos-bounds.position
-    panels[active].items[key].anchor=Vector2(delta.x/maxf(1.,bounds.size.x),delta.y/maxf(1.,bounds.size.y)).clamp(Vector2.ZERO,Vector2.ONE)
-    layout()
+    var anchor:=Vector2(delta.x/maxf(1.,bounds.size.x),delta.y/maxf(1.,bounds.size.y)).clamp(Vector2.ZERO,Vector2.ONE)
+    request({"item":key,"x":anchor.x,"y":anchor.y})
 
 func resize_widget(key:String,factor:float)->void:
-    panels[active].items[key].scale=clampf(factor,.62,1.65)
-    layout()
+    request({"item":key,"scale":clampf(factor,.62,1.65)})
 
 func sync()->void:
     if hud.paused:return
@@ -222,8 +343,13 @@ func sync()->void:
     var gone:=int(hud.p.end)==6
     for key in applets:
         var node:Control=applets[key]
-        if key=="fps":continue
-        node.visible=(not gone or key=="sim_rate") and enabled(key)
+        var visible_now:bool=(not gone or key=="sim_rate") and enabled(key) and (
+            is_instance_valid(editor) or GAUGE.matches(panels[active].items[key].condition,hud))
+        if key=="fps":
+            if node.visible!=visible_now:node.set_process(visible_now)
+            node.visible=visible_now
+            continue
+        node.visible=visible_now
         if node.visible:node.read(hud)
 
 func selector_key(key:String)->bool:
@@ -252,6 +378,7 @@ func edit()->void:
     editor.z_index=1990
     C.full(self,editor)
     editor.setup(self)
+    layout()
     editor.finished.connect(func():
         persist()
         editor.hide()

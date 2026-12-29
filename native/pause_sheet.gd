@@ -82,9 +82,10 @@ func _readout(value:String)->void:
     if is_instance_valid(coords):coords.text=value
 
 func _controls(x:float,y:float,w:float,compact:bool)->void:
-    var base:=43. if compact else 48.
-    var step:=38. if compact else 44.
-    var resume:=C.button(ui,"继续飞行",x,y,w,base,action.emit.bind("pause",1.),"primary","play--filled",19)
+    var base:=42. if compact else 44.
+    var step:=36. if compact else 38.
+    if OS.has_feature("mobile"):step=38.
+    var resume:=C.button(ui,"继续飞行",x,y,w,base,action.emit.bind("pause",1.),"primary","play--filled",17)
     resume.alignment=HORIZONTAL_ALIGNMENT_LEFT
     if not quick:resume.grab_focus()
     var items:=[["agent","飞行智能体","network--3"],["restart","重新开始","renew"],["help","操纵指南","help"],
@@ -94,7 +95,7 @@ func _controls(x:float,y:float,w:float,compact:bool)->void:
         var code:String=item[0]
         var kind:="selected" if (code=="quick" and quick) else "default"
         var btn:=C.button(ui,item[1],x,y+base+4.+i*step,w,step-2.,_quick if code=="quick" else action.emit.bind(code,1.),
-            kind,item[2],17)
+            kind,item[2],15)
         btn.alignment=HORIZONTAL_ALIGNMENT_LEFT
         btn.disabled=online and code=="restart"
         if code=="agent":btn.tooltip_text="打开多模态飞行智能体（DSH 内核）  反引号  `"
@@ -136,28 +137,28 @@ func build()->void:
         ui.queue_free()
     ui=Control.new()
     C.full(self,ui)
-    var width:=minf(size.x-106.,1592.)
+    var width:=minf(size.x-84.,1792.)
     var compact:=size.y<880.
-    var height:=minf(size.y-(34. if compact else 92.),953.)
+    var height:=minf(size.y-(34. if compact else 78.),1040.)
     var x:=(size.x-width)*.5
     var y:=(size.y-height)*.5
-    var rail:=clampf(width*.255,345.,395.)
-    var right:=x+rail+29.
-    var w:=width-rail-58.
+    var rail:=clampf(width*.212,319.,358.)
+    var right:=x+rail+22.
+    var w:=width-rail-44.
     C.divider(ui,0.,0.,size.x,size.y,Color("06090cba"))
     C.divider(ui,x,y,width,height,C.PANEL)
     C.divider(ui,x,y,rail,height,C.BASE)
     C.divider(ui,x,y,rail,4.,C.BLUE)
-    C.label(ui,"联机菜单" if online else "飞行暂停",x+24.,y+(9. if compact else 20.),rail-48.,56.,31 if compact else 34,C.INK,1)
+    C.label(ui,"联机菜单" if online else "飞行暂停",x+22.,y+10.,rail-44.,43.,26,C.INK,1)
     var tag:=LABELS.full_name(str(packet.own.id))
     var px:=clampi(floori(20.*(rail-46.)/C.font(1).get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x),13,20)
-    var identity:=C.label(ui,tag,x+26.,y+(59. if compact else 81.),rail-42.,43.,px,C.PALE,1)
+    var identity:=C.label(ui,tag,x+22.,y+52.,rail-42.,37.,mini(px,17),C.PALE,1)
     identity.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
     C.label(ui,PLAN.TASK.name_for(int(mission.scenario))+("  ·  房间仍在运行" if online else "  ·  模拟时间已冻结"),
-        x+26.,y+(100. if compact else 124.),rail-43.,29.,16,C.MUTED)
-    _controls(x,y+(136. if compact else 163.),rail,compact)
-    var overview_top:=421. if compact else 494.
-    var footer:=y+height-(87. if compact else 105.)
+        x+22.,y+88.,rail-43.,26.,14,C.MUTED)
+    _controls(x,y+125.,rail,compact)
+    var overview_top:=403. if compact and not OS.has_feature("mobile") else 417.
+    var footer:=y+height-82.
     overview=Control.new()
     overview.name="FlightOverview"
     C.place(ui,overview,x+22.,y+overview_top,rail-44.,footer-y-overview_top-4.)

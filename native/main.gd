@@ -115,10 +115,23 @@ var earth_thread:Thread
 var decoder:MeshInstance3D
 var captured:Dictionary={}
 
+# Desktop logical size changes gradually with the available pixels. Keep
+# touch targets and compact laptop layouts at their original design sizes.
+func _desktop_density()->void:
+    var window:=get_window()
+    var pixels:=window.size
+    var ratio:=minf(pixels.x/1600.,pixels.y/900.)
+    var width:=roundi(clampf(1600.*ratio,1600.,2000.)/16.)*16
+    var design:=Vector2i(width,roundi(width*9./16.))
+    if window.content_scale_size!=design:window.content_scale_size=design
+
 func _ready()->void:
     print("PhysicalAirCombat • ",RenderingServer.get_current_rendering_method()," • ",RenderingServer.get_video_adapter_name())
     arguments=OS.get_cmdline_user_args()
     script_test=arguments.has("--qa")
+    if not OS.has_feature("mobile") and not arguments.has("--mobile") and DisplayServer.get_name()!="headless":
+        _desktop_density()
+        get_window().size_changed.connect(_desktop_density,CONNECT_DEFERRED)
     quick=arguments.has("--fly")
     for opt in arguments:
         if opt.begins_with("--replay="):
@@ -262,9 +275,16 @@ func _fail(message:String)->void:
     C.button(cover,"退出",layer.size.x*.5-152.,layer.size.y*.5+112.,143.,51.,get_tree().quit,"secondary","close")
     if script_test:get_tree().quit(1)
 
-func _read(request:Dictionary)->bool:
+var archive_members:=""
+func _read(request:Dictionary,split:=false)->bool:
     if request.get("op")=="frame":request["packedDebris"]=true
-    packet=runtime.exchange(JSON.stringify(request,"",false,true))
+    var encoded:=JSON.stringify(request,"",false,true)
+    archive_members=""
+    if split:
+        var recorded:Array=runtime.recorded_frame(encoded)
+        packet=recorded[0]
+        archive_members=recorded[1]
+    else:packet=runtime.exchange(encoded)
     var result=JSON.parse_string(packet)
     if not result is Dictionary or not result.get("ok",false):
         _fail("仿真请求失败  "+str(result.get("error","")) if result is Dictionary else "仿真响应不可读")
@@ -822,6 +842,7 @@ func _fly(remote:bool)->void:
     hud=OVERLAY.new()
     C.full(layer,hud)
     hud.open(driver,run_config,preferences,flight.camera,remote)
+    hud.apps.dispatcher=dsh.commands.dispatch
     hud.apps.rate_sample(0.,0.,runtime_speed)
     hud.command.connect(_command)
     map=CHART.new()
@@ -883,12 +904,12 @@ var step_cost_us:=0.
 func _local(dt:float)->void:
     var sim_hz:=clampi(int(frame.get("hz",run_config.get("physicsHz",480))),30,720)
     var inv_hz:=1./float(sim_hz)
-    # Apply the rate to the sustainable unscaled work, so changing speed
-    # still matters when recording or a large debris field is CPU-bound.
-    # Keep the fractional tick even at 1/32, never stretch a physics step.
+    # Preserve short stalls as debt. Dropping everything over a 16 ms
+    # estimate made 1x impossible at low display FPS, even with spare CPU.
+    # Cap the recovery interval after an OS sleep and keep whole physics
+    # ticks at every speed. A visual frame still has a hard latency bound.
     var wanted:=maxf(0.,dt)*sim_hz
-    var limit:=maxf(1.,LOCAL_BUDGET_US/maxf(step_cost_us,1.))
-    accumulator=minf(accumulator+minf(wanted,limit)*runtime_speed,ceil(.16*sim_hz))
+    accumulator=minf(accumulator+wanted*runtime_speed,ceil(.2*sim_hz))
     var steps:=int(accumulator)
     if steps==0:
         # Even a 1/32-speed tick may span multiple display frames.
@@ -900,7 +921,9 @@ func _local(dt:float)->void:
         flight.sound.advance_clock(0.,dt,runtime_speed,sim_hz)
         hud.apps.rate_sample(dt,0.,runtime_speed)
         return
-    var budget:=int(LOCAL_BUDGET_US*maxf(runtime_speed,1.))
+    var catch_up:=maxf(0.,(steps-wanted*runtime_speed)*step_cost_us)
+    var budget:=int(clampf(maxf(LOCAL_BUDGET_US,dt*790000.)+catch_up*.45,
+        LOCAL_BUDGET_US,36000.)*maxf(runtime_speed,1.))
     var started:=Time.get_ticks_usec()
     var axes:=driver.sample(steps*inv_hz)
     var buttons:=driver.drain()
@@ -921,9 +944,9 @@ func _local(dt:float)->void:
             if sub==0:
                 req["axes"]=axes
                 req["buttons"]=buttons
-            if not _read(req):return
+            if not _read(req,true):return
             meter.sample(frame)
-            tape.capture(frame,packet,runtime,req)
+            tape.capture(frame,packet,runtime,req,archive_members)
             crossed.append_array(frame.events)
             if Time.get_ticks_usec()-started>=budget:
                 steps=sub+1
@@ -1326,6 +1349,7 @@ func _show_commands(agent:bool)->void:
     # in flight uses the same paused inspector as the HUD's agent button.
     if not command_page.opened:
         if mode==State.REMOTE or (mode==State.LOCAL and agent):_toggle_pause()
+        if mode==State.REPLAY:playback.cancel_navigation()
         if mode==State.REPLAY and agent:
             playback.playing=false
             playback._readout()

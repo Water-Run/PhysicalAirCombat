@@ -611,6 +611,16 @@ void systems(Scene& scene){
                 body["motors"].push_back(Json::array({.82,.67,.21,core,3,flow,1.,flow>0.?46000.:0.,0.,0.,0.,550.,diameter,detached}));
         });
     };
+    // Identical recorded poses isolate the engine-dependent timbre.
+    auto signature=[&](const char* model){
+        return render(scene,std::string("jet-")+model,[&](int,Json& p,Observer& eye){
+            eye.offset={3.,.45,15.};
+            auto& own=p["own"];own["id"]=model;
+            own["motors"].push_back(Json::array({.87,.67,0.,.9,3,1460.,1.,46000.,0.,0.,0.,550.,.97,false}));
+        });
+    };
+    auto first=signature("MiG-29A"),other=signature("J-8I");
+    require(first.rms()>.0001 && other.rms()>.0001 && !first.same(other),"engine-specific spectral balance lost");
     const auto left=motor("engine-left",true,false,1460.,.9,.97);
     const auto right=motor("engine-right",false,true,1460.,.9,.97);
     const auto coast=motor("engine-windmill",true,false,0.,.9,.97);

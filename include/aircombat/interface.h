@@ -20,6 +20,9 @@ AC_API int ac_fragments(void* session,int slot,float* destination,int capacity);
 // are immutable until the next ac_request. Capacity is in doubles.
 AC_API int ac_burn_sites(void* session,double* destination,int capacity);
 AC_API int ac_skin_field(void* session,int slot,float* destination,int floats);
+// Optional split view of an archive packet. Both UTF-8 strings are
+// owned by this session and expire on its next request. Null if absent.
+AC_API const char* ac_recorded_frame(void* session,const char* input,const char** members);
 AC_API void ac_close(void* session);
 
 #ifdef __cplusplus

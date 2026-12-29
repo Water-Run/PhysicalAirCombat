@@ -10,7 +10,8 @@ const NAMES:={
     "start_or_restart_sortie":"Invoke-Sortie","aircraft_command":"Invoke-Aircraft",
     "set_flight_controls":"Set-FlightControl","set_camera_view":"Set-CameraView",
     "assign_ai_order":"Set-AIOrder","inject_fault":"Set-Fault",
-    "get_simulation_rate":"Get-SimRate","set_simulation_rate":"Set-SimRate"}
+    "get_simulation_rate":"Get-SimRate","set_simulation_rate":"Set-SimRate",
+    "get_flight_panel":"Get-FlightPanel","set_flight_panel":"Set-FlightPanel"}
 const EXAMPLES:={
     "get_sim_context":"Get-SimContext","get_flight_telemetry":"Get-FlightTelemetry -IncludePeers true",
     "get_damage_report":"Get-DamageReport -OnlyDamaged true -EventLimit 8",
@@ -22,7 +23,9 @@ const EXAMPLES:={
     "set_flight_controls":"Set-FlightControl -Throttle 0.55 -Pitch -0.1",
     "set_camera_view":"Set-CameraView -Camera 2","assign_ai_order":"Set-AIOrder -Slot 1 -Intent follow",
     "inject_fault":"Set-Fault -Part engine1 -Severity 0.3 -Fire false",
-    "get_simulation_rate":"Get-SimRate","set_simulation_rate":"Set-SimRate -Rate 0.25"}
+    "get_simulation_rate":"Get-SimRate","set_simulation_rate":"Set-SimRate -Rate 0.25",
+    "get_flight_panel":"Get-FlightPanel -Panel 1",
+    "set_flight_panel":"Set-FlightPanel -Item meter_a -Source ground -Unit knots -Style dial -Enabled true"}
 # Short forms of the same typed aircraft command. They have no handlers or
 # extra privileges of their own and are visible to both completion clients.
 const SWITCHES:={

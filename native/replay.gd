@@ -15,7 +15,14 @@ var stamp:Label
 var info:Label
 var notices:Label
 var trial_note:=""
-const SHORTCUTS:="空格 播放    ← → 逐帧    F 固定机位    Shift + F 跟机    H 隐藏    Esc 退出"
+const SHORTCUTS:="空格 播放    ← → 逐帧或长按    Shift + P 自由镜头    H 隐藏    Esc 退出"
+const FREE_KEYS:="WASD 移动    Q / E 升降    拖动转向    滚轮调速    Shift 加速    Ctrl 慢移"
+var free_button:Button
+var scrub_direction:=0
+var scrub_elapsed:=0.
+var scrub_debt:=0.
+var scrub_mouse:=false
+var stepping:=false
 var speed:=1.
 var cursor:=-1
 var time_pos:=0.
@@ -144,12 +151,22 @@ func build()->void:
     camera_lock.tooltip_text="锁定地理位置和镜头朝向  ·  F"
     y+=138.
     play=C.button(self,"暂停" if playing else "播放",x+14.,y+73.,78.,41.,toggle,"primary","",16)
-    C.button(self,"− 1 帧",x+96.,y+73.,83.,41.,advance.bind(-1),"default","",15)
-    C.button(self,"+ 1 帧",x+183.,y+73.,83.,41.,advance.bind(1),"default","",15)
+    for dir in [-1,1]:
+        var step_button:=C.button(self,"− 1 帧" if dir<0 else "+ 1 帧",x+(96. if dir<0 else 183.),y+73.,83.,41.,Callable(),"default","",15)
+        step_button.name="StepBack" if dir<0 else "StepForward"
+        step_button.tooltip_text="点按走一帧，长按连续浏览，松开即停"
+        step_button.button_down.connect(_begin_scrub.bind(dir,true))
+        step_button.button_up.connect(_release_scrub.bind(dir,true))
     var rates:=SPEED.map(func(rate:float):return "1/%d ×"%roundi(1./rate) if rate<1. else "%d ×"%int(rate))
     C.field(self,rates,SPEED.find(speed),x+276.,y+73.,121.,41.,
         func(i):speed=SPEED[i]).name="PlaybackRate"
-    notices=C.label(self,"",x+419.,y+72.,w-566.,43.,16,C.MUTED)
+    free_button=C.button(self,"自由镜头",x+406.,y+73.,131.,41.,_free_camera,"default","camera",15)
+    free_button.name="FreeCamera"
+    free_button.tooltip_text="从当前镜头开始飞行  ·  Shift + P\n"+FREE_KEYS
+    notices=C.label(self,"",x+552.,y+72.,maxf(50.,w-707.),43.,15,C.MUTED)
+    notices.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+    notices.mouse_filter=MOUSE_FILTER_PASS
+    notices.tooltip_text=SHORTCUTS
     if not trial_note.is_empty():
         notices.mouse_filter=MOUSE_FILTER_PASS
         notices.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -159,6 +176,7 @@ func build()->void:
     for child in get_children():
         if child!=inspection:original[child]=[child.position,child.size]
     _panel(panel_mode)
+    _camera_labels()
     if not frame.is_empty():_readout()
 
 func _cycle_panel()->void:
@@ -191,8 +209,32 @@ func _panel(value:int)->void:
         camera_lock.show()
         info.size.x=maxf(0.,camera_lock.position.x-info.position.x-5.)
 
+func _camera_labels()->void:
+    if not is_instance_valid(free_button):return
+    var flying:bool=scene.observer.photo
+    free_button.text="退出自由" if flying else "自由镜头"
+    C.skin(free_button,"selected" if flying else "default")
+    if flying:
+        notices.text=FREE_KEYS
+        notices.tooltip_text=FREE_KEYS
+    else:
+        notices.tooltip_text=trial_note+"\n"+SHORTCUTS if not trial_note.is_empty() else SHORTCUTS
+        if not frame.is_empty() and notices.text==FREE_KEYS:notices.text=trial_note if not trial_note.is_empty() else SHORTCUTS
+
+func _free_camera()->void:
+    if frame.is_empty():return
+    stop_scrub()
+    if fixed:_pin()
+    if body_lock:_follow()
+    scene.observer.toggle(scene,true)
+    drag=false
+    scene.present(frame,0.,"",false,0.)
+    _camera_labels()
+
 func _follow()->void:
-    if scene.observer.photo:scene.observer.reset()
+    if scene.observer.photo:
+        scene.observer.reset()
+        _camera_labels()
     if fixed:_pin()
     if scene.camera.inside():
         scene.switch(1)
@@ -203,14 +245,52 @@ func _follow()->void:
     C.skin(body_button,"selected" if body_lock else "default")
 
 func toggle()->void:
+    stop_scrub()
     if not playing and cursor==ticks.size()-1:seek(0)
     playing=not playing
     scene.pause(not playing)
     play.text="暂停" if playing else "播放"
 
+func stop_scrub()->void:
+    scrub_direction=0
+    scrub_elapsed=0.
+    scrub_debt=0.
+    scrub_mouse=false
+
+func _release_scrub(dir:int,mouse:bool)->void:
+    if dir==scrub_direction and mouse==scrub_mouse:stop_scrub()
+
+func _begin_scrub(dir:int,mouse:=false)->void:
+    if ticks.is_empty() or cursor<0:return
+    stop_scrub()
+    scrub_direction=dir
+    scrub_mouse=mouse
+    advance(dir)
+
+func _repeat(dt:float)->void:
+    if scrub_direction==0:return
+    if jump.has_focus() or inspection.opened or is_instance_valid(scene.observer.menu):
+        stop_scrub()
+        return
+    scrub_elapsed+=dt
+    if scrub_elapsed<.275:return
+    # Start precisely, then accelerate toward one second of footage per
+    # wall second. Decode at most one target frame for every display frame.
+    var rate:=lerpf(15.,maxf(15.,hz_rate),smoothstep(.55,2.25,scrub_elapsed))
+    scrub_debt+=minf(dt,.1)*rate
+    var count:=floori(scrub_debt)
+    if count==0:return
+    scrub_debt-=count
+    advance(count*scrub_direction)
+    if cursor==0 or cursor==ticks.size()-1:stop_scrub()
+
 func advance(step:int)->void:
+    if ticks.is_empty():return
     playing=false
-    seek(clampi(cursor+step,0,ticks.size()-1))
+    var target:=clampi(cursor+step,0,ticks.size()-1)
+    stepping=true
+    seek(target)
+    stepping=false
 
 func _readout()->void:
     var s:Dictionary=frame.state
@@ -244,6 +324,7 @@ func _readout()->void:
                 whole=support+"  "+cut
             info.text=whole
     notices.text=message if int(frame.tick)<=until else (SHORTCUTS if trial_note.is_empty() else trial_note)
+    if scene.observer.photo:notices.text=FREE_KEYS
     play.text="暂停" if playing else "播放"
     if by_tick:stamp.text="Tick %d / %d  ·  %d Hz"%[ticks[cursor],ticks[-1],int(hz_rate)]
     slider.set_value_no_signal(ticks[cursor])
@@ -259,7 +340,9 @@ func _units()->void:
     _readout()
 
 func _pin()->void:
-    if scene.observer.photo:scene.observer.reset()
+    if scene.observer.photo:
+        scene.observer.reset()
+        _camera_labels()
     if body_lock:_follow()
     if not fixed and scene.camera.inside():
         scene.switch(1)
@@ -313,7 +396,7 @@ func _show(i:int,jump:bool,wall:float=0.)->void:
     var delta:=0.
     if jump:
         until=-1
-        if not fixed and not body_lock and not scene.observer.photo:
+        if not stepping and not fixed and not body_lock and not scene.observer.photo:
             if scene.observer.current=="own":scene.reset_camera()
             else:scene.camera.force_sync=true
         scene.reset_effects()
@@ -379,6 +462,7 @@ func _process(dt:float)->void:
             selection_pending=false
             scene.present(frame,0.,"",false)
     if cursor<0:return
+    _repeat(dt)
     if playing:
         # Advance on the tape clock even when no new keyframe is due,
         # while the free camera keeps its own unscaled input time.
@@ -409,10 +493,8 @@ func _camera_key(e:InputEventKey)->bool:
     var key:=token.get_slice("+",token.get_slice_count("+")-1)
     var action:String=named if not named.is_empty() else shortcuts.get(key,"")
     if action=="photo" and named==action:
-        if fixed:_pin()
-        if body_lock:_follow()
-        scene.observer.toggle(scene)
-        drag=false
+        _free_camera()
+        return true
     elif action.begins_with("camera") and action.substr(6).is_valid_int():
         var view:=int(action.substr(6))
         if fixed:_pin()
@@ -427,9 +509,23 @@ func _camera_key(e:InputEventKey)->bool:
             scene.observer.cycle(scene,view,2 if e.alt_pressed else -1 if e.ctrl_pressed else 1)
     else:return false
     scene.present(frame,0.,"",false)
+    _camera_labels()
     return true
 
+func cancel_navigation()->void:
+    stop_scrub()
+    drag=false
+    if is_instance_valid(scene) and scene.observer.photo:scene.observer.held.clear()
+
+func _notification(what:int)->void:
+    if what==NOTIFICATION_WM_WINDOW_FOCUS_OUT:cancel_navigation()
+
 func control(e:InputEvent)->bool:
+    if e is InputEventKey and not e.pressed and e.keycode in [KEY_LEFT,KEY_RIGHT]:
+        var dir:=-1 if e.keycode==KEY_LEFT else 1
+        if not scrub_mouse and dir==scrub_direction:
+            stop_scrub()
+            return true
     if is_instance_valid(scene.observer.menu):
         if e is InputEventKey and e.keycode==KEY_ESCAPE:
             scene.observer.close_list()
@@ -451,6 +547,9 @@ func control(e:InputEvent)->bool:
                 inspection.press(Time.get_ticks_msec())
             return true
     if inspection.opened:return e is InputEventKey
+    if e is InputEventKey and e.pressed and e.keycode in [KEY_LEFT,KEY_RIGHT]:
+        if not e.echo:_begin_scrub(-1 if e.keycode==KEY_LEFT else 1)
+        return true
     if scene.observer.photo:
         if e is InputEventMouse and panel_mode<2 and e.position.y>size.y-(286. if panel_mode==0 else 132.):return false
         if scene.observer.input(e):return true
@@ -463,8 +562,6 @@ func control(e:InputEvent)->bool:
                 else:_pin()
             KEY_TAB:_cycle_panel()
             KEY_H:_panel(0 if panel_mode==2 else 2)
-            KEY_LEFT:advance(-1)
-            KEY_RIGHT:advance(1)
             KEY_HOME:seek(0)
             KEY_END:seek(ticks.size()-1)
             _:return _camera_key(e)

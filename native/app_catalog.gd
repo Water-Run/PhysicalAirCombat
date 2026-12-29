@@ -3,6 +3,10 @@ extends RefCounted
 ## Single inventory for the panel editor and physical input binding table.
 ## Entries are [title, initial key, icon, design size, normalized anchor].
 const ITEMS:={
+    "meter_a":["自选仪表 A","","activity",Vector2(172,172),Vector2(0,.08)],
+    "meter_b":["自选仪表 B","","activity",Vector2(172,172),Vector2(1,.08)],
+    "meter_c":["自选仪表 C","","activity",Vector2(172,172),Vector2(1,.9)],
+    "meter_d":["自选仪表 D","","activity",Vector2(172,172),Vector2(0,.9)],
     "sim_rate":["模拟倍率","","activity",Vector2(250,75),Vector2(.5,0.)],
     "axes":["操纵轴","Alt+X","game--console",Vector2(231,176),Vector2(0,1)],
     "view_strip":["飞行数据条","Ctrl+Shift+I","analytics",Vector2(0,70),Vector2(.5,1)],

@@ -513,6 +513,43 @@ func run(subject:Node) -> void:
 
 # Capture a reproducible, non-personal trial. Start through the same buttons
 # as a player and use the saved result stream for every camera frame.
+# Measure the visible flight and the recorder together. Use the monotonic
+# wall clock, including any stalls that were too long for a process delta.
+func _rate_sample(hz:int,seconds:int)->void:
+    var samples:=PackedFloat64Array()
+    var steps:=PackedFloat64Array()
+    var start:=Time.get_ticks_usec()
+    var tick:=int(app.frame.tick)
+    var previous:=start
+    var interval:=start
+    var mark:=tick
+    var slow:=0
+    while Time.get_ticks_usec()-start<seconds*1000000:
+        await get_tree().process_frame
+        if not ensure(app.mode==app.State.LOCAL and app.tape.running,"rate run ended early"):return
+        var now:=Time.get_ticks_usec()
+        samples.append((now-previous)*.001)
+        steps.append(app.step_cost_us)
+        previous=now
+        if now-interval>=1000000:
+            var rate:=(int(app.frame.tick)-mark)*1e6/((now-interval)*hz)
+            if rate<.98:slow+=1
+            print("RATE window ",snappedf(rate,.001)," tick ",app.frame.tick," steps (us) ",roundi(app.step_cost_us))
+            mark=int(app.frame.tick)
+            interval=now
+    var end:=int(app.frame.tick)
+    var elapsed:=(previous-start)*1e-6
+    app._toggle_pause()
+    app.tape.sync_writer()
+    samples.sort()
+    steps.sort()
+    var p95:=floori((samples.size()-1)*.95)
+    print("RATE total ",snappedf((end-tick)/(hz*elapsed),.0001)," FPS ",snappedf(samples.size()/elapsed,.1),
+        " p95_ms ",snappedf(samples[p95],.01)," p95_step_us ",roundi(steps[p95])," slow_windows ",slow,
+        " queue ",app.tape.peak_pending," flush_ms ",(Time.get_ticks_usec()-previous)*.001," samples ",app.tape.overview.size()," end ",end)
+    if not ensure(app.tape.error.is_empty() and app.tape.overview.size()==end+1,"recorder gaps"):return
+    app._quit()
+
 func _trial(which:int)->void:
     if not ensure(which>=0 and which<preload("res://sandbox.gd").PRESETS.size(),"unknown trial"):return
     var craft:="J-7G" if which in [1,4,5] else "F-20"
@@ -541,6 +578,10 @@ func _trial(which:int)->void:
     if not ensure(app.mode==app.State.LOCAL,"sandbox did not open"):return
     if not ensure(app.flight.camera.view==2,"trial did not start in F2 orbit"):return
     var hz:=int(app.frame.hz)
+    for arg in app.arguments:
+        if arg.begins_with("--rate-qa="):
+            await _rate_sample(hz,clampi(int(arg.get_slice("=",1)),3,60))
+            return
     var last:=ceili(hz*(3.7 if which<3 else 1.8))
     for i in 2000:
         if app.frame.tick>=last:break
@@ -587,6 +628,15 @@ func _trial(which:int)->void:
     if not ensure(app.mode==app.State.REPLAY,"trial tape did not open"):return
     var viewer=app.playback
     viewer.playing=false
+    var rate_menu:OptionButton=viewer.get_node("PlaybackRate")
+    var previous_rate:=rate_menu.selected
+    if not ensure(rate_menu.get_item_text(0)=="1/64 ×" and rate_menu.get_item_text(previous_rate)=="1 ×","replay rate labels"):return
+    rate_menu.select(0)
+    rate_menu.item_selected.emit(0)
+    if not ensure(viewer.speed==1./64.,"replay slowest rate"):return
+    rate_menu.select(previous_rate)
+    rate_menu.item_selected.emit(previous_rate)
+    if not ensure(viewer.speed==1.,"replay rate restore"):return
     if app.run_config.get("testPair",false) or app.run_config.sandbox>1:
         if not ensure(app.flight.camera.view==2,"lost approach camera"):return
     var pause_tick=viewer.frame.tick
@@ -1580,6 +1630,32 @@ func _command_flight()->void:
         await get_tree().process_frame
     if not ensure(app.mode==app.State.LOCAL,"flight unavailable"):return
     for i in 25:await get_tree().process_frame
+    var manager=app.hud.apps
+    var commands=app.dsh.commands
+    var preset:Dictionary=await commands.line("Set-FlightPanel -Panel 1 -Preset speed")
+    if not ensure(preset.get("ok",false) and manager.active==1,"speed preset "+str(preset.get("error"))):return
+    var change:Dictionary=await commands.dispatch("set_flight_panel",{"item":"meter_c","source":"ground","unit":"knots"},"agent")
+    if not ensure(change.ok and change.items.meter_c.unit=="knots","agent gauge selection"):return
+    var rejected:Dictionary=await commands.line("Set-FlightPanel -Item meter_c -Unit kg -X 0.1")
+    var check:Dictionary=await commands.line("Get-FlightPanel -Item meter_c")
+    if not ensure(not rejected.ok and check.ok and check.items.meter_c.anchor[0]==1. and check.items.meter_c.unit=="knots","bad gauge patch mutated layout"):return
+    var metric:=preload("res://flight_gauge.gd").measure("ground","kmh",{},{"velocity":[3.,12.,4.]},1)
+    if not ensure(is_equal_approx(metric[1],18.),"ground speed used vertical velocity"):return
+    await grab("gauges-speed",7)
+    var loads:Dictionary=await commands.line("Set-FlightPanel -Panel 9 -Preset loads")
+    if not ensure(loads.ok,"loads preset"):return
+    await grab("gauges-loads",6)
+    manager.edit()
+    manager.editor._focus("meter_a")
+    await grab("gauges-options",5)
+    var style=manager.editor.rail.find_child("Meter_style",true,false)
+    if not ensure(style!=null,"meter style selector"):return
+    style.item_selected.emit(1)
+    var ui:Dictionary=await commands.line("Get-FlightPanel -Item meter_a")
+    if not ensure(ui.ok and ui.items.meter_a.style=="digital","UI did not dispatch typed settings"):return
+    manager.editor._finish()
+    manager.activate(0)
+    await get_tree().process_frame
     var tick:int=app.frame.tick
     await _key(KEY_QUOTELEFT,true)
     var page=app.command_page
@@ -1605,6 +1681,39 @@ func _command_flight()->void:
     if not ensure(app.mode==app.State.REPLAY and app.playback.ticks.size()>2,"replay unavailable"):return
     var viewer=app.playback
     viewer.playing=false
+    viewer.seek(0)
+    var held:=InputEventKey.new()
+    held.keycode=KEY_RIGHT
+    held.pressed=true
+    viewer.control(held)
+    if not ensure(viewer.cursor==1,"right tap did not step once"):return
+    for i in 12:viewer._repeat(.05)
+    var held_at:int=viewer.cursor
+    held.pressed=false
+    viewer.control(held)
+    viewer._repeat(.1)
+    if not ensure(held_at>1 and viewer.cursor==held_at and not viewer.playing,"repeat/release"):return
+    held.keycode=KEY_LEFT
+    held.pressed=true
+    viewer.control(held)
+    held.pressed=false
+    viewer.control(held)
+    if not ensure(viewer.cursor==held_at-1,"reverse step"):return
+    var start_pose:Transform3D=app.flight.camera.global_transform
+    var start_fov:float=app.flight.camera.fov
+    viewer.get_node("FreeCamera").pressed.emit()
+    if not ensure(app.flight.observer.photo and app.flight.camera.global_position.distance_to(start_pose.origin)<.05 and
+            app.flight.camera.global_basis.is_equal_approx(start_pose.basis) and absf(start_fov-app.flight.camera.fov)<.01,"free camera jumped"):return
+    held.keycode=KEY_W
+    held.pressed=true
+    viewer.control(held)
+    viewer._process(.1)
+    held.pressed=false
+    viewer.control(held)
+    if not ensure(viewer.cursor==held_at-1 and app.flight.camera.global_position.distance_to(start_pose.origin)>1.,"paused camera did not move"):return
+    await grab("replay-free",4)
+    viewer.get_node("FreeCamera").pressed.emit()
+    if not ensure(not app.flight.observer.photo,"free camera did not release"):return
     viewer.seek(0)
     await _key(KEY_QUOTELEFT,true)
     var frame_id:int=viewer.cursor

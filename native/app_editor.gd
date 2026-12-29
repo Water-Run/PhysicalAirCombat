@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends Control
 const C=preload("res://carbon.gd")
+const GAUGE=preload("res://flight_gauge.gd")
 const SPEC=preload("res://app_catalog.gd")
 const DEVICES=preload("res://hardware.gd")
 signal finished
@@ -32,8 +33,7 @@ func _rename()->void:
     if not is_instance_valid(rename) or int(rename.get_meta("panel",-1))!=manager.active:return
     var title:=rename.text.strip_edges().left(16)
     if title!="":
-        manager.panels[manager.active].title=title
-        manager.titles[manager.active]=title
+        if manager.titles[manager.active]!=title:manager.request({"title":title})
 
 func _change(tab_:int)->void:
     _rename()
@@ -85,29 +85,69 @@ func refresh()->void:
     var y:=0.
     var entries:Array=SPEC.ITEMS.keys()
     if tab:entries.append_array(SPEC.COMMANDS.keys())
+    if not tab:
+        var sets:=GAUGE.SETS.keys()
+        var menu:=C.field(table,["套用仪表组合"]+GAUGE.SETS.values(),0,0.,0.,336.,36.,
+            func(i):
+                if i>0:manager.request({"preset":sets[i-1]}))
+        menu.name="GaugePreset"
+        y=42.
     for key in entries:
         var enabled:bool=manager.enabled(key) if key in SPEC.ITEMS else false
         var row:Button
         var item:Button
         if not tab:
-            row=C.button(table,SPEC.ITEMS[key][0],0.,y,222.,44.,_focus.bind(key),
-                "selected" if selected==key else "dark",SPEC.ITEMS[key][2],16)
-            item=C.button(table,"移除" if enabled else "添加",225.,y,111.,44.,_toggle.bind(key),
+            row=C.button(table,SPEC.ITEMS[key][0],0.,y,222.,36.,_focus.bind(key),
+                "selected" if selected==key else "dark",SPEC.ITEMS[key][2],15)
+            item=C.button(table,"移除" if enabled else "添加",225.,y,111.,36.,_toggle.bind(key),
                 "secondary" if enabled else "primary","close" if enabled else "arrow--right",15)
         else:
             var keys:Array=manager.inputs.buttons.get(key,[])
             var shown:=DEVICES.caption(str(keys[0])) if not keys.is_empty() else "未绑定"
-            row=C.button(table,DEVICES.ACTIONS[key],0.,y,177.,44.,_begin.bind(key),"dark","",15)
-            item=C.button(table,shown,180.,y,156.,44.,_begin.bind(key),"selected" if bind_to==key else "default","",15)
+            row=C.button(table,DEVICES.ACTIONS[key],0.,y,177.,36.,_begin.bind(key),"dark","",15)
+            item=C.button(table,shown,180.,y,156.,36.,_begin.bind(key),"selected" if bind_to==key else "default","",15)
             item.tooltip_text=" / ".join(keys)
         row.alignment=HORIZONTAL_ALIGNMENT_LEFT
         item.name="Action_"+key
-        y+=48.
+        y+=40.
+        if not tab and selected==key:
+            y=_options(table,key,y)
     table.custom_minimum_size.y=y
     scroller.set_deferred("scroll_vertical",scroll)
     C.button(rail,"重置本面板",0.,h-51.,170.,51.,func():selected="";manager.reset_active(),"secondary","renew",16)
     C.button(rail,"完成",172.,h-51.,w-172.,51.,_finish,"primary","checkmark",17)
     queue_redraw()
+
+func _options(table:Control,key:String,y:float)->float:
+    var item:Dictionary=manager.panels[manager.active].items[key]
+    var fields:=[["condition","显示条件",GAUGE.WHEN]]
+    if key in GAUGE.KEYS:
+        var units:={}
+        for unit in GAUGE.units_for(item.source):units[unit]=GAUGE.UNITS[unit]
+        fields=[["source","数据",GAUGE.SOURCES],["unit","单位",units],["style","样式",GAUGE.STYLES]]
+        if item.style in ["digital","dial"]:fields.append(["form","外形",GAUGE.FORMS])
+        fields.append(["condition","显示条件",GAUGE.WHEN])
+        if item.style=="cluster":
+            fields.append(["second","左下",GAUGE.SOURCES])
+            fields.append(["third","右下",GAUGE.SOURCES])
+    for i in fields.size():
+        var field:Array=fields[i]
+        var x:=float(i%2)*170.
+        var top:=y+floorf(i*.5)*62.
+        C.label(table,field[1],x+3.,top,160.,21.,13,C.MUTED)
+        var options:Dictionary=field[2]
+        var keys:=options.keys()
+        var button:=C.field(table,options.values(),keys.find(item[field[0]]),x,top+21.,166.,35.,
+            _configure.bind(key,field[0],keys))
+        button.name="Meter_"+str(field[0])
+        button.disabled=keys.size()<2
+    return y+ceilf(fields.size()*.5)*62.+6.
+
+func _configure(index:int,key:String,prop:String,keys:Array)->void:
+    if index<0 or index>=keys.size():return
+    var patch:={"item":key}
+    patch[prop]=keys[index]
+    manager.request(patch)
 
 func _focus(key:String)->void:
     selected=key

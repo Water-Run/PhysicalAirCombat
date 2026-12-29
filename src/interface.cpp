@@ -885,7 +885,7 @@ struct Session {
     int bench_tick=0;
     FragmentView visible;
     std::vector<double> sites;
-    std::string result;
+    std::string result,record_members;
     explicit Session(const std::string& root):model_root(root+"/fdm"),terrain(root+"/terrain/strait.acd"){}
 
     json exercise(const json& request){
@@ -1178,17 +1178,34 @@ extern "C" AC_API int ac_fragments(void* opaque,int slot,float* dst,int capacity
         return view.copy(w,dst,capacity);
     }catch(...){session->visible.slot=-1;return 0;}
 }
-extern "C" AC_API const char* ac_request(void* opaque,const char* input){
+static const char* dispatch_frame(void* opaque,const char* input,const char** members){
+    if(members)*members=nullptr;
     auto* session=static_cast<aircombat::Session*>(opaque);
     if(!session || !input)return "{\"ok\":false,\"error\":\"Invalid simulator handle\"}";
     try {
         if(std::strlen(input)>65536)throw std::invalid_argument("Oversized request");
         auto parsed=nlohmann::json::parse(input);
-        session->result=session->process(parsed).dump();
+        auto reply=session->process(parsed);
+        if(members && reply.contains("members")){
+            // Rendering needs the current pose, not every archive-only
+            // stress / wear entry. Never send these through the scene
+            // tree's JSON decoder just to serialize them again.
+            session->record_members=reply.at("members").dump();
+            reply.erase("members");
+            *members=session->record_members.c_str();
+        }
+        session->result=reply.dump();
     } catch(const std::exception& e) {
         session->result=nlohmann::json{{"ok",false},{"error",e.what()}}.dump();
     } catch(...) {
         session->result="{\"ok\":false,\"error\":\"Flight model rejected input\"}";
     }
     return session->result.c_str();
+}
+
+extern "C" AC_API const char* ac_request(void* opaque,const char* input){
+    return dispatch_frame(opaque,input,nullptr);
+}
+extern "C" AC_API const char* ac_recorded_frame(void* opaque,const char* input,const char** members){
+    return dispatch_frame(opaque,input,members);
 }

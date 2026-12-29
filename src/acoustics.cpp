@@ -1099,29 +1099,55 @@ struct Scene::Impl {
                 const double fan_hz=fan.low_hz*n;
                 const double core_hz=fan.high_hz*core;
                 const double timbre=std::clamp(std::sqrt(.91/fan.fan_m),.57,1.42);
+                // Fitted spectral balances for the original noise beds.
+                // The coefficients change radiation and bandwidth, never
+                // the measured spool speeds, propagation time or thrust.
+                struct Balance {double intake,core,plume,bass,bandwidth;};
+                const auto id=fit?fit->id:std::string_view{};
+                const auto voice=[&]()->Balance{
+                    if(id=="RD-33")return {.84,.87,1.14,1.33,.93};
+                    if(id=="AL31FN")return {.89,.77,1.21,1.45,.86};
+                    if(id.starts_with("WP13"))return {.72,1.07,1.32,1.16,1.05};
+                    if(id.starts_with("WP7"))return {.75,1.14,1.28,1.07,1.12};
+                    if(id.starts_with("WP6") || id.starts_with("J85"))return {.75,1.23,1.16,.91,1.22};
+                    if(id.starts_with("F100"))return {1.01,.80,1.06,1.27,.91};
+                    if(id.starts_with("F404"))return {.91,.98,1.08,1.13,1.05};
+                    if(id.starts_with("TFE1042"))return {1.11,.96,.95,1.02,1.12};
+                    if(id.starts_with("Spey"))return {.94,.97,1.03,1.16,.93};
+                    if(id.starts_with("D30"))return {.97,.93,1.05,1.29,.88};
+                    if(fan.blades)return {1.04,.68,.90,1.04,.95};
+                    return {1.,1.,1.,1.,1.};
+                }();
                 const double boost=e.wet*burn;
                 const double main=burn*(.24+.52*thrust+.26*heat);
-                bed(Cold,(.414-.23*load)*rpm*intake,(.49+.89*n)*timbre);
+                const double exhaust=main*nozzle*voice.plume;
+                const double mix_rate=timbre*voice.bandwidth;
+                const double inlet=intake*voice.intake;
+                bed(Cold,(.285-.163*load)*rpm*inlet,(.47+.79*n)*mix_rate);
+                // Broadband inlet turbulence grows with mass flow while
+                // compressor lines recede behind the mixing layer.
+                const double starting=(e.stage==1 || e.stage==2)?.183-.126*ease(.22,.51,core):0.;
+                bed(Ram,starting+rpm*(.072+.11*load)*inlet,
+                    starting>0.?.81+.57*core:(.36+.61*n)*mix_rate,.91);
                 // The canopy attenuates the narrow compressor orders.
                 // Keep shaft order locked to N2, with the foreground
                 // passing to the broad mixing plume at high thrust.
-                const double shield=inside?.51:1.;
-                bed(Turbine,(.055+.095*load)*rpm*intake*shield*(fan.blades?.41:1.),(.32+.98*core)*timbre,1.12);
-                bed(Tone,(.027+.022*load)*rpm*intake*shield*(fan.blades?.28:1.),13.*core_hz,1.13);
+                const double shield=(inside?.39:1.)*voice.core/(1.+.82*main);
+                bed(Turbine,(.064+.056*load)*rpm*inlet*shield*(fan.blades?.41:1.),(.32+.98*core)*timbre,1.12);
+                bed(Tone,(.012+.008*load)*rpm*inlet*shield*(fan.blades?.28:1.),13.*core_hz,1.13);
                 if(fan.blades){
                     const auto field=inlet_field(fan,s.medium,n,s.tas,e.force,aft,inside);
                     const FanDrive rotor{InletPattern::select(fan.blades,i),float(field.blade),
                                          float(field.shock),float(field.pass_hz*pitch)};
                     sustain(key+i,Rotor,amp*(.082+.13*load)*ease(.008,.48,n),fan_hz*pitch,side,cutoff,0,{},{},rotor);
-                }else bed(Rotor,(.082+.13*load)*rpm,fan_hz);
-                bed(Dry,burn*(.14+.493*main),(.49+.57*core)*timbre);
-                bed(Hot,main*nozzle*(.106+.591*load+.36*boost),
-                    (.64+.42*n+.07*heat-.095*e.nozzle)*timbre);
-                bed(Buffet,main*nozzle*(.15+.44*boost),(.66+.32*core)*timbre);
-                bed(Air,main*nozzle*(.117+.263*boost),(.63+.32*thrust)*timbre);
+                }else bed(Rotor,(.034+.039*load)*rpm*inlet/(1.+main),fan_hz);
+                bed(Dry,burn*(.16+.45*main)*voice.core,(.48+.52*core)*mix_rate);
+                bed(Hot,exhaust*(.147+.625*load+.36*boost),
+                    (.62+.4*n+.07*heat-.095*e.nozzle)*mix_rate);
+                bed(Buffet,exhaust*(.192+.43*boost)*voice.bass,(.59+.29*core)*mix_rate,.85);
+                bed(Air,exhaust*(.186+.28*boost),(.67+.34*thrust)*mix_rate);
                 if(e.stage==1 || e.stage==2){
                     bed(Starter,.42-.36*ease(.21,.54,core),(.36+1.65*core)*timbre,1.53);
-                    bed(Ram,.183-.126*ease(.22,.51,core),.81+.57*core);
                 }
             }
             const double rough=(1.-e.health)*rpm;

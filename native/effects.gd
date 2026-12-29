@@ -223,7 +223,8 @@ func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary,mode:int=0) -> void
 
 var drift:=Vector3.ZERO
 
-func _sample(key:String,start:Array,half:float,strength:float,tint:Color,max_age:float,min_interval:float) -> void:
+func _sample(key:String,start:Array,half:float,strength:float,tint:Color,max_age:float,min_interval:float,
+        exhaust_jet:=Vector3.ZERO,relative_speed:=0.) -> void:
     if not tracks.has(key):tracks[key]={"points":[],"life":max_age,"time":-100.}
     var track:Dictionary=tracks[key]
     var points:Array=track.points
@@ -231,14 +232,28 @@ func _sample(key:String,start:Array,half:float,strength:float,tint:Color,max_age
     # faster than the wake history. Never modify already emitted points.
     if clock-track.time<min_interval:
         if clock>track.time:
-            track.tip=[start,clock,half,strength,tint,drift]
+            track.tip=[start,clock,half,strength,tint,drift,exhaust_jet,relative_speed]
         return
     track.erase("tip")
     if clock-track.time>float(track.life):points.clear()
     track.life=max_age
-    points.append([start,clock,half,strength,tint,drift])
+    points.append([start,clock,half,strength,tint,drift,exhaust_jet,relative_speed])
     track.time=clock
     if points.size()>450:points.pop_front()
+
+# A short mixing length, independent of the renderer and time scale.
+# Carry the initial jet along its outlet direction while entrainment
+# slows it to ambient wind. Store the release velocity with every sample.
+static func _plume_shift(point:Array,age:float)->Vector3:
+    var carried:=Vector3(point[5])*age
+    if point.size()<8:return carried
+    var jet:Vector3=point[6]
+    if jet.is_zero_approx():return carried
+    return carried+jet*(.19*(1.-exp(-age/.19)))
+
+static func soot_visibility(age:float,jet_speed:float,speed:float)->float:
+    var distance:=speed*age+.19*jet_speed*(1.-exp(-age/.19))
+    return smoothstep(4.,27.,distance)*smoothstep(.015,.16,age)
 
 func orient_trails(geo:GEO,view:Camera3D)->void:
     ribbons.clear_surfaces()
@@ -266,8 +281,10 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
             var age:float=clock-point[1]
             var t:float=age/path.life
             var pos:=geo.local(point[0])
-            pos+=Vector3(point[5])*age
-            if i==0:prior=pos-(geo.local(points[1][0])-pos)
+            pos+=_plume_shift(point,age)
+            if i==0:
+                var next_point:Array=points[1]
+                prior=2.*pos-geo.local(next_point[0])-_plume_shift(next_point,clock-float(next_point[1]))
             var ray:Vector3=(pos-view.position).normalized()
             var chord:=pos-prior
             var direction:=chord
@@ -277,7 +294,7 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
                 pos.y+=1.15*age*age/(1.+.31*age)
             if plume and i+1<points.size():
                 var right:Array=points[i+1]
-                direction=geo.local(right[0])+Vector3(right[5])*(clock-float(right[1]))-prior
+                direction=geo.local(right[0])+_plume_shift(right,clock-float(right[1]))-prior
             var across:=direction.normalized().cross(ray)
             var side:=across.normalized()
             if side.length_squared()<.69:side=tangent
@@ -295,6 +312,10 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
                 radius=point[2]*spread
                 if fire:radius*=1.+.13*sin(29.*float(point[1])+age*2.2)
                 var tau:float=-log(maxf(.02,1.-float(point[3])))*(1.-t)*(1.-t)*column/sqrt(spread)
+                if exhaust and point.size()>=8:
+                    var jet:Vector3=point[6]
+                    tau*=soot_visibility(age,jet.length(),float(point[7]))
+                    radius*=.84+.32*smoothstep(.07,1.5,age)
                 color.a=1.-exp(-tau*(1.8 if fire else 1.))
                 if i==points.size()-1 and chord.length_squared()>.04:
                     # The final taper is measured in metres rather than
@@ -476,8 +497,10 @@ func _combustion(subject:RIG,geo:GEO)->void:
             if opacity<.008:continue
             var outlet:Node3D=jet.frame
             var emitted:=outlet.global_position+outlet.global_basis.z*.32
+            var jet_speed:=42.+92.*clampf(float(motor[0]),0.,1.)
             _sample("soot%d-%d"%[p.slot,k],geo.geo(emitted),.34+.19*opacity,
-                minf(.79,opacity),Color(.026,.028,.032),4.7,.018)
+                minf(.79,opacity),Color(.034,.036,.04),4.7,.018,
+                outlet.global_basis.z.normalized()*jet_speed,(velocity-drift).length())
     for hit in p.damage:
         if hit.detached:continue
         var fire:=float(hit.get("fire",0.))

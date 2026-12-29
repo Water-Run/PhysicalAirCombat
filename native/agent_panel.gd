@@ -33,7 +33,9 @@ const TOOL_LABELS := {
 	"assign_ai_order": "下达 AI 僚机战术指令",
 	"inject_fault": "注入特情故障",
 	"get_simulation_rate": "查询仿真速率",
-	"set_simulation_rate": "设置仿真速率"
+	"set_simulation_rate": "设置仿真速率",
+	"get_flight_panel": "查看小应用布局",
+	"set_flight_panel": "设置仪表和小应用"
 }
 
 const HOME_PROMPTS := [

@@ -21,6 +21,8 @@ var levels:=[0.,0.,0.]
 var clicks:Array[AudioStreamPlayer]=[]
 var samples:Dictionary={}
 var audio_pointer:=0
+var duck_target:=1.
+var current_music:=0.
 var music_gain:=.25
 var cue_gain:=.50
 var last_ring:=-1000
@@ -91,7 +93,7 @@ func cue(kind:String)->void:
     voice.stream=samples[kind]
     voice.volume_db=linear_to_db(float(VOLUME[kind])*cue_gain)
     voice.play()
-    if kind in ["confirm","denied","connect","unplug"]:duck=.56
+    if kind in ["confirm","denied","connect","unplug"]:duck_target=.62
 
 func choose(key:String)->void:
     if not TITLES.has(key):return
@@ -122,16 +124,28 @@ func enter_flight()->void:
     quiet_focus_until=Time.get_ticks_msec()+721
 
 func _process(dt:float)->void:
-    duck=move_toward(duck,1.,dt*1.64)
+    # Keep the original per-airframe compositions. Follow UI transients
+    # with a short attack and slower release; fast browsing can have three
+    # crossfades at once, so normalize by the sum of squared gains.
+    duck=lerpf(duck,duck_target,1.-exp(-dt*(63. if duck>duck_target else 6.)))
+    duck_target=move_toward(duck_target,1.,dt*1.37)
+    current_music=lerpf(current_music,music_gain,1.-exp(-dt*16.))
+    if music_gain==0.:current_music=0.
+    var energy:=0.
     for i in decks.size():
         if not decks[i].playing:continue
         var rise:=1./1.275
         var fall:=1./1.275 if in_menu else 1./.446
         levels[i]=move_toward(levels[i],1. if i==primary else 0.,dt*(rise if i==primary else fall))
-        var strength:=sin(float(levels[i])*PI*.5)*music_gain*duck*.77
-        decks[i].volume_db=linear_to_db(maxf(.00001,strength))
+        var gain:=sin(float(levels[i])*PI*.5)
+        energy+=gain*gain
         if i!=primary and levels[i]<=0.:
             decks[i].stop()
+    var master:=current_music*duck*.77/sqrt(maxf(1.,energy))
+    for i in decks.size():
+        if decks[i].playing:
+            var strength:=sin(float(levels[i])*PI*.5)*master
+            decks[i].volume_db=linear_to_db(maxf(.00001,strength))
 
 func flush()->void:
     in_menu=false

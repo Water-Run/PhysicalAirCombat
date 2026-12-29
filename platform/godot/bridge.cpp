@@ -26,6 +26,7 @@ protected:
     static void _bind_methods() {
         ClassDB::bind_method(D_METHOD("open","data_root"), &FlightRuntime::open);
         ClassDB::bind_method(D_METHOD("exchange","payload"), &FlightRuntime::exchange);
+        ClassDB::bind_method(D_METHOD("recorded_frame","payload"),&FlightRuntime::recorded_frame);
         ClassDB::bind_method(D_METHOD("fragments","slot"),&FlightRuntime::fragments);
         ClassDB::bind_method(D_METHOD("burn_sites"),&FlightRuntime::burn_sites);
         ClassDB::bind_method(D_METHOD("skin_field","slot"),&FlightRuntime::skin_field);
@@ -40,6 +41,14 @@ public:
     }
     String exchange(const String& message) {
         return String::utf8(ac_request(session,message.utf8().get_data()));
+    }
+    Array recorded_frame(const String& message) {
+        const char* members=nullptr;
+        const auto* view=ac_recorded_frame(session,message.utf8().get_data(),&members);
+        Array result;
+        result.push_back(String::utf8(view));
+        result.push_back(members?String::utf8(members):String());
+        return result;
     }
     PackedFloat64Array burn_sites() const {
         PackedFloat64Array data;

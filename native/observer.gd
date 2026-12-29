@@ -12,6 +12,7 @@ var previous:="own"
 var photo:=false
 var anchor:Array=[]
 var orientation:=Vector2.ZERO
+var bank:=0.
 var held:Dictionary={}
 var speed:=95.
 var last_packet:Dictionary={}
@@ -194,7 +195,7 @@ func close_list()->void:
         menu.queue_free()
     menu=null
 
-func toggle(scene:Node)->void:
+func toggle(scene:Node,keep_lens:=false)->void:
     if photo:
         choose(scene,2,"own")
         return
@@ -202,8 +203,10 @@ func toggle(scene:Node)->void:
     var eye:Camera3D=scene.camera
     anchor=scene.geo.geo(eye.position)
     orientation=Vector2(eye.rotation.y,eye.rotation.x)
+    bank=eye.rotation.z if keep_lens else 0.
+    var lens:=eye.fov
     scene.camera.switch(2)
-    scene.camera.fov_target=55.
+    scene.camera.fov_target=lens if keep_lens else 55.
     scene.ownship.inside(false)
     scene.handlight.hide()
     scene.sunshield.hide()
@@ -233,7 +236,7 @@ func move(scene:Node,dt:float)->void:
     var lateral:=float(held.get(KEY_D,false))-float(held.get(KEY_A,false))
     var vertical:=float(held.get(KEY_E,false))-float(held.get(KEY_Q,false))
     var multiplier:=6. if held.get(KEY_SHIFT,false) else .145 if held.get(KEY_CTRL,false) else 1.
-    var pose:=Basis.from_euler(Vector3(orientation.y,orientation.x,0.))
+    var pose:=Basis.from_euler(Vector3(orientation.y,orientation.x,bank))
     var velocity:Vector3=(pose.z*forward+pose.x*lateral+Vector3.UP*vertical).limit_length()*speed*multiplier
     var geo:GEO=scene.geo
     geo.set_origin(anchor)

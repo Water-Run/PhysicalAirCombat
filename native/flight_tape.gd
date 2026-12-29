@@ -33,7 +33,15 @@ var worker:=Thread.new()
 var mutex:=Mutex.new()
 var ready:=Semaphore.new()
 var done:=Semaphore.new()
+# The engine pool shares idle cores with terrain import and rendering.
+# There is one writer per recording. Only this thread touches either file
+# or the ordered overview. Bounded submissions limit the memory in flight.
 var pending:Array=[]
+var parallel_pack:=false
+var peak_pending:=0
+var packet_limit:=40
+var producer_waiting:=false
+var space:=Semaphore.new()
 var before_step:Array[Dictionary]=[]
 var bytes_written:=0
 var last_tick:=-1
@@ -97,6 +105,11 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
     input_count=0
     bytes_written=0
     pending.clear()
+    peak_pending=0
+    producer_waiting=false
+    var cores:=OS.get_processor_count()
+    parallel_pack=cores>=4 and not OS.has_feature("android")
+    packet_limit=clampi(cores*3,24,72) if parallel_pack else 40
     before_step.clear()
     running=true
     worker=Thread.new()
@@ -186,7 +199,7 @@ static func rerun_step(sim:RefCounted,row:Dictionary,archive:=false)->Dictionary
     var result:Variant=JSON.parse_string(sim.exchange(JSON.stringify(req,"",false,true)))
     return result if result is Dictionary else {"ok":false,"error":"复算响应无效"}
 
-func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary)->void:
+func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary,members:="")->void:
     if not running or int(frame.tick)<=last_tick:return
     last_tick=int(frame.tick)
     var fields:={}
@@ -200,6 +213,7 @@ func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary)
     for k in ["axes","buttons","steps","slot","op","part","severity","fire"]:
         if request.has(k):controls[k]=request[k]
     var result:={"tick":last_tick,"packet":text,"fields":fields,"shards":shards,"input":controls.duplicate(true)}
+    if not members.is_empty():result["_members"]=members
     if not before_step.is_empty():
         result["before"]=before_step
         before_step=[]
@@ -210,13 +224,34 @@ func capture(frame:Dictionary,text:String,physics:RefCounted,request:Dictionary)
     # Keep those top-level keys private to the recorder. Never parse the
     # just-serialized full JSON again for the overview and event index.
     var readings:={"state":frame.state,"own":frame.own,"events":frame.events}
+    # A task owns its output. All inputs are frozen at the solved tick.
+    # Taking the job ID before publication prevents the writer from racing
+    # the producer even when a small packet finishes synchronously.
+    var packed:Array=[0,PackedByteArray()]
+    var task_id:=-1
+    if parallel_pack:
+        task_id=WorkerThreadPool.add_task(_pack_frame.bind(result,packed),false,"Flight tape")
     mutex.lock()
-    pending.append([result,readings])
-    var pressure:=pending.size()>=40
+    pending.append([result,readings,packed,task_id])
+    peak_pending=maxi(peak_pending,pending.size())
+    var pressure:=pending.size()>=packet_limit
+    if pressure:producer_waiting=true
     mutex.unlock()
     ready.post()
-    # Back pressure preserves the result stream on a stalled disk.
-    if pressure:sync_writer()
+    # Wait only for free slots. A normal burst must not force two disk
+    # flushes and a full drain before the solver can take another step.
+    if pressure:space.wait()
+
+static func _pack_frame(row:Dictionary,output:Array)->void:
+    if row.has("_members"):
+        # The writer still uses the job for its diagnostic log. Only
+        # mutate a private shallow copy, leaving all nested data frozen.
+        row=row.duplicate()
+        row.packet=String(row.packet).trim_suffix("}")+',"members":'+String(row._members)+'}'
+        row.erase("_members")
+    var body:=var_to_bytes(row)
+    output[0]=body.size()
+    if body.size()<=LIMIT:output[1]=body.compress(FileAccess.COMPRESSION_ZSTD)
 
 func _write_loop()->void:
     var record_hz:=int(header.hz)
@@ -224,7 +259,10 @@ func _write_loop()->void:
         ready.wait()
         mutex.lock()
         var job=pending.pop_front()
+        var resume:=producer_waiting and pending.size()<=packet_limit*3/4
+        if resume:producer_waiting=false
         mutex.unlock()
+        if resume:space.post()
         if job==null:continue
         if job is int:
             file.flush()
@@ -232,15 +270,20 @@ func _write_loop()->void:
             if job<0:return
             done.post()
             continue
-        if not error.is_empty():continue
+        # Every submitted task must be joined, including on a disk failure.
         var row:Dictionary=job[0]
-        var body:=var_to_bytes(row)
-        var data:=body.compress(FileAccess.COMPRESSION_ZSTD)
-        if data.is_empty() or body.size()>LIMIT:
+        var packed:Array=job[2]
+        if job[3]>=0:
+            if WorkerThreadPool.wait_for_task_completion(job[3])!=OK:
+                error="飞行记录压缩线程异常"
+        elif error.is_empty():_pack_frame(row,packed)
+        if not error.is_empty():continue
+        var data:PackedByteArray=packed[1]
+        if data.is_empty() or packed[0]>LIMIT:
             error="飞行帧过大或压缩失败"
             continue
         file.store_32(row.tick)
-        file.store_32(body.size())
+        file.store_32(packed[0])
         file.store_32(data.size())
         file.store_buffer(data)
         if file.get_error()!=OK:
