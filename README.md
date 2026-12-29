@@ -34,7 +34,7 @@ PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟�
 
 `Q` / `E` 左右滚转，`W` / `S` 推拉杆，`A` / `D` 控制方向舵，`Page Up` / `Page Down` 调整油门。按 `Esc` 打开飞行菜单，点「模拟 → 回放」重看刚才的动作。完整流程见[第一次飞行](docs/simulation/flight.md)。
 
-**本版有 7 型可驾驶飞机。** 在 F-20、米格-29 9.12、F-15C 和歼-7G 之外，这次还可以坐进[歼-10A「猛龙」](docs/firebird.md)、[歼-8I](docs/shenyang.md)和 [F-CK-1A 经国号](docs/chingkuo.md)的座舱。机库中另有 6 型 AI 飞机，包括 737-800、F-5A、歼-12 改进原型机、[三叉戟 1E 256 号机](docs/trident.md)、[图-154M](docs/tupolev.md)和 [A340-313](docs/a340-gear.md)。各版本的机队见[更新记录](docs/releases.md)。
+**如何选择机型。** 初学可以选 F-20，熟悉后对照[歼-10A「猛龙」](docs/firebird.md)、[歼-8I](docs/shenyang.md)和 [F-CK-1A 经国号](docs/chingkuo.md)的座舱。737-800、歼-12 和 B-52H 的驾驶席也已开放。要看不同起落架，可到手册观察 [三叉戟 1E](docs/trident.md)、[图-154M](docs/tupolev.md)和 [A340-313](docs/a340-gear.md)。
 
 ## 云层上方与机翼下面
 
@@ -82,7 +82,7 @@ PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟�
 | --- | --- |
 | ![从左后方看 737 中段受损和局部闪燃](docs/media/flight/crossing-00396-01.webp)<br>*图 11　第 396 步，近侧蒙皮已经破开，尾段尚在机身附近。* | ![从水平世界机位看两段之间的空隙](docs/media/flight/crossing-00680-00.webp)<br>*图 12　第 680 步，水平机位下能看到两个舱段之间的空隙。* |
 
-「测试」提供 8 类 46 项预设。单机新架次每秒推进 480 个物理步，接触事件还能记录在一步中的什么位置。换一个起始高度、油量或接触角度，查看[材料与断裂](docs/simulation/damage.md)和[回放](docs/simulation/replay.md)，可以查出两次结果最早从哪里分开。
+「测试」提供 8 类 86 项预设。单机新架次每秒推进 480 个物理步，接触事件还能记录在一步中的什么位置。换一个起始高度、油量或接触角度，查看[材料与断裂](docs/simulation/damage.md)和[回放](docs/simulation/replay.md)，可以查出两次结果最早从哪里分开。
 
 ## 沿海峡找一条航线
 
@@ -97,6 +97,8 @@ PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟�
 天气可以手动设定，也可以从 [Open-Meteo](https://open-meteo.com/) 读取出发地条件。打开暂停菜单的天气页，对照同一时刻的[云顶与降水](docs/simulation/weather.md)。沿着雨带飞行时，座舱能见度、左右翼尖的风差和气流声都值得留意。
 
 ## 继续读
+
+[设置与调试面板](docs/settings.md)收录六类设置、飞行时置顶、帧率与速度单位、军标和本机记录导出。
 
 从[图文手册](docs/README.md)顺读 17 篇正文，或按主题查找。独立附录收录[来弹资料](docs/simulation/stores.md)、[交通图与地图更新](docs/map-updates.md)、[座舱复核](docs/cockpit-review.md)和[机队试飞](docs/fleet-review29.md)。
 

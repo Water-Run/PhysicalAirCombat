@@ -63,6 +63,8 @@
 
 ## 深入查阅
 
+[设置与调试面板](settings.md)收录六类设置、飞行时置顶、帧率与速度单位、军标和本机记录导出。
+
 | 想追到哪里 | 资料与复现 |
 | --- | --- |
 | 启动、操纵、外设、显示与命名 | [按键与操作](quick-flight.md) · [飞行百科](handbook.md) · [界面验收](ui-checklist.md) |
@@ -82,6 +84,6 @@
 
 ## 版本与历史
 
-[本版试飞说明](2026.12.29.1.md)　·　[午间对照](requirements/delivery-2026.12.29.0.md)　·　[历史版本](releases.md)　·　[五轮范围](status.md)　·　[开发记录](development-log.md)　·　[需求索引](requirements/inputs.md)
+[本版试飞说明](2026.12.29.1.md)　·　[晚间实测](requirements/delivery-2026.12.29.1.md)　·　[午间对照](requirements/delivery-2026.12.29.0.md)　·　[历史版本](releases.md)　·　[五轮范围](status.md)　·　[开发记录](development-log.md)　·　[需求索引](requirements/inputs.md)
 
 按收到的程序目录核对版本。开发提交可能先于试玩版，旧版的交付记录和原始条件均独立保留。
