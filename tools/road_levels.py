@@ -243,72 +243,105 @@ def fit(city: Path, site: Crossing):
 
 
 def patch_roads(path, old, new):
-    """Preserve UV, lane tags and indices. Lift only matching surfaces.
+    """Replace exact bridge quads and keep UVs, material tags and indices.
 
-    Top and bottom corners are shared literally with SP01. Only the narrow
-    inner rail edge is inset by a few decimetres. The height gate prevents
-    an overpass from moving a lower crossing on the same chart position.
+    A footpath, its railing and the underside of the opposite carriageway
+    can all occupy the same pixel. Match all four SP01 corners to the WL01
+    pavement and soffit, then follow the web faces within this page. Never
+    infer the parent bridge from a single close vertex on another span.
     """
-    reference = old[:, :, :2].reshape(-1, 3)
-    proposed = new[:, :, :2].reshape(-1, 3)
-    underside = old[:, :, 2:4].reshape(-1, 3)
-    base = new[:, :, 2:4].reshape(-1, 3)
-    tree = cKDTree(reference*np.array([1., .02, 1.]))
-    low = reference[:, ::2].min(axis=0)-1.
-    high = reference[:, ::2].max(axis=0)+1.
-    count = 0
-    area = 0
-    result = bytearray()
+    def key(points):
+        points=np.ascontiguousarray(points,dtype="<f4")
+        size=int(np.prod(points.shape[1:]))*4
+        return points.reshape(len(points),-1).view(f"V{size}").ravel()
+
+    def matcher(reference):
+        labels=key(reference)
+        order=np.argsort(labels,kind="stable")
+        indexed=labels[order]
+        def match(ids,sample):
+            if not len(ids):return ids,ids
+            labels=key(sample)
+            at=np.minimum(np.searchsorted(indexed,labels),len(order)-1)
+            ok=indexed[at]==labels
+            return ids[ok],order[at[ok]]
+        return match
+
+    # SurfaceTool stores A-left, A-right, B-right, B-left on each face.
+    def quad(points,start):
+        return points[:,:,start:start+2].reshape(-1,4,3)[:,[0,1,3,2]]
+    top=matcher(quad(old,0))
+    bottom=matcher(quad(old,2))
+    next_top=quad(new,0)
+    next_bottom=quad(new,2)
+    walls=[matcher(old[:,:,i]) for i in (2,3)]
+    rise=new[:,:,0,1]-old[:,:,0,1]
+    low=old[:,:,:2,::2].min(axis=(0,1,2))-1.
+    high=old[:,:,:2,::2].max(axis=(0,1,2))+1.
+    count=0
+    area=0
+    surfaces=0
+    result=bytearray()
     with path.open("rb") as file:
-        header = file.read(8)
-        tag, pages = struct.unpack("<4sI", header)
-        if tag != b"WL01":
-            raise ValueError(path)
+        header=file.read(8)
+        tag,pages=struct.unpack("<4sI",header)
+        if tag!=b"WL01":raise ValueError(path)
         result.extend(header)
         for _ in range(pages):
-            entry = file.read(24)
-            x, z, nv, ni, size, packed = struct.unpack("<iiIIII", entry)
-            data = file.read(packed)
-            origin = 2000.*np.array([x, z])
-            if ((origin > high+80.) | (origin+2000. < low-80.)).any():
+            entry=file.read(24)
+            x,z,nv,ni,size,packed=struct.unpack("<iiIIII",entry)
+            data=file.read(packed)
+            origin=2000.*np.array([x,z])
+            if ((origin>high+80.)|(origin+2000.<low-80.)).any():
                 result.extend(entry)
                 result.extend(data)
                 continue
-            buf = bytearray(zlib.decompress(data))
-            if len(buf) != size or nv*40+ni*4 != size:
+            buf=bytearray(zlib.decompress(data))
+            if len(buf)!=size or nv*40+ni*4!=size or nv%4:
                 raise ValueError(f"Unexpected road layout, {path}")
-            v = np.frombuffer(buf, "<f4", nv*3).reshape(nv, 3)
-            style = np.frombuffer(buf, "<f4", nv*2, nv*32).reshape(nv, 2)[:, 0]
-            distance, index = tree.query(v*[1., .02, 1.], distance_upper_bound=.53)
-            active = np.flatnonzero(np.isfinite(distance))
-            use = index[active]
-            dh = v[active, 1]-reference[use, 1]
-            # The visible soffit and both bottom edges of each web have
-            # the same elevation as the underside in the contact archive.
-            bottom = (style[active]<0.) & (np.abs(v[active, 1]-underside[use, 1])<.002)
-            deck = (style[active]>0.) & (distance[active]<.002) & (np.abs(dh)<.002)
-            rim = (style[active]<0.) & (dh>=-.002) & (dh<.9)
-            groups = deck | rim | bottom
-            if not groups.any():
+            v=np.frombuffer(buf,"<f4",nv*3).reshape(-1,4,3)
+            style=np.frombuffer(buf,"<f4",nv*2,nv*32).reshape(-1,4,2)[:,0,0]
+            soffits=np.flatnonzero(style==-1.)
+            a1,b1=bottom(soffits,v[soffits])
+            if not len(a1):
                 result.extend(entry)
                 result.extend(data)
                 continue
-            selected = active[groups]
-            src = use[groups]
-            replacement = proposed[src, 1]+dh[groups]
-            replacement[bottom[groups]] = base[src[bottom[groups]], 1]
-            if not np.array_equal(v[selected, 1], replacement):
-                v[selected, 1] = replacement
-                data = zlib.compress(buf, 5)
-                entry = struct.pack("<iiIIII", x, z, nv, ni, size, len(data))
-            count += int(deck.sum())
-            area += int(bottom.sum())
-            result.extend(entry)
+            deck=np.flatnonzero(style>0.)
+            a0,b0=top(deck,v[deck])
+            if len(a0)!=len(a1) or not np.array_equal(np.sort(b0),np.sort(b1)):
+                raise ValueError(f"Pavement and soffit mismatch {path.name} {x} {z}")
+            v[a0]=next_top[b0]
+            v[a1]=next_bottom[b1]
+            count+=len(a0)
+            area+=len(a1)
+            # On each side, road_batch puts open webs before the webs
+            # with a kerb. Only the latter have a cap and an inner face.
+            webs=np.flatnonzero(style==-2.).reshape(2,-1)
+            caps=np.flatnonzero(style==-3.).reshape(2,-1)
+            inner=np.flatnonzero(style==-4.).reshape(2,-1)
+            if caps.shape!=inner.shape or webs.shape[1]!=len(soffits):
+                raise ValueError("Invalid guard rail sequence")
+            for side in (0,1):
+                ids=webs[side]
+                pos,source=walls[side](np.arange(len(ids)),v[ids][:,[0,3]])
+                at=ids[pos]
+                v[at,0]=new[source,0,side+2]
+                v[at,3]=new[source,1,side+2]
+                v[at,1,1]+=rise[source,0]
+                v[at,2,1]+=rise[source,1]
+                surfaces+=len(at)
+                first=len(ids)-caps.shape[1]
+                guard=pos>=first
+                for series in (caps[side],inner[side]):
+                    face=series[pos[guard]-first]
+                    v[face,:,1]+=rise[source[guard]][:,[0,0,1,1]]
+            data=zlib.compress(buf,5)
+            result.extend(struct.pack("<iiIIII",x,z,nv,ni,size,len(data)))
             result.extend(data)
-        if file.read(1):
-            raise ValueError("Trailing bytes in WL01")
-    if count < len(reference) or area < len(reference):
-        raise ValueError(f"Missing near faces at {path.name}: {count}/{area} expected {len(reference)}")
+        if file.read(1):raise ValueError("Trailing bytes in WL01")
+    if count!=len(old) or area!=len(old) or surfaces!=2*len(old):
+        raise ValueError(f"Missing bridge faces at {path.name}: {count}/{area}/{surfaces} expected {len(old)}")
     path.write_bytes(result)
 
 
@@ -477,12 +510,14 @@ def fix_footings(city, dest, registry, updated):
     report["fixed"]=sum(report["districts"].values())
     return report
 
+def intervals(ids):
+    if not len(ids):return []
+    groups=np.split(ids,np.flatnonzero(np.diff(ids)!=1)+1)
+    return [[int(g[0]),int(len(g))] for g in groups]
+
+
 def contact_windows(city,dest,changed):
     """Encode contiguous changed SP01 and RR02 ranges for the runtime audit."""
-    def intervals(ids):
-        if not len(ids):return []
-        groups=np.split(ids,np.flatnonzero(np.diff(ids)!=1)+1)
-        return [[int(g[0]),int(len(g))] for g in groups]
     roads={}
     for key in changed:
         before=spans(city/(key+".spans"))
@@ -537,6 +572,10 @@ def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
     if any(max(row["slopes"]) > .115 for row in cases):
         raise ValueError("Approach would be too steep, review fitted datum")
     registry = json_at(city/"districts.json")
+    from road_rivers import fit_rivers
+    basins,rivers=fit_rivers(city,registry,adjustments,spans,_network,intervals)
+    print(json.dumps({k:v for k,v in rivers.items() if k not in ("districts","routes")}),flush=True)
+    for key,change in basins.items():adjustments[key].append(change)
     by_name = {record["key"]:record for record in registry}
     transport = json_at(city/"transport.json")
     clearance = json_at(city/"rail-clearance.json")
@@ -579,7 +618,7 @@ def rebuild(city: Path, dest: Path, sites=SITES, report_only=False):
     windows=contact_windows(city,dest,replaced)
     dump(dest/"bridge-profiles.json",{"format":1,"districts":replaced,
         "removed_supports":removed,"cases":cases,"paired":pairs,"rail":rail_report,
-        "footings":foundations,"contact_checks":windows})
+        "footings":foundations,"rivers":rivers,"contact_checks":windows})
 
 
 if __name__=="__main__":

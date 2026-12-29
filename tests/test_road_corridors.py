@@ -159,6 +159,48 @@ class Transport(unittest.TestCase):
             self.assertGreater(track[key]["posts"],95)
             self.assertLessEqual(track[key]["grade_after"][2],.091,key)
 
+    def test_bank_connections(self):
+        import hashlib
+        from road_corridors import offsets
+        from road_rivers import wet_centres
+        catalog=json_at(CITY/"bridge-profiles.json")["rivers"]
+        zones=[]
+        links=[]
+        for region,ranges in catalog["routes"].items():
+            all_boxes=spans(CITY/(region+".spans"))[:,:24].reshape(-1,2,4,3)
+            ids=np.concatenate([np.arange(start,start+n) for start,n in ranges])
+            self.assertEqual(len(np.unique(ids)),len(ids))
+            points=all_boxes[ids,:,:2].mean(axis=2,dtype=float)
+            profile=json_at(CITY/(region+".json"))
+            lat,lon=profile["origin"]
+            origin,scale=offsets(lon,lat,*profile["scale"])
+            points[:,:,::2]=points[:,:,::2]*scale+origin
+            links.append(points)
+            zones.extend([region]*len(points)*2)
+        line=np.concatenate(links)
+        self.assertEqual(len(line),catalog["chords"])
+        self.assertEqual(int(wet_centres(CITY,line.mean(axis=1)[:,::2]).sum()),catalog["wet_chords"])
+        delta=line[:,1]-line[:,0]
+        grade=np.abs(delta[:,1])/np.linalg.norm(delta[:,::2],axis=1)
+        self.assertLess(grade.max(),.0821)
+        np.testing.assert_allclose(np.quantile(grade,[.5,.95,1.]),catalog["grade_after"],atol=.00015)
+        # Every end on an isolated river span must have one partner or
+        # be a preserved approach to land. Test across district boundaries.
+        endpoints=line.reshape(-1,3)
+        distance,index=cKDTree(endpoints).query(endpoints,k=3,distance_upper_bound=.025)
+        self.assertFalse(np.any(np.isfinite(distance[:,2])))
+        joined=np.isfinite(distance[:,1])
+        tips=endpoints[~joined]
+        self.assertEqual(len(tips),2*catalog["runs"])
+        fixed=np.rint(tips*1000.).astype("<i8")
+        fixed=fixed[np.lexsort((fixed[:,1],fixed[:,2],fixed[:,0]))]
+        self.assertEqual(hashlib.sha256(fixed.tobytes()).hexdigest(),catalog["ends_sha256"])
+        regions=np.array(zones)
+        links_between=np.sum(regions[joined]!=regions[index[joined,1]])//2
+        self.assertGreater(links_between,0)
+        print(len(line),"river/valley chords,",len(tips),"landings,",links_between,
+              "cross-district joins, worst seam m",distance[joined,1].max())
+
     def test_decks_match_both_views(self):
         report=json_at(CITY/"bridge-profiles.json")
         directory={x["key"]:x for x in json_at(CITY/"districts.json")}
