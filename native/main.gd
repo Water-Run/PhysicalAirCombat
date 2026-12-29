@@ -804,6 +804,12 @@ func _start(restarting:=false)->void:
         if live_weather and auto_hour:_local_clock()
         run_config=_normalize(selection)
         HOME.START_PROFILE.apply(selection,run_config)
+        if run_config.get("airStart",{}).has("latitude"):
+            var planned:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"departure","config":run_config})))
+            var conflict:=HOME.START_PROFILE.clearance_message(planned,run_config.airStart)
+            if not conflict.is_empty():
+                _notice(conflict)
+                return
         if not script_test:run_config.weatherSeed=randi_range(0,10000000)
         if not script_test and (run_config.wearMode>0 or run_config.reliability>0):
             run_config.seed=randi_range(0,10000000)
@@ -1763,8 +1769,8 @@ func _confirm_exit()->void:
     var dismiss:=C.button(card,"",441,0,49,49,_cancel_exit,"ghost","close",16)
     dismiss.name="Dismiss"
     dismiss.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
-    dismiss.tooltip_text="关闭对话框  ·  Esc"
-    var cancel:=C.button(card,"关闭",0,146,245,60,_cancel_exit,"secondary","",17)
+    dismiss.tooltip_text="取消退出  ·  Esc"
+    var cancel:=C.button(card,"取消",0,146,245,60,_cancel_exit,"secondary","",17)
     var confirm:=C.button(card,"退出模拟器",245,146,245,60,_accept_exit,"primary","",17)
     cancel.name="Cancel"
     confirm.name="Confirm"

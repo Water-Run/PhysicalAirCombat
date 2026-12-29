@@ -9,7 +9,7 @@ const CHUNK:=1024*1024
 const HEADER_FIELDS:=["format","version","build","hz","created","stream","platform","renderer","runtime"]
 const STORE_FIELDS:=["id","kind","family","massKg","massVerified","source"]
 const START_FIELDS:=["height","speed","lateral","trail","step","separation","offset",
-    "latitude","longitude","heading","seaLevel"]
+    "latitude","longitude","heading","seaLevel","fixedAltitude"]
 
 static func _completed(path:String)->bool:
     # A recorder killed between frames can leave a perfectly readable prefix.

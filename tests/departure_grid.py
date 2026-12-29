@@ -31,6 +31,16 @@ def sweep(lib):
         def check(cfg,kind,along=None):
             nonlocal greatest
             p = sim.request("departure",config=cfg)
+            if not p["allowed"]:
+                assert kind=="grid" and p["hazardDistance"]>=0. and p["minimumMSL"]>p["requestedMSL"]
+                try:sim.start(**cfg)
+                except Rejected:pass
+                else:raise AssertionError("Unsafe point was launched")
+                counts["blocked"]+=1
+                site=dict(cfg["airStart"],height=math.ceil(p["minimumMSL"]-p["ground"]))
+                cfg=dict(cfg,airStart=site)
+                p=sim.request("departure",config=cfg)
+                assert p["allowed"],(site,p)
             f = sim.start(**cfg)
             pos, q = f["own"]["position"],p["position"]
             horizontal = math.hypot((pos[0]-q[0])*110790,(pos[1]-q[1])*100120)
@@ -77,7 +87,14 @@ def sweep(lib):
                 check(dict(common,scenario=0,airStart=site),"grid")
         site=dict(latitude=23.412,longitude=120.943,heading=27.,height=600.,speed=170.)
         p=sim.request("departure",config=dict(common,scenario=0,airStart=site))
-        assert p["position"][2]-p["ground"]>site["height"]+10.,p
+        assert not p["allowed"] and abs(p["position"][2]-p["ground"]-600.)<.01,p
+        reverse=sim.request("departure",config=dict(common,scenario=0,airStart=dict(site,heading=230.)))
+        assert reverse["allowed"] and abs(reverse["position"][2]-p["position"][2])<.01
+        original=sim.request("departure",config=dict(common,scenario=0,airStart=dict(site,fixedAltitude=False)))
+        assert original["allowed"] and original["position"][2]>3800.
+        city=dict(latitude=26.1327,longitude=119.16438,height=650.,speed=153.,heading=80.)
+        valley=sim.request("departure",config=dict(common,scenario=0,airStart=city))
+        assert valley["allowed"] and abs(valley["position"][2]-valley["ground"]-650.)<.01
         for altitude in [10973.,10668.,8000.]:
             high=dict(site,height=altitude,seaLevel=True)
             cruise=dict(common,scenario=0,airStart=high)
@@ -87,12 +104,12 @@ def sweep(lib):
             assert abs(entry["own"]["position"][2]-altitude)<1.
             counts["msl"]+=1
         mountain=sim.request("departure",config=dict(common,scenario=0,airStart=dict(site,seaLevel=True)))
-        assert mountain["position"][2]>=p["position"][2]-.1,mountain
+        assert not mountain["allowed"] and mountain["hazardDistance"]==0. and mountain["position"][2]==600.,mountain
         for bad in (dict(site,latitude=19.),dict(site,longitude=124.9499,heading=90.,speed=405.)):
             try:sim.request("departure",config=dict(common,scenario=0,airStart=bad))
             except Rejected:continue
             raise AssertionError(bad)
-        print(f"{len(fields)} runway entries, {sum(counts.values())-counts['raised']} starts, "
+        print(f"{len(fields)} runway entries, {sum(counts.values())-counts['raised']-counts['blocked']} starts, "
               f"greatest preview to first-frame delta {greatest:.3f} m. {dict(counts)}")
 
 

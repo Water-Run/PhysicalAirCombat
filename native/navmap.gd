@@ -39,6 +39,8 @@ var overlay:=OVERLAYS.new()
 var public_map:=preload("res://rail_map.gd").new()
 var source_root:=""
 var dispatcher:=Callable()
+# Embedded tools can take ownership of a drag before normal map panning.
+var map_gesture:=Callable()
 var popup:PopupMenu
 var last_revision:=-1
 var last_cloud:=-999.
@@ -397,6 +399,9 @@ func _paint()->void:
     if not embedded and layer_index!=4:_label(Vector2(size.x-355.,size.y-27.),readout(cursor if pointing else size*.5),C.MEDIA_MUTED)
 
 func _gui_input(e:InputEvent)->void:
+    if map_gesture.is_valid() and map_gesture.call(e):
+        accept_event()
+        return
     if e is InputEventMouseButton and e.pressed:
         if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
             zoom_at(.731 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.731,e.position)

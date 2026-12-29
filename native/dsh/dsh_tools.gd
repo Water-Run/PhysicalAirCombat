@@ -1358,7 +1358,8 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		var check_config:Dictionary=app._normalize(next_plan)
 		HOME.START_PROFILE.apply(next_plan,check_config)
 		var planned:Dictionary=JSON.parse_string(app.runtime.exchange(JSON.stringify({"op":"departure","config":check_config})))
-		if not planned.get("ok",false):return {"ok":false,"error":"请检查位置、速度及前方航迹范围 · "+str(planned.get("error",""))}
+		var conflict:=HOME.START_PROFILE.clearance_message(planned,next_plan.startPoint)
+		if not conflict.is_empty():return {"ok":false,"error":conflict,"minimumMSL":planned.get("minimumMSL")}
 	for field in fit_fields:
 		if not next_plan.has(field):app.selection.erase(field)
 	if not next_plan.has("startPreset"):app.selection.erase("startPreset")

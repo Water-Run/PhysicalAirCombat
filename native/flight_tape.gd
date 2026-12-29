@@ -70,6 +70,7 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
         for k in ["height","speed","lateral","trail","step","separation","offset","latitude","longitude","heading"]:
             if _number(config.airStart.get(k)):start[k]=config.airStart[k]
         if config.airStart.get("seaLevel") is bool:start.seaLevel=config.airStart.seaLevel
+        if config.airStart.get("fixedAltitude") is bool:start.fixedAltitude=config.airStart.fixedAltitude
         safe.airStart=start
     var stamp:=Time.get_datetime_string_from_system().replace(":","-")
     var folder:=ProjectSettings.globalize_path(root)
@@ -169,6 +170,10 @@ func rerun_config()->Dictionary:
             "assistLevel","wearMode","day","sandbox","testWeapon","testRoundCount","testDirection"]:
         if config.has(key):config[key]=int(config[key])
     config["physicsHz"]=int(header.hz)
+    # Before fixed-altitude picks, archived low starts gained height on
+    # steep slopes. Preserve this behaviour only for old recorded inputs.
+    if config.has("airStart") and config.airStart.has("latitude") and not config.airStart.has("fixedAltitude"):
+        config.airStart.fixedAltitude=false
     # The solver used a closer opening pair before layout 1. Old ACR
     # results remain immutable. Only input reruns need that initial pose.
     if int(config.get("scenario",0))==preload("res://mission_types.gd").DUEL:

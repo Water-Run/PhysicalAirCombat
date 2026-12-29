@@ -80,11 +80,12 @@ TestConditions::Path TestConditions::path(const Airframe& own) const {
     return {body.world(shift+line*(along-outside)),body.world(line*relative_speed),outside/relative_speed,type};
 }
 
-Departure departure(const Mission& m,Terrain& ground){
+Departure departure(const Mission& m,Terrain& ground,Scenery* scene){
     const auto& field=runways()[m.runway];
     const bool landing=m.scenario==Scenario::approach;
     const bool parked=m.scenario==Scenario::cold || m.scenario==Scenario::runway;
     const bool placed=m.airborne && m.airborne->location.has_value();
+    const bool fixed=placed && m.airborne->fixed_altitude;
     const double along=parked?150.:landing?-m.final_distance_m:4600.;
     Geo p=placed?*m.airborne->location:field.point(along);
     const double site=ground.surface(p.lat,p.lon);
@@ -92,19 +93,32 @@ Departure departure(const Mission& m,Terrain& ground){
     if(parked)return {p,heading,site,along};
     const double h=landing?15.+m.final_distance_m*(350./6800.):m.airborne?m.airborne->height:2410.;
     p.alt=(placed?(m.airborne->sea_level?0.:site):field.threshold.alt)+h;
-    if(!landing)p.alt=std::max(p.alt,site+320.);
-    // Sample a corridor ahead, not just the centre of the chosen map
-    // tile. The requested position is preserved; only the initial altitude
-    // may increase. After launch, no terrain-following control is applied.
-    const double speed=m.airborne?m.airborne->speed:landing?115.:170.;
+    // Manual coordinates are a request to fly at a specific altitude.
+    // Return the limiting altitude separately so a change in heading can
+    // clear the warning without carrying an earlier automatic rise forward.
+    const auto& spec=airframe(m.aircraft);
+    double speed=m.airborne?m.airborne->speed:landing?115.:170.;
+    if(fixed)speed=std::min(speed,spec.reference_speed*1.48);
     const double distance=landing?m.final_distance_m:std::max(3800.,speed*22.);
+    Departure result{p,heading,site,field.position(p).north,p.alt,landing?p.alt:site+320.,distance};
     const double a=heading*radians;
     const double sn=std::sin(a),cs=std::cos(a);
     const int steps=int(std::ceil(distance/65.));
+    auto require=[&](double altitude,double at,bool obstacle=false){
+        result.required_m=std::max(result.required_m,altitude);
+        if(fixed && altitude>p.alt+.0001 && (result.allowed() || at<result.first_hazard_m)){
+            result.first_hazard_m=at;
+            result.obstructed=obstacle;
+        }
+    };
     for(int j=0;j<=steps;++j){
         const double t=double(j)/steps,x=distance*t;
-        for(double side:{-1.,0.,1.}){
-            const double y=side*(landing?36.*(1.-t):82.+x*.049);
+        const double radius=landing?36.*(1.-t):82.+x*.049;
+        // Include both edges and the centre. Fill the gaps between them
+        // for selected positions, including the far end of the fan.
+        const int n=fixed?int(std::ceil(radius/60.)):1;
+        for(int side=-n;side<=n;++side){
+            const double y=radius*side/n;
             const auto q=offset(p,{sn*x+cs*y,cs*x-sn*y,0.});
             if(placed && (q.lat<21. || q.lat>29. || q.lon<115. || q.lon>125.))
                 throw std::invalid_argument("Initial flight path leaves map");
@@ -115,11 +129,39 @@ Departure departure(const Mission& m,Terrain& ground){
                 const double end=field.threshold.alt+15.;
                 const double margin=std::min(45.,(distance-x)*.033);
                 if(t<.999 && msl+margin>end)
-                    p.alt=std::max(p.alt,end+(msl+margin-end)/(1.-t));
-            }else p.alt=std::max(p.alt,msl+320.);
+                    require(end+(msl+margin-end)/(1.-t),x);
+            }else require(msl+320.,x);
         }
     }
-    return {p,heading,site,field.position(p).north};
+    if(fixed && scene && p.alt<result.required_m+450.){
+        // A high-rise can project through the terrain margin. Use the
+        // actual contact hulls along the path. Bound each query to part
+        // of the path so a long look-ahead never loads the entire city.
+        const double radius=std::max(spec.span_m,spec.length_m)*.5+5.;
+        std::vector<SkinCell> solids;
+        for(double first=0.;first<distance;first+=400.){
+            const double half=.5*std::min(400.,distance-first);
+            const double x=first+half;
+            const Geo origin=offset(p,{sn*x,cs*x,0.});
+            scene->nearby(origin,half+radius,solids);
+            for(const auto& cell:solids){
+                // Conservative projection of this convex hull onto the
+                // flight-aligned plan. A cell may span several segments.
+                double near=1.e9,far=-1.e9,left=1.e9,right=-1.e9,top=-1.e9;
+                for(const auto& v:cell.point){
+                    const double forward=v.x*sn-v.z*cs;
+                    const double across=v.x*cs+v.z*sn;
+                    near=std::min(near,forward);far=std::max(far,forward);
+                    left=std::min(left,across);right=std::max(right,across);
+                    top=std::max(top,v.y);
+                }
+                if(near>half+radius || far< -half-radius || left>radius || right< -radius)continue;
+                require(origin.alt+top+radius,std::max(0.,x+near-radius),true);
+            }
+        }
+    }
+    if(!fixed)result.point.alt=std::max(p.alt,result.required_m);
+    return result;
 }
 
 World::World(std::string root,Terrain& terrain,const Mission& config)
@@ -141,7 +183,8 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     if(exercise && (mission.players!=1 || mission.test.kind!=TestConditions::Kind::off || mission.airborne))
         throw std::invalid_argument("These air exercises use a single local pilot and a fixed start");
     const bool from_ground=scenario==Scenario::cold || scenario==Scenario::runway;
-    const auto first=mission.test.kind==TestConditions::Kind::off?departure(mission,ground):Departure{};
+    const auto first=mission.test.kind==TestConditions::Kind::off?departure(mission,ground,&scenery_):Departure{};
+    if(!first.allowed())throw std::invalid_argument("Insufficient clearance for selected flight path");
     const bool map_start=mission.airborne && mission.airborne->location.has_value();
     auto add_slot=[&](const std::string& model,Control control,int team,double ahead,
                       double right,double alt,double course,double tas,bool approach=false) -> AircraftSlot& {

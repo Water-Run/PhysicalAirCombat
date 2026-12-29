@@ -17,6 +17,14 @@ var coord:Label
 var confirm:Button
 var press:=Vector2.ZERO
 var dragging:=false
+var turning:=false
+var touch_id:=-1
+var blocked:=false
+var minimum_input:=0
+var raise_button:Button
+const ARROW_LENGTH:=62.
+const WARNING:=Color("ff5965")
+const NORMAL:=Color("ffcf6c")
 var root_config:Dictionary
 var fields:={}
 var loaded:=false
@@ -51,7 +59,7 @@ func open(plan:Dictionary,airports:Array,terrain:Texture2D,sim:RefCounted)->void
     var side:=clampf(.262*w,264.,337.)
     C.divider(self,l,t,w,h,C.PANEL)
     C.label(self,"地图选点",l+22.,t+7.,175.,45.,23,C.INK,1)
-    C.label(self,"单击选点    ·    拖动平移    ·    滚轮缩放",l+188.,t+9.,w-288.,42.,16,C.MUTED)
+    C.label(self,"单击选点   ·   拖箭头转向   ·   拖空白平移   ·   滚轮缩放",l+188.,t+9.,w-288.,42.,16,C.MUTED)
     C.button(self,"",l+w-53.,t+6.,43.,44.,close,"ghost","close")
     C.place(self,chart,l+1.,t+60.,w-side-1.,h-61.)
     var origin:=GEO.new()
@@ -61,7 +69,7 @@ func open(plan:Dictionary,airports:Array,terrain:Texture2D,sim:RefCounted)->void
     chart.open(terrain,airports,origin)
     chart.enable_overlays()
     chart.sync({"state":{},"atlas_only":true,"selected_runway":plan.runway})
-    chart.gui_input.connect(point_event)
+    chart.map_gesture=point_event
     C.full(chart,marker)
     marker.mouse_filter=Control.MOUSE_FILTER_IGNORE
     marker.draw.connect(draw_point)
@@ -121,6 +129,10 @@ func open(plan:Dictionary,airports:Array,terrain:Texture2D,sim:RefCounted)->void
     bottom+=45.
     summary=C.label(self,"",x,bottom,span,maxf(58.,t+h-61.-bottom),14,C.MUTED)
     summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
+    summary.vertical_alignment=VERTICAL_ALIGNMENT_TOP
+    raise_button=C.button(self,"",x,t+h-103.,span,36.,_use_clearance,"secondary","",15)
+    raise_button.name="UseClearance"
+    raise_button.hide()
     C.button(self,"取消",l+w-side,t+h-56.,side*.35,56.,close,"secondary","",17)
     confirm=C.button(self,"应用起点",l+w-side*.65,t+h-56.,side*.65,56.,accept,"primary","checkmark",17)
     confirm.name="ApplyPoint"
@@ -172,22 +184,74 @@ func refuse(reason:String)->void:
     summary.text=reason
     print("Start selection rejected ",reason)
 
-func point_event(e:InputEvent)->void:
+func _point()->Vector2:
+    return chart._point([draft.latitude,draft.longitude,0.])
+
+func _axis()->Vector2:
+    var bearing:=deg_to_rad(float(draft.heading))
+    return Vector2(sin(bearing),-cos(bearing))
+
+func _over_arrow(point:Vector2)->bool:
+    var origin:=_point()
+    return point.distance_to(Geometry2D.get_closest_point_to_segment(point,origin,origin+_axis()*ARROW_LENGTH))<=14.
+
+func _turn(point:Vector2)->void:
+    var delta:=point-_point()
+    if delta.length_squared()<64.:return
+    var angle:=fposmod(snappedf(rad_to_deg(atan2(delta.x,-delta.y)),.01),360.)
+    if is_equal_approx(angle,float(draft.heading)):return
+    fields.heading.set_value_no_signal(angle)
+    fields.heading.get_line_edit().text="%.2f"%angle
+    _manual(angle,"heading")
+
+func point_event(e:InputEvent)->bool:
     marker.queue_redraw()
-    if e is InputEventMouseMotion and e.button_mask&MOUSE_BUTTON_MASK_LEFT:
-        dragging=dragging or press.distance_to(e.position)>4.
-    if not e is InputEventMouseButton or e.button_index!=MOUSE_BUTTON_LEFT:return
-    if e.pressed:
-        press=e.position
+    if e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT:
+        return turning
+    var down:=e is InputEventMouseButton or e is InputEventScreenTouch
+    var motion:=e is InputEventMouseMotion or e is InputEventScreenDrag
+    if not down and not motion:return turning and e is InputEventMagnifyGesture
+    var finger:int=e.index if e is InputEventScreenTouch or e is InputEventScreenDrag else -1
+    if turning and finger!=touch_id:return true
+    var point:Vector2=e.position
+    if down and e.pressed:
+        press=point
         dragging=false
-    elif not dragging and chart.get_rect().has_point(e.position+chart.position):
-        var loc:=chart.location_at(e.position)
+        turning=_over_arrow(point)
+        touch_id=finger
+        if turning:chart.mouse_default_cursor_shape=Control.CURSOR_DRAG
+        return turning
+    if motion:
+        var held:bool=e is InputEventScreenDrag or (e.button_mask&MOUSE_BUTTON_MASK_LEFT)!=0
+        if not held:
+            turning=false
+            chart.mouse_default_cursor_shape=Control.CURSOR_POINTING_HAND if _over_arrow(point) else Control.CURSOR_ARROW
+            return false
+        dragging=dragging or press.distance_to(point)>4.
+        if turning and dragging:_turn(point)
+        return turning
+    if turning:
+        if not e.canceled and (dragging or press.distance_to(point)>4.):_turn(point)
+        turning=false
+        touch_id=-1
+        chart.mouse_default_cursor_shape=Control.CURSOR_ARROW
+        return true
+    if not e.canceled and not dragging and press.distance_to(point)<=4. and Rect2(Vector2.ZERO,chart.size).has_point(point):
+        var loc:=chart.location_at(point)
         draft.latitude=loc[0];draft.longitude=loc[1]
+        refresh()
+    return false
+
+func _use_clearance()->void:
+    if blocked and minimum_input>0 and minimum_input<=fields.height.max_value:
+        fields.height.value=minimum_input
+        fields.height.get_line_edit().text=str(minimum_input)
         refresh()
 
 func refresh()->void:
     if not loaded:return
-    height_label.text="海拔高度  /  m" if draft.get("seaLevel",false) else "离地高度  /  m"
+    var msl:bool=draft.get("seaLevel",false)
+    height_label.text="海拔高度  /  m" if msl else "离地高度  /  m"
     coord.text="N %.5f    E %.5f"%[draft.latitude,draft.longitude]
     marker.queue_redraw()
     var config:=root_config.duplicate(true)
@@ -195,29 +259,48 @@ func refresh()->void:
     config.startPoint=draft.duplicate()
     PROFILE.apply(config,config)
     var r:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"departure","config":config})))
-    confirm.disabled=not r.get("ok",false)
-    if confirm.disabled:
-        summary.text="请确保起点与前方航迹均在台湾海峡地图内。"
+    var reason:=PROFILE.clearance_message(r,draft)
+    blocked=not reason.is_empty()
+    confirm.disabled=blocked
+    confirm.text="无法应用" if blocked else "应用起点"
+    confirm.tooltip_text=reason
+    summary.add_theme_color_override("font_color",C.DANGER if blocked else C.MUTED)
+    raise_button.hide()
+    minimum_input=0
+    if not r.get("ok",false):
+        summary.text=reason
         return
     var above:float=r.position[2]-r.ground
-    var lift:=maxf(0.,(float(r.position[2]) if draft.get("seaLevel",false) else above)-float(draft.height))
     summary.text="海拔 %.0f m    ·    离地 %.0f m\n"%[r.position[2],above]
+    if blocked:
+        summary.text+=reason
+        minimum_input=ceili((float(r.minimumMSL)-(0. if msl else float(r.ground)))/10.)*10
+        if minimum_input<=int(fields.height.max_value):
+            raise_button.text="采用建议%s  %d m"%["海拔" if msl else "离地高度",minimum_input]
+            raise_button.show()
+        return
     if float(r.speed)+.01<float(draft.speed):summary.text+="机型限速 %s。"%SPD.format_speed(r.speed,root_config.aircraft)
-    summary.text+="前方地形较高，起点抬升 %.0f m。"%lift if lift>.5 else "已检查起点与前方航迹地形。"
+    summary.text+="前方 %.1f km 起始航迹已检查。"%(float(r.checkedDistance)*.001)
 
 func draw_point()->void:
     if not loaded:return
-    var at:=chart._point([draft.latitude,draft.longitude,0.])
-    var r:=deg_to_rad(draft.heading)
-    var axis:=Vector2(sin(r),-cos(r))
+    var at:=_point()
+    var axis:=_axis()
     var edge:=Vector2(-axis.y,axis.x)
-    var end:=at+axis*55.
-    marker.draw_line(at,end,Color("142331"),6.,true)
-    marker.draw_line(at,end,Color("ffce64"),2.4,true)
-    marker.draw_colored_polygon(PackedVector2Array([end+axis*6.,end-axis*9.+edge*6.,end-axis*9.-edge*6.]),Color("ffce64"))
-    marker.draw_circle(at,10.,Color("172635"))
-    marker.draw_circle(at,7.,Color("ffce64"))
-    marker.draw_circle(at,3.,Color("122337"))
+    var end:=at+axis*ARROW_LENGTH
+    var ink:=WARNING if blocked else NORMAL
+    var outline:=Color("152330")
+    if turning:marker.draw_arc(at,ARROW_LENGTH,0.,TAU,64,Color(ink,.75),1.5,true)
+    marker.draw_line(at,end,outline,7.,true)
+    marker.draw_line(at,end,ink,3.,true)
+    marker.draw_colored_polygon(PackedVector2Array([end+axis*8.,end-axis*10.+edge*7.,end-axis*10.-edge*7.]),ink)
+    marker.draw_circle(at,11.,outline)
+    marker.draw_circle(at,7.,ink)
+    marker.draw_circle(at,3.,outline)
+    var label:="%03d°"%(roundi(draft.heading)%360)
+    var pos:=(at+axis*31.+edge*21.-Vector2(22.,13.)).round()
+    marker.draw_rect(Rect2(pos,Vector2(49.,25.)),Color("111b27ef"))
+    marker.draw_string(C.font(2),pos+Vector2(6.,18.),label,HORIZONTAL_ALIGNMENT_LEFT,-1,15,ink)
 
 func _input(event:InputEvent)->void:
     if event is InputEventKey and event.pressed and event.keycode==KEY_ESCAPE:

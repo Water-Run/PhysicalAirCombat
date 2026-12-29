@@ -121,6 +121,7 @@ struct AirStart {
     std::optional<Geo> location;
     double heading=0.;
     bool sea_level=false;
+    bool fixed_altitude=true; // Old recordings used an automatic rise.
 };
 struct Mission {
     std::string aircraft="F-20";
@@ -156,8 +157,11 @@ struct Mission {
 struct Departure {
     Geo point;
     double heading,ground,along;
+    double requested_m=0.,required_m=0.,distance_m=0.,first_hazard_m=-1.;
+    bool obstructed=false;
+    bool allowed()const{return first_hazard_m<0.;}
 };
-Departure departure(const Mission&,Terrain&);
+Departure departure(const Mission&,Terrain&,Scenery* scene=nullptr);
 
 struct ReceivedWork {
     int part;

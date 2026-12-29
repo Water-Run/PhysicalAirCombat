@@ -39,7 +39,7 @@ const STARTS:={
     "matsu":{"latitude":26.133,"longitude":119.902,"heading":63.,"height":870.,"speed":172.},
     "penghu":{"latitude":23.534,"longitude":119.785,"heading":243.,"height":1100.,"speed":183.},
     "east":{"latitude":23.755,"longitude":121.454,"heading":21.,"height":1150.,"speed":168.},
-    "central":{"latitude":23.412,"longitude":120.943,"heading":27.,"height":1370.,"speed":202.},
+    "central":{"latitude":23.412,"longitude":120.943,"heading":27.,"height":2050.,"speed":202.},
     "low":{"height":650.,"speed":153.},
     "medium":{"height":4800.,"speed":203.},
     "high":{"height":10668.,"speed":235.},
@@ -117,3 +117,13 @@ static func apply(plan:Dictionary,out:Dictionary)->void:
         out.airStart=resolve_point(plan.get("startPoint",STARTS.map),str(out.aircraft))
         out.airStart.erase("heightPreset")
         out.airStart.erase("speedPreset")
+    if out.airStart.has("latitude"):out.airStart.fixedAltitude=true
+
+static func clearance_message(site:Dictionary,point:Dictionary)->String:
+    if not site.get("ok",false):return "请确保起点和前方航迹均在地图范围内。"
+    if site.get("allowed",true):return ""
+    var msl:bool=point.get("seaLevel",false)
+    var minimum:=ceili(float(site.minimumMSL)-(0. if msl else float(site.ground)))
+    var at:="起点" if float(site.hazardDistance)<1. else "前方 %.1f km"%(site.hazardDistance*.001)
+    var cause:="建筑或设施" if site.obstacle else "地形"
+    return "%s%s净空不足，%s至少 %d m。"%[at,cause,"海拔" if msl else "离地",minimum]

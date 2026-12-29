@@ -41,6 +41,9 @@ func run(subject:Node) -> void:
         if token.begins_with("--route-rate="):
             await _route_rate(token.get_slice("=",1))
             return
+    if app.arguments.has("--heading-qa"):
+        await _heading_drag()
+        return
     if app.arguments.has("--start-profile-qa"):
         await _start_profiles()
         return
@@ -1343,6 +1346,66 @@ func _switch_fields()->void:
     await grab("field-switched")
     app._quit(0 if app.error_count==0 else 1)
 
+func _drag_course(dialog,angle:float)->void:
+    var at:Vector2=dialog._point()
+    var down:=InputEventMouseButton.new()
+    down.pressed=true
+    down.button_index=MOUSE_BUTTON_LEFT
+    down.position=at+dialog._axis()*dialog.ARROW_LENGTH
+    dialog.chart._gui_input(down)
+    var drag:=InputEventMouseMotion.new()
+    drag.button_mask=MOUSE_BUTTON_MASK_LEFT
+    drag.position=at+Vector2(sin(deg_to_rad(angle)),-cos(deg_to_rad(angle)))*105.
+    drag.relative=drag.position-down.position
+    dialog.chart._gui_input(drag)
+    down.pressed=false
+    down.position=drag.position
+    dialog.chart._gui_input(down)
+
+func _heading_drag()->void:
+    var bus=app.dsh.commands
+    var result:Dictionary=await bus.line("Set-FlightPlan -Aircraft B737-800 -Scenario 0 -Latitude 26.13270 -Longitude 119.16438 -StartHeight 650 -StartSpeed 153 -StartHeading 80")
+    if not ensure(result.ok,"low cruise user position"):return
+    app.home.page.get_node("MapStart").pressed.emit()
+    await grab("heading-initial",5)
+    var dialog=app.home.get_node("StartPointMap")
+    if not ensure(not dialog.blocked,"safe valley should be available"):return
+    var before:Dictionary=app.selection.startPoint.duplicate(true)
+    for angle in [90.,180.,270.,359.99,0.,38.]:
+        _drag_course(dialog,angle)
+        if not ensure(absf(dialog.draft.heading-angle)<.011 and absf(dialog.fields.heading.value-angle)<.011,"heading north wrap"):return
+        if not ensure(dialog.draft.latitude==before.latitude and dialog.draft.longitude==before.longitude and dialog.chart.offset==Vector2.ZERO,"heading moved geolocation"):return
+    var scroll:=InputEventMouseMotion.new()
+    scroll.position=Vector2(90.,80.);scroll.relative=Vector2(30.,21.);scroll.button_mask=MOUSE_BUTTON_MASK_LEFT
+    dialog.chart._gui_input(scroll)
+    if not ensure(dialog.chart.offset==scroll.relative,"drag outside arrow should pan"):return
+    dialog.close()
+    await get_tree().process_frame
+    if not ensure(app.selection.startPoint==before,"cancel changed existing plan"):return
+    var ridge:Dictionary=await bus.line("Set-FlightPlan -Latitude 23.412 -Longitude 120.943 -StartHeight 600 -StartSpeed 170 -StartHeading 230")
+    if not ensure(ridge.ok,"safe direction on ridge"):return
+    app.home.page.get_node("MapStart").pressed.emit()
+    await get_tree().process_frame
+    dialog=app.home.get_node("StartPointMap")
+    dialog.chart.span=44000.
+    dialog.chart.refresh()
+    _drag_course(dialog,27.)
+    await grab("heading-danger",5)
+    if not ensure(dialog.blocked and dialog.confirm.disabled and dialog.raise_button.visible and dialog.draft.height==600.,"unsafe start not blocked"):return
+    dialog.accept()
+    if not ensure(dialog.is_visible_in_tree() and app.selection.startPoint.heading==230.,"unsafe applied"):return
+    _drag_course(dialog,230.)
+    await grab("heading-clear",4)
+    if not ensure(not dialog.confirm.disabled and not dialog.blocked and dialog.draft.height==600.,"failed to clear after turn"):return
+    _drag_course(dialog,27.)
+    dialog.raise_button.pressed.emit()
+    if not ensure(not dialog.blocked and dialog.draft.height>=1746. and not dialog.confirm.disabled,"suggested altitude still unsafe"):return
+    await grab("heading-raised",4)
+    dialog.accept()
+    if not ensure(app.selection.startPoint.heading==27. and app.selection.startPoint.height>1700.,"corrected position not applied"):return
+    print("HEADING COMPLETE cardinal turns, panning, cancel, blocked ridge, turn away, suggested altitude ",app.selection.startPoint.height)
+    app._quit()
+
 func _start_profiles()->void:
     var commands=app.dsh.commands
     var editor=app.home
@@ -1411,7 +1474,9 @@ func _start_profiles()->void:
     var wrong_site:Dictionary=await commands.line("Set-FlightPlan -Latitude 91 -Longitude 120")
     if not ensure(not wrong_site.ok and app.selection.startPoint==chosen,"invalid position accepted"):return
     var highland:Dictionary=await commands.line("Set-FlightPlan -Latitude 23.412 -Longitude 120.943 -StartHeight 600 -StartSpeed 170 -StartHeading 27")
-    if not ensure(highland.ok and app.preview_point[2]>3500.,"mountain clearance was not applied "+str(highland)):return
+    if not ensure(not highland.ok and app.selection.startPoint==chosen,"accepted unsafe mountain position"):return
+    var opposite:Dictionary=await commands.line("Set-FlightPlan -Latitude 23.412 -Longitude 120.943 -StartHeight 600 -StartSpeed 170 -StartHeading 230")
+    if not ensure(opposite.ok and app.preview_point[2]<3000.,"safe reverse bearing was changed"):return
     var via_cruise:Dictionary=await commands.line("Set-FlightPlan -HeightPreset cruise -SpeedPreset cruise")
     if not ensure(via_cruise.ok and absf(app.preview_point[2]-10973.)<1.,"command cruise above mountainous terrain"):return
     var change_model:Dictionary=await commands.line("Set-FlightPlan -Aircraft B737-800")
@@ -1420,7 +1485,7 @@ func _start_profiles()->void:
     for task in [0,3,4,8]:
         for key in preload("res://start_profile.gd").choices(task):
             var args:Dictionary={"scenario":task,"startPreset":key}
-            if key=="map":args.merge({"latitude":23.412,"longitude":120.943,"startHeight":600.,"startSpeed":170.,"startHeading":27.})
+            if key=="map":args.merge({"latitude":23.412,"longitude":120.943,"startHeight":1800.,"startSpeed":170.,"startHeading":27.})
             var result:Dictionary=await commands.dispatch("update_flight_plan",args,"agent")
             if not ensure(result.ok,"preset selection "+str(key)):return
             var cfg:Dictionary=app._normalize(app.selection)
@@ -2154,7 +2219,13 @@ func _overlays()->void:
     if not ensure(console.visible and not console.confirm.visible and console.pending.is_empty(),"drop confirmation"):return
     app._confirm_exit()
     if not ensure(is_instance_valid(app.exit_dialog) and console.sheet.is_ancestor_of(app.exit_dialog),"exit dialog under console"):return
+    if not ensure(app.exit_dialog.get_node("Modal/Cancel").text=="取消" and
+            app.exit_dialog.get_node("Modal/Confirm").text=="退出模拟器","ambiguous exit labels"):return
     await grab("overlay-quit",4)
+    app.exit_dialog.get_node("Modal/Cancel").pressed.emit()
+    await get_tree().process_frame
+    if not ensure(not is_instance_valid(app.exit_dialog) and console.visible,"cancel button changed page"):return
+    app._confirm_exit()
     await _key(KEY_ESCAPE)
     if not ensure(not is_instance_valid(app.exit_dialog) and console.visible,"cancel exit before console"):return
     await _key(KEY_ESCAPE)

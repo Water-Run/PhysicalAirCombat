@@ -165,6 +165,7 @@ Mission parse_mission(const json& j) {
             start.location=Geo{scalar(it->at("latitude"),21.05,28.95),scalar(it->at("longitude"),115.05,124.95),0.};
             start.heading=scalar(it->value("heading",0.),0.,360.);
             start.sea_level=it->value("seaLevel",false);
+            start.fixed_altitude=it->value("fixedAltitude",true);
         }
     }
     m.hour=j.value("hour",16.5);
@@ -1042,6 +1043,8 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
 struct Session {
     std::string model_root;
     Terrain terrain;
+    int plan_runway=-1;
+    std::unique_ptr<Scenery> plan_scene;
     std::unique_ptr<World> world;
     std::unique_ptr<AircraftSlot> stand;
     int bench_tick=0;
@@ -1253,12 +1256,19 @@ struct Session {
         }
         if(op=="departure"){
             const auto m=parse_mission(request.at("config"));
-            const auto first=departure(m,terrain);
+            if(m.airborne && m.airborne->location && m.airborne->fixed_altitude && plan_runway!=m.runway){
+                plan_scene=std::make_unique<Scenery>(model_root,m.runway);
+                plan_runway=m.runway;
+            }
+            const auto first=departure(m,terrain,plan_scene.get());
             const auto& model=airframe(m.aircraft);
             const double speed=m.airborne?std::min(m.airborne->speed,model.reference_speed*1.48):
                 std::min(m.scenario==Scenario::approach?115.:170.,model.reference_speed*1.058);
             return {{"ok",true},{"position",location(first.point)},{"heading",first.heading},{"speed",speed},
-                    {"ground",first.ground},{"along",first.along}};
+                    {"ground",first.ground},{"along",first.along},{"allowed",first.allowed()},
+                    {"requestedMSL",first.requested_m},{"minimumMSL",first.required_m},
+                    {"checkedDistance",first.distance_m},{"hazardDistance",first.first_hazard_m},
+                    {"obstacle",first.obstructed}};
         }
         if(op=="info"){
             json aircraft=json::array();
