@@ -182,3 +182,18 @@ godot --path native -- --offline --qa --pilot-qa --pilot=Mirage-2000-5
 ### 幻影 2000-5EI 的选机配乐
 
 原创 Sound 曲目《Ligne d’azur》使用尼龙弦吉他、颤音琴、合成器铺底和轻打击乐，按项目母带流程制作循环与响度匹配。
+
+## 闪电与幻影的单轴显示、回放和声源
+
+[闪电 F.3、T.5、F.6 的发动机课程资料](https://scottbouch.com/rtfm/manufacturer/ee-bac/course-notes/lightning-cn-en-f3-t5-f6/lightning-cn-en-f3-t5-f6-s1.pdf#page=24)列出埃文 Mk.301 的单转子和 8,000 转每分的参考转速。[赛峰的系列回顾](https://www.safran-group.com/fr/actualite/il-45-ans-premier-vol-du-mirage-2000-equipe-du-moteur-m53-2-2023-03-10)说明 M53 的单轴双流布局。[法国航空史委员会的 M53-P2 章节](https://www.3af.fr/global/gene/link.php?doc_link=%2Fdocs%2Fcomaero_06.lasserre_moteurs.pdf&fg=1#page=104)给出 10,600 转每分及台架加力推力约 9,700 千克力。后者约合 95.1 千牛，与项目参数表接近。台架与装机工况仍有区别。
+
+JSBSim 的通用涡轮模型保留内部控制量。读取单轴机型时，取附件和起动系统已经使用的核心转速，使压气机前后级、座舱读数、轴相位积分和声源阶次共用同一根轴。每台发动机各算各的。对于没有记录转每分的旧飞行帧，从记录的核心转速比还原声源基频。既有双转子发动机保留独立转速。这个改动没有引入新的推力表，尚不能逐级模拟压气机内部的流场与转子惯量。
+
+- 两型各追踪 68 个连续物理步，按记录转速积分并核对转角。单独给闪电的上方或下方安装座逐步增加同样的模拟故障，其余发动机维持原转速。另用 737-800 对照两轴仍可异速。
+- 静止听音台将转速比设为 75%。两型合成基频分别为 100 和 132.5 赫兹。原生混音中，基频及既有合成谐波的能量均高于两侧对照频点。两例删除转每分字段后，从转速比重新合成的立体声样本与原样本逐点一致。保留既有喷流、舱内衰减与传播模型。谐波及音色属于游戏拟合，尚无同场实机录音标定。
+
+```sh
+python -B tests/test_single_spool.py build/libaircombat_host.dll
+build/acoustic_sources.exe . build/audio-spool --single-spool
+ctest --test-dir build -R "^(sound|sound_sources)$" --output-on-failure
+```

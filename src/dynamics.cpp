@@ -552,6 +552,7 @@ struct Dynamics::Impl {
                 s.engines[i] = {e->GetN1(), e->GetN2(), e->GetEGT(), e->getOilPressure_psi(),
                             e->GetThrust()*force, e->getFuelFlow_pph()*pound, e->GetNozzle(),
                             e->GetRunning(), e->GetAugmentation()};
+                s.engines[i].share_single_spool(type->units[i].id);
                 continue;
             }
             const auto& fit=type->units[i];

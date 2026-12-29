@@ -1194,7 +1194,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
     }
     for(int i=0;i<spec_.engine_count;++i){
         const auto& motor=parts_[engine_part(i)];
-        if(!motor.active || motor.detached || f.engines[i].shaft_rpm<1.)continue;
+        if(!motor.active || motor.detached || f.engines[i].shaft_rpm<1. || f.engines[i].torque_nm==0.)continue;
         const auto radius=motor.half.x;
         const double twist=f.engines[i].torque_nm*spec_.units[i].sense;
         const double rate=twist/(cell_nodes*std::max(.04,2.*radius*radius));

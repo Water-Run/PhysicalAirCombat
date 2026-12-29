@@ -27,6 +27,13 @@ inline constexpr int max_stations=11; // eight legacy rails, two wing tanks and 
 // N1 and N2 are fractions of reference RPM. A nacelle envelope is not
 // the fan disc. The calibrated series use their own reference geometry
 // (EASA E.003/E.004, see docs/physical-audio.md).
+// Single-spool reference speeds, distinct from the two internal control
+// coordinates used by JSBSim's generic turbine. Zero keeps the legacy fit.
+inline constexpr double single_spool_rpm(std::string_view id){
+    if(id=="M53P2")return 10600.;
+    if(id=="Avon301R")return 8000.;
+    return 0.;
+}
 struct JetRotor {
     double low_hz,high_hz,fan_m;
     int blades;
@@ -37,6 +44,8 @@ inline JetRotor jet_rotor(std::string_view id,double sound_mps,double diameter_m
     if(id.starts_with("CFM56-5B"))return {5000./60.,core,68.3*.0254,36};
     if(id.starts_with("CFM56-5C"))return {4785./60.,core,72.3*.0254,36};
     const auto diameter=std::clamp(diameter_m,.39,3.8);
+    if(const double shaft=single_spool_rpm(id)/60.;shaft>0.)
+        return {shaft,shaft,diameter,0};
     const auto low=.92*sound_mps/(std::numbers::pi*diameter);
     return {low,low*1.61,diameter,0};
 }
@@ -222,6 +231,14 @@ struct EngineState {
     bool running = false, afterburner = false;
     double shaft_rpm=0,blade_deg=0,torque_nm=0,prop_angle=0;
     double manifold_inhg=0,head_temp_c=0,shaft_kw=0;
+    void share_single_spool(std::string_view id){
+        // A geared starter and accessories already follow the core state.
+        // On one mechanical shaft the front stages share that speed.
+        if(const double reference=single_spool_rpm(id);reference>0.){
+            n1=n2;
+            shaft_rpm=n2*.01*reference;
+        }
+    }
 };
 
 struct TyrePatch {

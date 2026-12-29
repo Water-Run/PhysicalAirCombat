@@ -324,8 +324,10 @@ void AircraftSlot::advance_fans(){
     for(int i=0;i<spec.engine_count;++i){
         const auto& mount=structure.part(engine_part(i));
         if(spec.units[i].type!=PropulsionType::jet || mount.detached)continue;
-        const double n1=std::clamp(flight.engines[i].n1*.01,0.,1.4);
-        const double hz=jet_rotor(spec.units[i].id,flight.sound_mps,2.*mount.half.x).low_hz*n1;
+        const auto& engine=flight.engines[i];
+        const double n1=std::clamp(engine.n1*.01,0.,1.4);
+        const double hz=single_spool_rpm(spec.units[i].id)>0.?engine.shaft_rpm/60.:
+            jet_rotor(spec.units[i].id,flight.sound_mps,2.*mount.half.x).low_hz*n1;
         const double turn=2.*std::numbers::pi;
         fan_phase[i]=std::remainder(fan_phase[i]+turn*hz*fixed_dt*spec.units[i].sense,turn);
     }
@@ -738,6 +740,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
         const double windmill=structure.part(engine_part(i)).detached?0.:std::min(f.tas_mps*.043,19.);
         e.n1+=(windmill-e.n1)*(1.-std::exp(-fixed_dt*.217));
         e.n2+=(windmill*.41-e.n2)*(1.-std::exp(-fixed_dt*.331));
+        e.share_single_spool(spec.units[i].id);
         e.egt_c+=(15.-e.egt_c)*(1.-std::exp(-fixed_dt*.023));
         e.oil_psi*=std::exp(-fixed_dt*.246);
         e.fuel_kg_h=e.thrust_n=0.;

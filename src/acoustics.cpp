@@ -1096,8 +1096,12 @@ struct Scene::Impl {
                 const double diameter=e.diameter>0.?e.diameter:
                     (a.spec?.19*std::sqrt(a.spec->area_m2/std::max(1,s.count)):1.);
                 const auto fan=jet_rotor(fit?fit->id:std::string_view{},s.medium.c,diameter);
-                const double fan_hz=fan.low_hz*n;
-                const double core_hz=fan.high_hz*core;
+                // The two ends of a single shaft have the same rotation
+                // frequency even when the air temperature changes. Older
+                // recordings lack jet RPM and carry only the core ratio.
+                const bool shared=fit && single_spool_rpm(fit->id)>0.;
+                const double fan_hz=shared?(e.rpm>0.?e.rpm/60.:fan.low_hz*core):fan.low_hz*n;
+                const double core_hz=shared?fan_hz:fan.high_hz*core;
                 const double timbre=std::clamp(std::sqrt(.91/fan.fan_m),.57,1.42);
                 // Fitted spectral balances for the original noise beds.
                 // The coefficients change radiation and bandwidth, never

@@ -530,6 +530,41 @@ double line_power(const Recording& r,double hz){
     return 2.*(x*x+y*y-a*x*y+u*u+v*v-a*u*v)/(double(n)*n);
 }
 
+void single_spool_tones(Scene& scene){
+    for(const auto* name:{"Lightning-F6","Mirage-2000-5"}){
+        const auto& aircraft=airframe(name);
+        const auto id=aircraft.units[0].id;
+        const double reference=single_spool_rpm(id);
+        require(reference>0.,"missing fitted single shaft");
+        const auto warm=jet_rotor(id,340.,.966);
+        const auto cold=jet_rotor(id,286.,.966);
+        require(warm.low_hz==cold.high_hz && warm.high_hz==cold.low_hz &&
+            warm.low_hz==reference/60.,"single spool lost rotor synchronisation");
+        constexpr double speed=.75;
+        const auto capture=[&](std::string tag,double shaft_rpm){
+            return render(scene,std::string(name)+"-"+tag,[&](int,Json& p,Observer& ear){
+                ear.offset={0.,2.,-14.};
+                auto& own=p["own"];
+                own["id"]=name;
+                for(int i=0;i<aircraft.engine_count;++i)
+                    own["motors"].push_back(Json::array({speed,.49,0.,speed,3,
+                        1260.,1.,15300.,shaft_rpm,0.,0.,581.,.87,false}));
+            },121);
+        };
+        const auto live=capture("single-shaft",speed*reference);
+        const auto old=capture("without-rpm",0.);
+        const double shaft=speed*reference/60.;
+        const double main=line_power(live,shaft);
+        const double overtone=line_power(live,13.*shaft);
+        const double sideband=.5*(line_power(live,shaft+17.)+line_power(live,shaft-17.));
+        const double upper=.5*(line_power(live,13.*shaft+17.)+line_power(live,13.*shaft-17.));
+        std::cout<<name<<" shaft "<<shaft<<" Hz fundamental "<<main<<" neighbours "<<sideband
+                 <<" compressor "<<overtone<<" neighbours "<<upper<<"\n";
+        require(main>sideband*2. && overtone>upper*2.,"missing mechanical shaft orders");
+        require(old.same(live),"legacy single shaft failed to recover from ratio");
+    }
+}
+
 void fan_tones(Scene& scene){
     const auto air=Medium::local(101325.,15.,.5,340.);
     const auto thin=Medium::local(39000.,-44.,.5,303.);
@@ -844,10 +879,15 @@ int main(int argc,char** argv){
             std::cout<<"Exact stereo sample pairs "<<replay.samples.size()<<"\n";
             return 0;
         }
+        if(argc==4 && std::string_view(argv[3])=="--single-spool"){
+            single_spool_tones(scene);
+            return 0;
+        }
         if(argc==4 && std::string_view(argv[3])=="--fans"){
             fan_tones(scene);
             return 0;
         }
+        single_spool_tones(scene);
         fan_tones(scene);
         impacts(scene);
         plume_tests(scene);
