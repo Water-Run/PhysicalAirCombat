@@ -19,6 +19,7 @@ uniform bool finish_map = false;
 uniform mat4 reference;
 uniform vec4 outlet=vec4(0.);
 uniform vec3 spar; // inboard, shared seam, outboard
+uniform vec4 bearing_zone=vec4(0.); // span, chord fraction, half width, transition
 uniform vec4 ribs[10]; // x, leading z, trailing z, y
 uniform int rib_count=0;
 uniform sampler2D rails : filter_nearest, repeat_disable;
@@ -129,6 +130,19 @@ vec3 carry(in vec3 p,inout vec3 n,float angle,out vec2 material_uv) {
     vec3 off=mix(le,te,v);
     vec3 dz=(te-le)/chord;
     vec3 dx=sign_x*(mix(front,back,v)-dz*mix(dr.x,dr.y,v));
+    float d_bay=abs(x-bearing_zone.x);
+    if(bearing_zone.z>0. && d_bay<bearing_zone.z+bearing_zone.w){
+        float loc=5.+5.*(bearing_zone.x-spar.y)/(spar.z-spar.y);
+        int k=clamp(int(loc),5,9);
+        vec3 anchor=mix(mix(texelFetch(rails,ivec2(k,row),0).xyz,texelFetch(rails,ivec2(k+1,row),0).xyz,loc-float(k)),
+            mix(texelFetch(rails,ivec2(k,row+1),0).xyz,texelFetch(rails,ivec2(k+1,row+1),0).xyz,loc-float(k)),bearing_zone.y);
+        float ratio=clamp((d_bay-bearing_zone.z)/bearing_zone.w,0.,1.);
+        float w=ratio*ratio*(3.-2.*ratio);
+        float dw=6.*ratio*(1.-ratio)*sign(x-bearing_zone.x)*sign_x/bearing_zone.w;
+        dx=dx*w+(off-anchor)*dw;
+        dz*=w;
+        off=mix(anchor,off,w);
+    }
     vec3 tangent=vec3(1.,0.,0.)+dx,along=vec3(0.,0.,1.)+dz;
     vec3 up=vec3(0.,1.,0.);
     n=normalize(cross(up,along)*n.x+cross(along,tangent)*n.y+cross(tangent,up)*n.z);

@@ -1118,6 +1118,17 @@ struct Session {
             a.align_stores(drive);
             a.elastic.step(a.flight,drive,a.structure.wing_integrity());
             a.leg_travel.fill(a.systems.state().controls.gear);
+            if(!a.initial.airborne)for(int j=0;j<a.spec.leg_count;++j){
+                const auto* leg=gear_leg(a.spec.id,j);
+                if(!leg || !leg->support.active() || leg->support.clearance<=0.)continue;
+                // The static stand does not impose the fuselage stroke
+                // on a wingtip wheel hanging above the ground.
+                const auto& wing=a.structure.wing_state(leg->pivot.x>0.);
+                const double shift=wing.offset(a.spec.plan,leg->pivot).y;
+                const double stroke=a.spec.static_compression(a.flight.mass_kg);
+                a.strut_travel[j]=std::clamp(stroke-leg->support.clearance-shift,0.,leg->stroke);
+                a.flight.wheels[j].compression_m=a.strut_travel[j];
+            }
             a.condition_crew();
             a.structure.update(a.flight,a.systems.state(),a.elastic.state());
             a.advance_fans();

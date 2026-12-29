@@ -74,7 +74,34 @@ def classify_node(nodes, mats, idx):
     return "skin"
 
 
-def build_posed_scene(doc, frames, pose_mats, *, include_glass=False):
+def rail_displacement(vertices, wing, curve):
+    """Reconstruct intact material-point offsets on each side of a
+    reinforced wheel well. Match the continuous native skin, including
+    its transition out of the rigid bay. The recorded rail units are
+    0.1 mm. Check visual clearances after applying the measured load.
+    """
+    ribs=np.asarray(wing["ribs"],float)
+    first,split,tip=ribs[[0,wing["division"],-1],0]
+    material=np.asarray(curve,float).reshape((11,2,3))*.0001
+    def position(x,z):
+        leading=np.interp(x,ribs[:,0],ribs[:,1])
+        trailing=np.interp(x,ribs[:,0],ribs[:,2])
+        u=np.clip((z-leading)/(trailing-leading),-.28,1.28)
+        location=np.clip(np.where(x<split,5*(x-first)/(split-first),
+                                  5+5*(x-split)/(tip-split)),0,10)
+        i=np.minimum(location.astype(np.int32),9)
+        t=location-i
+        edges=material[i]*(1.-t[:,None,None])+material[i+1]*t[:,None,None]
+        return edges[:,0]*(1.-u[:,None])+edges[:,1]*u[:,None]
+    x,z=np.abs(vertices[:,0]),vertices[:,2]
+    pin,aft,half,transition=wing["reinforced_bay"]
+    offset=position(x,z)
+    anchor=position(np.asarray([pin]),np.asarray([aft]))
+    t=np.clip((np.abs(x-pin)-half)/transition,0.,1.)
+    return anchor+(offset-anchor)*(t*t*(3.-2.*t))[:,None]
+
+
+def build_posed_scene(doc, frames, pose_mats, *, include_glass=False, wing=None, rails=None):
     nodes = doc["nodes"]
     mats = doc["materials"]
     ids = {id(obj): i for i, obj in enumerate(nodes)}
@@ -111,6 +138,11 @@ def build_posed_scene(doc, frames, pose_mats, *, include_glass=False):
         else:
             m = np.asarray(node["absolute"], np.float64).reshape(4, 3)
             world = (verts[:, :3].astype(np.float64) @ m[:3] + m[3]).astype(np.float32)
+        if (wing and "reinforced_bay" in wing and node["part"] in (3,4,5,6)
+                and not node["props"].get("supported")):
+            if not rails or len(rails)!=2:
+                raise ValueError("Regenerate the clean sample with recorded wing edges")
+            world+=rail_displacement(world,wing,rails[(node["part"]-3)%2])
         verts_list.append(world)
         tris_list.append(index + offset)
         tri_meta.extend([(idx, node["part"], kind, node["name"])] * len(index))
@@ -163,7 +195,9 @@ def audit(key, res=180, strict=False):
         raise ValueError(f"{key}: motion log missing, parked rest pose is not a gear-up check")
     # Glass closes the pressure shell too. A beam *in front of* it
     # must fail, seeing a beam through an intact window is expected.
-    verts, tris, meta = build_posed_scene(doc, frames, pose_mats, include_glass=True)
+    wing=json.loads((ROOT/"data/fleet.json").read_text("utf8"))[key].get("plan")
+    verts, tris, meta = build_posed_scene(doc, frames, pose_mats, include_glass=True,
+                                         wing=wing,rails=best.get("rails"))
     nodes = doc["nodes"]
     lo = verts.min(axis=0)
     hi = verts.max(axis=0)
@@ -252,7 +286,11 @@ def audit(key, res=180, strict=False):
             # hit that panel itself. Keep a separate static skin check so
             # that two leaves floating together never validate each other.
             leaves = None
-            if any(node["name"] == "sliding door" for node in nodes):
+            def mating_leaf(node):
+                motion=node["props"].get("motion", {})
+                return node["name"] == "sliding door" or (
+                    node["name"] in DOOR_LABELS and isinstance(motion,dict) and motion.get("curved",False))
+            if any(mating_leaf(node) for node in nodes):
                 leaves = EmbreeScene()
                 mask = np.array([m[2] == "door" for m in meta], dtype=bool)
                 TriangleMesh(leaves, verts, np.ascontiguousarray(tris[mask], np.int32))
@@ -306,10 +344,19 @@ def audit(key, res=180, strict=False):
                         edge_y.append(pts[delta<=delta.min()+1.e-6,1].min())
                     gap = np.abs(hit_y-np.asarray(edge_y))
                     near = valid_e & (gap <= 0.09)
-                    if node["name"] == "sliding door" and np.any(near):
-                        adjacent = leaves.run(org, rays, query="DISTANCE")
-                        # Match the neighbouring leaf to 9 mm, one tenth
-                        # of the curved shell allowance at the 45 mm offset.
+                    if mating_leaf(node) and np.any(near):
+                        # A split door can share three edges with other
+                        # leaves and have only the last one on fixed skin.
+                        # Require a fixed neighbour first. For compound
+                        # curvature, sample 4 mm across the actual hinge
+                        # instead of extrapolating a flat tangent 45 mm.
+                        other=org.copy()
+                        if node["name"] != "sliding door":
+                            for axis in (0,2):
+                                other[:,axis]=np.where(org[:,axis]<lo_d[axis],lo_d[axis]-.004,
+                                    np.where(org[:,axis]>hi_d[axis],hi_d[axis]+.004,org[:,axis]))
+                        adjacent = leaves.run(other, rays, query="DISTANCE")
+                        # Rays remain outside the current panel's bounds.
                         near |= np.abs(ys + adjacent - np.asarray(edge_y)) <= .009
                     if np.count_nonzero(near) < 3:
                         gaps = gap[valid_e] if np.any(valid_e) else np.array([9.99])

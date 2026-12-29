@@ -383,8 +383,12 @@ def exterior_sections(profiles):
             horizontal+"};"])
         if "nacelle" in arrays:
             out.append("        case MotorL:case MotorR:return {nacelle,Body,spec.units[id-MotorL].point,id==MotorL?-1.:1.};")
-            if profiles[model]["engine_count"]==4:
-                out.append("        case ExtraMotor:case ExtraMotor+1:return {nacelle,Body,spec.units[id-ExtraMotor+2].point,id==ExtraMotor?-1.:1.};")
+            count=profiles[model]["engine_count"]
+            if count>3:
+                # A multi-engine pod may lose one of its engines. Each
+                # remaining fan retains its own contact hull and location.
+                labels="case ExtraMotor:"+"".join(f"case ExtraMotor+{n}:" for n in range(1,count-2))
+                out.append("        "+labels+"return {nacelle,Body,spec.units[id-ExtraMotor+2].point,(id-ExtraMotor)%2?1.:-1.};")
         if "centre_engine" in arrays:
             out.append("        case ExtraMotor:return {centre_engine,Body,spec.units[2].point};")
         if "gear_pod" in arrays:
@@ -400,10 +404,10 @@ def exterior_sections(profiles):
 def validate_service(profiles):
     """Check published aircraft before emitting any FDM files.
 
-    Unfinished models may have no service data. The six companion models
+    Unfinished models may have no service data. The companion models
     mirror the aircraft exercised in native/tests/workflow.gd.
     """
-    required = set(fleet.PLAYERS) | {"B737-800", "F-5A", "J-12", "Trident-1E", "Tu-154", "A340-313"}
+    required = set(fleet.PLAYERS) | {"B737-800", "F-5A", "J-12", "Trident-1E", "Tu-154", "A340-313", "B-52H"}
     missing = required - {name for name, model in profiles.items() if "service" in model}
     if missing:
         raise ValueError("Missing flight-hour reference in data/service.json for " + ", ".join(sorted(missing)))
@@ -523,6 +527,26 @@ def generate():
             inside,outside=wing["flap_gap_m"]
             assert wing["flap_start_m"]<inside<outside<wing["ribs"][wing["division"]][0]
             plan+=", "+val(inside)+", "+val(outside)
+        if "spoiler" in wing:
+            strip=wing["spoiler"]
+            assert "flap_gap_m" in wing and 0.<strip["front"]<strip["rear"]<wing["hinge"]
+            panels=strip["panels"]
+            assert 0<len(panels)<=8 and 0.<strip["limit_deg"]<90.
+            previous=wing["ribs"][0][0]
+            for start,end in panels:
+                assert previous<=start<end<=wing["ribs"][-1][0]
+                previous=end
+            angles=map(val,(strip["front"],strip["rear"],math.radians(strip["limit_deg"])))
+            plan+=", {"+", ".join(angles)+", "+str(len(panels))+", "+rows(panels)+"}"
+        if "reinforced_bay" in wing:
+            x,z,half,blend=wing["reinforced_bay"]
+            if "spoiler" not in wing:plan+=", {}"
+            assert half>0 and blend>0 and x-half>wing["ribs"][wing["division"]][0]
+            assert x+half<wing["ribs"][-1][0]
+            for side in (-1,1):
+                assert any(abs(side*x-leg["pivot"][0])<.001 and abs(z-leg["pivot"][2])<.001
+                           for leg in supports[name])
+            plan+=", {"+", ".join(map(val,(x,z,half,blend)))+"}"
         fit=[a.get("service",{}).get("hours",0)]
         if "reference_compression_m" in a or name in supports:fit.append(a.get("reference_compression_m",.112))
         if name in supports:fit.append(len(supports[name]))

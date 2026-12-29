@@ -221,7 +221,8 @@ function split(polygon:Vertex[],axis:number,edge:number,dir:number){
   return {inside,outside};
 }
 
-export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false,roof?:(x:number,z:number)=>number){
+export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false,roof?:(x:number,z:number)=>number,
+                         removed?:(triangle:Vertex[])=>void){
   const [lo,hi]=cut;
   skin.updateMatrix();
   const old=skin.geometry;
@@ -255,9 +256,13 @@ export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false,roof?:(x:number,z:n
     // Clip the final aperture to the actual top of the cavity, leaving
     // the original UVs and normals on curved cheeks outside the pocket.
     if(roof && poly.length>2){
-      const {outside}=splitFn(poly,q=>q[1]-roof(q[0],q[2]));
+      const {outside,inside}=splitFn(poly,q=>q[1]-roof(q[0],q[2]));
       for(let i=2;i<outside.length;++i)add(outside[0],outside[i-1],outside[i]);
+      poly=inside;
     }
+    // A curved door needs the actual removed patch, not a second,
+    // differently tessellated approximation of the same airfoil.
+    if(removed)for(let i=2;i<poly.length;i++)removed([poly[0],poly[i-1],poly[i]]);
   }
   const result=new T.BufferGeometry();
   result.setAttribute("position",new T.Float32BufferAttribute(xyz,3));

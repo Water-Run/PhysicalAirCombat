@@ -15,6 +15,10 @@ Vec crew_eye(const Airframe& type,int seat){
     if(type.id=="H-6N"){
         point.x=(seat%2?1.:-1.)*std::abs(type.eye.x);
         point.z+=(seat/2)*1.31;
+    }else if(type.id=="B-52H"){
+        if(seat==1)point.x=-point.x;
+        else if(seat==4)point={0.,1.035,-14.146};
+        else point={seat==2?-.528:.528,-.192,-15.83};
     }else{
         point.x=seat%2?.52:-.52;
         point.z+=type.role==Role::liner?.32:1.116*seat;
@@ -66,6 +70,7 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     crew_count=spec.role==Role::liner || model()=="F-14B" || model()=="F-4E" || model()=="JH-7A" || model()=="MiG-31B"?2:1;
     if(model()=="C-130H"||model()=="Tu-154")crew_count=3;
     if(model()=="H-6N")crew_count=4;
+    if(model()=="B-52H")crew_count=5;
     ambient=mission.temperature;
     pressure_msl=mission.pressure_msl;
     tire_temperature.fill(ambient);
@@ -251,12 +256,32 @@ void AircraftSlot::update_gear(Actuators& a){
     double drag=0.,yaw=0.;
     const double supply=systems.gear_pressure();
     std::array<bool,2> braking{};
+    // Simulated truck alignment: use the actual horizontal ground track
+    // at approach speed. Preserve independent pedal steering at low speed.
+    const auto* reference=gear_leg(spec.id,0);
+    if(reference && reference->support.crosswind>0.){
+        const double heading=flight.heading_deg*radians;
+        const double ahead=flight.east_mps*std::sin(heading)+flight.north_mps*std::cos(heading);
+        const double lateral=flight.east_mps*std::cos(heading)-flight.north_mps*std::sin(heading);
+        const double limit=reference->support.crosswind;
+        const double crab=std::clamp(std::atan2(lateral,std::max(.1,ahead)),-limit,limit);
+        const double demand=crab*saturate((ahead-9.)/21.)*saturate((a.gear-.86)/.14);
+        truck_alignment_rad=move(truck_alignment_rad,demand,fixed_dt*.31*supply);
+    }
     for(int i=0;i<spec.leg_count;++i){
         const auto& strut=structure.part(gear_part(i));
         const auto* geometry=gear_leg(spec.id,i);
         const bool detailed=geometry && geometry->support.active();
         const double lateral=detailed?geometry->pivot.x:i==0?0.:i==1?-spec.main_y_m:spec.main_y_m;
         const int channel=brake_channel(spec,i);
+        if(detailed){
+            const auto& mount=geometry->support;
+            a.strut_steer_rad[i]=std::clamp(truck_alignment_rad,-mount.crosswind,mount.crosswind);
+            if(mount.clearance>0. && (mount.mount==GearMount::wingL || mount.mount==GearMount::wingR)){
+                const int wing=mount.mount==GearMount::wingR;
+                a.strut_shift_m[i]=structure.wing_state(wing).offset(spec.plan,geometry->pivot);
+            }
+        }
         a.strut_compression_m[i]=strut_travel[i];
         auto& travel=leg_travel[i];
         if(strut.detached){
@@ -279,7 +304,7 @@ void AircraftSlot::update_gear(Actuators& a){
         const double contribution=(detailed?.0194*geometry->support.mass_share/.047:i==0?.0046:.0074)*relative;
         drag+=contribution;
         yaw+=lateral*contribution/spec.span_m;
-        if(!i)yaw+=strut.center.x*.0046*(relative+a.gear)/spec.span_m;
+        if(!i && !detailed)yaw+=strut.center.x*.0046*(relative+a.gear)/spec.span_m;
     }
     a.aero.drag+=drag;
     a.aero.yaw_bias+=yaw;

@@ -71,7 +71,7 @@ export function glaze(skin:T.Mesh,frame:T.Group,limits:Point,panes:Window[],glas
             const [u,v]=w.outline[(k+1)%w.outline.length];
             return [p,q].every(t=>Math.abs((u-x)*(t[9]-y)-(v-y)*(t[8]-x))<1.e-8);
           });
-          if(border)rod(frame,trim,p.slice(0,3) as V,q.slice(0,3) as V,w.rim,w.rim,8);
+          if(border && w.rim>0.)rod(frame,trim,p.slice(0,3) as V,q.slice(0,3) as V,w.rim,w.rim,8);
         }
       }
       remaining=fragments;

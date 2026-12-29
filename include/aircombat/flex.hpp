@@ -50,6 +50,7 @@ private:
     ElasticState state_{};
     double span_,wing_mass_,bending_,frequency_,sweep_,wing_share_,fuel_arm_;
     std::array<double,max_stations> arms_{};
+    std::array<double,max_legs> outrigger_arm_{};
     double torsional_stiffness_=0.; // N m/rad, generalized tip twist
 };
 

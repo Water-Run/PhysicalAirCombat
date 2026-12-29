@@ -188,6 +188,9 @@ def generate(original,power):
         main=r["wheelbase"]*(.12 if big else .167)
         # Keep the A340 wing trunnions in the existing fuselage datum.
         if name=="A340-313":main=3.0576
+        # The B-52's two main pairs straddle the reference mass centre.
+        # The aft axle is not at the tricycle-layout station.
+        if name=="B-52H":main=7.127
         nose=-length*r["nose"]
         eye=PILOT_EYE.get(name,[nose+length*(.097 if big else .272),0.,r["body"]*(.39 if big else 1.281)])
         profile=dict(name=r["variant"],form=r["form"],role=r["role"],player=name in PLAYERS,
@@ -217,7 +220,7 @@ def generate(original,power):
             # Wheelbase, airfoil and body inertias remain visual/FDM fits.
             profile.update(contact_m=[1.965,-6.057,1.203,1.886],chord_m=5.704,
                            inertia_kg_m2=[16780.,162300.,173900.])
-        if name in ("Trident-1E","Tu-154","H-6N"):
+        if name in ("Trident-1E","Tu-154","H-6N","B-52H"):
             x,y,z=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))["eye"]
             profile["eye_m"]=[z,x,y]
         if name=="Tu-154":profile["full_flap_deg"]=45.

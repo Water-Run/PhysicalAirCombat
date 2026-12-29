@@ -324,7 +324,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
                 node.set_meta("carries_elevator",true)
                 break
     if label in ["gear swing","hinged door","oleo","upright fork","bogie hinge","torque link","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
-            "aileron","stabilator","tail carrier","rudder","airbrake","dorsal brake","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
+            "aileron","stabilator","tail carrier","rudder","airbrake","dorsal brake","roll spoiler","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
             "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","variable nozzle","sweep hinge","propeller","front fan","intake cone",
             "droop nose"] or node.get_meta("followsWing",false):
         var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
@@ -395,7 +395,7 @@ static func exhaust_volume(r:float,depth:float,variation:float)->MeshInstance3D:
     return plume
 
 func _jet(frame: Node3D,index: int) -> void:
-    if asset.get_meta("role","")=="liner" or id in ["B737-800","Trident-1E","A340-313"]:return
+    if asset.get_meta("role","") in ["liner","bomber"] or id in ["B737-800","Trident-1E","A340-313"]:return
     var r:=.579 if id=="F-15C" else .499 if mig else (.435 if id=="F-20" else .335 if id=="J-7G" else .282 if id=="F-5A" else .313)
     if frame.has_meta("extension"):
         r=float(frame.get_meta("extension"))
@@ -641,7 +641,14 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 var door_angle:float=float(k[4]) if not k.is_empty() else (-1. if part==13 else side)*1.46*smoothstep(0.,.104,travel)
                 node.rotation.z=-side*door_angle if id=="B737-800" and part==13 and node.has_meta("side") else door_angle
                 if node.has_meta("motion"):
-                    node.rotation.z*=float(node.get_meta("motion").get("door_sign",1.))
+                    var guide_:Dictionary=node.get_meta("motion")
+                    node.rotation.z*=float(guide_.get("door_sign",1.))
+                    if guide_.has("unseat_m"):
+                        var ratio:=clampf(absf(door_angle)/float(guide_.open_rad),0.,1.)
+                        # The exported scene can be parked with gear down.
+                        # Measure unseating from the closed pin, not that pose.
+                        node.position.y=float(guide_.closed_y)-float(guide_.unseat_m)*minf(1.,ratio/.14)
+                        node.rotation.z=signf(door_angle)*float(guide_.open_rad)*maxf(0.,(ratio-.14)/.86)
             "inner leaf","forward leaf":
                 var leaf:=float(k[5]) if not k.is_empty() else 1.41*smoothstep(0.,.154,travel)*smoothstep(0.,.143,1.-travel)
                 node.rotation.z=leaf*side*(-1. if action.label=="inner leaf" else 1.)
@@ -713,6 +720,11 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.position=base.origin if node.get_parent().get_meta("carries_elevator",false) else base.origin+Vector3.UP*float(p.tailFlex)
             "rudder": node.basis=Basis(action.axis,servo[4] if not servo.is_empty() else 0.)*base.basis
             "airbrake": node.rotation.x=.91*a[5]
+            "roll spoiler":
+                # The H-model uses lift dumpers for roll. A surface is
+                # either raised or flush, never a downward aileron.
+                var stroke:=minf(0.,float(servo[1])) if servo.size()>1 else 0.
+                node.basis=Basis(action.axis,side*stroke)*base.basis
             "dorsal brake":
                 var sweep:float=action.extension if action.extension>0. else .935
                 node.basis=Basis(action.axis,-side*sweep*a[5])*base.basis

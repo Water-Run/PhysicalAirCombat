@@ -72,6 +72,7 @@ func sample(packet:Dictionary,phase:="travel")->void:
     motion.store_line(JSON.stringify({"legSteer":packet.own.get("legSteer",[]),"carrierPitch":bogies,"matrices":transforms,"gear":packet.own.gear,"nz":packet.state.nz,"frame":frames,
         "noseSteer":packet.own.get("noseSteer",null),"steer":packet.own.surfaces[0],
         "wheel":packet.own.wheel,"compression":packet.own.compression,
+        "rails":packet.own.get("rails",[]) if phase=="clean" else [],
         "legs":packet.own.legs,"phase":phase,"canopy":packet.own.canopy,"motors":packet.own.motors}))
 
 func shot(tag:String,eye:Vector3,aim:Vector3)->void:

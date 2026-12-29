@@ -17,9 +17,9 @@
       <z>0</z>
     </location>
     <location name="EYEPOINT" unit="IN">
-      <x>-767.7566929</x>
-      <y>0</y>
-      <z>27.94488189</z>
+      <x>-657.2834646</x>
+      <y>-19.4488189</y>
+      <z>47.00787402</z>
     </location>
     <location name="VRP" unit="IN">
       <x>0</x>
@@ -87,49 +87,184 @@
     </pointmass>
   </mass_balance>
   <ground_reactions>
-    <contact type="BOGEY" name="Nose">
+    <contact type="BOGEY" name="Leg1-Axle1-Tyre1">
       <location unit="IN">
-        <x>-527.2047244</x>
-        <y>0</y>
+        <x>-316.4173228</x>
+        <y>-68.38582677</y>
         <z>-134.2519685</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">136400.1143</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">18658.3561</damping_coeff>
-      <max_steer unit="DEG">31</max_steer>
-      <brake_group>NONE</brake_group>
-      <retractable>1</retractable>
-    </contact>
-    <contact type="BOGEY" name="Left">
-      <location unit="IN">
-        <x>71.88976378</x>
-        <y>-50</y>
-        <z>-134.2519685</z>
-      </location>
-      <static_friction>0.83</static_friction>
-      <dynamic_friction>0.65</dynamic_friction>
-      <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">500146.2023</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">68415.67539</damping_coeff>
-      <max_steer unit="DEG">0</max_steer>
+      <strut_force>
+        <function>
+          <property>gear/oleo-0/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">41</max_steer>
       <brake_group>LEFT</brake_group>
       <retractable>1</retractable>
     </contact>
-    <contact type="BOGEY" name="Right">
+    <contact type="BOGEY" name="Leg1-Axle1-Tyre2">
       <location unit="IN">
-        <x>71.88976378</x>
-        <y>50</y>
+        <x>-316.4173228</x>
+        <y>-40.27559055</y>
         <z>-134.2519685</z>
       </location>
       <static_friction>0.83</static_friction>
       <dynamic_friction>0.65</dynamic_friction>
       <rolling_friction>0.017</rolling_friction>
-      <spring_coeff unit="LBS/FT">500146.2023</spring_coeff>
-      <damping_coeff unit="LBS/FT/SEC">68415.67539</damping_coeff>
-      <max_steer unit="DEG">0</max_steer>
+      <strut_force>
+        <function>
+          <property>gear/oleo-1/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">41</max_steer>
+      <brake_group>LEFT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg2-Axle1-Tyre1">
+      <location unit="IN">
+        <x>280.5905512</x>
+        <y>-68.38582677</y>
+        <z>-134.2519685</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-2/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">20</max_steer>
+      <brake_group>LEFT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg2-Axle1-Tyre2">
+      <location unit="IN">
+        <x>280.5905512</x>
+        <y>-40.27559055</y>
+        <z>-134.2519685</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-3/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">20</max_steer>
+      <brake_group>LEFT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg3-Axle1-Tyre1">
+      <location unit="IN">
+        <x>280.5905512</x>
+        <y>40.27559055</y>
+        <z>-134.2519685</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-4/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">20</max_steer>
       <brake_group>RIGHT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg3-Axle1-Tyre2">
+      <location unit="IN">
+        <x>280.5905512</x>
+        <y>68.38582677</y>
+        <z>-134.2519685</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-5/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">20</max_steer>
+      <brake_group>RIGHT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg4-Axle1-Tyre1">
+      <location unit="IN">
+        <x>-316.4173228</x>
+        <y>40.27559055</y>
+        <z>-134.2519685</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-6/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">41</max_steer>
+      <brake_group>RIGHT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg4-Axle1-Tyre2">
+      <location unit="IN">
+        <x>-316.4173228</x>
+        <y>68.38582677</y>
+        <z>-134.2519685</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-7/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">41</max_steer>
+      <brake_group>RIGHT</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg5-Axle1-Tyre1">
+      <location unit="IN">
+        <x>425.7874016</x>
+        <y>-890.4</y>
+        <z>-108.5826772</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-8/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">0</max_steer>
+      <brake_group>NONE</brake_group>
+      <retractable>1</retractable>
+    </contact>
+    <contact type="BOGEY" name="Leg6-Axle1-Tyre1">
+      <location unit="IN">
+        <x>425.7874016</x>
+        <y>890.4</y>
+        <z>-108.5826772</z>
+      </location>
+      <static_friction>0.83</static_friction>
+      <dynamic_friction>0.65</dynamic_friction>
+      <rolling_friction>0.017</rolling_friction>
+      <strut_force>
+        <function>
+          <property>gear/oleo-9/reaction-lbf</property>
+        </function>
+      </strut_force>
+      <max_steer unit="DEG">0</max_steer>
+      <brake_group>NONE</brake_group>
       <retractable>1</retractable>
     </contact>
   </ground_reactions>
@@ -139,9 +274,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>-145.6692913</x>
-          <y>-302.3622047</y>
-          <z>-43.7007874</z>
+          <x>-166.5354331</x>
+          <y>-377.5590551</y>
+          <z>-4.645669291</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -155,9 +290,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>-145.6692913</x>
-          <y>302.3622047</y>
-          <z>-43.7007874</z>
+          <x>-166.5354331</x>
+          <y>377.5590551</y>
+          <z>-4.645669291</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -171,9 +306,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>-145.6692913</x>
-          <y>-365.3543307</y>
-          <z>-43.7007874</z>
+          <x>-166.5354331</x>
+          <y>-435.8267717</y>
+          <z>-4.645669291</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -187,9 +322,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>-145.6692913</x>
-          <y>365.3543307</y>
-          <z>-43.7007874</z>
+          <x>-166.5354331</x>
+          <y>435.8267717</y>
+          <z>-4.645669291</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -203,9 +338,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>111.4173228</x>
-          <y>-727.1653543</y>
-          <z>-53.93700787</z>
+          <x>64.56692913</x>
+          <y>-687.2834646</y>
+          <z>-22.48031496</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -219,9 +354,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>111.4173228</x>
-          <y>727.1653543</y>
-          <z>-53.93700787</z>
+          <x>64.56692913</x>
+          <y>687.2834646</y>
+          <z>-22.48031496</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -235,9 +370,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>111.4173228</x>
-          <y>-790.1574803</y>
-          <z>-53.93700787</z>
+          <x>64.56692913</x>
+          <y>-745.5511811</y>
+          <z>-22.48031496</z>
         </location>
         <orient unit="DEG">
           <x>0</x>
@@ -251,9 +386,9 @@
       <feed>2</feed>
       <thruster file="axial">
         <location unit="IN">
-          <x>111.4173228</x>
-          <y>790.1574803</y>
-          <z>-53.93700787</z>
+          <x>64.56692913</x>
+          <y>745.5511811</y>
+          <z>-22.48031496</z>
         </location>
         <orient unit="DEG">
           <x>0</x>

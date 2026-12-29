@@ -350,7 +350,8 @@ struct AircraftSlot {
     std::array<double,max_legs> rotation{},wheel_rate{},strut_travel{},leg_travel{},impact_load{};
     std::array<double,max_legs> tire_temperature{},tire_wear{};
     double pitch_limit=1.,positive_g_limit=0.,negative_g_limit=0.;
-    std::array<Physiology,3> additional_crew{};
+    double truck_alignment_rad=0.;
+    std::array<Physiology,4> additional_crew{};
     std::array<double,part_count> peak_load{};
     int crew_count=1;
     Escape escape;

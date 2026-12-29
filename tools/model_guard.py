@@ -96,7 +96,7 @@ def axle_check(key, legs, nodes, samples):
                         np.allclose(hubs, [[x, 0., 0.] for x in offsets], atol=1.e-5, rtol=0),
                         f"{key} leg {k}: wheel {i} hubs off axle")
         pivot, axle = np.array(leg["pivot"]), np.array(leg["axle"])
-        carriers=[i for i,n in enumerate(nodes) if n["part"]==13+k and
+        carriers=[i for i,n in enumerate(nodes) if n["part"]==member and
                   "wing_pin" in n["props"].get("motion",{})]
         require(len(carriers)<=1,f"{key} leg {k}: duplicate support translations")
         link = np.array(leg.get("upright_link", [0., 0., 0.]))
@@ -234,9 +234,19 @@ def articulation_check(key, legs, nodes, samples):
     require(front is not None and front.get("unit") == "DEG", f"{key}: no front steering limit")
     limit = np.deg2rad(float(front.text))
     angles = np.array([s["legSteer"][0] for s in static])
-    require(len(static) == 241 and min(min(s["compression"]) for s in static) > 0 and
-            np.allclose(angles, limit*(1.-abs(np.arange(241)-120.)/60.), atol=1.e-5),
+    load_bearing=[k for k,leg in enumerate(legs) if leg.get("support",{}).get("clearance_m",0.)<=0.]
+    sequence=1.-abs(np.arange(241)-120.)/60.
+    require(len(static)==241 and load_bearing and
+            min(s["compression"][k] for s in static for k in load_bearing)>0. and
+            np.allclose(angles,limit*sequence,atol=1.e-5),
             f"{key}: incomplete loaded steering envelope")
+    for k,leg in enumerate(legs):
+        fit=leg.get("support",{})
+        if fit.get("crosswind_deg",0.)<=0.:continue
+        steer=np.array([s["legSteer"][k] for s in static])
+        extent=np.deg2rad(fit["crosswind_deg"]+fit.get("steer_deg",0.))
+        require(np.allclose(steer,extent*sequence,atol=1.e-5),
+                f"{key}: incomplete tandem steering at support {k}")
     drop = phases[-1][1]
     loads = np.array([r["load"] for r in drop])
     travel = np.array([r["compression"] for r in drop])

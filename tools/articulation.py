@@ -119,6 +119,29 @@ def classify(a, b, legs, linked, frame, points, support=None):
                         np.max(abs(offset[:, axis])) <= radius and across.max() <= .30*radius):
                     return "joint", "trunnion pin", at
         return "interference", "support through fixed structure", at
+    if b and ((first in COVER) != (second in COVER)):
+        cover,carrier=(a,b) if first in COVER else (b,a)
+        mount=carrier.node["props"].get("motion",{})
+        leg_id=cover.node["props"].get("leg")
+        if isinstance(mount,dict) and "wing_pin" in mount and leg_id is not None:
+            # A folding wing door and the surrounding panel can both
+            # move at the same bearing. Restrict seal review to their
+            # registered hinge and shared aperture perimeter. All other
+            # points (including any motion across the rib) still fail.
+            leg=legs[leg_id]
+            door=leg.get("door")
+            if door and np.allclose(mount["wing_pin"],leg["pivot"],atol=.0001,rtol=0):
+                offset=matrix_at(carrier,frame)[3]-matrix_at(carrier,0)[3]
+                rest=matrix_at(cover,0)
+                at_rest=local_points(cover,frame,points)@rest[:3]+rest[3]+offset
+                travel=np.linalg.norm(at_rest-points,axis=1)
+                hinge=np.asarray(door["hinge"])
+                ref=points-matrix_at(carrier,frame)[3]+carrier.base[3]
+                span=np.abs(np.abs(ref[:,0]-leg["pivot"][0])-.5*door["width"])
+                chord=np.abs(np.abs(ref[:,2]-hinge[2])-.5*door["length"])
+                edge=np.minimum(span,chord)
+                if travel.max()<=SEAL and edge.max()<=SEAL:
+                    return "review","paired aperture seal",int(np.maximum(travel,edge).argmax())
     if first in COVER and (not b or second in COVER):
         displacement = np.zeros(len(points))
         for part in (a, b) if b else (a,):

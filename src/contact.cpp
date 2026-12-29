@@ -259,6 +259,35 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
                     cell.fit(id);
                 }
             }
+            // The fixed rear edge of a spoiler-controlled wing remains
+            // stationary. Only the upper leaves project above its skin.
+            if(plan.spoiler.count && skin.aileron.angle<-.005){
+                const auto& roll=plan.spoiler;
+                for(int j=0;j<roll.count;++j){
+                    const auto& leaf=roll.range[j];
+                    if(leaf.to<=xl || leaf.from>=xr)continue;
+                    const auto mid=.5*(leaf.to+leaf.from);
+                    const int k=std::clamp(int((mid-xl)*(ring_count-1)/(xr-xl)),0,ring_count-2);
+                    const int band=k+(outer?ring_count-1:0);
+                    if(skin.area_loss[band]>.999)continue;
+                    const auto base=[&](double x,double u){
+                        const auto r=plan.at(x);
+                        const double y=1.49*std::sqrt(u)-.63*u-1.758*u*u+1.421*u*u*u-.5075*u*u*u*u+.012;
+                        const Vec pos=r.point(side,u,y);
+                        return pos+skin.offset(plan,pos);
+                    };
+                    const auto pivot=base(leaf.from,roll.front);
+                    const auto axis=(base(leaf.to,roll.front)-pivot).normalized()*(side?1.:-1.);
+                    auto& panel=result.emplace_back();
+                    panel.panel=1;panel.interval=band;panel.chord_bit=4;
+                    for(int n=0;n<8;++n){
+                        Vec local=base((n&1)?leaf.to:leaf.from,(n&4)?roll.rear:roll.front);
+                        if(n&2)local.y+=.011;
+                        panel.point[n]=pivot+rotate(local-pivot,axis,skin.aileron.angle);
+                    }
+                    panel.fit(id);
+                }
+            }
             continue;
         }
         const bool wheel=gear_part_id(id);
@@ -272,7 +301,9 @@ std::vector<SkinCell> collision_skin(const Structure& structure,const FlightStat
         if(wing(p.parent)){
             const int side=(p.parent-RootL)%2;
             const auto* support=wheel?gear_leg(spec.id,leg):nullptr;
-            if(!support || !support->support.active())
+            if(support && support->support.active() && support->support.clearance>0.)
+                load=structure.wing_state(side).offset(plan,support->pivot);
+            else if(!support || !support->support.active())
                 load=pylon(id)?structure.station_point(id-Pylon0)-spec.stations[id-Pylon0]:
                     structure.wing_state(side).offset(plan,p.center);
         }

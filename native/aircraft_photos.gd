@@ -171,5 +171,17 @@ const DATA:={
         "license_url": "https://creativecommons.org/licenses/by/4.0/",
         "title": "PLA H-6N 55334 2024-11-29.jpg",
         "resized": false
+    },
+    "B-52H": {
+        "path": "res://reference_aircraft/B-52H.webp",
+        "caption": "2019 年 10 月 14 日，B-52H 60-0024 号机从英国费尔福德起飞。可见双发吊舱、外翼小轮和主轮架。",
+        "caption_en": "B-52H 60-0024 departs RAF Fairford, 14 October 2019. The paired engines, outboard wheels and main trucks are visible.",
+        "caption_tw": "2019 年 10 月 14 日，B-52H 60-0024 號機從英國費爾福德起飛。可見雙發吊艙、外翼小輪和主輪架。",
+        "credit": "Senior Airman Stuart Bright / U.S. Air Force",
+        "license": "Public domain (US)",
+        "source": "https://commons.wikimedia.org/wiki/File:B-52H_Stratofortress_60-0024_Oct._14,_2019.jpg",
+        "license_url": "https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Air_Force",
+        "title": "B-52H Stratofortress 60-0024 Oct. 14, 2019.jpg",
+        "resized": true
     }
 }

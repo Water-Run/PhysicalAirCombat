@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/structure.hpp>
+#include <aircombat/gear.hpp>
 #include <algorithm>
 #include <cmath>
 #include <numbers>
@@ -44,6 +45,12 @@ ElasticAirframe::ElasticAirframe(const Airframe& a)
     // material stations as the lifting surface. Stock fraction, box
     // dimensions and Poisson ratio are estimates, not manufacturer data.
     for(int j=0;j<max_stations;++j)arms_[j]=a.body_station(j)?-1.:std::abs(a.stations[j].x);
+    for(int i=0;i<a.leg_count;++i){
+        const auto* leg=gear_leg(a.id,i);
+        if(!leg || !leg->support.active() || leg->support.clearance<=0.)continue;
+        if(leg->support.mount==GearMount::wingL || leg->support.mount==GearMount::wingR)
+            outrigger_arm_[i]=std::copysign(std::max(0.,std::abs(leg->pivot.x)-a.plan.ribs[0].span),leg->pivot.x);
+    }
     const auto alloy=section_material(a,RootL);
     const double shear=alloy.young/(2.*(1.+.33));
     const double inner=a.plan.ribs[0].span;
@@ -113,8 +120,16 @@ void ElasticAirframe::solve(const FlightState& s,const Actuators& a,
         // A pod loads the support at its own span station. The pod is
         // already a structural part, so only add its generalized moment,
         // not another mass or another vertical reaction to sample.load_n.
+        // A wingtip wheel carries load only when it actually meets the
+        // ground. Its reaction enters the wing mode here, while JSBSim
+        // and the attached leg already account for the physical force.
+        double support_moment=0.;
+        for(int j=0;j<max_legs;++j){
+            const double arm=outrigger_arm_[j];
+            if((i?arm:-arm)>0.)support_moment+=std::abs(arm)*s.wheels[j].load_n;
+        }
         const double moment=cut?cut->root_moment_nm:.5*span_*(.424*lift-.344*proper*wing_mass_*intact)
-            -proper*(fuel_arm_*fuel+a.aero.pod_first_kg_m[i])-store_arm*storeLoad;
+            -proper*(fuel_arm_*fuel+a.aero.pod_first_kg_m[i])-store_arm*storeLoad+support_moment;
         const double stiffness=std::max(.165,intact*intact);
         const double target=std::clamp(moment/(.212*span_*bending_*stiffness),-.054*span_,.079*span_);
         const double mass_factor=std::sqrt(wing_mass_/(wing_mass_+suspended*.84+fuel*.54+a.aero.pod_modal_kg[i]));

@@ -144,11 +144,19 @@ func loaded_steering()->bool:
     var config:={"aircraft":model,"loadout":3,"fuel":.75}
     var t:=exercise({"op":"stand","config":config,"parked":true,"steps":1})
     if t.is_empty() or t.own.gear<.999 or t.own.compression.max()<=0.:return false
+    var gear:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/gear/"+model+".json"))
     begin_phase("static-steer",{"config":config,"steerLimitRad":limit,"parked":true})
     for i in 241:
-        var angle:=limit*(1.-absf(i-120.)/60.)
+        var request:=1.-absf(i-120.)/60.
+        var angle:=limit*request
         t.own.noseSteer=angle
         t.own.legSteer[0]=angle
+        # A tandem installation has two fore and two aft steering
+        # channels. Sweep the common crab offset as well as the pedal pair.
+        for k in range(1,gear.legs.size()):
+            var fit:Dictionary=gear.legs[k].get("support",{})
+            if float(fit.get("crosswind_deg",0.))>0.:
+                t.own.legSteer[k]=request*deg_to_rad(float(fit.crosswind_deg)+float(fit.get("steer_deg",0.)))
         if not sample(t):return false
     return true
 

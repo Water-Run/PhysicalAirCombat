@@ -80,10 +80,29 @@ struct Planform {
     double slat_start_m=0.; // fixed inboard leading edge
     double aileron_end_m=0.; // optional fixed tip
     double aileron_share(double a,double b) const {
+        if(spoiler.count){
+            double moving=0.;
+            for(int k=0;k<spoiler.count;++k){
+                const auto& panel=spoiler.range[k];
+                moving+=std::max(0.,std::min(panel.to,b)-std::max(panel.from,a));
+            }
+            return saturate(moving/(b-a));
+        }
         return aileron_end_m>0.?saturate((aileron_end_m-a)/(b-a)):1.;
     }
-    bool movable_tip(double span) const {return aileron_end_m<=0. || span<aileron_end_m;}
+    bool movable_tip(double span) const {
+        return !spoiler.count && (aileron_end_m<=0. || span<aileron_end_m);
+    }
     double flap_gap_inner_m=0.,flap_gap_outer_m=0.; // fixed aft wheel fairing
+    struct RollSpoiler {
+        struct Limits {double from,to;};
+        double front{},rear{},stop{};
+        int count{};
+        std::array<Limits,8> range{};
+    } spoiler{};
+    // Span station, chordwise position, half width and adjacent blend
+    // of a wheel bay carried on the outer spar. Distances in metres.
+    struct Bay {double span=0.,aft=0.,half=0.,blend=0.;} reinforced{};
     bool flap_at(double span)const{
         return span>=flap_start_m && (span<flap_gap_inner_m || span>=flap_gap_outer_m);
     }

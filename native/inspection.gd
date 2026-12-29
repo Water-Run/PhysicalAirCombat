@@ -42,7 +42,7 @@ const CHILD:=2000
 const EQUIPMENT:={"radar":"机首雷达","irst":"红外搜索与跟踪","power":"配电母线","battery":"蓄电池",
     "generator1":"左路发电机","generator2":"右路发电机","tank1":"左翼油箱","tank2":"右翼油箱",
     "tank3":"中央油箱","hydraulic1":"一号液压管路","hydraulic2":"二号液压管路"}
-const NODES:={"flap":"后缘襟翼","aileron":"副翼","leading edge":"前缘缝翼","tip":"翼尖端板与灯具",
+const NODES:={"roll spoiler":"横滚扰流板","flap":"后缘襟翼","aileron":"副翼","leading edge":"前缘缝翼","tip":"翼尖端板与灯具",
     "flap actuator":"襟翼作动器","rudder":"方向舵","stabilator":"全动平尾","canard":"鸭翼","foreplane":"前翼","intake ramp":"进气调节板",
     "louvre":"辅助进气门","front fan":"进气风扇","variable nozzle":"可调喷管","hinged door":"支柱舱门",
     "forward leaf":"前舱门","inner leaf":"内舱门","gear swing":"收放支柱","oleo":"油气减震支柱",
@@ -63,6 +63,10 @@ static func label(idx:int,model:String)->String:
     if model in SINGLE_FIN and idx==11:return "垂尾"
     if model in ["F-20","J-7G","J-10A","J-12"] and idx==7:return "发动机"
     if idx==35 and model=="A340-313":return "中央起落架"
+    if model=="B-52H":
+        const SUPPORTS:={13:"左前主轮架",35:"右前主轮架",14:"左后主轮架",15:"右后主轮架",36:"左外翼辅助轮",37:"右外翼辅助轮"}
+        if SUPPORTS.has(idx):return SUPPORTS[idx]
+        if idx in [7,8]:return "发动机 %d"%(idx-6)
     if idx>=24:return preload("res://aircraft_inventory.gd").role_name(model,idx-24)
     if idx>=16:return "发动机 %d"%(idx-13)
     return PARTS[idx] if idx>=0 and idx<PARTS.size() else "组件 %d"%idx
@@ -184,7 +188,8 @@ static func group_data(data:Dictionary,rows:Array)->Dictionary:
         if not parts.has(i):parts[i]={}
         parts[i].merge(row,true)
     if rows.is_empty():
-        if data.own.get("legs",[]).size()>3 and not parts.has(35):parts[35]={"id":35}
+        for extra in range(35,32+data.own.get("legs",[]).size()):
+            if not parts.has(extra):parts[extra]={"id":extra}
         for i in 16:
             if (data.own.motors.size()==1 and i==8) or (i==12 and data.own.id in SINGLE_FIN):continue
             if not parts.has(i):parts[i]={"id":i}

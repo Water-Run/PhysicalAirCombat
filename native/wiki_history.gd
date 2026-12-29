@@ -87,12 +87,20 @@ const AIR:={
         ["模拟构型","机身标识参照 RA-85684，动力表为 D30KU154-II。每侧主起落架有三根轮轴、六条轮胎。观察轮架收放时的转动，再与同为三发客机的三叉戟 1E 比较，能看到两种不同的收纳方式。"],
         ["资料","俄罗斯国家技术集团、联合发动机集团、塔斯社、托尔马切沃机场航空历史博物馆。"]],
     "B-52H":[
-        ["1961 年 5 月","首架 B-52H 交付。H 型改装 TF33 涡扇发动机，保留四个双发吊舱。"],
-        ["1962 年 10 月","最后一架量产 B-52 交付。长期服役期间，设备和维护方式经历过多次调整。"],
-        ["资料","美国空军 · B-52H 型号介绍，空军寿命周期管理中心 · 换发历史"]]
+        ["观察机翼","从前方数进气口。单侧两个吊舱，每舱两台发动机。调整到下方视角，还可以看见主体起落架分别位于机身前部和后部，外翼另有一对小轮。"],
+        ["1961 年 5 月","首架 B-52H 交付。该型采用 TF33 涡扇布局，仍沿用机翼下四个双发吊舱的外形。垂尾比早期长尾构型矮，后机身逐渐收窄。"],
+        ["1962 年 10 月","最后一架量产型交付。机队后续经历多轮改装，外部整流罩和天线的位置会随批次和使用时期变化。"],
+        ["2019 年 10 月","本页实拍为 60-0024 号机在英国费尔福德起飞。照片中主轮架还在机外，后缘襟翼伸出。模型以这一时期的外形为参考，外翼辅助轮随翼面受载上移或下沉。"],
+        ["资料","美国空军 B-52H 资料页。1963 年 2 月公开型式资料。美国空军摄影，2019 年 10 月 14 日。"]]
 }
 
 const AIR_TW:={
+    "B-52H":[
+        ["觀察機翼","從前方數進氣口。單側兩個吊艙，每艙兩臺發動機。調整到下方視角，還可以看見主體起落架分別位於機身前部和後部，外翼另有一對小輪。"],
+        ["1961 年 5 月","首架 B-52H 交付。該型採用 TF33 渦扇佈局，仍沿用機翼下四個雙發吊艙的外形。垂尾比早期長尾構型矮，後機身逐漸收窄。"],
+        ["1962 年 10 月","最後一架量產型交付。機隊後續經歷多輪改裝，外部整流罩和天線的位置會隨批次和使用時期變化。"],
+        ["2019 年 10 月","本頁實拍為 60-0024 號機在英國費爾福德起飛。照片中主輪架還在機外，後緣襟翼伸出。模型以這一時期的外形為參考，外翼輔助輪隨翼面受載上移或下沉。"],
+        ["資料","美國空軍 B-52H 資料頁。1963 年 2 月公開型式資料。美國空軍攝影，2019 年 10 月 14 日。"]],
     "H-6N":[
         ["從機鼻辨認","把 H-6N 的右側照片與模擬器的側視圖放在一起。受油管的端部突出於雷達罩，安裝座靠近風擋正前方。從機身中部還能看到翼根處的進氣口。"],
         ["2019 年 10 月","轟-6N 首次在國慶閱兵式上公開亮相。機頭的受油裝置讓它區別於同場出現的轟-6K。模擬器只表現這一裝置的外形和位置。"],
@@ -180,6 +188,12 @@ const AIR_TW:={
 }
 
 const AIR_EN:={
+    "B-52H":[
+        ["Reading the wing","Count the inlets from the front. Two pods hang below each wing and each pod houses two engines. From below, look for the fore and aft pairs of main trucks under the fuselage and the smaller wheels farther out on the wings."],
+        ["May 1961","The first B-52H was delivered with TF33 turbofans in the familiar four twin-engine pods. The shorter fin distinguishes this configuration from earlier tall-tail aircraft."],
+        ["October 1962","The last production aircraft was delivered. Subsequent fleet modifications changed fairings and aerials during the service life of the airframes."],
+        ["October 2019","The photograph shows 60-0024 leaving RAF Fairford with the flaps extended and the main wheels still visible. The model takes this period as its reference. The outrigger supports follow the deflection of the wings."],
+        ["Sources","U.S. Air Force B-52H fact sheet. February 1963 general arrangement. U.S. Air Force photograph, 14 October 2019."]],
     "H-6N":[
         ["Recognising the nose","Compare the starboard photograph with the side view in the model viewer. The probe tip extends ahead of the dark radome. Its mount sits just ahead of the windscreen. Look farther aft for the wing-root inlet."],
         ["October 2019","The H-6N made its public debut during the National Day flypast. Its refuelling probe distinguished it from the H-6Ks in the same formation. The simulator models the fixed probe but does not transfer fuel."],

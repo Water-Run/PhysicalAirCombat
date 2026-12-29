@@ -160,7 +160,7 @@ func run()->void:
                 pages+=1
         print(key," history checked")
     context="index"
-    for pair in [["A340-313","D-AIGO"],["Tu-154","RA-85684"],["MiG-29A","9.12"],["J-12","1975"]]:
+    for pair in [["B-52H","60-0024"],["H-6N","55334"],["A340-313","D-AIGO"],["Tu-154","RA-85684"],["MiG-29A","9.12"],["J-12","1975"]]:
         check(GUIDE.keywords(pair[0],profiles[pair[0]]).contains(pair[1]),"search "+pair[1])
     sim.close()
     print("history ",pages," views, ",attempts," checks, ",errors," failures")

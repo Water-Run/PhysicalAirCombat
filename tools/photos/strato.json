@@ -1,0 +1,38 @@
+{
+  "strato-approach": {
+    "start": {"aircraft":"B-52H","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":8,"hour":9.86,"weather":1,"weatherSeed":36,"cover":0.26,"testHeight":26,"testSpeed":84,"testSink":2.4,"testPitch":3.27,"testBank":1.21,"testGear":true},
+    "stride": 12,
+    "ticks": [125],
+    "inputs": [[0,{"throttle":0.42},[["nav_lights",1]]]],
+    "cameras": [[47.28,-9.89,-66.24,0.031,-0.947,0.348,32.86,3.341]],
+    "gallery": {"subject":"air:B-52H","caption":"进近中的四组主轮与外翼辅助轮","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":29,"field":"RCTP","position":[25.07444755,121.21796858,46.284],"speed":84.2413,"mach":0.2477,"cameraPosition":[25.0745207138956,121.218774144634,39.2066152151316],"hour":9.86007233333333,"environmentTime":0.2604,"wind":[-0.7048,0.498,-0.009],"subjects":[{"id":"B-52H","slot":0.0,"stores":[]}],"angles":[1.2049,3.2786,49.1213],"aircraft":["B-52H"],"image_sha256":"e0836b2a17cba32138af4a4d7102df65f589148b96b20b4fc784e4a956b663d8"}
+  },
+  "strato-pair": {
+    "start": {"aircraft":"B-52H","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":12,"hour":14.44,"weather":2,"weatherSeed":86,"cover":0.39,"testHeight":6511,"testSpeed":218,"testSink":0.0,"testPitch":3.69,"testBank":13.7,"testGear":false},
+    "stride": 12,
+    "ticks": [288],
+    "inputs": [[0,{"throttle":0.76},[["nav_lights",1]]]],
+    "cameras": [[-55.47,18.093,-67.42,0.372,1.281,2.084,31.1,3.01]],
+    "gallery": {"subject":"air:B-52H","caption":"云顶上方，八台发动机和四个吊舱","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":29,"field":"RCYU","position":[24.01558232,121.61264428,6526.999],"speed":216.5198,"mach":0.689,"cameraPosition":[24.0163085130196,121.61250063039,6562.58971289142],"hour":14.4401666666667,"environmentTime":0.6,"wind":[-1.7201,3.0467,-0.225],"subjects":[{"id":"B-52H","slot":0.0,"stores":[]}],"angles":[13.6736,4.2393,27.0739],"aircraft":["B-52H"],"image_sha256":"da0cdec41f9a5a0684f78de48c48690d0a9871f6b56609dab0c6f4e7c43a3223"}
+  },
+  "strato-strait": {
+    "start": {"aircraft":"B-52H","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":6,"hour":13.74,"weather":1,"weatherSeed":34,"cover":0.183,"testHeight":2817,"testSpeed":176,"testSink":0.0,"testPitch":4.94,"testBank":25.76,"testGear":false},
+    "stride": 12,
+    "ticks": [240],
+    "inputs": [[0,{"throttle":0.58},[["nav_lights",1]]]],
+    "cameras": [[27.01,55.311,65.112,-1.26,0.168,1.302,34.3,15.98]],
+    "gallery": {"subject":"air:B-52H","caption":"海峡上空的后掠翼","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":29,"field":"RCQC","position":[23.55861377,119.62499838,2840.258],"speed":175.6937,"mach":0.5337,"cameraPosition":[23.5578904211865,119.625230095854,2872.67637678772],"hour":13.7401388888889,"environmentTime":0.5,"wind":[-0.7139,0.3548,-0.1593],"subjects":[{"id":"B-52H","slot":0.0,"stores":[]}],"angles":[25.5496,5.0143,18.8094],"aircraft":["B-52H"],"image_sha256":"facee793a29b7e5a1e61b4512485c6c50b01c5f19b65ea02b571cd988b71e7d9"}
+  },
+  "strato-port": {
+    "start": {"aircraft":"B-52H","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":2,"hour":6.91,"weather":1,"weatherSeed":121,"cover":0.361,"testHeight":1704,"testSpeed":171,"testSink":0.0,"testPitch":4.51,"testBank":8.1,"testGear":false},
+    "stride": 12,
+    "ticks": [96],
+    "inputs": [[0,{"throttle":0.69},[["nav_lights",1]]]],
+    "cameras": [[62.21,11.78,37.663,-0.953,1.27,0.456,32.41,-1.61]],
+    "gallery": {"subject":"air:B-52H","caption":"黎明时分，外侧吊舱与长翼","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":29,"field":"ZSFZ","position":[25.92259139,119.65655759,1714.197],"speed":170.7957,"mach":0.5119,"cameraPosition":[25.922028215978,119.656948600483,1714.14422651232],"hour":6.91005555555556,"environmentTime":0.2,"wind":[-0.73,0.6951,-0.0816],"subjects":[{"id":"B-52H","slot":0.0,"stores":[]}],"angles":[8.099,4.4808,27.0301],"aircraft":["B-52H"],"image_sha256":"e30f93018487f4c693fda6c0f07652bb829b6edf49ca0b4f3b916b7ad4c688ed"}
+  }
+}
