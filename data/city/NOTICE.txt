@@ -54,3 +54,8 @@ infill only. See tools/housing.py for reproduction, including tests against
 the OSM street, track and footprint layers. The local built-up fractions
 and height checks use the sources in ../surface/NOTICE.txt and
 ../terrain/NOTICE.txt. These estimated lots do not constitute a survey.
+
+The separate littoral.grid map derives from both Geofabrik extracts.
+tools/shore_cover.py groups mapped sandy beaches, exposed rocks and
+revetments, tidal mud and salt marshes. It does not set the shoreline
+elevation or the water collision boundary.

@@ -16,6 +16,7 @@ uniform int burn_count=0;
 uniform sampler2D streets : filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D local_streets : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform vec4 street_map;
+uniform sampler2D littoral : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D night_atlas : hint_default_black,filter_linear_mipmap_anisotropic,repeat_disable;
 uniform sampler2D landcover:hint_default_black,filter_linear_mipmap,repeat_disable;
 uniform bool has_cover=false;
@@ -168,7 +169,16 @@ void fragment(){
     city_energy*=1.-step(.5,max(abs(light_uv.x-.5),abs(light_uv.y-.5)));
     float basin=texture(rivers,river_uv).r;
     basin*=1.-step(.5,max(abs(river_uv.x-.5),abs(river_uv.y-.5)));
+    // Very narrow steep headwaters occupy a fraction of a filtered
+    // texel. Preserve the water footprint while reducing the blue
+    // specular flash of the partly covered rock in that texel.
     float river=max(smoothstep(.65,.94,cover.g),smoothstep(.247,.62,basin));
+    vec2 bank=texture(littoral,street_uv).rg*(1.-smoothstep(.34,.48,street_edge));
+    float flats=min(bank.r,bank.g);
+    float stone=max(0.,bank.g-bank.r);
+    float strand_map=max(0.,bank.r-bank.g);
+    float bank_mask=max(bank.r,bank.g);
+    float brook=smoothstep(.013,.12,1.-world_n.y)*(1.-smoothstep(.27,.84,basin));
     float grassland=smoothstep(.19,.45,cover.g)*(1.-smoothstep(.52,.702,cover.g));
     float lane=smoothstep(.045,.447,cover.r);
     float street=max(lane,.185*city_energy.y*smoothstep(1200.,8500.,d));
@@ -192,20 +202,27 @@ void fragment(){
     // Bare beaches and estuarine mud flats are independent of urban quays.
     float open_water=smoothstep(.09,.8,ecology.g);
     float coast_reach=smoothstep(.08,.39,ecology.g)*(1.-smoothstep(4.,22.,measured));
-    float sandy=smoothstep(.39,.82,ecology.b);
-    float mud=1.-smoothstep(.05,.35,ecology.b);
+    float sandy=max(strand_map,smoothstep(.39,.82,ecology.b)*(1.-bank_mask));
+    float mud=max(flats,(1.-smoothstep(.05,.35,ecology.b))*(1.-bank_mask));
     float washed=measured+(.49-detail.b)*.74+(.5-grit.r)*.19;
     float beach_edge=(1.-smoothstep(.84,1.46,washed))*(1.-hill);
-    float shore_rock=smoothstep(.019,.13,1.-world_n.y);
+    float shore_rock=max(stone,smoothstep(.019,.13,1.-world_n.y)*(1.-strand_map));
     float tidal=coast_reach*(1.-smoothstep(.13,.51,settled))*(1.-street)*(1.-apron);
-    float runup=tidal*(1.-smoothstep(.45,1.8+sandy*4.5,washed));
+    float mapped=bank_mask*(1.-street)*(1.-apron);
+    tidal=max(tidal,mapped*(1.-smoothstep(3.,15.,washed)));
+    float runup=max(mapped,tidal*(1.-smoothstep(.45,1.8+sandy*4.5,washed)));
     float wet_sand=(1.-smoothstep(.24,1.2,washed))*(1.-sea)*runup;
     vec3 gravel=mix(vec3(.081,.069,.056),vec3(.259,.232,.19),mottling);
     vec3 strand=mix(vec3(.348,.294,.189),vec3(.623,.533,.349),detail.g);
     strand=mix(strand,vec3(.166,.138,.089),mud);
     vec3 shore=mix(gravel,strand,clamp((.47*beach_edge+.89*sandy+.72*mud)*(1.-shore_rock),0.,1.));
-    shore*=.82+.36*grit.g;
-    albedo=mix(albedo,shore,runup*(1.-.88*trees)*(.58+.42*max(sandy,shore_rock)));
+    float swash=washed+.25*detail.b;
+    float wrinkle=sin(swash*16.+3.1*detail.r)*.047+sin(swash*2.1-.11*detail.g)*.048;
+    vec3 outcrop=mix(vec3(.038,.034,.033),vec3(.213,.202,.183),smoothstep(.33,.65,grit.g));
+    shore=mix(shore,outcrop,stone*.84);
+    shore*=.82+.36*grit.g+wrinkle*(1.-stone)*small;
+    albedo=mix(albedo,shore,runup*(1.-.88*trees*(1.-bank_mask))*(.58+.42*max(sandy,max(shore_rock,mud))));
+    relief.xz+=stone*small*(grit.ba-.5)*.57;
     albedo*=1.-.28*wet_sand;
 
     // Wave energy follows the wind and the water surface available to it.
@@ -248,6 +265,9 @@ void fragment(){
         froth=clamp((shore_froth+.54*whitecaps)*(1.-smoothstep(1050.,6650.,d)),0.,1.);
         water_color=mix(water_color,vec3(.66,.759,.719),froth*.74);
         water_color+=vec3(.055,.079,.103)*glancing;
+        float margin=brook*(1.-coast);
+        water_color=mix(water_color,mix(albedo,gravel,.4),.85*margin);
+        water_n=normalize(mix(water_n,relief,.88*margin));
         albedo=mix(albedo,water_color,sea);
     }
     vec4 above=textureLod(climate,weather_uv+xz/640000.,0.);

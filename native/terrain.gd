@@ -238,6 +238,18 @@ func _street_map()->void:
     var delta:=Vector2(origin)-Vector2(street_origin+Vector2i(0,3))/8.
     ground_material.set_shader_parameter("street_map",Vector4(delta.x,delta.y,8./3.,-8./3.))
 
+static func _nearby(root:String,tile:Vector2i,low:bool)->Dictionary:
+    # Replace all the small-scale maps in one transaction. Adjacent
+    # shore and street pixels must use the same geographic window.
+    var images:={}
+    for layer in [["local_streets","streets.grid","SC02"],["littoral","littoral.grid","SH01"]]:
+        var target:String=root+"/city/"+layer[1]
+        if layer[0]!="local_streets" and not FileAccess.file_exists(target):continue
+        var img:=CIVIL.read(target,layer[2],tile,low)
+        if img==null:return {}
+        images[layer[0]]=img
+    return images
+
 func _streets(geo:GEO,exact:bool)->int:
     # Street pages span one eighth degree. Crossing a street boundary
     # never causes a reread of the much larger height and water images.
@@ -245,22 +257,23 @@ func _streets(geo:GEO,exact:bool)->int:
     var target:=Vector2i(floori(geo.lon*8.)-1,floori(geo.lat*8.)-1)
     if street_worker!=null:
         if street_worker.is_alive():return 0
-        var mask:Image=street_worker.wait_to_finish()
+        var mask:Dictionary=street_worker.wait_to_finish()
         street_worker=null
-        if mask==null:
-            push_error("Could not load street pages")
+        if mask.is_empty():
+            push_error("Could not load nearby landscape pages")
             use_streets=false
             return -1
         if street_request==target:
             street_origin=target
-            ground_material.set_shader_parameter("local_streets",ImageTexture.create_from_image(mask))
+            for key in mask:
+                ground_material.set_shader_parameter(key,ImageTexture.create_from_image(mask[key]))
             _street_map()
     if street_origin==target:return 1
     if not exact and absf(geo.lon*8.-street_origin.x-1.5)<.63 and absf(geo.lat*8.-street_origin.y-1.5)<.63:
         return 1
     street_request=target
     street_worker=Thread.new()
-    var load_mask:=CIVIL.read.bind(data_root+"/city/streets.grid","SC02",target,compact)
+    var load_mask:=_nearby.bind(data_root,target,compact)
     if street_worker.start(load_mask,Thread.PRIORITY_LOW)!=OK:
         street_worker=null
         return -1

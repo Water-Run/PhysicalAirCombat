@@ -8,10 +8,25 @@ const VIEWS:={
     "woods":[[26.0622,119.3852,640.],77.,-21.,15.],
     "forest":[[25.9425,119.261,451.],22.,-33.,10.8],
     "yongtai":[[25.860,118.927,550.],45.,-27.,14.9],
+    "county":[[25.8679,118.9301,106.],3.,-24.,14.9,true],
+    "minhou":[[26.1532,119.125,88.],11.,-24.,11.2,true],
+    "fuqing":[[25.6685,119.4401,90.],15.,-23.,16.,true],
+    "changle":[[25.933,119.5243,109.],18.,-23.,16.,true],
+    "jinjiang":[[24.8577,118.589,120.],13.,-27.,14.,true],
+    "pingtan":[[25.5082,119.7843,97.],10.,-23.,14.,true],
+    "changhua":[[23.9585,120.4799,93.],17.,-22.,12.5,true],
     "town":[[25.8709,118.9375,189.],11.,-20.,16.2],
-    "songkou":[[25.7923,118.7561,396.],313.,-30.,15.1],
+    "songkou":[[25.80454,118.58828,350.],318.,-24.,15.1],
+    "oldtown":[[25.80865,118.58381,435.],132.,-32.,13.7],
+    "tower":[[25.861014,118.936672,118.],50.,-29.,13.4],
+    "riverside":[[25.8574,118.9314,352.],53.,-26.,15.7],
     "village":[[25.9452,119.1587,307.],100.,-35.,16.1],
-    "beach":[[25.502,119.8167,176.],344.,-19.,14.2],
+    "beach":[[25.502,119.8167,176.],297.,-13.,14.2],
+    "sands":[[25.5032,119.8092,57.],314.,-16.,14.2],
+    "dunes":[[25.516,119.8063,105.],322.,-20.,9.8],
+    "hulishan":[[24.42825,118.1004,115.],36.,-20.,15.1],
+    "sunlight":[[24.4379,118.0659,112.],14.,-21.,15.3],
+    "guling":[[26.11105,119.40504,479.],23.,-31.,12.7,true],
     "shore":[[24.4274,118.101,138.],53.,-23.,14.7],
     "islets":[[24.437,118.044,1204.],49.,-25.,14.1],
     "harbor":[[24.453,118.027,562.],31.,-17.,17.1],
@@ -31,15 +46,17 @@ func run()->void:
     for key in names:
         if not VIEWS.has(key):quit(2);return
         var who:Array=VIEWS[key]
-        geo.set_origin(who[0])
+        var at:Array=who[0].duplicate()
+        if who.size()>4:at[2]+=land.provider.elevation(at[0],at[1])
+        geo.set_origin(at)
         air.setup({"weather":0,"weatherSeed":20,"day":20706,"hour":who[3],"wind_east":4.,"wind_north":-2.})
         camera.rotation_degrees=Vector3(who[2],-who[1],0.)
         camera.fov=54.
-        var result:=land.prepare_position(who[0])
+        var result:=land.prepare_position(at)
         for _k in 900:
             if result!=0:break
             await process_frame
-            result=land.prepare_position(who[0])
+            result=land.prepare_position(at)
         if result<=0:push_error("Landscape pages "+key);quit(3);return
         var samples:=PackedFloat64Array()
         var prev:=0
