@@ -2,8 +2,10 @@
 """Open-bowl public venues. Structural sectors leave the pitch unobstructed."""
 from math import cos, sin, pi, tau
 from civic_arcade import arcade, centre
-from civic_geometry import (Site, band, loop, rect, STONE, TILE, WALL, LAMP, SCREEN, LAWN, COURT,
-                            PAVING, FIELD, TRACK, MARK, LANE, PLAIN, CANOPY, GLASS, ROOF, GRID, BEACON)
+from civic_geometry import (
+    Site, band, loop, rect, STONE, WALL, LAMP, SCREEN, LAWN, COURT, PAVING, FIELD, TRACK, MARK,
+    LANE, PLAIN, CANOPY, GLASS, GRID,
+)
 
 
 def track_ring(radius, height, n=30):

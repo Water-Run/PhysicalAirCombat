@@ -4,15 +4,18 @@ extends Node3D
 ## streams with the observer, while physical solids remain independent of
 ## visibility and of the graphics quality setting.
 const GEO=preload("res://geo.gd")
+const SIGN_FONT=preload("res://fonts/NotoSansSC.ttf")
 const SURFACE=preload("res://shaders/landmark.gdshader")
 var material:=ShaderMaterial.new()
 var replacements:Dictionary={}
-var stream:FileAccess
+var archive:=""
+var pending_jobs:Dictionary={}
+var rejected:Dictionary={}
 var nearby:Dictionary={}
 var live:Dictionary={}
 var compact:=false
+var lanes:=1
 var land:MeshInstance3D
-var first:=true
 var loaded_bytes:=0
 var loads:=0
 var anchors:=0
@@ -22,9 +25,11 @@ func open(root:String,grain:Texture2D,low:bool,terrain:MeshInstance3D)->bool:
     if not FileAccess.file_exists(path):return true
     var book:Variant=JSON.parse_string(FileAccess.get_file_as_string(path))
     if not book is Dictionary or book.get("format",0)!=1:return false
-    stream=FileAccess.open(root+"/city/landmarks.lmk",FileAccess.READ)
+    archive=root+"/city/landmarks.lmk"
+    var stream:=FileAccess.open(archive,FileAccess.READ)
     if not stream or stream.get_length()!=int(book.bytes) or stream.get_buffer(4).get_string_from_ascii()!="LM01":return false
     compact=low
+    lanes=1 if compact or OS.get_processor_count()<5 else 3
     land=terrain
     material.shader=SURFACE
     material.set_shader_parameter("grain",grain)
@@ -32,13 +37,19 @@ func open(root:String,grain:Texture2D,low:bool,terrain:MeshInstance3D)->bool:
     for entry in book.sites:
         # The files store offsets rather than scene resource paths.
         # Reject malformed ranges before allocating decompression buffers.
-        for record in [entry.low,entry.high]:
-            if record.size()!=4:return false
-            var at:=int(record[0])
-            var bytes:=int(record[1])
-            var nv:=int(record[2])
-            var ni:=int(record[3])
-            if at<4 or bytes<1 or at+bytes>stream.get_length() or nv<3 or ni<3 or ni%3!=0 or nv>600000 or ni>1200000:return false
+        for level in ["low","high"]:
+            var series:Array=entry[level]
+            if series.is_empty():return false
+            if not series[0] is Array:series=[series]
+            if series.size()>128:return false
+            for record in series:
+                if record.size()!=4:return false
+                var at:=int(record[0])
+                var bytes:=int(record[1])
+                var nv:=int(record[2])
+                var ni:=int(record[3])
+                if at<4 or bytes<1 or at+bytes>stream.get_length() or nv<3 or ni<3 or ni%3!=0 or nv>600000 or ni>1200000:return false
+            entry[level]=series
         var radius:float=minf(entry.far,13900. if compact else 31500.)+entry.radius
         entry["end"]=radius
         var dx:=radius/94500.
@@ -57,32 +68,80 @@ static func _read_array(raw:PackedByteArray,offset:int,n:int,bytes:int,shape):
     header.append_array(raw.slice(offset,offset+n*bytes))
     return bytes_to_var(header)
 
-func _decode(desc:Array)->ArrayMesh:
-    var n:=int(desc[2])
-    var size_:=n*56+int(desc[3])*4
-    stream.seek(int(desc[0]))
-    var raw:=stream.get_buffer(int(desc[1])).decompress(size_,FileAccess.COMPRESSION_DEFLATE)
-    if raw.size()!=size_:return null
-    var arrays:=[]
-    arrays.resize(Mesh.ARRAY_MAX)
-    arrays[Mesh.ARRAY_VERTEX]=_read_array(raw,0,n,12,PackedVector3Array())
-    arrays[Mesh.ARRAY_NORMAL]=_read_array(raw,n*12,n,12,PackedVector3Array())
-    arrays[Mesh.ARRAY_TEX_UV]=_read_array(raw,n*24,n,8,PackedVector2Array())
-    arrays[Mesh.ARRAY_TEX_UV2]=_read_array(raw,n*32,n,8,PackedVector2Array())
-    arrays[Mesh.ARRAY_COLOR]=_read_array(raw,n*40,n,16,PackedColorArray())
-    arrays[Mesh.ARRAY_INDEX]=raw.slice(n*56).to_int32_array()
-    var mesh:=ArrayMesh.new()
-    mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
-    if mesh.get_surface_count()!=1:return null
-    loaded_bytes+=size_
-    loads+=1
-    return mesh
+static func _prepare(file_name:String,series:Array,result:Array)->void:
+    # Each worker owns its stream cursor and returns immutable arrays.
+    # All mesh resources, uploads and nodes stay on the main thread.
+    var source:=FileAccess.open(file_name,FileAccess.READ)
+    if source==null:return
+    var packed:=[]
+    for desc in series:
+        var n:=int(desc[2])
+        var size_:=n*56+int(desc[3])*4
+        source.seek(int(desc[0]))
+        var raw:=source.get_buffer(int(desc[1])).decompress(size_,FileAccess.COMPRESSION_DEFLATE)
+        if raw.size()!=size_:return
+        var arrays:=[]
+        arrays.resize(Mesh.ARRAY_MAX)
+        arrays[Mesh.ARRAY_VERTEX]=_read_array(raw,0,n,12,PackedVector3Array())
+        arrays[Mesh.ARRAY_NORMAL]=_read_array(raw,n*12,n,12,PackedVector3Array())
+        arrays[Mesh.ARRAY_TEX_UV]=_read_array(raw,n*24,n,8,PackedVector2Array())
+        arrays[Mesh.ARRAY_TEX_UV2]=_read_array(raw,n*32,n,8,PackedVector2Array())
+        arrays[Mesh.ARRAY_COLOR]=_read_array(raw,n*40,n,16,PackedColorArray())
+        arrays[Mesh.ARRAY_INDEX]=raw.slice(n*56).to_int32_array()
+        packed.append(arrays)
+    source.close()
+    result[0]=packed
 
-func _attach(site:Dictionary,close:bool)->void:
-    var mesh:=_decode(site.high if close else site.low)
-    if mesh==null:
-        push_error("Invalid landmark mesh "+str(site.key))
-        return
+func _request(site:Dictionary,close:bool)->void:
+    var slot:=[null]
+    var desc:Array=site.high if close else site.low
+    var task:=WorkerThreadPool.add_task(_prepare.bind(archive,desc,slot),false,"Decode landmark "+str(site.key))
+    pending_jobs[site.key]={"slot":slot,"id":task,"close":close,"site":site}
+
+func _drain(targets:Dictionary)->void:
+    # Keep the old LOD visible until all batches have been uploaded.
+    # A seek may invalidate work in flight. Drain those completions
+    # without attaching a single obsolete surface to the live tree.
+    var start:=Time.get_ticks_usec()
+    for key in pending_jobs.keys():
+        var job:Dictionary=pending_jobs[key]
+        if job.id>=0:
+            if not WorkerThreadPool.is_task_completed(job.id):continue
+            var status:=WorkerThreadPool.wait_for_task_completion(job.id)
+            job.id=-1
+            if status!=OK or job.slot[0]==null:
+                pending_jobs.erase(key)
+                rejected[key]=true
+                push_error("Landmark decode failed "+str(key))
+                continue
+            job.mesh=ArrayMesh.new()
+        if not targets.has(key) or targets[key]!=job.close:
+            pending_jobs.erase(key)
+            continue
+        var mesh:ArrayMesh=job.mesh
+        var batch:Array=job.slot[0]
+        while not batch.is_empty():
+            var arrays:Array=batch.pop_back()
+            var before:=mesh.get_surface_count()
+            mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES,arrays)
+            if mesh.get_surface_count()!=before+1:
+                rejected[key]=true
+                pending_jobs.erase(key)
+                push_error("Invalid landmark surface at "+str(key))
+                return
+            loaded_bytes+=arrays[Mesh.ARRAY_VERTEX].size()*56+arrays[Mesh.ARRAY_INDEX].size()*4
+            if Time.get_ticks_usec()-start>=1350 and not batch.is_empty():return
+        pending_jobs.erase(key)
+        _attach(job.site,job.close,mesh)
+        if Time.get_ticks_usec()-start>=1350:return
+
+func _exit_tree()->void:
+    for job in pending_jobs.values():
+        if job.id>=0:WorkerThreadPool.wait_for_task_completion(job.id)
+    pending_jobs.clear()
+
+func _attach(site:Dictionary,close:bool,mesh:ArrayMesh)->void:
+    loads+=1
     var node=live.get(site.key)
     if node==null:
         node=MeshInstance3D.new()
@@ -92,14 +151,37 @@ func _attach(site:Dictionary,close:bool)->void:
         live[site.key]=node
         add_child(node)
     node.mesh=mesh
+    for child in node.get_children():
+        node.remove_child(child)
+        child.queue_free()
+    if close:
+        # Raised station names face the forecourt. Their depth-tested
+        # letters share the standard licensed Chinese font with the UI.
+        for sign_ in site.get("labels",[]):
+            var letters:=Label3D.new()
+            letters.font=SIGN_FONT
+            letters.text=sign_.text
+            letters.font_size=96
+            letters.pixel_size=float(sign_.h)/96.
+            letters.position=Vector3(sign_.p[0],sign_.p[1],sign_.p[2])
+            letters.rotation.y=-float(sign_.yaw)
+            letters.outline_size=3
+            letters.outline_modulate=Color.from_string(sign_.ink,Color.WHITE).darkened(.08)
+            letters.alpha_cut=Label3D.ALPHA_CUT_DISCARD
+            letters.modulate=Color.from_string(sign_.ink,Color.WHITE)
+            letters.double_sided=false
+            letters.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+            letters.visibility_range_end=clampf(float(sign_.h)*330.,280.,2500.)
+            node.add_child(letters)
     node.set_meta("close",close)
     node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_ON if close and not compact else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 func sync(geo:GEO,air:Dictionary)->void:
-    if not stream or land==null:return
+    if archive.is_empty() or land==null:return
     var bucket:=Vector2i(floori(geo.lon*4.),floori(geo.lat*4.))
-    if not nearby.has(bucket) and live.is_empty():return
+    if not nearby.has(bucket) and live.is_empty() and pending_jobs.is_empty():return
     var retained:={}
+    var targets:={}
     var pending:=[]
     for s in nearby.get(bucket,[]):
         var pos:=geo.delta(s.lat,s.lon,s.base,false)
@@ -110,20 +192,22 @@ func sync(geo:GEO,air:Dictionary)->void:
         var reach:=float(s.near)*(.57 if compact else 1.)
         if node!=null and node.get_meta("close"):reach*=1.18
         var close:=pos.length()<reach+float(s.radius)
+        targets[s.key]=close
+        if pending_jobs.has(s.key) or rejected.has(s.key):continue
         if node==null or close!=node.get_meta("close"):pending.append([pos.length()-float(s.radius),s,close])
     for key in live.keys():
         if not retained.has(key):
             live[key].hide()
             live[key].queue_free()
             live.erase(key)
-    if not pending.is_empty():
+    if not pending_jobs.is_empty():_drain(targets)
+    var budget:=lanes-pending_jobs.size()
+    if budget>0 and not pending.is_empty():
         pending.sort_custom(func(a,b):return a[0]<b[0])
-        var budget:=3 if first else 1
         for job in pending:
-            _attach(job[1],job[2])
+            _request(job[1],job[2])
             budget-=1
             if budget==0:break
-    first=false
     if live.is_empty():return
     for key in live:live[key].position=retained[key]
     material.set_shader_parameter("detailed",land.detailed)

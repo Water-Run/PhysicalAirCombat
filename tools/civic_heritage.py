@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Traditional masonry and tiled structures in the Fuzhou region."""
 
-from math import cos, sin, pi, tau, radians
-from random import Random
-from civic_geometry import Site, ring, band, loop, rect, STONE, TILE, WALL, LAMP, SCREEN, LAWN, COURT, PAVING, WATER, MARK, PLAIN, CANOPY
+from math import cos, sin, tau
+from civic_geometry import (
+    Site, ring, STONE, TILE, WALL, LAMP, SCREEN, LAWN, COURT, PAVING, PLAIN, CANOPY,
+)
 
 
 def hall(s,x,z,width,depth,height,angle=0.,*,low=False,porch=True):

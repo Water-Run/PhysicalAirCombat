@@ -125,7 +125,18 @@ void fragment(){
         if(mat==22)light+=c*.15;
         rough=.33;
     }else if(mat==9){
-        c*=.76+.491*dirt.r;
+        vec2 crown=vec2(pos.x+pos.y*.61,pos.z-pos.y*.73);
+        vec2 leaf_uv=vec2(pos.y+pos.z*.35,pos.x-pos.z*.63);
+        vec4 cluster=texture(grain,crown/89.);
+        vec4 leaves=texture(grain,leaf_uv/36.);
+        float detail=1.-smoothstep(160.,850.,range_m);
+        float canopy=clamp(.46+(cluster.g-.5)*1.13+(leaves.b-.5)*.79,0.,1.);
+        float edge=abs(dot(NORMAL,VIEW));
+        if(edge<detail*(.51-canopy))discard;
+        vec3 perturb=mat3(VIEW_MATRIX)*(vec3(cluster.g,cluster.b,leaves.g)-.5);
+        NORMAL=normalize(NORMAL+perturb*detail*.96);
+        c*=.55+.42*cluster.r+.58*canopy;
+        c*=mix(vec3(.62,.77,.73),vec3(1.16,1.08,.831),canopy);
         rough=.968;
     }else if(mat==11){
         c*=.653+.613*dirt.g+.133*texture(grain,p/4.5).b;
@@ -164,6 +175,18 @@ void fragment(){
         rough=.32;
     }else if(mat==27){
         c*=.72+.44*dirt.g;
+    }else if(mat==28){
+        // Ceramic fins and the perforated band above the clear lobby.
+        float slat=panels(p/vec2(.57,1.32),vec2(.36,.489));
+        float opening=panels(p/vec2(.973,1.4),vec2(.26,.232));
+        float mask=opening*(1.-smoothstep(2.,15.,p.y));
+        c=mix(c*(.69+.34*slat),vec3(.047,.088,.098),mask);
+        light=night*vec3(1.,.63,.272)*(.068+.173*mask);
+        rough=.48;
+    }else if(mat==29){
+        c*=.929+.074*panels(p/vec2(.791,3.81),vec2(.472,.471));
+        rough=.453;
+        metal=.23;
     }else if(mat==25){
         c*=.74+.27*panels(p/vec2(.671,.671),vec2(.45,.457));
     }

@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from contextlib import contextmanager
 from functools import lru_cache
-import json
 from math import ceil, cos, floor, hypot, pi, radians, sin, sqrt, tau
 from pathlib import Path
 import struct
@@ -105,12 +104,19 @@ class Mesh:
         self.info = []
         self.color = []
         self.indices = []
+        self.ranges=[(0,0)]
 
     def patch(self, points, normal, uv, style, paint, random):
         begin = len(self.positions)
         n = len(points)
+        # Keep a whole polygon on one surface. Large, detailed venues
+        # stream in independently compressed batches without reindexing
+        # arbitrary cuts through their triangles at runtime.
+        if begin-self.ranges[-1][0]+n>13824:
+            self.ranges.append((begin,len(self.indices)))
         self.positions.extend(points)
-        self.normal.extend([normal]*n)
+        if isinstance(normal[0],tuple):self.normal.extend(normal)
+        else:self.normal.extend([normal]*n)
         self.uv.extend(uv)
         self.info.extend([(style, random)]*n)
         self.color.extend([rgba(paint)]*n)
@@ -122,13 +128,19 @@ class Mesh:
         n = len(self.positions)
         if not n or len(self.indices)%3:
             raise ValueError("Missing landmark surface")
-        raw = b"".join(np.asarray(a, "<f4").tobytes() for a in
-                       (self.positions,self.normal,self.uv,self.info,self.color))
-        raw += np.asarray(self.indices, "<u4").tobytes()
-        packed = zlib.compress(raw, 7)
-        offset = stream.tell()
-        stream.write(packed)
-        return [offset, len(packed), n, len(self.indices)]
+        streams=[np.asarray(buf,dtype="<f4") for buf in
+                 (self.positions,self.normal,self.uv,self.info,self.color)]
+        index=np.asarray(self.indices,dtype="<u4")
+        blocks=[]
+        ends=[*self.ranges,(n,len(index))]
+        for (lo,i),(hi,j) in zip(ends,ends[1:]):
+            draw=index[i:j]-lo
+            if draw.max()>=hi-lo:raise ValueError("A civic face spans two batches")
+            raw=b"".join(a[lo:hi].tobytes() for a in streams)+draw.tobytes()
+            packed=zlib.compress(raw,7)
+            blocks.append([stream.tell(),len(packed),hi-lo,j-i])
+            stream.write(packed)
+        return blocks
 
 
 class Site:
@@ -146,7 +158,9 @@ class Site:
         self.layers = (self.high,self.low)
         self.blocks = []
         self.mask = []
+        self.labels=[]
         self.pavement=[]
+        self.trees=[]
         self.sources=list(source)
         self.near, self.far = near,far
         self.seed = (zlib.crc32(key.encode("utf8"))%11387)/11387.
@@ -182,10 +196,14 @@ class Site:
     def local(self,lat,lon):
         return ((lon-self.lon)*self.east,(self.lat-lat)*self.north)
 
+    def sign(self,text,x,y,z,height,angle=0.,paint="ce2421"):
+        self.labels.append(dict(text=text,p=self.point((x,y,z)),h=float(height),
+                                yaw=round(self.angle+radians(angle),7),ink=paint))
+
     def distance(self,a,b):
         return sqrt(sum((a[i]-b[i])**2 for i in range(3)))
 
-    def face(self,points,color,style=PLAIN,*,uv=None,up=False,seed=None):
+    def face(self,points,color,style=PLAIN,*,uv=None,up=False,seed=None,smooth=None):
         if len(points)<3:
             return
         p=[self.point(a) for a in points]
@@ -211,6 +229,13 @@ class Site:
             uv=list(reversed(uv))
             length=-length
         normal=(nx/length,ny/length,nz/length)
+        if smooth is not None:
+            cx,cy,cz=self.point(smooth)
+            normal=[]
+            for x,y,z in p:
+                vx,vy,vz=x-cx,y-cy,z-cz
+                r=max(1.e-9,sqrt(vx*vx+vy*vy+vz*vz))
+                normal.append((vx/r,vy/r,vz/r))
         for m in self.layers:
             m.patch(p,normal,uv,style,color,self.seed if seed is None else seed)
 
@@ -355,7 +380,7 @@ class Site:
         return dict(key=self.key,title=self.title,source=self.sources,
                     lat=self.lat,lon=self.lon,base=self.base,
                     radius=ceil(size)+2,top=ceil(top+self.base)+2,
-                    near=self.near,far=self.far,
+                    near=self.near,far=self.far,labels=self.labels,
                     solids=[at,len(self.blocks)],high=self.high.encode(stream),low=self.low.encode(stream))
 
 

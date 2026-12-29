@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The planted deck and two curved shopping wings of the Haixia campus."""
 
-from math import atan2,ceil,degrees,hypot
-from civic_geometry import LAMP,SCREEN,STONE,PLAIN,ROOF,GLASS,CANOPY,MARK
+from math import atan2, ceil, degrees, hypot
+from civic_geometry import SCREEN, STONE, PLAIN, ROOF, GLASS, CANOPY, MARK
 
 RETAIL=26
 GREENROOF=27

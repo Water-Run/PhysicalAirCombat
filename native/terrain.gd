@@ -8,7 +8,8 @@ const CIVIL=preload("res://civil_pages.gd")
 var provider:RefCounted
 var data_root:String
 var ground_material:=ShaderMaterial.new()
-var woodland:=preload("res://woodland.gd").new()
+const WOODLAND=preload("res://woodland.gd")
+var woodland:WOODLAND
 var origin:=Vector2i(-500,-500)
 var request_origin:=Vector2i.ZERO
 var worker:Thread
@@ -223,6 +224,7 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
     mesh=_mesh(size_m)
     cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
     material_override=ground_material
+    woodland=WOODLAND.new()
     woodland.setup(compact)
     add_child(woodland)
     _commit(pages.tiles)
@@ -390,7 +392,7 @@ func sync(geo:GEO,time:float,atmosphere:Dictionary) -> void:
     m.set_shader_parameter("runway_origin",Vector2(origin_pt.x,origin_pt.z))
     m.set_shader_parameter("runway_axis",Vector2(direction.x,direction.z))
     m.set_shader_parameter("runway_dims",Vector3(field.length,field.width,field.alt))
-    woodland.sync(self,geo)
+    if is_instance_valid(woodland):woodland.sync(self,geo)
 
 func _exit_tree() -> void:
     if street_worker!=null:

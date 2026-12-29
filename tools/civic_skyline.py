@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tapered curtain walls, mechanical floors and roof screens."""
 
-from math import cos, sin, pi, tau, radians
-from civic_geometry import (Site, band, loop, rect, OFFICE, STONE, WINDOW, PLAIN,
-                            GLASS, LAMP, ROOF, CANOPY, LOUVRE, SCREEN, BEACON, PAVING)
+from math import cos, sin, tau
+from civic_geometry import (
+    Site, band, loop, OFFICE, GLASS, ROOF, CANOPY, LOUVRE, SCREEN, BEACON, PAVING,
+)
 
 
 def box_plinth(s,x,z,width,depth,h,finish="889bad",bands=3):

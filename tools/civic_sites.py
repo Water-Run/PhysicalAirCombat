@@ -4,50 +4,70 @@
 WGS84 anchors reflect local OpenStreetMap geometry (IDs carried in the
 cooked catalogue). Source notes and fitted dimensions in docs/landmarks29.md.
 """
-from math import cos, sin, radians, pi, tau
+from math import cos, sin, pi, tau
 from civic_heritage import park, square
+from civic_transit import fuzhou_station
+from civic_campus import campus
+from civic_culture import convention, culture, provincial_library
 from civic_stadium import stadium, north_venues, sports_ground
 from civic_skyline import skyline
 from random import Random
 
-from civic_geometry import (Site, loop, band, rect, ring, PLAIN, OFFICE, TILE, ROOF, WINDOW,
-                            SCREEN, LAMP, GLASS, BRICK, TREE, COURT, LAWN, WATER,
-                            PAVING, MARK, FIELD, TRACK, LANE, LOUVRE, STONE, RESIDENCE,
-                            SIGN, BEACON, CANOPY, WALL, GRID)
+from civic_geometry import Site, loop, band, ring, PLAIN, TILE, SCREEN, LAMP, TREE, PAVING, STONE, WALL
 
 
 def banyan(s,x,z,scale,seed=0):
-    # Lowland broadleaf crowns: a common dark underside shelters overlapping
-    # clumps. The stem and lobes disappear at the distant site LOD.
+    # Defer until all sites, corridors and structural clearances are known.
+    u,_,v=s.point((x,0.,z))
+    s.trees.append((u,v,scale,seed))
+
+
+def tree(s,x,z,scale,seed):
     y=s.earth(x,z)
-    h=4.14*scale
-    r=3.03*scale
-    palette=("335632","2c522e","556937","385836","586e38","455d33")
+    h=4.35*scale
+    r=3.16*scale
+    palette=("3f6836","335b32","637a40","456134","5b7332","66824a")
     random=Random(seed*13+127)
     base=palette[seed%len(palette)]
     with s.at(x,y,z,seed*47.):
         with s.detail(False):
             points=[(dx,h*(1.03+.13*random.random()),dz)
-                    for dx,dz in loop(r*1.04,r*.93,6)]
-            for j in range(6):
-                s.face([points[j],(0,h*1.52,0),points[(j+1)%6]],base,TREE)
-                s.face([points[j],points[(j+1)%6],(.03,h*.44,.07)],"33442b",TREE)
+                    for dx,dz in loop(r*1.04,r*.93,7)]
+            for j in range(7):
+                s.face([points[j],(0,h*1.52,0),points[(j+1)%7]],base,TREE,smooth=(0.,h,0.))
+                s.face([points[j],points[(j+1)%7],(.03,h*.44,.07)],"384932",TREE,smooth=(0.,h,0.))
         with s.detail():
-            s.tube(0,-1.47,0,.238*scale,h+1.37,"554d39",PLAIN,5,.162*scale)
-            for k in range(6):
-                a=tau*k/5.
-                ex=cos(a)*r*(.42+.22*random.random()) if k else 0.
-                ez=sin(a)*r*(.42+.22*random.random()) if k else .0
-                ey=h*(1.11+.223*random.random()) if k else 1.44*h
-                shade=palette[(seed+2*k)%len(palette)]
-                rad=r*(.418+.317*random.random()) if k else .69*r
-                s.beam((0,h*.495,0),(ex,ey*.932,ez),.092*scale,"564f3b",PLAIN,4)
-                crown=[(ex+dx,ey+(.33*random.random()-.16)*rad,ez+dz)
-                       for dx,dz in loop(rad,rad*.92,6,random.random())]
-                for j in range(6):
-                    nxt=(j+1)%6
-                    s.face([crown[j],(ex+.03*rad,ey+.733*rad,ez-.051*rad),crown[nxt]],shade,TREE)
-                    s.face([crown[j],crown[nxt],(ex,ey-.876*rad,ez)],"34472c",TREE)
+            lean=random.uniform(-.18,.18)*scale
+            trunk=(lean,h*.65,-lean*.37)
+            s.beam((0.,-1.11,0.),trunk,.295*scale,"635745",PLAIN,6)
+            for k in range(5):
+                a=tau*k/4.+random.uniform(-.3,.3)
+                ex=cos(a)*r*(.39+.29*random.random()) if k else lean
+                ez=sin(a)*r*(.43+.20*random.random()) if k else .0
+                ey=h*(.86+.387*random.random()) if k else 1.314*h
+                shade=palette[(seed*7+3*k+k//2)%len(palette)]
+                rad=r*(.48+.225*random.random()) if k else .697*r
+                joint=(ex*.75,h*.805,ez*.77)
+                s.beam(trunk,joint,.137*scale,"5e543b",PLAIN,4)
+                s.beam(joint,(ex+.24*rad,ey,ez+.144*rad),.098*scale,"66563a",PLAIN,3)
+                if k%2==0:
+                    s.beam(joint,(ex-.31*rad,ey-.15*rad,ez-.154*rad),.103*scale,"685740",PLAIN,3)
+                # Lobes use an irregular shoulder and a second roll near
+                # the crown. Vertex normals are radial to each clump.
+                count=6
+                def section(size,hgt,offset):
+                    return [(ex+dx*random.uniform(.78,1.19),
+                             ey+(hgt+random.uniform(-.17,.17))*rad,
+                             ez+dz*random.uniform(.83,1.09))
+                            for dx,dz in loop(rad*size,rad*size*.873,count,offset)]
+                lower=section(.895,-.19,.07)
+                upper=section(.691,.415,.284)
+                for j in range(count):
+                    nxt=(j+1)%count
+                    mid=(ex,ey,ez)
+                    s.face([lower[j],upper[j],upper[nxt],lower[nxt]],shade,TREE,smooth=mid)
+                    s.face([upper[j],(ex+.117*rad,ey+.784*rad,ez-.171*rad),upper[nxt]],shade,TREE,smooth=mid)
+                    s.face([lower[j],lower[nxt],(ex,ey-.664*rad,ez)],"3b542c",TREE,smooth=mid)
 
 
 def path_lamp(s,x,z,height=5.,angle=0.):
@@ -138,6 +158,10 @@ def pagoda(key,title,lat,lon,height,radius,shaft,edge,style,source):
 def catalogue(selected=None):
     sites=[
         *skyline(),
+        *campus(banyan),
+        fuzhou_station(banyan,path_lamp),
+        convention(banyan,path_lamp), culture(banyan,path_lamp),
+        provincial_library(banyan,path_lamp),
         stadium("olympic","福州海峡奥体中心主体育场",26.020281,119.279692,[1153245755,338329421]),
         north_venues(), sports_ground(banyan,path_lamp),
         square(banyan,path_lamp),

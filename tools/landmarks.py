@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
-from math import cos, floor, sin
+from math import floor
 from pathlib import Path
 import struct
 import tempfile
@@ -21,16 +21,8 @@ import numpy as np
 import shapely as sp
 
 from civic_geometry import CITY, Site, scales
-from civic_sites import catalogue
-
-
-def rectangles(rows):
-    cx,cz,w,d,angle=[rows[:,i].astype('f8') for i in (0,1,3,5,6)]
-    dx=(w[:,None]*np.array([-.5,.5,.5,-.5]))
-    dz=(d[:,None]*np.array([-.5,-.5,.5,.5]))
-    c=np.cos(angle)[:,None]
-    s=np.sin(angle)[:,None]
-    return sp.polygons(np.stack((cx[:,None]+dx*c+dz*s,cz[:,None]-dx*s+dz*c),axis=-1))
+from civic_sites import catalogue, tree
+from civic_clearance import planting, rectangles
 
 
 def excluded_faces(code,rows,removed):
@@ -135,12 +127,31 @@ def exclusion(sites):
     return out
 
 
+def combine_grounds(sites):
+    # Courtyard outlines can span neighbouring model groups. Merge the
+    # paving before triangulation so a shared seam cannot flicker.
+    grouped={}
+    for site in sites:
+        if site.pavement:grouped.setdefault((site.lat,site.lon),[]).append(site)
+    for group in grouped.values():
+        if len(group)<2:continue
+        host=min(group,key=lambda s:len(s.high.positions))
+        for s in group:
+            if s is host:continue
+            for level,poly,tone,mat,step,layers in s.pavement:
+                target=tuple(host.high if m is s.high else host.low for m in layers)
+                host.pavement.append((level,poly,tone,mat,step,target))
+            s.pavement.clear()
+
+
 def bake(target:Path,selected=None):
     sites=catalogue(selected)
+    combine_grounds(sites)
     if not sites or len({s.key for s in sites})!=len(sites):
         raise ValueError("Missing or duplicate landmarks")
     manifest=dict(format=1,credit="© OpenStreetMap contributors · ODbL 1.0",
                   zones=exclusion(sites),sites=[])
+    planting(sites,CITY,manifest["zones"],tree)
     target.mkdir(parents=True,exist_ok=True)
     binary=target/"landmarks.lmk"
     with binary.open('wb') as stream:
