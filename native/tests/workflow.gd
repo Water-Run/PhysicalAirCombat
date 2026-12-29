@@ -1378,7 +1378,33 @@ func _heading_drag()->void:
     var scroll:=InputEventMouseMotion.new()
     scroll.position=Vector2(90.,80.);scroll.relative=Vector2(30.,21.);scroll.button_mask=MOUSE_BUTTON_MASK_LEFT
     dialog.chart._gui_input(scroll)
-    if not ensure(dialog.chart.offset==scroll.relative,"drag outside arrow should pan"):return
+    if not ensure(dialog.chart.offset==Vector2.ZERO,"left drag panned chart"):return
+    var mouse:=InputEventMouseButton.new()
+    mouse.button_index=MOUSE_BUTTON_RIGHT
+    mouse.pressed=true
+    mouse.position=dialog._point()+dialog._axis()*dialog.ARROW_LENGTH
+    dialog.chart._gui_input(mouse)
+    scroll.position=mouse.position+scroll.relative
+    scroll.button_mask=MOUSE_BUTTON_MASK_RIGHT
+    dialog.chart._gui_input(scroll)
+    mouse.position=scroll.position
+    mouse.pressed=false
+    dialog.chart._gui_input(mouse)
+    if not ensure(dialog.chart.offset==scroll.relative and dialog.draft.heading==38. and dialog.draft.latitude==before.latitude and dialog.draft.longitude==before.longitude,"right drag over arrow must only pan"):return
+    mouse.button_index=MOUSE_BUTTON_LEFT
+    mouse.position=dialog._point()+Vector2(-96.,-60.)
+    var target=dialog.chart.location_at(mouse.position)
+    mouse.pressed=true
+    mouse.double_click=true
+    dialog.chart._gui_input(mouse)
+    mouse.pressed=false
+    dialog.chart._gui_input(mouse)
+    if not ensure(dialog.chart.offset==scroll.relative and dialog.draft.latitude==target[0] and dialog.draft.longitude==target[1] and dialog.draft.heading==38.,"left click did not pick independently of pan"):return
+    var swipe:=InputEventScreenDrag.new()
+    swipe.position=Vector2(60.,75.)
+    swipe.relative=Vector2(10.,7.)
+    dialog.chart._gui_input(swipe)
+    if not ensure(dialog.chart.offset==scroll.relative+swipe.relative,"touch pan blocked"):return
     dialog.close()
     await get_tree().process_frame
     if not ensure(app.selection.startPoint==before,"cancel changed existing plan"):return

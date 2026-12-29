@@ -378,7 +378,7 @@ func _paint()->void:
     if not embedded:
         canvas.draw_rect(Rect2(0,0,size.x,64.),C.FLOATING)
         canvas.draw_string(C.font(1),Vector2(32,41),"导航地图    /    %s    %03d°    %d m"%[preload("res://designations.gd").short_name(s.id),s.heading,s.altitude],HORIZONTAL_ALIGNMENT_LEFT,-1,21,C.INK)
-        canvas.draw_string(C.font(),Vector2(size.x-406.,40.),"滚轮缩放    拖动平移    Ctrl+M 关闭" if size.x>1170. else "",HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.MUTED)
+        canvas.draw_string(C.font(),Vector2(size.x-406.,40.),"滚轮缩放    右键平移    Ctrl+M 关闭" if size.x>1170. else "",HORIZONTAL_ALIGNMENT_LEFT,-1,16,C.MUTED)
     if layer_index==4:
         var line_y:=size.y-56.
         var from_x:=size.x-248.
@@ -405,11 +405,11 @@ func _gui_input(e:InputEvent)->void:
     if e is InputEventMouseButton and e.pressed:
         if e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
             zoom_at(.731 if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1./.731,e.position)
-        if e.double_click:recenter()
+        elif e.double_click and e.button_index==MOUSE_BUTTON_LEFT and not map_gesture.is_valid():recenter()
     if e is InputEventMouseMotion:
         cursor=e.position
         pointing=true
-        if e.button_mask&MOUSE_BUTTON_MASK_LEFT:offset+=e.relative
+        if e.button_mask&MOUSE_BUTTON_MASK_RIGHT:offset+=e.relative
         refresh()
     if e is InputEventScreenDrag:
         offset+=e.relative

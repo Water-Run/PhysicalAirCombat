@@ -59,7 +59,7 @@ func open(plan:Dictionary,airports:Array,terrain:Texture2D,sim:RefCounted)->void
     var side:=clampf(.262*w,264.,337.)
     C.divider(self,l,t,w,h,C.PANEL)
     C.label(self,"地图选点",l+22.,t+7.,175.,45.,23,C.INK,1)
-    C.label(self,"单击选点   ·   拖箭头转向   ·   拖空白平移   ·   滚轮缩放",l+188.,t+9.,w-288.,42.,16,C.MUTED)
+    C.label(self,"左键选点   ·   拖箭头转向   ·   右键平移   ·   滚轮缩放",l+188.,t+9.,w-288.,42.,16,C.MUTED)
     C.button(self,"",l+w-53.,t+6.,43.,44.,close,"ghost","close")
     C.place(self,chart,l+1.,t+60.,w-side-1.,h-61.)
     var origin:=GEO.new()
@@ -207,7 +207,13 @@ func _turn(point:Vector2)->void:
 func point_event(e:InputEvent)->bool:
     marker.queue_redraw()
     if e is InputEventMouseButton and e.button_index!=MOUSE_BUTTON_LEFT:
+        if e.button_index==MOUSE_BUTTON_RIGHT and e.pressed:dragging=true
         return turning
+    if e is InputEventMouse and e.button_mask&MOUSE_BUTTON_MASK_RIGHT and not turning:
+        # Panning may begin over the handle. Do not reinterpret it as
+        # a new point or a course when the buttons are released.
+        dragging=true
+        return e is InputEventMouseButton
     var down:=e is InputEventMouseButton or e is InputEventScreenTouch
     var motion:=e is InputEventMouseMotion or e is InputEventScreenDrag
     if not down and not motion:return turning and e is InputEventMagnifyGesture
@@ -220,7 +226,7 @@ func point_event(e:InputEvent)->bool:
         turning=_over_arrow(point)
         touch_id=finger
         if turning:chart.mouse_default_cursor_shape=Control.CURSOR_DRAG
-        return turning
+        return turning or e is InputEventMouseButton
     if motion:
         var held:bool=e is InputEventScreenDrag or (e.button_mask&MOUSE_BUTTON_MASK_LEFT)!=0
         if not held:
@@ -229,7 +235,7 @@ func point_event(e:InputEvent)->bool:
             return false
         dragging=dragging or press.distance_to(point)>4.
         if turning and dragging:_turn(point)
-        return turning
+        return turning or e is InputEventMouseMotion
     if turning:
         if not e.canceled and (dragging or press.distance_to(point)>4.):_turn(point)
         turning=false
@@ -240,7 +246,7 @@ func point_event(e:InputEvent)->bool:
         var loc:=chart.location_at(point)
         draft.latitude=loc[0];draft.longitude=loc[1]
         refresh()
-    return false
+    return e is InputEventMouseButton
 
 func _use_clearance()->void:
     if blocked and minimum_input>0 and minimum_input<=fields.height.max_value:

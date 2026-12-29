@@ -208,7 +208,7 @@ func build()->void:
         display.coordinates.connect(_readout)
         display.layer(layer_idx)
         coords=C.label(ui,"",right,table_y-57.,w*.53,40.,16,C.PALE,2)
-        var tip:=C.label(ui,"拖动平移    滚轮缩放    双击回中",right+w*.53,table_y-57.,w*.47,40.,15,C.MUTED)
+        var tip:=C.label(ui,"右键平移    滚轮缩放    双击回中",right+w*.53,table_y-57.,w*.47,40.,15,C.MUTED)
         tip.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
         for i in 2:
             var factor:=.71 if i==0 else 1./.71
