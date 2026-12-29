@@ -71,17 +71,18 @@ void fragment(){
         color=mix(color,mix(vec3(.026,.046,.061),vec3(.107,.148,.196),glass_lighting),glass);
         rough=mix(rough,.139+.086*stains.r,glass);
         metal=mix(metal,.036,glass);
-        float lit=room_light(night,occupied,room_detail,style<.5?.348:(style<1.5?.259:.118));
+        float lit=room_light(night,occupied,room_detail,style<.5?.348:(style<1.5?.259:.118),UV,seed);
         bulb=glass*mix(vec3(1.,.447,.177),vec3(.618,.734,.963),smoothstep(.86,.98,glass_lighting))*lit*.162;
         color*=.69+.31*smoothstep(-1.,4.1,UV.y);
     }
     color*=.846+.221*stains.r+.085*(stains.a-.5)*fine;
     float transmission=exp(-d*extinction);
-    ALBEDO=color*transmission;
+    float visibility=block_visibility(d,night);
+    ALBEDO=color*transmission*visibility;
     METALLIC=metal;
     ROUGHNESS=rough;
     SPECULAR=.362*transmission;
     vec3 bounce=mix(vec3(.9,.54,.235),vec3(.37,.563,.925),stains.r);
-    float skyglow=.023+.056*smoothstep(700.,5500.,d);
-    EMISSION=haze*(1.-transmission)+transmission*(1.92*bulb+night*bounce*skyglow*(1.-.46*up));
+    float skyglow=block_spill(d,(1.-up)*(1.-smoothstep(.0,6.,UV.y)));
+    EMISSION=haze*(1.-transmission)+transmission*visibility*(1.92*bulb+night*bounce*skyglow*(1.-.46*up));
 }

@@ -79,7 +79,7 @@ void fragment() {
         c=estate_wall(facade,finish,bay,storey,chance,pane);
         float room_detail=1.-smoothstep(.24,.88,max(fwidth(room.x),fwidth(room.y)));
         light=mix(vec3(1.,.429,.177),vec3(.58,.814,1.),smoothstep(.855,.98,chance))*
-            pane*room_light(night,chance,room_detail,.348)*.182;
+            pane*room_light(night,chance,room_detail,.348,facade,finish)*.182;
     }else if(style<1.5){
         float width=abs(axis.x)>.45?dimensions.z:dimensions.x;
         float span=width/max(1.,floor(width/1.71+.5));
@@ -94,7 +94,7 @@ void fragment() {
         pane=mix(.65,post*floor_strip,detail)*(1.-mask);
         float office=room_seed(floor(grid*vec2(.33,1.)),finish);
         light=mix(vec3(.68,.859,1.),vec3(1.,.773,.532),finish)*pane*
-              room_light(night,office,detail,.259)*.132;
+              room_light(night,office,detail,.259,metres,finish)*.132;
         metal=.282;
     }else if(style<2.5){
         c*=.784+.216*frame_edge(metres/vec2(.296,3.15),vec2(.447,.469));
@@ -113,16 +113,16 @@ void fragment() {
     c=mix(c,mix(vec3(.025,.054,.074),vec3(.095,.187,.271),sky),pane);
     float ao=smoothstep(.0,min(dimensions.y,5.1),local.y);
     float trans=exp(-length(VERTEX)*extinction);
-    ALBEDO=c*trans*mix(.62,1.,ao);
+    float visibility=block_visibility(length(VERTEX),night);
+    ALBEDO=c*trans*mix(.62,1.,ao)*visibility;
     AO=.45+.55*ao;
     METALLIC=mix(metal,.041,pane);
     ROUGHNESS=mix(clamp(rough-.22*wet+.094*(grime.g-.5),.14,.985),.145+.093*grime.g,pane);
     SPECULAR=.36+.22*pane;
-    float distant=smoothstep(310.,3900.,length(VERTEX));
     float lobby=(1.-smoothstep(.0,6.,metres.y))*float(!roof);
     vec3 city=mix(vec3(.96,.548,.273),vec3(.53,.695,.94),grime.r);
     float room=style<1.5?.76:.44;
-    vec3 indirect=city*night*room*(.024+.051*distant+.048*lobby)*(.65+.69*grime.g);
+    vec3 indirect=city*night*room*block_spill(length(VERTEX),lobby)*(.65+.69*grime.g);
     if(roof)indirect*=.57;
-    EMISSION=(light*1.81+indirect)*trans+haze*(1.-trans);
+    EMISSION=(light*1.81+indirect)*trans*visibility+haze*(1.-trans);
 }

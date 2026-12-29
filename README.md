@@ -1,6 +1,6 @@
 # PhysicalAirCombat
 
-**基于物理的飞行战斗模拟器**　·　[第一次飞行](docs/simulation/flight.md)　·　[按键速查](docs/quick-flight.md)　·　[图文手册](docs/README.md)　·　[五轮进度](docs/status.md)　·　[Windows 试玩版](docs/2026.12.28.6.md)　·　[构建](#从源码构建)
+**基于物理的飞行战斗模拟器**　·　[第一次飞行](docs/simulation/flight.md)　·　[按键速查](docs/quick-flight.md)　·　[图文手册](docs/README.md)　·　[五轮进度](docs/status.md)　·　[Windows 试玩版](docs/2026.12.29.0.md)　·　[构建](#从源码构建)
 
 ![米格-29 9.12 在闽江上空滚转，R-73 在近景转向，云层下露出山谷](docs/media/flight/fulcrum-turn.webp)
 
@@ -14,7 +14,7 @@ PhysicalAirCombat 让这些问题可以在同一段飞行里逐一核对。每�
 
 打开「手册」选择一架飞机，首页并列展示实拍和沿革。可以放大照片、查看署名或切换至三维检视。纯知识条目按章节阅读，附有插图和相关条目。见[手册实机照片与授权](docs/aircraft-photographs.md)和[机体复查流程](docs/model-verification.md)。
 
-在「开始」选择「编队 BVR」，从两架飞机协同飞行开始。换到「测试」，选择一架进近中的客机，拖动对象机调整交会位置，再切到侧视拉开高度差。暂停时检查断口、液压余量和操纵面，慢放时对照发动机的音调与烟迹。初次操作可看[这一版的试飞说明](docs/2026.12.28.6.md)，试验分组和选用依据见[来弹资料](docs/simulation/stores.md)。
+在「开始」选择「编队 BVR」，从两架飞机协同飞行开始。换到「测试」，选择一架进近中的客机，拖动对象机调整交会位置，再切到侧视拉开高度差。暂停时检查断口、液压余量和操纵面，慢放时对照发动机的音调与烟迹。初次操作可看[这一版的试飞说明](docs/2026.12.29.0.md)，试验分组和选用依据见[来弹资料](docs/simulation/stores.md)。
 
 | 四发客机进近 | 海湾上空转弯 |
 | --- | --- |

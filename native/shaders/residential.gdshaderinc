@@ -10,10 +10,27 @@ float room_seed(vec2 cell,float finish) {
     q+=dot(q,q.yzx+29.17);
     return fract((q.x+q.y)*q.z);
 }
-float room_light(float phase,float roll,float detail,float chance) {
+float room_light(float phase,float roll,float detail,float chance,vec2 metres,float facade) {
     float on=smoothstep(.05,.85,phase);
     float lit=smoothstep(1.-chance*on,1.04-chance*on,roll);
-    return on*mix(chance*on*.60,lit*(.48+.46*roll),detail);
+    // When one pixel covers several windows, preserve dark floor groups
+    // between lit ones instead of painting a continuous bright rectangle.
+    vec2 group_pos=metres/vec2(10.7,8.9);
+    float group_roll=room_seed(floor(group_pos),facade+.71);
+    float coarse=smoothstep(.48,.93,group_roll)*chance*.94;
+    float blend=smoothstep(.25,.91,max(fwidth(group_pos.x),fwidth(group_pos.y)));
+    float filtered=mix(coarse,chance*.086,blend);
+    return on*mix(filtered*on,lit*(.48+.46*roll),detail);
+}
+
+// The diffuse spill is strongest near lit streets. Do not increase
+// emissivity with distance. At long range its mean is in the city atlas.
+float block_spill(float d,float ground) {
+    return .0011+.012*(1.-smoothstep(180.,3850.,d))+
+        .046*ground*(1.-smoothstep(160.,2700.,d));
+}
+float block_visibility(float d,float phase) {
+    return mix(1.,exp(-.000206*d),phase);
 }
 float estate_rect(vec2 coord,vec2 half_width,vec2 blur) {
     vec2 mask=1.-smoothstep(half_width-blur,half_width+blur,abs(coord));
