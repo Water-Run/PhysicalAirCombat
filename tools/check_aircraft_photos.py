@@ -13,7 +13,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "native/reference_aircraft"
 INDEX = ROOT / "native/aircraft_photos.gd"
 NOTES = ROOT / "docs/aircraft-photographs.md"
-COMPANIONS = {"B737-800", "F-5A", "J-12", "Trident-1E", "Tu-154", "A340-313","B-52H"}
+COMPANIONS = {"B737-800", "F-5A", "J-12", "Trident-1E", "Tu-154", "A340-313","B-52H","Lightning-F6"}
 COMMONS = "https://commons.wikimedia.org/wiki/"
 FIELDS = ("path", "caption", "caption_en", "caption_tw", "credit", "title", "source", "license", "license_url")
 

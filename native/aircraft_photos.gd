@@ -183,5 +183,17 @@ const DATA:={
         "license_url": "https://commons.wikimedia.org/wiki/Template:PD-USGov-Military-Air_Force",
         "title": "B-52H Stratofortress 60-0024 Oct. 14, 2019.jpg",
         "resized": true
+    },
+    "Lightning-F6": {
+        "path": "res://reference_aircraft/Lightning-F6.webp",
+        "caption": "2014 年 5 月 25 日，XR728 在布伦廷索普。可见圆形进气口、深腹油箱和机尾下方的斜腹鳍。",
+        "caption_en": "XR728 at Bruntingthorpe on 25 May 2014. The circular intake, deep belly tank and canted ventral fins are visible.",
+        "caption_tw": "2014 年 5 月 25 日，XR728 在布倫廷索普。可見圓形進氣口、機腹油箱和機尾下方的斜腹鰭。",
+        "credit": "Simon Boddy",
+        "license": "CC BY-SA 2.0",
+        "source": "https://commons.wikimedia.org/wiki/File:XR728_at_Bruntingthorpe_(14276213334).jpg",
+        "license_url": "https://creativecommons.org/licenses/by-sa/2.0/",
+        "title": "XR728 at Bruntingthorpe (14276213334).jpg",
+        "resized": true
     }
 }

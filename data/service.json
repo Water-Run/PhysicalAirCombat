@@ -1,4 +1,8 @@
 {
+  "Lightning-F6": {
+    "hours": 4015, "estimated": true,
+    "reference": "RAF Museum, Lightning F.6 XS925, retirement at 4,015.30 h. Same variant used as an age proxy for XR728, not a type limit"
+  },
   "B-52H": {"hours": 27701, "estimated": true, "reference": "USAF FY2015 Aircraft Procurement, B-52H modification narrative. Historical fleet planning figure, not an individual limit."},
   "MiG-29A": {"hours": 2500, "estimated": false, "reference": "Baseline MiG-29 assigned life, Take-Off Aero India 2011 p24"},
   "F-20": {"hours": 4000, "estimated": true, "reference": "F-5E design objective used as a family proxy, prototype life unverified"},

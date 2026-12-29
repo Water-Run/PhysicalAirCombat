@@ -13,6 +13,7 @@ const FORMS:={
     # Additional visual fits. A fixed exhaust has no adjustable nozzle petals.
     "CFM56-5C4":[3.12,.919,1.,.53,.73,7,"565b67",0],
     "D30KP2":[5.448,.78,.933,.74,.74,7,"70777b",0],
+    "Avon301R":[3.579,.393,.981,.928,.86,8,"777878",16],
     "TF33-P-3":[3.44,.665,.967,.72,.84,7,"666c71",0],
     "TFE1042-70":[3.39,.31,.928,.913,.77,5,"626b76",16],
     "AL31FN":[4.945,.565,.847,.947,.85,6,"75827c",16],
@@ -118,7 +119,7 @@ func build(id:String)->void:
     var tfe:=id=="TFE1042-70"
     var wp7:=id=="WP7B"
     var low_box:=id=="AL31FN"
-    var jet:=id.begins_with("WP") or id.begins_with("J85")
+    var jet:=id=="Avon301R" or id.begins_with("WP") or id.begins_with("J85")
     var inlet:float=r*form[2]
     var stern:float=r*form[3]
     var hub:float=r*form[4]

@@ -339,6 +339,8 @@ def exterior_sections(profiles):
             arrays["centre_engine"]=shell["centreEngine"]
         if "dorsalLoft" in shell:
             arrays["dorsal_duct"]=shell["dorsalLoft"]
+        if "bellyTank" in shell:
+            arrays["ventral_tank"]=shell["bellyTank"]
         if "receiver" in shell:
             arrays["probe"]=shell["receiver"]
         if "gearPod" in shell:
@@ -377,7 +379,8 @@ def exterior_sections(profiles):
             "        switch(id){",
             ("        case Nose:{ ShellProfile result{nose};result.dorsal_duct=probe;return result; }"
              if "probe" in arrays else "        case Nose:return {nose};"),
-            "        case Keel:return {keel};",
+            ("        case Keel:{ ShellProfile result{keel};result.dorsal_duct=ventral_tank;return result; }"
+             if "ventral_tank" in arrays else "        case Keel:return {keel};"),
             ("        case Tail:{ ShellProfile result{aft};"+fittings+"return result; }"
              if fittings else "        case Tail:return {aft};"),
             horizontal+"};"])
@@ -407,7 +410,7 @@ def validate_service(profiles):
     Unfinished models may have no service data. The companion models
     mirror the aircraft exercised in native/tests/workflow.gd.
     """
-    required = set(fleet.PLAYERS) | {"B737-800", "F-5A", "J-12", "Trident-1E", "Tu-154", "A340-313", "B-52H"}
+    required = set(fleet.PLAYERS) | {"B737-800", "F-5A", "J-12", "Trident-1E", "Tu-154", "A340-313", "B-52H", "Lightning-F6"}
     missing = required - {name for name, model in profiles.items() if "service" in model}
     if missing:
         raise ValueError("Missing flight-hour reference in data/service.json for " + ", ".join(sorted(missing)))
@@ -473,9 +476,10 @@ def generate():
         for unit in a["engines"]:
             x,y,z=unit["point"]
             numeric=[unit[k] for k in ("rated_kw","rpm","diameter","blades","ratio","sense")]
+            case=", {"+", ".join(map(val,unit["case_m"]))+"}" if "case_m" in unit else ""
             modules.append('{"'+unit["id"]+'", PropulsionType::'+unit["drive"]+', {'+
                            ", ".join(map(val,(y,z,x)))+'}, '+str(unit["aug"]).lower()+', '+
-                           ", ".join(map(val,numeric))+"}")
+                           ", ".join(map(val,numeric))+case+"}")
         eye=a["eye_m"]
         flags=(a["form"] in fleet.FINS,a["form"]=="firebird",a["player"])
         def rows(values):

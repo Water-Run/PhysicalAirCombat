@@ -1,0 +1,38 @@
+{
+  "lightning-final": {
+    "start": {"aircraft":"Lightning-F6","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":8,"hour":10.13,"weather":1,"weatherSeed":47,"cover":0.38,"testHeight":33,"testSpeed":99,"testSink":2.4,"testPitch":4.24,"testBank":1.37,"testGear":true},
+    "stride": 12,
+    "ticks": [127],
+    "inputs": [[0,{"throttle":0.534},[["nav_lights",1]]]],
+    "cameras": [[15.43,-4.6,-16.84,0.013,-0.312,-0.331,29.01,1.47]],
+    "gallery": {"subject":"air:Lightning-F6","caption":"闪电 F.6 进入短五边，三条起落架已经放下。","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":22,"field":"RCTP","position":[25.0744732,121.21800119,53.289],"speed":99.1555,"mach":0.2916,"cameraPosition":[25.0744698627971,121.218229047117,49.5153942941403],"hour":10.1300735,"environmentTime":0.2646,"wind":[-0.7144,0.7408,-0.2112],"subjects":[{"id":"Lightning-F6","slot":0.0,"stores":[]}],"angles":[1.3073,3.9697,49.1324],"aircraft":["Lightning-F6"],"image_sha256":"e507689e498ea99cc933434fafc4c9ca0a9fc9b20e8ee8225383e8ff4a124add"}
+  },
+  "lightning-avons": {
+    "start": {"aircraft":"Lightning-F6","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":6,"hour":6.94,"weather":1,"weatherSeed":18,"cover":0.48,"testHeight":3781,"testSpeed":241,"testSink":0.0,"testPitch":4.13,"testBank":-17.31,"testGear":false},
+    "stride": 12,
+    "ticks": [309],
+    "inputs": [[0,{"throttle":0.915},[["nav_lights",1]]]],
+    "cameras": [[-11.28,5.17,18.81,0,0.615,0.748,30.15,10.18]],
+    "gallery": {"subject":"air:Lightning-F6","caption":"XR728 的上下两台埃文发动机分别驱动两个喷口。","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":22,"field":"RCQC","position":[23.55919374,119.6251866,3804.718],"speed":240.3858,"mach":0.7387,"cameraPosition":[23.5590628667719,119.625018142047,3806.09618945705],"hour":6.94017883333333,"environmentTime":0.6438,"wind":[-0.7446,0.8245,0.1868],"subjects":[{"id":"Lightning-F6","slot":0.0,"stores":[]}],"angles":[-16.2617,1.2968,16.7964],"aircraft":["Lightning-F6"],"image_sha256":"34a1641cfdc9b24b26eb287f3118d53557859d5b3d0dcf49ee4f73fc6575d0e0"}
+  },
+  "lightning-grey": {
+    "start": {"aircraft":"Lightning-F6","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":12,"hour":12.72,"weather":2,"weatherSeed":41,"cover":0.16,"testHeight":5841,"testSpeed":249,"testSink":0.0,"testPitch":2.81,"testBank":19.76,"testGear":false},
+    "stride": 12,
+    "ticks": [269],
+    "inputs": [[0,{"throttle":0.77},[["nav_lights",1]]]],
+    "cameras": [[-14.79,5.81,-14.15,0,0.412,-0.661,32.912,11.97]],
+    "gallery": {"subject":"air:Lightning-F6","caption":"左翼根处的固定受油管向前伸出。进气口下方还有更长的空速管。","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":22,"field":"RCYU","position":[24.01565461,121.6126824,5856.651],"speed":249.3894,"mach":0.7866,"cameraPosition":[24.0158156790842,121.612639185494,5867.38062981371],"hour":12.7201556666667,"environmentTime":0.5604,"wind":[-3.196,2.0565,0.1216],"subjects":[{"id":"Lightning-F6","slot":0.0,"stores":[]}],"angles":[18.9908,1.734,27.3218],"aircraft":["Lightning-F6"],"image_sha256":"00465bfca8f3f2c2c532ae3f2fbc54247353b5d3aacde5ce66a039d543c1a389"}
+  },
+  "lightning-bank": {
+    "start": {"aircraft":"Lightning-F6","day":20633,"scenario":0,"loadout":3,"fuel":0.59,"physicsHz":480,"seed":2263,"assist":false,"sandbox":1,"runway":0,"hour":15.18,"weather":1,"weatherSeed":77,"cover":0.172,"testHeight":1417,"testSpeed":187,"testSink":0.0,"testPitch":3.46,"testBank":41.88,"testGear":false},
+    "stride": 12,
+    "ticks": [183],
+    "inputs": [[0,{"throttle":0.628},[["nav_lights",1]]]],
+    "cameras": [[8.11,16.44,14.31,-0.317,0.479,-0.483,39.25,23.47]],
+    "gallery": {"subject":"air:Lightning-F6","caption":"主翼后缘折出一道缺口，全动平尾伸出机尾两侧。","focus":[0.5,0.48]},
+    "capture": {"width":2560,"quality":3,"settle":22,"field":"YIXU","position":[26.002482,119.30406942,1423.949],"speed":186.9085,"mach":0.5583,"cameraPosition":[26.0023109390945,119.303951609672,1430.47272014455],"hour":15.1801059166667,"environmentTime":0.3813,"wind":[-0.7234,0.8717,0.0491],"subjects":[{"id":"Lightning-F6","slot":0.0,"stores":[]}],"angles":[40.7408,2.5344,81.0037],"aircraft":["Lightning-F6"],"image_sha256":"d9678820aaa8bc6f0b43f93615af9cd7bc5b4f9a30321d67f18eb81c1e7ef337"}
+  }
+}

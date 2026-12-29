@@ -9,6 +9,8 @@ mass centre) with angles in degrees:
   legs     3 to 6 entries. Existing three-contact models keep their layout.
   support  optional per-leg static share, spring_share, brake, mount,
            steer_deg, crosswind_deg, clearance_m and dry mass_share.
+           caster_trail_m > 0 means a trailing free caster. The steering
+           angle then limits caster travel and is not driven by the pedals.
            A four-leg centreline installation can instead supply one
            center_to_main_load_ratio for all four legs.
   wheel    radius, width, count (1, 2 or 4 side by side; spacing is the lateral
@@ -100,14 +102,17 @@ MOUNTS = ("keel", "nose", "tail", "wingL", "wingR")
 
 def support(source, name, spec):
     fields(source, spec, name, ("share", "spring_share", "mass_share", "steer_deg",
-                                "crosswind_deg", "brake", "mount", "clearance_m"))
+                                "crosswind_deg", "brake", "mount", "clearance_m", "caster_trail_m"))
     share = number(source, spec.get("share"), name + ".share", 0., 1.)
     spring = number(source, spec.get("spring_share", share), name + ".spring_share", .00001, 1.)
     brake, mount = spec.get("brake"), spec.get("mount")
     if brake not in tuple(BRAKES) or mount not in MOUNTS:
         fail(source, f"{name} requires a brake group and a structural mount")
     mass = number(source, spec["mass_share"], name + ".mass_share", .00001, .1) if "mass_share" in spec else None
-    return dict(share=share, spring_share=spring, mass_share=mass, brake=brake, mount=mount,
+    caster = number(source, spec.get("caster_trail_m", 0.), name + ".caster_trail_m", 0., 1.0)
+    if caster and (not spec.get("steer_deg") or spec.get("crosswind_deg")):
+        fail(source, f"{name} requires a caster limit without powered crosswind steering")
+    return dict(share=share, spring_share=spring, mass_share=mass, brake=brake, mount=mount, caster_trail_m=caster,
                 steer_deg=number(source, spec.get("steer_deg", 0.), name + ".steer_deg", 0., 90.),
                 crosswind_deg=number(source, spec.get("crosswind_deg", 0.), name + ".crosswind_deg", 0., 90.),
                 clearance_m=number(source, spec.get("clearance_m", 0.), name + ".clearance_m", 0., 5.))
@@ -374,6 +379,7 @@ def generate(source):
            "    double share{},spring_share{},mass_share{},steer{},crosswind{},clearance{};",
            "    int brake=-1; // 0 left, 1 right, -1 unbraked",
            "    GearMount mount=GearMount::keel;",
+           "    double caster_trail{};",
            "    bool active() const {return spring_share>0.;}",
            "};",
            "struct GearLegData {",
@@ -425,7 +431,10 @@ def generate(source):
                     if fit:
                         extra+=", {"+fmt([fit["share"],fit["spring_share"],fit["mass_share"],radians(fit["steer_deg"]),
                             radians(fit["crosswind_deg"]),fit["clearance_m"],BRAKES[fit["brake"]]])
-                        extra+=", GearMount::"+fit["mount"]+"}"
+                        extra+=", GearMount::"+fit["mount"]
+                        if fit["caster_trail_m"]:
+                            extra+=", "+fmt([fit["caster_trail_m"]])
+                        extra+="}"
                         if (oleo:=record["oleo"]):
                             extra+=", "+fmt([oleo["stroke_m"],oleo["tyre_bar"]*1.e5])
                 elif any(row[14:]):

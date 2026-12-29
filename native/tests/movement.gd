@@ -69,7 +69,8 @@ func sample(packet:Dictionary,phase:="travel")->void:
     for index in packet.own.legs.size():
         var channel:Array=packet.own.mechanism[index]
         bogies.append(float(channel[7]) if channel.size()>7 else 0.)
-    motion.store_line(JSON.stringify({"legSteer":packet.own.get("legSteer",[]),"carrierPitch":bogies,"matrices":transforms,"gear":packet.own.gear,"nz":packet.state.nz,"frame":frames,
+    motion.store_line(JSON.stringify({"strutMotion":packet.own.get("strutMotion",[]),
+        "legSteer":packet.own.get("legSteer",[]),"carrierPitch":bogies,"matrices":transforms,"gear":packet.own.gear,"nz":packet.state.nz,"frame":frames,
         "noseSteer":packet.own.get("noseSteer",null),"steer":packet.own.surfaces[0],
         "wheel":packet.own.wheel,"compression":packet.own.compression,
         "rails":packet.own.get("rails",[]) if phase=="clean" else [],

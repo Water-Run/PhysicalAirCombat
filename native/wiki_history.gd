@@ -2,6 +2,12 @@
 extends RefCounted
 ## Public milestones and source notes. See docs/handbook.md for the links.
 const AIR:={
+    "Lightning-F6":[
+        ["从进气锥到双喷口","沿着 XR728 的长空速管望向机鼻。圆形进气口包围着一个锥体。走到尾后，两台发动机的喷口上下排列。下方发动机靠前，喷管也更长。"],
+        ["1954 年","英国电气公司 P.1A 原型机首飞。早期原型机使用萨菲尔发动机。改装两台埃文的 P.1B 在 1957 年飞上天空。"],
+        ["1965 年","闪电 F.6 首飞。机腹的大油箱与两片斜置腹鳍十分醒目。主轮收起时，支柱朝外、向后折，轮胎转成接近水平，藏进薄翼。"],
+        ["1988 年","4 月 30 日，皇家空军结束闪电的前线服役。6 月，XR728 飞抵布伦廷索普。实拍照片摄于 2014 年。模型保留了这架飞机的灰色涂装和垂尾上的 JS 字样。"],
+        ["资料","英国皇家空军博物馆《闪电 F.6》与 XS925 单机档案。英国航空航天系统公司机型史。曼斯顿空军基地历史博物馆 XR770 展项。"]],
     "H-6N":[
         ["从机鼻辨认","把 H-6N 的右侧照片与模拟器的侧视图放在一起。受油管的端部突出于雷达罩，安装座靠近风挡正前方。从机身中部还能看到翼根处的进气口。"],
         ["2019 年 10 月","轰-6N 首次在国庆阅兵式上公开亮相。机头的受油装置让它区别于同场出现的轰-6K。模拟器只表现这一装置的外形和位置。"],
@@ -95,6 +101,12 @@ const AIR:={
 }
 
 const AIR_TW:={
+    "Lightning-F6":[
+        ["從進氣錐到雙噴口","沿著 XR728 的空速管望向機鼻。圓形進氣口包著一個錐體。走到機尾，兩具發動機的噴口上下排列。下方發動機裝得較靠前，噴管也較長。"],
+        ["1954 年","英國電氣公司 P.1A 原型機首飛。早期原型機使用薩菲爾發動機。改裝兩具埃文的 P.1B 在 1957 年飛上天空。"],
+        ["1965 年","閃電 F.6 首飛。機腹的大油箱與兩片斜置腹鰭十分醒目。主輪收起時，支柱往外、向後折，輪胎轉成接近水平，藏進薄翼。"],
+        ["1988 年","4 月 30 日，皇家空軍結束閃電的前線服役。6 月，XR728 飛抵布倫廷索普。實拍照片攝於 2014 年。模型保留了這架飛機的灰色塗裝和垂尾上的 JS 字樣。"],
+        ["資料","英國皇家空軍博物館《閃電 F.6》與 XS925 單機檔案。英國航太系統公司機型史。曼斯頓空軍基地歷史博物館 XR770 展項。"]],
     "B-52H":[
         ["觀察機翼","從前方數進氣口。單側兩個吊艙，每艙兩臺發動機。調整到下方視角，還可以看見主體起落架分別位於機身前部和後部，外翼另有一對小輪。"],
         ["1961 年 5 月","首架 B-52H 交付。該型採用 TF33 渦扇佈局，仍沿用機翼下四個雙發吊艙的外形。垂尾比早期長尾構型矮，後機身逐漸收窄。"],
@@ -188,6 +200,12 @@ const AIR_TW:={
 }
 
 const AIR_EN:={
+    "Lightning-F6":[
+        ["Follow the airflow","Follow the long pitot boom to the cone at the centre of XR728’s circular intake. Walk around to the tail to see the two exhausts, one above the other. The lower engine sits farther forward and has a longer jet pipe."],
+        ["1954","English Electric flew the P.1A prototype with Sapphire engines. A pair of Rolls-Royce Avons powered the P.1B when it flew in 1957."],
+        ["1965","The F.6 made its first flight. Look for the large ventral tank and the two canted fins underneath it. The main legs swing out and aft, turning the wheels almost flat inside the thin wings."],
+        ["1988","The Lightning left RAF front-line service on 30 April. XR728 flew to Bruntingthorpe in June. The photograph taken there in 2014 shows the grey finish and the letters JS reproduced on the model."],
+        ["Sources","RAF Museum, Lightning F.6 and the history of XS925. BAE Systems Heritage, English Electric Lightning. RAF Manston History Museum, XR770."]],
     "B-52H":[
         ["Reading the wing","Count the inlets from the front. Two pods hang below each wing and each pod houses two engines. From below, look for the fore and aft pairs of main trucks under the fuselage and the smaller wheels farther out on the wings."],
         ["May 1961","The first B-52H was delivered with TF33 turbofans in the familiar four twin-engine pods. The shorter fin distinguishes this configuration from earlier tall-tail aircraft."],
@@ -293,6 +311,10 @@ static func keywords(code:String)->String:
     return "历史 歷史 沿革 history "+" ".join(words)
 
 const EQUIPMENT:={
+    "engine-Avon301R":[
+        ["上下双发","从机鼻进气锥外侧到机尾，两台埃文共用一个进气口，各有独立的压气机、燃烧室和喷管。下方一台装得更靠前。"],
+        ["展台与整机","展台给出单台发动机的剖面示意。上、下两根尾管的长度差要到整机剖面里看。转速、排温和流量由各自的发动机状态驱动。"],
+        ["资料","曼斯顿空军基地历史博物馆，闪电 F.6 XR770。发动机台架的尺寸、级数和内部构造均为视觉拟合。"]],
     "engine-D30KP2":[
         ["双转子布局","风扇与核心机使用不同的转轴。把整机展台的翼根进气口和发动机剖面放在一起，可以辨认入口、风扇和尾喷管。"],
         ["模拟构型","两台发动机分别运行，手册台架显示的是其中一台。整机推力和耗油量按两台发动机的实际状态相加。"],

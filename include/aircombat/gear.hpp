@@ -40,6 +40,12 @@ inline double gear_wheel_radius(const Airframe& spec,int i){
     if(const auto* leg=gear_leg(spec.id,i))return leg->radius;
     return i==0?.228:.33;
 }
+inline bool strut_instrumented(const Airframe& spec){
+    // Gear generation requires a full set of pressure-bearing legs.
+    // A tricycle with one wheel per leg can have the same channels as a truck.
+    const auto* first=gear_leg(spec.id,0);
+    return first && first->stroke>0.;
+}
 inline int tyre_count(const Airframe& spec,int index){
     const auto* leg=gear_leg(spec.id,index);
     return leg && leg->support.active()?leg->transverse_count*leg->axles:1;

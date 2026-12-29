@@ -149,6 +149,8 @@ def generate(original,power):
     for spec in read("powerplants.csv"):
         if spec["id"]=="Spey511-5":
             spec["display_name"]="Rolls-Royce Spey 511-5 (RB.163-25)"
+        if spec["id"]=="Avon301R":
+            spec["display_name"]="Rolls-Royce Avon 301R"
         if spec["id"]=="D30KU154-II":
             spec["display_name"]="Soloviev D-30KU-154 II"
         if spec["drive"]=="jet":
@@ -220,7 +222,17 @@ def generate(original,power):
             # Wheelbase, airfoil and body inertias remain visual/FDM fits.
             profile.update(contact_m=[1.965,-6.057,1.203,1.886],chord_m=5.704,
                            inertia_kg_m2=[16780.,162300.,173900.])
-        if name in ("Trident-1E","Tu-154","H-6N","B-52H"):
+        if name=="Lightning-F6":
+            # The long forward pressure head sets the nominal overall length.
+            # The nose gear is a free caster and both mains fold aft and out.
+            cases=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))["engineCases"]
+            for engine,case in zip(engines,cases,strict=True):
+                assert case[0]<case[1]<=engine["point"][0] and case[2]>0.
+                engine["case_m"]=case
+            profile.update(contact_m=[2.328,-4.412,.823,2.065],nose_m=-9.129,
+                           chord_m=4.159,gear_time_s=5.7,full_flap_deg=28.,
+                           inertia_kg_m2=[16412.,112620.,121980.])
+        if name in ("Trident-1E","Tu-154","H-6N","B-52H","Lightning-F6"):
             x,y,z=json.loads((DATA/"shells"/(name+".json")).read_text(encoding="utf8"))["eye"]
             profile["eye_m"]=[z,x,y]
         if name=="Tu-154":profile["full_flap_deg"]=45.

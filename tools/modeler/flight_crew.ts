@@ -6,7 +6,7 @@ import * as T from "three";
 import {box,bulb,color,group,lerp,line,mesh,quad,rod,surface,tau,vec,
         type Paint,type V} from "./geometry";
 
-export type SeatType = "J-8I"|"F-CK-1A"|"J-10A";
+export type SeatType = "J-8I"|"F-CK-1A"|"J-10A"|"Lightning-F6";
 const charcoal=color("#232930",.68,.102),rubber=color("#151a1e",.89,.023),
   steel=color("#8c989f",.38,.76),pale=color("#d4d8d5",.46,.32),
   enamel=color("#576463",.445,.232),alloy=color("#435158",.355,.74),
@@ -86,7 +86,7 @@ function oxygen(parent:T.Group,shell:Paint,side:number){
 
 function helmet(member:T.Group,id:SeatType){
   const idf=id==="F-CK-1A",early=id==="J-8I";
-  const shell=color(idf?"#abb5b6":early?"#eae4cc":"#c4ced1",.39,.18);
+  const shell=color(id==="Lightning-F6"?"#d0d3c6":idf?"#abb5b6":early?"#eae4cc":"#c4ced1",.39,.18);
   const trim=color(early?"#515c48":"#4c574e",.82,.018);
   form(member,shell,[[-.128,.078,.089,.028,.827],[-.111,.106,.108,.019,.829],
     [-.071,.122,.129,.015,.907],[-.012,.126,.139,.012],
@@ -162,7 +162,7 @@ export function flightCrew(pit:T.Group,id:SeatType){
   const canvas=color(idf?"#354438":early?"#515943":"#43483c",.852,.019);
   const nylon=color(idf?"#687263":early?"#787657":"#6c765e",.734,.054);
   const dark=color(idf?"#34403b":"#454a35",.91,.014);
-  const floor=early?-.602:idf?-.61:-.771;
+  const floor=id==="Lightning-F6"?-.678:early?-.602:idf?-.61:-.771;
   box(seat,alloy,[0,floor+.016,-.038],[.453,.086,.435],.024);
   box(seat,dark,[0,floor+.066,-.082],[.424,.079,.398],.033);
   box(seat,charcoal,[0,-.307,.206],[.406,.607,.086],.037).rotation.x=lean;
@@ -217,8 +217,8 @@ export function flightCrew(pit:T.Group,id:SeatType){
   rod(pilot,steel,[0,-.45,-.198],[0,-.45,-.223],.033,.033,12);
   rod(pilot,charcoal,[0,-.45,-.224],[0,-.45,-.23],.023,.023,12);
   // Rear instrument shelf and restrained looms, fixed to the airframe.
-  const rearEnd=early?.875:idf?1.384:1.146;
-  const deck=early?-.304:idf?-.193:-.209;
+  const rearEnd=id==="Lightning-F6"?.878:early?.875:idf?1.384:1.146;
+  const deck=id==="Lightning-F6"?-.327:early?-.304:idf?-.193:-.209;
   box(pit,charcoal,[0,deck-.126,(rearEnd+.318)/2],[.512,.213,rearEnd-.318],.033);
   for(const s of [-1,1]){
     box(pit,alloy,[s*.131,deck-.001,.56],[.183,.102,.314],.014);
@@ -237,11 +237,11 @@ export function flightCrew(pit:T.Group,id:SeatType){
 // Fixed light shield and equipment between sill and glare glass. No baked
 // symbology: the separate first-person instruments read the live state.
 function coaming(tub:T.Group,id:SeatType){
-  const idf=id==="F-CK-1A",old=id==="J-8I";
+  const idf=id==="F-CK-1A",old=id==="J-8I"||id==="Lightning-F6";
   const z=idf?-.666:old?-.632:-.691;
   const top=idf?-.124:old?-.174:-.181;
   const width=idf?.302:old?.29:.337;
-  const fascia=color(old?"#425755":idf?"#414955":"#3b4346",.583,.245);
+  const fascia=color(id==="Lightning-F6"?"#292d31":old?"#425755":idf?"#414955":"#3b4346",.583,.245);
   const shroud=color("#1a222b",.844,.067);
   const lip:V[]=[];
   const at=(t:number,f:number):V=>{

@@ -1,0 +1,149 @@
+{
+  "id": "Lightning-F6",
+  "reference_compression_m": 0.102,
+  "legs": [
+    {
+      "wheel": {
+        "radius": 0.273,
+        "width": 0.147,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        0,
+        -0.545,
+        -4.571
+      ],
+      "axle": [
+        0,
+        -2.055,
+        -4.412
+      ],
+      "retract": {
+        "pitch_deg": 105.29,
+        "roll_deg": 0.0,
+        "roll_sine_deg": 0.0,
+        "swivel_deg": 0.0,
+        "shorten_m": 0.075
+      },
+      "door": {
+        "hinge": [
+          -0.183,
+          -0.833,
+          -5.286
+        ],
+        "width": 0.366,
+        "length": 2.165,
+        "angle_deg": -101
+      },
+      "leaves": [],
+      "support": {
+        "mount": "nose",
+        "steer_deg": 78,
+        "caster_trail_m": 0.159,
+        "brake": "NONE",
+        "share": 0.157211079
+      },
+      "oleo": {
+        "stroke_m": 0.233,
+        "tyre_bar": 8.9
+      }
+    },
+    {
+      "wheel": {
+        "radius": 0.432,
+        "width": 0.159,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        -2,
+        0.07,
+        0.823
+      ],
+      "axle": [
+        -2.065,
+        -1.896,
+        0.823
+      ],
+      "retract": {
+        "pitch_deg": -83.877,
+        "roll_deg": -36.64,
+        "roll_sine_deg": -0.5,
+        "swivel_deg": 80.61,
+        "shorten_m": 0.099
+      },
+      "door": {
+        "hinge": [
+          -3.704,
+          -0.332,
+          2.262
+        ],
+        "width": 1.037,
+        "length": 1.202,
+        "angle_deg": -94
+      },
+      "leaves": [],
+      "support": {
+        "mount": "wingL",
+        "brake": "LEFT",
+        "share": 0.42139446
+      },
+      "oleo": {
+        "stroke_m": 0.279,
+        "tyre_bar": 15.1
+      }
+    },
+    {
+      "wheel": {
+        "radius": 0.432,
+        "width": 0.159,
+        "count": 1,
+        "spacing": 0,
+        "axles": 1,
+        "axle_spacing": 0
+      },
+      "pivot": [
+        2,
+        0.07,
+        0.823
+      ],
+      "axle": [
+        2.065,
+        -1.896,
+        0.823
+      ],
+      "retract": {
+        "pitch_deg": -83.877,
+        "roll_deg": 36.64,
+        "roll_sine_deg": 0.5,
+        "swivel_deg": -80.61,
+        "shorten_m": 0.099
+      },
+      "door": {
+        "hinge": [
+          3.704,
+          -0.332,
+          2.262
+        ],
+        "width": 1.037,
+        "length": 1.202,
+        "angle_deg": 94
+      },
+      "leaves": [],
+      "support": {
+        "mount": "wingR",
+        "brake": "RIGHT",
+        "share": 0.42139446
+      },
+      "oleo": {
+        "stroke_m": 0.279,
+        "tyre_bar": 15.1
+      }
+    }
+  ]
+}

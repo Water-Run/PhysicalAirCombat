@@ -326,7 +326,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
     if label in ["gear swing","hinged door","oleo","upright fork","bogie hinge","torque link","wheel","forward leaf","inner leaf","runway lens","canopy hinge","ejection seat","crew member","antenna","tracking head","flap","leading edge",
             "aileron","stabilator","tail carrier","rudder","airbrake","dorsal brake","roll spoiler","brake cylinder","brake piston","inlet cowl","intake ramp","louvre",
             "lamp","beacon","station","dry adapter","tank adapter","tank latch","store","sliding door","variable nozzle","sweep hinge","propeller","front fan","intake cone",
-            "droop nose"] or node.get_meta("followsWing",false):
+            "droop nose","engine gauge","hood stay"] or node.get_meta("followsWing",false):
         var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
         actuators.append({"node":node,"label":label,"part":part,"side":side,"axis":axis.normalized(),
             "engine":engine,"slot":int(node.get_meta("slot",0)),"base":node.transform,
@@ -632,7 +632,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.visible=not broken.has(part) and _tip_attached(side)
             "gear swing":
                 node.visible=true
-                if parts.size()>35:node.position.y=base.origin.y+(float(travel_parts[2]) if travel_parts.size()==4 else 0.)
+                node.position.y=base.origin.y+(float(travel_parts[2]) if travel_parts.size()==4 else 0.)
                 var pitch:=float(k[0]) if not k.is_empty() else lift*((-1.55 if mig else 1.53) if part==13 else (1.54 if mig else .28))
                 var roll:=float(k[1]) if not k.is_empty() else (0. if mig or part==13 else -side*lift*1.4)
                 node.basis=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
@@ -648,7 +648,12 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                         # The exported scene can be parked with gear down.
                         # Measure unseating from the closed pin, not that pose.
                         node.position.y=float(guide_.closed_y)-float(guide_.unseat_m)*minf(1.,ratio/.14)
-                        node.rotation.z=signf(door_angle)*float(guide_.open_rad)*maxf(0.,(ratio-.14)/.86)
+                        var stroke:=door_angle*float(guide_.get("door_sign",1.))
+                        var angle:=signf(stroke)*float(guide_.open_rad)*maxf(0.,(ratio-.14)/.86)
+                        if guide_.has("door_axis"):
+                            node.basis=Basis(vec(guide_.door_axis).normalized(),angle)
+                        else:
+                            node.rotation.z=angle
             "inner leaf","forward leaf":
                 var leaf:=float(k[5]) if not k.is_empty() else 1.41*smoothstep(0.,.154,travel)*smoothstep(0.,.143,1.-travel)
                 node.rotation.z=leaf*side*(-1. if action.label=="inner leaf" else 1.)
@@ -698,13 +703,21 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.rotation.x=float(linkage.role)*acos(clampf(height/(2.*action.extension),-1.,1.))
             "wheel":
                 var turn:float=-(spin[leg] if leg>=0 and leg<spin.size() else 0.)
-                if parts.size()>35:
+                if parts.size()>35 or node.has_meta("leg"):
                     # Keep the loaded radius vertical in the axle frame while
                     # the tread turns. Older poses have no radial deflection.
                     var ratio:=1.-float(travel_parts[1])/float(travel_parts[3]) if travel_parts.size()==4 and float(travel_parts[3])>0. else 1.
                     node.basis=Basis.from_scale(Vector3(1.,ratio,1.))*Basis(Vector3.RIGHT,turn)
                 else:node.rotation.x=turn
             "canopy hinge":PILOT_VIEW.cover_pose(node,base,p)
+            "hood stay":
+                # The guide and cap have already moved. Express the fixed
+                # anchor point in the moving frame to retain both bearings.
+                var stay:Dictionary=node.get_meta("motion")
+                var root_pin:Vector3=node.get_parent().transform.affine_inverse()*vec(stay.foot)
+                var socket:=vec(stay.eye)
+                node.position=root_pin if stay.sleeve else socket
+                node.basis=Basis(Quaternion(Vector3.UP,socket.direction_to(root_pin)))
             "ejection seat":node.visible=not escape.get("launched",false)
             "crew member":node.visible=not escape.get("launched",false)
             "antenna":
@@ -744,6 +757,19 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 node.rotation.x=lerpf(.025,action.extension,ramp)
             "louvre":
                 node.rotation.x=p.intake[action.engine][3][action.slot] if p.has("intake") else (power[0]*.65 if gear>.95 else 0.)
+            "engine gauge":
+                # The exterior F.6 gauges are driven by this aircraft, including
+                # when it is a companion or a replay is scrubbed backwards.
+                var gauge:Dictionary=node.get_meta("motion")
+                var value:=0.
+                match int(gauge.kind):
+                    0:value=float(power[0])*100.
+                    1:value=float(power[11]) if power.size()>11 else 0.
+                    2:value=float(power[5])*.0022046226 if power.size()>5 else 0.
+                    3:value=sqrt(maxf(0.,2.*float(p.get("qbar",0.))/1.225))*1.943844
+                    4:value=float(p.position[2])/304.8
+                    5:value=Vector2(p.velocity[0],p.velocity[2]).length()*1.943844
+                node.rotation.z=lerpf(.75*PI,-.75*PI,clampf(value/float(gauge.full),0.,1.))
             "variable nozzle":
                 # Keep the fixed end of the petals seated on the duct. The
                 # shader rotates the outlet edges about this attachment ring.

@@ -15,6 +15,7 @@ import {Eagle} from "./eagle";
 import {Boeing} from "./boeing";
 import {Badger,BadgerCockpit} from "./badger";
 import {Stratofortress} from "./strato";
+import {Lightning} from "./lightning";
 import {Model as A340} from "./fleet/A340-313";
 import {Trident} from "./trident";
 import {Tupolev} from "./tupolev";
@@ -213,7 +214,7 @@ export function bakeSelected(entries:string[]) {
     const cabin=new ShenyangCockpit();
     bake("J-8I.pit",cabin.root,[],[0,0,0]);
   }
-  for(const [id,Liner] of [["Trident-1E",Trident],["Tu-154",Tupolev],["A340-313",A340],["B-52H",Stratofortress]] as const){
+  for(const [id,Liner] of [["Trident-1E",Trident],["Tu-154",Tupolev],["A340-313",A340],["B-52H",Stratofortress],["Lightning-F6",Lightning]] as const){
     if(entries.length&&!entries.includes(id))continue;
     const liner=new Liner();
     const pose=parked();

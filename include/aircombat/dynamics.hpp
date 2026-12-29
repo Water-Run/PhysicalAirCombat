@@ -51,6 +51,9 @@ struct EngineFit {
     int blades=0;
     double ratio=1.;
     int sense=1;
+    // Buried engine casing in metres (front, rear, radius). The nozzle
+    // station alone cannot locate the staggered cores of a tandem pair.
+    std::array<double,3> casing{};
 };
 
 // Material coordinates are shared with the asset compiler. Each rib goes

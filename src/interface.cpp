@@ -411,7 +411,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"externalLeakKgS",rounded(leak_kg_s,1.e5)},{"storesCd",rounded(v.drag(a.spec),1.e8)},
         {"flex",{mode(flex.wing[0]),mode(flex.wing[1])}},{"tailFlex",rounded(flex.tail_m)}
     };
-    if(a.spec.leg_count>3){
+    if(strut_instrumented(a.spec)){
         // The peer rig and ACR require the same piston, tyre and end-buffer
         // movement as the local view, even when no instruments are requested.
         auto& struts=result["strutMotion"]=json::array();
@@ -727,7 +727,7 @@ void flight_readings(json& frame,World& w,int id){
         wind_across(w.mission,a.geo(),w.time(),a.frame(),a.spec.span_m,a.spec.length_m);
     auto& state=frame["state"];
     if(a.surface_work.part>=0)state["surfaceWork"]=surface_meter(a.surface_work);
-    if(a.spec.leg_count>3 && a.end!=End::shattered){
+    if(strut_instrumented(a.spec) && a.end!=End::shattered){
         auto& groups=state["tyres"]=json::array();
         auto& struts=state["struts"]=json::array();
         for(int i=0;i<a.spec.leg_count;++i){

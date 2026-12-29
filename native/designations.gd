@@ -118,7 +118,7 @@ const LOCAL:={
 # Only the characters used in this catalogue. Keep Taiwan-specific names intact.
 const TRADITIONAL:="诺罗麦纳达苏图扬飞业厂阳滨汉翔东维尔克洛歼强轰电闪进机优号国鹰鲨战点鱼龙鸟经云响环蚜雳罐猫黄盗枪骑侧卫挞猎装摊獾产层喷气垒级舰涡订贝长须鲸车温制费韦鲁动"
 const HANT:="諾羅麥納達蘇圖揚飛業廠陽濱漢翔東維爾克洛殲強轟電閃進機優號國鷹鯊戰點魚龍鳥經雲響環蚜靂罐貓黃盜槍騎側衛撻獵裝攤獾產層噴氣壘級艦渦訂貝長鬚鯨車溫製費韋魯動"
-const NICKNAMES:={"B-52H":"同温层堡垒 同溫層堡壘 B52 60-0024 60 024 Barksdale", "H-6N":"轰六 轰6N 轰-6N 轟六 轟-6N 西安 55334 受油管","J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
+const NICKNAMES:={"Lightning-F6":"英国电气 英國電氣 閃電 F6 XR728 布伦廷索普 RAF", "B-52H":"同温层堡垒 同溫層堡壘 B52 60-0024 60 024 Barksdale", "H-6N":"轰六 轰6N 轰-6N 轟六 轟-6N 西安 55334 受油管","J-8I":"歼八 歼8A 殲八 歼8Ⅰ","Trident-1E":"HS121 HS.121 三叉戟 256","J-7G":"歼七 歼七G 殲七","J-12":"歼十二 殲十二","J-10A":"歼十 殲十 J10 J-10 猛龙 猛龍 Firebird 成都 猛龍 Vigorous Dragon","F-15C":"F15 麦道",
     "B737-800":"波音 七三七 738 B738","MiG-29A":"米格29A 米格二十九 МиГ-29А 9-12","MiG-29M":"米格29M МиГ-29М 9-15","F-CK-1A":"IDF 經國號 经国号 汉翔 漢翔 1435","TC-1":"TC-I 天剑一型 天劍一型","TC-2":"TC-II 天剑二型 天劍二型"}
 static var builders:Dictionary={}
 static var terms:Dictionary={}
@@ -194,9 +194,9 @@ static func full_name(id:String,fallback:="")->String:
     return builder+" "+model
 
 static func engine_name(id:String)->String:
-    var english:String={"AL31FN":"AL-31FN","Spey511-5":"Rolls-Royce Spey 511-5 (RB.163-25)"}.get(id,id)
+    var english:String={"Avon301R":"Rolls-Royce Avon 301R","AL31FN":"AL-31FN","Spey511-5":"Rolls-Royce Spey 511-5 (RB.163-25)"}.get(id,id)
     if not localized or not locale.begins_with("zh"):return english
-    var chinese:String={"WP13F":"涡喷-13F","WP6B":"涡喷-6B","WP7B":"涡喷-7 系列（WP7B）",
+    var chinese:String={"Avon301R":"罗尔斯·罗伊斯 埃文 301R","WP13F":"涡喷-13F","WP6B":"涡喷-6B","WP7B":"涡喷-7 系列（WP7B）",
         "Spey511-5":"罗尔斯·罗伊斯 斯贝 511-5（RB.163-25）"}.get(id,english)
     return _translate(chinese,locale)
 

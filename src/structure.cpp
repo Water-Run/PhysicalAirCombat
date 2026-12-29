@@ -269,7 +269,10 @@ Structure::Structure(const Airframe& a):spec_(a) {
         const bool aft_case=a.id=="F-20" || a.id=="J-8I";
         const int support=rear_trijet?Tail:pod?(x>a.plan.ribs[a.plan.division].span?WingL:RootL)+(mount.x>0.):
             (aft_case?Tail:Keel);
-        module(engine_part(i),support,{mount.x,mount.y,center},{radius,radius,depth});
+        if(!pod && fit.casing[2]>0.){
+            const auto [front,rear,r]=fit.casing;
+            module(engine_part(i),support,{mount.x,mount.y,.5*(front+rear)},{r,r,.5*(rear-front)});
+        }else module(engine_part(i),support,{mount.x,mount.y,center},{radius,radius,depth});
         parts_[engine_part(i)].internal_engine=!pod && fit.type==PropulsionType::jet;
     }
     double allocated=0;

@@ -375,8 +375,31 @@ struct Dynamics::Impl {
                 wheel->SetStrutConnected(a.strut_connected[i]);
                 if(!leg)continue;
                 const auto& fit=leg->support;
-                const double steering=norm(a.steer)*fit.steer+
+                double steering=norm(a.steer)*fit.steer+
                     std::clamp(a.strut_steer_rad[i],-fit.crosswind,fit.crosswind);
+                if(fit.caster_trail>0.){
+                    // A free caster follows the local ground track, including
+                    // rotation of the airframe about the CG. Integrate the
+                    // trailing contact in closed form to keep alignment
+                    // independent of the physics tick at touchdown speed.
+                    const auto& previous=s.wheels[i];
+                    const double angle=previous.steer_rad;
+                    const auto uvw=exec.GetPropagate()->GetUVW();
+                    const auto motion=Vec{s.q_rad_s,-s.r_rad_s,-s.p_rad_s}.cross(leg->axle-s.mass_center);
+                    const double forward=uvw(1)*foot-motion.z,lateral=uvw(2)*foot+motion.x;
+                    const double speed=std::hypot(forward,lateral);
+                    double target=0.;
+                    if(previous.down && a.strut_connected[i]){
+                        const double track=std::atan2(lateral,forward);
+                        const double slip=std::remainder(track-angle,2.*std::numbers::pi);
+                        const double remaining=2.*std::atan(std::tan(.5*slip)*std::exp(-speed*fixed_dt/fit.caster_trail));
+                        target=angle+slip-remaining;
+                    }
+                    // Mechanical snubbing in deep turns and the unloaded
+                    // centring cam are game fits, not service limits.
+                    const double rate=(previous.down?4.2:2.4)*fixed_dt;
+                    steering=std::clamp(angle+std::clamp(target-angle,-rate,rate),-fit.steer,fit.steer);
+                }
                 wheel->SetSteerAngleDeg(steering*degrees);
                 const int row=k/leg->transverse_count;
                 const double x=tyre_offset(*leg,k%leg->transverse_count);

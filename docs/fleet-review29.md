@@ -86,3 +86,38 @@ godot --path native -s res://tests/strato_views.gd -- strato
 ### B-52H 的选机配乐
 
 原创 Sound 片段《Stratosphere》使用弦乐、拨奏低音、木管与弱音铜管，保留低动态开头。按机队现有流程处理循环接缝、峰值和响度。该曲只在选择 B-52H 的菜单时播放。
+
+## 英国电气闪电 F.6 XR728
+
+### 外形、批次与资料
+
+- AI 陪飞，保留单座座舱外观。[英国皇家空军博物馆](https://www.rafmuseum.org.uk/london/exhibition-items/british-aircraft-corporation-lightning-f6/)与[英国航空航天系统公司](https://www.baesystems.com/heritage/page/english-electric-lightning)记录了 P.1 原型机、F.6 和 1988 年退役节点。XR728 的移交见[保存团队口述](https://www.scalemodellingnow.com/lightnings-live-on)。机身按 [2014 年布伦廷索普实拍](https://commons.wikimedia.org/wiki/File:XR728_at_Bruntingthorpe_(14276213334).jpg)的灰色涂装、圆徽与 JS 尾码绘制。随包照片及其许可见[实拍清单](aircraft-photographs.md)。
+- [F.6 三视图](https://commons.wikimedia.org/wiki/File:BAC_Lightning_F_Mk.6_3-view_line_drawing.svg)用于比对翼形、轮位、腹部油箱和两片斜腹鳍。总长取 16.84 米，包含低置空速管。翼展取 10.62 米。不同资料中的参考面积不一致，升力计算采用 [Aircraft Archive 的 35.31 平方米](https://www.gruppofalchi.com/files/1988--AircraftArchive_Vol-1_PostWarJets.pdf#page=69)。重量、油量、气动极线、惯量和机身内部的具体站位有拟合。
+- [曼斯顿航空博物馆 XR770 展项](https://www.rafmanston.co.uk/visit-us/our-aircraft-and-cockpit-displays/english-electric-lightning/)及[闪电协会 F.6 资料](https://www.lightningassociation.co.uk/f-6)用于同型动力比对。两台埃文 301R 的推力线分列上下，发动机机匣按前后错位放置。下方一号的尾管较长。模型支持独立转速与喷口行程。外部座舱可见的九枚表针读取两台发动机的转速、排温、流量和整机的等效空速、高度、地速。表盘位置、刻度、雷达观察罩和座椅采用外观近似。
+- 机龄演示采用同型 [XS925 在 1987 年退役时的累计时数](https://www.rafmuseum.org.uk/documents/collections/1990-0690-A_LIGHTNING_F.6_XS925.pdf#page=5)，取整为 4,015 小时并标记估算。XR728 单机的飞行时数和该型统一寿命限值均未核实。
+
+### 承载与动作复核
+
+[早期闪电的轮架资料](https://scottbouch.com/rtfm/manufacturer/ee-bac/course-notes/lightning-cn-af-f1-f1a/lightning-cn-af-f1-f1a-s4.pdf#page=5)用于核对收纳方向。[机体课程插图](https://scottbouch.com/rtfm/manufacturer/ee-bac/course-notes/lightning-cn-af-phb/lightning-cn-af-b-s8.pdf#page=5)用于比对后机身上半部的两片减速板。前轮向前进入进气道下方，主轮向外、向后折入薄翼。翼根与外翼共用同一轮舱开口。盖板从原蒙皮切下，法线与涂层连续。前轮按当地接地速度随动，油气支柱压缩量、轮胎压扁量与行程末端缓冲分别传给画面和回放。前轮偏转范围、拖距、轮胎压力、收放轨迹和作动筒均为游戏拟合。
+
+- 以 480 Hz 和相同起始姿态对照 5% 与 100% 内油。重载时三条支柱的峰值反力均较大。正负 0.75 度初始坡度使左右主轮载荷差互换。横风测试单独改变风向和风速，前轮随动角和主轮载荷差增大。另按 8.1 千米起始高度核对两台发动机总流量与燃油余量。五组主机库测试通过。
+- 5,334 帧机械行程复查包含反向开合、舱盖升起、前轮承重偏转和接地。结果含六处轴座与两处复看点。两处均位于左右主轮舱内、外盖板闭合相接的边上。逐帧比对后未见扫入相邻部件，保留复查记录。十向 1,024 像素射线检查无内构外露、收轮漏出、舱门间隙或反面。
+- 独立原生检查覆盖 317 个姿态、2,853 次表针读数、4,438 次转轴相位。舱盖两侧支杆从 0.459 米伸至 0.733 米，伸足后保留约 63 毫米搭接。常规动作检查另采 241 个姿态，几何快速扫描给出 33 组宽泛候选，包含座椅、乘员、表针、舵面和轴承等相接部位。另留 57 个专用视角复查。四个独立试飞镜头见 [lightning.json](../tools/photos/lightning.json)。
+
+### 本地复验
+
+```sh
+python -B tools/aircraft.py
+python -B tools/gear.py
+node tools/bake.mjs Lightning-F6
+python -B tools/skin.py --rays 96 Lightning-F6
+godot --headless --audio-driver Dummy --path native -s res://bake.gd -- Lightning-F6
+godot --headless --audio-driver Dummy --path native -s res://tests/lightning_motion.gd
+godot --headless --audio-driver Dummy --path native -s res://tests/gear_sweep.gd -- --articulation Lightning-F6
+godot --path native -s res://tests/movement.gd -- Lightning-F6
+python -B tools/model_guard.py Lightning-F6
+python -B tools/shell_audit.py --strict --res 1024 Lightning-F6
+python -B tools/crossing.py Lightning-F6 articulation
+python -B tests/test_lightning.py build/libaircombat_host.dll
+godot --path native -s res://tests/lightning_views.gd -- lightning
+```

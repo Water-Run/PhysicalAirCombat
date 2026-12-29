@@ -206,7 +206,7 @@ export function loft(p:T.Object3D,m:Paint,rows:Station[],steps=36,
 // local height (or lateral coordinate on the fin), max full thickness].
 export type Rib=[number,number,number,number,number];
 export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
-                     opts:{vertical?:boolean,incline?:number[],depthUV?:number,chordUV?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number,underside?:(x:number,z:number,y:number)=>number}={}) {
+                     opts:{vertical?:boolean,incline?:number[],depthUV?:number,chordUV?:boolean,pivot?:V,front?:number,rear?:number,uvScale?:number,axis?:[V,V],moving?:boolean,uvMid?:number,uvSpan?:number,openSpan?:[boolean,boolean],underside?:(x:number,z:number,y:number)=>number}={}) {
   const {vertical=false,pivot=[0,0,0],front=0,rear=1,uvScale=1}=opts;
   const steps=[0,.012,.035,.092,.18,.3,.47,.68,.82,.95,1].map(x=>lerp(front,rear,x));
   if(opts.underside) {
@@ -270,7 +270,7 @@ export function foil(p:T.Object3D,m:Paint,ribs:Rib[],side:number,
         // faces. The leading cap points forward, the trailing cap aft.
         if (sign<0 && j && (i===0 || i===cols-1))
           face(a-cols,a,n,n-cols,reverse!==(i===0));
-        if (sign<0 && i && (j===0 || j===ribs.length-1))
+        if (sign<0 && i && ((j===0&&!opts.openSpan?.[0]) || (j===ribs.length-1&&!opts.openSpan?.[1])))
           face(n-cols-1,n-cols,n,n-1,reverse!==(j===0));
       }
     }
