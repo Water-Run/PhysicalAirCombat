@@ -69,7 +69,7 @@ func _scan(node:Node3D) -> void:
     var mat:=str(node.get_meta("surface",""))
     if node is VisualInstance3D:
         node.layers=4
-    if tag.begins_with("switch ") or tag in ["throttle lever","stick pivot","rudder pedal","undercarriage lever","canopy arch","ejection seat",
+    if tag.begins_with("switch ") or tag in ["throttle lever","stick pivot","rudder pedal","undercarriage lever","canopy arch","canopy hinge","ejection seat",
             "trim hat","pitch trim","roll trim","yaw trim","flap selector","control column","control wheel"]:
         moving.append({"label":tag,"node":node,"base":node.transform,
             "key":tag.trim_prefix("switch "),"engine":int(node.get_meta("engine",0))})
@@ -266,9 +266,8 @@ func pose(s:Dictionary,p:Dictionary) -> void:
             "undercarriage lever":
                 var down:float=float(s.gearDown) if s.has("gearDown") else p.gear
                 node.rotation.x=(down-1.)*1.06
-            "canopy arch":
-                node.rotation.x=.72*p.canopy
-                node.visible=not p.get("escape",{}).get("hoodAway",false)
+            "canopy arch","canopy hinge":
+                cover_pose(node,part.base,p)
             "ejection seat":node.visible=not p.get("escape",{}).get("launched",false)
             _:
                 var key:String=part.key
@@ -298,3 +297,14 @@ func pose(s:Dictionary,p:Dictionary) -> void:
         instrument.queue_redraw()
         sheet.render_target_update_mode=SubViewport.UPDATE_ONCE
         drawn=clock
+
+# The external mesh and the pilot's copy use the same guide travel.
+static func cover_pose(node:Node3D,rest:Transform3D,pose_:Dictionary)->void:
+    node.visible=not pose_.get("escape",{}).get("hoodAway",false)
+    var guide:Variant=node.get_meta("motion",{})
+    if guide is Dictionary and guide.has("release_guide"):
+        var axis:Array=guide.release_guide
+        var fraction:=clampf(float(pose_.canopy),0.,1.)
+        node.position=rest.origin+Vector3(axis[0],axis[1],axis[2])*fraction
+        node.rotation.x=float(guide.tilt)*smoothstep(.18,1.,fraction)
+    else:node.rotation.x=float(pose_.canopy)*.72

@@ -95,10 +95,13 @@ export function badgerNose(root:T.Group,p:BadgerPaint,inside:boolean){
   // the same rendered part follows the detached body over the left seat.
   const [x,y,z]=shape.eye;
   const hatch=group(root,"canopy hinge",[x,y+.42,z+.121]);
+  // The hatch unseats above the roof on guides before it tilts.
+  // Rotating around the centre alone pushed the aft lip into the skin.
+  hatch.userData.motion={release_guide:[0,.49,0],tilt:.64};
   const cap=group(hatch,"curved escape hatch",[-x,-y-.42,-z-.121]);
   const outline:[number,number][]=[[-13.086,-.24],[-12.998,-.184],[-12.16,-.174],
     [-12.056,-.236],[-12.064,-.588],[-12.161,-.665],[-12.987,-.669],[-13.086,-.61]];
-  glaze(skin,cap,hullRange,[{outline,rim:.009}],inside?p.console:p.body,p.rubberSeal);
+  glaze(skin,cap,hullRange,[{outline,rim:.0017}],inside?p.console:p.body,p.rubberSeal);
   for(const s of [-1,1]){
     const pin:V=[x+.22*s,y+.315,z-.271];
     rod(cap,p.rim,pin,[pin[0],pin[1]-.033,pin[2]],.013,.009,10);

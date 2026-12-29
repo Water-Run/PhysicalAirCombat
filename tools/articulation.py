@@ -47,6 +47,33 @@ def classify(a, b, legs, linked, frame, points, support=None):
     second = b.node["name"] if b else None
     if b and a.node["part"] == b.node["part"] and linked:
         part = a.node["part"]
+        # A translating wing bearing can be the immediate parent of a
+        # trunnion. Evaluate the pin in the moving frame at the sampled
+        # time and keep any remote interference active.
+        if "gear swing" in (first, second):
+            swing, carrier=(a,b) if first=="gear swing" else (b,a)
+            mount=carrier.node["props"].get("motion",{})
+            if isinstance(mount,dict) and "wing_pin" in mount:
+                xyz=local_points(swing,frame,points)
+                leg=legs[part-13 if part<35 else part-32]
+                motion=leg["retract"]
+                axis=2 if abs(motion["roll_deg"])>abs(motion["pitch_deg"]) else 0
+                distance=np.linalg.norm(np.delete(xyz,axis,1),axis=1)
+                radius=leg["wheel"]["radius"]
+                if abs(xyz[:,axis]).max()<=radius and distance.max()<=.30*radius:
+                    return "joint","moving trunnion pin",int(distance.argmax())
+        if "torque link" in (first,second) and {first,second} & {"oleo","gear swing"}:
+            joint=a if first=="torque link" else b
+            parent=b if first=="torque link" else a
+            if joint.node["parent"]==parent.id:
+                # Compare the scissor arm to its own transverse journal.
+                # The opposite arm, wheel, outer casing and well are still
+                # checked separately rather than excluding the assembly.
+                local=local_points(joint,frame,points)
+                distance=np.linalg.norm(local[:,1:],axis=1)
+                extent=legs[part-13 if part<35 else part-32]["wheel"]["width"]
+                if abs(local[:,0]).max()<=.5*extent and distance.max()<=HINGE:
+                    return "joint","scissor pivot",int(distance.argmax())
         if first in POST | {"wheel"} and second in POST | {"wheel"}:
             leg = legs[part-13 if part < 35 else part-32]
             radius = leg["wheel"]["radius"]

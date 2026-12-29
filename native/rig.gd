@@ -697,9 +697,7 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     var ratio:=1.-float(travel_parts[1])/float(travel_parts[3]) if travel_parts.size()==4 and float(travel_parts[3])>0. else 1.
                     node.basis=Basis.from_scale(Vector3(1.,ratio,1.))*Basis(Vector3.RIGHT,turn)
                 else:node.rotation.x=turn
-            "canopy hinge":
-                node.visible=not escape.get("hoodAway",false)
-                node.rotation.x=p.canopy*.72
+            "canopy hinge":PILOT_VIEW.cover_pose(node,base,p)
             "ejection seat":node.visible=not escape.get("launched",false)
             "crew member":node.visible=not escape.get("launched",false)
             "antenna":

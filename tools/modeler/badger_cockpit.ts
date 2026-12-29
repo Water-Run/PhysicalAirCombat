@@ -204,7 +204,7 @@ export function flightCrew(parent:T.Group,p:BadgerPaint,inside:boolean){
     box(root,p.trim,[side*.99,.671,z-.494],[.141,.097,1.036],.026);
   }
   box(root,p.lining,[0,.381,z+1.95],[1.951,1.737,.066],.027);
-  box(root,p.console,[0,1.374,z+.277],[.717,.117,1.653],.038);
+  box(root,p.console,[0,1.374,z+.277],[.474,.117,1.653],.038);
   for(const [idx,sign] of [-1,1].entries()){
     const lateral=sign*Math.abs(shape.eye[0]);
     const station=group(root,idx===0?"captain":"second pilot",[lateral,0,z]);
@@ -281,15 +281,15 @@ export function flightCrew(parent:T.Group,p:BadgerPaint,inside:boolean){
   const overhead=group(root,"overhead switch rack",[0,1.298,z-.057]);
   overhead.rotation.x=Math.PI*.5;
   for(const [j,label] of ["电源","左发","右发","液压","着陆灯","滑行灯"].entries()){
-    const x=(j-2.5)*.102;
-    caption(overhead,label,[x,.177,.002],.095,.025);
+    const x=(j-2.5)*.074;
+    caption(overhead,label,[x,.177,.002],.067,.022);
     const action=["power","engine0","engine1","hydraulic","landingLights","taxiLights"][j];
     const toggle=group(overhead,"switch "+action,[x,.133,.009]);
     rod(toggle,p.bare,[0,0,0],[0,0,.031],.006,.009,10);
     bulb(toggle,p.pale,[0,0,.033],[.01,.01,.011]);
     for(let i=0;i<7;i++){
       const y=-.078-.065*i;
-      box(overhead,p.black,[x,y,.003],[.073,.044,.012],.006);
+      box(overhead,p.black,[x,y,.003],[.057,.044,.012],.006);
       for(const side of [-1,1]){
         const xx=x+side*.016;
         rod(overhead,p.rim,[xx,y,.009],[xx,y,.015],.011,.009,12);
@@ -298,7 +298,7 @@ export function flightCrew(parent:T.Group,p:BadgerPaint,inside:boolean){
       }
     }
     for(const side of [-1,1]){
-      const a=x+side*.042;
+      const a=x+side*.03;
       rod(overhead,p.steel,[a,.105,.006],[a,.105,.03],.004);
       rod(overhead,p.steel,[a,.149,.006],[a,.149,.03],.004);
       rod(overhead,p.steel,[a,.105,.03],[a,.149,.03],.004);
