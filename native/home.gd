@@ -548,12 +548,12 @@ const PREFS:=[
     ["language","界面","语言与命名","机型 型号 别名 代号 中文 英语 北约 华约 本国 猛龙 支点 language name NATO"],
     ["appearance","界面","外观","主题色 深浅色 系统 日出日落 IBM 蓝 深色 浅色 皮肤 theme color"],
     ["labels","界面","标记与信息","标签 其他飞机 传感器航迹 仅显示 敌我 距离 屏外 提示 消息 本机 marker labels"],
-    ["media","设备","画面与声音","视场角 画质 分辨率 渲染比例 TAA 体积云 抗锯齿 操纵轴 振动 触屏 陀螺仪 音量 音乐 音效 提示音 声场 FOV audio"],
+    ["media","设备","视听","画面与声音 画面和声音 视场角 画质 分辨率 渲染比例 TAA 体积云 抗锯齿 操纵轴 振动 触屏 陀螺仪 音量 音乐 音效 提示音 声场 FOV audio"],
     ["physics","飞行","机体与机组","过载 耐受 无限 健康 寿命 飞行员 可靠性 时间速率 辅助 随机 故障 疲劳 环境 初始状态 physics"],
     ["agent","智能体","LLM 与智能体","LLM AI 大模型 API Key Base URL DeepSeek OpenAI Claude Anthropic Gemini Ollama DSH 内核 多模态 视觉 识图 截屏 智能体 助手 agent"]]
 const SETTING_ITEMS:=[
     ["view:view","界面","视角与界面 · 进入飞行时的镜头","F1 F2 F3 默认镜头 视角 camera view"],
-    ["view:units","界面","视角与界面 · 飞行信息条单位","公制 英制 跟随机型 unit"],
+    ["view:units","界面","视角与界面 · 速度与信息条单位","公制 英制 跟随机型 unit"],
     ["view:all_vision","界面","视角与界面 · 红视和黑视","黑视 红视 第一人称 全部视角 blackout redout"],
     ["view:view_strip","界面","视角与界面 · 底部飞行信息条","信息条 HUD strip Ctrl+Shift+I"],
     ["view:observe_objects","界面","视角与界面 · 观察离架挂载","离架 导弹 观察主体 observer"],
@@ -583,19 +583,19 @@ const SETTING_ITEMS:=[
     ["labels/2:feedback_view","界面","标记与信息 · 通知视角","左上 仅机外 全部 关闭"],
     ["labels/2:feedback_life","界面","标记与信息 · 停留时间","2秒 4秒 6秒 10秒"],
     ["labels/2:strip_fields","界面","标记与信息 · 底部信息条内容","表速 真空速 马赫 海拔 迎角 过载 燃油"],
-    ["media:quality","设备","画面与声音 · 画面质量","移动端 性能 高画质 精细体积云 quality"],
-    ["media:resolution","设备","画面与声音 · 三维渲染比例","分辨率 缩放 67 80 90 100 115"],
-    ["media:frame_limit","设备","画面与声音 · 帧率上限","不限帧 帧率锁定 开放 FPS frame limit"],
-    ["media:vsync","设备","画面与声音 · 垂直同步","刷新率 撕裂 垂直同步 vsync"],
-    ["media:taa","设备","画面与声音 · 时间抗锯齿","TAA 模糊 抗锯齿"],
-    ["media:axes","设备","画面与声音 · 显示操纵轴","操纵轴 Alt+X axes"],
-    ["media:head_motion","设备","画面与声音 · 座舱振动与过载位移","振动 晃动 过载位移"],
-    ["media:gyro","设备","画面与声音 · 陀螺仪操纵","陀螺仪 倾斜"],
-    ["media:touch","设备","画面与声音 · 触屏控制面板","触屏 虚拟按键"],
-    ["media:fov","设备","画面与声音 · 座舱垂直视场角","FOV 视场角 52 58 64 70 78"],
-    ["media:volume","设备","画面与声音 · 模拟声场音量","音量 静音 volume"],
-    ["media:bgm","设备","画面与声音 · 主题音乐","音乐 bgm"],
-    ["media:ui_gain","设备","画面与声音 · 界面提示音","提示音 UI音效"],
+    ["media:quality","设备","视听 · 画面质量","移动端 性能 高画质 精细体积云 quality"],
+    ["media:resolution","设备","视听 · 三维渲染比例","分辨率 缩放 67 80 90 100 115"],
+    ["media:frame_limit","设备","视听 · 帧率上限","不限帧 帧率锁定 开放 FPS frame limit"],
+    ["media:vsync","设备","视听 · 垂直同步","刷新率 撕裂 垂直同步 vsync"],
+    ["media:taa","设备","视听 · 时间抗锯齿","TAA 模糊 抗锯齿"],
+    ["media:axes","设备","视听 · 显示操纵轴","操纵轴 Alt+X axes"],
+    ["media:head_motion","设备","视听 · 座舱振动与过载位移","振动 晃动 过载位移"],
+    ["media:gyro","设备","视听 · 陀螺仪操纵","陀螺仪 倾斜"],
+    ["media:touch","设备","视听 · 触屏控制面板","触屏 虚拟按键"],
+    ["media:fov","设备","视听 · 座舱垂直视场角","FOV 视场角 52 58 64 70 78"],
+    ["media:volume","设备","视听 · 模拟声场音量","音量 静音 volume"],
+    ["media:bgm","设备","视听 · 主题音乐","音乐 bgm"],
+    ["media:ui_gain","设备","视听 · 界面提示音","提示音 UI音效"],
     ["physics:pilotTolerance","飞行","机体与机组 · 飞行员过载耐受","G力 过载 无限 耐受 昏迷 tolerance"],
     ["physics:assistLevel","飞行","机体与机组 · 键鼠飞行辅助","直接操纵 增稳 过载保护 assist"],
     ["physics:wearMode","飞行","机体与机组 · 机体初始状态","手动 随机 临近退役 wear"],
@@ -817,7 +817,7 @@ func _media()->void:
     var x:=60.
     var w:=side-120.
     var half:=(w-16.)*.5
-    _title("画面与声音",x,93.,w)
+    _title("视听",x,93.,w)
     _field_title("画面质量",x,151.,half)
     _focus_mark("quality",x,151.,half,74.)
     C.field(page,["移动端","性能","高画质","精细体积云"],int(preferences.quality),x,180.,half,43.,
@@ -1438,7 +1438,7 @@ func _view_settings()->void:
         _physics_options(x,width)
         return
     _field_title("进入飞行时的镜头",x,190.,third)
-    _field_title("飞行信息条单位",x+third+12.,190.,third)
+    _field_title("速度与信息条单位",x+third+12.,190.,third)
     _field_title("红视和黑视",x+2.*(third+12.),190.,third)
     _focus_mark("view",x,190.,third,76.)
     _focus_mark("units",x+third+12.,190.,third,76.)
