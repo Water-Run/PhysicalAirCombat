@@ -26,12 +26,16 @@ namespace godot {
 class FlightRuntime final : public RefCounted {
     GDCLASS(FlightRuntime, RefCounted)
 public:
+    bool clipboard_has_bitmap() const {return pac_clipboard::has_bitmap();}
+    Ref<Image> clipboard_bitmap() const {return pac_clipboard::bitmap();}
     PackedStringArray clipboard_files() const { return pac_clipboard::files(); }
 private:
     void* session = nullptr;
 protected:
     static void _bind_methods() {
         ClassDB::bind_method(D_METHOD("open","data_root"), &FlightRuntime::open);
+        ClassDB::bind_method(D_METHOD("clipboard_has_bitmap"), &FlightRuntime::clipboard_has_bitmap);
+        ClassDB::bind_method(D_METHOD("clipboard_bitmap"), &FlightRuntime::clipboard_bitmap);
         ClassDB::bind_method(D_METHOD("clipboard_files"), &FlightRuntime::clipboard_files);
         ClassDB::bind_method(D_METHOD("exchange","payload"), &FlightRuntime::exchange);
         ClassDB::bind_method(D_METHOD("recorded_frame","payload"),&FlightRuntime::recorded_frame);

@@ -54,6 +54,20 @@ func run()->void:
     check(panel.pending_images.size()==2,"pending images")
     check(not panel._paste_objects(PackedStringArray(),null),"ordinary text")
     check(host.session.events.is_empty(),"paste must not send")
+    var full:=Image.create(3200,2000,false,Image.FORMAT_RGB8)
+    full.fill(Color("5c89b3"))
+    panel._paste_bitmap(full)
+    panel._paste_bitmap(full)
+    var cycles:=0
+    while panel._reading_bitmap and cycles<2000:
+        await process_frame
+        cycles+=1
+    check(not panel._reading_bitmap and cycles>0,"bitmap did not yield to the event loop")
+    check(panel.pending_images.size()==3 and panel.pending_images.back().width==1280,"one pending image per paste")
+    check(host.session.events.is_empty(),"async paste must not send")
+    var preview:=host.session.load_attachment_texture(panel.pending_images.back())
+    check(preview!=null and preview.get_width()<=336 and preview.get_height()<=192,"cached preview")
+    print("Screenshot paste 3200 x 2000, responsive frames ",cycles)
     panel._on_dsh_event("step/start",{"stepIndex":2,"maxSteps":8})
     panel._turn_bar(0.,540.)
     var begin:=panel._turn_start

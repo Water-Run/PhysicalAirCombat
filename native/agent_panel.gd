@@ -81,7 +81,8 @@ class Composer extends TextEdit:
 		if not has_focus() or not is_visible_in_tree() or not event is InputEventKey:return
 		if not event.pressed or event.echo or event.keycode!=KEY_V:return
 		if event.is_command_or_control_pressed() and not event.alt_pressed and not event.shift_pressed:
-			if intercept.is_valid() and intercept.call():get_viewport().set_input_as_handled()
+			var view:=get_viewport()
+			if intercept.is_valid() and intercept.call():view.set_input_as_handled()
 
 var _input: TextEdit
 var _send_btn: Button
@@ -1140,15 +1141,68 @@ func _scroll_to_bottom() -> void:
 
 # --- User actions ---
 
+# Only the worker owns these image resources. It never reads a live
+# session or a Control. Decode and encode outside the input callback.
+class BitmapJob extends RefCounted:
+	var result:Dictionary={}
+	var preview:Image
+	var source:Image
+	var qa:=false
+	func run()->void:
+		if source==null:
+			var reader:RefCounted=ClassDB.instantiate("FlightRuntime")
+			source=reader.call("clipboard_bitmap")
+		if source==null or source.is_empty():return
+		var store:=preload("res://dsh/dsh_session.gd").new()
+		store.qa_mode=qa
+		result=store.store_image(source,"clipboard")
+		if result.is_empty():return
+		var extent:=source.get_size()
+		var factor:=minf(336./extent.x,192./extent.y)
+		if factor<1.:source.resize(maxi(1,roundi(extent.x*factor)),maxi(1,roundi(extent.y*factor)),Image.INTERPOLATE_BILINEAR)
+		preview=source
+
+var _reading_bitmap:=false
+
+func _paste_bitmap(image:Image=null)->void:
+	if _reading_bitmap:return
+	if pending_images.size()>=_image_limit():
+		status_text="最多 %d 张，请先移除一张或修改图片上限"%_image_limit()
+		if is_instance_valid(_status_lbl):_status_lbl.text=status_text
+		return
+	_reading_bitmap=true
+	var destination=dsh.session
+	var token:String=destination.session_id
+	var service:=_draft_service
+	var job:=BitmapJob.new()
+	job.source=image
+	job.qa=destination.qa_mode
+	if is_instance_valid(_status_lbl):_status_lbl.text="正在读取截图…"
+	var handle:=WorkerThreadPool.add_task(job.run,false,"PAC clipboard bitmap")
+	# Always return through the input loop, even for a tiny image.
+	await get_tree().process_frame
+	while not WorkerThreadPool.is_task_completed(handle):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(handle)
+	_reading_bitmap=false
+	if not is_instance_valid(dsh) or dsh.session!=destination or destination.session_id!=token or service!=_draft_service:return
+	if job.preview!=null:destination.cache_preview(job.result,job.preview)
+	add_image_attachment(job.result)
+
 func _paste_clipboard()->bool:
 	if dsh==null or (history_open and size.x<725.) or is_dialog_open_for_paste():return false
 	var paths:=PackedStringArray()
 	if OS.get_name()=="Windows" and ClassDB.class_has_method("FlightRuntime","clipboard_files"):
 		var bridge:RefCounted=ClassDB.instantiate("FlightRuntime")
+		if bridge.has_method("clipboard_has_bitmap") and bridge.call("clipboard_has_bitmap"):
+			_paste_bitmap()
+			return true
 		paths=bridge.call("clipboard_files")
 	if paths.is_empty() and DisplayServer.clipboard_has_image():
 		var image:=DisplayServer.clipboard_get_image()
-		if image!=null and not image.is_empty():return _paste_objects(paths,image)
+		if image!=null and not image.is_empty():
+			_paste_bitmap(image)
+			return true
 	if paths.is_empty():
 		var value:=DisplayServer.clipboard_get().strip_edges()
 		if value.begins_with("file://"):
@@ -1210,7 +1264,7 @@ func _paste_objects(paths:PackedStringArray,image:Image)->bool:
 		# File text is visible and editable before the user sends it.
 		_input.insert_text_at_caret("\n["+path.get_file()+"]\n"+body+"\n")
 	status_text="%d 个项目未读入，请检查格式、图片上限或文本大小（合计 64 KiB）"%skipped if skipped else ""
-	_rebuild()
+	_rebuild.call_deferred()
 	return true
 
 func _on_composer_input(e: InputEvent) -> void:
@@ -1220,6 +1274,7 @@ func _on_composer_input(e: InputEvent) -> void:
 			_do_send()
 
 func _do_send() -> void:
+	if _reading_bitmap:return
 	if dsh == null or dsh.loop.is_running():
 		return
 	var text := _input.text.strip_edges() if is_instance_valid(_input) else ""

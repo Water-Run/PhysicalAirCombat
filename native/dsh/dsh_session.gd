@@ -348,6 +348,12 @@ func _attachment_bytes(block: Dictionary) -> PackedByteArray:
 		return PackedByteArray()
 	return bytes
 
+func cache_preview(block: Dictionary, preview:Image) -> void:
+	var key:=str(block.get("attachmentId",""))
+	if key.is_empty() or preview.is_empty() or _thumbnails.has(key):return
+	if _thumbnails.size()>=THUMB_LIMIT:_thumbnails.erase(_thumbnails.keys()[0])
+	_thumbnails[key]=ImageTexture.create_from_image(preview)
+
 func load_attachment_texture(block: Dictionary, full_size: bool = false) -> ImageTexture:
 	var key := str(block.get("attachmentId", ""))
 	if not full_size and _thumbnails.has(key):
