@@ -8,13 +8,13 @@
 
 | 选择 | 编号与位置 | 修改范围与代码入口 | 做完怎样检查 |
 | --- | --- | --- | --- |
-| [ ] 01 | U991、U1091　手册 → 发动机 → 试听 | `native/equipment_manual.gd` 的 `_more_audio`、`_play_audio` 和恢复按钮逻辑。试听、停止两态共用一套图标和文字间距，宽度按实际译文测量。窄时只留居中图标和完整提示。 | 试听 → 停止 → 再试听 → 切词条。喇叭、暂停图标均不压字，工况说明不盖住按钮，离开无残音。独立调参另见 09。 |
-| [ ] 02 | U1127　智能体 → 附件卡 | `native/agent_panel.gd` 的 `_build_attachment_strip` 和 `_compact_btn_pad`。主线已改用关闭图标和窄内边距，先复验，仍看不清再修改。 | 放两张本地测试图，检查常态、悬浮、按下、禁用及深浅主题。× 可见，移除一张后另一张和输入草稿还在。不要发送消息。 |
-| [ ] 03 | U1142　图 1，Wiki 机型页 | `native/aircraft_guide.gd`、`native/wiki_model.gd`。仅 Wiki 四个快捷项改成 **标准、透明结构、白模、几何面**，按当前模式 ID 对应 `0,5,1,2`。按钮、提示、选中与恢复用同一映射。 | 逐个切换看实际模型，进关联词条再返回。开始页原四项和飞行中 / 键菜单保持原有行为。 |
-| [ ] 04 | U1144　图 3，配置 → 挂载与燃油 | `native/home.gd::_configure`、`native/liveries.gd::choices`。左边机型、右边涂装。取消单涂装时隐藏下拉框的分支，保留 `AirframeLivery` 和按机型保存的选择。 | 单涂装也能点开且只有一项。用多涂装机切换、换机再返回、读模板，核对实际涂装。保留 AI 驾驶限制。 |
-| [ ] 05 | U1147　图 6，开始页左上摘要 | `native/home.gd` 中 `FlightCover` 旁的地点摘要，核对 `native/main.gd::_station_view`。显示当前计划起点的纬度、经度与方向，保留机场、跑道、天气和时间。 | 切机场、跑道、地图选点，再取消一次选点。对照航图读数，不能显示上一个点或观察相机的位置。 |
+| [x] 01 | U991、U1091　手册 → 发动机 → 试听 | `native/equipment_manual.gd` 的 `_more_audio`、`_play_audio` 和恢复按钮逻辑。试听、停止两态共用一套图标和文字间距，宽度按实际译文测量。窄时只留居中图标和完整提示。 | 试听 → 停止 → 再试听 → 切词条。喇叭、暂停图标均不压字，工况说明不盖住按钮，离开无残音。独立调参另见 09。 |
+| [x] 02 | U1127　智能体 → 附件卡 | `native/agent_panel.gd` 的 `_build_attachment_strip` 和 `_compact_btn_pad`。主线已改用关闭图标和窄内边距，先复验，仍看不清再修改。 | 放两张本地测试图，检查常态、悬浮、按下、禁用及深浅主题。× 可见，移除一张后另一张和输入草稿还在。不要发送消息。 |
+| [x] 03 | U1142　图 1，Wiki 机型页 | `native/aircraft_guide.gd`、`native/wiki_model.gd`。仅 Wiki 四个快捷项改成 **标准、透明结构、白模、几何面**，按当前模式 ID 对应 `0,5,1,2`。按钮、提示、选中与恢复用同一映射。 | 逐个切换看实际模型，进关联词条再返回。开始页原四项和飞行中 / 键菜单保持原有行为。 |
+| [x] 04 | U1144　图 3，配置 → 挂载与燃油 | `native/home.gd::_configure`、`native/liveries.gd::choices`。左边机型、右边涂装。取消单涂装时隐藏下拉框的分支，保留 `AirframeLivery` 和按机型保存的选择。 | 单涂装也能点开且只有一项。用多涂装机切换、换机再返回、读模板，核对实际涂装。保留 AI 驾驶限制。 |
+| [x] 05 | U1147　图 6，开始页左上摘要 | `native/home.gd` 中 `FlightCover` 旁的地点摘要，核对 `native/main.gd::_station_view`。显示当前计划起点的纬度、经度与方向，保留机场、跑道、天气和时间。 | 切机场、跑道、地图选点，再取消一次选点。对照航图读数，不能显示上一个点或观察相机的位置。 |
 | [ ] 06 | U1152　图 10，左上厂商标识 | `native/module_card.gd` 的 `NAMES.maker(choice)`、`native/designations.gd`。用制造商 Logo 替换厂商名前的短线，按飞机制造商匹配，保持比例。缺少可用素材时保留厂商名并列出缺图项。 | 波音机型、另一制造商、无图机型连续切换，不串图、不挤压工具栏。核对深浅背景。仅接入来源与使用权限明确的素材。 |
-| [ ] 07 | U1148　图 7，组件 → 查看视角下方 | `native/home.gd::_hangar` 与 `_inspection`。把四项下拉改成单行七个图标，覆盖标准、白模、几何面、热分布、气动载荷、透明结构、材料应力。保留上方外观、座舱、仪表与视角控制。 | 逐个点按，检查图标提示、选中态、键盘焦点和渲染结果。窄屏仍为单行，不盖住返回按钮。 |
+| [x] 07 | U1148　图 7，组件 → 查看视角下方 | `native/home.gd::_hangar` 与 `_inspection`。把四项下拉改成单行七个图标，覆盖标准、白模、几何面、热分布、气动载荷、透明结构、材料应力。保留上方外观、座舱、仪表与视角控制。 | 逐个点按，检查图标提示、选中态、键盘焦点和渲染结果。窄屏仍为单行，不盖住返回按钮。 |
 | [ ] 08 | U977　共用布局回归 | 对上述页面检查长译文、图标留白、点击区域、焦点、缩放和返回状态，复用 `native/carbon.gd` 与现有翻译表。 | 建议 1280 × 720、常用桌面宽度和高 DPI 各测一次，至少覆盖中文、英文和一种长译文。每项附改前、改后同尺寸截图。 |
 
 **特别注意**　`native/rig.gd` 的 `STATIC_MODES` 目前被 Wiki、开始页和组件共同使用。03 与 07 要分开定义允许的模式。07 还要核对 `_inspection` 里的四项限制。不能只替换标签，或全局更改数组导致其他页面错位。
@@ -37,3 +37,18 @@
 ## 每项交接格式
 
 复制一行给执行者即可。回填需求编号、改动文件、复现路径、实测尺寸和语言、截图、通过项与剩余问题。入口可参考 `native/tests/home_display.gd`、`native/tests/workflow.gd` 的 `--livery-plan-qa` 和 `native/tests/agent_paste.gd`。既有测试没有覆盖的新交互要单独演示。未核验的任务保持未勾选。
+
+## 本轮执行回填（主线开发，未打包发布）
+
+以下勾选均为开发主线验收结果，**尚未进入已发试玩包**。测试使用隔离 `APPDATA` 与 `--offline`，未改动用户个人配置。多涂装截图所需 `.livery-*.res` 在本机经 `node tools/bake.mjs` → `tools/skin.py` → `res://bake.gd` 生成到本地被忽略目录后实测；`carried_stores.gd` 所需本地缺失机体与 store 模型同样仅本地补烘。
+
+- **01（U991 试听重叠，U1091 部分）**：改动 `native/equipment_manual.gd`（先设文本再 `C.skin` 以使用非 Icon 样式，两态译文实测同宽与同 `h_separation`，窄宽回退居中纯图标并把完整动作与工况放进提示；工况标签省略号截断且不碰按钮），新增 `native/tests/engine_audition_ui.gd`。命令：`godot --headless --path native --audio-driver Dummy -s res://tests/engine_audition_ui.gd`（隔离 `APPDATA`，下同）。尺寸与语言：1600×900、1280×720、1024×720 及 480/420/360 窄页宽，`zh_CN`、`zh_TW`、`en`、`fr`、`ru`；播放→停止→再播放→阅读视图/切词条/离开树均无残音，图标与文字矩形不重叠。退出码 0、Errors 0（渲染模式亦 0 错并保存宽屏、窄宽、英/法截图，存于本机 `local/ui-work/audio/`）。`--equipment-qa` 亦通过（18 外形、0 错误）。**剩余**：独立试听调参弹窗和转速/进气对声源的调节属于 09 / U1091，未完成，故 CSV 中 U1091 保持 `进行中`。
+- **02（U1127）**：仅复验，主线 `fa492861` 已满足要求，未改 `native/agent_panel.gd`。新增 `native/tests/attachment_strip_ui.gd`（离线假会话与本地生成 PNG，禁止发送）。离线 726 项与渲染模式 1062 项全部 0 错，`agent_paste.gd` 通过。实测 `content_scale_factor` 1.0/1.5/2.0（按钮 29×26 逻辑像素，屏幕 29×26 / 43.5×39 / 58×52 px）；深浅主题常态/悬浮/按下/禁用最小对比度 4.31（渲染像素）与 4.44（主题），× 图标居中清晰；真实鼠标点击移除一张后另一张和输入草稿保留，发送计数为 0。截图在本机 `local/ui-work/attachment/`。**限制**：缩放用窗口 `content_scale_factor` 模拟，未改物理显示器系统 DPI；发送过程中产品本身不禁用移除按钮（禁用态直接设置检查）。
+- **03、07（U1142、U1148）与 04（U1144）和 05（U1147）**：改动 `native/rig.gd`（新增 `WIKI_MODES=[0,5,1,2]`、`HANGAR_MODES` 与按模式 ID 的 `MODE_ICONS`，`STATIC_MODES` 不变）、`native/aircraft_guide.gd`、`native/wiki_model.gd`、`native/home.gd`、`native/main.gd`（起点坐标写入 `home.origin_point`）、`native/field_loading.gd`（加载提示移到 y=192 避免遮挡摘要），并在 `native/tests/workflow.gd` 新增 `--ui-batch-qa`、修正 `--livery-plan-qa` 仍把 B737‑800 当可驾驶机的过时假设（改用可驾驶且有两套涂装的 MiG‑29A）。
+  - 命令：`godot --path native --resolution <宽x高> --audio-driver Dummy -- --qa --offline --ui-batch-qa`；另跑 `--guide-qa`、`--livery-plan-qa` 与 `livery_check.gd -- B737-800 MiG-29A`。
+  - 尺寸与语言：`--ui-batch-qa` 在 1280×720、1600×1000、1920×1080 全部 exit 0，覆盖 `zh_CN`、`en` 和俄语长译文；另对组件七图标在 1120×700 页面尺寸验证单行不重叠。开始页地图选点、切跑道/跑道方向、取消选点与 `preview_point`、底部航图读数一致；中英文、俄语及配置页“机型/涂装”标签按实际字宽排布，零重叠（实测中/俄标签行矩形无交集）。`--guide-qa` 13 型通过，`--livery-plan-qa` 通过，`livery_check.gd` 2090 项材质替换/恢复检查通过。
+  - 截图：`build/qa-native/u-batch-*.png`（及 `mig-*.png`），本机归档副本在 `local/ui-work/evidence/<尺寸>/`。
+  - **剩余与已知边界**：
+    - U977（08）保持未勾选：本轮只覆盖上述页面在三种分辨率、中英俄及 `content_scale_factor` 模拟缩放下的回归，未做全页面九语、真实系统高 DPI 与全量改前改后同尺寸截图配对。已记录未修的 420px 超窄 Wiki 页眉旧控件互相重叠（面包屑与返回键、`观察角度` 与 100% 缩放值），与试听按钮无关。
+    - 键盘焦点：各按钮保留 `FOCUS_ALL` 默认焦点，未做逐键 Tab 导航截图。
+- **附带的 U1146（F‑15C 标准制空预设，不属原八行勾选）**：改动 `src/stores.cpp`（`set_loadout` 非靶场 `loadout==0` 为 `[16,16,16,16,6,6,16,16]`，即翼内/翼外与前机身挂点 6×AIM‑120，后机身角挂点 k=4,5 保留 2×AIM‑7）与 `tests/carried_stores.cpp`、`tests/test_interface.py` 预设断言；在 `--ui-batch-qa` 加了配置页站位、重量摘要（1392.0 kg）与 3D 挂载核对。近距制空、对地挂载、无外挂、靶场预设与自定义 `m.fit` 模板不变。验证：`PATH` 前置 MinGW 编译器运行时目录后 CTest **39/39 通过**，`carried_stores.gd` 705 项 0 失败，`loadout_ui.gd -- --qa` 通过，`flight`/`world`/`carried_stores` 均通过；Python `test_room.py`（16 项）、`test_settlements.py`（8 项）与 `npm run check` 通过。历史遗留的 `native/tests/wiki_review.gd` 仍引用旧提交 `17ebecfa` 已删的 `HistoryTab` 节点，本次未改动该旧测试。
