@@ -48,7 +48,7 @@ var selection:={"aircraft":HOME.DEFAULT_AIRCRAFT,"runway":0,"scenario":0,"weathe
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A","opponentLoadout":0}
 var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
     "military_icons":0,"flight_pins":"","frame_limit":0,"vsync":false,"taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
-    "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"language":"system","domestic_aliases":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
+    "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"language":"system","local_place_names":false,"domestic_aliases":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
     "own_marker":true,"feedback_level":1,"feedback_condition":0,"feedback_view":0,"feedback_life":4,
     "stats_mode":1,"feedback":true,"marker_fields":3,"label_view":0,"label_filter":0,"label_objects":true,

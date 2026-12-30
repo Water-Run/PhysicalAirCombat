@@ -1469,7 +1469,7 @@ func _start_profiles()->void:
             not dialog.chart.road_map.cells.is_empty() and not dialog.chart.rail_map.cells.is_empty() and
             not dialog.chart.public_map.cells.is_empty(),"incomplete transport view"):return
     await grab("transport-clean",5)
-    dialog.chart._select_option(layers.SPEC.keys().find("places"))
+    dialog.chart._select_option(dialog.chart.layer_keys.find("places"))
     if not ensure(layers.flags.places and not layers.flags.stations,"independent towns toggle"):return
     await grab("transport-places",5)
     dialog.get_node("Layer").select(0)

@@ -76,7 +76,11 @@ static func _score(title:String,terms:String,words:PackedStringArray,aliases:Pac
             for token in aliases:
                 if token.begins_with(key):
                     bonus=maxi(bonus,540-mini(token.length()-key.length(),80))
-        total+=points+(300 if main>=500 else 0)+bonus
+        # A partial spelling may bridge a space in a model ID. In a
+        # multi-word query it must not outweigh a full accessory name
+        # merely because some letters also occur in a long article.
+        var fuzzy:=words.size()>1 and points<500 and not exact
+        total+=points+(300 if main>=500 else 0)+bonus-(430 if fuzzy else 0)
     return total
 
 static func _words(text:String)->PackedStringArray:

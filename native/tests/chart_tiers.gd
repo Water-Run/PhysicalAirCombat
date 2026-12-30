@@ -2,6 +2,7 @@
 extends SceneTree
 const VIEW=preload("res://navmap.gd")
 const GEO=preload("res://geo.gd")
+const NAMES=preload("res://designations.gd")
 const LAYERS=preload("res://chart_overlays.gd")
 var chart:=VIEW.new()
 var geo:=GEO.new()
@@ -29,11 +30,13 @@ func view(tag:String,span:float,frame_size:Vector2)->void:
         var folder:=ProjectSettings.globalize_path("res://../build/pictures/chart/")
         DirAccess.make_dir_recursive_absolute(folder)
         root.get_texture().get_image().get_region(Rect2i(Vector2i.ZERO,Vector2i(frame_size))).save_png(folder+tag+".png")
-        expect(chart.overlay.drawn.has("福州市"),"missing major city at "+tag)
+        expect(chart.overlay.drawn.has(LAYERS.display_name("福州市")),"missing major city at "+tag)
         print(tag," names ",chart.overlay.visible_labels," labels ",chart.overlay.drawn.keys().slice(0,10))
         if span==0.:
             expect(Rect2(Vector2.ZERO,frame_size).encloses(chart.frame_rect.grow(21.)),"overview clipped")
-            expect(chart.overlay.drawn.has("臺北市"),"missing regional city")
+            expect(chart.overlay.drawn.has("台北市"),"missing regional city")
+            for rect:Rect2 in chart.overlay.drawn.values():
+                expect(chart.frame_rect.encloses(rect),"label over north/south scale at "+tag)
     print("scale ",tag," ",chart.span," origin ",chart.center)
 
 func run()->void:
@@ -57,6 +60,38 @@ func run()->void:
     await view("district",212000.,Vector2(1120.,680.))
     await view("city",61800.,Vector2(1120.,680.))
     await view("close",21500.,Vector2(1120.,680.))
+    expect(not chart.layer_keys.has("metro") and not chart.layer_keys.has("aircraft"),"terrain menu contains irrelevant controls")
+    chart.layer(5)
+    expect(chart.LAYERS.size()==6,"transport types leaked into base layers")
+    for k in ["metro","hsr","motorways","arterials","brt"]:
+        expect(k in chart.layer_keys,"missing transport layer "+k)
+    chart._select_option(chart.layer_keys.find("metro"))
+    expect(not LAYERS.flags.metro and LAYERS.flags.hsr,"metro changed high speed rail")
+    chart._select_option(chart.layer_keys.find("metro"))
+    NAMES.locale="zh_CN"
+    expect(LAYERS.display_name("臺北市 桃園市 嘉義市 臺灣")=="台北市 桃园市 嘉义市 台湾","simplified regional labels")
+    NAMES.locale="zh_TW"
+    expect(LAYERS.display_name("台中市 台湾 厦门市")=="臺中市 臺灣 廈門市","traditional regional labels")
+    await view("strait",530000.,Vector2(1120.,680.))
+    if DisplayServer.get_name()!="headless":expect(chart.overlay.drawn.has("臺北市"),"missing traditional city")
+    NAMES.configure({"language":"zh_CN","localized_names":false})
+    expect(not NAMES.local_place_names,"old settings must default to UI language")
+    for language in ["en","fr","de","ja","ko","ru","es"]:
+        NAMES.configure({"language":language})
+        var taipei:String={"en":"Taipei","fr":"Taipei","de":"Taipeh","ja":"台北市","ko":"타이베이시","ru":"Тайбэй","es":"Taipéi"}[language]
+        expect(LAYERS.display_name("臺北市",25.03752,121.56368)==taipei,"localized map "+language)
+        if language in ["en","ko","ja","ru"]:await view("labels-"+language,530000.,Vector2(1120.,680.))
+    NAMES.configure({"language":"zh_CN","localized_names":false})
+    await view("simplified",530000.,Vector2(1120.,680.))
+    if DisplayServer.get_name()!="headless":expect(chart.overlay.drawn.has("台北市"),"aircraft labels affected places")
+    NAMES.configure({"language":"zh_CN","local_place_names":true})
+    expect(LAYERS.display_name("臺北市 桃園市 厦门市")=="臺北市 桃園市 厦门市","local names changed")
+    await view("local",530000.,Vector2(1120.,680.))
+    if DisplayServer.get_name()!="headless":expect(chart.overlay.drawn.has("臺北市"),"local spelling not applied")
+    NAMES.configure({"language":"zh_CN","local_place_names":false})
+    await view("regional",420000.,Vector2(1120.,680.))
+    chart.layer(0)
+    await view("close_after",21500.,Vector2(1120.,680.))
     var before:=LAYERS.flags.duplicate()
     chart._show_overlays()
     await process_frame

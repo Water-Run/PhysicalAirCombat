@@ -868,6 +868,20 @@ func _language_route()->void:
         h.reader.find_child("Scheme_"+str(palette),true,false).pressed.emit()
         if not qa.ensure(C.LIGHT==h._light_scheme() and int(app.preferences.palette)==palette,"automatic colour mode"):return
     h._pick_entry("language")
+    var old_file:=ConfigFile.new()
+    old_file.set_value("flight","language","zh_CN")
+    if not qa.ensure(not app._read_options(old_file).local_place_names,"local names must start disabled"):return
+    _choose_index(h.reader.get_node("NameLanguage"),1)
+    if not qa.ensure(not N.local_place_names and not h.reader.get_node("LocalPlaceNames").button_pressed,"initial place choice"):return
+    h.reader.get_node("LocalPlaceNames").pressed.emit()
+    await _shot("names-local")
+    if not qa.ensure(N.local_place_names and N.localized and h.reader.get_node("LocalPlaceNames").button_pressed,"wrong place switch"):return
+    var preset:="user://qa-regional-names.ini"
+    var saved:=ConfigFile.new()
+    if not qa.ensure(app._write_options(preset)==OK and saved.load(preset)==OK and app._read_options(saved).local_place_names,"place setting persistence"):return
+    h.reader.get_node("LocalPlaceNames").pressed.emit()
+    if not qa.ensure(not N.local_place_names and N.localized,"place name not cleared"):return
+    _choose_index(h.reader.get_node("NameLanguage"),0)
     var menu:OptionButton=h.reader.get_node("NameLanguage")
     var popup:=menu.get_popup()
     if popup.is_embedded():

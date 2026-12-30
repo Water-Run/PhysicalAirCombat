@@ -113,6 +113,12 @@ PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟�
 
 ## 开发实测
 
+[航图与地名](docs/chart30.md) · 交通图可以分别选择高速公路、地铁、高铁等线路。默认使用界面语言显示地名，也可以选择保留当地写法。
+
+![海峡航图与交通图层](docs/media/dec30/map-cn.webp)
+
+© [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright) · [地图数据许可](data/city/NOTICE.txt)
+
 [对照苏‑15TM 的翼根、轮舱和歼‑8I 的座舱后框](docs/flight-review30.md) · [查看进气、供压和碰撞测试](docs/physics30.md)
 
 | 苏‑15TM 收轮平飞 | 歼‑8I 座舱后框闭合 |
@@ -133,6 +139,6 @@ ctest --test-dir build-sim --output-on-failure
 
 ## 许可和数据
 
-项目软件采用 [GPL v3 或更高版本](LICENSE)。第三方代码及资产保留各自许可，见 [third_party](third_party/README.md)。地图含 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)的数据，福建沿海衍生城市数据库遵循 [ODbL](data/city/NOTICE.txt)。卫星产品为 [ESA WorldCover 和修改后的 Copernicus Sentinel 数据](data/surface/NOTICE.txt)。高程来源见[地形署名](data/terrain/NOTICE.txt)。机场照片各自保留 [CC BY、CC BY-SA 或 CC0 标记](data/airfield-guide/NOTICE.md)。月球反照率与法线贴图源自公有领域 [NASA SVS #4720 CGI Moon Kit（LROC WAC / LOLA）](data/atmosphere/NOTICE.txt)。
+项目软件采用 [GPL v3 或更高版本](LICENSE)。第三方代码及资产保留各自许可，见 [third_party](third_party/README.md)。地图含 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)的数据，海峡图幅内的衍生城市数据库遵循 [ODbL](data/city/NOTICE.txt)。卫星产品为 [ESA WorldCover 和修改后的 Copernicus Sentinel 数据](data/surface/NOTICE.txt)。高程来源见[地形署名](data/terrain/NOTICE.txt)。机场照片各自保留 [CC BY、CC BY-SA 或 CC0 标记](data/airfield-guide/NOTICE.md)。月球反照率与法线贴图源自公有领域 [NASA SVS #4720 CGI Moon Kit（LROC WAC / LOLA）](data/atmosphere/NOTICE.txt)。
 
 本项目为实验性飞行模拟软件。材料、故障、传感器和性能数据均包含拟合或简化，不用于真实飞行训练、导航或事故鉴定。

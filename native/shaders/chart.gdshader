@@ -61,6 +61,13 @@ void fragment(){
                 result=mix(result,high,city*zoom*smoothstep(.08,.193,max(high.r,max(high.g,high.b))));
             }
         }
+    }else if(mode==5) {
+        // A quiet, cool land tint for road and transit colours. Retain
+        // coastal detail even with every network switched off.
+        vec3 shelf=vec3(.033,.090,.158);
+        vec3 land_tint=mix(vec3(.115,.168,.210),vec3(.175,.252,.285),sqrt(t));
+        result=mix(shelf,land_tint,is_land);
+        result+=vec3(.054,.099,.14)*4.*is_land*(1.-is_land);
     }else if(mode==2) {
         vec3 tint=vec3(.034,.076,.104)+vec3(.053,.086,.092)*smoothstep(0.,400.,h);
         result=tint+.065*contour*smoothstep(5.,774.,h);
@@ -70,10 +77,6 @@ void fragment(){
         result= mix(result,vec3(.745,.198,.094),smoothstep(1620.,2950.,h)*.78);
         result*=clamp(.851+(a-b)*.00112,.38,1.41);
         result+=.062*contour;
-    }
-    if(mode==5){
-        vec3 transit_land=vec3(.139,.18,.218)*clamp(1.+(a-b)*.00056,.74,1.18);
-        result=mix(vec3(.032,.085,.146),transit_land,is_land);
     }
     if(mode==4) {
         vec3 radar=texture(clouds,UV).rgb;

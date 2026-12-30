@@ -64,6 +64,7 @@ func setup(owner_sheet:Control,cache:Dictionary)->void:
         ["military_icons","军标样式","航图 军事标记 北约 NATO",CHART.SYMBOLS],
         ["naming","机型与挂载代号","命名",NAMES.OPTIONS],
         ["localized_names","名称跟随语言","命名"],
+        ["local_place_names","显示地区本地语言名称","航图 地名 站名 原文"],
         ["domestic_aliases","本国机体别名","命名"]]
     for layer in CHART.SPEC:
         entries.append(["map/"+layer,"航图 · "+str(CHART.SPEC[layer]),"地图 图层 交通"])

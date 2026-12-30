@@ -3,6 +3,7 @@
 #include <aircombat/atmosphere.hpp>
 #include <aircombat/housing.hpp>
 #include <godot_cpp/variant/packed_int32_array.hpp>
+#include <godot_cpp/variant/packed_vector2_array.hpp>
 #include <godot_cpp/variant/packed_byte_array.hpp>
 #include <aircombat/peripherals.hpp>
 #include <aircombat/acoustics.hpp>
@@ -155,6 +156,7 @@ class FlightAtlas final : public RefCounted {
 protected:
     static void _bind_methods() {
         ClassDB::bind_method(D_METHOD("open","data_root"), &FlightAtlas::open);
+        ClassDB::bind_static_method("FlightAtlas",D_METHOD("chart_batch","cells"), &FlightAtlas::chart_batch);
         ClassDB::bind_method(D_METHOD("region","west","south","width","height"), &FlightAtlas::region);
         ClassDB::bind_method(D_METHOD("overview"), &FlightAtlas::overview);
         ClassDB::bind_method(D_METHOD("elevation","latitude","longitude"), &FlightAtlas::elevation);
@@ -167,6 +169,46 @@ public:
             atlas=std::make_unique<aircombat::Terrain>(std::string(root.utf8().get_data())+"/terrain/strait.acd");
             return true;
         }catch(const std::exception& e){UtilityFunctions::push_error(e.what());return false;}
+    }
+    // An RLM page is already a set of projected line segments. Keep a
+    // unit normal and an unscaled lengthwise axis per segment so changing
+    // view, zoom or line weight never needs to tessellate the roads again.
+    static PackedFloat32Array chart_batch(const Array& cells) {
+        struct Chunk { PackedVector2Array ends; int level; };
+        std::vector<Chunk> chunks;
+        int64_t count=0;
+        for(int64_t i=0;i<cells.size();++i){
+            if(cells[i].get_type()!=Variant::ARRAY)return {};
+            const Array cell=cells[i];
+            if(cell.size()<3 || cell[2].get_type()!=Variant::PACKED_VECTOR2_ARRAY)return {};
+            const PackedVector2Array ends=cell[2];
+            if(ends.size()%2)return {};
+            count+=ends.size()/2;
+            if(count>2000000)return {};
+            chunks.push_back({ends,int(cell[1])});
+        }
+        PackedFloat32Array data;
+        if(count<=0 || data.resize(count*12)!=OK)return {};
+        auto* start=data.ptrw();
+        auto* dst=start;
+        for(const auto& chunk:chunks) {
+            const auto* p=chunk.ends.ptr();
+            for(int64_t j=0;j<chunk.ends.size();j+=2){
+                const auto a=p[j], b=p[j+1];
+                if(!a.is_finite() || !b.is_finite())continue;
+                const auto v=b-a;
+                const float length=v.length();
+                if(!(length>.001f) || !std::isfinite(length))continue;
+                const float inv=1.f/length;
+                // Godot TRANSFORM_2D stores two padded rows followed by
+                // INSTANCE_CUSTOM. Projection is applied by the map.
+                *dst++=v.x; *dst++=-v.y*inv; *dst++=0; *dst++=(a.x+b.x)*.5f;
+                *dst++=v.y; *dst++= v.x*inv; *dst++=0; *dst++=(a.y+b.y)*.5f;
+                *dst++=inv; *dst++=chunk.level==2?.62f:1.f; *dst++=0; *dst++=0;
+            }
+        }
+        if(dst-start<data.size())data.resize(dst-start);
+        return data;
     }
     PackedFloat32Array region(int left,int bottom,int width,int height){
         try{

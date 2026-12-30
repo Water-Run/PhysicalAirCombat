@@ -26,8 +26,14 @@ static func install_satellite(image:Image)->void:
     if satellite==null or satellite.get_width()!=image.get_width():
         satellite=ImageTexture.create_from_image(image)
 
-const LAYERS:=["地形","卫星影像","夜航","分层设色","实时云图","交通","地铁与轻轨","高速铁路",
-    "高速公路","快速路与干线","快速公交 BRT"]
+const LAYERS:=["地形","卫星影像","夜航","分层设色","实时云图","交通"]
+const STROKE=preload("res://shaders/chart_stroke.gdshader")
+const SERVICE:=[2,1,0,0,2,1,0,2,1]
+const WEIGHT:=[1.,1.38,1.88,1.75,2.4,2.14,1.40,2.65,1.62]
+var route_clip:Control
+var networks:Array[Control]=[]
+var route_key:=[]
+var layer_keys:Array=[]
 var air:AIR
 var weather_view:SubViewport
 var weather_shader:ShaderMaterial
@@ -127,12 +133,12 @@ func _border()->void:
     var y2:=corners.end.y
     var mid:=corners.get_center()
     for side in 2:
-        var text_:="%d km"%roundi(lengths.x if side==0 else lengths.z)
+        var text_:="北缘 29°N · %d km"%roundi(lengths.x) if side==0 else "南缘 21°N · %d km"%roundi(lengths.z)
         var w:=font.get_string_size(text_,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
         var x:=clampf(mid.x-w*.5,3.,maxf(3.,size.x-w-3.))
         var y:=maxf(13.,y1-6.) if side==0 else minf(size.y-4.,y2+16.)
         _label(Vector2(x,y),text_,ink,px)
-    var height:="%d km"%roundi(lengths.y)
+    var height:="南北跨度 · %d km"%roundi(lengths.y)
     var run:=font.get_string_size(height,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x
     canvas.draw_set_transform(Vector2(corners.position.x-10.,mid.y+run*.5),-PI*.5)
     _label(Vector2.ZERO,height,ink,px)
@@ -149,6 +155,19 @@ func open(atlas:Texture2D,airports:Array,origin:GEO) -> void:
         chart.set_shader_parameter("regional",satellite)
         chart.set_shader_parameter("has_region",true)
     base.material=chart
+    # Render routes only within the geographic bounds of the chart.
+    route_clip=Control.new()
+    add_child(route_clip)
+    route_clip.mouse_filter=Control.MOUSE_FILTER_IGNORE
+    route_clip.clip_contents=true
+    for i in OVERLAYS.THEMATIC.size():
+        var pane:=Control.new()
+        pane.name="Route_"+OVERLAYS.THEMATIC[i]
+        route_clip.add_child(pane)
+        pane.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        pane.hide()
+        pane.draw.connect(_draw_network.bind(i))
+        networks.append(pane)
     canvas=Control.new()
     C.full(self,canvas)
     canvas.draw.connect(_paint)
@@ -174,8 +193,7 @@ func enable_overlays()->void:
     popup=PopupMenu.new()
     add_child(popup)
     popup.hide_on_checkable_item_selection=false
-    for key in OVERLAYS.SPEC:
-        popup.add_check_item(OVERLAYS.SPEC[key])
+    _sync_menu()
     popup.index_pressed.connect(_select_option)
     popup.window_input.connect(_popup_input)
     b.tooltip_text="地名、站名、距离网格与交通方式"
@@ -190,10 +208,20 @@ func _show_overlays()->void:
 
 func _sync_menu()->void:
     if not is_instance_valid(popup):return
-    for i in OVERLAYS.SPEC.size():popup.set_item_checked(i,OVERLAYS.flags[OVERLAYS.SPEC.keys()[i]])
+    var next:Array=[]
+    for k in OVERLAYS.SPEC:
+        if layer_index!=5 and k in OVERLAYS.THEMATIC:continue
+        if packet.get("atlas_only",false) and k in ["aircraft","missiles","tracks"]:continue
+        next.append(k)
+    if layer_keys!=next:
+        layer_keys=next
+        popup.clear()
+        for k in layer_keys:popup.add_check_item(OVERLAYS.SPEC[k])
+    for i in layer_keys.size():popup.set_item_checked(i,OVERLAYS.flags[layer_keys[i]])
 
 func _select_option(index:int)->void:
-    var k:String=OVERLAYS.SPEC.keys()[index]
+    if index<0 or index>=layer_keys.size():return
+    var k:String=layer_keys[index]
     var changes:={}
     changes[k]=not OVERLAYS.flags[k]
     if dispatcher.is_valid():dispatcher.call("set_chart_layers",changes,"ui")
@@ -201,8 +229,16 @@ func _select_option(index:int)->void:
     _sync_menu()
     refresh()
 
+var name_language:=""
+var local_names:=false
 func _process(_delta:float)->void:
-    if not is_visible_in_tree() or not is_instance_valid(popup) or last_revision==OVERLAYS.revision:return
+    if not is_visible_in_tree() or not is_instance_valid(popup):return
+    if name_language!=OVERLAYS.LABELS.locale or local_names!=OVERLAYS.LABELS.local_place_names:
+        name_language=OVERLAYS.LABELS.locale
+        local_names=OVERLAYS.LABELS.local_place_names
+        overlay.recent_offsets.clear()
+        refresh()
+    if last_revision==OVERLAYS.revision:return
     last_revision=OVERLAYS.revision
     _sync_menu()
     refresh()
@@ -218,6 +254,7 @@ func _leave()->void:
 func layer(index:int)->void:
     layer_index=clampi(index,0,LAYERS.size()-1)
     chart.set_shader_parameter("mode",layer_index)
+    _sync_menu()
     refresh()
 
 func refresh()->void:
@@ -252,7 +289,9 @@ func readout(point:Vector2)->String:
     return value
 
 func sync(frame:Dictionary)->void:
+    var atlas_changed:bool=packet.get("atlas_only",false)!=frame.get("atlas_only",false)
     packet=frame
+    if atlas_changed:_sync_menu()
     if not packet.get("atlas_only",false) and packet.state.time-last>1.:
         last=packet.state.time
         track.append(packet.own.position)
@@ -273,10 +312,11 @@ func sync(frame:Dictionary)->void:
     if is_instance_valid(ground):source_root=ground.data_root
     if not source_root.is_empty():
         if is_visible_in_tree():_install_relief()
-        if layer_index in [5,6,7] or OVERLAYS.flags.stations:rail_map.open(source_root)
-        if layer_index in [5,8,9,10] or OVERLAYS.flags.stations:road_map.open(source_root,"roads-map.rlm")
+        if layer_index==5 or OVERLAYS.flags.stations:rail_map.open(source_root)
+        if layer_index==5 or OVERLAYS.flags.stations:road_map.open(source_root,"roads-map.rlm")
         if layer_index==5:public_map.open(source_root,"public-map.rlm")
         if OVERLAYS.flags.places or OVERLAYS.flags.stations:OVERLAYS.prepare(source_root)
+    _sync_networks()
     coordinates.emit(readout(cursor if pointing else size*.5))
     canvas.queue_redraw()
 
@@ -328,23 +368,41 @@ func _label(q:Vector2,value:String,color:Color,px:=16)->void:
     canvas.draw_string_outline(C.font(2),q,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,3,Color("0a1016cc"))
     canvas.draw_string(C.font(2),q,value,HORIZONTAL_ALIGNMENT_LEFT,-1,px,color)
 
-func _traffic(unit:float)->void:
-    var enabled:=OVERLAYS.flags
-    var ink:=OVERLAYS.COLORS
-    var weight:=clampf(87000./span,.62,1.4)
-    if enabled.roads:
-        if span<130000.:public_map.lines(canvas,geo,center,unit,2,Color("788a9b82"),1.1*weight)
-        road_map.lines(canvas,geo,center,unit,1,ink[0],1.25*weight)
-        road_map.lines(canvas,geo,center,unit,0,ink[0].lightened(.21),1.85*weight)
-    if enabled.ferry:public_map.lines(canvas,geo,center,unit,1,ink[4],1.55*weight)
-    if enabled.bus:
-        if span<94000.:public_map.lines(canvas,geo,center,unit,0,Color("53c4d5bc"),1.35*weight)
-        road_map.lines(canvas,geo,center,unit,2,ink[3],2.5*weight)
-    if enabled.rail:
-        rail_map.lines(canvas,geo,center,unit,0,ink[1],1.6*weight)
-        rail_map.lines(canvas,geo,center,unit,2,ink[1].lightened(.29),2.5*weight)
-        rail_map.lines(canvas,geo,center,unit,1,ink[2],2.1*weight)
-    OVERLAYS.key(canvas)
+func _sync_networks()->void:
+    if networks.is_empty():return
+    var signature:=[layer_index,OVERLAYS.revision,source_root]
+    if layer_index==5:signature.append_array([center,size,span,geo.world_x,geo.world_z])
+    if route_key==signature:return
+    route_key=signature
+    route_clip.visible=layer_index==5
+    if route_clip.visible:
+        var border:=Rect2(_point([NORTH,WEST]),_point([SOUTH,EAST])-_point([NORTH,WEST]))
+        var clip:=border.intersection(Rect2(Vector2.ZERO,size))
+        route_clip.position=clip.position
+        route_clip.size=clip.size
+    var weight:=clampf(87000./span,.64,1.22)
+    var far:=smoothstep(55000.,380000.,span)
+    for i in networks.size():
+        var pane:Control=networks[i]
+        pane.visible=layer_index==5 and OVERLAYS.flags[OVERLAYS.THEMATIC[i]]
+        if not pane.visible:continue
+        pane.position=-route_clip.position
+        pane.size=size
+        if pane.material==null:
+            var mat:=ShaderMaterial.new()
+            mat.shader=STROKE
+            pane.material=mat
+        var ink:Color=OVERLAYS.COLORS[i]
+        if i in [0,6]:ink.a*=1.-.91*far
+        elif i in [1,5,8]:ink.a*=1.-.32*far
+        pane.material.set_shader_parameter("ink",ink)
+        pane.material.set_shader_parameter("metres_per_pixel",span/size.y)
+        pane.material.set_shader_parameter("weight",WEIGHT[i]*weight)
+        pane.queue_redraw()
+
+func _draw_network(i:int)->void:
+    var source:=public_map if i in [0,6,8] else road_map if i in [1,2,7] else rail_map
+    source.draw_service(networks[i],geo,center,size.y/span,SERVICE[i])
 
 func _symbol(at:Vector2,friendly:bool,missile:bool,angle:float,caption:String)->void:
     if not Rect2(Vector2.ZERO,size).grow(24.).has_point(at):return
@@ -405,15 +463,38 @@ func _paint()->void:
     var avoid:Array[Rect2]=[]
     if not packet.get("atlas_only",false):avoid.append(Rect2(center-Vector2(19.,19.),Vector2(38.,38.)))
     var room:=Rect2(9.,55. if embedded else 67.,size.x-18.,maxf(8.,size.y-(114. if embedded else 132.)))
-    if layer_index==5:_traffic(unit)
-    if layer_index in [6,7,8,9,10]:
-        var net=rail_map if layer_index<8 else road_map
-        var kind:=layer_index-5 if layer_index<8 else layer_index-8
-        net.lines(canvas,geo,center,unit,kind,Color.TRANSPARENT,clampf(unit*54.,1.25,3.))
-        net.key(canvas,kind)
-    if overview:_border()
-    else:frame_rect=Rect2()
     var chosen:=int(packet.get("selected_runway",-1))
+    var atlas_only:=bool(packet.get("atlas_only",false))
+    # Reserve the actual screen rectangles first. City names, road numbers,
+    # railway stops and runway codes all compete for the same space.
+    var upper:=size.y-(29. if atlas_only else 42.)
+    if layer_index==5:
+        var key_box:=OVERLAYS.key(canvas,0. if embedded else 24.)
+        if key_box.has_area():
+            avoid.append(key_box.grow(6.))
+            upper=key_box.position.y-14.
+    var ruler:=Vector2(18.,upper)
+    var step:=pow(10.,floorf(log(95./unit)/log(10.)))
+    if step*unit<48.:step*=5.
+    elif step*unit<83.:step*=2.
+    var length:=step*unit
+    var caption:=str(roundi(step))+" m" if step<1000. else str(roundi(step/1000.))+" km"
+    var scale_bounds:=Rect2(ruler-Vector2(8.,32.),Vector2(maxf(88.,length+16.),42.))
+    if not atlas_only or chosen>=0:avoid.append(scale_bounds)
+    if not atlas_only:
+        var waypoint:=_point(s.waypoint)
+        avoid.append(Rect2(waypoint+Vector2(-10.,-28.),Vector2(92.,41.)))
+    if overview:
+        _border()
+        var inside:=frame_rect.grow(-2.)
+        room=room.intersection(inside)
+        # Stops use the same exclusion boxes as the city and airport
+        # layout, even when the paper is very narrow or letterboxed.
+        avoid.append(Rect2(0.,0.,size.x,inside.position.y))
+        avoid.append(Rect2(0.,inside.end.y,size.x,size.y-inside.end.y))
+        avoid.append(Rect2(0.,0.,inside.position.x,size.y))
+        avoid.append(Rect2(inside.end.x,0.,size.x-inside.end.x,size.y))
+    else:frame_rect=Rect2()
     for i in fields.size():
         if not OVERLAYS.flags.airports and i!=chosen:continue
         var site:Dictionary=fields[i]
@@ -428,8 +509,11 @@ func _paint()->void:
                 avoid.append(Rect2(t+arm-Vector2(19.,30.),Vector2(31.,23.)))
     overlay.paint_names(canvas,geo,center,unit,avoid,room)
     if OVERLAYS.flags.stations:
-        rail_map.names(canvas,geo,center,unit,-1,avoid)
-        road_map.names(canvas,geo,center,unit,-1,avoid)
+        var flags:=OVERLAYS.flags
+        var rail_mask:=int(flags.rail)+2*int(flags.metro)+4*int(flags.hsr) if layer_index==5 else 7
+        var road_mask:=3*int(flags.arterials or flags.motorways)+4*int(flags.brt) if layer_index==5 else 7
+        if rail_mask:rail_map.names(canvas,geo,center,unit,rail_mask,avoid)
+        if road_mask:road_map.names(canvas,geo,center,unit,road_mask,avoid)
     var seen:={}
     for i in fields.size():
         if not OVERLAYS.flags.airports and i!=chosen:continue
@@ -459,12 +543,13 @@ func _paint()->void:
                 avoid.append(spot)
                 _label(spot.position+Vector2(3.,1.+C.font(2).get_ascent(fs)),site.id,Color("d5efff"),fs)
         seen[site.id]=true
-    if chosen>=0:
-        var step:=maxf(.5,pow(2.,ceil(log(86./(1000.*unit))/log(2.))))
-        var start:=Vector2(18.,size.y-(80. if layer_index==5 else 23.))
-        canvas.draw_line(start,start+Vector2(step*1000.*unit,0.),Color.WHITE,2.)
-        _label(start+Vector2(0.,-7.),str(step)+" km",Color.WHITE)
-    if packet.get("atlas_only",false):return
+    if not atlas_only or chosen>=0:
+        canvas.draw_rect(scale_bounds.grow(-2.),Color("0b1421ba"))
+        canvas.draw_line(ruler,ruler+Vector2(length,0.),Color.WHITE,2.)
+        for mark in [0.,length*.5,length]:
+            canvas.draw_line(ruler+Vector2(mark,0.),ruler+Vector2(mark,-5.),Color.WHITE,2.)
+        _label(ruler+Vector2(0.,-9.),caption,Color.WHITE,14)
+    if atlas_only:return
     var dest:=_point(s.waypoint)
     canvas.draw_dashed_line(center,dest,Color("f1c21b"),2.,8.)
     canvas.draw_rect(Rect2(dest-Vector2(6,6),Vector2(12,12)),Color("f1c21b"),false,2.)
@@ -497,9 +582,6 @@ func _paint()->void:
         var mid:=size*.5
         canvas.draw_line(mid-Vector2(8.,0.),mid+Vector2(8.,0.),Color("ffffff99"),1.)
         canvas.draw_line(mid-Vector2(0.,8.),mid+Vector2(0.,8.),Color("ffffff99"),1.)
-    var scale_y:=size.y-(85. if layer_index==5 else 61.)
-    canvas.draw_line(Vector2(41,scale_y),Vector2(41+d,scale_y),C.ON_MEDIA,3.)
-    _label(Vector2(41,scale_y+21.),"%d km"%km,C.ON_MEDIA)
     if not embedded and layer_index!=4:_label(Vector2(size.x-355.,size.y-27.),readout(cursor if pointing else size*.5),C.MEDIA_MUTED)
 
 func _gui_input(e:InputEvent)->void:

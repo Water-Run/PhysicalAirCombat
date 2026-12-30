@@ -16,6 +16,7 @@ static var localized:=true
 static var locale:="zh_CN"
 static var current_scheme:=Scheme.NATO
 static var domestic_aliases:=true
+static var local_place_names:=false
 
 # Keep the language of the designation separate from the alias convention.
 # The UI accepts country and script variants reported by the host OS.
@@ -30,6 +31,7 @@ static func language(value:String)->String:
 
 static func configure(options:Dictionary)->void:
     localized=options.get("localized_names",true)
+    local_place_names=options.get("local_place_names",false)
     domestic_aliases=options.get("domestic_aliases",true)
     locale=language(str(options.get("language","system")))
     current_scheme=clampi(int(options.get("naming",Scheme.NATO)),Scheme.OFF,Scheme.CHINA) as Scheme

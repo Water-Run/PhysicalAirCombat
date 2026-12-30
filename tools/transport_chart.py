@@ -5,21 +5,32 @@ Collect route members separately from the road surface baker. A public bus may
 use a normal street. Ferry crossings have map geometry and never add pavement.
 """
 from collections import Counter, defaultdict
+import argparse
 import json
 from pathlib import Path
 import struct
 
 import osmium
 import shapely as sp
-from transport_source import SOURCES, project, chart_line, write_chart
-from strait_pages import CITY, WEST, EAST, SOUTH, NORTH, verify_source
+from transport_source import project, chart_line, write_chart
+from strait_pages import CITY, ROOT, WEST, EAST, SOUTH, NORTH, verify_source
 
 RANK = {"city":0,"town":1,"island":1,"district":2,"suburb":2,
         "quarter":3,"village":3,"hamlet":4,"neighbourhood":4,"locality":4,"islet":4}
 ROUTES = {"bus":1,"trolleybus":1,"ferry":2}
 
 
+def chart_sources(cache):
+    # Read the verified regional extracts once. A route crossing a provincial
+    # boundary retains its original way ID in both extracts.
+    for line in (CITY/"source.sha256").read_text("ascii").splitlines():
+        if line.strip() and line.endswith(".osm.pbf"):
+            yield cache/line.split()[1]
+
+
 def extract(files,directory):
+    clip=sp.box(*project(WEST,NORTH),*project(EAST,SOUTH))
+    directory.mkdir(parents=True,exist_ok=True)
     index = defaultdict(list)
     seen=set()
     labels=set()
@@ -64,12 +75,16 @@ def extract(files,directory):
             try:coords=[project(p.lon,p.lat) for p in w.nodes]
             except osmium.InvalidLocationError:continue
             if len(coords)<2:continue
-            line=sp.LineString(coords).simplify(6.,preserve_topology=False)
-            if line.length<.5 or line.is_empty:continue
+            line=sp.LineString(coords)
+            if not clip.intersects(line):continue
             seen.add(w.id)
+            line=line.simplify(6.,preserve_topology=False)
+            if not clip.contains(line):line=clip.intersection(line)
             bridge=t.get("bridge","no")!="no"
             below=t.get("tunnel","no")!="no"
-            chart_line(index,kind,-1 if below else int(bridge),list(line.coords))
+            for part in sp.get_parts(line):
+                if part.geom_type=="LineString" and part.length>=.5:
+                    chart_line(index,kind,-1 if below else int(bridge),list(part.coords))
             stats[("","bus","ferry_or_cable","arterial")[kind]]+=1
         print(path.name,dict(stats),len(points),"points",flush=True)
     write_chart(directory/"public-map.rlm",index,labels)
@@ -79,4 +94,8 @@ def extract(files,directory):
 
 
 if __name__=="__main__":
-    extract(SOURCES,CITY)
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--cache",type=Path,default=ROOT/"local/cache")
+    cli.add_argument("--output",type=Path,default=CITY)
+    opts=cli.parse_args()
+    extract(chart_sources(opts.cache),opts.output)

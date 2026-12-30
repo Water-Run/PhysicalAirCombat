@@ -625,6 +625,7 @@ const SETTING_ITEMS:=[
     ["view:observe_attached","界面","视角与界面 · 观察挂架上的挂载","挂架 观察主体"],
     ["view:observe_fragments","界面","视角与界面 · 观察残件","残片 碎片 残骸"],
     ["view:photo","界面","视角与界面 · 摄影模式启动","摄影 Shift+P 巡游"],
+    ["language:local_place_names","界面","语言与命名 · 显示地区本地语言名称","地名 站名 机场 简体 繁体 当地 台湾 地图 航图"],
     ["language:localized_names","界面","语言与命名 · 机型语言","原文 原语言 翻译 自由战士"],
     ["language:domestic_aliases","界面","语言与命名 · 本国别名","仅本国机体使用本国别名 其他使用北约 火鸟 猛龙 歼十"],
     ["language:naming","界面","语言与命名 · 机型与挂载代号","北约 华约 中国 代号 别名 NATO"],
@@ -833,7 +834,7 @@ func _pick_entry(key:String,related:=false)->void:
         settings_section=group
         flight_options=group=="physics"
         appearance_open=group=="appearance"
-        language_open=group=="language" or focused_setting in ["naming","localized_names","domestic_aliases"]
+        language_open=group=="language" or focused_setting in ["naming","localized_names","domestic_aliases","local_place_names"]
         media_open=group=="media"
         agent_open=group in ["agent","assistant","mcp"]
         if from_labels:_navigate(3);return
@@ -1303,7 +1304,9 @@ func _guide_index()->void:
         if code in LABELS.TANK_TYPES:
             # A related aircraft is a secondary search term, never an
             # alias for the tank. Preserve both languages for cross-search.
-            family="油箱 副油箱 外油 drop tank fuel "+LABELS.keywords(LABELS.TANK_TYPES[code])
+            var volume:=str(LABELS.STORES[code]).get_slice(" ",0)
+            aliases+=" "+volume+" 油箱 副油箱 外油 tank tanks タンク 탱크 бак réservoir Tank depósito"
+            family="drop fuel "+LABELS.keywords(LABELS.TANK_TYPES[code])
         rows.append(["load/"+str(code),"挂载",LABELS.store_title(code),
             family+" 图鉴 内构 历史 沿革 "+note[0]+" "+note[1]+" "+note[2]+" "+aliases,aliases])
     for i in fields.size():
@@ -1659,7 +1662,7 @@ func _languages(x:float,w:float)->void:
     var preview:=lerpf(442.,510.,gap)
     C.label(page,"语言与命名",x,lerpf(81.,102.,gap),w-246.,58.,34,C.INK,1)
     C.button(page,"返回视角与界面",x+w-222.,lerpf(85.,105.,gap),222.,48.,_pick_entry.bind("view"),"secondary","arrow--left",17)
-    _field_title("名称语言",x,first,half)
+    _field_title("界面语言",x,first,half)
     _focus_mark("localized_names",x+half+16.,first,half,78.)
     _field_title("机型、厂商与代号",x+half+16.,first,half)
     C.field(page,LABELS.LANGUAGES,LABELS.LOCALES.find(preferences.get("language","system")),x,first+30.,half,46.,
@@ -1678,9 +1681,19 @@ func _languages(x:float,w:float)->void:
     toggle.name="DomesticAliases"
     toggle.disabled=preferences.naming!=LABELS.Scheme.NATO
     toggle.tooltip_text="选择北约代号时可用。按名称语言判断本国，挂载代号不受影响。"
-    C.label(page,"本国别名只用于北约方案。缺少对应译名时保留原文，未确认别名时只显示型号。",x,second+84.,w,34.,16,C.MUTED)
-    C.divider(page,x,lerpf(380.,435.,gap),w)
-    C.label(page,"名称预览",x,lerpf(391.,451.,gap),w,43.,22,C.INK,1)
+    var local:=bool(preferences.get("local_place_names",false))
+    var place_y:=second+lerpf(92.,101.,gap)
+    _focus_mark("local_place_names",x,place_y,half,46.)
+    var names:=C.button(page,"显示地区本地语言名称",x,place_y,half,46.,
+        _name_option.bind("local_place_names",not local),"selected" if local else "default","checkmark" if local else "",17)
+    names.name="LocalPlaceNames"
+    names.toggle_mode=true
+    names.set_pressed_no_signal(local)
+    names.tooltip_text="开启后，地名、站名和机场使用当地写法。关闭时跟随界面语言。"
+    var places:=preload("res://chart_overlays.gd")
+    C.label(page,("当地名称" if local else "跟随界面语言")+"   ·   "+places.display_name("厦门市")+"   "+places.display_name("臺北市")+"   "+places.display_name("桃園市"),x+half+16.,place_y,half,46.,16,C.MUTED)
+    C.divider(page,x,place_y+56.,w)
+    C.label(page,"机型与挂载名称预览",x,preview-41.,w,39.,21,C.INK,1)
     var examples:=["MiG-29A","J-10A","F-5A","B737-800","AIM-9B"]
     for i in examples.size():
         var key:String=examples[i]

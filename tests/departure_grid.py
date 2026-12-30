@@ -18,6 +18,7 @@ def starts():
     # this cross-product so a new site is not missed by the regional run.
     profile = (ROOT/"native/start_profile.gd").read_text("utf8")
     raw = profile.split("const STARTS:=",1)[1].split("static func",1)[0].strip()
+    raw = re.sub(r"(?m)^[ \t]*#.*$", "", raw)
     raw = re.sub(r"(\d)\.(?=\s*[,}])",r"\1.0",raw)
     return json.loads(raw)
 
