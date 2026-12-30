@@ -3,7 +3,7 @@ https://www.openstreetmap.org/copyright
 https://opendatacommons.org/licenses/odbl/1-0/
 
 Civil scenery for the Taiwan Strait map, including public features within
-115–125° E and 21–29° N. Only the in-map portion of a neighbouring
+the packaged WGS84 chart. Only the in-map portion of a neighbouring
 province is used. Names and regions refer to source files.
 Derived from Geofabrik extracts with the same
 2026-12-25T21:21:35Z replication timestamp. See source.sha256 for digests.
@@ -13,6 +13,7 @@ guangdong-261225.osm.pbf https://download.geofabrik.de/asia/china/guangdong.html
 jiangxi-261225.osm.pbf https://download.geofabrik.de/asia/china/jiangxi.html
 zhejiang-261225.osm.pbf https://download.geofabrik.de/asia/china/zhejiang.html
 kyushu-261225.osm.pbf https://download.geofabrik.de/asia/japan/kyushu.html
+hunan-261225.osm.pbf https://download.geofabrik.de/asia/china/hunan.html
 
 The derived district files (*.blocks, *.cells, *.roads, *.sfc, *.spans, *.walls,
 *.json), bridges.batches, metro.water, metro.grid, towns.grid, streets.grid, districts.json,
