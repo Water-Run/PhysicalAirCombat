@@ -188,7 +188,10 @@ def bake(target:Path,selected=None):
     if selected is None or "fuzhou_zhongzhou" in selected:
         from civic_zhongzhou import zhongzhou
         sites.append(zhongzhou())
-    if selected is None:sites.extend(terminals)
+    if selected is None:
+        sites.extend(terminals)
+        from coastal_entries import authored as coastal_portals
+        sites.extend(coastal_portals())
     from airport_ramp import ready
     for site in sites:ready(site)
     combine_grounds(sites)
