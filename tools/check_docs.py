@@ -134,6 +134,11 @@ def main():
             fail(media, "Animation not embedded")
         elif motion_size(media) < 2:
             fail(media, "Animation has no valid frame table")
+    for media in sorted((GUIDE / "media/trials30").glob("*.webp")):
+        if media not in images:
+            fail(media, "Unlinked flight recording")
+        elif motion_size(media)<2 or min(image_size(media))<360:
+            fail(media, "Unusable trial animation")
     for error in ERRORS:
         print(error, file=sys.stderr)
     print(f"{len(files)} documents, {len(chapters)} chapters, {sum(map(len, linked.values()))} local targets, "

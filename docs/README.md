@@ -8,16 +8,20 @@
 
 *图 1　从长乐 03 跑道入口前 3.4 公里开始进近。机外画面取自本次模拟的连续三秒，每 40 个物理步采样一次。*
 
-[语言与地名](language30.md) · [多机任务与观战](local-participants.md) · [地图范围和长期规划](requirements/map-plan.md) · [地名设置、交通图层和比例尺](chart30.md) · [机场手册与场景](scenery30.md) · [内饰、沿革和发动机试听](handbook30.md) · [12 月 30 日机体对照](flight-review30.md) · 歼‑8I 座舱盖开启时，后铰链与固定机背的间距怎样变化？
+## 选择阅读路线
 
-![歼-8I 座舱盖半开位置](media/dec30/j8-opening.webp)
+| 目标 | 先读 | 再做一次对照 |
+| --- | --- | --- |
+| 第一次飞行 | [起点与操纵](simulation/flight.md) | 试用[地图选点与交通图](chart30.md)，检查机场起始端和周围地形。 |
+| 了解一架飞机 | [机队](simulation/fleet.md) · [手册操作](handbook30.md) | 打开[仿真基线](simulation-grade.md)，分清资料、模型拟合与试测。 |
+| 看懂机翼和破坏 | [受力与运动](simulation/physics.md) | 在[材料与断裂](simulation/damage.md)、[机翼](simulation/aerodynamics.md)及[接地](simulation/gear.md)中只改变一个条件。 |
+| 一起飞行 | [本地多机与观战](local-participants.md) | 对照[联机席位](simulation/network.md)和房间时钟。 |
+| 核对一帧 | [试验与回放](simulation/replay.md) | 用[控制台](console.md)核对动作、测量和回放时间。 |
+| 自己制作 | [制作与物理复验](production.md) · [构建](build.md) | 从机体、地景或声音中选一项，保留原始资料、计算条件和反例。 |
 
-| 阅读路径 | 先读 | 然后做一次对照 |
-|---|---|---|
-| 第一次飞行 | [起点与操纵](simulation/flight.md) | 在[选点与交通图](map-updates.md)中切换地名，再确认目标跑道。 |
-| 认识一架飞机 | [机队](simulation/fleet.md) | 在[仿真基线](simulation-grade.md)中找到相同型号，区分照片依据、估算与实测。 |
-| 解释飞行结果 | [受力与运动](simulation/physics.md) | 对照[接地](simulation/gear.md)、[机翼](simulation/aerodynamics.md)和[声音](simulation/sound.md)，每次只改变一个初始量。 |
-| 重现异常 | [试验与回放](simulation/replay.md) | 记下版本、机型、预设、首个异常事件与时间，用[控制台](simulation/agent.md)复查。 |
+| 接触到分离 | 检查座舱盖 |
+| --- | --- |
+| ![一架 737 的尾段逐渐与机身分开](media/motion/crossing.png)<br>*图 2　早期双机交会试验，第 264 至 584 步，每隔 8 步采一帧，以四分之一速播放。* | ![歼‑8I 机背与活动座舱后框](media/dec30/j8-opening.webp)<br>*图 3　机体保持完整时，后铰链附近仍需留够活动间距。* |
 
 以下各章均可独立查阅。实拍照片附署名与许可，程序截图和动图用于说明复现条件。模型读数仅适用于本模拟器。
 
@@ -84,12 +88,17 @@
 
 ## 地图、座舱与量测
 
+- [当前图幅与机场](scenery30.md) · [交通图、比例尺与地名](chart30.md) · [航图范围和后续扩展](requirements/map-plan.md)
+- [最新机体复核](aircraft30.md) · [观察视图与标签](flight-review30.md) · [机体与引擎照片](component-photographs.md)
+- [系统、结构与破坏复验](physics30.md) · [步内时间](input-clock.md) · [处理耗时](clock-profile.md)
+- [界面语言与当地地名](language30.md) · [手册与试听](handbook30.md) · [试验脚本与镜头](photographs.md)
+
 - [交通与地图更新](map-updates.md)说明如何对照两期 OSM 要素，定位道路、楼群和水域的变化。
 - [地标和周围街坊](landmarks29.md)、[桥隧](transport.md)与[全图道路复测](roads-review29.md)分别记录建模依据和跨区问题。
 - [座舱观察](cockpit-review.md)、[机队验收](fleet-review29.md)、[实机照片](aircraft-photographs.md)与[来弹资料](simulation/stores.md)列出资料来源。机场照片见[单独许可](../data/airfield-guide/NOTICE.md)。
 
 ## 版本与历史
 
-[本版试飞说明](2026.12.29.1.md)　·　[晚间实测](requirements/delivery-2026.12.29.1.md)　·　[午间对照](requirements/delivery-2026.12.29.0.md)　·　[历史版本](releases.md)　·　[五轮范围](status.md)　·　[开发记录](development-log.md)　·　[需求索引](requirements/inputs.md)
+[本版试飞说明](2026.12.30.0.md)　·　[12 月 29 日晚间实测](requirements/delivery-2026.12.29.1.md)　·　[12 月 29 日午间对照](requirements/delivery-2026.12.29.0.md)　·　[历史版本](releases.md)　·　[五轮范围](status.md)　·　[开发记录](development-log.md)　·　[需求索引](requirements/inputs.md)
 
 按收到的程序目录核对版本。开发提交可能先于试玩版，旧版的交付记录和原始条件均独立保留。

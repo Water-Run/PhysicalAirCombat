@@ -1,160 +1,260 @@
 # PhysicalAirCombat
 
-[开始飞行](docs/quick-flight.md)　·　[图文手册](docs/README.md)　·　[机队与仿真基线](docs/simulation-grade.md)　·　[本版说明](docs/2026.12.29.4.md)　·　[五轮进度](docs/status.md)　·　[构建](#从源码构建)
+PhysicalAirCombat（PAC）是一款以台湾海峡为首个飞行区域的开源飞行模拟器，也是按 [GNU GPL 第 3 版或更高版本](LICENSE)发布的自由软件。飞行动力学采用 [FlightGear 2024.1 中的 JSBSim](third_party/README.md)，配合 SimGear 的属性与配置支持。PAC 用 C++ 计算局部气流、结构变形、部件连接和机载系统，用 Godot 呈现座舱、地景、声音与回放。单机飞行无需另装 FlightGear。
 
-PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟器。飞机在同一套受力与系统状态下运动。座舱仪表、机外活动件、声音和回放分别展示这次飞行的不同侧面。
+[第一次飞行](docs/simulation/flight.md)　·　[操作速查](docs/quick-flight.md)　·　[2026.12.30.0](docs/2026.12.30.0.md)　·　[图文手册](docs/README.md)　·　[制作流程](docs/production.md)　·　[从源码构建](docs/build.md)
 
 ![米格-29 9.12 在闽江上空滚转，R-73 在近景转向，云层下露出山谷](docs/media/flight/fulcrum-turn.webp)
 
 *图 1　米格-29 9.12「支点-A」与 R-73，离架后 0.70 秒。换到[沿航迹的机位](docs/simulation/sensors.md)可以看[离架后转向的连续慢放](docs/simulation/sensors.md#从机翼下方到云层上方)。*
 
-[游戏语言与地名](docs/language30.md) · [多机任务编辑与观战](docs/local-participants.md) · [新增地景](docs/scenery30.md) · [机队实机复核](docs/aircraft30.md)
+## 基于物理的飞行模拟
 
-## 这一版可以怎样试飞
+拉杆时，飞行员先给出操纵量。舵面能转多少，取决于作动机构和当时的载荷。机翼改变气流，也会在气流中弯曲。机翼下的油箱随支架移动，箱里的油又改变质量和惯量。飞行员在座舱里看到的指针、听到的发动机声、回放里能查到的部件状态，都来自这段计算。
 
-| 想看什么 | 从哪里开始 | 可以核对什么 |
+新架次每秒推进 **540 个物理步**。接触可以发生在一步中间。回放保留原来的步率，下面的慢动作按各次试验的记录取帧。把飞行停在同一时刻，换个角度，往往比单看最后一帧更容易找出原因。
+
+### 01　气动与机翼形变
+
+滚转时，一侧翼尖上升，另一侧下降。即使空速表的读数不变，两侧翼段迎到的风也不同。PAC 把每侧机翼分成十个气动段，计入机身转动、局地阵风和翼段自身运动。各段产生的力使机翼弯曲，更新后的形状又参与下一步计算。[机翼与气流](docs/simulation/aerodynamics.md)
+
+![米格‑29A 从后方固定机位观察，载荷变化时两侧翼尖上下挠曲](docs/media/trials30/lift.webp)
+
+*图 2　机位固定在米格‑29A 的机体坐标系。右翼尖相对未加载剖面的垂向位移从约 +276 毫米变到 −113 毫米。下方读数和画面取自同一物理步。*
+
+| 机翼外部的气流 | 结构内部的受力 |
+| --- | --- |
+| ![经国号的翼段载荷和局部来流箭头](docs/media/dec30/aero.webp)<br>*图 3　蓝白箭头标出相对气流，黄色箭头标出翼段受力。* | ![同一机型的绿色材料应力图](docs/media/dec30/stress.webp)<br>*图 4　材料应力视图按载荷与局部承载能力的比值着色。红色表示高负荷，温度另有读数。* |
+
+### 02　材料破坏与解体
+
+**蒙皮出现裂口时，机身可能仍在传力。** 剩余的梁、框和蒙皮要分担原先的载荷。材料的厚度、变形、温度与累积损伤都会影响剩余承载能力。最后一条有效连接消失后，分离出去的部分带走自己的质量和动量，继续转动、下落，也可能再次接触其他物体。
+
+下面是游戏内的虚构试验。航空公司涂装用来辨认模拟机。各组保留实际算出的断口、残件和运动，不能据此判断真实航班事故。
+
+**连续杆与承力路径。** 在 F‑20 的材料试验里，先看展开的环线，再看下方的中央段读数。第 166 步仍有一条贯通路径，第 167 步前后两组残段已各自运动。断面表面看到的细线，还要与剩余材料格和连接图核对。
+
+| 接触前后 · 逐物理步慢放 | 分离后 · 跟随前段 |
+| --- | --- |
+| ![F‑20 材料受损和中央段载荷比读数](docs/media/trials30/newf20.webp)<br>*图 5　每帧一个物理步，按 18 帧每秒播放。下栏标红的是中央段的载荷比峰值，带有衰减，不代表局部压强。* | ![前后机身相对旋转并拉开间距](docs/media/trials30/newrelease.webp)<br>*图 6　继续跟随前段。读数比较两组残段的质心速度和高度，前后段已经没有连接载荷。* |
+
+**擦尾之后，前段还能滑多远？** A340‑313 尾部先擦过跑道，主轮随后承重。后段与尾翼离开，前机身仍保持轮载。第 1,007 步时，前段沿原方向前进了约 123 米。
+
+![A340‑313 擦尾、后段分离，前机身留在跑道上继续滑行](docs/media/trials30/runway.webp)
+
+*图 7　机头开始下降时留意跑道上的主轮。机身与脱落的尾段随后分别与地面接触。*
+
+**同一段交会，改变起始油量。** 上下两次都出现了结构断口。油能否流到破口、能否形成油雾、附近热量是否足够，决定了接下来能否看到火焰。改变油量也会改变质量和惯量，不能把后续航迹的差异全部归给燃烧。
+
+![上方带油和下方空油的 737‑800 与歼‑7G 交会同步慢放](docs/media/motion/crossing-pair.webp)
+
+*图 8　同一组原生试验的第 264 至 688 步，上方初始内油 75%，下方 0%，按四分之一速同步播放。[检查各阶段的断口与油雾](docs/simulation/damage.md#为什么有时能看到火球)。*
+
+**从空中到地表。** 下面的画面分别保留机型、天气和地面条件。点开各组可以查看慢动作。
+
+<details>
+<summary>东航云南 737‑800 近垂直俯冲与 F‑15C 平飞接近上升地形</summary>
+
+| 737‑800 · 俯冲 | F‑15C · 可控飞行触地 |
+| --- | --- |
+| ![客机沿近垂直航迹进入山坡并解体](docs/media/trials30/mount.webp)<br>*图 9　首触前的航迹俯角约 89.8°，真空速约 306 m/s。机体俯角与航迹俯角分开记录。* | ![F‑15C 维持近水平姿态飞向丘陵，接地后部分结构分离](docs/media/trials30/hill.webp)<br>*图 10　首触前约 0.1 秒，飞机参考点升高约 4 厘米，脚下地形抬高约 2 米。机体局部剥离并被地形抬起。* |
+
+</details>
+
+<details>
+<summary>歼‑7G 与经国号的空中交会，以及雷暴中的中国民航三叉戟</summary>
+
+| 歼‑7G · 离架 | F‑CK‑1A · 前段与轮架 |
+| --- | --- |
+| ![歼‑7G 与刚刚离架的导弹](docs/media/dec30/j7launch.webp)<br>*图 11　同一架次先从载机旁观察离架，再跟随经国号。* | ![经国号前部受损，前轮架从机身旁分离](docs/media/trials30/newidf.webp)<br>*图 12　多次接近后，模拟任务判定经国号被击落。前轮支点先丧失连接，轮架随后从原位置向下漂离。* |
+
+| 三叉戟 1E · 雷暴 | 接触瞬间 |
+| --- | --- |
+| ![雷暴云层内的中国民航三叉戟与临近试验体](docs/media/dec30/trident-before.webp)<br>*图 13　中国民航涂装。云中能见度很低，可沿近侧机翼辨认物体。* | ![试验体与左翼根部发生接触，机身受闪光照亮](docs/media/dec30/trident-rain.webp)<br>*图 14　第 149 步内记录到直接接触。红旗‑9 展品采用游戏通用破片模型，左翼根受损，记录期内飞机没有完全解体。* |
+
+</details>
+
+[材料与断裂](docs/simulation/damage.md)　·　[逐帧对照与局限](docs/physics30.md)　·　[试验展品的资料边界](docs/simulation/stores.md)
+
+### 03　发动机、电力与液压
+
+把米格‑29A 的一侧油门收到慢车。推力降低，转子仍在旋转，附件仍可能得到轴功。停掉一台发动机后，另一台泵与蓄压器还能维持一段时间的舵面动作。若管路也受损，表上暂时正常的压力可能掩盖油液不断流失。把压力、油量和作动筒行程排在一起，才能看出操纵从哪一步开始迟滞。
+
+| 左发动机 | 整机状态 |
+| --- | --- |
+| ![米格‑29A 左侧发动机的转速、推力与供油压力](docs/media/dec30/read-engine.webp)<br>*图 15　选中发动机，查看低压与高压转速、当前推力和耗油率。* | ![同一帧的全机检查与电压和双回路读数](docs/media/dec30/read-power.webp)<br>*图 16　同一帧回到整机概览，底栏保留燃油、电压和双回路状态。* |
+
+[发动机、电力与液压](docs/simulation/power.md)　·　[附件传动试验](docs/accessory-power.md)
+
+### 04　燃油、外挂与重心
+
+飞机挂上空副油箱，支架已经承重。给左右油箱加入等量燃油，横向重心变化很小，翼根弯矩却会改变。飞行中还要考虑油面在表观重力下的位置。箱里仍有油，吸油口也可能暂时露出液面。
+
+| 歼‑10A · 副油箱仍在架 | 只抛弃副油箱 |
+| --- | --- |
+| ![歼‑10A 三只副油箱的在架读数](docs/media/flight/light-tank-J-10A-fuel.webp)<br>*图 17　试验记录中，三只副油箱共有 2,361.3 kg 燃油，向机内转输 7.34 kg/s。* | ![同一架次抛箱后的挂点和外油读数](docs/media/flight/light-tank-J-10A-after-release.webp)<br>*图 18　抛箱后转输归零，其余四件挂载仍在机上。* |
+
+机体解体时还要核对燃油由谁携带。F‑20 的一组对照曾出现仅剩约 12.6 kg 的中央残壳仍带着整箱燃油。修正后，在安装区完全失去材料支承且没有其他残段承接时，油液带着自身的质量和运动离开。仍有支承的油箱单独计算。[燃油与外挂](docs/simulation/fuel.md)
+
+### 05　起落架、接地与水面
+
+同样的进近空速，改动下沉速度，支柱的压缩行程和轮载峰值就可能完全不同。在「手册 → F‑20 → 接地」里固定真空速 76 m/s 和内油 50%，分别用 1.5 和 9 m/s 下沉。两次试验从离地 6 米开始，曲线可叠加查看。
+
+| 南航 737‑800 · 重着陆与连续弹跳 | 东航云南 737‑800 · 水上迫降 |
+| --- | --- |
+| ![南航涂装客机主轮三次接地，期间完全离开跑道](docs/media/trials30/bounce.webp)<br>*图 19　主轮约在 0.356、2.074 和 5.406 秒三次承重。中间两段三组轮载都回到零，末帧仍在反弹。* | ![客机接触海面、减速并伴有喷雾和局部损伤](docs/media/trials30/sea.webp)<br>*图 20　接触水面后继续计算浮力、阻力和进水。末帧真空速约 12.1 m/s，仍与水面接触。水压栏保留此前的峰值。* |
+
+[起落架与接地](docs/simulation/gear.md)　·　[查看接地曲线](docs/media/dec30/landtest.webp)　·　[试听 737 擦地与残件再撞](docs/media/listen/contact-737-39m.wav)
+
+### 06　天气、局部风场与能见度
+
+雷暴里的两侧翼尖可能遇到不同的气流。风场影响飞机，降水在风挡上积聚，云层沿视线遮蔽地面。暂停后切到天气页，在同一时刻对照云顶和降雨，可以发现外侧云带的范围比地面雨区更宽。
+
+| 台风云顶 | 同一时刻的降水 |
+| --- | --- |
+| ![台风试飞中风眼与外围云带](docs/media/flight/storm-5-29-tops.webp)<br>*图 21　从高处看整片云柱，风眼周围的高云连成环状。* | ![同一个模拟步的地面雨区](docs/media/flight/storm-5-29-rain.webp)<br>*图 22　切换图层，外围地面雨区与云顶边缘并不重合。* |
+
+天气可手动指定，或用 Open‑Meteo 提供的出发地条件初始化。地图上的气象场随后在本地演化。[天气与光照](docs/simulation/weather.md)
+
+**换个位置观察同一段飞行**
+
+- 在座舱里比较驾驶杆和实际舵面，在机外看气流与翼尖，再从固定地面机位听飞机飞过。三个视角共享同一次运动。
+- 在暂停页查看一件部件的受力、温度和损伤。退回上一帧，可以分辨是供电先中断、舵面先卡滞，还是支承先失效。
+- 在多机任务里分别设置两队的飞机和起点。选择全 AI 观战后，可在不同机位之间切换，复盘同一次交会。
+
+| 系统 | 在模拟器中可以观察什么 | 进一步查看 |
 | --- | --- | --- |
-| 起点与航线 | 开始 → 自由飞行 → 地图选点 | 在任意陆地或水面选点。直接选择本机巡航，或分别修改高度、航向和真空速。 |
-| 一次稳定进近 | 737-800 → 福州长乐 03 → 进近着陆 | 选择距入口 3.4、6.8 或 12 公里的五边，比较跑道透视和下沉率。 |
-| 坐进不同机型 | F1 进入座舱，多席机用 Shift + F1 | 观察 737 双席、轰-6N 与 B-52H 的成员视角，以及歼-12 的光学分划。 |
-| 原理与证据 | 手册 → 机体图鉴 | 从三维检视进入机身、动力、挂载和试算。对照[实拍与许可](docs/aircraft-photographs.md)及[模型验收](docs/model-verification.md)。 |
-| 试验与复盘 | 测试 → 选择预设 → Esc → 模拟 → 回放 | 按住左右键连续浏览，或选 1/64 倍慢放。比较结构、过载、速度与事件先后。 |
+| 声音与传播 | 板件振动、轮胎滑移、转子声、到达时间和舱盖隔声。试听前请调低音量。 | [声音](docs/simulation/sound.md) · [敲击](docs/media/listen/panels.wav) · [座舱](docs/media/listen/cabin.wav) |
+| 雷达与导引头 | 区分供电、搜索、跟踪与失去目标。手册里的遮挡、冷却和信号曲线是教学模型。 | [传感器与展台](docs/simulation/sensors.md) |
+| 空中挂载 | 在架状态、离架、直接接触和近炸分别记录。标签显示速度、海拔、距镜头的距离、过载与跟踪图标。 | [标签和视图](docs/flight-review30.md) |
+| 机组 | 不同座位分别记录载荷、意识和伤情。座椅离轨、开伞和安全落地分别判定。 | [机组与救生](docs/simulation/crew.md) |
+| 回放 | 保留输入、物理步率和部件状态，可直达关键帧、换机位和慢放。 | [试验与回放](docs/simulation/replay.md) |
+| 协同飞行 | 单机可编辑队伍和选择观战对象。联机由房间主持时钟、控制权与席位交接。 | [本地多机](docs/local-participants.md) · [联机](docs/simulation/network.md) |
 
-本版可见 18 型飞机。其中 12 型有驾驶席，6 型供 AI 飞行。查看[逐型对照](docs/simulation/fleet.md)时，可以区分能驾驶的模型、仅可观察的模型和[后续计划](docs/requirements/aircraft.md)。[安-22A](docs/antei.md)是本次加入的 AI 运输机，试飞记录展示了四组对转桨、起落架和受载时的构件间隙。
+## 机体
 
-| 四发客机进近 | 海湾上空转弯 |
+当前机库有 **19 型飞机，11 型可驾驶，8 型由 AI 驾驶**。打开「手册」可以把飞机转到正侧、正前、俯视或仰视，切换透明结构查看内部。可驾驶机还可以进入「内饰」，从飞行员视点查看仪表。模型里的发动机、座椅、舱门和轮架都有自己的安装位置，能否运动和分离还取决于各机型的实现范围。
+
+| 米格‑29A 9.12 | 歼‑10A |
 | --- | --- |
-| ![汉莎 A340-313 放轮接近跑道](native/gallery/rhine-gear.webp)<br>*图 2　汉莎 A340-313 进近。可对照翼下主轮、中央支柱和前轮的位置。* | ![福州航空 737-800 在海湾上空转弯](native/gallery/boeing-turn.webp)<br>*图 3　福州航空 737-800 转弯。沿窗带可见重新排布的机身字标。* |
+| ![滚转中的米格‑29A，机翼上方可见辅助进气门](native/gallery/fulcrum-turn.webp)<br>*图 23　两台 RD‑33 分列在宽阔的机腹通道两侧。* | ![云层上方的歼‑10A 前斜视](native/gallery/dragon-cloud.webp)<br>*图 24　鸭翼位于主翼前方，在气动视图中可以分开查看两处的载荷。* |
+| **F‑15C** | **波音 737‑800** |
+| ![三架 F‑15C 在晨光中编队飞越云顶](docs/media/flight/eagle-00540-03.webp)<br>*图 25　三机从 8,620 米高度开始这段飞行，画面中的本机达到马赫 1.03。* | ![福州航空的 737‑800 飞越海湾](native/gallery/boeing-turn.webp)<br>*图 26　福州航空涂装。转到机腹下方可以看到发动机短舱和翼下吊架。* |
+| **F‑CK‑1A 经国号** | **歼‑7G** |
+| ![从前上方观察经国号座舱、进气口和翼下挂载](docs/media/dec30/read-idf.webp)<br>*图 27　两侧进气口和前缘延伸面从座舱前后接向机翼。* | ![歼‑7G 在海岸线上空滚转](native/gallery/fishcan-turn.webp)<br>*图 28　从上方辨认内外翼前缘的折角。环形进气口位于机头。* |
+| **幻影 2000‑5EI** | **F‑20 虎鲨** |
+| ![幻影 2000‑5EI 的三角翼和侧面进气口](native/gallery/mirage-rdy.webp)<br>*图 29　无平尾三角翼布局，后缘升降副翼共同承担俯仰和滚转控制。* | ![F‑20 的机身、机翼和尾喷管](native/gallery/tiger-turn.webp)<br>*图 30　两侧进气道向一台 F404 供气。从后方只能看到一个主喷口。* |
+| **歼‑12** | **歼‑8I** |
+| ![歼‑12 原型机上表面和后掠翼](native/gallery/prototype-turn.webp)<br>*图 31　小型原型机的中央进气、短机身和窄座舱。* | ![三架歼‑8I 越过山地与云层](native/gallery/finback-group.webp)<br>*图 32　长机身内并排安装两台发动机。近看[座舱后框与机背](docs/flight-review30.md)。* |
 
-## 先飞一段
+另一型可驾驶飞机是[苏‑15TM](docs/flagon.md)。本版 AI 机为轰‑6N、B‑52H、英国电气闪电 F.6、F‑5A、三叉戟 1E、图‑154M、A340‑313 和安‑22A。AI 机保留外模和飞行数据。闪电的红顶为带质量和阻力的训练展示件。
 
-保留完整的 Windows 目录，运行 `PhysicalAirCombat.exe`。主程序会从相邻的 `PhysicalAirCombat.pck`、`aircombat.dll` 和 `data` 读取场景、仿真与地景。首次试飞可选择福州义序、晴空和白天时刻。想直接起飞就选「跑道起飞」，想跳过地面操作就选「自由飞行」。
+### 从外壳看到内部
 
-| `F1` 进座舱 | `F2` 从机外观察 |
+| 飞机的结构 | 导弹的内部展台 |
 | --- | --- |
-| ![米格座舱的平显、仪表和前方僚机](docs/media/flight/flying.webp)<br>*图 4　米格座舱内，平显和仪表随飞行状态更新。* | ![闽江上空的米格，左下角显示操纵输入和舵面](docs/media/flight/orbit.webp)<br>*图 5　机外跟随视角，左下角对照杆量与实际舵偏。* |
+| ![米格‑29A 的透明外壳、动力舱和翼内结构](docs/media/dec30/read-mig.webp)<br>*图 33　蒙皮和舱门淡化后，骨架、轮组和转子仍保持实体。* | ![R‑73 透明展品、功能分区和信号曲线](docs/media/dec30/read-missile.webp)<br>*图 34　R‑73 展品分开显示感应、控制、储能和动力区。内部布置是教学近似。* |
 
-`Q` / `E` 左右滚转，`W` / `S` 推拉杆，`A` / `D` 控制方向舵，`Page Up` / `Page Down` 调整油门。按 `Esc` 打开飞行菜单，点「模拟 → 回放」重看刚才的动作。完整流程见[第一次飞行](docs/simulation/flight.md)。
+### 座椅离轨之后
 
-**如何选择机型。** 初学可以选 F-20，熟悉后对照[歼-10A「猛龙」](docs/firebird.md)、[歼-8I](docs/shenyang.md)和 [F-CK-1A 经国号](docs/chingkuo.md)的座舱。737-800、歼-12 和 B-52H 的驾驶席也已开放。要看不同起落架，可到手册观察 [三叉戟 1E](docs/trident.md)、[图-154M](docs/tupolev.md)和 [A340-313](docs/a340-gear.md)。
+歼‑12 采用早期弹道座椅拟合。离轨后，座椅要靠已有速度获得高度。歼‑7G 使用带短时助推的较新座椅模型。相同的起始条件下，两者留给稳定、人椅分离和主伞充气的时间可以相差很大。模拟还要继续计算离机速度、气流、姿态、离地余量和触地冲击。
 
-## 云层上方与机翼下面
+| 从模拟跑道静止开始 | 歼‑12 | 歼‑7G |
+| --- | ---: | ---: |
+| 离轨时间 | 0.202 s | 0.202 s |
+| 最大升高 | 10.19 m | 20.86 m |
+| 主伞达到 96% 充气 | 记录期内未达到 | 离轨后 1.528 s |
+| 触地速度 | 11.09 m/s | 5.98 m/s |
+| 回收判定 | 未成功 | 成功 |
 
-![清晨的三架 F-15C 在阳光照亮的云层上方高速编队](docs/media/flight/eagle-00540-03.webp)
+改成近地大坡度工况，两型都未能安全回收。**弹射、开伞和生存是三个不同的结果。** 表中是项目内的[同条件模拟记录](data/escape_trials.json)，不适用于实机操作。
 
-*图 6　三架 F-15C 从 8,620 米高度进入编队。拍摄这一帧时，本机达到马赫 1.03。*
+[完整机体列表与计划](docs/requirements/aircraft.md)　·　[本版机队](docs/simulation/fleet.md)　·　[建模与验证](docs/simulation/models.md)　·　[仿真基线](docs/simulation-grade.md)
 
-远看时，三架飞机沿着相近的方向飞行。近看时，每架飞机又在单独响应气流。翼尖和翼根距重心不同，滚转时迎到的风也不同。机翼受载会弯曲，挂在翼下的油箱跟着它移动。燃油不断转入机内，箱体留在原处，继续贡献重量和阻力。
+## 地图
 
-在「手册」中选择一架飞机，沿设备名称进入发动机、雷达或座椅展台。切换内构后，对照机匣、油箱和翼根的位置。每一种模型的已知估算列在[仿真基线](docs/simulation-grade.md)中。
+台湾海峡地图覆盖东经 113°45′ 至 125°、北纬 21° 至 29°。包含海面的图幅面积约 **100.6 万平方公里**。从福建跨省飞行，可以继续沿着路网进入广东、江西和浙江落在图内的部分。西界越过河源全市最西端约 49 公里。深圳和香港位于当前图幅内。
 
-| 手册里的机体与试验 | 飞行中的外油与内部结构 |
+![海峡地图交通总览，包含河源、福建、台湾和周边区域](docs/media/dec30/west-full.webp)
+
+*图 35　同一经度跨度在北纬 29° 约为 1,096 公里，在北纬 21° 约为 1,170 公里。南北跨度约 886 公里。图框外另留部分地形，方便边缘机场进近。*
+
+城市与交通按 [OpenStreetMap](https://www.openstreetmap.org/copyright) 的道路中心线、楼体轮廓、岸线和公开设施位置建模，再与高程、地表覆盖和卫星影像对齐。1,589 个分区按视点加载。桥面、桥下通道、建筑支承与地形接触要在同一位置核对。缺少实际楼高、内部构造或细小岛礁高程时使用估算。[逐区数据与边界](docs/scenery30.md)
+
+### 从闽江飞向海峡
+
+| 机上看闽江 | 江面上空看城市 |
 | --- | --- |
-| ![浅色机体手册和米格的试算页](docs/media/flight/light-manual-lab.webp)<br>*图 7　米格-29 的机体页，可从这里进入试算和接地试验。* | ![歼-10A 带副油箱飞过闽江，半透明视图展示内部构件](docs/media/flight/light-tank-J-10A-section.webp)<br>*图 8　歼-10A 带副油箱飞越闽江，半透明视图显示内外油的位置。* |
+| ![米格‑29A 从机外跟随视角飞过闽江](docs/media/flight/orbit.webp)<br>*图 36　在机外跟随视角，看飞机转弯时下方的河湾。* | ![福州闽江沿岸的公路、桥梁与楼群](native/gallery/min-flow.webp)<br>*图 37　从自由相机看沿河街区和跨江道路。* |
+| **花莲近场** | **花莲海岸山地** |
+| ![花莲机场放轮的幻影 2000‑5EI](native/gallery/mirage-hualien.webp)<br>*图 38　放轮进近时，从侧面看主轮和前轮的相对高度。* | ![沿海城市和山地在晨雾下逐渐过渡](native/gallery/hualien-mountains.webp)<br>*图 39　换到晨雾中的高机位，视野延伸至机场外的山地。* |
+| **河源 · 午后** | **河源 · 阵雨** |
+| ![河源城区、东江和远处丘陵](docs/media/scenery30/heyuan-light.jpg)<br>*图 40　午后侧光下，可以辨认住宅朝向、桥梁和河道。* | ![同一视角降雨后的河源](docs/media/scenery30/heyuan-rain.jpg)<br>*图 41　保持相机位置，降水使远岸的对比度下降。* |
+| **深圳福田** | **香港维多利亚港** |
+| ![市民中心两翼和中央广场](docs/media/scenery30/futian.jpg)<br>*图 42　日间沿中轴线观察深圳市民中心的长屋顶。* | ![从九龙看夜色中的港岛天际线](docs/media/scenery30/hk-evening.jpg)<br>*图 43　入夜后，窗光、道路和坡地在海岸上形成不同层次。* |
+| **台北信义** | **台南旧城** |
+| ![台北 101 和邻近街区](docs/media/scenery30/taipei101.jpg)<br>*图 44　塔身逐段退台，裙楼与上部采用不同的平面方向。* | ![赤崁楼两阁及相邻楼宇](docs/media/scenery30/chihkan.jpg)<br>*图 45　两阁周围的窄面住宅按有本地层数记录的同类样本复核。* |
 
-## 一次触地，从轮载读到声音
+### 机场、交通和地图计划
 
-试试「手册 → F-20 → 接地」。固定真空速 76 m/s、内油 50%、起落架放下，先用 1.5 m/s 下沉，再把下沉速度改到 9 m/s。两次都从跑道上方 6 米开始。手册把两条轮载曲线画在一起，可以直接对照支柱何时开始承重、冲击有多长、机组承受了多少过载。
+[机场图鉴](docs/scenery30.md#机场和图鉴)有 113 条场址记录，其中 46 处有游戏场景，共 55 条跑道。其余记录用于查阅历史、旧名和资料来源。切换「交通」可分别选择公路、高铁、地铁与轻轨、快速公交、轮渡等图层。地名默认随界面语言，设置中可开启当地写法。
 
-![手册把两次接地测量叠在一起，显示机体和轮载随时间的变化](docs/media/flight/dark-landing-trace.webp)
-
-*图 9　F-20 两次接地的轮载曲线。改变下沉速度后，比较峰值和承重时间。*
-
-有轮载才有轮地摩擦。轮速跟不上地速，轮胎在跑道上滑动，声音就会改变。碰撞引起的振动还取决于材料、质量、厚度和受力位置。声音在空气里传播到听者，又受到风、舱盖和破口的影响。
-
-**戴耳机前请调低音量。** 以下 WAV 由原生混音器输出，保留了各段的相对电平。
-
-| 试听 | 可以听出什么 |
+| 机场主图与卫星副图 | 航站楼与机坪 |
 | --- | --- |
-| [四次敲击](docs/media/listen/panels.wav) | 每两秒换一次条件。等质量的铝件和钢件音色不同，换成等厚后，主振动频率重新靠近。 |
-| [同一声压力脉冲](docs/media/listen/cabin.wav) | 依次听关闭、出现破口和打开座舱盖的差别。 |
-| [737 擦地的九秒钟](docs/media/listen/contact-737-39m.wav) | 在延续的刮擦声中，寻找残件再次落地的短促撞击。 |
+| ![厦门翔安游戏模型与卫星影像并列](docs/media/dec30/guide-XMAA-07.webp)<br>*图 46　厦门翔安按转场前预览展示。影像年份早于部分场站建设。* | ![香港国际机场模拟机坪、登机桥和地勤车辆](data/airfield-guide/VHHH-apron.jpg)<br>*图 47　香港赤鱲角。机坪上的静态飞机和飞行机队分别计数。* |
 
-[声音与传播](docs/simulation/sound.md)里可以对照波形和接触功，另有风转、阵风、雷声与燃烧的试听。
-
-## 断口之后，时间还在走
-
-![波音 737 与歼-7G 交会，破口扩大，后机身同前段分开，四分之一速循环](docs/media/motion/crossing.png)
-
-*图 10　从接触前到后机身分离。第 264 至 584 步，每隔 8 步取一帧，按四分之一速播放。看[带油与空油同步慢放](docs/simulation/damage.md#为什么有时能看到火球)。*
-
-双机交会时，一架 737 的后机身被切开。外壳缺了一大块，剩下的连接还能不能传力？把回放退到裂口刚出现的一刻，检查承力路径。失去支撑后，尾段带着自己的质量、线速度和转动离开机身。
-
-| 第 396 步，后机身破开 | 第 680 步，前后段已分离 |
+| 地区 | 当前阶段 |
 | --- | --- |
-| ![从左后方看 737 中段受损和局部闪燃](docs/media/flight/crossing-00396-01.webp)<br>*图 11　第 396 步，近侧蒙皮已经破开，尾段尚在机身附近。* | ![从水平世界机位看两段之间的空隙](docs/media/flight/crossing-00680-00.webp)<br>*图 12　第 680 步，水平机位下能看到两个舱段之间的空隙。* |
+| 台湾海峡与河源 | 当前可飞。继续复核省界两侧、岛岸、建筑估高、机场净空和地图流畅度。 |
+| 珠三角与港澳 | 独立扩展中。目标覆盖九市与港澳，外缘再留至少 100 公里。广州、深圳、香港和澳门分别检查城市、机场、水域和交通。当前包未包含完整扩展。 |
+| 高加索 | 后续规划覆盖完整区域及乌克兰方向。图幅与详细建模范围待确定。 |
+| 高丽半岛、马里亚纳群岛 | 后续候选区域，尚未作为可飞地图交付。 |
 
-「测试」提供 8 类 86 项预设。单机新架次每秒推进 540 个物理步，接触事件还能记录在一步中的什么位置。换一个起始高度、油量或接触角度，查看[材料与断裂](docs/simulation/damage.md)和[回放](docs/simulation/replay.md)，可以查出两次结果最早从哪里分开。
+后续还将评估广东大部、北部邻区、南方海域和更东侧岛屿。范围与数据进度见[地图计划](docs/requirements/map-plan.md)。
 
-## 沿海峡找一条航线
+## 智能体与控制台
 
-从福州南站上空看西侧内河和胪雷街坊，再向东南飞往长乐。航图选择「交通」，可分辨公路、铁路、城市轨道、公交和轮渡。地名和站名均可单独打开。路网覆盖、桥隧与会失真的地方分别见[地图复核](docs/map-updates.md)和[路面验收](docs/roads-review29.md)。
+按反引号打开飞行智能体，按 **Alt + 反引号** 进入控制台。可以先用 `Get-Command` 查命令，输入 `Set` 后用上下键选择、Tab 补全。滚轮和滚动条浏览匹配列表，收起后上下键恢复历史。输入 `Clear` 清屏。
 
-![从鼓浪屿上空望向厦门湾，水道、桥和沿岸城区延伸到远处山脊](docs/media/flight/tour-island.webp)
-
-*图 13　厦门湾的低空视角。近处是鼓浪屿，隔水是厦门岛城区。*
-
-从闽江口向南，沿海湾、岛屿和城市飞行。地景覆盖福建、台湾本岛和海峡诸岛。地形高程、卫星地表、建筑轮廓和交通网来自不同资料。缺少实测楼高和岛礁高度的区域使用估算，详见[海峡与地景](docs/simulation/terrain.md)。
-
-天气可以手动设定，也可以从 [Open-Meteo](https://open-meteo.com/) 读取出发地条件。打开暂停菜单的天气页，对照同一时刻的[云顶与降水](docs/simulation/weather.md)。沿着雨带飞行时，座舱能见度、左右翼尖的风差和气流声都值得留意。
-
-## 继续读
-
-[设置与调试面板](docs/settings.md)收录六类设置、飞行时置顶、帧率与速度单位、军标和本机记录导出。
-
-从[图文手册](docs/README.md)顺读 17 篇正文，或按主题查找。独立附录收录[来弹资料](docs/simulation/stores.md)、[交通图与地图更新](docs/map-updates.md)、[座舱复核](docs/cockpit-review.md)和[机队试飞](docs/fleet-review29.md)。
-
-- **飞行**　[第一次飞行](docs/simulation/flight.md)　·　[机队与手册](docs/simulation/fleet.md)
-- **受力**　[物理世界](docs/simulation/physics.md)　·　[机翼与气流](docs/simulation/aerodynamics.md)　·　[发动机、电力与液压](docs/simulation/power.md)
-- **机体**　[燃油与外挂](docs/simulation/fuel.md)　·　[起落架与接地](docs/simulation/gear.md)　·　[材料与断裂](docs/simulation/damage.md)
-- **环境**　[声音与传播](docs/simulation/sound.md)　·　[天气与光照](docs/simulation/weather.md)　·　[海峡与地景](docs/simulation/terrain.md)
-- **设备**　[建模与验证](docs/simulation/models.md)　·　[传感器与挂载展台](docs/simulation/sensors.md)　·　[机组与救生](docs/simulation/crew.md)
-- **复盘与协作**　[试验与回放](docs/simulation/replay.md)　·　[联机与接管](docs/simulation/network.md)　·　[控制台与飞行智能体](docs/simulation/agent.md)
-
-单机与回放可以离线使用。反引号打开飞行智能体，`Alt` + 反引号直达控制台。两者在同一个全屏页面顶部切换。配置外部模型服务后，所选对话、遥测和允许发送的图片可能交给该服务。详见[问答与隐私](docs/flight-agent.md)。
-
-## 开发实测
-
-[航图与地名](docs/chart30.md) · [机体图鉴与发动机试听](docs/handbook30.md) · [机场图鉴](docs/scenery30.md) · [当前边界与后续地图规划](docs/requirements/map-plan.md)
-
-| 河源周边的跨省交通 | 翔安机场的游戏模型与卫星图 |
+| 回到先前的飞行问题 | 查找一条命令 |
 | --- | --- |
-| ![河源周边铁路、公路与地名](docs/media/dec30/heyuan-transport.webp) | ![翔安机场模型、建设期影像与跑道资料](docs/media/dec30/guide-XMAA-07.webp) |
+| ![智能体会话目录、草稿与表格](docs/media/dec30/agent-chat.webp)<br>*图 48　切换会话查看记录，向上阅读时保持原来的滚动位置。* | ![控制台输入框、候选列表与滚动滑块](docs/media/dec30/console-match.webp)<br>*图 49　高亮行和输入框中的灰字指向同一条命令。* |
 
-开发中的航图向西覆盖整个河源市，最西端再留约 49 公里。图内 46 个场址的 55 条游戏跑道可从手册按机场查找，同场跑道在一页切换。卫星图标有年份，机场转场预览和历史资料另行注明。
+控制台可离线使用。使用外部模型前，请阅读[问答与数据范围](docs/flight-agent.md)。所选对话、遥测和获准发送的图片可能提交给配置的服务。[控制台与本机 MCP](docs/console.md)列出访问方式和确认步骤。
 
-| 维多利亚港入夜 | 台北 101 |
+## 内置手册
+
+从目录搜「歼‑7G」，先读简介，再看内饰。沿发动机型号进入单件展台，点「试听」可以听到由模拟器声场生成的单台机外声音。切到历史，实拍照片旁另列对象、年代、出处和许可。放大后关闭照片，可以继续读原来的段落。
+
+| 从机体进入驾驶席 | 从发动机进入沿革 |
 | --- | --- |
-| ![香港岛夜间建筑和道路灯光](docs/media/dec30/district-hk-evening.webp) | ![台北信义区](docs/media/dec30/district-taipei101.webp) |
+| ![歼‑7G 模型、分栏和观察视角](docs/media/dec30/book-j7.webp)<br>*图 50　正侧、正前、俯视和仰视是可操作的视角。手势说明留在蓝图右下角。* | ![RD‑33 发动机展台与试听按钮](docs/media/dec30/book-engine-audio.webp)<br>*图 51　外观、内构与模拟试听对应同一个发动机型号。* |
+| ![歼‑7G 驾驶席内的仪表板](docs/media/dec30/book-j7-interior.webp)<br>*图 52　座舱视线可以独立转动，回到外观后恢复原机位。* | ![RD‑33 实物照片和沿革正文](docs/media/dec30/book-engine-history.webp)<br>*图 53　馆藏照片提供实物参照，正文说明型号背景和改型。* |
 
-交通图可以分别选择高速公路、地铁、高铁等线路。默认使用界面语言显示地名，也可以选择保留当地写法。
+游戏界面支持简体中文、繁体中文、英语、法语、德语、日语、韩语、俄语和西班牙语。机型与部件的长篇沿革以简体、繁体和英文为主。其他语言下部分技术文字仍会回退。[手册操作](docs/handbook30.md)　·　[语言与命名](docs/language30.md)
 
-![河源扩区的航图联测画面](docs/media/dec30/west-full.webp)
+## 文档导航
 
-*开发图幅联测，向西覆盖河源及周边。图中包含正在验收的交通数据。*
+Windows 试玩包解压后保留完整目录，运行 `PhysicalAirCombat.exe`。选择「自由飞行」可以直接从空中开始。按 F1 进座舱，F2 切到机外，Esc 打开飞行菜单。
 
-© [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright) · [地图数据许可](data/city/NOTICE.txt)
+![米格驾驶席的平显、仪表和前方僚机](docs/media/flight/flying.webp)
 
-[对照苏‑15TM 的翼根、轮舱和歼‑8I 的座舱后框](docs/flight-review30.md) · [查看进气、供压和碰撞测试](docs/physics30.md)
+*图 54　米格‑29A 驾驶席。试飞后进入「模拟 → 回放」，用同一段记录对照机外动作和舱内仪表。*
 
-| 苏‑15TM 收轮平飞 | 歼‑8I 座舱后框闭合 |
+| 要做什么 | 从哪里开始 |
 | --- | --- |
-| ![苏-15TM 全机正面](docs/media/dec30/flagon-trim.webp) | ![歼-8I 座舱后框与机背](docs/media/dec30/j8-closed.webp) |
-
-## 从源码构建
-
-原生客户端使用 Godot 与 C++。物理核心直接编译 FlightGear 的 JSBSim，并扩展翼段气动、机载系统、结构连接、材料破坏和声场。TypeScript 与 Python 负责离线资产和测试。核心回归可独立运行。
-
-```sh
-cmake -S . -B build-sim -G Ninja -DCMAKE_BUILD_TYPE=Release
-cmake --build build-sim --parallel
-ctest --test-dir build-sim --output-on-failure
-```
-
-[完整构建与画面复现](docs/build.md)　·　[加载图与重拍](docs/photographs.md)　·　[架构](docs/architecture.md)　·　[房间服务](server/README.md)　·　[第三方清单](third_party/README.md)　·　[开发记录](docs/development-log.md)
+| 系统阅读 | [图文手册目录](docs/README.md) · [快速操纵](docs/quick-flight.md) · [设置](docs/settings.md) |
+| 理解模拟 | [物理步与运动](docs/simulation/physics.md) · [物理设计](docs/physical-world.md) · [步率差异](docs/input-clock.md) · [耗时](docs/clock-profile.md) |
+| 查机体和地图 | [机体检查](docs/aircraft30.md) · [航图与地名](docs/chart30.md) · [海峡与地景](docs/simulation/terrain.md) |
+| 复盘协作 | [飞行控制台与智能体](docs/simulation/agent.md) · [房间服务](server/README.md) |
+| 制作与验证 | [制作流程](docs/production.md) · [构建与复现](docs/build.md) · [架构](docs/architecture.md) · [原生取景](docs/photographs.md) |
+| 核对进度 | [试玩版记录](docs/releases.md) · [分阶段进度](docs/status.md) · [开发日志](docs/development-log.md) |
 
 ## 许可和数据
 
-项目软件采用 [GPL v3 或更高版本](LICENSE)。第三方代码及资产保留各自许可，见 [third_party](third_party/README.md)。地图含 [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)的数据，海峡图幅内的衍生城市数据库遵循 [ODbL](data/city/NOTICE.txt)。卫星产品为 [ESA WorldCover 和修改后的 Copernicus Sentinel 数据](data/surface/NOTICE.txt)。高程来源见[地形署名](data/terrain/NOTICE.txt)。机场照片各自保留 [CC BY、CC BY-SA 或 CC0 标记](data/airfield-guide/NOTICE.md)。月球反照率与法线贴图源自公有领域 [NASA SVS #4720 CGI Moon Kit（LROC WAC / LOLA）](data/atmosphere/NOTICE.txt)。
+- **软件**　PAC 按 [GPLv3 或更高版本](LICENSE)分发。[第三方清单](third_party/README.md)列出 FlightGear、JSBSim、SimGear、Expat、Godot 相关组件及其他依赖的来源与许可。
+- **界面**　交互与视觉参考 [IBM Carbon Design System](https://carbondesignsystem.com/)，使用 [Carbon 图标](native/icons/Carbon-LICENSE.txt)和 IBM Plex 字体。参见[设计与实现](docs/build.md#开源基础与设计)。
+- **地理资料**　© [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright)，衍生城市数据库遵循 [ODbL](data/city/NOTICE.txt)。另见[高程与机场](data/terrain/NOTICE.txt)、[ESA WorldCover 与 Copernicus 地表](data/surface/NOTICE.txt)、[卫星影像](data/airfield-guide/NOTICE.md)。
+- **照片与声音**　[飞机照片](docs/aircraft-photographs.md)、[发动机和挂载照片](docs/component-photographs.md)逐项列出作者和许可。原生场景画面与模拟试听另见[取景记录](docs/photographs.md)和[声场说明](docs/physical-audio.md)。
 
-本项目为实验性飞行模拟软件。材料、故障、传感器和性能数据均包含拟合或简化，不用于真实飞行训练、导航或事故鉴定。
+PAC 是实验性模拟软件。材料、故障、机组和传感器模型存在拟合与简化，部分高强度碰撞仍慢于实时。不能将模拟结果用于真实飞行、导航、设备操作或事故鉴定。
