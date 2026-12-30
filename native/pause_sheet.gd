@@ -163,7 +163,12 @@ func build()->void:
     var px:=clampi(floori(20.*(rail-46.)/C.font(1).get_string_size(tag,HORIZONTAL_ALIGNMENT_LEFT,-1,20).x),13,20)
     var identity:=C.label(ui,tag,x+22.,y+52.,rail-42.,37.,mini(px,17),C.PALE,1)
     identity.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
-    C.label(ui,PLAN.TASK.name_for(int(mission.scenario))+("  ·  房间仍在运行" if online else "  ·  模拟时间已冻结"),
+    var task:=PLAN.TASK.name_for(int(mission.scenario))
+    if int(mission.get("sandbox",0))>0:
+        var preset:=int(mission.get("trialPreset",-1))
+        var presets:=preload("res://sandbox.gd").PRESETS
+        task="试验 · "+str(presets[preset][0]) if preset>=0 and preset<presets.size() else "独立试验"
+    C.label(ui,task+("  ·  房间仍在运行" if online else "  ·  模拟时间已冻结"),
         x+22.,y+88.,rail-43.,26.,14,C.MUTED)
     _controls(x,y+125.,rail,compact)
     var overview_top:=407. if compact and not OS.has_feature("mobile") else 421.
@@ -178,10 +183,11 @@ func build()->void:
     C.label(ui,"模拟时长",x+rail*.606,footer+8.,rail*.37,30.,15,C.MUTED)
     var custom:Dictionary=mission.get("airStart",{})
     var location:="地图选点" if custom.has("latitude") else "%s  %s"%[preload("res://airfield_guide.gd").field_name(runway,true),runway.end]
+    if mission.get("testSea",false) and not custom.has("latitude"):location="台湾海峡 · 海面"
     var site:=C.label(ui,location,x+26.,footer+40.,rail*.56,35.,17)
     if custom.has("latitude"):
         site.mouse_filter=Control.MOUSE_FILTER_PASS
-        site.tooltip_text="N %.5f°  E %.5f°"%[custom.latitude,custom.longitude]
+        site.tooltip_text="N %.5f°  E %.5f°  ·  %.2f°"%[custom.latitude,custom.longitude,custom.get("heading",0.)]
     C.label(ui,HISTORY.stamp(packet.state.time),x+rail*.606,footer+40.,rail*.37,35.,18,C.INK,2)
     var telemetry_h:=151. if compact else 180.
     var table_y:=y+height-telemetry_h-13.

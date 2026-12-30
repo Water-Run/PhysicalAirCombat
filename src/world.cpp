@@ -127,6 +127,18 @@ Departure departure(const Mission& m,Terrain& ground,Scenery* scene){
     const bool landing=m.scenario==Scenario::approach || m.test.on_final;
     const bool parked=m.scenario==Scenario::cold || m.scenario==Scenario::runway;
     const bool placed=m.airborne && m.airborne->location.has_value();
+    if(m.test.kind!=TestConditions::Kind::off && !m.test.on_final && !m.test.touchdown){
+        // In a trial the map supplies origin and bearing only. Preserve the
+        // requested AGL, including the low entries that intentionally touch.
+        Geo p=placed?*m.airborne->location:m.test.sea?Geo{24.,120.,0.}:field.point(240.);
+        if(!ground.contains(p.lat,p.lon) || p.lon<ground.chart_west() || p.lat>=29.)
+            throw std::invalid_argument("Trial origin outside map");
+        const double site=ground.surface(p.lat,p.lon);
+        if(m.test.sea && site>0. && !ground.river(p.lat,p.lon))
+            throw std::invalid_argument("Trial requires a water surface");
+        p.alt=site+m.test.height;
+        return {p,placed?m.airborne->heading:field.heading_deg,site,240.,p.alt,p.alt,0.};
+    }
     const bool fixed=placed && m.airborne->fixed_altitude;
     const double along=m.test.touchdown?240.:parked?150.:landing?-m.final_distance_m:4600.;
     Geo p=placed?*m.airborne->location:field.point(along);
@@ -232,16 +244,16 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     if(exercise && (mission.players!=1 || mission.test.kind!=TestConditions::Kind::off ||
                     (mission.airborne && !map_start)))
         throw std::invalid_argument("These air exercises require a local airborne start");
-    if(map_start && (mission.players!=1 || mission.test.kind!=TestConditions::Kind::off ||
+    const bool trial=mission.test.kind!=TestConditions::Kind::off;
+    if(map_start && (mission.players!=1 || (trial && (mission.test.on_final || mission.test.touchdown)) ||
        scenario==Scenario::cold || scenario==Scenario::runway || scenario==Scenario::approach))
         throw std::invalid_argument("Incompatible map start");
     const bool from_ground=scenario==Scenario::cold || scenario==Scenario::runway;
     const bool runway_trial=mission.test.on_final || mission.test.touchdown;
-    const auto first=(mission.test.kind==TestConditions::Kind::off || runway_trial)?
-        departure(mission,ground,&scenery_):Departure{};
+    const auto first=departure(mission,ground,&scenery_);
     const double trial_along=runway_trial?first.along:240.;
     if(!first.allowed())throw std::invalid_argument("Insufficient clearance for selected flight path");
-    const auto mapped=map_start && mission.participants.empty()?
+    const auto mapped=map_start && !trial && mission.participants.empty()?
         mapped_starts(mission,first,ground,scenery_):std::vector<ParticipantStart>{};
     auto add_slot=[&](const std::string& model,Control control,int team,double ahead,
                       double right,double alt,double course,double tas,bool approach=false,
@@ -252,7 +264,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         Start s;
         s.aircraft=model;
         const auto* pose=planned?planned:mapped.empty()?nullptr:&mapped.at(slots.size());
-        const auto g=pose?pose->point:mission.test.sea?Geo{24.,120.,0.}:runway.point(ahead,right);
+        const auto g=pose?pose->point:trial?first.point:runway.point(ahead,right);
         s.latitude_deg=g.lat; s.longitude_deg=g.lon;
         s.ground_m=ground.surface(g.lat,g.lon);
         s.heading_deg=wrap_deg(pose?pose->heading:course);
@@ -260,7 +272,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         s.altitude_m=std::max(s.ground_m+320.,runway.threshold.alt+alt);
         if(approach)s.altitude_m=runway.threshold.alt+alt;
         if(pose)s.altitude_m=pose->point.alt;
-        else if(slots.empty() && !from_ground && (mission.test.kind==TestConditions::Kind::off || runway_trial)){
+        else if(slots.empty() && !from_ground){
             s.latitude_deg=first.point.lat;s.longitude_deg=first.point.lon;
             s.altitude_m=first.point.alt;s.ground_m=first.ground;
             s.heading_deg=wrap_deg(first.heading);
@@ -331,6 +343,9 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
                 const double height=origin.alt+.5*delta.y;
                 const auto position=Vec{delta.x*east/(east+height),delta.y,
                                         delta.z*north/(north+height)}.added_to(origin);
+                if(map_start && (!ground.contains(position.lat,position.lon) ||
+                   position.lon<ground.chart_west() || position.lat>=29.))
+                    throw std::invalid_argument("Trial peer outside map");
                 s.latitude_deg=position.lat;s.longitude_deg=position.lon;
                 s.altitude_m=position.alt;s.ground_m=ground.surface(position.lat,position.lon);
                 s.heading_deg=wrap_deg(s.heading_deg+(position.lon-origin.lon)*std::sin(phi));
@@ -405,7 +420,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         const auto& t=mission.test;
         const auto path=t.path(at(0).spec);
         add_slot(t.peer?t.peer->aircraft:mission.aircraft,Control::computer,1,trial_along-path.start.z,
-                 path.start.x,t.height,runway.heading_deg+(t.peer?t.peer->heading:180.),t.speed);
+                 path.start.x,t.height,first.heading+(t.peer?t.peer->heading:180.),t.speed);
     }
     practice=runway.point(12700.,-460.);
     practice.alt=ground.surface(practice.lat,practice.lon)+2.;
@@ -448,7 +463,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         const auto& trial=mission.test;
         auto& owner=*slots[0];
         const auto path=trial.path(owner.spec);
-        const Frame runway_frame(runway.heading_deg,0.,0.);
+        const Frame runway_frame(owner.initial.heading_deg,0.,0.);
         for(const auto& shift:trial.pattern()){
             const auto start=runway_frame.world(path.start+shift).added_to(owner.geo());
             Effector sample{++serial,owner.id,-1,path.model,start,owner.velocity()+runway_frame.world(path.velocity)};

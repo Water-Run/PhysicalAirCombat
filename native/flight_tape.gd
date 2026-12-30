@@ -17,7 +17,7 @@ const CONFIG:=["aircraft","livery","runway","scenario","weather","loadout","oppo
     "hour","seed","weatherSeed","cover","rain","humidity","players","opponent","wingman","opposingWingman","temperature","wind_north","wind_east","pressure","pressure_msl",
     "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
     "sandbox","testHeight","testSpeed","testSink","testBank","testPitch","testOffset","testVertical","testRelative","testDirection",
-    "testSea","testGear","testCold","testPair","testPeer","testPeerSpeed","testPeerSink","testAspect",
+    "testSea","testGear","testCold","testPair","testPeer","testPeerSpeed","testPeerSink","testAspect","testRunIn","trialPreset",
     "testPeerBank","testPeerPitch","testLead","testAzimuth","testElevation","testRange","testWeapon","testContact",
     "testAlong","testFinalDistanceM","testTouchdown","testRoundCount","testRoundDensity","testFlaps","testPower","testPeerGear","testPeerFlaps","testPeerPower"]
 var file:FileAccess
@@ -173,7 +173,7 @@ static func _number(value:Variant)->bool:
 func rerun_config()->Dictionary:
     var config:Dictionary=header.config.duplicate(true)
     for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","livery","opponentLoadout","reliability","centerTank",
-            "assistLevel","wearMode","day","sandbox","testWeapon","testRoundCount","testDirection"]:
+            "assistLevel","wearMode","day","sandbox","trialPreset","testWeapon","testRoundCount","testDirection"]:
         if config.has(key):config[key]=int(config[key])
     if config.get("participants") is Array:
         config.participants=preload("res://mission_roster.gd").restore_rows(config.participants)
@@ -182,7 +182,7 @@ func rerun_config()->Dictionary:
     if not config.has("opponentLoadout"):config.opponentLoadout=int(config.get("loadout",0))
     # Before fixed-altitude picks, archived low starts gained height on
     # steep slopes. Preserve this behaviour only for old recorded inputs.
-    if config.has("airStart") and config.airStart.has("latitude") and not config.airStart.has("fixedAltitude"):
+    if int(config.get("sandbox",0))==0 and config.has("airStart") and config.airStart.has("latitude") and not config.airStart.has("fixedAltitude"):
         config.airStart.fixedAltitude=false
     # The solver used a closer opening pair before layout 1. Old ACR
     # results remain immutable. Only input reruns need that initial pose.

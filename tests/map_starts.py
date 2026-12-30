@@ -78,7 +78,23 @@ def check(library,data):
         for mode in (1,2,3):reject(dict(common,scenario=mode))
         reject(dict(common,scenario=8,players=2))
         reject(dict(common,scenario=8,airStart=dict(height=2000.,longitude=119.)))
-        reject(dict(common,scenario=0,sandbox=1))
+        # Local trials now inherit the position and heading. Even if a full
+        # flight plan is supplied, height and speed come from the trial.
+        trial=dict(common,scenario=0,sandbox=1,testHeight=6.25,testSpeed=81.)
+        preview=sim.request("departure",config=trial)
+        live=sim.start(**trial)
+        assert preview["allowed"] and not preview["water"] and preview["speed"]==81.
+        assert abs(preview["position"][2]-preview["ground"]-6.25)<.002
+        assert abs(live["state"]["agl"]-6.25)<.1
+        assert abs(live["own"]["angles"][2]-site["heading"])<.02
+        for op in ("departure","start"):
+            reject(dict(trial,testSea=True),op)
+            reject(dict(trial,testTouchdown=True),op)
+            reject(dict(trial,testFinalDistanceM=4200.),op)
+            reject(dict(trial,airStart=dict(height=1300.)),op)
+        sea=dict(trial,testSea=True,airStart=dict(latitude=24.1,longitude=120.,heading=92.))
+        assert sim.request("departure",config=sea)["water"]
+        assert abs(sim.start(**sea)["own"]["position"][0]-24.1)<1.e-5
         # An inward-facing member can still place its partner outside.
         edge=dict(site,latitude=25.20,longitude=124.86,heading=90.)
         assert sim.request("departure",config=dict(common,scenario=0,airStart=edge))["allowed"]

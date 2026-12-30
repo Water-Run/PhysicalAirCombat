@@ -29,6 +29,8 @@ var root_config:Dictionary
 var fields:={}
 var loaded:=false
 var rejected:=false
+var trial:=false
+var land_only:=false
 var shortcuts:={}
 var height_label:Label
 var strip_bearing:=0.
@@ -47,7 +49,12 @@ func open(plan:Dictionary,airports:Array,terrain:Texture2D,sim:RefCounted)->void
     draft=saved.duplicate(true) if saved.has("latitude") else {
         "latitude":strip.lat,"longitude":strip.lon,"height":saved.get("height",1660.),
         "speed":saved.get("speed",176.),"heading":strip.heading}
-    draft=PROFILE.resolve_point(draft,plan.aircraft)
+    trial=int(plan.get("sandbox",0))>0
+    if trial:
+        draft=plan.get("airStart",draft).duplicate()
+        draft.height=plan.testHeight
+        draft.speed=plan.testSpeed
+    else:draft=PROFILE.resolve_point(draft,plan.aircraft)
     strip_bearing=strip.heading
     speed_factor=SPD.factor(plan.aircraft)
     mouse_filter=Control.MOUSE_FILTER_STOP
@@ -92,6 +99,7 @@ func open(plan:Dictionary,airports:Array,terrain:Texture2D,sim:RefCounted)->void
         marker.queue_redraw(),"secondary","",15)
     var rows:=[["height","离地高度  /  m",480.,14600.,1.],
         ["heading","起始航向  /  °",0.,360.,.01],["speed","真空速  /  "+SPD.unit(plan.aircraft),ceilf(105.*speed_factor),floorf(405.*speed_factor),1.]]
+    if trial:rows=[rows[1]]
     var start:=y+151.
     gap=clampf((t+h-start-181.)/3.,56.,84.)
     var choices:={"height":["自定离地","本机巡航","低空","中空","高空","自定海拔"],
@@ -118,12 +126,18 @@ func open(plan:Dictionary,airports:Array,terrain:Texture2D,sim:RefCounted)->void
         select.name=k+"Preset"
         select.add_theme_font_size_override("font_size",15)
         shortcuts[k]=select
-    var bottom:=start+gap*3.+3.
+    var bottom:=start+gap*rows.size()+3.
     var pair:=PROFILE.cruise(plan.aircraft)
     var cruise:=C.button(self,"本机巡航   %.0f m  ·  %s"%[pair.x,SPD.format_speed(pair.y,plan.aircraft)],x,bottom,span,36.,
         use_cruise,"secondary","",15)
     cruise.name="Cruise"
     cruise.tooltip_text="同时应用本机巡航海拔和标准大气参考真空速，保留选点与航向。"
+    if trial:
+        cruise.hide()
+        C.label(self,"试验条件保持不变",x,bottom,span,29.,15,C.PALE)
+        C.label(self,"离地 %.2f m  ·  %s"%[draft.height,SPD.format_speed(draft.speed,plan.aircraft)],
+            x,bottom+30.,span,29.,15,C.MUTED)
+        bottom+=30.
     bottom+=45.
     summary=C.label(self,"",x,bottom,span,maxf(58.,t+h-61.-bottom),14,C.MUTED)
     summary.autowrap_mode=TextServer.AUTOWRAP_WORD_SMART
@@ -254,6 +268,20 @@ func _use_clearance()->void:
 
 func refresh()->void:
     if not loaded:return
+    if trial:
+        coord.text="N %.5f    E %.5f"%[draft.latitude,draft.longitude]
+        marker.queue_redraw()
+        var site:=preload("res://trial_environment.gd").check(runtime,draft,root_config.testSea,land_only)
+        blocked=not site.error.is_empty()
+        confirm.disabled=blocked
+        confirm.text="无法应用" if blocked else "应用起点"
+        confirm.tooltip_text=site.error
+        summary.add_theme_color_override("font_color",C.DANGER if blocked else C.MUTED)
+        if blocked:summary.text=site.error+"，请重新选点。"
+        else:
+            summary.text="%s海拔 %.1f m    ·    航向 %.2f°\n初始海拔 %.1f m"%[
+                "水面" if site.water else "地面",site.ground,draft.heading,site.ground+draft.height]
+        return
     var msl:bool=draft.get("seaLevel",false)
     height_label.text="海拔高度  /  m" if msl else "离地高度  /  m"
     coord.text="N %.5f    E %.5f"%[draft.latitude,draft.longitude]

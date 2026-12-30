@@ -37,7 +37,7 @@ public:
     bool measure(const std::string& key,const Mission& m,const std::string& root,
                  Terrain& terrain,double duration){
         if(m.test.kind<TestConditions::Kind::cannon || m.test.crossing ||
-           m.players!=1 || !m.participants.empty() || m.airborne ||
+           m.players!=1 || !m.participants.empty() || (m.airborne && !m.airborne->location) ||
            m.scenario!=Scenario::free || duration<=0. || duration>9.000001)return false;
         Clock previous;
         set_physics_hz(m.physics_hz);
@@ -48,7 +48,7 @@ public:
             auto rehearsal=std::make_unique<World>(root,terrain,blank);
             if(rehearsal->slots.size()!=1 || !rehearsal->objects.empty())return false;
             const auto& actor=rehearsal->at(0);
-            axes_=Frame(runways()[m.runway].heading_deg,0.,0.);
+            axes_=Frame(actor.initial.heading_deg,0.,0.);
             reference_=actor.geo();
             velocity_=actor.velocity();
             recorded_.push_back({});

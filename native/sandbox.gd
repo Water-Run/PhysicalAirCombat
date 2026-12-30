@@ -165,6 +165,13 @@ var readout:Label
 var side_view:=false
 var relative_marker:=Vector3.ZERO
 var settings:Control
+const ENVIRONMENT=preload("res://trial_environment.gd")
+var environment:=ENVIRONMENT.new()
+var atlas_image:Texture2D
+var location_button:Button
+var site_note:Label
+var origin_selector:OptionButton
+var preview_error:=""
 
 
 func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_light:bool)->void:
@@ -174,6 +181,8 @@ func setup(values:Dictionary,options:Array,runways:Array,profiles:Dictionary,_li
         C.button(self,"返回飞行计划",32.,98.,187.,48.,back.emit,"secondary","arrow--left",16)
         return
     draft=values
+    if environment.plan.is_empty():environment.plan=values.duplicate(true)
+    environment.runtime=runtime
     rehearsal=bool(draft.get("testRunIn",true))
     draft.physicsHz=540
     draft.testAlong=draft.get("testAlong",0.)
@@ -216,7 +225,8 @@ func _launch_scene()->void:
 func snapshot()->Dictionary:
     var id:int=draft.trialPreset
     var values:={}
-    for key in LIMITS.keys()+["aircraft","runway","testGear","testCold","testSea","trialSpeed","testPeer"]:
+    for key in LIMITS.keys()+["aircraft","runway","testGear","testCold","testSea","trialSpeed","testPeer",
+            "airStart","hour","day","weatherSeed","seed","environmentRate"]+ENVIRONMENT.OBSERVATIONS:
         if key=="testRelative" and (draft.testPair or draft.sandbox<=1):continue
         if draft.has(key):values[key]=draft[key]
     if draft.sandbox>1:
@@ -231,6 +241,8 @@ func configure(args:Dictionary)->Dictionary:
     var changes:Dictionary=args.get("changes",{}).duplicate()
     if args.has("aircraft"):changes.aircraft=args.aircraft
     var paired:=bool(_flags(i).get("pair",false))
+    if changes.has("weather") and _flags(i).has("weather"):
+        return {"ok":false,"error":"此预设使用专用天气，请选择普通试验后修改天气。"}
     for key in changes:
         var v:Variant=changes[key]
         if (str(key).begins_with("testPeer") or key in ["testAspect","testLead"]) and not paired:
@@ -241,6 +253,20 @@ func configure(args:Dictionary)->Dictionary:
             if not v in aircraft:return {"ok":false,"error":"机型不在本机目录"}
         elif key in ["testGear","testCold","testRunIn"]:
             if not v is bool:return {"ok":false,"error":"开关应使用布尔值"}
+        elif key=="hour":
+            if not (v is int or v is float) or not is_finite(v) or v<0. or v>=24.:
+                return {"ok":false,"error":"时刻须在 0 至 24 小时以内"}
+        elif key=="airStart":
+            if not v is Dictionary:return {"ok":false,"error":"请指定地图坐标与航向"}
+            for name in ["latitude","longitude","heading"]:
+                if not (v.get(name) is int or v.get(name) is float) or not is_finite(v[name]):
+                    return {"ok":false,"error":"请指定地图坐标与航向"}
+            if v.heading<0. or v.heading>360.:return {"ok":false,"error":"航向超出范围"}
+            var phase:=0 if args.has("preset") else int(draft.get("ownPhase",0))
+            if _flags(i).get("touchdown",false) or phase in [4,6] and not _flags(i).get("sea",false):
+                return {"ok":false,"error":"进近与接地使用跑道起点"}
+            var site:=ENVIRONMENT.check(runtime,v,_flags(i).get("sea",false),i in GROUPS[0][1] or i in GROUPS[1][1])
+            if not site.error.is_empty():return {"ok":false,"error":site.error}
         elif key=="trialSpeed":
             if not v in RATES:return {"ok":false,"error":"不支持的实时倍率"}
         elif key=="runway" or LIMITS.has(key):
@@ -292,7 +318,6 @@ func _apply(i:int)->void:
         draft.testFuel=draft.beforeTestFuel
         draft.erase("beforeTestFuel")
     for item in ["Sea","Gear","Pair","Cold"]:draft["test"+item]=flags.get(item.to_lower(),false)
-    draft["weather"]=flags.get("weather",0)
     for key in ["testPeer","testPeerSpeed","testPeerBank","testPeerPitch","testPeerSink","testAspect","testLead",
             "testWeapon","testAzimuth","testElevation","testContact","testRange","testRoundCount","testRoundDensity"]:draft.erase(key)
     if draft.testPair:
@@ -339,6 +364,15 @@ func _gentle_entry()->void:
 
 func _value(key:String,v:Variant)->void:
     if key=="testRunIn":rehearsal=bool(v)
+    if key=="runway":
+        draft.trialRunway=int(v)
+        draft.erase("trialPoint")
+    if key=="airStart":
+        environment.set_point(draft,v)
+        _refresh()
+        return
+    if key=="hour":draft.trialHour=float(v)
+    if key=="weather":draft.trialWeather=int(v)
     if key=="testWeapon":
         if not stores.select(draft,int(v)):draft.erase("testWeapon")
         _refresh()
@@ -494,7 +528,107 @@ func _number(title:String,key:String,x:float,y:float,w:float,lo:float,hi:float,s
     b.get_line_edit().add_theme_font_override("font",C.font(2))
     C.place(settings,b,x,y+23.,w,38.)
 
+func _environment_controls(w:float,half:float,right:float,row:float)->float:
+    var choices:=["地图选点"]
+    choices.append_array(bases.map(func(r):return preload("res://airfield_guide.gd").field_name(r,true)+" "+str(r.end)))
+    origin_selector=C.field(settings,choices,0,right,23.,half,38.,func(i):
+        if i>0:_value("runway",i-1))
+    origin_selector.name="TrialOrigin"
+    origin_selector.set_item_disabled(0,true)
+    location_button=C.button(settings,"地图选点",0.,row,half,36.,_pick_location,"secondary","map",15)
+    location_button.name="TrialMap"
+    var follow:=C.button(settings,"恢复跟随飞行计划",right,row,half,36.,_follow_plan,"ghost","renew",15)
+    follow.name="FollowFlightPlan"
+    follow.tooltip_text="仅恢复地点、航向、时刻和天气，保留试验中的机型、姿态、燃油与速度。"
+    site_note=C.label(settings,"",0.,row+38.,w,26.,14,C.MUTED)
+    site_note.name="TrialSite"
+    var y:=row+68.
+    C.label(settings,"专用天气 · 随试验" if environment.weather_locked else "天气",0.,y,half,21.,15,C.MUTED)
+    var inherited:="跟随 · "+str(ENVIRONMENT.WEATHER[int(environment.plan.get("weather",1))])
+    if environment.plan.has("wind_east"):inherited+=" · 实况" if environment.plan.has("observed") else " · 自定"
+    var active:int=int(draft.weather)+1 if environment.weather_locked or draft.has("trialWeather") else 0
+    var weather:=C.field(settings,[inherited]+ENVIRONMENT.WEATHER,active,0.,y+23.,half,36.,func(i):
+        if i==0:
+            draft.erase("trialWeather")
+            _refresh()
+        else:_value("weather",i-1))
+    weather.name="TrialWeather"
+    weather.disabled=environment.weather_locked
+    weather.tooltip_text="本项比较指定天气。切换回普通试验后恢复原天气和气象数据。" if weather.disabled else "跟随飞行计划时保留风、温度、气压、湿度与云量。"
+    C.label(settings,"时刻 · "+("自定" if draft.has("trialHour") else "跟随"),right,y,half,21.,15,C.MUTED).name="TrialTimeMode"
+    var time:=LineEdit.new()
+    time.name="TrialClock"
+    time.text=_clock_value()
+    time.alignment=HORIZONTAL_ALIGNMENT_CENTER
+    time.tooltip_text="使用 24 小时制，输入 HH:MM 或 HH:MM:SS"
+    C.place(settings,time,right,y+23.,half,36.)
+    time.text_submitted.connect(func(_s):time.release_focus())
+    time.focus_exited.connect(func():
+        if is_instance_valid(settings) and time.get_parent()==settings:_change_clock(time))
+    return 134.
+
+func _clock_value()->String:
+    var seconds:=clampi(roundi(draft.hour*3600.),0,86399)
+    return "%02d:%02d:%02d"%[seconds/3600,seconds/60%60,seconds%60]
+
+func _change_clock(input:LineEdit)->void:
+    if input.text==_clock_value():return
+    var parts:=input.text.strip_edges().split(":")
+    var valid:=parts.size() in [2,3]
+    var seconds:=0
+    for i in parts.size():
+        if not valid or not parts[i].is_valid_int() or int(parts[i])<0 or int(parts[i])>=[24,60,60][i]:
+            valid=false
+            break
+        seconds+=int(parts[i])*[3600,60,1][i]
+    if valid:
+        settings.get_node("TrialTimeMode").text="时刻 · 自定"
+        _value("hour",seconds/3600.)
+    input.text=_clock_value()
+
+func _follow_plan()->void:
+    ENVIRONMENT.clear_overrides(draft)
+    _build()
+
+func _show_environment()->void:
+    var heading:float=bases[draft.runway].heading
+    var label:="参考跑道"
+    if draft.has("airStart"):
+        var p:Dictionary=draft.airStart
+        heading=p.heading
+        label="N %.4f°  E %.4f°"%[p.latitude,p.longitude]
+    elif draft.testSea:label="台湾海峡 · 海面"
+    origin_selector.set_item_text(0,label)
+    origin_selector.select(0 if draft.testSea or draft.has("airStart") else int(draft.runway)+1)
+    origin_selector.disabled=draft.testSea
+    location_button.disabled=ENVIRONMENT.runway_only(draft)
+    location_button.tooltip_text=environment.reason if location_button.disabled else "地图选点并拖动箭头调整航向。高度和速度由本页设置。"
+    var manual:bool=draft.has("trialRunway") or draft.has("trialPoint") or (draft.testSea and draft.has("trialWaterPoint"))
+    var info:="自定起点" if manual else "跟随飞行计划"
+    if not environment.reason.is_empty():info=environment.reason
+    elif draft.testSea:info+=" · 水面"
+    elif environment.land_only:info+=" · 陆地"
+    site_note.text="航向 %06.2f°   ·   %s"%[heading,info]
+    site_note.tooltip_text=site_note.text
+
+func _pick_location()->void:
+    if ENVIRONMENT.runway_only(draft) or get_node_or_null("StartPointMap")!=null:return
+    var picker:=preload("res://start_map.gd").new()
+    C.full(self,picker)
+    picker.chart.source_root=data_root
+    picker.land_only=environment.land_only
+    picker.picked.connect(func(point:Dictionary):_value("airStart",point))
+    var cfg:=conditions()
+    if not cfg.has("airStart") and initial.has("own"):
+        var pos:Array=initial.own.position
+        cfg.airStart={"latitude":pos[0],"longitude":pos[1],"heading":bases[draft.runway].heading}
+    picker.open(cfg,bases,atlas_image,runtime)
+
+func _sync_environment()->void:
+    environment.sync(draft,_flags(draft.trialPreset),group_index in [0,1])
+
 func _build()->void:
+    _sync_environment()
     if is_instance_valid(panel):
         remove_child(panel)
         panel.queue_free()
@@ -599,19 +733,15 @@ func _build()->void:
         _value("aircraft",aircraft[i]))
     model_choice.name="TrialAircraft"
     for i in aircraft.size():model_choice.set_item_metadata(i,aircraft[i])
-    if draft.testSea:
-        C.label(settings,"台湾海峡 · 海面",right,23.,half,38.,17,C.PALE,1)
-    else:
-        C.field(settings,bases.map(func(r):return preload("res://airfield_guide.gd").field_name(r,true)+" "+str(r.end)),draft.runway,right,23.,half,38.,
-            func(i):_value("runway",i))
-    _phase_picker(false,0.,row,w)
-    _number("离地高度  /  m","testHeight",0.,2.*row,half,4.,12000.,.01)
-    _speed_number("testSpeed",right,2.*row,half,.01)
-    _number("初始下沉  /  m/s" if draft.testSea else "下沉速度  /  m/s","testSink",0.,3.*row,half,-180.,180.,.01)
-    _number("内油  /  %","testFuel",right,3.*row,half,0.,100.,.1)
-    _number("坡度  /  °","testBank",0.,4.*row,half,-180.,180.,.01)
-    _number("俯仰  /  °","testPitch",right,4.*row,half,-85.,85.,.01)
-    var y:=5.*row
+    var extra_height:=_environment_controls(w,half,right,row)
+    _phase_picker(false,0.,row+extra_height,w)
+    _number("离地高度  /  m","testHeight",0.,2.*row+extra_height,half,4.,12000.,.01)
+    _speed_number("testSpeed",right,2.*row+extra_height,half,.01)
+    _number("初始下沉  /  m/s" if draft.testSea else "下沉速度  /  m/s","testSink",0.,3.*row+extra_height,half,-180.,180.,.01)
+    _number("内油  /  %","testFuel",right,3.*row+extra_height,half,0.,100.,.1)
+    _number("坡度  /  °","testBank",0.,4.*row+extra_height,half,-180.,180.,.01)
+    _number("俯仰  /  °","testPitch",right,4.*row+extra_height,half,-85.,85.,.01)
+    var y:=5.*row+extra_height
     C.divider(settings,0.,y-5.,w,1.,C.RULE)
     if draft.testPair:
         C.label(settings,"对象机",0.,y,half,22.,15,C.PALE)
@@ -696,7 +826,9 @@ func _preview_frame()->bool:
         var pose_config:=cfg.duplicate()
         pose_config.erase("testRunIn")
         var frame:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"start","config":pose_config})))
-        if not frame.get("ok",false) or frame.get("tick",-1)!=0:return false
+        if not frame.get("ok",false) or frame.get("tick",-1)!=0:
+            if "Trial peer outside map" in str(frame.get("error","")):preview_error="对象机超出图幅，请调整起点或航向。"
+            return false
         if draft.testPair and frame.peers.is_empty():return false
         initial=frame
         if number_boxes.has("testHeight"):
@@ -719,12 +851,15 @@ func _preview_frame()->bool:
     studio.frame=initial
     studio.rig.load_field(runtime.skin_field(0))
     studio.rig.pose(pose,0.,initial.state)
-    # Trial paths use runway-relative coordinates. Keep the solved bank and
-    # pitch and remove only the absolute runway heading from both aircraft.
+    # Trial paths use the lead's horizontal frame. Keep the solved bank
+    # and pitch and remove only the lead's heading from both aircraft.
     studio.rig.basis=RIG.orientation([pose.angles[0],pose.angles[1],0.])
     return true
 
 func _refresh()->void:
+    _sync_environment()
+    _show_environment()
+    preview_error=""
     if speed_mode!=SPD.preference:_sync_speeds()
     var profile:Dictionary=shapes[draft.aircraft]
     var issue:=_show_store() if draft.sandbox>2 else ""
@@ -734,7 +869,7 @@ func _refresh()->void:
         issue="对象机垂直速度过大，请降低至真空速的 97% 以内。"
     elif draft.sandbox>1 and draft.testRange>draft.testRelative*9.:
         issue=tr("预演时长超过 9 秒，请缩短参考距离或提高相对速度。")
-    if issue.is_empty() and not _preview_frame():issue="无法读取初始状态，请检查试验条件和挂载。"
+    if issue.is_empty() and not _preview_frame():issue=preview_error if not preview_error.is_empty() else "无法读取初始状态，请检查试验条件和挂载。"
     if is_instance_valid(run_in):
         run_in.text=tr("轨迹预演") if rehearsal else tr("匀速布置")
         run_in.set_pressed_no_signal(rehearsal)
@@ -921,8 +1056,7 @@ func conditions()->Dictionary:
     var params:=draft.duplicate(true)
     params.fuel=params.testFuel*.01
     params.scenario=0
-    params.erase("startPreset")
-    params.erase("airStart")
+    ENVIRONMENT.clear_editor_fields(params)
     params.players=1
     if int(draft.sandbox)>1:params.testRunIn=rehearsal
     else:params.erase("testRunIn")
@@ -930,15 +1064,11 @@ func conditions()->Dictionary:
     params.assist=false
     params.wearMode=0
     params.reliability=0
-    params.weather=draft.weather
-    params.weatherSeed=20
-    params.seed=20
     params.erase("testFinalDistanceM")
     params.erase("testTouchdown")
     if not draft.get("testSea",false):
         if int(draft.get("ownPhase",0))==4:params.testFinalDistanceM=4200.
         elif int(draft.get("ownPhase",0))==6:params.testTouchdown=true
-    for key in ["temperature","wind_east","wind_north","pressure_msl","pressure","testFuel","beforeTestFuel","trialPreset","ownPhase","peerPhase","entryEdited"]:params.erase(key)
     return params
 
 func _start()->void:
@@ -946,6 +1076,8 @@ func _start()->void:
     if not drag_state.is_empty():_finish_shift()
     for box in number_boxes.values():
         if box.get_line_edit().has_focus():box.apply()
+    var clock:LineEdit=settings.get_node("TrialClock")
+    if clock.has_focus():clock.release_focus()
     if panel.get_node("LaunchTrial").disabled:return
     if draft.sandbox>2:
         var cfg:=conditions()

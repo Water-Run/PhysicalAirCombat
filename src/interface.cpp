@@ -184,12 +184,14 @@ Mission parse_mission(const json& j) {
     if(auto it=j.find("airStart");it!=j.end()){
         const bool placed=it->contains("latitude")||it->contains("longitude")||it->contains("heading");
         const bool runway_bound=m.scenario==Scenario::cold || m.scenario==Scenario::runway || m.scenario==Scenario::approach;
-        if(!it->is_object() || m.players!=1 || test.kind!=TestConditions::Kind::off || runway_bound ||
+        const bool trial=test.kind!=TestConditions::Kind::off;
+        if(!it->is_object() || m.players!=1 || runway_bound ||
+            (trial && (!placed || test.on_final || test.touchdown)) ||
             (!placed && m.scenario!=Scenario::free && m.scenario!=Scenario::formation && m.scenario!=Scenario::duel))
             throw std::invalid_argument("Air start is incompatible with this mission");
         auto& start=m.airborne.emplace();
-        start.height=scalar(it->value("height",2410.),480.,14600.);
-        start.speed=scalar(it->value("speed",170.),105.,405.);
+        start.height=trial?test.height:scalar(it->value("height",2410.),480.,14600.);
+        start.speed=trial?test.speed:scalar(it->value("speed",170.),105.,405.);
         start.lateral=scalar(it->value("lateral",145.),14.,980.);
         start.trail=scalar(it->value("trail",154.),0.,1400.);
         start.step=scalar(it->value("step",9.),-85.,85.);
@@ -1545,7 +1547,8 @@ struct Session {
         }
         if(op=="departure"){
             const auto m=parse_mission(request.at("config"));
-            const bool placed=m.airborne && m.airborne->location.has_value();
+            const bool trial=m.test.kind!=TestConditions::Kind::off;
+            const bool placed=!trial && m.airborne && m.airborne->location.has_value();
             const bool roster=!m.participants.empty() && request.value("includeParticipants",false);
             if((roster || placed) && plan_runway!=m.runway){
                 plan_scene=std::make_unique<Scenery>(model_root,m.runway);
@@ -1553,7 +1556,7 @@ struct Session {
             }
             const auto first=departure(m,terrain,plan_scene.get());
             const auto& model=airframe(m.aircraft);
-            const double speed=m.test.on_final || m.test.touchdown?m.test.speed:
+            const double speed=trial?m.test.speed:
                 m.airborne?std::min(m.airborne->speed,model.reference_speed*1.48):
                 std::min(m.scenario==Scenario::approach?115.:170.,model.reference_speed*1.058);
             json preview={{"ok",true},{"position",location(first.point)},{"heading",first.heading},{"speed",speed},
@@ -1561,6 +1564,7 @@ struct Session {
                     {"requestedMSL",first.requested_m},{"minimumMSL",first.required_m},
                     {"checkedDistance",first.distance_m},{"hazardDistance",first.first_hazard_m},
                     {"obstacle",first.obstructed}};
+            if(trial)preview["water"]=first.ground<=0. || terrain.river(first.point.lat,first.point.lon);
             // The editor previews the same slot origins as the live world.
             // Do not instantiate or replace a world during editing.
             if((roster || placed) && first.allowed()){

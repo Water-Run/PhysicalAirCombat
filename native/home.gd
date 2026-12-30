@@ -1917,6 +1917,8 @@ func redraw_page()->void:
             var editor:=preload("res://sandbox.gd").new()
             editor.name="Sandbox"
             editor.data_root=bay.data_root
+            editor.environment.plan=config.duplicate(true)
+            editor.atlas_image=atlas_image
             editor.pilots=aircraft_options
             editor.stores=trial_stores
             if is_instance_valid(dsh):editor.dispatcher=dsh.commands.dispatch
