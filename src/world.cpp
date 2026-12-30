@@ -742,6 +742,9 @@ void World::separate(AircraftSlot& a,double fraction) {
         const auto& part=a.structure.part(event.part);
         const int tank=event.part==RootL?0:event.part==RootR?1:-1;
         const double fuel=tank<0?0.:f.tanks_kg[tank];
+        // A sheet cut may already have transferred every rib and web.
+        // No dry carrier then remains to hold the tank's point mass.
+        const bool uncontained=tank>=0 && event.mass<=1.e-6;
         auto motion=Motion::flight(f);
         const double mass=event.mass+fuel;
         // A material island can carry the entire outer wing, including
@@ -749,12 +752,12 @@ void World::separate(AircraftSlot& a,double fraction) {
         if((event.part==WingL || event.part==WingR) && mass<=1.e-6)continue;
         Station* carried=pylon(event.part) && part.payload>0.?&a.avionics.mounts[event.part-Pylon0]:nullptr;
         const auto shift=carried?(carried->location-part.center)*(part.payload/mass):Vec{};
-        const auto offset=event.offset+shift;
+        const auto offset=uncontained?a.dynamics.tank_position(tank):event.offset+shift;
         const auto inherited=motion.point_velocity(offset);
         if(carried){
             motion.remove_mass(part.payload,carried->location,{});
             motion.remove_mass(mass-part.payload,part.center,part.half);
-        }else motion.remove_mass(mass,offset,part.half);
+        }else motion.remove_mass(mass,offset,uncontained?Vec{}:part.half);
         support_inertia(motion);
         // Lattice velocity is relative motion at the joint. Accelerating
         // the departing object by that full amount AND recoiling the
@@ -820,7 +823,19 @@ void World::separate(AircraftSlot& a,double fraction) {
                 rotor.inertia=.054*piece.mass*rotor.radius*rotor.radius;
             }
         }
-        if(mass>1.e-6 && piece.material.lost<MaterialGrid::size){
+        if(uncontained){
+            // Do not spawn a rigid, fuel-only duplicate of the wing.
+            // The loose liquid inherits the velocity at its actual tank
+            // station. Only the line charge above drains into the hull.
+            const auto gust=wind_at(mission,piece.pos,time());
+            const Vec wind{a.initial.wind_east_mps+gust.east,gust.up,-a.initial.wind_north_mps-gust.north};
+            const double density=1.225*gust.pressure_hpa/1013.25*std::exp(-std::max(0.,piece.pos.alt)/9200.);
+            const double heat=a.water_contact?0.:std::max(piece.spray.heat,piece.spray.fire);
+            wake.release(a.id,event.part,piece.serial,piece.pos,piece.vel,wind,density,
+                         piece.fuel+piece.spray.mist_kg,heat,4.*part.half.y*part.half.z);
+            a.fuel_released_kg+=piece.fuel;
+            if(piece.fuel>0.)record("spill",a,-1,event.part,piece.fuel,Weapon::none,piece.pos,fraction);
+        }else if(mass>1.e-6 && piece.material.lost<MaterialGrid::size){
             departing[event.part]=piece.serial;
             if(part.parent>=0 && !event.retained.empty()){
                 piece.carrier=event.island>=0?sheet_serial.at(event.island):departing[part.parent];
@@ -829,8 +844,11 @@ void World::separate(AircraftSlot& a,double fraction) {
             debris.push_back(piece);
         }
         const double dry=event.mass-part.payload;
-        if(fdm_active && dry>1.e-6)a.dynamics.shed(dry,part.center,part.half,tank);
+        if(fdm_active && dry>1.e-6)a.dynamics.shed(dry,part.center,part.half);
         if(tank>=0){
+            // Fuel and dry structural mass are independent JSB inputs.
+            // Always clear the tank, including when dry was zero.
+            if(fdm_active)a.dynamics.release_tank(tank);
             f.tanks_kg[tank]=0;
             f.fuel_kg=std::max(0.,f.fuel_kg-fuel);
             a.systems.clamp_tank(tank,0.);

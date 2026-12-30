@@ -65,6 +65,73 @@ struct Result {
     unsigned cuts{};
 };
 
+// A completely opened wing box can lose its last dry material through
+// the sheet grid before the frame detaches. Keep an independent inventory
+// of the released liquid and check again after JSB has run another tick.
+void empty_wing_box(Terrain& terrain,int hz,double fill,int side){
+    Mission m;
+    m.aircraft="H-6N";m.weather=Weather::clear;m.physics_hz=hz;m.fuel=fill;m.loadout=3;
+    m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;
+    m.test={TestConditions::Kind::flight,3000.,175.,0.,0.,3.};
+    m.test.power=.74;
+    World w("data/fdm",terrain,m);
+    auto& a=w.at(0);
+    auto& frame=a.structure;
+    const auto& f=a.flight;
+    const auto initial=f;
+    const auto path=a.velocity().normalized();
+    const auto tank=a.dynamics.tank_position(side);
+    const int id=RootL+side;
+    const auto& panel=frame.part(id);
+    const double work=panel.mass*section_material(a.spec,id).specific_work()*frame.compressive_fraction(id);
+    frame.crush(id,panel.center,{},.7*panel.half.length(),work);
+    check(panel.detached && panel.mass<1.e-6,"wing box fixture retained a dry frame");
+    double loose=0.,burn=0.,first=0.,discharged=0.;
+    for(int i=0;i<hz/3;++i){
+        const auto before=f.mass_kg;
+        w.step();
+        check(f.tanks_kg[side]==0. && f.mass_kg<=before+.0001,"fuel returned through the released tank");
+        for(int j=0;j<a.spec.engine_count;++j)burn+=f.engines[j].fuel_kg_h/3600./hz;
+        if(!i){
+            first=f.mass_kg;
+            discharged=a.fuel_released_kg;
+            const auto body=Motion::flight(f);
+            Vec momentum=body.velocity*body.mass+body.point_velocity(tank)*discharged;
+            for(const auto& d:w.debris){
+                check(d.part!=id || !d.cluster.empty(),"fuel alone created a rigid wing");
+                loose+=d.mass;
+                momentum+=d.vel*d.mass;
+            }
+            for(const auto& group:w.wreckage){loose+=group.mass();momentum+=group.momentum();}
+            double inner=0.,outer=0.;
+            for(const auto& e:w.history)if(e.name=="spill" && e.part==id){
+                if((Vec::between(a.geo(),e.point)-a.frame().world(tank)).length()<.01)outer+=e.value;
+                else inner+=e.value;
+            }
+            check(std::abs(discharged-initial.tanks_kg[side])<.01 &&
+                  std::abs(w.wake.incoming-outer)<.01 && std::abs(inner+outer-discharged)<.01,
+                  "fuel release including coupling charge");
+            const auto reference=body.point_velocity(initial.mass_center);
+            check((momentum/initial.mass_kg-reference).length()<.01,"inherited velocity of the departing wing");
+            if(fill>0.){
+                check(!w.wake.parcels.empty(),"uncontained fuel vanished");
+                const auto& drop=w.wake.parcels.front();
+                check(drop.part==id && (drop.velocity-body.point_velocity(tank)).length()<.01 &&
+                      (Vec::between(a.geo(),drop.position)-a.frame().world(tank)).length()<.01,
+                      "liquid parcel did not leave its own tank station");
+            }
+        }
+        check(std::abs(initial.mass_kg-f.mass_kg-loose-a.fuel_released_kg-burn)<.01 &&
+              std::abs(initial.fuel_kg-f.fuel_kg-a.fuel_released_kg-burn)<.01,"wet wing mass ledger");
+    }
+    const double sign=side?1.:-1.;
+    check(a.velocity().dot(path)>.94*initial.tas_mps && f.p_rad_s*sign>.1 && f.mass_center.x*sign<0.,
+          "lost forward inertia, mirrored roll, or opposite CG motion");
+    std::cerr<<hz<<" Hz open wing "<<side<<", fill "<<fill<<", first "<<first<<" kg, loose "<<loose
+             <<" kg, released "<<discharged<<" kg, CG "<<f.mass_center.x<<" m, roll "<<f.roll_deg
+             <<" deg, p "<<f.p_rad_s<<" rad/s, forward "<<a.velocity().dot(path)<<" m/s\n";
+}
+
 // All velocities refer to the same integrated pose. External forces have
 // already acted during the step. Compare with the velocity of the old CG
 // at that pose, not the velocity before the force integration.
@@ -223,6 +290,8 @@ int main(int argc,char** argv){
             run(terrain,hz,tas,at,duration,true,mode=="pair");
             return 0;
         }
+        for(int hz:{120,540})for(double fill:{0.,.75})for(int side:{0,1})
+            empty_wing_box(terrain,hz,fill,side);
         const auto clean=run(terrain,540,speed,0.,1.);
         const auto partial=run(terrain,540,speed,13.4,1.);
         const auto left=run(terrain,540,speed,reference,1.);

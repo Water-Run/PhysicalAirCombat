@@ -679,6 +679,13 @@ Vec Dynamics::tank_position(int index)const{
     return Vec{point(2),point(3),point(1)}*(foot/12.);
 }
 
+void Dynamics::release_tank(int index){
+    if(index<0 || index>=3)throw std::invalid_argument("Missing tank");
+    auto* tank=impl_->exec.GetPropulsion()->GetTank(index);
+    tank->SetPriority(0);
+    tank->SetContents(0.);
+}
+
 void Dynamics::residual_engine(int index,FlightState& f,const Actuators& controls,Vec air,double density){
     auto& d=*impl_;
     if(index<0 || index>=d.engine_count || d.released[index])
@@ -903,7 +910,7 @@ void Dynamics::transfer_mass(double mass,Vec center,Vec half,int tank) {
     const auto shifted=d.cg+d.gear_shift;
     mb->SetBaseCG(JSBSim::FGColumnVector3(shifted.z,shifted.x,shifted.y)*(12./foot));
     mb->SetAircraftBaseInertias(JSBSim::FGMatrix33(j[0],p[0],p[1],p[0],j[1],p[2],p[1],p[2],j[2])*(1./(force*foot)));
-    if(tank>=0 && tank<3)d.exec.GetPropulsion()->GetTank(tank)->SetContents(0);
+    if(tank>=0 && tank<3)release_tank(tank);
 }
 
 std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& start,TrimProfile profile) {
