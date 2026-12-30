@@ -5,7 +5,8 @@ The interiors are original, generic visual studies, not surveys of or
 instructions to enter any building. Ribs, glass, benches and colonnades
 are separate from the outer walls of a nave.
 """
-from math import cos,ceil,pi,sin
+from math import ceil,hypot
+import shapely as sp
 from civic_geometry import (
     BEACON,BRICK,CANOPY,GLASS,GRID,LAMP,LOUVRE,PAVING,PLAIN,ROOF,SCREEN,STONE,
     TILE,WALL,WINDOW,band,rect,
@@ -132,10 +133,29 @@ def church(s,r):
         s.box(0.,.039,0.,w-1.,.083,min(2.13,d*.25),"854739",PLAIN)
         s.box(w*.393,.52,0.,1.49,1.04,d*.275,"916548",PLAIN,solid=True)
         s.box(w*.408,1.13,0.,1.76,.15,d*.307,"d8bb91",PLAIN)
+        # A carved chancel and two inset stained-glass panels. Only
+        # the side walls, benches and the actual furniture carry mass.
+        far=w*.5-.68
+        s.box(far,wall*.505,0.,.21,wall*.448,.19,"ab7746",PLAIN)
+        s.box(far-.07,wall*.567,0.,.156,.162,min(1.77,d*.147),"b5874b",PLAIN)
+        for side in (-1.,1.):
+            with s.at(far-.031,wall*.244,side*d*.233,90.):
+                lancet(s,min(1.48,d*.121),wall*.472,colour="a67847")
+            z=side*d*.28
+            s.box(far-1.08,.482,z,.74,.97,.612,"7a4e31",PLAIN,solid=True)
+            s.box(far-1.08,1.02,z,.89,.157,.711,"bd9357",PLAIN)
+            s.tube(far-1.08,1.1,z,.141,.286,"cdc7ac",STONE,6)
+            s.box(far-1.08,1.51,z,.151,.21,.151,"ffb856",LAMP)
+            with s.detail():
+                s.box(w*.396,1.48,side*d*.126,.12,.597,.117,"d8c99d",PLAIN)
+                s.box(w*.396,1.83,side*d*.126,.092,.169,.087,"ffbf7b",LAMP)
         for j in range(bays):
             x=w*((j+.5)/bays-.5)
             s.beam((x,wall-.67,-d*.46),(x,wall-.67,d*.46),.126,"694d38",PLAIN)
-            if j%2==0:s.box(x,wall-.88,0.,.47,.191,.47,"f1d599",LAMP)
+            if j%2==0:
+                s.box(x,wall-1.11,0.,.061,.771,.061,"735538",PLAIN)
+                s.tube(x,wall-1.68,0.,.256,.33,"f1d599",LAMP,8,.166)
+                s.tube(x,wall-1.43,0.,.284,.15,"725437",PLAIN,8,.176)
             with s.detail():
                 for k in (-1.,1.):
                     s.beam((x,wall-.67,k*d*.46),(x,peak-.44,0.),.134,"654833",PLAIN)
@@ -144,8 +164,13 @@ def church(s,r):
             x=(j+.5-count*.5)*1.56
             for side in (-1.,1.):
                 z=side*d*.251
-                s.box(x,.327,z,.47,.64,d*.268,"795338",PLAIN,solid=True)
-                s.box(x-.18,.767,z,.083,.449,d*.266,"986e47",PLAIN)
+                s.volume(x,.468,z,.512,.938,d*.267)
+                s.box(x,.444,z,.489,.109,d*.268,"855535",PLAIN)
+                s.box(x-.209,.701,z,.082,.54,d*.266,"926745",PLAIN)
+                s.box(x-.19,.963,z,.11,.058,d*.268,"b58856",PLAIN)
+                for end in (-1.,1.):
+                    s.box(x,.232,z+end*d*.118,.339,.46,.114,"6e4832",PLAIN)
+                    s.box(x-.044,.605,z+end*d*.131,.444,.337,.101,"714629",PLAIN)
     spire(s,w,d,h,floor,-w*.406,d*.321,finish)
     if basilica:spire(s,w,d,h*.875,floor,-w*.406,-d*.321,finish)
     # Descending flagstones, rather than a single detached stair prism.
@@ -168,7 +193,8 @@ def church(s,r):
     if stone:
         from civic_sites import banyan
         for i,(x,z,scale) in enumerate(((front-4.21,-d*.44,1.54),(3.,-d*.94,1.67),
-                                        (10.3,d*.93,1.26),(front-6.41,d*.43,1.29))):
+                                        (10.3,d*.93,1.26),(front-6.41,d*.43,1.29),
+                                        (front-6.38,-d*1.131,1.76),(front-2.81,d*1.269,1.56))):
             banyan(s,x,z,scale,119+i*7)
         for sign in (-1.,1.):
             for j in range(7):
@@ -238,4 +264,46 @@ def villa(s,r):
         s.box(0.,2.72,-d*.352,1.79,.46,.22,"cfb881",SCREEN)
 
 
-BUILDERS={"church":church,"arcade":villa,"villa":villa}
+def cloister(s,r):
+    """A low, supported weather canopy follows the mapped bent gallery.
+    Do not fill either the aisles or the corners of the old bounding box.
+    """
+    from civic_complexes import prism
+    poly=sp.Polygon(r["outline"])
+    s.mask.append(poly)
+    height=r["height"]
+    low=height-1.04
+    prism(s,poly,low,height,"8c4e33",BRICK,"43736a")
+    for triangle in sp.get_parts(sp.constrained_delaunay_triangles(poly)):
+        points=list(triangle.exterior.coords)[:-1]
+        s.face(band(points,low),"8b6346",PLAIN)
+    rail=list(poly.exterior.coords)
+    for p,q in zip(rail,rail[1:]):
+        x,z=p
+        u,v=q
+        length=hypot(u-x,v-z)
+        if length<.15:continue
+        s.beam((x,height,z),(u,height,v),.161,"daaf71",SCREEN)
+        n=max(1,ceil(length/4.4))
+        for i in range(n):
+            t=i/n
+            a,b=x+t*(u-x),z+t*(v-z)
+            floor=max(-1.,s.earth(a,b)-.36)
+            if low-floor<.4:continue
+            s.tube(a,floor,b,.136,low-floor+.141,"935138",BRICK,6,solid=True)
+            s.box(a,low-.361,b,.517,.314,.533,"b49853",STONE)
+
+
+def pod(s,r):
+    """Keep the mapped 20 m structural height on the civic plaza."""
+    w,d,h=r["w"],r["d"],r["height"]
+    s.clearance(0.,0.,w,d)
+    s.box(0.,(h-7.)*.5,0.,w*.949,h+5.,d*.944,"77a9b7",GLASS,solid=True)
+    for sign in (-1.,1.):
+        s.box(sign*w*.458,h*.471,0.,.706,h*.994,d*.96,"cacabe",STONE,solid=True)
+        for j in range(6):
+            s.box(0.,1.2+j*3.21,sign*d*.481,w*.918,.198,.234,"638394",LOUVRE)
+    s.box(0.,h-.492,0.,w,1.04,d,"b2bfc1",CANOPY,solid=True,floor=True)
+
+
+BUILDERS={"church":church,"arcade":villa,"villa":villa,"cloister":cloister,"pod":pod}

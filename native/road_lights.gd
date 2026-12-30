@@ -54,6 +54,9 @@ func open(root:String,compact:bool)->bool:
     fixture=st.commit()
     reach=1620. if compact else 3300.
     shader.shader=SURFACE
+    # This is world geometry even though the lamp halo uses alpha.
+    # Resolve the cloud column over it, as for runway lights.
+    shader.render_priority=-90
     shader.set_shader_parameter("reach",reach)
     return true
 

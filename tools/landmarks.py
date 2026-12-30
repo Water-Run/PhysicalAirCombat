@@ -92,6 +92,8 @@ def exclusion(sites):
         open_space.only_infill=True
         sites.append(open_space)
     from civic_terminals import runway_exclusions, strip_index
+    from rail_building_levels import hidden
+    underground=hidden(CITY)
     strips=strip_index()
     districts=json.loads((CITY/"districts.json").read_text('utf8'))
     out={}
@@ -106,12 +108,13 @@ def exclusion(sites):
               abs((s.lon-row["lon"])*e)<row["width"]*.5+reach[s] and
               abs((s.lat-row["lat"])*n)<row["height"]*.5+reach[s]]
         close_strips=strips.get(key,[])
-        if not near and not close_strips:continue
+        if not near and not close_strips and key not in underground:continue
         with (CITY/(key+".blocks")).open('rb') as file:
             magic,count,lon,lat,e,n=struct.unpack("<4sI4d",file.read(40))
             if magic!=b'BL01':raise ValueError("Missing city block data")
             rows=np.frombuffer(file.read(),'<f4').reshape(count,10)
         removed=runway_exclusions(rows,lon,lat,e,n,close_strips)
+        removed.update(underground.get(key,{}))
         for site in near:
             if hasattr(site,"source_block"):
                 source,index=site.source_block

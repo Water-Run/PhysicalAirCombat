@@ -57,7 +57,10 @@ func _shot(label:String,point:Array,target:Array,settings:Dictionary)->bool:
     var ready:=Time.get_ticks_usec()
     var sample_start:=ready
     var times:=[]
+    var gpu:=PackedFloat64Array()
+    var submit:=PackedFloat64Array()
     var count:=int(settings.get("samples",20))
+    if count<1:return false
     var warmup:=int(settings.get("warmup",105))
     var now:=ready
     var archive:=label.ends_with("-model") or bool(settings.get("archive",false))
@@ -78,9 +81,14 @@ func _shot(label:String,point:Array,target:Array,settings:Dictionary)->bool:
                 frame_wait+=1
             else:
                 times.append((now-sample_start)*.001)
+                var target_rid:=scene.get_viewport_rid()
+                gpu.append(RenderingServer.viewport_get_measured_render_time_gpu(target_rid))
+                submit.append(RenderingServer.viewport_get_measured_render_time_cpu(target_rid))
         sample_start=now
         if times.size()>=count:break
     times.sort()
+    gpu.sort()
+    submit.sort()
     var frame:=scene.get_texture().get_image()
     if frame==null or frame.is_empty() or frame.save_png(snapshots+label+".png")!=OK:return false
     if archive:
@@ -95,6 +103,11 @@ func _shot(label:String,point:Array,target:Array,settings:Dictionary)->bool:
         "page_ms":(ready-wait_start)*.001,"samples":count,"median_ms":times[count/2],
         "p95_ms":times[ceili(count*.95)-1],"max_ms":times[-1],
         "gpu":RenderingServer.get_video_adapter_name(),"districts":city.districts.size(),
+        "gpu_ms":gpu[count/2],"gpu_p95_ms":gpu[ceili(count*.95)-1],
+        "submit_ms":submit[count/2],"submit_p95_ms":submit[ceili(count*.95)-1],
+        "video_mib":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_VIDEO_MEM_USED)/1048576.,
+        "textures_mib":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)/1048576.,
+        "buffers_mib":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_BUFFER_MEM_USED)/1048576.,
         "landmarks":city.landmarks.live.size(),"draws":RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)}
     if city.loader!=null:
         record["queue"]=city.loader.queue.size()
@@ -135,6 +148,7 @@ func run()->void:
     var args:=OS.get_cmdline_user_args()
     if args.size()<2:quit(2);return
     scene.size=Vector2i(1920,1080)
+    RenderingServer.viewport_set_measure_render_time(scene.get_viewport_rid(),true)
     snapshots=base+"scenery/"
     var batch:=OS.get_environment("PAC_CAPTURE_BATCH")
     if not batch.is_empty():

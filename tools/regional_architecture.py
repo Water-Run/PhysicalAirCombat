@@ -55,11 +55,12 @@ def authored(selected=None):
         far=30800. if height>145. else 20200. if height>50. else 10200.
         s=Site(feature["key"],feature["title"],feature["lat"],feature["lon"],
                source=[feature["osm"]],near=near,far=far)
+        if s.key.startswith("jiangxin_"):s.base=max(1.25,s.base)
         if feature["form"] not in factories:raise ValueError("Unknown public form")
         with s.at(angle=feature["yaw"]):
             factories[feature["form"]](s,feature)
         public_gardens(s,feature)
-        s.community_mesh=feature["form"] in ("arcade","villa","church")
+        s.community_mesh=feature["form"] in ("arcade","villa","church","cloister","pod","temple")
         result.append(s)
     if selected is None:result.extend(civic_complexes.buildings())
     if len(set(s.key for s in result))!=len(result):raise ValueError("Duplicate public site")

@@ -1,0 +1,14 @@
+[
+  {"file":"hongtang-bare","point":[26.07251,119.22715,340.0],"target":[26.07732,119.22442,27.0],"weather":0,"hour":20.45,"day":20817,"seed":7319,"fov":41.0,"warmup":160,"samples":40,"archive":true},
+  {"file":"hongtang-veil","point":[26.07251,119.22715,2050.0],"target":[26.07732,119.22442,27.0],"weather":2,"hour":20.45,"day":20817,"seed":7319,"fov":41.0,"warmup":160,"samples":40,"archive":true},
+  {"file":"hongtang-storm","point":[26.07251,119.22715,1920.0],"target":[26.07732,119.22442,27.0],"weather":4,"hour":20.45,"day":20817,"seed":7319,"fov":41.0,"warmup":160,"samples":40,"archive":true},
+  {"file":"sanxian-bare","point":[26.04375,119.29661,340.0],"target":[26.04812,119.29991,27.0],"weather":0,"hour":20.45,"day":20817,"seed":7319,"fov":41.0,"warmup":160,"samples":40,"archive":true},
+  {"file":"sanxian-veil","point":[26.04375,119.29661,2050.0],"target":[26.04812,119.29991,27.0],"weather":2,"hour":20.45,"day":20817,"seed":7319,"fov":41.0,"warmup":160,"samples":40,"archive":true},
+  {"file":"sanxian-storm","point":[26.04375,119.29661,1920.0],"target":[26.04812,119.29991,27.0],"weather":4,"hour":20.45,"day":20817,"seed":7319,"fov":41.0,"warmup":160,"samples":40,"archive":true},
+  {"file":"hk-night-bare","point":[22.29283,114.16079,340.0],"target":[22.2847,114.16018,27.0],"weather":0,"hour":20.45,"day":20817,"seed":7319,"fov":41.0,"warmup":160,"samples":40,"archive":true},
+  {"file":"hk-night-veil","point":[22.29283,114.16079,2050.0],"target":[22.2847,114.16018,27.0],"weather":2,"hour":20.45,"day":20817,"seed":7319,"fov":41.0,"warmup":160,"samples":40,"archive":true},
+  {"file":"hk-night-storm","point":[22.29283,114.16079,1920.0],"target":[22.2847,114.16018,27.0],"weather":4,"hour":20.45,"day":20817,"seed":7319,"fov":41.0,"warmup":160,"samples":40,"archive":true},
+  {"file":"downtown-bare","point":[26.04865,119.30363,340.0],"target":[26.0566,119.30203,27.0],"weather":0,"hour":20.45,"day":20817,"seed":7319,"fov":41.0,"warmup":160,"samples":40,"archive":true},
+  {"file":"downtown-veil","point":[26.04865,119.30363,2050.0],"target":[26.0566,119.30203,27.0],"weather":2,"hour":20.45,"day":20817,"seed":7319,"fov":41.0,"warmup":160,"samples":40,"archive":true},
+  {"file":"downtown-storm","point":[26.04865,119.30363,1920.0],"target":[26.0566,119.30203,27.0],"weather":4,"hour":20.45,"day":20817,"seed":7319,"fov":41.0,"warmup":160,"samples":40,"archive":true}
+]

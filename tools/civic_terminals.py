@@ -213,6 +213,45 @@ def cab(site,x,z,small,hub=False):
             site.box(i*.72,h+6.81,0.,.27,.31,.27,"ff4241",BEACON)
 
 
+def public_recesses(site,shape,side,edge):
+    """Join an inset terminal wall to the apron across its actual frontage.
+
+    A bounding rectangle alone leaves the central bays of a U-shaped hall
+    on grass. Sample an open transverse section, protecting the public side,
+    steep cuts and water. Only fitted passenger-hall recesses are eligible.
+    """
+    from civic_streets import wet
+    x0,z0,x1,z1=shape.bounds
+    if x1-x0<52.:return []
+    wide=max(abs(x0),abs(x1))
+    count=max(4,ceil((z1-z0)/15.))
+    rows=np.linspace(z0,z1,count+1)
+    result=[]
+    for a,b in zip(rows,rows[1:]):
+        z=(a+b)*.5
+        section=shape.intersection(sp.LineString([(0.,z),(side*(wide+5.),z)]))
+        if section.is_empty:continue
+        outer=abs(section.bounds[0 if side>0 else 2])
+        if outer-edge<1. or outer-edge>470.:continue
+        u=side*edge
+        v=side*outer
+        line=np.linspace(u,v,5)
+        samples=np.asarray([site.point((x,0.,z)) for x in line])
+        if wet(site,samples[:,0],samples[:,2]).any():continue
+        terrain=[site.earth(x,z) for x in line]
+        if min(terrain)+site.base<.43 or np.ptp(terrain)>5.2:continue
+        tile=sp.box(min(u,v)-.381,a-.06,max(u,v)+.381,b+.06)
+        result.append(tile)
+    if not result:return []
+    polygons=list(sp.get_parts(sp.union_all(result)))
+    for part in polygons:
+        ring=list(part.exterior.coords)[:-1]
+        site.paint(ring,.066,"858883",APRON,20.)
+        world=[site.point((x,0.,z)) for x,z in ring]
+        site.mask.append(sp.Polygon([(x,z) for x,_,z in world]))
+    return polygons
+
+
 def forecourt(site,field,side,shape,*,network=True):
     """Place an apron only on the terminal side, outside the runway.
 
@@ -314,6 +353,10 @@ def forecourt(site,field,side,shape,*,network=True):
                         paint_line(site,side*(lane+spine)*.5,-pos,spine-lane,.81)
         for edge in (-1.,1.):
             paint_line(site,side*(begin+end)*.5,-center+edge*(span*.5-5.),d*.96,.83,"ece9db")
+    # The point samples above the terminal must use the same ground
+    # polygon as the furniture, not an independent protruding rectangle.
+    recesses=public_recesses(site,shape,side,end) if field["id"] in (
+        "ZSCN","ZGOW","ZSWZ","ZSGZ","ZGHZ","RCKH","RCSS","ROIG") else []
     for k in range(slots):
         z=z0+width*(k+.5)/slots
         span_section=sp.LineString([(0.,z),(side*3200.,z)]).intersection(shape)
@@ -323,8 +366,9 @@ def forecourt(site,field,side,shape,*,network=True):
         # Carry the apron all the way to the actual door instead of
         # starting a boarding gallery over a grass strip.
         setback=abs(u)-end
-        if setback>54.:continue
-        if setback>.42:
+        deep=setback>54.
+        if deep and not any(part.buffer(4.).covers(sp.Point(u,z)) for part in recesses):continue
+        if setback>.42 and not deep:
             bay=min(51.,width/slots+.21)
             site.paving(side*(end+setback*.5),z,setback+.64,bay,.069,"858881",APRON,17.)
             site.clearance(side*(end+setback*.5),z,setback+.64,bay)

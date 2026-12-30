@@ -100,6 +100,31 @@ class Architecture(unittest.TestCase):
         self.assertGreaterEqual(totals["total"],88)
         print(totals["total"],"large first floor outlines",totals["open"],"open setbacks")
 
+    def test_below_grade_stations(self):
+        refs=json.loads((ROOT/"tools/below_grade_stations.json").read_text("utf8"))["excluded"]
+        rail=json.loads((CITY/"rail-clearance.json").read_text("utf8"))
+        skipped=0
+        retained=0
+        hidden_ids=set()
+        for r in refs:
+            key,index=r["zone"],r["index"]
+            self.assertIn(r["reason"],("underground","zero_storeys"))
+            if any(record[0]==index for record in rail.get(key,{}).get("covers",[])):
+                retained+=1
+                continue
+            with (CITY/(key+".blocks")).open("rb")as file:
+                file.seek(40+index*40)
+                block=struct.unpack("<10f",file.read(40))
+            self.assertEqual(block[8],r["seed"])
+            self.assertEqual(block[9],0.)
+            self.assertIn(index,BOOK["zones"][key]["skip"])
+            self.assertNotIn("regional_"+r["osm"],SITES)
+            hidden_ids.add(r["osm"])
+            skipped+=1
+        self.assertIn("w864705250",hidden_ids)
+        self.assertEqual(skipped+retained,len(refs))
+        print(skipped,"underground station boxes omitted,",retained,"raised track covers retained")
+
     def test_aisles(self):
         for r in SPECS:
             if r["form"]!="church":continue

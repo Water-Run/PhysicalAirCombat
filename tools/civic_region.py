@@ -238,6 +238,8 @@ def quadrangle(s,r):
 
 
 def region_sites(authored):
+    from rail_building_levels import hidden
+    underground={oid for region in hidden(CITY).values() for oid in region.values()}
     exclusions=[]
     for g in authored:
         for poly in g.mask:
@@ -246,6 +248,7 @@ def region_sites(authored):
     counts=Counter()
     result=[]
     for r in json.loads((CITY/"civic-plans.json").read_text("utf8")):
+        if r["id"] in underground:continue
         k=r["group"]
         e,n=scales(r["lat"])
         search=sp.Point(r["lon"],r["lat"]).buffer(.56*np.hypot(r["w"],r["d"])/min(e,n))

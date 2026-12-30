@@ -45,6 +45,27 @@
     {"key":"cangshan_bank","title":"福建美丰银行旧址","form":"arcade","osm":"w1056349593","lat":26.0486192,"lon":119.3098734,"w":26.93,"d":26.0,"yaw":130.2,"height":15.0,"height_source":"fitted"},
     {"key":"cangshan_book","title":"美华书局旧址","form":"arcade","osm":"w1056349601","lat":26.0477652,"lon":119.3069705,"w":28.3,"d":15.59,"yaw":69.7,"height":11.0,"height_source":"fitted"},
     {"key":"cangshan_meizhi","title":"美志楼","form":"villa","osm":"w1056372018","lat":26.0467548,"lon":119.3071018,"w":28.11,"d":21.39,"yaw":57.7,"height":17.5,"height_source":"osm","levels":3},
-    {"key":"cangshan_house","title":"亭下陈宅","form":"villa","osm":"w1057913002","lat":26.0466839,"lon":119.3058069,"w":28.29,"d":11.08,"yaw":139.8,"height":11.2,"height_source":"fitted","levels":3}
+    {"key":"cangshan_house","title":"亭下陈宅","form":"villa","osm":"w1057913002","lat":26.0466839,"lon":119.3058069,"w":28.29,"d":11.08,"yaw":139.8,"height":11.2,"height_source":"fitted","levels":3},
+    {"key":"north_kiosk","title":"挹翠亭","form":"temple","osm":"w529592320","lat":28.6846274,"lon":115.8757177,"w":14.04,"d":13.82,"yaw":109.2,"height":11.6,"height_source":"fitted"},
+    {"key":"south_kiosk","title":"压江亭","form":"temple","osm":"w529592321","lat":28.6835736,"lon":115.8755009,"w":15.76,"d":14.79,"yaw":107.5,"height":12.3,"height_source":"fitted"},
+    {"key":"sixian","title":"思贤楼","form":"temple","osm":"w529592319","lat":28.6849769,"lon":115.8756756,"w":34.74,"d":16.44,"yaw":107.5,"height":16.8,"height_source":"fitted"},
+    {"key":"pavilion_walk","title":"滕王阁北侧游廊","form":"cloister","osm":"w1366205874","lat":28.6842937,"lon":115.8758169,"w":64.65,"d":24.97,"yaw":0.0,"height":6.8,"height_source":"fitted","outline":[[4.81,19.78],[9.68,2.41],[-21.61,-6.29],[-14.52,-31.5],[-9.28,-30.04],[-15.14,-9.17],[17.06,-0.23],[12.6,15.65],[17.97,17.15],[14.64,29.0],[8.86,27.39],[10.55,21.38]]},
+    {"key":"pavilion_south","title":"滕王阁南侧游廊","form":"cloister","osm":"w1366205872","lat":28.6837221,"lon":115.8755472,"w":18.49,"d":5.71,"yaw":0.0,"height":5.8,"height_source":"fitted","outline":[[-5.42,7.94],[0.08,-9.7],[5.36,-8.07],[4.39,-4.85],[2.68,0.85],[0.03,9.64]]},
+    {"key":"shelter_east","title":"人杰地灵","form":"cloister","osm":"w1366517923","lat":28.6842393,"lon":115.8766189,"w":59.41,"d":14.19,"yaw":0.0,"height":5.2,"height_source":"fitted","outline":[[28.57,10.73],[-7.96,-1.42],[-9.62,3.54],[-22.41,-0.72],[-23.74,3.25],[-28.98,1.51],[-25.92,-7.59],[-13.52,-3.46],[-11.55,-9.34],[30.58,4.68]]},
+    {"key":"tengjiao","title":"腾蛟","form":"temple","osm":"w1366517924","lat":28.6841901,"lon":115.8763475,"w":7.2,"d":6.03,"yaw":19.0,"height":6.2,"height_source":"fitted"},
+    {"key":"cangshan_chen","title":"麦园陈宅","form":"villa","osm":"w1056884191","lat":26.0456113,"lon":119.3082495,"w":17.37,"d":13.47,"yaw":15.2,"height":10.5,"height_source":"fitted"},
+    {"key":"jiangxin_yard_709321367","title":"江心屿沿江院落","form":"villa","osm":"w709321367","lat":28.0302331,"lon":120.6427123,"w":30.24,"d":20.25,"yaw":167.4,"height":10.2,"height_source":"fitted"},
+    {"key":"jiangxin_yard_709321369","title":"江心屿沿江院落","form":"villa","osm":"w709321369","lat":28.0304757,"lon":120.6426244,"w":16.97,"d":14.08,"yaw":168.6,"height":10.2,"height_source":"fitted"},
+    {"key":"jiangxin_yard_709321370","title":"江心屿沿江院落","form":"cloister","osm":"w709321370","lat":28.0303333,"lon":120.6422866,"w":33.41,"d":8.23,"yaw":0.0,"height":6.0,"height_source":"fitted","outline":[[-17.18,-0.79],[15.57,-7.27],[17.19,0.78],[-15.56,7.28]]},
+    {"key":"jiangxin_yard_709321379","title":"江心屿沿江院落","form":"villa","osm":"w709321379","lat":28.0307685,"lon":120.6432848,"w":30.94,"d":16.37,"yaw":167.7,"height":10.2,"height_source":"fitted"},
+    {"key":"jiangxin_yard_709323307","title":"江心屿沿江院落","form":"villa","osm":"w709323307","lat":28.0299545,"lon":120.642307,"w":29.25,"d":16.49,"yaw":168.0,"height":10.2,"height_source":"fitted"},
+    {"key":"jiangxin_yard_709323308","title":"江心屿沿江院落","form":"cloister","osm":"w709323308","lat":28.0303841,"lon":120.6424967,"w":17.43,"d":4.28,"yaw":0.0,"height":6.0,"height_source":"fitted","outline":[[-0.25,8.96],[3.94,8.06],[0.24,-8.96],[-3.94,-8.07]]},
+    {"key":"jiangxin_yard_709323309","title":"江心屿沿江院落","form":"villa","osm":"w709323309","lat":28.0304435,"lon":120.6427987,"w":17.4,"d":8.33,"yaw":79.4,"height":10.2,"height_source":"fitted"},
+    {"key":"shenzhen_plaza_781536987","title":"市民广场附属构筑物","form":"pod","osm":"w781536987","lat":22.5449749,"lon":114.0537229,"w":13.18,"d":6.01,"yaw":179.5,"height":20.0,"height_source":"osm"},
+    {"key":"shenzhen_plaza_781536988","title":"市民广场附属构筑物","form":"pod","osm":"w781536988","lat":22.5444072,"lon":114.0537326,"w":13.18,"d":6.01,"yaw":179.5,"height":20.0,"height_source":"osm"},
+    {"key":"shenzhen_plaza_781536989","title":"市民广场附属构筑物","form":"pod","osm":"w781536989","lat":22.543681,"lon":114.0537463,"w":13.19,"d":6.01,"yaw":179.5,"height":20.0,"height_source":"osm"},
+    {"key":"shenzhen_plaza_781536990","title":"市民广场附属构筑物","form":"pod","osm":"w781536990","lat":22.5436988,"lon":114.0553559,"w":13.18,"d":6.01,"yaw":179.5,"height":20.0,"height_source":"osm"},
+    {"key":"shenzhen_plaza_781536991","title":"市民广场附属构筑物","form":"pod","osm":"w781536991","lat":22.5444233,"lon":114.0553474,"w":13.18,"d":6.01,"yaw":179.5,"height":20.0,"height_source":"osm"},
+    {"key":"shenzhen_plaza_781536992","title":"市民广场附属构筑物","form":"pod","osm":"w781536992","lat":22.5449911,"lon":114.0553378,"w":13.18,"d":6.01,"yaw":179.5,"height":20.0,"height_source":"osm"}
   ]
 }

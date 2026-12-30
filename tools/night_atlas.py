@@ -71,6 +71,10 @@ def generate_pages(city=CITY, out=CITY):
     from strait_pages import Pages, WEST, SOUTH, WIDTH, HEIGHT
     records=json.loads((city/"districts.json").read_text("utf8"))
     clearance=json.loads((city/"rail-clearance.json").read_text("utf8"))
+    # The detached station box no longer lights up the ground above it.
+    from rail_building_levels import hidden
+    for key,indices in hidden(city).items():
+        clearance.setdefault(key,{}).setdefault("skip",[]).extend(indices)
     edge=1706
     pages=Pages(b"NL02",edge,2)
     # Halo exceeds the support of both Gaussian filters. A lamp beside

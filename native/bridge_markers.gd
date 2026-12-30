@@ -75,6 +75,9 @@ func open(root:String,compact:bool)->bool:
     if not raw is Dictionary or int(raw.get("format",0))!=1 or not raw.get("sites") is Array:return false
     tower.shader=CORE
     fine.shader=LIGHT
+    # Cables and obstruction lamps may lie below dense cloud.
+    # Compose them before the integrated atmospheric pass.
+    fine.render_priority=-89
     for site in raw.sites:
         if not site is Dictionary or site.hulls.size()!=site.paint.size() or site.hulls.is_empty():return false
         var basis_:=GEO.new()
