@@ -182,8 +182,10 @@ Mission parse_mission(const json& j) {
         m.final_distance_m=scalar(j.at("finalDistanceM"),1800.,18000.);
     }
     if(auto it=j.find("airStart");it!=j.end()){
-        if(!it->is_object() || m.players!=1 || test.kind!=TestConditions::Kind::off ||
-            (m.scenario!=Scenario::free && m.scenario!=Scenario::formation && m.scenario!=Scenario::duel))
+        const bool placed=it->contains("latitude")||it->contains("longitude")||it->contains("heading");
+        const bool runway_bound=m.scenario==Scenario::cold || m.scenario==Scenario::runway || m.scenario==Scenario::approach;
+        if(!it->is_object() || m.players!=1 || test.kind!=TestConditions::Kind::off || runway_bound ||
+            (!placed && m.scenario!=Scenario::free && m.scenario!=Scenario::formation && m.scenario!=Scenario::duel))
             throw std::invalid_argument("Air start is incompatible with this mission");
         auto& start=m.airborne.emplace();
         start.height=scalar(it->value("height",2410.),480.,14600.);
@@ -191,12 +193,20 @@ Mission parse_mission(const json& j) {
         start.lateral=scalar(it->value("lateral",145.),14.,980.);
         start.trail=scalar(it->value("trail",154.),0.,1400.);
         start.step=scalar(it->value("step",9.),-85.,85.);
-        start.separation=scalar(it->value("separation",5025.),600.,32000.);
+        // Older roster and non-map presets omitted this field and used
+        // 5025 m. A new map origin must keep the chosen scenario's spacing.
+        double gap=5025.;
+        if(placed){
+            if(m.scenario==Scenario::duel && m.participants.empty() && !m.original_duel)gap=5750.;
+            if(m.scenario==Scenario::acm)gap=1725.;
+            if(m.scenario==Scenario::intercept)gap=22500.;
+            if(m.scenario==Scenario::bvr || m.scenario==Scenario::formation_bvr)gap=32000.;
+        }
+        start.separation=scalar(it->value("separation",gap),600.,32000.);
         start.offset=scalar(it->value("offset",475.),-12500.,12500.);
-        if(it->contains("latitude") || it->contains("longitude") || it->contains("heading")){
-            if((m.scenario!=Scenario::free && m.participants.empty()) ||
-               !it->contains("latitude") || !it->contains("longitude"))
-                throw std::invalid_argument("A map start requires a complete free-flight position");
+        if(placed){
+            if(!it->contains("latitude") || !it->contains("longitude"))
+                throw std::invalid_argument("A map start requires a complete position");
             // departure() tests the actual heading, speed and lateral clearance.
             // A fixed degree inset rejected inward flights near the chart edge.
             start.location=Geo{scalar(it->at("latitude"),21.,29.),scalar(it->at("longitude"),113.75,125.),0.};
@@ -1535,8 +1545,9 @@ struct Session {
         }
         if(op=="departure"){
             const auto m=parse_mission(request.at("config"));
+            const bool placed=m.airborne && m.airborne->location.has_value();
             const bool roster=!m.participants.empty() && request.value("includeParticipants",false);
-            if((roster || (m.airborne && m.airborne->location && m.airborne->fixed_altitude)) && plan_runway!=m.runway){
+            if((roster || placed) && plan_runway!=m.runway){
                 plan_scene=std::make_unique<Scenery>(model_root,m.runway);
                 plan_runway=m.runway;
             }
@@ -1552,11 +1563,15 @@ struct Session {
                     {"obstacle",first.obstructed}};
             // The editor previews the same slot origins as the live world.
             // Do not instantiate or replace a world during editing.
-            if(roster && first.allowed()){
-                auto& starts=preview["participantStarts"]=json::array();
-                for(const auto& site:participant_starts(m,first,terrain,*plan_scene))
-                    starts.push_back({{"position",location(site.point)},{"heading",site.heading},
-                        {"speed",site.speed},{"leader",site.leader}});
+            if((roster || placed) && first.allowed()){
+                const auto poses=placed?mapped_starts(m,first,terrain,*plan_scene):
+                                        participant_starts(m,first,terrain,*plan_scene);
+                if(request.value("includeParticipants",false) && !poses.empty()){
+                    auto& starts=preview["participantStarts"]=json::array();
+                    for(const auto& site:poses)
+                        starts.push_back({{"position",location(site.point)},{"heading",site.heading},
+                            {"speed",site.speed},{"leader",site.leader}});
+                }
             }
             return preview;
         }

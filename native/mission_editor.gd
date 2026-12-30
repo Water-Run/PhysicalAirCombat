@@ -191,7 +191,7 @@ func _build()->void:
     var mode:=C.field(body,M.PRESETS,M.MODES.find(plan.scenario),x,118.,fieldw,42.,_mode)
     mode.name="TaskMode"
     C.fit_choice(mode,16)
-    var allow:bool=plan.scenario in [4,8]
+    var allow:bool=plan.scenario in M.MODES
     var locations:=[]
     for r in source.fields:locations.append("%s   %s / %s"%[G.field_name(r,true),r.id,r.end])
     if plan.has("airStart"):locations.append("自选起点")
@@ -580,7 +580,6 @@ func _mode(i:int)->void:
         for p in plan.participants:p.team=0
     elif old==4:
         for j in range(ceili(plan.participants.size()*.5),plan.participants.size()):plan.participants[j].team=1
-    if plan.scenario not in [4,8]:plan.erase("airStart")
     for j in plan.participants.size():
         var row:Dictionary=plan.participants[j]
         var pool:=_available(j)
@@ -707,8 +706,7 @@ func _pick_point()->void:
     var picker:=START.new()
     C.full(self,picker)
     var config:=M.request(plan)
-    config.scenario=0
-    config.erase("participants")
+    # Keep the whole formation in the preview, including offset overrides.
     if config.has("airStart"):
         config.startPoint=config.airStart
         config.startPreset="map"

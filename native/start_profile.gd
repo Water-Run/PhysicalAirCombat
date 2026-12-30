@@ -60,7 +60,11 @@ static func caption(key:String)->String:
     var names:Array=LABELS.get(key,LABELS.standard)
     return TASK.text(names[0],names[1],names[2])
 
+static func map_allowed(task:int)->bool:
+    return task>=0 and task<TASK.CN.size() and task not in [1,2,3]
+
 static func valid(task:int,key:String)->bool:
+    if key=="map":return map_allowed(task)
     return key==DEFAULT or key in choices(task)
 
 static func selected(plan:Dictionary)->String:
@@ -123,7 +127,11 @@ static func apply(plan:Dictionary,out:Dictionary)->void:
     if out.airStart.has("latitude"):out.airStart.fixedAltitude=true
 
 static func clearance_message(site:Dictionary,point:Dictionary)->String:
-    if not site.get("ok",false):return "请确保起点和前方航迹均在地图范围内。"
+    if not site.get("ok",false):
+        var reason:=str(site.get("error",""))
+        if "outside map at slot" in reason:return "第 %d 架在地图外，请调整起点或航向。"%(int(reason.get_slice("slot ",1))+1)
+        if "participant clearance at slot" in reason:return "第 %d 架前方净空不足，请调整高度或航向。"%(int(reason.get_slice("slot ",1))+1)
+        return "请确保所有飞机的起点和前方航迹均在地图范围内。"
     if site.get("allowed",true):return ""
     var msl:bool=point.get("seaLevel",false)
     var minimum:=ceili(float(site.minimumMSL)-(0. if msl else float(site.ground)))

@@ -228,15 +228,21 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
     const auto& runway=runways()[mission.runway];
     const auto scenario=mission.scenario;
     const bool exercise=scenario==Scenario::bvr || scenario==Scenario::formation_bvr || scenario==Scenario::acm;
-    if(exercise && (mission.players!=1 || mission.test.kind!=TestConditions::Kind::off || mission.airborne))
-        throw std::invalid_argument("These air exercises use a single local pilot and a fixed start");
+    const bool map_start=mission.airborne && mission.airborne->location.has_value();
+    if(exercise && (mission.players!=1 || mission.test.kind!=TestConditions::Kind::off ||
+                    (mission.airborne && !map_start)))
+        throw std::invalid_argument("These air exercises require a local airborne start");
+    if(map_start && (mission.players!=1 || mission.test.kind!=TestConditions::Kind::off ||
+       scenario==Scenario::cold || scenario==Scenario::runway || scenario==Scenario::approach))
+        throw std::invalid_argument("Incompatible map start");
     const bool from_ground=scenario==Scenario::cold || scenario==Scenario::runway;
     const bool runway_trial=mission.test.on_final || mission.test.touchdown;
     const auto first=(mission.test.kind==TestConditions::Kind::off || runway_trial)?
         departure(mission,ground,&scenery_):Departure{};
     const double trial_along=runway_trial?first.along:240.;
     if(!first.allowed())throw std::invalid_argument("Insufficient clearance for selected flight path");
-    const bool map_start=mission.airborne && mission.airborne->location.has_value();
+    const auto mapped=map_start && mission.participants.empty()?
+        mapped_starts(mission,first,ground,scenery_):std::vector<ParticipantStart>{};
     auto add_slot=[&](const std::string& model,Control control,int team,double ahead,
                       double right,double alt,double course,double tas,bool approach=false,
                       const ParticipantStart* planned=nullptr) -> AircraftSlot& {
@@ -245,14 +251,15 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
             throw std::invalid_argument("Passenger aircraft cannot occupy an air exercise slot");
         Start s;
         s.aircraft=model;
-        const auto g=planned?planned->point:mission.test.sea?Geo{24.,120.,0.}:runway.point(ahead,right);
+        const auto* pose=planned?planned:mapped.empty()?nullptr:&mapped.at(slots.size());
+        const auto g=pose?pose->point:mission.test.sea?Geo{24.,120.,0.}:runway.point(ahead,right);
         s.latitude_deg=g.lat; s.longitude_deg=g.lon;
         s.ground_m=ground.surface(g.lat,g.lon);
-        s.heading_deg=wrap_deg(course);
+        s.heading_deg=wrap_deg(pose?pose->heading:course);
         s.airborne=alt>0; s.hot=scenario!=Scenario::cold || s.airborne;
         s.altitude_m=std::max(s.ground_m+320.,runway.threshold.alt+alt);
         if(approach)s.altitude_m=runway.threshold.alt+alt;
-        if(planned)s.altitude_m=planned->point.alt;
+        if(pose)s.altitude_m=pose->point.alt;
         else if(slots.empty() && !from_ground && (mission.test.kind==TestConditions::Kind::off || runway_trial)){
             s.latitude_deg=first.point.lat;s.longitude_deg=first.point.lon;
             s.altitude_m=first.point.alt;s.ground_m=first.ground;
@@ -261,6 +268,7 @@ World::World(std::string root,Terrain& terrain,const Mission& config)
         s.fuel=mission.fuel;
         s.tas_mps=mission.airborne?std::min(tas,spec.reference_speed*1.48):
                                       std::min(tas,spec.reference_speed*1.058);
+        if(pose)s.tas_mps=pose->speed;
         const double breeze=prevailing_speed(mission.weather);
         s.wind_north_mps=mission.measured?mission.wind_north:-.741*breeze;
         s.wind_east_mps=mission.measured?mission.wind_east:.671*breeze;

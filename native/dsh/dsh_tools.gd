@@ -201,8 +201,8 @@ func _register_all(k: Node, scope) -> void:
 			"type": "object",
 			"properties": {
 				"aircraft": {"type": "string"},
-				"latitude":{"type":"number","description":"自由飞行起点纬度 21 至 29 度，起点与出发航迹均须位于航图内"},
-				"longitude":{"type":"number","description":"自由飞行起点经度，须在航图区域并满足出发路径余量"},
+				"latitude":{"type":"number","description":"空中开局纬度 21 至 29 度，所有起点与出发航迹均须位于航图内"},
+				"longitude":{"type":"number","description":"空中开局经度，须在航图区域并满足出发路径余量"},
 				"startHeading":{"type":"number","description":"地图起始航向 0 至 360 度"},
 				"startHeight":{"type":"number","description":"地图起点高度 480 至 14600 米，航迹地形可能抬高起点"},
 				"startMSL":{"type":"boolean","description":"高度基准为海拔，默认使用离地高度"},
@@ -210,7 +210,7 @@ func _register_all(k: Node, scope) -> void:
 				"speedPreset":{"type":"string","enum":["cruise","low","medium","high"],"description":"本机巡航参考真空速或三档真空速"},
 				"startSpeed":{"type":"number","description":"地图开局真空速 105 至 405 米每秒，受机型限制"},
 				"startPreset":{"type":"string","enum":HOME.START_PROFILE.LABELS.keys(),
-					"description":"任务起始状态。自由飞行用 low / medium / high 或地图选点 map，进近用 short_final / long_final，编队用 close / wide / stepped，双机用 pair_low / pair_high / pair_wide，standard 恢复默认。"},
+					"description":"空中开局任务均可用 map 选点。自由飞行用 low / medium / high，进近用 short_final / long_final，编队用 close / wide / stepped，双机用 pair_low / pair_high / pair_wide，standard 恢复默认。"},
 				"scenario": {"description": "任务编号 0-11 或名称（自由飞行/冷舱启动/跑道起飞/进近着陆/编队飞行/空中拦截/对地训练/受损返航/双机对抗/超视距 BVR/编队 BVR/近距 ACM）"},
 				"runway": {"description": "机场索引、ICAO 或中文名称"},
 				"weather": {"description": "天气编号 0-5 或名称（晴空/疏云/阴天/阵雨/强对流/台风）"},
@@ -1297,8 +1297,8 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 		reason = "scenario"
 		changed.append("scenario=" + HOME.TASK.name_for(idx))
 	if args.has("latitude") or args.has("longitude") or args.has("startHeading") or args.has("startHeight") or args.has("startSpeed") or args.has("speedPreset") or args.has("heightPreset") or args.has("startMSL"):
-		if int(next_plan.scenario)!=0 or args.has("latitude")!=args.has("longitude") or str(args.get("startPreset","map"))!="map":
-			return {"ok":false,"error":"经纬度需要成对设置，且只用于自由飞行的地图选点"}
+		if not HOME.START_PROFILE.map_allowed(int(next_plan.scenario)) or args.has("latitude")!=args.has("longitude") or str(args.get("startPreset","map"))!="map":
+			return {"ok":false,"error":"经纬度需要成对设置，且只用于空中开局任务的地图选点"}
 		var point:Dictionary={}
 		if not args.has("latitude"):
 			point=next_plan.get("startPoint",{}).duplicate(true)

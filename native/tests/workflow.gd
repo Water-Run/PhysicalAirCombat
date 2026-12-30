@@ -74,6 +74,9 @@ func run(subject:Node) -> void:
     if app.arguments.has("--heading-qa"):
         await _heading_drag()
         return
+    if "--airborne-map-qa" in app.arguments:
+        await _airborne_map_starts()
+        return
     if app.arguments.has("--start-profile-qa"):
         await _start_profiles()
         return
@@ -3079,4 +3082,34 @@ func _planner_switch()->void:
         for k in 3:await RenderingServer.frame_post_draw
     if not ensure(app.flight._display_pool.size()<=2,"unbounded preview cache"):return
     print("PLANNER SWITCH COMPLETE")
+    app._quit()
+
+func _airborne_map_starts()->void:
+    var h=app.home
+    var picks:=0
+    for scenario in [0,1,2,3,4,5,6,7,8,9,10,11]:
+        var plan:Dictionary=await app.dsh.commands.line("Set-FlightPlan -Aircraft F-15C -Scenario "+str(scenario))
+        if not ensure(plan.get("ok",false),"scenario missing "+str(scenario)+" "+str(plan.get("error",""))):return
+        if not ensure(h.page.has_node("MapStart")==(scenario not in [1,2,3]),"map control "+str(scenario)):return
+        if scenario in [1,2,3]:continue
+        h.page.get_node("MapStart").pressed.emit()
+        await get_tree().process_frame
+        var chooser=h.get_node("StartPointMap")
+        chooser.draft.latitude=25.65
+        chooser.draft.longitude=119.15
+        chooser.fields.heading.value=37.
+        chooser.fields.height.value=4800.
+        for key in ["height","heading"]:
+            chooser.fields[key].get_line_edit().text=str(chooser.fields[key].value)
+        chooser.refresh()
+        if not ensure(not chooser.blocked,"start rejected "+str(scenario)+" "+chooser.summary.text):return
+        if scenario==8:await grab("duel-origin-map",6)
+        chooser.accept()
+        print("MAP PICK ",scenario," key ",app.selection.get("startPreset","unset")," point ",app.selection.get("startPoint",{}))
+        await get_tree().process_frame
+        if not ensure(app.selection.get("startPreset")=="map" and absf(app.selection.startPoint.latitude-25.65)<.000001 and
+                absf(app.selection.startPoint.heading-37.)<.001,"lost picked position "+str(scenario)):return
+        if scenario==8:await grab("duel-origin-applied",7)
+        picks+=1
+    print("AIRBORNE MAP COMPLETE ",picks," chosen, 3 runway only")
     app._quit()

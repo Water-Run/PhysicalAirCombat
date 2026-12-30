@@ -45,7 +45,7 @@ static func from_plan(plan:Dictionary,catalog:Array,profiles:Dictionary)->Dictio
         if team==1:item.loadout=int(plan.get("opponentLoadout",0))
         rows.append(item)
     var task:={"scenario":mode,"runway":int(plan.runway),"weather":int(plan.weather),"hour":float(plan.hour),"participants":rows}
-    if mode in [TASK.FORMATION,TASK.DUEL] and plan.get("startPreset","")=="map" and plan.has("startPoint"):
+    if plan.scenario in MODES and plan.get("startPreset","")=="map" and plan.has("startPoint"):
         task.airStart=map_point(plan.startPoint)
     return task
 
@@ -123,7 +123,7 @@ static func check(task:Dictionary,catalog:Array,pilots:Array,profiles:Dictionary
         if item.team==1:b=true
     if not b and task.scenario!=4:return "对抗任务至少要有一架 B 队飞机"
     if task.has("airStart"):
-        if task.scenario not in [4,8] or not task.airStart is Dictionary:return "当前任务不支持地图选点"
+        if not task.airStart is Dictionary:return "当前任务不支持地图选点"
         for k in ["latitude","longitude","height","speed","heading"]:
             if not _finite(task.airStart.get(k)):return "地图起点数据不完整"
     return ""

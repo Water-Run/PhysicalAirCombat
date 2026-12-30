@@ -262,7 +262,7 @@ func refresh()->void:
     config.startPreset="map"
     config.startPoint=draft.duplicate()
     PROFILE.apply(config,config)
-    var r:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"departure","config":config})))
+    var r:Dictionary=JSON.parse_string(runtime.exchange(JSON.stringify({"op":"departure","config":config,"includeParticipants":true},"",false,true)))
     var reason:=PROFILE.clearance_message(r,draft)
     blocked=not reason.is_empty()
     confirm.disabled=blocked
@@ -284,7 +284,9 @@ func refresh()->void:
             raise_button.show()
         return
     if float(r.speed)+.01<float(draft.speed):summary.text+="机型限速 %s。"%SPD.format_speed(r.speed,root_config.aircraft)
-    summary.text+="前方 %.1f km 起始航迹已检查。"%(float(r.checkedDistance)*.001)
+    var starts:Array=r.get("participantStarts",[])
+    if starts.size()>1:summary.text+="已检查全部 %d 架的起点与航迹。"%starts.size()
+    else:summary.text+="前方 %.1f km 起始航迹已检查。"%(float(r.checkedDistance)*.001)
 
 func draw_point()->void:
     if not loaded:return

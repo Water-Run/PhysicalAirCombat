@@ -241,7 +241,9 @@ if(BUILD_TESTING)
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_interface.py $<TARGET_FILE:aircombat_host>)
       add_test(NAME local_participants COMMAND ${Python3_EXECUTABLE} -B
         ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_participants.py $<TARGET_FILE:aircombat_host>)
-      set_tests_properties(local_participants PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
+      add_test(NAME map_starts COMMAND ${Python3_EXECUTABLE} -B
+        ${CMAKE_CURRENT_SOURCE_DIR}/tests/map_starts.py $<TARGET_FILE:aircombat_host>)
+      set_tests_properties(local_participants map_starts PROPERTIES ENVIRONMENT "JSBSIM_DEBUG=0")
     endif()
   endif()
   find_program(NODE_EXECUTABLE node)

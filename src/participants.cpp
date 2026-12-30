@@ -20,7 +20,7 @@ void Mission::validate_participants(){
     const bool formation=scenario==Scenario::formation;
     const bool exercise=scenario==Scenario::bvr || scenario==Scenario::formation_bvr || scenario==Scenario::acm;
     if(players!=1 || test.kind!=TestConditions::Kind::off || (!formation && !air_encounter(scenario)) ||
-       (airborne && !formation && scenario!=Scenario::duel))
+       (airborne && !airborne->location && !formation && scenario!=Scenario::duel))
         throw std::invalid_argument("Custom participants require a local air mission");
     if(participants.size()<2 || participants.size()>8 || participants.front().team!=0)
         throw std::invalid_argument("Expected 2 to 8 participants with a team 0 lead");
@@ -104,6 +104,37 @@ std::vector<ParticipantStart> participant_starts(const Mission& m,const Departur
         result.push_back({point,heading,speed,leader,station});
     }
     return result;
+}
+
+std::vector<ParticipantStart> mapped_starts(const Mission& mission,const Departure& first,
+                                            Terrain& ground,Scenery& scene){
+    if(!mission.airborne || !mission.airborne->location)return {};
+    if(!mission.participants.empty())return participant_starts(mission,first,ground,scene);
+    const auto mode=mission.scenario;
+    if(mode!=Scenario::formation && !air_encounter(mode))return {};
+    // Keep the original preset's member order and right/up/aft geometry.
+    // Use a temporary position list only. The original mission still owns
+    // each slot's equipment, control, callsign and behaviour.
+    auto layout=mission;
+    auto append=[&](const std::string& model,int team,double right,double up,double trail){
+        auto& p=layout.participants.emplace_back();
+        p.aircraft=model;p.team=team;
+        p.right_m=right;p.up_m=up;p.trail_m=trail;
+    };
+    append(mission.aircraft,0,0.,0.,0.);
+    if(mode==Scenario::formation || paired_encounter(mode))
+        append(mission.wingman,0,147.,8.,150.);
+    if(mode==Scenario::formation)append(mission.opponent,0,-163.,2.,190.);
+    if(air_encounter(mode)){
+        append(mission.opponent,1,0.,0.,0.);
+        if(paired_encounter(mode)){
+            const bool pair=mode==Scenario::formation_bvr;
+            const auto& other=mission.opposing_wingman.empty()?mission.wingman:mission.opposing_wingman;
+            // This member's axes point along the second leader's course.
+            append(other,1,mission.airborne->offset-(pair?328.:-545.),pair?8.:-100.,pair?150.:300.);
+        }
+    }
+    return participant_starts(layout,first,ground,scene);
 }
 
 void check_spawn_clearance(const std::vector<std::unique_ptr<AircraftSlot>>& slots){

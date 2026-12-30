@@ -398,7 +398,7 @@ func _set_location_choice(i:int,places:Array,profile:String)->void:
     config.runway=i
     if START_PROFILE.selected(config)=="map" or START_PROFILE.selected(config) in places:
         config.erase("startPoint")
-        config.startPreset=profile
+        config.startPreset=profile if START_PROFILE.valid(int(config.scenario),profile) else START_PROFILE.DEFAULT
     plan_changed.emit("runway")
 
 func _pick_departure()->void:
@@ -442,9 +442,10 @@ func _flight() -> void:
     var start_key:=START_PROFILE.selected(config)
     var from_map:=false
     var current:=start_key
-    if int(config.scenario)==0:
-        places=presets.slice(5)
-        presets=presets.slice(0,4)
+    var flexible:=START_PROFILE.map_allowed(int(config.scenario))
+    if int(config.scenario)==0 or start_key=="map":
+        if int(config.scenario)==0:places=presets.slice(5)
+        presets=START_PROFILE.choices(0).slice(0,4)
         from_map=start_key=="map" or start_key in places
         if from_map:
             var point:Dictionary=config.get("startPoint",START_PROFILE.STARTS[start_key])
@@ -494,7 +495,6 @@ func _flight() -> void:
         edit.tooltip_text="逐机设置阵营、机型、载油与挂载，支持全 AI 观战"
     scenario_menu.name="Scenario"
     scenario_menu.tooltip_text=TASK.brief(int(config.scenario))
-    var flexible:=int(config.scenario)==0
     var width_airfield:=w-(114. if flexible else 0.)
     _field_title("参考机场" if from_map else "起始地点" if flexible else "起降机场",x,top+2.*interval,width_airfield)
     if flexible:
