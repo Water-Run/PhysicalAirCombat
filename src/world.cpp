@@ -649,6 +649,7 @@ void World::separate(AircraftSlot& a,double fraction) {
         cloud.ground_contact=f.wow;
         cloud.shards.reserve(losses.size());
         std::array<double,part_count> removed{},spent{};
+        std::array<bool,part_count> separated{};
         std::array<Vec,part_count> first{},second{};
         std::vector<int> index;
         std::vector<Debris> sheets;
@@ -660,6 +661,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             first[loss.part]+=c*loss.mass;
             second[loss.part]+=Vec{c.x*c.x+d.x*d.x/3.,c.y*c.y+d.y*d.y/3.,c.z*c.z+d.z*d.z/3.}*loss.mass;
             if(loss.island>=0){
+                separated[loss.part]=true;
                 if(index.empty()){
                     index.resize(losses.size(),-1);
                     sheet_serial.resize(losses.size());
@@ -724,7 +726,10 @@ void World::separate(AircraftSlot& a,double fraction) {
             const auto c=first[id]/kg,q=second[id]/kg;
             auto extent=[](double x,double xx){return std::sqrt(3.*std::max(.000001,xx-x*x));};
             const Vec h{extent(c.x,q.x),extent(c.y,q.y),extent(c.z,q.z)};
-            if(fdm_active)a.dynamics.shed(kg,c,h);
+            if(fdm_active){
+                if(separated[id])a.dynamics.shed(kg,c,h);
+                else a.dynamics.erode(kg,c,h);
+            }
             f.mass_kg=std::max(0.,f.mass_kg-kg);
             const bool repeated=std::any_of(history.rbegin(),history.rend(),[&](const auto& e){
                 return tick-e.tick<=std::max(1,int(std::round(.08*hz))) &&

@@ -89,7 +89,12 @@ void empty_wing_box(Terrain& terrain,int hz,double fill,int side){
     double loose=0.,burn=0.,first=0.,discharged=0.;
     for(int i=0;i<hz/3;++i){
         const auto before=f.mass_kg;
+        const auto origin=a.geo();
+        const auto velocity=Motion::flight(f).point_velocity({});
         w.step();
+        const auto displacement=(velocity+Motion::flight(f).point_velocity({}))*(.5/hz);
+        check((Vec::between(origin,a.geo())-displacement).length()<.005,
+              "aircraft datum jumped to the new mass centre");
         check(f.tanks_kg[side]==0. && f.mass_kg<=before+.0001,"fuel returned through the released tank");
         for(int j=0;j<a.spec.engine_count;++j)burn+=f.engines[j].fuel_kg_h/3600./hz;
         if(!i){
@@ -130,6 +135,36 @@ void empty_wing_box(Terrain& terrain,int hz,double fill,int side){
     std::cerr<<hz<<" Hz open wing "<<side<<", fill "<<fill<<", first "<<first<<" kg, loose "<<loose
              <<" kg, released "<<discharged<<" kg, CG "<<f.mass_center.x<<" m, roll "<<f.roll_deg
              <<" deg, p "<<f.p_rad_s<<" rad/s, forward "<<a.velocity().dot(path)<<" m/s\n";
+}
+
+// The two equal and opposite impulses spin a loaded reference aircraft
+// without translating it. Compare one material point across the change of
+// origin. The new centre of mass is explicitly allowed to move faster.
+void spinning_release(double rate){
+    set_physics_hz(540);
+    Start setup;
+    setup.aircraft="H-6N";setup.altitude_m=3000.;setup.tas_mps=175.;setup.pitch_deg=3.;
+    Dynamics d("data/fdm",setup);
+    Structure frame(airframe(setup.aircraft));
+    const auto& root=frame.part(RootL);
+    const auto& state=d.state();
+    Actuators controls;
+    controls.gear=0.;
+    for(auto& e:controls.engines){e.cutoff=false;e.power=.7;}
+    for(double sign:{-1.,1.})d.impulse(state.mass_center+Vec{4.*sign,0.,0.},
+                                        {0.,-sign*rate*state.inertia_kg_m2[0]/8.,0.});
+    const auto before=Motion::flight(d.step(controls,0.));
+    const auto fuel=state.tanks_kg[0];
+    const auto first=before.mass_center*before.mass-root.center*root.mass-d.tank_position(0)*fuel;
+    d.shed(root.mass,root.center,root.half);
+    d.release_tank(0);
+    const auto after=Motion::flight(d.step(controls,0.));
+    const auto v=before.point_velocity({}),next=after.point_velocity({});
+    check((after.mass_center-first/after.mass).length()<1.e-5,"loaded centre of mass lost a transfer");
+    check((before.velocity-after.velocity).length()>.35 && (v-next).length()<.03,
+          "release dropped or doubled the rotational velocity");
+    check((Vec::between(before.pos,after.pos)-(v+next)*(.5*fixed_dt)).length()<.005,
+          "rotating datum not continuous");
 }
 
 // All velocities refer to the same integrated pose. External forces have
@@ -290,6 +325,7 @@ int main(int argc,char** argv){
             run(terrain,hz,tas,at,duration,true,mode=="pair");
             return 0;
         }
+        for(double spin:{-.7,.7})spinning_release(spin);
         for(int hz:{120,540})for(double fill:{0.,.75})for(int side:{0,1})
             empty_wing_box(terrain,hz,fill,side);
         const auto clean=run(terrain,540,speed,0.,1.);

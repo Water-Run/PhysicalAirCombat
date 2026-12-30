@@ -324,6 +324,8 @@ public:
     void weather_temperature(double temperature_c,double surface_m);
     void attach(double mass,Vec center,Vec half);
     void shed(double mass_kg, Vec center_m, Vec extent_m, int tank=-1);
+    // Continuous surface erosion has no new connected body or release event.
+    void erode(double mass_kg, Vec center_m, Vec extent_m);
     // Find an attainable steady airborne condition at the requested TAS,
     // height, climb rate, fuel and stores. Never alter a live pilot's state.
     using TrimProfile=AeroCondition (*)(const Start&,const FlightState&);

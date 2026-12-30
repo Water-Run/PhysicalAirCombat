@@ -92,6 +92,8 @@ struct Dynamics::Impl {
     double stores_cd=-1.;
     std::array<Vec,max_stations> mount_shift{};
     double dry_mass=0;
+    bool balance_pending=false;
+    Vec erosion_dv{};
     Vec cg{},gear_shift{};
     std::array<double,3> principal{}, baseline{};
     std::array<double,3> products{};
@@ -356,6 +358,14 @@ struct Dynamics::Impl {
         read(0.);
     }
 
+    void change_velocity(Vec dv){
+        auto* body=exec.GetPropagate();
+        const auto v=body->GetUVW();
+        body->SetUVW(1,v(1)-dv.z/foot);
+        body->SetUVW(2,v(2)+dv.x/foot);
+        body->SetUVW(3,v(3)-dv.y/foot);
+    }
+
     void set_stores(double left,double right,std::array<double,max_stations> weights,double drag){
         // A caller without station coordinates can still specify side totals.
         // A centreline store or one-sided load must never be mirrored here.
@@ -374,7 +384,7 @@ struct Dynamics::Impl {
                 exec.SetPropertyValue("inertia/pointmass-weight-lbs["+std::to_string(i)+"]",weights[i]/pound);
             total+=weights[i];
         }
-        if(released>0. && s.mass_kg>released && !s.wow){
+        if(released>0. && s.mass_kg>released && !s.wow && !balance_pending){
             // A dropped load departs at the velocity of its own station.
             // Keep the parent datum continuous. With WOW, FGMassBalance
             // already applies its own location correction for CG changes.
@@ -382,14 +392,33 @@ struct Dynamics::Impl {
             const auto dv=Vec{s.q_rad_s,-s.r_rad_s,-s.p_rad_s}.cross(shift);
             auto body=exec.GetPropagate();
             body->NudgeBodyLocation(JSBSim::FGColumnVector3(shift.z,-shift.x,shift.y)/foot);
-            const auto v=body->GetUVW();
-            body->SetUVW(1,v(1)-dv.z/foot);
-            body->SetUVW(2,v(2)+dv.x/foot);
-            body->SetUVW(3,v(3)-dv.y/foot);
+            change_velocity(dv);
         }
         stores=weights;
         stores_cd=drag;
         exec.SetPropertyValue("ac/stores-drag",drag>=0.?drag:.000009*total);
+    }
+
+    void balance_release(){
+        // JSB propagates the loaded CG. Our pose is the aircraft datum.
+        // First collect all material, tank and hardpoint changes at this
+        // instant, so that removing a wing and its store moves it once.
+        // Running just the algebraic balance also provides the new origin
+        // for JSB's next tank inertia calculation, without advancing time.
+        auto* balance=exec.GetMassBalance();
+        auto* supply=exec.GetPropulsion();
+        balance->in.TanksWeight=supply->GetTanksWeight();
+        balance->in.TanksMoment=supply->GetTanksMoment();
+        balance->in.WOW=exec.GetGroundReactions()->GetWOW();
+        balance->Run(false);
+        const auto& point=balance->GetXYZcg();
+        const Vec change=Vec{point(2),point(3),point(1)}*(foot/12.)-s.mass_center;
+        auto body=exec.GetPropagate();
+        if(!balance->in.WOW && !exec.GetHoldDown())
+            body->NudgeBodyLocation(JSBSim::FGColumnVector3(change.z,-change.x,change.y)/foot);
+        const Vec omega{body->GetPQR(2),-body->GetPQR(3),-body->GetPQR(1)};
+        change_velocity(omega.cross(change)-erosion_dv);
+        balance_pending=false;
     }
 
     void set_aero(const AeroCondition& aero){
@@ -510,6 +539,8 @@ struct Dynamics::Impl {
                 tank->SetContents(std::max(0., tank->GetContents()-a.leak_kg_s[i]*fixed_dt/pound));
             }
         }
+        if(balance_pending)balance_release();
+        erosion_dv={};
         set_aero(a.aero);
         // JSBSim samples mass before the propulsion pass. The fuel
         // inventory we publish below already includes this step's burn.
@@ -684,6 +715,7 @@ void Dynamics::release_tank(int index){
     auto* tank=impl_->exec.GetPropulsion()->GetTank(index);
     tank->SetPriority(0);
     tank->SetContents(0.);
+    impl_->balance_pending=true;
 }
 
 void Dynamics::residual_engine(int index,FlightState& f,const Actuators& controls,Vec air,double density){
@@ -866,6 +898,22 @@ void Dynamics::attach(double mass,Vec center,Vec half){
 void Dynamics::shed(double mass,Vec center,Vec half,int tank){
     if(!(mass>0.))throw std::invalid_argument("Invalid separated mass");
     transfer_mass(mass,center,half,tank);
+    impl_->balance_pending=true;
+}
+void Dynamics::erode(double mass,Vec center,Vec half){
+    if(!(mass>0.))throw std::invalid_argument("Invalid eroded mass");
+    auto& d=*impl_;
+    const auto old=d.cg;
+    transfer_mass(mass,center,half,-1);
+    if(d.balance_pending)return;
+    // Keep the continuous erosion model between contacts. If a connected
+    // section tears off in this same pass, its balance covers the whole
+    // transfer, including this increment already applied at the dry CG.
+    auto* body=d.exec.GetPropagate();
+    const Vec omega{body->GetPQR(2),-body->GetPQR(3),-body->GetPQR(1)};
+    const auto dv=omega.cross(d.cg-old);
+    d.change_velocity(dv);
+    d.erosion_dv+=dv;
 }
 void Dynamics::transfer_mass(double mass,Vec center,Vec half,int tank) {
     // Parallel axis theorem, in the current structural reference frame.
@@ -883,20 +931,8 @@ void Dynamics::transfer_mass(double mass,Vec center,Vec half,int tank) {
     j[1]-=reduced*(x*x+z*z)+mass*(half.z*half.z+half.y*half.y)/3.;
     j[2]-=reduced*(x*x+y*y)+mass*(half.z*half.z+half.x*half.x)/3.;
     p[0]+=reduced*x*y;p[1]+=reduced*x*z;p[2]+=reduced*y*z;
-    const auto old_cg=d.cg;
     d.cg=(d.cg*d.dry_mass-center*mass)/remaining;
     d.dry_mass=remaining;
-    if(mass>0.){
-        // Re-evaluate translation at the new mass centre. The velocity
-        // of every point still attached is continuous at release.
-        auto* body=d.exec.GetPropagate();
-        const Vec omega{body->GetPQR(2),-body->GetPQR(3),-body->GetPQR(1)};
-        const auto correction=omega.cross(d.cg-old_cg);
-        const auto v=body->GetUVW();
-        body->SetUVW(1,v(1)-correction.z/foot);
-        body->SetUVW(2,v(2)+correction.x/foot);
-        body->SetUVW(3,v(3)-correction.y/foot);
-    }
     // A low-order box can overestimate the inertia near a tapered tip.
     // Keep the calibrated residual tensor strictly positive definite.
     for(int k=0;k<3;++k) j[k]=std::max(.15*d.baseline[k],j[k]);
