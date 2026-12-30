@@ -79,6 +79,8 @@ func shot(key:String,target:Vector3,delta:Vector3,fov:=30.)->void:
         stations.append([a.label,a.part,node.is_visible_in_tree(),vec(node.global_position),vec(node.rotation),node.get_child_count()])
     logbook.store_line(JSON.stringify({"name":name,"config":cfg,"tick":current.tick,"time":current.state.time,
         "nz":current.state.nz,"position":vec(point),"look":vec(target),"fov":fov,
+        "agl":current.state.get("agl",0.),"gearLoad":current.state.get("gearLoad",[]),
+        "compression":current.own.get("compression",[]),
         "width":img.get_width(),"height":img.get_height(),
         "shadow_range_m":bay._lights[0].directional_shadow_max_distance,
         "mechanism":current.own.mechanism,"gear":current.own.gear,"canopy":current.own.canopy,
@@ -199,6 +201,76 @@ func foreplane()->void:
         await shot(key+"-above",Vector3(0,.632,-3.177),Vector3(.572,3.984,-.002),38.)
         await shot(key+"-quarter",Vector3(0,.26,-.428),Vector3(9.842,4.73,14.),32.)
 
+func pilot_runway()->void:
+    var fields:Array=JSON.parse_string(FileAccess.get_file_as_string(path+"/airfields.json"))
+    var runway:=-1
+    for i in fields.size():
+        if fields[i].id=="YIXU" and fields[i].end=="08":runway=i
+    if runway<0:failed=true;return
+    cfg.runway=runway
+    var ground:=MeshInstance3D.new()
+    var plane:=PlaneMesh.new()
+    var concrete:=StandardMaterial3D.new()
+    concrete.albedo_color=Color("949697")
+    concrete.roughness=.97
+    plane.material=concrete
+    plane.size=Vector2(28.,28.)
+    ground.mesh=plane
+    bay.add_child(ground)
+    for start in [[1,3],[2,3],[1,0],[2,0]]:
+        cfg.scenario=start[0]
+        cfg.loadout=start[1]
+        if not feed({"op":"start","config":cfg}):return
+        for step in 2:
+            if step and not feed({"op":"frame","steps":1}):return
+            refresh()
+            var s:Dictionary=current.state
+            var sign_:="cold" if cfg.scenario==1 else "hot"
+            if cfg.loadout==0:sign_+="-loaded"
+            if cfg.loadout==3:
+                for slot in 2:
+                    if int(current.own.mounts[slot][0])!=0:failed=true
+            var agl:=float(s.agl)
+            var down:=bay.rig.orientation(current.own.angles).inverse()*Vector3.DOWN
+            ground.position=down*agl
+            ground.basis=Basis(Quaternion(Vector3.UP,-down))
+            var wheels:=0
+            for joint in bay.rig.actuators:
+                if joint.label!="wheel":continue
+                var centre:=float(joint.node.global_position.dot(down))
+                var extent:=-INF
+                for mesh:MeshInstance3D in joint.node.find_children("*","MeshInstance3D",true,false):
+                    var points:PackedVector3Array=mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+                    var world:=mesh.global_transform
+                    for point in points:extent=maxf(extent,(world*point).dot(down))
+                var gap:=agl-extent
+                print(model," ",sign_," tick ",current.tick," leg ",joint.leg," agl ",agl," support ",
+                    s.gearLoad[joint.leg]," N radius ",extent-centre," gap mm ",gap*1000.)
+                if s.gearLoad[joint.leg]<=0. or absf(gap)>.003:
+                    push_error("Displayed tread is not on the loaded runway")
+                    failed=true
+                wheels+=1
+            if wheels!=3:failed=true
+            if step==0:
+                await shot(sign_+"-ground",Vector3(0,-.831,-.84),Vector3(-8.6,.2,-2.42),26.)
+                await shot(sign_+"-axle",Vector3(-1.196,-1.042,.531),Vector3(-1.23,.063,1.46),31.)
+    ground.free()
+    cfg.scenario=0
+    for code in [0,12,23]:
+        cfg.stations=[code,code,0,0,0,0]
+        if not feed({"op":"stand","config":cfg,"steps":5}):return
+        if not carry(0.):return
+        for slot in 2:
+            if int(current.own.mounts[slot][0])!=code:failed=true
+        var name:="station-"+str(code)
+        await shot(name+"-left",Vector3(-1.978,-.405,.81),Vector3(-1.88,-.475,.188),35.)
+        await shot(name+"-right",Vector3(1.978,-.405,.81),Vector3(1.646,-.19,-.387),32.)
+        if not flight(164.,1.,.27,432):return
+        await shot(name+"-load",Vector3(-1.978,-.392,.83),Vector3(-1.88,-.475,.188),35.)
+        cfg.sandbox=0
+    cfg.stations=[0,0,0,0,0,0]
+    await canopy()
+
 func airliner()->void:
     if not feed({"op":"stand","config":cfg,"steps":12}):return
     if not carry(0.):return
@@ -250,6 +322,7 @@ func run(models:PackedStringArray)->void:
         if id in ["Lightning-F6","Su-15TM"]:await interceptors()
         elif id=="J-10A":await foreplane()
         elif id=="B737-800":await airliner()
+        elif id=="J-12":await pilot_runway()
         else:await canopy()
     logbook.close()
     bay.free()

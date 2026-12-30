@@ -5,7 +5,7 @@ import * as T from "three";
 import data from "../../data/external-stores.json";
 import fleet from "../../data/fleet.json";
 import dragonGear from "../../data/gear/J-10A.json";
-import {batch,box,bulb,canvas,color,disc,group,line,loft,mesh,ring,rod,type Station,type V} from "./geometry";
+import {batch,box,bulb,canvas,color,disc,group,line,loft,mesh,quad,ring,rod,type Station,type V} from "./geometry";
 import {hatch,joint,painted,prime} from "./finish";
 import {wingBottomY} from "./bays";
 import type {Rib} from "./geometry";
@@ -159,12 +159,46 @@ function seatDepth(aircraft:string,p:V){
   return (a[3]-a[4]*.5)*(1-t)+(b[3]-b[4]*.5)*t-p[1];
 }
 
+// Both fittings on the Nanchang demonstrator meet the same wing. The
+// previous flat centre-point estimate left daylight under the tank
+// support and extended the other fairing into the flap cutout.
+function pressurePad(p:T.Group,station:T.Group,top:number){
+  const ribs=fleet["J-12"].plan.ribs as Rib[];
+  const {x,y,z}=station.position;
+  const point=(dx:number,dz:number,up:boolean):V=>{
+    const host=wingBottomY(ribs,Math.abs(x+dx),z+dz);
+    if(host==null)throw Error("Gap at the wing pad");
+    return [dx,up?host-y+.004:top,dz];
+  };
+  const path=Array.from({length:13},(_,j)=>-.368+j*.033);
+  const face=(mat:typeof alloy,a:V,b:V,c:V,d:V,reverse:boolean)=>
+    quad(p,mat,reverse?[a,d,c,b]:[a,b,c,d]);
+  for(const [j,d] of path.entries()){
+    if(j){
+      const a=path[j-1];
+      for(const side of [-1,1]){
+        const width=.046*side;
+        face(light,point(0,a,true),point(width,a,true),point(width,d,true),point(0,d,true),side>0);
+        face(alloy,point(width,a,true),point(width,a,false),point(width,d,false),point(width,d,true),side>0);
+      }
+    }
+    if(!j||j===path.length-1)
+      face(alloy,point(-.046,d,false),point(.046,d,false),point(.046,d,true),point(-.046,d,true),!j);
+  }
+  quad(p,alloy,[point(-.046,path[0],false),point(.046,path[0],false),
+    point(.046,path.at(-1)!,false),point(-.046,path.at(-1)!,false)]);
+}
+
 function adapter(station:T.Group,t:Tank,index:number,seat:number){
   const p=group(station,"tank adapter");
   p.userData.slot=index;
   // The centre beam runs between the two inboard bay lips.
   if(t.center && station.position.x===0)p.scale.x=t.id===24?.29:t.id===21?.55:1.;
   const y=t.radius,h=seat-y;
+  if(t.aircraft==="J-12"){
+    pressurePad(p,station,seat-.036);
+    box(p,steel,[0,y+.004,-.127],[.041,.018,.487],.004);
+  }
   if(h<.006)throw Error(t.aircraft+" insufficient tank saddle "+index+" / "+h);
   const web=(z:number,w:number,start:number,end:number):Station=>[z,w,y+h*start,y+h*end,0,.57];
   loft(p,cradle,[web(-.828,.009,.28,.51),web(-.728,.037,.155,.88),web(-.489,.054,.047,1),
@@ -261,7 +295,7 @@ function divideDoor(leg:T.Group,side:number){
 // A dual-use station may have no permanent rack in the base model.
 // Keep the tank saddle and dry carrier mutually exclusive. Both belong
 // to the same already-deforming station as the removable visual model.
-function dryCarrier(station:T.Group,index:number,ribs:Rib[]){
+function dryCarrier(station:T.Group,index:number,ribs:Rib[],nanchang=false){
   const p=group(station,"dry adapter");
   p.userData.slot=index;
   const roof=(z:number)=>{
@@ -275,11 +309,16 @@ function dryCarrier(station:T.Group,index:number,ribs:Rib[]){
   for(const [z,w,h,rise] of [[-.641,.006,.11,.135],[-.546,.024,.111,.239],[-.443,.033,.11,.338],
                          [-.356,.036,.11,1],[-.222,.037,.11,1],[-.109,.038,.11,1],
                          [.003,.036,.11,1],[.132,.031,.11,1],[.207,.021,.174,1],[.249,.01,.29,1]]){
-    rows.push([z,w,h,Math.min(rise,roof(z)+.004),0,.464]);
+    const limit=nanchang?(z>.04?.32:roof(z)-.012):roof(z)+.004;
+    rows.push([z,w,h,Math.min(rise,limit),0,.464]);
   }
   loft(p,light,rows,16);
   box(p,alloy,[0,.107,-.062],[.092,.035,1.189],.005);
   box(p,steel,[0,.087,-.062],[.049,.017,1.083],.002);
+  if(nanchang){
+    pressurePad(p,station,.36);
+    box(p,dull,[0,.073,-.117],[.039,.023,.696],.003);
+  }
   for(const side of [-1,1]){
     box(p,light,[side*.042,.104,-.063],[.014,.033,1.126],.003);
     for(const z of [-.306,-.162,.075]){
@@ -311,7 +350,7 @@ export function installWetCarriers(key:string,parts:T.Group[]){
       station.userData.followsWing=wing;
       group(station,"store").userData.slot=index;
       if(wing && t.paired && index<spec.stations.length)
-        dryCarrier(station,index,spec.plan.ribs as Rib[]);
+        dryCarrier(station,index,spec.plan.ribs as Rib[],key==="J-12");
       racks.set(index,station);
     }else{
       const support=group(station,"dry adapter");

@@ -32,8 +32,10 @@ export function prototypeLeg(parent:T.Group,p:Paints<"J-12">,i:number,
     rod(moving,p.darkMetal,trunnion(end*pin*.78),trunnion(end*pin*.95),knuckle*1.07,knuckle*1.07,20);
     rod(moving,p.chrome,trunnion(end*pin*.98),trunnion(end*pin*1.041),knuckle*.69,knuckle*.69,14);
   }
-  const base=nose?.252:.128;
-  const strokeEnd=nose?.424:.334;
+  const base=nose?.235:.104;
+  // Leave room for the tyre and lower collar at the measured maximum
+  // compression. A longer polished rod retains engagement at full droop.
+  const strokeEnd=nose?.304:.207;
   const fat=nose?.035:.032;
   const strut=(y:number,d=0.):V=>[cx,-y,cz+d];
   const fork=(y:number,z=0.):V=>[0,y,z];
@@ -58,18 +60,18 @@ export function prototypeLeg(parent:T.Group,p:Paints<"J-12">,i:number,
     disc(lamp,p.light,[0,0,0],.035,24).rotation.y=Math.PI;
     lamp.visible=false;
   }else{
-    const boss:V=[cx,-.257,.046];
+    const boss:V=[cx,-.177,.046];
     rod(moving,p.steel,boss,[.01*side,-.037,.192],.016,.021);
     rod(moving,p.strut,[.01*side,-.037,.192],[0,0,.015],.019,.019);
-    rod(moving,p.chrome,[cx,-.209,.082],boss,.012,.012);
+    rod(moving,p.chrome,[cx,-.136,.082],boss,.012,.012);
   }
   const bridge=r+.052;
   // Telescopic travel and steering are inherited by the lower fork.
-  rod(slider,p.chrome,fork(bridge+.01),fork(nose?.584:.548),.022,.022,20);
-  rod(slider,p.strut,fork(bridge-.018),fork(bridge+.041),.036,.031,18);
+  rod(slider,p.chrome,fork(bridge+.01),fork(nose?.634:.683),.022,.022,20);
+  rod(slider,p.strut,fork(bridge-.018),fork(bridge+.023),.036,.031,18);
   const sides=nose?[-1,1]:[-side];
   for(const sign of sides){
-    const off=sign*(.5*t+(nose?.027:.022));
+    const off=sign*(.5*t+(nose?.027:.042));
     const at=(y:number,z:number):V=>[off,y,z];
     rod(slider,p.strut,fork(bridge),at(bridge-.012,.009),.025,.021);
     rod(slider,p.strut,at(bridge-.012,.009),at(.081,.017),.023,.017,15);
@@ -85,18 +87,23 @@ export function prototypeLeg(parent:T.Group,p:Paints<"J-12">,i:number,
   // A straight hinge must clear the deepest skin station over its
   // entire length. A centre sample alone sweeps the ends into the hull.
   const tangent=(x:number,z:number,len:number)=>Math.min(...Array.from(
-    {length:73},(_,j)=>lower(x,z+len*(j/72-.5))))-.002;
+    {length:73},(_,j)=>lower(x,z+len*(j/72-.5))))-.014;
   const [x,,z]=hinge.hinge,len=hinge.length,h=tangent(x,z,len);
   const door=group(parent,"hinged door",[x,h,z]);
   const finish=p.covers[nose?0:1],far=x+(nose?1:-side)*hinge.width;
-  const plate=group(door,"door plate");
-  contourPanel(plate,finish,p.strut,[x,h,z],x,far,z-len*.5,z+len*.5,lower,.01,34,72);
+  const dir=nose?1:-side;
+  contourPanel(door,finish,p.strut,[x,h,z],x+dir*.008,far-dir*.009,z-len*.5+.009,z+len*.5-.009,lower,.009,34,72);
+  if(!nose)door.userData.motion={closed_y:h,door_axis:[0,0,1],
+    unseat_m:0.,open_rad:Math.abs(hinge.angle_deg)*Math.PI/180};
   const leaves:T.Group[]=[];
   for(const entry of leg.leaves){
     const [u,,v]=entry.hinge,hy=tangent(u,v,entry.length);
     const leaf=group(parent,entry.label,[u,hy,v]);
     leaves.push(leaf);
-    contourPanel(leaf,finish,p.strut,[u,hy,v],u,u+side*entry.width,v-.5*entry.length,v+.5*entry.length,lower,.011,48,49);
+    leaf.userData.motion={closed_y:hy,door_axis:[0,0,1],spans_root:true,
+      unseat_m:.036,open_rad:Math.abs(entry.angle_deg)*Math.PI/180};
+    contourPanel(leaf,finish,p.strut,[u,hy,v],u+side*.009,u+side*(entry.width-.008),
+      v-.5*entry.length+.01,v+.5*entry.length-.01,lower,.009,48,49);
   }
   const fix=group(parent,"trunnion support",pivot);
   fix.userData.internals=true;
@@ -116,6 +123,9 @@ export function prototypeLeg(parent:T.Group,p:Paints<"J-12">,i:number,
     door.rotation.z=T.MathUtils.degToRad(hinge.angle_deg*open);
     const delay=leg.retract.leaf_start??0;
     const inner=smooth((state.gear-delay)/(.104-delay))*smooth((1-state.gear)/.143);
-    leaves.forEach((leaf,k)=>leaf.rotation.z=-side*T.MathUtils.degToRad(leg.leaves[k].angle_deg*inner));
+    leaves.forEach((leaf,k)=>{
+      leaf.position.y=leaf.userData.motion.closed_y-.036*Math.min(1,inner/.14);
+      leaf.rotation.z=-side*T.MathUtils.degToRad(leg.leaves[k].angle_deg)*Math.max(0,(inner-.14)/.86);
+    });
   };
 }

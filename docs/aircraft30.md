@@ -195,6 +195,14 @@
 
 两支前窗雨刷沿用[物理组的供电和停放状态](physics30.md)。在 450 m、170 m/s、每秒 540 步的阵雨试验中，关、低、高三档分别在第 81 步读取 0、0.09475、0.26604 的归一化行程。B‑52H、737‑800 与轰‑6N 每型取 99 次实时姿态再倒序重现，共 594 个姿态，内外轴线与输入相符。此轮玻璃装配复验更新至 240 项。B‑52H 的四组前斜和侧向遮挡复验在右侧有 1 个采样点超过阈值。
 
+## 歼‑12 的轮地接触、座舱盖与翼下支架（U787、U813）
+
+福州义序 08、晴、75% 内油、540 Hz。原生试验分别从冷舱和热机开始，在第 0 和第 1 步读取离地高度、机体姿态、三轮法向载荷和支柱压缩量。把每个车轮的实际网格顶点变换到该姿态，测其沿重力方向到支撑面的最小距离。无外挂时首帧高度 1.2190 m，前、左、右轮各约 6,562、16,357、16,357 N。换为标准挂载后高度为 1.2148 m，三轮各约 6,805、16,971、16,971 N。24 次轮面测量的偏差都小于 0.007 mm。这是同一求解位置和显示网格的数值对照，不代表地形测量精度。试验台用局部支撑平面检查轮胎，主页还需单独检查跑道地景及预览姿态。
+
+支架旧版靠翼底一个点定位，翼面有弦向和展向曲率，贴合面两头可见透光。现在两种支架分别沿固定翼段下表面放样，在襟翼前收口，下侧补与展示件接触的承托。左右各两种配置，每种取 3 列 × 21 排，252 个位置逐点射线检查。上缘埋入蒙皮 3.71–4.01 mm，下缘与展示件都有交叠。这里只检验模型接缝。固定机位另拍空挂、演示件与副油箱在 164 m/s 起飞行 432 步后的受载姿态，三次读数依次为 5.10、5.37、6.08 g。
+
+前窗框和移动前弓沿同一倾斜分缝收边，后部枢轴移至舱盖顶部，内外模型共用断面。根据压缩极限缩短固定支柱下端，并延长滑杆，给轮胎和轮叉留出空间。内舱门先离座再回转。4,842 帧双向收放、开合与压缩试验从 18 处干涉及 3 处待复核降到仅余 9 组连接副。另跑 281 个机构及受载姿态，法向载荷因数覆盖 −2.38 至 4.72 g。驾驶席雨滴试验左右两侧均无溢出。
+
 ## 复现
 
 按[构建说明](build.md)在独立数据目录准备生成器、原生扩展和座舱。以下示例在仓库根目录执行，摄影命令需要图形设备。摄影记录写入忽略的构建目录，每一轮使用新名称。
@@ -285,4 +293,18 @@ python tools/crossing.py B-52H articulation
 godot --path native --audio-driver Dummy -s res://tests/strato_views.gd -- strato30
 godot --path native --audio-driver Dummy -s res://tests/deck_survey.gd -- strato30pit B-52H
 godot --path native --audio-driver Dummy -s res://tests/screen_wipers.gd -- wiper30
+node tools/bake.mjs J-12 J-12.pit store-12 store-23
+python tools/skin.py --rays 96 J-12 J-12.pit store-12 store-23
+godot --headless --path native -s res://bake.gd -- J-12 J-12.pit store-12 store-23
+python tools/nanchang_guard.py
+godot --path native --audio-driver Dummy -s res://tests/movement.gd -- J-12
+python tools/model_guard.py J-12
+godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation J-12
+python tools/crossing.py J-12 articulation
+godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- nanchang30 J-12
+godot --path native --audio-driver Dummy -s res://tests/seat_sight.gd -- nanchang30 --check --mask --rain J-12
 ```
+
+| 歼‑12 轮地位置 | 翼下安装与载荷 |
+| --- | --- |
+| ![热机原地](media/dec30/J-12-hot-ground.webp) | ![受载时导轨与挂架](media/dec30/J-12-station-12-load.webp) |
