@@ -576,6 +576,45 @@ def gear_clearance(doc, frames, poses):
     require(len(visited)>24,"insufficient gear travel poses")
 
 
+def pressure_seal(key,doc,frames,xyz,names):
+    """Match both sides at the same height on a raked windscreen."""
+    # Centre station, half-width, sill height, crown and arch exponent.
+    bow,w,base,top,power={
+        "J-7G":(-4.071,.364,.650,1.076,.90),
+        "F-20":(-3.748,.454,.362,.772,.927),
+        "MiG-29A":(-5.797,.393,.801,1.187,.927),
+        "F-5A":(-3.196,.419,.468,.916,.927)
+    }[key]
+    if key=="J-7G":
+        groups={"windscreen","bubble canopy"}
+        forward,aft=bow-.023,bow+.023
+    else:
+        groups={"windscreen surround","moving bow"}
+        forward,aft=bow-.016,bow+.021
+    ids={id(node):i for i,node in enumerate(doc["nodes"])}
+    faces=[tri+off for node,_,tri,off in frames
+           if groups.intersection(names[ids[id(node)]])
+           and not doc["materials"][node["mat"]]["glass"]]
+    require(faces,"missing metal arches")
+    scene=EmbreeScene()
+    trim=TriangleMesh(scene,np.ascontiguousarray(xyz,np.float32),
+                      np.ascontiguousarray(np.concatenate(faces),np.int32))
+    require(trim is not None,"missing opaque trim")
+    # Probe only the arches and seals. Neither the clear glass, an opaque
+    # cockpit insert nor a different part of the airframe may hide daylight.
+    half=1.52 if key=="J-7G" else 1.49
+    a,z=np.meshgrid(np.linspace(-half,half,73),np.linspace(forward,aft,21))
+    sn,cs=np.sin(a.ravel()),np.cos(a.ravel())
+    y=base+(top-base)*cs**power
+    rake=.402*np.maximum(0.,1.048-y) if key=="J-7G" else .326*(top-y)-.028
+    p=np.column_stack((w*np.sign(sn)*abs(sn)**power,y,z.ravel()+rake))
+    normal=np.column_stack((sn,cs,np.zeros_like(sn))).astype(np.float32)
+    distance=scene.run((p-.085*normal).astype(np.float32),normal,query="DISTANCE")
+    misses=int(np.count_nonzero(~np.isfinite(distance)|(distance>.155)))
+    require(not misses,f"open {key} windscreen seal at {misses}/{len(p)} points")
+    print(" ",key,"windscreen",len(p),"covered points")
+
+
 def check(key):
     model = BAKE / (key+".json")
     blob = BAKE / (key+".bin")
@@ -631,6 +670,8 @@ def check(key):
     if key in ("F-5A", "F-20", "F-15C"):
         rack_clearance(doc, frames, poses)
     if key=="F-15C":aft_rack_clearance(doc,frames,poses)
+    if key in ("J-7G","F-20","MiG-29A","F-5A"):
+        pressure_seal(key,doc,frames,xyz,names)
     if key=="J-7G":
         gear_clearance(doc,frames,poses)
         wind=vertices("windscreen",True)
@@ -643,7 +684,13 @@ def check(key):
                 "incorrect ventral blade depth or offset")
         require(2.8<bottom[:,2].mean()<3.3 and 2.38<keel[:,2].min()<2.57 and 5.0<keel[:,2].max()<5.25,
                 "ventral blade reversed or misplaced")
-        require(abs(wind[:,2].max()-bubble[:,2].min())<.001,"open seam at windscreen")
+        # Comparing global Z extrema mixes the lower ends of the front
+        # arch with the top of the moving one. Check each pane against
+        # its own seating line to the original 1 mm tolerance.
+        def station(points):
+            return points[:,2]-.402*np.maximum(0.,1.048-points[:,1])
+        require(abs(np.max(station(wind))+4.094)<.001 and
+                abs(np.min(station(bubble))+4.048)<.001,"glass outside windscreen bow")
         require(abs(vertices("rear pressure frame")[:,2].min()-bubble[:,2].max())<.035,"open rear frame")
     if key=="MiG-29A":
         tips=vertices("tip")

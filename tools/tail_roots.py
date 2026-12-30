@@ -85,6 +85,6 @@ def scan(key):
 
 if __name__=="__main__":
     cli=argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("models",nargs="*",default=["F-15C"])
+    cli.add_argument("models",nargs="*",default=["F-15C","MiG-29A"])
     for model in cli.parse_args().models:
         scan(model)

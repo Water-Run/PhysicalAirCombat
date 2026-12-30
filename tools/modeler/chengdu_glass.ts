@@ -48,6 +48,14 @@ export function j7Glazing(parent:T.Object3D,p:Trim,inside=false){
   rake(loft(moving,p.glass,back,56,arc));
   rake(hoop(screen,p.outer,fore,.02,...arc,48));
   rake(hoop(screen,p.rubber,station(glass,bow-.011),.013,...arc,48));
+  // The moving front hoop seats over the return of the fixed bow.
+  // Follow the split in arch coordinates, including at the sloped feet.
+  const seat=([dz,recess]:number[]):Station=>{
+    const [z,w,b,t]=station(glass,bow+dz);
+    return [z,w-recess,b+recess,t-recess,0,.90];
+  };
+  rake(loft(screen,p.rubber,[[-.036,.012],[-.028,.021],[-.018,.033],
+    [.013,.036],[.041,.039]].map(seat),56,arc));
   rake(hoop(moving,p.frame,aft,.015,...arc,48));
   hoop(moving,p.outer,end,.017,...arc,48);
   const seal=group(moving,"rear seal");

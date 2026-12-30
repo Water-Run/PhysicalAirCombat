@@ -11,6 +11,10 @@ import {batch,box,bulb,clamp,color,disc,group,lerp,line,mesh,quad,ring,rod,smoot
 import type {Paints as Finish,ExteriorId} from "./livery";
 type Paints=Finish<ExteriorId>;
 
+// The inner flap begins at z=1.107 m on the first wing rib. End the
+// waist, duct and lower skin cuts together, just behind the folded tyre.
+export const freedomBayEnd=1.102;
+
 export interface JetPose {
   gear:number;
   wheel:[number,number,number];
@@ -160,6 +164,8 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   let lamp:T.Group|undefined;
   const doorLength=link.door.length;
   const [hx,hy,hz]=link.door.hinge;
+  const freedomMain=freedom&&!nose;
+  const bayAft=freedomMain?freedomBayEnd:hz+doorLength*.5;
   // Both leaves meet on the same cross section. Blend the wheel bulge and
   // the torque-link fairing into the actual wing/duct surface at the lip.
   function envelope(wx:number,wz:number):number{
@@ -182,7 +188,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const pocket=crown(tyre,brace);
     const outboard=smooth((Math.abs(hx)-x)/.177);
     const inboard=smooth((x-(f20?.319:.264))/.085);
-    const edge=smooth((doorLength*.5-z)/.171);
+    const edge=smooth((doorLength*.5-z)/.171)*(freedomMain?smooth((bayAft-wz)/.032):1);
     return lerp(skin,crown(skin,pocket),outboard*inboard*edge);
   }
   if(!nose&&!mig&&!eagle){
@@ -192,22 +198,26 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const lip=group(parent,"bay return");
     const y0=f20?-.567:-.365, y1=f20?-.122:-.152;
     const half=doorLength*.5;
-    box(lip,p.frame,[side*u,(y0+y1)*.5,hz],[.016,y1-y0,doorLength]);
+    const front=hz-half;
+    box(lip,p.frame,[side*u,(y0+y1)*.5,(front+bayAft)*.5],[.016,y1-y0,bayAft-front]);
     if(f20)tigerFrames(lip,side,envelope,p.frame,p.strut);
     else for(const edge of [-1,1]){
-      const z=hz+edge*(half-.012);
+      const z=edge<0?front+.012:bayAft-.012;
       const depth=-.319;
       box(lip,p.frame,[side*(u+.175),(depth+y1)*.5,z],[.35,y1-depth,.018]);
     }
   }
   // A straight pin sits below the lowest point of its curved sill.
   // Otherwise a corner sweeps outwards through the fixed cheek.
-  const pinLevel=nose&&compact?Math.min(...Array.from({length:33},(_,i)=>
+  const axisHeight=(x:number,start:number,end:number)=>Math.min(...Array.from(
+      {length:41},(_,i)=>envelope(x,lerp(start,end,i/40))));
+  const pinLevel=freedomMain?axisHeight(hx,hz-doorLength*.5,bayAft)-.009:
+    nose&&compact?Math.min(...Array.from({length:33},(_,i)=>
     envelope(hx,hz+doorLength*(i/32-.5))))-.004:envelope(hx,hz);
   panel.position.set(hx,pinLevel,hz);
   for(const entry of link.leaves){
     const [lx,,lz]=entry.hinge;
-    const ly=envelope(lx,lz);
+    const ly=freedomMain?axisHeight(lx,lz-entry.length*.5,bayAft)-.015:envelope(lx,lz);
     const leaf=group(parent,entry.label,[lx,ly,lz]);
     const dir=entry.label==="inner leaf"?1:-1;
     // The two forward Fulcrum covers need their butt line near the
@@ -217,7 +227,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
     const seam=compact?.016:mig?.010:.006;
     const endGap=compact?.038:mig?.012:.006;
     contourPanel(leaf,p.covers[1],p.strut,[lx,ly,lz],lx+side*dir*seam,xB-side*dir*.006,
-                 lz-entry.length*.5+endGap,lz+entry.length*.5-endGap,
+                 lz-entry.length*.5+endGap,freedomMain?bayAft-.024:lz+entry.length*.5-endGap,
                  envelope,.014,28,34,mig?(x=>bayForward(x)+.018):undefined);
     if(f20&&!nose)tigerSeal(leaf,[lx,ly,lz],side,envelope,p.strut,"inner");
     if(mig)for(const z of (entry.label==="forward leaf"?[-.126,.086,.53]:[-.53,0,.53])){
@@ -243,7 +253,7 @@ export function landingGear(parent:Parent,p:Paints,mig:boolean,index:number,
   const endGap=nose?.008:compact?.036:mig?.012:.006;
   const cut=nose&&freedom?.046:0.;
   contourPanel(door,p.covers[nose?0:1],p.strut,[px,py,pz],px+doorSide*gap,px+doorSide*(w-(mig&&!nose?.039:compact&&!nose?.018:.007)),
-               pz-doorLength*.5+endGap-cut,f20&&!nose?wellBack:pz+doorLength*.5-endGap,
+               pz-doorLength*.5+endGap-cut,f20&&!nose?wellBack:freedomMain?bayAft-.018:pz+doorLength*.5-endGap,
                envelope,.016,32,40,leading);
   if(f20&&!nose)tigerSeal(door,[px,py,pz],side,envelope,p.strut,"outer");
   return s=>{

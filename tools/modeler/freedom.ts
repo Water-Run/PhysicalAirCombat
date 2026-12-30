@@ -9,7 +9,8 @@ import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,mesh,quad,rod,
 import {Paints} from "./livery";
 import {equipment} from "./aircraft";
 import {smoothLoft} from "./sections";
-import {ejectionSeat,jetPipe,landingGear,stores,type Animate,type JetPose} from "./mechanics";
+import {ejectionSeat,freedomBayEnd,jetPipe,landingGear,stores,type Animate,type JetPose} from "./mechanics";
+import {crownGlazing,crownProfile} from "./crown";
 import fleet from "../../data/fleet.json";
 import tail from "../../data/shells/F-5A.json";
 import plans from "../../data/planforms.json";
@@ -88,7 +89,7 @@ export class Freedom {
     const waist=loft(center,p.body,ribs.slice(32,81),52,arc,[0,0,0],limits);
     for(const skin of [fore,waist])openWell(skin,[[-.22,-.771,-5.41],[.22,.139,-3.52]],true);
     noseWell(this.parts[13],p,false,[[-.22,-.46,-5.41],[.22,.139,-3.52]],-.326);
-    for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.214],[1.803,-.172,1.28]),true);
+    for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.214],[1.803,-.172,freedomBayEnd]),true);
     loft(aft,p.body,ribs.slice(80),52,arc,[0,0,0],limits);
     rod(forward,p.chrome,[0,-.202,spec.nose_m],[0,-.202,-7.73],.009,.027,16);
     rod(forward,p.black,[0,-.202,-7.812],[0,-.202,-7.671],.026,.036,18);
@@ -119,7 +120,7 @@ export class Freedom {
     }
     // Raised cable spine follows the canopy fairing down to the fin.
     loft(center,p.body,smoothLoft([
-      [-2.191,.254,.292,.742,0,.707],[-1.83,.382,.239,.964,0,.814],
+      [-2.191,.254,.292,.742,0,.707],[-1.899,.346,.254,.843,0,.822],[-1.83,.382,.239,.964,0,.814],
       [-1.466,.398,.178,.976,0,.853],[-1.19,.372,.147,.942],
       [-.64,.33,.186,.874],[.295,.293,.243,.753],[1.339,.221,.223,.652],
       [2.116,.177,.198,.591],[2.702,.143,.214,.582],[3.347,.064,.296,.544]
@@ -151,16 +152,11 @@ export class Freedom {
       [-2.009,.412,.517,1.01],[-1.821,.385,.542,.965]
     ];
     const glass:Station[]=smoothLoft(section.map(([z,w,b,h])=>[z,w,2*b-h,h,0,.867] as Station),5);
-    const arc:[number,number]=[-Math.PI*.5,Math.PI*.5];
-    const pivot=group(f,"canopy hinge",[0,.54,-1.821]);
-    const moving=group(pivot,"canopy frame",[0,-.54,1.821]);
-    loft(f,p.glass,glass.slice(0,26),31,arc);
-    loft(moving,p.glass,glass.slice(26),31,arc);
-    for(const [i,k] of [0,24,27,49].entries()){
-      const support=i<2?f:moving;
-      hoop(support,p.frame,glass[k],.019,...arc);
-      if(i>0 && k<49)hoop(support,p.plain,glass[k+1],.021,...arc);
-    }
+    const crown=crownProfile(section),hinge=crown.hinge;
+    const pivot=group(f,"canopy hinge",hinge);
+    const moving=group(pivot,"canopy frame",[0,-hinge[1],-hinge[2]]);
+    crownGlazing(f,moving,crown,p.glass,p.plain,p.steel);
+    hoop(f,p.frame,glass[0],.019,-Math.PI*.5,Math.PI*.5);
     for(const side of [-1,1]){
       const points:number[]=[],uv:number[]=[],indices:number[]=[];
       for(const [i,row] of glass.entries()){
@@ -174,10 +170,13 @@ export class Freedom {
         }
       }
       mesh(f,surface(points,uv,indices),p.body);
-      line(f,p.black,glass.map(g=>sectionPoint(g,side*Math.PI*.5)),.013);
       line(f,p.frame,glass.slice(0,25).map(g=>sectionPoint(g,side*.79)),.014);
-      const rail=group(moving,"sill handle",[side*.406,.518,-2.712]);
-      rod(rail,p.steel,[0,0,0],[0,0,.167],.012);
+      const rail=group(moving,"sill handle",[side*.372,.572,-2.712]);
+      rod(rail,p.steel,[0,0,0],[0,.005,.167],.011);
+      for(const k of [0,1]){
+        rod(rail,p.frame,[0,k*.005,k*.167],[side*.066,-.021+k*.008,k*.167],.009,.012,12);
+        box(rail,p.frame,[side*.064,-.021+k*.008,k*.167],[.013,.025,.032],.004);
+      }
     }
     // Exterior-only cockpit insert, visible pilot and instrument shroud.
     const deck=group(f,"pilot tub",this.eye);
@@ -185,7 +184,18 @@ export class Freedom {
     bulb(deck,p.black,[0,-.271,-.632],[.284,.127,.269],16);
     box(deck,p.frame,[0,-.098,-.499],[.211,.039,.177],.012);
     box(deck,p.glass,[0,-.069,-.469],[.188,.116,.009]).rotation.x=-.284;
-    box(deck,p.darkMetal,[0,-.073,.621],[.651,.354,.081],.041).rotation.x=.159;
+    // The fixed aft shelf fits below the curved pressure frame. The
+    // high, rectangular plug used to catch the hoop as it first lifted.
+    loft(deck,p.darkMetal,[[.423,.287,-.309,-.142,0,.42],
+      [.504,.271,-.299,-.124,0,.47],[.681,.236,-.281,-.132,0,.53],
+      [.778,.207,-.268,-.164,0,.62]],24);
+    for(const side of [-1,1]){
+      const x=.183*side;
+      rod(deck,p.steel,[x,-.157,.429],[x,-.155,.697],.012,.012,12);
+      line(deck,p.black,[[x*.68,-.143,.457],[x*.73,-.117,.496],[x*.77,-.109,.608],
+        [x*.7,-.143,.715]],.008,8,3);
+      box(deck,p.frame,[x,-.157,.657],[.094,.043,.078],.01);
+    }
     ejectionSeat(f,p,this.eye,false,true);
   }
   intake(side:number,index:number){
@@ -208,7 +218,7 @@ export class Freedom {
       [start[0]+.002,.151,-.238,.155,side*.686,.786],
       [start[0]+.045,.149,-.239,.148,side*.686,.786]];
     const cladding=loft(duct,p.intake,smoothLoft(sections,4),40);
-    openWell(cladding,handed(side,[.269,-.82,.214],[1.803,-.086,1.28]));
+    openWell(cladding,handed(side,[.269,-.82,.214],[1.803,-.086,freedomBayEnd]));
     loft(duct,p.plain,lip,40);
     loft(duct,p.cavity,[lip[3],[-1.738,.142,-.231,.145,side*.681,.85],[-1.17,.13,-.211,.115,side*.656],
       [-1.066,.002,-.06,-.057,side*.6]],32);
@@ -265,7 +275,7 @@ export class Freedom {
       const skin=foil(carrier,mat,rows,side,{front:.151,rear:hinge-.001,uvScale:4.046,
         underside:j?undefined:(_x,_z,y)=>y});
       if(!j){
-        openWell(skin,handed(side,[.269,-.82,.214],[1.92,-.093,1.28]),true);
+        openWell(skin,handed(side,[.269,-.82,.214],[1.92,-.093,freedomBayEnd]),true);
         openWell(skin,handed(side,[.48,-.39,.29],[.491,-.132,1.16]));
         wheelRoof(skin,.748,.063);
       }

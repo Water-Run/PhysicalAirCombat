@@ -223,6 +223,23 @@
 
 5,421 帧复查，7 组干涉清除，32 组连接副保留。另在 120 Hz 维护台从收上状态放轮，行程到达约 10.2% 时核对两块后门的自由边都在铰轴下方。初开、过中位、全放和返程各拍正面、下方或侧后视角，增加了 198 个综合机构姿态。该机仍按 AI 运输机验收。
 
+## 前窗弓、活动盖和尾部的近景复查
+
+米格‑29A、F‑20 和 F‑5A 按各自的座舱断面重排挡风玻璃与活动盖的分界。在倾斜前弓内侧加回折压条，后弓转回固定压力框上方，侧围有独立的内挡边。米格和 F‑20 的驾驶席按相应机型的眼位换算同一个轴心。外观比对采用 [波兰米格‑29A 的右前视图](https://commons.wikimedia.org/wiki/File:105_Polish_Air_Force_MiG-29A_Fulcrum_ILA_Berlin_2016_01.jpg)和 [F‑20 82‑0062 的侧面](https://commons.wikimedia.org/wiki/File:F-20_Northrop_colors_in_flight.jpg)。照片用于核对座舱与机背轮廓，轴心与扣合量按模型行程拟合。
+
+歼‑7G 的弓框下端比上端更靠后。旧检查把两个不同高度的纵向极值相减，测不到真正的接缝宽度。新检查在同一高度验证前后两片玻璃就座，定位容差仍为 1 mm。对弓框单独作 73 × 21 条射线检查，屏蔽座舱家具、机体和透明玻璃。歼‑7G 原有 165 条射线漏过两道圆形胶条，增加连续内衬后全部覆盖。四型合计 6,132 个点都能命中压条或框架。歼‑7G、F‑20 与米格‑29A 各四个驾驶席雨滴机位，固定遮挡区均无像素超过变化阈值。
+
+米格‑29A 旧版短轴把机身坐标又当作平尾局部坐标使用，钢件偏到了翼尖附近。新模型将芯轴和外套分开，旋转轴只换算一次。343 帧中两侧轴心随结构位移覆盖 −57.8 至 57.9 mm，平尾外皮和机身双向相交为零。F‑5A 的主轮舱开口与舱门后缘改在内襟翼之前收口，按轮胎外包面修正盖板弧度，后舱架降到活动盖下方。
+
+| 机型 | 密集收放与开合 | 仅剩连接副 | 综合姿态 |
+| --- | ---: | ---: | ---: |
+| 歼‑7G | 4,808 | 4 | 281 |
+| 米格‑29A | 6,941 | 17 | 343 |
+| F‑20 | 4,578 | 8 | 281 |
+| F‑5A | 4,816 | 8 | 241 |
+
+米格‑29A、F‑20 和 F‑15C 各用 610 个姿态复验舱盖开合、离座、座椅脱离和前后跳帧。内外舱盖变换最大误差小于 0.001 mm。F‑5A 只验外部视角。
+
 ## 机队动作和动力安装复核
 
 综合动作检查覆盖 19 型、4,930 个姿态。先核对每架飞机实装动力单元数，逐个计数排气通道和可调喷口，并检查固定喷口机型的风扇。当前机队的加力型动力单元各有一组活动喷口。轰‑6N 的 2 个 D‑30KP‑2 和 B‑52H 的 8 个 TF33 采用固定出口。安‑22 单独检查螺旋桨和变距动作。
@@ -354,6 +371,15 @@ godot --headless --path native -s res://bake.gd -- An-22
 godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation An-22
 python tools/crossing.py An-22 articulation
 godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- truck30 An-22 H-6N
+node tools/bake.mjs F-5A MiG-29A MiG-29A.pit F-20 F-20.pit J-7G J-7G.pit
+python tools/skin.py --rays 96 F-5A MiG-29A MiG-29A.pit F-20 F-20.pit J-7G J-7G.pit
+godot --headless --path native -s res://bake.gd -- F-5A MiG-29A MiG-29A.pit F-20 F-20.pit J-7G J-7G.pit
+godot --path native --audio-driver Dummy -s res://tests/movement.gd -- F-5A F-20 MiG-29A J-7G An-22
+python tools/model_guard.py F-5A F-20 MiG-29A J-7G An-22
+python tools/tail_roots.py F-15C MiG-29A
+godot --headless --path native -s res://tests/canopy.gd -- F-20
+godot --headless --path native -s res://tests/canopy.gd -- MiG-29A
+godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- hoods30 F-5A F-20 MiG-29A J-7G An-22
 ```
 
 | 歼‑12 轮地位置 | 翼下安装与载荷 |

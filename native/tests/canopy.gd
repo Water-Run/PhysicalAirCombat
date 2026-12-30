@@ -31,7 +31,8 @@ func match_pose(t:Dictionary,record:bool=false)->void:
     measured+=1
 
 func run()->void:
-    model="F-15C"
+    var args:=OS.get_cmdline_user_args()
+    model=args[0] if not args.is_empty() else "F-15C"
     var cfg:={"aircraft":model,"loadout":3,"scenario":0,"weather":0,
         "physicsHz":480,"assist":false,"assistLevel":0}
     var fleet:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(data+"/fleet.json"))

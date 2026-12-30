@@ -3,7 +3,8 @@ import * as T from "three";
 import {j7Glazing} from "./chengdu_glass";
 import {batch,box,bulb,canvas,clamp,color,disc,group,line,mesh,quad,randomSource,
         rect,ring,rod,sectionPoint,surface,texture,unlit,type Paint,type Station,type V} from "./geometry";
-import {glazing as hoods,smoothLoft} from "./sections";
+import {crownProfile} from "./crown";
+import {glazing as hoods} from "./sections";
 import type {PlayerId} from "./livery";
 import {Instruments3D,text} from "./instruments";
 import {Sight} from "./sight";
@@ -195,9 +196,9 @@ function wiring(root:T.Group,p:Trim,side:number){
 function slidingHood(root:T.Group,frame:T.Group,p:Trim,path:V[],glass:T.Material){
   const id=p.mig?"MiG-29A":"F-20";
   const [ez,ex,ey]=fleet[id].eye_m;
-  const rows=smoothLoft(hoods[id].slice(5),5);
-  const [zEnd,,yEnd]=rows.at(-1)!;
-  const pin:V=[-ex,yEnd-ey,zEnd-ez];
+  const {hood:rows,hinge}=crownProfile(hoods[id]);
+  const zEnd=rows.at(-1)![0];
+  const pin:V=[hinge[0]-ex,hinge[1]-ey,hinge[2]-ez];
   const axis=group(root,"canopy arch",pin);
   const hood=group(axis,"sliding canopy",[-pin[0],-pin[1],-pin[2]]);
   const jamb=(s:number):V=>[s*.418,-.27,-.466];
@@ -232,7 +233,7 @@ function slidingHood(root:T.Group,frame:T.Group,p:Trim,path:V[],glass:T.Material
   // Closed aft pressure frame and two friction pads sit on the fixed
   // deck. The upper rim and both side seals move with the glass.
   const back=group(root,"rear pressure frame");
-  const lid=rear.map(([x,y,z]):V=>[x,y,z+.019]);
+  const lid=rear.map(([x,y,z]):V=>[x*.983,y-.009,z+.033]);
   line(back,p.panel,lid,.014,8,1);
   for(let i=1;i<lid.length;i++){
     const a=lid[i-1],b=lid[i];
@@ -255,9 +256,10 @@ function slidingHood(root:T.Group,frame:T.Group,p:Trim,path:V[],glass:T.Material
         rod(root,p.steel,start,[start[0]-side*.009,start[1],start[2]],.005,.004,8);
       }
     }
-    const last=sill.at(-1)!;
-    rod(back,p.steel,[side*.307,pin[1],pin[2]],[last[0],pin[1],pin[2]],.018,.018,14);
-    rod(back,p.black,[side*.313,-.301,.517],[side*.31,pin[1]-.042,pin[2]],.018,.016,12);
+    const journal:V=[pin[0]+side*.05,pin[1],pin[2]];
+    rod(back,p.steel,journal,[journal[0],pin[1]-.037,pin[2]+.065],.012,.016,16);
+    rod(hood,p.alloy,[pin[0]+side*.012,pin[1],pin[2]],journal,.012,.012,16);
+    rod(back,p.black,[side*.313,-.301,.517],[side*.31,sill.at(-1)![1]-.04,pin[2]+.063],.018,.016,12);
     // The curved end post closes the lower corner left by the fan of
     // triangles on the existing front pane.
     const corner=path[side<0?0:path.length-1];

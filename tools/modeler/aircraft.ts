@@ -536,9 +536,16 @@ function liftingSurfaces(parts:T.Group[],p:Paints,mig:boolean,side:number,i:numb
       [4.26,.145,-.385,-.018,1.728*side,.73],[4.59,.147,-.389,-.049,1.727*side,.71],
       [5.28,.116,-.344,-.112,1.754*side,.82],[5.62,.04,-.29,-.155,1.762*side],
       [5.69,.004,-.236,-.216,1.756*side]],36);
-    rod(socket,p.darkMetal,[side*1.718,-.234,4.584],[side*1.879,-.234,4.584],.093,.081,32);
-    rod(socket,p.steel,[side*1.854,-.234,4.584],[side*1.925,-.234,4.584],.047,.047,24);
-    rod(movable,p.darkMetal,[side*1.881,0,0],[side*1.944,0,0],.065,.052,24);
+    // Body-space tail stations must only be translated to pivot space
+    // once. A second translation left a black pin beside the tip.
+    const blade=horizontal[0][0];
+    const axle=(x:number):V=>[side*x,pivot[1]+(x-fulcrum.tailPin[0])*fulcrum.tailSlope,pivot[2]];
+    const fixed=(x:number):V=>new T.Vector3(...axle(x)).sub(socket.position).toArray();
+    rod(socket,p.plain,fixed(1.718),fixed(blade-.044),.096,.078,32);
+    rod(socket,p.steel,fixed(blade-.063),fixed(blade-.035),.066,.063,24);
+    const collar=group(movable,"root spindle",[-pivot[0],-pivot[1],-pivot[2]]);
+    rod(collar,p.steel,axle(blade-.084),axle(blade+.047),.024,.022,24);
+    rod(collar,p.plain,axle(blade-.049),axle(blade+.017),.033,.031,24);
   }
 }
 

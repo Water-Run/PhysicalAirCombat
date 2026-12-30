@@ -4,6 +4,7 @@ import {noseOpening,openWell} from "./bays";
 import {box,bulb,color,group,hoop,line,loft,quad,rod,sectionPoint,station,surface,type Station,type V} from "./geometry";
 import installations from "../../data/installations.json";
 import {glazing,fairing,hull,smoothLoft} from "./sections";
+import {crownGlazing,crownProfile} from "./crown";
 import type {Paints} from "./livery";
 import {ejectionSeat,type Animate} from "./mechanics";
 
@@ -70,7 +71,8 @@ export function canopy(parent:T.Group,paint:Paints,eye:V):Animate {
   const rows=glazing[paint.id];
   const arcs=rows.map(toArc),end=arcs.length-1;
   const arc:[number,number]=[-1.549,1.549];
-  const hinge:V=[0,rows[end][2],rows[end][0]];
+  const crown=mig||shark?crownProfile(rows):null;
+  const hinge:V=crown?.hinge??[0,rows[end][2],rows[end][0]];
   const moving=group(parent,"canopy hinge",hinge);
   const frame=group(moving,"sliding canopy",[0,-hinge[1],-hinge[2]]);
   const clear=new T.MeshPhysicalMaterial({
@@ -89,47 +91,53 @@ export function canopy(parent:T.Group,paint:Paints,eye:V):Animate {
       #include <opaque_fragment>
     `);
   };
-  const wind=loft(parent,clear,smoothLoft(arcs.slice(0,6),4),42,arc);
-  wind.renderOrder=5;
-  // Start the moving canopy slightly aft of the fixed windshield seal so
-  // the hinge never clips the forward bow during opening/closing.
-  const aftArcs=arcs.slice(5).map((r,i)=>i===0?[r[0]+.018,r[1],r[2],r[3],r[4],r[5]] as Station:r);
-  const canopy=loft(frame,clear,smoothLoft(aftArcs,4),48,arc);
-  canopy.renderOrder=6;
-  const rim=mig?paint.plain:paint.strut;
   const seal=color("#1a1d1e",.89,.05);
-  // Double perimeter seals. The front frame remains on the fuselage when opened.
-  for(const [anchor,index,frontExt,backExt] of [[parent,5,.068,.006],[frame,end,.048,.052]] as const) {
-    const row=arcs[index];
-    const [z,w,b,t]=row;
-    const cover:Station[]=[
-      [z-frontExt,w,b,t],[z-frontExt+.009,w+.008,b-.008,t+.008],
-      [z+backExt-.004,w+.009,b-.009,t+.009],[z+backExt,w,b,t],
-    ];
-    loft(anchor,rim,cover,40,arc);
-    hoop(anchor,seal,cover[0],.011,...arc);
-    hoop(anchor,seal,cover[3],.008,...arc);
-    for(let k=-7;k<=7;++k) {
-      const point=sectionPoint([z,w+.01,b-.01,t+.01],k*.208);
-      bulb(anchor,paint.steel,point,[.005,.005,.006],6);
+  if(crown)crownGlazing(parent,frame,crown,clear,mig?paint.plain:paint.strut,paint.steel);
+  else{
+    const wind=loft(parent,clear,smoothLoft(arcs.slice(0,6),4),42,arc);
+    wind.renderOrder=5;
+    // Start the moving canopy slightly aft of the fixed windshield seal so
+    // the hinge never clips the forward bow during opening/closing.
+    const aftArcs=arcs.slice(5).map((r,i)=>i===0?[r[0]+.018,r[1],r[2],r[3],r[4],r[5]] as Station:r);
+    const canopy=loft(frame,clear,smoothLoft(aftArcs,4),48,arc);
+    canopy.renderOrder=6;
+    const rim=paint.strut;
+    // Double perimeter seals. The front frame remains on the fuselage when opened.
+    for(const [anchor,index,frontExt,backExt] of [[parent,5,.068,.006],[frame,end,.048,.052]] as const) {
+      const row=arcs[index];
+      const [z,w,b,t]=row;
+      const cover:Station[]=[
+        [z-frontExt,w,b,t],[z-frontExt+.009,w+.008,b-.008,t+.008],
+        [z+backExt-.004,w+.009,b-.009,t+.009],[z+backExt,w,b,t],
+      ];
+      loft(anchor,rim,cover,40,arc);
+      hoop(anchor,seal,cover[0],.011,...arc);
+      hoop(anchor,seal,cover[3],.008,...arc);
+      for(let k=-7;k<=7;++k) {
+        const point=sectionPoint([z,w+.01,b-.01,t+.01],k*.208);
+        bulb(anchor,paint.steel,point,[.005,.005,.006],6);
+      }
     }
   }
   const all=smoothLoft(rows);
   for(const side of [-1,1]){
     joinSill(parent,paint,side,all);
     const rail=(a:Station,extra:number,y:number):V=>[side*(a[1]+extra),a[2]+y,a[0]];
-    const sill=all.map(row=>rail(row,-.003,-.002));
-    line(parent,paint.plain,sill,.028,8,1);
-    line(parent,seal,all.map(row=>rail(row,.019,.006)),.009,6,1);
-    line(frame,seal,smoothLoft(rows.slice(5)).map(row=>rail(row,-.004,.021)),.011,6,1);
-    for(let i=5;i<end;i++){
-      const a=rows[i],b=rows[i+1];
-      const rimFace:[V,V,V,V]=[rail(a,.014,.004),rail(b,.014,.004),rail(b,.013,.046),rail(a,.013,.046)];
-      if(side>0)rimFace.reverse();
-      quad(frame,rim,rimFace);
-      bulb(frame,paint.steel,rail(a,.017,.021),[.005,.006,.006],6);
+    if(!crown){
+      const rim=paint.strut;
+      const sill=all.map(row=>rail(row,-.003,-.002));
+      line(parent,paint.plain,sill,.028,8,1);
+      line(parent,seal,all.map(row=>rail(row,.019,.006)),.009,6,1);
+      line(frame,seal,smoothLoft(rows.slice(5)).map(row=>rail(row,-.004,.021)),.011,6,1);
+      for(let i=5;i<end;i++){
+        const a=rows[i],b=rows[i+1];
+        const rimFace:[V,V,V,V]=[rail(a,.014,.004),rail(b,.014,.004),rail(b,.013,.046),rail(a,.013,.046)];
+        if(side>0)rimFace.reverse();
+        quad(frame,rim,rimFace);
+        bulb(frame,paint.steel,rail(a,.017,.021),[.005,.006,.006],6);
+      }
+      line(parent,paint.frame,arcs.slice(0,6).map(row=>sectionPoint(row,side*.63)),.016);
     }
-    if(!shark&&!mig)line(parent,paint.frame,arcs.slice(0,6).map(row=>sectionPoint(row,side*.63)),.016);
     const latch=station(rows,eye[2]-.17);
     const p=rail(latch,.048,-.064);
     box(parent,paint.frame,p,[.028,.036,.201],.009);
