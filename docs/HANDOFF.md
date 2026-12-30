@@ -1,5 +1,9 @@
 # 接手 PhysicalAirCombat
 
+## 新增需求与可分派的 UI 工作
+
+U1142–U1152 对应[简单任务清单](requirements/ui-tasks-2026.12.30.md)。优先处理试听重叠、附件移除按钮、Wiki 显示模式和机型涂装布局。挂载和联机强制 2FA 单列。以上是交付后登记，未修改已发程序。
+
 ## 交付与主线请分开看
 
 当前交付是 [2026.12.30.3](requirements/delivery-2026.12.30.3.md)，9 型有驾驶席。交付后先读[本次核对与遗漏](requirements/audit-2026.12.30.md)、[全编号状态表](requirements/audit-inputs.csv)和[飞控路线图](flight-controls-roadmap.md)。下一版按 U1134 和 U1138 再收回幻影、737 驾驶席，剩 7 型。尚未签发下一包。U755、U1089、U1129 和 U1141 均不得以单项测试通过而关闭。
