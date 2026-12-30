@@ -125,7 +125,7 @@ const TERMS:={
     "供电":["供電","Electrical supply"],"电源与母线":["電源與匯流排","Power and buses"],
     "推力与油门":["推力與油門","Thrust and throttle"],"进气道与进气畸变":["進氣道與進氣畸變","Inlet distortion"],
     "转子与发动机仪表":["轉子與發動機儀表","Rotors and instruments"],"机体图鉴":["機體圖鑑","Aircraft"],
-    "标准":["標準","Normal"],"白模":["白模","Clay"],"几何面":["幾何面","Mesh"],
+    "标准":["標準","Normal"],"材料应力":["材料應力","Stress"],"气动载荷":["氣動載荷","Aerodynamic loads"],
     "透明结构":["透明結構","X-ray"],"外观":["外觀","Exterior"],"内构":["內構","Cutaway"],
     "构造":["構造","Structure"],"相关":["相關","Related"],"扫描":["掃描","Scan"],"试验":["試驗","Test"],
     "组成":["構造","Structure"],"结构":["結構","Structure"],"工作原理":["工作原理","Operation"]}

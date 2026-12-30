@@ -23,7 +23,7 @@ const SELECTOR=preload("res://inspect_menu.gd")
 const RIG=preload("res://rig.gd")
 signal display_changed(index:int)
 var display_mode:=0
-const HOME_MODES:=[0,5,2,1,4]
+const HOME_MODES:=RIG.STATIC_MODES
 var display_buttons:Dictionary={}
 var music_button:Button
 var music_title:=""
@@ -80,16 +80,24 @@ func _layout_display()->void:
     music_button.position.x=size.x-margin-music_w
     music_button.size.x=music_w
     var right:=music_button.position.x-8.
-    var show_text:=right-margin>=516.
+    var widths:=[]
+    var titles:=[]
+    var need:=0.
     var gap:=2.
-    var cell:=clampf(floorf((right-margin)/5.),29.,46.)
-    var widths:=[86.,119.,103.,86.,119.] if show_text else [cell,cell,cell,cell,cell]
+    for m in HOME_MODES:
+        var label:String="应力" if m==6 else RIG.MODES[m]
+        titles.append(label)
+        var width:=maxf(86.,ceilf(C.font(0).get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,15).x)+60.)
+        widths.append(width)
+        need+=width
+    var show_text:=right-margin>=need
+    if not show_text:widths.fill(clampf(floorf((right-margin)/HOME_MODES.size()),29.,46.))
     display_left=right
     for i in range(HOME_MODES.size()-1,-1,-1):
         var index:int=HOME_MODES[i]
         var button:Button=display_buttons[index]
         display_left-=widths[i]
-        button.text=RIG.MODES[index] if show_text else ""
+        button.text=titles[i] if show_text else ""
         button.accessibility_name=RIG.MODES[index]
         button.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT if show_text else HORIZONTAL_ALIGNMENT_CENTER
         button.position.x=display_left

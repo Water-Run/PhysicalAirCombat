@@ -114,12 +114,58 @@ func _label(text:String,where_:Vector2,col:Color,px:=16)->void:
     draw_rect(Rect2(region.position,Vector2(3.,height)),col)
     draw_string(font,region.position+Vector2(13.,height*.5+px*.36),text,HORIZONTAL_ALIGNMENT_LEFT,int(width-20.),px,C.INK)
 
+# The event belongs to this object, not to the carrier or current
+# camera subject. Old recordings have velocity but no reliable G or track.
+const TRACK_NAMES:={
+    "acquiring":["捕获中","捕獲中","Acquiring","Acquisition","Suche","捕捉中","포착 중","Захват","Captando"],
+    "tracking":["跟踪","跟蹤","Tracking","Suivi","Verfolgung","追尾","추적","Слежение","Seguimiento"],
+    "interrupted":["暂失","暫失","Interrupted","Interrompu","Aussetzer","中断","중단","Прервано","Interrumpido"],
+    "diverted":["受扰","受擾","Diverted","Dévié","Abgelenkt","妨害","교란","Помехи","Desviado"],
+    "offline":["离线","離線","Offline","Hors ligne","Inaktiv","停止","오프라인","Откл.","Inactivo"],
+    "lost":["失跟","失跟","Lost","Perdu","Verloren","消失","소실","Потеря","Perdido"],
+    "test":["试验","試驗","Test","Essai","Test","試験","시험","Тест","Prueba"],
+    "unknown":["未记录","未記錄","No data","Inconnu","Unbekannt","記録なし","미기록","Нет данных","Sin datos"]}
+
+static func object_info(item:Dictionary,range_m:float,units_for:String)->Dictionary:
+    var status:=str(item.get("trackState","unknown"))
+    if not TRACK_NAMES.has(status):status="unknown"
+    var lang:=maxi(0,NAMES.LOCALES.find(NAMES.locale)-1)
+    var alt:float=item.position[2]
+    var speed:=Vector3(item.velocity[0],item.velocity[1],item.velocity[2]).length()
+    var sample:Variant=item.get("loadG")
+    var g:=float(sample) if sample is int or sample is float else -1.
+    var load_text:="%.2f g"%g if is_finite(g) and g>=0. else "— g"
+    var distance:="%.1f km"%(range_m*.001) if range_m>=1000. else "%d m"%roundi(range_m)
+    var metrics:=PackedStringArray([SPD.format_speed(speed,units_for),
+        ("高 " if NAMES.locale.begins_with("zh") else "ALT ")+"%d m"%roundi(alt),
+        ("距 " if NAMES.locale.begins_with("zh") else "DST ")+distance,load_text])
+    return {"metrics":"   ".join(metrics),"status":status,"label":TRACK_NAMES[status][lang]}
+
+func _track_symbol(at:Vector2,status:String)->void:
+    var live:=status=="tracking"
+    var broken:=status in ["lost","offline"]
+    var ink:=C.TEAL if live else C.DANGER if broken else C.MUTED if status in ["unknown","test"] else C.WARN
+    if broken:
+        draw_arc(at,6.,0.,TAU,22,ink,1.5,true)
+        draw_line(at+Vector2(-5.,5.),at+Vector2(5.,-5.),ink,1.6,true)
+        return
+    for i in 4:
+        var start:=PI*.5*i+.21
+        draw_arc(at,6.2,start,start+PI*.5-.42,7,ink,1.45,true)
+    if live:draw_circle(at,2.6,ink)
+    elif status=="diverted":
+        draw_line(at-Vector2(3.,-2.),at+Vector2(3.,-2.),ink,1.5,true)
+        draw_circle(at+Vector2(3.,-2.),1.8,ink)
+    elif status!="acquiring":draw_line(at-Vector2(3.,0.),at+Vector2(3.,0.),ink,1.6,true)
+
 func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,alt:float,speed:float,friend_:bool,object_:bool,ident:="",bounds:=Rect2(),aircraft:Dictionary={})->void:
     var hue:=C.WARN if object_ else C.PALE if friend_ else C.DANGER
     var fields:=PackedStringArray()
     var f:int=options.marker_fields
+    var is_round:=object_ and int(aircraft.get("type",0)) not in [0,1,8,9,36] and not NAMES.TANK_TYPES.has(int(aircraft.get("type",0))) and int(aircraft.get("attached",-1))<0
+    var details:Dictionary=object_info(aircraft,range_m,str(frame.own.id)) if is_round else {}
     if f&1:fields.append(title)
-    if f&2:fields.append("%.1f km"%(range_m*.001) if range_m>=980. else "%d m"%roundi(range_m))
+    if not is_round and (f&2):fields.append("%.1f km"%(range_m*.001) if range_m>=980. else "%d m"%roundi(range_m))
     if not object_:
         if f&4:fields.append("%d m"%roundi(alt))
         if f&8:fields.append(SPD.format_speed(speed,str(frame.own.id)))
@@ -149,9 +195,9 @@ func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,al
                 elif aircraft.has("pilotState") or preview:
                     var code:=int(aircraft.get("pilotState",0))
                     icons.append([CREW_ICON.PILOT,VIEW.OK if code==0 else C.WARN if code==1 else C.DANGER,19.])
-        if not fields.is_empty() or not icons.is_empty():
+        if not fields.is_empty() or not icons.is_empty() or is_round:
             var area:=bounds if bounds.has_area() else Rect2(pos,Vector2.ZERO)
-            _callout("  ".join(fields),pos,hue,ident,area,icons)
+            _callout("  ".join(fields),pos,hue,ident,area,icons,details)
         else:draw_arc(pos,4.,0.,TAU,20,Color(hue,.88),1.25,true)
         return
     if not options.edges:return
@@ -163,6 +209,7 @@ func _marker(pos:Vector2,delta:Vector2,inside:bool,title:String,range_m:float,al
     draw_colored_polygon(arrow,Color(hue,.93))
     arrow.append(arrow[0])
     draw_polyline(arrow,Color("06101aa0"),1.5,true)
+    if is_round:fields.append(details.metrics+"   "+details.label)
     if options.edge_detail and not fields.is_empty():_label("   ".join(fields),center-v*58.+Vector2(0.,6),hue,13)
 
 func _draw()->void:
@@ -230,7 +277,7 @@ func _draw()->void:
             var speed:=Vector3(other.velocity[0],other.velocity[1],other.velocity[2]).length()
             var id:="obj"+str(other.get("id",-1)) if projectile else "air"+str(int(other.slot))
             _marker(pos,Vector2(dir.x,-dir.y),dir.z<-.001 and visible_rect.has_point(pos),title,d,other.position[2],speed,friendly,projectile,
-                id,extents.get(int(other.get("slot",-1)),Rect2(pos,Vector2.ZERO)),
+                id,extents.get(id if projectile else int(other.slot),Rect2(pos,Vector2.ZERO)),
                 frame.own.merged({"state":frame.state,"nz":frame.state.nz}) if own else other)
 
 var last_stages:Array=[]
@@ -329,7 +376,34 @@ func _exclusion(eye:Camera3D,screen:Vector2)->Dictionary:
         bounds=bounds.grow(7.)
         result[slot]=bounds
         silhouettes.append(bounds)
+    # Project only close stores. The streamed motor flame is not part of
+    # the mesh envelope. Long, finned shapes need more room than a dot.
+    if options.label_objects and is_instance_valid(scene.fx):
+        for id in scene.fx.sources:
+            var item:Node3D=scene.fx.sources[id]
+            if not is_instance_valid(item) or not item.visible or eye.is_position_behind(item.global_position):continue
+            if eye.global_position.distance_squared_to(item.global_position)>22500.:continue
+            var box:=_object_box(item)
+            if not box.has_volume():continue
+            var bounds:=Rect2(eye.unproject_position(item.global_position)*size/screen,Vector2.ZERO)
+            for bit in 8:
+                var point:=item.to_global(box.get_endpoint(bit))
+                if not eye.is_position_behind(point):bounds=bounds.expand(eye.unproject_position(point)*size/screen)
+            bounds=bounds.grow(5.)
+            result["obj"+str(int(id))]=bounds
+            silhouettes.append(bounds)
     return result
+
+static func _object_box(node:Node3D)->AABB:
+    if node.has_meta("marker_bounds"):return node.get_meta("marker_bounds")
+    var local:=node.global_transform.affine_inverse()
+    var box:=AABB()
+    for shell:MeshInstance3D in node.get_meta("shells",[]):
+        if not is_instance_valid(shell) or shell.mesh==null:continue
+        var bounds:AABB=(local*shell.global_transform)*shell.get_aabb()
+        box=bounds if not box.has_volume() else box.merge(bounds)
+    node.set_meta("marker_bounds",box)
+    return box
 
 # Separating axes for a finite leader segment and the label/airframe box.
 func _crosses(rect:Rect2,first:Vector2,last:Vector2)->bool:
@@ -344,13 +418,27 @@ func _overlap(area:Rect2)->float:
         overlap+=area.intersection(other).get_area()
     return overlap
 
-func _callout(text:String,pos:Vector2,tint:Color,ident:String,box:Rect2,icons:Array=[])->void:
+func _callout(text:String,pos:Vector2,tint:Color,ident:String,box:Rect2,icons:Array=[],details:Dictionary={})->void:
     var font:=C.font(0)
     var px:=14
     var badge_width:=0.
     for badge in icons:badge_width+=float(badge[2])+5.
     var w:=minf(maxf(size.x*.4,badge_width+24.),ceilf(font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x)+19.+badge_width)
-    var dimensions:=Vector2(w,23.)
+    var detail_px:=13
+    var telemetry:=not details.is_empty()
+    var has_title:=not text.is_empty()
+    if telemetry:
+        var detail_font:=C.font(2)
+        var limit_width:=maxf(88.,size.x-42.)
+        for candidate in [13,12,11,10]:
+            detail_px=candidate
+            var needed:=ceilf(detail_font.get_string_size(details.metrics,HORIZONTAL_ALIGNMENT_LEFT,-1,detail_px).x)+22.
+            if has_title:
+                needed=maxf(needed,font.get_string_size(text,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x+font.get_string_size(details.label,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+54.)
+            else:needed+=font.get_string_size(details.label,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x+29.
+            w=minf(limit_width,needed)
+            if needed<=limit_width:break
+    var dimensions:=Vector2(w,44. if telemetry and has_title else 23.)
     var previous_:Array=last_positions.get(ident,[])
     var tracked:bool=not previous_.is_empty() and cycle-previous_[1]<=1
     var start:Vector2=previous_[0] if tracked else pos
@@ -407,7 +495,17 @@ func _callout(text:String,pos:Vector2,tint:Color,ident:String,box:Rect2,icons:Ar
     draw_arc(pos,4.,0.,TAU,20,Color("08111abf"),2.6,true)
     draw_arc(pos,4.,0.,TAU,20,tint,1.35,true)
     draw_rect(selected,C.FLOATING)
-    draw_rect(Rect2(selected.position,Vector2(2.,23.)),tint)
+    draw_rect(Rect2(selected.position,Vector2(2.,dimensions.y)),tint)
+    if telemetry:
+        var label_w:=ceilf(font.get_string_size(details.label,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x)
+        var x_status:=selected.end.x-label_w-10.
+        _track_symbol(Vector2(x_status-12.,selected.position.y+12.),details.status)
+        draw_string(font,Vector2(x_status,selected.position.y+17.),details.label,HORIZONTAL_ALIGNMENT_LEFT,-1,13,C.INK)
+        if has_title:
+            draw_string(font,selected.position+Vector2(10.,17.),text,HORIZONTAL_ALIGNMENT_LEFT,int(w-label_w-42.),px,C.INK)
+        draw_string(C.font(2),selected.position+Vector2(10.,36. if has_title else 17.),details.metrics,
+            HORIZONTAL_ALIGNMENT_LEFT,int(w-18.-(0. if has_title else label_w+28.)),detail_px,C.INK)
+        return
     var x:=selected.position.x+8.
     for badge in icons:
         var texture:Texture2D=badge[0]

@@ -288,7 +288,10 @@ void fragment(){
         if(sheet.x>=.5)discard;
         rupture=max(rupture,max(sheet.y,smoothstep(.12,.54,sheet.x)));
     }
-    if(removed_surface(location,member,structure_active && member>=0 && rib_count==0 && !detached_piece,opening_count,rupture))discard;
+    float backing=0.;
+    if(opening_count>0 && structure_active && has_wing_sheet(member)){
+        if(sheet_peeled(location,member,opening_count,rupture,backing))discard;
+    }else if(removed_surface(location,member,structure_active && member>=0 && rib_count==0 && !detached_piece,opening_count,rupture))discard;
     vec4 ink=texture(paint,UV);
     vec3 dye=pow(max(COLOR.rgb,vec3(0.0)),vec3(2.2))*pigment;
     // Packed sheet finish in linear space. Decals only change albedo.
@@ -349,6 +352,12 @@ void fragment(){
     AO=0.17+0.83*light;
     AO_LIGHT_AFFECT=0.43;
     ALBEDO=albedo*mix(cockpit?.63:.81,1.0,light)*(1.-.34*rupture);
+    // Looking through one lost facing exposes the primer, not the
+    // national markings on the exterior of the opposite sheet.
+    if(backing>0. && !FRONT_FACING){
+        vec3 primer=vec3(.084,.119,.116)*(.72+.28*light+.063*dust);
+        ALBEDO=mix(ALBEDO,primer,smoothstep(.0,.32,backing));
+    }
     METALLIC=stencilled?.036:mix(metal,.87,bare)*(1.-soot*.91);
     float stain=finish_map?.0:panel_scale*(.27-luminance)*290.0;
     ROUGHNESS=clamp(mix(reflection,.32,bare)+soot*.23+stain,.067,.966);

@@ -8,11 +8,21 @@ const REAR_VIEW = preload("res://mirrors.gd")
 const PILOT_VIEW = preload("res://panel.gd")
 const GLASS=preload("res://shaders/glass.gdshader")
 const SKIN=preload("res://shaders/skin.gdshader")
-const STATIC_MODES:=[0,1,2,5]
-const STATIC_ICONS:=["color-palette","cube","grid","layers"]
+const STATIC_MODES:=[0,5,6,4]
+const STATIC_ICONS:=["color-palette","layers","pressure","windy"]
 const MODES:=["标准","白模","几何面","热分布","气动载荷","透明结构","材料应力"]
 static var transparent_skin:Shader
 static var components:Dictionary={}
+static var transparent_store:StandardMaterial3D
+const DAMAGED_RACK:=4
+const NO_READING:=[]
+const CORNERS:=[&"c0",&"c1",&"c2",&"c3",&"c4",&"c5",&"c6",&"c7"]
+const DOOR_PANELS:=["hinged door","inner leaf","forward leaf","sliding door","door plate","meeting strip"]
+const HARDWARE:=["gear swing","oleo","upright fork","wheel","bogie hinge","torque link","hub",
+    "trunnion mount","landing fixture","actuator","hood stay","brake cylinder","brake piston","brake linkage",
+    "engine core","compressor","front fan","propeller","blade pitch","flameholder","nozzle liner",
+    "station","dry adapter","tank adapter","tank latch","crew member","seated crew","ejection seat",
+    "pilot tub","crew compartment","pressure tub","antenna","antenna drive","radar"]
 
 static func component(number:int)->Node3D:
     if number==1:
@@ -86,14 +96,13 @@ static func show_core(item:Node3D,enabled:bool)->void:
         inset=cutaway
     if inset==null:return
     inset.visible=enabled
+    if enabled and transparent_store==null:
+        transparent_store=StandardMaterial3D.new()
+        transparent_store.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
+        transparent_store.albedo_color=Color(.56,.79,.96,.16)
+        transparent_store.roughness=.34
     for shell:MeshInstance3D in item.get_meta("shells",[]):
-        if not enabled:shell.material_override=null
-        else:
-            var tint:=StandardMaterial3D.new()
-            tint.transparency=BaseMaterial3D.TRANSPARENCY_ALPHA
-            tint.albedo_color=Color(.56,.79,.96,.16)
-            tint.roughness=.34
-            shell.material_override=tint
+        shell.material_override=transparent_store if enabled else null
 
 func _fit_store(node:Node3D,number:int)->void:
     if int(node.get_meta("installed",0))==number:return
@@ -126,6 +135,7 @@ var masks:Node3D
 var skeleton:ImageTexture
 var materials:Array[ShaderMaterial]=[]
 var shells:Array[MeshInstance3D]=[]
+var shell_coats:Array[ShaderMaterial]=[]
 var internal:Array[Node3D]=[]
 var active_field:=false
 var remote_cuts:Array=[]
@@ -140,6 +150,7 @@ var emitters: Array[Dictionary]=[]
 var landing_beams:Array[SpotLight3D]=[]
 var nozzles: Array[Dictionary]=[]
 var broken: Dictionary={}
+var damaged_surfaces:Dictionary={}
 var finish_age:=-1.
 var flight_deck: Node3D
 var hide_for_pit: Array[Node3D]=[]
@@ -226,7 +237,7 @@ func prepare_exposure(quality:int)->void:
     propeller_exposure=preload("res://propeller_exposure.gd").new()
     propeller_exposure.bind(actuators,quality)
 
-func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
+func _index(node: Node3D,in_duct:=false,occupant:=false,mechanism:=false) -> void:
     var label:=str(node.get_meta("label",""))
     var part:=int(node.get_meta("part",-1))
     var engine:=int(node.get_meta("engine",1 if part==8 else (2+part-16 if part>=16 and part<24 else 0)))
@@ -238,6 +249,14 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
         crew_index+=1
     elif label=="ejection seat":node.set_meta("crew_index",0)
     occupant=occupant or node.has_meta("crew_index")
+    # Resolve function once while walking the assembly. A fairing or
+    # removable door can belong to the same numbered part as the gear.
+    if part>=0 and part<parts.size() and node==parts[part]:
+        mechanism=part in [13,14,15] or part>=35
+    if label in DOOR_PANELS or label in ["gear fairing","wheel fairing","axle fairing","well lining","bay lining"]:
+        mechanism=false
+    elif occupant or label in HARDWARE or node.has_meta("pylon"):
+        mechanism=true
     if label=="oxygen station":overhead.append(node)
     if node.has_meta("pylon"):parts[part]=node
     # A panel cut from a wing belongs to the gear for release and damage,
@@ -321,7 +340,9 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
             coat.set_shader_parameter("skeleton",skeleton)
             materials.append(coat)
             node.set_surface_override_material(0,coat)
-            if not node.get_meta("inside_part",false):shells.append(node)
+            if not node.get_meta("inside_part",false) and not mechanism:
+                shells.append(node)
+                shell_coats.append(coat)
         var coating:=str(node.get_meta("surface",""))
         if coating in ["exhaust","hot ring"]:
             # Previous baked standby poses included a constant blue
@@ -387,10 +408,11 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
         var axis: Vector3=vec(node.get_meta("axis",[1,0,0]))
         actuators.append({"node":node,"label":label,"part":part,"side":side,"axis":axis.normalized(),
             "engine":engine,"slot":int(node.get_meta("slot",0)),"base":node.transform,
+            "leg":int(node.get_meta("leg",part-32 if part>=35 else part-13)),
             "follow":node.get_meta("followsWing",false),"extension":float(node.get_meta("extension",0.))})
     for child in node.get_children():
         if child is Node3D:
-            _index(child,in_duct,occupant)
+            _index(child,in_duct,occupant,mechanism)
 
 func load_field(values:PackedFloat32Array)->void:
     var valid:=values.size()==64*64*4
@@ -404,8 +426,9 @@ func load_field(values:PackedFloat32Array)->void:
 func inspect(which:int)->void:
     var choice:=clampi(which,0,MODES.size()-1)
     if choice==mode:return
+    var shell_change:=(mode==5)!=(choice==5)
     mode=choice
-    if which==5 and transparent_skin==null:
+    if mode==5 and transparent_skin==null:
         transparent_skin=Shader.new()
         var original:=SKIN.code
         var cut:=original.rfind("}")
@@ -414,18 +437,11 @@ func inspect(which:int)->void:
     for action in actuators:
         if action.label=="store" and action.node.get_child_count()>0:
             inspect_store(action.node.get_child(0),mode)
-    for node in shells:
-        var surface:ShaderMaterial=node.get_surface_override_material(0)
+    if shell_change:
+        # The shaders have exactly the same uniforms. Godot keeps their
+        # values on the same material when switching the render pass.
         var target:Shader=transparent_skin if mode==5 else SKIN
-        if surface.shader!=target:
-            var old:Dictionary={}
-            for uniform_ in surface.shader.get_shader_uniform_list():
-                old[uniform_.name]=surface.get_shader_parameter(uniform_.name)
-            surface.shader=target
-            for key in old:
-                if old[key]!=null:surface.set_shader_parameter(key,old[key])
-            surface.set_shader_parameter("skeleton",skeleton)
-            if node.get_meta("spar",false):surface.set_shader_parameter("rails",field)
+        for coat in shell_coats:coat.shader=target
     for m in materials:m.set_shader_parameter("inspection",choice)
 
 static func exhaust_volume(r:float,depth:float,variation:float)->MeshInstance3D:
@@ -573,11 +589,15 @@ func restore_structure()->void:
     for part in broken:
         if parts[part]!=null:parts[part].visible=not (in_pit and reflected_shell.is_empty() and part in [0,1])
     broken.clear()
+    if damaged_surfaces.is_empty():return
     for item in internal:item.visible=mode in [3,5,6]
-    for surface in surfaces.values():
-        for skin in surface:
+    for part in damaged_surfaces:
+        var offsets:bool=damaged_surfaces[part]
+        for skin:MeshInstance3D in surfaces[part]:
             skin.set_instance_shader_parameter("failure",Vector4.ZERO)
-            for i in 8:skin.set_instance_shader_parameter("c%d"%i,Vector3.ZERO)
+            if offsets and not skin.get_meta("spar",false):
+                for name_ in CORNERS:skin.set_instance_shader_parameter(name_,Vector3.ZERO)
+    damaged_surfaces.clear()
 
 # A room snapshot carries only the holes. Marking an otherwise empty
 # texture as a structural field would overwrite real wing and strut poses.
@@ -620,6 +640,7 @@ func _wear(damage: Array) -> void:
             continue
         if not surfaces.has(part):
             continue
+        damaged_surfaces[part]=state.has("offsets") or damaged_surfaces.get(part,false)
         if state.get("lostSkin",0.)>.00001 or state.get("openedM2",0.)>0.:
             for item in internal:
                 if int(item.get_meta("part",-1))==part:item.visible=true
@@ -634,7 +655,7 @@ func _wear(damage: Array) -> void:
             mesh.set_instance_shader_parameter("extent",half)
             if state.has("offsets") and not mesh.get_meta("spar",false):
                 for corner in 8:
-                    mesh.set_instance_shader_parameter("c%d"%corner,vec(state.offsets[corner]))
+                    mesh.set_instance_shader_parameter(CORNERS[corner],vec(state.offsets[corner]))
 
 func _tip_attached(side:int)->bool:
     if not active_field:return true
@@ -729,10 +750,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             continue
         var power: Array=motors[mini(action.engine,motors.size()-1)] if motors.size()>0 else [0,1,0]
         var base: Transform3D=action.base
-        var leg:=int(node.get_meta("leg",part-32 if part>=35 else part-13))
-        var travel_parts:Array=suspension[leg] if leg>=0 and leg<suspension.size() else []
+        var leg:int=action.leg
+        var travel_parts:Array=suspension[leg] if leg>=0 and leg<suspension.size() else NO_READING
         var travel:=float(legs[leg]) if leg>=0 and leg<legs.size() else gear
-        var k:Array=mechanism[leg] if leg>=0 and leg<mechanism.size() else []
+        var k:Array=mechanism[leg] if leg>=0 and leg<mechanism.size() else NO_READING
         var lift:=1.-smoothstep(.105,.901,travel)
         if action.follow:
             _support(node,base)
@@ -745,7 +766,13 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var servo:Array=servos[0 if side<0 else 1] if servos.size()==2 else []
         match action.label:
             "station":
-                node.visible=not broken.has(part) and (part<24 or (part-24<p.mounts.size() and int(p.mounts[part-24][0])>0))
+                var on_airframe:=not broken.has(part)
+                if part>=24:
+                    # Keep empty but attached rails after a release. A
+                    # lost fitting may arrive before the damage packet.
+                    var slot:=part-24
+                    on_airframe=on_airframe and slot<p.mounts.size() and int(p.mounts[slot][0])>0 and int(p.mounts[slot][1])!=DAMAGED_RACK
+                node.visible=on_airframe
             "tank adapter","dry adapter","tank latch":
                 if action.slot>=p.mounts.size():
                     node.hide()
@@ -1065,15 +1092,15 @@ func fragment(index: int,panel:Array=[],rails:Array=[],carried:int=0) -> Node3D:
     var frozen_rails:ImageTexture
     if panel.is_empty():
         clone=parts[index].duplicate(0)
-        if index>=24 and index<35 and carried>1:
+        if index>=24 and index<35:
             # A seek can load a broken carrier before its attached frame.
             # Restore its payload from the debris record, never the current
             # active station (which is already empty).
             for child in clone.get_children():
                 if child.get_meta("label","")!="store":continue
-                child.set_meta("installed",0)
-                _fit_store(child,carried)
-                child.visible=true
+                child.set_meta("installed",-1)
+                _fit_store(child,carried if carried>1 else 0)
+                child.visible=carried>1
     else:
         # A connected sheet may cross the mesh seam. Duplicate only the
         # contributing wing meshes, with one mask and one transform.
@@ -1135,7 +1162,7 @@ static func _strip_detached(node:Node3D,index:int,tex:ImageTexture=null,rails:Im
             pane.set_shader_parameter("member",-1)
             pane.set_shader_parameter("detached_piece",true)
             node.set_surface_override_material(0,pane)
-        if material is ShaderMaterial and material.shader==SKIN:
+        if material is ShaderMaterial and (material.shader==SKIN or material.shader==transparent_skin):
             node.set_instance_shader_parameter("hot",Vector4.ZERO)
             node.set_instance_shader_parameter("cabin_cut",Vector4.ZERO)
             # Do not sample next frame's parent-body displacement texture

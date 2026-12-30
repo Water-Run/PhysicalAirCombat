@@ -37,6 +37,11 @@ void fragment(){
     if(rib_count>1 && abs(location.x)>=spar.x && grid.y>=-.002 && grid.y<=1.002){
         missing=sheet_contour(grid,location.x<0.?0:1,location).x>=.5;
     }
-    if(!missing && !removed_surface(location,member,rib_count==0,count,damage))discard;
+    if(!missing){
+        float backing=0.;
+        if(count>0 && has_wing_sheet(member)){
+            if(!FRONT_FACING || !sheet_peeled(location,member,count,damage,backing))discard;
+        }else if(!removed_surface(location,member,rib_count==0,count,damage))discard;
+    }
     ALBEDO=vec3(1.);
 }

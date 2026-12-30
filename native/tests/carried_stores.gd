@@ -114,6 +114,7 @@ func _test()->void:
             if rig.parts[i]!=null:check(not rig.parts[i].visible,"clean configuration retained rail "+model+" "+str(i))
         rig.free()
     _cheeks()
+    await _fragment_ownership()
     _replay()
     runtime.close()
     print("Carried stores checks=",checks," failures=",failures)
@@ -224,6 +225,52 @@ func _gear_motion(model:String,rig:Node3D,packet:Dictionary)->void:
             count+=step
         check(complete,"gear did not reach stop on "+model)
     out.close()
+
+func _fragment_ownership()->void:
+    # Independent arrival of the structural and rack channels must not
+    # create a second payload. Include a seek straight to a separated rail.
+    var flight:=run_request({"op":"stand","config":config_for("F-15C")})
+    var rig:=RIG.new()
+    root.add_child(rig)
+    if not rig.open("F-15C"):
+        check(false,"missing Eagle")
+        rig.free()
+        return
+    const SLOT:=3
+    const MEMBER:=24+SLOT
+    var parent:Node3D=rig.parts[MEMBER].get_parent()
+    for mode in [0,5,0]:
+        rig.inspect(mode)
+        for phase in ["both","intact","rack","structure","empty","intact"]:
+            var p:Dictionary=flight.own.duplicate(true)
+            var code:=int(p.mounts[SLOT][0])
+            if phase in ["both","rack","empty"]:
+                p.mounts[SLOT][1]=3 if phase=="empty" else 4
+                p.mounts[SLOT][6]=0.
+            if phase in ["both","structure"]:p.damage.append({"id":MEMBER,"detached":true})
+            rig.restore_structure()
+            rig.load_field(runtime.skin_field(0))
+            rig.pose(p,0.)
+            var fitted:Node3D=rig.parts[MEMBER]
+            var hook:Node3D=fitted.get_children().filter(func(n):return n.get_meta("label","")=="store")[0]
+            check(fitted.is_visible_in_tree()==(phase in ["empty","intact"]),"wrong rail state "+phase)
+            check(hook.is_visible_in_tree()==(phase=="intact"),"ghost payload "+phase)
+            var loose:Node3D=rig.fragment(MEMBER,[],[],code if phase=="both" else 0)
+            root.add_child(loose)
+            var payload:Node3D=loose.get_children().filter(func(n):return n.get_meta("label","")=="store")[0]
+            check(payload.visible==(phase=="both") and payload.get_child_count()==int(phase=="both"),"stale debris fit")
+            # Let the rendering server register the fragment's private
+            # materials before releasing it, as in a real replay frame.
+            await process_frame
+            loose.queue_free()
+            if phase=="both":
+                var wing:=rig.fragment(int(parent.get_meta("part")))
+                root.add_child(wing)
+                var replicas:=wing.find_children("*","Node3D",true,false).filter(func(n):return n.has_meta("pylon"))
+                check(replicas.is_empty(),"wing fragment duplicated a separate carrier")
+                await process_frame
+                wing.queue_free()
+    rig.free()
 
 func _replay()->void:
     var cfg:=config_for("F-15C")

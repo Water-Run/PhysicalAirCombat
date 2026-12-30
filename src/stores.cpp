@@ -289,6 +289,17 @@ FlightSurface sweep_surface(const Structure& structure,Vec start,Vec end,double 
     return sweep_skin(collision_skin(structure,{},0.),start,end,pad);
 }
 
+const char* Effector::observation() const {
+    if(!infrared(type) && !radio_store(type) && !ground_exhibit(type))return nullptr;
+    if(attached_to>=0)return "attached";
+    if(test_body)return "test";
+    if(fault==1 || charge<=0.)return "offline";
+    if(distracted)return "diverted";
+    if(target<0)return "lost";
+    if(!tracking_sample)return "acquiring";
+    return grace>0.?"interrupted":"tracking";
+}
+
 void World::avionics(AircraftSlot& a) {
     auto& v=a.avionics;
     const bool bus=a.systems.state().powered;
@@ -437,6 +448,7 @@ void World::update_objects(){
             continue;
         }
         const Geo prior=shot.pos;
+        const Vec previous_velocity=shot.vel;
         const Vec prior_heading=shot.vel.normalized();
         const bool range_body=shot.test_body && ground_exhibit(shot.type);
         const bool seek=infrared(shot.type)||radio_store(shot.type)||range_body;
@@ -460,6 +472,7 @@ void World::update_objects(){
             if(shot.reserve<=0. || shot.fault==2)shot.plume=shot.motor=0.;
         }
         if(seek && !shot.test_body && shot.age>.19) {
+            shot.tracking_sample=true;
             Vec line=shot.vel.normalized();
             if(shot.target>=0 && !shot.distracted) {
                 auto& subject=at(shot.target);
@@ -516,6 +529,9 @@ void World::update_objects(){
             shot.vel.y-=gravity*fixed_dt;
             if(shot.type==Weapon::pod && shot.fault!=2 && shot.age<1.12)shot.vel+=shot.vel.normalized()*(fixed_dt*318.);
         }
+        // Specific force magnitude. Axes are east, up and south. A free
+        // fall therefore reads zero even when a camera is following it.
+        if(seek)shot.load_g=((shot.vel-previous_velocity)/fixed_dt+Vec{0.,gravity,0.}).length()/gravity;
         shot.pos=(shot.vel*fixed_dt).added_to(shot.pos);
         shot.direction_rate=(shot.vel.normalized()-prior_heading)/fixed_dt;
         bool resolved=false;

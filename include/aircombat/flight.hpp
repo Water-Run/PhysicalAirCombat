@@ -498,6 +498,10 @@ struct Effector {
     // Display-only derivative of the actual flight direction. Include it
     // in each snapshot so a paused or reverse-seek view has the same pose.
     Vec direction_rate{};
+    // Display telemetry derived after the world step. No feedback into flight.
+    double load_g=-1.;
+    bool tracking_sample=false;
+    const char* observation() const;
 };
 
 int exercise_fault(const Mission&,int serial,Weapon,double condition);

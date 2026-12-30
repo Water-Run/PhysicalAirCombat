@@ -6,7 +6,7 @@
 // All coordinates are metres relative to the project CG (right / up / aft).
 import * as T from "three";
 import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "./bays";
-import {batch,box,bulb,canvas,texture,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,ring,rod,
+import {batch,box,bulb,canvas,texture,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
 import {smoothLoft} from "./sections";
@@ -398,6 +398,66 @@ export class Chengdu {
     ejectionSeat(fore,p,this.eye,false,true);
     this.animate.push(s=>{pivot.rotation.x=s.canopy*.64;});
   }
+  private carrier(holder:T.Group,slot:number,where:V,outer:boolean){
+    const p=this.paint,rows=plan.ribs as Rib[];
+    const [x,y,z]=where;
+    const main=group(holder,"station",where);
+    main.userData.pylon=slot;
+    main.userData.followsWing=true;
+    group(main,"store").userData.slot=slot;
+    const bottom=(dx:number,dz:number)=>{
+      const at=wingBottomY(rows,Math.abs(x+dx),z+dz);
+      if(at==null)throw Error("Missing J-7G carrier surface "+slot);
+      return at-y;
+    };
+    // The outer hanger is near the aileron. End the load-bearing pad
+    // ahead of its hinge, leaving only the lower rail projecting aft.
+    const front=-.408,rear=outer?.034:.311;
+    const low=outer?.083:.099;
+    const pad:Station[]=[[-.588,.006,low,low+.021],[-.501,.031,low,low+.066],
+      [front-.035,.039,low,low+.124]];
+    for(let i=0;i<=10;i++){
+      const u=i/10,dz=lerp(front,rear,u);
+      const width=lerp(.041,.034,u);
+      pad.push([dz,width,low,bottom(0,dz)+.005,0,.512]);
+      // Match the spreading foot to the underside at both edges too.
+      if(i>0){
+        const a=lerp(front,rear,(i-1)/10);
+        for(const side of [-1,1]){
+          const at=(d:number,w:number,h:number):V=>[side*w,bottom(side*w,d)+h,d];
+          quad(main,p.plain,[at(a,0,.002),at(dz,0,.002),at(dz,.055,-.006),at(a,.055,-.006)]);
+          quad(main,p.steel,[at(a,.055,-.006),at(dz,.055,-.006),at(dz,.055,.002),at(a,.055,.002)]);
+        }
+      }
+    }
+    pad.push([rear+.063,.032,low,low+.097],[rear+.157,.021,low,low+.047],[.51,.006,low,low+.021]);
+    loft(main,p.plain,pad,20);
+    box(main,p.darkMetal,[0,low,-.036],[.084,.032,1.178],.006);
+    for(const side of [-1,1]){
+      box(main,p.steel,[side*.039,low+.008,-.036],[.013,.024,1.114],.003);
+      for(const u of [.18,.77]){
+        const d=lerp(front,rear,u);
+        rod(main,p.steel,[side*.029,low+.048,d],[side*.046,low+.048,d],.011,.008,12);
+        rod(main,p.steel,[side*.026,bottom(0,d)-.046,d],[side*.041,bottom(0,d)-.046,d],.009,.007,10);
+      }
+    }
+    // These stay with the wing when the removable assembly is absent.
+    // Fit the two pick-ups to the spacing of the spars in internals().
+    const webs=group(holder,"carrier rib");
+    webs.userData.internals=true;
+    const j=rows.findIndex(r=>r[0]>=Math.abs(x));
+    const a=rows[j-1],b=rows[j],f=(Math.abs(x)-a[0])/(b[0]-a[0]);
+    const level=lerp(a[3],b[3],f);
+    const spanAt=(u:number)=>lerp(lerp(a[1],a[2],u),lerp(b[1],b[2],u),f);
+    const back=Math.max(z+rear,spanAt(.62));
+    rod(webs,p.steel,[x,level,spanAt(.26)],[x,level,back],.012,.011,10);
+    for(const u of [.18,.77]){
+      const d=lerp(front,rear,u);
+      const landing=y+bottom(0,d)+.004;
+      rod(webs,p.frame,[x,level,z+d],[x,landing,z+d],.015,.021,12);
+      box(webs,p.steel,[x,landing+.006,z+d],[.061,.012,.057],.003);
+    }
+  }
   surfaces(){
     const p=this.paint,rows=plan.ribs as Rib[],seam=plan.division,hinge=plan.hinge;
     for(const [i,side] of [-1,1].entries()){
@@ -444,16 +504,8 @@ export class Chengdu {
       // Underwing pylons (stations matching data/fleet.json["J-7G"].stations).
       for(let k=0;k<2;k++){
         const where=spec.stations[k*2+i] as V;
-        const sec=rows.find(r=>r[0]>=Math.abs(where[0]))??end;
         const holder=Math.abs(where[0])<=rows[seam][0]?root:tip;
-        const main=group(holder,"station",where);
-        main.userData.pylon=(side<0?0:1)+k*2;
-        main.userData.followsWing=true;
-        const storeGrp=group(main,"store");
-        storeGrp.userData.slot=(side<0?0:1)+k*2;
-        const top=Math.max(.18,sec[3]-sec[4]*.35-where[1]);
-        box(main,p.plain,[0,(top+.09)*.5,0],[.072,top-.09,.98],.014);
-        box(main,p.darkMetal,[0,.08,0],[.078,.032,1.18],.008);
+        this.carrier(holder,k*2+i,where,k===1);
       }
       // All-moving horizontal stabilators rooted cleanly inside the aft fuselage.
       const piv:V=[side*shell.tailPin[0],shell.tailPin[1],shell.tailPin[2]];

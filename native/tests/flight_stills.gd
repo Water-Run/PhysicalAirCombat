@@ -18,6 +18,7 @@ var departure:=Vector3.ZERO
 var width:=1600
 var quality:=2
 var desired_frames:=12
+var markers:Control
 
 func _initialize()->void:
     var args:=OS.get_cmdline_user_args()
@@ -131,10 +132,15 @@ func _camera(row:Array,frame:Dictionary={})->void:
 
 func _shot(frame:Dictionary,label:String,camera:Array)->void:
     _camera(camera,frame)
+    if markers:
+        markers.sync(frame,scene,{"label_view":0,"labels":true,"edges":false,"edge_detail":true,"feedback":false,
+            "label_filter":0,"marker_fields":31,"label_objects":true,"own_marker":true,
+            "label_distance":90,"naming":2,"only_tracks":false})
     scene.air.prev={}
     for _i in desired_frames:
         # Integrate cloud history at a frozen physics time as in paused replay.
         scene.present_camera(frame,0.)
+        if markers:markers.queue_redraw()
         scene.landscape(0.,frame.tick/float(frame.hz),frame.state.environmentTime)
         await RenderingServer.frame_post_draw
     var shot:=view.get_texture().get_image()
@@ -225,6 +231,10 @@ func _run()->void:
         quit(2)
         return
     scene.switch(1)
+    if config.get("markers",false):
+        markers=preload("res://awareness.gd").new()
+        view.add_child(markers)
+        markers.size=view.size
     if config.has("shutterSeconds"):
         scene.ownship.shutter_seconds=clampf(float(config.shutterSeconds),0.,.04)
     scene.air.adaptive=false

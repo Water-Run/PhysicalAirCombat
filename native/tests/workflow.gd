@@ -31,6 +31,9 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
+    if "--stand-modes-qa" in app.arguments:
+        await _stand_modes()
+        return
     if "--settings-pages-qa" in app.arguments:
         await _settings_pages()
         return
@@ -2442,3 +2445,23 @@ func _night_check()->void:
     if not ensure(app.mode==app.State.LOCAL and not app.command_page.opened,"resume from assistant"):return
     print("NIGHT COMPLETE ",app.frame.own.id," ",app.frame.tick," ",app.frame.state.tas," ",app.frame.state.volts)
     app._quit()
+
+func _stand_modes()->void:
+    var h=app.home
+    h._navigate(0)
+    h._select_model("F-CK-1A")
+    for i in 320:
+        await get_tree().process_frame
+        if is_instance_valid(app.flight) and is_instance_valid(app.flight.ownship) and app.frame.get("own",{}).get("id","")=="F-CK-1A":break
+    await grab("stand-initial",12)
+    var bar:Control=h.page.get_node("FlightCover")
+    if not ensure(bar.display_buttons.keys()==[0,5,6,4],"unexpected home view buttons"):return
+    for mode in [5,6,4,0]:
+        var button:Button=bar.get_node("DisplayMode"+str(mode))
+        button.pressed.emit()
+        await grab("stand-"+str(mode),8)
+        var rig=app.flight.ownship
+        if not ensure(rig.mode==mode and app.flight.inspect_mode==mode and bar.display_mode==mode and h.preview_display==mode,"preview display out of sync"):return
+        if mode in [4,6] and not ensure(rig.active_field,"stand mode missing loads"):return
+    print("STAND MODES OK")
+    app._quit(0 if app.error_count==0 else 1)
