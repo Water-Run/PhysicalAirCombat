@@ -1,9 +1,11 @@
 {
-  "area_m2": 19761976,
-  "base": 2291,
-  "bytes": 3967460,
-  "cells": 138,
-  "estimated": 1195,
-  "sampled": 269,
-  "triangles": 110160
+  "area_m2": 42677307,
+  "base": 2652,
+  "bytes": 16098212,
+  "cells": 370,
+  "civic_supports": 3,
+  "estimated": 4621,
+  "recovered_banks": 14,
+  "sampled": 2429,
+  "triangles": 447048
 }

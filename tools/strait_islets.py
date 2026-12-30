@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Recover offshore relief that falls between samples of the flight DEM.
 
-Coastlines derive from the two licensed OSM extracts. Positive raw Skadi
+Coastlines derive from the licensed OSM extracts. Positive raw Skadi
 samples inside each ring control elevation when available. Other features
 use an explicitly estimated, shore-distance-limited exposed rock profile.
 """
@@ -21,6 +21,7 @@ import shapely
 
 from bake_terrain import CACHE, grid
 from strait_pages import CITY, ROOT, WEST, EAST, SOUTH, NORTH, verify_source
+from map_edges import PROVINCES, WEST as CHART_WEST
 
 STAGE = ROOT/"local/bake/strait/coast.jsonl"
 LON, LAT = 119.31, 26.057
@@ -33,7 +34,8 @@ def extract():
     STAGE.parent.mkdir(exist_ok=True, parents=True)
     seen = set()
     with STAGE.open("w", encoding="utf8", newline="\n") as file:
-        for name in ("fujian-261225.osm.pbf", "taiwan-261225.osm.pbf"):
+        for region in PROVINCES:
+            name=region+"-261225.osm.pbf"
             source = CACHE/name
             verify_source(source)
             mask = osmium.filter.TagFilter(("natural","coastline"), ("place","island"), ("place","islet"))
@@ -44,7 +46,7 @@ def extract():
                 if not all(n.location.valid() for n in way.nodes):
                     continue
                 points = [(n.lon, n.lat) for n in way.nodes]
-                if len(points) < 2 or not any(WEST < x < EAST and SOUTH < y < NORTH for x, y in points):
+                if len(points) < 2 or not any(CHART_WEST < x < EAST and SOUTH < y < NORTH for x, y in points):
                     continue
                 seen.add(way.id)
                 count += 1
@@ -205,7 +207,10 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--extract", action="store_true")
     cli.add_argument("--output", type=Path, default=CITY)
+    cli.add_argument("--stage", type=Path, default=STAGE)
     args = cli.parse_args()
+    STAGE=args.stage
+    args.output.mkdir(exist_ok=True,parents=True)
     if args.extract:
         extract()
     bake(args.output)
