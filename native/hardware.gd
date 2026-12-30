@@ -76,7 +76,7 @@ static var STICK_PRESET:=_with_keyboard(APPS.register({
     "reset_roll":["Ctrl+Down"],"reset_pitch":["Ctrl+PageUp"],"reset_yaw":["Ctrl+PageDown"],
     "trim_l":["Left","VKB:H1L"],"trim_r":["Right","VKB:H1R"],"rudder_l":["Ctrl+Left","VKB:B28","Shift+Left"],"rudder_r":["Ctrl+Right","VKB:B29","Shift+Right"],
     "center":["Kp 5","VKB:B20","T16:B2"],"instrument":["TWCS:B1"],"mirrors":["M"],"reset_mirror":[],
-    "wipers":["Shift+W"],"window_heat":["Alt+W"],
+    "wipers":["Ctrl+Shift+W"],"window_heat":["Alt+W"],
     "nav_lights":["Shift+L"],"landing_lights":["Alt+L"],"taxi_lights":["Ctrl+Alt+L"],"panel_lights":["Ctrl+Shift+L"],
     "visor":["Alt+S"],"lamp":["L"],"vent_on":["Shift+H"],"vent_off":["Alt+H"],"seat_up":["Ctrl+Shift+Up"],"seat_down":["Ctrl+Shift+Down"],
     "pan_head":["Mouse5"],"cursor":["Mouse4"],"mouse_stick":["Alt+J"],"gyro":["Shift+T"],

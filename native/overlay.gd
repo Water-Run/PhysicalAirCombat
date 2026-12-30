@@ -121,6 +121,8 @@ func layout()->void:
         fire.focus_mode=Control.FOCUS_NONE
     panel=Control.new()
     C.place(above,panel,size.x-428.,83.,404.,724.)
+    panel.scale=Vector2.ONE*clampf((size.y-96.)/panel.size.y,.5,1.)
+    panel.position.x=size.x-24.-panel.size.x*panel.scale.x
     panel.add_to_group("flight_overlay_panels")
     _build_panel()
     panel.visible=panel_open
@@ -132,6 +134,9 @@ func _build_panel()->void:
     C.label(panel,"控制面板",22,15,271,39,23,C.INK,1)
     C.button(panel,"",340.,8.,53.,48.,_dispatch.bind("panel"),"ghost","close").focus_mode=Control.FOCUS_NONE
     C.divider(panel,0,64,404,1)
+    if mission.get("aircraft","")=="B737-800":
+        _airliner_controls()
+        return
     C.label(panel,"主模式",22,72,330,31,15,C.MUTED)
     for i in 7:
         var item:=C.button(panel,"%d  %s"%[i+1,MODES[i]],19.+(i%4)*92.,109.+(i/4)*49.,90.,47.,
@@ -168,6 +173,37 @@ func _build_panel()->void:
     if tanks:fire.add_theme_font_size_override("font_size",15)
     fire.button_down.connect(func():input.trigger_touch=true)
     fire.button_up.connect(func():input.trigger_touch=false)
+
+func _airliner_controls()->void:
+    # Send the same switch positions used by the cockpit and replay.
+    C.label(panel,"风挡雨刷",20,73,354,27,16,C.MUTED)
+    for n in 3:
+        var button:=C.button(panel,["关闭","慢速","快速"][n],19.+123.*n,106.,121.,45.,
+            input.order.bind("wipers",n),"default","",17)
+        button.focus_mode=Control.FOCUS_NONE
+        button.name="Wiper"+str(n)
+        buttons["wipe"+str(n)]=button
+    C.label(panel,"水平安定面",20.,168.,195.,30.,16,C.MUTED)
+    var value:=C.label(panel,"",195.,168.,185.,30.,17,C.PALE,2)
+    value.name="StabilizerAngle"
+    value.horizontal_alignment=HORIZONTAL_ALIGNMENT_RIGHT
+    var groups:=[
+        [["低头配平","trim_down"],["配平回中","reset_pitch"],["抬头配平","trim_up"]],
+        [["电源","power"],["启动","start"],["停车","stop"]],
+        [["左发","engine1"],["右发","engine2"],["驻车","parking"]],
+        [["起落架","gear"],["襟翼","flaps"],["减速板","airbrake"]],
+        [["风挡加温","window_heat"],["滑行灯","taxi_lights"],["着陆灯","landing_lights"]],
+        [["仪表照明","panel_lights"],["航行灯","nav_lights"],["回中","center"]],
+        [["键鼠辅助","assist"],["平飞","level"],["导航点","waypoint"]]]
+    C.label(panel,"动力与地面",20.,262.,360.,30.,16,C.MUTED)
+    C.label(panel,"灯光与辅助",20.,462.,360.,30.,16,C.MUTED)
+    for row in groups.size():
+        var y:=204. if row==0 else 297.+(row-1)*49. if row<=3 else 497.+(row-4)*49.
+        for col in 3:
+            var item:Array=groups[row][col]
+            _key_button(item[0],item[1],19.+123.*col,y,121.,46.)
+    C.divider(panel,19.,659.,366.,1.,C.RULE)
+    C.label(panel,"转动配平轮可改变安定面安装角",19.,668.,366.,37.,14,C.MUTED)
 
 func set_aids(enabled:bool)->void:
     clean=not enabled
@@ -267,7 +303,21 @@ func sync(packet:Dictionary,dt:float) -> void:
             "parking":state.parking,"canopy":p.canopy>.5,"level":state.level,"assist":state.get("assistActive",false),
             "flaps":state.flaps>.3,"airbrake":state.airbrake,"lock":state.locked,"gyro":input.gyro,
             "engine1":state.engines[0].run,"engine2":state.engines.size()>1 and state.engines[1].run}
+        if buttons.has("wipe0"):
+            var screen:Dictionary=state.get("windscreen",{})
+            var speed:=int(screen.get("wipers",-1))
+            for n in 3:
+                var code:="wipe"+str(n)
+                active[code]=speed==n
+                buttons[code].disabled=speed<0
+            active.window_heat=screen.get("heat",false)
+            active.landing_lights=state.get("landingLights",false)
+            active.taxi_lights=state.get("taxiLights",false)
+            active.panel_lights=state.get("backlight",false)
+            active.nav_lights=p.get("lamps",false)
+            panel.get_node("StabilizerAngle").text="%+.2f°"%rad_to_deg(float(p.get("tailIncidence",0.)))
         for key in active:
+            if not buttons.has(key):continue
             var btn:Button=buttons[key]
             var flag:=int(active[key])
             if btn.get_meta("phase",-1)!=flag:

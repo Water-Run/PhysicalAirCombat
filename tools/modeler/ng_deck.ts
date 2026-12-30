@@ -222,7 +222,9 @@ function ceiling(s:T.Group,ink:Lettering){
 function pressureShell(s:T.Group,ink:Lettering){
   // Returns from sill to floor, curved roof edges and aft pressure door.
   box(s,rubber,[0,-.602,-15.095],[2.284,.104,2.606]);
-  box(s,wall,[0,.266,-13.955],[2.36,1.891,.103],.051);
+  // The door surround meets the return panels behind the sliding
+  // windows. Extend the lining beyond both returns and the ceiling lip.
+  box(s,wall,[0,.281,-13.955],[2.614,1.952,.113],.021);
   box(s,grey,[0,.213,-14.024],[.683,1.591,.081],.029);
   box(s,wall,[0,.213,-14.069],[.629,1.547,.032],.017);
   box(s,plastic,[.211,.291,-14.098],[.058,.149,.041],.011);
@@ -246,6 +248,11 @@ function pressureShell(s:T.Group,ink:Lettering){
     box(s,trim,[sign*1.054,-.241,-14.889],[.384,.547,1.539],.04);
     box(s,plastic,[sign*1.016,.051,-14.91],[.319,.042,1.24],.015);
     box(s,wall,[sign*1.291,.654,-14.362],[.14,.971,.758],.048);
+    // Taper the corner into the bulkhead. This lies wholly aft of the
+    // side window, so neither pilot loses the rear edge of the pane.
+    quad(s,wall,[[sign*1.192,-.579,-13.998],[sign*1.279,-.579,-14.168],
+                 [sign*1.279,1.046,-14.168],[sign*1.192,1.086,-13.998]]);
+    rod(s,trim,[sign*1.191,-.569,-14.016],[sign*1.191,1.085,-14.016],.016,.016,12);
     const handle=group(s,"sliding side window lever",[sign*.964,.257,-15.384]);
     rod(handle,plastic,[0,0,0],[-sign*.056,-.011,.049],.014);
     rod(handle,grey,[-sign*.056,-.011,.049],[-sign*.04,.036,.171],.013);

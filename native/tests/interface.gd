@@ -560,6 +560,25 @@ func _fighter_route(ID:String)->void:
             if node.get_meta("label","")=="mirror support":mounts+=1
         if not qa.ensure(mounts==2,"canopy mirrors unseated"):return
     await _shot(prefix+"cockpit",16)
+    if ID=="B737-800" and "--ng-qa" in app.arguments:
+        var hud=app.hud
+        var previous:bool=hud.clean
+        hud.set_aids(true)
+        hud.set_panel(true)
+        await _shot(prefix+"controls",8)
+        if not qa.ensure(hud.panel.has_node("Wiper0") and hud.panel.has_node("StabilizerAngle"),"NG control layout"):return
+        if not qa.ensure(int(app.frame.state.windscreen.wipers)==0,"dry start must park"):return
+        for setting in [1,2,0]:
+            var control:Button=hud.panel.get_node("Wiper"+str(setting))
+            control.pressed.emit()
+            await _shot(prefix+"wipe"+str(setting),10)
+            if not qa.ensure(int(app.frame.state.windscreen.wipers)==setting and control.get_meta("phase",-1)==1,"wiper selection "+str(setting)):return
+        hud.buttons.trim_up.pressed.emit()
+        await _shot(prefix+"stab",16)
+        if not qa.ensure(absf(float(app.frame.own.tailIncidence))>.00001,"stabilizer drive"):return
+        hud.buttons.reset_pitch.pressed.emit()
+        hud.set_panel(false)
+        hud.set_aids(not previous)
     var mirrors=app.flight.mirrors
     if ID in ["B737-800","H-6N","B-52H"]:
         var crew:Array=app.frame.state.crew

@@ -38,7 +38,7 @@ const ribs=smoothLoft(fuselage,4);
 const bellyRibs=smoothLoft([
   [-6.0,1.25,-1.99,-.96,0,.85],[-3.5,2.08,-2.127,-.58,0,.78],
   [.5,2.14,-2.149,-.48,0,.76],[4.0,2.02,-2.121,-.52,0,.78],[6.2,1.20,-1.965,-.82,0,.85]
-],3);
+],8);
 function b737SkinY(wx:number,wz:number):number{
   const ys:number[]=[];
   const fy=stationBottomY(ribs,wx,wz);if(fy!==null)ys.push(fy);
@@ -48,17 +48,77 @@ function b737SkinY(wx:number,wz:number):number{
   return station(ribs,wz)[2];
 }
 
-// Continuous tangent from the lower fuselage to the wing. The moving
-// strut door and both fixed shoulder panels sample the same spline.
+// Match the folded NG installation, including the long fore and aft
+// run-outs of the wing/body fairing visible on Skymark JA737N at Naha.
+// Never substitute the bottom of the barrel for an out-of-span wing
+// sample. This previously created a step where the two lofts overlapped.
+const returnPin=1.8228;
+const wheelRim=1.1+Math.sqrt(.6**2-.598**2);
+const shoulderWidth=3.-returnPin;
+function wingHeel(z:number):number{
+  return wingBottomY(spec.plan.ribs as Rib[],3.,Math.max(-1.98,Math.min(3.46,z)))!-.011;
+}
 function shoulderY(x:number,z:number):number{
-  const t=clamp((Math.abs(x)-1.82)/1.18);
-  const v=clamp((Math.abs(z-1.872)-.22)/.65);
-  const root=b737SkinY(1.82,z),b=b737SkinY(3.,z);
-  const a=lerp(root,Math.min(root,-2.037),1.-T.MathUtils.smoothstep(Math.abs(z-1.872),.36,.757));
-  const u=1.-t;
-  const curve=u*u*u*a+3*u*u*t*(a+.18)+3*u*t*t*(b-.278)+t*t*t*b;
-  const crown=curve-(.107-.087*v*v)*Math.sin(Math.PI*t);
-  return Math.min(crown,b737SkinY(x,z));
+  const t=clamp((Math.abs(x)-returnPin)/shoulderWidth),u=1.-t;
+  const a=-2.036,b=wingHeel(z);
+  return u*u*u*a+3*u*u*t*(a+.118)+3*u*t*t*(b-.203)+t*t*t*b-.036*Math.sin(Math.PI*t)**2;
+}
+// The bottom, shoulder and rolled upper return form one continuous skin.
+// Narrow it aft of the wing and fair it into the pressure barrel.
+function bellyY(x:number,z:number):number{
+  x=Math.abs(x);
+  if(x<=wheelRim)return lerp(b737SkinY(x,z),-2.101,T.MathUtils.smoothstep(x,.83,wheelRim));
+  if(x>=returnPin)return shoulderY(x,z)-.002;
+  const t=(x-wheelRim)/(returnPin-wheelRim);
+  return lerp(-2.101,-2.038,t*t*(2.-t));
+}
+function shoulderApron(owner:T.Group,paint:T.Material){
+  const xyz:number[]=[],uv:number[]=[],idx:number[]=[];
+  // Keep the well and its door bearing in the same material section.
+  // Beyond the wing a narrower, round section returns to the barrel.
+  // Its width, depth and paint boundary have independent run-outs.
+  const nx=72,nr=22,nz=156,cols=nx+nr+1;
+  const ease=T.MathUtils.smootherstep;
+  for(const side of [-1,1]){
+    for(let j=0;j<=nz;j++){
+      const z=lerp(-4.91,5.07,j/nz);
+      const barrel=station(ribs,z);
+      const wing=ease(z,-4.09,-.15)*(1.-ease(z,2.668,4.86));
+      const cut=ease(z,2.665,3.83)+(1.-ease(z,-3.62,-1.81));
+      const end=z<0?clamp((-z-2.18)/2.73):clamp((z-2.99)/2.08);
+      const taper=1.-end*end;
+      const heel=wingHeel(clamp(z,-1.4,2.66));
+      for(let i=0;i<cols;i++){
+        const f=Math.min(1,i/nx),t=Math.max(0,(i-nx)/nr),u=1.-t;
+        // Roll the wing-side edge back into the upper skin along the
+        // tangent to the door. A second arc rounds the unwinged ends.
+        const x=i<=nx?3*f:3.+3.*t*u*(.236*u+.13*t)-1.34*t**3;
+        const y=i<=nx?bellyY(x,z):heel-.002+3.*t*u*u*.122+
+          (3.*t*t*u+t**3)*(-.435-heel+.002);
+        const h=f+.121*t;
+        const a=1.22*h;
+        const [skinX,skinY]=sectionPoint(barrel,Math.PI-a);
+        // Project off the actual longitudinal section. Ease the radial
+        // stand-off to zero at the join to avoid a raised edge.
+        const k=Math.sin(Math.PI*h/1.121);
+        const bulge=taper*(.081*(1.-h/1.121)+.335*k*k)-.01
+          -end**4*(.027+.223*h*h);
+        const roundX=skinX+bulge*Math.sin(a);
+        const roundY=skinY-bulge*Math.cos(a);
+        const vertex=xyz.length/3;
+        // At the trailing edge the last part of the upper return is
+        // buried in the flap. Let only the rounded fillet emerge aft.
+        const blend=wing*(1.-.295*cut*ease(f,.27,1.));
+        xyz.push(side*lerp(roundX,x,blend),lerp(roundY,y,blend),z);
+        uv.push((z-limits[0])/(limits[1]-limits[0]),.22-.1*i/nx);
+        if(i&&j){
+          const a=vertex-cols-1,b=vertex-cols,c=vertex,d=vertex-1;
+          idx.push(...(side>0?[a,b,c,a,c,d]:[a,c,b,a,d,c]));
+        }
+      }
+    }
+  }
+  return mesh(group(owner,"wing root fairing"),surface(xyz,uv,idx),paint);
 }
 
 // Fair the fixed fin into the curved afterbody. Both ends of each
@@ -174,7 +234,9 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
   }));
   const dy=nose?Math.min(heightAtPin,low-.014):low-.018;
   const door=group(parent,"hinged door",[dx,dy,dz]);
-  const start=dx+dSide*.006,finish=dx+dSide*(doorW-.006);
+  // Seat the outer edge at the hinge. The sliding clearance belongs
+  // between the hinge and the cut in the wing, not inside the door.
+  const start=dx+dSide*(nose?.006:0),finish=dx+dSide*(doorW-.006);
   let crescent:T.Group|undefined;
   // Link angle is fitted to the shoulder, not a maintenance setting.
   const innerRatio=-.087;
@@ -200,7 +262,7 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
       rod(centre,p.steel,[-side*.24,-.174,sign*.059],seat(2.324,sign*.38),.014,.017,12);
       rod(centre,p.strut,[-side*.531,-Math.abs(cx),sign*.061],seat(1.994,sign*.245),.025,.033,14);
     }
-    const hingeX=1.8228*side,hingeY=shoulderY(hingeX,dz);
+    const hingeX=returnPin*side,hingeY=shoulderY(hingeX,dz);
     crescent=group(centre,"inner leaf",[hingeX-pivot[0],hingeY-pivot[1],dz-pivot[2]]);
     crescent.userData.motion={door_ratio:innerRatio,curved:true};
     const [wx,wz]=shape.openWells[index===1?"14":"15"];
@@ -210,7 +272,7 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
     // Return the moving door to the flat outer sidewall of the folded
     // tyre. A continuous curved skirt joins the strut panel to the seal.
     for(let j=0;j<=52;j++){
-      const delta=.598*Math.sin(Math.PI*(j/52-.5)),z=wz+delta;
+      const delta=.596*Math.sin(Math.PI*(j/52-.5)),z=wz+delta;
       const inner=Math.abs(wx)+Math.sqrt(.6**2-delta*delta);
       const y=Math.min(b737SkinY(inner,z)-.002,-2.101);
       const outer=Math.abs(hingeX),stop=shoulderY(outer,z)-.002;
@@ -224,7 +286,7 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
     }
     if(side<0)triangles.reverse();
     mesh(flange,surface(xyz,uv,triangles),p.belly);
-    line(flange,p.rubber,rim,.009,8,1);
+    line(flange,p.rubber,rim,.0025,8,1);
     // Return the lip up the outside of the tyre, retaining the centre
     // slot around the axle and the open circular face below the aircraft.
     // The free edge also sweeps around the fully compressed outside
@@ -438,26 +500,14 @@ export class Boeing {
     for(const side of [-1,1])openWell(cSkin,handed(side,[.25,-2.30,.95],[2.65,-.85,2.75]),true);
     // Wing-to-body aerodynamic belly fairing + iconic 737NG recessed circular
     // main-wheel belly wells with aerodynamic rubber lip seals.
-    const fair=loft(center,p.belly,bellyRibs,64,[-Math.PI,Math.PI],[0,0,0],limits);
+    const fair=shoulderApron(center,p.belly);
     for(const side of [-1,1]){
       const [wx,wz,linerRadius]=shape.openWells[side<0?"14":"15"],half=.66;
-      openWell(fair,handed(side,[1.1-half,-2.3,wz-half],[1.1+half,-.88,wz+half]),true);
+      openWell(fair,handed(side,[1.1-half,-2.3,wz-half],[wheelRim,-.88,wz+half]),true);
+      openWell(fair,handed(side,[wheelRim-.002,-2.3,wz-.600],[1.83,-.88,wz+.600]),true);
       // Continuous passage from the circular tyre recess into the
       // strut slot. There is no rigid plate between these openings.
-      openWell(fair,handed(side,[1.751,-2.36,1.079],[3.003,-.793,2.665]),true);
-      for(const end of [-1,1]){
-        const xyz:number[]=[],uv:number[]=[],idx:number[]=[];
-        for(let j=0;j<=18;j++)for(let i=0;i<=84;i++){
-          const x=1.82+1.18*i/84,t=j/18,z=wz+end*(.79+.46*t);
-          const depth=shoulderY(x,z);
-          const y=lerp(depth,b737SkinY(x,z)+.008,t*t*(3-2*t));
-          xyz.push(x*side,y,z);
-          uv.push((z-limits[0])/(limits[1]-limits[0]),.22-.1*i/84);
-          const k=j*85+i;
-          if(i&&j)idx.push(...(side*end>0?[k-86,k-85,k,k-86,k,k-1]:[k-86,k,k-85,k-86,k-1,k]));
-        }
-        mesh(center,surface(xyz,uv,idx),p.belly);
-      }
+      openWell(fair,handed(side,[1.824,-2.36,wz-.782],[3.005,-.793,wz+.782]),true);
       const well=group(center,"main wheel recess");
       const pos:number[]=[],uv:number[]=[],idx:number[]=[];
       // Join the rectangular cutout to a circular rim on the curved belly.
@@ -466,7 +516,7 @@ export class Boeing {
         const a=tau*j/64,dx=Math.cos(a),dz=Math.sin(a);
         for(const rr of [half/Math.max(Math.abs(dx),Math.abs(dz))+.004,linerRadius,.584,.575]){
           const x=wx+dx*rr,z=wz+dz*rr;
-          const y=b737SkinY(x,z);
+          const y=bellyY(x,z);
           pos.push(x,rr===.575?-.46:rr===.584?y-.017:y,z);uv.push(j/64,rr);
         }
         if(j)for(let k=0;k<3;k++){

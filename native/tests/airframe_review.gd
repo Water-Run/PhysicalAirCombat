@@ -61,6 +61,8 @@ func shot(key:String,target:Vector3,delta:Vector3,fov:=30.)->void:
     if fov<0.:camera.set_orthogonal(-fov,.01,220.)
     else:camera.set_perspective(fov,.01,220.)
     var up:=Vector3.FORWARD if absf(delta.normalized().y)>.9999 else Vector3.UP
+    if key=="ja-match":up=Vector3(35.,80.,.045).normalized()
+    elif key.begins_with("ja-") or key=="ja":up=Vector3(1.,1.,.045).normalized()
     camera.look_at_from_position(point,target,up)
     camera.force_update_transform()
     bay.render_target_update_mode=SubViewport.UPDATE_ALWAYS
@@ -369,6 +371,11 @@ func clean_shell()->void:
 func airliner()->void:
     if not feed({"op":"stand","config":cfg,"steps":12}):return
     if not carry(0.):return
+    # Approximate the viewing direction of the JA737N underside photo.
+    await shot("ja-match",Vector3(.0,-.64,.8),Vector3(80.,-35.,49.),-8.6)
+    await shot("ja",Vector3(0.,1.03,1.5),Vector3(58.,-58.,53.),-32.5)
+    await shot("ja-fairing",Vector3(1.96,-1.39,1.71),Vector3(10.,-10.,9.138),-5.8)
+    await shot("wheel-shoulder",Vector3(2.16,-1.407,1.843),Vector3(3.1,-3.5,4.07),37.)
     var fin_base:=Vector3(.0,1.66,16.29)
     var nose:=Vector3(0.,-.025,-14.92)
     await shot("nose-side",nose,Vector3(-34.,0.,0.),-5.1)

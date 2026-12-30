@@ -205,6 +205,17 @@ func open(model: String, pilot := false) -> bool:
                 child.set_meta("part",1)
                 for surface in child.find_children("*","Node3D",true,false):
                     surface.set_meta("part",1)
+    # A 737 engine assembly is authored in aircraft coordinates, with its
+    # origin at the fuselage. Its fan axis gives the actual pylon station.
+    if id=="B737-800" and rib_stations.size()>1:
+        for member in [7,8]:
+            var pod:Node3D=parts[member]
+            if pod==null or pod.get_meta("followsWing",false):continue
+            for child in pod.get_children():
+                if child.get_meta("label","")!="front fan":continue
+                pod.set_meta("followsWing",true)
+                pod.set_meta("pylon_station",child.position.x)
+                break
     _index(asset)
     var bounds:Array=asset.get_meta("extent",[])
     if bounds.size()==2:
@@ -587,6 +598,8 @@ func _support(node:Node3D,base:Transform3D,frozen:Variant=null) -> void:
     var fitting:Dictionary=node.get_meta("motion",{})
     var fixed_bearing:=fitting.has("wing_pin")
     var p:=vec(fitting.wing_pin) if fixed_bearing else base.origin
+    var pylon:=node.has_meta("pylon_station")
+    if pylon:p.x=node.get_meta("pylon_station")
     var start:=float(rib_stations[0][0])
     var divide:=float(rib_stations[seam][0])
     var end:=float(rib_stations.back()[0])
@@ -611,13 +624,18 @@ func _support(node:Node3D,base:Transform3D,frozen:Variant=null) -> void:
     var fraction:=(x-float(lo[0]))*scale
     var leading:=lerpf(lo[1],hi[1],fraction)
     var trailing:=lerpf(lo[2],hi[2],fraction)
+    if pylon:
+        # Refer the rigid assembly to the front spar, including the
+        # lever from the bearing to the fan. Never integrate frame deltas.
+        p.z=lerpf(leading,trailing,.18)
+        p.y=lerpf(lo[3],hi[3],fraction)
     var v:=clampf((p.z-leading)/(trailing-leading),-.28,1.28)
     if fixed_bearing:
         # Align the pod, all four door leaves, stops and leg at the same
         # material station used for wheel and fairing contact in the core.
         node.transform=Transform3D(base.basis,base.origin+front.lerp(back,v))
         return
-    if frozen==null and active_field and int(node.get_meta("part",-1))<24:
+    if not pylon and frozen==null and active_field and int(node.get_meta("part",-1))<24:
         var sx:=clampi(int(index*5.),0,49)
         var sy:=(36 if p.x<0. else 48)+clampi(int(v*12.),0,11)
         var attached:=false
@@ -629,7 +647,8 @@ func _support(node:Node3D,base:Transform3D,frozen:Variant=null) -> void:
     var dx:=signf(p.x)*((b-a).lerp(d-c,v)/pitch-dz*axis_slope)
     var lateral:=(Vector3.RIGHT+dx).normalized()
     var up:=(Vector3.BACK+dz).cross(lateral).normalized()
-    node.transform=Transform3D(Basis(lateral,up,lateral.cross(up))*base.basis,p+front.lerp(back,v))
+    var rotation:=Basis(lateral,up,lateral.cross(up))
+    node.transform=Transform3D(rotation*base.basis,p+front.lerp(back,v)+rotation*(base.origin-p))
 
 func restore_structure()->void:
     for part in broken:
