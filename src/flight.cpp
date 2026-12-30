@@ -110,7 +110,10 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     }
     leg_travel.fill(commands.gear_down?1.:0.);
     flight.leg_fraction=leg_travel;
-    for(int i=0;i<spec.leg_count;i++)strut_travel[i]=flight.wheels[i].compression_m;
+    for(int i=0;i<spec.leg_count;i++){
+        strut_travel[i]=flight.wheels[i].compression_m;
+        impact_load[i]=flight.wheels[i].load_n;
+    }
     input.touch.throttle=commands.stick.throttle;
     task.hold_height=flight.altitude_m;
     task.hold_heading=flight.heading_deg;

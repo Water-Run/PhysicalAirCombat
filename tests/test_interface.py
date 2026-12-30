@@ -34,6 +34,23 @@ class Contract(unittest.TestCase):
     def tearDownClass(cls):
         cls.sim.close()
 
+    def test_initial_wheel_load(self):
+        cfg=dict(aircraft="J-12",weather=0,runway=0,fuel=.75,loadout=0,physicsHz=540)
+        for scenario in (1,2):
+            start=self.sim.start(**cfg,scenario=scenario)
+            state=start["state"]
+            self.assertEqual(start["tick"],0)
+            self.assertTrue(state["wow"])
+            loads=state["gearLoad"]
+            self.assertTrue(all(force>0. for force in loads))
+            self.assertAlmostEqual(sum(loads)/(state["mass"]*9.80665),1.,delta=.005)
+            self.assertAlmostEqual(loads[1],loads[2],delta=1.)
+            for before,after in zip(loads,self.sim.frame(1)["state"]["gearLoad"]):
+                self.assertLess(abs(after-before),.005*before)
+        airborne=self.sim.start(**cfg,scenario=0)["state"]
+        self.assertFalse(airborne["wow"])
+        self.assertTrue(all(load==0. for load in airborne["gearLoad"]))
+
     def test_b52_wiper(self):
         cfg=dict(aircraft="B-52H",weather=0,sandbox=1,testHeight=1800,
                  testSpeed=170,testPitch=1,loadout=3,physicsHz=540)
