@@ -24,6 +24,7 @@ var audition:Button
 var sample_name:=""
 var sample_condition:=""
 var sample_label:Label
+const AUDITION_SEP:=8
 
 func _more_audio(root:String,model:String,aircraft:String,level:float)->void:
     if root.is_empty() or not model.is_valid_filename():return
@@ -41,37 +42,114 @@ func _more_audio(root:String,model:String,aircraft:String,level:float)->void:
     sample_condition=BOOK.words("模拟试听","模擬試聽","Simulated audio")+"    "+sample_condition
     add_child(sample_player)
     sample_player.finished.connect(_end_audio)
-    var width:=floorf(controls_span/3.)
-    audition=C.button(self,"",size.x-inset-controls_span,55.,width-3.,42.,_play_audio,"secondary","volume--up",15)
+    audition=C.button(self,"",size.x-inset-controls_span,55.,maxf(24.,floorf(controls_span/3.)-3.),42.,_play_audio,"secondary","volume--up",15)
     audition.name="Audition"
     audition.focus_mode=Control.FOCUS_ALL
-    audition.tooltip_text=sample_condition
+    audition.clip_text=true
+    audition.add_theme_constant_override("h_separation",AUDITION_SEP)
     extra_action=audition
-    sample_label=C.label(model_view,"",16.,10.,model_view.size.x-32.,30.,14,C.INK)
-    sample_label.mouse_filter=MOUSE_FILTER_IGNORE
+    sample_label=C.label(model_view,"",16.,8.,maxf(1.,model_view.size.x-32.),28.,14,C.INK)
+    sample_label.mouse_filter=MOUSE_FILTER_PASS
+    sample_label.clip_text=true
+    sample_label.autowrap_mode=TextServer.AUTOWRAP_OFF
+    sample_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
     sample_label.name="AuditionCondition"
+    if not resized.is_connected(_relayout_audio):resized.connect(_relayout_audio)
+    if not model_view.resized.is_connected(_place_sample_label):model_view.resized.connect(_place_sample_label)
     _end_audio()
 
+func _position()->void:
+    super._position()
+    _relayout_audio()
+
+func _relayout_audio()->void:
+    if not is_instance_valid(audition):return
+    var playing:=is_instance_valid(sample_player) and sample_player.playing
+    _style_audition(playing)
+    _place_sample_label()
+
+func _audition_texts()->Array[String]:
+    return [BOOK.words("试听","試聽","Listen"),BOOK.words("停止","停止","Stop")]
+
+func _icon_draw_width(tex:Texture2D)->float:
+    if tex==null:return 0.
+    var cap:=audition.get_theme_constant("icon_max_width")
+    return minf(tex.get_width(),float(cap)) if cap>0 else tex.get_width()
+
+func _audition_tip(playing:bool,texts:Array[String])->String:
+    var action:=texts[1] if playing else texts[0]
+    return action+("\n"+sample_condition if not sample_condition.is_empty() else "")
+
+func _style_audition(playing:bool)->void:
+    var texts:=_audition_texts()
+    var vol:=C.icon("volume--up")
+    var pause:=C.icon("pause")
+    var font_:Font=audition.get_theme_font("font")
+    if font_==null:font_=C.font()
+    var px:=audition.get_theme_font_size("font_size")
+    if px<=0:px=15
+    var label_w:=0.
+    for t in texts:
+        label_w=maxf(label_w,maxf(font_.get_string_size(t,HORIZONTAL_ALIGNMENT_LEFT,-1,px).x,font_.get_string_size(C.UI.text(t),HORIZONTAL_ALIGNMENT_LEFT,-1,px).x))
+    var icon_w:=maxf(_icon_draw_width(vol),_icon_draw_width(pause))
+    var sb:=audition.get_theme_stylebox("normal","Carbonsecondary")
+    var margins:=sb.get_content_margin(SIDE_LEFT)+sb.get_content_margin(SIDE_RIGHT) if sb!=null else 24.
+    var slot_left:=size.x-inset-controls_span
+    var slot_right:=slot_left+floorf(controls_span/3.)-3.
+    if not controls.is_empty():slot_right=minf(slot_right,controls[0].position.x-6.)
+    slot_left=maxf(slot_left,0.)
+    var max_w:=maxf(1.,slot_right-slot_left)
+    var need:=ceilf(icon_w+AUDITION_SEP+label_w+margins+4.)
+    if label_w>0. and need<=max_w:
+        audition.text=texts[1] if playing else texts[0]
+        C.skin(audition,"selected" if playing else "secondary")
+        audition.icon=pause if playing else vol
+        audition.icon_alignment=HORIZONTAL_ALIGNMENT_LEFT
+        audition.alignment=HORIZONTAL_ALIGNMENT_CENTER
+        audition.add_theme_constant_override("h_separation",AUDITION_SEP)
+        audition.size.x=minf(max_w,maxf(need,64.))
+        audition.position=Vector2(slot_left,55.)
+    else:
+        audition.text=""
+        C.skin(audition,"selected" if playing else "secondary")
+        audition.icon=pause if playing else vol
+        audition.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
+        audition.alignment=HORIZONTAL_ALIGNMENT_CENTER
+        audition.add_theme_constant_override("h_separation",AUDITION_SEP)
+        audition.size.x=minf(max_w,maxf(42.,icon_w+24.))
+        audition.position=Vector2(slot_left+maxf(0.,(max_w-audition.size.x)*.5),55.)
+    audition.size.y=42.
+    audition.tooltip_text=_audition_tip(playing,texts)
+
+func _place_sample_label()->void:
+    if not is_instance_valid(sample_label) or not is_instance_valid(model_view):return
+    var limit_y:=model_view.size.y-6.
+    if is_instance_valid(bar) and bar.visible and bar.is_inside_tree():
+        limit_y=minf(limit_y,bar.get_global_rect().position.y-model_view.get_global_rect().position.y-2.)
+    var h:=maxf(1.,minf(28.,limit_y-8.))
+    sample_label.position=Vector2(16.,minf(8.,maxf(0.,limit_y-h)))
+    sample_label.size=Vector2(maxf(1.,model_view.size.x-32.),h)
+    sample_label.text_overrun_behavior=TextServer.OVERRUN_TRIM_ELLIPSIS
+    sample_label.tooltip_text=sample_condition
+
 func _play_audio()->void:
+    if not is_instance_valid(sample_player) or not is_instance_valid(audition):return
     if sample_player.playing:
         _end_audio()
         return
     sample_player.play(0.)
-    C.skin(audition,"selected")
-    audition.text=BOOK.words("停止","停止","Stop") if audition.size.x>72. else ""
-    audition.icon=C.icon("pause")
-    sample_label.text=sample_condition
-    sample_label.show()
+    _style_audition(true)
+    if is_instance_valid(sample_label):
+        sample_label.text=sample_condition
+        sample_label.tooltip_text=sample_condition
+        _place_sample_label()
+        sample_label.show()
     if not is_in_group("engine_audition"):add_to_group("engine_audition")
 
 func _end_audio()->void:
     if is_in_group("engine_audition"):remove_from_group("engine_audition")
-    if not is_instance_valid(sample_player):return
-    sample_player.stop()
-    if not is_instance_valid(audition):return
-    C.skin(audition,"secondary")
-    audition.text=BOOK.words("试听","試聽","Listen") if audition.size.x>72. else ""
-    audition.icon=C.icon("volume--up")
+    if is_instance_valid(sample_player):sample_player.stop()
+    if is_instance_valid(audition):_style_audition(false)
     if is_instance_valid(sample_label):sample_label.hide()
 
 func _exit_tree()->void:
