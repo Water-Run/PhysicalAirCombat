@@ -228,6 +228,35 @@ void split_interval(){
           "nearby parallel paths were mistaken for a subdivision seam");
 }
 
+void sliding_budget(){
+    const Compaction law{3.e6,300.e6,.10};
+    auto run=[&](double speed,double depth,double phase){
+        Patch patch;
+        patch.impulse={speed>0.?-1.:0.,2.,0.};
+        patch.penetration=depth;
+        patch.fraction=phase;
+        const Vec initial{speed,-2.,0.};
+        const auto final=initial+patch.impulse*.5;
+        patch.measure(initial,final,{0.,1.,0.},law,.3,.001);
+        const auto removed=initial.squared()-final.squared(); // m/2 = 1 kg
+        check(std::abs(patch.material_work()+patch.friction_heat_j-removed)<1.e-10 &&
+              patch.friction_heat_j>=0. && patch.friction_heat_j<=patch.slide_j,
+              "sliding heat or crushing work double counted");
+        return patch;
+    };
+    const auto flat=run(50.,0.,0.),deep=run(50.,.03,0.),late=run(50.,0.,.5);
+    const auto straight=run(0.,0.,0.);
+    check(straight.friction_heat_j==0. && flat.material_work()>straight.material_work(),
+          "abrasion missing or applied at rest");
+    check(flat.friction_heat_j>.8*flat.slide_j && late.material_work()<flat.material_work() &&
+          deep.material_work()>flat.material_work() && deep.friction_heat_j==0.,
+          "tangent heating and bulk ploughing did not separate");
+    SurfaceWork readings;
+    readings.sample(Tail,flat);readings.sample(Tail,deep);
+    check(std::abs(readings.normal_j+readings.sliding_j-flat.dissipated-deep.dissipated)<1.e-9 &&
+          readings.friction_heat_j==flat.friction_heat_j,"scrape sound lost dissipated work");
+}
+
 void rolling_contact(){
     // Both centres of mass are stationary. The off-axis material patch
     // closes the gap through rotation during the sweep, not at either
@@ -467,6 +496,6 @@ void slide(){
 }
 }
 int main(){
-    try{retained_surfaces();changed_datum();tail_balance();free_rotation();bearing_balance();swept();thin_edge();split_interval();rolling_contact();worn_face();slope_contact();slide();}
+    try{retained_surfaces();changed_datum();tail_balance();free_rotation();bearing_balance();swept();thin_edge();split_interval();rolling_contact();worn_face();slope_contact();slide();sliding_budget();}
     catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
 }

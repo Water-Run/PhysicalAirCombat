@@ -44,7 +44,9 @@ struct Patch {
     double dissipated=0.;
     double slide_j=0.,slide_mps=0.,fraction=0.;
     double blade_work=0.;
-    void measure(Vec before,Vec after,Vec normal);
+    double friction_heat_j=0.; // part of slide_j, never an extra sink
+    void measure(Vec before,Vec after,Vec normal,Compaction law={},double depth=0.,double h=0.);
+    double material_work()const{return std::max(0.,dissipated-friction_heat_j-blade_work);}
 };
 
 // Passive counters at the physical step rate. A display or replay frame
@@ -54,9 +56,11 @@ struct SurfaceWork {
     double sliding_j=0.,normal_j=0.,speed_work=0.,peak_j=0.;
     int part=-1;
     Vec point{};
+    double friction_heat_j=0.;
     void sample(int id,const Patch& patch){
         if(patch.wet || patch.dissipated<=0.)return;
         sliding_j+=patch.slide_j;
+        friction_heat_j+=patch.friction_heat_j;
         normal_j+=patch.dissipated-patch.slide_j;
         speed_work+=patch.slide_mps*patch.slide_j;
         if(patch.dissipated>peak_j){

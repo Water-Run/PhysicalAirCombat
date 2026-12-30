@@ -274,6 +274,11 @@ struct Wheel {
 };
 
 struct FlightState {
+    bool strut_overload()const{
+        if(!wow || mass_kg<=0.)return false;
+        for(const auto& wheel:wheels)if(wheel.load_n>mass_kg*gravity)return true;
+        return false;
+    }
     double time = 0, latitude_deg = 0, longitude_deg = 0;
     double altitude_m = 0, agl_m = 0, ground_m = 0;
     double north_mps = 0, east_mps = 0, climb_mps = 0;

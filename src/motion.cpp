@@ -123,12 +123,26 @@ void airflow(Motion& body,Vec point,Vec area,Vec wind,double rho,double h){
                                     std::max(0.,-rel.dot(along))/body.inverse_mass(point,along)));
 }
 
-void Patch::measure(Vec before,Vec after,Vec normal){
+void Patch::measure(Vec before,Vec after,Vec normal,Compaction law,double depth,double h){
     const Vec mean=(before+after)*.5;
     const Vec tangent=mean-normal*mean.dot(normal);
     dissipated=std::max(0.,-impulse.dot(mean));
     slide_j=std::clamp(-impulse.dot(tangent),0.,dissipated);
     slide_mps=tangent.length();
+    friction_heat_j=0.;
+    const double support=impulse.dot(normal);
+    if(wet || slide_j<=0. || support<=0. || law.plateau_pa<=0.)return;
+    // Sliding over a nearly tangent skin heats the two faces. Archard
+    // wear V=k F_n s/H spends V times the plastic work density. Use
+    // H=3*yield, F_n s=J_n*mean slip speed, k a dry-contact game fit.
+    const double wear=std::min(slide_j,.001*support*slide_mps*law.stroke_fraction/3.);
+    // As the contact indents, more of the shear path ploughs through
+    // bulk stock. Use the actual normal work per force for the closure
+    // during the fraction of the step that was in contact.
+    const double closure=(dissipated-slide_j)*h*(1.-fraction)/support;
+    const double stroke=std::max(.001,law.stroke_fraction*depth);
+    const double gouging=saturate((penetration+closure)/stroke);
+    friction_heat_j=(slide_j-wear)*(1.-gouging);
 }
 
 Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double depth,double h,Compaction law){
@@ -207,7 +221,7 @@ Patch strike_floor(Motion& body,const Floor& floor,Vec local,double area,double 
         patch.impulse=n*j-axis*friction(j);
     }
     body.apply(local,patch.impulse);
-    patch.measure(v,body.point_velocity(local),n);
+    patch.measure(v,body.point_velocity(local),n,law,depth,h);
     return patch;
 }
 
@@ -227,7 +241,7 @@ Patch ground_contact(Motion& body,const Floor& floor,Structure& structure,const 
     const auto v=body.point_velocity(local);
     patch.impulse*=structure.contact_limit(id,local,body.basis.body(patch.impulse)/h,reactions.at(id-Pylon0));
     body.apply(local,patch.impulse);
-    patch.measure(v,body.point_velocity(local),floor.normal);
+    patch.measure(v,body.point_velocity(local),floor.normal,law,cell.depth,h);
     return patch;
 }
 

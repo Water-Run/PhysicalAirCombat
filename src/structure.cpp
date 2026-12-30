@@ -1239,7 +1239,10 @@ void Structure::solve(double elapsed,bool free_body,const FlightState& flight) {
     const double radius=.5*std::max(spec_.span_m,spec_.length_m);
     const Vec omega{flight.q_rad_s,-flight.r_rad_s,-flight.p_rad_s};
     const bool rapid_rotation=omega.squared()*radius>spec_.limit_g*gravity;
-    const double rate=rapid_rotation?1440.:awake?480.:stressed?360.:180.;
+    // Resolve a concentrated strut impulse before plastic slip destroys
+    // its remaining ties. This changes the time resolution only, never
+    // the load, the joint capacity or the energy available to the impact.
+    const double rate=rapid_rotation || flight.strut_overload()?1440.:awake?480.:stressed?360.:180.;
     const int substeps=std::clamp(int(std::ceil(rate*elapsed-1.e-9)),1,48);
     const int iterations=awake?8:4;
     const double h=elapsed/substeps,inv_h2=1./(h*h);

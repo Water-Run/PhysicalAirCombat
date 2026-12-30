@@ -87,11 +87,11 @@ TestConditions::Path TestConditions::path(const Airframe& own) const {
 // Use the same hanging bogies, tyre offsets and leg geometry as the
 // contact solver. Body axes are right/up/aft. Roll changes which side
 // is lowest, while pitch changes the limiting axle within each truck.
-static double touchdown_height(const Mission& m){
-    const auto& spec=airframe(m.aircraft);
-    const Frame attitude(0.,m.test.pitch,m.test.bank);
+static double lowest_tyre(const Airframe& spec,const Frame& attitude,
+                          Vec normal={0.,1.,0.},const AircraftSlot* aircraft=nullptr){
     double lowest=0.;
     for(int i=0;i<spec.leg_count;++i){
+        if(aircraft && (aircraft->leg_travel[i]<=.99 || aircraft->structure.part(gear_part(i)).detached))continue;
         const auto* leg=gear_leg(spec.id,i);
         if(!leg || !leg->transverse_count){
             // Legacy tricycles use the uncompressed ground reactions
@@ -99,7 +99,7 @@ static double touchdown_height(const Mission& m){
             if(i>2)continue;
             const double offset=i==0?0.:i==1?-spec.main_y_m:spec.main_y_m;
             const Vec contact{offset,-spec.gear_height_m,i==0?spec.nose_x_m:spec.main_x_m};
-            lowest=std::min(lowest,attitude.world(contact).y);
+            lowest=std::min(lowest,attitude.world(contact).dot(normal));
             continue;
         }
         const auto pose=gear_pose(spec,i,1.,0.);
@@ -107,10 +107,15 @@ static double touchdown_height(const Mission& m){
             const auto center=pose.axle(*leg,axle);
             for(int tyre=0;tyre<leg->transverse_count;++tyre){
                 const auto contact=center+Vec{tyre_offset(*leg,tyre),-leg->radius,0.};
-                lowest=std::min(lowest,attitude.world(contact).y);
+                lowest=std::min(lowest,attitude.world(contact).dot(normal));
             }
         }
     }
+    return lowest;
+}
+
+static double touchdown_height(const Mission& m){
+    const double lowest=lowest_tyre(airframe(m.aircraft),Frame(0.,m.test.pitch,m.test.bank));
     if(lowest>=0.)throw std::invalid_argument("Missing landing gear for touchdown");
     return .55-lowest;
 }
@@ -802,6 +807,19 @@ void World::separate(AircraftSlot& a,double fraction) {
     }
 }
 
+// A skin contact can precede main-wheel touchdown or coexist with a
+// compressed suspension. Keep that suspension in its own solver as
+// long as a connected, downlocked leg can transmit a normal reaction.
+static bool rolling_support(const AircraftSlot& a,Vec normal){
+    const auto up=a.frame().up;
+    for(int i=0;i<a.spec.leg_count;++i){
+        const auto& member=a.structure.part(gear_part(i));
+        if(!member.active || member.detached || a.leg_travel[i]<=.99)continue;
+        if(a.flight.wheels[i].load_n>0. || up.dot(normal)>0.)return true;
+    }
+    return false;
+}
+
 void World::examine_ground(AircraftSlot& a,const FlightState& old){
     auto& f=a.flight;
     a.water_contact=false;
@@ -821,7 +839,7 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         a.water_contact=a.water.contact;
         if(!a.water_contact)return;
         a.wheels=false;
-        if(!previously_in_water && tick-a.last_scrape>std::max(1,int(std::round(.17*hz)))){
+        if(!previously_in_water && (a.last_scrape<0 || tick-a.last_scrape>std::max(1,int(std::round(.17*hz))))){
             a.previous_sink=std::max(0.,-old.climb_mps);
             record("water",a,-1,a.water.first,a.previous_sink);
             history.back().deposited=std::max(0.,a.water.crush_work-previous_work);
@@ -838,11 +856,15 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         return;
     }
     const double sink=std::max(0.,-old.climb_mps);
-    if(f.wow && !a.wheels && !surface.water) {
+    if(f.wow && !a.wheels) {
         a.wheels=true; a.previous_sink=sink;
-        const double gap_old=std::max(0.,old.agl_m-a.spec.gear_height_m);
-        const double drop=std::max(1.e-4,old.agl_m-f.agl_m);
-        const double sub_f=std::clamp(gap_old/drop,0.,1.);
+        const auto clearance=[&](const FlightState& state){
+            const Frame attitude(state.heading_deg,state.pitch_deg,state.roll_deg);
+            return state.agl_m*surface.normal.y+lowest_tyre(a.spec,attitude,surface.normal,&a);
+        };
+        const double gap_old=std::max(0.,clearance(old));
+        const double drop=gap_old-clearance(f);
+        const double sub_f=drop>0.?saturate(gap_old/drop):1.;
         record("touchdown",a,-1,-1,sink,Weapon::none,{},sub_f);
         // JSBSim computes spring, damping, friction and contact impulses.
         // The structural solver already receives each actual wheel force.
@@ -873,17 +895,18 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
             const auto force=patch.impulse.length();
             if(force<1.e-4)continue;
             const Vec local=body.basis.body(patch.impulse);
-            a.surface_work.sample(part,patch);
             if(cell.rotor>=0)a.dynamics.propeller_contact(cell.rotor,f.engines[cell.rotor].shaft_rpm,
                                                          a.structure.propeller_load(cell.rotor));
             const double prior=section.opened_m2;
             a.dynamics.impulse(arm,local);
             a.structure.crush(part,arm,local,.134+.05*section.half.length(),
-                              patch.dissipated-patch.blade_work,cell.interval,cell.panel,cell.bearing_cell);
-            a.absorb(part,arm,local,patch.dissipated);
+                              patch.material_work(),cell.interval,cell.panel,cell.bearing_cell);
+            a.ground_load(part,patch,local);
             work[part]+=patch.dissipated;
             opened[part]+=std::max(0.,section.opened_m2-prior);
-            if(force>peak){peak=force;first=part;strongest=arm;contact_fraction=patch.fraction;}
+            if(first<0 || patch.fraction<contact_fraction || (patch.fraction==contact_fraction && force>peak)){
+                peak=force;first=part;strongest=arm;contact_fraction=patch.fraction;
+            }
             bearing|=part==Keel || part==Nose || part==Tail ||
                      ((part==MotorL || part==MotorR) && section.parent==Keel);
         }
@@ -897,12 +920,13 @@ void World::examine_ground(AircraftSlot& a,const FlightState& old){
         for(int id=0;id<part_count;++id)
             history.back().account(id,work[id],opened[id]);
     };
-    if(bearing) {
-        // A fuselage supported by skin rather than struts now needs the
-        // multi-contact body integrator. No prescribed pitch, roll or bounce.
+    if(bearing && !rolling_support(a,surface.normal)) {
+        // With no remaining tyre support, the residual integrator handles
+        // sliding on the fuselage. Structural loss is checked independently
+        // in separate(), even with intact struts.
         a.enter_wreck(End::wreck);
         report("impact",sink);
-    }else if(tick-a.last_scrape>std::max(1,int(std::round(.20*hz)))) {
+    }else if(a.last_scrape<0 || tick-a.last_scrape>std::max(1,int(std::round(.20*hz)))) {
         double energy=0.;
         for(double joules:work)energy+=joules;
         report("scrape",energy);
@@ -917,7 +941,7 @@ void World::advance_actor(AircraftSlot& a,const LoadStep& staged){
         const double sink=-a.flight.climb_mps;
         const double before_work=a.contact_energy;
         a.advance_free_body(ground,mission);
-        if(!on_surface && a.flight.wow && tick-a.last_scrape>std::max(1,int(std::round(.27*hz)))) {
+        if(!on_surface && a.flight.wow && (a.last_scrape<0 || tick-a.last_scrape>std::max(1,int(std::round(.27*hz))))) {
             const bool measured=!a.water_contact && a.surface_work.peak_j>0.;
             const auto part=measured?a.surface_work.part:a.impact_part;
             const auto point=measured?a.surface_work.point:a.impact_site;
@@ -1698,6 +1722,21 @@ void World::step(FrameJobs<3>* jobs){
     // Resolve connectivity and the change of mass centre on that same
     // time scale, before a large spinning section can leave as one batch.
     for(const auto& item:slots){
+        // An old, coarse tick can span the initial pressure pulse. Refine
+        // a landing when its swept travel exceeds one eighth of nominal
+        // strut compression, or a single leg carries more than total weight.
+        // Resting on the tyres by itself does not trigger extra motion steps.
+        if(hz<480 && item->alive() && item->flight.agl_m<item->spec.length_m &&
+           rolling_support(*item,{0.,1.,0.})){
+            const auto& f=item->flight;
+            const auto& spec=item->spec;
+            const double extent=.5*std::max(spec.span_m,spec.length_m);
+            const double travel=step_dt*(std::abs(f.climb_mps)+extent*Motion::flight(f).omega.length());
+            const bool crossing=travel>.125*spec.reference_compression_m &&
+                f.agl_m+lowest_tyre(spec,item->frame())<=travel+spec.reference_compression_m;
+            if(crossing || f.strut_overload())
+                intervals=std::max(intervals,int(std::ceil(480.*step_dt-1.e-9)));
+        }
         if(item->end!=End::wreck || !item->flight.wow)continue;
         const auto body=Motion::flight(item->flight);
         const auto size=item->structure.part(Keel).half;

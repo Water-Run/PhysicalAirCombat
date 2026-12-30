@@ -589,6 +589,14 @@ void AircraftSlot::enter_wreck(End why) {
     }
 }
 
+void AircraftSlot::ground_load(int part,const Patch& patch,Vec local_impulse){
+    // Total contact work drives the recorder and scrape source. Only
+    // the mechanical portion can load the airframe, equipment and crew.
+    surface_work.sample(part,patch);
+    contact_energy+=patch.friction_heat_j;
+    absorb(part,patch.point,local_impulse,patch.dissipated-patch.friction_heat_j);
+}
+
 void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
     if(!(joules>0.) || !std::isfinite(joules))return;
     if(pylon(part)){
@@ -731,14 +739,13 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                     const double impulse=contact.impulse.length();
                     if(impulse>1.e-7){
                         const auto impulse_body=body.basis.body(contact.impulse);
-                        surface_work.sample(id,contact);
-                        absorb(id,local,impulse_body,contact.dissipated);
+                        ground_load(id,contact,impulse_body);
                         // A sliding wreck still has a deformable skin.
                         // Do not average contacts from opposite ends into
                         // a single blow at the centre of the named part.
                         const double radius=std::clamp(std::sqrt(cell.area)*.36,.062,.42);
                         const double before=p.mass;
-                        structure.crush(id,local,impulse_body,radius,contact.dissipated-contact.blade_work,
+                        structure.crush(id,local,impulse_body,radius,contact.material_work(),
                                         cell.interval,cell.panel,cell.bearing_cell);
                         remesh|=p.mass!=before || p.detached || contact.blade_work>0.;
                         grounded=true;

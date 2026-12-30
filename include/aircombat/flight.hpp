@@ -410,6 +410,7 @@ struct AircraftSlot {
     void steer(const Mission& mission,Terrain& atlas);
     void enter_wreck(End why);
     void absorb(int part,Vec point,Vec local_normal,double joules);
+    void ground_load(int part,const Patch&,Vec local_impulse);
     void advance_free_body(Terrain&,const Mission&);
     void interact_water(Motion&,const Floor&,const std::vector<SkinCell>&,double h,bool live);
     DamageEffects failures() const;
