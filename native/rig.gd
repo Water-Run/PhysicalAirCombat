@@ -8,6 +8,7 @@ const REAR_VIEW = preload("res://mirrors.gd")
 const PILOT_VIEW = preload("res://panel.gd")
 const GLASS=preload("res://shaders/glass.gdshader")
 const SKIN=preload("res://shaders/skin.gdshader")
+const TAIL_PROFILES=preload("res://tail_profiles.gd")
 const STATIC_MODES:=[0,5,6,4]
 const STATIC_ICONS:=["color-palette","layers","pressure","windy"]
 const MODES:=["标准","白模","几何面","热分布","气动载荷","透明结构","材料应力"]
@@ -377,6 +378,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false,mechanism:=false) -> voi
             if (part>=13 and part<=15) or part>=35:
                 coat.set_shader_parameter("rigid_link",true)
             coat.set_shader_parameter("under_skin",node.get_meta("inside_part",false))
+            if part>=9 and part<=12:TAIL_PROFILES.bind(coat,id,part)
             coat.set_shader_parameter("skeleton",skeleton)
             materials.append(coat)
             node.set_surface_override_material(0,coat)

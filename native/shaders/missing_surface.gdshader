@@ -39,9 +39,10 @@ void fragment(){
     }
     if(!missing){
         float backing=0.;
-        if(count>0 && has_wing_sheet(member)){
+        if(tail_count>1)missing=removed_surface(location,member,true,0,damage);
+        if(!missing && count>0 && (tail_count>1 || has_wing_sheet(member))){
             if(!FRONT_FACING || !sheet_peeled(location,member,count,damage,backing))discard;
-        }else if(!removed_surface(location,member,rib_count==0,count,damage))discard;
+        }else if(!missing && !removed_surface(location,member,rib_count==0,count,damage))discard;
     }
     ALBEDO=vec3(1.);
 }

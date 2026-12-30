@@ -23,6 +23,11 @@ var state:Dictionary
 var selected:=-1
 var reference_stage:SubViewport
 var reference_camera:Camera3D
+var diagram:TextureRect
+var outlines:Array=[]
+var outline_members:Dictionary={}
+var projections:Dictionary={}
+var selected_component:=-1
 var surfaces:Array=[]
 var yaw:=-.911
 var elev:=.64
@@ -263,6 +268,81 @@ static func icon(ui:Control,profiles:Array,parts:Dictionary,n:int,rect:Rect2)->v
     tex.material=fill
     C.place(ui,tex,rect.position.x,rect.position.y,rect.size.x,rect.size.y)
 
+# The two small views look into the same already posed worlds as the
+# detailed inspection. Their fixed cameras redraw only when a snapshot
+# or selection changes. No GPU readback, extra rig, or per-frame render.
+func _project(source:SubViewport,top:bool)->SubViewport:
+    var bounds:Array=mesh.asset.get_meta("extent")
+    var lo:=RIG.vec(bounds[0])
+    var hi:=RIG.vec(bounds[1])
+    var span:float=hi.x-lo.x if top else hi.y-lo.y
+    var midpoint:=(hi+lo)*.5
+    var width:=length_*1.05
+    var output:=SubViewport.new()
+    output.world_3d=source.find_world_3d()
+    output.transparent_bg=true
+    output.size=Vector2i(360,maxi(48,ceili((span+length_*.05)*360./width)))
+    output.render_target_update_mode=SubViewport.UPDATE_ONCE
+    add_child(output)
+    var eye:=Camera3D.new()
+    output.add_child(eye)
+    eye.keep_aspect=Camera3D.KEEP_WIDTH
+    eye.set_orthogonal(width,.01,length_*6.)
+    # Aircraft -Z points left. From above, right/starboard is screen up.
+    var direction:=Vector3.UP if top else Vector3.LEFT
+    eye.look_at_from_position(midpoint+direction*length_*2.,midpoint,Vector3.RIGHT if top else Vector3.UP)
+    eye.current=true
+    return output
+
+func projection(ui:Control,top:bool,rect:Rect2)->void:
+    if not projections.has(top):
+        var pair:=[_project(stage,top)]
+        if reference_stage!=null:pair.append(_project(reference_stage,top))
+        projections[top]=pair
+    var targets:Array=projections[top]
+    for i in targets.size():
+        var tex:=TextureRect.new()
+        tex.name="Damage"+("Top" if top else "Side")+("Outline" if i else "")
+        tex.texture=targets[i].get_texture()
+        tex.tooltip_text="俯视 · 机头向左" if top else "侧视"
+        tex.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
+        tex.stretch_mode=TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+        tex.mouse_filter=Control.MOUSE_FILTER_IGNORE
+        if i:tex.material=diagram.material
+        C.place(ui,tex,rect.position.x,rect.position.y,rect.size.x,rect.size.y)
+
+func _redraw_projections()->void:
+    for pair in projections.values():
+        for view in pair:view.render_target_update_mode=SubViewport.UPDATE_ONCE
+
+func refresh(snapshot:Dictionary,parts:Dictionary,values:PackedFloat32Array)->void:
+    state=snapshot
+    inventory=parts
+    mesh.restore_structure()
+    mesh.load_field(values)
+    mesh.pose(state.own,state.state.time,state.state)
+    for node in mesh.internal:node.show()
+    for jet in mesh.emitters:jet.frame.hide()
+    if _missing_members()!=outline_members:
+        for pair in projections.values():
+            for view in pair:view.queue_free()
+        projections.clear()
+        if reference_stage!=null:
+            reference_stage.queue_free()
+            diagram.queue_free()
+            reference_stage=null
+            diagram=null
+        outlines.clear()
+        _detached_outline()
+        _position()
+    elif reference_stage!=null:
+        var inverse:=mesh.asset.global_transform.affine_inverse()
+        for pair in outlines:
+            if is_instance_valid(pair[0]):pair[1].transform=inverse*pair[0].global_transform
+        reference_stage.render_target_update_mode=SubViewport.UPDATE_ONCE
+    select(selected,selected_component)
+    _redraw_projections()
+
 func open(snapshot:Dictionary,parts:Dictionary,values:PackedFloat32Array,index:int)->void:
     state=snapshot
     inventory=parts
@@ -321,11 +401,9 @@ func open(snapshot:Dictionary,parts:Dictionary,values:PackedFloat32Array,index:i
     select(index)
     _position()
 
-func _detached_outline()->void:
-    if int(state.own.end)==6:return
-    var material:=StandardMaterial3D.new()
-    material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
-    material.cull_mode=BaseMaterial3D.CULL_DISABLED
+func _missing_members()->Dictionary:
+    var members:={}
+    if int(state.own.end)==6:return members
     for id in inventory:
         if id<0 or id>=mesh.parts.size() or mesh.parts[id]==null:continue
         var removed:bool=inventory[id].get("detached",false)
@@ -334,6 +412,18 @@ func _detached_outline()->void:
         var wing:bool=id in [3,4,5,6]
         if not removed and (not mesh.active_field or id>=24):continue
         if not removed and not wing and inventory[id].get("lostSkin",0.)<=0. and inventory[id].get("openedM2",0.)<=0.:continue
+        members[id]=removed
+    return members
+
+func _detached_outline()->void:
+    outline_members=_missing_members()
+    if outline_members.is_empty():return
+    var material:=StandardMaterial3D.new()
+    material.shading_mode=BaseMaterial3D.SHADING_MODE_UNSHADED
+    material.cull_mode=BaseMaterial3D.CULL_DISABLED
+    for id in outline_members:
+        var wing:bool=id in [3,4,5,6]
+        var removed:bool=outline_members[id]
         if reference_stage==null:
             reference_stage=SubViewport.new()
             reference_stage.own_world_3d=true
@@ -345,8 +435,8 @@ func _detached_outline()->void:
             reference_camera.current=true
             reference_stage.add_child(reference_camera)
         var source:Node3D=mesh.parts[id]
-        # The original local mesh, without any displacement textures or
-        # pickable proxies. The auxiliary camera renders just a depth mask.
+        # Keep the posed outline independent of the material coordinates.
+        # The auxiliary cameras render only the missing-surface mask.
         for child in source.find_children("*","MeshInstance3D",true,false):
             if child.get_meta("inside_part",false) or child.get_meta("part",id)!=id:continue
             if child.mesh==null or child.get_parent().get_meta("label","")=="plume":continue
@@ -360,7 +450,15 @@ func _detached_outline()->void:
                 mask.shader=preload("res://shaders/missing_surface.gdshader")
                 mask.set_shader_parameter("skeleton",mesh.skeleton)
                 mask.set_shader_parameter("member",id)
-                mask.set_shader_parameter("reference",Projection(shell.transform))
+                # The display pose can include a deflected rudder, flap or
+                # elevator. The material field addresses the original mesh.
+                var reference:=Projection(shell.transform)
+                var source_material:=child.get_surface_override_material(0) as ShaderMaterial
+                if source_material!=null:
+                    var rest=source_material.get_shader_parameter("reference")
+                    if rest is Projection:reference=rest
+                mask.set_shader_parameter("reference",reference)
+                if id>=9 and id<=12:RIG.TAIL_PROFILES.bind(mask,mesh.id,id)
                 if wing and mesh.rib_stations.size()>=2:
                     var ribs:Array=mesh.rib_stations
                     var table:=PackedVector4Array()
@@ -372,8 +470,9 @@ func _detached_outline()->void:
                 shell.material_override=mask
             shell.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
             reference_stage.add_child(shell)
+            outlines.append([child,shell])
     if reference_stage==null:return
-    var diagram:=TextureRect.new()
+    diagram=TextureRect.new()
     C.full(self,diagram)
     diagram.expand_mode=TextureRect.EXPAND_IGNORE_SIZE
     diagram.texture=reference_stage.get_texture()
@@ -466,7 +565,9 @@ func _surfaces(node:Node3D,parent_part:int,inside:bool,component:=-1)->void:
         if child is Node3D:_surfaces(child,part,inner,component)
 
 func select(index:int,component:=-1)->void:
+    if index!=selected or component!=selected_component:_redraw_projections()
     selected=index
+    selected_component=component
     for item in surfaces:
         var part:int=item.part
         var status:Dictionary=inventory.get(part,{})

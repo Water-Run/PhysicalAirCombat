@@ -313,6 +313,99 @@ double Structure::crush_solid(int id,Vec hit,double radius,double work,Vec impul
     return spent;
 }
 
+namespace {
+using StockMask=std::array<bool,MaterialGrid::size>;
+
+// Bracket each small loft patch in grid coordinates. Sampling only
+// the vertices misses thin stock crossing a cell between two samples.
+struct PatchCells {
+    int x0=MaterialGrid::length,x1=-1,y0=MaterialGrid::across,y1=-1,z0=MaterialGrid::across,z1=-1;
+    void grow(int cell){
+        x0=std::min(x0,cell/16);x1=std::max(x1,cell/16);
+        y0=std::min(y0,cell/4%4);y1=std::max(y1,cell/4%4);
+        z0=std::min(z0,cell%4);z1=std::max(z1,cell%4);
+    }
+    void mark(const MaterialGrid& grid,StockMask& filled)const{
+        for(int x=x0;x<=x1;++x)for(int y=y0;y<=y1;++y)for(int z=z0;z<=z1;++z){
+            const int cell=MaterialGrid::index(x,y,z);
+            if(grid.strain[cell]<1.f)filled[cell]=true;
+        }
+    }
+};
+
+// Tapered and swept plates do not fill the rectangular damage grid.
+// An empty corner of that box cannot connect a separated trailing edge
+// to its bearings. Test solid stock through the depth of the loft. A
+// perforation of just the facing does not remove the bridge underneath.
+StockMask loose_plate(const Structure& s,int id){
+    StockMask result{};
+    const auto& part=s.part(id);
+    const auto shell=ShellProfile::lookup(s.spec(),id);
+    if(!shell || shell.rows.size()<2 || shell.axis==ShellProfile::Body)return result;
+    const auto& parent=s.part(part.parent);
+    if(parent.detached)return result;
+    const auto& grid=s.volume(id);
+    const auto& seat=s.volume(part.parent);
+    StockMask filled{},fastened{},surface{};
+    const int longitudinal=MaterialGrid::axis(part.half);
+    const int chord=longitudinal==2?MaterialGrid::length:MaterialGrid::across;
+    const bool upright=shell.axis==ShellProfile::Upright;
+    const double dy=(upright?part.half.y:part.half.x)/
+        (longitudinal==(upright?1:0)?MaterialGrid::length:MaterialGrid::across);
+    const double dz=part.half.z/chord;
+    // Resolve both halves of a cell. Use the profile rings of the
+    // collision loft to locate both the exposed faces and the root.
+    for(size_t i=1;i<shell.rows.size();++i){
+        const auto& a=shell.rows[i-1];const auto& b=shell.rows[i];
+        const double steps=std::max({(b.station-a.station)/dy,std::abs(b.high-a.high)/dz,
+            std::abs(b.low-a.low)/dz});
+        const int cuts=std::max(1,int(std::ceil(steps)));
+        std::array<Vec,2> prev_a{},prev_b{};
+        for(int j=0;j<=2*chord;++j){
+            const double u=double(j)/chord-1.;
+            const Vec a0=shell.point(a,u,0.),b0=shell.point(b,u,0.);
+            const Vec da=shell.point(a,u,1.)-a0,db=shell.point(b,u,1.)-b0;
+            if(j)for(int k=0;k<cuts;++k){
+                PatchCells patch;
+                for(int l=k;l<=k+1;++l){
+                    const double t=double(l)/cuts;
+                    for(int face=0;face<2;++face){
+                        const auto mid=a0+(b0-a0)*t;
+                        const auto half=da+(db-da)*t;
+                        const auto here=MaterialGrid::at(part,mid+(face?half:-half));
+                        const auto prev=MaterialGrid::at(part,prev_a[face]+(prev_b[face]-prev_a[face])*t);
+                        patch.grow(here);patch.grow(prev);
+                        surface[here]=surface[prev]=true;
+                    }
+                }
+                patch.mark(grid,filled);
+            }
+            prev_a={a0-da,a0+da};
+            prev_b={b0-db,b0+db};
+            if(i==1)for(int v=-MaterialGrid::across;v<=MaterialGrid::across;++v){
+                const auto point=a0+da*(double(v)/MaterialGrid::across);
+                const int cell=MaterialGrid::at(part,point);
+                if(grid.strain[cell]>=1.f)continue;
+                filled[cell]=true;
+                if(seat.strain[MaterialGrid::at(parent,point)]<1.f)fastened[cell]=true;
+            }
+        }
+    }
+    const auto group=components<4,4,12>(filled);
+    StockMask anchored{},exposed{};
+    bool connected=false;
+    for(int i=0;i<MaterialGrid::size;++i)if(group[i]>=0){
+        if(fastened[i])anchored[group[i]]=connected=true;
+        if(surface[i])exposed[group[i]]=true;
+    }
+    // Loss of the entire attachment is handled by the ordinary fastener
+    // solver, retaining the plate as one assembly if its ties let go.
+    if(connected)for(int i=0;i<MaterialGrid::size;++i)
+        result[i]=group[i]>=0 && exposed[group[i]] && !anchored[group[i]];
+    return result;
+}
+}
+
 void Structure::shed_solid(int id,const std::array<bool,MaterialGrid::size>& torn,
                            double spent,double kg,double joules,Vec axis,double cut){
     auto& p=parts_[id];
@@ -340,13 +433,20 @@ void Structure::shed_solid(int id,const std::array<bool,MaterialGrid::size>& tor
             if((a.dot(axis)>cut)!=(b.dot(axis)>cut))fracture(c);
         }
     }
+    const bool plate=!split && id>=StabL && id<=FinR;
+    if(plate){
+        distal=loose_plate(*this,id);
+        for(int i=0;i<count;++i)if(distal[i])intact[i]=false;
+    }
     auto labels=components<4,4,12>(intact);
-    if(split){
+    if(split || plate){
         const auto other=components<4,4,12>(distal);
         for(int i=0;i<count;++i)if(distal[i])labels[i]=other[i];
     }
     const auto attach=[&](Vec q){
-        const int group=labels[MaterialGrid::at(p,q)];
+        const int tile=MaterialGrid::at(p,q);
+        if(plate && distal[tile])return;
+        const int group=labels[tile];
         if(group>=0)supported[group]=true;
     };
     if(id==Keel){
@@ -376,7 +476,7 @@ void Structure::shed_solid(int id,const std::array<bool,MaterialGrid::size>& tor
         const int group=labels[i];
         if(!torn[i] && (group<0 || supported[group]))continue;
         auto& loss=skin_loss_.emplace_back(SkinLoss{id,material_point(id,center(i)),cell_half,kg,0.});
-        if(group>=0 && members[group]>1){
+        if(group>=0 && (members[group]>1 || (plate && distal[i]))){
             if(group==i)first_loss[group]=int(skin_loss_.size())-1;
             backing[i]=int(skin_loss_.size())-1;
             loss.island=first_loss[group];
@@ -464,7 +564,19 @@ void Structure::shed_solid(int id,const std::array<bool,MaterialGrid::size>& tor
             for(int i=0;i<=12;++i)for(double v:{-.8,0.,.8})
                 seated|=holds(shell.point(foot,(i-6)*.125,v));
         }
-        if(!seated)for(auto& c:links_)if(c.joint && c.part==child)fracture(c);
+        if(!seated){
+            for(auto& c:links_)if(c.joint && c.part==child)fracture(c);
+        }else if(id==carrier && child>=StabL && child<=FinR && volumes_[child].lost>0 &&
+                volumes_[child].lost<count && part.mass>0.){
+            // A root may have lost its backing to a fracture of its
+            // carrier after the last local impact on the plate.
+            const auto loose=loose_plate(*this,child);
+            if(std::any_of(loose.begin(),loose.end(),[](bool b){return b;})){
+                const double weight=part.mass/(count-volumes_[child].lost);
+                shed_solid(child,{},0.,weight,weight*section_material(spec_,child).specific_work()*
+                    compressive_fraction(child));
+            }
+        }
     }
     if(id==Tail || id==Keel){
         for(int m=0;m<spec_.engine_count;++m){

@@ -301,6 +301,58 @@ void rear_saddle(){
         balance(s,initial);
     }
 }
+
+// A swept trailing edge can be isolated by a notch in the plate and
+// another in its carrier. The nominal box still has a path through air.
+// Compare mirrored fixtures, either contact order and a surviving web.
+void tapered_plate(){
+    const auto& spec=airframe("B-52H");
+    for(int side:{0,1})for(bool carrier_first:{false,true})for(bool complete:{false,true}){
+        Structure s(spec);
+        const double initial=attached_mass(s);
+        const int id=StabL+side,root=side?0:3,adjacent=side?1:2;
+        const auto& grid=s.volume(id);
+        auto open=[&](int member,int row,int b,int c){
+            const auto& p=s.part(member);
+            const auto& box=s.volume(member);
+            const auto at=MaterialGrid::point(p,row+.5,b+.5,c+.5);
+            const auto tile=MaterialGrid::index(row,b,c);
+            const double pulse=.2*work(s,member)/(MaterialGrid::size-box.lost);
+            for(int pass=0;pass<15 && box.strain[tile]<1.f;++pass)
+                s.crush(member,at,{},.05,pulse);
+            test(box.strain[tile]>=1.f,"incomplete local test opening");
+        };
+        const auto backing=[&]{open(Tail,10,side?2:1,3);};
+        if(carrier_first)backing();
+        for(int c:{1,2})open(id,10,root,c);
+        open(id,11,adjacent,1);
+        const int tile=MaterialGrid::index(11,root,1);
+        test(grid.strain[tile]<1.f,"supported surface released before the second cut");
+        if(complete)open(id,11,adjacent,2);
+        if(!carrier_first){
+            test(grid.strain[tile]<1.f,"intact root failed to support the rear edge");
+            backing();
+        }
+        test(!s.part(id).detached && !s.part(Tail).detached && !s.volume(StabL+1-side).lost,
+             "local plate release removed the carrier or opposite stabilizer");
+        test((grid.strain[tile]>=1.f)==complete && (grid.strain[tile+1]>=1.f)==complete,
+             "swept plate bridged the empty corner of the material box");
+        double accounted=attached_mass(s),released=0.;
+        int group=-1,tiles=0;
+        for(const auto& loss:s.take_skin()){
+            accounted+=loss.mass;
+            if(loss.part!=id || loss.island<0)continue;
+            if(group<0)group=loss.island;
+            test(group==loss.island && (loss.tile==tile || loss.tile==tile+1),
+                 "support loss moved the wrong material to a loose plate");
+            ++tiles;released+=loss.mass;
+        }
+        for(const auto& piece:s.take_detached())accounted+=piece.mass;
+        test(tiles==(complete?2:0) && std::abs(initial-accounted)<1.e-6 &&
+             std::abs(released-tiles*s.part(id).mass/(MaterialGrid::size-grid.lost))<1.e-6,
+             "plate island mass or count mismatch");
+    }
+}
 void residual_shell(const char* name,int id,double low,double high){
     Structure s(airframe(name));
     const auto& p=s.part(id);
@@ -378,6 +430,7 @@ void residual_support(){
     wing_mounted_legs();
     trunnion();
     rear_saddle();
+    tapered_plate();
     residual_mount();
     severed_box();
     residual_shell("MiG-29A",Nose,5000.,25000.);

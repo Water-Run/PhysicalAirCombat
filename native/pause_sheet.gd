@@ -20,6 +20,7 @@ var swipe_start:=Vector2.ZERO
 var swipe_active:=false
 var page_arrows:Array[Button]=[]
 var model_view:VIEW
+var inspection:VIEW
 var info:Control
 var detail_choice:OptionButton
 var part_numbers:Array=[]
@@ -128,6 +129,9 @@ func build()->void:
         saved_offset=display.offset
         saved_span=display.span
     display=null
+    if is_instance_valid(model_view):
+        model_view.hide()
+        model_view.reparent(self,false)
     model_view=null
     battle=null
     if is_instance_valid(ui):
@@ -244,8 +248,6 @@ func sync(data:Dictionary)->void:
         if is_instance_valid(battle):_combat_readings()
         if is_instance_valid(networks):networks.sync(packet.state)
         if is_instance_valid(model_view):
-            model_view.inventory=parts
-            model_view.mesh.pose(packet.own,packet.state.time,packet.state)
             _select_part(detail,subpart)
 
 func _telemetry()->void:
@@ -289,8 +291,19 @@ func _snapshot()->void:
         var result:Variant=JSON.parse_string(scene.physical.exchange(JSON.stringify({"op":"inspection","slot":int(packet.slot)})))
         if result is Dictionary and result.get("ok",false):rows=result.members
     profiles=scene.ownship.asset.get_meta("profiles",[])
-    lattice=scene.ownship.last_lattice
+    # A replay seek may precede presentation of the next flight frame.
+    # Never borrow a newer aircraft's live field for the paused packet.
+    if packet.has("recorded_fields"):
+        lattice=packet.recorded_fields.get(int(packet.slot),PackedFloat32Array())
+    else:lattice=scene.ownship.last_lattice
     parts=VIEW.group_data(packet,rows)
+    if is_instance_valid(inspection):
+        if inspection.mesh.id!=packet.own.id or int(inspection.state.own.end)==6 or int(packet.own.end)==6:
+            inspection.queue_free()
+            inspection=null
+            model_view=null
+            if tab==1:call_deferred("build")
+        else:inspection.refresh(packet,parts,lattice)
     part_numbers=parts.keys()
     part_numbers.sort()
     part_numbers.push_front(-1)
@@ -377,7 +390,15 @@ func _overview()->void:
         C.label(btn,overview_name,9.,2.,w-37.,32.,16,C.contrast(VIEW.tint(verdict) if verdict.has("verdict") else VIEW.OK if part<0 else VIEW.tint(parts[part])),1)
         C.label(btn,"↗",w-31.,2.,26.,31.,17,C.MUTED)
         var height:=maxf(32.,h-144.)
-        if int(packet.own.end)!=6:
+        if int(packet.own.end)!=6 and not packet.own.get("damage",[]).is_empty():
+            var view:=_inspection()
+            if height>=w*.72:
+                view.projection(btn,true,Rect2(10.,34.,w-20.,height*.61))
+                view.projection(btn,false,Rect2(10.,34.+height*.63,w-20.,height*.37))
+            else:
+                view.projection(btn,true,Rect2(10.,34.,(w-23.)*.512,height))
+                view.projection(btn,false,Rect2(w*.55,36.,w*.4,height-4.))
+        elif int(packet.own.end)!=6:
             VIEW.icon(btn,profiles,parts,0,Rect2(10.,34.,(w-23.)*.512,height))
             VIEW.icon(btn,profiles,parts,1,Rect2(w*.55,36.,w*.4,height-4.))
         else:
@@ -445,16 +466,26 @@ func _jump_to(part:int)->void:
     quick=false
     build()
 
+func _inspection()->VIEW:
+    if not is_instance_valid(inspection):
+        inspection=VIEW.new()
+        inspection.hide()
+        add_child(inspection)
+        inspection.open(packet,parts,lattice,detail)
+        inspection.picked.connect(_select_part)
+    return inspection
+
 func _structure(x:float,y:float,w:float,h:float)->void:
     var b:=clampf(w*.31,306.,376.)
     var left:=w-b-15.
     C.divider(ui,x,y,left,h-45.,C.CANVAS)
     for i in 12:C.divider(ui,x+left*(i+.5)/12.,y,1.,h-45.,C.GRID)
     for i in 8:C.divider(ui,x,y+(h-45.)*(i+.5)/8.,left,1.,C.GRID)
-    model_view=VIEW.new()
-    C.place(ui,model_view,x,y,left,h-45.)
-    model_view.open(packet,parts,lattice,detail)
-    model_view.picked.connect(_select_part)
+    model_view=_inspection()
+    model_view.reparent(ui,false)
+    model_view.position=Vector2(x,y)
+    model_view.size=Vector2(left,h-45.)
+    model_view.show()
     var order:=VIEW.PALETTE
     var stride:=8 if left>=552. else 4
     for i in 8:

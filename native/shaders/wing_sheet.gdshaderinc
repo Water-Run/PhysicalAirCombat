@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Intact reference geometry and the live wing use exactly the same loss field.
+uniform int tail_count=0;
 vec2 sheet_sample(ivec2 index,int side){
     ivec2 cell=clamp(index,ivec2(0),ivec2(49,11));
     float strain=texelFetch(skeleton,cell+ivec2(0,36+12*side),0).a;
@@ -40,18 +41,41 @@ float beam_height(float x){
     return mix(a.w,b.w,(span-a.x)/max(.0001,b.x-a.x));
 }
 
+// The neutral line of a tailplane/canard is y(span). For a single or
+// canted twin fin it is x(height), mirrored about the aircraft centre.
+// Tails use the same storage as wing ribs, packing two stations per vec4.
+vec2 tail_station(int index){
+    vec4 pair=ribs[index>>1];
+    return (index&1)==0?pair.xy:pair.zw;
+}
+float facing_distance(vec3 p,int id){
+    if(tail_count<2)return p.y-beam_height(p.x);
+    float station=id<11?abs(p.x):p.y;
+    int lo=0;
+    int hi=tail_count-1;
+    for(int step_index=0;step_index<5;step_index++){
+        if(hi-lo<=1)break;
+        int middle=(lo+hi)>>1;
+        if(station<tail_station(middle).x)hi=middle;
+        else lo=middle;
+    }
+    vec2 a=tail_station(lo),b=tail_station(hi);
+    float mid=mix(a.y,b.y,clamp((station-a.x)/max(.00001,b.x-a.x),0.,1.));
+    return id<11?p.y-mid:p.x-(id==11?-mid:mid);
+}
+
 // A shear opening describes a loss of *one* facing. Propagating its
 // radius through the airfoil could erase both sheets around an intact
 // load-bearing spar. Through-loss already comes from sheet_contour().
 bool sheet_peeled(vec3 p,int id,int count,inout float damage,out float backing){
     backing=0.;
-    float height=p.y-beam_height(p.x);
+    float height=facing_distance(p,id);
     for(int k=0;k<count;k++){
         vec4 patch=texelFetch(skeleton,ivec2(50+k,36+id),0);
         float d=length(p-patch.xyz);
         if(d>=patch.w*1.52)continue;
         float edge=patch.w*(.86+.28*tear_noise(p*39.));
-        bool same=(height>=0.)==(patch.y>=beam_height(patch.x));
+        bool same=(height>=0.)==(facing_distance(patch.xyz,id)>=0.);
         if(same && d<edge)return true;
         float rim=1.-smoothstep(edge,edge+patch.w*.45,d);
         if(same)damage=max(damage,rim);

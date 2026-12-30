@@ -289,7 +289,11 @@ void fragment(){
         rupture=max(rupture,max(sheet.y,smoothstep(.12,.54,sheet.x)));
     }
     float backing=0.;
-    if(opening_count>0 && structure_active && has_wing_sheet(member)){
+    if(opening_count>0 && (tail_count>1 || (structure_active && has_wing_sheet(member)))){
+        // Unlike the main wing the tail still uses the volume cells.
+        // Nothing in the one-sided paint test can restore a lost cell.
+        if(tail_count>1 && structure_active && !detached_piece &&
+           removed_surface(location,member,true,0,rupture))discard;
         if(sheet_peeled(location,member,opening_count,rupture,backing))discard;
     }else if(removed_surface(location,member,structure_active && member>=0 && rib_count==0 && !detached_piece,opening_count,rupture))discard;
     vec4 ink=texture(paint,UV);
