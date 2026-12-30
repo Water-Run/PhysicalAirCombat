@@ -199,8 +199,12 @@ struct Dynamics::Impl {
             if((i>=3 && !detailed) || count<1 || count>max_tyres_per_leg)
                 throw std::runtime_error("Incomplete landing gear layout");
             supports[i]={detailed?leg:nullptr,contacts,count};
-            if(detailed && leg->stroke>0.){
-                const double share=(spec.dry_mass+.75*spec.fuel_capacity_kg)*leg->support.spring_share/count;
+            if(leg && leg->stroke>0.){
+                // Preserve the design load and contact arm of a single
+                // equivalent reaction on a conventional tricycle strut.
+                const double nose=spec.main_x_m/(spec.main_x_m-spec.nose_x_m);
+                const double fraction=detailed?leg->support.spring_share:(i?.5*(1.-nose):nose);
+                const double share=(spec.dry_mass+.75*spec.fuel_capacity_kg)*fraction/count;
                 for(int k=0;k<count;++k){
                     auto& patch=suspension[contacts+k];
                     patch.spring=Oleo(share,spec.reference_compression_m,
@@ -614,6 +618,15 @@ struct Dynamics::Impl {
                 const bool loaded=wheel->GetWOW() && wheel->GetCompLen()>0.;
                 leg={loaded?wheel->GetCompLen()*foot:0.,wheel->GetWheelRollVel()*foot,
                      loaded?std::abs(wheel->GetCompForce())*force:0.,loaded,wheel->GetSteerAngleDeg()*radians};
+                if(loaded && suspension[support.first].spring.bottom()>0.){
+                    const auto response=suspension[support.first].sample();
+                    leg.piston_m=response.piston_m;
+                    leg.tyre_m=response.tyre_m;
+                    leg.buffer_m=response.buffer_m;
+                    leg.elastic_j=response.elastic_j;
+                    leg.dissipation_w=response.dissipation_w;
+                    leg.buffer_n=response.buffer_n;
+                }
                 continue;
             }
             // Resolve individual reaction arms. A tilted truck can have

@@ -37,7 +37,11 @@
         "length": 2.46,
         "angle_deg": -88
       },
-      "leaves": []
+      "leaves": [],
+      "oleo": {
+        "stroke_m": 0.245,
+        "tyre_bar": 8.5
+      }
     },
     {
       "wheel": {
@@ -100,7 +104,11 @@
           "length": 1.38,
           "angle_deg": 82
         }
-      ]
+      ],
+      "oleo": {
+        "stroke_m": 0.33,
+        "tyre_bar": 11.5
+      }
     },
     {
       "wheel": {
@@ -163,7 +171,11 @@
           "length": 1.38,
           "angle_deg": 82
         }
-      ]
+      ],
+      "oleo": {
+        "stroke_m": 0.33,
+        "tyre_bar": 11.5
+      }
     }
   ]
 }

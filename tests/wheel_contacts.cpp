@@ -139,6 +139,44 @@ void neighbouring_sinks(Terrain& terrain){
     }
 }
 
+// Same touchdown and one second of opposite pedal inputs, with and
+// without braking. The pressure limit must act through the loaded tyre.
+void brake_rollout(Terrain& terrain){
+    for(int hz:{360,540})for(double pedal:{-1.,1.}){
+        double coast=0.,coast_load=0.;
+        for(double brake:{0.,1.}){
+            auto m=approach("MiG-29A",hz);
+            m.assist=true;m.assist_level=2;m.fuel=1.;
+            m.test.height=2.23;m.test.pitch=1.;m.test.sink=.8;m.test.speed=60.;m.test.power=.12;
+            World w("data/fdm",terrain,m);
+            auto& a=w.at(0);
+            const auto* fit=gear_leg(m.aircraft,0);
+            check(fit && fit->stroke>0.,"missing nose oleo");
+            double peak=0.,steer=0.,lever=0.,travel=0.;
+            for(int k=0;k<4*hz;++k){
+                a.input.touch.throttle=0.;
+                a.input.brakes=k>=hz?brake:0.;
+                a.input.touch.yaw=k>=2*hz && k<3*hz?pedal:0.;
+                w.step();
+                const auto& f=a.flight;
+                const auto& front=f.wheels[0];
+                peak=std::max(peak,front.load_n);
+                travel=std::max(travel,front.piston_m);
+                lever=std::max(lever,a.systems.state().controls.brake);
+                steer=std::max(steer,pedal*front.steer_rad);
+                check(std::abs(front.compression_m-front.piston_m-front.tyre_m-front.buffer_m)<1.e-6 &&
+                      front.piston_m<=fit->stroke+1.e-7,"strut exceeded travel or lost compression");
+                check(f.pitch_deg>-5. && std::abs(f.roll_deg)<5. && a.alive() && !a.structure.broken_links(),
+                      "rolling support lost during braking");
+            }
+            check(steer>0. && steer<radians && lever==brake,"missing or excessive ground control");
+            if(!brake){coast=a.flight.tas_mps;coast_load=peak;}
+            else check(a.flight.tas_mps<coast-5. && peak>coast_load && travel>=.99*fit->stroke,
+                       "braking did not load the nose strut");
+        }
+    }
+}
+
 void scrape(Terrain& terrain){
     for(int hz:{360,480,540,720}){
         auto m=approach("MiG-29A",hz);
@@ -304,6 +342,6 @@ int main(int argc,char** argv){
         if(argc>2 && std::string_view(argv[2])=="fleet")fleet(terrain,argc>3?std::stoi(argv[3]):540);
         else if(argc>2 && std::string_view(argv[2])=="cut")
             for(int row:{1,3,6,8})aft_section(terrain,argc>3?std::stoi(argv[3]):540,row);
-        else{bearing_motion();neighbouring_sinks(terrain);scrape(terrain);released_fittings(terrain);}
+        else{bearing_motion();neighbouring_sinks(terrain);scrape(terrain);brake_rollout(terrain);released_fittings(terrain);}
     }catch(const std::exception& ex){std::cerr<<ex.what()<<'\n';return 1;}
 }

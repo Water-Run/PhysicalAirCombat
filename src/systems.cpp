@@ -482,7 +482,14 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         const double drive=assisted_transport?
             (.205*feel*(target_g-g_base)+.14*error)*arm:
             (y_eff*.53+.068*error)*arm;
-        const double damping=(assisted_transport?1.05:.54)*damp_q;
+        const double pitch_scale=f.inertia_kg_m2[1]/
+            std::max(1.,f.qbar_pa*spec_.area_m2*spec_.plan.mean_chord*.291);
+        // The reaction time of a heavy aircraft at low dynamic head is
+        // longer than that of the fighter reference. Request an opposing
+        // *surface* deflection from pitch rate. The real servo limits,
+        // load response and pilot-operated stabilizer remain in the loop.
+        const double damping=assisted_transport?
+            std::clamp(pitch_scale/1.32,1.05*damp_q,5.0):.54*damp_q;
         const double raw_pitch=drive+pitch_integral_-f.q_rad_s*damping-aoa_push;
         // Conditional anti-windup: freeze the integrator when saturated or rate-limited
         // in the same direction as the tracking error, or when approaching the AoA stop.
@@ -490,7 +497,13 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
                          || (std::abs(a.pitch - raw_pitch) > .20 && (raw_pitch - a.pitch) * error > 0.)
                          || (in.limit_g && y >= 0. && error > 0. && f.nz > in.max_g - .05);
         if (actuation>.4 && margin>2. && !windup) {
-            pitch_integral_ = std::clamp(pitch_integral_ + error*.15*fixed_dt, -.175,.205);
+            // A low thrust line can require more sustained elevator
+            // than the old fighter integrator range. Do not consume the
+            // remaining column authority, or trim against a manual setting.
+            const double integral=assisted_transport?.425:.175;
+            const double trim_rate=assisted_transport?.245:.15;
+            pitch_integral_ = std::clamp(pitch_integral_+error*trim_rate*fixed_dt,
+                                        -integral,assisted_transport?integral:.205);
         }
         pitch=drive+pitch_integral_-f.q_rad_s*damping-aoa_push;
         // Schedule rudder authority with dynamic pressure. The pedals keep
@@ -568,14 +581,40 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
     // Metered control reversion with both hydraulic systems down.
     a.roll = approach(a.roll,norm(roll + trim.x + dmg.roll_jam), 4.25*actuation+.033);
     a.pitch = approach(a.pitch,norm(pitch + dmg.pitch_jam), 3.4*actuation+.028);
-    a.yaw = approach(a.yaw,norm(yaw + trim.z), 2.9*actuation+.03);
     // Steering follows rolling speed, not airspeed. A stationary aircraft
     // in a headwind retains full travel. The centring cam aligns the fork
     // when the nose strut is unloaded or begins retraction.
     const auto& nose=f.wheels[0];
     const double road_speed=std::hypot(f.north_mps,f.east_mps);
     const bool grounded=nose.down && nose.load_n>0. && in.gear_down && a.gear>.99;
-    const double demand=grounded?rudder*unit(1.1-road_speed/62.):0.;
+    double travel=unit(1.1-road_speed/62.);
+    if(grounded && f.mass_kg>0. && road_speed>0. && spec_.leg_count==3){
+        // A rolling wheel cannot follow a curve tighter than the loaded
+        // tyres can sustain. Reserve the force already used for braking
+        // at each main contact. Unassisted rudder input stays independent.
+        const auto* nose_leg=gear_leg(spec_.id,0);
+        const double lock=nose_leg && nose_leg->support.active()?nose_leg->support.steer:31.*rad;
+        const double wheelbase=spec_.main_x_m-spec_.nose_x_m;
+        if(lock>0. && wheelbase>0.){
+            double lateral=0.;
+            for(int i=0;i<spec_.leg_count;++i){
+                const int brake=brake_channel(spec_,i);
+                const double effort=brake<0?0.:unit(std::max(a.brake,a.pedal[brake]));
+                lateral+=.83*f.wheels[i].load_n*std::sqrt(1.-effort*effort);
+            }
+            const double angle=std::atan2(wheelbase*lateral,f.mass_kg*road_speed*road_speed);
+            travel=std::min(travel,angle/lock);
+            if(in.assist && state_.powered){
+                // On the runway the pedals request a turn. Use the
+                // measured yaw rate to damp lateral overshoot through
+                // the existing rudder servo while the nose is loaded.
+                const double turn=rudder*lateral/f.mass_kg;
+                yaw=norm((turn-road_speed*f.r_rad_s)/gravity);
+            }
+        }
+    }
+    const double demand=grounded?rudder*travel:0.;
+    a.yaw=approach(a.yaw,norm(yaw+trim.z),2.9*actuation+.03);
     a.steer=approach(a.steer,demand,grounded?2.8*actuation:3.6);
     const double gear_drive=unit((gear_pressure()-.14)/.66);
     const double effectiveness=.2+.8*gear_drive;

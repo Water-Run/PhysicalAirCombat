@@ -367,8 +367,11 @@ def load(path, fleet, *, with_records=False):
                 fail(path, f"legs {a} and {b} must be mirror images about the centre plane")
     bearings(path, data, records)
     if any(row["oleo"] for row in records):
-        if not all(row["oleo"] and row["support"] for row in records):
+        if not all(row["oleo"] for row in records):
             fail(path, "every tyre needs a registered pressure and strut when oleos are present")
+        if not records[0]["support"] and (len(records)!=3 or
+                any(r["bogie"] or r["wheel"]["axles"]!=1 for r in records)):
+            fail(path, "aggregate struts require an ordinary three-leg layout")
         reference=data.get("reference_compression_m",.112)
         if any(row["oleo"]["stroke_m"]<=reference for row in records):
             fail(path, "usable oleo stroke must exceed reference compression")
@@ -452,6 +455,15 @@ def generate(source):
                         extra+="}"
                         if (oleo:=record["oleo"]):
                             extra+=", "+fmt([oleo["stroke_m"],oleo["tyre_bar"]*1.e5])
+                elif record["oleo"]:
+                    # An aggregate contact represents all tyres on the
+                    # same axle. Their load is spread over their summed
+                    # tread width and each wheel has the same sagitta.
+                    oleo=record["oleo"]
+                    controls=row[14:]+[0.]*(17-len(row))
+                    extra=", {"+fmt(row[11:14])+"}, "+fmt(controls)+", {}, "
+                    extra+=fmt([wheel["width"]*wheel["count"]])+", 0., 0, 0., 1, 0., 0., 0., 0., 1., 0., {}, "
+                    extra+=fmt([oleo["stroke_m"],oleo["tyre_bar"]*1.e5])
                 elif any(row[14:]):
                     extra+=", "+fmt(row[14:])
                 out.append("        {{" + fmt(row[:3]) + "}, " + fmt(row[3:11]) + extra + "},")
