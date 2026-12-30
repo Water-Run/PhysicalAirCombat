@@ -247,7 +247,7 @@ struct Avionics {
     double sensor_cooling=0.;
     bool radar=false, lock_request=false, locked=false, armed=false, trigger=false, cannon=false;
     int selected=-1, track=-1, gun_rounds=300, flares=24, chaff=30, rack=0;
-    double scan=0, quality=0, seek_time=0, heat_signal=0, release_wait=0, gun_heat=0;
+    double scan=0,irst_angle=0,quality=0,seek_time=0,heat_signal=0,release_wait=0,gun_heat=0;
     double cursor_x=0,cursor_y=0;
     double seeker_azimuth=0, seeker_elevation=0, sight_azimuth=0,sight_elevation=0;
     double last_shot=-100, last_flare=-100, cooling=0;
@@ -409,6 +409,8 @@ struct AircraftSlot {
     std::array<double,max_engines> fan_phase{};
     std::array<double,max_engines> compressor_phase{};
     void advance_fans();
+    void advance_scanners();
+    double scanner_drive(bool infrared)const;
     void update_wheels();
     void condition_crew();
     std::optional<ModePanel> modes;
@@ -438,6 +440,8 @@ struct AircraftSlot {
     void command(std::string_view key,double value,bool apply=true);
 private:
     friend class World;
+    std::array<const Installation*,2> scanners_{};
+    std::array<double,2> scanner_phase_{};
     void advance_motion(const Mission& mission,Terrain& atlas);
     void resolve_structure();
 };

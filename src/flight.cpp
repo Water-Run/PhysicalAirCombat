@@ -53,7 +53,8 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
     if(pilot!=Control::computer && !modes) throw std::invalid_argument("AI-only seat");
     commands.assist=mission.assist || control==Control::computer;
     avionics.set_loadout(mission,spec);
-    avionics.irst=installation(spec.id,"irst")!=nullptr;
+    scanners_={installation(spec.id,"radar"),installation(spec.id,"irst")};
+    avionics.irst=scanners_[1]!=nullptr;
     avionics.sensor_cooling=avionics.irst&&start.hot?1.:0.;
     commands.stores_kg=avionics.weight();
     auto carried=avionics.suspended();
@@ -341,6 +342,35 @@ void AircraftSlot::update_gear(Actuators& a){
     for(int i=0;i<2;++i)if(!braking[i])a.pedal[i]=0.;
 }
 
+double AircraftSlot::scanner_drive(bool infrared)const{
+    const auto* site=scanners_[infrared];
+    const auto& power=systems.state();
+    if(!site || !power.powered || !(infrared?avionics.irst:avionics.radar))return 0.;
+    const auto& equipment=structure.effects();
+    const double health=infrared?equipment.infrared_health:equipment.radar_health;
+    if(health<=(infrared?.2:.16))return 0.;
+    const auto& carrier=structure.part(site->carrier);
+    if(!carrier.active || carrier.detached || structure.section_health(site->carrier)<=.28)return 0.;
+    // Approximate the motor support by the aft face of the installed
+    // assembly. A cut in the covering alone need not reach that bearing.
+    const Vec attachment=site->center+Vec{0.,0.,site->half.z};
+    const int bearing=MaterialGrid::at(carrier,attachment);
+    const double stock=1.-structure.volume(site->carrier).strain[bearing];
+    return saturate(power.bus_volts/28.)*std::min(stock,carrier.mount);
+}
+
+void AircraftSlot::advance_scanners(){
+    // Independently driven, braked cams. Power loss holds the last
+    // angle. Restoration continues there without advancing by downtime.
+    for(int i=0;i<2;++i){
+        auto& phase=scanner_phase_[i];
+        phase=std::remainder(phase+fixed_dt*Avionics::sweep_rad_s*scanner_drive(i!=0),
+                             2.*std::numbers::pi);
+    }
+    avionics.scan=Avionics::sweep_deg*std::sin(scanner_phase_[0]);
+    avionics.irst_angle=.7*Avionics::sweep_deg*std::sin(scanner_phase_[1]);
+}
+
 void AircraftSlot::advance_fans(){
     // Integrate with the simulation clock. Multiplying the current RPM
     // by elapsed time made a decelerating fan turn backwards on long flights.
@@ -580,6 +610,7 @@ void AircraftSlot::resolve_structure(){
     structure.update(flight,systems.state(),elastic.state());
     equipment.update(flight,systems.state(),structure,commands.gear_down);
     advance_fans();
+    advance_scanners();
     update_wheels();
     condition_crew();
     life+=fixed_dt;
@@ -889,6 +920,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     align_stores(controls);
     equipment.update(f,systems.state(),structure,commands.gear_down);
     advance_fans();
+    advance_scanners();
     condition_crew();
     update_wheels();
 }

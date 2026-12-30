@@ -936,10 +936,16 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 var occupied:=int(p.get("seatedMask",-2 if escape.get("launched",false) else -1))
                 node.visible=(occupied & (1<<int(node.get_meta("crew_index",0))))!=0
             "antenna":
-                if telemetry.get("radar",false) and telemetry.get("powered",false):
+                # Recorded angles also apply when the motor stopped or
+                # when seeking directly to a frame without cockpit data.
+                if p.has("sensorAngles"):
+                    node.rotation.y=-deg_to_rad(float(p.sensorAngles[0]))
+                elif telemetry.get("radar",false) and telemetry.get("powered",false):
                     node.rotation.y=-deg_to_rad(telemetry.get("scanAngle",0.))
             "tracking head":
-                if telemetry.get("irst",false) and telemetry.get("powered",false):
+                if p.has("sensorAngles"):
+                    node.rotation.y=-deg_to_rad(float(p.sensorAngles[1]))
+                elif telemetry.get("irst",false) and telemetry.get("powered",false):
                     node.rotation.y=-deg_to_rad(telemetry.get("scanAngle",0.))*.7
             "flap","leading edge","aileron":node.transform=base
             "tail carrier":

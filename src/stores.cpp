@@ -304,7 +304,6 @@ void World::avionics(AircraftSlot& a) {
     auto& v=a.avionics;
     const bool bus=a.systems.state().powered;
     if(!bus){v.power_down(false);return;}
-    v.scan=std::sin(a.life*Avionics::sweep_rad_s)*Avionics::sweep_deg;
     v.gun_heat=std::max(0.,v.gun_heat-fixed_dt*.145);
     v.release_wait=std::max(0.,v.release_wait-fixed_dt);
     if(!v.target() && (v.lock_request || v.mode==Mode::vertical || v.mode==Mode::boresight ||

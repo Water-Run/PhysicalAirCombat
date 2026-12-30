@@ -499,6 +499,8 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         result["loadout"]=a.task.planned_loadout;
         result["leader"]=a.task.leader;
     }
+    if(installation(a.spec.id,"radar") || installation(a.spec.id,"irst"))
+        result["sensorAngles"]={rounded(v.scan,10.),rounded(v.irst_angle,10.)};
     if(a.spec.id=="B737-800")result["tailIncidence"]=rounded(a.structure.tail_incidence(),1.e7);
     if(strut_instrumented(a.spec)){
         // The peer rig and ACR require the same piston, tyre and end-buffer
@@ -620,7 +622,9 @@ json instruments(const AircraftSlot& a) {
         {"mode",int(v.mode)},{"bearing",rounded(waypoint.bearing_deg())},{"range",rounded(waypoint.distance(),10.)},
         {"cursor",{rounded(v.cursor_x),rounded(v.cursor_y)}},{"radar",v.radar},{"irst",v.irst},{"cooling",rounded(v.sensor_cooling)},
         {"tanks",std::move(fuel_cells)},{"current",s.bus_current},{"generated",s.generator_load},
-        {"feed",s.feed},{"scanAngle",rounded(v.scan,10.)},{"tracks",std::move(contacts)},{"engines",std::move(engines)},
+        {"feed",s.feed},{"scanAngle",rounded(v.scan,10.)},{"irstAngle",rounded(v.irst_angle,10.)},
+        {"radarDrive",a.scanner_drive(false)>0.},{"infraredDrive",a.scanner_drive(true)>0.},
+        {"tracks",std::move(contacts)},{"engines",std::move(engines)},
         {"navigationLights",a.nav_lights},{"landingLights",a.landing_lights},{"taxiLights",a.taxi_lights},{"backlight",a.panel_lights},
         {"battery",c.battery},{"gearDown",c.gear_down},{"gearLock",int(s.gear_lock)},{"flaps",c.flaps},
         {"airbrake",c.speed_brake},{"assist",c.assist},{"assistActive",a.keyboard_help()},{"source",int(a.input.source)},{"level",task.autopilot},{"armed",v.armed},
@@ -1391,6 +1395,7 @@ struct Session {
             a.condition_crew();
             a.structure.update(a.flight,a.systems.state(),a.elastic.state());
             a.advance_fans();
+            a.advance_scanners();
             a.equipment.update(a.flight,a.systems.state(),a.structure,a.commands.gear_down);
         }
         json out={{"ok",true},{"tick",bench_tick},{"own",pose(a)},{"state",instruments(a)}};

@@ -1205,6 +1205,58 @@ void residual_escape(){
     set_physics_hz(original_rate);
 }
 
+void independent_scanners(){
+    Terrain ground("data/terrain/strait.acd");
+    Mission m;
+    m.aircraft="MiG-29A";m.physics_hz=540;m.loadout=3;m.weather=Weather::clear;
+    m.test={TestConditions::Kind::flight,2000.,150.,0.,0.,2.};
+    for(bool mount:{false,true}){
+        World w("data/fdm",ground,m);
+        auto& a=w.at(0);
+        auto& s=a.structure;
+        const auto* unit=installation(m.aircraft,"radar");
+        check(unit,"missing test installation");
+        const auto& panel=s.part(unit->carrier);
+        const auto& v=a.avionics;
+        w.advance(5);
+        const auto spot=mount?unit->center+Vec{0.,0.,unit->half.z}:
+            panel.center+Vec{-.85*panel.half.x,.25*panel.half.y,.65*panel.half.z};
+        const auto work=.25*section_material(a.spec,unit->carrier).specific_work()*panel.mass/MaterialGrid::size;
+        for(int k=0;k<5;++k){
+            s.crush(unit->carrier,spot,{},.06,work);
+            w.step();
+            if(!k && !mount)check(!s.openings(unit->carrier).empty() && !s.volume(unit->carrier).lost &&
+                                  a.scanner_drive(false)>0.,"cover nick stopped a supported motor");
+        }
+        check(!panel.detached && s.effects().radar_health>.9 && v.radar &&
+              a.systems.state().powered && a.scanner_drive(true)>0.,
+              "fixture removed the whole carrier, receiver or independent supply");
+        const double scan=v.scan,heat=v.irst_angle;
+        w.advance(24);
+        check((v.scan==scan)==mount && v.irst_angle!=heat,
+              "antenna motion ignored its own bearing or stopped the other head");
+    }
+    World w("data/fdm",ground,m);
+    auto& a=w.at(0);
+    w.advance(54);
+    const auto angle=a.avionics.scan,thermal=a.avionics.irst_angle;
+    w.command(0,"radar",0.);
+    w.advance(108);
+    check(a.avionics.scan==angle && a.avionics.irst_angle!=thermal,"stopped motor continued turning");
+    w.command(0,"radar",1.);
+    w.step();
+    check(a.avionics.scan!=angle && std::abs(a.avionics.scan-angle)<=
+          fixed_dt*Avionics::sweep_deg*Avionics::sweep_rad_s,"power restoration jumped to the flight clock");
+    m.test.cold=true;
+    World cold("data/fdm",ground,m);
+    cold.command(0,"power",0.);
+    cold.command(0,"radar",1.);
+    cold.advance(48);
+    const auto& idle=cold.at(0);
+    check(!idle.systems.state().powered && !idle.avionics.scan && !idle.avionics.irst_angle,
+          "unpowered mechanism moved");
+}
+
 void wet_windscreen(){
     auto run=[](int hz,double outside,double airspeed,int wiper,bool heater){
         Windscreen f;
@@ -1253,6 +1305,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{residual_propulsion();escape_momentum();crosswind_section();wet_windscreen();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();glow_budget();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{residual_propulsion();escape_momentum();crosswind_section();wet_windscreen();independent_scanners();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();glow_budget();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }
