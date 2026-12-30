@@ -1,0 +1,36 @@
+{
+  "extract": [
+    "fujian-261225.osm.pbf",
+    "jiangxi-261225.osm.pbf"
+  ],
+  "origin": [
+    28.22,
+    118.1
+  ],
+  "scale": [
+    98161.37620834686,
+    110823.00751342981
+  ],
+  "cell_m": 4,
+  "width_m": 19640,
+  "height_m": 17736,
+  "patch_m": 2000,
+  "stats": {
+    "infill": 505,
+    "road_m": 182820.7,
+    "bridge_m": 1527.83,
+    "decks": 92,
+    "piers": 0,
+    "bridge_runs": 48,
+    "piers_omitted": 0,
+    "transport_fittings": 168,
+    "busway_m": 0.0
+  },
+  "settlements": {
+    "model": "settlement-2",
+    "urban": 0,
+    "suburbs": 416,
+    "rural": 71,
+    "hills": 18
+  }
+}

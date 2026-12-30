@@ -1,0 +1,34 @@
+{
+  "extract": "zhejiang-261225.osm.pbf",
+  "origin": [
+    28.86,
+    119.7
+  ],
+  "scale": [
+    97569.91486540872,
+    110833.45830378411
+  ],
+  "cell_m": 4,
+  "width_m": 19520,
+  "height_m": 17736,
+  "patch_m": 2000,
+  "stats": {
+    "buildings": 77,
+    "infill": 3118,
+    "road_m": 337371.48,
+    "bridge_m": 2708.39,
+    "decks": 198,
+    "piers": 12,
+    "bridge_runs": 42,
+    "piers_omitted": 3,
+    "transport_fittings": 42,
+    "busway_m": 0.0
+  },
+  "settlements": {
+    "model": "settlement-2",
+    "urban": 1513,
+    "suburbs": 1434,
+    "rural": 160,
+    "hills": 11
+  }
+}
