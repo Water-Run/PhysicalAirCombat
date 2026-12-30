@@ -2,7 +2,7 @@
 
 ## 2026.12.30.0
 
-以安装目录内的 `commit.txt` 与 `build-info.json` 核对实际源码。先查[本轮说明](2026.12.30.0.md)、[按输入顺序记录的需求](requirements/inputs.md)和[开发日志](development-log.md)。本版机库有 19 型，11 型可驾驶，8 型为 AI。核对[已验外模](airframe30-coverage.csv)、[机构](aircraft30.md)和[仿真边界](simulation-grade.md)。闪电所带红顶是训练展示件。三明沙县已经有场景跑道，翔安以预览记录。
+以安装目录内的 `commit.txt` 与 `build-info.json` 核对实际源码。先查[导出包核对](requirements/delivery-2026.12.30.0.md)、[本轮说明](2026.12.30.0.md)、[按输入顺序记录的需求](requirements/inputs.md)和[开发日志](development-log.md)。本版机库有 19 型，11 型可驾驶，8 型为 AI。核对[已验外模](airframe30-coverage.csv)、[机构](aircraft30.md)和[仿真边界](simulation-grade.md)。闪电所带红顶是训练展示件。三明沙县已经有场景跑道，翔安以预览记录。
 
 当前航图为河源小扩版，1,589 区，55 条跑道。图内的深圳和香港地景随包，完整珠三角、广州和澳门的扩展以及中文默认的 GitHub 多语言文档按[后续计划](requirements/map-plan.md)分开验收。技术资料仍有原文回退。按[本地多机](local-participants.md)、[游戏语言](language30.md)、[控制台](console.md)和[飞行问答](flight-agent.md)复测，不用真实账户代替离线回归。
 
