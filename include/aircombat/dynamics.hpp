@@ -311,9 +311,9 @@ public:
     Dynamics& operator=(const Dynamics&) = delete;
     const FlightState& state() const noexcept;
     const FlightState& step(const Actuators&, double ground_m);
-    // Advance only a still-connected turbine, using the residual body's
+    // Advance only a still-connected engine, using the residual body's
     // local air and tank inventory. Never advance a second rigid body.
-    void residual_turbine(int index,FlightState&,const Actuators&,Vec local_air,double density);
+    void residual_engine(int index,FlightState&,const Actuators&,Vec local_air,double density);
     Vec tank_position(int index)const;
     double refill(int tank,double requested_kg);
     void release_engine(int index);

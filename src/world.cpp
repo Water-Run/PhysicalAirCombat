@@ -565,6 +565,7 @@ void World::separate(AircraftSlot& a,double fraction) {
                       std::max(body.inertia.y,std::min(nominal[2],inner.y)),
                       std::max(body.inertia.z,std::min(nominal[0],inner.z))};
     };
+    std::vector<unsigned> sheet_serial;
     const auto losses=a.structure.take_skin();
     if(!losses.empty()){
         auto& f=a.flight;
@@ -589,12 +590,16 @@ void World::separate(AircraftSlot& a,double fraction) {
             first[loss.part]+=c*loss.mass;
             second[loss.part]+=Vec{c.x*c.x+d.x*d.x/3.,c.y*c.y+d.y*d.y/3.,c.z*c.z+d.z*d.z/3.}*loss.mass;
             if(loss.island>=0){
-                if(index.empty())index.resize(losses.size(),-1);
+                if(index.empty()){
+                    index.resize(losses.size(),-1);
+                    sheet_serial.resize(losses.size());
+                }
                 auto& n=index.at(loss.island);
                 if(n<0){
                     n=int(sheets.size());
                     Debris sheet{a.id,loss.part,{}, {},motion.attitude(),motion.omega};
                     sheet.serial=++serial;
+                    sheet_serial[loss.island]=sheet.serial;
                     sheet.mass=0.;
                     if(loss.part>=RootL && loss.part<=WingR){
                         const auto& wing=a.structure.wing_state((loss.part-RootL)%2);
@@ -669,6 +674,9 @@ void World::separate(AircraftSlot& a,double fraction) {
         const double fuel=tank<0?0.:f.tanks_kg[tank];
         auto motion=Motion::flight(f);
         const double mass=event.mass+fuel;
+        // A material island can carry the entire outer wing, including
+        // its ribs. An empty former carrier has no second separation.
+        if((event.part==WingL || event.part==WingR) && mass<=1.e-6)continue;
         Station* carried=pylon(event.part) && part.payload>0.?&a.avionics.mounts[event.part-Pylon0]:nullptr;
         const auto shift=carried?(carried->location-part.center)*(part.payload/mass):Vec{};
         const auto offset=event.offset+shift;
@@ -744,9 +752,9 @@ void World::separate(AircraftSlot& a,double fraction) {
         }
         if(mass>1.e-6 && piece.material.lost<MaterialGrid::size){
             departing[event.part]=piece.serial;
-            if(part.parent>=0 && departing[part.parent] && !event.retained.empty()){
-                piece.carrier=departing[part.parent];
-                piece.fasteners=event.retained;
+            if(part.parent>=0 && !event.retained.empty()){
+                piece.carrier=event.island>=0?sheet_serial.at(event.island):departing[part.parent];
+                if(piece.carrier)piece.fasteners=event.retained;
             }
             debris.push_back(piece);
         }

@@ -357,6 +357,8 @@ void Structure::shed_solid(int id,const std::array<bool,MaterialGrid::size>& tor
             attach(nodes_[c.a].base);
     }
     std::array<int,count> members{},first_loss{};
+    std::array<int,count> backing{};
+    backing.fill(-1);
     for(int label:labels)if(label>=0)++members[label];
     if(id==Keel){
         // All remaining cells carry equal mass. Keep the largest anchored
@@ -376,6 +378,7 @@ void Structure::shed_solid(int id,const std::array<bool,MaterialGrid::size>& tor
         auto& loss=skin_loss_.emplace_back(SkinLoss{id,material_point(id,center(i)),cell_half,kg,0.});
         if(group>=0 && members[group]>1){
             if(group==i)first_loss[group]=int(skin_loss_.size())-1;
+            backing[i]=int(skin_loss_.size())-1;
             loss.island=first_loss[group];
             loss.tile=i;
             loss.capacity=joules*(i/16%3==0?1.16:1.)*(1.-grid.strain[i]);
@@ -404,10 +407,23 @@ void Structure::shed_solid(int id,const std::array<bool,MaterialGrid::size>& tor
         const Vec d=b-a;
         const int steps=std::clamp(int(std::ceil(std::max({std::abs(d.x)/cell_half.x,
             std::abs(d.y)/cell_half.y,std::abs(d.z)/cell_half.z}))),1,128);
+        // A child can leave with this island. Only preserve a tie if
+        // the material under its fitting and along its path is one
+        // connected body. A crushed cell cannot transfer a fitting.
+        const auto anchor=MaterialGrid::at(p,a);
+        int stock=c.joint && nodes_[c.b].part==id?backing[anchor]:-1;
+        bool severed=false;
         for(int j=0;j<=steps;++j){
             const Vec point=a+d*(double(j)/steps);
             if(c.joint && p.distance(point)>1.e-6)continue;
-            if(grid.strain[MaterialGrid::at(p,point)]>=1.f){fracture(c);break;}
+            const int tile=MaterialGrid::at(p,point);
+            if(labels[tile]!=labels[anchor])stock=-1;
+            severed|=grid.strain[tile]>=1.f;
+            if(severed && stock<0)break;
+        }
+        if(severed){
+            fracture(c);
+            c.backing=stock;
         }
     }
     // A long diagonal can touch the last intact frame of a severed

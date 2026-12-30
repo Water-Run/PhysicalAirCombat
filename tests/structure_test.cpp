@@ -92,6 +92,46 @@ void lug_support(){
     }
 }
 
+void outboard_fittings(){
+    for(const auto* name:{"F-15C","B737-800","J-7G"}){
+        const auto& a=airframe(name);
+        const auto& plan=a.plan;
+        const double lo=plan.ribs[0].span,hi=plan.ribs[plan.division].span;
+        const auto rib=plan.at(std::lerp(lo,hi,4.5/(span_cells/2)));
+        const int target=a.id=="B737-800"?MotorL:a.id=="J-7G"?GearL:Pylon2;
+        Structure s(a);
+        if(target==Pylon2)s.station(2,84.);
+        const double initial=attached_mass(s);
+        const double outer_mass=s.part(WingL).mass;
+        cut_rib(s,RootL,rib,4,0,-1,.09,.001);
+        FlightState f;
+        f.agl_m=f.altitude_m=2400.;
+        f.mass_kg=a.dry_mass+.75*a.fuel_capacity_kg;f.nz=0.;
+        s.update(f,{},{});
+        auto sample=s;
+        balance(sample,initial);
+        const auto sheet=s.take_skin();
+        const auto pieces=s.take_detached();
+        double released=0.;
+        for(const auto& cell:sheet)if(cell.part==WingL)released+=cell.mass;
+        test(std::abs(released-outer_mass)<1.e-6 && s.part(WingL).mass<1.e-6,
+             "wing box mass did not follow the detached material");
+        for(int i=span_cells/2;i<span_cells;++i)
+            test(s.wing_state(0).frame_lost[i] && !s.wing_state(1).frame_lost[i],
+                 "frame followed the wrong wing");
+        auto found=std::find_if(pieces.begin(),pieces.end(),
+            [&](const auto& piece){return piece.part==target;});
+        test(found!=pieces.end() && !found->retained.empty() && found->island>=0,
+             "intact fitting failed as the inner span left");
+        for(const auto& pad:found->retained){
+            const auto seat=std::find_if(sheet.begin(),sheet.end(),
+                [&](const auto& cell){return cell.island==found->island && cell.tile==pad.tile;});
+            test(seat!=sheet.end() && seat->capacity>0. && seat->tile/depth_cells>4,
+                 "retained bearing lacked its own surviving wing material");
+        }
+    }
+}
+
 void last_web(){
     const auto& a=airframe("B737-800");
     const auto& plan=a.plan;
@@ -113,6 +153,8 @@ void last_web(){
             flow.force[id].y=f.aero_normal_n;
             sample.residual(f,{},flow);
             const bool lost=sample.wing_state(side).hole(span_cells-1,3);
+            test(sample.wing_state(side).frame_lost[span_cells-1]==lost,
+                 "missing tip retained frame stock or unloaded web lost its frame");
             // A movable edge has no bending path. A face sheet and
             // a spar possess different net sections under the same force.
             const bool release=web==11 || (web==2 && load>=.05) || load>=.3;
@@ -331,6 +373,7 @@ void residual_support(){
     residual_wing("B737-800",.097,2500.,8000.);
     retained_case();
     lug_support();
+    outboard_fittings();
     last_web();
     wing_mounted_legs();
     trunnion();

@@ -5,10 +5,12 @@
 #include <aircombat/gear.hpp>
 #include <aircombat/motion.hpp>
 #include "../src/aircraft/av90.inc"
+#include <algorithm>
 #include <array>
 #include <cmath>
 #include <filesystem>
 #include <iostream>
+#include <numbers>
 #include <stdexcept>
 
 using namespace aircombat;
@@ -24,6 +26,79 @@ Mission mission(int hz){
     m.test.height=6300.;m.test.speed=161.1111;m.test.sink=m.test.bank=0.;
     m.test.pitch=4.34;m.test.power=.695;
     return m;
+}
+
+struct FreeShaft {
+    double rpm=0.,pitch=0.,fuel=0.,shaft_work=0.,air_work=0.,thrust_impulse=0.;
+};
+
+FreeShaft free_shaft(Terrain& terrain,int hz,bool cutoff,bool dry=false){
+    auto m=mission(hz);
+    m.test.height=3300.;m.test.speed=135.;m.test.pitch=4.;
+    if(dry)m.fuel=0.;
+    World w("data/fdm",terrain,m);
+    auto& a=w.at(0);
+    const auto& f=a.flight;
+    const auto before=f;
+    a.enter_wreck(End::wreck);
+    for(int i=0;i<a.spec.engine_count;++i)a.commands.run[i]=!cutoff;
+    FreeShaft r;
+    double kinetic=0.;
+    for(int k=0;k<hz/4;++k){
+        const auto body=Motion::flight(f);
+        const auto previous=f.engines;
+        w.step();
+        for(int i=0;i<a.spec.engine_count;++i){
+            const auto& drive=f.engines[i];
+            const auto& fit=a.spec.units[i];
+            const auto air=body.basis.body(body.point_velocity(a.structure.part(engine_part(i)).center));
+            r.thrust_impulse+=drive.thrust_n*fixed_dt;
+            r.air_work-=air.z*drive.thrust_n*fixed_dt;
+            r.shaft_work+=drive.shaft_kw*1000.*fixed_dt;
+            r.fuel+=drive.fuel_kg_h*fixed_dt/3600.;
+            const double phase=std::remainder(previous[i].prop_angle+
+                fit.sense*drive.shaft_rpm*fixed_dt*std::numbers::pi/30.,2.*std::numbers::pi);
+            check(std::abs(phase-drive.prop_angle)<1.e-8,"rotor gained a turn at handover");
+            check(std::abs(drive.torque_nm)<.001,"paired shaft left a spurious roll couple");
+        }
+        check(std::abs(before.mass_kg-f.mass_kg-r.fuel)<1.e-6 &&
+              std::abs(before.fuel_kg-f.fuel_kg-r.fuel)<1.e-6,"free shaft fuel or mass charged twice");
+    }
+    for(int i=0;i<a.spec.engine_count;++i){
+        const double omega=std::numbers::pi/30.;
+        const double start=before.engines[i].shaft_rpm*omega;
+        const double end=f.engines[i].shaft_rpm*omega;
+        kinetic+=.5*av90::inertia*(start*start-end*end);
+    }
+    r.rpm=f.engines[0].shaft_rpm;r.pitch=f.engines[0].blade_deg;
+    std::cout<<hz<<" Hz residual cutoff "<<cutoff<<" dry "<<dry<<" rpm "<<r.rpm
+             <<" pitch "<<r.pitch<<" used "<<r.fuel<<" thrust Ns "<<r.thrust_impulse
+             <<" shaft J "<<r.shaft_work<<" kinetic J "<<kinetic<<" air J "<<r.air_work<<'\n';
+    check(f.engines[0].running==(!cutoff && !dry),"wrong engine state after handover");
+    check(r.air_work<=r.shaft_work+kinetic+1.,"propeller delivered more than shaft and rotational work");
+    if(cutoff || dry)check(!r.fuel,"closed or empty source still feeds shaft");
+    if(dry)check(std::abs(r.thrust_impulse)<.01,"empty stationary propeller produced thrust");
+    else if(cutoff)check(kinetic>0. && r.air_work>0. && r.shaft_work<=0.,"spinning rotor stopped with its engine");
+    else check(r.fuel>0. && r.thrust_impulse>0. && r.shaft_work>0.,"connected propeller suddenly lost drive");
+    return r;
+}
+
+void free_gearbox(Terrain& terrain,int hz){
+    auto m=mission(hz);
+    m.test.height=3300.;m.test.speed=135.;m.test.pitch=4.;
+    World w("data/fdm",terrain,m);
+    auto& a=w.at(0);
+    a.enter_wreck(End::wreck);
+    w.fault(0,MotorL,2.);
+    w.advance(hz/4);
+    const auto& engines=a.flight.engines;
+    const auto found=std::find_if(w.debris.begin(),w.debris.end(),[](const auto& d){
+        return d.part==MotorL && d.owner==0;
+    });
+    check(found!=w.debris.end() && found->rotor.paired && found->rotor.speed>0. &&
+          !engines[0].shaft_rpm && !engines[0].thrust_n && !engines[0].fuel_kg_h &&
+          engines[1].running && engines[1].shaft_rpm>0. && engines[1].thrust_n>0.,
+          "drivetrain duplicated or neighbouring propeller stopped at separation");
 }
 
 void material(){
@@ -273,6 +348,16 @@ int main(int argc,char** argv){
         const auto work=blade_test(360);
         check(std::abs(blade_test(480)/work-1.)<.001,"blade failure work depended on physics frequency");
         Terrain terrain("data/terrain/strait.acd");
+        const auto running=free_shaft(terrain,120,false);
+        const auto coast=free_shaft(terrain,120,true);
+        const auto fast=free_shaft(terrain,540,false);
+        const auto feather=free_shaft(terrain,540,true);
+        free_shaft(terrain,540,false,true);
+        free_gearbox(terrain,540);
+        check(feather.rpm<fast.rpm && feather.pitch>fast.pitch &&
+              std::abs(fast.fuel-running.fuel)<.001 &&
+              std::abs(fast.thrust_impulse/running.thrust_impulse-1.)<.005 &&
+              std::abs(feather.rpm-coast.rpm)<3.,"free propeller or feathering depends on clock");
         const auto normal=isolation(terrain,480,-1);
         const auto left=isolation(terrain,480,2),right=isolation(terrain,480,3);
         const auto inboard=isolation(terrain,480,0),other=isolation(terrain,480,1);

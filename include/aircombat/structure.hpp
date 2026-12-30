@@ -139,6 +139,7 @@ struct Impact {
 struct Fastener {
     Vec anchor{};
     double stiffness=0.,limit=0.,stroke=0.;
+    int tile=-1; // material under the fitting on a released cluster
 };
 
 struct Separation {
@@ -147,6 +148,7 @@ struct Separation {
     double mass;
     JointPulse release{};
     std::vector<Fastener> retained{};
+    int island=-1; // first SkinLoss in the same transfer, or the whole parent
 };
 
 struct Physiology {
@@ -239,6 +241,7 @@ struct LiftingSurface {
     double actuator_watts=0.;
     // Chordwise damage is stored in material space, independent of pose.
     std::array<float,patch_count> damage{};
+    std::array<bool,span_cells> frame_lost{};
     std::array<double,section_count> area_loss{},trailing_loss{},leading_loss{};
     bool pierced=false;
     unsigned revision=0;
@@ -389,6 +392,9 @@ private:
         double nominal, rest, compliance, strength;
         double accumulated=0, plastic=0, fatigue=0;
         bool joint=false,broken=false,releasing=false;
+        // A tie can leave the main graph without breaking within a
+        // detached structure. Resolved and cleared by connectivity().
+        int backing=-1;
         // Shear strain and plastic offset in the rotating material frame.
         Vec tangent{},set{},shear{};
         double transverse=0.;

@@ -46,7 +46,8 @@ JointPulse Debris::constrain(Debris& support,double h){
     }
     const auto motion=[](const Debris& d){
         const Frame frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians);
-        return Motion{d.pos,frame,d.vel,d.spin,Motion::box_tensor(d.mass,d.half),d.mass};
+        const auto inertia=d.cluster.empty()?Motion::box_tensor(d.mass,d.half):d.cluster_inertia;
+        return Motion{d.pos,frame,d.vel,d.spin,inertia,d.mass};
     };
     auto a=motion(*this),b=motion(support);
     const double reduced=mass*support.mass/(mass+support.mass);
@@ -65,7 +66,10 @@ JointPulse Debris::constrain(Debris& support,double h){
     std::size_t n=0;
     for(auto& link:fasteners){
         const Vec r=link.anchor-source_center,s=link.anchor-support.source_center;
-        if(n==rows.size() || lost(*this,r) || lost(support,s) || link.stiffness<=0.){
+        const bool eroded=link.tile>=0 &&
+            std::none_of(support.cluster.begin(),support.cluster.end(),
+                [&](const auto& cell){return cell.tile==link.tile && cell.capacity>0.;});
+        if(n==rows.size() || eroded || lost(*this,r) || lost(support,s) || link.stiffness<=0.){
             link.limit=0.;
             continue;
         }

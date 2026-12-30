@@ -11,6 +11,7 @@
 namespace aircombat {
 namespace {
 constexpr int split=ring_count-1;
+constexpr double sheet_share=.634;
 
 // Projected area and quarter-chord centre of one horizontal panel.
 // Swept surfaces are much smaller than their collision bounding boxes.
@@ -83,6 +84,25 @@ double span_at(const Planform& plan,int index) {
     return index<split?std::lerp(start,seam,index/double(split)):
                        std::lerp(seam,tip,(index-split)/double(split));
 }
+// The wing box and its facing cells draw from the same part mass.
+// Recompute the available density after thin skin losses. Otherwise
+// the last cut can export metal already transferred as small chips.
+double panel_density(const Planform& plan,const LiftingSurface& w,int panel,double mass){
+    constexpr int rows=span_cells/2;
+    const double start=span_at(plan,panel*split);
+    const double dx=(span_at(plan,(panel+1)*split)-start)/rows;
+    double volume=0.;
+    for(int i=0;i<rows;++i){
+        const int row=panel*rows+i;
+        const auto rib=plan.at(start+dx*(i+.5));
+        int intact=0;
+        for(int j=0;j<depth_cells;++j)intact+=!w.hole(row,j);
+        const double frame=w.frame_lost[row]?0.:1.-sheet_share;
+        volume+=rib.depth*rib.chord()*dx*(frame+sheet_share*intact/depth_cells);
+    }
+    return volume>0.?mass/volume:0.;
+}
+
 double index_at(const Planform& plan,double x) {
     const double start=plan.ribs[0].span;
     const double seam=plan.ribs[plan.division].span;
@@ -913,6 +933,7 @@ void Structure::prune_span(int side,bool reload){
     // spanwise bending across a severed wing box. Mark the independent
     // moving skins before tracing paths through the fixed caps and webs.
     std::array<int,patch_count> device{};
+    std::array<double,patch_count> web_area{};
     std::array<bool,span_cells> ruptured{};
     std::array<Vec,span_cells> force{},moment{};
     if(reload){
@@ -961,6 +982,7 @@ void Structure::prune_span(int side,bool reload){
                 skin=0.;break;
             }
             const double stock=depth*depth*(skin+cap)*(1.-w.damage[cell]);
+            web_area[cell]=stock;
             full+=depth*depth*(1.+cap);
             web+=stock;
             width+=depth*(1.-w.damage[cell])*(skin+cap)/(1.+cap);
@@ -1033,7 +1055,8 @@ void Structure::prune_span(int side,bool reload){
             !ruptured[i/depth_cells] && w.damage[i]<1.f;
     }
     const auto labels=components<depth_cells,span_cells>(loose);
-    std::array<int,patch_count> count{},first{};
+    std::array<int,patch_count> count{},first{},backing{};
+    backing.fill(-1);
     for(int group:labels)if(group>=0)++count[group];
     for(int panel=0;panel<2;panel++){
         const int part=(panel?WingL:RootL)+side;
@@ -1042,16 +1065,34 @@ void Structure::prune_span(int side,bool reload){
         const int start=panel*span_cells/2,end=start+span_cells/2;
         const double x0=span_at(plan,panel*split);
         const double dx=(span_at(plan,(panel+1)*split)-x0)/(end-start);
-        double volume=0.;
-        for(int i=start;i<end;++i){
-            const auto r=plan.at(x0+(i-start+.5)*dx);
-            volume+=r.depth*r.chord()*dx;
-        }
-        const double density=.634*(p.mass+removed_[part])/volume;
+        const double density=panel_density(plan,w,panel,p.mass);
         double missing=0.;
         for(int i=start;i<end;i++){
             const auto r=plan.at(x0+(i-start+.5)*dx);
             const double size=r.depth*r.chord()*dx/depth_cells;
+            // While a fixed path survives a puncture the frame remains
+            // on the aircraft. On separation it follows the remaining
+            // webs and caps of this rib, not a second empty wing box.
+            bool supported=false;
+            double bearing=0.;
+            for(int j=0;j<depth_cells;++j){
+                const int tile=i*depth_cells+j;
+                if(device[tile])continue;
+                supported|=reachable[tile];
+                bearing+=web_area[tile];
+            }
+            const double frame=!supported && !w.frame_lost[i]?
+                (1.-sheet_share)*density*size*depth_cells:0.;
+            if(!supported)w.frame_lost[i]=true;
+            if(frame>0. && bearing<=0.){
+                // The final cut crushed the row itself. Neither spar
+                // belongs to a free sheet. Keep their local momentum.
+                for(int j:{3,7}){
+                    const auto at=material_point(part,r.point(side,(j+.5)/depth_cells));
+                    skin_loss_.push_back({part,at,{.5*dx,.5*r.depth,.5*r.chord()/depth_cells},.5*frame,0.});
+                }
+                missing+=frame;
+            }
             for(int j=0;j<depth_cells;++j){
                 const int index=i*depth_cells+j;
                 if(reachable[index]||w.damage[index]>=1.f)continue;
@@ -1063,7 +1104,7 @@ void Structure::prune_span(int side,bool reload){
                 if(j<2)w.leading_loss[section]=saturate(w.leading_loss[section]+.1);
                 if(j>=9)w.trailing_loss[section]=saturate(w.trailing_loss[section]+1./15.);
                 const Vec at=material_point(part,r.point(side,(j+.5)/depth_cells));
-                const double mass=density*size;
+                const double mass=sheet_share*density*size+(bearing>0.?frame*web_area[index]/bearing:0.);
                 missing+=mass;
                 auto& loss=skin_loss_.emplace_back(SkinLoss{part,at,{.5*dx,.5*r.depth,.5*r.chord()/depth_cells},mass,0.});
                 const int group=labels[index];
@@ -1071,6 +1112,7 @@ void Structure::prune_span(int side,bool reload){
                     // Several cuts can arrive before the collector drains
                     // skin_loss_. Index the island by its first actual loss.
                     if(index==group)first[group]=int(skin_loss_.size())-1;
+                    backing[index]=int(skin_loss_.size())-1;
                     loss.island=first[group];
                     loss.tile=index;
                     const double stock=(j==3 || j==7)?1.87:j<2 || j>=9?.667:1.;
@@ -1081,10 +1123,10 @@ void Structure::prune_span(int side,bool reload){
         }
         if(missing>.000001){
             removed_[part]+=missing;
-            remass(part,p.mass-missing);
+            remass(part,std::max(0.,p.mass-missing));
             p.plastic_loss=0.;
             for(int i=start*depth_cells;i<end*depth_cells;++i)if(w.damage[i]<1.f)
-                p.plastic_loss+=w.damage[i]*.634/((end-start)*depth_cells);
+                p.plastic_loss+=w.damage[i]*sheet_share/((end-start)*depth_cells);
         }
     }
     for(auto& c:links_)if(!c.broken && (c.part==RootL+side || c.part==WingL+side)){
@@ -1099,6 +1141,19 @@ void Structure::prune_span(int side,bool reload){
             if(!connected){fracture(c);break;}
         }
     }
+    // Once a footprint has wholly left the carrier, keep only ties
+    // seated on the original material in a coherent outboard piece.
+    struct Seat {Vec point;int tile;};
+    const auto release_support=[&](int id,const std::array<Seat,9>& seats,int n){
+        for(auto& tie:links_)if(tie.joint && !tie.broken && tie.part==id){
+            const auto point=nodes_[tie.a].base;
+            const auto distance=[&](const Seat& seat){return (seat.point-point).squared();};
+            const auto fit=std::min_element(seats.begin(),seats.begin()+n,
+                [&](const Seat& a,const Seat& b){return distance(a)<distance(b);});
+            fracture(tie);
+            tie.backing=backing[fit->tile];
+        }
+    };
     // Podded engines hang from the spars at a specific span station.
     // The truss's nearest inboard joint can still exist on a wing stump
     // after the complete pylon footprint has left with a torn panel.
@@ -1109,11 +1164,16 @@ void Structure::prune_span(int side,bool reload){
         const auto station=std::abs(spec_.units[i].point.x);
         const double width=std::min(pod.half.x*.28,plan.at(station).chord()*.1);
         bool supported=false;
+        std::array<Seat,9> seats{};
+        int count=0;
         for(double span:{station-width,station,station+width}){
             const int k=std::clamp(int(5.*index_at(plan,span)),0,span_cells-1);
-            supported|=!w.hole(k,3)||!w.hole(k,7);
+            for(int j:{3,7}){
+                supported|=!w.hole(k,j);
+                seats[count++]={plan.at(span).point(side,(j+.5)/depth_cells),k*depth_cells+j};
+            }
         }
-        if(!supported)for(auto& tie:links_)if(tie.joint && tie.part==id)fracture(tie);
+        if(!supported)release_support(id,seats,count);
     }
     // The joint may still reach a distant surviving rib after the
     // material directly under a retracted trunnion has gone.
@@ -1129,18 +1189,20 @@ void Structure::prune_span(int side,bool reload){
         const auto seat=plan.at(x);
         if(fit->pivot.z<seat.leading || fit->pivot.z>seat.trailing)continue;
         const auto reach=.5*std::max(fit->width,fit->radius);
-        bool known=false,bearing=false;
+        bool bearing=false;
+        std::array<Seat,9> seats{};
+        int count=0;
         for(double span:{x-reach,x,x+reach}){
             const int k=std::clamp(int(5.*index_at(plan,span)),0,span_cells-1);
             const auto rib=plan.at(span);
             for(double z:{fit->pivot.z-reach,fit->pivot.z,fit->pivot.z+reach}){
                 const int j=int((z-rib.leading)*depth_cells/rib.chord());
                 if(j<0 || j>=depth_cells || device[k*depth_cells+j])continue;
-                known=true;
+                seats[count++]={rib.point(side,(j+.5)/depth_cells),k*depth_cells+j};
                 bearing|=reachable[k*depth_cells+j];
             }
         }
-        if(known && !bearing)for(auto& tie:links_)if(tie.joint && tie.part==id)fracture(tie);
+        if(count && !bearing)release_support(id,seats,count);
     }
     // Map each existing attachment into material coordinates. A cut
     // through a lug removes its own ties. A hole elsewhere in the same
@@ -1169,7 +1231,10 @@ void Structure::prune_span(int side,bool reload){
                 gap=distance;
                 seat=tile;
             }
-            if(seat<0 || !reachable[seat])fracture(c);
+            if(seat<0 || !reachable[seat]){
+                fracture(c);
+                if(seat>=0)c.backing=backing[seat];
+            }
         }
     }
 }
@@ -1263,11 +1328,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,
     constexpr int across=span_cells/2;
     // Use exactly the same material mass in both the erosion and the
     // disconnected-patch pass, including changes of taper at a rib.
-    double volume=0.;
-    for(int i=0;i<across;++i){
-        const auto rib=plan.at(span_at(plan,u0)+span*(i+.5)/across);
-        volume+=rib.chord()*rib.depth*span/across;
-    }
+    const double density=panel_density(plan,wing,part>=WingL,module.mass);
     struct Cell {
         Vec center,half;
         double weight,mass,required;
@@ -1304,7 +1365,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,
             const double material=(j==3 || j==7)?1.87:j<2 || j>=9?.667:1.;
             const double weight=std::exp(-1.78*distance/r2);
             const double match=panel<0 || (u<.115?0:u<plan.hinge?1:2)==panel?1.:.37;
-            const double kg=.634*initial_mass*8.*half.x*half.y*half.z/volume;
+            const double kg=sheet_share*density*8.*half.x*half.y*half.z;
             // Estimated specific plastic work for the game's shell and webs.
             const double required=kg*material*section_material(spec_,part).specific_work()*post_buckling*
                                   std::max(.19,module.integrity())*(1.-.68*module.fire);
@@ -1340,7 +1401,7 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,
     }
     if(removed>.0001){
         removed_[part]+=removed;
-        remass(part,module.mass-removed);
+        remass(part,std::max(0.,module.mass-removed));
         for(auto& c:links_){
             if(c.broken || c.part!=part)continue;
             const auto u=nodes_[c.a].base,v=nodes_[c.b].base;
@@ -1361,15 +1422,14 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,
     module.plastic_loss=0.;
     for(int i=u0*5;i<u1*5;++i)for(int j=0;j<depth_cells;j++){
         const double harm=wing.damage[i*depth_cells+j];
-        if(harm<1.)module.plastic_loss+=harm*.634/(across*depth_cells);
+        if(harm<1.)module.plastic_loss+=harm*sheet_share/(across*depth_cells);
     }
     transfer_work(part,point,impulse,bulk-spent);
     // The plate is thin. Only the momentum of the participating
     // material and the impulse its surviving web can transmit act on
     // the spar. Load carried by torn-off cells leaves with them.
-    const double volume_fraction=std::min(1.,std::numbers::pi*r2*plan.at(std::abs(point.x)).depth/volume);
-    const double engaged=std::max(0.,volume_fraction*initial_mass-removed);
     const double web=plan.at(std::abs(point.x)).depth;
+    const double engaged=std::clamp(std::numbers::pi*r2*web*density-removed,0.,module.mass);
     const auto alloy=section_material(spec_,part);
     const double skin_area=initial_mass/(alloy.density*span);
     const double impulse_capacity=alloy.yield*skin_area*web/std::max(web,span)*fixed_dt*module.integrity();

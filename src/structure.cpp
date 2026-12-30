@@ -618,7 +618,7 @@ void Structure::connectivity() {
         detach(id);
     };
     for(int id=1;id<part_count;++id)release(release,id);
-    for(auto& c:links_)c.releasing=false;
+    for(auto& c:links_)if(c.releasing){c.releasing=false;c.backing=-1;}
     for(auto& n:nodes_)if(!n.connected){n.velocity={};n.force={};}
 }
 
@@ -720,11 +720,32 @@ void Structure::detach(int part) {
     // An orphaned assembly differs from a failed bearing. A stabilizer
     // whose tail detached can still be bolted to that tail. Preserve the
     // original ties, never the ones broken by an impact or an empty cell.
-    if(!parts_[section.parent].detached)return;
     auto& out=debris_.back();
+    // A child can follow a piece of its parent even when the rest
+    // stays on the aircraft. The debris solver accepts one carrier.
+    // In a tie across two islands retain the stronger surviving group.
+    std::vector<std::pair<int,double>> supports;
+    double best=0.;
+    for(const auto& link:links_){
+        if(link.part!=part || !link.joint)continue;
+        if(link.backing<0 && (link.broken || !parts_[section.parent].detached))continue;
+        const int island=link.backing<0?-1:skin_loss_[link.backing].island;
+        auto it=std::find_if(supports.begin(),supports.end(),
+            [&](const auto& group){return group.first==island;});
+        if(it==supports.end()){
+            supports.emplace_back(island,0.);
+            it=supports.end()-1;
+        }
+        it->second+=link.capacity(section.fire);
+        if(it->second>best){best=it->second;out.island=island;}
+    }
+    if(supports.empty())return;
     const auto material=section_material(spec_,part);
     for(const auto& link:links_){
-        if(link.part!=part || !link.joint || link.broken)continue;
+        if(link.part!=part || !link.joint)continue;
+        if(link.backing<0){
+            if(link.broken || out.island>=0)continue;
+        }else if(skin_loss_[link.backing].island!=out.island)continue;
         const auto point=nodes_[link.a].base;
         auto it=std::find_if(out.retained.begin(),out.retained.end(),[&](const Fastener& f){
             return (f.anchor-point).squared()<1.e-10;
@@ -732,6 +753,7 @@ void Structure::detach(int part) {
         if(it==out.retained.end()){
             out.retained.push_back({point});
             it=out.retained.end()-1;
+            if(link.backing>=0)it->tile=skin_loss_[link.backing].tile;
         }
         const double k=1./(link.softening()*link.compliance);
         const double stroke=material.ductility*link.nominal;

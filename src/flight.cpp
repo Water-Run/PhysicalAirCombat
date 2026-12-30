@@ -691,10 +691,10 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     for(int i=0;i<spec.engine_count;++i){
         const auto& pod=structure.part(engine_part(i));
         if(!pod.active || pod.detached){f.engines[i]={};continue;}
-        if(!engines_live || spec.units[i].type!=PropulsionType::jet)continue;
+        if(!engines_live)continue;
         const auto air=body.basis.body(body.point_velocity(pod.center)-wind)-
                        gust.gradient.at(pod.center-body.mass_center);
-        dynamics.residual_turbine(i,f,controls,air,density);
+        dynamics.residual_engine(i,f,controls,air,density);
     }
     f.fuel_kg=0.;
     for(int i=0;i<3;++i){
@@ -720,6 +720,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     auto project=[&]{
         exposed={};
         for(const auto& cell:skin){
+            if(engines_live && cell.rotor>=0)continue;
             const auto h=cell.bounds.half;
             exposed[cell.bounds.part]+=Vec{h.y*h.z,h.x*h.z,h.x*h.y};
         }
@@ -734,12 +735,18 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     };
     project();
     Structure::AirLoads flow;
+    std::array<double,max_engines> shaft_torque{};
     flow.gradient=gust.gradient;
     for(int sub=0;sub<steps;++sub){
         body.velocity.y-=gravity*h;
         if(engines_live)for(int i=0;i<spec.engine_count;++i){
             const auto& pod=structure.part(engine_part(i));
-            if(pod.detached || pod.contained || spec.units[i].type!=PropulsionType::jet)continue;
+            if(pod.detached || pod.contained)continue;
+            // Propeller torque is signed about the engine's forward
+            // axis. A balanced contra-rotating pair cancels this couple.
+            const double torque=-f.engines[i].torque_nm;
+            body.omega.z+=torque*h/body.inertia.z;
+            shaft_torque[i]+=torque/steps;
             const double thrust=f.engines[i].thrust_n;
             if(!thrust)continue;
             body.apply(pod.center,body.basis.world({0.,0.,-thrust*h}));
@@ -768,12 +775,17 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
                 const Vec local=cell.point[k];
                 const Vec v=body.velocity;
                 const Vec local_wind=wind+body.basis.world(gust.gradient.at(local-body.mass_center));
-                airflow(body,local,area,local_wind,density,h/8.);
+                // An active shaft already exchanges momentum with the
+                // air. Keep the blade mesh for material contacts only.
+                if(!engines_live || cell.rotor<0)airflow(body,local,area,local_wind,density,h/8.);
                 Vec transmitted=(body.velocity-v)*body.mass;
                 if(near && !floor.water) {
                     const auto contact=ground_contact(body,floor,structure,cell,local,h,reactions,&f);
                     const double impulse=contact.impulse.length();
                     if(impulse>1.e-7){
+                        if(engines_live && cell.rotor>=0)
+                            dynamics.propeller_contact(cell.rotor,f.engines[cell.rotor].shaft_rpm,
+                                                       structure.propeller_load(cell.rotor));
                         const auto impulse_body=body.basis.body(contact.impulse);
                         ground_load(id,contact,impulse_body);
                         // A sliding wreck still has a deformable skin.
@@ -831,7 +843,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.mach=f.tas_mps/f.sound_mps;
     f.wow=grounded;f.wheels={};
     for(int i=0;i<spec.engine_count;++i) {
-        if(engines_live && spec.units[i].type==PropulsionType::jet)continue;
+        if(engines_live)continue;
         auto& e=f.engines[i];
         const double windmill=structure.part(engine_part(i)).detached?0.:std::min(f.tas_mps*.043,19.);
         e.n1+=(windmill-e.n1)*(1.-std::exp(-fixed_dt*.217));
@@ -858,6 +870,9 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.aero_roll_nm=-torque.z;
     f.aero_pitch_nm=torque.x;
     f.aero_yaw_nm=-torque.y;
+    // Transmit the shaft couple to the mounts once. The aerodynamic
+    // instrument above reports airframe loads without engine reactions.
+    for(int i=0;i<spec.engine_count;++i)flow.moment[engine_part(i)].z+=shaft_torque[i];
     structure.residual(f,systems.state(),flow,&elastic);
     // The residual solve has just rebuilt the deformed material rails.
     // Carry their actual positions into telemetry and the lever arm of

@@ -123,6 +123,107 @@ void scrape(Terrain& terrain){
     }
 }
 
+// A prescribed transverse cut isolates the motion after failure from
+// the force required to open the cut. Give no launch impulse or spin.
+struct Cut {
+    double released=0.,cg=0.,inertia=0.,distance=0.,tail_mass=0.,tail_work=0.;
+    double tail_contact=-1.,touchdown=-1.,joint_load=0.;
+    int fittings=0,children=0;
+};
+void lose_bearing(Debris child,Debris support){
+    // Remove just the contact material on a copy. A surviving centre
+    // of mass alone must not retain the original joint.
+    std::erase_if(support.cluster,[&](const LooseCell& cell){
+        return std::any_of(child.fasteners.begin(),child.fasteners.end(),
+            [&](const auto& fit){return fit.tile==cell.tile;});
+    });
+    support.measure_cluster();
+    check(support.mass>0.,"eroded the entire support in the fitting comparison");
+    const Vec before=child.vel;
+    child.constrain(support,fixed_dt);
+    check(!child.carrier && child.fasteners.empty() && !child.joint_load &&
+          (child.vel-before).squared()<1.e-12,"missing backing continued to transmit load");
+}
+
+Cut aft_section(Terrain& terrain,int hz,int row){
+    auto m=approach("B737-800",hz);
+    m.test.height=10.;m.test.pitch=5.;m.test.sink=6.;m.test.speed=72.;
+    World w("data/fdm",terrain,m);
+    auto& a=w.at(0);
+    const auto& f=a.flight;
+    const auto& tail=a.structure.part(Tail);
+    const auto initial=Motion::flight(f);
+    const double stock=initial.mass-f.fuel_kg;
+    const double energy=tail.mass*section_material(a.spec,Tail).specific_work()/MaterialGrid::size;
+    for(int j=0;j<4;++j)for(int k=0;k<4;++k){
+        const auto at=MaterialGrid::point(tail,row+.5,j+.5,k+.5);
+        a.structure.crush(Tail,at,{},.04,energy);
+    }
+    Cut result;
+    unsigned carrier=0;
+    for(int step=0;step<std::lround(2.2*hz);++step){
+        w.step();
+        if(!step){
+            for(const auto& d:w.debris)if(d.owner==0){
+                result.released+=d.mass;
+                if(d.part==Tail && !d.cluster.empty() && d.mass>result.tail_mass){
+                    result.tail_mass=d.mass;carrier=d.serial;
+                }
+            }
+            check(carrier && !tail.detached,"cut lost the stump or the isolated section");
+            const auto support=std::find_if(w.debris.begin(),w.debris.end(),
+                [&](const auto& d){return d.serial==carrier;});
+            for(const auto& d:w.debris)if(d.owner==0 &&
+                (d.part==StabL || d.part==StabR || d.part==FinL)){
+                ++result.children;
+                if(!d.carrier)continue;
+                check(d.carrier==carrier && !d.fasteners.empty(),"fitting attached to a different fragment");
+                for(const auto& fit:d.fasteners)
+                    check(fit.tile>=0 && fit.limit>0. && fit.stiffness>0.,"joint lost its material support");
+                lose_bearing(d,*support);
+                ++result.fittings;
+            }
+            for(const auto& cloud:w.wreckage)if(cloud.owner==0)result.released+=cloud.mass();
+            check(std::abs(f.mass_kg-f.fuel_kg+result.released-stock)<.001,"partial tail release lost mass");
+            result.cg=f.mass_center.z;
+            result.inertia=Motion::flight(f).inertia.x;
+        }
+        if(f.wow && result.touchdown<0.)result.touchdown=w.time();
+        for(const auto& d:w.debris){
+            if(d.carrier==carrier && w.time()<.5)
+                result.joint_load=std::max(result.joint_load,d.joint_load);
+            if(d.serial!=carrier)continue;
+            result.distance=Vec::between(a.geo(),d.pos).length();
+            result.tail_work=d.surface_work.normal_j+d.surface_work.sliding_j;
+            if(result.tail_work>0. && result.tail_contact<0.)result.tail_contact=w.time();
+        }
+    }
+    std::cout<<"barrel "<<hz<<" row "<<row<<" free "<<result.tail_mass<<" total "<<result.released
+             <<" cg "<<result.cg<<" inertia "<<result.inertia<<" carried "<<result.fittings
+             <<" load "<<result.joint_load<<" tail contact "<<result.tail_contact<<" work "<<result.tail_work
+             <<" body contact "<<result.touchdown<<" gap "<<result.distance<<std::endl;
+    check(result.tail_contact>0. && result.touchdown>result.tail_contact && result.distance>30. &&
+          result.tail_work>0. && Vec::between(initial.pos,a.geo()).length()>120. &&
+          a.velocity().dot(initial.velocity)>.80*initial.velocity.squared(),
+          "independent motion or secondary impact stopped at the cut");
+    return result;
+}
+
+void released_fittings(Terrain& terrain){
+    for(int hz:{120,540}){
+        const auto aft=aft_section(terrain,hz,8);
+        const auto through=aft_section(terrain,hz,6);
+        const auto forward=aft_section(terrain,hz,1);
+        check(aft.tail_mass<through.tail_mass && through.tail_mass<forward.tail_mass &&
+              aft.cg>through.cg && through.cg>forward.cg &&
+              aft.inertia>through.inertia && through.inertia>forward.inertia,
+              "inertia or release snapped to a fixed break");
+        check(aft.children==0 && through.children>0 && through.fittings==0 &&
+              forward.children==3 && forward.fittings==3 && forward.joint_load>0.,
+              "lost supported tail surfaces or retained a cut fitting");
+    }
+}
+
 // Match an initial tail clearance using each aircraft's own surviving
 // shell and the unloaded wheel height. The aircraft then flies freely.
 // This is an optional synthetic sweep, not an operating clearance limit.
@@ -163,6 +264,8 @@ int main(int argc,char** argv){
         if(argc>1)std::filesystem::current_path(argv[1]);
         Terrain terrain("data/terrain/strait.acd");
         if(argc>2 && std::string_view(argv[2])=="fleet")fleet(terrain,argc>3?std::stoi(argv[3]):540);
-        else{neighbouring_sinks(terrain);scrape(terrain);}
+        else if(argc>2 && std::string_view(argv[2])=="cut")
+            for(int row:{1,3,6,8})aft_section(terrain,argc>3?std::stoi(argv[3]):540,row);
+        else{neighbouring_sinks(terrain);scrape(terrain);released_fittings(terrain);}
     }catch(const std::exception& ex){std::cerr<<ex.what()<<'\n';return 1;}
 }

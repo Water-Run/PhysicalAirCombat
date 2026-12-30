@@ -96,7 +96,7 @@ struct Dynamics::Impl {
     std::array<double,3> principal{}, baseline{};
     std::array<double,3> products{};
 
-    void prepare_rotor(int i,double lever,bool cutoff) {
+    void prepare_rotor(int i,double lever,bool cutoff,double speed) {
         auto fcs=exec.GetFCS();
         const auto mixture=std::clamp(1.192*exec.GetPropulsion()->in.PressureRatio,.2,1.);
         if(radial[i]) {
@@ -124,7 +124,7 @@ struct Dynamics::Impl {
             }
         }
         fcs->SetPropAdvanceCmd(i,paired?1.:.73+.27*unit(lever));
-        fcs->SetPropFeather(i,!paired && cutoff && s.tas_mps>37.);
+        fcs->SetPropFeather(i,!paired && cutoff && speed>37.);
     }
 
     void settle_rotors(double lever) {
@@ -137,7 +137,7 @@ struct Dynamics::Impl {
         for(int i=0;i<engine_count;++i)if(auto* rotor=rotors[i]){
             const auto& fit=type->units[i];
             auto* engine=exec.GetPropulsion()->GetEngine(i);
-            prepare_rotor(i,lever,false);
+            prepare_rotor(i,lever,false,s.tas_mps);
             input.ThrottlePos[i]=unit(lever);
             input.PropAdvance[i]=fit.paired?1.:.73+.27*unit(lever);
             input.PropFeather[i]=false;
@@ -327,7 +327,7 @@ struct Dynamics::Impl {
                 fcs->SetThrottleCmd(i, setup.airborne ? unit(setup.starting_power) : 0);
                 if(rotors[i]) {
                     prop->GetEngine(i)->InitRunning();
-                    prepare_rotor(i,setup.starting_power,false);
+                    prepare_rotor(i,setup.starting_power,false,setup.tas_mps);
                 }
             }
             if(setup.airborne && spec.shafts())settle_rotors(setup.starting_power);
@@ -474,7 +474,7 @@ struct Dynamics::Impl {
                 turbines[i]->SetCutoff(command.cutoff);
                 if(type->id=="Su-15TM")turbines[i]->SetBleedDemand(command.bleed_fraction);
             }
-            else prepare_rotor(i,command.power,command.cutoff);
+            else prepare_rotor(i,command.power,command.cutoff,s.tas_mps);
         }
         set_stores(a.left_store_kg,a.right_store_kg,a.mounts_kg,a.stores_cd);
         for(int i=0;i<type->carrier_count();++i){
@@ -599,42 +599,42 @@ struct Dynamics::Impl {
             s.tanks_kg[i] = prop->GetTank(i)->GetContents()*pound;
             s.fuel_kg += s.tanks_kg[i];
         }
-        for (int i=0; i<engine_count; ++i) {
-            if(released[i]){s.engines[i]={};continue;}
-            if(auto* e=turbines[i]){
-                s.engines[i]=turbine_state(*e,type->units[i]);
-                continue;
-            }
-            const auto& fit=type->units[i];
-            const auto* engine=prop->GetEngine(i);
-            const auto* rotor=rotors[i];
-            auto& e=s.engines[i];
-            if(fit.paired && rotor->GetCtFactor()==0.){e={};continue;}
-            e.shaft_rpm=rotor->GetRPM();
-            e.prop_angle=std::remainder(e.prop_angle+e.shaft_rpm*fixed_dt*std::numbers::pi/30.*fit.sense,
-                                        2.*std::numbers::pi);
-            e.blade_deg=rotor->GetPitch();
-            e.torque_nm=rotor->GetTorque()*force*foot;
-            e.thrust_n=engine->GetThrust()*force;
-            e.fuel_kg_h=engine->getFuelFlow_pph()*pound;
-            e.running=engine->GetRunning();
-            e.n1=100.*e.shaft_rpm/fit.rpm;
-            if(auto* p=radial[i]){
-                e.n2=e.n1;
-                e.shaft_kw=p->GetPowerAvailable()*force*foot*.001;
-                e.oil_psi=p->getOilPressure_psi();
-                e.egt_c=p->GetEGT();
-                e.manifold_inhg=p->getManifoldPressure_inHg();
-                e.head_temp_c=(p->getCylinderHeadTemp_degF()-32.)/1.8;
-            } else {
-                e.n2=shaft[i]->GetN1();
-                e.shaft_kw=shaft[i]->GetPowerAvailable()*force*foot*.001;
-                e.oil_psi=shaft[i]->getOilPressure_psi();
-                e.egt_c=shaft[i]->GetITT();
-            }
-        }
+        for(int i=0;i<engine_count;++i)read_engine(i,s.engines[i]);
         if (!std::isfinite(s.altitude_m + s.tas_mps + s.pitch_deg + s.roll_deg + s.nz))
             throw std::runtime_error("Non-finite flight state");
+    }
+    void read_engine(int i,EngineState& e){
+        if(released[i]){e={};return;}
+        if(auto* turbine=turbines[i]){
+            e=turbine_state(*turbine,type->units[i]);
+            return;
+        }
+        const auto& fit=type->units[i];
+        const auto* engine=exec.GetPropulsion()->GetEngine(i);
+        const auto* rotor=rotors[i];
+        if(fit.paired && rotor->GetCtFactor()==0.){e={};return;}
+        e.shaft_rpm=rotor->GetRPM();
+        e.prop_angle=std::remainder(e.prop_angle+e.shaft_rpm*fixed_dt*std::numbers::pi/30.*fit.sense,
+                                    2.*std::numbers::pi);
+        e.blade_deg=rotor->GetPitch();
+        e.torque_nm=rotor->GetTorque()*force*foot;
+        e.thrust_n=engine->GetThrust()*force;
+        e.fuel_kg_h=engine->getFuelFlow_pph()*pound;
+        e.running=engine->GetRunning();
+        e.n1=100.*e.shaft_rpm/fit.rpm;
+        if(auto* p=radial[i]){
+            e.n2=e.n1;
+            e.shaft_kw=p->GetPowerAvailable()*force*foot*.001;
+            e.oil_psi=p->getOilPressure_psi();
+            e.egt_c=p->GetEGT();
+            e.manifold_inhg=p->getManifoldPressure_inHg();
+            e.head_temp_c=(p->getCylinderHeadTemp_degF()-32.)/1.8;
+        } else {
+            e.n2=shaft[i]->GetN1();
+            e.shaft_kw=shaft[i]->GetPowerAvailable()*force*foot*.001;
+            e.oil_psi=shaft[i]->getOilPressure_psi();
+            e.egt_c=shaft[i]->GetITT();
+        }
     }
 };
 
@@ -656,10 +656,11 @@ Vec Dynamics::tank_position(int index)const{
     return Vec{point(2),point(3),point(1)}*(foot/12.);
 }
 
-void Dynamics::residual_turbine(int index,FlightState& f,const Actuators& controls,Vec air,double density){
+void Dynamics::residual_engine(int index,FlightState& f,const Actuators& controls,Vec air,double density){
     auto& d=*impl_;
-    auto* engine=d.turbines.at(index);
-    if(!engine)throw std::invalid_argument("No turbine at this station");
+    if(index<0 || index>=d.engine_count || d.released[index])
+        throw std::invalid_argument("No engine at this station");
+    auto* engine=d.exec.GetPropulsion()->GetEngine(index);
     // The engine maps read altitude and Mach from the property tree.
     // Update the auxiliary air data at this inlet only. Keep the last
     // whole-aircraft solution in d.s as the unmodified reference polar.
@@ -689,14 +690,25 @@ void Dynamics::residual_turbine(int index,FlightState& f,const Actuators& contro
     inlet.TAT_c=aux->GetTAT_C();
     inlet.AeroUVW=flow.vUVW;
     inlet.AeroPQR=JSBSim::FGColumnVector3(f.p_rad_s,f.q_rad_s,f.r_rad_s);
+    inlet.PQRi=inlet.AeroPQR;
     inlet.alpha=aux->Getalpha();
     inlet.beta=aux->Getbeta();
     inlet.H_agl=flow.DistanceAGL;
     const auto& cmd=controls.engines[index];
     inlet.ThrottlePos[index]=inlet.ThrottleCmd[index]=std::clamp(cmd.power,0.,2.);
     engine->SetStarter(cmd.starter);
-    engine->SetCutoff(cmd.cutoff);
-    engine->SetBleedDemand(cmd.bleed_fraction);
+    if(auto* turbine=d.turbines[index]){
+        turbine->SetCutoff(cmd.cutoff);
+        turbine->SetBleedDemand(cmd.bleed_fraction);
+    }else{
+        // The full flight-control model has stopped. Copy the actual
+        // pitch, mixture and feather commands to the same shaft solver.
+        d.prepare_rotor(index,cmd.power,cmd.cutoff,air.length());
+        const auto* fcs=d.exec.GetFCS();
+        inlet.PropAdvance[index]=fcs->GetPropAdvanceCmd(index);
+        inlet.PropFeather[index]=fcs->GetPropFeather(index);
+        if(d.radial[index])inlet.MixturePos[index]=fcs->GetMixturePos(index);
+    }
     // Only the residual body's inventory is live after handover. Keep the
     // same source list and priority order as FGPropulsion::ConsumeFuel.
     std::array<int,3> priorities{};
@@ -714,7 +726,7 @@ void Dynamics::residual_turbine(int index,FlightState& f,const Actuators& contro
     engine->SetStarved(dry);
     engine->Calculate();
     auto& state=f.engines[index];
-    state=turbine_state(*engine,d.type->units[index]);
+    d.read_engine(index,state);
     const double request=dry || cmd.cutoff?0.:std::max(0.,engine->CalcFuelNeed()*pound);
     double pending=request;
     for(int pass=0;pass<3 && pending>1.e-12;++pass){
@@ -730,7 +742,11 @@ void Dynamics::residual_turbine(int index,FlightState& f,const Actuators& contro
         }
     }
     state.fuel_kg_h=(request-pending)*3600./fixed_dt;
-    if(request>0.)state.thrust_n*=unit(1.-pending/request);
+    if(request>0.){
+        const double share=unit(1.-pending/request);
+        state.thrust_n*=share;
+        state.torque_nm*=share;
+    }
 }
 void Dynamics::release_engine(int index){
     auto& d=*impl_;
