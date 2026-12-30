@@ -315,12 +315,25 @@ unsigned seat_attachments(const AircraftSlot& a,Present present){
     return mask;
 }
 
+bool systems_active(const AircraftSlot& a){
+    return a.alive() || a.end==End::wreck || a.end==End::water;
+}
+
+EngineStage motor_stage(const AircraftSlot& a,int index){
+    // The force integrator can change without a change in engine state.
+    // A released motor belongs to its own body even before the next tick.
+    if(!systems_active(a) || a.structure.part(engine_part(index)).detached)return EngineStage::failed;
+    return a.systems.state().engines[index].stage;
+}
+
 json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     auto& f=a.flight;
     auto& s=a.systems.state();
     auto& ctrl=s.controls;
     auto& flex=a.elastic.state();
     auto& v=a.avionics;
+    const bool cabin_power=systems_active(a) && s.powered && !a.structure.part(Nose).detached &&
+                           !a.structure.exhausted();
     json mounts=json::array(), damage=json::array(), engines=json::array();
     int center_tank=0;
     std::array<int,2> wing_tanks{};
@@ -356,7 +369,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         const auto& mount=a.structure.part(engine_part(i));
         engines.push_back({rounded(f.engines[i].n1/100.),rounded(f.engines[i].nozzle),
                            rounded(f.engines[i].afterburner?s.engines[i].augmentation:0.),
-                           rounded(f.engines[i].n2/100.),int(s.engines[i].stage),
+                           rounded(f.engines[i].n2/100.),int(motor_stage(a,i)),
                            rounded(f.engines[i].fuel_kg_h,10.),rounded(a.structure.effects().engine_health[i]),
                            rounded(f.engines[i].thrust_n,10.),rounded(f.engines[i].shaft_rpm,10.),
                            rounded(f.engines[i].blade_deg,10.),rounded(f.engines[i].prop_angle),rounded(f.engines[i].egt_c,10.),
@@ -470,7 +483,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"rails",std::move(rail)},{"servos",std::move(servos)},{"loads",std::move(forces)},
         {"aero",{rounded(f.aero_normal_n,1.),rounded(f.aero_drag_n,1.),rounded(f.aero_roll_nm,1.),
                  rounded(f.aero_pitch_nm,1.),rounded(f.aero_yaw_nm,1.)}},
-        {"alarm",a.alive()?int(a.equipment.alerts().active):0},
+        {"alarm",cabin_power?int(a.equipment.alerts().active):0},
         {"alarmAge",rounded(a.equipment.alerts().age,100.)},{"eye",vector(a.spec.eye)},
         {"position",location(a.geo())},{"velocity",vector(a.velocity())},
         {"angles",{rounded(f.roll_deg),rounded(f.pitch_deg),rounded(f.heading_deg)}},
@@ -485,7 +498,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"canopy",rounded(a.canopy)},{"sweep",rounded(a.sweep)},{"lamps",a.nav_lights&&s.powered&&a.alive()},
         {"landing",a.landing_lights&&s.powered&&a.alive()},
         {"taxi",a.taxi_lights&&s.powered&&a.alive()},
-        {"panelLights",a.panel_lights&&s.powered&&a.alive()},
+        {"panelLights",a.panel_lights && cabin_power},
         {"wipe",rounded(a.windscreen.sweep(),100000.)},
         {"motors",std::move(engines)},{"mounts",std::move(mounts)},{"damage",std::move(damage)},
         {"centerTank",center_tank},{"wingTanks",wing_tanks},{"externalFuelKg",rounded(external_kg,1.e5)},
@@ -560,7 +573,7 @@ json instruments(const AircraftSlot& a) {
         engines.push_back({
             {"n1",rounded(e.n1)},{"n2",rounded(e.n2)},{"egt",rounded(e.egt_c,10.)},
             {"oil",rounded(e.oil_psi,10.)},{"flow",rounded(e.fuel_kg_h,10.)},{"thrust",rounded(e.thrust_n,10.)},
-            {"stage",int(a.alive()?s.engines[i].stage:EngineStage::failed)},{"inhibit",int(s.engines[i].blocked)},
+            {"stage",int(motor_stage(a,i))},{"inhibit",int(s.engines[i].blocked)},
             {"health",rounded(a.structure.effects().engine_health[i])},{"fire",rounded(a.structure.part(engine_part(i)).fire)},
             {"rpm",rounded(e.shaft_rpm,10.)},{"blade",rounded(e.blade_deg,10.)},{"kw",rounded(e.shaft_kw,10.)},
             {"torque",rounded(e.torque_nm,10.)},{"map",rounded(e.manifold_inhg,100.)},

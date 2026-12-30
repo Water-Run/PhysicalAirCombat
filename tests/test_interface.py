@@ -34,6 +34,28 @@ class Contract(unittest.TestCase):
     def tearDownClass(cls):
         cls.sim.close()
 
+    def test_residual_cockpit(self):
+        # With one commanded shutdown the live machine and the coasting
+        # one must remain distinguishable after the FDM hand-off.
+        for part,count in [(1,1),(2,2)]:
+            self.sim.start(aircraft="B737-800",scenario=0,weather=0,loadout=3,sandbox=1,
+                           testPower=.71,testSpeed=215.,testHeight=7000.,testPitch=2.,
+                           physicsHz=540,assist=False,assistLevel=0)
+            before=self.sim.frame(3,buttons=[["engine1",0],["lamp_test",1],["panel_lights",1]])
+            self.assertTrue(before["own"]["alarm"] and before["own"]["panelLights"])
+            for _ in range(count):
+                self.sim.request("fault",part=part,severity=2.)
+                frame=self.sim.frame(30)
+            state,body=frame["state"],frame["own"]
+            self.assertEqual(body["end"],1)
+            self.assertEqual(state["standbyGyro"]["mounted"],part==2)
+            self.assertEqual(body["panelLights"],part==2)
+            self.assertEqual(bool(body["alarm"]),state["powered"] and part==2)
+            self.assertEqual([e["stage"] for e in state["engines"]],[4,3])
+            self.assertEqual([m[4] for m in body["motors"]],[4,3])
+            self.assertEqual(state["engines"][0]["thrust"],0.)
+            self.assertGreater(state["engines"][1]["thrust"],0.)
+
     def test_initial_wheel_load(self):
         cfg=dict(aircraft="J-12",weather=0,runway=0,fuel=.75,loadout=0,physicsHz=540)
         for scenario in (1,2):
