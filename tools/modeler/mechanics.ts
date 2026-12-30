@@ -446,7 +446,7 @@ export function ejectionSeat(parent:Parent,p:Paints,eye:V,mig:boolean,crew:boole
   const mechanism=group(base,"headrest");
   // A tall slab through the Nanchang seat pan fouled the forward
   // trunnion. Terminate its backplate at the underside of the frame.
-  const back=p.id==="J-12"?.88:1.08;
+  const back=p.id==="J-12"?.88:p.id==="J-7G"?.919:1.08;
   box(base,p.black,[0,.005-back*.5,.19],[.545,back,.245],.051).rotation.x=.167;
   box(base,p.seat,[0,-.495,.105],[.454,.754,.097],.043).rotation.x=.167;
   box(mechanism,p.black,[0,-.018,.293],[.388,.381,.202],.052);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
+import {j7Glazing} from "./chengdu_glass";
 import {batch,box,bulb,canvas,clamp,color,disc,group,line,mesh,quad,randomSource,
         rect,ring,rod,texture,unlit,type Paint,type V} from "./geometry";
 import type {PlayerId} from "./livery";
@@ -247,25 +248,33 @@ function windshield(root:T.Group,p:Trim) {
     const t=-1.695+j/54*3.39;
     path.push([r*Math.sin(t),-.142+a*Math.cos(t),z+.11*(1-Math.cos(t))]);
   }
-  line(frame,p.shell,path,.034,10,1);
-  line(frame,p.rubber,path.map(([x,y,z])=>[x*.99,y-.009,z+.022]),.025,8,1);
-  line(frame,p.black,path.map(([x,y,z])=>[x*.954,y-.021,z+.013]),.012,8,1);
-  line(frame,p.steel,path.map(([x,y,z])=>[x*1.037,y+.009,z+.029]),.004,6,1);
-  for (let i=1;i<path.length-1;i+=2){
-    const [x,y,b]=path[i];
-    screw(frame,p,x,y,b+.048,.0048);
+  if(p.chinese){
+    const glass=new T.MeshStandardMaterial({color:"#94afbb",transparent:true,opacity:.057,
+      roughness:.152,metalness:.338,depthWrite:false,side:T.DoubleSide});
+    j7Glazing(root,{outer:p.shell,frame:p.steel,rubber:p.rubber,glass,steel:p.alloy},true);
+  }else{
+    line(frame,p.shell,path,.034,10,1);
+    line(frame,p.rubber,path.map(([x,y,z])=>[x*.99,y-.009,z+.022]),.025,8,1);
+    line(frame,p.black,path.map(([x,y,z])=>[x*.954,y-.021,z+.013]),.012,8,1);
+    line(frame,p.steel,path.map(([x,y,z])=>[x*1.037,y+.009,z+.029]),.004,6,1);
+    for (let i=1;i<path.length-1;i+=2){
+      const [x,y,b]=path[i];
+      screw(frame,p,x,y,b+.048,.0048);
+    }
   }
   for(const s of signs) {
-    const j=s<0?0:path.length-1;
-    const foot:V=[.428*s,-.407,-.42];
-    rod(frame,p.shell,path[j],foot,.035,.057);
-    const [x,y,k]=path[j];
-    bulb(frame,p.shell,[x,y,k],[.036,.044,.036],12);
-    rod(frame,p.rubber,[x,y,k+.025],[foot[0],foot[1],foot[2]+.033],.026);
-    bulb(frame,p.rubber,[x,y,k+.024],[.026,.026,.027],12);
-    for(let n=0;n<6;n++) {
-      const u=.13+n*.146;
-      screw(frame,p,x+(foot[0]-x)*u,y+(foot[1]-y)*u,k+(foot[2]-k)*u+.053,.004);
+    if(!p.chinese){
+      const j=s<0?0:path.length-1;
+      const foot:V=[.428*s,-.407,-.42];
+      rod(frame,p.shell,path[j],foot,.035,.057);
+      const [x,y,k]=path[j];
+      bulb(frame,p.shell,[x,y,k],[.036,.044,.036],12);
+      rod(frame,p.rubber,[x,y,k+.025],[foot[0],foot[1],foot[2]+.033],.026);
+      bulb(frame,p.rubber,[x,y,k+.024],[.026,.026,.027],12);
+      for(let n=0;n<6;n++) {
+        const u=.13+n*.146;
+        screw(frame,p,x+(foot[0]-x)*u,y+(foot[1]-y)*u,k+(foot[2]-k)*u+.053,.004);
+      }
     }
     const rail=group(root,"canopy rail");
     box(rail,p.shell,[s*.427,-.338,.015],[.085,.095,1.421],.018);
@@ -311,6 +320,7 @@ function windshield(root:T.Group,p:Trim) {
     quad(root,p.black,[[0,-.191,-1.328],[sign*.177,-.201,-1.204],
                         [sign*.314,-.204,-.69],[0,-.192,-.677]]);
   }
+  if(p.chinese)return;
   // Thin windscreen tint and additive highlights confined to its edges.
   const glazing=new T.MeshStandardMaterial({color:"#809ead",transparent:true,opacity:.037,
     roughness:.163,metalness:.55,depthWrite:false,side:T.DoubleSide});

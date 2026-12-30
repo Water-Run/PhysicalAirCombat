@@ -774,8 +774,10 @@ void World::separate(AircraftSlot& a,double fraction) {
         if(fdm_active)a.dynamics.impulse(offset,frame.body(recoil));
         motion.apply(offset,recoil);
         motion.write_mass(f);
-        for(int i=0;i<a.spec.engine_count;++i)if(event.part==engine_part(i) && a.spec.units[i].paired){
-            a.dynamics.release_propeller(i);
+        for(int i=0;i<a.spec.engine_count;++i)if(event.part==engine_part(i)){
+            if(f.engines[i].running)
+                record("engine_off",a,-1,i,0.,Weapon::none,piece.pos,fraction);
+            a.dynamics.release_engine(i);
             f.engines[i]={};
             a.commands.run[i]=false;
         }
@@ -940,7 +942,11 @@ void World::advance_actor(AircraftSlot& a,const LoadStep& staged){
         const bool on_surface=a.flight.wow;
         const double sink=-a.flight.climb_mps;
         const double before_work=a.contact_energy;
+        std::array<bool,max_engines> running{};
+        for(int i=0;i<a.spec.engine_count;++i)running[i]=a.flight.engines[i].running;
         a.advance_free_body(ground,mission);
+        for(int i=0;i<a.spec.engine_count;++i)if(running[i]!=a.flight.engines[i].running)
+            record(a.flight.engines[i].running?"engine_on":"engine_off",a,-1,i,0.,Weapon::none,{},1.);
         if(!on_surface && a.flight.wow && (a.last_scrape<0 || tick-a.last_scrape>std::max(1,int(std::round(.27*hz))))) {
             const bool measured=!a.water_contact && a.surface_work.peak_j>0.;
             const auto part=measured?a.surface_work.part:a.impact_part;

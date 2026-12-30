@@ -45,6 +45,13 @@ constexpr double degrees = 180. / std::numbers::pi;
 
 double unit(double x) { return std::clamp(x, 0., 1.); }
 double norm(double x) { return std::clamp(x, -1., 1.); }
+EngineState turbine_state(JSBSim::FGTurbine& turbine,const EngineFit& fit){
+    EngineState state{turbine.GetN1(),turbine.GetN2(),turbine.GetEGT(),turbine.getOilPressure_psi(),
+                      turbine.GetThrust()*force,turbine.getFuelFlow_pph()*pound,turbine.GetNozzle(),
+                      turbine.GetRunning(),turbine.GetAugmentation()};
+    state.share_single_spool(fit.id);
+    return state;
+}
 } // namespace
 
 const Airframe& airframe(std::string_view id) {
@@ -70,6 +77,7 @@ struct Dynamics::Impl {
     JSBSim::FGFDMExec exec;
     FlightState s{};
     std::array<JSBSim::FGTurbine*, max_engines> turbines{};
+    std::array<bool,max_engines> released{};
     std::array<JSBSim::FGPiston*,max_engines> radial{};
     std::array<JSBSim::FGTurboProp*,max_engines> shaft{};
     std::array<JSBSim::FGPropeller*,max_engines> rotors{};
@@ -456,6 +464,10 @@ struct Dynamics::Impl {
         fcs->SetDsbCmd(unit(a.speed_brake));
         for (int i=0; i<engine_count; ++i) {
             auto& command = a.engines[i];
+            if(released[i]){
+                fcs->SetThrottleCmd(i,0.);
+                continue;
+            }
             fcs->SetThrottleCmd(i, std::clamp(command.power, 0., 2.));
             exec.GetPropulsion()->GetEngine(i)->SetStarter(command.starter);
             if(turbines[i]){
@@ -588,11 +600,9 @@ struct Dynamics::Impl {
             s.fuel_kg += s.tanks_kg[i];
         }
         for (int i=0; i<engine_count; ++i) {
+            if(released[i]){s.engines[i]={};continue;}
             if(auto* e=turbines[i]){
-                s.engines[i] = {e->GetN1(), e->GetN2(), e->GetEGT(), e->getOilPressure_psi(),
-                            e->GetThrust()*force, e->getFuelFlow_pph()*pound, e->GetNozzle(),
-                            e->GetRunning(), e->GetAugmentation()};
-                s.engines[i].share_single_spool(type->units[i].id);
+                s.engines[i]=turbine_state(*e,type->units[i]);
                 continue;
             }
             const auto& fit=type->units[i];
@@ -640,22 +650,120 @@ Dynamics::Dynamics(const std::string& root, const Start& setup)
 }
 Dynamics::~Dynamics() = default;
 const FlightState& Dynamics::state() const noexcept { return impl_->s; }
-void Dynamics::release_propeller(int index){
+Vec Dynamics::tank_position(int index)const{
+    if(index<0 || index>=3)throw std::invalid_argument("Missing tank");
+    const auto& point=impl_->exec.GetPropulsion()->GetTank(index)->GetXYZ();
+    return Vec{point(2),point(3),point(1)}*(foot/12.);
+}
+
+void Dynamics::residual_turbine(int index,FlightState& f,const Actuators& controls,Vec air,double density){
     auto& d=*impl_;
+    auto* engine=d.turbines.at(index);
+    if(!engine)throw std::invalid_argument("No turbine at this station");
+    // The engine maps read altitude and Mach from the property tree.
+    // Update the auxiliary air data at this inlet only. Keep the last
+    // whole-aircraft solution in d.s as the unmodified reference polar.
+    auto* aux=d.exec.GetAuxiliary();
+    d.exec.GetPropagate()->SetAltitudeASLmeters(f.altitude_m);
+    auto& flow=aux->in;
+    flow.vUVW=JSBSim::FGColumnVector3(-air.z,air.x,-air.y)*(1./foot);
+    flow.TotalWindNED.InitMatrix();
+    flow.Pressure=f.static_pressure_pa*(foot*foot/force);
+    flow.Density=density*(foot*foot*foot*foot/force);
+    flow.SoundSpeed=f.sound_mps/foot;
+    flow.Temperature=(273.15+f.static_air_c)*1.8;
+    flow.DistanceAGL=f.agl_m/foot;
+    aux->Run(false);
+    auto& inlet=d.exec.GetPropulsion()->in;
+    inlet.TotalDeltaT=fixed_dt;
+    inlet.Pressure=flow.Pressure;
+    inlet.PressureRatio=f.static_pressure_pa/101325.;
+    inlet.Temperature=flow.Temperature;
+    inlet.Density=flow.Density;
+    inlet.DensityRatio=density/1.225;
+    inlet.Soundspeed=flow.SoundSpeed;
+    inlet.TotalPressure=aux->GetTotalPressure();
+    inlet.Vc=aux->GetVcalibratedKTS();
+    inlet.Vt=aux->GetVt();
+    inlet.qbar=aux->Getqbar();
+    inlet.TAT_c=aux->GetTAT_C();
+    inlet.AeroUVW=flow.vUVW;
+    inlet.AeroPQR=JSBSim::FGColumnVector3(f.p_rad_s,f.q_rad_s,f.r_rad_s);
+    inlet.alpha=aux->Getalpha();
+    inlet.beta=aux->Getbeta();
+    inlet.H_agl=flow.DistanceAGL;
+    const auto& cmd=controls.engines[index];
+    inlet.ThrottlePos[index]=inlet.ThrottleCmd[index]=std::clamp(cmd.power,0.,2.);
+    engine->SetStarter(cmd.starter);
+    engine->SetCutoff(cmd.cutoff);
+    engine->SetBleedDemand(cmd.bleed_fraction);
+    // Only the residual body's inventory is live after handover. Keep the
+    // same source list and priority order as FGPropulsion::ConsumeFuel.
+    std::array<int,3> priorities{};
+    for(unsigned j=0;j<engine->GetNumSourceTanks();++j){
+        const auto tank=engine->GetSourceTank(j);
+        if(tank<priorities.size())priorities[tank]=controls.tank_priority[tank];
+    }
+    auto first_priority=[&]{
+        int first=4;
+        for(int j=0;j<3;++j)if(priorities[j]>0 && f.tanks_kg[j]>0.)
+            first=std::min(first,priorities[j]);
+        return first;
+    };
+    const bool dry=first_priority()>3;
+    engine->SetStarved(dry);
+    engine->Calculate();
+    auto& state=f.engines[index];
+    state=turbine_state(*engine,d.type->units[index]);
+    const double request=dry || cmd.cutoff?0.:std::max(0.,engine->CalcFuelNeed()*pound);
+    double pending=request;
+    for(int pass=0;pass<3 && pending>1.e-12;++pass){
+        const auto first=first_priority();
+        if(first>3)break;
+        int n=0;
+        for(int i=0;i<3;++i)if(priorities[i]==first && f.tanks_kg[i]>0.)++n;
+        const double share=pending/n;
+        for(int i=0;i<3;++i)if(priorities[i]==first){
+            const double paid=std::min(share,f.tanks_kg[i]);
+            f.tanks_kg[i]-=paid;
+            pending-=paid;
+        }
+    }
+    state.fuel_kg_h=(request-pending)*3600./fixed_dt;
+    if(request>0.)state.thrust_n*=unit(1.-pending/request);
+}
+void Dynamics::release_engine(int index){
+    auto& d=*impl_;
+    if(d.released.at(index))return;
+    d.released[index]=true;
+    d.s.engines[index]={};
+    if(auto* turbine=d.turbines[index]){
+        // Rotor speed and stored energy have already transferred to the
+        // detached body. Do not windmill or burn fuel on the parent too.
+        turbine->ResetToIC();
+        turbine->SetStarter(false);
+        turbine->SetRunning(false);
+        turbine->SetCutoff(true);
+        return;
+    }
     auto* rotor=d.rotors.at(index);
-    if(!rotor || !d.type->units.at(index).paired)return;
+    if(!rotor)return;
     // A stopped engine can still windmill. A gearbox carried away with a
     // released wing can no longer exchange momentum or fuel with the
     // parent FDM. Clear that engine's residual flow without touching the
     // other tanks or discarding the whole aircraft state.
-    auto* drive=d.shaft.at(index);
-    drive->ResetToIC();
-    drive->SetPhase(JSBSim::FGTurboProp::tpOff);
-    drive->SetCutoff(true);
+    if(auto* drive=d.shaft[index]){
+        drive->ResetToIC();
+        drive->SetPhase(JSBSim::FGTurboProp::tpOff);
+        drive->SetCutoff(true);
+    }else if(auto* piston=d.radial[index]){
+        piston->ResetToIC();
+        piston->SetMagnetos(0);
+        piston->SetRunning(false);
+    }
     rotor->SetRPM(0.);
     rotor->SetCtFactor(0.);
     rotor->SetCpFactor(0.);
-    d.s.engines[index]={};
 }
 void Dynamics::propeller_contact(int index,double rpm,std::array<double,2> rows){
     auto& d=*impl_;

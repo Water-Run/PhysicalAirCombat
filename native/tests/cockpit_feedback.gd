@@ -9,6 +9,10 @@ var folder:=ProjectSettings.globalize_path("res://../build/pictures/controls/")
 var failed:=false
 
 func _initialize()->void:
+    if DisplayServer.get_name()=="headless":
+        push_error("This inspection requires rendered frames")
+        quit(2)
+        return
     call_deferred("_run")
 
 func _check(ok:bool,label:String)->void:
@@ -65,14 +69,19 @@ func _run()->void:
         lamp.position=stage.rig.eye+Vector3(0.,-.13,-.071)
         var config:={"aircraft":model,"scenario":0,"loadout":3,"assist":false}
         _request({"op":"start","config":config})
-        var before:=_request({"op":"frame","steps":8,"buttons":[["panel_lights",0],["nav_lights",0],["flaps",0]]})
+        var delta_wing:bool=model=="Mirage-2000-5"
+        var lift_control:="airbrake" if delta_wing else "flaps"
+        var before:=_request({"op":"frame","steps":8,"buttons":[["panel_lights",0],["nav_lights",0],[lift_control,0]]})
         var neutral:=_read(before)
         await _shot(model+"-neutral",Vector3(0,-.572,-.421),56.)
         var change:=_request({"op":"frame","steps":12,"axes":{"throttle":.87,"split":.52,"brake_left":.87},
-            "buttons":[["trim",.82],["roll_trim",-.65],["yaw_trim",.71],["panel_lights",1],["nav_lights",1],["flaps",1]]})
+            "buttons":[["trim",.82],["roll_trim",-.65],["yaw_trim",.71],["panel_lights",1],["nav_lights",1],[lift_control,1]]})
         var moved:=_read(change)
+        if delta_wing:
+            _check(not moved.has("flap selector"),model+" unexpected flap selector")
+            _check(change.state.airbrake>before.state.airbrake,model+" brake did not advance")
         for name in ["stick pivot","trim hat","pitch trim","roll trim","yaw trim","rudder pedalL","rudder pedalR",
-                "flap selector","switch backlight","switch navigationLights"]:
+                "speed brake lever" if delta_wing else "flap selector","switch backlight","switch navigationLights"]:
             _check(moved.has(name) and not moved[name].is_equal_approx(neutral[name]),model+" stationary "+name)
         if failed:quit(4);return
         _check(moved["rudder pedalL"].basis.get_euler().x<moved["rudder pedalR"].basis.get_euler().x,"toe brake side")

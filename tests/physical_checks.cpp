@@ -118,7 +118,8 @@ void wet_walls(){
     // actual fuel rather than attributing propulsion draw to an opening.
     for(int hz:{120,360}){
         set_physics_hz(hz);
-        for(bool wreck:{false,true}){
+        for(int mode:{0,1,2}){
+            const bool wreck=mode!=0;
             Terrain terrain("data/terrain/strait.acd");
             Mission mission;
             mission.aircraft="MiG-29A";mission.fuel=.5;mission.physics_hz=hz;
@@ -128,7 +129,8 @@ void wet_walls(){
             const auto hit=fit->center-Vec{0.,h,0.};
             a.structure.crush(RootL,hit,{0.,5.,0.},.044,850.);
             if(wreck)a.enter_wreck(End::wreck);
-            double debit=0.;
+            if(mode==1)a.commands.run.fill(false);
+            double debit=0.,consumed=0.;
             const double initial=a.flight.fuel_kg;
             for(int j=0;j<hz/4;++j){
                 w.step();
@@ -137,16 +139,21 @@ void wet_walls(){
                 const double total=tanks[0]+tanks[1]+tanks[2];
                 check(std::abs(a.flight.fuel_kg-total)<1.e-5,"fuel sum does not match reservoirs");
                 debit+=sys.tanks[0].outflow_kg_s*fixed_dt;
+                for(const auto& engine:a.flight.engines)
+                    consumed+=engine.fuel_kg_h*fixed_dt/3600.;
                 check(!a.structure.part(RootL).detached && !a.structure.part(RootR).detached,
                       "tank wall damage detached wing");
                 check(sys.tanks[1].outflow_kg_s==0. && sys.tanks[2].outflow_kg_s==0.,"other tank draining");
             }
             check(debit>.005 && std::abs(a.fuel_released_kg-debit)<1.e-5,"duplicate or missing leak debit");
             check(a.flight.fuel_kg+debit<=initial+.001,"FDM added fuel back");
-            if(wreck)check(std::abs(a.flight.fuel_kg+debit-initial)<.001,"double leak on wreck");
+            if(mode==1)check(std::abs(a.flight.fuel_kg+debit-initial)<.001 && consumed==0.,
+                              "double leak on unpowered wreck");
+            if(mode==2)check(std::abs(a.flight.fuel_kg+debit+consumed-initial)<.001 && consumed>0.,
+                              "running engine and breach drew from different inventories");
             check(a.structure.part(RootL).mist>0. && a.structure.part(RootL).fire==0.,
                   "cold liquid was invisible or ignited directly");
-            std::cout<<"wet debit "<<hz<<" wreck "<<wreck<<" "<<debit<<" kg\n";
+            std::cout<<"wet debit "<<hz<<" wreck "<<wreck<<" "<<debit<<" kg, engine "<<consumed<<" kg\n";
         }
     }
     std::cout<<"flow for 10 cm2 at half fill "<<flow<<" kg/s\n";
@@ -1047,6 +1054,86 @@ void escape_tests(){
     }
 }
 
+void residual_propulsion(){
+    const int prior=physics_hz;
+    Terrain terrain("data/terrain/strait.acd");
+    for(int hz:{120,540}){
+        struct Trace {double impulse,used,yaw,speed;};
+        auto sample=[&](bool left,bool right,double fuel=.75){
+            Mission m;
+            m.aircraft="B737-800";m.weather=Weather::clear;m.physics_hz=hz;m.fuel=fuel;
+            m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;m.loadout=3;
+            m.test={TestConditions::Kind::flight,2000.,150.,0.,0.,2.};
+            m.test.power=.92;
+            World w("data/fdm",terrain,m);
+            auto& a=w.at(0);
+            auto& f=a.flight;
+            const auto initial=f;
+            const auto datum=a.dynamics.state();
+            const auto path=a.velocity().normalized();
+            a.enter_wreck(End::wreck);
+            a.commands.run[0]=left;a.commands.run[1]=right;
+            double used=0.,impulse=0.;
+            for(int j=0;j<hz/2;++j){
+                w.step();
+                const auto force=f.engines[0].thrust_n+f.engines[1].thrust_n;
+                const auto burn=f.engines[0].fuel_kg_h+f.engines[1].fuel_kg_h;
+                impulse+=force*fixed_dt;
+                used+=burn*fixed_dt/3600.;
+                check(std::abs(initial.fuel_kg-f.fuel_kg-used)<1.e-6 &&
+                      std::abs(initial.mass_kg-f.mass_kg-used)<1.e-6,"free-body engine debit");
+                // Forces are sampled in the rotating body frame. Endpoint
+                // projection and the integrated wrench differ by O(dt).
+                check(std::abs(force+f.acceleration.z*f.mass_kg-f.aero_force.z)<80.,
+                      "engine thrust omitted, doubled or counted as air drag");
+                check(a.dynamics.state().time==datum.time && a.dynamics.state().altitude_m==datum.altitude_m,
+                      "whole-aircraft solver advanced during free motion");
+            }
+            check(f.engines[0].running==(left && fuel>0.) && f.engines[1].running==(right && fuel>0.),
+                  "residual engines lost independent feed or command");
+            return Trace{impulse,used,f.r_rad_s,a.velocity().dot(path)};
+        };
+        const auto idle=sample(false,false),left=sample(true,false),right=sample(false,true);
+        const auto both=sample(true,true),dry=sample(true,true,0.);
+        check(idle.impulse==0. && idle.used==0. && dry.impulse==0. && dry.used==0.,
+              "cutoff or dry powerplant supplied thrust");
+        check(left.used>0. && left.yaw*right.yaw<0. && std::abs(left.yaw+right.yaw)<.0001 &&
+              std::abs(both.yaw)<.0001,"asymmetric support reaction");
+        check(both.speed>left.speed && left.speed>idle.speed && both.impulse>left.impulse &&
+              std::abs(both.used-left.used-right.used)<.001,"residual thrust and fuel order");
+        std::cout<<hz<<" Hz residual twin impulse "<<both.impulse<<" N s, fuel "<<both.used
+                 <<" kg, yaw "<<left.yaw/radians<<" / "<<right.yaw/radians<<" deg/s\n";
+    }
+    for(const auto id:{"B737-800","A340-313"})for(bool residual:{false,true}){
+        Mission m;
+        m.aircraft=id;m.weather=Weather::clear;m.physics_hz=540;m.loadout=3;
+        m.test={TestConditions::Kind::flight,1500.,146.,0.,0.,3.};
+        World w("data/fdm",terrain,m);
+        auto& a=w.at(0);
+        if(residual)a.enter_wreck(End::wreck);
+        w.advance(10);
+        w.fault(0,MotorL,2.);
+        double first_speed=0.,last_speed=0.;
+        for(int k=0;k<180;++k){
+            w.step();
+            if(!a.structure.part(MotorL).detached)continue;
+            const auto& out=a.flight.engines[0];
+            const auto& attached=a.flight.engines[1];
+            check(!out.running && out.n1==0. && out.n2==0. && out.thrust_n==0. && out.fuel_kg_h==0.,
+                  "detached engine still live on the parent");
+            check(attached.running && attached.thrust_n>0. && attached.fuel_kg_h>0.,
+                  "unrelated jet stopped with its neighbour");
+            for(const auto& d:w.debris)if(d.part==MotorL && d.owner==0 && d.rotor.inertia>0.){
+                if(!first_speed)first_speed=d.rotor.speed;
+                last_speed=d.rotor.speed;
+            }
+        }
+        check(first_speed>0. && last_speed>0. && last_speed!=first_speed,
+              "detached fan stopped or was frozen in transit");
+    }
+    set_physics_hz(prior);
+}
+
 void escape_momentum(){
     const int prior=physics_hz;
     Terrain terrain("data/terrain/strait.acd");
@@ -1166,6 +1253,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{escape_momentum();crosswind_section();wet_windscreen();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();glow_budget();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{residual_propulsion();escape_momentum();crosswind_section();wet_windscreen();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();glow_budget();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

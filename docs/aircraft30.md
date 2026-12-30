@@ -77,6 +77,12 @@
 
 另一项偏差来自[歼‑7G 挂架外形](../tools/modeler/chengdu.ts)。旧外侧支架按下一道翼肋估计高度，中心比实际翼下表面低约 17 mm。新挂架的根部贴合当前截面并止于活动面之前。固定端有通往纵梁的翼肋和两个承力接头。四个挂位共 88 条射线测得安装面搭接约 1.3 至 3.3 mm。单面破损后仍可看到这些连接。测量只覆盖此项支承与外形，不代替全机机构或毁伤验收。
 
+### 歼‑7G 的座舱和轮舱
+
+同一轮扫描查到 32 组与挂架无关的干涉候选。旧舱盖下角在开盖初段越过前风挡，内饰的固定弧框也与外模位置不同。现在[内外玻璃](../tools/modeler/chengdu_glass.ts)共用前风挡分界线、后铰轴和弧框。前缘向后倾斜，下角随盖上翻。内外视角都按记录的开度转到最大 0.72 rad。
+
+前轮收起时滑行灯避开座椅下缘，主轮套筒与活塞同轴，主轮内门先离开密封面再转动。襟翼内根下表面按轮舱边界留出缺口。全程 4 808 帧、61 条活动轨迹，末轮双向检查余 4 组关节接合，没有其余干涉候选。安装位置和间隙按游戏中的轮廓与活动范围拟合，未取得实机公差。
+
 ## 透明结构与显示开销（U963、U984）
 
 材质分类跟随零件层级。蒙皮、整流外壳和轮舱门淡化，轮胎、支柱、轮毂、发动机转子、座位、支架和内部设备保留实体。轮舱门上的灯座随门运动，仍按设备显示。切回标准模式后，网格继续使用同一份涂装、纹理和形变输入。分离的支架只从自己的残件记录恢复挂载。空挂架、已断开的挂架和普通卸载分别检查。
@@ -93,6 +99,14 @@
 | A340‑313 | 82.258 → 0.448 | 91.728 → 0.553 | 1.144 → 0.963 | 3.655 → 0.002 |
 
 以上为无窗口模式下的主线程 CPU 测量，不含 GPU 出帧。经国号首次切换仍需初始化，往返中位数 26.4 ms。资源加载约 0.2 至 0.32 秒，未观察到各机型一致的提升。整局帧率和卡顿须在飞行中另测。
+
+## 抬高眼位回看机尾（U704、U705、U708、U940）
+
+旧驾驶席替换了整个前机身和中机身。歼‑8I 视点升高到上限再回头，隔板上方可以直接看到两台发动机的热端。现在装配时检查中机身最前端相对眼位的距离。中段完全在驾驶员后方且避开视点移动范围时，保留这一段实际蒙皮。米格‑29A 和 F‑20 的中段延伸至座位周围，仍按原来的驾驶席切面处理。后视镜继续使用完整机体。结构分离与跳回完好帧均服从部件状态。
+
+原生试验固定初始高度 1 800 m、初速 199 m/s、75% 内油、最大动力，每秒 540 步，取第 288 步。垂直视野 86°，左右转头各 2.599 rad，眼位比标称高 102 mm。第一次保留真实发光面和尾流，第二次只改发光面颜色和尾流可见性。1240 × 775 的图像每隔 3 个像素取样，归一化 RGB 绝对差之和大于 0.19 的点，歼‑8I 向左和向右由 224、228 降至 0、0。两次渲染只用于定位可见表面，飞行中没有关闭发光面和尾流。
+
+另将视野放大至 118°，14 型有内饰的机体共 28 个方向均为零。该项只检查正常机身在指定眼位对后部热端的遮挡。另存 737‑800、轰‑6N、B‑52H 八个非主驾驶席的正视、左后和右后视图，含 B‑52H 上层朝后的工作席。五型座舱操纵件回归覆盖中立、配平、灯光、踏板和回看。幻影 2000‑5 单独核对减速板杆运动并确认没有普通襟翼杆。
 
 ## 复现
 
@@ -130,12 +144,19 @@ godot --headless --path native -s res://tests/firebird_tape.gd
 godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation J-10A
 python tools/crossing.py J-10A articulation
 godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- foreplane30 J-10A
-node tools/bake.mjs J-7G
-python tools/skin.py --rays 96 J-7G
-godot --headless --path native -s res://bake.gd -- J-7G
+node tools/bake.mjs J-7G J-7G.pit
+python tools/skin.py --rays 96 J-7G J-7G.pit
+godot --headless --path native -s res://bake.gd -- J-7G J-7G.pit
 python tools/check_j7_hangers.py
+godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation J-7G
+python tools/crossing.py J-7G articulation
+godot --path native --audio-driver Dummy -s res://tests/detail_review.gd -- chengdu30 J-7G --loaded --views=front,sill,main,bearing,nose,open
 godot --path native --audio-driver Dummy -s res://tests/wing_layers.gd -- surfaces30
 godot --headless --path native -s res://tests/rig_cost.gd
 godot --headless --path native -s res://tests/rig_layers.gd
 godot --path native --audio-driver Dummy -s res://tests/rig_layers.gd -- cut30 F-CK-1A MiG-29A
+godot --headless --path native -s res://tests/mirror_visibility.gd -- MiG-29A F-20 B737-800 F-15C B-52H Su-15TM F-CK-1A J-7G J-8I J-10A J-12 H-6N Lightning-F6 Mirage-2000-5
+godot --path native --audio-driver Dummy -s res://tests/seat_sight.gd -- rear30 --check J-8I
+godot --path native --audio-driver Dummy -s res://tests/seat_sight.gd -- wide30 --check --wide --crew
+godot --path native --audio-driver Dummy -s res://tests/cockpit_feedback.gd
 ```

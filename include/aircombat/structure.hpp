@@ -344,6 +344,7 @@ public:
     struct AirLoads {
         AirGradient gradient{};
         std::array<Vec,part_count> force{}, moment{};
+        std::array<double,max_engines> thrust_n{};
         void add(int part,Vec arm,Vec impulse){
             force[part]+=impulse/fixed_dt;
             moment[part]+=arm.cross(impulse)/fixed_dt;

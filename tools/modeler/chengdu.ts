@@ -9,6 +9,7 @@ import {contourPanel,openWell,handed,noseWell,stationBottomY,wingBottomY} from "
 import {batch,box,bulb,canvas,texture,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,
   sectionPoint,station,surface,tau,verticalHinge,type Station,type Rib,type V} from "./geometry";
 import {Paints} from "./livery";
+import {alongSill,j7Glazing} from "./chengdu_glass";
 import {smoothLoft} from "./sections";
 import {ejectionSeat,jetPipe,type Animate,type JetPose} from "./mechanics";
 import shell from "../../data/shells/J-7G.json";
@@ -95,28 +96,36 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
     rod(swing,p.strut,[0,0,cz],[0,-.268,cz],.048,.044,18);
     rod(swing,p.darkMetal,[0,-.23,cz],[0,-.268,cz],.052,.052,16);
     rod(swing,p.steel,[0,0,0],[0,0,cz],.042,.042,18);
-    rod(swing,p.steel,[0,-.203,cz],[0,-.026,cz-.32],.019,.023,10);
-    const fixture=group(swing,"taxi fixture",[0,-.18,cz-.08]);
-    rod(fixture,p.frame,[0,0,.043],[0,0,-.036],.047,.061,20);
-    lamp=group(fixture,"runway lens",[0,0,-.039]);
+    // Keep the light and its support abaft the floor of the seat pan
+    // when the leg turns up. Leave clearance in front of the glass.
+    rod(swing,p.steel,[.028,-.203,cz],[.077,-.026,cz-.055],.016,.019,10);
+    const fixture=group(swing,"taxi fixture",[0,-.206,cz-.049]);
+    rod(fixture,p.frame,[0,0,.043],[0,0,-.027],.043,.053,20);
+    lamp=group(fixture,"runway lens",[0,0,-.032]);
     disc(lamp,p.light,[0,0,0],.045,28).rotation.y=Math.PI;
     lamp.visible=false;
   }else{
     const lead=-r-.061,inner=-side*.063;
-    const hinge:V=[0,0,lead],elbow:V=[inner,link[1],0];
-    const bearing:V=[inner,.021,lead+.029];
-    rod(carrier,p.strut,hinge,bearing,.031,.033,14);
+    const hinge:V=[0,0,lead+.042],elbow:V=[inner,link[1],0];
+    const bearing:V=[inner,.021,lead+.046];
+    ring(carrier,p.steel,hinge,.031,.008,20);
+    rod(carrier,p.strut,[inner*.54,.012,hinge[2]],bearing,.012,.021,14);
     rod(carrier,p.strut,bearing,elbow,.028,.032,14);
     rod(carrier,p.darkMetal,elbow,[link[0]-side*(t*.573),link[1],0],.041,.036,18);
     bulb(carrier,p.steel,elbow,[.028,.042,.042],12);
     line(carrier,p.darkMetal,[[inner-side*.027,.026,lead+.031],[inner-side*.03,.071,-.219],
       [inner-side*.031,.131,-.036],elbow],.006,7);
     rod(swing,p.steel,[0,0,lead-.04],[0,0,.069],.04,.04,16);
-    rod(swing,p.strut,[0,0,lead],[cx*.72,-l*.72,lead],.046,.042,14);
-    rod(swing,p.darkMetal,[cx*.68,-l*.68,lead],[cx*.762,-l*.762,lead],.05,.049,14);
-    rod(oleo,p.chrome,[0,0,lead],[0,.359,lead],.03,.03,16);
-    rod(oleo,p.strut,[0,.035,lead],[0,.106,lead],.043,.043,14);
-    rod(swing,p.steel,[cx*.51,-l*.51,lead],[0,-.04,lead+.17],.017,.021,12);
+    // A straight sleeve surrounds the piston, with a second bearing
+    // ahead of the axle. Its centre stays on the upright's roll axis.
+    rod(swing,p.strut,[0,0,lead],[cx,-l*.251,lead],.038,.031,16);
+    rod(swing,p.strut,[cx,-l*.251,lead],[cx,-l*.577,lead],.031,.031,16,true);
+    rod(swing,p.darkMetal,[cx,-l*.566,lead],[cx,-l*.617,lead],.036,.035,16,true);
+    ring(swing,p.steel,[cx,-l*.619,lead],.029,.005,20).rotation.x=Math.PI*.5;
+    rod(oleo,p.chrome,[0,.019,lead],[0,.491,lead],.021,.021,18);
+    rod(oleo,p.strut,[0,.031,lead],[0,.092,lead],.027,.026,14);
+    rod(oleo,p.steel,[0,0,lead-.032],[0,0,lead+.067],.017,.017,14);
+    rod(swing,p.steel,[cx,-l*.454,lead+.038],[0,-.04,lead+.17],.014,.021,12);
   }
   gearWheel(wheelGrp,p,r,t);
   // Contoured bay doors matched to the exact fuselage & wing underside skin.
@@ -125,12 +134,16 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
   const dy=j7SkinY(dx,dz);
   const door=group(parent,"hinged door",[dx,dy,dz]);
   const dSide=nose?1:-side;
-  contourPanel(door,p.covers[nose?0:1],p.strut,[dx,dy,dz],dx,dx+dSide*doorW,dz-doorLen*.5,dz+doorLen*.5,j7SkinY,.018,24,28);
+  const a=dz-doorLen*.5+.012,b=dz+doorLen*.5-.012;
+  contourPanel(door,p.covers[nose?0:1],p.strut,[dx,dy,dz],dx+dSide*.009,dx+dSide*(doorW-.008),a,b,j7SkinY,.011,24,28);
   let innerLeaf:T.Group|undefined;
   if(!nose){
     const ix=side*.057,iy=j7SkinY(ix,pos[2]);
     const inner=innerLeaf=group(parent,"inner leaf",[ix,iy,pos[2]]);
-    contourPanel(inner,p.covers[1],p.strut,[ix,iy,pos[2]],ix,side*.59,pos[2]-.455,pos[2]+.455,j7SkinY,.018,22,28);
+    contourPanel(inner,p.covers[1],p.strut,[ix,iy,pos[2]],ix+side*.009,side*.583,a,b,j7SkinY,.011,22,28);
+    door.userData.motion={closed_y:dy,open_rad:Math.abs(leg.door.angle_deg)*Math.PI/180,door_axis:[0,0,1],unseat_m:0.};
+    inner.userData.motion={closed_y:iy,open_rad:leg.leaves![0].angle_deg*Math.PI/180,
+      door_axis:[0,0,1],unseat_m:.058,spans_root:true};
   }
   return s=>{
     const lift=1-T.MathUtils.smoothstep(s.gear,.105,.901);
@@ -140,8 +153,11 @@ function j7Gear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:number):A
     swing.rotation.z=lift*T.MathUtils.degToRad(leg.retract.roll_deg);
     if(!nose)carrier.rotation.z=-swing.rotation.z;
     door.rotation.z=T.MathUtils.degToRad(leg.door.angle_deg)*doorOpen;
-    if(innerLeaf)innerLeaf.rotation.z=-side*T.MathUtils.degToRad(leg.leaves![0].angle_deg)*
-      doorOpen*T.MathUtils.smoothstep(1-s.gear,0,.143);
+    if(innerLeaf){
+      const ratio=doorOpen*T.MathUtils.smoothstep(1-s.gear,0,.143);
+      innerLeaf.position.y=innerLeaf.userData.motion.closed_y-.058*Math.min(1,ratio/.14);
+      innerLeaf.rotation.z=-side*T.MathUtils.degToRad(leg.leaves![0].angle_deg)*Math.max(0,(ratio-.14)/.86);
+    }
     oleo.position.y=-l+clamp(s.compression[index],0,l*.5);
     oleo.rotation.y=nose?-s.steer*.52*(1-lift):0;
     wheelGrp.rotation.x=-s.wheel[index];
@@ -316,20 +332,8 @@ export class Chengdu {
   }
   greenhouse(){
     const fore=this.parts[1],p=this.paint;
-    // Single-piece wraparound windscreen + rear-hinged one-piece bubble canopy
-    // (signature external cue of the J-7G vs framed J-7E / early MiG-21).
-    const profile:Station[]=[
-      [-4.918,.105,.65,.675],[-4.738,.242,.649,.747],[-4.467,.323,.648,.873],
-      [-4.188,.354,.648,1.018],[-4.071,.364,.65,1.076],[-3.874,.375,.655,1.117],
-      [-3.63,.382,.663,1.144],[-3.372,.373,.672,1.137],[-3.151,.349,.687,1.106],
-      [-2.932,.301,.698,1.048]
-    ];
-    const glass:Station[]=smoothLoft(profile.map(([z,w,b,h])=>[z,w,2*b-h,h,0,.90] as Station),5);
+    const {screen,pivot,base:sill}=j7Glazing(fore,{outer:p.plain,rubber:p.black,frame:p.frame,glass:p.glass,steel:p.steel});
     const arc:[number,number]=[-Math.PI*.5,Math.PI*.5];
-    // Windscreen (fixed forward bow, NO center vertical mullion).
-    const bow=20;
-    const screen=group(fore,"windscreen");
-    loft(screen,p.glass,glass.slice(0,bow+1),48,arc);
     // Dark glare shield under the fixed pane, contoured around the HUD.
     // Enclose the forward lip of the tub so the upper barrel cannot show
     // as a white strip inside the windscreen.
@@ -343,27 +347,14 @@ export class Chengdu {
     for(const s of [-1,1]){
       line(screen,p.black,[[s*.112,.67,-4.764],[s*.159,.682,-4.562],[s*.205,.699,-4.316]],.007);
     }
-    // Place the hinge at the rear crown. The rear hoop clears the fixed
-    // pressure frame when raised instead of rotating through the spine.
-    const end=glass.at(-1)!;
-    const pivot=group(fore,"canopy hinge",[0,end[3],end[0]]);
-    const moving=group(pivot,"bubble canopy",[0,-end[3],-end[0]]);
-    loft(moving,p.glass,glass.slice(bow),48,arc);
-    hoop(screen,p.plain,glass[bow],.023,...arc,48);
-    hoop(screen,p.frame,[glass[bow][0]-.014,...glass[bow].slice(1)] as Station,.011,...arc,48);
-    hoop(moving,p.black,[glass[bow][0]+.024,...glass[bow].slice(1)] as Station,.009,...arc,48);
-    hoop(moving,p.plain,end,.017,...arc,48);
-    const sill=group(fore,"canopy sill");
-    const inner=group(moving,"rear seal");
-    for(const u of [.011,.038])hoop(inner,u<.02?p.frame:p.plain,[end[0]-u,...end.slice(1)] as Station,.017,...arc,48);
     for(const side of [-1,1]){
-      const edge=glass.map(g=>sectionPoint(g,side*Math.PI*.5));
+      const edge=alongSill(side);
       const pos:number[]=[],tex:number[]=[],faces:number[]=[];
       for(const [j,[x,y,z]] of edge.entries()){
         const hull=toStation(z);
         const a=sectionPoint(hull,side*1.16);
         const b=sectionPoint(hull,side*1.34);
-        const row:V[]=[[x*.94,y-.013,z],[x+side*.016,y-.012,z],
+        const row:V[]=[[x*.94,y-.034,z],[x+side*.016,y-.027,z],
           [lerp(x,a[0],.53),lerp(y,a[1],.42),z],[a[0]+side*.006,a[1],z],[b[0]-side*.012,b[1],z]];
         for(const [i,point] of row.entries()){
           pos.push(...point);tex.push((z-limits[0])/(limits[1]-limits[0]),.5-side*(.084+.021*i));
@@ -373,17 +364,10 @@ export class Chengdu {
       }
       if(side<0)faces.reverse();
       mesh(sill,surface(pos,tex,faces),p.body);
-      line(sill,p.black,edge.map(([x,y,z])=>[x,y-.012,z] as V),.011);
-      line(screen,p.frame,edge.slice(0,bow+1),.014);
-      line(moving,p.frame,edge.slice(bow),.014);
-      line(sill,p.steel,edge.map(([x,y,z])=>[x*.98,y-.042,z] as V),.014);
       for(let j=3;j<edge.length-1;j+=3){
         const [x,y,z]=edge[j];
         bulb(sill,p.steel,[x+side*.011,y-.032,z],[.007,.009,.009],8);
       }
-      line(moving,p.frame,edge.slice(bow).map(([x,y,z])=>[x*.974,y+.01,z] as V),.019);
-      rod(fore,p.frame,[side*.298,.571,-3.064],[side*.259,.775,-2.93],.019,.027);
-      rod(pivot,p.steel,[side*.147,0,0],[side*.231,0,0],.024,.024,12);
     }
     // Exterior pilot tub & HTY-5/6 ejection seat.
     const deck=group(fore,"pilot tub",this.eye);
@@ -396,7 +380,7 @@ export class Chengdu {
     box(deck,p.black,[0,-.12,-.52],[.22,.05,.18],.01);
     box(deck,p.glass,[0,-.05,-.48],[.19,.12,.008]).rotation.x=-.22;
     ejectionSeat(fore,p,this.eye,false,true);
-    this.animate.push(s=>{pivot.rotation.x=s.canopy*.64;});
+    this.animate.push(s=>{pivot.rotation.x=s.canopy*.72;});
   }
   private carrier(holder:T.Group,slot:number,where:V,outer:boolean){
     const p=this.paint,rows=plan.ribs as Rib[];
@@ -470,7 +454,14 @@ export class Chengdu {
           const at=piv(fh),g=group(carrier,label,at);
           g.userData.hinge=fh;
           g.userData.axis=new T.Vector3(b[0]-a[0],side*(b[3]-a[3]),side*(lerp(b[1],b[2],fh)-at[2])).normalize().toArray();
-          foil(g,mat,slice,side,{front:f0,rear:f1,pivot:at,uvScale:4.165});
+          const sheet=foil(g,mat,slice,side,{front:f0,rear:f1,pivot:at,uvScale:4.165});
+          if(label==="flap"){
+            // The inboard corner crosses the aft edge of the wheel well.
+            // Relieve its lower face using the same aperture as the wing.
+            const cut=handed(side,[.58,-.52,.26],[1.46,-.22,1.16]);
+            const local=(v:V):V=>[v[0]-at[0],v[1]-at[1],v[2]-at[2]];
+            openWell(sheet,[local(cut[0]),local(cut[1])],true);
+          }
         };
         const skin=foil(carrier,mat,slice,side,{front:.142,rear:hinge-.002,uvScale:4.165});
         if(j===0){

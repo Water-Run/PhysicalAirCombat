@@ -1086,6 +1086,7 @@ void Structure::load(const FlightState& f,const ElasticState& flex,const AirLoad
             loads[id]=flow->force[id]-Vec{0.,g,0.}*parts_[id].mass;
             if(pylon(id))loads[id]-=(rotating(parts_[id].center)+Vec{f.acceleration.x,0.,f.acceleration.z})*parts_[id].mass;
         }
+        for(int i=0;i<spec_.engine_count;++i)loads[engine_part(i)].z-=flow->thrust_n[i];
     }
     for(int id=0;id<part_count;++id)if(!parts_[id].detached)parts_[id].applied_load=loads[id];
     for(auto& n:nodes_) {
@@ -1914,6 +1915,8 @@ void Structure::residual(const FlightState& f,const SystemsState& sys,const AirL
         const Vec anchor=spec_.plan.ribs[0].point(side,.4);
         auto& cut=measured.wing[side];
         Vec force=flow.force[id];
+        if(engine(id))for(int i=0;i<spec_.engine_count;++i)
+            if(id==engine_part(i))force.z-=flow.thrust_n[i];
         Vec moment=flow.moment[id]+(member.center-anchor).cross(force);
         if(wing(id))cut.air_normal_n+=force.y;
         for(int k=0;k<cell_nodes;++k){

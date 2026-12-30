@@ -29,15 +29,28 @@ func test(id:String,camera:Camera3D)->void:
     var fitted:=REAR.fitted(id)
     check(fitted==not rear.panels.is_empty(),id+" mirrors")
     var orig:Dictionary[MeshInstance3D,int]={}
-    for i in [0,1]:
-        for m in craft.parts[i].find_children("*","MeshInstance3D",true,false):
-            orig[m]=m.layers
+    var hull:Dictionary[MeshInstance3D,int]={}
+    var forward:=INF
+    for m:MeshInstance3D in craft.parts[0].find_children("*","MeshInstance3D",true,false):
+        hull[m]=m.layers
+        if not m.get_meta("inside_part",false) and not m.get_meta("spar",false):
+            forward=minf(forward,(m.global_transform*m.get_aabb()).position.z)
+    var behind:bool=is_finite(forward) and forward>craft.eye.z+.18
+    check(behind==(not craft.parts[0] in craft.hide_for_pit),id+" barrel classification")
+    if id=="J-8I":check(behind,id+" missing engine cover")
+    if id in ["MiG-29A","F-20"]:check(not behind,id+" keel inside crew space")
+    if not behind:orig.merge(hull)
+    for m in craft.parts[1].find_children("*","MeshInstance3D",true,false):
+        orig[m]=m.layers
     check(not orig.is_empty(),id+" empty body")
     for folded in [false,true]:
         rear.set_folded(folded)
         craft.inside(true)
-        for i in [0,1]:
-            check(craft.parts[i].visible==fitted,id+" root visibility")
+        check(craft.parts[1].visible==fitted,id+" nose visibility")
+        check(craft.parts[0].visible==(behind or fitted),id+" barrel visibility")
+        if behind:
+            for m in hull:
+                check(m.layers==hull[m] and m.layers&camera.cull_mask!=0,id+" rear barrel hidden")
         for m in orig:
             if not fitted:continue
             check((m.layers&camera.cull_mask)==0,id+" shell in cockpit")
@@ -65,8 +78,12 @@ func test(id:String,camera:Camera3D)->void:
     check(not craft.parts[1].visible,id+" detached nose reflected")
     craft.restore_structure()
     check(craft.parts[1].visible==fitted,id+" seek while inside")
+    craft._wear([{"id":0,"detached":true}])
+    check(not craft.parts[0].visible,id+" detached barrel visible")
+    craft.restore_structure()
+    check(craft.parts[0].visible==(behind or fitted),id+" barrel seek while inside")
     craft.inside(false)
-    check(craft.parts[1].visible,id+" seek outside")
+    check(craft.parts[0].visible and craft.parts[1].visible,id+" seek outside")
     print(id," panels=",rear.panels.size()," meshes=",orig.size()," errors=",errors)
     craft.free()
 

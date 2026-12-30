@@ -671,10 +671,38 @@ void AircraftSlot::absorb(int part,Vec point,Vec normal,double joules){
 }
 void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     auto& f=flight;
-    Motion body=Motion::flight(f);
     const auto& gust=air_sample.emplace(wind_across(mission,geo(),life,frame(),spec.span_m,spec.length_m));
     const Vec wind{initial.wind_east_mps+gust.east,gust.up,-initial.wind_north_mps-gust.north};
     const double density=1.225*std::exp(-std::max(0.,f.altitude_m)/9200.);
+    const double old_altitude=f.altitude_m;
+    const auto damage=failures();
+    auto controls=systems.update(f,commands,damage);
+    external_fuel(damage);
+    Motion body=Motion::flight(f);
+    const auto tanks=f.tanks_kg;
+    // The residual integrator owns the fuel and takes leak and combustion
+    // from the same finite inventory. A released wing never supplies a pump.
+    for(int i=0;i<3;++i){
+        const double lost=std::min(f.tanks_kg[i],controls.leak_kg_s[i]*fixed_dt);
+        fuel_released_kg+=lost;
+        f.tanks_kg[i]-=lost;
+    }
+    const bool engines_live=end==End::wreck || end==End::water;
+    for(int i=0;i<spec.engine_count;++i){
+        const auto& pod=structure.part(engine_part(i));
+        if(!pod.active || pod.detached){f.engines[i]={};continue;}
+        if(!engines_live || spec.units[i].type!=PropulsionType::jet)continue;
+        const auto air=body.basis.body(body.point_velocity(pod.center)-wind)-
+                       gust.gradient.at(pod.center-body.mass_center);
+        dynamics.residual_turbine(i,f,controls,air,density);
+    }
+    f.fuel_kg=0.;
+    for(int i=0;i<3;++i){
+        const double removed=tanks[i]-f.tanks_kg[i];
+        if(removed>0.)body.remove_mass(removed,dynamics.tank_position(i),{});
+        f.fuel_kg+=f.tanks_kg[i];
+    }
+    f.mass_kg=body.mass;
     const int steps=std::clamp(int(std::ceil((body.omega.length()*spec.span_m+body.velocity.length())
                                        *fixed_dt/.44)),2,12);
     const double h=fixed_dt/steps;
@@ -709,6 +737,14 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     flow.gradient=gust.gradient;
     for(int sub=0;sub<steps;++sub){
         body.velocity.y-=gravity*h;
+        if(engines_live)for(int i=0;i<spec.engine_count;++i){
+            const auto& pod=structure.part(engine_part(i));
+            if(pod.detached || pod.contained || spec.units[i].type!=PropulsionType::jet)continue;
+            const double thrust=f.engines[i].thrust_n;
+            if(!thrust)continue;
+            body.apply(pod.center,body.basis.world({0.,0.,-thrust*h}));
+            flow.thrust_n[i]+=thrust/steps;
+        }
         const auto floor=near && sub?plane.shifted(Vec::between(geo(),body.pos)):plane;
         MountReactions reactions{};
         if(remesh){
@@ -769,6 +805,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     water_contact=grounded&&plane.water;
     if(water_contact && end==End::wreck)end=End::water;
     const Vec angles=body.attitude();
+    body.write_mass(f);
     f.time=life+=fixed_dt;
     f.latitude_deg=body.pos.lat;f.longitude_deg=body.pos.lon;
     f.ground_m=atlas.surface(body.pos.lat,body.pos.lon);
@@ -789,19 +826,12 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.cas_mps=f.tas_mps*std::sqrt(density/1.225);
     f.static_pressure_pa=gust.pressure_hpa*100.*std::pow(std::max(.05,1.-f.altitude_m/44330.),5.2559);
     f.qbar_pa=.5*density*f.tas_mps*f.tas_mps;
-    f.mach=f.tas_mps/std::sqrt(401.87*std::max(216.65,288.15-.0065*f.altitude_m));
+    f.static_air_c+=.0065*(std::min(old_altitude,11000.)-std::min(f.altitude_m,11000.));
+    f.sound_mps=std::sqrt(401.87*std::max(150.,273.15+f.static_air_c));
+    f.mach=f.tas_mps/f.sound_mps;
     f.wow=grounded;f.wheels={};
-    const auto damage=failures();
-    auto controls=systems.update(f,commands,damage);
-    external_fuel(damage);
-    // The free body is outside JSBSim. Debit leaks here exactly once.
-    for(int i=0;i<3;++i){
-        const double lost=std::min(f.tanks_kg[i],controls.leak_kg_s[i]*fixed_dt);
-        fuel_released_kg+=lost;
-        f.tanks_kg[i]-=lost;f.mass_kg-=lost;f.fuel_kg-=lost;
-    }
-    f.fuel_kg=std::max(0.,f.fuel_kg);
     for(int i=0;i<spec.engine_count;++i) {
+        if(engines_live && spec.units[i].type==PropulsionType::jet)continue;
         auto& e=f.engines[i];
         const double windmill=structure.part(engine_part(i)).detached?0.:std::min(f.tas_mps*.043,19.);
         e.n1+=(windmill-e.n1)*(1.-std::exp(-fixed_dt*.217));

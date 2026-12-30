@@ -154,6 +154,7 @@ var damaged_surfaces:Dictionary={}
 var finish_age:=-1.
 var flight_deck: Node3D
 var hide_for_pit: Array[Node3D]=[]
+var centre_front:=INF
 var reflected_shell:Dictionary[MeshInstance3D,int]={}
 var in_pit := false
 var last_pose: Dictionary={}
@@ -220,6 +221,12 @@ func open(model: String, pilot := false) -> bool:
         for point in framing_points:framing_radius=maxf(framing_radius,(point-framing_center).length())
     for member in internal:member.visible=false
     if pilot:
+        # A centre barrel entirely aft of the pilot is also the roof
+        # over the engines. Keep that real surface in both views. Some
+        # older keels enclose the pilot, so their exterior still needs
+        # the cutaway. Allow for head travel and the camera near plane.
+        if is_finite(centre_front) and centre_front>eye.z+.18:
+            hide_for_pit.erase(parts[0])
         if REAR_VIEW.fitted(id):
             for section in hide_for_pit:
                 for surface:MeshInstance3D in section.find_children("*","MeshInstance3D",true,false):
@@ -302,6 +309,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false,mechanism:=false) -> voi
                 link=link.get_parent()
             if not node.get_meta("inside_part",false) and not node.get_meta("spar",false) and part<24:
                 var bounds:AABB=node.get_aabb()
+                if part==0:centre_front=minf(centre_front,(rest*bounds).position.z)
                 for i in 8:framing_points.append(rest*bounds.get_endpoint(i))
             if node.get_parent().get_meta("wing_gate",false):
                 # The hangar mesh is baked gear-down. Resample the same
@@ -587,7 +595,7 @@ func _support(node:Node3D,base:Transform3D) -> void:
 
 func restore_structure()->void:
     for part in broken:
-        if parts[part]!=null:parts[part].visible=not (in_pit and reflected_shell.is_empty() and part in [0,1])
+        if parts[part]!=null:parts[part].visible=not (in_pit and reflected_shell.is_empty() and parts[part] in hide_for_pit)
     broken.clear()
     if damaged_surfaces.is_empty():return
     for item in internal:item.visible=mode in [3,5,6]
