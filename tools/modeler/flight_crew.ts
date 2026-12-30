@@ -5,8 +5,20 @@
 import * as T from "three";
 import {box,bulb,color,group,lerp,line,mesh,quad,rod,surface,tau,vec,
         type Paint,type V} from "./geometry";
+import {openWell} from "./bays";
 
 export type SeatType = "J-8I"|"F-CK-1A"|"J-10A"|"Lightning-F6"|"Mirage-2000-5"|"Su-15TM";
+// Approximate fabric and helmet colours for the airframes with an
+// independently modelled seat. No external artwork or material maps.
+const suits={
+  "MiG-29A":["#d6d6c9","#444e48","#7e8171","#3c4532"],
+  "F-20":["#aeb5b3","#54604b","#828a73","#424c39"],
+  "F-5A":["#e4e1d8","#525c3e","#6d7555","#363f30"],
+  "F-5E":["#d5d4cf","#575e46","#6e7553","#374332"],
+  "J-7G":["#d8dcd2","#47534c","#778178","#384841"],
+  "J-12":["#e5dfcd","#525c3c","#777550","#414834"]
+} as const;
+type Kit=keyof typeof suits;
 const charcoal=color("#232930",.68,.102),rubber=color("#151a1e",.89,.023),
   steel=color("#8c989f",.38,.76),pale=color("#d4d8d5",.46,.32),
   enamel=color("#576463",.445,.232),alloy=color("#435158",.355,.74),
@@ -84,9 +96,10 @@ function oxygen(parent:T.Group,shell:Paint,side:number){
   }
 }
 
-function helmet(member:T.Group,id:SeatType){
-  const idf=id==="F-CK-1A",early=id==="J-8I";
-  const shell=color(id==="Mirage-2000-5"?"#6e7883":id==="Lightning-F6"?"#d0d3c6":idf?"#abb5b6":early?"#eae4cc":"#c4ced1",.39,.18);
+function helmet(member:T.Group,id:SeatType|Kit){
+  const idf=id==="F-CK-1A",early=id==="J-8I"||id==="J-12";
+  const fit=suits[id as Kit];
+  const shell=color(fit?fit[0]:id==="Mirage-2000-5"?"#6e7883":id==="Lightning-F6"?"#d0d3c6":idf?"#abb5b6":early?"#eae4cc":"#c4ced1",.39,.18);
   const trim=color(early?"#515c48":"#4c574e",.82,.018);
   form(member,shell,[[-.128,.078,.089,.028,.827],[-.111,.106,.108,.019,.829],
     [-.071,.122,.129,.015,.907],[-.012,.126,.139,.012],
@@ -97,8 +110,8 @@ function helmet(member:T.Group,id:SeatType){
   for(let j=0;j<=9;j++){
     const v=j/9;
     for(let i=0;i<=count;i++){
-      const half=early?1.204:idf?1.312:1.39;
-      const a=(i/count-.5)*half,edge=Math.pow(Math.abs(a)/half,3);
+      const half=fit?(early?1.856:id==="MiG-29A"||id==="J-7G"?2.08:2.176):early?1.204:idf?1.312:1.39;
+      const a=(i/count-.5)*half,edge=Math.pow(Math.abs(a)/half*(fit?2:1),3);
       const y=lerp((early?.043:idf?.054:.059)-.036*edge,-.056+.031*edge+.014*Math.exp(-a*a*16),v);
       const r=1-.091*(2*v-1)**2;
       const p:V=[.137*Math.sin(a)*r,y,-.164*Math.cos(a)*r-.006];
@@ -110,6 +123,16 @@ function helmet(member:T.Group,id:SeatType){
   }
   mesh(member,surface(xyz,uv,tri),lens);
   for(const edge of seal)line(member,rubber,edge,.004,7,1);
+  if(fit){
+    // Form a swept brow behind the visor, returning into the shell at
+    // both temples. A flat cap across the face leaves a gap at the sides.
+    const brim=(v:V,step:number):V=>[v[0]*(1.-.064*step),v[1]+[.002,.013,.018][step],
+      v[2]+[.002,.021,.069][step]];
+    for(let k=1;k<seal[0].length;k++)for(let i=0;i<2;i++){
+      const a=seal[0][k-1],b=seal[0][k];
+      quad(member,i?trim:charcoal,[brim(a,i),brim(a,i+1),brim(b,i+1),brim(b,i)]);
+    }
+  }
   for(const s of [-1,1]){
     const axis=(x:number,y=-.021,z=-.029):V=>[s*x,y,z];
     bulb(member,shell,axis(.107,-.045,.012),[.024,.059,.063],17);
@@ -120,6 +143,23 @@ function helmet(member:T.Group,id:SeatType){
     line(member,trim,[axis(.104,-.083,-.067),axis(.108,-.106,.014),axis(.061,-.119,.108)],.009,8,2);
     const clip=box(member,early?oxide:alloy,axis(.126,-.044,.029),[.007,.018,.025],.002);
     clip.rotation.x=.215;
+    if(fit){
+      const lo=seal[1][s>0?count:0],hi=seal[0][s>0?count:0];
+      line(member,charcoal,[hi,axis(.129,.023,-.06),axis(.137,.004,-.041),axis(.139,-.02,-.021)],.007,8,2);
+      line(member,rubber,[lo,hi],.004,6,1);
+      line(member,alloy,[axis(.119,-.070,-.016),axis(.109,-.082,-.055),axis(.087,-.07,-.091)],.004,7,2);
+      rod(member,steel,axis(.105,-.059,.059),axis(.125,-.059,.059),.011,.008,12);
+      line(member,trim,[axis(.076,-.100,-.063),axis(.079,-.123,.004),axis(.06,-.122,.074)],.008,7,3);
+      const strap=Array.from({length:15},(_,i):V=>{
+        const a=1.019+i*(Math.PI-1.019)/14;
+        return axis(.1207*Math.sin(a),.028,.012-.1307*Math.cos(a));
+      });
+      line(member,id==="MiG-29A"||id==="J-7G"?shell:trim,strap,.0028,8,1);
+      for(const p of [strap[1],strap[6]]){
+        rod(member,steel,[p[0]-s*.004,p[1],p[2]],[p[0]+s*.005,p[1],p[2]],.004,.003,10);
+      }
+      box(member,charcoal,axis(.107,-.055,-.055),[.016,.019,.025],.004).rotation.y=s*.41;
+    }
     for(let j=0;j<3;j++)bulb(member,alloy,axis(.11-.005*j,.03+.012*j,.052),[.003,.003,.004],7);
   }
   oxygen(member,trim,idf?-1:1);
@@ -155,38 +195,13 @@ function headBox(seat:T.Group,id:SeatType){
   }
 }
 
-export function flightCrew(pit:T.Group,id:SeatType){
-  const idf=id==="F-CK-1A",early=id==="J-8I"||id==="Su-15TM",lean=idf?.301:early?.159:.189;
-  if(id!=="Mirage-2000-5" && id!=="Su-15TM")coaming(pit,id);
-  const seat=group(pit,"ejection seat"),pilot=group(pit,"crew member");
-  const canvas=color(idf?"#354438":early?"#515943":"#43483c",.852,.019);
-  const nylon=color(idf?"#687263":early?"#787657":"#6c765e",.734,.054);
-  const dark=color(idf?"#34403b":"#454a35",.91,.014);
-  const floor=id==="Mirage-2000-5"?-.704:id==="Lightning-F6"?-.678:early?-.602:idf?-.61:-.771;
-  box(seat,alloy,[0,floor+.016,-.038],[.453,.086,.435],.024);
-  box(seat,dark,[0,floor+.066,-.082],[.424,.079,.398],.033);
-  box(seat,charcoal,[0,-.307,.206],[.406,.607,.086],.037).rotation.x=lean;
-  box(seat,dark,[0,-.34,.127],[.372,.49,.111],.036).rotation.x=lean;
-  headBox(seat,id);
-  for(const s of [-1,1]){
-    const rail:V=[s*.169,.031,.306],base:V=[s*.204,floor+.027,.117];
-    rod(seat,alloy,rail,base,.018,.026,12);
-    rod(seat,steel,[rail[0],rail[1]+.032,rail[2]],[rail[0],-.133,rail[2]-.033],.012,.012,10);
-    box(seat,enamel,[s*.204,-.316,.166],[.034,.399,.162],.012).rotation.x=lean;
-    for(let i=0;i<4;i++){
-      const y=-.17-i*.067, z=.166+(y+.316)*Math.tan(lean);
-      rod(seat,rubber,[s*.219,y,z],[s*.222,y,z],.021,.021,14);
-      rod(seat,steel,[s*.222,y,z],[s*.223,y,z],.015,.015,12);
-      rod(seat,charcoal,[s*.223,y,z],[s*.224,y,z],.012,.012,10);
-    }
-    line(seat,rubber,[base,[s*.192,-.251,.313],[s*.16,-.075,.341],[s*.116,-.051,.29]],.009,6,4);
-    for(const k of [-.13,-.192,-.39])box(seat,steel,[s*.202,k,.165],[.029,.028,.122],.006);
-  }
+function figure(pilot:T.Group,id:SeatType|Kit,floor:number,canvas:Paint,nylon:Paint,dark:Paint){
+  const idf=id==="F-CK-1A";
   form(pilot,canvas,[[floor+.049,.146,.12,-.073],[floor+.151,.177,.154,-.078,.86],
     [-.362,.178,.148,-.069,.79],[-.232,.198,.142,-.048,.75],[-.18,.185,.117,-.039,.867],
     [-.138,.123,.087,-.018],[-.119,.096,.078,-.018]],24);
   bulb(pilot,rubber,[0,-.133,0],[.096,.099,.092],16);
-  helmet(pilot,id);
+  helmet(id in suits?group(pilot,"flight helmet"):pilot,id);
   for(const s of [-1,1]){
     const shoulder:V=[s*.169,-.217,-.044],elbow:V=[s*.19,-.389,-.046],wrist:V=[s<0?-.221:idf?.206:.062,-.401,-.289];
     bulb(pilot,canvas,shoulder,[.068,.073,.095],17);
@@ -216,6 +231,92 @@ export function flightCrew(pit:T.Group,id:SeatType){
   }
   rod(pilot,steel,[0,-.45,-.198],[0,-.45,-.223],.033,.033,12);
   rod(pilot,charcoal,[0,-.45,-.224],[0,-.45,-.23],.023,.023,12);
+}
+
+// The two upper skins used to run across the pilot's chest. Clip only
+// the fixed tub aperture, preserving the lower shell and nose wheel well.
+export function seatAperture(skins:T.Mesh[],eye:V){
+  const [x,y,z]=eye;
+  for(const skin of skins)openWell(skin,[[x-.297,y-.623,z-.565],[x+.297,y+.03,z+.385]]);
+}
+
+export function seatTub(layout:T.Group,lip:number){
+  const pit=group(layout,"seat well");
+  const deep=-1.052,h=lip-deep;
+  box(pit,charcoal,[0,deep,-.091],[.64,.042,1.184],.014);
+  box(pit,charcoal,[0,deep+h*.5,-.581],[.624,h,.071],.012);
+  box(pit,alloy,[0,deep+h*.5,.412],[.624,h,.069],.01);
+  for(const s of [-1,1]){
+    box(pit,charcoal,[s*.294,deep+h*.5,-.1],[.071,h,.998],.013);
+    box(pit,rubber,[s*.288,lip+.003,-.15],[.055,.011,.779],.004);
+    for(let i=0;i<8;i++){
+      const z=-.407+i*.063;
+      rod(pit,alloy,[s*.283,lip+.005,z],[s*.283,lip+.017,z],.012,.012,10);
+      rod(pit,i===1?oxide:steel,[s*.283,lip+.013,z],[s*.279,lip+.034,z-.003],.004,.005,8);
+    }
+    line(pit,charcoal,[[s*.263,lip-.065,-.417],[s*.235,lip-.076,-.383],
+       [s*.236,lip-.121,-.298],[s*.243,lip-.164,-.15]],.008,7,3);
+  }
+}
+
+export function seatedFighter(pilot:T.Group,name:string,drop:number){
+  const id=name as Kit;
+  if(!(id in suits))throw Error("No flight equipment for "+name);
+  const [,cloth,belts,boots]=suits[id];
+  const canvas=color(cloth,.863,.022),nylon=color(belts,.753,.041),dark=color(boots,.892,.019);
+  // The common pan is measured below the trunnion. Restore the eye
+  // datum once and keep the helmet and harness in this local frame.
+  const shallow=id==="J-7G"||id==="J-12";
+  const floor=shallow?-.724:-.697-drop;
+  figure(pilot,id,floor,canvas,nylon,dark);
+  for(const side of [-1,1]){
+    const knee:V=[side*.124,floor+.148,-.433];
+    // In the two cabins above the nose well, the feet reach forward
+    // over its roof. Dropping the boots vertically put them in the bay.
+    const shin:V=[side*.142,shallow?-.648:floor-.208,shallow?-.751:-.507];
+    sleeve(pilot,canvas,knee,shin,.067,.048);
+    box(pilot,leather,[shin[0],shin[1]-.047,shin[2]-.055],[.106,.109,.197],.024).rotation.x=shallow?.197:0.;
+    box(pilot,rubber,[shin[0],shin[1]-.097,shin[2]-.043],[.111,.02,.201],.008).rotation.x=shallow?.197:0.;
+    for(const p of [.048,.086]){
+      line(pilot,nylon,[[side*.169,knee[1]-p,knee[2]-.011],
+        [side*.123,knee[1]-p,knee[2]-.077],[side*.083,knee[1]-p,knee[2]-.028]],.004,6,2);
+    }
+    const left=side<0;
+    const grip:V=[left?-.221:.062,-.402,-.29];
+    bulb(pilot,rubber,[grip[0]-side*.031,grip[1]+.006,grip[2]-.016],[.017,.019,.033],12);
+    rod(pilot,leather,[grip[0],grip[1],grip[2]+.024],
+      [grip[0]+side*.009,grip[1],grip[2]+.053],.043,.045,14);
+  }
+}
+
+export function flightCrew(pit:T.Group,id:SeatType){
+  const idf=id==="F-CK-1A",early=id==="J-8I"||id==="Su-15TM",lean=idf?.301:early?.159:.189;
+  if(id!=="Mirage-2000-5" && id!=="Su-15TM")coaming(pit,id);
+  const seat=group(pit,"ejection seat"),pilot=group(pit,"crew member");
+  const canvas=color(idf?"#354438":early?"#515943":"#43483c",.852,.019);
+  const nylon=color(idf?"#687263":early?"#787657":"#6c765e",.734,.054);
+  const dark=color(idf?"#34403b":"#454a35",.91,.014);
+  const floor=id==="Mirage-2000-5"?-.704:id==="Lightning-F6"?-.678:early?-.602:idf?-.61:-.771;
+  box(seat,alloy,[0,floor+.016,-.038],[.453,.086,.435],.024);
+  box(seat,dark,[0,floor+.066,-.082],[.424,.079,.398],.033);
+  box(seat,charcoal,[0,-.307,.206],[.406,.607,.086],.037).rotation.x=lean;
+  box(seat,dark,[0,-.34,.127],[.372,.49,.111],.036).rotation.x=lean;
+  headBox(seat,id);
+  for(const s of [-1,1]){
+    const rail:V=[s*.169,.031,.306],base:V=[s*.204,floor+.027,.117];
+    rod(seat,alloy,rail,base,.018,.026,12);
+    rod(seat,steel,[rail[0],rail[1]+.032,rail[2]],[rail[0],-.133,rail[2]-.033],.012,.012,10);
+    box(seat,enamel,[s*.204,-.316,.166],[.034,.399,.162],.012).rotation.x=lean;
+    for(let i=0;i<4;i++){
+      const y=-.17-i*.067, z=.166+(y+.316)*Math.tan(lean);
+      rod(seat,rubber,[s*.219,y,z],[s*.222,y,z],.021,.021,14);
+      rod(seat,steel,[s*.222,y,z],[s*.223,y,z],.015,.015,12);
+      rod(seat,charcoal,[s*.223,y,z],[s*.224,y,z],.012,.012,10);
+    }
+    line(seat,rubber,[base,[s*.192,-.251,.313],[s*.16,-.075,.341],[s*.116,-.051,.29]],.009,6,4);
+    for(const k of [-.13,-.192,-.39])box(seat,steel,[s*.202,k,.165],[.029,.028,.122],.006);
+  }
+  figure(pilot,id,floor,canvas,nylon,dark);
   // Rear instrument shelf and restrained looms, fixed to the airframe.
   const rearEnd=id==="Mirage-2000-5"?.616:id==="Lightning-F6"?.878:early?.875:idf?1.384:1.146;
   const deck=id==="Mirage-2000-5"?-.334:id==="Lightning-F6"?-.327:early?-.304:idf?-.193:-.209;

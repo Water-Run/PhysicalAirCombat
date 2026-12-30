@@ -44,7 +44,7 @@ func run()->void:
             "ejection seat":seat=item.node
             "crew member":crew=item.node
     for item in stage.rig.flight_deck.moving:
-        if item.label=="canopy arch":inner=item.node
+        if item.label in ["canopy arch","canopy hinge"]:inner=item.node
         if item.label=="ejection seat":panel_seat=item.node
     if not outer or not inner or not seat or not panel_seat or not crew:
         push_error("Missing movable canopy, seat or occupant")

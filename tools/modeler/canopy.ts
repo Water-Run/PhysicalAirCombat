@@ -5,6 +5,7 @@ import {box,bulb,color,group,hoop,line,loft,quad,rod,sectionPoint,station,surfac
 import installations from "../../data/installations.json";
 import {glazing,fairing,hull,smoothLoft} from "./sections";
 import {crownGlazing,crownProfile} from "./crown";
+import {seatTub} from "./flight_crew";
 import type {Paints} from "./livery";
 import {ejectionSeat,type Animate} from "./mechanics";
 
@@ -173,14 +174,14 @@ export function canopy(parent:T.Group,paint:Paints,eye:V):Animate {
     bulb(parent,paint.glass,[x,y+.012,z-.081],[.144,.132,.147]);
   }
   const layout=group(parent,"exterior cockpit",eye);
-  const floor=mig?-.382:-.326;
-  box(layout,paint.cavity,[0,floor,-.123],[.69,.041,1.543],.018);
+  if(crown)seatTub(layout,mig?-.232:-.294);
+  else box(layout,paint.cavity,[0,-.326,-.123],[.69,.041,1.543],.018);
   box(layout,paint.black,[0,-.247,-.68],[.667,.176,.324],.05);
   box(layout,paint.frame,[0,-.149,-.637],[.247,.094,.236],.031);
   for(const s of [-1,1]) {
     rod(layout,paint.frame,[s*.116,-.125,-.642],[s*.139,.061,-.682],.009);
     rod(layout,paint.black,[s*.139,.058,-.68],[s*.116,-.142,-.75],.008);
-    for(let i=0;i<8;++i) {
+    if(!crown)for(let i=0;i<8;++i) {
       box(layout,i===1?paint.red:paint.steel,[s*.24,-.291,-.399+i*.056],[.041,.036,.028],.004);
     }
   }

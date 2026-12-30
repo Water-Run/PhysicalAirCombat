@@ -7,6 +7,7 @@ import {bayForward,exhaust as fulcrumJet} from "./fulcrum";
 import fulcrumLegs from "../../data/gear/MiG-29A.json";
 import {wellFront,wellBack,tigerFrames,tigerSeal} from "./tigershark_well";
 import {contourPanel} from "./bays";
+import {seatedFighter} from "./flight_crew";
 import {batch,box,bulb,clamp,color,disc,group,lerp,line,mesh,quad,ring,rod,smooth,tau,type V} from "./geometry";
 import type {Paints as Finish,ExteriorId} from "./livery";
 type Paints=Finish<ExteriorId>;
@@ -452,22 +453,46 @@ export function stores(parent:Parent,p:Paints,side:number,index:number,pos:V,tip
 // Visible beneath the exterior canopy. The pilot and seat stay in their own
 // frame so head tracking does not move the cockpit or instrument panel.
 export function ejectionSeat(parent:Parent,p:Paints,eye:V,mig:boolean,crew:boolean) {
-  const base=group(parent,"ejection seat",[eye[0],eye[1]-(mig?.053:.047),eye[2]]);
+  const drop=mig?.053:.047;
+  const base=group(parent,"ejection seat",[eye[0],eye[1]-drop,eye[2]]);
   const mechanism=group(base,"headrest");
   // A tall slab through the Nanchang seat pan fouled the forward
   // trunnion. Terminate its backplate at the underside of the frame.
-  const back=p.id==="J-12"?.88:p.id==="J-7G"?.919:1.08;
-  box(base,p.black,[0,.005-back*.5,.19],[.545,back,.245],.051).rotation.x=.167;
-  box(base,p.seat,[0,-.495,.105],[.454,.754,.097],.043).rotation.x=.167;
+  const shallow=p.id==="J-12"||p.id==="J-7G";
+  const back=shallow?.708:1.08;
+  box(base,p.black,[0,.005-back*.5,.205],[.545,back,.21],.051).rotation.x=.167;
+  box(base,p.seat,[0,shallow?-.42:-.495,.105],[.454,shallow?.563:.754,.097],.043).rotation.x=.167;
   box(mechanism,p.black,[0,-.018,.293],[.388,.381,.202],.052);
-  box(base,p.seat,[0,.01,.146],[.374,.315,.089],.042);
-  box(base,p.frame,[0,-.826,-.13],[.56,.167,.573],.045);
-  box(base,p.seat,[0,-.718,-.132],[.51,.132,.525],.044);
+  box(base,p.seat,[0,.01,.191],[mig?.319:.368,.315,.064],.029);
+  if(mig){
+    // Rounded head pad with two low, dark side returns. Keep empty
+    // space above the visor rather than two generic yellow arches.
+    for(let i=-4;i<=4;i++){
+      const x=i*.032;
+      line(mechanism,p.harness,[[x,-.122,.158],[x,.016,.158],[x*.937,.128,.164]],.0018,6,2);
+    }
+    for(const d of [-1,1]){
+      bulb(mechanism,p.black,[d*.179,-.112,.165],[.043,.066,.076],16);
+      rod(mechanism,p.frame,[d*.177,-.111,.175],[d*.193,-.117,.105],.032,.037,18);
+    }
+  }
+  // The short forward tubs sit over the nose wheel well. Keep the pan
+  // and back cushion above its roof, leaving the side rails outboard.
+  box(base,p.frame,[0,shallow?-.7:-.826,-.13],[.56,shallow?.048:.167,.573],shallow?.013:.045);
+  box(base,p.seat,[0,shallow?-.661:-.718,-.132],[.51,shallow?.063:.132,.525],shallow?.019:.044);
   for(const s of [-1,1]) {
     rod(base,p.steel,[.209*s,-.935,.192],[.209*s,.117,.361],.031);
     box(base,p.darkMetal,[.197*s,.026,.266],[.051,.193,.116],.021);
-    line(base,p.yellow,[[s*.063,.13,.196],[s*.104,.189,.201],[s*.162,.169,.191],[s*.164,.102,.159]],.015);
-    for(let i=0;i<4;++i) box(base,p.black,[s*(.076+i*.026),.168+.018*Math.sin(i),.2],[.015,.03,.034]);
+    if(!mig){
+      const grip=[[s*.063,.129,.203],[s*.104,.188,.201],[s*.158,.163,.186],
+                  [s*.165,.111,.15],[s*.145,.079,.199]] as V[];
+      const arc=new T.CatmullRomCurve3(grip.map(v=>new T.Vector3(...v)));
+      line(base,p.yellow,grip,.012,10,5);
+      for(let i=1;i<7;++i){
+        const t=i/7;
+        rod(base,p.black,arc.getPoint(t-.032).toArray(),arc.getPoint(t+.032).toArray(),.0127,.0127,12);
+      }
+    }
     if(p.id==="J-12" && !crew){
       // Keep the shoulder webbing on the tilted backrest instead of
       // hanging a flat strap between the camera and the side console.
@@ -483,10 +508,10 @@ export function ejectionSeat(parent:Parent,p:Paints,eye:V,mig:boolean,crew:boole
       }
       box(strap,p.darkMetal,[0,-.283,-.007],[.053,.038,.017],.003);
       rod(strap,p.steel,[0,-.283,-.014],[0,-.283,-.022],.011,.009,12);
-    }else box(base,p.harness,[.146*s,-.39,.013],[.064,.63,.026]).rotation.x=.16;
+    }else if(!crew)box(base,p.harness,[.146*s,-.39,.013],[.064,.63,.026]).rotation.x=.16;
   }
   // Rail carriage, lower pack, headrest pack and seat pan firing handle.
-  box(base,p.seat,[0,-.608,.316],[.397,.349,.128],.044);
+  box(base,p.seat,[0,shallow?-.554:-.608,.316],[.397,shallow?.292:.349,.128],.044);
   box(base,p.darkMetal,[0,.056,.395],[.348,.247,.072],.024);
   line(base,p.yellow,[[-.076,-.714,-.381],[-.074,-.611,-.399],[0,-.589,-.403],
     [.074,-.611,-.399],[.076,-.714,-.381]],.012,8,5);
@@ -498,21 +523,6 @@ export function ejectionSeat(parent:Parent,p:Paints,eye:V,mig:boolean,crew:boole
     for(let j=0;j<4;j++)
       box(base,p.black,[dir*.071,-.715+j*.028,-.394],[.026,.012,.024]).rotation.z=dir*.43;
   }
-  if(crew){
-    const occupant=group(base,"crew member");
-    bulb(occupant,p.seat,[0,-.402,-.032],[.248,.364,.159]);
-    bulb(occupant,mig?p.strut:p.belly,[0,-.019,.029],[.143,.164,.16]);
-    bulb(occupant,p.black,[0,.006,-.064],[.148,.087,.107]);
-    bulb(occupant,p.frame,[0,-.079,-.091],[.081,.086,.092]);
-    line(occupant,p.black,[[0,-.131,-.145],[.087,-.245,-.238],[.174,-.367,-.216],[.13,-.415,-.189]],.019);
-    for(const s of [-1,1]){
-      rod(occupant,p.seat,[s*.193,-.278,-.029],[s*.235,-.564,-.189],.087,.069);
-      rod(occupant,p.seat,[s*.235,-.564,-.189],[s*.139,-.567,-.415],.068,.057);
-      rod(occupant,p.seat,[s*.114,-.649,-.088],[s*.173,-.567,-.497],.101,.086);
-      rod(occupant,p.seat,[s*.173,-.567,-.497],[s*.135,-.922,-.503],.084,.056);
-      box(occupant,p.black,[s*.135,-.934,-.565],[.111,.113,.204],.026);
-      rod(occupant,p.harness,[s*.193,-.196,-.022],[s*.076,-.612,-.18],.036);
-    }
-  }
+  if(crew)seatedFighter(group(base,"crew member",[0,drop,0]),p.id,drop);
   return base;
 }

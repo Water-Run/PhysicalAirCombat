@@ -240,6 +240,14 @@
 
 米格‑29A、F‑20 和 F‑15C 各用 610 个姿态复验舱盖开合、离座、座椅脱离和前后跳帧。内外舱盖变换最大误差小于 0.001 mm。F‑5A 只验外部视角。
 
+## 五型外部乘员及脚窝
+
+F‑20、米格‑29A、歼‑7G、歼‑12 和 F‑5A 的外部乘员现有曲面护目镜、镜框、耳罩、面罩、波纹软管、肩带、调节扣、手套和靴子。衣料与盔色按机型配色。米格参考 [K‑36DM 馆藏座椅](https://commons.wikimedia.org/wiki/File:K-36DM_ejection_seat.jpg)的深色头靠和侧垫，并比对 [ZSh‑7 系列头盔的公开照片](https://commons.wikimedia.org/wiki/Category:ZSh-7)。这些是外观拟合，不能据此识别具体装备批次。手脚为就座姿态，没有引入新的操纵动作或弹射时序。
+
+三型原座舱存在上机身和假地板横穿躯干的问题。现在按眼位切出容纳座椅的开口，补上侧壁、台面和前后隔板。F‑20 的电源和电池保留原包络尺寸、纵向站位和承载分区，向两侧下移，检查各顶点均有外壳覆盖。歼‑7G 与歼‑12 座舱紧靠前轮舱，缩短椅背下端，降低座盆厚度，靴子向前伸到轮舱顶板上方。检查器分别检查座椅、头盔、乘员、前轮舱和透明罩的实际网格。
+
+每型在头盔上方取 223 个点。闭合时抽样所得最小净空，歼‑12 为 116.52 mm，F‑5A 为 120.41 mm，F‑20 为 123.69 mm，歼‑7G 为 127.17 mm，米格‑29A 为 132.60 mm。五型均未检出头盔与头靠、乘员与玻璃或乘员及座椅与前轮舱壁的边面穿插。四个可驾驶机型各复测 610 个舱盖、离座和回放姿态，并检查左右窗台与侧窗雨膜。五型外模、驾驶席、图标和米格附加涂装文件合计从 177.75 MiB 增至 179.22 MiB。
+
 ## 机队动作和动力安装复核
 
 综合动作检查覆盖 19 型、4,930 个姿态。先核对每架飞机实装动力单元数，逐个计数排气通道和可调喷口，并检查固定喷口机型的风扇。当前机队的加力型动力单元各有一组活动喷口。轰‑6N 的 2 个 D‑30KP‑2 和 B‑52H 的 8 个 TF33 采用固定出口。安‑22 单独检查螺旋桨和变距动作。
@@ -380,8 +388,16 @@ python tools/tail_roots.py F-15C MiG-29A
 godot --headless --path native -s res://tests/canopy.gd -- F-20
 godot --headless --path native -s res://tests/canopy.gd -- MiG-29A
 godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- hoods30 F-5A F-20 MiG-29A J-7G An-22
+python tools/crew_guard.py
+godot --headless --path native -s res://tests/canopy.gd -- J-12
+godot --headless --path native -s res://tests/canopy.gd -- J-7G
+godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- crew30 F-20 MiG-29A J-7G J-12 F-5A
 ```
 
 | 歼‑12 轮地位置 | 翼下安装与载荷 |
 | --- | --- |
 | ![热机原地](media/dec30/J-12-hot-ground.webp) | ![受载时导轨与挂架](media/dec30/J-12-station-12-load.webp) |
+
+| 米格‑29A 飞行员 | 歼‑12 飞行员 |
+| --- | --- |
+| ![米格‑29A 右侧近照](media/dec30/mig-crew.webp) | ![歼‑12 面罩与肩带](media/dec30/j12-crew.webp) |

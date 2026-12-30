@@ -13,6 +13,7 @@ import fleet from "../../data/fleet.json";
 import plans from "../../data/planforms.json";
 import {Paints, type AircraftId,type Livery} from "./livery";
 import {jetPipe,landingGear,parked,stores,type Animate,type JetPose} from "./mechanics";
+import {seatAperture} from "./flight_crew";
 import installations from "../../data/installations.json";
 import profiles from "../../data/aircraft.json";
 
@@ -54,6 +55,7 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
       barrel.geometry.computeVertexNormals();
     }
     openWell(fore,noseOpening(mig),true);openWell(barrel,noseOpening(mig),true);
+    seatAperture([fore,barrel],eye);
     noseWell(parts[Part.NoseGear],paint,mig,undefined,mig?-.104:-.44);
     if(shark)for(const side of [-1,1])tigerWell(barrel,side);
   }

@@ -11,6 +11,7 @@ import {equipment} from "./aircraft";
 import {smoothLoft} from "./sections";
 import {ejectionSeat,freedomBayEnd,jetPipe,landingGear,stores,type Animate,type JetPose} from "./mechanics";
 import {crownGlazing,crownProfile} from "./crown";
+import {seatAperture,seatTub} from "./flight_crew";
 import fleet from "../../data/fleet.json";
 import tail from "../../data/shells/F-5A.json";
 import plans from "../../data/planforms.json";
@@ -88,6 +89,7 @@ export class Freedom {
     const fore=loft(forward,p.body,ribs.slice(4,33),52,arc,[0,0,0],limits);
     const waist=loft(center,p.body,ribs.slice(32,81),52,arc,[0,0,0],limits);
     for(const skin of [fore,waist])openWell(skin,[[-.22,-.771,-5.41],[.22,.139,-3.52]],true);
+    seatAperture([fore,waist],this.eye);
     noseWell(this.parts[13],p,false,[[-.22,-.46,-5.41],[.22,.139,-3.52]],-.326);
     for(const side of [-1,1])openWell(waist,handed(side,[.269,-.82,.214],[1.803,-.172,freedomBayEnd]),true);
     loft(aft,p.body,ribs.slice(80),52,arc,[0,0,0],limits);
@@ -180,7 +182,7 @@ export class Freedom {
     }
     // Exterior-only cockpit insert, visible pilot and instrument shroud.
     const deck=group(f,"pilot tub",this.eye);
-    box(deck,p.cavity,[0,-.305,-.088],[.711,.092,1.55],.043);
+    seatTub(deck,-.313);
     bulb(deck,p.black,[0,-.271,-.632],[.284,.127,.269],16);
     box(deck,p.frame,[0,-.098,-.499],[.211,.039,.177],.012);
     box(deck,p.glass,[0,-.069,-.469],[.188,.116,.009]).rotation.x=-.284;
