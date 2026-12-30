@@ -47,6 +47,14 @@
 
 在金门尚义 06 跑道上使用 75% 内油，对照空载和标准预设，检查预览与实际飞行第一帧。近景同时核对两侧训练标注的上下和阅读方向。机身位置表和飞行质量位置来自同一份安装数据。
 
+### 轮舱与支点（U820、U973）
+
+旧模型把翼下内、外两片门分别下移 34 和 39 mm 再转动，门与翼面之间没有轴座。现在[前轮和主轮的舱门](../tools/modeler/lightning_gear.ts)直接绕支座转动。固定耳座和主轴随舱壁，活动轴套和加强边随门。主支柱上端用两轴支承，支架只绕翼下横轴转，支柱另在架内向外转。门边、轮舱顶和支架都为照片拟合，未取得该架飞机的装配公差。
+
+主轮门和机翼使用同一份前后梁位移。闭合和开启时，轴心都要落在弯曲后的舱壁上。检验记录各叶片实际使用的顶点位移修正量，独立从梁端采样反算旋转后的支点，误差门限 0.1 mm。前轮门的铰线随腹部倾斜，交点距离按实际轴向计算。
+
+中间版本的全程扫描发现内外门边缘交叠、折叠时轮叉擦到加强条、上支座与转轴相交。修正门边余量、舱顶厚度和两轴连接后，5 334 帧检查仅剩 26 组关节接合。另取 317 个活动姿态，逐次核对双发动机转子、表针、舱盖支杆搭接和胎面压缩。全机队挂载脚本共 649 项检查，含闪电标准与空载差值 316 kg、六帧录像之间反复跳转和切回空载时的支架显隐。
+
 ## 复现
 
 按[构建说明](build.md)在独立数据目录准备生成器、原生扩展和座舱。以下示例在仓库根目录执行，摄影命令需要图形设备。摄影记录写入忽略的构建目录，每一轮使用新名称。
@@ -71,5 +79,7 @@ godot --path native --audio-driver Dummy -s res://tests/shenyang_review.gd -- --
 godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- hood30 J-8I
 godot --headless --path native -s res://tests/carried_stores.gd
 godot --headless --path native -s res://tests/lightning_motion.gd
+godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation Lightning-F6
+python tools/crossing.py Lightning-F6 articulation
 godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- cheeks30 Lightning-F6
 ```

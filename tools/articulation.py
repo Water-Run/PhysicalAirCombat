@@ -148,6 +148,13 @@ def classify(a, b, legs, linked, frame, points, support=None):
             local = local_points(part, frame, points)
             if not b and first != "sliding door":
                 coords = local[:, 1:] if first == "canopy hinge" else local[:, :2]
+                # Sloping sills have a measured hinge axis. A point on
+                # its journal can be far from the uninclined body Z axis.
+                guide=a.node["props"].get("motion")
+                if isinstance(guide,dict) and "door_axis" in guide:
+                    axis=np.asarray(guide["door_axis"],float)
+                    axis=axis/np.linalg.norm(axis)
+                    coords=local-(local@axis)[:,None]*axis
                 distance = np.linalg.norm(coords, axis=1)
                 if distance.max() <= HINGE:
                     return "joint", "hinge line", int(distance.argmax())

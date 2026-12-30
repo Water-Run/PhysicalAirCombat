@@ -22,7 +22,8 @@ export function carrier(owner:T.Group,name:string,leg:number,pivot:V=[0,0,0]){
 // Intersect a convex plan outline with several adjacent skins, for
 // example two neighbouring spars on opposite sides of a structural seam.
 export function cutDoor(set:GearSet,leg:number,owner:T.Group,skins:T.Mesh[],paint:Paint,
-                        p:P,path:XZ[],hinge:V,axis:V,drive:number,lift:number,actions:Animate[],inner=false){
+                        p:P,path:XZ[],hinge:V,axis:V,drive:number,lift:number,actions:Animate[],inner=false,
+                        inset?:(x:number,y:number,z:number)=>V){
   const source=inner?set.legs[leg]!.leaves![0]:set.legs[leg]!.door!;
   const dir=new T.Vector3(...axis).normalize();
   const gate=carrier(owner,inner?"forward leaf":"hinged door",leg,hinge);
@@ -42,7 +43,8 @@ export function cutDoor(set:GearSet,leg:number,owner:T.Group,skins:T.Mesh[],pain
   const xyz:number[]=[],normals:number[]=[],uv:number[]=[];
   for(const skin of skins)openWell(skin,[lo,hi],true,undefined,tri=>{
     for(const v of tri){
-      xyz.push(v[0]-hinge[0],v[1]-hinge[1]-.00051,v[2]-hinge[2]);
+      const [x,y,z]=inset?inset(v[0],v[1],v[2]):v;
+      xyz.push(x-hinge[0],y-hinge[1]-.00051,z-hinge[2]);
       normals.push(...v.slice(3,6));uv.push(v[6],v[7]);
     }
   },edges);
@@ -61,7 +63,8 @@ export function cutDoor(set:GearSet,leg:number,owner:T.Group,skins:T.Mesh[],pain
     const travel=inner?q0.leaves:q0.door;
     const q=Math.min(1,Math.abs(travel)/aperture);
     gate.position.y=hinge[1]-lift*Math.min(1,q/.14);
-    gate.setRotationFromAxisAngle(dir,Math.sign(travel)*drive*aperture*Math.max(0,(q-.14)/.86));
+    const swing=lift>0?Math.max(0,(q-.14)/.86):q;
+    gate.setRotationFromAxisAngle(dir,Math.sign(travel)*drive*aperture*swing);
   });
   return gate;
 }
@@ -96,7 +99,8 @@ export function jamb(parent:T.Group,p:P,outline:XZ[],floor:Skin,roof:Skin,inset=
 
 // A separate wheel frame keeps tyre spin out of the fork. The swivel
 // moves the wheel about the piston while retaining its measured centre.
-export function fighterLeg(set:GearSet,index:number,part:T.Group,p:P,actions:Animate[]){
+export function fighterLeg(set:GearSet,index:number,part:T.Group,p:P,actions:Animate[],
+                           bearing?:(swivel:T.Group)=>void){
   const leg=set.legs[index]!,nose=index===0;
   const [x,y,z]=locator(leg.axle,leg.pivot),length=-y;
   const w=leg.wheel,r=w.radius;
@@ -113,13 +117,16 @@ export function fighterLeg(set:GearSet,index:number,part:T.Group,p:P,actions:Ani
   for(const t of [start,start+.046,end-.053,end]){
     rod(swivel,p.silver,[x,-t,z],[x,-t-.024,z],girth*1.14,girth*1.14,24);
   }
-  const turnsInward=leg.retract.roll_deg*leg.pivot[0]<0;
-  const journal=nose?.126:turnsInward?.067:.121;
-  rod(swivel,p.trim,[-journal,0,0],[journal,0,0],girth*.71,girth*.71,16);
-  for(const s of [-1,1]){
-    const lug:V=[journal*s,0,0];
-    rod(swivel,p.wall,lug,[x,-start,z],girth*.39,girth*.54);
-    ring(swivel,p.gear,lug,girth*.52,.005).rotation.y=Math.PI/2;
+  if(bearing)bearing(swivel);
+  else{
+    const turnsInward=leg.retract.roll_deg*leg.pivot[0]<0;
+    const journal=nose?.126:turnsInward?.067:.121;
+    rod(swivel,p.trim,[-journal,0,0],[journal,0,0],girth*.71,girth*.71,16);
+    for(const s of [-1,1]){
+      const lug:V=[journal*s,0,0];
+      rod(swivel,p.wall,lug,[x,-start,z],girth*.39,girth*.54);
+      ring(swivel,p.gear,lug,girth*.52,.005).rotation.y=Math.PI/2;
+    }
   }
   rod(fork,p.piston,[0,ankle-.035,0],[0,length*.66,0],.679*girth,.695*girth,24);
   rod(fork,p.gear,[0,ankle-.018,0],[0,ankle+.051,0],girth*.982,girth*.982,24);

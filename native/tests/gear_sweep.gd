@@ -58,6 +58,7 @@ func sample(packet:Dictionary)->bool:
     rig.load_field(sim.skin_field(0))
     rig.pose(packet.own,float(packet.state.time),packet.state)
     var transforms:Dictionary={}
+    var mounted:Dictionary={}
     for action in rig.actuators:
         var n:Node3D=action.node
         var m:Transform3D=n.global_transform
@@ -69,6 +70,18 @@ func sample(packet:Dictionary)->bool:
             push_error(model+" invalid transform at "+str(n.name))
             return false
         transforms[key]=[a.x,a.y,a.z,b.x,b.y,b.z,c.x,c.y,c.z,m.origin.x,m.origin.y,m.origin.z]
+        if articulation and n.get_meta("wing_gate",false):
+            var offset:Vector3=n.get_meta("bearing_shift",Vector3.ZERO)
+            var found:=false
+            for child in n.get_children():
+                if child is not MeshInstance3D:continue
+                var reading:Variant=child.get_instance_shader_parameter("modal")
+                if not child.get_meta("spar",false) or not (Vector3.ZERO if reading==null else reading).is_equal_approx(offset):
+                    push_error(model+" door surface missing measured pivot")
+                    return false
+                found=true
+            if not found:return false
+            mounted[key]=[offset.x,offset.y,offset.z]
     if transforms.is_empty():return false
     var beam:=[]
     for i in packet.own.legs.size():
@@ -85,6 +98,7 @@ func sample(packet:Dictionary)->bool:
         row.rails=packet.own.rails
     if articulation:
         row.phase=phase
+        if not mounted.is_empty():row.doorShifts=mounted
         row.strutMotion=packet.own.get("strutMotion",[])
         row.load=packet.state.get("gearLoad",[])
         row.hz=int(packet.get("hz",120))

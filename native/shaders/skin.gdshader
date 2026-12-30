@@ -198,6 +198,9 @@ void vertex(){
             float weight=smoothstep(.50*spar.x,spar.x,abs(p.x));
             offset=mix(airframe(p,0),offset,weight);
         }
+        // A gear leaf cut from a deforming wing rotates in the local
+        // hinge frame. R*(offset + R^-1*d - d) keeps the pin at d.
+        if(rigid_link)offset+=modal;
         NORMAL=normalize(to_mesh*n);
         if(structure_active && inspection==4){
             int side=p.x<0.?0:1;

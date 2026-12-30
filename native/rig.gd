@@ -658,14 +658,21 @@ func _seat_door(node:Node3D,guide:Dictionary,angle:float)->void:
     if guide.has("door_axis"):
         node.basis=Basis(vec(guide.door_axis).normalized(),sweep)
     else:node.rotation.z=sweep
-    if guide.has("wing_pin") and rails_live and not is_zero_approx(sweep):
-        # Rotate the carried surface around its displaced pin. The shader
-        # already applies the displacement of every rest vertex.
-        var opened:=node.transform
-        _support(node,Transform3D.IDENTITY)
-        var shift:=node.position
-        node.transform=opened
-        node.position+=shift-opened.basis*shift
+    if guide.has("wing_pin"):
+        # Keep the measured hinge in material coordinates like the skin.
+        # Add the displaced axis to the same vertex field as the door,
+        # so the local angle stays valid even after a high-load seek.
+        var correction:=Vector3.ZERO
+        if rails_live and not is_zero_approx(sweep):
+            var opened:=node.transform
+            _support(node,Transform3D.IDENTITY)
+            correction=opened.basis.transposed()*node.position-node.position
+            node.transform=opened
+        if node.get_meta("bearing_shift",Vector3.ZERO)!=correction:
+            node.set_meta("bearing_shift",correction)
+            for surface in node.get_children():
+                if surface is MeshInstance3D and surface.get_meta("spar",false):
+                    surface.set_instance_shader_parameter("modal",correction)
 
 func _grip(node:Node3D,side:int,controls:Array)->void:
     var link:Dictionary=node.get_meta("motion")

@@ -113,10 +113,70 @@ func _test()->void:
         for i in range(24,rig.parts.size()):
             if rig.parts[i]!=null:check(not rig.parts[i].visible,"clean configuration retained rail "+model+" "+str(i))
         rig.free()
+    _cheeks()
     _replay()
     runtime.close()
     print("Carried stores checks=",checks," failures=",failures)
     quit(0 if failures==0 else 3)
+
+func _cheeks()->void:
+    var model:="Lightning-F6"
+    var runway:=-1
+    var sites:Array=JSON.parse_string(FileAccess.get_file_as_string("res://../data/airfields.json"))
+    for i in sites.size():
+        if sites[i].id=="RCBS" and sites[i].end=="06":runway=i
+    check(runway>=0,"missing runway for Lightning check")
+    if runway<0:return
+    var rig:=RIG.new()
+    root.add_child(rig)
+    if not rig.open(model):
+        check(false,"missing Lightning-F6")
+        rig.free()
+        return
+    var fit:={"aircraft":model,"scenario":2,"runway":runway,"fuel":.75,"weather":0,"loadout":0,"physicsHz":540}
+    var clean:=fit.duplicate()
+    clean.loadout=3
+    var clean_frame:=run_request({"op":"start","config":clean})
+    var tape:=TAPE.new()
+    if not tape.begin(fit,"cheek fittings",false,"user://stores-test","",540):
+        check(false,"could not start Lightning recording")
+        rig.free()
+        return
+    var rows:=[]
+    for i in 6:
+        var cmd:={"op":"start","config":fit,"archive":true} if i==0 else {"op":"frame","steps":12,"archive":true}
+        var result:String=runtime.exchange(JSON.stringify(cmd,"",false,true))
+        var frame:Dictionary=JSON.parse_string(result)
+        if not frame.get("ok",false):
+            check(false,"failed Lightning flight")
+            tape.finish()
+            rig.free()
+            return
+        if i==0:
+            check(absf(frame.state.mass-clean_frame.state.mass-316.)<.1,"incorrect loaded mass")
+            check(frame.own.gear>.999 and clean_frame.own.gear>.999,"incorrect runway state")
+        tape.capture(frame,result,runtime,cmd)
+        rows.append(frame.own.mounts)
+    tape.finish()
+    if not tape.load_index(tape.path) or tape.ticks.size()!=6:
+        check(false,"incomplete Lightning recording")
+        rig.free()
+        return
+    for index in [5,0,3,-1,4,0]:
+        var frame:Dictionary=clean_frame if index<0 else tape.result(index).frame
+        if index>=0:
+            check(frame.own.mounts==rows[index],"recorded fitting changed on seek")
+        rig.restore_structure()
+        rig.pose(frame.own,float(frame.state.time),frame.state)
+        for i in 6:
+            var loaded:bool=index>=0 and i<2
+            check(frame.own.mounts[i][0]==(36 if loaded else 0),"Lightning preset changed")
+            var fitting:Node3D=rig.parts[24+i]
+            check((fitting!=null and fitting.is_visible_in_tree())==loaded,"Lightning rail visibility")
+            if fitting==null or i>=2:continue
+            var hooks:=fitting.get_children().filter(func(n):return n.get_meta("label","")=="store")
+            check(hooks.size()==1 and hooks[0].get_child_count()==int(loaded),"missing or retained exhibit")
+    rig.free()
 
 static func _pose_row(node:Node3D)->Array:
     var t:=node.global_transform

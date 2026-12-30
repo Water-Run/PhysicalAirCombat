@@ -113,6 +113,37 @@ def wing_bearing(key, leg, k, nodes, samples):
     return shift,rotation
 
 
+def door_pins(key,nodes,samples):
+    """Check loaded gate shafts in the common material frame. The wing skin
+    and the rotating leaf use the same two measured edges. The shift sent
+    to the shader must preserve the location of a point on the hinge."""
+    if not samples[0].get("doorShifts"):
+        return
+    plan=json.loads((ROOT/"data/fleet.json").read_text("utf8"))[key]["plan"]
+    ribs=np.asarray(plan["ribs"])
+    start,split,end=ribs[[0,plan["division"],-1],0]
+    for key_id in samples[0]["doorShifts"]:
+        node=nodes[int(key_id)]
+        guide=node["props"]["motion"]
+        x,_,z=node["local"][9:]
+        side=0 if x<0 else 1
+        span=np.clip(abs(x),start,end)
+        front,aft=[np.interp(span,ribs[:,0],ribs[:,k]) for k in (1,2)]
+        u=np.interp(span,[start,split,end],[0,5,10])
+        v=np.clip((z-front)/(aft-front),-.28,1.28)
+        i=min(int(u),9)
+        rails=np.array([s["rails"][side] for s in samples]).reshape(-1,11,2,3)*.0001
+        section=rails[:,i]*(1-(u-i))+rails[:,i+1]*(u-i)
+        displacement=section[:,0]*(1-v)+section[:,1]*v
+        shift=np.asarray([s["doorShifts"][key_id] for s in samples])
+        matrices=np.array([s["matrices"][key_id] for s in samples]).reshape(-1,4,3)
+        error=np.linalg.norm(np.einsum("ni,nij->nj",displacement+shift,matrices[:,:3])-displacement,axis=1)
+        require(np.max(error)<.0001,f"{key} door #{key_id}: loaded pin slip at frame {np.argmax(error)}")
+        if guide.get("unseat_m")==0:
+            rest=[x,guide["closed_y"],z]
+            require(np.max(abs(matrices[:,3]-rest))<.0001,f"{key}: fixed door shaft translated")
+
+
 def axle_check(key, legs, nodes, samples):
     """The first axle is registered in body coordinates. Each following
     axle must have a separate spin centre aft of it, even when retracted."""
@@ -385,6 +416,7 @@ def articulation_check(key, legs, nodes, samples):
         else:
             require(np.max(np.ptp(track[:, :9], axis=0)) > .05, f"{key}: frozen {name} #{i}")
     axle_check(key, legs, nodes, samples)
+    door_pins(key,nodes,samples)
     return {"phases": {p: len(rows) for p, rows in phases},
             "conditions": {p: rows[0]["conditions"] for p, rows in phases if "conditions" in rows[0]},
             "peakLoadN": loads.max(0).round(2).tolist(), "peakCompressionM": travel.max(0).round(5).tolist()}

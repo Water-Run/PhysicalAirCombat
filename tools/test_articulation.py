@@ -57,6 +57,15 @@ def fixture(moving, reverse=False, legacy=False):
 
 
 class ArticulationTests(unittest.TestCase):
+    def test_inclined_journal_is_limited_to_its_axis(self):
+        door=mover("hinged door")
+        door.node["props"]["motion"]={"door_axis":[0.,-.15,1.]}
+        pose=REST.copy()
+        pose[3]=[.3,0,0]
+        door.poses.append((1,pose))
+        for x,status in ((.01,"joint"),(.05,"interference")):
+            self.assertEqual(art.classify(door,None,LEGS,False,1,np.array([[x+.3,-.15,1.]]))[0],status)
+
     def test_wing_bearing_uses_independent_rail_samples(self):
         cover=node("hinged door",part=14)
         cover["props"]["motion"]={"door_axis":[0,0,1]}
