@@ -752,17 +752,27 @@ void World::separate(AircraftSlot& a,double fraction) {
         const bool uncontained=tank>=0 && event.mass<=1.e-6;
         auto motion=Motion::flight(f);
         const double mass=event.mass+fuel;
+        const auto fuel_at=tank>=0?a.dynamics.tank_position(tank):Vec{};
+        double spray=0.;
+        if(tank>=0){
+            const auto& line=a.systems.state().tanks[tank];
+            if(line.open)spray=std::min(fuel,line.collector*saturate(line.pressure));
+        }
         // A material island can carry the entire outer wing, including
         // its ribs. An empty former carrier has no second separation.
         if((event.part==WingL || event.part==WingR) && mass<=1.e-6)continue;
         Station* carried=pylon(event.part) && part.payload>0.?&a.avionics.mounts[event.part-Pylon0]:nullptr;
-        const auto shift=carried?(carried->location-part.center)*(part.payload/mass):Vec{};
-        const auto offset=uncontained?a.dynamics.tank_position(tank):event.offset+shift;
+        const auto shift=carried?(carried->location-part.center)*(part.payload/mass):
+            fuel>spray?(fuel_at-event.offset)*((fuel-spray)/(mass-spray)):Vec{};
+        const auto offset=uncontained?fuel_at:event.offset+shift;
         const auto inherited=motion.point_velocity(offset);
         if(carried){
             motion.remove_mass(part.payload,carried->location,{});
             motion.remove_mass(mass-part.payload,part.center,part.half);
-        }else motion.remove_mass(mass,offset,uncontained?Vec{}:part.half);
+        }else if(tank>=0){
+            motion.remove_mass(fuel,fuel_at,{});
+            motion.remove_mass(event.mass,event.offset,part.half);
+        }else motion.remove_mass(mass,offset,part.half);
         support_inertia(motion);
         // Lattice velocity is relative motion at the joint. Accelerating
         // the departing object by that full amount AND recoiling the
@@ -776,10 +786,9 @@ void World::separate(AircraftSlot& a,double fraction) {
         // The detachable tank and the inboard line share a single fuel
         // inventory. Only the charged, open side of a severed coupling
         // drains here. The remaining liquid travels with the loose tank.
-        double spray=0.;
-        if(tank>=0){
-            const auto& line=a.systems.state().tanks[tank];
-            if(line.open)spray=std::min(fuel,line.collector*saturate(line.pressure));
+        if(tank>=0 && !uncontained){
+            piece.tank_center=fuel_at-part.center;
+            piece.removed_center=offset-part.center;
         }
         a.fuel_released_kg+=spray;
         piece.fuel=fuel-spray;
@@ -849,7 +858,7 @@ void World::separate(AircraftSlot& a,double fraction) {
             debris.push_back(piece);
         }
         const double dry=event.mass-part.payload;
-        if(fdm_active && dry>1.e-6)a.dynamics.shed(dry,part.center,part.half);
+        if(fdm_active && dry>1.e-6)a.dynamics.shed(dry,tank>=0?event.offset:part.center,part.half);
         if(tank>=0){
             // Fuel and dry structural mass are independent JSB inputs.
             // Always clear the tank, including when dry was zero.
@@ -1096,7 +1105,7 @@ void World::update_debris(unsigned previous_serial){
            (d.fuel<=0. || d.spray.vent_area<=0.))continue;
         if(!d.serial)d.serial=++serial;
         Motion body{d.pos,Frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians),
-                    d.vel,d.spin,d.cluster.empty()?Motion::box_tensor(d.mass,d.half):d.cluster_inertia,d.mass};
+                    d.vel,d.spin,d.inertia(),d.mass};
         const Vec half=d.half;
         const auto& start=at(d.owner).initial;
         const auto gust=wind_at(mission,d.pos,time());
@@ -1127,10 +1136,7 @@ void World::update_debris(unsigned previous_serial){
                 record("fuel_flash",at(d.owner),-1,d.part,d.spray.flash_kg,Weapon::none,outlet,1.);
                 history.back().source_energy=d.spray.flash_kg*jet_fuel_heat_j_kg;
             }
-            if(body.mass!=d.mass){
-                body.inertia*=d.mass/body.mass;
-                body.mass=d.mass;
-            }
+            d.balance_discharge(body);
         }
         if(d.stopped)continue;
         const int steps=std::clamp(int(std::ceil((body.omega.length()*half.length()+body.velocity.length())

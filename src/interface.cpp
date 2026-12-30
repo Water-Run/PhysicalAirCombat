@@ -991,6 +991,10 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     for(const auto& part:w.debris)if(can_see(part.pos)){
         debris.push_back({{"serial",part.serial},{"pivot",vector(part.source_center)},{"mass",rounded(part.mass,10.)},{"half",vector(part.half)},{"owner",part.owner},{"part",part.part},{"rest",part.stopped},{"position",location(part.pos)},
                           {"angles",vector(part.attitude)},{"velocity",vector(part.vel)},{"age",rounded(part.age)}});
+        if((part.part==RootL || part.part==RootR) && part.cluster.empty()){
+            debris.back()["shift"]=vector(part.removed_center);
+            debris.back()["fuelKg"]=rounded(part.fuel,1.e5);
+        }
         if(part.part==Nose){
             const auto& owner=w.at(part.owner);
             debris.back()["seatedMask"]=seat_attachments(owner,[&](int tile){

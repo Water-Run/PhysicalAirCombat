@@ -496,6 +496,8 @@ struct Debris {
     TankWall wall{};
     Vec tank_center{};
     double leak_kg_s=0.;
+    Vec inertia() const;
+    void balance_discharge(Motion& body);
     void inherit_store(const Station&,int index,Vec center);
     void strike_tank(Vec local,double joules);
     void settle_tank(const Motion&);

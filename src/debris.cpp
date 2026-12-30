@@ -36,6 +36,29 @@ void Debris::FreeRotor::advance(double axial,double density,double rubbing,doubl
     speed=next;
 }
 
+Vec Debris::inertia() const{
+    if(!cluster.empty())return cluster_inertia;
+    if((part!=RootL && part!=RootR) || fuel<=0. || mass<=fuel)return Motion::box_tensor(mass,half);
+    // Match the parent's point fuel and dry frame. Measuring the liquid
+    // arm from the combined CG accounts for both parallel-axis terms.
+    const double dry=mass-fuel;
+    return Motion::box_tensor(dry,half)+Motion::box_tensor(3.*mass*fuel/dry,tank_center-removed_center);
+}
+
+void Debris::balance_discharge(Motion& body){
+    if(body.mass==mass || mass<=0.)return;
+    if(part==RootL || part==RootR){
+        const auto delta=(tank_center-removed_center)*((mass-body.mass)/mass);
+        body.velocity=body.point_velocity(delta);
+        body.pos=body.basis.world(delta).added_to(body.pos);
+        removed_center+=delta;
+        body.inertia=inertia();
+        pos=body.pos;
+        vel=body.velocity;
+    }else body.inertia*=mass/body.mass;
+    body.mass=mass;
+}
+
 JointPulse Debris::constrain(Debris& support,double h){
     joint_load=0.;
     if(!carrier || carrier!=support.serial || owner!=support.owner || h<=0.)return {};
@@ -46,8 +69,7 @@ JointPulse Debris::constrain(Debris& support,double h){
     }
     const auto motion=[](const Debris& d){
         const Frame frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians);
-        const auto inertia=d.cluster.empty()?Motion::box_tensor(d.mass,d.half):d.cluster_inertia;
-        return Motion{d.pos,frame,d.vel,d.spin,inertia,d.mass};
+        return Motion{d.pos,frame,d.vel,d.spin,d.inertia(),d.mass};
     };
     auto a=motion(*this),b=motion(support);
     const double reduced=mass*support.mass/(mass+support.mass);
@@ -267,7 +289,7 @@ Vec Debris::contact_corner(int corner) const {
         }
         return result;
     }
-    if(!material.lost)return extreme;
+    if(!material.lost)return extreme-removed_center;
     const auto step=cell_half(half);
     const auto offset=Shape{{},step,part}.corner(corner);
     Vec result{};
@@ -386,7 +408,7 @@ FragmentSet Debris::erode(Motion& body,Vec point,Vec normal,double work,bool wat
     }
     mass=body.mass=kg*kept;
     work_capacity=cost*kept;
-    body.inertia=Motion::box_tensor(body.mass,half);
+    body.inertia=inertia();
     return chips;
 }
 } // namespace aircombat

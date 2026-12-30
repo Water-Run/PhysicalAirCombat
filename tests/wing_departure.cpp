@@ -137,6 +137,64 @@ void empty_wing_box(Terrain& terrain,int hz,double fill,int side){
              <<" deg, p "<<f.p_rad_s<<" rad/s, forward "<<a.velocity().dot(path)<<" m/s\n";
 }
 
+// Leave a small connected frame, so its liquid and its rib material
+// have different centres. The released sheet is another independent body.
+void retained_tank(Terrain& terrain,int side){
+    Mission m;
+    m.aircraft="J-8I";m.physics_hz=540;m.weather=Weather::clear;m.fuel=.75;m.loadout=3;
+    m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;
+    m.test={TestConditions::Kind::flight,3000.,175.,0.,0.,3.};
+    m.test.power=.74;
+    World w("data/fdm",terrain,m);
+    auto& a=w.at(0);
+    const auto& plan=a.spec.plan;
+    constexpr int row=2;
+    const auto spacing=(plan.ribs[plan.division].span-plan.ribs[0].span)/(span_cells/2);
+    const auto rib=plan.at(plan.ribs[0].span+(row+.5)*spacing);
+    const int part=RootL+side;
+    for(int j=0;j<depth_cells;++j){
+        const auto point=rib.point(side,(j+.5)/depth_cells);
+        for(int pass=0;pass<100 && !a.structure.wing_state(side).hole(row,j);++pass)
+            a.structure.crush(part,point,{},.05,45000.,row/5);
+    }
+    w.step();
+    const auto held=std::find_if(w.debris.begin(),w.debris.end(),[&](const auto& d){
+        return d.part==part && d.cluster.empty() && d.fuel>0.;
+    });
+    check(held!=w.debris.end() && held->mass>held->fuel,"retained tank fixture lost its dry carrier");
+    auto sample=*held;
+    const auto first=a.flight.mass_center;
+    const auto center=sample.source_center+sample.removed_center;
+    check((a.frame().world(center)-Vec::between(a.geo(),sample.pos)).length()<.001 &&
+          (sample.source_center+sample.tank_center-a.dynamics.tank_position(side)).length()<1.e-6,
+          "wing tank and released assembly used different origins");
+    w.step();
+    check((a.flight.mass_center-first).length()<.001 && a.flight.tanks_kg[side]==0.,
+          "JSB reclaimed an offset load or changed the CG twice");
+
+    // Isolate the drain from flight and collision. Recentring during a
+    // leak must not move a surviving material point or change its velocity.
+    const auto initial=sample.fuel,dry=sample.mass-initial;
+    sample.spray.vent_area=.005;
+    sample.spin={.31,-.18,.79};
+    Motion body{sample.pos,a.frame(),sample.vel,sample.spin,sample.inertia(),sample.mass};
+    const auto corner=sample.contact_corner(1);
+    const auto origin=body.basis.world(corner).added_to(body.pos);
+    const auto velocity=body.point_velocity(corner);
+    const auto inertia=body.inertia;
+    for(int k=0;k<540;++k){
+        sample.advance_spray(.88,1.,145.,false);
+        sample.balance_discharge(body);
+    }
+    const auto point=sample.contact_corner(1);
+    check(sample.fuel<initial && body.inertia.x<inertia.x &&
+          std::abs(body.mass-sample.fuel-dry)<1.e-8,"wrong inertia or dry mass after discharge");
+    check(Vec::between(origin,body.basis.world(point).added_to(body.pos)).length()<.001 &&
+          (velocity-body.point_velocity(point)).length()<1.e-7,"liquid loss moved the material datum");
+    std::cerr<<"J-8I wing tank "<<side<<", dry "<<dry<<" kg, liquid "<<initial
+             <<" kg, drained "<<initial-sample.fuel<<" kg, CG jump "<<(a.flight.mass_center-first).length()<<" m\n";
+}
+
 // The two equal and opposite impulses spin a loaded reference aircraft
 // without translating it. Compare one material point across the change of
 // origin. The new centre of mass is explicitly allowed to move faster.
@@ -191,7 +249,7 @@ void balance(const World& world,const Motion& original,double fuel,Result& resul
     for(const auto& d:world.debris)if(d.owner==0){
         loose+=d.mass;
         momentum+=d.vel*d.mass;
-        const auto inertia=d.cluster.empty()?Motion::box_tensor(d.mass,d.half):d.cluster_inertia;
+        const auto inertia=d.inertia();
         const auto own_spin=spin(inertia,d.spin);
         angular+=own_spin+(body.basis.world(d.source_center)-offset).cross((d.vel-reference_velocity)*d.mass);
         energy+=.5*(d.mass*d.vel.squared()+own_spin.dot(body.basis.world(d.spin)));
@@ -325,6 +383,7 @@ int main(int argc,char** argv){
             run(terrain,hz,tas,at,duration,true,mode=="pair");
             return 0;
         }
+        for(int side:{0,1})retained_tank(terrain,side);
         for(double spin:{-.7,.7})spinning_release(spin);
         for(int hz:{120,540})for(double fill:{0.,.75})for(int side:{0,1})
             empty_wing_box(terrain,hz,fill,side);
