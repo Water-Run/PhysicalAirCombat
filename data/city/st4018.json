@@ -1,0 +1,30 @@
+{
+  "extract": "kyushu-261225.osm.pbf",
+  "origin": [
+    24.06,
+    123.9
+  ],
+  "scale": [
+    101704.54363167338,
+    110759.08639760759
+  ],
+  "cell_m": 4,
+  "width_m": 20344,
+  "height_m": 17728,
+  "patch_m": 2000,
+  "stats": {
+    "buildings": 1,
+    "infill": 0,
+    "road_m": 978.2,
+    "bridge_m": 0.0,
+    "decks": 0,
+    "piers": 0,
+    "bridge_runs": 0,
+    "piers_omitted": 0,
+    "transport_fittings": 0,
+    "busway_m": 0.0
+  },
+  "settlements": {
+    "model": "settlement-2"
+  }
+}
