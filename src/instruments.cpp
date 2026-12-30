@@ -9,6 +9,9 @@ double approach(double v,double x,double time){
     return v+(x-v)*(-std::expm1(-fixed_dt/std::max(.001,time)));
 }
 double angles(double v,double x,double time){return signed_deg(v+approach(0.,signed_deg(x-v),time));}
+double gyro_drive(double speed,double electric){
+    return approach(speed,electric,electric>.25?3.76:26.);
+}
 double static_air(double altitude){
     const double h=std::clamp(altitude,-420.,40000.);
     return h<11000.?101325.*std::pow(1.-h/44330.77,5.25588):22632.*std::exp((11000.-h)/6341.62);
@@ -32,6 +35,7 @@ void Equipment::align(const FlightState& s,bool hot){
     d.static_pressure=static_air(s.altitude_m);
     d.gyro_speed=d.warmup=hot?1.:0.;
     d.air_data=true;d.attitude_valid=hot;d.radar_valid=hot && s.agl_m<1550.;
+    if(spec_.id=="B737-800")d.standby={d.roll,d.pitch,d.gyro_speed,true,hot};
 }
 
 void Equipment::watch(Notice code,bool condition,double trip,double clear){
@@ -59,7 +63,7 @@ void Equipment::update(const FlightState& f,const SystemsState& bus,const Struct
     auto& d=readings_;
     const double nose=structure.part(Nose).integrity();
     const double electric=bus.powered?saturate(bus.bus_volts/26.):0.;
-    d.gyro_speed=approach(d.gyro_speed,electric, electric>.25 ? 3.76:26.);
+    d.gyro_speed=gyro_drive(d.gyro_speed,electric);
     d.warmup=approach(d.warmup,electric, electric>.25 ? 1.23:.43);
     d.air_data=nose>.33;
     d.attitude_valid=d.gyro_speed>.51 && structure.part(Keel).integrity()>.53;
@@ -95,6 +99,22 @@ void Equipment::update(const FlightState& f,const SystemsState& bus,const Struct
         d.roll=angles(d.roll,f.roll_deg,.023);
         d.pitch=angles(d.pitch,f.pitch_deg,.023);
         d.heading=wrap_deg(angles(d.heading,f.heading_deg,.036));
+    }
+    if(spec_.id=="B737-800"){
+        // The mechanical standby horizon sits in the centre fascia
+        // (ng_deck.ts). It has its own bearing and rotor, on the same
+        // simulated bus. Loss of display power does not stop the rotor.
+        auto& backup=d.standby;
+        const auto& section=structure.part(Nose);
+        const int seat=MaterialGrid::at(section,{-.17,.039,-15.94});
+        backup.mounted=section.active && !section.detached && structure.volume(Nose).strain[seat]<1.f;
+        backup.speed=gyro_drive(backup.speed,backup.mounted?electric:0.);
+        backup.valid=backup.mounted && backup.speed>.51;
+        if(backup.valid){
+            const double lag=.023/backup.speed;
+            backup.roll=angles(backup.roll,f.roll_deg,lag);
+            backup.pitch=angles(backup.pitch,f.pitch_deg,lag);
+        }
     }
     d.acceleration=approach(d.acceleration,(d.airspeed-last_speed_)/fixed_dt,.214);
     last_speed_=d.airspeed;

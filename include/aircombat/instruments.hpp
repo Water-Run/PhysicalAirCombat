@@ -15,11 +15,17 @@ enum class Notice : unsigned {
 };
 constexpr unsigned annunciation(Notice n){return 1u<<static_cast<unsigned>(n);}
 
+struct StandbyGyro {
+    double roll=0.,pitch=0.,speed=0.;
+    bool mounted=false,valid=false;
+};
+
 struct Indications {
     double airspeed=0, altitude=0, radar_height=0, climb=0, mach=0;
     double roll=0, pitch=0, heading=0, alpha=0, beta=0, acceleration=0;
     double gyro_speed=0, warmup=0, dynamic_pressure=0, static_pressure=0;
     bool air_data=false, radar_valid=false, attitude_valid=false;
+    StandbyGyro standby{};
 };
 
 struct AlertState {

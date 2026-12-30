@@ -642,6 +642,11 @@ json instruments(const AircraftSlot& a) {
         {"gLock",crew.incapacitated},{"broken",a.structure.broken_links()},{"behavior",task.behavior},
         {"control",int(a.control)},{"axes",{rounded(c.stick.roll),rounded(c.stick.pitch),rounded(c.stick.yaw)}}
     };
+    if(a.spec.id=="B737-800"){
+        const auto& gyro=d.standby;
+        state["standbyGyro"]={{"roll",rounded(gyro.roll)},{"pitch",rounded(gyro.pitch)},
+            {"speed",rounded(gyro.speed)},{"mounted",gyro.mounted},{"valid",gyro.valid}};
+    }
     if(a.spec.player){
         const auto& pane=a.windscreen;
         auto& glass=state["windscreen"]={{"glassC",rounded(pane.glass_c,100.)},

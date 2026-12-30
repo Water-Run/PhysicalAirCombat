@@ -1205,6 +1205,66 @@ void residual_escape(){
     set_physics_hz(original_rate);
 }
 
+void residual_horizons(){
+    const int prior=physics_hz;
+    Terrain terrain("data/terrain/strait.acd");
+    const auto& spec=airframe("B737-800");
+    for(int hz:{120,540}){
+        Mission m;
+        m.aircraft=spec.id;m.weather=Weather::clear;m.physics_hz=hz;m.loadout=3;
+        m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;
+        m.test={TestConditions::Kind::flight,3000.,150.,0.,0.,2.};
+        for(double rate:{-.93,.93}){
+            World w("data/fdm",terrain,m);
+            auto& a=w.at(0);
+            auto& f=a.flight;
+            a.enter_wreck(End::wreck);
+            f.p_rad_s=rate;
+            w.advance(hz/3);
+            const auto& d=a.equipment.instruments();
+            check(a.end==End::wreck && a.systems.state().powered && d.attitude_valid && d.standby.valid,
+                  "entry to residual flight disconnected the horizons");
+            check(f.roll_deg*rate>5. && std::abs(d.roll-f.roll_deg)<2. &&
+                  std::abs(d.standby.roll-f.roll_deg)<2.,"rolling residual body left a frozen horizon");
+            std::cout<<"residual horizon "<<hz<<" Hz bank "<<f.roll_deg<<" main "<<d.roll
+                     <<" standby "<<d.standby.roll<<" deg\n";
+        }
+        // Remove the power supply while crossing the roll seam.
+        Structure frame(spec);
+        auto f=steady();
+        f.roll_deg=176.;
+        Equipment deck(spec,f,true);
+        const auto& d=deck.instruments();
+        const auto& spare=d.standby;
+        for(int step=1;step<=20*hz;++step){
+            f.roll_deg=signed_deg(176.+90.*step/hz);
+            deck.update(f,{},frame,false);
+            if(step<hz*16)check(spare.valid && std::abs(signed_deg(spare.roll-f.roll_deg))<5.,
+                               "coasting horizon stopped or crossed roll seam backwards");
+        }
+        check(!spare.valid && std::abs(spare.speed-std::exp(-20./26.))<1.e-8,
+              "standby horizon missing spin-down flag");
+        const auto last=spare.roll;
+        SystemsState bus;
+        bus.powered=true;bus.bus_volts=28.;
+        for(int j=0;j<hz;++j)deck.update(f,bus,frame,false);
+        check(spare.valid && std::abs(signed_deg(spare.roll-f.roll_deg))<.01 &&
+              std::abs(signed_deg(last-spare.roll))>1.,"standby did not resume after power restoration");
+        // A local failure in the fascia must not cut the remote attitude
+        // source or depend on the overall integrity of the pressure shell.
+        const auto& nose=frame.part(Nose);
+        const Vec spot{-.17,.039,-15.94};
+        const auto work=.25*section_material(spec,Nose).specific_work()*nose.mass/MaterialGrid::size;
+        for(int j=0;j<10 && spare.mounted;++j){
+            frame.crush(Nose,spot,{},.06,work);
+            deck.update(f,bus,frame,false);
+        }
+        check(!nose.detached && !spare.mounted && !spare.valid && d.attitude_valid,
+              "local standby installation loss disabled both horizons or neither");
+    }
+    set_physics_hz(prior);
+}
+
 void independent_scanners(){
     Terrain ground("data/terrain/strait.acd");
     Mission m;
@@ -1305,6 +1365,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{residual_propulsion();escape_momentum();crosswind_section();wet_windscreen();independent_scanners();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();glow_budget();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{residual_horizons();residual_propulsion();escape_momentum();crosswind_section();wet_windscreen();independent_scanners();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();glow_budget();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

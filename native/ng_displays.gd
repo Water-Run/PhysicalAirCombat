@@ -9,6 +9,10 @@ const MAG:=Color("ff61eb")
 const OK:=Color("72f8a2")
 const BACK:=Color("05090c")
 const PANEL:=Color("35434a")
+const STANDBY:=Vector2(768.,1268.)
+const RADIUS:=138.
+const STANDBY_REGION:=Vector4((STANDBY.x-RADIUS)/1024.,(STANDBY.y-RADIUS)/1536.,
+        2.*RADIUS/1024.,2.*RADIUS/1536.)
 
 func field(x:float,y:float,w:float,h:float,tone:Color)->void:
     draw_rect(Rect2(x,y,w,h),tone)
@@ -29,14 +33,20 @@ func striped(x:float,reading:float,scale:float,step:int,width:int)->void:
     field(x-width*.5+2.,229.,width-4.,38.,BACK)
     txt(str(roundi(reading)),q,24,WHITE)
 
-func primary_flight()->void:
-    draw_set_transform(Vector2.ZERO,0.)
-    field(0,0,512,512,BACK)
-    var pitch:float=clampf(s.pitch,-90.,90.)
-    var bank:float=deg_to_rad(s.roll)
-    var centre:=Vector2(244,248)
+func horizon(centre:Vector2,roll:float,elevation:float,ready:bool,mechanical:=false)->void:
+    if not ready:
+        # Cover stale attitude cues. A physical flag is visible in
+        # daylight even after the powered displays have gone dark.
+        draw_circle(centre,RADIUS,PANEL)
+        draw_set_transform(centre,0.)
+        field(-54.,-24.,108.,48.,Color("a12218") if mechanical else BACK)
+        txt("GYRO" if mechanical else "ATT",Vector2.ZERO,27,WHITE if mechanical else WARM)
+        draw_set_transform(Vector2.ZERO,0.)
+        return
+    var pitch:=clampf(elevation,-90.,90.)
+    var bank:=deg_to_rad(roll)
     draw_set_transform(centre,-bank)
-    var radius:=138.
+    var radius:=RADIUS
     var dy:=clampf(pitch*4.8,-138.,138.)
     draw_circle(Vector2.ZERO,radius,Color("3888c5"))
     var theta:=asin(dy/radius)
@@ -55,20 +65,28 @@ func primary_flight()->void:
         line(Vector2(-len_,y),Vector2(len_,y),WHITE,2.)
         if j%4==0:
             for a in [-1,1]:txt(str(abs(j*5/2)),Vector2(a*66.,y),15,WHITE)
-    draw_colored_polygon(PackedVector2Array([Vector2(0,-131),Vector2(9,-114),Vector2(-9,-114)]),WHITE)
+    var pointer:=-119. if mechanical else -131.
+    draw_colored_polygon(PackedVector2Array([Vector2(0,pointer),Vector2(9,pointer+17.),Vector2(-9,pointer+17.)]),WHITE)
     draw_set_transform(centre,0.)
+    var inner:=122. if mechanical else 140.
     for v in [-60,-45,-30,-20,-10,0,10,20,30,45,60]:
         var angle:=deg_to_rad(v)
-        line(needle(angle,140.),needle(angle,151. if v%30==0 else 146.),WHITE,2.)
+        line(needle(angle,inner),needle(angle,inner+(11. if v%30==0 else 6.)),WHITE,2.)
     for i in [-1,1]:
         var mark:=[Vector2(88*i,0),Vector2(46*i,0),Vector2(46*i,14)]
         poly(mark,WHITE,10.)
-        poly(mark,Color.BLACK,6.)
+        poly(mark,Color("ffb329") if mechanical else Color.BLACK,6.)
     field(-6,-6,12,12,WHITE)
     field(-4,-4,8,8,BACK)
-    var slip:float=clampf(s.beta*2.73,-35.,35.)
-    field(slip-10.,-112.,20.,4.,WHITE)
+    if not mechanical:
+        var slip:float=clampf(s.beta*2.73,-35.,35.)
+        field(slip-10.,-112.,20.,4.,WHITE)
     draw_set_transform(Vector2.ZERO,0.)
+
+func primary_flight()->void:
+    draw_set_transform(Vector2.ZERO,0.)
+    field(0,0,512,512,BACK)
+    horizon(Vector2(244,248),s.roll,s.pitch,s.gyroReady)
     var kts:float=s.cas*1.94384449
     var feet:float=s.altitude*3.2808399
     striped(51,kts,3.6,10,86)
@@ -89,11 +107,15 @@ func primary_flight()->void:
         txt("%02d"%(posmod(int(angle),360)/10),Vector2(x,485),18,WHITE)
     field(112,14,265,42,Color("101c1f"))
     txt("SPD" if s.airData else "SPD FAIL",Vector2(159,35),18,OK if s.airData else WARM)
-    txt("ATT" if s.gyroReady else "ALIGN",Vector2(245,35),18,OK if s.gyroReady else WARM)
+    var failure:="FAIL" if s.get("gyroSpeed",0.)>.51 else "ALIGN"
+    txt("ATT" if s.gyroReady else failure,Vector2(245,35),18,OK if s.gyroReady else WARM)
     txt("ALT",Vector2(333,35),18,OK)
-    if not s.gyroReady:
-        field(201,188,87,36,BACK)
-        txt("ATT",Vector2(244,206),25,WARM)
+
+func standby_reading()->Dictionary:
+    if s.has("standbyGyro"):return s.standbyGyro
+    # Old tapes only recorded the primary indication and its bus.
+    if s.is_empty() or not s.powered:return {}
+    return {"roll":s.roll,"pitch":s.pitch,"valid":s.gyroReady,"mounted":true}
 
 func navigation()->void:
     var origin:=Vector2(768,421)
@@ -189,7 +211,11 @@ func instruments()->void:
 func _draw()->void:
     draw_set_transform(Vector2.ZERO,0.)
     field(0.,0.,1024.,1536.,BACK)
-    if s.is_empty() or not s.powered:return
+    if s.is_empty():return
+    var gyro:=standby_reading()
+    if gyro.get("mounted",false):
+        horizon(STANDBY,gyro.roll,gyro.pitch,gyro.valid,true)
+    if not s.powered:return
     primary_flight()
     navigation()
     engines()

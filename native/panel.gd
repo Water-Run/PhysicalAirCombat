@@ -36,7 +36,7 @@ const NG_REGIONS:={
     "alpha_g":Vector4(.5,1./3.,.5,1./3.),
     "checks":Vector4(0.,2./3.,.5,1./3.),
     "alerts":Vector4(.5,2./3.,.5,26./1536.),
-    "tape":Vector4(106./1024.,110./1536.,276./1024.,276./1536.)}
+    "tape":NG_DISPLAY.STANDBY_REGION}
 var mirage_panel:=false
 var sheet:SubViewport
 var instrument:Control
