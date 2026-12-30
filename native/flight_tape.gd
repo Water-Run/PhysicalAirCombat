@@ -65,6 +65,12 @@ func begin(config:Dictionary,version:String,remote:=false,root:="user://dumps",b
         if config.has(key) and not config[key] is Dictionary:safe[key]=config[key]
     if int(safe.get("scenario",0))==preload("res://mission_types.gd").DUEL:
         safe.duelLayout=int(config.get("duelLayout",1))
+    if config.get("participants") is Array and not remote:
+        var rows:=preload("res://mission_roster.gd").restore_rows(config.participants)
+        if rows.size()<2 or rows.size()>8:
+            error="多机任务数据无效"
+            return false
+        safe.participants=rows
     if config.get("airStart") is Dictionary:
         var start:={}
         for k in ["height","speed","lateral","trail","step","separation","offset","latitude","longitude","heading"]:
@@ -169,6 +175,8 @@ func rerun_config()->Dictionary:
     for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","livery","opponentLoadout","reliability","centerTank",
             "assistLevel","wearMode","day","sandbox","testWeapon","testRoundCount","testDirection"]:
         if config.has(key):config[key]=int(config[key])
+    if config.get("participants") is Array:
+        config.participants=preload("res://mission_roster.gd").restore_rows(config.participants)
     config["physicsHz"]=int(header.hz)
     # Older input tapes fitted opponents with the lead aircraft's preset.
     if not config.has("opponentLoadout"):config.opponentLoadout=int(config.get("loadout",0))

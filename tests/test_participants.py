@@ -38,6 +38,22 @@ class LocalParticipants(unittest.TestCase):
     def start(self, config):
         return self.sim.request("start", config=config, director=True)
 
+    def test_non_destructive_preview(self):
+        rows = [member("F-15C", control=0), member("MiG-29A", rightM=-200.),
+                member("F-20", 1), member("J-7G", 1, speedMps=196., upM=35.)]
+        current = self.start(plan(rows[:2], 4))
+        cfg = plan(rows)
+        preview = self.sim.request("departure", config=cfg, includeParticipants=True)
+        self.assertEqual(len(preview["participantStarts"]), len(rows))
+        after = self.sim.request("observe", director=True)
+        self.assertEqual([p["id"] for p in seats(current)], [p["id"] for p in seats(after)])
+        self.assertEqual(after["tick"], current["tick"])
+        started = self.start(cfg)
+        for pos, actual in zip(preview["participantStarts"], seats(started), strict=True):
+            self.assertEqual(pos["leader"], actual["leader"])
+            for arg, out, tolerance in zip(pos["position"], actual["position"], (1e-5, 1e-5, 1.0)):
+                self.assertAlmostEqual(arg, out, delta=tolerance)
+
     def test_presets_and_local_observation(self):
         for scenario in (4, 5, 8, 9, 10, 11):
             with self.subTest(scenario=scenario):

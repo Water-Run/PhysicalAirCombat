@@ -46,6 +46,7 @@ var expanded_fleet:=true
 var preview_axes:=Vector3.ZERO
 const VIEW:=["外观","座舱","仪表","正上","正侧","正前"]
 signal launch
+signal roster_launch(plan:Dictionary,editor:Control)
 signal run_trial(values:Dictionary)
 signal tour_requested(runway:int)
 var trial:Dictionary={}
@@ -483,6 +484,11 @@ func _flight() -> void:
         for i in presets.size():
             choice.set_item_metadata(i,presets[i])
             choice.get_popup().set_item_tooltip(i,START_PROFILE.describe(presets[i],config.aircraft))
+    if TASK.with_peers(int(config.scenario)):
+        var edit:=C.button(page,"多机任务",x+task_width-97.,top+interval-1.,97.,label_h,
+            _roster,"inline","",14)
+        edit.name="EditRoster"
+        edit.tooltip_text="逐机设置阵营、机型、载油与挂载，支持全 AI 观战"
     scenario_menu.name="Scenario"
     scenario_menu.tooltip_text=TASK.brief(int(config.scenario))
     var flexible:=int(config.scenario)==0
@@ -2267,11 +2273,19 @@ func _stations(data:Dictionary,x:float,y0:float,w:float,height:float,tanks:bool)
             box.disabled=paired and s==1
             box.tooltip_text="跟随左侧挂点 %02d，不能单独设置"%i if box.disabled else LABELS.store_title(opts[idx])
 
+func _roster()->void:
+    if is_instance_valid(get_node_or_null("MissionEditor")):return
+    var editor:=preload("res://mission_editor.gd").new()
+    C.full(self,editor)
+    editor.launch.connect(func(data):roster_launch.emit(data,editor))
+    editor.open(self)
+
 func _scenarios()->void:
     var library:=preload("res://mission_library.gd").new()
     C.place(page,library,0.,64.,size.x,size.y-64.)
     library.notice.connect(notice.emit)
     library.apply_plan.connect(_use_plan)
+    library.edit_team.connect(_roster)
     library.setup(config,task_state,aircraft_options,catalog,fields,TASK.names(),side,_light_scheme(),charts)
     primary=library.primary
     _call_to_action(primary)

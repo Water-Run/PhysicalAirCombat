@@ -415,6 +415,7 @@ func _boot()->void:
     cover.advance(4,"正在准备三维机体与场景")
     await get_tree().process_frame
     home.launch.connect(_start)
+    home.roster_launch.connect(_launch_roster)
     home.tour_requested.connect(_tour_open)
     home.run_trial.connect(func(values:Dictionary):
         run_config=values.duplicate(true)
@@ -818,6 +819,31 @@ func _normalize(config:Dictionary)->Dictionary:
         if result.has(key):result[key]=int(result[key])
     return result
 
+func _launch_roster(plan:Dictionary,editor:Control)->void:
+    if mode!=State.MENU:return
+    var proposed:=_normalize(plan)
+    for key in ["airStart","finalDistanceM","opponent","wingman","opposingWingman",
+                "opponentLoadout","weatherSeed","cover","rain","humidity","wind_east",
+                "wind_north","temperature","pressure","pressure_msl","weather_source"]:
+        if not plan.has(key):proposed.erase(key)
+    # Keep coordinate, terrain and overlap failures in the editor.
+    # The ordinary flight plan stays intact even on successful launch.
+    var raw:String=runtime.exchange(JSON.stringify({"op":"start","config":proposed,"archive":true},"",false,true))
+    var result:Variant=JSON.parse_string(raw)
+    if not result is Dictionary or not result.get("ok",false):
+        editor.reject(str(result.get("error","")) if result is Dictionary else "")
+        return
+    run_config=proposed
+    packet=raw
+    frame=result
+    if frame.has("siteCount"):frame["burnSites"]=runtime.burn_sites()
+    editor.hide()
+    editor.queue_free()
+    _unlock_pointer()
+    tape.finish()
+    offline_playback=false
+    _fly(false)
+
 func _start(restarting:=false)->void:
     if mode==State.OPENING:return
     if not restarting:
@@ -903,7 +929,7 @@ func _fly(remote:bool)->void:
     flight.camera.projection=Camera3D.PROJECTION_PERSPECTIVE
     flight.reset_camera()
     var encounter:bool=run_config.get("testPair",false) or int(run_config.get("sandbox",0))>1
-    flight.switch(2 if run_config.get("sandbox",0)>0 else preferences.view)
+    flight.switch(2 if run_config.get("sandbox",0)>0 or frame.get("allAI",false) else preferences.view)
     if encounter:flight.camera.frame_trial(frame)
     flight.show()
     flight.camera.current=true
@@ -938,7 +964,15 @@ func _fly(remote:bool)->void:
     cover.advance(5,"正在校验座舱与控制设备")
     _present(0.)
     if preferences.photo:flight.observer.toggle(flight)
-    if int(run_config.scenario)>0:
+    if run_config.has("participants"):
+        var group:Array=run_config.participants
+        var a_count:=group.filter(func(p):return p.team==0).size()
+        var summary:="%d 架编队"%group.size() if a_count==group.size() else "A 队 %d 架    /    B 队 %d 架"%[a_count,group.size()-a_count]
+        if frame.get("allAI",false):
+            _roster_observer(group)
+            summary="全 AI 观战    ·    "+summary
+        hud.announce(summary,5.)
+    elif int(run_config.scenario)>0:
         hud.announce(OVERLAY.briefing(int(run_config.scenario)),5.)
     cover.advance(6,"飞行准备完成")
     while is_instance_valid(cover) and not cover.can_close(.97):
@@ -972,6 +1006,12 @@ func _present(dt:float,wall:float=-1.)->void:
         frame["shards"]=runtime.fragments(int(frame.slot))
     flight.present(frame,dt,packet,true,wall)
     hud.sync(frame,dt)
+    if frame.get("allAI",false) and hud.has_node("WatchSeat"):
+        var picker:=hud.get_node("WatchSeat") as OptionButton
+        var key:String=flight.observer.current.get_slice("/",0)
+        var idx:=0 if key=="own" else int(key.substr(1)) if key.begins_with("a") else -1
+        if picker.selected!=idx:picker.select(idx)
+        picker.visible=not map.visible and not hud.panel_open and not flight.observer.photo
     map.sync(frame)
 
 # A full contact frame can take longer than its simulated duration. Bound
@@ -1094,6 +1134,27 @@ func _local(dt:float)->void:
     last_axes=axes.duplicate()
     if is_instance_valid(monitor):monitor.sample_simulation(elapsed,steps,sim_hz,frame)
     _present(steps*inv_hz,dt)
+
+func _roster_observer(group:Array)->void:
+    var entries:=[]
+    var count:=[0,0]
+    for member in group:
+        var team:=int(member.team)
+        count[team]+=1
+        var code:="A" if team==0 else "B"
+        entries.append("观战    %s%02d    %s"%[code,count[team],HOME.LABELS.short_name(member.aircraft)])
+    var pick:=C.field(hud,entries,0,0.,0.,348.,42.,func(index):
+        var key:="own" if index==0 else "a"+str(index)
+        var choice:=flight.observer.choose(flight,2,key)
+        if flight.observer.current!=key:
+            hud.get_node("WatchSeat").select(0)
+            hud.announce("该机已离场",2.)
+        else:hud.announce(choice,2.))
+    pick.name="WatchSeat"
+    pick.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+    pick.position=Vector2((hud.size.x-pick.size.x)*.5,hud.size.y-61.)
+    pick.tooltip_text="切换观察对象。仪表显示 A01 的飞行状态。"
+    C.fit_choice(pick,16)
 
 func _begin_record(remote:bool)->void:
     tape.finish()
@@ -1662,6 +1723,7 @@ func _close_photo_selector()->void:
         photo_selector=null
 
 func _input(e:InputEvent)->void:
+    if mode==State.MENU and is_instance_valid(home) and home.has_node("MissionEditor"):return
     if not paused_view.is_empty() and mode==State.PAUSE and not is_instance_valid(exit_dialog):
         if e is InputEventKey and e.keycode in [KEY_SLASH,KEY_KP_DIVIDE] and is_instance_valid(photo_selector):
             if not e.echo:
@@ -1793,6 +1855,7 @@ func _input(e:InputEvent)->void:
         get_viewport().set_input_as_handled()
 
 func _unhandled_input(e:InputEvent)->void:
+    if mode==State.MENU and is_instance_valid(home) and home.has_node("MissionEditor"):return
     if is_instance_valid(hud) and is_instance_valid(hud.apps.editor):return
     if mode==State.TOUR or command_page.opened:return
     if is_instance_valid(exit_dialog):return

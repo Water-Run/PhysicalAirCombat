@@ -34,6 +34,9 @@ func run(subject:Node) -> void:
     if "--livery-plan-qa" in app.arguments:
         await _paint_check()
         return
+    if "--mission-roster-qa" in app.arguments:
+        await _roster_test()
+        return
     if "--airport-catalog-qa" in app.arguments:
         await _airport_catalog()
         return
@@ -2569,6 +2572,116 @@ func _agent_reading()->void:
     await grab("agent-search",5)
     if not ensure(panel._sidebar_rows.get_child_count()>0 and panel._sidebar_rows.get_child_count()<sessions.list_sessions(0).size(),"session search"):return
     print("AGENT READING COMPLETE")
+    app._quit(0 if app.error_count==0 else 1)
+
+func _roster_test()->void:
+    var h=app.home
+    var old:Dictionary=app.selection.duplicate(true)
+    if mobile:get_window().content_scale_size=Vector2i(1300,740)
+    h._navigate(5)
+    await grab("mission-library",3)
+    var library=h.page.get_node("MissionLibrary")
+    library.body.get_node("Roster").pressed.emit()
+    await grab("mission-first",4)
+    var edit=h.get_node("MissionEditor")
+    if not ensure(edit.preview.size()==edit.plan.participants.size() and not edit.primary.disabled,"missing initial roster"):return
+    var observer:bool="--observer" in app.arguments
+    edit._mode(2)
+    await get_tree().process_frame
+    edit._model(edit._available(0).find("F-15C"),edit._available(0))
+    await grab("mission-flight",4)
+    edit._select(1)
+    await get_tree().process_frame
+    edit._model(edit._available(1).find("MiG-29A"),edit._available(1))
+    edit._fuel(64.)
+    edit._team(1)
+    await grab("mission-opponent",4)
+    edit._duplicate_member()
+    await grab("mission-three",3)
+    edit._fit(3)
+    edit._fuel(52.5)
+    edit._add_member()
+    await grab("mission-four",5)
+    if not ensure(edit.plan.participants[1].loadout!=edit.plan.participants[2].loadout and is_equal_approx(edit.plan.participants[1].fuel,.64),"duplicate changed original"):return
+    edit._select(0)
+    await grab("mission-player",3)
+    var station=edit.panel.get_node("Station0")
+    station.item_selected.emit(0)
+    await grab("mission-station",4)
+    if not ensure(edit.plan.participants[0].has("stations") and edit.plan.participants[0].stations[0]==0,"single station not applied"):return
+    edit._select(3)
+    edit._tab(1)
+    await grab("mission-placement",4)
+    for key in ["rightM","upM","trailM"]:
+        edit.plan.participants[3][key]=0.
+    edit._build()
+    edit.primary.pressed.emit()
+    await grab("mission-overlap",5)
+    if not ensure(app.mode==app.State.MENU and not edit.busy and "重叠" in edit.alert.text,"overlap escaped editor "+edit.alert.text):return
+    edit._offset(-750.,"rightM")
+    edit._offset(-65.,"upM")
+    edit._offset(420.,"trailM")
+    edit._offset(188.,"speedMps")
+    edit._build()
+    if observer:edit._swap_control()
+    await grab("mission-valid",4)
+    edit.body.get_node("SetMap").pressed.emit()
+    await grab("mission-map",5)
+    var m=edit.get_node("StartPointMap")
+    m.draft={"latitude":23.75,"longitude":114.69,"heading":110.,"height":3300.,"speed":170.}
+    m.refresh()
+    m.accept()
+    await grab("mission-map-ready",4)
+    if not ensure(edit.plan.has("airStart") and not edit.primary.disabled,"mission point not applied"):return
+    edit._select_slot(5)
+    edit.draft_title="河源四机观战" if observer else "河源四机"
+    edit._save_slot()
+    if edit.restore_confirm=="save":edit._save_slot()
+    var saved:Dictionary=edit.plan.duplicate(true)
+    edit._remove_member()
+    await get_tree().process_frame
+    edit._restore_slot()
+    if edit.restore_confirm=="read":edit._restore_slot()
+    await grab("mission-restored",5)
+    if not ensure(edit.plan==saved and app.selection==old,"slot round trip changed plan"):return
+    for i in 4:edit._add_member()
+    await grab("mission-eight",6)
+    if not ensure(edit.plan.participants.size()==8 and edit.preview.size()==8,"8 slots not accepted"):return
+    edit._restore_slot()
+    if edit.restore_confirm=="read":edit._restore_slot()
+    edit._tab(0)
+    await grab("mission-ready",4)
+    edit.primary.pressed.emit()
+    for i in 3200:
+        if app.mode==app.State.LOCAL and not is_instance_valid(app.cover) and app.frame.tick>12:break
+        await get_tree().process_frame
+    if not ensure(app.mode==app.State.LOCAL and not app.error_count and app.tape.running,"custom launch failed"):return
+    if not ensure(app.frame.allAI==observer and app.run_config.participants==saved.participants,"participants changed on launch"):return
+    if observer:
+        if not ensure(app.frame.peers.size()==3,"incomplete AI observation"):return
+        var follow=app.hud.get_node("WatchSeat")
+        await grab("mission-viewer",10)
+        follow.select(2)
+        follow.item_selected.emit(2)
+        await grab("mission-follow",12)
+        if not ensure(app.flight.observer.current=="a2","cannot follow slot"):return
+    else:
+        if not ensure(app.frame.own.control==0 and not app.hud.has_node("WatchSeat"),"wrong player seat"):return
+        await grab("mission-join",10)
+    var tape=preload("res://flight_tape.gd").new()
+    var path:String=app.tape.path
+    app._toggle_pause()
+    app.tape.finish()
+    if not ensure(tape.load_index(path),"roster recording unreadable"):return
+    var replay:=tape.rerun_config()
+    if not ensure(replay.participants==saved.participants and replay.participants[0].stations[0] is int and replay.airStart.latitude==saved.airStart.latitude,"member rerun config lost"):return
+    var trial:RefCounted=ClassDB.instantiate("FlightRuntime")
+    if not ensure(trial.open(app.data_root),"replay trial unavailable"):return
+    var first:Dictionary=JSON.parse_string(trial.exchange(JSON.stringify({"op":"start","config":replay,"director":true},"",false,true)))
+    if not ensure(first.ok and first.peers.size()==3 and first.allAI==observer,"archived roster did not rerun"):return
+    if not ensure(app.selection==old,"custom mission leaked into flight plan"):return
+    trial.close()
+    print("LOCAL ROSTER COMPLETE observer ",observer,"  saved ",saved.participants.size(),"  recorded ",tape.ticks.size())
     app._quit(0 if app.error_count==0 else 1)
 
 func _airport_catalog()->void:

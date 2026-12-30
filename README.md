@@ -8,6 +8,8 @@ PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟�
 
 *图 1　米格-29 9.12「支点-A」与 R-73，离架后 0.70 秒。换到[沿航迹的机位](docs/simulation/sensors.md)可以看[离架后转向的连续慢放](docs/simulation/sensors.md#从机翼下方到云层上方)。*
 
+[多机任务编辑与观战](docs/local-participants.md) · [新增地景](docs/scenery30.md) · [机队实机复核](docs/aircraft30.md)
+
 ## 这一版可以怎样试飞
 
 | 想看什么 | 从哪里开始 | 可以核对什么 |

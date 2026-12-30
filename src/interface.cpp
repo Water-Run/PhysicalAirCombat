@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "frame_jobs.hpp"
+#include "participants.hpp"
 #include <aircombat/gear.hpp>
 #include <aircombat/interface.h>
 #include <aircombat/flight.hpp>
@@ -1462,7 +1463,8 @@ struct Session {
         }
         if(op=="departure"){
             const auto m=parse_mission(request.at("config"));
-            if(m.airborne && m.airborne->location && m.airborne->fixed_altitude && plan_runway!=m.runway){
+            const bool roster=!m.participants.empty() && request.value("includeParticipants",false);
+            if((roster || (m.airborne && m.airborne->location && m.airborne->fixed_altitude)) && plan_runway!=m.runway){
                 plan_scene=std::make_unique<Scenery>(model_root,m.runway);
                 plan_runway=m.runway;
             }
@@ -1471,11 +1473,20 @@ struct Session {
             const double speed=m.test.on_final || m.test.touchdown?m.test.speed:
                 m.airborne?std::min(m.airborne->speed,model.reference_speed*1.48):
                 std::min(m.scenario==Scenario::approach?115.:170.,model.reference_speed*1.058);
-            return {{"ok",true},{"position",location(first.point)},{"heading",first.heading},{"speed",speed},
+            json preview={{"ok",true},{"position",location(first.point)},{"heading",first.heading},{"speed",speed},
                     {"ground",first.ground},{"along",first.along},{"allowed",first.allowed()},
                     {"requestedMSL",first.requested_m},{"minimumMSL",first.required_m},
                     {"checkedDistance",first.distance_m},{"hazardDistance",first.first_hazard_m},
                     {"obstacle",first.obstructed}};
+            // The editor previews the same slot origins as the live world.
+            // Do not instantiate or replace a world during editing.
+            if(roster && first.allowed()){
+                auto& starts=preview["participantStarts"]=json::array();
+                for(const auto& site:participant_starts(m,first,terrain,*plan_scene))
+                    starts.push_back({{"position",location(site.point)},{"heading",site.heading},
+                        {"speed",site.speed},{"leader",site.leader}});
+            }
+            return preview;
         }
         if(op=="info"){
             json aircraft=json::array();

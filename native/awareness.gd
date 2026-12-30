@@ -254,7 +254,7 @@ func _draw()->void:
     if options.get("own_marker",true) and int(frame.own.end)!=6:
         if eye.inside() and scene.target<0:
             if options.labels and int(options.label_filter)!=1:
-                _label("本机  "+NAMES.title(frame.own.id,options.naming),Vector2(size.x*.5,36.),C.TEAL,15)
+                _label(("A01  " if frame.get("allAI",false) else "本机  ")+NAMES.title(frame.own.id,options.naming),Vector2(size.x*.5,36.),C.TEAL,15)
         else:sheets.push_front([frame.own])
     for sheet in sheets:
         for other in sheet:
@@ -273,7 +273,9 @@ func _draw()->void:
             var dir:=eye.global_transform.affine_inverse()*point
             var pos:=eye.unproject_position(point)*size/world_size if dir.z<-.001 else Vector2.ZERO
             var title:=NAMES.title(NAMES.STORES[int(other.type)] if projectile else other.id,options.naming)
-            if own:title="本机  "+title
+            if frame.get("allAI",false) and not projectile:
+                title=preload("res://mission_roster.gd").call_sign(frame,other)+"  "+title
+            elif own:title="本机  "+title
             var speed:=Vector3(other.velocity[0],other.velocity[1],other.velocity[2]).length()
             var id:="obj"+str(other.get("id",-1)) if projectile else "air"+str(int(other.slot))
             _marker(pos,Vector2(dir.x,-dir.y),dir.z<-.001 and visible_rect.has_point(pos),title,d,other.position[2],speed,friendly,projectile,

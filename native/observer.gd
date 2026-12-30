@@ -45,9 +45,13 @@ func options(frame:Dictionary)->Array:
         if int(p.end)==6 and (not pilot or survivor(frame).is_empty()):continue
         var key:="own" if pilot else "a"+str(int(p.slot))
         var prefix:="本机" if pilot else ("友机" if p.team==frame.own.team else "其他飞机")
+        var suffix:="    #"+str(int(p.slot)+1)
+        if frame.get("allAI",false):
+            prefix=preload("res://mission_roster.gd").call_sign(frame,p)
+            suffix=""
         if escape.get("launched",false):prefix="原机身" if int(p.end)!=6 else "机身残件"
         var name:=LABEL.title(p.id,int(config.get("naming",2)))
-        list.append({"key":key,"name":prefix+"    "+name+"    #"+str(int(p.slot)+1),"slot":int(p.slot),"kind":"aircraft","p":p})
+        list.append({"key":key,"name":prefix+"    "+name+suffix,"slot":int(p.slot),"kind":"aircraft","p":p})
         if not config.get("observe_attached",false):continue
         for i in p.mounts.size():
             var m:Array=p.mounts[i]

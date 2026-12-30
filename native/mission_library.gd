@@ -20,6 +20,7 @@ const BRIEFS:=[
     "带着初始损伤返航，通过部件页查看剩余操纵能力。",
     "单机对单机。可以在起飞前调整天气、燃油和挂载。"]
 signal apply_plan(plan:Dictionary)
+signal edit_team
 signal notice(text:String)
 var source:Dictionary
 var filters:Dictionary
@@ -169,6 +170,7 @@ func _refresh()->void:
     _candidates()
     var width:=side-80.
     C.label(body,TASK.text("任务库","任務庫","Missions"),40.,17.,width-201.,64.,35,C.INK,1)
+    C.button(body,"多机任务",side-233.,25.,193.,46.,edit_team.emit,"secondary","user--multiple",17).name="Roster"
     var col:=(width-160.)*.5
     var models:String="未选择" if filters.models.is_empty() else "  /  ".join(filters.models.map(LABELS.short_name))
     var all_models:="  /  ".join(filters.models.map(LABELS.title))
