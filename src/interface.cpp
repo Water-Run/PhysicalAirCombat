@@ -507,6 +507,18 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
         {"externalLeakKgS",rounded(leak_kg_s,1.e5)},{"storesCd",rounded(v.drag(a.spec),1.e8)},
         {"flex",{mode(flex.wing[0]),mode(flex.wing[1])}},{"tailFlex",rounded(flex.tail_m)}
     };
+    for(int i=0;i<a.spec.leg_count;++i){
+        const auto& last=a.released_legs[i];
+        if(last.travel<0.)continue;
+        const auto pose=gear_pose(a.spec,i,last.travel,last.stroke);
+        json angles=pose.angles();
+        if(const auto* fit=gear_leg(a.spec.id,i);fit && fit->axles>1)angles.push_back(pose.bogie_pitch);
+        json stroke=json::array();
+        if(last.suspension[3]>0.)stroke=last.suspension;
+        result["releasedGear"].push_back({{"leg",i},{"part",gear_part(i)},{"travel",last.travel},
+            {"compression",last.stroke},{"steer",last.steer},{"phase",last.rotation},
+            {"strut",std::move(stroke)},{"mechanism",std::move(angles)},{"rails",last.rails}});
+    }
     if(a.task.planned_loadout>=0){
         result["control"]=int(a.control);
         result["loadout"]=a.task.planned_loadout;
@@ -995,6 +1007,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             debris.back()["shift"]=vector(part.removed_center);
             debris.back()["fuelKg"]=rounded(part.fuel,1.e5);
         }
+        if(gear_part_id(part.part))debris.back()["wheelTurn"]=rounded(part.wheel_turn,1.e5);
         if(part.part==Nose){
             const auto& owner=w.at(part.owner);
             debris.back()["seatedMask"]=seat_attachments(owner,[&](int tile){

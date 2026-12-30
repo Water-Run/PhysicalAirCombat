@@ -81,8 +81,7 @@ void initial_pose(Terrain& terrain,int hz){
     std::cout<<hz<<" Hz, position error "<<placement_error<<" m, approach samples "<<samples<<'\n';
 }
 
-void trace(Terrain& terrain,int hz,double offset,double phase){
-    const double lead=1.+phase/hz;
+void trace(Terrain& terrain,int hz,double offset,double phase,double lead){
     World w("data/fdm",terrain,crossing(hz,offset,lead));
     const auto& a=w.at(0);
     const auto initial=a.velocity();
@@ -117,11 +116,21 @@ int main(int argc,char** argv){
     try{
         if(argc>1)std::filesystem::current_path(argv[1]);
         Terrain terrain("data/terrain/strait.acd");
-        if(argc>2 && std::string_view(argv[2])=="trace"){
+        const std::string_view mode=argc>2?argv[2]:"";
+        if(mode=="trace" || mode=="fixed"){
             std::cout<<"hz,phase_ticks,offset_m,lead_s,first_s,cut_s,nose_kg,nose_J,other_J,"
                         "min_forward,peak_spin_rad_s,mass_kg,end,supply_samples\n";
-            for(int hz:clocks)for(double phase:{0.,.5})for(double gap:{7.,7.3,8.})
-                trace(terrain,hz,gap,phase);
+            for(int hz:clocks){
+                if(mode=="fixed"){
+                    // Identical lead and initial distance across every
+                    // outer rate, including the non-integral subdivisions.
+                    for(double lag:{1./1080.,1./1440.,1./720.})for(double gap:{7.,7.3,8.})
+                        trace(terrain,hz,gap,lag*hz,1.+lag);
+                }else{
+                    for(double phase:{0.,.5})for(double gap:{7.,7.3,8.})
+                        trace(terrain,hz,gap,phase,1.+phase/hz);
+                }
+            }
         }else for(int hz:clocks)initial_pose(terrain,hz);
     }catch(const std::exception& ex){std::cerr<<ex.what()<<'\n';return 1;}
 }

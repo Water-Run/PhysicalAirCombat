@@ -315,6 +315,7 @@ void AircraftSlot::update_gear(Actuators& a){
         a.strut_compression_m[i]=strut_travel[i];
         auto& travel=leg_travel[i];
         if(strut.detached){
+            release_leg(i);
             a.strut_connected[i]=false;
             travel=0.;
         }else{
@@ -391,11 +392,36 @@ void AircraftSlot::advance_fans(){
     }
 }
 
+const AircraftSlot::ReleasedLeg& AircraftSlot::release_leg(int i){
+    auto& last=released_legs.at(i);
+    if(last.travel>=0.)return last;
+    const auto& wheel=flight.wheels[i];
+    last.travel=leg_travel[i];
+    last.stroke=strut_travel[i];
+    last.steer=wheel.steer_rad;
+    last.rotation=rotation[i];
+    last.rate=wheel_rate[i];
+    const auto* fit=gear_leg(spec.id,i);
+    if(fit && fit->stroke>0. && wheel.count>0 &&
+       std::abs(wheel.piston_m+wheel.tyre_m+wheel.buffer_m-wheel.compression_m)<1.e-6)
+        last.suspension={wheel.piston_m,wheel.tyre_m,wheel.buffer_m,fit->radius};
+    const auto& leg=structure.part(gear_part(i));
+    if(leg.parent>=RootL && leg.parent<=WingR){
+        // Doors can rotate about several different material pins. Keep
+        // the same 0.1 mm rail sample that supported all of them at release.
+        const auto& wing=structure.wing_state((leg.parent-RootL)%2);
+        last.rails.reserve(6*wing.edge.size());
+        for(const auto& edge:wing.edge)for(Vec v:{edge.front,edge.rear})
+            for(double value:{v.x,v.y,v.z})last.rails.push_back(int(std::round(value*10000.)));
+    }
+    return last;
+}
+
 void AircraftSlot::update_wheels(){
     for(int i=0;i<spec.leg_count;i++){
         auto& wheel=flight.wheels[i];
         const bool present=!structure.part(gear_part(i)).detached;
-        if(!present)wheel={};
+        if(!present){release_leg(i);wheel={};}
         const double radius=gear_wheel_radius(spec,i);
         const int channel=brake_channel(spec,i);
         const double brake=channel<0 && wheel.count?0.:leg_travel[i]<.995 && !commands.gear_down?1.:
@@ -409,7 +435,7 @@ void AircraftSlot::update_wheels(){
             tire_temperature[i]+=fixed_dt*contact*(brake*std::abs(wheel.speed_mps)*.38+std::min(25.,slip)*.645);
             tire_wear[i]=saturate(tire_wear[i]+fixed_dt*contact*(.0001*slip+.000003*brake*std::abs(wheel.speed_mps)));
         }else{
-            wheel_rate[i]*=std::exp(-fixed_dt*(.29+brake*8.+(leg_travel[i]<.5?4.:0.)));
+            wheel_rate[i]*=std::exp(-fixed_dt*(wheel_coast_rate+brake*8.+(leg_travel[i]<.5?4.:0.)));
         }
         if(!present)wheel_rate[i]=0.;
         tire_temperature[i]+=(ambient-tire_temperature[i])*(1.-std::exp(-fixed_dt*(.017+.00023*flight.tas_mps)));

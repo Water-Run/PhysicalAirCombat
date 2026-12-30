@@ -152,6 +152,11 @@ func _part(d:Dictionary,aircraft:Dictionary) -> Node3D:
         rock.material=debris_mat
         item.mesh=rock
     group.add_child(item)
+    if d.has("wheelTurn"):
+        var wheels:=[]
+        for axle in item.find_children("*","Node3D",true,false):
+            if axle.get_meta("label","")=="wheel":wheels.append([axle,axle.basis])
+        group.set_meta("wheels",wheels)
     if d.has("seatedMask"):
         var seats:=[]
         for anchor in item.find_children("*","Node3D",true,false):
@@ -182,6 +187,9 @@ func _part(d:Dictionary,aircraft:Dictionary) -> Node3D:
 func _update_piece(node:Node3D,d:Dictionary)->void:
     var item:Node3D=node.get_child(0)
     item.position=Vector3(node.get_meta("base"))-RIG.vec(d.get("shift",[0,0,0]))
+    if d.has("wheelTurn"):
+        for wheel in node.get_meta("wheels",[]):
+            wheel[0].basis=wheel[1]*Basis(Vector3.RIGHT,-float(d.wheelTurn))
     if d.part<0 and d.has("cells") and item.has_meta("shells") and not item.has_meta("detached_field"):
         RIG.bind_fragment(item,-1)
     if d.has("seatedMask"):

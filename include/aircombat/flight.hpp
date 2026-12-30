@@ -394,6 +394,16 @@ struct AircraftSlot {
     bool wheels=false;
     bool nav_lights=true, landing_lights=true, taxi_lights=false, panel_lights=true;
     std::array<double,max_legs> rotation{},wheel_rate{},strut_travel{},leg_travel{},impact_load{};
+    // A release can be observed for the first time during a replay seek.
+    // Preserve the linkage independently of the parent's zeroed contacts.
+    struct ReleasedLeg {
+        double travel=-1.,stroke=0.,steer=0.,rotation=0.,rate=0.;
+        std::array<double,4> suspension{};
+        std::vector<int> rails;
+    };
+    static constexpr double wheel_coast_rate=.29;
+    std::array<ReleasedLeg,max_legs> released_legs{};
+    const ReleasedLeg& release_leg(int index);
     std::array<double,max_legs> tire_temperature{},tire_wear{};
     double pitch_limit=1.,positive_g_limit=0.,negative_g_limit=0.;
     double truck_alignment_rad=0.;
@@ -496,6 +506,7 @@ struct Debris {
     TankWall wall{};
     Vec tank_center{};
     double leak_kg_s=0.;
+    double wheel_rate=0.,wheel_turn=0.;
     Vec inertia() const;
     void balance_discharge(Motion& body);
     void inherit_store(const Station&,int index,Vec center);

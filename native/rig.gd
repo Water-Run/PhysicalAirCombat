@@ -571,11 +571,15 @@ func _rails(rails:Array,servos:Array) -> void:
         for surface in wing_surfaces[side]:
             surface[0].set_instance_shader_parameter("modal",Vector3(servos[side][int(surface[1])],0.,0.))
 
-func _point(i:int) -> Vector3:
+func _point(i:int,frozen:Variant=null) -> Vector3:
+    if frozen!=null:
+        var station:=(i>>2)%22
+        var j:=6*(station%11)+(3 if station>=11 else 0)
+        return Vector3(frozen[j],frozen[j+1],frozen[j+2])*.0001
     return Vector3(displacements[i],displacements[i+1],displacements[i+2])
 
-func _support(node:Node3D,base:Transform3D) -> void:
-    if not rails_live:
+func _support(node:Node3D,base:Transform3D,frozen:Variant=null) -> void:
+    if not rails_live and frozen==null:
         node.transform=base
         return
     var fitting:Dictionary=node.get_meta("motion",{})
@@ -589,10 +593,10 @@ func _support(node:Node3D,base:Transform3D) -> void:
     var index:=(x-start)/pitch if x<divide else 5.+(x-divide)/pitch
     var first:=clampi(int(index),0,9)
     var off:=4*(first+(0 if p.x<0. else 22))
-    var a:=_point(off)
-    var b:=_point(off+4)
-    var c:=_point(off+44)
-    var d:=_point(off+48)
+    var a:=_point(off,frozen)
+    var b:=_point(off+4,frozen)
+    var c:=_point(off+44,frozen)
+    var d:=_point(off+48,frozen)
     var t:=index-first
     var front:=a.lerp(b,t)
     var back:=c.lerp(d,t)
@@ -611,7 +615,7 @@ func _support(node:Node3D,base:Transform3D) -> void:
         # material station used for wheel and fairing contact in the core.
         node.transform=Transform3D(base.basis,base.origin+front.lerp(back,v))
         return
-    if active_field and int(node.get_meta("part",-1))<24:
+    if frozen==null and active_field and int(node.get_meta("part",-1))<24:
         var sx:=clampi(int(index*5.),0,49)
         var sy:=(36 if p.x<0. else 48)+clampi(int(v*12.),0,11)
         var attached:=false
@@ -708,7 +712,7 @@ func _tip_attached(side:int)->bool:
 # A door can be exported parked. The release stroke is measured from
 # the closed seam, so both the strut leaves and the returning wheel
 # leaves can use the same offset linkage without a second time source.
-func _seat_door(node:Node3D,guide:Dictionary,angle:float)->void:
+func _seat_door(node:Node3D,guide:Dictionary,angle:float,frozen:Variant=null)->void:
     # Always start at the undeformed pin, including after an arbitrary
     # seek or several partial open/close cycles in the same render frame.
     if guide.has("wing_pin"):node.position=vec(guide.wing_pin)
@@ -725,9 +729,9 @@ func _seat_door(node:Node3D,guide:Dictionary,angle:float)->void:
         # Add the displaced axis to the same vertex field as the door,
         # so the local angle stays valid even after a high-load seek.
         var correction:=Vector3.ZERO
-        if rails_live and not is_zero_approx(sweep):
+        if (rails_live or frozen!=null) and not is_zero_approx(sweep):
             var opened:=node.transform
-            _support(node,Transform3D.IDENTITY)
+            _support(node,Transform3D.IDENTITY,frozen)
             correction=opened.basis.transposed()*node.position-node.position
             node.transform=opened
         if node.get_meta("bearing_shift",Vector3.ZERO)!=correction:
@@ -777,6 +781,21 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
     var local_strokes:=false
     var steering:Array=p.get("legSteer",[])
     var mechanism:Array=p.get("mechanism",[])
+    # A detached assembly can first appear on a reverse seek. Restore
+    # only its own linkage, without re-enabling a parent wheel contact.
+    var releases:Dictionary={}
+    if p.has("releasedGear"):
+        spin=spin.duplicate()
+        steering=steering.duplicate()
+        compression=compression.duplicate()
+        local_strokes=true
+        for sample in p.releasedGear:
+            var index:=int(sample.leg)
+            if index<0 or index>=mini(spin.size(),mini(steering.size(),compression.size())):continue
+            spin[index]=sample.phase
+            steering[index]=sample.steer
+            compression[index]=sample.compression
+            releases[int(sample.part)]=sample
     var escape:Dictionary=p.get("escape",{})
     _rails(p.get("rails",[]),servos)
     _wear(p.damage)
@@ -784,9 +803,9 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var node: Node3D=action.node
         var side: int=action.side
         var part: int=action.part
-        if broken.has(part) and action.label in ["gear swing","hinged door","inner leaf","forward leaf","sliding door","runway lens"]:
-            # The detached parent is already hidden. Keep each child's
-            # last pose and visibility for the new free assembly.
+        var detached:bool=not releases.is_empty() and releases.has(part)
+        if not detached and broken.has(part) and action.label in ["gear swing","hinged door","inner leaf","forward leaf","sliding door","runway lens"]:
+            # Legacy tapes had no hand-off sample. Keep the last pose.
             continue
         var power: Array=motors[mini(action.engine,motors.size()-1)] if motors.size()>0 else [0,1,0]
         var base: Transform3D=action.base
@@ -794,9 +813,16 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
         var travel_parts:Array=suspension[leg] if leg>=0 and leg<suspension.size() else NO_READING
         var travel:=float(legs[leg]) if leg>=0 and leg<legs.size() else gear
         var k:Array=mechanism[leg] if leg>=0 and leg<mechanism.size() else NO_READING
+        var frozen:Variant=null
+        if detached:
+            var release:Dictionary=releases[part]
+            travel=release.travel
+            travel_parts=release.strut
+            k=release.mechanism
+            if release.rails.size()==66:frozen=release.rails
         var lift:=1.-smoothstep(.105,.901,travel)
         if action.follow:
-            _support(node,base)
+            _support(node,base,frozen)
             if suspension.is_empty() and leg>=0 and leg<compression.size() and travel>.995 and \
                     compression[leg]>.0001 and node==parts[part] and node.get_meta("motion",{}).has("wing_pin"):
                 if not local_strokes:
@@ -831,10 +857,10 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                 var pitch:=float(k[0]) if not k.is_empty() else lift*((-1.55 if mig else 1.53) if part==13 else (1.54 if mig else .28))
                 var roll:=float(k[1]) if not k.is_empty() else (0. if mig or part==13 else -side*lift*1.4)
                 node.basis=Basis(Vector3.RIGHT,pitch)*Basis(Vector3.BACK,roll)
-                if rails_live and travel<.999 and parts[part].get_meta("wing_recess",false):
+                if (rails_live or frozen!=null) and travel<.999 and parts[part].get_meta("wing_recess",false):
                     # The retracted wheel belongs inside the same bent bay.
                     var spin_frame:=node.transform
-                    _support(node,base)
+                    _support(node,base,frozen)
                     var carrier:=node.transform
                     var weight:=1.-smoothstep(.0,1.,travel)
                     node.position=spin_frame.origin+(carrier.origin-base.origin)*weight
@@ -847,14 +873,14 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
                     var guide_:Dictionary=node.get_meta("motion")
                     node.rotation.z*=float(guide_.get("door_sign",1.))
                     if guide_.has("unseat_m"):
-                        _seat_door(node,guide_,door_angle*float(guide_.get("door_sign",1.)))
+                        _seat_door(node,guide_,door_angle*float(guide_.get("door_sign",1.)),frozen)
             "inner leaf","forward leaf":
                 var leaf:=float(k[5]) if not k.is_empty() else 1.41*smoothstep(0.,.154,travel)*smoothstep(0.,.143,1.-travel)
                 var guide:Dictionary=node.get_meta("motion",{})
                 if guide.has("door_ratio") and not k.is_empty():
                     leaf=absf(float(k[4]))*float(guide.door_ratio)
                 var angle:=leaf*side*(-1. if action.label=="inner leaf" else 1.)
-                if guide.has("unseat_m"):_seat_door(node,guide,angle)
+                if guide.has("unseat_m"):_seat_door(node,guide,angle,frozen)
                 else:node.rotation.z=angle
                 node.visible=true
             "sliding door":
@@ -1138,6 +1164,10 @@ func fragment(index: int,panel:Array=[],rails:Array=[],carried:int=0) -> Node3D:
     var frozen_rails:ImageTexture
     if panel.is_empty():
         clone=parts[index].duplicate(0)
+        if index in [14,15] or index>=35:
+            for leg in last_pose.get("releasedGear",[]):
+                if int(leg.part)==index and leg.rails.size()==66:
+                    frozen_rails=_freeze_rails(leg.rails)
         if index>=24 and index<35:
             # A seek can load a broken carrier before its attached frame.
             # Restore its payload from the debris record, never the current
@@ -1160,19 +1190,25 @@ func fragment(index: int,panel:Array=[],rails:Array=[],carried:int=0) -> Node3D:
             layer.visible=true
             used[source]=true
             clone.add_child(layer)
-        if rails.size()==66:
-            var values:=PackedFloat32Array()
-            values.resize(11*4*4)
-            for i in 11:
-                for edge in 2:
-                    for k in 3:values[4*(i+11*(side*2+edge))+k]=float(rails[6*i+3*edge+k])*.0001
-            frozen_rails=ImageTexture.create_from_image(Image.create_from_data(11,4,false,Image.FORMAT_RGBAF,values.to_byte_array()))
+        if rails.size()==66:frozen_rails=_freeze_rails(rails,side)
     clone.visible=true
     # Private snapshot. Keep the actual holes and deformation after
     # separation without continuing to follow the parent's changing skin.
     if frozen_rails==null and field!=null and index in [3,4,5,6]:frozen_rails=ImageTexture.create_from_image(field.get_image())
     bind_fragment(clone,index,last_lattice.duplicate(),frozen_rails,not panel.is_empty())
     return clone
+
+static func _freeze_rails(rails:Array,side:=-1)->ImageTexture:
+    var values:=PackedFloat32Array()
+    values.resize(11*4*4)
+    # A detached wheel assembly uses just one side. Its separate door
+    # meshes may address either row of the usual two-wing texture.
+    for wing in 2:
+        if side>=0 and side!=wing:continue
+        for i in 11:
+            for edge in 2:
+                for k in 3:values[4*(i+11*(wing*2+edge))+k]=float(rails[6*i+3*edge+k])*.0001
+    return ImageTexture.create_from_image(Image.create_from_data(11,4,false,Image.FORMAT_RGBAF,values.to_byte_array()))
 
 # Last 16 columns of the scorch row are reserved for a detached object's
 # local erosion mask. Its copy of the parent keeps pylon rows 61..63.

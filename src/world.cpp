@@ -783,6 +783,7 @@ void World::separate(AircraftSlot& a,double fraction) {
         Debris piece{a.id,event.part,frame.world(offset).added_to(a.geo()),
                      inherited+separation,motion.attitude(),event.spin+motion.omega};
         piece.half=part.half;piece.mass=mass;piece.serial=++serial;piece.source_center=part.center;
+        if(gear_part_id(event.part))piece.wheel_rate=a.release_leg(gear_index(event.part)).rate;
         // The detachable tank and the inboard line share a single fuel
         // inventory. Only the charged, open side of a severed coupling
         // drains here. The remaining liquid travels with the loose tank.
@@ -1099,6 +1100,14 @@ void World::update_debris(unsigned previous_serial){
     for(auto& d:debris){
         if(d.serial>previous_serial)continue;
         d.age+=fixed_dt;
+        if(d.wheel_rate!=0.){
+            // The free hub retains its angular speed, but no longer
+            // receives a brake command from the parent aircraft.
+            const double drag=AircraftSlot::wheel_coast_rate;
+            const double lost=d.wheel_rate*(-std::expm1(-drag*fixed_dt));
+            d.wheel_turn=std::remainder(d.wheel_turn+lost/drag,2.*std::numbers::pi);
+            d.wheel_rate-=lost;
+        }
         // A drained tank can go to sleep without another spray update.
         if(d.fuel<=0.)d.leak_kg_s=0.;
         if(d.stopped && d.rotor.speed<.001 && d.spray.mist_kg<=0. && d.spray.fire<=0. && d.spray.hot_products_kg<=0. &&

@@ -56,6 +56,49 @@ class Contract(unittest.TestCase):
             self.assertEqual(state["engines"][0]["thrust"],0.)
             self.assertGreater(state["engines"][1]["thrust"],0.)
 
+    def test_released_gear(self):
+        def separate():
+            frame=self.sim.request("fault",part=14,severity=2.)
+            for _ in range(4):
+                if frame["own"].get("releasedGear"):break
+                frame=self.sim.frame(1)
+            part=next(d for d in frame["debris"] if d["part"]==14)
+            last=next(d for d in frame["own"]["releasedGear"] if d["part"]==14)
+            self.assertEqual(frame["own"]["legs"][1],0.)
+            self.assertEqual(frame["state"]["gearLoad"][1],0.)
+            self.assertEqual(frame["own"]["wheelRate"][1],0.)
+            self.assertEqual(part["wheelTurn"],0.)
+            return last
+
+        for model in ("J-8I","Su-15TM","H-6N"):
+            for mode in ("up","down","moving"):
+                frame=self.sim.start(aircraft=model,sandbox=1,physicsHz=120,testHeight=1500.,
+                                     testSpeed=140.,testPitch=2.,testGear=mode=="down",
+                                     loadout=3,weather=0,assist=False,assistLevel=0)
+                self.assertNotIn("releasedGear",frame["own"])
+                if mode=="moving":frame=self.sim.frame(160,buttons=[["gear",1]])
+                last=separate()
+                self.assertAlmostEqual(last["travel"],frame["own"]["legs"][1],delta=.01)
+                if mode!="moving":self.assertEqual(last["mechanism"],frame["own"]["mechanism"][1])
+                else:self.assertTrue(.1<last["travel"]<.9)
+                again=self.sim.frame(8,buttons=[["gear",int(mode=="up")]])
+                self.assertEqual(last,next(d for d in again["own"]["releasedGear"] if d["part"]==14))
+
+        self.sim.start(aircraft="J-8I",sandbox=1,testTouchdown=True,testHeight=.2,testPitch=2.,
+                       testSpeed=72.,testSink=.65,physicsHz=540,loadout=3,weather=0,assist=False,assistLevel=0)
+        for _ in range(36):
+            rolling=self.sim.frame(8)
+            rate=rolling["own"]["wheelRate"][1]
+            if rate>25.:break
+        self.assertGreater(rate,25.)
+        last=separate()
+        self.assertGreater(last["compression"],0.)
+        for n in range(1,5):
+            packet=self.sim.frame(1)
+            turn=next(d["wheelTurn"] for d in packet["debris"] if d["part"]==14)
+            expected=rate*(-math.expm1(-.29*n/540.))/.29
+            self.assertAlmostEqual(math.remainder(turn-expected,math.tau),0.,delta=.0001)
+
     def test_initial_wheel_load(self):
         cfg=dict(aircraft="J-12",weather=0,runway=0,fuel=.75,loadout=0,physicsHz=540)
         for scenario in (1,2):
