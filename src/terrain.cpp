@@ -19,10 +19,8 @@ std::span<const Runway> runways() {
 }
 
 namespace {
-constexpr int west=115, south=21, nx=10, ny=8, r=900, overview_r=75;
+constexpr int south=21, ny=8, r=900, overview_r=75;
 constexpr auto cells=(r+1)*(r+1);
-constexpr auto grid_offset=16+4*(nx*ny+1);
-constexpr auto grid_length=(nx*overview_r+1)*(ny*overview_r+1);
 constexpr double rad=std::numbers::pi/180.;
 
 unsigned read16(const std::uint8_t* a) {
@@ -65,12 +63,15 @@ struct Scale {
 // island can lie entirely between the samples of a 900-per-degree DEM.
 // Index each face in every 256 m cell that its projected bounds touch.
 struct Terrain::Shoreline {
+    // The islet spatial index uses a fixed 12 degree envelope. The
+    // calibration lattice follows the source ACD1 header independently.
+    static constexpr int index_west=113, index_nx=12;
     struct Face {
         std::array<float,9> v;
         std::int16_t i,j;
     };
     std::unordered_map<int,std::vector<Face>> cells;
-    std::array<bool,nx*ny*64> occupied{};
+    std::array<bool,index_nx*ny*64> occupied{};
     double origin_lon=0.,origin_lat=0.,east=0.,north=0.,pitch=0.;
     static int key(int i,int j){return i*8192+j;}
     static int address(double x){return int(std::floor(x/256.));}
@@ -84,17 +85,17 @@ struct Terrain::Shoreline {
     // grade table with the optional coastal data so legacy standalone
     // atlases need no side files and no extra storage per terrain page.
     struct Grade { std::uint32_t offset; std::int16_t before,after; };
-    std::array<std::vector<Grade>,nx*ny> grades;
+    std::array<std::vector<Grade>,index_nx*ny> grades;
     Shoreline()=default;
-    void read_grades(std::istream& source,std::vector<std::int16_t>& overview){
+    void read_grades(std::istream& source,std::vector<std::int16_t>& overview,int west_edge,int nx){
         const auto header=read<std::array<std::uint8_t,18>>(source);
         const auto n=read32(header.data()+14);
-        if(std::memcmp(header.data(),"SG01",4) || read16(header.data()+4)!=west ||
-           read16(header.data()+6)!=south || read16(header.data()+8)!=nx ||
+        if(std::memcmp(header.data(),"SG01",4) || int(read16(header.data()+4))!=west_edge ||
+           read16(header.data()+6)!=south || int(read16(header.data()+8))!=nx ||
            read16(header.data()+10)!=ny || read16(header.data()+12)!=r ||
            n==0 || n>1000000)
             throw std::runtime_error("Invalid shore grade directory");
-        constexpr unsigned width=nx*r+1,rows=ny*r+1;
+        const auto width=unsigned(nx*r+1),rows=unsigned(ny*r+1);
         constexpr int stride=r/overview_r;
         static_assert(r%overview_r==0);
         std::uint32_t previous=0;
@@ -151,10 +152,10 @@ struct Terrain::Shoreline {
                     throw std::runtime_error("Invalid island vertices");
                 const double x0=cx+std::min({v[0],v[3],v[6]}),x1=cx+std::max({v[0],v[3],v[6]});
                 const double z0=cz+std::min({v[2],v[5],v[8]}),z1=cz+std::max({v[2],v[5],v[8]});
-                auto longitude=[&](double x){return std::clamp(int((origin_lon+x/east-west)*8),0,nx*8-1);};
+                auto longitude=[&](double x){return std::clamp(int((origin_lon+x/east-index_west)*8),0,index_nx*8-1);};
                 auto latitude=[&](double z){return std::clamp(int((origin_lat-z/north-south)*8),0,ny*8-1);};
                 for(int y=latitude(z1);y<=latitude(z0);++y)
-                for(int x=longitude(x0);x<=longitude(x1);++x)occupied[y*nx*8+x]=true;
+                for(int x=longitude(x0);x<=longitude(x1);++x)occupied[y*index_nx*8+x]=true;
                 for(int x=address(x0);x<=address(x1);++x)
                 for(int z=address(z0);z<=address(z1);++z){
                     if(++inserts>2000000)throw std::runtime_error("Island index too large");
@@ -165,8 +166,8 @@ struct Terrain::Shoreline {
         if(source.peek()!=std::char_traits<char>::eof())throw std::runtime_error("Trailing island data");
     }
     double sample(double lat,double lon,double base)const{
-        if(!(lat>=south && lat<south+ny && lon>=west && lon<west+nx) ||
-           !occupied[int((lat-south)*8)*nx*8+int((lon-west)*8)])return base;
+        if(!(lat>=south && lat<south+ny && lon>=index_west && lon<index_west+index_nx) ||
+           !occupied[int((lat-south)*8)*index_nx*8+int((lon-index_west)*8)])return base;
         const double x=(lon-origin_lon)*east,z=(origin_lat-lat)*north;
         auto it=cells.find(key(address(x),address(z)));
         if(it==cells.end())return base;
@@ -193,7 +194,7 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
     std::ifstream grades(city+"shore-grades.bin",std::ios::binary);
     if(islands || grades){
         auto layer=islands?std::make_shared<Shoreline>(islands):std::make_shared<Shoreline>();
-        if(grades)layer->read_grades(grades,coarse_);
+        if(grades)layer->read_grades(grades,coarse_,west_,nx_);
         shoreline_=std::move(layer);
     }
     const auto water=city+"metro.water";
@@ -205,7 +206,8 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
     std::array<char,36> header{};
     if(!file.read(header.data(),header.size()))
         throw std::runtime_error("Truncated inland water header");
-    const bool indexed=!std::memcmp(header.data(),"WT02",4);
+    const bool wide=!std::memcmp(header.data(),"WT03",4);
+    const bool indexed=wide || !std::memcmp(header.data(),"WT02",4);
     if(!indexed && std::memcmp(header.data(),"WT01",4))
         throw std::runtime_error("Invalid inland water mask");
     std::uint32_t w=0,h=0;
@@ -221,16 +223,26 @@ Terrain::Terrain(const std::string& path): Terrain(read_file(path)) {
     inland_w_=w;inland_h_=h;
     inland_west_=west_deg;inland_north_=north_deg;inland_step_=step_deg;
     if(indexed){
-        if(w>65535 || h>65535 || bytes<36+4*(h+1) || (bytes-36)%4)
+        if(w>(wide?73728U:65535U) || h>65535 || bytes<36+4*(h+1) || (bytes-36)%4)
             throw std::runtime_error("Invalid water interval directory");
         const auto directory_bytes=4*(h+1);
         const auto edge_bytes=bytes-36-directory_bytes;
         water_rows_.resize(h+1);
-        water_edges_.resize(edge_bytes/2);
-        if(!file.read(reinterpret_cast<char*>(water_rows_.data()),directory_bytes) ||
-           (edge_bytes && !file.read(reinterpret_cast<char*>(water_edges_.data()),edge_bytes)) ||
-           water_rows_.front()!=0 || water_rows_.back()!=water_edges_.size())
-            throw std::runtime_error("Truncated water intervals");
+        const auto item_bytes=wide?4U:2U;
+        if(edge_bytes%(2*item_bytes) ||
+           !file.read(reinterpret_cast<char*>(water_rows_.data()),directory_bytes) ||
+           water_rows_.front()!=0 || water_rows_.back()!=edge_bytes/item_bytes)
+            throw std::runtime_error("Invalid water interval count");
+        water_edges_.resize(edge_bytes/item_bytes);
+        if(wide){
+            if(edge_bytes && !file.read(reinterpret_cast<char*>(water_edges_.data()),edge_bytes))
+                throw std::runtime_error("Truncated wide water intervals");
+        }else{
+            std::vector<std::uint16_t> old(water_edges_.size());
+            if(edge_bytes && !file.read(reinterpret_cast<char*>(old.data()),edge_bytes))
+                throw std::runtime_error("Truncated water intervals");
+            std::copy(old.begin(),old.end(),water_edges_.begin());
+        }
         for(unsigned i=0;i<h;++i){
             const auto a=water_rows_[i],b=water_rows_[i+1];
             if(a>b || b>water_edges_.size() || b%2)
@@ -269,12 +281,19 @@ bool Terrain::river(double lat,double lon)const{
 
 Terrain::Terrain(std::vector<std::uint8_t> atlas): atlas_(std::move(atlas)) {
     const auto* a = atlas_.data();
+    if(atlas_.size()<16)throw std::runtime_error("Truncated ACD1 header");
+    west_=int(read16(a+4));
+    nx_=int(read16(a+8));
+    if(!((west_==115 && nx_==10) || (west_==113 && nx_==12)))
+        throw std::runtime_error("Unsupported ACD1 extent");
+    const unsigned grid_offset=16+4*(nx_*ny+1);
+    const int grid_length=(nx_*overview_r+1)*(ny*overview_r+1);
     if (atlas_.size()<grid_offset+grid_length*2 ||
-        std::memcmp(a,"ACD1",4) || read16(a+4)!=west || read16(a+6)!=south ||
-        read16(a+8)!=nx || read16(a+10)!=ny || read16(a+12)!=r || read16(a+14)!=overview_r ||
+        std::memcmp(a,"ACD1",4) || read16(a+6)!=south ||
+        read16(a+10)!=ny || read16(a+12)!=r || read16(a+14)!=overview_r ||
         read32(a+16)!=grid_offset+grid_length*2 || read32(a+grid_offset-4)!=atlas_.size())
         throw std::runtime_error("Invalid ACD1 atlas header");
-    for (int i=0; i<nx*ny; ++i)
+    for (int i=0; i<nx_*ny; ++i)
         if (read32(a+16+i*4) >= read32(a+20+i*4))
             throw std::runtime_error("Invalid terrain directory");
     coarse_.resize(grid_length);
@@ -331,31 +350,31 @@ const Terrain::Page& Terrain::load(int tile) {
 }
 
 bool Terrain::contains(double lat, double lon) const noexcept {
-    return lat>=south && lat<south+ny && lon>=west && lon<west+nx;
+    return lat>=south && lat<south+ny && lon>=west_ && lon<west_+nx_;
 }
 
 double Terrain::elevation(double lat,double lon) {
     if(!contains(lat,lon)) return -6;
-    const double x=lon-west, y=lat-south;
+    const double x=lon-west_, y=lat-south;
     const int i=int(x), j=int(y);
-    const double base=interpolate(load(j*nx+i).height.data(), r,r,(x-i)*r,(y-j)*r);
+    const double base=interpolate(load(j*nx_+i).height.data(), r,r,(x-i)*r,(y-j)*r);
     return shoreline_ ? shoreline_->sample(lat,lon,base) : base;
 }
 double Terrain::surface(double lat,double lon) { return std::max(0.,elevation(lat,lon)); }
 double Terrain::overview(double lat,double lon) const {
     if(!contains(lat,lon)) return -6;
-    return interpolate(coarse_.data(),nx*overview_r,ny*overview_r,(lon-west)*overview_r,(lat-south)*overview_r);
+    return interpolate(coarse_.data(),nx_*overview_r,ny*overview_r,(lon-west_)*overview_r,(lat-south)*overview_r);
 }
 std::vector<float> Terrain::region(int left,int bottom,int width,int height){
-    if(width<1 || height<1 || width>4 || height>4 || left<west-5 || left>west+nx+5 ||
+    if(width<1 || height<1 || width>4 || height>4 || left<west_-5 || left>west_+nx_+5 ||
             bottom<south-5 || bottom>south+ny+5)
         throw std::invalid_argument("Invalid terrain region");
     const int stride=r*width+1;
     std::vector<float> out(std::size_t(stride)*(r*height+1),-6.f);
     for(int j=0;j<height;++j)for(int i=0;i<width;++i) {
-        const int x=left-west+i,y=bottom-south+j;
-        if(x<0 || x>=nx || y<0 || y>=ny)continue;
-        const auto& page=load(x+y*nx);
+        const int x=left-west_+i,y=bottom-south+j;
+        if(x<0 || x>=nx_ || y<0 || y>=ny)continue;
+        const auto& page=load(x+y*nx_);
         for(int k=0;k<=r;++k) {
             const auto* first=page.height.data()+k*(r+1);
             std::copy_n(first,r+1,out.data()+(j*r+k)*stride+i*r);

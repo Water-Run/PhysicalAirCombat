@@ -67,7 +67,7 @@ varying float road;
 
 float height_at(vec2 geo,float blend) {
     vec2 f=(geo*900.+.5)/2701.;
-    vec2 o=((geo+coarse_offset)*75.+.5)/vec2(751.,601.);
+    vec2 o=((geo+coarse_offset)*75.+.5)/vec2(textureSize(atlas,0));
     vec2 bounds=abs(geo+coarse_offset-vec2(5.,4.));
     if(bounds.x>5. || bounds.y>4.)return -6.;
     float raw=textureLod(atlas,o,0.).r;

@@ -11,6 +11,7 @@ const SCRIPT=preload("res://zh_script.gd")
 const AREAS:=[
     [27.57,118.13,"闽北"],[27.01,119.59,"闽东"],[26.08,117.99,"闽中"],
     [25.32,116.68,"闽西"],[24.84,118.06,"闽南"],
+    [22.82,114.29,"珠三角东岸"],[24.22,114.48,"九连山"],[27.75,114.15,"湘东"],
     [24.74,115.86,"粤东北"],[23.42,116.29,"粤东"],[23.32,116.78,"潮汕"],
     [25.92,115.43,"赣南"],[27.97,117.04,"赣东"],
     [28.26,119.31,"浙南"],[28.74,121.18,"浙东南"],
@@ -47,6 +48,7 @@ var recent_offsets:Dictionary={}
 var previous_scale:=.0
 
 const GEOGRAPHY:={
+    "珠三角东岸":["E Pearl River Delta"],"九连山":["Jiulian Mountains"],"湘东":["E Hunan"],
     "福建省":["Fujian","福建省","푸젠성","Фуцзянь"],"浙江省":["Zhejiang","浙江省","저장성","Чжэцзян"],
     "江西省":["Jiangxi","江西省","장시성","Цзянси"],"广东省":["Guangdong","広東省","광둥성","Гуандун"],
     "臺灣":["Taiwan","台湾","대만","Тайвань"],"闽北":["Minbei"],"闽东":["Mindong"],"闽中":["Minzhong"],
@@ -116,6 +118,7 @@ static func prepare(root:String)->void:
         if kind==0:
             var meta:Array=levels.get(label,[])
             rank=int(meta[0]) if not meta.is_empty() else (2 if label.ends_with("市") else 3)
+            if label=="香港":rank=1
             if rank<3:
                 top_points.append([rank,row[1],row[2],label,int(meta[1]) if not meta.is_empty() else 0])
                 continue

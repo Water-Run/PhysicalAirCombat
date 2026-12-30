@@ -52,7 +52,7 @@ func _run()->void:
     var source:=ProjectSettings.globalize_path("res://../data")
     var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")
     if not atlas.open(source):quit(2);return
-    var image:=Image.create_from_data(751,601,false,Image.FORMAT_RF,atlas.overview().to_byte_array())
+    var image:=GEO.overview_image(atlas.overview())
     root.add_child(view)
     view.embedded=true
     view.size=Vector2(1440.,810.)

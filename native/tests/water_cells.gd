@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 extends SceneTree
-## The local WT02 bit cells must aggregate to exactly the same four
+## The local WT02/WT03 bit cells must aggregate to exactly the same four
 ## subcells per WG02 texel, including page joins and clipped map edges.
 const SOURCE=preload("res://water_window.gd")
 const TESTS=[[119.2261059,26.0757409],[118.9322,25.8608],[120.9168,24.53],
     [115.001,21.003],[124.993,28.9999]]
 var path:=ProjectSettings.globalize_path("res://../data/city/")
 var checked:=0
+var west:=115
+var columns:=10
 
 func compare(tile:Vector2i,file:FileAccess)->bool:
     var cells:=SOURCE.read(path+"metro.water",tile)
@@ -17,11 +19,11 @@ func compare(tile:Vector2i,file:FileAccess)->bool:
         for x in range(0,1152,13):
             var pos:=(2*y)*2304+2*x
             var count:=fine[pos]+fine[pos+1]+fine[pos+2304]+fine[pos+2305]
-            var col:=(tile.x-115*8)*384+x
+            var col:=(tile.x-west*8)*384+x
             var line:=(29*8-tile.y-3)*384+y
             var coarse:=0
-            if col>=0 and line>=0 and col<30720 and line<24576:
-                var index:=col/3072+10*(7-line/3072)
+            if col>=0 and line>=0 and col<3072*columns and line<24576:
+                var index:=col/3072+columns*(7-line/3072)
                 if not cache.has(index):
                     file.seek(20+4*index)
                     var begin:=file.get_32()
@@ -41,9 +43,16 @@ func compare(tile:Vector2i,file:FileAccess)->bool:
     return true
 
 func _initialize()->void:
+    if OS.get_cmdline_user_args().has("candidate"):path=ProjectSettings.globalize_path("res://../civil-lab/data/city/")
     var file:=FileAccess.open(path+"metro.grid",FileAccess.READ)
     if file==null or file.get_buffer(4).get_string_from_ascii()!="WG02":quit(2);return
-    for ll in TESTS:
+    west=file.get_16()
+    if file.get_16()!=21:quit(2);return
+    columns=file.get_16()
+    if west+columns!=125 or west not in [113,115]:quit(2);return
+    var points:=TESTS.duplicate()
+    if west==113:points.append_array([[113.8001,22.58],[114.695,23.746],[114.48,24.37],[123.6667,24.35],[124.16,24.398]])
+    for ll in points:
         var tile:=Vector2i(floori(ll[0]*8.)-1,floori(ll[1]*8.)-1)
         if not compare(tile,file):quit(1);return
     print("Physical samples matched ",checked," WG02 texels")

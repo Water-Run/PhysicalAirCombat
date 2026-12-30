@@ -4,6 +4,21 @@ extends RefCounted
 ## local tangent frame. Converting longitude to a Vector3 first loses ~0.7 m.
 const DEG := PI/180.
 const RADIUS := 6371000.
+# ACD1 is stored in full degree cells. The western fringe is needed by the
+# filter when looking west at the published chart boundary.
+static var atlas_west:=115.
+static var chart_west:=115.
+
+static func use_grid(width:int)->void:
+    if width==751 or width==901:
+        atlas_west=113. if width==901 else 115.
+        chart_west=113.8 if width==901 else 115.
+
+static func overview_image(values:PackedFloat32Array)->Image:
+    var w:=values.size()/601
+    if w not in [751,901] or w*601!=values.size():return null
+    return Image.create_from_data(w,601,false,Image.FORMAT_RF,values.to_byte_array())
+
 var lat:=26.0
 var lon:=119.0
 var alt:=0.0

@@ -8,12 +8,12 @@ static var relief:Texture2D
 
 func _install_relief()->void:
     if chart.get_shader_parameter("has_relief")==true:return
-    if relief==null:
+    if relief==null or relief.get_width()!=roundi((EAST-GEO.atlas_west)*450.):
         var f:=FileAccess.open(source_root+"/terrain/chart.relief",FileAccess.READ)
         if f==null or f.get_buffer(4).get_string_from_ascii()!="AR01":return
         var w:=f.get_16()
         var h:=f.get_16()
-        if w!=4500 or h!=3600:return
+        if w!=roundi((EAST-GEO.atlas_west)*450.) or h!=3600:return
         var bytes:=f.get_buffer(f.get_length()-8).decompress(w*h,FileAccess.COMPRESSION_DEFLATE)
         if bytes.size()!=w*h:return
         var im:=Image.create_from_data(w,h,false,Image.FORMAT_R8,bytes)
@@ -72,7 +72,6 @@ signal coordinates(text:String)
 
 var overview:=false
 var frame_rect:=Rect2()
-const WEST:=115.
 const EAST:=125.
 const SOUTH:=21.
 const NORTH:=29.
@@ -87,11 +86,11 @@ func _paper()->Rect2:
 
 func overview_span()->float:
     var box:=_paper()
-    return size.y*maxf((EAST-WEST)*geo.east_scale/box.size.x,(NORTH-SOUTH)*geo.north_scale/box.size.y)
+    return size.y*maxf((EAST-GEO.chart_west)*geo.east_scale/box.size.x,(NORTH-SOUTH)*geo.north_scale/box.size.y)
 
 func _fit()->void:
     span=overview_span()
-    var shift:=Vector2(((WEST+EAST)*.5-geo.lon)*geo.east_scale,(geo.lat-(SOUTH+NORTH)*.5)*geo.north_scale)
+    var shift:=Vector2(((GEO.chart_west+EAST)*.5-geo.lon)*geo.east_scale,(geo.lat-(SOUTH+NORTH)*.5)*geo.north_scale)
     offset=_paper().get_center()-size*.5-shift*size.y/span
 
 func show_all()->void:
@@ -115,14 +114,14 @@ static func edge_lengths()->Vector3:
     var north:=GEO.new()
     var mid:=GEO.new()
     var south:=GEO.new()
-    north.set_origin([NORTH,WEST,0.])
-    mid.set_origin([.5*(NORTH+SOUTH),WEST,0.])
-    south.set_origin([SOUTH,WEST,0.])
+    north.set_origin([NORTH,GEO.chart_west,0.])
+    mid.set_origin([.5*(NORTH+SOUTH),GEO.chart_west,0.])
+    south.set_origin([SOUTH,GEO.chart_west,0.])
     var meridian:=(north.north_scale+4.*mid.north_scale+south.north_scale)*(NORTH-SOUTH)/6.
-    return .001*Vector3(north.east_scale*(EAST-WEST),meridian,south.east_scale*(EAST-WEST))
+    return .001*Vector3(north.east_scale*(EAST-GEO.chart_west),meridian,south.east_scale*(EAST-GEO.chart_west))
 
 func _border()->void:
-    var corners:=Rect2(_point([NORTH,WEST]),_point([SOUTH,EAST])-_point([NORTH,WEST]))
+    var corners:=Rect2(_point([NORTH,GEO.chart_west]),_point([SOUTH,EAST])-_point([NORTH,GEO.chart_west]))
     frame_rect=corners
     var lengths:=edge_lengths()
     var ink:=Color("bad2e6")
@@ -150,6 +149,9 @@ func open(atlas:Texture2D,airports:Array,origin:GEO) -> void:
     base=ColorRect.new()
     C.full(self,base)
     chart.shader=MAP
+    GEO.use_grid(atlas.get_width())
+    chart.set_shader_parameter("longitude_grid",Vector2(GEO.atlas_west,EAST-GEO.atlas_west))
+    chart.set_shader_parameter("west_clip",(GEO.chart_west-GEO.atlas_west)/(EAST-GEO.atlas_west))
     chart.set_shader_parameter("atlas",atlas)
     if satellite!=null:
         chart.set_shader_parameter("regional",satellite)
@@ -299,8 +301,8 @@ func sync(frame:Dictionary)->void:
     if not visible or size.y<1. or size.x<1.:return
     if overview:_fit()
     center=size*.5+offset
-    var origin:=Vector2((geo.lon-115.)*.1,(geo.lat-21.)*.125)
-    var step:=Vector2(size.x/size.y*span/geo.east_scale*.1,-span/geo.north_scale*.125)
+    var origin:=Vector2((geo.lon-GEO.atlas_west)/(EAST-GEO.atlas_west),(geo.lat-SOUTH)/(NORTH-SOUTH))
+    var step:=Vector2(size.x/size.y*span/geo.east_scale/(EAST-GEO.atlas_west),-span/geo.north_scale/(NORTH-SOUTH))
     chart.set_shader_parameter("center",origin-step*offset/size)
     chart.set_shader_parameter("extent",step)
     if is_instance_valid(ground) and layer_index==1:
@@ -376,7 +378,7 @@ func _sync_networks()->void:
     route_key=signature
     route_clip.visible=layer_index==5
     if route_clip.visible:
-        var border:=Rect2(_point([NORTH,WEST]),_point([SOUTH,EAST])-_point([NORTH,WEST]))
+        var border:=Rect2(_point([NORTH,GEO.chart_west]),_point([SOUTH,EAST])-_point([NORTH,GEO.chart_west]))
         var clip:=border.intersection(Rect2(Vector2.ZERO,size))
         route_clip.position=clip.position
         route_clip.size=clip.size
@@ -484,9 +486,11 @@ func _paint()->void:
     if not atlas_only:
         var waypoint:=_point(s.waypoint)
         avoid.append(Rect2(waypoint+Vector2(-10.,-28.),Vector2(92.,41.)))
-    if overview:
-        _border()
-        var inside:=frame_rect.grow(-2.)
+    if overview:_border()
+    else:frame_rect=Rect2()
+    var paper:=Rect2(_point([NORTH,GEO.chart_west]),_point([SOUTH,EAST])-_point([NORTH,GEO.chart_west]))
+    if not paper.encloses(room):
+        var inside:=paper.grow(-2.).intersection(Rect2(Vector2.ZERO,size))
         room=room.intersection(inside)
         # Stops use the same exclusion boxes as the city and airport
         # layout, even when the paper is very narrow or letterboxed.
@@ -494,9 +498,9 @@ func _paint()->void:
         avoid.append(Rect2(0.,inside.end.y,size.x,size.y-inside.end.y))
         avoid.append(Rect2(0.,0.,inside.position.x,size.y))
         avoid.append(Rect2(inside.end.x,0.,size.x-inside.end.x,size.y))
-    else:frame_rect=Rect2()
+    var dense:=paper.size.x<515.
     for i in fields.size():
-        if not OVERLAYS.flags.airports and i!=chosen:continue
+        if (dense or not OVERLAYS.flags.airports) and i!=chosen:continue
         var site:Dictionary=fields[i]
         var t:=_point([site.lat,site.lon])
         if room.grow(25.).has_point(t):
@@ -507,7 +511,7 @@ func _paint()->void:
                 var arm:=Vector2(sin(bearing),-cos(bearing))*maxf(6.,float(site.length)*unit)
                 avoid.append(Rect2(t+Vector2(11.,1.),Vector2(31.,23.)))
                 avoid.append(Rect2(t+arm-Vector2(19.,30.),Vector2(31.,23.)))
-    overlay.paint_names(canvas,geo,center,unit,avoid,room)
+    if room.has_area():overlay.paint_names(canvas,geo,center,unit,avoid,room)
     if OVERLAYS.flags.stations:
         var flags:=OVERLAYS.flags
         var rail_mask:=int(flags.rail)+2*int(flags.metro)+4*int(flags.hsr) if layer_index==5 else 7
@@ -532,6 +536,16 @@ func _paint()->void:
                 if span<230000.:
                     _label(t+Vector2(15.,19.),str(site.end),ink)
                     _label(t+arm+Vector2(-16.,-12.),str(site.opposite),ink)
+            continue
+        if dense:
+            # An airfield symbol wider than the city it serves must not
+            # displace the city. Mark once per airport when space permits.
+            var pin:=Rect2(t-Vector2(4.,4.),Vector2(8.,8.))
+            if seen.has(site.id) or not room.encloses(pin) or avoid.any(func(rect):return rect.intersects(pin)):continue
+            seen[site.id]=true
+            avoid.append(pin)
+            canvas.draw_circle(t,3.4,Color("14232c"))
+            canvas.draw_arc(t,2.6,0.,TAU,12,Color("c5dcec"),1.2,true)
             continue
         canvas.draw_line(t,t+arm,Color.WHITE,3.,true)
         if not seen.has(site.id):

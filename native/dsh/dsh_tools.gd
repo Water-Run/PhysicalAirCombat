@@ -193,7 +193,7 @@ func _register_all(k: Node, scope) -> void:
 			"properties": {
 				"aircraft": {"type": "string"},
 				"latitude":{"type":"number","description":"自由飞行起点纬度 21.05 至 28.95，与经度一起使用"},
-				"longitude":{"type":"number","description":"自由飞行起点经度 115.05 至 124.95"},
+				"longitude":{"type":"number","description":"自由飞行起点经度，距图框至少 0.05°"},
 				"startHeading":{"type":"number","description":"地图起始航向 0 至 360 度"},
 				"startHeight":{"type":"number","description":"地图起点高度 480 至 14600 米，航迹地形可能抬高起点"},
 				"startMSL":{"type":"boolean","description":"高度基准为海拔，默认使用离地高度"},
@@ -1299,7 +1299,7 @@ func _tool_update_flight_plan(args: Dictionary) -> Dictionary:
 				if args[key] not in ["cruise","low","medium","high"]:return {"ok":false,"error":"无效高度或速度预设"}
 				point[key]=args[key]
 		point=HOME.START_PROFILE.resolve_point(point,next_plan.aircraft)
-		if not (point.latitude>=21.05 and point.latitude<=28.95 and point.longitude>=115.05 and point.longitude<=124.95 and
+		if not (point.latitude>=21.05 and point.latitude<=28.95 and point.longitude>=preload("res://geo.gd").chart_west+.05 and point.longitude<=124.95 and
 				point.height>=480. and point.height<=14600. and point.heading>=0. and point.heading<=360. and
 				point.speed>=105. and point.speed<=405.):
 			return {"ok":false,"error":"起点超出地图或速度、高度、航向范围"}

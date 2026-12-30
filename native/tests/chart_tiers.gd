@@ -30,7 +30,8 @@ func view(tag:String,span:float,frame_size:Vector2)->void:
         var folder:=ProjectSettings.globalize_path("res://../build/pictures/chart/")
         DirAccess.make_dir_recursive_absolute(folder)
         root.get_texture().get_image().get_region(Rect2i(Vector2i.ZERO,Vector2i(frame_size))).save_png(folder+tag+".png")
-        expect(chart.overlay.drawn.has(LAYERS.display_name("福州市")),"missing major city at "+tag)
+        var major:="河源市" if tag.begins_with("heyuan") else "深圳市" if tag.begins_with("shenzhen") else "福州市"
+        expect(chart.overlay.drawn.has(LAYERS.display_name(major)),"missing major city at "+tag)
         print(tag," names ",chart.overlay.visible_labels," labels ",chart.overlay.drawn.keys().slice(0,10))
         if span==0.:
             expect(Rect2(Vector2.ZERO,frame_size).encloses(chart.frame_rect.grow(21.)),"overview clipped")
@@ -45,7 +46,7 @@ func run()->void:
     source=ProjectSettings.globalize_path("res://../"+folder)
     var atlas:RefCounted=ClassDB.instantiate("FlightAtlas")
     if not atlas.open(source):quit(2);return
-    var image:=Image.create_from_data(751,601,false,Image.FORMAT_RF,atlas.overview().to_byte_array())
+    var image:=GEO.overview_image(atlas.overview())
     root.add_child(chart)
     chart.embedded=true
     chart.size=Vector2(1120.,680.)
@@ -109,6 +110,25 @@ func run()->void:
     chart._gui_input(pan)
     expect(chart.offset==pan.relative*2.,"left map pan")
     chart.zoom_at(200.,Vector2(24.,32.))
-    expect(chart.overview and chart.location_at(chart._paper().get_center())[1]>119.999,"zoom did not fit")
+    expect(chart.overview and absf(chart.location_at(chart._paper().get_center())[1]-(GEO.chart_west+VIEW.EAST)*.5)<.0001,"zoom did not fit")
+    if GEO.chart_west<115.:
+        var width:float=(114.+14./60.-GEO.chart_west)*geo.east_scale
+        expect(width>30000. and width<50000.,"western margin")
+        geo.set_origin([23.746777,114.695448,0.])
+        chart.layer(5)
+        await view("heyuan-transport",196000.,Vector2(1190.,690.))
+        var region:=Image.load_from_file(source+"/surface/strait.webp")
+        expect(region!=null and region.get_size()==Vector2i(6000,4000),"regional satellite image")
+        region.generate_mipmaps()
+        VIEW.install_satellite(region)
+        chart.chart.set_shader_parameter("regional",VIEW.satellite)
+        chart.chart.set_shader_parameter("has_region",true)
+        chart.layer(1)
+        await view("heyuan-satellite",196000.,Vector2(1190.,690.))
+        geo.set_origin([22.516,114.18,0.])
+        chart.layer(5)
+        await view("shenzhen-transport",96000.,Vector2(1190.,690.))
+        geo.set_origin([26.077495,119.291821,0.])
+        await view("west-full",0.,Vector2(1190.,690.))
     print("Chart dimensions ",VIEW.edge_lengths()," passed ",not failed)
     quit(1 if failed else 0)

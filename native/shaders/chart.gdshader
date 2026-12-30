@@ -4,6 +4,8 @@ uniform sampler2D atlas:filter_linear,repeat_disable;
 uniform sampler2D relief:filter_linear_mipmap,repeat_disable;
 uniform bool has_relief=false;
 uniform vec2 center;
+uniform vec2 longitude_grid=vec2(115.,10.);
+uniform float west_clip=0.;
 uniform vec2 extent;
 uniform int mode=0;
 uniform int weather_mode=0;
@@ -19,7 +21,7 @@ uniform vec4 inset_bounds=vec4(0.);
 void fragment(){
     vec2 uv=center+(UV-.5)*extent;
     float h=texture(atlas,uv).r;
-    vec2 e=vec2(.00133,.00167);
+    vec2 e=1./vec2(textureSize(atlas,0));
     float a=texture(atlas,uv+e).r;
     float b=texture(atlas,uv-e).r;
     float is_land=smoothstep(-4.,.04,h);
@@ -38,9 +40,9 @@ void fragment(){
     vec3 water=vec3(.017,.053,.098);
     vec3 result=mix(water,land,is_land);
     if(mode==1){
-        // The regional map is north-up. It covers all 80 degree cells,
+        // The regional map is north-up. It covers all degree cells,
         // independently of the terrain pages around the tracked aircraft.
-        vec2 ll=uv*vec2(10.,8.)+vec2(115.,21.);
+        vec2 ll=uv*vec2(longitude_grid.y,8.)+vec2(longitude_grid.x,21.);
         if(has_region)result=texture(regional,vec2(uv.x,1.-uv.y)).rgb;
         float zoom=1.-smoothstep(.0012,.0035,length(fwidth(ll)));
         if(inset_bounds.z>0. || has_image){
@@ -92,6 +94,6 @@ void fragment(){
             result=mix(result,mix(weak,strong,smoothstep(.23,.56,radar.b)),.84*smoothstep(.0,.055,radar.b));
         }else result=mix(result,cloud,radar.r*.91);
     }
-    if(any(lessThan(uv,vec2(0.)))||any(greaterThan(uv,vec2(1.))))result=vec3(.013,.02,.032);
+    if(any(lessThan(uv,vec2(west_clip,0.)))||any(greaterThan(uv,vec2(1.))))result=vec3(.013,.02,.032);
     COLOR=vec4(result,1.);
 }

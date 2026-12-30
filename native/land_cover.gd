@@ -3,25 +3,28 @@ extends RefCounted
 ## LC01 contains normalized coverage, not palette indices. Filtering and
 ## mipmaps preserve the fraction of a footprint occupied by each surface.
 const EDGE:=750
-const CELLS:=80
 
 static func read(root:String,origin:Vector2i,compact:bool)->Image:
     var path:=root+"/surface/landcover.bin"
     if not FileAccess.file_exists(path):return null
     var data:=FileAccess.open(path,FileAccess.READ)
     if data==null or data.get_buffer(4).get_string_from_ascii()!="LC01":return null
-    if data.get_16()!=EDGE or data.get_16()!=115 or data.get_16()!=21 or data.get_16()!=CELLS:return null
+    if data.get_16()!=EDGE:return null
+    var west:=data.get_16()
+    var columns:=125-west
+    var cells:=columns*8
+    if west not in [113,115] or data.get_16()!=21 or data.get_16()!=cells:return null
     var edge:=375 if compact else EDGE
     var atlas:=Image.create_empty(edge*3,edge*3,false,Image.FORMAT_RGBA8)
     atlas.fill(Color(0.,1.,.376,0.))
     for y in 3:
         for x in 3:
-            var tile:=origin+Vector2i(x-115,y-21)
-            if tile.x<0 or tile.x>=10 or tile.y<0 or tile.y>=8:continue
-            data.seek(12+8*(tile.x+tile.y*10))
+            var tile:=origin+Vector2i(x-west,y-21)
+            if tile.x<0 or tile.x>=columns or tile.y<0 or tile.y>=8:continue
+            data.seek(12+8*(tile.x+tile.y*columns))
             var offset:=data.get_32()
             var n:=data.get_32()
-            if offset<12+8*CELLS or n<1 or n>EDGE*EDGE*5 or offset+n>data.get_length():return null
+            if offset<12+8*cells or n<1 or n>EDGE*EDGE*5 or offset+n>data.get_length():return null
             data.seek(offset)
             var bytes:=data.get_buffer(n).decompress(EDGE*EDGE*4,FileAccess.COMPRESSION_DEFLATE)
             if bytes.size()!=EDGE*EDGE*4:return null

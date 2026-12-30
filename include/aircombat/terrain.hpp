@@ -15,6 +15,10 @@ public:
     explicit Terrain(const std::string& path);
     explicit Terrain(std::vector<std::uint8_t> atlas);
     bool contains(double lat_deg, double lon_deg) const noexcept;
+    // The first western degree is padded for terrain filtering.
+    double chart_west() const noexcept { return west_==113 ? 113.8 : double(west_); }
+    int west() const noexcept { return west_; }
+    int columns() const noexcept { return nx_; }
     double elevation(double lat_deg, double lon_deg);
     double surface(double lat_deg, double lon_deg);
     bool river(double lat_deg,double lon_deg) const;
@@ -30,14 +34,15 @@ private:
         std::uint64_t access = 0;
         std::vector<std::int16_t> height;
     };
+    int west_=115, nx_=10;
     std::vector<std::uint8_t> atlas_;
     std::array<Page,4> pages_;
     std::vector<std::int16_t> coarse_;
-    // WT01 keeps legacy bit rows. WT02 indexes the sorted wet intervals
+    // WT01 keeps legacy bit rows. WT02/03 index the sorted wet intervals
     // per latitude so contact cost is independent of the current GPU page.
     std::vector<std::uint8_t> inland_;
     std::vector<std::uint32_t> water_rows_;
-    std::vector<std::uint16_t> water_edges_;
+    std::vector<std::uint32_t> water_edges_;
     struct Shoreline;
     std::shared_ptr<const Shoreline> shoreline_;
     unsigned inland_w_ = 0;

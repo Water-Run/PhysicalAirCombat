@@ -115,7 +115,9 @@ PhysicalAirCombat 是一款以台湾海峡为飞行区域的原生飞行模拟�
 
 [航图与地名](docs/chart30.md) · 交通图可以分别选择高速公路、地铁、高铁等线路。默认使用界面语言显示地名，也可以选择保留当地写法。
 
-![海峡航图与交通图层](docs/media/dec30/map-cn.webp)
+![河源扩区的航图联测画面](docs/media/dec30/west-full.webp)
+
+*开发图幅联测，向西覆盖河源及周边。图中包含正在验收的交通数据。*
 
 © [OpenStreetMap 贡献者](https://www.openstreetmap.org/copyright) · [地图数据许可](data/city/NOTICE.txt)
 

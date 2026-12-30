@@ -23,6 +23,7 @@ static func convert(label:String,language:String)->String:
     if _cn.is_empty():
         for i in CN_KEYS.length():_cn[CN_KEYS[i]]=CN_TEXT[i]
         for i in TW_KEYS.length():_tw[TW_KEYS[i]]=TW_TEXT[i]
+        _tw["宁"]="寧"
     var table:=_tw if language=="zh_TW" else _cn
     var result:=""
     for ch in label:result+=str(table.get(ch,ch))

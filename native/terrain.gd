@@ -111,14 +111,16 @@ func prepare(root:String,point:Array,low:bool)->Dictionary:
     provider=ClassDB.instantiate("FlightAtlas")
     if provider==null or not provider.open(root):return {}
     var array:PackedFloat32Array=provider.overview()
-    var result:={"atlas":provider,"coarse":Image.create_from_data(751,601,false,Image.FORMAT_RF,array.to_byte_array())}
+    var overview:=GEO.overview_image(array)
+    if overview==null:return {}
+    var result:={"atlas":provider,"coarse":overview}
     var raster:=load_map(root+"/surface/strait.webp")
     if raster!=null:
-        if low:raster.resize(2500,2000,Image.INTERPOLATE_BILINEAR)
+        if low:raster.shrink_x2()
         raster.generate_mipmaps()
         result["strait"]=raster
     var water_file:=FileAccess.open(root+"/city/metro.water",FileAccess.READ)
-    paged_civil=water_file!=null and water_file.get_buffer(4).get_string_from_ascii()=="WT02"
+    paged_civil=water_file!=null and water_file.get_buffer(4).get_string_from_ascii() in ["WT02","WT03"]
     result["paged_civil"]=paged_civil
     var night_file:=root+"/city/night.atlas"
     if FileAccess.file_exists(night_file):
@@ -201,6 +203,7 @@ func setup(root:String,geo:GEO,runway:Dictionary,noise:Texture2D,weather:Texture
         preload("res://navmap.gd").install_satellite(pages.strait)
         pages.erase("strait")
     coarse=ImageTexture.create_from_image(pages.coarse)
+    GEO.use_grid(coarse.get_width())
     city=ImageTexture.create_from_image(pages.fuzhou)
     district_texture=ImageTexture.create_from_image(pages.towns)
     district_surface=ImageTexture.create_from_image(pages.towns_mask)
@@ -347,7 +350,7 @@ func _commit(data:Dictionary) -> void:
         landcover=ImageTexture.create_from_image(data.landcover)
         ground_material.set_shader_parameter("landcover",landcover)
     ground_material.set_shader_parameter("has_cover",data.has("landcover"))
-    ground_material.set_shader_parameter("coarse_offset",Vector2(origin-Vector2i(115,21)))
+    ground_material.set_shader_parameter("coarse_offset",Vector2(origin-Vector2i(int(GEO.atlas_west),21)))
     if paged_civil:
         water_bounds=Rect2(origin.x,origin.y+3,3.,-3.)
         light_bounds=water_bounds

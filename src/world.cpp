@@ -165,7 +165,7 @@ Departure departure(const Mission& m,Terrain& ground,Scenery* scene){
         for(int side=-n;side<=n;++side){
             const double y=radius*side/n;
             const auto q=offset(p,{sn*x+cs*y,cs*x-sn*y,0.});
-            if(placed && (q.lat<21. || q.lat>29. || q.lon<115. || q.lon>125.))
+            if(placed && (q.lat<21. || q.lat>=29. || q.lon<ground.chart_west() || q.lon>=125.))
                 throw std::invalid_argument("Initial flight path leaves map");
             const double msl=ground.surface(q.lat,q.lon);
             if(landing){

@@ -32,42 +32,70 @@ unsigned records(std::istream& source,const std::string& tag){
     return get<std::uint32_t>(source);
 }
 
+// Cross the full elevation grid, including the old western edge. Check
+// the renderer and the native contact queries against the same lattice.
+void extent(const std::string& root){
+    Terrain t(root+"/terrain/strait.acd");
+    const auto width=t.columns();
+    require(t.coarse().size()==static_cast<std::size_t>((width*75+1)*601),"Overview dimensions");
+    double seam=0.,overview=0.;
+    for(int lat=21;lat<29;++lat)for(int lon=t.west();lon<125;++lon){
+        for(int i=0;i<75;++i){
+            const double u=i/75.,h=t.elevation(lat+u,lon+u);
+            overview=std::max(overview,std::abs(h-t.overview(lat+u,lon+u)));
+            if(lon>t.west())seam=std::max(seam,std::abs(t.elevation(lat+u,lon)-t.elevation(lat+u,lon-1e-10)));
+            if(lat>21)seam=std::max(seam,std::abs(t.elevation(lat,lon+u)-t.elevation(lat-1e-10,lon+u)));
+        }
+    }
+    require(seam<.001 && overview<.001 && t.resident()==4,"Terrain seams or eviction");
+    if(width==12){
+        const auto margin=relative({24.4,t.chart_west(),0.},{24.4,114.+14./60.,0.}).horizontal();
+        require(margin>30000. && margin<50000.,"Heyuan margin");
+        require(t.surface(23.746777,114.695448)>10. && t.surface(24.376142,114.488513)>50.,
+                "Missing elevation in western Guangdong");
+        std::cout<<"Western chart margin "<<margin<<" m ";
+    }
+    std::cout<<width*8<<" pages, seam "<<seam<<" m, overview "<<overview<<" m"<<std::endl;
+}
+
 // SG01 is optional for old atlases, mandatory for this packaged region.
 // Read each affected page as the renderer does, then check every corrected
 // vertex, including the duplicate owner at a page edge and the far atlas.
 void shore_grades(const std::string& root){
     std::ifstream file(root+"/city/shore-grades.bin",std::ios::binary);
     require(get<std::array<char,4>>(file)==std::array<char,4>{'S','G','0','1'},"Missing SG01");
-    for(unsigned short v:std::array<unsigned short,5>{115,21,10,8,900})
+    Terrain ground(root+"/terrain/strait.acd");
+    const int cols=ground.columns(),origin=ground.west();
+    const unsigned stride=unsigned(cols*900+1);
+    for(const int v:std::array<int,5>{origin,21,cols,8,900})
         require(get<unsigned short>(file)==v,"Shore grade dimensions");
     const auto count=get<unsigned>(file);
     require(count>0 && count<=1000000,"Shore grade count");
-    Terrain ground(root+"/terrain/strait.acd");
     const auto distant=ground.coarse();
     struct Probe{unsigned address;float value;};
-    std::array<std::vector<Probe>,80> pages;
+    std::vector<std::vector<Probe>> pages(cols*8);
     unsigned previous=0,edges=0,coarse=0;
     for(unsigned i=0;i<count;++i){
         const auto id=get<unsigned>(file);
         const int before=get<std::int8_t>(file),after=get<std::int8_t>(file);
-        require(id<9001U*7201U && (i==0 || id>previous),"Shore grade index");
+        require(id<stride*7201U && (i==0 || id>previous),"Shore grade index");
         require(before<=0 && before>=-6 && after>=3 && after<=5,"Shore grade range");
         previous=id;
-        const int x=int(id%9001U),y=int(id/9001U);
+        const int x=int(id%stride),y=int(id/stride);
         for(int ty=std::max(0,(y-1)/900);ty<=std::min(7,y/900);++ty)
-            for(int tx=std::max(0,(x-1)/900);tx<=std::min(9,x/900);++tx){
+            for(int tx=std::max(0,(x-1)/900);tx<=std::min(cols-1,x/900);++tx){
                 const auto offset=unsigned((y-ty*900)*901+x-tx*900);
-                pages[ty*10+tx].push_back({offset,float(after)});
+                pages[ty*cols+tx].push_back({offset,float(after)});
                 ++edges;
             }
         if(x%12==0 && y%12==0){
-            require(distant[(y/12)*751+x/12]==float(after),"Incorrect far shore elevation");
+            require(distant[(y/12)*(cols*75+1)+x/12]==float(after),"Incorrect far shore elevation");
             ++coarse;
         }
     }
-    for(int k=0;k<80;++k){
+    for(int k=0;k<cols*8;++k){
         if(pages[k].empty())continue;
-        const auto h=ground.region(115+k%10,21+k/10,1,1);
+        const auto h=ground.region(origin+k%cols,21+k/cols,1,1);
         for(auto probe:pages[k])require(h[probe.address]==probe.value,"Incorrect near shore elevation");
     }
     require(file.peek()==std::char_traits<char>::eof() && coarse,"Missing coarse grades");
@@ -618,8 +646,10 @@ void objects(const std::string& root){
 }
 
 int main(int argc,char** argv){
-    if(argc!=2)return 2;
+    if(argc!=2 && !(argc==3 && std::string(argv[2])=="--extent"))return 2;
     try {
+        extent(argv[1]);
+        if(argc==3)return 0;
         shore_grades(argv[1]);
         water(argv[1]);
         islands(argv[1]);
