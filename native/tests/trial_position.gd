@@ -115,6 +115,30 @@ func slide(side:bool,object:bool)->void:
     var solved:Dictionary=JSON.parse_string(sim.exchange(JSON.stringify({"op":"trial_path","config":launched})))
     check(solved==page.path,"launch and preview diverged")
 
+func zoom_check(preset:int)->void:
+    page._apply(preset)
+    await process_frame
+    var cam:=page.studio.camera
+    var initial_size:=cam.size
+    var point:=page.preview.size*Vector2(.36,.62)
+    var anchor:=cam.project_position(point*Vector2(page.studio.size)/page.preview.size,cam.near+1.)
+    var saved:=page.conditions()
+    var wheel:=InputEventMouseButton.new()
+    wheel.button_index=MOUSE_BUTTON_WHEEL_UP
+    wheel.position=point
+    wheel.pressed=true
+    for i in 4:page._preview_input(wheel)
+    for i in 2:await process_frame
+    check(cam.size<initial_size*.5,"wheel did not zoom "+str(preset))
+    check(page._screen(anchor).distance_to(point)<.6,"zoom centre drift "+str(preset))
+    check(page.scale_metres>0. and absf(page.scale_pixels*cam.size/page.preview.size.y-page.scale_metres)<.0001,
+        "invalid scale "+str(preset))
+    wheel.button_index=MOUSE_BUTTON_LEFT
+    wheel.double_click=true
+    page._preview_input(wheel)
+    check(is_equal_approx(cam.size,initial_size) and page.view_offset==Vector2.ZERO,"double click did not restore")
+    check(page.conditions()==saved,"camera changed scenario")
+
 func run()->void:
     sim=ClassDB.instantiate("FlightRuntime")
     var path:=ProjectSettings.globalize_path(DATA)
@@ -132,6 +156,7 @@ func run()->void:
     var cfg:={"aircraft":"B737-800","runway":0,"loadout":3,"testFuel":75.,"trialSpeed":.25,"hour":12.}
     var models:Array=info.aircraft.map(func(r):return r.id).filter(func(id):return id!="F-5E" and ResourceLoader.exists("res://generated/"+id+".scn"))
     page.setup(cfg,models,fields,profiles,false)
+    for i in [7,23,5]:await zoom_check(i)
     page._apply(23)
     await process_frame
     for key in [KEY_BACKSPACE,KEY_DELETE]:

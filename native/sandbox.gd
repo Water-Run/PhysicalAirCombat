@@ -154,6 +154,13 @@ var path:Dictionary={}
 var run_in:Button
 var rehearsal:=true
 var scrub:HSlider
+var view_zoom:=1.
+var view_offset:=Vector2.ZERO
+var panning:=false
+var fit_pose:=Transform3D.IDENTITY
+var fit_height:=1.
+var scale_metres:=1.
+var scale_pixels:=0.
 var readout:Label
 var side_view:=false
 var relative_marker:=Vector3.ZERO
@@ -500,6 +507,7 @@ func _build()->void:
     other=null
     other_id=""
     scrub=null
+    _reset_frame()
     run_in=null
     path.clear()
     panel=Control.new()
@@ -545,13 +553,16 @@ func _build()->void:
     preview.set_meta("overlay",reticle)
     summary=C.label(panel,"",35.,size.y-104.,left-72.,34.,18,C.PALE,2)
     C.label(panel,"点选机身或橙圈后方向键微调 0.1 m，Shift 细调 0.01 m。拖箭头改航向。" if draft.testPair else "点选橙圈后用方向键微调，Shift 细调。拖来弹或虚线改距离和角度。" if draft.sandbox>1 else "按 Esc 重试或查看回放。图中显示初始姿态，损伤和飞行结果由仿真计算。",35.,size.y-66.,left-72.,35.,15,C.MUTED)
+    preview.focus_mode=Control.FOCUS_CLICK
+    preview.gui_input.connect(_preview_input)
+    preview.mouse_filter=Control.MOUSE_FILTER_STOP
+    preview.mouse_force_pass_scroll_events=false
+    preview.clip_contents=true
     if draft.testPair or draft.sandbox>1:
-        preview.focus_mode=Control.FOCUS_CLICK
-        preview.gui_input.connect(_preview_input)
-        preview.mouse_filter=Control.MOUSE_FILTER_STOP
         var change:=C.button(preview,"侧视",preview.size.x-84.,9.,74.,32.,Callable(),"dark","",15)
         change.pressed.connect(func():
             side_view=not side_view
+            _reset_frame()
             change.text="俯视" if side_view else "侧视"
             _place_pair())
         if draft.sandbox>1:
@@ -753,6 +764,7 @@ func _refresh()->void:
         var distance:=_extent(draft.aircraft)*2.
         studio.camera.look_at_from_position(centre+Vector3.RIGHT*distance,centre,Vector3.UP)
         studio.camera.set_orthogonal(y_scale,.03,distance*2.)
+        _capture_fit()
         _redraw()
     preview.visible=issue.is_empty()
     panel.get_node("LaunchTrial").disabled=not issue.is_empty()
@@ -813,6 +825,54 @@ func _pose_peer(peer:RIG)->void:
     peer.pose(pose,0.)
     peer.basis=RIG.orientation([pose.angles[0],pose.angles[1],pose.angles[2]-initial.own.angles[2]])
 
+func _reset_frame()->void:
+    panning=false
+    view_zoom=1.
+    view_offset=Vector2.ZERO
+
+func _capture_fit()->void:
+    fit_pose=studio.camera.transform
+    fit_height=studio.camera.size
+    _apply_frame()
+
+func _apply_frame()->void:
+    # Distances are in the orthographic camera plane at unit zoom.
+    # Refit on time changes without losing the operator's inspection area.
+    var basis:=fit_pose.basis
+    var metres:=fit_height/maxf(1.,preview.size.y)
+    var pose:=fit_pose
+    pose.origin+=(basis.x*view_offset.x-basis.y*view_offset.y)*metres
+    studio.camera.transform=pose
+    studio.camera.size=fit_height/view_zoom
+
+func _zoom_at(point:Vector2,factor:float)->void:
+    var old:=view_zoom
+    view_zoom=clampf(old*factor,.25,48.)
+    view_offset+=(point-preview.size*.5)*(1./old-1./view_zoom)
+    _apply_frame()
+    _redraw()
+
+func _ruler(overlay:Control)->void:
+    if initial.is_empty() or studio.camera.size<=0.:return
+    var pixels_per_m:=preview.size.y/studio.camera.size
+    var goal:=minf(125.,preview.size.x*.22)/pixels_per_m
+    var decade:=pow(10.,floorf(log(goal)/log(10.)))
+    scale_metres=decade*(5. if goal>=5.*decade else 2. if goal>=2.*decade else 1.)
+    scale_pixels=scale_metres*pixels_per_m
+    var y:=overlay.size.y-(55. if is_instance_valid(scrub) else 16.)
+    var a:=Vector2(19.,y)
+    var b:=a+Vector2(scale_pixels,0.)
+    var label:="%.0f m"%scale_metres if scale_metres>=1. else "%.0f cm"%(scale_metres*100.)
+    var ink:=C.INK
+    var font:=C.font(2)
+    var room:=maxf(scale_pixels,font.get_string_size(label,HORIZONTAL_ALIGNMENT_LEFT,-1,14).x)
+    overlay.draw_rect(Rect2(11.,y-34.,room+16.,42.),Color(C.CANVAS,.88))
+    overlay.draw_string(font,a-Vector2(0.,12.),label,HORIZONTAL_ALIGNMENT_LEFT,-1,14,ink)
+    overlay.draw_line(a,b,ink,2.)
+    for i in 3:
+        var at:=a.lerp(b,i*.5)
+        overlay.draw_line(at,at-Vector2(0.,4. if i==1 else 7.),ink,2.)
+
 func _redraw()->void:
     studio.camera.force_update_transform()
     studio.render_target_update_mode=SubViewport.UPDATE_ONCE
@@ -851,6 +911,7 @@ func _place_pair()->void:
     if drag_state.is_empty():
         studio.camera.look_at_from_position(centre+(Vector3.RIGHT if side_view else Vector3.UP)*height,centre,Vector3.UP if side_view else Vector3.LEFT)
         studio.camera.set_orthogonal(extent,.03,height*2.)
+        _capture_fit()
     var status:=tr("无接触预演") if path.get("rehearsed",false) else tr("匀速预览")
     readout.text=status+"   %.2f / %.2f s"%[scrub.value*path.duration,path.duration]
     readout.add_theme_font_size_override("font_size",_fit_line(readout.text,readout.size.x-3.))
@@ -898,18 +959,20 @@ func _plot()->void:
     var w:=preview.size.x
     var h:=preview.size.y
     preview.draw_rect(Rect2(0.,0.,w,h),C.CANVAS)
-    var centre:=Vector2(.5*w,.5*h) if is_instance_valid(scrub) else _screen(Vector3.ZERO)
+    var centre:=_screen(Vector3.ZERO)
     if initial.is_empty():return
     var scale:=h/studio.camera.size
     var unit:=scale
     while unit<18.:unit*=2.
     while unit>76.:unit*=.5
-    for j in range(-int(w/unit),int(w/unit)+1):
-        var a:=centre.x+j*unit
-        if a>0. and a<w:preview.draw_line(Vector2(a,0),Vector2(a,h),C.GRID)
-    for j in range(-int(h/unit),int(h/unit)+1):
-        var a:=centre.y+j*unit
-        if a>0. and a<h:preview.draw_line(Vector2(0,a),Vector2(w,a),C.GRID)
+    var dx:=fposmod(centre.x,unit)
+    var dy:=fposmod(centre.y,unit)
+    for j in ceili(w/unit):
+        var a:=dx+j*unit
+        preview.draw_line(Vector2(a,0),Vector2(a,h),C.GRID)
+    for j in ceili(h/unit):
+        var a:=dy+j*unit
+        preview.draw_line(Vector2(0,a),Vector2(w,a),C.GRID)
     if not is_instance_valid(scrub):
         var angle:=asin(clampf(draft.testSink/draft.testSpeed,-1.,1.))
         var slope:=Vector2(cos(angle),sin(angle))
@@ -929,6 +992,7 @@ func _screen(p:Vector3)->Vector2:
     return studio.camera.unproject_position(p)*preview.size/Vector2(studio.size)
 
 func _overlay(target:Control)->void:
+    _ruler(target)
     if not is_instance_valid(scrub) or not path.get("ok",false) or not is_instance_valid(other):return
     var color:=C.TRAJECTORY
     var p:=_screen(other.position)
@@ -1085,6 +1149,35 @@ func _finish_shift()->void:
     _refresh()
 
 func _preview_input(event:InputEvent)->void:
+    if event is InputEventMouseButton and drag_state.is_empty():
+        if event.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+            if event.pressed:
+                var sign_:=1. if event.button_index==MOUSE_BUTTON_WHEEL_UP else -1.
+                _zoom_at(event.position,pow(1.2,sign_*(event.factor if event.factor>0. else 1.)))
+            preview.accept_event()
+            return
+        if event.button_index==MOUSE_BUTTON_RIGHT:
+            panning=event.pressed
+            preview.mouse_default_cursor_shape=Control.CURSOR_DRAG if panning else Control.CURSOR_ARROW
+            preview.accept_event()
+            return
+        if event.pressed and event.double_click and event.button_index==MOUSE_BUTTON_LEFT:
+            _reset_frame()
+            _apply_frame()
+            _redraw()
+            preview.accept_event()
+            return
+    if panning and event is InputEventMouseMotion:
+        view_offset-=event.relative/view_zoom
+        _apply_frame()
+        _redraw()
+        preview.accept_event()
+        return
+    if event is InputEventMagnifyGesture and drag_state.is_empty():
+        _zoom_at(event.position,event.factor)
+        preview.accept_event()
+        return
+    if not is_instance_valid(scrub):return
     if event is InputEventKey and event.pressed and position_selected and drag_state.is_empty() and path.get("ok",false):
         var step:=.01 if event.shift_pressed else 1. if event.ctrl_pressed else .1
         var delta:=Vector3.ZERO
