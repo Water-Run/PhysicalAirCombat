@@ -29,7 +29,7 @@ MAX_BATCH = 64
 # Settings that are safe to include in the room welcome and audit log.
 # Personal settings, connection details and LLM profiles are not missions.
 MISSION_KEYS = frozenset("""
-    aircraft runway scenario weather loadout stations centerTank wingTanks externalFuel fuel assist assistLevel hour seed weatherSeed
+    aircraft runway scenario weather loadout livery stations centerTank wingTanks externalFuel fuel assist assistLevel hour seed weatherSeed
     players opponent wingman opposingWingman cover rain humidity temperature wind_north wind_east
     pressure pressure_msl pilotTolerance initialHealth wearMode lifeHours environmentRate reliability
     day date physicsHz sandbox testHeight testSpeed testSink testBank testPitch testOffset testVertical
@@ -51,6 +51,8 @@ class Client:
     last_event: int = -1
     expiry: int | None = None
     subscribed: bool = True
+    paint_model: str = ""
+    livery: int = 0
     inbox: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(maxsize=1))
 
 
@@ -138,6 +140,12 @@ class Room:
         if not isinstance(name,str) or not name.isprintable() or not 0<len(name)<=40:
             raise Rejected("invalid display name")
         client=Client(role,slot,name,grant=role,subscribed=request.get("stream",True) is True)
+        if role=="pilot" and "livery" in request:
+            code=request.get("paint_model")
+            if not isinstance(code,str) or code not in self.piloted:
+                raise Rejected("unknown livery aircraft")
+            client.paint_model=code
+            client.livery=checked_index(request["livery"],5)
         if role in ("pilot","agent"):
             self.acquire(client,slot)
         self.clients.add(client)
@@ -191,6 +199,11 @@ class Room:
         slot=checked_index(client.slot,self.total)
         since=max(0,min(self.tick,client.last_event+1))
         frame=self.sim.request("observe",slot=slot,director=client.role=="director",since=since)
+        # Send only the public paint ID. Never accept an asset name or path.
+        for plane in [frame["own"], *frame.get("peers",[])]:
+            pilot=self.owners.get(plane["slot"])
+            if pilot is not None and pilot.role=="pilot" and pilot.paint_model==plane["id"]:
+                plane["livery"]=pilot.livery
         client.last_event=self.tick-1
         frame.update(op="snapshot",generation=self.generation,paused=self.paused,
                      controlled=self.owners.get(slot) is client, role=client.role,

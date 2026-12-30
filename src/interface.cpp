@@ -54,6 +54,7 @@ Mission parse_mission(const json& j) {
     if(j.contains("cover"))m.cover=scalar(j.at("cover"),0.,1.);
     m.runway=optional_index(j,"runway",0,int(runways().size())-1);
     m.loadout=optional_index(j,"loadout",0,3);
+    m.livery=optional_index(j,"livery",0,4);
     m.opponent_loadout=optional_index(j,"opponentLoadout",0,3);
     m.players=optional_index(j,"players",1,8);
     auto& test=m.test;
@@ -882,6 +883,7 @@ void flight_readings(json& frame,World& w,int id){
 }
 void flight_visuals(json& frame,World& w,int id,bool remote){
     frame["own"]=pose(w.at(id),true,remote);
+    if(id==0 && w.mission.livery)frame["own"]["livery"]=w.mission.livery;
     if(!w.wake.parcels.empty()){
         auto& plumes=frame["plumes"]=json::array();
         for(const auto& gas:w.wake.parcels){
@@ -924,6 +926,7 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
     for(const auto& other:w.slots){
         if(other->id==a.id || !can_see(other->geo()))continue;
         json entry=pose(*other,director || Vec::between(a.geo(),other->geo()).squared()<2500.*2500.,remote);
+        if(other->id==0 && w.mission.livery)entry["livery"]=w.mission.livery;
         if(director)entry["state"]=instruments(*other);
         peers.push_back(std::move(entry));
     }

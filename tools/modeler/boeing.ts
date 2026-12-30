@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// Original Boeing 737-800 AI exterior from public Boeing Airport Planning
+// Original Boeing 737-800 exterior from public Boeing Airport Planning
 // Manual dimensions: length 39.47 m, fuselage 3.76 x 4.01 m, span 35.79 m
 // with 2.45 m blended winglets, height 12.55 m, 25 deg quarter-chord sweep,
 // 5 deg dihedral, CFM56-7B flattened-bottom nacelles, 3 flap track fairings
@@ -27,8 +27,11 @@ const names=["centre barrel","forward barrel","rear deck","left root","right roo
 // Fitted to Boeing D6-58325-7 Rev C, sheet 2-14. Reference is the
 // extended nose axle, 4.09 m behind the nose. All three views use the
 // same scale. The APU end lies forward of the rudder trailing edge.
-const noseTip=spec.contact_m[1]-4.09;
 const fuselage=shape.barrel as Station[];
+// A derived axle offset can round a few ulps past the first section.
+// Use the station itself for slicing, then check the axle separately.
+const noseTip=fuselage[0][0];
+if(Math.abs(spec.contact_m[1]-noseTip-4.09)>1.e-5)throw Error("737-800 nose datum");
 const limits:[number,number]=[noseTip,noseTip+spec.length_m];
 const [foreSeam,aftSeam]=shape.seams;
 const ribs=smoothLoft(fuselage,4);
@@ -55,6 +58,44 @@ function shoulderY(x:number,z:number):number{
   const curve=u*u*u*a+3*u*u*t*(a+.18)+3*u*t*t*(b-.278)+t*t*t*b;
   const crown=curve-(.107-.087*v*v)*Math.sin(Math.PI*t);
   return Math.min(crown,b737SkinY(x,z));
+}
+
+// Fair the fixed fin into the curved afterbody. Both ends of each
+// transverse section are captured by the two parent surfaces. Keep the
+// skirt entirely inboard of the trimmable stabilizer's root bearing.
+function finFillet(base:T.Group,paint:T.Material){
+  const bracket=group(base,"dorsal fillet");
+  const fin=(z:number,y:number)=>{
+    const [,le,te,,thick]=station(shape.fin as Station[],y);
+    const u=clamp((z-le)/(te-le));
+    return thick*(.012+1.49*Math.sqrt(u)-.63*u-1.758*u**2+1.421*u**3-.5075*u**4);
+  };
+  for(const side of [-1,1]){
+    const xyz:number[]=[],uv:number[]=[],idx:number[]=[];
+    for(let i=0;i<=118;i++){
+      const z=lerp(12.413,18.924,i/118);
+      const [,width,bot,top,,k]=station(ribs,z);
+      const roof=(x:number)=>(bot+top)*.5+(top-bot)*.5*Math.pow(1.-Math.pow(clamp(x/width),2/k),.5*k);
+      const fade=.05+.95*T.MathUtils.smoothstep(z,12.413,13.93)*(1.-T.MathUtils.smoothstep(z,18.3,18.924));
+      let meet=top;
+      for(let j=0;j<4;j++)meet=roof(fin(z,meet));
+      const peak=meet+.172*fade;
+      const x0=fin(z,peak)-.016,x1=Math.min(.574,fin(z,meet)+.163*fade);
+      for(let j=0;j<=12;j++){
+        const t=j/12;
+        const x=x0+(x1-x0)*t*t;
+        const y=roof(x)+(peak-roof(x0))*(1.-t)**2-.012*t*t;
+        xyz.push(x*side,y,z);
+        uv.push((z-10.94)/9.91,Math.max(.006,(y-1.68)/7.85));
+        if(i&&j){
+          const n=i*13+j;
+          if(side>0)idx.push(n-14,n-1,n,n-14,n,n-13);
+          else idx.push(n-14,n,n-1,n-14,n-13,n);
+        }
+      }
+    }
+    mesh(bracket,surface(xyz,uv,idx),paint);
+  }
 }
 
 function dualWheel(parent:T.Object3D,p:Paints<any>,r:number,t:number,spacing:number){
@@ -124,11 +165,16 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
   const [dx,heightAtPin,dz]=hinge;
   const dSide=nose?1:-side;
   const panelY=nose?b737SkinY:shoulderY;
-  const dy=nose?heightAtPin:Math.min(...Array.from({length:43},(_,j)=>
-    panelY(dx,dz+doorLen*(j/42-.5))))-.018;
+  const front=dz-doorLen*.5+.012,back=dz+doorLen*.5-.012;
+  const slope=nose?(panelY(dx,back)-panelY(dx,front))/(back-front):0.;
+  const axis=new T.Vector3(0,slope,1).normalize();
+  const low=Math.min(...Array.from({length:43},(_,j)=>{
+    const t=doorLen*(j/42-.5);
+    return panelY(dx,dz+t)-slope*t;
+  }));
+  const dy=nose?Math.min(heightAtPin,low-.014):low-.018;
   const door=group(parent,"hinged door",[dx,dy,dz]);
   const start=dx+dSide*.006,finish=dx+dSide*(doorW-.006);
-  const front=dz-doorLen*.5+.012,back=dz+doorLen*.5-.012;
   contourPanel(door,p.covers[nose?0:1],p.strut,[dx,dy,dz],start,finish,front,back,panelY,.018,nose?24:84,42);
   if(!nose){
     // The recess must open outboard for the axle to pass. The narrow
@@ -148,7 +194,39 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
   if(opposite){
     opposite.userData.side=1;
     door.userData.side=-1;
-    contourPanel(opposite,p.covers[0],p.strut,[-dx,dy,dz],-start,-finish,front,back,panelY,.018,24,42);
+    // The starboard panel opens towards the opposite observer. Rotate
+    // the serial-number chart so both sides read from left to right.
+    contourPanel(opposite,p.covers[0],p.strut,[-dx,dy,dz],-start,-finish,front,back,panelY,.018,24,42,
+      undefined,(x,z)=>[(-start-x)/(finish-start),(back-z)/(back-front)]);
+    const well=group(parent,"nose wheel well");
+    for(const gate of [door,opposite]){
+      const x=gate.position.x,side=gate.userData.side;
+      gate.userData.motion={closed_y:dy,door_axis:axis.toArray(),unseat_m:0.,
+        open_rad:Math.abs(angle)*Math.PI/180,door_sign:-side};
+      const pin=(t:number):V=>[x,dy+slope*t,dz+t];
+      const joint=(t:number):V=>[0,slope*t,t];
+      for(const t of [-.811,-.163,.563,.861]){
+        rod(well,p.chrome,pin(t-.082),pin(t+.082),.007,.007,14);
+        for(const sign of [-1,1]){
+          const u=t+sign*.056;
+          const a:V=[x+side*.041,panelY(x+side*.041,dz+u)+.014,dz+u];
+          rod(well,p.strut,pin(u-.012),pin(u+.012),.013,.013,14);
+          rod(well,p.steel,pin(u),a,.009,.016,10);
+          rod(gate,p.strut,joint(t+sign*.015),
+            [-side*.069,panelY(x-side*.069,dz+t+sign*.019)-dy+.008,t+sign*.019],.01,.011,10);
+        }
+        rod(gate,p.darkMetal,joint(t-.033),joint(t+.033),.013,.013,16);
+      }
+      // Line the wedge between the straight journal and the curved
+      // pressure barrel. The lining stays on the airframe when opening.
+      for(let j=0;j<48;j++){
+        const edge=(u:number,top:boolean):V=>{
+          const z=lerp(front,back,u/48);
+          return [x+side*.015,top?panelY(x,z)+.016:dy+slope*(z-dz)+.004,z];
+        };
+        quad(well,p.belly,[edge(j,false),edge(j+1,false),edge(j+1,true),edge(j,true)]);
+      }
+    }
   }
   return s=>{
     const lift=1-T.MathUtils.smoothstep(s.gear,.105,.901);
@@ -156,8 +234,8 @@ function airlinerGear(parent:T.Group,p:Paints<any>,index:number,pos:V,height:num
     swing.visible=true;
     swing.rotation.x=lift*T.MathUtils.degToRad(leg.retract.pitch_deg);
     swing.rotation.z=lift*T.MathUtils.degToRad(leg.retract.roll_deg);
-    door.rotation.z=T.MathUtils.degToRad(angle)*open;
-    if(opposite)opposite.rotation.z=-door.rotation.z;
+    door.setRotationFromAxisAngle(axis,T.MathUtils.degToRad(angle)*open);
+    if(opposite)opposite.setRotationFromAxisAngle(axis,-T.MathUtils.degToRad(angle)*open);
     const shortening=leg.retract.shorten_m*T.MathUtils.smoothstep(lift,.055,.875);
     oleo.position.y=-l+clamp(s.compression[index]+shortening,0,l*.54);
     oleo.rotation.y=nose?-(s.noseSteer??s.steer*.52*(1-lift)):0;
@@ -195,16 +273,31 @@ export class Boeing {
     const [center,fore,aft]=this.parts,p=this.paint;
     const arc:[number,number]=[-Math.PI,Math.PI];
     const skin=(lo:number,hi:number)=>ribs.filter(r=>r[0]>=lo && r[0]<=hi);
-    const radome=color("#e0e5e7",.42,.10),enamel=color("#bac5cf",.36,.28);
-    const joint=-16.66,endDeck=-14.745;
+    const radome=p.body.clone(),enamel=color("#bac5cf",.36,.28);
+    radome.roughness=.432;radome.metalness=.09;radome.color.set("#fcfcfb");
+    const joint=-16.92,windshield=-16.66,endDeck=-14.745;
     const rim=station(ribs,endDeck);
-    loft(fore,radome,skin(noseTip,joint),96,arc,[0,0,0],limits);
+    const nose=group(fore,"radome shell");
+    loft(nose,radome,skin(noseTip,joint),96,arc,[0,0,0],limits);
+    // Close the pole without relying on a zero-area loft row.
+    const pole=station(ribs,noseTip);
+    const cap=disc(nose,radome,[0,(pole[2]+pole[3])*.5,noseTip],1.,96);
+    const tipUV=cap.geometry.attributes.uv;
+    for(let i=0;i<tipUV.count;i++)tipUV.setXY(i,.0003,.25);
+    cap.scale.set(pole[1],(pole[3]-pole[2])*.5,1.);
+    cap.rotation.y=Math.PI;
+    loft(fore,p.body,skin(joint,windshield),96,arc,[0,0,0],limits);
     // Lower half includes the forward portion of the actual nose-wheel
     // aperture. Only the upper half is replaced by the flight-deck shell.
-    const chin=loft(fore,p.plain,[...skin(joint,-14.91),rim],48,[Math.PI*.5,Math.PI*1.5]);
+    const chin=loft(fore,p.body,[...skin(windshield,-14.91),rim],48,
+      [Math.PI*.5,Math.PI*1.5],[0,0,0],limits);
+    // Continue the wrapped fuselage chart across the split at the
+    // belly. The two sides of the UV seam must keep their orientation.
+    const uv=chin.geometry.attributes.uv;
+    for(let i=0;i<uv.count;i++)uv.setY(i,uv.getY(i)*.5-.25);
     openWell(chin,[[-.421,-2.30,-15.423],[.421,-1.05,-13.333]],true);
     const fSkin=loft(fore,p.body,[rim,...skin(-14.39,foreSeam)],96,arc,[0,0,0],limits);
-    boeingShell(fore,p,joint,endDeck);
+    boeingShell(fore,p,windshield,endDeck);
     const cSkin=loft(center,p.body,skin(foreSeam,aftSeam),96,arc,[0,0,0],limits);
     const aftSkin=loft(aft,p.body,skin(aftSeam,20.20),96,arc,[0,0,0],limits);
     const windows:Window[]=[];
@@ -214,12 +307,12 @@ export class Boeing {
       return Math.acos(Math.sign(t)*Math.pow(Math.abs(t),1/r[5]));
     };
     const rad=group(fore,"radome joint");
-    hoop(rad,p.steel,station(ribs,joint),.006,-Math.PI,Math.PI,96);
+    hoop(rad,p.frame,station(ribs,joint),.0035,-Math.PI,Math.PI,96);
     for(const side of [-1,1]){
       for(const a of [.50,1.13,1.65,2.24]){
         const points:V[]=[];
-        for(let i=0;i<=12;i++)points.push(surfaceAt(lerp(-17.655,joint-.09,i/12),side*a));
-        line(rad,enamel,points,.007,6,1);
+        for(let i=0;i<=20;i++)points.push(surfaceAt(lerp(-17.67,joint-.053,i/20),side*a));
+        line(rad,enamel,points,.003,6,1);
       }
       for(const y of [-.29,-.57]){
         const base=surfaceAt(-16.14,side*angle(-16.14,y));
@@ -251,13 +344,28 @@ export class Boeing {
           const q=surfaceAt(z+u,side*angle(z+u,y));
           q[0]+=side*.004;return q;
         };
+        // Long straight edges in side elevation are curved in space.
+        // Sample those edges as well as the corner radii. A uniformly
+        // stepped superellipse skipped most of the door jamb.
         const trim:V[]=[];
-        for(let j=0;j<=48;j++){
-          const a=j*tau/48;
-          const round=(n:number)=>Math.sign(n)*Math.pow(Math.abs(n),.24);
-          trim.push(at(width*.5*round(Math.cos(a)),(bottom+top)*.5+(top-bottom)*.5*round(Math.sin(a))));
+        const r=exit?.075:.131;
+        const uv=(a:number):[number,number]=>[Math.cos(a),Math.sin(a)];
+        for(let j=0;j<4;j++){
+          const [u,v]=uv((j+.5)*Math.PI*.5);
+          const cx=Math.sign(u)*(width*.5-r),cy=v>0?top-r:bottom+r;
+          for(let k=0;k<7;k++){
+            const [x,y]=uv((j+k/7)*Math.PI*.5);
+            trim.push(at(cx+x*r,cy+y*r));
+          }
+          const [x,y]=uv((j+1)*Math.PI*.5);
+          const steps=j%2===0?10:24;
+          for(let k=0;k<steps;k++){
+            const t=k/steps;
+            trim.push(at(lerp(cx,j%2?cx:-cx,t)+x*r,lerp(cy,j%2?top+bottom-cy:cy,t)+y*r));
+          }
         }
-        line(door,p.frame,trim,exit?.009:.014,8,1);
+        trim.push(trim[0]);
+        line(door,p.frame,trim,exit?.006:.008,8,1);
         aperture(z,.602,exit?.091:.073,exit?.131:.078,.94);
         const handle=at(-.083,.278);
         bulb(door,p.frame,handle,[.019,.035,.116],12);
@@ -266,7 +374,7 @@ export class Boeing {
           const sill:V[]=[];
           for(let j=0;j<=8;j++)sill.push(at(width*(j/8-.5),bottom-.036));
           line(door,p.darkMetal,sill,.021);
-          for(const y of [-.266,.778])rod(door,enamel,at(width*.5-.052,y),at(width*.5+.089,y),.018);
+          for(const y of [-.266,.778])rod(door,enamel,at(width*.5-.052,y),at(width*.5+.067,y),.011);
         }
       };
       entry(-12.746,-.673,1.183,side<0?.835:.775);
@@ -396,7 +504,20 @@ export class Boeing {
       const binWidth=i==0?1.332:.91;
       // Locally raise the floor structure over the wheel crown.
       // Preserve the cabin datum, seats and the neighbouring frames.
-      const floor=(a:number,b:number,y:number)=>box(cabin,p.frame,[0,y,(a+b)*.5],[2*width,.09,b-a]);
+      const floor=(a:number,b:number,y:number)=>{
+        // The aft pressure barrel turns upward beneath the last door.
+        // Clip each corner to the host section at its actual height.
+        const panel=box(cabin,p.frame,[0,y,(a+b)*.5],[2*width,.09,b-a]);
+        const pos=panel.geometry.attributes.position;
+        for(let k=0;k<pos.count;k++){
+          const z=panel.position.z+pos.getZ(k),h=cabin.position.y+panel.position.y+pos.getY(k);
+          const [,w,lo,hi,,power]=station(ribs,z);
+          const dy=Math.abs((2*h-lo-hi)/(hi-lo));
+          const limit=w*Math.pow(1.-Math.pow(dy,2/power),power*.5)-.036;
+          pos.setX(k,clamp(pos.getX(k),-limit,limit));
+        }
+        panel.geometry.computeVertexNormals();
+      };
       if(i===0){
         floor(z0,1.19,-.46);
         floor(1.19,2.56,-.377);
@@ -643,6 +764,7 @@ export class Boeing {
         uv.setXY(k,(position.getZ(k)+shift.z-10.94)/9.91,(position.getY(k)+shift.y-1.68)/7.85);
     });
     const axis=new T.Vector3(...rudder.userData.axis);
+    finFillet(base,p.fins[0]);
     this.animate.push(s=>{rudder.setRotationFromAxisAngle(axis,.35*s.yaw);});
     const beacon=bulb(base,p.light,[0,9.466,20.52],[.09,.08,.18],10);beacon.userData.live=true;
     fitElevators(this.parts,{silver:p.tail,bare:p.tail,trim:p.steel},shape,this.animate,
@@ -687,10 +809,10 @@ export function boeingShell(deck:T.Group,p:Paints<"B737-800">,start:number,end:n
     // hiding underneath the glass. Keep the seam on the plane of symmetry.
     for(const side of [-1,1]){
       const atEnd=(angle:number)=>sectionPoint(rim,side*angle);
-      const sill:V[]=[[0,.448,-16.566],[side*.783,.321,-16.082],
-                      [side*1.046,.163,-15.606],atEnd(1.151)];
-      const brow:V[]=[[0,.842,-16.131],[side*.689,.831,-15.766],
-                      [side*.951,.846,-15.334],atEnd(.86)];
+      const sill:V[]=[[0,.414,-16.596],[side*.779,.337,-16.082],
+                      [side*1.017,.192,-15.616],atEnd(1.173)];
+      const brow:V[]=[[0,.81,-16.144],[side*.672,.79,-15.802],
+                      [side*.919,.753,-15.401],atEnd(.882)];
       const arc=(z:number,angle:number)=>sectionPoint(station(ribs,z),side*angle);
       const mix=(a:V,b:V,u:number):V=>[lerp(a[0],b[0],u),lerp(a[1],b[1],u),lerp(a[2],b[2],u)];
       // Sample a continuous upper or lower stringer and ease its offsets
@@ -720,12 +842,12 @@ export function boeingShell(deck:T.Group,p:Paints<"B737-800">,start:number,end:n
             }
           }
         }
-        mesh(deck,surface(pos,uv,idx),p.plain);
+        mesh(deck,surface(pos,uv,idx),internal?p.plain:p.body);
       }
       // Blend the straight rear edge of No. 3 with the round pressure shell.
       for(let k=0;k<10;k++){
         const u=k/10,v=(k+1)/10;
-        quad(frames,enamel,[atEnd(lerp(1.151,.86,u)),atEnd(lerp(1.151,.86,v)),
+        quad(frames,enamel,[atEnd(lerp(1.173,.882,u)),atEnd(lerp(1.173,.882,v)),
                             mix(sill[3],brow[3],v),mix(sill[3],brow[3],u)]);
       }
       for(let n=0;n<3;++n){
@@ -761,7 +883,23 @@ export function boeingShell(deck:T.Group,p:Paints<"B737-800">,start:number,end:n
         }
         const pane=group(frames,"flat pane "+(side<0?"L":"R")+String(n+1));
         if(!forward)light.reverse();
-        quad(pane,pane_glass,[light[0],light[1],light[2],light[3]]);
+        // A pane is still flat. Round its four cut corners in the pane
+        // plane, keeping the rubber and the light opening coincident.
+        const round:V[]=[];
+        for(let i=0;i<4;i++){
+          const v=light[i];
+          const inner=(end:V)=>mix(v,end,(n===2?.06:.033)/Math.hypot(end[0]-v[0],end[1]-v[1],end[2]-v[2]));
+          const a=inner(light[(i+3)%4]),b=inner(light[(i+1)%4]);
+          for(let j=0;j<=6;j++){
+            const t=j/6;
+            const q=mix(mix(a,v,t),mix(v,b,t),t);
+            if(j)mesh(frames,surface([...v,...round.at(-1)!,...q],[0,0,0,1,1,1],[0,1,2]),seal);
+            round.push(q);
+          }
+        }
+        const triangles=round.flatMap((_,i)=>[0,i+1,(i+1)%round.length+1]);
+        mesh(pane,surface([...center.toArray(),...round.flat()],
+          [.5,.5,...round.flatMap(v=>[Math.abs(v[0]),v[1]])],triangles),pane_glass);
         if(n===0){
           const panePoint=(u:number,v:number):V=>{
             const pt=inside(mix(mix(sill[0],sill[1],u),mix(brow[0],brow[1],u),v),1.);

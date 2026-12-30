@@ -46,7 +46,7 @@ var meter:=preload("res://store_meter.gd").new()
 var data_root:=""
 var selection:={"aircraft":HOME.DEFAULT_AIRCRAFT,"runway":0,"scenario":0,"weather":1,"loadout":0,"fuel":.75,
     "assist":true,"hour":16.5,"seed":20,"players":1,"wingman":"F-5A","opponent":"MiG-29A","opponentLoadout":0}
-var default_options:={"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
+var default_options:={"liveries":{},"volume":.75,"ui_gain":.50,"bgm":.25,"fov":64.,"resolution":1.,"quality":2,"head_motion":true,
     "military_icons":0,"flight_pins":"","frame_limit":0,"vsync":false,"taa":true,"touch":false,"gyro":false,"axes":false,"view":0,"scene_location":0,"scene_weather":0,"scene_hour":0,
     "all_vision":false,"view_strip":0,"palette":2,"accent":0,"backdrop":0,"units":0,"naming":2,"localized_names":true,"language":"system","local_place_names":false,"domestic_aliases":true,"external_cabin":false,"mirror":true,"live_weather":true,"observe_attached":false,"observe_objects":true,
     "observe_fragments":false,"photo":false,"labels":false,"edges":false,"edge_detail":true,
@@ -677,6 +677,7 @@ func _preview(model:String,view:int,prepared:=false) -> void:
     run_config=_normalize(selection)
     if model!=selection.aircraft:HOME.FIT.clear(run_config)
     run_config.aircraft=model
+    run_config.livery=preload("res://liveries.gd").active(model,preferences)
     if int(run_config.scenario)==6 and run_config.loadout==0:run_config.loadout=2
     run_config.scenario=0
     if home.section!=0:
@@ -750,6 +751,7 @@ func _recenter_display()->void:
 
 func _locate_preview()->void:
     frame.merge({"slot":0,"peers":[],"objects":[],"debris":[],"decoys":[],"events":[],"wreckage":[]},true)
+    frame.own.livery=int(run_config.get("livery",0))
     STAND_POSE.at_site(frame,preview_point,preview_ground,preview_heading)
     frame.state.canopy=frame.own.canopy
     frame.tick=int(preview_time*120.)
@@ -806,6 +808,9 @@ func _normalize(config:Dictionary)->Dictionary:
     result.erase("startPreset")
     result.erase("startPoint")
     result.physicsHz=540
+    if not config.has("livery") or config.get("aircraft",selection.aircraft)!=selection.aircraft:
+        result.livery=preload("res://liveries.gd").active(str(result.aircraft),preferences)
+    else:result.livery=int(config.livery)
     for key in ["stations","wingTanks"]:
         if result.has(key):result[key]=HOME.FIT.integers(result[key])
     for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","opponentLoadout","centerTank","sandbox","testWeapon","testRoundCount","testDirection","physicsHz"]:
@@ -1249,7 +1254,8 @@ func _process(delta:float)->void:
             elif last_mode==State.REMOTE:_remote(delta)
 
 func _connection(url:String,key:String,role:String,seat:int,callsign:String)->void:
-    if room.enter(url,key,role,seat,callsign)!=OK:
+    var paint:=preload("res://liveries.gd").active(selection.aircraft,preferences)
+    if room.enter(url,key,role,seat,callsign,selection.aircraft,paint)!=OK:
         menu_audio.cue("denied")
         _notice("无法打开连接，请检查房间地址")
         return

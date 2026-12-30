@@ -18,7 +18,7 @@ var submitted_tick:=-1
 var acknowledged:=0
 var active:=false
 
-func enter(url:String,key:String,role:String,slot:int,call_sign:String)->Error:
+func enter(url:String,key:String,role:String,slot:int,call_sign:String,aircraft:="",livery:=0)->Error:
     exit_room()
     var endpoint:=url.strip_edges()
     var domain:=endpoint.get_slice("/",2)
@@ -34,6 +34,9 @@ func enter(url:String,key:String,role:String,slot:int,call_sign:String)->Error:
         peer=null
         return err
     pending={"op":"join","version":1,"key":key,"name":call_sign,"role":role,"slot":slot,"stream":true}
+    if role=="pilot" and not aircraft.is_empty() and livery>0:
+        pending.paint_model=aircraft
+        pending.livery=livery
     timeout=12.
     active=true
     return OK

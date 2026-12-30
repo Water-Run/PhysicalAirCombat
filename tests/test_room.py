@@ -10,7 +10,7 @@ from websockets.asyncio.server import serve
 from websockets.asyncio.client import connect
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"server"))
-from room import Room, Simulator, key_set
+from room import Room, Simulator, key_set, Rejected
 from main import connection
 from agent import Client,Intent
 
@@ -37,6 +37,21 @@ class RoomTests(unittest.IsolatedAsyncioTestCase):
         client=await Client.open(self.url,self.keys[role],role,slot)
         self.addAsyncCleanup(client.close)
         return client
+
+    async def test_livery_follows_authorized_seat(self):
+        self.room.start(dict(players=1,scenario=0,weather=0,aircraft="B737-800",livery=1))
+        watcher=self.room.join(dict(op="join",version=1,key=self.keys["director"],role="director",slot=0))
+        self.assertEqual(self.room.snapshot(watcher)["own"]["livery"],1)
+        pilot=self.room.join(dict(op="join",version=1,key=self.keys["pilot"],role="pilot",slot=0,
+                                  paint_model="B737-800",livery=2))
+        for client in (pilot,watcher):
+            self.assertEqual(self.room.snapshot(client)["own"]["livery"],2)
+        self.room.release(pilot)
+        self.assertEqual(self.room.snapshot(watcher)["own"]["livery"],1)
+        for bad in ("2",-1,5,True):
+            with self.assertRaises(Rejected):
+                self.room.join(dict(op="join",version=1,key=self.keys["pilot"],role="pilot",slot=0,
+                                    paint_model="B737-800",livery=bad))
 
     async def test_time_and_observation(self):
         owner=await self.join("director")

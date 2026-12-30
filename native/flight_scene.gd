@@ -215,7 +215,12 @@ func settings(preferences:Dictionary) -> void:
 func _prepare(p:Dictionary,pilot:bool=false) -> RIG:
     var index:=int(p.slot)
     if aircraft.has(index) and aircraft[index].id==p.id:
-        return aircraft[index]
+        var old:RIG=aircraft[index]
+        var selected:=int(p.get("livery",0))
+        if int(old.get_meta("requested_livery",0))!=selected:
+            old.set_livery(selected)
+            old.set_meta("requested_livery",selected)
+        return old
     if aircraft.has(index):
         aircraft[index].visible=false
         aircraft[index].queue_free()
@@ -226,6 +231,9 @@ func _prepare(p:Dictionary,pilot:bool=false) -> RIG:
     if not rig.open(p.id,pilot and ResourceLoader.exists("res://generated/"+p.id+".pit.scn")):
         rig.queue_free()
         return null
+    var selected:=int(p.get("livery",0))
+    rig.set_livery(selected)
+    rig.set_meta("requested_livery",selected)
     if quality>=2:rig.prepare_exposure(quality)
     aircraft[index]=rig
     return rig

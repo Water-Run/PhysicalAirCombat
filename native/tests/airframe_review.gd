@@ -84,6 +84,7 @@ func shot(key:String,target:Vector3,delta:Vector3,fov:=30.)->void:
         "mechanism":current.own.mechanism,"gear":current.own.gear,"canopy":current.own.canopy,
         "mounts":current.own.mounts,"actuators":stations,"servos":current.own.get("servos",[]),
         "motors":current.own.motors,"tailFlex":current.own.tailFlex,
+        "tailIncidence":current.own.get("tailIncidence",0.),
         "rails":current.own.get("rails",[]),"exposure":bay.studio.environment.tonemap_exposure}))
     logbook.flush()
     print(name," nz ",current.state.nz," gear ",current.own.gear)
@@ -198,6 +199,32 @@ func foreplane()->void:
         await shot(key+"-above",Vector3(0,.632,-3.177),Vector3(.572,3.984,-.002),38.)
         await shot(key+"-quarter",Vector3(0,.26,-.428),Vector3(9.842,4.73,14.),32.)
 
+func airliner()->void:
+    if not feed({"op":"stand","config":cfg,"steps":12}):return
+    if not carry(0.):return
+    var fin_base:=Vector3(.0,1.66,16.29)
+    var nose:=Vector3(0.,-.025,-14.92)
+    await shot("nose-side",nose,Vector3(-34.,0.,0.),-5.1)
+    await shot("nose-front",nose,Vector3(0.,0.,-34.),-5.1)
+    await shot("nose-plan",nose,Vector3(.0,34.,0.),-5.1)
+    await shot("nose-quarter",nose,Vector3(-8.6,1.97,-7.03),28.)
+    await shot("nose-lower",nose,Vector3(-5.7,-2.71,-6.53),33.)
+    await shot("windshield",nose+Vector3(-.56,.64,-.78),Vector3(-3.3,1.72,-2.65),28.)
+    await shot("fin-side",Vector3(.0,4.3,16.86),Vector3(-38.,0.,0.),-11.63)
+    await shot("fin-root",fin_base,Vector3(-16.,1.93,3.57),21.)
+    await shot("fin-aft",fin_base,Vector3(-2.39,1.864,7.271),27.)
+    await shot("whole",Vector3(.0,1.46,.0),Vector3(-48.,12.46,-48.73),24.)
+    for sample in [["level",.0,.0],["pull",.32,.0],["rudder",.0,.6]]:
+        cfg.merge({"sandbox":1,"testHeight":1550.,"testSpeed":156.,"testPitch":1.,
+            "testGear":false,"testPower":.67},true)
+        if not feed({"op":"start","config":cfg}):return
+        for t in 18:
+            if not feed({"op":"frame","steps":24,"axes":{"pitch":sample[1],"yaw":sample[2],"throttle":.67}}):return
+        refresh()
+        await shot(sample[0]+"-side",fin_base,Vector3(-33.,0.,0.),-5.8)
+        await shot(sample[0]+"-aft",fin_base,Vector3(-3.2,2.41,10.57),28.)
+        await shot(sample[0]+"-elevator",Vector3(-3.15,1.59,18.03),Vector3(-8.99,3.42,6.99),28.)
+
 func run(models:PackedStringArray)->void:
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path+"/fleet.json"))
     var runways:Array=JSON.parse_string(FileAccess.get_file_as_string(path+"/airfields.json"))
@@ -222,6 +249,7 @@ func run(models:PackedStringArray)->void:
         bay.studio.environment.tonemap_exposure=.672
         if id in ["Lightning-F6","Su-15TM"]:await interceptors()
         elif id=="J-10A":await foreplane()
+        elif id=="B737-800":await airliner()
         else:await canopy()
     logbook.close()
     bay.free()

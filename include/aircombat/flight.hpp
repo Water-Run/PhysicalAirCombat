@@ -133,6 +133,7 @@ struct Mission {
     double fuel=.75, hour=16.5;
     int physics_hz=default_physics_hz;
     int runway=0, players=1, loadout=0, opponent_loadout=0;
+    int livery=0; // Visual only. Actual textures are optional assets in the client.
     std::optional<std::array<Weapon,max_stations>> fit;
     Weapon center_tank=Weapon::none;
     std::array<Weapon,2> wing_tanks{};

@@ -36,7 +36,7 @@ import {Jet} from "./aircraft";
 import {Cockpit} from "./cockpit";
 import {parked} from "./mechanics";
 import {initialPanel} from "./state";
-import type {AircraftId,PlayerId} from "./livery";
+import {alternativePaints,type AircraftId,type PlayerId} from "./livery";
 
 const target="local/bake";
 mkdirSync(target,{recursive:true});
@@ -62,6 +62,8 @@ export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
   const mats:Record<string,unknown>[]=[];
   const materialIndex=new Map<T.Material,number>();
   const paintIndex=new Map<T.Texture,string>();
+  const liveries:Record<string,string>[]=[];
+  const painted=new Set<string>();
   const add=(array:Float32Array|Uint32Array)=>{
     const offset=bytes;
     const buf=Buffer.from(array.buffer,array.byteOffset,array.byteLength);
@@ -81,10 +83,20 @@ export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
     if(materialIndex.has(m))return materialIndex.get(m)!;
     const matId=mats.length;
     const screen=["primary","alerts","powerplant","alpha_g","rpm_pair","tape","checks"].includes(m.name);
+    const sheet=screen?"":paint(m.map);
+    if(sheet&&!painted.has(sheet)&&!key.endsWith(".pit")){
+      painted.add(sheet);
+      alternativePaints(key,m,(slot,variant)=>{
+        const replacement=paint(variant);
+        if(!replacement||sheet===replacement)return;
+        (liveries[slot-1]??={})[sheet]=replacement;
+        paintIndex.delete(variant);
+      });
+    }
     mats.push({label:m.name,color:m.color.toArray().map(compact),rough:m.roughness??.58,
       metal:m.metalness??.08,alpha:m.transparent?m.opacity:1,glass:m.transparent,
       light:m.emissive?.toArray().map(compact)??[0,0,0],
-      map:screen?"":paint(m.map),grain:m.bumpMap&&m.bumpMap!==m.map?paint(m.bumpMap):"",
+      map:sheet,grain:m.bumpMap&&m.bumpMap!==m.map?paint(m.bumpMap):"",
       flip:m.side===T.BackSide,face:m.side===T.FrontSide,
       vertex:m.vertexColors,unlit:m instanceof T.MeshBasicMaterial,
     });
@@ -146,7 +158,7 @@ export function bake(key:string,root:T.Group,parts:T.Group[],eye:number[]) {
   }
   root.updateMatrixWorld(true);
   visit(root,-1,-1);
-  const info={format:1,key,eye,nodes,materials:mats};
+  const info={format:1,key,eye,nodes,materials:mats,liveries};
   writeFileSync(target+"/"+key+".json",JSON.stringify(info));
   writeFileSync(target+"/"+key+".bin",Buffer.concat(arrays));
   console.log(key,{nodes:nodes.length,materials:mats.length,paint:paintIndex.size,verts,faces});

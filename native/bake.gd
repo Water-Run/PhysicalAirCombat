@@ -6,6 +6,7 @@ extends SceneTree
 const SKIN = preload("res://shaders/skin.gdshader")
 const GLASS = preload("res://shaders/glass.gdshader")
 const DISPLAY = preload("res://shaders/display.gdshader")
+const LIVERIES = preload("res://liveries.gd")
 
 var folder := ProjectSettings.globalize_path("res://../local/bake")
 var textures := {}
@@ -221,8 +222,56 @@ func bake_model(key: String) -> void:
         print("Baked %s   %d nodes   %d surfaces"%[key,nodes.size(),meshes])
     if not wing.is_empty() and not pit:
         _plan(key,nodes,doc.nodes)
+    if not pit and fleet.has(key) and error==OK:
+        _paint_sets(key,doc.get("liveries",[]))
     nodes[0].free()
     textures.clear()
+
+func _paint_sets(key:String,packs:Array)->void:
+    # Each native pack contains only replacement albedos for this type.
+    # The collision hull, material response and skeleton stay in its scn.
+    var titles:Array=LIVERIES.TITLES.get(key,[""])
+    if packs.size()!=titles.size()-1:
+        push_error("Incomplete livery source for "+key+"; run the model generator again")
+        failed=true
+    for slot in range(1,5):
+        var destination:=LIVERIES.path(key,slot)
+        if slot>packs.size() or slot>=titles.size():
+            if FileAccess.file_exists(destination):
+                # Remove obsolete compiler output only, including when
+                # a type returns to the original paint alone.
+                var old:Resource=load(destination)
+                if old==null or old.get_meta("model","")!=key or int(old.get_meta("slot",-1))!=slot or \
+                    DirAccess.remove_absolute(ProjectSettings.globalize_path(destination))!=OK:
+                    failed=true
+                    push_error("Cannot retire stale paint pack "+destination)
+            continue
+        var entries:Dictionary=packs[slot-1]
+        var sheets:Dictionary={}
+        for source in entries:
+            if not textures.has(source):
+                push_error("Livery does not match aircraft "+key)
+                failed=true
+                return
+            var replacement:=image(entries[source])
+            if replacement==null or replacement.get_size()!=textures[source].get_size():
+                push_error("Invalid paint sheet "+key)
+                failed=true
+                return
+            sheets["AC_"+source]=replacement
+        if sheets.is_empty():
+            push_error("Empty paint pack "+key)
+            failed=true
+            return
+        var pack:=Resource.new()
+        pack.set_meta("model",key)
+        pack.set_meta("slot",slot)
+        pack.set_meta("sheets",sheets)
+        if ResourceSaver.save(pack,destination,ResourceSaver.FLAG_COMPRESS)!=OK:
+            push_error("Cannot save paint pack "+key)
+            failed=true
+            return
+        print("Livery ",key," / ",titles[slot],"  sheets ",sheets.size())
 
 
 # Orthographic triangle coverage in the model frame. Exclude retracted

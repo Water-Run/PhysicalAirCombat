@@ -31,6 +31,9 @@ func run(subject:Node) -> void:
     if ui_routes.any(func(flag):return flag in app.arguments):
         await preload("res://tests/interface.gd").new().run(self)
         return
+    if "--livery-plan-qa" in app.arguments:
+        await _paint_check()
+        return
     if "--agent-reading-qa" in app.arguments:
         await _agent_reading()
         return
@@ -2526,4 +2529,41 @@ func _agent_reading()->void:
     await grab("agent-search",5)
     if not ensure(panel._sidebar_rows.get_child_count()>0 and panel._sidebar_rows.get_child_count()<sessions.list_sessions(0).size(),"session search"):return
     print("AGENT READING COMPLETE")
+    app._quit(0 if app.error_count==0 else 1)
+
+func _paint_check()->void:
+    var home=app.home
+    home._navigate(6)
+    home._select_model("B737-800")
+    await grab("737-paints",8)
+    var field:OptionButton=home.page.get_node("AirframeLivery")
+    if not ensure(field.item_count==4,"no four B737 liveries"):return
+    field.select(2)
+    field.item_selected.emit(2)
+    await grab("737-shandong",9)
+    if not ensure(app.bay.rig.livery==2 and app.selection.livery==2,"737 preview mismatch"):return
+    home._template(true)
+    field.item_selected.emit(1)
+    home._template(false)
+    if not ensure(app.bay.rig.livery==2,"template lost paint"):return
+    home._select_model("MiG-29A")
+    if not ensure(app.bay.rig.livery==0,"paint leaked to MiG"):return
+    home.page.get_node("AirframeLivery").item_selected.emit(1)
+    await grab("mig-555",7)
+    if not ensure(app.bay.rig.livery==1,"MiG preview"):return
+    home._select_model("B737-800")
+    if not ensure(app.bay.rig.livery==2 and home.page.get_node("AirframeLivery").selected==2,"model memory"):return
+    var path:="user://qa-paints.ini"
+    var settings:=ConfigFile.new()
+    if not ensure(app._write_options(path)==OK and settings.load(path)==OK and app._read_options(settings).liveries["B737-800"]==2,"paint save"):return
+    home._navigate(0)
+    await grab("737-in-plan",23)
+    if not ensure(app.flight.ownship.livery==2,"live preview lost skin"):return
+    var draft:Dictionary=app._normalize(app.selection)
+    var first:Dictionary=JSON.parse_string(app.runtime.exchange(JSON.stringify({"op":"start","config":draft})))
+    if not ensure(first.get("ok",false) and first.own.livery==2,"snapshot paint"):return
+    var tape=preload("res://flight_tape.gd").new()
+    tape.header={"config":draft.duplicate(true),"hz":540}
+    if not ensure(tape.rerun_config().get("livery",0)==2,"rerun changed livery"):return
+    print("PAINT PLAN COMPLETE")
     app._quit(0 if app.error_count==0 else 1)

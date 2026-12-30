@@ -314,6 +314,7 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
     mode=section
     choose_backdrop(backdrop)
     awake=true
+    if reset:rig.set_livery(int(options.get("livery",0)))
     if new_view:
         view=viewpoint if pilot or viewpoint not in [1,2] else 0
         camera.switch(0 if view==1 else 4 if view==2 else 2)

@@ -77,6 +77,10 @@
 
 另一项偏差来自[歼‑7G 挂架外形](../tools/modeler/chengdu.ts)。旧外侧支架按下一道翼肋估计高度，中心比实际翼下表面低约 17 mm。新挂架的根部贴合当前截面并止于活动面之前。固定端有通往纵梁的翼肋和两个承力接头。四个挂位共 88 条射线测得安装面搭接约 1.3 至 3.3 mm。单面破损后仍可看到这些连接。测量只覆盖此项支承与外形，不代替全机机构或毁伤验收。
 
+### 同一块蒙皮跨越内外翼（U954、U957）
+
+用 F‑15C 左右翼各构造一块覆盖材料格第 5 至 49 排的分离件，保留 12 列。固定原生正投影视角，分别测量距中线 3 m 和 5.24 m 两个位置的 32 × 32 像素。整块分离件在内、外两处均覆盖 1 024 点。仅保留第 5 至 24 排后，内侧仍覆盖 1 024 点，外侧为 0。倒回上一帧后两处恢复。另将本机相同格全部标为已失去，在此状态下单独复制无面板记录的外翼，两个位置均为 0。此测试验证[显示归属](../native/tests/panel_carrier.gd)，质量分配另由结构模拟检查。
+
 ### 歼‑7G 的座舱和轮舱
 
 同一轮扫描查到 32 组与挂架无关的干涉候选。旧舱盖下角在开盖初段越过前风挡，内饰的固定弧框也与外模位置不同。现在[内外玻璃](../tools/modeler/chengdu_glass.ts)共用前风挡分界线、后铰轴和弧框。前缘向后倾斜，下角随盖上翻。内外视角都按记录的开度转到最大 0.72 rad。
@@ -117,6 +121,37 @@
 [座舱台架](../native/tests/glazing.gd)覆盖 14 型、237 项装配检查，包括干湿切换、开盖、雨刷和倒放。原生 Vulkan 另在相同飞行帧分别转头 ±0.523 和 ±1.38 rad，视野 71°。为分开观察水膜和天气，测试固定水量 0.016 kg/m²、径流速度 0.209 m/s、横移 0.038 m/s，再仅将累计流动距离增加 20 mm。用同一机位生成不透明件轮廓，关闭镜头泛光，排除距轮廓边缘不足 2 个像素的点。按 3 像素间隔检查 RGB 差之和大于 0.14 的采样点。
 
 米格‑29A 左右正侧窗分别有 10 653、17 910 个点随径流变化。歼‑8I 左右前斜视的 50 332 个舱内实体采样点均未超过阈值。14 型 56 个视图的窗区都有响应，1 420 203 个不透明区采样点中剩 3 个孤立差值，分别在 737‑800 和轰‑6N 的右前斜视。此检查不代表所有日照角度、画质和分辨率。
+
+## 737‑800 的前机身和尾翼（U748、U802、U809、U900）
+
+三视图对照[波音 D6‑58325‑7 Rev C，第 2‑14 页](https://www.boeing.com/content/dam/boeing/v2/airports/acaps/737NG_REV_C.pdf#page=35)的 737‑800W。另用[福州航空 B‑1348 侧照](https://commons.wikimedia.org/wiki/File:20240420_Boeing_737-8AL%28WL%29_of_Fuzhou_Airlines_%28B-1348%29_at_CGO_01.jpg)核对舱窗、前门和垂尾轮廓。保留机鼻至前轮轴 4.09 m。外形图上的线宽、视角和批次均限制了比对精度。截面和整流过渡为拟合。
+
+旧机鼻用前轴反算起点，浮点舍入使第一道截面被排除。改用实际首截面并封住极点。雷达罩分界从距机鼻 1.158 m 前移至 0.898 m，前缘、机腹、左右压力舱和接触剖面一并修正。六片平面玻璃保留共同的内外边界，修改窗框斜率和圆角。前后舱门直边按曲面均匀采样，消除从外面看见的间断。尾门下的黑斑来自撞出收窄截面的矩形地板角，旧角点超出线性插值机身约 172 mm，现已收进舱内。
+
+[网格复核](../tools/boeing_guard.py)向机鼻投射 6 145 条射线，含中心点。内外风挡对应点最大距离约 0.00041 mm。另取客舱、机组和地板 39 098 个点检查是否露出压力壳。垂尾增加随外形收窄的根部过渡，固定端 291 处采样在机背内最少搭接 30.5 mm。整流面与水平安定面根部横向相距 123.86 mm。4 746 帧机构核查余 8 组关节接合。
+
+放下前轮检查左右门上的机号时，发现门前端与机腹之间留有楔形开口。改按机腹前后缘的坡度求一条整体铰线，前轮舱左右各配四组固定耳座、销轴和活动轴套。固定内衬补齐弯曲的机腹与直轴间的余量。相同 4 746 帧复验余 10 组关节接合，没有其余干涉候选。
+
+沿用此前修订的双轴机构，左右共核对 216 组姿态。检修台仅拉、推杆，安定面角均为 0°，升降舵分别为 −21.40° 和 +21.40°。仅保持配平输入时安定面 −4.24°，升降舵 0°。配平并拉杆时两值分别为 −4.24° 和 −21.40°。方向舵单动至 21.50° 时前两者回到零。
+
+飞行复验固定 1 550 m、156 m/s、75% 内油、每秒 540 步，第 432 步分别取中立、纵向杆量 0.32 与方向舵输入 0.6。未给配平时安定面角均为 0°。三组尾部弹性位移分别为 −34、−57.9、−33 mm。第二组升降舵转至 −0.1299 rad，第三组方向舵转至 0.2502 rad。安定面随承载结构产生位移，单独记录这一量有助于分辨操纵面绕轴偏转和机尾挠度。
+
+## 可换涂装（U763、U777）
+
+涂装槽 0 继续使用原机。另选涂装时，[生成器](../tools/modeler/export.ts)按原图集和替换图集成对登记，[原生打包](../native/bake.gd)只另存有变化的颜色层。同一套机体保留原来的粗糙度、金属层、控制面、座舱、骨架及受损状态。其他飞机和已脱离的部件持有各自的材质实例。旧录制未选择涂装时，原机仍使用出厂图集。
+
+| 机型和编号 | 用作外观比对的时期 | 模型中的识别项 |
+| --- | --- | --- |
+| 737‑800，0 | [福州航空 B‑1348，2024 年](https://commons.wikimedia.org/wiki/File:20240420_Boeing_737-8AL%28WL%29_of_Fuzhou_Airlines_%28B-1348%29_at_CGO_01.jpg) | 原红白色带、前后舱门、尾翼、翼梢和机号，补前轮门数字 |
+| 737‑800，1 | [中国南方航空 B‑5743，2014 年北京](https://commons.wikimedia.org/wiki/File:B-5743_-_China_Southern_Airlines_-_Boeing_737-81B%28WL%29_-_PEK_%2817004279576%29.jpg) | 跨雷达罩的深蓝腰线、细色边、木棉尾徽、机翼和前轮门编号 |
+| 737‑800，2 | [山东航空 B‑5350，青岛](https://commons.wikimedia.org/wiki/File:B-5350_-_Shandong_Airlines_-_Boeing_737-85N%28WL%29_-_TAO_%2815002102649%29.jpg) | SDA、橙色飘带、深蓝尾翼、翼梢与编号 |
+| 737‑800，3 | [东方航空云南 B‑1791，2019 年 12 月](https://commons.wikimedia.org/wiki/File:B-1791_Boeing_737-89P%28WM%29_China_Eastern_Airlines_20191207.jpg) | 对照照片中的橙色孔雀、羽翎、云纹及飞燕标志。机号另据[民航局通报](https://www.caac.gov.cn/XXGK/XXGK/TZTG/202204/t20220420_212895.html)核实 |
+| 米格‑29A，0 | 旧版灰绿迷彩 | 保留原来的 217 号图样和识别符号，未据此认定实机身份 |
+| 米格‑29A，1 | [2016 年元山展演的 555 号，第 1、4、5 页](https://www.4aviation.nl/wp-content/uploads/2016/12/North-Korea-oct16-Target-Magazine-Li-Yu-Wu.pdf#page=1) | 灰蓝斑块、浅青下表面、进气侧红号和后机身星徽。[AirHistory](https://www.airhistory.net/photo/976498/555)与[Airfighters](https://www.airfighters.com/photo/181827/M/North-Korea-Air-Force/Mikoyan-Gurevich-MiG-29A-9-12A/555/)对亚型标注不一致。仅将展演配色移植到现有机体 |
+
+标记、色块与字形均为项目重绘。资料中模糊的小字仅表现大小与位置。上述年份表示照片拍摄时期，不代表当前在役状态。涂装不改变设备或载荷。其余型号需要分别核对机号、机身和尾面图集。
+
+换装复验先保留一架同型原机作对照，逐套切换透明结构、标准显示和分离件，最后输入负数及越界编号，再比较恢复后的原机图像。这两型共完成 2 040 项无窗口检查和 2 124 项原生图形检查。恢复后两型的侧视图与原图逐像素一致。相同机型进入另一场景时复用最近一套已解码图集。在本机 Vulkan 测量中，737 三套首次指定需 51 至 58 ms，米格约 159 ms。同一套再次指定均小于 0.2 ms。未包含读取机体、相机运动或场景加载。多人数据与存档另需整包联测。
 
 ## 复现
 
@@ -162,6 +197,7 @@ godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation J-
 python tools/crossing.py J-7G articulation
 godot --path native --audio-driver Dummy -s res://tests/detail_review.gd -- chengdu30 J-7G --loaded --views=front,sill,main,bearing,nose,open
 godot --path native --audio-driver Dummy -s res://tests/wing_layers.gd -- surfaces30
+godot --path native --audio-driver Dummy -s res://tests/panel_carrier.gd -- carrier30
 godot --headless --path native -s res://tests/rig_cost.gd
 godot --headless --path native -s res://tests/rig_layers.gd
 godot --path native --audio-driver Dummy -s res://tests/rig_layers.gd -- cut30 F-CK-1A MiG-29A
@@ -174,4 +210,17 @@ python tools/skin.py --rays 96 MiG-29A.pit F-20.pit J-7G.pit
 godot --headless --path native -s res://bake.gd -- MiG-29A.pit F-20.pit J-7G.pit
 godot --headless --path native -s res://tests/glazing.gd
 godot --path native --audio-driver Dummy -s res://tests/seat_sight.gd -- rain30 --rain --mask --check --wide --crew
+node tools/bake.mjs B737-800 B737-800.pit
+python tools/skin.py --rays 96 B737-800 B737-800.pit
+godot --headless --path native -s res://bake.gd -- B737-800 B737-800.pit
+python tools/boeing_guard.py
+godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation B737-800
+python tools/crossing.py B737-800 articulation
+godot --path native --audio-driver Dummy -s res://tests/boeing_tail.gd -- trim30
+godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- bow30 B737-800
+node tools/bake.mjs B737-800 MiG-29A
+python tools/skin.py --rays 96 B737-800 MiG-29A
+godot --headless --path native -s res://bake.gd -- B737-800 MiG-29A
+godot --headless --path native -s res://tests/livery_check.gd
+godot --path native --audio-driver Dummy -s res://tests/livery_check.gd -- paint30
 ```

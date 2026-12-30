@@ -12,7 +12,7 @@ static func flight_sample(frame:Dictionary)->Vector4:
 const MAGIC:=0x33434150
 const HZ:=120
 const LIMIT:=64*1024*1024
-const CONFIG:=["aircraft","runway","scenario","weather","loadout","opponentLoadout","stations","fuel","assist","assistLevel",
+const CONFIG:=["aircraft","livery","runway","scenario","weather","loadout","opponentLoadout","stations","fuel","assist","assistLevel",
     "centerTank","wingTanks","externalFuel","finalDistanceM",
     "hour","seed","weatherSeed","cover","rain","humidity","players","opponent","wingman","opposingWingman","temperature","wind_north","wind_east","pressure","pressure_msl",
     "pilotTolerance","initialHealth","wearMode","lifeHours","environmentRate","reliability","day","date","physicsHz",
@@ -166,7 +166,7 @@ static func _number(value:Variant)->bool:
 # and legacy pressure mapping identical for every input-based comparison.
 func rerun_config()->Dictionary:
     var config:Dictionary=header.config.duplicate(true)
-    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","opponentLoadout","reliability","centerTank",
+    for key in ["scenario","weather","runway","seed","weatherSeed","players","loadout","livery","opponentLoadout","reliability","centerTank",
             "assistLevel","wearMode","day","sandbox","testWeapon","testRoundCount","testDirection"]:
         if config.has(key):config[key]=int(config[key])
     config["physicsHz"]=int(header.hz)

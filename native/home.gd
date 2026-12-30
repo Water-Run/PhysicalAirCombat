@@ -333,6 +333,7 @@ func _select_model(id:String)->void:
     model=id
     if section in [0,6] and config.aircraft!=id:
         config.aircraft=id
+        config.erase("livery")
         FIT.clear(config)
         if charts[id].get("navigation_only",false):config.loadout=3
     if not id in aircraft_options:display=0
@@ -1967,7 +1968,7 @@ func _template(save:bool)->void:
     if save:
         var data:=_stores_for(config)
         if data.is_empty():return
-        var record:={"stations":data.stations,"fuel":config.fuel}
+        var record:={"stations":data.stations,"fuel":config.fuel,"livery":preload("res://liveries.gd").active(model,preferences)}
         for field in ["centerTank","wingTanks","externalFuel"]:
             if config.has(field):record[field]=config[field]
         ini.set_value(model,key,record)
@@ -1992,14 +1993,35 @@ func _template(save:bool)->void:
         FIT.compact(trial,fitted)
         FIT.clear(config)
         config.merge(trial,true)
+        if entry.has("livery") and entry.livery is int and entry.livery>=0 and entry.livery<preload("res://liveries.gd").choices(model).size():
+            _set_livery(entry.livery,false)
         redraw_page()
         preview.emit(model,display)
+
+func _set_livery(index:int,update:=true)->void:
+    if index<0 or index>=preload("res://liveries.gd").choices(model).size():return
+    if not preferences.has("liveries"):preferences.liveries={}
+    preferences.liveries[model]=index
+    config.livery=index
+    settings_changed.emit()
+    if update:preview.emit(model,display)
 
 func _configure()->void:
     var x:=side+32.
     var w:=width_-64.
     var half:=(w-12.)*.5
-    _title("挂载与燃油",x,79.,w)
+    var paint=preload("res://liveries.gd")
+    var colors:=paint.choices(model)
+    var aircraft_width:=clampf(roundf(w*.34),132.,178.) if colors.size()>1 else 205.
+    if colors.size()>1:
+        C.label(page,"涂装",x,81.,44.,45.,16,C.MUTED)
+        var picker:=C.field(page,colors,paint.active(model,preferences),x+44.,81.,w-aircraft_width-52.,45.,_set_livery)
+        var longest:=0.
+        for color in colors:longest=maxf(longest,C.font().get_string_size(color,HORIZONTAL_ALIGNMENT_LEFT,-1,16).x)
+        picker.add_theme_font_size_override("font_size",clampi(floori(16.*(picker.size.x-48.)/maxf(1.,longest)),12,16))
+        picker.name="AirframeLivery"
+        picker.tooltip_text="涂装按机型保存，机库和飞行使用同一选择。"
+    else:_title("挂载与燃油",x,79.,w)
     var data:=_stores_for(config)
     if data.is_empty() and FIT.KEYS.any(func(key):return config.has(key)):
         FIT.clear(config)
@@ -2008,7 +2030,7 @@ func _configure()->void:
     if data.is_empty():
         C.label(page,"无法读取机型数据",x,187.,w,35.,18,C.WARN)
         return
-    var pilot_choice:=C.field(page,aircraft_options.map(LABELS.short_name),aircraft_options.find(config.aircraft),x+w-205.,81.,205.,45.,func(i):_select_model(aircraft_options[i]))
+    var pilot_choice:=C.field(page,aircraft_options.map(LABELS.short_name),aircraft_options.find(config.aircraft),x+w-aircraft_width,81.,aircraft_width,45.,func(i):_select_model(aircraft_options[i]))
     pilot_choice.name="LoadoutAircraft"
     pilot_choice.tooltip_text=LABELS.full_name(config.aircraft)
     for i in aircraft_options.size():pilot_choice.set_item_metadata(i,aircraft_options[i])

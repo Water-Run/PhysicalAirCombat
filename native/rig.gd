@@ -136,6 +136,8 @@ var skeleton:ImageTexture
 var materials:Array[ShaderMaterial]=[]
 var shells:Array[MeshInstance3D]=[]
 var shell_coats:Array[ShaderMaterial]=[]
+var livery:=0
+var factory_paint:Dictionary[ShaderMaterial,Texture2D]={}
 var internal:Array[Node3D]=[]
 var active_field:=false
 var remote_cuts:Array=[]
@@ -237,6 +239,36 @@ func open(model: String, pilot := false) -> bool:
         flight_deck.open(id)
         flight_deck.visible=false
     return true
+
+func set_livery(index:int)->void:
+    if index==livery:return
+    var sheets:=preload("res://liveries.gd").sheets(id,index)
+    if sheets.is_empty():index=0
+    if index==livery:return
+    # Cache the original materials only on demand. Paint and grain
+    # have distinct resources. Preserve hinges, damage and finish data.
+    if factory_paint.is_empty():
+        for coat in materials:
+            if coat.shader!=SKIN and coat.shader!=transparent_skin:continue
+            var tex:=coat.get_shader_parameter("paint") as Texture2D
+            if tex!=null:factory_paint[coat]=tex
+    var replacements:Dictionary[ShaderMaterial,Texture2D]={}
+    var matched:Dictionary={}
+    for coat in factory_paint:
+        var original:=factory_paint[coat]
+        var key:=original.resource_name
+        var replacement:=sheets.get(key) as Texture2D
+        if replacement!=null:
+            matched[key]=true
+            replacements[coat]=replacement
+    # A paint pack for another bake must not leave half an old
+    # registration or emblem on the airframe.
+    if matched.size()!=sheets.size():
+        replacements.clear()
+        index=0
+    for coat in factory_paint:
+        coat.set_shader_parameter("paint",replacements.get(coat,factory_paint[coat]))
+    livery=index
 
 func prepare_exposure(quality:int)->void:
     if RenderingServer.get_current_rendering_method()!="forward_plus":return
