@@ -339,7 +339,8 @@ constexpr double delta_inner_roll=.282,delta_outer_roll=.826;
 constexpr double delta_outer_stop=.391;
 }
 
-void Structure::initialize_trim(double pitch){
+void Structure::initialize_trim(double pitch,double stabilizer_rad){
+    tail_incidence_rad_=stabilizer_rad;
     // At air-start the FDM and control system have already balanced the
     // aircraft with its actual stores. Start both hinges at that incidence,
     // otherwise the first servo stroke injects an artificial pitch pulse.
@@ -421,6 +422,33 @@ Vec Structure::surface_point(int side,Vec p,double fraction,double angle,double 
     }
     const double c=std::cos(angle),s=std::sin(angle);
     return center+arm*c+axis.cross(arm)*s+axis*(axis.dot(arm)*(1.-c))+Vec{0.,0.,travel};
+}
+
+void Structure::pod_loads(AeroCondition& aero) const {
+    const auto& plan=spec_.plan;
+    const double start=plan.ribs[0].span,tip=plan.ribs[plan.count-1].span;
+    aero.pod_first_kg_m={};
+    aero.pod_modal_kg={};
+    for(int i=0;i<spec_.engine_count;++i){
+        const auto& pod=parts_[engine_part(i)];
+        if(!pod.active || pod.detached || pod.parent<RootL || pod.parent>WingR ||
+           parts_[pod.parent].detached)continue;
+        const int side=pod.center.x>0.;
+        const double arm=std::max(0.,std::abs(pod.center.x)-start);
+        const double u=saturate(arm/(tip-start));
+        const double phi=.5*u*u*(3.-u);
+        aero.pod_first_kg_m[side]+=arm*pod.mass;
+        aero.pod_modal_kg[side]+=phi*phi*pod.mass;
+    }
+}
+
+void Structure::settle_wings(const FlightState& flight,Actuators controls,ElasticAirframe& elastic,double sweep){
+    // Initial static equilibrium has the same hanging masses as the
+    // subsequent steps. Publish the rails before recording frame zero.
+    // No servo, wear, fuel or aerodynamic-history update is performed.
+    pod_loads(controls.aero);
+    elastic.equilibrate(flight,controls,wing_integrity());
+    for(int side=0;side<2;++side)frame_rails(side,elastic.state(),sweep);
 }
 
 void Structure::frame_rails(int side,const ElasticState& response,double sweep) {
@@ -571,19 +599,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
         pitch_shift-=delta*arm.z/plan.mean_chord;
         gust_normal_[id]=delta*q*area;
     }
-    aero.pod_first_kg_m={};
-    aero.pod_modal_kg={};
-    for(int i=0;i<spec_.engine_count;++i){
-        const auto& pod=parts_[engine_part(i)];
-        if(!pod.active || pod.detached || pod.parent<RootL || pod.parent>WingR ||
-           parts_[pod.parent].detached)continue;
-        const int side=pod.center.x>0.;
-        const double arm=std::max(0.,std::abs(pod.center.x)-start);
-        const double u=saturate(arm/(tip-start));
-        const double phi=.5*u*u*(3.-u);
-        aero.pod_first_kg_m[side]+=arm*pod.mass;
-        aero.pod_modal_kg[side]+=phi*phi*pod.mass;
-    }
+    pod_loads(aero);
     aero.twist_torque_nm={};
     aero.sectional=true;
     const auto circuit=[&](int side){
@@ -899,7 +915,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
                 // The two halves share the calibrated .078 elevator lift
                 // derivative. Its symmetric part is applied by the table.
                 const double control=.5*.078*(lifting_[side].elevator.angle/elevator_stop+
-                    .38*tail_incidence_rad_/SystemsState::trim_travel);
+                    SystemsState::stabilizer_gain*tail_incidence_rad_/SystemsState::trim_travel);
                 const double force=live*(baseline+control);
                 aero.roll_delta-=force*tail.center.x/width;
                 // Keep the local bearing load on the attached surface.
@@ -909,7 +925,7 @@ void Structure::aerodynamics(const FlightState& f,const SystemsState& sys,const 
     }
     // JSBSim uses the calibrated equivalent elevator control. Count the
     // actual incidence once, without biasing the relative elevator angle.
-    effective_pitch-=.38*tail_incidence_rad_/SystemsState::trim_travel;
+    effective_pitch-=SystemsState::stabilizer_gain*tail_incidence_rad_/SystemsState::trim_travel;
     a.pitch=std::clamp(effective_pitch,-1.,1.);
     a.flaps=weighted_flap;
     aero.roll=live_roll;

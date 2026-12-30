@@ -22,9 +22,9 @@ AeroCondition balanced_air(const Start& start,const FlightState& flight){
     auto controls=systems.state().controls;
     controls.mounts_kg=start.mounts_kg;
     ElasticAirframe elastic(spec);
-    elastic.equilibrate(flight,controls);
     auto shape=std::make_unique<Structure>(spec);
-    shape->initialize_trim(start.elevator_bias);
+    shape->settle_wings(flight,controls,elastic,0.);
+    shape->initialize_trim(controls.pitch,systems.state().trim_incidence);
     shape->aerodynamics(flight,systems.state(),elastic.state(),controls,{},0.);
     return controls.aero;
 }

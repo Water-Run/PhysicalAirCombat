@@ -104,6 +104,19 @@ struct Clip {
                 wave[i]=float(value);mean+=value;
             }
             for(int i=0;i<n;++i)wave[i]-=float(mean/n);
+            if(which==Front){
+                // Retain the N-wave transit time and both pressure edges.
+                // Parallel AC coupling makes the edges survive small
+                // speakers without adding a second arrival or a pitched tone.
+                float low=0.f;
+                double dc=0.;
+                for(int i=0;i<n;++i){
+                    low+=.011f*(wave[i]-low);
+                    wave[i]=.94f*wave[i]+.69f*(wave[i]-low);
+                    dc+=wave[i];
+                }
+                for(int i=0;i<n;++i)wave[i]-=float(dc/n);
+            }
             wave.back()=0.f;
             return;
         }

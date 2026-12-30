@@ -164,13 +164,18 @@ Systems::Systems(const Start& start) : spec_(airframe(start.aircraft)) {
     // Both cold and hot starts carry the same usable fluid. A hot
     // accumulator already contains part of this inventory.
     state_.hydraulics.inventory_l.fill(12.*hydraulic_scale(spec_));
-    pitch_integral_ = start.elevator_bias;
     fit_={installation(spec_.id,"tank1"),installation(spec_.id,"tank2"),installation(spec_.id,"tank3")};
     const auto in = initial(start);
     state_.electrical.stored_j=stored_charge_j(state_.charge);
     state_.controls.gear = in.gear_down ? 1 : 0;
     state_.controls.flaps = in.flaps;
-    state_.controls.pitch = start.elevator_bias;
+    // The trim solver returns one aerodynamic demand. Split it between
+    // the jack and the residual elevator only once, before the first tick.
+    state_.manual_trim.y=in.elevator_trim;
+    state_.trim_incidence=-in.elevator_trim*SystemsState::trim_travel;
+    pitch_integral_=start.elevator_bias-in.elevator_trim*SystemsState::stabilizer_gain;
+    state_.controls.pitch=pitch_integral_;
+    state_.trim=start.elevator_bias;
     for(int i=0;i<spec_.engine_count;i++)state_.engines[i].lever=unit(in.stick.throttle);
     state_.controls.brake = in.parking ? 1 : 0;
     last_gear_=state_.controls.gear;
@@ -203,6 +208,8 @@ Commands Systems::initial(const Start& start) {
     c.battery = start.hot;
     std::fill_n(c.run.begin(),airframe(start.aircraft).engine_count,start.hot);
     c.parking = !start.airborne;
+    if(start.aircraft=="B737-800" && start.airborne)
+        c.elevator_trim=norm(start.elevator_bias/SystemsState::stabilizer_gain);
     c.gear_down = c.parking || start.gear_down;
     c.flaps = start.hot && !start.airborne ? .5 : unit(start.initial_flaps);
     c.stick.throttle = start.airborne && start.hot ? start.starting_power * military_detent : 0;
@@ -573,7 +580,7 @@ void Systems::surfaces(const FlightState& f, const Commands& in, const DamageEff
         // by available voltage and reduced at high aerodynamic load.
         const double rate=(a.flaps>.02?.0078:.0041)*drive*arm;
         state_.trim_incidence=approach(state_.trim_incidence,target,rate);
-        state_.trim=pitch_integral_-.38*state_.trim_incidence/SystemsState::trim_travel;
+        state_.trim=pitch_integral_-SystemsState::stabilizer_gain*state_.trim_incidence/SystemsState::trim_travel;
     }else{
         state_.trim=trim.y+pitch_integral_;
         pitch+=trim.y;

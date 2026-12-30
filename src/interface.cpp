@@ -667,6 +667,12 @@ json instruments(const AircraftSlot& a) {
         {"battery",c.battery},{"gearDown",c.gear_down},{"gearLock",int(s.gear_lock)},{"flaps",c.flaps},
         {"airbrake",c.speed_brake},{"assist",c.assist},{"assistActive",a.keyboard_help()},{"source",int(a.input.source)},{"level",task.autopilot},{"armed",v.armed},
         {"weapon",int(v.selected_weapon())},{"rack",v.rack},{"rounds",v.gun_rounds},{"flares",v.flares},{"chaff",v.chaff},
+        {"combat",{{"capable",a.spec.role!=Role::liner && a.spec.role!=Role::transport},
+            {"gunCapacity",Avionics::gun_capacity(a.spec)},{"gunHeat",rounded(v.gun_heat)},
+            {"radarFit",installation(a.spec.id,"radar")!=nullptr},{"irstFit",installation(a.spec.id,"irst")!=nullptr},
+            {"requested",v.lock_request},{"trigger",v.trigger},{"cannon",v.cannon},
+            {"readyIn",rounded(v.release_wait)},{"preparation",rounded(v.cooling)},
+            {"inhibit",v.inhibit(s.powered,a.flight.wow,false)},{"gunInhibit",v.inhibit(s.powered,a.flight.wow,true)}}},
         {"seeker",int(v.seeker)},{"signal",rounded(v.heat_signal)},{"quality",rounded(v.quality)},{"locked",v.locked},
         {"cue",{rounded(v.seeker_azimuth,100.),rounded(v.seeker_elevation,100.)}},
         {"waypoint",location(task.waypoint)},{"wp",task.waypoint_index},{"score",task.score},{"hits",task.hits},
@@ -939,6 +945,16 @@ void flight_readings(json& frame,World& w,int id){
             const auto liquid=condensate(flight.static_air_c,flight.static_pressure_pa,rh,suction);
             if(liquid>1.e-6)mist.push_back({side,i,vector(strip.point),rounded(liquid*1000.),tip});
         }
+    }
+    // Aft expansion at the wing/body junction. Estimate the local
+    // pressure deficit from the dynamic head and the transonic peak.
+    // Only water that actually condenses contributes to opacity.
+    const double ratio=flight.tas_mps/std::max(1.,flight.sound_mps);
+    if(!flight.wow && a.end==End::flying && ratio>.76){
+        const double peak=std::exp(-std::pow((ratio-1.)/.171,2.));
+        const double drop=flight.qbar_pa*(.046+.157*peak);
+        state["expansionWater"]=rounded(1000.*condensate(flight.static_air_c,
+            flight.static_pressure_pa,rh,drop),1.e4);
     }
     const auto ice=ice_saturation(flight.static_air_c,rh);
     state["iceSaturation"]=rounded(ice);
@@ -1377,7 +1393,7 @@ struct Session {
                 next->structure.aerodynamics(f,next->systems.state(),next->elastic.state(),controls,bench_gradient,0.);
                 bench_forces(*next,controls);
             }
-            next->elastic.equilibrate(f,controls,next->structure.wing_integrity());
+            next->structure.settle_wings(f,controls,next->elastic,next->sweep);
             // A static display does not run the JSB suspension transient.
             // Resolve the same support compression at the selected mass.
             const double stroke=s.airborne?0.:next->spec.static_compression(f.mass_kg);

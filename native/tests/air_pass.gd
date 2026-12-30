@@ -71,6 +71,13 @@ func _run(key:String,velocity:float,rh:float,view:int)->Dictionary:
 func _test()->void:
     var dry:=await _run("dry",177.,12.,2)
     var wet:=await _run("wet",177.,99.,2)
+    await _run("mach-dry",352.,6.,2)
+    var dry_water:=float(active.fx.pressure_mat.get_shader_parameter("moisture"))
+    await _run("mach-wet",352.,98.,2)
+    var wet_water:=float(active.fx.pressure_mat.get_shader_parameter("moisture"))
+    print("Expansion water dry/wet ",dry_water," / ",wet_water)
+    if dry_water>.001 or wet_water<=.01:
+        push_error("pressure front humidity response");failed=true
     var quiet:=await _run("sub",212.,58.,3)
     var fast:=await _run("fast",425.,58.,3)
     if dry.paths!=wet.paths or dry.wet!=0 or wet.wet<=0:

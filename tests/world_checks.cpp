@@ -83,6 +83,52 @@ void parallel_loads(Terrain& t) {
         }
     }
 }
+void trimmed_transport(Terrain& terrain) {
+    // Measure at the elastic axis so twist is not counted as heave.
+    auto tip=[](const AircraftSlot& slot){
+        const auto& edge=slot.structure.wing_state(0).edge.back();
+        return std::lerp(edge.front.y,edge.rear.y,.383);
+    };
+    double light=0.;
+    for(double fuel:{.25,.75}){
+        Mission m;m.aircraft="B737-800";m.fuel=fuel;m.scenario=Scenario::runway;m.weather=Weather::clear;
+        World w("data/fdm",terrain,m);
+        const auto& jet=w.at(0);
+        const double parked=tip(jet);
+        require(parked<light-.01 && std::abs(jet.structure.tail_incidence())<1.e-12,
+                "parked wing omitted its load or moved the stabilizer");
+        light=parked;
+        for(int i=0;i<30;i++){
+            w.advance(9);
+            require(std::abs(tip(jet)-parked)<.015,"unforced wing oscillation from parked spawn");
+        }
+    }
+    for(double fuel:{.35,.75}){
+        Mission m;m.aircraft="B737-800";m.fuel=fuel;m.assist=false;m.weather=Weather::clear;
+        World w("data/fdm",terrain,m);
+        const auto& jet=w.at(0);
+        const auto& state=jet.systems.state();
+        const auto& carrier=jet.structure;
+        const double initial=jet.initial.elevator_bias;
+        const double rate=SystemsState::stabilizer_gain/SystemsState::trim_travel;
+        const double incidence=carrier.tail_incidence();
+        const auto& mode=jet.elastic.state().wing[0];
+        require(tip(jet)>.1 && std::abs(tip(jet)-(mode.bend_m-mode.second_m))<.0001,
+                "unloaded wing rails in first airborne snapshot");
+        require(jet.initial.steady_air.sectional && std::abs(initial)>.001,"missing transport trim solution");
+        require(std::abs(initial+incidence*rate)<1.e-10 && incidence==state.trim_incidence,
+                "air start moment missing from stabilizer");
+        require(std::abs(state.manual_trim.y-jet.commands.elevator_trim)<1.e-12,
+                "air start trim wheel is not synchronized");
+        for(int side=0;side<2;++side)
+            require(std::abs(carrier.wing_state(side).elevator.angle)<1.e-10,
+                    "stabilizer trim left elevator offset");
+        w.advance(54);
+        require(std::abs(carrier.tail_incidence()-incidence)<1.e-10 && state.trim_motor_a==0. &&
+                std::abs(state.column.y)<1.e-10,"uncommanded trim movement");
+        require(std::abs(jet.flight.q_rad_s)<.01,"pitch impulse at trim handover");
+    }
+}
 void scenario_grid(Terrain& terrain) {
     for (const char* model:{"F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A"}) for (int weather=0;weather<4;++weather) {
         Mission m;m.aircraft=model;m.weather=Weather(weather);
@@ -518,8 +564,12 @@ int main(int argc,char** argv) {
         try{parallel_loads(t);return 0;}
         catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
     }
+    if(argc>2 && std::string_view(argv[2])=="liner"){
+        try{trimmed_transport(t);return 0;}
+        catch(const std::exception& e){std::cerr<<e.what()<<'\n';return 1;}
+    }
     int failures=0;
-    for(auto check : {parallel_loads,scenario_grid,departure,mixed_slots,formation,sensors,impact,pedal_stability,duel_response,
+    for(auto check : {parallel_loads,scenario_grid,trimmed_transport,departure,mixed_slots,formation,sensors,impact,pedal_stability,duel_response,
                       physics_rates_and_sas,wing_tear_fire_and_rod,ai_gun_lethality,dump_audit_regressions}) {
         try{check(t);}
         catch(const std::exception& e){std::cout<<"FAILED "<<e.what()<<'\n';++failures;}

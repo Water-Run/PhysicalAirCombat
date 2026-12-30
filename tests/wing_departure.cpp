@@ -43,7 +43,8 @@ double prepare(Structure& frame,int side,double station){
     const auto& panel=frame.wing_state(side);
     double supplied=0.;
     for(int j=0;j<depth_cells;++j){
-        const auto at=rib.point(side,(j+.5)/depth_cells);
+        const auto rest=rib.point(side,(j+.5)/depth_cells);
+        const auto at=rest+panel.offset(plan,rest);
         constexpr double pulse=14000.;
         for(int pass=0;pass<180 && !panel.hole(row,j);++pass){
             frame.crush(WingL+side,at,{},.081,pulse,row/5);

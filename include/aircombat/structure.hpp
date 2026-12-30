@@ -289,7 +289,8 @@ public:
     }
     std::array<double,2> propeller_load(int engine)const;
     Patch blade_ground(Motion& body,const Floor&,const SkinCell&,Vec local,double dt,FlightState&);
-    void initialize_trim(double pitch);
+    void initialize_trim(double pitch,double stabilizer_rad=0.);
+    void settle_wings(const FlightState&,Actuators,ElasticAirframe&,double sweep);
     const std::array<PartState,part_count>& parts() const { return parts_; }
     const Airframe& spec() const {return spec_;}
     const PartState& part(int i) const {return parts_.at(i);}
@@ -499,6 +500,7 @@ private:
     void load(const FlightState&, const ElasticState&, const AirLoads*);
     void distribute_air(const FlightState&,const ElasticState&,const AirLoads*);
     void recover_shape();
+    void pod_loads(AeroCondition&) const;
     void frame_rails(int side,const ElasticState&,double sweep);
     void refresh();
 };

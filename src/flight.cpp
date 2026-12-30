@@ -101,13 +101,16 @@ AircraftSlot::AircraftSlot(int index,int faction,Control pilot,const std::string
         condition_at_start=std::clamp(1.-duty*duty*(veteran?.31+.19*upkeep:.042+.125*upkeep),.22,1.);
     }
     structure.age(condition_at_start,spec.service_hours>0.?hours_at_start/spec.service_hours:0.,mission.seed+index);
-    // A hot start can also be an unbalanced, prescribed impact trial.
-    // Only a converged sectional trim supplies a prior equilibrium.
-    if(start.steady_air.sectional){
-        structure.initialize_trim(start.elevator_bias);
+    // Prescribed impact trials have no prior equilibrium. A parked
+    // airframe is already carrying fuel, engines and suspended stores.
+    if(start.steady_air.sectional || (!start.airborne && mission.test.kind==TestConditions::Kind::off)){
         auto controls=systems.state().controls;
+        if(start.steady_air.sectional){
+            structure.initialize_trim(controls.pitch,systems.state().trim_incidence);
+            controls.aero=start.steady_air;
+        }
         controls.mounts_kg=carried;
-        elastic.equilibrate(flight,controls,structure.wing_integrity());
+        structure.settle_wings(flight,controls,elastic,sweep);
     }
     leg_travel.fill(commands.gear_down?1.:0.);
     flight.leg_fraction=leg_travel;

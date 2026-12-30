@@ -14,6 +14,8 @@ var rings:Array=[]
 var wake_material:=ShaderMaterial.new()
 var motor_material:=ShaderMaterial.new()
 var cloud_material:=ShaderMaterial.new()
+var pressure_sheet:=MeshInstance3D.new()
+var pressure_mat:=ShaderMaterial.new()
 var ribbons:=ImmediateMesh.new()
 var strip_node:=MeshInstance3D.new()
 var clock:=-1.
@@ -40,6 +42,19 @@ func open(noise_:Texture2D,performance:int,volume:Texture3D=null)->void:
     motor_material.shader=preload("res://shaders/exhaust.gdshader")
     motor_material.set_shader_parameter("turbulent",noise_)
     motor_material.render_priority=-35
+    var front:=PlaneMesh.new()
+    front.subdivide_width=95
+    front.subdivide_depth=15
+    pressure_mat.shader=preload("res://shaders/pressure_front.gdshader")
+    pressure_mat.set_shader_parameter("texture_air",noise_)
+    pressure_mat.render_priority=-40
+    pressure_sheet.name="Transonic pressure front"
+    pressure_sheet.mesh=front
+    pressure_sheet.material_override=pressure_mat
+    pressure_sheet.custom_aabb=AABB(Vector3(-1.,-1.,-.1),Vector3(2.,2.,5.))
+    pressure_sheet.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+    pressure_sheet.visible=false
+    add_child(pressure_sheet)
     wake_material.shader=WAKE
     wake_material.set_shader_parameter("noise_tex",noise_)
     wake_material.render_priority=-37
@@ -415,6 +430,29 @@ func orient_trails(geo:GEO,view:Camera3D)->void:
                 ribbons.surface_set_uv(Vector2(j,point[1]*7.5))
                 ribbons.surface_add_vertex(pos+side*(radius*(2.*j-1.)))
         ribbons.surface_end()
+
+func _pressure_front(actor:RIG,s:Dictionary,pose:Dictionary)->void:
+    # Weak-wave angle sin(mu)=1/M. The near-field extent and distortion
+    # are visual fits, kept separate from the acoustics arrival solver.
+    var speed:=float(s.get("tas",0.))
+    var mach:=speed/maxf(1.,s.get("soundMps",340.))
+    pressure_sheet.visible=actor.visible and not actor.in_pit and actor.mode==0 and int(pose.end)==0 and not s.wow and mach>.8
+    if not pressure_sheet.visible:return
+    var flow:=RIG.vec(pose.velocity)-drift
+    if flow.length_squared()<1. or absf(flow.normalized().dot(actor.basis.y))>.99:
+        pressure_sheet.visible=false
+        return
+    var radius:=clampf(actor.framing_radius*.73,3.,15.)
+    var gradient:=sqrt(maxf(.0,mach*mach-1.)+.14)
+    var strength:=smoothstep(.8,1.04,mach)*smoothstep(2000.,36500.,float(s.qbar))
+    var water:=(1.-exp(-maxf(.0,s.get("expansionWater",0.))*1.65))*smoothstep(.8,.98,mach)*(1.-smoothstep(1.09,1.5,mach))
+    # The expanding layer starts near the area change ahead of the wing.
+    pressure_sheet.transform=Transform3D(Basis.looking_at(flow,actor.basis.y).scaled(Vector3.ONE*radius),
+        actor.position-actor.basis.z*(.17*radius))
+    pressure_mat.set_shader_parameter("clock",clock)
+    pressure_mat.set_shader_parameter("strength",strength)
+    pressure_mat.set_shader_parameter("moisture",water)
+    pressure_mat.set_shader_parameter("gradient",gradient)
 
 func _air(geo:GEO,actor:RIG,s:Dictionary,pose_:Dictionary) -> void:
     var origin:=actor.position
@@ -972,6 +1010,7 @@ func sync(packet:Dictionary,geo:GEO,aircraft:Dictionary,actor:RIG,view:Camera3D,
         if active_fuel.has(key):continue
         fuel_volumes[key].queue_free()
         fuel_volumes.erase(key)
+    _pressure_front(actor,packet.state,packet.own)
     if int(packet.own.end)==0:
         _air(geo,actor,packet.state,packet.own)
     orient_trails(geo,view)

@@ -186,6 +186,32 @@ bool Avionics::accepts(const Airframe& a,int k,Weapon w){
     if(eagle && k>=4)return w==Weapon::aim7;
     return w==Weapon::aim9m || w==Weapon::aim9l || (center && w==Weapon::aim7 && a.id!="F-5E");
 }
+int Avionics::gun_capacity(const Airframe& a){
+    if(a.role==Role::liner || a.role==Role::transport || a.id=="Su-15TM")return 0;
+    return a.id=="MiG-29A"?150:450;
+}
+
+std::string_view Avionics::inhibit(bool powered,bool on_ground,bool gun_trigger) const {
+    if(!powered)return "power";
+    if(!armed)return "safe";
+    if(on_ground)return "ground";
+    if(gun_trigger && mode==Mode::navigation)return "navigation";
+    const auto selected_store=gun_trigger?Weapon::gun:selected_weapon();
+    if(selected_store==Weapon::none)return "empty";
+    if(selected_store==Weapon::gun){
+        if(gun_rounds<=0)return "empty";
+        if(gun_heat>.95)return "heat";
+    }else if(mounts[rack].state!=Rack::loaded)return "rack";
+    if(release_wait>0.)return "wait";
+    if(!gun_trigger && seeker!=Seeker::tracking)
+        return seeker==Seeker::preparing?"preparing":"tracking";
+    if(radio_store(selected_store) || infrared(selected_store)){
+        const auto* contact=target();
+        if(!contact || contact->friendly || contact->shared)return "target";
+    }
+    return {};
+}
+
 void Avionics::set_loadout(const Mission& m,const Airframe& a){
     const bool mig=a.id=="MiG-29A";
     const bool preset_ground=(m.scenario==Scenario::range && m.loadout==0) || m.loadout==2;
@@ -257,7 +283,7 @@ void Avionics::set_loadout(const Mission& m,const Airframe& a){
             slot.weight_kg+=slot.fuel_kg;
         }else if(rack<0 && slot.selectable())rack=k;
     }
-    gun_rounds=a.role==Role::liner || a.role==Role::transport || a.id=="Su-15TM"?0:mig?150:450;
+    gun_rounds=gun_capacity(a);
 }
 std::array<double,2> Avionics::weight() const {
     std::array<double,2> mass{};
@@ -357,14 +383,14 @@ void World::avionics(AircraftSlot& a) {
         v.seeker=Seeker::tracking;v.seek_time=.91;
     } else if(v.seek_time>0) {v.seek_time-=fixed_dt;v.seeker=Seeker::lost;}
     else v.seeker=v.quality>.04?Seeker::acquiring:Seeker::searching;
-    if(v.cannon && v.release_wait<=0 && v.armed && !a.flight.wow && v.mode!=Mode::navigation){
+    if(v.cannon && v.inhibit(bus,a.flight.wow,true).empty()){
         // The separate trigger is momentary and never changes the selected store.
         const auto prior=v.rack;
         v.rack=-1;
         fire(a);
         v.rack=prior;
     }
-    if(v.trigger && v.release_wait<=0 && v.armed && !a.flight.wow && v.seeker==Seeker::tracking)
+    if(v.trigger && v.inhibit(bus,a.flight.wow,false).empty())
         fire(a);
     for(int i=0;i<max_stations;++i){
         auto& station=v.mounts[i];

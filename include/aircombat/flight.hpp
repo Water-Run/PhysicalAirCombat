@@ -258,6 +258,9 @@ struct Avionics {
     static double weight_of(Weapon);
     static Vec envelope(Weapon);
     Weapon selected_weapon() const;
+    static int gun_capacity(const Airframe&);
+    // Empty means that this trigger could be accepted in the current tick.
+    std::string_view inhibit(bool powered,bool on_ground,bool gun_trigger) const;
     const Contact* target() const;
     void cycle_weapon();
     void cycle_track();
