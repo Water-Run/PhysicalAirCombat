@@ -38,7 +38,7 @@ func _bracket(sign_:float,mig:bool)->Node3D:
     # Early meshes have only a painted canopy rail. Its centre and the
     # pair of mechanical hinge points use the original pilot coordinates.
     var centre:=Vector3(.225*sign_,.048 if mig else .035,-.589 if mig else -.542)
-    var normal:=((-centre).normalized()+Vector3(sign_*.153,-.052,1.).normalized()).normalized()
+    var normal:=((-centre).normalized()+Vector3(sign_*(.397 if mig else .378),-.019,1.).normalized()).normalized()
     var frame:=Basis.looking_at(-normal,Vector3.UP)
     var carrier:=Node3D.new()
     carrier.transform=Transform3D(frame,centre)
@@ -92,6 +92,17 @@ func open(id:String)->void:
             if mechanism.has("hinge"):
                 var xyz:Array=mechanism.hinge
                 pivot=Vector3(xyz[0],xyz[1],xyz[2])
+        # On the moving canopies trim the whole bracket about its own
+        # mechanical hinge. Keep the position and normal on the same plane.
+        if side!=0. and id not in LEGACY and relay.is_zero_approx():
+            var deck:=get_parent_node_3d()
+            var at:=deck.to_local(carrier.global_position)
+            var ray:=Vector3(side*.368,-.012,1.).normalized()
+            var normal:=((-at).normalized()+ray).normalized()
+            var old_pin:=carrier.to_global(pivot)
+            var target:=deck.global_basis.orthonormalized()*Basis.looking_at(-normal,Vector3.UP)
+            carrier.global_basis=target
+            carrier.global_position+=old_pin-carrier.to_global(pivot)
         var screen:=MeshInstance3D.new()
         screen.name="Mirror" if side==0 else "Mirror L" if side<0 else "Mirror R"
         screen.layers=4

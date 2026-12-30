@@ -2432,8 +2432,8 @@ func _overlays()->void:
 # The release candidate must match the reviewed roster even in a workspace
 # that also holds prototypes. Test the mounted PCK, not just source files.
 func _delivery()->void:
-    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","F-CK-1A","J-12","B737-800","Mirage-2000-5"]
-    const COMPANIONS:=["F-5A","Trident-1E","Tu-154","A340-313","An-22","H-6N","B-52H","Lightning-F6","Su-15TM","J-8I"]
+    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","F-CK-1A","J-12"]
+    const COMPANIONS:=["F-5A","Trident-1E","Tu-154","A340-313","An-22","H-6N","B-52H","Lightning-F6","Su-15TM","J-8I","Mirage-2000-5","B737-800"]
     const ALBUM=preload("res://flight_album.gd")
     const N=preload("res://designations.gd")
     var version:String=ProjectSettings.get_setting("application/config/version","")
@@ -2526,11 +2526,11 @@ func _night_check()->void:
     var h=app.home
     if not ensure(app.selection.aircraft=="MiG-29A" and h.model=="MiG-29A","initial aircraft mismatch"):return
     await grab("night-default",6)
-    for reviewed in ["H-6N","B-52H","Lightning-F6","Su-15TM","J-8I"]:
+    for reviewed in ["H-6N","B-52H","Lightning-F6","Su-15TM","J-8I","Mirage-2000-5","B737-800"]:
         if not ensure(reviewed in app.models and reviewed not in h.aircraft_options,"unexpected pilot seat "+reviewed):return
         h._select_model(reviewed)
         if not ensure(app.selection.aircraft=="MiG-29A" and h.model=="MiG-29A","AI-only plan "+reviewed):return
-    if not ensure("Mirage-2000-5" in h.aircraft_options,"missing Mirage seat"):return
+    if not ensure("F-CK-1A" in h.aircraft_options,"missing Ching-kuo seat"):return
     for model in h.aircraft_options:
         if not ensure(model in app.models,"missing airframe "+model):return
         var asset=preload("res://rig.gd").new()
@@ -2538,7 +2538,7 @@ func _night_check()->void:
         if not ensure(asset.open(model,true) and asset.flight_deck!=null,"pilot failed "+model):return
         print("DECK OK ",model," ",asset.flight_deck.get_child_count())
         asset.free()
-    if not ensure(h.aircraft_options.size()==9,"wrong player count"):return
+    if not ensure(h.aircraft_options.size()==7,"wrong player count"):return
     h._navigate(1)
     if not ensure(app.menu_audio.selected=="lobby","lobby music"):return
     h._navigate(0)
@@ -2584,7 +2584,26 @@ func _night_check()->void:
     if not ensure(resume!=null,"return to flight missing"):return
     resume.pressed.emit()
     if not ensure(app.mode==app.State.LOCAL and not app.command_page.opened,"resume from assistant"):return
-    print("NIGHT COMPLETE ",app.frame.own.id," ",app.frame.tick," ",app.frame.state.tas," ",app.frame.state.volts)
+    var escape:=InputEventKey.new()
+    escape.keycode=KEY_ESCAPE
+    escape.shift_pressed=true
+    escape.pressed=true
+    var paused_tick:int=app.frame.tick
+    app._input(escape)
+    var move_cam:=InputEventKey.new()
+    move_cam.keycode=KEY_F1
+    move_cam.pressed=true
+    app._input(move_cam)
+    await grab("night-clean-paused",6)
+    if not ensure(app.mode==app.State.PAUSE and app.frame.tick==paused_tick and not app.hud.visible and app.flight.camera.view==0,"uncluttered pause changed simulation"):return
+    app._input(escape)
+    if not ensure(app.mode==app.State.LOCAL and app.hud.visible and app.frame.tick==paused_tick,"uncluttered resume"):return
+    escape.shift_pressed=false
+    escape.alt_pressed=true
+    app._input(escape)
+    await grab("night-alt-menu",5)
+    if not ensure(app.mode==app.State.MENU and app.home.visible,"Alt+Esc to menu"):return
+    print("NIGHT COMPLETE · freeze and return ",paused_tick)
     app._quit()
 
 func _stand_modes()->void:

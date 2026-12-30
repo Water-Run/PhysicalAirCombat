@@ -52,7 +52,7 @@ const FALLBACK_KEYS:={
     "mode_prev":"Shift+BracketLeft","mode_next":"Shift+BracketRight",
     "look_left":"Alt+Left","look_right":"Alt+Right","look_up":"Alt+Up","look_down":"Alt+Down",
     "center":"Shift+C","cursor":"Alt+C","pan_head":"Alt+V"}
-const LAYOUT_VERSION:=10
+const LAYOUT_VERSION:=11
 
 static func _with_keyboard(defaults:Dictionary)->Dictionary:
     for action in FALLBACK_KEYS:
@@ -90,7 +90,7 @@ static var STICK_PRESET:=_with_keyboard(APPS.register({
     "shot_next":["Shift+N"],
     "suppress1":["Ctrl+1"],"suppress2":["Ctrl+2"],"silence":["Insert"],"jettison":["Ctrl+J","VKB:B27"],
     "jettison_tanks":["Ctrl+Shift+J"],
-    "eject":["Ctrl+E"],"eject_hold":["J"],"end_flight":["Shift+Escape"],"time_down":["Comma","Shift+Comma","Ctrl+Alt+Shift+Z"],
+    "eject":["Ctrl+E"],"eject_hold":["J"],"end_flight":["Alt+Escape"],"time_down":["Comma","Shift+Comma","Ctrl+Alt+Shift+Z"],
     "time_up":["Period","Shift+Period","Ctrl+Alt+Shift+X"],"time_normal":["Ctrl+Alt+N"],"camera_follow":["Shift+V"]
 },true))
 const HAT:=["U","UR","R","DR","D","DL","L","UL"]
@@ -235,6 +235,8 @@ static func migrate_camera_keys(keys:Dictionary,version:int)->void:
 # new alternative only on an unchanged row and never steal another key.
 static func migrate_keyboard(keys:Dictionary,cfg:ConfigFile)->void:
     if int(cfg.get_value("controls","layout_version",0))>=LAYOUT_VERSION:return
+    if keys.get("end_flight",[])==["Shift+Escape"]:
+        keys.end_flight=["Alt+Escape"]
     for role in FALLBACK_KEYS:
         var token:String=FALLBACK_KEYS[role]
         var prior:Array=STICK_PRESET[role].duplicate()
@@ -322,7 +324,7 @@ func migrate_trim(cfg:ConfigFile)->void:
 func migrate_modifiers()->void:
     for action in buttons:
         var before:Array=buttons[action]
-        var after:=before.filter(func(k):return k is String and bindable(k))
+        var after:=before.filter(func(k):return k is String and (bindable(k) or (action=="end_flight" and k=="Alt+Escape")))
         if after.size()!=before.size() and after.is_empty() and action in ["increase","decrease"]:
             for k in STICK_PRESET[action]:
                 if not buttons.values().any(func(keys):return k in keys):after.append(k)

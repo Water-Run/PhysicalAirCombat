@@ -510,15 +510,18 @@ func _rebuild() -> void:
 	_restore_view.call_deferred(_scroll_generation)
 	_activity()
 
-func _compact_btn_pad(b: Button) -> void:
+func _compact_btn_pad(b: Button, pad:=10.) -> void:
 	b.add_theme_constant_override("h_separation", 7)
 	b.add_theme_constant_override("icon_max_width", 18)
 	for st in ["normal", "hover", "pressed", "disabled"]:
 		var sb := b.get_theme_stylebox(st)
 		if sb is StyleBoxFlat:
 			var dup: StyleBoxFlat = sb.duplicate()
-			dup.content_margin_left = 10.
-			dup.content_margin_right = 10.
+			dup.content_margin_left = pad
+			dup.content_margin_right = pad
+			if pad<10.:
+				dup.content_margin_top=pad
+				dup.content_margin_bottom=pad
 			b.add_theme_stylebox_override(st, dup)
 
 func _toggle_history() -> void:
@@ -722,12 +725,13 @@ func _build_attachment_strip(x: float, y: float, w: float, h: float) -> void:
 		C.label(card, "%d · %s" % [i+1, name_], 94., 6., 88., 22., 13, _ink(), 1).tooltip_text = name_
 		C.label(card, "%d×%d" % [int(att.get("width", 0)), int(att.get("height", 0))], 94., 28., 88., 22., 12, _muted(), 2)
 		var idx := i
-		var rm := C.button(card, "×", 184., 4., 24., 24., func():
+		var rm := C.button(card, "", 183., 3., 26., 26., func():
 			if idx < pending_images.size():
 				pending_images.remove_at(idx)
 				status_text = ""
-				_rebuild(), "ghost", "", 15)
-		_compact_btn_pad(rm)
+				_rebuild(), "ghost", "close", 15)
+		_compact_btn_pad(rm, 3.)
+		rm.icon_alignment=HORIZONTAL_ALIGNMENT_CENTER
 		rm.tooltip_text = "移除附图"
 		cx += 220.
 	sc.set_deferred("scroll_horizontal", int(maxf(0., cx - w)))

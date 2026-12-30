@@ -1727,6 +1727,32 @@ func _close_photo_selector()->void:
 func _input(e:InputEvent)->void:
     if mode==State.MENU and is_instance_valid(home) and home.has_node("MissionEditor"):return
     if not paused_view.is_empty() and mode==State.PAUSE and not is_instance_valid(exit_dialog):
+        if paused_view.get("uncluttered",false):
+            # Freeze the solver, leave the current observer and its lens
+            # intact. No aircraft commands are forwarded while stopped.
+            if e is InputEventKey and e.pressed and not e.echo:
+                if e.keycode==KEY_ESCAPE:
+                    if e.alt_pressed:
+                        _menu()
+                    else:
+                        paused_view.clear()
+                        hud.show()
+                        _toggle_pause()
+                else:
+                    var key_name:=preload("res://hardware.gd")._sample_key(e)
+                    var action:String=driver.hotas.lookup.get(key_name,"")
+                    if action.begins_with("camera") and action.substr(6).is_valid_int():
+                        _command("camera",int(action.substr(6)))
+                    elif action=="capture":_capture()
+                    else:flight.observer.input(e)
+            elif e is InputEventMouseButton and e.pressed and e.button_index in [MOUSE_BUTTON_WHEEL_UP,MOUSE_BUTTON_WHEEL_DOWN]:
+                flight.camera.zoom(-1. if e.button_index==MOUSE_BUTTON_WHEEL_UP else 1.)
+            elif _mouse_look(e):
+                flight.camera.pan(driver.look)
+                driver.look=Vector2.ZERO
+            else:flight.observer.input(e)
+            get_viewport().set_input_as_handled()
+            return
         if e is InputEventKey and e.keycode in [KEY_SLASH,KEY_KP_DIVIDE] and is_instance_valid(photo_selector):
             if not e.echo:
                 photo_slash=e.pressed
@@ -1778,6 +1804,20 @@ func _input(e:InputEvent)->void:
                 right_start=-1
                 driver.head_drag=free_look
             if not e is InputEventKey or e.pressed:return
+    # Windows may reserve Alt+Escape. Honor it locally if the window
+    # received the event, without capturing keys outside the game.
+    if e is InputEventKey and e.pressed and not e.echo and not e.ctrl_pressed and not e.meta_pressed:
+        if e.keycode==KEY_ESCAPE and e.alt_pressed and (mode==State.LOCAL or (mode==State.PAUSE and last_mode==State.LOCAL)):
+            _menu()
+            get_viewport().set_input_as_handled()
+            return
+        if e.keycode==KEY_ESCAPE and e.shift_pressed and mode==State.LOCAL:
+            _toggle_pause()
+            paused_view={"uncluttered":true}
+            hud.hide()
+            driver.look=Vector2.ZERO
+            get_viewport().set_input_as_handled()
+            return
     if e is InputEventKey and DRIVER.HARDWARE.system_key(e):
         if not e.pressed:driver.hotas.handle(e)
         return
@@ -1801,10 +1841,6 @@ func _input(e:InputEvent)->void:
             return
         if mode in [State.LOCAL,State.REMOTE] and e.keycode==KEY_ESCAPE and is_instance_valid(flight.observer.menu):
             flight.observer.close_list()
-            get_viewport().set_input_as_handled()
-            return
-        if e.keycode==KEY_ESCAPE and e.shift_pressed and mode==State.LOCAL:
-            _menu()
             get_viewport().set_input_as_handled()
             return
         if e.keycode==KEY_ESCAPE:
