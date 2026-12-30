@@ -1558,9 +1558,9 @@ func _close_llm_modal()->void:
         llm_modal.queue_free()
         llm_modal=null
 
-func capture_agent_screenshot()->Image:
+func capture_agent_screenshot(local_console:=false)->Image:
     if DisplayServer.get_name()=="headless" or command_page.active_capture:return null
-    if command_console.visible or (is_instance_valid(agent_panel) and agent_panel.picker_visible()):return null
+    if command_console.visible!=local_console or (is_instance_valid(agent_panel) and agent_panel.picker_visible()):return null
     var version:=command_page.revision
     var showing:=command_page.opened
     command_page.active_capture=true
@@ -1572,11 +1572,12 @@ func capture_agent_screenshot()->Image:
     await RenderingServer.frame_post_draw
     await RenderingServer.frame_post_draw
     var img:Image
-    if version==command_page.revision and dsh!=null and dsh.tools.capture_allowed() and not command_console.visible:
+    if version==command_page.revision and dsh!=null and dsh.tools.capture_allowed(local_console) and command_console.visible==local_console:
         img=get_viewport().get_texture().get_image()
     command_page.active_capture=false
     if showing and command_page.opened and version==command_page.revision:
         command_page.shell.show()
+        if local_console:command_console.command.grab_focus()
         if is_instance_valid(agent_panel) and agent_panel.visible and is_instance_valid(agent_panel._input):
             agent_panel._input.grab_focus()
             agent_panel._restore_input()

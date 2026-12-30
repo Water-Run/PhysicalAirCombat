@@ -43,6 +43,8 @@ func _test()->void:
     dsh.boot(host,true)
     var cmd=dsh.commands
     check(cmd.complete("GeT-A").has("Get-Aircraft"),"command suggestion")
+    check(cmd.complete("cl").has("Clear") and cmd.parse("Get-Command clear").info.commands.has("Clear"),"clear discovery")
+    check(not cmd.parse("Clear -Force").ok and cmd.parse("Get-Help Clear").info.example=="Clear","clear command arguments")
     var actions:Array=dsh.kernel.get_tool("aircraft_command").parameters.properties.commands.items.properties.key["enum"]
     check(actions==cmd.SWITCHES.keys(),"tool and console action lists differ")
     for k in actions:

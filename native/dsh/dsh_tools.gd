@@ -1050,10 +1050,18 @@ func _tool_search_manual(args: Dictionary) -> Dictionary:
 
 # Checked before capture, immediately before reading the viewport, and before
 # writing the image. A settings page can become visible during frame_post_draw.
-func capture_allowed() -> bool:
-	if not is_instance_valid(app) or not kernel.get_config().get("supports_vision", false):
+func capture_allowed(local_console := false) -> bool:
+	if not is_instance_valid(app):
+		return false
+	if local_console:
+		if not is_instance_valid(app.command_console) or not app.command_console.visible:
+			return false
+		if not is_instance_valid(app.command_page) or not app.command_page.opened or app.command_page.current_agent:
+			return false
+	elif not kernel.get_config().get("supports_vision", false):
 		return false
 	for field in ["llm_modal", "command_console", "binding_sheet", "guide"]:
+		if local_console and field=="command_console": continue
 		var overlay = app.get(field)
 		if is_instance_valid(overlay) and overlay.visible:
 			return false
@@ -1076,20 +1084,30 @@ func _capture_stamp() -> Dictionary:
 			stamp["cursor"] = int(app.playback.cursor)
 	return stamp
 
+func capture_console(args: Dictionary) -> Dictionary:
+	return await _capture_image(args, true)
+
 func _tool_capture_screenshot(args: Dictionary) -> Dictionary:
+	return await _capture_image(args, false)
+
+func _capture_image(args: Dictionary, local_console: bool) -> Dictionary:
 	if app == null or not app.has_method("capture_agent_screenshot"):
 		return {"ok": false, "error": "当前环境不支持画面截屏"}
-	if not capture_allowed():
-		return {"ok": false, "error": "未截屏。请开启视觉并离开连接设置、联机大厅或其他遮挡画面的浮层。"}
+	if not capture_allowed(local_console):
+		return {"ok": false, "error": "请先离开连接设置、联机大厅或遮挡画面的浮层。" if local_console else "未截屏。请开启视觉并离开连接设置、联机大厅或其他遮挡画面的浮层。"}
 	var stamp := _capture_stamp()
 	var provider: Dictionary = kernel.get_config()
 	var label := str(args.get("label", "viewport")).strip_edges()
 	if label.is_empty():
 		label = "viewport"
-	var img: Image = await app.capture_agent_screenshot()
+	var img: Image
+	if local_console:
+		img = await app.capture_agent_screenshot(true)
+	else:
+		img = await app.capture_agent_screenshot()
 	if img == null or img.is_empty():
 		return {"ok": false, "error": "截屏失败（可能处于无头渲染模式）"}
-	if not capture_allowed() or provider != kernel.get_config() or stamp != _capture_stamp():
+	if not capture_allowed(local_console) or provider != kernel.get_config() or stamp != _capture_stamp():
 		return {"ok": false, "error": "截屏期间场景、物理步或服务配置已变化，画面已丢弃。"}
 	var sess = kernel.inject("session")
 	if sess == null:

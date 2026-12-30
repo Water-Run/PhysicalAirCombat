@@ -343,9 +343,9 @@ func _attachment_bytes(block: Dictionary) -> PackedByteArray:
 		return PackedByteArray()
 	return bytes
 
-func load_attachment_texture(block: Dictionary) -> ImageTexture:
+func load_attachment_texture(block: Dictionary, full_size: bool = false) -> ImageTexture:
 	var key := str(block.get("attachmentId", ""))
-	if _thumbnails.has(key):
+	if not full_size and _thumbnails.has(key):
 		return _thumbnails[key]
 	var data := _attachment_bytes(block)
 	if data.is_empty():
@@ -358,6 +358,8 @@ func load_attachment_texture(block: Dictionary) -> ImageTexture:
 		"image/webp": err = img.load_webp_from_buffer(data)
 	if err != OK:
 		return null
+	if full_size:
+		return ImageTexture.create_from_image(img)
 	var scale := minf(336.0 / img.get_width(), 192.0 / img.get_height())
 	if scale < 1.0:
 		img.resize(maxi(1, roundi(img.get_width() * scale)), maxi(1, roundi(img.get_height() * scale)), Image.INTERPOLATE_BILINEAR)

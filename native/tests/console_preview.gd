@@ -7,6 +7,7 @@ class Host extends Node:
     signal show_console
     var config={"mcp_mode":0}
     var commands=preload("res://console/commands.gd").new()
+    var session=preload("res://dsh/dsh_session.gd").new()
     func has_tool(_key):return false
 
 var pane:=PANEL.new()
@@ -26,6 +27,25 @@ func show_text(value:String)->void:
     await process_frame
     await process_frame
 
+func press(code:Key)->void:
+    var e:=InputEventKey.new()
+    e.keycode=code
+    e.pressed=true
+    expect(pane.receive(e),"unhandled navigation")
+
+func pointer(position:Vector2,code:MouseButton,down:bool)->void:
+    var move:=InputEventMouseMotion.new()
+    move.position=position
+    move.global_position=position
+    root.push_input(move,true)
+    var event:=InputEventMouseButton.new()
+    event.position=position
+    event.global_position=position
+    event.button_index=code
+    event.pressed=down
+    if code==MOUSE_BUTTON_LEFT:event.button_mask=MOUSE_BUTTON_MASK_LEFT if down else 0
+    root.push_input(event,true)
+
 func tab(reverse:=false)->void:
     var key:=InputEventKey.new()
     key.keycode=KEY_TAB
@@ -43,10 +63,12 @@ func photo(key:String)->void:
     print("Photo ",key," rect ",pane.command.get_rect_at_line_column(0,pane.command.caret_column)," caret ",pane.command.get_caret_draw_pos())
 
 func run()->void:
+    root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
     root.add_child(fixture)
     fixture.commands.setup(fixture,fixture)
     root.add_child(pane)
     pane.size=Vector2(960.,600.)
+    fixture.session.qa_mode=true
     pane.setup(fixture)
     pane.activate()
     await show_text("Set-Can")
@@ -74,6 +96,81 @@ func run()->void:
     pane._changed(pane.command.text)
     tab()
     expect(pane.command.text=="Set-Canopy -Value 1","tail preserved")
+    await show_text("Set")
+    var count:=pane.offered.size()
+    expect(count>10 and pane.pick_bar.visible,"no long completion list")
+    for i in 10:press(KEY_DOWN)
+    expect(pane.cursor==10 and pane.command.text=="Set","down changed unaccepted input")
+    expect(pane.command.suggestion==pane.offered[10].substr(3),"inline preview out of sync")
+    expect(pane.first_pick==11-pane.visible_picks and pane.pick_bar.value==pane.first_pick,"active item not in view")
+    press(KEY_UP)
+    var item:=pane.offered[9]
+    await photo("navigation")
+    tab()
+    expect(pane.command.text==item,"Tab skipped arrow selection")
+    press(KEY_ESCAPE)
+    press(KEY_UP)
+    expect(pane.command.text==pane.history[-1],"history did not resume")
+    press(KEY_DOWN)
+    expect(pane.command.text==item,"unfinished input lost")
+    await show_text("Set")
+    press(KEY_UP)
+    expect(pane.cursor==count-1 and pane.first_pick==count-pane.visible_picks,"reverse wrap")
+    press(KEY_DOWN)
+    expect(pane.cursor==0 and pane.first_pick==0,"forward wrap")
+    var point:=pane.picks[1].get_global_rect().get_center()
+    for i in 3:
+        pointer(point,MOUSE_BUTTON_WHEEL_DOWN,true)
+        pointer(point,MOUSE_BUTTON_WHEEL_DOWN,false)
+    await process_frame
+    expect(pane.first_pick>0 and pane.command.text=="Set","wheel missed list")
+    pane.pick_bar.value=pane.pick_bar.max_value
+    expect(pane.first_pick==count-pane.visible_picks,"last item not reachable")
+    var last:=pane.offered[-1]
+    await photo("scroll-end")
+    var bottom:=pane.picks[pane.visible_picks-1].get_global_rect().get_center()
+    pointer(bottom,MOUSE_BUTTON_LEFT,true)
+    await process_frame
+    pointer(bottom,MOUSE_BUTTON_LEFT,false)
+    await process_frame
+    expect(pane.command.text==last and pane.command.has_focus(),"click did not accept scrolled item")
+    await show_text("Cl")
+    expect(pane.offered.has("Clear"),"clear omitted from completion")
+    expect(fixture.commands.parse("Get-Help Clear").info.command=="Clear","help missing")
+    for value in ["Clear","clear","cls","Clear-Host"]:
+        await show_text(value)
+        pane._out("old transcript")
+        await pane._submit(value)
+        await process_frame
+        expect(pane.history[-1]==value and not "old transcript" in pane.transcript.get_parsed_text(),"clear or history")
+    for i in 200:pane._out("Get-Command   %03d"%i)
+    for i in 4:await process_frame
+    var bar:=pane.transcript.get_v_scroll_bar()
+    expect(bar.max_value>bar.page and bar.value>=bar.max_value-bar.page-2.,"new lines not visible")
+    bar.value=183.
+    var anchor:=bar.value
+    pane._out("arrival")
+    for i in 3:await process_frame
+    expect(absf(bar.value-anchor)<2. and pane.latest.visible,"reading anchor changed")
+    pane.latest.pressed.emit()
+    for i in 3:await process_frame
+    expect(bar.value>=bar.max_value-bar.page-2. and not pane.latest.visible,"jump to bottom")
+    var example:=Image.load_from_file(ProjectSettings.globalize_path("res://../data/surface/strait.webp"))
+    if example==null:
+        example=Image.create(460,260,false,Image.FORMAT_RGB8)
+        example.fill(C.PALE)
+    var block:=fixture.session.store_image(example,"航图")
+    pane._append(["",0,block])
+    for i in 4:await process_frame
+    expect(bar.value>=bar.max_value-bar.page-2.,"image not visible")
+    expect("查看大图" in pane.transcript.get_parsed_text(),"missing image link")
+    await photo("attachment")
+    pane.transcript.meta_clicked.emit(block)
+    expect(pane.viewer.visible and pane.picture.texture.get_width()==block.width,"no original image")
+    press(KEY_ESCAPE)
+    expect(not pane.viewer.visible and pane.visible,"image Escape closed console")
+    pane._append(["",0,{"type":"image","attachmentId":"missing"}])
+    expect("图像加载失败" in pane.transcript.get_parsed_text(),"missing image error")
     await show_text("no-match")
     expect(pane.command.suggestion.is_empty(),"unexpected preview")
     await show_text("")

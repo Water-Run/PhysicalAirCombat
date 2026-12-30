@@ -43,7 +43,12 @@ func _init()->void:
     add_theme_font_size_override("font_size",18)
     add_theme_color_override("caret_color",C.INK)
     add_theme_color_override("background_color",Color.TRANSPARENT)
+    # CodeEdit still reserves a vertical scrollbar when its normal font
+    # and highlight style exceed the one-line viewport by a pixel.
     scroll_fit_content_height=false
+    get_v_scroll_bar().modulate.a=0.
+    get_v_scroll_bar().mouse_filter=Control.MOUSE_FILTER_IGNORE
+    mouse_force_pass_scroll_events=false
     text_changed.connect(_normalize)
 
 func _normalize()->void:

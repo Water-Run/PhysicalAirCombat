@@ -63,10 +63,14 @@ static func _switch(name_:String)->String:
 
 func catalog()->Array:
     var items:=NAMES.values()
+    items.append("Clear")
     for row in SWITCHES.values():items.append(row[0])
     return items
 
 func help_for(name_:String)->Dictionary:
+    if name_.to_lower() in ["clear","cls","clear-host"]:
+        return {"ok":true,"command":"Clear","description":"清空控制台输出，保留命令历史。也可按 Ctrl+L。",
+            "syntax":"Clear","parameters":{},"example":"Clear"}
     var key:=_switch(name_)
     if key.is_empty():return describe(lookup(name_))
     var row:Array=SWITCHES[key]
@@ -266,6 +270,9 @@ func parse(command:String)->Dictionary:
     var words:PackedStringArray=scan.tokens
     if words.is_empty():return fail("请输入命令")
     var name_:=words[0].to_lower()
+    if name_ in ["clear","cls","clear-host"]:
+        if words.size()!=1:return fail("Clear 无需参数")
+        return {"ok":true,"info":{"ok":true,"clear_console":true}}
     if name_=="get-command" or (name_=="get-help" and words.size()==1):
         if words.size()>2:return fail("用法  Get-Command [关键词]")
         var items:=catalog()
@@ -403,7 +410,13 @@ func dispatch(id:String,args:Dictionary,origin:String,confirmed:=false,query_onl
         return {"ok":false,"needs_confirmation":true,"error":checked.reason if checked.reason!="" else "需要确认此操作"}
     var handler:Callable=entry.handler
     if not handler.is_valid():return fail("命令不可用")
-    var raw:Variant=await handler.call(actual)
+    # Local screenshots are invoked by the foreground console only. The
+    # origin cannot be supplied as a command parameter or model argument.
+    var raw:Variant
+    if id=="capture_screenshot" and origin=="player" and sim.has_method("capture_console"):
+        raw=await sim.capture_console(actual)
+    else:
+        raw=await handler.call(actual)
     var out:Dictionary=raw if raw is Dictionary else {"ok":true,"result":raw}
     kernel.run_hooks("after_tool",{"name":id,"arguments":actual,"result":out,"source":origin})
     executed+=1

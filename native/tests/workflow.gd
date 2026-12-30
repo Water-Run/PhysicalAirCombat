@@ -2193,7 +2193,30 @@ func _overlays()->void:
     await _key(KEY_QUOTELEFT,true)
     if not ensure(console.visible and console.command.has_focus() and not agent.visible and not page.current_agent,"Alt+grave to console"):return
     if not ensure(console.sheet.size==page.body.size,"full-screen console"):return
-    if not ensure(not app.dsh.tools.capture_allowed(),"console capture should be blocked"):return
+    if not ensure(not app.dsh.tools.capture_allowed(),"agent capture should be blocked while console is open"):return
+    console.command.text="Set"
+    console.command.caret_column=3
+    console._changed("Set")
+    for i in 9:await _key(KEY_DOWN)
+    print("Arrow completion ",console.cursor,"  ",console.first_pick,"  ",console.command.text)
+    if not ensure(console.cursor==9 and console.command.text=="Set" and console.first_pick>0,"arrow completion did not scroll"):return
+    await grab("console-navigation",4)
+    await _key(KEY_ESCAPE)
+    for i in 2:
+        var instruction:="Get-Screenshot -Label hangar"+str(i)
+        console.command.text=instruction
+        console.command.caret_column=instruction.length()
+        await console._submit(instruction)
+        var last:Array=console.output_rows.back()
+        if not ensure(last.size()==3 and last[2].has("attachmentId"),"console image missing "+str(last).left(160)):return
+    await grab("console-captures",4)
+    console.transcript.meta_clicked.emit(console.output_rows.back()[2])
+    if not ensure(console.viewer.visible,"image did not open"):return
+    await grab("console-full-image",4)
+    await _key(KEY_ESCAPE)
+    if not ensure(console.visible and not console.viewer.visible,"closing image closed console"):return
+    await console._submit("Clear")
+    if not ensure(console.output_rows.size()==2 and console.history[-1]=="Clear","typed clear and history"):return
     console.command.text="Get-Help Get-Aircraft"
     console.command.caret_column=console.command.text.length()
     console._changed(console.command.text)
