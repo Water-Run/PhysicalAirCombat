@@ -810,7 +810,11 @@ func _landing_route()->void:
                 if bench.sim==null:break
             if not qa.ensure(bench.last_error.is_empty() and not bench.store.current.is_empty() and bench.sim==null,"landing run failed "+bench.last_error):return
             var record:Dictionary=bench.store.current
-            if not qa.ensure(record.tick==960 and record.trace.size()==81 and record.settings.sink==sink,"measurement clock drift "+id):return
+            const LAB=preload("res://landing_lab.gd")
+            # Two seconds at the shipping clock, including the t=0 sample.
+            if not qa.ensure(LAB.CLOCK==540 and LAB.STEP==12 and LAB.DURATION==2. and
+                    record.tick==LAB.LIMIT and record.trace.size()==1+int(LAB.LIMIT/LAB.STEP) and
+                    record.settings.sink==sink,"landing clock "+id+" ticks="+str(record.tick)+" samples="+str(record.trace.size())):return
             if not qa.ensure(record.health>=0. and record.health<=1. and is_finite(record.heat),"invalid landing measurement"):return
             if record.has("snapshot"):
                 if not qa.ensure(page.stage.rig.last_pose==record.snapshot.own and page.stage.rig.last_lattice==record.snapshot.field,"stale landing deformation"):return

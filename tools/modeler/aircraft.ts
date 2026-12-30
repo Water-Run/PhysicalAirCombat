@@ -96,7 +96,7 @@ function fuselage(parts:T.Group[],paint:Paints,mig:boolean,eye:V,anim:Animate[])
       }
     }
   }
-  anim.push(canopy(nose,paint,eye));
+  anim.push(canopy(nose,paint,eye,base,tail,rows[split][0],rows[aft][0]));
   if(mig) {
     loft(tail,paint.plain,[[3.912,.217,-.331,-.099],[4.14,.264,-.443,-.121],
                           [4.373,.292,-.49,-.105],[4.548,.215,-.478,-.12],[4.672,.159,-.431,-.167]],36);

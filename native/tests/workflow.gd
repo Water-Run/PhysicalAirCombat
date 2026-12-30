@@ -2396,8 +2396,8 @@ func _overlays()->void:
 # The release candidate must match the reviewed roster even in a workspace
 # that also holds prototypes. Test the mounted PCK, not just source files.
 func _delivery()->void:
-    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","H-6N","J-12","B737-800","B-52H","Mirage-2000-5","Su-15TM","Lightning-F6"]
-    const COMPANIONS:=["F-5A","Trident-1E","Tu-154","A340-313","An-22"]
+    const PILOTS:=["F-20","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A","J-12","B737-800","Mirage-2000-5","Su-15TM"]
+    const COMPANIONS:=["F-5A","Trident-1E","Tu-154","A340-313","An-22","H-6N","B-52H","Lightning-F6"]
     const ALBUM=preload("res://flight_album.gd")
     const N=preload("res://designations.gd")
     var version:String=ProjectSettings.get_setting("application/config/version","")
@@ -2490,8 +2490,11 @@ func _night_check()->void:
     var h=app.home
     if not ensure(app.selection.aircraft=="MiG-29A" and h.model=="MiG-29A","initial aircraft mismatch"):return
     await grab("night-default",6)
-    for reviewed in ["B-52H","Mirage-2000-5"]:
-        if not ensure(reviewed in h.aircraft_options,"missing reviewed player seat "+reviewed):return
+    for reviewed in ["H-6N","B-52H","Lightning-F6"]:
+        if not ensure(reviewed in app.models and reviewed not in h.aircraft_options,"unexpected pilot seat "+reviewed):return
+        h._select_model(reviewed)
+        if not ensure(app.selection.aircraft=="MiG-29A" and h.model=="MiG-29A","AI-only plan "+reviewed):return
+    if not ensure("Mirage-2000-5" in h.aircraft_options,"missing Mirage seat"):return
     for model in h.aircraft_options:
         if not ensure(model in app.models,"missing airframe "+model):return
         var asset=preload("res://rig.gd").new()
@@ -2499,11 +2502,11 @@ func _night_check()->void:
         if not ensure(asset.open(model,true) and asset.flight_deck!=null,"pilot failed "+model):return
         print("DECK OK ",model," ",asset.flight_deck.get_child_count())
         asset.free()
-    if not ensure(h.aircraft_options.size()==14,"wrong player count"):return
+    if not ensure(h.aircraft_options.size()==11,"wrong player count"):return
     h._navigate(1)
     if not ensure(app.menu_audio.selected=="lobby","lobby music"):return
     h._navigate(0)
-    h._select_model("Lightning-F6")
+    h._select_model("Su-15TM")
     await grab("night-home",6)
     var fleet_card=h.page.get_node("FlightCover")
     if not ensure(fleet_card.has_node("AircraftStrip") and fleet_card.has_node("ManageFleet"),"shelf missing"):return
@@ -2513,7 +2516,7 @@ func _night_check()->void:
     for i in 3600:
         if app.mode==app.State.LOCAL and not is_instance_valid(app.cover) and app.frame.tick>40:break
         await get_tree().process_frame
-    if not ensure(app.mode==app.State.LOCAL and app.frame.own.id=="Lightning-F6","Lightning failed to start"):return
+    if not ensure(app.mode==app.State.LOCAL and app.frame.own.id=="Su-15TM","Su-15TM failed to start"):return
     app._command("camera",0.)
     await grab("night-pilot",12)
     if not ensure(app.flight.camera.inside(),"no F1"):return

@@ -1,0 +1,158 @@
+{
+  "bounce": {
+    "title": "737-800 模拟",
+    "field": "ZSFZ",
+    "end": "03",
+    "start": {
+      "aircraft": "B737-800",
+      "livery": 1,
+      "scenario": 0,
+      "sandbox": 1,
+      "testTouchdown": false,
+      "testSpeed": 107,
+      "testSink": 9,
+      "testPitch": 8,
+      "testHeight": 6,
+      "testBank": 0,
+      "testGear": true,
+      "testFlaps": 1,
+      "testPower": 0.12,
+      "weather": 0,
+      "wind": 0,
+      "hour": 15.3,
+      "day": 165,
+      "weatherSeed": 81,
+      "seed": 9011,
+      "fuel": 0.5,
+      "assist": false,
+      "assistLevel": 0,
+      "loadout": 3,
+      "physicsHz": 540
+    },
+    "inputs": [
+      [
+        0,
+        {
+          "throttle": 0.12,
+          "pitch": 0,
+          "roll": 0,
+          "yaw": 0
+        }
+      ],
+      [
+        1323,
+        {
+          "pitch": -0.72,
+          "throttle": 0.12
+        }
+      ],
+      [
+        1809,
+        {
+          "pitch": 0,
+          "throttle": 0.05
+        }
+      ]
+    ],
+    "runway_camera": true,
+    "cameras": [
+      [
+        -66.5,
+        5.65,
+        -8.5,
+        0,
+        5.52,
+        2.05,
+        23.4
+      ]
+    ],
+    "frames": 192,
+    "frame_step": 18,
+    "stride": 1,
+    "settle": 3
+  },
+  "lift": {
+    "title": "MiG-29A",
+    "field": "RCBS",
+    "end": "06",
+    "start": {
+      "aircraft": "MiG-29A",
+      "livery": 0,
+      "scenario": 0,
+      "sandbox": 1,
+      "testTouchdown": false,
+      "testSpeed": 227,
+      "testSink": 0,
+      "testPitch": -0.6,
+      "testHeight": 1100,
+      "testBank": 0,
+      "testGear": false,
+      "testFlaps": 0,
+      "testPower": 0.63,
+      "weather": 1,
+      "wind": 0,
+      "hour": 16.45,
+      "day": 165,
+      "weatherSeed": 81,
+      "seed": 9011,
+      "fuel": 0.5,
+      "assist": false,
+      "assistLevel": 0,
+      "loadout": 3,
+      "physicsHz": 540
+    },
+    "inputs": [
+      [
+        0,
+        {
+          "pitch": 0,
+          "throttle": 0.59
+        }
+      ],
+      [
+        324,
+        {
+          "pitch": 0.34,
+          "throttle": 0.59
+        }
+      ],
+      [
+        828,
+        {
+          "pitch": -0.2482,
+          "throttle": 0.59
+        }
+      ],
+      [
+        1548,
+        {
+          "pitch": 0.1598,
+          "throttle": 0.59
+        }
+      ],
+      [
+        2088,
+        {
+          "pitch": 0,
+          "throttle": 0.59
+        }
+      ]
+    ],
+    "runway_camera": false,
+    "cameras": [
+      [
+        0,
+        1.04,
+        19.8,
+        0,
+        0.5,
+        0.36,
+        23.6
+      ]
+    ],
+    "frames": 145,
+    "frame_step": 18,
+    "stride": 1,
+    "settle": 3
+  }
+}

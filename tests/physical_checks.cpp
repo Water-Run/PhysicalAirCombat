@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <aircombat/flight.hpp>
 #include <aircombat/gear.hpp>
+#include "../src/reservoir.hpp"
 #include <cmath>
 #include <filesystem>
 #include <iostream>
@@ -743,7 +744,60 @@ void volume_cut(){
     check(std::isfinite(model.max_strain(Nose)),"nonfinite elements");
 }
 
+void unsupported_tank(){
+    // A small connected patch at the edge of a rectangular test shell.
+    // Changing just the reservoir position restores the supporting path.
+    PartState shell;
+    shell.active=true;shell.half={1.,1.,3.};shell.mass=40.;
+    MaterialGrid grid;
+    grid.strain.fill(1.f);
+    grid.lost=MaterialGrid::size;
+    for(int i:{5,6})for(int j:{1,2}){
+        grid.strain[MaterialGrid::index(i,3,j)]=0.f;
+        --grid.lost;
+    }
+    const Vec centre{.75,0.,0.},half{.25,.5,.5};
+    const Installation unit{"test","tank3",Keel,{-.1,0.,0.},{.18,.24,.36}};
+    for(double fuel:{4.,400.})for(double sign:{-1.,1.}){
+        const double total=fuel+shell.mass;
+        const auto cg=(centre*shell.mass+unit.center*fuel)/total;
+        const auto dry=Motion::box_tensor(shell.mass,half);
+        const auto inertia=dry+Motion::box_tensor(3.*shell.mass*fuel/total,centre-unit.center);
+        Motion original{{26.,119.,1200.},Frame(73.,4.,-21.),{134.,1.,-12.},
+                        Vec{.37,-.8,1.1}*sign,inertia,total,cg};
+        auto body=original;
+        auto supported=unit;
+        supported.center.x=.61;
+        check(!empty_unbacked_tank(body,shell,grid,supported,supported.center,fuel,{},0),
+              "supported tank emptied with a damaged shell");
+        Debris plate{0,Keel,{},{},{},{}};
+        plate.cluster.push_back({MaterialGrid::index(5,1,1),{},{},1.,1.});
+        check(!empty_unbacked_tank(body,shell,grid,unit,unit.center,fuel,{&plate,1},0),
+              "ignored supporting material in an independent island");
+        check(body.mass==total && body.velocity.x==original.velocity.x,"retained branch changed motion");
+        const auto liquid=empty_unbacked_tank(body,shell,grid,unit,unit.center,fuel,{},0);
+        check(liquid && body.mass==shell.mass && (body.mass_center-centre).length()<1.e-12 &&
+              (body.inertia-dry).length()<1.e-10,"wrong free shell geometry");
+        check((body.velocity*body.mass+*liquid*fuel-original.velocity*total).length()<1.e-8,
+              "liquid separation lost linear momentum");
+        const auto angular=[](const Motion& m){
+            return m.basis.world({m.omega.x*m.inertia.x,m.omega.y*m.inertia.y,m.omega.z*m.inertia.z});
+        };
+        const auto delta=angular(body)+body.basis.world(centre-cg).cross(body.velocity*body.mass)+
+            body.basis.world(unit.center-cg).cross(*liquid*fuel)-angular(original);
+        check(delta.length()<1.e-8 && std::abs(body.kinetic_energy()+.5*fuel*liquid->squared()-
+              original.kinetic_energy())<1.e-7,"unforced transfer changed spin or energy");
+        // A whole-aircraft centroid estimate does not locate the last
+        // remaining patch. Reconstruct it from the actual material.
+        auto coarse=original;
+        coarse.mass_center={0.,.41,-1.5};
+        check(empty_unbacked_tank(coarse,shell,grid,unit,unit.center,fuel,{},0).has_value() &&
+              (coarse.mass_center-centre).length()<1.e-12,"orphan CG left the surviving material");
+    }
+}
+
 void centre_gap(){
+    unsupported_tank();
     Structure model(airframe("J-7G"));
     const auto& part=model.part(Keel);
     const auto kg=part.mass;

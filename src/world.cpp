@@ -3,6 +3,7 @@
 #include "aircraft/av90.inc"
 #include "frame_jobs.hpp"
 #include "participants.hpp"
+#include "reservoir.hpp"
 #include <algorithm>
 #include <cmath>
 #include <stdexcept>
@@ -917,6 +918,33 @@ void World::separate(AircraftSlot& a,double fraction) {
     if((a.structure.lost() || a.structure.part(Nose).detached) && a.alive()){
         a.enter_wreck(End::wreck);
         record("structural_loss",a,-1,-1,0.,Weapon::none,{},fraction);
+    }
+    auto& state=a.flight;
+    const auto& hull=a.structure.part(Keel);
+    const double liquid=state.tanks_kg[2];
+    if((a.end==End::wreck || a.end==End::water) && liquid>0. &&
+       std::abs(state.mass_kg-liquid-hull.mass)<=1.e-6*state.mass_kg){
+        const auto* fit=installation(a.spec.id,"tank3");
+        if(!fit || fit->carrier!=Keel)return;
+        const auto origin=a.dynamics.tank_position(2);
+        auto body=Motion::flight(state);
+        const auto velocity=empty_unbacked_tank(body,hull,a.structure.volume(Keel),*fit,
+                                                origin,liquid,debris,a.id);
+        if(!velocity)return;
+        body.write_mass(state);
+        state.mass_kg=body.mass;
+        state.tanks_kg[2]=0.;
+        state.fuel_kg=state.tanks_kg[0]+state.tanks_kg[1];
+        a.systems.clamp_tank(2,0.);
+        a.dynamics.release_tank(2);
+        a.fuel_released_kg+=liquid;
+        const auto site=frame.world(origin).added_to(a.geo());
+        const auto gust=wind_at(mission,site,time());
+        const Vec wind{a.initial.wind_east_mps+gust.east,gust.up,-a.initial.wind_north_mps-gust.north};
+        const double density=1.225*gust.pressure_hpa/1013.25*std::exp(-std::max(0.,site.alt)/9200.);
+        wake.release(a.id,Keel,++serial,site,*velocity,wind,density,liquid,
+                     a.water_contact?0.:std::max(hull.heat,hull.fire),4.*fit->half.x*fit->half.y);
+        record("spill",a,-1,Keel,liquid,Weapon::none,site,fraction);
     }
 }
 

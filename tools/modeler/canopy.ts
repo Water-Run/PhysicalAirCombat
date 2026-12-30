@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import * as T from "three";
-import {noseOpening,openWell} from "./bays";
+import {forwardSkin,noseOpening,openWell} from "./bays";
 import {box,bulb,color,group,hoop,line,loft,quad,rod,sectionPoint,station,surface,type Station,type V} from "./geometry";
 import installations from "../../data/installations.json";
 import {glazing,fairing,hull,smoothLoft} from "./sections";
@@ -67,7 +67,8 @@ function joinSill(parent:T.Group,paint:Paints,side:number,glass:Station[]) {
   wall.castShadow=wall.receiveShadow=true;parent.add(wall);
 }
 
-export function canopy(parent:T.Group,paint:Paints,eye:V):Animate {
+export function canopy(parent:T.Group,paint:Paints,eye:V,
+                       centre:T.Group,tail:T.Group,frontPlane:number,rearPlane:number):Animate {
   const mig=paint.id==="MiG-29A", shark=paint.id==="F-20";
   const rows=glazing[paint.id];
   const arcs=rows.map(toArc),end=arcs.length-1;
@@ -149,7 +150,7 @@ export function canopy(parent:T.Group,paint:Paints,eye:V):Animate {
     rod(wall,paint.darkMetal,[0,.061,-.626],[0,.061,.68],.013);
     box(wall,paint.red,[side*.007,.08,.363],[.041,.044,.183],.012);
   }
-  const spine=loft(parent,paint.body,smoothLoft(fairing[paint.id],5),36,undefined,undefined,
+  const spine=loft(group(tail,"dorsal fairing"),paint.body,smoothLoft(fairing[paint.id],5),36,undefined,undefined,
     [hull[paint.id][0][0],hull[paint.id].at(-1)![0]]);
   if(mig) {
     openWell(spine,noseOpening(true));
@@ -162,6 +163,9 @@ export function canopy(parent:T.Group,paint:Paints,eye:V):Animate {
         [side*.39,y-.102,z+.36]],.009,8,3);
     }
   }
+  const forward=group(parent,"dorsal fairing");
+  forwardSkin(spine,frontPlane,forward);
+  if(spine.parent!==forward)forwardSkin(spine,rearPlane,group(centre,"dorsal fairing"));
   const glassBase=rows[0][0], noseStart=mig?-7.762:shark?-6.94:-6.83;
   const screen:Station[]=smoothLoft(hull[paint.id]).filter(r=>r[0]>=noseStart && r[0]<=glassBase+.268)
     .map(r=>[r[0],r[1]+.003,r[2],r[3]+.005,r[4],r[5]]);

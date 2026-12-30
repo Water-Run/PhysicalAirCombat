@@ -4,7 +4,7 @@
 import * as T from "three";
 import {batch,box,bulb,disc,foil,group,hoop,lerp,line,loft,ring,rod,sectionPoint,station,
   verticalHinge,type Rib,type Station,type V} from "./geometry";
-import {handed,openWell,wingBottomY} from "./bays";
+import {forwardSkin,handed,openWell,wingBottomY} from "./bays";
 import {smoothLoft} from "./sections";
 import {BARREL,FIN,ChingKuoFinish} from "./chingkuo_finish";
 import {idfGear} from "./chingkuo_gear";
@@ -150,6 +150,12 @@ export class ChingKuo {
         line(housing,p.blueMetal,groove.map(([x,y,z])=>[x-.001,y+.002,z+.013]),.005,7,2);
       }
     }
+    // The forward extension and the service shroud overlap the root in
+    // plan. Their forward ends belong to the removable pressure shell.
+    const extensions:T.Mesh[]=[];
+    strake.traverse(node=>{if(node instanceof T.Mesh)extensions.push(node);});
+    const forward=group(this.parts[1],"forward strake");
+    for(const piece of extensions)forwardSkin(piece,shell.seams[0],forward);
     for(const [part,ribs] of [[root,wing.slice(start,plan.division+1)],[tip,wing.slice(plan.division)]] as const){
       const inner=part===root;
       const fore=.135,aft=plan.hinge;

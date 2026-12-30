@@ -283,6 +283,38 @@ export function openWell(skin:T.Mesh,cut:Cut,lowerOnly=false,roof?:(x:number,z:n
   skin.geometry=result;
   geo.dispose();
 }
+// Fixed trim is authored as a continuous loft, but its triangles must
+// travel with the supporting sections after a break. Both sides of the
+// plane use the very same intersection vertices, normals and UVs.
+// Inputs are static meshes whose containing groups use the body frame.
+export function forwardSkin(sheet:T.Mesh,plane:number,owner:T.Group){
+  sheet.updateMatrix();
+  const original=sheet.geometry;
+  original.computeBoundingBox();
+  const bounds=original.boundingBox!.clone().applyMatrix4(sheet.matrix);
+  if(bounds.min.z>=plane)return;
+  if(bounds.max.z<=plane){
+    owner.add(sheet);
+    return;
+  }
+  const xyz:number[]=[],normals:number[]=[],uv:number[]=[];
+  const a=bounds.min,b=bounds.max;
+  openWell(sheet,[[a.x-1,a.y-1,a.z-1],[b.x+1,b.y+1,plane]],false,undefined,triangle=>{
+    for(const q of triangle){
+      xyz.push(q[0],q[1],q[2]);normals.push(q[3],q[4],q[5]);uv.push(q[6],q[7]);
+    }
+  });
+  if(xyz.length){
+    const part=new T.BufferGeometry();
+    part.setAttribute("position",new T.Float32BufferAttribute(xyz,3));
+    part.setAttribute("normal",new T.Float32BufferAttribute(normals,3));
+    part.setAttribute("uv",new T.Float32BufferAttribute(uv,2));
+    part.normalizeNormals();
+    mesh(owner,part,sheet.material as Paint);
+  }
+  if(!sheet.geometry.attributes.position.count)sheet.removeFromParent();
+}
+
 function splitFn(polygon:Vertex[],g:(p:Vertex)=>number){
   const inside:Vertex[]=[],outside:Vertex[]=[];
   for(let i=0;i<polygon.length;i++){

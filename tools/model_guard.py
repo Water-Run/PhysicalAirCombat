@@ -639,6 +639,35 @@ def wing_join(plan,frames,xyz):
     print("  first working rib",2*len(p),"profile samples")
 
 
+def trim_joint(frames, xyz, names, nodes, plane, forward, aft):
+    """Verify support ownership and both copies of a clipped trim edge."""
+    chains = {id(n): chain for n, chain in zip(nodes, names)}
+    sides = (forward, aft)
+    edges = [set(), set()]
+    seen = set()
+    for node, data, _, start in frames:
+        labels = chains[id(node)]
+        if not any(label in labels for label, _ in sides):
+            continue
+        part = node["part"]
+        owners = [j for j, (label, parts) in enumerate(sides) if label in labels and part in parts]
+        require(len(owners) == 1, f"unsupported trim on part {part}: {labels}")
+        j = owners[0]
+        p = xyz[start:start+len(data)]
+        dz = p[:, 2] - plane
+        require(np.max(dz if j == 0 else -dz) < 1.e-5, f"trim on {part} crosses z={plane}")
+        hits = np.abs(dz) < 1.e-5
+        if np.any(hits):
+            seen.add(part)
+            # These fixed lofts use body axes. Check the paint and normals
+            # too, so a gap-free section cannot conceal a fresh UV seam.
+            edge = np.column_stack((p[hits, :2], data[hits, 3:8]))
+            edges[j].update(map(tuple, np.rint(edge*1.e6).astype(np.int64)))
+    require(seen == set(forward[1]) | set(aft[1]), f"missing trim support at z={plane}: {seen}")
+    require(len(edges[0]) >= 12 and edges[0] == edges[1], f"trim joint mismatch at z={plane}")
+    print(f"  z={plane:g} matched trim samples {len(edges[0])}")
+
+
 def check(key):
     model = BAKE / (key+".json")
     blob = BAKE / (key+".bin")
@@ -672,6 +701,12 @@ def check(key):
 
     if key=="F-CK-1A":
         wing_join(json.loads((ROOT/"data/fleet.json").read_text("utf8"))[key]["plan"],frames,xyz)
+        shell=json.loads((ROOT/"data/shells"/(key+".json")).read_text("utf8"))
+        trim_joint(frames,xyz,names,nodes,shell["seams"][0],
+                   ("forward strake",(1,)),("leading edge extension",(3,4)))
+    if key=="F-20":
+        # Hull station 19 in sections.ts, shared by keel and tailcone.
+        trim_joint(frames,xyz,names,nodes,2.24,("dorsal fairing",(0,)),("dorsal fairing",(2,)))
     if key=="J-12":
         plan=json.loads((ROOT/"data/planforms.json").read_text("utf8"))[key]
         fence=vertices("wing fence")

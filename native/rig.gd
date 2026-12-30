@@ -222,7 +222,7 @@ func open(model: String, pilot := false) -> bool:
             for i in 8:framing_points.append(AABB(low,high-low).get_endpoint(i))
         for point in framing_points:framing_radius=maxf(framing_radius,(point-framing_center).length())
     for member in internal:member.visible=false
-    if pilot:
+    if pilot and id not in preload("res://aircraft_inventory.gd").AI_ONLY_RELEASE:
         # A centre barrel entirely aft of the pilot is also the roof
         # over the engines. Keep that real surface in both views. Some
         # older keels enclose the pilot, so their exterior still needs
