@@ -34,6 +34,9 @@ func run(subject:Node) -> void:
     if "--livery-plan-qa" in app.arguments:
         await _paint_check()
         return
+    if "--airport-catalog-qa" in app.arguments:
+        await _airport_catalog()
+        return
     if "--agent-reading-qa" in app.arguments:
         await _agent_reading()
         return
@@ -425,6 +428,7 @@ func run(subject:Node) -> void:
     plate.display.zoom_at(.39,plate.display.size*.5)
     await grab("pause-ortho")
     plate._layer(5)
+    if not await _routes_loaded(plate.display):return
     await grab("pause-transport",7)
     ensure(not plate.display.rail_map.cells.is_empty(),"rail map index missing")
     plate._choose(2)
@@ -1447,6 +1451,15 @@ func _heading_drag()->void:
     print("HEADING COMPLETE cardinal turns, panning, cancel, blocked ridge, turn away, suggested altitude ",app.selection.startPoint.height)
     app._quit()
 
+func _routes_loaded(chart:Control)->bool:
+    var until:=Time.get_ticks_msec()+12500
+    while not chart.transport_ready() and Time.get_ticks_msec()<until:
+        await get_tree().process_frame
+    if not ensure(chart.transport_ready(),"transport load timeout"):return false
+    for data in [chart.rail_map,chart.road_map,chart.public_map]:
+        if not ensure(not data.cells.is_empty() and not data.pages.is_empty(),"empty network"):return false
+    return true
+
 func _start_profiles()->void:
     var commands=app.dsh.commands
     var editor=app.home
@@ -1477,6 +1490,7 @@ func _start_profiles()->void:
     if not ensure(not layers.flags.places and not layers.flags.stations,"names should start off"):return
     dialog.get_node("Layer").select(3)
     dialog.get_node("Layer").item_selected.emit(3)
+    if not await _routes_loaded(dialog.chart):return
     if not ensure(dialog.chart.layer_index==5 and dialog.chart.LAYERS[5]=="交通" and
             not dialog.chart.road_map.cells.is_empty() and not dialog.chart.rail_map.cells.is_empty() and
             not dialog.chart.public_map.cells.is_empty(),"incomplete transport view"):return
@@ -2533,6 +2547,43 @@ func _agent_reading()->void:
     await grab("agent-search",5)
     if not ensure(panel._sidebar_rows.get_child_count()>0 and panel._sidebar_rows.get_child_count()<sessions.list_sessions(0).size(),"session search"):return
     print("AGENT READING COMPLETE")
+    app._quit(0 if app.error_count==0 else 1)
+
+func _airport_catalog()->void:
+    var h=app.home
+    var plan:Dictionary=app.selection.duplicate(true)
+    h._navigate(4)
+    await get_tree().process_frame
+    var seen:={}
+    for key in h.book.rows:
+        if key.begins_with("map/"):
+            var item:Dictionary=app.fields[int(key.get_slice("/",1))]
+            if not ensure(not seen.has(item.id),"duplicate airport "+str(item.id)):return
+            seen[item.id]=key
+    var guide=preload("res://airfield_guide.gd")
+    if not ensure(seen.size()==46 and guide.references.size()==67,"missing airport records"):return
+    var links=preload("res://dsh/scene_context.gd")
+    for key in guide.references:
+        var entry:="site/"+str(key)
+        if not ensure(entry in h.book.rows and not links.manual_link(app,entry).is_empty(),"lost reference "+entry):return
+    for pair in [["晋江机场","ZSQZ"],["赤鱲角","VHHH"],["馬公機場","RCQC"],["Xiang'an","XMAA"],["中正國際機場","RCTP"]]:
+        h.shelf.query.text=pair[0]
+        h.shelf.render()
+        if not ensure(h.shelf.items.has(seen[pair[1]]),"alias "+pair[0]):return
+    h.shelf.query.text="启德"
+    h.shelf.render()
+    if not ensure(h.shelf.first.begins_with("site/"),"missing historical record"):return
+    var record:String=h.shelf.first
+    h.shelf.items[record].pressed.emit()
+    await grab("book-kaitak",4)
+    var pane=h.reader.get_node("AirfieldGuide")
+    if not ensure(pane.reference_only and not pane.chart_installed,"historical record promoted to a runway"):return
+    h._pick_entry(seen["ZSQZ"])
+    await get_tree().process_frame
+    h.manual_back()
+    await get_tree().process_frame
+    if not ensure(h.entry==record and plan==app.selection and h.shelf.query.text=="启德","reference back navigation"):return
+    print("AIRPORT CATALOG COMPLETE ",seen.size()," + ",guide.references.size())
     app._quit(0 if app.error_count==0 else 1)
 
 func _paint_check()->void:

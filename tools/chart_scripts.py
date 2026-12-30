@@ -14,6 +14,9 @@ OUTPUT=ROOT/"native/zh_script.gd"
 def generate():
     labels=(ROOT/"data/city/place-names.json").read_text("utf8")
     labels+=(ROOT/"data/city/chart-hierarchy.json").read_text("utf8")
+    labels+=(ROOT/"data/city/place-supplement.json").read_text("utf8")
+    for key in ("places","catalog"):
+        labels+=(ROOT/"data/airfield-guide"/(key+".json")).read_text("utf8")
     for path in sorted((ROOT/"native").rglob("*.gd")):
         if path!=OUTPUT and "tests" not in path.parts:
             labels+=path.read_text("utf8")

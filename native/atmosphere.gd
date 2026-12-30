@@ -248,7 +248,7 @@ func _column(wind_uv:Vector2)->Color:
     return grid_image.get_pixel(x0,z0).lerp(grid_image.get_pixel(x1,z0),t.x).lerp(
         grid_image.get_pixel(x0,z1).lerp(grid_image.get_pixel(x1,z1),t.x),t.y)
 
-func local_column(lon:float,lat:float)->Dictionary:
+func local_column(lon:float,lat:float,height_m:=0.)->Dictionary:
     var uv:=(Vector2((lon-119.)*100120.,(26.-lat)*110790.)+shift_wind*weather_time)/ATLAS_WIDTH
     var cell:=_column(uv)
     var cover:=clampf(cell.b*cloud_scale,0.,1.)
@@ -256,17 +256,21 @@ func local_column(lon:float,lat:float)->Dictionary:
     var evolution:=.87+.13*sin(weather_time*.0033+cell.a*6.2+cell.b*4.7)
     var lift:=cell.a*evolution
     var top:=base+maxf(80.,cell.g*15300.-base)*(.8+.2*evolution) if preset>0 else 0.
-    return {"base":base,"top":top,"cover":cover,"convection":lift*cover,"uv":uv,
-        "rain":cover*(1.7+39.*lift*lift) if preset>=3 else 0.}
+    # The physical column reduces precipitation as the aircraft climbs.
+    # A map colour defaults to the surface sample. An airport and a camera
+    # supply their own height above mean sea level.
+    var layer:=(height_m-base)/maxf(.01,top-base)
+    var rain:=cover*(1.7+39.*lift*lift)*(1.-smoothstep(.06,.72,layer)) if preset>=3 else 0.
+    return {"base":base,"top":top,"cover":cover,"convection":lift*cover,"uv":uv,"rain":rain}
 
-func surface_wetness(lon:float,lat:float)->float:
-    return 1.-exp(-.15*float(local_column(lon,lat).rain)) if preset>=3 else 0.
+func surface_wetness(lon:float,lat:float,height_m:=0.)->float:
+    return 1.-exp(-.15*float(local_column(lon,lat,height_m).rain)) if preset>=3 else 0.
 
 func sync(geo:GEO,time:float,focus:GEO=null) -> void:
     weather_time=time
     frame_id+=1
     if focus==null:focus=geo
-    var column:=local_column(focus.lon,focus.lat)
+    var column:=local_column(focus.lon,focus.lat,focus.alt)
     var wind_uv:=(Vector2(geo.world_x,geo.world_z)+shift_wind*time)/ATLAS_WIDTH
     local_cover=column.cover
     local_base=column.base

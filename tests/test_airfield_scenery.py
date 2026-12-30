@@ -114,6 +114,12 @@ class AirportScenery(unittest.TestCase):
         self.assertEqual(special["ZSYH"]["status"],"通航场景")
         self.assertEqual(special["VHHH"]["local_name"],"香港國際機場")
         self.assertTrue(any("福清" in row["aliases"] and not row["scene_id"] for row in rows))
+        self.assertEqual(len({r["name"] for r in rows}),len(rows))
+        for code,aliases in {"ZSSM":["沙县机场","三明机场"],"ZSQZ":["泉州机场","晋江机场"],
+                             "XMAA":["厦门新机场","翔安机场"],"VHHH":["赤鱲角機場"],
+                             "RCTP":["桃園機場","中正國際機場"],"RCQC":["馬公機場"],
+                             "ZSWZ":["温州永强机场"]}.items():
+            self.assertTrue(set(aliases)<=set(special[code]["aliases"]),code)
 
     def test_supports_and_grade(self):
         bulbs=0

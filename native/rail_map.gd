@@ -14,47 +14,66 @@ var pages:Dictionary={}
 # Reuse immutable lines between in-flight, pause and planning charts.
 static var library:Dictionary={}
 
-func _prepare(service:int)->Array:
-    if pages.has(service):return pages[service]
+# Workers decode independent archives into plain arrays. Only the render
+# thread publishes pages and allocates rendering resources. Concurrent
+# charts subscribe to the same task, even while a map is being closed.
+static var tasks:Dictionary={}
+static var budget_frame:=-1
+static var uploaded_us:=0
+var cache:Array=[]
+var path_:=""
+
+static func _build(cells_:Array)->Dictionary:
     var groups:Dictionary={}
-    # Group nearby 20 km cells. The page has a conservative fringe for
-    # segments assigned by midpoint, including the longest ferry link.
-    for row in cells:
-        if row[3]!=service:continue
+    for row in cells_:
         var key:=Vector2i((row[0]/100000.).floor())
-        if not groups.has(key):groups[key]=[]
-        groups[key].append(row)
-    var result:=[]
-    var quad:=QuadMesh.new()
-    quad.size=Vector2.ONE
-    for key:Vector2i in groups:
-        var rows:Array=groups[key]
-        var data:PackedFloat32Array=ClassDB.class_call_static("FlightAtlas","chart_batch",rows)
+        var page:=Vector3i(key.x,key.y,int(row[3]))
+        if not groups.has(page):groups[page]=[]
+        groups[page].append(row)
+    var result:Dictionary={}
+    for page:Vector3i in groups:
+        var data:PackedFloat32Array=ClassDB.class_call_static("FlightAtlas","chart_batch",groups[page])
         if data.is_empty():continue
-        var bounds:=Rect2(Vector2(key)*100000.,Vector2.ONE*100000.).grow(8100.)
-        var batch:=MultiMesh.new()
-        batch.transform_format=MultiMesh.TRANSFORM_2D
-        batch.use_custom_data=true
-        batch.mesh=quad
-        batch.instance_count=data.size()/12
-        batch.buffer=data
-        batch.custom_aabb=AABB(Vector3(bounds.position.x,bounds.position.y,-1.),Vector3(bounds.size.x,bounds.size.y,2.))
-        result.append([bounds,batch])
-    pages[service]=result
+        if not result.has(page.z):result[page.z]=[]
+        var bounds:=Rect2(Vector2(page.x,page.y)*100000.,Vector2.ONE*100000.).grow(8100.)
+        result[page.z].append([bounds,data])
     return result
 
-func open(root:String,filename:String="railway-map.rlm")->void:
-    if initialized:return
-    is_road=filename=="roads-map.rlm"
-    var path:=root+"/city/"+filename
-    if library.has(path):
-        var item:Array=library[path]
-        cells=item[0]
-        stops=item[1]
-        unknown=item[2]
-        pages=item[3]
-        initialized=true
-        return
+# A modest time budget also bounds latency when a second chart opens
+# during a pan. Preserve immutable GPU meshes, discard temporary bytes.
+func upload_step()->bool:
+    if cache.is_empty():return false
+    var buffers:Dictionary=cache[4]
+    if buffers.is_empty():return false
+    var now:=Engine.get_process_frames()
+    if budget_frame!=now:
+        budget_frame=now
+        uploaded_us=0
+    var dirty:=false
+    var quad:QuadMesh=cache[5]
+    for service in buffers.keys():
+        if not pages.has(service):pages[service]=[]
+        var waiting:Array=buffers[service]
+        while not waiting.is_empty():
+            if uploaded_us>=2100:return dirty
+            var before:=Time.get_ticks_usec()
+            var page:Array=waiting.pop_back()
+            var bounds:Rect2=page[0]
+            var data:PackedFloat32Array=page[1]
+            var batch:=MultiMesh.new()
+            batch.transform_format=MultiMesh.TRANSFORM_2D
+            batch.use_custom_data=true
+            batch.mesh=quad
+            batch.instance_count=data.size()/12
+            batch.buffer=data
+            batch.custom_aabb=AABB(Vector3(bounds.position.x,bounds.position.y,-1.),Vector3(bounds.size.x,bounds.size.y,2.))
+            pages[service].append([bounds,batch])
+            uploaded_us+=Time.get_ticks_usec()-before
+            dirty=true
+        buffers.erase(service)
+    return dirty
+
+func _decode(path:String)->void:
     var file:=FileAccess.open(path,FileAccess.READ)
     if file==null:return
     var parsed:=[]
@@ -85,8 +104,74 @@ func open(root:String,filename:String="railway-map.rlm")->void:
     stops=names
     # Interchanges and intercity rail are considered before minor stops.
     if not is_road:stops.sort_custom(func(a,b):return int(a[3] if a.size()>=4 else 0)>int(b[3] if b.size()>=4 else 0))
+    cache=[cells,stops,unknown,{},_build(cells),null]
+
+static func _publish(path:String,source:RefCounted)->void:
+    if source.cache.is_empty():
+        # Cache an unavailable optional layer once, rather than opening
+        # a missing archive on every refresh.
+        library[path]=[[],[],false,{},{},null]
+        return
+    var quad:=QuadMesh.new()
+    quad.size=Vector2.ONE
+    source.cache[5]=quad
+    library[path]=source.cache
+
+func _subscribe()->void:
+    cache=library[path_]
+    cells=cache[0]
+    stops=cache[1]
+    unknown=cache[2]
+    pages=cache[3]
     initialized=true
-    library[path]=[cells,stops,unknown,pages]
+
+func request(root:String,filename:String="railway-map.rlm")->bool:
+    if initialized:return true
+    is_road=filename=="roads-map.rlm"
+    path_=root+"/city/"+filename
+    if library.has(path_):
+        _subscribe()
+        return true
+    if not tasks.has(path_):
+        var job:RefCounted=get_script().new()
+        job.is_road=is_road
+        var task:=WorkerThreadPool.add_task(job._decode.bind(path_),false,"Chart "+filename)
+        tasks[path_]=[task,job]
+    return poll()
+
+func poll()->bool:
+    if initialized:return true
+    if path_.is_empty():return false
+    if tasks.has(path_):
+        var work:Array=tasks[path_]
+        if not WorkerThreadPool.is_task_completed(work[0]):return false
+        WorkerThreadPool.wait_for_task_completion(work[0])
+        _publish(path_,work[1])
+        tasks.erase(path_)
+    if not library.has(path_):return false
+    _subscribe()
+    return true
+
+func pending()->bool:
+    return not path_.is_empty() and (not initialized or not cache[4].is_empty())
+
+static func finish_jobs()->void:
+    for path in tasks:
+        var work:Array=tasks[path]
+        WorkerThreadPool.wait_for_task_completion(work[0])
+        _publish(path,work[1])
+    tasks.clear()
+
+# Synchronous reader for archive validation, without a scene or frame loop.
+func open(root:String,filename:String="railway-map.rlm")->void:
+    if initialized:return
+    path_=root+"/city/"+filename
+    is_road=filename=="roads-map.rlm"
+    if tasks.has(path_):finish_jobs()
+    if not library.has(path_):
+        _decode(path_)
+        _publish(path_,self)
+    _subscribe()
 
 func draw_service(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int)->void:
     if not initialized:return
@@ -94,7 +179,7 @@ func draw_service(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int)
     var width:=Vector2(geo.east_scale/100120.,geo.north_scale/110790.)*scale
     var view:=Rect2(-origin/width+at,canvas.size/width)
     canvas.draw_set_transform(origin-at*width,0.,width)
-    for row in _prepare(service):
+    for row in pages.get(service,[]):
         if view.intersects(row[0]):canvas.draw_multimesh(row[1],null)
     canvas.draw_set_transform(Vector2.ZERO)
 
@@ -102,7 +187,7 @@ func names(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int,labels:
     var span:=canvas.size.y/scale
     var occupied:={}
     var font:=C.font(0)
-    if is_road and span>87000.:return
+    if span>520000. or is_road and span>87000.:return
     for stop in stops:
         var mask:=int(stop[3]) if stop.size()>=4 else 1
         if (mask&service)==0:continue
@@ -118,7 +203,7 @@ func names(canvas:Control,geo:GEO,origin:Vector2,scale:float,service:int,labels:
         if junction:
             if not name_.contains("互通") and not name_.contains("出口"):
                 name_=str({"zh_CN":"出口","zh_TW":"出口","ja":"出口","ko":"출구","fr":"Sortie","de":"Ausfahrt","es":"Salida","ru":"Выезд"}.get(OVERLAYS.LABELS.locale,"Exit"))+" "+name_
-        elif name_.left(1).is_valid_int() and name_.to_upper()==name_ and name_.to_lower()==name_:continue
+        elif OVERLAYS.is_short_code(name_):continue
         var box:=Rect2(point-Vector2(4.,12.),Vector2(16.+font.get_string_size(name_,HORIZONTAL_ALIGNMENT_LEFT,-1,13).x,23.))
         if box.end.x>canvas.size.x or labels.any(func(other):return box.intersects(other)):continue
         occupied[cell]=true

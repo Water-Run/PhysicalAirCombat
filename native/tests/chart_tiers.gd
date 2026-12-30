@@ -56,6 +56,19 @@ func run()->void:
     chart.enable_overlays()
     LAYERS.configure({"places":true,"stations":true})
     chart.sync({"state":{},"atlas_only":true,"selected_runway":0})
+    for code in ["1729A","199","7","F109","GMB81","43M","QZJ2","JJG5","65-A"]:
+        expect(LAYERS.is_short_code(code),"bare route identifier "+code)
+    for label in ["3号航站楼","Taipei","虹桥2号航站楼","West Kowloon","南平北","出口 5A"]:
+        expect(not LAYERS.is_short_code(label),"valid label "+label)
+    if FileAccess.file_exists(source+"/city/place-supplement.json"):
+        expect(LAYERS.display_name("綠島",22.660311,121.489805)=="绿岛","island script")
+        for label in ["香港島","北竿島","石垣島","綠島","連江縣","鼓浪屿"]:
+            var found:=false
+            for key:Vector3i in LAYERS.catalogue:
+                if key.x<=5 and LAYERS.catalogue[key].any(func(site):return site[3]==label):
+                    found=true
+                    break
+            expect(found,"supplement "+label)
     await view("whole",0.,Vector2(1120.,680.))
     await view("narrow",0.,Vector2(372.,512.))
     await view("district",212000.,Vector2(1120.,680.))

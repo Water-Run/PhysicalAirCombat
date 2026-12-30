@@ -27,6 +27,21 @@ func trace(label:String,layer:int,span:float,travel:bool)->void:
     var origin:=view.offset
     await RenderingServer.frame_post_draw
     var opened:=Time.get_ticks_usec()
+    var slowest:=opened-started
+    var tick:=opened
+    var loading:=0
+    while not view.transport_ready():
+        await RenderingServer.frame_post_draw
+        loading+=1
+        var t:=Time.get_ticks_usec()
+        slowest=maxi(slowest,t-tick)
+        tick=t
+        if loading>480:
+            push_error("transport did not finish")
+            quit(2)
+            return
+    if loading:
+        print("SETTLED ",label," frames ",loading," elapsed %.2f longest %.2f ms"%[(tick-started)*.001,slowest*.001])
     var durations:Array[float]=[]
     var oldest:=opened
     for i in samples+3:

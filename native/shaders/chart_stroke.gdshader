@@ -4,6 +4,7 @@ render_mode unshaded;
 uniform vec4 ink : source_color;
 uniform float metres_per_pixel = 1.0;
 uniform float weight = 1.0;
+uniform bool subpixel_coverage = false;
 varying float across;
 varying float length_px;
 varying float along;
@@ -18,7 +19,9 @@ void vertex(){
     along = VERTEX.x * 2.0 * (length_px + half_width);
     VERTEX.y = across * metres_per_pixel;
     VERTEX.x += VERTEX.x * 2.0 * half_width * inv;
-    opacity = INSTANCE_CUSTOM.y;
+    // A chain of short segments covers the same pixel many times.
+    // Account for their projected length when the chain is zoomed out.
+    opacity = INSTANCE_CUSTOM.y * (subpixel_coverage ? min(1.0, length_px * 1.7) : 1.0);
 }
 void fragment(){
     float d = length(vec2(max(0.0,abs(along)-length_px),across));

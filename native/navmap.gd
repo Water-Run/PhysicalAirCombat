@@ -38,11 +38,12 @@ var air:AIR
 var weather_view:SubViewport
 var weather_shader:ShaderMaterial
 var weather_mode:=0
-var rail_map:=preload("res://rail_map.gd").new()
-var road_map:=preload("res://rail_map.gd").new()
+const NETWORK=preload("res://rail_map.gd")
+var rail_map:=NETWORK.new()
+var road_map:=NETWORK.new()
 const OVERLAYS=preload("res://chart_overlays.gd")
 var overlay:=OVERLAYS.new()
-var public_map:=preload("res://rail_map.gd").new()
+var public_map:=NETWORK.new()
 var source_root:=""
 var dispatcher:=Callable()
 # Embedded tools can take ownership of a drag before normal map panning.
@@ -166,6 +167,8 @@ func open(atlas:Texture2D,airports:Array,origin:GEO) -> void:
         var pane:=Control.new()
         pane.name="Route_"+OVERLAYS.THEMATIC[i]
         route_clip.add_child(pane)
+        # Ordinary bus routes form the background, never obscure rail or BRT.
+        if i==6:route_clip.move_child(pane,1)
         pane.mouse_filter=Control.MOUSE_FILTER_IGNORE
         pane.hide()
         pane.draw.connect(_draw_network.bind(i))
@@ -233,7 +236,26 @@ func _select_option(index:int)->void:
 
 var name_language:=""
 var local_names:=false
+func transport_ready()->bool:
+    return not rail_map.pending() and not road_map.pending() and not public_map.pending()
+
+func _exit_tree()->void:
+    if not transport_ready():NETWORK.finish_jobs()
+
 func _process(_delta:float)->void:
+    if not transport_ready():
+        var changed:=false
+        for network in [rail_map,road_map,public_map]:
+            if not network.pending():continue
+            if not network.initialized:
+                if not network.poll():continue
+                changed=true
+            if network.upload_step():changed=true
+        if changed and is_visible_in_tree():
+            if layer_index==5:
+                route_key.clear()
+                _sync_networks()
+            canvas.queue_redraw()
     if not is_visible_in_tree() or not is_instance_valid(popup):return
     if name_language!=OVERLAYS.LABELS.locale or local_names!=OVERLAYS.LABELS.local_place_names:
         name_language=OVERLAYS.LABELS.locale
@@ -314,9 +336,9 @@ func sync(frame:Dictionary)->void:
     if is_instance_valid(ground):source_root=ground.data_root
     if not source_root.is_empty():
         if is_visible_in_tree():_install_relief()
-        if layer_index==5 or OVERLAYS.flags.stations:rail_map.open(source_root)
-        if layer_index==5 or OVERLAYS.flags.stations:road_map.open(source_root,"roads-map.rlm")
-        if layer_index==5:public_map.open(source_root,"public-map.rlm")
+        if layer_index==5 or OVERLAYS.flags.stations:rail_map.request(source_root)
+        if layer_index==5 or OVERLAYS.flags.stations:road_map.request(source_root,"roads-map.rlm")
+        if layer_index==5:public_map.request(source_root,"public-map.rlm")
         if OVERLAYS.flags.places or OVERLAYS.flags.stations:OVERLAYS.prepare(source_root)
     _sync_networks()
     coordinates.emit(readout(cursor if pointing else size*.5))
@@ -395,11 +417,17 @@ func _sync_networks()->void:
             mat.shader=STROKE
             pane.material=mat
         var ink:Color=OVERLAYS.COLORS[i]
-        if i in [0,6]:ink.a*=1.-.91*far
+        if i==6:
+            # Dense city bus networks have repeated segments around every
+            # stop. Reduce ink, especially when viewing entire counties.
+            if OVERLAYS.flags.metro or OVERLAYS.flags.arterials or OVERLAYS.flags.motorways:
+                ink.a*=.83-.815*smoothstep(8500.,81000.,span)
+        elif i==0:ink.a*=1.-.94*far
         elif i in [1,5,8]:ink.a*=1.-.32*far
         pane.material.set_shader_parameter("ink",ink)
         pane.material.set_shader_parameter("metres_per_pixel",span/size.y)
         pane.material.set_shader_parameter("weight",WEIGHT[i]*weight)
+        pane.material.set_shader_parameter("subpixel_coverage",i in [0,6])
         pane.queue_redraw()
 
 func _draw_network(i:int)->void:
@@ -498,7 +526,10 @@ func _paint()->void:
         avoid.append(Rect2(0.,inside.end.y,size.x,size.y-inside.end.y))
         avoid.append(Rect2(0.,0.,inside.position.x,size.y))
         avoid.append(Rect2(inside.end.x,0.,size.x-inside.end.x,size.y))
-    var dense:=paper.size.x<515.
+    # When cities and the transport network share an overview, keep
+    # airport pins but draw codes only after zooming in. A map with
+    # place names switched off remains useful as an airport index.
+    var dense:bool=paper.size.x<515. or (OVERLAYS.flags.places and span>650000.)
     for i in fields.size():
         if (dense or not OVERLAYS.flags.airports) and i!=chosen:continue
         var site:Dictionary=fields[i]

@@ -237,7 +237,7 @@ func sync(geo:GEO,atmosphere:Dictionary) -> void:
     # site. Prepare their batches beyond the shader's 12.1 km fade-out.
     if not detailed and distance2<16900.*16900.:_fit_out()
     if atmosphere.has("surface_wetness"):
-        var next:float=atmosphere.surface_wetness.call(state.lon,state.lat)
+        var next:float=atmosphere.surface_wetness.call(state.lon,state.lat,state.alt)
         if absf(next-rain)>.001:
             rain=next
             tarmac.set_shader_parameter("rain",rain)

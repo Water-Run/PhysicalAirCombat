@@ -11,7 +11,11 @@
       "english_name": "Taitung Fengnian Airport",
       "aliases": [
         "RCFN",
-        "TTT"
+        "TTT",
+        "臺東機場",
+        "豐年機場",
+        "臺東豐年機場",
+        "Taitung Airport"
       ],
       "region": "台东 · 丰年",
       "category": "民用",
@@ -32,7 +36,10 @@
       "english_name": "Taichung International Airport",
       "aliases": [
         "RCMQ",
-        "RMQ"
+        "RMQ",
+        "台中機場",
+        "清泉崗機場",
+        "台中清泉崗機場"
       ],
       "region": "台中 · 清泉岗",
       "category": "军民合用",
@@ -52,7 +59,10 @@
       "english_name": "Taipei Songshan Airport",
       "aliases": [
         "RCSS",
-        "TSA"
+        "TSA",
+        "台北松山機場",
+        "松山機場",
+        "Taipei Songshan International Airport"
       ],
       "region": "台北 · 松山",
       "category": "民用",
@@ -74,7 +84,8 @@
       "english_name": "Lanyu Airport",
       "aliases": [
         "RCLY",
-        "KYD"
+        "KYD",
+        "蘭嶼航空站"
       ],
       "region": "台湾 · 台东离岛",
       "category": "民用",
@@ -94,7 +105,10 @@
       "english_name": "Green Island Airport",
       "aliases": [
         "RCGI",
-        "GNI"
+        "GNI",
+        "綠島航空站",
+        "Lüdao Airport",
+        "Ludao Airport"
       ],
       "region": "台湾 · 台东离岛",
       "category": "民用",
@@ -114,7 +128,10 @@
       "english_name": "Tainan Airport",
       "aliases": [
         "RCNN",
-        "TNN"
+        "TNN",
+        "臺南機場",
+        "台南機場",
+        "Tainan International Airport"
       ],
       "region": "台湾 · 台南",
       "category": "军民合用",
@@ -135,7 +152,9 @@
       "english_name": "Chiayi Airport",
       "aliases": [
         "RCKU",
-        "CYI"
+        "CYI",
+        "嘉義機場",
+        "嘉義水上機場"
       ],
       "region": "台湾 · 嘉义",
       "category": "军民合用",
@@ -176,7 +195,9 @@
       "english_name": "Huizhou Pingtan Airport",
       "aliases": [
         "ZGHZ",
-        "HUZ"
+        "HUZ",
+        "惠州机场",
+        "惠州平潭"
       ],
       "region": "广东 · 惠州",
       "category": "军民合用",
@@ -196,7 +217,11 @@
       "english_name": "Jieyang Chaoshan International Airport",
       "aliases": [
         "ZGOW",
-        "SWA"
+        "SWA",
+        "潮汕机场",
+        "揭阳机场",
+        "汕头机场",
+        "揭阳潮汕机场"
       ],
       "region": "广东 · 揭阳",
       "category": "民用",
@@ -219,7 +244,9 @@
       "english_name": "Meizhou Meixian Airport",
       "aliases": [
         "ZGMX",
-        "MXZ"
+        "MXZ",
+        "梅州机场",
+        "梅县机场"
       ],
       "region": "广东 · 梅州",
       "category": "民用",
@@ -239,7 +266,11 @@
       "english_name": "Shenzhen Bao'an International Airport",
       "aliases": [
         "ZGSZ",
-        "SZX"
+        "SZX",
+        "深圳机场",
+        "深圳宝安机场",
+        "宝安机场",
+        "Shenzhen Baoan International Airport"
       ],
       "region": "广东 · 深圳",
       "category": "民用",
@@ -262,7 +293,10 @@
       "english_name": "Yonaguni Airport",
       "aliases": [
         "ROYN",
-        "OGN"
+        "OGN",
+        "与那国机场",
+        "与那国岛机场",
+        "與那國機場"
       ],
       "region": "日本 · 冲绳 · 八重山 · 与那国岛",
       "category": "民用",
@@ -283,7 +317,9 @@
       "english_name": "Hateruma Airport",
       "aliases": [
         "RORH",
-        "HTR"
+        "HTR",
+        "波照间机场",
+        "波照间岛机场"
       ],
       "region": "日本 · 冲绳 · 八重山 · 波照间岛",
       "category": "民用",
@@ -305,7 +341,10 @@
       "english_name": "New Ishigaki Airport",
       "aliases": [
         "ROIG",
-        "ISG"
+        "ISG",
+        "新石垣机场",
+        "石垣岛机场",
+        "石垣空港"
       ],
       "region": "日本 · 冲绳 · 八重山 · 石垣岛",
       "category": "民用",
@@ -326,7 +365,9 @@
       "english_name": "Tarama Airport",
       "aliases": [
         "RORT",
-        "TRA"
+        "TRA",
+        "多良间机场",
+        "多良间岛机场"
       ],
       "region": "日本 · 冲绳 · 宫古 · 多良间岛",
       "category": "民用",
@@ -348,7 +389,12 @@
       "english_name": "Taiwan Taoyuan International Airport",
       "aliases": [
         "RCTP",
-        "TPE"
+        "TPE",
+        "桃園機場",
+        "臺灣桃園機場",
+        "中正國際機場",
+        "台北桃園機場",
+        "Taoyuan Airport"
       ],
       "region": "桃园 · 大园",
       "category": "民用",
@@ -358,7 +404,8 @@
       "sources": [
         "https://www.taoyuan-airport.com/api/imagecrop/fileid/4724206C-336A-ED11-BBD6-005056BD475F#page=17",
         "https://www.tsa.gov.tw/Content/Uploads/FileDownloadArea/fce9d32b-0671-4ab3-9fb2-457810450824.pdf#page=32",
-        "https://ourairports.com/data/"
+        "https://ourairports.com/data/",
+        "https://www.caa.gov.tw/Article.aspx?a=416&lang=1"
       ],
       "source_type": "large_airport"
     },
@@ -369,7 +416,9 @@
       "english_name": "Shangrao Sanqingshan Airport",
       "aliases": [
         "ZSSR",
-        "SQD"
+        "SQD",
+        "上饶机场",
+        "三清山机场"
       ],
       "region": "江西 · 上饶",
       "category": "民用",
@@ -391,7 +440,10 @@
       "english_name": "Nanchang Changbei International Airport",
       "aliases": [
         "ZSCN",
-        "KHN"
+        "KHN",
+        "南昌机场",
+        "昌北机场",
+        "南昌昌北机场"
       ],
       "region": "江西 · 南昌",
       "category": "民用",
@@ -413,7 +465,9 @@
       "english_name": "Nanchang Yaohu Airport",
       "aliases": [
         "ZSYH",
-        "YHJ"
+        "YHJ",
+        "瑶湖机场",
+        "南昌瑶湖通用机场"
       ],
       "region": "江西 · 南昌",
       "category": "民用",
@@ -435,7 +489,11 @@
       "english_name": "Ji'an Jinggangshan Airport",
       "aliases": [
         "ZSGS",
-        "JGS"
+        "JGS",
+        "井冈山机场",
+        "吉安机场",
+        "Jinggangshan Airport",
+        "Jian Jinggangshan Airport"
       ],
       "region": "江西 · 吉安",
       "category": "军民合用",
@@ -456,7 +514,9 @@
       "english_name": "Yichun Mingyueshan Airport",
       "aliases": [
         "ZSYC",
-        "YIC"
+        "YIC",
+        "宜春机场",
+        "明月山机场"
       ],
       "region": "江西 · 宜春",
       "category": "民用",
@@ -477,7 +537,8 @@
       "english_name": "Ganzhou Ruijin Airport",
       "aliases": [
         "ZSRJ",
-        "JRJ"
+        "JRJ",
+        "瑞金机场"
       ],
       "region": "江西 · 赣州",
       "category": "民用",
@@ -499,7 +560,10 @@
       "english_name": "Ganzhou Huangjin Airport",
       "aliases": [
         "ZSGZ",
-        "KOW"
+        "KOW",
+        "赣州机场",
+        "黄金机场",
+        "赣州新黄金机场"
       ],
       "region": "江西 · 赣州",
       "category": "民用",
@@ -541,7 +605,10 @@
       "english_name": "Taizhou Luqiao Airport",
       "aliases": [
         "ZSLQ",
-        "HYN"
+        "HYN",
+        "台州机场",
+        "路桥机场",
+        "黄岩机场"
       ],
       "region": "浙江 · 台州",
       "category": "军民合用",
@@ -550,7 +617,8 @@
       "reason": "场景表现民航客运区。",
       "sources": [
         "https://www.zjairports.com/newMemberInfo.html?id=30",
-        "https://ourairports.com/data/"
+        "https://ourairports.com/data/",
+        "https://dfz.zj.gov.cn/zlyz/ossfs/h5/ZS-K-331004-2014-001-0101/files/basic-html/page217.html"
       ],
       "source_type": "medium_airport"
     },
@@ -560,7 +628,10 @@
       "local_name": "台州湾新区通用机场",
       "english_name": "Taizhou Bay General Airport",
       "aliases": [
-        "TZGA"
+        "TZGA",
+        "台州湾机场",
+        "台州湾通用机场",
+        "Taizhou Bay Airport"
       ],
       "region": "浙江 · 台州湾",
       "category": "民用",
@@ -581,7 +652,11 @@
       "english_name": "Wenzhou Longwan International Airport",
       "aliases": [
         "ZSWZ",
-        "WNZ"
+        "WNZ",
+        "温州机场",
+        "温州永强机场",
+        "永强机场",
+        "Wenzhou Yongqiang Airport"
       ],
       "region": "浙江 · 温州",
       "category": "民用",
@@ -591,7 +666,8 @@
       "sources": [
         "https://www.wzair.cn/gywm/jcgk/index.html?_rand=1782196819795&rxLoad=1",
         "https://www.wzair.cn/zygg/ztbgg/2022/03/02/297588.html",
-        "https://ourairports.com/data/"
+        "https://ourairports.com/data/",
+        "https://wzstb.wenzhou.gov.cn/art/2015/5/22/art_1217783_1557047.html"
       ],
       "source_type": "large_airport"
     },
@@ -623,7 +699,9 @@
       "english_name": "Qimei Airport",
       "aliases": [
         "RCCM",
-        "CMJ"
+        "CMJ",
+        "七美航空站",
+        "澎湖七美機場"
       ],
       "region": "澎湖 · 七美",
       "category": "民用",
@@ -643,7 +721,10 @@
       "english_name": "Wangan Airport",
       "aliases": [
         "RCWA",
-        "WOT"
+        "WOT",
+        "望安航空站",
+        "澎湖望安機場",
+        "Wang’an Airport"
       ],
       "region": "澎湖 · 望安",
       "category": "民用",
@@ -663,7 +744,11 @@
       "english_name": "Penghu Airport",
       "aliases": [
         "RCQC",
-        "MZG"
+        "MZG",
+        "馬公機場",
+        "澎湖馬公機場",
+        "澎湖航空站",
+        "Penghu Magong Airport"
       ],
       "region": "澎湖 · 湖西",
       "category": "民用",
@@ -683,7 +768,10 @@
       "english_name": "Sanming Shaxian Airport",
       "aliases": [
         "ZSSM",
-        "SQJ"
+        "SQJ",
+        "三明机场",
+        "沙县机场",
+        "三明沙县"
       ],
       "region": "福建 · 三明",
       "category": "民用",
@@ -705,7 +793,9 @@
       "english_name": "Wuyishan Airport",
       "aliases": [
         "ZSWY",
-        "WUS"
+        "WUS",
+        "南平机场",
+        "Nanping Wuyishan Airport"
       ],
       "region": "福建 · 南平",
       "category": "军民合用",
@@ -726,7 +816,10 @@
       "english_name": "Xiamen Gaoqi International Airport",
       "aliases": [
         "ZSAM",
-        "XMN"
+        "XMN",
+        "厦门机场",
+        "高崎机场",
+        "厦门高崎机场"
       ],
       "region": "福建 · 厦门 · 湖里",
       "category": "民用",
@@ -747,7 +840,12 @@
       "local_name": "厦门翔安国际机场",
       "english_name": "Xiamen Xiang'an International Airport",
       "aliases": [
-        "XMAA"
+        "XMAA",
+        "厦门新机场",
+        "翔安机场",
+        "厦门翔安机场",
+        "大嶝岛",
+        "Xiamen Xiangan International Airport"
       ],
       "region": "福建 · 厦门 · 翔安",
       "category": "民用",
@@ -770,7 +868,10 @@
       "english_name": "Quanzhou Jinjiang International Airport",
       "aliases": [
         "ZSQZ",
-        "JJN"
+        "JJN",
+        "晋江机场",
+        "泉州机场",
+        "泉州晋江机场"
       ],
       "region": "福建 · 泉州 · 晋江",
       "category": "军民合用",
@@ -792,7 +893,10 @@
       "local_name": "福州义序机场",
       "english_name": "Fuzhou Yixu Airport",
       "aliases": [
-        "YIXU"
+        "YIXU",
+        "义序机场",
+        "福州旧机场",
+        "义序训练场"
       ],
       "region": "福建 · 福州 · 仓山",
       "category": "历史",
@@ -812,7 +916,10 @@
       "english_name": "Fuzhou Changle International Airport",
       "aliases": [
         "ZSFZ",
-        "FOC"
+        "FOC",
+        "福州机场",
+        "长乐机场",
+        "福州长乐机场"
       ],
       "region": "福建 · 福州 · 长乐",
       "category": "民用",
@@ -836,7 +943,12 @@
       "english_name": "Longyan Guanzhishan Airport",
       "aliases": [
         "ZSLO",
-        "LCX"
+        "LCX",
+        "连城机场",
+        "龙岩机场",
+        "冠豸山机场",
+        "龙岩冠豸山机场",
+        "Liancheng Guanzhishan Airport"
       ],
       "region": "福建 · 龙岩",
       "category": "军民合用",
@@ -858,7 +970,8 @@
       "english_name": "Hualien Airport",
       "aliases": [
         "RCYU",
-        "HUN"
+        "HUN",
+        "花蓮機場"
       ],
       "region": "花莲 · 新城",
       "category": "军民合用",
@@ -878,7 +991,11 @@
       "english_name": "Kinmen Shangyi Airport",
       "aliases": [
         "RCBS",
-        "KNH"
+        "KNH",
+        "金門機場",
+        "金門尚義機場",
+        "尚義機場",
+        "Kinmen Airport"
       ],
       "region": "金门 · 金湖",
       "category": "民用",
@@ -899,7 +1016,11 @@
       "english_name": "Hong Kong International Airport",
       "aliases": [
         "VHHH",
-        "HKG"
+        "HKG",
+        "赤鱲角機場",
+        "香港機場",
+        "赤鱲角",
+        "Chek Lap Kok Airport"
       ],
       "region": "香港 · 赤鱲角",
       "category": "民用",
@@ -912,7 +1033,8 @@
         "https://www.hongkongairport.com/en/the-airport/hkia-at-a-glance/fact-figures.page?componentID=1502363717974&submit=true",
         "https://www.hongkongairport.com/iwov-resources/html/hkairportnews/2024issue199/hkairportnews2024issue199.pdf#page=5",
         "https://www.hongkongairport.com/tc/media-centre/press-release/2026/pr_1868",
-        "https://ourairports.com/data/"
+        "https://ourairports.com/data/",
+        "https://www.yearbook.gov.hk/1998/ewww/14/1413/middle-middle.htm"
       ],
       "source_type": "large_airport"
     },
@@ -923,7 +1045,10 @@
       "english_name": "Matsu Beigan Airport",
       "aliases": [
         "RCMT",
-        "MFK"
+        "MFK",
+        "北竿機場",
+        "北竿航空站",
+        "馬祖北竿航空站"
       ],
       "region": "马祖 · 北竿",
       "category": "民用",
@@ -944,7 +1069,10 @@
       "english_name": "Matsu Nangan Airport",
       "aliases": [
         "RCFG",
-        "LZN"
+        "LZN",
+        "南竿機場",
+        "南竿航空站",
+        "馬祖南竿航空站"
       ],
       "region": "马祖 · 南竿",
       "category": "民用",
@@ -965,7 +1093,11 @@
       "english_name": "Kaohsiung International Airport",
       "aliases": [
         "RCKH",
-        "KHH"
+        "KHH",
+        "高雄機場",
+        "高雄小港機場",
+        "小港機場",
+        "小港國際機場"
       ],
       "region": "高雄 · 小港",
       "category": "民用",
@@ -977,7 +1109,8 @@
         "https://kianewterminal.kia.gov.tw/",
         "https://cdprc.ey.gov.tw/File/6963143B5C92173B?A=C#page=139",
         "https://www.kia.gov.tw/filearea/exhibition.html",
-        "https://ourairports.com/data/"
+        "https://ourairports.com/data/",
+        "https://www.caa.gov.tw/Article.aspx?a=416&lang=1"
       ],
       "source_type": "large_airport"
     },
@@ -1250,10 +1383,11 @@
       "category": "历史",
       "status": "仅资料",
       "scene_id": "",
-      "reason": "屏东航空站已停止民航运营，保留原民航场站的历史条目。",
+      "reason": "2011 年民航站裁撤。与屏东机场的专用场址条目分列。",
       "sources": [
         "https://www.caa.gov.tw/YearEvents.aspx?%3Blang=1&a=180&p=183",
-        "https://ourairports.com/data/"
+        "https://ourairports.com/data/",
+        "https://www.motc.gov.tw/ch/app/yearbook/doc?detailNo=2&id=21&module=directory&serno=7257&type=s&year=105#page=1"
       ],
       "source_type": "medium_airport"
     },
@@ -1445,7 +1579,7 @@
       "category": "历史",
       "status": "仅资料",
       "scene_id": "",
-      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "reason": "已停用的旧名录场址。桃园国际机场另见现有客运场景。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -1702,7 +1836,7 @@
       "category": "待核",
       "status": "待核",
       "scene_id": "",
-      "reason": "名录有场址记录，名称或现时用途尚待核实。",
+      "reason": "保留公开目录英文名，未核实当地通用名称和独立民航资料。",
       "sources": [
         "https://ourairports.com/data/"
       ],
@@ -1867,9 +2001,10 @@
       "category": "历史",
       "status": "仅资料",
       "scene_id": "",
-      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "reason": "旧场址，2008 年转场后的民航起点见赣州黄金机场。",
       "sources": [
-        "https://ourairports.com/data/"
+        "https://ourairports.com/data/",
+        "https://www.cah.com.cn/content/2023/01-30/7023159843468873728.html"
       ],
       "source_type": "closed"
     },
@@ -1976,7 +2111,9 @@
       "english_name": "Longtian Air Base",
       "aliases": [
         "福清",
-        "福清龙田"
+        "福清龙田",
+        "福清机场",
+        "福清龙田机场"
       ],
       "region": "福建 · 福清",
       "category": "军用",
@@ -1998,7 +2135,7 @@
       "category": "历史",
       "status": "仅资料",
       "scene_id": "",
-      "reason": "公开目录标为停用。旧名留作历史检索。",
+      "reason": "与启德民航站分列的历史场址。两条名录均不提供跑道起点。",
       "sources": [
         "https://ourairports.com/data/"
       ],

@@ -45,6 +45,10 @@ void fragment(){
     float fine=1.-smoothstep(670.,3910.,d);
     vec3 bulb=vec3(0.);
     if(up>.5){
+        // The old WL01 triangulator emits top faces in x/z winding.
+        // Godot flips back-face normals on double-sided surfaces. Keep
+        // the upward direction of a mapped, flat roof under every view.
+        NORMAL=normalize(VIEW_MATRIX[1].xyz);
         color=mix(vec3(.133,.137,.127),vec3(.391,.381,.348),seed);
         if(seed<.168)color=vec3(.126,.194,.247);
         if(seed>.804)color=vec3(.304,.125,.077);

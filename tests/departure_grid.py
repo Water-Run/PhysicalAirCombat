@@ -82,9 +82,25 @@ def sweep(lib):
         for site in table.values():
             if "latitude" in site:
                 check(dict(common,scenario=0,airStart=site),"named")
+        # Quzhou used to be lost to a fixed five-kilometre latitude inset.
+        # Reverse only the heading to distinguish a short exit from a safe start.
+        limits=json.loads((ROOT/"data/strait.json").read_text("utf8"))
+        west=limits.get("chart_bounds_deg",limits["bounds_deg"])["west"]
+        for lat,lon,course in [(28.973887,118.86,180.),(21.02,119.,0.),
+                               (24.,west+.02,90.),(25.,124.98,270.)]:
+            border=dict(latitude=lat,longitude=lon,heading=course,height=3500.,speed=235.)
+            check(dict(common,scenario=0,airStart=border),"inward")
+            bad=dict(common,scenario=0,airStart=dict(border,heading=(course+180.)%360))
+            for op in ("departure","start"):
+                try:sim.request(op,config=bad)
+                except Rejected as e:
+                    assert "Initial flight path leaves map" in str(e),str(e)
+                    counts["outward"]+=1
+                    continue
+                raise AssertionError((op,bad))
         for y in range(8):
-            for x in range(10):
-                site=dict(latitude=21.5+y,longitude=115.5+x,heading=(91*x+y*17)%360,height=480.,speed=215.)
+            for x in range(125-int(west)):
+                site=dict(latitude=21.5+y,longitude=max(west+.1,int(west)+.5+x),heading=(91*x+y*17)%360,height=480.,speed=215.)
                 check(dict(common,scenario=0,airStart=site),"grid")
         site=dict(latitude=23.412,longitude=120.943,heading=27.,height=600.,speed=170.)
         p=sim.request("departure",config=dict(common,scenario=0,airStart=site))
@@ -110,7 +126,7 @@ def sweep(lib):
             try:sim.request("departure",config=dict(common,scenario=0,airStart=bad))
             except Rejected:continue
             raise AssertionError(bad)
-        print(f"{len(fields)} runway entries, {sum(counts.values())-counts['raised']-counts['blocked']} starts, "
+        print(f"{len(fields)} runway entries, {sum(counts.values())-counts['raised']-counts['blocked']-counts['outward']} starts, "
               f"greatest preview to first-frame delta {greatest:.3f} m. {dict(counts)}")
 
 

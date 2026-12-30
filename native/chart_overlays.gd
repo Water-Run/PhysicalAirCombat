@@ -89,6 +89,37 @@ static func configure(request:Dictionary)->Dictionary:
     if not request.is_empty():revision+=1
     return {"ok":true,"layers":flags.duplicate()}
 
+# Route numbers, OSM placeholder references and platform codes should
+# never take the place of named settlements or stations on the map.
+static func is_short_code(label:String)->bool:
+    var has_digit:=false
+    for c in label:
+        var v:=c.unicode_at(0)
+        if v>=48 and v<=57:has_digit=true
+        elif v>=65 and v<=90 or v>=97 and v<=122 or c in [" ","/","-","_","·"]:continue
+        else:return false
+    return has_digit
+
+static func _insert(rank:int,row:Array)->void:
+    var step:float=LIMITS[rank]/230000.
+    var key:=Vector3i(rank,floori(row[2]/step),floori(row[1]/step))
+    if not catalogue.has(key):catalogue[key]=[]
+    catalogue[key].append(row)
+
+static func _area_centres(root:String)->void:
+    var source:=FileAccess.open(root+"/city/place-supplement.json",FileAccess.READ)
+    if source==null:return
+    var data:Variant=JSON.parse_string(source.get_as_text())
+    if not data is Dictionary or data.get("format")!=1 or not data.get("entries") is Array:return
+    for row:Array in data.entries:
+        if row.size()!=7 or not row[4] is Dictionary or int(row[0]) not in [3,4,5,6]:continue
+        var label:String=row[3]
+        if label.is_empty() or is_short_code(label):continue
+        if not row[4].is_empty():
+            if not translations.has(label):translations[label]=[]
+            translations[label].append([row[1],row[2],row[4]])
+        _insert(int(row[0]),row)
+
 static func prepare(root:String)->void:
     if root.is_empty() or root==loaded_from:return
     var file:=FileAccess.open(root+"/city/place-names.json",FileAccess.READ)
@@ -108,12 +139,14 @@ static func prepare(root:String)->void:
         var extra:Variant=JSON.parse_string(supplement.get_as_text())
         if extra is Dictionary:
             levels=extra.cities
+    _area_centres(root)
     for region in REGIONS:
         top_points.append([0,region[0],region[1],region[2],-1])
     for row in rows:
         var kind:=int(row[0])
         if kind<0 or kind>7:continue
         var label:String=row[3]
+        if kind>=5 and is_short_code(label):continue
         var rank:=kind+2
         if kind==0:
             var meta:Array=levels.get(label,[])
@@ -127,10 +160,7 @@ static func prepare(root:String)->void:
         elif kind==2:rank=4
         # Each tier has a local cell size so a minimum-zoom view never
         # has to walk all villages and bus stops.
-        var step:float=LIMITS[rank]/230000.
-        var key:=Vector3i(rank,floori(row[2]/step),floori(row[1]/step))
-        if not catalogue.has(key):catalogue[key]=[]
-        catalogue[key].append(row)
+        _insert(rank,row)
     top_points.sort_custom(func(a,b):
         var band_a:int=3 if a[0]==0 else int(a[0])
         var band_b:int=3 if b[0]==0 else int(b[0])
@@ -159,6 +189,14 @@ func _place(canvas:Control,geo:GEO,center:Vector2,unit:float,avoid:Array[Rect2],
     if not room.has_point(at):return
     var font:=C.font(1 if rank<3 else 0)
     var name_:=display_name(place[3],place[1],place[2])
+    # Nearby aliases (often station entrances or an island/county pair)
+    # share a label. Truly distinct places with the same name still show.
+    if drawn.has(name_) and at.distance_to(drawn[name_].get_center())<87.:return
+    if rank>=7 and is_short_code(name_):return
+    if rank>0:
+        var symbol:=Rect2(at-Vector2(3.,3.),Vector2(6.,6.))
+        for prior:Rect2 in avoid:
+            if prior.intersects(symbol) and rank>=3:return
     var fs:int=SIZES[rank]
     if unit<.0009:fs-=2
     if rank<=2 and unit>.01:fs+=2
@@ -234,7 +272,7 @@ func paint_names(canvas:Control,geo:GEO,center:Vector2,unit:float,avoid:Array[Re
             _place(canvas,geo,center,unit,avoid,room,place,rank)
         # Use a second scale band for regional names, with no political
         # outline. Do not promote one OSM place=region tag over its peers.
-        if span>=95000. and span<=695000.:
+        if span>=95000. and span<=780000.:
             for area in AREAS:
                 _area(canvas,geo,center,unit,room,avoid,area)
     var ll:=Vector2((room.position.x-center.x)/unit/geo.east_scale,(center.y-room.position.y)/unit/geo.north_scale)
