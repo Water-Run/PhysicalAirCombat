@@ -280,6 +280,12 @@ B‑52H 的综合扫描还要求两侧的每块滚转扰流板都实际抬起，
 | --- | --- |
 | ![经国号的固定翼根](media/dec30/ck1-root.webp) | ![歼‑12 收轮后机腹](media/dec30/j12-belly.webp) |
 
+米格‑29A 的前轮舱与主轮舱沿固定舱壁增加回折边，避开内侧进气道。初次尝试把门片加宽，静止时看不到内部件，但在收放过渡中碰到机壳，因此保留原活动门片的活动间距。最终 6,941 帧只余 17 组连接副。再从维护台和综合动作中的收起状态分别检查，两档均通过。至此 19 型在综合动作的收起姿态下均复查了两档外壳。
+
+![米格‑29A 收起起落架后，固定门框与活动门片在进气道内侧相接](media/dec30/mig-belly.webp)
+
+[逐型检查表](airframe30-coverage.csv)记录 19 个已烘焙外模的 SHA-256、97,428 帧机构扫描、253 组连接副和 4,930 个综合姿态。180 和 360 两档采样都没有达到判定阈值的内构或轮舱外露。360 档另有 716 个背面朝向候选像素，包含双面构件。采样结果不保证任意姿态、距离和角度均无缺口。
+
 ## 复现
 
 按[构建说明](build.md)在独立数据目录准备生成器、原生扩展和座舱。以下示例在仓库根目录执行，摄影命令需要图形设备。摄影记录写入忽略的构建目录，每一轮使用新名称。
@@ -419,11 +425,10 @@ godot --headless --path native -s res://tests/canopy.gd -- J-12
 godot --headless --path native -s res://tests/canopy.gd -- J-7G
 godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- crew30 F-20 MiG-29A J-7G J-12 F-5A
 godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- shell30 F-20 F-5A J-7G Mirage-2000-5 B737-800
-python tools/shell_audit.py F-20 F-5A J-7G Mirage-2000-5 B737-800 --res 360 --strict
 godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- joints30 F-CK-1A J-12 F-15C
 godot --headless --path native -s res://tests/chingkuo_tape.gd
 python tools/model_guard.py F-CK-1A J-12 F-15C
-python tools/shell_audit.py F-CK-1A J-12 F-15C --res 360 --strict
+python tools/shell_audit.py F-5A H-6N B-52H An-22 F-20 MiG-29A F-15C F-CK-1A B737-800 Trident-1E Tu-154 A340-313 J-12 J-8I J-7G J-10A Su-15TM Lightning-F6 Mirage-2000-5 --res 360 --strict
 python tools/shell_audit.py F-5A H-6N B-52H An-22 F-20 MiG-29A F-15C F-CK-1A B737-800 Trident-1E Tu-154 A340-313 J-12 J-8I J-7G J-10A Su-15TM Lightning-F6 Mirage-2000-5 --strict
 ```
 

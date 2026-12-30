@@ -862,6 +862,33 @@ export class Jet {
     };
     const [h,nose,main,track] = spec.contact_m;
     anim.push(landingGear(parts[Part.NoseGear],p,mig,0,[0,0,nose],h,skinY));
+    if(mig){
+      // Gaskets return inside the fixed skin, leaving the full moving
+      // leaf clearance at the inclined ducts and the rear of the nose bay.
+      const reveal=(owner:T.Group,x0:number,z0:number,x1:number,z1:number,rise:number)=>{
+        const trim=group(owner,"bay sill return");
+        const lengthwise=Math.abs(z1-z0)>Math.abs(x1-x0);
+        const point=(i:number,j:number):V=>{
+          const u=lengthwise?j:i/34,v=lengthwise?i/34:j;
+          const x=lerp(x0,x1,u),z=lerp(z0,z1,v);
+          return [x,skinY(x,z)+rise,z];
+        };
+        for(let i=0;i<34;i++){
+          const q:[V,V,V,V]=[point(i,0),point(i+1,0),point(i+1,1),point(i,1)];
+          if(lengthwise===(x1>x0))q.reverse();
+          quad(trim,p.strut,q);
+        }
+      };
+      const [lo,hi]=noseOpening(true);
+      reveal(parts[Part.Center],lo[0]-.008,lo[2]-.013,hi[0]+.008,lo[2]+.021,.024);
+      for(const x of [lo[0],hi[0]])
+        reveal(parts[Part.Center],x-Math.sign(x)*.019,lo[2],x+Math.sign(x)*.009,hi[2],.024);
+      for(const [i,side] of [-1,1].entries()){
+        const parent=parts[Part.MotorL+i];
+        reveal(parent,side*1.369,-1.263,side*1.69,-1.215,.027);
+        reveal(parent,side*1.367,.127,side*1.432,.984,.032);
+      }
+    }
     for(const [i,side] of [-1,1].entries()){
       engines(parts,p,mig,side,i,anim);
       liftingSurfaces(parts,p,mig,side,i,anim);
