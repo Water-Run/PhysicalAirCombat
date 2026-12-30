@@ -1,0 +1,33 @@
+{
+  "extract": "hunan-261225.osm.pbf",
+  "origin": [
+    26.62,
+    113.775
+  ],
+  "scale": [
+    99586.33463016684,
+    110797.57128439042
+  ],
+  "cell_m": 4,
+  "width_m": 4984,
+  "height_m": 17728,
+  "patch_m": 2000,
+  "stats": {
+    "infill": 1,
+    "road_m": 33997.28,
+    "bridge_m": 20.42,
+    "decks": 0,
+    "piers": 0,
+    "bridge_runs": 1,
+    "piers_omitted": 0,
+    "transport_fittings": 0,
+    "busway_m": 0.0
+  },
+  "settlements": {
+    "model": "settlement-2",
+    "urban": 0,
+    "suburbs": 0,
+    "rural": 0,
+    "hills": 1
+  }
+}
