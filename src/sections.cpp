@@ -926,6 +926,16 @@ std::vector<SkinLoss> Structure::take_skin(){
 void Structure::prune_span(int side,bool reload){
     auto& w=lifting_[side];
     const auto& plan=spec_.plan;
+    const auto material_row=[&](const auto& node){
+        // Both modules have a ring on the same geometric seam. Each
+        // end of a tie must bear on material in its own module. A
+        // rounded span alone can leave the outer ring attached to
+        // an inner cell when its own stock has entirely departed.
+        const int row=int(index_at(plan,std::abs(node.base.x))*5.);
+        if(node.part==RootL+side)return std::clamp(row,0,span_cells/2-1);
+        if(node.part==WingL+side)return std::clamp(row,span_cells/2,span_cells-1);
+        return std::clamp(row,0,span_cells-1);
+    };
     std::array<bool,patch_count> reachable{};
     std::array<int,patch_count> queue{};
     int n=0;
@@ -947,7 +957,7 @@ void Structure::prune_span(int side,bool reload){
                 if(parent==RootL+side){carried[id]=true;break;}
         }
         for(const auto& node:nodes_)if(node.connected && carried[node.part]){
-            const int k=std::clamp(int(index_at(plan,std::abs(node.base.x))*5.),0,span_cells-1);
+            const int k=material_row(node);
             force[k]+=node.force;
             moment[k]+=node.base.cross(node.force);
         }
@@ -1130,11 +1140,10 @@ void Structure::prune_span(int side,bool reload){
         }
     }
     for(auto& c:links_)if(!c.broken && (c.part==RootL+side || c.part==WingL+side)){
-        const Vec start=nodes_[c.a].base,end=nodes_[c.b].base;
         // Sever every load path crossing a failed transverse section,
         // including the longitudinal ties spanning several rib intervals.
-        const int a=std::clamp(int(index_at(plan,std::abs(start.x))*5.),0,span_cells-1);
-        const int b=std::clamp(int(index_at(plan,std::abs(end.x))*5.),0,span_cells-1);
+        const int a=material_row(nodes_[c.a]);
+        const int b=material_row(nodes_[c.b]);
         for(int i=std::min(a,b);i<=std::max(a,b);i++){
             bool connected=false;
             for(int j=0;j<depth_cells;j++)if(!device[i*depth_cells+j] && reachable[i*depth_cells+j]){connected=true;break;}
@@ -1416,6 +1425,10 @@ void Structure::crush(int part,Vec point,Vec impulse,double radius,double work,
             if(harm>.99 && (wing.area_loss[row/5]>.64 || (u-v).length()<span*.24))fracture(c);
         }
         prune_span(side);
+        // Contact can occur after this tick's elastic solve. Transfer
+        // disconnected fittings before anyone drains the released sheet
+        // or takes another sample of the seam.
+        connectivity();
     }
     // The beam network receives the remaining differential impulse. Energy
     // already expended crushing a panel is not spent again by the lattice.

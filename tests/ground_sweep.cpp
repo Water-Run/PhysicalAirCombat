@@ -43,6 +43,15 @@ Run sweep(Terrain& terrain,const char* model,const TestConditions& test,int hz){
                 throw std::runtime_error("retired camera remained below the surface");
             break;
         }
+        // The two rings at a wing seam occupy the same span station.
+        // The inner ring cannot retain an empty outer module for one
+        // more solve after its material and inertia have left.
+        for(int id:{RootL,RootR,WingL,WingR}){
+            const auto& part=aircraft.structure.part(id);
+            if(part.active && !part.detached && part.mass<1.e-8)
+                throw std::runtime_error(std::string(model)+" empty wing module "+
+                    std::to_string(id)+" still connected at tick "+std::to_string(tick));
+        }
         if(old==End::wreck && aircraft.end==End::wreck){
             // Follow the old mass centre as a material point when a step
             // tears off a section or moves the remaining centre of mass.

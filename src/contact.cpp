@@ -170,6 +170,12 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
                 edges_at_station[edge*(layers+1)+layer]={l,r-l};
             }
         }
+        // Neighbouring cells share deformed vertices. Keep two rows
+        // while traversing this loft interval. The tag distinguishes
+        // a moving control from the fixed side of the same hinge.
+        constexpr int entries=2*max_edges*(max_layers+1);
+        std::array<Vec,entries> posed;
+        std::array<unsigned char,entries> generation{};
         for(int row=0;row<divisions;++row)for(int j=0;j<strips;++j){
             const bool leaf=span && j==strips-1;
             if(leaf && opening)continue;
@@ -195,7 +201,17 @@ void contact_loft(std::vector<SkinCell>& cells,const ShellProfile& shell,
                     if(rail.hole(span_cells-1,std::min(depth_cells-1,int(chord*depth_cells))))continue;
                 }
                 if(shell.axis!=ShellProfile::Body)cell.chord_bit=1;
-                for(auto& q:cell.point)q=pose(q,leaf || (tail && !split));
+                const bool moving=leaf || (tail && !split);
+                for(int bit=0;bit<8;++bit){
+                    const int station=row+((bit>>2)&1);
+                    const int key=((j+(bit&1))*(layers+1)+layer+((bit>>1)&1))*2+(station&1);
+                    const unsigned char tag=1+2*station+int(moving);
+                    if(generation[key]!=tag){
+                        generation[key]=tag;
+                        posed[key]=pose(cell.point[bit],moving);
+                    }
+                    cell.point[bit]=posed[key];
+                }
                 cell.fit(id);
                 cells.push_back(cell);
             }
