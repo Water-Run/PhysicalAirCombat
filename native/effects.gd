@@ -261,7 +261,8 @@ func _pieces(packet:Dictionary,geo:GEO,collection:Dictionary,mode:int=0) -> void
             var point:=node.position+node.basis*RIG.vec(d.vent)
             var radius:=_burning_gas(id,d,point,RIG.vec(d.velocity),d.position[2])
             if radius>.0:
-                _sample(id,geo.geo(point),maxf(.1,radius*.65),float(d.fire),Color("282524"),4.2,.020)
+                var flame:=flame_level(d,(RIG.vec(d.velocity)-drift).length())
+                _sample(id,geo.geo(point),maxf(.1,radius*.65),flame,Color("282524"),4.2,.020)
             elif d.get("mistKg",0.)>.01:
                 _sample(id,geo.geo(point),.23,minf(.37,float(d.mistKg)),Color("c1bdb7"),1.1,.02)
     for key in fragments.keys():
@@ -543,24 +544,46 @@ func _fuel_wake(packet:Dictionary,geo:GEO,view:Camera3D)->void:
             hazard.omni_range=radius*3.5
             hazard.position=gas.position
 
+const FUEL_HEAT:=42.8e6
+
+# The current solver measures hot-gas cooling over each actual substep.
+# Older frames with both channels can estimate the same power from the
+# instantaneous stock. Neither path consults a previous rendered frame.
+static func plume_power(hit:Dictionary,speed:float)->float:
+    if hit.has("plumeW"):return maxf(.0,float(hit.plumeW))
+    var power:=maxf(.0,float(hit.get("burnW",.0)))
+    if not hit.has("hotGasKg"):return power
+    var gas:=maxf(.0,float(hit.hotGasKg))
+    var removal:=1.7+2.5*clampf(speed*.006,.0,3.)
+    return .5*(power+gas*removal*FUEL_HEAT)
+
+static func flame_level(hit:Dictionary,speed:float)->float:
+    if not hit.has("plumeW") and not hit.has("burnW"):
+        return clampf(float(hit.get("fire",.0)),.0,1.)
+    return 1.-exp(-2.94*plume_power(hit,speed)/FUEL_HEAT)
+
 # Follow the instantaneous burning mass and hot products recorded on
 # each part, including when seeking directly to the middle of a replay.
 func _burning_gas(key:String,hit:Dictionary,point:Vector3,velocity:Vector3,altitude:float)->float:
     var mass:=maxf(0.,float(hit.get("hotGasKg",0.)))
-    var power:=maxf(0.,float(hit.get("burnW",0.)))
-    if mass<.001 or power<1500.:return 0.
     var relative:=velocity-drift
+    var power:=plume_power(hit,relative.length())
+    if mass<=0. or power<=0.:return 0.
     var density:=1.225*exp(-maxf(0.,altitude)/8500.)
     # Thermal expansion of entrained air. An approximate visible shell,
     # cooled and carried downstream as burnt products leave the part.
-    var volume:=mass*42.8e6*.56/(density*1050.*930.)*3.78
+    var volume:=mass*FUEL_HEAT*.56/(density*1050.*930.)*3.78
     var radius:=pow(.75*volume/PI,1./3.)
-    if radius<.35:return 0.
+    # Shrink the last optically thin gas instead of abruptly removing
+    # a bright sphere when a single flow sample crosses a threshold.
+    var fade:=smoothstep(.0,.35,radius)
+    radius*=fade
+    if radius<.001:return 0.
     var gas:=_volume(key)
     var vent:=1.-exp(-relative.length()/58.)
     gas.position=point-relative.normalized()*radius*.58*vent+Vector3.UP*radius*(.48-.31*vent)
     gas.scale=Vector3.ONE*radius*2.06
-    var thermal:=clampf(power/(power+9.7e6*radius*radius),.0,1.)
+    var thermal:=fade*clampf(power/(power+9.7e6*radius*radius),.0,1.)
     gas.set_instance_shader_parameter("plume",Vector4(.0,radius,thermal,float(key.hash()%181)*.0791))
     var outflow:=-relative.normalized()*vent
     gas.set_instance_shader_parameter("jet",Vector4(outflow.x,outflow.y,outflow.z,clock))
@@ -596,14 +619,15 @@ func _combustion(subject:RIG,geo:GEO)->void:
             _sample(trail,geo.geo(emitted),.34+.19*opacity,
                 opacity,Color(.034,.036,.04),lerpf(.78,4.7,smoothstep(4.,58.,speed)),.018,
                 outlet.global_basis.z.normalized()*jet_speed,speed)
+    var airspeed:=(velocity-drift).length()
     for hit in p.damage:
         if hit.detached:continue
-        var fire:=float(hit.get("fire",0.))
+        var fire:=flame_level(hit,airspeed)
         var fuel:=float(hit.get("mist",0.))
-        if maxf(fire,fuel)<.007:continue
+        if maxf(fire,fuel)<.0001 and hit.get("hotGasKg",.0)<=.0:continue
         var local:=RIG.vec(hit.get("breach",hit.get("center",[0.,0.,0.])))
         var site:=geo.geo(origin+frame*local)
-        if fire>.018:
+        if fire>.0:
             if hit.has("vent"):site=geo.geo(origin+frame*RIG.vec(hit.vent))
             var idx:=int(hit.id)
             var motor:=idx-7 if idx in [7,8] else (idx-14 if idx>=16 and idx<24 else -1)
@@ -616,9 +640,10 @@ func _combustion(subject:RIG,geo:GEO)->void:
                     break
         var id:="fire%d-%d"%[p.slot,hit.id]
         var radius:=_burning_gas(id,hit,geo.local(site),velocity,float(site[2]))
-        if fire>.018:
-            var flow:=maxf(0.,float(hit.get("burnKgS",fire)))
-            var opacity:=(1.-exp(-2.7*flow))*.77+.21*fire
+        if fire>.0001:
+            var flow:=plume_power(hit,airspeed)/FUEL_HEAT if hit.has("burnW") else maxf(0.,float(hit.get("burnKgS",fire)))
+            var fade:=smoothstep(.0,.018,fire)
+            var opacity:=fade*((1.-exp(-2.7*flow))*.77+.21*fire)
             _sample(id,site,maxf(.42+fire*.84,radius*.94),minf(.98,opacity),Color(.012,.011,.013),6.7,.016)
             var t:=floori(clock*45.)
             if int(last_flame.get(id,-1))==t:continue
@@ -635,7 +660,7 @@ func _combustion(subject:RIG,geo:GEO)->void:
                 var hot_velocity:=velocity*.74+Vector3.UP*(1.3+1.8*fire)
                 var before:=clouds.size()
                 _cloud(geo.geo(geo.local(site)-velocity*lag),hot_velocity,
-                    (.37+fire*1.05)*(.8+.3*sin(seed)),depth,1.54*sqrt(fire),seed)
+                    (.37+fire*1.05)*(.8+.3*sin(seed))*fade,depth,1.54*sqrt(fire),seed)
                 if clouds.size()>before:clouds.back().born=clock-lag
         elif fuel>.04:
             _sample(id,site,.22+.38*fuel,.48*fuel,Color("c4bab0"),1.25,.018)

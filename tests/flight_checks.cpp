@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include <aircombat/systems.hpp>
+#include <aircombat/flight.hpp>
 
 #include <algorithm>
 #include <cmath>
@@ -149,6 +149,41 @@ void trim_envelope(Start start){
     require(!Dynamics::trim("data/fdm",start),"impossible trim rejected");
 }
 
+void transport_trim(){
+    const int prior=physics_hz;
+    set_physics_hz(540);
+    Start start;
+    start.aircraft="B737-800";start.altitude_m=11277.6;
+    for(double speed:{200.,220.,232.8,240.}){
+        double light=0.;
+        for(double fuel:{.45,.75}){
+            start.tas_mps=speed;start.fuel=fuel;
+            const auto trim=Dynamics::trim("data/fdm",start,balanced_air);
+            require(trim && trim->steady_air.sectional,"loaded transport reached a discontinuous throttle derivative");
+            require(trim->starting_power>light && trim->starting_power<=1.,"trim ignored carried mass");
+            light=trim->starting_power;
+        }
+    }
+    Terrain terrain("data/terrain/strait.acd");
+    Mission m;
+    m.aircraft=start.aircraft;m.weather=Weather::clear;m.assist=false;m.assist_level=0;
+    m.physics_hz=540;m.loadout=3;m.pilot_tolerance=0.;
+    auto& initial=m.airborne.emplace();
+    initial.height=start.altitude_m-runways()[m.runway].threshold.alt;
+    initial.speed=232.8;
+    World w("data/fdm",terrain,m);
+    const auto& a=w.at(0);
+    require(a.initial.steady_air.sectional,"air start discarded the trim solution");
+    w.advance(3*w.hz);
+    const double rise=a.flight.altitude_m-start.altitude_m;
+    const double acceleration=a.flight.tas_mps-initial.speed;
+    require(a.alive() && std::abs(rise)<.6 && std::abs(acceleration)<.2,
+            "uncommanded departure from transport cruise");
+    std::cout<<"Upper branch trim, power "<<a.initial.starting_power<<", alpha "<<a.initial.pitch_deg
+             <<", altitude change "<<rise<<" m, speed change "<<acceleration<<" m/s\n";
+    set_physics_hz(prior);
+}
+
 void asymmetry(Start start){
     start.store_kg = 360;
     Rig r(start);
@@ -205,6 +240,8 @@ void recovery(Start start) {
 int main(int argc, char** argv){
     if(argc>1) std::filesystem::current_path(argv[1]);
     int failed=0;
+    try {transport_trim();}
+    catch(const std::exception& e){++failed;std::cout<<"FAILED transport "<<e.what()<<'\n';}
     for (auto id : {"F-20","F-5E","MiG-29A","F-15C","J-7G","J-10A","J-8I","F-CK-1A"}) {
         std::cout << "\n" << id << '\n';
         Start start;

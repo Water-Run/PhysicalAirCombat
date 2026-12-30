@@ -451,6 +451,51 @@ void panel_and_spray(){
              <<", hot spray oxidised "<<nominal_burn<<" kg\n";
 }
 
+void glow_budget(){
+    const int save=physics_hz;
+    double reference=0.;
+    for(int hz:{30,60,120,240,360,480,540,720}){
+        set_physics_hz(hz);
+        FuelSpray wet,empty,cold;
+        wet.mist_kg=cold.mist_kg=.62;
+        wet.heat=empty.heat=.82;
+        double chemical=0.,light=0.,last=0.;
+        bool glowing=false;
+        int flashes=0;
+        for(int i=0;i<12*hz;++i){
+            const double speed=i<hz?148.:65.;
+            for(auto* p:{&wet,&empty,&cold})p->react(.95,1.16,speed,.86,4.);
+            check(empty.plume_w==0. && cold.plume_w==0.,"dry heat or cold mist was luminous");
+            chemical+=wet.burn_kg_s*fixed_dt*jet_fuel_heat_j_kg;
+            light+=wet.plume_w*fixed_dt;
+            flashes+=wet.flash_kg>0.;
+            check(std::abs(wet.burned_kg+wet.mist_kg+wet.vented_kg-.62)<1.e-9,
+                  "mist split over- or under-drew the source");
+            const double retained=.5*wet.hot_products_kg*jet_fuel_heat_j_kg;
+            check(wet.plume_w>=0. && std::abs(chemical-light-retained)<1.e-5,
+                  "glow and residual energy did not equal oxidation");
+            if(wet.burn_kg_s==0. && wet.plume_w>0. && i>hz){
+                check(wet.plume_w<=last && wet.flash_kg==0.,"cooling generated a new flash");
+                glowing=true;
+            }
+            last=wet.plume_w;
+        }
+        check(glowing && flashes==1 && wet.plume_w==0. && wet.hot_products_kg==0.,
+              "lost cooling tail, repeated ignition or phantom light");
+        if(reference)check(std::abs(chemical-reference)<1.e-4,"oxidation changed with pressure sampling");
+        reference=chemical;
+        wet.mist_kg=.25;wet.heat=.91;
+        wet.react(.95,1.16,98.,.45,1.8);
+        const double before=wet.plume_w;
+        auto detached=wet.take(.42);
+        check(before>0. && detached.plume_w>0. && std::abs(before-wet.plume_w-detached.plume_w)<1.e-6,
+              "hot material transfer duplicated plume energy");
+        detached.immerse(1.,fixed_dt);
+        check(detached.plume_w==0. && wet.plume_w>0.,"immersed fragment kept emitting");
+    }
+    set_physics_hz(save);
+}
+
 void airborne_spray(){
     Terrain ground("data/terrain/strait.acd");
     const Geo site{26.,119.,5000.};
@@ -1073,6 +1118,6 @@ void components(){
 }
 int main(int argc,char** argv){
     if(argc>1)std::filesystem::current_path(argv[1]);
-    try{crosswind_section();wet_windscreen();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
+    try{crosswind_section();wet_windscreen();pilot_injury();seat_load_path();escape_tests();residual_escape();tanks();wet_walls();gradient_loads();ventral_contact();local_clock();low_fuel_and_pressure();joints();components();panel_and_spray();glow_budget();airborne_spray();separated_spray();wing_collision_fuel();surface_work();t_tail_cut();volume_cut();centre_gap();torn_wing();cabin_check();rudder_cycles();recovered_airloads();}
     catch(const std::exception& e){std::cerr<<"Failure: "<<e.what()<<'\n';return 1;}
 }

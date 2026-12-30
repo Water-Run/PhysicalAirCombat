@@ -347,7 +347,7 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
     }
     for (int i=0;i<part_count;++i) {
         const auto& p=a.structure.part(i);
-        if(!p.active || (a.structure.section_health(i)>.9999 && p.opened_m2==0. && p.plastic_loss==0. && !p.bent && p.fire==0 && p.mist==0))continue;
+        if(!p.active || (a.structure.section_health(i)>.9999 && p.opened_m2==0. && p.plastic_loss==0. && !p.bent && p.fire==0 && p.mist==0 && p.plume_w<.5))continue;
         json section{{"id",i},{"health",rounded(a.structure.section_health(i))},{"lostSkin",rounded(a.structure.missing(i))},{"plastic",rounded(p.plastic_loss,1.e6)},{"detached",p.detached},{"fire",rounded(p.fire)}};
         if(p.opened_m2>0.)section["openedM2"]=rounded(p.opened_m2,1.e6);
         if(p.contained)section["contained"]=true;
@@ -361,17 +361,18 @@ json pose(const AircraftSlot& a,bool detail=true,bool remote=false) {
                 patches.push_back({rounded(v.x),rounded(v.y),rounded(v.z),rounded(cut.radius,1.e5)});
             }
         }
-        if(p.breached || p.fire>.001 || p.mist>.001){
+        if(p.breached || p.fire>.001 || p.mist>.001 || p.plume_w>=.5){
             section["breach"]=vector(p.breached?p.breach:p.center);
             section["heat"]=rounded(p.heat);
             section["mist"]=rounded(p.mist);
             section["mistKg"]=rounded(p.mist_kg,1.e6);
             section["burnKgS"]=rounded(p.burn_kg_s,1.e6);
             section["burnW"]=rounded(p.burn_kg_s*jet_fuel_heat_j_kg,1.);
+            section["plumeW"]=rounded(p.plume_w,1.);
             section["hotGasKg"]=rounded(p.hot_products_kg,1.e5);
             // The fire source can be inside the tube. Outside observers
             // see airborne products at an actual break or at the outlet.
-            if(p.fire>.001){
+            if(p.fire>.001 || p.plume_w>=.5){
                 Vec vent=p.breached?p.breach:p.center;
                 if(!p.breached || p.opened_m2<.0001)vent.z=p.center.z+p.half.z;
                 // A broken casing vents at the recorded opening. Only
@@ -950,11 +951,12 @@ json view(World& w,int id,bool director,int since,FragmentView& visible,bool rem
             item["ties"]=part.fasteners.size();
             item["jointN"]=rounded(part.joint_load,10.);
         }
-        if(part.spray.fire>.001 || part.spray.mist_kg>.0001){
+        if(part.spray.fire>.001 || part.spray.mist_kg>.0001 || part.spray.plume_w>=.5){
             auto& item=debris.back();
             item["vent"]=vector(part.leak_point-part.removed_center);
             item["fire"]=rounded(part.spray.fire);
             item["burnW"]=rounded(part.spray.burn_kg_s*jet_fuel_heat_j_kg,1.);
+            item["plumeW"]=rounded(part.spray.plume_w,1.);
             item["hotGasKg"]=rounded(part.spray.hot_products_kg,1.e5);
             item["mistKg"]=rounded(part.spray.mist_kg,1.e5);
         }

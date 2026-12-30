@@ -1742,7 +1742,16 @@ void Structure::feed_fire(const FlightState& f,const SystemsState& sys){
 void FuelSpray::react(double air,double density,double speed,double opening,double surface){
     const double sweep=std::min(3.,speed*.006);
     expelled_kg=burn_kg_s=flash_kg=0.;
-    hot_products_kg*=std::exp(-fixed_dt*(1.7+2.5*sweep));
+    const double cooling=1.7+2.5*sweep;
+    const double hot=hot_products_kg;
+    hot_products_kg*=std::exp(-fixed_dt*cooling);
+    // Two-path optical fit. Half of the combustion energy is observed
+    // promptly and half follows the existing hot-gas inventory. Use its
+    // actual loss over this interval so changing dt cannot add energy.
+    plume_w=.5*(hot-hot_products_kg)*jet_fuel_heat_j_kg/fixed_dt;
+    // Less than a microjoule remains. Discard the round-off tail after
+    // the rate calculation, so its last sample cannot relight the plume.
+    if(hot_products_kg<1.e-14)hot_products_kg=0.;
     if(mist_kg<=0. && heat<=0. && fire<=0.)return;
     // One bounded budget, with competing washout and oxidation.
     // Heat is local, the airflow supplies oxygen but also disperses
@@ -1756,10 +1765,24 @@ void FuelSpray::react(double air,double density,double speed,double opening,doub
     // A large rupture must not turn all incoming liquid into flame in
     // one step. Bound oxidation by incoming air, then advect the rest.
     const double airflow=density*mixing*(1.25+.46*speed);
-    const double oxidized=std::min(mist_kg*(-std::expm1(-reaction*fixed_dt)),
-                                  fixed_dt*airflow/14.7);
+    const double ceiling=std::max(0.,airflow/14.7);
     const double wash=.56+.046*speed/std::max(.65,std::sqrt(mixing));
-    const double vented=(mist_kg-oxidized)*(-std::expm1(-wash*fixed_dt));
+    // Integrate the two withdrawals simultaneously. With a rich mixture
+    // dm/dt=-wash*m-ceiling until m=ceiling/reaction. A leaner remainder
+    // has competing first-order losses. Burning first used to give coarse
+    // intervals an artificial advantage over dispersion.
+    double rich_s=0.,initial=mist_kg;
+    const double active=ceiling>0.?reaction:0.;
+    if(active*initial>ceiling){
+        const double threshold=ceiling/active;
+        rich_s=std::min(fixed_dt,std::log1p(wash*(initial-threshold)/(wash*threshold+ceiling))/wash);
+        initial=std::max(0.,initial+(initial+ceiling/wash)*std::expm1(-rich_s*wash));
+    }
+    const double lean_s=fixed_dt-rich_s;
+    const double removal=active+wash;
+    const double spent=initial*(-std::expm1(-removal*lean_s));
+    const double oxidized=std::min(mist_kg,ceiling*rich_s+spent*(active/removal));
+    const double vented=std::clamp(mist_kg-initial+spent-oxidized,0.,mist_kg-oxidized);
     mist_kg=std::max(0.,mist_kg-oxidized-vented);
     burned_kg+=oxidized;
     // Equivalent coat exposure. Approximate a 1% wall heat flux
@@ -1768,7 +1791,15 @@ void FuelSpray::react(double air,double density,double speed,double opening,doub
     vented_kg+=vented;
     expelled_kg=vented;
     burn_kg_s=oxidized/fixed_dt;
-    hot_products_kg+=oxidized;
+    // Convolve both release histories with the same cooling law. A parcel
+    // created near the end of the step has had less time to cool.
+    const auto integral=[](double rate,double seconds){
+        return std::abs(rate)<1.e-10?seconds:-std::expm1(-rate*seconds)/rate;
+    };
+    const double retained=std::clamp(std::exp(-cooling*lean_s)*(
+        ceiling*integral(cooling,rich_s)+active*initial*integral(removal-cooling,lean_s)),0.,oxidized);
+    plume_w+=(oxidized-.5*retained)*jet_fuel_heat_j_kg/fixed_dt;
+    hot_products_kg+=retained;
     mist=saturate(mist_kg);
     const double flame=-std::expm1(-burn_kg_s*2.94);
     const double rate=flame>fire?6.5:.89+.31*sweep;
@@ -1803,6 +1834,7 @@ FuelSpray FuelSpray::take(double fraction){
     child.lightoff_kg=split(lightoff_kg);
     child.vent_area=split(vent_area);
     child.burn_kg_s=split(burn_kg_s);
+    child.plume_w=split(plume_w);
     // Historical oxidation and the original light-off stay on the
     // source. Neither a partial nor a second split emits another pulse.
     child.mist=saturate(child.mist_kg);
@@ -1972,7 +2004,7 @@ void FuelSpray::immerse(double submerged,double h){
     mist=saturate(mist_kg);
     hot_products_kg*=wash;
     lightoff_kg*=wash;
-    expelled_kg=flash_kg=burn_kg_s=0.;
+    expelled_kg=flash_kg=burn_kg_s=plume_w=0.;
     fire*=wash;
     heat*=std::sqrt(wash);
     if(fire<.001)fire=0.;
@@ -1984,6 +2016,7 @@ void Structure::suppress(int engine_id) {
         auto& motor=parts_[engine_part(engine_id)];
         motor.vented_kg+=motor.mist_kg;
         motor.mist_kg=motor.hot_products_kg=motor.lightoff_kg=motor.flash_kg=motor.burn_kg_s=0.;
+        motor.plume_w=0.;
         motor.fire=motor.mist=0.;
         motor.heat*=.2;
     }

@@ -93,6 +93,9 @@ struct FuelSpray {
     // and oxidation separately so the renderer never spends it twice.
     double mist_kg=0.,vented_kg=0.,burned_kg=0.,burn_kg_s=0.,flash_kg=0.;
     double hot_products_kg=0.,lightoff_kg=0.,runoff_kg=0.,vent_area=0.;
+    // Optical heat-release envelope [W], including the cooling part of
+    // the same combustion energy. It never supplies a second ignition.
+    double plume_w=0.;
     // A transfer receipt within vented_kg. Excludes liquid runoff, water
     // wash and already oxidised fuel. Consume at most once per substep.
     double expelled_kg=0.;

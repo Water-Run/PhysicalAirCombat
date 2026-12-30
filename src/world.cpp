@@ -985,7 +985,7 @@ void World::update_debris(unsigned previous_serial){
         d.age+=fixed_dt;
         // A drained tank can go to sleep without another spray update.
         if(d.fuel<=0.)d.leak_kg_s=0.;
-        if(d.stopped && d.rotor.speed<.001 && d.spray.mist_kg<=0. && d.spray.fire<=0. && d.spray.hot_products_kg<=1.e-5 &&
+        if(d.stopped && d.rotor.speed<.001 && d.spray.mist_kg<=0. && d.spray.fire<=0. && d.spray.hot_products_kg<=0. &&
            (d.fuel<=0. || d.spray.vent_area<=0.))continue;
         if(!d.serial)d.serial=++serial;
         Motion body{d.pos,Frame(-d.attitude.y/radians,d.attitude.x/radians,-d.attitude.z/radians),
@@ -1006,7 +1006,7 @@ void World::update_debris(unsigned previous_serial){
                 double(d.material.lost)/MaterialGrid::size+(d.stopped?1.:0.),fixed_dt);
         }
         if(d.stopped)d.settle_tank(body);
-        if(d.spray.mist_kg>0. || d.spray.fire>0. || d.spray.hot_products_kg>1.e-5 || d.fuel>0.){
+        if(d.spray.mist_kg>0. || d.spray.fire>0. || d.spray.hot_products_kg>0. || d.fuel>0.){
             const double pressure=gust.pressure_hpa/1013.25*std::exp(-std::max(0.,d.pos.alt)/8500.);
             const Vec point=d.leak_point-d.removed_center;
             const auto outlet=body.basis.world(point).added_to(d.pos);

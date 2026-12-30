@@ -800,11 +800,16 @@ std::optional<Start> Dynamics::trim(const std::string& model_root,const Start& s
             }
             return result;
         }
-        // Forward difference Jacobian and a pivoted 3x3 solve.
+        // One-sided difference Jacobian and a pivoted 3x3 solve.
         double m[3][4]{};
         for(int col=0;col<3;++col) {
             Vector trial=x;
-            const double h = col==0 ? .01 : .0001;
+            // JSBSim interprets any command above 1 as an augmentation
+            // request with its own 0..1 scale. Probing 1.0001 therefore
+            // sampled almost idle thrust on a dry engine. Stay on the
+            // same continuous branch when trim reaches the upper bound.
+            const double stride=col==0 ? .01 : .0001;
+            const double h=col==1 && x[1]+stride>1.?-stride:stride;
             trial[col] += h;
             auto diff = residual(trial);
             for(int row=0;row<3;++row) m[row][col]=(diff[row]-error[row])/h;
