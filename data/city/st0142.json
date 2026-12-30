@@ -1,0 +1,34 @@
+{
+  "extract": "jiangxi-261225.osm.pbf",
+  "origin": [
+    27.9,
+    116.1
+  ],
+  "scale": [
+    98452.52175026192,
+    110817.8400588604
+  ],
+  "cell_m": 4,
+  "width_m": 19696,
+  "height_m": 17736,
+  "patch_m": 2000,
+  "stats": {
+    "buildings": 1,
+    "infill": 1086,
+    "road_m": 171437.75,
+    "bridge_m": 1553.6,
+    "decks": 107,
+    "piers": 20,
+    "bridge_runs": 22,
+    "piers_omitted": 0,
+    "transport_fittings": 28,
+    "busway_m": 0.0
+  },
+  "settlements": {
+    "model": "settlement-2",
+    "urban": 0,
+    "suburbs": 695,
+    "rural": 391,
+    "hills": 0
+  }
+}
