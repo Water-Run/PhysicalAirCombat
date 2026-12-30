@@ -55,6 +55,20 @@
 
 中间版本的全程扫描发现内外门边缘交叠、折叠时轮叉擦到加强条、上支座与转轴相交。修正门边余量、舱顶厚度和两轴连接后，5 334 帧检查仅剩 26 组关节接合。另取 317 个活动姿态，逐次核对双发动机转子、表针、舱盖支杆搭接和胎面压缩。全机队挂载脚本共 649 项检查，含闪电标准与空载差值 316 kg、六帧录像之间反复跳转和切回空载时的支架显隐。
 
+### 近景投影
+
+机库投影先前统一覆盖 4.2 倍机长或翼展。现在根据机体包围盒在镜头方向上的投影分配阴影范围，地面机位还保留机体投到平台上的影子。闪电前轮门同机位的投影距离由 70.73 m 减至 13.61 m，正后方机位为 32.78 m。保持原有阴影贴图、光源和四倍多重采样。近景仍有轻微的滤波颗粒。此处使用机库主灯，与飞行场景的太阳投影分开。
+
+## 歼‑10A 鸭翼与后机身（U912、U913）
+
+外形比对使用[50655 侧面实拍](https://commons.wikimedia.org/wiki/File:China_-_Air_Force_Chengdu_J-10A.jpg)、[同型近景](https://thelexicans.wordpress.com/2013/12/25/chengdu-j-10-photo-walkaround/)和[分型识别资料](https://www.aircraftrecognitionguide.com/chengdu-j-10)。保留 A 型的腹鳍和四片减速板。轴套、蒙皮接缝、减速伞舱端盖、轮门行程与喷流亮度均为模拟拟合。
+
+旧轴端伸入鸭翼超过 0.1 m，轴的半径在局部超过翼型半厚度。现在[两侧根面和轴孔](../tools/modeler/firebird.ts)都垂直于斜轴，转动件有独立轴孔和随动扭力管。固定段和活动段共用受载位移，角度只施加给鸭翼。两侧垂直轴向的净距均为 8.05 mm。317 个姿态含 64 个受载姿态，记录约 −3.27 至 +6.13 g、鸭翼转角约 ±0.406 rad。634 次两端支点核对的最大误差小于 0.001 mm。
+
+后机身按腹鳍根部和机身曲面生成整流结构。垂尾基部收进减速伞舱，接触截面同步更改。原来按外包盒采样喷流，镜头移动时靠近喷口的采样点成排进出计算区。现在先求出视线在喷流内的区间，再按不透明物的深度截断，沿保留区间做同样的 12 次采样。歼‑10A 的起始截面和喷口调节片共用实际开度。比较初始高度 1 400 m、速度 228 m/s、俯仰 1°，动力指令分别为 0、0.48 和 1，第 1 296 步的俯后和斜后两种视角。
+
+全行程复验还发现舱盖后框擦到固定支座、支柱压缩后机轮碰到套筒和门边。收窄后框支座，缩短固定套筒并延长滑动行程，按收轮空隙将主轮外门最大角从 89.8° 调到 94.8°。相同 4 787 帧的扫描从 7 组干涉候选降至 0，余 10 组关节接合。另核对 1 129 个收放姿态、9 409 条射线和 39 帧跨单侧鸭翼脱离的回放。旧录制的活动件仍使用记录的角度。
+
 ## 复现
 
 按[构建说明](build.md)在独立数据目录准备生成器、原生扩展和座舱。以下示例在仓库根目录执行，摄影命令需要图形设备。摄影记录写入忽略的构建目录，每一轮使用新名称。
@@ -82,4 +96,13 @@ godot --headless --path native -s res://tests/lightning_motion.gd
 godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation Lightning-F6
 python tools/crossing.py Lightning-F6 articulation
 godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- cheeks30 Lightning-F6
+node tools/bake.mjs J-10A J-10A.pit
+python tools/skin.py --rays 96 J-10A J-10A.pit
+godot --headless --path native -s res://bake.gd -- J-10A J-10A.pit
+godot --headless --path native -s res://tests/firebird_motion.gd
+python tools/firebird_guard.py
+godot --headless --path native -s res://tests/firebird_tape.gd
+godot --headless --path native -s res://tests/gear_sweep.gd -- --articulation J-10A
+python tools/crossing.py J-10A articulation
+godot --path native --audio-driver Dummy -s res://tests/airframe_review.gd -- foreplane30 J-10A
 ```

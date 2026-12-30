@@ -246,6 +246,35 @@ void first_moment(Terrain& terrain){
     parked.advance(60);
     near(fuel,remaining(parked.at(0)),1.e-8,"unpowered tank pressurised itself");
 }
+void residual_bearings(Terrain& terrain){
+    for(int hz:{120,480,540,720}){
+        Mission m;
+        m.aircraft="J-7G";m.weather=Weather::clear;m.physics_hz=hz;
+        m.assist=false;m.assist_level=0;m.pilot_tolerance=0.;
+        World w("data/fdm",terrain,m);
+        auto& a=w.at(0);
+        w.advance(hz/5);
+        const auto initial=a.avionics.mounts;
+        a.enter_wreck(End::wreck);
+        a.flight.p_rad_s=.65;
+        double shift=0.;
+        for(int i=0;i<hz/5;++i){
+            w.step();
+            for(int j=0;j<4;++j){
+                const auto& mount=a.avionics.mounts[j];
+                const auto seat=a.structure.station_point(j);
+                require(mount.attached() && !a.structure.part(Pylon0+j).detached,
+                        "light residual load broke the station");
+                near((seat-mount.location).length(),0.,1.e-8,"free-body station left behind on the old wing pose");
+                near(mount.weight_kg,initial[j].weight_kg,1.e-8,"residual pose changed carried mass");
+                shift=std::max(shift,(seat-initial[j].location).length());
+            }
+        }
+        require(shift>1.e-4,"residual bearing fixture never moved");
+        std::cout<<"J-7G "<<hz<<" Hz suspension shift "<<shift<<" m\n";
+    }
+}
+
 void leak_and_fracture(Terrain& terrain){
     auto m=setup(examples[1],.91);
     World w("data/fdm",terrain,m);
@@ -372,6 +401,7 @@ int main(int argc,char** argv){
         lightning_training_fit(terrain);
         fit_and_drop(terrain);
         first_moment(terrain);
+        residual_bearings(terrain);
         leak_and_fracture(terrain);
         loose_tank(terrain);
         rate(terrain);

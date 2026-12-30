@@ -100,6 +100,24 @@ function wing(side:number){
   }
   return painted(top,.459,.094,lower);
 }
+function canard(){
+  const top=field(768,768,"#97a6b0"),lower=field(768,768,"#b5c2cb");
+  for(const c of [top,lower]){
+    // Chord fraction on the vertical axis, distance from centreline on U.
+    // The tip carries a narrow metal cap. Keep the bearing panel inboard.
+    for(const x of [298,318,478,595,738])seam(c,x,0,x,768,x===298);
+    for(const y of [66,121,522,681])seam(c,273,y,768,y);
+    plate(c,327,224,49,76,62);
+    plate(c,489,336,30,63,63);
+    for(const y of [155,286,446,615]){
+      c.fillStyle="#18262d99";
+      c.beginPath();c.arc(308,y,2.4,0,tau);c.fill();
+    }
+    c.fillStyle="#35454c2d";
+    c.fillRect(742,0,24,768);
+  }
+  return painted(top,.456,.131,lower);
+}
 function fin(){
   const c=field(1024,1152,"#8998a9");
   // foil() maps span along U and chord along V with mirrored back faces.
@@ -128,6 +146,7 @@ export function named(ink:T.MeshStandardMaterial,name:string){
 export class DragonFinish {
   readonly body=barrel();
   readonly planes=[wing(-1),wing(1)];
+  readonly canard=canard();
   readonly fin=fin();
   readonly door=door();
   readonly slate=color("#9eacb6",.438,.095);

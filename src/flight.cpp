@@ -792,7 +792,7 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.mach=f.tas_mps/std::sqrt(401.87*std::max(216.65,288.15-.0065*f.altitude_m));
     f.wow=grounded;f.wheels={};
     const auto damage=failures();
-    const auto controls=systems.update(f,commands,damage);
+    auto controls=systems.update(f,commands,damage);
     external_fuel(damage);
     // The free body is outside JSBSim. Debit leaks here exactly once.
     for(int i=0;i<3;++i){
@@ -829,6 +829,10 @@ void AircraftSlot::advance_free_body(Terrain& atlas,const Mission& mission) {
     f.aero_pitch_nm=torque.x;
     f.aero_yaw_nm=-torque.y;
     structure.residual(f,systems.state(),flow,&elastic);
+    // The residual solve has just rebuilt the deformed material rails.
+    // Carry their actual positions into telemetry and the lever arm of
+    // any subsequent release. No second FDM force is applied here.
+    align_stores(controls);
     equipment.update(f,systems.state(),structure,commands.gear_down);
     advance_fans();
     condition_crew();

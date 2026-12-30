@@ -376,7 +376,7 @@ func _index(node: Node3D,in_duct:=false,occupant:=false) -> void:
         label="tail carrier"
     if part in [9,10] and node==parts[part]:
         for child in node.get_children():
-            if child.get_meta("label","")=="elevator journal":
+            if child.get_meta("label","") in ["elevator journal","foreplane journal"]:
                 label="tail carrier"
                 node.set_meta("carries_elevator",true)
                 break
@@ -467,7 +467,8 @@ func _jet(frame: Node3D,index: int) -> void:
     glow.position.z=.32
     glow.shadow_enabled=false
     frame.add_child(glow)
-    emitters.append({"node":plume,"lamp":glow,"index":index,"frame":frame})
+    emitters.append({"node":plume,"lamp":glow,"index":index,"frame":frame,
+        "exit_m":float(frame.get_meta("motion",{}).get("exit_m",0.))})
 
 func inside(enable: bool) -> void:
     if flight_deck==null or in_pit==enable:
@@ -1037,6 +1038,11 @@ func pose(p: Dictionary,time: float,telemetry: Dictionary={}) -> void:
             jet.node.set_instance_shader_parameter("level",float(e[2]))
             jet.node.set_instance_shader_parameter("clock_s",time)
             jet.node.set_instance_shader_parameter("rotor",float(e[0]))
+            if jet.exit_m>0.:
+                # Same outlet displacement as the last ring of petals.
+                var travel:=lerpf(-.117,.012,clampf(float(e[1]),0.,1.))
+                jet.frame.position.z=jet.exit_m*(1.-.24*travel*travel)-.004
+                jet.node.set_instance_shader_parameter("aperture",1.+travel)
         jet.lamp.light_energy=e[2]*2.44 if mode==0 else 0.
     if not overhead.is_empty() and p.get("oxygenMasks",false) and masks==null:
         masks=preload("res://cabin_masks.gd").new()

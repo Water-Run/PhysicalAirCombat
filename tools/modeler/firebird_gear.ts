@@ -82,7 +82,9 @@ export function dragonGear(parent:T.Group,p:DragonFinish,index:number,skin:Skin)
   for(const x of (w.count>1?[-w.spacing*.5,w.spacing*.5]:[0]))tyre(axle,p,w,x);
   const r=nose?.047:.052;
   const fork=nose?0:-side*(w.width*.5+.057);
-  const socket=nose?.594:.38;
+  // The static shell must clear the tread at full measured landing
+  // compression. The remaining length belongs to the sliding tube.
+  const socket=nose?.461:.307;
   const axis:V=[cx,-l*socket,cz];
   rod(sway,p.strut,[0,0,0],axis,r*1.32,r,18);
   rod(sway,p.strut,axis,[cx,-l*(socket+.092),cz],r*1.01,r*1.104,18);

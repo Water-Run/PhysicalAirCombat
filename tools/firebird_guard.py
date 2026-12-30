@@ -38,11 +38,47 @@ def geometry():
     axle_check(KEY,gear,doc["nodes"],poses)
     scene,owners,names=closed_skin(doc,bare["matrices"])
     named={}
+    named["foreplanes"]=journals(doc,blob)
     for length,tag in [(len(travel),"sweep"),(len(poses),"motion")]:named[tag]=length
     controls=MOTION/f"{KEY}-wings.jsonl"
     require(controls.stat().st_mtime_ns>=source,"stale wing displacements")
     named["loaded"]=loaded(poses,[json.loads(row) for row in controls.open(encoding="utf8")])
     return scene,owners,names,named
+
+
+def journals(doc,blob):
+    """A rotation about the bearing cannot change distance along its axis.
+    Check the physical end faces perpendicular to it and bound the part of
+    the shaft that crosses the narrow opening between these two faces.
+    """
+    profile=json.loads((ROOT/"data/shells/J-10A.json").read_text("utf8"))
+    frames,pos,_,_=gather(doc,blob.read_bytes())
+    nodes=doc["nodes"]
+    names={id(o):ancestor_names(nodes,i) for i,o in enumerate(nodes)}
+    result=[]
+    for i,side in enumerate((-1,1)):
+        fixed,blade,spindle=[],[],[]
+        axis=np.array([side,profile["tailSlope"],0.])
+        axis/=np.linalg.norm(axis)
+        pin=np.array(profile["tailPin"])*[side,1,1]
+        for n,verts,_,start in frames:
+            if n["part"]!=9+i:continue
+            offset=pos[start:start+len(verts)]-pin
+            span=offset@axis
+            radius=np.linalg.norm(offset-span[:,None]*axis,axis=1)
+            if "stabilator" in names[id(n)]:
+                if doc["materials"][n["mat"]]["map"]:
+                    blade.extend(span)
+                else:
+                    spindle.extend(radius[span<.014])
+            elif "foreplane journal" not in names[id(n)]:
+                fixed.extend(span)
+        require(len(fixed)>15 and len(blade)>15 and len(spindle)>15,"missing root face or spindle")
+        clearance=min(blade)-max(fixed)
+        require(.006<clearance<.011 and max(spindle)<.022,"canard root or shaft intersects fixed face")
+        result.append({"side":side,"root_gap_mm":round(1000*clearance,3),
+                       "shaft_radius_mm":round(1000*max(spindle),3)})
+    return result
 
 
 def closed_skin(doc,matrices):

@@ -6,7 +6,7 @@ import fleet from "../../data/fleet.json";
 import planforms from "../../data/planforms.json";
 import shell from "../../data/shells/J-10A.json";
 import gear from "../../data/gear/J-10A.json";
-import {batch,box,bulb,clamp,foil,group,hoop,lerp,line,loft,quad,ring,rod,vec,
+import {batch,box,bulb,clamp,disc,foil,group,hoop,lerp,line,loft,mesh,quad,ring,rod,smooth,vec,
   sectionPoint,station,verticalHinge,type Rib,type Station,type V} from "./geometry";
 import {handed,openSlot,openWell,profilePanel,sectionY,loftSection,stationBottomY,wingBottomY,type PanelRow} from "./bays";
 import {smoothLoft} from "./sections";
@@ -47,22 +47,57 @@ function ventral(x:number,z:number){
   return Math.min(...values);
 }
 
-function fanBearing(p:DragonFinish,parent:T.Group,pin:V,side:number){
+// The normal to both mating end faces is the inclined rotation axis.
+// Without this compensation a chordwise tip of the root face can travel
+// across the fixed shoulder even if the neutral pose shows a clear gap.
+function squareToPin(panel:T.Mesh,pivot:V,side:number,span:number,pin:V,p:DragonFinish,moving:boolean){
+  const pos=panel.geometry.attributes.position;
+  const section:T.Vector2[]=[];
+  const slope=shell.tailSlope;
+  const h=pin[1]+(span-Math.abs(pin[0]))*slope;
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i)+pivot[0],y=pos.getY(i)+pivot[1];
+    const blend=smooth(1-Math.abs(Math.abs(x)-span)/.156);
+    pos.setX(i,x-pivot[0]-side*slope*(y-h)*blend);
+    if(Math.abs(Math.abs(x)-span)<1e-5)section.push(new T.Vector2(pos.getZ(i)+pivot[2],y));
+  }
+  panel.geometry.computeVertexNormals();
+  // Trace the generated upper profile forward-to-aft, then return on
+  // the lower one. Cut a circular bore normal to the shaft.
+  const half=section.length/2;
+  const boundary=new T.Shape([...section.slice(0,half),...section.slice(half).reverse()]);
+  const bore=new T.Path();
+  bore.absellipse(pin[2],h,.022,.022/Math.hypot(1,slope),0,Math.PI*2,false,0);
+  boundary.holes.push(bore);
+  const cap=new T.ShapeGeometry(boundary,12);
+  const corners=cap.attributes.position;
+  for(let i=0;i<corners.count;i++){
+    const y=corners.getY(i),z=corners.getX(i);
+    corners.setXYZ(i,side*(span-slope*(y-h))-pivot[0],y-pivot[1],z-pivot[2]);
+  }
+  if((side>0)!==moving)cap.index!.array.reverse();
+  cap.computeVertexNormals();
+  mesh(panel.parent!,cap,moving?p.steel:p.slate);
+}
+
+function fanBearing(p:DragonFinish,parent:T.Group,leaf:T.Group,pin:V,side:number){
   const bearing=group(parent,"foreplane journal",pin);
   const along=(d:number):V=>[side*d,d*shell.tailSlope,0];
-  rod(bearing,p.steel,along(-.224),along(.101),.061,.061,28);
-  rod(bearing,p.slate,along(-.206),along(-.009),.116,.079,32);
-  rod(bearing,p.dark,along(-.009),along(.019),.077,.074,32);
-  for(const d of [-.106,-.018])ring(bearing,p.dark,along(d),.048,.006).rotation.y=Math.PI/2;
-  // A fixed fairing surrounds the journal. Leave room for the root's
-  // radial excursion when the inclined bearing turns under load.
-  foil(parent,p.slate,[[.495,-4.382,-2.118,.377,.184],
-      [.648,-4.358,-2.135,.401,.155],[.754,-4.302,-2.157,.413,.13],
-      [.804,-4.257,-2.186,.419,.114]],side);
-  for(const dz of [-.152,.152]){
-    const centre=along(-.019);
-    rod(bearing,p.steel,[centre[0],centre[1]+.037,dz],[centre[0],centre[1]-.037,dz],.008,.008,10);
+  const sleeve=group(bearing,"bearing housing");
+  sleeve.userData.internals=true;
+  rod(sleeve,p.steel,along(-.224),along(-.032),.046,.032,24,true);
+  rod(sleeve,p.dark,along(-.033),along(.005),.031,.028,24,true);
+  // An inset race and a coaxial shaft finish within the two local skins.
+  // The shaft is part of the rotating assembly, the race stays on its seat.
+  rod(leaf,p.steel,along(-.015),along(.053),.019,.021,22);
+  for(const d of [.006,.012]){
+    const race=ring(bearing,p.dark,along(d),.024,.0024,24);
+    race.quaternion.setFromUnitVectors(new T.Vector3(0,0,1),vec(along(1)).normalize());
   }
+  const fairing=foil(parent,p.slate,[[.495,-4.382,-2.118,.377,.168],
+      [.648,-4.358,-2.135,.401,.145],[.754,-4.302,-2.157,.413,.129],
+      [.804,-4.257,-2.186,.419,.121]],side,{openSpan:[false,true]});
+  squareToPin(fairing,[0,0,0],side,.804,pin,p,false);
 }
 
 function brake(parent:T.Group,p:DragonFinish,skin:T.Mesh,side:number,upper:boolean):Animate {
@@ -344,8 +379,9 @@ export class Firebird {
       const plane=this.parts[9+i],bearing=group(plane,"stabilator",pin);
       bearing.userData.side=side;
       bearing.userData.axis=[1.,side*shell.tailSlope,0];
-      foil(bearing,p.slate,shell.tailplane as Rib[],side,{pivot:pin,uvScale:2.207});
-      fanBearing(p,plane,pin,side);
+      const blade=foil(bearing,p.canard,shell.tailplane as Rib[],side,{pivot:pin,uvScale:2.207,openSpan:[true,false]});
+      squareToPin(blade,pin,side,shell.tailplane[0][0],pin,p,true);
+      fanBearing(p,plane,bearing,pin,side);
       const axis=new T.Vector3(...bearing.userData.axis as V).normalize();
       this.motions.push(s=>{bearing.setRotationFromAxisAngle(axis,s.pitch*.32);});
       for(let k=i;k<spec.stations.length;k+=2){
@@ -387,22 +423,53 @@ export class Firebird {
     const control=verticalHinge(base,p.fin,p.dark,shell.fin as Rib[],1,fraction,bottom,top,[1.53,11.54]);
     const axis=new T.Vector3(...control.userData.axis as V).normalize();
     this.motions.push(s=>{control.setRotationFromAxisAngle(axis,s.yaw*.33);});
+    // A rounded drag-chute housing ends above the nozzle, leaving the
+    // separate fin tip swept behind it. The fairing is on the rear deck.
+    const housing=group(aft,"chute fairing");
     const fair=smoothLoft([[1.645,.013,.781,.795],[2.298,.174,.717,.96],[2.941,.213,.709,1.137],
-      [3.419,.196,.713,1.225],[5.409,.146,.689,1.245],[6.258,.145,.922,1.296],
-      [6.712,.123,.915,1.293],[6.871,.102,1.021,1.231],[6.93,.017,1.093,1.141]],4);
-    loft(aft,p.slate,fair,36);
-    ring(aft,p.dark,[0,1.122,6.794],.122,.008,32);
+      [3.419,.196,.713,1.225],[5.109,.174,.684,1.242],[5.573,.168,.771,1.251],
+      [5.973,.162,.839,1.262],[6.268,.158,.866,1.258],[6.468,.153,.879,1.249],
+      [6.573,.151,.886,1.243],[6.616,.144,.894,1.234]],5);
+    loft(housing,p.slate,fair,52);
+    for(const z of [5.277,5.63,6.033,6.447,6.602])hoop(housing,p.steel,station(fair,z),.0039,-Math.PI,Math.PI,52);
+    const cover=disc(housing,p.frame,[0,1.064,6.616],1.,52);
+    cover.scale.set(.144,.17,1.);
+    const hatch=disc(housing,p.slate,[0,1.064,6.621],1.,52);
+    hatch.scale.set(.131,.155,1.);
+    box(housing,p.steel,[0,1.061,6.623],[.003,.299,.006]);
+    for(const s of [-1,1]){
+      box(housing,p.slate,[s*.145,1.085,6.297],[.038,.083,.262],.016);
+      for(const v of [-.104,.104])
+        rod(housing,p.steel,[s*.054,1.064+v,6.620],[s*.054,1.064+v,6.628],.006,.005,12);
+    }
     box(base,p.slate,[0,3.34,6.578],[.126,.286,1.186],.048);
     box(base,p.dark,[0,3.322,7.144],[.109,.248,.079],.029);
     const lamp=bulb(base,p.port,[0,3.477,6.572],[.022,.013,.037],12);
     lamp.userData.live=true;lamp.userData.beacon=true;
     for(const side of [-1,1]){
       const web=group(aft,"tail fillet");
-      foil(web,p.slate,[[.481,3.523,6.091,-.347,.128],[.744,3.603,6.112,-.368,.101],
-          [1.044,3.91,6.095,-.371,.058],[1.089,3.967,6.047,-.377,.033]],side,{uvScale:1.1});
+      // Each strake sits on a tapered, curved shoulder. The chord of its
+      // root sets the useful length of the shoulder, not the nozzle lip.
+      const shoulder=smoothLoft([
+        [3.409,.064,-.37,-.224,.643*side,.74],
+        [3.65,.124,-.399,-.197,.663*side,.728],
+        [3.832,.188,-.424,-.189,.677*side,.716],
+        [4.122,.207,-.45,-.202,.668*side,.683],
+        [4.823,.221,-.459,-.247,.655*side,.678],
+        [5.311,.232,-.445,-.279,.643*side,.691],
+        [5.568,.219,-.419,-.312,.644*side,.759],
+        [5.633,.204,-.392,-.339,.645*side,.86],
+        [5.683,.153,-.382,-.348,.676*side,.929],
+        [5.742,.059,-.372,-.355,.716*side,.97],
+        [5.774,.005,-.368,-.36,.733*side]
+      ] as Station[],4);
+      loft(web,p.slate,shoulder,38);
+      for(const z of [3.944,4.583,5.245,5.586])
+        hoop(web,p.frame,station(shoulder,z),.0024,-Math.PI,Math.PI,38);
+      bulb(web,p.slate,[side*.733,-.364,5.773],[.006,.005,.009],12);
       const blade=group(aft,"ventral fin");
       foil(blade,p.light,shell.ventral as Rib[],side,{vertical:true,uvScale:1.15});
-      line(blade,p.slate,[[side*.84,-.372,3.956],[side*.84,-.372,4.65],[side*.84,-.372,5.621]],.021);
+      line(blade,p.slate,[[side*.837,-.373,3.879],[side*.846,-.376,4.648],[side*.837,-.373,5.619]],.017);
     }
   }
 }

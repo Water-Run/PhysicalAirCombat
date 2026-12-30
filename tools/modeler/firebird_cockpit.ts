@@ -57,7 +57,7 @@ export function dragonCanopy(parent:T.Group,p:DragonFinish,eye:V,inside:boolean,
         const angle=.197+1.019*flare;
         const foot=sectionPoint(section,side*angle);
         const row:V[]=[[side*Math.min(.306,Math.abs(x)*.92),y-.206,z],
-          [x*.968,y-.029,z],[x+side*.019,y-.017,z],
+          [x*.968,y-.032,z],[x+side*.019,y-.024,z],
           [lerp(x,foot[0],.61)+side*.015,lerp(y,foot[1],.493),z],
           [foot[0]+side*.003,foot[1],z],[foot[0]*.978,foot[1]-.018,z]];
         for(const [i,pt] of row.entries()){
@@ -70,8 +70,8 @@ export function dragonCanopy(parent:T.Group,p:DragonFinish,eye:V,inside:boolean,
       if(side<0)indices.reverse();
       mesh(base,surface(xyz,uv,indices),p.body);
     }
-    line(base,p.slate,edge.map(([x,y,z])=>[x,y-.041,z] as V),.021,10);
-    line(base,p.dark,edge.map(([x,y,z])=>[x*.983,y-.029,z] as V),.009,8);
+    line(base,p.slate,edge.map(([x,y,z])=>[x,y-.047,z] as V),.021,10);
+    line(base,p.dark,edge.map(([x,y,z])=>[x*.983,y-.034,z] as V),.009,8);
     const sill=back.map(row=>sectionPoint(row,side*Math.PI*.5));
     lean(line(wind,p.frame,front.map(row=>sectionPoint(row,side*Math.PI*.5)),.016,8));
     if(!inside){
@@ -80,7 +80,7 @@ export function dragonCanopy(parent:T.Group,p:DragonFinish,eye:V,inside:boolean,
     }
     lean(line(bubble,p.black,sill,.018,8));
     lean(line(bubble,p.frame,sill.map(([x,y,z])=>[x*.978,y+.012,z] as V),.016,8));
-    rod(base,p.steel,[side*.072,rear[1]-.007,rear[2]],[side*.183,rear[1]-.007,rear[2]],.021,.021);
+    rod(base,p.steel,[side*.029,rear[1],rear[2]],[side*.082,rear[1],rear[2]],.012,.012);
     for(const k of [6,11,17,24,31,36]){
       const [x,y,z]=edge[k];
       bulb(base,p.steel,[x*.946,y-.032,z],[.009,.009,.01],8);
@@ -100,9 +100,11 @@ export function dragonCanopy(parent:T.Group,p:DragonFinish,eye:V,inside:boolean,
       box(mirror,p.chrome,[0,0,.009],[.110,.043,.002],.008);
     }
   }
-  box(base,p.frame,[0,.814,-3.578],[.451,.268,.089],.042);
+  // Keep the rear pressure frame inside the swept arch. The two arms
+  // support the centre journal instead of reaching through the glazing.
+  box(base,p.frame,[0,.808,-3.562],[.334,.244,.075],.035);
   for(const side of [-1,1]){
-    rod(base,p.steel,[side*.168,.871,-3.634],[side*.178,1.081,-3.527],.015,.019);
+    rod(base,p.steel,[side*.117,.859,-3.584],[side*.043,1.117,-3.521],.014,.011);
   }
   return state=>{bearing.rotation.x=.72*state.canopy;};
 }

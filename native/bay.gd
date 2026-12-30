@@ -34,6 +34,7 @@ var mode:="plan"
 var _last_values:=Vector3.ZERO
 var _config:Dictionary={}
 var _lights:Array[DirectionalLight3D]=[]
+var _shadow_half:=Vector3.ZERO
 var _sky:=Environment.new()
 var data_root:=""
 var studio:=WorldEnvironment.new()
@@ -227,8 +228,29 @@ func resize_for(pixels:Vector2)->void:
 
 func repaint()->void:
     if awake:
+        _fit_shadow()
         _draws=4
         render_target_update_mode=SubViewport.UPDATE_ALWAYS
+
+func _fit_shadow()->void:
+    # A single key-light map used to span 4.2 aircraft lengths even with
+    # the camera inside a wheel well. Project the actual bounds onto the
+    # view axis and reserve room for loaded flex and the ground shadow.
+    if _lights.is_empty() or not _lights[0].visible or not is_instance_valid(rig) or rig.in_pit or not camera.is_inside_tree():return
+    var sun:=_lights[0]
+    var eye:=camera.get_camera_transform()
+    var axis:=-eye.basis.z
+    var depth:=(rig.global_transform*rig.framing_center-eye.origin).dot(axis)
+    var half:=_shadow_half.dot((rig.global_basis.transposed()*axis).abs())
+    var reach:=depth+half+maxf(.65,.073*major)
+    if platform.visible:
+        var ray:=-sun.global_basis.z
+        var top:=(rig.global_transform*rig.framing_center).y+_shadow_half.dot((rig.global_basis.transposed()*Vector3.UP).abs())
+        reach+=maxf(0.,axis.dot(ray))*maxf(0.,top-platform.global_position.y)/maxf(.1,-ray.y)
+    var distance:=maxf(3.38,ceilf(reach*4.)*.25/.90)
+    if not is_equal_approx(sun.directional_shadow_max_distance,distance):
+        sun.directional_shadow_fade_start=.92
+        sun.directional_shadow_max_distance=distance
 
 func suspend(release:=false)->void:
     awake=false
@@ -277,7 +299,10 @@ func inspect(runtime:RefCounted,selection:Dictionary,model:String,viewpoint:int,
         major=maxf(length_m,span_m)
         var bounds:Array=rig.asset.get_meta("extent",[])
         center=Vector3(0.,.011*length_m,float(chart.get("nose_m",-length_m*.6))+length_m*.5)
-        if bounds.size()==2:center.z=(float(bounds[0][2])+float(bounds[1][2]))*.5
+        _shadow_half=Vector3.ONE*major*.5
+        if bounds.size()==2:
+            center.z=(float(bounds[0][2])+float(bounds[1][2]))*.5
+            _shadow_half=(RIG.vec(bounds[1])-RIG.vec(bounds[0]))*.5
         floor_mat.set_shader_parameter("length_m",length_m)
         floor_mat.set_shader_parameter("span_m",span_m)
         _sky.fog_density=.065/major

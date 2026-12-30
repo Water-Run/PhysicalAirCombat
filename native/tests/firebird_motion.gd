@@ -7,9 +7,24 @@ var lowest:=1.
 var highest:=0.
 var flights:=0
 var wings:FileAccess
+var journal_error:=0.
+var journal_count:=0
 
 func measured(t:Dictionary,phase:="travel")->void:
     sample(t,phase)
+    for action in stage.rig.actuators:
+        if action.label!="stabilator":continue
+        var arm:Node3D=action.node
+        var rest:Transform3D=action.base
+        var rest_pin:=rest.origin+Vector3.UP*float(t.own.tailFlex)
+        var angle:=float(t.own.servos[0 if action.side<0 else 1][3])
+        check(arm.get_parent().get_meta("carries_elevator",false),"unsupported foreplane")
+        check(arm.basis.is_equal_approx(Basis(action.axis,angle)*rest.basis),"foreplane angle")
+        for end in [-.015,.053]:
+            var pin:Vector3=action.axis*end
+            journal_error=maxf(journal_error,(arm.global_transform*pin).distance_to(rest_pin+pin))
+        check(journal_error<.0001,"foreplane bearing slip")
+        journal_count+=1
     check(stage.rig.rails_live,"no wing deformation field")
     for side in 2:
         var channels:={}
@@ -160,6 +175,8 @@ func run()->void:
         check(kinds.has(name_),"missing "+name_)
     check_deck(cfg)
     check_escape(cfg)
+    check(journal_count==frames*2,"missing foreplane bearing samples")
+    print("Foreplane journals ",journal_count," peak loaded slip m ",journal_error)
     print("J-10A ",frames," poses, ",flights," loaded, nz ",range_g," foreplane ",maximum_canard,
           " rudder ",maximum_yaw," bearing slip m ",max_slip," actuators ",kinds.keys())
     stage.free()

@@ -74,9 +74,10 @@ export function dragonNozzle(parent:T.Group,p:DragonFinish){
     rod(outer,p.dark,at(a+.483*d,.519,depth*.475),at(a+.483*d,.457,depth*.789),.006,.004,8);
   }
   ring(outer,p.dark,[0,0,depth-.019],.406,.008,72);
-  const plume=group(base,"plume",[0,0,depth*.869]);
+  const plume=group(base,"plume",[0,0,depth-.004]);
   plume.userData.engine=0;
   plume.userData.extension=.362;
+  plume.userData.motion={exit_m:depth};
 }
 
 export function dragonInterior(parts:T.Group[],p:DragonFinish,hull:Station[],ribs:Rib[]){
@@ -127,9 +128,18 @@ export function dragonInterior(parts:T.Group[],p:DragonFinish,hull:Station[],rib
         rod(carrier,p.wall,point(row,.139),point(row,.778),Math.min(.013,row[4]*.078),.008,8);
       }
     }
-    const canard=inner(9+k);
-    const [x,y,z]=shell.tailPin;
-    rod(canard,p.dark,[side*(x-.04),y,z],[side*(x+.478),y+.051,z],.041,.031,14);
+    // The torque tube begins inside the journal and turns with the leaf.
+    // An unparented carrier used to project through the tilted airfoil
+    // as soon as its internal structure was exposed.
+    const moving=parts[9+k].getObjectByName("stabilator")!;
+    const canard=group(moving,"internal frames");
+    canard.userData.internals=true;
+    const along=(d:number):V=>[side*d,shell.tailSlope*d,0];
+    rod(canard,p.dark,along(.039),along(.482),.026,.019,16,true);
+    for(const d of [.095,.216,.391]){
+      const [x,y,z]=along(d);
+      rod(canard,p.steel,[x,y,z-.413],[x,y,z+.262],.01,.008,12);
+    }
     const run:V[]=[[side*.376,.261,fore],[side*.438,.348,-2.211],[side*.531,.438,-1.139],
       [side*.614,.352,.446],[side*.652,.242,1.523],[side*.621,.218,aft]];
     for(const shift of [-.052,0,.046]){

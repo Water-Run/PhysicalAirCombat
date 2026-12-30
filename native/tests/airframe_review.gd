@@ -80,8 +80,10 @@ func shot(key:String,target:Vector3,delta:Vector3,fov:=30.)->void:
     logbook.store_line(JSON.stringify({"name":name,"config":cfg,"tick":current.tick,"time":current.state.time,
         "nz":current.state.nz,"position":vec(point),"look":vec(target),"fov":fov,
         "width":img.get_width(),"height":img.get_height(),
+        "shadow_range_m":bay._lights[0].directional_shadow_max_distance,
         "mechanism":current.own.mechanism,"gear":current.own.gear,"canopy":current.own.canopy,
         "mounts":current.own.mounts,"actuators":stations,"servos":current.own.get("servos",[]),
+        "motors":current.own.motors,"tailFlex":current.own.tailFlex,
         "rails":current.own.get("rails",[]),"exposure":bay.studio.environment.tonemap_exposure}))
     logbook.flush()
     print(name," nz ",current.state.nz," gear ",current.own.gear)
@@ -167,6 +169,35 @@ func canopy()->void:
             await shot(label,eye+Vector3(0,-.023,.68),Vector3(side*2.04,.45,.831),26.)
         if position==0.:await shot(prefix+"-profile",eye,Vector3(-4.05,.36,.05),28.)
 
+func foreplane()->void:
+    if not feed({"op":"stand","config":cfg,"steps":4}):return
+    var order:=[0.,1.,-1.,0.]
+    for index in order.size():
+        var target:float=order[index]
+        for i in 9:
+            if not feed({"op":"stand","steps":18,"axes":{"pitch":target}}):return
+        refresh()
+        var pose:String=["neutral","pull","push","return"][index]
+        await shot(pose+"-top",Vector3(0,.42,-3.24),Vector3(.02,4.59,.218),37.)
+        await shot(pose+"-right",Vector3(.849,.442,-2.917),Vector3(1.28,1.298,-1.814),20.)
+        await shot(pose+"-left",Vector3(-.799,.419,-2.949),Vector3(-.631,-.892,1.423),25.)
+    await shot("rear-plan",Vector3(0,.05,4.41),Vector3(.021,5.45,4.86),36.)
+    await shot("rear-below",Vector3(0,-.02,5.13),Vector3(2.22,-2.514,4.97),35.)
+    await shot("tail-fin",Vector3(0,.868,5.925),Vector3(-1.74,.52,2.672),32.)
+    for level in [0.,.48,1.]:
+        var key:="idle" if level==0. else "dry" if level<.7 else "full"
+        cfg.merge({"sandbox":1,"testHeight":1400.,"testSpeed":228.,"testGear":false,
+            "testPitch":1.,"testPower":level},true)
+        if not feed({"op":"start","config":cfg}):return
+        for j in 54:
+            if not feed({"op":"frame","steps":24,"axes":{"throttle":level,"pitch":.061}}):return
+        refresh()
+        await shot(key+"-aft",Vector3(0,.051,5.823),Vector3(.034,2.41,3.3),32.)
+        await shot(key+"-ventral",Vector3(.137,-.38,5.18),Vector3(1.188,-2.64,3.197),31.)
+        await shot(key+"-petals",Vector3(0,.086,6.236),Vector3(-.714,.55,2.11),39.)
+        await shot(key+"-above",Vector3(0,.632,-3.177),Vector3(.572,3.984,-.002),38.)
+        await shot(key+"-quarter",Vector3(0,.26,-.428),Vector3(9.842,4.73,14.),32.)
+
 func run(models:PackedStringArray)->void:
     var profiles:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(path+"/fleet.json"))
     var runways:Array=JSON.parse_string(FileAccess.get_file_as_string(path+"/airfields.json"))
@@ -190,6 +221,7 @@ func run(models:PackedStringArray)->void:
             break
         bay.studio.environment.tonemap_exposure=.672
         if id in ["Lightning-F6","Su-15TM"]:await interceptors()
+        elif id=="J-10A":await foreplane()
         else:await canopy()
     logbook.close()
     bay.free()
